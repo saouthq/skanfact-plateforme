@@ -92,6 +92,12 @@ describe('la recherche de l\'Aide, une pour les deux applications', () => {
     expect(premier('mot de passe oublié')).toBe('donnees');
     expect(premier('la paie')).toBe('paie');
     expect(premier('comment relancer un client')).toBe('paiements');
+    // (1.390.389) Les mots d'un artisan : une question faite de petits mots, « ancienne » qui n'est pas l'ancienneté d'un
+    // salarié, et le téléphone, qu'aucun article n'expliquait.
+    expect(premier('ce qu\'on me doit')).toBe('paiements');
+    expect(premier('qui me doit de l\'argent')).toBe('paiements');
+    expect(premier('ancienne facture')).toBe('facture');
+    for (const q of ['installer iphone', 'installer sur android', 'hors ligne', 'sans réseau', 'texte trop petit']) expect(premier(q), q).toBe('telephone');
   });
 
   it('le mot entier se surligne, et rien du texte ne passe en HTML', () => {

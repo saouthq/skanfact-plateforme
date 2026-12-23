@@ -963,7 +963,7 @@
         label: p.method === 'bon' ? (rend ? `Bon d'achat ${p.reference || ''} dépensé`.replace('  ', ' ') : `Bon d'achat reçu pour ${d.number || ''}`.trim())
           : `${estRejet(p) ? libelleImpaye(p.method) : rend ? 'Remboursement' : 'Encaissement'} ${d.number || ''}`.trim(),
           // (1.363.0) Un ticket de caisse sans client : « Vente au comptoir », pas un tiret sous chaque ligne du pointage.
-          party: !d.clientId && d.caisse ? 'Vente au comptoir' : clientName(d.clientId),
+          party: nomClientDe(d, data) || '—',
         amount: montantRegle(d, p, company), method: p.method || '',
         reference: p.reference || '', docId: d.id, reconciled: !!p.reconciled, source: 'vente'
       });
@@ -5164,11 +5164,13 @@
   function relancesParClient(items, company) {
     const parClient = new Map();
     items.forEach(x => {
-      const k = x.doc.clientId || '';
+      // (1.390.389) Deux clients de passage ne se relancent pas ensemble : sans fiche, c'est leur nom qui les distingue.
+      const k = x.doc.clientId || (x.doc.passage ? 'passage:' + String(x.doc.passage.nom || '').trim().toLowerCase() : '');
       if (!parClient.has(k)) parClient.set(k, []);
       parClient.get(k).push(x);
     });
-    return [...parClient.entries()].map(([clientId, liste]) => {
+    return [...parClient.values()].map(liste => {
+      const clientId = liste[0].doc.clientId || '';
       const factures = liste.slice().sort((a, b) => b.daysLate - a.daysLate);
       const devises = [...new Set(factures.map(x => x.doc.currency || (company || {}).currency || 'DT'))];
       const derniere = factures.map(x => x.lastReminder).filter(Boolean).sort((a, b) => (a.date || '').localeCompare(b.date || '')).pop() || null;
@@ -7158,6 +7160,19 @@
   // (1.313.0) Le retour d'un article de caisse : l'avoir d'un ticket. Il se nomme comme son ticket (« Vente au comptoir »
   // quand le ticket n'avait pas de client) : l'accueil, la liste des factures et le journal des ventes disaient « — ».
   function estRetourDeTicket(d, data) { return !!(d && d.type === 'avoir' && d.creditOf && estTicket(((data && data.documents) || []).find(x => x.id === d.creditOf))); }
+  // (1.390.389) Le nom du client d'une PIÈCE, le même partout où une liste, un journal ou un classement le dit : celui de sa
+  // fiche ; sans fiche, le nom tapé sur une facture de passage (l'avoir qui la corrige porte le nom de sa facture) ; « Vente
+  // au comptoir » pour un ticket ou son retour ; sinon rien. Le journal des ventes et les encaissements montraient une case
+  // VIDE pour un client de passage, et les statistiques le rangeaient au comptoir. `nomFiche` : la recherche déjà prête de
+  // l'appelant (un journal qui lit huit mille pièces ne reparcourt pas les clients à chacune).
+  function nomClientDe(d, data, nomFiche) {
+    if (!d) return '';
+    if (d.clientId) return (nomFiche ? nomFiche(d.clientId) : (((data && data.clients) || []).find(c => c.id === d.clientId) || {}).name) || '';
+    const f = d.type === 'avoir' && d.creditOf ? ((data && data.documents) || []).find(x => x.id === d.creditOf) : null;
+    const passage = d.passage || (f && !f.clientId ? f.passage : null);
+    if (passage) return String(passage.nom || '').trim() || 'Client de passage';
+    return d.caisse || estTicket(d) || estTicket(f) ? CLIENT_COMPTOIR : '';
+  }
   // La série d'une pièce décide de son numéro : un ticket a la sienne.
   function serieDe(d) { return estTicket(d) ? 'ticket' : (d || {}).type; }
   function titreDePiece(d, company, lang) { return estTicket(d) ? (lang === 'en' ? 'Receipt' : 'Ticket') : docLabel((d || {}).type, company, lang); }
@@ -8596,7 +8611,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, nomClientDe, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

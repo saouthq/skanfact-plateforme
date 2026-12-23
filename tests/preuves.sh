@@ -9417,7 +9417,7 @@ prouver "l'étape des notes qui éclaire un panneau absent en ligne" modules/soc
   "texte: 'Un texte libre <b>imprimé</b> sur le devis : délai" "eclairer: '#p-maj', texte: 'Un texte libre <b>imprimé</b> sur le devis : délai" \
   "aucune visite ne vise un panneau des Paramètres que l'application ne pose pas"
 prouver "une étape par case dans l'en-tête du devis" modules/socle/visites/visites.js \
-  "{ cible: '#f-head', liste: '.datefield .d-txt, input[name=\"reference\"], [data-combo=\"projectId\"] .combo-btn, select[name=\"lang\"], select[name=\"currency\"], select[name=\"status\"]" "{ cible: 'input[name=\"reference\"]', titre: 'Référence' }, { cible: '#f-head', liste: '.datefield .d-txt, input[name=\"reference\"], [data-combo=\"projectId\"] .combo-btn, select[name=\"lang\"], select[name=\"currency\"], select[name=\"status\"]" \
+  "{ get cible() { return auDoigt() ? ['#ed-puces', '#f-head'] : '#f-head'; }, liste: '.datefield .d-txt, input[name=\"reference\"], [data-combo=\"projectId\"] .combo-btn, select[name=\"lang\"], select[name=\"currency\"], select[name=\"status\"]" "{ cible: 'input[name=\"reference\"]', titre: 'Référence' }, { get cible() { return auDoigt() ? ['#ed-puces', '#f-head'] : '#f-head'; }, liste: '.datefield .d-txt, input[name=\"reference\"], [data-combo=\"projectId\"] .combo-btn, select[name=\"lang\"], select[name=\"currency\"], select[name=\"status\"]" \
   "$KNV2"
 prouver "l'unité de la ligne qui reprend son étape" modules/socle/visites/visites.js \
   "        { cible: '#totals', cote: 'gauche', titre: 'Les totaux', texte: 'Hors taxe, TVA, total : tout suit" "        { cible: '#lines tr:first-child select[data-k=\"unit\"]', titre: 'Unité' }, { cible: '#totals', cote: 'gauche', titre: 'Les totaux', texte: 'Hors taxe, TVA, total : tout suit" \
@@ -17772,6 +17772,9 @@ prouver 'le comptable invité qui arrive sur la porte de l'"'"'entreprise' 'web/
 prouver 'la vitrine de la première facture pour le comptable invité' 'web/src/composants/Entree.tsx' \
   ': comptable ? <VitrineComptable ou={comptable.ou} qui={comptable.qui} />' \
   '' \
+
+  '  if (venue.comptable) return' \
+  '  if (false && venue.comptable) return' \
   'le client invite par e-mail ; le comptable crée son compte et son cabinet par le lien ; la proposition en tête, acceptée'
 prouver 'le navigateur qui retient le nom comme identifiant' 'web/src/ecrans/Inscription.tsx' \
   'type="email" autoComplete="username" inputMode="email" {...g.sur('"'"'email'"'"')}' \
@@ -17833,6 +17836,9 @@ prouver 'le lien du dossier tenu qui n'"'"'ouvre pas le dossier' 'web/src/App.ts
 prouver 'la vitrine de la première facture pour le client tenu' 'web/src/composants/Entree.tsx' \
   ': dossier ? <VitrineDossier ou={dossier.ou} cabinet={dossier.cabinet} /> :' \
   ':' \
+
+  '  if (venue.dossier) return' \
+  '  if (false && venue.dossier) return' \
   'l'"'"'associé invite son client tenu ; le client crée son compte par le lien et devient le propriétaire de son dossier'
 prouver 'l'"'"'adresse invitée du client tenu à retaper' 'web/src/ecrans/Inscription.tsx' \
   'comptable?.email ?? dossier?.email ?? '"'"''"'"'' \
@@ -20499,7 +20505,7 @@ prouver 'compléments 11 : l'"'"'invitation annulée sans un mot' web/public/pla
   "o.toast?.(\`Invitation annulée : le lien envoyé à \${inv.email} ne marche plus.\`);" "" \
   '« Mon comptable » sans cabinet : la page dessinée'
 prouver 'compléments 12 : le curseur sur le bandeau, pas sur « Copier le lien »' web/public/plateforme/pont.js \
-  "(suite.split(',').map((x) => el.querySelector(x.trim())).find(Boolean))?.focus();" "(el.querySelector(suite))?.focus();" \
+  "(suite.split(',').map((x) => el.querySelector(x.trim())).find(Boolean));" "(el.querySelector(suite));" \
   '« Mon comptable » sans cabinet : la page dessinée'
 prouver 'compléments 13 : l'"'"'IA rallumée sans « Annuler »' modules/socle/ecrans/entreprise/app-2.js \
   "      toastUndo(coupee ? 'L\\'IA se proposera" "      toast(coupee ? 'L\\'IA se proposera" \
@@ -25664,10 +25670,10 @@ prouver 'les espèces prises par le gérant sortent sans que rien ne le dise' se
   "if (origine === 'retrait' && !entree) return" "if (origine === 'jamais') return" \
   "$T313"
 prouver 'le retour d'\''un article de caisse se nomme « — » à l'\''écran' "$APP1" \
-  ": d && !d.clientId && (C.estTicket(d) || C.estRetourDeTicket(d, data)) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);" ": d && !d.clientId && C.estTicket(d) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);" \
+  "const nomClientPiece = d => C.nomClientDe(d, data) || '—';" "const nomClientPiece = d => clientName(d && d.clientId);" \
   "$T313"
-prouver 'le journal des ventes nomme le retour de caisse « — »' "$CORE1" \
-  "client: clientName(d.clientId) || (estTicket(d) || estRetourDeTicket(d, data) ? CLIENT_COMPTOIR : '')," "client: clientName(d.clientId) || (estTicket(d) ? CLIENT_COMPTOIR : '')," \
+prouver 'le journal des ventes nomme le retour de caisse « — »' modules/socle/moteur/core-2.js \
+  "return d.caisse || estTicket(d) || estTicket(f) ? CLIENT_COMPTOIR : '';" "return d.caisse || estTicket(d) ? CLIENT_COMPTOIR : '';" \
   "$T313"
 
 # (1.314.0) Les Immobilisations jouées (l'épicerie de Sfax et sa comptable) : un seul registre des biens pour une entreprise
@@ -26321,9 +26327,9 @@ prouver 'statistiques 1.323 h : la revente du bien passe aux ventes chez le comp
   'const cptVente = cession ? acc.produitsCession : acc.ventes;' 'const cptVente = acc.ventes;' \
   "$STA2"
 prouver 'statistiques 1.323 i : le meilleur client est celui qui rachète le four' modules/socle/moteur/core-1.js \
-  '    ventesDuMetier(data, fromIso, toIso)
-      .forEach(d => { totals[d.clientId]' '    issuedIn(data, fromIso, toIso)
-      .forEach(d => { totals[d.clientId]' \
+  '    ventesDuMetier(data, fromIso, toIso).forEach(d => {
+      const name = nomClientDe(' '    issuedIn(data, fromIso, toIso).forEach(d => {
+      const name = nomClientDe(' \
   "$STA3"
 prouver 'statistiques 1.323 j : le four est « ce qui se vend le mieux »' modules/socle/moteur/core-2.js \
   '    const totals = {};
@@ -26715,7 +26721,7 @@ PAIE1330W='la frise du mois, le brut tapé après un clic, l'\''absence du mois 
 PAIE1330C='lu sans être écrit : la version validée compte chacun pointé, la paie de mes dossiers le dit ; rouvert, plus rien'
 PAIE1330E='octobre validé, payé et remis par le client : le Cabinet dit « validé par », nomme chaque salarié sans n° CNSS, et « payé, remis »'
 prouver 'paie 1.330.0 a : le brut prérempli se complète au clic (« 1250 » devenu 12 500)' modules/socle/ecrans/entreprise/app-1.js \
-  '&& (el.type === '\''number'\'' || (el.type === '\''text'\'' && (el.classList.contains('\''num'\'') || el.hasAttribute('\''data-montant'\''))));' '&& el.type === '\''number'\'';' \
+  '&& (el.type === '\''number'\'' || (el.type === '\''text'\'' && (el.classList.contains('\''num'\'') || el.hasAttribute('\''data-montant'\'') || el.inputMode === '\''decimal'\'')));' '&& el.type === '\''number'\'';' \
   "$PAIE1330W"
 prouver 'paie 1.330.0 b : « Pointer » se dit facultatif quand ses journées retiennent les bulletins' modules/personnel/ecrans/entreprise/paie.js \
   ': nRetient && !pt0.fait ? { ...pt0, dit:' ': false && !pt0.fait ? { ...pt0, dit:' \
@@ -27637,7 +27643,7 @@ BB1353W='l'\''émission ne propose pas une signature qui sera refusée, ouvre l'
 BB1353M1='une caisse pour seul compte : le virement reste sans compte, à la banque dans les écritures et sur le serveur'
 BB1353M3='dès qu'\''un compte bancaire existe, le virement sans compte y va, même si la caisse est restée le compte par défaut'
 prouver 'bout en bout 1.353.0 a : « Signer par DigiGo » proposé sans signature prête' modules/socle/ecrans/entreprise/app-1.js \
-  '!aVenir('\''efacture'\'') && !C.estDemo(data) && bridge.signaturePrete() !== false ? ['\''signer'\''' '!aVenir('\''efacture'\'') && !C.estDemo(data) ? ['\''signer'\''' \
+  '!C.estDemo(data) && bridge.signaturePrete() !== false && estResponsable();' '!C.estDemo(data) && estResponsable();' \
   "$BB1353W"
 prouver 'bout en bout 1.353.0 b : seul le premier geste coché s'\''ouvre' modules/socle/ecrans/entreprise/app-1.js \
   '              if (b) b.click();
@@ -29368,7 +29374,7 @@ prouver $'carte 1.363.0 h : la ligne reste « absente », à créer une seconde 
   $'remisesCarte, absentes: seules,' \
   $'la ligne nette retrouve les ventes par carte du jour, et la différence est la commission'
 prouver $'carte 1.363.0 i : le ticket sans client porte un tiret' modules/socle/moteur/core-2.js \
-  $'party: !d.clientId && d.caisse ? \'Vente au comptoir\' : clientName(d.clientId),' \
+  $'party: nomClientDe(d, data) || \'—\',' \
   $'party: clientName(d.clientId),' \
   $'un ticket sans client se dit « Vente au comptoir », et porte son mode'
 prouver $'carte 1.363.0 j : la commission ne s\'enregistre pas' modules/socle/ecrans/entreprise/app-2.js \
@@ -31973,6 +31979,8 @@ prouver "un bon en préparation se dit à facturer" modules/socle/ecrans/entrepr
   'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien'
 prouver "la feuille du téléphone sans prix TTC" modules/socle/ecrans/entreprise/app-1.js \
   "if (v > 0) brouillon.unitPrice = C.htDeTtc(v, " "if (false) brouillon.unitPrice = C.htDeTtc(v, " \
+
+  "return r.ok ? r.ht : v > 0 ? brouillon.unitPrice : 0;" "return brouillon.unitPrice;" \
   'MET1-7 : au téléphone, la ligne se tape au prix du rayon (TTC) et dit son total TTC'
 prouver "la boulangère sans son métier" modules/socle/moteur/core-1.js \
   "    boulangerie: ['achats', 'stock', 'pieces', 'paie', 'caisse'], // revendeurs livrés, et du personnel" "" \
@@ -36080,8 +36088,8 @@ prouver $'V10ZH la famille importée se perd' modules/socle/moteur/core-2.js \
   $'' \
   $'le code-barres seul fait le code'
 prouver $'V10ZI la facture du client à 60 jours repart à 30 à la frappe' modules/socle/ecrans/entreprise/app-1.js \
-  $'        applyClientDefaults(doc, doc.clientId);\n        echeanceDuClient(dueEtaitAuto);\n' \
-  $'        applyClientDefaults(doc, doc.clientId);\n' \
+  $'        if (dueTenue) doc.dueDate = dueTenue;\n        echeanceDuClient(dueEtaitAuto);\n' \
+  $'        if (dueTenue) doc.dueDate = dueTenue;\n' \
   $'reste à 60 jours après la frappe'
 prouver $'V10ZJ le client de passage reste à 30 jours' modules/socle/ecrans/entreprise/app-1.js \
   $'        echeanceDuClient(dueEtaitAuto);\n        if (pq) pq.hidden = true;' \
@@ -36236,8 +36244,8 @@ prouver $'V10YE la facture d\'achat montre ses lignes sans les faire écrire' mo
   $'la facture d\'achat fait écrire sa ligne'
 
 prouver $'V10YF la fenêtre du règlement passe pour une question posée par-dessus' modules/socle/visites/visites.js \
-  $'fait: () => fenetre(\'règlement\')' \
-  $'fait: () => fenetre(\'Régler\')' \
+  $'au bout d\\\'une ligne.\', fait: () => fenetre(\'règlement\')' \
+  $'au bout d\\\'une ligne.\', fait: () => fenetre(\'Régler\')' \
   $'la facture d\'achat fait écrire sa ligne'
 
 prouver $'V10YG le justificatif montre l\'œil « Justificatif » au lieu de « Joindre la pièce »' modules/socle/visites/visites.js \
@@ -36280,7 +36288,7 @@ prouver $'V10YM « la page marche normalement » au-dessus de « Caisse arrive b
 
 # 14/12/2026 — les textes des guides : premiers pas, envoi, questions du comptable (essai guides).
 prouver $'V10YN le guide des questions du comptable s\'ouvre sans question' modules/socle/visites/visites.js \
-  $'      si: () => nb(\'questionsCabinet\') > 0,\n' \
+  $'      si: () => (data().questionsCabinet || []).some(q => q.statut !== \'close\' && !(q.reponse && String(q.reponse.texte || \'\').trim())),\n' \
   $'' \
   $'Les textes : « ton entreprise »'
 
@@ -38526,7 +38534,7 @@ prouver $'V28ZO — un avoir fournisseur prend le seuil du jour au lieu de suivr
   $'    if (vise && C.purchaseTotals(vise, company()).withholding > 0) delete p.seuilRetenue;\n    else if' \
   $'    if' \
   $'un avoir fournisseur suit la retenue de sa facture, créé depuis elle ou rattaché après coup'
-prouver $'V28ZP — un avoir rangé depuis la série perd la retenue de sa facture' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V28ZP — un avoir rangé depuis la série perd la retenue de sa facture' modules/socle/ecrans/entreprise/lecture.js \
   $'      if (f) poserSeuilAchat(Object.assign(p, {' \
   $'      if (f) (Object.assign(p, {' \
   $'un avoir rangé depuis la série suit la retenue de sa facture, même sous le seuil'
@@ -38566,6 +38574,76 @@ prouver $'V28ZY — la pièce dit « EUR » d\'une retenue en dinars' modules/so
   $'      const aRetenir = rsP ? C.round3(rsP.due - rsP.operee) : 0;' \
   $'      const aRetenir = rsP ? C.retenueAOperer(p, company(), data) : 0;' \
   $'la retenue d\'un achat en euros se dit une fois convertie : l\'accueil, la fiche du fournisseur et la pièce'
+
+# 1.390.389 : ce qu'un plombier tape au doigt, sur son iPhone (docs/telephone.md, « Le plombier »).
+prouver $'V29A — une case au clavier à chiffres se complète au toucher (500 donne 5 000), côté entreprise' modules/socle/ecrans/entreprise/app-1.js $' || el.hasAttribute(\'data-montant\') || el.inputMode === \'decimal\')));' $' || el.hasAttribute(\'data-montant\'))));' $'le clavier à chiffres suffit à la reconnaître'
+prouver $'V29B — une case au clavier à chiffres se complète au toucher, côté cabinet' modules/socle/ecrans/cabinet/app-1.js $'(el.classList.contains(\'num\') || el.inputMode === \'decimal\')' $'(el.classList.contains(\'num\') || false)' $'le clavier à chiffres suffit à la reconnaître'
+prouver $'V29C — la feuille d\'une ligne refait « Valider » sous le doigt : le premier toucher est perdu' modules/socle/ecrans/entreprise/app-1.js $'x.onchange = () => { if (!x.classList.contains(\'champ-faute\')) rafraichir(); };' $'x.onchange = () => { const f = ch(\'.tf-pied\'); f.replaceWith(f.cloneNode(true)); };' $'un prix tapé dans sa case la remplace'
+prouver $'V29D — les cases de la feuille ne disent plus qu\'elles portent un nombre' modules/socle/ecrans/entreprise/app-1.js $'<input type="text" inputmode="decimal" data-montant autocomplete="off" ${attr}' $'<input type="text" autocomplete="off" ${attr}' $'un prix tapé dans sa case la remplace'
+prouver $'V29E — une remise « 5a » s\'affiche 5 et se compte 0' modules/socle/ecrans/entreprise/app-1.js $'comptait 0 (illisible au moment de la lecture, et aucune autre frappe pour se corriger).\n  }, true);' $'comptait 0 (illisible au moment de la lecture, et aucune autre frappe pour se corriger).\n  });' $'une lettre ou un nombre illisible ne se compte pas'
+prouver $'V29F — le nom corrigé d\'une ligne ne se garde pas' modules/socle/ecrans/entreprise/app-1.js $'{ brouillon.label = e.target.value; if (brouillon.label.trim())' $'{ if (e.target.value.trim())' $'la désignation et un titre de section se corrigent au téléphone'
+prouver $'V29G — l\'acompte déduit se retape au téléphone, sans son signe moins' modules/socle/ecrans/entreprise/app-1.js $'const fige = l.noDiscount ? \' readonly\' : \'\';' $'const fige = \'\';' $'l\'acompte déduit d\'une facture de solde reste négatif'
+prouver $'V29H — un avoir oublie ce que les avoirs déjà émis ont retiré' modules/socle/ecrans/entreprise/app-1.js $'C.round3(facturee.qte - facturee.repris - brouillon.qty), u' $'C.round3(facturee.qte - brouillon.qty), u' $'un avoir demande la quantité à RETIRER'
+prouver $'V29I — le numéro tapé redessine la page sous le doigt : « Remplir la pièce » à toucher deux fois' modules/socle/ecrans/entreprise/app-1.js $'const apresLeDoigt = dessin => { if (!appuiEnCours) dessin();' $'const apresLeDoigt = dessin => { if (appuiEnCours || !appuiEnCours) dessin();' $'le numéro tapé sur une photo lue'
+prouver $'V29J — une facture corrigée par un avoir redit son montant du départ' modules/socle/ecrans/entreprise/app-1.js $'bal.paid > 0.0005 || bal.credited > 0.0005)) return { mot: \'Reste à payer\'' $'bal.paid > 0.0005)) return { mot: \'Reste à payer\'' $'une facture dit ce qui RESTE à payer'
+prouver $'V29K — la mise à jour des totaux remet « Net à payer » au pied' modules/socle/ecrans/entreprise/app-1.js $'if (isInv || isAv) poserNetTel(netDuPied(sansLigne ? { ...t, netToPay: 0 } : t), cur);' $'if (isInv || isAv) poserNetTel({ mot: \'Net à payer\', montant: t.netToPay }, cur);' $'une facture dit ce qui RESTE à payer'
+prouver $'V29L — le reste d\'un achat réglé en partie se fige pendant qu\'on le modifie' modules/socle/ecrans/entreprise/app-1.js $'!C.PURCHASE_LIES.includes(p.kind) ? C.purchaseBalance(p, company(), data) : null;' $'!C.PURCHASE_LIES.includes(p.kind) ? C.purchaseBalance(stored, company(), data) : null;' $'un achat réglé en partie dit son reste'
+prouver $'V29M — au téléphone, un avertissement tombe sous les lignes et les totaux' web/public/plateforme/piece.css $'  .editor.charte:not(.lecture) > .ed-gauche > :is(.bandeau, .banner, .ed-bandeaux, #accord-banner) { order: 0; }\n' $'' $'un avertissement et une saisie à reprendre se lisent au-dessus'
+prouver $'V29N — la version de l\'autre appareil attend hors de l\'écran' modules/socle/ecrans/entreprise/app-1.js $'const x = $(\'#ed-conflit\'); if (x) x.scrollIntoView({ block: \'center\' });' $'' $'la version d\'un autre appareil se montre à l\'écran'
+prouver $'V29O — « Quitter sans enregistrer » se demande pendant que la facture se garde' modules/socle/ecrans/entreprise/app-1.js $'if (typeof g.garderEnPartant === \'function\' && g.garderEnPartant()) { clearGuard(); return true; }' $'' $'une facture qu\'on quitte se garde sans question'
+prouver $'V29P — « Ne pas la garder » laisse le brouillon dans la liste' modules/socle/ecrans/entreprise/app-1.js $'forget(\'documents\', id, docLabel(d)); data.documents = data.documents.filter(x => x.id !== id); save(true); render();\n          toast(`Brouillon retiré' $'toast(`Brouillon retiré' $'une facture qu\'on quitte se garde sans question'
+prouver $'V29Q — la fin d\'une pièce reste sous le pied fixe du téléphone' web/public/plateforme/piece.css $'#view:has(.ed-geste), body.avec-barre #view:has(.ed-geste) { padding-bottom: calc(300px' $'#view:has(.ed-geste) { padding-bottom: calc(300px' $'un avoir dit en tête ce qu\'on y écrit'
+prouver $'V29R — l\'émission d\'un avoir ne dit pas ce qui reste à payer' modules/socle/ecrans/entreprise/app-1.js $'${a && a.reste > 0.0005 ? ligne(`Reste à payer sur' $'${a && a.reste > 1e9 ? ligne(`Reste à payer sur' $'un avoir dit en tête ce qu\'on y écrit'
+prouver $'V29S — « À réception » n\'est pas retenu : l\'échéance reste à l\'ancienne date' modules/socle/ecrans/entreprise/app-1.js $'delaiChoisi = !!delai; dueAuto = delai ? iso : \'\'; if (delai) joursEcheance = delaiChoisiDe(delai);' $'' $'« À réception » et « fin de mois » suivent la date'
+prouver $'V29T — un client « fin de mois » : l\'échéance ne suit plus la date' modules/socle/ecrans/entreprise/app-1.js $'return cl.paymentTermsEom ? { paymentTermsDays: j, paymentTermsEom: true } : j;' $'return cl.paymentTermsEom ? sociale : j;' $'un brouillon rouvert suit le délai qu\'il affiche'
+prouver $'V29U — un brouillon à 15 jours rouvert ne suit plus sa date' modules/socle/ecrans/entreprise/app-1.js $'if (d) { joursEcheance = delaiChoisiDe(d); dueAuto = doc.dueDate; delaiChoisi = true; }' $'' $'un brouillon rouvert suit le délai qu\'il affiche'
+prouver $'V29V — la fiche du client remplace en silence le délai qu\'on a choisi' modules/socle/ecrans/entreprise/app-1.js $'        if (dueTenue) doc.dueDate = dueTenue;\n' $'' $'un délai choisi reste quand on change de client'
+prouver $'V29W — « Signer d\'abord » cherche un bouton absent, et ferme tout sans rien faire' modules/socle/ecrans/entreprise/app-1.js $'close(); const x = docById(doc.id) || doc; bridge.signerPiece(x, modal, () => exporterTeif(docById(doc.id) || doc)); };' $'close(); const x = $(\'[data-frise=signer]\'); if (x) x.click(); };' $'Nadia désigne le signataire depuis le refus'
+prouver $'V29X — la facture électronique « à venir » réclame déjà une signature' modules/socle/ecrans/entreprise/app-1.js $'const ttnDit = etatTtn && !aVenir(\'efacture\');' $'const ttnDit = etatTtn;' $'la facture électronique « à venir » : l\'envoi n\'attend ni signature'
+prouver $'V29Y — « Envoyer à 1 contact » sans aucune adresse' modules/socle/ecrans/entreprise/app-1.js $'l.length ? `Envoyer à ${pl(l.length, \'contact\')}` : \'Envoyer\'' $'`Envoyer à ${pl(Math.max(1, l.length), \'contact\')}`' $'le bouton d\'envoi compte les adresses choisies'
+prouver $'V29Z — « aucune facture en retard » au-dessus d\'une facture reportée' modules/socle/ecrans/entreprise/app-1.js $'const deCote = [nReport ? pl(nReport, \'reportée\') : \'\', nLitige' $'const deCote = [\'\', nLitige' $'une facture reportée ou contestée a du retard'
+prouver $'V30A — « aucun retard ancien » au-dessus d\'une facture reportée depuis 50 jours' modules/socle/ecrans/entreprise/app-1.js $'(vieuxReport ? pl(vieuxReport, \'reportée\') : \'aucun retard ancien\')' $'\'aucun retard ancien\'' $'une facture reportée ou contestée a du retard'
+prouver $'V30B — le client de passage perd son nom dans les journaux' modules/socle/moteur/core-2.js $'    if (passage) return String(passage.nom || \'\').trim() || \'Client de passage\';\n' $'' $'le journal des ventes, les encaissements et la trésorerie le nomment'
+prouver $'V30C — le client de passage est rangé au comptoir par les statistiques' modules/socle/moteur/core-1.js $'k = d.clientId || \'nom:\' + name.toLowerCase();' $'k = d.clientId || \'\';' $'les statistiques le classent sous son nom'
+prouver $'V30D — deux clients de passage se relancent ensemble' modules/socle/moteur/core-2.js $'(x.doc.passage ? \'passage:\' + String(x.doc.passage.nom || \'\').trim().toLowerCase() : \'\')' $'\'\'' $'les relances par client ne mêlent pas deux clients de passage'
+
+# 1.390.389 : les guides au doigt, ce qu'un iPhone montre, et rien de perdu (docs/telephone.md, « Le plombier »).
+prouver $'V30E — la bulle d\'un guide couvre ce qu\'elle demande de toucher' web/public/v10/visite.js $'.filter(x => x && x.n <= n && x.b > t && x.t < b)' $'.filter(x => x && x.n < n && x.b > t && x.t < b)' $'elle ne couvre jamais ce qu\'elle demande de toucher'
+prouver $'V30F — sans place entière, la bulle s\'efface au lieu de raccourcir' web/public/v10/visite.js $'      if (z && grand(z) >= HAUTEUR_TEL) return pose(z, grand(z));\n' $'' $'sans place entière, elle raccourcit'
+prouver $'V30G — au téléphone, un guide dit encore « Clique sur »' web/public/v10/visite.js $'    return tel ? String(' $'    return false ? String(' $'au téléphone on touche ; à l\'ordinateur on clique'
+prouver $'V30H — le guide « Répondre à mon comptable » attend une fenêtre qui n\'existe plus' modules/socle/visites/visites.js $'fait: () => !!laReponse(), essai' $'fait: () => fenetre(\'Répondre\'), essai' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
+prouver $'V30I — au téléphone, la bulle se place comme à l\'ordinateur, sur la case à remplir' web/public/v10/visite.js $'const posTel = tel && !cur.fin ? poserAuDoigt(' $'const posTel = false && !cur.fin ? poserAuDoigt(' $'pointer, ajouter un compte, déposer la CNSS'
+prouver $'V30J — la fin d\'un menu d\'actions reste sous les onglets' web/public/plateforme/charte.css $'@media (max-width: 760px) { .row-menu, #palette-root { z-index: 85; } }' $'' $'un menu d\'actions et une bulle de la pièce passent devant'
+prouver $'V30K — une bulle de la pièce passe sous son pied' web/public/plateforme/piece.css $'  body > .ed-pop { z-index: 85; }\n' $'' $'un menu d\'actions et une bulle de la pièce passent devant'
+prouver $'V30L — « ce qu\'on me doit » ne trouve rien' modules/socle/ecrans/entreprise/app-1.js $'\'À encaisser : ce qu\\\'on te doit\': \'me doit' $'\'À encaisser : ce qu\\\'on te doit\': \'rien' $'la recherche se ferme d\'une croix, comprend'
+prouver $'V30M — « annuler une facture » mène à « Revenir en arrière »' modules/socle/ecrans/entreprise/app-1.js $'\'Nouvel avoir\': \'annuler annulation annulée corriger' $'\'Nouvel avoir\': \'corriger' $'la recherche se ferme d\'une croix, comprend'
+prouver $'V30N — « Tes premiers pas » repasse au-dessus de ce qu\'on doit au plombier' web/public/plateforme/piece.css $'  #view:has(> .a-deux) > .stats.a-ch ~ .premiers-pas { order: 4; }\n' $'' $'l\'accueil d\'un métier commencé'
+prouver $'V30O — « Pensée pour un ordinateur » revient à chaque visite' modules/socle/ecrans/entreprise/app-1.js $'if (!tete || avisLu()) return;' $'if (!tete) return;' $'l\'accueil d\'un métier commencé'
+prouver $'V30P — on n\'appelle plus un client depuis sa fiche' modules/socle/ecrans/entreprise/app-1.js $'${boutonAppeler(c.phone)}' $'' $'on appelle un client et un fournisseur depuis leur fiche'
+prouver $'V30Q — au téléphone, on ne voit pas que l\'autre est sur la même pièce' web/public/plateforme/piece.css $'{ .ed-tete .presence { order: -1;' $'{ .ed-tete .presence { display: none; order: -1;' $'« Emna écrit aussi » se lit au téléphone'
+prouver $'V30R — « Grand » n\'agrandit rien au téléphone' web/public/plateforme/charte.css $'html.grand { -webkit-text-size-adjust: 120%; text-size-adjust: 120%; }' $'' $'« Grand » agrandit le texte sans faire déborder'
+prouver $'V30S — la pastille « Hors ligne » ne répond pas au doigt' web/public/plateforme/barre.js $' else if (puce.dataset.puce === \'hors\') direHors(puce);' $'' $'la pastille « Hors ligne » se touche et dit sa phrase'
+prouver $'V30T — couché, le haut de l\'écran prend le tiers de ce qu\'on lit' web/public/plateforme/barre.css $'  body.avec-barre #barre.sidebar { position: static; padding-block: 6px 0; }\n' $'' $'couché, une facture et un devis se lisent'
+prouver $'V30U — « Fermer » sort de l\'écran dans l\'aperçu en grand' web/public/plateforme/piece.css $'  #pv-full .pv-full-bar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; }\n' $'' $'« Emna écrit aussi » se lit au téléphone'
+prouver $'V30V — un client toujours payé en espèces se voit proposer un virement' modules/socle/ecrans/entreprise/app-1.js $'const modeur = p0 ? p0.method : modeDuClient(inv.clientId);' $'const modeur = p0 ? p0.method : \'virement\';' $'un paiement neuf propose le mode du dernier paiement'
+prouver $'V30W — une avance reprise en une fois se refuse' modules/personnel/ecrans/entreprise/paie.js $'if (v.kind === \'pret\' && !(Number(v.monthly) > 0))' $'if (!(Number(v.monthly) > 0))' $'une avance se donne comme on paie le salarié'
+prouver $'V30X — la photo prise sans réseau se perd' modules/socle/ecrans/entreprise/app-1.js $'if (!e.horsLigne || !e.aGarder) return toast(plainError(e), true);' $'return toast(plainError(e), true);' $'une photo prise sans réseau attend'
+prouver $'V30Y — le dossier confié, la page reste sur « Tu t\'es trompé de cabinet ? »' web/public/plateforme/pont.js $'fait.scrollIntoView({ block: \'center\' });' $'' $'le dossier confié : la bonne nouvelle est à l\'écran'
+prouver $'V30Z — le ticket demandé ouvre un second achat au lieu de rejoindre sa dépense' modules/socle/ecrans/entreprise/app-2.js $'return sans.length === 1 ? {' $'return sans.length === 99 ? {' $'le ticket demandé se range sur SA dépense'
+prouver $'V30Z1 — un ticket « (sans numéro) » s\'écrit au lieu de se photographier' web/public/plateforme/messagerie.js $'dit.replace(/sans num[ée]ro/gi, \'\'))\n    && !/^\\s*(le |la |ton |ta |un |une )?(tickets?' $'dit)\n    && !/^\\s*(le |la |ton |ta |un |une )?(rien?' $'le ticket demandé se range sur SA dépense'
+prouver $'V30Z2 — « Déjà saisie ? oui » ne compte pas parmi les cases à revoir' modules/socle/ecrans/entreprise/app-1.js $'ouvert(kNum), !!jumeau, futur' $'ouvert(kNum), futur' $'« Déjà saisie ? oui » compte parmi les cases à revoir'
+prouver $'V30Z3 — un appareil neuf ouvre l\'exemple au lieu de la vraie entreprise' web/src/App.tsx $' ?? siennes.find((x) => !x.essai)' $'' $'au téléphone : le premier bouton sans défiler'
+prouver $'V30Z4 — une invitée vérifie son adresse devant les étapes de quelqu\'un d\'autre' web/src/ecrans/CodeCourriel.tsx $'<VitrinePremiereFois {...venue} code />' $'<VitrinePremiereFois {...venue} invitation={null} code />' $'au téléphone : le premier bouton sans défiler'
+prouver $'V30Z5 — le matricule déjà pris : le recours attend hors de l\'écran' web/src/ecrans/Porte.tsx $'if (acces !== \'proposer\') return undefined;' $'if (acces !== undefined) return undefined;' $'au téléphone : le premier bouton sans défiler'
+prouver $'V30Z6 — le premier bouton de la porte est sous le bas de l\'écran' web/src/entree.css $'  .ent-choix .reco ul { display: none; }\n' $'' $'au téléphone : le premier bouton sans défiler'
+prouver $'V30Z7 — l\'aide n\'explique plus le téléphone' modules/socle/aide/guide.js $'title: \'SkanFact sur ton téléphone, et sans réseau\'' $'title: \'Autre chose\'' $'l\'article « SkanFact sur ton téléphone » se trouve'
+prouver $'V30Z8 — « qui me doit de l\'argent » mène aux marges' modules/socle/aide/recherche.js $'[\'encaiss\', \'relanc\', \'retard\'], true],' $'[\'encaiss\', \'relanc\', \'retard\']],' $'sur les vrais articles de l\'entreprise, une question'
+prouver $'V30Z9 — la fiche d\'un salarié déborde de l\'écran du téléphone' modules/personnel/styles/paie.css $'  .pa-fiche { grid-template-columns: minmax(0, 1fr); }' $'  .pa-fiche { grid-template-columns: 1fr; }' $'la fiche d\'un salarié tient dans la largeur'
+prouver $'V30Z10 — une case de fenêtre à 14 points : l\'iPhone agrandit la page à chaque case' web/public/plateforme/charte.css $'#modal-root .modal table.mini td textarea { font-size: 16px; }' $'#modal-root .modal table.mini td textarea { font-size: 14px; }' $'on appelle un client et un fournisseur depuis leur fiche'
+prouver $'V30Z11 — le menu dit « Catalogue », la page « Prestations »' modules/socle/ecrans/entreprise/app-1.js $'<h1>Catalogue ${info(t[2])}</h1>' $'<h1>${t[1]} ${info(t[2])}</h1>' $'l\'en-tête, les quatre chiffres, les onglets ; la marge sur ce qui a un coût'
+prouver $'V30Z12 — la pastille « Hors ligne » se redessine sans fin sous le doigt' web/public/plateforme/barre.js $'if (zone.dataset.html !== html) { zone.innerHTML = html;' $'if (zone.innerHTML !== html) { zone.innerHTML = html;' $'la pastille « Hors ligne » se touche et dit sa phrase'
+prouver $'V30Z13 — la feuille des gestes couvre la bulle du guide' web/public/plateforme/piece.css $'z-index: 86 !important' $'z-index: 1000 !important' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
+prouver $'V30Z14 — un guide nomme une ligne de menu avec la phrase grise dessous' web/public/v10/visite.js $'const ligne = el.querySelector(\'.rm-l\');' $'const ligne = null;' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -10,7 +10,7 @@ import { appeler, ErreurReseau, session } from '../api.ts';
 import { Bouton } from '../composants/Bouton.tsx';
 import { Carte } from '../composants/Carte.tsx';
 import { Champ } from '../composants/Champ.tsx';
-import { Dessin, LienAide, PageDouble, VitrinePremiereFois, type Venue } from '../composants/Entree.tsx';
+import { Dessin, estInvite, LienAide, PageDouble, VitrinePremiereFois, type Venue } from '../composants/Entree.tsx';
 import { toast } from '../composants/Toast.tsx';
 import { refusDe, useGeste } from '../geste.ts';
 import { phrase, titre } from '../langue.ts';
@@ -38,7 +38,7 @@ export function useDecompte() {
   return { reste, repartir: () => setReste(ATTENTE) };
 }
 
-export function CodeCourriel({ defi, connecte, retour, corrige, venue }: { defi: DefiCourriel; connecte: () => void; retour: () => void; corrige?: ((adresse: string) => void) | undefined; venue?: Venue | undefined }) {
+export function CodeCourriel({ defi, connecte, retour, corrige, venue = {} }: { defi: DefiCourriel; connecte: () => void; retour: () => void; corrige?: ((adresse: string) => void) | undefined; venue?: Venue | undefined }) {
   const g = useGeste(rien);
   const [code, setCode] = useState('');
   const [adresse, setAdresse] = useState(defi.adresse);
@@ -114,7 +114,7 @@ export function CodeCourriel({ defi, connecte, retour, corrige, venue }: { defi:
   return (
     <PageDouble vitrine={<VitrinePremiereFois {...venue} code />}
       haut={<>
-        <span className="etape">{titre('ecran.inscription.etape')}</span>
+        <span className="etape">{titre(estInvite(venue) ? 'ecran.invitation.etape' : 'ecran.inscription.etape')}</span>
         <span className="ent-droite">{corriger ? null : <span>{titre('ecran.courriel.pas_ton_adresse')} <button type="button" className="ent-lien" onClick={() => { setCorriger(true); setNouvelle(adresse); }}>{titre('ecran.courriel.corriger')}</button></span>}<LienAide /></span>
       </>}
       bas={<span className="sur"><Dessin id="cadenas" />{phrase('ecran.courriel.chiffree')}</span>}>

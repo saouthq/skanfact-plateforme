@@ -145,11 +145,9 @@ describe('les écarts des maquettes de la facture et de la liste, à la souris',
     await p.locator('#lines tr:first-child input[data-k="unitPrice"]').press('Tab');
     await expect.poll(() => apercu.locator('body').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/timbre/i);
     await puce.getByRole('button', { name: 'Relancer', exact: true }).click();
-    // Le brouillon commencé : la fenêtre demande avant de partir.
-    const quitter = p.locator('#modal-root .modal').last().getByRole('button');
-    await expect.poll(() => quitter.count(), { timeout: 5_000 }).toBeGreaterThan(0);
-    await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Quitter sans enregistrer', exact: true }).click();
+    // Le brouillon commencé a son client et une ligne : il se garde en partant, sans question (1.390.389).
     await expect.poll(() => p.locator('#rel-q').inputValue().catch(() => ''), { timeout: 15_000 }).toBe('Clinique Les Jasmins');
+    expect(await p.locator('#modal-root .modal').count()).toBe(0);
     expect(erreurs).toEqual([]);
   }, 180_000);
 

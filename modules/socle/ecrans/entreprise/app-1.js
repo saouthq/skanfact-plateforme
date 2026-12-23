@@ -532,10 +532,19 @@
   const MOTIFS_AVOIR = ['Prestation non faite', 'Remise accordée', 'Retour de marchandise', 'Erreur de prix', 'Annulation totale'];
   // Le nom du client d'une pièce ; une facture « de passage » n'a pas de fiche : le nom tapé sur la pièce.
   // (1.313.0) Un ticket, ou le retour d'un article de caisse, sans client : « Vente au comptoir », jamais « — ».
-  const nomClientPiece = d => d && !d.clientId && d.passage ? (d.passage.nom || 'Client de passage')
-    : d && !d.clientId && (C.estTicket(d) || C.estRetourDeTicket(d, data)) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);
+  // (1.390.389) La règle vit dans le moteur (`nomClientDe`) : les journaux et les statistiques la lisent aussi.
+  const nomClientPiece = d => C.nomClientDe(d, data) || '—';
+  // Où mène un nom d'un classement : sa fiche ; le comptoir n'en a pas (la caisse), un client de passage non plus (les factures).
+  const lienDuRang = x => (x.clientId ? '#/client/' + h(x.clientId) : x.name === C.CLIENT_COMPTOIR ? '#/caisse' : '#/factures');
+  // Une pièce sans fiche de client ne s'envoie pas d'ici : le dire, au lieu de « Choisis un client » sur une facture émise.
+  const refusSansFiche = d => (d && d.passage ? `${nomClientPiece(d)} est un client de passage : sa facture n'a ni adresse ni téléphone. Ouvre « PDF » pour la lui donner ou la partager.` : 'Choisis un client.');
   const effStatus = doc => C.effectiveStatus(doc, data, data.company);
   const balance = doc => C.invoiceBalance(doc, data, data.company);
+  // (1.390.389) Le chiffre du pied d'une pièce, au téléphone : ce qui RESTE à payer dès qu'un règlement ou un avoir y a
+  // touché (« Net à payer 341,000 » d'une facture dont 170 étaient reçus faisait réclamer trop), le total d'origine à côté.
+  // Le dessin et la mise à jour à la frappe passent par la même phrase : l'un sans l'autre remettait l'ancien chiffre.
+  const netTelHtml = (n, cur) => `<div class="ed-net-tel"><span>${h(n.mot)}${n.sous ? ` <small${n.dessous ? ' class="dessous"' : ''}>${h(n.sous)}</small>` : ''}</span><b id="ed-net-tel">${C.money(n.montant, cur)}</b></div>`;
+  const poserNetTel = (n, cur) => { const x = $('#view .ed-geste .ed-net-tel'); if (x) x.outerHTML = netTelHtml(n, cur); };
   // Le nom d'une pièce À L'ÉCRAN est celui qu'elle imprime (10.14.1, MR-09) : une profession libérale
   // émet une note d'honoraires, et l'éditeur, le retour et la fenêtre disaient « Facture FAC-… ».
   const docLabel = doc => `${C.titreDePiece(doc, company())} ${doc.number || '(brouillon)'}`;
@@ -1333,6 +1342,9 @@
     return `<details class="panel ed-malgre" id="ed-malgre"><summary><b>Émise malgré ${n > 1 ? `${n} avertissements` : 'un avertissement'}</b>${m.par ? ` par ${h(m.par)}` : ''}${m.le ? ` le ${h(C.fmtDate(m.le))}` : ''}</summary>
       <ul>${m.avertissements.map(x => `<li>${h(x)}</li>`).join('')}</ul></details>`;
   }
+  // (1.390.389) « Signer » ne se propose que si le geste peut aboutir : la facture électronique ouverte, un signataire
+  // désigné, et quelqu'un qui a le droit de signer. La fenêtre d'émission et celle de l'envoi lisent la même règle.
+  const signatureOuverte = () => !aVenir('efacture') && !C.estDemo(data) && bridge.signaturePrete() !== false && estResponsable();
   function confirmerEmission(doc, numero, avertissements, opts) {
     if (montantNonEmettable(doc)) return Promise.resolve(false);
     const exporter = !!(opts && opts.exporter);
@@ -1382,7 +1394,7 @@
       // (1.353.0) « Si la signature est branchée » : la fenêtre ne le vérifiait pas. Sur un serveur où DigiGo n'est pas
       // branché, ou tant que personne n'est désigné pour signer, la case cochée d'avance ouvrait une fenêtre qui répondait
       // « rien n'a été signé ». On ne propose pas un geste qui sera refusé ; il reste dans le menu de la pièce.
-      !aVenir('efacture') && !C.estDemo(data) && bridge.signaturePrete() !== false ? ['signer', 'Signer par DigiGo', 'puis elle part à El Fatoora', true] : null,
+      signatureOuverte() ? ['signer', 'Signer par DigiGo', 'puis elle part à El Fatoora', true] : null,
       // (1.379.10, issue 15 V-14) Une adresse qui n'en a pas la forme n'est pas proposée à l'envoi (même contrôle que la fenêtre d'envoi).
       ccl && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(ccl.email || '').trim()) ? ['envoyer', 'L\'envoyer par e-mail', h(ccl.email), true] : null,
       isInvE ? ['payer', 'Ouvrir l\'enregistrement d\'un paiement', 's\'il a déjà payé', false] : null,
@@ -1407,6 +1419,7 @@
           ${ligne('Date', C.fmtDate(doc.date))}
           ${!isAv && doc.dueDate ? ligne('Échéance', doc.dueDate === doc.date ? 'À réception' : C.fmtDate(doc.dueDate)) : ''}
           ${ligne(isAv ? 'Montant de l\'avoir' : 'Net à payer', `<strong>${C.money(t.netToPay, cur)}</strong>`)}
+          ${a && a.reste > 0.0005 ? ligne(`Reste à payer sur ${inv.number || 'la facture'}`, `<strong>${C.money(a.reste, cur)}</strong>`) : ''}
           ${stockDeLAvoir(doc) ? ligne('Stock', stockDeLAvoir(doc)) : ''}
           ${C.normCurrency(cur) !== C.normCurrency(company().currency) && !C.missingRate(doc, company())
             ? ligne('Taux de change', `1 ${h(cur)} = ${tauxLu(C.rateOf(doc, company()))} ${h(company().currency)} · soit ${C.money(C.toBase(doc, t.netToPay, company()), company().currency)} à ce taux`) : ''}
@@ -1683,6 +1696,12 @@
   };
   const nombreFr = s => lectureFr(s).n;
   const lireMontant = s => nombreFr(s) || 0;
+  // (1.390.389) Quitter une case en touchant un bouton envoie son « change » entre l'appui et le relâchement : redessiner la
+  // page à cet instant retire le bouton sous le doigt, et le toucher est perdu. Le dessin attend donc la fin du toucher.
+  let appuiEnCours = false;
+  document.addEventListener('mousedown', () => { appuiEnCours = true; }, true);
+  document.addEventListener('mouseup', () => { appuiEnCours = false; }, true);
+  const apresLeDoigt = dessin => { if (!appuiEnCours) dessin(); else document.addEventListener('mouseup', () => setTimeout(dessin, 0), { once: true, capture: true }); };
   // (1.356.9) Un nombre à virgule s'écrit en français dans sa case, quelle que soit la langue du navigateur. Une case
   // `type=number` montre la valeur à la façon du NAVIGATEUR : réglé en anglais, il écrivait « 2.500 » pour 2,5 DT — qu'un
   // lecteur tunisien lit deux mille cinq cents (la règle H-1 du Cabinet, ici dans l'app entreprise). Les montants, les taux,
@@ -1730,7 +1749,9 @@
       delete x.dataset.retire; delete x.dataset.retireRevu;
     }
     if (propre !== x.value) x.value = propre;
-  });
+    // (1.390.389) En capture : la case est propre AVANT que son écran la lise. Après lui, « 12a » s'affichait 12 et se
+    // comptait 0 (illisible au moment de la lecture, et aucune autre frappe pour se corriger).
+  }, true);
   document.addEventListener('focusin', e => {
     const x = e.target;
     if (x instanceof HTMLInputElement && x.dataset.retire) x.dataset.retireRevu = '1';
@@ -2145,13 +2166,20 @@
   // l'application » quand elle vaut la date plus le délai : une pièce rouverte dont l'échéance a été
   // recopiée de la facture du fournisseur, ou négociée avec le client, ne bouge donc jamais — avant,
   // toute échéance enregistrée se recalculait au premier changement de date.
+  // (1.390.389) `jours` est un nombre, ou un DÉLAI ({ paymentTermsDays, paymentTermsEom }, la forme de la fiche d'un client) :
+  // « 30 jours fin de mois » se calcule alors par la règle du moteur (`C.echeancePour`), jamais par une addition.
+  const dateAuDelai = (date, jours) => (jours && typeof jours === 'object' ? C.echeancePour(date, jours, company()) : C.addDays(date, jours));
+  // Les délais que la case propose : [code, mot, jours, fin de mois]. Un devis a une durée de validité, pas un délai de paiement.
+  const DELAIS_PAIEMENT = [['reception', 'À réception', 0, false], ['15', '15 jours', 15, false], ['30', '30 jours', 30, false], ['30fm', '30 jours fin de mois', 30, true], ['45fm', '45 jours fin de mois', 45, true], ['60', '60 jours', 60, false]];
+  const VALIDITES_DEVIS = [['v15', '15 jours', 15, false], ['v30', '30 jours', 30, false], ['v60', '60 jours', 60, false], ['v90', '90 jours', 90, false]];
+  const delaiChoisiDe = x => ({ paymentTermsDays: x[2], paymentTermsEom: !!x[3] });
   function echeanceAuto(date, echeance, jours) {
-    return date && echeance && echeance === C.addDays(date, jours) ? echeance : '';
+    return date && echeance && echeance === dateAuDelai(date, jours) ? echeance : '';
   }
   // La nouvelle échéance quand la date vient de changer, ou '' quand elle ne doit pas bouger.
   function echeanceSuivie(date, echeance, auto, jours) {
     if (!date || !auto || echeance !== auto) return '';
-    const neuf = C.addDays(date, jours);
+    const neuf = dateAuDelai(date, jours);
     return neuf !== echeance ? neuf : '';
   }
   // Et on le DIT par un message passager qui porte « Annuler » (10.14.1). La note de la 7.19.0
@@ -2160,7 +2188,8 @@
   // « Annuler » ne touche qu'une pièce encore à l'écran : cliqué après avoir quitté l'éditeur, il
   // marquerait « modifiée » une page qui n'existe plus, et la fenêtre poserait sa question en se fermant.
   function annoncerEcheance(nom, neuf, jours, racine, annuler) {
-    const ecart = Number(jours) ? `${pl(jours, 'jour')} après la date` : 'le jour même de la date';
+    const fm = !!(jours && jours.paymentTermsEom), j = Number(jours && typeof jours === 'object' ? jours.paymentTermsDays : jours) || 0;
+    const ecart = fm ? `${j ? `${pl(j, 'jour')} ` : ''}fin de mois` : j ? `${pl(j, 'jour')} après la date` : 'à réception, le jour même de la date';
     toastUndo(`${nom} recalculée au ${C.fmtDate(neuf)} : ${ecart}.`, () => {
       if (racine && racine.isConnected) annuler();
       else toast('La pièce n\'est plus ouverte : son échéance n\'a pas été changée.');
@@ -2347,12 +2376,11 @@
     const cl = (data.clients || []).find(c => c.id === v.clientId) || {};
     const cur = company().currency || 'TND';
     const comptes = data.accounts || [];
-    const enCase = n => C.round3(n).toFixed(3).replace('.', ',');
     modal(`<h2>Encaisser ${h(v.number || 'une facture d\'avant SkanFact')}</h2>
       <p class="small muted" id="va-qui">${h(cl.name || '—')} · facture du ${C.fmtDate(v.date)} · reste à encaisser <b>${C.money(Number(v.reste) || 0, cur)}</b></p>
       <div class="grid-2">
         <label class="field">${lbl('Reçu le')}<input type="date" id="va-date" value="${C.today()}" max="${C.today()}"></label>
-        <label class="field">${lbl('Montant reçu')}<input id="va-montant" inputmode="decimal" value="${enCase(Number(v.reste) || 0)}"></label>
+        <label class="field">${lbl('Montant reçu')}<input id="va-montant" class="num montant" inputmode="decimal" data-montant autocomplete="off" value="${h(frMontant(C.round3(Number(v.reste) || 0), cur))}"></label>
         <label class="field">${lbl('Moyen')}<select id="va-mode">${C.PAYMENT_METHODS.filter(([k]) => k !== 'en_ligne').map(([k, l]) => `<option value="${k}">${h(l)}</option>`).join('')}</select></label>
         ${comptes.length > 1 ? `<label class="field">${lbl('Sur le compte')}<select id="va-compte"><option value="">Selon le moyen</option>${comptes.map(a => `<option value="${h(a.id)}">${h(a.name)}</option>`).join('')}</select></label>` : ''}
         <label class="field span-2">${lbl('Référence')}<input id="va-ref" placeholder="N° du chèque, du virement…"></label>
@@ -2429,8 +2457,8 @@
       <div class="grid-2">
         <label class="field">${lbl('Son numéro')}<input id="fa-num" placeholder="Celui qu'elle portait, ex. F-2026-118"></label>
         <label class="field">${lbl('Datée du')}<input type="date" id="fa-date" max="${C.today()}"></label>
-        <label class="field">${lbl('Montant TTC')}<input id="fa-ttc" inputmode="decimal" placeholder="0,000"></label>
-        <label class="field">${lbl('Reste à encaisser')}<input id="fa-reste" inputmode="decimal" placeholder="tout le montant"></label>
+        <label class="field">${lbl('Montant TTC')}<input id="fa-ttc" class="num montant" inputmode="decimal" data-montant autocomplete="off" placeholder="0,000"></label>
+        <label class="field">${lbl('Reste à encaisser')}<input id="fa-reste" class="num montant" inputmode="decimal" data-montant autocomplete="off" placeholder="tout le montant"></label>
         <label class="field">${lbl('Échéance')}<input type="date" id="fa-ech"></label>
         <label class="field">${lbl('Objet')}<input id="fa-objet" placeholder="facultatif"></label>
       </div>
@@ -2665,6 +2693,8 @@
       setTimeout(() => toastUndo(g.gardeTexte(), () => rouvrir && rouvrir(), 'Rouvrir'), 0);
       return true;
     }
+    // (1.390.389) Un brouillon qui se garde tout seul parmi les pièces se garde aussi en partant : il n'y a rien à demander.
+    if (typeof g.garderEnPartant === 'function' && g.garderEnPartant()) { clearGuard(); return true; }
     // (1.164.0, maquettes « Quitter : rien ne se garde ici ») Une pièce neuve sur un poste qui ne garde rien : la question
     // dit pourquoi elle se pose, et ce que « quitter » perd.
     const partage = !!(g.posteSansGarde && g.posteSansGarde());
@@ -3939,9 +3969,12 @@
   function bandeauOrdinateur(name) {
     if (!PAGES_ORDINATEUR.includes(name) || !window.matchMedia('(max-width: 760px)').matches || $('#bandeau-ordinateur')) return;
     const tete = $('#view .page-head');
-    if (!tete) return;
-    tete.insertAdjacentHTML('afterend', '<div class="banner info" id="bandeau-ordinateur"><span><b>Pensée pour un ordinateur.</b> Sur un téléphone, cette page se lit, mais ses tableaux et sa saisie y sont à l\'étroit : pour saisir, préfère un grand écran.</span></div>');
+    if (!tete || avisLu()) return;
+    tete.insertAdjacentHTML('afterend', '<div class="banner info" id="bandeau-ordinateur"><span><b>Pensée pour un ordinateur.</b> Sur un téléphone, cette page se lit, mais ses tableaux et sa saisie y sont à l\'étroit : pour saisir, préfère un grand écran.</span><button type="button" class="btn btn-sm" data-avis-lu>J\'ai compris</button></div>');
+    $('#bandeau-ordinateur [data-avis-lu]').onclick = () => { try { localStorage.setItem('skanfact.avis_ordinateur', '1'); } catch (_) { /* il se redira la prochaine fois */ } $('#bandeau-ordinateur').remove(); };
   }
+  // (1.390.389) L'avis se lit une fois : il prenait 115 points en tête de la Comptabilité et des Marges, à chaque visite.
+  const avisLu = () => { try { return localStorage.getItem('skanfact.avis_ordinateur') === '1'; } catch (_) { return false; } };
   function marquerEntree(view) {
     view.classList.remove('entree');
     void view.offsetWidth;
@@ -4636,7 +4669,7 @@
         </div>`}
       </div><aside class="a-d">
         ${commercial || !voitFactures ? '' : `<div class="panel a-top"><div class="a-bloc-t"><h2>Meilleurs clients ${year} ${info('dash.top')}</h2><span class="small muted">HT facturé</span></div>
-          ${top.length ? `<ul class="rank">${top.map(x => `<li><a class="top-l" href="${x.clientId ? '#/client/' + h(x.clientId) : '#/caisse'}" title="${x.clientId ? 'Ouvrir la fiche de ' + h(x.name) : 'Ouvrir la caisse'}">${pastilleClient(x.clientId || x.name, x.name)}<span class="top-n"><b class="name">${h(x.name)}</b><i style="width:${largeurRang(x.ht, topMax)}%"></i></span><span class="amt">${nb(x.ht)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Aucune facture émise cette année. Ton premier devis accepté la remplira.</p>'}
+          ${top.length ? `<ul class="rank">${top.map(x => `<li><a class="top-l" href="${lienDuRang(x)}" title="${x.clientId ? 'Ouvrir la fiche de ' + h(x.name) : x.name === C.CLIENT_COMPTOIR ? 'Ouvrir la caisse' : 'Client de passage : voir les factures'}">${pastilleClient(x.clientId || x.name, x.name)}<span class="top-n"><b class="name">${h(x.name)}</b><i style="width:${largeurRang(x.ht, topMax)}%"></i></span><span class="amt">${nb(x.ht)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Aucune facture émise cette année. Ton premier devis accepté la remplira.</p>'}
         </div>`}
         ${!derniers.length || !voitFactures ? '' : `<div class="panel a-der"><div class="a-bloc-t"><h2>Dernières pièces</h2><span class="small muted">ventes</span></div>${derniers.map(ligneDerniere).join('')}
           <div class="der-g"><a class="btn btn-sm" href="#/factures">Toutes les ${h(lesFactures().toLowerCase())}</a><a class="btn btn-sm" href="#/devis">Tous les devis</a></div></div>`}
@@ -5529,6 +5562,8 @@
     recherche: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     bas: '<path d="m6 9 6 6 6-6"/>',
     croix: '<path d="M12 5v14M5 12h14"/>',
+    fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
+    appel: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
     cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     carte: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/>',
     plus: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
@@ -6743,15 +6778,28 @@
       if (isQ || doc.type !== 'facture' || doc.number) return sociale;
       if (doc.passage && !doc.clientId) return 0;
       const cl = doc.clientId ? clientById(doc.clientId) : null;
-      return cl && cl.paymentTermsDays !== '' && cl.paymentTermsDays != null && Number(cl.paymentTermsDays) >= 0 && !cl.paymentTermsEom
-        ? Math.round(Number(cl.paymentTermsDays)) : sociale;
+      if (!cl || cl.paymentTermsDays === '' || cl.paymentTermsDays == null || !(Number(cl.paymentTermsDays) >= 0)) return sociale;
+      const j = Math.round(Number(cl.paymentTermsDays));
+      return cl.paymentTermsEom ? { paymentTermsDays: j, paymentTermsEom: true } : j;
     };
-    let joursEcheance = joursDeLaPiece();
-    let dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
+    // (1.390.389) Le délai CHOISI dans la liste (« À réception », « 60 jours ») se retient comme celui de la fiche : la pièce
+    // n'en gardait que la date, et l'échéance d'une facture « à réception » restait en arrière quand on changeait sa date. Il
+    // se relit aussi à l'ouverture d'un brouillon : c'est le mot que la case affiche. Une date précise ne bouge jamais.
+    let joursEcheance, dueAuto, delaiChoisi;
+    const relireDelai = () => {
+      joursEcheance = joursDeLaPiece(); delaiChoisi = false;
+      dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
+      const d = !dueAuto && doc.date && doc.dueDate && !doc.number ? (isQ ? VALIDITES_DEVIS : DELAIS_PAIEMENT).find(x => dateAuDelai(doc.date, delaiChoisiDe(x)) === doc.dueDate) : null;
+      if (d) { joursEcheance = delaiChoisiDe(d); dueAuto = doc.dueDate; delaiChoisi = true; }
+    };
+    relireDelai();
     // Le client change (ou devient « de passage ») : une échéance que l'application avait posée suit son délai, dans les
     // données ET dans le champ (sinon le prochain `formValues` relit l'ancienne et l'écrase sans un mot).
     const echeanceDuClient = (etaitAuto) => {
       if (isQ || doc.type !== 'facture' || doc.number) return;
+      // Un délai choisi avec le client reste, même si la fiche du suivant en a un ; seul le client de passage paie sur place.
+      if (delaiChoisi && !(doc.passage && !doc.clientId)) return;
+      delaiChoisi = false;
       joursEcheance = joursDeLaPiece();
       if (etaitAuto) doc.dueDate = doc.passage && !doc.clientId ? (doc.date || C.today()) : C.echeancePour(doc.date || C.today(), clientById(doc.clientId), company());
       dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
@@ -7097,6 +7145,14 @@
           <button class="btn" id="pdf">${lfIc('envoi', 16)}PDF</button>
           ${menuPlus()}
         </div></div>`;
+    // (1.390.389) Le chiffre du pied. Une facture touchée par un règlement ou un avoir (annulée par lui comprise) dit son
+    // reste ; un avoir en préparation dit, dessous, ce qu'il laissera à payer sur sa facture (C.apresAvoir, la règle commune).
+    const netDuPied = t => {
+      if (bal && (bal.annulee || bal.paid > 0.0005 || bal.credited > 0.0005)) return { mot: 'Reste à payer', sous: `sur ${C.money(t.netToPay, null, C.decimalsFor(cur))}`, montant: Math.max(0, bal.remaining) };
+      const fiN = isAv && !figee && doc.creditOf ? docById(doc.creditOf) : null;
+      const apresN = fiN ? C.apresAvoir(fiN, t.netToPay, data, company()).reste : 0;
+      return { mot: isAv ? 'Montant de l\'avoir' : 'Net à payer', dessous: true, sous: !fiN ? '' : apresN > 0.0005 ? `laisse ${C.money(apresN, docCur(fiN))} à payer` : 'ne laisse rien à payer', montant: t.netToPay };
+    };
     // Le geste suivant, seul en vert, et sa phrase (la colonne de droite ; au téléphone, la barre du bas avec le net à payer).
     const gesteCharte = () => {
       // (1.155.12) Un devis neuf en lecture seule : le renouvellement est l'étape suivante, comme sur la facture.
@@ -7110,7 +7166,7 @@
       if (isQ) return gesteDevis();
       if (isExtra) return gesteAutre();
       const t = (bal && bal.totals) || C.computeTotals(doc, company());
-      const net = `<div class="ed-net-tel"><span>${isAv ? 'Montant de l\'avoir' : 'Net à payer'}</span><b id="ed-net-tel">${C.money(t.netToPay, cur)}</b></div>`;
+      const net = netTelHtml(netDuPied(t), cur);
       // (1.155.1) La maquette ne le redit pas : le ⋯ est en haut, à sa place, sur chaque pièce.
       const tous = '';
       // (maquette « lecture seule · abonnement ») La création attend le renouvellement : c'est lui, l'étape suivante.
@@ -7763,18 +7819,38 @@
     function programmerGarde() {
       clearTimeout(gardeTimer);
       if (!charte || !(isInv || isAv) || figee) return;
-      gardeTimer = setTimeout(() => {
-        if (!dirty || !gardable() || !$('#f-head') || !document.contains(head)) return;
-        if (isAv) { const inv = docById(doc.creditOf); doc.creditOfNumber = inv ? inv.number : ''; }
-        const idx = data.documents.findIndex(d => d.id === doc.id);
-        const clean = deepCopy(doc);
-        if (idx >= 0) data.documents[idx] = clean; else data.documents.push(clean);
-        save(true); untouch(); gardeLe = Date.now(); majEnreg();
-        // Au serveur, elle n'a plus besoin de sa copie sur l'appareil : elle est dans la liste, en brouillon.
-        if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; const g = $('#ed-garde'); if (g) g.hidden = true; }
-        // Commencée ici : « Nouvelle facture » la proposera tant qu'elle reste un brouillon (pas les brouillons des autres).
-        if (isNew && bridge.brouillon(doc.type).garde()) brouillonsCommences.noter(doc.id);
-      }, 1500);
+      gardeTimer = setTimeout(garderBrouillonSeul, 1500);
+    }
+    // Range le brouillon parmi les pièces, comme il est ; faux quand il n'y a rien à garder, ou rien qui se garde encore.
+    function garderBrouillonSeul() {
+      clearTimeout(gardeTimer);
+      if (!dirty || !gardable() || !$('#f-head') || !document.contains(head)) return false;
+      if (isAv) { const inv = docById(doc.creditOf); doc.creditOfNumber = inv ? inv.number : ''; }
+      const idx = data.documents.findIndex(d => d.id === doc.id);
+      const clean = deepCopy(doc);
+      if (idx >= 0) data.documents[idx] = clean; else data.documents.push(clean);
+      save(true); untouch(); gardeLe = Date.now(); majEnreg();
+      // Au serveur, elle n'a plus besoin de sa copie sur l'appareil : elle est dans la liste, en brouillon.
+      if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; const g = $('#ed-garde'); if (g) g.hidden = true; }
+      // Commencée ici : « Nouvelle facture » la proposera tant qu'elle reste un brouillon (pas les brouillons des autres).
+      if (isNew && bridge.brouillon(doc.type).garde()) brouillonsCommences.noter(doc.id);
+      return true;
+    }
+    // (1.390.389) Une facture se garde seule, 1,5 s après la dernière frappe : la quitter avant ce délai demandait « Quitter
+    // sans enregistrer ? », et la garde passait PENDANT la question — on répondait non, et le brouillon était là. Partir la
+    // range donc tout de suite, sans question ; le message dit où elle est, et une pièce neuve s'y retire d'un geste.
+    function garderEnPartant() {
+      if (!garderBrouillonSeul()) return false;
+      const id = doc.id, f = isInv ? 'e' : '', nom = isInv ? laPiece().replace(/^la /, '').replace(/^./, c => c.toUpperCase()) : 'Avoir';
+      setTimeout(() => {
+        if (!isNew) return toast(`Tes modifications sont gardées dans le brouillon${nomClientPiece(doc) !== '—' ? ` pour ${nomClientPiece(doc)}` : ''}.`);
+        toastUndo(`${nom} gardé${f} dans tes brouillons`, () => {
+          const d = docById(id); if (!d || d.number || d.status !== 'brouillon') return;
+          forget('documents', id, docLabel(d)); data.documents = data.documents.filter(x => x.id !== id); save(true); render();
+          toast(`Brouillon retiré : ${isInv ? 'cette pièce' : 'cet avoir'} n'est gardé${f} nulle part.`);
+        }, isInv ? 'Ne pas la garder' : 'Ne pas le garder');
+      }, 0);
+      return true;
     }
     const enregTimer = setInterval(() => { if (!document.contains(head)) clearInterval(enregTimer); else majEnreg(); }, 30000);
     // (1.164.0, maquettes facture et devis « … commencée à reprendre ») Une pièce neuve se garde sur cet appareil (« mon
@@ -7831,6 +7907,7 @@
       peutGarder: () => gardeLocale() && docADuContenu(),
       estGarde: () => gardeLocale() && etatGardeLocal === JSON.stringify(doc),
       avantSortie: () => garderDocMaintenant(),
+      garderEnPartant,
       gardeTexte: () => { const f = ['facture', 'proforma'].includes(doc.type); return `${C.TITLES[doc.type] || 'Pièce'} gardé${f ? 'e' : ''} sur cet appareil : « ${title} » te proposera de l${f ? 'a' : 'e'} reprendre`; },
       rouvrir: () => { const cible = `#/doc/new/${doc.type}`, copie = deepCopy(doc); docReprise = { hash: cible, doc: copie }; navigate(cible); },
       posteSansGarde: () => isNew && charte && !bridge.brouillon(doc.type).garde() && docADuContenu() && !data.documents.some(d => d.id === doc.id)
@@ -8222,7 +8299,7 @@
       let tl = $('#ed-tel-l');
       if (!tl) { tb.insertAdjacentHTML('afterend', '<div id="ed-tel-l" class="ed-tel-l"></div>'); tl = $('#ed-tel-l'); }
       const t = C.computeTotals(doc, company()), dec = C.decimalsFor(cur);
-      tl.innerHTML = doc.lines.map((l, i) => l.kind === 'titre' ? `<div class="t-titre">${h(l.label || 'Section')}</div>`
+      tl.innerHTML = doc.lines.map((l, i) => l.kind === 'titre' ? `<button type="button" class="t-titre" data-tel-l="${i}"${figee ? ' disabled' : ''}>${h(l.label || 'Section')}</button>`
         : `<button type="button" class="t-l" data-tel-l="${i}"${figee ? ' disabled' : ''}><b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${C.money((t.lines[i] || {}).ht || 0, null, dec)}</span>
           <small>${pct(Number(l.qty) || 0)} ${h(C.uniteAccordee ? C.uniteAccordee(Number(l.qty) || 0, l.unit || '') : (l.unit || ''))} × ${C.money(Number(l.unitPrice) || 0, null, dec)}${Number(l.discount) ? ` · remise ${pct(Number(l.discount))} %` : ''}</small></button>`).join('')
         + (figee ? '' : `<div class="t-ajout"><button type="button" class="btn" id="ed-tel-ajout">${lfIc('ajout', 15)}Ajouter une ligne</button>${'BarcodeDetector' in window && navigator.mediaDevices ? `<button type="button" class="btn" id="ed-tel-scan">${lfIc('loupe', 15)}Scanner</button>` : ''}</div>`);
@@ -8230,11 +8307,24 @@
       const aj = $('#ed-tel-ajout', tl); if (aj) aj.onclick = () => feuilleAjoutTel();
       const sc = $('#ed-tel-scan', tl); if (sc) sc.onclick = () => scannerCode();
     }
+    // (1.390.389) La feuille se dessine UNE fois ; ce qu'on tape met à jour le total, l'autre prix et les boutons EN PLACE.
+    // Elle se redessinait au « change » d'une case : le doigt posé sur « Valider » le provoquait, le bouton disparaissait
+    // sous lui, et il fallait toucher deux fois. On lit donc à la frappe (`oninput`), jamais à la sortie de la case.
     function feuilleLigne(i) {
       const l = doc.lines[i]; if (!l || figee) return;
-      const it = C.itemOfLine(l, data);
+      const titre = l.kind === 'titre';
+      const it = titre ? null : C.itemOfLine(l, data);
       const st = it && it.tracked ? C.stockOf(data, it.id).qty : null;
-      const brouillon = { qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, discount: Number(l.discount) || 0, vatRate: Number(l.vatRate) || 0 };
+      const brouillon = { label: String(l.label || ''), ...(String(l.description || '').trim() ? { description: l.description } : {}),
+        qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, discount: Number(l.discount) || 0, vatRate: Number(l.vatRate) || 0 };
+      const depart = JSON.stringify(brouillon);
+      // Le prix tapé : « ht », « ttc » (et lequel), ou rien. Un prix qu'on n'a pas tapé ne se relit JAMAIS dans sa case.
+      let prixTape = '', ttcTape = null;
+      const dec = C.decimalsFor(cur);
+      // L'acompte déjà facturé se déduit tout seul (prix négatif) : son prix se lit, il ne se tape pas (le clavier à chiffres
+      // d'un téléphone n'a pas de signe moins, et un acompte retapé sans lui s'ajouterait).
+      const fige = l.noDiscount ? ' readonly' : '';
+      const facturee = isAv && !titre && !l.noDiscount ? lignePorteeParLaFacture(docById(doc.creditOf), l) : null;
       const voile = document.createElement('div');
       voile.className = 't-voile';
       const fermer = () => { voile.remove(); document.removeEventListener('keydown', echap); };
@@ -8245,50 +8335,107 @@
       // (1.390.390) Un seul arrondi, à l'affichage, aux décimales de la pièce : au millime d'abord, 12,55 € à 19 % se lisait 14,94 au
       // lieu de 14,93.
       const ttcUnitaire = () => brouillon.unitPrice * (1 + brouillon.vatRate / 100);
-      const remises = [0, 5, 10];
-      // (1.155.12) Redessiner retire le champ qu'on vient de quitter : son « change » repart à la perte du focus, pendant le
-      // dessin même, et le navigateur refuse le second dessin (vu au téléphone : le prix tapé, puis « OK »). Un seul à la fois.
-      let enDessin = false;
-      const dessiner = () => { if (enDessin) return; enDessin = true; try { dessinerFeuille(); } finally { enDessin = false; } };
-      const dessinerFeuille = () => {
-        const tt = total(), dec = C.decimalsFor(cur);
-        const autre = brouillon.discount && !remises.includes(brouillon.discount);
-        voile.innerHTML = `<div class="t-feuille" role="dialog" aria-modal="true" aria-label="Modifier la ligne"><span class="poignee"></span>
-          <div class="tf-t"><b>${h(l.label || 'Ligne')}</b>${st !== null ? `<small>en stock : ${pct(st)}</small>` : ''}</div>
-          <div class="tf-ch"><span>Quantité</span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button><input type="text" inputmode="decimal" data-montant autocomplete="off" data-tf="qty" value="${h(frChiffre(brouillon.qty))}" aria-label="Quantité"><button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
-          <div class="tf-ch"><span>Prix ${sansTva ? '' : 'HT '}· par ${h(l.unit || 'unité')}</span><input type="text" inputmode="decimal" data-tf="unitPrice" value="${h(C.money(brouillon.unitPrice, null, dec))}" aria-label="Prix"></div>
-          ${sansTva ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span><input type="text" inputmode="decimal" data-montant autocomplete="off" data-tf-ttc value="${h(C.money(ttcUnitaire(), null, dec))}" aria-label="Prix TTC"></div>`}
-          <div class="tf-ch col"><span>Remise</span><div class="choix-t">${remises.map(r => `<button type="button" data-rem="${r}" class="${!autre && brouillon.discount === r ? 'on' : ''}">${r ? r + ' %' : 'Aucune'}</button>`).join('')}<button type="button" data-rem="autre" class="${autre ? 'on' : ''}">${autre ? pct(brouillon.discount) + ' %' : 'Autre…'}</button></div></div>
-          ${sansTva ? '' : `<div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}" class="${brouillon.vatRate === r ? 'on' : ''}">${r} %</button>`).join('')}</div></div>`}
-          <div class="tf-tot"><span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTva ? '' : ' HT'}</b>${sansTva ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}</div>
-          <div class="tf-pied"><button type="button" class="btn danger" data-tf-suppr>${lfIc('annuler', 15)}Supprimer</button><button type="button" class="btn btn-primary" data-tf-ok>Valider</button></div></div>`;
-        $$('[data-pas]', voile).forEach(b => b.onclick = () => { brouillon.qty = Math.max(0, C.round3(brouillon.qty + Number(b.dataset.pas))); dessiner(); });
-        $$('[data-tf]', voile).forEach(x => x.onchange = () => { brouillon[x.dataset.tf] = lireMontant(x.value); dessiner(); });
-        const champTtc = $('[data-tf-ttc]', voile);
-        if (champTtc) champTtc.onchange = () => {
-          // (1.390.386, M15) Le HT se garde à six décimales, comme dans l'éditeur de l'ordinateur : arrondi au millime, un robinet à
-          // 650 TTC en faisait deux à 1 299,999 au téléphone et à 1 300,000 au bureau.
-          const v = lireMontant(champTtc.value);
-          if (v > 0) brouillon.unitPrice = C.htDeTtc(v, C.ligneDePanier({ vatRate: brouillon.vatRate }, company()).vatRate);
-          dessiner();
-        };
-        $$('[data-rem]', voile).forEach(b => b.onclick = () => {
-          if (b.dataset.rem === 'autre') {
-            // La remise libre se tape à la place du bouton.
-            const champ = document.createElement('input'); champ.type = 'text'; champ.inputMode = 'decimal'; champ.dataset.montant = ''; champ.className = 'tf-autre'; champ.setAttribute('aria-label', 'Remise en %'); champ.value = frChiffre(brouillon.discount || '');
-            b.replaceWith(champ); champ.focus(); champ.onchange = () => { brouillon.discount = Math.min(100, Math.max(0, lireMontant(champ.value))); dessiner(); };
-            return;
-          }
-          brouillon.discount = Number(b.dataset.rem); dessiner();
-        });
-        $$('[data-tva]', voile).forEach(b => b.onclick = () => { brouillon.vatRate = Number(b.dataset.tva); dessiner(); });
-        $('[data-tf-ok]', voile).onclick = () => { Object.assign(l, brouillon); if (!brouillon.discount) delete l.discount; touch(); fermer(); drawLines(); };
-        $('[data-tf-suppr]', voile).onclick = () => { doc.lines.splice(i, 1); touch(); fermer(); drawLines(); toast('Ligne retirée'); };
+      // (1.390.386, M15) Le HT se garde à six décimales, comme dans l'éditeur de l'ordinateur : arrondi au millime, un robinet à
+      // 650 TTC en faisait deux à 1 299,999 au téléphone et à 1 300,000 au bureau.
+      const htDuTtc = v => {
+        if (v < 0) return -htDuTtc(-v);
+        return v > 0 ? C.htDeTtc(v, C.ligneDePanier({ vatRate: brouillon.vatRate }, company()).vatRate) : 0;
       };
-      voile.addEventListener('click', e => { if (e.target === voile) fermer(); });
+      const remises = [0, 5, 10];
+      const caseMontant = (attr, valeur, nom, plus) => `<input type="text" inputmode="decimal" data-montant autocomplete="off" ${attr} value="${h(valeur)}" aria-label="${nom}"${plus || ''}>`;
+      voile.innerHTML = `<div class="t-feuille" role="dialog" aria-modal="true" aria-label="${titre ? 'Modifier le titre' : 'Modifier la ligne'}"><span class="poignee"></span>
+          <label class="tf-ch col"><span>${titre ? 'Titre de la section' : `Désignation${st !== null ? ` <small class="tf-st">en stock : ${pct(st)}</small>` : ''}`}</span><input type="text" class="tf-nom" data-tf-nom value="${h(brouillon.label)}" autocomplete="off" enterkeyhint="done" placeholder="${titre ? 'Le titre de la section' : 'Ce que tu factures'}"></label>
+          ${brouillon.description === undefined ? '' : `<label class="tf-ch col"><span>Description</span><textarea class="tf-nom" data-tf-desc rows="2">${h(brouillon.description)}</textarea></label>`}
+          ${titre ? '' : `<div class="tf-ch"><span>${facturee ? 'Quantité à retirer' : 'Quantité'}</span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button>${caseMontant('data-tf="qty"', frChiffre(brouillon.qty), facturee ? 'Quantité à retirer' : 'Quantité')}<button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
+          ${facturee ? '<p class="tf-note" id="tf-reste" aria-live="polite"></p>' : ''}
+          <div class="tf-ch"><span>Prix ${sansTva ? '' : 'HT '}· par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf="unitPrice"', frMontant(brouillon.unitPrice, cur), 'Prix', fige)}</div>
+          ${sansTva ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf-ttc', frMontant(ttcUnitaire(), cur), 'Prix TTC', fige)}</div>`}
+          ${l.noDiscount ? '' : `<div class="tf-ch col"><span>Remise</span><div class="choix-t">${remises.map(r => `<button type="button" data-rem="${r}">${r ? r + ' %' : 'Aucune'}</button>`).join('')}<button type="button" data-rem="autre">Autre…</button>${caseMontant('class="tf-autre" data-tf-rem hidden', '', 'Remise en %')}</div></div>`}
+          ${sansTva ? '' : `<div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>`}
+          <div class="tf-tot"></div>`}
+          <div class="tf-pied"><button type="button" class="btn danger" data-tf-suppr>${lfIc('annuler', 15)}Supprimer</button><button type="button" class="btn btn-primary" data-tf-ok>Valider</button></div></div>`;
+      const ch = sel => $(sel, voile);
+      // Ce que la feuille calcule, réécrit autour de la case qu'on tape (`tapee`), jamais dedans.
+      const rafraichir = tapee => {
+        if (titre) return;
+        const tt = total(), libre = !remises.includes(brouillon.discount), rem = ch('[data-tf-rem]');
+        const ecrire = (sel, v) => { const x = ch(sel); if (x && x !== tapee) { x.value = v; x.classList.remove('champ-faute'); } };
+        ecrire('[data-tf="qty"]', frChiffre(brouillon.qty));
+        ecrire('[data-tf="unitPrice"]', frMontant(brouillon.unitPrice, cur));
+        ecrire('[data-tf-ttc]', frMontant(ttcUnitaire(), cur));
+        const ouverte = !!rem && !rem.hidden;
+        $$('[data-rem]', voile).forEach(b => {
+          const autre = b.dataset.rem === 'autre';
+          b.classList.toggle('on', autre ? libre : !ouverte && brouillon.discount === Number(b.dataset.rem));
+          if (autre) { b.hidden = ouverte; b.textContent = libre ? pct(brouillon.discount) + ' %' : 'Autre…'; }
+        });
+        $$('[data-tva]', voile).forEach(b => b.classList.toggle('on', brouillon.vatRate === Number(b.dataset.tva)));
+        ch('.tf-tot').innerHTML = `<span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTva ? '' : ' HT'}</b>${sansTva ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}`;
+        const note = ch('#tf-reste');
+        if (note) {
+          const reste = C.round3(facturee.qte - facturee.repris - brouillon.qty), u = n => `${pct(n)} ${C.uniteAccordee(n, l.unit || '')}`.trim();
+          note.classList.toggle('alerte', reste < -0.0005);
+          note.textContent = `Sur la facture : ${u(facturee.qte)}${facturee.repris > 0.0005 ? ` (un avoir en a déjà retiré ${pct(facturee.repris)})` : ''}. ${reste < -0.0005 ? `C'est plus que ce qu'elle porte encore : ${pct(C.round3(facturee.qte - facturee.repris))}.` : reste > 0.0005 ? `Il en restera ${pct(reste)}.` : 'Il n\'en restera rien.'}`;
+        }
+      };
+      // Une case illisible (« 12,,5 ») reste rouge et ne compte pas : l'ancien nombre tient jusqu'à ce qu'elle se relise.
+      const lireCase = (x, prendre) => {
+        const lisible = x.value.trim() === '' || chiffreLisible(x);
+        x.classList.toggle('champ-faute', !lisible);
+        if (lisible) prendre(lireMontant(x.value));
+        rafraichir(x);
+      };
+      const aLaFrappe = (sel, prendre) => {
+        const x = ch(sel); if (!x) return;
+        x.oninput = () => lireCase(x, prendre);
+        x.onchange = () => { if (!x.classList.contains('champ-faute')) rafraichir(); };
+      };
+      ch('[data-tf-nom]').oninput = e => { brouillon.label = e.target.value; if (brouillon.label.trim()) e.target.classList.remove('champ-faute'); };
+      if (ch('[data-tf-desc]')) ch('[data-tf-desc]').oninput = e => { brouillon.description = e.target.value; };
+      aLaFrappe('[data-tf="qty"]', v => { brouillon.qty = v; });
+      aLaFrappe('[data-tf="unitPrice"]', v => { brouillon.unitPrice = v; prixTape = 'ht'; ttcTape = null; });
+      aLaFrappe('[data-tf-ttc]', v => { brouillon.unitPrice = htDuTtc(v); prixTape = 'ttc'; ttcTape = v; });
+      aLaFrappe('[data-tf-rem]', v => { brouillon.discount = Math.min(100, Math.max(0, v)); });
+      $$('[data-pas]', voile).forEach(b => b.onclick = () => { brouillon.qty = Math.max(0, C.round3(brouillon.qty + Number(b.dataset.pas))); rafraichir(); });
+      $$('[data-rem]', voile).forEach(b => b.onclick = () => {
+        const rem = ch('[data-tf-rem]');
+        rem.hidden = b.dataset.rem !== 'autre';
+        // La remise libre se tape à la place du bouton.
+        if (rem.hidden) { rem.classList.remove('champ-faute'); brouillon.discount = Number(b.dataset.rem); rafraichir(); }
+        else { rem.value = frChiffre(brouillon.discount || ''); rafraichir(); rem.focus(); rem.select(); }
+      });
+      // Le dernier prix tapé fait foi : un prix TTC tapé puis une autre TVA, c'est le hors-taxes qui change (comme la grille).
+      $$('[data-tva]', voile).forEach(b => b.onclick = () => { brouillon.vatRate = Number(b.dataset.tva); if (prixTape === 'ttc') brouillon.unitPrice = htDuTtc(ttcTape); rafraichir(); });
+      const garder = () => {
+        const nom = ch('[data-tf-nom]'), faute = ch('input.champ-faute[data-montant]');
+        if (!brouillon.label.trim()) { nom.classList.add('champ-faute'); nom.focus(); toast(titre ? 'Écris le titre de la section, ou supprime-le.' : 'Écris ce que tu factures sur cette ligne : c\'est ce que ton client lira.', true); return; }
+        if (faute) { faute.focus(); toast('Ce nombre ne se lit pas. Écris-le avec une seule virgule : 1 250,500.', true); return; }
+        brouillon.label = brouillon.label.trim();
+        if (titre) l.label = brouillon.label;
+        else {
+          // (1.390.389) Le prix tapé ici est tapé, comme dans la grille : une quantité ou un client qui change ne le remplace
+          // plus. Et un ancien prix TTC ne survit pas à un autre prix : la grille en TTC l'aurait repris au changement de TVA.
+          const tva = brouillon.vatRate !== (Number(l.vatRate) || 0);
+          if (prixTape) l.prixManuel = true;
+          if (prixTape === 'ttc') l.puTtc = ttcTape; else if (prixTape || tva) delete l.puTtc;
+          Object.assign(l, brouillon); if (!brouillon.discount) delete l.discount;
+        }
+        touch(); fermer(); drawLines();
+      };
+      ch('[data-tf-ok]').onclick = garder;
+      ch('[data-tf-suppr]').onclick = () => { doc.lines.splice(i, 1); touch(); fermer(); drawLines(); toast(titre ? 'Titre retiré' : 'Ligne retirée'); };
+      // Toucher à côté, au téléphone, c'est d'abord ranger le clavier : la feuille reste. Ensuite elle se ferme, et ce qui a
+      // été tapé est gardé (il était jeté sans un mot) ; Échap, au clavier, abandonne.
+      let clavier = false;
+      voile.addEventListener('pointerdown', e => { clavier = e.target === voile && voile.contains(document.activeElement) && document.activeElement.matches('input, textarea'); });
+      voile.addEventListener('click', e => {
+        if (e.target !== voile) return;
+        if (clavier) { clavier = false; if (voile.contains(document.activeElement)) document.activeElement.blur(); return; }
+        if (JSON.stringify(brouillon) === depart) fermer(); else garder();
+      });
       document.addEventListener('keydown', echap);
       document.body.appendChild(voile);
-      dessiner();
+      rafraichir();
     }
     // (maquette « téléphone : code-barres ») La caméra lit le code ; l'article du catalogue qui le porte s'ajoute, une
     // quantité de plus s'il est déjà sur la pièce. Un code inconnu se dit, sans rien ajouter.
@@ -8627,7 +8774,10 @@
         // nouveau client : on reprend son taux de retenue à la source, sa langue et sa devise
         if (!isQ) { doc.withholdingRate = clientWithholding(doc.clientId); const sel = $('select[name=withholdingRate]', head); if (sel) sel.innerHTML = withholdingOptions(doc.withholdingRate); }
         const dueEtaitAuto = !!dueAuto && dueAuto === doc.dueDate;
+        // (1.390.389) La fiche du client pose SON délai : pas sur une échéance que la personne a choisie, ou tapée.
+        const dueTenue = !isQ && doc.type === 'facture' && !doc.number && doc.dueDate && (delaiChoisi || !dueEtaitAuto) ? doc.dueDate : '';
         applyClientDefaults(doc, doc.clientId);
+        if (dueTenue) doc.dueDate = dueTenue;
         echeanceDuClient(dueEtaitAuto);
         // (1.317.0, la droguerie jouée) Les lignes du catalogue posées au prix de l'ancien client prennent celui du nouveau
         // (sa liste de prix, le palier de leur quantité) : le brouillon commencé pour un particulier puis passé à l'hôtel
@@ -9189,7 +9339,7 @@
         sur.hidden = !fi;
         if (fi) {
           const bf = balance(fi);
-          const html = `${lfIc('annuler', 18)}<span class="txt"><b>Avoir sur ${h(fi.number)} · ${h(nomClientPiece(fi))}</b><span>Dans la devise et au taux de la facture. Il diminue ce qu'elle laisse à payer : ${C.money(Math.max(0, bf.remaining), docCur(fi))} aujourd'hui.</span></span><button type="button" class="btn btn-sm" id="ed-voir-facture">Voir la facture</button>`;
+          const html = `${lfIc('annuler', 18)}<span class="txt"><b>Avoir sur ${h(fi.number)} · ${h(nomClientPiece(fi))}</b><span>Écris ce que tu ENLÈVES de la facture, pas le bon nombre : 5 heures facturées au lieu de 2, tu mets 3. L'avoir diminue ce qu'elle laisse à payer : ${C.money(Math.max(0, bf.remaining), docCur(fi))} aujourd'hui.</span></span><button type="button" class="btn btn-sm" id="ed-voir-facture">Voir la facture</button>`;
           if (sur.dataset.sig !== html) { sur.dataset.sig = html; sur.innerHTML = html; $('#ed-voir-facture', sur).onclick = () => navigate('#/doc/' + fi.id); }
         }
       }
@@ -9326,7 +9476,8 @@
           ? (Number(doc.exchangeRate) > 0 ? `soit ${C.money(C.round3(net * Number(doc.exchangeRate)), company().currency)} au taux du ${lfJm(doc.date)}` : 'le taux manque : rien ne se convertit en dinars')
           : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>`}`;
         // (1.390.104, UXE-3) Le pied du téléphone dit le montant de la carte : une pièce sans ligne ne doit rien, pas le timbre.
-        const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(sansLigne && !isQ ? 0 : isQ || (isExtra && !isProforma) ? t.totalTTC : net, cur);
+        if (isInv || isAv) poserNetTel(netDuPied(sansLigne ? { ...t, netToPay: 0 } : t), cur);
+        else { const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(sansLigne && !isQ ? 0 : isQ || !isProforma ? t.totalTTC : net, cur); }
         const rs = $('#rs-du-client');
         if (rs) {
           const duClient = doc.clientId && Number(doc.withholdingRate) > 0 && Number(doc.withholdingRate) === Number(clientWithholding(doc.clientId));
@@ -10084,6 +10235,12 @@
     // qu'il faut changer.
     if ($('#clos-dup')) $('#clos-dup').onclick = () => duplicateDoc(stored);
     if ($('#lock-dup')) $('#lock-dup').onclick = () => duplicateDoc(stored);
+    // (1.390.389) Le bandeau de conflit vient à l'écran la première fois : au téléphone on enregistre du pied de la page, et la
+    // question restait deux écrans plus haut, pendant que la page montrait déjà la version de l'autre.
+    if ($('#ed-conflit') && conflitPiece && !conflitPiece.montre) {
+      conflitPiece.montre = true;
+      requestAnimationFrame(() => { const x = $('#ed-conflit'); if (x) x.scrollIntoView({ block: 'center' }); });
+    }
     $$('[data-conflit]').forEach(b => b.onclick = () => {
       if (!conflitPiece) return;
       const choisie = JSON.parse(JSON.stringify(b.dataset.conflit === 'mienne' ? conflitPiece.mienne : conflitPiece.autre));
@@ -10233,7 +10390,7 @@
       const a = [];
       if (emise && !annulee) {
         a.push({ titre: 'Envoyer' });
-        if ($('#email')) a.push({ icon: 'email', label: 'Par e-mail', hint: envois.length ? 'déjà envoyée : la renvoyer' : 'choisir les contacts', run: parBouton('email') });
+        if ($('#email')) a.push({ icon: 'email', cle: 'email', label: 'Par e-mail', hint: envois.length ? 'déjà envoyée : la renvoyer' : 'choisir les contacts', run: parBouton('email') });
         if ($('#wa')) a.push({ icon: 'message', label: 'Par WhatsApp', hint: 'le message porte le lien', run: parBouton('wa') });
         if ($('#lien-client')) a.push({ icon: 'client', label: 'Lien pour le client', hint: 'il la lit en ligne', run: parBouton('lien-client') });
         // (1.308.0) Une facture échue se relance même remise de la main à la main : la page Relances la compte déjà.
@@ -10267,7 +10424,7 @@
       }
       if (emise && isInv && !annulee) {
         a.push({ titre: 'Corriger' });
-        a.push({ icon: 'facture', label: 'Créer un avoir', hint: peutCorriger ? 'corrige une partie' : 'propriétaire ou administrateur', off: !peutCorriger, run: () => peutCorriger ? avoirSur(doc) : toast('Un avoir se fait par le propriétaire ou un administrateur : demande-le-lui.', true) });
+        a.push({ icon: 'facture', cle: 'avoir', label: 'Créer un avoir', hint: peutCorriger ? 'corrige une partie' : 'propriétaire ou administrateur', off: !peutCorriger, run: () => peutCorriger ? avoirSur(doc) : toast('Un avoir se fait par le propriétaire ou un administrateur : demande-le-lui.', true) });
         a.push({ icon: 'non', label: 'Avoir total', hint: peutCorriger ? 'neutralise toute la facture' : 'propriétaire ou administrateur', off: !peutCorriger, run: () => peutCorriger ? avoirSur(doc, true) : toast('Un avoir se fait par le propriétaire ou un administrateur : demande-le-lui.', true) });
       }
       if ($('#del')) { a.push({ sep: true });
@@ -10535,18 +10692,21 @@
         touch(); drawLines(); majEtiquettes();
       }
       // ── L'échéance : « à 30 jours · 23/11/2026 » ; son clic propose les délais d'usage, leurs dates calculées ─────
-      const finDeMois = iso => { const d = new Date(iso + 'T00:00:00Z'); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10); };
-      const DELAIS = [['reception', 'À réception', 0, false], ['15', '15 jours', 15, false], ['30', '30 jours', 30, false], ['30fm', '30 jours fin de mois', 30, true], ['45fm', '45 jours fin de mois', 45, true], ['60', '60 jours', 60, false]];
-      const dateDuDelai = ([, , j, fm]) => { const d = C.addDays(doc.date || C.today(), j); return fm ? finDeMois(d) : d; };
+      const dateDuDelai = x => dateAuDelai(doc.date || C.today(), delaiChoisiDe(x));
       // (issue 15 V-7) Un devis a une durée de VALIDITÉ, pas un délai de paiement : ni « à réception » ni « fin de mois », et
       // la fiche du client (son délai de paiement) n'a rien à en dire.
-      const VALIDITES = [['v15', '15 jours', 15, false], ['v30', '30 jours', 30, false], ['v60', '60 jours', 60, false], ['v90', '90 jours', 90, false]];
-      const LISTE_DL = isQ ? VALIDITES : DELAIS;
+      const LISTE_DL = isQ ? VALIDITES_DEVIS : DELAIS_PAIEMENT;
+      // (1.390.389) Le délai que la case nomme : celui que la pièce SUIT d'abord. Du 10 janvier, « 30 » et « 45 jours fin de
+      // mois » tombent tous deux le 28 février : la case disait 30 pour un client réglé à 45.
+      const delaiAffiche = () => {
+        const s = !dueAuto || dueAuto !== doc.dueDate ? null : typeof joursEcheance === 'object' ? joursEcheance : { paymentTermsDays: joursEcheance };
+        return (s && LISTE_DL.find(x => x[2] === s.paymentTermsDays && !!x[3] === !!s.paymentTermsEom)) || LISTE_DL.find(x => dateDuDelai(x) === doc.dueDate);
+      };
       function majEcheance() {
         const b = $('#ed-ech', head); if (!b) return;
         const due = doc.dueDate;
         if (!due) { b.innerHTML = '<span class="vide">à choisir</span>'; return; }
-        const d = LISTE_DL.find(x => dateDuDelai(x) === due);
+        const d = delaiAffiche();
         const j = doc.date ? C.daysBetween(doc.date, due) : null;
         const mot = d ? (d[0] === 'reception' ? 'à réception' : isQ ? d[1] : `à ${d[1]}`) : j != null && j >= 0 ? (isQ ? `${pl(j, 'jour')}` : `à ${pl(j, 'jour')}`) : '';
         const avant = doc.date && due < doc.date;
@@ -10558,7 +10718,7 @@
         const b = e.currentTarget;
         const cl = clientById(doc.clientId);
         ouvrirBulle(b, `<div class="pop-t">${isQ ? 'Validité' : 'Échéance'}</div>${!isQ && cl && cl.paymentTermsDays != null && cl.paymentTermsDays !== '' ? `<p class="pop-s">La fiche ${h(deNom(cl.name))} dit « à ${pl(cl.paymentTermsDays, 'jour')}${cl.paymentTermsEom ? ' fin de mois' : ''} » ; la facture le reprend.</p>` : ''}
-            ${LISTE_DL.map(x => choix('data-dl', x[0], x[1], C.fmtDate(dateDuDelai(x)), dateDuDelai(x) === doc.dueDate)).join('')}
+            ${LISTE_DL.map(x => choix('data-dl', x[0], x[1], C.fmtDate(dateDuDelai(x)), x === delaiAffiche())).join('')}
             <label class="pop-champ"><span>Une date précise…</span><input type="date" id="pop-date" value="${h(doc.dueDate || '')}" min="${h(doc.date || '')}"></label>
             ${cl && !isQ ? '<label class="pop-case"><input type="checkbox" id="pop-garder-dl"> Garder ce délai pour ce client</label>' : ''}
             ${isQ ? '' : `<p class="pop-n">Si l'échéance contredit tes conditions de paiement, SkanFact le dit avant d'émettre. Aucun plafond légal trouvé en Tunisie pour un délai entre entreprises : À VÉRIFIER avec un juriste.</p>`}`,
@@ -10567,6 +10727,8 @@
               const garder = $('#pop-garder-dl', pop) && $('#pop-garder-dl', pop).checked;
               fermer();
               const hid = $('input[name=dueDate]', head); hid.value = iso; hid.dispatchEvent(new Event('change', { bubbles: true }));
+              // (1.390.389) Le délai choisi suit la date de la pièce ; une date précise ne bouge plus.
+              delaiChoisi = !!delai; dueAuto = delai ? iso : ''; if (delai) joursEcheance = delaiChoisiDe(delai);
               if (garder && cl && delai) { cl.paymentTermsDays = delai[2]; cl.paymentTermsEom = !!delai[3]; save(true); toast(`${cl.name} : « ${delai[1]} » est gardé dans sa fiche.`); }
             };
             $$('[data-dl]', pop).forEach(x => x.onclick = () => { const d = LISTE_DL.find(y => y[0] === x.dataset.dl); poser(dateDuDelai(d), d); });
@@ -10868,6 +11030,7 @@
         Object.keys(doc).forEach(k => { delete doc[k]; });
         Object.assign(doc, o);
         cur = docCur(doc);
+        relireDelai();
         $$('[name]', head).forEach(el => {
           const v = doc[el.name];
           if (el.type === 'checkbox') el.checked = el.name === 'applyStamp' ? (isInv ? v !== false : v === true) : !!v;
@@ -11317,8 +11480,17 @@
   // (DIR-11, issue 8) Un avoir tiré d'une facture ne repropose pas ce que ses avoirs ÉMIS ont déjà repris. Une ligne d'avoir
   // reprend une ligne de la facture quand elle désigne le même article (ou le même libellé) AU MÊME PRIX ; une remise (autre
   // prix) ne retire aucune quantité. Les déductions et les titres restent ; une facture entièrement reprise repart d'une ligne vide.
+  const cleLigneAvoir = l => (l.itemId ? 'i:' + l.itemId : 'l:' + String(l.label || '').trim().toLowerCase()) + '@' + C.round3(Number(l.unitPrice) || 0);
+  // (1.390.389) Ce que la facture porte de cette ligne d'avoir, et ce que ses avoirs émis en ont déjà retiré ; rien pour une
+  // ligne ajoutée à la main ou une remise (un autre prix) : il n'y a alors aucune quantité à comparer.
+  function lignePorteeParLaFacture(inv, l) {
+    if (!inv) return null;
+    const k = cleLigneAvoir(l), somme = lignes => (lignes || []).reduce((a, x) => a + (!x.noDiscount && !C.estTitre(x) && cleLigneAvoir(x) === k ? Number(x.qty) || 0 : 0), 0);
+    const qte = C.round3(somme(inv.lines));
+    return qte > 0.0005 ? { qte, repris: C.round3(Math.min(qte, C.creditsFor(data, inv.id).reduce((a, x) => a + somme(x.lines), 0))) } : null;
+  }
   function lignesRestantAAvoiser(inv) {
-    const cle = l => (l.itemId ? 'i:' + l.itemId : 'l:' + String(l.label || '').trim().toLowerCase()) + '@' + C.round3(Number(l.unitPrice) || 0);
+    const cle = cleLigneAvoir;
     const repris = new Map();
     C.creditsFor(data, inv.id).forEach(a => (a.lines || []).forEach(x => {
       if (x.noDiscount || C.estTitre(x)) return;
@@ -11440,6 +11612,24 @@
       if (id && [...sel.options].some(o => o.value === id) && sel.value !== id) { sel.value = id; form.dispatchEvent(new Event('change', { bubbles: true })); }
     };
   }
+
+  // (1.390.389) Le mode proposé pour un paiement NEUF : celui du dernier paiement de ce client (de ce fournisseur), sinon le
+  // dernier noté dans l'entreprise, sinon le premier de la liste. « Virement » revenait à chaque fois chez un artisan payé en
+  // espèces depuis toujours. Un ticket de caisse ne dit rien d'une facture ; une traite ou un paiement en ligne non plus.
+  function modePropose(pieces, duTiers) {
+    let mieux = null;
+    for (const d of pieces) {
+      if (C.estTicket(d)) continue;
+      for (const p of d.payments || []) {
+        if (!['virement', 'cheque', 'especes', 'carte'].includes(p.method) || C.estRejet(p)) continue;
+        const q = { mode: p.method, moi: duTiers(d) ? 1 : 0, le: p.date || '' };
+        if (!mieux || q.moi > mieux.moi || (q.moi === mieux.moi && q.le >= mieux.le)) mieux = q;
+      }
+    }
+    return mieux ? mieux.mode : (C.PAYMENT_METHODS[0] || [''])[0];
+  }
+  const modeDuClient = clientId => modePropose(data.documents, d => !!clientId && d.clientId === clientId);
+  const modeDuFournisseur = supplierId => modePropose(data.purchases || [], p => !!supplierId && p.supplierId === supplierId);
 
   // `pay` : le paiement à modifier. Un paiement ne se modifiait pas — la seule action de sa ligne
   // était « ✕ » — donc une erreur de compte, de date ou de mode obligeait à supprimer et resaisir.
@@ -11581,7 +11771,7 @@
     const sous = rend ? `${h(inv.number)} — trop-perçu à rendre ${C.money(aRendre, cur)}` : `${h(inv.number)} — reste à payer ${C.money(p0 ? Math.max(0, b.remaining) : reste, cur)}`;
     // (1.155.0, maquette de la facture) La fenêtre d'un paiement : le montant en grand avec « Tout le reste », la date et le
     // compte, le mode en boutons, la référence ; la retenue gardée par le client dite avant ; le bouton dit ce qui suivra.
-    const modeur = p0 ? p0.method : (C.PAYMENT_METHODS[0] || [''])[0];
+    const modeur = p0 ? p0.method : modeDuClient(inv.clientId);
     // (issue 15 V-13) On ne rend pas de l'argent par une traite : un remboursement propose les autres moyens.
     const modesP = rend ? C.PAYMENT_METHODS.filter(m => m[0] !== 'traite' || m[0] === modeur) : C.PAYMENT_METHODS;
     const charteP = inv.type === 'facture' || inv.type === 'avoir';
@@ -11641,6 +11831,7 @@
           const f = $('#pf2', root), m = $('[name=amount]', root), ok = $('#ok', root);
           const suivreP = compteSuitLeMode(f, p0);
           $$('[data-mode]', root).forEach(b => b.onclick = () => { $('[name=method]', f).value = b.dataset.mode; $$('[data-mode]', root).forEach(x => x.classList.toggle('on', x === b)); suivreP(b.dataset.mode); });
+          if (!p0) suivreP(modeur);
           $$('[data-vite]', root).forEach(b => b.onclick = () => {
             $$('[data-vite]', root).forEach(x => x.classList.toggle('on', x === b));
             if (b.dataset.vite === 'tout') m.value = C.money(reste, null, C.decimalsFor(cur)); else { m.value = ''; m.focus(); }
@@ -11768,7 +11959,7 @@
     // (1.387.71, issue 15 V-13) Les mêmes moyens et les mêmes champs que la fenêtre d'UNE facture : la traite, et
     // l'échéance d'un effet (un chèque ou une traite remis pour plusieurs factures compte à la banque à son échéance).
     const modes = C.PAYMENT_METHODS;
-    const modeur = modes.some(m => m[0] === o.method) ? o.method : 'virement';
+    const modeur = modes.some(m => m[0] === o.method) ? o.method : modeDuClient(clientId);
     const echeance = d => !d.dueDate ? '<span class="muted">—</span>' : d.dueDate < C.today() ? `${C.fmtDate(d.dueDate)}<div class="small warn-text">${pl(C.daysBetween(d.dueDate, C.today()), 'jour')} de retard</div>` : C.fmtDate(d.dueDate);
     const total0 = C.round3(l.reduce((a, d) => a + reste(d), 0));
     modal(`<h2>${h(nom)} règle plusieurs factures en un paiement</h2>
@@ -11796,6 +11987,7 @@
       const totalC = () => C.round3(cochees().reduce((a, d) => a + reste(d), 0));
       const repartir = v => { let x = C.round3(v); return cochees().map(d => { const m = C.round3(Math.min(reste(d), Math.max(0, x))); x = C.round3(x - m); return [d, m]; }); };
       $$('[data-mode]', root).forEach(b => b.onclick = () => { $('[name=method]', fE).value = b.dataset.mode; $$('[data-mode]', root).forEach(x => x.classList.toggle('on', x === b)); suivreE(b.dataset.mode); annoncer(); });
+      if (!o.accountId) suivreE(modeur);
       function annoncer() {
         const v = formValues(fE), montant = lireMontant(mE.value), parts = repartir(montant), d0 = v.date || C.today();
         const part = new Map(parts);
@@ -12102,7 +12294,7 @@
       <form id="cf" class="grid-2">
         <label class="field span-2 obligatoire">${lbl('Nom / Raison sociale', 'cl.name')}<input type="text" name="name" value="${h(c.name)}" required></label>
         ${field(lbl('Matricule fiscal / CIN', 'co.matricule'), 'matricule', c.matricule).replace(/<\/label>$/, '<small class="cf-aide" id="cf-mf-aide" aria-live="polite"></small></label>')}
-        ${field(lbl('Téléphone', 'cl.phone'), 'phone', c.phone)}
+        ${field(lbl('Téléphone', 'cl.phone'), 'phone', c.phone, 'tel')}
         <label class="field">${lbl('Adresse', 'cl.address')}<textarea name="address">${h(c.address)}</textarea></label>
         <div class="cf-ville">${field(lbl('Ville', 'cl.city'), 'city', c.city || '', 'text', 'placeholder="Sfax"')}
           ${field(lbl('Pays', 'cl.country'), 'country', c.country || '', 'text', 'placeholder="Tunisie"')}</div>
@@ -12417,6 +12609,11 @@
   // chaque « / » — là où un comptable le coupe aussi —, jamais au milieu d'un groupe.
   const mfCoupable = mf => h(mf || '').replace(/\//g, '/<wbr>');
   const telLisible = tel => String(tel || '').split(/\s*\/\s*/).filter(Boolean).map(x => `<span class="nw">${h(x)}</span>`).join(' / ');
+  // (1.390.389) Sur une fiche, un numéro s'APPELLE : un lien par numéro ; au téléphone, « Appeler » est aussi en tête de la fiche
+  // (il fallait descendre deux mille points pour lire un numéro qui ne se touchait pas).
+  const numerosDe = tel => String(tel || '').split(/\s*\/\s*/).filter(x => /\d/.test(x)).map(x => [x.trim(), 'tel:' + x.replace(/[^\d+]/g, '')]);
+  const telAppeler = tel => numerosDe(tel).map(([x, lien]) => `<a class="nw tel-lien" href="${h(lien)}">${h(x)}</a>`).join(' / ');
+  const boutonAppeler = tel => numerosDe(tel).slice(0, 1).map(([x, lien]) => `<a class="btn tel-seul" data-appeler href="${h(lien)}" aria-label="Appeler le ${h(x)}">${lfIc('appel', 16)} Appeler</a>`).join('');
   const clientState = { q: '', f: '', sort: null, page: 1, cur: -1 };
   const clientDocState = { sort: null, page: 1 };  // liste des documents dans la fiche client
 
@@ -13179,7 +13376,7 @@
       : prochaineC ? `ceux du catalogue<small>la liste ${nomListe(prochaineC)} vaudra pour lui à partir du ${h(C.fmtDate(prochaineC.depuis))}</small>` : 'ceux du catalogue';
     const droite = `<div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Coordonnées</b>${peutEcrire ? '<button type="button" class="btn btn-sm" data-modifier>Modifier</button>' : ''}</div>
         <dl class="cf-dl"><dt>Contact</dt><dd>${c.contact ? h(c.contact) : '<span class="mu">—</span>'}</dd>
-        <dt>Téléphone</dt><dd>${c.phone ? telLisible(c.phone) : '<span class="mu">—</span>'}</dd>
+        <dt>Téléphone</dt><dd>${c.phone ? telAppeler(c.phone) || h(c.phone) : '<span class="mu">—</span>'}</dd>
         <dt>E-mail</dt><dd>${c.email ? h(c.email) : '<span class="manque">à renseigner</span><small>pour lui envoyer ses pièces et ses relances</small>'}</dd>
         <dt>Adresse</dt><dd>${h(C.adresseImprimee(c)).replace(/\n/g, '<br>') || '<span class="mu">—</span>'}</dd>
         <dt>${C.numeroFiscalEtranger(c.matricule) ? 'N° fiscal' : 'MF / CIN'}</dt><dd>${c.matricule ? mfCoupable(c.matricule) : ailleurs ? '<span class="mu">sans matricule tunisien</span>' : '<span class="manque">à renseigner</span><small>ou son CIN pour un particulier</small>'}</dd></dl></div>
@@ -13202,7 +13399,7 @@
      l'État en payant (le 411 est débité du brut, 10.14.0). Sans cette ligne, la fiche disait 7 567,822 DT et la balance du
      cabinet 7 683,022 DT, sans que rien dise d'où venait l'écart. */
   sum.rsASubir > 0.0005 && sum.net > 0.0005 ? `<p class="sous" id="cf-rs">En payant, il gardera aussi ${mo(sum.rsASubir)} de retenue à la source pour l'État : son compte chez ton comptable porte ${mo(C.round3(sum.net + sum.rsASubir))}.</p>` : ''}</div>
-        <div class="actions">${secondaire}${releveSec}<button type="button" class="row-menu-btn btn ico" data-rowmenu="CL:${h(c.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions" title="Les autres gestes">${lfIc('plus', 16)}</button>${principal}</div></div>
+        <div class="actions">${boutonAppeler(c.phone)}${secondaire}${releveSec}<button type="button" class="row-menu-btn btn ico" data-rowmenu="CL:${h(c.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions" title="Les autres gestes">${lfIc('plus', 16)}</button>${principal}</div></div>
       ${bandeaux.length ? `<div class="cf-bandeaux">${bandeaux.join('')}<div id="cf-ttn"></div></div>` : '<div class="cf-bandeaux"><div id="cf-ttn"></div></div>'}
       <div class="cf-fiche"><div class="cf-gauche"><div class="cf-carte">
         <div class="cf-onglets" role="tablist" aria-label="Sa fiche">${CF_ONGLETS.filter(([id]) => id !== 'avant' || avant.liste.length).map(([id, n]) => `<button type="button" role="tab" data-onglet="${id}" aria-selected="${st.onglet === id}">${n}${nbOnglet[id] ? ` <small${id === 'relances' ? ' class="r"' : ''}>${nbOnglet[id]}</small>` : ''}</button>`).join('')}</div>
@@ -14564,9 +14761,11 @@
     // il sert ; les gestes de l'onglet à droite.
     const SOUS = { presta: 'Ce que tu vends, avec son prix, sa TVA et son unité : tes devis et tes factures le reprennent d\'un clic',
       modeles: 'Des devis et des factures prêts à reprendre, enregistrés depuis une pièce', textes: 'Des phrases que tu ajoutes aux notes d\'une pièce en un clic' };
+    // (1.390.389) La page porte le nom que le menu lui donne, comme toutes les autres ; l'onglet ouvert dit « Prestations ». Au
+    // téléphone, où le chemin ne montre qu'« Accueil », on touchait « Catalogue » et on arrivait sur « Prestations ».
     const head = () => {
       const t = TABS.find(x => x[0] === catalogTab);
-      return `<div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Catalogue</span></div><h1>${t[1]} ${info(t[2])}</h1><p class="sous">${h(SOUS[catalogTab] || '')}</p></div><div class="actions">
+      return `<div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Catalogue</span></div><h1>Catalogue ${info(t[2])}</h1><p class="sous">${h(SOUS[catalogTab] || '')}</p></div><div class="actions">
         ${catalogTab === 'presta' && (catalogState.archives || data.catalog.some(c => c.archived)) ? `<button class="btn btn-ghost" id="cat-archives" aria-pressed="${!!catalogState.archives}">${catalogState.archives ? 'Retour au catalogue' : `Archivés (${data.catalog.filter(c => c.archived).length})`}</button>` : ''}
         ${catalogTab === 'presta' && peutEcrireDossier('catalog') ? `<button class="btn" id="imp-catalogue">Importer…</button><button class="btn${data.catalog.length ? ' btn-primary' : ''}" id="new">+ ${motsCatalogue().nouveau}</button>` : ''}
         ${catalogTab === 'textes' ? '<button class="btn btn-primary" id="new-snip">+ Nouveau texte</button>' : ''}
@@ -14770,7 +14969,7 @@
   async function sendByEmail(doc, kind, extra, afterSend, o) {
     if (!(o && o.exempleAccepte) && await demoBlock('Envoyer un e-mail')) return;
     const client = clientById(doc.clientId);
-    if (!client) return toast('Choisis un client.', true);
+    if (!client) return toast(refusSansFiche(doc), true);
     // La messagerie AVANT la fenêtre : sa dernière phrase dit ce qui va se passer (« s'ouvre dans
     // Mail avec le PDF joint »), et elle doit dire vrai dès le premier envoi.
     kind = kind || doc.type;
@@ -14794,7 +14993,10 @@
     const adresses = [...new Set([client.email, ...(String(client.email2 || '').split(/[,;\s]+/))].map(x => String(x || '').trim()).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))];
     const moi = String((company() || {}).email || '').trim();
     const etatTtn = factureM ? ((await bridge.etatsTtnDe([doc.id]).catch(() => ({})))[doc.id] || null) : null;
-    const pasSignee = factureM && C.isLocked(doc) && !C.estDemo(data) && etatTtn && etatTtn.etat === 'a_signer';
+    // (1.390.389) Tant que la facture électronique est « à venir », rien ne manque : ni bandeau, ni fichier à attendre.
+    const ttnDit = etatTtn && !aVenir('efacture');
+    const pasSignee = factureM && C.isLocked(doc) && !C.estDemo(data) && ttnDit && etatTtn.etat === 'a_signer';
+    const aRegler = pasSignee && estResponsable() && bridge.signaturePrete() === false;
     // (1.155.0, maquette « Relancer ») La relance : le canal avec l'adresse, le modèle choisi parmi les trois niveaux, le
     // message prêt (qu'on peut retoucher), la case du PDF et du lien, et ce qui s'est passé jusqu'ici. Sans « À » ni objet.
     const envoisD = (doc.emails || []).filter(x => !/^relance/.test(x.kind || '')), relancesD = (doc.emails || []).filter(x => /^relance/.test(x.kind || ''));
@@ -14814,12 +15016,14 @@
         <label class="field"${relanceM ? ' hidden' : ''}>${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(m.subject)}"></label>
         <label class="field env-msg"><span class="vh">Message</span><textarea name="body" rows="8">${h(m.body)}</textarea></label>
         ${lien ? (relanceM ? `<label class="pop-case"><input type="checkbox" name="lien" checked> Joindre le lien de la ${doc.type === 'avoir' ? 'pièce' : 'facture'} <small class="muted">· le client la lit, et la règle en ligne si le paiement est branché</small></label>` : '<input type="checkbox" name="lien" checked hidden>') : ''}
-        <div class="env-pj"${relanceM ? ' hidden' : ''}>${lien ? '' : `<span class="env-chip attire">${lfIc('piece', 13)}PDF à joindre toi-même</span>`}${lien ? `<span class="env-chip">${lfIc('entree', 13)}lien de la pièce</span>` : ''}${charteM && etatTtn ? `<span class="env-chip${etatTtn.etat === 'acceptee' ? '' : ' attire'}">${lfIc('cadenas', 13)}fichier El Fatoora : ${etatTtn.etat === 'acceptee' ? 'accepté' : 'après la signature'}</span>` : ''}</div>
+        <div class="env-pj"${relanceM ? ' hidden' : ''}>${lien ? '' : `<span class="env-chip attire">${lfIc('piece', 13)}PDF à joindre toi-même</span>`}${lien ? `<span class="env-chip">${lfIc('entree', 13)}lien de la pièce</span>` : ''}${charteM && ttnDit ? `<span class="env-chip${etatTtn.etat === 'acceptee' ? '' : ' attire'}">${lfIc('cadenas', 13)}fichier El Fatoora : ${etatTtn.etat === 'acceptee' ? 'accepté' : 'après la signature'}</span>` : ''}</div>
         ${relanceM ? `<p class="note-v">${lfIc('horloge', 13)}${histoRelance()}</p>` : ''}
-        ${pasSignee && !relanceM ? `<div class="bandeau ambre">${lfIc('aide', 18)}<span class="txt"><b>Pas encore signée</b><span>Elle part sans le fichier El Fatoora. Signe d'abord, ou envoie quand même.</span></span><button type="button" class="btn btn-sm" id="env-signer">Signer d'abord</button></div>` : ''}
+        ${pasSignee && !relanceM ? `<div class="bandeau ambre">${lfIc('aide', 18)}<span class="txt"><b>Pas encore signée</b><span>Elle part sans le fichier El Fatoora.${signatureOuverte() ? ' Signe d\'abord, ou envoie quand même.' : aRegler ? ' La signature n\'est pas encore prête : personne n\'est désigné pour signer, ou le service n\'est pas branché.' : ''}</span></span>${signatureOuverte() ? '<button type="button" class="btn btn-sm" id="env-signer">Signer d\'abord</button>' : aRegler ? '<button type="button" class="btn btn-sm" id="env-regler">Voir le réglage</button>' : ''}</div>` : ''}
       </form>
       <p class="small muted" id="mf-envoi">${lien ? 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. Le lien de la pièce s\'ajoute avant la formule de politesse.' : 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer.'}</p>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : 'Envoyer à 1 contact'}</button></div>`;
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : 'Envoyer'}</button></div>`;
+    // Le bouton après un envoi qui a échoué : il redit ce qu'il fait (l'ancienne fenêtre ouvre la messagerie).
+    let remettreOk = b => { b.textContent = 'Ouvrir dans la messagerie'; };
     modal(charteM ? formeCharteM() : `<h2>${mtitle}</h2>
       <form id="mf" class="grid-2">
         ${field(lbl('Destinataire', 'mail.to'), 'to', m.to, 'email', 'placeholder="email@client.tn"')}
@@ -14833,7 +15037,7 @@
         if (charteM) {
           const f = $('#mf', root), to = $('[name=to]', f), ok = $('#ok', root), autre = $('#env-autre-v', root);
           const choisies = () => [...$$('[data-adresse]', root).filter(x => x.checked).map(x => x.dataset.adresse), ...(autre && !autre.hidden && /@/.test(autre.value) ? [autre.value.trim()] : [])];
-          const majA = () => { const l = choisies(); to.value = l.join(','); $$('.env-c', root).forEach(c => c.classList.toggle('on', $('input', c).checked)); ok.innerHTML = `${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : `Envoyer à ${pl(Math.max(1, l.length), 'contact')}`}`; };
+          const majA = () => { const l = choisies(); to.value = l.join(','); $$('.env-c', root).forEach(c => c.classList.toggle('on', $('input', c).checked)); ok.innerHTML = `${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : l.length ? `Envoyer à ${pl(l.length, 'contact')}` : 'Envoyer'}`; };
           $$('[data-adresse]', root).forEach(x => x.onchange = majA);
           $('#env-autre', root).onclick = () => { autre.hidden = false; autre.focus(); };
           autre.oninput = majA;
@@ -14850,7 +15054,11 @@
             $('[name=subject]', f).value = n.subject;
             $('[name=body]', f).value = lien ? bridge.sansPieceJointe(n.body) : n.body;
           };
-          const sg = $('#env-signer', root); if (sg) sg.onclick = () => { close(); const x = $('[data-frise=signer]'); if (x) x.click(); };
+          // (1.390.389) Le même geste que « Signer » sur la pièce, d'où qu'on envoie : la fenêtre cherchait le bouton de la frise
+          // pour cliquer dessus, et se fermait sans rien faire quand il n'y était pas (la liste, les relances).
+          const sg = $('#env-signer', root); if (sg) sg.onclick = () => { close(); const x = docById(doc.id) || doc; bridge.signerPiece(x, modal, () => exporterTeif(docById(doc.id) || doc)); };
+          const rg = $('#env-regler', root); if (rg) rg.onclick = () => { close(); allerParametres('efacture', 'p-efacture'); };
+          remettreOk = majA;
           majA();
         }
         $('#ok', root).onclick = async () => {
@@ -14894,7 +15102,7 @@
             toast(`Envoi noté sur ${stored.number || 'la pièce'}.`);
             render();
           };
-        } catch (e) { b.disabled = false; b.textContent = 'Ouvrir dans la messagerie'; toast(plainError(e), true); }
+        } catch (e) { b.disabled = false; remettreOk(b); toast(plainError(e), true); }
       }; });
   }
   function sendReminder(item, canal) {
@@ -14911,7 +15119,7 @@
   async function sendByWhatsApp(doc, kind, extra, afterSend, o) {
     if (!(o && o.exempleAccepte) && await demoBlock('Envoyer par WhatsApp')) return;
     const client = clientById(doc.clientId);
-    if (!client) return toast('Choisis un client.', true);
+    if (!client) return toast(refusSansFiche(doc), true);
     kind = kind || doc.type;
     const m = C.emailFor(kind, doc, client, company(), extra, data);
     // (plateforme) Le lien de la pièce au lieu du PDF à glisser (brique 79) ; d'un devis aussi (le devis par son lien).
@@ -15823,7 +16031,7 @@
       const auLivreDe = x => { const a = auLivreRel[x.doc.number]; return a && a.montant > 0.0005 && docCur(x.doc) === cur ? a : null; };
       const row = x => `<tr class="${x.snoozed ? 'snoozed' : ''}">
         <td><strong><a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a></strong><div class="small muted">${h(x.doc.subject || '')}</div>${auLivreDe(x) ? `<div class="small ok-text" data-au-livre>${C.money(auLivreDe(x).montant, cur)} déjà réglés au livre de ton cabinet le ${C.fmtDate(auLivreDe(x).le)}</div>` : ''}</td>
-        <td><a href="#/client/${x.doc.clientId}">${h(clientName(x.doc.clientId))}</a></td>
+        <td>${x.doc.clientId ? `<a href="#/client/${x.doc.clientId}">${h(clientName(x.doc.clientId))}</a>` : h(nomClientPiece(x.doc))}</td>
         <td>${C.fmtDate(x.doc.dueDate)}</td>
         <td class="r">${x.daysLate} j <span class="level l${x.level}" title="La relance à envoyer maintenant, d'après le retard">${h(C.REMINDER_LABELS[x.level])} à envoyer</span></td>
         <td class="r">${C.money(x.remaining, docCur(x.doc))}</td>
@@ -15848,17 +16056,17 @@
         <td class="actions nw">${g.clientId ? `<button type="button" class="btn btn-sm" data-rel-avant="${h(g.clientId)}">${g.factures.length > 1 ? `Relancer les ${g.factures.length}` : 'Relancer'}</button>` : ''}</td></tr>`;
       const vue = relState.vue === 'client' ? 'client' : 'facture';
       const ligneClient = g => `<tr data-groupe="${h(g.clientId)}">
-        <td><a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a><div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `<a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a>`).join(', ')}</div></td>
+        <td>${g.clientId ? `<a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a>` : `<strong>${h(nomClientPiece(g.factures[0].doc))}</strong>`}<div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `<a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a>`).join(', ')}</div></td>
         <td class="r nw">${g.retard} j <span class="level l${g.level}" title="La relance à envoyer maintenant, d'après le retard">${h(C.REMINDER_LABELS[g.level])} à envoyer</span></td>
         <td class="r nw">${C.money(g.reste, cur)}${g.devises.length > 1 || g.devises[0] !== cur ? '<div class="small muted">converti en ' + h(cur) + '</div>' : ''}</td>
         <td>${g.derniere ? derniereRelance({ lastReminder: g.derniere, reminders: [g.derniere] }, true) : '<span class="muted">jamais</span>'}</td>
-        <td class="actions nw"><button type="button" class="btn btn-sm" data-rel-client="${h(g.clientId)}">${g.factures.length > 1 ? `Relancer les ${g.factures.length}` : 'Relancer'}</button>
-          <button type="button" class="btn btn-sm btn-lien" data-releve="${h(g.clientId)}">Relevé</button></td></tr>`;
+        <td class="actions nw">${g.clientId ? `<button type="button" class="btn btn-sm" data-rel-client="${h(g.clientId)}">${g.factures.length > 1 ? `Relancer les ${g.factures.length}` : 'Relancer'}</button>
+          <button type="button" class="btn btn-sm btn-lien" data-releve="${h(g.clientId)}">Relevé</button>` : `<a class="btn btn-sm" href="#/doc/${h(g.factures[0].doc.id)}">Ouvrir la facture</a>`}</td></tr>`;
       // (1.390.118, revue du 30/11, V-15) La pastille du retard dit la relance À ENVOYER : « 1396 j · Dernière relance » se lisait
       // comme une relance déjà faite, à côté de la colonne « Dernière relance : jamais ».
       const relCols = [
         { key: 'number', label: 'Facture', asc: true, val: x => x.doc.number || '' },
-        { key: 'client', label: 'Client', asc: true, val: x => clientName(x.doc.clientId).toLowerCase() },
+        { key: 'client', label: 'Client', asc: true, val: x => nomClientPiece(x.doc).toLowerCase() },
         { key: 'due', label: 'Échéance', asc: true, val: x => x.doc.dueDate || '' },
         { key: 'late', label: 'Retard', r: true, val: x => x.daysLate },
         { key: 'rest', label: 'Reste à payer', r: true, val: x => C.toBase(x.doc, x.remaining, company()) },
@@ -15884,13 +16092,20 @@
       // sans réponse. Ceux qui nomment une section y mènent.
       const enCours = all.filter(C.aRelancer).concat(avAll.filter(C.aRelancer));
       const nAttente = all.filter(x => x.attente).length + avAll.filter(x => x.attente).length;
+      // (1.390.389) Ce qui est mis de côté se dit : une facture reportée a 25 jours de retard, et la tuile répondait « aucune
+      // facture en retard » au-dessus de « Reportées · Retard 25 j ». Une facture contestée ET reportée ne se compte qu'une fois.
+      const nReport = all.filter(x => x.snoozed && !x.litige).length, nLitige = all.filter(x => x.litige).length;
+      const deCote = [nReport ? pl(nReport, 'reportée') : '', nLitige ? pl(nLitige, 'contestée') : ''].filter(Boolean);
+      const rienARelancer = nAttente || deCote.length ? 'rien à relancer aujourd\'hui' : 'aucune facture en retard';
+      const versDeCote = nAttente ? 'r-attente' : nReport ? 'r-reportees' : nLitige ? 'r-litiges' : '';
       const aRecuperer = C.round3(enCours.reduce((s2, x) => s2 + C.toBase(x.doc, x.remaining, company()), 0));
       // « Plus de 45 jours » dit un retard, pas un geste à faire : une facture relancée qui attend sa réponse y reste.
       const vieux = all.concat(avAll).filter(x => !x.snoozed && x.level === 3);
       const vieuxAttente = vieux.filter(x => x.attente).length;
       // (1.321.0) Une facture contestée reste un retard ancien, mais ne se relance pas : la tuile le dit au lieu d'un ton.
       const vieuxLitige = vieux.filter(x => x.litige).length;
-      const vieuxSous = !vieux.length ? 'aucun retard ancien' : vieuxLitige === vieux.length ? (vieux.length > 1 ? 'contestées par le client' : 'contestée par le client')
+      const vieuxReport = all.filter(x => x.snoozed && x.level === 3).length;
+      const vieuxSous = !vieux.length ? (vieuxReport ? pl(vieuxReport, 'reportée') : 'aucun retard ancien') : vieuxLitige === vieux.length ? (vieux.length > 1 ? 'contestées par le client' : 'contestée par le client')
         : vieuxAttente === vieux.length ? (vieux.length > 1 ? 'relancées, elles attendent leur réponse' : 'relancée, elle attend sa réponse')
           : `au ton « ${h(C.REMINDER_LABELS[3])} »${vieuxLitige ? ` · dont ${pl(vieuxLitige, 'contestée')}` : ''}`;
       const soonAll = q ? data.documents.filter(d => d.type === 'facture' && ['envoyée', 'partielle'].includes(effStatus(d)) && d.dueDate >= C.today() && C.daysBetween(C.today(), d.dueDate) <= 7) : soon;
@@ -15899,7 +16114,7 @@
       const chiffreRl = (lbl2, val, sous, ton, aller) => `<div class="mg-chiffre"${aller ? ` data-aller="${aller}" role="button" tabindex="0"` : ''}><span class="mu">${lbl2}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
       const resumeEl = $('#rel-resume');
       resumeEl.hidden = rienDuTout;
-      resumeEl.innerHTML = rienDuTout ? '' : chiffreRl('À relancer', String(enCours.length), (enCours.length ? `${montantU(aRecuperer, cur)} à récupérer` : nAttente ? 'rien à relancer aujourd\'hui' : 'aucune facture en retard') + (nAttente ? ` · ${nAttente > 1 ? `${nAttente} attendent leur réponse` : '1 attend sa réponse'}` : ''), enCours.length ? 'rouge' : 'vert', nAttente && !enCours.length ? 'r-attente' : '')
+      resumeEl.innerHTML = rienDuTout ? '' : chiffreRl('À relancer', String(enCours.length), (enCours.length ? `${montantU(aRecuperer, cur)} à récupérer` : rienARelancer) + (nAttente ? ` · ${nAttente > 1 ? `${nAttente} attendent leur réponse` : '1 attend sa réponse'}` : '') + (enCours.length ? '' : deCote.map(x => ` · ${x}`).join('')), enCours.length ? 'rouge' : 'vert', enCours.length ? '' : versDeCote)
         + chiffreRl('Plus de 45 jours', String(vieux.length), vieuxSous, vieux.length ? (vieuxAttente + vieuxLitige >= vieux.length ? 'ambre' : 'rouge') : '')
         + chiffreRl('Échéances sous 7 jours', String(soonAll.length), soonAll.length ? `${montantU(bientotDT, cur)} attendus — voir lesquelles` : 'rien n\'arrive à échéance', soonAll.length ? 'ambre' : '', soonAll.length ? 'r-bientot' : '')
         + chiffreRl('Devis sans réponse', String(quotesAll.length), quotesAll.length ? 'envoyés il y a plus de 10 jours — voir lesquels' : 'aucun devis en attente', quotesAll.length ? 'ambre' : '', quotesAll.length ? 'r-devis' : '');
@@ -15917,7 +16132,7 @@
           <input type="search" id="rel-q" placeholder="Rechercher : n°, client, objet…" value="${h(relState.q)}">
           ${q ? `<span class="small muted">${od.length} sur ${nAll}</span>${filterReset(true)}` : ''}`, all.length, !!q)}
         ${od.length ? `<div class="banner">${pl(od.length, 'facture')} à relancer${vue === 'client' ? ` chez ${pl(groupes.length, 'client')}` : ''} — ${C.money(total, cur)} à récupérer</div>`
-          : avOd.length ? '' : `<div class="banner info">${q ? 'Aucune facture ne correspond à cette recherche.' : `Aucune facture à relancer aujourd'hui${attente.length ? ` : ${attente.length > 1 ? `${attente.length} relancées attendent leur réponse` : '1 relancée attend sa réponse'}` : ''}${later.length ? `${attente.length ? ', ' : ' ('}${pl(later.length, 'reportée')}${attente.length ? '' : ')'}` : ''}.`}</div>`}
+          : avOd.length ? '' : `<div class="banner info">${q ? 'Aucune facture ne correspond à cette recherche.' : `Aucune facture à relancer aujourd'hui${attente.length ? ` : ${attente.length > 1 ? `${attente.length} relancées attendent leur réponse` : '1 relancée attend sa réponse'}` : ''}${later.length || litiges.length ? `${attente.length ? ', ' : ' ('}${[later.length ? pl(later.length, 'reportée') : '', litiges.length ? pl(litiges.length, 'contestée') : ''].filter(Boolean).join(', ')}${attente.length ? '' : ')'}` : ''}.`}</div>`}
         ${!q && all.length && peutEcrireAuCabinet() ? carteImpayesPourLeComptable() : ''}
         ${od.length && plusieurs ? `<div class="choix-t rl-vue" role="tablist" aria-label="Ranger par"><button type="button" data-rl-vue="facture"${vue === 'facture' ? ' class="on"' : ''}>Par facture</button><button type="button" data-rl-vue="client"${vue === 'client' ? ' class="on"' : ''}>Par client</button></div>` : ''}
         ${od.length && vue === 'client' && plusieurs ? `<table class="list rl-t rl-clients"><colgroup><col class="c-cl"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup><thead><tr><th>Client</th><th class="r">Plus grand retard</th><th class="r">Reste à payer</th><th>Dernière relance</th><th></th></tr></thead><tbody>${groupes.map(ligneClient).join('')}</tbody></table>`
@@ -16533,7 +16748,7 @@
     'p-modules': { onglet: 'modules', titre: 'Ce que ton menu affiche', mots: 'modules menu masquer afficher pages barre laterale' },
     'p-compta-livres': { onglet: 'modules', titre: 'Comptabilité complète', mots: 'grand livre balance etats financiers comptabilite complete option' },
     'p-apparence': { onglet: 'affichage', titre: 'Thème', mots: 'theme mode sombre nuit noir clair jour systeme apparence' },
-    'p-densite': { onglet: 'affichage', titre: 'Taille du texte', mots: 'taille texte compact confortable densite lignes' },
+    'p-densite': { onglet: 'affichage', titre: 'Taille du texte', mots: 'taille texte compact confortable grand agrandir gros caracteres lunettes lire densite lignes' },
     'p-volontaire': { onglet: 'affichage', titre: 'Nouveautés', mots: 'nouveautes avant premiere beta essayer volontaire tester nouvelles fonctions pastille' },
     'p-depannage': { onglet: 'aide', titre: 'Quand quelque chose ne va pas', mots: 'journal log erreur bug probleme support aide depannage gel idee suggestion amelioration proposer fonctionnalite demande manque raccourcis clavier' },
     'p-exemple': { onglet: 'aide', titre: 'Découvrir sans risque', mots: 'exemple demo essayer decouvrir jeu donnees fictives assistant demarrage' }
@@ -16661,6 +16876,12 @@
   // présence des MOTS dans ce bloc, pas qu'ils mènent quelque part). Les réglages sont désormais
   // engendrés panneau par panneau — voir `reglagesDePalette`.
   const ALIAS = {
+    // (1.390.389) Les mots d'un artisan. « annuler » ne menait qu'à « Revenir en arrière », qui remet TOUTE l'entreprise à une
+    // autre date : on annule une facture par un avoir.
+    'À encaisser : ce qu\'on te doit': 'me doit doivent devoir reste à payer impayé impayées argent client dû créances non payées',
+    'Factures en retard': 'impayé impayées échues dépassées me doit doivent',
+    'Factures payées': 'payé réglées encaissées soldées',
+    'Nouvel avoir': 'annuler annulation annulée corriger facture erreur trompé rembourser remboursement',
     'Comptabilité → TVA à payer': 'tva déclaration collectée déductible crédit',
     'Comptabilité → Calendrier fiscal': 'échéance acompte déclaration date limite',
     'Comptabilité → Cabinet': 'envoyer comptable mensuel',
@@ -16704,12 +16925,18 @@
     fermerAppelGuide();
     root.hidden = false;
     root.dataset.sur = location.hash;
+    // (1.390.389) Au téléphone, pas de touche Échap : une croix ferme la recherche, et le pied ne parle pas de touches (le
+    // Cabinet le disait déjà ainsi).
+    const palTel = matchMedia('(max-width: 760px)').matches;
     // (maquette barre V3 « la recherche ») Le champ et sa loupe, les résultats rangés par groupe, l'aide du clavier au pied.
-    root.innerHTML = `<div class="palette pal-v3" role="dialog" aria-label="Rechercher"><div class="pal-champ">${lfIc('recherche', 18)}<input type="text" id="pal-q" placeholder="Une pièce, un client, un montant, un réglage…" autocomplete="off" spellcheck="false" aria-label="Rechercher"><kbd>Échap</kbd></div><div class="results" id="pal-res"></div><div class="hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ouvrir · <kbd>Échap</kbd> fermer</div></div>`;
+    root.innerHTML = `<div class="palette pal-v3" role="dialog" aria-label="Rechercher"><div class="pal-champ">${lfIc('recherche', 18)}<input type="text" id="pal-q" placeholder="Une pièce, un client, un montant, un réglage…" autocomplete="off" spellcheck="false" aria-label="Rechercher">${palTel ? `<button type="button" class="pal-fermer" aria-label="Fermer la recherche">${lfIc('fermer', 20, 2)}</button>` : '<kbd>Échap</kbd>'}</div><div class="results" id="pal-res"></div><div class="hint">${palTel ? 'Touche un résultat pour l\'ouvrir' : '<kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ouvrir · <kbd>Échap</kbd> fermer'}</div></div>`;
+    if (palTel) $('.pal-fermer', root).onclick = closePalette;
     const cur = company().currency;
     const actions = aLeurRang([
       ['Nouveau devis', () => navigate('#/doc/new/devis')], ['Nouvelle facture', () => navigate('#/doc/new/facture')], ['Nouvel avoir', () => navigate('#/doc/new/avoir')],
       ['Accueil', () => navigate('#/dashboard')], ['Devis', () => navigate('#/devis')], ['Factures', () => navigate('#/factures')], ['Relances', () => navigate('#/relances')],
+      // (1.390.389) « ce qu'on me doit », « les factures payées » : la liste déjà filtrée, telle que l'accueil l'ouvre.
+      ...(pageCachee('factures') ? [] : [['À encaisser : ce qu\'on te doit', vers('#/factures', filtre('facture', 'à encaisser'))], ['Factures en retard', vers('#/factures', filtre('facture', 'retard'))], ['Factures payées', vers('#/factures', filtre('facture', 'payée'))]]),
       ['Facturation récurrente (contrats qui refacturent)', () => navigate('#/contrats')], ['Achats et dépenses', () => navigate('#/achats')], ['Nouvelle facture d\'achat', () => navigate('#/achat/new')], ['Nouvelle dépense', () => navigate('#/achat/new/-/depense')], ['Fournisseurs', () => navigate('#/fournisseurs')], ['Trésorerie', () => navigate('#/tresorerie')], ['Marges et rentabilité', () => navigate('#/marges')], ['Paie', () => navigate('#/paie')], [aVenir('caisse') ? 'Caisse (à venir)' : 'Caisse', () => navigate('#/caisse')], ['Stock', () => navigate('#/stock')], ['Garanties', () => navigate('#/garanties')], ['Entrée de numéros de série', () => serialIntakeForm(null, () => render())], ['Mouvement de stock', () => adjustForm(null, () => render())], ['Immobilisations', () => navigate('#/immos')], ['Nouvelle immobilisation', () => assetForm(null, a => navigate('#/immo/' + a.id))], ['Nouvelle affaire', () => projectForm(null, p => navigate('#/affaire/' + p.id))], ['Nouveau fournisseur', () => supplierForm(null, () => render())], ['Proformas', () => navigate('#/autres/proforma')], ['Bons de commande', () => navigate('#/autres/commande')], ['Bons de livraison', () => navigate('#/autres/livraison')], ['Contrats à signer', () => navigate('#/autres/contrat')], ['Clients', () => navigate('#/clients')], ['Catalogue', () => navigate('#/catalogue')], ['Statistiques', () => navigate('#/stats')], ['Comptabilité', () => navigate('#/compta')], ['Réglages', () => navigate('#/parametres')],
       ...(pageCachee('listesprix') ? [] : [['Nouvelle promotion', () => navigate('#/listeprix/new/promotion')], ['Listes de prix et promotions', () => navigate('#/listesprix')]]),
       ['Aide et guide', () => navigate('#/aide')], ['Me guider (visites guidées)', () => navigate('#/guide')], ['Nouveau client', () => clientForm(null, () => render())],
@@ -16784,7 +17011,7 @@
     // FAIRE, clic par clic — pas seulement l'article qui l'explique. Trois au plus, après ce qu'on
     // ouvre et avant l'Aide. Les mots d'une question (« comment », « je veux ») ne comptent pas : ils
     // ne sont dans aucun titre, et exiger chacun d'eux ne rendrait jamais rien.
-    const MOTS_LIEN = new Set(['le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'un', 'une', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'a', 'au', 'aux', 'et']);
+    const MOTS_LIEN = new Set(['le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'un', 'une', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'a', 'au', 'aux', 'et', 'ce', 'qu', 'que', 'qui', 'on', 'me', 'je', 'j']);
     const MOTS_VIDES = new Set(['comment', 'je', 'j', 'veux', 'voudrais', 'on', 'fait', 'fais', 'un', 'une', 'le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'a', 'au', 'aux', 'et', 'pour', 'en', 'est', 'ce', 'que', 'qu', 'faut', 'il', 'guide', 'guider', 'visite', 'me', 'moi']);
     const lesVisitesPal = () => visitesVisibles().filter(v => !visiteManque(v)).map(v => ({
       kind: 'Me guider', main: v.titre, sub: v.resume,
@@ -16858,7 +17085,7 @@
     const draw = dansUnLot(() => {
       // Plié comme le texte (10.12.0) : « delai » trouve « Délai de paiement », « hotel » l'Hôtel.
       const q = C.plier(input.value.trim());
-      const words = q.split(/\s+/).filter(Boolean);
+      const words = q.split(/[\s'’]+/).filter(Boolean);
       const plie = x => x.plie || (x.plie = C.plier(x.text));
       // On CLASSE avant de couper à douze, jamais l'inverse (10.14.0, `C.classerRecherche`) : ce
       // dont le NOM répond à la recherche passe devant ce qu'on n'a trouvé que dans un objet ou un
@@ -16886,13 +17113,13 @@
       const ordre = q ? [...new Set(shown.map(groupeDe))] : GROUPES;
       shown = shown.map((x, i) => [x, i]).sort((a, b) => ordre.indexOf(groupeDe(a[0])) - ordre.indexOf(groupeDe(b[0])) || a[1] - b[1]).map(([x]) => x);
       const pied = $('#palette-root .hint');
-      if (total > shown.length) pied.textContent = `${shown.length} résultats sur ${total} — ajoute un mot pour préciser · Entrée pour ouvrir · Échap pour fermer`;
+      if (total > shown.length) pied.textContent = `${shown.length} résultats sur ${total} — ajoute un mot pour préciser${palTel ? '' : ' · Entrée pour ouvrir · Échap pour fermer'}`;
       else pied.innerHTML = HINT;
       sel = Math.min(sel, Math.max(0, shown.length - 1));
       res.innerHTML = shown.length ? shown.map((x, i) => {
         const g = groupeDe(x), titre = i === 0 || groupeDe(shown[i - 1]) !== g ? `<span class="menu-titre">${h(g)}</span>` : '';
         const d = [g === 'Clients et pièces' ? x.kind : '', x.amt].filter(Boolean).join(' · ');
-        return `${titre}<div class="res ${i === sel ? 'sel' : ''}" data-i="${i}"><span class="ic">${lfIc(iconeDe(x), 17)}</span><span class="main">${h(x.main)}${x.sub ? `<span class="sub">${h(x.sub)}</span>` : ''}</span>${d ? `<span class="amt">${h(d)}</span>` : ''}${i === sel ? '<kbd>↵</kbd>' : ''}</div>`;
+        return `${titre}<div class="res ${i === sel ? 'sel' : ''}" data-i="${i}"><span class="ic">${lfIc(iconeDe(x), 17)}</span><span class="main">${h(x.main)}${x.sub ? `<span class="sub">${h(x.sub)}</span>` : ''}</span>${d ? `<span class="amt">${h(d)}</span>` : ''}${i === sel && !palTel ? '<kbd>↵</kbd>' : ''}</div>`;
       }).join('') : `<div class="pal-vide"><b>Rien ne s'appelle « ${h(input.value.trim())} »</b><span>Ni page, ni client, ni pièce. Vérifie l'orthographe, ou cherche par numéro (FAC-2026-142) ou par matricule.</span></div>`;
       $$('.res[data-i]', res).forEach(el => el.onclick = () => { closePalette(); shown[Number(el.dataset.i)].run(); });
     });
@@ -17021,13 +17248,15 @@
   // redessine à chaque chiffre et y remet le curseur ; sélectionner à ce moment-là faisait remplacer
   // le « 2 » de « 28 » par le « 8 » — 8 planches comptées au lieu de 28, et un écart de −22 prêt à
   // être enregistré en mouvements (10.12.0). Un focus rendu par le code n'est pas une entrée.
-  let nombreJusteEntre = null, entreeVoulue = false;
+  let nombreJusteEntre = null, entreeVoulue = false, auDoigtEntre = false;
   // (1.330.0) Et les montants écrits en français (`data-montant`, `.num` : des cases de TEXTE depuis la 1.155.0) : la règle ne
   // visait que `type=number`, et le brut d'un salarié, prérempli à 0,000, devenait 12 500 DT pour « 1250 » tapé après un clic
   // (joué à la souris, la boulangerie). Le Cabinet la portait depuis la 10.14.1 ; c'est son jumeau.
+  // (1.390.389) Et toute case au clavier à chiffres (`inputmode="decimal"`) : « Prix HT », au téléphone, avait oublié son
+  // étiquette, et 500 tapé sur « 0,000 » donnait 5 000. Une case de montant neuve est couverte d'office.
   const estNombre = el => !!el && el.tagName === 'INPUT' && !el.readOnly && !el.disabled
-    && (el.type === 'number' || (el.type === 'text' && (el.classList.contains('num') || el.hasAttribute('data-montant'))));
-  document.addEventListener('pointerdown', () => { entreeVoulue = true; }, true);
+    && (el.type === 'number' || (el.type === 'text' && (el.classList.contains('num') || el.hasAttribute('data-montant') || el.inputMode === 'decimal')));
+  document.addEventListener('pointerdown', e => { entreeVoulue = true; auDoigtEntre = e.pointerType === 'touch'; }, true);
   document.addEventListener('keydown', e => { entreeVoulue = e.key === 'Tab'; }, true);
   document.addEventListener('focusin', e => {
     if (!estNombre(e.target) || e.target.value === '' || !entreeVoulue) return;
@@ -17036,8 +17265,14 @@
   });
   document.addEventListener('mouseup', e => {
     if (nombreJusteEntre && e.target === nombreJusteEntre) e.preventDefault();
-    nombreJusteEntre = null;
+    else nombreJusteEntre = null;
   });
+  // (1.390.389) Au doigt, le téléphone pose son curseur APRÈS le toucher : on resélectionne au « click », pour ce toucher-là
+  // seulement (à la souris, une sélection tirée du curseur dans la case reste celle qu'on a faite).
+  document.addEventListener('click', e => {
+    if (auDoigtEntre && nombreJusteEntre && e.target === nombreJusteEntre && document.activeElement === e.target) { try { e.target.select(); } catch (_) { /* sans sélection possible */ } }
+    nombreJusteEntre = null;
+  }, true);
 
   // ---------- Paramètres ----------
 
@@ -17162,7 +17397,7 @@
       <form id="sf" class="grid-2">
         <label class="field span-2 obligatoire">${lbl('Nom / Raison sociale', 'sup.name')}<input type="text" name="name" value="${h(s.name)}" required></label>
         ${field(lbl('Matricule fiscal', 'co.matricule'), 'matricule', s.matricule || '').replace(/<\/label>$/, '<small class="cf-aide" id="sf-mf-aide" aria-live="polite"></small></label>')}
-        ${field(lbl('Téléphone', 'sup.phone'), 'phone', s.phone || '')}
+        ${field(lbl('Téléphone', 'sup.phone'), 'phone', s.phone || '', 'tel')}
         ${field(lbl('Ville', 'sup.city'), 'city', s.city || '', 'text', 'placeholder="Sfax"')}
         <label class="field span-2">${lbl('Adresse', 'sup.address')}<textarea name="address">${h(s.address || '')}</textarea></label>
         ${/* (plateforme) 1.132.0 — de même pour un fournisseur neuf (revue du mois d'un client, point 15). */''}
@@ -17586,7 +17821,7 @@
       : Number(s.withholdingRate) ? `${pct(s.withholdingRate)} %<small>que tu gardes au règlement, pour l'État</small>` : 'aucune';
     const droite = `<div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Coordonnées</b>${peutEcrire ? '<button type="button" class="btn btn-sm" data-modifier>Modifier</button>' : ''}</div>
         <dl class="cf-dl"><dt>Contact</dt><dd>${s.contact ? h(s.contact) : '<span class="mu">—</span>'}</dd>
-        <dt>Téléphone</dt><dd>${s.phone ? telLisible(s.phone) : '<span class="mu">—</span>'}</dd>
+        <dt>Téléphone</dt><dd>${s.phone ? telAppeler(s.phone) || h(s.phone) : '<span class="mu">—</span>'}</dd>
         <dt>E-mail</dt><dd>${s.email ? h(s.email) : '<span class="manque">à renseigner</span><small>pour lui envoyer tes commandes et ses attestations</small>'}</dd>
         <dt>Adresse</dt><dd>${h(C.adresseImprimee(s)).replace(/\n/g, '<br>') || '<span class="mu">—</span>'}</dd>
         <dt>Matricule</dt><dd>${s.matricule ? `${mfCoupable(s.matricule)}${efact ? `<small>${pl(efact, 'facture reçue', 'factures reçues')} par El Fatoora</small>` : ''}` : etranger ? '<span class="mu">—</span><small>à l\'étranger : pas de matricule fiscal tunisien</small>' : '<span class="manque">à renseigner</span><small>il s\'écrit sur l\'attestation de retenue</small>'}</dd></dl></div>
@@ -17608,7 +17843,7 @@
      pour l'État en le payant (le 401 est crédité du brut, 10.14.0). Sans cette ligne, la fiche disait 6 785,108 DT et la
      balance du cabinet 6 888,435 DT, sans que rien dise d'où venait l'écart (la règle de la fiche client, 1.309.0). */
   sum.rsAOperer > 0.0005 && sum.remaining > 0.0005 ? `<p class="sous" id="ff-rs-compte">En le payant, tu garderas aussi ${mo(sum.rsAOperer)} de retenue à la source pour l'État : son compte chez ton comptable porte ${mo(C.round3(sum.remaining + sum.rsAOperer))}.</p>` : ''}</div>
-        <div class="actions">${secondaire}<button type="button" class="row-menu-btn btn ico" data-rowmenu="FF:${h(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions" title="Les autres gestes">${lfIc('plus', 16)}</button>${principal}</div></div>
+        <div class="actions">${boutonAppeler(s.phone)}${secondaire}<button type="button" class="row-menu-btn btn ico" data-rowmenu="FF:${h(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions" title="Les autres gestes">${lfIc('plus', 16)}</button>${principal}</div></div>
       <div class="cf-bandeaux">${bandeaux.join('')}</div>
       <div class="cf-fiche"><div class="cf-gauche"><div class="cf-carte">
         <div class="cf-onglets" role="tablist" aria-label="Sa fiche">${FF_ONGLETS.map(([id, n]) => `<button type="button" role="tab" data-onglet="${id}" aria-selected="${st.onglet === id}">${n}${nbOnglet[id] ? ` <small${id === 'retenues' ? ' class="r"' : ''}>${nbOnglet[id]}</small>` : ''}</button>`).join('')}</div>
@@ -18682,7 +18917,7 @@
   let ecranLecture = null;
   const chargerLecture = () => (ecranLecture ? Promise.resolve(true) : Promise.all([chargerScript('lecture-piece.js'), chargerScript('lecture.js')]).then(([calcul, ecran]) => {
     if (calcul && ecran && window.SkanLecture && !ecranLecture) ecranLecture = window.SkanLecture({
-      $, $$, argentLu, bindCombo, bindDateFields, bridge, C, closedBlock, combo, company, confirmDialog, dateFieldHtml,
+      $, $$, apresLeDoigt, argentLu, bindCombo, bindDateFields, bridge, C, closedBlock, combo, company, confirmDialog, dateFieldHtml,
       deepCopy, delaiAchat, enLecture, envoyerAuCabinet, field, fileSize, formValues, fournisseurDuLu, fournisseursEnService, frChiffre, h,
       ICONE_CHEVRON, lbl, lfIc, licenceBlock, lireChiffre, modal, navigate, newPurchase, nomSimple, ouvrirDeLaPile,
       pct, pileTriee, pl, plainError, poserSeuilAchat, poserTaux, purchaseById, refus, refusLecture, render, save, supplierById, supplierForm,
@@ -18986,6 +19221,35 @@
     draw();
   };
 
+
+  // (1.390.389) Les photos prises sans réseau, tant que SkanFact reste ouvert : au retour du réseau, chacune se joint à son
+  // achat, qu'il soit encore à l'écran ou déjà enregistré. Le ticket était à photographier une seconde fois.
+  const photosEnAttente = new Map();
+  let photosMinuteur = 0, photosPartent = false, achatOuvert = null; // `achatOuvert` : l'achat à l'écran et son geste « joindre »
+  function garderPhoto(id, file) {
+    photosEnAttente.set(file.path, { id, nom: file.name });
+    toast('Pas de réseau : la photo se joindra toute seule dès qu\'il revient. D\'ici là, laisse SkanFact ouvert.');
+    if (!photosMinuteur) photosMinuteur = setInterval(joindreEnAttente, 15_000);
+  }
+  async function joindreEnAttente() {
+    if (navigator.onLine === false || photosPartent) return;
+    photosPartent = true;
+    try {
+      for (const [chemin, f] of [...photosEnAttente]) {
+        const alEcran = () => !!achatOuvert && achatOuvert.id === f.id && document.contains(achatOuvert.vue);
+        if (!alEcran() && !purchaseById(f.id)) { photosEnAttente.delete(chemin); continue; } // la saisie a été abandonnée
+        let a = null;
+        try { a = await bridge.attachPath(f.id, chemin); }
+        catch (e) { if (e.horsLigne) return; photosEnAttente.delete(chemin); toast(`« ${f.nom} » n'a pas pu se joindre : ${plainError(e)}`, true); continue; }
+        photosEnAttente.delete(chemin);
+        const range = purchaseById(f.id);
+        if (alEcran()) await achatOuvert.joindre([a]);
+        else if (range) { range.attachments = (range.attachments || []).concat([a]); save(true); toast(`Le réseau est revenu : ${f.nom} est jointe à ${range.number || 'ta dépense'}.`); }
+      }
+    } finally { photosPartent = false; }
+    if (!photosEnAttente.size) { clearInterval(photosMinuteur); photosMinuteur = 0; }
+  }
+  window.addEventListener('online', () => { if (photosEnAttente.size) setTimeout(joindreEnAttente, 1_500); });
 
   // L'achat en cours de saisie, quand l'éditeur doit se redessiner SANS le perdre (8.5.1). La lecture
   // d'une photo remplit `p` puis redessine ; sans ce relais, `render()` repartait de la pièce
@@ -19669,7 +19933,7 @@
     const avecExo = !!(supRs && C.derniereAttestationRS(supRs));
     // (1.155.13, maquette achat « Enregistrer un règlement ») Le montant en grand avec « Tout le reste », la date et le
     // compte, le mode en boutons, la retenue dite avant, et le bouton qui dit ce que la pièce deviendra.
-    const modeur = r0 ? r0.method : (C.PAYMENT_METHODS[0] || [''])[0];
+    const modeur = r0 ? r0.method : modeDuFournisseur(p.supplierId);
     // (1.303.0) Le règlement daté dans la période que le cabinet a validée : la même règle que le paiement d'une facture.
     const valideDuReglement = (v, quandLu) => {
       const nouvelle = (rend ? '' : echeanceEffet(v)) || v.date;
@@ -19707,6 +19971,7 @@
       const cible0 = C.round3(rend ? aRecuperer : reste);
       const suivreS = compteSuitLeMode(fS, r0);
       $$('[data-mode]', root).forEach(b => b.onclick = () => { $('[name=method]', fS).value = b.dataset.mode; $$('[data-mode]', root).forEach(x => x.classList.toggle('on', x === b)); suivreS(b.dataset.mode); });
+      if (!r0) suivreS(modeur);
       $$('[data-vite]', root).forEach(b => b.onclick = () => {
         $$('[data-vite]', root).forEach(x => x.classList.toggle('on', x === b));
         if (b.dataset.vite === 'tout') mS.value = C.money(cible0, null, C.decimalsFor(cur)); else { mS.value = ''; mS.focus(); }
@@ -20283,9 +20548,16 @@
       el.innerHTML = d ? `${lfIc('aide', 15)}<span>${h(phrasePeriodeValidee(d, p.date, { sujet: 'Cette pièce', fem: true, neuve: isNew, geste: 'En l\'enregistrant' }))}</span>` : '';
     }
     const avertValide = clos ? '' : '<p class="ed-phrase ac-cab-valide" id="ac-cab-valide" role="status" hidden></p>';
+    // (1.390.389) Le jumeau des ventes. Le reste se recalcule sur la pièce EN COURS (un achat réglé en partie se rouvre et se
+    // modifie) ; un avoir, un acompte et une dépense réglée gardent leur mot.
+    const netDuPiedAchat = t => {
+      const b = stored && !C.PURCHASE_LIES.includes(p.kind) ? C.purchaseBalance(p, company(), data) : null;
+      if (b && (b.paid > 0.0005 || b.impute > 0.0005) && !(p.kind === 'depense' && b.remaining <= 0.0005)) return { mot: 'Reste à payer', sous: `sur ${C.money(t.netToPay, null, C.decimalsFor(cur))}`, montant: Math.max(0, b.remaining) };
+      return { mot: motNetAchat() || 'Net à payer', montant: t.netToPay };
+    };
     const gesteAchat = () => {
       const t = C.purchaseTotals(p, company());
-      const net = `<div class="ed-net-tel"><span>${motNetAchat() || 'Net à payer'}</span><b id="ed-net-tel">${C.money(t.netToPay, cur)}</b></div>`;
+      const net = netTelHtml(netDuPiedAchat(t), cur);
       const sauver = clos ? '' : isNew
         ? `<button class="btn${aboBloque(isNew) ? '' : ' btn-primary'} btn-grand" id="save">${libelleSauver()}</button>`
         : '<button class="btn" id="save" hidden>Enregistrer les modifications</button>';
@@ -21028,7 +21300,7 @@
       }
       // (1.157.0) La maquette de l'achat : le net sous le pouce au téléphone, la retenue « de sa fiche », le nombre de lignes,
       // le stock que chaque ligne fait bouger, et ce qui se vérifie avant d'enregistrer.
-      const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(t.netToPay, cur);
+      poserNetTel(netDuPiedAchat(t), cur);
       majBandeauLu();
       $$('[data-ttclu]', body).forEach(el => { const l = p.lines[Number(el.dataset.ttclu)]; el.textContent = l && l.ttcLu && l.ttcTicket != null ? `${C.money(l.ttcTicket, null, C.decimalsFor(cur))} TTC sur la pièce` : ''; });
       const supR = supplierById(p.supplierId);
@@ -21203,7 +21475,7 @@
       const paye = $('#ac-dep-paye-f', head); if (paye) paye.hidden = p.kind !== 'depense';
       noteEcheance();
     };
-    if ($('#ac-dep-paye', head)) $('#ac-dep-paye', head).onchange = e => { e.stopPropagation(); payeeDep = e.target.value; touch(); $$('#view .ed-net .k, #view .ed-net-tel span').forEach(k => { k.textContent = motNetAchat(); }); };
+    if ($('#ac-dep-paye', head)) $('#ac-dep-paye', head).onchange = e => { e.stopPropagation(); payeeDep = e.target.value; touch(); $$('#view .ed-net .k').forEach(k => { k.textContent = motNetAchat(); }); poserNetTel(netDuPiedAchat(C.purchaseTotals(p, company())), cur); };
     // (1.155.13) Comme la maquette : « Facture concernée » prend la place de l'échéance ; un avoir ou un acompte n'en a pas.
     if (isNew && C.PURCHASE_LIES.includes(p.kind) && p.dueDate) { p.dueDate = ''; dueAuto = ''; poserDateField(head, 'dueDate', ''); }
     montrerEcheance();
@@ -21257,7 +21529,7 @@
         if ($('#b-titre')) { $('#b-titre').textContent = mots.titre; setWindowTitle('achat', []); }
         if ($('#b-chemin')) $('#b-chemin').textContent = mots.titre;
         const sv = $('#save'); if (sv && isNew) sv.innerHTML = libelleSauver();
-        const nl = $('#view .ed-net-tel span'); if (nl) nl.textContent = motNetAchat() || 'Net à payer';
+        poserNetTel(netDuPiedAchat(C.purchaseTotals(p, company())), cur);
         const lf = $('#b-lie-field', head);
         const lie = C.PURCHASE_LIES.includes(p.kind);
         if (lf) lf.hidden = !lie;
@@ -21680,6 +21952,16 @@
       toast(`${ajoutes.length > 1 ? `${ajoutes.length} justificatifs joints` : `Justificatif joint : ${ajoutes[0].name || 'le fichier'}`}${n > ajoutes.length ? ` · ${n} fichiers sur la pièce` : ''}`);
       return true;
     };
+    // Choisis à l'instant, ou glissés (`glisses`). (1.390.389) Sans réseau, ce qui n'a pas pu partir attend (`garderPhoto`).
+    async function choisirEtJoindre(glisses) {
+      try { await joindre(await bridge.addAttachments(p.id, glisses)); }
+      catch (e) {
+        if (!e.horsLigne || !e.aGarder) return toast(plainError(e), true);
+        if (e.deposees.length) await joindre(e.deposees);
+        e.aGarder.forEach(f => garderPhoto(p.id, f));
+      }
+    }
+    achatOuvert = { id: p.id, joindre, vue: $('#view .buy-editor') };
     brancherQuestions();
     // (1.163.0, maquette achat) « Justificatif » montre celui de la pièce, en grand ; sans justificatif, il le fait joindre.
     // (28/10/2026) Celui qu'on regarde dans le panneau, avec tous les autres à côté (« ← → ») et « Joindre un fichier ».
@@ -21687,8 +21969,7 @@
       const pjs = p.attachments || [];
       const deja = pjs.find(x => x.file === etatJustifs.choisi) || pjs[pjs.length - 1];
       if (deja) return ouvrirJustificatif(p.id, deja, etatJustifs);
-      try { await joindre(await bridge.addAttachments(p.id)); }
-      catch (e) { toast(plainError(e), true); }
+      await choisirEtJoindre();
     };
 
     // --- lecture d'une photo de facture (4.2.0)
@@ -21713,7 +21994,11 @@
       // (1.390.304) Une facture de la pile « À vérifier » a son justificatif déjà déposé : il se joint tel quel.
       if (file.pieceJointe) return joindre([file.pieceJointe]);
       try { return await joindre([await bridge.attachPath(p.id, file.path)]); }
-      catch (e) { toast(e.message || 'Impossible de joindre la photo', true); return false; }
+      catch (e) {
+        // (1.390.389) Sans réseau, la photo n'est pas perdue : elle attend ici, et se joint quand il revient (`photosEnAttente`).
+        if (e.horsLigne || navigator.onLine === false) { garderPhoto(p.id, file); return false; }
+        toast(e.message || 'Impossible de joindre la photo', true); return false;
+      }
     };
     // Ce que la relecture a validé entre dans la pièce EN COURS, puis la page se redessine avec
     // elle : `render()` repartirait de la pièce enregistrée (ou d'une pièce neuve et vide) et
@@ -22170,7 +22455,7 @@
         ownerId: p.id, list, etat: etatJustifs, titres: ['Justificatif', 'Justificatifs'],
         vide: `<button type="button" class="ac-vide-j" id="add-att">${lfIc('photo', 26, 1.6)}<b>Pas de justificatif</b><span>Photographie la pièce, ou glisse-la ici : sans elle, ni la charge ni la TVA ne sont récupérables.</span></button>`,
         zones: a => (luParIA && a.name === luParIA.photo ? zonesLues : []),
-        joindre: async f => { try { await joindre(await bridge.addAttachments(p.id, f)); } catch (e) { toast(plainError(e), true); } },
+        joindre: choisirEtJoindre,
         retirer: async a => {
           if (!await retirerJustificatif(p.id, a)) return;
           p.attachments = (p.attachments || []).filter(x => x.file !== a.file);

@@ -135,6 +135,8 @@ export function VitrineComptable({ ou, qui }: { ou: string; qui: string }) {
 // relisait « Ton entreprise, ses factures, ta TVA » juste après avoir demandé un cabinet. Une invitation dit déjà où l'on va.
 type Lieu = { ou: string; qui: string } | null | undefined;
 export type Venue = { invitation?: Lieu; comptable?: Lieu; dossier?: { ou: string; cabinet: string } | null | undefined; profil?: 'cabinet' | 'entreprise' | null | undefined };
+// (1.390.389) Invité par une entreprise, un client ou un cabinet : ni « étape 1 sur 3 » ni les étapes de quelqu'un d'autre.
+export const estInvite = (v: Venue) => !!(v.invitation || v.comptable || v.dossier);
 export function VitrinePremiereFois({ invitation, comptable, dossier, profil, code }: Venue & { code: boolean }) {
   return invitation ? <VitrineInvitation ou={invitation.ou} qui={invitation.qui} /> : comptable ? <VitrineComptable ou={comptable.ou} qui={comptable.qui} />
     : dossier ? <VitrineDossier ou={dossier.ou} cabinet={dossier.cabinet} /> : profil === 'cabinet' ? <VitrineCabinet /> : <VitrineCompte code={code} />;

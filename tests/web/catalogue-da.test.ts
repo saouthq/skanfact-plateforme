@@ -78,9 +78,9 @@ describe('le Catalogue dans la nouvelle DA', () => {
     await p.locator('#cat-resume .mg-chiffre').first().waitFor({ timeout: 20_000 });
     await plusTard(p);
 
-    // L'en-tête du modèle : le chemin, le titre de l'onglet, la phrase.
+    // L'en-tête du modèle : le chemin, le nom de la page (celui du menu, 1.390.389), la phrase.
     expect(net(await p.locator('#cat-head .chemin').innerText())).toBe('Accueil Catalogue');
-    expect(net(await p.locator('#cat-head h1').innerText())).toMatch(/^Prestations( i)?$/);
+    expect(net(await p.locator('#cat-head h1').innerText())).toMatch(/^Catalogue( i)?$/);
     expect(net(await p.locator('#cat-head .sous').innerText())).toBe('Ce que tu vends, avec son prix, sa TVA et son unité : tes devis et tes factures le reprennent d\'un clic');
     const chiffres = (await p.locator('#cat-resume .mg-chiffre').allInnerTexts()).map(net);
     expect(chiffres).toEqual([

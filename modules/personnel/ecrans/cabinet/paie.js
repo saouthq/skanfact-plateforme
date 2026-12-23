@@ -2300,7 +2300,7 @@
         <label class="field obligatoire">${lbl('Versée le', 'pa.avDate')}<input name="date" placeholder="JJ/MM/AAAA" value="${esc(fmtJour(a.date))}"></label>
         <label class="field">${lbl('Mode', 'pa.avMode')}<select name="method">${modes.map(([v, lab]) => `<option value="${esc(v)}" ${(a.method || 'virement') === v ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select></label>
         <label class="field obligatoire">${lbl('Montant avancé (DT)', 'pa.avMontant')}<input name="amount" inputmode="decimal" class="num montant" placeholder="Ce qui lui est prêté" value="${esc(montantChamp(a.amount))}"></label>
-        <label class="field obligatoire">${lbl('Retenue mensuelle (DT)', 'pa.avMensuel')}<input name="monthly" inputmode="decimal" class="num montant" placeholder="Retenue sur chaque bulletin" value="${esc(montantChamp(a.monthly))}"></label>
+        <label class="field">${lbl('Retenue mensuelle (DT)', 'pa.avMensuel')}<input name="monthly" inputmode="decimal" class="num montant" placeholder="Vide : tout, en une fois" value="${esc(montantChamp(a.monthly))}"></label>
         <label class="field span-2">${lbl('Note', 'pa.avNote')}<input name="note" maxlength="200" value="${esc(a.note || '')}" placeholder="Pourquoi, et ce qui a été convenu"></label>
         <div class="span-2 annonce-stable small" id="av-annonce"></div>
       </form>
@@ -2309,8 +2309,9 @@
     (layer, close) => {
       const f = $('#av-form', layer);
       const champ = n => $(`[name=${n}]`, f);
+      // (1.390.389) La case vide : l'avance se reprend en une fois, sur le prochain bulletin (comme chez l'entreprise).
       const lire = () => ({ employeeId: champ('employeeId').value, date: K.dateTapee(champ('date').value.trim(), s.annee),
-        amount: lireMontant(champ('amount').value), monthly: lireMontant(champ('monthly').value), method: champ('method').value, note: champ('note').value.trim() });
+        amount: lireMontant(champ('amount').value), monthly: lireMontant(champ(champ('monthly').value.trim() ? 'monthly' : 'amount').value), method: champ('method').value, note: champ('note').value.trim() });
       const annoncer = () => {
         const v = lire();
         const zone = $('#av-annonce', layer);

@@ -230,7 +230,7 @@ describe('la facture de la maquette, à la souris, au clavier et au téléphone'
       expect(r.haut, ou).toBeGreaterThan(844 - 84 - 120);
       expect(r.large, ou).toBeGreaterThanOrEqual(330);
     }
-    expect(net(await t.locator('#ed-geste .ed-net-tel').innerText())).toBe('Net à payer 337,385 DT');
+    expect(net(await t.locator('#ed-geste .ed-net-tel').innerText())).toBe('Reste à payer sur 337,385 237,385 DT');
     const etapes = await t.locator('#ed-frise li').evaluateAll((l) => l.map((x) => Math.round(x.getBoundingClientRect().top)));
     expect(etapes.every((y, i) => i === 0 || y > (etapes[i - 1] ?? 0))).toBe(true);
     await t.evaluate(() => window.scrollTo(0, 0));

@@ -1658,7 +1658,7 @@
       <p class="bqr-pied">Une règle propose ; elle n'écrit jamais sans toi. Ses lignes arrivent « À traiter » avec la règle dite, et tu valides. Quand deux règles prennent la même ligne, la plus précise passe d'abord (le mot le plus long, puis le sens, puis le montant) et la page le dit avant d'enregistrer. « A servi » compte les lignes des relevés de ce dossier qu'elle prend.</p>
       <h3 class="bq-st2">Les taux de retenue à la source</h3>
       <p class="small muted">Une ligne qui paie une facture moins sa retenue se reconnaît à ces taux, au millime près (« net de sa retenue »). Sans taux, rien ne se reconnaît ainsi : la ligne reste un écart. <b>À VÉRIFIER</b> dans les textes : les taux en vigueur et leur assiette.</p>
-      ${lect ? `<p>${tauxRetenueBq().length ? esc(tauxRetenueBq().map(t => String(t).replace('.', ',') + ' %').join(', ')) : 'aucun taux'}</p>` : `<div class="bq-taux"><label class="field">${lbl('Taux, en %', 'bq.taux')}<input id="bq-taux" inputmode="decimal" placeholder="par exemple 1,5 ; 3" value="${esc(tauxRetenueBq().map(t => String(t).replace('.', ',')).join(' ; '))}"></label>
+      ${lect ? `<p>${tauxRetenueBq().length ? esc(tauxRetenueBq().map(t => String(t).replace('.', ',') + ' %').join(', ')) : 'aucun taux'}</p>` : `<div class="bq-taux"><label class="field">${lbl('Taux, en %', 'bq.taux')}<input id="bq-taux" autocomplete="off" placeholder="par exemple 1,5 ; 3" value="${esc(tauxRetenueBq().map(t => String(t).replace('.', ',')).join(' ; '))}"></label>
         <button type="button" class="btn btn-sm" id="bq-taux-ok">Retenir ces taux</button></div>`}</div>`;
   }
   // Le brouillon d'une règle, tel qu'il se lit des champs (montants en millimes, entiers).
@@ -9652,11 +9652,13 @@
     // touches qu'un écran tactile n'a pas.
     const palTel = matchMedia('(max-width: 760px)').matches;
     root.innerHTML = `<div class="palette">
+      ${palTel ? '<button type="button" class="pal-fermer" aria-label="Fermer la recherche">✕</button>' : ''}
       <input type="text" id="pal-q" placeholder="${palTel ? 'Un dossier, une pièce, une action…' : 'Chercher un dossier, une pièce reçue, ou taper une action…'}" autocomplete="off" spellcheck="false" aria-label="Chercher un dossier, une pièce reçue, ou une action">
       <div class="results" id="pal-res"></div>
       <div class="hint">${palTel ? 'Touche un résultat pour l\'ouvrir' : '↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer'}</div></div>`;
     document.body.appendChild(root);
     const close = () => { root.remove(); document.removeEventListener('keydown', onKey, true); fermerPalette = null; };
+    if (palTel) root.querySelector('.pal-fermer').onclick = close; // (1.390.389) pas de touche Échap sur un téléphone
     let sel = 0, items = [];
     // (1.390.109, revue du 30/11, ENT2-1) Les entreprises de la personne et ses autres cabinets, comme le menu « Le cabinet » :
     // « Ctrl K » et le nom de sa société répondaient « Rien ne correspond ». Lus au serveur à l'ouverture.

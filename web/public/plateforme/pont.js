@@ -1087,7 +1087,7 @@
     } catch (x) { el.innerHTML = pageComptable('Ton cabinet, dans les mêmes données que toi', `<p class="cpt-carte cpt-bloc" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`); return; }
     if (m && m.statut === 'propose') {
       el.innerHTML = pageComptable('Ton dossier attend que ton comptable l\'accepte', `
-        <div class="bandeau info">${icC('message', 18)}<span class="txt"><b>Tu as confié ton dossier à ${esc(m.cabinet.nom)}</b><span>Il le voit une fois qu'il l'a accepté, de son côté : vous vous écrirez alors ici, en face de tes pièces.</span></span></div>
+        <div class="bandeau info" id="mandat-propose" tabindex="-1">${icC('message', 18)}<span class="txt"><b>Tu as confié ton dossier à ${esc(m.cabinet.nom)}</b><span>Il le voit une fois qu'il l'a accepté, de son côté : vous vous écrirez alors ici, en face de tes pièces.</span></span></div>
         ${etapesComptable([['fait', 'Dossier confié', lesPerimetres(m.perimetre || []) || 'avec ce que tu as coché'], ['cours', 'Il l\'accepte', 'dans son SkanFact Cabinet'], ['', 'Vous vous écrivez ici', 'la messagerie s\'ouvre']])}
         ${o.peutInviter ? `<div class="cpt-carte cpt-bloc"><p class="cpt-p">Tu t'es trompé de cabinet ? Retire ta proposition : il ne verra rien.</p><p class="small" role="alert"></p>
           <div class="cpt-pied"><span></span><button type="button" class="btn btn-sm btn-danger" id="mandat-arreter">Retirer ma proposition</button></div></div>` : ''}`);
@@ -1157,8 +1157,8 @@
     /** @param {() => Promise<unknown>} geste @param {HTMLElement} b @param {string} q @param {string} suite */
     const faire = async (geste, b, q, suite) => {
       b.setAttribute('disabled', '');
-      // `suite` : les gestes qui suivent, du premier voulu au dernier recours (copier le lien, sinon la phrase de l'invitation).
-      try { await geste(); await redessiner(); /** @type {HTMLElement | undefined} */ (suite.split(',').map((x) => el.querySelector(x.trim())).find(Boolean))?.focus(); } catch (x) { b.removeAttribute('disabled'); dire(q, x); }
+      // `suite` : les gestes qui suivent, du premier voulu au dernier recours (copier le lien, sinon la phrase) ; elle vient à l'écran avec le curseur (1.390.389).
+      try { await geste(); await redessiner(); const fait = /** @type {HTMLElement | undefined} */ (suite.split(',').map((x) => el.querySelector(x.trim())).find(Boolean)); if (fait) { fait.focus({ preventScroll: true }); fait.scrollIntoView({ block: 'center' }); } } catch (x) { b.removeAttribute('disabled'); dire(q, x); }
     };
     bInv.onclick = () => faire(async () => {
       const adresse = String(email.value).trim();
@@ -1173,7 +1173,7 @@
       if (!codeCabinet) { code.focus(); throw new Error('Tape d\'abord le code du cabinet de ton comptable : rien n\'a été envoyé.'); } if (!/^[A-Za-z0-9]{6,10}$/.test(codeCabinet)) { code.focus(); throw new Error('Le code de ton cabinet compte six à dix lettres ou chiffres : recopie-le tel que ton comptable te l\'a donné. Rien n\'a été envoyé.'); }
       if (!perimetre().length) throw new Error('Coche au moins ce que tu lui confies : rien n\'a été envoyé.');
       await appel('POST', '/mandat', { codeCabinet, perimetre: perimetre() });
-    }, bCode, '#mandat-refus-code', '#mandat-arreter');
+    }, bCode, '#mandat-refus-code', '#mandat-propose');
     entreeFait(email, bInv);
     entreeFait(code, bCode);
     if (o.focus) email.focus();
@@ -1720,15 +1720,15 @@
       const choisis = glisses && glisses.length ? glisses.filter(f => /^(image\/|application\/pdf)/.test(f.type) || /\.(hei[cf]|tiff?)$/i.test(f.name)) : await choisirFichiers(ACCEPTE);
       if (glisses && glisses.length && !choisis.length) throw new Error('Une pièce jointe est une photo ou un PDF.');
       /** @type {unknown[]} */ const fiches = [];
-      for (const f of choisis) fiches.push(await deposerPiece(f));
+      for (const f of choisis) try { fiches.push(await deposerPiece(f)); } catch (e) { throw Object.assign(/** @type {Error} */ (e), { deposees: fiches, aGarder: choisis.slice(choisis.indexOf(f)).map((x) => ({ path: garderALire(x), name: x.name })) }); } // (1.390.389) ce qui reste attend le réseau
       return fiches;
     },
     // Le fichier qu'on vient de lire (une facture d'achat en photo) : joint sans le rechoisir.
     attachPath: async (/** @type {string} */ _id, /** @type {string} */ chemin) => {
       const f = await standard(chemin);
       if (!f) throw new Error('Le fichier lu n\'est plus là : joins-le avec « Joindre un justificatif… ».');
-      fichiersALire.delete(chemin);
-      return deposerPiece(f);
+      const r = await deposerPiece(f); fichiersALire.delete(chemin); // (1.390.389) oublié une fois DÉPOSÉ : sans réseau, la photo se joint au second essai
+      return r;
     },
     // Ouvrir : la photo ou le PDF dans un nouvel onglet (la fenêtre s'ouvre tout de suite, pendant le clic : un
     // navigateur bloque celle qui s'ouvre après l'attente) ; sans onglet, le fichier se télécharge.

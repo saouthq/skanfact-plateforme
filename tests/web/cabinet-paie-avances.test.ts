@@ -134,13 +134,16 @@ describe('les avances au Cabinet, à la souris et au clavier', () => {
     await fenetre.locator('#ok').click();
     await expect.poll(toast).toBe('Une avance se saisit dans l\'année regardée (2025) : pour une avance de 2024, change d\'année en haut de la page.');
     await fenetre.locator('[name=date]').fill('05/10/2025');
-    // Un montant qui ne se lit pas, une retenue vide : refusés, sur leur case.
+    // Un montant qui ne se lit pas, une retenue de zéro : refusés, sur leur case.
     await fenetre.locator('[name=amount]').fill('mille');
     await fenetre.locator('#ok').click();
     await expect.poll(toast).toBe('« mille » ne se lit pas comme un montant. Écris-le en chiffres, par exemple 1 250,500.');
     expect(await p.evaluate(() => document.activeElement?.getAttribute('name'))).toBe('amount');
     await fenetre.locator('[name=amount]').fill('1 000,750');
+    // (1.390.389) La retenue vide : l'avance se reprend en une fois, et l'annonce le dit.
     await fenetre.locator('[name=monthly]').fill('');
+    await expect.poll(annonce).toMatch(/^Remboursée en 1 mois à 1 000,750 DT par bulletin/);
+    await fenetre.locator('[name=monthly]').fill('0');
     await fenetre.locator('#ok').click();
     await expect.poll(toast).toBe('Indique la retenue mensuelle : c\'est elle qui rembourse l\'avance, bulletin après bulletin.');
     // (1.376.0) Une retenue plus grosse que l'avance se refuse sur son champ.

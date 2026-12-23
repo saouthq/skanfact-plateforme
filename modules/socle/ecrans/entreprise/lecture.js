@@ -6,7 +6,7 @@
 window.SkanLecture = function (o) {
   'use strict';
   const {
-    $, $$, argentLu, bindCombo, bindDateFields, bridge, C, closedBlock, combo, company, confirmDialog, dateFieldHtml,
+    $, $$, apresLeDoigt, argentLu, bindCombo, bindDateFields, bridge, C, closedBlock, combo, company, confirmDialog, dateFieldHtml,
     deepCopy, delaiAchat, enLecture, envoyerAuCabinet, field, fileSize, formValues, fournisseurDuLu, fournisseursEnService, frChiffre, h,
     ICONE_CHEVRON, lbl, lfIc, licenceBlock, lireChiffre, modal, navigate, newPurchase, nomSimple, ouvrirDeLaPile,
     pct, pileTriee, pl, plainError, poserSeuilAchat, poserTaux, purchaseById, refus, refusLecture, render, save, supplierById, supplierForm,
@@ -352,7 +352,11 @@ window.SkanLecture = function (o) {
     $$('[data-vs-marque]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); viserZone(b.dataset.vsMarque, null); const l = $(`[data-vs-ligne="${CSS.escape(b.dataset.vsMarque)}"]`); if (l) l.scrollIntoView({ block: 'nearest' }); }; });
     if ($('#vs-four')) $('#vs-four').onchange = ev => { c.supplierId = ev.target.value; if (c.category == null) delete c.category; redessiner(); };
     if ($('#vs-creer')) $('#vs-creer').onclick = () => fournisseurDuLu({ name: e.prep.head.supplierName, matricule: e.prep.head.matricule || '' }, s => { c.supplierId = s ? s.id : ''; redessiner(); });
-    if ($('#vs-num')) $('#vs-num').onchange = ev => { c.number = ev.target.value.trim(); redessiner(); };
+    if ($('#vs-num')) {
+      const num = $('#vs-num');
+      num.oninput = () => { c.number = num.value.trim(); };
+      num.onchange = () => apresLeDoigt(() => { if (num.isConnected && !($('#vs-ok') || {}).disabled) redessiner(); });
+    }
     if ($('#vs-date')) $('#vs-date').onchange = ev => { c.date = ev.target.value; redessiner(); };
     if ($('#vs-autre')) $('#vs-autre').onchange = ev => { c.autreOk = ev.target.checked; redessiner(); };
     if ($('#vs-cat')) $('#vs-cat').onchange = ev => { c.category = ev.target.value; };
@@ -763,7 +767,7 @@ window.SkanLecture = function (o) {
         if (cree) cree.onclick = () => fournisseurDuLu({ name: tete.supplierName, matricule: tete.matricule || '' }, x => { supplierId = x ? x.id : ''; creeIci = x ? x.id : ''; dessiner(); });
         const cc = $('[data-combo=lecCat]', z);
         if (cc) bindCombo(cc, { items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', onPick: v => { categorie = v; dessiner(); } });
-        const num = $('#lec-num', z); if (num) num.onchange = () => { numero = num.value.trim(); dessiner(); };
+        const num = $('#lec-num', z); if (num) { num.oninput = () => { numero = num.value.trim(); }; num.onchange = () => apresLeDoigt(() => { if (num.isConnected) dessiner(); }); }
         $$('[data-doute]', z).forEach(b => b.onclick = () => { choix[b.dataset.doute] = b.dataset.v; if (D.some(d => d.cle === b.dataset.doute && d.champ === 'matricule')) supplierId = null; dessiner(); });
         $('#lec-relire', z).onclick = () => { fermerLecture(); lirePhoto(file); };
         if ($('#lec-cabinet', z)) $('#lec-cabinet', z).onclick = async () => {
@@ -906,7 +910,7 @@ window.SkanLecture = function (o) {
             { address: four.adresse || '', phone: four.telephone || '', email: four.email || '' })) });
         const cc = $('[data-combo=tfCat]', z);
         if (cc) bindCombo(cc, { items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', onPick: v => { categorie = v; dessiner(); } });
-        const num = $('#tf-num', z); if (num) num.onchange = () => { tete.number = num.value.trim(); dessiner(); };
+        const num = $('#tf-num', z); if (num) { num.oninput = () => { tete.number = num.value.trim(); }; num.onchange = () => apresLeDoigt(() => { if (num.isConnected) dessiner(); }); }
         const valeurs = () => ({ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: tete.dueDate || '',
           subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, kind: tete.kind, achatLie: lie ? lie.id : '',
           ...(etrangere ? { currency: tete.currency } : {}), ...(tete.refTtn ? { notes: `Référence TTN : ${tete.refTtn}` } : {}) }, lines: lignes });

@@ -164,6 +164,47 @@
     return MARGE + 48;
   }
 
+  // ---------- au TÉLÉPHONE, une seule règle de placement (1.390.389) (PUR : les tests la jouent) ----------
+  // À 390 points de large, il n'y a ni droite ni gauche : la bulle prend la largeur, seule compte la hauteur. Faute de
+  // côté, elle se rabattait « dans un coin », sur la case à remplir, « Ligne libre » ou le prix TTC dont elle parlait.
+  // Elle se colle maintenant au bord d'une bande LIBRE, que rien de gardé n'occupe. `gardes` : { t, b, n } — n = 0 ne se
+  // cède jamais (ce que l'étape demande de toucher, la liste ouverte), 1 : les boutons nommés et la case où l'on écrit,
+  // 2 : la place d'une liste sous la case. `ecran` : { t, b } ce qu'on voit (sans le clavier), { haut, bas } entre les
+  // barres fixes. Entière d'abord, entre les barres puis dessus ; sinon elle raccourcit et son texte défile. Rend
+  // { y, h }, ou null quand il n'y a pas de place : elle s'efface alors, plutôt que de couvrir.
+  const MARGE_TEL = 8, HAUTEUR_TEL = 132;
+  function placerAuDoigt(bh, ecran, gardes, pref) {
+    const libres = (t, b, n) => {
+      const out = [];
+      let y = t;
+      for (const g of (gardes || []).filter(x => x && x.n <= n && x.b > t && x.t < b).sort((a, c) => a.t - c.t)) {
+        if (g.t - MARGE_TEL > y) out.push({ t: y, b: g.t - MARGE_TEL });
+        y = Math.max(y, g.b + MARGE_TEL);
+      }
+      if (b > y) out.push({ t: y, b });
+      return pref === 'haut' ? out : out.reverse();
+    };
+    const grand = z => z.b - z.t;
+    const pose = (z, h) => ({ y: Math.round(pref === 'haut' ? z.t : z.b - h), h: Math.floor(h) });
+    const entre = [ecran.haut + MARGE_TEL, ecran.bas - MARGE_TEL], tout = [ecran.t + MARGE_TEL, ecran.b - MARGE_TEL];
+    for (const n of [2, 1, 0]) {
+      for (const [t, b] of [entre, tout]) { const z = libres(t, b, n).find(x => grand(x) >= bh); if (z) return pose(z, bh); }
+      if (n === 2) continue;
+      const z = libres(tout[0], tout[1], n).sort((a, c) => grand(c) - grand(a))[0];
+      if (z && grand(z) >= HAUTEUR_TEL) return pose(z, grand(z));
+    }
+    return null;
+  }
+  // Où amener le HAUT de la cible pour que la bulle tienne en face d'elle (PUR) ; null quand elle se voit déjà en entier, la
+  // bulle aussi. En bas quand on lit ou qu'on touche ; en haut quand on ÉCRIT : le clavier prend le bas.
+  function viserAuDoigt(r, bh, ecran, pref, reserve) {
+    const h = r.b - r.t, sous = reserve || 0, haut = ecran.haut + MARGE_TEL, confort = Math.max(haut, MARGE + 48);
+    const p = placerAuDoigt(bh, ecran, [{ t: r.t, b: r.b, n: 0 }], pref);
+    if (r.t >= haut && r.b + sous <= ecran.bas - MARGE_TEL && p && p.h >= Math.floor(bh)) return null;
+    if (pref === 'haut') return Math.round(Math.max(haut, Math.min(haut + bh + ECART, ecran.b - MARGE_TEL - h)));
+    return Math.round(confort + h + ECART + bh <= ecran.b - MARGE_TEL ? confort : haut);
+  }
+
   // La ponctuation double porte une espace FINE INSÉCABLE (PUR : les tests le jouent). Sans elle, le
   // navigateur coupe juste avant « ? », ou laisse un « seul en fin de ligne et son mot sur la
   // suivante (vu à l'écran, 10.14.0 : « Dossier » séparé de son guillemet, dans une bulle). C'est la
@@ -586,6 +627,7 @@
       else if (v === 'reprendre') reprendre();
       else if (v === 'recommencer') recommencer();
       else if (v === 'abandon') { arreterSansBruit(); }
+      else if (v === 'expliquer') { cur.explique = !cur.explique; dessinerBulle(); }
       else if (v === 'nomme') montrerNomme(Number(b.dataset.n));
       else if (v === 'remettre') remettre();
       else if (v === 'regeste') revenirAuGeste();
@@ -728,6 +770,7 @@
     (cur.montrees || (cur.montrees = new Set())).add(i);
     // Ce qui ne vaut que pour l'étape qu'on quitte : un essai en cours, un geste, la zone déjà vue,
     // l'état du geste à l'entrée, les boutons nommés.
+    cur.explique = false; cur.ecranTel = null;
     cur.essai = null; cur.geste = 0; cur.vu = false; cur.faitAvant = undefined; cur.dejaFait = false; cur.dejaRempli = false; cur.curseur = false; cur.mini = false; cur.couvert = false; cur.nommes = []; cur.pointeN = -1;
     cur.note = cur.noteProchaine || ''; cur.noteProchaine = ''; cur.defait = false; cur.suivantApres = null;
     // La première étape apparaît ; les suivantes glissent depuis la précédente.
@@ -1279,7 +1322,8 @@
     // Le geste qu'on disait « déjà fait » a été défait : l'étape redevient une demande.
     if (cur.dejaFait && !faitFn && typeof e.fait === 'function') { cur.dejaFait = false; dessinerBulle(); }
     // Une étape facultative dont la zone n'est jamais venue sur cet écran se saute, dans le sens où l'on va.
-    if (d === 'sauter') { entrer(cur.i + (cur.sens || 1), cur.sens || 1); return; }
+    // (1.390.389) Elle n'a pas été montrée : elle ne se compte pas (« 8 / 11 » passait à « 10 / 11 »).
+    if (d === 'sauter') { cur.montrees.delete(cur.i); entrer(cur.i + (cur.sens || 1), cur.sens || 1); return; }
     // La cible a disparu parce qu'on a pris de l'avance (deux champs remplis d'un coup, une fenêtre
     // validée par Entrée) : si l'une des étapes suivantes est déjà à l'écran, on y va. Sinon, on juge
     // l'étape comme si de rien n'était — un clic sur la cible qui a changé la page la fait avancer.
@@ -1317,19 +1361,25 @@
     // compte les contrôles BRUTS — sans demander d'explication à l'hôte toutes les 180 ms.
     if (e.liste && el && !cur.perdu && !cur.mini && compterBruts(e) !== cur.bruts) dessinerBulle();
     // Le bouton nommé dans « À toi » est arrivé (ou a changé de nom) : on redit la phrase.
-    if (el && !cur.mini && typeof e.action === 'string' && e.action.includes('{bouton}') && libelleCible(e) !== cur.libelle) dessinerBulle();
+    // Une consigne CALCULÉE (l'écran décide du bouton) se redit de même quand elle change.
+    if (el && !cur.mini && (typeof e.action === 'function' ? action(e, true) !== cur.dite : typeof e.action === 'string' && e.action.includes('{bouton}') && libelleCible(e) !== cur.libelle)) dessinerBulle();
   }
   // Les gestes de la PERSONNE pendant l'étape — jamais ceux de la visite (un onglet qu'elle ouvre
   // elle-même par `click()` n'est pas un geste : `isTrusted` est faux). Un geste autorise la « prise
   // d'avance » ; un clic sur un contrôle de la page, pendant qu'on REGARDE, ouvre l'ESSAI.
   // Taper dans un champ n'en ouvre pas : on écrit là où la bulle le montre, rien ne s'ouvre dessous.
   const INTERACTIF = 'button, a[href], select, summary, label, [role=button], [role=tab], [role=option], [role=menuitem], [data-open], tr[data-id], .combo-btn, input[type=checkbox], input[type=radio], input[type=file]';
+  let auDoigtPose = false;
   function noterGeste(ev) {
     if (!cur || cur.fin || !ev || ev.isTrusted === false) return;
     const t = ev.target;
     if (!t || !t.closest || t.closest('#visite-bulle')) return;
+    // (1.390.389) Un doigt posé n'est pas encore un geste : il fait peut-être DÉFILER la page pour regarder autour, et la
+    // bulle se rangeait en disant « Vas-y, essaie ». Au doigt, c'est le toucher abouti (le clic) qui compte.
+    if (ev.type === 'pointerdown') { auDoigtPose = ev.pointerType === 'touch'; if (auDoigtPose) return; }
+    if (ev.type === 'click' && !auDoigtPose) return;
     cur.geste = Date.now();
-    if (ev.type !== 'pointerdown' || cur.essai || cur.attente) return;
+    if (!/^(pointerdown|click)$/.test(ev.type) || cur.essai || cur.attente) return;
     const e = etape();
     if (!e || estFaire(e) || !ouvreEssai(t) || dansSaCase(e, t)) return;
     cur.essai = { x: ev.clientX, y: ev.clientY, v0: etatEssai(e) };
@@ -1409,6 +1459,7 @@
   }
   if (typeof document !== 'undefined') {
     document.addEventListener('pointerdown', noterGeste, true);
+    document.addEventListener('click', noterGeste, true);
     document.addEventListener('input', noterGeste, true);
     document.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') noterGeste(ev); avancerAuClavier(ev); }, true);
   }
@@ -1441,8 +1492,29 @@
     if (typeof document.elementsFromPoint !== 'function') return 0;
     const dessus = document.elementsFromPoint(W / 2, 2).find(x => !duMoteur(x));
     const bande = dessus ? bandeCollee(dessus) : null;
-    return bande ? Math.max(0, Math.round(bande.getBoundingClientRect().bottom)) : 0;
+    // (1.390.389) Le voile d'une fenêtre ou d'une feuille est fixe et prend tout l'écran : ce n'est pas une barre du haut.
+    const b = bande ? bande.getBoundingClientRect() : null;
+    return b && b.height < window.innerHeight * 0.6 ? Math.max(0, Math.round(b.bottom)) : 0;
   }
+  // (1.390.389) Ce que le téléphone montre vraiment : sans le clavier (`visualViewport`), et entre les barres fixes. Une cible
+  // dans une fenêtre ou une feuille n'a pas de barres : elles sont dessous. Relevé cinq fois par seconde, pas à chaque image.
+  function ecranAuDoigt(el) {
+    const W = window.innerWidth, H = window.innerHeight, v = global.visualViewport;
+    if (cur.ecranTel && cur.ecranTel.el === el && Date.now() - cur.ecranTel.quand < 200) return cur.ecranTel;
+    const vu = v && Math.abs(v.scale - 1) < 0.02 ? v : { offsetTop: 0, height: H };
+    const t = Math.round(vu.offsetTop), b = Math.round(vu.offsetTop + vu.height);
+    const bande = el ? bandeCollee(el) : null;
+    const dessus = !!bande && bande.getBoundingClientRect().height > H * 0.35;
+    cur.ecranTel = { el, quand: Date.now(), t, b, haut: dessus ? t : Math.max(t, hautLibre(W)), bas: dessus ? b : Math.min(b, basLibre(W, H)) };
+    return cur.ecranTel;
+  }
+  // La hauteur que la bulle prendrait sans plafond : son corps défile quand elle est raccourcie.
+  function hauteurEntiere() {
+    const c = els.bulle.querySelector('.vb-corps');
+    return els.bulle.offsetHeight + (c ? Math.max(0, c.scrollHeight - c.clientHeight) : 0);
+  }
+  // Ce qu'on lit laisse voir ce qu'on montre : une bulle à lire ne prend jamais plus que la moitié de l'écran.
+  const plafondAuDoigt = (E, montre) => Math.floor((E.b - E.t) * (montre ? 0.54 : 1)) - (montre ? 0 : 2 * MARGE_TEL);
   function basLibre(W, H) {
     let bas = H;
     if (typeof document.elementsFromPoint !== 'function') return bas;
@@ -1461,6 +1533,8 @@
     for (let p = el.parentElement; p; p = p.parentElement) {
       const st = getComputedStyle(p);
       if (/(auto|scroll)/.test(st.overflowY) && p.scrollHeight > p.clientHeight) { p.scrollTop += dy; return; }
+      // (1.390.389) Rien ne défile dans une feuille ou une barre fixe : la page dessous n'y changerait rien.
+      if (st.position === 'fixed') return;
     }
     window.scrollBy(0, dy);
   }
@@ -1492,6 +1566,29 @@
     return out;
   }
 
+  // (1.390.389) Tout ce que la bulle ne couvre pas au téléphone, dans l'ordre où elle le céderait, puis sa place.
+  function poserAuDoigt(e, el, zoneEl, r, faire, listes, couvre, bord, reserve) {
+    const E = ecranAuDoigt(zoneEl), g = [];
+    const garder = (x, n) => { if (x && x.b > E.t && x.t < E.b) g.push({ t: x.t, b: x.b, n }); };
+    if (cur.mini) {
+      listes.forEach(l => garder(rect(l, 4), couvre ? 1 : 0));
+      [...document.querySelectorAll('.modal-actions')].filter(visible).forEach(m => garder(rect(m, 4), 0));
+      if (cur.essai) garder({ t: cur.essai.y - 40, b: cur.essai.y + 40 }, 1);
+      if (faire && r) garder(r, 1);
+    } else if (r && !cur.perdu) {
+      // Une cible plus haute que l'écran (une liste, un tableau) se garde par son haut : ses premières lignes. Une case se
+      // garde avec son libellé : on lit ce qu'on remplit.
+      const parLeHaut = (x, part) => { const t = Math.max(x.t, Math.min(E.haut, x.b - 40)); return { t, b: Math.min(x.b, t + (E.b - E.t) * part) }; };
+      const cadre = zoneEl ? cadreDe(zoneEl) : null, rc = cadre && cadre !== zoneEl ? rect(cadre, 2) : r;
+      garder(parLeHaut({ t: Math.min(r.t, rc.t), b: Math.max(r.b, rc.b) }, 0.4), 0);
+      if (reserve) garder({ t: r.b, b: r.b + reserve }, 2);
+      for (const x of cur.nommes || []) if (x.el && x.el !== el && x.el.isConnected && visible(x.el)) garder(parLeHaut(rect(x.el, 4), 0.25), 1);
+    }
+    const a = document.activeElement;
+    if (a && a.matches && a.matches(CHAMP_TEXTE) && !els.bulle.contains(a) && visible(a)) garder(rect(a, 4), 1);
+    return placerAuDoigt(Math.min(hauteurEntiere(), plafondAuDoigt(E, !!r && !cur.mini)), E, g, bord);
+  }
+
   function positionner() {
     if (!els.bulle) return;
     const e = cur.fin ? {} : etape();
@@ -1500,6 +1597,10 @@
     const el = cur.fin || cur.attente ? null : cibleDe(e);
     const zoneEl = el && e.zone ? (resoudre(e.zone) || el) : zoneDeLaCase(el);
     const faire = estFaire(e) && !cur.fin;
+    const tel = auDoigtV();
+    const champ = el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || (el && el.classList && el.classList.contains('combo-btn'));
+    // (1.390.389) Au téléphone, le bord de la bulle : le haut quand on écrit (le clavier prend le bas), le bas sinon.
+    const bord = faire && champ ? 'haut' : 'bas', reserve = faire && champ ? 150 : 0;
     // En RETRAIT pendant un essai, ou quand une liste est ouverte par-dessus la page : la bulle se
     // range dans un coin et rien ne s'assombrit — ce qu'on vient d'ouvrir se voit en entier.
     // Sauf celle que l'étape MONTRE : « Choisir, ou refermer » parle du menu d'actions ouvert, et la
@@ -1538,8 +1639,16 @@
         // dessinée) et couvre la cible : on la recentre au-dessus, une fois.
         else if (!bandeCollee(zoneEl)) {
           const b = basLibre(W, H);
-          if (b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = 2; defilerDe(zoneEl, Math.round(rr.top - (60 + (b - 60 - rr.height) / 2))); }
+          if (b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = 2; if (tel) cur.defile = false; else defilerDe(zoneEl, Math.round(rr.top - (60 + (b - 60 - rr.height) / 2))); }
         }
+      }
+      // (1.390.389) Au téléphone : une cible se place en face de sa bulle, d'un seul défilement (`viserAuDoigt`).
+      if (tel && !cur.defile && !cur.mini) {
+        cur.defile = true;
+        cur.ecranTel = null;
+        const E = ecranAuDoigt(zoneEl), r0 = rect(zoneEl, 6);
+        const vise = viserAuDoigt(r0, Math.min(hauteurEntiere(), plafondAuDoigt(E, true)), E, bord, reserve);
+        if (vise != null) defilerDe(zoneEl, Math.round(r0.t - vise));
       }
       if (!cur.defile && !cur.mini) {
         cur.defile = true;
@@ -1579,7 +1688,13 @@
       // On éclaire alors le HAUT du bloc (son en-tête et ses premières lignes, ce qui dit ce qu'il
       // est) et la bulle se pose juste dessous, sur des lignes qui restent dans l'ombre. Pas pendant
       // un geste : la cible d'un geste est un bouton, jamais un bloc.
-      if (!faire && (cur.couper || (r.b - r.t > H * 0.62 && r.r - r.l > W * 0.45))) r = decouperHaut(r, H, cur.couper ? els.bulle.offsetHeight : 0);
+      if (!tel && !faire && (cur.couper || (r.b - r.t > H * 0.62 && r.r - r.l > W * 0.45))) r = decouperHaut(r, H, cur.couper ? els.bulle.offsetHeight : 0);
+    }
+    // (1.390.389) Au téléphone, la place de la bulle se décide AVANT de dessiner l'anneau : il s'arrête où elle commence.
+    const posTel = tel && !cur.fin ? poserAuDoigt(e, el, zoneEl, r, faire, listes, !!couvre, bord, reserve) : null;
+    if (posTel && r && !faire && !cur.mini && !cur.perdu) {
+      const b = posTel.y + posTel.h;
+      r = posTel.y > r.t ? Object.assign(r, { b: Math.min(r.b, posTel.y - 6) }) : b < r.b ? Object.assign(r, { t: Math.max(r.t, b + 6) }) : r;
     }
     const anneau = els.anneau, point = els.point;
     // L'ombre : seulement quand on REGARDE. Pendant un geste, rien ne s'assombrit — une liste qui
@@ -1634,13 +1749,23 @@
     // Une GRANDE fenêtre ne laisse pas la place d'une bulle entière à côté d'elle : posée dessus, la
     // bulle cachait trois champs du contrat récurrent (vu à la souris, 10.14.1). Elle se rétrécit pour
     // tenir dans la marge quand la marge le permet (`largeurPres`) ; sinon la règle ordinaire.
-    const fenEl = !cur.mini && r && !cur.perdu && zoneEl && zoneEl.closest ? zoneEl.closest('.modal') : null;
+    const fenEl = !tel && !cur.mini && r && !cur.perdu && zoneEl && zoneEl.closest ? zoneEl.closest('.modal') : null;
     const etroite = fenEl ? largeurPres(rect(fenEl, 0), { w: W, h: H }, els.bulle.classList.contains('liste') ? LARGEUR_LISTE : LARGEUR_BULLE) : null;
     const voulue = etroite ? etroite + 'px' : '';
     if (els.bulle.style.width !== voulue) els.bulle.style.width = voulue;
+    // La hauteur donnée au téléphone, et la carte de fin qui tient dans l'écran : le corps de la bulle défile.
+    const entiere = tel ? hauteurEntiere() : 0;
+    const E = tel ? ecranAuDoigt(zoneEl) : null;
+    const plafond = !tel ? 0 : cur.fin ? plafondAuDoigt(E, false) : posTel ? posTel.h : 0;
+    const max = plafond && plafond < entiere ? plafond + 'px' : '';
+    if (els.bulle.style.maxHeight !== max) els.bulle.style.maxHeight = max;
+    els.bulle.classList.toggle('raccourcie', !!max);
+    els.bulle.classList.toggle('vb-efface', tel && !cur.fin && !posTel);
     const bw = els.bulle.offsetWidth, bh = els.bulle.offsetHeight;
     let pos;
-    if (cur.mini) {
+    if (tel && !cur.fin) {
+      pos = { x: Math.round((W - bw) / 2), y: posTel ? posTel.y : MARGE_TEL, cote: bord };
+    } else if (cur.mini) {
       // Le coin qui ne couvre ni la liste ouverte, ni l'endroit du clic, ni la cible du geste attendu.
       const evites = listes.map(x => rect(x, 8));
       if (cur.essai) evites.push({ l: cur.essai.x - 40, t: cur.essai.y - 40, r: cur.essai.x + 40, b: cur.essai.y + 40 });
@@ -1651,7 +1776,6 @@
       const essentiels = [...document.querySelectorAll('.modal-actions')].filter(visible).map(m => rect(m, 8));
       pos = placerMini({ w: W, h: H }, { w: bw, h: bh }, evites, essentiels);
     } else {
-      const champ = el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || (el && el.classList && el.classList.contains('combo-btn'));
       const evites = (cur.nommes || []).map(x => x.el).filter(x => x && x !== el && x.isConnected && visible(x)).map(x => rect(x, 4));
       pos = placerPres(cur.perdu ? null : r, fenEl ? rect(fenEl, 0) : null, { w: bw, h: bh }, { w: W, h: H }, { pref: e.cote, reserveDessous: faire && champ, evites });
     }
@@ -1873,10 +1997,21 @@
     return p && p.type === 'page' ? 'Visite de la page' : '';
   }
   // L'en-tête commun : le dessin du domaine, où l'on est, et la pause.
-  const tete = (icone, sur, lieu, fermer, titreFermer) => `<div class="vb-tete">
+  // (1.390.389) `court` : au téléphone, pendant un geste, le titre de l'étape prend la place du nom de la visite.
+  const tete = (icone, sur, lieu, fermer, titreFermer, court) => `<div class="vb-tete">
       <span class="vb-ico">${icone}</span>
-      <span class="vb-ou"><span class="vb-sur">${h(sur)}</span><span class="vb-lieu">${h(lieu)}</span></span>
+      <span class="vb-ou"><span class="vb-sur">${h(sur)}</span>${court ? `<h3 id="visite-titre">${h(lieu)}</h3>` : `<span class="vb-lieu">${h(lieu)}</span>`}</span>
       <button type="button" class="vb-fermer" data-v="${fermer}" aria-label="${h(titreFermer)}" title="${h(titreFermer)}">${SVG('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>`;
+
+  // Ce que la bulle demande pendant un geste, en entier ou courte.
+  function consigneDuGeste(e) {
+    if (cur.dejaFait) return `C'est déjà fait : ${action(e)} Tu peux passer à la suite.`;
+    // 26/09 — une case remplie PAR DÉFAUT n'est pas une case juste : la date de la saisie porte le jour d'aujourd'hui, et
+    // « garde ce qui est écrit » faisait passer une facture d'août en septembre, avec sa TVA. L'étape dit alors ce qu'il
+    // faut VÉRIFIER (`rempli`).
+    if (e.faire === 'valeur' && cur.dejaRempli) return `${e.rempli || 'Cette case est déjà remplie : garde ce qui est écrit ou change-le'}, puis ${auDoigtV() ? 'touche' : 'clique sur'} <b>« ${h(e.bouton || 'C\'est fait')} »</b>.`;
+    return action(e);
+  }
 
   function dessinerBulle() {
     if (!cur || !els.bulle) return;
@@ -1908,7 +2043,7 @@
     }
     cur.items = e.liste && !cur.perdu && !cur.attente ? listerControles(e) : [];
     cur.bruts = e.liste ? compterBruts(e) : 0;
-    els.bulle.className = 'visite-bulle' + (faire ? ' faire' : '') + (cur.items.length ? ' liste' : '') + (cur.perdu ? ' perdu' : '')
+    els.bulle.className = 'visite-bulle' + (faire ? ' faire' : '') + (faire && e.action && auDoigtV() && !cur.perdu ? ' court' : '') + (cur.items.length ? ' liste' : '') + (cur.perdu ? ' perdu' : '')
       + (neuve ? (cur.sens < 0 ? ' entre-arriere' : ' entre') : '') + (neuve && t.debutChap && cur.sens > 0 ? ' nouveau-chapitre' : '') + (attendSaZone(e, !!cibleDe(e), cur.vu) ? ' vb-attend' : '');
     teinter(els.bulle, coul);
     const dernier = cur.i === n - 1;
@@ -1942,7 +2077,24 @@
     // L'astuce du clavier, une fois par visite : sur la première bulle qu'on lit.
     const astuce = cur.vues <= 1 && !faire && !cur.perdu && !(global.matchMedia && global.matchMedia('(pointer: coarse)').matches)
       ? '<div class="vb-astuce"><kbd>←</kbd><kbd>→</kbd> pour avancer · <kbd>Échap</kbd> pour faire une pause</div>' : '';
-    els.bulle.innerHTML = `<i class="vb-pointe" hidden></i>
+    // (1.390.389) Au téléphone, un GESTE se demande en une bulle COURTE : l'étape, son titre, ce qu'il y a à faire, et de quoi
+    // passer. L'explication attend qu'on la demande : entière, la bulle prenait la moitié de l'écran, et la case avec.
+    const court = faire && !!e.action && auDoigtV() && !cur.perdu;
+    const etat = cur.dejaFait ? 'déjà fait' : e.faire === 'valeur' && cur.dejaRempli ? (e.rempli ? 'à vérifier' : 'déjà rempli') : 'à toi';
+    if (court) els.bulle.innerHTML = `<i class="vb-pointe" hidden></i>
+      <div class="vb-haut">${tete(iconeDe(coul), `${t.sur} · ${etat}`, e.titre || t.lieu, 'fermer', 'Mettre la visite en pause — tu la reprendras depuis « Me guider »', true)}</div>
+      <div class="vb-corps">
+        ${cur.note ? `<div class="vb-note" role="status">${h(cur.note)}</div>` : ''}
+        <div class="vb-action">${consigneDuGeste(e)}</div>
+        ${e.texte ? `<div class="vb-texte" id="visite-explication"${cur.explique ? '' : ' hidden'}>${auMotDuDoigt(e.texte, true)}</div>` : ''}
+      </div>
+      <div class="vb-pied"><button type="button" class="vb-lien" data-v="passer" aria-label="Passer cette étape">Passer</button>
+        ${e.texte ? `<button type="button" class="vb-lien" data-v="expliquer" aria-expanded="${!!cur.explique}" aria-controls="visite-explication">${cur.explique ? 'Moins' : 'Expliquer'}</button>` : ''}
+        ${e.faire === 'valeur' ? `<button type="button" class="vb-suiv" data-v="suiv" ${cur.pret ? '' : 'disabled'}>${h(e.bouton || 'C\'est fait')}</button>`
+          : cur.dejaFait ? `<button type="button" class="vb-suiv" data-v="suiv">${dernier ? 'Terminer' : `Suivant${FLECHE}`}</button>`
+          : '<span class="vb-attente" role="status" aria-label="J\'attends ton geste"><span class="vb-points-attente" aria-hidden="true"><i></i><i></i><i></i></span></span>'}
+      </div>`;
+    else els.bulle.innerHTML = `<i class="vb-pointe" hidden></i>
       <div class="vb-haut">${tete(cur.perdu ? ICONE_PERDU : iconeDe(coul), t.sur, cur.perdu ? t.lieu : lieuDe(t.lieu, e.titre, p), 'fermer', 'Mettre la visite en pause (Échap) — tu la reprendras depuis « Me guider »')}${t.barre}</div>
       <div class="vb-corps">
       ${cur.perdu
@@ -1954,25 +2106,22 @@
              : e.liste ? '<p>Remets l\'écran comme il était pour le revoir, ou passe cette étape.</p>' : ''}</div>`
         : `<h3 id="visite-titre">${h(e.titre || '')}</h3>
            ${cur.note ? `<div class="vb-note" role="status">${h(cur.note)}</div>` : ''}
-           ${e.texte ? `<div class="vb-texte">${e.texte}</div>` : ''}
+           ${e.texte ? `<div class="vb-texte">${auMotDuDoigt(e.texte, auDoigtV())}</div>` : ''}
            ${liste}
            ${faire && e.action ? (cur.dejaFait
-             ? `<div class="vb-afaire fait"><span class="vb-atoi">${ICONE_COCHE}Déjà fait</span><span class="vb-action">C'est déjà fait : ${action(e)} Tu peux passer à la suite.</span></div>`
+             ? `<div class="vb-afaire fait"><span class="vb-atoi">${ICONE_COCHE}Déjà fait</span><span class="vb-action">${consigneDuGeste(e)}</span></div>`
              : e.faire === 'valeur' && cur.dejaRempli
-               // 26/09 — une case remplie PAR DÉFAUT n'est pas une case juste : la date de la saisie
-               // porte le jour d'aujourd'hui, et « garde ce qui est écrit » faisait passer une facture
-               // d'août en septembre, avec sa TVA. L'étape dit alors ce qu'il faut VÉRIFIER (`rempli`).
-               ? `<div class="vb-afaire${e.rempli ? '' : ' fait'}"><span class="vb-atoi">${e.rempli ? ICONE_INFO + 'À vérifier' : ICONE_COCHE + 'Déjà rempli'}</span><span class="vb-action">${e.rempli || 'Cette case est déjà remplie : garde ce qui est écrit ou change-le'}, puis ${auDoigtV() ? 'touche' : 'clique sur'} <b>« ${h(e.bouton || 'C\'est fait')} »</b>.</span></div>`
-               : `<div class="vb-afaire"><span class="vb-atoi">${ICONE_MAIN}À toi</span><span class="vb-action">${action(e)}</span></div>`) : ''}
+               ? `<div class="vb-afaire${e.rempli ? '' : ' fait'}"><span class="vb-atoi">${e.rempli ? ICONE_INFO + 'À vérifier' : ICONE_COCHE + 'Déjà rempli'}</span><span class="vb-action">${consigneDuGeste(e)}</span></div>`
+               : `<div class="vb-afaire"><span class="vb-atoi">${ICONE_MAIN}À toi</span><span class="vb-action">${consigneDuGeste(e)}</span></div>`) : ''}
            ${champLibre ? `<div class="vb-afaire vb-libre"><span class="vb-atoi">${ICONE_MAIN}Si tu veux</span><span class="vb-action">${champLibre}</span></div>` : ''}
-           ${!champLibre && noteEssai(e, faire) ? `<div class="vb-essai-note">${ICONE_MAIN}<span>Tu peux cliquer ce qui est éclairé pour l'essayer : je m'efface le temps que tu regardes, puis tu reprends la visite.</span></div>` : ''}
+           ${!champLibre && noteEssai(e, faire) ? `<div class="vb-essai-note">${ICONE_MAIN}<span>Tu peux ${auDoigtV() ? 'toucher' : 'cliquer'} ce qui est éclairé pour l'essayer : je m'efface le temps que tu regardes, puis tu reprends la visite.</span></div>` : ''}
            ${t.prochain && !faire ? `<div class="vb-prochain">Ensuite : <b>${h(t.prochain)}</b></div>` : ''}`}
       </div>
       <div class="vb-pied">${pied}</div>${chapSuiv}${astuce}`;
     typographier(els.bulle);
     // Les boutons que le texte NOMME : trouvés sur l'écran, éclairés, et chaque nom devient un lien
     // qui montre son bouton (survol : un anneau ; clic : on l'amène à l'écran).
-    cur.nommes = cur.perdu ? [] : nommesDe(e, [...els.bulle.querySelectorAll('.vb-texte, .vb-action')].map(x => x.textContent).join(' '));
+    cur.nommes = cur.perdu ? [] : nommesDe(e, [...els.bulle.querySelectorAll('.vb-texte, .vb-action')].filter(x => !x.hidden).map(x => x.textContent).join(' '));
     lierNommes(els.bulle, cur.nommes);
     // Pendant un geste, le curseur reste dans l'application : lui voler le focus empêcherait de
     // taper dans le champ que la bulle désigne. Quand on regarde, il va sur « Suivant » — sauf si
@@ -2293,12 +2442,21 @@
     const t = libelleDe(el);
     return t.length > 60 ? t.slice(0, 57) + '…' : t;
   }
-  function action(e) {
-    const a = typeof e.action === 'function' ? e.action() : String(e.action || '');
-    if (!a.includes('{bouton}')) return a;
-    const t = libelleCible(e);
-    cur.libelle = t;
-    return a.replace('{bouton}', t ? '<b>« ' + h(t) + ' »</b>' : 'le bouton éclairé');
+  // (1.390.389) Les visites sont écrites pour la souris ; sous le doigt, « Clique sur » devient « Touche ». PUR (`tel` : au téléphone).
+  function auMotDuDoigt(t, tel) {
+    const mot = (_, c, fin) => (c === 'C' ? 'T' : 't') + 'ouche' + (fin || '');
+    return tel ? String(t == null ? '' : t).replace(/\b([Cc])lique([rz]?)(?: (?:sur|dans))?(?= )/g, mot).replace(/\b([Cc])lique([rz]?)\b/g, mot)
+      .replace(/\bcliqué(?: sur)?/g, 'touché') : t;
+  }
+  function action(e, voir) {
+    let a = auMotDuDoigt(typeof e.action === 'function' ? e.action() : String(e.action || ''), auDoigtV());
+    if (a.includes('{bouton}')) {
+      const t = libelleCible(e);
+      if (!voir) cur.libelle = t;
+      a = a.replace('{bouton}', t ? '<b>« ' + h(t) + ' »</b>' : 'le bouton éclairé');
+    }
+    if (!voir) cur.dite = a;
+    return a;
   }
   function focaliser(sel) {
     const b = els.bulle && els.bulle.querySelector(sel);
@@ -2467,6 +2625,9 @@
   function libelleDe(el) {
     const aria = el.getAttribute('aria-label');
     if (aria) return nettoie(aria);
+    // (1.390.389) Une ligne de menu : son nom, sans la phrase grise dessous (« Créer un avoircorrige une partie »).
+    const ligne = el.querySelector('.rm-l');
+    if (ligne) return nettoie(ligne.textContent);
     if (el.matches('input, select, textarea') || el.classList.contains('combo-btn')) {
       const l = el.closest('label, .field');
       if (l) {
@@ -2635,7 +2796,7 @@
   // Sans l'élément lu sur l'écran (`el`) : une copie qui traverse le pont de l'instrument se sérialise.
   const etapeCourante = () => { const e = etape(); if (!e) return null; const c = Object.assign({}, e); delete c.el; return c; };
 
-  const api = { installer, lancer, quitter, enCours, etapeCourante, suivant, precedent, chapitreSuivant, reprendre, gestePasse, consequenceDuGeste, gesteQuiOuvre, issueDeFin, phrasePasses, texteDeFin, selonFin, finsHonnetes,
+  const api = { installer, lancer, quitter, enCours, etapeCourante, suivant, precedent, chapitreSuivant, reprendre, gestePasse, consequenceDuGeste, placerAuDoigt, viserAuDoigt, auMotDuDoigt, gesteQuiOuvre, issueDeFin, phrasePasses, texteDeFin, selonFin, finsHonnetes,
     toucheAvance, ouvreEssai, pagesDuGeste, ongletDuGeste, guideDeLaPage, dansLeGuide, menuDuGuide, placerBulle, compteDuChapitre, placerPres, largeurPres, zoneDeLaCase, placerMini, caseDe, genreDeCase, consigneDeCase, caseRemplie, etatDeCase, typo, chevauche, decouperHaut, trousDeListe, hautPourBulle, hautPourCouper, viseLaCible, estFaire, decider, attendSaZone, avantDuGeste, enAttenteDe, compteDe, pointDeReprise, etapeAvecPage, repriseDuGeste, valeurDefaiteAvant, changementDePage, versLaReprise, dejaRempliDe, valeurDonnee, essaiAbouti, normNom, nomsCites, lieuDe, ouvrirOnglet,
     chapitres, resoudre, visible, listerControles, etapesDeLaVue, blocsDe, cheminDe, PATIENCE, PATIENCE_FACULTATIVE, CONTROLES,
     nettoie, libelleDe, resumeBulle, routeDe, expliqueur, zoneur, phraseDuHaut, texteDuHaut };

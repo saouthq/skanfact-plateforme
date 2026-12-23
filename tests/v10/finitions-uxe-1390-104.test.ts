@@ -8,7 +8,9 @@ const lire = (f: string) => readFileSync(f, 'utf8');
 
 describe('1.390.104 — les finitions de la revue (UXE)', () => {
   it('UXE-3 : le pied du téléphone dit le montant de la carte, zéro pour une pièce sans ligne', () => {
-    expect(app()).toContain("nt.textContent = C.money(sansLigne && !isQ ? 0 : isQ || (isExtra && !isProforma) ? t.totalTTC : net, cur);");
+    // (1.390.389) Une facture et un avoir passent par le chiffre du pied (`netDuPied`), les autres pièces par leur case.
+    expect(app()).toContain('poserNetTel(netDuPied(sansLigne ? { ...t, netToPay: 0 } : t), cur);');
+    expect(app()).toContain("nt.textContent = C.money(sansLigne && !isQ ? 0 : isQ || !isProforma ? t.totalTTC : net, cur);");
   });
 
   it('UXE-4 : la pièce rangée au journal se dit sans les mots du comptable, vente et achat', () => {

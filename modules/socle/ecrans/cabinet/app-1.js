@@ -1007,10 +1007,10 @@
   // divisé par quatre. Le Cabinet écrit ses montants dans des champs TEXTE (`.num`, H-3) : la règle
   // les vise comme les `type=number`. Seulement quand c'est la PERSONNE qui entre (un clic, Tab) : un
   // focus rendu par le code n'est pas une entrée ; et le `mouseup` du même clic ne désélectionne pas.
-  let nombreJusteEntre = null, entreeVoulue = false;
+  let nombreJusteEntre = null, entreeVoulue = false, auDoigtEntre = false;
   const estNombre = el => !!el && el.tagName === 'INPUT' && !el.readOnly && !el.disabled
-    && (el.type === 'number' || (el.type === 'text' && el.classList.contains('num')));
-  document.addEventListener('pointerdown', () => { entreeVoulue = true; }, true);
+    && (el.type === 'number' || (el.type === 'text' && (el.classList.contains('num') || el.inputMode === 'decimal'))); // (1.390.389) toute case au clavier à chiffres
+  document.addEventListener('pointerdown', e => { entreeVoulue = true; auDoigtEntre = e.pointerType === 'touch'; }, true);
   document.addEventListener('keydown', e => { entreeVoulue = e.key === 'Tab'; }, true);
   document.addEventListener('focusin', e => {
     if (!estNombre(e.target) || e.target.value === '' || !entreeVoulue) return;
@@ -1019,8 +1019,14 @@
   });
   document.addEventListener('mouseup', e => {
     if (nombreJusteEntre && e.target === nombreJusteEntre) e.preventDefault();
-    nombreJusteEntre = null;
+    else nombreJusteEntre = null;
   });
+  // (1.390.389) Au doigt, le téléphone pose son curseur APRÈS le toucher : on resélectionne au « click », pour ce toucher-là
+  // seulement (à la souris, une sélection tirée du curseur dans la case reste celle qu'on a faite).
+  document.addEventListener('click', e => {
+    if (auDoigtEntre && nombreJusteEntre && e.target === nombreJusteEntre && document.activeElement === e.target) { try { e.target.select(); } catch (_) { /* sans sélection possible */ } }
+    nombreJusteEntre = null;
+  }, true);
 
   // ---------- rendu ----------
   // Le thème (9.4.3). L'app entreprise en a un depuis la 1.6.0 ; le Cabinet n'en avait aucun, donc
@@ -1118,7 +1124,11 @@
       // (1.387.23, CABPAIE-37) La Paie est refaite en cartes au téléphone : l'avis ajoutait un écran de bandeaux avant elle.
       if (/\/comptabilite\/paie(\/|$)/.test(location.hash)) return;
       const tete = $('#view .page-head');
-      if (tete) tete.insertAdjacentHTML('afterend', '<div class="banner info" id="bandeau-ordinateur"><span><b>Pensé pour un ordinateur.</b> Sur un téléphone, cet écran se lit, mais ses tableaux et sa saisie y sont à l\'étroit : pour saisir, préfère un grand écran.</span></div>');
+      // (1.390.389) Il se lit une fois, puis se ferme sur cet appareil (la même mémoire que l'entreprise).
+      let lu = false; try { lu = localStorage.getItem('skanfact.avis_ordinateur') === '1'; } catch (_) { /* il se redira */ }
+      if (!tete || lu) return;
+      tete.insertAdjacentHTML('afterend', '<div class="banner info" id="bandeau-ordinateur"><span><b>Pensé pour un ordinateur.</b> Sur un téléphone, cet écran se lit, mais ses tableaux et sa saisie y sont à l\'étroit : pour saisir, préfère un grand écran.</span><button type="button" class="btn btn-sm" data-avis-lu>J\'ai compris</button></div>');
+      $('#bandeau-ordinateur [data-avis-lu]').onclick = () => { try { localStorage.setItem('skanfact.avis_ordinateur', '1'); } catch (_) { /* il se redira */ } $('#bandeau-ordinateur').remove(); };
     };
     obsOrdinateur = new MutationObserver(poser);
     obsOrdinateur.observe($('#view'), { childList: true, subtree: true });
@@ -10273,7 +10283,7 @@
     ? `<p class="small mt" id="li-close"><b>L'exercice ${esc(String(s.annee))} est clos</b> : sa liasse ne change plus. Pour changer un retraitement ou le taux, rouvre-le dans l'onglet <b>Exercice</b> (avec un motif).</p>`
     : `<div class="inline mt au-champ">
         <label class="field narrow"><span>Taux d'impôt (%) ${info('li.taux')}</span>
-          <input type="text" id="li-taux" value="${esc(taux(L.tauxImpot))}" placeholder="vide = aucun"></label>
+          <input type="text" id="li-taux" inputmode="decimal" autocomplete="off" value="${esc(taux(L.tauxImpot))}" placeholder="vide = aucun"></label>
         <button class="btn btn-sm" id="li-taux-ok">Enregistrer le taux</button>
       </div>`}
       <h3 class="eyebrow mt">Retraitements</h3>

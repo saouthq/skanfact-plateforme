@@ -2647,3 +2647,9 @@ Le suivi : `docs/audit-global-suivi.md`. Chaque règle a sa recette et ses preuv
   pas « justes ».
 - Depuis le pointage, le dernier bulletin du mois **ramène au mois** et dit l'étape suivante ; « pointé » se compte de la
   même façon sur les deux pages.
+
+## Une avance se donne comme on paie (1.390.389)
+
+Le mode d'une avance neuve est celui de la fiche du salarié (« Virement » se proposait à qui paie en espèces), et le compte le
+suit. Une retenue mensuelle laissée vide reprend l'avance **en une fois**, sur le prochain bulletin ; la case le dit. Un
+**prêt**, lui, demande toujours son échéancier. La même règle vaut au Cabinet, dont la fenêtre ne distingue pas les deux.

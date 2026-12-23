@@ -78,3 +78,89 @@ chaque case porte son titre juste au-dessus d'elle. Ses bulles « i » (l'unité
 déductible) partaient avec lui. Elles se rangent maintenant au-dessus des lignes, une seule fois, chacune avec ce qu'elle
 explique (« Les colonnes : Unité ⓘ TVA ⓘ ») : ce sont les mêmes bulles, qui s'ouvrent au doigt (`telephone.js`, 6 ;
 `.aide-colonnes` dans `telephone.css`). À l'ordinateur, rien ne s'ajoute. Test : `tests/web/telephone-commercant.test.ts`.
+
+## Le plombier (1.390.389)
+
+Le quatrième essai : un plombier de 56 ans, tout sur un iPhone (390 × 664 points utiles). Ses essais se jouent avec de
+vrais touchers et un vrai clavier (`tests/web/outils-telephone.ts`) : `fill` efface la case et `dispatchEvent` envoie
+lui-même le « change », ce qui cachait les deux premiers défauts.
+
+- **Une case où l'on tape un nombre se remplace, elle ne se complète pas.** La règle (`estNombre`, un exemplaire dans
+  chaque application) reconnaît désormais le clavier que la case demande (`inputmode="decimal"`) : « Prix HT » avait
+  oublié son étiquette, et 500 y donnait 5 000. Une LISTE de nombres (les taux d'une banque) ne porte pas ce clavier.
+- **Une case se lit propre** : les lettres et le signe moins interdits se retirent avant que l'écran lise la case. Après
+  lui, une remise « 5a » s'affichait 5 et se comptait 0.
+- **Rien ne se redessine sous le doigt.** Quitter une case en touchant un bouton envoie son « change » entre l'appui et le
+  relâchement : si la page se refait à cet instant, le bouton n'est plus là, et le toucher est perdu. La feuille d'une
+  ligne se dessine une fois, puis se met à jour en place, à la frappe ; ailleurs, `apresLeDoigt` attend la fin du toucher.
+- **La feuille d'une ligne** corrige aussi la désignation, la description et le titre d'une section. Un acompte déduit se
+  lit, il ne se tape pas (pas de signe moins au clavier d'un téléphone). Toucher à côté range le clavier, puis ferme en
+  gardant ce qui est tapé. Sur un avoir : « Quantité à retirer », et ce qui restera sur la facture, les avoirs déjà émis
+  comptés.
+
+- **Le pied d'une pièce dit ce qui RESTE à payer** (et « sur » combien) dès qu'un règlement ou un avoir y a touché, vente
+  ou achat ; zéro pour une facture soldée ou annulée. Une seule phrase (`netTelHtml`), pour le dessin ET la mise à jour.
+  Sur un avoir : ce qu'il laisse à payer. La place que le pied et les onglets couvrent est réservée sous la page.
+- **Un avertissement se lit avant le geste** : sous 1 120 points, les bandeaux d'une pièce qu'on écrit passent AU-DESSUS du
+  formulaire (le taux de change qui manque, l'encours, la facture d'un avoir, « Reprendre », la version d'un autre
+  appareil, qui vient d'elle-même à l'écran). Ils tombaient sous les lignes et les totaux.
+- **Une facture se quitte sans question** dès qu'elle a son client et une ligne : elle se gardait toute seule au bout d'une
+  seconde et demie, donc PENDANT la question, et « Quitter sans enregistrer » la laissait dans les brouillons. Partir la
+  garde tout de suite ; « Ne pas la garder », dans le message, la retire.
+
+- **Le délai choisi se retient** (« À réception », « 30 jours fin de mois ») : l'échéance suit la date de la pièce, à la
+  frappe comme après réouverture d'un brouillon, et ne cède pas à la fiche d'un autre client (seul le client de passage
+  paie sur place). Une date précise ne bouge jamais. La case nomme le délai que la pièce suit, pas le premier qui tombe
+  le même jour.
+- **« Signer d'abord »** n'est proposé que si le geste peut aboutir (`signatureOuverte` : facture électronique ouverte,
+  signataire désigné, personne qui a le droit), et l'ouvre d'où qu'on envoie. Le bouton d'envoi compte les adresses.
+- **Une facture reportée ou contestée a du retard** : les tuiles des relances le disent au lieu de « aucune ».
+- **Le client de passage garde son nom** dans les journaux, la trésorerie, les statistiques et les relances : une seule
+  règle dans le moteur, `nomClientDe`.
+
+### Les guides, au doigt
+
+À 390 points de large il n'y a ni droite ni gauche : la bulle d'un guide n'avait aucune place prévue, et se rabattait sur la
+case à remplir. **Une seule règle la place** (`placerAuDoigt`, `web/public/v10/visite.js`, pure) :
+
+- elle prend la largeur et se colle au bord d'une bande LIBRE. Ce qu'on demande de toucher et la liste ouverte ne se
+  couvrent jamais ; les boutons que la bulle nomme et la case où l'on écrit, tant qu'il reste une place ;
+- elle est en bas quand on lit ou qu'on touche, en haut quand on écrit (le clavier prend le bas, `visualViewport` dit ce qui
+  reste) ; la page défile UNE fois pour montrer la cible et la bulle ensemble (`viserAuDoigt`) ;
+- sans place entière, elle raccourcit et son texte défile ; sans place du tout, elle s'efface plutôt que de couvrir ;
+- pendant un geste elle est courte : le titre, ce qu'il y a à faire, « Passer », « Expliquer » (le reste du texte) ;
+- « Clique sur » se lit « Touche » (`auMotDuDoigt`) : une étape s'écrit une fois, pour les deux.
+
+Une étape vise ce que CET écran montre : au téléphone une liste est faite de cartes, un règlement se note au pied de la
+pièce, le pointage passe par « Son mois ». Une étape propre au doigt porte `si: () => auDoigt()`, sa jumelle du bureau le
+contraire. Un geste rangé dans « ⋯ » se montre en deux étapes, et la consigne se calcule (`action: () => …`).
+
+`tests/web/guides-au-doigt-1390-389.test.ts` et `guides-au-doigt-suite-1390-389.test.ts` jouent **tous** les guides, d'un
+toucher à l'endroit de la cible, jusqu'à leur fin, et mesurent à chaque étape ce qu'une personne verrait
+(`tests/web/jouer-guides.ts`). `GUIDES=achat,regler` n'en joue que quelques-uns, `GUIDES_PHOTOS=1` photographie chaque étape.
+Un guide neuf s'ajoute à leurs listes.
+
+### Ce qu'on voit et ce qu'on touche
+
+- **Un menu ouvert, une bulle de la pièce, la recherche** passent devant les onglets et le pied (z 85, contre 80 et 70).
+- **La recherche** se ferme d'une croix, ne parle pas de touches, et comprend « ce qu'on me doit », « factures payées » ;
+  « annuler » mène à l'avoir, plus au retour de toute l'entreprise à une autre date.
+- **Couché** (750 × 342), les onglets tiennent sur une ligne de 48 points, le haut défile avec la page, et le pied d'une pièce
+  se range sur une seule rangée. Un iPhone plus large (844 points couché) prend la mise en page d'un petit ordinateur.
+- **« Grand »** (Réglages › Affichage, le menu « Moi » du Cabinet) agrandit le texte d'un cinquième, sur cet appareil :
+  `text-size-adjust` au téléphone, l'échelle de la page à l'ordinateur. « Compact » ne se propose que là où il agit.
+- **« Hors ligne »** se touche et dit sa phrase (`poste.texte`), la même que la bulle de la souris.
+- **On appelle** un client, un fournisseur depuis sa fiche : un lien par numéro, « Appeler » en tête au téléphone.
+- L'accueil montre les chiffres avant « Tes premiers pas » dès qu'une facture est partie ; « Pensée pour un ordinateur » se
+  lit une fois ; la pastille de l'abonnement ne prend une rangée que s'il y a quelque chose à faire.
+- **Le mode d'un paiement** reprend celui du dernier paiement de ce client ou de ce fournisseur, sinon le dernier noté
+  (`modePropose`) ; une avance, celui de la fiche du salarié.
+- **Une photo prise sans réseau** attend tant que SkanFact reste ouvert (`photosEnAttente`), et se joint quand il revient, que
+  l'achat soit encore à l'écran ou déjà quitté.
+
+Tests : `tests/web/telephone-saisie.test.ts`, `telephone-pied.test.ts`, `echeance-choisie-1390-389.test.ts`,
+`envoi-relances-1390-389.test.ts`, `telephone-ecrans-1390-389.test.ts`, `telephone-gestes-1390-389.test.ts`,
+`signature.test.ts`, `entree.test.ts`, `tests/moteur/client-de-passage-1390-389.test.ts`,
+`tests/v10/case-chiffree-1390-389.test.ts`, `bulle-au-doigt-1390-389.test.ts`. **À VÉRIFIER** sur un vrai iPhone : la
+sélection au toucher (Safari pose son curseur après coup ; on resélectionne au « click »), « Grand » (`text-size-adjust`),
+les marges de l'encoche en mode couché.

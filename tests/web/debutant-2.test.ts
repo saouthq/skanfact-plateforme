@@ -114,7 +114,8 @@ describe('le lot débutant (2), à la souris', () => {
     const { jeton, ent } = await personne(false);
     // Sans métier qui vende des marchandises, le catalogue parle de prestations.
     const avant = await ouvrir(jeton, ent, '#/catalogue');
-    expect(net(await avant.p.locator('#view h1').first().innerText())).toMatch(/^Prestations( i)?$/);
+    expect(net(await avant.p.locator('#view h1').first().innerText())).toMatch(/^Catalogue( i)?$/);
+    expect(net(await avant.p.locator('#cat-tabs [aria-selected=true]').innerText())).toBe('Prestations');
     expect(net(await avant.p.locator('#new').innerText())).toBe('+ Nouvelle prestation');
     await avant.fermer();
 
@@ -122,7 +123,7 @@ describe('le lot débutant (2), à la souris', () => {
     await poser(jeton, ent, [{ collection: 'catalog', cle: 'marteau', rang: 0, revision: null, contenu: { id: 'marteau', label: 'Marteau 500 g', unit: 'u', unitPrice: { '~n': '20' }, vatRate: 19, tracked: true,
       initialQty: 9, initialCost: { '~n': '12' }, initialDate: AUJOURDHUI } }]);
     const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/catalogue');
-    expect(net(await p.locator('#view h1').first().innerText())).toMatch(/^Articles( i)?$/);
+    expect(net(await p.locator('#cat-tabs [aria-selected=true]').innerText())).toBe('Articles');
     expect(net(await p.locator('#new').innerText())).toBe('+ Nouvel article');
     expect(await p.locator('#list-wrap input.q').getAttribute('placeholder')).toBe('Rechercher un article…');
     expect(net(await p.locator('#view table.list tfoot').innerText())).toMatch(/^1 article · 1 suivi en stock/);

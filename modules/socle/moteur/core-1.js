@@ -2097,7 +2097,7 @@
         vatByRate[r0].base = round3(vatByRate[r0].base + ecart);
       } else ecartConversion = ecart;
       return {
-        id: d.id, date: d.date, number: d.number, type: d.type, typeLabel: estTicket(d) ? 'Ticket' : TITLES[d.type], client: clientName(d.clientId) || (estTicket(d) || estRetourDeTicket(d, data) ? CLIENT_COMPTOIR : ''), clientId: d.clientId || '', subject: d.subject || '',
+        id: d.id, date: d.date, number: d.number, type: d.type, typeLabel: estTicket(d) ? 'Ticket' : TITLES[d.type], client: nomClientDe(d, data, clientName), clientId: d.clientId || '', subject: d.subject || '',
         ht: round3(VAT_RATES.reduce((a, r) => a + vatByRate[r].base, 0)), vatByRate, natures, sign, tva, timbre, fodec, ttc, ecartConversion,
         rs: round3(t.withholding * sign), net: round3(t.netToPay * sign), status, statusLabel: statusLabel(status),
         paid: bal ? round3(bal.paid * rate) : 0, remaining: bal ? round3(bal.remaining * rate) : 0, currency: d.currency || company.currency, rate,
@@ -2131,7 +2131,7 @@
       const rs = Number(d.withholdingRate) > 0 ? retenueSubie(d, data, company) : null;
       pays.forEach(({ p, i }) => {
         const m = PAYMENT_METHODS.find(x => x[0] === p.method);
-        rows.push({ id: p.id, date: p.date, number: d.number, client: clientName(d.clientId) || (estTicket(d) ? CLIENT_COMPTOIR : ''), clientId: d.clientId || '', amount: montantRegle(d, p, company), amountTiers: toBase(d, Number(p.amount) || 0, company), rs: rs ? round3(toBase(d, rs.parts[cleReglement(p, i)] || 0, company)) : 0, remboursement: estRemboursement(p), method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: d.id, currency: d.currency || company.currency, accountId: p.accountId || '' });
+        rows.push({ id: p.id, date: p.date, number: d.number, client: nomClientDe(d, data, clientName), clientId: d.clientId || '', amount: montantRegle(d, p, company), amountTiers: toBase(d, Number(p.amount) || 0, company), rs: rs ? round3(toBase(d, rs.parts[cleReglement(p, i)] || 0, company)) : 0, remboursement: estRemboursement(p), method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: d.id, currency: d.currency || company.currency, accountId: p.accountId || '' });
       });
     });
     // (1.390.302) Le règlement d'une facture d'avant SkanFact solde le client (411) comme un autre : la facture, elle, est
@@ -2411,13 +2411,17 @@
   }
 
   function topClients(data, company, fromIso, toIso, limit) {
-    const totals = {};
     // (1.323.0) Les ventes du métier : celui qui rachète l'utilitaire de l'entreprise n'est pas son meilleur client.
-    ventesDuMetier(data, fromIso, toIso)
-      .forEach(d => { totals[d.clientId] = round3((totals[d.clientId] || 0) + (d.type === 'avoir' ? -1 : 1) * toBase(d, computeTotals(d, company).netHT, company)); });
-    // Les tickets sans client se rangent sous « Vente au comptoir » (10.15.0), jamais sous « — ».
-    const name = id => id ? ((data.clients || []).find(c => c.id === id) || {}).name || '—' : CLIENT_COMPTOIR;
-    return Object.keys(totals).map(id => ({ clientId: id, name: name(id), ht: totals[id] })).sort((a, b) => b.ht - a.ht).slice(0, limit || 5);
+    // Les tickets sans client se rangent sous « Vente au comptoir » (10.15.0), jamais sous « — » ; (1.390.389) un client de
+    // passage sous son nom à lui, ses factures ensemble (il n'a pas de fiche : `clientId` reste vide).
+    const rangs = new Map();
+    ventesDuMetier(data, fromIso, toIso).forEach(d => {
+      const name = nomClientDe(d, data) || (d.clientId ? '—' : CLIENT_COMPTOIR), k = d.clientId || 'nom:' + name.toLowerCase();
+      if (!rangs.has(k)) rangs.set(k, { clientId: d.clientId || '', name, ht: 0 });
+      const r = rangs.get(k);
+      r.ht = round3(r.ht + (d.type === 'avoir' ? -1 : 1) * toBase(d, computeTotals(d, company).netHT, company));
+    });
+    return [...rangs.values()].sort((a, b) => b.ht - a.ht).slice(0, limit || 5);
   }
 
   // Devis émis sur la période : acceptés / refusés / en attente, taux de conversion (acceptés / décidés)

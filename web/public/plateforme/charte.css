@@ -151,6 +151,10 @@ body.dark .banner.info .btn:not(.btn-primary):not(.btn-danger) { background: var
   html.echelle.compact { --echelle: .8; }
   html.echelle.compact body:not(.mode-caisse) #view table.list :is(td, th) { padding-block: 7px; }
 }
+/* (1.390.389) « Grand » (Réglages › Affichage, le menu « Moi » du Cabinet) : au téléphone, le texte grandit d'un cinquième et
+   la page garde sa largeur, comme avec le « aA » de l'iPhone ; à l'ordinateur, c'est l'échelle ci-dessus qui monte. */
+html.grand { -webkit-text-size-adjust: 120%; text-size-adjust: 120%; }
+@media (min-width: 761px) { html.echelle.grand { --echelle: 1.08; } }
 /* Les gestes d'une ligne de pièce (maquette facture, « Gestes de la ligne ») : 250 px, libellés en 400, raccourcis en
    touches de clavier, « Supprimer la ligne » en rouge sous un trait. */
 .row-menu.ligne-menu { min-width: 250px; max-width: 250px; }
@@ -233,6 +237,20 @@ body { --warning: var(--sb-ambre-texte); }
 /* 1.367.1 — au téléphone, une zone de texte et un sélecteur s'écrivent à 16 px comme les autres champs : en dessous,
    l'écran d'un téléphone zoome à la saisie et la page se retrouve décalée. */
 @media (max-width: 760px) { #view textarea, #view select { font-size: 16px; } }
+/* (1.390.389) Les fenêtres aussi : leur règle (14 px) pèse plus que celle du téléphone, et l'iPhone zoomait à chaque case. */
+@media (max-width: 760px), (pointer: coarse) {
+  #modal-root .modal :is(input:where(:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):not([type=hidden])), select, textarea),
+  #modal-root .modal .pf-m input, #modal-root .modal table.mini td textarea { font-size: 16px; }
+}
+/* (1.390.389) Un menu d'actions et la recherche, au téléphone, passent devant les onglets (z 80) et le pied d'une pièce (z 70) :
+   la fin du menu se dessinait dessous, hors d'atteinte. Un menu ouvert dans une fenêtre garde la couche que rowmenu.js lui donne. */
+@media (max-width: 760px) { .row-menu, #palette-root { z-index: 85; } }
+/* (1.390.389) La recherche se ferme d'une croix au téléphone, et sa case s'écrit à 16 px (en dessous, l'iPhone zoome). */
+.palette .pal-fermer { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--sb-gris); font: inherit; font-size: 18px; display: grid; place-items: center; cursor: pointer; }
+.palette:not(.pal-v3) { position: relative; }
+.palette:not(.pal-v3) .pal-fermer { position: absolute; top: 5px; inset-inline-end: 4px; z-index: 1; }
+.palette:not(.pal-v3) .pal-fermer + input { padding-inline-end: 52px; }
+@media (max-width: 760px), (pointer: coarse) { .palette.pal-v3 .pal-champ input { font-size: 16px; } .palette.pal-v3 .pal-champ { padding-inline-end: 4px; } .palette.pal-v3 .res { min-height: 44px; } }
 /* ── 1.368.0 — Onglets, vues, filtres : trois composants, un rôle chacun, les mêmes dans les deux applications ──
    La forme dit le geste (maquette validée le 16/11/2026). Un SOULIGNÉ change de partie de la page. Un SEGMENT change de
    vue sur le même sujet. Une PASTILLE filtre la liste. Avant : quatre dessins et une vingtaine de variantes, et la même

@@ -20,6 +20,10 @@
   // La messagerie arrive dans la minute (décidé le 09/10/2026) : une relecture toutes les 30 secondes, page visible.
   // (1.346.0) Une demande d'état du stock (« ton état du stock au 31/12/2026 ») : le Cabinet la compose ainsi.
   const ETAT_DU_STOCK = /état (?:de (?:ton|son|mon) |du )stock/i;
+  // Ce que le cabinet demande est-il un numéro à ÉCRIRE ? Une règle, pour le bouton du fil et la fenêtre. (1.390.389) Un ticket
+  // « (sans numéro) », une « facture n° 12 » restent des pièces : c'est la photo qu'il attend.
+  const demandeUnNumero = (/** @type {string} */ dit) => /\bn°|numéro|matricule/i.test(dit.replace(/sans num[ée]ro/gi, ''))
+    && !/^\s*(le |la |ton |ta |un |une )?(tickets?|reçus?|justificatifs?|factures?|photos?|quittances?|relevés?|bons?|contrats?|attestations?)(?![\p{L}])/iu.test(dit);
   const RELIRE_MS = 30_000;
   // (1.179.0, maquette « Messages », lot 4) Les dernières lectures de la page (la boîte d'un cabinet, chaque conversation
   // ouverte) : hors ligne, elles se relisent telles qu'elles étaient, le temps de la page. En mémoire seulement : sur
@@ -1003,7 +1007,7 @@
           : aDater ? `<button type="button" class="btn btn-sm${m.id === plusAncienneAttendue() ? ' btn-primary' : ''}" data-msg-corriger-date="${esc(m.id)}">Corriger la date…</button>`
           // (1.346.0) L'état du stock que le cabinet demande ne se photographie pas : il s'envoie de la page Stock, et cet envoi répond.
           : entreprise && o.etatDuStock && ETAT_DU_STOCK.test(String(m.demande.texte || '')) ? `<button type="button" class="btn btn-sm${m.id === plusAncienneAttendue() ? ' btn-primary' : ''}" data-msg-etat-stock="${esc(m.id)}">Envoyer mon état du stock…</button>`
-          : entreprise ? `<button type="button" class="btn btn-sm${m.id === plusAncienneAttendue() ? ' btn-primary' : ''}" data-msg-envoyer-piece="${esc(m.id)}">${/\bn°|numéro|matricule/i.test(String(m.demande.texte || '')) ? 'Répondre…' : 'Envoyer la pièce…'}</button>`
+          : entreprise ? `<button type="button" class="btn btn-sm${m.id === plusAncienneAttendue() ? ' btn-primary' : ''}" data-msg-envoyer-piece="${esc(m.id)}">${demandeUnNumero(String(m.demande.texte || '')) ? 'Répondre…' : 'Envoyer la pièce…'}</button>`
             : `<button type="button" class="btn btn-sm" data-msg-recue="${esc(m.id)}">Reçue autrement</button>`;
         const pour = m.demande.pour && !recue ? `<span class="msg-pour">pour le ${esc(dateCourte(m.demande.pour))}</span>` : '';
         const relances = !entreprise && m.demande.relances && !recue
@@ -2091,7 +2095,7 @@
       /** @type {string | null} */ let apercu = null;
       // (1.344.0, 0208) Ce qui se demande peut être un numéro (le n° CNSS d'un salarié) : il s'ÉCRIT, il ne se photographie
       // pas. « Je l'écris » est proposé à chaque demande, et choisi d'avance quand elle nomme un numéro.
-      const unNumero = /\bn°|numéro|matricule/i.test(demandeTexte);
+      const unNumero = demandeUnNumero(demandeTexte);
       let facon = depart || (unNumero || (q && q.attendu !== 'piece') ? 'ecrit' : 'fichier');
       const fond = document.createElement('div');
       fond.className = 'msg-fenetre-fond';

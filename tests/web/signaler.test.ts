@@ -73,7 +73,7 @@ describe('signaler un problème, à la souris', () => {
     await donnees(p, ent);
     // (1.390.151) Une page vue avant les Paramètres : elle ne doit pas partir à leur place avec la demande.
     await p.evaluate(() => { location.hash = '#/catalogue'; });
-    await expect.poll(() => p.locator('#view h1').first().innerText()).toContain('Prestations');
+    await expect.poll(() => p.locator('#view h1').first().innerText()).toContain('Catalogue');
     await p.evaluate(() => { location.hash = '#/parametres'; });
     await p.locator('#set-tabs [data-tab="sauvegardes"]').click();
     // Une erreur de l'écran, comme une vraie : levée hors de tout appel.

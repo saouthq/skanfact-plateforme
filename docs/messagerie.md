@@ -47,7 +47,9 @@ attend, et leur réponse à sa date. L'entreprise y répond sur place (le même 
   pièce est rangée (« rangée dans tes achats (STEG, 85,400 DT) »). (1.123.0) Quand la photo répond à une demande qui cite
   le numéro d'**un** achat déjà saisi (sans espaces ni majuscules, trois caractères au moins), le fil propose d'abord
   « Joindre à l'achat GMS-26-4471 · … » : la photo s'ajoute aux pièces jointes de cet achat (aucun achat neuf, aucun
-  doublon), et « C'est un autre achat… » garde le chemin du nouvel achat. Chez le cabinet, une photo rangée offre « Voir
+  doublon), et « C'est un autre achat… » garde le chemin du nouvel achat. (1.390.389) Un ticket n'a pas de numéro : la demande
+  qui dit un montant ET un jour (« Ticket de la dépense de 50,000 du 06/04 (sans numéro) ») désigne de même la seule dépense
+  qui les porte, encore sans justificatif ; et la fenêtre s'ouvre sur « Une photo ou un PDF », pas sur « Je l'écris ». Chez le cabinet, une photo rangée offre « Voir
   l'écriture » (le livre-journal cherché sur son numéro) au lieu de « Saisir cette pièce » (`docs/revue-mois-client.md`).
 
 **M4 bis. Une pièce demandée a une date, et se relance** (1.116.0 ; décidé par délégation après la revue du 22/10/2026,

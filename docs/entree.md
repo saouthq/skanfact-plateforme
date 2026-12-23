@@ -305,6 +305,16 @@ tout sur le mail par défaut c'est mieux » ; « oui, l'e-mail aussi pour les co
 
 Le fournisseur (WinSMS), son branchement et ce qui part chez lui : `docs/mise-en-ligne.md`, H bis.
 
+## Au téléphone, et sur un appareil neuf (1.390.389)
+
+- La porte tient dans le premier écran d'un iPhone (390 × 664) : la carte conseillée se resserre, son bouton se touche sans
+  faire défiler, et le haut de la carte suivante dépasse.
+- Un matricule déjà pris : « Demander l'accès » vient à l'écran avec le refus, et dit l'autre chemin (créer sans le matricule,
+  l'ajouter ensuite). Qui tranche quand deux personnes se le disputent : `docs/a-decider.md`, M20.
+- Sur un appareil où rien n'est retenu, c'est la **vraie** entreprise qui s'ouvre, pas l'exemple créé avant elle.
+- Une personne invitée garde SA vitrine (`VitrineDe`) sur « Vérifie ton e-mail » : elle y lisait les trois étapes de quelqu'un
+  qui crée son entreprise.
+
 ## Ce qui n'est pas fait, et pourquoi
 
 - ~~Recevoir le code par SMS~~ : fait le 12/10/2026 (WinSMS ; plus haut, et `docs/mise-en-ligne.md`, H bis). Tant que

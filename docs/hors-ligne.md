@@ -393,3 +393,10 @@ Page ouverte ou rouverte plus tard, la même règle. **Un échec retire le messa
 intégralement » (il n'attend pas le serveur) à côté de « Rien n'a été enregistré ».
 
 Tests : `tests/moteur/fusion-trois-1390-384.test.ts` ; à la souris, deux appareils, `tests/web/deux-postes-1390-384.test.ts`.
+
+## 1.390.389 : une photo prise sans réseau attend
+
+« Joindre et saisir à la main », sans réseau, perdait la photo : le ticket était à photographier une seconde fois. Elle
+attend maintenant dans la page (`photosEnAttente`, app-1.js) et se joint d'elle-même au retour du réseau, que l'achat soit
+encore à l'écran ou déjà enregistré. Elle ne se garde **pas** sur l'appareil : SkanFact fermé avant le retour du réseau, elle
+est à reprendre, et le message le dit.

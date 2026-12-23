@@ -416,7 +416,8 @@ export function App() {
     const demandee = destination(siennes);
     if (demandee) { retenir(demandee.entreprise); location.assign(demandee.adresse); return; }
     const cabinet = moi.cabinets.find((x) => x.id === retenue);
-    const e = siennes.find((x) => x.id === retenue) ?? siennes[0];
+    // (1.390.389) Sur un appareil neuf, rien n'est retenu : la VRAIE entreprise d'abord. L'exemple, créé avant elle, s'ouvrait.
+    const e = siennes.find((x) => x.id === retenue) ?? siennes.find((x) => !x.essai) ?? siennes[0];
     const protege = moi.code_methode === 'sms' || moi.code_methode === 'application';
     if (cabinet) { setOuvrir({ type: 'cabinet', nom: cabinet.nom, protege }); ouvrirCabinet(cabinet.id); }
     else if (e) { setOuvrir({ type: 'entreprise', nom: e.raison_sociale, protege }); ouvrirEntreprise(e.id); }

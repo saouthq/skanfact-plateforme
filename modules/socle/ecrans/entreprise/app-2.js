@@ -3654,7 +3654,16 @@
         const net = x => String(x || '').toLowerCase().replace(/\s+/g, '');
         const t = net(texte);
         const vus = data.purchases.filter(p => net(p.number).length >= 3 && t.includes(net(p.number)));
-        return vus.length === 1 ? { id: vus[0].id, libelle: achat(vus[0]) } : null;
+        if (vus.length) return vus.length === 1 ? { id: vus[0].id, libelle: achat(vus[0]) } : null;
+        // (1.390.389) Un ticket n'a pas de numéro : « Ticket de la dépense de 50,000 du 06/04 » désigne la dépense par son
+        // montant ET son jour. Une seule, encore sans justificatif : la photo s'y joint. Le fil annonçait au contraire qu'elle
+        // « arriverait dans tes achats », où la dépense était déjà : comptée deux fois.
+        const JOUR = /\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/g, dit = String(texte || '').replace(/[\u202f\u00a0]/g, ' ');
+        const jours = [...dit.matchAll(JOUR)].map(m => [m[3] || '', m[2].padStart(2, '0'), m[1].padStart(2, '0')]);
+        const montants = [...dit.replace(JOUR, ' ').matchAll(/\d+(?: \d{3})*(?:[.,]\d{1,3})?/g)].map(m => lireMontant(m[0]));
+        const duJour = d => jours.some(([a, m, j]) => String(d || '').endsWith(`-${m}-${j}`) && (!a || String(d).startsWith(a)));
+        const sans = !jours.length ? [] : data.purchases.filter(p => C.sansJustificatif(p) && duJour(p.date) && montants.some(x => Math.abs(x - C.purchaseTotals(p, company()).totalTTC) < 0.0005));
+        return sans.length === 1 ? { id: sans[0].id, libelle: achat(sans[0]) } : null;
       },
       joindreAchat: async (m, id) => {
         const p = purchaseById(id);
@@ -4091,7 +4100,7 @@
           ${ligneCession(cur1.cession)}`)
         + `<div class="sx-deux">${section('s-items', 'Ce qui se vend le mieux', 'stat.items', items.length ? `<ul class="rank">${items.map(x => `<li><span class="name">${h(x.label)}</span><span class="bar"><i style="width:${largeurRang(x.ht, itemMax)}%"></i></span><span class="amt">${C.money(x.ht, cur)}</span></li>`).join('')}</ul>
             <p class="small mu sx-note">Regroupées par libellé, remises comprises.${items.some(x => x.acomptes) ? ' Un acompte facturé a sa ligne, le mois où il est facturé ; le mois du solde, sa déduction vient en moins de cette ligne.' : ''}</p>` : vide('Aucune vente sur cette période', 'Le classement se remplit dès la première facture émise.'))}
-          ${section('s-clients', 'Meilleurs clients (HT)', 'stat.clients', clients.length ? `<ul class="rank">${clients.map(x => `<li><a class="name" href="${x.clientId ? '#/client/' + h(x.clientId) : '#/caisse'}">${h(x.name)}</a><span class="bar"><i style="width:${largeurRang(x.ht, clientMax)}%"></i></span><span class="amt">${C.money(x.ht, cur)}</span></li>`).join('')}</ul>
+          ${section('s-clients', 'Meilleurs clients (HT)', 'stat.clients', clients.length ? `<ul class="rank">${clients.map(x => `<li><a class="name" href="${lienDuRang(x)}">${h(x.name)}</a><span class="bar"><i style="width:${largeurRang(x.ht, clientMax)}%"></i></span><span class="amt">${C.money(x.ht, cur)}</span></li>`).join('')}</ul>
             ${clients.length > 1 ? `<p class="small ${clients[0].ht / Math.max(1, cur1.ht) > 0.5 ? 'warn-text' : 'mu'} sx-note">${h(clients[0].name)} pèse ${Math.round(clients[0].ht / Math.max(1, cur1.ht) * 100)} % du chiffre d'affaires.${clients[0].ht / Math.max(1, cur1.ht) > 0.5 ? ' C\'est beaucoup : perdre ce client ferait très mal.' : ''}</p>` : ''}`
             : vide('Aucun client facturé sur cette période', 'Le classement se remplit dès la première facture émise.'))}</div>`;
     }
@@ -7204,7 +7213,7 @@
           ${field(lbl('Matricule fiscal', 'co.matricule'), 'matricule', a.matricule || '', 'text', 'placeholder="1234567X/A/M/000"')}
           ${field(lbl('Registre de commerce (RC)', 'co.rc'), 'rc', a.rc || '', 'text', 'placeholder="facultatif, ex. B123456789"')}
           <label class="field span-2">${lbl('Adresse', 'co.address')}<textarea name="address" placeholder="Rue et numéro&#10;Code postal et ville">${h(a.address || '')}</textarea></label>
-          ${field(lbl('Téléphone', 'co.phone'), 'phone', a.phone || '')}
+          ${field(lbl('Téléphone', 'co.phone'), 'phone', a.phone || '', 'tel')}
           ${field(lbl('E-mail', 'co.email'), 'email', a.email || '', 'email')}
           ${field(lbl('Capital social', 'co.capital'), 'capital', a.capital || '', 'text', 'placeholder="facultatif, ex. 1 000 DT"')}
         </form>
