@@ -1604,7 +1604,9 @@
       // dossier créé ce matin avec un début de mission n'a encore aucun livre, et ses mois sont
       // précisément « à saisir ». Sans ça il retombait sur `dossierMonths` et se lisait « n'a pas
       // envoyé son mois » — la phrase d'un paquet qu'on ne lui a jamais demandé.
-      if (d.manual) productionDuDossier(d, (opts.tenus || {})[d.id] || null, t, grace).forEach(m => parMois.set(m.mois, m.etape === 'saisi' ? 'a-saisir' : 'tenu'));
+      // (1.390.385, N9) Un mois tenu qui a des écritures au brouillard n'est pas prêt : « février validé : la déclaration
+      // peut se préparer » s'écrivait au-dessus d'un seul bulletin en attente. Comme un mois relié, il est provisoire.
+      if (d.manual) productionDuDossier(d, (opts.tenus || {})[d.id] || null, t, grace).forEach(m => parMois.set(m.mois, m.etape === 'saisi' ? 'a-saisir' : m.brouillards > 0 ? 'provisoire' : 'tenu'));
       // (1.390.271) Ce que le comptable d'avant a déjà déclaré n'est pas une échéance de ce cabinet.
       if (/^\d{4}-\d{2}$/.test(String(d.declareAvant || ''))) [...parMois.keys()].forEach(m => { if (m <= d.declareAvant) parMois.delete(m); });
       attendus.set(d, parMois);

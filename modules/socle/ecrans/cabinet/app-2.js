@@ -3215,7 +3215,7 @@
       ? `<span class="sx-n"><b>${m ? `Achats ${esc(deMois(m))}` : `Achats de ${esc(livresState.annee)}`}</b><span class="mu" id="sx-km-compte">journal ${esc(journalAchatsSx())} · ${esc(pl(L.length, 'pièce à traiter', 'pièces à traiter'))}${ailleursKm ? ` · ${iciKm ? `${esc(pl(iciKm, 'se saisit', 'se saisissent'))} ici, ${ailleursKm} face à la pièce` : `${L.length > 1 ? 'elles se traitent' : 'elle se traite'} face à la pièce`}` : ''}</span></span>`
       : `<span class="sx-n"><button type="button" class="btn btn-sm sx-fl" id="sx-prec" aria-label="Pièce d'avant"${i ? '' : ' disabled'}>${PC_IC.g}</button><b id="sx-rang">Pièce ${i + 1} sur ${L.length}</b><button type="button" class="btn btn-sm sx-fl" id="sx-suiv" aria-label="Pièce suivante"${i < L.length - 1 ? '' : ' disabled'}>${PC_IC.d}</button></span>
         <ol class="sx-p" aria-label="Les pièces à traiter">${L.map(x => `<li><button type="button" class="${x.k === L[i].k ? 'on ' : ''}${x.sx.ton}" data-sx-k="${esc(x.k)}" aria-pressed="${x.k === L[i].k}" title="${esc(`${x.titre} · ${x.sx.mot}`)}"><i aria-hidden="true">${x.photo ? CL_IC.photo : CL_IC.pdf}</i>${esc(courtSx(x))}</button></li>`).join('')}</ol>`;
-    return `<div class="sx-barre">${nav}<span class="sx-esp"></span>${conf.length > 1 && !km && monRole() !== 'saisie' ? `<button type="button" class="btn btn-sm" id="sx-conf-tout">Marquer vérifiées les ${conf.length} de confiance</button>` : ''}
+    return `<div class="sx-barre">${nav}<span class="sx-esp"></span>${conf.length > 1 && !km && peutValiderCl(dossier) ? `<button type="button" class="btn btn-sm" id="sx-conf-tout">Marquer vérifiées les ${conf.length} de confiance</button>` : ''}
       <div class="sx-mode" role="group" aria-label="Comment saisir"><button type="button" data-sx-mode="face" aria-pressed="${!km}">${CL_IC.pdf} Face à la pièce</button><button type="button" data-sx-mode="km" aria-pressed="${km}">${SX_IC.clavier} Au kilomètre</button></div></div>`;
   }
   const courtSx = x => { const t = String((x.lu && x.lu.fournisseur) || (x.sx.e && nomTiersSx(x.sx.e)) || (sxState.fiches.get(x.k) || {}).four || fichierSx(x).nom.replace(/\.[a-z0-9]{2,4}$/i, '')); return t.length > 22 ? `${t.slice(0, 20)}…` : t; };
@@ -3372,7 +3372,7 @@
     const conf = x.sx.k === 'confiance';
     const ic = { ok: CL_IC.ok, info: 'i', att: '!', ko: '!' };
     // Un collaborateur en saisie ne vérifie ni ne demande : la page nomme qui le fait (comme le classeur).
-    const enSaisie = monRole() === 'saisie', rev = enSaisie ? cap(reviseurCl(dossier)) : '';
+    const enSaisie = !peutValiderCl(dossier), rev = enSaisie ? cap(reviseurCl(dossier)) : '';
     const cc = confianceChiffreeSx(x, tiers);
     const chiffre = cc.tout ? `${pl(cc.tout, `pièce de ${qui} déjà vérifiée`, `pièces de ${qui} déjà vérifiées`)} en ${livresState.annee}${cc.four ? `, dont ${cc.four} de ${tiers}` : ''}.` : '';
     const gestes = enSaisie ? `<span class="fd-qui" id="sx-qui-verifie">${esc(rev)} la vérifie</span>`
@@ -3447,7 +3447,7 @@
     const auj = K.today();
     const declP = !!(L.decl[mP] && L.decl[mP].deposee);
     const depotTxt = declP ? 'déjà déposé' : !depot ? '' : depot === auj ? 'se dépose aujourd\'hui' : depot < auj ? `devait se déposer le ${jjmm(depot)}` : `se dépose au plus tard le ${jjmm(depot)} (À VÉRIFIER)`;
-    const enSaisie = monRole() === 'saisie', rev = enSaisie ? cap(reviseurCl(dossier)) : '';
+    const enSaisie = !peutValiderCl(dossier), rev = enSaisie ? cap(reviseurCl(dossier)) : '';
     const horsEx = String(lu.date).slice(0, 4) !== String(livresState.annee);
     const avantDecl = declE && mP < mE;
     const cp = declE ? lu.date : e.date;
@@ -3484,7 +3484,7 @@
   // redemander au client. Rien ne se saisit d'une pièce qu'on ne lit pas.
   function ficheIllisibleSx(dossier, x) {
     const qui = prenomCl(dossier.contact) || 'le client', redem = x.p && x.p.note;
-    const enSaisie = monRole() === 'saisie';
+    const enSaisie = !peutValiderCl(dossier);
     return `<div class="sx-fi" id="sx-fiche"><div class="sx-fi-t"><div><b>${esc(fichierSx(x).nom)}</b><small>${esc(deQuiSx(dossier, x))}</small></div><span class="cl-st rouge">illisible</span></div>
       <div class="bandeau rouge sx-band">${EC_IC.alerte}<span class="txt"><b>${redem ? `Redemandée à ${esc(cap(qui))}` : 'Illisible : à redemander'}</b><span>${esc(cap(x.em || 'marquée illisible'))}. Rien ne s'en saisit : la nouvelle photo arrive dans cette bande, à sa place.</span></span></div>
       <div class="sx-gestes">${enSaisie ? `<span class="fd-qui">${esc(cap(reviseurCl(dossier)))} relance ${esc(qui)}</span>` : (redem ? `<button type="button" class="btn" id="sx-relancer">Relancer ${esc(qui)}</button>` : `<button type="button" class="btn btn-primary" id="sx-relancer">Relancer ${esc(qui)} <kbd>↵</kbd></button>`)}<button type="button" class="btn" id="sx-lisible">Elle se lit : la saisir</button></div>
@@ -6830,7 +6830,7 @@
       const prudence = e.id === 'cnss' && employeurInconnu(d, e);
       const sous = {
         sans: [`rien reçu pour ${t.moisNom}`, autres.length ? `${autres.map(m => K.monthLabel(m).split(' ')[0]).join(', ')} attend${autres.length > 1 ? 'ent' : ''} aussi` : '', derniereRelanceCd(d)].filter(Boolean).join(' · '), saisir: `${t.moisNom} sans écriture : c'est au cabinet de le saisir`,
-        pieces: `${pl(nPieces, 'pièce reçue', 'pièces reçues')}, à classer`, valider: brouillards ? `${pl(brouillards, 'écriture')} ${/^[aeiouo]/i.test(t.moisNom) ? 'd\'' : 'de '}${t.moisNom} au brouillard` : `${t.moisNom} à réviser`,
+        pieces: `${pl(nPieces, 'pièce reçue', 'pièces reçues')}, à classer`, valider: brouillards ? `${pl(brouillards, 'écriture')}${t.sorte === 'mens' ? ` ${/^[aeiouo]/i.test(t.moisNom) ? 'd\'' : 'de '}${t.moisNom}` : t.sorte === 'cnss' ? ` du ${t.moisNom}` : ''} au brouillard` : `${t.moisNom} à réviser`,
         prete: t.sorte === 'mens' ? `${t.moisNom} validé : la déclaration peut se préparer` : 'les mois sont validés',
         preparee: decl && decl.prepareeLe ? `préparée le ${jourMois(decl.prepareeLe)}${decl.preparePar ? ` par ${decl.preparePar}` : ''}` : '',
         deposee: decl && decl.deposeeLe ? `déposée le ${jourMois(decl.deposeeLe)}${decl.deposeePar ? ` par ${decl.deposeePar}` : ''}${d.paieDecl === 'client' ? ' · le client la paie lui-même' : ''}` : '',
@@ -6963,12 +6963,13 @@
 
     // La déclaration ouverte.
     const x = choisie, e = x.e;
-    const lecture = monRole() === 'saisie';
+    // (1.390.385) Ligne par ligne : le rôle est celui du dossier ; en tête, un seul dossier qu'on révise suffit.
+    const lectureDe = D => !peutValiderCl(D), lecture = x.lignes.length ? x.lignes.every(l => lectureDe(l.d)) : monRole() === 'saisie';
     const hors = navigator.onLine === false;
     const sansReseau = ['relancer', 'deposer', 'payer'];
     const geste = l => {
       const D = l.d, mois = x.t.moisNom;
-      if (lecture && ['sans', 'valider', 'prete', 'preparee', 'deposee'].includes(l.st)) return ['', 'texte', { sans: 'la tenue du dossier relance', valider: 'la tenue du dossier révise', prete: 'la tenue du dossier prépare', preparee: 'la tenue du dossier la dépose', deposee: '' }[l.st]];
+      if (lectureDe(D) && ['sans', 'valider', 'prete', 'preparee', 'deposee'].includes(l.st)) return ['', 'texte', { sans: 'la tenue du dossier relance', valider: 'la tenue du dossier révise', prete: 'la tenue du dossier prépare', preparee: 'la tenue du dossier la dépose', deposee: '' }[l.st]];
       return {
         sans: D.manual ? ['saisie', true, 'Ouvrir sa saisie'] : ['relancer', true, 'Relancer'], saisir: ['saisie', true, 'Ouvrir sa saisie'], pieces: ['pieces', true, 'Ouvrir les pièces'],
         valider: ['revision', true, `Réviser ${mois}`], prete: x.t.sorte === 'mens' ? ['declaration', true, 'Préparer'] : ['dossier', 'fantome', 'Ouvrir le dossier'],
@@ -6989,7 +6990,7 @@
       return `<div class="ec-r${st.viseD === l.d.id ? ' vise' : ''}" data-d="${esc(l.d.id)}"><span class="ec-rd">${marqueD(l.d)}<span><b>${esc(l.d.name)}</b><small>${typeD(l.d)}${x.t.physiques ? '<span>personne physique</span>' : ''}${suivi ? `<span>suivi par ${esc(suivi)}</span>` : ''}</small></span></span>
         <span class="ec-re"><span class="ec-st ${ton2}">${lib}</span>${l.sous ? `<small>${esc(l.sous)}</small>` : ''}</span>
         <span class="ec-rm">${l.montant != null ? `<b>${enDinars(l.montant)} DT</b><small>${l.st === 'payee' ? 'payé' : l.st === 'deposee' && l.d.paieDecl === 'client' ? 'à payer par le client' : EC_FAIT(l.st) || l.st === 'preparee' ? 'à payer' : 'provisoire'}</small>` : '<span class="muted">—</span>'}</span>
-        <span class="ec-rg">${btn}${lecture ? '' : `<span class="pc-menu-w"><button type="button" class="btn btn-sm btn-icone btn-ghost" data-ec-menu="${esc(l.d.id)}" aria-haspopup="menu" aria-expanded="${ouvert}" aria-label="Les autres gestes — ${esc(l.d.name)}">${EC_IC.trois}</button>${ouvert ? menuLigneEch(l, x) : ''}</span>`}</span></div>`;
+        <span class="ec-rg">${btn}${lectureDe(l.d) ? '' : `<span class="pc-menu-w"><button type="button" class="btn btn-sm btn-icone btn-ghost" data-ec-menu="${esc(l.d.id)}" aria-haspopup="menu" aria-expanded="${ouvert}" aria-label="Les autres gestes — ${esc(l.d.name)}">${EC_IC.trois}</button>${ouvert ? menuLigneEch(l, x) : ''}</span>`}</span></div>`;
     };
     const prets = x.lignes.filter(l => ['prete', 'preparee'].includes(l.st)).length, bloq = x.afaire - prets;
     // (1.334.0) « 2 prêtes à déposer » comptait aussi celle qui reste à préparer : la légende dit chacune.
@@ -7020,7 +7021,7 @@
     const parEtat = () => Object.entries(TITRES).map(([k, t]) => {
       const l = cherchees.filter(y => y.st === k);
       if (!l.length) return '';
-      const tous = k === 'sans' && !lecture && l.length > 1 ? `<button type="button" class="pc-lien" data-ec-tous="sans">Relancer les ${l.length}</button>` : '';
+      const tous = k === 'sans' && !l.some(y => lectureDe(y.d)) && l.length > 1 ? `<button type="button" class="pc-lien" data-ec-tous="sans">Relancer les ${l.length}</button>` : '';
       return `<div class="ec-gr"><p class="ec-grt"><span class="ec-st ${EC_ST[k][0]}">${t}</span><span class="ec-grn">${l.length}</span>${tous}</p>${l.map(y => ligne(y, rang++)).join('')}</div>`;
     }).join('');
     const faits = cherchees.filter(y => ['payee', 'pointee'].includes(y.st));
@@ -7370,7 +7371,9 @@
     let id = null;
     try { id = sessionStorage.getItem('skanfact.debutMission'); if (id) sessionStorage.removeItem('skanfact.debutMission'); } catch { return; }
     const d = id && S ? (S.dossiers || []).find(x => x.id === id) : null;
-    if (debutAPreciser(d)) fenDebutMission(d);
+    // (1.390.385, essai du cabinet, N34) Un client accepté avec des livres déjà pleins aussi : la question ne se posait qu'aux
+    // livres vides, et le comptable ne savait pas si mars était à lui ou au confrère d'avant.
+    if (d && !d.from && !d.archived) fenDebutMission(d);
   }
   // (1.185.0) « À partir de quand tiens-tu ce dossier ? » : à l'acceptation d'un dossier, ou depuis « à préciser ». Trois
   // cas du métier (Skander, 30/10/2026) : une entreprise qui démarre (ce mois-ci), une reprise de l'année entière (janvier :
@@ -7383,7 +7386,10 @@
     if (!D) return;
     const mc = K.today().slice(0, 7), janv = `${mc.slice(0, 4)}-01`;
     const mois = []; for (let m = `${Number(mc.slice(0, 4)) - 1}-01`; m <= mc; m = K.addMonth(m, 1)) mois.push(m);
-    const CHOIX = [[mc, `Ce mois-ci · ${K.monthLabel(mc)}`, 'une entreprise qui démarre']]
+    // (1.390.385, N34) Le mois écrit par le client en confiant son dossier (« à partir d'avril ») se propose, dit comme tel.
+    const ecrit = n === 1 && !D.manual && D.relieDepuis && D.relieDepuis <= mc ? D.relieDepuis : '', SON_MOIS = 'le mois où ton client te confie son dossier';
+    const CHOIX = [[mc, `Ce mois-ci · ${K.monthLabel(mc)}`, ecrit === mc ? SON_MOIS : 'une entreprise qui démarre']]
+      .concat(ecrit && ecrit !== mc && ecrit !== janv ? [[ecrit, `Depuis ${K.monthLabel(ecrit)}`, SON_MOIS]] : [])
       .concat(janv < mc ? [[janv, `Depuis ${K.monthLabel(janv)}`, 'tu reprends l\'année entière : le bilan la demande']] : [])
       .concat([['autre', 'Un autre mois…', 'une reprise en cours d\'année']]);
     let choix = '';

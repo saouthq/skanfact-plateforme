@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
+const PHOTOS = path.join(RACINE, 'dist/photos');
 const LE_28 = new Date('2026-10-28T10:00:00+01:00');
 
 describe('la fiche du dossier au Cabinet, à la souris', () => {
@@ -25,6 +26,7 @@ describe('la fiche du dossier au Cabinet, à la souris', () => {
     await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
     serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
     navigateur = await chromium.launch();
+    fs.mkdirSync(PHOTOS, { recursive: true });
   }, 120_000);
   afterAll(async () => { await navigateur?.close(); await serveur?.arreter(); fs.rmSync(dossier, { recursive: true, force: true }); });
 
@@ -162,6 +164,64 @@ describe('la fiche du dossier au Cabinet, à la souris', () => {
     expect(((await p.locator('.fd-tete .fd-sous').innerText()).match(/tenu au cabinet/g) || []).length).toBe(1);
     expect(erreurs).toEqual([]);
   });
+
+  // (1.390.385, essai du cabinet, N34) Un client accepté avec des livres déjà pleins : le début de mission se demande, et la
+  // fiche, sa grille et Messages disent le même. Les dates suivent le vrai jour : le serveur date le mandat d'aujourd'hui.
+  it('un client accepté avec ses livres : son début de mission se demande, le mois d\'avant n\'est réclamé nulle part, et ce qui reste au brouillard attend', async () => {
+    const { associe, cab } = await unCabinet();
+    const { jeton: salma } = await personne('Salma Trabelsi');
+    const ent = String((await api('POST', '/entreprises', salma, { raisonSociale: 'Maison Salma' })).corps.id);
+    const mc = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }).slice(0, 7), mp = new Date(Date.UTC(Number(mc.slice(0, 4)), Number(mc.slice(5)) - 2, 1)).toISOString().slice(0, 7);
+    const mois = new Date(`${mc}-15T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
+    const ecrire = async (piece: string, journal: string, lignes: { compte: string; debit?: string; credit?: string }[]) =>
+      expect((await api('POST', `/entreprises/${ent}/compta/ecritures`, salma, { date: `${mc}-01`, journal, piece, libelle: piece, lignes })).statut).toBe(201);
+    await ecrire('FV-1', 'VT', [{ compte: '411', debit: '1190,000' }, { compte: '7071', credit: '1000,000' }, { compte: '4367', credit: '190,000' }]);
+    await ecrire('FV-2', 'VT', [{ compte: '411', debit: '238,000' }, { compte: '7071', credit: '200,000' }, { compte: '4367', credit: '38,000' }]);
+    await ecrire('BQ-1', 'BQ', [{ compte: '532', debit: '342,500' }, { compte: '471', credit: '342,500' }]);
+    expect((await api('POST', `/entreprises/${ent}/mandat`, salma, { codeCabinet: cab.code })).statut).toBeLessThan(300);
+
+    const erreurs: string[] = [];
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    const p = await cx.newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/dossiers`);
+    await p.locator('[data-mandat-accepter]').first().waitFor({ timeout: 25_000 });
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
+    await p.locator('.cd-prop', { hasText: 'Maison Salma' }).locator('[data-mandat-accepter]').click();
+    // Accepté : la question se pose, et le mois écrit par la cliente est dit comme tel.
+    const fen = p.locator('#modal-root .modal').last();
+    await expect.poll(() => fen.locator('h2').innerText().catch(() => ''), { timeout: 25_000 }).toBe('À partir de quand tiens-tu Maison Salma ?');
+    expect((await fen.locator(`[data-dm="${mc}"]`).innerText()).replace(/\s+/g, ' ')).toMatch(new RegExp(`^Ce mois-ci · ${mois} \\d{4} le mois où ton client te confie son dossier$`));
+    await p.screenshot({ path: path.join(PHOTOS, 'fiche-dossier-385-debut.png') });
+    await fen.getByRole('button', { name: 'Plus tard', exact: true }).click();
+
+    // Sans réponse, le premier mois de ses livres fait foi, partout : rien d'avant ne se réclame.
+    await ouvrir(p, cab.id, ent, '.fd-afs');
+    const page = async () => (await p.locator('#page-fd').innerText()).replace(/\s+/g, ' ');
+    expect(await p.locator('.fd-phrase').innerText()).toMatch(/^Aucune déclaration en retard · prochaine déclaration le 28\/\d\d$/);
+    if (mp.slice(0, 4) === mc.slice(0, 4)) expect((await p.locator(`[data-fd-mois="${mp}"]`).innerText()).replace(/\s+/g, ' ')).toMatch(/avant la mission/);
+    // « Rien n'attend » au-dessus de trois brouillards et d'une ligne à expliquer : ils attendent, avec leur geste.
+    const lignes = (await p.locator('.fd-afs > li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    expect(lignes).toEqual([
+      expect.stringMatching(new RegExp(`^${mois} · 3 écritures au brouillard À réviser, puis à valider ; le mois est en cours, rien ne presse\\. Réviser$`, 'i')),
+      expect.stringMatching(/^1 ligne à expliquer au compte d'attente 342,500 DT créditeur : son compte reste à trouver, ou à demander au client\. Voir la révision$/)]);
+    expect(await page()).not.toContain('Rien n\'attend');
+    expect(await page()).toMatch(new RegExp(`Début de mission ${mois} \\d{4}, le premier mois de ses livres · préciser`));
+    await p.screenshot({ path: path.join(PHOTOS, 'fiche-dossier-385-attend.png'), fullPage: true });
+    // « préciser », sur la fiche : la même question ; la réponse se range et la fiche la dit.
+    await p.locator('[data-fd-debut]').click();
+    await fen.locator(`[data-dm="${mc}"]`).click();
+    await fen.locator('#ok').click();
+    await expect.poll(page, { timeout: 15_000 }).toMatch(new RegExp(`mission depuis ${mois} \\d{4}`));
+    expect(await p.locator('[data-fd-debut]').count()).toBe(0);
+    // Messages : aucun mois à déposer encore, jamais « 0/3 déposés ».
+    expect((await api('POST', `/entreprises/${ent}/messages`, salma, { cote: 'entreprise', texte: 'Bonjour, mes ventes sont là.' })).statut).toBe(201);
+    await p.evaluate(() => { location.hash = '#/messages'; });
+    await expect.poll(() => p.locator('.msg-cote-an').innerText().then((t) => t.replace(/\s+/g, ' ')).catch(() => ''), { timeout: 15_000 }).toMatch(/^L'année \d{4} rien à déposer encore$/i);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
 
   it('au téléphone : rien ne déborde, pas d\'avis « pensé pour un ordinateur » ; sans réseau, la relance attend', async () => {
     const { associe, cab, menuiserie } = await unCabinet();
