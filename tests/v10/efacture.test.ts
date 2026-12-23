@@ -149,6 +149,8 @@ describe('la facture électronique', () => {
 
   it('un total convenu, une remise de ligne et la FODEC : le fichier gardé à l\'émission passe le schéma, l\'avoir qui l\'annule aussi', async () => {
     const e = await essai({ matricule: '7654321B/A/M/000', soumise: true, client: '1234567A/A/M/000' });
+    await admin.query(`insert into socle.regle_entreprise (entreprise, code, valeur, debut, motif, cree_par)
+      select entreprise, 'fodec.taux', '10000', '2000-01-01', 'Taux de l''essai', utilisateur from socle.membre where entreprise = $1 limit 1`, [e.ent]);
     const C = ecranDeLaPlateforme('core.js') as Record<string, (...a: unknown[]) => Record<string, unknown>>;
     const societe = { currency: 'DT', stampFee: 1 };
     const base = { ...facture('f1', e.client), discountRate: 0, calcul: 2, fodecRate: 1, lines: [
