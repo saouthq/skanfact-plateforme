@@ -4992,7 +4992,7 @@
           ${(() => {
             // (1.390.396) La page comptait cette TVA sans un mot, quand la fiche de l'achat la disait à prouver.
             const sp = bridge.piecesJointes === false ? null : C.tvaSansPiece(data, company(), C.packPeriod(year, upTo));
-            return sp && sp.nb ? `<p class="small mt" id="vat-sans-piece">Dans la TVA déductible, <b>${C.money(sp.tva, cur)}</b> viennent de ${pl(sp.nb, 'achat')} sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. <em>À VÉRIFIER avec ton comptable.</em> <button type="button" class="btn btn-sm" id="vat-sans-piece-voir">${sp.nb > 1 ? 'Voir ces achats' : 'Voir cet achat'}</button></p>` : '';
+            return sp && sp.nb ? `<p class="small mt" id="vat-sans-piece">Dans la TVA déductible, <b>${C.money(sp.tva, cur)}</b> viennent de ${pl(sp.nb, 'achat')} sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. <em>À VÉRIFIER avec ton comptable.</em> <button type="button" class="btn btn-sm" id="vat-sans-piece-voir">${sp.nb > 1 ? 'Voir les achats sans justificatif' : 'Voir cet achat'}</button></p>` : '';
           })()}
           <p class="small muted mt" id="vat-autres">${/* (1.388.42, FISC-2 et FISC-10) La FODEC collectée se dit ; le timbre est celui des factures de la période ; la retenue subie n'est pas à verser. */''}Se déclarent aussi : timbres des factures de la période ${C.money(cur1.stamps, cur)}${cur1.fodec ? ` · <b>FODEC collectée ${C.money(cur1.fodec, cur)}</b>` : ''} · retenues que tu as opérées ${C.money(cur1.withheldOnBuys, cur)}, à reverser. Les retenues subies (${C.money(cur1.withheldBySale, cur)}) ne se versent pas : elles s'imputent sur ton impôt, avec leurs attestations. <em>À VÉRIFIER avec ton comptable.</em></p>` : ''}
           ${blocCabinet}
@@ -5041,7 +5041,7 @@
       $$('#c-body tr[data-vm]').forEach(tr => tr.onclick = () => { comptaState.month = tr.dataset.vm; comptaState.moisChoisi = true; if ($('#c-month')) $('#c-month').value = tr.dataset.vm; draw(); });
       if ($('#vat-ventes')) $('#vat-ventes').onclick = () => versOnglet('ventes', String(upTo).padStart(2, '0'));
       if ($('#vat-paie-voir')) $('#vat-paie-voir').onclick = () => pointMensuel.ouvrirMois(ymTva);
-      if ($('#vat-sans-piece-voir')) $('#vat-sans-piece-voir').onclick = () => { const m = C.packPeriod(year, upTo); CHECK_ACTIONS.justificatifs.run({ du: m.from, au: m.to }); };
+      if ($('#vat-sans-piece-voir')) $('#vat-sans-piece-voir').onclick = () => { const m = C.packPeriod(year, upTo), { ids } = C.tvaSansPiece(data, company(), m); if (ids.length === 1) navigate('#/achat/' + ids[0]); else CHECK_ACTIONS.justificatifs.run({ du: m.from, au: m.to }); };
       if ($('#vat-achats')) $('#vat-achats').onclick = () => versOnglet('achats', String(upTo).padStart(2, '0'));
       if ($('#vat-ecart-dire')) $('#vat-ecart-dire').onclick = () => ecrireAuComptable(`Bonjour, ma TVA ${deMois(moisNom)} : ${parCabinet.ecarts.map(e => `tu as déclaré une TVA ${e.nom} de ${C.money(e.declare, cur)}, mes pièces disent aujourd'hui ${C.money(e.maintenant, cur)} (${signe(e.ecart)})`).join(' ; ')}. Une pièce est sans doute arrivée après le dépôt : peux-tu la reprendre sur la prochaine déclaration ?`);
       if ($('#vat-cabinet-ecrire')) $('#vat-cabinet-ecrire').onclick = () => ecrireAuComptable(`Bonjour, où en est ma déclaration de TVA ${deMois(moisNom)} ? ${parCabinet.retard ? `La date limite était le ${C.fmtDate(parCabinet.limite)}.` : `Elle est à déposer d'ici le ${C.fmtDate(parCabinet.limite)}.`}`);

@@ -232,7 +232,10 @@ describe('la paie : le bon à payer et la correction proposée', () => {
     const f = (await declarations()).find((x) => String(x.id).startsWith('dm-'));
     expect(nombre(f?.amount)).toBeGreaterThan(0);
     await expect.poll(() => p.locator('#dm-paye').innerText()).toMatch(/^déposée et payée le /);
-    expect(espace(await p.locator('#dc-verses li').nth(1).innerText())).toMatch(/payée le /);
+    // (1.390.396) Les déclarations des mois d'avant, passées et pas notées, se lisent au-dessus : le mois écoulé est la quatrième en
+    // partant du bas (le mois en cours, le trimestre en cours, l'année).
+    const verses = p.locator('#dc-verses li');
+    expect(espace(await verses.nth(await verses.count() - 4).innerText())).toMatch(/payée le /);
     expect(erreurs).toEqual([]);
   }, 180_000);
 
@@ -261,15 +264,26 @@ describe('la paie : le bon à payer et la correction proposée', () => {
       contenu: enc({ ...modele, id: 'p-mt-trimestre', year: anQ, month: moQ, paidDate: jQ, remisLe: jQ, bonAPayerLe: jQ, pourAccordLe: jQ }) }] });
     p = await ouvrir(A);
     await p.locator('#p-sous [data-sous="declarations"]').click();
-    // (1.251.0) Cinq lignes : le trimestre passé, le mois écoulé, le mois en cours, le trimestre en cours, l'année.
-    await expect.poll(() => p.locator('#dc-verses li').count()).toBe(5);
-    expect(espace(await p.locator('#dc-verses li').nth(1).innerText())).toMatch(/^Déclaration (de |d')\S+ : retenues et taxes sur les salaires/);
-    expect(espace(await p.locator('#dc-verses li').nth(2).innerText())).toMatch(/^Déclaration (de |d')\S+ : retenues et taxes sur les salaires en cours : /);
+    // (1.251.0) Cinq lignes : le trimestre passé, le mois écoulé, le mois en cours, le trimestre en cours, l'année. (1.390.396)
+    // Au-dessus, celles des mois d'avant dont la date est passée et que personne n'a notées : elles y manquaient.
+    const lignesV = p.locator('#dc-verses li');
+    await expect.poll(() => lignesV.count()).toBeGreaterThanOrEqual(5);
+    const dues = await lignesV.count() - 5, usuelle = (k: number) => lignesV.nth(dues + k);
+    const jour = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
+    for (let k = 0; k < dues; k++) {
+      const t = espace(await lignesV.nth(k).innerText()), le = /avant le (\d\d)\/(\d\d)\/(\d{4})/.exec(t);
+      expect(t).toMatch(/^Déclaration (de |d')\S+( \d{4})? : retenues et taxes sur les salaires pas encore notée déposée/);
+      expect(le ? `${le[3]}-${le[2]}-${le[1]}` : 'aucune date', t).toMatch(/^\d{4}-\d\d-\d\d$/);
+      expect(`${le?.[3]}-${le?.[2]}-${le?.[1]}` < jour, t).toBe(true);
+    }
+    expect(espace(await usuelle(1).innerText())).toMatch(/^Déclaration (de |d')\S+ : retenues et taxes sur les salaires/);
+    expect(espace(await usuelle(2).innerText())).toMatch(/^Déclaration (de |d')\S+ : retenues et taxes sur les salaires en cours : /);
     // 1.234.0 (la maquette) : plus de panneau « À déposer » ; le geste vit sur la ligne de ce qu'on verse.
     expect(await p.locator('#p-body h2', { hasText: 'À déposer' }).count()).toBe(0);
     // Le geste vit sur la ligne du trimestre passé, qui porte un bulletin (posé plus haut, 1.390.212).
-    expect(espace(await p.locator('#dc-verses li').first().innerText())).not.toMatch(/aucun bulletin dans SkanFact pour ce trimestre/);
-    expect(await p.locator('#dc-verses li').first().locator('[data-file]').count()).toBe(1);
+    expect(espace(await usuelle(0).innerText())).toMatch(/^CNSS du /);
+    expect(espace(await usuelle(0).innerText())).not.toMatch(/aucun bulletin dans SkanFact pour ce trimestre/);
+    expect(await usuelle(0).locator('[data-file]').count()).toBe(1);
     // (1.387.50, issue 16 constat 24) Les montants tombent en colonne, que la ligne porte un bouton ou non.
     const bords = await p.locator('#dc-verses li .pa-mt').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
     expect(new Set(bords).size, `bords droits des montants : ${bords.join(', ')}`).toBe(1);

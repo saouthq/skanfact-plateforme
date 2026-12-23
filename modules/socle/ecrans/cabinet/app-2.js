@@ -2719,7 +2719,7 @@
       // prenait la première pièce à traiter de l'année, une autre facture, sous le titre « Saisie de … » de celle-ci.
       if (depuis && (depuis.message || depuis.doc)) {
         // Le choix vaut pour CE dossier : le premier dessin d'un autre dossier remet la Saisie à zéro (et l'oublierait).
-        if (sxState.dossier !== dossierId) { Object.assign(sxState, { dossier: dossierId, mode: '', dessin: '' }); sxState.fiches.clear(); sxState.saisir.clear(); }
+        if (sxState.dossier !== dossierId) { Object.assign(sxState, { ...ligneJmDe(dossierId), dossier: dossierId, mode: '', dessin: '' }); sxState.fiches.clear(); sxState.saisir.clear(); }
         Object.assign(sxState, { sel: depuis.message ? `p:${depuis.message}` : `d:${depuis.doc}`, zoom: 1, rot: 0 });
       }
     }
@@ -2896,6 +2896,10 @@
   // vérifier (le client l'a saisie lui-même), la déplacer (sa date n'est pas le mois de son écriture), ou la convertir
   // (une facture en devises). « Au kilomètre » garde la grille au clavier, la pièce à côté. Rien ne s'écrit sans un geste.
   const sxState = { sel: '', mode: '', zoom: 1, rot: 0, fiches: new Map(), saisir: new Set(), tente: new Set(), dessin: '' };
+  // (1.390.396) La ligne commencée « Au kilomètre » reste chez son client, et l'y attend : elle suivait au dossier suivant, déjà
+  // remplie, et Entrée enregistrait l'achat de l'un dans les livres de l'autre.
+  const jmParDossier = new Map();
+  const ligneJmDe = id => { if (sxState.dossier && sxState.jm) jmParDossier.set(sxState.dossier, sxState.jm); return { jm: jmParDossier.get(id) || null, jmTente: false }; };
   const SX_IC = {
     clavier: svgBq('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>', 14),
     lien: svgBq('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>', 16),
@@ -4280,7 +4284,7 @@
     const pagerBrouillard = pagerBar(brVus.length, s, 'pièce');
     const brouillardsPage = paginate(brVus, s);
     // (1.210.0) Les pièces du mois, face à leur fiche : la grille reste dessous, cachée, pour « Au kilomètre » et « En lignes ».
-    if (sxState.dossier !== dossier.id) { Object.assign(sxState, { dossier: dossier.id, sel: '', mode: '', zoom: 1, rot: 0, dessin: '' }); sxState.fiches.clear(); sxState.saisir.clear(); }
+    if (sxState.dossier !== dossier.id) { Object.assign(sxState, { ...ligneJmDe(dossier.id), dossier: dossier.id, sel: '', mode: '', zoom: 1, rot: 0, dessin: '' }); sxState.fiches.clear(); sxState.saisir.clear(); }
     const P = piecesSx(dossier);
     sxState.dernier = P;
     const faceVoulue = !!(sxState.modeVoulu && sxState.modeVoulu.mode === 'face' && sxState.modeVoulu.piece === p);

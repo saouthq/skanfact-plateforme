@@ -93,8 +93,10 @@ describe('le contrat émis seul, à l\'écran', () => {
     await p.locator('#c-edit').waitFor({ timeout: 20_000 });
     await plusTard(p);
     expect(await p.locator('#c-gen2').count()).toBe(1);
-    // Le menu compte les contrats à générer : r1, pas r2 (émis seul, le serveur s'en charge).
-    expect((await p.locator('#nav-contrats').innerText()).trim()).toBe('1');
+    // Le menu compte les factures à générer (1.390.396 : une par mois échu depuis août, comme l'accueil), celles de r1 et pas de r2
+    // (émis seul, le serveur s'en charge).
+    const [a, m, j] = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }).split('-').map(Number) as [number, number, number];
+    expect((await p.locator('#nav-contrats').innerText()).trim()).toBe(String((a - 2026) * 12 + m - 8 + (j >= 5 ? 1 : 0)));
     await p.locator('#c-edit').click();
     const caseSeule = p.locator('#modal-root input[name=emettreSeul]');
     expect(await caseSeule.isDisabled()).toBe(false);
