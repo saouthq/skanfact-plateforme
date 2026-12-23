@@ -2716,6 +2716,7 @@
       const kindDe = a => (C.ACCOUNT_KINDS.find(k => k[0] === a.kind) || [, a.kind])[1];
       // (1.298.0) Ce qui est déjà dû, rangé par ce que c'est : les achats, les salaires, les dépenses qui reviennent.
       const dusClients = f.late.clients, dusFourn = f.late.suppliers, dusSalaires = f.late.salaires || [], dusRepetes = f.late.repetes || [];
+      const dusFisc = f.late.fiscal || [], sansBul = f.late.sansBulletin || [], totDe = l => C.round3(-l.reduce((x, e) => x + e.amount, 0));
       const totSalaires = C.round3(-dusSalaires.reduce((x, e) => x + e.amount, 0));
       const totDus = C.round3(dusClients.reduce((x, e) => x + e.amount, 0)), totDois = C.round3(-dusFourn.reduce((x, e) => x + e.amount, 0));
       const fisc = (C.upcomingFiscal ? C.upcomingFiscal(data, t0, 45) : []).slice(0, 1)[0];
@@ -2744,6 +2745,9 @@
           ? `, ${h(C.money(avancesG.avance, cur))} : ${h(C.money(avancesG.rembourse, cur))} déjà rendus, l'entreprise te doit le reste`
           : ` : l'entreprise te le${avancesG.avances.length > 1 ? 's' : ''} doit`}</small></span><button type="button" class="btn btn-sm" id="tr-s-avances">Te rembourser…</button></li>` : '',
         dusSalaires.length && !paieCachee() ? `<li class="tr-s"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totSalaires, cur))} de salaires pas encore payés</b><small>${pl(dusSalaires.length, 'bulletin')} du mois passé</small></span><button type="button" class="btn btn-sm" id="tr-s-paie">Voir la paie</button></li>` : '',
+        // (1.390.392, Y27) Le mois fini sans ses bulletins, puis ce qui est dû à l'État et n'est pas marqué déposé : dans la prévision d'aujourd'hui.
+        sansBul.length && !paieCachee() ? `<li class="tr-s" id="tr-s-bul-l"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDe(sansBul), cur))} de salaires du mois passé, sans bulletin</b><small>${pl(sansBul.length, 'salarié')}, estimés d'après ${sansBul.length > 1 ? 'leurs fiches' : 'sa fiche'} : la prévision les compte à payer aujourd'hui</small></span><button type="button" class="btn btn-sm" id="tr-s-bul">Préparer les bulletins</button></li>` : '',
+        dusFisc.length ? `<li class="tr-s" id="tr-s-fisc-l"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDe(dusFisc), cur))} de déclarations en retard</b><small>${h(dusFisc.slice(0, 3).map(e => e.label.replace(/ \(en retard\)$/, '')).join(' · '))}${dusFisc.length > 3 ? '…' : ''} : ${dusFisc.length > 1 ? 'comptées à payer aujourd\'hui, jusqu\'à ce qu\'elles soient marquées déposées' : 'comptée à payer aujourd\'hui, jusqu\'à ce qu\'elle soit marquée déposée'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc-du">Voir le calendrier</button></li>` : '',
         fisc ? `<li class="tr-s"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(fisc.label)} le ${C.fmtDate(fisc.date)}</b><small>${fiscEst ? `estimée à ${h(C.money(-fiscEst.amount, cur))} sur ce qui est saisi à ce jour : elle est dans la prévision` : 'son montant n\'est pas dans la prévision : SkanFact connaît la date, pas la somme'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc">Voir le calendrier</button></li>` : ''].filter(Boolean);
       const recoDe = id => (recos.find(x => x.a.id === id) || {}).r;
       // La courbe des trente derniers jours d'un compte : son solde au soir de chaque jour (depuis sa date d'ouverture
@@ -2889,7 +2893,8 @@
       }, { kind: 'avances', amount: avancesG.reste, label: 'Remboursement de mes avances', method: 'virement' });
       if ($('#tr-s-paie')) $('#tr-s-paie').onclick = () => navigate('#/paie');
       $$('#t-body [data-noter-rep]').forEach(b => b.onclick = () => noterRepete(dusRepetes[Number(b.dataset.noterRep)]));
-      if ($('#tr-s-fisc')) $('#tr-s-fisc').onclick = vers('#/compta', () => { comptaState.tab = 'calendrier'; });
+      if ($('#tr-s-bul')) $('#tr-s-bul').onclick = () => navigate('#/paie');
+      $$('#tr-s-fisc, #tr-s-fisc-du').forEach(b => { b.onclick = vers('#/compta', () => { comptaState.tab = 'calendrier'; }); });
     }
 
     // --- Ce qui arrive

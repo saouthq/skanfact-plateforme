@@ -1397,8 +1397,14 @@
     // (issue 16, GEST-10) La fiche d'un MOIS : celui d'une entrée ou d'une sortie se proratise (`saisieDeLaFiche`, 3e argument).
     const ficheDe = (e, y, m) => { const k = `${e.id}|${y}-${m}`; return k in fiches ? fiches[k] : (fiches[k] = (() => { try { return computePayslip(e, saisieDeLaFiche(e, sPaie, { data, year: y, month: m }), sPaie) || {}; } catch (_) { return {}; } })()); };
     const aBulletin = new Set((data.payslips || []).map(sl => `${sl.employeeId}|${Number(sl.year)}-${Number(sl.month)}`));
+    // (1.390.392, essai de l'agence, Y27) Le mois qui vient de finir, tant que ses bulletins manquent : la liste que l'accueil
+    // réclame (`missingPayslips`). Le 1er mai, les salaires d'avril quittaient la prévision le jour où ils étaient dus, et leurs
+    // retenues quittaient la déclaration du 28 : 6 236,527 DT de trop, toujours dans le sens qui rassure.
+    const finAvant = addDays(`${t.slice(0, 7)}-01`, -1);
     const sansBulletin = (y, m) => {
       const debut = `${y}-${pad2(m)}-01`, fin = addDays(debut, daysInMonth(y, m) - 1);
+      // Quand rien ne dit depuis quel mois la paie se fait ici (`debutDePaie`), aucun salaire n'est inventé en retard.
+      if (fin === finAvant) return debutDePaie(data) ? missingPayslips(data, y, m, { reclamer: true }).filter(e => e.active !== false) : [];
       if (fin < t) return [];
       return (data.employees || []).filter(e => !(e.active === false || (e.hireDate && e.hireDate > fin) || (e.endDate && e.endDate < debut)) && !aBulletin.has(`${e.id}|${y}-${m}`));
     };
@@ -1413,17 +1419,17 @@
         retenuPrevu[d.advanceId] = round3((retenuPrevu[d.advanceId] || 0) + pris);
         return s + pris;
       }, 0));
-      for (let k = 0; k < 8; k++) {
+      for (let k = -1; k < 8; k++) {
         const y0 = Number(t.slice(0, 4)), m0 = Number(t.slice(5, 7)) - 1 + k;
-        const y = y0 + Math.floor(m0 / 12), m = (m0 % 12) + 1;
+        const y = y0 + Math.floor(m0 / 12), m = ((m0 + 12) % 12) + 1;
         const debut = `${y}-${pad2(m)}-01`, fin = addDays(debut, daysInMonth(y, m) - 1);
-        if (fin < t) continue;
+        if (fin < t && fin !== finAvant) continue;
         if (debut > horizon || fin > horizon) break;
         sansBulletin(y, m).forEach(e => {
           const avance = retenuesDuMois(e, y, m);
           const net = round3((ficheDe(e, y, m).net || 0) - avance);
           if (!(net > 0)) return;
-          events.push({ date: fin, amount: -net, kind: 'salaire-prevu', estime: true, avanceRetenue: avance || undefined,
+          events.push({ date: fin < t ? t : fin, amount: -net, kind: 'salaire-prevu', estime: true, late: fin < t, avanceRetenue: avance || undefined,
             label: `Salaire ${monthLabel(fin)} — ${e.name || 'Salarié'}${avance > 0 ? ` (avance retenue : ${money(avance, company.currency || 'DT')})` : ''}`, id: `${e.id}@${y}-${pad2(m)}` });
         });
       }
@@ -1436,7 +1442,9 @@
       const done = fiscalDone(data), sociales = socialesDeposees(data);
       const tva = regles.find(r => r.id === 'tva');
       // (1.390.82, CALCV-2) La TVA échue et pas déposée se paie AUJOURD'HUI, en retard : elle n'était plus nulle part.
-      if (tva && o.tvaEchue !== false) tvaEchue(data, company, t).forEach(x => events.push({ date: t, amount: -x.amount, kind: 'fiscal', estime: true, late: true,
+      // (1.390.392, Y27) `tvaEchue` : false (rien), ou une fonction du mois — chez un cabinet qui dépose, seuls les mois dont ses
+      // livres disent qu'ils ne sont pas payés. La déclaration de mars, en retard au calendrier, manquait à la prévision.
+      if (tva && o.tvaEchue !== false) tvaEchue(data, company, t).filter(x => typeof o.tvaEchue !== 'function' || o.tvaEchue(x.mois)).forEach(x => events.push({ date: t, amount: -x.amount, kind: 'fiscal', estime: true, late: true,
         label: `${tva.label} — ${x.moisLabel} (en retard)`, id: x.filingId }));
       if (tva) {
         let d = nextDeadline(tva, t), garde = 0;
@@ -1467,6 +1475,12 @@
         }
       }
       const cnss = regles.find(r => r.id === 'cnss');
+      // (1.390.392, Y27) Le trimestre de CNSS échu et pas marqué déposé, comme la TVA : dû aujourd'hui, et ses quatre-vingt-quinze
+      // jours (plus vieux, le calendrier et la Paie le réclament ; la prévision n'invente pas une dette de deux ans).
+      const cotisationsPrevues = (yy, mois) => mois.reduce((a, mo) => sansBulletin(yy, mo).reduce((b, e) => { const x = ficheDe(e, yy, mo); return round3(b + (x.cnssEmployee || 0) + (x.cnssEmployer || 0) + (x.accident || 0)); }, a), 0);
+      if (cnss) socialDue(data, t).filter(x => x.kind === 'cnss' && x.late && x.dueDate >= addDays(t, -95) && !done.has(fiscalFilingId('cnss', x.dueDate)))
+        .forEach(x => events.push({ date: t, amount: -round3(x.amount + cotisationsPrevues(x.year, cnssDeclaration(data, x.year, x.quarter).months)), kind: 'fiscal', estime: true, late: true,
+          label: `${cnss.label} — ${quarterLabel(x.quarter)} ${x.year} (en retard)`, id: x.id }));
       if (cnss) {
         let d = nextDeadline(cnss, t), garde = 0;
         while (d && d <= horizon && garde++ < 6) {
@@ -1475,7 +1489,7 @@
             const [, yy, q] = /cnss-(\d{4})-T(\d)/.exec(soc.id) || [];
             const c = yy ? cnssDeclaration(data, Number(yy), Number(q)) : null;
             // (1.266.7) Les mois du trimestre dont les bulletins ne sont pas encore faits : estimés sur les fiches.
-            const total = c ? round3(c.months.reduce((a, mo) => sansBulletin(Number(yy), mo).reduce((b, e) => { const x = ficheDe(e, Number(yy), mo); return round3(b + (x.cnssEmployee || 0) + (x.cnssEmployer || 0) + (x.accident || 0)); }, a), c.total)) : 0;
+            const total = c ? round3(c.total + cotisationsPrevues(Number(yy), c.months)) : 0;
             if (c && total > 0.0005) events.push({ date: d, amount: -total, kind: 'fiscal', estime: true, label: `${cnss.label} — ${c.label} ${yy}`, id: soc.id });
           }
           d = nextDeadline(cnss, addDays(d, 1));
@@ -1556,7 +1570,8 @@
       // (1.298.0) Ce qui est déjà dû se range par ce que c'est : « déjà dus à tes fournisseurs » comptait aussi les
       // salaires en retard (et aurait compté le loyer pas noté) sous « achats échus ».
       late: { clients: events.filter(e => e.late && e.amount > 0), suppliers: events.filter(e => e.late && e.amount < 0 && e.kind === 'fournisseur'),
-        salaires: events.filter(e => e.late && e.amount < 0 && e.kind === 'salaire'), repetes: events.filter(e => e.late && e.amount < 0 && e.kind === 'repete') }
+        salaires: events.filter(e => e.late && e.amount < 0 && e.kind === 'salaire'), repetes: events.filter(e => e.late && e.amount < 0 && e.kind === 'repete'),
+        sansBulletin: events.filter(e => e.late && e.kind === 'salaire-prevu'), fiscal: events.filter(e => e.late && e.kind === 'fiscal') }
     };
   }
 
@@ -5622,7 +5637,7 @@
 
     // Un trou de trésorerie prévu passe avant tout le reste : une entreprise rentable peut en mourir.
     if ((data.accounts || []).length) {
-      const f = cashForecast(data, company, 60, t);
+      const f = cashForecast(data, company, 60, t, opts && opts.treso);
       // (1.266.0) Sous le seuil que l'entreprise s'est fixé (zéro par défaut) ; le chiffre dit est le point le plus bas.
       if (f.shortfall) out.unshift({
         id: 'tresorerie', level: 'danger',

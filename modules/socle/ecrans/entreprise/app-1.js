@@ -3003,7 +3003,15 @@
     const periode = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
     return !!depotDuCabinet(periode, () => { if (routeOf(location.hash) === 'dashboard' && !document.querySelector('#modal-root .modal')) render(true); });
   };
-  const optsTreso = (plus) => ({ tvaEchue: !tvaChezCabinet(), ...plus,
+  // (1.390.392, essai de l'agence, Y27) Un mois échu dont les livres du cabinet, LUS, disent qu'il n'est pas payé, et que
+  // l'entreprise n'a pas payé elle-même. Pas lus (pas de réseau, pas le droit) : rien ne s'affirme.
+  const tvaDueAuCabinet = mois => {
+    const depot = depotDuCabinet(mois, () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); });
+    const lu = depotsParAnnee.get(Number(String(mois).slice(0, 4)));
+    if (!lu || lu.illisible || (lu.enCours && !lu.garde)) return false;
+    return !(depot && depot.payeeLe) && !(C.paiementTvaDe(data, mois).montant > 0.0005);
+  };
+  const optsTreso = (plus) => ({ tvaEchue: tvaChezCabinet() ? tvaDueAuCabinet : true, ...plus,
     tvaPayeeAilleurs: p => {
       // Seul un mois terminé peut être déposé ; et les livres du cabinet se lisent une année à la fois : demander l'année
       // suivante pour un mois à venir relisait l'autre, et la page se redessinait sans fin.
@@ -16568,7 +16576,7 @@
     // `reserves` : ce que l'offre ferme. Sans lui, la ligne « à immobiliser » affirmerait
     // « rien n'est déduit » à quelqu'un qui ne PEUT pas créer la fiche — et c'est faux, le cabinet
     // la crée depuis le paquet (9.7.0). On ne reproche pas ce qu'on n'a pas offert (7.20.0).
-    let items = C.todoList(data, company(), null, { reserves: licence.reserves || [], tvaEchue: !tvaChezCabinet(), deposeeAilleurs: tvaDeposeeParLeCabinet });
+    let items = C.todoList(data, company(), null, { reserves: licence.reserves || [], tvaEchue: !tvaChezCabinet(), deposeeAilleurs: tvaDeposeeParLeCabinet, treso: optsTreso() });
     // Tant que « Tes premiers pas » est à l'écran, il porte déjà la fiche société — en étape 1, et
     // formulée comme une étape. La répéter dix centimètres plus bas sous le titre « À faire » et le
     // libellé « Fiche société incomplète », c'est dire deux fois la même chose, dont une fois comme

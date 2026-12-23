@@ -38866,6 +38866,25 @@ prouver $'V35K — la porte promet un matricule que Réglages refusera' web/src/
 prouver $'V35L — « mon fournisseur me doit un avoir » mène aux relances' modules/socle/aide/recherche.js $' && pleins.every((m) => seule.test(m))' $'' $'sur les vrais articles de l\'entreprise, une question'
 prouver $'V35M — le lecteur des tableurs part avec la première ouverture' web/public/v10/index.html $'  <script src="../plateforme/apercu-pdf.js"></script>\n' $'  <script src="../plateforme/apercu-pdf.js"></script>\n  <script src="../plateforme/tableur.js"></script>\n' $'S1 et S2 : la première ouverture'
 
+# 1.390.392 — la prévision oubliait ce qui est déjà échu côté État et salaires (Y27).
+prouver $'V21R — les salaires du mois fini sans bulletin quittent la prévision' modules/socle/moteur/core-2.js \
+  $'if (fin === finAvant) return debutDePaie(data) ?' $'if (false) return debutDePaie(data) ?' $'le solde prévu au 15 juin est le même, lu chaque jour'
+prouver $'V21S — la CNSS échue quitte la prévision' modules/socle/moteur/core-2.js \
+  $'if (cnss) socialDue(data, t).filter(' $'if (false) socialDue(data, t).filter(' $'le solde prévu au 15 juin est le même, lu chaque jour'
+prouver $'V21T — chez un cabinet, la déclaration en retard se compte sans regarder ses livres' modules/socle/moteur/core-2.js \
+  $'.filter(x => typeof o.tvaEchue !== \'function\' || o.tvaEchue(x.mois))' $'' $'marqué déposé, payé ou établi : la ligne sort, une seule fois'
+prouver $'V21U — en janvier, décembre ne se lit pas' modules/socle/moteur/core-2.js \
+  $'m = ((m0 + 12) % 12) + 1;' $'m = (m0 % 12) + 1;' $'un salarié saisi ce mois-ci, ou sorti avant'
+prouver $'V21V — un salaire inventé en retard quand rien ne dit depuis quand la paie se fait ici' modules/socle/moteur/core-2.js \
+  $'if (fin === finAvant) return debutDePaie(data) ?' $'if (fin === finAvant) return true ?' $'un salarié saisi ce mois-ci, ou sorti avant'
+prouver $'V21X — la Trésorerie tait les déclarations en retard qu\'elle compte' modules/socle/ecrans/entreprise/app-2.js \
+  $'        dusFisc.length ? `<li class="tr-s" id="tr-s-fisc-l">' $'        false ? `<li class="tr-s" id="tr-s-fisc-l">' \
+  $'les salaires du mois passé sans bulletin et la déclaration en retard se lisent dans « À surveiller »'
+# 1.390.392 — l'espace du client (remarques de Skander, 23/12) : la phrase d'un devis suit son état.
+prouver $'V21W — un devis déjà accepté dit encore comment l\'accepter' web/public/espace/espace.js \
+  $'const suite = d.statut === \'en_attente\' ? L.accepter :' $'const suite = d.statut ? L.accepter :' \
+  $'accepté, refusé ou expiré, un devis ne dit plus comment l\'accepter'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
