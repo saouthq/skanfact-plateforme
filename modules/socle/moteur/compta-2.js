@@ -187,7 +187,7 @@
     echeancierDepuisLignes, balanceAgeeDepuisLignes,
     // La déclaration mensuelle (9.6.0)
     COMPTES_FISCAUX, compteAuPlan, CASES_A_VERIFIER, mouvementCompte, declarationMensuelle, controlesDeclaration,
-    ecritureDeclaration, MOTIF_RIEN_A_ECRIRE, ecritureComplementDeclaration, ecartDeclaration, phraseEcartDeclaration, etatEnFinDExercice, premierMoisOuvert, moisQuiDeclarera, phraseOuSeDeclare, phraseDejaDeclaree, CASES_NEANT, LIBELLES_CASES_DECL, formulaireMensuel, formulaireUneFoisValide, lignesSansEcriture, comptesHorsDeclaration, ROLES_DE_LA_DECLARATION, refusComptesDeclaration, rangementDuCredit, creditsRepris, lignesEnAttente, compteAEcrire, RUBRIQUES_FORMULAIRE,
+    ecritureDeclaration, MOTIF_RIEN_A_ECRIRE, ecritureComplementDeclaration, ecartDeclaration, phraseEcartDeclaration, etatEnFinDExercice, premierMoisOuvert, moisQuiDeclarera, phraseOuSeDeclare, phraseDejaDeclaree, CASES_NEANT, LIBELLES_CASES_DECL, formulaireMensuel, formulaireUneFoisValide, lignesSansEcriture, comptesHorsDeclaration, ROLES_DE_LA_DECLARATION, refusComptesDeclaration, refusCompteDejaTenu, rangementDuCredit, creditsRepris, lignesEnAttente, compteAEcrire, RUBRIQUES_FORMULAIRE,
     poserDeclaration, pointerDeclaration, etatDuMois,
     // Les immobilisations et l'inventaire (9.7.0)
     IMMO_METHODES, COMPTES_IMMO, IMMO_A_VERIFIER,

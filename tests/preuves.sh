@@ -37863,7 +37863,7 @@ prouver $'V26ZR — la fenêtre d\'accord oublie ce que le cabinet garde' module
 
 # 1.390.385 : le Cabinet, l'essai « Nejla » (docs/cabinet.md).
 prouver $'V22A — le crédit de TVA repris au 4364 est ignoré' modules/socle/moteur/compta-1.js $'(compteDuRole(livre, \'creditTva\'))' $'(\'\')' $'le crédit repris au 4364 se reporte de mois en mois'
-prouver $'V22B — ranger le crédit au 4364 se compte en TVA déductible en moins' modules/socle/moteur/compta-1.js $'const horsMois = e => horsDeclaration(e) || ouverture(e) || estVirementDeTva(e, comptes);' $'const horsMois = e => horsDeclaration(e) || ouverture(e);' $'ranger le crédit du mois au 4364'
+prouver $'V22B — ranger le crédit au 4364 se compte en TVA déductible en moins' modules/socle/moteur/compta-1.js $'const horsMois = e => horsDeclaration(e) || ouverture(e) || estVirementDeTva(e, comptes) || lecture.reunie(e);' $'const horsMois = e => horsDeclaration(e) || ouverture(e) || lecture.reunie(e);' $'ranger le crédit du mois au 4364'
 prouver $'V22C — un mois imputé sur le seul 4364 ne se reconnaît pas : il s\'écrirait deux fois' modules/socle/moteur/compta-1.js $'!(touche(\'deductible\') || surLeCredit)' $'!touche(\'deductible\')' $'un mois sans achat s\'impute sur le 4364'
 prouver $'V22D — l\'écriture de déclaration crédite le 4366 quand la TVA est au 436600' modules/socle/moteur/compta-1.js $'placerImputation(livre, decl, imputee).forEach(' $'[{ compte: \'4366\', montant: imputee }].forEach(' $'la TVA déductible, le timbre et l\'à-payer s\'écrivent aux comptes du dossier'
 prouver $'V22E — une écriture d\'avant qui a soldé le mauvais compte ne se répare pas' modules/socle/moteur/compta-1.js $'if (v >= 0.0005) { bouger(c, v); bouger(k, round3(-v)); if (decouverts)' $'if (false) { if (decouverts)' $'son complément remet la TVA au bon compte'
@@ -38957,7 +38957,7 @@ prouver $'V31H — l\'avoir d\'un fournisseur soldé à moitié : l\'écriture s
 prouver $'V31I — le complément d\'une vente tardive qui réduit le crédit ne se propose pas' modules/socle/moteur/compta-1.js $'if (touche(\'aPayer\') && autres.some(touche))' $'if (touche(\'aPayer\') && autres.some(r => r !== \'credit\' && touche(r)))' $'une pièce de janvier arrivée après les quatre écritures'
 prouver $'V31J — un mois sans vente qui doit de la TVA réduit le crédit du suivant' modules/socle/moteur/compta-1.js $'if (!collectee && imputee < 0 && !passees.some(e => e.statut !== \'brouillard\')) avoirsDus = true;' $'' $'un tirage de trois cents dossiers'
 prouver $'V31K — un crédit cherché dans la TVA collectée s\'enregistre et ne change rien' modules/socle/moteur/compta-1.js $'if (credit && credit.startsWith(lu(\'tvaCollectee\')))' $'if (false)' $'le crédit de TVA repris au 436700 se range au 4364 depuis la déclaration'
-prouver $'V31L — deux cases de la déclaration lisent le même compte' modules/socle/moteur/compta-1.js $'if (autre) return { role, motif:' $'if (false) return { role, motif:' $'un compte ne nourrit qu\'une case : deux cases sur le même compte'
+prouver $'V31L — deux cases de la déclaration lisent le même compte' modules/socle/moteur/compta-1.js $'if (autre) return { role, motif: `Le ${txt(R[role])}' $'if (false) return { role, motif: `Le ${txt(R[role])}' $'un compte ne nourrit qu\'une case : deux cases sur le même compte'
 prouver $'V31M — la paie et les retenues mêlées au même compte se choisissent quand même' modules/socle/moteur/compta-1.js $'const e = txt(R[role]) ? porte(role, tiers) : null;' $'const e = null;' $'un compte ne nourrit qu\'une case : deux cases sur le même compte'
 prouver $'V31N — un crédit laissé au 436700 ne se dit plus' modules/socle/ecrans/cabinet/app-1.js $'const creditsRepris = creditsReprisDecl(d);' $'const creditsRepris = [];' $'le crédit de TVA repris au 436700 se range au 4364 depuis la déclaration'
 prouver $'V31O — « néant » au-dessus d\'un crédit de TVA à reporter' modules/socle/ecrans/cabinet/app-1.js $'    if (m(\'creditAReporter\')) return ' $'    if (false) return ' $'le crédit de TVA repris au 436700 se range au 4364 depuis la déclaration'
@@ -39291,17 +39291,17 @@ prouver $'N43C — le 437100 que son nom désigne ne se propose pas' modules/soc
 prouver $'N43D — le serveur oublie un compte de la paie choisi au Cabinet' moteur/comptes.ts $'\'chargesPatronales\', \'taxesSalaires\',\n' $'\'chargesPatronales\',\n' $'le serveur et l\'écran suivent la même liste'
 prouver $'N43E — la clôture ne dit pas qu\'un rôle est tenu par deux comptes' modules/socle/moteur/compta-1.js $'out.push({ id: \'comptes\', ok: !paires.length,' $'out.push({ id: \'comptes\', ok: true,' $'la clinique : le bilan ne compte plus deux fois'
 prouver $'N43F — le personnel doit ce que la banque a payé en face du 425' modules/socle/moteur/compta-1.js $'String(r.account) === nomPers.defaut ? nomPers.compte : String(r.account)' $'String(r.account)' $'la clinique : le bilan ne compte plus deux fois'
-prouver $'N43G — une écriture déjà au brouillard se propose encore' modules/socle/moteur/compta-1.js $'pose: Math.abs(round3(d.solde + d.brouillard)) < 0.0005' $'pose: false' $'la clinique : le bilan ne compte plus deux fois'
-prouver $'N43H — réunir deux comptes de TVA se lit comme l\'activité du mois' modules/socle/moteur/compta-1.js $'    if (neTouchePasLesRoles(lignes, L)) return true;\n' $'' $'un tirage : rôle par rôle, au millime'
+prouver $'N43G — une écriture déjà au brouillard se propose encore' modules/socle/moteur/compta-1.js $'pose: Math.abs(reste) < 0.0005,' $'pose: false,' $'la clinique : le bilan ne compte plus deux fois'
+prouver $'N43H — réunir deux comptes de TVA se lit comme l\'activité du mois' "modules/socle/moteur/compta-1.js|||modules/socle/moteur/compta-1.js" $'    if (neTouchePasLesRoles(lignes, L)) return true;\n|||estVirementDeTva(e, comptes) || lecture.reunie(e);\n    const mColl' $'|||estVirementDeTva(e, comptes);\n    const mColl' $'un tirage : rôle par rôle, au millime'
 prouver $'N43I — les comptes réunis, chaque mois redemande son complément' modules/socle/moteur/compta-1.js $'round3(-(soldes.get(c) || 0)), decouverts ? decouverts.get(c) || 0 : Infinity)' $'round3(-(soldes.get(c) || 0)), Infinity)' $'un tirage : rôle par rôle, au millime'
-prouver $'N43J — ce que SkanFact avait écrit au 4335 ne se lit plus une fois le 437100 choisi' modules/socle/moteur/compta-1.js $'lit: compte => txt(compte).startsWith(debut) || txt(compte) === defaut' $'lit: compte => txt(compte).startsWith(debut)' $'un tirage : rôle par rôle, au millime'
+prouver $'N43J — ce que SkanFact avait écrit au 4335 ne se lit plus une fois le 437100 choisi' modules/socle/moteur/compta-1.js $'return n === defaut || (n.startsWith(debut)' $'return (n.startsWith(debut)' $'un tirage : rôle par rôle, au millime'
 prouver $'N43K — déplacer le solde de l\'IRPP se compte comme une retenue de l\'année' modules/socle/moteur/compta-1.js $'      return round3(L.filter(l => Math.abs(parE.get(l.ecritureId)) >= 0.0005).reduce(' $'      return round3(L.reduce(' $'un tirage : rôle par rôle, au millime'
 prouver $'N43Q — l\'IRPP s\'écrit au compte que les retenues des fournisseurs tiennent déjà' modules/socle/moteur/compta-1.js $'aDemander: (candidats.length > 0 || !!pris) &&' $'aDemander: candidats.length > 0 &&' $'un seul sous la racine : lui ; plusieurs : on demande ; aucun : la racine'
 prouver $'N43R — l\'ouverture fait refuser le compte de l\'IRPP' modules/socle/moteur/compta-1.js $'.find(e => e.journal !== \'AN\' && (e.lignes || []).some(l => num(l.credit) > 0' $'.find(e => (e.lignes || []).some(l => num(l.credit) > 0' $'un seul sous la racine : lui ; plusieurs : on demande ; aucun : la racine'
 prouver $'N43T — la Banque paie au 425 des salaires dus au 425000' modules/socle/moteur/compta-1.js $'const c = auDossier.get(txt(l.compte)) || txt(l.compte);' $'const c = txt(l.compte);' $'la Banque paie ce que le livre doit au compte du dossier'
 prouver $'N43S — une page restée ouverte ne sait plus retenir un compte' modules/socle/ecrans/cabinet/app-1.js $'      if (!e || e.statut !== 409) throw e;\n' $'      if (e) throw e;\n' $'le crédit rangé après le dépôt de janvier se date de février'
 prouver $'N43P — la TVA collectée réunie redemande son complément' modules/socle/moteur/compta-1.js $'if (!reuni(K)) K.forEach' $'K.forEach' $'un tirage : rôle par rôle, au millime'
-prouver $'N43L — la paie s\'écrit sans demander le compte qui manque' modules/socle/ecrans/cabinet/app-1.js $'    if (!aDemander.length) return true;\n    return fenComptes(' $'    if (aDemander.length >= 0) return true;\n    return fenComptes(' $'la paie demande le compte qui manque, une fois'
+prouver $'N43L — la paie s\'écrit sans demander le compte qui manque' modules/socle/ecrans/cabinet/app-1.js $'    if (!aDemander.length) return true;\n    return (await fenComptes(' $'    if (aDemander.length >= 0) return true;\n    return (await fenComptes(' $'la paie demande le compte qui manque, une fois'
 prouver $'N43M — le compte lu dans le plan ne se retient pas : la paie écrit au 425' modules/socle/ecrans/cabinet/app-1.js $'try { if (dits.length) await retenirLesComptes(' $'try { if (dits.length < 0) await retenirLesComptes(' $'la paie demande le compte qui manque, une fois'
 prouver $'N43N — le reclassement se date d\'avant la dernière écriture du compte' modules/socle/ecrans/cabinet/app-1.js $'propose = [jourDuRangement(dossier), ...paires.map(p => p.dernier)].sort().pop();' $'propose = du;' $'la paie demande le compte qui manque, une fois'
 prouver $'N43O — le paramétrage de la paie dit « réglé » quand un compte reste à choisir' modules/personnel/ecrans/cabinet/paie.js $', !aChoisir.length && !aRetenir],' $', true],' $'la paie demande le compte qui manque, une fois'
@@ -40490,6 +40490,48 @@ prouver $'V46B — de deux factures égales, la Banque propose de payer l\'annul
 prouver $'V46C — le miroir d\'une facture de l\'exercice d\'avant ne la solde plus à l\'ouverture' "$V46" \
   $'!annulees.has(e.contrepasseDe));' $'!e.contrepasseDe);' \
   $'un miroir dont l\'original est dans l\'exercice d\'avant compte toujours'
+
+# 1.390.399 : choisir un compte, réunir les deux, changer de dossier (relecture de N33 et N43 ; docs/cabinet.md).
+AP1=modules/socle/ecrans/cabinet/app-1.js
+CO1='le 436610 retenu, un achat au 436620 reste dans la déclaration'
+prouver $'V48R — le compte retenu cesse de lire ses voisins : la déclaration perd un achat' "$MO1" \
+  $'return !c || (defaut && c.startsWith(defaut)) ? defaut : c;\n  };\n  const estReuni' $'return c || defaut;\n  };\n  const estReuni' "$CO1"
+prouver $'V48S — le compte des biens retenu : une acquisition au compte voisin ne se propose plus' "$MO1" \
+  $'const debut = !c || (defaut && c.startsWith(defaut)) ? defaut : c, autres' $'const debut = c || defaut, autres' "$CO1"
+prouver $'V48T — la TFP au 432150 se lit aussi dans l\'IRPP' "$MO1" \
+  $'ailleurs.some(a => a.length > lu[1].length && compte.startsWith(a)) ? \'\' : lu[0]' $'lu[0]' "$CO1"
+prouver $'V48U — un compte tient deux rôles, et chacun compte la somme des deux' "$MO1" \
+  $'const autre = txt(v) && ROLES_DU_DOSSIER.find(' $'const autre = false && ROLES_DU_DOSSIER.find(' $'un compte ne tient qu\'un rôle : le second se refuse'
+prouver $'V48V — réunir les comptes, la caisse dedans, fait naître la TFP une seconde fois' "$MO1" \
+  $'estVirementDeTva(e, comptes) || lecture.reunie(e);\n    const mColl' $'estVirementDeTva(e, comptes);\n    const mColl' $'la TFP et le FOPROLOS du mois ne bougent pas'
+CP1=modules/personnel/moteur/compta-paie.js
+prouver $'V48W — un trimestre de CNSS jamais payé s\'affiche payé une fois les comptes réunis' "$CP1|||$CP1" \
+  $'!(net(e, lecteur.lit) * net(e, c => /^5/.test(c)) < 0), lecteur.lit);|||    return round3(x.debit - x.credit);\n  }\n  Object.assign(ajoutsDesModules' $'!(e.lignes || []).some(l => /^5/.test(txt(l.compte))), lecteur.lit);|||    return round3(x.debit);\n  }\n  Object.assign(ajoutsDesModules' $'un trimestre de CNSS jamais payé ne devient pas'
+prouver $'V48ZH — une paie écrite et payée d\'un seul tenant défait le versement de la CNSS' "$CP1" \
+  $'!(net(e, lecteur.lit) * net(e, c => /^5/.test(c)) < 0), lecteur.lit);' $'!(e.lignes || []).some(l => /^5/.test(txt(l.compte))), lecteur.lit);' $'une paie écrite et payée d\'un seul tenant'
+prouver $'V48ZI — un versement de CNSS rejeté par la banque compte encore' "$CP1" \
+  $'    return round3(x.debit - x.credit);\n  }\n  Object.assign(ajoutsDesModules' $'    return round3(x.debit);\n  }\n  Object.assign(ajoutsDesModules' $'une paie écrite et payée d\'un seul tenant'
+prouver $'V48X — un autre brouillard du compte fait écrire la réunion une seconde fois' "$MO1" \
+  $'if (e.date > fin || (e.statut === \'brouillard\' && !reunie(e))) return;' $'if (e.date > fin) return;' $'une autre pièce au brouillard sur le même compte'
+prouver $'V48Y — l\'écriture qui réunit l\'attente se propose elle-même à imputer' "$MO1" \
+  $'(lit(txt(l.compte)) ? round3(t + num(l.debit) - num(l.credit)) : t), 0)) < 0.0005) return;' $'0, 1)) < 0.0005) return;' $'réunie, l\'attente garde ses deux lignes'
+prouver $'V48Z — l\'imputation part du 471 que la réunion a soldé' "$MO1" \
+  $'compte: ou(txt(ligne.compte), montant) }));' $'compte: txt(ligne.compte) }));' $'réunie, l\'attente garde ses deux lignes'
+prouver $'V48ZA — un exercice clos et reporté au « 13 » se dit changé' "$MO1" \
+  $'ecritureAnouveaux(livre, suivante, deja ? { ...opts, compteResultat: deja } : opts)' $'ecritureAnouveaux(livre, suivante, opts)' $'un exercice clos et reporté au « 13 » n\'a rien à refaire'
+CO2=$'une case pas touchée reste au plan, un compte déjà pris se refuse'
+prouver $'V48ZB — ouvrir les comptes et enregistrer retient ceux qu\'on n\'a pas touchés' "$AP1" \
+  $'if (o.requis || roles[role] || v !== i.defaultValue) dits[role] = v; else delete changes[role];' $'dits[role] = v;' "$CO2"
+prouver $'V48ZC — la fenêtre accepte un compte qui tient déjà un autre rôle' "$AP1" \
+  $'(lu && lu.credit ? lu : KC.refusCompteDejaTenu(L, poser(roles), changes)) || lu' $'lu' "$CO2"
+prouver $'V48ZD — un autre dossier ouvert entre-temps : l\'écriture part quand même' "$AP1" \
+  $'    if (!encoreLa()) return false;\n    if (!aDemander.length)' $'    if (!aDemander.length)' "$CO2"
+prouver $'V48ZE — hors réseau, l\'achat en espèces ne se garde plus sur le poste' "$AP1" \
+  $'if (!(e && e.horsLigne) || aDemander.length) { toast(' $'if (e) { toast(' "$CO2"
+prouver $'V48ZF — les achats sans justificatif se redemandent, sans dire qu\'ils le sont déjà' "$AP1" \
+  $'    if (!x) return bouton(' $'    if (n) return bouton(' $'la TVA d\'un achat sans justificatif se dit dans la déclaration du cabinet'
+prouver $'V48ZG — le plan repris de l\'ancien logiciel pose deux rôles sur un même compte' "$AP1" \
+  $'                return !non; } }))) return;' $'                return true; } }))) return;' $'le plan du cabinet : ses comptes et leurs noms entrent au plan du dossier'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
