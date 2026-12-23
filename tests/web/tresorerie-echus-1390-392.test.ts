@@ -15,6 +15,7 @@ describe('1.390.392 : ce qui est déjà dû, à la Trésorerie', () => {
     const { ent, emettre } = await a.entreprise(youssef.jeton, { objets: [
       ['accounts', { id: 'b1', name: 'BIAT', kind: 'banque', opening: 9000, openingDate: `${ilYaDeux.iso}-01`, isDefault: true }],
       ['clients', { id: 'c1', name: 'Hôtel Amilcar' }], ['employees', amel],
+      ['recurring', { id: 'r1', clientId: 'c1', active: true, every: 'mois', day: 1, nextDate: `${mois(0).iso}-01`, subject: 'Maintenance {mois}', lines: [{ label: 'Maintenance', description: '', qty: 1, unit: '', unitPrice: 420, vatRate: 19 }], currency: 'DT', discountRate: 0, withholdingRate: 0 }],
       ['documents', { id: 'f1', type: 'facture', status: 'brouillon', number: '', date: `${ilYaDeux.iso}-12`, dueDate: `${ilYaDeux.iso}-12`, clientId: 'c1', subject: 'Site', currency: 'DT', applyStamp: true, withholdingRate: 0, discountRate: 0, regimeTva: 'reel', calcul: 2,
         lines: [{ label: 'Site vitrine', description: '', qty: 1, unit: '', unitPrice: 1234.5, vatRate: 19 }] }],
     ] });
@@ -25,7 +26,12 @@ describe('1.390.392 : ce qui est déjà dû, à la Trésorerie', () => {
     expect(net(await salaires.innerText())).toMatch(/^[\d ]+,\d{3} DT de salaires du mois passé, sans bulletin 1 salarié, estimés d'après sa fiche : la prévision les compte à payer aujourd'hui/);
     // 1 234,500 à 19 % : 234,555 de TVA, et le timbre de la facture, 1,000.
     expect(net(await etat.innerText())).toMatch(/^235,555 DT de déclarations en retard/);
+    expect(net(await p.locator('#tr-s-ctr-l').innerText())).toBe('500,800 DT de contrats à facturer 1 facture à générer : la prévision la compte comme si elle partait aujourd\'hui Voir les contrats');
     await p.screenshot({ path: 'dist/photos/tresorerie-echus.png' });
+    await p.locator('#tr-s-ctr').click();
+    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/contrats');
+    await p.goBack();
+    await salaires.waitFor({ timeout: 20_000 });
     await p.locator('#tr-s-fisc-du').click();
     await expect.poll(() => p.evaluate(() => location.hash)).toMatch(/^#\/compta/);
     await p.goBack();

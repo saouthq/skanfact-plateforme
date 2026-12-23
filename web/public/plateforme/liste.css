@@ -802,7 +802,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 
 /* ── (1.266.0) la trésorerie dans la nouvelle DA (les classes des marges, `.lf.mg`, et les siennes) ── */
 .lf.tr { display: grid; gap: 14px; }
-.bandeau.tr-trou { margin-bottom: 14px; }
+.bandeau.tr-trou, #tr-sans-caisse { margin-bottom: 14px; }
 .bandeau.tr-trou .btn { margin-left: auto; flex: none; }
 .lf.tr .tr-barre { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px 16px 0; }
 .lf.tr .tr-barre .tr-q { flex: 1 1 260px; }
@@ -820,7 +820,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.tr .tr-graphe .pt-n, .lf.tr .tr-graphe .bas-n { fill: var(--sb-rouge-texte); }
 .lf.tr .tr-graphe .bas { fill: var(--sb-papier); stroke: var(--sb-encre); stroke-width: 2; }
 .lf.tr .tr-graphe .bas-n { stroke: var(--sb-papier); stroke-width: 2; }
-.lf.tr .tr-note { margin: 4px 16px 12px; }
+.lf.tr .tr-note, .lf.tr #tr-note-cabinet { margin: 4px 16px 12px; }
 .lf.tr .tr-h { margin: 18px 16px 8px; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
 .lf.tr .tr-sec { padding: 0 0 6px; }
 .lf.tr .tr-sec + .tr-sec { border-top: 1px solid var(--sb-trait); }

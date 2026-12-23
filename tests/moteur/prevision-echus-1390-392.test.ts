@@ -81,6 +81,24 @@ describe('1.390.392 — ce qui est échu reste dû dans la prévision', () => {
     expect(-long.events.find((e: Obj) => e.id === 'cnss-2029-T2').amount).toBeCloseTo(2 * cotisations, 2);
   });
 
+  // (1.390.393, essai de l'agence) Les factures de contrat du 1er mai, pas encore générées, n'étaient nulle part : 500,800 de moins.
+  it('une facture de contrat due et pas générée se compte comme si elle partait aujourd\'hui, et l\'accueil en dit le même nombre', () => {
+    const d = agence(), contrat: Obj = { id: 'r1', clientId: 'c1', active: true, every: 'mois', day: 1, nextDate: '2029-04-01', subject: 'Maintenance {mois}', lines: [{ label: 'Maintenance', qty: 1, unitPrice: 420, vatRate: 19 }], currency: 'DT' };
+    d.recurring = [contrat];
+    const lignes = (jour: string, plus: Obj = {}) => prevu({ ...d, recurring: [{ ...contrat, ...plus }] }, jour).events.filter((e: Obj) => e.kind === 'contrat').map((e: Obj) => [e.date, e.amount, e.aGenerer, e.label]);
+    // Trente jours pour payer. Avant leur date : à leur échéance. 420 à 19 % et le timbre : 500,800 chacune.
+    expect(lignes('2029-03-25')).toEqual([['2029-05-01', 500.8, false, 'Maintenance avril 2029'], ['2029-05-31', 500.8, false, 'Maintenance mai 2029']]);
+    // Le 2 mai, avril et mai restent à faire : datées du jour, elles échoient le 1er juin, et disent leur mois.
+    expect(lignes('2029-05-02')).toEqual([['2029-06-01', 500.8, true, 'Maintenance avril 2029'], ['2029-06-01', 500.8, true, 'Maintenance mai 2029']]);
+    // Un contrat qui émet seul date sa facture de sa période ; suspendu, ou fini avant, il ne compte rien.
+    expect(lignes('2029-05-02', { emettreSeul: true })).toEqual([['2029-05-02', 500.8, false, 'Maintenance avril 2029'], ['2029-05-31', 500.8, false, 'Maintenance mai 2029']]);
+    expect([lignes('2029-05-02', { active: false }), lignes('2029-05-02', { endDate: '2029-03-31' })]).toEqual([[], []]);
+    const f = prevu(d, '2029-05-02');
+    expect(C.round3(f.end - prevu({ ...d, recurring: [] }, '2029-05-02').end)).toBe(1001.6);
+    expect(f.late.contrats).toHaveLength(2);
+    expect(C.todoList(d, d.company, '2029-05-02').find((x: Obj) => x.id === 'contrats')).toMatchObject({ label: '2 factures de contrat à générer', count: 2 });
+  });
+
   // (S41, essai de la boutique) Comptabilité → Achats marquait « retard » deux factures qui échoient dans quatre et dix-huit jours.
   it('le journal des achats dit « à payer » avant l\'échéance, « retard » après', () => {
     const d = agence(), jour = C.today(), ligne = [{ label: 'Écran', qty: 1, unitPrice: 340.5, vatRate: 19 }];
