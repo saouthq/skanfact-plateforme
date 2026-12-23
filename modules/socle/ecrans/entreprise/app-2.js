@@ -7150,8 +7150,10 @@
         <div class="ocr-voie${!avecIA || coupee ? ' on' : ''}"><span class="vt">${lfIc('ecriture', 16, 2)}Saisir à la main<span class="badge payée">toujours là</span></span><p>La pièce se joint à l'achat, tu remplis les cases. Rien ne sort de Tunisie.</p></div>
       </div>
       ${avecIA ? `<div class="ocr-part"><b>Ce qui part chez Anthropic, quand tu dis oui</b>
-        <div class="ocr-gl ok">${lfIc('coche', 15, 2.4)}<span>L'image de la pièce, et la consigne de lecture de SkanFact</span></div>
-        <div class="ocr-gl non">${lfIc('croix', 15, 2.4)}<span>Ni tes clients, ni tes chiffres, ni le nom de ton entreprise</span></div></div>
+        ${/* (1.390.393, essai de l'agence, Y44) « Ni tes chiffres, ni le nom de ton entreprise » : une facture d'achat porte les
+           deux. Ce qui part est l'image ENTIÈRE ; ce qui ne part pas est le reste de SkanFact. */''}<div class="ocr-gl ok">${lfIc('coche', 15, 2.4)}<span>L'image de la pièce, avec tout ce qui y est écrit : le fournisseur, les montants, et souvent le nom et le matricule de ton entreprise</span></div>
+        <div class="ocr-gl non">${lfIc('croix', 15, 2.4)}<span>Rien d'autre de SkanFact : ni ta liste de clients, ni tes comptes, ni tes autres pièces</span></div>
+        <div class="ocr-gl">${lfIc('cadenas', 15, 2)}<span>Anthropic dit effacer ce qu'elle reçoit sous 30 jours (plus longtemps en cas d'abus ou si la loi l'exige) et ne pas s'en servir pour entraîner son IA</span></div></div>
       <div class="ocr-pied"><span class="small muted">${coupee ? 'Coupée pour toute l\'entreprise : les pièces se joignent et se saisissent à la main.' : 'Le réglage vaut pour toute l\'entreprise.'}</span><button class="btn${coupee ? ' btn-primary' : ''}" id="ocr-ia">${coupee ? 'Proposer l\'IA de nouveau' : 'Couper l\'IA'}</button></div>` : ''}`;
     // (27/10/2026, revue des toasts) Un réglage qui se défait d'un clic offre « Annuler » sous la main.
     const poser = v => { data.company.lectureIA = v; save(true); drawOcrPanel(); };

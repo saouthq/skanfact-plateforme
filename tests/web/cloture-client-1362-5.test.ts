@@ -107,10 +107,11 @@ describe('la clôture du client, de la fenêtre au Cabinet (1.362.5)', () => {
       await expect.poll(async () => net(await q.locator('#view').innerText()), { timeout: 15_000 }).toContain(attendu);
       return net(await q.locator('#view').innerText());
     };
-    const avant = await fiche(`${cap(`${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`)} · rien reçu`);
+    // La phrase entière dit que ses livres sont lus : le titre, lui, se dessine avant (la fiche disait alors « Aucune écriture encore »).
+    const avant = await fiche(`Aucune écriture sur ces mois, alors que ses livres en ont après (la dernière le ${jjmm(`${D}-15`)}).`);
+    expect(avant).toContain(`${cap(`${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`)} · rien reçu`);
     // « Rien reçu depuis le 15/D » au-dessus de B et C : faux, la dernière écriture est après eux.
     expect(avant).not.toContain('Rien reçu depuis');
-    expect(avant).toContain(`Aucune écriture sur ces mois, alors que ses livres en ont après (la dernière le ${jjmm(`${D}-15`)}).`);
     await q.screenshot({ path: path.join(PHOTOS, 'cloture-1362-5-cabinet-avant.png'), fullPage: true });
 
     // ── 2. Chez Nour : « Clôturer jusqu'à… », le point se montre avec son geste, et la fenêtre retrouve son mois.

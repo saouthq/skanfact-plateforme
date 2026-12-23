@@ -1601,6 +1601,13 @@
         d = nextRecurrenceDate(d, r.every, r.day);
       }
     });
+    // (1.390.396) Et le brouillon qu'un contrat a déjà donné : entre « Générer » et « Émettre », son argent quittait la prévision.
+    // Le contrat, lui, a avancé d'une période : il ne se compte pas deux fois.
+    (data.documents || []).filter(d => d.type === 'facture' && d.status === 'brouillon' && !d.number && d.recurringId).forEach(d => {
+      const due = d.dueDate && d.dueDate > t ? d.dueDate : t;
+      const net = round3(toBase(d, computeTotals(d, company).netToPay, company));
+      if (due <= horizon && net > 0.0005) events.push({ date: due, amount: net, kind: 'contrat', aGenerer: true, aEmettre: true, label: d.subject || 'Facture de contrat', id: d.id });
+    });
     // (1.266.0) Les salaires des mois qui n'ont pas encore de bulletin : la prévision ne connaissait que les bulletins déjà
     // faits, et à 90 jours décembre et janvier sortaient sans paie. Chaque salarié en poste reçoit, à la fin de chaque mois
     // de l'horizon sans bulletin, le net que son contrat donne (`computePayslip` sans variable) — marqué « estimé ».
@@ -1633,15 +1640,24 @@
         retenuPrevu[d.advanceId] = round3((retenuPrevu[d.advanceId] || 0) + pris);
         return s + pris;
       }, 0));
+      // (1.390.396) Un salaire noté par un mouvement « Salaires et charges », sans bulletin, est déjà sorti du compte (ou déjà
+      // prévu, s'il est daté plus loin) : il ne sort pas une seconde fois. Il paie le mois où il tombe, du 16 au 15 du suivant
+      // (un salaire se verse à la fin du mois ou dans les premiers jours d'après), et jamais plus que ce que ce mois doit.
+      const verseALaMain = (y, m) => {
+        const du = `${y}-${pad2(m)}-16`, au = addMonths(`${y}-${pad2(m)}-15`, 1, 15);
+        return round3((data.movements || []).filter(x => x.kind === 'salaire' && !x.repete && x.date >= du && x.date <= au).reduce((a, x) => a + Math.abs(Number(x.amount) || 0), 0));
+      };
       for (let k = -1; k < 8; k++) {
         const y0 = Number(t.slice(0, 4)), m0 = Number(t.slice(5, 7)) - 1 + k;
         const y = y0 + Math.floor(m0 / 12), m = ((m0 + 12) % 12) + 1;
         const debut = `${y}-${pad2(m)}-01`, fin = addDays(debut, daysInMonth(y, m) - 1);
         if (fin < t && fin !== finAvant) continue;
         if (debut > horizon || fin > horizon) break;
+        let deja = verseALaMain(y, m);
         sansBulletin(y, m).forEach(e => {
-          const avance = retenuesDuMois(e, y, m);
-          const net = round3((ficheDe(e, y, m).net || 0) - avance);
+          const avance = retenuesDuMois(e, y, m), du = round3(Math.max(0, (ficheDe(e, y, m).net || 0) - avance));
+          const pris = Math.min(deja, du), net = round3(du - pris);
+          deja = round3(deja - pris);
           if (!(net > 0)) return;
           events.push({ date: fin < t ? t : fin, amount: -net, kind: 'salaire-prevu', estime: true, late: fin < t, avanceRetenue: avance || undefined,
             label: `Salaire ${monthLabel(fin)} — ${e.name || 'Salarié'}${avance > 0 ? ` (avance retenue : ${money(avance, company.currency || 'DT')})` : ''}`, id: `${e.id}@${y}-${pad2(m)}` });
@@ -1658,30 +1674,33 @@
       // (1.390.82, CALCV-2) La TVA échue et pas déposée se paie AUJOURD'HUI, en retard : elle n'était plus nulle part.
       // (1.390.392, Y27) `tvaEchue` : false (rien), ou une fonction du mois — chez un cabinet qui dépose, seuls les mois dont ses
       // livres disent qu'ils ne sont pas payés. La déclaration de mars, en retard au calendrier, manquait à la prévision.
-      if (tva && o.tvaEchue !== false) tvaEchue(data, company, t).filter(x => typeof o.tvaEchue !== 'function' || o.tvaEchue(x.mois)).forEach(x => events.push({ date: t, amount: -x.amount, kind: 'fiscal', estime: true, late: true,
-        label: `${tva.label} — ${x.moisLabel} (en retard)`, id: x.filingId }));
+      // (1.390.396, relecture avant la mise en ligne) Cette fonction rend aussi un MONTANT : ce que la déclaration déposée par le
+      // cabinet fait encore verser (0 : rien), à la place de notre calcul — ses livres ont des achats que nos pièces n'ont pas.
+      // La part des salaires, elle, se paie depuis la Paie : elle s'ajoute, comme au calendrier.
+      const retenuesPrevues = (yy, mo) => sansBulletin(yy, mo).reduce((a, e) => { const c = ficheDe(e, yy, mo); return round3(a + (c.irpp || 0) + (c.css || 0) + (c.tfp || 0) + (c.foprolos || 0)); }, 0);
+      const selonLeCabinet = (dit, calcule, sal) => (dit === false ? 0 : typeof dit === 'number' ? round3(dit + sal) : calcule);
+      if (tva && o.tvaEchue !== false) tvaEchue(data, company, t, retenuesPrevues).forEach(x => {
+        const montant = selonLeCabinet(typeof o.tvaEchue === 'function' ? o.tvaEchue(x.mois) : true, x.amount, x.salaires);
+        if (montant > 0.0005) events.push({ date: t, amount: -montant, kind: 'fiscal', estime: true, late: true, label: `${tva.label} — ${x.moisLabel} (en retard)`, id: x.filingId });
+      });
       if (tva) {
         let d = nextDeadline(tva, t), garde = 0;
         while (d && d <= horizon && garde++ < 12) {
           const y = Number(d.slice(0, 4)), mm = Number(d.slice(5, 7)) - 1, yy = mm === 0 ? y - 1 : y, mois = mm === 0 ? 12 : mm;
           // (1.390.238, essai A du 13/09/2028) Une déclaration que le cabinet a déposée ET payée n'est plus à payer : la
           // prévision la comptait (648,209 DT le 28/09) pendant que le calendrier disait « Déposée par ton cabinet ».
-          const payeeAilleurs = typeof o.tvaPayeeAilleurs === 'function' && o.tvaPayeeAilleurs(`${yy}-${pad2(mois)}`);
-          if (!done.has(fiscalFilingId('tva', d)) && !payeeAilleurs) {
+          const ailleurs = typeof o.tvaPayeeAilleurs === 'function' && o.tvaPayeeAilleurs(`${yy}-${pad2(mois)}`);
+          if (!done.has(fiscalFilingId('tva', d)) && ailleurs !== true) {
             const from = `${yy}-${pad2(mois)}-01`, to = addDays(from, daysInMonth(yy, mois) - 1);
             const v = vatReturn(data, company, { from, to });
             // (1.266.7) La part paie payée à part (« Noter déposée et payée », `dm-AAAA-MM`) est déjà un mouvement : elle ne sort
             // pas une seconde fois. Sinon, celle des bulletins faits, plus l'estimation de ceux qui manquent.
-            let sal = 0;
-            if (!sociales.has(`dm-${yy}-${pad2(mois)}`)) {
-              sal = partPaieDuMois(data, yy, mois);
-              sal = round3(sansBulletin(yy, mois).reduce((a, e) => { const c = ficheDe(e, yy, mois); return round3(a + (c.irpp || 0) + (c.css || 0) + (c.tfp || 0) + (c.foprolos || 0)); }, sal));
-            }
+            const sal = sociales.has(`dm-${yy}-${pad2(mois)}`) ? 0 : round3(partPaieDuMois(data, yy, mois) + retenuesPrevues(yy, mois));
             // (1.388.60, issue 23, CHIFFRE-1) Les timbres des factures du mois se déclarent avec la TVA : l'écriture du mois
             // les porte au 4365 (`toPay + stamps + withheldOnBuys`), la prévision aussi. Un seul montant de la déclaration.
             // (1.390.108, revue du 30/11, FISC-2) La FODEC collectée se verse avec la même déclaration : la prévision la sortait
             // nulle part (57,275 DT de moins que ce qui partira). À VÉRIFIER avec le comptable : la ligne du formulaire.
-            const montant = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);
+            const montant = selonLeCabinet(typeof ailleurs === 'number' ? ailleurs : true, round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal), sal);
             if (montant > 0.0005) events.push({ date: d, amount: -montant, kind: 'fiscal', estime: true, label: `${tva.label} — ${MONTHS_FR[mois - 1]} ${yy}`, id: fiscalFilingId('tva', d),
               detail: { tva: round3(v.toPay || 0), timbres: round3(v.stamps || 0), retenues: round3(v.withheldOnBuys || 0), fodec: round3(v.fodec || 0), salaires: sal } });
           }
@@ -1692,9 +1711,14 @@
       // (1.390.392, Y27) Le trimestre de CNSS échu et pas marqué déposé, comme la TVA : dû aujourd'hui, et ses quatre-vingt-quinze
       // jours (plus vieux, le calendrier et la Paie le réclament ; la prévision n'invente pas une dette de deux ans).
       const cotisationsPrevues = (yy, mois) => mois.reduce((a, mo) => sansBulletin(yy, mo).reduce((b, e) => { const x = ficheDe(e, yy, mo); return round3(b + (x.cnssEmployee || 0) + (x.cnssEmployer || 0) + (x.accident || 0)); }, a), 0);
-      if (cnss) dejaDu.cotisations(data, t).filter(x => x.dueDate >= addDays(t, -95) && !done.has(fiscalFilingId('cnss', x.dueDate)))
-        .forEach(x => events.push({ date: t, amount: -round3(x.amount + cotisationsPrevues(x.year, x.months)), kind: 'fiscal', estime: true, late: true,
-          label: `${cnss.label} — ${x.label} (en retard)`, id: x.id }));
+      if (cnss) {
+        const echues = dejaDu.cotisations(data, t).filter(x => x.dueDate >= addDays(t, -95) && !done.has(fiscalFilingId('cnss', x.dueDate)));
+        echues.forEach(x => {
+          // Un trimestre dont toutes les cotisations valent zéro ne réclame pas « 0,000 DT en retard ».
+          const total = round3(x.amount + cotisationsPrevues(x.year, x.months));
+          if (total > 0.0005) events.push({ date: t, amount: -total, kind: 'fiscal', estime: true, late: true, label: `${cnss.label} — ${x.label} (en retard)`, id: x.id });
+        });
+      }
       if (cnss) {
         let d = nextDeadline(cnss, t), garde = 0;
         while (d && d <= horizon && garde++ < 6) {
@@ -2452,7 +2476,8 @@
     });
     return { n, total, mois: [...parMois.values()].sort((a, b) => a.ym.localeCompare(b.ym)) };
   }
-  function tvaEchue(data, company, todayIso) {
+  // `salairesPrevus(année, mois)` (la prévision seule) : les retenues estimées des salariés dont le bulletin manque encore.
+  function tvaEchue(data, company, todayIso, salairesPrevus) {
     const t = todayIso || today();
     const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false);
     if (!r) return [];
@@ -2464,10 +2489,10 @@
         const y = Number(d.slice(0, 4)), mm = Number(d.slice(5, 7)) - 1, yy = mm === 0 ? y - 1 : y, mois = mm === 0 ? 12 : mm;
         const v = vatChain(data, company, yy, mois)[mois - 1] || {};
         let sal = 0;
-        if (!sociales.has(`dm-${yy}-${pad2(mois)}`)) sal = partPaieDuMois(data, yy, mois);
+        if (!sociales.has(`dm-${yy}-${pad2(mois)}`)) sal = round3(partPaieDuMois(data, yy, mois) + (salairesPrevus ? salairesPrevus(yy, mois) : 0));
         const aDeclarer = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);
         if (aDeclarer > 0.0005) out.push({ id: 'tva', label: r.label, note: r.note || '', date: d, days: daysBetween(t, d), filingId: fiscalFilingId('tva', d),
-          socialId: '', fin: '', enCours: false, retard: true, amount: aDeclarer, mois: `${yy}-${pad2(mois)}`, moisLabel: `${MONTHS_FR[mois - 1]} ${yy}` });
+          socialId: '', fin: '', enCours: false, retard: true, amount: aDeclarer, salaires: sal, mois: `${yy}-${pad2(mois)}`, moisLabel: `${MONTHS_FR[mois - 1]} ${yy}` });
       }
       d = nextDeadline(r, addDays(d, 1));
     }
@@ -5461,7 +5486,10 @@
     const nom = (company || {}).name || '';
     const lang = en ? 'en' : 'fr';
     const devises = [...new Set(factures.map(x => x.doc.currency || (company || {}).currency || 'DT'))];
-    const m = x => money(x.remaining, x.doc.currency || (company || {}).currency, null, lang);
+    // (1.390.393, Y37) Payée en partie : la ligne dit le reste ET ce que la facture vaut, et la phrase du haut ne dit plus « pas réglée ».
+    const vaut = x => computeTotals(x.doc, company || {}).netToPay, enPartie = x => x.remaining < vaut(x) - 0.0005, partiel = factures.some(enPartie);
+    const somme = (x, v) => money(v, x.doc.currency || (company || {}).currency, null, lang);
+    const m = x => enPartie(x) ? (en ? `${somme(x, x.remaining)} left of ${somme(x, vaut(x))}` : `il reste ${somme(x, x.remaining)} sur ${somme(x, vaut(x))}`) : somme(x, x.remaining);
     const lignes = factures.map(x => en
       ? `- ${x.doc.number} of ${fmtDate(x.doc.date)}, due ${fmtDate(x.doc.dueDate)}: ${m(x)} (${x.daysLate} day${x.daysLate > 1 ? 's' : ''} overdue)`
       : `- ${x.doc.number} du ${fmtDate(x.doc.date)}, échue le ${fmtDate(x.doc.dueDate)} : ${m(x)} (${x.daysLate} jour${x.daysLate > 1 ? 's' : ''} de retard)`).join('\n');
@@ -5471,16 +5499,16 @@
     // qu'on inventerait.
     const dejaRelance = factures.some(x => (x.reminders || []).length);
     if (en) {
-      const intro = level >= 3 ? (dejaRelance ? `Despite our previous reminders, the following invoice${n > 1 ? 's remain' : ' remains'} unpaid:` : `The following invoice${n > 1 ? 's are' : ' is'} now long overdue and still unpaid:`)
-        : level === 2 ? `Unless we are mistaken, the following invoice${n > 1 ? 's have' : ' has'} not been paid yet:`
+      const intro = level >= 3 ? (dejaRelance ? `Despite our previous reminders, the following invoice${n > 1 ? 's remain' : ' remains'} ${partiel ? 'not fully paid' : 'unpaid'}:` : `The following invoice${n > 1 ? 's are' : ' is'} now long overdue and still ${partiel ? 'not fully paid' : 'unpaid'}:`)
+        : level === 2 ? `Unless we are mistaken, the following invoice${n > 1 ? 's have' : ' has'} not been ${partiel ? 'fully ' : ''}paid yet:`
         : `This is a friendly reminder that the following invoice${n > 1 ? 's are' : ' is'} past due:`;
       const fin = level >= 3 ? 'Please settle this amount within 8 days, or contact us to agree on a date.'
         : 'Could you let us know when payment is planned?';
       return { subject: `${level >= 3 ? 'Final reminder' : level === 2 ? 'Reminder' : 'Payment reminder'}: ${n} unpaid invoice${n > 1 ? 's' : ''} — ${nom}`,
         body: `Hello,\n\n${intro}\n${lignes}\n${total ? `\nTotal due: ${total}.\n` : ''}\n${fin}\nIf a payment crossed with this message, please disregard it.\n\nBest regards,\n${nom}` };
     }
-    const intro = level >= 3 ? (dejaRelance ? `Malgré nos précédentes relances, ${n > 1 ? 'ces factures restent impayées' : 'cette facture reste impayée'} :` : `${n > 1 ? 'Ces factures sont échues depuis longtemps et restent impayées' : 'Cette facture est échue depuis longtemps et reste impayée'} :`)
-      : level === 2 ? `Sauf erreur de notre part, ${n > 1 ? 'ces factures n\'ont' : 'cette facture n\'a'} pas encore été réglée${n > 1 ? 's' : ''} :`
+    const intro = level >= 3 ? (dejaRelance ? `Malgré nos précédentes relances, ${n > 1 ? (partiel ? 'ces factures ne sont pas soldées' : 'ces factures restent impayées') : partiel ? 'cette facture n\'est pas soldée' : 'cette facture reste impayée'} :` : `${n > 1 ? `Ces factures sont échues depuis longtemps et ${partiel ? 'ne sont pas soldées' : 'restent impayées'}` : `Cette facture est échue depuis longtemps et ${partiel ? 'n\'est pas soldée' : 'reste impayée'}`} :`)
+      : level === 2 ? `Sauf erreur de notre part, ${n > 1 ? 'ces factures n\'ont' : 'cette facture n\'a'} pas encore été ${partiel ? 'entièrement ' : ''}réglée${n > 1 ? 's' : ''} :`
       : `Petit rappel : ${n > 1 ? 'ces factures sont arrivées' : 'cette facture est arrivée'} à échéance :`;
     const fin = level >= 3 ? 'Merci de procéder au règlement sous 8 jours, ou de nous contacter pour convenir d\'une date.'
       : 'Pouvez-vous nous indiquer la date de règlement prévue ?';
@@ -6332,6 +6360,28 @@
     relance3: { subject: 'Final reminder — fee note {numero}', body: 'Hello,\n\nDespite our previous reminders, fee note {numero} ({montant}, due on {echeance}) remains unpaid after {jours} days.\nWithout payment within 8 days, we will have to start a recovery procedure.\n\nBest regards,\n{societe}' }
   };
   // Les modèles par défaut de CETTE entreprise : ceux d'une profession libérale nomment sa pièce.
+  // (1.390.393, essai de l'agence, Y37) Une facture payée EN PARTIE : « d'un montant de 5 253,493 DT… n'a pas été réglée » partait
+  // au client qui en avait payé 5 000. Le rappel dit ce que la facture vaut, ce qui en est déduit, et ce qui reste.
+  const MODELES_SOLDE = {
+    relance1: 'Bonjour,\n\nSauf erreur de notre part, {deduction}, il reste {montant} à régler sur la {piece} {numero} de {total}, arrivée à échéance le {echeance}.\nSi ce solde a déjà été réglé, merci de ne pas tenir compte de ce message.\n\nCordialement,\n{societe}',
+    relance2: 'Bonjour,\n\nNotre {piece} {numero} de {total}, échue le {echeance}, n\'est pas entièrement réglée : {deduction}, il reste {montant} ({jours} jours de retard).\nMerci de régler ce solde dans les meilleurs délais ou de nous indiquer la date prévue.\n\nCordialement,\n{societe}',
+    relance3: 'Bonjour,\n\nMalgré nos précédents rappels, la {piece} {numero} de {total}, échue le {echeance}, n\'est pas soldée après {jours} jours : {deduction}, il reste {montant}.\nSans règlement de ce solde sous 8 jours, nous serons contraints d\'engager une procédure de recouvrement.\n\nCordialement,\n{societe}'
+  };
+  const MODELES_SOLDE_EN = {
+    relance1: 'Hello,\n\nUnless we are mistaken, {deduction}, {montant} is still due on {piece} {numero} of {total}, which fell due on {echeance}.\nIf you have already paid this balance, please disregard this message.\n\nBest regards,\n{societe}',
+    relance2: 'Hello,\n\nOur {piece} {numero} of {total}, due on {echeance}, is not fully paid: {deduction}, {montant} remains outstanding ({jours} days overdue).\nPlease settle this balance as soon as possible or let us know the expected date.\n\nBest regards,\n{societe}',
+    relance3: 'Hello,\n\nDespite our previous reminders, {piece} {numero} of {total}, due on {echeance}, is still not fully paid after {jours} days: {deduction}, {montant} remains outstanding.\nWithout payment of this balance within 8 days, we will have to start a recovery procedure.\n\nBest regards,\n{societe}'
+  };
+  // Ce qui est déjà déduit d'une facture : les règlements reçus, les avoirs. '' quand rien ne l'est.
+  function deductionDite(b, doc, cur, en) {
+    const m = n => money(n, cur, undefined, en ? 'en' : 'fr');
+    const nb = (doc.payments || []).filter(p => Number(p.amount) > 0 && !(doc.payments || []).some(r => estRejet(r) && r.rejetDe === p.id)).length;
+    const paye = b.paid > 0.0005, avoir = b.credited > 0.0005;
+    if (!paye && !avoir) return '';
+    if (en) return `after ${[paye ? `your payment${nb > 1 ? 's' : ''} of ${m(b.paid)}` : '', avoir ? `our credit note${b.credits.length > 1 ? 's' : ''} of ${m(b.credited)}` : ''].filter(Boolean).join(' and ')}`;
+    const l = [paye ? `${nb > 1 ? 'vos règlements' : 'votre règlement'} de ${m(b.paid)}` : '', avoir ? `${b.credits.length > 1 ? 'nos avoirs' : 'notre avoir'} de ${m(b.credited)}` : ''].filter(Boolean);
+    return `une fois déduit${l.length > 1 || (paye ? nb > 1 : b.credits.length > 1) ? 's' : ''} ${l.join(' et ')}`;
+  }
   function modelesParDefaut(company, en) {
     const base = en ? DEFAULT_EMAIL_TEMPLATES_EN : DEFAULT_EMAIL_TEMPLATES;
     return estLiberal(company) ? { ...base, ...(en ? MODELES_HONORAIRES_EN : MODELES_HONORAIRES) } : base;
@@ -6357,17 +6407,30 @@
   function emailFor(kind, doc, client, company, extra, data) {
     const en = (doc.lang || (client && client.lang) || company.defaultLang) === 'en';
     const relance = /^relance\d$/.test(kind) && doc.type === 'facture' && data;
-    const tpl = relance && !(doc.reminders || []).length ? sansRappelsInventes(modeleMail(company, kind, en), modelesParDefaut(company || {}, en)[kind]) : modeleMail(company, kind, en);
     const t = computeTotals(doc, company);
     const cur = doc.currency || company.currency || 'DT';
-    const du = relance ? invoiceBalance(doc, data, company).remaining : (doc.type === 'devis' ? t.totalTTC : t.netToPay);
+    const solde = relance ? invoiceBalance(doc, data, company) : null, deduction = solde ? deductionDite(solde, doc, cur, en) : '';
+    // Payée en partie : le modèle d'origine laisse la place à celui du solde ; un modèle que la personne a réécrit reste le sien,
+    // et une phrase après la salutation dit ce qui est déduit (comme un chèque revenu impayé, `avecImpaye`).
+    let origine = modelesParDefaut(company || {}, en)[kind], modeleRelance = modeleMail(company, kind, en);
+    const sien = !origine || modeleRelance.body !== origine.body;
+    if (deduction && !sien) { origine = { subject: origine.subject, body: (en ? MODELES_SOLDE_EN : MODELES_SOLDE)[kind] || origine.body }; modeleRelance = { subject: modeleRelance.subject, body: origine.body }; }
+    const tpl = relance && !(doc.reminders || []).length ? sansRappelsInventes(modeleRelance, origine) : modeleRelance;
+    const du = solde ? solde.remaining : (doc.type === 'devis' ? t.totalTTC : t.netToPay);
+    const honoraires = modelesParDefaut(company || {}, en).facture !== (en ? DEFAULT_EMAIL_TEMPLATES_EN : DEFAULT_EMAIL_TEMPLATES).facture;
     const vars = {
       numero: doc.number || 'brouillon', objet: doc.subject || '', client: (client || {}).name || '', societe: company.name,
       montant: money(du, cur, undefined, en ? 'en' : 'fr'), echeance: fmtDate(doc.dueDate), reference: doc.creditOfNumber || doc.reference || '',
+      total: money(t.netToPay, cur, undefined, en ? 'en' : 'fr'), deduction, piece: en ? (honoraires ? 'fee note' : 'invoice') : (honoraires ? 'note d\'honoraires' : 'facture'),
       ...(extra || {})
     };
     const modele = sansObjetVide(vars);
-    const corps = fillTemplate(modele(tpl.body), vars);
+    let corps = fillTemplate(modele(tpl.body), vars);
+    if (deduction && sien) {
+      const phrase = fillTemplate(en ? '{deduction}, {montant} remains due on {piece} {numero} of {total}.' : '{deduction}, il reste {montant} à régler sur la {piece} {numero} de {total}.', vars).replace(/^\p{L}/u, x => x.toUpperCase());
+      const i = corps.indexOf('\n\n');
+      corps = i < 0 ? `${phrase}\n\n${corps}` : `${corps.slice(0, i)}\n\n${phrase}${corps.slice(i)}`;
+    }
     return { to: (client || {}).email || '', subject: fillTemplate(modele(tpl.subject), vars), body: relance ? avecImpaye(corps, doc, cur, en) : corps };
   }
   // (1.359.1) La relance d'une facture TRÈS en retard part au ton de la dernière relance, même la première fois : le ton
