@@ -618,7 +618,7 @@ window.SkanCaisse = function (o) {
     const nom = id => ((data.accounts || []).find(a => a.id === id) || {}).name || '';
     // Déjà noté dans la Trésorerie (la recette portée à la banque hier soir, tapée ce matin) : ce mouvement-là, pas un second.
     const deja = f.deja.map(d => [`deja:${d.cle}`, `déjà notés le ${C.fmtDate(d.date)} : ${d.nature === 'virement' ? `${f.entree ? 'virement depuis' : 'versement à'} « ${nom(d.autre)} »` : d.nature === 'apport' ? 'apport du gérant' : 'retrait du gérant'}`]);
-    // (1.390.394, essai S40) 1 210 tapés pour 1 120 : la réponse qui manquait. Le Z a trouvé l'inverse : elle vient en premier.
+    // (1.390.396, essai S40) 1 210 tapés pour 1 120 : la réponse qui manquait. Le Z a trouvé l'inverse : elle vient en premier.
     const malTape = f.malTape ? [['mal-tape', `mal tapés à l\'ouverture : le tiroir ${Number(f.garde) ? `contenait ${argentCaisse(f.garde)}` : 'était vide'}`]] : [], origines = originesDuFond(f.entree, f.compte);
     const rapproche = f.ecartZ ? C.fondSansDouteMalTape({ fondEcart: f.entree ? f.montant : -Number(f.montant), ecart: f.ecartZ }) : null;
     modal(`<h2>${f.entree ? 'D\'où viennent' : 'Où sont allés'} ces ${h(argentCaisse(f.montant))} ?</h2>
@@ -711,7 +711,7 @@ window.SkanCaisse = function (o) {
     if (!/^[0-9]{4}$/.test(code.value)) { refus(code, 'Le code de responsable a 4 chiffres.'); return false; }
     return { utilisateur: qui.value, code: code.value };
   }
-  // (1.390.394, essai S40) Le fond tapé de travers à l'ouverture, corrigé la caisse ouverte. Le serveur dit s'il y faut un code : s'éloigner
+  // (1.390.396, essai S40) Le fond tapé de travers à l'ouverture, corrigé la caisse ouverte. Le serveur dit s'il y faut un code : s'éloigner
   // de ce que SkanFact gardait ferait passer un manque du jour pour un manque d'hier.
   function corrigerLeFond() {
     const ss = caisseEtat.session;
@@ -988,7 +988,7 @@ window.SkanCaisse = function (o) {
     const x = Boolean(z.enCours);
     const tiroir = C.gestesDuTiroir(z);
     const petit = t => `<span class="small muted">${t}</span>`;
-    // (1.390.394, essai S40) Un fond mal tapé se reconnaît, ou il a déjà été dit : personne n'est accusé d'un manque qui n'en est pas un.
+    // (1.390.396, essai S40) Un fond mal tapé se reconnaît, ou il a déjà été dit : personne n'est accusé d'un manque qui n'en est pas un.
     const fondDit = x ? '' : C.phraseDuFond(z, company()), aDire = !!fondDit && !z.fondMalTape && !!z.session && fermerDIci();
     const alarme = ecart && !ecartDArrondi(ecart) && !fondDit;
     const suiteDuFond = !fondDit || z.fondMalTape || fermerDIci() ? '' : ` Dis-le à ${h(company().managerName || 'la direction')} : « le fond était mal tapé » remet les comptes justes.`;

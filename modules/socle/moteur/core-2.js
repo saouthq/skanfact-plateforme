@@ -7835,7 +7835,7 @@
   // Le bilan de la journée, sur la même bande de papier : ce que le tiroir doit contenir.
   // (plateforme, brique 126) Le Z imprimé : la même bande que le ticket et le bilan (80 ou 58 mm). Ses chiffres sont
   // ceux que le serveur a figés à la fermeture, en texte : rien ne se recompte ici.
-  // (1.390.394, essai S40) Le Z reconnaît un fond mal tapé : ce qui manque au tiroir est ce que son ouverture avait trouvé de plus (ou
+  // (1.390.396, essai S40) Le Z reconnaît un fond mal tapé : ce qui manque au tiroir est ce que son ouverture avait trouvé de plus (ou
   // l'inverse), à quelques pièces près. `reste` : le vrai écart. Une vendeuse était accusée de 90 DT que personne n'avait pris.
   function fondSansDouteMalTape(z) {
     const v = Number((z || {}).fondEcart) || 0, e = Number((z || {}).ecart) || 0, reste = round3(v + e);

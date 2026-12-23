@@ -180,7 +180,7 @@
   // (1.390.386, S2) D'où vient l'argent d'une ouverture : le serveur complète son mouvement (ou l'efface, s'il était déjà noté) ;
   // la page tient ce qu'il a écrit.
   w.skanfact.direLeFond = async (/** @type {string} */ session, /** @type {string} */ origine) => tenirLesMouvements((await appel('PUT', `/caisse/fond/${encodeURIComponent(session)}`, { origine })).mouvements);
-  // (1.390.394) Un fond mal tapé, corrigé la caisse ouverte : le mouvement de l'ouverture suit, chez qui lit la Trésorerie.
+  // (1.390.396) Un fond mal tapé, corrigé la caisse ouverte : le mouvement de l'ouverture suit, chez qui lit la Trésorerie.
   w.skanfact.corrigerLeFond = async (/** @type {string} */ fond, /** @type {{ utilisateur: string, code: string } | undefined} */ responsable) => {
     const r = await appel('POST', '/caisse/corriger-fond', { fond, ...(responsable ? { responsable } : {}) });
     if (r.mouvement) tenirLesMouvements([r.mouvement]);

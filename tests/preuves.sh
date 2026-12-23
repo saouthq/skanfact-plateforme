@@ -24621,7 +24621,7 @@ prouver 'caisse 1.294 b : le Z crie au manque pour 9 millimes' modules/caisse/ec
   'const ecartDArrondi = e => Math.abs(Number(e) || 0) > 0.0005 && Math.abs(Number(e)) < 0.0095;' 'const ecartDArrondi = () => false;' \
   'compter le tiroir au clavier tout de suite ; 9 millimes d'"'"'écart ne sont pas un manque ; les tickets dans la DA'
 prouver 'caisse 1.294 c : un vrai manque n'"'"'est plus en alerte dans la liste des Z' modules/caisse/ecrans/entreprise/caisse.js \
-  "Number(z.ecart) && !ecartDArrondi(z.ecart) ? ' warn-text' : ''" "''" \
+  "Number(z.ecart) && !ecartDArrondi(z.ecart) && !C.phraseDuFond(z, company()) ? ' warn-text' : ''" "''" \
   'compter le tiroir au clavier tout de suite ; 9 millimes d'"'"'écart ne sont pas un manque ; les tickets dans la DA'
 prouver 'caisse 1.294 d : les tickets du jour gardent les tuiles d'"'"'avant' modules/caisse/ecrans/entreprise/caisse.js \
   ': `<div class="cf-carte mg-resume" id="cs-resume">' ': `<div class="stats" id="cs-resume">' \
@@ -38336,7 +38336,7 @@ prouver $'V25J : le versement tapé s\'ajoute à la sortie de l\'ouverture' modu
   $'const fond = mv ? null : C.fondDejaSorti(data, v);' $'const fond = null;' \
   $'le versement tapé le lendemain ne sort pas deux fois'
 prouver $'V25K : la Trésorerie garde l\'ancien solde après la réponse' modules/caisse/pont/entreprise.js \
-  $'for (const m of r.mouvements) {' $'for (const m of r.mouvements.slice(9)) {' \
+  $'    for (const m of mouvements) {' $'    for (const m of mouvements.slice(9)) {' \
   $'le versement tapé le lendemain ne sort pas deux fois'
 
 # 1.390.386 — le comptoir de deux caisses (S6 à S10, S21 à S30, S35, S37 ; docs/caisse.md) et le catalogue qui le nourrit
@@ -38479,7 +38479,7 @@ prouver $'V25AB : un ticket vidé ligne par ligne laisse son accord au client su
   $'if (!s.panier.length && accordRemise) { accordRemise = null; s.remise = \'\'; }' $'' \
   $'Sami remise 10 % avec le code de Nadia'
 prouver $'V25AC : le dernier Z d\'un collègue part entier à tout caissier' serveur/caisse/routes.ts \
-  $'...(responsable || dernier.a_moi ? dernier.z : { compte: dernier.z.compte ?? null })' $'...dernier.z' \
+  $'...(responsable || dernier.a_moi ? {' $'...(dernier ? {' \
   $'deux caisses ouvertes en même temps : chacune sa série'
 prouver $'V25AD : une ligne au prix gardé perd son prix par quantité' modules/socle/moteur/core-2.js \
   $'      if (!fige) delete l.gele;' $'      if (fige) return;\n      delete l.gele;' \
@@ -39049,6 +39049,33 @@ prouver $'V41C : toucher une tuile change ses lignes' web/public/plateforme/cais
   $'.ct-tuiles .cs-art:active { transform: scale(.98); }' $'.ct-tuiles .cs-art.dans .cs-art-nom { padding-inline-end: 34px; }' "$V41P1"
 prouver $'V41D : sans caissier, le propriétaire n\'a aucun chemin vers l\'équipe' modules/caisse/ecrans/entreprise/caisse.js \
   $': fermerDIci() ? \'<button class="btn btn-primary" id="cs-vers-equipe">' $': false ? \'<button class="btn btn-primary" id="cs-vers-equipe">' "$V41P1"
+
+# 1.390.396 — un fond mal tapé se corrige (essai S40 ; docs/caisse.md).
+V41P2='la caisse ouverte : Ines corrige sa faute de frappe, sans code'
+V41P3='pris à l'\''autre caisse, ou dans un mois clôturé'
+V41P4='le Z d'\''Ines dit qu'\''il ne manque sans doute rien'
+prouver $'V41E : la base laisse changer un fond sans trace' base/migrations/0294_fond_mal_tape.sql \
+  $'if new.fond is distinct from old.fond and not exists (' $'if false and not exists (' "$V41P2"
+prouver $'V41F : s\'éloigner de ce que SkanFact gardait ne demande personne' serveur/caisse/fond.ts \
+  $'if (absolu(apres - garde) > absolu(avant - garde) && ' $'if (false && ' $'s\'éloigner de ce que SkanFact gardait demande un responsable'
+prouver $'V41G : « mal tapé » s\'accepte quand l\'argent était bien là' serveur/caisse/fond.ts \
+  $'=> v !== 0n && ecart !== 0n && v > 0n !== ecart > 0n && absolu(v + ecart) < absolu(ecart);' $'=> v !== 0n;' $'l\'argent était bien là : le Z tombe juste'
+prouver $'V41H : un fond tapé trop bas, dit mal tapé, sort au mauvais compte' serveur/caisse/fond.ts \
+  $'compte: v > 0n ? \'658\' : \'758\', label: rendre(t(\'caisse.fond.mal_tape\')' $'compte: \'658\', label: rendre(t(\'caisse.fond.mal_tape\')' $'tapé trop bas : le gain s\'annule de même'
+prouver $'V41I : le fond se corrige, la Trésorerie garde le mouvement d\'avant' serveur/caisse/fond.ts \
+  $'neuf = v + apres - avant, entree' $'neuf = v, entree' "$V41P2"
+prouver $'V41J : le Z ne dit pas que son fond a été corrigé' serveur/caisse/routes.ts \
+  $'...(corrections.length ? { fondCorrige: ' $'...(corrections.length > 99 ? { fondCorrige: ' "$V41P2"
+prouver $'V41K : la correction défait l\'argent passé d\'une caisse à l\'autre' serveur/caisse/fond.ts \
+  $'const caisse = m && tiroir ? await autreCaisse(tx, ent, m.contenu, tiroir) : null;' $'const caisse = null as string | null;' "$V41P3"
+prouver $'V41L : « mal tapé » change un mois clôturé' serveur/caisse/fond.ts \
+  $'  await refuserLeClos(tx, ent, [texte(m.contenu.date)]);\n' $'' "$V41P3"
+prouver $'V41M : le Z accuse d\'un manque que l\'ouverture explique' modules/socle/moteur/core-2.js \
+  $'&& Math.abs(reste) < Math.min(1, Math.abs(v) / 2) ? {' $'&& Math.abs(reste) < 0 ? {' "$V41P4"
+prouver $'V41N : le comptoir ne demande pas le code qu\'il faut' modules/caisse/ecrans/entreprise/caisse.js \
+  $'await dessinerResponsable($(\'#rd-responsable\', root), \'Cette correction\');' $'await null;' "$V41P4"
+prouver $'V41O : corrigé, le fond d\'avant reste dans la Trésorerie de la page' modules/caisse/pont/entreprise.js \
+  $'    if (r.mouvement) tenirLesMouvements([r.mouvement]);\n' $'' "$V41P4"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

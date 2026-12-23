@@ -55,7 +55,7 @@ export const GESTES_CAISSE: Geste[] = [
   // Le fond d'une ouverture (1.390.386) : dire d'où vient l'argent que qui ouvrait ne savait pas nommer.
   { code: 'caisse.fond.preciser', module: 'caisse', horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui' } },
-  // Un fond de caisse mal tapé (1.390.394) : le corriger tant que la caisse est ouverte, sur le poste qui la tient.
+  // Un fond de caisse mal tapé (1.390.396) : le corriger tant que la caisse est ouverte, sur le poste qui la tient.
   { code: 'caisse.fond.corriger', module: 'caisse', horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui' } },
   // Voir la caisse, sa session et ses Z (03 § 2.1 : la comptabilité interne et la lecture voient).

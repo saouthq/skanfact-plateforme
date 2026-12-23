@@ -36,8 +36,8 @@ import { motif, rendre, t } from '../../textes/index.ts';
 import './textes.ts';
 
 const montant = z.string().trim().min(1).max(30);
-// (1.390.394) Un Z ne se réécrit pas : que son fond était mal tapé, dit après lui, se lit à côté (qui, et quel jour).
-const MAL_TAPE = `(select d.contenu->'malTape' from socle.dossier_v10 d where d.entreprise = s.entreprise and d.collection = 'movements' and d.cle = 'fond-' || s.id)`;
+// (1.390.396) Un Z ne se réécrit pas : que son fond était mal tapé, dit après lui, se lit à côté (qui, et quel jour).
+const MAL_TAPE = `select d.contenu->'malTape' from socle.dossier_v10 d where d.entreprise = s.entreprise and d.collection = 'movements' and d.cle = 'fond-' || s.id`;
 
 // La devise de l'entreprise et ses décimales : la caisse compte dans la devise de l'entreprise.
 async function deviseDe(tx: Transaction, entreprise: string) {
@@ -115,7 +115,7 @@ async function chiffresDeLaSession(tx: Transaction, ent: string, session: string
   // (1.390.369) Les gestes du tiroir, un par un : la somme des mouvements ne disait ni quoi, ni qui, ni les ouvertures sans vente.
   const gestes = (await gestesDuTiroir(tx, session)).map((g) => ({ nature: g.nature, ...(g.montant === null ? {} : { montant: texte(BigInt(g.montant)) }),
     motif: g.motif, ...(g.mode ? { mode: g.mode } : {}), qui: g.qui, ...(g.approuve ? { approuvePar: g.approuve } : {}), le: g.le }));
-  // (1.390.394) Le fond : ce que l'ouverture avait trouvé de plus ou de moins (le Z y reconnaît un fond mal tapé), et ses corrections.
+  // (1.390.396) Le fond : ce que l'ouverture avait trouvé de plus ou de moins (le Z y reconnaît un fond mal tapé), et ses corrections.
   const { ecart, corrections } = await fondDeLaSession(tx, ent, session, await compteDuTiroir(tx, ent, compte), decimales);
   const ouverture: { fondEcart?: string; fondCorrige?: Record<string, unknown>[] } = { ...(ecart ? { fondEcart: texte(ecart) } : {}),
     ...(corrections.length ? { fondCorrige: corrections.map((c) => ({ avant: texte(BigInt(c.avant)), apres: texte(BigInt(c.apres)), qui: c.qui, ...(c.approuve ? { approuvePar: c.approuve } : {}), le: c.le })) } : {}) };
@@ -176,7 +176,7 @@ export function routesCaisse(): Route<never>[] {
       const { devise, decimales } = await deviseDe(tx, ent);
       const s = await sessionOuverte(tx, ent, qui.appareil);
       const caisses = await lesCaisses(tx, ent, qui.appareil, decimales);
-      const dernier = (await tx.query(`select z, fermee_le, ouverte_par = socle.moi() a_moi, ${MAL_TAPE} "malTape" from caisse.session s where entreprise = $1 and fermee_le is not null order by fermee_le desc limit 1`, [ent])).rows[0] as
+      const dernier = (await tx.query(`select z, fermee_le, ouverte_par = socle.moi() a_moi, (${MAL_TAPE}) "malTape" from caisse.session s where entreprise = $1 and fermee_le is not null order by fermee_le desc limit 1`, [ent])).rows[0] as
         { z: { compte?: string }; fermee_le: Date; a_moi: boolean; malTape: unknown } | undefined;
       // Les alertes de caisse (brique 120) : pour le propriétaire et l'administrateur, les plus récentes d'abord.
       const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
@@ -375,7 +375,7 @@ export function routesCaisse(): Route<never>[] {
       // L'instant de fermeture du dernier Z lu ; illisible, on repart du début.
       const avant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(query.avant ?? '') ? query.avant : null;
       const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
-      const lignes = (await tx.query(`select s.id, s.z, s.fermee_le, ${MAL_TAPE} "malTape", u.nom ferme_par from caisse.session s join socle.utilisateur u on u.id = s.fermee_par
+      const lignes = (await tx.query(`select s.id, s.z, s.fermee_le, (${MAL_TAPE}) "malTape", u.nom ferme_par from caisse.session s join socle.utilisateur u on u.id = s.fermee_par
          where s.entreprise = $1 and s.fermee_le is not null and ($2::timestamptz is null or s.fermee_le < $2)
            and ($3 or s.ouverte_par = socle.moi())
          order by s.fermee_le desc limit ${PAGE_Z + 1}`, [ent, avant, responsable])).rows as { id: string; z: Record<string, unknown>; fermee_le: Date; malTape: unknown; ferme_par: string }[];

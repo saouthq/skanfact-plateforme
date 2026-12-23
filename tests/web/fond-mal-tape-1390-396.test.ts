@@ -1,4 +1,4 @@
-// Un fond de caisse mal tapé, à l'écran (1.390.394, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige »). Le dernier Z comptait
+// Un fond de caisse mal tapé, à l'écran (1.390.396, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige »). Le dernier Z comptait
 // 1 120 ; Ines tape 1 210. Son Z ne l'accuse pas de 90 dinars que personne n'a pris, et Salma l'annule d'une réponse. Le lendemain, la même
 // faute se corrige la caisse ouverte ; corriger vers un tiroir plus maigre que ce que SkanFact gardait demande le code de Salma.
 
@@ -93,7 +93,7 @@ describe('un fond mal tapé, à l\'écran', () => {
     await expect.poll(() => c.p.locator('#cs-nouvelle').count(), { timeout: 10_000 }).toBe(1);
     await c.p.locator('#cs-nouvelle').click();
     await c.p.locator('#cs-menu-bouton').click(); await c.p.locator('#cs-fermer').click();
-    await c.p.locator('#cs-compte').fill('1150'); await c.p.locator('#cs-z').click();
+    await c.p.locator('#cs-tape summary').click(); await c.p.locator('#cs-compte').fill('1150'); await c.p.locator('#cs-z').click();
     await expect.poll(() => c.texte('#cs-z-ecart'), { timeout: 10_000 })
       .toBe('Il ne manque sans doute rien : à l\'ouverture, le fond tapé dépassait de 90,000 DT ce que SkanFact gardait. Dis-le à Salma : « le fond était mal tapé » remet les comptes justes. Le Z est figé : il garde ces chiffres.');
     expect(await c.p.locator('#cs-z-table .warn-text').count()).toBe(0);
@@ -115,7 +115,7 @@ describe('un fond mal tapé, à l\'écran', () => {
     await b.p.locator('#cs-tabs [data-tab=tickets]').click();
     await b.p.locator('#cs-z-liste [data-z]').first().click();
     await expect.poll(() => b.texte('#cs-z-ecart'), { timeout: 10_000 }).toBe(`Le fond était mal tapé à l'ouverture (dit par Salma le ${enClair}) : le tiroir tombait juste. Le Z est figé : il garde ces chiffres.`);
-    expect(await b.texte('#cs-z-table')).toContain('Écart -90,000 DT');
+    expect(await b.texte('#cs-z-table')).toContain('Écart − 90,000 DT');
     await b.photo('3-z-relu');
     await b.p.locator('#cs-z-ok').click();
     // La Trésorerie dit le tiroir compté, et la perte n'existe plus.
@@ -150,11 +150,21 @@ describe('un fond mal tapé, à l\'écran', () => {
     await c.p.evaluate(() => document.body.classList.remove('dark'));
     await c.p.setViewportSize({ width: 1440, height: 900 });
     await c.p.locator('#cs-menu-bouton').click(); await c.p.locator('#cs-fermer').click();
-    await c.p.locator('#cs-compte').fill('1100'); await c.p.locator('#cs-z').click();
+    await c.p.locator('#cs-tape summary').click(); await c.p.locator('#cs-compte').fill('1100'); await c.p.locator('#cs-z').click();
     await expect.poll(() => c.texte('#cs-z-ecart'), { timeout: 10_000 }).toBe('Le tiroir tombe juste. Le Z est figé : il garde ces chiffres.');
     expect(await c.texte('#cs-z-table')).toMatch(/Fond de caisse 1 100,000 DT corrigé le \d\d\/\d\d,? \d\d:\d\d par Ines ; avant 1 510,000 DT corrigé le \d\d\/\d\d,? \d\d:\d\d par Ines, avec l'accord de Salma ; avant 1 150,000 DT/);
     await c.photo('6-z-corrige');
-    await c.cx.close(); await b.cx.close();
+    await c.cx.close();
+
+    // Salma tient la caisse à son tour : sa Trésorerie suit la correction sans relire la page.
+    await b.p.reload();
+    await expect.poll(() => b.p.locator('#cs-fond').count(), { timeout: 20_000 }).toBe(1);
+    const aSalma = () => b.p.evaluate(async () => { const w = window as unknown as { skanfact: { ouvrirCaisse(f: string, c?: string, o?: string): Promise<{ id: string }>; corrigerLeFond(f: string): Promise<unknown> }; __data: { movements: { id: string; amount: number }[] } };
+      const { id } = await w.skanfact.ouvrirCaisse('1200', undefined, 'a_preciser'), lire = () => w.__data.movements.filter((m) => m.id === `fond-${id}`).map((m) => m.amount), avant = lire();
+      await w.skanfact.corrigerLeFond('1130'); const pendant = lire();
+      await w.skanfact.corrigerLeFond('1100'); return [avant, pendant, lire()]; });
+    expect(await aSalma()).toEqual([[100], [30], []]);
+    await b.cx.close();
     expect(erreurs).toEqual([]);
   }, 180_000);
 });

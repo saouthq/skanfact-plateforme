@@ -130,7 +130,7 @@ async function memesSommes(tx: Transaction, ent: string, fond: Json, decimales: 
   return lignes.filter((l) => enEntier(l.contenu.amount, decimales) === montant);
 }
 
-// ── Un fond mal tapé (1.390.394, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige ») ──
+// ── Un fond mal tapé (1.390.396, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige ») ──
 // 1 210 tapés pour 1 120 : le Z du soir annonçait 90 dinars manquants, sortis au 658, et l'ouverture en gardait 90 de trop, sans
 // contrepartie. Rien ne manquait. Ce qu'une ouverture a fait au tiroir : en plus, positif ; en moins, négatif.
 const valeurDuFond = (m: Json, tiroir: string, decimales: number) => (m.kind === 'virement' ? m.versAccountId === tiroir : ['apport', 'pret', 'autre-entree'].includes(texte(m.kind))) ? enEntier(m.amount, decimales) : -enEntier(m.amount, decimales);
@@ -255,7 +255,7 @@ export async function fondsAPreciser(tx: Transaction, ent: string, decimales: nu
   for (const f of l) {
     if (!aDire(f.contenu)) continue;
     const v = valeurDuFond(f.contenu, texte(f.contenu.accountId), decimales), auZ = f.ecart === null ? null : BigInt(f.ecart);
-    // (1.390.394) « Le fond était mal tapé » : tant que la caisse est ouverte, ou quand son Z a trouvé l'inverse. `ecartZ` : à montrer avec.
+    // (1.390.396) « Le fond était mal tapé » : tant que la caisse est ouverte, ou quand son Z a trouvé l'inverse. `ecartZ` : à montrer avec.
     const malTape = auZ === null ? BigInt(f.fond) - v >= 0n : malTapeApresZ(v, auZ);
     fonds.push({ session: f.session, caisse: f.caisse, qui: f.qui, le: f.le, ...(malTape ? { malTape, fond: versTexte(BigInt(f.fond), decimales), garde: versTexte(BigInt(f.fond) - v, decimales) } : {}), ...(malTape && auZ !== null ? { ecartZ: versTexte(auZ, decimales) } : {}), entree: f.contenu.kind === 'autre-entree', montant: versTexte(enEntier(f.contenu.amount, decimales), decimales), compte: texte(f.contenu.accountId), date: texte(f.contenu.date),
       deja: (await dejaNotes(tx, ent, f.contenu, decimales)).map((d) => ({ cle: d.cle, date: texte(d.contenu.date), nature: texte(d.contenu.kind), libelle: texte(d.contenu.label), autre: texte(d.contenu.accountId) === texte(f.contenu.accountId) ? texte(d.contenu.versAccountId) : texte(d.contenu.accountId) })) });
@@ -314,9 +314,7 @@ export function routeFond({ deviseDe }: Outils): Route<never> {
       }
       // Ce qui est clôturé a été transmis au comptable et ne bouge plus (la règle de la Trésorerie). Marquer un mouvement déjà noté ne
       // change ni sa somme ni son compte : il passe.
-      const jusqua = texte((await tx.query(`select contenu from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'closedUntil'`, [ent])).rows[0]?.contenu);
-      const clos = [fond, ...lues.values(), ...(note ? [note] : [])].filter((l) => changements.some((c) => c.cle === l.cle) && !(l === note && issue.virement)).map((l) => texte(l.contenu.date)).filter((j) => jusqua && j <= jusqua).sort()[0];
-      if (clos) throw new Refus('caisse.fond_cloture', { valeurs: { jour: enClair(clos), jusqua: enClair(jusqua) } });
+      await refuserLeClos(tx, ent, [fond, ...lues.values(), ...(note ? [note] : [])].filter((l) => changements.some((c) => c.cle === l.cle) && !(l === note && issue.virement)).map((l) => texte(l.contenu.date)));
       const ecrits = await appliquer(tx, ent, qui.utilisateur, changements, { serveur: true });
       await tracer(tx, ent, 'caisse.fond.preciser', { type: 'session_caisse', id: params.session ?? '' }, { nature: texte(fond.contenu.kind) }, { origine: corps.origine });
       return { corps: { mouvements: changements.map((c, i) => ({ cle: c.cle, rang: c.rang, revision: ecrits[i]?.revision ?? null, contenu: c.contenu })) } };

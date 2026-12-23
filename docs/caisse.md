@@ -745,6 +745,26 @@ COLLAB-1, « rien n'est écrit à sa place ») : l'ouverture l'écrit pour tous 
 Tests : `tests/v10/caisse-fond-ouverture-1390-386.test.ts`, `tests/v10/deux-caisses-un-chiffre-1390-391.test.ts`,
 `tests/web/caisse-fond-1390-386.test.ts`, `tests/web/caisse-deux-tiroirs-1390-391.test.ts` ; preuves V25A à V25K, V33E à V33M.
 
+## Un fond mal tapé se corrige (1.390.396, 23/12/2026 ; essai S40)
+
+Le dernier Z comptait 1 120 dinars ; la vendeuse ouvrait en tapant 1 210. Le soir, le Z disait « il manque de l'argent » : 90,005 sortis
+au 658, dont cinq millimes de vrais, et 90 de trop en attente au 471. Aucune réponse ne disait « c'était une faute de frappe ».
+
+- **La caisse ouverte, le fond se corrige** (menu « ⋯ », « Corriger le fond de caisse… », `POST /caisse/corriger-fond`), sur le poste qui la
+  tient. Le mouvement de l'ouverture suit, d'autant, et disparaît s'il n'a plus de raison d'être. L'ancien montant, le nouveau, qui et
+  quand se gardent (`caisse.fond_corrige`, `0294`) et se lisent sur le Z ; la base refuse un fond changé sans cette trace.
+- **S'éloigner de ce que SkanFact gardait demande le code d'un responsable présent** ; s'en rapprocher, non. Sans cela, un manque de la
+  journée se ferait passer pour un manque de la veille.
+- **Après le Z, il ne se réécrit pas.** Le propriétaire ou un administrateur répond « mal tapés à l'ouverture » à « D'où viennent ces
+  90 DT ? » : le mouvement de l'ouverture prend la contrepartie de l'écart (658 ou 758), dans l'autre sens, et les deux s'annulent. Ni
+  perte, ni attente ; il ne reste que le vrai écart. Le Z garde ses chiffres, et dit à côté qui l'a dit, et quel jour. La réponse ne se
+  propose que si l'écart du Z va dans l'autre sens et s'en trouve réduit : sinon, l'argent était bien là.
+- **Le Z rapproche de lui-même**, à un dinar près : « Il ne manque sans doute rien : à l'ouverture, le fond tapé dépassait de 90,000 DT ce
+  que SkanFact gardait. » Personne n'est accusé, et le propriétaire a le bouton sous la phrase.
+- Refusés, avec ce qui débloque : l'argent noté comme passé par une autre caisse (son tiroir en dépend), une période clôturée.
+
+Tests : `tests/v10/fond-mal-tape-1390-396.test.ts`, `tests/web/fond-mal-tape-1390-396.test.ts` ; preuves V41E à V41O.
+
 ## Le comptoir, après une journée de deux caisses (1.390.386, 23/12/2026)
 
 Une boutique d'essai tenue par quatre personnes, sur deux niveaux. Ce que chacune ne trouvait pas, ou lisait mal :
@@ -771,6 +791,8 @@ Une boutique d'essai tenue par quatre personnes, sur deux niveaux. Ce que chacun
 - **Le ticket nomme ses gens** : « Servi par », avec la caisse quand il y en a plusieurs, « Remise accordée par », « Crédit accordé
   par ». Le serveur l'écrit dans le ticket : réimprimé un mois après, il le dit encore.
 - **Changer de caissier** prévient qui n'a pas posé son code (il ne reprendrait pas la main), et le pose d'ici.
+  (1.390.396, revue UE23) Personne d'autre n'a de code : le propriétaire et l'administrateur lisent qu'il leur faut un caissier dans l'équipe, et
+  « Ouvrir l'équipe » y mène. Une caissière lit toujours comment chacun pose le sien, et comment reprendre la main avec son mot de passe.
 - **Sans réseau**, le bouton « Bon d'achat » s'éteint et la demande d'un code dit ce qui attend. Au paiement, un chiffre tapé va
   toujours au montant reçu : après un bouton touché, il se perdait et la vente passait sans dire la monnaie à rendre.
 - **Un code scanné au paiement ne vend rien** (1.390.391) : un article revient au ticket et s'y ajoute, un bon d'achat se prend, le reste se
@@ -791,8 +813,6 @@ Une boutique d'essai tenue par quatre personnes, sur deux niveaux. Ce que chacun
   ferme (un article scanné n'est jamais dessous). Pas sur la carte d'ouverture, ni sous 1 100 points : « Guide-moi » reste là.
 - **« Annuler » d'un retour** ne demande plus s'il faut perdre une saisie que personne n'a faite.
 - **« Sans réseau » s'en va seul** quand le serveur répond de nouveau (vingt secondes au plus), même si le navigateur n'a rien signalé.
-  (1.390.396, revue UE23) Personne d'autre n'a de code : le propriétaire et l'administrateur lisent qu'il leur faut un caissier dans l'équipe, et
-  « Ouvrir l'équipe » y mène. Une caissière lit toujours comment chacun pose le sien, et comment reprendre la main avec son mot de passe.
 - **Le compte d'un client** se dit sans « il » : « Déjà 3,852 DT sur son compte », « Reste à payer : 2,704 DT ».
 - **Dans la Trésorerie**, un bon d'achat dépensé se lit « Bon d'achat AVO-… dépensé » et « Bon d'achat reçu pour TIC-… » : c'était
   « Remboursement TIC-… », une fois par morceau. Les deux lignes s'annulent, le tiroir ne bouge pas.
