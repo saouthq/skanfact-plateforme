@@ -46,7 +46,8 @@ describe('le pied et le haut d\'une pièce, sur un iPhone', () => {
     expect(net(await p.locator(pied).innerText())).toBe('Reste à payer sur 119,000 69,000 DT');
     await t.aller(p, '#/achat/p1/modifier', /./);
     const qte = p.locator('#b-lines tr:first-child [data-k=qty]');
-    await qte.scrollIntoViewIfNeeded();
+    // Les lignes peuvent se redessiner une fois à l'arrivée (les règles du jour se lisent) : on vise la case posée.
+    await expect.poll(() => qte.scrollIntoViewIfNeeded({ timeout: 2_000 }).then(() => true, () => false), { timeout: 10_000 }).toBe(true);
     await taper(qte, '20');
     await qte.evaluate((e) => (e as HTMLInputElement).blur());
     await expect.poll(async () => net(await p.locator(pied).textContent() ?? ''), { timeout: 5_000 }).toBe('Reste à payer sur 238,000188,000 DT');
