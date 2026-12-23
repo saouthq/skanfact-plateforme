@@ -31,7 +31,8 @@ describe('(1.390.210) les restes des issues 17 à 28', () => {
   it('le contrôle du prorata garde sa réserve sur la méthode', () => {
     const c = lire('modules/personnel/ecrans/cabinet/paie.js');
     const l = c.slice(c.indexOf("ok('Entrées et sorties au prorata'"), c.indexOf("ok('Entrées et sorties au prorata'") + 400);
-    expect(l).toContain('la méthode (jours ouvrables, calendaires ou trentièmes) : À VÉRIFIER avec le dossier');
+    // (1.390.385, N7) Une réserve à part, sans coche : elle ne se compte plus « juste ».
+    expect(l).toContain("pasFait('La méthode du prorata', 'jours ouvrables, calendaires ou trentièmes : À VÉRIFIER avec le dossier')");
   });
   it('chez le client, une question « Compte 411 » ne montre pas le compte', () => {
     const msg = lireEcran('plateforme/messagerie.js');

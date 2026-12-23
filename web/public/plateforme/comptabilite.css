@@ -40,6 +40,8 @@
 @media (min-width: 761px) {
   #c-compta.cp-modele #c-livres .scroll-x.lv-colle { overflow-x: clip; }
   #c-compta.cp-modele #c-livres table.list:not(.sa-grille) > thead th { top: calc(var(--c-nav-h, 56px) - var(--main-haut, 32px)); z-index: 3; }
+  /* (1.390.385) Un cadre qui défile garde son en-tête en haut de LUI : ce décalage le posait sur la première ligne. */
+  #c-compta.cp-modele #c-livres .scroll-x:not(.lv-colle) table.list:not(.sa-grille) > thead th { top: 0; }
 }
 
 /* Les groupes (le segment) et les écrans du groupe ouvert (les pilules), dans une carte. */

@@ -131,6 +131,15 @@ export function VitrineComptable({ ou, qui }: { ou: string; qui: string }) {
   );
 }
 
+// (1.390.385) La vitrine de la première fois, la même en créant son compte et devant le code reçu par e-mail : le comptable y
+// relisait « Ton entreprise, ses factures, ta TVA » juste après avoir demandé un cabinet. Une invitation dit déjà où l'on va.
+type Lieu = { ou: string; qui: string } | null | undefined;
+export type Venue = { invitation?: Lieu; comptable?: Lieu; dossier?: { ou: string; cabinet: string } | null | undefined; profil?: 'cabinet' | 'entreprise' | null | undefined };
+export function VitrinePremiereFois({ invitation, comptable, dossier, profil, code }: Venue & { code: boolean }) {
+  return invitation ? <VitrineInvitation ou={invitation.ou} qui={invitation.qui} /> : comptable ? <VitrineComptable ou={comptable.ou} qui={comptable.qui} />
+    : dossier ? <VitrineDossier ou={dossier.ou} cabinet={dossier.cabinet} /> : profil === 'cabinet' ? <VitrineCabinet /> : <VitrineCompte code={code} />;
+}
+
 // (1.379.3) Le comptable venu créer son cabinet : ses trois étapes à lui, pas celles d'une entreprise.
 export function VitrineCabinet() {
   const etapes = [['ecran.etape.compte', 'ecran.etape.compte_texte'], ['ecran.etape.cabinet', 'ecran.vitrine.cabinet_cabinet'],

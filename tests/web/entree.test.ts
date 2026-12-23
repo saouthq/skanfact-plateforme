@@ -273,6 +273,27 @@ describe('l\'entrée refaite, à la souris', () => {
     await p.context().close();
   });
 
+  // (1.390.385, essai du cabinet) Après « Créer mon compte comptable », l'écran du code reparlait de « Ton entreprise », de ses
+  // factures et de sa TVA.
+  it('le compte d\'un comptable : devant le code reçu par e-mail, la page parle encore de son cabinet', async () => {
+    const p = await page();
+    await p.goto(serveur.adresse);
+    await bouton(p, 'ecran.connexion.creer_cabinet').click();
+    await ecran(p, 'ecran.inscription.titre_cabinet');
+    await champ(p, 'ecran.connexion.email').fill(`nejla-${++n}-${Date.now()}@exemple.tn`);
+    await champ(p, 'ecran.inscription.nom').fill('Nejla Ennour');
+    await champ(p, 'ecran.connexion.mot_de_passe').fill('Un-bon-mot-de-passe');
+    await bouton(p, 'ecran.inscription.bouton').click();
+    await ecran(p, 'ecran.courriel.titre_inscription');
+    const etapes = () => p.locator('.ent-etapes-liste b').allInnerTexts();
+    expect(await etapes()).toEqual([titre('ecran.etape.compte'), titre('ecran.etape.cabinet'), titre('ecran.vitrine.cabinet_depart_titre')]);
+    // Rechargée, elle n'oublie pas pourquoi on est venu.
+    await p.reload();
+    await ecran(p, 'ecran.courriel.titre_inscription');
+    expect((await etapes())[1]).toBe(titre('ecran.etape.cabinet'));
+    await p.context().close();
+  });
+
   // Vu le 19/10/2026 sur l'outil humain : « Créer mon compte » avec une adresse déjà inscrite répondait « une erreur de notre
   // côté » ; et ni « Bon retour » ni « Créer ton compte » ne posaient le curseur, la première lettre tapée se perdait.
   it('le curseur attend dans le premier champ à remplir ; une adresse déjà inscrite : la même suite qu\'une inscription, et le lien du mot de passe oublié par e-mail', async () => {

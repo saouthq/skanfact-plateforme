@@ -17,6 +17,9 @@ const compta = ecranDeLaPlateforme('compta.js') as {
   baremesPaie: (r: Obj) => Obj;
   cssPoseePour: (a: unknown, m: unknown) => boolean;
   baremesNonRelus: (a: unknown, m: unknown) => { annee: number; relusJusquAu: string } | null;
+  phraseCss: (calcul: Obj, a: number, m: number) => string;
+  phraseBaremes: (a: number, m: number, autres?: string) => { titre: string; dit: string } | null;
+  regimeDuMois: (baremes: Obj, contrat: string, a: number, m: number) => Obj;
   livreVide: (dossier: string, annee: number) => Obj & { salaries: Obj[]; bulletins: Obj[] };
   ajouterBulletin: (livre: unknown, b: unknown, baremes: Obj, qui: string, quand: number) => { ok: boolean; motif?: string; bulletin: { calcul: Calcul } };
 };
@@ -95,6 +98,28 @@ describe('la CSS s\'arrête avec sa règle', () => {
     };
     expect([calcul(2027, 1).css, calcul(2027, 1).net]).toEqual([0, 1125.807]);
     expect([calcul(2026, 12).css, calcul(2026, 12).net]).toEqual([5.421, 1120.386]);
+  });
+
+  // (1.390.385, essai du cabinet, N8) Latifa, en CDD à 540,000, son contrat réglé à « Solidarité 0,5 % » : en février 2029
+  // l'écran disait « Solidarité 0,5 % — réglé » au-dessus d'un net qui n'en retenait pas, et un bulletin MODIFIÉ perdait la raison.
+  it('après la fin de sa règle, la solidarité d\'un contrat ne se dit plus réglée, et un bulletin modifié garde la raison', () => {
+    const latifa = { id: 'l1', name: 'Latifa Ayari', grossSalary: 540, headOfFamily: false, children: 0, contract: 'cdd', hireDate: '2027-02-01', active: true };
+    const reglages = compta.baremesPaie({ regimesContrat: { cdd: { solidarity: 0.5 } } });
+    const saisie = { gross: 540, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
+    const calcul = (y: number, m: number, bareme: Obj) => compta.computePayslip(latifa, { ...saisie, year: y, month: m }, bareme) as Calcul & { regime?: unknown };
+    const fevrier = calcul(2029, 2, reglages);
+    expect([fevrier.css, fevrier.net, fevrier.regime ?? null, fevrier.cssFinie]).toEqual([0, 484.385, null, '2026-12-31']);
+    expect(compta.phraseCss(fevrier, 2029, 2)).toBe('non retenue, sa règle s\'arrête le 31/12/2026');
+    // Modifié : il repart de son barème figé, où le taux est déjà 0. La raison vient du mois.
+    const modifie = calcul(2029, 2, fevrier.bareme);
+    expect([modifie.net, modifie.cssFinie]).toEqual([484.385, '2026-12-31']);
+    // Un bulletin fait avant cette version, sans la raison dans son calcul : le mois suffit. Un bulletin qui la retient ne la tait pas.
+    expect(compta.phraseCss({ css: 0 }, 2029, 2)).toBe('non retenue, sa règle s\'arrête le 31/12/2026');
+    expect([compta.phraseCss({ css: 5.421 }, 2026, 12), compta.phraseCss({ css: 0 }, 2026, 6)]).toEqual(['', '']);
+    // Le régime du contrat, tel qu'il s'applique ce mois-là.
+    expect([compta.regimeDuMois(reglages, 'cdd', 2029, 2), compta.regimeDuMois(reglages, 'cdd', 2026, 6)]).toEqual([{}, { solidarity: 0.5 }]);
+    expect(compta.phraseBaremes(2029, 2)?.dit).toBe('SkanFact n\'a pas encore lu la loi de finances 2029 : les bulletins de février ne retiennent aucune contribution sociale de solidarité (sa règle s\'arrête le 31/12/2026) et gardent les autres taux du dossier.');
+    expect(compta.phraseBaremes(2026, 12)).toBeNull();
   });
 
   it('l\'exemple construit en 2027 : ses bulletins de 2027 sans CSS, ceux de 2026 avec', () => {

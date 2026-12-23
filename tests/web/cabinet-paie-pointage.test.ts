@@ -250,8 +250,22 @@ describe('le pointage au Cabinet, à la souris et au clavier', () => {
     });
     // La barre : sa règle s'applique (un navigateur sans écran ne lui réserve aucune place, on ne peut pas la mesurer en pixels).
     expect(mesure).toMatchObject({ deborde: true, nomAGauche: true, colle: 'sticky', barre: '9px' });
+    // (1.390.385, essai du cabinet, N5) L'en-tête reste en haut du cadre : il descendait d'une ligne et couvrait le premier salarié.
+    const enTete = () => zone.evaluate((e) => {
+      const h = (e.querySelector('thead th:nth-child(2)') as HTMLElement).getBoundingClientRect(), l = (e.querySelector('tbody tr') as HTMLElement).getBoundingClientRect();
+      return { auCadre: Math.abs(h.top - e.getBoundingClientRect().top) <= 2, premiereLigneVue: l.top >= h.bottom - 1 };
+    });
+    expect(await enTete()).toEqual({ auCadre: true, premiereLigneVue: true });
     await zone.evaluate((e) => { e.scrollLeft = 0; });
     await p.setViewportSize({ width: 1440, height: 900 });
+    // Une case pointée redessine la grille seule : l'en-tête ne couvre toujours personne, et colle encore sous la barre.
+    await caseDu(p, 'Salarié Numéro Trois', 7).focus();
+    await p.keyboard.type('A');
+    await expect.poll(() => caseDu(p, 'Salarié Numéro Trois', 7).innerText()).toBe('A');
+    expect(await enTete()).toEqual({ auCadre: true, premiereLigneVue: true });
+    expect(await zone.evaluate((e) => e.classList.contains('lv-colle'))).toBe(true);
+    await p.keyboard.type('P');
+    await expect.poll(() => caseDu(p, 'Salarié Numéro Trois', 7).innerText()).toBe('P');
     // Les trente et un jours d'octobre et la colonne des heures tiennent dans la page du Cabinet (vu à l'écran : elle
     // débordait de 70 pixels), sans défiler.
     expect(await p.locator('#pt-panneau .scroll-x').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);

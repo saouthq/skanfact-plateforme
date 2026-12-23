@@ -13,9 +13,14 @@ import { chromium, type Browser } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
+const compta = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: unknown, i: unknown, s: unknown) => Record<string, number>; baremesPaie: (r: unknown) => unknown };
+const enc = (v: unknown): unknown => (typeof v === 'number' && !Number.isInteger(v) ? { '~n': String(v) }
+  : Array.isArray(v) ? v.map(enc) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) : v);
+const LATIFA = { id: 's1', name: 'Latifa Ayari', grossSalary: 540, hireDate: '2025-02-01', contract: 'cdi', headOfFamily: false, children: 0, active: true, method: 'especes', iban: '', cnss: '', primes: [] };
 
 describe('l\'équipe du cabinet, à la souris', () => {
   let navigateur: Browser;
@@ -202,6 +207,100 @@ describe('l\'équipe du cabinet, à la souris', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-equipe-2-retire.png') });
     expect(erreurs).toEqual([]);
   }, 240_000);
+
+  // (1.390.385, essai du cabinet, N3) Anis saisit et fait la paie : la case s'ajoute à son rôle, décochée au départ.
+  it('« Fait aussi la paie » : décochée au départ, cochée elle ouvre les salaires de ses dossiers, sans lui donner la validation', async () => {
+    const associe = await personne('Nejla');
+    const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps.id);
+    const cafe = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Café des Arts' })).corps.entreprise);
+    expect((await api('POST', `/entreprises/${cafe}/compta/exercices`, associe, { annee: 2026, ouverture: [] })).statut).toBe(201);
+    expect((await api('POST', `/entreprises/${cafe}/paie/dossier`, associe, { changements: [{ collection: 'employees', cle: 's1', rang: null, revision: null,
+      contenu: LATIFA }] })).statut).toBe(200);
+    const page = async (jeton: string) => {
+      const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
+      p.on('pageerror', (e) => erreurs.push(e.message));
+      await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+      return p;
+    };
+    const plusTard = async (p: import('playwright-core').Page) => { for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click(); };
+    const net = (t: string) => t.replace(/\s+/g, ' ').trim();
+    const erreurs: string[] = [];
+    const p = await page(associe);
+    const reglages = async () => {
+      await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/reglages`);
+      await p.reload();
+      await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
+      await plusTard(p);
+      await p.locator('#set-tabs [data-tab="cabinet"], #set-tabs button:has-text("Mon cabinet")').first().click();
+      await p.locator('#eq-add').waitFor({ timeout: 15_000 });
+    };
+    const fenetre = p.locator('#modal-root .modal').last();
+
+    // Inviter : la case est là, décochée, et dit ce qu'elle ouvre. « Supervision » la coche et la ferme ; revenir la rend décochée.
+    await reglages();
+    await p.locator('#eq-add').click();
+    const adresse = `anis-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
+    await fenetre.locator('#eq-email').fill(adresse);
+    const paie = fenetre.locator('#eq-paie');
+    expect([await paie.isChecked(), await paie.isEnabled()]).toEqual([false, true]);
+    expect(net(await fenetre.locator('#eq-paie-dit').innerText())).toBe('Les salaires s\'ouvrent sur les dossiers confiés, quand le client a confié sa paie au cabinet.');
+    await fenetre.locator('#eq-role').selectOption('supervision');
+    expect([await paie.isChecked(), await paie.isEnabled()]).toEqual([true, false]);
+    await fenetre.locator('#eq-role').selectOption('saisie');
+    expect([await paie.isChecked(), await paie.isEnabled()]).toEqual([false, true]);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-equipe-4-paie.png') });
+    await fenetre.locator('#eq-ok').click();
+    await p.locator('#eq-lien').waitFor({ timeout: 15_000 });
+    const jetonInvite = new URL(await p.locator('#eq-lien').inputValue()).searchParams.get('invitation');
+    await api('POST', '/inscription', undefined, { email: adresse, nom: 'Anis', motDePasse: 'Un-bon-mot-de-passe' });
+    const anis = String((await api('POST', '/connexion', undefined, { email: adresse, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
+    await api('POST', '/moi/code', anis, { methode: 'application' });
+    expect((await api('POST', '/invitations/accepter', anis, { jeton: jetonInvite })).statut).toBe(200);
+    const membre = (await api('GET', `/cabinets/${cabinet}/equipe`, associe)).corps.membres as { membre: string; utilisateur: string; nom: string; paie: boolean }[];
+    const lui = membre.find((m) => m.nom === 'Anis');
+    expect(lui?.paie).toBe(false);
+    const mandat = ((await api('GET', `/cabinets/${cabinet}/portefeuille`, associe)).corps.dossiers as { entreprise: string; mandat: string }[]).find((d) => d.entreprise === cafe)?.mandat;
+    expect((await api('PUT', `/cabinets/${cabinet}/mandats/${mandat}/affectations/${lui?.membre}`, associe, { role: 'saisie' })).statut).toBe(200);
+
+    // Anis, sans la case : la page Paie dit qu'elle est fermée, et la porte exacte pour l'ouvrir.
+    const a = await page(anis);
+    const saPaie = async () => { await a.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${cafe}/comptabilite/paie/2026`); await a.reload(); await a.locator('#view h1').first().waitFor({ timeout: 20_000 }); await plusTard(a); };
+    await saPaie();
+    await expect.poll(() => a.locator('#pa-refus-role').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/Un associé du cabinet te l'ouvre dans Le cabinet › L'équipe : « Changer son rôle », la case « Fait aussi la paie »\. Recharge ensuite cette page\.$/);
+
+    // Nejla coche la case, sans toucher au rôle : la liste et la trace le disent.
+    await reglages();
+    await expect.poll(() => p.locator('#eq-panel').innerText().then(net)).toMatch(/Anis Saisie — Écrit au brouillard, importe, rapproche\. Ne valide pas\. Ne voit pas la paie\./);
+    await p.locator(`[data-rowmenu="EQ:${lui?.utilisateur}"]`).click();
+    await p.getByRole('menuitem').filter({ hasText: 'Changer son rôle' }).click();
+    await fenetre.locator('#eq-paie').check();
+    await fenetre.locator('#eq-ok').click();
+    await expect.poll(() => p.locator('#toast').innerText()).toBe('Anis fait aussi la paie.');
+    await expect.poll(() => p.locator('#eq-panel').innerText().then(net)).toMatch(/Anis Saisie \+ la paie — Écrit au brouillard/);
+    expect(net(await p.locator('#eq-trace tr').first().innerText())).toMatch(/Nejla a donné la paie à Anis, en plus de son rôle\.$/);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-equipe-5-liste.png') });
+
+    // Anis recharge : le salarié est là. Il saisit toujours, il ne valide toujours pas.
+    await saPaie();
+    await expect.poll(() => a.locator('#pa-mois').count(), { timeout: 20_000 }).toBe(1);
+    expect(await a.locator('#pa-refus-role').count()).toBe(0);
+    await a.locator('.pa-so [data-pa-vue="salaries"]').click();
+    await expect.poll(() => a.locator('#view').innerText().then(net), { timeout: 15_000 }).toContain('Latifa Ayari');
+    const e = await api('POST', `/entreprises/${cafe}/compta/ecritures`, anis, { date: '2026-01-15', journal: 'OD', piece: 'OD-1', libelle: 'Honoraires', lignes: [{ compte: '6226', debit: '10,250' }, { compte: '401', credit: '10,250' }] });
+    expect(e.statut).toBe(201);
+    expect((await api('POST', `/entreprises/${cafe}/compta/ecritures/valider`, anis, { ids: [e.corps.id] })).statut).toBe(403);
+    // Son bulletin de janvier passé au brouillard, la Paie ne lui offre pas un bouton qui refuserait : elle dit qui valide.
+    const saisie = { gross: 540, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
+    const bulletin = await api('POST', `/entreprises/${cafe}/paie/dossier`, anis, { changements: [{ collection: 'payslips', cle: 'p1', rang: null, revision: null,
+      contenu: enc({ id: 'p1', employeeId: 's1', year: 2026, month: 1, ...saisie, computed: compta.computePayslip(LATIFA, saisie, compta.baremesPaie({})), paidDate: '', accountId: '', method: 'especes', reference: '', issuedAt: '2026-01-31', valideLe: '2026-01-31' }) }] });
+    expect(bulletin.statut, JSON.stringify(bulletin.corps)).toBe(200);
+    await saPaie();
+    await a.locator('#pa-mois').selectOption('1');
+    await expect.poll(() => a.locator('#pa-qui-valide').first().innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('Nejla la valide.');
+    expect(await a.locator('#pa-valider').count()).toBe(0);
+    await a.screenshot({ path: path.join(PHOTOS, 'cabinet-equipe-6-paie-anis.png') });
+    expect(erreurs).toEqual([]);
+  }, 180_000);
 
   it('la visite « Travailler à plusieurs » invite par l\'adresse et se joue jusqu\'au bout', async () => {
     const associe = await personne('associe');

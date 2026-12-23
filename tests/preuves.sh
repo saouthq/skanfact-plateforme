@@ -1805,7 +1805,7 @@ CJ="le cabinet ne fait jamais chez son client ce qui est au client"
 prouver "le créateur d'un cabinet qui n'en est pas l'associé" $M19 \
   "values (socle.moi(), v_org, array['supervision']);" "values (socle.moi(), v_org, array['revision']);" \
   "$CM"
-prouver "un rôle posé sur un dossier qui ne l'emporte pas" $M19 \
+prouver "un rôle posé sur un dossier qui ne l'emporte pas" base/migrations/0281_paie_en_plus_du_role.sql \
   "                else coalesce(a.role, case when 'supervision' = any(m.roles) then 'supervision' end) end" "                else 'supervision' end" \
   "$CM"
 prouver "un cabinet qui agit hors de tout périmètre" $M19 \
@@ -2982,7 +2982,7 @@ prouver "l'entrée qui n'ouvre pas le cabinet rejoint" web/src/App.tsx \
   "        if (r.statut === 200 && r.corps.cabinet) { ouvrirCabinet(r.corps.cabinet); return; }" "" \
   "$WE1"
 prouver "un dossier confié que le serveur ne reçoit pas" $PC \
-  "        if (voulu && voulu !== pose) await appel('PUT'" "        if (false) await appel('PUT'" \
+  "        if (voulu && voulu !== (pose === 'paie' ? 'saisie' : pose)) await appel('PUT'" "        if (false) await appel('PUT'" \
   "$WE1"
 prouver "« Saisie et validation » envoyé comme saisie" $PC \
   "validation: 'revision'" "validation: 'saisie'" \
@@ -13850,7 +13850,7 @@ prouver 'le cabinet tu dans l'"'"'e-mail' 'serveur/cabinet/routes.ts' \
   '(select nom from socle.organisation where id = $1 and false) ou' \
   'l'"'"'équipe d'"'"'un cabinet : le cabinet et le rôle dits dans la phrase'
 prouver 'le rôle du collaborateur tu' 'serveur/cabinet/routes.ts' \
-  'role: roleDansLaPhrase(corps.role)' \
+  "role: [corps.role, ...(paie ? ['paie'] : [])].map(roleDansLaPhrase).join(', ')" \
   'role: '"'"''"'"'' \
   'l'"'"'équipe d'"'"'un cabinet : le cabinet et le rôle dits dans la phrase'
 prouver 'renvoyer n'"'"'envoie pas le lien neuf' 'serveur/console/routes.ts' \
@@ -17771,9 +17771,9 @@ prouver 'le comptable invité qui arrive sur la porte de l'"'"'entreprise' 'web/
   'useState<Etape>(pourUnClient || profil === '"'"'cabinet'"'"' ? '"'"'cabinet'"'"' : lu && lu.etape !== '"'"'porte'"'"' ? lu.etape : '"'"'porte'"'"')' \
   'useState<Etape>('"'"'porte'"'"')' \
   'le client invite par e-mail ; le comptable crée son compte et son cabinet par le lien ; la proposition en tête, acceptée'
-prouver 'la vitrine de la première facture pour le comptable invité' 'web/src/ecrans/Inscription.tsx' \
-  ': comptable ? <VitrineComptable ou={comptable.ou} qui={comptable.qui} /> :' \
-  ':' \
+prouver 'la vitrine de la première facture pour le comptable invité' 'web/src/composants/Entree.tsx' \
+  ': comptable ? <VitrineComptable ou={comptable.ou} qui={comptable.qui} />' \
+  '' \
   'le client invite par e-mail ; le comptable crée son compte et son cabinet par le lien ; la proposition en tête, acceptée'
 prouver 'le navigateur qui retient le nom comme identifiant' 'web/src/ecrans/Inscription.tsx' \
   'type="email" autoComplete="username" inputMode="email" {...g.sur('"'"'email'"'"')}' \
@@ -17832,9 +17832,9 @@ prouver 'le lien du dossier tenu qui n'"'"'ouvre pas le dossier' 'web/src/App.ts
     if (jeton || !jeton) return;
     dossierTenu.oublier();' \
   'l'"'"'associé invite son client tenu ; le client crée son compte par le lien et devient le propriétaire de son dossier'
-prouver 'la vitrine de la première facture pour le client tenu' 'web/src/ecrans/Inscription.tsx' \
-  ' : dossier ? <VitrineDossier ou={dossier.ou} cabinet={dossier.cabinet} /> :' \
-  ' :' \
+prouver 'la vitrine de la première facture pour le client tenu' 'web/src/composants/Entree.tsx' \
+  ': dossier ? <VitrineDossier ou={dossier.ou} cabinet={dossier.cabinet} /> :' \
+  ':' \
   'l'"'"'associé invite son client tenu ; le client crée son compte par le lien et devient le propriétaire de son dossier'
 prouver 'l'"'"'adresse invitée du client tenu à retaper' 'web/src/ecrans/Inscription.tsx' \
   'comptable?.email ?? dossier?.email ?? '"'"''"'"'' \
@@ -21278,7 +21278,7 @@ prouver 'messages 18 : imputer propose la banque où l'"'"'argent est déjà' mo
   "c.compte !== im.compte && !(im.banque && /^5/.test(c.compte))" "c.compte !== im.compte" \
   '(1.180.0) « Imputer le virement » : la réponse du client propose ses comptes, jamais la banque, et l'"'"'écriture va au brouillard'
 prouver 'messages 19 : un acompte n'"'"'est pas proposé au compte des avances' modules/socle/ecrans/cabinet/app-1.js \
-  "...(/acompte|avance|arrhes/i.test(q.reponse) ? [recu ? '419' : '409'] : [])," "" \
+  "...(/acompte|avance|arrhes/i.test(texte) ? [recu ? '419' : '409'] : [])," "" \
   '(1.180.0) « Imputer le virement » : la réponse du client propose ses comptes, jamais la banque, et l'"'"'écriture va au brouillard'
 prouver 'messages 20 : la fenêtre « Imputer » s'"'"'ouvre sur la liste du plan' modules/socle/ecrans/cabinet/app-1.js \
   '        if (proposes.length) $('"'"'#ok'"'"', root).focus();' "" \
@@ -21779,7 +21779,7 @@ prouver 'règlements 4 : un paiement partiel passe pour une retenue (à un milli
   "if (rs && total - rs === ligne) return" "if (rs && Math.abs(total - rs - ligne) <= 1) return" \
   'au net de sa retenue : reconnue au millime à un taux du cabinet, jamais sans taux réglé'
 prouver 'règlements 5 : la retenue opérée sur un fournisseur va au compte de la retenue subie' modules/socle/moteur/compta-1.js \
-  ": { compte: COMPTES_FISCAUX.rsOperee," ": { compte: COMPTES_FISCAUX.rsSubie," \
+  ": { compte: txt(o.rsOperee) || COMPTES_FISCAUX.rsOperee," ": { compte: COMPTES_FISCAUX.rsSubie," \
   'au net de sa retenue : reconnue au millime à un taux du cabinet, jamais sans taux réglé'
 prouver 'règlements 6 : deux combinaisons tombent juste, la première se propose' modules/socle/moteur/compta-1.js \
   "if (trouvees.length === 1) remise = trouvees[0]" "if (trouvees.length >= 1) remise = trouvees[0]" \
@@ -21898,7 +21898,7 @@ prouver 'saisie 12 : « Enregistrer et valider » laisse au brouillard' modules/
   "      if (valider) {" "      if (false) {" \
   "$WSX1"
 prouver 'saisie 13 : la saisie valide sans en avoir le droit' modules/socle/ecrans/cabinet/app-1.js \
-  "  const peutValiderCl = d => { const r = d && d.droits && S && d.droits[S.moi]; return r ? r === 'supervision' || VALIDE_CL.has(r) : monRole() !== 'saisie'; };" "  const peutValiderCl = () => true;" \
+  "  const peutValiderCl = d => { const r = roleSurCl(d); return r === 'supervision' || VALIDE_CL.has(r); };" "  const peutValiderCl = () => true;" \
   "$WSX3"
 prouver 'saisie 14 : la photo illisible sort de la bande' modules/socle/ecrans/cabinet/app-2.js \
   "&& (x.etat[1] !== 'illisible' || x.p) &&" "&& x.etat[1] !== 'illisible' &&" \
@@ -22363,7 +22363,7 @@ prouver "paie 1.243 b : la Paie ne reconnaît pas l'accusé CNSS du trimestre" m
   "x.rubrique === 'accuse' && x.periode === per && x.titre === titre" "x.rubrique === 'accuse' && x.periode === per && false" \
   "(1.344.0) l'écriture validée depuis la Paie, la paie passée au journal comptée dans l'année, le fichier CNSS une ligne par salarié"
 prouver "paie 1.244 a : la paie de tous mes dossiers se montre au collaborateur comptable" serveur/cabinet/routes.ts \
-  "             and f.role in ('paie', 'supervision'))," "             )," \
+  "             and socle.mes_roles(f.entreprise) && array['paie', 'supervision'])," "             )," \
   "(1.244.0) la paie de tous mes dossiers : une ligne par dossier dont je fais la paie, ses bulletins étape par étape ; un dossier sans la paie au mandat n'y est pas, ni pour un collaborateur comptable"
 prouver "paie 1.244 b : la paie de tous mes dossiers répond à qui n'est pas du cabinet" serveur/cabinet/routes.ts \
   "      if (!(await tx.query('select exists (select 1 from socle.mes_organisations() o where o = \$1) v', [params.cabinet])).rows[0].v) return introuvable;
@@ -22902,7 +22902,7 @@ prouver 'paie 10.1-1 d : la CSS d'"'"'un régime de contrat gardée en 2027' mod
   'if (cssFinie && !regime.solidarity) s.solidarity = 0;' \
   'la CSS de 2026 s'"'"'arrête le 31/12/2026 : décembre la retient, janvier 2027 n'"'"'en retient aucune, quel que soit son taux'
 prouver 'paie 10.1-1 e : le bulletin imprimé tait la CSS non retenue' modules/personnel/moteur/core-paie.js \
-  ': c.cssFinie ? row(' \
+  ': Compta.phraseCss(c, slip.year, slip.month) ? row(' \
   ': false ? row(' \
   'le bulletin imprimé dit pourquoi janvier 2027 n'"'"'a pas de CSS ; décembre 2026 garde sa ligne à 5,421'
 prouver 'paie 10.1-1 f : le contrôle du mois tait les barèmes de 2027' modules/personnel/moteur/core-paie.js \
@@ -26753,7 +26753,7 @@ prouver 'paie 1.330.0 l : un mois rouvert par le client reste compté validé' s
   'and not coalesce(bool_or(d.collection = '\''_racine'\'' and d.contenu ? $6), false) valide,' 'valide,' \
   "$PAIE1330C"
 prouver 'paie 1.330.0 m : le Cabinet ne compte pas les salariés de la version validée' modules/personnel/ecrans/cabinet/paie.js \
-  '|| pointeDansLaVersion(L, ym, x.id)).length;' ').length;' \
+  '|| pointeDansLaVersion(L, ym, id);' ';' \
   "$PAIE1330E"
 prouver 'paie 1.330.0 n : deux paires « Le demander / Le renseigner » sans dire à qui' modules/personnel/ecrans/cabinet/paie.js \
   'const qui = x => (P.sansCnss.length > 1 ?' 'const qui = x => (false ?' \
@@ -27150,7 +27150,7 @@ prouver 'tableau 1.338.0 b : un mois dont les pièces sont arrivées reste « sa
   '...(c.etape === '\''recu'\'' ? { etape: '\''saisi'\'' } : {})' '...({})' \
   "$TB1338"
 prouver 'tableau 1.338.0 c : une pièce compte au mois de son arrivée, jamais au mois d'\''avant' modules/socle/ecrans/cabinet/app-1.js \
-  'return (!d.from || String(d.from).slice(0, 7) <= av) && c && !['\''fini'\'', '\''hors'\''].includes(c.etape) ? av : m;' 'return m;' \
+  'return !avantMission(d, av) && c && !['\''fini'\'', '\''hors'\''].includes(c.etape) ? av : m;' 'return m;' \
   "$TB1338"
 prouver 'tableau 1.338.0 d : la fiche du mois dit « rien reçu » des pièces à classer' modules/socle/ecrans/cabinet/app-1.js \
   'const recuF = c.recu === null || c.recu || !!c.aClasser,' 'const recuF = c.recu === null || c.recu,' \
@@ -27239,7 +27239,7 @@ prouver 'écritures 1.341.0 d : le mois en cours se relance' modules/socle/ecran
 # 1.342.0 : la Saisie d'un dossier au Cabinet (le droit de valider, les taux proposés, ↵ et la pièce suivante, les espèces, « Par »).
 SA1342='(1.342.0) Anis révise le dossier : il valide ; « 19 » choisit 19 % ; ↵ ouvre la pièce suivante, le curseur dedans ; les espèces vont en caisse ; « Par » le nomme'
 prouver 'saisie 1.342.0 a : le droit « validation » du pont ne valide pas' modules/socle/ecrans/cabinet/app-1.js \
-  'return r ? r === '\''supervision'\'' || VALIDE_CL.has(r) : monRole() !== '\''saisie'\''; };' 'return r ? ['\''revision'\'', '\''supervision'\''].includes(r) : monRole() !== '\''saisie'\''; };' \
+  'return r === '\''supervision'\'' || VALIDE_CL.has(r); };' 'return ['\''revision'\'', '\''supervision'\''].includes(r); };' \
   "$SA1342"
 prouver 'saisie 1.342.0 b : seuls les taux déjà vus se proposent' modules/socle/ecrans/cabinet/app-2.js \
   'const vus = new Set([...TAUX_PROPOSES_SX, ...ecrituresSx()' 'const vus = new Set([...ecrituresSx()' \
@@ -27510,7 +27510,7 @@ prouver 'déclaration 1.350.0 d : le crédit toujours refait, même quand le com
   'const nonSolde = Math.abs(round3(collAvant.credit - collAvant.debit)) > 0.0005;' 'const nonSolde = true;' \
   "$DM1350C"
 prouver 'déclaration 1.350.0 e : le crédit refait oublie ce que le mois d'\''avant laissait' modules/socle/moteur/compta-1.js \
-  'r = Math.max(0, round3(-(round3(c1.credit - c1.debit) - round3(d1.debit - d1.credit) - r)));' 'r = 0;' \
+  'r = Math.max(0, round3(-(round3(c1.credit - c1.debit) - d1 - r)));' 'r = 0;' \
   "$DM1350A"
 prouver 'déclaration 1.350.0 f : l'\''écran s'\''ouvre sur le dernier mois saisi, pas sur le plus ancien à déposer' modules/socle/ecrans/cabinet/app-1.js \
   '    return attend[0] || propose;
@@ -29333,8 +29333,8 @@ prouver $'clôture 1.362.5 j : « Aucune écriture depuis » une écriture d\'ap
   $'const avant = L && L.derniere ? L.derniere : \'\';' \
   $'la fenêtre ouvre ses points et retrouve son mois ; le Cabinet ne réclame plus ce que le client a clôturé vide'
 prouver $'clôture 1.362.5 k : la grille dit « rien reçu » avant le premier mois des livres' modules/socle/ecrans/cabinet/app-1.js \
-  $'const debut = d.from || (d.manual ? \'\' : K.debutDeMission(d));' \
-  $'const debut = d.from;' \
+  $'(d.from || (d.manual ? \'\' : K.debutDeMission(d)))' \
+  $'(d.from)' \
   $'la fenêtre ouvre ses points et retrouve son mois ; le Cabinet ne réclame plus ce que le client a clôturé vide'
 
 # 1.363.0 (bout en bout 30) : la remise de cartes, moins la commission de la banque.
@@ -31069,8 +31069,8 @@ prouver $'cabportefeuille26-tout-lu-sans-nouvelle' web/public/plateforme/barre.j
   $'<b>Nouvelles</b>${true ? `<button type="button" data-tout-lu' \
   $'au bureau : les deux groupes, un lien par page, le volet à côté, l\'épingle, ranger, « Créer », la cloche, le pied'
 prouver $'cab5-palette-sans-pieces' modules/socle/ecrans/cabinet/app-2.js \
-  $'      items = ecrans.concat(rows, pieces, autresEspaces, acts, qa && !commePiece ? aidesPour(brut) : []);' \
-  $'      items = ecrans.concat(rows, autresEspaces, acts, qa && !commePiece ? aidesPour(brut) : []);' \
+  $'      items = ecrans.concat(rows, pieces, autresEspaces, acts, qa && !commePiece ? aidesPour(brut) : [], partout);' \
+  $'      items = ecrans.concat(rows, autresEspaces, acts, qa && !commePiece ? aidesPour(brut) : [], partout);' \
   $'(issue 6, CAB-5) Ctrl K trouve une pièce reçue : elle s\'ouvre elle-même, dans son dossier ; une écriture se cherche dans le dossier'
 prouver $'cab5-ouvre-la-premiere-piece' modules/socle/ecrans/cabinet/app-2.js \
   $'          Object.assign(pieceState, { onglet: \'aclasser\', sel: pc.id, q: \'\', filtre: \'tout\' });' \
@@ -31141,7 +31141,7 @@ prouver $'cabdeclarer12-bande-periode-sur-la-revision' web/public/plateforme/com
   $'#c-compta.cp-modele:is([data-onglet="declaration"], [data-onglet="recherche"], [data-onglet="exercice"], [data-onglet="liasse"]) .c-barre > :is(.f-lab, #lv-mode, #lv-mois, .lv-intervalle),' \
   $'(1.348.0) chaque compte dans son cycle, la table d\'avant suivie, le sens du compte, « Signer » d\'un clic, l\'exercice qui court dit avant d\'arrêter, le curseur dans la question neuve'
 prouver $'cabdeclarer13-entete-colle-sous-la-barre' modules/socle/ecrans/cabinet/app-1.js \
-  $'sx.classList.toggle(\'lv-colle\', !!t && t.getBoundingClientRect().width <= sx.clientWidth + 1);' \
+  $'sx.classList.toggle(\'lv-colle\', !!t && getComputedStyle(sx).maxHeight === \'none\' && t.getBoundingClientRect().width <= sx.clientWidth + 1);' \
   $'sx.classList.toggle(\'lv-colle\', false);' \
   $'(1.378.3) une ligne ouvre son écriture, un compte de la balance son grand livre ; le grand livre et le FEC exportés portent le compte choisi, le solde et les tiers'
 prouver $'cabdeclarer14-revise-sans-revision-arretee' modules/socle/ecrans/cabinet/app-1.js \
@@ -33579,13 +33579,13 @@ prouver 'v10 1.390.88 a : l AN pris pour une déclaration' modules/socle/moteur/
   '    if (e && (e.journal === '\''AN'\'' || e.source === '\''an'\'')) return false;' '' \
   "$V10K1"
 prouver 'v10 1.390.88 b : le 4367 débité seul' modules/socle/moteur/compta-1.js \
-  '    if (collectee && refait) parCompte.forEach(' '    if (false && refait) parCompte.forEach(' \
+  '      if (refait) L.forEach(x => poser(' '      if (false) L.forEach(x => poser(' \
   "$V10K2"
 prouver 'v10 1.390.88 c : un seul compte de TVA collectée' modules/socle/moteur/compta-1.js \
   '    if (Number(decl && decl.sousDuPlan) < 2) return' '    if (true) return' \
   "$V10K3"
 prouver 'v10 1.390.88 d : le complément au 4367' modules/socle/moteur/compta-1.js \
-  '    const cle = compte => { const r = roleDe(compte); return r === '\''collectee'\'' ? '\''collectee:'\'' + txt(compte) : r; };' '    const cle = compte => roleDe(compte);' \
+  ' ? r : `${r}:${txt(compte)}`; };' ' ? r : `${r}:${txt(comptes[r])}`; };' \
   "$V10K4"
 
 V10L1='le cumul à une fin d'\''exercice est celui du plan (les dotations écrites), pas un calcul d'\''un seul tenant (CALCC-6)'
@@ -33599,10 +33599,10 @@ prouver 'v10 1.390.89 b : la ligne sans fiche passe la clôture' modules/socle/m
   '      id: '\''dotations'\'', ok: !etatImmo.aEcrire && !sansFiche.length,' '      id: '\''dotations'\'', ok: !etatImmo.aEcrire,' \
   "$V10L2"
 prouver 'v10 1.390.89 c : tous les 28 comparés à chaque bien' modules/socle/ecrans/cabinet/app-1.js \
-  '      const cible = '\''28'\'' + String(compte || '\'''\'').slice(1);' '      const cible = '\''28'\'';' \
+  '    const cible = '\''28'\'' + String(compte || '\'''\'').slice(1);' '    const cible = '\''28'\'';' \
   "$V10L3"
 prouver 'v10 1.390.89 d : le bouton qui ne trouve pas la grille' modules/socle/ecrans/cabinet/app-1.js \
-  '      if (!$('\''#sa-date'\'')) { montrerLaGrille(); drawLivres(view, dossier); }' '' \
+  '      if (!$('\''#sa-date'\'') || $('\''#sa-date'\'').closest('\''[hidden]'\'')) { montrerLaGrille(); drawLivres(view, dossier); }' '' \
   "$V10L4"
 
 V10M1='une ligne à 23 % ne s'\''émet pas, et le refus ne troue pas la série'
@@ -33905,7 +33905,7 @@ prouver 'v10 1.390.108 d : la FODEC hors du versement du mois' modules/socle/mot
   'fodec = round3(v.fodec || 0);' 'fodec = 0;' \
   "$V10AG3"
 prouver 'v10 1.390.108 e : au Cabinet, la FODEC hors de l écriture du mois' modules/socle/moteur/compta-1.js \
-  '    if (fodec) lignes.push({ compte: compteDuRole(livre, '"'"'fodec'"'"'), libelle: '"'"'FODEC collectée du mois'"'"', debit: fodec, credit: 0 });' '' \
+  '    if (fodec) solder(P.fodec, fodec, '"'"'fodec'"'"', '"'"'FODEC collectée du mois'"'"');' '' \
   "$V10AG4"
 prouver 'v10 1.390.108 f : au Cabinet, la FODEC hors du total à décaisser' modules/socle/moteur/compta-1.js \
   'rsOp.v + fodec.v), []), composantes: ['"'"'netAPayer'"'"', '"'"'timbre'"'"', '"'"'retenuesOperees'"'"', '"'"'fodec'"'"']' 'rsOp.v), []), composantes: ['"'"'netAPayer'"'"', '"'"'timbre'"'"', '"'"'retenuesOperees'"'"']' \
@@ -35474,13 +35474,13 @@ V10ER1=$'l\'écriture du mois solde la TVA rendue sans montant négatif et la ga
 V10ER2=$'un mois d\'avoirs : sa TVA négative s\'écrit d\'un clic et son crédit passe au mois suivant'
 V10ER3=$'passée, l\'écriture laisse le crédit de décembre à janvier, au millime'
 prouver 'v10 1.390.229 : la TVA collectee negative impute un montant negatif' modules/socle/moteur/compta-1.js \
-  "const utilisee = collectee > 0 ? round3(Math.min(round3(deductible + reporte), collectee)) : 0;" "const utilisee = round3(Math.min(round3(deductible + reporte), collectee));" \
+  "if (Math.abs(num(v)) >= 0.0005) lignes.push({ compte: txt(compte), libelle, debit: v > 0 ? round3(v) : 0, credit: v < 0 ? round3(-v) : 0 });" "if (Math.abs(num(v)) >= 0.0005) lignes.push({ compte: txt(compte), libelle, debit: round3(v), credit: 0 });" \
   "$V10ER1"
 prouver 'v10 1.390.229 : la TVA rendue par les avoirs se perd' modules/socle/moteur/compta-1.js \
-  "    if (collectee < 0) lignes.push({ compte: decl.comptes.deductible, libelle: 'TVA rendue par les avoirs, au crédit à reporter', debit: round3(-collectee), credit: 0 });" "" \
+  "if (Math.abs(reste) >= 0.0005) noter((duMois.find(" "if (reste >= 0.0005) noter((duMois.find(" \
   "$V10ER3"
 prouver 'v10 1.390.229 : la TVA rendue se perd a l ecran' modules/socle/moteur/compta-1.js \
-  "    if (collectee < 0) lignes.push({ compte: decl.comptes.deductible, libelle: 'TVA rendue par les avoirs, au crédit à reporter', debit: round3(-collectee), credit: 0 });" "" \
+  "if (Math.abs(reste) >= 0.0005) noter((duMois.find(" "if (reste >= 0.0005) noter((duMois.find(" \
   "$V10ER2"
 prouver 'v10 1.390.229 : la ligne fausse se nomme lignes.1.credit' serveur/compta/saisie.ts \
   "      if (v < 0n) return ligneInvalide(champ, i, cote);" "      if (v < 0n) return champInvalide(\`\${champ}.\${i}.\${cote}\`, t('compta.champ.montant'));" \
@@ -35975,8 +35975,8 @@ prouver $'V10FP une seule année de dépôts du cabinet gardée' modules/socle/e
 # 1.390.254 — la banque ne repropose plus une facture que son règlement nomme (« · lettre FAC-048 »), essai A du 05/01/2029.
 V10FQ=$'un règlement qui nomme sa pièce (« · lettre FAC-048 ») la paie'
 prouver $'V10FQ le règlement qui nomme sa pièce ne la paie pas' modules/socle/moteur/compta-1.js \
-  $'      if (!m) return;\n      x.nomme = true;' \
-  $'      return;\n      x.nomme = true;' \
+  $'if (m) { x.nomme = true; nommes.push(' \
+  $'if (m) { x.nomme = true; [].push(' \
   "$V10FQ"
 prouver $'V10FQ le règlement nommé couvre aussi les autres pièces du tiers' modules/socle/moteur/compta-1.js \
   $'x => Math.sign(x.montant) !== sens && !x.nomme).reduce(' \
@@ -36017,8 +36017,8 @@ prouver $'V10FV un bouton occupé reprend un second clic' modules/socle/ecrans/c
   $'if (false) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }' \
   $'cliqué deux fois pendant que l\'écriture part'
 prouver $'V10GD un bouton qui écrit ne se dit pas occupé' modules/socle/ecrans/cabinet/app-1.js \
-  $'if (r && typeof r.then === \'function\') marquerOccupe(r);' \
-  $'if (false) marquerOccupe(r);' \
+  $'if (r && typeof r.then === \'function\') marquerOccupe(r, k);' \
+  $'if (false) marquerOccupe(r, k);' \
   $'cliqué deux fois pendant que l\'écriture part'
 prouver $'V10FW une pièce passée à un autre journal ne se signale pas' modules/socle/ecrans/cabinet/app-2.js \
   $'const deux = doublonDe() || doublonAilleurs();' \
@@ -36889,7 +36889,7 @@ prouver $'V10LR l\'onglet « Avant SkanFact » de la fiche du client caché' mod
   $'Amira importe son registre Excel'
 
 # (1.390.299) Les trois défauts remontés au Cabinet sur un plan à six chiffres (tests/web/cabinet-formats-1390-299.test.ts).
-prouver $'V10LS les comptes proposés gardent le format du plan (436600, 401000)' modules/socle/ecrans/cabinet/app-1.js \
+prouver $'V10LS les comptes proposés gardent le format du plan (436600, 401000)' modules/socle/moteur/compta-1.js \
   $'return plan.filter(x => x.length === L && x.startsWith(c)).sort()[0] || c.padEnd(L, \'0\');' $'return c;' \
   $'face à la pièce : 436600 et 401000'
 prouver $'V10LT la pièce suivante tirée de la facture d\'un seul fournisseur' modules/socle/ecrans/cabinet/app-2.js \
@@ -37845,6 +37845,69 @@ prouver $'V26W — une pièce lue avant ne se relit pas' modules/socle/ecrans/ca
 prouver $'V26X — une case « Pièce » fausse passe, le libellé portant le bon numéro' modules/socle/ecrans/cabinet/lecture.js $'if (f.numeroSuit) f.numero = String(f.piece || \'\').trim();|||const n = f.piece && f.piece !== numeroSuivantSx(f.journal, f.serie) ? f.piece : f.numero || \'\';' $'|||const n = `${f.numero} ${f.piece}`;' $'un cabinet qui numérote lui-même garde sa suite'
 prouver $'V26Y — un cabinet qui numérote lui-même perd sa suite' modules/socle/ecrans/cabinet/lecture.js $'const auCabinet = !!suite &&' $'const auCabinet = false && !!suite &&' $'un cabinet qui numérote lui-même garde sa suite'
 prouver $'V26Z — un pied à plusieurs taux ne suffit pas quand les lignes se taisent' serveur/cabinet/detail-lecture.ts $'const piedSeul = !!calcul.taux?.parLigne' $'const piedSeul = false && !!calcul.taux?.parLigne' $'une facture d\'épicerie : la TVA de chaque taux'
+
+# 1.390.385 : le Cabinet, l'essai « Nejla » (docs/cabinet.md).
+prouver $'V22A — le crédit de TVA repris au 4364 est ignoré' modules/socle/moteur/compta-1.js $'(compteDuRole(livre, \'creditTva\'))' $'(\'\')' $'le crédit repris au 4364 se reporte de mois en mois'
+prouver $'V22B — ranger le crédit au 4364 se compte en TVA déductible en moins' modules/socle/moteur/compta-1.js $'const horsMois = e => horsDeclaration(e) || ouverture(e) || estVirementDeTva(e, comptes);' $'const horsMois = e => horsDeclaration(e) || ouverture(e);' $'ranger le crédit du mois au 4364'
+prouver $'V22C — un mois imputé sur le seul 4364 ne se reconnaît pas : il s\'écrirait deux fois' modules/socle/moteur/compta-1.js $'!(touche(ded) || surLeCredit)' $'!touche(ded)' $'un mois sans achat s\'impute sur le 4364'
+prouver $'V22D — l\'écriture de déclaration crédite le 4366 quand la TVA est au 436600' modules/socle/moteur/compta-1.js $'placerImputation(livre, decl, imputee).forEach(' $'[{ compte: \'4366\', montant: imputee }].forEach(' $'la TVA déductible, le timbre et l\'à-payer s\'écrivent aux comptes du dossier'
+prouver $'V22E — une écriture d\'avant qui a soldé le mauvais compte ne se répare pas' modules/socle/moteur/compta-1.js $'if (v >= 0.0005) { bougerAussi(c, v); bougerAussi(x.compte, -v); }' $'' $'son complément remet la TVA au bon compte'
+prouver $'V22F — un reclassement au brouillard se repropose à chaque clic' modules/socle/moteur/compta-1.js $'passees.concat(reclassements.filter(e => e.statut === \'brouillard\'))' $'passees' $'son complément remet la TVA au bon compte'
+prouver $'V22G — la créance d\'un client s\'efface avec le règlement d\'un autre' modules/socle/moteur/compta-1.js $'payer((n, f) => !n.tiers || !f.tiers || parPiece.get(f.piece).size === 1);' $'payer(() => true);' $'une ouverture que plusieurs clients portent se paie client par client'
+prouver $'V22H — un compte de l\'État que la déclaration ne lit pas se tait' modules/socle/ecrans/cabinet/app-1.js $'const nonLus = d.comptesNonLus || [];' $'const nonLus = [];' $'un compte de l\'État que la déclaration ne lit pas se dit'
+prouver $'V22I — le mois d\'avant reste à l\'écran, ses boutons actifs, pendant que le suivant se lit' modules/socle/ecrans/cabinet/app-1.js $'if (!d || (!d.erreur && d.periode !== veut)) return' $'if (!d) return' $'la page ne porte que le mois demandé'
+prouver $'V22J — une ligne du relevé sans écriture ne se dit pas avant de préparer' modules/socle/ecrans/cabinet/app-1.js $'brAvant.length ? \'brouillard\' : banqueAEcrire && !posee && !enCours ? \'banque\'' $'brAvant.length ? \'brouillard\'' $'la page ne porte que le mois demandé'
+prouver $'V22K — un mois vide se dépose sans qu\'on le dise' modules/socle/ecrans/cabinet/app-1.js $'!actif && moisSansEcriture(s.livre, s.decl.periode)' $'false' $'la page ne porte que le mois demandé'
+prouver $'V22L — un mois vide « passe ses contrôles »' modules/socle/ecrans/cabinet/app-1.js $'const vide = moisVide && !banqueAEcrire' $'const vide = false && !banqueAEcrire' $'la page ne porte que le mois demandé'
+prouver $'V22M — la case ne dit pas ce qu\'elle vaudra une fois les pièces validées' modules/socle/moteur/compta-1.js $'const n = (livre.ecritures || []).filter(attend).length;' $'const n = 0;' $'la page ne porte que le mois demandé'
+prouver $'V22N — le second clic, entre deux appels du même geste, écrit une seconde fois' modules/socle/ecrans/cabinet/app-1.js $'let b = ecrit && suite && suite.isConnected ? suite : null;' $'let b = null;' $'des clics répétés n\'écrivent les frais qu\'une fois'
+prouver $'V22O — un rapprochement raté laisse la fenêtre qui réécrit' modules/socle/ecrans/cabinet/app-2.js $'if (ecrite) { close();' $'if (false) { close();' $'des clics répétés n\'écrivent les frais qu\'une fois'
+prouver $'V22P — le découvert du relevé perd son signe' modules/socle/ecrans/cabinet/app-2.js $'montant(op && op !== \'=\' ? Math.abs(v) : v)' $'montant(Math.abs(v))' $'des clics répétés n\'écrivent les frais qu\'une fois'
+prouver $'V22Q — deux Entrée de suite écrivent deux achats' modules/socle/ecrans/cabinet/app-1.js $'if (gestesEnCours.has(cle)) return undefined;' $'' $'deux Entrée de suite n\'écrivent qu\'un achat'
+prouver $'V22R — au kilomètre, une facture déjà au livre s\'écrit sans question' modules/socle/ecrans/cabinet/app-2.js $'if (!await pasDejaAuLivreSx({ four: pr.f.four' $'if (false && !await pasDejaAuLivreSx({ four: pr.f.four' $'deux Entrée de suite n\'écrivent qu\'un achat'
+prouver $'V22S — la photo d\'un achat importé se propose à la saisie' modules/socle/ecrans/cabinet/app-2.js $'.find(z => (sansPiece || []).includes(z.e.id));' $'.find(() => false);' $'deux Entrée de suite n\'écrivent qu\'un achat'
+prouver $'V22T — « Pneus Express » n\'est pas « PNEUS EXPRESS SUARL »' web/public/v10/cabinet/cabcore.js $'return !!A.length && !!B.length && (dans(A, B) || dans(B, A));' $'return false;' $'la même facture écrite de deux façons se reconnaît'
+prouver $'V22U — le numéro « 552 » se lit dans « PE-5521 »' web/public/v10/cabinet/cabcore.js $'String(b.libelle || \'\').split(/[\\s·]+/).some(m => nu(m) === n)' $'nu(b.libelle).includes(n)' $'la même facture écrite de deux façons se reconnaît'
+prouver $'V22V — « Écrire à Dr… »' web/public/v10/cabinet/cabcore.js $'while (i < mots.length - 1 && TITRE' $'while (false && TITRE' $'le prénom d\'un interlocuteur saute son titre'
+prouver $'V22W — un mois tenu au brouillard se dit prêt à déclarer' web/public/v10/cabinet/cabcore.js $': m.brouillards > 0 ? \'provisoire\' : \'tenu\'' $': \'tenu\'' $'un mois tenu dont une écriture attend au brouillard'
+prouver $'V22X — les déclarations en retard comptent des dates, pas des dossiers' modules/socle/ecrans/cabinet/app-1.js $'pl(declarationsRestantes(enRetard), ' $'pl(enRetard.length, ' $'trois dossiers, cinq dates passées'
+prouver $'V22Y — un client accepté avec ses livres n\'est jamais daté' modules/socle/ecrans/cabinet/app-2.js $'if (d && !d.from && !d.archived) fenDebutMission(d);' $'if (debutAPreciser(d)) fenDebutMission(d);' $'un client accepté avec ses livres'
+prouver $'V22Z — « Rien n\'attend » au-dessus des brouillards du mois' modules/socle/ecrans/cabinet/app-1.js $'filter(([m, v]) => v.br && !moisDits.has(m)' $'filter(([m, v]) => false && !moisDits.has(m)' $'un client accepté avec ses livres'
+prouver $'V23A — un bulletin modifié perd la raison de sa solidarité' modules/personnel/moteur/compta-paie.js $'const cssFinie = !cssPoseePour(i.year, i.month);' $'const cssFinie = Number(s.solidarity) > 0 && !cssPoseePour(i.year, i.month);' $'la solidarité d\'un contrat ne se dit plus réglée'
+prouver $'V23B — « Solidarité 0,5 % — réglé » au-dessus d\'un net qui n\'en retient pas' modules/personnel/moteur/compta-paie.js $'if (cssFinie) delete regime.solidarity;' $'' $'la solidarité d\'un contrat ne se dit plus réglée'
+prouver $'V23C — le bulletin du Cabinet dit « 0 % » au lieu de la raison' modules/personnel/ecrans/cabinet/paie.js $'KC.phraseCss(c, b.annee, b.mois) ? ligne(' $'false ? ligne(' $'janvier 2027 au cabinet'
+prouver $'V23D — l\'embauche du mois et le premier bulletin d\'un ancien se confondent' modules/personnel/ecrans/cabinet/paie.js $'if (String(x.embauche || \'\').slice(0, 7) === ym) return' $'if (false) return' $'janvier 2027 au cabinet'
+prouver $'V23E — le SMIG, que SkanFact ne connaît pas, se compte « juste »' modules/personnel/ecrans/cabinet/paie.js $'if (bas) pasFait(' $'if (bas) ok(' $'janvier 2027 au cabinet'
+prouver $'V23F — tous les bulletins faits, le pointage reste sans suite' modules/personnel/ecrans/cabinet/paie.js $'if (fini) { s.paieVue' $'if (false) { s.paieVue' $'janvier 2027 au cabinet'
+prouver $'V23G — « Intitulé des comptes » n\'est pas reconnu, les noms viennent d\'ailleurs' modules/socle/moteur/compta-1.js $'souple ? formesDEntete(t) : [normEntete(t)]' $'[normEntete(t)]' $'« Intitulé des comptes » donne son nom à chaque compte'
+prouver $'V23H — « Montant débit » n\'est pas reconnu dans un export d\'écritures' modules/socle/moteur/compta-1.js $'if (champ && m[champ] == null) m[champ] = i;' $'' $'« Montant débit » et « Montant crédit » se lisent'
+prouver $'V23I — la paie d\'un dossier confié s\'ouvre à qui ne l\'a pas reçue' base/migrations/0281_paie_en_plus_du_role.sql $'and m.actif and m.paie' $'and m.actif' $'la paie s\'ajoute au rôle, par personne'
+prouver $'V23J — invitée avec la paie, la personne entre sans elle' base/migrations/0281_paie_en_plus_du_role.sql $'set paie = new.paie' $'set paie = m.paie' $'la paie s\'ajoute au rôle, par personne'
+prouver $'V23K — « Fait aussi la paie » cochée ne part pas' modules/socle/ecrans/cabinet/app-2.js $'S = await api.saveCollaborateur({ id: c.id, role: role2, paie: paie2 });' $'S = await api.saveCollaborateur({ id: c.id, role: r.value });' $'« Fait aussi la paie » : décochée au départ'
+prouver $'V23L — « Valider l\'écriture de paie » s\'offre à qui ne valide pas' modules/personnel/ecrans/cabinet/paie.js $'o.paieAttendSonJour ? \'\' : !peutValiderCl(dossier) ? quiValidePaie(dossier)' $'o.paieAttendSonJour ? \'\' : false ? quiValidePaie(dossier)' $'« Fait aussi la paie » : décochée au départ'
+prouver $'V23M — « Joindre à un achat » propose ceux qui ont déjà leur pièce, à côté de celui qui l\'attend' modules/socle/ecrans/cabinet/app-1.js $'(sansJustif.length ? sansJustif : autresAchats.filter(' $'(false ? sansJustif : [...sansJustif, ...autresAchats].filter(' $'une pièce lue dont le total est celui d\'un achat sans justificatif'
+prouver $'V23N — l\'en-tête du pointage couvre le premier salarié' web/public/plateforme/comptabilite.css $'.scroll-x:not(.lv-colle) table.list:not(.sa-grille) > thead th { top: 0; }' $'.scroll-x:not(.lv-colle) table.list:not(.sa-grille) > thead th { }' $'un dossier tenu : la grille dit où régler les heures supplémentaires'
+prouver $'V23O — l\'aperçu d\'un relevé déborde sur le texte d\'après' modules/socle/ecrans/cabinet/app-1.js $'!!t && getComputedStyle(sx).maxHeight === \'none\' && t.getBoundingClientRect()' $'!!t && t.getBoundingClientRect()' $'l\'aperçu d\'un relevé défile dans son cadre'
+prouver $'V23P — un jour pointé, l\'en-tête ne colle plus sous la barre' modules/personnel/ecrans/cabinet/paie.js $'tenirEntetes($(\'#pt-panneau\', el).parentElement);' $'' $'un dossier tenu : la grille dit où régler les heures supplémentaires'
+prouver $'V23Q — « Une écriture » pose le curseur dans une grille cachée' modules/socle/ecrans/cabinet/app-1.js $'if (!$(\'#sa-date\') || $(\'#sa-date\').closest(\'[hidden]\')) {' $'if (!$(\'#sa-date\')) {' $'« Une écriture » ouvre la grille sur un mois fini'
+prouver $'V23R — « Saisie de … » revient sur une pièce déjà traitée' modules/socle/ecrans/cabinet/app-2.js $'if (!y || y.etat[2] !== \'ordre\') return false;' $'return false;' $'« Une écriture » ouvre la grille sur un mois fini'
+prouver $'V23S — la lecture d\'un dossier tenu parle des réglages d\'un client sans compte' modules/socle/ecrans/cabinet/app-1.js $'<span id="lu-accord">${d.manual ?' $'<span id="lu-accord">${false ?' $'« Une écriture » ouvre la grille sur un mois fini'
+prouver $'V23T — le miroir se propose dans un mois déjà déposé' modules/socle/ecrans/cabinet/app-1.js $'while (m < jour.slice(0, 7) && moisDeclareCp(dossier, m)) m = moisSuivant(m);' $'' $'une contre-passation se date'
+prouver $'V23U — 401000 dans la grille ne demande pas quel fournisseur' modules/socle/ecrans/cabinet/app-2.js $'sorte = { 40: \'Fournisseur\', 41: \'Client\' }[n.slice(0, 2)];' $'sorte = \'\';' $'401000 dans la grille demande quel fournisseur'
+prouver $'V23V — « steg » fait un second fournisseur à côté de « STEG »' modules/socle/ecrans/cabinet/app-2.js $'if (c) { p.lignes[i].tiers = c.nom; inp.value = c.nom; }' $'if (false) { p.lignes[i].tiers = c.nom; }' $'401000 dans la grille demande quel fournisseur'
+prouver $'V23W — une écriture validée au compte d\'attente ne s\'impute pas de son menu' modules/socle/ecrans/cabinet/app-2.js $'if (at && !lectureSeuleLivre()) a.push(' $'if (false) a.push(' $'une écriture validée au compte d\'attente s\'impute'
+prouver $'V23X — imputée, une écriture se propose encore d\'imputer' modules/socle/ecrans/cabinet/app-1.js $'return l && !repris ?' $'return l ?' $'une écriture validée au compte d\'attente s\'impute'
+prouver $'V23Y — le compte d\'amortissement du tableau collé est ignoré' modules/socle/ecrans/cabinet/app-2.js $'compteAmort: x.compteAmort || compteAmortDe(' $'compteAmort: compteAmortDe(' $'un client créé demande son début de mission, sa fiche dit par où commencer'
+prouver $'V23Z — une liste de salariés part un envoi par salarié' web/public/plateforme/pont-cabinet.js $'if (r.faits.length) await envoyer(r.faits).catch(' $'if (r.faits.length) for (const s of r.faits) await envoyer([s]).catch(' $'un client créé demande son début de mission, sa fiche dit par où commencer'
+prouver $'V23Z1 — « 640 » ne trouve pas 640,125 dans la recherche de tous les dossiers' serveur/cabinet/routes.ts $'haut = montant && query.entier === \'1\' ?' $'haut = false ?' $'la recherche générale trouve un montant'
+prouver $'V23Z2 — la recherche générale ne regarde que le dossier ouvert' modules/socle/ecrans/cabinet/app-2.js $'sel = 0; draw(); chercherPartout(); };' $'sel = 0; draw(); };' $'la recherche générale trouve un montant'
+prouver $'V23Z3 — la recherche d\'un livre ne lit pas le tiers qu\'elle annonce' modules/socle/moteur/compta-1.js $'${l.compte} ${l.libelle} ${l.tiers || \'\'}' $'${l.compte} ${l.libelle}' $'la recherche générale trouve un montant'
+prouver $'V23Z4 — « Confier à… » pose le rôle d\'avant un changement' modules/socle/ecrans/cabinet/app-1.js $'      await refresh();
+      const c = collabDe(id);' $'      const c = collabDe(id);' $'« Confier à… » prend le rôle de la base'
+prouver $'V23Z5 — la Saisie exporte le FEC' modules/socle/ecrans/cabinet/app-2.js $'x && !peutValiderCl(dossier) && (x.cle === \'export-fec\'' $'false && (x.cle === \'export-fec\'' $'« Confier à… » prend le rôle de la base'
+prouver $'V23Z6 — Échap laisse « Confier à… » ouvert' modules/socle/ecrans/cabinet/app-1.js $'(fermerMenusCd() || fermerMenusFd())) e.preventDefault();' $'false) e.preventDefault();' $'« Confier à… » prend le rôle de la base'
+prouver $'V23Z7 — « déjà déclaré jusqu\'à » est coché d\'office' modules/socle/ecrans/cabinet/app-2.js $'const garde = possibles.includes(avantSel.value) ? avantSel.value : \'\';' $'const garde = possibles[possibles.length - 1] || \'\';' $'demande jusqu\'où le comptable d\'avant a déclaré'
+prouver $'V23Z8 — l\'écran du code parle d\'une entreprise au comptable' web/src/ecrans/CodeCourriel.tsx $'<VitrinePremiereFois {...venue} code />' $'<VitrinePremiereFois code />' $'devant le code reçu par e-mail, la page parle encore de son cabinet'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

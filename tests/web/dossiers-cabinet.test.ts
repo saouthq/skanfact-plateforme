@@ -273,6 +273,8 @@ describe('les Dossiers du Cabinet, à la souris', () => {
     await tache.getByRole('button', { name: 'Préciser…' }).click();
     await fen.locator('[data-dm="autre"]').click();
     await fen.locator('#dm-autre').selectOption('2026-07');
+    // (1.390.385) Des mois finis depuis : jusqu'où sont-ils déjà déclarés ? La question attend sa réponse.
+    if (await fen.locator('#dm-avant-l').isVisible()) await fen.locator('#dm-avant').selectOption('');
     expect(await fen.locator('#ok').innerText()).toBe('Commencer en juillet 2026');
     await fen.locator('#ok').click();
     await expect.poll(() => p.locator('#toast').innerText()).toMatch(/^Hôtel Les Pins : ta mission commence en juillet 2026\. Rien ne lui est réclamé avant\./);

@@ -409,6 +409,59 @@ describe('la paie tenue par le cabinet', () => {
     expect(((await appeler('GET', `/entreprises/${d.ent}/paie/dossier`, p.jeton)).corps.objets as unknown[]).length).toBe(2);
   });
 
+  // (1.390.385, 0281) La paie en plus du rôle : dans un petit cabinet, c'est la personne qui saisit qui fait la paie.
+  it('la paie s\'ajoute au rôle, par personne : sur ses dossiers confiés dont le mandat la comprend ; elle ne bouge pas avec le rôle et tombe au départ', async () => {
+    const d = await dossier();
+    const equipe = async () => (await appeler('GET', `/cabinets/${d.cabinet}/equipe`, d.associe.jeton)).corps as { membres: { membre: string; utilisateur: string; roles: string[]; paie: boolean }[]; invitations: { email: string; role: string; paie: boolean }[] };
+    const lui = async () => (await equipe()).membres.find((m) => m.utilisateur === d.assistant.utilisateur);
+    const membre = String((await lui())?.membre);
+    const changer = (corps: unknown, qui = d.associe) => appeler('PUT', `/cabinets/${d.cabinet}/membres/${membre}`, qui.jeton, corps);
+    const lire = async (ent = d.ent) => (await appeler('GET', `/entreprises/${ent}/paie/dossier`, d.assistant.jeton)).statut;
+    const mesPaies = async () => ((await appeler('GET', `/cabinets/${d.cabinet}/paie?mois=2025-04`, d.assistant.jeton)).corps.dossiers as { entreprise: string }[]).map((x) => x.entreprise);
+    // Personne ne l'a au départ ; qui n'est pas associé ne la donne pas.
+    expect(await lui()).toMatchObject({ roles: ['saisie'], paie: false });
+    expect((await changer({ paie: true }, d.collaborateur)).statut).toBe(403);
+    expect((await changer({})).statut).toBe(400);
+    // Donnée, elle ne vaut pas sans le mandat de la paie, ni sur un dossier qui ne lui est pas confié.
+    expect((await changer({ paie: true })).statut).toBe(200);
+    expect(await lui()).toMatchObject({ roles: ['saisie'], paie: true });
+    expect(await lire()).toBe(403);
+    expect((await appeler('PUT', `/entreprises/${d.ent}/mandat/perimetre`, d.client.jeton, { perimetre: ['comptabilite', 'paie'] })).statut).toBe(200);
+    expect(await lire()).toBe(200);
+    expect(await mesPaies()).toEqual([d.ent]);
+    const tenu = String((await appeler('POST', `/cabinets/${d.cabinet}/dossiers`, d.associe.jeton, { raisonSociale: 'Garage Triki' })).corps.entreprise);
+    expect(await lire(tenu)).toBe(404);
+    // Il fait la paie ET la saisie ; il ne valide toujours pas.
+    expect((await ecrire(d.ent, d.assistant, [objet('employees', SALARIE), objet('payslips', bulletin(4))])).statut).toBe(200);
+    const e = await appeler('POST', `/entreprises/${d.ent}/compta/ecritures`, d.assistant.jeton, { date: '2025-04-30', journal: 'OD', piece: 'OD-1', libelle: 'Honoraires', lignes: [{ compte: '6226', debit: '10,250' }, { compte: '401', credit: '10,250' }] });
+    expect(e.statut, JSON.stringify(e.corps)).toBe(201);
+    expect((await appeler('POST', `/entreprises/${d.ent}/compta/ecritures/valider`, d.assistant.jeton, { ids: [e.corps.id] })).statut).toBe(403);
+    // Une page ouverte avant, qui ne connaît que le rôle, ne la lui retire pas ; le rôle qui change non plus.
+    expect((await changer({ role: 'revision' })).statut).toBe(200);
+    expect(await lui()).toMatchObject({ roles: ['revision'], paie: true });
+    expect(await lire()).toBe(200);
+    // Décochée : fermée à la demande suivante. Le geste se lit dans la trace de l'équipe, une fois par changement.
+    expect((await changer({ paie: false })).statut).toBe(200);
+    expect((await changer({ paie: false })).statut).toBe(200);
+    expect(await lire()).toBe(403);
+    expect(await mesPaies()).toEqual([]);
+    const trace = (await appeler('GET', `/cabinets/${d.cabinet}/equipe/trace`, d.associe.jeton)).corps.trace as { geste: string; apres: { paie?: boolean } | null }[];
+    expect(trace.filter((x) => x.geste === 'cabinet.equipe.paie').map((x) => x.apres?.paie)).toEqual([false, true]);
+    // Partie avec la paie, réinvitée sans : elle ne la retrouve pas. Invitée avec : elle entre avec.
+    expect((await changer({ paie: true })).statut).toBe(200);
+    expect((await appeler('DELETE', `/cabinets/${d.cabinet}/membres/${membre}`, d.associe.jeton)).statut).toBe(200);
+    const revenir = async (paie?: boolean) => {
+      const inv = await appeler('POST', `/cabinets/${d.cabinet}/invitations`, d.associe.jeton, { email: d.assistant.email, role: 'saisie', ...(paie === undefined ? {} : { paie }) });
+      expect(inv.statut, JSON.stringify(inv.corps)).toBe(201);
+      expect((await equipe()).invitations.map((i) => [i.role, i.paie])).toEqual([['saisie', paie === true]]);
+      expect((await appeler('POST', '/invitations/accepter', d.assistant.jeton, { jeton: inv.corps.jeton })).statut).toBe(200);
+      return (await lui())?.paie;
+    };
+    expect(await revenir()).toBe(false);
+    expect((await appeler('DELETE', `/cabinets/${d.cabinet}/membres/${membre}`, d.associe.jeton)).statut).toBe(200);
+    expect(await revenir(true)).toBe(true);
+  });
+
   it('(16 § 10.1, 13) le cabinet lit la CIN d\'un salarié, jamais son RIB ; ce qu\'il enregistre garde le RIB du client', async () => {
     const d = await dossier();
     expect((await appeler('PUT', `/entreprises/${d.ent}/mandat/perimetre`, d.client.jeton, { perimetre: ['comptabilite', 'paie'] })).statut).toBe(200);

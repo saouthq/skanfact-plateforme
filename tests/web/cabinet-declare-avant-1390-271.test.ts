@@ -61,10 +61,14 @@ describe('(1.390.271) un dossier repris : ce que le comptable d\'avant a déjà 
     await q.waitFor({ timeout: 20_000 });
     expect(await q.locator('#dm-avant-l').isVisible()).toBe(false);
     await q.locator('[data-dm="2026-01"]').click();
-    // Le dernier mois fini (octobre) se déclare ce mois-ci, par toi : la question s'arrête à septembre, proposé.
+    // Le dernier mois fini (octobre) se déclare ce mois-ci, par toi : la question s'arrête à septembre. (1.390.385) Elle
+    // attend sa réponse : rien n'est coché d'office, et le bouton le dit.
     expect(await q.locator('#dm-avant-l').isVisible()).toBe(true);
-    expect(await q.locator('#dm-avant').inputValue()).toBe('2026-09');
-    expect((await q.locator('#dm-avant option').allInnerTexts()).map(net)).toEqual(['Rien : je dépose ces mois moi-même', 'septembre 2026', 'août 2026', 'juillet 2026', 'juin 2026', 'mai 2026', 'avril 2026', 'mars 2026', 'février 2026', 'janvier 2026']);
+    expect(await q.locator('#dm-avant').inputValue()).toBe('?');
+    expect(net(await q.locator('#ok').innerText())).toBe('Dis ce qui est déjà déclaré');
+    expect(await q.locator('#ok').isDisabled()).toBe(true);
+    await q.locator('#dm-avant').selectOption('2026-09');
+    expect((await q.locator('#dm-avant option').allInnerTexts()).map(net)).toEqual(['À choisir…', 'Rien : je dépose ces mois moi-même', 'septembre 2026', 'août 2026', 'juillet 2026', 'juin 2026', 'mai 2026', 'avril 2026', 'mars 2026', 'février 2026', 'janvier 2026']);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-declare-avant-1.png') });
     expect(net(await q.locator('#ok').innerText())).toBe('Commencer en janvier 2026');
     await q.locator('#ok').click();

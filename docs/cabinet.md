@@ -177,7 +177,8 @@ cabinet ; l'exemple à six clients fictifs n'est pas encore en ligne (le bouton 
   validée, datée de demain, inconnue) est nommée avec sa raison et ne troue pas la numérotation.
 - **Contre-passer** (`compta.contrepasser`) et **extourner** (`compta.extourner`) une écriture SAISIE :
   le miroir est posé et validé d'un geste (comme la v10) ; la contre-passation au jour demandé,
-  jamais avant l'écriture ni dans la période close (premier jour ouvert) ; l'extourne au premier du
+  jamais avant l'écriture ni dans la période close (premier jour ouvert) ; l'écran propose le dernier jour du premier mois
+  pas encore déposé, et ce jour se change (1.390.385) ; l'extourne au premier du
   mois suivant, refusée si ce jour est clos, jamais pour des à-nouveaux ni une écriture contre-passée.
 - **Lettrer** (`compta.lettrer`, tables `compta.lettrage` et `compta.ligne_lettree`) des écritures
   validées d'un même compte dont la somme fait zéro (« il reste 690,000 » sinon), une lettre unique
@@ -1326,7 +1327,11 @@ il n'ouvre plus le cabinet ni ses dossiers) ; **personne ne change son propre r�
 un autre associé le fait, et le cabinet garde donc toujours un associé. Une invitation qui attend
 s'annule. **Le rôle changé au cabinet vaut tout de suite sur les dossiers déjà confiés** (1.390.383, migration `0280`) : le
 dossier qui portait l'ancien rôle prend le nouveau, un rôle qui baisse baisse partout, un rôle étroit posé exprès sur un
-dossier y reste quand la personne monte ; la fenêtre le dit avant, avec le nombre de dossiers. **Confier un dossier** : dans sa fiche (onglet Suivi), un rôle posé sur une personne le lui
+dossier y reste quand la personne monte ; la fenêtre le dit avant, avec le nombre de dossiers. **La paie se donne en plus du
+rôle** (1.390.385, migration `0281`) : « Fait aussi la paie », une case par personne, décochée au départ, à l'invitation et
+dans « Changer son rôle ». Elle ouvre les salaires des dossiers qu'on lui confie et dont le mandat comprend la paie ; elle
+n'ouvre ni la validation ni un dossier de plus, ne bouge pas quand le rôle change, et tombe quand la personne part. La
+supervision voit la paie sans elle. **Confier un dossier** : dans sa fiche (onglet Suivi), un rôle posé sur une personne le lui
 confie (`confier_dossier`, brique 36) ; sans rôle posé, le dossier ne lui est pas ouvert — seuls les
 associés voient tous les dossiers (la v10 : « son rôle général » s'appliquait partout). Chaque geste
 se trace au nom du cabinet.
@@ -2246,3 +2251,56 @@ marquée (**À VÉRIFIER** avec un comptable pilote : faut-il la distinguer dans
 **Les adaptations** : `web/v10/reprise-fec-livre.txt` (le bouton, le titre de la fenêtre, le bloc « Un FEC ») ; le
 point de contact (`lireEcrituresTableur`). **Les tests** : `tests/v10/fec.test.ts` (l'historique d'une année, les
 journaux d'Odoo, l'analyse de la v10 sur le texte produit) ; à la souris `tests/web/cabinet-fec-livre.test.ts`.
+
+## L'essai du cabinet (1.390.385)
+
+Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'un autre logiciel. Ce que le code tient depuis :
+
+**La déclaration du mois**
+- Le **crédit de TVA** se lit sur le compte de la TVA déductible **et** sur le 4364 « crédit de TVA à reporter » (le rôle
+  `creditTva`). L'écriture du mois solde **les comptes du dossier** : une TVA déductible au 436600 se solde au 436600. Une
+  écriture passée avant, qui avait soldé le 4366, se dit et se répare par son complément. Ranger le crédit au 4364 n'est ni
+  une TVA déductible en moins, ni l'écriture du mois.
+- Un **compte de l'État que la déclaration ne lit pas** (un timbre au 437500, repris d'un autre plan) se dit, dans la
+  déclaration et à l'import. « Choisir les comptes de la déclaration… » pose le compte de chaque case sur la fiche du
+  dossier (`rolesCabinet`). SkanFact ne devine pas la correspondance (**À VÉRIFIER** par le comptable).
+- L'écran porte **le mois demandé, ou aucun** : pendant qu'un mois se lit, aucun bouton d'un autre mois n'est là. Une ligne
+  du relevé sans écriture se dit avant « Préparer ». Un mois sans aucune écriture se dit vide, et le déposer « néant » se
+  confirme. Une case dont des pièces attendent au brouillard dit ce qu'elle vaudra « une fois validé ».
+
+**Une écriture, une seule fois**
+- Un bouton reste retenu **jusqu'à la fin du geste entier** (écrire, puis rapprocher), et un geste du clavier ne repart pas
+  tant qu'il court (`unSeulGeste`). Si l'écriture est entrée et pas son rapprochement, la fenêtre se ferme et le dit.
+- **La même facture sous un nom écrit autrement** (« Pneus Express », « PNEUS EXPRESS SUARL ») se reconnaît partout par une
+  seule fonction (`CabCore.memeAchat`) : le même fournisseur et le même numéro, c'est elle ; le même fournisseur, le même
+  total et le même jour, « peut-être ». La question se pose avant d'écrire, à la saisie, au kilomètre et avant de valider un lot.
+
+**Le début de mission** est le même partout (`debutMissionDe` : la fiche, sinon le premier mois des livres d'un client relié).
+Il se demande à l'acceptation de **tout** client, même quand ses livres sont déjà pleins, et propose le mois que le client a
+écrit. Ce qui reste au brouillard et au compte d'attente **attend**, sur la fiche : elle ne dit plus « Rien n'attend ».
+
+**Les échéances** comptent les déclarations à faire par dossier (« 9 déclarations en retard »), et les dates passées à côté.
+Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « prêt ».
+
+**Les gestes de tous les jours**
+- **La grille demande le tiers** : sur un compte de fournisseurs (40) ou de clients (41), la colonne de l'intitulé devient
+  « Fournisseur : lequel ? ». Facultative ; elle propose les noms du livre et reprend l'écriture qu'il en a déjà.
+- **Contre-passer se date** : le dernier jour du premier mois pas encore déposé, à changer dans la fenêtre ; un mois déposé
+  se dit. **Imputer** le compte d'attente se fait de toute écriture validée (son menu, l'alerte de la déclaration, la
+  clôture, la révision du 471), par la même fenêtre que la réponse d'un client.
+- **« Une écriture »** ouvre la grille même quand le mois est fini. La grille ouverte pour une pièce l'oublie dès que la
+  pièce est traitée ailleurs (`oublierPieceFaiteSx`).
+- **La recherche générale** (Ctrl K) trouve un montant, un numéro de pièce ou un tiers dans les livres de tous les dossiers
+  de la personne (`GET /cabinets/:cabinet/recherche`, douze au plus, les plus récentes d'abord). Un montant sans décimales
+  vaut pour sa partie entière.
+- **Un tableau collé** : les salariés partent en un seul envoi (102 demandes pour six salariés avant) et la colonne
+  « Famille » se voit avant d'entrer ; les biens gardent leur compte d'amortissement.
+- **« Confier à… »** relit l'équipe avant d'écrire : le rôle posé est celui de la base. **Qui ne valide pas n'exporte ni le
+  FEC, ni la balance, ni le grand livre** (`cadrage/03` § 3.1), à l'écran seulement : il lit les livres de toute façon.
+- **« Déjà déclaré jusqu'à »** attend une réponse : rien n'est coché d'office.
+
+**Une écriture par ticket de caisse** : la règle n'a pas changé. Une seule écriture par Z (`docs/caisse.md`, « l'écriture
+par session ») allégerait le livre d'une boutique ; elle est à décider avec un comptable (**À VÉRIFIER** : par session ou par
+jour).
+
+**Les preuves** : V22A à V23Z8 (`tests/preuves.sh`).

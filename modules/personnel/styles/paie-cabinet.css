@@ -124,6 +124,9 @@
 .cp-pa-liste-fin { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
 .cp-pa-avant { margin: 12px 4px 0; }
 #pa-controles .ctrl-geste.ok b { font-weight: 600; }
+/* (1.390.385, N7) Ce que SkanFact ne sait pas contrôler : un « ? », jamais une coche. */
+#pa-controles .ctrl-geste.pasfait b { font-weight: 600; }
+#pa-controles .cp-pa-q { display: inline-block; min-width: .9em; text-align: center; font-weight: 700; color: var(--sb-ambre-texte); }
 
 /* (plateforme) 1.238.0 — l'échéancier des avances : une pastille par mois, retenu, à venir, oublié. */
 .cp-pa-echeancier { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
