@@ -25,7 +25,7 @@ const C = codeDeLEcran<{
   examenLecture: (lue: unknown, choix: Record<string, string>, data: unknown, jour?: string) => Examen;
   controleLecture: (achat: unknown, lu: unknown, societe: unknown) => { juste: boolean | null; ecarts: Ecart[]; arrondi: number };
   purchaseTotals: (p: unknown, societe: unknown) => { totalHT: number; totalVAT: number; totalTTC: number; fees: number };
-}>('core.js');
+}>('lecture-piece.js');
 
 type L = [string, string, string | null, string | null, string?, string?];
 const piece = (lignes: L[], o: Partial<ReponseIA> = {}): ReponseIA => ({
@@ -199,6 +199,114 @@ describe('le modèle lit, le code calcule', () => {
     const controle = (o: Partial<Ligne>) => C.controleLecture({ currency: 'DT', fees: 0, lines: e.prep.lines.map((l, i) => (i === 0 ? { ...l, ...o } : l)) }, e.calcul.lu, SOCIETE);
     expect(controle({}).juste).toBe(true);
     expect(controle({ unitPrice: 60 })).toMatchObject({ juste: false, ecarts: [{ quoi: 'total', lu: 93 }, { quoi: 'ht' }, { quoi: 'tva' }] });
+  });
+
+  // ── (1.390.390) La relecture du 23/12/2026 : ce que le calcul disait « juste » à tort, et ce qu'il disait faux à tort. ──
+
+  it('des montants négatifs font un avoir à confirmer, quoi que l\'IA en dise ; dit « facture », la case reste ouverte', () => {
+    const data = { suppliers: [], company: SOCIETE };
+    const negative = (nature: ReponseIA['nature']) => piece([['Régularisation 2025', '-2', '50.000', '-100.000', '19']], { nature, totalHT: '-100.000', totalTVA: '-19.000', totalTTC: '-119.000' });
+    for (const nature of ['facture', 'autre', 'ticket', ''] as const) {
+      const e = examen(negative(nature));
+      expect([nature, e.prep.head.kind, totaux(e), e.calcul.juste]).toEqual([nature, 'avoir', [100, 19, 119], true]);
+      expect(e.doutes).toMatchObject([{ cle: 'nature', ouvert: true, valeurs: [{ valeur: 'avoir', juste: true }, { valeur: 'facture', juste: false }] }]);
+      expect(propositionDeLIA(negative(nature)).lecture.kind).toBe('avoir');
+      expect(examen(negative(nature), { nature: 'avoir' }).doutes[0]?.ouvert).toBe(false);
+      const facture = examen(negative(nature), { nature: 'facture' });
+      expect([facture.prep.head.kind, facture.doutes[0]?.ouvert]).toEqual(['facture', true]);
+    }
+    expect(rendreTout(propositionDeLIA(negative('facture')).remarques, 'fr')).toContain('Les montants de la pièce sont négatifs, elle se compte en avoir : confirme-le, il diminue ce que tu dois au fournisseur.');
+    // La même, lue avant la 1.390.387 et restée dans la pile, sans nature ni faits bruts.
+    const ancienne = { moteur: 'ia', supplier: 'Droguerie du Port', number: 'R-7', date: '2026-10-05', fees: null, totalHT: '-100.000', totalTTC: '-119.000', lines: [{ label: 'Régularisation', qty: '-2', unitPrice: '50', vatRate: '19' }], doutes: [] };
+    const a = C.examenLecture(ancienne, {}, data, '2026-12-23');
+    expect([a.prep.head.kind, totaux(a)[2], a.doutes.map((d) => [d.cle, d.ouvert])]).toEqual(['avoir', 119, [['nature', true]]]);
+  });
+
+  it('un avoir aux lignes négatives se compte en positif, que ses totaux soient absents, réduits à la TVA ou imprimés en positif', () => {
+    const lignes: L[] = [['Retour colliers', '-3', '5.000', '-15.000', '19']];
+    for (const [o, juste] of [[{}, null], [{ totalTVA: '-2.850' }, null], [{ totalHT: '15.000', totalTVA: '2.850', totalTTC: '17.850' }, true]] as const) {
+      const e = examen(piece(lignes, { nature: 'avoir', ...o }));
+      expect([e.prep.head.kind, totaux(e), e.calcul.juste]).toEqual(['avoir', [15, 2.85, 17.85], juste]);
+    }
+    // Des frais de reprise gardés par le fournisseur : l'avoir garde ses signes entre ses lignes.
+    const mele = examen(piece([['Retour pompe', '-1', '80.000', '-80.000', '19'], ['Frais de reprise', '1', '12.000', '12.000', '19']], { nature: 'avoir', totalHT: '-68.000', totalTVA: '-12.920', totalTTC: '-80.920' }));
+    expect([totaux(mele), mele.calcul.juste]).toEqual([[68, 12.92, 80.92], true]);
+  });
+
+  it('le timbre lu aussi comme une ligne ne se compte qu\'une fois, et ne s\'ajoute au total que si la pièce le prouve', () => {
+    const ticket = piece([['Courses', '1', '45.400', '45.400', '19'], ['Timbre fiscal', '1', '0.100', '0.100']], { nature: 'ticket', timbre: '0.100', totalTTC: '45.500',
+      doutes: [{ champ: 'prixUnitaire', ligne: 1, valeurs: ['45.400', '46.400'], raison: 'floue' }] });
+    const e = examen(ticket);
+    expect([totaux(e)[2], e.calcul.juste, e.prep.lines.map((l) => l.label)]).toEqual([45.5, true, ['Courses']]);
+    const forfait = examen(piece([['Timbre', '1', '1.000', '1.000', '0'], ['Pose', '1', '100.000', '100.000', '0']], { timbre: '1.000', totalTTC: '101.000' }));
+    expect([totaux(forfait)[2], forfait.calcul.juste]).toEqual([101, true]);
+    // Une lecture gardée dans la pile avec sa ligne de timbre : le doute de la ligne suivante suit sa ligne.
+    const brut = { ...propositionDeLIA(piece([['Pose', '1', '100.000', '100.000', '0']], { timbre: '1.000', totalTTC: '101.000' })).lecture.brut };
+    brut.lignes = [{ label: 'Droit de timbre', qty: '1', prix: '1.000', remise: null, taux: null, total: '1.000' }, ...brut.lignes];
+    const pile = C.examenLecture({ moteur: 'ia', brut, doutes: [{ champ: 'prixUnitaire', ligne: 1, valeurs: ['100.000', '160.000'], raison: '' }] }, {}, { suppliers: [], company: SOCIETE }, '2026-12-23');
+    expect([totaux(pile)[2], pile.prep.lines.length, pile.doutes.map((d) => d.ligne)]).toEqual([101, 1, [0]]);
+    // « Dont timbre 0,100 », déjà dans les lignes : rien ne prouve un total de 45,600. Le total imprimé reste, et l'écart se dit.
+    const dont = examen(piece([['Courses', '1', '45.500', '45.500', '19']], { nature: 'ticket', timbre: '0.100', totalTTC: '45.500' }));
+    expect(dont.calcul).toMatchObject({ juste: false, lu: { total: '45.500' }, ecarts: [{ quoi: 'total', lu: 45.5, calcule: 45.6, timbre: 0.1 }] });
+    // Vidé d'un geste (« Timbre et frais » à zéro), l'écart s'éteint.
+    expect(C.controleLecture({ currency: 'DT', fees: 0, lines: dont.prep.lines }, dont.calcul.lu, SOCIETE).juste).toBe(true);
+    // Un carnet de timbres au prix du timbre fiscal reste un article.
+    expect(examen(piece([['Timbres-poste', '1', '1.000', '1.000', '0'], ['Papier', '1', '9.000', '9.000', '0']], { timbre: '1.000', totalTTC: '11.000' })).prep.lines.length).toBe(2);
+    // Un « Total TTC » écrit avant le timbre : la phrase nomme les deux montants, elle ne prête pas leur somme à la pièce.
+    const avant = propositionDeLIA(piece([['Papier', '1', '100.000', '100.000', '19']], { totalHT: '100.000', totalTVA: '19.000', totalTTC: '119.000', timbre: '1.000' }));
+    expect((rendreTout(avant.remarques, 'fr') as string[])[0]).toBe('Recompté depuis les montants lus, le total fait 120,000\u00a0DT : le total TTC de la pièce, 119,000\u00a0DT, plus son timbre de 1,000\u00a0DT.');
+  });
+
+  it('une remise en pied, le hors taxes écrit avant elle ou lu de travers : le total de la pièce reste le sien', () => {
+    const remise = piece([['Carrelage', '1', '100.000', '100.000', '19']], { remiseTotale: '10.000', totalHT: '100.000', totalTVA: '17.100', timbre: '1.000', totalTTC: '108.100' });
+    expect([examen(remise).calcul.juste, totaux(examen(remise))]).toEqual([true, [90, 17.1, 108.1]]);
+    expect(totaux(examen({ ...remise, remiseTotale: '-10.000' }))).toEqual([90, 17.1, 108.1]);
+    const travers = examen(piece([['Carrelage', '1', '100.000', '100.000', '19']], { totalHT: '180.000', totalTVA: '19.000', timbre: '1.000', totalTTC: '120.000' }));
+    expect(totaux(travers)).toEqual([100, 19, 120]);
+    expect(travers.calcul.ecarts).toEqual([{ quoi: 'ht', lu: 180, calcule: 100 }]);
+  });
+
+  it('un prix mal lu de quelques centimes n\'est pas un arrondi : rien ne s\'étale sur les autres lignes, et le doute se dit', () => {
+    const dix = (prix: string, faux: string, t: string): L[] => Array.from({ length: 10 }, (_, i) => [`Article ${i + 1}`, '1', i === 4 ? faux : prix, null, t]);
+    for (const [r, devise, ecart] of [
+      [piece(dix('9.99', '9.94', '0'), { devise: 'EUR', totalHT: '99.90', totalTTC: '99.90', netAPayer: '99.90' }), 'EUR', { quoi: 'total', lu: 99.9, calcule: 99.85 }],
+      [piece(dix('9.99', '9.94', '0'), { devise: 'EUR', totalTTC: '99.90' }), 'EUR', { quoi: 'total', lu: 99.9, calcule: 99.85 }],
+      [piece(dix('9.99', '9.94', '19'), { devise: 'EUR', totalHT: '99.90', totalTVA: '18.98', totalTTC: '118.88' }), 'EUR', { quoi: 'total', lu: 118.88, calcule: 118.84 }],
+      [piece(dix('9.99', '9.94', '19'), { devise: 'EUR', totalTTC: '118.88' }), 'EUR', { quoi: 'total', lu: 118.88, calcule: 118.84 }],
+      [piece(dix('9.990', '9.985', '0'), { totalHT: '99.900', totalTTC: '99.900' }), 'DT', { quoi: 'total', lu: 99.9, calcule: 99.895 }],
+    ] as const) {
+      const e = examen(r);
+      expect(e.prep.lines.map((l) => l.unitPrice), JSON.stringify(ecart)).toEqual(dix('9.99', '9.94', '0').map((_, i) => (i === 4 ? (devise === 'DT' ? 9.985 : 9.94) : 9.99)));
+      expect(e.calcul.juste).toBe(false);
+      expect(e.calcul.ecarts[0]).toEqual(ecart);
+    }
+    // La vraie pièce, elle, tombe juste ; sa TVA comptée ligne par ligne (19,00) aussi, au centime d'arrondi près.
+    expect(examen(piece(dix('9.99', '9.99', '19'), { devise: 'EUR', totalHT: '99.90', totalTVA: '18.98', totalTTC: '118.88' })).calcul.juste).toBe(true);
+    expect(examen(piece(dix('9.99', '9.99', '19'), { devise: 'EUR', totalHT: '99.90', totalTVA: '19.00', totalTTC: '118.90' })).calcul.juste).toBe(true);
+  });
+
+  it('un seul taux au pied, qui ne couvre pas toute la pièce : la base désigne les lignes taxées, chacune se tranche', () => {
+    const r = piece([['Tuiles', '10', '10.000', '100.000'], ['Transport', '1', '30.000', '30.000']], { totalHT: '130.000', totalTVA: '19.000', tvas: [{ taux: '19', base: '100.000', montant: '19.000' }], timbre: '1.000', totalTTC: '150.000', netAPayer: '150.000' });
+    const e = examen(r);
+    expect([totaux(e), e.calcul.juste, e.prep.lines.map((l) => l.vatRate)]).toEqual([[130, 19, 150], true, [19, 0]]);
+    expect(e.doutes.map((d) => [d.cle, d.ouvert, d.valeurs])).toEqual([
+      ['taux:0', true, [{ valeur: '0', juste: false }, { valeur: '19', juste: true }]], ['taux:1', true, [{ valeur: '0', juste: true }, { valeur: '19', juste: false }]]]);
+    expect(examen(r, { 'taux:0': '19', 'taux:1': '0' }).doutes.map((d) => d.ouvert)).toEqual([false, false]);
+    expect(rendreTout(propositionDeLIA(r).remarques, 'fr')).toContain('La pièce écrit sa TVA au pied, pas sur chaque ligne : choisis le taux des lignes qui ne le portent pas avant de valider.');
+    // La base couvre toute la pièce : rien ne se demande, comme avant.
+    expect(examen({ ...r, totalTVA: '24.700', tvas: [{ taux: '19', base: '130.000', montant: '24.700' }], totalTTC: '155.700', netAPayer: '155.700' }).doutes).toEqual([]);
+  });
+
+  it('la FODEC d\'une pièce à deux taux entre dans la base que la pièce imprime', () => {
+    const e = examen(piece([['Carton', '1', '1000.000', '1000.000', '19'], ['Livre', '1', '100.000', '100.000', '7']], { totalHT: '1100.000', fodec: '10.000', totalTVA: '198.900', tvas: [{ taux: '19', base: '1010.000', montant: '191.900' }, { taux: '7', base: '100.000', montant: '7.000' }], timbre: '1.000', totalTTC: '1309.900', netAPayer: '1309.900' }));
+    expect([totaux(e), e.calcul.juste, e.prep.lines.map((l) => [l.label, l.vatRate])]).toEqual([[1110, 198.9, 1309.9], true, [['Carton', 19], ['Livre', 7], ['FODEC', 19]]]);
+  });
+
+  it('un bon de réduction sur un ticket en TTC : le total tombe au millime, l\'écart que le moteur ne tient pas va à une autre ligne', () => {
+    const e = examen(piece([['Casque', '1', '1752.895', '1752.895', '7'], ['Remise fidélité', '1', '-35.058', '-35.058', '7']], { nature: 'ticket', totalTTC: '1717.837' }));
+    expect([e.calcul.base, totaux(e)[2], e.calcul.juste]).toEqual(['TTC', 1717.837, true]);
+    // Ce que la pièce écrit se montre tel quel.
+    expect(e.calcul.lignes[0]?.ecrit).toEqual({ prix: '1752.895', total: '1752.895' });
   });
 
   // Le tirage : des pièces HT et TTC, d'un à soixante lignes, un ou plusieurs taux, timbre ou non, un à trois totaux lus. La

@@ -73,6 +73,26 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
   const nb = (x: unknown) => Number(x && typeof x === 'object' && '~n' in x ? (x as { '~n': string })['~n'] : x);
 
   // Nadia, son atelier, et la Droguerie du Port dans ses fournisseurs. `garde` : sa session est gardée (« mon ordinateur »).
+  // (L21) L'écran de la lecture se charge avec la première photo : s'il ne vient pas, la photo ne part pas pour rien.
+  it('la lecture qui ne se charge pas n\'envoie pas la photo ; elle le dit, et le geste suivant réussit', async () => {
+    const n = await nadia();
+    reponse = TICKET;
+    const { p, fermer } = await ouvrir(n.jeton, n.ent);
+    let parties = 0;
+    p.on('request', (r) => { if (r.method() === 'POST' && /\/lecture/.test(new URL(r.url()).pathname)) parties += 1; });
+    await p.route(/\/v10\/lecture\.js/, (r) => r.abort());
+    await lire(p);
+    const dit = p.locator('#modal-root .modal').getByText('La lecture ne s\'est pas chargée');
+    await dit.waitFor({ timeout: 15_000 });
+    await photo(p, '11-pas-chargee');
+    expect(parties).toBe(0);
+    await p.locator('#modal-root .modal button').last().click();
+    await p.unroute(/\/v10\/lecture\.js/);
+    await lire(p); await comprise(p);
+    expect(parties).toBeGreaterThan(0);
+    await fermer();
+  }, 120_000);
+
   async function nadia(achats: Record<string, unknown>[] = []) {
     const email = `nadia-lv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email, nom: 'Nadia', motDePasse: 'Un-bon-mot-de-passe' });
@@ -254,6 +274,9 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     await versAccueil(p);
     await expect.poll(() => p.locator('#toast .toast-txt').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Facture d'achat gardée sur cet appareil/);
     await photo(p, '6-gardee');
+    // L'onglet rouvert plus tard : l'écran de la lecture n'est pas encore chargé (docs/leger.md, L21), la pièce l'attend.
+    await p.reload();
+    await p.locator('a[href="#/dashboard"]:visible').first().waitFor({ timeout: 20_000 });
     await p.evaluate(() => { location.hash = '#/achat/new'; });
     const reprise = p.locator('#ac-reprendre');
     await reprise.waitFor({ timeout: 15_000 });
@@ -318,6 +341,69 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
   const choisir = (p: Page, fichier: string) => p.locator('[data-vs-item]').filter({ hasText: fichier }).click();
   const caseSerie = (p: Page, cle: string) => p.locator(`[data-vs-ligne="${cle}"]`);
   const enregistrer = async (p: Page) => { await p.locator('#vs-ok').click(); };
+
+  it('(1.390.390) depuis la pile, « Saisir à la main » se garde comme toute saisie ; une correction restée après un ↶ aussi', async () => {
+    const n = await nadia();
+    const { p, erreurs, fermer } = await ouvrir(n.jeton, n.ent, { garde: true });
+    await serie(p, [{ ...TICKET, numero: 'P-1' }, { ...TICKET, numero: 'P-2' }]);
+    const aLaMain = async (q: Page) => {
+      await choisir(q, 'IMG_0001.JPG');
+      await q.locator('#vs-complete').click();
+      await comprise(q);
+      await q.locator('#lec-main').click();
+      await q.locator('#b-lines input[data-k=label]').first().fill('Robinet à la main');
+      await q.locator('#b-lines input[data-k=unitPrice]').first().fill('12,500');
+    };
+    const garde = () => p.locator('#toast').innerText().then(net).catch(() => '');
+    await aLaMain(p);
+    await versAccueil(p);
+    await expect.poll(garde, { timeout: 15_000 }).toMatch(/^Facture d'achat gardée sur cet appareil.*Rouvrir/);
+    await p.locator('#toast').getByRole('button', { name: 'Rouvrir' }).click();
+    await expect.poll(() => p.locator('#b-lines input[data-k=label]').first().inputValue().catch(() => ''), { timeout: 15_000 }).toBe('Robinet à la main');
+    // Enregistrée, elle sort de la pile avec sa photo.
+    await p.locator('#b-head [data-combo=supplierId] .combo-btn').click();
+    await p.locator('#b-head [data-combo=supplierId] .combo-pop').getByText('Droguerie du Port').first().click();
+    await p.locator('[name=number]').first().fill('MAIN-1');
+    await p.locator('#save').click();
+    await expect.poll(async () => (await n.de('purchases')).map((x) => [x.number, (x.attachments || []).length]), { timeout: 15_000 }).toEqual([['MAIN-1', 1]]);
+    await expect.poll(async () => (await n.de('aVerifier')).map((x) => x.nom), { timeout: 15_000 }).toEqual(['IMG_0002.JPG']);
+    // La seconde, remplie depuis la lecture : deux corrections, une annulée ; celle qui reste se garde.
+    await p.evaluate(() => { location.hash = '#/achats/verifier'; });
+    await choisir(p, 'IMG_0002.JPG');
+    await p.locator('#vs-complete').click();
+    await comprise(p);
+    await p.locator('#lec-remplir').click();
+    await p.locator('#ac-lu-ia').waitFor({ timeout: 15_000 });
+    await p.locator('#b-lines input[data-k=label]').nth(0).fill('Robinet chromé');
+    await p.locator('#b-lines input[data-k=label]').nth(0).press('Tab');
+    await p.waitForTimeout(900);
+    await p.locator('#b-lines input[data-k=label]').nth(1).fill('Colliers inox');
+    await p.locator('#b-lines input[data-k=label]').nth(1).press('Tab');
+    await p.waitForTimeout(900);
+    await p.locator('#ac-annuler').click();
+    const noms = () => p.locator('#b-lines input[data-k=label]').evaluateAll((xs) => xs.map((x) => (x as HTMLInputElement).value));
+    await expect.poll(noms, { timeout: 10_000 }).toEqual(['Robinet chromé', 'Colliers', 'Joints']);
+    await versAccueil(p);
+    await expect.poll(garde, { timeout: 15_000 }).toMatch(/^Facture d'achat gardée sur cet appareil/);
+    await p.reload();
+    await p.locator('a[href="#/dashboard"]:visible').first().waitFor({ timeout: 20_000 });
+    await p.evaluate(() => { location.hash = '#/achat/new'; });
+    await p.locator('#ac-reprendre').getByRole('button', { name: 'Reprendre', exact: true }).click();
+    await expect.poll(noms, { timeout: 15_000 }).toEqual(['Robinet chromé', 'Colliers', 'Joints']);
+    expect(erreurs).toEqual([]);
+    await fermer();
+    // Sur un poste partagé, la question se pose.
+    const partage = await ouvrir(n.jeton, n.ent);
+    await partage.p.evaluate(() => { location.hash = '#/achats/verifier'; });
+    await choisir(partage.p, 'IMG_0002.JPG');
+    await partage.p.locator('#vs-complete').click();
+    await comprise(partage.p);
+    await partage.p.locator('#lec-main').click();
+    await partage.p.locator('#b-lines input[data-k=label]').first().fill('Tapé ici');
+    await versAccueil(partage.p);
+    await partage.p.locator('#modal-root .modal').filter({ hasText: 'Quitter sans enregistrer ?' }).waitFor({ timeout: 10_000 });
+    await partage.fermer();
+  }, 240_000);
 
   it('en série : la puce de la ligne 2 change la ligne 2, un doute de la ligne 1 se voit, un total tranché change le total comparé', async () => {
     const n = await nadia();
@@ -408,6 +494,48 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     await fermer();
   }, 180_000);
 
+  it('(1.390.390) en série : des montants négatifs dits « facture » et un taux qui ne couvre pas toute la pièce sont « à revoir » ; un clic par case les règle', async () => {
+    const n = await nadia();
+    const { p, erreurs, fermer } = await ouvrir(n.jeton, n.ent);
+    const NEGATIVE = piece('R-7', [['Régularisation 2025', '-2', '50.000', '-100.000', '19']], { totalHT: '-100.000', totalTVA: '-19.000', totalTTC: '-119.000' });
+    const TUILES = piece('S-9', [['Tuiles', '10', '10.000', '100.000'], ['Transport', '1', '30.000', '30.000']], { totalHT: '130.000', totalTVA: '19.000', tvas: [{ taux: '19', base: '100.000', montant: '19.000' }], timbre: '1.000', totalTTC: '150.000', netAPayer: '150.000' });
+    await serie(p, [NEGATIVE, TUILES]);
+    expect(await p.locator('#vs-dun-coup').count()).toBe(0);
+    await choisir(p, 'IMG_0001.JPG');
+    expect(net(await caseSerie(p, 'nature').innerText())).toMatch(/Nature Avoir fournisseur il diminue ce que tu dois au fournisseur à confirmer : C'est un avoir ✓ C'est une facture$/);
+    await caseSerie(p, 'nature').getByRole('button', { name: 'C\'est une facture' }).click();
+    await expect.poll(() => caseSerie(p, 'nature').innerText().then(net)).toMatch(/Facture ses montants sont négatifs : en facture, elle augmente ce que tu dois/);
+    await photo(p, '12-serie-negative');
+    await caseSerie(p, 'nature').getByRole('button', { name: 'C\'est un avoir' }).click();
+    await expect.poll(() => p.locator('.vs-lu .vs-lu-t').innerText().then(net)).toMatch(/Sans doute$/);
+    await enregistrer(p);
+    await expect.poll(n.comptes, { timeout: 15_000 }).toEqual([{ numero: 'R-7', nature: 'avoir', ht: '100000', tva: '19000', ttc: '119000' }]);
+    await choisir(p, 'IMG_0002.JPG');
+    expect(net(await caseSerie(p, 'ligne:1').innerText())).toMatch(/Tuiles 10 × 10,000 DT = 100,000 DT · TVA à trancher taux écrit au pied, pas ici, à trancher : 0 % 19 % ✓$/);
+    expect(net(await caseSerie(p, 'totalTTC').innerText())).toMatch(/^\d+ Total 150,000/);
+    await photo(p, '13-serie-tuiles');
+    await caseSerie(p, 'ligne:1').getByRole('button', { name: '19 %' }).click();
+    await caseSerie(p, 'ligne:2').getByRole('button', { name: '0 %' }).click();
+    await expect.poll(() => p.locator('.vs-lu .vs-lu-t').innerText().then(net)).toMatch(/Sans doute$/);
+    await enregistrer(p);
+    await expect.poll(async () => (await n.comptes()).find((x) => x.numero === 'S-9'), { timeout: 15_000 }).toEqual({ numero: 'S-9', nature: 'facture', ht: '130000', tva: '19000', ttc: '150000' });
+    expect(erreurs).toEqual([]);
+    await fermer();
+    // La même, seule, au téléphone : l'écart du timbre se dit, et le geste qui l'éteint.
+    reponse = piece('T-80', [['Courses', '1', '45.500', '45.500', '19']], { nature: 'ticket', timbre: '0.100', totalTTC: '45.500' });
+    const tel = await ouvrir(n.jeton, n.ent, { viewport: { width: 390, height: 844 } });
+    await lire(tel.p); await comprise(tel.p);
+    expect(net(await ligneLue(tel.p, 'Total').innerText())).toMatch(/Le total fait 45,600 DT, la pièce dit 45,500 DT : la différence est le timbre \(déjà compté dans une ligne \? vide « Timbre et frais »\)/);
+    await ligneLue(tel.p, 'Total').scrollIntoViewIfNeeded();
+    await photo(tel.p, '14-timbre-tel');
+    await tel.p.locator('#lec-remplir').click();
+    await tel.p.locator('#ac-lu-ia').waitFor({ timeout: 15_000 });
+    await tel.p.locator('[name=fees]').first().evaluate((x) => { (x as HTMLInputElement).value = ''; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); });
+    await expect.poll(() => bandeau(tel.p), { timeout: 10_000 }).toBe('Lue par l\'IA Aucune case douteuse à la lecture ; les totaux tombent juste au millime.');
+    expect(tel.erreurs).toEqual([]);
+    await tel.fermer();
+  }, 180_000);
+
   it('un avoir en photo se confirme, se remplit en avoir rattaché à sa facture ; « C\'est une facture » le retourne', async () => {
     const n = await nadia([{ id: 'f90', kind: 'facture', supplierId: 'port', number: 'D-090', date: '2026-10-01', dueDate: '2026-10-31', subject: '', category: '', notes: '', fees: 0, withholdingRate: 0, currency: 'DT', exchangeRate: 1, payments: [], attachments: [],
       lines: [{ label: 'Colliers', qty: 20, unit: '', unitPrice: 5, vatRate: 19, destination: 'charge', deductible: true }] }]);
@@ -418,7 +546,9 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     expect(net(await nature.innerText())).toMatch(/elle se lit comme un avoir : C'est un avoir C'est une facture un avoir diminue ce que tu dois au fournisseur : confirme-le · il corrige D-090, dans tes achats : il s'y rattache/);
     await photo(p, '9-avoir');
     await nature.getByRole('button', { name: 'C\'est une facture' }).click();
-    await expect.poll(() => nature.innerText().then(net)).toMatch(/Nature facture/);
+    // (1.390.390) Ses montants sont négatifs : dite « facture », la case reste ouverte et dit ce que ça change.
+    await expect.poll(() => nature.innerText().then(net)).toMatch(/Nature ses montants sont négatifs : en facture, elle augmente ce que tu dois au fournisseur au lieu de le diminuer :/);
+    expect(await p.locator('.ed-tete .ed-pill').innerText().then(net)).toBe('1 case à vérifier');
     await nature.getByRole('button', { name: 'C\'est un avoir' }).click();
     await expect.poll(() => p.locator('.ed-tete .ed-pill').innerText().then(net)).toBe('Vérifiée');
     await p.locator('#lec-remplir').click();

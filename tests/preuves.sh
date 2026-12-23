@@ -20412,7 +20412,7 @@ prouver 'ia 13 : la photo lourde d'"'"'un téléphone part telle quelle (refusé
 prouver 'ia 14 : la lecture qui saute ses étapes, sans dire ce qu'"'"'elle a lu' modules/socle/ecrans/entreprise/app-1.js \
   "      await annulee.finir(read);" "" \
   'Nadia dit oui à l'"'"'IA, tranche le numéro flou et la quantité tachée'
-prouver 'ia 15 : les zones douteuses absentes de la photo' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'ia 15 : les zones douteuses absentes de la photo' modules/socle/ecrans/entreprise/lecture.js \
   "        const zones = enImage ? D.filter(d => Array.isArray(d.zone) && d.zone.length === 4) : [];" "        const zones = [];" \
   'Nadia dit oui à l'"'"'IA, tranche le numéro flou et la quantité tachée'
 prouver 'ia 16 : la case douteuse qui n'"'"'est pas en ambre sur la pièce' modules/socle/ecrans/entreprise/app-1.js \
@@ -20461,7 +20461,7 @@ prouver $'ia 29 : la carte de l\'IA coupée qui ne mène pas au réglage' module
 prouver 'ia 30 : la carte de l'"'"'IA qui croit le réglage d'"'"'avant' modules/socle/ecrans/entreprise/app-1.js \
   "      iaCoupee = company().lectureIA === false;" "      iaCoupee = !st.hasKey;" \
   'seule l'"'"'IA lit : coupée par l'"'"'entreprise'
-prouver 'ia 31 : le fournisseur créé d'"'"'un clic qui se dit « reconnu »' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'ia 31 : le fournisseur créé d'"'"'un clic qui se dit « reconnu »' modules/socle/ecrans/entreprise/lecture.js \
   "            \${sup && sup.id === creeIci ? ligne(" "            \${false ? ligne(" \
   'le fournisseur lu qui n'"'"'est pas dans la liste se crée d'"'"'un clic'
 # Les compléments dessinés le 27/10/2026 (docs/maquettes/complements.html ; tests/web/complements.test.ts).
@@ -20472,24 +20472,24 @@ prouver 'compléments 2 : le bouton de retour qui ne ramène nulle part' modules
   "    go(() => { const avant = navStack[navStack.length - 1]; if (avant && (routeOf(avant) === routeOf(liste) || ficheQuittee())) goBack(liste); else navigate(liste); });" "    void go;" \
   'retour à la liste : la facture, le devis et l'"'"'achat ramènent à leur liste'
 prouver 'compléments 3 : la facture électronique relue dans la fenêtre d'"'"'avant' modules/socle/ecrans/entreprise/app-1.js \
-  "      teifComprise(l.lecture, fichier, l.remarques || []);" "      ocrReviewForm(l.lecture, fichier, values => appliquerLecture(values, fichier, 'facture électronique'), { source: 'teif', remarques: l.remarques });" \
+  "      pageLue().teifComprise(l.lecture, fichier, l.remarques || []);" "      ocrReviewForm(l.lecture, fichier, values => appliquerLecture(values, fichier, 'facture électronique'), { source: 'teif', remarques: l.remarques });" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'compléments 4 : le XML lu qui ne se joint pas à l'"'"'achat' web/public/plateforme/pont.js \
   '      return Object.assign({ nom: f.name, taille: f.size, chemin: garderALire(f) },' '      return Object.assign({ nom: f.name, taille: f.size, chemin: null },' \
   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 5 : la page qui ne dit pas que le fichier se garde' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 5 : la page qui ne dit pas que le fichier se garde' modules/socle/ecrans/entreprise/lecture.js \
   "la pièce'}, gardé dix ans" "la pièce'}" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 6 : le fournisseur créé sans ce que dit le fichier' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 6 : le fournisseur créé sans ce que dit le fichier' modules/socle/ecrans/entreprise/lecture.js \
   "matricule: tete.matricule || '', address: four.adresse || '', phone: four.telephone || '', email: four.email || '' }," "matricule: '' }," \
   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 7 : la référence TTN perdue en remplissant' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 7 : la référence TTN perdue en remplissant' modules/socle/ecrans/entreprise/lecture.js \
   "...(tete.refTtn ? { notes: \`Référence TTN : \${tete.refTtn}\` } : {}) }, lines: lignes });" "}, lines: lignes });" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 8 : une facture adressée ailleurs, sans bandeau' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 8 : une facture adressée ailleurs, sans bandeau' modules/socle/ecrans/entreprise/lecture.js \
   "          ailleurs ? \`<div class=\"bandeau rouge\">" "          false ? \`<div class=\"bandeau rouge\">" \
   'la facture électronique adressée à une autre société, pas signée'
-prouver 'compléments 9 : l'"'"'écart du total qui ne compte pas' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 9 : l'"'"'écart du total qui ne compte pas' modules/socle/ecrans/entreprise/lecture.js \
   "        const ecart = Math.abs(ecartHT) > 0.0005 || Math.abs(ecartTTC) > 0.0015;" "        const ecart = false;" \
   'la facture électronique adressée à une autre société, pas signée'
 prouver 'compléments 10 : « Mon comptable » sans cabinet, la page vide d'"'"'avant' web/public/plateforme/messagerie.js \
@@ -20508,10 +20508,10 @@ prouver 'compléments 13 : l'"'"'IA rallumée sans « Annuler »' modules/socle/
 # prouver 'compléments 14 : la liste qui sort par le bas de sa fenêtre' modules/socle/ecrans/entreprise/app-1.js \
 #   "      el.classList.toggle('up', dessous < 300 && dessus > dessous);" "      el.classList.toggle('up', window.innerHeight - r.bottom < 300);" \
 #   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 15 : « Vérifier case par case » qui ferme la page derrière elle' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 15 : « Vérifier case par case » qui ferme la page derrière elle' modules/socle/ecrans/entreprise/lecture.js \
   "        \$('#tf-detail', z).onclick = () => ocrReviewForm(" "        \$('#tf-detail', z).onclick = () => fermerLecture() || ocrReviewForm(" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 16 : la catégorie choisie perdue à la vérification' modules/socle/ecrans/entreprise/app-2.js \
+prouver 'compléments 16 : la catégorie choisie perdue à la vérification' modules/socle/ecrans/entreprise/lecture.js \
   "    const head = { ...prep.head, category: o.categorie || ''," "    const head = { ...prep.head, category: ''," \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'compléments 17 : le refus d'"'"'un fichier sans le bouton qui débloque' modules/socle/ecrans/entreprise/app-1.js \
@@ -20692,13 +20692,13 @@ prouver 'justificatifs 6 : le justificatif ouvert dans un autre onglet' modules/
   '      if (lu && /^image\/|pdf/i.test(lu.type || '"'"''"'"')) return justificatifEnGrand(ownerId, a, lu, null, etat);
 ' '' \
   'joint, ouvert, téléchargé, gardé après un rechargement, puis retiré'
-prouver 'lecture en devise 1 : la devise lue perdue en remplissant la pièce' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'lecture en devise 1 : la devise lue perdue en remplissant la pièce' modules/socle/ecrans/entreprise/lecture.js \
   'currency: curP, exchangeRate: enDevise ? '"'"''"'"' : 1, ...(avoir' 'exchangeRate: enDevise ? '"'"''"'"' : 1, ...(avoir' \
   'une facture en euros, adressée à un autre matricule : la page le dit, la devise passe sur la pièce, le taux reste à saisir'
-prouver 'lecture en devise 2 : le taux mis à 1 sans rien dire' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'lecture en devise 2 : le taux mis à 1 sans rien dire' modules/socle/ecrans/entreprise/lecture.js \
   'currency: curP, exchangeRate: enDevise ? '"'"''"'"' : 1, ...(avoir' 'currency: curP, exchangeRate: 1, ...(avoir' \
   'une facture en euros, adressée à un autre matricule : la page le dit, la devise passe sur la pièce, le taux reste à saisir'
-prouver 'lecture en devise 3 : « au millime » pour une pièce en euros' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'lecture en devise 3 : « au millime » pour une pièce en euros' modules/socle/ecrans/entreprise/lecture.js \
   'const unite = C.decimalsFor(curP) === 3 ? '"'"'millime'"'"' : '"'"'centime'"'"';' 'const unite = '"'"'millime'"'"';' \
   'une facture en euros, adressée à un autre matricule : la page le dit, la devise passe sur la pièce, le taux reste à saisir'
 prouver 'case par case : ce qui reste à revoir que la pièce ne dit pas' modules/socle/ecrans/entreprise/app-1.js \
@@ -21860,7 +21860,7 @@ prouver 'saisie 1 : la contre-valeur oublie le taux de change' modules/socle/ecr
   "    return Number.isFinite(c) && Number.isFinite(t) && c > 0 && t > 0 ? Math.round(c * t / 1000) : 0;" "    return Number.isFinite(c) && Number.isFinite(t) && c > 0 && t > 0 ? Math.round(c * 10) : 0;" \
   "$WSX1"
 prouver 'saisie 2 : un ticket compté avec sa TVA' modules/socle/ecrans/cabinet/app-2.js \
-  "      tva: h.n && h.taux !== 'mixte' ? h.taux : ticket ? 'sans' : '', tvaAutre: '', tvaSrc: h.n && h.taux !== 'mixte' ? 'hab' : ticket ? 'ticket' : ''," "      tva: h.n && h.taux !== 'mixte' ? h.taux : '', tvaAutre: '', tvaSrc: h.n && h.taux !== 'mixte' ? 'hab' : ''," \
+  "h.taux : ticket ? 'sans' : '', tvaAutre: '', tvaSrc: regime ? 'regime' : h.n && h.taux !== 'mixte' ? 'hab' : ticket ? 'ticket' : ''," "h.taux : '', tvaAutre: '', tvaSrc: regime ? 'regime' : h.n && h.taux !== 'mixte' ? 'hab' : ''," \
   "$WSX1"
 prouver 'saisie 3 : le paiement par carte du relevé ne se voit pas' modules/socle/ecrans/cabinet/app-2.js \
   "        if (mtSx(l.montant) !== -ttcM) continue;" "        continue;" \
@@ -26501,7 +26501,7 @@ prouver 'efacture 1.325 j : la Saisie ne montre pas la feuille du fichier (« ne
 ' '' \
   "$EFW2"
 prouver 'efacture 1.325 k : la fiche oublie les taux du fichier' modules/socle/ecrans/cabinet/app-2.js \
-  '      if ((D.tva || []).length) { f.tva = '\''fichier'\''; f.tvaSrc = '\''lu'\''; }' '' \
+  '      if ((D.tva || []).length && !regime) { f.tva = '\''fichier'\''; f.tvaSrc = '\''lu'\''; }' '' \
   "$EFW2"
 prouver 'efacture 1.325 l : la fiche oublie le timbre du fichier' modules/socle/ecrans/cabinet/app-2.js \
   '      if (tb > 0) { f.timbre = dtSx(tb); f.timbreSrc = '\''lu'\''; }' '' \
@@ -26524,10 +26524,10 @@ prouver 'efacture 1.325 p : à l'\''écran, la facture que seul l'\''avoir dimin
 prouver 'efacture 1.325 q : au serveur, la facture que seul l'\''avoir diminue se dit « partiel »' moteur/achats.ts \
   '  if (solde.paye > 0n || (solde.avance ?? 0n) > 0n) return '\''partiel'\'';' '  if (solde.paye > 0n || solde.impute > 0n) return '\''partiel'\'';' \
   "$EFM"
-prouver 'efacture 1.325 r : « Joindre » ne joint pas le fichier El Fatoora à la facture papier' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'efacture 1.325 r : « Joindre » ne joint pas le fichier El Fatoora à la facture papier' modules/socle/ecrans/entreprise/lecture.js \
   '          s2.attachments = (s2.attachments || []).concat(piece);' '          s2.attachments = (s2.attachments || []);' \
   "$EFW1"
-prouver 'efacture 1.325 s : la référence TTN du fichier joint ne rejoint pas les notes' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'efacture 1.325 s : la référence TTN du fichier joint ne rejoint pas les notes' modules/socle/ecrans/entreprise/lecture.js \
   '          if (ref && !String(s2.notes || '\'''\'').includes(tete.refTtn)) s2.notes' '          if (false) s2.notes' \
   "$EFW1"
 prouver 'efacture 1.325 t : la classeur garde la lecture du fichier comme une lecture de l'\''IA' serveur/cabinet/classeur.ts \
@@ -36972,16 +36972,16 @@ prouver $'V10MM la pièce du client qui n arrive qu au rechargement' modules/soc
 prouver $'V10MN les cases que l IA situe sans repère sur la photo' serveur/achats/lecture-ia.ts \
   $'  for (const x of r.ou) { const z = zoneDe(x.zone); if (z) zones[CHAMP_OU[x.champ]] ??= z; }' $'  void zoneDe;' \
   $'Nadia choisit trois photos'
-prouver $'V10MO la case visée qui n agrandit pas la photo' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V10MO la case visée qui n agrandit pas la photo' modules/socle/ecrans/entreprise/lecture.js \
   $'    const z = Math.max(serie.zoom, 2.4);' $'    const z = serie.zoom;' \
   $'Nadia choisit trois photos'
-prouver $'V10MP la facture enregistrée en série sans sa photo' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V10MP la facture enregistrée en série sans sa photo' modules/socle/ecrans/entreprise/lecture.js \
   $'      category: c.category != null ? c.category : categorieHabituelle(supplierId), attachments: it.piece ? [it.piece] : [] });' $'      category: c.category != null ? c.category : categorieHabituelle(supplierId), attachments: [] });' \
   $'Nadia choisit trois photos'
-prouver $'V10MQ la facture pas lue rangée parmi les autres' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V10MQ la facture pas lue rangée parmi les autres' modules/socle/ecrans/entreprise/lecture.js \
   $'    const rang = { revoir: 0, deja: 1, pas: 2, sans: 3 };' $'    const rang = { revoir: 0, deja: 0, pas: 0, sans: 0 };' \
   $'Nadia choisit trois photos'
-prouver $'V10MR « Annuler » qui laisse les factures enregistrées d un coup' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V10MR « Annuler » qui laisse les factures enregistrées d un coup' modules/socle/ecrans/entreprise/lecture.js \
   $'      data.purchases = data.purchases.filter(x => !crees.includes(x.id));' $'      void 0;' \
   $'les factures sans aucun doute s'
 
@@ -37820,8 +37820,8 @@ prouver $'V26C — le net à payer imprimé ne se compare pas' modules/socle/mot
 prouver $'V26D — un choix se pose sur la ligne d\'avant' modules/socle/moteur/lecture-piece.js $'const l = ligne(d.ligne);' $'const l = ligne(d.ligne && d.ligne - 1);' $'un choix se pose sur la bonne ligne (la première compte)'
 prouver $'V26E — ce qui ne retombe pas s\'enregistre sans une question' modules/socle/ecrans/entreprise/app-1.js $'|| luParIA.teif || lectureOk(resteDeLecture(luParIA, p).reste));' $'|| luParIA.teif || true);' $'le doute reste sur la pièce, l\'enregistrement le redemande'
 prouver $'V26F — quitter pendant la vérification perd la pièce lue' modules/socle/ecrans/entreprise/app-1.js $'setGuard({ dirty: () => (dirty || !!lectureOuverte) && !dansLaPile(),' $'setGuard({ dirty: () => dirty && !dansLaPile(),' $'quitter pendant que l\'IA lit garde la photo'
-prouver $'V26G — un avoir en photo entre comme une facture' serveur/achats/lecture-ia.ts $'kind: nature === \'avoir\' ? \'avoir\' : \'facture\', nature,' $'kind: \'facture\', nature,' $'un avoir en photo se confirme, se remplit en avoir'
-prouver $'V26H — changer le taux d\'un ticket en TTC change le total payé' modules/socle/ecrans/entreprise/lecture.js $'if (l.ttcLu && l.ttcTicket != null) Object.assign(l,' $'if (false) Object.assign(l,' $'un ticket sans TVA écrite, passé à 19 % sur la pièce, garde ce qui a été payé'
+prouver $'V26G — un avoir en photo entre comme une facture' serveur/achats/lecture-ia.ts $'kind: avoir ? \'avoir\' : \'facture\', nature,' $'kind: \'facture\', nature,' $'un avoir en photo est un avoir, ses montants en positif'
+prouver $'V26H — changer le taux d\'un ticket en TTC change le total payé' modules/socle/ecrans/entreprise/app-1.js $'if (l.ttcLu && l.ttcTicket != null) Object.assign(l,' $'if (false) Object.assign(l,' $'un ticket sans TVA écrite, passé à 19 % sur la pièce, garde ce qui a été payé'
 prouver $'V26I — « Enregistrer quand même » n\'enregistre pas' modules/socle/ecrans/entreprise/app-1.js $'$(\'#db-oui\', root).onclick = () => { fin(true); close(); };' $'$(\'#db-oui\', root).onclick = () => { close(); fin(true); };' $'la même facture lue une seconde fois se dit dès la lecture'
 prouver $'V26J — un fichier sans colonne de TVA s\'importe sans TVA' modules/socle/moteur/core-2.js $'if (ht != null && tva == null && ttc != null && l.ttcEcrit !== false) tva =' $'if (false) tva =' $'sans colonne de TVA : le TTC écrit la donne'
 prouver $'V26K — un TTC fait ici se dit écrit dans le fichier' serveur/achats/import-ia.ts $'ttcEcrit: ttc != null,' $'ttcEcrit: true,' $'un TTC absent du classeur se refait du hors taxes'
@@ -37841,7 +37841,26 @@ prouver $'V26V — un ticket lu passe pour une facture' modules/socle/ecrans/cab
 prouver $'V26W — une pièce lue avant ne se relit pas' modules/socle/ecrans/cabinet/app-2.js $'const ancienne = !!(x.lu && !x.lu.detail' $'const ancienne = false && !!(x.lu && !x.lu.detail' $'un avoir s\'écrit à l\'envers, un ticket reste sans TVA'
 prouver $'V26X — une case « Pièce » fausse passe, le libellé portant le bon numéro' modules/socle/ecrans/cabinet/lecture.js $'if (f.numeroSuit) f.numero = String(f.piece || \'\').trim();|||const n = f.piece && f.piece !== numeroSuivantSx(f.journal, f.serie) ? f.piece : f.numero || \'\';' $'|||const n = `${f.numero} ${f.piece}`;' $'un cabinet qui numérote lui-même garde sa suite'
 prouver $'V26Y — un cabinet qui numérote lui-même perd sa suite' modules/socle/ecrans/cabinet/lecture.js $'const auCabinet = !!suite &&' $'const auCabinet = false && !!suite &&' $'un cabinet qui numérote lui-même garde sa suite'
-prouver $'V26Z — un pied à plusieurs taux ne suffit pas quand les lignes se taisent' serveur/cabinet/detail-lecture.ts $'const piedSeul = !!calcul.taux?.parLigne' $'const piedSeul = false && !!calcul.taux?.parLigne' $'une facture d\'épicerie : la TVA de chaque taux'
+prouver $'V26Z — un pied à plusieurs taux ne suffit pas quand les lignes se taisent' serveur/cabinet/detail-lecture.ts $'const piedSeul = imprimees.length > 0' $'const piedSeul = false && imprimees.length > 0' $'une facture d\'épicerie : la TVA de chaque taux'
+# 1.390.390 : la relecture de ce chantier (docs/achats.md, « Le modèle lit, le code calcule »).
+prouver $'V26ZA — des montants négatifs entrent en facture positive' modules/socle/moteur/lecture-piece.js $'    else if (r.moteur === \'ia\' && calculLecture(B).negatif) r.kind = \'avoir\';' $'' $'des montants négatifs font un avoir à confirmer'
+prouver $'V26ZB — dite « facture », une pièce négative ne se redemande pas' modules/socle/moteur/lecture-piece.js $'juste: N ? false : null }' $'juste: null }' $'des montants négatifs font un avoir à confirmer'
+prouver $'V26ZC — un avoir aux lignes négatives garde ses deux signes moins' modules/socle/moteur/lecture-piece.js $'if (somme < 0n && (sens < 0n || b.nature === \'avoir\'))' $'if (somme < 0n && sens < 0n)' $'un avoir aux lignes négatives se compte en positif'
+prouver $'V26ZD — le timbre lu aussi comme une ligne se compte deux fois' modules/socle/moteur/lecture-piece.js $'return v != null && lecAbs(v) === lecAbs(t);' $'return false;' $'le timbre lu aussi comme une ligne ne se compte qu\'une fois'
+prouver $'V26ZE — le timbre s\'ajoute au total sur la foi des seules lignes' modules/socle/moteur/lecture-piece.js $': tombeSur(0n) && !tombeSur(timbre));' $': lecAbs(pied.ttc - e.S - timbre) > lecAbs(pied.ttc - e.S));' $'le timbre lu aussi comme une ligne ne se compte qu\'une fois'
+prouver $'V26ZF — le hors taxes d\'avant remise décide du timbre' modules/socle/moteur/lecture-piece.js $': tranche && sommes.length ? lecAbs(pied.ttc - e.S - timbre) > lecAbs(pied.ttc - e.S)' $': sommes.length ? lecAbs(pied.ttc - sommes[0] - timbre) > lecAbs(pied.ttc - sommes[0])' $'une remise en pied, le hors taxes écrit avant elle ou lu de travers'
+prouver $'V26ZG — un prix mal lu s\'étale sur les autres lignes' modules/socle/moteur/lecture-piece.js $'l.exacte = l.calc != null ? l.q * l.pu' $'l.exacte = l.calc != null ? false && l.q * l.pu' $'un prix mal lu de quelques centimes n\'est pas un arrondi'
+prouver $'V26ZH — dix lignes exactes en devise ont cinq centimes de marge' modules/socle/moteur/lecture-piece.js $': taxes ? pas : 0);' $': Math.ceil(t.lines.length / 2) * 0.01);' $'un prix mal lu de quelques centimes n\'est pas un arrondi'
+prouver $'V26ZI — une ligne exonérée reçoit le taux du pied' modules/socle/moteur/lecture-piece.js $'const enPartie = sansTaux.length > 0' $'const enPartie = false && sansTaux.length > 0' $'un seul taux au pied, qui ne couvre pas toute la pièce'
+prouver $'V26ZJ — la FODEC ne s\'essaie pas quand la pièce a deux taux' modules/socle/moteur/lecture-piece.js $'(h.fodec === \'ligne\' && !taux.includes(h.tf))' $'(h.fodec === \'ligne\' && new Set(taux).size > 1)' $'la FODEC d\'une pièce à deux taux'
+prouver $'V26ZK — un bon de réduction décale le total d\'un millime' modules/socle/moteur/lecture-piece.js $'if (perdu) ajuster(ttc,' $'if (false) ajuster(ttc,' $'un bon de réduction sur un ticket en TTC'
+prouver $'V26ZL — « Saisir à la main » depuis la pile se perd en quittant' modules/socle/ecrans/entreprise/app-1.js $'(!!lectureOuverte || (!!etatRempli && JSON' $'(!!lectureOuverte || !etatRempli || (!!etatRempli && JSON' $'depuis la pile, « Saisir à la main » se garde comme toute saisie'
+prouver $'V26ZM — une correction restée après un ↶ passe pour « rien changé »' modules/socle/ecrans/entreprise/app-1.js $'parAnnuler: true, sale, rempli: etatRempli,' $'parAnnuler: true, sale, rempli: true,' $'depuis la pile, « Saisir à la main » se garde comme toute saisie'
+prouver $'V26ZN — saisie à la main, la facture de la pile perd sa photo' modules/socle/ecrans/entreprise/app-1.js $'p.attachments = [deepCopy(pileAOuvrir.piece)];' $'void 0;' $'depuis la pile, « Saisir à la main » se garde comme toute saisie'
+prouver $'V26ZO — un dossier sans TVA récupère celle d\'un nouveau fournisseur' modules/socle/ecrans/cabinet/app-2.js $'const regime = sansTvaSx();' $'const regime = false;' $'un dossier qui ne récupère pas la TVA : la facture'
+prouver $'V26ZP — la grille du Cabinet oublie le régime du dossier' modules/socle/ecrans/cabinet/lecture.js $'const sans = sansTvaSx() || ' $'const sans = ' $'un dossier qui ne récupère pas la TVA : la facture'
+prouver $'V26ZQ — un acompte déduit se dit « juste » au Cabinet' serveur/cabinet/detail-lecture.ts $' && !calcul.ecarts.some((x) => x.quoi === \'net\')' $'' $'le pied qui tombe juste tout seul suffit'
+prouver $'V26ZR — la fenêtre d\'accord oublie ce que le cabinet garde' modules/socle/ecrans/cabinet/app-1.js $'le hors taxes, la TVA de chaque taux, la FODEC, le timbre, le total, et ce que la lecture n\'a pas su lire ou recalculer' $'la TVA de chaque taux, le timbre, le total' $'un avoir s\'écrit à l\'envers, un ticket reste sans TVA'
 
 # 1.390.385 : le Cabinet, l'essai « Nejla » (docs/cabinet.md).
 prouver $'V22A — le crédit de TVA repris au 4364 est ignoré' modules/socle/moteur/compta-1.js $'(compteDuRole(livre, \'creditTva\'))' $'(\'\')' $'le crédit repris au 4364 se reporte de mois en mois'
@@ -38191,6 +38210,17 @@ prouver $'V28ZN — le catalogue d\'un contrat coupé par sa fenêtre' web/publi
   $'.modal:not(.defile):has(.sugg-pop:not([hidden])) { overflow: visible; }\n' \
   $'' \
   $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+
+# (1.390.387, L21) L'écran de la lecture d'une pièce et son calcul, à la demande (docs/leger.md).
+prouver $'L21 a : l\'écran de la lecture part avec la première ouverture' modules/socle/ecrans/entreprise/app-1.js \
+  $'  const pageSerie = attendreAvant(' $'  void chargerScript(\'lecture.js\'); const pageSerie = attendreAvant(' \
+  $'S1 et S2 : la première ouverture et la suivante'
+prouver $'L21 b : la photo part avant l\'écran qui la montre' modules/socle/ecrans/entreprise/app-1.js \
+  $'      const prete = await chargerLecture();' $'      const prete = true; void chargerLecture();' \
+  $'la lecture qui ne se charge pas n\'envoie pas la photo'
+prouver $'L21 c : un achat lu gardé se rouvre avant son écran' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (achatReprise && achatReprise.lecture && !ecranLecture) return pageAchatLu(parts);' $'' \
+  $'garde la pièce sur l\'appareil : ses lignes, sa photo'
 
 # ── 1.390.386 : la caisse et le catalogue, après les deux journées de Salma (docs/caisse.md) ──
 # Le prix TTC tapé est le prix payé.

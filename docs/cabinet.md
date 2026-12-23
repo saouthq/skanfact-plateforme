@@ -793,8 +793,11 @@ part chez l'IA.
 - **Quelque chose ne retombe pas** : le timbre se remplit, la TVA reste proposée comme avant, une ligne ambre dit l'écart, et
   l'enregistrement le redemande, comme une hésitation de l'IA (« PR-588 ou PR-568 ? »). Rien n'est interdit. Un total corrigé à la
   main ne bloque pas : à un seul taux, la TVA se recalcule.
-- **Deux « sans TVA » tiennent** : un ticket (il n'est pas une facture : À VÉRIFIER) et un fournisseur dont la dernière pièce est
-  sans TVA récupérable ; « Celle de la pièce » reste au choix. **Un avoir** s'écrit à l'envers ; un clic en refait une facture.
+- **Le pied suffit** (1.390.390) : dès qu'il tombe juste tout seul, chaque TVA face à sa base, les montants se retrouvent, même quand
+  les lignes ne disent pas leur taux (une ligne exonérée, une FODEC, un ticket sans hors taxes) ; pas quand un acompte est déduit.
+- **Trois « sans TVA » tiennent** : un dossier qui ne récupère pas la TVA (« non assujetti » sur sa fiche, ou un régime « Pas de
+  TVA » ; 1.390.390, la photo comme le fichier El Fatoora), un ticket (il n'est pas une facture : À VÉRIFIER) et un fournisseur dont
+  la dernière pièce est sans TVA récupérable ; « Celle de la pièce » reste au choix. **Un avoir** s'écrit à l'envers ; un clic en refait une facture.
 - **« Plusieurs taux… »** : un taux et sa TVA par ligne, pour une pièce pas lue ou mal lue ; les taux viennent de la pièce, ou de
   sa dernière facture.
 - **Seuls de vrais taux se proposent** : ceux de SkanFact (7, 13, 19 %) et un taux entier qu'une ligne de TVA du dossier écrit

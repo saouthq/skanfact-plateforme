@@ -3104,11 +3104,13 @@
     const j = journalAchatsSx();
     // Un ticket de caisse n'est pas une facture à son nom : sa TVA ne se récupère sans doute pas (À VÉRIFIER).
     const ticket = motPiecesSx(x)[0] === 'ticket';
+    // (1.390.390) Un dossier qui ne récupère pas la TVA part de « Sans TVA récupérable », quoi que la pièce (ou le fichier) porte.
+    const regime = sansTvaSx();
     f = {
       four, fourSrc: lu && lu.fournisseur ? 'lu' : four ? 'nom' : '',
       date: (lu && lu.date) || dateArriveeSx(x), dateSrc: lu && lu.date ? 'lu' : 'arrivee',
       ttc: lu && lu.total && tnd ? dtSx(millimesSx(lu.total)) : '', ttcSrc: lu && lu.total && tnd ? 'lu' : '',
-      tva: h.n && h.taux !== 'mixte' ? h.taux : ticket ? 'sans' : '', tvaAutre: '', tvaSrc: h.n && h.taux !== 'mixte' ? 'hab' : ticket ? 'ticket' : '',
+      tva: regime ? 'sans' : h.n && h.taux !== 'mixte' ? h.taux : ticket ? 'sans' : '', tvaAutre: '', tvaSrc: regime ? 'regime' : h.n && h.taux !== 'mixte' ? 'hab' : ticket ? 'ticket' : '',
       compte: h.n ? h.compte : '', compteSrc: h.n ? 'hab' : '',
       c40: h.c40 || c401Sx(), journal: j, serie: ticket ? serieTicketSx(j) : '', numero: (lu && lu.numero) || '',
       paye: true, devise: tnd ? '' : String(lu.devise), montantDev: tnd ? '' : String(lu.total || '').replace('.', ','), taux: tnd ? '' : prefs.get(`sxTaux:${lu.devise}`, '') || '',
@@ -3121,7 +3123,7 @@
     const D = tnd ? teifSx(x) : null;
     if (D) {
       f.teif = D; f.teifTotal = lu.total; f.avoir = !!D.avoir;
-      if ((D.tva || []).length) { f.tva = 'fichier'; f.tvaSrc = 'lu'; }
+      if ((D.tva || []).length && !regime) { f.tva = 'fichier'; f.tvaSrc = 'lu'; }
       const tb = millimesSx(D.timbre);
       if (tb > 0) { f.timbre = dtSx(tb); f.timbreSrc = 'lu'; }
     } else if (tnd) partirDuPiedSx(f, x);
@@ -3273,7 +3275,7 @@
         ${ch('Compte', 'sx-compte', `<span class="sx-cpt"><input id="sx-compte" class="sx-in mono" autocomplete="off" value="${esc(f.compte)}" placeholder="Numéro"><small id="sx-compte-nom">${esc(nomC(f.compte))}</small></span>`, f.compteSrc === 'hab' && f.compte === h.compte ? srcSx('hab', habC) : f.devise ? '<span class="sx-src">ou une immobilisation ? À VÉRIFIER</span>' : '<span class="sx-src"></span>')}
         ${ch('Pièce', 'sx-piece', `<input id="sx-piece" class="sx-in mono" autocomplete="off" value="${esc(f.piece)}">`, f.pieceSrc === 'lu' ? srcLuSx(f, 'numero', srcSx('lu', luT || 'lu')) : f.piece && f.piece === numeroSuivantSx(f.journal, f.serie) ? srcSx('calc', `numéro suivant · ${f.serie ? 'série des tickets · ' : ''}journal ${f.journal}`) : `<span class="sx-src">journal ${esc(f.journal)}</span>`)}
       </div>
-      ${!f.devise && (f.tvaSrc === 'hab' || f.compteSrc === 'hab' || f.tvaSrc === 'ticket') ? `<p class="sx-aide" id="sx-suivent">${h.n && (D || f.tva === 'piece' || f.tvaSrc === 'nulle') ? `Le compte reprend ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)} (la TVA, elle, vient ${D ? 'du fichier' : 'de la pièce'}) : changé ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} le reprendront.` : h.n ? `La TVA et le compte reprennent ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)} : changés ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} les reprendront.` : `Enregistrés, la TVA et le compte se proposeront pareil pour ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')}.`}</p>` : ''}
+      ${!f.devise && (f.tvaSrc === 'hab' || f.compteSrc === 'hab' || f.tvaSrc === 'ticket') ? `<p class="sx-aide" id="sx-suivent">${h.n && (D || f.tva === 'piece' || ['nulle', 'regime'].includes(f.tvaSrc)) ? `Le compte reprend ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)}${f.tvaSrc === 'regime' ? '' : ` (la TVA, elle, vient ${D ? 'du fichier' : 'de la pièce'})`} : changé ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} le reprendront.` : h.n ? `La TVA et le compte reprennent ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)} : changés ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} les reprendront.` : `Enregistrés, la TVA et le compte se proposeront pareil pour ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')}.`}</p>` : ''}
       ${devise}${D ? controlesFichierSx(dossier, f) : ''}<div id="sx-pied-dit"${f.pied ? '' : ' hidden'}>${controlesPiedSx(f)}</div>
       ${banque ? `<label class="sx-paye"><input type="checkbox" id="sx-paye"${f.paye ? ' checked' : ''}><span><b>Payée ${carte ? 'par carte ' : ''}le ${esc(jjmm(banque.l.date))}</b><small>« ${esc(banque.l.libelle)} ${esc(dtSx(-mtSx(banque.l.montant)))} » est sur le relevé ${esc(banque.R.banque || 'de banque')}, sans écriture : coché, son règlement s'écrit et se rapproche en même temps</small></span></label>` : ''}
       ${!banque && !f.devise && !f.avoir ? `<label class="sx-paye"><input type="checkbox" id="sx-especes"${f.especes ? ' checked' : ''}><span><b>Payée en espèces, le jour de la pièce</b><small>aucun relevé ne la montre : cochée, son règlement s'écrit en caisse (${esc(compteCaisseSx())}) le même jour, et ${esc(f.four || 'le fournisseur')} ne reste pas dû</small></span></label>` : ''}

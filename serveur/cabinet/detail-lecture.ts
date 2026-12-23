@@ -36,12 +36,14 @@ export function detailDeLecture(p: PropositionIA): DetailLu {
     .map((t) => ({ taux: String(Number(t.taux)), base: t.base ?? '0.000', montant: t.montant ?? '0.000' }));
   const duPied = somme(imprimees.map((t) => entier(t.montant) ?? 0n));
   const tvaLue = entier(L.tva) ?? (imprimees.length ? duPied : null);
-  // Plusieurs taux au pied, et des lignes qui ne disent pas le leur (un ticket d'épicerie) : l'achat du client a besoin de
-  // les répartir, l'écriture du cabinet non. Le pied suffit quand il tombe juste tout seul, au millime, chaque TVA face à sa
-  // base comprise (deux millimes d'arrondi au plus).
+  // Des lignes que le calcul ne sait pas répartir (un ticket d'épicerie à plusieurs taux, une ligne exonérée qui ne le dit
+  // pas, une FODEC) : l'achat du client en a besoin, l'écriture du cabinet non. (1.390.390) Le pied suffit dès qu'il tombe juste
+  // tout seul, au millime, chaque TVA face à sa base comprise (deux millimes d'arrondi au plus) ; sans hors taxes imprimé, la
+  // somme des bases en tient lieu. Un net à payer qui dit autre chose (un acompte déduit) garde son doute.
   const deSaBase = (t: TvaLue) => { const b = entier(t.base) ?? 0n, m = entier(t.montant) ?? 0n, e = b * (entier(t.taux) ?? 0n) - m * 100_000n; return b === 0n || (e < 0n ? -e : e) <= 200_000n; };
-  const piedSeul = !!calcul.taux?.parLigne && imprimees.length > 0 && ht !== null && total !== null && tvaLue === duPied
-    && [ht + duPied + timbre, ht + duPied + timbre + fodec].includes(total) && imprimees.every(deSaBase);
+  const duHt = ht ?? (imprimees.length && L.tvas.every((t) => t.base !== null) ? somme(L.tvas.map((t) => entier(t.base) ?? 0n)) : null);
+  const piedSeul = imprimees.length > 0 && duHt !== null && total !== null && tvaLue === duPied && !calcul.ecarts.some((x) => x.quoi === 'net')
+    && [duHt + duPied + timbre, duHt + duPied + timbre + fodec].includes(total) && imprimees.every(deSaBase);
   const juste = piedSeul ? true : calcul.juste;
 
   // Ce que le calcul donne, par taux : quand la pièce n'imprime pas elle-même le montant de chaque taux.
