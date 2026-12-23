@@ -1373,16 +1373,16 @@
       // (1.390.388) Jusqu'à la fin du contrat s'il en a une, et à l'échéance que SA facture portera (`echeancePour` : le délai
       // de la fiche du client) : l'hôtel à soixante jours était attendu à trente.
       for (let i = 0; i < 24 && d && d <= horizon && !(r.endDate && d > r.endDate); i++) {
-        if (d >= t) {
-          const inv = buildRecurringInvoice(r, d, company, (data.clients || []).find(c => c.id === r.clientId));
-          const due = inv.dueDate;
-          // `toBase`, comme la branche des factures clients dix-neuf lignes plus haut : un contrat
-          // porte sa devise et `buildRecurringInvoice` la reporte sur chaque facture. Sans la
-          // conversion, un abonnement de 800 € entrait dans la prévision pour 800 DT — la courbe
-          // montrait un creux qui n'existe pas, sur la page faite pour savoir si l'on tiendra.
-          if (due <= horizon) events.push({ date: due, amount: round3(toBase(inv, computeTotals(inv, company).netToPay, company)), kind: 'contrat',
-            label: fillTemplate(r.subject, { mois: monthLabel(d), annee: d.slice(0, 4) }), id: r.id });
-        }
+        // (1.390.393, essai de l'agence) Une facture de contrat due et pas encore générée compte aussi : celles du 1er mai
+        // n'étaient nulle part, alors que l'accueil les réclame. Elle se date du jour où on la fait (1.315.0), son échéance aussi ;
+        // celle qu'un contrat émet seul garde sa date.
+        const inv = buildRecurringInvoice(r, d < t && !r.emettreSeul ? t : d, company, (data.clients || []).find(c => c.id === r.clientId), d);
+        const due = inv.dueDate > t ? inv.dueDate : t;
+        // `toBase`, comme la branche des factures clients plus haut : un contrat porte sa devise et `buildRecurringInvoice` la
+        // reporte sur chaque facture. Sans la conversion, un abonnement de 800 € entrait dans la prévision pour 800 DT — la
+        // courbe montrait un creux qui n'existe pas, sur la page faite pour savoir si l'on tiendra.
+        if (due <= horizon) events.push({ date: due, amount: round3(toBase(inv, computeTotals(inv, company).netToPay, company)), kind: 'contrat', aGenerer: d <= t && !r.emettreSeul,
+          label: fillTemplate(r.subject, { mois: monthLabel(d), annee: d.slice(0, 4) }), id: r.id });
         d = nextRecurrenceDate(d, r.every, r.day);
       }
     });
@@ -1570,7 +1570,7 @@
       // salaires en retard (et aurait compté le loyer pas noté) sous « achats échus ».
       late: { clients: events.filter(e => e.late && e.amount > 0), suppliers: events.filter(e => e.late && e.amount < 0 && e.kind === 'fournisseur'),
         salaires: events.filter(e => e.late && e.amount < 0 && e.kind === 'salaire'), repetes: events.filter(e => e.late && e.amount < 0 && e.kind === 'repete'),
-        sansBulletin: events.filter(e => e.late && e.kind === 'salaire-prevu'), fiscal: events.filter(e => e.late && e.kind === 'fiscal') }
+        contrats: events.filter(e => e.aGenerer), sansBulletin: events.filter(e => e.late && e.kind === 'salaire-prevu'), fiscal: events.filter(e => e.late && e.kind === 'fiscal') }
     };
   }
 
@@ -5350,10 +5350,12 @@
       });
     }
     const due = dueRecurrences(data, t);
+    // Une par période échue (`periodesDues`), comme « Générer les brouillons » : trois mois d'un seul contrat font trois factures.
+    const nbDues = due.reduce((n, r) => n + periodesDues(r, t), 0);
     if (due.length) out.push({
-      id: 'contrats', level: 'warn', label: `${due.length} facture${due.length > 1 ? 's' : ''} de contrat à générer`,
+      id: 'contrats', level: 'warn', label: `${nbDues} facture${nbDues > 1 ? 's' : ''} de contrat à générer`,
       detail: due.map(r => fillTemplate(r.subject, { mois: monthLabel(r.nextDate) })).join(' · '),
-      count: due.length, route: '#/contrats', docs: []
+      count: nbDues, route: '#/contrats', docs: []
     });
 
     // Plateforme (brique 90) : ce qui est livré sans être facturé, reçu sans la facture du fournisseur, commandé

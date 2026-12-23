@@ -38897,6 +38897,11 @@ prouver $'V21V — un salaire inventé en retard quand rien ne dit depuis quand 
 prouver $'V21X — la Trésorerie tait les déclarations en retard qu\'elle compte' modules/socle/ecrans/entreprise/app-2.js \
   $'        dusFisc.length ? `<li class="tr-s" id="tr-s-fisc-l">' $'        false ? `<li class="tr-s" id="tr-s-fisc-l">' \
   $'les salaires du mois passé sans bulletin et la déclaration en retard se lisent dans « À surveiller »'
+prouver $'V21ZC — une facture de contrat due et pas générée quitte la prévision' modules/socle/moteur/core-2.js \
+  $'        if (due <= horizon) events.push({ date: due, amount: round3(toBase(inv,' $'        if (d >= t && due <= horizon) events.push({ date: due, amount: round3(toBase(inv,' \
+  $'une facture de contrat due et pas générée se compte comme si elle partait aujourd\'hui'
+prouver $'V21ZD — l\'accueil compte les contrats, pas leurs factures' modules/socle/moteur/core-2.js \
+  $'const nbDues = due.reduce((n, r) => n + periodesDues(r, t), 0);' $'const nbDues = due.length;' $'une facture de contrat due et pas générée se compte comme si elle partait aujourd\'hui'
 prouver $'V21ZB — le journal des achats dit « retard » avant l\'échéance' modules/socle/moteur/core-1.js \
   $'status: purchaseStatus(p, company, today(), data), subject' $'status: purchaseStatus(p, company, \'9999-12-31\', data), subject' \
   $'le journal des achats dit « à payer » avant l\'échéance, « retard » après'
