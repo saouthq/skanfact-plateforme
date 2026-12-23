@@ -7835,6 +7835,19 @@
   // Le bilan de la journée, sur la même bande de papier : ce que le tiroir doit contenir.
   // (plateforme, brique 126) Le Z imprimé : la même bande que le ticket et le bilan (80 ou 58 mm). Ses chiffres sont
   // ceux que le serveur a figés à la fermeture, en texte : rien ne se recompte ici.
+  // (1.390.394, essai S40) Le Z reconnaît un fond mal tapé : ce qui manque au tiroir est ce que son ouverture avait trouvé de plus (ou
+  // l'inverse), à quelques pièces près. `reste` : le vrai écart. Une vendeuse était accusée de 90 DT que personne n'avait pris.
+  function fondSansDouteMalTape(z) {
+    const v = Number((z || {}).fondEcart) || 0, e = Number((z || {}).ecart) || 0, reste = round3(v + e);
+    return v && e && (v > 0) !== (e > 0) && Math.abs(reste) < Math.min(1, Math.abs(v) / 2) ? { tape: v, reste } : null;
+  }
+  // Ce que le Z dit de son écart, à l'écran comme sur le rouleau ; vide, il n'a rien à rapprocher.
+  function phraseDuFond(z, company) {
+    const m = v => money(Math.abs(Number(v)), (company || {}).currency), doute = fondSansDouteMalTape(z), dit = (z || {}).fondMalTape;
+    const vrai = r => (Math.abs(r) < 0.0005 ? 'le tiroir tombait juste' : r < 0 ? `il ne manquait que ${m(r)}` : `il n'y avait que ${m(r)} de trop`);
+    if (dit) return `Le fond était mal tapé à l'ouverture (dit par ${dit.par} le ${fmtDate(dit.le)}) : ${vrai(round3((Number(z.fondEcart) || 0) + (Number(z.ecart) || 0)))}.`;
+    return !doute ? '' : `${doute.tape > 0 ? 'Il ne manque sans doute rien' : 'Il n\'y a sans doute rien de trop'} : à l'ouverture, le fond tapé ${doute.tape > 0 ? 'dépassait' : 'était en dessous'} de ${m(doute.tape)} ${doute.tape > 0 ? 'ce' : 'de ce'} que SkanFact gardait.`;
+  }
   function zHtml(z, company) {
     const co = company || {};
     const m = v => money(Number(v), co.currency);
@@ -7879,11 +7892,13 @@
         ${Number(z.autresEntrees) ? ligne('Entré dans le tiroir hors ventes (factures, apports)', `+ ${m(z.autresEntrees)}`) : ''}
         ${tiroir.argent.map(g => ligne(`&nbsp;&nbsp;${escapeHtml(g.texte)} (${escapeHtml(g.qui)})`, `${g.entre ? '+' : '−'} ${m(g.montant)}`)).join('')}
         ${ligne('Fond de caisse', m(z.fond))}
+        ${(z.fondCorrige || []).map(c => ligne(`&nbsp;&nbsp;Corrigé le ${escapeHtml(quand(c.le))} par ${escapeHtml(c.qui)}${c.approuvePar ? `, accord de ${escapeHtml(c.approuvePar)}` : ''} ; avant`, m(c.avant))).join('')}
         ${z.attendu == null ? '' : ligne(z.enCours ? 'Le tiroir doit contenir' : 'Le tiroir devait contenir', m(z.attendu), 'tot')}
         ${z.enCours ? '' : ligne('Espèces comptées', m(z.compte))}
         ${(z.comptage || []).map(x => ligne(`&nbsp;&nbsp;${Number(x.nombre)} × ${Number(x.valeur) >= 1 ? `${Number(x.valeur)} DT` : `${Math.round(Number(x.valeur) * 1000)} millimes`}`, m(x.total))).join('')}
         ${z.enCours ? '' : ligne('Écart', m(z.ecart), 'tot')}
       </table>
+      ${!z.enCours && phraseDuFond(z, co) ? `<div>${escapeHtml(phraseDuFond(z, co))}</div>` : ''}
       ${tiroir.ouvertures.length ? `<hr><div><b>Tiroir ouvert sans vente : ${tiroir.ouvertures.length} fois</b></div>${tiroir.ouvertures.map(g => `<div>${escapeHtml(g.texte)} (${escapeHtml(g.qui)})</div>`).join('')}` : ''}
       <hr>
       <div class="c">${z.enCours ? 'La caisse reste ouverte : ces chiffres bougent jusqu\'au Z.' : 'Le Z est figé : il garde ces chiffres.'}</div>
@@ -8731,7 +8746,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

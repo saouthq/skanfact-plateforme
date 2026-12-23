@@ -470,6 +470,8 @@
   b('#cs-quitter', "Revient à SkanFact ; la caisse reste ouverte, et le ticket en cours attend ton retour.");
   b('#cs-revenir-vente', "Revient à la vente sans fermer la caisse ; ce qui est déjà compté est gardé.");
   b('#cs-voir-ticket', "Montre le ticket qui vient d'être encaissé : le réimprimer, l'enregistrer en PDF.");
+  b('#cs-fond-corriger', "Le fond tapé de travers à l'ouverture se corrige ici, tant que la caisse est ouverte ; le Z garde l'ancien montant et le nouveau.");
+  b('#cs-z-mal-tape', "Ce manque vient sans doute du fond, tapé de travers à l'ouverture : la Trésorerie et la comptabilité ne le comptent plus, le Z garde ses chiffres.");
   b('#cs-facture', "Le client veut une facture à son nom : elle reprend ce ticket, la vente ne compte qu'une fois, et seul le timbre s'encaisse.");
   b('#ticket-facture', "La facture au nom de ton client, tirée de ce ticket : la vente ne compte qu'une fois.");
   b('#cs-ticket-tirer', "Déplie le ticket pour changer ses lignes, le client ou la remise ; touche encore pour le replier.");

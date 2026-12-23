@@ -21,7 +21,10 @@ import { appliquer } from '../v10/dossier.ts';
 import { enNombreV10, nombreEnTexte } from '../v10/lecture.ts';
 import { codeDeLEcran, commeLaV10 } from '../v10/teif.ts';
 import { rendre, t } from '../../textes/index.ts';
+import { filtrer, mesRoles } from '../v10/droits.ts';
 import { argentEntreCaisses } from './entre-caisses.ts';
+import { codeDuResponsable } from './retour.ts';
+import { compteDuTiroir } from './sortie.ts';
 import './textes.ts';
 
 type Json = Record<string, unknown>;
@@ -127,17 +130,134 @@ async function memesSommes(tx: Transaction, ent: string, fond: Json, decimales: 
   return lignes.filter((l) => enEntier(l.contenu.amount, decimales) === montant);
 }
 
+// ── Un fond mal tapé (1.390.394, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige ») ──
+// 1 210 tapés pour 1 120 : le Z du soir annonçait 90 dinars manquants, sortis au 658, et l'ouverture en gardait 90 de trop, sans
+// contrepartie. Rien ne manquait. Ce qu'une ouverture a fait au tiroir : en plus, positif ; en moins, négatif.
+const valeurDuFond = (m: Json, tiroir: string, decimales: number) => (m.kind === 'virement' ? m.versAccountId === tiroir : ['apport', 'pret', 'autre-entree'].includes(texte(m.kind))) ? enEntier(m.amount, decimales) : -enEntier(m.amount, decimales);
+const mouvementDuFond = async (tx: Transaction, ent: string, session: string, verrou = false) => (await tx.query(`select cle, rang, revision, contenu from socle.dossier_v10
+  where entreprise = $1 and collection = 'movements' and cle = 'fond-' || $2${verrou ? ' for update' : ''}`, [ent, session])).rows[0] as LigneDuDossier | undefined;
+const absolu = (n: bigint) => (n < 0n ? -n : n);
+// L'argent pris à une autre caisse, ou passé à elle : son tiroir en dépend, une correction du fond n'y touche pas.
+async function autreCaisse(tx: Transaction, ent: string, m: Json, tiroir: string): Promise<string | null> {
+  if (m.kind !== 'virement') return null;
+  const autre = texte(m.accountId) === tiroir ? texte(m.versAccountId) : texte(m.accountId);
+  return ((await tx.query(`select contenu->>'name' nom from socle.dossier_v10 where entreprise = $1 and collection = 'accounts' and cle = $2 and contenu->>'kind' = 'caisse'`, [ent, autre])).rows[0]?.nom as string | undefined) ?? null;
+}
+
+// Pour le Z : ce que l'ouverture avait trouvé de plus ou de moins, et les corrections de son fond, dans l'ordre.
+export async function fondDeLaSession(tx: Transaction, ent: string, session: string, tiroir: string | undefined, decimales: number) {
+  const m = tiroir ? await mouvementDuFond(tx, ent, session) : undefined;
+  const corrections = (await tx.query(`select f.avant::text avant, f.apres::text apres, u.nom qui, a.nom approuve, f.cree_le le from caisse.fond_corrige f join socle.utilisateur u on u.id = f.fait_par
+    left join socle.utilisateur a on a.id = f.approuve_par where f.session = $1 order by f.cree_le, f.id`, [session])).rows as { avant: string; apres: string; qui: string; approuve: string | null; le: Date }[];
+  return { ecart: m && tiroir && !await autreCaisse(tx, ent, m.contenu, tiroir) ? valeurDuFond(m.contenu, tiroir, decimales) : 0n, corrections };
+}
+
+type Session = { id: string; fond: string; jour: string; fermee: boolean; ecart: string | null; compte: string | null };
+const lireLaSession = async (tx: Transaction, ent: string, session: string) => (await tx.query(`select s.id, s.fond::text fond, (s.ouverte_le at time zone 'Africa/Tunis')::date::text jour, s.fermee_le is not null fermee, s.ecart::text ecart, k.compte_v10 compte
+    from caisse.session s join caisse.caisse k on k.id = s.caisse where s.entreprise = $1 and s.id = $2 for update of s`, [ent, session])).rows[0] as Session | undefined;
+const refuserLeClos = async (tx: Transaction, ent: string, jours: string[]) => {
+  const jusqua = texte((await tx.query(`select contenu from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'closedUntil'`, [ent])).rows[0]?.contenu);
+  const clos = jours.filter((j) => jusqua && j <= jusqua).sort()[0];
+  if (clos) throw new Refus('caisse.fond_cloture', { valeurs: { jour: enClair(clos), jusqua: enClair(jusqua) } });
+};
+
+// La caisse est ouverte : son fond change, et la Trésorerie avec lui, d'autant. Le mouvement de l'ouverture suit (il s'en va si
+// l'écart disparaît) ; déjà dit, il garde sa réponse tant que l'argent va dans le même sens.
+async function changerLeFond(tx: Transaction, ent: string, utilisateur: string, s: Session, tiroir: string | undefined, apres: bigint, approuve: string | null, decimales: number) {
+  const avant = BigInt(s.fond), m = tiroir ? await mouvementDuFond(tx, ent, s.id, true) : undefined;
+  const caisse = m && tiroir ? await autreCaisse(tx, ent, m.contenu, tiroir) : null;
+  if (caisse) throw new Refus('caisse.fond_entre_caisses', { valeurs: { nom: caisse } });
+  await tx.query('insert into caisse.fond_corrige (entreprise, session, avant, apres, fait_par, approuve_par) values ($1, $2, $3, $4, socle.moi(), $5)', [ent, s.id, avant.toString(), apres.toString(), approuve]);
+  await tx.query('update caisse.session set fond = $2 where id = $1', [s.id, apres.toString()]);
+  if (!tiroir) return null;
+  const jour = m ? texte(m.contenu.date) : s.jour;
+  await refuserLeClos(tx, ent, [jour]);
+  const v = m ? valeurDuFond(m.contenu, tiroir, decimales) : 0n, neuf = v + apres - avant, entree = neuf > 0n;
+  const garde = m && !aDire(m.contenu) && neuf > 0n === v > 0n ? m.contenu : { id: `fond-${s.id}`, date: jour, method: 'especes', reference: rendre(t('caisse.fond.reference'), 'fr'), ouverture: true, ouvertureDe: tiroir, ...await selonOrigine(tx, ent, tiroir, entree, '') };
+  const contenu: Json | null = neuf === 0n ? null : { ...garde, amount: enNombreV10(versTexte(absolu(neuf), decimales)) };
+  if (!m && !contenu) return null;
+  if (contenu && aDire(contenu)) {
+    const compris = (await memesSommes(tx, ent, contenu, decimales)).filter((l) => texte(l.contenu.date) <= jour).map((l) => l.cle);
+    if (compris.length) contenu.compris = compris;
+  }
+  const rang = m ? m.rang : await rangSuivant(tx, ent);
+  const [ecrit] = await appliquer(tx, ent, utilisateur, [{ collection: 'movements', cle: `fond-${s.id}`, rang, revision: m ? Number(m.revision) : null, contenu }], { serveur: true });
+  return { cle: `fond-${s.id}`, rang, revision: ecrit?.revision ?? null, contenu };
+}
+
+// « Le fond était mal tapé », dit par le responsable. Caisse ouverte : le fond redevient ce que SkanFact gardait. Après le Z : lui
+// ne se réécrit pas ; le mouvement de l'ouverture prend la contrepartie de l'écart, dans l'autre sens, et les deux s'annulent. Il ne
+// se dit que si l'écart du Z va dans l'autre sens, et qu'il s'en trouve réduit : sinon l'argent était bien là.
+const malTapeApresZ = (v: bigint, ecart: bigint) => v !== 0n && ecart !== 0n && v > 0n !== ecart > 0n && absolu(v + ecart) < absolu(ecart);
+async function direMalTape(tx: Transaction, ent: string, utilisateur: string, session: string, decimales: number) {
+  // La session d'abord : une fermeture en même temps attend, ou son Z est déjà là.
+  const s = z.uuid().safeParse(session).success ? await lireLaSession(tx, ent, session) : undefined;
+  const m = s && await mouvementDuFond(tx, ent, s.id, true);
+  // Déjà dit autrement (« apportés par le gérant », choisi d'avance à l'ouverture), il se corrige encore ; dit mal tapé, c'est fait.
+  if (!s || !m || m.contenu.malTape) throw new Refus('caisse.fond_deja_dit');
+  const tiroir = texte(m.contenu.ouvertureDe) || texte(m.contenu.accountId), v = valeurDuFond(m.contenu, tiroir, decimales), apres = BigInt(s.fond) - v;
+  const caisse = await autreCaisse(tx, ent, m.contenu, tiroir);
+  if (caisse) throw new Refus('caisse.fond_entre_caisses', { valeurs: { nom: caisse } });
+  if (s.fermee ? !malTapeApresZ(v, BigInt(s.ecart ?? 0)) : apres < 0n) throw new Refus('caisse.fond_origine');
+  await tracer(tx, ent, 'caisse.fond.preciser', { type: 'session_caisse', id: s.id }, { fond: versTexte(BigInt(s.fond), decimales) }, { origine: 'mal-tape', fond: versTexte(apres, decimales) });
+  if (!s.fermee) return [await changerLeFond(tx, ent, utilisateur, s, tiroir, apres, null, decimales)].filter((x) => x !== null);
+  await refuserLeClos(tx, ent, [texte(m.contenu.date)]);
+  const reste = Object.fromEntries(Object.entries(m.contenu).filter(([k]) => !['versAccountId', 'compris'].includes(k)));
+  const par = String((await tx.query('select nom from socle.utilisateur where id = socle.moi()')).rows[0]?.nom ?? '');
+  const contenu: Json = { ...reste, kind: v > 0n ? 'autre-entree' : 'autre-sortie', accountId: tiroir, compte: v > 0n ? '658' : '758', label: rendre(t('caisse.fond.mal_tape'), 'fr'), ecartDe: s.id, malTape: { par, le: aujourdhuiATunis() } };
+  const [ecrit] = await appliquer(tx, ent, utilisateur, [{ collection: 'movements', cle: m.cle, rang: m.rang, revision: Number(m.revision), contenu }], { serveur: true });
+  return [{ cle: m.cle, rang: m.rang, revision: ecrit?.revision ?? null, contenu }];
+}
+
+// Corriger le fond au comptoir, la caisse ouverte sur CET appareil : par qui la tient. Se rapprocher de ce que SkanFact gardait ne
+// cache rien ; s'en éloigner ferait passer un manque de la journée pour un manque d'avant : il y faut le code d'un responsable.
+type Tenue = { id: string; appareil: string; appareil_nom: string; qui: string; compte: string | null };
+type OutilsDuComptoir = Outils & { sessionOuverte: (tx: Transaction, entreprise: string, appareil: string | null) => Promise<Tenue | undefined>; lireMontant: (valeur: string, decimales: number) => bigint };
+export function routeCorriger({ deviseDe, sessionOuverte, lireMontant }: OutilsDuComptoir): Route<never> {
+  const route: Route<{ fond: string; responsable?: { utilisateur: string; code: string } | undefined }> = {
+    methode: 'POST', chemin: '/entreprises/:entreprise/caisse/corriger-fond', geste: 'caisse.fond.corriger',
+    corps: z.object({ fond: z.string().trim().min(1).max(30), responsable: z.object({ utilisateur: z.uuid(), code: z.string().trim().max(20) }).optional() }),
+    traiter: async ({ params, corps, qui }, tx) => {
+      if (!tx || !qui) throw new Error('transaction attendue');
+      const ent = params.entreprise ?? '';
+      const tenue = await sessionOuverte(tx, ent, qui.appareil);
+      if (!tenue) throw new Refus('caisse.fond_apres_z');
+      if (tenue.appareil !== qui.appareil) throw new Refus('caisse.fond_ailleurs', { valeurs: { appareil: tenue.appareil_nom, qui: tenue.qui } });
+      const s = await lireLaSession(tx, ent, tenue.id);
+      if (!s || s.fermee) throw new Refus('caisse.fond_apres_z');
+      const { decimales } = await deviseDe(tx, ent), apres = lireMontant(corps.fond, decimales), avant = BigInt(s.fond), roles = await mesRoles(tx, ent);
+      if (apres === avant) return { corps: { fond: versTexte(avant, decimales) } };
+      const tiroir = await compteDuTiroir(tx, ent, s.compte), m = tiroir ? await mouvementDuFond(tx, ent, s.id) : undefined;
+      const garde = avant - (m && tiroir ? valeurDuFond(m.contenu, tiroir, decimales) : 0n);
+      let approuve: { id: string; nom: string } | null = null;
+      if (absolu(apres - garde) > absolu(avant - garde) && !roles.includes('proprietaire') && !roles.includes('administrateur')) {
+        const v = await codeDuResponsable(tx, ent, corps.responsable, qui.appareil, { sans: 'caisse.fond_sans_responsable', inconnu: 'caisse.accord_inconnu', faux: 'caisse.accord_faux' });
+        if ('reponse' in v) return v.reponse;
+        approuve = v.approuvePar;
+      }
+      await tracer(tx, ent, 'caisse.fond.corriger', { type: 'session_caisse', id: s.id }, { fond: versTexte(avant, decimales) }, { fond: versTexte(apres, decimales), ...(approuve ? { approuvePar: approuve.nom } : {}) });
+      const mouvement = await changerLeFond(tx, ent, qui.utilisateur, s, tiroir, apres, approuve?.id ?? null, decimales);
+      const lit = mouvement ? filtrer(roles, [{ collection: 'movements', cle: mouvement.cle, contenu: mouvement.contenu ?? {} }]).objets.length > 0 : false;
+      return { corps: { fond: versTexte(apres, decimales), aPreciser: Boolean(mouvement?.contenu && aDire(mouvement.contenu)), ...(mouvement && lit ? { mouvement } : {}) } };
+    },
+  };
+  return route as unknown as Route<never>;
+}
+
 // Ce que le responsable a encore à dire : les ouvertures dont l'argent n'a pas de contrepartie, la plus récente d'abord.
 export async function fondsAPreciser(tx: Transaction, ent: string, decimales: number) {
-  const l = (await tx.query(`select s.id session, k.nom caisse, u.nom qui, s.ouverte_le le, d.contenu from caisse.session s
+  const l = (await tx.query(`select s.id session, k.nom caisse, u.nom qui, s.ouverte_le le, s.fond::text fond, s.ecart::text ecart, d.contenu from caisse.session s
       join socle.dossier_v10 d on d.entreprise = s.entreprise and d.collection = 'movements' and d.cle = 'fond-' || s.id
       join caisse.caisse k on k.id = s.caisse join socle.utilisateur u on u.id = s.ouverte_par
      where s.entreprise = $1 and d.contenu->>'kind' in ('autre-entree', 'autre-sortie') and coalesce(d.contenu->>'compte', '') = ''
-     order by s.ouverte_le desc limit 20`, [ent])).rows as { session: string; caisse: string; qui: string; le: Date; contenu: Json }[];
+     order by s.ouverte_le desc limit 20`, [ent])).rows as { session: string; caisse: string; qui: string; le: Date; fond: string; ecart: string | null; contenu: Json }[];
   const fonds = [];
   for (const f of l) {
     if (!aDire(f.contenu)) continue;
-    fonds.push({ session: f.session, caisse: f.caisse, qui: f.qui, le: f.le, entree: f.contenu.kind === 'autre-entree', montant: versTexte(enEntier(f.contenu.amount, decimales), decimales), compte: texte(f.contenu.accountId), date: texte(f.contenu.date),
+    const v = valeurDuFond(f.contenu, texte(f.contenu.accountId), decimales), auZ = f.ecart === null ? null : BigInt(f.ecart);
+    // (1.390.394) « Le fond était mal tapé » : tant que la caisse est ouverte, ou quand son Z a trouvé l'inverse. `ecartZ` : à montrer avec.
+    const malTape = auZ === null ? BigInt(f.fond) - v >= 0n : malTapeApresZ(v, auZ);
+    fonds.push({ session: f.session, caisse: f.caisse, qui: f.qui, le: f.le, ...(malTape ? { malTape, fond: versTexte(BigInt(f.fond), decimales), garde: versTexte(BigInt(f.fond) - v, decimales) } : {}), ...(malTape && auZ !== null ? { ecartZ: versTexte(auZ, decimales) } : {}), entree: f.contenu.kind === 'autre-entree', montant: versTexte(enEntier(f.contenu.amount, decimales), decimales), compte: texte(f.contenu.accountId), date: texte(f.contenu.date),
       deja: (await dejaNotes(tx, ent, f.contenu, decimales)).map((d) => ({ cle: d.cle, date: texte(d.contenu.date), nature: texte(d.contenu.kind), libelle: texte(d.contenu.label), autre: texte(d.contenu.accountId) === texte(f.contenu.accountId) ? texte(d.contenu.versAccountId) : texte(d.contenu.accountId) })) });
   }
   return fonds;
@@ -152,9 +272,10 @@ export function routeFond({ deviseDe }: Outils): Route<never> {
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
       const lire = async (cle: string) => (await tx.query(`select cle, rang, revision, contenu from socle.dossier_v10 where entreprise = $1 and collection = 'movements' and cle = $2 for update`, [ent, cle])).rows[0] as LigneDuDossier | undefined;
+      const { decimales } = await deviseDe(tx, ent);
+      if (corps.origine === 'mal-tape') return { corps: { mouvements: await direMalTape(tx, ent, qui.utilisateur, params.session ?? '', decimales) } };
       const fond = await lire(`fond-${params.session ?? ''}`);
       if (!fond || !aDire(fond.contenu)) throw new Refus('caisse.fond_deja_dit');
-      const { decimales } = await deviseDe(tx, ent);
       const entree = fond.contenu.kind === 'autre-entree', tiroir = texte(fond.contenu.accountId), montant = enEntier(fond.contenu.amount, decimales);
       const changer = (l: LigneDuDossier, contenu: Json | null) => ({ collection: 'movements', cle: l.cle, rang: l.rang, revision: Number(l.revision), contenu });
       const dit = (code: string, valeurs?: Record<string, string>) => rendre(t(code, valeurs), 'fr');

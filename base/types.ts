@@ -257,6 +257,17 @@ export interface BaseDeDonnees {
     cree_par: string;
     cree_le: Generated<Date>;
   };
+  'caisse.fond_corrige': {
+    id: Generated<string>;
+    entreprise: string;
+    session: string;
+    avant: bigint;
+    apres: bigint;
+    fait_par: string;
+    approuve_par: string | null;
+    cree_le: Generated<Date>;
+    xid: Generated<string>;
+  };
   'caisse.retour': {
     piece: string;
     entreprise: string;
