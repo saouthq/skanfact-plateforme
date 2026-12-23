@@ -309,8 +309,8 @@ Le fournisseur (WinSMS), son branchement et ce qui part chez lui : `docs/mise-en
 
 - La porte tient dans le premier écran d'un iPhone (390 × 664) : la carte conseillée se resserre, son bouton se touche sans
   faire défiler, et le haut de la carte suivante dépasse.
-- Un matricule déjà pris : « Demander l'accès » vient à l'écran avec le refus, et dit l'autre chemin (créer sans le matricule,
-  l'ajouter ensuite). Qui tranche quand deux personnes se le disputent : `docs/a-decider.md`, M20.
+- Un matricule déjà pris : « Demander l'accès » vient à l'écran avec le refus, et dit l'autre chemin : commencer sans le
+  matricule, que Réglages refusera tant que l'autre entreprise le porte (1.390.391), et nous écrire si c'est le sien. Qui tranche quand deux personnes se le disputent : `docs/a-decider.md`, M20.
 - Sur un appareil où rien n'est retenu, c'est la **vraie** entreprise qui s'ouvre, pas l'exemple créé avant elle.
 - Une personne invitée garde SA vitrine (`VitrineDe`) sur « Vérifie ton e-mail » : elle y lisait les trois étapes de quelqu'un
   qui crée son entreprise.

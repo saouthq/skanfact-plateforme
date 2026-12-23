@@ -74,6 +74,23 @@ describe('l\'échéance choisie suit la date de la facture', () => {
     await cx.close();
   }, 120_000);
 
+  // (1.390.391) Du 5 décembre, « 30 » et « 45 jours fin de mois » tombent tous deux le 31 janvier.
+  it('« 45 jours fin de mois » reste 45 : dans la case tout de suite, et sur la facture rouverte', async () => {
+    const a = await t.artisan([...clients, ['documents', { id: 'b45', type: 'facture', number: '', status: 'brouillon', date: '2026-12-05', dueDate: '2026-12-12', clientId: 'c-rafika', createdAt: 1, discountRate: 0, withholdingRate: 0, applyStamp: false, payments: [], lines: lignes }]]);
+    const { cx, p, erreurs } = await t.ouvrir(a, '#/doc/b45', IPHONE);
+    await delai(p, '45fm');
+    await expect.poll(() => echeance(p), { timeout: 5_000 }).toBe('à 45 jours fin de mois · 31/01/2027');
+    await p.locator('#save').evaluate((b) => { (b as HTMLButtonElement).click(); });
+    await expect.poll(async () => ((await t.api('GET', `/entreprises/${a.ent}/dossier-v10`, a.jeton)).objets as { cle: string; contenu: { dueDate?: string } }[]).find((o) => o.cle === 'b45')?.contenu.dueDate, { timeout: 15_000 }).toBe('2027-01-31');
+    await t.aller(p, '#/clients', /Clients/);
+    await t.aller(p, '#/doc/b45', /facture/i);
+    await expect.poll(() => echeance(p), { timeout: 5_000 }).toBe('à 45 jours fin de mois · 31/01/2027');
+    await dater(p, '20/01/2027');
+    await expect.poll(() => echeance(p), { timeout: 5_000 }).toBe('à 45 jours fin de mois · 31/03/2027');
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
+
   it('un délai choisi reste quand on change de client, même si sa fiche en a un autre', async () => {
     const a = await t.artisan(clients);
     const { cx, p, erreurs } = await t.ouvrir(a, '#/doc/new/facture', IPHONE);

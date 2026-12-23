@@ -5501,7 +5501,7 @@
     const numbered = isQ || C.EXTRA_TYPES.includes(doc.type);   // ces pièces portent un numéro dès l'enregistrement
     const copy = { ...deepCopy(doc), id: C.uid(), number: '', status: 'brouillon', date: C.today(), createdAt: Date.now(), issuedTs: undefined, regimeTva: undefined, exonerationRS: undefined, payments: [], emails: [], reminders: [], attachments: [], withholdingCertificate: false, ticket: undefined, caisse: undefined, fromQuoteId: undefined, fromQuoteNumber: undefined, fromDocId: undefined, fromDocType: undefined, fromDocNumber: undefined, deposit: undefined, settles: undefined, recurringId: undefined, periode: undefined, bonsLivraison: undefined, assetId: undefined };
     // (1.306.0) Le refus (ou l'acceptation) d'un devis et sa marque « modifié après l'envoi » restent au devis d'origine.
-    delete copy.reponse; delete copy.modifieApresEnvoi;
+    delete copy.reponse; delete copy.modifieApresEnvoi; delete copy.delai;
     (copy.lines || []).forEach(l => { if (l) delete l.fromBon; });   // (1.316.0) une copie est une autre vente : elle sort le stock
     // (1.362.0) Une facture dupliquée suit le délai de la fiche du client, comme une facture neuve (`echeancePour`).
     if (copy.dueDate) copy.dueDate = isQ || copy.type !== 'facture' ? C.addDays(copy.date, C.delaiJours(isQ ? company().quoteValidityDays : company().paymentTermsDays, 30))
@@ -6785,11 +6785,14 @@
     // (1.390.389) Le délai CHOISI dans la liste (« À réception », « 60 jours ») se retient comme celui de la fiche : la pièce
     // n'en gardait que la date, et l'échéance d'une facture « à réception » restait en arrière quand on changeait sa date. Il
     // se relit aussi à l'ouverture d'un brouillon : c'est le mot que la case affiche. Une date précise ne bouge jamais.
+    // (1.390.391) La pièce garde aussi le NOM du délai choisi (`delai`) : du 5 décembre, « 30 » et « 45 jours fin de mois »
+    // tombent tous deux le 31 janvier, et le premier de la liste l'emportait. Il ne vaut que s'il donne encore l'échéance.
     let joursEcheance, dueAuto, delaiChoisi;
     const relireDelai = () => {
       joursEcheance = joursDeLaPiece(); delaiChoisi = false;
       dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
-      const d = !dueAuto && doc.date && doc.dueDate && !doc.number ? (isQ ? VALIDITES_DEVIS : DELAIS_PAIEMENT).find(x => dateAuDelai(doc.date, delaiChoisiDe(x)) === doc.dueDate) : null;
+      const memeDate = !doc.date || !doc.dueDate || doc.number ? [] : (isQ ? VALIDITES_DEVIS : DELAIS_PAIEMENT).filter(x => dateAuDelai(doc.date, delaiChoisiDe(x)) === doc.dueDate);
+      const d = memeDate.find(x => x[0] === doc.delai) || (dueAuto ? null : memeDate[0]);
       if (d) { joursEcheance = delaiChoisiDe(d); dueAuto = doc.dueDate; delaiChoisi = true; }
     };
     relireDelai();
@@ -6799,7 +6802,7 @@
       if (isQ || doc.type !== 'facture' || doc.number) return;
       // Un délai choisi avec le client reste, même si la fiche du suivant en a un ; seul le client de passage paie sur place.
       if (delaiChoisi && !(doc.passage && !doc.clientId)) return;
-      delaiChoisi = false;
+      delaiChoisi = false; delete doc.delai;
       joursEcheance = joursDeLaPiece();
       if (etaitAuto) doc.dueDate = doc.passage && !doc.clientId ? (doc.date || C.today()) : C.echeancePour(doc.date || C.today(), clientById(doc.clientId), company());
       dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
@@ -8865,7 +8868,7 @@
         poserDate('dueDate', neuf);
         // « Annuler » rend l'ancienne échéance ET la tient pour choisie : elle ne suit plus la date.
         annoncerEcheance(isQ ? 'Date de validité' : 'Échéance', neuf, joursEcheance, head, () => {
-          doc.dueDate = avant; dueAuto = ''; poserDate('dueDate', avant); touch(); refreshTotals();
+          doc.dueDate = avant; dueAuto = ''; delete doc.delai; poserDate('dueDate', avant); touch(); refreshTotals();
         });
       }
       // L'avoir suit la devise et le taux de sa facture, et ne les laisse plus changer (10.14.0) :
@@ -10726,9 +10729,10 @@
             const poser = (iso, delai) => {
               const garder = $('#pop-garder-dl', pop) && $('#pop-garder-dl', pop).checked;
               fermer();
+              // (1.390.389) Le délai choisi suit la date de la pièce ; une date précise ne bouge plus. (1.390.391) Il se pose
+              // AVANT la date : la case se redessine avec elle, et nommait l'ancien délai.
+              delaiChoisi = !!delai; dueAuto = delai ? iso : ''; if (delai) { joursEcheance = delaiChoisiDe(delai); doc.delai = delai[0]; } else delete doc.delai;
               const hid = $('input[name=dueDate]', head); hid.value = iso; hid.dispatchEvent(new Event('change', { bubbles: true }));
-              // (1.390.389) Le délai choisi suit la date de la pièce ; une date précise ne bouge plus.
-              delaiChoisi = !!delai; dueAuto = delai ? iso : ''; if (delai) joursEcheance = delaiChoisiDe(delai);
               if (garder && cl && delai) { cl.paymentTermsDays = delai[2]; cl.paymentTermsEom = !!delai[3]; save(true); toast(`${cl.name} : « ${delai[1]} » est gardé dans sa fiche.`); }
             };
             $$('[data-dl]', pop).forEach(x => x.onclick = () => { const d = LISTE_DL.find(y => y[0] === x.dataset.dl); poser(dateDuDelai(d), d); });
@@ -11771,7 +11775,9 @@
     const sous = rend ? `${h(inv.number)} — trop-perçu à rendre ${C.money(aRendre, cur)}` : `${h(inv.number)} — reste à payer ${C.money(p0 ? Math.max(0, b.remaining) : reste, cur)}`;
     // (1.155.0, maquette de la facture) La fenêtre d'un paiement : le montant en grand avec « Tout le reste », la date et le
     // compte, le mode en boutons, la référence ; la retenue gardée par le client dite avant ; le bouton dit ce qui suivra.
-    const modeur = p0 ? p0.method : modeDuClient(inv.clientId);
+    // (1.390.391) Un règlement que le cabinet a déjà écrit au livre se propose comme il l'a écrit (à la banque, ou à la caisse),
+    // jamais selon l'habitude du client : un virement se rangeait dans la caisse de qui paie d'ordinaire en espèces.
+    const modeur = p0 ? p0.method : auLivreDispo > 0.0005 ? (auLivre.journal === 'CA' ? 'especes' : 'virement') : modeDuClient(inv.clientId);
     // (issue 15 V-13) On ne rend pas de l'argent par une traite : un remboursement propose les autres moyens.
     const modesP = rend ? C.PAYMENT_METHODS.filter(m => m[0] !== 'traite' || m[0] === modeur) : C.PAYMENT_METHODS;
     const charteP = inv.type === 'facture' || inv.type === 'avoir';
