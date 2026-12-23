@@ -931,6 +931,9 @@
     if (sens === 'back') history.back(); else history.forward();
   }
 
+  // (1.390.396, N60) Le haut de la page : sur l'ordinateur, c'est la vue qui défile ; au téléphone, le document entier. Seule la
+  // vue remontait, et le dossier ouvert depuis le tableau de bord arrivait mille pixels plus bas, sans son nom.
+  const enHaut = () => { for (const e of [$('#view'), $('main'), document.scrollingElement]) if (e) e.scrollTop = 0; };
   function start() {
     // Un fichier lâché à côté d'une zone de dépôt (pièces, relevé) n'ouvre jamais le navigateur ailleurs que dans
     // l'application : il est retenu, sans rien faire. Une zone qui l'accepte l'a déjà pris (`preventDefault`) avant
@@ -944,8 +947,7 @@
     // haut : un redessin sur place (enregistrer, filtrer) garde sa position, et les sous-onglets de
     // la comptabilité passent par `pushState` avec leur propre règle (`allerSousOnglet`).
     window.addEventListener('hashchange', () => {
-      const vue = $('#view');
-      if (vue) vue.scrollTop = 0;
+      enHaut();
       renderAvecChargement();
     });
     api.updVersion().then(v => { versionApp = v.version; const el = $('#app-version'); if (el) el.textContent = 'v' + v.version; }).catch(() => {});
@@ -1916,7 +1918,7 @@
   function prioritesDuJour() {
     const ids = new Set(mesDossiers().map(d => d.id));
     const todo = K.cabinetTodo({ ...S, dossiers: (S.dossiers || []).filter(d => ids.has(d.id)) }, null,
-      { questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() });
+      { questions: questionsAttente, ...ceQueDisentLesLivres() });
     const urgent = [], avoir = [];
     const nomDe = id => ((S.dossiers || []).find(d => d.id === id) || {}).name || '';
     for (const t of todo) {
@@ -1990,7 +1992,7 @@
   const declarationsRestantes = items => items.reduce((n, x) => n + x.afaire, 0);
   function echeancesDeLaSemaine() {
     const ids = new Set(mesDossiers().map(d => d.name));
-    return K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() })
+    return echeancesConnues()
       .filter(e => !e.passee && e.jours <= 7 && [...e.manquants, ...e.aSaisir, ...e.provisoires].some(n => ids.has(n)));
   }
 
@@ -2388,7 +2390,7 @@
   // d'un mois), relu en revenant sur la page.
   let revState = { donnees: null, annee: 0, erreur: '', lecture: false };
   const ETAPES_TB = [['fini', 'Déposée'], ['declare', 'Prête'], ['revise', 'À réviser'], ['saisi', 'À saisir'], ['recu', 'Sans pièces']];
-  const SIGNE_TB = { recu: ['○', 'pièces manquantes'], saisi: ['!', 'à saisir'], revise: ['◐', 'à réviser'], declare: ['◉', 'prêt à déposer'], fini: ['✓', 'déposé'], hors: ['–', 'hors mission'] };
+  const SIGNE_TB = { recu: ['○', 'pièces manquantes'], saisi: ['!', 'à saisir'], revise: ['◐', 'à réviser'], declare: ['◉', 'prêt à déclarer'], fini: ['✓', 'déposé'], hors: ['–', 'hors mission'] };
   const TB_IC = {
     exporter: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
     horloge: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -2475,7 +2477,7 @@
               if (!tard.length) return `Date limite ${jourSemaine(prochaine)} ${jourMois(prochaine)} · dans ${pl(joursEntre(auj, prochaine), 'jour')}`;
               return `Date limite passée le ${jourMois(due)} · ${pl(tard.length, 'dossier')} en retard${plusTard.length ? ` · ${pl(plusTard.length, 'autre')} au ${jourMois(prochaine)}` : ''}`;
             })();
-    const pret = restent.length ? `${prets ? `${pl(prets, 'prête', 'prêtes')} à déposer` : 'aucune prête à déposer'} · ${restent.length - prets ? `${restent.length - prets} ${j === 0 ? `ne ${restent.length - prets > 1 ? 'le seront' : 'le sera'} pas aujourd'hui` : `pas encore ${restent.length - prets > 1 ? 'prêtes' : 'prête'}`}` : 'toutes peuvent partir'}` : '';
+    const pret = restent.length ? `${prets ? `${pl(prets, 'prête', 'prêtes')} à déclarer` : 'aucune prête à déclarer'} · ${restent.length - prets ? `${restent.length - prets} ${j === 0 ? `ne ${restent.length - prets > 1 ? 'le seront' : 'le sera'} pas aujourd'hui` : `pas encore ${restent.length - prets > 1 ? 'prêtes' : 'prête'}`}` : 'toutes peuvent partir'}` : '';
     const pp15 = [ppTard.length ? `${pl(ppTard.length, 'dossier')} au ${jourMois(dueTb(ppTard[0].d, moisC))} déjà en retard` : '',
       ppAvant.length && restent.length ? `${pl(ppAvant.length, 'personne physique', 'personnes physiques')} au ${jourMois(duePP)}, ${jPP === 0 ? 'aujourd\'hui' : `dans ${pl(jPP, 'jour')}`}` : ''].filter(Boolean).join(' · ');
     const etape = ([e, nom, l]) => `<button type="button" class="tb-et tb-et-${e}${l.length ? '' : ' vide'}${tbState.filtre === `et:${e}` ? ' tb-et-on' : ''}" data-tb-etape="${e}"${l.length ? ` title="${esc(l.map(x => x.d.name).join(', '))}"` : ''}>
@@ -2648,14 +2650,14 @@
     const etapes = [
       et(recuF, 'Pièces reçues', c.recu === null ? `tenu au cabinet : les pièces papier${pcs ? ` · ${pcs}` : ''}` : c.recu ? `des écritures du client ce mois${pcs ? ` · ${pcs}` : ''}` : pcs || 'rien reçu ce mois', !recuF, false),
       et(saisiF, 'Saisie', saisiF ? `${pl(c.saisi, 'écriture')}${c.qui ? ` · dernier geste : ${esc(c.qui)}` : ''}` : 'rien de saisi', recuF && !saisiF, false),
-      et(revF, 'Révision', revF ? 'arrêtée' : c.brouillards ? `${pl(c.brouillards, 'écriture')} au brouillard · pas encore arrêtée` : 'pas encore arrêtée', saisiF && !revF && !decF, false),
-      et(decF, 'Déclaration', decF ? 'déposée' : `due le ${esc(jjmmTb(due))}${tard ? ` · en retard de ${pl(Math.max(1, joursEntre(due, K.today())), 'jour')}` : ''}`, (revF || c.etape === 'declare') && !decF, tard && !decF),
+      et(revF, 'Révision', revF ? 'arrêtée' : c.brouillards ? `${pl(c.brouillards, 'écriture')} au brouillard · pas encore arrêtée` : 'pas encore arrêtée', c.etape === 'revise', false),
+      et(decF, 'Déclaration', decF ? 'déposée' : `due le ${esc(jjmmTb(due))}${tard ? ` · en retard de ${pl(Math.max(1, joursEntre(due, K.today())), 'jour')}` : ''}`, c.etape === 'declare', tard && !decF),
     ].join('');
     const r = revueDe(x, f.mois);
     const faits = r ? `<div class="tb-mc-f"><span>Banque rapprochée<b${r.banqueTard ? ' class="attire"' : ''}>${r.rv.rapproche ? `au ${esc(jjmmTb(r.rv.rapproche))}` : r.rv.releves ? 'aucun relevé' : 'aucun relevé importé'}</b></span><span>Compte d'attente<b${r.attente !== 0n ? ' class="attire"' : ''}>${r.attente === 0n ? (r.rv.livre === false ? 'aucune écriture' : 'soldé') : `${esc(enDinars(r.attente))} DT`}</b></span><span>Au brouillard ce mois<b${c.brouillards ? ' class="attire"' : ''}>${c.brouillards ? pl(c.brouillards, 'écriture') : 'aucune'}</b></span></div>` : `<div class="tb-mc-f tb-mc-lect"><span>${revState.erreur ? 'La banque et le compte d\'attente ne se sont pas lus.' : 'Lecture de la banque et du compte d\'attente…'}</span></div>`;
     const an = f.mois.slice(0, 4);
     const prim = c.aClasser && !saisiF ? ['pieces', `Classer ${c.aClasser > 1 ? `les ${c.aClasser} pièces` : 'la pièce'}`]
-      : c.brouillards && !revF ? ['saisie', `Voir les ${c.brouillards} au brouillard`] : c.etape === 'declare' ? ['declaration', 'Préparer la déclaration'] : ['journal', `Ouvrir ${moisLong(f.mois)}`];
+      : c.brouillards ? ['saisie', `Voir les ${c.brouillards} au brouillard`] : c.etape === 'declare' ? ['declaration', 'Préparer la déclaration'] : ['journal', `Ouvrir ${moisLong(f.mois)}`];
     return `${telTb() ? '<div class="tb-mc-voile" id="tb-fiche-voile"></div>' : ''}<div class="tb-mc" id="tb-fiche" role="dialog" aria-label="${esc(`${d.name} · ${moisLong(f.mois)} ${an}`)}"><span class="tb-mc-p" aria-hidden="true"></span>
       <div class="tb-mc-t">${marqueD(d)}<span><b>${esc(d.name)} · ${esc(moisLong(f.mois))} ${esc(an)}</b><small>${x.eq.suit ? `<span>suivi par ${esc(prenomDe(x.eq.suit))}</span>` : ''}<span class="tb-cnt ${ton}">${esc(etat)}${tard ? ', en retard' : ''}</span></small></span><button type="button" class="tb-mc-x" id="tb-fiche-x" aria-label="Fermer">${icB('fermer', 14, 2.2)}</button></div>
       <ol class="tb-mc-et">${etapes}</ol>${faits}
@@ -2897,8 +2899,10 @@
   function aFaireTb(pri) {
     const garde = x => !tbState.qui || (x.dossiers ? x.dossiers.some(d => (equipeDe(d).suit || {}).id === tbState.qui) : !x.dossier || (equipeDe(x.dossier).suit || {}).id === tbState.qui);
     const u = pri.urgent.map((x, i) => [x, i]).filter(([x]) => garde(x)), v = pri.avoir.map((x, i) => [x, i]).filter(([x]) => garde(x));
+    // (1.390.396, N54) Rien n'est encore lu : ni « 8 déclarations en retard », ni « Rien d'urgent ».
+    if (!u.length && !v.length && !questionsAttenteLues) return `<div class="panel tb-p" id="tb-afaire"${questionsAttenteRefus ? '' : ' aria-busy="true"'}><span class="small muted">${questionsAttenteRefus ? `Les échéances n'ont pas pu se lire : ${esc(plainError(questionsAttenteRefus))}` : 'Lecture des livres : ce qui est à faire s\'affiche dès qu\'ils sont lus.'}</span></div>`;
     if (!u.length && !v.length) {
-      const prochaine = K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() }).find(e => !e.passee);
+      const prochaine = echeancesConnues().find(e => !e.passee);
       return `<div class="ajour" id="tb-afaire">${icB('coche', 22, 2.4)}<span class="txt"><b>Rien d'urgent ni à voir aujourd'hui</b><span>${prochaine ? `Prochaine échéance : ${esc(prochaine.label)}, le ${esc(fmtJourCourt(prochaine.date))}.` : 'Aucune échéance à venir dans le calendrier.'}</span></span></div>`;
     }
     return `<div class="panel tb-afaire" id="tb-afaire"><div class="a-bloc-t"><h2>À faire maintenant ${info('tb.afaire')}</h2><span class="small muted">le plus pressé d'abord</span></div>
@@ -3037,7 +3041,8 @@
         if (!e.detail) { const fx = $('#tb-fiche-x', view); if (fx) fx.focus({ preventScroll: true }); }
         return;
       }
-      location.hash = `#/dossier/${encodeURIComponent(tr.dataset.tbId)}/comptabilite${tr.dataset.tbAn ? `/exercice/${tr.dataset.tbAn}` : ''}`;
+      // (N60) Au téléphone, un dossier s'ouvre sur sa fiche : son nom, son mois, ce qui l'attend, puis ses liens.
+      location.hash = `#/dossier/${encodeURIComponent(tr.dataset.tbId)}${tr.dataset.tbAn ? `/comptabilite/exercice/${tr.dataset.tbAn}` : telTb() ? '' : '/comptabilite'}`;
     }; });
     RowMenu.brancherMenus(view, id => {
       // (1.198.0) Le menu de la page : la grille en tableur, ou en PDF pour une réunion (les filtres posés valent).
@@ -3177,7 +3182,7 @@
     const aClasserTout = garder(piecesLues.pieces || []);
     const source = garder((classees ? (st.classees || { pieces: [] }) : piecesLues).pieces || []).map(p => ({ ...p, genre: genrePiece(p) }));
     const presse = new Map();
-    const echeances = classees || !source.length ? [] : K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() });
+    const echeances = classees || !source.length ? [] : echeancesConnues();
     for (const p of source) if (!presse.has(p.entreprise)) presse.set(p.entreprise, classees ? null : presseDe(dossierDe(p.entreprise), echeances));
     const FILTRES = [['tout', 'Tout', () => true], ['saisir', 'À saisir', p => p.genre === 'achat' || p.genre === 'ticket'], ['verifier', 'À vérifier', p => p.genre === 'rangee'],
       ['releves', 'Relevés', p => p.genre === 'releve'], ['autres', 'Autres', p => p.genre === 'doc']];
@@ -3364,7 +3369,7 @@
         st.sel = b.dataset.piece; st.zoom = 1; st.rot = 0; st.menu = false; st.ouverte = true;
         redessiner();
         // Au téléphone, la pièce remplace la liste : elle s'ouvre en haut, son « retour » sous les yeux.
-        if (matchMedia('(max-width: 760px)').matches) { for (const e of [view, $('main'), document.scrollingElement]) if (e) e.scrollTop = 0; }
+        if (matchMedia('(max-width: 760px)').matches) enHaut();
       };
     });
     const retour = $('#pc-retour', view);
@@ -3843,7 +3848,7 @@
       q: listState.q, withArchived: listState.withArchived, onlySkanfact: listState.onlySkanfact,
       sort: listState.sort, desc: listState.desc
     });
-    const todo = K.cabinetTodo(S, null, { questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() });
+    const todo = K.cabinetTodo(S, null, { questions: questionsAttente, ...ceQueDisentLesLivres() });
     // Tes premiers pas (10.14.0), quand le portefeuille a déjà des dossiers : UNE ligne de « À faire »,
     // juste après ce qui presse — jamais un panneau qui repousserait la liste des clients sous la ligne
     // de flottaison (9.4.4).
@@ -4049,7 +4054,7 @@
   // « Pièces manquantes » du tableau de bord (1.388.82, CE-02) : deux règles donnaient deux comptes sous le même mot.
   function reclamesDuPortefeuille() {
     const retard = new Map(), sansPieces = new Map();
-    for (const e of K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() })) {
+    for (const e of echeancesConnues()) {
       if (!e.passee || e.toutDepose || !/^tva-/.test(e.id)) continue;
       for (const nom of e.restants || []) retard.set(nom, [...(retard.get(nom) || []), e.mois[e.mois.length - 1]].sort());
       // (1.340.0) Le mois en retard dont rien n'est arrivé (la règle des Échéances, `manquants`) : seul celui-là se réclame au
@@ -4441,7 +4446,7 @@
   // de production — deux écrans qui disent l'état d'un mois ne peuvent pas se contredire (6.8.1).
   // Chaque mois porte son geste : saisir celui qui n'a rien, ouvrir la déclaration des autres.
   // (1.378.8) Les mots du tableau de bord (SIGNE_TB) : ce qu'il reste à faire sur le mois, pas ce qui est fait.
-  const MOT_TENU = { saisi: 'à saisir', revise: 'à réviser', declare: 'prêt à déposer', fini: 'déposé' };
+  const MOT_TENU = { saisi: 'à saisir', revise: 'à réviser', declare: 'prêt à déclarer', fini: 'déposé' };
   const CASE_TENU = { saisi: 'manquant', revise: 'provisoire', declare: 'provisoire', fini: 'complet' };
   // (plateforme) 1.127.0 — le mois en cours d'un client sur SkanFact, lu dans ses livres : les pièces arrivées (ventes,
   // achats, achats sans justificatif), ce qui attend au brouillard, la dernière validation ; et le geste, valider les
@@ -4586,7 +4591,8 @@
   // Les mois en retard de chaque dossier : la même lecture que la liste des Dossiers (K.echeances).
   function retardsConnus() {
     const retard = new Map(), tenus = tenusConnus(), declares = declaresConnus();
-    for (const e of K.echeances(S, null, { employeurs: employeursConnus(), tenus, declares, cnssDeposes: accusesCnssConnus() })) {
+    if (!questionsAttenteLues) return retard;
+    for (const e of echeancesConnues()) {
       if (!e.passee || e.toutDepose || !/^tva-/.test(e.id)) continue;
       for (const nom of e.restants || []) retard.set(nom, [...(retard.get(nom) || []), e.mois[e.mois.length - 1]].sort());
     }

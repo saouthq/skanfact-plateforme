@@ -448,10 +448,11 @@
         // 9.10.0 le remplira — donc le faire barrer la route mettrait TOUS les mois de TOUS les
         // dossiers à « bloqué à la révision » le jour de la livraison, et une grille entièrement
         // rouge n'apprend rien à personne. Un mois déclaré est au bout de la chaîne, révisé ou
-        // non ; la révision ne distingue que les deux états intermédiaires. C'est la règle « la
-        // valeur par défaut d'une règle qu'on ne connaît pas est celle qui ne fait rien » (9.1.1),
-        // appliquée à une étape dont personne ne tient encore le stylo.
-        etape: recu === false ? 'recu' : !saisi ? 'saisi' : p.declare ? 'fini' : p.revise ? 'declare' : 'revise'
+        // non. (1.390.396, N58) UN état par mois, celui des Échéances (`echeances`), de la fiche et de la liste des dossiers :
+        // « à réviser » tant qu'une écriture attend au brouillard, « prêt » une fois tout validé. Le tableau de bord
+        // attendait en plus que la révision soit arrêtée : « À réviser 3 · Prête 0 » pour un mois que les Échéances
+        // disaient prêt à déclarer. La révision garde sa ligne dans la fiche du mois.
+        etape: recu === false ? 'recu' : !saisi ? 'saisi' : p.declare ? 'fini' : Number(p.brouillards) > 0 ? 'revise' : 'declare'
       };
     });
   }
@@ -1240,8 +1241,9 @@
     // Une échéance qui approche avec des pièces qui manquent : c'est le seul cas où une date compte
     // plus qu'un état. Une échéance proche mais complète n'a pas à crier.
     // La MÊME connaissance des employeurs que la page Échéances : un compteur et la liste qu'il
-    // annonce se calculent avec la même fonction ET les mêmes données (règle 6.8.1).
-    const urgente = echeances(state, todayIso, { avant: 1, apres: 1, employeurs: (opts || {}).employeurs, tenus: (opts || {}).tenus, declares: (opts || {}).declares, cnssDeposes: (opts || {}).cnssDeposes })
+    // annonce se calculent avec la même fonction ET les mêmes données (règle 6.8.1). (1.390.396, N54) `sansEcheances` : ces
+    // données ne sont pas encore lues, aucune date ne presse encore.
+    const urgente = (opts && opts.sansEcheances ? [] : echeances(state, todayIso, { avant: 1, apres: 1, employeurs: (opts || {}).employeurs, tenus: (opts || {}).tenus, declares: (opts || {}).declares, cnssDeposes: (opts || {}).cnssDeposes }))
       // Un mois qu'un dossier TENU AU CABINET attend encore de saisir bloque la déclaration autant
       // qu'un paquet qui n'est pas arrivé (10.12.0) — mais il ne se dit pas pareil : on ne l'a pas
       // « envoyé », on ne l'a pas saisi.

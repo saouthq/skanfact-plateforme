@@ -29,7 +29,7 @@ describe('ce que le comptable d\'avant a déjà déclaré', () => {
     expect(dossier('sept.').declareAvant).toBe('');
   });
   it('sans lui, chaque mois attend sa déclaration ; avec lui, janvier à septembre se saisissent, et mars, saisi, est fini', () => {
-    expect(etapes(dossier(''))).toEqual(['2026-01 saisi', '2026-02 saisi', '2026-03 revise', '2026-04 saisi', '2026-05 saisi', '2026-06 saisi',
+    expect(etapes(dossier(''))).toEqual(['2026-01 saisi', '2026-02 saisi', '2026-03 declare', '2026-04 saisi', '2026-05 saisi', '2026-06 saisi',
       '2026-07 saisi', '2026-08 saisi', '2026-09 saisi', '2026-10 saisi']);
     expect(etapes(dossier('2026-09'))).toEqual(['2026-01 saisi avant', '2026-02 saisi avant', '2026-03 fini avant', '2026-04 saisi avant', '2026-05 saisi avant',
       '2026-06 saisi avant', '2026-07 saisi avant', '2026-08 saisi avant', '2026-09 saisi avant', '2026-10 saisi']);

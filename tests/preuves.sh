@@ -39014,6 +39014,13 @@ prouver $'N43O — le paramétrage de la paie dit « réglé » quand un compte 
 # 1.390.396 : la liasse remise au client porte ses totaux (N59 ; docs/cabinet.md).
 prouver $'N59A — la liasse en PDF et en CSV sans total' modules/socle/ecrans/cabinet/app-1.js $', ligne(totalDeLEtat(e), e.total, \'\', true)] }))' $'] }))' $'le résultat des livres du serveur ; le taux et un retraitement'
 prouver $'N59B — le résultat fiscal annoncé dans les fichiers de la liasse n\'y est pas' modules/socle/ecrans/cabinet/app-1.js $'ligne(\'Résultat fiscal\', f.base, \'\', true), ' $'' $'le résultat des livres du serveur ; le taux et un retraitement'
+# 1.390.396 : le tableau de bord à l'ouverture (N54, N58, N60 ; docs/cabinet.md).
+prouver $'N54A — des déclarations en retard annoncées avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-2.js $'const echeancesConnues = () => (questionsAttenteLues ? ' $'const echeancesConnues = () => (questionsAttenteLues !== null ? ' $'rien n\'est en retard avant la lecture'
+prouver $'N54B — « Rien d\'urgent » avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-1.js $'if (!u.length && !v.length && !questionsAttenteLues) return' $'if (!u && !v.length) return' $'rien n\'est en retard avant la lecture'
+prouver $'N54C — « À faire » annonce une date avant la lecture' web/public/v10/cabinet/cabcore.js $'(opts && opts.sansEcheances ? [] : echeances(' $'(opts && opts.sansEcheances === 0 ? [] : echeances(' $'tant que les livres ne sont pas lus, « À faire »'
+prouver $'N58A — le tableau de bord attend la révision, les Échéances disent le mois prêt' web/public/v10/cabinet/cabcore.js $'Number(p.brouillards) > 0 ? \'revise\' : \'declare\'' $'p.revise ? \'declare\' : \'revise\'' $'le tableau de bord et les Échéances disent le même'
+prouver $'N60A — au téléphone, une page s\'ouvre au milieu' modules/socle/ecrans/cabinet/app-1.js $'for (const e of [$(\'#view\'), $(\'main\'), document.scrollingElement]) if (e) e.scrollTop = 0;' $'for (const e of [$(\'#view\')]) if (e) e.scrollTop = 0;' $'rien n\'est en retard avant la lecture'
+prouver $'N60B — au téléphone, un dossier s\'ouvre sur son livre-journal' modules/socle/ecrans/cabinet/app-1.js $': telTb() ? \'\' : \'/comptabilite\'}`;' $': \'/comptabilite\'}`;' $'rien n\'est en retard avant la lecture'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

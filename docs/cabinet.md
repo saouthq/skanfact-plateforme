@@ -2328,6 +2328,13 @@ Il se demande à l'acceptation de **tout** client, même quand ses livres sont d
 
 **Les échéances** comptent les déclarations à faire par dossier (« 9 déclarations en retard »), et les dates passées à côté.
 Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « prêt ».
+- (1.390.396) **Un mois a un état, le même partout** : le tableau de bord, les Échéances, la fiche et la liste. « À réviser » tant
+  qu'une écriture attend au brouillard, « prêt » une fois tout validé (`productionDuDossier`). La révision arrêtée ou non se lit
+  sur la fiche du mois ; elle ne retient plus un mois au tableau de bord.
+- (1.390.396) **Rien n'est « en retard » tant que les livres ne sont pas lus** : les échéances se demandent en un seul endroit
+  (`echeancesConnues`), vide avant la première lecture. La page dit « Lecture des livres », jamais « Rien d'urgent ».
+- (1.390.396) Au téléphone, un dossier ouvert depuis le tableau de bord arrive **sur sa fiche, en haut** (`enHaut` : la vue sur
+  l'ordinateur, le document entier au téléphone).
 
 **La liasse** remise au client, en PDF comme en CSV (`tableauxLiasse`), porte les totaux de l'écran (Total actif, Total passif,
 Résultat de l'exercice), puis le résultat fiscal et l'impôt au taux saisi (1.390.396).

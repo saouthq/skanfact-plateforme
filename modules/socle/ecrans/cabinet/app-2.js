@@ -6957,7 +6957,7 @@
   }
   // Chaque déclaration : ses lignes, ses comptes, son groupe. Une déclaration pointée ici (le pense-bête de la v10) est déposée pour tous.
   function itemsEcheances(liste) {
-    const l = liste || K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() });
+    const l = liste || echeancesConnues();
     const piecesPar = new Map();
     for (const p of piecesLues.pieces || []) piecesPar.set(p.entreprise, (piecesPar.get(p.entreprise) || 0) + 1);
     // Les mois sans rien de chaque dossier relié, toutes déclarations mensuelles confondues : « août attend aussi ».
@@ -6987,13 +6987,13 @@
   // d'un dossier, « Voir dans Échéances » posait le comptable en haut de la page, sur l'échéance choisie par défaut.
   function versEcheanceDe(d, mois) {
     let x = null;
-    try { x = itemsEcheances(K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() })).find(y => /^tva-/.test(y.e.id) && (y.e.mois || []).includes(mois) && y.lignes.some(l => l.d.id === d.id)) || null; } catch { x = null; }
+    try { x = itemsEcheances(echeancesConnues()).find(y => /^tva-/.test(y.e.id) && (y.e.mois || []).includes(mois) && y.lignes.some(l => l.d.id === d.id)) || null; } catch { x = null; }
     if (x) Object.assign(echState, { sel: x.cle, filtre: 'tout', menu: '', ouverte: true, q: '', viseD: d.id, viseScroll: true });
     vers('#/echeances');
   }
   function drawEcheances(view) {
     const st = echState;
-    const liste = K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() });
+    const liste = echeancesConnues();
     // Chargement : rien n'est encore lu du serveur ; la page se dessine en squelette, sans rien affirmer.
     if (!questionsAttenteLues && !questionsAttenteRefus) {
       const r = '<div class="pc-r sq"><i></i><span><i></i><i></i></span></div>';
@@ -8965,19 +8965,25 @@
   let questionsAttenteRefus = null;
   // (1.168.0) Lu au moins une fois : avant, les Échéances se dessinent en squelette, sans rien affirmer.
   let questionsAttenteLues = false;
+  // (1.390.396, N54) Les échéances du portefeuille se demandent ICI, et nulle part ailleurs : aucune tant que les livres ne sont
+  // pas lus. Le tableau de bord, le menu et la cloche criaient « 8 déclarations en retard » deux secondes à chaque
+  // ouverture, à un cabinet qui avait tout déposé (« 16 » au téléphone).
+  const ceQueDisentLesLivres = () => ({ employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus(), sansEcheances: !questionsAttenteLues });
+  const echeancesConnues = () => (questionsAttenteLues ? K.echeances(S, null, ceQueDisentLesLivres()) : []);
   function chargerQuestionsAttente(redessiner) {
     const avant = JSON.stringify(questionsAttente);
+    const redessinerLu = () => { if (!$('#modal-root').children.length && !$('#palette-root')) render(); else drawNav(); };
     return api.questionsEnAttente().then(r => {
-      // La première lecture redessine toujours, même vide : les Échéances quittent leur squelette.
+      // La première lecture redessine toujours, même vide : chaque page quitte son attente.
       const premiere = !questionsAttenteLues;
       questionsAttenteRefus = null;
       questionsAttenteLues = true;
       questionsAttente = Array.isArray(r) ? r : [];
-      if (redessiner && ((premiere && location.hash.startsWith('#/echeances')) || JSON.stringify(questionsAttente) !== avant) && !$('#modal-root').children.length && !$('#palette-root')) render();
+      if (redessiner && (premiere || JSON.stringify(questionsAttente) !== avant)) redessinerLu();
     }).catch(x => {
       const deja = questionsAttenteRefus;
       questionsAttenteRefus = x;
-      if (redessiner && !deja && location.hash.startsWith('#/echeances') && !$('#modal-root').children.length && !$('#palette-root')) render();
+      if (redessiner && !deja && /^#\/(echeances|production)/.test(location.hash)) redessinerLu();
     });
   }
 
