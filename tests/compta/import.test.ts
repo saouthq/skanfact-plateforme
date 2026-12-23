@@ -124,6 +124,19 @@ describe('les écritures par tableur', () => {
     expect((await livres(d.ent, d.collaborateur)).length).toBe(2);
   });
 
+  it('(1.390.396) l\'année d\'un dossier se lit d\'une page, chaque écriture une fois ; qui demande moins reçoit la suite', async () => {
+    const d = await dossier();
+    const pieces = (n: number, de: number) => Array.from({ length: n }, (_, i) => ({ ecriture: od(`2026-0${1 + ((de + i) % 9)}-1${(de + i) % 7}`, `L-${de + i}`, [['6132', `${de + i + 1},125`, ''], ['532', '', `${de + i + 1},125`]]) }));
+    for (const [n, de] of [[500, 0], [21, 500]] as const) expect((await lot(d.ent, d.assistant, pieces(n, de))).statut).toBe(200);
+    const lire = async (q: string) => (await appeler('GET', `/entreprises/${d.ent}/compta/ecritures?du=2026-01-01&au=2026-12-31&${q}`, d.collaborateur.jeton)).corps as { ecritures: EcritureLue[]; suite: string | null };
+    const une = await lire('limite=2000');
+    expect([une.ecritures.length, new Set(une.ecritures.map((e) => e.piece)).size, une.suite]).toEqual([521, 521, null]);
+    const debut = await lire('limite=500');
+    expect(debut.ecritures.length).toBe(500);
+    const fin = await lire(`limite=500&apres=${String(debut.suite)}`);
+    expect([...debut.ecritures, ...fin.ecritures].map((e) => e.id)).toEqual(une.ecritures.map((e) => e.id));
+  });
+
   it('corriger une validée : sa contre-passation et sa version corrigée, d\'un geste, ou rien ; l\'assistant ne corrige pas ; une écriture née d\'une pièce se corrige dans sa pièce', async () => {
     const d = await dossier();
     const v = String((await appeler('POST', `/entreprises/${d.ent}/compta/ecritures`, d.assistant.jeton, od('2026-04-05', 'OD-9', [['6132', '500', ''], ['532', '', '500']]))).corps.id);

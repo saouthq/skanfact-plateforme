@@ -319,6 +319,12 @@
     irpp: '4321',                // IRPP et contribution sociale retenus à la source
     personnel: '425'             // Personnel — rémunérations dues
   };
+  // (1.390.392, N43) Les rôles de la paie, posés dans la liste du dossier (compta-1.js) : la paie écrivait 425, 4321, 4335 et
+  // 4531 à côté des 425000, 432100, 437100 et 453100 d'un plan repris, et rien ne les changeait.
+  const NOMS_PAIE = { personnel: ['Personnel, rémunérations dues', /personnel.*(du|remun)|remuneration.*du|salaires? a payer/], cnss: ['CNSS à payer', /cnss|securite sociale/],
+    irpp: ['IRPP retenu sur les salaires', /irpp|retenue.*salaire|impot.*salaire/], tfpFoprolos: ['TFP et FOPROLOS à payer', /tfp|foprolos|formation professionnelle/],
+    salairesBruts: ['Salaires bruts', /salaire/], chargesPatronales: ['Charges sociales patronales', /charges? (sociale|patronale)/], taxesSalaires: ['TFP et FOPROLOS, la charge', /tfp|foprolos|taxes?.*(salaire|remuneration)/] };
+  ROLES_DU_DOSSIER.push(...Object.entries(NOMS_PAIE).map(([role, [nom, mots]]) => [role, COMPTES_PAIE[role], nom, 'paie', mots]));
   const MOIS_PAIE = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
     'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const moisPaie = m => MOIS_PAIE[Number(m) - 1] || '';
@@ -1595,9 +1601,9 @@
     // « non réglé » pour toujours, y compris sur un compte du personnel soldé. Ce que le comptable veut
     // savoir, c'est ce que ce compte porte encore à la fin du mois — et il ne porte rien tant que
     // l'écriture de paie n'est pas passée : c'est alors l'étape suivante, pas un impayé.
-    const cPers = txt(((livre.plan || []).find(c => c.role === 'personnel') || {}).compte) || COMPTES_PAIE.personnel;
+    const lecteur = lecteurDuRole(livre, 'personnel'), cPers = compteDuDossier(livre, 'personnel').compte;
     const finMois = `${annee}-${String(mois).padStart(2, '0')}-${String(new Date(Date.UTC(Number(annee), Number(mois), 0)).getUTCDate()).padStart(2, '0')}`;
-    const mp = mouvementCompte(livre, cPers, (livre.exercice || {}).du || '', finMois);
+    const mp = mouvementCompte(livre, lecteur.debut, (livre.exercice || {}).du || '', finMois, null, lecteur.lit);
     const duPersonnel = round3(mp.credit - mp.debit);
     if (duPersonnel > 0) add('non-payes', 'info', `${fmtMontant(duPersonnel, 'DT')} dus au personnel`,
       `le compte ${cPers} porte ce net au ${fmtJour(finMois)} : le règlement des salaires n'est pas encore écrit.`, 1);

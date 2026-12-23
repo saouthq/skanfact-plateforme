@@ -3052,7 +3052,13 @@
     const reste = depot ? resteAuCabinet(mois) : null;
     return reste !== null ? reste : !(C.paiementTvaDe(data, mois).montant > 0.0005);
   };
-  const optsTreso = (plus) => ({ tvaEchue: tvaChezCabinet() ? tvaDueAuCabinet : true, ...plus,
+  // (1.390.397) Le crédit de TVA que reporte la déclaration d'un mois déposée par le cabinet : le mois d'après part de lui, dans la
+  // prévision comme sur la page TVA. Sans cabinet, ou tant qu'un mois n'est ni déposé ni lu : nos pièces.
+  const creditsDuCabinet = quandLu => (!tvaChezCabinet() ? null : mois => {
+    if (!(mois < C.today().slice(0, 7)) || !depotDuCabinet(mois, quandLu)) return null;
+    return C.creditDuDepot((livresDuCabinetLus(mois) || {}).declarations, mois);
+  });
+  const optsTreso = (plus) => ({ tvaEchue: tvaChezCabinet() ? tvaDueAuCabinet : true, creditDepose: creditsDuCabinet(prevoirAvecLesLivres), ...plus,
     tvaPayeeAilleurs: p => {
       // Seul un mois terminé peut être déposé ; et les livres du cabinet se lisent une année à la fois : demander l'année
       // suivante pour un mois à venir relisait l'autre, et la page se redessinait sans fin.
