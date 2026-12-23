@@ -17,6 +17,7 @@ const C = ecranDeLaPlateforme('core.js') as {
   vatChain: (data: Objet, company: Objet, y: number, m?: number) => { fodec?: number; toPay?: number; stamps?: number }[];
   versementDuMois: (data: Objet, company: Objet, y: number, m: number) => { fodec: number; total: number };
   journalEntries: (data: Objet, company: Objet, period: Objet, opts?: Objet) => (Ligne & { source?: string })[];
+  cashForecast: (data: Objet, company: Objet, jours: number, jour: string) => { events: { kind: string; date: string; amount: number }[] };
 };
 const KC = ecranDeLaPlateforme('compta.js') as {
   livreVide: (id: string, annee: number) => { ecritures?: Objet[] };
@@ -67,7 +68,9 @@ describe('1.390.108 — trois chiffres d\'argent', () => {
     expect(app).toContain('const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0) + (m.fodec || 0));');
     expect(app).toContain("['FODEC', vv.fodec]");
     const core = lireEcran('v10/core.js');
-    expect(core).toContain('const montant = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);');
+    // La prévision : ce que la déclaration d'octobre fera sortir le 28 novembre, au millime du versement du mois.
+    const f = C.cashForecast({ ...data, accounts: [], purchases: [], movements: [], recurring: [], payslips: [], employees: [], advances: [], fiscalFilings: [], socialFilings: [] }, societe, 60, '2026-11-05');
+    expect(f.events.filter((e) => e.kind === 'fiscal' && e.date === '2026-11-28').map((e) => e.amount)).toEqual([-202.9]);
     expect(core).toContain('const aDeclarer = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);');
   });
 

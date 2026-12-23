@@ -7279,7 +7279,7 @@
     // (1.390.392) Le ticket ouvert au bureau : la facture que son client demande, ou celle qui est déjà faite.
     const boutonFactureTicket = () => {
       const f = C.estTicket(doc) ? C.factureDuTicket(data, doc.id) : null;
-      return f ? `<button class="btn" id="ticket-facture">Voir la facture ${h(f.number)}</button>` : C.estTicket(doc) && doc.number && doc.status !== 'annulée' && (bridge.droitsDossier() || {}).caisse ? '<button class="btn" id="ticket-facture">Faire la facture…</button>' : '';
+      return f ? `<button class="btn" id="ticket-facture">Voir la facture ${h(f.number)}</button>` : C.estTicket(doc) && doc.number && doc.status !== 'annulée' && bridge.droitsDossier().caisse ? '<button class="btn" id="ticket-facture">Faire la facture…</button>' : '';
     };
     // (1.390.389) Le chiffre du pied. Une facture touchée par un règlement ou un avoir (annulée par lui comprise) dit son
     // reste ; un avoir en préparation dit, dessous, ce qu'il laissera à payer sur sa facture (C.apresAvoir, la règle commune).
