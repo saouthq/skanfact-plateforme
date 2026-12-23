@@ -6883,7 +6883,7 @@
       ${noPrices ? '' : `<div class="card${declare ? ' a-declare' : ''}">
         <table class="totals">
           <tr><td>${L.subtotal}</td><td class="r num">${fmt(t.totalHT)}</td></tr>
-          ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
+          ${t.discount ? `<tr><td>${L.discount}${t.discountEnMontant ? '' : ` ${pct(t.discountRate)}${pc}`}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(t.fodecRate)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
           ${t.stamp ? `<tr${declare ? ' class="timbre"' : ''}><td>${L.stamp}${declare ? `${L.stampDeclared ? ` <small>${L.stampDeclared}</small>` : ''}<span class="declare">Droit de timbre payé sur déclaration${declare.autorisation ? `,<br>autorisation n° ${escapeHtml(declare.autorisation)}` : ''}</span>` : ''}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
@@ -8836,7 +8836,7 @@
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
-    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, ttcNonTenu, ECART, LIMITE_ECART, estEcart, ecartASolder, reglementEcart,paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
+    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, SANS_REMISE, remiseEnMontant, tauxDeRemise, remiseDe, totalVoulu, poserReglesDuJour, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, ttcNonTenu, ECART, LIMITE_ECART, estEcart, ecartASolder, reglementEcart,paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,

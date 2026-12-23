@@ -47,6 +47,10 @@ export type Piece = {
   cours?: bigint | undefined;
   lignes: LignePiece[];
   tauxRemise?: bigint;      // à six décimales
+  // (1.390.397, M58) La remise en MONTANT d'un « Total voulu » (« 600 tout rond ») : passé 1 000 DT, un pour cent à quatre
+  // décimales saute des millimes. `montant` vaut pour une base remisable de `sur` (dans l'unité de la devise), au millime près ;
+  // sur une autre base (un avoir partiel, une ligne retirée), sa part. Présente, elle remplace le taux.
+  remiseMontant?: RemiseMontant;
   // Le timbre, en MILLIMES (fixé par l'État en dinars), déjà lu à la date de la pièce et gelé à
   // l'émission (7.1.1).
   timbre: bigint;
@@ -69,6 +73,8 @@ export type Piece = {
   // À VÉRIFIER avec un comptable : la règle d'arrondi de la TVA sur une facture.
   calcul?: 1 | 2;
 };
+
+export type RemiseMontant = { montant: bigint; sur: bigint };
 
 // `brut` : le montant de la ligne avant sa propre remise (le HT, ou le TTC d'une pièce « prix TTC »).
 export type LigneCalculee = LignePiece & { brut: bigint; ht: bigint; tva: bigint; ttc: bigint };
@@ -111,6 +117,10 @@ export function repartir(parts: bigint[], total: bigint, cible: bigint): bigint[
   });
 }
 
+// La remise de toute la pièce, sur ce qui se remise.
+const remiseGlobale = (p: Piece, remisable: bigint) => (p.remiseMontant && p.remiseMontant.sur !== 0n
+  ? diviserArrondi(remisable * p.remiseMontant.montant, p.remiseMontant.sur) : auTaux(remisable, p.tauxRemise ?? 0n));
+
 export function timbreApplique(p: Piece): boolean {
   return (p.type === 'facture' && p.appliquerTimbre !== false)
     || ((p.type === 'avoir' || p.type === 'proforma') && p.appliquerTimbre === true);
@@ -134,7 +144,7 @@ export function calculerPiece(p: Piece): TotauxPiece {
   });
   const totalHT = lignes.reduce((t, l) => t + l.ht, 0n);
   const remisable = lignes.filter((l) => !l.sansRemise).reduce((t, l) => t + l.ht, 0n);
-  const remise = auTaux(remisable, p.tauxRemise ?? 0n);
+  const remise = remiseGlobale(p, remisable);
   const netHT = totalHT - remise;
 
   // La remise se répartit sur les lignes remisables au prorata ; la TVA se calcule par taux sur la
@@ -187,7 +197,7 @@ function calculerPieceTtc(p: Piece): TotauxPiece {
   for (const l of lignes) brutParTaux.set(l.tauxTva, (brutParTaux.get(l.tauxTva) ?? 0n) + l.ttc);
   const totalHT = [...brutParTaux].reduce((t, [taux, ttc]) => t + ttc - diviserArrondi(ttc * taux, MILLION + taux), 0n);
   const remisable = lignes.filter((l) => !l.sansRemise).reduce((t, l) => t + l.ttc, 0n);
-  const remiseTtc = auTaux(remisable, p.tauxRemise ?? 0n);
+  const remiseTtc = remiseGlobale(p, remisable);
   // Le TTC remisé de chaque taux (la remise répartie au prorata, ligne à ligne, comme la v10), puis sa TVA et sa base.
   const ttcParTaux = new Map<bigint, bigint>();
   // (1.318.0) Le TTC remisé de chaque nature, par taux : la base du taux se ventile à son prorata.

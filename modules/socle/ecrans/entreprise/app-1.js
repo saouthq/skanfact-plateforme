@@ -6215,7 +6215,9 @@
   // TVA, remise de la ligne). Un devis déjà parti chez lui, changé ensuite : son lien montre la version du jour (l'espace lit le
   // dossier), mais le message qu'il a reçu disait l'autre, et personne ne le lui a dit. L'éditeur le dit pendant la saisie, et
   // après, jusqu'à ce qu'on le renvoie.
-  const empreinteDevis = d => JSON.stringify([d.date || '', d.dueDate || '', d.subject || '', Number(d.discountRate) || 0, d.notes || '',
+  // (1.390.397) La remise de la pièce pour comparer deux versions : son pour cent, ou le montant d'un « Total voulu » et sa base.
+  const remiseLue = d => { const m = C.remiseEnMontant(d); return m ? `${m.montant}/${m.sur}` : Number((d || {}).discountRate) || 0; };
+  const empreinteDevis = d => JSON.stringify([d.date || '', d.dueDate || '', d.subject || '', remiseLue(d), d.notes || '',
     (d.lines || []).map(l => [l.kind || '', l.label || '', l.description || '', Number(l.qty) || 0, l.unit || '', C.round3(Number(l.unitPrice) || 0), Number(l.vatRate) || 0, Number(l.discount) || 0])]);
   const envoisDuDevis = d => ((d && d.emails) || []).filter(x => !/^relance/.test(x.kind || ''));
   const devisChezLeClient = d => !!d && d.type === 'devis' && envoisDuDevis(d).length > 0 && ['envoyé', 'expiré'].includes(effStatus(d));
@@ -6792,7 +6794,7 @@
       const ligne = (k, v) => `<div class="lp-ligne"><dt>${k}</dt><dd>${v}</dd></div>`;
       const nuR = v => C.money(v, null, C.decimalsFor(cur));
       const conditions = [
-        Number(doc.discountRate) ? `remise ${pct(doc.discountRate)} %` : '',
+        t.discountEnMontant ? `remise de ${C.money(t.discount, cur)}` : Number(doc.discountRate) ? `remise ${pct(doc.discountRate)} %` : '',
         t.withholding ? `retenue à la source ${C.money(t.withholding, cur)}` : '',
         t.stamp ? `timbre fiscal ${C.money(t.stamp, cur)}` : '',
         cur !== company().currency && doc.exchangeRate ? `1 ${h(cur)} = ${h(tauxLu(doc.exchangeRate))} ${h(company().currency)}` : ''].filter(Boolean);
@@ -7108,6 +7110,12 @@
       const changeLui = (x, y) => !o || JSON.stringify(x ?? '') !== JSON.stringify(y ?? '');
       const dire = (k, v) => k === 'clientId' ? nomClientPiece({ clientId: v }) : k === 'unitPrice' ? C.money(Number(v) || 0, cur) : ['discount', 'discountRate', 'withholdingRate', 'vatRate'].includes(k) ? `${pct(Number(v) || 0)} %` : k === 'date' || k === 'dueDate' ? (v ? C.fmtDate(v) : '—') : String(v ?? '—');
       ['date', 'dueDate', 'subject', 'clientId', 'discountRate', 'withholdingRate', 'notes'].forEach(k => { if (JSON.stringify(a[k] ?? '') !== JSON.stringify(b[k] ?? '')) out.push({ quoi: NOMS_CHAMP[k], toi: dire(k, a[k]), lui: dire(k, b[k]), sien: changeLui(o && o[k], b[k]) }); });
+      // (1.390.397, M58) La remise d'un « Total voulu » est un montant : l'écart se dit en montant.
+      const enMontant = d => { const m = C.remiseEnMontant(d); return m ? C.money(m.montant, cur) : `${pct(Number((d || {}).discountRate) || 0)} %`; };
+      if ((C.remiseEnMontant(a) || C.remiseEnMontant(b)) && remiseLue(a) !== remiseLue(b)) {
+        const i = out.findIndex(x => x.quoi === NOMS_CHAMP.discountRate); if (i >= 0) out.splice(i, 1);
+        out.push({ quoi: NOMS_CHAMP.discountRate, toi: enMontant(a), lui: enMontant(b), sien: changeLui(o && remiseLue(o), remiseLue(b)) });
+      }
       const la = a.lines || [], lb = b.lines || [], lo = (o && o.lines) || [];
       for (let i = 0; i < Math.max(la.length, lb.length); i++) {
         const x = la[i], y = lb[i];
@@ -7575,7 +7583,7 @@
       const envois = (stored.emails || []).filter(x => !/^relance/.test(x.kind || ''));
       const dernier = envois[envois.length - 1];
       if (!dernier) return '';
-      const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
+      const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, C.remiseDe(doc)), company());
       const manque = [tf.stamp ? 'timbre' : '', tf.withholding ? 'retenue' : ''].filter(Boolean);
       const l = [
         dernier.canal === 'whatsapp' ? `Le devis par WhatsApp, le ${lfJm(dernier.date)}` : `${ceQuiEstParti(dernier)}, le ${lfJm(dernier.date)}`,
@@ -8857,7 +8865,62 @@
     // Voir la note de l'éditeur d'achat : la fermeture de la liste déroulante émet un `change` anonyme
     // qui a déjà recopié le nouveau client dans `doc`. On mémorise donc le dernier client appliqué.
     let appliedClient = doc.clientId;
+    // (1.390.397, M58) La remise de la pièce, en % ou en montant (un « Total voulu ») : posée ici, jamais les deux à la fois.
+    function poserRemise(r) {
+      delete doc.discountAmount; delete doc.discountOn;
+      Object.assign(doc, r);
+      if (!C.remiseEnMontant(doc)) { delete doc.discountAmount; delete doc.discountOn; }
+      const champ = $('input[name=discountRate]', head); if (champ) champ.value = doc.discountRate || 0;
+    }
+    // (1.390.397, M58) « Total voulu » : le total convenu avec le client, et la remise qui y mène. Le bouton porte le total que
+    // la pièce fera VRAIMENT : quand aucune remise ne tombe juste (la TVA arrondie saute un millime), c'est le plus proche.
+    function demanderTotal() {
+      const nom = isQ ? 'le devis' : isProforma ? 'la proforma' : 'la facture', Nom = nom[0].toUpperCase() + nom.slice(1);
+      const dit = v => C.money(v, cur), avant = C.computeTotals(doc, company());
+      const bande = (ton, titre, texte) => `<div class="bandeau ${ton}">${lfIc(ton === 'info' ? 'coche' : 'aide', 18)}<span class="txt"><b>${h(titre)}</b><span>${h(texte)}</span></span></div>`;
+      // Ce que le client versera, quand ce n'est pas le total : le timbre que la facture ajoute au devis, sa retenue.
+      const paiera = total => {
+        // Un devis dont un acompte est déjà facturé : la facture qui vient est un solde, la carte du devis l'annonce.
+        if (isQ && doc.id && piecesDuDevis(doc.id).acomptes.length) return '';
+        const p = { ...doc, ...total.remise };
+        const net = isQ ? C.computeTotals(invoiceFromQuote(p, p.lines, C.remiseDe(p)), company()) : C.computeTotals(p, company());
+        if (Math.abs(net.netToPay - total.total) < 0.0005) return '';
+        const de = [isQ && net.stamp ? `avec le timbre (${dit(net.stamp)})` : '', net.withholding ? `sa retenue déduite (${dit(net.withholding)})` : ''].filter(Boolean).join(' et ');
+        return ` ${isQ ? 'Sur la facture, ton' : 'Ton'} client paiera ${dit(net.netToPay)}${de ? `, ${de}` : ''}.`;
+      };
+      modal(`<h2>Total voulu</h2><p class="small muted">Le total TTC convenu avec ton client${avant.stamp ? ', timbre compris' : ''} : SkanFact trouve la remise qui y mène.${avant.discount ? ' Elle remplace celle de la pièce.' : ''}</p>
+        <form id="tv-f" class="ac-f" data-devise="${h(cur)}">
+          <label class="field">${lbl('Total TTC voulu', 'ed.totalVoulu')}<span class="in-u"><input type="text" inputmode="decimal" data-montant autocomplete="off" name="total" class="num montant grand" placeholder="${h(frMontant(avant.totalTTC, cur))}"><small>${h(cur)}</small></span></label>
+          <div id="tv-dit" aria-live="polite"></div>
+        </form>
+        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Prendre ce total</button></div>`, (root, close) => {
+        const f = $('#tv-f', root), champ = $('[name=total]', f), ok = $('#ok', root);
+        let prete = null, r = null;
+        f.oninput = () => {
+          r = String(champ.value).trim() && chiffreLisible(champ) ? C.totalVoulu(doc, lireMontant(champ.value), company()) : null;
+          prete = r && r.remise ? r : null;
+          ok.textContent = prete ? `Prendre ${dit(prete.total)}` : 'Prendre ce total';
+          const remise = prete ? C.computeTotals({ ...doc, ...prete.remise }, company()) : null;
+          $('#tv-dit', root).innerHTML = !r ? `<p class="small muted">Aujourd'hui, ${nom} fait ${h(dit(avant.totalTTC))}.</p>`
+            : r.trop ? bande('ambre', `Sans remise, ${nom} fait ${dit(r.plein)}`, 'Une remise ne fait que baisser le total : pour monter, change le prix d\'une ligne.')
+            : !prete ? bande('ambre', 'C\'est trop bas', `Remisée en entier, la pièce fait encore ${dit(r.plancher)}.`)
+            : r.juste ? bande('info', remise.discount ? `Une remise de ${dit(remise.discount)}, soit ${pct(remise.discountRate)} %` : 'Aucune remise à faire', `${Nom} fera ${dit(r.total)}${remise.stamp ? ', timbre compris' : ''}.${paiera(r)}`)
+            : bande('ambre', `${dit(r.voulu)} ne tombe pas juste avec la TVA`, `Le plus proche est ${dit(r.total)}, avec une remise de ${dit(remise.discount)}.${C.ecartASolder({ type: 'facture', currency: cur }, C.round3(r.total - r.voulu), company()) ? ` Le millime d'écart se solde à l'encaissement${isInv ? '' : ' de la facture'}.` : ''}${paiera(r)}`);
+        };
+        f.onsubmit = e => { e.preventDefault(); ok.click(); };
+        ok.onclick = () => {
+          if (!prete) return refus(champ, !r ? 'Écris le total convenu avec ton client.' : r.trop ? `Le total voulu dépasse celui de la pièce sans remise (${dit(r.plein)}).` : `Même remisée en entier, la pièce fait ${dit(r.plancher)}.`);
+          const remise = prete.remise, total = prete.total;
+          close(); poserRemise(remise); touch(); drawLines();
+          toast(`${Nom} fait ${dit(total)}.`);
+        };
+        f.oninput();
+        champ.focus();
+      });
+    }
     head.oninput = head.onchange = (e) => {
+      // Un pour cent tapé remplace le montant.
+      if (e && e.target && e.target.name === 'discountRate') { delete doc.discountAmount; delete doc.discountOn; }
       Object.assign(doc, formValues(head));
       touch();
       const setRateLabel = () => { const rf = $('#rate-field', head); rf.hidden = cur === company().currency; $('.rate-lbl', rf).textContent = `1 ${cur} = ? ${company().currency}`; };
@@ -8957,8 +9020,7 @@
         if (inv && !figee && (intactes || !doc.lines.some(l => String(l.label || '').trim() || Number(l.unitPrice)))) {
           const modele = creditDraftFrom(inv);
           if (intactes && doc.subject === objetRepris) doc.subject = '';
-          doc.lines = modele.lines; doc.discountRate = modele.discountRate; doc.withholdingRate = modele.withholdingRate; doc.calcul = modele.calcul; doc.export = modele.export;
-          const remise = $('input[name=discountRate]', head); if (remise) remise.value = modele.discountRate;
+          doc.lines = modele.lines; poserRemise(C.remiseDe(modele)); doc.withholdingRate = modele.withholdingRate; doc.calcul = modele.calcul; doc.export = modele.export;
           const retenue = $('select[name=withholdingRate]', head); if (retenue) retenue.innerHTML = withholdingOptions(modele.withholdingRate);
           if (!String(doc.subject || '').trim()) { doc.subject = modele.subject; objetRepris = modele.subject; const objet = $('input[name=subject]', head); if (objet) objet.value = modele.subject; }
           lignesReprises = JSON.stringify(doc.lines);
@@ -8995,6 +9057,8 @@
           } else setRateLabel();
         } else sel.disabled = taux.disabled = false;
       }
+      // Un montant donné dans une devise ne vaut rien dans une autre : la remise redevient son pour cent.
+      if (cur !== avantDevise && C.remiseEnMontant(doc)) poserRemise({ discountRate: C.tauxDeRemise(doc) });
       refreshTotals();
     };
     $('#notes').oninput = e => { doc.notes = e.target.value; touch(); schedulePreview(); };
@@ -9370,7 +9434,7 @@
       const clausesFr = figee ? [] : C.clausesEnFrancais(doc, co);
       if (clausesFr.length) points.push([false, `Contrat en anglais : ${clausesFr.length > 1 ? 'des clauses restent' : 'une clause reste'} en français (${C.liste(clausesFr.map(([, l]) => l))})`, '<button type="button" class="lien" data-avant="clauses">Voir</button>']);
       if (isQ) {
-        const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), co);
+        const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, C.remiseDe(doc)), co);
         points.push([!!String(doc.subject || '').trim(), String(doc.subject || '').trim() ? 'L\'objet dit ce que couvre le devis' : 'L\'objet est vide : le client lira d\'abord une ligne qui dit ce que couvre le devis', '']);
         points.push([true, `La facture fera ${C.money(tf.netToPay, cur)} à payer${tf.stamp || tf.withholding ? ` (${[tf.stamp ? 'timbre' : '', tf.withholding ? 'retenue' : ''].filter(Boolean).join(' et ')} compris)` : ''}`, '']);
       }
@@ -9568,7 +9632,7 @@
               ? `rien n'est dû sur ${h(leAutre)} : seule la facture se paie` : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>`;
         } else $('#totals').innerHTML = `<table class="ed-tot">
           <tr><td>Total HT</td><td>${nu(t.totalHT)}</td></tr>
-          ${t.discount ? `<tr><td>Remise ${pct(t.discountRate)} %</td><td>${t.discount < 0 ? '+\u00a0' : '−\u00a0'}${nu(Math.abs(t.discount))}</td></tr><tr><td>Net HT</td><td>${nu(t.netHT)}</td></tr>` : ''}
+          ${t.discount ? `<tr><td>Remise${t.discountEnMontant ? `<span class="muted">, soit ${pct(t.discountRate)} %</span>` : ` ${pct(t.discountRate)} %`}</td><td>${t.discount < 0 ? '+\u00a0' : '−\u00a0'}${nu(Math.abs(t.discount))}</td></tr><tr><td>Net HT</td><td>${nu(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)} % <small class="muted">(À VÉRIFIER)</small></td><td>${nu(t.fodec)}</td></tr>` : ''}
           ${lignesTva}
           ${doc.export && (isInv || isProforma) ? `<tr><td>Timbre fiscal · exonéré à l'export</td><td>—</td></tr>` : t.stamp ? `<tr><td>Timbre fiscal</td><td>${nu(t.stamp)}</td></tr>` : ''}
@@ -9585,7 +9649,7 @@
           // (1.387.73, issue 15 V-18) Un devis vide annonçait « Le client paiera 1,000 » : le timbre seul.
           if (!(t.totalTTC > 0.0005)) return '';
           const solde = pdq.acomptes.length > 0;
-          const tf = C.computeTotals(solde ? invoiceFromQuote(doc, C.settlementLines(doc, pdq.acomptes, data, company()), doc.discountRate) : invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
+          const tf = C.computeTotals(solde ? invoiceFromQuote(doc, C.settlementLines(doc, pdq.acomptes, data, company()), C.remiseDe(doc)) : invoiceFromQuote(doc, doc.lines, C.remiseDe(doc)), company());
           // Ce que les acomptes ôtent au devis, en TTC : la ligne qui fait tomber le compte juste (devis − acomptes + timbre − retenue).
           // (audit #30, MET2-7) Le montant que les acomptes ont VRAIMENT facturé (hors timbre), pas la différence : celle-ci
           // portait l'arrondi de TVA des deux pièces, et le client lisait un acompte déduit d'un millime qui n'existe sur
@@ -9603,6 +9667,11 @@
         })()}` : isExtra && !isProforma ? `<div class="ed-net"><span class="k">Total TTC</span><span class="v"><b>${nu(t.totalTTC)}</b> <small>${h(({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(cur)] || cur)}</small></span><span class="s">rien n'est dû sur ${h(leAutre)} : seule la facture se paie</span></div>` : `<div class="ed-net"><span class="k">${isAv ? 'Montant de l\'avoir' : 'Net à payer'}</span><span class="v"><b>${nu(net)}</b> <small>${h(({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(cur)] || cur)}</small></span><span class="s${cur !== company().currency && !(Number(doc.exchangeRate) > 0) ? ' ko' : ''}">${cur !== company().currency
           ? (Number(doc.exchangeRate) > 0 ? `soit ${C.money(C.round3(net * Number(doc.exchangeRate)), company().currency)} au taux du ${lfJm(doc.date)}` : 'le taux manque : rien ne se convertit en dinars')
           : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>`}`;
+        // (1.390.397, M58) « Fais-moi 600 tout rond » : le total convenu se tape, SkanFact trouve la remise.
+        if (!figee && (isInv || isQ || isProforma) && !sansLigne && t.discountBase > 0) {
+          $('#totals .ed-net').insertAdjacentHTML('afterend', '<button type="button" class="btn-lien ed-voulu" id="ed-voulu">Total voulu…</button>');
+          $('#ed-voulu').onclick = demanderTotal;
+        }
         // (1.390.104, UXE-3) Le pied du téléphone dit le montant de la carte : une pièce sans ligne ne doit rien, pas le timbre.
         if (isInv || isAv) poserNetTel(netDuPied(sansLigne ? { ...t, netToPay: 0 } : t), cur);
         else { const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(sansLigne && !isQ ? 0 : isQ || !isProforma ? t.totalTTC : net, cur); }
@@ -9612,7 +9681,7 @@
           rs.textContent = duClient ? '· du client' : '';
           const puce = rs.closest('.puce-champ'); if (puce) puce.classList.toggle('on', Number(doc.withholdingRate) > 0);
         }
-        const er = $('#ed-remise'); if (er && document.activeElement !== er) er.value = frChiffre(doc.discountRate || 0);
+        const er = $('#ed-remise'); if (er && document.activeElement !== er) er.value = frChiffre(C.tauxDeRemise(doc));
         // La marge de chaque ligne au coût connu, sous sa désignation.
         $$('[data-marge]').forEach(m => {
           const i = Number(m.dataset.marge), l = doc.lines[i], tl = t.lines[i];
@@ -9865,7 +9934,7 @@
       // « 150 » se comptait 100 % et la facture s'émettait à son seul timbre.
       const gratuites = (doc.lines || []).filter(l => !l.noDiscount && !C.estTitre(l) && (Number(l.discount) || 0) >= 100);
       if (gratuites.length) w.push(`${gratuites.length > 1 ? `${gratuites.length} lignes ont` : `« ${gratuites[0].label || 'Une ligne'} » a`} une remise de 100 % : ${gratuites.length > 1 ? 'elles ne rapportent' : 'elle ne rapporte'} rien. Une remise va de 0 à 100 % : vérifie la case Remise.`);
-      if ((Number(doc.discountRate) || 0) >= 100) w.push('La remise sur toute la pièce est de 100 % : la facture ne porterait que son timbre. Vérifie la remise au pied des lignes.');
+      if (C.tauxDeRemise(doc) >= 100) w.push('La remise sur toute la pièce est de 100 % : la facture ne porterait que son timbre. Vérifie la remise au pied des lignes.');
       // L'encours autorisé du client (brique 91 ; 14 § 3.2) : dit AVANT d'émettre, avec ses chiffres ; la personne décide.
       const enc = isInv || doc.type === 'livraison' ? C.depassementEncours(data, doc, co) : null;
       // (1.328.0) Un dépassement qu'un responsable a ACCORDÉ pour ce montant n'est plus un avertissement : le bouton disait
@@ -10298,7 +10367,7 @@
           ? (resteTtc > 0.0005 ? `Il reste ${pct(restePct)} % du devis à facturer (${C.money(resteTtc, cur)}) : l'acompte doit être plus petit, et le reste se facture par la facture de solde.` : 'Les acomptes déjà faits couvrent tout le devis : il ne reste rien à facturer en acompte.')
           : `Entre 0 et 100 % de son total TTC (${C.money(ttcDevis, cur)}).`;
         // Une seule facture du devis entier : ce que le client paierait sans acompte (pour dire ce que coûte le second timbre).
-        const toutEnUne = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
+        const toutEnUne = C.computeTotals(invoiceFromQuote(doc, doc.lines, C.remiseDe(doc)), company());
         const apercu = () => {
           const q = demande();
           const el = $('#dp-apercu', root);
@@ -10309,7 +10378,7 @@
           // solde, deux dinars de moins que la vraie facture — le chiffre qu'on annonce au client au
           // téléphone. Et un client exonéré de timbre n'en a sur aucune des deux.
           const acompte = invoiceFromQuote(doc, q.lignes, 0);
-          const solde = invoiceFromQuote(doc, C.settlementLines(doc, [...avant, acompte], data, company()), doc.discountRate);
+          const solde = invoiceFromQuote(doc, C.settlementLines(doc, [...avant, acompte], data, company()), C.remiseDe(doc));
           const ta = C.computeTotals(acompte, company()), ts = C.computeTotals(solde, company());
           // Ce que le client paie sur les acomptes d'avant : leur net, moins leurs avoirs (CALCV-1).
           const dejaNet = C.round3(avant.reduce((x, d) => { const b = C.invoiceBalance(d, data, company()); return x + (Number(b.totals.netToPay) || 0) - (Number(b.credited) || 0); }, 0));
@@ -11161,7 +11230,7 @@
             if (String(x[k] ?? '') !== String(y[k] ?? '')) return `${mot} de « ${x.label || y.label || 'la ligne ' + (i + 1)} » revient à ${k === 'unitPrice' ? C.money(y[k], null, C.decimalsFor(cur)) : k === 'discount' ? (Number(y[k]) ? pct(y[k]) + ' %' : 'aucune') : k === 'vatRate' ? pct(y[k]) + ' %' : h(String(y[k] ?? ''))}`;
           }
         }
-        for (const [k, mot] of [['clientId', 'le client'], ['date', 'la date'], ['dueDate', 'l\'échéance'], ['subject', 'l\'objet'], ['notes', 'les notes'], ['withholdingRate', 'la retenue'], ['currency', 'la devise'], ['discountRate', 'la remise de la pièce']]) {
+        for (const [k, mot] of [['clientId', 'le client'], ['date', 'la date'], ['dueDate', 'l\'échéance'], ['subject', 'l\'objet'], ['notes', 'les notes'], ['withholdingRate', 'la retenue'], ['currency', 'la devise'], ['discountRate', 'la remise de la pièce'], ['discountAmount', 'la remise de la pièce']]) {
           if (String(a[k] ?? '') !== String(b[k] ?? '')) return `${mot} revient comme avant`;
         }
         return 'la pièce revient comme avant';
@@ -11407,7 +11476,7 @@
     const cl = clientById(doc.clientId) || {};
     const ligne = `${h(doc.number)}${cl.name ? ` · ${h(cl.name)}` : ''}`;
     if (statut === 'accepté') {
-      const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
+      const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, C.remiseDe(doc)), company());
       const facture = Math.abs(tf.netToPay - t.totalTTC) > 0.0005 ? ` · la facture fera ${C.money(tf.netToPay, cur)} à payer` : '';
       modal(`<h2>Le client a accepté ?</h2>
         <dl class="ed-recap">
@@ -11497,7 +11566,7 @@
       });
       if (!suite) return;
     }
-    const inv = invoiceFromQuote(q, deepCopy(q.lines), q.discountRate);
+    const inv = invoiceFromQuote(q, deepCopy(q.lines), C.remiseDe(q));
     inv.fromQuoteId = q.id; inv.fromQuoteNumber = q.number;
     acceptQuote(q.id);
     data.documents.push(inv); save(true);
@@ -11515,7 +11584,7 @@
     if (totales.length && !await confirmDialog(
       `Ce devis a déjà donné ${totales.map(nomDePiece).join(', ')}.\n\nUne facture de solde de plus facturerait une seconde fois ce qui reste à payer.`,
       'Créer quand même', true, { titre: 'Une seconde facture de solde ?' })) return;
-    const inv = invoiceFromQuote(q, C.settlementLines(q, acomptes, data, company()), q.discountRate);
+    const inv = invoiceFromQuote(q, C.settlementLines(q, acomptes, data, company()), C.remiseDe(q));
     // (audit #30, MET2-1) Des acomptes qui dépassent le devis feraient un « solde » négatif : on le dit, on ne le propose pas.
     if (C.computeTotals(inv, company()).totalHT < -0.0005) {
       const cur0 = docCur(q), tq0 = C.computeTotals(q, company());
@@ -11560,7 +11629,8 @@
   // Total TTC 386,560 ») : « TTC 386,560 + timbre 1,000 » l'ajoutait une seconde fois. Un montant ne se sépare pas de son
   // mot (1.356.2) : « + timbre » finissait une ligne, « 1,000 DT » commençait la suivante.
   const detailAPayer = (t, cur) => `${C.money(t.totalTTC, cur)}\u00a0TTC${Number(t.stamp) > 0 ? `, dont\u00a0timbre\u00a0${C.money(t.stamp, cur)}` : ''}${Number(t.withholding) > 0 ? ` −\u00a0retenue\u00a0${C.money(t.withholding, cur)}` : ''}`;
-  function invoiceFromQuote(quote, lines, discountRate) {
+  // `remise` : celle du devis (`C.remiseDe`, en % ou en montant) ; rien pour un acompte, dont les lignes en ont déjà tenu compte.
+  function invoiceFromQuote(quote, lines, remise) {
     const inv = newDocument('facture');
     // `projectId` fait partie de ce qui se recopie (7.16.0). Il manquait : les TROIS chemins qui
     // passent par ici — « Facturer ce devis », l'acompte, le solde — fabriquaient une facture sans
@@ -11568,7 +11638,7 @@
     // affichait 0 facturé et 0 encaissé pendant que les achats rattachés, eux, étaient comptés :
     // l'affaire paraissait perdre de l'argent. Et `core.convertDoc` (« Transformer ▾ ») recopie le
     // document en entier, donc il la gardait — deux conversions, deux comportements.
-    Object.assign(inv, { clientId: quote.clientId, subject: quote.subject, reference: quote.reference || '', lines: C.sansTauxAvantExport(lines), discountRate: discountRate || 0, notes: quote.notes || '', projectId: quote.projectId || '', withholdingRate: clientWithholding(quote.clientId), lang: quote.lang || 'fr', currency: quote.currency || company().currency, exchangeRate: quote.exchangeRate || '' });
+    Object.assign(inv, { clientId: quote.clientId, subject: quote.subject, reference: quote.reference || '', lines: C.sansTauxAvantExport(lines), discountRate: 0, ...(remise || {}), notes: quote.notes || '', projectId: quote.projectId || '', withholdingRate: clientWithholding(quote.clientId), lang: quote.lang || 'fr', currency: quote.currency || company().currency, exchangeRate: quote.exchangeRate || '' });
     // L'exonération de timbre du client (9.1.1) se copie ICI aussi : elle ne se posait qu'en
     // choisissant le client dans l'éditeur, et les trois factures tirées d'un devis — la totale,
     // l'acompte, le solde — portaient un timbre à un client qui en est exonéré (trouvé en corrigeant
@@ -11653,7 +11723,7 @@
   function creditDraftFrom(inv) {
     return {
       creditOf: inv.id, creditOfNumber: inv.number, clientId: inv.clientId, subject: `Avoir sur facture ${inv.number}${inv.subject ? ' — ' + inv.subject : ''}`,
-      lines: C.sansTauxAvantExport(lignesRestantAAvoiser(inv)), discountRate: inv.discountRate || 0, withholdingRate: inv.withholdingRate || 0, applyStamp: false, creditReason: '',
+      lines: C.sansTauxAvantExport(lignesRestantAAvoiser(inv)), ...C.remiseDe(inv), withholdingRate: inv.withholdingRate || 0, applyStamp: false, creditReason: '',
       projectId: inv.projectId || '',     // un avoir se retranche de l'affaire de la facture qu'il annule
       lang: inv.lang || 'fr', currency: inv.currency || company().currency, exchangeRate: inv.exchangeRate || '',
       depotId: inv.depotId || '',         // la marchandise rentre là d'où elle était sortie
@@ -15105,12 +15175,12 @@
     if (!doc.subject) doc.subject = t.subject || '';
     doc.lines = deepCopy(t.lines || []).map(l => ({ ...l, noDiscount: false }));
     if (!doc.lines.length) doc.lines = [C.newLine(company())];
-    doc.discountRate = t.discountRate || 0;
+    doc.discountRate = t.discountRate || 0; delete doc.discountAmount; delete doc.discountOn;
     if (!doc.notes) doc.notes = t.notes || '';
   }
   function saveAsTemplate(doc) {
     promptDialog('Enregistrer comme modèle', 'Nom du modèle', doc.subject || '', name => {
-      data.templates.push({ id: C.uid(), name, type: doc.type === 'avoir' ? 'facture' : doc.type, subject: doc.subject || '', lines: C.sansTauxAvantExport(deepCopy(doc.lines || [])).filter(l => !l.noDiscount), discountRate: doc.discountRate || 0, notes: doc.notes || '' });
+      data.templates.push({ id: C.uid(), name, type: doc.type === 'avoir' ? 'facture' : doc.type, subject: doc.subject || '', lines: C.sansTauxAvantExport(deepCopy(doc.lines || [])).filter(l => !l.noDiscount), discountRate: C.tauxDeRemise(doc), notes: doc.notes || '' });
       save(true); toast('Modèle « ' + name + ' » enregistré (Catalogue → Modèles)');
     }, 'text', { info: 'cat.tplName' });
   }
@@ -15413,7 +15483,7 @@
     });
     if (promos.size) toast(`La promotion « ${[...promos].join(' », « ')} » a une fin : le contrat prend le prix de ce client.`);
     return { id: C.uid(), clientId: doc.clientId, subject: (b => b ? b + ' — {mois}' : '')((doc.subject || '').replace(/\s+—.*$/, '').trim()), reference: '', lines,
-      discountRate: doc.discountRate || 0, withholdingRate: doc.withholdingRate || 0, notes: doc.notes || '', every: 'month', day, nextDate: C.addMonths(doc.date, 1, day), active: true, createdAt: Date.now(),
+      discountRate: C.tauxDeRemise(doc), withholdingRate: doc.withholdingRate || 0, notes: doc.notes || '', every: 'month', day, nextDate: C.addMonths(doc.date, 1, day), active: true, createdAt: Date.now(),
       lang: doc.lang || 'fr', currency: doc.currency || company().currency, exchangeRate: doc.exchangeRate || '', ...(doc.export === true ? { export: true } : {}) };
   }
   // Un contrat NEUF, en un seul endroit. L'en-tête le fabriquait à la main pendant que l'état vide

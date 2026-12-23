@@ -45,6 +45,8 @@ export const CHAMPS_PIECE = [
   // recalculait la pièce sans sa FODEC, ses prix TTC, son export ni son seuil de retenue, et imprimait un autre total.
   // Un champ que `computeTotals` ou le gabarit apprend à lire s'ajoute ici : tests/v10/espace-client.test.ts le vérifie.
   'fodecRate', 'prixTtc', 'export', 'seuilRetenue',
+  // (1.390.397, M58) La remise en montant d'un « Total voulu », et la base qui l'a donnée.
+  'discountAmount', 'discountOn',
   // (1.390.392, Y28) L'identité figée à l'émission : les mêmes champs que les deux fiches, réduits par les mêmes listes.
   'identite',
 ] as const;

@@ -410,6 +410,32 @@ garde le nom que son auteur lui a donné.
 
 Essais : `tests/moteur/papiers-en-anglais-1390-395`, `tests/web/papiers-1390-395`. Preuves : `V40A` à `V40Q`.
 
+## 1.390.397 : « Total voulu », ou « fais-moi 600 tout rond » (M58)
+
+Un prix se convient souvent sur le total. Un pour cent n'y mène qu'à tâtons (sur 530,000 hors taxe, 5,03 % donne 599,976), et passé
+1 000 DT ses quatre décimales sautent des millimes. « Total voulu… », sous le net à payer d'une facture, d'un devis ou d'une proforma
+en brouillon, prend le total TTC convenu et trouve la remise.
+
+- **La remise se garde en montant** : `discountAmount`, donné pour une base de `discountOn` (le hors taxe remisable du jour) ; elle
+  remplace `discountRate`. Sur cette base, elle vaut son montant au millime ; sur une autre (un avoir partiel, une ligne changée
+  ensuite), sa part, comme un pour cent. L'écran (`computeTotals`, `core-1.js`) et le serveur (`remiseGlobale`, `moteur/piece.ts`)
+  font le même calcul : 3 000 pièces tirées au hasard, au millime. En base, deux colonnes (0297) ; l'empreinte d'une pièce ne les
+  porte que lorsqu'elles existent : celles d'avant ne changent pas.
+- **La fenêtre ne montre jamais un total qu'elle ne tient pas.** À 19 %, un total sur six n'a aucun hors taxe qui le redonne : elle
+  dit « 651,000 DT ne tombe pas juste avec la TVA », donne le plus proche (à un millime ; à égalité, le plus bas), et son bouton porte
+  ce total-là, « Prendre 650,999 DT ». En dinars, elle ajoute que le millime se solde à l'encaissement (§ 1.390.394). Plus haut que
+  les lignes, ou plus bas que le timbre : elle le dit, et ne pose rien.
+- **Ce que le client versera** se dit quand ce n'est pas ce total : le timbre que la facture ajoute au devis, la retenue du client.
+- **La pièce imprime « Remise − 26,639 »**, sans pour cent à rallonge. L'éditeur montre le pour cent équivalent (« soit 5,0262 % »),
+  la case de la remise aussi ; un pour cent tapé remplace le montant, et « Annuler » le rend.
+- **Là où il faut un pour cent**, c'est l'équivalent (`tauxDeRemise`) : la limite au-delà de laquelle un responsable donne son accord,
+  un modèle, un contrat qui se répète, le fichier El Fatoora (le montant de chaque ligne y reste exact), une pièce qui change de devise.
+- **Ce que le serveur refuse** : un montant négatif, plus grand que sa base, ou plus fin que la devise. Un ticket de caisse ne se remise
+  qu'en pour cent, que la limite du caissier et la fidélité relisent.
+
+Essais : `tests/moteur/total-voulu-1390-397`, `tests/v10/total-voulu-1390-397`, `tests/web/total-voulu-1390-397`. Preuves : `V41A` à
+`V41R`.
+
 ## Ce qui reste (À FAIRE)
 
 - **Les matricules gardés tels qu'écrits avant E4** (sur le serveur d'essai seulement : des entreprises fictives

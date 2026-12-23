@@ -1087,7 +1087,7 @@
     if (!l || !(Number(l.puTtc) > 0) || l.fodec || (doc && (doc.export || doc.prixTtc))) return null;
     const cur = (doc && doc.currency) || (company || {}).currency, rd = arrondiDevise(cur), taux = Number(l.vatRate) || 0;
     if (Math.abs(htDeTtc(l.puTtc, taux) - (Number(l.unitPrice) || 0)) > 1e-5) return null;
-    const x = computeTotals({ ...doc, discountRate: 0, lines: [l] }, company).lines[0], remise = Number(l.discount) || 0;
+    const x = computeTotals({ ...doc, ...SANS_REMISE, lines: [l] }, company).lines[0], remise = Number(l.discount) || 0;
     const brut = rd((Number(l.qty) || 0) * Number(l.puTtc)), voulu = rd(brut - rd(brut * remise / 100));
     if (x.ttc === voulu) return null;
     if (Number(l.qty) !== 1 || remise > 0) return { voulu, fait: x.ttc };
@@ -1174,7 +1174,7 @@
   // palier de sa quantité, converti dans la devise de la pièce). La plus forte, en %, à deux décimales, et la ligne
   // qui la fait ('' : la remise globale). Une ligne sans article du catalogue, ou hors remise, ne compte pas.
   function remiseEffective(data, doc, company) {
-    const globale = Number(doc && doc.discountRate) || 0;
+    const globale = tauxDeRemise(doc);
     let plus = { taux: Math.round(globale * 100) / 100, ligne: '' };
     for (const l of (doc && doc.lines) || []) {
       const item = (data.catalog || []).find(x => x.id === l.itemId);
@@ -1554,6 +1554,46 @@
   // Une facture sans numéro, ou une proforma. Un avoir se juge sur la facture qu'il corrige (l'éditeur le fait).
   const seuilDuJour = doc => (doc.type === 'facture' && !doc.number) || doc.type === 'proforma' ? reglesDuJour.seuilRetenue : 0;
   const fodecDuJour = doc => (doc.type === 'facture' || doc.type === 'avoir') && !doc.number ? reglesDuJour.tauxFodec : 0;
+
+  // ── La remise de toute la pièce ──
+  // (1.390.397, M58) « Fais-moi 600 tout rond » : un pour cent n'y mène qu'à tâtons (5,03 % donne 599,976), et passé 1 000 DT ses
+  // quatre décimales sautent des millimes. La remise se garde alors en MONTANT (`discountAmount`), avec la base sur laquelle il a
+  // été donné (`discountOn`) : sur elle, il vaut au millime ; sur une autre (un avoir partiel, une ligne retirée), sa part, comme
+  // un pour cent. Présente, elle remplace `discountRate`.
+  const SANS_REMISE = { discountRate: 0, discountAmount: 0, discountOn: 0 };
+  function remiseEnMontant(doc) {
+    const montant = Number((doc || {}).discountAmount) || 0, sur = Number((doc || {}).discountOn) || 0;
+    return montant && sur ? { montant, sur } : null;
+  }
+  // Le pour cent d'une remise, tapé ou équivalent (à quatre décimales) : le seuil d'accord, le fichier El Fatoora, les phrases.
+  function tauxDeRemise(doc) {
+    const m = remiseEnMontant(doc);
+    return m ? Math.round(m.montant / m.sur * 1e6) / 1e4 : Number((doc || {}).discountRate) || 0;
+  }
+  // Ce qui passe d'une pièce à celle qu'on en tire.
+  const remiseDe = doc => { const m = remiseEnMontant(doc); return m ? { ...SANS_REMISE, discountAmount: m.montant, discountOn: m.sur } : { discountRate: Number((doc || {}).discountRate) || 0 }; };
+  // La remise qui amène le total TTC de la pièce (timbre compris) à `voulu`, à la place de celle qu'elle porte. `total` : celui
+  // qu'elle fait vraiment. À 19 %, un total rond sur six n'a aucun hors taxe qui le redonne : c'est alors le plus proche, le plus
+  // bas des deux, et jamais le total voulu. `null` : rien à remiser ; `trop` : le total voulu dépasse celui des lignes.
+  function totalVoulu(doc, voulu, company) {
+    const cur = doc.currency || (company || {}).currency, rd = arrondiDevise(cur), f = Math.pow(10, decimalsFor(cur));
+    const plein = computeTotals({ ...doc, ...SANS_REMISE }, company), but = rd(Number(voulu) || 0), sur = plein.discountBase;
+    if (!(but > 0) || !(sur > 0)) return null;
+    if (but > plein.totalTTC + 0.0005) return { trop: true, plein: plein.totalTTC };
+    const avec = k => computeTotals({ ...doc, discountRate: 0, discountAmount: k / f, discountOn: sur }, company).totalTTC;
+    let bas = 0, haut = Math.round(sur * f);
+    if (avec(haut) > but + 0.0005) return { trop: false, plancher: avec(haut) };
+    // Plus la remise est forte, plus le total descend : par moitiés, puis les voisines une à une (l'arrondi de la TVA y danse).
+    while (haut - bas > 1) { const k = Math.floor((bas + haut) / 2); if (avec(k) > but) bas = k; else haut = k; }
+    let mieux = null;
+    for (let k = Math.max(0, haut - 4); k <= haut + 4; k++) {
+      if (k / f > sur + 1e-9) break;
+      const total = avec(k), ecart = Math.abs(rd(total - but));
+      if (!mieux || ecart < mieux.ecart - 1e-9 || (Math.abs(ecart - mieux.ecart) < 1e-9 && total < mieux.total)) mieux = { total, ecart, montant: rd(k / f) };
+    }
+    return { voulu: but, total: mieux.total, juste: mieux.ecart < 0.0005, remise: mieux.montant ? { ...SANS_REMISE, discountAmount: mieux.montant, discountOn: sur } : { ...SANS_REMISE } };
+  }
+
   function computeTotals(doc, company) {
     // 10.14.1 — une pièce se calcule aux décimales de SA devise : au millime pour le dinar, au
     // centime pour l'euro ou le dollar. Calculée au millime, une facture en euros imprimait
@@ -1597,10 +1637,13 @@
     if (prixTtc) lines.forEach(l => { if (!l.titre) brutParTaux[l.vatRate] = rd((brutParTaux[l.vatRate] || 0) + l.ttc); });
     const totalHT = prixTtc ? rd(Object.keys(brutParTaux).reduce((s, k) => s + brutParTaux[k] - rd(brutParTaux[k] * Number(k) / (100 + Number(k))), 0))
       : rd(lines.reduce((s, l) => s + l.ht, 0));
-    const discountRate = Number(doc.discountRate) || 0;
     // La remise globale ne porte pas sur les lignes « noDiscount » (déduction d'un acompte déjà facturé).
     const discountable = rd(lines.filter(l => !l.noDiscount).reduce((s, l) => s + (prixTtc ? l.ttc : l.ht), 0));
-    const remiseCalculee = rd(discountable * discountRate / 100);
+    // (1.390.397, M58) La remise en montant d'un « Total voulu » : son montant sur la base qui l'a donnée, sa part sur une autre
+    // (un avoir partiel). La même règle que le serveur (moteur/piece.ts, `remiseGlobale`). Le taux rendu est alors son équivalent.
+    const enMontant = remiseEnMontant(doc);
+    const remiseCalculee = rd(enMontant ? discountable * enMontant.montant / enMontant.sur : discountable * (Number(doc.discountRate) || 0) / 100);
+    const discountRate = tauxDeRemise(doc);
     // TVA par taux, appliquée après remise globale (remise répartie proportionnellement)
     // (1.390.176) Une base NÉGATIVE (une ligne de retour sur un brouillon) se remise aussi : `> 0` retirait la remise du
     // HT mais pas de la base de la TVA (« Net HT − 475,000 », « TVA 19 % sur − 500,000 »). La même règle que le serveur.
@@ -1702,7 +1745,7 @@
     // aller-retour par la devise (1 / 3,35 = 0,30 € ; 0,30 × 3,35 = 1,005), il était déclaré 1,002 DT.
     const stampBase = stampApplies ? round3(timbreDu) : 0;
     // (1.390.83, CALCV-5) La base de la retenue se dit comme celle de la TVA et de la FODEC : le TTC hors timbre.
-    return { lines, totalHT, discountRate, discount, discountBase: discountable, discountPartiel: lines.some(l => l.noDiscount), netHT, vatByRate, totalVAT, fodec, fodecBase, fodecRate, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil, seuil };
+    return { lines, totalHT, discountRate, discount, ...(enMontant ? { discountEnMontant: true } : {}), discountBase: discountable, discountPartiel: lines.some(l => l.noDiscount), netHT, vatByRate, totalVAT, fodec, fodecBase, fodecRate, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil, seuil };
   }
 
   // ---------- le lot de calcul (10.14.0, saturation) ----------

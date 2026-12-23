@@ -31677,8 +31677,8 @@ prouver $'l3-dir11-precedent-ne-rouvre-pas-l-avoir-neuf' modules/socle/ecrans/en
   $'  function remplacerPage(hash) { pageRemplacee = currentHash; navigate(hash); }' \
   $'le motif dit si la marchandise revient, chaque ligne se change, et la fenêtre d\'émission le dit'
 prouver $'l3-dir11-un-second-avoir-ne-propose-que-le-reste' modules/socle/ecrans/entreprise/app-1.js \
-  $'      lines: C.sansTauxAvantExport(lignesRestantAAvoiser(inv)), discountRate:' \
-  $'      lines: deepCopy(inv.lines || []), discountRate:' \
+  $'      lines: C.sansTauxAvantExport(lignesRestantAAvoiser(inv)), ...C.remiseDe(inv)' \
+  $'      lines: deepCopy(inv.lines || []), ...C.remiseDe(inv)' \
   $'le motif dit si la marchandise revient, chaque ligne se change, et la fenêtre d\'émission le dit'
 prouver $'l3-dir12-la-remise-negative-s-ecrit-plus' modules/socle/ecrans/entreprise/app-1.js \
   $'<td>${t.discount < 0 ? \'+\\u00a0\' : \'−\\u00a0\'}${nu(Math.abs(t.discount))}</td>' \
@@ -32176,7 +32176,7 @@ prouver 'l'\''échéance ouverte écrasée à la tablette (1.388.65)' web/public
   'la déclaration ouverte passe sous la liste'
 # 1.388.66 (#28) — la robustesse.
 prouver "la remise de 150 % émise" serveur/v10/dossier.ts \
-  "  if (!(tauxR >= 0 && tauxR <= 100)) throw new Refus('v10.remise_hors_bornes');" "  if (tauxR < -1) throw new Refus('v10.remise_hors_bornes');" \
+  "  if (!(tauxR >= 0 && tauxR <= 100) ||" "  if (tauxR < -1 ||" \
   "le serveur refuse au-delà, avant le numéro"
 prouver "le 30 février dit « écris-la sous la forme »" modules/socle/ecrans/entreprise/app-1.js \
   "    if (j < 1 || j > dernier) return" "    if (j < 1 || j > 99) return" \
@@ -39206,6 +39206,80 @@ prouver $'V37N — l\'autorisation du timbre se coupe où elle peut' modules/soc
   $'display: block; width: 0; white-space: nowrap; font-size: 6.6pt;' \
   $'display: block; font-size: 6.6pt;' \
   $'la mention ne déplace rien : la case de signature reste à sa place, et aucune facture ne gagne de page'
+
+# 1.390.397 — « Total voulu » : la remise en montant (docs/facture-details.md).
+prouver $'V41A — l\'écran ignore la remise en montant' modules/socle/moteur/core-1.js \
+  $'rd(enMontant ? discountable * enMontant.montant / enMontant.sur : discountable' \
+  $'rd(discountable' \
+  $'« 600 tout rond » : la remise au millime, et le total juste, à l\'écran comme au serveur'
+prouver $'V41B — au serveur, un avoir partiel reprend toute la remise en montant' moteur/piece.ts \
+  $'diviserArrondi(remisable * p.remiseMontant.montant, p.remiseMontant.sur)' \
+  $'p.remiseMontant.montant' \
+  $'écran et serveur, le même millime : 3 000 pièces tirées au hasard, sur leur base et sur une part (un avoir)'
+prouver $'V41C — un total qui ne tombe pas juste se dit juste' modules/socle/moteur/core-1.js \
+  $'juste: mieux.ecart < 0.0005' \
+  $'juste: true' \
+  $'un total que la TVA saute rend le plus proche, à un millime, et le dit'
+prouver $'V41D — à égalité, le total voulu prend le plus haut des deux' modules/socle/moteur/core-1.js \
+  $'&& total < mieux.total)' \
+  $'&& total > mieux.total)' \
+  $'un total que la TVA saute rend le plus proche, à un millime, et le dit'
+prouver $'V41E — un total voulu plus haut que les lignes invente une remise' modules/socle/moteur/core-1.js \
+  $'    if (but > plein.totalTTC + 0.0005) return { trop: true, plein: plein.totalTTC };\n' \
+  $'' \
+  $'trop haut, trop bas, rien à remiser : aucune remise inventée'
+prouver $'V41F — ce qu\'on tire d\'une pièce perd sa remise en montant' modules/socle/moteur/core-1.js \
+  $'return m ? { ...SANS_REMISE, discountAmount: m.montant, discountOn: m.sur } : {' \
+  $'return {' \
+  $'ce qu\'on tire de la pièce garde la remise : son solde au millime, un avoir partiel à sa part, un pour cent là où il en faut un'
+prouver $'V41G — la pièce imprime le pour cent à rallonge d\'une remise en montant' modules/socle/moteur/core-2.js \
+  $'${t.discountEnMontant ? \'\' : ` ${pct(t.discountRate)}${pc}`}' \
+  $'${` ${pct(t.discountRate)}${pc}`}' \
+  $'la pièce imprimée dit la remise en montant, sans pour cent inventé'
+prouver $'V41H — le serveur ignore la remise en montant' serveur/v10/dossier.ts \
+  $'...(remiseEnMontant(doc) ? { remiseMontant:' \
+  $'...(doc.jamais ? { remiseMontant:' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41I — la remise en montant d\'une facture émise se change' serveur/v10/dossier.ts \
+  $'\'discountRate\', \'discountAmount\', \'discountOn\', \'withholdingRate\'' \
+  $'\'discountRate\', \'withholdingRate\'' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41J — l\'empreinte d\'une facture ne porte pas sa remise en montant' serveur/ventes/pieces.ts \
+  $'    // (1.390.397, M58) La remise en montant, quand il y en a une : l\'empreinte des pièces d\'avant ne change pas.\n    ...(p.remise ? { remiseMontant: p.remise } : {}),\n' \
+  $'' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41K — l\'espace du client perd la remise en montant' serveur/ventes/espace.ts \
+  $'  \'discountAmount\', \'discountOn\',\n' \
+  $'' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41L — un ticket se remise en montant, sans la limite du caissier' serveur/v10/dossier.ts \
+  $' || ((ticket || options.retour === true) && remiseEnMontant(doc))' \
+  $'' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41M — une remise en montant plus grande que ses lignes passe' serveur/v10/dossier.ts \
+  $'if (montant < 0n || montant > sur) throw' \
+  $'if (sur < 0n) throw' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41N — le bouton promet le total voulu, pas celui que la facture fera' modules/socle/ecrans/entreprise/app-1.js \
+  $'prete ? `Prendre ${dit(prete.total)}`' \
+  $'prete ? `Prendre ${dit(prete.voulu)}`' \
+  $'651 ne tombe pas juste : la fenêtre donne 650,999 et dit ce que devient le millime ; l\'encaissement le solde'
+prouver $'V41O — un pour cent tapé laisse la remise en montant' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (e && e.target && e.target.name === \'discountRate\') { delete doc.discountAmount; delete doc.discountOn; }\n' \
+  $'' \
+  $'à l\'ordinateur : 600 tout rond, enregistré, émis, imprimé ; un pour cent tapé le remplace, « Annuler » le rend'
+prouver $'V41P — la case de la remise dit 0 % sous un total voulu' modules/socle/ecrans/entreprise/app-1.js \
+  $'er.value = frChiffre(C.tauxDeRemise(doc));' \
+  $'er.value = frChiffre(doc.discountRate || 0);' \
+  $'à l\'ordinateur : 600 tout rond, enregistré, émis, imprimé ; un pour cent tapé le remplace, « Annuler » le rend'
+prouver $'V41Q — un devis au total rond tait le timbre que la facture ajoute' modules/socle/ecrans/entreprise/app-1.js \
+  $'${remise.stamp ? \', timbre compris\' : \'\'}.${paiera(r)}`)' \
+  $'${remise.stamp ? \', timbre compris\' : \'\'}.`)' \
+  $'au téléphone, un devis : ce que la facture y ajoute se dit avant, et la facture tirée du devis garde la remise'
+prouver $'V41R — la facture tirée d\'un devis perd sa remise en montant' modules/socle/ecrans/entreprise/app-1.js \
+  $'discountRate: 0, ...(remise || {}), notes:' \
+  $'discountRate: 0, notes:' \
+  $'au téléphone, un devis : ce que la facture y ajoute se dit avant, et la facture tirée du devis garde la remise'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

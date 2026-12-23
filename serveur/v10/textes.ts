@@ -31,6 +31,7 @@ declarerTextes({
   'v10.quoi.prix': 'le prix de la ligne « {ligne} »',
   'v10.quoi.tva': 'la TVA de la ligne « {ligne} »',
   'v10.quoi.remise': 'la remise de la ligne « {ligne} »',
+  'v10.quoi.remise_piece': 'la remise de la pièce',
   'v10.reglement_sur_brouillon': 'un paiement ne s\'enregistre que sur une facture émise : émets-la d\'abord',
   'v10.reglement_sans_identifiant': 'un paiement de la facture {numero} n\'a pas d\'identifiant : rien n\'a été enregistré',
   'v10.reglement_double': 'deux paiements de la facture {numero} portent le même identifiant : rien n\'a été enregistré',

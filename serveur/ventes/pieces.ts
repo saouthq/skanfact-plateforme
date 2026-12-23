@@ -8,7 +8,7 @@
 import { sql, type Selectable } from 'kysely';
 import type { BaseDeDonnees } from '../../base/types.ts';
 import { depuisTexte, versTexte, type Devise } from '../../moteur/argent.ts';
-import { calculerPiece, NATURES_VENTE, TAUX_RETENUE_MAX, TAUX_TVA_ADMIS, timbreApplique, type NatureVente, type Piece, type TotauxPiece, type TypePiece } from '../../moteur/piece.ts';
+import { calculerPiece, NATURES_VENTE, TAUX_RETENUE_MAX, TAUX_TVA_ADMIS, timbreApplique, type NatureVente, type Piece, type RemiseMontant, type TotauxPiece, type TypePiece } from '../../moteur/piece.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { Introuvable, Perimee, Refus } from '../erreurs.ts';
 import { annoncerReglements, resteAvant } from './annonces.ts';
@@ -36,6 +36,8 @@ export type LigneSaisie = {
 export type BrouillonSaisi = {
   type: TypePiece; tiers: string; datePiece: string; echeance?: string | undefined;
   devise?: string | undefined; cours?: string | undefined; tauxRemise?: string | undefined; tauxRetenue?: string | undefined;
+  // (1.390.397, M58) La remise en montant d'un « Total voulu », à la place du taux : le montant, et la base qui l'a donné.
+  remiseMontant?: { montant: string; sur: string } | undefined;
   appliquerTimbre?: boolean | undefined; objet?: string | undefined; notes?: string | undefined;
   // La facture qu'un avoir corrige (0012) : seul un avoir en a une.
   corrige?: string | undefined;
@@ -54,7 +56,7 @@ export type LignePieceLue = Pick<Selectable<BaseDeDonnees['ventes.ligne']>,
 export type PieceLue = {
   id: string; entreprise: string; type: TypePiece; statut: string; tiers: string; date_piece: string; echeance: string | null;
   corrige: string | null; prix_ttc: boolean; calcul: number;
-  devise: string; cours: bigint | null; taux_remise: bigint; taux_retenue: bigint; appliquer_timbre: boolean | null;
+  devise: string; cours: bigint | null; taux_remise: bigint; remise: RemiseMontant | null; taux_retenue: bigint; appliquer_timbre: boolean | null;
   objet: string | null; notes: string | null; serie: string | null; numero_texte: string | null; revision: number;
   totaux: Record<string, bigint> | null; tva_par_taux: Record<string, { base: string; tva: string; fodec?: string; marchandises?: string; produits?: string }> | null;
   copie: unknown; empreinte: string | null;
@@ -95,6 +97,7 @@ export function pieceDeLaLigne(r: Selectable<BaseDeDonnees['ventes.piece']>): Pi
     id: r.id, entreprise: r.entreprise, type: r.type as TypePiece, statut: r.statut, tiers: r.tiers, date_piece: r.date_piece, echeance: r.echeance,
     corrige: r.corrige, prix_ttc: r.prix_ttc, calcul: Number(r.calcul),
     devise: r.devise, cours: r.cours, taux_remise: r.taux_remise, taux_retenue: r.taux_retenue,
+    remise: r.remise_montant !== null && r.remise_sur !== null ? { montant: r.remise_montant, sur: r.remise_sur } : null,
     appliquer_timbre: r.appliquer_timbre, objet: r.objet, notes: r.notes, serie: r.serie, numero_texte: r.numero_texte,
     revision: Number(r.revision), totaux,
     tva_par_taux: r.tva_par_taux as PieceLue['tva_par_taux'], copie: r.copie, empreinte: r.empreinte,
@@ -108,8 +111,12 @@ async function deviseDe(tx: Transaction, code: string): Promise<Devise> {
 }
 
 // ── Le brouillon ────────────────────────────────────────────────────────────────────────────────
-function valeurs(b: BrouillonSaisi) {
+// La remise en montant se lit aux décimales de la devise de la pièce, comme ses totaux (0297).
+async function valeurs(tx: Transaction, b: BrouillonSaisi) {
+  const decimales = b.remiseMontant ? (await deviseDe(tx, b.devise ?? 'TND')).decimales : 0;
   return {
+    remise_montant: b.remiseMontant ? depuisTexte(b.remiseMontant.montant, decimales) : null,
+    remise_sur: b.remiseMontant ? depuisTexte(b.remiseMontant.sur, decimales) : null,
     type: b.type, tiers: b.tiers, date_piece: b.datePiece, echeance: b.echeance ?? null, devise: b.devise ?? 'TND',
     cours: b.cours === undefined ? null : depuisTexte(b.cours, DECIMALES.cours),
     taux_remise: b.tauxRemise === undefined ? 0n : depuisTexte(b.tauxRemise, DECIMALES.taux),
@@ -132,7 +139,7 @@ async function ecrireLignes(tx: Transaction, entreprise: string, piece: string, 
 
 export async function creerBrouillon(tx: Transaction, utilisateur: string, entreprise: string, b: BrouillonSaisi): Promise<string> {
   const { id } = await requetes(tx).insertInto('ventes.piece')
-    .values({ entreprise, ...valeurs(b), cree_par: utilisateur }).returning('id').executeTakeFirstOrThrow();
+    .values({ entreprise, ...await valeurs(tx, b), cree_par: utilisateur }).returning('id').executeTakeFirstOrThrow();
   await ecrireLignes(tx, entreprise, id, b.lignes);
   await tracer(tx, entreprise, 'ventes.brouillon.creer', { type: 'piece_vente', id }, null, { type: b.type, tiers: b.tiers });
   return id;
@@ -142,9 +149,9 @@ export async function modifierBrouillon(tx: Transaction, entreprise: string, id:
   const p = await lirePieceBrute(tx, entreprise, id, true);
   if (p.statut !== 'brouillon') throw new Refus('ventes.emise_ne_se_modifie_plus');
   if (p.revision !== revisionVue) throw new Perimee();
-  const db = requetes(tx);
+  const db = requetes(tx), saisi = await valeurs(tx, b);
   await db.updateTable('ventes.piece')
-    .set((eb) => ({ ...valeurs(b), revision: eb('revision', '+', 1n), modifie_le: sql<Date>`now()` }))
+    .set((eb) => ({ ...saisi, revision: eb('revision', '+', 1n), modifie_le: sql<Date>`now()` }))
     .where('id', '=', id).where('entreprise', '=', entreprise).execute();
   await db.deleteFrom('ventes.ligne').where('piece', '=', id).execute();
   await ecrireLignes(tx, entreprise, id, b.lignes);
@@ -172,6 +179,7 @@ async function calculer(tx: Transaction, p: PieceLue, lignes: LignePieceLue[]): 
     type: p.type, devise, cours: p.cours ?? undefined, tauxRemise: p.taux_remise, tauxRetenue: p.taux_retenue,
     ...(p.appliquer_timbre === null ? {} : { appliquerTimbre: p.appliquer_timbre }),
     ...(p.prix_ttc ? { prixTtc: true } : {}),
+    ...(p.remise ? { remiseMontant: p.remise } : {}),
     ...(p.calcul === 2 ? { calcul: 2 as const } : {}),
     timbre: 0n,
     lignes: lignes.map((l) => ({ quantite: l.quantite, prixUnitaire: l.prix_unitaire, tauxTva: l.taux_tva, ...(l.sans_remise ? { sansRemise: true } : {}),
@@ -229,6 +237,8 @@ export function contenuScelle(p: PieceLue, lignes: LignePieceLue[]) {
     ...(p.prix_ttc ? { prixTtc: true } : {}),
     // (1.275.0, G04) La règle de calcul, pour une pièce en règle 2 seulement : l'empreinte des pièces d'avant ne change pas.
     ...(p.calcul === 2 ? { calcul: 2 } : {}),
+    // (1.390.397, M58) La remise en montant, quand il y en a une : l'empreinte des pièces d'avant ne change pas.
+    ...(p.remise ? { remiseMontant: p.remise } : {}),
   };
 }
 

@@ -2195,6 +2195,8 @@ export interface BaseDeDonnees {
     prix_ttc: Generated<boolean>;
     fodec: bigint | null;
     calcul: Generated<number>;
+    remise_montant: bigint | null;
+    remise_sur: bigint | null;
   };
   'ventes.prestataire': {
     entreprise: string;
