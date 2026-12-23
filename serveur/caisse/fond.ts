@@ -25,7 +25,7 @@ import { argentEntreCaisses } from './entre-caisses.ts';
 import './textes.ts';
 
 type Json = Record<string, unknown>;
-type Core = { accountBalance: (data: Json, company: Json, compte: string, jour: string) => { balance: number } };
+type Core = { accountBalance: (data: Json, company: Json, compte: string, jour: string) => { balance: number }; normCurrency: (devise: unknown) => string };
 const texte = (v: unknown) => (typeof v === 'string' ? v : '');
 const enClair = (jour: string) => jour.split('-').reverse().join('/');
 const enEntier = (v: unknown, decimales: number) => { const n = Math.abs(Number(nombreEnTexte(v))); return Number.isFinite(n) ? depuisTexte(n.toFixed(decimales), decimales) : 0n; };
@@ -38,7 +38,10 @@ const enEntier = (v: unknown, decimales: number) => { const n = Math.abs(Number(
 const PARTIES = ['accounts', 'documents', 'ventesAvant', 'purchases', 'payslips', 'advances', 'socialFilings', 'employees', 'movements'];
 export async function soldesDesTiroirs(tx: Transaction, ent: string, comptes: string[], decimales: number): Promise<Map<string, bigint>> {
   if (!comptes.length) return new Map();
-  const societe = commeLaV10((await tx.query(`select contenu from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'company'`, [ent])).rows[0]?.contenu ?? {}) as Json;
+  const { accountBalance, normCurrency } = codeDeLEcran<Core>('core.js');
+  const fiche = commeLaV10((await tx.query(`select contenu from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'company'`, [ent])).rows[0]?.contenu ?? {}) as Json;
+  // Une fiche sans devise, ou en « TND », est en dinars, comme à l'écran : ses tickets disent « DT ».
+  const societe: Json = { ...fiche, currency: normCurrency(fiche.currency) };
   // `au_comptoir` : un ticket dans la devise de l'entreprise (tous, à la caisse). Jugé une fois, pour les deux moitiés.
   const lignes = (await tx.query(`with d as not materialized (
       select collection, rang, cle, contenu, collection = 'documents' and contenu->>'type' = 'facture' and coalesce(contenu->>'ticket', '') = 'true' and coalesce(contenu->>'currency', '') in ('', $3)
@@ -57,7 +60,7 @@ export async function soldesDesTiroirs(tx: Transaction, ent: string, comptes: st
   const partie = (nom: string) => lignes.filter((l) => l.collection === nom).map((l) => commeLaV10(l.contenu));
   const data: Json = { ...Object.fromEntries(PARTIES.map((p) => [p, partie(p)])), documents: [...partie('documents'), { type: 'facture', payments: partie('tickets') }] };
   const jour = aujourdhuiATunis();
-  return new Map(comptes.map((c) => [c, BigInt(Math.round(codeDeLEcran<Core>('core.js').accountBalance(data, societe, c, jour).balance * 10 ** decimales))]));
+  return new Map(comptes.map((c) => [c, BigInt(Math.round(accountBalance(data, societe, c, jour).balance * 10 ** decimales))]));
 }
 
 // Le mouvement d'une ouverture encore à préciser : une entrée ou une sortie de ce tiroir, sans contrepartie.
