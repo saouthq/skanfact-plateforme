@@ -37994,6 +37994,36 @@ prouver $'V28S — sortie de l\'entreprise, la page reste' modules/socle/pont/en
   $'' \
   $'sortie de l\'entreprise, la personne revient à l\'entrée ; une coupure du réseau ne ferme rien'
 
+# 1.390.388 — la facture émise seule attend son envoi (Y26), l'avoir (Y13), ce que les offres promettent (Y23).
+prouver $'V28T — la facture émise seule ne prévient personne' modules/socle/moteur/core-2.js \
+  $'    if (seules.length) {\n' \
+  $'    if (false) {\n' \
+  $'le contrat l\'a émise, personne ne l\'a envoyée : « À faire » la nomme et y mène'
+prouver $'V28U — une facture émise à la main se dit émise toute seule' modules/socle/moteur/core-2.js \
+  $'d.recurringId && /^contrat-/.test(String(d.id))\n' \
+  $'true\n' \
+  $'un envoi, un paiement, un avoir, « déjà remise » ou deux mois la retirent ; un brouillon et une facture émise à la main n\'y sont pas'
+prouver $'V28V — la page d\'une facture émise seule ne propose pas de l\'envoyer' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (locked && isInv && stored && C.facturesSeulesAEnvoyer(data, company()).some(d => d.id === stored.id)) {' \
+  $'      if (false) {' \
+  $'l\'accueil la nomme, sa page propose de l\'envoyer, et « déjà remise » la range'
+prouver $'V28W — un avoir « part à El Fatoora » en s\'émettant' modules/socle/ecrans/entreprise/app-1.js \
+  $' : \'SkanFact donne le numéro ; l\\\'avoir ne se modifie plus.\'}</p>' \
+  $' : \'L\\\'avoir prend son numéro et part à El Fatoora.\'}</p>' \
+  $'l\'accueil la nomme, sa page propose de l\'envoyer, et « déjà remise » la range'
+prouver $'V28X — l\'offre coche une fonction à venir' web/public/plateforme/abonnement.js \
+  $'      ...(plusTard(\'efacture\') ? ' \
+  $'      ...(false ? ' \
+  $'« à venir » sur la facture électronique et le paiement en ligne tant qu\'ils ne sont pas ouverts, et le total avant le bouton'
+prouver $'V28Y — le total d\'une offre se tait tant que SkanFact n\'est pas désignée' serveur/abonnement/routes.ts \
+  $'          return { ...lu, net: net(null),' \
+  $'          return { ...lu, ...(societe ? { net: net(null) } : {}),' \
+  $'« à venir » sur la facture électronique et le paiement en ligne tant qu\'ils ne sont pas ouverts, et le total avant le bouton'
+prouver $'V28Z — la remise reste hors du total' serveur/abonnement/factures.ts \
+  $'jour, jour, prixHt, societe, remise });' \
+  $'jour, jour, prixHt, societe });' \
+  $'(Y23) sans l\'entreprise SkanFact désignée, le total se compte aux taux ordinaires d\'une entreprise'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

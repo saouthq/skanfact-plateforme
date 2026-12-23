@@ -220,6 +220,16 @@ Preuves : `V27A` à `V27P` ; essais `tests/moteur/*-1390-388.test.ts` et `tests/
 
 Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglais-1390-388`, `tests/web/ventes-export-1390-388`.
 
+## 1.390.388 : une facture émise toute seule reste à envoyer
+
+- **L'accueil le dit** : un contrat « Émise seule » numérote sa facture à sa date et ne l'envoie à personne. « À faire
+  maintenant » nomme ces factures (`facturesSeulesAEnvoyer`, `core-2.js`) et mène à la plus ancienne, dont le geste
+  principal est « L'envoyer au client… ». Un envoi noté, un paiement, un avoir ou « Je l'ai déjà remise » (`remiseLe`) la
+  retirent ; après 60 jours, c'est une relance. L'envoi sans personne reste à décider (`docs/a-decider.md`).
+- **Un avoir n'annonce plus « part à El Fatoora »** : il prend son numéro, et ne se modifie plus.
+
+Essais : `tests/moteur/factures-seules-1390-388`, `tests/web/contrat-a-envoyer-1390-388`.
+
 ## Ce qui reste (À FAIRE)
 
 - **Les matricules gardés tels qu'écrits avant E4** (sur le serveur d'essai seulement : des entreprises fictives

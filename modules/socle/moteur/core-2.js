@@ -5106,6 +5106,16 @@
 
   // Le panneau « À faire » de l'accueil. Renvoie des groupes ordonnés du plus urgent au moins urgent.
   // Chaque groupe : { id, level (danger|warn|info), label, detail, count, amount, route, docs }
+  // (1.390.388, Y26) Les factures qu'un contrat a émises SEULES et que le client n'a pas encore reçues. Le serveur les numérote à
+  // leur date (leur identifiant dit le contrat, serveur/v10/contrats.ts), il ne les envoie pas : rien ne le disait, et
+  // l'échéance courait. Un envoi noté, un paiement, un avoir ou « Je l'ai déjà remise » la retire ; après deux mois, c'est une
+  // relance, plus un envoi oublié.
+  function facturesSeulesAEnvoyer(data, company, todayIso) {
+    const t = todayIso || today();
+    return (data.documents || []).filter(d => d.type === 'facture' && d.number && d.recurringId && /^contrat-/.test(String(d.id))
+      && d.status !== 'annulée' && !d.remiseLe && !(d.emails || []).length && !(d.payments || []).length && daysBetween(d.date, t) <= 60
+      && invoiceBalance(d, data, company).remaining > 0.0005).sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));
+  }
   function todoList(data, company, todayIso, opts) {
     const t = todayIso || today();
     const out = [];
@@ -5173,6 +5183,16 @@
       });
     }
 
+    const seules = facturesSeulesAEnvoyer(data, company, t);
+    if (seules.length) {
+      const nom = d => ((data.clients || []).find(c => c.id === d.clientId) || {}).name || 'le client';
+      out.push({
+        id: 'emises-seules', level: 'warn', label: seules.length > 1 ? `${seules.length} factures émises toutes seules, à envoyer` : '1 facture émise toute seule, à envoyer',
+        detail: seules.length > 1 ? `${seules.slice(0, 3).map(d => `${d.number} (${nom(d)})`).join(', ')}${seules.length > 3 ? '…' : ''} : tes contrats les ont émises, tes clients ne les ont pas encore reçues.`
+          : `${seules[0].number} pour ${nom(seules[0])}, émise le ${fmtDate(seules[0].date)} par son contrat : il ne l'a pas encore reçue.`,
+        count: seules.length, route: `#/doc/${seules[0].id}`, docs: seules
+      });
+    }
     const due = dueRecurrences(data, t);
     if (due.length) out.push({
       id: 'contrats', level: 'warn', label: `${due.length} facture${due.length > 1 ? 's' : ''} de contrat à générer`,
@@ -8359,7 +8379,7 @@
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
-    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
+    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,

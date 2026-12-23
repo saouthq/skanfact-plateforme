@@ -6645,7 +6645,7 @@
           const envois = ((stored && stored.emails) || []).filter(x => !/^relance/.test(x.kind || ''));
           const d = envois[envois.length - 1];
           return ligne('Envois', d ? `Envoyée${d.date ? ' le ' + C.fmtDate(d.date) : ''}${d.to ? ' à ' + h(d.to) : d.canal === 'whatsapp' ? ' par WhatsApp' : ''}${envois.length > 1 ? ` (${envois.length} envois)` : ''}<span id="lp-vue"></span>`
-            : `<span class="muted">Pas encore ${isAv ? 'envoyé' : 'envoyée'}${avecFrise ? ' : « Envoyer » dans la frise, ou ⋯ en haut à droite' : ' : ⋯ en haut à droite'}</span>`);
+            : stored && stored.remiseLe ? `Remise au client, notée le ${C.fmtDate(stored.remiseLe)}` : `<span class="muted">Pas encore ${isAv ? 'envoyé' : 'envoyée'}${avecFrise ? ' : « Envoyer » dans la frise, ou ⋯ en haut à droite' : ' : ⋯ en haut à droite'}</span>`);
         })() : ''}
         <div class="lp-ligne" id="lp-compta" hidden><dt>Comptabilité</dt><dd></dd></div>
         ${charte ? `<div class="lp-ligne" id="lp-affaire"><dt>Affaire</dt><dd>${affaireLue()}</dd></div>` : ''}
@@ -7088,7 +7088,7 @@
       if (!figee) {
         return `<div class="panel ed-geste" id="ed-geste">${net}
           <button class="btn${aboBloque(isNew) ? '' : ' btn-primary'} btn-grand" id="issue">${lfIc('coche', 17, 2.4)}${isInv ? 'Émettre ' + laPiece() : 'Émettre l\'avoir'}</button> ${info('ed.issue')}
-          <p class="ed-phrase" id="ed-phrase-geste">${isInv ? `SkanFact donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'L\'avoir prend son numéro et part à El Fatoora.'}</p>
+          <p class="ed-phrase" id="ed-phrase-geste">${isInv ? `SkanFact donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'SkanFact donne le numéro ; l\'avoir ne se modifie plus.'}</p>
           <div class="ed-deux"><button class="btn" id="save">Garder le brouillon</button></div>
         </div>`;
       }
@@ -7105,6 +7105,14 @@
       if (bf && bf.remaining < -0.0005) {
         return `<div class="panel ed-geste" id="ed-geste">${net}<button class="btn btn-primary btn-grand" id="rembourser-avoir" data-facture="${h(fi.id)}">Rembourser ${C.money(-bf.remaining, cur)} au client…</button>
           <p class="ed-phrase">${h(fi.number)} est payée en trop depuis cet avoir : le client attend son argent.</p>${tous}</div>`;
+      }
+      // (1.390.388, Y26) Émise seule par son contrat, elle n'est partie chez personne : l'étape suivante est de l'envoyer.
+      if (locked && isInv && stored && C.facturesSeulesAEnvoyer(data, company()).some(d => d.id === stored.id)) {
+        return `<div class="panel ed-geste" id="ed-geste">${net}<button class="btn btn-primary btn-grand" id="ed-envoyer-seule">${lfIc('envoi', 17)}L'envoyer au client…</button>
+          <p class="ed-phrase">Son contrat l'a émise toute seule le ${lfJm(doc.date)} : ${h(nomClientPiece(doc) || 'le client')} ne l'a pas encore reçue${doc.dueDate ? `, et son échéance est le ${lfJm(doc.dueDate)}` : ''}.</p>
+          <div class="ed-deux"><button class="btn" id="ed-deja-remise">Je l'ai déjà remise</button></div>
+          <div class="ed-deux"><button class="btn" id="pay">${lfIc('carte', 15)}Enregistrer un paiement</button></div>
+          <p class="ed-phrase ed-tous">Tous les gestes de la facture : ⋯ en haut à droite.</p>${tous}</div>`;
       }
       if (locked && isInv && doc.status !== 'annulée' && bal && bal.remaining > 0.0005) {
         // (1.308.0) Ce qu'un avoir retire n'est pas de l'argent reçu (« 172,848 DT reçus » sur une facture que le café n'avait pas
@@ -9247,7 +9255,7 @@
             pill.textContent = bloque ? 'Brouillon · pas émise' : manque.length === 2 ? 'Brouillon' : 'Brouillon · numéro à l\'émission';
             pill.classList.toggle('retard', !!bloque); pill.classList.toggle('brouillon', !bloque);
           }
-          ph.textContent = horsLigne ? 'Pas de réseau : l\'émission attend la connexion.' : manque.length ? `Il manque ${manque.join(' et ')}.` : bloque ? `Rien ne s'émet tant que ${bloque}.` : isInv ? `SkanFact donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'L\'avoir prend son numéro et part à El Fatoora.';
+          ph.textContent = horsLigne ? 'Pas de réseau : l\'émission attend la connexion.' : manque.length ? `Il manque ${manque.join(' et ')}.` : bloque ? `Rien ne s'émet tant que ${bloque}.` : isInv ? `SkanFact donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'SkanFact donne le numéro ; l\'avoir ne se modifie plus.';
         }
         dessinerAvant();
         dessinerBandeaux();
@@ -10074,6 +10082,8 @@
     const relancerPiece = d => { const it = C.overdueInvoices(data, company()).find(x => x.doc.id === d.id); sendReminder(it || { doc: d, level: 1, daysLate: 0 }, 'email'); };
     // (1.308.0) Le rappel d'une facture échue, l'étape suivante de la pièce (page Relances : la même fonction, le même message).
     if ($('#ed-relancer')) $('#ed-relancer').onclick = () => relancerPiece(stored || doc);
+    if ($('#ed-envoyer-seule')) $('#ed-envoyer-seule').onclick = () => sendByEmail(stored);
+    if ($('#ed-deja-remise')) $('#ed-deja-remise').onclick = () => { stored.remiseLe = C.today(); save(true); render(); toastUndo(`${stored.number} notée remise au client.`, () => { delete stored.remiseLe; save(true); render(); }); };
     // L'historique de la pièce (maquette « Historique ») : qui a fait quoi, du plus récent au plus ancien.
     function ouvrirHistorique() {
       // Un panneau posé à droite, la pièce reste visible à côté (maquette « Historique »).
@@ -15064,7 +15074,7 @@
       : !active && !termine ? { id: 'c-toggle', txt: 'Reprendre le contrat', phrase: 'Contrat suspendu : aucune facture n\'est préparée tant qu\'il n\'est pas repris. Les échéances passées ne seront pas facturées.' }
       : null;
     const calme = termine ? `Contrat terminé le ${h(C.fmtDate(r.endDate))} : il ne prépare plus de facture. Recule sa fin (Modifier) pour le prolonger.`
-      : r.emettreSeul ? `Émise seule : SkanFact émettra la prochaine facture le ${h(C.fmtDate(r.nextDate))}, avec son numéro. Rien à faire.`
+      : r.emettreSeul ? `Émise seule : SkanFact émettra la prochaine facture le ${h(C.fmtDate(r.nextDate))}, avec son numéro. L'accueil te dira de l'envoyer au client.`
       : `Prochaine facture le ${h(C.fmtDate(r.nextDate))} : SkanFact préparera le brouillon ce jour-là. Rien à faire d'ici là.`;
     const second = [
       principal && principal.id === 'c-edit' ? '' : '<button class="btn" id="c-edit">Modifier</button>',
@@ -15090,7 +15100,7 @@
       <div class="buy-editor editor charte">
         <div class="ed-gauche">
       ${frise}
-      ${r.emettreSeul && active ? `<div class="banner info" id="c-seul">Émise seule : SkanFact émet chaque facture à sa date, avec son numéro. ${termine ? 'Le contrat est terminé.' : `La prochaine : le ${C.fmtDate(r.nextDate)}.`}</div>` : ''}
+      ${r.emettreSeul && active ? `<div class="banner info" id="c-seul">Émise seule : SkanFact émet chaque facture à sa date, avec son numéro ; l'accueil te dit alors de l'envoyer au client. ${termine ? 'Le contrat est terminé.' : `La prochaine : le ${C.fmtDate(r.nextDate)}.`}</div>` : ''}
       ${r.refusServeur ? `<div class="banner warn" id="c-refus">La facture du ${C.fmtDate(r.refusServeur.echeance)} n'a pas pu être émise : ${h(r.refusServeur.motif)} Corrige le contrat (Modifier) : SkanFact la retente dans l'heure.</div>` : ''}
           <div class="panel"><h2>${termine ? 'Ce qu\'il facturait' : 'Ce qui sera facturé'} ${info('contrat.lignes')}</h2>
             ${(r.lines || []).length ? `<div class="scroll-x"><table class="list compact" id="c-lignes"><thead><tr><th>Désignation</th><th class="r">Qté</th><th>Unité</th><th class="r">P.U. HT</th><th class="r">TVA</th><th class="r">Total HT</th></tr></thead><tbody>
@@ -15909,6 +15919,8 @@
     'cabinet-attend': { label: 'Répondre', run: vers('#/comptable') },
     // (17 lot P1b) Les lignes de la paie (rangs 1 à 4, 32 et 33) sont posées par le Personnel, dans sa boîte.
     contrats: { label: 'Générer les brouillons', run: () => { const res = generateRecurring(); annoncerBrouillons(res); render(); } },
+    // (1.390.388, Y26) La plus ancienne d'abord : sa page porte « L'envoyer au client » ; envoyée, la suivante prend sa place.
+    'emises-seules': { label: 'L\'envoyer', run: Object.assign(() => { const d = C.facturesSeulesAEnvoyer(data, company())[0]; navigate(d ? '#/doc/' + d.id : '#/factures'); }, { vers: '#/factures' }) },
     retards: { label: 'Voir les relances', run: vers('#/relances') },
     'bons-a-facturer': { label: 'Voir les bons', run: vers('#/autres/livraison') },
     'receptions-a-facturer': { label: 'Voir les réceptions', run: vers('#/commandesf/receptions') },

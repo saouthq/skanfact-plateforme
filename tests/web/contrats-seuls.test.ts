@@ -101,7 +101,7 @@ describe('le contrat émis seul, à l\'écran', () => {
     await caseSeule.check();
     await p.locator('#modal-root #ok').click();
     await expect.poll(async () => net(await p.locator('#c-seul').innerText().catch(() => '')), { timeout: 10_000 })
-      .toBe('Émise seule : SkanFact émet chaque facture à sa date, avec son numéro. La prochaine : le 05/08/2026.');
+      .toBe('Émise seule : SkanFact émet chaque facture à sa date, avec son numéro ; l\'accueil te dit alors de l\'envoyer au client. La prochaine : le 05/08/2026.');
     expect(await p.locator('#c-gen2').count()).toBe(0);
     await expect.poll(() => p.locator('#nav-contrats').isHidden(), { timeout: 10_000 }).toBe(true);
     await expect.poll(async () => (await admin.query(`select contenu->>'emettreSeul' v from socle.dossier_v10 where entreprise = $1 and collection = 'recurring' and cle = 'r1'`, [ent])).rows[0]?.v, { timeout: 10_000 }).toBe('true');
