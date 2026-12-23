@@ -287,6 +287,7 @@
       data = m.data;
       if (ecranCaisse) ecranCaisse.relire();
       if (ecranLecture) ecranLecture.relire();
+      Socle.annoncer('donnees-remplacees'); // les écrans des modules chargés à la demande relisent (la paie : arrivee.js)
       const w = await bridge.saveData(data, true);
       if (w && w.conflict) { toast('Enregistrement impossible : le dossier partagé bouge en permanence. Attends que l\'autre poste ait fini.', true); return; }
       try { window.__data = data; window.__lastMerge = m; } catch (_) {}
@@ -18920,7 +18921,7 @@
       $, $$, apresLeDoigt, argentLu, bindCombo, bindDateFields, bridge, C, closedBlock, combo, company, confirmDialog, dateFieldHtml,
       deepCopy, delaiAchat, enLecture, envoyerAuCabinet, field, fileSize, formValues, fournisseurDuLu, fournisseursEnService, frChiffre, h,
       ICONE_CHEVRON, lbl, lfIc, licenceBlock, lireChiffre, modal, navigate, newPurchase, nomSimple, ouvrirDeLaPile,
-      pct, pileTriee, pl, plainError, poserSeuilAchat, poserTaux, purchaseById, refus, refusLecture, render, save, supplierById, supplierForm,
+      pct, pileTriee, pl, plainError, poserRetenueLue, poserTaux, purchaseById, refus, refusLecture, render, save, supplierById, supplierForm,
       supplierName, symboleDevise, toast, toastUndo,
       donnees: () => data });
     return !!ecranLecture;
@@ -19727,6 +19728,14 @@
     if (vise && C.purchaseTotals(vise, company()).withholding > 0) delete p.seuilRetenue;
     else if (sr > 0) p.seuilRetenue = sr;
     return p;
+  }
+  // (1.390.391) La retenue d'une pièce LUE, une seule règle pour les trois portes (une photo, un fichier El Fatoora, la série) :
+  // le taux de la facture visée pour un avoir rattaché, sinon celui de la fiche du fournisseur à la date de la pièce ; puis le
+  // seuil. Seule la série l'avait : la même facture, lue depuis une photo, s'enregistrait sans retenue.
+  function poserRetenueLue(p) {
+    const vise = p.kind === 'avoir' && p.achatLie ? purchaseById(p.achatLie) : null, sup = supplierById(p.supplierId);
+    p.withholdingRate = vise ? Number(vise.withholdingRate) || 0 : sup ? C.tauxRetenueFournisseur(sup, p.date) : 0;
+    return poserSeuilAchat(p);
   }
   function newPurchase(kind, supplierId) {
     const date = C.today();
@@ -21455,6 +21464,9 @@
     // (sans nom), qui recopie déjà le nouvel identifiant dans `p`. L'événement utile arrivait donc toujours
     // « inchangé », et ni le délai de paiement ni la retenue du fournisseur n'étaient repris.
     let appliedSupplier = p.supplierId;
+    // (1.390.391) Un taux de retenue choisi à la main reste, quoi que la lecture trouve ensuite ; un achat enregistré garde le sien.
+    let rsChoisie = false;
+    const retenueLue = q => (!isNew ? q : rsChoisie ? poserSeuilAchat(q) : poserRetenueLue(q));
     // L'échéance que l'application a posée — la date plus le délai du fournisseur (10.14.1, le jumeau
     // de l'éditeur de document) : elle suit la date et le fournisseur tant qu'on n'y a pas touché.
     let dueAuto = echeanceAuto(p.date, p.dueDate, delaiAchat(p.supplierId));
@@ -21480,9 +21492,11 @@
     if (isNew && C.PURCHASE_LIES.includes(p.kind) && p.dueDate) { p.dueDate = ''; dueAuto = ''; poserDateField(head, 'dueDate', ''); }
     montrerEcheance();
     head.oninput = head.onchange = (e) => {
+      const rsAvant = Number(p.withholdingRate) || 0;
       Object.assign(p, formValues(head));
       p.fees = Number(p.fees) || 0;
       p.withholdingRate = Number(p.withholdingRate) || 0;
+      if (p.withholdingRate !== rsAvant) rsChoisie = true;
       touch();
       noteEcheance();
       majValide();
@@ -21584,7 +21598,7 @@
             poserDateField(head, 'dueDate', p.dueDate);
           }
           // Le taux PROPOSÉ (10.15.0, H7) : 0 quand une attestation couvre la date de la pièce.
-          if (Number(sup.withholdingRate) || C.exonerationRS(sup, p.date)) { p.withholdingRate = C.tauxRetenueFournisseur(sup, p.date); $('select[name=withholdingRate]', head).value = String(p.withholdingRate); }
+          if (Number(sup.withholdingRate) || C.exonerationRS(sup, p.date)) { p.withholdingRate = C.tauxRetenueFournisseur(sup, p.date); rsChoisie = false; $('select[name=withholdingRate]', head).value = String(p.withholdingRate); }
           // (1.311.0) Un fournisseur à l'étranger : la pièce prend la devise de ses factures (sa fiche la dit), son taux reste
           // à saisir. Une pièce déjà réglée, ou déjà dans une autre devise que la nôtre, ne change pas.
           const devSel = $('select[name=currency]', head);
@@ -22011,6 +22025,7 @@
       // Un avoir qui corrige une facture des achats prend sa règle de TVA, comme l'avoir créé depuis elle.
       const vise = p.kind === 'avoir' && p.achatLie ? purchaseById(p.achatLie) : null;
       if (vise) p.tvaRecuperable = C.tvaRecuperable(vise, company());
+      retenueLue(p);
       p.lines = values.lines;
       // (plateforme, lot débutant) « Clavier USB » lu sur la facture restait en « Charge » : le stock ne bougeait pas.
       const nomArticle = x => String(x || '').trim().toLowerCase();
@@ -22327,9 +22342,10 @@
       }
     }
     // (1.390.390, L21) « Ce que SkanFact a compris » et « Ce que dit le fichier El Fatoora » vivent dans lecture.js, chargé avant
-    // elles ; cette page leur prête ses gestes.
+    // elles ; cette page leur prête ses gestes. (1.390.391) `pieceLue` : l'achat que la lecture donnera, retenue comprise ; ce
+    // qu'elles annoncent de la retenue est ce que la pièce remplie portera.
     const pageLue = () => ecranLecture.pageLue({ apercuFichier, appliquerLecture, avecCabinet, brancherEnGrand, creerOuChoisir, fermerLecture, gesteEnGrand, lirePhoto,
-      motsLu, pageLecture, peindrePdfs, sortirDuChoix, supplierItems, tenirLecture, untouch });
+      motsLu, pageLecture, peindrePdfs, pieceLue: ({ head: tete, lines }) => retenueLue({ ...p, ...tete, lines }), retenueChoisie: () => rsChoisie, sortirDuChoix, supplierItems, tenirLecture, untouch });
     // (plateforme, lot messagerie) Arrivé depuis « Ranger dans mes achats » : la photo du message se lit tout de suite ;
     // sans lecture sur ce serveur, l'achat se saisit à la main, et le message dira quand même où il est rangé.
     if (isNew && rangementDuMessage && !rangementDuMessage.lu) {

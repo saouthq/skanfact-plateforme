@@ -15,7 +15,7 @@ const tranche = (src: string, debut: string, fin: string) => {
 
 describe('1.390.110 — les bloquants des issues #20 à #28', () => {
   it('une sortie notée après le bulletin du mois le refait, ou dit qu\'il ne bougera plus (SOCIAL-1, entreprise)', () => {
-    const app = lireEcran('v10/app.js');
+    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     const f = tranche(app, 'function sortieFenetre(e, done, opts) {', 'function renouvelerCdd(');
     expect(f).toContain("const b = bulletinDuDepart(e, d), fige = b && (b.paidDate || b.valideLe || C.isClosedDate(data, C.payslipDate(b)));");
     expect(f).toContain("l'indemnité ne s'y ajoute plus");

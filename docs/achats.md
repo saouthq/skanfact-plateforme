@@ -476,6 +476,11 @@ même code à l'écran et au serveur. Ce qui est lu ne se corrige jamais en sile
   propose 0 %.
 - **Une ligne dont le TTC fait foi** (`ttcTicket`, `ttcLu`) garde le total payé quand on change son taux.
 - **Un avoir** en photo se lit avoir, en montants positifs, rattaché à la facture qu'il nomme, et se confirme.
+- **La retenue à la source** (1.390.391) suit une seule règle (`poserRetenueLue`, app-1.js) par les trois portes, la photo, le
+  fichier El Fatoora et la série : le taux de la fiche du fournisseur à la date de la pièce (0 le jour d'une attestation), celui de
+  la facture visée pour un avoir rattaché, puis le seuil. Un taux choisi à la main reste. La page annonce la retenue de l'achat
+  qu'elle remplira ; en devise, le seuil (en dinars) attend le taux de change, et elle le dit. Avant, la photo seule et le fichier
+  perdaient la retenue que la série gardait : un achat déjà enregistré ainsi ne change pas tout seul.
 
 **Le doute reste jusqu'à l'enregistrement.** Une seule liste de cases à revoir (`resteDeLecture`,
 `modules/socle/ecrans/entreprise/lecture.js`) sert le titre, le bouton, le bandeau, « Avant d'enregistrer », « Vérifier case par
@@ -503,7 +508,7 @@ la 1.390.387** et déjà dans la pile se recalcule comme une neuve ; un achat d�
 
 **Ce qui le prouve** : `tests/achats/lecture-calcul-1390-387.test.ts` (le calcul, six mille pièces au hasard, les deux moteurs
 comparés), `tests/web/lecture-verifiee-1390-387.test.ts` (à la souris et au téléphone), `tests/moteur/import-achats-ia-1390-295` ;
-preuves V26A à V26K, et V26ZA à V26ZR (la relecture du 23/12/2026, 1.390.390).
+preuves V26A à V26K, V26ZA à V26ZR (la relecture du 23/12/2026, 1.390.390), et V34A à V34G (la retenue, 1.390.391).
 
 ## La revue des écarts de la maquette (1.161.0, 27/10/2026)
 

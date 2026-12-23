@@ -22,7 +22,7 @@ describe('1.390.97 — le motif de la sortie au Cabinet', () => {
   });
 
   it('les motifs sont ceux de l\'entreprise, au mot près', () => {
-    const app = lireEcran('v10/app.js');
+    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     const ent = app.slice(app.indexOf('const MOTIFS_SORTIE = ['), app.indexOf('const motifSortie ='));
     for (const [k, l] of KC.MOTIFS_SORTIE) expect(ent).toContain(`['${k}', '${l.replace(/'/g, "\\'")}']`);
   });

@@ -322,6 +322,8 @@ describe('léger sur une connexion lente', () => {
       expect(avantDessin.filter((c) => /\/v10\/caisse\.js$/.test(c))).toEqual([]);
       // (1.390.387, L21) L'écran de la lecture d'une pièce et son calcul non plus : ils attendent la première lecture.
       expect(avantDessin.filter((c) => /\/v10\/lecture(-piece)?\.js$/.test(c))).toEqual([]);
+      // (1.390.391, L22) L'écran de la paie, le plus gros morceau de la page, non plus : il attend la première page du Personnel.
+      expect(avantDessin.filter((c) => /\/v10\/paie\.js$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);
       expect(s1complet).toBeLessThanOrEqual(1_300);
       expect(s1.ms).toBeLessThan(15_000);

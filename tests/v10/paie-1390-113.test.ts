@@ -6,7 +6,7 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 describe('1.390.113 — quatre constats', () => {
   it('une absence refait le bulletin établi et encore ouvert de son mois ; un mois payé se dit « à régulariser » (SOCIAL-6)', () => {
-    const app = lireEcran('v10/app.js');
+    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     expect(app).toContain('const refaitsLv = refaireBulletinsAbsence([l.employeeId, avantLv && avantLv.employeeId], [avantLv, l]);');
     expect(app).toContain('const refaitsDel = refaireBulletinsAbsence([l.employeeId], [l]);');
     expect(app).toContain("&& !p.paidDate && !p.valideLe && !C.isClosedDate(data, C.payslipDate(p))).forEach(p => {");
@@ -19,7 +19,7 @@ describe('1.390.113 — quatre constats', () => {
   });
 
   it('un mandat arrêté : les questions se relisent sans « Répondre », et rien ne promet un lecteur (#26 N2)', () => {
-    const app = lireEcran('v10/app.js');
+    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     expect(app).toContain('const arrete = !!messagerieVue && (!messagerieVue.cabinet || !!messagerieVue.cabinetQuitte);');
     expect(app).toContain("<td class=\"actions r nw\">${arrete ? '' : `<button");
     expect(app).toContain('Aucun cabinet ne suit plus ton dossier : ces questions restent ici pour mémoire');

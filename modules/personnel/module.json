@@ -54,6 +54,8 @@
   ],
   "evenements": {
     "annonce": [],
-    "ecoute": []
+    "ecoute": [
+      "donnees-remplacees"
+    ]
   }
 }

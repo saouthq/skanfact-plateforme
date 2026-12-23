@@ -22530,7 +22530,7 @@ WP255='la sortie d'\''un salarié, son motif et son ancienneté ; la saisie dès
 prouver "paie 1.255 a : la sortie s'enregistre sans motif" modules/personnel/ecrans/entreprise/paie.js \
   "if (!v.motif) return refus('Le motif manque" "if (false) return refus('Le motif manque" \
   "$WP255"
-prouver "paie 1.255 b : le bouton « Modifier sa sortie » sans dessin" modules/personnel/ecrans/entreprise/paie.js \
+prouver "paie 1.255 b : le bouton « Modifier sa sortie » sans dessin" modules/personnel/ecrans/entreprise/arrivee.js \
   "Object.assign(LF_IC, { modifier:" "Object.assign(LF_IC, { modifier_retire:" \
   "$WP255"
 prouver "paie 1.255 c : « Régulariser le bulletin de octobre »" modules/personnel/ecrans/entreprise/paie.js \
@@ -23792,14 +23792,14 @@ prouver 'P1b c : un geste de la palette montré même quand il ne doit pas l'"'"
 prouver 'P1b d : la fiche du Personnel qui tait un emplacement où il pose' modules/personnel/module.json \
   '"creer",' '' \
   "$RG1"
-prouver 'P1b e : une entrée posée au nom d'"'"'un module sans fiche' modules/personnel/ecrans/entreprise/paie.js \
+prouver 'P1b e : une entrée posée au nom d'"'"'un module sans fiche' modules/personnel/ecrans/entreprise/arrivee.js \
   "Socle.poser('creer', 'personnel', { rang: 9" "Socle.poser('creer', 'paie', { rang: 9" \
   "$RG1"
-prouver 'P1b f : la boîte du Personnel ouverte (son code redevient visible du socle)' modules/personnel/ecrans/entreprise/paie.js \
+prouver 'P1b f : la boîte du Personnel ouverte (son code redevient visible du socle)' modules/personnel/ecrans/entreprise/arrivee.js \
   '  (function () {|||  })(); // la boîte du Personnel se ferme ici' '  {|||  } // la boîte du Personnel se ferme ici' \
   "$PB1"
-prouver 'P1b g : la page de la Paie posée avant que ses onglets soient définis' modules/personnel/ecrans/entreprise/paie.js \
-  "  Socle.poser('pages', 'personnel', { rang: 38, route: 'paie', libelle: 'Paie', ouvrir: avecMaquette('Paie', pagePaie), onglets: { rang: 1, liste: PAIE_TABS, ouvrir: v => { paieState.tab = v; } } });|||  const PAIE_TABS = " "|||  Socle.poser('pages', 'personnel', { rang: 38, route: 'paie', libelle: 'Paie', ouvrir: avecMaquette('Paie', pagePaie), onglets: { rang: 1, liste: PAIE_TABS, ouvrir: v => { paieState.tab = v; } } }); const PAIE_TABS = " \
+prouver 'P1b g : la page de la Paie posée avant que ses onglets soient définis' modules/personnel/ecrans/entreprise/arrivee.js \
+  "  Socle.poser('pages', 'personnel', { rang: 38, route: 'paie', libelle: 'Paie', ouvrir: pagePersonnel('Paie', E => E.pagePaie()), onglets: { rang: 1, liste: PAIE_TABS, ouvrir: v => { paieState.tab = v; } } });|||  const PAIE_TABS = " "|||  Socle.poser('pages', 'personnel', { rang: 38, route: 'paie', libelle: 'Paie', ouvrir: pagePersonnel('Paie', E => E.pagePaie()), onglets: { rang: 1, liste: PAIE_TABS, ouvrir: v => { paieState.tab = v; } } }); const PAIE_TABS = " \
   "$PB1"
 prouver 'P1b h : l'"'"'outil qui ne voit pas une constante qui nomme la fenêtre' outils/rangement/frontieres.ts \
   '.init ?? undefined)) alias.add(v);' '.init ?? undefined)) void v;' \
@@ -27033,11 +27033,11 @@ PM1334='la première ouverture n'\''emporte pas la maquette ; la Paie et la fich
 prouver 'paie 1.334.1 a : la maquette de la paie repart avec la première ouverture' web/public/v10/index.html \
   '  <link rel="stylesheet" href="../plateforme/paie.css">'$'\n''' '  <link rel="stylesheet" href="../plateforme/paie.css">'$'\n''  <link rel="stylesheet" href="../plateforme/paie-maquette.css">'$'\n''' \
   "$PM1334"
-prouver 'paie 1.334.1 b : la Paie se dessine sans attendre sa maquette' modules/personnel/ecrans/entreprise/paie.js \
-  'ouvrir: avecMaquette('\''Paie'\'', pagePaie)' 'ouvrir: pagePaie' \
+prouver 'paie 1.334.1 b : la Paie se dessine sans attendre sa maquette' modules/personnel/ecrans/entreprise/arrivee.js \
+  'attendreAvant(() => !!ecranPaie && feuillePrete(MAQUETTE_PAIE)|||return !!(ecranPaie && feuille);' 'attendreAvant(() => !!ecranPaie|||return !!ecranPaie;' \
   "$PM1334"
-prouver 'paie 1.334.1 c : la fiche d'\''un salarié s'\''ouvre sans la maquette de ses fenêtres' modules/personnel/ecrans/entreprise/paie.js \
-  'ouvrir: avecMaquette('\''Un salarié'\'', ficheDuSalarie)' 'ouvrir: ficheDuSalarie' \
+prouver 'paie 1.334.1 c : la fiche d'\''un salarié s'\''ouvre sans la maquette de ses fenêtres' modules/personnel/ecrans/entreprise/arrivee.js \
+  'ouvrir: pagePersonnel('\''Un salarié'\'', (E, parts) => E.ficheDuSalarie(parts))' 'ouvrir: parts => ecranPaie && ecranPaie.ficheDuSalarie(parts)' \
   "$PM1334"
 prouver 'paie 1.334.1 d : la maquette se pose en fin de page, hors de sa place dans la cascade' modules/socle/ecrans/entreprise/app-1.js \
   'if (voisine) voisine.after(l); else document.head.appendChild(l);' 'document.head.appendChild(l);' \
@@ -27898,7 +27898,7 @@ prouver 'paie du Cabinet 1.355.8 b : « Les déclarer » reste à faire sous une
 prouver 'paie du Cabinet 1.355.8 c : l'\''étape ne dit pas quand la déclaration a été déposée' 'modules/personnel/ecrans/cabinet/paie.js' \
   'const retenue = dep ? `déposée le' 'const retenue = false ? `déposée le' \
   "$PS13556W"
-prouver 'paie 1.355.9 a : la TVA d'\''un mois sans bulletin parle quand même de la part paie' 'modules/personnel/ecrans/entreprise/paie.js' \
+prouver 'paie 1.355.9 a : la TVA d'\''un mois sans bulletin parle quand même de la part paie' 'modules/personnel/ecrans/entreprise/arrivee.js' \
   'if (!C.payslipsOf(data, y, m).length) return null;' 'if (false) return null;' \
   "$PS13556X"
 prouver 'paie 1.355.9 b : la TVA ne dit pas que la part paie est payée, ni quand' 'modules/socle/ecrans/entreprise/app-2.js' \
@@ -27907,7 +27907,7 @@ prouver 'paie 1.355.9 b : la TVA ne dit pas que la part paie est payée, ni quan
 prouver 'paie 1.355.9 c : « Voir la part paie » ouvre la Paie sur « Aujourd'\''hui »' 'modules/socle/ecrans/entreprise/app-2.js' \
   'onclick = () => pointMensuel.ouvrirMois(ymTva);' 'onclick = () => navigate('\''#/paie'\'');' \
   "$PS13556X"
-prouver 'paie 1.355.9 d : « Voir la part paie » ouvre un autre mois que celui de la TVA' 'modules/personnel/ecrans/entreprise/paie.js' \
+prouver 'paie 1.355.9 d : « Voir la part paie » ouvre un autre mois que celui de la TVA' 'modules/personnel/ecrans/entreprise/arrivee.js' \
   'paieState.month = String(Number(ym.slice(5, 7)));' 'paieState.month = '\''1'\'';' \
   "$PS13556X"
 PS13560M='la nature proposée à une fiche neuve (1.356.0) : le métier d'\''abord, puis le comptoir ; une prestation sinon'
@@ -37425,7 +37425,7 @@ prouver $'V14W la déclaration annuelle sans Voir l état' modules/personnel/ecr
 prouver $'V14X Voir l état laisse le panneau hors de l écran' modules/personnel/ecrans/entreprise/paie.js \
   $"if (pan) pan.scrollIntoView({ block: 'start' });" $'if (pan) void 0;' \
   $'T42/T50 (1.390.349)'
-prouver $'V14Y Préparer du calendrier ouvre l année en cours' modules/personnel/ecrans/entreprise/paie.js \
+prouver $'V14Y Préparer du calendrier ouvre l année en cours' modules/personnel/ecrans/entreprise/arrivee.js \
   $'paieState.year = String(Number(echeance.slice(0, 4)) - 1);' $'paieState.year = String(Number(echeance.slice(0, 4)));' \
   $'T42/T50 (1.390.349)'
 prouver $'V14Z Les remettre ouvre les achats du mois' modules/socle/ecrans/entreprise/app-1.js \
@@ -38527,8 +38527,8 @@ prouver $'V28ZO — un avoir fournisseur prend le seuil du jour au lieu de suivr
   $'    if' \
   $'un avoir fournisseur suit la retenue de sa facture, créé depuis elle ou rattaché après coup'
 prouver $'V28ZP — un avoir rangé depuis la série perd la retenue de sa facture' modules/socle/ecrans/entreprise/lecture.js \
-  $'      if (f) poserSeuilAchat(Object.assign(p, {' \
-  $'      if (f) (Object.assign(p, {' \
+  $'    poserRetenueLue(p);\n    p.lines.forEach' \
+  $'    p.lines.forEach' \
   $'un avoir rangé depuis la série suit la retenue de sa facture, même sous le seuil'
 prouver $'V28ZQ — un avoir rattaché après coup garde le seuil du jour' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (isNew || (Number(p.seuilRetenue) > 0 && e && e.target && e.target.name === \'achatLie\')) poserSeuilAchat(p);\n' \
@@ -38646,6 +38646,36 @@ prouver $'V21Q — le numéro tapé sur une facture lue se perd quand on touche 
   $'numero = tete.number = num.value.trim(); };' \
   $'numero = num.value.trim(); };' \
   $'le numéro tapé sur une photo lue, puis « Remplir la pièce » : un seul toucher'
+
+# 1.390.391 — la retenue d'une pièce lue : une seule règle pour la photo, le fichier El Fatoora et la série, dite par la page.
+prouver $'V34A — une photo seule ou un fichier El Fatoora perd la retenue du fournisseur' modules/socle/ecrans/entreprise/app-1.js \
+  $'      retenueLue(p);\n      p.lines = values.lines;' \
+  $'      p.lines = values.lines;' \
+  $'la même facture porte la même retenue par une photo'
+prouver $'V34B — la page de la lecture n\'annonce pas la retenue que la pièce portera' modules/socle/ecrans/entreprise/app-1.js \
+  $'=> retenueLue({ ...p, ...tete, lines })' \
+  $'=> ({ ...p, ...tete, lines })' \
+  $'la même facture porte la même retenue par une photo'
+prouver $'V34C — la page annonce une retenue sous le seuil' modules/socle/ecrans/entreprise/lecture.js \
+  $'          : t.sousLeSeuil ? ' \
+  $'          : false ? ' \
+  $'la même facture porte la même retenue par une photo'
+prouver $'V34D — un avoir lu prend le taux de la fiche au lieu de celui de sa facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'    p.withholdingRate = vise ? Number(vise.withholdingRate) || 0 : sup ?' \
+  $'    p.withholdingRate = sup ?' \
+  $'la même facture porte la même retenue par une photo'
+prouver $'V34E — le taux est celui du jour de la lecture, pas de la date de la pièce' modules/socle/ecrans/entreprise/app-1.js \
+  $' || 0 : sup ? C.tauxRetenueFournisseur(sup, p.date) : 0;' \
+  $' || 0 : sup ? C.tauxRetenueFournisseur(sup, C.today()) : 0;' \
+  $'la même facture porte la même retenue par une photo'
+prouver $'V34F — la lecture écrase un taux choisi à la main' modules/socle/ecrans/entreprise/app-1.js \
+  $'(!isNew ? q : rsChoisie ? poserSeuilAchat(q) : poserRetenueLue(q))' \
+  $'(!isNew ? q : poserRetenueLue(q))' \
+  $'un taux de retenue choisi à la main reste après la lecture'
+prouver $'V34G — une facture en euros sans taux de change se compare au seuil en dinars' modules/socle/ecrans/entreprise/lecture.js \
+  $'        : seuil > 0 && C.missingRate(q, company()) ? ' \
+  $'        : false ? ' \
+  $'un taux de retenue choisi à la main reste après la lecture'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

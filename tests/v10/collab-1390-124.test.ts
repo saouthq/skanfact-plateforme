@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { lireEcran } from '../../commun/assemblage.ts';
 
-const app = lireEcran('v10/app.js');
+const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
 const pont = lireEcran('plateforme/pont.js');
 
 describe('1.390.124 — les réglages d\'un rôle qui ne règle pas l\'entreprise', () => {
