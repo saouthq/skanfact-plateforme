@@ -38782,6 +38782,10 @@ prouver $'V34U — un écran à la demande se charge par une autre porte' web/pu
   $'    || w.SkanEcrans.charger(' \
   $'    || (() => document.createElement(\'script\'))() && w.SkanEcrans.charger(' \
   $'tous les écrans à la demande passent par la même porte'
+prouver $'V34V — la page se recharge sur un enregistrement encore en route' modules/socle/ecrans/entreprise/app-1.js \
+  $'    for (let i = 0; i < 40 && occupe(); i++) await new Promise(r => setTimeout(r, 250));\n    return !occupe();' \
+  $'    return true;' \
+  $'avec une saisie en cours, elle le dit avec le bouton'
 
 # 1.390.391 — la relecture des ventes : le devis tel qu'envoyé, le total à régler, le prix d'un contrat, le taux d'une ligne, le refus en anglais, la ville.
 prouver $'V32A — un devis en brouillon, retouché après le départ du lien, se lit chez le client' base/migrations/0292_devis_tel_qu_envoye.sql \

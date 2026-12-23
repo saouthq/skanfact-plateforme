@@ -147,23 +147,49 @@ describe('une page d\'une version, un serveur de la suivante', () => {
     expect(await designation(a.p).inputValue()).toBe('Livraison du mardi');
     expect(a.suivi).toEqual({ erreurs: [], chargements: 0 });
     await partage.close();
-    // Une facture commencée se garde en partant (1.390.389) : la page se recharge, et la facture se reprend.
+    // Une facture commencée se garde seule (1.390.389) : son enregistrement est encore en route quand on clique ; la page attend
+    // qu'il soit parti, se recharge, et la facture se reprend.
     const mien = await contexte(jeton, { garde: true });
     const b = await ouvrir(mien, ent, '#/doc/new/facture');
     if (!(await b.p.locator('[data-k=label]').count())) await b.p.locator('#ed-ajout').press('Enter');
+    let envois = 0, partir = () => { /* rien n'attend encore */ };
+    const route = new Promise<void>((ok) => { partir = ok; });
+    await b.p.route('**/dossier-v10', async (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      envois++;
+      await route;
+      return r.continue().catch(() => { /* la page est partie sans l'attendre */ });
+    });
     await designation(b.p).fill('Livraison du jeudi');
+    await expect.poll(() => envois, { timeout: 15_000 }).toBeGreaterThan(0);
     publier();
     await palette(b.p, 'Nouveau salarié');
     await expect.poll(() => message(b.p), { timeout: 20_000 }).toBe('SkanFact a été mis à jour : recharge pour ouvrir la paie.');
     expect(b.suivi.chargements).toBe(0);
     await b.p.locator('#maj-ecran [data-recharger]').click();
+    await b.p.waitForTimeout(1200);
+    expect(b.suivi.chargements).toBe(0);
+    partir();
     await expect.poll(() => b.suivi.chargements, { timeout: 20_000 }).toBe(1);
-    // Parti au serveur AVANT le rechargement : la page neuve propose le brouillon.
     await b.p.locator('#ed-reprendre').waitFor({ timeout: 20_000 });
     const pieces = (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: { lines?: { label: string }[] } }[];
     expect(pieces.filter((o) => o.collection === 'documents').map((o) => o.contenu.lines?.[0]?.label)).toEqual(['Livraison du jeudi']);
     expect((await dansLaPage(b.p)).version).toBe(version);
     expect(b.suivi.erreurs).toEqual([]);
+    // Un devis commencé n'est gardé que sur l'appareil : le navigateur ne retiendrait pas la page, elle attend quand même le clic.
+    const v = await ouvrir(mien, ent, '#/doc/new/devis');
+    if (!(await v.p.locator('[data-k=label]').count())) await v.p.locator('#ed-ajout').press('Enter');
+    await designation(v.p).fill('Livraison du vendredi');
+    await v.p.locator('#ed-garde:not([hidden])').waitFor({ timeout: 15_000 });
+    publier();
+    await palette(v.p, 'Nouveau salarié');
+    await expect.poll(() => message(v.p), { timeout: 20_000 }).toBe('SkanFact a été mis à jour : recharge pour ouvrir la paie.');
+    expect(v.suivi.chargements).toBe(0);
+    await v.p.locator('#maj-ecran [data-recharger]').click();
+    await expect.poll(() => v.suivi.chargements, { timeout: 20_000 }).toBe(1);
+    await v.p.locator('#ed-reprendre-ok').click({ timeout: 20_000 });
+    await expect.poll(() => designation(v.p).inputValue().catch(() => '')).toBe('Livraison du vendredi');
+    expect(v.suivi.erreurs).toEqual([]);
     await mien.close();
   }, 180_000);
 
