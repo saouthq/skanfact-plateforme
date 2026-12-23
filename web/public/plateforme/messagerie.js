@@ -2436,7 +2436,9 @@
       liste.innerHTML = carteCalme + (vus.length ? vus.map((x) => {
         // La ligne parle du mois du client (« sept. prête », « 1 mois en retard ») et de qui suit le dossier.
         const L = o.ligne ? o.ligne(x.entreprise) : null;
-        const puces = [L && L.mois ? `<span class="msg-mois ${esc(L.mois.ton || '')}">${esc(L.mois.texte)}</span>` : '',
+        // (1.390.385) L'état passe sous le nom : à côté, il ne laissait que « M… » de « Maison Salma ».
+        const puces = [x.nonLus || x.etat !== 'attend_client' || (x.promesse && !x.promesse.echue) ? '' : `<span class="msg-etat-pastille ${etatDit(x.etat)[1]}">${esc(etatDit(x.etat)[0])}</span>`,
+          L && L.mois ? `<span class="msg-mois ${esc(L.mois.ton || '')}">${esc(L.mois.texte)}</span>` : '',
           ...(L && L.puces ? L.puces.map((/** @type {any} */ p) => `<span class="msg-puce ${esc(p.ton || '')}">${esc(p.texte)}</span>`) : []),
           x.retards ? `<span class="msg-puce rouge" title="${esc(pl(x.retards, 'pièce demandée passée sa date', 'pièces demandées passées leur date'))}">${esc(pl(x.retards, 'pièce en retard', 'pièces en retard'))}</span>` : '',
           // (1.178.0) La promesse du client et mon rappel.
@@ -2452,8 +2454,7 @@
           <span class="msg-avatar petit${L && L.couleur ? ' carre' : ''}"${L && L.couleur ? ` style="background:linear-gradient(145deg, ${esc(L.couleur[0])}, ${esc(L.couleur[1])})"` : ''} aria-hidden="true">${esc(initiales(x.nom))}</span>
           <span class="msg-dossier-txt"><span class="msg-dossier-l1"><b>${esc(x.nom)}</b>${x.dernier ? `<span class="msg-quand">${esc(quandCourt(x.dernier.quand))}</span>` : ''}</span>
             <span class="msg-extrait">${esc(extrait(x))}</span>${puces ? `<span class="msg-dossier-l3">${puces}</span>` : ''}</span>
-          <span class="msg-dossier-pastilles">${x.nonLus ? `<span class="msg-non-lus" title="${esc(pl(x.nonLus, 'nouveau message', 'nouveaux messages'))}">${x.nonLus}<span class="msg-cache"> ${x.nonLus > 1 ? 'nouveaux messages' : 'nouveau message'}</span></span>` : ''}
-          ${x.nonLus || x.etat !== 'attend_client' || (x.promesse && !x.promesse.echue) ? '' : `<span class="msg-etat-pastille ${etatDit(x.etat)[1]}">${esc(etatDit(x.etat)[0])}</span>`}</span></button>${gestes ? `${gestes}</div>` : ''}`;
+          <span class="msg-dossier-pastilles">${x.nonLus ? `<span class="msg-non-lus" title="${esc(pl(x.nonLus, 'nouveau message', 'nouveaux messages'))}">${x.nonLus}<span class="msg-cache"> ${x.nonLus > 1 ? 'nouveaux messages' : 'nouveau message'}</span></span>` : ''}</span></button>${gestes ? `${gestes}</div>` : ''}`;
       }).join('')
         : cherche ? `<div class="msg-vide"><b>Aucun client ne s'appelle « ${esc(cherche)} ».</b><span>La recherche lit le nom de chaque client en ligne, quel que soit le filtre.</span></div>`
         : filtre === 'a_traiter' ? ''
