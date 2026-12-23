@@ -9285,21 +9285,31 @@
       ? `<div class="ctrl-geste mt" id="dc-accuse"><span class="small"><b>Déposée</b> · l'accusé est dans le classeur (rangé le ${esc(fmtJour(jourTunisCl(a.deposeLe)))}).</span><button type="button" class="btn btn-sm" id="dc-accuse-voir">Ouvrir l'accusé</button></div>`
       : `<div class="ctrl-geste mt" id="dc-accuse"><span class="small muted">Déposée sur le portail ? Joins son accusé : il prouve le dépôt, et il se range dans le classeur, au mois.</span>${e.lectureSeule ? '' : '<button type="button" class="btn btn-sm" id="dc-accuse-joindre">Joindre l\'accusé…</button>'}</div>`;
   }
-  // (1.390.284, essai A du 31/08/2028, n° 5) La TVA déductible d'un mois qui vient d'achats sans justificatif (le résumé du
-  // serveur) : la déclaration la comptait dans un crédit de 618,833 DT sans le dire. Lue une fois par mois de dossier ;
-  // arrivée, la page se redessine si elle est toujours celle de cette déclaration.
-  const tvaSansJustif = new Map();
-  function tvaSansJustifDe(dossier, periode) {
-    const cle = `${dossier.id}|${periode}`;
-    if (tvaSansJustif.has(cle)) return tvaSansJustif.get(cle);
-    tvaSansJustif.set(cle, null);
-    const [y, m] = periode.split('-').map(Number), fin = `${periode}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
-    api.ceMois(dossier.id, `${periode}-01`, fin).then(r => {
-      tvaSansJustif.set(cle, r ? { n: Number(r.sansJustificatif) || 0, tva: Number(r.tvaSansJustificatif) || 0 } : { n: 0, tva: 0 });
-      const v = $('#view');
-      if (r && Number(r.tvaSansJustificatif) > 0.0005 && v && livresState.decl && livresState.decl.periode === periode && livresState.dossierId === dossier.id && !$('#dc-sans-justif') && !$('#modal-root .modal')) drawLivres(v, dossier);
-    }, () => tvaSansJustif.set(cle, { n: 0, tva: 0 }));
-    return null;
+  // (1.390.284, essai A du 31/08/2028, n° 5) La TVA déductible d'un mois qui vient d'achats sans justificatif : la déclaration
+  // la comptait dans un crédit de 618,833 DT sans le dire. (1.390.396, N53) Lue dans le livre ouvert, achat par achat : « 4
+  // achats » sans leurs noms, il fallait les recompter pour les trouver, et le quatrième ne se trouvait pas.
+  function achatsSansJustif(livre, periode) {
+    const lit = litRoleCl(livre, 'tvaDeductible'), somme = (e, garde, sens) => KC.round3((e.lignes || []).filter(l => garde(String(l.compte))).reduce((t, l) => t + sens * ((Number(l.debit) || 0) - (Number(l.credit) || 0)), 0));
+    return ((livre && livre.ecritures) || []).filter(e => String(e.date).startsWith(periode) && e.justifClient === false && !e.pieceJointe && e.statut !== 'contrepassee' && !e.contrepasseDe)
+      .map(e => ({ e, tva: somme(e, lit, 1), ttc: somme(e, c => /^40/.test(c), -1), tiers: ((e.lignes || []).find(l => l.tiers) || {}).tiers || e.libelle || '' }))
+      .filter(x => Math.abs(x.tva) >= 0.0005).sort((a, b) => b.tva - a.tva);
+  }
+  const nomAchat = x => [x.e.piece, x.tiers].filter(Boolean).join(' · ');
+  function avisSansJustif(dossier, periode) {
+    const L = achatsSansJustif(livresState.livre, periode), tva = KC.round3(L.reduce((t, x) => t + x.tva, 0));
+    if (tva <= 0.0005) return '';
+    return `<div class="warn-box mb" id="dc-sans-justif"><b>${esc(montant(tva))} DT de TVA déductible viennent de ${esc(pl(L.length, 'achat'))} sans justificatif.</b> La saisie les dit non récupérables tant que la pièce manque : demande-la avant de déposer, ou retire cette TVA du mois. <em>À VÉRIFIER.</em>
+      <ul class="small" id="dc-sj-l">${L.slice(0, 12).map(x => `<li><button type="button" class="btn-lien" data-sj="${esc(x.e.id)}">${esc(nomAchat(x))}</button> · ${esc(fmtJour(x.e.date))} · ${esc(money(x.ttc))}, dont ${esc(montant(x.tva))} de TVA</li>`).join('')}${L.length > 12 ? `<li>et ${esc(pl(L.length - 12, 'autre'))}, dans le classeur</li>` : ''}</ul>
+      ${dossier.manual ? '' : `<button type="button" class="btn btn-sm" id="dc-sj-demander">${L.length > 1 ? 'Les demander' : 'La demander'} à ${esc(prenomCl(dossier.contact) || dossier.name)}…</button>`}</div>`;
+  }
+  // La demande part de la fenêtre commune, les achats nommés un par un : le client sait quoi chercher.
+  function demanderSansJustif(root, dossier) {
+    const p = livresState.decl.periode, L = achatsSansJustif(livresState.livre, p), n = L.length, prenom = prenomCl(dossier.contact), mois = K.monthLabel(p);
+    if (!n) return;
+    const liste = L.slice(0, 12).map(x => `- ${nomAchat(x)}, ${fmtJour(x.e.date)}, ${money(x.ttc)}`).join('\n') + (n > 12 ? `\n- et ${pl(n - 12, 'autre')}` : '');
+    fenDemanderCl(dossier, { titre: `${cap(mois)} · ${n > 1 ? `${n} factures d'achat` : `la facture ${nomAchat(L[0])}`}`, piece: n > 1 ? `Les factures de ${n} achats ${K.de(mois)}` : `La facture de l'achat ${nomAchat(L[0])}`, mois: p,
+      texte: `Bonjour${prenom ? ` ${prenom}` : ''}, pour ta déclaration ${K.de(mois)}, il me manque ${n > 1 ? 'les factures de ces achats' : 'la facture de cet achat'} :\n${liste}\nPeux-tu ${n > 1 ? 'me les envoyer' : 'me l\'envoyer'} ici\u00a0? Une photo suffit.` },
+    { hors: true, apres: async () => drawLivres(root, dossier) });
   }
   // Un mois sans une seule écriture, au brouillard ou validée (l'ouverture n'est pas l'activité de janvier).
   const moisSansEcriture = (livre, periode) => !((livre && livre.ecritures) || []).some(e => String(e.date || '').slice(0, 7) === periode && e.journal !== 'AN');
@@ -9582,7 +9592,7 @@
             // l'écran dit sa date limite, et que la première tirée de ce livre est celle du mois en cours.
             : ` <span id="dc-premier-mois">${esc(K.monthLabel(precedent).replace(/^./, c => c.toUpperCase()))} n'est pas dans ce livre : sa déclaration, à déposer au plus tard le ${esc(fmtJour(K.dateLimiteDeclaration(S, precedent, 'tva', dossier)))}, se fait avec ce que le client tenait avant SkanFact. La première tirée de ce livre sera celle ${esc(K.de(K.monthLabel(d.periode)))}.</span>`}</div></div>` : ''}
       ${motif ? `<p class="small muted dc-motif">${esc(motif)}</p>` : ''}
-      ${(() => { const sj = tvaSansJustifDe(dossier, d.periode); return sj && sj.tva > 0.0005 ? `<div class="warn-box mb" id="dc-sans-justif"><b>${esc(montant(sj.tva))} DT de TVA déductible viennent de ${esc(pl(sj.n, 'achat'))} sans justificatif.</b> La saisie les dit non récupérables tant que la pièce manque : demande-la avant de déposer, ou retire cette TVA du mois. <em>À VÉRIFIER.</em></div>` : ''; })()}
+      ${avisSansJustif(dossier, d.periode)}
       ${brAvant.length ? `<div class="warn-box mb" id="dc-brouillard-avant"><b>${esc(pl(brAvant.length, 'pièce', 'pièces'))} ${esc(K.de(K.monthLabel(d.periode)))} ${brAvant.length > 1 ? 'attendent' : 'attend'} encore au brouillard.</b> ${brAvant.length > 1 ? 'Elles n\'entrent' : 'Elle n\'entre'} dans aucun chiffre de cette déclaration : ${lecture ? `${esc(cap(reviseurCl(dossier)))} ${brAvant.length > 1 ? 'les' : 'la'} valide, puis prépare.` : `valide-${brAvant.length > 1 ? 'les' : 'la'} d'abord, puis prépare.`} <button type="button" class="btn btn-sm${lecture ? '' : ' btn-primary'}" data-vers-saisie>Voir le brouillard</button></div>` : ''}
       ${banqueAEcrire ? `<div class="warn-box mb" id="dc-banque-avant"><b>${esc(pl(banqueAEcrire, 'ligne'))} du relevé ${esc(K.de(K.monthLabel(d.periode)))} ${banqueAEcrire > 1 ? 'n\'ont' : 'n\'a'} pas encore ${banqueAEcrire > 1 ? 'leur' : 'son'} écriture.</b> ${banqueAEcrire > 1 ? 'Elles n\'entrent' : 'Elle n\'entre'} dans aucun chiffre de cette déclaration, et une retenue à la source naît au règlement. <button type="button" class="${suivante === 'banque' ? 'btn btn-sm btn-primary' : 'btn btn-sm'}" data-vers-banque>Voir la banque</button></div>` : ''}
       ${nonLus.length ? `<div class="warn-box mb" id="dc-non-lus"><b>${esc(pl(nonLus.length, 'compte'))} de l'État ${nonLus.length > 1 ? 'ne vont' : 'ne va'} dans aucune case de cette déclaration.</b> ${nonLus.map(x => `<span class="mono">${esc(x.compte)}</span>${x.libelle ? ` ${esc(x.libelle)}` : ''} : ${esc(soldeEnClair(KC.round3(x.debit - x.credit)))}`).join(' · ')}. Est-ce une TVA, un timbre ou une retenue du mois ? Dis quel compte SkanFact doit lire ; sinon, il n'y a rien à faire. ${lecture ? '' : '<button type="button" class="btn btn-sm" data-dc-comptes>Choisir les comptes de la déclaration…</button>'}</div>` : ''}
@@ -9729,6 +9739,9 @@
     bindPager(el, () => { pageFocus = 'dc-pieces'; drawLivres(root, dossier); }, s);
     // (1.378.7) Une pièce de la liste s'ouvre entière, comme une ligne du journal.
     $$('#dc-pieces tr[data-ecr]', el).forEach(tr => { tr.onclick = () => { if (s.livre) voirEcriture(ecritureDuLivre(s.livre, tr.dataset.ecr)); }; });
+    $$('[data-sj]', el).forEach(b => { b.onclick = () => voirEcriture(ecritureDuLivre(s.livre, b.dataset.sj)); });
+    const sjd = $('#dc-sj-demander', el);
+    if (sjd) sjd.onclick = () => demanderSansJustif(root, dossier);
     const m = $('#dc-mois', el);
     // 1.350.0 — le mois de la déclaration et celui de la frise sont le même mois : choisir l'un pose l'autre.
     // La barre « Période » vit au-dessus de l'écran des livres : c'est la page qui se redessine, et elle relit la déclaration.

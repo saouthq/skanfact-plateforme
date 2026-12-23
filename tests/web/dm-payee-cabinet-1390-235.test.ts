@@ -217,7 +217,16 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     await plusTard(p);
     if (await p.locator('#dc-mois').inputValue() !== ym) await p.locator('#dc-mois').selectOption(ym);
     await expect.poll(async () => espace(await p.locator('#dc-sans-justif').innerText().catch(() => '')), { timeout: 20_000 })
-      .toBe('234,983 DT de TVA déductible viennent de 1 achat sans justificatif. La saisie les dit non récupérables tant que la pièce manque : demande-la avant de déposer, ou retire cette TVA du mois. À VÉRIFIER.');
+      .toMatch(/^234,983 DT de TVA déductible viennent de 1 achat sans justificatif\. La saisie les dit non récupérables tant que la pièce manque : demande-la avant de déposer, ou retire cette TVA du mois\. À VÉRIFIER\. FF-77 · Papeterie du Lac · 10\/\d\d\/\d{4} · 1 47\d,\d{3} DT, dont 234,983 de TVA La demander à Électro Wafa SARL…$/);
+    // (1.390.396, N53) L'achat se nomme et s'ouvre ; la demande part d'un clic, avec son numéro.
+    await p.locator('#dc-sj-l [data-sj]').click();
+    await expect.poll(async () => espace(await p.locator('#modal-root .modal').last().innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/FF-77/);
+    await p.keyboard.press('Escape');
+    await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
+    await p.locator('#dc-sj-demander').click();
+    await expect.poll(async () => espace(await p.locator('#dm-texte').inputValue().catch(() => '')), { timeout: 10_000 }).toMatch(/^Bonjour, pour ta déclaration d[e'].+, il me manque la facture de cet achat : - FF-77 · Papeterie du Lac, 10\/\d\d\/\d{4}, 1 47\d,\d{3} DT Peux-tu me l'envoyer ici \? Une photo suffit\.$/);
+    await p.screenshot({ path: path.join(PHOTOS, 'declaration-sans-justif-1390-396.png') });
+    await p.keyboard.press('Escape');
     await p.screenshot({ path: path.join(PHOTOS, 'declaration-sans-justif-1390-284.png') });
     expect(erreurs).toEqual([]);
   }, 120_000);

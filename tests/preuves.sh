@@ -36580,8 +36580,8 @@ prouver $'V10IQ des salaires dus depuis 28 jours ne montent pas en tête' module
   $'salRetard = [].filter(x => daysBetween(' \
   $'des salaires d\'octobre pas payés'
 prouver $'V10IR la déclaration ne dit pas la TVA des achats sans justificatif' modules/socle/ecrans/cabinet/app-1.js \
-  $'return sj && sj.tva > 0.0005 ? `<div class="warn-box mb" id="dc-sans-justif">' \
-  $'return false ? `<div class="warn-box mb" id="dc-sans-justif">' \
+  $'    if (tva <= 0.0005) return \'\';' \
+  $'    if (L) return \'\';' \
   $'la TVA d\'un achat sans justificatif se dit'
 prouver $'V10IS le résumé du mois ne compte pas la TVA des achats sans justificatif' serveur/compta/routes.ts \
   $'tvaSansJustificatif: versTexte(BigInt(tva ?? \'0\'), 3)' \
@@ -39024,6 +39024,9 @@ prouver $'N60B — au téléphone, un dossier s\'ouvre sur son livre-journal' mo
 # 1.390.396 : l'arrondi des amortissements repris (N48 ; docs/cabinet.md).
 prouver $'N48A — un millime d\'arrondi reste à voir pour toujours' modules/socle/moteur/compta-1.js $'const ok = Math.abs(ecart) < marge + 0.0005;' $'const ok = Math.abs(ecart) < 0.0005;' $'un arrondi se dit et ne se réclame pas'
 prouver $'N48B — un vrai écart du compte 28 passe pour un arrondi' modules/socle/moteur/compta-1.js $'const ok = Math.abs(ecart) < marge + 0.0005;' $'const ok = Math.abs(ecart) < 1000 * marge + 0.0005;' $'un arrondi se dit et ne se réclame pas'
+# 1.390.396 : les achats sans justificatif de la déclaration se nomment (N53 ; docs/cabinet.md).
+prouver $'N53A — « 4 achats sans justificatif » : lesquels ?' modules/socle/ecrans/cabinet/app-1.js $'<ul class="small" id="dc-sj-l">${L.slice(0, 12)' $'<ul class="small" id="dc-sj-l">${L.slice(0, 0)' $'la TVA d\'un achat sans justificatif se dit'
+prouver $'N53B — la demande au client ne nomme pas les achats' modules/socle/ecrans/cabinet/app-1.js $'\'la facture de cet achat\'} :\\n${liste}\\n' $'\'la facture de cet achat\'}. ' $'la TVA d\'un achat sans justificatif se dit'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

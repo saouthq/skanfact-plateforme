@@ -2295,6 +2295,9 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
   puis où cela l'a été (`apresDepot`) ; il ne demande plus de complément pour cela. Un dépôt d'avant cette règle, qui comptait
   cette TVA dans son crédit reporté, ne la compte pas deux fois. Le délai et la case d'une TVA oubliée : **À VÉRIFIER**
   (`a-decider.md`). Tenu par un tirage (`tests/moteur/depot-tardif-1390-394.test.ts`).
+- (1.390.396) **Les achats sans justificatif se nomment** dans la déclaration (`achatsSansJustif`, lus dans le livre ouvert) : numéro,
+  fournisseur, date, montant et TVA de chacun ; un clic ouvre l'écriture. « Les demander à… » écrit au client la liste, par la
+  fenêtre de demande commune. Le montant et la liste viennent du même calcul.
 - **Le compte d'attente** : ce qui attend est compté ligne par ligne (`KC.lignesEnAttente`), le même à la fiche, au menu et à la
   clôture ; une imputation en sort une, celle que sa pièce nomme. Un mois déposé montre ses brouillards sur la fiche.
 
