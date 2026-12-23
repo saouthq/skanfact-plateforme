@@ -39029,6 +39029,16 @@ prouver $'V36Z : le comptoir propose une seconde facture au lieu de montrer la p
 prouver $'V36ZA : le timbre du ticket ne se dit pas, le client ne retrouve pas ce qu\'il a payé' modules/socle/moteur/core-2.js \
   $'${rt.timbreDuTicket ? `<div class="terms">' $'${false ? `<div class="terms">' $'imprimée : les lignes s\'additionnent'
 
+# 1.390.396 — le Z ne se défait pas : Entrée ne ferme jamais la caisse (docs/caisse.md, « Compter le tiroir »).
+prouver $'V38A : après « Annuler », le curseur reste sur le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (!await vide) { auComptage(); return; }' $'if (!await vide) return;' $'au comptoir : familles, douchette, article libre, attente'
+prouver $'V38B : Entrée ferme la caisse depuis le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (e.key === \'Enter\' && surLeZ) {' $'if (false) {' $'au comptoir : familles, douchette, article libre, attente'
+prouver $'V38C : après un refus du serveur, le curseur ne revient pas au comptage' modules/caisse/ecrans/entreprise/caisse.js \
+  $'dire(plainError(e)); auComptage(); }' $'dire(plainError(e)); }' $'au comptoir : familles, douchette, article libre, attente'
+prouver $'V38D : Entrée répond « oui » à « Le tiroir est vide ? »' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (oui) oui.onkeydown = ' $'if (false) oui.onkeydown = ' $'au comptoir : familles, douchette, article libre, attente'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
