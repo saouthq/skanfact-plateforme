@@ -39833,7 +39833,7 @@ prouver $'V43K — la copie du poste oublie la mission du cabinet' web/public/pl
 prouver $'V43L — la liste des dossiers reste sur « … » après la question du début de mission' modules/socle/ecrans/cabinet/app-2.js \
   $'if (dessinSousFenetre || !PAGE_QUI_LIT_LE_RESUME.test(location.hash)) return;' $'return;' $'Dossiers relu au retour, le client dit'
 prouver $'V43M — la garde de version de la caisse recharge une saisie en cours' modules/caisse/ecrans/entreprise/caisse.js \
-  $'let deja = !!window.onbeforeunload;' $'let deja = false;' $'le nouvel écran de la caisse sur un moteur d\'avant'
+  $'let deja = !!window.onbeforeunload;\n    try { deja = deja || sessionStorage.getItem(\'skanfact.version_caisse\')' $'let deja = false;\n    try { deja = deja || sessionStorage.getItem(\'skanfact.version_caisse\')' $'le nouvel écran de la caisse sur un moteur d\'avant'
 
 # 1.390.397 — les numéros de série choisis sur une facture jamais rouverte.
 prouver $'V44A — « Attribuer » ramène à une facture neuve et vide' modules/socle/ecrans/entreprise/app-1.js \
