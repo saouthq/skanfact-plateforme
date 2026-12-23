@@ -114,10 +114,9 @@ describe('les chiffres du comptoir, à l\'écran', () => {
     await p.locator('[data-periode=jour]').click();
     await expect.poll(() => p.locator('.cs-heures > div').count(), { timeout: 5_000 }).toBe(24);
     expect(await p.locator('.cs-heures').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
-    const bords = await p.locator('.cs-heures').evaluate((e) => ({ droite: e.getBoundingClientRect().right, ecran: innerWidth,
-      ecrites: [...e.querySelectorAll('span')].filter((s) => s.getBoundingClientRect().width > 0).length }));
-    expect(bords.droite).toBeLessThanOrEqual(bords.ecran);
-    expect(bords.ecrites).toBe(12);
+    // La page peut se redessiner pendant qu'on la mesure : on attend la mesure d'un graphique posé.
+    await expect.poll(() => p.locator('.cs-heures').evaluate((e) => ({ dedans: e.getBoundingClientRect().right <= innerWidth,
+      ecrites: [...e.querySelectorAll('span')].filter((s) => s.getBoundingClientRect().width > 0).length })), { timeout: 5_000 }).toEqual({ dedans: true, ecrites: 12 });
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'chiffres-2-telephone.png') });
     await cx.close();
     expect(erreurs).toEqual([]);

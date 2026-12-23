@@ -17772,9 +17772,6 @@ prouver 'le comptable invité qui arrive sur la porte de l'"'"'entreprise' 'web/
 prouver 'la vitrine de la première facture pour le comptable invité' 'web/src/composants/Entree.tsx' \
   ': comptable ? <VitrineComptable ou={comptable.ou} qui={comptable.qui} />' \
   '' \
-
-  '  if (venue.comptable) return' \
-  '  if (false && venue.comptable) return' \
   'le client invite par e-mail ; le comptable crée son compte et son cabinet par le lien ; la proposition en tête, acceptée'
 prouver 'le navigateur qui retient le nom comme identifiant' 'web/src/ecrans/Inscription.tsx' \
   'type="email" autoComplete="username" inputMode="email" {...g.sur('"'"'email'"'"')}' \
@@ -17836,9 +17833,6 @@ prouver 'le lien du dossier tenu qui n'"'"'ouvre pas le dossier' 'web/src/App.ts
 prouver 'la vitrine de la première facture pour le client tenu' 'web/src/composants/Entree.tsx' \
   ': dossier ? <VitrineDossier ou={dossier.ou} cabinet={dossier.cabinet} /> :' \
   ':' \
-
-  '  if (venue.dossier) return' \
-  '  if (false && venue.dossier) return' \
   'l'"'"'associé invite son client tenu ; le client crée son compte par le lien et devient le propriétaire de son dossier'
 prouver 'l'"'"'adresse invitée du client tenu à retaper' 'web/src/ecrans/Inscription.tsx' \
   'comptable?.email ?? dossier?.email ?? '"'"''"'"'' \
@@ -31978,9 +31972,7 @@ prouver "un bon en préparation se dit à facturer" modules/socle/ecrans/entrepr
   "livraison: () => aFacturer.length || !brouillons" "livraison: () => true" \
   'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien'
 prouver "la feuille du téléphone sans prix TTC" modules/socle/ecrans/entreprise/app-1.js \
-  "if (v > 0) brouillon.unitPrice = C.htDeTtc(v, " "if (false) brouillon.unitPrice = C.htDeTtc(v, " \
-
-  "return r.ok ? r.ht : v > 0 ? brouillon.unitPrice : 0;" "return brouillon.unitPrice;" \
+  "return v > 0 ? C.htDeTtc(v, " "return v > 1e9 ? C.htDeTtc(v, " \
   'MET1-7 : au téléphone, la ligne se tape au prix du rayon (TTC) et dit son total TTC'
 prouver "la boulangère sans son métier" modules/socle/moteur/core-1.js \
   "    boulangerie: ['achats', 'stock', 'pieces', 'paie', 'caisse'], // revendeurs livrés, et du personnel" "" \
@@ -38631,7 +38623,7 @@ prouver $'V30X — la photo prise sans réseau se perd' modules/socle/ecrans/ent
 prouver $'V30Y — le dossier confié, la page reste sur « Tu t\'es trompé de cabinet ? »' web/public/plateforme/pont.js $'fait.scrollIntoView({ block: \'center\' });' $'' $'le dossier confié : la bonne nouvelle est à l\'écran'
 prouver $'V30Z — le ticket demandé ouvre un second achat au lieu de rejoindre sa dépense' modules/socle/ecrans/entreprise/app-2.js $'return sans.length === 1 ? {' $'return sans.length === 99 ? {' $'le ticket demandé se range sur SA dépense'
 prouver $'V30Z1 — un ticket « (sans numéro) » s\'écrit au lieu de se photographier' web/public/plateforme/messagerie.js $'dit.replace(/sans num[ée]ro/gi, \'\'))\n    && !/^\\s*(le |la |ton |ta |un |une )?(tickets?' $'dit)\n    && !/^\\s*(le |la |ton |ta |un |une )?(rien?' $'le ticket demandé se range sur SA dépense'
-prouver $'V30Z2 — « Déjà saisie ? oui » ne compte pas parmi les cases à revoir' modules/socle/ecrans/entreprise/app-1.js $'ouvert(kNum), !!jumeau, futur' $'ouvert(kNum), futur' $'« Déjà saisie ? oui » compte parmi les cases à revoir'
+prouver $'V30Z2 — « Déjà saisie ? oui » ne compte pas parmi les cases à revoir' modules/socle/ecrans/entreprise/lecture.js $'if (String(p.number || \'\').trim() && C.achatDoublon(data, p)) reste.push({ type: \'deja\'' $'if (false) reste.push({ type: \'deja\'' $'« Déjà saisie ? oui » compte parmi les cases à revoir'
 prouver $'V30Z3 — un appareil neuf ouvre l\'exemple au lieu de la vraie entreprise' web/src/App.tsx $' ?? siennes.find((x) => !x.essai)' $'' $'au téléphone : le premier bouton sans défiler'
 prouver $'V30Z4 — une invitée vérifie son adresse devant les étapes de quelqu\'un d\'autre' web/src/ecrans/CodeCourriel.tsx $'<VitrinePremiereFois {...venue} code />' $'<VitrinePremiereFois {...venue} invitation={null} code />' $'au téléphone : le premier bouton sans défiler'
 prouver $'V30Z5 — le matricule déjà pris : le recours attend hors de l\'écran' web/src/ecrans/Porte.tsx $'if (acces !== \'proposer\') return undefined;' $'if (acces !== undefined) return undefined;' $'au téléphone : le premier bouton sans défiler'
