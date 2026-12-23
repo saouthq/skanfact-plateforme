@@ -7784,6 +7784,8 @@
         ...(fabrique && it.fodec === true ? { fodec: true } : {}),
         // (1.387.58, issue 13, ENTACHATS-14) Un article suivi par lot sort d'office du lot conseillé (celui qui périme le plus
         // tôt sans être périmé) : une vente laissée « sans lot » restait « sans lot −10 » pour toujours. Il se change sur la ligne.
+        // (1.390.388) Vendu dans une autre devise, son coût reste en dinars : il ne suit aucun taux (C.lineCostBase).
+        ...(C.normCurrency(cur) !== C.normCurrency(company().currency) ? { coutBase: Number(it.unitCost) > 0 ? Number(it.unitCost) : '' } : {}),
         ...((isInv || isDelivery) && it.tracked && it.parLot ? (lc => lc ? { lot: lc.lot } : {})(C.lotConseille(data, it.id, doc.date)) : {}) };
     };
     // (1.317.0) Le prix qu'un article montre dans les choix de ce document est celui que sa ligne prendra : celui de la liste
@@ -8402,12 +8404,13 @@
         const q = Number(l.qty) || 0;
         return q ? C.round3(C.lineCost(Object.assign({}, l, { unitCost: '' }), data, doc, company()) / q) : 0;
       };
+        if (Number(l.coutBase) > 0) return Number(C.prixDuCatalogue(l.coutBase, doc, company())) || 0;
       const lignes = doc.lines.map((l, i) => ({ i, label: l.label || '', cout: coutUnitaire(l), tva: Number(l.vatRate) || 0, prix: Number(l.unitPrice) || 0, titre: C.estTitre(l) }));
       const figee = !C.assujettiTVA(company());
       (charte ? prixCalculCharte : prixCalculForm)({ lignes: charte ? lignes.filter(l => !l.titre && (l.label || l.prix)) : lignes, devise: cur, tvaFigee: figee }, res => {
         const poser = (i, r) => {
           const l = doc.lines[i]; if (!l) return;
-          l.unitPrice = r.ht; l.unitCost = r.coutComplet; delete l.puTtc;
+          l.unitPrice = r.ht; l.unitCost = r.coutComplet; delete l.coutBase; delete l.puTtc;
           if (!figee) l.vatRate = r.tva;
         };
         if (res.lignes) res.lignes.forEach(x => poser(x.i, x.r)); else poser(res.i, res.r);

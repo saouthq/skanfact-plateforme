@@ -3334,7 +3334,22 @@
   }
 
   // (1.390.114, revue du 30/11, ENTACHATS-5) Le coût d'une ligne se FIGE à l'émission, comme le timbre : sans ça, la marge
+  // (1.390.388) Le coût d'une prestation se tient en DINARS : vendue en euros, sa ligne le garde tel quel (`coutBase`, posé
+  // avec l'article). `unitCost`, lui, est dans la devise de la pièce, au centime et au taux du jour où la ligne est née :
+  // 1 900,000 DT de coût devenaient 561,30 € au taux du devis (3,385), puis 1 903,930 DT au taux de la facture (3,392).
+  const coutEnBase = line => (line.coutBase !== '' && line.coutBase != null && Number.isFinite(Number(line.coutBase)) ? Number(line.coutBase) : null);
+  // Le même coût, dans la devise de l'entreprise : ce que lisent les marges, les affaires et les contrats.
+  function lineCostBase(line, data, doc, company) {
+    const propre = coutEnBase(line), q = Number(line.qty) || 0;
+    if (propre !== null) return round3(propre * q);
+    if (line.unitCost !== '' && line.unitCost != null && Number.isFinite(Number(line.unitCost))) return toBase(doc, lineCost(line, data, doc, company), company);
+    return lineCost(line, data);   // le coût de l'article, tenu dans la devise de l'entreprise
+  }
   // d'une facture émise suivait le coût moyen du jour, et un achat plus cher après coup la faisait baisser (FAC-2026-001 à
+    if (coutEnBase(line) !== null && doc && company) {
+      const cu = prixDuCatalogue(coutEnBase(line), doc, company);
+      return cu == null ? 0 : round3(cu * (Number(line.qty) || 0));
+    }
   // « 24,600 DT » au lieu de 26,544, Marges et Statistiques à 40,500 au lieu de 43,416). Une ligne qui porte déjà son coût
   // le garde ; une ligne sans article connu n'en reçoit pas (zéro n'est pas un coût décidé).
   function figerCouts(doc, data, company) {
@@ -3344,7 +3359,10 @@
       const q = Number(l.qty) || 0;
       if (!q) continue;
       const c = lineCost(l, data, doc, company);
-      if (c > 0) l.unitCost = round3(c / q);
+      if (!(c > 0)) continue;
+      const enBase = lineCostBase(l, data, doc, company);
+      l.unitCost = round3(c / q);
+      if (normCurrency(doc.currency || (company || {}).currency) !== normCurrency((company || {}).currency)) l.coutBase = round3(enBase / q);
     }
     return doc;
   }
@@ -3364,7 +3382,7 @@
   function documentMargin(doc, data, company) {
     const t = computeTotals(doc, company);
     const sign = doc.type === 'avoir' ? -1 : 1;
-    let revenue = 0, cost = 0, known = 0, total = 0;
+    let revenue = 0, cost = 0, costBase = 0, known = 0, total = 0;
     const factor = facteurRemise(t);   // la remise globale ampute le prix, pas le coût
     t.lines.forEach(l => {
       if (l.noDiscount) return;
@@ -3376,7 +3394,7 @@
     });
     const margin = round3(revenue - cost);
     return {
-      revenue, cost, margin,
+      revenue, cost, costBase, margin,
       rate: revenue !== 0 ? Math.round(margin / revenue * 1000) / 10 : null,
       // Combien de lignes ont un coût connu : sans ça, une marge de 100 % voudrait juste dire « on ne sait pas »
       lines: total, costed: known, complete: total > 0 && known === total
@@ -3388,6 +3406,7 @@
   // (× 1,6), une marge sur le coût (+ 60 %), un taux de marque (la marge rapportée au prix de vente,
   // 37,5 % pour le même prix), ou un prix TTC qu'on vise en rayon. Aucune règle n'est écrite en dur
   // (5.0.0) : le calculateur applique celle qu'on lui donne, et `company.calculPrix` retient la
+      costBase = round3(costBase + sign * lineCostBase(l, data, doc, company));
   // dernière. Le prix se calcule en UNITÉS MINIMALES entières (le millime, le centime) : un flottant
   // arrondi deux fois donne un TTC qui ne retombe pas sur le prix d'étiquette.
   const MODES_PRIX = [
@@ -3488,7 +3507,7 @@
         });
         const c = lineCost(l, data, d, company);
         a.revenue = round3(a.revenue + sign * toBase(d, round3(l.ht * factor), company));
-        a.cost = round3(a.cost + sign * toBase(d, c, company));
+        a.cost = round3(a.cost + sign * lineCostBase(l, data, d, company));
         a.lines++; if (c > 0) a.costed++;
       });
     });
@@ -3715,7 +3734,7 @@
       prevus.forEach(q => {
         const m = documentMargin(q, data, company);
         pr = round3(pr + toBase(q, m.revenue, company));
-        pc = round3(pc + toBase(q, m.cost, company));
+        pc = round3(pc + m.costBase);
         lignes += m.lines; chiffrees += m.costed;
       });
       planned = { revenue: pr, cost: pc, margin: round3(pr - pc), rate: pr !== 0 ? Math.round((pr - pc) / pr * 1000) / 10 : null,
@@ -3950,12 +3969,12 @@
     piecesDuContrat(data, recurringId).avoirs.forEach(a => {
       const m = documentMargin(a, data, company);
       revenue = round3(revenue + toBase(a, m.revenue, company));
-      cost = round3(cost + toBase(a, m.cost, company));
+      cost = round3(cost + m.costBase);
     });
     invoices.forEach(d => {
       const m = documentMargin(d, data, company);
       revenue = round3(revenue + toBase(d, m.revenue, company));
-      cost = round3(cost + toBase(d, m.cost, company));
+      cost = round3(cost + m.costBase);
     });
     // Les achats rattachés au même client ET à la même affaire, s'il y en a une.
     const linked = (data.purchases || []).filter(p => rec && p.projectId && p.projectId === rec.projectId);
