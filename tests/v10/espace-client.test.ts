@@ -380,9 +380,11 @@ describe('l\'espace client', () => {
         lines: [10.013, 20.013, 30.013].map((unitPrice, i) => ({ label: `Article ${i + 1}`, description: '', qty: 1, unit: '', unitPrice, vatRate: 19 })) },
     ];
     // Trois allures : celle par défaut, une profession libérale, et une société qui a tout choisi dans « Factures et devis »
-    // (le modèle, l'écriture, le logo à droite qui porte le nom, la colonne des remises cachée).
+    // (le modèle, l'écriture, le logo à droite qui porte le nom, la colonne des remises cachée). Et (1.390.392) une société, qui
+    // paie le timbre sur déclaration, avec son autorisation.
     const societes: Record<string, unknown>[] = [societe, { ...societe, activity: 'juridique' },
-      { ...societe, modeleFacture: 'classique', policeFacture: 'elegante', logoPosition: 'droite', logoPorteNom: true, masquerColonneRemise: true }];
+      { ...societe, modeleFacture: 'classique', policeFacture: 'elegante', logoPosition: 'droite', logoPorteNom: true, masquerColonneRemise: true },
+      { ...societe, formeJuridique: 'morale', autorisationTimbre: '1234 du 12/03/2024' }];
     // Un client étranger, facturé dans sa devise : son numéro se dit « N° fiscal », pas « MF / CIN ».
     const etranger = { ...client, name: 'Atelier Rhône', matricule: '552 100 554', currency: 'EUR' };
     let compares = 0;
@@ -396,7 +398,8 @@ describe('l\'espace client', () => {
         }
       }
     }
-    expect(compares).toBe(99);
+    expect(compares).toBe(132);
+    expect(C.documentHtml(nettoyerPiece(facture), nettoyerClient(client), nettoyerSociete(societes[3] ?? {}), {})).toContain('Droit de timbre payé sur déclaration, autorisation n° 1234 du 12/03/2024');
     expect(C.documentHtml(facture, etranger, societe, {})).toContain('N° fiscal 552 100 554');
     expect(C.documentHtml(nettoyerPiece(facture), nettoyerClient(etranger), nettoyerSociete(societe), {})).toBe(C.documentHtml(facture, etranger, societe, {}));
 
@@ -414,7 +417,8 @@ describe('l\'espace client', () => {
     // Ce que lit le calcul et qui n'imprime rien : le coût et l'article d'une ligne ; ce que seules lisent d'autres pièces (un
     // bon, une proforma, un client de passage, un ticket).
     expect(absents(lus.ligne, CHAMPS_LIGNE, ['itemId', 'unitCost', 'coutBase'])).toEqual([]);
-    expect(absents(lus.piece, CHAMPS_PIECE, [])).toEqual([]);
+    // « ticket » : un ticket de caisse ne porte pas la mention du timbre ; il ne passe jamais par l'espace (0046).
+    expect(absents(lus.piece, CHAMPS_PIECE, ['ticket'])).toEqual([]);
     expect(absents(lus.client, CHAMPS_CLIENT, [])).toEqual([]);
     // La fiche société se copie entière dans le gabarit (`{ ...societe }`) : ses secrets y passent sans être lus. Et son seuil
     // de retenue ne sert qu'à une pièce qui n'en a pas à elle : l'écran ne l'écrit jamais, la pièce le porte.

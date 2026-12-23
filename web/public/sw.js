@@ -73,7 +73,9 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     try {
       const r = await fetch(e.request);
-      if (r.ok) {
+      // (1.390.392) « Une version neuve ? » (plateforme/barre.js) lit la page sans la garder : gardée seule, sans ses fichiers,
+      // elle remplaçait celle qui marche, et l'application ne se rouvrait plus sans réseau.
+      if (r.ok && e.request.cache !== 'no-store') {
         const c = await caches.open(CACHE);
         await c.put(cle, r.clone());
         // Une page reçue : ce qu'elle charge de neuf se garde, l'ancienne version s'efface (sans retarder la page).

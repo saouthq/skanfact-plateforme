@@ -274,6 +274,34 @@ Essais : `tests/web/catalogue-et-taux-1390-388`, `tests/moteur/factures-seules-1
 Essais : `tests/web/relecture-1390-390`, `tests/moteur/compte-clients-1390-388`, `tests/v10/contrats-seuls`,
 `tests/web/lecture-verifiee-1390-387`. Preuves : `V28ZO` à `V28ZY`.
 
+## 1.390.392 : « Droit de timbre payé sur déclaration »
+
+Le code des droits d'enregistrement et de timbre (édition 2025, relue le 23/12/2026) :
+
+- **art. 124** : payer le timbre des factures sur déclaration est obligatoire pour les personnes morales soumises à l'impôt sur
+  les sociétés, « même en cas de leur exonération » ; l'administration peut y autoriser d'autres personnes ;
+- **art. 125** : quand ce paiement est facultatif, il demande cette autorisation ;
+- **art. 127** : qui paie sur déclaration mentionne sur ses factures « droit de timbre payé sur déclaration », et « le numéro et
+  la date de l'autorisation » le cas échéant.
+
+Ce que SkanFact imprime (`mentionTimbre`, `core-2.js`), sous la ligne du timbre, en petit :
+
+- **sur une facture ou un avoir qui porte un timbre, d'une société** (`formeJuridique` : la forme choisie dans Réglages ›
+  Entreprise, sinon la raison sociale). Rien en nom propre ni sans forme dite, rien pour une société de personnes (SNC,
+  commandite simple) ou un GIE, qui ne sont pas soumis à cet impôt ; rien sans timbre (l'export compris), rien sur un devis, une
+  proforma, un bon, une commande, un contrat ou un ticket ;
+- en anglais, « Stamp duty paid on declaration », et la phrase française dessous ;
+- **l'autorisation**, seulement si elle est remplie (Réglages › Règles de facturation, un champ que seule une société voit) ;
+- la feuille ne bouge pas : la mention prend sa hauteur sur les marges du total ;
+- **une pièce déjà émise la porte aussi** : c'est une mention, lue dans la fiche à l'impression. Ni la pièce, ni son empreinte, ni
+  son fichier El Fatoora n'en gardent rien. La même feuille sert l'aperçu, le PDF du serveur, l'espace du client et l'impression.
+
+« Avant d'émettre » n'a pas de liste de mentions : rien ne s'y ajoute. **À VÉRIFIER** avec un comptable : la mention exacte sur
+un avoir, et le cas d'une personne en nom propre autorisée (`docs/a-decider.md`).
+
+Essais : `tests/moteur/timbre-declare-1390-392`, `tests/web/timbre-declare-1390-392`, `tests/v10/espace-client`. Preuves : `V37A` à
+`V37J`.
+
 ## Ce qui reste (À FAIRE)
 
 - **Les matricules gardés tels qu'écrits avant E4** (sur le serveur d'essai seulement : des entreprises fictives

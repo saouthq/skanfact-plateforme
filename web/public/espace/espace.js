@@ -153,7 +153,10 @@
       const d = selDevis;
       const dit = d.statut === 'en_attente' ? `${L.en_attente}${d.validite ? L.valableAu(C.fmtDate(d.validite)) : ''}`
         : d.statut === 'expire' && d.validite ? L.expireLe(C.fmtDate(d.validite)) : etat(d.statut);
-      droite = `<section class="carte reste-carte"><span class="k">${esc(L.devis)} ${esc(d.numero)}</span><strong class="reste-mt">${esc(montantDevis(d))}</strong><p class="aide">${esc(dit)}. ${esc(L.accepter)}</p></section>
+      // (1.390.392) « Pour l'accepter, le devis dit comment » ne se dit qu'au devis qui attend encore une réponse : accepté,
+      // refusé ou expiré, la phrase dit où on en est, et à qui écrire.
+      const suite = d.statut === 'en_attente' ? L.accepter : d.statut === 'accepte' ? L.accepteDit(qui) : d.statut === 'refuse' ? L.refuseDit(qui) : L.expireDit(qui);
+      droite = `<section class="carte reste-carte"><span class="k">${esc(L.devis)} ${esc(d.numero)}</span><strong class="reste-mt">${esc(montantDevis(d))}</strong><p class="aide">${esc(dit)}. ${esc(suite)}</p></section>
         <section class="carte gestes-carte"><button type="button" id="imprimer">${fleche}${esc(L.pdf)}</button></section>`;
     }
     const titreOuverte = sel ? titre(sel) : selDevis ? titre(selDevis) : '';

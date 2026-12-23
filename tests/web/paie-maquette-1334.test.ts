@@ -137,4 +137,75 @@ describe('la maquette de la paie à la demande (1.334.1, L10)', () => {
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);
+
+  // (1.390.391, L23) L'écran de la paie (paie.js, la plus grosse part d'app.js) se charge à la première page ou au premier geste
+  // de la paie, d'où qu'il vienne ; une fenêtre ouverte pendant qu'une fusion remplace les données écrit dans les nouvelles ; une
+  // fois chargé, il s'ouvre sans réseau.
+  it('l\'écran de la paie se charge au premier geste, le dit sans réseau, suit une fusion, puis s\'ouvre hors ligne', async () => {
+    const { jeton, ent } = await boulangerie();
+    type Objet = { collection: string; cle: string; revision: number; contenu: Record<string, unknown> };
+    const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Objet[];
+    const ecrire = async (changements: unknown[]) => expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements })).statut).toBe(200);
+    const fiche = (await objets()).find((o) => o.collection === '_racine' && o.cle === 'company');
+    const hedi = { id: 'e1', name: 'Hédi Trabelsi', cin: '', cnss: '', position: 'Boulanger', contract: 'cdi', hireDate: '2023-03-01', endDate: '', grossSalary: 1250, headOfFamily: false, children: 0, method: 'virement', iban: '', notes: '', active: true };
+    await ecrire([{ collection: '_racine', cle: 'company', rang: null, revision: fiche?.revision ?? null, contenu: { ...fiche?.contenu, setupDone: true, managerName: 'Sarra Gharbi', address: 'Rue de Marseille\n1000 Tunis' } },
+      { collection: 'employees', cle: 'e1', rang: 0, revision: null, contenu: hedi }]);
+    const erreurs: string[] = [];
+    const page = async (o: { garde: boolean }) => {
+      const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: o.garde ? 'allow' : 'block' });
+      await cx.addInitScript(([x, g]) => { if (location.protocol.startsWith('http')) (g ? localStorage : sessionStorage).setItem('skanfact.jeton', x as string); }, [jeton, o.garde] as const);
+      const p = await cx.newPage();
+      p.on('pageerror', (e) => erreurs.push(e.message));
+      await p.goto(`${serveur.adresse}/v10/?e=${ent}`);
+      await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
+      await plusTard(p);
+      return { cx, p };
+    };
+    const nouveauSalarie = async (p: Page) => {
+      await p.keyboard.press('Control+k');
+      await p.locator('#palette-root #pal-q').fill('Nouveau salarié');
+      await p.keyboard.press('Enter');
+    };
+    const ecranLa = (p: Page) => p.evaluate(() => typeof (window as unknown as { SkanPaie?: unknown }).SkanPaie);
+    // 1. Depuis l'accueil, sans réseau pour lui : la palette le dit, et n'ouvre rien. Le réseau revenu, la fenêtre s'ouvre.
+    const { cx, p } = await page({ garde: false });
+    expect(await ecranLa(p)).toBe('undefined');
+    await p.route('**/v10/paie.js*', (r) => r.abort());
+    await nouveauSalarie(p);
+    await expect.poll(() => p.locator('#toast').innerText().then(net), { timeout: 10_000 }).toBe('La paie n\'est pas encore sur ce poste, et le réseau manque : elle s\'ouvre dès qu\'il revient.');
+    expect(await p.locator('#ef').count()).toBe(0);
+    await p.unroute('**/v10/paie.js*');
+    await nouveauSalarie(p);
+    await p.locator('#ef input[name=name]').waitFor({ timeout: 15_000 });
+    // 2. Pendant que la fenêtre est ouverte, un autre poste et celui-ci changent la même fiche : la fusion remplace les données.
+    await ecrire([{ collection: 'employees', cle: 'e1', rang: 0, revision: (await objets()).find((o) => o.cle === 'e1')?.revision, contenu: { ...hedi, notes: 'Vu' } }]);
+    await p.evaluate(() => {
+      const w = window as unknown as { __data: { employees: { notes: string }[] }; __enregistrerMaintenant: () => void };
+      if (w.__data.employees[0]) w.__data.employees[0].notes = 'Vu';
+      w.__enregistrerMaintenant();
+    });
+    await expect.poll(() => p.evaluate(() => !!(window as unknown as { __lastMerge?: unknown }).__lastMerge), { timeout: 15_000 }).toBe(true);
+    await p.locator('#ef input[name=name]').fill('Sami Khelifi');
+    const brut = p.locator('#ef input[name=grossSalary]');
+    await brut.fill('900'); await brut.dispatchEvent('change');
+    await p.locator('#modal-root #ok').last().click();
+    await expect.poll(async () => (await objets()).filter((o) => o.collection === 'employees').map((o) => o.contenu.name).sort(), { timeout: 15_000 }).toEqual(['Hédi Trabelsi', 'Sami Khelifi']);
+    await cx.close();
+    // 3. Sur mon ordinateur : la Paie ouverte une fois, puis le réseau coupé et la page rouverte ; elle se dessine.
+    const garde = await page({ garde: true });
+    await expect.poll(() => garde.p.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 15_000 }).toBe(true);
+    await garde.p.evaluate(() => { location.hash = '#/paie'; });
+    await garde.p.locator('#p-tabs').waitFor({ timeout: 20_000 });
+    await garde.p.waitForTimeout(1_000);
+    await garde.cx.setOffline(true);
+    await garde.p.evaluate(() => { location.hash = '#/dashboard'; });
+    await garde.p.reload();
+    await garde.p.locator('#view h1').first().waitFor({ timeout: 20_000 });
+    await garde.p.evaluate(() => { location.hash = '#/paie'; });
+    await garde.p.locator('#p-tabs').waitFor({ timeout: 20_000 });
+    expect(net(await garde.p.locator('#view').innerText())).toContain('Hédi Trabelsi');
+    await garde.p.screenshot({ path: path.join(PHOTOS, 'paie-hors-ligne-1390-391.png') });
+    expect(erreurs).toEqual([]);
+    await garde.cx.close();
+  }, 180_000);
 });

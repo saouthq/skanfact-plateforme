@@ -3003,7 +3003,15 @@
     const periode = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
     return !!depotDuCabinet(periode, () => { if (routeOf(location.hash) === 'dashboard' && !document.querySelector('#modal-root .modal')) render(true); });
   };
-  const optsTreso = (plus) => ({ tvaEchue: !tvaChezCabinet(), ...plus,
+  // (1.390.392, essai de l'agence, Y27) Un mois échu dont les livres du cabinet, LUS, disent qu'il n'est pas payé, et que
+  // l'entreprise n'a pas payé elle-même. Pas lus (pas de réseau, pas le droit) : rien ne s'affirme.
+  const tvaDueAuCabinet = mois => {
+    const depot = depotDuCabinet(mois, () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); });
+    const lu = depotsParAnnee.get(Number(String(mois).slice(0, 4)));
+    if (!lu || lu.illisible || (lu.enCours && !lu.garde)) return false;
+    return !(depot && depot.payeeLe) && !(C.paiementTvaDe(data, mois).montant > 0.0005);
+  };
+  const optsTreso = (plus) => ({ tvaEchue: tvaChezCabinet() ? tvaDueAuCabinet : true, ...plus,
     tvaPayeeAilleurs: p => {
       // Seul un mois terminé peut être déposé ; et les livres du cabinet se lisent une année à la fois : demander l'année
       // suivante pour un mois à venir relisait l'autre, et la page se redessinait sans fin.
@@ -4004,6 +4012,16 @@
     return C.enLot(() => {
     const view = $('#view');
     const scroll = keepScroll ? view.scrollTop : 0;
+    // (1.390.393) Un redessin de la même page (les livres du cabinet lus, une donnée arrivée) rend le clavier là où il était :
+    // Entrée, tapée sur « corriger », tombait dans le vide.
+    const tenu = keepScroll && location.hash === currentHash && view.contains(document.activeElement) && document.activeElement.id
+      ? { id: document.activeElement.id, de: document.activeElement.selectionStart, a: document.activeElement.selectionEnd } : null;
+    const rendreLeClavier = () => {
+      const n = tenu && (!document.activeElement || document.activeElement === document.body) ? document.getElementById(tenu.id) : null;
+      if (!n || !view.contains(n)) return;
+      n.focus({ preventScroll: true });
+      try { if (tenu.de != null) n.setSelectionRange(tenu.de, tenu.a); } catch (_) { /* une case sans sélection (nombre, date) */ }
+    };
     const parts = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/');
     const name = parts[0];
     // (plateforme, lot messagerie) La photo d'un message à ranger appartient à l'achat qu'elle ouvre : ailleurs, elle s'oublie.
@@ -4120,6 +4138,7 @@
       dessine.then(() => { bindDateFields(view); bindWithholdingFields(view); bindRibFields(view); bindVerifFields(view); }, () => {});
     }
     view.scrollTop = scroll;
+    rendreLeClavier(); if (tenu) Promise.resolve(dessine).then(rendreLeClavier, () => {});
     // (1.387.68, ENTACHATS-16) Au téléphone c'est le document qui défile, pas `#view` : une page neuve s'ouvrait là où
     // la précédente avait été laissée, titre coupé. Une page neuve commence en haut.
     // Seulement quand la PAGE change : un redessin de la même page ne ramène pas le lecteur en haut.
@@ -8572,7 +8591,7 @@
             else {
               const deja = ajouterTel(it, true); ajoutes++;
               $('.ts-art', vue).textContent = `${it.label} · ${deja ? `quantité ${pct(deja.qty)}` : 'ajouté'}`;
-              $('.ts-sous', vue).textContent = `${deja ? enDevise(Number(deja.unitPrice) || 0) : prixAffiche(it)} HT · scanne-le encore : la quantité monte`;
+              $('.ts-sous', vue).textContent = `${deja ? C.money(Number(deja.unitPrice) || 0, cur) : prixAffiche(it)} HT · scanne-le encore : la quantité monte`;
               $('[data-ts-ok]', vue).textContent = `Terminer · ${pl(ajoutes, 'article ajouté', 'articles ajoutés')}`;
             }
           }
@@ -16568,7 +16587,7 @@
     // `reserves` : ce que l'offre ferme. Sans lui, la ligne « à immobiliser » affirmerait
     // « rien n'est déduit » à quelqu'un qui ne PEUT pas créer la fiche — et c'est faux, le cabinet
     // la crée depuis le paquet (9.7.0). On ne reproche pas ce qu'on n'a pas offert (7.20.0).
-    let items = C.todoList(data, company(), null, { reserves: licence.reserves || [], tvaEchue: !tvaChezCabinet(), deposeeAilleurs: tvaDeposeeParLeCabinet });
+    let items = C.todoList(data, company(), null, { reserves: licence.reserves || [], tvaEchue: !tvaChezCabinet(), deposeeAilleurs: tvaDeposeeParLeCabinet, treso: optsTreso() });
     // Tant que « Tes premiers pas » est à l'écran, il porte déjà la fiche société — en étape 1, et
     // formulée comme une étape. La répéter dix centimètres plus bas sous le titre « À faire » et le
     // libellé « Fiche société incomplète », c'est dire deux fois la même chose, dont une fois comme
@@ -16830,7 +16849,7 @@
     'p-colonnes': { onglet: 'modele', titre: 'Colonnes', mots: 'colonnes remise tva cacher masquer tableau lignes' },
     'p-cachet': { onglet: 'modele', titre: 'Cachet ou signature', mots: 'cachet signature tampon image case bas' },
     'p-textes': { onglet: 'modele', titre: 'Textes et langue', mots: 'slogan pied de page footer conditions paiement devis mentions anglais english langue etrangers' },
-    'p-facturation': { onglet: 'regles', titre: 'Sur chaque facture', mots: 'timbre fiscal validite devis delai paiement echeance retenue source' },
+    'p-facturation': { onglet: 'regles', titre: 'Sur chaque facture', mots: 'timbre fiscal declaration autorisation validite devis delai paiement echeance retenue source' },
     'p-numerotation': { onglet: 'regles', titre: 'Numérotation', mots: 'numero numerotation suite continuer ancien logiciel carnet facture devis avoir compteur 001 derniere prochaine' },
     'p-avance': { onglet: 'regles', titre: 'Réglages avancés', mots: 'devise euro dollar seuil retenue accord proprietaire administrateur encours remise commande fournisseur' },
     'p-efacture': { onglet: 'efacture', titre: 'Ton obligation', mots: 'facture electronique el fatoora ttn teif xml signature digigo signataire soumis obligation matricule', visible: () => !aVenir('efacture') },
@@ -19025,7 +19044,7 @@
   // attend, une fois. Une page qui en a besoin d'emblée (la pile, un achat lu repris) dit « Un instant… », puis se dessine.
   let ecranLecture = null;
   const chargerLecture = () => (ecranLecture ? Promise.resolve(true) : Promise.all([chargerScript('lecture-piece.js'), chargerScript('lecture.js')]).then(([calcul, ecran]) => {
-    if (calcul && ecran && window.SkanLecture && !ecranLecture) ecranLecture = window.SkanLecture({
+    if (calcul && ecran && window.SkanLecturePiece && !ecranLecture) ecranLecture = window.SkanLecturePiece({
       $, $$, apresLeDoigt, argentLu, bindCombo, bindDateFields, bridge, C, closedBlock, combo, company, confirmDialog, dateFieldHtml,
       deepCopy, delaiAchat, enLecture, envoyerAuCabinet, field, fileSize, formValues, fournisseurDuLu, fournisseursEnService, frChiffre, h,
       ICONE_CHEVRON, lbl, lfIc, licenceBlock, lireChiffre, modal, navigate, newPurchase, nomSimple, ouvrirDeLaPile,

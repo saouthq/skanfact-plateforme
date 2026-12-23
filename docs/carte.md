@@ -165,7 +165,7 @@ vaut pour tout le dépôt.*
   - **Où vit le code des écrans** (1.266.11, lot A1 du `17` § 5) : `app.js`, `cabinet/app.js`, `core.js`, `compta.js`,
     les deux guides et les deux visites ne sont plus sous `web/public/v10/` mais sous `modules/socle/` (`ecrans/`,
     `moteur/`, `aide/`, `visites/`) ; la paie en est sortie, à l'identique, dans `modules/personnel/` (`ecrans/entreprise/
-    paie.js`, `ecrans/cabinet/paie.js`, `modules/personnel/moteur/core-paie.js`, `modules/personnel/moteur/compta-paie.js`, et ses trois feuilles de style
+    paie.js`, chargé à la première page de la paie depuis la 1.390.391, et `arrivee.js`, ce que l'accueil en lit ; `ecrans/cabinet/paie.js`, `modules/personnel/moteur/core-paie.js`, `modules/personnel/moteur/compta-paie.js`, et ses trois feuilles de style
     sous `styles/`). Ce que le navigateur reçoit ne change pas d'un octet : `modules/assemblage.json` dit, pour chaque
     fichier servi, la suite de ses morceaux. Pour trouver une ligne d'un fichier servi : `origine()` de
     `commun/assemblage.ts`. Les deux ponts restent sous `web/public/plateforme/`.

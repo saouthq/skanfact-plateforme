@@ -184,7 +184,7 @@ depuis L9 pour la paie, mais pas en entier :
 
 - **`plateforme/paie-maquette.css`** (148 Ko, 18 Ko compressés) est toute sous `.pm` : la page de la Paie
   (`<div class="pm">`) et ses fenêtres (`modal()` pose `.pm` sur `#/paie` et `#/salarie`). Elle ne part plus avec la
-  page. Les deux pages du Personnel l'attendent (`avecMaquette` dans `paie.js`, la même porte que l'Aide et les visites :
+  page. Les deux pages du Personnel l'attendent (`chargerPaie` dans `arrivee.js` depuis L23, la même porte que l'Aide et les visites :
   « Un instant… », puis la page). Elle se pose juste après `paie.css`, à sa place dans la cascade (`chargerFeuille`
   compare les chemins, la page servie portant l'empreinte « ?v= »). Sans réseau et jamais chargée, la Paie le dit
   (« La paie n'est pas encore sur ce poste… ») et se dessine seule au retour du réseau. Une fois chargée, le service des
@@ -357,6 +357,26 @@ feuille (`paie.css`, 9 Ko), dont les autres pages ne prennent que la bascule `.p
 Sans réseau, un premier import se refuse en le disant ; ensuite, le service des écrans garde les deux. Le Cabinet les garde
 dans sa page. `tests/web/leger.test.ts` refuse qu'ils reviennent avant le premier dessin (preuve V35M).
 
+## L23 : l'écran de la paie à la demande (23/12/2026, 1.390.391)
+
+Les cinq chantiers réunis remettaient S1 au ras du seuil (1 292 Ko, puis 1 300 et plus) : il fallait une marge, pas quelques Ko.
+Le levier : le plus gros morceau que l'arrivée ne montre pas, l'écran de la paie (environ 100 Ko compressés sur les 560 d'`app.js`).
+
+- **`modules/personnel/ecrans/entreprise/paie.js`** (les pages et les fenêtres de la paie) est servi en `v10/paie.js` au lieu
+  d'être assemblé dans `app.js`. L'application lui passe ses outils (`window.SkanPaie`), comme à la caisse et à la lecture.
+- **`modules/personnel/ecrans/entreprise/arrivee.js`** reste dans `app.js` : ce que l'accueil, la palette, « Créer », la Trésorerie
+  et la Comptabilité lisent de la paie sans l'attendre (ses entrées dans les registres du socle, le mois montré, ses icônes), et
+  la porte qui charge le reste (`chargerPaie`).
+- Ce qui l'attend : les deux pages du Personnel, déjà derrière la feuille de L10 (« Un instant… », puis la page), et les gestes
+  venus d'ailleurs (« Nouveau salarié », « Combien coûte une embauche ? », un bulletin ouvert depuis la Trésorerie, une déclaration
+  dite « pas déposée »). Sans réseau et jamais chargé, chacun le dit. Une fois chargé, le service des écrans le garde : la Paie
+  s'ouvre hors ligne, comme avant.
+- Quand une fusion remplace les données, le socle l'annonce (`donnees-remplacees`) : une fenêtre de la paie ouverte à ce moment
+  écrit dans les nouvelles.
+- **Mesuré**, L22 compris : S1 **1 196 Ko en 13,0 s** (1 197 Ko avec la copie gardée) ; S2 inchangé (7 Ko, 1,7 s). La marge est de 104 Ko.
+  `tests/web/leger.test.ts` refuse que `paie.js` revienne avant le premier dessin ; `tests/web/paie-maquette-1334.test.ts` joue
+  la palette, la fusion et le hors-ligne (preuves V34H à V34K).
+
 ## Ce qui reste (et pourquoi)
 
 - **S4 sur l'ordinateur d'un autre** : sans copie gardée (la session ne vit que dans l'onglet), tout le dossier repart à
@@ -369,9 +389,8 @@ dans sa page. `tests/web/leger.test.ts` refuse qu'ils reviennent avant le premie
   la mesure se fait en HTTP/1.1, le cas le plus lent.
 - **Brotli 11 à la construction** : environ 8 % de moins encore (mesuré avant L6 : 80 Ko de S1, pour 7 s de calcul) ;
   quand on préparera la mise en production.
-- **En réserve après L12** : le code de la paie dans `app.js` (`modules/personnel/ecrans/entreprise/paie.js`, environ
-  5 500 lignes) à la première page du Personnel, le plus gros levier, qui demande de séparer `app.js` en morceaux chargés à
-  la demande ; à vérifier un par un (leurs lecteurs) : `tiers/qrcode.js` (10 Ko, lu par `compte.js` et `qr.js`). `teif.js` (8 Ko) reste : le contrôle d'émission le lit sans attendre (`controleTeif`).
+- **En réserve** (la paie, le plus gros levier, est prise par L23) : `tiers/qrcode.js` (10 Ko, lu par `compte.js` et `qr.js`), ses
+  lecteurs à vérifier un par un. `teif.js` (8 Ko) reste : le contrôle d'émission le lit sans attendre (`controleTeif`).
 
 ## Ce que fait la brique 119 : relire le dossier par différence (S4, 01/10/2026)
 

@@ -322,7 +322,7 @@ describe('léger sur une connexion lente', () => {
       expect(avantDessin.filter((c) => /\/v10\/caisse\.js$/.test(c))).toEqual([]);
       // (1.390.387, L21) L'écran de la lecture d'une pièce et son calcul non plus : ils attendent la première lecture.
       expect(avantDessin.filter((c) => /\/v10\/lecture(-piece)?\.js$/.test(c))).toEqual([]);
-      // (1.390.391, L22) L'écran de la paie, le plus gros morceau de la page, non plus : il attend la première page du Personnel.
+      // (1.390.391, L23) L'écran de la paie, le plus gros morceau de la page, non plus : il attend la première page du Personnel.
       expect(avantDessin.filter((c) => /\/v10\/paie\.js$/.test(c))).toEqual([]);
       // (1.390.391, L22) Le lecteur des tableurs et l'état des sauvegardes non plus : l'un attend un import, l'autre son panneau.
       expect(avantDessin.filter((c) => /\/plateforme\/(tableur|sauvegardes)\.js$/.test(c))).toEqual([]);

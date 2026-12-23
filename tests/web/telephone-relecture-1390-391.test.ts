@@ -92,6 +92,30 @@ describe('la relecture du téléphone', () => {
     await cx.close();
   }, 120_000);
 
+  // (1.390.392, relecture) Au second passage, le prix de la ligne, déjà en euros, se divisait encore par le taux : 29,41 pour 100.
+  it('sur une pièce en euros, le second scan dit le même prix que le premier', async () => {
+    const lampe = { id: 'lampe', label: 'Lampe', code: 'LAMP1', kind: 'produit', unit: 'u', unitPrice: 340, vatRate: 19 };
+    const a = await t.artisan([['clients', rafika], ['catalog', lampe], ['documents', { id: 'eu', type: 'devis', number: '', status: 'brouillon', date: jour(), dueDate: jour(30), clientId: rafika.id, createdAt: 1, discountRate: 0, withholdingRate: 0, applyStamp: false, currency: 'EUR', exchangeRate: 3.4, payments: [], lines: [] }]]);
+    const { cx, p, erreurs } = await t.ouvrir(a, '#/dashboard');
+    await p.evaluate(() => {
+      const w = window as unknown as { BarcodeDetector: unknown; __codes: string[] };
+      w.__codes = [];
+      w.BarcodeDetector = class { async detect() { const c = w.__codes.shift(); return c ? [{ rawValue: c }] : []; } };
+      navigator.mediaDevices.getUserMedia = async () => new MediaStream();
+      location.hash = '#/doc/eu';
+    });
+    await p.locator('#ed-tel-ajout').tap();
+    await p.locator('.t-feuille [data-tf-scan]').tap();
+    for (const dit of ['Lampe · ajouté', 'Lampe · quantité 2']) {
+      await p.evaluate(() => { (window as unknown as { __codes: string[] }).__codes.push('LAMP1'); });
+      await expect.poll(() => p.locator('.ts-art').innerText().then(net), { timeout: 5_000 }).toBe(dit);
+      expect(net(await p.locator('.ts-sous').innerText())).toMatch(/^100,00 EUR HT/);
+      await p.waitForTimeout(1_700);
+    }
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
+
   it('à l\'exportation, ni TVA ni prix TTC ; une remise de 150 % se refuse en le disant', async () => {
     const piece = (id: string, plus: Record<string, unknown>): [string, Record<string, unknown>] => ['documents', { id, type: 'facture', number: '', status: 'brouillon', date: jour(), dueDate: jour(30), clientId: rafika.id, createdAt: 1, discountRate: 0, withholdingRate: 0, applyStamp: false, payments: [],
       lines: [{ label: 'Étude', description: '', qty: 1, unit: 'u', unitPrice: 100, vatRate: 0 }], ...plus }];

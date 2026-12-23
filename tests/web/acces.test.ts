@@ -206,6 +206,13 @@ describe('l\'accès du support au dossier, à la souris, des deux côtés', () =
     const [lecture] = await Promise.all([p.context().waitForEvent('page'), cliquer(bande(p).getByRole('button', { name: /Ouvrir en lecture/ }))]);
     lecture.on('pageerror', (e) => erreurs.push(e.message));
     await expect.poll(() => lecture.locator('.lec-bandeau').count(), { timeout: 20_000 }).toBe(1);
+    // (1.390.392, relecture) « Vérifier les factures lues » se charge à la demande : il portait le nom de la lecture du support,
+    // et après lui ni la bande ni la fermeture ne marchaient plus.
+    await lecture.evaluate(() => { location.hash = '#/achats/verifier'; });
+    await expect.poll(() => lecture.evaluate(() => typeof (window as unknown as { SkanLecturePiece?: unknown }).SkanLecturePiece), { timeout: 15_000 }).toBe('function');
+    await lecture.evaluate(() => { location.hash = '#/clients'; });
+    await expect.poll(async () => net(await lecture.locator('#view').innerText()), { timeout: 15_000 }).toContain('Hôtel Dar El Marsa');
+    expect(await lecture.locator('.lec-bandeau').count()).toBe(1);
     const c = await client('#/dashboard');
     await expect.poll(() => c.locator('.acc-bandeau.acc-actif').count(), { timeout: 15_000 }).toBe(1);
     await cliquer(c.locator('.acc-bandeau').getByRole('button', { name: 'Voir ce qu\'il a lu' }));
@@ -215,7 +222,7 @@ describe('l\'accès du support au dossier, à la souris, des deux côtés', () =
     // relue dans la minute ne se note qu'une fois : l'accueil rouvert ici ne s'ajoute que si la minute est passée).
     const notees = (await admin.query('select page from plateforme.lecture_support where acces = $1 order by lu_le, id', [acces])).rows.map((r) => r.page as string);
     expect(notees.slice(0, 2)).toEqual(['dashboard', 'clients']);
-    await expect.poll(() => panneau.locator('.acc-lu li > span:first-child').allInnerTexts()).toEqual(notees.map((n) => ({ dashboard: 'Accueil', clients: 'Clients' } as Record<string, string>)[n]));
+    await expect.poll(() => panneau.locator('.acc-lu li > span:first-child').allInnerTexts()).toEqual(notees.map((n) => ({ dashboard: 'Accueil', clients: 'Clients', achats: 'Achats et dépenses' } as Record<string, string>)[n]));
     await cliquer(panneau.getByRole('button', { name: 'Retirer l\'accès' }));
     await expect.poll(async () => net(await panneau.innerText()), { timeout: 10_000 }).toMatch(/Retiré à \d\d:\d\d par Lina Acces/);
     await expect.poll(() => c.locator('.acc-bandeau').count()).toBe(0);
