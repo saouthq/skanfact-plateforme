@@ -38731,7 +38731,7 @@ prouver $'V32A — un devis en brouillon, retouché après le départ du lien, s
   $'' \
   $'le devis par son lien : un devis de CE client'
 prouver $'V32B — le lien d\'un devis part avant la dernière frappe' web/public/plateforme/pont.js \
-  $'      await /** @type {any} */ (window).__enregistrerMaintenant?.();   // (1.390.391) le lien garde' \
+  $'      if (enCours) await enCours;   // (1.390.391) le lien garde' \
   $'      // le lien garde' \
   $'le lien d\'un devis part avec la dernière frappe : il attend l\'enregistrement en cours'
 prouver $'V32C — « Total à régler » oublie la paie et les salariés en plus' serveur/abonnement/factures.ts \

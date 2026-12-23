@@ -2460,7 +2460,7 @@
     // serveur, un navigateur bloquerait la fenêtre), et reçoit son adresse ensuite (`ouvrirWhatsApp`).
     if (canal === 'whatsapp') fenetreWhatsApp = window.open('', '_blank');
     try {
-      await /** @type {any} */ (window).__enregistrerMaintenant?.();   // (1.390.391) le lien garde l'empreinte du devis : la dernière frappe d'abord
+      if (enCours) await enCours;   // (1.390.391) le lien garde l'empreinte du devis : l'enregistrement parti finit d'abord
       const r = await appel('POST', '/espace/liens', { client: doc.clientId, piece: doc.id, canal });
       const adresse = `${location.origin}${r.adresse}`;
       const avoir = doc.type === 'avoir';
