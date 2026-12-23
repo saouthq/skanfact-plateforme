@@ -26698,7 +26698,7 @@ prouver 'numérotation 1.329.0 d : l'\''annonce du serveur ignore la suite du do
 prouver 'numérotation 1.329.0 e : l'\''annonce suit le dossier au lieu de la série déjà commencée' serveur/v10/numerotation.ts \
   'const c = s ? await compteur(tx, entreprise, type, annee) : undefined;' 'const c = undefined;' \
   "$NUM1329C"
-prouver 'numérotation 1.329.0 f : la suite annoncée réécrit une série déjà commencée (deux FAC-048)' base/migrations/0204_suite_annoncee.sql \
+prouver 'numérotation 1.329.0 f : la suite annoncée réécrit une série déjà commencée (deux FAC-048)' base/migrations/0293_facture_d_un_ticket.sql \
   '  on conflict (serie, periode) do nothing;' '  on conflict (serie, periode) do update set dernier = excluded.dernier, repris = excluded.repris;' \
   "$NUM1329A"
 prouver 'numérotation 1.329.0 g : la suite d'\''un devis (sans valeur légale) refusée à un commercial' serveur/v10/numerotation.ts \
