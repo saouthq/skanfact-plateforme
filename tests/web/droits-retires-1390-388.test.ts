@@ -110,9 +110,13 @@ describe('1.390.388 : un rôle retiré pendant que la page est ouverte', () => {
     await expect.poll(vue, { timeout: 15_000 }).toContain('Karim Zouari');
     const chargements = compter(p);
     await roles(['administrateur']);
-    const relue = p.waitForResponse((r) => r.url().includes('/dossier-v10?depuis='));
-    await p.evaluate(() => (window as unknown as { __relireQuestions: () => Promise<void> }).__relireQuestions()).catch(() => undefined);
-    await (await relue).finished();
+    // Une relecture déjà en route ne se double pas : on redemande jusqu'à ce que la page ait vraiment relu.
+    let relues = 0;
+    p.on('response', (r) => { if (r.url().includes('/dossier-v10?depuis=')) void r.finished().then(() => { relues++; }); });
+    await expect.poll(async () => {
+      await p.evaluate(() => (window as unknown as { __relireQuestions: () => Promise<void> }).__relireQuestions()).catch(() => undefined);
+      return relues;
+    }, { timeout: 30_000 }).toBeGreaterThan(0);
     await p.waitForTimeout(500);
     expect(chargements()).toBe(0);
     expect(await p.locator('#droits-a-jour').count()).toBe(0);

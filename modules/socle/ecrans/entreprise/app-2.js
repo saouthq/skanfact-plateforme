@@ -2716,6 +2716,7 @@
       const kindDe = a => (C.ACCOUNT_KINDS.find(k => k[0] === a.kind) || [, a.kind])[1];
       // (1.298.0) Ce qui est déjà dû, rangé par ce que c'est : les achats, les salaires, les dépenses qui reviennent.
       const dusClients = f.late.clients, dusFourn = f.late.suppliers, dusSalaires = f.late.salaires || [], dusRepetes = f.late.repetes || [];
+      const aGenerer = f.late.contrats || [], dusFisc = f.late.fiscal || [], sansBul = f.late.sansBulletin || [], totDe = l => C.round3(-l.reduce((x, e) => x + e.amount, 0));
       const totSalaires = C.round3(-dusSalaires.reduce((x, e) => x + e.amount, 0));
       const totDus = C.round3(dusClients.reduce((x, e) => x + e.amount, 0)), totDois = C.round3(-dusFourn.reduce((x, e) => x + e.amount, 0));
       const fisc = (C.upcomingFiscal ? C.upcomingFiscal(data, t0, 45) : []).slice(0, 1)[0];
@@ -2735,7 +2736,8 @@
         ...aDecouvert.map(a => C.seCompte(a)
           ? `<li class="tr-s tr-s-decouvert"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(a.name)} est à ${h(C.money(a.balance, cur))}</b><small>un tiroir ne contient jamais moins que rien : une entrée d'espèces n'est pas notée</small></span><button type="button" class="btn btn-sm" data-decouvert-voir="${h(a.id)}">Voir ses mouvements</button></li>`
           : `<li class="tr-s tr-s-decouvert"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(a.name)} est à découvert de ${h(C.money(-a.balance, cur))}</b><small>${renfortDe(a) ? `${h(renfortDe(a).name)} porte ${h(C.money(renfortDe(a).balance, cur))} : un virement entre tes comptes le remet à flot` : 'tant qu\'il reste dans le rouge, ta banque peut te compter des agios'}</small></span>${renfortDe(a) ? `<button type="button" class="btn btn-sm" data-decouvert-vir="${h(a.id)}">Virer depuis ${h(renfortDe(a).name)}…</button>` : `<button type="button" class="btn btn-sm" data-decouvert-voir="${h(a.id)}">Voir ses mouvements</button>`}</li>`),
-        dusClients.length ? `<li class="tr-s"><span>${lfIc('cloche', 16)}</span><span class="txt"><b>${h(C.money(totDus, cur))} déjà échus chez tes clients</b><small>${pl(dusClients.length, 'facture')} en retard : la prévision les attend aujourd'hui</small></span><button type="button" class="btn btn-sm" id="tr-s-rel">Relancer</button></li>` : '',
+        dusClients.length ? `<li class="tr-s"><span>${lfIc('cloche', 16)}</span><span class="txt"><b>${h(C.money(totDus, cur))} déjà échus chez tes clients</b><small>${pl(dusClients.length, 'facture')} en retard : la prévision ${dusClients.length > 1 ? 'les ' : 'l\''}attend aujourd'hui</small></span><button type="button" class="btn btn-sm" id="tr-s-rel">Relancer</button></li>` : '',
+        aGenerer.length ? `<li class="tr-s" id="tr-s-ctr-l"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(C.money(C.round3(aGenerer.reduce((x, e) => x + e.amount, 0)), cur))} de contrats à facturer</b><small>${pl(aGenerer.length, 'facture')} à générer : la prévision ${aGenerer.length > 1 ? 'les compte comme si elles partaient' : 'la compte comme si elle partait'} aujourd'hui</small></span><button type="button" class="btn btn-sm" id="tr-s-ctr">Voir les contrats</button></li>` : '',
         dusFourn.length ? `<li class="tr-s"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDois, cur))} déjà dus à tes fournisseurs</b><small>${pl(dusFourn.length, 'achat')} échu${sPl(dusFourn.length)}, pas encore réglé${sPl(dusFourn.length)}</small></span><button type="button" class="btn btn-sm" id="tr-s-ach">Voir ce que je dois</button></li>` : '',
         // (1.298.0) Une dépense qui revient, passée sans être notée : la prévision la compte aujourd'hui ; un geste la note.
         ...dusRepetes.slice(0, 3).map((e, i) => `<li class="tr-s tr-s-rep"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(e.label)} du ${C.fmtDate(e.occurrence)} : ${h(C.money(-e.amount, cur))}, pas encore noté</b><small>la prévision le compte comme à payer aujourd'hui ; payé, note-le, et il en sort</small></span><button type="button" class="btn btn-sm" data-noter-rep="${i}">Noter comme payé</button></li>`),
@@ -2744,6 +2746,9 @@
           ? `, ${h(C.money(avancesG.avance, cur))} : ${h(C.money(avancesG.rembourse, cur))} déjà rendus, l'entreprise te doit le reste`
           : ` : l'entreprise te le${avancesG.avances.length > 1 ? 's' : ''} doit`}</small></span><button type="button" class="btn btn-sm" id="tr-s-avances">Te rembourser…</button></li>` : '',
         dusSalaires.length && !paieCachee() ? `<li class="tr-s"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totSalaires, cur))} de salaires pas encore payés</b><small>${pl(dusSalaires.length, 'bulletin')} du mois passé</small></span><button type="button" class="btn btn-sm" id="tr-s-paie">Voir la paie</button></li>` : '',
+        // (1.390.392, Y27) Le mois fini sans ses bulletins, puis ce qui est dû à l'État et n'est pas marqué déposé : dans la prévision d'aujourd'hui.
+        sansBul.length && !paieCachee() ? `<li class="tr-s" id="tr-s-bul-l"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDe(sansBul), cur))} de salaires du mois passé, sans bulletin</b><small>${pl(sansBul.length, 'salarié')}, estimés d'après ${sansBul.length > 1 ? 'leurs fiches' : 'sa fiche'} : la prévision les compte à payer aujourd'hui</small></span><button type="button" class="btn btn-sm" id="tr-s-bul">Préparer les bulletins</button></li>` : '',
+        dusFisc.length ? `<li class="tr-s" id="tr-s-fisc-l"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDe(dusFisc), cur))} de déclarations en retard</b><small>${h(dusFisc.slice(0, 3).map(e => e.label.replace(/ \(en retard\)$/, '')).join(' · '))}${dusFisc.length > 3 ? '…' : ''} : ${dusFisc.length > 1 ? 'comptées à payer aujourd\'hui, jusqu\'à ce qu\'elles soient marquées déposées' : 'comptée à payer aujourd\'hui, jusqu\'à ce qu\'elle soit marquée déposée'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc-du">Voir le calendrier</button></li>` : '',
         fisc ? `<li class="tr-s"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(fisc.label)} le ${C.fmtDate(fisc.date)}</b><small>${fiscEst ? `estimée à ${h(C.money(-fiscEst.amount, cur))} sur ce qui est saisi à ce jour : elle est dans la prévision` : 'son montant n\'est pas dans la prévision : SkanFact connaît la date, pas la somme'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc">Voir le calendrier</button></li>` : ''].filter(Boolean);
       const recoDe = id => (recos.find(x => x.a.id === id) || {}).r;
       // La courbe des trente derniers jours d'un compte : son solde au soir de chaque jour (depuis sa date d'ouverture
@@ -2889,7 +2894,9 @@
       }, { kind: 'avances', amount: avancesG.reste, label: 'Remboursement de mes avances', method: 'virement' });
       if ($('#tr-s-paie')) $('#tr-s-paie').onclick = () => navigate('#/paie');
       $$('#t-body [data-noter-rep]').forEach(b => b.onclick = () => noterRepete(dusRepetes[Number(b.dataset.noterRep)]));
-      if ($('#tr-s-fisc')) $('#tr-s-fisc').onclick = vers('#/compta', () => { comptaState.tab = 'calendrier'; });
+      if ($('#tr-s-bul')) $('#tr-s-bul').onclick = () => navigate('#/paie');
+      if ($('#tr-s-ctr')) $('#tr-s-ctr').onclick = () => navigate('#/contrats');
+      $$('#tr-s-fisc, #tr-s-fisc-du').forEach(b => { b.onclick = vers('#/compta', () => { comptaState.tab = 'calendrier'; }); });
     }
 
     // --- Ce qui arrive

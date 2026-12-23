@@ -131,6 +131,15 @@
     return (data.employees || []).filter(e => (!e.hireDate || e.hireDate <= last) && (!e.endDate || e.endDate >= first) && !done.has(e.id));
   }
 
+  // (1.390.392) Ce que la paie sait déjà dû, pour la prévision de trésorerie (`poserDejaDu`, core-1.js). Les salaires d'un mois fini
+  // sans bulletin : ceux que l'accueil réclame ; quand rien ne dit depuis quel mois la paie se fait ici, aucun n'est inventé. Et
+  // les trimestres de CNSS échus, pas marqués déposés, avec les mois qu'ils couvrent.
+  poserDejaDu({
+    salaires: (data, y, m) => (debutDePaie(data) ? missingPayslips(data, y, m, { reclamer: true }).filter(e => e.active !== false) : []),
+    cotisations: (data, t) => socialDue(data, t).filter(x => x.kind === 'cnss' && x.late)
+      .map(x => ({ id: x.id, dueDate: x.dueDate, year: x.year, amount: x.amount, months: cnssDeclaration(data, x.year, x.quarter).months, label: `${quarterLabel(x.quarter)} ${x.year}` })),
+  });
+
   // Les années que la Paie propose (10.14.1) : celles qui portent des bulletins, l'année en cours, ET
   // chaque année où un salarié était en poste. La liste ne portait que les années qui avaient DÉJÀ
   // des bulletins : un salarié embauché en 2023, et « Clôturer jusqu'à… » annonçait quarante-quatre

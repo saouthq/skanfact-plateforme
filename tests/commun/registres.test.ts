@@ -80,7 +80,7 @@ describe('les registres du socle', () => {
   it('la boîte du Personnel (lot P1b) : son morceau des écrans de l\'entreprise ne pose aucun nom chez le socle ; il pose ses entrées une fois ses noms définis', () => {
     type Ast = { body: { type: string; expression?: { type: string; callee?: { type: string }; right?: { type: string } } }[] };
     const lireAst = (f: string) => acorn.parse(lireTexte(f), { ecmaVersion: 'latest', sourceType: 'script' }) as unknown as Ast;
-    // (1.390.391, L22) Ce que l'arrivée montre de la paie : sa boîte.
+    // (1.390.391, L23) Ce que l'arrivée montre de la paie : sa boîte.
     const t = lireTexte('modules/personnel/ecrans/entreprise/arrivee.js');
     // Le morceau se lit seul : une seule instruction, la fonction appelée sur-le-champ qui le contient (sa boîte).
     const ast = lireAst('modules/personnel/ecrans/entreprise/arrivee.js');

@@ -19,7 +19,8 @@ function sansServiceDesEcrans(f: string): void {
   const t = sansCommentaires(lire(f));
   const contextes = [...t.matchAll(/navigateur\.newContext\(\{[^\n]*\}\)/g)].map((m) => m[0]);
   expect(contextes.length).toBeGreaterThan(0);
-  for (const c of contextes) expect(c, c.slice(0, 120)).toContain("serviceWorkers: 'block'");
+  // (1.390.392) Le parcours de la paie hors ligne le veut, lui, exprès : il le dit (`garde`), et ne coupe rien par une route.
+  for (const c of contextes) expect(c, c.slice(0, 120)).toMatch(/serviceWorkers: (o\.garde \? 'allow' : )?'block'/);
 }
 
 describe('(1.390.216) une coupure du réseau simulée ne passe pas derrière le service des écrans', () => {

@@ -84,9 +84,35 @@ describe('1.390.388 : l\'espace du client, dans sa langue et au « vous »', () 
     expect(b?.height).toBeGreaterThanOrEqual(40);
     expect(b?.height).toBeLessThan(50);
     expect(await tel.p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    // Le bouton « Ouverte » de la facture qu'il lit, pareil (remarque de Skander, 23/12 : 41 px de large sur 140 de haut).
+    const ouverte = tel.p.locator('table.pieces:not(.devis) button[aria-current="true"]');
+    expect(net(await ouverte.innerText())).toBe('Ouverte');
+    const o = await ouverte.boundingBox();
+    expect(o?.width).toBeGreaterThan(60);
+    expect(o?.height).toBeLessThan(50);
     await tel.p.locator('table.devis').scrollIntoViewIfNeeded();
     await tel.p.screenshot({ path: 'dist/photos/espace-langue-telephone.png', fullPage: true });
     for (const x of [fr, en, tout, tel]) expect(x.erreurs).toEqual([]);
+  }, 180_000);
+
+  // (1.390.392, remarque de Skander, 23/12) Un devis déjà accepté disait encore « Pour l'accepter, le devis dit comment ».
+  it('accepté, refusé ou expiré, un devis ne dit plus comment l\'accepter : il dit où il en est, et à qui écrire', async () => {
+    const { jeton } = await a.personne('ines');
+    const { ent } = await a.entreprise(jeton, { objets: [['clients', nordwind],
+      ['documents', devis('d-att', 'DEV-2026-011')], ['documents', devis('d-acc', 'DEV-2026-012', { status: 'accepté' })],
+      ['documents', devis('d-ref', 'DEV-2026-013', { status: 'refusé' })], ['documents', devis('d-exp', 'DEV-2026-014', { date: jourDe(-60), dueDate: jourDe(-30) })],
+      ['documents', devis('d-acc-en', 'DEV-2026-015', { status: 'accepté', lang: 'en' })]] });
+    const lu = async (piece: string) => {
+      const { p, erreurs } = await visiter(await lienDe(jeton, ent, { piece }));
+      expect(erreurs).toEqual([]);
+      if (piece === 'd-acc') await p.screenshot({ path: 'dist/photos/espace-devis-accepte.png' });
+      return net(await p.locator('.reste-carte .aide').innerText());
+    };
+    expect(await lu('d-att')).toContain('Pour l\'accepter, le devis dit comment');
+    expect(await lu('d-acc')).toBe('Accepté. Studio Kairos SUARL a bien noté votre accord.');
+    expect(await lu('d-ref')).toBe('Refusé. Pour revenir sur votre réponse, écrivez à Studio Kairos SUARL.');
+    expect(await lu('d-exp')).toMatch(/^Expiré le \d{2}\/\d{2}\/\d{4}\. Pour en recevoir un à jour, écrivez à Studio Kairos SUARL\.$/);
+    expect(await lu('d-acc-en')).toBe('Accepted. Studio Kairos SUARL has recorded your agreement.');
   }, 180_000);
 
   it('un lien mort, un lien coupé et un serveur en peine parlent au client, dans sa langue', async () => {

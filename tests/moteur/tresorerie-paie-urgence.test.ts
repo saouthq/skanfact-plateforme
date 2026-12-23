@@ -68,12 +68,14 @@ describe('la prévision et les estimations de la paie (16 § 10.1, points 4 et 1
     const nov = ev(f, 'tva@2026-12-28'), dec = ev(f, 'tva@2027-01-28'), t4 = ev(f, 'cnss-2026-T4');
     expect([nov && nov.estime, dec && dec.estime, t4 && t4.estime]).toEqual([true, true, true]);
     // Le second chemin : les bulletins de novembre (Mourad et Parti) et de décembre (Mourad seul : Parti est sorti) établis.
+    // (1.390.392) Octobre de Parti, fini et sans bulletin, est dû lui aussi : la CNSS du trimestre le compte.
+    etablir(d, d.employees[1], 2026, 10);
     etablir(d, d.employees[0], 2026, 11); etablir(d, d.employees[1], 2026, 11); etablir(d, d.employees[0], 2026, 12);
     expect(nov.amount).toBe(-C.declarationMensuelleSalaires(d, 2026, 11).total);
     expect(dec.amount).toBe(-C.declarationMensuelleSalaires(d, 2026, 12).total);
     expect(t4.amount).toBe(-C.cnssDeclaration(d, 2026, 4).total);
-    // Parti n'a ni octobre (passé, sans bulletin : rien d'estimé) ni décembre : la CNSS du trimestre ne compte que novembre.
-    expect(C.cnssDeclaration(d, 2026, 4).rows.find((r: Obj) => r.employeeId === 'e2').months).toBe(1);
+    // Parti est sorti le 30 novembre : la CNSS du trimestre compte octobre et novembre, jamais décembre.
+    expect(C.cnssDeclaration(d, 2026, 4).rows.find((r: Obj) => r.employeeId === 'e2').months).toBe(2);
     // Établis, ils sortent pour leur montant à eux, et la prévision ne change pas d'un millime.
     const g = C.cashForecast(d, d.company, 90, JOUR);
     expect([ev(g, 'tva@2026-12-28').amount, ev(g, 'tva@2027-01-28').amount, ev(g, 'cnss-2026-T4').amount]).toEqual([nov.amount, dec.amount, t4.amount]);
