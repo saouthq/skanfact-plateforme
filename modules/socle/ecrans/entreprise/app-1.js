@@ -23104,7 +23104,7 @@
         : b.breakEven == null
         ? `<div class="mg-vide">${lfIc('recherche', 24, 1.6)}<b>Aucune vente en ${h(s.year)}</b><span>Le seuil se calcule dès la première facture émise de l'année.</span></div>`
         : `<div class="mg-seuil-g">
-          <div class="mg-cascade"><div class="mg-st"><b>Le résultat de ${h(s.year)}</b>${info('mg.breakeven')}</div>
+          <div class="mg-cascade"><div class="mg-st"><b>Le résultat de ${h(s.year)}${enCours ? ', à ce jour' : ''}</b>${info('mg.breakeven')}</div>
             ${ligne('', 'Chiffre d\'affaires HT', b.revenue, 'fort')}
             ${ligne('−', 'Charges variables', b.variable, '', 'mg.variable')}
             ${dont('coût des sorties de stock', b.cogs, 'stk.cogs')}
@@ -23116,6 +23116,9 @@
             ${b.exceptionnel ? ligne(b.exceptionnel > 0 ? '−' : '+', `${b.exceptionnel > 0 ? 'Moins-value' : 'Plus-value'} de cession d'un bien`, Math.abs(b.exceptionnel), '', 'mg.cession') : ''}
             ${b.change ? ligne(b.change < 0 ? '−' : '+', `${b.change < 0 ? 'Perte' : 'Gain'} de change`, Math.abs(b.change), '', 'compta.change') : ''}
             ${ligne('=', b.result < 0 ? 'Perte' : 'Résultat', b.result, `total ${b.result < 0 ? 'rouge' : 'vert'}`)}
+      // (1.390.388) Une année en cours se lit à ce jour : le résultat, l'amortissement, le seuil, et le seuil par mois (rapporté
+      // aux mois commencés ; divisé par douze, trois mois de salaires donnaient le quart de ce qu'il faut vendre).
+      const enCours = String(s.year) === C.today().slice(0, 4), moisComptes = enCours ? Number(C.today().slice(5, 7)) : 12;
           </div>
           ${/* (1.300.0, revue des Marges : l'électricien sans loyer ni bulletin notés) Sans charge fixe notée, le seuil valait
               zéro et la page disait « Tu l'as dépassé » : une phrase rassurante sur un univers vide. Elle dit ce qui manque. */''}
@@ -23125,10 +23128,10 @@
             <p class="small mu">Note tes dépenses fixes dans les Achats (catégories « Loyer et charges locatives », « Assurances »…) et tes salaires dans la Paie : le seuil se lira ici.</p>
           </div>` : `<div class="mg-point"><div class="mg-st"><b>Le chiffre d'affaires minimum</b></div>
             <b class="mg-gros">${montantU(b.breakEven, cur)}</b>
-            <p>pour couvrir tes charges fixes sur l'année. ${b.reached ? `<span class="vert">Tu l'as dépassé de ${C.money(b.gap, cur)}.</span>` : `<span class="rouge">Il t'en manque ${C.money(-b.gap, cur)}.</span>`}</p>
+            <p>pour couvrir tes charges fixes ${enCours ? 'notées à ce jour' : 'sur l\'année'}. ${b.reached ? `<span class="vert">Tu l'as dépassé de ${C.money(b.gap, cur)}.</span>` : `<span class="rouge">Il t'en manque ${C.money(-b.gap, cur)}.</span>`}</p>
             <div class="gauge"><div class="g-bar"><i style="width:${pctOf(b.revenue)}%"></i><span class="g-mark" style="inset-inline-start:${pctOf(b.breakEven)}%" title="Seuil de rentabilité"></span></div>
               <div class="g-legend"><span><strong>${C.money(b.revenue, cur)}</strong> réalisés</span><span class="mu">seuil ${C.money(b.breakEven, cur)}</span></div></div>
-            <div class="mg-par"><span><b>${C.money(C.round3(b.breakEven / 12), cur)}</b><small>par mois</small></span><span><b>${C.money(C.round3(b.breakEven / 220), cur)}</b><small>par jour ouvré</small></span></div>
+            <div class="mg-par"><span><b>${C.money(C.round3(b.breakEven / moisComptes), cur)}</b><small>par mois${enCours && moisComptes > 1 && moisComptes < 12 ? `, sur ${moisComptes} mois` : ''}</small></span><span><b>${C.money(C.round3(b.breakEven / (220 * moisComptes / 12)), cur)}</b><small>par jour ouvré</small></span></div>
           </div>`}</div>`;
       // (1.263.0, revue métier du 03/11) L'année MOIS PAR MOIS : quand l'entreprise devient-elle rentable ? Chaque mois par
       // la même fonction que l'année ; le cumul dit le mois où l'on repasse au-dessus de zéro pour de bon.
@@ -23143,7 +23146,7 @@
           <div class="mg-legende"><span><i class="p"></i>mois gagnant</span><span><i class="n"></i>mois perdant</span><span><i class="l"></i>cumul depuis janvier</span></div>
           <div class="mg-graphe-b">${grapheMois(mm, cur)}</div>
           <div class="lf-tab scroll-x"><table class="list lf-table mg-table mg-mois-t" data-sans-cartes><thead><tr><th>Mois</th><th class="r">Chiffre d'affaires HT</th><th class="r">Marge sur coûts variables</th><th class="r">Charges fixes</th><th class="r">Résultat du mois</th><th class="r">Cumul</th></tr></thead><tbody>
-            ${mm.mois.map(x => x.commence ? `<tr${mm.depuis && mm.depuis.mois === x.mois ? ' class="mg-depuis"' : ''}><th scope="row">${h(x.label)}</th><td class="r">${lfMontant(x.revenue, cur)}</td><td class="r">${lfMontant(x.marginOnVariable, cur)}</td><td class="r">${lfMontant(x.fixed, cur)}</td>
+            ${mm.mois.map(x => x.commence || x.revenue || Math.abs(x.result) >= 0.0005 ? `<tr${mm.depuis && mm.depuis.mois === x.mois ? ' class="mg-depuis"' : ''}><th scope="row">${h(x.label)}</th><td class="r">${lfMontant(x.revenue, cur)}</td><td class="r">${lfMontant(x.marginOnVariable, cur)}</td><td class="r">${lfMontant(x.fixed, cur)}</td>
               <td class="r m${x.result < 0 ? ' rouge' : ''}">${lfMontant(x.result, cur)}</td><td class="r${x.cumul < 0 ? ' rouge' : ' vert'}">${lfMontant(x.cumul, cur)}</td></tr>`
               : `<tr class="mu"><th scope="row">${h(x.label)}</th><td class="r" colspan="5">pas encore commencé</td></tr>`).join('')}
           </tbody></table></div>

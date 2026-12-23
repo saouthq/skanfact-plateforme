@@ -2140,7 +2140,9 @@
   // Résultat simple de la période : ce que tu as facturé moins ce que tu as dépensé, hors taxes.
   // Ce n'est PAS le résultat comptable : il manque les amortissements, les stocks, les salaires et
   // les provisions. À VÉRIFIER avec le comptable — c'est un ordre de grandeur, pas un bilan.
-  function simpleResult(data, company, period) {
+  // (1.390.388) L'amortissement s'arrête à AUJOURD'HUI, jour par jour, comme tout le reste du résultat : l'année en cours en
+  // retirait déjà les huit mois à venir (18 940,138 en haut des Marges, 19 873,471 au cumul du mois, plus bas).
+  function simpleResult(data, company, period, todayIso) {
     const sales = salesJournal(data, company, period);
     const buys = purchaseJournal(data, company, period);
     const produits = round3(sales.reduce((s, r) => s + r.ht, 0));
@@ -2174,7 +2176,8 @@
       .reduce((s2, e) => s2 + e.debit - e.credit, 0));
     // L'achat d'une immobilisation n'est pas une charge, mais son AMORTISSEMENT en est une : sans lui,
     // le résultat de l'année d'un gros investissement serait artificiellement bon (3.5.0).
-    const depreciation = depreciationFor(data, period);
+    const t = todayIso || today();
+    const depreciation = depreciationFor(data, period && period.to > t ? { ...period, to: t } : period);
     // La paie n'est pas un achat : elle a sa propre page, mais c'est bien une charge de la période,
     // et la plus lourde de toutes dès qu'il y a un salarié (5.0.0). On compte le COÛT EMPLOYEUR.
     const payroll = payrollCost(data, period);

@@ -4013,8 +4013,8 @@
   // marchandise d'un article non suivi. Chaque morceau est rangé fixe ou variable ; la cession d'un
   // bien (sa valeur au 675, son prix au 775) n'est ni l'un ni l'autre : elle ne se répète pas, elle
   // entre dans le résultat sans déplacer le seuil.
-  function breakEven(data, company, period) {
-    const r = simpleResult(data, company, period);
+  function breakEven(data, company, period, todayIso) {
+    const r = simpleResult(data, company, period, todayIso);
     const revenue = r.produits;
     let fixedAchats = 0, variableAchats = 0;
     (data.purchases || []).filter(p => inPeriod(p.date, period && period.from, period && period.to)).forEach(p => {
@@ -4062,12 +4062,12 @@
   function margeMoisParMois(data, company, year, todayIso) {
     const y = Number(year), t = todayIso || today();
     const pad = n => String(n).padStart(2, '0');
-    const annee = breakEven(data, company, { from: `${y}-01-01`, to: `${y}-12-31` });
+    const annee = breakEven(data, company, { from: `${y}-01-01`, to: `${y}-12-31` }, t);
     let cumul = 0;
     const mois = [];
     for (let m = 1; m <= 12; m++) {
       const from = `${y}-${pad(m)}-01`, to = addDays(from, daysInMonth(y, m) - 1);
-      const b = breakEven(data, company, { from, to });
+      const b = breakEven(data, company, { from, to }, t);
       cumul = round3(cumul + b.result);
       mois.push({ mois: m, from, to, label: MONTHS_FR[m - 1], commence: from <= t,
         revenue: b.revenue, marginOnVariable: b.marginOnVariable, fixed: round3(b.fixed + b.exceptionnel - b.change), result: b.result, cumul });
