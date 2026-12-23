@@ -39304,7 +39304,7 @@ prouver $'V40H — l\'objet d\'un avoir anglais en français' modules/socle/mote
 prouver $'V40I — l\'objet d\'une pièce anglaise s\'imprime sans se traduire' modules/socle/moteur/core-2.js \
   $'font-size:10.5pt">${escapeHtml(dit(doc.subject))}</div>' \
   $'font-size:10.5pt">${escapeHtml(doc.subject)}</div>' \
-  $'1.390.395 : aucune pièce en anglais ne garde un mot français'
+  $'facture d\'un contrat sans objet'
 prouver $'V40J — le relevé anglais garde « Avoir sur facture »' modules/socle/moteur/core-2.js \
   $'const libelle = l => dansSaLangue(l.libelle, lang, l.contrat) || (' \
   $'const libelle = l => l.libelle || (' \

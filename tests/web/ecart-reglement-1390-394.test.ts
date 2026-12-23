@@ -23,10 +23,12 @@ describe('1.390.394 : solder le millime d\'arrondi', () => {
     const payer = async (montant: string) => {
       await p.locator('#pay').click();
       await fenetre(p).locator('[name=amount]').waitFor({ timeout: 15_000 });
-      const haut = async () => Math.round((await fenetre(p).locator('[name=date]').boundingBox())?.y ?? 0);
+      // La case qui paraît ne pousse pas les cases suivantes sous le doigt. On mesure le champ que l'on voit (`[name=date]` est
+      // caché : il n'a pas de place, et la mesure disait toujours zéro).
+      const haut = async () => Math.round((await fenetre(p).locator('.datefield').first().boundingBox())?.y ?? 0);
       const avant = await haut();
+      expect(avant).toBeGreaterThan(0);
       await fenetre(p).locator('[name=amount]').fill(montant);
-      // La case qui paraît ne pousse pas les cases suivantes sous le doigt.
       expect(await haut()).toBe(avant);
     };
     // Une vraie partie de la facture : rien à solder.
@@ -61,6 +63,8 @@ describe('1.390.394 : solder le millime d\'arrondi', () => {
     const retirer = await p.locator('#pay-panel .row-menu-solo').boundingBox(), montant = await p.locator('#pay-panel tbody tr').last().locator('td.r').boundingBox(), cadre = await p.locator('#pay-panel').boundingBox();
     expect(retirer?.x).toBeGreaterThanOrEqual((montant?.x ?? 0) + (montant?.width ?? 0) - 1);
     expect((retirer?.x ?? 0) + (retirer?.width ?? 0)).toBeLessThanOrEqual((cadre?.x ?? 0) + (cadre?.width ?? 0));
+    // Son mot tient dans son bouton : trop étroit, il débordait sur le montant (la place du bouton, elle, restait juste).
+    expect(await p.locator('#pay-panel .row-menu-solo').evaluate((b) => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0);
     await photo('soldee');
     await aller('#/client/c-lot');
     await expect.poll(vue, { timeout: 15_000 }).toContain('ne te doit rien');
