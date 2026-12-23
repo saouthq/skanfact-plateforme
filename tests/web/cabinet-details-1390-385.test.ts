@@ -210,10 +210,18 @@ describe('les gênants de tous les jours au cabinet (1.390.385)', () => {
     await expect.poll(async () => [await p.locator('#sa-libelle').count(), await p.locator('.sa-depuis').count()], { timeout: 20_000 }).toEqual([1, 0]);
     expect(await p.locator('#sa-libelle').inputValue()).toBe('');
     // N23 : un mois fini, une écriture oubliée : le bouton de l'en-tête ouvre la grille, le curseur sur la date.
-    await d.valider(await d.saisir('2026-03-12', 'OD', 'OD-1', 'Honoraires', [['6226', '100,250', ''], ['401', '', '100,250']]));
+    const pneus = await d.saisir('2026-03-12', 'AC', 'PE-12', 'Pneus Express', [['6061', '100,250', ''], ['401', '', '100,250', 'Pneus Express']]);
+    await d.valider(pneus);
+    await deposer('Facture pneus', 'pneus.png');
+    const doc = ((await api('GET', `/cabinets/${cabinet}/classeur/${d.ent}/documents`, nejla.jeton)).corps.documents as { id: string; titre: string }[]).find((x) => x.titre === 'Facture pneus');
+    expect((await api('POST', `/cabinets/${cabinet}/classeur/${d.ent}/documents/${doc?.id}/classement`, nejla.jeton, { classee: true, raison: 'jointe', ecriture: pneus })).statut).toBe(200);
     await aller(p, cabinet, `#/dossier/${d.ent}/comptabilite/saisie/2026`);
     await p.locator('.cp-an .cp-mo').filter({ hasText: /mars/i }).first().click();
-    await expect.poll(() => p.locator('#sa-date').isVisible().catch(() => false)).toBe(false);
+    const fini = p.locator('#sx-mois-fini');
+    await expect.poll(() => fini.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Mars : tout est saisi 1 pièce traitée · 1 écriture validée · rien n'attend au brouillard\./);
+    expect(await p.locator('#sa-date').isVisible().catch(() => false)).toBe(false);
+    // Sa mise en page : la coche reste une pastille à gauche, le bouton garde sa taille (ils s'étiraient sur un tiers chacun).
+    expect(await fini.evaluate((x) => [(x.querySelector('.sx-vide-ic') as HTMLElement).offsetWidth <= 40, (x.querySelector('.cp-gestes') as HTMLElement).offsetWidth <= (x.querySelector('#sx-vers-declaration') as HTMLElement).offsetWidth + 8])).toEqual([true, true]);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-details-4-mois-fini.png') });
     await p.locator('#cp-ecrire').click();
     await expect.poll(() => p.locator('#sa-date').isVisible().catch(() => false), { timeout: 10_000 }).toBe(true);

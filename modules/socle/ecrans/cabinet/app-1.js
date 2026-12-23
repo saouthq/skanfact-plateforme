@@ -8074,10 +8074,11 @@
   // (`KC.dateDuMiroir`) : jamais hors de l'exercice, ni avant l'écriture ; le 1er janvier pour des à-nouveaux.
   // (1.390.385, N29) Il se CHOISIT, et part du dernier jour du premier mois que le cabinet n'a pas encore déposé : posé
   // d'office au 6 avril, le miroir d'une TVA prise en trop attendait la déclaration d'avril, quand mars restait à déposer.
-  const moisDeclareCp = (dossier, m) => avantMission(dossier, m) || !!(lireLivreFd(livresState.livre).decl[m] || {}).deposee;
+  const dejaDeclareCp = dossier => { const { decl } = lireLivreFd(livresState.livre); return m => avantMission(dossier, m) || !!(decl[m] || {}).deposee; };
   function jourMiroirPropose(dossier, e, jour) {
+    const declare = dejaDeclareCp(dossier);
     let m = String(e.date).slice(0, 7);
-    while (m < jour.slice(0, 7) && moisDeclareCp(dossier, m)) m = moisSuivant(m);
+    while (m < jour.slice(0, 7) && declare(m)) m = moisSuivant(m);
     const fin = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).toISOString().slice(0, 10);
     return KC.dateDuMiroir(livresState.livre, e, fin < jour ? fin : jour);
   }
@@ -8088,7 +8089,7 @@
        ne se corrige qu'au jour où elle s'ouvre. Pour un simple écart avec la clôture de ${esc(String(Number(ex.annee) - 1))}, son
        onglet Exercice le pose en à-nouveaux complémentaires, sans rien contre-passer.`;
     }
-    return moisDeclareCp(dossier, m) ? `<b>${esc(cap(moisLong(m)))} est déjà déposé.</b> La correction entrerait au livre sans changer ce qui a été déclaré : date-la d'un mois à déposer, si tu peux.`
+    return dejaDeclareCp(dossier)(m) ? `<b>${esc(cap(moisLong(m)))} est déjà déposé.</b> La correction entrerait au livre sans changer ce qui a été déclaré : date-la d'un mois à déposer, si tu peux.`
       : `La correction entre dans la déclaration ${esc(deMois(m))}, pas encore déposée. L'écriture d'origine garde sa date, et les deux restent dans le journal.`;
   }
 

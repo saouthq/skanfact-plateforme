@@ -3950,7 +3950,10 @@
       }
       drawLivres(root, dossier);
     }; });
-    { const vb = $('#sx-vers-banque', el); if (vb) { vb.onclick = () => allerSousOnglet(root, dossier, 'banque'); setTimeout(() => { try { vb.focus(); } catch { /* rien */ } }, 0); } }
+    // (1.390.385, N23) Le bouton de l'étape suivante prend le curseur, sauf si la grille est ouverte : « Une écriture »
+    // l'avait posé sur sa date, il repartait aussitôt au bouton, et Entrée menait à la déclaration.
+    const curseurAuBouton = b => setTimeout(() => { const d = $('#sa-date'); if (!d || d.closest('[hidden]')) { try { b.focus(); } catch { /* rien */ } } }, 0);
+    { const vb = $('#sx-vers-banque', el); if (vb) { vb.onclick = () => allerSousOnglet(root, dossier, 'banque'); curseurAuBouton(vb); } }
     const ouvrirVide = km => {
       const mv = moisSx(); sxState.mainVide = mv; if (km) sxState.mode = 'km';
       // (CABSAISIE-11) La grille s'ouvre dans le mois regardé, au premier jour ouvert s'il est validé ; rien de commencé
@@ -3965,7 +3968,7 @@
     };
     for (const [id, km] of [['#sx-vide-main', false], ['#sx-vide-km', true]]) { const b = $(id, el); if (b) b.onclick = () => ouvrirVide(km); }
     const vd = $('#sx-vers-declaration', el);
-    if (vd) { vd.onclick = () => { if (vd.dataset.mois) { declState.mois = vd.dataset.mois; if (vd.dataset.mois !== livresState.mois) { livresState.mois = vd.dataset.mois; livresState.mode = 'mois'; } } allerSousOnglet(root, dossier, 'declaration'); }; setTimeout(() => { try { vd.focus(); } catch { /* rien */ } }, 0); }
+    if (vd) { vd.onclick = () => { if (vd.dataset.mois) { declState.mois = vd.dataset.mois; if (vd.dataset.mois !== livresState.mois) { livresState.mois = vd.dataset.mois; livresState.mode = 'mois'; } } allerSousOnglet(root, dossier, 'declaration'); }; curseurAuBouton(vd); }
     const dm = $('#sx-demander-mois', el);
     if (dm) dm.onclick = () => fenDemanderCl(dossier, { titre: `Les pièces ${deMois(moisSx())}`, piece: `les pièces ${deMois(moisSx())} (factures d'achat, tickets, relevé)`, mois: moisSx() }, { hors: true });
     $$('#sx-papier', el).forEach(z => { const y = P.liste.find(w => w.k === z.dataset.k); if (y) chargerPapierSx(dossier, y, z); });

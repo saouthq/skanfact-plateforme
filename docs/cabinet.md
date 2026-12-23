@@ -2266,9 +2266,10 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
 - **« Confier à… »** relit l'équipe avant d'écrire : le rôle posé est celui de la base. **Qui ne valide pas n'exporte ni le
   FEC, ni la balance, ni le grand livre** (`cadrage/03` § 3.1), à l'écran seulement : il lit les livres de toute façon.
 - **« Déjà déclaré jusqu'à »** attend une réponse : rien n'est coché d'office.
+- **Messages** : « Attend le client » se lit sous le nom du client, qui garde sa ligne entière.
 
 **Une écriture par ticket de caisse** : la règle n'a pas changé. Une seule écriture par Z (`docs/caisse.md`, « l'écriture
 par session ») allégerait le livre d'une boutique ; elle est à décider avec un comptable (**À VÉRIFIER** : par session ou par
 jour).
 
-**Les preuves** : V22A à V23Z8 (`tests/preuves.sh`).
+**Les preuves** : V22A à V23Zb (`tests/preuves.sh`).
