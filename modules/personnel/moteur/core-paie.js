@@ -637,8 +637,12 @@
   // (issue 16, GEST-10) Avec `mois` ({ data, year, month }) : le mois d'une entrée ou d'une sortie se proratise comme le
   // bulletin le fera (`payslipInputForSansPointage`, la même règle) — la prévision de trésorerie projetait un mois plein pour
   // six jours. Les avances n'y sont pas : la prévision les retient à part. Sans `mois`, un mois plein.
+  // (1.390.388) Toujours avec son MOIS, celui qu'on lui donne, sinon celui d'aujourd'hui : la contribution de solidarité est
+  // datée, et une estimation sans mois la retenait encore quand le bulletin ne la retenait plus (« Net estimé » 2 081,722 sur
+  // la fiche, 2 093,551 au bulletin, et la prévision de trésorerie avec elle). Une seule règle, celle de `computePayslip`.
   const saisieDeLaFiche = (employee, settings, mois) => {
     const t = Number((settings || {}).workedDays) || 26;
+    const [an, m] = mois && mois.year && mois.month ? [Number(mois.year), Number(mois.month)] : today().split('-').map(Number);
     if (mois && mois.data && employee) {
       const first = `${mois.year}-${String(mois.month).padStart(2, '0')}-01`, last = addDays(first, daysInMonth(mois.year, mois.month) - 1);
       const entre = employee.hireDate && employee.hireDate > first && employee.hireDate <= last;
@@ -650,7 +654,7 @@
         return { gross: i.gross, workedDays: i.workedDays, bonuses: i.bonuses, prorata: i.prorata, year: mois.year, month: mois.month };
       }
     }
-    return { bonuses: primesDuMois(employee, t, t) };
+    return { bonuses: primesDuMois(employee, t, t), year: an, month: m };
   };
   // Les taux livrés AVANT la 1.59.0, encore gardés dans les barèmes de l'entreprise : « Enregistrer les
   // barèmes » écrit chaque taux, et une entreprise qui l'a fait garde les anciens. On le lui dit (l'onglet

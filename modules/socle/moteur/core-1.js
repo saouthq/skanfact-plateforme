@@ -3657,7 +3657,7 @@
       const coutMois = round3(bulletins.reduce((a, b) => a + (payslipView(b, data).c.employerCost || 0), 0));
       return { coutMois, heuresMois, estime: false, inconnu: !(coutMois > 0) };
     }
-    const coutMois = round3(computePayslip(emp, saisieDeLaFiche(emp, s), s).employerCost || 0);
+    const coutMois = round3(computePayslip(emp, saisieDeLaFiche(emp, s, { year, month }), s).employerCost || 0);
     return { coutMois, heuresMois, estime: true, inconnu: !(coutMois > 0) };
   }
   // Les heures notées sur une affaire, chacune avec son coût (1.263.0). `data.projectTime` :

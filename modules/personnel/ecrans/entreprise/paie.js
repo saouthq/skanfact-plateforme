@@ -650,7 +650,7 @@
         const net = sens() === 'net', champ = $('#se [name=gross]', root);
         $('#se-lbl', root).innerHTML = lbl(net ? `Net voulu par mois (${h(C.normCurrency(cur))})` : `Salaire brut par mois (${h(C.normCurrency(cur))})`, 'pay.gross');
         // On garde la même somme d'un sens à l'autre : le net trouvé devient le brut de départ, et l'inverse.
-        const c0 = C.computePayslip({ grossSalary: brutTrouve, contract: formValues($('#se', root)).contract || 'cdi', headOfFamily: !!formValues($('#se', root)).headOfFamily, children: Number(formValues($('#se', root)).children) || 0 }, {}, st);
+        const c0 = C.computePayslip({ grossSalary: brutTrouve, contract: formValues($('#se', root)).contract || 'cdi', headOfFamily: !!formValues($('#se', root)).headOfFamily, children: Number(formValues($('#se', root)).children) || 0 }, C.saisieDeLaFiche({}, st), st);
         champ.value = C.money(net ? c0.net : brutTrouve, null, 3);
         calc(); champ.focus(); champ.select();
       });
@@ -5332,7 +5332,7 @@
       // Un exemple vaut mieux qu'un barème : on montre ce que ça donne sur un salaire courant.
       const drawDemo = () => {
         const demo = [1000, 1500, 2500, 4000].map(g => {
-          const c = C.computePayslip({ grossSalary: g, children: 0, headOfFamily: false }, {}, { ...readRates(), brackets });
+          const c = C.computePayslip({ grossSalary: g, children: 0, headOfFamily: false }, C.saisieDeLaFiche({}, {}), { ...readRates(), brackets });   // au mois du jour, comme un bulletin
           return `<tr><td>${C.money(g, cur)}</td><td class="r">${C.money(c.cnssEmployee, cur)}</td><td class="r">${C.money(C.round3(c.irpp + c.css), cur)}</td><td class="r"><strong>${C.money(c.net, cur)}</strong></td><td class="r">${C.money(c.employerCost, cur)}</td></tr>`;
         }).join('');
         $('#rf-demo').innerHTML = `<h3 class="sub-h">Ce que ça donne, pour un célibataire sans enfant</h3>

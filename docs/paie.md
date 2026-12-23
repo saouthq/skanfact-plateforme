@@ -2316,8 +2316,9 @@ l'argent ou perdent des données. Ils se réparent dans les gros fichiers (excep
   l'année » ne se dit plus juste. **Le serveur lit la même règle** dans le moteur de l'écran et refuse un bulletin de 2027
   qui retient encore la CSS (un onglet resté sur l'ancien code), avec le geste qui débloque. Une loi de finances relue
   avance ces deux dates dans une nouvelle version. Un salaire de décembre 2026 payé en janvier garde la CSS (le mois du
-  bulletin fait foi : À VÉRIFIER). Reste à faire : comparer tout le barème aux règles du mois ; les estimations sans mois
-  (fiche, coût d'une heure, trésorerie) gardent la CSS (environ 0,4 % d'écart avec le bulletin de janvier). Tests :
+  bulletin fait foi : À VÉRIFIER). Reste à faire : comparer tout le barème aux règles du mois. (1.390.388) Une estimation de
+  l'entreprise (fiche, liste, coût d'une embauche, avance, trésorerie) porte le mois qu'elle estime, sinon celui du jour
+  (`saisieDeLaFiche`) : elle suit la même date de fin que le bulletin, et dit le même net que lui. Tests :
   `tests/moteur/paie-css-2027.test.ts`, `tests/v10/paie.test.ts`, `tests/web/paie-1256-gestes.test.ts` (février 2027 à la
   souris) ; preuves `paie 10.1-1 a` à `m`.
 - **1.266.4 — Le pointage se fusionne case par case** (point 2). Il n'était pas dans la fusion : dès qu'un enregistrement

@@ -25,6 +25,8 @@ const core = ecranDeLaPlateforme('core.js') as {
   payslipInputFor: (d: Obj, e: Obj, y: number, m: number) => Obj;
   controlesDuMois: (d: Obj, y: number, m: number) => { id: string; ok: boolean; titre?: string; dit?: string }[];
   DEFAULT_COMPANY: Obj;
+  payrollSettings: (d: Obj) => Obj; saisieDeLaFiche: (e: Obj, s: Obj, mois?: Obj) => Obj; today: () => string;
+  cashForecast: (d: Obj, c: Obj, jours: number, jour: string, o: Obj) => { events: { kind: string; amount: number }[] };
 };
 
 const SONIA = { id: 's1', name: 'Sonia Trabelsi', grossSalary: 1234.567, headOfFamily: true, children: 2, contract: 'cdi', hireDate: '2025-03-01', active: true, cnss: '223344-55', method: 'virement' };
@@ -44,9 +46,27 @@ describe('la CSS s\'arrête avec sa règle', () => {
     const saisonnier = compta.baremesPaie({ regimesContrat: { saisonnier: { solidarity: 0.5 } } });
     expect(compta.computePayslip({ ...SONIA, contract: 'saisonnier' }, { ...SAISIE, year: 2026, month: 6 }, saisonnier).css).toBe(5.421);
     expect(compta.computePayslip({ ...SONIA, contract: 'saisonnier' }, { ...SAISIE, year: 2027, month: 6 }, saisonnier).css).toBe(0);
-    // Sans mois (une estimation de la fiche), rien ne se coupe ; un mois lu en texte se lit comme un nombre.
+    // Sans mois, le calcul nu ne coupe rien ; un mois lu en texte se lit comme un nombre.
     expect(compta.computePayslip(SONIA, SAISIE, compta.baremesPaie({})).css).toBe(5.421);
     expect([compta.cssPoseePour('2027', '1'), compta.cssPoseePour(2026, 12), compta.cssPoseePour(null, null)]).toEqual([false, true, true]);
+  });
+
+  // (1.390.388, Y17) Une agence de 2029 lisait 2 093,551 sur le bulletin et « Net estimé » 2 081,722 sur la fiche : l'estimation
+  // n'avait pas de mois, et retenait la solidarité que le bulletin ne retient plus.
+  it('le net estimé de la fiche et la prévision suivent la même règle que le bulletin, au mois du jour', () => {
+    const reglages = core.payrollSettings({ payrollSettings: {} });
+    const bulletin = (y: number, m: number) => compta.computePayslip(SONIA, { ...SAISIE, bonuses: [], year: y, month: m }, reglages).net;
+    const estime = (mois?: Obj) => compta.computePayslip(SONIA, core.saisieDeLaFiche(SONIA, reglages, mois), reglages).net;
+    expect([estime({ year: 2026, month: 12 }), estime({ year: 2029, month: 4 })]).toEqual([bulletin(2026, 12), bulletin(2029, 4)]);
+    expect(estime({ year: 2029, month: 4 })).toBeGreaterThan(estime({ year: 2026, month: 12 }) as number);
+    // Sans mois : celui d'aujourd'hui, jamais « aucun mois ».
+    const [y, m] = core.today().split('-').map(Number) as [number, number];
+    expect(core.saisieDeLaFiche(SONIA, reglages)).toMatchObject({ year: y, month: m });
+    expect(estime()).toBe(bulletin(y, m));
+    // La prévision de trésorerie, un an plus tard : le salaire à venir sort au net du bulletin.
+    const d = { company: { ...core.DEFAULT_COMPANY }, employees: [SONIA], payslips: [], documents: [], purchases: [], recurring: [], movements: [], accounts: [], advances: [], fiscalDeadlines: [] };
+    const prevu = core.cashForecast(d, d.company, 60, '2029-04-06', { impots: false }).events.filter((e) => e.kind === 'salaire-prevu');
+    expect(prevu.map((e) => e.amount)).toEqual([-Number(bulletin(2029, 4)), -Number(bulletin(2029, 5))]);
   });
 
   it('le bulletin imprimé dit pourquoi janvier 2027 n\'a pas de CSS ; décembre 2026 garde sa ligne à 5,421', () => {
