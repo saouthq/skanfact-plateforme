@@ -22844,7 +22844,7 @@ prouver 'tréso 1.266 d : les salaires des mois sans bulletin ne sortent plus' m
   '    if (o.salaires !== false) {' '    if (false) {' \
   'les salaires des mois sans bulletin sortent, au net du contrat, à la fin de chaque mois'
 prouver 'tréso 1.266 e : une TVA déjà déclarée sort encore de la prévision' modules/socle/moteur/core-2.js \
-  '          if (!done.has(fiscalFilingId('\''tva'\'', d)) && !payeeAilleurs) {' '          if (!payeeAilleurs) {' \
+  $'if (!done.has(fiscalFilingId(\'tva\', d)) && ailleurs !== true) {' $'if (ailleurs !== true) {' \
   'la TVA du mois écoulé sort le 28, estimée sur ce qui est saisi ; déclarée, elle ne sort plus'
 prouver 'tréso 1.266 f : un loyer déjà noté payé sort une seconde fois' modules/socle/moteur/core-2.js \
   '        if (notees.has(`${m.id}@${d}`) || noteeAMain(m, d)) continue;' '        if (noteeAMain(m, d)) continue;' \
@@ -23196,10 +23196,10 @@ PTR3='le salaire prévu et le coût d'"'"'une heure d'"'"'un mois sans bulletin 
 WPAV='« Une avance ou un prêt » : le net habituel compte les primes de la fiche, et la retenue de 360 DT n'"'"'est pas « beaucoup »'
 CPAV='une avance au Cabinet : le net habituel compte les primes de la fiche, et 360 DT ne se dit pas « lourd »'
 prouver 'paie 10.1-4 a : la part paie payée à part sort une seconde fois' modules/socle/moteur/core-2.js \
-  'if (!sociales.has(`dm-${yy}-${pad2(mois)}`)) {' 'if (true) {' \
+  $'const sal = sociales.has(`dm-${yy}-${pad2(mois)}`) ? 0 : round3(' $'const sal = round3(' \
   "$PTR1"
 prouver 'paie 10.1-4 b : la part paie d'"'"'un mois sans bulletins n'"'"'est pas prévue' modules/socle/moteur/core-2.js \
-  '              sal = round3(sansBulletin(yy, mois).reduce(' '              void (sansBulletin(yy, mois).reduce(' \
+  $'round3(partPaieDuMois(data, yy, mois) + retenuesPrevues(yy, mois))' $'round3(partPaieDuMois(data, yy, mois))' \
   "$PTR2"
 prouver 'paie 10.1-4 c : la CNSS du trimestre ne compte que les bulletins faits' modules/socle/moteur/core-2.js \
   'const total = c ? round3(c.total + cotisationsPrevues(' 'const total = c ? round3(c.total + 0 * cotisationsPrevues(' \
@@ -27883,8 +27883,8 @@ prouver 'paie 1.355.7 f : l'\''étape ne dit pas le dépôt du cabinet' 'modules
 prouver 'paie 1.355.7 g : la frise ne reçoit pas le dépôt du cabinet' 'modules/personnel/ecrans/entreprise/paie.js' \
   ', depot: depotDeLaDeclaration(`dm-${y}-${String(m).padStart(2, '\''0'\'')}`, relireDepotPaie) }).etapes;' ' }).etapes;' \
   "$PS13556X"
-prouver 'paie 1.355.7 h : la pastille du mois dit « à déclarer » sous un dépôt du cabinet' 'modules/personnel/ecrans/entreprise/paie.js' \
-  $': deposee ? (passee ?' $': false ? (passee ?' \
+prouver 'paie 1.355.7 h : la pastille du mois dit « à déclarer » sous un dépôt du cabinet' modules/personnel/ecrans/entreprise/paie.js \
+  $'return d.depot ? (d.passee ?' $'return false ? (d.passee ?' \
   "$PS13556X"
 prouver 'paie 1.355.7 i : une fenêtre plus haute que l'\''écran s'\''ouvre défilée jusqu'\''à son premier champ' 'modules/socle/ecrans/entreprise/app-1.js' \
   '{ try { cible.focus({ preventScroll: true }); } catch (_) { cible.focus(); } }' 'cible.focus();' \
@@ -29186,8 +29186,7 @@ prouver $'avoir 1.362.2 n : la copie d\'une facture de contrat garde sa période
 # l'avance qu'une fois, les salariés qu'un mois attend, l'exercice et le mois qui ont commencé, la réponse en retard.
 W=$'l\'exercice qui a commencé, le mois qui a commencé, et janvier sans personne en poste'
 prouver $'paie 1.362.3 a : la prévision sort l\'avance deux fois (le jour du versement, puis dans le salaire entier)' modules/socle/moteur/core-2.js \
-  $'const net = round3((ficheDe(e, y, m).net || 0) - avance);' \
-  $'const net = round3((ficheDe(e, y, m).net || 0));' \
+  $'du = round3(Math.max(0, (ficheDe(e, y, m).net || 0) - avance));' $'du = round3(Math.max(0, (ficheDe(e, y, m).net || 0)));' \
   $'300 DT à 150 par mois : 150 retenus en novembre et en décembre, rien en janvier'
 prouver $'paie 1.362.3 b : la prévision retient plus que ce qui reste de l\'avance' modules/socle/moteur/core-2.js \
   $'(restes[d.advanceId] || 0) - (retenuPrevu[d.advanceId] || 0)' \
@@ -31814,8 +31813,7 @@ prouver $'l7-g6-pas-d-etablir-sous-un-blocage' modules/personnel/ecrans/entrepri
   $'avant25(y, m) ? \'\'' \
   $'le mois : ce qui change un montant retient les bulletins, « Régler d\'abord » mène au pointage ; « Plus tard » remet un rappel à lundi'
 prouver $'l7-g10-le-mois-d-entree-proratise' modules/socle/moteur/core-2.js \
-  $'const net = round3((ficheDe(e, y, m).net || 0) - avance);' \
-  $'const net = round3((ficheDe(e, 0, 0).net || 0) - avance);' \
+  $'du = round3(Math.max(0, (ficheDe(e, y, m).net || 0) - avance));' $'du = round3(Math.max(0, (ficheDe(e, 0, 0).net || 0) - avance));' \
   $'(GEST-10) un salarié qui entre le 24/12 : décembre porte le net proratisé (6 jours sur 26), janvier le net plein'
 prouver $'l7-g16-le-compte-replie' modules/socle/ecrans/entreprise/app-2.js \
   $'<details class="span-2 plus-details" id="mf-cp" ${m.kind === \'virement\' ? \'hidden\' : \'\'}${m.compte ? \' open\' : \'\'}>' \
@@ -32090,7 +32088,7 @@ prouver 'le Cabinet sans la comptabilité qui propose « Réessayer » (1.388.60
   'if (s.data.erreur && Array.isArray(dossier.perimetre) && !dossier.perimetre.includes('\''comptabilite'\'')) {' 'if (false) {' \
   'au Cabinet, un dossier sans la comptabilité dit quoi demander, sans « Réessayer »'
 prouver 'la prévision qui oublie les timbres de la déclaration (1.388.61)' modules/socle/moteur/core-2.js \
-  'const montant = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);' 'const montant = round3((v.toPay || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);' \
+  $'round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal), sal);' $'round3((v.toPay || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal), sal);' \
   'la TVA du mois écoulé sort le 28, estimée sur ce qui est saisi'
 prouver 'la TVA mois par mois sans le montant à déclarer (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
   'const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0) + (m.fodec || 0));' 'const aDeclarer = m => C.round3(m.toPay || 0);' \
@@ -33106,7 +33104,7 @@ prouver 'les listes de pieces repetent la devise' modules/socle/ecrans/entrepris
 
 # 1.390.48 — ce qui changeait de sens passé une date ou un dimanche.
 prouver 'la pastille dit non declaree sur une declaration deposee' modules/personnel/ecrans/entreprise/paie.js \
-  $': deposee ? (passee ? [\'rouge\', \'en retard\'] : [\'ambre\', \'à verser\']) : passee ? [\'rouge\', \'non déclarée\'] : [\'ambre\', \'à déclarer\'];' $': passee ? [\'rouge\', \'non déclarée\'] : deposee ? [\'ambre\', \'à verser\'] : [\'ambre\', \'à déclarer\'];' \
+  $'return d.depot ? (d.passee ? [\'rouge\', \'en retard\'] : [\'ambre\', \'à verser\']) : d.passee ? [\'rouge\', \'non déclarée\'] : [\'ambre\', \'à déclarer\'];' $'return d.passee ? [\'rouge\', \'non déclarée\'] : d.depot ? [\'ambre\', \'à verser\'] : [\'ambre\', \'à déclarer\'];' \
   'jamais « non déclarée »'
 prouver 'un mois valide en retard saute la preparation' modules/socle/ecrans/cabinet/app-1.js \
   'else if (cl === '"'"'pret'"'"' && (mot === '"'"'révisé'"'"' || mot === '"'"'validé'"'"')) attend.push(['"'"'rev'"'"', '"'"'rouge'"'"'' 'else if (false) attend.push(['"'"'rev'"'"', '"'"'rouge'"'"'' \
@@ -34196,7 +34194,7 @@ prouver 'v10 1.390.124 e : l invitation se refuse avant la case' web/public/plat
 # (1.390.125) COLLAB-19 : l'invité accueilli sous son rôle, et la cloche qui dit les arrivées dans l'équipe
 V10AX1=$'le propriétaire lit les arrivées récentes ; un membre lit ses rôles'
 prouver 'v10 1.390.125 a : le serveur ne rend plus les roles' serveur/v10/routes.ts \
-  $'const plus = { paieCachee, roles: [...roles].sort(), arrivees };' $'const plus = { paieCachee, roles: [], arrivees };' \
+  $'const plus = { paieCachee, roles: [...roles].sort(), arrivees, mission: mission ?? [] };' $'const plus = { paieCachee, roles: [], arrivees, mission: mission ?? [] };' \
   "$V10AX1"
 prouver 'v10 1.390.125 b : un membre lit les arrivees' serveur/v10/routes.ts \
   $'const arrivees = !responsable ? [] :' $'const arrivees = false ? [] :' \
@@ -35616,8 +35614,7 @@ prouver $'v10 1.390.235 : le panneau du mois offre encore marquer payee' modules
   $': false ? `<span' \
   $'disent « payée par ton cabinet »'
 prouver $'v10 1.390.235 : la pastille dit a verser une declaration payee' modules/personnel/ecrans/entreprise/paie.js \
-  $'return deposee && deposee.payeeLe ? [\'ok\', \'déclarée\'] :' \
-  $'return false ? [\'ok\', \'déclarée\'] :' \
+  $'return depot && depot.payeeLe ? { etat: \'payee-cabinet\', dE, depot } :' $'return false ? { etat: \'payee-cabinet\', dE, depot } :' \
   $'disent « payée par ton cabinet »'
 prouver $'v10 1.390.235 : l etape dit encore a verser' modules/personnel/moteur/core-paie.js \
   $': depot && depot.le && depot.payeeLe ? `la retenue' \
@@ -35718,14 +35715,10 @@ prouver $'v10 1.390.238 : le toast de validation dit encore au brouillard dans u
   $'\'il ne change plus\'}. ${false' \
   $'janvier ne dit pas'
 prouver $'v10 1.390.238 : la prevision compte la declaration payee par le cabinet' modules/socle/moteur/core-2.js \
-  $'const payeeAilleurs = typeof o.tvaPayeeAilleurs === \'function\' && o.tvaPayeeAilleurs(' \
-  $'const payeeAilleurs = false && o.tvaPayeeAilleurs(' \
+  $'const ailleurs = typeof o.tvaPayeeAilleurs === \'function\' && o.tvaPayeeAilleurs(' $'const ailleurs = false && o.tvaPayeeAilleurs(' \
   $'la prévision ne compte plus'
 prouver $'v10 1.390.238 : la prevision lit le depot sans son paiement' modules/socle/ecrans/entreprise/app-1.js \
-  $'      return !!(d && d.payeeLe);
-    } });' \
-  $'      return !!d;
-    } });' \
+  $'      if (d && d.payeeLe) return true;\n' $'      if (d) return true;\n' \
   $'la prévision ne compte plus'
 # (14/12/2026) « v10 1.390.238 : la prevision relit les livres sans fin » est retirée : depuis la 1.390.253, les livres du
 # cabinet se gardent PAR ANNÉE (`depotsParAnnee`) ; demander un mois de l'année suivante ne relit plus l'autre année, et la
@@ -37323,9 +37316,8 @@ prouver $'V13P le règlement relu de la base sans le seuil de l achat' serveur/c
 
 
 prouver $'V13R la Paie ignore la déclaration mensuelle marquée déposée au calendrier (T33)' modules/personnel/ecrans/entreprise/paie.js \
-  $'if (!parCalendrier && !(data.socialFilings || []).some(f => f.id === `dm-${ym}`)) {' $'if (!(data.socialFilings || []).some(f => f.id === `dm-${ym}`)) {' \
+  $'if ((data.fiscalFilings || []).some(f => String(f.id || \'\').startsWith(`tva@${suivant}`))) return { etat: \'calendrier\' };' $'' \
   $'Aujourd\'hui et son bouton vert'
-
 prouver $'V13S l achat neuf ne garde pas le seuil du jour' modules/socle/ecrans/entreprise/app-1.js \
   $'    else if (sr > 0) p.seuilRetenue = sr;\n' $'' \
   $'T17 (1.390.33'
@@ -37959,12 +37951,12 @@ prouver $'V27G — le brouillon d\'un contrat garde l\'ancienne règle d\'arrond
   $'      discountRate: rec.discountRate || 0,' \
   $'(Y9-c) le brouillon de l\'écran et la facture émise seule, au même millime'
 prouver $'V27H — la prévision attend la facture d\'un contrat au délai des réglages' modules/socle/moteur/core-2.js \
-  $'          const due = inv.dueDate;\n' \
-  $'          const due = addDays(d, delaiJours(company.paymentTermsDays, 30));\n' \
+  $'        const due = inv.dueDate > t ? inv.dueDate : t;\n' \
+  $'        const due = addDays(d, delaiJours(company.paymentTermsDays, 30));\n' \
   $'la prévision de trésorerie compte la facture d\'un contrat à sa vraie somme, à son échéance, jusqu\'à sa fin'
 prouver $'V27I — la prévision facture un contrat après sa fin' modules/socle/moteur/core-2.js \
-  $' && !(r.endDate && d > r.endDate); i++) {\n        if (d >= t) {' \
-  $'; i++) {\n        if (d >= t) {' \
+  $'for (let i = 0; i < 24 && d && d <= horizon && !(r.endDate && d > r.endDate); i++) {' \
+  $'for (let i = 0; i < 24 && d && d <= horizon; i++) {' \
   $'la prévision de trésorerie compte la facture d\'un contrat à sa vraie somme, à son échéance, jusqu\'à sa fin'
 prouver $'V27J — le total de la fiche client compte un brouillon' modules/socle/ecrans/entreprise/app-1.js \
   $'    const comptent = emises.length ? emises : ventes;' \
@@ -38887,9 +38879,11 @@ prouver $'V35M — le lecteur des tableurs part avec la première ouverture' web
 prouver $'V21R — les salaires du mois fini sans bulletin quittent la prévision' modules/socle/moteur/core-2.js \
   $'if (fin === finAvant) return dejaDu.salaires(' $'if (false) return dejaDu.salaires(' $'le solde prévu au 15 juin est le même, lu chaque jour'
 prouver $'V21S — la CNSS échue quitte la prévision' modules/socle/moteur/core-2.js \
-  $'if (cnss) dejaDu.cotisations(data, t).filter(' $'if (false) dejaDu.cotisations(data, t).filter(' $'le solde prévu au 15 juin est le même, lu chaque jour'
+  $'const echues = dejaDu.cotisations(data, t).filter(' $'const echues = [].filter(' \
+  $'le solde prévu au 15 juin est le même, lu chaque jour'
 prouver $'V21T — chez un cabinet, la déclaration en retard se compte sans regarder ses livres' modules/socle/moteur/core-2.js \
-  $'.filter(x => typeof o.tvaEchue !== \'function\' || o.tvaEchue(x.mois))' $'' $'marqué déposé, payé ou établi : la ligne sort, une seule fois'
+  $'selonLeCabinet(typeof o.tvaEchue === \'function\' ? o.tvaEchue(x.mois) : true, x.amount, x.salaires)' $'selonLeCabinet(true, x.amount, x.salaires)' \
+  $'marqué déposé, payé ou établi : la ligne sort, une seule fois'
 prouver $'V21U — en janvier, décembre ne se lit pas' modules/socle/moteur/core-2.js \
   $'m = ((m0 + 12) % 12) + 1;' $'m = (m0 % 12) + 1;' $'un salarié saisi ce mois-ci, ou sorti avant'
 prouver $'V21V — un salaire inventé en retard quand rien ne dit depuis quand la paie se fait ici' modules/personnel/moteur/core-paie.js \
@@ -38978,6 +38972,36 @@ prouver $'V21ZI — régler un achat en cours de modification perd ce qui était
 prouver $'V21ZJ — le papier du fournisseur se dit attestation officielle' modules/socle/ecrans/entreprise/app-1.js \
   $' Il ne remplace pas l\'attestation officielle de retenue à la source.</p>' $'</p>' $'le détail de la retenue remis au fournisseur : le logo, le cachet, la signature'
 
+prouver $'V21ZK — l\'accueil garde une déclaration que le cabinet a déposée et payée' modules/socle/ecrans/entreprise/app-1.js \
+  $'if ((vue === \'dashboard\' || vue === \'tresorerie\')' $'if ((vue === \'tresorerie\')' $'la ligne, le panneau, la pastille et l\'étape disent'
+prouver $'V21ZL — la fenêtre El Fatoora promet un dépôt qui n\'est pas ouvert' modules/socle/ecrans/entreprise/app-1.js \
+  $': aVenir(\'efacture\') ? `<ol class="teif-suite" id="teif-avenir">' $': false ? `<ol class="teif-suite" id="teif-avenir">' $'soumise, Nadia voit avant le numéro ce qui empêcherait le fichier'
+prouver $'V21ZM — une déclaration déposée à zéro par le cabinet compte notre calcul' modules/socle/moteur/core-2.js \
+  $'typeof dit === \'number\' ? round3(dit + sal) : calcule' $'typeof dit === \'nombre\' ? round3(dit + sal) : calcule' $'déposée par le cabinet : ce que SES livres font verser'
+prouver $'V21ZN — un salaire noté par un mouvement sort deux fois' modules/socle/moteur/core-2.js \
+  $'let deja = verseALaMain(y, m);' $'let deja = 0;' $'un salaire noté par un mouvement, sans bulletin, ne sort pas deux fois'
+prouver $'V21ZO — le salaire du mois d\'avant paie le mois' modules/socle/moteur/core-2.js \
+  $'const du = `${y}-${pad2(m)}-16`, au =' $'const du = `${y}-${pad2(m)}-01`, au =' $'un salaire noté par un mouvement, sans bulletin, ne sort pas deux fois'
+prouver $'V21ZP — sans bulletin, les retenues disparaissent le lendemain de leur date' modules/socle/moteur/core-2.js \
+  $'tvaEchue(data, company, t, retenuesPrevues).forEach' $'tvaEchue(data, company, t).forEach' $'sans bulletin d\'avril : les retenues restent dues le 29 mai'
+prouver $'V21ZQ — la CNSS d\'un trimestre sans bulletin disparaît le lendemain' modules/personnel/moteur/core-paie.js \
+  $'if (c.dueDate < t && !(c.total > 0.0005) && !dus.some' $'if (c.dueDate < t && c.total < 0 && !dus.some' $'un trimestre de CNSS sans aucun bulletin'
+prouver $'V21ZR — « 0,000 DT de CNSS en retard »' modules/socle/moteur/core-2.js \
+  $'          if (total > 0.0005) events.push({ date: t, amount: -total, kind: \'fiscal\', estime: true, late: true, label: `${cnss.label}' $'          if (total > -1) events.push({ date: t, amount: -total, kind: \'fiscal\', estime: true, late: true, label: `${cnss.label}' $'un trimestre de CNSS sans aucun bulletin'
+prouver $'V21ZS — le brouillon d\'un contrat quitte la prévision' modules/socle/moteur/core-2.js \
+  $'d.status === \'brouillon\' && !d.number && d.recurringId).forEach' $'d.status === \'brouillons\' && !d.number && d.recurringId).forEach' $'un brouillon tiré d\'un contrat garde son argent'
+prouver $'V21ZT — un brouillon ordinaire entre dans la prévision' modules/socle/moteur/core-2.js \
+  $'d.status === \'brouillon\' && !d.number && d.recurringId).forEach' $'d.status === \'brouillon\' && !d.number).forEach' $'un brouillon tiré d\'un contrat garde son argent'
+prouver $'V21ZU — une déclaration de salaires passée manque à « Ce que tu verses »' modules/personnel/ecrans/entreprise/paie.js \
+  $'          if (d.etat !== \'a-faire\' || !d.passee) continue;\n' $'          if (d.etat !== \'a-faire\' || d.passee) continue;\n' $'une déclaration passée se lit dans « Ce que tu verses »'
+prouver $'V21ZV — « aucune retenue » chez qui les achats sont cachés' modules/personnel/ecrans/entreprise/paie.js \
+  $'(bridge.droitsDossier().cachees || []).includes(\'purchases\')' $'(bridge.droitsDossier().cachees || []).includes(\'achats\')' $'une déclaration passée se lit dans « Ce que tu verses »'
+prouver $'V21ZW — « 2 deviss »' modules/socle/ecrans/entreprise/app-1.js \
+  $'(plur || (/[sxz]$/.test(un) ? un : un + \'s\'))' $'(plur || un + \'s\')' $'une déclaration passée se lit dans « Ce que tu verses »'
+prouver $'V21ZX — l\'état CNSS compte le mois entier d\'un salarié entré le 8' modules/personnel/moteur/core-paie.js \
+  $'e.days = round3(e.days + joursPayesDuBulletin(p));' $'e.days = round3(e.days + Math.max(0, (Number(c.workedDays) || 0) - (Number(c.absentDays) || 0)));' $'l\'état CNSS du trimestre compte les jours payés'
+prouver $'V21ZY — sans la messagerie, la paie croit que l\'entreprise dépose elle-même' modules/socle/ecrans/entreprise/app-1.js \
+  $'(bridge.droitsDossier().mission || []).includes(\'declarations\'))' $'(bridge.droitsDossier().missions || []).includes(\'declarations\'))' $'une déclaration passée se lit dans « Ce que tu verses »'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -136,8 +136,16 @@
   // les trimestres de CNSS échus, pas marqués déposés, avec les mois qu'ils couvrent.
   poserDejaDu({
     salaires: (data, y, m) => (debutDePaie(data) ? missingPayslips(data, y, m, { reclamer: true }).filter(e => e.active !== false) : []),
-    cotisations: (data, t) => socialDue(data, t).filter(x => x.kind === 'cnss' && x.late)
-      .map(x => ({ id: x.id, dueDate: x.dueDate, year: x.year, amount: x.amount, months: cnssDeclaration(data, x.year, x.quarter).months, label: `${quarterLabel(x.quarter)} ${x.year}` })),
+    cotisations: (data, t) => {
+      const dus = socialDue(data, t).filter(x => x.kind === 'cnss' && x.late)
+        .map(x => ({ id: x.id, dueDate: x.dueDate, year: x.year, amount: x.amount, months: cnssDeclaration(data, x.year, x.quarter).months, label: `${quarterLabel(x.quarter)} ${x.year}` }));
+      // (1.390.396) Le trimestre qui vient de finir, SANS aucun bulletin (des salariés entrés en mars) : compté jusqu'au jour de son
+      // échéance, il disparaissait le lendemain. À zéro ici : la prévision n'y met que ce que l'accueil réclame (`salaires`).
+      const q0 = Math.floor((Number(t.slice(5, 7)) - 1) / 3), y = Number(t.slice(0, 4)) - (q0 ? 0 : 1), q = q0 || 4;
+      const c = cnssDeclaration(data, y, q), id = `cnss-${y}-T${q}`;
+      if (c.dueDate < t && !(c.total > 0.0005) && !dus.some(x => x.id === id) && !(data.socialFilings || []).some(f => f.id === id)) dus.push({ id, dueDate: c.dueDate, year: y, amount: 0, months: c.months, label: `${quarterLabel(q)} ${y}` });
+      return dus;
+    },
   });
 
   // Les années que la Paie propose (10.14.1) : celles qui portent des bulletins, l'année en cours, ET

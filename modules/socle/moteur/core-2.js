@@ -1498,15 +1498,6 @@
       const cotisationsPrevues = (yy, mois) => mois.reduce((a, mo) => sansBulletin(yy, mo).reduce((b, e) => { const x = ficheDe(e, yy, mo); return round3(b + (x.cnssEmployee || 0) + (x.cnssEmployer || 0) + (x.accident || 0)); }, a), 0);
       if (cnss) {
         const echues = dejaDu.cotisations(data, t).filter(x => x.dueDate >= addDays(t, -95) && !done.has(fiscalFilingId('cnss', x.dueDate)));
-        // (1.390.396) Le dernier trimestre échu SANS aucun bulletin (des salariés entrés en mars) : compté jusqu'au jour de son
-        // échéance, il disparaissait le lendemain. Rien de réclamé par l'accueil : rien d'inventé (`sansBulletin`).
-        for (let d = nextDeadline(cnss, addDays(t, -95)), g = 0; d && d < t && g++ < 3; d = nextDeadline(cnss, addDays(d, 1))) {
-          const soc = echeanceSociale('cnss', d), [, yy, q] = /cnss-(\d{4})-T(\d)/.exec((soc && soc.id) || '') || [];
-          if (yy && !echues.some(x => x.id === soc.id) && !sociales.has(soc.id) && !done.has(fiscalFilingId('cnss', d))) {
-            const c = cnssDeclaration(data, Number(yy), Number(q));
-            if (!(c.total > 0.0005)) echues.push({ id: soc.id, amount: 0, year: Number(yy), months: c.months, label: `${c.label} ${yy}` });
-          }
-        }
         echues.forEach(x => {
           // Un trimestre dont toutes les cotisations valent zéro ne réclame pas « 0,000 DT en retard ».
           const total = round3(x.amount + cotisationsPrevues(x.year, x.months));

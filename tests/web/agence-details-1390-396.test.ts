@@ -77,7 +77,7 @@ describe('les détails trouvés par l\'agence (1.390.396)', () => {
     const sami = { id: 's1', name: 'Sami Gharbi', grossSalary: 1234.5, hireDate: `${ym}-01`, contract: 'cdi', headOfFamily: false, children: 0, active: true, method: 'especes', iban: '', cnss: '', primes: [] };
     const saisie = { gross: 1234.5, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
     const bul = { id: 'b-s1', employeeId: 's1', year: y, month: m, ...saisie, computed: ecran.computePayslip(sami, saisie, ecran.baremesPaie({})), paidDate: aujourdhui, remisLe: aujourdhui, accountId: '', method: 'especes', reference: '', issuedAt: aujourdhui };
-    const devis = (n: number) => ({ id: `d${n}`, type: 'devis', number: '', status: 'brouillon', date: aujourdhui, clientId: 'c1', projectId: 'p1', currency: 'DT', exchangeRate: 1, lines: [{ label: `Lot ${n}`, qty: 1, unitPrice: 1236.75 * n, vatRate: 19, cost: 411.25 }] });
+    const devis = (n: number) => ({ id: `d${n}`, type: 'devis', number: `DEV-${aujourdhui.slice(0, 4)}-00${n}`, status: 'envoyée', date: aujourdhui, clientId: 'c1', projectId: 'p1', currency: 'DT', exchangeRate: 1, lines: [{ label: `Lot ${n}`, qty: 1, unitPrice: 1236.75 * n, vatRate: 19, cost: 411.25 }] });
     const envoi = await api('POST', `/entreprises/${ent}/dossier-v10`, patron, { changements: [
       { collection: 'employees', cle: 's1', contenu: sami }, { collection: 'payslips', cle: 'b-s1', contenu: bul },
       { collection: 'clients', cle: 'c1', contenu: { id: 'c1', name: 'Carthage Textile', address: 'Rue de Marseille, Tunis' } },

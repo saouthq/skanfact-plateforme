@@ -114,6 +114,18 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     await expect.poll(async () => espace(await p.locator('#view').innerText()), { timeout: 15_000 }).not.toContain(echeance);
     await p.waitForTimeout(1500);
     expect(espace(await p.locator('#view').innerText())).not.toContain(echeance);
+    // (1.390.393, relecture avant la mise en ligne) Et quand l'accueil est la PREMIÈRE page ouverte, avec un compte en banque :
+    // la prévision lit alors les livres du cabinet avant les échéances, et sa réponse ne redessinait que la Trésorerie. La
+    // déclaration déposée et payée restait annoncée tant qu'on ne changeait pas de page. Les livres répondent ici en retard,
+    // pour que le premier dessin se fasse sans eux.
+    expect(await client([{ collection: 'accounts', cle: 'biat', contenu: { id: 'biat', name: 'BIAT', kind: 'banque', bank: 'BIAT', rib: '', opening: 8000.5, openingDate: `${ym}-01`, isDefault: true, statementBalance: '' } }])).toBe(200);
+    const q = await page(patron, erreurs);
+    let livresLus = 0;
+    await q.route(/\/compta\/declarations\?annee=/, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); livresLus += 1; });
+    await q.goto(`${serveur.adresse}/v10/?e=${ent}#/`);
+    await q.locator('#a-bonjour').waitFor({ timeout: 20_000 });
+    await expect.poll(() => livresLus, { timeout: 15_000 }).toBeGreaterThan(0);
+    await expect.poll(async () => espace(await q.locator('#view').innerText()), { timeout: 10_000 }).not.toContain(echeance);
     expect(erreurs).toEqual([]);
   }, 240_000);
 

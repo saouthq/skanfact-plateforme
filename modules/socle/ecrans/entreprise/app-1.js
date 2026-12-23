@@ -3009,19 +3009,36 @@
   const facturesDeContratDues = () => C.dueRecurrences(data).reduce((n, r) => n + C.periodesDues(r), 0);
   // (1.390.392, essai de l'agence, Y27) Un mois échu dont les livres du cabinet, LUS, disent qu'il n'est pas payé, et que
   // l'entreprise n'a pas payé elle-même. Pas lus (pas de réseau, pas le droit) : rien ne s'affirme.
+  // Lus, l'écran qui en dépend se redessine : la Trésorerie, et l'accueil, qui calcule la même prévision avant ses échéances
+  // (il gardait sinon une déclaration déposée et payée par le cabinet tant qu'on ne changeait pas de page).
+  const prevoirAvecLesLivres = () => {
+    const vue = routeOf(location.hash);
+    if ((vue === 'dashboard' || vue === 'tresorerie') && !document.querySelector('#modal-root .modal')) render(true);
+  };
+  const livresDuCabinetLus = mois => { const lu = depotsParAnnee.get(Number(String(mois).slice(0, 4))); return lu && !lu.illisible && !(lu.enCours && !lu.garde) ? lu : null; };
+  // (1.390.396, relecture avant la mise en ligne) Ce que la déclaration DÉPOSÉE par le cabinet fait encore verser : le même reste
+  // que le calendrier (`declarationsDuCabinet`). Déposée à zéro, elle ne se compte plus « en retard » d'après nos seules pièces ;
+  // payée en partie, elle garde son reste. Sans total écrit par le cabinet : `null`, et notre calcul sert.
+  const resteAuCabinet = mois => {
+    const lu = livresDuCabinetLus(mois), an = String(mois).slice(0, 4);
+    const x = lu ? C.declarationsDuCabinet(data, company(), an, lu.declarations, C.today()).find(l => l.periode === String(mois)) : null;
+    return x && x.deposee && x.aDecaisser !== null ? (x.payeeCabinet ? 0 : x.resteAVerser) : null;
+  };
   const tvaDueAuCabinet = mois => {
-    const depot = depotDuCabinet(mois, () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); });
-    const lu = depotsParAnnee.get(Number(String(mois).slice(0, 4)));
-    if (!lu || lu.illisible || (lu.enCours && !lu.garde)) return false;
-    return !(depot && depot.payeeLe) && !(C.paiementTvaDe(data, mois).montant > 0.0005);
+    const depot = depotDuCabinet(mois, prevoirAvecLesLivres);
+    if (!livresDuCabinetLus(mois) || (depot && depot.payeeLe)) return false;
+    const reste = depot ? resteAuCabinet(mois) : null;
+    return reste !== null ? reste : !(C.paiementTvaDe(data, mois).montant > 0.0005);
   };
   const optsTreso = (plus) => ({ tvaEchue: tvaChezCabinet() ? tvaDueAuCabinet : true, ...plus,
     tvaPayeeAilleurs: p => {
       // Seul un mois terminé peut être déposé ; et les livres du cabinet se lisent une année à la fois : demander l'année
       // suivante pour un mois à venir relisait l'autre, et la page se redessinait sans fin.
       if (!(String(p) < C.today().slice(0, 7))) return false;
-      const d = tvaChezCabinet() ? depotDuCabinet(p, () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); }) : null;
-      return !!(d && d.payeeLe);
+      const d = tvaChezCabinet() ? depotDuCabinet(p, prevoirAvecLesLivres) : null;
+      if (d && d.payeeLe) return true;
+      const reste = d ? resteAuCabinet(p) : null;
+      return reste !== null ? reste : false;
     } });
   // (DIR-10) La carte « Confier au cabinet » d'un achat neuf, sans cabinet relié : elle mène à « Mon comptable » et le dit.
   // Tant que la messagerie n'est pas lue, on ne sait pas : la phrase d'origine reste.
@@ -12290,9 +12307,15 @@
     if (await demoBlock('Fabriquer un fichier El Fatoora')) return;
     const chemin = await bridge.saveText(r.nom, r.xml);
     if (!chemin) return;
+    // (1.390.394, Skander) Tant que la facture électronique est « à venir », la fenêtre dit la même chose que la frise de la
+    // facture : ni la signature ni le dépôt ne sont ouverts. Elle promettait « SkanFact le dépose lui-même à la TTN ».
+    const pasOuvert = '<span class="pastille-avenir">À venir</span>';
     modal(`<h2>Le fichier El Fatoora est prêt</h2>
       <p><b>${h(r.nom)}</b> est dans tes Téléchargements. ${duServeur && duServeur.signe ? `Il est signé${duServeur.titulaire ? ` par ${h(duServeur.titulaire)}` : ''} (DigiGo).` : 'Il reste deux gestes :'}</p>
-      ${duServeur && duServeur.signe ? '<div id="teif-ttn"></div>' : `<ol class="teif-suite">
+      ${duServeur && duServeur.signe ? '<div id="teif-ttn"></div>' : aVenir('efacture') ? `<ol class="teif-suite" id="teif-avenir">
+        <li><b>Le signer</b> ${pasOuvert}<br>SkanFact ne signe pas encore les factures.</li>
+        <li><b>Le déposer à la TTN</b> ${pasOuvert}<br>SkanFact ne les dépose pas encore non plus. Si tu es déjà tenu à la facture électronique, ces deux gestes se font pour l'instant hors de SkanFact : vois avec ton comptable.</li>
+      </ol>` : `<ol class="teif-suite">
         <li><b>Le signer</b> avec « Signer (DigiGo)… », dans le menu « Plus » de la pièce (ou avec ta clé TunTrust).</li>
         <li><b>Le déposer</b> : une fois signé, SkanFact le dépose lui-même à la TTN, et te dit ce qu'elle en fait.</li>
       </ol>`}
