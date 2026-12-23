@@ -1262,7 +1262,7 @@ M12=base/migrations/0012_avoirs_reglements.sql
 RGS=serveur/ventes/reglements.ts
 V10A=web/public/v10/app.js
 prouver "un avoir numéroté dans la série des factures" serveur/ventes/pieces.ts \
-  ".where('entreprise', '=', entreprise).where('type', '=', p.type).where('legale', '=', true).where('active', '=', true)" ".where('entreprise', '=', entreprise).where('type', '=', 'facture').where('legale', '=', true).where('active', '=', true)" \
+  ".where('entreprise', '=', entreprise).where('type', '=', p.type === 'facture_ticket' ? 'facture' : p.type).where('legale', '=', true).where('active', '=', true)" ".where('entreprise', '=', entreprise).where('type', '=', 'facture').where('legale', '=', true).where('active', '=', true)" \
   "$AV"
 prouver "un avoir émis sans dire quelle facture il corrige" $DV \
   "    if (!f) throw new Refus('ventes.avoir_sans_facture');" "" \
@@ -1592,10 +1592,10 @@ prouver "un encaissement qui ne réécrit pas sa famille" serveur/v10/dossier.ts
   await ecrireFamilleDeVente(tx, entreprise, piece.id);" "" \
   "$LG"
 prouver "une émission qui n'écrit pas son écriture" serveur/ventes/pieces.ts \
-  "  await ecrireFamilleDeVente(tx, entreprise, p.type === 'avoir' ? (p.corrige ?? id) : id);" "" \
+  "  if (p.type !== 'facture_ticket') await ecrireFamilleDeVente(tx, entreprise, p.type === 'avoir' ? (p.corrige ?? id) : id);" "" \
   "$LG"
 prouver "un avoir qui réécrit sa propre famille au lieu de celle de sa facture" serveur/ventes/pieces.ts \
-  "  await ecrireFamilleDeVente(tx, entreprise, p.type === 'avoir' ? (p.corrige ?? id) : id);" "  await ecrireFamilleDeVente(tx, entreprise, id);" \
+  "  if (p.type !== 'facture_ticket') await ecrireFamilleDeVente(tx, entreprise, p.type === 'avoir' ? (p.corrige ?? id) : id);" "  if (p.type !== 'facture_ticket') await ecrireFamilleDeVente(tx, entreprise, id);" \
   "$LG"
 prouver "une famille réécrite sans effacer son ancien brouillard" base/migrations/0018_compta_validation.sql \
   "  delete from compta.ecriture where entreprise = p_entreprise and famille = p_famille and statut = 'brouillard';" "" \
@@ -4182,7 +4182,7 @@ EF2="soumise, une pièce dont le fichier serait refusé ne s'émet pas : c'est d
 EF3="non soumise, la pièce s'émet quand même ; elle n'a pas de fichier du serveur"
 EFW="soumise, Nadia voit avant le numéro ce qui empêcherait le fichier ; complétée, la facture s'émet et son fichier se télécharge"
 prouver "le fichier El Fatoora jamais écrit à l'émission" serveur/v10/dossier.ts \
-  "    if (f.ok) {" "    if (false) {" \
+  "  if (!f.ok) return;" "  if (f.ok || !f.ok) return;" \
   "$EF1"
 prouver "une entreprise soumise qui émet une pièce au fichier refusé" serveur/v10/dossier.ts \
   "  if (societe.efacture === true && !doc.ticket && !retour && !passage) {" "  if (false) {" \
@@ -4198,7 +4198,7 @@ prouver "le fichier El Fatoora réécrit ou effacé par le compte du serveur" ba
   "grant select, insert on ventes.efacture to skanfact_app;" "grant select, insert, update, delete on ventes.efacture to skanfact_app;" \
   "$EF1"
 prouver "l'avoir écrit sans la date de la facture qu'il corrige" serveur/v10/dossier.ts \
-  "societe, origine ? commeLaV10(origine) as Json : null);" "societe, null);" \
+  "o.societe, o.origine ? commeLaV10(o.origine) as Json : null);" "o.societe, null);" \
   "$EF1"
 prouver "un nombre du dossier lu comme un objet par le fichier" serveur/v10/teif.ts \
   "    if (cles.length === 1 && cles[0] === '~n') return Number((v as { '~n': string })['~n']);
@@ -5822,7 +5822,7 @@ prouver "les alertes de caisse jamais montrées" modules/caisse/ecrans/entrepris
 # ── Le caissier à l'écran (brique 121, 01/10/2026 ; docs/caisse.md) ──
 CW="Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse"
 prouver "le caissier qui ne retrouve pas ses tickets" serveur/v10/droits.ts \
-  "  return [...visibles.filter((o) => !(o.collection === 'documents' && siens.has(o.cle))), ...tous.filter((o) => o.collection === 'documents' && siens.has(o.cle))];" "  return visibles;" \
+  "  return [...visibles.filter((o) => !lisible(o)), ...tous.filter(lisible)];" "  return visibles;" \
   "$CW"
 prouver "le caissier qui lit les tickets des autres" serveur/v10/droits.ts \
   "      and cree_par = \$2 and contenu ->> 'ticket' = 'true')" "      and \$2::uuid is not null and contenu ->> 'ticket' = 'true')" \
@@ -24024,7 +24024,7 @@ prouver 'audit G01 : une facture émise renvoyée en devis passe le contrôle' s
   '  const type = String((emise(avant) && PIECES_LEGALES.includes(String(avant?.type ?? '"'"''"'"')) ? avant : apres ?? avant)?.type ?? '"'"''"'"');' '  const type = String((apres ?? avant)?.type ?? '"'"''"'"');' \
   'G01 : une facture émise ne devient pas un devis'
 prouver 'audit G01 : une liste de pièces écrite à la racine' serveur/v10/dossier.ts \
-  'c.cle === '"'"'documents'"'"' && c.contenu !== null' 'c.cle === '"'"'aucune'"'"' && c.contenu !== null' \
+  '(c.cle === '"'"'documents'"'"' || c.cle === FACTURES_DE_TICKETS) && c.contenu !== null' 'c.cle === '"'"'aucune'"'"' && c.contenu !== null' \
   'G01 : une facture émise ne devient pas un devis'
 prouver 'audit G02 : la copie d'"'"'une fiche de salarié lue par un commercial' serveur/v10/droits.ts \
   '      return a.garder ? [{ ...o, contenu: couts ? contenu : sansCouts(o.collection, o.cle, contenu) } as O] : [];' '      return [{ ...o, contenu: couts ? contenu : sansCouts(o.collection, o.cle, contenu) } as O];' \
@@ -24162,7 +24162,7 @@ prouver 'audit G04 f : la pièce du dossier émise toujours en règle 1' serveur
   '    calcul: doc.calcul === 2 ? 2 : 1,' '    calcul: 1,' \
   'G04 : la remise répartie exactement'
 prouver 'audit G04 g : la règle de calcul non scellée' serveur/v10/dossier.ts \
-  ''"'"'passage'"'"', '"'"'fodecRate'"'"', '"'"'calcul'"'"'];' ''"'"'passage'"'"', '"'"'fodecRate'"'"'];' \
+  ''"'"'passage'"'"', '"'"'fodecRate'"'"', '"'"'calcul'"'"', ' ''"'"'passage'"'"', '"'"'fodecRate'"'"', ' \
   'G04 : la remise répartie exactement'
 prouver 'audit G04 h : le brouillon du serveur oublie sa règle' serveur/ventes/pieces.ts \
   '    ...(p.calcul === 2 ? { calcul: 2 as const } : {}),
@@ -38865,6 +38865,54 @@ prouver $'V35J — une remise de 150 % se compte 100 % sans un mot' modules/socl
 prouver $'V35K — la porte promet un matricule que Réglages refusera' web/src/textes.ts $'Réglages le refusera tant que l\\\'autre entreprise le porte ;' $'Tu l\\\'ajouteras ensuite dans Réglages ;' $'au téléphone : le premier bouton sans défiler'
 prouver $'V35L — « mon fournisseur me doit un avoir » mène aux relances' modules/socle/aide/recherche.js $' && pleins.every((m) => seule.test(m))' $'' $'sur les vrais articles de l\'entreprise, une question'
 prouver $'V35M — le lecteur des tableurs part avec la première ouverture' web/public/v10/index.html $'  <script src="../plateforme/apercu-pdf.js"></script>\n' $'  <script src="../plateforme/apercu-pdf.js"></script>\n  <script src="../plateforme/tableur.js"></script>\n' $'S1 et S2 : la première ouverture'
+
+# 1.390.392 — la facture tirée d'un ticket déjà payé (docs/caisse.md) : la vente compte une fois, un ticket une facture, un timbre neuf.
+V36M1='Sami la fait pour un ticket du mois passé'
+V36M2='deux demandes au même instant'
+V36M3='un client exonéré, un ticket à son propre timbre'
+V36M4='l'\''un voit l'\''autre, jamais un avoir qui ignore la facture'
+FACT='serveur/caisse/facturer.ts'
+prouver $'V36A : la facture d\'un ticket est une facture comme les autres au serveur' "$FACT" \
+  $'type: \'facture_ticket\', tiers, reprend: k.id,' $'type: \'facture\', tiers,' "$V36M1"
+prouver $'V36B : le journal des ventes ajoute la vente du ticket à sa facture' modules/socle/moteur/core-1.js \
+  $'timbre = timbreDeLaFacture(f), vatByRate = {};' $'timbre = computeTotals(f, company).netToPay, vatByRate = {};' \
+  $'les seuls écarts permis : trois timbres neufs'
+prouver $'V36C : deux factures pour un ticket' base/migrations/0293_facture_d_un_ticket.sql \
+  $'create unique index piece_reprend on' $'create index piece_reprend on' "$V36M2"
+prouver $'V36D : une seconde demande fait une seconde facture' "$FACT" \
+  $'      if (deja) return { corps: { dejaFaite: true,' $'      if (deja && !deja) return { corps: { dejaFaite: true,' "$V36M2"
+prouver $'V36E : le timbre de la facture n\'entre pas dans le Z' serveur/caisse/sortie.ts \
+  $'const COLLECTIONS_DU_TIROIR = [\'movements\', \'purchases\', \'documents\', \'facturesDeTickets\'];' $'const COLLECTIONS_DU_TIROIR = [\'movements\', \'purchases\', \'documents\'];' "$V36M1"
+prouver $'V36F : la facture oublie le prix TTC du ticket' "$FACT" \
+  $'prixTtc: k.piece.prix_ttc, calcul:' $'prixTtc: false, calcul:' "$V36M1"
+prouver $'V36G : un caissier facture seul le ticket d\'un autre jour' "$FACT" \
+  $'code: caissier && k.date !== aujourdhuiATunis()' $'code: false' "$V36M1"
+prouver $'V36H : le timbre s\'encaisse sans s\'écrire au livre' serveur/v10/dossier.ts \
+  $'  await suivreFacturesDeTickets(tx, entreprise, lus);\n' $'  void suivreFacturesDeTickets;\n' "$V36M1"
+prouver $'V36I : l\'avoir d\'un ticket facturé ne cite pas sa facture' serveur/v10/dossier.ts \
+  $'  if (factureDuTicket) doc.factureDuTicket = {' $'  if (factureDuTicket && !factureDuTicket) doc.factureDuTicket = {' "$V36M4"
+prouver $'V36J : le timbre d\'un ticket prend le tarif d\'une facture' serveur/ventes/pieces.ts \
+  $'ticket ? await regle(tx, p.entreprise, \'timbre.ticket\', p.date_piece)' $'ticket ? await regle(tx, p.entreprise, \'timbre.facture\', p.date_piece)' "$V36M3"
+prouver $'V36K : le timbre du ticket remplace celui de la facture' serveur/ventes/pieces.ts \
+  $'return r && !r.code && (p.totaux' $'return r && (p.totaux' "$V36M3"
+prouver $'V36L : un ticket imprimé sans réseau avant la règle se refuse' serveur/v10/dossier.ts \
+  $'{ timbreDuTicket: ticket && !dejaImprime,' $'{ timbreDuTicket: ticket,' "$V36M3"
+prouver $'V36M : la facture du ticket d\'un client à crédit au nom d\'un autre' "$FACT" \
+  $'if (surLeCompte && d.client !== surLeCompte) throw' $'if (false) throw' "$V36M3"
+prouver $'V36N : une facture sans l\'adresse du client' "$FACT" \
+  $'  refuserSiManque(client, entreprise);\n' $'' $'un refus ne prend aucun numéro'
+prouver $'V36O : la première facture de l\'année, faite par un caissier, repart à 001' "$FACT" \
+  $'      await reprendreAvantEmission(tx, ent, serie, \'facture\', jour);\n' $'      void reprendreAvantEmission;\n' $'suit la numérotation annoncée'
+prouver $'V36P : un écran réécrit la facture d\'un ticket' serveur/v10/dossier.ts \
+  $'if (c.collection === FACTURES_DE_TICKETS && !options.serveur) verifierFactureDeTicket(' $'if (false) verifierFactureDeTicket(' $'une facture faite ne change plus'
+prouver $'V36Q : le plan comptable change, le timbre reste à l\'ancien compte' serveur/compta/reecrire.ts \
+  $'  await reecrireLesFacturesDeTickets(tx, entreprise);\n' $'  void reecrireLesFacturesDeTickets;\n' $'le timbre et son encaissement suivent'
+prouver $'V36R : la Trésorerie ne voit pas le timbre' modules/socle/moteur/core-2.js \
+  $'    facturesDeTickets(data).forEach(f => (f.payments || []).forEach(p => {' $'    [].forEach(f => (f.payments || []).forEach(p => {' $'les seuls écarts permis : trois timbres neufs'
+prouver $'V36S : la facture suivante reprend le numéro de celle d\'un ticket' modules/socle/moteur/core-1.js \
+  $'data.documents.concat(type === \'facture\' ? facturesDeTickets(data) : [])' $'data.documents.concat([])' $'les seuls écarts permis : trois timbres neufs'
+prouver $'V36T : le fichier El Fatoora tait le ticket' web/public/v10/teif.js \
+  $'    if (d.duTicket) textes.push(' $'    if (false) textes.push(' $'le fichier de la facture dit la vente du ticket'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

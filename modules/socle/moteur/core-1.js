@@ -2162,7 +2162,7 @@
     // (1.390.392) Le timbre de la facture d'un ticket.
     facturesDeTickets(data).forEach(f => (f.payments || []).filter(p => inPeriod(p.date, period.from, period.to)).forEach(p => {
       const m = PAYMENT_METHODS.find(x => x[0] === p.method), montant = round3(Number(p.amount) || 0);
-      rows.push({ id: p.id, date: p.date, number: f.number, client: nomClientDe(f, data, clientName), clientId: f.clientId || '', amount: montant, amountTiers: montant, rs: 0, remboursement: false, method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: f.id, currency: company.currency, accountId: p.accountId || '', factureDeTicket: true });
+      rows.push({ id: p.id, date: p.date, number: f.number, client: nomClientDe(f, data, clientName), clientId: f.clientId || '', amountTiers: montant, amount: montant, rs: 0, remboursement: false, method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: f.id, currency: company.currency, accountId: p.accountId || '', factureDeTicket: true });
     }));
     // (1.390.302) Le règlement d'une facture d'avant SkanFact solde le client (411) comme un autre : la facture, elle, est
     // dans le solde repris à l'ouverture, pas dans le journal des ventes. En dinars, sans retenue (l'import n'en lit pas).

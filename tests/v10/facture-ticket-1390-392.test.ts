@@ -150,7 +150,7 @@ describe('la facture d\'un ticket : la vente compte une fois', () => {
     expect(f.lines).toEqual(LIGNES);
     expect(C.computeTotals(commeLaV10(f) as Json, { currency: 'DT' }).netToPay).toBe(73.103);
     // Le livre : le timbre (4368) et la caisse, rien d'autre ; le client reste soldé.
-    expect(ecart(avant, await b.livre())).toEqual({ 4368: -1000, 531: 1000 });
+    expect(ecart(avant, await b.livre())).toEqual({ 4368: -1000, 54: 1000 });
     // Les ventes de la maison, ses points : inchangés.
     expect(await b.sql(`select type, count(*)::int n, sum(net_a_payer)::text net from ventes.piece where entreprise = $1 and type = 'facture' group by 1`)).toEqual(ventesAvant);
     expect(await b.sql('select nature, points::text from caisse.fidelite where entreprise = $1 order by 1')).toEqual(points);
@@ -215,7 +215,7 @@ describe('la facture d\'un ticket : la vente compte une fois', () => {
     await b.vendre({ id: 't1' });
     const refuse = async (plus: Json, phrase: string, jeton = b.nadia.jeton, ticket = 't1') => {
       const r = await b.facturer(ticket, plus, jeton);
-      expect(r.statut, phrase).toBe(409);
+      expect(r.statut, phrase).toBe(403);
       expect(motif(r)).toContain(phrase);
       return r.corps;
     };
@@ -266,7 +266,7 @@ describe('la facture d\'un ticket et le retour', () => {
     expect(scelle).toEqual({ net: '8759', tva: '955', facture: dabord ? null : f.number });
     // Le livre : la vente (à 72,103) moins le rendu (8,759) plus le timbre. Le client reste soldé.
     const e = ecart(depart, await b.livre());
-    expect(e[531]).toBe(-8759 + 1000);
+    expect(e[54]).toBe(-8759 + 1000);
     expect(e[4368]).toBe(-1000);
     expect(e[411]).toBeUndefined();
   });
@@ -306,12 +306,12 @@ describe('les cas à part', () => {
     expect(facture(await b.facturer('t3', { client: 'c-hotel', mode: undefined })).contenu).toMatchObject({ stampFee: 1, payments: [], duTicket: { timbreRepris: true } });
     expect(await b.livre()).toEqual(avant3);
     // Sur le compte de l'hôtel : sa facture est à son nom, seul le timbre se paie, la dette reste sur le ticket.
-    await b.vendre({ id: 't4', clientId: 'c-hotel', payments: [], surCompte: '3.6', net: '3.6', remise: 0, lignes: [{ ...LIGNES[0] as Json }] });
+    await b.vendre({ id: 't4', clientId: 'c-hotel', payments: [], surCompte: '3.6', net: '3.600', remise: 0, lignes: [{ ...LIGNES[0] as Json }] });
     expect(motif(await b.facturer('t4', { client: 'c-export', total: '3.600' }))).toContain('sur le compte de Hôtel Carthage');
     const avant4 = await b.livre();
     const f4 = facture(await b.facturer('t4', { client: 'c-hotel', total: '4.600' })).contenu;
     expect(f4.duTicket).toMatchObject({ net: { '~n': '3.6' }, reste: { '~n': '3.6' }, paiements: [] });
-    expect(ecart(avant4, await b.livre())).toEqual({ 4368: -1000, 531: 1000 });
+    expect(ecart(avant4, await b.livre())).toEqual({ 4368: -1000, 54: 1000 });
   });
 
   it('la première facture de l\'année, faite par un caissier, suit la numérotation annoncée', async () => {
@@ -341,11 +341,11 @@ describe('les cas à part', () => {
     const f = facture(await b.facturer('t1', { client: 'c-hotel' }));
     const changer = (contenu: unknown, revision: number | null = f.revision, cle = f.cle) => b.envoyer([{ collection: 'facturesDeTickets', cle, rang: 0, revision, contenu }]);
     expect(motif(await changer({ ...f.contenu, client: { name: 'Autre' } }))).toContain('ne se modifie plus');
-    expect((await changer(null)).statut).toBe(409);
-    expect((await changer({ ...f.contenu, id: 'x' }, null, 'x')).statut).toBe(409);
-    expect((await b.envoyer([{ collection: '_racine', cle: 'facturesDeTickets', rang: null, revision: null, contenu: [f.contenu] }])).statut).toBe(409);
+    expect((await changer(null)).statut).toBe(403);
+    expect((await changer({ ...f.contenu, id: 'x' }, null, 'x')).statut).toBe(403);
+    expect((await b.envoyer([{ collection: '_racine', cle: 'facturesDeTickets', rang: null, revision: null, contenu: [f.contenu] }])).statut).toBe(403);
     const [p] = f.contenu.payments as Json[];
-    expect((await changer({ ...f.contenu, payments: [{ ...p, amount: 2 }] })).statut).toBe(409);
+    expect((await changer({ ...f.contenu, payments: [{ ...p, amount: 2 }] })).statut).toBe(403);
     const avant = await b.livre();
     expect((await changer({ ...f.contenu, payments: [{ ...p, reconciled: true }] })).statut).toBe(200);
     expect(await b.livre()).toEqual(avant);
@@ -357,7 +357,7 @@ describe('les cas à part', () => {
     await b.facturer('t1', { client: 'c-hotel' });
     expect((await b.envoyer([{ collection: '_racine', cle: 'chartAccounts', rang: null, revision: null, contenu: { timbre: '43689', caisse: '5411' } }])).statut).toBe(200);
     const l = await b.livre();
-    expect([l[4368] ?? 0, l[43689], l[531] ?? 0, l[5411]]).toEqual([0, -1000, 0, 51_000]);
+    expect([l[4368] ?? 0, l[43689], l[54] ?? 0, l[5411]]).toEqual([0, -1000, 0, 51_000]);
   });
 
   it('une entreprise soumise à la facture électronique : le fichier de la facture dit la vente du ticket, l\'avoir du retour cite la facture ; un particulier n\'en a pas', async () => {

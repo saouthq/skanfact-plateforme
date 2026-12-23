@@ -5,7 +5,7 @@
 
 import { createHash } from 'node:crypto';
 import { requetes, type Transaction } from '../base.ts';
-import { lirePieceBrute } from '../ventes/pieces.ts';
+import { lirePieceBrute } from '../ventes/porte.ts';
 import { aVraimentChange, estJour, estObjet, exact, type ChangementLu, type Json } from '../v10/lecture.ts';
 import { ecrireFamille, libelle, type EcritureAEcrire } from './ecrire.ts';
 import { compteClient, journalDeCompte, lirePlan, type PlanDuDossier } from './plan.ts';

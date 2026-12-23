@@ -973,7 +973,7 @@
       if (!inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
       out.push({
         id: p.id, kind: 'encaissement', date: p.date, accountId: compteDe(p.accountId, p.method), label: `Timbre de la facture ${f.number || ''}`.trim(), party: nomClientDe(f, data) || '—',
-        amount: round3(Number(p.amount) || 0), method: p.method || '', reference: p.reference || '', docId: f.id, reconciled: !!p.reconciled, source: 'vente'
+        docId: f.id, method: p.method || '', reference: p.reference || '', amount: round3(Number(p.amount) || 0), reconciled: !!p.reconciled, source: 'vente'
       });
     }));
     // (1.390.302) L'argent reçu sur une facture d'avant SkanFact : entré comme les autres (`paymentsJournal` le lit aussi).
