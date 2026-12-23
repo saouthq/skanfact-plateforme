@@ -394,15 +394,33 @@ pour l'entreprise (`chargerScript`) et le Cabinet.
   « SkanFact a été mis à jour : recharge pour ouvrir la caisse », avec le bouton, qui pose la question de toute sortie.
 - **Sans réseau** : l'écran gardé sert, comme avant. En ligne aussi, une page d'avant retrouve le SIEN s'il est gardé sur ce poste :
   le service des écrans fait la même demande, empreinte comprise, et rend sa copie quand le serveur en donne une autre.
+- **Jamais sur ce qui ne vit que dans la page** (1.390.397) : l'inventaire qu'on compte et le comptage du tiroir ne passaient par
+  aucun garde-fou, et la page se rechargeait dessus, sans un mot. L'écran qui tient quelque chose le dit, en une phrase :
+  `SkanEcrans.enMemoire('inventaire', () => … && 'les quantités que tu as comptées à l'inventaire')`. **Un écran neuf qui compte,
+  coche ou essaie sans enregistrer pose sa ligne là.** Aujourd'hui, dans l'entreprise : l'inventaire (chaque dépôt), le tiroir, le
+  montant reçu, les pièces cochées, les dates essayées en trésorerie, les photos qui attendent le réseau, le dossier à importer, les
+  corrections d'une série de factures lues, une réponse commencée à son cabinet ou au support ; au Cabinet : les relances, les
+  dossiers et les pièces cochés, le relevé qu'on importe, ce qu'on coche à la banque, les réglages changés, la ligne « Au kilomètre »
+  laissée chez un autre client. Une case où l'on vient d'écrire se voit toute seule tant qu'elle est à l'écran (sauf une recherche).
+- **Le bouton « Recharger » demande** : « Recharger maintenant efface les quantités que tu as comptées à l'inventaire. » Partout où
+  SkanFact le propose : le bandeau, « Mise à jour prête » dans la barre, « Mettre à jour » après le travail d'un autre poste, le
+  message d'une version imposée. Un geste pas encore parti au serveur se dit aussi, et la personne choisit.
 - **Jamais deux rechargements de suite** (dix minutes, `sessionStorage`) : un intermédiaire qui rendrait la page d'avant tournerait
-  en rond ; la page le dit alors, avec le bouton.
+  en rond ; la page le dit alors, avec le bouton. La marque garde l'écran refusé, et lui seul l'efface en se chargeant : un écran
+  inchangé, chargé avec lui, l'effaçait, et la page tournait quand même (1.390.397).
 - **Ce que personne n'a demandé** (l'invitation d'une visite, le contrôle d'avance d'une facture) ne recharge rien et ne dit rien.
+  Un geste qui tombe pendant ce temps repart pour lui-même, avec son rechargement ou son message (1.390.397).
+- **Une page qui attend son écran** porte `data-attente-page` : rechargée, elle se rouvre seule et ne demande pas de refaire un geste
+  (1.390.397 : les demandes au support, l'abonnement, les panneaux des Réglages, « Mon comptable »).
 - La protection vaut pour les pages ouvertes à partir de cette version : une page plus ancienne a l'ancien `chargerScript`.
-- Pas couvert : une feuille de style seule d'une autre version se pose quand même (son script, inchangé, est aussi celui de la
+- Pas couvert : la page ouverte avant la 1.390.397 qui va à la Caisse ou à la Paie se recharge par leur petite garde, qui ne voit pas
+  l'inventaire ; une feuille de style seule d'une autre version se pose quand même (son script, inchangé, est aussi celui de la
   nouvelle version) ; le dessin des QR et le lecteur de TIFF (code de tiers) ne passent pas par cette porte.
 
 Prouvé par `tests/web/version-ecrans-1390-393.test.ts` (une page d'une version, un serveur de la suivante : la caisse et la paie),
-`tests/commun/version-ecrans.test.ts` (les empreintes servies, la porte unique) ; preuves V34L à V34U.
+`tests/web/version-ecrans-saisies-1390-397.test.ts` (ce qui ne vit que dans la page, la marque, le chargement de fond, les pages qui
+se rouvrent seules), `tests/commun/version-ecrans.test.ts` (les empreintes servies, la porte unique) ; preuves V34L à V34V et V34ZZD à
+V34ZZU.
 
 ## Ce qui reste (et pourquoi)
 

@@ -51,6 +51,8 @@ export const POLITIQUE_LECTURE_SEULE: Record<string, Politique> = {
   'socle.dossier.tout': 'ouvert',
   'ventes.prix.modifier': 'ouvert',
   'stock.modifier': 'ouvert',
+  // (1.390.399) Choisir le numéro de série d'une unité vendue : il suit une pièce déjà faite, rien ne se crée.
+  'stock.series.vendre': 'ouvert',
   // (1.388.95) Valider ou refuser un inventaire compté par un autre : il ferme un comptage déjà saisi, rien ne s'y crée.
   'stock.inventaire.valider': 'ouvert',
   // Envoyer un état de stock par e-mail ne crée rien : lire et transmettre ce qui existe reste permis.

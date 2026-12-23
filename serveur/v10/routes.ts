@@ -23,7 +23,7 @@ import { nombreEnTexte } from './lecture.ts';
 import { rendUneIdentite } from '../paie/identite.ts';
 import { etatDeNumerotation, sessionOuverte } from '../caisse/routes.ts';
 import { empreinteDuPoste, PREMIERE, ticketDuPoste } from '../caisse/chaine.ts';
-import { creditAuDela, noterLesPoints, payerParBon, venduPar, verifierLaRecompense, verifierLesBons } from '../caisse/porte.ts';
+import { creditAuDela, noterLesPoints, payerParBon, venduPar, verifierLaRecompense, verifierLesBons, type MouvementEcrit } from '../caisse/porte.ts';
 import { remiseAuDelaDuPlafond } from '../caisse/remise.ts';
 import { codeDuResponsable } from '../caisse/retour.ts';
 import { routesContrats } from './api-contrats.ts';
@@ -32,6 +32,7 @@ import { poserCompte, renvoyer } from './envoi.ts';
 import { demanderPaiement, verifierPaiement } from './paiement.ts';
 import { demanderSignature, signerAvecLeCode } from './signature.ts';
 import { routesPresence } from './presence.ts';
+import type { Remis } from './series.ts';
 
 // Une clé v10 : l'identifiant qu'elle a donné à l'objet, ou le nom d'un champ du dossier.
 const cle = z.string().min(1).max(200);
@@ -115,7 +116,11 @@ export function routesV10(ctx: Contexte): Route<never>[] {
     corps: z.object({ changements: z.array(changement).min(1).max(2000) }),
     traiter: async ({ params, corps, qui }, tx) => {
       if (!tx || !qui) throw new Error('transaction attendue');
-      return { corps: { revisions: await appliquer(tx, params.entreprise ?? '', qui.utilisateur, corps.changements as Changement[]) } };
+      // (1.390.399) `remis` : ce que le serveur a écrit ou gardé d'autre que ce qu'on lui envoyait (un numéro de série), avec la raison.
+      // `suite` : un passage d'argent corrigé après un comptage, ce que le serveur reprend de lui-même dans la Trésorerie.
+      const remis: Remis[] = [], suite: MouvementEcrit[] = [], ent = params.entreprise ?? '';
+      const revisions = await appliquer(tx, ent, qui.utilisateur, corps.changements as Changement[], { remis, suite });
+      return { corps: { revisions, ...(remis.length ? { remis } : {}), ...(suite.length && permet(await mesRoles(tx, ent), regleDe('movements', '').voir, false) ? { suite } : {}) } };
     },
   });
 
@@ -620,7 +625,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
         for (const c of q.changements) {
           await tx.query('savepoint changement');
           try {
-            await appliquer(tx, params.entreprise ?? '', qui.utilisateur, [c]);
+            await appliquer(tx, params.entreprise ?? '', qui.utilisateur, [c], { remise: true });
             await tx.query('release savepoint changement');
             // On compte ce que la personne avait fait (les réglages du dossier suivent sans se compter, H6).
             if (c.collection !== '_racine') appliques++;

@@ -65,6 +65,8 @@
     mouvementTiroir: async (/** @type {any} */ o) => {
       const r = await appel('POST', '/caisse/tiroir', o);
       await w.skanfact.tenirMouvement(r.mouvement);
+      // (1.390.399) Le même argent qu'un comptage avait déjà vu : l'écart que le serveur en a repris.
+      if (r.suite) tenirLesMouvements(r.suite);
       return r;
     },
     releveX: async () => (await appel('GET', '/caisse/x')).x,
@@ -211,6 +213,9 @@
     }
     dossier.garder();
   };
+  // (1.390.399 ; docs/caisse.md, « Un tiroir compté ne bouge plus ») Un mouvement corrigé dans la Trésorerie après un comptage : le serveur a
+  // repris l'écart de ce comptage. La page le tient, sinon elle gardait l'ancien solde de la caisse jusqu'au rechargement, et elle le dit.
+  w.skanfact.suiteDesMouvements = (/** @type {any[]} */ mouvements) => { tenirLesMouvements(mouvements); window.dispatchEvent(new CustomEvent('skanfact-mouvements-suivis')); };
   // (1.390.371 ; docs/caisse.md, « Sur le compte du client ») Ce qu'un client doit, et l'encaisser au comptoir : le serveur
   // répartit sur ses pièces les plus anciennes, l'écran reçoit celles qui ont changé.
   // (1.390.373) Qui a fait chaque ticket, pour les chiffres du comptoir.

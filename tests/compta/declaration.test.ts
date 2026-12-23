@@ -213,6 +213,31 @@ describe('la déclaration du mois', () => {
     expect((await ecrire(d.ent, d.collaborateur, '2026-03', ECRITURE_MARS)).statut).toBe(201);
   });
 
+  // (1.390.399) Ce qui arrive à un mois déposé passe d'un exercice à l'autre : janvier 2027 demande décembre 2026 et le sien.
+  it('les années voisines en une demande : leurs déclarations, et si l\'année d\'avant a reçu une pièce après un dépôt', async () => {
+    const d = await dossier(), voisines = async (annee: number) => (await appeler('GET', `/entreprises/${d.ent}/compta/declarations?annee=${annee}&voisins=1`, d.collaborateur.jeton)).corps as Record<string, Declaration[]> & { tardives: boolean };
+    const saisir = async (date: string, compte: string, piece: string) => {
+      const id = String((await appeler('POST', `/entreprises/${d.ent}/compta/ecritures`, d.collaborateur.jeton, { date, journal: 'OD', piece, libelle: piece, lignes: [{ compte: '411', debit: '19,000' }, { compte, credit: '19,000' }] })).corps.id);
+      expect((await appeler('POST', `/entreprises/${d.ent}/compta/ecritures/valider`, d.collaborateur.jeton, { ids: [id] })).statut).toBe(200);
+    };
+    await saisir('2024-12-05', '4367', 'F-1');
+    for (const p of ['2024-12', '2025-01', '2026-01']) await preparer(d.ent, d.collaborateur, p, { tvaCollectee: '19,000', creditAReporter: '0,000' });
+    const lues = await voisines(2025);
+    expect([lues.declarations, lues.avant, lues.apres].map((l) => l?.map((x) => x.periode))).toEqual([['2025-01'], ['2024-12'], ['2026-01']]);
+    expect(Object.keys((await appeler('GET', `/entreprises/${d.ent}/compta/declarations?annee=2025`, d.collaborateur.jeton)).corps)).toEqual(['declarations']);
+    // Pas encore déposé, ou une pièce sans compte de l'État, ou l'écriture de la déclaration elle-même : rien à lire.
+    await saisir('2024-12-06', '4367', 'F-2');
+    expect((await voisines(2025)).tardives).toBe(false);
+    await preparer(d.ent, d.collaborateur, '2024-12', { tvaCollectee: '38,000', creditAReporter: '0,000' });
+    expect((await pointer(d.ent, d.collaborateur, '2024-12', 'deposee', '2025-01-20')).statut).toBe(200);
+    await saisir('2024-12-31', '7588', 'OD-9');
+    await saisir('2024-12-31', '4365', 'DECL-2024-12');
+    expect((await voisines(2025)).tardives).toBe(false);
+    // Une vente après le dépôt : l'année d'avant se lit. Pour 2026, elle n'est pas l'année d'avant.
+    await saisir('2024-12-30', '4367', 'F-3');
+    expect([(await voisines(2025)).tardives, (await voisines(2026)).tardives]).toEqual([true, false]);
+  });
+
   // (1.378.0, issue 9 CABDECLARER-1) L'ordre naturel d'un cabinet : valider le mois, déclarer, PUIS écrire la TVA.
   it('dans un mois déjà validé, l\'écriture du mois se pose et se valide d\'un geste : numérotée, liée, jamais deux fois ; une saisie ordinaire y reste refusée ; qui ne valide pas ne l\'écrit pas', async () => {
     const d = await dossier();

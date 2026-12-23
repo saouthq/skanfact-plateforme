@@ -71,7 +71,7 @@ describe('1.390.106 — la revue UXC du Cabinet', () => {
 
   it('les petits mots : « du client », « avant la date limite », le nom seul, le mois qui ne se coupe pas (UXC-12)', () => {
     const cab = lireEcran('v10/cabinet/app.js');
-    expect(cab).toContain("const deQui = prenomCl(d.contact) ? `de ${prenomCl(d.contact)}` : 'du client';");
+    expect(cab).toContain("const deQui = prenomCl(d.contact) ? K.de(prenomCl(d.contact)) : 'du client';");
     expect(cab).not.toContain('`WhatsApp de ${prenom}`');
     expect(cab).toContain("${String(juge).slice(0, 10) <= String(limite) ? 'avant la date limite du' : 'la date limite était le'}");
     expect(lire('web/src/textes.ts')).toContain("'ecran.vitrine.cabinet_cabinet': 'son nom : une minute',");

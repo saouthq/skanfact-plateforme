@@ -153,7 +153,7 @@ describe('les écarts des maquettes de la facture et de la liste, à la souris',
 
   // (1.162.0, revue des écarts de la maquette facture) Ce que la revue a corrigé et qu'aucun test ne tenait encore : le
   // mois clôturé (son cadenas, « Refais-la »), l'étape « Envoyée » qui dit « pas encore vue », l'heure dans l'historique,
-  // l'encours (« c'est toi qui décides ») et le stock (« dans le dépôt principal ») avec leurs icônes ; puis l'affaire
+  // l'encours (« c'est toi qui décides ») et le stock, sans nommer un dépôt quand il est seul (1.390.398), avec leurs icônes ; puis l'affaire
   // d'une facture émise, qui se choisit encore (maquette « Affaire d'une facture émise »).
   it('la facture émise et son brouillon parlent comme la maquette : mois clôturé, pas encore vue, l\'heure, encours, stock, affaire', async () => {
     const email = `sarra-ecarts162-${Date.now()}@exemple.tn`;
@@ -236,7 +236,7 @@ describe('les écarts des maquettes de la facture et de la liste, à la souris',
     expect(net(await encours.innerText())).toMatch(/ou émets quand même : c'est toi qui décides\./);
     expect(await encours.locator(':scope > svg').count()).toBe(1);
     const stock = p.locator('.bandeau', { hasText: 'Stock insuffisant' });
-    expect(net(await stock.locator('b').innerText())).toBe('Stock insuffisant sur « Caméra IP extérieure » dans le dépôt principal');
+    expect(net(await stock.locator('b').innerText())).toBe('Stock insuffisant sur « Caméra IP extérieure »');
     expect(await stock.locator(':scope > svg').count()).toBe(1);
     expect(erreurs).toEqual([]);
     await cx.close();

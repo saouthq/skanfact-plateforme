@@ -33,6 +33,10 @@ export const GESTES_DU_DOSSIER: Geste[] = [
     roles: { proprietaire: P, administrateur: P, commercial: V, caissier: V, magasinier: P, comptabilite_interne: V, lecture: V } },
   { code: 'stock.modifier', module: 'stock', horsCle: true, ecrit: true,
     roles: { proprietaire: P, administrateur: P, magasinier: P } },
+  // (1.390.399, Skander, 23/12/2026) Choisir les numéros de série des unités qu'une pièce de vente fait sortir : le commercial
+  // aussi. L'unité elle-même (la créer, la renommer, la dire hors service, la supprimer) reste au stock (`verifierSeries`).
+  { code: 'stock.series.vendre', module: 'stock', horsCle: true, ecrit: true,
+    roles: { proprietaire: P, administrateur: P, magasinier: P, commercial: P } },
   // (1.390.222, essai du grossiste) Ce que coûte la marchandise : le coût d'achat d'un article, le coût d'un mouvement, la
   // valeur du stock. Le magasinier compte et range ; il ne lit ni les prix d'achat ni les marges de son patron. Il reçoit
   // le catalogue et ses mouvements sans leurs coûts, et l'état du stock envoyé au comptable (qui porte la valeur) ne
@@ -278,6 +282,8 @@ export function filtrer<O extends { collection: string; cle: string }>(roles: st
     facturerTicket: permet(roles, 'caisse.ticket.facturer', true),
     // (1.388.95) Il valide les écarts d'inventaire : l'écran enregistre les siens validés et lui propose ceux qui attendent.
     validerInventaire: permet(roles, 'stock.inventaire.valider', true),
+    // (1.390.399) Il choisit les numéros de série de ses pièces de vente, même sans tenir le stock.
+    choisirSeries: permet(roles, 'stock.series.vendre', true),
     // (1.390.222) Il voit ce que coûte la marchandise : sinon l'écran ne montre ni coût, ni marge, ni valeur du stock.
     couts,
     // (COLLAB-16) Le miroir de messagerie.cote_entreprise (0078) et de socle.cabinet.choisir : l'écran ne propose ni
@@ -301,6 +307,7 @@ export function fichierVisible(roles: string[], refs: { collection: string; cle:
 // Avant d'écrire : chaque changement doit être permis ; sinon rien n'est écrit, et le refus nomme la partie.
 export function verifierEcriture(roles: string[], changements: { collection: string; cle: string }[]) {
   for (const c of changements) {
+    if (c.collection === 'serials' && permet(roles, 'stock.series.vendre', true)) continue; // jugé unité par unité (dossier.ts, `verifierSeries`)
     if (!permet(roles, regleDe(c.collection, c.cle).ecrire, true)) {
       throw new Refus('v10.partie_interdite', { valeurs: { partie: partie(c.collection, c.cle) } });
     }

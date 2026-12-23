@@ -404,8 +404,9 @@ describe('l\'espace client', () => {
     const societes: Record<string, unknown>[] = [societe, { ...societe, activity: 'juridique' },
       { ...societe, modeleFacture: 'classique', policeFacture: 'elegante', logoPosition: 'droite', logoPorteNom: true, masquerColonneRemise: true },
       { ...societe, formeJuridique: 'morale', autorisationTimbre: '1234 du 12/03/2024' }];
-    // Un client étranger, facturé dans sa devise : son numéro se dit « N° fiscal », pas « MF / CIN ».
-    const etranger = { ...client, name: 'Atelier Rhône', matricule: '552 100 554', currency: 'EUR' };
+    // Un client étranger, facturé dans sa devise : son numéro se dit « N° fiscal », pas « MF / CIN ». Sans pays sur sa fiche :
+    // le pays seul suffit à le dire, et l'essai restait vert quand la devise manquait à l'espace.
+    const etranger = { ...client, country: '', name: 'Atelier Rhône', matricule: '552 100 554', currency: 'EUR' };
     let compares = 0;
     // Le code QR se dessine par le point d'extension du moteur : ici, un dessin qui écrit ce qu'il reçoit.
     C.qrImage = (texte: string) => `<svg data-qr="${texte}"></svg>`;

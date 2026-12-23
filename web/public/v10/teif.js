@@ -100,7 +100,9 @@
     const s = Math.abs(v).toFixed(dec);
     return (v < 0 && Number(s) !== 0 ? '-' : '') + s;
   }
-  function tauxTeif(r) { const n = Number(r) || 0; return String(Math.round(n * 1000) / 1000); }
+  // (1.390.399) Le schéma ne prend que cinq signes pour un pour cent : « 9.999 », puis « 11.37 ». Passé dix, une troisième décimale
+  // (un total convenu, deux remises cumulées) faisait refuser le fichier. Le montant de la ligne (I-171), lui, reste au millime.
+  function tauxTeif(r) { const n = Number(r) || 0, k = n >= 10 ? 100 : 1000; return String(Math.round(n * k) / k); }
   // Une quantité : un nombre à point décimal, jusqu'à trois décimales, sans zéros inutiles.
   function quantiteTeif(q) { const n = Number(q) || 0; return String(Math.round(n * 1000) / 1000); }
   // L'unité de mesure : huit caractères au plus. Le schéma ne l'énumère pas ; les exemples de la TTN
@@ -249,12 +251,13 @@
     if (d.type === 'avoir' && String(d.creditReason || '').trim()) textes.push(el('FreeTextDetail', { subjectCode: 'I-48' }, [el('FreeTexts', {}, couper('Motif : ' + d.creditReason, 500))]));
 
     // Les lignes. Le montant de chaque ligne (I-171) est son HT APRÈS la remise globale, pour que
-    // leur somme refasse exactement le total HT (I-176) : la remise se répartit comme `computeTotals`
-    // la répartit pour la TVA, et le millime d'arrondi va à la dernière ligne remisable.
+    // leur somme refasse exactement le total HT (I-176) : c'est la part que `computeTotals` a comptée pour la TVA (`net`,
+    // 1.390.399 : refaite ici, elle s'en écartait d'un millime par taux). Une pièce d'avant (règle 1) et un ticket gardent un
+    // reliquat d'arrondi : il va à la dernière ligne remisable.
     const disc = Number(t.discountRate) || 0;
     const discountable = rd(t.lines.filter(l => !l.noDiscount).reduce((s, l) => s + l.ht, 0));
     const facteur = discountable > 0 ? (discountable - t.discount) / discountable : 1;
-    const nets = t.lines.map(l => rd(l.noDiscount ? l.ht : l.ht * facteur));
+    const nets = t.lines.map(l => rd(l.net != null ? l.net : l.noDiscount ? l.ht : l.ht * facteur));
     const ecart = rd(t.netHT - nets.reduce((s, x) => s + x, 0));
     if (Math.abs(ecart) > 0) {
       let i = -1;
@@ -283,12 +286,13 @@
         el('LinImd', { lang: 'fr' }, [el('ItemCode', {}, couper(l.itemCode || l.itemId || String(k + 1), 35)), el('ItemDescription', {}, couper(libelle, 500))]),
         el('LinQty', {}, [el('Quantity', { measurementUnit: uniteTeif(l.unit) }, quantiteTeif(l.qty))]),
         el('LinTax', {}, [el('TaxTypeName', { code: 'I-1602' }, 'TVA'), el('TaxDetails', {}, [el('TaxRate', {}, tauxTeif(l.vatRate))])]),
-        // (1.155.0) La ligne qui porte la FODEC le dit (code I-1603, À VÉRIFIER dans le guide TEIF de la TTN).
-        l.fodec === true && t.fodec > 0 ? el('LinTax', {}, [el('TaxTypeName', { code: 'I-1603' }, 'FODEC'), el('TaxDetails', {}, [el('TaxRate', {}, tauxTeif(Number(d.fodecRate) || 0))])]) : null,
         alc,
         el('LinMoa', {}, [
           el('MoaDetails', {}, [moa('I-183', l.unitPrice)]),
-          el('MoaDetails', {}, [moa('I-171', nets[k])])])]);
+          el('MoaDetails', {}, [moa('I-171', nets[k])])]),
+        // (1.390.399) La ligne qui porte la FODEC le dit en texte libre : le schéma n'accepte qu'UNE taxe par ligne (sa TVA), et la
+        // seconde faisait refuser le fichier. La taxe elle-même est dans le pied (I-1603). À VÉRIFIER dans le guide TEIF de la TTN.
+        l.fodec === true && t.fodec > 0 ? el('LinFtx', {}, [el('FreeTextDetail', { subjectCode: 'I-48' }, [el('FreeTexts', {}, `FODEC ${tauxTeif(t.fodecRate)} %`)])]) : null]);
     }).filter(Boolean);
 
     // Les totaux de la facture. Le TTC porte le montant en toutes lettres, comme le PDF.

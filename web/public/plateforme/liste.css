@@ -215,6 +215,7 @@ body.dark .lf .tag { color: #b9a0f5; background: color-mix(in srgb, #8a5cf2 24%,
   .lf #lf-haut { order: 1; }
   .lf #lf-barre { order: 0; }
   .lf #list-wrap { order: 3; }
+  .lf #lf-tickets { order: 4; } /* les factures de tickets sous les factures, comme à l'ordinateur : sans rang, elles passaient en tête */
   /* La synthèse : la tuile « À encaisser » seule ; les autres sont des puces ou des filtres. */
   .lf .tuiles, .lf .tuiles.trois { grid-template-columns: 1fr; }
   .lf .tuile:not(.large) { display: none; }

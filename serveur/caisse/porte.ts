@@ -4,6 +4,8 @@
 // (`noterSortieDeCaisse`) reste compté dans la liste des écarts connus, jusqu'à ce qu'il passe par ici.
 
 export { suivreLeTiroir } from './sortie.ts';
+// (1.390.399) Ce que la règle « un tiroir compté ne bouge plus » écrit de lui-même dans la Trésorerie.
+export type { MouvementEcrit } from './comptages.ts';
 // (1.390.371) Laisser une vente sur le compte d'un client : la route du ticket demande si un responsable doit l'approuver.
 export { creditAuDela } from './compte.ts';
 // (1.390.375) Un ticket payé par un bon d'achat.

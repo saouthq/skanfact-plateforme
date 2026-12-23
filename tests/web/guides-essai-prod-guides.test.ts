@@ -417,6 +417,19 @@ describe('les guides, rejoués à l\'écran (essai sur la production, mission «
     expect(await bulle(p)).toContain(`Clique sur « ${nom} »`);
     await photo(p, 'envoyer');
     await toutFermer(p);
+    // Le même devis déjà envoyé : le geste est rangé dans « ⋯ » (1.390.389), et la bulle nomme la ligne du menu ouvert.
+    const d1 = ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Objet[]).find((o) => o.collection === 'documents' && o.cle === 'd1');
+    await poser(jeton, ent, [{ collection: 'documents', cle: 'd1', rang: 0, revision: d1?.revision ?? null, contenu: { ...d1?.contenu, status: 'envoyé' } }]);
+    await p.reload();
+    await lancer(p, 'envoyer');
+    await expect.poll(async () => (await visee(p))?.sel).toBe('#more-btn');
+    expect(await bulle(p)).toContain('Clique sur les trois points « ⋯ »');
+    await p.locator('#more-btn').click();
+    await expect.poll(() => titreEtape(p)).toBe('Le message se prépare');
+    await expect.poll(async () => (await visee(p))?.texte ?? '').toBe('Envoyer par e-mail…');
+    await expect.poll(() => bulle(p)).toContain('Clique sur « Envoyer par e-mail… »');
+    await photo(p, 'envoyer-menu');
+    await toutFermer(p);
     expect(erreurs).toEqual([]);
     await fermer();
   }, 150_000);

@@ -46,7 +46,7 @@
       <button type="button" class="btn btn-sm btn-primary sk-message-recharger">Recharger la page</button>` : lecture ? '' : `
       <button type="button" class="btn btn-sm sk-message-plus-tard" title="Le cacher sur cet appareil ; un nouveau message reparaîtra">Plus tard</button>`}`;
     const recharger = /** @type {HTMLElement | null} */ (el.querySelector('.sk-message-recharger'));
-    if (recharger) recharger.onclick = () => location.reload();
+    if (recharger) recharger.onclick = () => /** @type {any} */ (window).SkanEcrans.recharger(true);
     const plusTard = /** @type {HTMLElement | null} */ (el.querySelector('.sk-message-plus-tard'));
     if (plusTard) plusTard.onclick = () => {
       cacher(m.id);
