@@ -38046,6 +38046,44 @@ prouver $'V28ZE — une pièce envoyée en partie ferme la demande du cabinet' w
   $'          const repondA = m && m.id;' \
   $'(Y25) une pièce envoyée en partie laisse la demande du cabinet ouverte ; sous son propre envoi, la phrase ne présume pas un achat'
 
+# 1.390.388 — le catalogue et le taux de change (Y11, Y12).
+prouver $'V28ZF — la ligne posée avant le taux reste sans prix' modules/socle/ecrans/entreprise/app-1.js \
+  $'          }, { label: \'Devise et taux\', onClose: servirPrixDuTaux });' \
+  $'          }, { label: \'Devise et taux\' });' \
+  $'(Y12) le devis en euros : la ligne posée sans taux prend son prix quand la bulle se ferme, sans déranger le prix tapé ni le curseur'
+prouver $'V28ZG — le taux change un prix déjà posé ou tapé' modules/socle/ecrans/entreprise/app-1.js \
+  $' && !l.prixManuel && (l.unitPrice === \'\' || l.unitPrice == null) ? data.catalog.find(' \
+  $' ? data.catalog.find(' \
+  $'(Y12) le devis en euros : la ligne posée sans taux prend son prix quand la bulle se ferme, sans déranger le prix tapé ni le curseur'
+prouver $'V28ZH — le dernier taux se pose tout seul' modules/socle/ecrans/entreprise/app-1.js \
+  $'            if (reprendre) reprendre.onclick = () => {' \
+  $'            if (reprendre) mettre(\'exchangeRate\', tx.value = tauxLu(vieuxTaux.exchangeRate)); if (reprendre) reprendre.onclick = () => {' \
+  $'(Y12) le devis en euros : la ligne posée sans taux prend son prix quand la bulle se ferme, sans déranger le prix tapé ni le curseur'
+prouver $'V28ZI — une commande en euros recopie le coût en dinars' modules/socle/ecrans/entreprise/app-1.js \
+  $'return v ? C.prixDuCatalogue(v, o, company()) : 0; };' \
+  $'return v; };' \
+  $'(Y12) l\'achat et la commande fournisseur en euros : le coût en dinars se convertit, il ne se recopie pas'
+prouver $'V28ZJ — un contrat ne propose pas le catalogue' modules/socle/ecrans/entreprise/app-1.js \
+  $'          $$(\'tr:not(.rl-titre) input[data-k=label]\', body).forEach(el => suggererCatalogue(el, {' \
+  $'          [].forEach(el => suggererCatalogue(el, {' \
+  $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+prouver $'V28ZK — le contrat oublie la liste de prix de son client' modules/socle/ecrans/entreprise/app-1.js \
+  $'C.prixArticlePour(data, it, clientVu, formValues($(\'#rf\', root)).nextDate || C.today(), qte)' \
+  $'C.prixArticlePour(data, it, \'\', formValues($(\'#rf\', root)).nextDate || C.today(), qte)' \
+  $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+prouver $'V28ZL — l\'export décoché laisse les lignes du contrat à 0 %' modules/socle/ecrans/entreprise/app-1.js \
+  $'          else quitterExport(r);\n' \
+  $'          else r.export = false;\n' \
+  $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+prouver $'V28ZM — un article à numéros de série dans un contrat émis seul, sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'          if (neuf) z.scrollIntoView({ block: \'nearest\' });' \
+  $'          if (neuf) z.hidden = true;' \
+  $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+prouver $'V28ZN — le catalogue d\'un contrat coupé par sa fenêtre' web/public/v10/style.css \
+  $'.modal:not(.defile):has(.sugg-pop:not([hidden])) { overflow: visible; }\n' \
+  $'' \
+  $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
