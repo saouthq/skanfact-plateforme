@@ -31,7 +31,7 @@ describe('le rapport #23', () => {
     // tests/moteur/compte-clients-1390-388.test.ts ; la phrase se lit à l'écran, tests/web/ventes-1390-388.test.ts.
     expect(app2).toMatch(/const c411 = C\.compteClients\(data, company\(\)\);/);
     expect(app2).toMatch(/'facture ouverte', 'factures ouvertes'\)\}\$\{dit411\}<\/div>/);
-    expect(app1).toMatch(/const rsAGarderTout = C\.round3\(\(data\.purchases \|\| \[\]\)\.reduce\(\(t, p\) => t \+ C\.toBase\(p, C\.retenueAOperer\(p, company\(\), data\) \|\| 0, company\(\)\), 0\)\);/);
+    // (1.390.390) Le montant de « Tu dois » se compte à l'écran : tests/web/relecture-1390-390.test.ts.
     expect(app1).toMatch(/Tu garderas \$\{nb\(rsAGarderTout\)\} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus/);
   });
 

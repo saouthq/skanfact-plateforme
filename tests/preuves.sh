@@ -37328,7 +37328,7 @@ prouver $'V13R la Paie ignore la déclaration mensuelle marquée déposée au ca
   $'Aujourd\'hui et son bouton vert'
 
 prouver $'V13S l achat neuf ne garde pas le seuil du jour' modules/socle/ecrans/entreprise/app-1.js \
-  $'      p.seuilRetenue = sr; refresh();\n' $'' \
+  $'    else if (sr > 0) p.seuilRetenue = sr;\n' $'' \
   $'T17 (1.390.33'
 
 prouver $'V13T une autre année garde le mois choisi (T44)' modules/socle/ecrans/entreprise/app-2.js \
@@ -37957,8 +37957,8 @@ prouver $'V27L — le coût d\'une vente en euros passe par l\'euro' modules/soc
   $'sign * toBase(d, c, company)' \
   $'la marge par client compte le coût en dinars, quel que soit le taux de la facture'
 prouver $'V27M — le 411 oublie ce qu\'on doit aux clients' modules/socle/moteur/core-2.js \
-  $'ecart: round3(retenue - enLeurFaveur)' \
-  $'ecart: retenue' \
+  $'    const ecart = round3(solde - ouvert);' \
+  $'    const ecart = retenue;' \
   $'la retenue à venir en plus, le trop-perçu et l\'avoir libre en moins'
 prouver $'V27N — la case du montant payé reste marquée DT sur une dépense en euros' modules/socle/ecrans/entreprise/app-1.js \
   $'      $(\'#b-ttc-dev\').textContent = cur;\n' \
@@ -37969,8 +37969,8 @@ prouver $'V27O — une estimation de salaire n\'a pas de mois' modules/personnel
   $'bonuses: primesDuMois(employee, t, t) };' \
   $'le net estimé de la fiche et la prévision suivent la même règle que le bulletin, au mois du jour'
 prouver $'V27P — un achat copié ou rangé sans l\'éditeur naît sans le seuil' modules/socle/ecrans/entreprise/app-1.js \
-  $'const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr > 0 ?' \
-  $'const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr < 0 ?' \
+  $'    else if (sr > 0) p.seuilRetenue = sr;' \
+  $'    else if (sr < 0) p.seuilRetenue = sr;' \
   $'(Y9) un achat copié d\'une pièce ancienne prend le seuil du jour'
 
 # 1.390.388 — l'espace du client, au « vous » et dans la langue de sa pièce (E11).
@@ -38438,6 +38438,52 @@ prouver $'V25ZY : un bon dépensé se lit « Remboursement »' modules/socle/mot
 prouver $'V25ZZ : un Z sans TVA annonce « TVA des retours − 0,000 DT »' "$CSE" \
   $'!(Number(z.tva) || Number(z.tvaNette))' $'false' \
   "$V25E"
+
+# 1.390.390 — la relecture du lot des ventes : l'avoir fournisseur, le coût d'un article, le seuil par mois, la dotation, le 411, la 0290, la retenue en euros.
+prouver $'V28ZO — un avoir fournisseur prend le seuil du jour au lieu de suivre sa facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (vise && C.purchaseTotals(vise, company()).withholding > 0) delete p.seuilRetenue;\n    else if' \
+  $'    if' \
+  $'un avoir fournisseur suit la retenue de sa facture, créé depuis elle ou rattaché après coup'
+prouver $'V28ZP — un avoir rangé depuis la série perd la retenue de sa facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (f) poserSeuilAchat(Object.assign(p, {' \
+  $'      if (f) (Object.assign(p, {' \
+  $'un avoir rangé depuis la série suit la retenue de sa facture, même sous le seuil'
+prouver $'V28ZQ — un avoir rattaché après coup garde le seuil du jour' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (isNew || (Number(p.seuilRetenue) > 0 && e && e.target && e.target.name === \'achatLie\')) poserSeuilAchat(p);\n' \
+  $'' \
+  $'un avoir fournisseur suit la retenue de sa facture, créé depuis elle ou rattaché après coup'
+prouver $'V28ZR — le coût en dinars de l\'article d\'avant reste sur la ligne' modules/socle/ecrans/entreprise/app-1.js \
+  $'      delete l.coutBase;\n      Object.assign(l, depuisCatalogue(it));' \
+  $'      Object.assign(l, depuisCatalogue(it));' \
+  $'un article choisi à la place d\'un autre apporte son coût : celui d\'avant, en dinars, ne reste pas'
+prouver $'V28ZS — le seuil par mois compte le mois à peine commencé' modules/socle/ecrans/entreprise/app-1.js \
+  $'moisFinis = enCours ? Number(C.today().slice(5, 7)) - 1 : 12;' \
+  $'moisFinis = enCours ? Number(C.today().slice(5, 7)) : 12;' \
+  $'le seuil par mois se compte sur les mois terminés, et la dotation dit sa part courue'
+prouver $'V28ZT — la dotation de l\'année entière se dit déjà comptée' modules/socle/ecrans/entreprise/app-2.js \
+  $'compteeAuResultat = jour >= `${y}-12-31` ?' \
+  $'compteeAuResultat = true ?' \
+  $'le seuil par mois se compte sur les mois terminés, et la dotation dit sa part courue'
+prouver $'V28ZU — le 411 d\'une facture en euros à un millime de la balance' modules/socle/moteur/core-2.js \
+  $'      .filter(e => e.role === \'clients\').reduce((s, e) => s + e.debit - e.credit, 0));' \
+  $'      .filter(e => e.role === \'rien\').reduce((s, e) => s + e.debit - e.credit, 0) + (data.documents || []).filter(d => d.number && d.type === \'facture\').reduce((s, d) => s + toBase(d, invoiceBalance(d, data, company).remaining, company) + retenueASubir(d, data, company), 0));' \
+  $'en euros, le trop-perçu et la retenue à venir tombent sur la balance, au millime'
+prouver $'V28ZV — la 0290 relit la règle du jour au lieu du taux scellé' base/migrations/0290_fodec_taux_scelle.sql \
+  $'when v.copie #>> \'{regles,fodec,valeur}\' ~ \'^[0-9]{1,9}$\' then (v.copie #>> \'{regles,fodec,valeur}\')::bigint end as scelle' \
+  $'when true then (select (r.valeur #>> \'{}\')::bigint from socle.regle(v.entreprise, \'fodec.taux\', v.date_piece) r) end as scelle' \
+  $'la facture d\'un contrat qui porte la FODEC dit la même somme partout ; la migration 0288 répare celles d\'avant'
+prouver $'V28ZW — « Tu dois » convertit deux fois la retenue d\'un achat en euros' modules/socle/ecrans/entreprise/app-1.js \
+  $'t + (C.retenueAOperer(p, company(), data) || 0), 0));' \
+  $'t + C.toBase(p, C.retenueAOperer(p, company(), data) || 0, company()), 0));' \
+  $'la retenue d\'un achat en euros se dit une fois convertie : l\'accueil, la fiche du fournisseur et la pièce'
+prouver $'V28ZX — la fiche du fournisseur convertit deux fois la retenue' modules/socle/ecrans/entreprise/app-1.js \
+  $'ret.reduce((t, p) => t + C.retenueAOperer(p, co, data), 0)' \
+  $'ret.reduce((t, p) => t + C.toBase(p, C.retenueAOperer(p, co, data), co), 0)' \
+  $'la retenue d\'un achat en euros se dit une fois convertie : l\'accueil, la fiche du fournisseur et la pièce'
+prouver $'V28ZY — la pièce dit « EUR » d\'une retenue en dinars' modules/socle/ecrans/entreprise/app-1.js \
+  $'      const aRetenir = rsP ? C.round3(rsP.due - rsP.operee) : 0;' \
+  $'      const aRetenir = rsP ? C.retenueAOperer(p, company(), data) : 0;' \
+  $'la retenue d\'un achat en euros se dit une fois convertie : l\'accueil, la fiche du fournisseur et la pièce'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

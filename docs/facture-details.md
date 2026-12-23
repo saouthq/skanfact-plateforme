@@ -195,7 +195,8 @@ s'enregistre). Les preuves de `tests/preuves.sh`, section « E5 ».
   `lineCostBase` ; une ligne d'avant, qui n'a que son coût en devise, se convertit comme avant.
 - **Le total de la fiche client** ne compte que les factures et avoirs émis, comme « Facturé » en haut de la fiche.
 - **Un seul résultat à ce jour** : l'amortissement de l'année en cours s'arrête à aujourd'hui (`simpleResult`), et le seuil de
-  rentabilité par mois se rapporte aux mois commencés.
+  rentabilité par mois se compte sur les mois terminés et leurs charges (1.390.390 : rapporté aux mois commencés, il
+  annonçait la moitié du salaire à couvrir un 1er février). En janvier, il ne se dit pas.
 - **La phrase du 411** (Comptabilité › Ventes) se recompte avec la balance : la retenue à venir en plus, les trop-perçus et
   les avoirs libres en moins (`compteClients`).
 
@@ -246,6 +247,24 @@ Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglai
   numéros de série se dit avant « Émise seule ». L'export décoché rend la TVA des lignes.
 
 Essais : `tests/web/catalogue-et-taux-1390-388`, `tests/moteur/factures-seules-1390-388`, `tests/web/contrat-a-envoyer-1390-388`, `tests/web/phrases-justes-1390-388`.
+
+## 1.390.390 : la relecture du lot des ventes
+
+- **Un avoir fournisseur suit la retenue de sa facture**, quel que soit son montant (`poserSeuilAchat`, une seule règle pour
+  tout achat qui naît : l'éditeur, la série lue, la copie). Le seuil du jour l'effaçait : 595,000 TTC sur une facture de
+  5 950,000 ne rendait pas ses 5,950, et 59,500 restaient à verser au lieu de 53,550. Un avoir libre garde le seuil du jour, et
+  le perd quand on le rattache. Un avoir déjà enregistré ne change pas tout seul.
+- **Le coût en dinars d'un article s'en va avec lui** quand on en choisit un autre sur la même ligne (`coutBase`).
+- **La phrase du 411 se lit dans les écritures** (`compteClients`) : en euros, elles convertissent la facture et chaque
+  règlement à part, et le reste converti d'un coup tombait un millime à côté.
+- **La page des immobilisations** dit, l'année en cours, la part de la dotation déjà comptée dans le résultat.
+- **La retenue d'un achat en euros** ne se convertit qu'une fois (l'accueil, la fiche du fournisseur) et se dit en euros sur la
+  pièce (`retenueAOperer` rend des dinars).
+- **La migration 0290** réaligne le taux de FODEC d'une pièce émise sur celui que l'émission a scellé ; la 0288 relisait la
+  règle du jour.
+
+Essais : `tests/web/relecture-1390-390`, `tests/moteur/compte-clients-1390-388`, `tests/v10/contrats-seuls`,
+`tests/web/lecture-verifiee-1390-387`. Preuves : `V28ZO` à `V28ZY`.
 
 ## Ce qui reste (À FAIRE)
 

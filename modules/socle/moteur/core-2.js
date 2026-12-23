@@ -4708,8 +4708,13 @@
   // (1.390.388) Ce que les factures et avoirs émis laissent au compte 411, morceau par morceau : le reste à encaisser (le net),
   // plus la retenue que les clients garderont en payant, moins ce qu'on leur doit (trop-perçus, avoirs libres). Un trop-perçu
   // oublié faisait annoncer 194,593 DT de plus au 411 quand la balance en portait 191,599.
+  // (1.390.390) Le solde se LIT dans les écritures (les ventes et les encaissements) : en euros, elles convertissent la facture et
+  // chaque règlement à part, et le reste converti d'un coup tombait un millime à côté (32,835 pour 32,834). Le millime va à ce
+  // qu'on leur doit, sinon à la retenue : les morceaux retombent toujours sur le solde.
   function compteClients(data, company) {
     let ouvert = 0, enLeurFaveur = 0, retenue = 0;
+    const solde = round3(journalEntries(data, company, {}, { sections: ['ventes', 'encaissements'] })
+      .filter(e => e.role === 'clients').reduce((s, e) => s + e.debit - e.credit, 0));
     (data.documents || []).forEach(d => {
       if ((d.type !== 'facture' && d.type !== 'avoir') || d.status === 'brouillon' || d.status === 'annulée' || !d.number) return;
       retenue = round3(retenue + retenueASubir(d, data, company));
@@ -4717,7 +4722,9 @@
       const enBase = round3(toBase(d, reste, company));
       if (enBase > 0) ouvert = round3(ouvert + enBase); else enLeurFaveur = round3(enLeurFaveur - enBase);
     });
-    return { ouvert, retenue, enLeurFaveur, ecart: round3(retenue - enLeurFaveur), solde: round3(ouvert + retenue - enLeurFaveur) };
+    const ecart = round3(solde - ouvert);
+    if (enLeurFaveur > 0.0005) enLeurFaveur = round3(retenue - ecart); else if (retenue > 0.0005) retenue = ecart;
+    return { ouvert, retenue, enLeurFaveur, ecart, solde };
   }
   function releveClient(data, clientId, company, opts) {
     opts = opts || {};
@@ -8643,7 +8650,7 @@
   // Les calculs qui LISENT beaucoup ouvrent leur propre lot : appelés d'un test, de la palette ou du
   // processus principal, ils profitent des index sans que l'appelant y pense. Aucun ne modifie les
   // données — un calcul qui écrit n'a rien à faire ici, il lirait ses propres index périmés.
-  ['overdueInvoices', 'todoList', 'journalEntries', 'livreJournal', 'journalCentralisateur', 'agedReceivables',
+  ['overdueInvoices', 'todoList', 'journalEntries', 'livreJournal', 'journalCentralisateur', 'agedReceivables', 'compteClients',
     'cashForecast', 'cashMovements', 'payablesList', 'detteFournisseurs', 'stockList', 'stockTotals', 'stockJournal', 'stockAlerts',
     'inventoryDiff', 'costOfGoodsSold', 'salesTotals', 'revenueByMonth', 'topItems', 'clientMovement', 'payerRanking',
     'quoteFunnel', 'releveClient', 'closureChecks', 'simpleResult', 'breakEven',

@@ -381,6 +381,33 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     await fermer();
   }, 180_000);
 
+  // (1.390.390) Le seuil du jour ne vaut pas pour un avoir : il suit la retenue de la facture qu'il corrige.
+  it('un avoir rangé depuis la série suit la retenue de sa facture, même sous le seuil', async () => {
+    const n = await nadia([{ id: 'f91', kind: 'facture', supplierId: 'port', number: 'D-091', date: '2026-10-01', dueDate: '2026-10-31', subject: '', category: '', notes: '', fees: 0, withholdingRate: 1, currency: 'DT', exchangeRate: 1, payments: [], attachments: [],
+      lines: [{ label: 'Colliers', qty: 1000, unit: '', unitPrice: 5, vatRate: 19, destination: 'charge', deductible: true }] }]);
+    const proprio = String((await admin.query('select utilisateur from socle.membre where entreprise = $1', [n.ent])).rows[0].utilisateur);
+    await admin.query(`insert into socle.regle_entreprise (entreprise, code, valeur, debut, motif, cree_par) values ($1, 'retenue.seuil', '1000000', '2000-01-01', 'Règle de l''essai', $2)`, [n.ent, proprio]);
+    const port = ((await api('GET', `/entreprises/${n.ent}/dossier-v10`, n.jeton)).corps.objets as Objet[]).find((o) => o.collection === 'suppliers');
+    expect((await api('POST', `/entreprises/${n.ent}/dossier-v10`, n.jeton, { changements: [{ collection: 'suppliers', cle: 'port', rang: 0, revision: port?.revision, contenu: { ...port?.contenu, withholdingRate: 1 } }] })).statut).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(n.jeton, n.ent);
+    // 100 × 5,000 = 500,000 HT, 595,000 TTC : sous les 1 000 DT, mais sa facture (5 950,000) a retenu 1 %.
+    await serie(p, [piece('AV-6', [['Retour colliers', '100', '5.000', '500.000', '19']], { nature: 'avoir', refFacture: 'D-091', totalHT: '500.000', totalTVA: '95.000', totalTTC: '595.000' }), { ...FORFAIT, numero: 'S-9' }]);
+    await choisir(p, 'IMG_0001.JPG');
+    await caseSerie(p, 'nature').getByRole('button', { name: 'C\'est un avoir' }).click();
+    await enregistrer(p);
+    await expect.poll(async () => (await n.de('purchases')).some((x) => x.number === 'AV-6'), { timeout: 15_000 }).toBe(true);
+    const chiffres = await p.evaluate(() => {
+      const w = window as unknown as { SkanCore: Record<string, (...x: unknown[]) => Record<string, number>>; __data: Record<string, unknown> & { purchases: Record<string, unknown>[] } };
+      const C = w.SkanCore, d = w.__data, co = d.company, av = d.purchases.find((x) => x.number === 'AV-6') ?? {}, f = d.purchases.find((x) => x.number === 'D-091') ?? {};
+      return [av.seuilRetenue ?? null, C.purchaseTotals?.(av, co).withholding, C.purchaseBalance?.(f, co, d).remaining, C.retenueAOperer?.(f, co, d)];
+    });
+    expect(chiffres).toEqual([null, 5.95, 5301.45, 53.55]);
+    // Le serveur compte la même retenue (5,950), et la même dette sur la facture.
+    expect((await admin.query('select seuil_retenue from achats.piece where entreprise = $1 and numero_fournisseur = $2', [n.ent, 'AV-6'])).rows).toEqual([{ seuil_retenue: null }]);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
+
   it('un avoir en photo se confirme, se remplit en avoir rattaché à sa facture ; « C\'est une facture » le retourne', async () => {
     const n = await nadia([{ id: 'f90', kind: 'facture', supplierId: 'port', number: 'D-090', date: '2026-10-01', dueDate: '2026-10-31', subject: '', category: '', notes: '', fees: 0, withholdingRate: 0, currency: 'DT', exchangeRate: 1, payments: [], attachments: [],
       lines: [{ label: 'Colliers', qty: 20, unit: '', unitPrice: 5, vatRate: 19, destination: 'charge', deductible: true }] }]);
