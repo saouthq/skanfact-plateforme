@@ -40,7 +40,9 @@
     // « 0 salarié » avec « Déclarer un salarié… » en vert, et le refus n'arrivait qu'après avoir tout rempli.
     const refusRole = api.paieRefusee(dossier.id);
     if (refusRole && !(L.salaries || []).length && !(L.bulletins || []).length) return `<div class="panel" id="pa-refus-role"><h2>La paie de ce dossier ne t'est pas ouverte</h2>
-      <p>${esc(refusRole)}</p><p class="small muted">Les salariés et les bulletins existent peut-être : ils ne s'affichent pas ici. Un associé du cabinet te l'ouvre dans Le cabinet › L'équipe : « Changer son rôle », la case « Fait aussi la paie ». Recharge ensuite cette page.</p></div>`;
+      <p>${esc(refusRole)}</p><p class="small muted">Les salariés et les bulletins existent peut-être : ils ne s'affichent pas ici. ${monRole() === 'supervision' // (1.390.391) sa case « Fait aussi la paie » est cochée et grisée : ce n'est pas elle qui l'ouvre
+        ? 'Sur ce dossier, un rôle plus étroit que la supervision t\'est posé&nbsp;: un autre associé te la rend dans sa fiche, « Qui travaille sur ce dossier », colonne « Sur ce dossier ».'
+        : 'Un associé du cabinet te l\'ouvre dans Le cabinet › L\'équipe : « Changer son rôle », la case « Fait aussi la paie ».'} Recharge ensuite cette page.</p></div>`;
     // U-12 — le dernier mois qui a des bulletins, sinon le mois courant : jamais décembre en
     // septembre, un mois futur qui avait l'air d'un dossier vide.
     // (1.355.4) Mais d'abord le mois terminé dont un salarié attend encore son bulletin (la règle de l'entreprise).

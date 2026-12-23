@@ -9,6 +9,10 @@ import './textes.ts';
 export const GESTES_COMPTA: Geste[] = [
   { code: 'compta.livres.voir', module: 'compta', ecrit: false,
     roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui', lecture: 'voir', supervision: 'oui', revision: 'oui', saisie: 'oui' } },
+  // (1.390.391) Exporter la comptabilité : le FEC, la balance, le grand livre, les écritures de plusieurs dossiers (03 § 3.1 :
+  // qui valide ; § 2.1 : dans l'entreprise, qui les lit). Le livre-journal, lui, se sort et se réimporte corrigé : c'est la saisie.
+  { code: 'compta.livres.exporter', module: 'compta', ecrit: false,
+    roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui', lecture: 'voir', supervision: 'oui', revision: 'oui' } },
   // Valider une période (brique 35) : les numéros, la chaîne, la période close. La base le garde aussi.
   { code: 'compta.ecritures.valider', module: 'compta', ecrit: true, auCabinet: 'comptabilite',
     roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui', supervision: 'oui', revision: 'oui' } },

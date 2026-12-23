@@ -337,8 +337,8 @@ describe('les gênants de tous les jours au cabinet (1.390.385)', () => {
       await a.keyboard.press('Escape');
       return t;
     };
-    expect(await exports('journal')).toEqual(['Fichier FEC…']);
-    expect((await exports('balance')).length).toBe(3);
+    expect(await exports('journal')).toEqual(['Fichier FEC…', 'Exporter les écritures de tous les clients…']);
+    expect((await exports('balance')).length).toBe(4);
     expect(erreurs).toEqual([]);
   }, 180_000);
 });

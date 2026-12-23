@@ -2307,11 +2307,16 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
   pièce est traitée ailleurs (`oublierPieceFaiteSx`).
 - **La recherche générale** (Ctrl K) trouve un montant, un numéro de pièce ou un tiers dans les livres de tous les dossiers
   de la personne (`GET /cabinets/:cabinet/recherche`, douze au plus, les plus récentes d'abord). Un montant sans décimales
-  vaut pour sa partie entière.
+  vaut pour sa partie entière. (1.390.391) Elle rend la **ligne** trouvée, son client et son montant (une balance d'ouverture
+  à trois clients répondait par le premier nom et le total), sans accents, les mots dans n'importe quel ordre ; et le poste ne
+  la garde pas : sa réponse mêle des clients, et serait restée après le retrait de l'un d'eux.
+- **Une ligne de relevé** ne s'écrit qu'une fois à la fois, par son bouton, sa lettre ou son menu (1.390.391).
 - **Un tableau collé** : les salariés partent en un seul envoi (102 demandes pour six salariés avant) et la colonne
   « Famille » se voit avant d'entrer ; les biens gardent leur compte d'amortissement.
 - **« Confier à… »** relit l'équipe avant d'écrire : le rôle posé est celui de la base. **Qui ne valide pas n'exporte ni le
-  FEC, ni la balance, ni le grand livre** (`cadrage/03` § 3.1), à l'écran seulement : il lit les livres de toute façon.
+  FEC, ni la balance, ni le grand livre** (`cadrage/03` § 3.1), ni (1.390.391) le lettrage, ni le fichier de tous les clients.
+  Le serveur le dit, dossier par dossier, avec le rôle du jour (`GET /entreprises/:entreprise/compta/export`) ; l'écran le lui
+  demande avant chaque fichier et n'offre pas ce qu'il refuserait. Le livre-journal se sort toujours, pour le corriger.
 - **« Déjà déclaré jusqu'à »** attend une réponse : rien n'est coché d'office.
 - **Messages** : « Attend le client » se lit sous le nom du client, qui garde sa ligne entière.
 
@@ -2319,4 +2324,4 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
 par session ») allégerait le livre d'une boutique ; elle est à décider avec un comptable (**À VÉRIFIER** : par session ou par
 jour).
 
-**Les preuves** : V22A à V23Zc (`tests/preuves.sh`).
+**Les preuves** : V22A à V23Zc, et V31A à V31ZL pour la relecture (1.390.391 ; `tests/preuves.sh`).

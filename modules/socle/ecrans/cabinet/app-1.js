@@ -5069,7 +5069,7 @@
     const it = (g, ic, l, h, cl = '') => `<button type="button" role="menuitem"${cl ? ` class="${cl}"` : ''} data-fd-m="${g}"><span class="rm-i">${ic}</span><span class="rm-t"><span class="rm-l">${l}</span><span class="rm-h">${h}</span></span></button>`;
     return `<div class="row-menu fd-menu" role="menu">${dir ? it('modifier', CD_IC.modifier, 'Modifier la fiche', 'l\'identité, le contact, la mission, les honoraires') : ''}${dir ? it('confier', CD_IC.confier, 'Confier à…', 'qui suit, qui valide') : ''}
       ${d.phone ? it('appeler', CD_IC.telephone, `Appeler ${esc(prenom || d.name)}`, esc(d.phone)) : ''}${it('noter', FD_IC.note, 'Noter une relance faite ailleurs…', 'un appel, une visite, un WhatsApp')}
-      <hr>${it('exporter', CD_IC.exporter, 'Exporter ses livres', 'depuis sa comptabilité : FEC, journal, balance')}${it('imprimer', FD_IC.imprimer, 'Imprimer la fiche', 'une page, pour le classeur')}
+      <hr>${it('exporter', CD_IC.exporter, 'Exporter ses livres', peutValiderCl(d) ? 'depuis sa comptabilité : FEC, journal, balance' : 'depuis sa comptabilité : le livre-journal')}${it('imprimer', FD_IC.imprimer, 'Imprimer la fiche', 'une page, pour le classeur')}
       ${dir ? `<hr>${it('archiver', CD_IC.archive, d.archived ? 'Désarchiver le dossier…' : 'Archiver le dossier…', d.archived ? 'il revient dans les listes' : 'il reste lisible ; il quitte les listes', 'danger')}` : '<p class="fd-menu-n">Confier et archiver : la direction.</p>'}</div>`;
   }
   // Un mois ouvert : sa frise, des pièces au paiement, et le geste qui le fait avancer.

@@ -1625,7 +1625,7 @@
       const du = `${o.from || plan.mois[0]}-01`, fin = String(o.to || plan.mois.at(-1));
       const au = new Date(Date.UTC(Number(fin.slice(0, 4)), Number(fin.slice(5, 7)), 0)).toISOString().slice(0, 10);
       /** @type {Map<string, any[]>} */ const livres = new Map();
-      for (const id of new Set([...plan.packs, ...(plan.sans || [])].map((/** @type {any} */ p) => p.id))) livres.set(id, await ecrituresDe(id, du, au));
+      /** @type {Map<string, string>} */ const interdits = new Map(); for (const p of [...plan.packs, ...(plan.sans || [])]) { if (livres.has(p.id) || interdits.has(p.id)) continue; if (await /** @type {any} */ (window).cabinet.exportPermis(p.id)) interdits.set(p.id, p.name); else livres.set(p.id, await ecrituresDe(p.id, du, au)); } if (!livres.size) throw new Error('Ton rôle ne valide aucun de ces dossiers : leur comptabilité s\'exporte par qui les valide.'); plan.packs = plan.packs.filter((/** @type {any} */ p) => livres.has(p.id)); plan.sans = (plan.sans || []).filter((/** @type {any} */ p) => livres.has(p.id)); // (1.390.391) le serveur dit, dossier par dossier, qui exporte
       const tete = ['N°', 'Date', 'Journal', 'Pièce', 'Compte', 'Tiers', 'Libellé', 'Débit', 'Crédit', 'Lettrage', 'État'];
       const etatDe = (/** @type {any} */ e) => (e.statut !== 'validee' ? 'brouillard' : e.contrepassee ? 'contre-passée' : 'validée');
       const sources = K.packsAvecOuvertures(plan, livres).map((/** @type {any} */ p) => {
@@ -1637,9 +1637,9 @@
       const out = K.mergeEcritures(sources);
       const periode = du.slice(0, 7) === fin ? fin : `${du.slice(0, 7)}_${fin}`;
       const f = telecharger(`ecritures-${slug(nomDuCabinet || 'cabinet')}-${periode}.csv`, out.csv);
-      return { path: f.path, lignes: out.lignes, dossiers: out.dossiers, vides: out.vides, illisibles: [], mois: [...new Set(sources.map((/** @type {any} */ x) => x.month))] };
+      return { path: f.path, lignes: out.lignes, dossiers: out.dossiers, vides: out.vides, interdits: [...interdits.values()], illisibles: [], mois: [...new Set(sources.map((/** @type {any} */ x) => x.month))] };
     },
-    exportCsv: async (/** @type {string} */ texte, /** @type {string} */ nom) => telecharger(`${slug(nom || 'dossiers')}.csv`, `\uFEFF${String(texte || '')}`), exportXlsx: async (/** @type {{ chemin: string, octets: string }[]} */ fichiers, /** @type {string} */ nom) => telecharger(`${slug(nom || 'export')}.xlsx`, /** @type {any} */ (window).SkanZip.creer(fichiers)),
+    exportPermis: (/** @type {string} */ id) => appel('GET', `/entreprises/${id}/compta/export`).then(() => '', (/** @type {any} */ x) => { if (x.statut === 403) return String(x.message); if (x.horsLigne) return ''; throw x; }), exportCsv: async (/** @type {string} */ texte, /** @type {string} */ nom) => telecharger(`${slug(nom || 'dossiers')}.csv`, `\uFEFF${String(texte || '')}`), exportXlsx: async (/** @type {{ chemin: string, octets: string }[]} */ fichiers, /** @type {string} */ nom) => telecharger(`${slug(nom || 'export')}.xlsx`, /** @type {any} */ (window).SkanZip.creer(fichiers)),
     exportFec: async (/** @type {string} */ texte, /** @type {string} */ nom) => telecharger(String(nom || 'FEC.txt').split(/[\\/]/).pop() || 'FEC.txt', String(texte || '')),
     // Réimporter depuis un tableur : le fichier choisi est lu dans le navigateur et comparé au livre
     // du serveur (l'analyse de la v10) ; la fenêtre dit ce que l'import fera avant d'écrire quoi que ce soit.

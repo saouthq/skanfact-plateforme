@@ -5,6 +5,7 @@ import { declarerTextes } from '../../textes/index.ts';
 
 declarerTextes({
   'geste.compta.livres.voir': 'voir les livres, la balance et le grand livre',
+  'geste.compta.livres.exporter': 'exporter la comptabilité : le FEC, la balance, le grand livre',
   'geste.compta.ecritures.valider': 'valider les livres : une période, une écriture ou un lot ; contre-passer, extourner',
   'geste.compta.ecritures.saisir': 'saisir une écriture au brouillard, la modifier, la supprimer',
   'geste.compta.lettrage.poser': 'lettrer les écritures d\'un compte, délettrer',

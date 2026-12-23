@@ -363,7 +363,7 @@ deux colonnes, Assistant et Paie, sur les dossiers qui lui sont confiés et dont
 | Valider le mois | ✓ | ✓ | — | — |
 | Bulletins, déclarations sociales | ✓ | — | — | ✓ |
 | Clôturer l'exercice, états financiers, liasse ; **rouvrir** (avec un motif) | ✓ | — | — | — |
-| Exporter la comptabilité (FEC, balance, grand livre) | ✓ | ✓ | — | — |
+| Exporter la comptabilité (FEC, balance, grand livre et lettrage, écritures de plusieurs dossiers) : `compta.livres.exporter` | ✓ | ✓ | — | — |
 | **Dépôts groupés** : préparer la déclaration ou le fichier TEJ de plusieurs dossiers en un geste (`14` § 2.4) | ✓ | *ses dossiers* | — | — |
 
 ### 3.2 Les gestes du cabinet lui-même
