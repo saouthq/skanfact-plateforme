@@ -767,7 +767,7 @@ window.SkanLecture = function (o) {
         if (cree) cree.onclick = () => fournisseurDuLu({ name: tete.supplierName, matricule: tete.matricule || '' }, x => { supplierId = x ? x.id : ''; creeIci = x ? x.id : ''; dessiner(); });
         const cc = $('[data-combo=lecCat]', z);
         if (cc) bindCombo(cc, { items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', onPick: v => { categorie = v; dessiner(); } });
-        const num = $('#lec-num', z); if (num) { num.oninput = () => { numero = num.value.trim(); }; num.onchange = () => apresLeDoigt(() => { if (num.isConnected) dessiner(); }); }
+        const num = $('#lec-num', z); if (num) { num.oninput = () => { numero = tete.number = num.value.trim(); }; num.onchange = () => apresLeDoigt(() => { if (num.isConnected) dessiner(); }); }
         $$('[data-doute]', z).forEach(b => b.onclick = () => { choix[b.dataset.doute] = b.dataset.v; if (D.some(d => d.cle === b.dataset.doute && d.champ === 'matricule')) supplierId = null; dessiner(); });
         $('#lec-relire', z).onclick = () => { fermerLecture(); lirePhoto(file); };
         if ($('#lec-cabinet', z)) $('#lec-cabinet', z).onclick = async () => {

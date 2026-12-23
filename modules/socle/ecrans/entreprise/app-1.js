@@ -8326,7 +8326,7 @@
       const fige = l.noDiscount ? ' readonly' : '';
       const facturee = isAv && !titre && !l.noDiscount ? lignePorteeParLaFacture(docById(doc.creditOf), l) : null;
       const voile = document.createElement('div');
-      voile.className = 't-voile';
+      voile.className = 't-voile'; voile.dataset.devise = cur; // ses cases prennent les décimales de la pièce : « 12,55 » en euros
       const fermer = () => { voile.remove(); document.removeEventListener('keydown', echap); };
       const echap = e => { if (e.key === 'Escape') fermer(); };
       const total = () => { const essai = { ...doc, lines: [{ ...l, ...brouillon }] }; const tt = C.computeTotals(essai, company()).lines[0] || {}; return tt; };
@@ -8334,7 +8334,7 @@
       // l'ordinateur (« HT | TTC ») — le commerçant debout ne connaissait pas son prix hors taxes.
       // (1.390.390) Un seul arrondi, à l'affichage, aux décimales de la pièce : au millime d'abord, 12,55 € à 19 % se lisait 14,94 au
       // lieu de 14,93.
-      const ttcUnitaire = () => brouillon.unitPrice * (1 + brouillon.vatRate / 100);
+      const ttcUnitaire = () => C.money(brouillon.unitPrice * (1 + brouillon.vatRate / 100), null, dec);
       // (1.390.386, M15) Le HT se garde à six décimales, comme dans l'éditeur de l'ordinateur : arrondi au millime, un robinet à
       // 650 TTC en faisait deux à 1 299,999 au téléphone et à 1 300,000 au bureau.
       const htDuTtc = v => {
@@ -8349,7 +8349,7 @@
           ${titre ? '' : `<div class="tf-ch"><span>${facturee ? 'Quantité à retirer' : 'Quantité'}</span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button>${caseMontant('data-tf="qty"', frChiffre(brouillon.qty), facturee ? 'Quantité à retirer' : 'Quantité')}<button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
           ${facturee ? '<p class="tf-note" id="tf-reste" aria-live="polite"></p>' : ''}
           <div class="tf-ch"><span>Prix ${sansTva ? '' : 'HT '}· par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf="unitPrice"', frMontant(brouillon.unitPrice, cur), 'Prix', fige)}</div>
-          ${sansTva ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf-ttc', frMontant(ttcUnitaire(), cur), 'Prix TTC', fige)}</div>`}
+          ${sansTva ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf-ttc', ttcUnitaire(), 'Prix TTC', fige)}</div>`}
           ${l.noDiscount ? '' : `<div class="tf-ch col"><span>Remise</span><div class="choix-t">${remises.map(r => `<button type="button" data-rem="${r}">${r ? r + ' %' : 'Aucune'}</button>`).join('')}<button type="button" data-rem="autre">Autre…</button>${caseMontant('class="tf-autre" data-tf-rem hidden', '', 'Remise en %')}</div></div>`}
           ${sansTva ? '' : `<div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>`}
           <div class="tf-tot"></div>`}
@@ -8362,7 +8362,7 @@
         const ecrire = (sel, v) => { const x = ch(sel); if (x && x !== tapee) { x.value = v; x.classList.remove('champ-faute'); } };
         ecrire('[data-tf="qty"]', frChiffre(brouillon.qty));
         ecrire('[data-tf="unitPrice"]', frMontant(brouillon.unitPrice, cur));
-        ecrire('[data-tf-ttc]', frMontant(ttcUnitaire(), cur));
+        ecrire('[data-tf-ttc]', ttcUnitaire());
         const ouverte = !!rem && !rem.hidden;
         $$('[data-rem]', voile).forEach(b => {
           const autre = b.dataset.rem === 'autre';
