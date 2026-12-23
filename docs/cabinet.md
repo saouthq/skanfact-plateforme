@@ -2336,6 +2336,9 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
 - (1.390.396) Au téléphone, un dossier ouvert depuis le tableau de bord arrive **sur sa fiche, en haut** (`enHaut` : la vue sur
   l'ordinateur, le document entier au téléphone).
 
+**Le compte 28 et le tableau des biens** (1.390.396) : le cumul repris d'un autre logiciel s'arrondit une fois, le tableau année
+par année. Un écart d'un millime au plus par bien repris et par exercice passé se dit, et ne se réclame plus à la clôture.
+
 **La liasse** remise au client, en PDF comme en CSV (`tableauxLiasse`), porte les totaux de l'écran (Total actif, Total passif,
 Résultat de l'exercice), puis le résultat fiscal et l'impôt au taux saisi (1.390.396).
 

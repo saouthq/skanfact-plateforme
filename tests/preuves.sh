@@ -39021,6 +39021,9 @@ prouver $'N54C — « À faire » annonce une date avant la lecture' web/public/
 prouver $'N58A — le tableau de bord attend la révision, les Échéances disent le mois prêt' web/public/v10/cabinet/cabcore.js $'Number(p.brouillards) > 0 ? \'revise\' : \'declare\'' $'p.revise ? \'declare\' : \'revise\'' $'le tableau de bord et les Échéances disent le même'
 prouver $'N60A — au téléphone, une page s\'ouvre au milieu' modules/socle/ecrans/cabinet/app-1.js $'for (const e of [$(\'#view\'), $(\'main\'), document.scrollingElement]) if (e) e.scrollTop = 0;' $'for (const e of [$(\'#view\')]) if (e) e.scrollTop = 0;' $'rien n\'est en retard avant la lecture'
 prouver $'N60B — au téléphone, un dossier s\'ouvre sur son livre-journal' modules/socle/ecrans/cabinet/app-1.js $': telTb() ? \'\' : \'/comptabilite\'}`;' $': \'/comptabilite\'}`;' $'rien n\'est en retard avant la lecture'
+# 1.390.396 : l'arrondi des amortissements repris (N48 ; docs/cabinet.md).
+prouver $'N48A — un millime d\'arrondi reste à voir pour toujours' modules/socle/moteur/compta-1.js $'const ok = Math.abs(ecart) < marge + 0.0005;' $'const ok = Math.abs(ecart) < 0.0005;' $'un arrondi se dit et ne se réclame pas'
+prouver $'N48B — un vrai écart du compte 28 passe pour un arrondi' modules/socle/moteur/compta-1.js $'const ok = Math.abs(ecart) < marge + 0.0005;' $'const ok = Math.abs(ecart) < 1000 * marge + 0.0005;' $'un arrondi se dit et ne se réclame pas'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

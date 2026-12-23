@@ -5746,9 +5746,13 @@
       const pref = lecteurDuRole(livre, 'amortissements').debut;
       const porte = round3(-bal.rows.filter(r => String(r.account).startsWith(pref)).reduce((t, r) => t + r.solde, 0));
       const ecart = round3(porte - attendu);
+      // (1.390.396, N48) Le cumul repris d'un autre logiciel s'arrondit une fois, le tableau année par année : 93 535,317 contre
+      // 93 535,316, « à voir » pour toujours, sans rien à y faire. Un millime au plus par bien repris et par exercice passé.
+      const an = Number(String(au).slice(0, 4)), marge = etatImmo.rows.reduce((t, r) => t + (r.ouverture ? Math.max(0, an - Number(String(r.date).slice(0, 4))) : 0), 0) / 1000;
+      const ok = Math.abs(ecart) < marge + 0.0005;
       out.push({
-        id: 'amortissements', ok: Math.abs(ecart) < 0.001, attendu, porte, ecart,
-        detail: Math.abs(ecart) < 0.001 ? '' : `Le compte ${pref} porte ${fmtMontant(porte, 'DT')} d'amortissements, le tableau des biens en justifie ${fmtMontant(attendu, 'DT')} (écart ${fmtMontant(ecart, 'DT')}). Un bien repris doit porter sa VRAIE date de mise en service : c'est elle qui reconstitue ce qui a déjà été amorti.`
+        id: 'amortissements', ok, attendu, porte, ecart,
+        detail: ok ? (ecart ? `Écart de ${fmtMontant(ecart, 'DT')} : l'arrondi au millime des amortissements repris. Rien à corriger.` : '') : `Le compte ${pref} porte ${fmtMontant(porte, 'DT')} d'amortissements, le tableau des biens en justifie ${fmtMontant(attendu, 'DT')} (écart ${fmtMontant(ecart, 'DT')}). Un bien repris doit porter sa VRAIE date de mise en service : c'est elle qui reconstitue ce qui a déjà été amorti.`
       });
     }
 
