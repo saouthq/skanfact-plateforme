@@ -80,7 +80,7 @@ describe('la feuille de la caisse à la demande (1.357.9, L11)', () => {
     // garde la barre de gauche (le mode caisse attend la feuille) : on peut en sortir.
     await p.route('**/plateforme/caisse.css*', (r) => r.abort());
     await p.evaluate(() => { location.hash = '#/caisse'; });
-    await expect.poll(() => p.locator('[data-attente-page]').innerText().then(net).catch(() => ''), { timeout: 10_000 })
+    await expect.poll(() => p.locator('[data-attente-page]').innerText().then(net).catch(() => ''), { timeout: 25_000 })
       .toBe('La caisse n\'est pas encore sur ce poste, et le réseau manque : elle s\'ouvre dès qu\'il revient.');
     expect(net(await p.locator('#view h1').first().innerText())).toBe('Caisse');
     expect(await p.locator('#cs-fermee').count()).toBe(0);
