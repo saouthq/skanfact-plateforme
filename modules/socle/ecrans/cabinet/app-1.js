@@ -7663,6 +7663,12 @@
         mo.innerHTML = liste.map(m => `<option value="${esc(m)}" ${livresState.mois === m ? 'selected' : ''}>${esc(K.monthLabel(m))}</option>`).join('');
       }
     }
+    // (1.390.394, N46) La liste dit la période du ruban et des chiffres : avril choisi au ruban laissait « mars » dans la
+    // liste, au-dessus de montants arrêtés au 30 avril.
+    const mode = $('#lv-mode', root) || $('#lv-mode'), intervalle = $('.lv-intervalle', root) || $('.lv-intervalle');
+    if (mode) mode.value = livresState.mode;
+    if (intervalle) intervalle.hidden = livresState.mode !== 'intervalle';
+    if (mo) { mo.hidden = livresState.mode !== 'mois'; if (!mo.hidden) mo.value = livresState.mois; }
   }
 
   async function chargerLivres(dossier) {
@@ -8278,7 +8284,7 @@
     const s = livresState;
     if (!ongletDispo(onglet)) onglet = 'journal';
     const change = s.onglet !== onglet;
-    if (change) s.page = 1;
+    if (change) { s.page = 1; s.moisBanque = ''; }
     s.onglet = onglet;
     const h = adresseCompta(dossier, onglet);
     if (location.hash !== h) history.pushState(null, '', h);
@@ -8443,6 +8449,13 @@
     // affichait « décembre 2025 » (8.3.0), l'écran « aucune écriture sur août 2026 ». Une seule
     // garde, ici, au lieu d'une par porte : c'est ce que chaque porte oubliait.
     if (s.mode === 'mois' && !String(s.mois || '').startsWith(String(s.annee) + '-')) s.mois = moisDeLaPeriode();
+    // (1.390.394, N46) La Banque ne s'ouvre jamais d'elle-même sur un mois à venir : aucun relevé n'y existe, et une pièce mal
+    // datée (« 07/04 » lu 4 juillet), saisie au kilomètre, l'y menait. Un mois choisi au ruban de la Banque, ou qui a son relevé, reste.
+    if (s.onglet === 'banque' && s.mode === 'mois' && s.mois !== s.moisBanque && s.livre && s.mois > K.today().slice(0, 7)
+      && !(s.livre.releves || []).some(r => String(r.du || '').slice(0, 7) <= s.mois && String(r.au || r.du || '').slice(0, 7) >= s.mois)) {
+      const arrive = moisDeLaPeriode();
+      if (arrive <= K.today().slice(0, 7)) s.mois = arrive;
+    }
     majSelecteurExercice(root);
     // Pas encore de livre pour cet exercice : le geste est de le commencer (C-07) — poser l'exercice et, s'il y en a une,
     // sa balance d'ouverture, vide pour un client qui commence.
@@ -8660,7 +8673,7 @@
       if (!m) { s.mode = 'exercice'; }
       else {
         s.mode = 'mois'; s.mois = m;
-        if (s.onglet === 'banque') { const r = (s.livre.releves || []).find(x => String(x.du || '').slice(0, 7) === m || String(x.au || '').slice(0, 7) === m); if (r) banqueState.releve = r.id; }
+        if (s.onglet === 'banque') { s.moisBanque = m; const r = (s.livre.releves || []).find(x => String(x.du || '').slice(0, 7) === m || String(x.au || '').slice(0, 7) === m); if (r) banqueState.releve = r.id; }
         // 1.350.0 — sur la Déclaration, un mois de la frise ouvre la déclaration de CE mois : la frise passait à juillet
         // et l'écran gardait la déclaration de septembre, deux mois affichés pour une seule page.
         if (s.onglet === 'declaration') { declState.mois = m; declState.ouverte = ''; }
