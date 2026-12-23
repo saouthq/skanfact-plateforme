@@ -220,8 +220,31 @@ describe('un tiroir compté ne bouge plus', () => {
     expect(await poster('ouvrir', { fond: '1234567' })).not.toMatchObject({ corps: { motif: expect.stringContaining('code-barres') } });
   });
 
-  // Deux passages pas notés ne se compensent pas ici (une journée va dans un seul sens) : le comptage qui les verrait ensemble ne trouverait rien à
-  // expliquer, et personne ne pourrait le deviner. Ils restent alors « à préciser », comme avant.
+  it('trois oublis vus par deux comptages : le dernier s\'explique par ce qui reste des deux', async () => {
+    const { reel, ouvrir, fermer, passer, fonds, livres } = await boutique(200_000);
+    const donner = (m: number) => { reel.B -= m; reel.E += m; };
+    // Trente et vingt-cinq avant le Z, quarante-cinq entre le Z et l'ouverture.
+    await ouvrir('B');
+    donner(30_000); donner(25_000);
+    expect(await fermer('B')).toMatchObject({ ecart: '-55.000' });
+    donner(45_000);
+    await ouvrir('B');
+    for (const m of [30_000, 45_000, 25_000]) {
+      expect((await passer('B', 'vers_caisse', m)).corps.bouton).toBe('caisse.tiroir.meme');
+      expect((await passer('B', 'vers_caisse', m, { meme: true })).statut).toBe(200);
+      expect((await livres()).B).toBe(reel.B);
+    }
+    // Un vrai second passage n'a plus d'écart où se cacher : il se note sans question.
+    expect(await fonds()).toEqual([]);
+    donner(5_000);
+    expect((await passer('B', 'vers_caisse', 5_000)).statut).toBe(200);
+    await ouvrir('E');
+    expect([await fermer('E'), await fermer('B')]).toMatchObject([{ ecart: '0.000' }, { ecart: '0.000' }]);
+    expect(await livres()).toEqual(justes(reel));
+  });
+
+  // Ce que personne ne pourrait deviner n'est pas ici : deux passages oubliés le même jour (quel comptage a vu lequel ?), ou deux erreurs qui se
+  // compensent dans un tiroir. Ils restent « à préciser », comme avant. On dit d'abord ce qui se corrige (le serveur en sait l'heure), puis l'oubli.
   it.each([1, 2, 3, 4])('des journées au hasard (tirage %i) : une fois tout dit, chaque tiroir est ce qu\'il contient', async (graine) => {
     let g = graine * 7919;
     const hasard = (max: number) => { g = (g * 1_103_515_245 + 12_345) % 2_147_483_648; return Math.floor((g / 2_147_483_648) * max); };
@@ -252,6 +275,7 @@ describe('un tiroir compté ne bouge plus', () => {
       else await x.changer(r.cle, r.genre === 'faux' ? r.montant : null);
       restes = restes.filter((y) => y !== r);
     };
+    const prochain = () => { const cles = restes.filter((r) => r.genre !== 'oublie'); return parmi(cles.length ? cles : restes); };
     const verifier = async () => { expect(await x.livres(), histoire.join(' · ')).toEqual(justes(reel)); };
     await x.ouvrir('B'); ouverte.B = true;
     // L'étage reçoit de quoi donner.
@@ -264,15 +288,15 @@ describe('un tiroir compté ne bouge plus', () => {
         const montant = 20_000 + 1_009 * ++k;
         if (geste < 4 || !une) { await compter(parmi(['B', 'E'] as const)); continue; }
         if (geste < 5) { const d = parmi(['B', 'E'] as const); histoire.push(`passe ${d} ${montant}`); await noter(d, montant, false); reel[d] -= montant; reel[autreQue(d)] += montant; }
-        else if (geste < 6) { histoire.push(`oublie ${de} ${montant}`); reel[de] -= montant; reel[autreQue(de)] += montant; restes.push({ genre: 'oublie', de, montant, cle: '', compte: false }); }
+        else if (geste < 6 && !restes.some((r) => r.genre === 'oublie')) { histoire.push(`oublie ${de} ${montant}`); reel[de] -= montant; reel[autreQue(de)] += montant; restes.push({ genre: 'oublie', de, montant, cle: '', compte: false }); }
         else if (geste < 7) { histoire.push(`de travers ${de} ${montant}`); const cle = await noter(de, montant - 1_000, false); reel[de] -= montant; reel[autreQue(de)] += montant; restes.push({ genre: 'faux', de, montant, cle, compte: false }); }
         // Inventé dans l'autre sens : il fausse chaque tiroir du même côté que les oublis du jour.
         else if (geste < 8) { const a = autreQue(de); histoire.push(`invente ${a} ${montant}`); restes.push({ genre: 'invente', de: a, montant, cle: await noter(a, montant, false), compte: false }); }
         else if (geste < 9) { histoire.push(`passe et retire ${de} ${montant}`); const cle = await noter(de, montant, false); reel[de] -= montant; reel[autreQue(de)] += montant; if (hasard(2)) await compter(parmi(['B', 'E'] as const)); restes.push({ genre: 'retire', de, montant, cle, compte: false, objet: { ...(await x.changer(cle, null)).avant } }); }
-        else if (restes.length) { const r = parmi(restes); if (r.genre !== 'oublie' || une) await dire(r); }
+        else if (restes.length) { const r = prochain(); if (r.genre !== 'oublie' || une) await dire(r); }
       }
       if (!ouverte.B && !ouverte.E) await compter(parmi(['B', 'E'] as const));
-      while (restes.length) await dire(parmi(restes));
+      while (restes.length) await dire(prochain());
       await verifier();
     }
     // Le dernier soir : aucun Z ne trouve d'écart, rien ne reste à préciser.

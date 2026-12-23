@@ -314,7 +314,7 @@ quand, et ne s'imprimait pas.
   chiffres que le serveur a figés à la fermeture (rien ne se recompte sur le poste).
 - **Z3. Les Z passés**, dans « Tickets et bilan du jour », les plus récents d'abord, 20 par page (« Plus de Z… ») ; chacun
   se rouvre et se réimprime. **Décidé** : le propriétaire et l'administrateur lisent tous les Z ; un autre membre, ceux
-  des sessions qu'il a ouvertes.
+  des sessions qu'il a ouvertes ou fermées (1.390.399 : après un relais, celui qui compte le soir n'est pas celui du matin).
 
 Vu aussi à la main, et corrigé : une caissière qui a pris la caisse avec son code (brique 123) puis la rouvre sur le même
 poste l'ouvrait sous le nom « — » (elle ne lit pas les appareils d'une autre personne) ; le poste garde maintenant le nom
@@ -690,7 +690,8 @@ propriétaire et l'administrateur ajoutent une caisse depuis le menu de la caiss
   d'un Z ; 1.390.390) ne dit que ce qui a été compté, et quand.
 - **Un jour passé se lit dans ses Z** (1.390.399, essai S18) : « Tickets du jour » et le bilan imprimé disent chaque Z de ce jour-là, nommé,
   avec ce qu'il attendait et ce qui a été compté (`GET /caisse/z?jour=`, ouvert ou fermé ce jour-là : une caisse peut se fermer après
-  minuit). Ils disaient « le tiroir doit contenir » avec le compté d'une seule caisse. Un caissier n'y lit que les siens ; sans réseau, la
+  minuit), relus à chaque entrée dans l'onglet. Ils disaient « le tiroir doit contenir » avec le compté d'une seule caisse. Un caissier n'y lit
+  que les siens, ceux qu'il a ouverts ou fermés ; qui ne tient pas de caisse (la comptabilité) garde le solde de ce soir-là ; sans réseau, la
   phrase le dit ; sans aucun Z, c'est le solde de la Trésorerie ce soir-là.
 
 Tests : `tests/v10/plusieurs-caisses-1390-376.test.ts`, `tests/web/plusieurs-caisses-1390-376.test.ts` ; preuves V19K à V19P.
@@ -711,24 +712,63 @@ caisse » et « Des espèces reçues d'une autre caisse ».
 - **Plus que ce que le tiroir contient** se refuse, celui d'où l'argent sort, sans dire ce qu'il contient.
 
 Tests : `tests/v10/d-une-caisse-a-l-autre-1390-399.test.ts`, `tests/web/d-une-caisse-a-l-autre-1390-399.test.ts`,
-`tests/web/caisse-jour-passe-1390-399.test.ts` ; preuves V45A à V45ZA, V45ZI, V45ZJ.
+`tests/web/caisse-jour-passe-1390-399.test.ts` ; preuves V45A à V45ZA, V45ZI, V45ZJ, V45ZZD à V45ZZF.
+
+### Un tiroir compté ne bouge plus (1.390.399, 23/12/2026 ; relecture)
+
+Un passage noté en retard, corrigé ou annulé dans la Trésorerie se recomptait dans un tiroir qu'on venait de compter : l'étage ouvert avec
+les 50 dinars de Sami, puis Sami les note, et le Z de l'étage en attendait 100. Ou il laissait une perte de 50 pour un passage qui n'a pas eu lieu.
+
+Un tiroir se compte deux fois par session : à son ouverture (le fond) et à son Z. **Chaque côté d'un mouvement appartient au premier comptage
+qui l'a vu** (`serveur/caisse/comptages.ts`). Quand ce qu'on savait d'un mouvement change après ce comptage, le tiroir garde ce qu'on y a compté,
+et c'est l'écart que ce comptage avait trouvé qui change, d'autant :
+
+- **L'écart d'une ouverture** est dans son mouvement (`fond-<session>`) : il diminue, s'en va, ou naît, à préciser.
+- **L'écart d'un Z** est passé au 658 ou au 758 (À VÉRIFIER avec un comptable). Le Z ne se réécrit jamais : deux mouvements posés à côté de lui
+  (`repris-<session>-658` et `-758`, « Écart d'un Z repris ») ramènent chaque compte à ce que l'écart est devenu, à la date du jour.
+- **Tant que le comptage reste à faire**, rien à reprendre : la caisse ouverte a l'argent dans sa session, un tiroir fermé le trouvera à sa
+  prochaine ouverture.
+- **Noté en retard, il pose une question.** Si un des deux tiroirs a trouvé, à une ouverture ou à un Z des sept derniers jours, un écart
+  inexpliqué du même sens et au moins aussi grand (ou plusieurs qui, ensemble, l'expliquent), la fenêtre demande : « C'est le même argent », ou
+  « C'est un second passage : le noter ». Après
+  le code du responsable seulement : un caissier ne lit ni l'écart d'un Z, ni celui d'une ouverture. Le mouvement garde le comptage qui l'a vu
+  (`vuPar`). La même somme déjà dite à l'ouverture (« pris à la caisse Rez-de-chaussée ») se dit, et ne s'ajoute pas.
+- **La Trésorerie le dit** : un mouvement changé après un comptage rend, avec la réponse, ce que le serveur en a repris (`suite`), et la page le
+  montre sans se recharger.
+
+La règle vaut pour tout mouvement qu'un Z a compté (passage, versement, règlement d'une facture ou d'un achat), pas pour les tickets ni la paie.
+Ce qu'elle ne sait pas : deux passages oubliés, en sens contraire, qu'un seul comptage a vus ensemble (leur différence reste « à préciser ») ; et
+quel comptage a vu lequel de deux oublis, quand ils se ressemblent. La question nomme le comptage et son écart, pour que la personne tranche.
+
+Tests : `tests/v10/tiroir-compte-1390-399.test.ts` (les histoires, puis des journées au hasard, tirage fixe : une fois tout dit, chaque tiroir
+est ce qu'il contient, ni perte ni gain), `tests/web/tiroir-compte-1390-399.test.ts` ; preuves V45ZK à V45ZU.
 
 ## La douchette hors de la vente (1.390.399, 23/12/2026 ; essais S38, S42, S43)
 
 La douchette tape comme un clavier : là où est le curseur. À la réception d'une commande, elle écrivait « 6 194 100 002 034 paires » reçues ;
-à l'inventaire, elle trouvait l'article sans le compter. `ecouterLaDouchette` (app-1.js) la reconnaît à sa vitesse, sur ces deux pages, où que
-soit le curseur ; la case où le code vient de s'écrire reprend ce qu'elle disait.
+à l'inventaire, elle trouvait l'article sans le compter. Un seul écouteur (app-1.js) la reconnaît à sa vitesse, partout, et se demande où il est :
+
+- **Une fenêtre est ouverte** : elle attend une réponse, pas un article. Un code scanné n'y est jamais une quantité ni un montant (la case
+  reprend ce qu'elle disait), et l'Entrée de la douchette ne répond jamais « oui » : une phrase dit de répondre, puis de rescanner. Une case qui
+  attend un code le garde (`data-attend-code` : le code-barres d'un article, le numéro d'un bon ; une liste qui cherche ; une note).
+- **La page attend des codes** (`ecouterLaDouchette` : la réception, l'inventaire) : elle les lit, où que soit le curseur, et la case où le code
+  vient de s'écrire reprend ce qu'elle disait.
+- Une touche tenue n'est pas une douchette. À la caisse, un montant de huit chiffres et plus, sans virgule, se refuse aussi au serveur
+  (`caisse.montant_code_barres`) : le fond de l'ouverture, le fond corrigé, le tiroir, le compte du Z, ce qu'un client paie de son compte.
+
+Ce que font ces deux pages :
 
 - **À la réception, chaque scan ajoute un à sa ligne** (ou le poids de l'étiquette d'une balance). Les quantités arrivent préremplies avec ce
-  que la commande attend : au premier scan, celles des articles à code repartent de zéro, avec « Annuler » ; les lignes sans code se
-  comptent à la main, et la phrase dit combien il y en a. Un article qui n'est pas de la commande se dit, sans rien compter.
+  que la commande attend : au premier scan, celles des articles à code que personne n'a comptées repartent de zéro, avec « Annuler ». Une
+  quantité tapée à la main reste, même tapée hier dans le brouillon (`aLaMain`, sur la ligne) ; la phrase dit combien. Les lignes sans code se
+  comptent à la main. Un article qui n'est pas de la commande se dit, sans rien compter.
 - **À l'inventaire, chaque scan ajoute un au compte** et montre sa ligne, même sur une autre page de la liste.
 - **Un code-barres n'est jamais une quantité** : dix millions et plus se refusent à l'enregistrement, la case montrée
   (`C.quantiteImpossible`). À la réception, la valeur reçue ne le compte pas.
 - **À la caisse, un article qui se cherche appartient à son ticket.** Un code inconnu se redemande au serveur ; le ticket dit « Je cherche
   « … »… ». Ticket annulé ou encaissé entre-temps, l'article ne tombe plus dans le suivant : une phrase le dit, à rescanner.
 
-Tests : `tests/web/douchette-1390-399.test.ts` ; preuves V45A à V45ZA, V45ZI, V45ZJ.
+Tests : `tests/web/douchette-1390-399.test.ts`, `tests/web/scan-dans-une-fenetre-1390-399.test.ts` ; preuves V45A à V45ZA, V45ZI, V45ZJ, V45ZV à V45ZZC.
 
 ## Une caisse ouverte suit le catalogue (1.390.386, 23/12/2026)
 

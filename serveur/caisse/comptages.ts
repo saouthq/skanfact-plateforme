@@ -97,17 +97,37 @@ export async function comptageApres(tx: Transaction, ent: string, geste: string,
 
 // ── Le passage qu'on note en retard ──
 // Un tiroir a peut-être déjà été compté avec cet argent, sans que personne ne dise d'où il venait : à son ouverture (encore à préciser), ou à un Z.
-// Le comptage qui a trouvé exactement cette somme ; à défaut, le plus récent qui en a trouvé davantage dans le même sens (deux passages pas
-// notés se comptent ensemble). `montant` : ce que le passage met dans le tiroir (positif) ou en retire. Sur une semaine, comme l'ouverture.
+// Les écarts de ce tiroir que personne n'a expliqués, sur une semaine, comme l'ouverture ; les plus récents d'abord.
 export type DejaCompte = Comptage & { le: Date; ecart: bigint };
-export async function dejaCompte(tx: Transaction, ent: string, caisse: string, tiroir: string, montant: bigint, decimales: number): Promise<DejaCompte | null> {
-  const sessions = (await tx.query(`select id, ouverte_le, fermee_le, coalesce(ecart, 0) <> 0 ecart from caisse.session where entreprise = $1 and caisse = $2 and coalesce(fermee_le, now()) > now() - interval '7 days'
-    order by ouverte_le desc, id limit 60`, [ent, caisse])).rows as { id: string; ouverte_le: Date; fermee_le: Date | null; ecart: boolean }[];
+async function inexpliques(tx: Transaction, ent: string, caisses: string[], tiroir: string, decimales: number): Promise<DejaCompte[]> {
+  const sessions = (await tx.query(`select id, ouverte_le, fermee_le, coalesce(ecart, 0) <> 0 ecart from caisse.session where entreprise = $1 and caisse = any($2::uuid[]) and coalesce(fermee_le, now()) > now() - interval '7 days'
+    order by ouverte_le desc, id limit 60`, [ent, caisses])).rows as { id: string; ouverte_le: Date; fermee_le: Date | null; ecart: boolean }[];
   const trouves: DejaCompte[] = [];
   for (const s of sessions) {
     const z = s.fermee_le && s.ecart ? await ecartRestant(tx, ent, s.id, decimales) : 0n, m = await mouvementDuFond(tx, ent, s.id);
     if (s.fermee_le && z) trouves.push({ genre: 'z', session: s.id, le: s.fermee_le, ecart: z });
     if (m && aDire(m.contenu) && texte(m.contenu.accountId) === tiroir) trouves.push({ genre: 'ouverture', session: s.id, le: s.ouverte_le, ecart: valeurDuFond(m.contenu, tiroir, decimales) });
   }
-  return trouves.find((x) => x.ecart === montant) ?? trouves.find((x) => (montant > 0n ? x.ecart > montant : x.ecart < montant)) ?? null;
+  return trouves;
+}
+// Le comptage qui a trouvé exactement cette somme ; à défaut, le plus récent qui en a trouvé davantage dans le même sens (deux passages pas notés
+// se comptent ensemble) ; à défaut, le plus gros, si tous ensemble l'expliquent. `montant` : ce que le passage met dans le tiroir (positif) ou en retire.
+export async function dejaCompte(tx: Transaction, ent: string, caisse: string, tiroir: string, montant: bigint, decimales: number): Promise<DejaCompte | null> {
+  const l = (await inexpliques(tx, ent, [caisse], tiroir, decimales)).filter((x) => x.ecart > 0n === montant > 0n), cherche = absolu(montant);
+  const juste = l.find((x) => x.ecart === montant) ?? l.find((x) => absolu(x.ecart) > cherche);
+  return juste ?? (l.reduce((n, x) => n + absolu(x.ecart), 0n) >= cherche ? l.reduce((a, x) => (absolu(x.ecart) > absolu(a.ecart) ? x : a)) : null);
+}
+// Ce que chaque comptage rend d'un passage noté en retard : d'abord celui qui le dit, jusqu'à zéro ; un autre oubli a pu prendre une part du sien, et
+// le reste se retrouve dans les autres. Ce que rien n'explique reste au premier. `de` : comme `reprendre`.
+export async function repartir(tx: Transaction, ent: string, caisses: string[], tiroir: string, c: Comptage, de: bigint, decimales: number): Promise<{ comptage: Comptage; de: bigint }[]> {
+  const l = (await inexpliques(tx, ent, caisses, tiroir, decimales)).filter((x) => x.ecart > 0n !== de > 0n), sien = (x: Comptage) => marqueDe(x) === marqueDe(c);
+  const parts: { comptage: Comptage; de: bigint }[] = [];
+  let reste = de;
+  for (const x of [...l.filter(sien), ...l.filter((y) => !sien(y))]) {
+    const prend = absolu(x.ecart) < absolu(reste) ? -x.ecart : reste;
+    if (prend !== 0n) parts.push({ comptage: { genre: x.genre, session: x.session }, de: prend });
+    reste -= prend;
+  }
+  if (reste !== 0n) { const premier = parts.find((p) => sien(p.comptage)); if (premier) premier.de += reste; else parts.push({ comptage: c, de: reste }); }
+  return parts;
 }

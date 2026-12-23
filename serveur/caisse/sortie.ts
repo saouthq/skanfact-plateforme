@@ -8,7 +8,7 @@ import type { Transaction } from '../base.ts';
 import { compteDeTresorerie, lirePlan, type PlanDuDossier } from '../compta/porte.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { aVraimentChange, estObjet, nombreEnTexte, type ChangementLu, type Json } from '../v10/lecture.ts';
-import { comptageMarque, comptageApres, reprendre, type Comptage, type MouvementEcrit } from './comptages.ts';
+import { comptageMarque, comptageApres, reprendre, repartir, type Comptage, type MouvementEcrit } from './comptages.ts';
 
 // Le compte du tiroir : le premier compte de caisse du dossier, celui où le Z écrit son écart et où la caisse de la v10 met
 // les espèces (`comptesDeCaisse`, core.js).
@@ -117,7 +117,9 @@ export async function suivreLeTiroir(tx: Transaction, ent: string, utilisateur: 
       const vu = z ? { genre: 'z' as const, session: z.session, muette: false } : lignes.length ? null : await dejaVu(tx, ent, c, la, a, auj);
       if (vu) {
         // Ce que ce mouvement prend au tiroir de plus qu'avant, l'écart de ce comptage le rend : le tiroir contient ce qu'on y a compté.
-        if (!vu.muette) suite.push(...await reprendre(tx, ent, utilisateur, vu, la.compte, (b?.montant ?? 0n) - (a?.montant ?? 0n), b?.jour ?? a?.jour ?? auj, decimales));
+        // Noté en retard, il peut s'expliquer par deux comptages à la fois.
+        const pris = (b?.montant ?? 0n) - (a?.montant ?? 0n), enRetard = !a && comptageMarque(c.apres, la.compte);
+        if (!vu.muette) for (const x of enRetard ? await repartir(tx, ent, la.caisses, la.compte, vu, pris, decimales) : [{ comptage: vu, de: pris }]) suite.push(...await reprendre(tx, ent, utilisateur, x.comptage, la.compte, x.de, b?.jour ?? a?.jour ?? auj, decimales));
         continue;
       }
       const f = de(marques, cle);
