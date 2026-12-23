@@ -21792,7 +21792,7 @@ prouver 'règlements 9 : un règlement écrit au brouillard ne s'"'"'annule pas'
   "rg.lettrable ? null : () => defaireEcriteBq(dossier, R, l.id, fait && fait.id));" "null);" \
   "$WB2"
 prouver 'règlements 10 : « Valider les proposées » laisse de côté celles qui paient une facture' modules/socle/ecrans/cabinet/app-2.js \
-  "const factures = choisies.filter(x => !x.c && !x.remise && x.fact);" "const factures = [];" \
+  "const factures = choisies.filter(x => !x.c && !x.remise && (x.fact || x.dettes)), piecesDuLot = [];" "const factures = [], piecesDuLot = [];" \
   "$WB2"
 prouver 'règlements 11 : la même facture se propose à deux lignes' modules/socle/ecrans/cabinet/app-2.js \
   "if (rep.proposees.length && !rep.proposees.some(p => proposees.has(cleP(p)))) {" "if (rep.proposees.length) {" \
@@ -39078,6 +39078,39 @@ prouver $'V21ZK — l\'accueil garde une déclaration que le cabinet a déposée
   $'if ((vue === \'dashboard\' || vue === \'tresorerie\')' $'if ((vue === \'tresorerie\')' $'la ligne, le panneau, la pastille et l\'étape disent'
 prouver $'V21ZL — la fenêtre El Fatoora promet un dépôt qui n\'est pas ouvert' modules/socle/ecrans/entreprise/app-1.js \
   $': aVenir(\'efacture\') ? `<ol class="teif-suite" id="teif-avenir">' $': false ? `<ol class="teif-suite" id="teif-avenir">' $'soumise, Nadia voit avant le numéro ce qui empêcherait le fichier'
+# (1.390.394, N44) La Banque du Cabinet reconnaît le paiement de ce que le livre doit.
+N44W=$'le télépaiement paie la déclaration et la note payée, le virement de masse note les salaires payés, et le prêt se partage'
+prouver $'V35AA — la CNSS d\'un trimestre se cherche mois par mois' modules/socle/moteur/compta-1.js \
+  $'    trimestres.forEach((r, periode) => { if (r.n > 1)' $'    trimestres.forEach((r, periode) => { if (r.n > 9)' \
+  $'la CNSS du trimestre et le net des salaires d\'un mois'
+prouver $'V35AB — une dette payée se propose encore' modules/socle/moteur/compta-1.js \
+  $'p.reste -= pris; d.reste.set(p.compte, d.reste.get(p.compte) - pris); });' $'p.reste -= pris; });' \
+  $'ce qui est payé ne se propose plus ; un paiement solde le mois de son montant, pas le plus ancien'
+prouver $'V35AC — un paiement solde le mois le plus ancien, pas celui de son montant' modules/socle/moteur/compta-1.js \
+  $'(juste ? [juste] : dues).forEach(d => {' $'dues.forEach(d => {' \
+  $'ce qui est payé ne se propose plus ; un paiement solde le mois de son montant, pas le plus ancien'
+prouver $'V35AD — le libellé ne départage pas deux mois au même montant' modules/socle/moteur/compta-1.js \
+  $'    return nommees.length === 1 ? nommees : out;' $'    return out;' \
+  $'deux mois au même montant : les deux réponses se rendent, le libellé départage, et ce qu\'une autre ligne paie ne revient pas'
+prouver $'V35AE — une avance versée plus tôt cache les salaires du mois' modules/socle/moteur/compta-1.js \
+  $'[somme(d.lignes), somme(d.brut)].includes(cible)' $'somme(d.lignes) === cible' \
+  $'une avance versée plus tôt ne cache pas les salaires du mois ; la paie tenue ici se lit sur ses bulletins pas encore payés'
+prouver $'V35AF — la TVA du mois et l\'impôt sur les bénéfices passent pour des dettes de la déclaration' modules/socle/moteur/compta-1.js \
+  $': /^43/.test(c) && !/^431/.test(c) && !horsDette.some(f => f(c)) ?' $': /^43/.test(c) ?' \
+  $'l\'ouverture : ce que l\'exercice d\'avant devait reste ensemble ; ni la TVA du mois, ni l\'impôt sur les bénéfices, ni une créance n\'est une dette du mois'
+prouver $'V35AG — une dette se paie avant d\'être née' modules/socle/moteur/compta-1.js \
+  $' || (mois !== \'ouverture\' && `${mois}-01` > txt(l.date))) return;' $') return;' \
+  $'un seul de ses comptes, versé à part, se reconnaît aussi ; un montant qui ne tombe pas juste, jamais'
+prouver $'V35AH — la déclaration payée à la banque reste « à payer »' modules/socle/ecrans/cabinet/app-2.js \
+  $'const payee = dt.declaration ? await noterDeclarationPayeeBq(dossier, dt.declaration, l.date) : \'\';' $'const payee = \'\';' "$N44W"
+prouver $'V35AI — les salaires reconnus s\'écrivent à la main, et la Paie dit « 0 sur 2 payés »' modules/socle/ecrans/cabinet/app-2.js \
+  $'const mode = !tenue ? \'ecrire\'' $'const mode = tenue || !tenue ? \'ecrire\'' "$N44W"
+prouver $'V35AJ — la première contrepartie garde tout le montant du prêt' modules/socle/ecrans/cabinet/app-2.js \
+  $'{ ...ec.lignes[1], ...cote(reste()) }' $'ec.lignes[1]' "$N44W"
+prouver $'V35AK — la Banque écrit les salaires d\'un client qui tient sa paie dans SkanFact' modules/socle/ecrans/cabinet/app-2.js \
+  $'!dossier.manual ? \'demander\' : bulletins.length &&' $'!dossier.manual ? \'ecrire\' : bulletins.length &&' \
+  $'le client tient sa paie dans SkanFact : la Banque dit que ce sont ses salaires et le lui demande, sans rien écrire'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

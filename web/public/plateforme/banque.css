@@ -292,6 +292,14 @@
 @media (max-width: 1100px) { .bqr-g { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .bqr-g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .bqr-ch input, .bqr-ch select { min-height: 44px; } }
 
+/* (1.390.394) « Écrire l'écriture » : les autres contreparties, une rangée chacune (son compte, son montant, la retirer). */
+.bf-parts:empty { display: none; }
+.bf-part { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.bf-part .field { margin: 0; }
+.bf-part .bf-px { margin-top: 26px; }
+.bf-seule[hidden] { display: none !important; }
+@media (max-width: 760px) { .bf-part { grid-template-columns: minmax(0, 1fr); } .bf-part .bf-px { margin-top: 0; justify-self: start; } }
+
 /* (1.209.0, maquette « importer le relevé ») La page d'import : ce qui est vérifié avant d'importer, et le mois qui manque. */
 .bqi-page .bqi-f { max-width: 760px; }
 .bqi-av { border: 1px solid var(--sb-trait); border-radius: 14px; padding: 14px 16px; margin: 12px 0; display: grid; gap: 8px; background: var(--sb-papier); max-width: 760px; }

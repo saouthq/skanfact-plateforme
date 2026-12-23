@@ -2318,6 +2318,16 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
   à trois clients répondait par le premier nom et le total), sans accents, les mots dans n'importe quel ordre ; et le poste ne
   la garde pas : sa réponse mêle des clients, et serait restée après le retrait de l'un d'eux.
 - **Une ligne de relevé** ne s'écrit qu'une fois à la fois, par son bouton, sa lettre ou son menu (1.390.391).
+- **La Banque reconnaît ce que le livre doit** (1.390.394 ; `dettesDuLivre`, `dettesDeLigne`, compta-1.js) : la déclaration d'un
+  mois avec chacun de ses comptes, la CNSS d'un trimestre ou d'un mois, le net des salaires, ce que l'ouverture doit encore.
+  Les comptes ne se choisissent pas ici : ce sont ceux que la paie et l'écriture du mois ont crédités (43…, 453…, 425…), au
+  millime. À deux mois du même montant, le libellé départage (« 01/2029 », « février », « T1 »), sinon la personne choisit.
+  Rien ne s'écrit sans un geste ; la déclaration déposée qu'il solde se note payée du même coup, et « Annuler » défait les deux.
+- **Les salaires d'un dossier tenu** ne s'écrivent pas depuis la Banque : ils se **notent payés**, et c'est cette marque qui
+  écrit leur versement (à la main, il compterait deux fois, et la Paie dirait encore « 0 sur 6 payés »). Chez un client qui
+  tient sa paie dans SkanFact, la Banque le lui demande.
+- **« Écrire l'écriture » se partage** entre plusieurs comptes (le capital et les intérêts d'un prêt) : la première contrepartie
+  prend toujours le reste ; un montant négatif passe de l'autre côté (la retenue gardée sur un loyer).
 - **Un tableau collé** : les salariés partent en un seul envoi (102 demandes pour six salariés avant) et la colonne
   « Famille » se voit avant d'entrer ; les biens gardent leur compte d'amortissement.
 - **« Confier à… »** relit l'équipe avant d'écrire : le rôle posé est celui de la base. **Qui ne valide pas n'exporte ni le
@@ -2331,4 +2341,5 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
 par session ») allégerait le livre d'une boutique ; elle est à décider avec un comptable (**À VÉRIFIER** : par session ou par
 jour).
 
-**Les preuves** : V22A à V23Zc, et V31A à V31ZL pour la relecture (1.390.391 ; `tests/preuves.sh`).
+**Les preuves** : V22A à V23Zc, V31A à V31ZL pour la relecture (1.390.391), et V35AA à V35AK pour la Banque (1.390.394 ;
+`tests/preuves.sh`).
