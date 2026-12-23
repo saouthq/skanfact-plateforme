@@ -169,6 +169,20 @@ export function VitrineDossier({ ou, cabinet }: { ou: string; cabinet: string })
   );
 }
 
+// (1.390.389) La vitrine de CELUI qui arrive, sur « Crée ton compte » et sur le code reçu par e-mail : une invitée vérifiait
+// son adresse devant « Trois étapes, et tu es chez toi · Ton entreprise… », les étapes de quelqu'un d'autre.
+export type Venue = {
+  invitation?: { ou: string; qui: string } | null | undefined; comptable?: { ou: string; qui: string } | null | undefined;
+  dossier?: { ou: string; cabinet: string } | null | undefined; cabinet?: boolean | undefined;
+};
+export const estInvite = (v: Venue) => !!(v.invitation || v.comptable || v.dossier);
+export function VitrineDe({ venue, code }: { venue: Venue; code: boolean }) {
+  if (venue.invitation) return <VitrineInvitation ou={venue.invitation.ou} qui={venue.invitation.qui} />;
+  if (venue.comptable) return <VitrineComptable ou={venue.comptable.ou} qui={venue.comptable.qui} />;
+  if (venue.dossier) return <VitrineDossier ou={venue.dossier.ou} cabinet={venue.dossier.cabinet} />;
+  return venue.cabinet ? <VitrineCabinet /> : <VitrineCompte code={code} />;
+}
+
 // « Besoin d'aide ? » (1.379.0, issue 4, ENTREE-3) : le lien menait à une page du site qui ne répond pas (une alerte de
 // sécurité du navigateur, puis « introuvable »). L'adresse de SkanFact se LIT à l'écran, et se copie : un lien `mailto`
 // ne fait rien chez qui n'a pas de messagerie installée.

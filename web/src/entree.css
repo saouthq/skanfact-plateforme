@@ -415,6 +415,8 @@ body.dark .ent-secours { background: var(--e-nuit-2); }
 /* « On prépare l'exemple » (lot onboarding) : l'écran de l'ouverture, avec ce que chaque ligne fait, et la suite. */
 .ent-exemple .ent-boussole { display: flex; align-items: center; justify-content: center; }
 .ent-exemple .ent-boussole svg { width: 34px; height: 34px; }
+/* (1.390.389) Le bouton discret, sur ce fond presque noir : la sarcelle foncée d'un fond clair ne s'y lisait pas. */
+.ent-exemple .btn.btn-ghost { color: var(--e-menthe); }
 .ent-exemple-titre { display: flex; flex-direction: column; gap: 10px; }
 .ent-exemple-titre h1 { text-wrap: balance; }
 .ent-exemple-titre p { margin: 0; font-size: 17px; line-height: 1.5; color: var(--e-nuit-gris); }
@@ -455,6 +457,16 @@ body.dark .ent-secours { background: var(--e-nuit-2); }
   .ent-titre-page h1 { font-size: 30px; }
   .ent-fil .nom { display: none; }
   .ent-choix > article { padding: 22px 18px; }
+  /* (1.390.389) Le premier bouton dans le premier écran : la carte conseillée se resserre (ses trois lignes redisent son texte),
+     et le haut de la suivante dépasse, pour qu'on sache qu'il y en a une autre. */
+  .ent-scene { padding-top: 14px; gap: 20px; }
+  .ent-titre-page.centre h1 { font-size: 25px; }
+  .ent-titre-page.centre p { font-size: 15.5px; line-height: 1.45; }
+  .ent-choix { gap: 16px; }
+  .ent-choix .reco { padding: 16px 16px 18px; gap: 10px; }
+  .ent-choix .reco ul { display: none; }
+  .ent-choix .reco .ent-choix-ico { width: 40px; height: 40px; border-radius: 12px; }
+  .ent-choix .reco h2 { font-size: 22px; }
   .ent-pose > ol > li { padding: 18px 14px; gap: 12px; }
   .ent-qr-image { width: 148px; height: 148px; }
   .ent label.field.ent-code input { font-size: 24px; letter-spacing: .2em; }

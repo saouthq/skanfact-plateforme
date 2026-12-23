@@ -9,7 +9,7 @@ import { appeler, ErreurReseau, session } from '../api.ts';
 import { Bouton } from '../composants/Bouton.tsx';
 import { Carte } from '../composants/Carte.tsx';
 import { Champ } from '../composants/Champ.tsx';
-import { Dessin } from '../composants/Entree.tsx';
+import { Dessin, type Venue } from '../composants/Entree.tsx';
 import { refusDe, useGeste } from '../geste.ts';
 import { phrase, titre } from '../langue.ts';
 import { CodeCourriel, useDecompte } from './CodeCourriel.tsx';
@@ -17,9 +17,9 @@ import type { Defi } from './Connexion.tsx';
 
 const rien = () => undefined;
 
-export function Code({ defi, connecte, retour, corrige }: { defi: Defi; connecte: () => void; retour: () => void; corrige?: (adresse: string) => void }) {
+export function Code({ defi, connecte, retour, corrige, venue }: { defi: Defi; connecte: () => void; retour: () => void; corrige?: (adresse: string) => void; venue?: Venue }) {
   // Le code reçu par e-mail a son écran (0076) ; une adresse corrigée se garde avec le défi.
-  if (defi.methode === 'courriel') return <CodeCourriel defi={defi} connecte={connecte} retour={retour} corrige={corrige} />;
+  if (defi.methode === 'courriel') return <CodeCourriel defi={defi} connecte={connecte} retour={retour} corrige={corrige} venue={venue} />;
   return <CodeTelephone defi={defi} connecte={connecte} retour={retour} />;
 }
 

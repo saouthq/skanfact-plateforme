@@ -765,4 +765,69 @@ describe('l\'entrée refaite, à la souris', () => {
     expect(await bouton(q, 'ecran.perdu.annuler_bouton').count()).toBe(0);
     await q.context().close();
   }, 120_000);
+
+  // (1.390.389, le quatrième essai, au téléphone ; docs/entree.md) Un plombier sur un appareil neuf, et l'employée qu'il invite.
+  it('au téléphone : le premier bouton sans défiler, le matricule déjà pris dit quoi faire ; un appareil neuf ouvre la vraie entreprise', async () => {
+    const telephone = async (jeton?: string) => {
+      const cx = await navigateur.newContext({ viewport: { width: 390, height: 664 }, locale: 'fr-FR', isMobile: true, hasTouch: true });
+      const p = await cx.newPage();
+      if (jeton) await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+      return p;
+    };
+    const dansLEcran = (l: ReturnType<Page['locator']>) => l.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+    // Celui qui a déjà pris ce matricule.
+    const premier = await personne();
+    await api('POST', '/moi/code', premier.jeton, { methode: 'application' });
+    const matricule = `${String(Date.now()).slice(-7)}A/A/M/000`;
+    const prise = await api('POST', '/entreprises', premier.jeton, { raisonSociale: 'Un inconnu SUARL', matriculeFiscal: matricule });
+    expect(prise.id, JSON.stringify(prise)).toBeTruthy();
+
+    const { jeton } = await personne();
+    const p = await telephone(jeton);
+    await p.goto(serveur.adresse);
+    await ecran(p, 'ecran.porte.titre');
+    // Le premier choix se touche sans faire défiler, et le suivant dépasse.
+    await p.screenshot({ path: path.join(PHOTOS, 'essai4-porte-telephone.png') });
+    const choix = p.locator('.ent-choix > *');
+    expect(await dansLEcran(choix.nth(0).getByRole('button').first())).toBe(true);
+    expect(await choix.nth(1).evaluate((e) => e.getBoundingClientRect().top < innerHeight)).toBe(true);
+    await bouton(p, 'ecran.porte.demarrer_bouton').tap();
+    await ecran(p, 'ecran.porte.entreprise_titre');
+    await champ(p, 'ecran.porte.raison').fill('Mongi Plomberie');
+    await champ(p, 'ecran.porte.matricule').fill(matricule);
+    await bouton(p, 'ecran.porte.creer').tap();
+    const acces = p.locator('#porte-acces');
+    await acces.waitFor({ timeout: 10_000 });
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: path.join(PHOTOS, 'essai4-matricule-pris.png') });
+    expect(await acces.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight ? 'à l\'écran' : `${Math.round(r.top)} à ${Math.round(r.bottom)} sur ${innerHeight}`; })).toBe('à l\'écran');
+    expect(await acces.innerText()).toContain(phrase('ecran.porte.acces_sans'));
+    await p.context().close();
+
+    // L'exemple d'abord, sa vraie entreprise ensuite ; puis un téléphone neuf, où rien n'est retenu : la vraie.
+    await api('POST', '/moi/code', jeton, { methode: 'application' });
+    await api('POST', '/entreprises-essai', jeton);
+    const vraie = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Mongi Plomberie' })).id);
+    const neuf = await telephone(jeton);
+    await neuf.goto(serveur.adresse);
+    await neuf.waitForURL(/\/v10\//, { timeout: 20_000 });
+    expect(new URL(neuf.url()).searchParams.get('e')).toBe(vraie);
+    await neuf.context().close();
+
+    // Emna, invitée : elle vérifie son adresse devant ce qui l'attend, pas devant les trois étapes d'une entreprise à créer.
+    const emna = `emna-${++n}-${Date.now()}@exemple.tn`;
+    await api('POST', `/entreprises/${vraie}/invitations`, jeton, { email: emna, roles: ['commercial'] });
+    const lien = /\?invitation=[A-Za-z0-9_-]+/.exec(partis.filter((m) => m.a === emna).at(-1)?.texte ?? '')?.[0] ?? '';
+    const q = await telephone();
+    await q.setViewportSize({ width: 1280, height: 800 });
+    await q.goto(`${serveur.adresse}/${lien}`);
+    await champ(q, 'ecran.inscription.nom').fill('Emna Sassi');
+    await champ(q, 'ecran.connexion.mot_de_passe').fill('Un-bon-mot-de-passe');
+    await bouton(q, 'ecran.inscription.bouton').click();
+    await ecran(q, 'ecran.courriel.titre_inscription');
+    expect(await q.locator('.ent-cote-haut .etape').innerText()).toBe(titre('ecran.invitation.etape'));
+    await q.getByRole('heading', { level: 2, name: titre('ecran.vitrine.invitation_titre', { ou: 'Mongi Plomberie' }) }).waitFor();
+    await q.screenshot({ path: path.join(PHOTOS, 'essai4-invitee-code.png') });
+    await q.context().close();
+  }, 120_000);
 });

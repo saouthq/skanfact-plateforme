@@ -17770,9 +17770,9 @@ prouver 'le comptable invité qui arrive sur la porte de l'"'"'entreprise' 'web/
   'useState<Etape>(pourUnClient || profil === '"'"'cabinet'"'"' ? '"'"'cabinet'"'"' : lu && lu.etape !== '"'"'porte'"'"' ? lu.etape : '"'"'porte'"'"')' \
   'useState<Etape>('"'"'porte'"'"')' \
   'le client invite par e-mail ; le comptable crée son compte et son cabinet par le lien ; la proposition en tête, acceptée'
-prouver 'la vitrine de la première facture pour le comptable invité' 'web/src/ecrans/Inscription.tsx' \
-  ': comptable ? <VitrineComptable ou={comptable.ou} qui={comptable.qui} /> :' \
-  ':' \
+prouver 'la vitrine de la première facture pour le comptable invité' 'web/src/composants/Entree.tsx' \
+  '  if (venue.comptable) return' \
+  '  if (false && venue.comptable) return' \
   'le client invite par e-mail ; le comptable crée son compte et son cabinet par le lien ; la proposition en tête, acceptée'
 prouver 'le navigateur qui retient le nom comme identifiant' 'web/src/ecrans/Inscription.tsx' \
   'type="email" autoComplete="username" inputMode="email" {...g.sur('"'"'email'"'"')}' \
@@ -17831,9 +17831,9 @@ prouver 'le lien du dossier tenu qui n'"'"'ouvre pas le dossier' 'web/src/App.ts
     if (jeton || !jeton) return;
     dossierTenu.oublier();' \
   'l'"'"'associé invite son client tenu ; le client crée son compte par le lien et devient le propriétaire de son dossier'
-prouver 'la vitrine de la première facture pour le client tenu' 'web/src/ecrans/Inscription.tsx' \
-  ' : dossier ? <VitrineDossier ou={dossier.ou} cabinet={dossier.cabinet} /> :' \
-  ' :' \
+prouver 'la vitrine de la première facture pour le client tenu' 'web/src/composants/Entree.tsx' \
+  '  if (venue.dossier) return' \
+  '  if (false && venue.dossier) return' \
   'l'"'"'associé invite son client tenu ; le client crée son compte par le lien et devient le propriétaire de son dossier'
 prouver 'l'"'"'adresse invitée du client tenu à retaper' 'web/src/ecrans/Inscription.tsx' \
   'comptable?.email ?? dossier?.email ?? '"'"''"'"'' \
@@ -37855,6 +37855,10 @@ prouver $'V30T — couché, le haut de l\'écran prend le tiers de ce qu\'on lit
 prouver $'V30U — « Fermer » sort de l\'écran dans l\'aperçu en grand' web/public/plateforme/piece.css $'  #pv-full .pv-full-bar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; }\n' $'' $'« Emna écrit aussi » se lit au téléphone'
 prouver $'V30Z10 — une case de fenêtre à 14 points : l\'iPhone agrandit la page à chaque case' web/public/plateforme/charte.css $'#modal-root .modal table.mini td textarea { font-size: 16px; }' $'#modal-root .modal table.mini td textarea { font-size: 14px; }' $'on appelle un client et un fournisseur depuis leur fiche'
 prouver $'V30Z12 — la pastille « Hors ligne » se redessine sans fin sous le doigt' web/public/plateforme/barre.js $'if (zone.dataset.html !== html) { zone.innerHTML = html;' $'if (zone.innerHTML !== html) { zone.innerHTML = html;' $'la pastille « Hors ligne » se touche et dit sa phrase'
+prouver $'V30Z3 — un appareil neuf ouvre l\'exemple au lieu de la vraie entreprise' web/src/App.tsx $' ?? siennes.find((x) => !x.essai)' $'' $'au téléphone : le premier bouton sans défiler'
+prouver $'V30Z4 — une invitée vérifie son adresse devant les étapes de quelqu\'un d\'autre' web/src/ecrans/CodeCourriel.tsx $'<VitrineDe venue={venue} code />' $'<VitrineDe venue={{}} code />' $'au téléphone : le premier bouton sans défiler'
+prouver $'V30Z5 — le matricule déjà pris : le recours attend hors de l\'écran' web/src/ecrans/Porte.tsx $'if (acces !== \'proposer\') return undefined;' $'if (acces !== undefined) return undefined;' $'au téléphone : le premier bouton sans défiler'
+prouver $'V30Z6 — le premier bouton de la porte est sous le bas de l\'écran' web/src/entree.css $'  .ent-choix .reco ul { display: none; }\n' $'' $'au téléphone : le premier bouton sans défiler'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

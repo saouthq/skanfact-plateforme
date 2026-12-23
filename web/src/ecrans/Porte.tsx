@@ -62,6 +62,13 @@ export function Porte({ creee, cabinetCree, decouvrir, deconnecte, pourUnClient,
   // (1.390.331, 0267) Le matricule est déjà celui d'une entreprise sur SkanFact (le refus le propose : `bouton`) : on peut
   // en demander l'accès à qui la gère, sans rien apprendre de lui. Tout autre matricule tapé efface la proposition.
   const [acces, setAcces] = useState<'' | 'proposer' | 'envoye'>('');
+  // (1.390.389) Au téléphone, « Créer » est sous le bas de l'écran et ce bloc au-dessus : il vient à l'écran avec le refus,
+  // une fois que la case refusée a pris le curseur (elle se centre elle-même, et poussait le bouton du recours dehors).
+  useEffect(() => {
+    if (acces !== 'proposer') return undefined;
+    const t = setTimeout(() => document.getElementById('porte-acces')?.scrollIntoView({ block: 'center' }), 80);
+    return () => clearTimeout(t);
+  }, [acces]);
   useEffect(() => {
     if (!personne || etape === 'depart') return;
     try { sessionStorage.setItem(BROUILLON, JSON.stringify({ qui: personne, etape, raison, matricule, ville, nomCabinet } satisfies Brouillon)); } catch { /* sans stockage : la saisie vit en mémoire */ }
@@ -158,7 +165,7 @@ export function Porte({ creee, cabinetCree, decouvrir, deconnecte, pourUnClient,
               dessous={<AideMatricule matricule={matricule} />} {...g.sur('matriculeFiscal')} />
             {acces ? <div className="ent-acces" id="porte-acces" role="status">
               {acces === 'envoye' ? <p>{phrase('ecran.porte.acces_envoye')}</p>
-                : <><p>{phrase('ecran.porte.acces_texte')}</p><Bouton id="porte-demander-acces" occupe={g.occupe} onClick={() => { void demanderAcces(); }}>{titre('ecran.porte.acces_bouton')}</Bouton></>}
+                : <><p>{phrase('ecran.porte.acces_texte')}</p><Bouton id="porte-demander-acces" occupe={g.occupe} onClick={() => { void demanderAcces(); }}>{titre('ecran.porte.acces_bouton')}</Bouton><p>{phrase('ecran.porte.acces_sans')}</p></>}
             </div> : null}
             <Champ libelle={titre('ecran.porte.ville')} aide={phrase('ecran.porte.ville_aide')} valeur={ville} changer={setVille} autoComplete="address-level2" {...g.sur('ville')} />
             <Bouton principal type="submit" occupe={g.occupe}>{titre('ecran.porte.creer')}<Dessin id="fleche" /></Bouton>
