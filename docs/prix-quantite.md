@@ -13,7 +13,9 @@ curseur dans le champ. Ils sont en dinars, comme le prix de l'article.
 **Q2. Sur un devis ou une facture, la ligne d'un article suit le palier que sa quantité atteint**
 (`prixCataloguePourQuantite`) : 12 sacs à 20,500, 150 à 19. Dans une autre devise, le prix du palier se
 convertit au taux de la pièce, comme tout prix du catalogue. Choisir un article sur une ligne qui a déjà une
-quantité prend le prix de son palier.
+quantité prend le prix de son palier. (1.390.391) Une seule règle (`suivrePalier`, app-1.js) pour la grille, la douchette, la
+feuille d'une ligne au téléphone et le scan de sa caméra : ces deux-là l'ignoraient, et 12 boîtes « 4,200 dès 10 » partaient
+à 4,900. Un avoir rattaché garde le prix de SA facture : en reprendre deux sur douze les rendait au prix d'une.
 
 **Q3. Un prix tapé est une décision** : dès qu'on tape le prix d'une ligne, la quantité ne le change plus
 (`prixManuel`). Choisir de nouveau l'article le rend au palier. Une ligne d'avant les paliers, à un autre prix que le leur,

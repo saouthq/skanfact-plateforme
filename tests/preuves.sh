@@ -4872,7 +4872,7 @@ prouver "un palier illisible enregistré sans un mot" modules/socle/ecrans/entre
   "          if (lusPaliers.erreur) return refus('#cat-paliers', lusPaliers.erreur);" "" \
   "$PQW"
 prouver 'la quantité qui ne choisit pas le palier' modules/socle/ecrans/entreprise/app-1.js \
-  "            if (el.dataset.k === 'qty' && l.itemId && !l.prixManuel) {" "            if (false) {" \
+  "            if (el.dataset.k === 'qty' && suivrePalier(l, ancienneQte)) {" "            if (false) {" \
   "Nadia donne au ciment des prix dégressifs, et la ligne de sa facture les suit, jusqu'au prix qu'elle tape"
 prouver 'un prix tapé que la quantité écrase' modules/socle/ecrans/entreprise/app-1.js \
   "            if (el.dataset.k === 'unitPrice') { l.prixManuel = true; delete l.puTtc; }" "            if (el.dataset.k === 'unitPrice') { delete l.puTtc; }" \
@@ -4907,7 +4907,7 @@ prouver "les listes de prix absentes du menu" modules/socle/moteur/core-1.js \
   "    { id: 'listesprix', titre: 'Listes de prix', module: 'fichiers', famille: 'Articles et stock'," "    { id: 'listesprix-absente', titre: 'Listes de prix', module: 'fichiers', famille: 'Articles et stock'," \
   "$LPW"
 prouver 'une ancienne ligne à un prix choisi que la quantité écrase' modules/socle/ecrans/entreprise/app-1.js \
-  "!auPrix(l, x) && auPrix(l, prixCatalogue(it, ancienneQte))) {" "!auPrix(l, x)) {" \
+  "auPrix(l, x) || !auPrix(l, prixCatalogue(it, avant))) return false;" "auPrix(l, x)) return false;" \
   "Nadia donne au ciment des prix dégressifs, et la ligne de sa facture les suit, jusqu'au prix qu'elle tape"
 
 # ── Brique 94 : le stock par dépôt, et les transferts (docs/depots.md) ──
@@ -38646,11 +38646,18 @@ prouver $'V21Q — le numéro tapé sur une facture lue se perd quand on touche 
   $'numero = tete.number = num.value.trim(); };' \
   $'numero = num.value.trim(); };' \
   $'le numéro tapé sur une photo lue, puis « Remplir la pièce » : un seul toucher'
+
+# 1.390.391 : le téléphone relu (docs/telephone.md).
 prouver $'V35A — la photo d\'une dépense commencée se jette au retour du réseau' modules/socle/ecrans/entreprise/app-1.js $' && !await brouillonDeLAchat(f.id)) {' $') {' $'une photo prise sans réseau suit la dépense commencée'
 prouver $'V35B — une photo qui attend ne compte pas : la dépense qui n\'a qu\'elle se quitte sans un mot' modules/socle/ecrans/entreprise/app-1.js $'(p.attachments || []).length + photosDe(p.id) > 0;' $'(p.attachments || []).length > 0;' $'sur un appareil qui ne garde rien, une photo qui attend'
 prouver $'V35C — sans réseau avant toute lecture, la photo se jette avec la fenêtre' modules/socle/ecrans/entreprise/app-1.js $'if (prete || annulee() || !document.contains(head)) return;' $'return;' $'sans réseau avant toute lecture : la photo se joint'
+prouver $'V35D — douze boîtes au téléphone partent au prix d\'une' modules/socle/ecrans/entreprise/app-1.js $'aLaFrappe(\'[data-tf="qty"]\', poserQte);' $'aLaFrappe(\'[data-tf="qty"]\', v => { brouillon.qty = v; });' $'la quantité tapée dans la feuille suit le prix par quantité'
+prouver $'V35E — au scan, la quantité monte sans prendre son prix' modules/socle/ecrans/entreprise/app-1.js $'deja.qty = C.round3(avant + 1); suivrePalier(deja, avant);' $'deja.qty = C.round3(avant + 1);' $'au scan, la quantité qui monte prend le prix par quantité'
+prouver $'V35F — l\'avoir de deux boîtes sur douze les rend plus cher que facturées' modules/socle/ecrans/entreprise/app-1.js $' && !(isAv && doc.creditOf) ? data.catalog' $' ? data.catalog' $'la quantité tapée dans la feuille suit le prix par quantité'
 prouver $'V35G — « 45 jours fin de mois » rouvert devient 30' modules/socle/ecrans/entreprise/app-1.js $'const d = memeDate.find(x => x[0] === doc.delai) || (dueAuto' $'const d = (dueAuto' $'« 45 jours fin de mois » reste 45'
 prouver $'V35H — le virement déjà écrit par le cabinet se range dans la caisse' modules/socle/ecrans/entreprise/app-1.js $'auLivreDispo > 0.0005 ? (auLivre.journal === \'CA\' ? \'especes\' : \'virement\') : modeDuClient' $'modeDuClient' $'un règlement que le cabinet a déjà écrit à la banque'
+prouver $'V35I — la feuille d\'une vente à l\'exportation laisse choisir une TVA' modules/socle/ecrans/entreprise/app-1.js $'const sansTaxe = sansTva || !!doc.export;' $'const sansTaxe = sansTva;' $'à l\'exportation, ni TVA ni prix TTC'
+prouver $'V35J — une remise de 150 % se compte 100 % sans un mot' modules/socle/ecrans/entreprise/app-1.js $'? \'Une remise va de 0 à 100 %.\' : \'\')' $'? \'\' : \'\')' $'à l\'exportation, ni TVA ni prix TTC'
 prouver $'V35K — la porte promet un matricule que Réglages refusera' web/src/textes.ts $'Réglages le refusera tant que l\\\'autre entreprise le porte ;' $'Tu l\\\'ajouteras ensuite dans Réglages ;' $'au téléphone : le premier bouton sans défiler'
 prouver $'V35L — « mon fournisseur me doit un avoir » mène aux relances' modules/socle/aide/recherche.js $' && pleins.every((m) => seule.test(m))' $'' $'sur les vrais articles de l\'entreprise, une question'
 

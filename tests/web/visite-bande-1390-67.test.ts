@@ -19,7 +19,7 @@ describe('la visite et ce qui colle au bas de l\'écran (1.390.67)', () => {
   const jouer = async (avecPied: boolean, retard: number, large = 390) => {
     const p = await navigateur.newPage({ viewport: { width: large, height: 664 } });
     await p.setContent(`<!doctype html><html><body style="margin:0;height:3000px">
-      <div id="cible" style="position:absolute;top:1500px;left:20px;width:350px;height:178px;background:#eee">Les lignes</div>
+      <div id="cible" style="position:absolute;top:1500px;left:20px;right:20px;height:178px;background:#eee">Les lignes</div>
       <nav style="position:fixed;bottom:0;left:0;right:0;height:84px;background:#fff"><button style="position:absolute;left:170px;top:-20px;width:50px;height:50px">+</button></nav>
     </body></html>`);
     await p.addStyleTag({ content: fs.readFileSync('web/public/v10/style.css', 'utf8') });

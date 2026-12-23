@@ -7967,6 +7967,16 @@
     const poserPrix = (l, x) => { l.unitPrice = x.pu; if (x.ttc) l.puTtc = x.ttc; else delete l.puTtc; };
     // La ligne est-elle encore au prix du catalogue ? Au millime : 41,176471 (tapé TTC) et 41,176 sont le même prix.
     const auPrix = (l, x) => x.pu !== null && x.pu !== '' && C.round3(Number(x.pu)) === C.round3(Number(l.unitPrice));
+    // Le prix par quantité (brique 92, docs/prix-quantite.md Q2) : la quantité d'une ligne passe de `avant` à `l.qty`, son prix
+    // suit le palier atteint. Une ligne à un autre prix que celui des règles a été choisie : elle ne bouge pas. (1.390.391) Une
+    // seule règle, pour la grille, la douchette et le téléphone, qui l'ignorait ; un avoir garde le prix de SA facture.
+    const suivrePalier = (l, avant) => {
+      const it = l.itemId && !l.prixManuel && !(isAv && doc.creditOf) ? data.catalog.find(c => c.id === l.itemId) : null;
+      const x = it ? prixCatalogue(it, l.qty) : null;
+      if (!x || x.pu === null || x.pu === '' || auPrix(l, x) || !auPrix(l, prixCatalogue(it, avant))) return false;
+      poserPrix(l, x);
+      return true;
+    };
     const depuisCatalogue = it => {
       const { pu, ttc } = prixCatalogue(it, 1), cu = C.prixDuCatalogue(it.unitCost || '', doc, company());
       if (pu === null) toast(`Saisis d'abord le taux de change de la pièce : les prix du catalogue sont en ${company().currency || 'DT'}.`, true);
@@ -8213,14 +8223,9 @@
             }
             l[el.dataset.k] = Number(el.value);
             if (el.dataset.k === 'unitPrice') { l.prixManuel = true; delete l.puTtc; }
-            if (el.dataset.k === 'qty' && l.itemId && !l.prixManuel) {
-              const it = data.catalog.find(c => c.id === l.itemId);
-              const x = it ? prixCatalogue(it, l.qty) : null;
-              if (x && x.pu !== null && x.pu !== '' && !auPrix(l, x) && auPrix(l, prixCatalogue(it, ancienneQte))) {
-                poserPrix(l, x);
-                const champ = el.closest('tr').querySelector('input[data-k=unitPrice], input[data-k=puTtc]');
-                if (champ) { champ.value = puAffiche(l); vueNum(champ); }
-              }
+            if (el.dataset.k === 'qty' && suivrePalier(l, ancienneQte)) {
+              const champ = el.closest('tr').querySelector('input[data-k=unitPrice], input[data-k=puTtc]');
+              if (champ) { champ.value = puAffiche(l); vueNum(champ); }
             }
             // (1.390.183) Les repères de la ligne suivent la quantité, le prix ET la remise pendant la frappe : « prix négatif »
             // et « remise de 100 % » ne paraissaient qu'au redessin suivant.
@@ -8323,6 +8328,16 @@
       const depart = JSON.stringify(brouillon);
       // Le prix tapé : « ht », « ttc » (et lequel), ou rien. Un prix qu'on n'a pas tapé ne se relit JAMAIS dans sa case.
       let prixTape = '', ttcTape = null;
+      // (1.390.391) La quantité tapée ici suit le prix par quantité, comme dans la grille : 12 boîtes « 4,200 dès 10 » partaient à
+      // 4,900 du téléphone. `duPalier` : la ligne telle que son palier la pose (son prix TTC d'étiquette compris).
+      let duPalier = null;
+      const poserQte = v => {
+        const avant = brouillon.qty, essai = { ...l, ...duPalier, ...brouillon, qty: v };
+        brouillon.qty = v;
+        if (!prixTape && suivrePalier(essai, avant)) { duPalier = { puTtc: essai.puTtc }; brouillon.unitPrice = essai.unitPrice; }
+      };
+      // (1.390.391) À l'exportation, ni TVA ni prix TTC, comme dans la grille : 19 % touché puis 119 tapé faisaient une ligne à 100.
+      const sansTaxe = sansTva || !!doc.export;
       const dec = C.decimalsFor(cur);
       // L'acompte déjà facturé se déduit tout seul (prix négatif) : son prix se lit, il ne se tape pas (le clavier à chiffres
       // d'un téléphone n'a pas de signe moins, et un acompte retapé sans lui s'ajouterait).
@@ -8351,10 +8366,11 @@
           ${brouillon.description === undefined ? '' : `<label class="tf-ch col"><span>Description</span><textarea class="tf-nom" data-tf-desc rows="2">${h(brouillon.description)}</textarea></label>`}
           ${titre ? '' : `<div class="tf-ch"><span>${facturee ? 'Quantité à retirer' : 'Quantité'}</span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button>${caseMontant('data-tf="qty"', frChiffre(brouillon.qty), facturee ? 'Quantité à retirer' : 'Quantité')}<button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
           ${facturee ? '<p class="tf-note" id="tf-reste" aria-live="polite"></p>' : ''}
-          <div class="tf-ch"><span>Prix ${sansTva ? '' : 'HT '}· par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf="unitPrice"', frMontant(brouillon.unitPrice, cur), 'Prix', fige)}</div>
-          ${sansTva ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf-ttc', ttcUnitaire(), 'Prix TTC', fige)}</div>`}
+          <div class="tf-ch"><span>Prix ${sansTaxe ? '' : 'HT '}· par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf="unitPrice"', frMontant(brouillon.unitPrice, cur), 'Prix', fige)}</div>
+          ${doc.export ? '<p class="tf-note">Vente à l\'exportation : sans TVA.</p>' : ''}
+          ${sansTaxe ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf-ttc', ttcUnitaire(), 'Prix TTC', fige)}</div>`}
           ${l.noDiscount ? '' : `<div class="tf-ch col"><span>Remise</span><div class="choix-t">${remises.map(r => `<button type="button" data-rem="${r}">${r ? r + ' %' : 'Aucune'}</button>`).join('')}<button type="button" data-rem="autre">Autre…</button>${caseMontant('class="tf-autre" data-tf-rem hidden', '', 'Remise en %')}</div></div>`}
-          ${sansTva ? '' : `<div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>`}
+          ${sansTaxe ? '' : `<div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>`}
           <div class="tf-tot"></div>`}
           <div class="tf-pied"><button type="button" class="btn danger" data-tf-suppr>${lfIc('annuler', 15)}Supprimer</button><button type="button" class="btn btn-primary" data-tf-ok>Valider</button></div></div>`;
       const ch = sel => $(sel, voile);
@@ -8373,7 +8389,7 @@
           if (autre) { b.hidden = ouverte; b.textContent = libre ? pct(brouillon.discount) + ' %' : 'Autre…'; }
         });
         $$('[data-tva]', voile).forEach(b => b.classList.toggle('on', brouillon.vatRate === Number(b.dataset.tva)));
-        ch('.tf-tot').innerHTML = `<span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTva ? '' : ' HT'}</b>${sansTva ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}`;
+        ch('.tf-tot').innerHTML = `<span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTaxe ? '' : ' HT'}</b>${sansTaxe ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}`;
         const note = ch('#tf-reste');
         if (note) {
           const reste = C.round3(facturee.qte - facturee.repris - brouillon.qty), u = n => `${pct(n)} ${C.uniteAccordee(n, l.unit || '')}`.trim();
@@ -8382,24 +8398,26 @@
         }
       };
       // Une case illisible (« 12,,5 ») reste rouge et ne compte pas : l'ancien nombre tient jusqu'à ce qu'elle se relise.
-      const lireCase = (x, prendre) => {
-        const lisible = x.value.trim() === '' || chiffreLisible(x);
-        x.classList.toggle('champ-faute', !lisible);
-        if (lisible) prendre(lireMontant(x.value));
+      // (1.390.391) `faute` : la phrase d'un nombre lisible mais impossible (une remise de 150 %) ; la case rouge aussi.
+      const lireCase = (x, prendre, faute) => {
+        const lisible = x.value.trim() === '' || chiffreLisible(x), v = lireMontant(x.value);
+        x.title = !lisible ? 'Ce nombre ne se lit pas. Écris-le avec une seule virgule : 1 250,500.' : faute ? faute(v) : '';
+        x.classList.toggle('champ-faute', !!x.title);
+        if (lisible) prendre(v);
         rafraichir(x);
       };
-      const aLaFrappe = (sel, prendre) => {
+      const aLaFrappe = (sel, prendre, faute) => {
         const x = ch(sel); if (!x) return;
-        x.oninput = () => lireCase(x, prendre);
+        x.oninput = () => lireCase(x, prendre, faute);
         x.onchange = () => { if (!x.classList.contains('champ-faute')) rafraichir(); };
       };
       ch('[data-tf-nom]').oninput = e => { brouillon.label = e.target.value; if (brouillon.label.trim()) e.target.classList.remove('champ-faute'); };
       if (ch('[data-tf-desc]')) ch('[data-tf-desc]').oninput = e => { brouillon.description = e.target.value; };
-      aLaFrappe('[data-tf="qty"]', v => { brouillon.qty = v; });
+      aLaFrappe('[data-tf="qty"]', poserQte);
       aLaFrappe('[data-tf="unitPrice"]', v => { brouillon.unitPrice = v; prixTape = 'ht'; ttcTape = null; });
       aLaFrappe('[data-tf-ttc]', v => { brouillon.unitPrice = htDuTtc(v); prixTape = 'ttc'; ttcTape = v; });
-      aLaFrappe('[data-tf-rem]', v => { brouillon.discount = Math.min(100, Math.max(0, v)); });
-      $$('[data-pas]', voile).forEach(b => b.onclick = () => { brouillon.qty = Math.max(0, C.round3(brouillon.qty + Number(b.dataset.pas))); rafraichir(); });
+      aLaFrappe('[data-tf-rem]', v => { brouillon.discount = Math.min(100, Math.max(0, v)); }, v => (v < 0 || v > 100 ? 'Une remise va de 0 à 100 %.' : ''));
+      $$('[data-pas]', voile).forEach(b => b.onclick = () => { poserQte(Math.max(0, C.round3(brouillon.qty + Number(b.dataset.pas)))); rafraichir(); });
       $$('[data-rem]', voile).forEach(b => b.onclick = () => {
         const rem = ch('[data-tf-rem]');
         rem.hidden = b.dataset.rem !== 'autre';
@@ -8412,7 +8430,7 @@
       const garder = () => {
         const nom = ch('[data-tf-nom]'), faute = ch('input.champ-faute[data-montant]');
         if (!brouillon.label.trim()) { nom.classList.add('champ-faute'); nom.focus(); toast(titre ? 'Écris le titre de la section, ou supprime-le.' : 'Écris ce que tu factures sur cette ligne : c\'est ce que ton client lira.', true); return; }
-        if (faute) { faute.focus(); toast('Ce nombre ne se lit pas. Écris-le avec une seule virgule : 1 250,500.', true); return; }
+        if (faute) { faute.focus(); toast(faute.title, true); return; }
         brouillon.label = brouillon.label.trim();
         if (titre) l.label = brouillon.label;
         else {
@@ -8420,7 +8438,8 @@
           // plus. Et un ancien prix TTC ne survit pas à un autre prix : la grille en TTC l'aurait repris au changement de TVA.
           const tva = brouillon.vatRate !== (Number(l.vatRate) || 0);
           if (prixTape) l.prixManuel = true;
-          if (prixTape === 'ttc') l.puTtc = ttcTape; else if (prixTape || tva) delete l.puTtc;
+          if (prixTape === 'ttc') l.puTtc = ttcTape; else if (prixTape || tva || (duPalier && !duPalier.puTtc)) delete l.puTtc;
+          else if (duPalier) l.puTtc = duPalier.puTtc;
           Object.assign(l, brouillon); if (!brouillon.discount) delete l.discount;
         }
         touch(); fermer(); drawLines();
@@ -8445,7 +8464,8 @@
     // L'article du catalogue posé en ligne (une quantité de plus s'il y est déjà, pour le scan).
     const ajouterTel = (it, cumuler) => {
       const deja = cumuler ? doc.lines.find(l => l.itemId === it.id) : null;
-      if (deja) deja.qty = C.round3((Number(deja.qty) || 0) + 1); else doc.lines.push({ qty: 1, ...depuisCatalogue(it) });
+      if (deja) { const avant = Number(deja.qty) || 0; deja.qty = C.round3(avant + 1); suivrePalier(deja, avant); }
+      else doc.lines.push({ qty: 1, ...depuisCatalogue(it) });
       touch();
       return deja;
     };
@@ -8516,7 +8536,7 @@
             else {
               const deja = ajouterTel(it, true); ajoutes++;
               $('.ts-art', vue).textContent = `${it.label} · ${deja ? `quantité ${pct(deja.qty)}` : 'ajouté'}`;
-              $('.ts-sous', vue).textContent = `${prixAffiche(it)} HT · scanne-le encore : la quantité monte`;
+              $('.ts-sous', vue).textContent = `${deja ? enDevise(Number(deja.unitPrice) || 0) : prixAffiche(it)} HT · scanne-le encore : la quantité monte`;
               $('[data-ts-ok]', vue).textContent = `Terminer · ${pl(ajoutes, 'article ajouté', 'articles ajoutés')}`;
             }
           }
@@ -8604,18 +8624,11 @@
             if (vide) return;
             const ancienneQte = doc.lines[i].qty;
             doc.lines[i][el.dataset.k] = lireChiffre(el);
-            // Le prix par quantité (brique 92) : un prix tapé est une décision ; sinon, la quantité choisit le palier.
+            // Un prix tapé est une décision ; sinon, la quantité choisit le palier (`suivrePalier`).
             if (el.dataset.k === 'unitPrice') doc.lines[i].prixManuel = true;
-            if (el.dataset.k === 'qty' && doc.lines[i].itemId && !doc.lines[i].prixManuel) {
-              const it = data.catalog.find(c => c.id === doc.lines[i].itemId);
-              // Le prix que les règles donnent (liste du client, palier, article : brique 93) à une quantité.
-              const x = it ? prixCatalogue(it, doc.lines[i].qty) : null;
-              // Une ligne d'avant ces règles, à un autre prix que le leur, a été choisie : elle ne bouge pas.
-              if (x && x.pu !== null && x.pu !== '' && !auPrix(doc.lines[i], x) && auPrix(doc.lines[i], prixCatalogue(it, ancienneQte))) {
-                poserPrix(doc.lines[i], x);
-                const champ = el.closest('tr').querySelector('input[data-k=unitPrice]');
-                if (champ) champ.value = frMontant(x.pu, cur);
-              }
+            if (el.dataset.k === 'qty' && suivrePalier(doc.lines[i], ancienneQte)) {
+              const champ = el.closest('tr').querySelector('input[data-k=unitPrice]');
+              if (champ) champ.value = frMontant(doc.lines[i].unitPrice, cur);
             }
           } else {
             doc.lines[i][el.dataset.k] = el.value;
@@ -10820,8 +10833,7 @@
         if (d && d.itemId === it.id && Number.isFinite(Number(d.qty))) {
           const avant = Number(d.qty);
           d.qty = avant + 1;
-          const x = d.prixManuel ? null : prixCatalogue(it, d.qty);
-          if (x && x.pu !== null && x.pu !== '' && !auPrix(d, x) && auPrix(d, prixCatalogue(it, avant))) poserPrix(d, x);
+          suivrePalier(d, avant);
           touch(); drawLines();
         } else {
           const prix = C.prixArticlePour(data, it, doc.clientId, doc.date, 1);
