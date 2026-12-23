@@ -117,6 +117,9 @@ describe('bout en bout 20 : une facture de décembre, son règlement de janvier,
     await expect.poll(async () => net(await p.locator('#ed-avant').innerText().catch(() => '')), { timeout: 10_000 }).not.toBe('');
     expect(net(await p.locator('#ed-avant').innerText())).not.toContain('retenue');
     await p.screenshot({ path: path.join(PHOTOS, 'tiers-janvier-13582-1-avoir.png') });
+    // Depuis la 1.390.389, un avoir se garde tout seul 1,5 s après la dernière frappe : il n'y avait plus rien à perdre au moment
+    // de supprimer, et l'essai restait vert. Sans désignation, il ne se garde pas : la saisie reste en attente jusqu'au bout.
+    await p.locator('#lines tr[data-i="0"] input[data-k=label]').fill('');
     // Le brouillon s'abandonne : la question le nomme en français (« Supprimer Avoir (brouillon) ? » avant), et rien ne
     // demande ensuite « Quitter sans enregistrer ? » sur la pièce qu'on vient de supprimer (ce poste ne garde rien).
     await p.locator('#more-btn').click();
@@ -132,6 +135,9 @@ describe('bout en bout 20 : une facture de décembre, son règlement de janvier,
     await p.waitForTimeout(1_200);
     expect((await p.locator('#modal-root .modal').count()) ? net(await p.locator('#modal-root .modal').last().innerText()) : '').toBe('');
     expect(await p.evaluate(() => location.hash)).not.toMatch(/^#\/doc\/new\/avoir/);
+    // Supprimé pour de bon : il n'est pas revenu dans les brouillons.
+    const avoirs = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, nour)).corps.objets as Obj[]).filter((o) => o.collection === 'documents' && o.contenu.type === 'avoir').length;
+    await expect.poll(avoirs, { timeout: 10_000 }).toBe(0);
 
     // 2. Au Cabinet, le 20 janvier : la grille de 2025 propose son dernier jour ; « Ouvrir 2026 » pose les à-nouveaux et
     //    emmène à la saisie de 2026, dont la grille propose un jour de 2026.

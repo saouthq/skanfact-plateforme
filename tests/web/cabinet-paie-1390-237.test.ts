@@ -102,6 +102,10 @@ describe('la paie au cabinet : janvier comparé à décembre, l\'écriture d\'un
     await expect.poll(async () => espace(await p.locator('#pa-bulletins').innerText().catch(() => '')), { timeout: 20_000 }).toContain('Sami Gharbi');
     const tableau = espace(await p.locator('#pa-bulletins').innerText());
     expect(tableau).not.toContain('nouveau');
+    // Depuis la 1.390.385, un salarié sans mois d'avant ne se dit plus « nouveau » mais « pas de bulletin en décembre » ou « premier
+    // bulletin fait ici » : décembre bien lu, aucun des deux, et la carte du brut compte ses deux bulletins.
+    expect(tableau).not.toMatch(/pas de bulletin en décembre|premier bulletin fait ici/);
+    expect(espace(await p.locator('.cp-pa-tuiles').innerText())).toContain('2 bulletins · décembre : 2');
     expect(espace(await p.locator('#view').innerText())).not.toContain('embauches ce mois');
     // 2. Décembre 2025, exercice clos : l'étape dit pourquoi l'écriture n'est pas là, et le bandeau mène à « Rouvrir ».
     await paieDe(2025, 12);

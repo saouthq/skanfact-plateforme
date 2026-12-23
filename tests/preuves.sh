@@ -28069,9 +28069,11 @@ prouver 'hotel 1.356.4 m : la fiche complétée depuis l'\''émission, « Avant 
   "$PS13564"
 # (1.356.5) Bout en bout 8 : le devis de l'hôtel, son acompte et son solde.
 PS13565='le devis respecte le seuil, l'\''acompte s'\''annonce comme il naîtra, et le message dit le montant de la facture'
-prouver 'acompte 1.356.5 a : le devis annonce une retenue sous le seuil' 'modules/socle/ecrans/entreprise/app-1.js' \
+# Depuis la 1.390.388, le moteur pose lui-même le seuil du jour sur une facture pas encore émise : l'une ou l'autre des deux
+# gardes suffit, et la preuve retire les deux.
+prouver 'acompte 1.356.5 a : le devis annonce une retenue sous le seuil' 'modules/socle/ecrans/entreprise/app-1.js|||modules/socle/moteur/core-1.js' \
   '    { const sr = Number(bridge.seuilRetenue()) || 0; if (sr > 0) inv.seuilRetenue = sr; }
-' '' \
+|||.seuilRetenue) || seuilDuJour(doc);' '|||.seuilRetenue) || 0;' \
   "$PS13565"
 prouver 'acompte 1.356.5 b : la fenêtre d'\''acompte ajoute le timbre une seconde fois au TTC' 'modules/socle/ecrans/entreprise/app-1.js' \
   '\u00a0TTC${Number(t.stamp) > 0 ? `, dont\u00a0timbre\u00a0' '\u00a0TTC${Number(t.stamp) > 0 ? ` +\u00a0timbre\u00a0' \
@@ -36280,6 +36282,14 @@ prouver $'V10YO les premiers pas d\'un commerce réclament un RIB' modules/socle
   $'Les textes : « ton entreprise »'
 
 prouver $'V10YP le guide de l\'envoi nomme « E-mail » au lieu du vrai bouton' modules/socle/visites/visites.js \
+  $'TROIS_POINTS : \'Clique sur {bouton}.\'), fait: () => !aucuneFenetre()' \
+  $'TROIS_POINTS : \'Clique sur <b>« E-mail »</b>.\'), fait: () => !aucuneFenetre()' \
+  $'Les textes : « ton entreprise »'
+prouver $'V10YR le guide de l\'envoi n\'éclaire rien sur un devis déjà envoyé' modules/socle/ecrans/entreprise/app-1.js \
+  $'a.push({ cle: b.id === \'email\' ? \'email\' : \'\', icon:' \
+  $'a.push({ icon:' \
+  $'Les textes : « ton entreprise »'
+prouver $'V10YQ le guide de l\'envoi nomme « E-mail » au lieu de la ligne du menu' modules/socle/visites/visites.js \
   $'action: \'Clique sur {bouton}.\', fait: () => !aucuneFenetre()' \
   $'action: \'Clique sur <b>« E-mail »</b>.\', fait: () => !aucuneFenetre()' \
   $'Les textes : « ton entreprise »'
@@ -39648,6 +39658,8 @@ prouver $'V36Y : une vente sur le compte du client, sans dire où la verser' mod
   $'${rt.reste ? `<div class="row"><span>Sur le compte du client' $'${false ? `<div class="row"><span>Sur le compte du client' $'sur le compte du client : la facture dit ce qui reste dû'
 prouver $'V36Z : le comptoir propose une seconde facture au lieu de montrer la première' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (f) return o.factureDeTicket(\'montrer\', f);' $'if (false) return o.factureDeTicket(\'montrer\', f);' $'le comptoir la fait en trois gestes'
+prouver $'V40Q — au téléphone, les factures de tickets passent avant les factures' web/public/plateforme/liste.css \
+  $'  .lf #lf-tickets { order: 4; }' $'  .lf #lf-tickets { order: 0; }' $'le comptoir la fait en trois gestes'
 prouver $'V36ZA : le timbre du ticket ne se dit pas, le client ne retrouve pas ce qu\'il a payé' modules/socle/moteur/core-2.js \
   $'${rt.timbreDuTicket ? `<div class="terms">' $'${false ? `<div class="terms">' $'imprimée : les lignes s\'additionnent'
 
