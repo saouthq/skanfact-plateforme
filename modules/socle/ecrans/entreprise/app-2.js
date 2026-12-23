@@ -236,6 +236,23 @@
     v.insertAdjacentHTML('afterbegin', `<div class="banner info" id="maj-ailleurs" role="status"><span><b>${h(quoi)} depuis ton ouverture.</b> Cette page ne ${d.n > 1 ? 'les' : 'le'} montre pas encore : ses listes et ses totaux datent de ton ouverture.</span><button type="button" class="btn" id="maj-ailleurs-ok">Mettre à jour</button></div>`);
     $('#maj-ailleurs-ok').onclick = () => location.reload();
   });
+  // (1.390.388, Y18) Un rôle retiré pendant que la page est ouverte (modules/socle/pont/entreprise.js) : elle se vide tout de
+  // suite de ce qu'elle montrait, dit pourquoi, et se relit avec les droits du jour. Le refus seul laissait la page d'avant,
+  // ses listes et ses PDF, jusqu'au rechargement ; et la case refusée gardait un chiffre que personne n'avait enregistré.
+  const DROITS_CHANGES = 'skanfact.droits_changes';
+  window.addEventListener('skanfact-droits', e => {
+    const sorti = !!(e.detail && e.detail.sorti);
+    bridge.setDirty(false);
+    $('#modal-root').innerHTML = ''; $('#nav').hidden = true;
+    $('#view').innerHTML = `<div class="banner" role="alert"><span><b>${sorti ? 'Tu n\'as plus accès à cette entreprise.' : 'Tes droits dans cette entreprise ont changé.'}</b> La page se met à jour.</span></div>`;
+    try { if (!sorti) sessionStorage.setItem(DROITS_CHANGES, '1'); } catch (_) { /* la page se relit sans le redire */ }
+    if (sorti) location.replace('/'); else location.reload();
+  });
+  const direDroitsChanges = () => {
+    try { if (!sessionStorage.getItem(DROITS_CHANGES)) return; sessionStorage.removeItem(DROITS_CHANGES); } catch (_) { return; }
+    $('#view').insertAdjacentHTML('afterbegin', '<div class="banner info" id="droits-changes" role="status"><span><b>Tes droits dans cette entreprise ont changé.</b> La page montre maintenant ce que ton rôle permet ; une saisie pas encore enregistrée n\'a pas été gardée.</span><button type="button" class="btn">Compris</button></div>');
+    $('#droits-changes button').onclick = () => $('#droits-changes').remove();
+  };
   // (1.357.9, L11 ; 1.390.369, L20 ; docs/leger.md) Ni la feuille de la caisse tactile (`plateforme/caisse.css`, toute sous
   // `body.mode-caisse`, `.ct-*` et `.cs-*`), ni son écran (`caisse.js`, 126 Ko) ne partent avec la première ouverture : la
   // caisse les attend (« Un instant… », puis la caisse), une fois. Sans réseau et jamais chargés, la caisse le dit et
@@ -7687,7 +7704,7 @@
     });
     $('#lic-banner').onclick = () => allerAbonnement();
     if (!location.hash) location.hash = '#/dashboard';
-    render();
+    render(); direDroitsChanges();
     // (1.390.388) Le seuil de la retenue et le taux de la FODEC arrivent parfois après ce premier dessin, ou au retour du
     // réseau : les pages qui additionnent des brouillons et des contrats se redessinent alors, si l'une de ces pièces en dépend.
     let reglesDessinees = '';

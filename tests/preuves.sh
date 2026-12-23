@@ -37976,6 +37976,24 @@ prouver $'V28O — le contrat tiré d\'une facture d\'export reprend le timbre' 
   $' exchangeRate: doc.exchangeRate || \'\' };' \
   $'(Y10) un client d\'ici, ou la case décochée, rend la TVA ; un avoir et un contrat gardent l\'exportation'
 
+# 1.390.388 — les droits du jour, pendant que la page est ouverte (Y18).
+prouver $'V28P — un refus du serveur ne relit pas les droits' web/public/plateforme/pont.js \
+  $'if (r.status === 403 || r.status === 404) window.dispatchEvent(new CustomEvent(\'skanfact-refus\', { detail: methode }));' \
+  $'' \
+  $'au premier refus, la page se vide, le dit et se relit ; le chiffre refusé et la paie n\'y sont plus'
+prouver $'V28Q — la relecture de la page ne regarde pas les droits' web/public/plateforme/pont.js \
+  $'if (r) window.dispatchEvent(new CustomEvent(\'skanfact-relu\', { detail: r.droits }));' \
+  $'' \
+  $'sans rien faire, la relecture de la page suffit ; un rôle en plus ne coupe personne'
+prouver $'V28R — un rôle ajouté recharge la page en plein travail' modules/socle/pont/entreprise.js \
+  $'avant.some((r) => !maintenant.includes(r))' \
+  $'avant.join() !== maintenant.join()' \
+  $'sans rien faire, la relecture de la page suffit ; un rôle en plus ne coupe personne'
+prouver $'V28S — sortie de l\'entreprise, la page reste' modules/socle/pont/entreprise.js \
+  $'      if ([403, 404].includes(/** @type {any} */ (x).statut)) fermer({ sorti: true });\n' \
+  $'' \
+  $'sortie de l\'entreprise, la personne revient à l\'entrée ; une coupure du réseau ne ferme rien'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -172,7 +172,7 @@
     if (r.status === 403 && lu.bouton === 'compte.code.configurer') { location.replace('/'); throw new Error(lu.motif); }
     if (!r.ok) {
       const e = new Error(typeof lu.motif === 'string' ? lu.motif : 'Le serveur a rencontré une erreur : réessaie dans un instant.');
-      /** @type {any} */ (e).statut = r.status;
+      /** @type {any} */ (e).statut = r.status; if (r.status === 403 || r.status === 404) window.dispatchEvent(new CustomEvent('skanfact-refus', { detail: methode })); // (1.390.388) les droits ont-ils changé ? (modules/socle/pont/entreprise.js)
       // Le bouton qui débloque, quand le serveur le nomme (brique 81 : « Désigner le signataire »…).
       /** @type {any} */ (e).bouton = typeof lu.bouton === 'string' ? lu.bouton : null;
       // Le champ qu'un refus désigne (E5 : le matricule de la fiche, déjà celui d'une autre entreprise).
@@ -181,7 +181,7 @@
     }
     return lu;
   }
-  /** @type {any} */ (window).Socle?.declarer('pont', { appel, appelCompte }); // (1.301.0) le serveur des morceaux modules/<m>/pont/ (17 § 3.3) ; (1.390.320) et le compte (le PDF)
+  /** @type {any} */ (window).Socle?.declarer('pont', { appel, appelCompte, rolesLus: () => (droitsLus && marqueLue && !LECTURE ? mesRoles : null), lectureDepuis: () => lectureDepuis() }); // (1.301.0) le serveur des morceaux modules/<m>/pont/ (17 § 3.3) ; (1.390.320) et le compte (le PDF)
   // ── Les nombres : texte exact à l'aller, nombre au retour ───────────────────────────────────
   /** @param {unknown} v @returns {unknown} */
   function encoder(v) {
@@ -659,7 +659,7 @@
   // (1.390.312) Les factures que le SERVEUR a lues (achats/lecture-fond.ts) entrent dans la pile « À vérifier » tout de suite : la page les
   // reçoit (`__adopterPile`), le pont les compte comme lues (jamais « changé sur un autre poste », ni réécrites comme neuves).
   const pileDuServeur = (/** @type {any} */ r) => { const w = /** @type {any} */ (window), l = r && r.partiel && w.__adopterPile ? (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'aVerifier' && !vu.has(`aVerifier\u0000${o.cle}`)) : []; for (const o of l) vu.set(`aVerifier\u0000${o.cle}`, { json: JSON.stringify(o.contenu), rang: o.rang, revision: o.revision }); if (l.length) w.__adopterPile(l.map((/** @type {any} */ o) => decoder(o.contenu))); };
-  async function voirAilleurs() { if (!marqueLue || enCours || nonEnregistre) return; /** @type {any} */ const r = await appel('GET', `/dossier-v10?depuis=${encodeURIComponent(marqueLue)}&profil=${encodeURIComponent(profilLu)}`).catch(() => null); pileDuServeur(r); const n = r && r.partiel ? (r.objets || []).filter(autreRev).length + (r.retires || []).filter((/** @type {any} */ x) => vu.has(`${x.collection}\u0000${x.cle}`)).length : 0; if (n) window.dispatchEvent(new CustomEvent('skanfact-ailleurs', { detail: { n, documents: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'documents' && autreRev(o)).length, clients: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'clients' && autreRev(o)).length } })); }
+  const lectureDepuis = () => `/dossier-v10?depuis=${encodeURIComponent(marqueLue)}&profil=${encodeURIComponent(profilLu)}`; async function voirAilleurs() { if (!marqueLue || enCours || nonEnregistre) return; /** @type {any} */ const r = await appel('GET', lectureDepuis()).catch(() => null); if (r) window.dispatchEvent(new CustomEvent('skanfact-relu', { detail: r.droits })); pileDuServeur(r); const n = r && r.partiel ? (r.objets || []).filter(autreRev).length + (r.retires || []).filter((/** @type {any} */ x) => vu.has(`${x.collection}\u0000${x.cle}`)).length : 0; if (n) window.dispatchEvent(new CustomEvent('skanfact-ailleurs', { detail: { n, documents: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'documents' && autreRev(o)).length, clients: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'clients' && autreRev(o)).length } })); }
   async function relireLesQuestions() {
     if (!ent || LECTURE || document.hidden || !navigator.onLine) return; void voirAilleurs();
     /** @type {any[] | null} */ const q = await questionsDuCabinet().catch(() => null);
