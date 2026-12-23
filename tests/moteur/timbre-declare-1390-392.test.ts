@@ -36,6 +36,8 @@ describe('1.390.392 : la mention du timbre payé sur déclaration', () => {
     for (const plus of [{ applyStamp: false }, { stampFee: 0 }, { export: true }, { type: 'avoir', applyStamp: false }, { type: 'devis' }, { type: 'proforma', applyStamp: true }, { type: 'livraison', hidePrices: false },
       { type: 'commande' }, { type: 'contrat' }, { ticket: { no: 7 } }]) {
       expect(imprimer(plus), JSON.stringify(plus)).not.toContain(MENTION);
+      // Ni la mise en page qui lui fait sa place.
+      expect(imprimer(plus), JSON.stringify(plus)).not.toContain('declare');
     }
     // La proforma ci-dessus porte bien un timbre : c'est son type qui l'écarte, pas son montant.
     expect(lisible(imprimer({ type: 'proforma', applyStamp: true }))).toContain('Timbre fiscal 1,000');
