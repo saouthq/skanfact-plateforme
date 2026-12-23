@@ -12,3 +12,5 @@ export { payerParBon, verifierLesBons } from './bon.ts';
 export { noterLesPoints, verifierLaRecompense } from './fidelite.ts';
 // (1.390.386) Qui a vendu, et à quelle caisse.
 export { venduPar } from './caisses.ts';
+// (1.390.392) La facture d'un ticket, que l'avoir de ce ticket cite.
+export { factureACiter } from './facture-liee.ts';

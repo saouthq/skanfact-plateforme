@@ -2195,6 +2195,7 @@ export interface BaseDeDonnees {
     prix_ttc: Generated<boolean>;
     fodec: bigint | null;
     calcul: Generated<number>;
+    reprend: string | null;
     remise_montant: bigint | null;
     remise_sur: bigint | null;
   };

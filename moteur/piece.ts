@@ -10,7 +10,9 @@
 
 import { diviserArrondi, echelle, MILLE, MILLION, type Devise } from './argent.ts';
 
-export type TypePiece = 'facture' | 'avoir' | 'proforma' | 'devis' | 'commande' | 'livraison' | 'note_honoraires';
+// (1.390.392) `facture_ticket` : la facture d'un ticket déjà payé. Elle redit la vente du ticket et n'ajoute que son timbre ; elle ne
+// porte jamais de retenue (elle se fait au paiement, déjà passé).
+export type TypePiece = 'facture' | 'avoir' | 'proforma' | 'devis' | 'commande' | 'livraison' | 'note_honoraires' | 'facture_ticket';
 
 export type LignePiece = {
   quantite: bigint;         // en millièmes
@@ -122,7 +124,7 @@ const remiseGlobale = (p: Piece, remisable: bigint) => (p.remiseMontant && p.rem
   ? diviserArrondi(remisable * p.remiseMontant.montant, p.remiseMontant.sur) : auTaux(remisable, p.tauxRemise ?? 0n));
 
 export function timbreApplique(p: Piece): boolean {
-  return (p.type === 'facture' && p.appliquerTimbre !== false)
+  return ((p.type === 'facture' || p.type === 'facture_ticket') && p.appliquerTimbre !== false)
     || ((p.type === 'avoir' || p.type === 'proforma') && p.appliquerTimbre === true);
 }
 

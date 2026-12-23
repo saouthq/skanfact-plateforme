@@ -4725,6 +4725,8 @@ declarerTextes({
   'console.ecran.reglages.r.sous': 'les règles de droit que SkanFact applique à toutes les entreprises, chacune avec sa source et sa date d\'effet. Une règle ne se modifie jamais : on ferme sa date de fin et on en écrit une nouvelle. Elles s\'écrivent dans le dépôt et se posent à chaque installation ; la console les montre et note qui les a relues',
   'console.ecran.reglages.r.nom.timbre_facture': 'le timbre fiscal d\'une facture',
   'console.ecran.reglages.r.valeur.timbre_facture': '{valeur} par facture',
+  'console.ecran.reglages.r.nom.timbre_ticket': 'le timbre fiscal d\'un ticket de caisse',
+  'console.ecran.reglages.r.valeur.timbre_ticket': '{valeur} par ticket, pour les commerces qui y sont soumis',
   'console.ecran.reglages.r.nom.retenue_seuil': 'le seuil de la retenue à la source',
   'console.ecran.reglages.r.valeur.retenue_seuil': 'à partir de {valeur}, toutes taxes comprises',
   'console.ecran.reglages.r.nom.fodec_taux': 'le taux de la FODEC',

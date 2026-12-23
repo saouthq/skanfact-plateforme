@@ -13,13 +13,14 @@ const cab = lire('modules/socle/ecrans/cabinet/app-1.js');
 const ligne = (src: string, motif: string) => { const i = src.indexOf(motif); return i < 0 ? '' : src.slice(src.lastIndexOf('\n', i) + 1, src.indexOf('\n', i)); };
 
 describe('ce qui change de sens après une date (1.390.48)', () => {
-  const decl = ligne(paie, 'const deposee = depotDeLaDeclaration(`dm-${ym}`').trim();
-  const rendu = ligne(paie, "return deposee && deposee.payeeLe ?").trim();
-  const pastille = (depose: boolean | { payeeLe: string }, due: string) => vm.runInNewContext(`(function () { const ym = '2026-10', dE = { dueDate: '${due}' }; ${decl} ${rendu} })()`,
-    { depotDeLaDeclaration: () => depose, relireDepotPaie: null, C: { today: () => '2026-11-29' } });
+  // (1.390.396) La règle vit dans `declarationDuMois`, que lisent la frise, la pastille et « Ce que tu verses ».
+  const debut = paie.indexOf('const declarationDuMois = (y, m) => {'), decl = paie.slice(debut, paie.indexOf('\n    };\n', debut) + 7);
+  const lu = paie.indexOf('const d = declarationDuMois(y, m);'), rendu = paie.slice(lu, paie.indexOf('\n    };\n', lu));
+  const pastille = (depose: boolean | { payeeLe: string }, due: string) => vm.runInNewContext(`(function () { const y = 2026, m = 10, data = {}; ${decl} ${rendu} })()`,
+    { depotDeLaDeclaration: () => depose, relireDepotPaie: null, C: { today: () => '2026-11-29', addMonths: () => '2026-11-01', declarationMensuelleSalaires: () => ({ salaries: 2, dueDate: due }) } });
 
   it('la pastille d\'une déclaration déposée par le cabinet dit « à verser », puis « en retard » — jamais « non déclarée »', () => {
-    expect(decl.length).toBeGreaterThan(20);
+    expect(Math.min(decl.length, rendu.length)).toBeGreaterThan(20);
     expect(pastille(true, '2026-11-30')).toEqual(['ambre', 'à verser']);
     expect(pastille(true, '2026-11-28')).toEqual(['rouge', 'en retard']);
     expect(pastille(false, '2026-11-28')).toEqual(['rouge', 'non déclarée']);

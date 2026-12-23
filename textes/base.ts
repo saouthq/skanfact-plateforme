@@ -359,6 +359,8 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'Ce poste ne change pas de caissier.', cle: 'base.caisse.relais', fr: 'ce poste ne change pas de caissier : il faut l\'appareil qui tient la caisse, et un caissier qui a posé son code' },
   // Le retour à la caisse (0063, brique 124).
   { base: 'Seul un responsable pose un code de responsable.', cle: 'base.caisse.code_responsable', fr: 'seul le propriétaire ou un administrateur pose un code de responsable' },
+  // La facture d'un ticket (0293, 1.390.392).
+  { base: 'la facture d\'un ticket reprend un ticket encaissé de la même entreprise', cle: 'base.caisse.facture_ticket', fr: 'la facture d\'un ticket reprend un ticket encaissé de la même entreprise' },
   // La remise à la caisse (0064, brique 125).
   { base: 'Le plafond de remise de la caisse se règle par le propriétaire ou un administrateur.', cle: 'base.caisse.plafond', fr: 'le plafond de remise de la caisse se règle par le propriétaire ou un administrateur' },
   // Les factures périodiques émises seules (0065, brique 129).

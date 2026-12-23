@@ -136,8 +136,16 @@
   // les trimestres de CNSS échus, pas marqués déposés, avec les mois qu'ils couvrent.
   poserDejaDu({
     salaires: (data, y, m) => (debutDePaie(data) ? missingPayslips(data, y, m, { reclamer: true }).filter(e => e.active !== false) : []),
-    cotisations: (data, t) => socialDue(data, t).filter(x => x.kind === 'cnss' && x.late)
-      .map(x => ({ id: x.id, dueDate: x.dueDate, year: x.year, amount: x.amount, months: cnssDeclaration(data, x.year, x.quarter).months, label: `${quarterLabel(x.quarter)} ${x.year}` })),
+    cotisations: (data, t) => {
+      const dus = socialDue(data, t).filter(x => x.kind === 'cnss' && x.late)
+        .map(x => ({ id: x.id, dueDate: x.dueDate, year: x.year, amount: x.amount, months: cnssDeclaration(data, x.year, x.quarter).months, label: `${quarterLabel(x.quarter)} ${x.year}` }));
+      // (1.390.396) Le trimestre qui vient de finir, SANS aucun bulletin (des salariés entrés en mars) : compté jusqu'au jour de son
+      // échéance, il disparaissait le lendemain. À zéro ici : la prévision n'y met que ce que l'accueil réclame (`salaires`).
+      const q0 = Math.floor((Number(t.slice(5, 7)) - 1) / 3), y = Number(t.slice(0, 4)) - (q0 ? 0 : 1), q = q0 || 4;
+      const c = cnssDeclaration(data, y, q), id = `cnss-${y}-T${q}`;
+      if (c.dueDate < t && !(c.total > 0.0005) && !dus.some(x => x.id === id) && !(data.socialFilings || []).some(f => f.id === id)) dus.push({ id, dueDate: c.dueDate, year: y, amount: 0, months: c.months, label: `${quarterLabel(q)} ${y}` });
+      return dus;
+    },
   });
 
   // Les années que la Paie propose (10.14.1) : celles qui portent des bulletins, l'année en cours, ET
@@ -878,7 +886,9 @@
       const emp = (data.employees || []).find(x => x.id === p.employeeId) || {};
       e.name = emp.name || ''; e.cnss = emp.cnss || '';
       e.months += 1;
-      e.days = round3(e.days + Math.max(0, (Number(c.workedDays) || 0) - (Number(c.absentDays) || 0)));
+      // (1.390.396, essai de l'agence, Y47) Les jours PAYÉS du bulletin, comme au journal : un salarié entré le 5 compte ses
+      // 23 jours, pas les 26 du mois. Son assiette suivait déjà le prorata ; la colonne des jours disait 26 à côté.
+      e.days = round3(e.days + joursPayesDuBulletin(p));
       e.base = round3(e.base + (c.cnssBase || 0));
       e.employee = round3(e.employee + (c.cnssEmployee || 0));
       e.employer = round3(e.employer + (c.cnssEmployer || 0));

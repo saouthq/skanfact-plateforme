@@ -41,6 +41,8 @@ export type BrouillonSaisi = {
   appliquerTimbre?: boolean | undefined; objet?: string | undefined; notes?: string | undefined;
   // La facture qu'un avoir corrige (0012) : seul un avoir en a une.
   corrige?: string | undefined;
+  // (1.390.392) Le ticket que redit la facture d'un ticket : elle seule en a un.
+  reprend?: string | undefined;
   // Une pièce « prix TTC » (le ticket de caisse et l'avoir de son retour, lot caisse 3) : le prix d'étiquette fait foi.
   prixTtc?: boolean | undefined;
   // (1.275.0, G04) La règle de calcul (0191) : 2 pour une pièce neuve ; 1, celle de la v10, pour la pièce d'avant qu'on refait.
@@ -55,7 +57,7 @@ export type LignePieceLue = Pick<Selectable<BaseDeDonnees['ventes.ligne']>,
   'rang' | 'designation' | 'description' | 'quantite' | 'prix_unitaire' | 'taux_tva' | 'sans_remise' | 'taux_remise' | 'fodec' | 'nature' | 'ht' | 'tva' | 'ttc'>;
 export type PieceLue = {
   id: string; entreprise: string; type: TypePiece; statut: string; tiers: string; date_piece: string; echeance: string | null;
-  corrige: string | null; prix_ttc: boolean; calcul: number;
+  corrige: string | null; reprend: string | null; prix_ttc: boolean; calcul: number;
   devise: string; cours: bigint | null; taux_remise: bigint; remise: RemiseMontant | null; taux_retenue: bigint; appliquer_timbre: boolean | null;
   objet: string | null; notes: string | null; serie: string | null; numero_texte: string | null; revision: number;
   totaux: Record<string, bigint> | null; tva_par_taux: Record<string, { base: string; tva: string; fodec?: string; marchandises?: string; produits?: string }> | null;
@@ -95,7 +97,7 @@ export function pieceDeLaLigne(r: Selectable<BaseDeDonnees['ventes.piece']>): Pi
   }
   return {
     id: r.id, entreprise: r.entreprise, type: r.type as TypePiece, statut: r.statut, tiers: r.tiers, date_piece: r.date_piece, echeance: r.echeance,
-    corrige: r.corrige, prix_ttc: r.prix_ttc, calcul: Number(r.calcul),
+    corrige: r.corrige, reprend: r.reprend, prix_ttc: r.prix_ttc, calcul: Number(r.calcul),
     devise: r.devise, cours: r.cours, taux_remise: r.taux_remise, taux_retenue: r.taux_retenue,
     remise: r.remise_montant !== null && r.remise_sur !== null ? { montant: r.remise_montant, sur: r.remise_sur } : null,
     appliquer_timbre: r.appliquer_timbre, objet: r.objet, notes: r.notes, serie: r.serie, numero_texte: r.numero_texte,
@@ -122,7 +124,7 @@ async function valeurs(tx: Transaction, b: BrouillonSaisi) {
     taux_remise: b.tauxRemise === undefined ? 0n : depuisTexte(b.tauxRemise, DECIMALES.taux),
     taux_retenue: b.tauxRetenue === undefined ? 0n : depuisTexte(b.tauxRetenue, DECIMALES.taux),
     appliquer_timbre: b.appliquerTimbre ?? null, objet: b.objet ?? null, notes: b.notes ?? null,
-    corrige: b.corrige ?? null, prix_ttc: b.prixTtc === true, calcul: b.calcul ?? 2,
+    corrige: b.corrige ?? null, reprend: b.reprend ?? null, prix_ttc: b.prixTtc === true, calcul: b.calcul ?? 2,
   };
 }
 
@@ -173,7 +175,9 @@ type Calcul = { devise: Devise; totaux: TotauxPiece; timbre: RegleLue | null; ti
 
 // Le calcul d'un brouillon, avec les règles valables à SA date (01 R11). Le timbre inconnu à cette
 // date se dit « non renseigné » : il n'est jamais inventé (R12).
-async function calculer(tx: Transaction, p: PieceLue, lignes: LignePieceLue[]): Promise<Calcul> {
+// (1.390.392) `ticket` : un ticket de caisse a son propre tarif (`timbre.ticket`), et seulement si l'entreprise l'a allumé ; inconnu,
+// il vaut zéro et la vente se fait.
+async function calculer(tx: Transaction, p: PieceLue, lignes: LignePieceLue[], ticket = false): Promise<Calcul> {
   const devise = await deviseDe(tx, p.devise);
   const piece: Piece = {
     type: p.type, devise, cours: p.cours ?? undefined, tauxRemise: p.taux_remise, tauxRetenue: p.taux_retenue,
@@ -187,7 +191,8 @@ async function calculer(tx: Transaction, p: PieceLue, lignes: LignePieceLue[]): 
       ...(estNature(l.nature) ? { nature: l.nature } : {}) })),
   };
   const applique = timbreApplique(piece);
-  const timbre = applique ? await regle(tx, p.entreprise, 'timbre.facture', p.date_piece) : null;
+  const timbre = !applique ? null : ticket ? await regle(tx, p.entreprise, 'timbre.ticket', p.date_piece)
+    : (p.reprend ? await timbreDeFactureSurLeTicket(tx, p.entreprise, p.reprend) : null) ?? await regle(tx, p.entreprise, 'timbre.facture', p.date_piece);
   if (timbre) piece.timbre = BigInt(timbre.valeur as string | number);
   // (1.155.0) Le seuil de la retenue, à la date de la pièce ; inconnu, il n'y a pas de seuil (la règle qui ne fait rien).
   // (1.356.6) Un avoir suit la retenue de la facture qu'il corrige : si elle en porte une, le seuil ne s'applique pas à lui
@@ -203,7 +208,16 @@ async function calculer(tx: Transaction, p: PieceLue, lignes: LignePieceLue[]): 
   // qui ne fait rien : jamais un taux inventé). Une pièce « prix TTC » n'en porte pas (moteur/piece.ts).
   const fodec = !p.prix_ttc && lignes.some((l) => l.fodec) ? await regle(tx, p.entreprise, 'fodec.taux', p.date_piece) : null;
   if (fodec) piece.tauxFodec = BigInt(fodec.valeur as string | number);
-  return { devise, totaux: calculerPiece(piece), timbre, timbreManquant: applique && !timbre, fodec };
+  return { devise, totaux: calculerPiece(piece), timbre, timbreManquant: applique && !timbre && !ticket, fodec };
+}
+
+// (1.390.392) Avant la règle `timbre.ticket`, le réglage de la caisse posait sur le ticket le tarif d'une FACTURE. Le client l'a déjà
+// payé : la facture de ce ticket-là le reprend, et rien de plus ne s'encaisse. On lit la règle qui a servi, jamais « timbre > 0 »
+// (celui d'un ticket ne remplace pas celui de la facture : les deux se cumulent, note commune 15/2022).
+export async function timbreDeFactureSurLeTicket(tx: Transaction, entreprise: string, ticket: string): Promise<RegleLue | null> {
+  const p = await lirePieceBrute(tx, entreprise, ticket);
+  const r = (p.copie as { regles?: { timbre?: (Omit<RegleLue, 'source'> & { code?: string }) | null } } | null)?.regles?.timbre;
+  return r && !r.code && (p.totaux?.timbre_base ?? 0n) > 0n ? { valeur: r.valeur, origine: r.origine, regle: r.regle, source: '' } : null;
 }
 
 // La part de FODEC d'un taux (1.155.0), et celles des marchandises et des produits fabriqués (1.318.0), seulement quand il
@@ -233,6 +247,8 @@ export function contenuScelle(p: PieceLue, lignes: LignePieceLue[]) {
     // La facture qu'un avoir corrige, scellée avec lui. Pour un avoir seulement : l'empreinte des
     // factures déjà émises ne change pas.
     ...(p.type === 'avoir' ? { corrige: p.corrige } : {}),
+    // (1.390.392) Le ticket que redit la facture d'un ticket.
+    ...(p.reprend ? { reprend: p.reprend } : {}),
     // Sa façon de se calculer (lot caisse 3), pour une pièce « prix TTC » seulement : l'empreinte des autres ne change pas.
     ...(p.prix_ttc ? { prixTtc: true } : {}),
     // (1.275.0, G04) La règle de calcul, pour une pièce en règle 2 seulement : l'empreinte des pièces d'avant ne change pas.
@@ -255,12 +271,15 @@ export async function relirePourChaine(tx: Transaction, entreprise: string, id: 
 
 // ── L'émission ──────────────────────────────────────────────────────────────────────────────────
 // `serieVoulue` : la série où numéroter (celle de la v10, « FAC ») ; sans elle, la première série légale.
-export async function emettre(tx: Transaction, utilisateur: string, entreprise: string, id: string, serieVoulue?: string) {
+// (1.390.392) `options` : un ticket de caisse prend son timbre à lui (`timbreDuTicket`) ; la facture d'un ticket au nom d'un particulier
+// sans fiche scelle le nom et l'adresse tapés (`client`) ; `copie`, ce que la pièce scelle en plus (le ticket, sa facture).
+type OptionsEmission = { timbreDuTicket?: boolean; client?: { raisonSociale: string; identifiant: string | null; typeIdentifiant: string | null; adresse: string | null; pays: string }; copie?: Record<string, unknown> };
+export async function emettre(tx: Transaction, utilisateur: string, entreprise: string, id: string, serieVoulue?: string, options: OptionsEmission = {}) {
   const db = requetes(tx);
   // 1. Les contrôles, tous, avant de prendre quoi que ce soit.
   const p = await lirePieceBrute(tx, entreprise, id, true);
   if (p.statut !== 'brouillon') throw new Refus('ventes.deja_emise');
-  if (p.type !== 'facture' && p.type !== 'avoir') throw new Refus('ventes.seule_facture');
+  if (p.type !== 'facture' && p.type !== 'avoir' && p.type !== 'facture_ticket') throw new Refus('ventes.seule_facture');
   // Un avoir corrige une facture émise de son client, dans sa devise (01 § 7).
   if (p.type === 'avoir') {
     if (!p.corrige) throw new Refus('ventes.avoir_sans_facture');
@@ -278,7 +297,7 @@ export async function emettre(tx: Transaction, utilisateur: string, entreprise: 
     throw new Refus('ventes.taux_tva_inconnu', { valeurs: { taux: enPourcent(inconnue.taux_tva), ligne: inconnue.designation, admis: TAUX_TVA_ADMIS.map(enPourcent).join(', ') } });
   }
   if (p.taux_retenue > TAUX_RETENUE_MAX) throw new Refus('ventes.taux_retenue_inconnu', { valeurs: { taux: enPourcent(p.taux_retenue), max: enPourcent(TAUX_RETENUE_MAX) } });
-  const calcul = await calculer(tx, p, lignes);
+  const calcul = await calculer(tx, p, lignes, options.timbreDuTicket === true);
   const t = calcul.totaux;
   // Un montant négatif ne se scelle pas (1.80.0, recette du 20/10/2026) : un avoir de « −16,660 DT » — la ligne de l'acompte
   // déduit plus que la ligne corrigée — AUGMENTAIT la dette du client sous le nom d'un avoir ; une facture négative est un
@@ -311,9 +330,10 @@ export async function emettre(tx: Transaction, utilisateur: string, entreprise: 
     throw new Refus('ventes.timbre_manquant', { valeurs: { date: p.date_piece.split('-').reverse().join('/') } });
   }
   // Chaque pièce se numérote dans une série de SON type : un avoir ne prend jamais un numéro de facture. Sans série
-  // voulue, jamais celle des tickets (brique 115) : une facture ne prend pas un numéro de ticket.
+  // voulue, jamais celle des tickets (brique 115) : une facture ne prend pas un numéro de ticket. La facture d'un ticket est une
+  // facture : elle prend son numéro à leur suite.
   const serie = (await db.selectFrom('socle.serie').select('id')
-    .where('entreprise', '=', entreprise).where('type', '=', p.type).where('legale', '=', true).where('active', '=', true)
+    .where('entreprise', '=', entreprise).where('type', '=', p.type === 'facture_ticket' ? 'facture' : p.type).where('legale', '=', true).where('active', '=', true)
     .$if(serieVoulue !== undefined, (q) => q.where('id', '=', serieVoulue ?? ''))
     .$if(serieVoulue === undefined, (q) => q.where('prefixe', '!~', '^TIC'))
     .orderBy('cree_le').limit(1).executeTakeFirst())?.id;
@@ -328,8 +348,9 @@ export async function emettre(tx: Transaction, utilisateur: string, entreprise: 
   const numero = await prendreNumero(tx, serie, p.date_piece);
   const copie = {
     societe: { raisonSociale: societe.raison_sociale, matriculeFiscal: societe.matricule_fiscal },
-    client: { raisonSociale: client.raison_sociale, identifiant: client.identifiant, typeIdentifiant: client.type_identifiant, adresse: client.adresse, pays: client.pays },
-    regles: { timbre: calcul.timbre ? { regle: calcul.timbre.regle, valeur: calcul.timbre.valeur, origine: calcul.timbre.origine } : null,
+    client: options.client ?? { raisonSociale: client.raison_sociale, identifiant: client.identifiant, typeIdentifiant: client.type_identifiant, adresse: client.adresse, pays: client.pays },
+    ...options.copie,
+    regles: { timbre: calcul.timbre ? { regle: calcul.timbre.regle, valeur: calcul.timbre.valeur, origine: calcul.timbre.origine, ...(options.timbreDuTicket ? { code: 'timbre.ticket' } : {}) } : null,
       // La règle de la FODEC qui a servi (1.155.0), seulement quand la pièce en porte.
       ...(t.fodec && calcul.fodec ? { fodec: { regle: calcul.fodec.regle, valeur: calcul.fodec.valeur, origine: calcul.fodec.origine } } : {}) },
   };
@@ -354,7 +375,7 @@ export async function emettre(tx: Transaction, utilisateur: string, entreprise: 
     tva_par_taux: JSON.stringify(emise.tva_par_taux), copie: JSON.stringify(copie), chaine_rang: BigInt(maillon.rang), empreinte: maillon.empreinte,
     emise_le: sql<Date>`now()`, emise_par: utilisateur, modifie_le: sql<Date>`now()`,
   }).where('id', '=', id).where('entreprise', '=', entreprise).execute();
-  await tracer(tx, entreprise, `ventes.${p.type}.emettre`, { type: 'piece_vente', id }, null, { numero: numero.texte, netAPayer: t.netAPayer });
+  await tracer(tx, entreprise, `ventes.${p.type === 'facture_ticket' ? 'facture' : p.type}.emettre`, { type: 'piece_vente', id }, null, { numero: numero.texte, netAPayer: t.netAPayer });
   // L'avis aux adresses abonnées naît dans la MÊME transaction : une émission qui échoue n'annonce
   // rien, une facture émise est toujours annoncée (14 § 2.5). L'argent en texte décimal, jamais en
   // nombre à virgule. L'avoir n'a pas encore son événement (docs/avoirs-reglements.md, D5).
@@ -367,8 +388,9 @@ export async function emettre(tx: Transaction, utilisateur: string, entreprise: 
     });
   }
   if (avantAvoir !== null && p.corrige) await annoncerReglements(tx, entreprise, p.corrige, avantAvoir, [], { par: 'avoir', date: p.date_piece });
-  // Ses écritures (brique 32) : la famille de la facture se réécrit, dans la même transaction.
-  await ecrireFamilleDeVente(tx, entreprise, p.type === 'avoir' ? (p.corrige ?? id) : id);
+  // Ses écritures (brique 32) : la famille de la facture se réécrit, dans la même transaction. (1.390.392) La facture d'un ticket n'a
+  // que son timbre à écrire, avec son encaissement (serveur/compta/facture-ticket.ts) : ni avis, ni écriture de vente ici.
+  if (p.type !== 'facture_ticket') await ecrireFamilleDeVente(tx, entreprise, p.type === 'avoir' ? (p.corrige ?? id) : id);
   return { numero: numero.texte, totaux: t, devise: calcul.devise, empreinte: maillon.empreinte };
 }
 
