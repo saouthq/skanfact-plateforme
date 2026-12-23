@@ -1291,6 +1291,7 @@
       const neuf = document.createElement('div');
       neuf.innerHTML = vuePointage(dossier, L, y, m);
       $('#pt-panneau', el).replaceWith(neuf.firstElementChild);
+      tenirEntetes($('#pt-panneau', el).parentElement);
       // (1.238.0) L'en-tête du pointage suit la grille : qui est pointé, ce qui diffère d'un mois complet.
       const resume = $('#pt-resume', el);
       if (resume) {
