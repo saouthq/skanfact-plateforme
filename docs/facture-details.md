@@ -397,3 +397,13 @@ Essais : `tests/moteur/identite-figee-1390-392` (dont un garde : un champ imprim
   sur les factures photographiées et connu de la TTN simulée ; celui de la quincaillerie) se reprend d'abord à
   l'entreprise d'un test précédent (`tests/matricule-libre.ts`). Vu en rejouant toute la suite dans une seule base :
   sept fichiers tombaient (six qui écrivent une fiche société, un qui crée un dossier avec le matricule de Nadia).
+
+## Les numéros de série choisis sur un brouillon (1.390.397, Skander, 23/12/2026)
+
+- « Choisir celui qui manque… » travaille sur la facture telle qu'elle est à l'écran, et l'enregistre avec ses numéros. Sur une
+  facture jamais rouverte, la page va ensuite à son adresse (`#/doc/<id>`) : elle se redessinait à celle d'une facture neuve, vide.
+  Sans client ni ligne, elle dit ce qui manque avant d'ouvrir le choix.
+- Un numéro choisi sur un brouillon est **réservé** : il ne se propose plus ailleurs, mais rien n'a quitté l'entrepôt. L'accueil, la
+  page Stock et le contrôle de clôture ne parlent d'écart qu'une fois la pièce émise (`numerosReserves`, `core-2.js`).
+- Un brouillon supprimé, ou « Ne pas la garder », rend ses numéros au stock (`rendreLesSeries`).
+- `tests/moteur/numeros-reserves-1390-397.test.ts`, `tests/web/series-facture-neuve-1390-397.test.ts` ; preuves V44A à V44G.

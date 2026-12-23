@@ -38574,7 +38574,7 @@ prouver $'V29L — le reste d\'un achat réglé en partie se fige pendant qu\'on
 prouver $'V29M — au téléphone, un avertissement tombe sous les lignes et les totaux' web/public/plateforme/piece.css $'  .editor.charte:not(.lecture) > .ed-gauche > :is(.bandeau, .banner, .ed-bandeaux, #accord-banner) { order: 0; }\n' $'' $'un avertissement et une saisie à reprendre se lisent au-dessus'
 prouver $'V29N — la version de l\'autre appareil attend hors de l\'écran' modules/socle/ecrans/entreprise/app-1.js $'const x = $(\'#ed-conflit\'); if (x) x.scrollIntoView({ block: \'center\' });' $'' $'la version d\'un autre appareil se montre à l\'écran'
 prouver $'V29O — « Quitter sans enregistrer » se demande pendant que la facture se garde' modules/socle/ecrans/entreprise/app-1.js $'if (typeof g.garderEnPartant === \'function\' && g.garderEnPartant()) { clearGuard(); return true; }' $'' $'une facture qu\'on quitte se garde sans question'
-prouver $'V29P — « Ne pas la garder » laisse le brouillon dans la liste' modules/socle/ecrans/entreprise/app-1.js $'forget(\'documents\', id, docLabel(d)); data.documents = data.documents.filter(x => x.id !== id); save(true); render();\n          toast(`Brouillon retiré' $'toast(`Brouillon retiré' $'une facture qu\'on quitte se garde sans question'
+prouver $'V29P — « Ne pas la garder » laisse le brouillon dans la liste' modules/socle/ecrans/entreprise/app-1.js $'forget(\'documents\', id, docLabel(d)); data.documents = data.documents.filter(x => x.id !== id); rendreLesSeries(id); save(true); render();\n          toast(`Brouillon retiré' $'toast(`Brouillon retiré' $'une facture qu\'on quitte se garde sans question'
 prouver $'V29Q — la fin d\'une pièce reste sous le pied fixe du téléphone' web/public/plateforme/piece.css $'#view:has(.ed-geste), body.avec-barre #view:has(.ed-geste) { padding-bottom: calc(300px' $'#view:has(.ed-geste) { padding-bottom: calc(300px' $'un avoir dit en tête ce qu\'on y écrit'
 prouver $'V29R — l\'émission d\'un avoir ne dit pas ce qui reste à payer' modules/socle/ecrans/entreprise/app-1.js $'${a && a.reste > 0.0005 ? ligne(`Reste à payer sur' $'${a && a.reste > 1e9 ? ligne(`Reste à payer sur' $'un avoir dit en tête ce qu\'on y écrit'
 prouver $'V29S — « À réception » n\'est pas retenu : l\'échéance reste à l\'ancienne date' modules/socle/ecrans/entreprise/app-1.js $'delaiChoisi = !!delai; dueAuto = delai ? iso : \'\'; if (delai) { joursEcheance = delaiChoisiDe(delai); doc.delai = delai[0]; } else delete doc.delai;' $'' $'« À réception » et « fin de mois » suivent la date'
@@ -39436,6 +39436,22 @@ prouver $'V43L — la liste des dossiers reste sur « … » après la question 
   $'if (dessinSousFenetre || !PAGE_QUI_LIT_LE_RESUME.test(location.hash)) return;' $'return;' $'Dossiers relu au retour, le client dit'
 prouver $'V43M — la garde de version de la caisse recharge une saisie en cours' modules/caisse/ecrans/entreprise/caisse.js \
   $'let deja = !!window.onbeforeunload;' $'let deja = false;' $'le nouvel écran de la caisse sur un moteur d\'avant'
+
+# 1.390.397 — les numéros de série choisis sur une facture jamais rouverte.
+prouver $'V44A — « Attribuer » ramène à une facture neuve et vide' modules/socle/ecrans/entreprise/app-1.js \
+  $'() => { if (isNew) remplacerPage(\'#/doc/\' + doc.id); else render(true); },\n        () => figee' $'() => render(true),\n        () => figee' $'Inès choisit le numéro d\'un portable sur une facture neuve'
+prouver $'V44B — sans client, les numéros se choisissent pour une pièce qui ne s\'enregistre pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!figee && !docById(doc.id) && !validate()) return;' $'' $'Inès choisit le numéro d\'un portable sur une facture neuve'
+prouver $'V44C — la quantité changée juste avant de choisir se perd' modules/socle/ecrans/entreprise/app-1.js \
+  $'serialAssignForm(figee ? docById(doc.id) || doc : doc,' $'serialAssignForm(docById(doc.id) || doc,' $'Inès choisit le numéro d\'un portable sur une facture neuve'
+prouver $'V44D — les numéros s\'attribuent sans enregistrer la pièce' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (avant && !avant()) { close(); return; }' $'' $'Inès choisit le numéro d\'un portable sur une facture neuve'
+prouver $'V44E — un brouillon supprimé garde ses numéros « chez le client »' modules/socle/ecrans/entreprise/app-1.js \
+  $'data.documents = data.documents.filter(d => d.id !== doc.id); rendreLesSeries(doc.id); save(true); apres();' $'data.documents = data.documents.filter(d => d.id !== doc.id); save(true); apres();' $'Inès choisit le numéro d\'un portable sur une facture neuve'
+prouver $'V44F — l\'accueil annonce un écart pour un numéro choisi sur un brouillon' modules/socle/moteur/core-2.js \
+  $'(x.status === \'stock\' || pris.has(x.id))' $'x.status === \'stock\'' $'un numéro choisi sur un brouillon est réservé'
+prouver $'V44G — un numéro parti avec son bon de livraison compte encore en stock' modules/socle/moteur/core-2.js \
+  $'!l.noDiscount && !sortieAuBon(d, l) && (itemOfLine(l, data) || {}).id === x.itemId' $'!l.noDiscount && (itemOfLine(l, data) || {}).id === x.itemId' $'les vrais écarts se disent toujours'
 
 # 1.390.396 — le Z ne se défait pas : Entrée ne ferme jamais la caisse (docs/caisse.md, « Compter le tiroir »).
 prouver $'V38A : après « Annuler », le curseur reste sur le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \

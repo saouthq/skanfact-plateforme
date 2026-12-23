@@ -5563,7 +5563,7 @@
     const nomP = doc.number ? `la pièce ${doc.number}` : `ce brouillon ${deNom(titreP.charAt(0).toLowerCase() + titreP.slice(1))}`;
     if (!await confirmDialog(`Supprimer ${nomP} ?${doc.number ? ' Le numéro ne sera pas réutilisé.' : ''}${doc.type === 'devis' && doc.number && doc.status !== 'brouillon' ? ' Le client l\'a déjà reçu.' : ''}${quoi}`, 'Supprimer', true)) return;
     forget('documents', doc.id, docLabel(doc));
-    data.documents = data.documents.filter(d => d.id !== doc.id); save(true); apres();
+    data.documents = data.documents.filter(d => d.id !== doc.id); rendreLesSeries(doc.id); save(true); apres();
   }
 
   // Duplication d'un document : nouveau brouillon aux dates du jour, sans paiement ni rattachement
@@ -8003,7 +8003,7 @@
         if (!isNew) return toast(`Tes modifications sont gardées dans le brouillon${nomClientPiece(doc) !== '—' ? ` pour ${nomClientPiece(doc)}` : ''}.`);
         toastUndo(`${nom} gardé${f} dans tes brouillons`, () => {
           const d = docById(id); if (!d || d.number || d.status !== 'brouillon') return;
-          forget('documents', id, docLabel(d)); data.documents = data.documents.filter(x => x.id !== id); save(true); render();
+          forget('documents', id, docLabel(d)); data.documents = data.documents.filter(x => x.id !== id); rendreLesSeries(id); save(true); render();
           toast(`Brouillon retiré : ${isInv ? 'cette pièce' : 'cet avoir'} n'est gardé${f} nulle part.`);
         }, isInv ? 'Ne pas la garder' : 'Ne pas le garder');
       }, 0);
@@ -10191,10 +10191,18 @@
         if (encore) { delete encore.dataset.busy; encore.disabled = false; }
       }
     };
-    if ($('#serials')) $('#serials').onclick = () => serialAssignForm(docById(doc.id) || doc, () => render(true));
+    // (1.390.397) Les numéros se choisissent sur la pièce telle qu'elle est à l'écran, et elle s'enregistre avec eux. Sur une facture
+    // jamais rouverte, la page se redessinait à l'adresse « nouvelle facture » : vide, avec « … t'attend en brouillon » au-dessus.
+    // Sans client ni ligne, elle ne pourrait pas s'enregistrer : on le dit avant de choisir.
+    const choisirLesSeries = () => {
+      if (!figee && !docById(doc.id) && !validate()) return;
+      serialAssignForm(figee ? docById(doc.id) || doc : doc, () => { if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); },
+        () => figee || (!dirty && !!docById(doc.id)) || persist());
+    };
+    if ($('#serials')) $('#serials').onclick = choisirLesSeries;
     // Le geste des numéros de série sous une ligne (les lignes se redessinent : on écoute le tableau, qui reste).
     if ($('#lines')) $('#lines').addEventListener('click', e => {
-      if (e.target.closest('[data-series]')) serialAssignForm(docById(doc.id) || doc, () => render(true));
+      if (e.target.closest('[data-series]')) choisirLesSeries();
       const rt = e.target.closest('[data-retour]');
       const l = rt && !figee ? (doc.lines || [])[Number(rt.dataset.retour)] : null;
       if (l) { if (l.sansRetour) delete l.sansRetour; else l.sansRetour = true; touch(); drawLines(); }

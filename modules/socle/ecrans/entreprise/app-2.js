@@ -1260,7 +1260,14 @@
   }
 
   // Sortie : attribuer des unités à un client, avec la garantie qui démarre ce jour-là.
-  function serialAssignForm(doc, done) {
+  // (1.390.397) Une pièce supprimée rend les numéros qu'elle tenait : ils restaient « chez le client », d'une pièce qui n'existe plus.
+  function rendreLesSeries(docId) {
+    if (enLecture('serials')) return;
+    (data.serials || []).forEach(x => { if (x.outDocId === docId && x.status === 'vendu') { x.status = 'stock'; x.outDate = ''; x.outDocId = ''; x.clientId = ''; } });
+  }
+
+  // `avant` : ce que la page doit enregistrer d'abord ; faux, elle a dit ce qui manque, et rien n'est attribué.
+  function serialAssignForm(doc, done, avant) {
     const lines = (doc.lines || []).map(l => ({ l, item: C.itemOfLine(l, data) }))
       .filter(x => x.item && x.item.serialized);
     if (!lines.length) return toast('Aucune ligne de ce document ne porte un article suivi par numéro de série.', true);
@@ -1298,6 +1305,7 @@
       (root, close) => {
         draw(root);
         $('#ok', root).onclick = () => {
+          if (avant && !avant()) { close(); return; }
           const keep = new Set();
           Object.keys(chosen).forEach(k => chosen[k].forEach(id => keep.add(id)));
           // Ce qui était attribué à ce document et ne l'est plus revient en stock.

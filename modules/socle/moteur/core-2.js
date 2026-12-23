@@ -568,17 +568,30 @@
 
   // Le stock compté en quantité et le stock compté en numéros doivent dire la même chose. Quand ils
   // divergent, c'est qu'un numéro n'a pas été saisi à l'entrée ou pas attribué à la sortie.
-  function serialGap(data, itemId, todayIso) {
+  // (1.390.397) Un numéro choisi sur un brouillon est réservé, pas sorti : la quantité ne bouge qu'à l'émission, et l'accueil disait
+  // « les numéros ne collent pas au stock » tant que la facture attendait. Une ligne partie avec son bon est déjà sortie, elle.
+  function numerosReserves(data) {
+    const brouillons = new Map((data.documents || []).filter(d => d.status === 'brouillon' && (d.type === 'facture' || d.type === 'livraison')).map(d => [d.id, d]));
+    return new Set((data.serials || []).filter(x => {
+      const d = x.status === 'vendu' && x.outDocId ? brouillons.get(x.outDocId) : null;
+      return !!d && (d.lines || []).some(l => !l.noDiscount && !sortieAuBon(d, l) && (itemOfLine(l, data) || {}).id === x.itemId);
+    }).map(x => x.id));
+  }
+  function serialGap(data, itemId, todayIso, reserves) {
     const item = (data.catalog || []).find(c => c.id === itemId);
     if (!item || !item.serialized || !item.tracked) return null;
+    const pris = reserves || numerosReserves(data);
     const qty = stockOf(data, itemId, todayIso).qty;
-    const serials = (data.serials || []).filter(x => x.itemId === itemId && x.status === 'stock').length;
+    const serials = (data.serials || []).filter(x => x.itemId === itemId && (x.status === 'stock' || pris.has(x.id))).length;
     const gap = round3(qty - serials);
     return gap === 0 ? null : { itemId, label: item.label, qty, serials, gap };
   }
 
   function serialGaps(data, todayIso) {
-    return serializedItems(data).map(c => serialGap(data, c.id, todayIso)).filter(Boolean);
+    const items = serializedItems(data);
+    if (!items.length) return [];
+    const pris = numerosReserves(data);
+    return items.map(c => serialGap(data, c.id, todayIso, pris)).filter(Boolean);
   }
 
   // ---------- immobilisations et amortissements (3.5.0) ----------
