@@ -141,11 +141,11 @@ describe('le Cabinet sans réseau, à la souris', () => {
     // ── Le réseau coupé : le livre du client se consulte, le bandeau le dit ───────────────────────
     await couper(c);
     await expect.poll(() => p.locator('#poste-bandeau').innerText(), { timeout: 15_000 })
-      .toMatch(/^Hors ligne depuis \d{1,2} h \d\d\. (Ce que tu vois reste à l'écran|Tu consultes la copie de ce poste, du \d\d\/\d\d\/\d{4} à \d{1,2} h \d\d)\. Ta saisie au brouillard se garde sur ce poste et partira seule au retour du réseau ; le reste demande le réseau\.$/);
+      .toMatch(/^Hors ligne depuis \d\d:\d\d\. (Ce que tu vois reste à l'écran|Tu consultes la copie de ce poste, du \d\d\/\d\d\/\d{4} à \d{1,2} h \d\d)\. Ta saisie au brouillard se garde sur ce poste et partira seule au retour du réseau ; le reste demande le réseau\.$/);
     await p.evaluate((h) => { location.hash = h; }, `#/dossier/${ent}/comptabilite/journal/${annee}`);
     await expect.poll(() => p.locator('#c-livres').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/1 écriture de l'exercice attend au brouillard/);
     await expect.poll(() => p.locator('#poste-bandeau').innerText())
-      .toMatch(/^Hors ligne depuis \d{1,2} h \d\d\. Tu consultes la copie de ce poste, du \d\d\/\d\d\/\d{4} à \d{1,2} h \d\d\. Ta saisie au brouillard se garde sur ce poste et partira seule au retour du réseau ; le reste demande le réseau\.$/);
+      .toMatch(/^Hors ligne depuis \d\d:\d\d\. Tu consultes la copie de ce poste, du \d\d\/\d\d\/\d{4} à \d{1,2} h \d\d\. Ta saisie au brouillard se garde sur ce poste et partira seule au retour du réseau ; le reste demande le réseau\.$/);
     // La page se recharge sans réseau, et le livre se consulte encore.
     await p.reload();
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });

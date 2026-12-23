@@ -112,7 +112,7 @@ describe('les limites du hors-ligne, à la souris', () => {
     await couper(c);
     const PHRASE = 'D\'ici là, ne vide pas les données de ce navigateur : elles y sont.';
     await nouveauClient(p, 'Épicerie Sans Promesse');
-    await expect.poll(() => bandeau(p), { timeout: 10_000 }).toMatch(/^Hors ligne depuis \d{1,2} h \d\d\. Ce que tu vois reste à l'écran\. Un changement attend le réseau : gardé sur ce poste, il partira seul à son retour\. /);
+    await expect.poll(() => bandeau(p), { timeout: 10_000 }).toMatch(/^Hors ligne depuis \d\d:\d\d\. Ce que tu vois reste à l'écran\. Un changement attend le réseau : gardé sur ce poste, il partira seul à son retour\. /);
     expect((await bandeau(p)).endsWith(PHRASE)).toBe(true);
     expect(await fenetre(p).count()).toBe(0);
     await p.screenshot({ path: path.join(PHOTOS, 'hors-ligne-limites-1-persistant.png') });

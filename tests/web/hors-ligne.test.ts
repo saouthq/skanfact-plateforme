@@ -147,13 +147,13 @@ describe('l\'application sans réseau, à la souris', () => {
     await couper(c);
     // Le réseau vient de tomber, l'écran est déjà ouvert : ce qu'on voit reste, et le bandeau le dit.
     await expect.poll(() => p.locator('#poste-bandeau').innerText(), { timeout: 15_000 })
-      .toMatch(/^Hors ligne depuis \d{1,2} h \d\d\. Ce que tu vois reste à l'écran\. Ce que tu enregistres se garde sur ce poste, et partira seul au retour du réseau\.$/);
+      .toMatch(/^Hors ligne depuis \d\d:\d\d\. Ce que tu vois reste à l'écran\. Ce que tu enregistres se garde sur ce poste, et partira seul au retour du réseau\.$/);
     await p.reload();
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
     await plusTard(p);
     await expect.poll(() => p.locator('#view').innerText(), { timeout: 15_000 }).toMatch(/Boulangerie du Lac/);
     await expect.poll(() => p.locator('#poste-bandeau').innerText())
-      .toMatch(/^Hors ligne depuis \d{1,2} h \d\d\. Tu consultes la copie de ce poste, du \d\d\/\d\d\/\d{4} à \d{1,2} h \d\d\. Ce que tu enregistres se garde sur ce poste, et partira seul au retour du réseau\.$/);
+      .toMatch(/^Hors ligne depuis \d\d:\d\d\. Tu consultes la copie de ce poste, du \d\d\/\d\d\/\d{4} à \d{1,2} h \d\d\. Ce que tu enregistres se garde sur ce poste, et partira seul au retour du réseau\.$/);
     await p.screenshot({ path: path.join(PHOTOS, 'hors-ligne-1-copie.png') });
 
     // L'application refermée se rouvre depuis l'entrée, toujours sans réseau.

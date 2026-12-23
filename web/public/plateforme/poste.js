@@ -228,6 +228,8 @@
   // leur barre du haut reste à portée du doigt (vu au test de la caisse sans réseau, 05/10/2026).
   const hauteur = () => document.documentElement.style.setProperty('--poste-bandeau-h', `${bandeau && !bandeau.hidden && !bandeau.classList.contains('discret') ? bandeau.offsetHeight : 0}px`);
   const heure = (/** @type {number} */ t) => { const d = new Date(t); return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
+  // (1.390.391) « Hors ligne depuis 1 h 34 » se lisait comme une durée : ici, l'heure s'écrit « 01:34 ».
+  const aLHeure = (/** @type {number} */ x) => new Date(x).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const jour = (/** @type {number} */ t) => { const d = new Date(t); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; };
   const esc = (/** @type {string} */ x) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   /** @param {string} html @param {boolean} [revenu] */
@@ -280,11 +282,11 @@
       : attend ? `${attendent(enAttente)}${l ? ` ${l}` : fragile}`
       : cabinet ? l || 'Ta saisie au brouillard se garde sur ce poste et partira seule au retour du réseau ; le reste demande le réseau.'
         : l || 'Ce que tu enregistres se garde sur ce poste, et partira seul au retour du réseau.';
-    texteHors = `Hors ligne depuis ${heure(horsLigneDepuis)}. ${vu} ${suite}`;
+    texteHors = `Hors ligne depuis ${aLHeure(horsLigneDepuis)}. ${vu} ${suite}`;
     // (1.155.0, maquettes) Avec la barre, l'état se lit dans sa puce « Hors ligne » (la phrase entière en bulle) et chaque
     // page dit ce qu'il change pour elle (« Pas de réseau : l'émission attend la connexion ») : plus de second bandeau en
     // haut de l'écran. Sans la barre (la caisse, une page à part), le bandeau reste.
-    poser(`<span><strong>Hors ligne depuis ${heure(horsLigneDepuis)}.</strong> ${vu} ${suite}</span>`, false, barreVisible());
+    poser(`<span><strong>Hors ligne depuis ${aLHeure(horsLigneDepuis)}.</strong> ${vu} ${suite}</span>`, false, barreVisible());
     signaler();
   }
   const barreVisible = () => !!document.body && document.body.classList.contains('avec-barre') && !document.body.classList.contains('mode-caisse');

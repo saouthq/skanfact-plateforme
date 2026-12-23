@@ -128,7 +128,7 @@ describe('la saisie du Cabinet sans réseau, à la souris', () => {
     await couper(c);
     await p.evaluate(() => window.dispatchEvent(new Event('offline')));
     await expect.poll(async () => net(await bandeau.innerText().catch(() => '')), { timeout: 15_000 })
-      .toMatch(/^Hors ligne depuis \d{1,2} h \d\d\. .+ Ta saisie au brouillard se garde sur ce poste et partira seule au retour du réseau ; le reste demande le réseau\.$/);
+      .toMatch(/^Hors ligne depuis \d\d:\d\d\. .+ Ta saisie au brouillard se garde sur ce poste et partira seule au retour du réseau ; le reste demande le réseau\.$/);
 
     // « Enregistrer et valider » : refusé avant d'écrire, la pièce reste dans la grille.
     await remplir('OD-HL1', [['6132', '120,250', ''], ['401', '', '120,250']]);
