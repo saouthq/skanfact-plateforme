@@ -7639,6 +7639,8 @@
     if (!k) return null;
     return ((data || {}).catalog || []).find(c => normCode(c.code) === k) || null;
   }
+  // (1.390.398, S38) Huit chiffres et plus ne sont pas une quantité : c'est un code-barres tombé dans la case (« 6 194 100 002 034 paires »).
+  function quantiteImpossible(q) { return Math.abs(Number(q) || 0) >= 1e7; }
   // (1.390.368) L'étiquette d'une balance (fromage, fruits, viande au poids) : 13 chiffres qui commencent par 2, le code de
   // l'article sur 5 chiffres, son poids sur 5, une clé. L'article se reconnaît s'il se vend au kilo ou au gramme et porte ce
   // code (« 00123 », ou « 123 ») ; la quantité est le poids. Rien d'autre ne se devine : une étiquette qui porterait un prix
@@ -8014,10 +8016,12 @@
     const heure = x => new Date(x).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' });
     const tous = (z || {}).tiroir || [];
     const qui = g => `${heure(g.le)}, ${g.qui}${g.approuvePar ? `, accord de ${g.approuvePar}` : ''}`;
+    // (1.390.398, S39) D'une caisse à l'autre : l'autre se nomme, que le geste ait été noté ici ou là-bas.
+    const nom = g => (g.nature === 'vers_caisse' ? `Passé à « ${g.caisse} »` : g.nature === 'de_caisse' ? `Reçu de « ${g.caisse} »` : NOMS_DU_TIROIR[g.nature] || g.nature);
     return {
       // Ce qu'un client a réglé de son compte : déjà dans les espèces entrées, ou à la banque ; il se nomme à part.
       reglements: tous.filter(g => g.nature === 'reglement' || g.nature === 'timbre').map(g => ({ texte: g.nature === 'timbre' ? `Timbre de la facture ${g.motif}` : `Compte réglé : ${g.motif}`, qui: `${qui(g)}, ${g.mode === 'especes' ? 'en espèces' : g.mode === 'carte' ? 'par carte' : 'par chèque'}`, montant: g.montant })),
-      argent: tous.filter(g => !['ouverture', 'reglement', 'timbre'].includes(g.nature)).map(g => ({ texte: `${NOMS_DU_TIROIR[g.nature] || g.nature}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: g.nature === 'monnaie' || g.nature === 'apport' })),
+      argent: tous.filter(g => !['ouverture', 'reglement', 'timbre'].includes(g.nature)).map(g => ({ texte: `${nom(g)}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: ['monnaie', 'apport', 'de_caisse'].includes(g.nature) })),
       ouvertures: tous.filter(g => g.nature === 'ouverture').map(g => ({ texte: g.motif, qui: qui(g) })),
     };
   }
@@ -8290,7 +8294,7 @@
         ${bilan.surCompte ? `<tr><td>Sur le compte des clients</td><td class="r">${m(bilan.surCompte)}</td></tr>` : ''}
         ${bilan.rembourse ? `<tr><td>Dont remboursé</td><td class="r">− ${m(bilan.rembourse)}</td></tr>` : ''}</table>
       <hr>
-      ${bilan.tiroir != null ? `<table class="tot"><tr><td>Le tiroir doit contenir</td><td class="r">${m(bilan.tiroir)}</td></tr></table><div class="c">fond de caisse et jours précédents compris</div>` : `<div class="c">Espèces du jour : <b>${m(bilan.especes)}</b></div>`}
+      ${/* (1.390.398, S18) Un jour passé : ce que ses Z disent, caisse par caisse. */''}${(bilan.z || []).map(z => `<table><tr class="tot"><td>Z${z.caisse ? ` de « ${escapeHtml(z.caisse)} »` : ''} : devait contenir</td><td class="r">${m(Number(z.attendu))}</td></tr><tr><td>Compté</td><td class="r">${m(Number(z.compte))}</td></tr></table>`).join('')}${bilan.z ? '' : bilan.tiroir != null ? `<table class="tot"><tr><td>Le tiroir doit contenir</td><td class="r">${m(bilan.tiroir)}</td></tr></table><div class="c">fond de caisse et jours précédents compris</div>` : `<div class="c">Espèces du jour : <b>${m(bilan.especes)}</b></div>`}
     </body></html>`;
   }
   // ---------- l'import depuis un tableur (10.14.0) ----------
@@ -9102,7 +9106,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, recompterDes, grosEcart, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, quantiteImpossible, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, etiquetteProbable, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, recompterDes, grosEcart, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

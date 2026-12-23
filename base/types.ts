@@ -342,6 +342,8 @@ export interface BaseDeDonnees {
     approuve_par: string | null;
     cree_le: Generated<Date>;
     mode: string | null;
+    autre: string | null;
+    lie_a: string | null;
   };
   'compta.annuel': {
     entreprise: string;

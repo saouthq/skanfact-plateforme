@@ -1089,6 +1089,15 @@
     const ht = Number(porteur === item ? item.unitPrice : porteur.prix) || 0;
     return ht > 0 && Math.abs(htDeTtc(e, item.vatRate) - ht) <= 0.5 / Math.pow(10, decimalsFor((company || {}).currency)) + 1e-6 ? e : 0;
   }
+  // (1.390.398, essai S1) Un article d'avant que ce TTC ne se garde : la caisse le vend 189,001, et son hors taxe est l'arrondi de 189,000 tout
+  // rond. Ce prix rond (à dix millimes, la plus petite pièce), à PROPOSER : un hors taxe choisi tombe là lui aussi, une fois sur cinquante.
+  // 0 : rien à demander, ou la question a déjà eu sa réponse (`sansEtiquette`).
+  function etiquetteProbable(item, company) {
+    if (!item || item.sansEtiquette || !assujettiTVA(company) || decimalsFor((company || {}).currency) !== 3 || etiquetteDe(item, item, company)) return 0;
+    const ttc = round3((Number(item.unitPrice) || 0) * (1 + (Number(item.vatRate) || 0) / 100)), rond = Math.round(ttc * 100) / 100;
+    const x = Object.assign({}, item, { prixEtiquette: rond });
+    return Math.abs(rond - ttc) > 0.0005 ? etiquetteDe(x, x, company) : 0;
+  }
   // Le prix d'un article pour ce client, à cette date et cette quantité, en dinars, et d'où il vient. `etiquette` : son prix TTC
   // tapé, quand il en a un ; `prix` reste le HT au millime, celui d'une facture.
   // (1.317.0, la droguerie jouée) Le client d'une liste ne paie jamais plus cher qu'un passant : quand la quantité atteint

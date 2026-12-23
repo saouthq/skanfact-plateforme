@@ -476,6 +476,12 @@ format ne suffisait pas, les calculs étaient justes.
 - **Une étiquette ne vaut que si le hors taxe écrit à côté en est l'arrondi** (`etiquetteDe`) : un prix ou une TVA changés par un
   autre chemin la font taire, et l'article se vend comme avant. Un article d'avant n'en a pas : retaper son TTC, ou réimporter le
   même tableur, la lui rend.
+- **Un article d'avant se dit** (1.390.398, essai S1 : « 189,001 à la caisse, et rien ne me le dit »). Quand son hors taxe est l'arrondi d'un
+  prix rond (à dix millimes) que la caisse manque d'un millime (`C.etiquetteProbable`), le catalogue le compte au-dessus de sa liste, et
+  « Voir et corriger… » les remet au prix de l'étiquette, article par article, avec « Annuler » ; la fiche le dit sous le prix. **Rien ne
+  change tout seul** : un hors taxe choisi tombe là lui aussi, une fois sur cinquante. Décoché, l'article garde son prix et la question ne
+  revient plus (`sansEtiquette`). Seulement là où la caisse s'ouvre, et pour qui écrit le catalogue. Les lignes d'une promotion ou d'une liste
+  de prix d'avant ne se cherchent pas : retaper leur TTC les corrige.
 - **Partout où un prix TTC se tape** : la fiche, le calculateur (« Prix TTC visé », « Arrondir le prix affiché »), l'article
   libre, l'import d'un tableur, une promotion ou une liste (« HT | TTC » ; une promotion s'ouvre en TTC), son remplissage par un
   fichier. Dans un tableur qui porte le HT **et** le TTC, ils vont ensemble quand le HT est l'arrondi du TTC à ses propres
@@ -492,7 +498,7 @@ format ne suffisait pas, les calculs étaient justes.
 
 Tests : `tests/moteur/prix-etiquette-1390-386.test.ts` (23 100 ventes, écran et serveur), `tests/v10/ticket.test.ts`,
 `tests/web/caisse-premier-article.test.ts`, `tests/web/caisse-promo-1390-372.test.ts`, `tests/web/telephone-commercant.test.ts` ;
-preuves V24A à V24M.
+preuves V24A à V24M ; `tests/moteur/etiquette-probable-1390-398.test.ts`, `tests/web/etiquettes-1390-398.test.ts` ; preuves V44ZB à V44ZH.
 
 ## Payer en plusieurs fois (1.390.367, 22/12/2026)
 
@@ -682,8 +688,47 @@ propriétaire et l'administrateur ajoutent une caisse depuis le menu de la caiss
   par caisse. L'écran disait « 0,000 DT » : l'état des caisses ne portait que le compté. L'attendu d'un Z ne va qu'à qui lit ce Z :
   le propriétaire, l'administrateur, et qui avait ouvert la session. Aux autres, l'état de la caisse (`GET /caisse`, partout où il parle
   d'un Z ; 1.390.390) ne dit que ce qui a été compté, et quand.
+- **Un jour passé se lit dans ses Z** (1.390.398, essai S18) : « Tickets du jour » et le bilan imprimé disent chaque Z de ce jour-là, nommé,
+  avec ce qu'il attendait et ce qui a été compté (`GET /caisse/z?jour=`, ouvert ou fermé ce jour-là : une caisse peut se fermer après
+  minuit). Ils disaient « le tiroir doit contenir » avec le compté d'une seule caisse. Un caissier n'y lit que les siens ; sans réseau, la
+  phrase le dit ; sans aucun Z, c'est le solde de la Trésorerie ce soir-là.
 
 Tests : `tests/v10/plusieurs-caisses-1390-376.test.ts`, `tests/web/plusieurs-caisses-1390-376.test.ts` ; preuves V19K à V19P.
+
+### D'une caisse à l'autre (1.390.398, 23/12/2026 ; essai S39)
+
+Le rez-de-chaussée donne trente dinars de monnaie à l'étage. Aucun geste ne le disait : un Z manquait de trente dinars, l'autre en avait
+trente de trop. « Argent mis ou pris dans le tiroir… » propose désormais, dès la deuxième caisse, « Des espèces passées à une autre
+caisse » et « Des espèces reçues d'une autre caisse ».
+
+- **Un seul geste, d'un côté ou de l'autre.** C'est un virement entre les comptes des deux tiroirs ; chaque Z le compte dans son sens et
+  nomme l'autre caisse, qui a tapé et qui l'a permis (`caisse.tiroir.autre` ; le reflet dans la session d'en face : `lie_a`, 0301).
+- **L'autre caisse est fermée** : rien à refléter, son ouverture trouve l'argent dans ce que SkanFact garde pour elle.
+- **Le code d'un responsable présent, dans les deux sens** : l'argent sort toujours d'un tiroir, le sien ou celui d'un collègue.
+- **Les deux caissiers le notent** : le second lit « Sami a déjà noté 30,000 avec la caisse « Rez-de-chaussée » à 14:20 », et rien ne s'ajoute.
+  La recherche va du dernier Z de sa caisse à maintenant, un passage retiré de la Trésorerie ne compte plus. Si c'est vraiment un second
+  passage de la même somme, un bouton le note.
+- **Plus que ce que le tiroir contient** se refuse, celui d'où l'argent sort, sans dire ce qu'il contient.
+
+Tests : `tests/v10/d-une-caisse-a-l-autre-1390-398.test.ts`, `tests/web/d-une-caisse-a-l-autre-1390-398.test.ts`,
+`tests/web/caisse-jour-passe-1390-398.test.ts` ; preuves V44A à V44ZA, V44ZI, V44ZJ.
+
+## La douchette hors de la vente (1.390.398, 23/12/2026 ; essais S38, S42, S43)
+
+La douchette tape comme un clavier : là où est le curseur. À la réception d'une commande, elle écrivait « 6 194 100 002 034 paires » reçues ;
+à l'inventaire, elle trouvait l'article sans le compter. `ecouterLaDouchette` (app-1.js) la reconnaît à sa vitesse, sur ces deux pages, où que
+soit le curseur ; la case où le code vient de s'écrire reprend ce qu'elle disait.
+
+- **À la réception, chaque scan ajoute un à sa ligne** (ou le poids de l'étiquette d'une balance). Les quantités arrivent préremplies avec ce
+  que la commande attend : au premier scan, celles des articles à code repartent de zéro, avec « Annuler » ; les lignes sans code se
+  comptent à la main, et la phrase dit combien il y en a. Un article qui n'est pas de la commande se dit, sans rien compter.
+- **À l'inventaire, chaque scan ajoute un au compte** et montre sa ligne, même sur une autre page de la liste.
+- **Un code-barres n'est jamais une quantité** : dix millions et plus se refusent à l'enregistrement, la case montrée
+  (`C.quantiteImpossible`). À la réception, la valeur reçue ne le compte pas.
+- **À la caisse, un article qui se cherche appartient à son ticket.** Un code inconnu se redemande au serveur ; le ticket dit « Je cherche
+  « … »… ». Ticket annulé ou encaissé entre-temps, l'article ne tombe plus dans le suivant : une phrase le dit, à rescanner.
+
+Tests : `tests/web/douchette-1390-398.test.ts` ; preuves V44A à V44ZA, V44ZI, V44ZJ.
 
 ## Une caisse ouverte suit le catalogue (1.390.386, 23/12/2026)
 
@@ -950,7 +995,8 @@ comptes, « à préciser »…), et plus tard la réponse du responsable.
 Le numéro d'un ticket cherché ailleurs (1.390.386), et le code d'un responsable quand il approuve une remise.
 Pour la facture d'un ticket (1.390.392) : le ticket, le client choisi, ou le nom, l'adresse et le matricule (ou la CIN) tapés, comment le
 timbre est payé, et le code du responsable s'il en faut un.
-Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie et le code du responsable.
+Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie, ou l'autre caisse (1.390.398), et le code du
+responsable.
 
 ## Les tests
 

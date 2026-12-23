@@ -14114,7 +14114,12 @@
         // orange, sous le prix, tant qu'on n'a pas retouché le prix — un toast à coche verte s'effaçait comme un succès,
         // et la facture sortait 16,501 pour un rayon à 16,500.
         let ecartTtc = '';
-        const hint = () => { hintMarge(); const e = ecartTtc || deuxPrix(); if (e) $('#marge-hint', root).insertAdjacentHTML('afterbegin', `<span class="small ${ecartTtc && !comptoir ? 'warn-text' : 'muted'}" id="cat-ttc-ecart">${e}</span><br>`); };
+        // (1.390.398, essai S1) L'article d'avant, vendu à un millime de son étiquette : dit sous le prix, avec le geste qui le remet juste.
+        const proche = () => {
+          const e = comptoir && !tapeTtc && !tapeHt && !tauxFabrique() && Number(champTva.value) === Number(it.vatRate) ? C.etiquetteProbable(it, company()) : 0;
+          return e ? `À la caisse : <b>${h(C.money(ttcAuComptoir(it), company().currency))}</b>. Ton étiquette dit ${enChamp(e)} ? <button type="button" class="btn btn-sm" id="cat-etiquette">Vendre à ${enChamp(e)}</button>` : '';
+        };
+        const hint = () => { hintMarge(); const e = ecartTtc || deuxPrix() || proche(); if (e) $('#marge-hint', root).insertAdjacentHTML('afterbegin', `<span class="small ${ecartTtc && !comptoir ? 'warn-text' : 'muted'}" id="cat-ttc-ecart">${e}</span><br>`); };
         // (1.390.386) Là où la caisse s'ouvre, le TTC tapé est le prix qu'elle vend : la case le garde, et la phrase dit les deux prix.
         const comptoir = aLaCaisse();
         const hintMarge = () => {
@@ -14193,6 +14198,10 @@
         const relire = () => { champTtc.value = enChamp(etiquetteLue); tapeTtc = relue = true; majHt(true); };
         if (etiquetteLue) relire();
         hint();
+        $('#marge-hint', root).addEventListener('click', e => {
+          if (!e.target.closest('#cat-etiquette')) return;
+          champTtc.value = enChamp(C.etiquetteProbable(it, company())); tapeTtc = true; majHt(true); champTtc.focus();
+        });
         champTtc.addEventListener('input', () => { tapeTtc = true; relue = false; majHt(false); });
         champTtc.addEventListener('change', () => { if (tapeTtc) majHt(true); });
         $('#kf', root).addEventListener('input', e => {
@@ -14306,6 +14315,7 @@
           // Le prix TTC tapé en dernier reste sur l'article ; le HT retapé, ou une TVA qui ne va plus avec lui, l'enlève.
           if (tapeTtc && comptoir && !tauxFabrique() && lireMontant(champTtc.value) > 0) it.prixEtiquette = lireMontant(champTtc.value);
           else if (tapeHt || !C.etiquetteDe(it, it, company())) delete it.prixEtiquette;
+          if (tapeTtc || tapeHt) delete it.sansEtiquette;
           // Enregistrer une prestation, c'est la DÉCIDER (10.12.0) : elle cesse d'être un exemple de
           // l'assistant, même à prix nul (« sur devis » est une décision). C'est ce geste — et lui
           // seul — qui coche « Remplir ton catalogue » : un prix d'exemple posé par le logiciel ne
@@ -14765,6 +14775,32 @@
     catalogForm(copie, done, { creation: true, titre: 'Dupliquer la prestation' });
   }
 
+  const ttcAuComptoir = c => C.round3((Number(c.unitPrice) || 0) * (1 + (Number(c.vatRate) || 0) / 100));
+  // (1.390.398, essai S1) Coché, l'article prend son prix d'étiquette ; décoché, son prix vient bien du hors taxe, et la question ne revient pas.
+  function remettreLesEtiquettes(articles, done) {
+    const cur = company().currency;
+    modal(`<h2>Remettre le prix de l'étiquette</h2>
+      <p>Ces articles datent d'avant que SkanFact garde le prix TTC que tu tapes : la caisse le recalcule depuis le hors taxe, et tombe un millime à côté. Décoche ceux dont l'étiquette ne dit pas ce prix rond.</p>
+      <div class="scroll-x" style="max-height:46vh;overflow:auto"><table class="list compact" id="et-liste"><thead><tr><th>Article</th><th class="r">À la caisse</th><th class="r">Étiquette</th></tr></thead><tbody>
+        ${articles.map((c, i) => `<tr><td><label class="check"><input type="checkbox" data-et="${i}" checked> ${h(c.label)}</label></td><td class="r nw">${h(C.money(ttcAuComptoir(c), cur))}</td><td class="r nw"><b>${h(C.money(C.etiquetteProbable(c, company()), cur))}</b></td></tr>`).join('')}</tbody></table></div>
+      <p class="small muted mt">Le prix hors taxe, tes factures et les tickets déjà faits ne changent pas. Un article décoché garde son prix, et la question ne revient plus pour lui.</p>
+      <div class="modal-actions"><button class="btn" data-close>Plus tard</button><button class="btn btn-primary" id="et-ok"></button></div>`,
+      (root, close) => {
+        const coches = () => $$('[data-et]', root).filter(x => x.checked);
+        const dire = () => { const n = coches().length; $('#et-ok', root).textContent = n ? `Corriger ${pl(n, 'article')}` : 'Garder ces prix'; };
+        $$('[data-et]', root).forEach(x => { x.onchange = dire; }); dire();
+        $('[data-close]', root).onclick = close;
+        $('#et-ok', root).onclick = () => {
+          const n = coches().length, ids = $$('[data-et]', root).map(x => ({ c: data.catalog.find(y => y.id === articles[Number(x.dataset.et)].id), oui: x.checked })).filter(x => x.c);
+          ids.forEach(({ c, oui }) => { const e = C.etiquetteProbable(c, company()); if (!e) return; if (oui) c.prixEtiquette = e; else c.sansEtiquette = true; });
+          save(true); close(); if (done) done();
+          toastUndo(n ? `${pl(n, 'article')} au prix de ${n > 1 ? 'leur' : 'son'} étiquette. Les caisses ouvertes le prennent dans la minute.` : 'Ces prix restent comme ils sont.', () => {
+            ids.forEach(({ c, oui }) => { const x = data.catalog.find(y => y.id === c.id); if (x) delete x[oui ? 'prixEtiquette' : 'sansEtiquette']; });
+            save(true); if (done) done();
+          });
+        };
+      });
+  }
   routes.catalogue = () => {
     const cur = company().currency;
     // Un onglet = une liste avec sa recherche, son tri et sa pagination. Le catalogue d'un revendeur
@@ -14942,7 +14978,7 @@
     };
     $('#view').innerHTML = `<div class="page-head lf-tete" id="cat-head" data-nouveau="article">${head()}</div>
       <div class="lf mg ca">
-        <div class="cf-carte mg-resume" id="cat-resume"></div>
+        <div class="cf-carte mg-resume" id="cat-resume"></div><div id="cat-etiquettes"></div>
         <div class="mg-barre"><div class="pa-seg" id="cat-tabs" role="tablist" aria-label="Le catalogue">${TABS.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === catalogTab}" class="${id === catalogTab ? 'active' : ''}">${label}</button>`).join('')}</div></div>
         <div class="cf-carte"><div class="cf-onglet">
           <div data-pane="presta"><div id="list-wrap"></div></div>
@@ -14954,7 +14990,16 @@
     // à ajuster (les exemples de l'assistant) ou, sinon, les modèles prêts. Rien tant que le catalogue est vide : son premier
     // écran le dit mieux que des zéros.
     const chiffreC = (lbl2, val, sous, ton, bulle, aller) => `<div class="mg-chiffre"${aller ? ` data-aller="${aller}" role="button" tabindex="0"` : ''}><span class="mu">${lbl2}${bulle ? ' ' + info(bulle) : ''}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
+    // (1.390.398, essai S1) Les articles que la caisse vend à un millime de leur étiquette. « Rien ne me le dit » : on le dit ici, et on corrige
+    // d'un geste, article par article ; rien ne change tout seul.
+    const drawEtiquettes = () => {
+      const el = $('#cat-etiquettes'); if (!el) return;
+      const l = aLaCaisse() && peutEcrireDossier('catalog') && !catalogState.archives ? data.catalog.filter(c => !c.archived && C.etiquetteProbable(c, company())) : [];
+      el.innerHTML = !l.length ? '' : `<div class="banner warn"><span><b>${l.length > 1 ? `${l.length} articles se vendent` : 'Un article se vend'} à un millime de ${l.length > 1 ? 'leur' : 'son'} étiquette.</b> « ${h(l[0].label)} » passe à ${h(C.money(ttcAuComptoir(l[0]), cur))} à la caisse : son étiquette dit sans doute ${h(C.money(C.etiquetteProbable(l[0], company()), cur))}.</span><button type="button" class="btn btn-sm" id="cat-etiquettes-voir">Voir et corriger…</button></div>`;
+      if (l.length) $('#cat-etiquettes-voir', el).onclick = () => remettreLesEtiquettes(l, draw);
+    };
     const drawResume = () => {
+      drawEtiquettes();
       const el = $('#cat-resume'); if (!el) return;
       // (1.318.0) Les chiffres comptent ce que la liste montre : le catalogue en vente, ou ses archivés quand on les regarde.
       const enArchives = !!catalogState.archives;
@@ -18921,6 +18966,49 @@
   }
   const receptionsDeCommandeUI = id => receptionsF().filter(r => r.orderId === id && !/^annul/.test(r.status || ''));
 
+  // (1.390.398, S38 et S43) La douchette hors de la caisse. Elle tape comme un clavier, plus vite qu'une main, puis Entrée : où que soit le
+  // curseur, `lire` reçoit le code, et la case où il vient de s'écrire reprend ce qu'elle disait. S'arrête quand `repere` quitte la page.
+  // `actif` : la page l'écoute encore, et cette partie-là se voit (l'onglet Inventaire du stock).
+  function ecouterLaDouchette(repere, lire, actif) {
+    let r = { a: -1e9, code: '', champ: null, avant: '' }, tenue = null;
+    const enCours = () => { const c = document.activeElement; return c && c.matches('input, textarea') ? c : null; };
+    const tenir = () => { const c = enCours(); tenue = c && { champ: c, valeur: c.value }; };
+    const ecoute = e => {
+      if (!repere.isConnected) { window.removeEventListener('keydown', ecoute, true); document.removeEventListener('focusin', tenir); return; }
+      if ((actif && !actif()) || $('#modal-root').children.length || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length === 1) {
+        const saisie = enCours();
+        r = e.timeStamp - r.a < 50 ? { ...r, code: r.code + e.key } : { code: e.key, champ: saisie, avant: saisie ? saisie.value : '' };
+        r.a = e.timeStamp;
+        return;
+      }
+      if (e.key !== 'Enter') return;
+      // Une douchette lente, ou une case remplie à la main : huit chiffres dans une quantité sont encore un code.
+      const c = document.activeElement, rapide = e.timeStamp - r.a < 200 && r.code.trim().length >= 4, dansLaCase = !rapide && c && c.matches('[data-montant]') && /^\d{8,14}$/.test(C.normCode(c.value));
+      if (!rapide && !dansLaCase) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      // Le curseur n'était nulle part : la barre a envoyé ce qui se tapait dans la recherche de la page. On en retire le code.
+      const recu = rapide && !r.champ ? enCours() : null;
+      const code = rapide ? r.code.trim() : c.value, champ = recu || (rapide ? r.champ : c);
+      const avant = recu ? (recu.value.endsWith(r.code) ? recu.value.slice(0, -r.code.length) : recu.value) : rapide ? r.avant : tenue && tenue.champ === c ? tenue.valeur : '';
+      // Une liste filtrée pendant la frappe se redessine : la case est une autre, sous le même nom.
+      const ici = champ && (champ.isConnected ? champ : champ.id ? document.getElementById(champ.id) : null);
+      if (ici) { ici.value = avant; ici.dispatchEvent(new Event('input', { bubbles: true })); }
+      r = { a: -1e9, code: '', champ: null, avant: '' };
+      lire(code); tenir();
+    };
+    // Avant tous les autres (la barre, ses raccourcis) : ce que la case disait se lit avant que la première touche ne s'y écrive.
+    window.addEventListener('keydown', ecoute, true); document.addEventListener('focusin', tenir); tenir();
+  }
+  // L'article d'un code, et combien il en compte : un, ou le poids de l'étiquette d'une balance.
+  const articleScanne = code => { const a = C.articleParCode(data, code); return a ? { article: a, qty: 1 } : C.etiquetteDeBalance(data, code); };
+  // Le premier champ dont la quantité n'en est pas une ; dit, et montré.
+  function refuserQuantiteImpossible(champs) {
+    const x = champs.find(el => C.quantiteImpossible(lireChiffre(el)));
+    if (x) refus(x, `« ${x.value} » est un code-barres, pas une quantité : tape combien il y en a.`);
+    return !!x;
+  }
+
   routes.reception = (parts) => {
     const stored = receptionById(parts[0]);
     if (!stored) return navigate('#/commandesf/receptions');
@@ -18954,8 +19042,10 @@
     };
     // Le résumé suit la saisie (joué à la souris : 30 sacs au lieu de 40 laissaient la valeur de 40).
     const resumeR = () => {
-    const lignesRecues = r.lines.filter(l => Number(l.qty) > 0).length;
-    const valeurR = C.round3(r.lines.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0));
+    // (1.390.398, S38) Un code-barres tombé dans la case n'est pas de la marchandise : ni reçu, ni compté dans la valeur.
+    const recu = l => (!ro && C.quantiteImpossible(l.qty) ? 0 : Number(l.qty) || 0);
+    const lignesRecues = r.lines.filter(l => recu(l) > 0).length;
+    const valeurR = C.round3(r.lines.reduce((a, l) => a + recu(l) * (Number(l.unitPrice) || 0), 0));
     return `<div class="totals-box" id="rec-resume"><table class="ed-tot">
         <tr><td>Lignes reçues</td><td>${lignesRecues} sur ${r.lines.length}</td></tr>
         ${depotsR.length > 1 ? `<tr><td>Dépôt</td><td>${h(C.nomDepot(data, r.depotId || C.DEPOT_PRINCIPAL))}</td></tr>` : ''}
@@ -18994,6 +19084,7 @@
             <td>${h(l.label || '—')}</td><td class="r num">${x ? pct(x.commandee) : '—'}</td><td class="r num">${x ? pct(x.recue) : '—'}</td>
             <td class="r"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-rq="${i}" value="${h(frChiffre(l.qty))}" style="max-width:110px" ${ro} aria-label="Quantité reçue : ${h(l.label || 'ligne ' + (i + 1))}"></td>
             <td>${h(l.unit || '')}</td></tr>`; }).join('')}</tbody></table></div>
+        ${ro ? '' : `<p class="small muted mt" id="rec-scan" role="status">${r.auScan ? 'Tu comptes à la douchette : chaque article scanné ajoute un.' : 'À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.'}</p>`}
         <div id="rec-avis" class="mt"></div>
         <label class="field mt">Notes<textarea id="rec-notes" placeholder="État de la marchandise, numéro du bon de livraison du fournisseur…" ${ro}>${h(r.notes || '')}</textarea></label>
       </div>
@@ -19016,27 +19107,50 @@
     const tropRecu = () => autres ? r.lines.map(l => {
       const x = Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null;
       const permis = x ? Math.max(0, x.commandee - x.recue) : null;
-      return x && (Number(l.qty) || 0) > permis + 0.0005 ? `${l.label} : ${pct(C.round3((Number(l.qty) || 0) - permis))} de plus que ce qui reste à recevoir (${pct(C.round3(permis))})` : '';
+      return x && (ro || !C.quantiteImpossible(l.qty)) && (Number(l.qty) || 0) > permis + 0.0005 ? `${l.label} : ${pct(C.round3((Number(l.qty) || 0) - permis))} de plus que ce qui reste à recevoir (${pct(C.round3(permis))})` : '';
     }).filter(Boolean) : [];
     const avis = () => {
-      const trop = tropRecu();
+      const trop = tropRecu(), codes = ro ? [] : r.lines.filter(l => C.quantiteImpossible(l.qty));
       // Validée, la réception dit ce qui s'est passé et le geste qui corrige ; en brouillon, l'avertissement d'avant.
-      $('#rec-avis').innerHTML = !trop.length ? '' : ro
+      $('#rec-avis').innerHTML = codes.length ? `<div class="warn-box">${codes.map(l => h(l.label || 'Une ligne')).join(', ')} : c'est un code-barres, pas une quantité. Tape combien il y en a.</div>` : !trop.length ? '' : ro
         ? `<div class="warn-box">Reçu en plus de la commande — ${trop.map(h).join('<br>')}. C'est entré en stock ; si c'est une erreur, corrige-le par un mouvement de stock.</div>`
         : `<div class="warn-box">${trop.map(h).join('<br>')}. Vérifie avant de valider : ce qui est reçu en plus entre quand même en stock.</div>`;
     };
     $$('[data-rq]').forEach(el => { el.oninput = () => { r.lines[Number(el.dataset.rq)].qty = lireChiffre(el); touch(); avis(); $('#rec-totaux').innerHTML = resumeR(); }; });
+    // (1.390.398, S38) Chaque article scanné ajoute un à sa ligne. Les quantités arrivent préremplies avec ce que la commande attend : au
+    // premier scan, celles des articles à code repartent de zéro (sinon on validerait une livraison sans l'avoir déballée), et se remettent.
+    const redireLignes = () => { $$('[data-rq]').forEach(el => { el.value = frChiffre(r.lines[Number(el.dataset.rq)].qty); }); avis(); $('#rec-totaux').innerHTML = resumeR(); };
+    const compterScan = code => {
+      const lu = articleScanne(code);
+      if (!lu) return toast(`Aucun article ne porte le code « ${code} ».`, true);
+      const siennes = r.lines.map((l, i) => i).filter(i => (C.itemOfLine(r.lines[i], data) || {}).id === lu.article.id);
+      if (!siennes.length) return toast(`« ${lu.article.label} » n'est pas sur cette réception : rien n'est compté.`, true);
+      if (!r.auScan) {
+        const avant = r.lines.map(l => l.qty), aCode = l => !!C.normCode((C.itemOfLine(l, data) || {}).code), sans = r.lines.filter(l => !aCode(l)).length;
+        r.auScan = true; r.lines.forEach(l => { if (aCode(l)) l.qty = 0; });
+        toastUndo(`Tu comptes à la douchette : les quantités repartent de zéro.${sans ? ` ${pl(sans, 'ligne')} sans code-barres : compte-${sans > 1 ? 'les' : 'la'} à la main.` : ''}`, () => { if (!$('#rec-scan')) return; r.auScan = false; r.lines.forEach((l, i) => { l.qty = avant[i]; }); redireLignes(); });
+      }
+      // Un article sur deux lignes de la commande : la première qui attend encore quelque chose.
+      const attend = i => { const x = autres && Number.isInteger(r.lines[i].ligneCommande) ? autres.lignes[r.lines[i].ligneCommande] : null; return !x || (Number(r.lines[i].qty) || 0) < x.commandee - x.recue; };
+      const i = siennes.find(attend) != null ? siennes.find(attend) : siennes[siennes.length - 1], l = r.lines[i];
+      l.qty = C.round3((Number(l.qty) || 0) + lu.qty);
+      touch(); redireLignes();
+      const el = $(`[data-rq="${i}"]`); if (el) el.closest('tr').scrollIntoView({ block: 'nearest' });
+      $('#rec-scan').innerHTML = `<b>${h(lu.article.label)}</b> : ${pct(l.qty)} ${(Number(l.qty) || 0) > 1 ? 'reçus' : 'reçu'} ici.`;
+    };
+    if (!ro) ecouterLaDouchette($('#rec-scan'), compterScan);
     $('#rec-notes').oninput = e => { r.notes = e.target.value; touch(); };
     $('#rec-head').addEventListener('change', touch);
     avis();
     const enregistrer = (valider) => {
+      if (refuserQuantiteImpossible($$('[data-rq]'))) return false;
       const v = formValues($('#rec-head'));
       r.date = v.date || r.date;
       // Le dépôt où la marchandise entre (brique 94).
       if (v.depotId) r.depotId = v.depotId;
       if (valider) {
         if (!r.lines.some(l => Number(l.qty) > 0)) { toast('Rien n\'est reçu : saisis au moins une quantité reçue, ou supprime cette réception.', true); return false; }
-        r.lines = r.lines.filter(l => Number(l.qty) > 0);
+        r.lines = r.lines.filter(l => Number(l.qty) > 0); delete r.auScan;
         r.status = 'validée';
         r.number = r.number || C.numeroSuivant(data, receptionsF(), 'BR', r.date);
         r.validatedTs = Date.now();
@@ -19052,7 +19166,8 @@
     if ($('#save')) $('#save').onclick = () => { if (enregistrer(false)) { toast('Réception enregistrée (brouillon) : rien n\'est reçu tant qu\'elle n\'est pas validée.'); render(true); } };
     if ($('#rec-valider')) $('#rec-valider').onclick = async () => {
       // (DIR-6) Plus que ce qui reste commandé : on demande avant de valider (la réception validée entre en stock, et ne se
-      // modifie plus). On ne refuse pas : un fournisseur livre parfois plus.
+      // modifie plus). On ne refuse pas : un fournisseur livre parfois plus. Un code-barres dans la case, si (1.390.398).
+      if (refuserQuantiteImpossible($$('[data-rq]'))) return;
       const t = tropRecu();
       if (t.length && !await confirmDialog(`${t.join(' ; ')}. Le surplus entre en stock avec la réception. C'est bien ce que tu as reçu ?`, 'Valider quand même', undefined, { titre: 'Plus que ce qui reste commandé' })) return;
       if (enregistrer(true)) { toast(`Réception ${r.number} validée : ${phraseStockReception(r)}`); render(true); }

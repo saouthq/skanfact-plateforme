@@ -26,8 +26,8 @@ describe('les mots ne se contredisent plus (1.390.40)', () => {
     const cs = fs.readFileSync('modules/caisse/ecrans/entreprise/caisse.js', 'utf8');
     const debut = cs.indexOf('  function sousTiroir(b, cur) {');
     const fin = cs.indexOf('\n  }\n', debut) + 4;
-    const c: Record<string, unknown> = { caisseDuJour: () => false, C: { money: (n: number) => `${n.toFixed(3).replace('.', ',')} DT` } };
-    vm.runInNewContext(`${cs.slice(debut, fin)}\nthis.r = [sousTiroir({ tiroir: 0 }, 'DT'), sousTiroir({ tiroir: 50 }, 'DT')];`, c);
+    const c: Record<string, unknown> = { caisseDuJour: () => false, C: { today: () => '2026-12-02', money: (n: number) => `${n.toFixed(3).replace('.', ',')} DT` } };
+    vm.runInNewContext(`${cs.slice(debut, fin)}\nthis.r = [sousTiroir({ jour: '2026-12-02', tiroir: 0 }, 'DT'), sousTiroir({ jour: '2026-12-02', tiroir: 50 }, 'DT')];`, c);
     expect(c.r).toEqual(['Le tiroir doit être vide ce soir', 'Le tiroir doit contenir <b>50,000 DT</b> ce soir, fond de caisse compris']);
     expect(a1).not.toContain('Que veut-on faire');
     expect(ligne(cs, "'Ticket annulé.', () =>")).toContain("'Reprendre le ticket'");

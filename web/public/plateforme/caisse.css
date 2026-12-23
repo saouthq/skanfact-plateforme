@@ -187,6 +187,8 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 .ct-ticket-tete .ct-bouton { height: 52px; }
 .ct-lignes { flex: 1 1 auto; min-height: 0; height: auto; overflow-y: auto; padding: 4px 16px; border-radius: 0; }
 .ct-ligne { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--ct-ligne); }
+/* (1.390.398) Un code scanné que la caisse demande au serveur : il se lit dans le ticket qui l'attend. */
+.ct-cherchee { margin: 0; padding: 12px 0; color: var(--ct-discret); font-size: 15px; }
 .ct-ligne-nom { flex: 1 1 0; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: start; cursor: pointer; }
 .ct-ligne-nom em { font-style: normal; font-weight: 700; color: var(--ct-vert-fonce); }
 .ct-pret.multiple { font-weight: 800; color: var(--ct-vert-fonce); }
@@ -482,6 +484,9 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 .ct-tiroir-choix { display: flex; gap: 12px; align-items: center; min-height: 56px; padding: 8px 14px; border: 1px solid var(--sb-trait); border-radius: 12px; cursor: pointer; }
 .ct-tiroir-choix:has(input:checked) { border-color: var(--sb-sarcelle); box-shadow: inset 0 0 0 1px var(--sb-sarcelle); }
 .ct-tiroir-choix input { flex: none; width: 18px; height: 18px; margin: 0; }
+/* La banque ou l'autre caisse : jamais les deux, une seule place. */
+.ct-tiroir-ou { display: grid; }
+.ct-tiroir-ou > * { grid-area: 1 / 1; }
 .ct-tiroir-choix span { display: grid; min-width: 0; }
 .ct-tiroir-choix b { font-size: 14px; font-weight: 600; }
 .ct-tiroir-choix small { font-size: 12.5px; color: var(--sb-gris-2); }
