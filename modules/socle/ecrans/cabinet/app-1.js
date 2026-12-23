@@ -4309,12 +4309,15 @@
     };
   }
   document.addEventListener('keydown', e => { if (dosState.clavier && !e.ctrlKey && !e.metaKey && !e.altKey && dosState.clavier(e)) e.preventDefault(); });
-  document.addEventListener('click', ev => {
-    if (!/^#\/dossiers/.test(location.hash) || ev.target.closest('.tb-mw, .cd-cf-w')) return;
-    if (!dosState.menu && !dosState.menuPage && !dosState.confier) return;
+  function fermerMenusCd() {
+    if (!/^#\/dossiers/.test(location.hash) || (!dosState.menu && !dosState.menuPage && !dosState.confier)) return false;
     dosState.menu = ''; dosState.menuPage = false; dosState.confier = '';
     drawDossiersCd($('#view'));
-  });
+    return true;
+  }
+  document.addEventListener('click', ev => { if (!ev.target.closest('.tb-mw, .cd-cf-w')) fermerMenusCd(); });
+  // (1.390.385) Échap ferme aussi « Confier à… » et les menus d'une ligne, ici et sur la fiche : seul un clic à côté le faisait.
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal-root').children.length && (fermerMenusCd() || fermerMenusFd())) e.preventDefault(); });
   function menuLigneCd(x) {
     const d = x.d, dir = estAssocie();
     const IC_G = { pieces: CD_IC.dossiers, ouvrir: CD_IC.dossiers, ecrire: CD_IC.msg, relancer: CD_IC.rel, noter: CD_IC.telephone, confier: CD_IC.confier, modifier: CD_IC.modifier, inviter: CD_IC.inviter, archiver: CD_IC.archive };
@@ -4368,11 +4371,16 @@
   // Confier : la personne choisie prend le suivi de chaque dossier (son rôle du cabinet), celle qui le suivait le quitte ;
   // la direction qui valide reste. « Annuler » remet les droits d'avant.
   async function confierA(id, ds) {
-    const c = collabDe(id);
-    if (!c || !ds.length) return;
-    const avant = ds.map(d => [d.id, { ...(d.droits || {}) }]);
+    if (!collabDe(id) || !ds.length) return;
     dosState.confier = '';
     try {
+      // (1.390.385) L'équipe se relit avant : ouverte depuis le matin, la page confiait avec le rôle d'avant un changement, et
+      // le dossier gardait ce rôle-là. « Annuler » relit aussi, et rend à chacun le rôle qu'il a MAINTENANT s'il suivait le sien.
+      await refresh();
+      const c = collabDe(id);
+      if (!c) { render(); return toast('Cette personne ne fait plus partie du cabinet.', 'error'); }
+      ds = ds.map(d => (S.dossiers || []).find(x => x.id === d.id) || d);
+      const avant = ds.map(d => [d.id, { ...(d.droits || {}) }]), roles = new Map((S.collaborateurs || []).map(x => [x.id, x.role]));
       for (const d of ds) {
         const droits = { ...(d.droits || {}) };
         const anc = equipeDe(d).suit;
@@ -4383,7 +4391,11 @@
       dosState.choix.clear();
       render();
       toastUndo(`${ds.length > 1 ? `${ds.length} dossiers confiés` : `${ds[0].name} confié`} à ${prenomDe(c)}.`, async () => {
-        try { for (const [did, dr] of avant) S = await api.saveDroits(did, dr); render(); } catch (x) { toast(plainError(x), 'error'); }
+        try {
+          await refresh();
+          for (const [did, dr] of avant) S = await api.saveDroits(did, Object.fromEntries(Object.entries(dr).map(([u, r]) => [u, r === roles.get(u) ? (collabDe(u) || {}).role || r : r])));
+          render();
+        } catch (x) { toast(plainError(x), 'error'); }
       });
     } catch (x) { toast(plainError(x), 'error'); render(); }
   }
@@ -5024,13 +5036,14 @@
     });
     $$('[data-cd-a]', view).forEach(b => { b.onclick = () => confierA(b.dataset.cdA, [d]); });
   }
-  document.addEventListener('click', ev => {
-    if (!$('#page-fd') || ev.target.closest('.fd-mw, .cd-cf-w, .fd-pop, [data-fd-mois]')) return;
-    if (!ficheFd.menu && !ficheFd.mois && !dosState.confier) return;
+  function fermerMenusFd() {
+    if (!$('#page-fd') || (!ficheFd.menu && !ficheFd.mois && !dosState.confier)) return false;
     ficheFd.menu = false; ficheFd.mois = ''; dosState.confier = '';
     const d = (S.dossiers || []).find(x => x.id === $('#page-fd').dataset.id);
     if (d) drawFicheFd($('#view'), d);
-  });
+    return true;
+  }
+  document.addEventListener('click', ev => { if (!ev.target.closest('.fd-mw, .cd-cf-w, .fd-pop, [data-fd-mois]')) fermerMenusFd(); });
   function menuFicheFd(d, dir, prenom) {
     const it = (g, ic, l, h, cl = '') => `<button type="button" role="menuitem"${cl ? ` class="${cl}"` : ''} data-fd-m="${g}"><span class="rm-i">${ic}</span><span class="rm-t"><span class="rm-l">${l}</span><span class="rm-h">${h}</span></span></button>`;
     return `<div class="row-menu fd-menu" role="menu">${dir ? it('modifier', CD_IC.modifier, 'Modifier la fiche', 'l\'identité, le contact, la mission, les honoraires') : ''}${dir ? it('confier', CD_IC.confier, 'Confier à…', 'qui suit, qui valide') : ''}
@@ -9650,7 +9663,7 @@
           const decl = brM.some(e => /^DECL-/.test(String(e.piece || '')));
           if (await confirmDialog(`${cap(K.monthLabel(s.decl.periode))} a encore ${pl(brM.length, 'écriture', 'écritures')} au brouillard`,
             `<p>${brM.slice(0, 5).map(e => `<b>${esc(e.piece || '—')}</b> ${esc(String(e.libelle || '').slice(0, 70))}`).join('<br>')}</p>
-             <p>Un mois déposé ne bouge plus : ${brM.length === 1 && decl ? 'l\'écriture du mois ne pourrait plus être validée' : `${brM.length > 1 ? 'elles ne pourraient plus être validées' : 'elle ne pourrait plus être validée'}${decl ? ', l\'écriture du mois comprise' : ''}`}. Valide d'abord le brouillard, puis marque le mois déposé.</p>`,
+             <p>Après le dépôt, ${brM.length === 1 && decl ? 'l\'écriture du mois n\'entrerait plus' : `${brM.length > 1 ? 'elles n\'entreraient plus' : 'elle n\'entrerait plus'}${decl ? ', l\'écriture du mois comprise,' : ''}`} dans ce qui est déclaré. Valide d'abord le brouillard, puis marque le mois déposé.</p>`,
             'Voir le brouillard')) { pageFocus = 'sa-brouillard'; allerSousOnglet(root, dossier, 'saisie'); }
           return;
         }

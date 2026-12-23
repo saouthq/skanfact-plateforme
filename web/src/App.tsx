@@ -433,7 +433,7 @@ export function App() {
       invitation={invite} comptable={duClient} dossier={duDossier} profil={profilChoisi} changerProfil={choisirProfil} key={invite?.email ?? emailDuClient ?? duDossier?.email ?? ''} />; break;
     case 'code': {
       const defi = accueil.defi;
-      ecran = <Code defi={defi} connecte={vers({ ecran: 'dedans' })} retour={vers({ ecran: 'connexion' })}
+      ecran = <Code defi={defi} connecte={vers({ ecran: 'dedans' })} retour={vers({ ecran: 'connexion' })} venue={{ invitation: invite, comptable: duClient, dossier: duDossier, profil: profilChoisi }}
         corrige={(adresse) => { if (defi.methode === 'courriel') setAccueil({ ecran: 'code', defi: { ...defi, adresse } }); }} />;
       break;
     }

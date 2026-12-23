@@ -5816,6 +5816,11 @@
       // les validées de l'exercice, qu'un paquet lu seul n'a pas.
       if (cle === 'EXP') {
         const barre = $('.filters[data-export]', el);
+        // (1.390.385, cadrage 03 § 3.1) La comptabilité s'exporte (le FEC, la balance, le grand livre) par qui la valide. Le
+        // livre-journal, lui, se sort et se réimporte corrigé : c'est la saisie.
+        const ferme = { off: true, hint: `${cap(reviseurCl(dossier))} l'exporte : ton rôle saisit`,
+          run: () => infoDialog('Ton rôle n\'exporte pas la comptabilité', `Le FEC, la balance et le grand livre s'exportent par qui valide ce dossier : ${reviseurCl(dossier)}. Tu les lis ici, et tu peux exporter le livre-journal pour le corriger.`) };
+        const selonRole = x => (x && !peutValiderCl(dossier) && (x.cle === 'export-fec' || (['balance', 'grand-livre'].includes(s.onglet) && /^export-(csv|xlsx|pdf)$/.test(x.cle || ''))) ? { ...x, ...ferme } : x);
         return [
           { icon: 'extraire', label: barre ? barre.dataset.export : 'Exporter en CSV', cle: 'export-csv', hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un fichier CSV que tout tableur ouvre`, run: () => exporterLivre(lignes) },
           { icon: 'extraire', label: 'Exporter en Excel (.xlsx)', cle: 'export-xlsx', hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un classeur Excel : des nombres qui se calculent, la période en tête`, run: () => exporterLivre(lignes, 'xlsx') },
@@ -5824,7 +5829,7 @@
           // Un libellé décrit l'écran d'ARRIVÉE (7.29.0) : il quitte ce dossier pour la page Écritures, l'export de tout le portefeuille.
           { sep: true },
           { icon: 'extraire', label: 'Exporter les écritures de tous les clients…', cle: 'export-tous', hint: 'Quitte ce dossier : la page Écritures regroupe les écritures de tous les clients d\'un mois', run: () => vers('#/ecritures') }
-        ];
+        ].map(selonRole);
       }
       // Sur le LIVRE, la clé désigne l'écriture : c'est elle qui se valide et se contre-passe.
       // Une validée n'offre JAMAIS « Modifier » ni « Supprimer » — elle se contre-passe, et c'est
@@ -7432,16 +7437,19 @@
     (layer, close) => {
       const ok = $('#ok', layer);
       const premier = () => (choix === 'autre' ? $('#dm-autre', layer).value : choix);
-      // Les mois que le comptable d'avant a pu déclarer : du début de mission au dernier mois fini. Proposé : celui d'avant,
-      // dont la date de dépôt est passée ; le dernier mois fini se déclare ce mois-ci, par toi.
+      // Les mois que le comptable d'avant a pu déclarer : du début de mission à celui d'avant le dernier mois fini (dont la
+      // date de dépôt est passée ; le dernier mois fini se déclare ce mois-ci, par toi). (1.390.385) Rien n'est choisi
+      // d'office : proposé, un clic trop vite effaçait deux mois de déclarations à faire ; « rien » en aurait mis dix en retard.
       const avantSel = $('#dm-avant', layer);
       const majAvant = m => {
         const fin = K.addMonth(mc, -1), possibles = []; for (let x = m; m && x < fin; x = K.addMonth(x, 1)) possibles.push(x);
         $('#dm-avant-l', layer).hidden = !possibles.length;
-        const garde = possibles.includes(avantSel.value) ? avantSel.value : possibles.length ? possibles[possibles.length - 1] : '';
-        avantSel.innerHTML = `<option value="">Rien : je dépose ces mois moi-même</option>${possibles.slice().reverse().map(x => `<option value="${x}"${x === garde ? ' selected' : ''}>${esc(K.monthLabel(x))}</option>`).join('')}`;
+        const garde = possibles.includes(avantSel.value) ? avantSel.value : '';
+        avantSel.innerHTML = `<option value="?" disabled${garde ? '' : ' selected'}>À choisir…</option><option value="">Rien : je dépose ces mois moi-même</option>${possibles.slice().reverse().map(x => `<option value="${x}"${x === garde ? ' selected' : ''}>${esc(K.monthLabel(x))}</option>`).join('')}`;
       };
-      const maj = () => { const m = premier(); majAvant(m); ok.disabled = !m; ok.textContent = m ? `Commencer en ${K.monthLabel(m)}` : 'Choisis le début de mission'; };
+      const dire = () => { const m = premier(), reste = !$('#dm-avant-l', layer).hidden && avantSel.value === '?'; ok.disabled = !m || reste; ok.textContent = !m ? 'Choisis le début de mission' : reste ? 'Dis ce qui est déjà déclaré' : `Commencer en ${K.monthLabel(m)}`; };
+      const maj = () => { majAvant(premier()); dire(); };
+      avantSel.onchange = dire;
       $$('[data-dm]', layer).forEach(b => { b.onclick = () => {
         choix = b.dataset.dm;
         $$('[data-dm]', layer).forEach(c => { c.setAttribute('aria-pressed', String(c === b)); c.setAttribute('aria-checked', String(c === b)); });
@@ -7855,7 +7863,7 @@
     const role = c ? c.role : 'saisie';
     // (1.390.383) Le rôle est recopié sur chaque dossier confié : il y suit (0280), et la fenêtre le dit avant.
     const confies = c ? ((S && S.dossiers) || []).filter(d => d.droits && d.droits[c.id]).length : 0;
-    modal(`<h2>${c ? 'Le rôle de ' + esc(c.nom) : 'Inviter un collaborateur'}</h2>
+    modal(`<h2>${c ? 'Le rôle ' + esc(deFr(c.nom)) : 'Inviter un collaborateur'}</h2>
       ${c ? '' : `<label class="field obligatoire">${lbl('Son adresse e-mail', 'eq.email')}
         <input type="email" id="eq-email" autocomplete="off"></label>`}
       <label class="field">${lbl('Rôle', 'eq.role')}<select id="eq-role">
