@@ -120,7 +120,9 @@ sans pièce (un lien mort), la langue du navigateur : français ou arabe, la pag
 la fiche du client ne sert à choisir. Les mots des deux langues vivent dans `web/public/espace/mots.js`, avec les mêmes clés ;
 les montants s'écrivent comme la pièce les écrit (`money`). Le lien d'un seul devis ne montre plus la carte des factures,
 ni « Aucune pièce émise » ; un fichier El Fatoora qui n'existe pas encore ne se propose plus. Au téléphone, le bouton
-« Voir » tient sur une ligne. Tenu par `tests/web/espace-langue-1390-388.test.ts`.
+« Voir » tient sur une ligne. Tenu par `tests/web/espace-langue-1390-388.test.ts`. (1.390.391) Un refus de paiement en ligne
+porte un code, et la page dit sa raison dans les deux langues : rien à payer (l'espace se relit, la facture s'affiche payée),
+pas de paiement en ligne, une autre devise. En anglais, tous disaient « réessayez, ou payez autrement ».
 
 ## Ce qui part vers le client, compté et décidé
 

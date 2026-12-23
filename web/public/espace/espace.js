@@ -21,8 +21,10 @@
   { const attente = racine.querySelector('.attente'); if (attente) attente.textContent = L.ouverture; }
   // Le motif d'un refus s'écrit au serveur, en français : en anglais, la page dit sa propre phrase. Un serveur en peine ou
   // trop sollicité répond par une phrase commune à toute l'application, écrite pour ses utilisateurs : la page dit la sienne.
+  // (1.390.391) Un refus de paiement porte son code : « rien à payer » devenait, en anglais, « réessayez, ou payez autrement ».
   const motifDuRefus = (/** @type {Response} */ r, /** @type {any} */ lu, /** @type {string} */ sinon) =>
-    (r.status === 429 ? L.trop : r.status >= 500 || langue === 'en' || typeof lu.motif !== 'string' ? sinon : lu.motif);
+    (r.status === 429 ? L.trop : typeof lu.code === 'string' && L[`refus_${lu.code}`] ? L[`refus_${lu.code}`]
+      : r.status >= 500 || langue === 'en' || typeof lu.motif !== 'string' ? sinon : lu.motif);
 
   // Les nombres non entiers arrivent en texte exact ({ "~n": "450.5" }), comme le dossier les garde.
   /** @param {unknown} v @returns {any} */
@@ -219,7 +221,12 @@
       return;
     }
     const lu = await r.json().catch(() => ({}));
-    if (!r.ok || typeof lu.adresse !== 'string') { dire(motifDuRefus(r, lu, L.payerRefus)); return; }
+    if (!r.ok || typeof lu.adresse !== 'string') {
+      dire(motifDuRefus(r, lu, L.payerRefus));
+      // Déjà réglée (l'avis du prestataire s'est perdu, ce clic l'a retrouvé) : l'espace se relit, elle s'affiche payée.
+      if (lu.code === 'rien_a_payer') void ouvrir();
+      return;
+    }
     // La page de retour parle la langue de celle-ci.
     try { sessionStorage.setItem('skanfact.espace.langue', langue); } catch { /* elle prendra celle du navigateur */ }
     // Le retour ramène à CET espace, jamais à un abonnement payé avant dans l'onglet (14b).

@@ -38679,6 +38679,14 @@ prouver $'V32J — le contrat tiré d\'une facture garde sa promotion' modules/s
   $'      if (!p || p.source !== \'promo\') return;\n' \
   $'      if (p || !p) return;\n' \
   $'un contrat : le prix de l\'article suit la quantité et le client, un prix tapé ne bouge pas, et la promotion du moment n\'y entre pas'
+prouver $'V32K — en anglais, tout refus de paiement dit « try again in a moment »' web/public/espace/espace.js \
+  $'typeof lu.code === \'string\' && L[`refus_' \
+  $'false && L[`refus_' \
+  $'(1.390.391) en anglais aussi, un refus dit le vrai : déjà payée, son avis perdu, la facture s\'affiche payée ; le paiement arrêté se dit'
+prouver $'V32L — la facture déjà payée garde son bouton « Pay online »' web/public/espace/espace.js \
+  $'      if (lu.code === \'rien_a_payer\') void ouvrir();\n' \
+  $'' \
+  $'(1.390.391) en anglais aussi, un refus dit le vrai : déjà payée, son avis perdu, la facture s\'affiche payée ; le paiement arrêté se dit'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

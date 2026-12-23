@@ -41,7 +41,8 @@ const public_ = <T>(ctx: Contexte, sql: string, valeurs: unknown[]) =>
 type APayer = { entreprise: string; piece: { id: string; devise: string; net: string; avoirs: string[]; reglements: string[] }; prestataire: { portefeuille: string } | null };
 type Demande = { id: string; adresse?: string; entreprise?: string; portefeuille?: string; cle_scellee?: string };
 
-export type Demandee = { adresse: string } | { refus: Texte; statut: number };
+// `code` (1.390.391) : la page du client dit chaque refus dans sa langue ; le motif, lui, s'écrit en français.
+export type Demandee = { adresse: string } | { refus: Texte; code: 'rien_a_payer' | 'pas_en_ligne' | 'devise' | 'indisponible'; statut: number };
 
 // D'où vient la demande : ce qu'il faut pour calculer le reste, puis la demande notée (ou celle encore ouverte). Deux
 // sources : le client d'une entreprise par son lien (l'espace client), et l'abonné de SkanFact dans son application
@@ -90,14 +91,14 @@ async function ouvrirPaiement(ctx: Contexte, numero: string, source: Source): Pr
   const maintenant = maintenantDe(ctx);
   const a = await source.aPayer();
   if (!a) return null;
-  if (!a.prestataire) return { refus: motif('paiement.pas_en_ligne'), statut: 409 };
+  if (!a.prestataire) return { refus: motif('paiement.pas_en_ligne'), code: 'pas_en_ligne', statut: 409 };
   if (source.module && !(await moduleOuvertPour((sql, v) => enTantQue(ctx.pool, null, (tx) => tx.query(sql, v)), source.module, a.entreprise))) {
-    return { refus: motif('paiement.pas_en_ligne'), statut: 409 };
+    return { refus: motif('paiement.pas_en_ligne'), code: 'pas_en_ligne', statut: 409 };
   }
   // Le dinar seulement : les autres devises de Konnect, À VÉRIFIER (docs/paiement-en-ligne.md).
-  if (a.piece.devise !== 'TND') return { refus: motif('paiement.devise'), statut: 409 };
+  if (a.piece.devise !== 'TND') return { refus: motif('paiement.devise'), code: 'devise', statut: 409 };
   const reste = soldeFacture(BigInt(a.piece.net), a.piece.avoirs.map(BigInt), a.piece.reglements.map(BigInt)).reste;
-  if (reste <= 0n) return { refus: motif('paiement.rien_a_payer'), statut: 409 };
+  if (reste <= 0n) return { refus: motif('paiement.rien_a_payer'), code: 'rien_a_payer', statut: 409 };
 
   const secret = randomBytes(18).toString('base64url');
   const d = await source.noter(reste, empreinte(secret), maintenant);
@@ -106,7 +107,7 @@ async function ouvrirPaiement(ctx: Contexte, numero: string, source: Source): Pr
   // demandant, et elle s'enregistre au passage ; rien ne se paie deux fois.
   if (d.adresse) {
     const e = await verifierPaiement(ctx, { id: d.id });
-    if (e?.etat === 'encaisse') return { refus: motif('paiement.rien_a_payer'), statut: 409 };
+    if (e?.etat === 'encaisse') return { refus: motif('paiement.rien_a_payer'), code: 'rien_a_payer', statut: 409 };
     // Refusée entre-temps (un « payé » qui ne correspondait pas) : une nouvelle demande.
     if (e?.etat === 'echoue') return ouvrirPaiement(ctx, numero, source);
     return { adresse: d.adresse };
@@ -118,7 +119,7 @@ async function ouvrirPaiement(ctx: Contexte, numero: string, source: Source): Pr
   const cle = cleDe(ctx, String(d.entreprise), String(d.cle_scellee));
   if (cle === null) {
     await public_(ctx, 'select ventes.paiement_refuse($1, $2, $3) v', [d.id, enJson(t('paiement.cle_illisible')), maintenant]);
-    return { refus: motif('paiement.prestataire_indisponible'), statut: 502 };
+    return { refus: motif('paiement.prestataire_indisponible'), code: 'indisponible', statut: 502 };
   }
   const ouvert = await initier(r.konnect, cle, {
     portefeuille: String(d.portefeuille), montant: reste, devise: 'TND', commande: d.id, description: rendre(t('paiement.description', { numero }), 'fr'),
@@ -126,7 +127,7 @@ async function ouvrirPaiement(ctx: Contexte, numero: string, source: Source): Pr
   });
   if (!ouvert.ok) {
     await public_(ctx, 'select ventes.paiement_refuse($1, $2, $3) v', [d.id, enJson(ouvert.motif), maintenant]);
-    return { refus: motif('paiement.prestataire_indisponible'), statut: 502 };
+    return { refus: motif('paiement.prestataire_indisponible'), code: 'indisponible', statut: 502 };
   }
   await public_(ctx, 'select ventes.paiement_initie($1, $2, $3) v', [d.id, ouvert.ref, ouvert.adresse]);
   return { adresse: ouvert.adresse };
