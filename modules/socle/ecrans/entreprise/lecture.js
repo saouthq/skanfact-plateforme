@@ -1,14 +1,15 @@
 // L'écran de la lecture d'une pièce d'achat par l'IA (1.390.387 ; docs/achats.md ; docs/leger.md, L21) : « Vérifier en série »,
-// « Vérifier case par case », et la liste des cases à revoir que tous les écrans partagent. Il vivait dans app.js et partait avec
+// « Ce que SkanFact a compris », la facture électronique reçue, « Vérifier case par case », et la liste des cases à revoir que
+// tous les écrans partagent. Il vivait dans app.js et partait avec
 // la première ouverture de tout le monde ; il se charge avec la première lecture, et le service des écrans le garde pour le
 // hors-ligne. L'application lui passe ses outils (`o`) ; `data` se relit à chaque appel, et quand une fusion la remplace.
 window.SkanLecture = function (o) {
   'use strict';
   const {
     $, $$, argentLu, bindCombo, bindDateFields, bridge, C, closedBlock, combo, company, confirmDialog, dateFieldHtml,
-    deepCopy, delaiAchat, enLecture, field, formValues, fournisseurDuLu, fournisseursEnService, frChiffre, h,
+    deepCopy, delaiAchat, enLecture, envoyerAuCabinet, field, fileSize, formValues, fournisseurDuLu, fournisseursEnService, frChiffre, h,
     ICONE_CHEVRON, lbl, lfIc, licenceBlock, lireChiffre, modal, navigate, newPurchase, nomSimple, ouvrirDeLaPile,
-    pct, pileTriee, pl, plainError, poserTaux, refus, refusLecture, render, save, supplierById, supplierForm,
+    pct, pileTriee, pl, plainError, poserTaux, purchaseById, refus, refusLecture, render, save, supplierById, supplierForm,
     supplierName, symboleDevise, toast, toastUndo
   } = o;
   let data = o.donnees();
@@ -611,10 +612,335 @@ window.SkanLecture = function (o) {
       }, () => { if (urlVue) URL.revokeObjectURL(urlVue); }, { classe: 'modal-vc' });
   }
 
+  // ---------- les deux pages d'une pièce lue : « Ce que SkanFact a compris » et « Ce que dit le fichier El Fatoora » ----------
+  // (1.390.390, L21) Elles vivaient dans la page de l'achat, qui leur prête maintenant ses gestes (`page`).
+  function pageLue(page) {
+    const {
+      apercuFichier, appliquerLecture, avecCabinet, brancherEnGrand, creerOuChoisir, fermerLecture, gesteEnGrand, lirePhoto,
+      motsLu, pageLecture, peindrePdfs, sortirDuChoix, supplierItems, tenirLecture, untouch
+    } = page;
+    // (1.155.13, maquette « Lecture intelligente · à vérifier ») Ce que SkanFact a compris, case par case : d'où vient chaque
+    // valeur (lue, reconnue, de sa fiche, proposée) et ce qui reste à trancher. Ce qui manque se tape ici ; « Remplir la pièce »
+    // remplit le formulaire, rien n'est enregistré avant « Enregistrer l'achat ».
+    function lectureComprise(read, file, detail) {
+      const ou = read.ou || {};
+      const mf = x => String(x || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+      const parIA = read.moteur === 'ia';
+      const M = motsLu(file);
+      const enImage = !M.pdf;
+      // (1.390.387) Ce que la personne tranche se pose sur les FAITS lus, et tout se recalcule (`C.examenLecture`) : une valeur
+      // choisie sur un ticket en TTC est un prix TTC, un total choisi change le total comparé.
+      const choix = {};
+      let supplierId = null, numero = null, categorie = '';
+      // La fiche créée d'un clic depuis cette lecture : la ligne le dit (« nouveau »), au lieu de « reconnu ».
+      let creeIci = '';
+      const CHAMPS_LIGNE = ['quantite', 'prixUnitaire', 'tauxTva', 'totalLigne'];
+      const enDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? C.fmtDate(v) : v;
+      const NOM_DOUTE = { fournisseur: 'Fournisseur', matricule: 'Matricule', echeance: 'Échéance', totalHT: 'Total hors taxes', totalTVA: 'TVA', totalTTC: 'Total TTC' };
+      // (1.163.0, maquette « en euros ») La pièce adressée à un autre matricule que celui de l'entreprise : le serveur l'a vu en
+      // lisant (achats.lecture.autre_acheteur), la page le dit à sa ligne, et il compte parmi les cases à revoir.
+      const autreAcheteur = autreAcheteurDe(read);
+      const dessiner = () => {
+        const X = C.examenLecture(read, choix, data), { doutes: D, calcul } = X, lignes = X.prep.lines;
+        const tete = Object.assign({}, X.prep.head);
+        if (supplierId != null) tete.supplierId = supplierId;
+        if (numero != null) tete.number = numero;
+        // (1.160.0, maquette « zone 1 », « zone 2 ») Les doutes que l'IA sait situer sur la photo portent un numéro, posé sur
+        // l'image ; la ligne dit « lu sur la photo · zone 1 ». Un PDF ne se montre pas en image : pas de zone.
+        const zones = enImage ? D.filter(d => Array.isArray(d.zone) && d.zone.length === 4) : [];
+        const zoneDe = d => { const i = zones.indexOf(d); return i >= 0 ? ` · zone ${i + 1}` : ''; };
+        const doute = (champ, i) => D.find(d => d.source === 'ia' && (Array.isArray(champ) ? champ.includes(d.champ) : d.champ === champ) && (i === undefined ? d.ligne == null : d.ligne === i) && d.ouvert);
+        const choixHtml = (d, dire) => `<span class="ac-lec-choix">${d.valeurs.map(v => `<button type="button" data-doute="${h(d.cle)}" data-v="${h(v.valeur)}" aria-pressed="${d.choisi === v.valeur}">${h(dire ? dire(v.valeur) : /date|echeance/.test(d.champ) ? enDate(v.valeur) : v.valeur)}</button>`).join('')}</span>`;
+        const sup = supplierById(tete.supplierId);
+        const parMF = sup && tete.matricule && mf(sup.matricule) === mf(tete.matricule);
+        const delai = sup ? delaiAchat(sup.id) : 0;
+        const avoir = tete.kind === 'avoir';
+        const ech = avoir ? '' : tete.dueDate || (sup && tete.date ? C.addDays(tete.date, delai) : '');
+        const derniers = sup ? (data.purchases || []).filter(x => x.supplierId === sup.id && x.category).slice(-4) : [];
+        const propose = derniers.length ? derniers[derniers.length - 1].category : '';
+        const cat = categorie || propose;
+        const pareil = derniers.filter(x => x.category === propose).length;
+        const jumeau = tete.number && sup ? C.achatDoublon(data, { id: '', supplierId: sup.id, number: tete.number, kind: tete.kind || 'facture' }) : null;
+        const taux = sup ? C.tauxRetenueFournisseur(sup, tete.date) : 0;
+        // (1.163.0) La devise lue sur la pièce : ses montants s'écrivent dans sa devise (une facture en euros parlait au
+        // millime, en dinars), et le taux de change reste à poser sur la pièce (vu par Skander le 27/10/2026).
+        const curP = tete.currency ? C.normCurrency(tete.currency) : C.normCurrency(company().currency);
+        const enDevise = curP !== C.normCurrency(company().currency);
+        const tt = C.purchaseTotals({ ...tete, currency: curP, withholdingRate: taux, lines: lignes }, company());
+        const nb = x => C.money(x, null, C.decimalsFor(curP));
+        const matNous = String(company().matricule || '').trim();
+        // La facture qu'un avoir corrige, s'il la nomme et qu'elle est dans les achats : il s'y rattache.
+        const lie = avoir && tete.refFacture ? (data.purchases || []).find(x => !C.PURCHASE_LIES.includes(x.kind) && x.number === tete.refFacture && (!sup || x.supplierId === sup.id)) : null;
+        // UNE liste de cases à revoir (`resteDeLecture`) : le titre, le bouton, puis le bandeau et le message de la pièce.
+        const lu = { cases: casesDeLecture(X, autreAcheteur), lu: calcul.lu, tranches: D.filter(d => d.choisi != null && !d.ouvert).length };
+        const piece = { ...tete, id: '', currency: curP, exchangeRate: enDevise ? '' : 1, lines: lignes };
+        const R = resteDeLecture(lu, piece), doutes = R.reste.length;
+        const ligne = (ok, nom, val, src, saisie) => `<div class="ac-lec-l ${ok ? 'sur' : 'douteux'}"><span class="st">${ok ? lfIc('coche', 12, 3) : '!'}</span><span class="n">${nom}</span><span class="v">${val ? `<span class="vt">${val}</span>` : ''}${saisie || ''}</span><span class="src">${src}</span></div>`;
+        const kNum = doute('numero'), kDate = doute('date'), futur = tete.date > C.today();
+        const nature = D.find(d => d.source === 'nature'), sansTaux = D.filter(d => d.source === 'taux'), toute = sansTaux.find(d => d.cle === 'taux');
+        // Un doute de ligne encore ouvert : la valeur qui fait tomber les lignes juste, s'il y en a une ; une valeur choisie qui ne
+        // tombe pas juste nomme celle qui tombe juste.
+        const bonne = d => (d.valeurs.find(v => v.juste === true) || {}).valeur;
+        const kLigne = D.find(d => d.source === 'ia' && d.choisi == null && CHAMPS_LIGNE.includes(d.champ) && bonne(d) != null);
+        const tranchee = D.find(d => d.source === 'ia' && d.choisi != null && CHAMPS_LIGNE.includes(d.champ) && d.ouvert && bonne(d) != null);
+        const hors = horsListeLu(X), ecarts = R.reste.filter(x => x.type === 'ecart');
+        const unite = C.decimalsFor(curP) === 3 ? 'millime' : 'centime';
+        const detailTotal = [`HT ${nb(tt.totalHT)}`, `TVA ${nb(tt.totalVAT)}`, tt.fees ? `timbre${Number(calcul.lu.fodec) && calcul.fodec === 'frais' ? ' et FODEC' : ''} ${nb(tt.fees)}` : '', calcul.remise ? `remise de ${nb(Number(calcul.lu.remise))} répartie sur les lignes` : ''].filter(Boolean).join(' · ');
+        const z = pageLecture(doutes ? `${pl(doutes, 'case')} à vérifier` : 'Vérifiée', doutes ? 'partielle' : 'payée', file, { geste: gesteEnGrand(file), titre: M.titre });
+        if (!z) return;
+        brancherEnGrand(file);
+        // Une ligne de la pièce : ce qui s'enregistre (hors taxes), et d'où ça vient (lu tel quel, converti d'un prix TTC, un taux
+        // proposé que la pièce n'écrit pas).
+        const ligneDePiece = (l, i) => {
+          const c = calcul.lignes[i] || {}, d = doute(CHAMPS_LIGNE, i), rec = D.find(x => x.source === 'ligne' && x.ligne === i && x.ouvert), dt = sansTaux.find(x => x.ligne === i), sansT = sansTaux.some(x => x.ouvert && x.lignes.includes(i));
+          const it = (data.catalog || []).find(k => k.tracked && String(k.label || '').trim().toLowerCase() === String(l.label || '').trim().toLowerCase());
+          const calc = `${pct(l.qty)} × ${nb(l.unitPrice)} = <b>${nb((tt.lines[i] || {}).ht || 0)}</b>`, nomL = h(l.label || 'Sans désignation'), ttc = ecritTtc(c, l.qty, nb);
+          if (d) return ligne(false, nomL, d.choisi == null ? `${h(d.raison || 'pas sûr')} :` : `${calc} :`, d.choisi == null ? `lue ${M.sur}${zoneDe(d)}` : 'avec cette valeur, le total ne tombe pas sur celui de la pièce', choixHtml(d));
+          if (rec) return ligne(false, nomL, `${calc} · TVA ${pct(l.vatRate)} %`, `le prix lu (${h(pct(rec.recalculee.prix))}) ne donne pas le total de la ligne (${h(pct(rec.recalculee.total))}) : il est recalculé de ce total`, `<span class="ac-lec-choix"><button type="button" data-doute="${h(rec.cle)}" data-v="${h(rec.valeurs[0].valeur)}">C'est juste</button></span>`);
+          const h2 = hors.find(x => x.ligne === i);
+          const src = [ttc ? `${ttc}, hors taxes ici` : 'lue', it ? 'en stock, comme ton article' : 'en charge'].join(' · ');
+          if (dt && dt.ouvert) return ligne(false, nomL, `${calc} · TVA à trancher :`, `son taux ${(dt.auPied || []).length ? 'est écrit au pied de la pièce, pas sur sa ligne' : 'n\'est pas écrit sur la pièce'} : ${h(pct(l.vatRate))} % proposé${ttc ? ` · ${ttc}` : ''}`, choixHtml(dt, v => `${pct(v)} %`));
+          return ligne(!h2 && !sansT, nomL, `${calc} · ${sansT ? 'TVA à trancher' : `TVA ${pct(l.vatRate)} %`}`, h2 ? `taux ${h(pct(h2.taux))} % lu : pas un taux proposé, mis à 19 %` : sansT ? src.replace(/^lue · /, '') : src);
+        };
+        const total = (() => {
+          if (tranchee) return ecarts.map(() => ligne(false, 'Total', `avec ${h(tranchee.choisi)}, l'achat fait <b>${nb(tt.totalTTC)}</b>, la pièce dit <b>${nb(Number(calcul.lu.total))}</b>`, `ce n'est donc pas ${h(tranchee.choisi)} : choisis ${h(bonne(tranchee))}`)).slice(0, 1).join('');
+          if (kLigne) {
+            // (1.160.0, maquette) Le total que la personne compare avec la facture : le TTC, avec la bonne valeur.
+            const l = lignes[kLigne.ligne], Y = C.examenLecture(read, { ...choix, [kLigne.cle]: bonne(kLigne) }, data);
+            const ttc = C.purchaseTotals({ ...Y.prep.head, currency: curP, withholdingRate: 0, lines: Y.prep.lines }, company()).totalTTC;
+            return ligne(true, 'Total', `avec ${h(bonne(kLigne))}${l && kLigne.champ === 'quantite' ? ` × « ${h(l.label || '')} »` : ''}, le total tombe juste : <b>${nb(ttc)}</b>`, tt.fees ? `TVA ligne par ligne, timbre ${nb(tt.fees)} à part` : 'les lignes recomptées contre le total de la pièce');
+          }
+          if (ecarts.length) return ecarts.map(x => ligne(false, 'Total', `${h(majLu(x.phrase))}`, `${detailTotal} · compare les lignes avec ${M.le}, et corrige sur la pièce`)).join('');
+          if (calcul.juste == null) return ligne(false, 'Total', `l'achat fait <b>${nb(tt.totalTTC)}</b> TTC`, 'aucun total à payer ne se lit sur la pièce : compare-le');
+          const ecartA = Math.abs(calcul.arrondi || 0);
+          return ligne(true, 'Total', `recalculé <b>${nb(tt.totalTTC)}</b> = ${calcul.lu.net != null ? 'net à payer' : 'total'} de la pièce, ${ecartA ? `à ${nb(ecartA)} près (l'arrondi des lignes)` : `au ${unite}`}`, detailTotal);
+        })();
+        z.innerHTML = `<div class="buy-editor editor charte ac-lec"><div class="ed-gauche"><div class="panel ac-lec-compris">
+          <div class="ac-lec-t"><h2>${lfIc('eclat', 17)}Ce que SkanFact a compris</h2><span class="small muted">${doutes ? `${pl(doutes, 'case')} à trancher` : 'tout est vérifié'}</span></div>
+          <div class="ac-lec-g"><b class="gt">Le fournisseur</b>
+            ${sup && sup.id === creeIci ? ligne(true, 'Fournisseur', `<b>${h(sup.name)}</b> <span class="badge payée">nouveau</span>`, `fiche créée depuis la pièce : son nom${sup.matricule ? ` et son matricule ${h(sup.matricule)}` : ''}`)
+              : sup ? ligne(true, 'Fournisseur', `<b>${h(sup.name)}</b>`, parMF ? `reconnu par son matricule ${h(tete.matricule)}${ou.matricule ? ', lu sur la pièce' : ''}` : 'reconnu par son nom')
+              : ligne(false, 'Fournisseur', tete.supplierName ? `« ${h(tete.supplierName)} » n'est pas dans tes fournisseurs :` : 'aucun nom lu :', tete.supplierName ? (tete.matricule ? `nom et matricule ${h(tete.matricule)} lus sur la pièce` : 'nom lu sur la pièce, sans matricule') : 'à choisir, ou à créer', creerOuChoisir('lecSup', tete.supplierName))}
+            ${sup && !avoir ? ligne(true, 'Délai de paiement', `${pl(delai, 'jour')}${ech ? ` · échéance ${C.fmtDate(ech)}` : ''}`, tete.dueDate ? 'lue sur la pièce' : 'de sa fiche') : ''}
+          </div>
+          <div class="ac-lec-g"><b class="gt">La pièce</b>
+            ${nature ? ligne(!nature.ouvert, 'Nature', nature.ouvert && (nature.choisi != null || !nature.lueAvoir) ? `${h(phraseNature(nature))} :` : nature.ouvert ? 'elle se lit comme un avoir :' : avoir ? 'avoir fournisseur' : 'facture', avoir ? `${nature.ouvert ? 'un avoir diminue ce que tu dois au fournisseur : confirme-le' : 'choisi par toi'}${tete.refFacture ? ` · il corrige ${h(tete.refFacture)}${lie ? ', dans tes achats : il s\'y rattache' : ', qui n\'est pas dans tes achats'}` : ''}` : 'choisi par toi', choixHtml(nature, v => (v === 'avoir' ? 'C\'est un avoir' : 'C\'est une facture'))) : ''}
+            ${kNum ? ligne(false, 'Numéro', `${h(kNum.raison || 'pas sûr')} :`, `lu ${M.sur}${zoneDe(kNum)}${ou.number ? ` : « ${h(ou.number)} »` : ''}`, choixHtml(kNum))
+              : tete.number ? ligne(true, 'Numéro', `<b>${h(tete.number)}</b>`, ou.number ? `lu : « ${h(ou.number)} »` : 'lu sur la pièce') : ligne(false, 'Numéro', 'aucun numéro lu :', 'il est obligatoire pour déduire la TVA', '<span class="ac-lec-saisie"><input type="text" id="lec-num" placeholder="Le numéro écrit sur la facture"></span>')}
+            ${kDate ? ligne(false, 'Date', `${h(kDate.raison || 'pas sûre')} :`, `lue ${M.sur}${zoneDe(kDate)}`, choixHtml(kDate)) : ligne(!futur, 'Date', C.fmtDate(tete.date), futur ? 'dans le futur : vérifie-la sur la photo' : ou.date ? `lue : « ${h(ou.date)} »` : 'lue sur la pièce')}
+            ${autreAcheteur ? ligne(false, 'Adressée à', `au matricule ${h(autreAcheteur)}, pas à celui de ton entreprise${matNous ? ` (${h(matNous)})` : ''}`, 'vérifie qu\'elle est bien à toi : sinon, ne la saisis pas ici') : ''}
+            ${enDevise ? ligne(false, 'Devise', `la facture est en ${h(({ EUR: 'euros', USD: 'dollars', GBP: 'livres sterling' })[curP] || curP)} (${h(symboleDevise(curP))})`, 'le taux de change se saisit sur la pièce, avant de l\'enregistrer') : ''}
+            ${cat && !categorie ? ligne(true, 'Catégorie', h(cat), `proposée : ${pareil > 1 ? `ses ${pareil} dernières factures` : 'sa dernière facture'}`)
+              : ligne(true, 'Catégorie', '', cat ? 'choisie par toi' : sup ? 'aucune facture de lui pour la proposer : choisis-la ici, ou plus tard sur la pièce' : 'choisis-la ici, ou plus tard sur la pièce',
+                `<span class="ac-lec-saisie">${combo({ name: 'lecCat', value: categorie, items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', search: 'Rechercher une catégorie…' })}</span>`)}
+          </div>
+          <div class="ac-lec-g"><b class="gt">Les lignes</b>
+            ${lignes.map(ligneDePiece).join('')}
+          </div>
+          <div class="ac-lec-g"><b class="gt">Le contrôle</b>
+            ${D.map(d => d.source === 'ia' && d.ouvert && NOM_DOUTE[d.champ] ? ligne(false, NOM_DOUTE[d.champ], `${h(d.raison || 'pas sûr')} :`, `compare avec ${M.le}${zoneDe(d)}`, choixHtml(d)) : '').join('')}
+            ${toute ? ligne(!toute.ouvert, 'Taux de TVA', toute.ouvert ? (toute.nulle ? 'la pièce n\'écrit aucune TVA :' : toute.choisi != null ? `à ${h(pct(toute.choisi))} %, le total ne tombe pas sur celui de la pièce :` : (toute.auPied || []).length ? 'la pièce l\'écrit au pied, pas sur ses lignes :' : 'la pièce ne l\'écrit pas :') : `${h(pct(toute.choisi))} %`,
+                toute.choisi != null ? 'choisi par toi' : `${h(pct((lignes[toute.lignes[0]] || {}).vatRate))} % proposé${bonne(toute) != null ? ', le taux qui tombe sur le total' : ''} : à trancher${lignes.length > 1 ? `, pour ${toute.lignes.length === lignes.length ? 'toutes les lignes' : pl(toute.lignes.length, 'ligne')}` : ''}`, choixHtml(toute, v => `${pct(v)} %`)) : ''}
+            ${total}
+            ${sup && tete.number ? ligne(!jumeau, 'Déjà saisie ?', jumeau ? `oui : ${h(tete.number)} est déjà saisie, du ${C.fmtDate(jumeau.date)}` : `non : aucune ${h(tete.number)} chez ${h(sup.name)}`, 'vérifié dans tes achats') : ''}
+            ${sup ? ligne(true, 'Retenue', tt.withholding ? `${pct(taux)} % · ${argentLu(tt.withholding, curP)}` : `aucune${taux ? ` · ${argentLu(tt.totalTTC, curP)} TTC, sous le seuil` : ''}`, 'règle de la fiche du fournisseur') : ''}
+          </div></div></div>
+          <aside class="ed-droite">
+            <div class="panel ac-lec-geste"><button type="button" class="btn btn-primary btn-grand" id="lec-remplir">${lfIc('coche', 17, 2.4)}Remplir la pièce${doutes ? ` · ${doutes} à revoir` : ''}</button>
+              <p class="ed-phrase">${doutes ? 'Tu peux remplir tout de suite : ce qui reste à trancher se corrige sur la pièce. ' : ''}Rien n'est enregistré avant que tu cliques sur « Enregistrer l'achat ».</p></div>
+            <div class="panel ac-lec-photo"><div class="q"><span>${M.vu}</span><span>${h(file.name)}</span></div><div class="ac-lec-zones">${apercuFichier(file)}${zones.map((d, i) => d.ouvert ? `<span class="ac-lec-repere" style="left:${d.zone[0] / 10}%;top:${d.zone[1] / 10}%;width:${d.zone[2] / 10}%;height:${d.zone[3] / 10}%" title="${h(d.raison || '')}"><i>${i + 1}</i></span>` : '').join('')}</div></div>
+            <div class="panel ed-avant"><h3>${M.parti}</h3><ul>
+              <li class="ok">${lfIc('coche', 15, 2.4)}<span>${parIA ? 'Lue par l\'IA de Claude (Anthropic), hors de Tunisie, avec ton accord' : 'Lue par le service de lecture, avec ton accord'}</span></li>
+              <li class="ok">${lfIc('coche', 15, 2.4)}<span>Rien d'autre n'est parti : ni tes clients, ni tes chiffres</span></li>
+              <li class="ok">${lfIc('coche', 15, 2.4)}<span>${M.joint} à l'achat quand tu remplis la pièce</span></li></ul></div>
+            <div class="panel ac-lec-autres"><button type="button" class="btn btn-sm" id="lec-detail">Vérifier case par case</button><button type="button" class="btn btn-sm" id="lec-relire">Relire</button><button type="button" class="btn btn-sm" id="lec-main">Saisir à la main</button>${bridge.messagerie && bridge.messagerie.envoyerFichier && avecCabinet() && bridge.fichierALire(file.path) ? '<button type="button" class="btn btn-sm" id="lec-cabinet">Confier au cabinet</button>' : ''}</div>
+          </aside></div>`;
+        peindrePdfs(z);
+        const sc = $('[data-combo=lecSup]', z);
+        if (sc) bindCombo(sc, { items: supplierItems(), placeholder: tete.supplierName ? 'ou choisir' : '— Choisir —', onPick: v => { supplierId = v; dessiner(); },
+          onAdd: saisi => supplierForm(null, x => { supplierId = x.id; dessiner(); }, { name: saisi || tete.supplierName, matricule: tete.matricule || '' }) });
+        const cree = $('#lec-creer', z);
+        if (cree) cree.onclick = () => fournisseurDuLu({ name: tete.supplierName, matricule: tete.matricule || '' }, x => { supplierId = x ? x.id : ''; creeIci = x ? x.id : ''; dessiner(); });
+        const cc = $('[data-combo=lecCat]', z);
+        if (cc) bindCombo(cc, { items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', onPick: v => { categorie = v; dessiner(); } });
+        const num = $('#lec-num', z); if (num) num.onchange = () => { numero = num.value.trim(); dessiner(); };
+        $$('[data-doute]', z).forEach(b => b.onclick = () => { choix[b.dataset.doute] = b.dataset.v; if (D.some(d => d.cle === b.dataset.doute && d.champ === 'matricule')) supplierId = null; dessiner(); });
+        $('#lec-relire', z).onclick = () => { fermerLecture(); lirePhoto(file); };
+        if ($('#lec-cabinet', z)) $('#lec-cabinet', z).onclick = async () => {
+          const f = bridge.fichierALire(file.path);
+          const r = f ? await envoyerAuCabinet([f]) : { partis: [] };
+          if (r.partis.length) { fermerLecture(); untouch(); navigate('#/achat/envoyee'); }
+        };
+        $('#lec-detail', z).onclick = () => detail({ choix, supplierId: tete.supplierId, numero, categorie: cat });
+        $('#lec-main', z).onclick = () => { fermerLecture(); sortirDuChoix(); };
+        // Ce que la pièce reçoit : ses valeurs, et ce qui reste à vérifier (gardé avec elle jusqu'à l'enregistrement).
+        const verser = () => [{ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: avoir ? '' : tete.dueDate || '',
+          subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, currency: curP, exchangeRate: enDevise ? '' : 1, ...(avoir ? { kind: 'avoir', achatLie: lie ? lie.id : '' } : {}) }, lines: lignes }, file, undefined,
+        // (1.160.0, maquette « 6 ou 8 ? ») Chaque case à revoir dit ses valeurs possibles, et se marque en ambre sur la pièce.
+        { ...lu, zones: zones.filter(d => d.ouvert).map(d => ({ zone: d.zone, n: zones.indexOf(d) + 1 })), photo: file.name, pdf: M.pdf }];
+        tenirLecture(verser);
+        $('#lec-remplir', z).onclick = () => { const v = verser(); fermerLecture(); appliquerLecture(...v); };
+      };
+      dessiner();
+    }
+    // (27/10/2026, maquette « Facture électronique reçue », docs/maquettes/complements.html) Le fichier El Fatoora d'un
+    // fournisseur : une page, plus une fenêtre où la liste des catégories débordait sur les lignes. Ce que dit le fichier, case
+    // par case, d'où vient chaque case, et ce qui reste à trancher (fournisseur à créer, catégorie, facture adressée à une autre
+    // société, fichier pas signé, total qui ne tombe pas juste). Le fichier se lit sur l'appareil : rien ne part. « Remplir la
+    // pièce » remplit l'achat ; rien ne s'enregistre avant « Enregistrer l'achat ».
+    const REMARQUES_TENUES = [/^Cette facture est adressée à/, /^Les lignes totalisent/, /^Hors taxes, TVA et timbre/, /^Ce fichier n'est pas signé/, /^C'est une facture d'AVOIR/, /^La facture est en /];
+    function teifComprise(read, file, remarques) {
+      const prep = C.ocrToPurchase(read, data);
+      const tete = Object.assign({}, prep.head);
+      const lignes = prep.lines.map(l => Object.assign({}, l));
+      let categorie = '';
+      let creeDuFichier = '';
+      const ailleurs = remarques.some(m => REMARQUES_TENUES[0].test(m));
+      const autresRemarques = remarques.filter(m => !REMARQUES_TENUES.some(r => r.test(m)));
+      const avoir = tete.kind === 'avoir';
+      const lie = avoir && tete.refFacture ? (data.purchases || []).find(x => x.kind !== 'avoir' && x.number === tete.refFacture && (!tete.supplierId || x.supplierId === tete.supplierId)) : null;
+      const curF = tete.currency || C.normCurrency(company().currency);
+      const etrangere = tete.currency && tete.currency !== C.normCurrency(company().currency);
+      const dessiner = () => {
+        const sup = supplierById(tete.supplierId);
+        const nb = x => C.money(x, null, C.decimalsFor(curF));
+        const ligne = (ok, nom, val, src, saisie) => `<div class="ac-lec-l ${ok ? 'sur' : 'douteux'}"><span class="st">${ok ? lfIc('coche', 12, 3) : '!'}</span><span class="n">${nom}</span><span class="v">${val ? `<span class="vt">${val}</span>` : ''}${saisie || ''}</span><span class="src">${src}</span></div>`;
+        const derniers = sup ? (data.purchases || []).filter(x => x.supplierId === sup.id && x.category).slice(-4) : [];
+        const propose = derniers.length ? derniers[derniers.length - 1].category : '';
+        const pareil = derniers.filter(x => x.category === propose).length;
+        const cat = categorie || propose;
+        const delai = tete.dueDate && tete.date ? C.daysBetween(tete.date, tete.dueDate) : sup ? delaiAchat(sup.id) : null;
+        const ech = tete.dueDate || (sup && tete.date ? C.addDays(tete.date, delai) : '');
+        const tt = C.purchaseTotals({ ...tete, withholdingRate: 0, lines: lignes }, company());
+        const calculHT = C.round3(lignes.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0));
+        const ecartHT = prep.readHT == null ? 0 : C.round3(calculHT - prep.readHT);
+        const ecartTTC = read.totalTTC == null ? 0 : C.round3(tt.totalTTC - read.totalTTC);
+        const ecart = Math.abs(ecartHT) > 0.0005 || Math.abs(ecartTTC) > 0.0015;
+        const jumeau = tete.number && sup ? C.achatDoublon(data, { id: '', supplierId: sup.id, number: tete.number, kind: tete.kind || 'facture' }) : null;
+        // (1.325.0) Le fichier d'une facture DÉJÀ saisie (la facture papier saisie à la main, puis le fichier signé qui arrive ;
+        // ou le même fichier renvoyé par le fournisseur) ne se saisit pas une seconde fois : ses montants se comparent à ceux
+        // de l'achat, et le geste qui suit est d'y joindre le fichier signé (ou d'ouvrir l'achat, s'il l'a déjà).
+        const ttcJumeau = jumeau ? C.purchaseTotals(jumeau, company()).totalTTC : null;
+        const memeMontant = !!jumeau && read.totalTTC != null && Math.abs(C.round3(ttcJumeau - read.totalTTC)) <= 0.0005;
+        const xmlDeja = jumeau ? (jumeau.attachments || []).find(a => /\.xml$/i.test(String(a.name || ''))) : null;
+        const auFin = C.decimalsFor(curF) === 2 ? 'au centime' : 'au millime';
+        const horsListe = i => read.lines && read.lines[i] && read.lines[i].vatRate != null && !C.VAT_RATES.includes(Number(read.lines[i].vatRate));
+        const doutes = [!sup, !cat, ailleurs, !read.signe, ecart, !tete.number, !!jumeau, etrangere, ...lignes.map((l, i) => horsListe(i))].filter(Boolean).length + autresRemarques.length;
+        const titre = `${avoir ? 'Avoir électronique' : 'Facture électronique'}${tete.number ? ' ' + tete.number : ''}`;
+        const z = pageLecture(doutes ? `${pl(doutes, 'case')} à vérifier` : 'Vérifiée', doutes ? 'partielle' : 'payée', file, {
+          titre, chemin: avoir ? 'Avoir électronique reçu' : 'Facture électronique reçue',
+          geste: '<button type="button" class="btn" id="tf-main" data-geste-lecture>Saisir à la main</button>' });
+        if (!z) return;
+        const acheteur = read.acheteur || null;
+        const nous = company().matricule || '';
+        const four = read.fournisseur || {};
+        const bandeaux = [
+          jumeau ? `<div class="bandeau ${memeMontant ? 'info' : 'ambre'}" id="tf-deja">${lfIc(memeMontant ? 'piece' : 'aide', 18, 2)}<span class="txt"><b>${h(jumeau.number || tete.number)} est déjà dans tes achats, du ${C.fmtDate(jumeau.date)}</b><span>${
+            read.totalTTC == null ? 'Ouvre-la pour comparer avec le fichier.'
+              : memeMontant ? `Mêmes montants que le fichier, ${auFin} : ${nb(ttcJumeau)} TTC. ${xmlDeja ? `Son fichier El Fatoora y est déjà joint (${h(xmlDeja.name)}) : rien à refaire.` : 'Joins-lui ce fichier signé plutôt que de la saisir deux fois.'}`
+                : `Elle y est à ${nb(ttcJumeau)} TTC ; le fichier dit ${nb(read.totalTTC)} TTC : écart de ${nb(Math.abs(C.round3(ttcJumeau - read.totalTTC)))}. Ouvre-la pour comparer ligne par ligne.`}</span></span></div>` : '',
+          ailleurs ? `<div class="bandeau rouge">${lfIc('alerte', 18, 2)}<span class="txt"><b>Cette facture est adressée à « ${h(acheteur.nom || acheteur.identifiant)} » (${h(acheteur.identifiant)}), pas à ta société</b><span>Vérifie que c'est bien la tienne avant de la saisir : sa TVA ne se récupère que sur une facture à ton nom.</span></span></div>` : '',
+          !read.signe ? `<div class="bandeau ambre">${lfIc('cadenas', 18, 2)}<span class="txt"><b>Ce fichier n'est pas signé : ce n'est pas encore la facture validée par la TTN</b><span>Tu peux la saisir ; garde aussi celle que la plateforme El Fatoora t'enverra, signée.</span></span></div>` : '',
+          ecart ? `<div class="bandeau ambre">${lfIc('aide', 18, 2)}<span class="txt"><b>Le total recompté ne tombe pas sur celui du fichier</b><span>SkanFact ne choisit pas à ta place : compare la ligne marquée avec la facture du fournisseur.</span></span></div>` : ''
+        ].join('');
+        z.innerHTML = `<div class="buy-editor editor charte ac-lec ac-tf"><div class="ed-gauche">${bandeaux}<div class="panel ac-lec-compris">
+          <div class="ac-lec-t"><h2>${lfIc('piece', 17)}Ce que dit le fichier El Fatoora</h2><span class="small muted">${doutes ? `${pl(doutes, 'case')} à trancher` : 'tout est vérifié'}</span></div>
+          <div class="ac-lec-g"><b class="gt">Le fournisseur</b>
+            ${sup && sup.id === creeDuFichier ? ligne(true, 'Fournisseur', `<b>${h(sup.name)}</b> <span class="badge payée">nouveau</span>`, `fiche créée depuis le fichier : ${[sup.matricule ? `matricule ${h(sup.matricule)}` : '', sup.address ? 'adresse' : '', sup.phone ? 'téléphone' : ''].filter(Boolean).join(', ')}`)
+              : sup ? ligne(true, 'Fournisseur', `<b>${h(sup.name)}</b>`, read.matricule && String(sup.matricule || '').toUpperCase().replace(/[^0-9A-Z]/g, '') === String(read.matricule).toUpperCase().replace(/[^0-9A-Z]/g, '') ? `reconnu par son matricule ${h(read.matricule)}, lu dans le fichier` : 'reconnu par son nom')
+              : ligne(false, 'Fournisseur', tete.supplierName ? `« ${h(tete.supplierName)} » n'est pas dans tes fournisseurs :` : 'aucun nom dans le fichier :', [read.matricule ? `matricule ${h(read.matricule)}` : '', four.adresse || four.telephone ? `${[four.adresse ? 'adresse' : '', four.telephone ? 'téléphone' : ''].filter(Boolean).join(' et ')} repris du fichier` : ''].filter(Boolean).join(', ') || 'à choisir ou à créer',
+                creerOuChoisir('tfSup', tete.supplierName))}
+            ${delai != null && !avoir ? ligne(true, 'Délai de paiement', `${pl(delai, 'jour')}${ech ? ` · échéance ${C.fmtDate(ech)}` : ''}`, tete.dueDate ? 'lue dans le fichier' : 'de sa fiche') : ''}
+          </div>
+          <div class="ac-lec-g"><b class="gt">La pièce</b>
+            ${tete.number ? ligne(!jumeau, 'Numéro', `<b>${h(tete.number)}</b>`, 'lu dans le fichier') : ligne(false, 'Numéro', 'aucun numéro dans le fichier :', 'il est obligatoire pour déduire la TVA', '<span class="ac-lec-saisie"><input type="text" id="tf-num" placeholder="Le numéro écrit sur la facture"></span>')}
+            ${ligne(true, 'Date', C.fmtDate(tete.date), read.date ? 'lue dans le fichier' : 'aucune date dans le fichier : celle du jour')}
+            ${avoir ? ligne(true, 'Nature', `facture d'avoir${tete.refFacture ? ` sur la facture <b>${h(tete.refFacture)}</b>` : ''}`, lie ? 'la facture qu\'il diminue est dans tes achats : il s\'y rattache' : tete.refFacture ? 'la facture qu\'il diminue n\'est pas dans tes achats : il s\'enregistre sans y être rattaché' : 'il diminue ce que tu dois au fournisseur') : ''}
+            ${acheteur && acheteur.identifiant ? ligne(!ailleurs, 'Adressée à', ailleurs ? `${h(acheteur.nom || '')} · ${h(acheteur.identifiant)}` : `ta société · ${h(acheteur.identifiant)}`, ailleurs ? 'pas ton matricule : vérifie qu\'elle est à toi' : nous ? 'ton matricule, lu dans le fichier' : 'ton matricule n\'est pas dans « Mon entreprise » : rien à comparer') : ''}
+            ${tete.subject ? ligne(true, 'Objet', h(tete.subject), 'lu dans le fichier') : ''}
+            ${etrangere ? ligne(false, 'Devise', `la facture est en ${h(tete.currency)}`, 'saisis le taux de change sur l\'achat avant de l\'enregistrer') : ''}
+            ${cat && !categorie ? ligne(true, 'Catégorie', h(cat), `proposée : ${pareil > 1 ? `ses ${pareil} dernières factures` : 'sa dernière facture'}`)
+              : ligne(!!cat, 'Catégorie', '', cat ? 'choisie par toi' : sup ? 'aucune facture de lui pour la proposer : la liste s\'ouvre ici, sous la case' : 'la liste s\'ouvre ici, sous la case',
+                `<span class="ac-lec-saisie">${combo({ name: 'tfCat', value: categorie, items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', search: 'Rechercher une catégorie…' })}</span>`)}
+          </div>
+          <div class="ac-lec-g"><b class="gt">Les lignes</b>
+            ${lignes.map((l, i) => { const it = (data.catalog || []).find(c => c.tracked && String(c.label || '').trim().toLowerCase() === String(l.label || '').trim().toLowerCase());
+              const hors = horsListe(i);
+              // (1.325.0) La remise de la ligne se dit : « 76,500 » seul ne se reconnaissait pas du tarif (85,000 moins 10 %).
+              const rl = read.lines && read.lines[i] && read.lines[i].remise > 0 && read.lines[i].puBrut != null ? read.lines[i] : null;
+              return ligne(!hors && !ecart, h(l.label || 'Sans désignation'), `${pct(l.qty)} × ${nb(l.unitPrice)} = <b>${nb(C.round3(l.qty * l.unitPrice))}</b> · TVA ${pct(l.vatRate)} %`,
+                hors ? `taux ${h(String(read.lines[i].vatRate))} % lu : pas un taux proposé, mis à 19 %` : ecart ? `les lignes font ${nb(calculHT)} HT, le fichier annonce ${nb(prep.readHT)} HT`
+                  : `${rl ? `remise de ${pct(rl.remise)} % sur ${nb(rl.puBrut)} · ` : ''}${it ? 'lue · en stock, comme ton article' : 'lue · en charge'}`); }).join('')}
+          </div>
+          <div class="ac-lec-g"><b class="gt">Le contrôle</b>
+            ${read.totalTTC == null ? ligne(true, 'Total', `lignes : <b>${nb(tt.totalTTC)}</b> TTC`, 'aucun total dans le fichier pour comparer')
+              : ecart ? ligne(false, 'Total', `recompté <b>${nb(tt.totalTTC)}</b>, le fichier dit <b>${nb(read.totalTTC)}</b> TTC`, `écart de ${nb(Math.abs(ecartTTC || ecartHT))} : corrige la ligne marquée`)
+              : ligne(true, 'Total', `recompté <b>${nb(tt.totalTTC)}</b> = total du fichier <b>${nb(read.totalTTC)}</b> TTC, ${auFin}`, [`HT ${nb(tt.totalHT)}`, ...Object.keys(read.vatByRate || {}).map(r => `TVA ${pct(Number(r))} % ${nb(read.vatByRate[r].vat)}`), tete.fees ? `timbre ${nb(tete.fees)}` : ''].filter(Boolean).join(' · '))}
+            ${ligne(!!read.signe, 'Signature', read.signe ? `signature électronique présente${tete.refTtn ? ` · réf. TTN ${h(tete.refTtn)}` : ''}` : 'pas de signature électronique dans le fichier', read.signe ? (tete.refTtn ? 'la référence lue dans le fichier' : 'aucune référence TTN dans le fichier') : 'pas encore validée par la TTN')}
+            ${sup && tete.number ? ligne(!jumeau, 'Déjà saisie ?', jumeau ? `oui : ${h(tete.number)} est déjà saisie, du ${C.fmtDate(jumeau.date)}${ttcJumeau != null ? ` · ${nb(ttcJumeau)} TTC${memeMontant ? ', comme le fichier' : ''}` : ''}` : `non : aucune ${h(tete.number)} chez ${h(sup.name)}`, 'vérifié dans tes achats') : ''}
+            ${autresRemarques.map(m => ligne(false, 'À noter', h(m), 'lu dans le fichier')).join('')}
+          </div></div></div>
+          <aside class="ed-droite">
+            <div class="panel ac-lec-geste">${jumeau ? `${memeMontant && !xmlDeja && file.path ? `<button type="button" class="btn btn-primary btn-grand" id="tf-joindre">${lfIc('depot', 17, 2.2)}Joindre à ${h(jumeau.number || tete.number)}</button>
+              <p class="ed-phrase">Le fichier signé devient son justificatif${tete.refTtn ? ', sa référence TTN va dans ses notes' : ''} ; rien d'autre ne change sur l'achat.</p>`
+              : `<button type="button" class="btn btn-primary btn-grand" id="tf-ouvrir">${lfIc('piece', 17, 2)}Ouvrir ${h(jumeau.number || tete.number)}</button>`}
+              <button type="button" class="btn btn-sm" id="tf-remplir">Saisir quand même une autre pièce</button>`
+              : `<button type="button" class="btn btn-primary btn-grand" id="tf-remplir">${lfIc('coche', 17, 2.4)}Remplir la pièce${doutes ? ` · ${doutes} à revoir` : ''}</button>
+              <p class="ed-phrase">${doutes ? 'Tu peux remplir tout de suite : ce qui reste à trancher se corrige sur la pièce. ' : ''}Rien n'est enregistré avant que tu cliques sur « Enregistrer l'achat ».</p>`}</div>
+            <div class="panel ac-tf-fich"><div class="f-l"><span class="f-ic">XML</span><span><b>${h(file.name)}</b><small>${fileSize(file.size || 0)} · ${avoir ? 'avoir' : 'facture'} électronique</small></span></div>
+              ${read.signe ? `<div class="sig ok">${lfIc('coche', 15, 2.4)}<span><b>Signature présente</b>${tete.refTtn ? `<small>réf. TTN ${h(tete.refTtn)}</small>` : ''}</span></div>` : `<div class="sig non">${lfIc('cadenas', 15, 2)}<span><b>Pas encore signée par la TTN</b><small>garde aussi la facture signée qu'El Fatoora t'enverra</small></span></div>`}</div>
+            <div class="panel ed-avant"><h3>Où a été lu le fichier</h3><ul>
+              <li class="ok">${lfIc('coche', 15, 2.4)}<span>Lu sur ton appareil, sans aucun service de lecture</span></li>
+              <li class="ok">${lfIc('coche', 15, 2.4)}<span>Chaque montant recompté ${auFin}</span></li>
+              ${/* (27/10/2026, maquette achat) Sur la plateforme aussi, le XML se joint à l'achat (base 0178). */''}${file.path ? `<li class="ok">${lfIc('coche', 15, 2.4)}<span>${jumeau ? `Il se joint à ${h(jumeau.number || tete.number)} d'un geste` : 'Il se joint à l\'achat quand tu remplis la pièce'}, gardé dix ans</span></li>` : `<li>${lfIc('info', 15, 2)}<span>Garde le fichier XML : il ne se joint pas d'ici</span></li>`}
+              ${tete.refTtn ? `<li class="ok">${lfIc('coche', 15, 2.4)}<span>Sa référence TTN se garde dans les notes de l'achat</span></li>` : ''}</ul></div>
+            <div class="panel ac-lec-autres"><button type="button" class="btn btn-sm" id="tf-detail">Vérifier case par case</button>${$('#teif-lire') ? '<button type="button" class="btn btn-sm" id="tf-autre">Choisir un autre fichier</button>' : ''}</div>
+          </aside></div>`;
+        const cree = $('#lec-creer', z);
+        if (cree) cree.onclick = () => fournisseurDuLu({ name: tete.supplierName, matricule: tete.matricule || '', address: four.adresse || '', phone: four.telephone || '', email: four.email || '' },
+          x => { tete.supplierId = x ? x.id : ''; creeDuFichier = x ? x.id : ''; dessiner(); });
+        const sc = $('[data-combo=tfSup]', z);
+        if (sc) bindCombo(sc, { items: supplierItems(), placeholder: tete.supplierName ? 'ou choisir' : '— Choisir —', onPick: v => { tete.supplierId = v; dessiner(); },
+          onAdd: saisi => supplierForm(null, x => { tete.supplierId = x.id; dessiner(); }, Object.assign({ name: saisi || tete.supplierName, matricule: tete.matricule || '' },
+            // Le fichier porte aussi l'adresse et les contacts du fournisseur : la fiche naît complète.
+            { address: four.adresse || '', phone: four.telephone || '', email: four.email || '' })) });
+        const cc = $('[data-combo=tfCat]', z);
+        if (cc) bindCombo(cc, { items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', onPick: v => { categorie = v; dessiner(); } });
+        const num = $('#tf-num', z); if (num) num.onchange = () => { tete.number = num.value.trim(); dessiner(); };
+        const valeurs = () => ({ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: tete.dueDate || '',
+          subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, kind: tete.kind, achatLie: lie ? lie.id : '',
+          ...(etrangere ? { currency: tete.currency } : {}), ...(tete.refTtn ? { notes: `Référence TTN : ${tete.refTtn}` } : {}) }, lines: lignes });
+        const verser = () => [{ ...valeurs(), reste: doutes }, file, 'facture électronique', { teif: true, signe: !!read.signe, reste: [] }];
+        tenirLecture(verser);
+        $('#tf-remplir', z).onclick = () => { const v = verser(); fermerLecture(); appliquerLecture(...v); };
+        const ouvrirJumeau = () => { fermerLecture(); navigate(`#/achat/${jumeau.id}`); };
+        if ($('#tf-ouvrir', z)) $('#tf-ouvrir', z).onclick = ouvrirJumeau;
+        if ($('#tf-joindre', z)) $('#tf-joindre', z).onclick = async () => {
+          const b = $('#tf-joindre', z); b.disabled = true;
+          let piece;
+          try { piece = await bridge.attachPath(jumeau.id, file.path); } catch (e) { b.disabled = false; return toast(plainError(e), true); }
+          const s2 = purchaseById(jumeau.id);
+          if (!s2 || !piece) { b.disabled = false; return toast(`${jumeau.number || 'L\'achat'} n'est plus dans tes achats : saisis la pièce.`, true); }
+          s2.attachments = (s2.attachments || []).concat(piece);
+          const ref = tete.refTtn ? `Référence TTN : ${tete.refTtn}` : '';
+          if (ref && !String(s2.notes || '').includes(tete.refTtn)) s2.notes = [String(s2.notes || '').trim(), ref].filter(Boolean).join('\n');
+          save(true);
+          ouvrirJumeau();
+          toast(`Le fichier El Fatoora est joint à ${jumeau.number || 'l\'achat'}${memeMontant ? ` : mêmes montants, ${auFin}` : ''}.`);
+        };
+        // (27/10/2026, revue des fenêtres) La vérification s'ouvre PAR-DESSUS la page : « Annuler » y revient, rien n'est perdu.
+        $('#tf-detail', z).onclick = () => ocrReviewForm(read, file, values => { fermerLecture(); appliquerLecture(values, file, 'facture électronique', { teif: true, signe: !!read.signe, reste: [] }); }, { source: 'teif', remarques, categorie: cat });
+        if ($('#tf-autre', z)) $('#tf-autre', z).onclick = () => { fermerLecture(); const b = $('#teif-lire'); if (b) b.click(); };
+        const m = $('#tf-main'); if (m) m.onclick = () => { fermerLecture(); sortirDuChoix(); };
+      };
+      dessiner();
+    }
+    return { lectureComprise, teifComprise };
+  }
+
   const relire = () => { data = o.donnees(); };
   const rendus = {
-    autreAcheteurDe, casesDeLecture, ecritTtc, horsListeLu, lectureOk, ligneRetiree, majLu, ocrReviewForm,
-    ouvrirSerie, phraseNature, resteDeLecture, texteBandeauLu, valeursLues, vueVerifierSerie
+    lectureOk, ligneRetiree, majLu, ocrReviewForm, ouvrirSerie, pageLue, resteDeLecture, texteBandeauLu, vueVerifierSerie
   };
   return Object.assign({ relire }, Object.fromEntries(Object.entries(rendus).map(([n, f]) => [n, (...a) => { relire(); return f(...a); }])));
 };

@@ -20412,7 +20412,7 @@ prouver 'ia 13 : la photo lourde d'"'"'un téléphone part telle quelle (refusé
 prouver 'ia 14 : la lecture qui saute ses étapes, sans dire ce qu'"'"'elle a lu' modules/socle/ecrans/entreprise/app-1.js \
   "      await annulee.finir(read);" "" \
   'Nadia dit oui à l'"'"'IA, tranche le numéro flou et la quantité tachée'
-prouver 'ia 15 : les zones douteuses absentes de la photo' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'ia 15 : les zones douteuses absentes de la photo' modules/socle/ecrans/entreprise/lecture.js \
   "        const zones = enImage ? D.filter(d => Array.isArray(d.zone) && d.zone.length === 4) : [];" "        const zones = [];" \
   'Nadia dit oui à l'"'"'IA, tranche le numéro flou et la quantité tachée'
 prouver 'ia 16 : la case douteuse qui n'"'"'est pas en ambre sur la pièce' modules/socle/ecrans/entreprise/app-1.js \
@@ -20461,7 +20461,7 @@ prouver $'ia 29 : la carte de l\'IA coupée qui ne mène pas au réglage' module
 prouver 'ia 30 : la carte de l'"'"'IA qui croit le réglage d'"'"'avant' modules/socle/ecrans/entreprise/app-1.js \
   "      iaCoupee = company().lectureIA === false;" "      iaCoupee = !st.hasKey;" \
   'seule l'"'"'IA lit : coupée par l'"'"'entreprise'
-prouver 'ia 31 : le fournisseur créé d'"'"'un clic qui se dit « reconnu »' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'ia 31 : le fournisseur créé d'"'"'un clic qui se dit « reconnu »' modules/socle/ecrans/entreprise/lecture.js \
   "            \${sup && sup.id === creeIci ? ligne(" "            \${false ? ligne(" \
   'le fournisseur lu qui n'"'"'est pas dans la liste se crée d'"'"'un clic'
 # Les compléments dessinés le 27/10/2026 (docs/maquettes/complements.html ; tests/web/complements.test.ts).
@@ -20472,24 +20472,24 @@ prouver 'compléments 2 : le bouton de retour qui ne ramène nulle part' modules
   "    go(() => { const avant = navStack[navStack.length - 1]; if (avant && (routeOf(avant) === routeOf(liste) || ficheQuittee())) goBack(liste); else navigate(liste); });" "    void go;" \
   'retour à la liste : la facture, le devis et l'"'"'achat ramènent à leur liste'
 prouver 'compléments 3 : la facture électronique relue dans la fenêtre d'"'"'avant' modules/socle/ecrans/entreprise/app-1.js \
-  "      teifComprise(l.lecture, fichier, l.remarques || []);" "      ocrReviewForm(l.lecture, fichier, values => appliquerLecture(values, fichier, 'facture électronique'), { source: 'teif', remarques: l.remarques });" \
+  "      pageLue().teifComprise(l.lecture, fichier, l.remarques || []);" "      ocrReviewForm(l.lecture, fichier, values => appliquerLecture(values, fichier, 'facture électronique'), { source: 'teif', remarques: l.remarques });" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'compléments 4 : le XML lu qui ne se joint pas à l'"'"'achat' web/public/plateforme/pont.js \
   '      return Object.assign({ nom: f.name, taille: f.size, chemin: garderALire(f) },' '      return Object.assign({ nom: f.name, taille: f.size, chemin: null },' \
   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 5 : la page qui ne dit pas que le fichier se garde' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 5 : la page qui ne dit pas que le fichier se garde' modules/socle/ecrans/entreprise/lecture.js \
   "la pièce'}, gardé dix ans" "la pièce'}" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 6 : le fournisseur créé sans ce que dit le fichier' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 6 : le fournisseur créé sans ce que dit le fichier' modules/socle/ecrans/entreprise/lecture.js \
   "matricule: tete.matricule || '', address: four.adresse || '', phone: four.telephone || '', email: four.email || '' }," "matricule: '' }," \
   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 7 : la référence TTN perdue en remplissant' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 7 : la référence TTN perdue en remplissant' modules/socle/ecrans/entreprise/lecture.js \
   "...(tete.refTtn ? { notes: \`Référence TTN : \${tete.refTtn}\` } : {}) }, lines: lignes });" "}, lines: lignes });" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 8 : une facture adressée ailleurs, sans bandeau' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 8 : une facture adressée ailleurs, sans bandeau' modules/socle/ecrans/entreprise/lecture.js \
   "          ailleurs ? \`<div class=\"bandeau rouge\">" "          false ? \`<div class=\"bandeau rouge\">" \
   'la facture électronique adressée à une autre société, pas signée'
-prouver 'compléments 9 : l'"'"'écart du total qui ne compte pas' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 9 : l'"'"'écart du total qui ne compte pas' modules/socle/ecrans/entreprise/lecture.js \
   "        const ecart = Math.abs(ecartHT) > 0.0005 || Math.abs(ecartTTC) > 0.0015;" "        const ecart = false;" \
   'la facture électronique adressée à une autre société, pas signée'
 prouver 'compléments 10 : « Mon comptable » sans cabinet, la page vide d'"'"'avant' web/public/plateforme/messagerie.js \
@@ -20508,7 +20508,7 @@ prouver 'compléments 13 : l'"'"'IA rallumée sans « Annuler »' modules/socle/
 # prouver 'compléments 14 : la liste qui sort par le bas de sa fenêtre' modules/socle/ecrans/entreprise/app-1.js \
 #   "      el.classList.toggle('up', dessous < 300 && dessus > dessous);" "      el.classList.toggle('up', window.innerHeight - r.bottom < 300);" \
 #   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 15 : « Vérifier case par case » qui ferme la page derrière elle' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'compléments 15 : « Vérifier case par case » qui ferme la page derrière elle' modules/socle/ecrans/entreprise/lecture.js \
   "        \$('#tf-detail', z).onclick = () => ocrReviewForm(" "        \$('#tf-detail', z).onclick = () => fermerLecture() || ocrReviewForm(" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'compléments 16 : la catégorie choisie perdue à la vérification' modules/socle/ecrans/entreprise/lecture.js \
@@ -20692,13 +20692,13 @@ prouver 'justificatifs 6 : le justificatif ouvert dans un autre onglet' modules/
   '      if (lu && /^image\/|pdf/i.test(lu.type || '"'"''"'"')) return justificatifEnGrand(ownerId, a, lu, null, etat);
 ' '' \
   'joint, ouvert, téléchargé, gardé après un rechargement, puis retiré'
-prouver 'lecture en devise 1 : la devise lue perdue en remplissant la pièce' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'lecture en devise 1 : la devise lue perdue en remplissant la pièce' modules/socle/ecrans/entreprise/lecture.js \
   'currency: curP, exchangeRate: enDevise ? '"'"''"'"' : 1, ...(avoir' 'exchangeRate: enDevise ? '"'"''"'"' : 1, ...(avoir' \
   'une facture en euros, adressée à un autre matricule : la page le dit, la devise passe sur la pièce, le taux reste à saisir'
-prouver 'lecture en devise 2 : le taux mis à 1 sans rien dire' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'lecture en devise 2 : le taux mis à 1 sans rien dire' modules/socle/ecrans/entreprise/lecture.js \
   'currency: curP, exchangeRate: enDevise ? '"'"''"'"' : 1, ...(avoir' 'currency: curP, exchangeRate: 1, ...(avoir' \
   'une facture en euros, adressée à un autre matricule : la page le dit, la devise passe sur la pièce, le taux reste à saisir'
-prouver 'lecture en devise 3 : « au millime » pour une pièce en euros' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'lecture en devise 3 : « au millime » pour une pièce en euros' modules/socle/ecrans/entreprise/lecture.js \
   'const unite = C.decimalsFor(curP) === 3 ? '"'"'millime'"'"' : '"'"'centime'"'"';' 'const unite = '"'"'millime'"'"';' \
   'une facture en euros, adressée à un autre matricule : la page le dit, la devise passe sur la pièce, le taux reste à saisir'
 prouver 'case par case : ce qui reste à revoir que la pièce ne dit pas' modules/socle/ecrans/entreprise/app-1.js \
@@ -26524,10 +26524,10 @@ prouver 'efacture 1.325 p : à l'\''écran, la facture que seul l'\''avoir dimin
 prouver 'efacture 1.325 q : au serveur, la facture que seul l'\''avoir diminue se dit « partiel »' moteur/achats.ts \
   '  if (solde.paye > 0n || (solde.avance ?? 0n) > 0n) return '\''partiel'\'';' '  if (solde.paye > 0n || solde.impute > 0n) return '\''partiel'\'';' \
   "$EFM"
-prouver 'efacture 1.325 r : « Joindre » ne joint pas le fichier El Fatoora à la facture papier' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'efacture 1.325 r : « Joindre » ne joint pas le fichier El Fatoora à la facture papier' modules/socle/ecrans/entreprise/lecture.js \
   '          s2.attachments = (s2.attachments || []).concat(piece);' '          s2.attachments = (s2.attachments || []);' \
   "$EFW1"
-prouver 'efacture 1.325 s : la référence TTN du fichier joint ne rejoint pas les notes' modules/socle/ecrans/entreprise/app-1.js \
+prouver 'efacture 1.325 s : la référence TTN du fichier joint ne rejoint pas les notes' modules/socle/ecrans/entreprise/lecture.js \
   '          if (ref && !String(s2.notes || '\'''\'').includes(tete.refTtn)) s2.notes' '          if (false) s2.notes' \
   "$EFW1"
 prouver 'efacture 1.325 t : la classeur garde la lecture du fichier comme une lecture de l'\''IA' serveur/cabinet/classeur.ts \
