@@ -263,7 +263,7 @@ export async function relirePourChaine(tx: Transaction, entreprise: string, id: 
 // `serieVoulue` : la série où numéroter (celle de la v10, « FAC ») ; sans elle, la première série légale.
 // (1.390.392) `options` : un ticket de caisse prend son timbre à lui (`timbreDuTicket`) ; la facture d'un ticket au nom d'un particulier
 // sans fiche scelle le nom et l'adresse tapés (`client`) ; `copie`, ce que la pièce scelle en plus (le ticket, sa facture).
-// (1.390.396) `timbreImprime` : la règle du timbre qu'un ticket déjà imprimé porte, quand celle du jour n'est plus la sienne.
+// (1.390.397) `timbreImprime` : la règle du timbre qu'un ticket déjà imprimé porte, quand celle du jour n'est plus la sienne.
 type OptionsEmission = { timbreDuTicket?: boolean; timbreImprime?: RegleLue | undefined; client?: { raisonSociale: string; identifiant: string | null; typeIdentifiant: string | null; adresse: string | null; pays: string }; copie?: Record<string, unknown> };
 export async function emettre(tx: Transaction, utilisateur: string, entreprise: string, id: string, serieVoulue?: string, options: OptionsEmission = {}) {
   const db = requetes(tx);

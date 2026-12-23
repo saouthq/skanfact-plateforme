@@ -4,6 +4,15 @@
 // (`o`) ; `data` se relit à chaque dessin, et quand une fusion la remplace (`relire`).
 window.SkanCaisse = function (o) {
   'use strict';
+  // (1.390.396) Cet écran est plus neuf que la page restée ouverte pendant une mise en ligne : ses gestes appelleraient un moteur qui
+  // ne les connaît pas, et rien ne bougerait. La page se recharge une fois, là où l'on allait ; déjà fait, elle le dit. (1.390.397) On regarde
+  // la dernière fonction du moteur que cet écran appelle.
+  if (typeof o.C.grosEcart !== 'function') {
+    let deja = true;
+    try { deja = sessionStorage.getItem('skanfact.version_caisse') === '1.390.397'; sessionStorage.setItem('skanfact.version_caisse', '1.390.397'); } catch (_) { /* sans stockage : elle le dit */ }
+    if (!deja) { location.reload(); return null; }
+    o.toast('Une version neuve de SkanFact est en ligne : recharge la page avant de continuer.', true);
+  }
   const {
     C, company, clientName, bridge, toast, plainError, peutComptes, modal, lbl, field, h, refusComptes, $,
     formValues, refus, save, vers, pct, $$, closedBlock, licenceBlock, motifDuRole, info, render, pl, sPl,
@@ -15,7 +24,7 @@ window.SkanCaisse = function (o) {
   // (1.390.371) Un caissier ne lit pas les fiches des clients : « Le client » de sa caisse n'en montrait aucun. Le serveur lui
   // donne de quoi en choisir un et lui vendre à son prix ; qui lit les fiches garde les siennes.
   let clientsLus = null;
-  const clientsCaches = () => ((bridge.droitsDossier() || {}).cachees || []).includes('clients');
+  const clientsCaches = () => (bridge.droitsDossier().cachees || []).includes('clients');
   function lireClients(encore) {
     if ((clientsLus && !encore) || !clientsCaches() || !bridge.clientsDeCaisse) return Promise.resolve();
     return bridge.clientsDeCaisse().then(r => { clientsLus = r; }, () => { /* sans réseau : la vente au comptoir reste */ });
@@ -520,7 +529,7 @@ window.SkanCaisse = function (o) {
       const lu = await bridge.caisse();
       // (1.390.391) Ce que SkanFact garde pour les tiroirs fermés ne se demande que pour la carte d'ouverture : il additionne toute
       // l'histoire de l'entreprise, et la page relit son état à chaque geste.
-      if (!(lu.session && lu.session.ici) && (bridge.droitsDossier() || {}).caisse && (!(lu.caisses || []).length || lu.caisses.some(k => !k.session))) {
+      if (!(lu.session && lu.session.ici) && bridge.droitsDossier().caisse && (!(lu.caisses || []).length || lu.caisses.some(k => !k.session))) {
         const g = await bridge.gardeDesTiroirs();
         lu.garde = g.garde;
         lu.caisses.forEach(k => { k.garde = (g.caisses.find(x => x.id === k.id) || {}).garde; });
@@ -584,7 +593,7 @@ window.SkanCaisse = function (o) {
   // (1.390.386, S6 ; docs/caisse.md, S3) Le caissier compte son tiroir sans voir ce qu'il devrait contenir. La phrase se taisait, mais
   // « Espèces du jour », le bilan imprimé et le relevé donnaient les chiffres qui la font : pendant SA session, aucun total du jour.
   // Tant que l'état n'est pas lu, ou sans réseau, on les tait aussi. Qui lit la caisse sans la tenir (le comptable, l'associé) garde tout.
-  const aLAveugle = jour => { const d = bridge.droitsDossier() || {}; return jour === C.today() && !!d.caisse && !d.responsable && !(caisseEtat && !caisseEtat.session); };
+  const aLAveugle = jour => { const d = bridge.droitsDossier(); return jour === C.today() && !!d.caisse && !d.responsable && !(caisseEtat && !caisseEtat.session); };
   const bilanAImprimer = b => (caisseDuJour(b.jour) ? Object.assign({}, b, { tiroir: null }) : b);
   // (brique 120) Les tickets gardés sans réseau sont partis : la page Caisse redit l'état de sa session.
   window.addEventListener('skanfact-tickets-remis', () => { if ($('#cs-session')) dessinerSession(); });
@@ -618,7 +627,7 @@ window.SkanCaisse = function (o) {
     const nom = id => ((data.accounts || []).find(a => a.id === id) || {}).name || '';
     // Déjà noté dans la Trésorerie (la recette portée à la banque hier soir, tapée ce matin) : ce mouvement-là, pas un second.
     const deja = f.deja.map(d => [`deja:${d.cle}`, `déjà notés le ${C.fmtDate(d.date)} : ${d.nature === 'virement' ? `${f.entree ? 'virement depuis' : 'versement à'} « ${nom(d.autre)} »` : d.nature === 'apport' ? 'apport du gérant' : 'retrait du gérant'}`]);
-    // (1.390.396, essai S40) 1 210 tapés pour 1 120 : la réponse qui manquait. Le Z a trouvé l'inverse : elle vient en premier.
+    // (1.390.397, essai S40) 1 210 tapés pour 1 120 : la réponse qui manquait. Le Z a trouvé l'inverse : elle vient en premier.
     const malTape = f.malTape ? [['mal-tape', `mal tapés à l\'ouverture : le tiroir ${Number(f.garde) ? `contenait ${argentCaisse(f.garde)}` : 'était vide'}`]] : [], origines = originesDuFond(f.entree, f.compte);
     const rapproche = f.ecartZ ? C.fondSansDouteMalTape({ fondEcart: f.entree ? f.montant : -Number(f.montant), ecart: f.ecartZ }) : null;
     modal(`<h2>${f.entree ? 'D\'où viennent' : 'Où sont allés'} ces ${h(argentCaisse(f.montant))} ?</h2>
@@ -711,7 +720,7 @@ window.SkanCaisse = function (o) {
     if (!/^[0-9]{4}$/.test(code.value)) { refus(code, 'Le code de responsable a 4 chiffres.'); return false; }
     return { utilisateur: qui.value, code: code.value };
   }
-  // (1.390.396, essai S40) Le fond tapé de travers à l'ouverture, corrigé la caisse ouverte. Le serveur dit s'il y faut un code : s'éloigner
+  // (1.390.397, essai S40) Le fond tapé de travers à l'ouverture, corrigé la caisse ouverte. Le serveur dit s'il y faut un code : s'éloigner
   // de ce que SkanFact gardait ferait passer un manque du jour pour un manque d'hier.
   function corrigerLeFond() {
     const ss = caisseEtat.session;
@@ -902,7 +911,7 @@ window.SkanCaisse = function (o) {
       ${sansCode ? `<div class="banner warn" id="cs-sans-code"><span><b>${h((caisseEtat || {}).moi || 'Attention')}, tu n'as pas de code de caisse :</b> sans lui, tu ne pourras pas reprendre la main ici. <button type="button" class="btn btn-sm" id="cs-poser-code">Choisir mon code</button></span></div>` : ''}
       ${liste.length ? `<div class="field" id="cs-caissiers" role="radiogroup" aria-label="Qui prend la caisse">${liste.map((c, i) => `<label class="check"><input type="radio" name="cs-caissier" value="${h(c.id)}"${i === 0 && liste.length === 1 ? ' checked' : ''}> <span>${h(c.nom)}</span></label>`).join('')}</div>
         <label class="field">Ton code de caisse (4 chiffres)<input type="password" inputmode="numeric" maxlength="4" autocomplete="off" class="num" id="cs-code"></label>`
-        // (1.390.396, revue UE23) Le propriétaire lisait comment poser un code qu'il n'a pas à poser : il lui faut quelqu'un à qui passer la main.
+        // (1.390.397, revue UE23) Le propriétaire lisait comment poser un code qu'il n'a pas à poser : il lui faut quelqu'un à qui passer la main.
         : fermerDIci() ? '<p class="small warn-text" id="cs-aucun">Personne ne peut encore prendre la main sur ce poste. Invite un caissier dans ton équipe. S\'il y est déjà, demande-lui de choisir son code : connecté avec son mot de passe, page Caisse, menu « ⋯ », « Mon code de caisse… ».</p>'
         : '<p class="small warn-text" id="cs-aucun">Aucun autre caissier n\'a encore posé son code de caisse : chacun le pose depuis la page Caisse, avec « Mon code de caisse… », connecté avec son mot de passe. Pour reprendre la main sans code : quitte la caisse, déconnecte-toi, puis connecte-toi avec ton mot de passe ; la caisse reste ouverte sur ce poste.</p>'}
       <p class="small warn-text" role="alert" id="cs-relais-refus"></p>
@@ -963,7 +972,7 @@ window.SkanCaisse = function (o) {
     caisseState.tab = 'vendre'; caisseState.ecran = 'fermeture';
     vers('#/caisse')();
   }
-  // (1.390.396, revue UE2) Un gros écart : « Tu recomptes ? », sans dire ni combien ni dans quel sens. Rend vrai s'il faut recompter. Échap
+  // (1.390.397, revue UE2) Un gros écart : « Tu recomptes ? », sans dire ni combien ni dans quel sens. Rend vrai s'il faut recompter. Échap
   // recompte, et Entrée ne ferme pas la caisse (UE1) : seuls le clic et Espace le font.
   function demanderDeRecompter() {
     return new Promise(repondre => {
@@ -1005,11 +1014,11 @@ window.SkanCaisse = function (o) {
     const x = Boolean(z.enCours);
     const tiroir = C.gestesDuTiroir(z);
     const petit = t => `<span class="small muted">${t}</span>`;
-    // (1.390.396, essai S40) Un fond mal tapé se reconnaît, ou il a déjà été dit : personne n'est accusé d'un manque qui n'en est pas un.
+    // (1.390.397, essai S40) Un fond mal tapé se reconnaît, ou il a déjà été dit : personne n'est accusé d'un manque qui n'en est pas un.
     const fondDit = x ? '' : C.phraseDuFond(z, company()), aDire = !!fondDit && !z.fondMalTape && !!z.session && fermerDIci();
     const alarme = ecart && !ecartDArrondi(ecart) && !fondDit;
     const suiteDuFond = !fondDit || z.fondMalTape || fermerDIci() ? '' : ` Dis-le à ${h(company().managerName || 'la direction')} : « le fond était mal tapé » remet les comptes justes.`;
-    // (1.390.396, revue UE2) L'écart est resté après le second compte : qui a fermé dit ce qu'il en sait. Le Z ne change pas, le mot se lit à côté.
+    // (1.390.397, revue UE2) L'écart est resté après le second compte : qui a fermé dit ce qu'il en sait. Le Z ne change pas, le mot se lit à côté.
     const aExpliquer = !!z.motifAttendu && !!z.session && !z.motifEcart;
     modal(`<h2>${x ? 'Relevé en cours de journée (X)' : 'Z de caisse'}${z.caisse ? ` · ${h(z.caisse)}` : ''}</h2>
       <p class="small muted" id="cs-z-qui">Ouverte par ${h(z.ouvertePar)} le ${h(heureCaisse(z.ouverteLe))} sur « ${h(z.appareil)} »${z.fermePar ? `, fermée par ${h(z.fermePar)} le ${h(heureCaisse(z.fermeeLe))}` : ''} ; ${z.nombre ? `${z.nombre} ticket${z.nombre > 1 ? 's' : ''}, du ${h(z.premier)} au ${h(z.dernier)}` : 'aucun ticket'}.</p>
@@ -2105,7 +2114,7 @@ window.SkanCaisse = function (o) {
         }
         const compte = tape || (tot / 1000).toFixed(3);
         const comptage = tape ? [] : coupures.map(([v], i) => ({ valeur: (v / 1000).toFixed(3), nombre: Number(c.nombres[i]) || 0 })).filter(x => x.nombre > 0);
-        // (1.390.396, revue UE2) Le serveur peut demander de recompter, une fois par session. Ensuite, la caisse se ferme avec le compte envoyé.
+        // (1.390.397, revue UE2) Le serveur peut demander de recompter, une fois par session. Ensuite, la caisse se ferme avec le compte envoyé.
         const session = caisseEtat && caisseEtat.session ? caisseEtat.session.id : undefined;
         const envoyer = async () => {
           const r = await bridge.fermerCaisse(compte, comptage, session, c.recompte && c.recompte.session === session ? 'fait' : 'demander');

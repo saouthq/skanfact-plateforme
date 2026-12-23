@@ -37,7 +37,7 @@ import { motif, rendre, t } from '../../textes/index.ts';
 import './textes.ts';
 
 const montant = z.string().trim().min(1).max(30);
-// (1.390.396) Un Z ne se réécrit pas : que son fond était mal tapé, dit après lui, se lit à côté (qui, et quel jour).
+// (1.390.397) Un Z ne se réécrit pas : que son fond était mal tapé, dit après lui, se lit à côté (qui, et quel jour).
 const MAL_TAPE = `select d.contenu->'malTape' from socle.dossier_v10 d where d.entreprise = s.entreprise and d.collection = 'movements' and d.cle = 'fond-' || s.id`;
 
 // La devise de l'entreprise et ses décimales : la caisse compte dans la devise de l'entreprise.
@@ -116,7 +116,7 @@ async function chiffresDeLaSession(tx: Transaction, ent: string, session: string
   // (1.390.369) Les gestes du tiroir, un par un : la somme des mouvements ne disait ni quoi, ni qui, ni les ouvertures sans vente.
   const gestes = (await gestesDuTiroir(tx, session)).map((g) => ({ nature: g.nature, ...(g.montant === null ? {} : { montant: texte(BigInt(g.montant)) }),
     motif: g.motif, ...(g.mode ? { mode: g.mode } : {}), qui: g.qui, ...(g.approuve ? { approuvePar: g.approuve } : {}), le: g.le }));
-  // (1.390.396) Le fond : ce que l'ouverture avait trouvé de plus ou de moins (le Z y reconnaît un fond mal tapé), et ses corrections.
+  // (1.390.397) Le fond : ce que l'ouverture avait trouvé de plus ou de moins (le Z y reconnaît un fond mal tapé), et ses corrections.
   const { ecart, corrections } = await fondDeLaSession(tx, ent, session, await compteDuTiroir(tx, ent, compte), decimales);
   const ouverture: { fondEcart?: string; fondCorrige?: Record<string, unknown>[] } = { ...(ecart ? { fondEcart: texte(ecart) } : {}),
     ...(corrections.length ? { fondCorrige: corrections.map((c) => ({ avant: texte(BigInt(c.avant)), apres: texte(BigInt(c.apres)), qui: c.qui, ...(c.approuve ? { approuvePar: c.approuve } : {}), le: c.le })) } : {}) };
@@ -289,7 +289,7 @@ export function routesCaisse(): Route<never>[] {
   // doit tomber sur le total compté, et le Z le garde.
   ajouter({
     methode: 'POST', chemin: '/entreprises/:entreprise/caisse/fermer', geste: 'caisse.session.fermer',
-    // (1.390.396) `recompte` : « demander » d'un écran qui sait poser la question, « fait » une fois posée. Un écran d'avant ferme sans elle.
+    // (1.390.397) `recompte` : « demander » d'un écran qui sait poser la question, « fait » une fois posée. Un écran d'avant ferme sans elle.
     corps: z.object({ session: z.uuid().optional(), compte: montant, comptage: z.array(z.object({ valeur: montant, nombre: z.number().int().min(1).max(99_999) })).max(30).optional(), recompte: z.enum(['demander', 'fait']).optional() }),
     traiter: async ({ params, corps, qui }, tx) => {
       if (!tx || !qui) throw new Error('transaction attendue');
@@ -313,7 +313,7 @@ export function routesCaisse(): Route<never>[] {
       const fond = BigInt(s.fond);
       const { attendu, chiffres } = await chiffresDeLaSession(tx, ent, s.id, s.compte, fond, devise, decimales);
       const texte = (n: bigint) => versTexte(n, decimales);
-      // (1.390.396, UE2) Un gros écart se recompte avant de fermer : une fois, et rien n'en dit le montant ni le sens.
+      // (1.390.397, UE2) Un gros écart se recompte avant de fermer : une fois, et rien n'en dit le montant ni le sens.
       const juge = { ecart: texte(compte - attendu), ...(chiffres.fondEcart ? { fondEcart: chiffres.fondEcart } : {}) };
       if (corps.recompte === 'demander' && await aRecompter(tx, ent, s.id, compte, juge)) return { corps: { aRecompter: true } };
       // (Brique 126) Le Z dit aussi qui l'a fermé, et quand : relu ou imprimé plus tard, il se suffit.

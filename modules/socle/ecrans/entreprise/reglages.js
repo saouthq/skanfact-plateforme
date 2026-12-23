@@ -788,7 +788,7 @@
       data.company.withholdingThreshold = Math.max(0, Number(data.company.withholdingThreshold) || 0);
       data.company.caisseLargeur = Number(data.company.caisseLargeur) === 58 ? 58 : 80;
       data.company.remiseCaisseAuDela = Math.min(100, Math.max(0, Number(data.company.remiseCaisseAuDela) || 0));
-      // (1.390.396) L'écart qui fait recompter : vide, la valeur proposée ; zéro, jamais.
+      // (1.390.397) L'écart qui fait recompter : vide, la valeur proposée ; zéro, jamais.
       { const des = data.company.caisseRecompterDes; data.company.caisseRecompterDes = des == null || des === '' ? '' : Math.max(0, C.round3(Number(des) || 0)); }
       // (1.390.378) La fidélité : un chiffre vidé ou nul reprend la règle de départ (1 point par dinar, 100 points, 5 DT).
       if (data.company.fideliteActive !== undefined) {

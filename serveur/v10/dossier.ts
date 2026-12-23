@@ -36,7 +36,7 @@ import { garderLaComptaConfiee, reecrireToutLeBrouillard, suivreFacturesDeTicket
 import { ecrireFamilleDeVente } from '../compta/ventes.ts';
 import { verifierDejaAuLivre } from '../ventes/porte.ts';
 import { canonique, deviseV10 as devise, enNombreV10, estJour, estObjet, lirePaiements, nombreEnTexte, PLAFOND_UNITES, type Json } from './lecture.ts';
-import { adresseImprimee, commeLaV10, ecartAvecLeServeur, fichierTeif, identiteALEmission, manquesAvantNumero } from './teif.ts';
+import { adresseImprimee, clientDeLaCaisse, commeLaV10, ecartAvecLeServeur, fichierTeif, identiteALEmission, manquesAvantNumero } from './teif.ts';
 import './textes.ts';
 
 export { enNombreV10, nombreEnTexte };
@@ -529,7 +529,7 @@ export async function garderLeTeif(tx: Transaction, entreprise: string, utilisat
     values ($1, $2, $3, $4, $5, $6, now(), $7)`, [piece, entreprise, f.nom, f.xml, createHash('sha256').update(f.xml, 'utf8').digest('hex'), f.version, utilisateur]);
 }
 
-// (1.390.396) Le timbre qu'un ticket déjà imprimé porte, et la règle qui le lui a donné : celle des tickets, ce jour-là ; celle d'une facture,
+// (1.390.397) Le timbre qu'un ticket déjà imprimé porte, et la règle qui le lui a donné : celle des tickets, ce jour-là ; celle d'une facture,
 // avant que les tickets aient la leur ; ou un tarif de ticket d'avant, que la page n'avait pas relu. Aucune : le total se compare, comme toujours.
 async function regleDuTimbreImprime(tx: Transaction, entreprise: string, montant: bigint, date: string): Promise<{ regle: RegleLue; dUneFacture?: true } | null> {
   const egale = (r: RegleLue | null): r is RegleLue => r !== null && BigInt(r.valeur as string | number) === montant;
@@ -641,7 +641,7 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   if (ancien?.statut === 'emise') throw new Refus('ventes.deja_emise');
   if (ancien) await supprimerBrouillon(tx, entreprise, ancien.id);
   const dev = devise(doc.currency);
-  // (1.390.396) Un ticket imprimé sans réseau avec un timbre à zéro (sa page n'avait pas encore lu le tarif) n'en porte pas : le total que le
+  // (1.390.397) Un ticket imprimé sans réseau avec un timbre à zéro (sa page n'avait pas encore lu le tarif) n'en porte pas : le total que le
   // client a payé est le bon. Refusé, il retenait tous les suivants.
   const sansTimbreImprime = ticket && options.horsLigne === true && !(Number(nombreEnTexte(doc.stampFee ?? 0)) > 0);
   const b: BrouillonSaisi = {
@@ -697,7 +697,7 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   const serveur = versTexte(r.totaux.netAPayer, r.devise.decimales);
   // (1.379.6, issue 15 V-1) Les deux montants du refus se lisent comme sur l'écran : « 210,987 DT », jamais « 210.987 ».
   const dit = (m: string) => `${m.replace('.', ',')} ${r.devise.code === 'TND' ? 'DT' : r.devise.code}`;
-  // (1.390.396) Au comptoir, l'écart n'est que celui du timbre : la page ne connaît pas encore son tarif (ouverte avant une mise à jour, ou
+  // (1.390.397) Au comptoir, l'écart n'est que celui du timbre : la page ne connaît pas encore son tarif (ouverte avant une mise à jour, ou
   // avant qu'il change). Chaque vente était refusée sans dire quoi faire.
   if (ticket && demande.netAPayer !== null && serveur !== demande.netAPayer && r.devise.code === 'TND' && surLePapier !== r.totaux.timbre
     && demande.netAPayer === versTexte(r.totaux.netAPayer - r.totaux.timbre + surLePapier, 3)) throw new Refus('caisse.timbre_a_relire', { valeurs: { ecran: dit(demande.netAPayer), serveur: dit(serveur) } });
@@ -737,7 +737,8 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
     ...(accord ? { accordEncours: accord } : {}), ...(accordRemise ? { accordRemise } : {}),
     // (1.390.392, Y28) L'identité du client et de l'entreprise, telle qu'à cet instant dans les fiches du serveur, jamais telle que
     // l'écran l'envoie : la pièce se réimprime avec elle. Un ticket s'imprime à la caisse, sans elle.
-    identite: ticket ? undefined : identiteALEmission(comptoir ? null : client, societe) };
+    // (1.390.396) L'avoir d'un ticket facturé garde le client de sa facture ; celui d'un retour, ce que son papier en dit.
+    identite: ticket ? undefined : identiteALEmission(factureDuTicket && estObjet(factureDuTicket.client) ? factureDuTicket.client : comptoir ? null : retour ? clientDeLaCaisse(client) : client, societe) };
   // 6. Le fichier de la facture électronique, écrit maintenant et gardé (jamais réécrit) ; ses montants
   //    sont ceux que le serveur vient de sceller, sinon rien n'est émis. Une entreprise non soumise dont
   //    la fiche ne permet pas le fichier émet quand même : il s'écrira à la main, comme dans la v10.

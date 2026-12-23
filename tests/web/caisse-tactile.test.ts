@@ -402,7 +402,7 @@ describe('la caisse tactile, à l\'écran', () => {
     expect(erreurs).toEqual([]);
   }, 180_000);
 
-  // (1.390.396, revue UE23 et UE27) Deux finitions du comptoir.
+  // (1.390.397, revue UE23 et UE27) Deux finitions du comptoir.
   it('les mots des tuiles restent entiers et le stock tient dedans ; sans caissier, « Changer de caissier » mène le propriétaire à l\'équipe', async () => {
     const { jeton, ent } = await epicerie();
     const article = (id: string, label: string, ht: string, plus: Record<string, unknown> = {}) => ({ collection: 'catalog', cle: id, rang: 10, revision: null, contenu: { id, label, unit: 'u', unitPrice: { '~n': ht }, vatRate: 19, ...plus } });

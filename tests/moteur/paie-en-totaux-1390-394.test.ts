@@ -35,7 +35,7 @@ const donnees = () => {
     employees: NOMS.map((name, i) => ({ id: `e${i}`, name, grossSalary: 1500.375 + i * 371.125, hireDate: '2026-01-01', contract: 'cdi', active: true, method: 'virement',
       ...(i === 2 ? { saisies: [{ id: 's1', creancier: 'Greffe du tribunal', versements: [{ id: 'v1', date: '2029-04-12', amount: 120.5, accountId: 'b', method: 'virement' }] }] } : {}) })),
     payslips: [], advances: [{ id: 'av1', employeeId: 'e0', date: '2029-04-10', amount: 200, accountId: 'b', method: 'virement', reference: 'AV KARIM' }],
-    movements: [{ id: 'm1', date: '2029-04-20', kind: 'salaire', amount: 333.333, accountId: 'b', method: 'virement', label: 'Extra Karim Ayadi', reference: 'VIR 12' },
+    movements: [{ id: 'm1', date: '2029-04-20', kind: 'salaire', amount: 333.333, accountId: 'b', method: 'virement', label: 'Extra Karim Ayadi', reference: 'Salaire Karim Ayadi' },
       { id: 'm2', date: '2029-04-21', kind: 'banque', amount: 11.9, accountId: 'b', method: 'virement', label: 'Frais avril' }],
     documents: [], purchases: [], clients: [], suppliers: [], timesheets: [], leaves: [], socialFilings: [], catalog: [],
   };
@@ -62,7 +62,7 @@ describe('la paie en totaux, pour un comptable dont le mandat ne la comprend pas
     expect(apres.map((m) => [m.label, m.party, m.reference, m.date, m.au])).toEqual([
       ['1 avance sur salaire d\'avril 2029', '', '', '2029-04-10', '2029-04-10'],
       ['1 versement de saisie sur salaire d\'avril 2029', '', '', '2029-04-12', '2029-04-12'],
-      ['Salaires et charges', '', 'VIR 12', '2029-04-20', undefined],
+      ['Salaires et charges', '', '', '2029-04-20', undefined],
       ['Frais avril', 'Frais bancaires', '', '2029-04-21', undefined],
       ['3 salaires d\'avril 2029', '', '', '2029-05-03', '2029-05-05'],
     ]);
@@ -79,7 +79,9 @@ describe('la paie en totaux, pour un comptable dont le mandat ne la comprend pas
     expect([...new Set(total.filter((l) => l.journal === 'PAIE').map((l) => l.label))].sort()).toEqual(['CNSS', 'Charges patronales', 'IRPP et contribution sociale', 'Salaire avril 2029', 'TFP et FOPROLOS', 'TFP et FOPROLOS à payer']);
     expect(total.filter((l) => l.label === 'Paiement salaire avril 2029' && l.debit).map((l) => l.date)).toEqual(['2029-05-03', '2029-05-05']);
     const pieces = (x: Ligne[]) => [...new Set(x.map((l) => `${l.numero} ${l.journal} ${l.piece} ${l.date}`))];
-    expect(pieces(total)).toEqual(pieces(nomme));
+    // La référence d'un salaire noté à la main nomme le salarié : sa nature la remplace.
+    expect(pieces(total)).toEqual(pieces(nomme).map((x) => x.replace('Salaire Karim Ayadi', 'Salaires et charges')));
+    expect(pieces(nomme).filter((x) => x.includes('Salaire Karim Ayadi'))).toHaveLength(1);
     const soldes = (x: Ligne[]) => { const s: Record<string, number> = {}; x.forEach((l) => { s[l.account] = r3((s[l.account] ?? 0) + l.debit - l.credit); }); return s; };
     expect(soldes(total)).toEqual(soldes(nomme));
     // Hela est payée seule ce jour-là : la banque dit ce qui en sort, comme le livre du serveur ; jamais à qui.

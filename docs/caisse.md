@@ -66,7 +66,7 @@ fond, « Fermer la caisse (Z)… » ; ouverte ailleurs : lequel, par qui), et «
 **sans voir** ce que le tiroir devrait contenir ; le serveur calcule l'**attendu** (le fond, plus les espèces encaissées
 pendant la session, moins l'argent rendu et ce que la paie a payé du tiroir, plus bas) et l'**écart**, et fige le **Z** sur ses propres tickets de la session : leur nombre, du premier au
 dernier numéro, le total TTC, la TVA, les paiements par mode, le fond, l'attendu, le compté, l'écart, qui, où, quand.
-(1.390.396) Un gros écart se recompte d'abord, une fois : voir plus bas.
+(1.390.397) Un gros écart se recompte d'abord, une fois : voir plus bas.
 Sur l'appareil qui tient la caisse, ou par le propriétaire ou un administrateur depuis ailleurs.
 
 **S4. Un Z ne change plus** (0057, `caisse.session_figee`) : une session fermée est un fait, même en écrivant en base.
@@ -370,7 +370,7 @@ le 05/10/2026 (« oui je valide »). Le code : `web/v10/caisse-tactile.txt` (les
   dans le ticket). À droite, le ticket : le client (une liste à toucher), mettre la vente en attente et la reprendre
   (l'horloge dit combien attendent), les lignes avec − / quantité / +, « % Remise » (au pavé), « Annuler le ticket »
   (qui se répare : « Annuler » sur le bandeau), le total et « Encaisser ».
-  (1.390.396, revue UE27) Un mot du nom ne se coupe plus en deux sur une tuile : trop long pour tenir à côté des initiales, il prend toute la
+  (1.390.397, revue UE27) Un mot du nom ne se coupe plus en deux sur une tuile : trop long pour tenir à côté des initiales, il prend toute la
   largeur. Le stock reste dans le cadre, et toucher une tuile ne change pas ses lignes : la suivante reste sous le doigt.
 - **L'article libre** : une désignation, un prix TTC, une TVA ; il se vend à ce prix, exactement (1.390.386). Il ne crée rien au Catalogue et ne sort rien du stock. La fenêtre
   demande ce que c'est (une marchandise, un produit fabriqué, un service) et propose ce que proposerait la fiche d'un article créé à
@@ -746,7 +746,7 @@ COLLAB-1, « rien n'est écrit à sa place ») : l'ouverture l'écrit pour tous 
 Tests : `tests/v10/caisse-fond-ouverture-1390-386.test.ts`, `tests/v10/deux-caisses-un-chiffre-1390-391.test.ts`,
 `tests/web/caisse-fond-1390-386.test.ts`, `tests/web/caisse-deux-tiroirs-1390-391.test.ts` ; preuves V25A à V25K, V33E à V33M.
 
-## Un fond mal tapé se corrige (1.390.396, 23/12/2026 ; essai S40)
+## Un fond mal tapé se corrige (1.390.397, 23/12/2026 ; essai S40)
 
 Le dernier Z comptait 1 120 dinars ; la vendeuse ouvrait en tapant 1 210. Le soir, le Z disait « il manque de l'argent » : 90,005 sortis
 au 658, dont cinq millimes de vrais, et 90 de trop en attente au 471. Aucune réponse ne disait « c'était une faute de frappe ».
@@ -764,9 +764,9 @@ au 658, dont cinq millimes de vrais, et 90 de trop en attente au 471. Aucune ré
   que SkanFact gardait. » Personne n'est accusé, et le propriétaire a le bouton sous la phrase.
 - Refusés, avec ce qui débloque : l'argent noté comme passé par une autre caisse (son tiroir en dépend), une période clôturée.
 
-Tests : `tests/v10/fond-mal-tape-1390-396.test.ts`, `tests/web/fond-mal-tape-1390-396.test.ts` ; preuves V41E à V41O.
+Tests : `tests/v10/fond-mal-tape-1390-397.test.ts`, `tests/web/fond-mal-tape-1390-397.test.ts` ; preuves V41E à V41O.
 
-## Un gros écart se recompte (1.390.396, 23/12/2026 ; revue UE2)
+## Un gros écart se recompte (1.390.397, 23/12/2026 ; revue UE2)
 
 Accord de Skander, le 23/12/2026. Le comptage se fait sans voir ce que le tiroir devait contenir, et le Z ne se défait pas : un billet oublié
 dans le compte devenait une perte, sortie au 658.
@@ -789,7 +789,7 @@ dans le compte devenait une perte, sortie au 658.
   la reçoit de nouveau ; un autre compte ferme.
 - Un écran d'avant cette version ne sait pas poser la question : il n'envoie pas `recompte`, et ferme comme avant.
 
-Tests : `tests/v10/recompter-1390-396.test.ts`, `tests/web/recompter-1390-396.test.ts` ; preuves V41T à V41ZD.
+Tests : `tests/v10/recompter-1390-397.test.ts`, `tests/web/recompter-1390-397.test.ts` ; preuves V41T à V41ZD.
 
 ## Le comptoir, après une journée de deux caisses (1.390.386, 23/12/2026)
 
@@ -817,7 +817,7 @@ Une boutique d'essai tenue par quatre personnes, sur deux niveaux. Ce que chacun
 - **Le ticket nomme ses gens** : « Servi par », avec la caisse quand il y en a plusieurs, « Remise accordée par », « Crédit accordé
   par ». Le serveur l'écrit dans le ticket : réimprimé un mois après, il le dit encore.
 - **Changer de caissier** prévient qui n'a pas posé son code (il ne reprendrait pas la main), et le pose d'ici.
-  (1.390.396, revue UE23) Personne d'autre n'a de code : le propriétaire et l'administrateur lisent qu'il leur faut un caissier dans l'équipe, et
+  (1.390.397, revue UE23) Personne d'autre n'a de code : le propriétaire et l'administrateur lisent qu'il leur faut un caissier dans l'équipe, et
   « Ouvrir l'équipe » y mène. Une caissière lit toujours comment chacun pose le sien, et comment reprendre la main avec son mot de passe.
 - **Sans réseau**, le bouton « Bon d'achat » s'éteint et la demande d'un code dit ce qui attend. Au paiement, un chiffre tapé va
   toujours au montant reçu : après un bouton touché, il se perdait et la vente passait sans dire la monnaie à rendre.
@@ -907,15 +907,15 @@ devient « Voir la facture », et le ticket réimprimé dit « Facturé : FAC-�
 **Un ticket n'est plus pris pour une facture, au bureau.** Il ne se duplique plus (la copie comptait une seconde vente), ne propose plus
 d'avoir, de contrat, de signature ni d'El Fatoora, et son PDF s'intitule « Ticket », plus « Facture TIC-… ».
 
-**Le timbre autour d'une mise à jour, ou d'un tarif qui change** (1.390.396, relecture). Un ticket imprimé sans réseau est parti avec son
+**Le timbre autour d'une mise à jour, ou d'un tarif qui change** (1.390.397, relecture). Un ticket imprimé sans réseau est parti avec son
 papier : il s'enregistre avec le timbre qu'il porte, zéro compris (sa page n'avait pas encore lu le tarif), ou un tarif d'avant ; refusé, il
 retenait tous les suivants. Un timbre qu'aucune règle n'a jamais fixé se refuse toujours. Au comptoir, en ligne, une page dont l'écart
 n'est que celui du timbre dit « Recharge la page, ta vente y reste » ; tout autre écart garde sa phrase.
 
-**Changer de nom dans la fenêtre** (1.390.396, relecture). Le serveur dit d'avance ce que coûte la facture au nom de quelqu'un sans fiche
+**Changer de nom dans la fenêtre** (1.390.397, relecture). Le serveur dit d'avance ce que coûte la facture au nom de quelqu'un sans fiche
 (`sansFiche`) : après un client exonéré, un autre nom doit le timbre, et la fenêtre le compte. Une fiche qui porte une carte d'identité, choisie
 sous « Une entreprise », passe sur « Un particulier » avec sa fiche. Le bouton suit le droit `caisse.ticket.facturer`
-(`droits.facturerTicket`) : un commercial l'a sans tenir de caisse. Preuves V42A à V42H.
+(`droits.facturerTicket`) : un commercial l'a sans tenir de caisse. Preuves V41ZE à V41ZL.
 
 **Où elle vit.** Au serveur, un type à part (`facture_ticket`, `0293`, `ventes.piece.reprend`), avec un index unique par ticket : aucune
 requête qui additionne des factures ne la voit. Dans le dossier, une liste à part (`facturesDeTickets`), jamais `documents`. Le livre

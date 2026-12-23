@@ -45,6 +45,10 @@ export function identiteALEmission(client: Json | null, societe: Json): Json {
   const C = codeDeLEcran<{ identiteALEmission: (c: Json | null, s: Json) => Json; migrateData: (d: Json) => { company?: Json } }>('core.js');
   return C.identiteALEmission(client ? commeLaV10(client) as Json : null, C.migrateData({ company: { ...societe } }).company ?? societe);
 }
+// (1.390.396) Le client d'une pièce faite à la caisse (la facture d'un ticket, l'avoir de son retour) : ce que son papier dit de lui,
+// rien d'autre (sa devise choisit le mot devant son numéro). Qui tient la caisse la relit sans lire les fiches.
+const mot = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+export const clientDeLaCaisse = (fiche: Json): Json => ({ name: mot(fiche.name), matricule: mot(fiche.matricule), address: adresseImprimee(fiche), ...(mot(fiche.currency) ? { currency: mot(fiche.currency) } : {}) });
 let teif: Teif | null = null;
 const T = () => (teif ??= charger('teif.js') as Teif);
 

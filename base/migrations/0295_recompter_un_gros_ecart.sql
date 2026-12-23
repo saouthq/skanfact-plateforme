@@ -1,4 +1,4 @@
--- (1.390.396, revue UE2, accord de Skander du 23/12/2026) Un gros écart se recompte avant de fermer (docs/caisse.md, « Un gros écart
+-- (1.390.397, revue UE2, accord de Skander du 23/12/2026) Un gros écart se recompte avant de fermer (docs/caisse.md, « Un gros écart
 -- se recompte »). La fermeture répond une fois « à recompter », sans montant ni sens, et le compte d'avant se garde : qui, quand,
 -- combien. Un responsable le lit sur le Z. Un par session, écrit une fois.
 create table caisse.recompte (

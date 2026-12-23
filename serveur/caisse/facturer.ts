@@ -24,7 +24,7 @@ import { appliquer, auComptoir, FACTURES_DE_TICKETS, garderLeTeif, societeDuDoss
 import { filtrer, mesRoles } from '../v10/droits.ts';
 import { enNombreV10, estObjet, nombreEnTexte, type Json } from '../v10/lecture.ts';
 import { reprendreAvantEmission } from '../v10/numerotation.ts';
-import { adresseImprimee, codeDeLEcran, commeLaV10, manquesAvantNumero } from '../v10/teif.ts';
+import { adresseImprimee, clientDeLaCaisse, codeDeLEcran, commeLaV10, identiteALEmission, manquesAvantNumero } from '../v10/teif.ts';
 import { creerBrouillon, DECIMALES, emettre, lirePieceBrute, resteAvant, timbreDeFactureSurLeTicket } from '../ventes/porte.ts';
 import { factureDuTicket, type LigneDuDossier } from './facture-liee.ts';
 import { codeDuResponsable } from './retour.ts';
@@ -183,7 +183,7 @@ export function routesFacturer(sessionOuverte: SessionOuverte): Route<never>[] {
       const surLeCompte = (await tx.query('select sur_compte > 0 c from caisse.ticket where piece = $1', [k.id])).rows[0]?.c === true;
       const duTicket = texte(k.ligne.contenu.clientId);
       const f = query.matricule ? await ficheDuMatricule(tx, ent, query.matricule) : (surLeCompte ? duTicket : texte(query.client) || duTicket) ? await ficheDuClient(tx, ent, surLeCompte ? duTicket : texte(query.client) || duTicket) : undefined;
-      // (1.390.396) `sansFiche` : ce que ça fait au nom de quelqu'un qui n'a pas de fiche. La fenêtre passe d'un client exonéré à un autre nom
+      // (1.390.397) `sansFiche` : ce que ça fait au nom de quelqu'un qui n'a pas de fiche. La fenêtre passe d'un client exonéré à un autre nom
       // sans redemander, et sans garder l'exonération du premier.
       const somme = async (client: Json | null) => {
         const timbre = await timbreDe(tx, ent, k, client), montant = depuisMillimes(timbre.montant, k.decimales);
@@ -230,7 +230,7 @@ export function routesFacturer(sessionOuverte: SessionOuverte): Route<never>[] {
 
       const societe = await societeDuDossier(tx, ent);
       const tk = k.ligne.contenu, jour = aujourdhuiATunis();
-      const copieClient: Json = { name: texte(c.client.name), matricule: texte(c.client.matricule), address: adresseImprimee(c.client) };
+      const copieClient = clientDeLaCaisse(c.client);
       const contenu: Json = { id: corps.id, type: 'facture', number: '', date: jour, dueDate: '', clientId: c.clientId, ...(c.passage ? { passage: c.passage } : {}), client: copieClient,
         duTicket: await redire(tx, ent, k, timbre.raison === 'sur_le_ticket'), subject: '', reference: '', lines: tk.lines, discountRate: tk.discountRate ?? 0, ...(tk.prixTtc === true ? { prixTtc: true } : {}), ...(tk.calcul === 2 ? { calcul: 2 } : {}),
         regimeTva: tk.regimeTva, currency: tk.currency, exchangeRate: tk.exchangeRate ?? '', lang: 'fr', notes: '', withholdingRate: 0, applyStamp: timbre.raison !== 'exonere', stampFee: 0, payments: [], status: 'envoyée' };
@@ -260,7 +260,9 @@ export function routesFacturer(sessionOuverte: SessionOuverte): Route<never>[] {
       if (r.totaux.totalTTC - r.totaux.timbre !== k.horsTimbre) throw new Refus('v10.ecart_montant', { valeurs: { ecran: versTexte(k.horsTimbre, k.decimales).replace('.', ','), serveur: versTexte(r.totaux.totalTTC - r.totaux.timbre, k.decimales).replace('.', ',') } });
       if (total !== corps.total) throw new Refus('v10.ecart_montant', { valeurs: { ecran: corps.total.replace('.', ','), serveur: total.replace('.', ',') } });
 
-      const emise: Json = { ...contenu, number: r.numero, stampFee: enNombreV10(versTexte(r.totaux.timbreBase, 3)), issuedTs: Date.now(),
+      // (1.390.396) Elle garde l'identité du jour, comme toute pièce émise (docs/facture-details.md) : le client retenu ici, passage
+      // compris, et l'entreprise telle que ses réglages la disent. Changer la fiche ou le téléphone ne réécrit pas le papier parti.
+      const emise: Json = { ...contenu, number: r.numero, stampFee: enNombreV10(versTexte(r.totaux.timbreBase, 3)), issuedTs: Date.now(), identite: identiteALEmission(copieClient, societe),
         payments: aEncaisser > 0n ? [{ id: `timbre-${corps.id}`, date: jour, amount: enNombreV10(versTexte(aEncaisser, k.decimales)), method: corps.mode, accountId: compte, reference: '', note: rendre(t('caisse.facture_note'), 'fr') }] : [] };
       if (c.entreprise) await garderLeTeif(tx, ent, qui.utilisateur, piece, { contenu: emise, client: copieClient, societe, origine: null, emise: r });
       // Le Z nomme le timbre, et qui l'a encaissé ; l'argent, `suivreLeTiroir` le note quand le dossier s'écrit.

@@ -1,4 +1,4 @@
--- (1.390.396, essai S40) Un fond de caisse mal tapé (docs/caisse.md, « Un fond mal tapé se corrige ») : 1 210 pour 1 120, et le Z du
+-- (1.390.397, essai S40) Un fond de caisse mal tapé (docs/caisse.md, « Un fond mal tapé se corrige ») : 1 210 pour 1 120, et le Z du
 -- soir annonçait 90 dinars manquants, sortis au 658. Tant que la caisse est ouverte, son fond se corrige ; chaque correction reste
 -- écrite, avec ce qu'il disait avant, ce qu'il dit après, qui l'a fait, et avec l'accord de qui. Une session fermée ne change toujours pas.
 create table caisse.fond_corrige (

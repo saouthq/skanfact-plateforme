@@ -1,4 +1,4 @@
-// Un gros écart se recompte avant de fermer (1.390.396, revue UE2 ; docs/caisse.md, « Un gros écart se recompte »). Ines compte 1 030 dans un
+// Un gros écart se recompte avant de fermer (1.390.397, revue UE2 ; docs/caisse.md, « Un gros écart se recompte »). Ines compte 1 030 dans un
 // tiroir de 1 050 :
 //   - la fermeture demande de recompter, une fois, sans montant ni sens ; le second envoi ferme, juste ou non ;
 //   - le premier compte se garde, et seul un responsable le lit sur le Z : la question ne sert pas à chercher ce qu'il devait contenir ;

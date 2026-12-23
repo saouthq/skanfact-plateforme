@@ -1,4 +1,4 @@
-// Un gros écart se recompte avant de fermer, à l'écran (1.390.396, revue UE2 ; docs/caisse.md, « Un gros écart se recompte »). Ines oublie un
+// Un gros écart se recompte avant de fermer, à l'écran (1.390.397, revue UE2 ; docs/caisse.md, « Un gros écart se recompte »). Ines oublie un
 // billet de dix : « Ton compte ne tombe pas juste. Tu recomptes ? », sans un montant. Elle recompte, la caisse se ferme juste. Le lendemain, au
 // téléphone, l'écart reste : elle ferme quand même, et dit ce qu'elle en sait. Salma lit le premier compte et le mot, et règle l'écart.
 

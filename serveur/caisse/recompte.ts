@@ -1,4 +1,4 @@
-// Un gros écart se recompte avant de fermer (1.390.396, revue UE2, accord de Skander du 23/12/2026 ; docs/caisse.md, « Un gros écart se
+// Un gros écart se recompte avant de fermer (1.390.397, revue UE2, accord de Skander du 23/12/2026 ; docs/caisse.md, « Un gros écart se
 // recompte »). Le tiroir se compte sans voir ce qu'il devrait contenir ; la fermeture, elle, ne se défait pas.
 //
 //   - Au-delà de l'écart réglé par l'entreprise, la fermeture répond « à recompter », UNE fois par session, sans montant ni sens. L'envoi

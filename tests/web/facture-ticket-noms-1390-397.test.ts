@@ -1,4 +1,4 @@
-// La fenêtre « Faire la facture » d'un ticket, quand le nom change (1.390.396, relecture ; docs/caisse.md, « La facture d'un ticket »). Amine,
+// La fenêtre « Faire la facture » d'un ticket, quand le nom change (1.390.397, relecture ; docs/caisse.md, « La facture d'un ticket »). Amine,
 // commercial, ne tient pas de caisse : le bouton est là quand même. L'usine est exonérée du timbre ; le même ticket, au nom d'un particulier ou
 // d'une entreprise neuve, le doit. Rym a une carte d'identité : choisie dans la liste, sa fiche se lit, au lieu de disparaître.
 
@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { atelier, jourDe, net, type Obj } from './atelier-ventes.ts';
 
 describe('la facture d\'un ticket, au bon nom', () => {
-  const a = atelier('facture-ticket-noms-1390-396');
+  const a = atelier('facture-ticket-noms-1390-397');
   const jour = jourDe(0), annee = jour.slice(0, 4);
 
   it('un client exonéré laisse la place à un autre nom, qui doit le timbre ; une carte d\'identité se lit comme un particulier ; un commercial a le bouton', async () => {

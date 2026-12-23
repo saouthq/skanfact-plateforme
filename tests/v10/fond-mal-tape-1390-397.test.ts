@@ -1,4 +1,4 @@
-// Un fond de caisse mal tapé (1.390.396, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige »). Ines ouvre en tapant 1 210 pour
+// Un fond de caisse mal tapé (1.390.397, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige »). Ines ouvre en tapant 1 210 pour
 // 1 120 : le Z annonçait 90 dinars manquants, sortis au 658, et 90 de trop attendaient au 471. Il ne manquait rien.
 //   - la caisse ouverte, le fond se corrige : qui, quand, avant, après, et la Trésorerie suit ;
 //   - après le Z, « le fond était mal tapé » annule les deux, sans réécrire le Z ;

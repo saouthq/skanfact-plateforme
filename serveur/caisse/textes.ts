@@ -122,7 +122,7 @@ declarerTextes({
   'caisse.fond_sans_responsable': 'ce fond s\'éloigne de ce que SkanFact gardait pour ce tiroir : il se corrige avec le code d\'un responsable présent',
   'caisse.fond_entre_caisses': 'cet argent est noté comme passé par la caisse « {nom} », et son tiroir en dépend. Si c\'est faux, supprime d\'abord ce virement dans la Trésorerie. Rien n\'a changé',
   'caisse.timbre_a_relire': 'cette page n\'a pas le bon timbre des tickets : {ecran} à l\'écran, {serveur} au serveur. Recharge la page, ta vente y reste, puis encaisse. Rien n\'a été vendu',
-  // (1.390.396) Le mot sur un écart qui reste au Z.
+  // (1.390.397) Le mot sur un écart qui reste au Z.
   'caisse.motif_ecart': 'ce mot s\'écrit sur un Z qui a un écart, par qui a fermé la caisse ou par un responsable',
   'caisse.motif_ecart_dit': 'ce Z a déjà son mot sur l\'écart : il ne se réécrit pas',
   'geste.caisse.ticket.facturer': 'faire la facture d\'un ticket de caisse',

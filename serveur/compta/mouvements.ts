@@ -61,7 +61,8 @@ export function ecrituresDuMouvement(famille: string, m: unknown, p: PlanDuDossi
   const kind = texte(m.kind), mode = texte(m.method), date = m.date as string;
   const n = NATURES[kind] ?? { sens: -1 as const, role: 'attente' as const };
   const nom = (id: string) => ctx.noms.get(id) || libelle('compta.libelle.mouvement.un_autre_compte', {});
-  const piece = texte(m.reference).trim() || nature(kind);
+  // La référence d'un salaire noté à la main nomme souvent le salarié (« Salaire Karim ») : la nature, là aussi (plus bas).
+  const piece = (kind === 'salaire' ? '' : texte(m.reference).trim()) || nature(kind);
   let tiers: string | null = null;
   const ecriture = (journal: 'BQ' | 'CA' | 'OD', entree: string, debit: string, credit: string): EcritureAEcrire[] => [{
     journal, date, origineType: 'mouvement', origine: famille, piece, tiers, libelle: entree,

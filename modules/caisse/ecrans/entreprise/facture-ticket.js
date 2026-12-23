@@ -138,7 +138,7 @@ window.SkanFactureTicket = function (o) {
         $('#ft-ok', root).textContent = du ? `Encaisser ${argent(p.aEncaisser)} et faire la facture` : 'Faire la facture';
       };
       const dessiner = () => { dessinerClient(); dessinerTimbre(); dessinerRecap(); };
-      // (1.390.396) Le nom change : l'exonération du client d'avant ne reste pas (« Rien à encaisser », et le serveur refusait).
+      // (1.390.397) Le nom change : l'exonération du client d'avant ne reste pas (« Rien à encaisser », et le serveur refusait).
       const aUnAutreNom = () => ({ ...p, client: null, ...p.sansFiche });
       // La fiche choisie, dans la case où elle se lit : une carte d'identité est celle d'un particulier. Elle disparaissait sous « Une entreprise ».
       const prendre = r => {

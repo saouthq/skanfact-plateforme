@@ -130,7 +130,7 @@ async function memesSommes(tx: Transaction, ent: string, fond: Json, decimales: 
   return lignes.filter((l) => enEntier(l.contenu.amount, decimales) === montant);
 }
 
-// ── Un fond mal tapé (1.390.396, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige ») ──
+// ── Un fond mal tapé (1.390.397, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige ») ──
 // 1 210 tapés pour 1 120 : le Z du soir annonçait 90 dinars manquants, sortis au 658, et l'ouverture en gardait 90 de trop, sans
 // contrepartie. Rien ne manquait. Ce qu'une ouverture a fait au tiroir : en plus, positif ; en moins, négatif.
 const valeurDuFond = (m: Json, tiroir: string, decimales: number) => (m.kind === 'virement' ? m.versAccountId === tiroir : ['apport', 'pret', 'autre-entree'].includes(texte(m.kind))) ? enEntier(m.amount, decimales) : -enEntier(m.amount, decimales);
@@ -255,7 +255,7 @@ export async function fondsAPreciser(tx: Transaction, ent: string, decimales: nu
   for (const f of l) {
     if (!aDire(f.contenu)) continue;
     const v = valeurDuFond(f.contenu, texte(f.contenu.accountId), decimales), auZ = f.ecart === null ? null : BigInt(f.ecart);
-    // (1.390.396) « Le fond était mal tapé » : tant que la caisse est ouverte, ou quand son Z a trouvé l'inverse. `ecartZ` : à montrer avec.
+    // (1.390.397) « Le fond était mal tapé » : tant que la caisse est ouverte, ou quand son Z a trouvé l'inverse. `ecartZ` : à montrer avec.
     const malTape = auZ === null ? BigInt(f.fond) - v >= 0n : malTapeApresZ(v, auZ);
     fonds.push({ session: f.session, caisse: f.caisse, qui: f.qui, le: f.le, ...(malTape ? { malTape, fond: versTexte(BigInt(f.fond), decimales), garde: versTexte(BigInt(f.fond) - v, decimales) } : {}), ...(malTape && auZ !== null ? { ecartZ: versTexte(auZ, decimales) } : {}), entree: f.contenu.kind === 'autre-entree', montant: versTexte(enEntier(f.contenu.amount, decimales), decimales), compte: texte(f.contenu.accountId), date: texte(f.contenu.date),
       deja: (await dejaNotes(tx, ent, f.contenu, decimales)).map((d) => ({ cle: d.cle, date: texte(d.contenu.date), nature: texte(d.contenu.kind), libelle: texte(d.contenu.label), autre: texte(d.contenu.accountId) === texte(f.contenu.accountId) ? texte(d.contenu.versAccountId) : texte(d.contenu.accountId) })) });

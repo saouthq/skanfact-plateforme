@@ -1,4 +1,4 @@
-// Un fond de caisse mal tapé, à l'écran (1.390.396, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige »). Le dernier Z comptait
+// Un fond de caisse mal tapé, à l'écran (1.390.397, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige »). Le dernier Z comptait
 // 1 120 ; Ines tape 1 210. Son Z ne l'accuse pas de 90 dinars que personne n'a pris, et Salma l'annule d'une réponse. Le lendemain, la même
 // faute se corrige la caisse ouverte ; corriger vers un tiroir plus maigre que ce que SkanFact gardait demande le code de Salma.
 
