@@ -1065,7 +1065,9 @@
   // que l'écran a déjà regardées (une écriture du livre au même montant sans ligne au relevé, les écritures d'avant le
   // premier relevé, le relevé qui ne suit pas le précédent).
   function piedBanque(R, EC) {
-    const t = (op, lab, v, attr = '') => `<span class="bqp-op" aria-hidden="true">${op}</span><span class="bqp-t"${attr}><small>${lab}</small><b>${esc(montant(Math.abs(v)))}</b></span>`;
+    // (1.390.385, N21) Le signe d'un terme du milieu est son opérateur ; les deux bouts (le solde du relevé, l'attendu au
+    // livre) n'en ont pas devant eux et portent le leur : un découvert de 12 832,680 se lisait « 12 832,680 ».
+    const t = (op, lab, v, attr = '') => `<span class="bqp-op" aria-hidden="true">${op}</span><span class="bqp-t"${attr}><small>${lab}</small><b>${esc(montant(op && op !== '=' ? Math.abs(v) : v))}</b></span>`;
     const sgn = v => (v < 0 ? '−' : '+');
     const nB = EC.banqueAll.length, nL = EC.livreRec.length;
     const dAutres = EC.banqueAll.filter(x => x.releve.id !== R.id).length;
@@ -1304,7 +1306,9 @@
         banqueState.cherche = ch.value; if (sel) delete banqueState.choix[sel.l.id]; const pos = ch.selectionStart; redessiner();
         const n2 = $('#bq-cherche'); if (n2) { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (_) { /* rien */ } }
       }, 160); };
-      ch.onkeydown = ev => { if (ev.key === 'Escape') { ch.blur(); if (banqueState.cherche) { banqueState.cherche = ''; if (sel) delete banqueState.choix[sel.l.id]; redessiner(); } } };
+      // (1.390.385) Échap annule aussi la relecture en attente : partie 160 ms plus tard, elle reprenait le curseur, et la
+      // lettre d'un menu ouvert entre-temps s'écrivait dans la recherche.
+      ch.onkeydown = ev => { if (ev.key === 'Escape') { clearTimeout(t); ch.blur(); if (banqueState.cherche) { banqueState.cherche = ''; if (sel) delete banqueState.choix[sel.l.id]; redessiner(); } } };
     }
 
     // Valider les proposées : les cochées, sinon toutes. Un seul appel, et un seul « Annuler » qui les défait toutes.
@@ -1482,7 +1486,7 @@
       } else if (/^[epadr]$/i.test(ev.key) && sel && sel.g !== 'ok' && !lectureSeuleLivre()) {
         // Les lettres du menu ⋯ (maquette) : E écrire, P une autre pièce, A au 471, D demander, R une règle.
         const g = gestesLigneBq(sel).find(a => a.note === ev.key.toUpperCase() && !a.off);
-        if (g) { ev.preventDefault(); g.run(); }
+        if (g) { ev.preventDefault(); void unSeulGeste('banque', async () => g.run()); }
       }
     };
     document.addEventListener('keydown', window.__bqClavier);
@@ -2107,10 +2111,11 @@
           if (tvaR.length && !tiersR && compte === brouillon.lignes[1].compte) ec.lignes.push(...tvaR);
           else if (tvaR.length) { const bq = ec.lignes[0]; ec.lignes[1] = { ...ec.lignes[1], debit: bq.credit, credit: bq.debit }; }
           delete ec.aChoisir; delete ec.regle;
+          let ecrite = false;
           try {
             const suivante = suivanteBq(dossier, R, ligne.id);
             const r = await api.saisir(dossier.id, s.annee, ec);
-            s.livre = r.livre;
+            s.livre = r.livre; ecrite = true;
             // Le mot RETENU se voit et se corrige dans la fenêtre (10.14.1) : le moteur propose le plus
             // long qui ne soit pas un mot bancaire (`motifDeLibelle`) — « FACTURE » retenu à la place de
             // « STEG » faisait proposer 606 sur le virement d'un client.
@@ -2135,7 +2140,11 @@
             banqueState.sel = suivante; banqueState.cherche = ''; delete banqueState.choix[ligne.id]; banqueState.coches.delete(ligne.id);
             banqueState.annonce = { sel: suivante, msg: `${ligne.libelle ? `« ${String(ligne.libelle).slice(0, 40)} » : ` : ''}brouillard créé au compte ${compte} et rapproché${suivante && suivante !== ligne.id ? ' ; la ligne suivante est choisie.' : '.'}`, defaire: null };
             drawLivres(root, dossier);
-          } catch (e) { const z = $('#bf-err', rootModal); if (z) { z.textContent = plainError(e); z.hidden = false; } else toast(plainError(e), 'error'); }
+          } catch (e) {
+            // (1.390.385, N22) L'écriture est entrée, la suite non (le réseau, une ligne prise entre-temps) : refaire le geste
+            // l'écrirait une seconde fois. La fenêtre se ferme et dit ce qui reste à faire.
+            if (ecrite) { close(); drawLivres(root, dossier); toast(`Le brouillard est créé, mais pas rapproché : ${plainError(e)} Choisis-le en face de la ligne.`, 'error'); return; }
+            const z = $('#bf-err', rootModal); if (z) { z.textContent = plainError(e); z.hidden = false; } else toast(plainError(e), 'error'); }
         };
       });
   }
@@ -3610,7 +3619,8 @@
       <div class="sx-jm-pied">${sxState.grille ? '' : '<button type="button" class="cp-plus" id="sx-jm-main">Une écriture à la main…</button>'}
         <p class="sx-touches">${SX_IC.clavier}<span><kbd>Tab</kbd> champ suivant · <kbd>↵</kbd> enregistre la pièce au brouillard et passe à la suivante · les pièces se rangent par date · plusieurs charges : « Ouvrir en lignes » ou « Une écriture à la main », la grille au clavier</span></p></div></section>`;
   }
-  async function enregistrerJmSx(root, dossier) {
+  const enregistrerJmSx = (root, dossier) => unSeulGeste('journal-du-mois', () => ecrireJmSx(root, dossier));
+  async function ecrireJmSx(root, dossier) {
     const m = moisSx(), pr = propositionJmSx(m);
     sxState.jmTente = true;
     if (pr.nouveau) { jmEnLignesSx(root, dossier); return; }

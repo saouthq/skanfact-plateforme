@@ -23,19 +23,50 @@
     const dansFenetre = !!b.closest('#modal-root, .modal-bg');
     dernierClic = { b, t: Date.now(), avant: dansFenetre && dernierClic && !dernierClic.b.closest('#modal-root, .modal-bg') ? dernierClic.b : (dansFenetre && dernierClic ? dernierClic.avant : null) };
   }, true);
-  const marquerOccupe = r => {
-    const c = dernierClic;
-    if (!c || Date.now() - c.t > 400) return;
-    const b = c.b.isConnected ? c.b : c.avant && c.avant.isConnected ? c.avant : null;
-    if (!b || b.dataset.occupe) return;
+  // (1.390.385, N22) Un geste enchaîne souvent plusieurs écritures (« Créer le brouillard » : saisir, retenir la règle,
+  // rapprocher) : le bouton se libérait à la fin de la première, et le second clic relançait le geste depuis le début —
+  // frais, CNSS et salaires écrits deux fois. À la fin d'un appel, le bouton reste retenu jusqu'au tour suivant ; une
+  // ÉCRITURE qui part avant se rattache à lui. Une lecture lancée par le redessin, elle, ne retient rien.
+  const ECRIT = /^(?:ajouter|annuler|arreter|cloturer|contrepasser|declarerHorsLivre|delete|derapprocher|ecrire|extourner|generer|importerEcrituresTableur|imputer|inviter|lettr|marquer|modifier|new|note|ouvrirSuivant|pointer|poser|proposer|question$|questionnaire|rapprocher|regler|relancer|reprendre|retirer|rouvrir|saisir|sansVerifier|save|signer|supprimer|valider)/;
+  const enCoursDe = new Map(); // bouton → les appels qui le retiennent
+  let suite = null;            // le bouton dont le dernier appel vient de finir, jusqu'au tour suivant
+  const marquerOccupe = (r, nom) => {
+    const c = dernierClic, ecrit = ECRIT.test(String(nom));
+    let b = ecrit && suite && suite.isConnected ? suite : null;
+    if (!b && c && Date.now() - c.t <= 400) b = c.b.isConnected ? c.b : c.avant && c.avant.isConnected ? c.avant : null;
+    if (!b || (b.dataset.occupe && !ecrit)) return;
+    enCoursDe.set(b, (enCoursDe.get(b) || 0) + 1);
     b.dataset.occupe = '1'; b.setAttribute('aria-busy', 'true');
-    const fin = () => { delete b.dataset.occupe; b.removeAttribute('aria-busy'); };
+    const fin = () => {
+      enCoursDe.set(b, enCoursDe.get(b) - 1); suite = b;
+      setTimeout(() => {
+        if (suite === b) suite = null;
+        if (enCoursDe.get(b) > 0) return;
+        enCoursDe.delete(b); delete b.dataset.occupe; b.removeAttribute('aria-busy');
+      }, 0);
+    };
     r.then(fin, fin);
   };
+  // (1.390.385, N22) Un geste parti du CLAVIER n'a pas de bouton à retenir : deux Entrée de suite dans le journal du mois
+  // écrivaient deux fois l'achat. Le même geste ne repart pas tant que le premier n'a pas fini.
+  const gestesEnCours = new Set();
+  async function unSeulGeste(cle, fn) {
+    if (gestesEnCours.has(cle)) return undefined;
+    gestesEnCours.add(cle);
+    try { return await fn(); } finally { gestesEnCours.delete(cle); }
+  }
+  // Les gestes du classeur et des pièces reçues (`api.classeur.deposer`, `api.pieces.joindre`) passaient à côté de la garde.
+  const ECRIT_CLASSEUR = /^(?:classer|courriel|demander|deposer|doubler|joindre|mois$|redemander)/, gardes = new Map();
+  const garde = o => new Proxy(o, { get(x, k) {
+    const f = x[k];
+    if (typeof f !== 'function') return f;
+    return (...a) => { const r = f.apply(x, a); if (r && typeof r.then === 'function' && ECRIT_CLASSEUR.test(String(k))) marquerOccupe(r, 'poser'); return r; };
+  } });
   const api = new Proxy(window.cabinet, { get(o, k) {
     const f = o[k];
+    if ((k === 'classeur' || k === 'pieces') && f) { if (!gardes.has(k)) gardes.set(k, garde(f)); return gardes.get(k); }
     if (typeof f !== 'function') return f;
-    return (...a) => { const r = f.apply(o, a); if (r && typeof r.then === 'function') marquerOccupe(r); return r; };
+    return (...a) => { const r = f.apply(o, a); if (r && typeof r.then === 'function') marquerOccupe(r, k); return r; };
   } });
 
   let S = null;                          // l'état du cabinet (sans la clé privée)
