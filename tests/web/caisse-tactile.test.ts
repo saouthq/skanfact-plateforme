@@ -326,6 +326,38 @@ describe('la caisse tactile, à l\'écran', () => {
       await p.locator(`[data-coupure="${i}"]`).click();
       for (const k of n) await p.locator(`#cs-pave-compte [data-touche="${k}"]`).click();
     };
+    // (1.390.396, revue UE1) Le Z ne se défait pas : Entrée ne ferme jamais la caisse. « Le tiroir est vide ? », Annuler, 5, Entrée :
+    // cinq billets de 50 comptés, le curseur sur la coupure suivante, et la caisse reste ouverte.
+    let fermetures = 0;
+    await p.route('**/caisse/fermer', async (r) => { fermetures += 1; await r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ motif: 'le serveur redémarre, réessaie', qui: [], bouton: null }) }); });
+    const curseur = () => p.evaluate(() => { const a = document.activeElement as HTMLElement | null; return a?.dataset.coupure ?? a?.id ?? ''; });
+    await p.locator('#cs-z').click();
+    await expect.poll(() => texte(p, '#modal-root h2')).toBe('Le tiroir est vide ?');
+    // Entrée ne répond pas « oui » non plus : ni d'office, ni sur le bouton.
+    await p.locator('#modal-root #ok').press('Enter');
+    expect(await p.locator('#modal-root #ok').count()).toBe(1);
+    await p.locator('#modal-root [data-close]').click();
+    await expect.poll(curseur).toBe('0');
+    await p.keyboard.type('5'); await p.keyboard.press('Enter');
+    expect(await p.locator('[data-coupure="0"]').getAttribute('aria-label')).toBe('Billets de 50 dinars : 5');
+    expect(await p.locator('[data-coupure="1"]').getAttribute('aria-pressed')).toBe('true');
+    // Même posé sur le bouton du Z, Entrée ne le sort pas, et l'écran dit quoi faire ; un chiffre y ramène au comptage.
+    await p.locator('#cs-z').focus(); await p.keyboard.press('Enter');
+    expect(await texte(p, '#cs-compte-refus')).toBe('Entrée ne ferme pas la caisse : clique sur le bouton, ou appuie sur Espace.');
+    await p.keyboard.type('3');
+    expect([await curseur(), await p.locator('[data-coupure="1"]').getAttribute('aria-label')]).toEqual(['1', 'Billets de 20 dinars : 3']);
+    expect(fermetures).toBe(0);
+    // Un refus du serveur : le curseur revient au comptage, et Entrée ne renvoie rien.
+    await p.locator('#cs-z').focus(); await p.keyboard.press('Space');
+    await expect.poll(() => texte(p, '#cs-compte-refus'), { timeout: 10_000 }).not.toBe('');
+    await expect.poll(curseur).toBe('1');
+    const envois = fermetures;
+    expect(envois).toBeGreaterThan(0);
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(500);
+    expect([fermetures, await p.locator('#cs-z').count(), await p.locator('#cs-ouverte').count()]).toEqual([envois, 1, 1]);
+    await p.unroute('**/caisse/fermer');
+    await compter(0, '0'); // aucun billet de 50
     await compter(1, '2'); // 2 billets de 20
     await compter(2, '1'); // 1 billet de 10
     await compter(3, '1'); // 1 pièce de 5
@@ -339,7 +371,7 @@ describe('la caisse tactile, à l\'écran', () => {
     // Ce que le tiroir devait contenir ne se voit pas avant le Z.
     expect(net(await p.locator('#cs-fermeture').innerText())).not.toContain('57,297');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-3-comptage.png') });
-    await p.locator('#cs-z').click();
+    await p.locator('#cs-z').focus(); await p.keyboard.press('Space'); // Espace, lui, ferme la caisse
     const z = () => texte(p, '#modal-root #cs-z-table');
     await expect.poll(z, { timeout: 10_000 }).toContain('Le tiroir devait contenir 57,297 DT Espèces comptées 57,290 DT 2 × 20 DT 40,000 DT 1 × 10 DT 10,000 DT 1 × 5 DT 5,000 DT 1 × 2 DT 2,000 DT 1 × 200 millimes 0,200 DT 1 × 50 millimes 0,050 DT 2 × 20 millimes 0,040 DT Écart − 0,007 DT');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-4-z.png') });

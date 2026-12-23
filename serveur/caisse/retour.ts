@@ -32,8 +32,9 @@ const contenu: z.ZodType<unknown> = z.lazy(() => z.union([z.number().int(), z.st
 const quantite = (v: unknown) => { try { return depuisTexte(nombreEnTexte(v), DECIMALES.quantite); } catch { return -1n; } };
 const meme = (a: unknown, b: unknown) => nombreEnTexte(a) === nombreEnTexte(b);
 
+// Le ticket, verrouillé (1.390.392) : sa facture demandée au même instant attend, et l'avoir la cite si elle est déjà faite.
 async function piece(tx: Transaction, entreprise: string, cle: string) {
-  return (await tx.query(`select contenu, revision, rang from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and cle = $2`, [entreprise, cle])).rows[0] as
+  return (await tx.query(`select contenu, revision, rang from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and cle = $2 for update`, [entreprise, cle])).rows[0] as
     { contenu: Json; revision: string; rang: number | null } | undefined;
 }
 

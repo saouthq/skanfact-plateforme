@@ -16,7 +16,7 @@ const neOuParti = (c: ChangementLu) => c.avant === null || c.apres === null;
 export async function planChange(tx: Transaction, entreprise: string, changements: ChangementLu[]): Promise<boolean> {
   const vrais = changements.filter(aVraimentChange);
   if (vrais.some((c) => c.collection === '_racine' && (c.cle === 'chartAccounts' || c.cle === 'auxiliaires' || c.cle === 'comptesCharges'))) return true;
-  if (vrais.some((c) => c.collection === 'accounts' && (neOuParti(c) || champ(c.avant, 'kind') !== champ(c.apres, 'kind') || champ(c.avant, 'isDefault') !== champ(c.apres, 'isDefault') || champ(c.avant, 'openingDate') !== champ(c.apres, 'openingDate')))) return true;
+  if (vrais.some((c) => c.collection === 'accounts' && (neOuParti(c) || champ(c.avant, 'kind') !== champ(c.apres, 'kind') || champ(c.avant, 'isDefault') !== champ(c.apres, 'isDefault') || champ(c.avant, 'sansCompte') !== champ(c.apres, 'sansCompte') || champ(c.avant, 'openingDate') !== champ(c.apres, 'openingDate')))) return true;
   const clients = vrais.filter((c) => (c.collection === 'clients' || c.collection === 'suppliers') && (neOuParti(c) || champ(c.avant, 'compteAux') !== champ(c.apres, 'compteAux')));
   if (!clients.length) return false;
   // Les comptes auxiliaires sont-ils tenus ? (un booléen à la racine du dossier)

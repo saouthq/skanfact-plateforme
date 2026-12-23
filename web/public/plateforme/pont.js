@@ -1364,8 +1364,8 @@
       // attendues, leur fin se dit (`reglesLues`, 1.357.0) ; le moteur les pose sur ce qui n'est pas émis (`poserReglesDuJour`).
       const lireRegle = (/** @type {string} */ code, /** @type {number} */ diviseur) => appel('GET', `/regles/${code}?date=${new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })}`)
         .then((r) => (r && r.valeur != null && /^\d+$/.test(String(r.valeur)) ? Number(r.valeur) / diviseur : 0));
-      const lireLesRegles = () => { reglesLues = Promise.all([lireRegle('retenue.seuil', 1000).then((v) => { seuilRetenue = v; }, () => undefined), lireRegle('fodec.taux', 10000).then((v) => { tauxFodec = v; }, () => undefined)])
-        .then(() => { /** @type {any} */ (window).SkanCore.poserReglesDuJour({ seuilRetenue, tauxFodec }); }); };
+      const lireLesRegles = () => { reglesLues = Promise.all([lireRegle('retenue.seuil', 1000).then((v) => { seuilRetenue = v; }, () => undefined), lireRegle('fodec.taux', 10000).then((v) => { tauxFodec = v; }, () => undefined), lireRegle('timbre.ticket', 1000).catch(() => numerotation?.timbre)]) // (1.390.392) le timbre d'un ticket : sans réseau, celui du dernier contact de la caisse
+        .then(([, , timbreTicket]) => { /** @type {any} */ (window).SkanCore.poserReglesDuJour({ seuilRetenue, tauxFodec, timbreTicket }); }); };
       lireLesRegles(); window.addEventListener('online', lireLesRegles);
       void appel('GET', '/efacture/signataire').then((lu) => { signaturePrete = !!(lu && lu.branche && lu.signataire); }).catch(() => undefined);
       const attente = await poste.lireAttente(ent).catch(() => null);

@@ -41,7 +41,7 @@
       navigate, nombreFr, ouvrirJustificatif, pagerBar, paginate, paieConfieeAuCabinet, paieState, panneauJustificatifs, pct,
       periodeValideeLue, peutEcrireAuCabinet, phraseAnnulationValidee, phrasePeriodeValidee, pl, plainError, poserDateField, poserGuideMoi,
       premierJourOuvert, refus, refusLecture, render, reportDirty, retirerJustificatif, routeOf, rowMenuCell, sansCabinetRelie, save,
-      setGuard, sPl, toast, toastUndo,
+      setGuard, sPl, toast, toastUndo, tvaChezCabinet,
       donnees: () => data, valide: () => valideCabinet });
     return !!(ecranPaie && feuille);
   });

@@ -435,6 +435,22 @@ rapprochement à écart nul, le loyer noté qui sort de « À surveiller » et d
 avec un comptable : les montants estimés (salaires des mois sans bulletin, déclaration du mois) restent des ordres de
 grandeur, marqués « estimés ».
 
+**1.390.394 (Y33), ce qu'on règle ensemble.** Cinq salaires payés en un seul ordre de virement font cinq mouvements ici et une
+ligne au relevé ; à plus de quatre, l'import la disait absente, et « Créer le mouvement » comptait la paie deux fois.
+- **Les groupes que le métier fait** (`groupesDuReleve`, core-2.js), sans limite de nombre, dans cet ordre : les salaires d'un
+  même jour et d'un même mode (un ordre de virement), avec les avances du même ordre, les salaires d'un mois, les règlements à
+  un fournisseur le même jour, ceux de plusieurs fournisseurs le même jour, ceux d'un client le même jour, une même référence ;
+  puis les chèques reçus de jours d'affilée, jours entiers. Ensuite seulement, deux à quatre mouvements quelconques (T1), où
+  une vente par carte n'entre plus : la banque verse des jours entiers de cartes.
+- **Une seule réponse** se propose, cochée, avec son mot (« 5 salaires payés le 07/04/2029 »). **Plusieurs** se montrent dans « à
+  toi de choisir », rien de coché ; ce qu'une ligne prend ne se prend plus sur une autre.
+- **Avant « Créer le mouvement »**, la même recherche, plus large (deux mois avant, deux semaines après, et un seul mouvement
+  du même montant) : si l'argent est déjà là, SkanFact le montre et propose de le pointer. Il regarde aussi ce qui est déjà
+  pointé depuis moins d'un mois : un relevé importé deux fois ne crée rien en double.
+- **La recherche est bornée** : les groupes se calculent une fois par relevé et se retrouvent par leur somme ; les sommes
+  quelconques se cherchent parmi les vingt mouvements les plus proches, et s'arrêtent à la cinquième réponse. Cinq cents lignes
+  face à cinq mille mouvements : un tiers de seconde sur une machine chargée.
+
 ### Fait en 1.299.0 (06/11/2026) : le pont — la remise de chèques jusqu'au Cabinet, l'état jusqu'au comptable
 
 La même menuiserie, jouée des deux côtés : Youssef encaisse trois chèques un par un (1 011,500, 1 755,845 et 728,637 DT,
