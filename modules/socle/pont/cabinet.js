@@ -33,6 +33,29 @@
       return paquets.concat(vides);
     },
   });
+  // (1.390.399) Ce qui arrive à un mois déposé se déclare dans le premier mois pas encore déposé, d'une année à l'autre : le livre
+  // d'une année connaît les déclarations de la suivante (`suivant`), et ce que celle d'avant, déposée jusqu'en décembre, laisse à
+  // déclarer (`avant`, compta.js `etatEnFinDExercice`). L'année d'avant ne se lit que si une pièce y est arrivée après un dépôt,
+  // et se garde une minute : ouvrir un dossier ne lit pas deux ans d'écritures pour rien. Pur : le pont donne de quoi lire.
+  /** @type {Map<string, { gestes: number, le: number, etat: any }>} */ const finsLues = new Map();
+  w.SkanExercices = Object.freeze({
+    /** @param {any} KC @param {{ cle: string, livre: any, annee: number, d: any, suivantOuvert: boolean, comptesChoisis: boolean, gestes: () => number, lire: (annee: number) => Promise<any> }} o @param {number} [loin] */
+    async lier(KC, o, loin = 0) {
+      const { livre, annee, d } = o, deposee = (/** @type {any} */ x) => !!(x.deposee && x.deposee.le);
+      livre.declarations = d.ici;
+      if (o.suivantOuvert || d.apres.length) livre.suivant = { declarations: d.apres };
+      if (!(d.tardives || o.comptesChoisis) || !d.avant.some((/** @type {any} */ x) => x.periode === `${annee - 1}-12` && deposee(x))) return;
+      // Plus loin en arrière, seulement si cette année-là a repris quelque chose de la précédente.
+      if (loin && !d.ici.some((/** @type {any} */ x) => deposee(x) && Object.keys(x.cases).some((k) => /Retard$/.test(k)))) return;
+      if (loin > 1) { livre.avantNonLu = true; return; }
+      const cle = `${o.cle}:${annee - 1}`, garde = finsLues.get(cle);
+      if (garde && garde.gestes === o.gestes() && Date.now() - garde.le < 60000) { livre.avant = garde.etat; return; }
+      const lue = await o.lire(annee - 1);
+      await w.SkanExercices.lier(KC, { ...o, livre: lue.livre, annee: annee - 1, d: lue.d, suivantOuvert: true }, loin + 1);
+      livre.avant = KC.etatEnFinDExercice(lue.livre);
+      finsLues.set(cle, { gestes: o.gestes(), le: Date.now(), etat: livre.avant });
+    },
+  });
   if (!w.cabinet || !w.Socle) return;
   /** @type {(methode: string, chemin: string, corps?: unknown) => Promise<any>} */
   const appel = w.Socle.porte('pont').appel;

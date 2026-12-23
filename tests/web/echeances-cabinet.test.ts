@@ -73,7 +73,7 @@ describe('les Échéances du Cabinet, à la souris', () => {
   }
 
   it('au bureau : la déclaration en retard, relancer un client, marquer déposée sans rien de prêt, l\'annuler, la vue Mois', async () => {
-    const { associe, cab, librairie } = await unCabinet();
+    const { associe, cab, librairie, menuiserie } = await unCabinet();
     const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
     await cx.clock.setFixedTime(LE_29);
     const p = await cx.newPage();
@@ -129,6 +129,9 @@ describe('les Échéances du Cabinet, à la souris', () => {
     await fen.locator('#ok').click();
     await expect.poll(() => p.locator('#toast').innerText()).toMatch(/Menuiserie Ben Ali : marquée déposée \(néant\)/);
     await expect.poll(() => ligne('Menuiserie Ben Ali').innerText()).toMatch(/Déposée/);
+    // (1.390.399) « Néant » dit zéro partout, la TVA comprise : ce n'est pas un mois dont on ignore les chiffres.
+    const neant = ((await api('GET', `/entreprises/${menuiserie.ent}/compta/declarations?annee=2026`, associe)).corps.declarations as { periode: string; cases: Record<string, string> }[]).find((d) => d.periode === '2026-09');
+    expect(neant?.cases).toMatchObject({ tvaCollectee: '0.000', tvaDeductible: '0.000', irpp: '0.000', aDecaisser: '0.000' });
     // Elle se défait : « Annuler « déposée » » dans son menu.
     await ligne('Menuiserie Ben Ali').getByRole('button', { name: /Les autres gestes/ }).click();
     await p.getByRole('menuitem', { name: /Annuler « déposée »/ }).click();

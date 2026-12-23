@@ -3053,7 +3053,7 @@
     const m = String(date || '').slice(0, 7);
     const dc = /^\d{4}-\d{2}$/.test(m) && !motifPeriodeValidee(date) ? lireLivreFd(livresState.livre).decl[m] : null;
     if (!(dc && dc.deposee)) return '';
-    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date ; sa TVA, à récupérer ou à payer, et sa retenue se déclarent dans le premier mois pas encore déposé, sur une ligne à part (À VÉRIFIER : le délai, et une déclaration rectificative à la place pour une vente oubliée).</span></span>`;
+    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date ; sa TVA, à récupérer ou à payer, et sa retenue se déclarent ${esc(KC.moisQuiDeclarera(livresState.livre, m))} (À VÉRIFIER : le délai, et une déclaration rectificative à la place pour une vente oubliée).</span></span>`;
   };
   // (CABSAISIE-10) Hors des bornes de l'exercice ouvert, une écriture tomberait dans un livre que l'écran ne montre pas.
   const motifHorsExercice = date => {
@@ -5477,7 +5477,7 @@
     // plus. Le lot DEMANDE : validées, elles entrent au livre de leur mois (le complément de la déclaration les reprend
     // si elles portent de la TVA) ; laissées, elles restent au brouillard et se nomment.
     const aussi = deposes.length ? await confirmDialog(deposes.length > 1 ? `${deposes.length} écritures tombent sur un mois déjà déposé` : 'Une écriture tombe sur un mois déjà déposé',
-      `<div id="lot-deposes"><p>${esc([...new Set(deposes.map(e => cap(moisLong(String(e.date || '').slice(0, 7)))))].join(', '))} : ${phraseMoisDepose(deposes.length > 1)}</p>
+      `<div id="lot-deposes"><p>${esc([...new Set(deposes.map(e => cap(moisLong(String(e.date || '').slice(0, 7)))))].join(', '))} : ${phraseMoisDepose(deposes)}</p>
        <p class="small muted">${esc(deposes.slice(0, 6).map(e => e.piece || e.libelle || '—').join(', '))}${deposes.length > 6 ? '…' : ''}</p></div>`,
       deposes.length > 1 ? 'Les valider aussi' : 'La valider aussi', false, 'Laisser au brouillard') : false;
     const aValider = aussi ? cibles : cibles.filter(e => !deposes.includes(e));
@@ -7851,7 +7851,7 @@
       $('#ok', layer).onclick = async () => {
         $('#ok', layer).disabled = true;
         try {
-          await api.declarerHorsLivre({ dossierId: D.id, periode, le: $('#ec-le', layer).value || K.today(), montant: choix === 'neant' ? '0' : $('#ec-montant', layer).value });
+          await api.declarerHorsLivre({ dossierId: D.id, periode, le: $('#ec-le', layer).value || K.today(), neant: choix === 'neant', montant: choix === 'neant' ? '0' : $('#ec-montant', layer).value });
           close();
           toast(`${x.t.court} ${deFr(D.name)} : marquée déposée${choix === 'neant' ? ' (néant)' : ''}.`);
           apres();
