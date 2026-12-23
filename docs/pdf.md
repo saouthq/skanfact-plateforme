@@ -7,8 +7,8 @@ la pièce, imprimée par un Chromium sans écran »). Ce document dit ce qui en 
 
 Dans un navigateur, « PDF » ouvrait la fenêtre d'impression : le fichier dépendait du navigateur, et un téléphone n'en
 faisait souvent rien. Maintenant le PDF **se télécharge**, sous le nom de la pièce (`FAC-2026-001_Client.pdf`, le nom que
-donnait déjà la v10), en une seconde environ, sur l'ordinateur comme au téléphone. Le message « PDF enregistré : … » de
-la v10 le confirme.
+donnait déjà la v10 ; sans accent depuis la 1.390.395, un Chrome qui n'est pas en UTF-8 l'appelait « download »), en une
+seconde environ, sur l'ordinateur comme au téléphone. Le message « PDF enregistré : … » de la v10 le confirme.
 
 Un serveur qui n'a pas encore son Chromium (tâche 0011 pas passée), une coupure ou une réponse illisible : la fenêtre
 d'impression revient, comme avant. Rien ne se perd.

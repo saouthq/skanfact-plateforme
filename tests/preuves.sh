@@ -4541,7 +4541,7 @@ prouver "la fenêtre qui annonce la somme des bons pour le montant de la facture
   "        const total = tInv ? tInv.netHT : 0;" "        const total = tInv ? bons.reduce((s, b) => s + C.computeTotals(b, company()).netHT, 0) : 0;" \
   "$LCW"
 prouver "la liste des commandes qui filtre sur le statut enregistré" modules/socle/ecrans/entreprise/app-1.js \
-  "        .filter(d => !s.st || effStatus(d) === s.st)" "        .filter(d => !s.st || d.status === s.st)" \
+  "        .filter(d => !s.st || etatDe(d) === s.st)" "        .filter(d => !s.st || d.status === s.st)" \
   "$LCW"
 prouver "le menu d'une commande livrée en partie sans « Livrer le reste »" modules/socle/ecrans/entreprise/app-1.js \
   "          if (suivi && suivi.bons.length && suivi.aProposer && d.status !== 'livrée') {" "          if (false) {" \
@@ -9357,7 +9357,7 @@ prouver "le panneau de l'export montré à un commercial" modules/socle/ecrans/e
   '  const exportVisible = () => !!bridge.droitsDossier().responsable;' '  const exportVisible = () => true;' \
   "$EXW"
 prouver "un fichier téléchargé sans le nom de l'entreprise" web/public/plateforme/pont.js \
-  "        a.download = r.nom;" "        a.download = 'export.jsonl';" \
+  ".nomDeFichier(r.nom);" ".nomDeFichier('export.jsonl');" \
   "$EXW"
 prouver "la ligne d'état qui pousse le panneau du dessous" web/public/plateforme/pont.js \
   ' id="export-etat" style="min-height: 1.5em"></p>' ' id="export-etat"></p>' \
@@ -24306,7 +24306,7 @@ prouver 'contrats 1.280 c : l'"'"'en-tête ne dit pas à quoi sert la page' modu
   '<p class="sous">Les factures qui reviennent toutes seules : abonnements, maintenances, forfaits</p>' '' \
   'l'"'"'en-tête, les quatre chiffres sur tous les contrats ; « À générer » filtre la liste ; au téléphone rien ne déborde'
 prouver 'autres 1.281 a : le montant de l'"'"'année compte les brouillons et les annulées' modules/socle/ecrans/entreprise/app-1.js \
-  '!ANNULE.includes(effStatus(d)) && effStatus(d) !== '"'"'brouillon'"'"'' 'true' \
+  '!ANNULE.includes(etatDe(d)) && etatDe(d) !== '"'"'brouillon'"'"'' 'true' \
   'l'"'"'en-tête, les quatre chiffres de l'"'"'onglet, les onglets ; « Brouillons » filtre, « À facturer » ouvre la facturation ; au téléphone rien ne déborde'
 prouver 'autres 1.281 b : « À facturer » n'"'"'ouvre pas la facturation des bons' modules/socle/ecrans/entreprise/app-1.js \
   'if (x.dataset.aller === '"'"'facturer'"'"') return facturerDesBons(); ' '' \
@@ -28354,7 +28354,7 @@ prouver 'tournée 1.357.3 j : un bon dont la facture attend en brouillon se dit 
   'f && f.number && !['\''brouillon'\'', '\''annulée'\''].includes(effStatus(f)) ? (C.resteDuBon' 'f ? (C.resteDuBon' \
   "$BLT"
 prouver 'tournée 1.357.3 k : la pastille d'\''un bon facturé dit « Signé »' 'modules/socle/ecrans/entreprise/app-1.js' \
-  'const st = stored && doc.type === '\''livraison'\'' ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || '\''brouillon'\'';' 'const st = (stored && stored.status) || doc.status || '\''brouillon'\'';' \
+  'const st = stored && (isDelivery || isProforma) ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || '\''brouillon'\'';' 'const st = (stored && stored.status) || doc.status || '\''brouillon'\'';' \
   "$BLT"
 prouver 'tournée 1.357.3 l : la puce Statut d'\''un bon facturé dit « Signé »' 'modules/socle/ecrans/entreprise/app-1.js' \
   'etq('\''statut'\'', '\''Statut'\'', optionStatutPiece(doc.status), '\'''\'')' 'etq('\''statut'\'', '\''Statut'\'', optionStatut(doc.status, doc.type), '\'''\'')' \
@@ -39097,6 +39097,72 @@ prouver $'V39Q — un prix retapé hors taxe se dit encore « pas juste »' modu
   $'    if (Math.abs(htDeTtc(l.puTtc, taux) - (Number(l.unitPrice) || 0)) > 1e-5) return null;\n' \
   $'' \
   $'un prix TTC tapé qu\'aucun hors taxe ne redonne se dit, avec les deux prix voisins qui, eux, se tiennent'
+
+# 1.390.395 — des papiers irréprochables chez le client (docs/facture-details.md).
+prouver $'V40A — un contrat en anglais propose ses clauses en français' modules/socle/moteur/core-2.js \
+  $'...(lang === \'en\' ? CLAUSES_EN : DEFAULT_CLAUSES)' \
+  $'...DEFAULT_CLAUSES' \
+  $'sept clauses en anglais, avec leurs titres, et la facturation au prix du forfait'
+prouver $'V40B — les titres des clauses anglaises en français' modules/socle/moteur/core-2.js \
+  $'resteEnFrancais(clauses[k])) ? CLAUSE_LABELS_EN[k] : label)' \
+  $'resteEnFrancais(clauses[k])) ? label : label)' \
+  $'sept clauses en anglais, avec leurs titres, et la facturation au prix du forfait'
+prouver $'V40C — un forfait facturé mensuellement' modules/socle/moteur/core-2.js \
+  $'? \'an\' : \'prix\';' \
+  $'? \'an\' : \'mois\';' \
+  $'au mois, à l\'année, ou au prix des lignes'
+prouver $'V40D — la clause réécrite redevient celle de SkanFact' modules/socle/moteur/core-2.js \
+  $'if (ecrites[k] != null && !estClauseProposee(k, ecrites[k])) out[k] = ecrites[k];' \
+  $'' \
+  $'un texte proposé suit ; une clause réécrite ou vidée reste, et se dit restée en français'
+prouver $'V40E — un contrat signé change de clauses' modules/socle/moteur/core-2.js \
+  $'    if (parti) return { ...DEFAULT_CLAUSES, ...ecrites };\n' \
+  $'' \
+  $'parti chez le client, un contrat garde son texte et ses titres'
+prouver $'V40F — un contrat part sans garder les clauses qu\'il imprime' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (stored.type === \'contrat\') stored.clauses = C.clausesDuContrat(stored, company());\n' \
+  $'' \
+  $'un contrat gardé avant, envoyé depuis la liste, part avec les clauses qu\'il imprime'
+prouver $'V40G — la clause restée en français ne se dit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'enFrancais.includes(k) ? \'Restée en français : le contrat est en anglais.\' : \'\'' \
+  $'\'\'' \
+  $'un contrat en anglais a ses clauses en anglais ; la clause réécrite reste, et l\'écran dit qu\'elle est en français'
+prouver $'V40H — l\'objet d\'un avoir anglais en français' modules/socle/moteur/core-2.js \
+  $'    [/^Avoir sur facture /, () => \'Credit note on invoice \'],\n' \
+  $'' \
+  $'ce que la personne a tapé ne se traduit pas, et la pièce en français ne change pas d\'un mot'
+prouver $'V40I — l\'objet d\'une pièce anglaise s\'imprime sans se traduire' modules/socle/moteur/core-2.js \
+  $'font-size:10.5pt">${escapeHtml(dit(doc.subject))}</div>' \
+  $'font-size:10.5pt">${escapeHtml(doc.subject)}</div>' \
+  $'1.390.395 : aucune pièce en anglais ne garde un mot français'
+prouver $'V40J — le relevé anglais garde « Avoir sur facture »' modules/socle/moteur/core-2.js \
+  $'const libelle = l => dansSaLangue(l.libelle, lang, l.contrat) || (' \
+  $'const libelle = l => l.libelle || (' \
+  $'le relevé, le reçu et l\'essai lui-même'
+prouver $'V40K — le reçu d\'un client anglais en français' modules/socle/moteur/core-2.js \
+  $'const en = r.lang === \'en\', mot =' \
+  $'const en = false, mot =' \
+  $'le relevé, le reçu et l\'essai lui-même'
+prouver $'V40L — la caisse ne sait pas la langue du client' serveur/caisse/compte.ts \
+  $'\'currency\', \'lang\'];' \
+  $'\'currency\'];' \
+  $'Hédi prend à crédit, dépasse, puis paie un autre jour : chaque Z tombe juste'
+prouver $'V40M — le PDF d\'une proforma part tamponné sans rien demander' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const doc = await pieceAExporter(piece);\n' \
+  $'    const doc = piece;\n' \
+  $'le PDF d\'une proforma demande si elle part ; facturée, elle n\'est plus à finir'
+prouver $'V40N — une proforma facturée reste à finir et envoyer' modules/socle/ecrans/entreprise/app-1.js \
+  $'type === \'proforma\' ? etatAffichePiece(d) : effStatus(d)' \
+  $'effStatus(d)' \
+  $'le PDF d\'une proforma demande si elle part ; facturée, elle n\'est plus à finir'
+prouver $'V40O — une facture annulée finit encore la proforma' modules/socle/moteur/core-2.js \
+  $'if (f.type !== \'facture\' || !f.number || f.deposit || [\'brouillon\', \'annulée\'].includes(effectiveStatus(f, data, data.company))) return;\n        [f.fromDocId' \
+  $'if (f.type !== \'facture\' || !f.number || f.deposit) return;\n        [f.fromDocId' \
+  $'tirée d\'elle, ou de son bon ; pas en brouillon, ni annulée, ni la facture d\'une autre'
+prouver $'V40P — un nom accentué devient « download »' modules/socle/moteur/compta-1.js \
+  $'\n      .normalize(\'NFD\').replace(/[^\\x20-\\x7e]/g, \'\')' \
+  $'' \
+  $'dans un Chrome qui n\'est pas en UTF-8, le PDF garde son numéro et son extension'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

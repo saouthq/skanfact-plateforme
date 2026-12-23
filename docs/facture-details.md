@@ -374,6 +374,38 @@ seule se solde à l'encaissement. Extraire la TVA du TTC, comme la caisse, atten
 Essais : `tests/moteur/ecart-reglement-1390-394`, `tests/v10/ecart-reglement-1390-394`, `tests/web/ecart-reglement-1390-394`.
 Preuves : `V39A` à `V39Q`.
 
+## 1.390.395 : des papiers irréprochables chez le client (Youssef : Y8, Y41, Y43, Y48)
+
+**Un contrat en anglais a ses clauses en anglais (Y43).** Il se signait à Berlin avec sept clauses en français. Les textes
+proposés existent dans les deux langues, titres compris (`clausesProposees`, `core-2.js`), et la clause de paiement suit ce que le
+contrat vend : « facturées mensuellement » dès qu'une ligne se vend au mois, « annuellement » à l'année, sinon « au prix indiqué
+ci-dessus, déduction faite des sommes déjà versées ».
+
+- **Tant qu'il est en brouillon**, un texte proposé suit la langue et les lignes, même enregistré avant (`clausesDuContrat`) ; une
+  clause réécrite ou vidée reste celle de la personne. Sur un contrat en anglais, elle se dit « Restée en français » sous son titre
+  et dans « Avant d'envoyer », qui y mène.
+- **Envoyé ou signé**, plus rien ne change : il garde le texte qu'il imprimait (`marquerPartie`), et ses titres avec.
+- Les textes, dans les deux langues, sont des formulations courantes : À FAIRE RELIRE par un juriste. La durée de douze mois et sa
+  reconduction restent proposées aussi pour un forfait : **à décider** (`docs/a-decider.md`).
+
+**Une pièce en anglais ne garde pas un mot français (Y8).** L'objet et les cinq motifs proposés d'un avoir, la ligne d'un acompte ou
+de son solde, le mois d'une facture de contrat, « client de passage » : ces phrases que SkanFact écrit lui-même restent en français
+dans le dossier, comme les unités, et `dansSaLangue` les traduit en les imprimant. Le relevé et le reçu d'un compte réglé à la caisse
+suivent la langue du client. Ce qu'une personne a tapé ne se traduit jamais. Un essai fabrique toutes les pièces avec un contenu tapé
+en anglais et y cherche le moindre accent ou mot français : il en reste une phrase, celle du timbre, que la loi donne en français.
+
+**La proforma qu'on joint, et celle qui est finie (Y41).** « PDF » sur une proforma ou un bon en brouillon demande s'il part : prêt,
+le PDF n'a pas de tampon ; « Pas encore », il porte « BROUILLON ». Le statut, lui, change avec l'envoi. Une proforma dont la facture
+est émise (tirée d'elle ou de son bon de livraison, `factureDeLaProforma`) se dit « Facturée » partout : la liste, son filtre, ses
+tuiles, sa page. Une facture annulée la rend à son statut.
+
+**Le nom d'un fichier téléchargé (Y48).** Un Chrome dont la machine n'est pas réglée en UTF-8 (un Linux sans langue choisie) remplace
+tout nom accentué par « download », sans numéro ni « .pdf » : reproduit, puis tenu par un essai qui lance ce Chrome-là. Tous les
+fichiers que SkanFact nomme passent par `nomDeFichier` (`compta-1.js`) : `FAC-2026-001_Patisserie_Nesrine.pdf`. Une pièce jointe
+garde le nom que son auteur lui a donné.
+
+Essais : `tests/moteur/papiers-en-anglais-1390-395`, `tests/web/papiers-1390-395`. Preuves : `V40A` à `V40P`.
+
 ## Ce qui reste (À FAIRE)
 
 - **Les matricules gardés tels qu'écrits avant E4** (sur le serveur d'essai seulement : des entreprises fictives

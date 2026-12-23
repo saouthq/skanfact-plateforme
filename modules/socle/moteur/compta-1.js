@@ -61,15 +61,6 @@
     if (isNaN(d.getTime())) return '';
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  // (1.390.395, Y48) Le nom d'un fichier que le navigateur enregistre. Un Chrome dont la machine n'est pas en UTF-8 remplaçait
-  // tout nom accentué par « download » : « FAC-2029-028_Pâtisserie_Nesrine.pdf » perdait son numéro et son « .pdf ». Le nom
-  // s'écrit sans accent, avec les seules lettres que toute machine accepte ; le numéro et l'extension restent toujours.
-  function nomDeFichier(nom) {
-    const s = String(nom == null ? '' : nom).replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/æ/g, 'ae').replace(/Æ/g, 'AE').replace(/ß/g, 'ss').replace(/[–—]/g, '-').replace(/’/g, '\'')
-      .normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]/g, '_');
-    const point = s.lastIndexOf('.'), ext = point < 0 ? '' : s.slice(point);
-    return ((point < 0 ? s : s.slice(0, point)).replace(/[\s_-]+$/, '') || 'document') + ext;
-  }
   // 10.12.0 (U-28) — un mois dans une phrase se dit « juillet 2026 », jamais « 2026-07 » : c'est la
   // même règle que fmtJour (C-04), sur la dernière forme machine qui sortait encore du moteur.
   const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
@@ -82,6 +73,15 @@
   // ÉCRITURE du livre, relue dans le journal et le grand livre. Avril, août et octobre commencent
   // par une voyelle ; le jumeau de `de()` du Cabinet (Cabinet 1.0.0), pour un moteur qui ne le charge pas.
   const deMois = label => (/^[aeiouéèê]/i.test(String(label || '')) ? 'd\'' : 'de ') + String(label || '');
+  // (1.390.395, Y48) Le nom d'un fichier que le navigateur enregistre. Un Chrome dont la machine n'est pas en UTF-8 remplaçait
+  // tout nom accentué par « download » : « FAC-2029-028_Pâtisserie_Nesrine.pdf » perdait son numéro et son « .pdf ». Le nom
+  // s'écrit sans accent, avec les seules lettres que toute machine accepte ; le numéro et l'extension restent toujours.
+  function nomDeFichier(nom) {
+    const s = String(nom == null ? '' : nom).replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/æ/g, 'ae').replace(/Æ/g, 'AE').replace(/ß/g, 'ss').replace(/[–—]/g, '-').replace(/’/g, '\'')
+      .normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]/g, '_');
+    const point = s.lastIndexOf('.'), ext = point < 0 ? '' : s.slice(point);
+    return ((point < 0 ? s : s.slice(0, point)).replace(/[\s_-]+$/, '') || 'document') + ext;
+  }
 
   // (1.324.0) Ce qu'une pièce dit de l'écart entre deux sociétés d'un même groupe (serveur/groupe.ts, `entreSocietes`) :
   // une facture de l'une absente des achats de l'autre, un achat noté chez l'une sans facture de ce numéro chez l'autre,

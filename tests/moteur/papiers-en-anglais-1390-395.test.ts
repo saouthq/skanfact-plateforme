@@ -14,8 +14,9 @@ const C = ecranDeLaPlateforme('core.js') as {
   ligneDeMaintenance: (x: Obj) => Obj; releveClient: (d: Obj, id: string, s: Obj, o?: Obj) => Obj; releveHtml: (r: Obj, s: Obj, o?: Obj) => string;
   recuDeCompteHtml: (r: Obj, s: Obj) => string; clausesDuContrat: (d: Obj, s?: Obj) => Record<string, string>; clausesProposees: (d: Obj, s?: Obj) => Record<string, string>;
   clausesEnFrancais: (d: Obj, s?: Obj) => [string, string][]; CLAUSE_LABELS: [string, string][]; DEFAULT_CLAUSES: Record<string, string>; MOTIFS_AVOIR: [string, string][];
-  dansSaLangue: (t: unknown, l: string, contrat?: boolean) => string;
+  dansSaLangue: (t: unknown, l: string, contrat?: boolean) => string; factureDeLaProforma: (d: Obj, p: Obj) => Obj | null;
 };
+const K = ecranDeLaPlateforme('compta.js') as { nomDeFichier: (nom: unknown) => string };
 const lisible = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, '\'').replace(/&[a-z]+;/g, ' ').replace(/[\s\u00a0\u202f]+/g, ' ');
 // Une lettre accentuée, ou un mot que l'anglais n'écrit pas (ou pas dans ce sens) : les pièces de cet essai n'en tapent aucun.
 const FRANCAIS = /[àâçéèêëîïôœùûüÀÂÇÉÈÊÎÔŒÙÛ]|\b(?:le|la|les|du|des|une|et|est|sur|pour|par|avec|sans|aux?|dans|chaque|cette|qui|que|facture|devis|avoir|acompte|solde|remise|retenue|timbre|objet|motif|montant|reste|taux|jour|jours|mois|annee|forfait|heure|unite|banque|carte|espèces|contrat|bon|livraison|commande|fournisseur|matricule|fiscal|capital social|prestations?|prestataire|paiement|client de passage|tva|ttc|ht|dt|janvier|avril|mai|juin|juillet|septembre|octobre|novembre)\b/i;
@@ -100,6 +101,30 @@ describe('1.390.395 : aucune pièce en anglais ne garde un mot français', () =>
     expect(C.dansSaLangue('Acompte de 32,5 % sur le devis DEV-2026-004', 'en')).toBe('Deposit of 32.5% on quote DEV-2026-004');
     expect(C.dansSaLangue('Acompte de 1\u00a0500,000\u00a0DT TTC sur le devis DEV-2026-004 (soumis à la FODEC)', 'en')).toBe('Deposit of 1,500.000\u00a0TND incl. VAT on quote DEV-2026-004 (subject to FODEC)');
     for (const t of ['Avoir sur facture FAC-2026-001', 'Prestation non faite', 'Acompte déjà facturé (FAC-1)']) expect(C.dansSaLangue(t, 'fr', true)).toBe(t);
+  });
+});
+
+describe('1.390.395 : une proforma dont la facture est émise est finie', () => {
+  const doc = (id: string, type: string, plus: Obj = {}): Obj => piece(type, { id, number: id.toUpperCase(), status: 'brouillon', ...plus });
+  const facturee = (...docs: Obj[]) => (C.factureDeLaProforma({ company: societe, clients: [client], documents: [doc('p', 'proforma'), ...docs] }, { id: 'p' }) ?? {}).id ?? null;
+  it('tirée d\'elle, ou de son bon ; pas en brouillon, ni annulée, ni la facture d\'une autre', () => {
+    const emise = { status: 'envoyée' };
+    expect(facturee(doc('f', 'facture', { ...emise, fromDocId: 'p' }))).toBe('f');
+    expect(facturee(doc('b', 'livraison', { fromDocId: 'p' }), doc('f', 'facture', { ...emise, fromDocId: 'b' }))).toBe('f');
+    expect(facturee(doc('b', 'livraison', { fromDocId: 'p' }), doc('f', 'facture', { ...emise, bonsLivraison: [{ id: 'z', number: 'Z' }, { id: 'b', number: 'B' }] }))).toBe('f');
+    expect(facturee(doc('f', 'facture', { number: '', fromDocId: 'p' }))).toBe(null);
+    expect(facturee(doc('f', 'facture', { status: 'annulée', fromDocId: 'p' }))).toBe(null);
+    expect(facturee(doc('f', 'facture', { ...emise, fromDocId: 'autre' }))).toBe(null);
+    // Un acompte demandé sur le devis d'origine ne la termine pas.
+    expect(facturee(doc('f', 'facture', { ...emise, fromDocId: 'p', deposit: { percent: 30, quoteId: 'q', quoteNumber: 'DEV-1' } }))).toBe(null);
+  });
+});
+
+describe('1.390.395 : le nom d\'un fichier garde son numéro et son extension', () => {
+  it('sans accent, sans lettre qu\'une machine refuse', () => {
+    const lus: [string, string][] = [['FAC-2026-028_Pâtisserie_Nesrine.pdf', 'FAC-2026-028_Patisserie_Nesrine.pdf'], ['FAC-2026-028_Pa\u0302tisserie_Œuvre.pdf', 'FAC-2026-028_Patisserie_OEuvre.pdf'],
+      ['FAC-2026-028_مخبزة.pdf', 'FAC-2026-028.pdf'], ['عقد.pdf', 'document.pdf'], ['Relevé — août 2026.csv', 'Releve - aout 2026.csv'], ['a/b:c.zip', 'a_b_c.zip'], ['export', 'export']];
+    for (const [nom, lu] of lus) expect(K.nomDeFichier(nom)).toBe(lu);
   });
 });
 

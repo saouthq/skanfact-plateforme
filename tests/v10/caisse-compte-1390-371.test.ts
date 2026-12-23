@@ -79,10 +79,10 @@ const mots = (r: Reponse) => JSON.stringify(r.corps);
 describe('la vente sur le compte du client', () => {
   it('Hédi prend à crédit, dépasse, puis paie un autre jour : chaque Z tombe juste', async () => {
     const { nadia, sami, ent, ouvrir, fermer, vendre, compte, regler, accord } = await epicerie();
-    // Le caissier choisit un client sans lire sa fiche : son nom, son téléphone, sa liste de prix, son délai ; rien d'autre.
+    // Le caissier choisit un client sans lire sa fiche : son nom, son téléphone, sa liste de prix, son délai, la langue de son reçu ; rien d'autre.
     expect((await appeler('GET', `/entreprises/${ent}/dossier-v10`, sami.jeton)).corps.objets).not.toContainEqual(expect.objectContaining({ collection: 'clients' }));
-    expect((await appeler('POST', `/entreprises/${ent}/dossier-v10`, nadia.jeton, { changements: [{ collection: 'clients', cle: 'salma', rang: 2, revision: null, contenu: { id: 'salma', name: 'Salma', phone: '20 000 000', email: 'salma@exemple.tn', notes: 'Mauvaise payeuse', creditLimit: 5 } }] })).statut).toBe(200);
-    expect(((await appeler('GET', `/entreprises/${ent}/caisse/clients`, sami.jeton)).corps.clients as unknown[])[2]).toEqual({ id: 'salma', name: 'Salma', phone: '20 000 000' });
+    expect((await appeler('POST', `/entreprises/${ent}/dossier-v10`, nadia.jeton, { changements: [{ collection: 'clients', cle: 'salma', rang: 2, revision: null, contenu: { id: 'salma', name: 'Salma', phone: '20 000 000', lang: 'en', email: 'salma@exemple.tn', notes: 'Mauvaise payeuse', creditLimit: 5 } }] })).statut).toBe(200);
+    expect(((await appeler('GET', `/entreprises/${ent}/caisse/clients`, sami.jeton)).corps.clients as unknown[])[2]).toEqual({ id: 'salma', name: 'Salma', phone: '20 000 000', lang: 'en' });
     await ouvrir('50');
     // 20 DT : 5 en espèces, 15 sur son compte. Dans son encours : le caissier vend seul.
     const v1 = await vendre('t1', 'hedi', 2, 5);
