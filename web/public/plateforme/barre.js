@@ -491,7 +491,7 @@
     if (poste.hors && poste.attente) l.push({ cle: `hors-${poste.attente}`, ic: 'nuage', ton: 'attire', html: `<b>Hors ligne</b> : ${poste.attente} ${poste.attente > 1 ? 'changements attendent' : 'changement attend'} le réseau`, sous: 'Ils partiront seuls à son retour', faire: () => {} });
     // Ce que l'application ajoute (le Cabinet : les pièces reçues, les clients qui attendent une réponse).
     if (typeof w.__nouvelles === 'function') for (const x of w.__nouvelles() || []) l.push({ ...x, ic: /** @type {keyof typeof IC} */ (x.ic in IC ? x.ic : 'bulle') });
-    if (majPrete) l.push({ cle: 'maj', ic: 'rafraichir', ton: '', html: 'Une nouvelle version de <b>SkanFact</b> est prête', sous: 'Recharger la page l\'installe', faire: () => location.reload() });
+    if (majPrete) l.push({ cle: 'maj', ic: 'rafraichir', ton: '', html: 'Une nouvelle version de <b>SkanFact</b> est prête', sous: 'Recharger la page l\'installe', faire: () => w.SkanEcrans.recharger() });
     return l;
   }
   const lues = () => /** @type {string[]} */ (lire('nouvellesLues', []) || []);
@@ -968,7 +968,7 @@
     if (tel) { if (tel.dataset.tel === 'creer') ouvrirCreer(tel); else if (ecranTel) fermerPlus(); else ouvrirPlus(); return; }
     if (t.closest('.sb-onglets a')) { fermer(); fermerPlus(); return; }
     const puce = /** @type {HTMLElement | null} */ (t.closest('#barre [data-puce]'));
-    if (puce) { if (puce.dataset.puce === 'maj') location.reload(); else if (puce.dataset.puce === 'hors') direHors(puce); else $('lic-banner')?.click(); return; }
+    if (puce) { if (puce.dataset.puce === 'maj') w.SkanEcrans.recharger(); else if (puce.dataset.puce === 'hors') direHors(puce); else $('lic-banner')?.click(); return; }
     if (ouverte && !t.closest('.sb') && !(ouvreur && ouvreur.contains(t))) fermer();
     if (t.closest('#barre a[href], #barre [data-route]') && !t.closest('.nav-volet')) fermerTiroir();
   }, true);
@@ -1103,7 +1103,7 @@
     $('b-creer')?.addEventListener('click', (e) => { e.stopPropagation(); ouvrirCreer(/** @type {HTMLElement} */ (e.currentTarget)); });
     $('b-cloche')?.addEventListener('click', (e) => { e.stopPropagation(); ouvrirNouvelles(/** @type {HTMLElement} */ (e.currentTarget)); });
     $('b-moi')?.addEventListener('click', (e) => { e.stopPropagation(); ouvrirMoi(/** @type {HTMLElement} */ (e.currentTarget)); });
-    $('b-maj')?.addEventListener('click', () => location.reload());
+    $('b-maj')?.addEventListener('click', () => w.SkanEcrans.recharger());
     const regler = () => document.querySelector('#nav .regler');
     document.addEventListener('click', (e) => { if (regler() && /** @type {Element} */ (e.target).closest('#nav .regler')) { const a = /** @type {HTMLElement | null} */ (document.querySelector('#nav .nav-quotidien [data-nom]')); if (a) a.focus(); } });
     suivreLEntreprise();

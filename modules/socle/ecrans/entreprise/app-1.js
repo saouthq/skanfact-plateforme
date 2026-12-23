@@ -732,12 +732,18 @@
   // script qui ne vient pas (sans réseau, jamais gardé) rend « false », et le prochain geste réessaie.
   // (1.390.393) Par la porte commune (plateforme/version-ecrans.js) : un écran d'une autre version que la page ne se joue pas. `fond` :
   // personne ne l'a demandé (une invitation, un contrôle d'avance) ; il ne recharge rien. `pasCharge` : la phrase juste d'un refus.
-  const scriptsCharges = new Map();
+  // (1.390.397) Un geste qui tombe sur un chargement de fond attend sa fin et, refusé, repart pour lui-même : le refus du fond est
+  // muet, et le clic restait sans fichier, sans phrase et sans bandeau.
+  const scriptsCharges = new Map(), deFond = new Set();
   function chargerScript(nom, fond) {
-    if (!scriptsCharges.has(nom)) scriptsCharges.set(nom, window.SkanEcrans.charger(nom, { fond: !!fond }).then(ok => {
-      if (!ok) scriptsCharges.delete(nom);
-      return ok;
-    }));
+    if (!scriptsCharges.has(nom)) {
+      if (fond) deFond.add(nom);
+      scriptsCharges.set(nom, window.SkanEcrans.charger(nom, { fond: !!fond }).then(ok => {
+        deFond.delete(nom);
+        if (!ok) scriptsCharges.delete(nom);
+        return ok;
+      }));
+    } else if (!fond && deFond.has(nom)) return scriptsCharges.get(nom).then(ok => ok || chargerScript(nom));
     return scriptsCharges.get(nom);
   }
   const pasCharge = phrase => window.SkanEcrans.pourquoi(phrase);
@@ -2709,19 +2715,32 @@
   // (1.390.393) Avant qu'une mise à jour recharge la page (plateforme/version-ecrans.js, qui regarde déjà les fenêtres et la case
   // active) : d'elle-même, seulement sans pièce en saisie, ni lot que l'IA lit, ni photo qui attend le réseau, et si tout ce qui est
   // fait est parti ; par le bouton, après la question de toute sortie.
-  const enSaisie = () => !!(guard && guard.dirty()) || !!lotEnCours || photosEnAttente.size > 0;
-  const toutEstParti = async () => {
+  const enSaisie = () => !!(guard && guard.dirty()) || !!lotEnCours;
+  // (1.390.397) Ce qui se compte, se coche ou s'essaie ne passe par aucun garde-fou et ne vit que dans la page : elle ne se recharge
+  // pas dessus d'elle-même, et le bouton demande. L'inventaire et le tiroir se recomptaient à zéro, sans un mot.
+  [['inventaire', () => [stockState.counts, ...Object.values(stockState.comptesParDepot || {})].some(c => Object.values(c).some(v => v !== '' && v != null)) && 'les quantités que tu as comptées à l\'inventaire'],
+    ['tiroir', () => { const c = caisseState.comptage; return !!c && (!!c.tape || Object.values(c.nombres).some(Number)) && 'le comptage de ton tiroir'; }],
+    ['recu', () => caisseState.ecran === 'paiement' && !!caisseState.recu && 'le montant reçu de ton client'],
+    ['cochees', () => [listState.devis, listState.facture, buyState].some(s => s.sel && s.sel.size) && 'les pièces que tu as cochées'],
+    ['essai', () => Object.keys(tresoState.decalages).length > 0 && 'les dates que tu essaies dans la prévision'],
+    ['photos', () => photosEnAttente.size > 0 && 'les photos qui attendent le réseau'],
+    ['dossier', () => { const d = dossierEnCours; return !!d && (d.docs.some(x => !x.ouvert) || ((d.etat || {}).echecs || []).length > 0) && `ce qui reste à importer du dossier « ${d.nom} »`; }]
+  ].forEach(([nom, lire]) => window.SkanEcrans.enMemoire(nom, lire));
+  const toutEstParti = async (essais = 40) => {
     if (saveTimer) await save(true);
     const occupe = () => window.Socle.porte('pont').dossier.etat().occupe;
-    for (let i = 0; i < 40 && occupe(); i++) await new Promise(r => setTimeout(r, 250));
+    for (let i = 0; i < essais && occupe(); i++) await new Promise(r => setTimeout(r, 250));
     return !occupe();
   };
   window.__rechargeable = async () => !enSaisie() && await toutEstParti() && !enSaisie();
-  window.__avantDeRecharger = async () => {
+  window.__avantDeRecharger = async imposee => {
+    const gardee = !!guard; // une page qui a son garde-fou répond déjà de ses cases : elle a gardé la pièce, ou posé sa question
     if (!await leaveOk()) return false;
-    if (await toutEstParti()) return true;
-    toast('Ce que tu viens de faire part encore au serveur : recharge dans un instant.', true);
-    return false;
+    const demander = q => confirmDialog(q, 'Recharger quand même', true, { titre: 'Recharger maintenant ?', annuler: 'Rester ici', prudent: true });
+    const q = window.SkanEcrans.question(gardee);
+    if (q && !await demander(q)) return false;
+    // Sans réseau, il ne partira pas « dans un instant » : la phrase fermait la seule sortie. La personne choisit.
+    return imposee || await toutEstParti(16) || demander('Ce que tu viens de faire n\'est pas encore parti au serveur : recharger maintenant peut le perdre.');
   };
   // Demande à l'utilisateur avant de perdre son travail. Résout true si on peut continuer.
   async function leaveOk() {

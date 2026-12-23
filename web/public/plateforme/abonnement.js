@@ -498,7 +498,7 @@
   /** @param {HTMLElement} el @param {any} o */
   async function dessiner(el, o) {
     if (!w.SkanAbonnementPage) {
-      el.innerHTML = '<div class="abo"><p class="small muted" role="status">Ouverture de ton abonnement…</p></div>';
+      el.innerHTML = '<div class="abo"><p class="small muted" role="status" data-attente-page>Ouverture de ton abonnement…</p></div>';
       if (!(await charger())) {
         if (el.isConnected) el.innerHTML = `<div class="abo"><div class="panel"><b>Ton abonnement ne s'est pas ouvert.</b><p>${w.SkanEcrans.pourquoi('Vérifie la connexion, puis rouvre cette page.')}</p></div></div>`;
         return;

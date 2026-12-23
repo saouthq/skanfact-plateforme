@@ -127,6 +127,8 @@ window.SkanLecturePiece = function (o) {
   // MÊMES contrôles que la saisie (rôle, offre, fournisseur, date, devise, mois clôturé, doublon) et crée le même achat, sa
   // photo jointe. Les factures sans aucun doute s'enregistrent d'un coup, « Annuler » les retire toutes.
   const serie = { id: '', vue: '', zoom: 1, tx: 0, ty: 0, rot: 0, base: null, choix: {}, faites: 0, filtre: 'revoir', champ: '' };
+  // (1.390.397) Ce qu'elle a corrigé en série ne vit qu'ici, jusqu'à « Enregistrer » : un rechargement l'effacerait.
+  window.SkanEcrans.enMemoire('serie', () => (o.donnees().aVerifier || []).some(it => Object.keys(serie.choix[it.id] || {}).length) && 'tes corrections des factures lues');
   const autreAcheteurDe = lu => ((((lu && lu.remarques) || []).map(m => /matricule\s+(\S+), et pas celui de ta société/i.exec(String(m))).find(Boolean)) || [])[1] || '';
   // La catégorie de la dernière facture du même fournisseur : on ne la rechoisit pas à chaque pièce.
   const categorieHabituelle = supId => {
