@@ -4026,9 +4026,13 @@
         if (pr.nouveau && !cell) { const td = $('#sx-jm-ttc', z).closest('tr').lastElementChild; td.innerHTML = '<button type="button" class="btn btn-sm" id="sx-jm-lignes">Ouvrir en lignes</button>'; $('#sx-jm-lignes', z).onclick = () => jmEnLignesSx(root, dossier); }
         else if (!pr.nouveau && cell) cell.remove();
       };
+      // (1.390.396) Les cases écrivent dans LEUR ligne, jamais dans la suivante. Une ligne enregistrée s'efface avec ses cases,
+      // et le total quitté à ce moment-là se met en forme (« 107 » → « 107,000 ») : il s'écrivait dans la ligne neuve, sous une
+      // case vide à l'écran, et Entrée tapée avant le total enregistrait l'achat suivant au montant du précédent.
+      const ligneJm = jmSx();
       [['#sx-jm-jour', 'jour'], ['#sx-jm-piece', 'piece'], ['#sx-jm-four', 'four'], ['#sx-jm-ttc', 'ttc']].forEach(([id, k]) => {
         const c = $(id, jm); if (!c) return;
-        c.addEventListener('input', () => { jmSx()[k] = c.value; c.removeAttribute('aria-invalid'); majJm(); signalerSaisies(); });
+        c.addEventListener('input', () => { ligneJm[k] = c.value; if (!c.isConnected) return; c.removeAttribute('aria-invalid'); majJm(); signalerSaisies(); });
         c.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); enregistrerJmSx(root, dossier); } });
       });
       on('#sx-jm-lignes', () => jmEnLignesSx(root, dossier));

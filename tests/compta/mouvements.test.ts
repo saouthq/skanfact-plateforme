@@ -5,6 +5,8 @@
 // comme l'écran les envoie : la v10 les écrit (`journalEntries`, partie « tresorerie ») ; le serveur écrit les mêmes
 // lignes, pièce, journal, compte et libellé compris. Un mouvement supprimé quitte le brouillard.
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import pg from 'pg';
 import { creerPool, enTantQue } from '../../serveur/base.ts';
@@ -187,4 +189,34 @@ describe('le solde de départ d\'un compte de trésorerie, au brouillard du Cabi
     await enTantQue(pool, proprio, (tx) => appliquer(tx, ent, proprio, nouveaux('accounts', [terrasse])));
     expect((await ouvertures()).filter((l) => !validees.includes(l))).toEqual(['2026-12-12 CA 471 0/80000 brouillard', '2026-12-12 CA 54 80000/0 brouillard']);
   }, 240_000);
+});
+
+// (1.390.396 ; docs/cabinet.md, C7) Le livre se lit sous un mandat de comptabilité, qui ne comprend pas toujours la paie : un salaire
+// noté à la main y porte sa nature, jamais le libellé ni la référence tapés. La 0299 rend les écritures d'avant pareilles.
+describe('un salaire noté à la main se lit au livre sous sa nature', () => {
+  it('ni son libellé ni sa référence ; la 0299 reprend les écritures d\'avant au brouillard, jamais une validée ni une autre nature', async () => {
+    const org = (await admin.query(`insert into socle.organisation (type, nom) values ('independant', 'Extra') returning id`)).rows[0].id;
+    const e = String((await admin.query(`insert into socle.entreprise (organisation, raison_sociale) values ($1, 'Traiteur') returning id`, [org])).rows[0].id);
+    await admin.query(`insert into socle.membre (utilisateur, entreprise, roles) values ($1, $2, '{proprietaire}')`, [proprio, e]);
+    const sal = (id: string, date: string) => ({ id, date, kind: 'salaire', amount: 333.333, accountId: 'b', method: 'virement', label: 'Extra Karim Ayadi', reference: 'Salaire Karim Ayadi' });
+    const achats = { id: 'm3', date: '2026-02-05', kind: 'banque', amount: 11.9, accountId: 'b', method: 'virement', label: 'Frais du compte de Karim', reference: 'AVIS 12' };
+    await enTantQue(pool, proprio, (tx) => appliquer(tx, e, proprio, [...nouveaux('accounts', [{ id: 'b', name: 'BIAT', kind: 'banque', opening: 0, openingDate: '2025-12-01', isDefault: true }]), ...nouveaux('movements', [sal('m1', '2026-01-28'), sal('m2', '2026-02-27'), achats])]));
+    const lire = async () => (await admin.query(`select e.id, e.date_ecriture::text date, e.piece, e.libelle, e.statut, array_agg(distinct l.libelle) lignes from compta.ecriture e join compta.ligne l on l.ecriture = e.id
+      where e.entreprise = $1 and e.origine_type = 'mouvement' group by e.id order by 2`, [e])).rows as { id: string; date: string; piece: string; libelle: string; statut: string; lignes: string[] }[];
+    const dit = (l: { piece: string; libelle: string; lignes: string[] }) => [l.piece, l.libelle, ...l.lignes];
+    const NATURE = ['Salaires et charges', 'Salaires et charges', 'Salaires et charges'], FRAIS = ['AVIS 12', 'Frais du compte de Karim', 'Frais du compte de Karim'];
+    expect((await lire()).map(dit)).toEqual([NATURE, FRAIS, NATURE]);
+
+    // Comme les écrivait la version d'avant ; janvier est validé, février est au brouillard.
+    const NOMME = ['Salaire Karim Ayadi', 'Extra Karim Ayadi', 'Extra Karim Ayadi'];
+    for (const l of (await lire()).filter((x) => x.libelle === 'Salaires et charges')) {
+      await admin.query('update compta.ecriture set piece = $2, libelle = $3 where id = $1', [l.id, NOMME[0], NOMME[1]]);
+      await admin.query('update compta.ligne set libelle = $2 where ecriture = $1', [l.id, NOMME[2]]);
+    }
+    await enTantQue(pool, proprio, (tx) => tx.query('select compta.valider($1, $2)', [e, '2026-01-31']));
+    expect((await lire()).map((l) => [l.statut, ...dit(l)])).toEqual([['validee', ...NOMME], ['brouillard', ...FRAIS], ['brouillard', ...NOMME]]);
+    const migration = fs.readFileSync(path.join(import.meta.dirname, '../../base/migrations/0299_salaires_sans_nom_au_brouillard.sql'), 'utf8').split('-- 2. ')[0] as string;
+    await admin.query(migration);
+    expect((await lire()).map((l) => [l.statut, ...dit(l)])).toEqual([['validee', ...NOMME], ['brouillard', ...FRAIS], ['brouillard', ...NATURE]]);
+  }, 60_000);
 });

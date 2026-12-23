@@ -2780,7 +2780,7 @@
       const kindDe = a => (C.ACCOUNT_KINDS.find(k => k[0] === a.kind) || [, a.kind])[1];
       // (1.298.0) Ce qui est déjà dû, rangé par ce que c'est : les achats, les salaires, les dépenses qui reviennent.
       const dusClients = f.late.clients, dusFourn = f.late.suppliers, dusSalaires = f.late.salaires || [], dusRepetes = f.late.repetes || [];
-      const aGenerer = f.late.contrats || [], dusFisc = f.late.fiscal || [], sansBul = f.late.sansBulletin || [], totDe = l => C.round3(-l.reduce((x, e) => x + e.amount, 0));
+      const aGenerer = f.late.contrats || [], brouillonsCtr = aGenerer.filter(e => e.aEmettre), aFaireCtr = aGenerer.length - brouillonsCtr.length, dusFisc = f.late.fiscal || [], sansBul = f.late.sansBulletin || [], totDe = l => C.round3(-l.reduce((x, e) => x + e.amount, 0));
       const totSalaires = C.round3(-dusSalaires.reduce((x, e) => x + e.amount, 0));
       const totDus = C.round3(dusClients.reduce((x, e) => x + e.amount, 0)), totDois = C.round3(-dusFourn.reduce((x, e) => x + e.amount, 0));
       const fisc = (C.upcomingFiscal ? C.upcomingFiscal(data, t0, 45) : []).slice(0, 1)[0];
@@ -2801,7 +2801,7 @@
           ? `<li class="tr-s tr-s-decouvert"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(a.name)} est à ${h(C.money(a.balance, cur))}</b><small>un tiroir ne contient jamais moins que rien : une entrée d'espèces n'est pas notée</small></span><button type="button" class="btn btn-sm" data-decouvert-voir="${h(a.id)}">Voir ses mouvements</button></li>`
           : `<li class="tr-s tr-s-decouvert"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(a.name)} est à découvert de ${h(C.money(-a.balance, cur))}</b><small>${renfortDe(a) ? `${h(renfortDe(a).name)} porte ${h(C.money(renfortDe(a).balance, cur))} : un virement entre tes comptes le remet à flot` : 'tant qu\'il reste dans le rouge, ta banque peut te compter des agios'}</small></span>${renfortDe(a) ? `<button type="button" class="btn btn-sm" data-decouvert-vir="${h(a.id)}">Virer depuis ${h(renfortDe(a).name)}…</button>` : `<button type="button" class="btn btn-sm" data-decouvert-voir="${h(a.id)}">Voir ses mouvements</button>`}</li>`),
         dusClients.length ? `<li class="tr-s"><span>${lfIc('cloche', 16)}</span><span class="txt"><b>${h(C.money(totDus, cur))} déjà échus chez tes clients</b><small>${pl(dusClients.length, 'facture')} en retard : la prévision ${dusClients.length > 1 ? 'les ' : 'l\''}attend aujourd'hui</small></span><button type="button" class="btn btn-sm" id="tr-s-rel">Relancer</button></li>` : '',
-        aGenerer.length ? `<li class="tr-s" id="tr-s-ctr-l"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(C.money(C.round3(aGenerer.reduce((x, e) => x + e.amount, 0)), cur))} de contrats à facturer</b><small>${pl(aGenerer.length, 'facture')} à générer : la prévision ${aGenerer.length > 1 ? 'les compte comme si elles partaient' : 'la compte comme si elle partait'} aujourd'hui</small></span><button type="button" class="btn btn-sm" id="tr-s-ctr">Voir les contrats</button></li>` : '',
+        aGenerer.length ? `<li class="tr-s" id="tr-s-ctr-l"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(C.money(C.round3(aGenerer.reduce((x, e) => x + e.amount, 0)), cur))} de contrats à facturer</b><small>${[aFaireCtr ? `${pl(aFaireCtr, 'facture')} à générer` : '', brouillonsCtr.length ? `${pl(brouillonsCtr.length, 'brouillon')} à émettre` : ''].filter(Boolean).join(' et ')} : la prévision ${aGenerer.length > 1 ? (aFaireCtr ? 'les compte comme si elles partaient' : 'les compte comme s\'ils partaient') : aFaireCtr ? 'la compte comme si elle partait' : 'le compte comme s\'il partait'} aujourd'hui</small></span><button type="button" class="btn btn-sm" id="tr-s-ctr">${aFaireCtr ? 'Voir les contrats' : brouillonsCtr.length > 1 ? 'Voir les factures' : 'Ouvrir le brouillon'}</button></li>` : '',
         dusFourn.length ? `<li class="tr-s"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDois, cur))} déjà dus à tes fournisseurs</b><small>${pl(dusFourn.length, 'achat')} échu${sPl(dusFourn.length)}, pas encore réglé${sPl(dusFourn.length)}</small></span><button type="button" class="btn btn-sm" id="tr-s-ach">Voir ce que je dois</button></li>` : '',
         // (1.298.0) Une dépense qui revient, passée sans être notée : la prévision la compte aujourd'hui ; un geste la note.
         ...dusRepetes.slice(0, 3).map((e, i) => `<li class="tr-s tr-s-rep"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(e.label)} du ${C.fmtDate(e.occurrence)} : ${h(C.money(-e.amount, cur))}, pas encore noté</b><small>la prévision le compte comme à payer aujourd'hui ; payé, note-le, et il en sort</small></span><button type="button" class="btn btn-sm" data-noter-rep="${i}">Noter comme payé</button></li>`),
@@ -2959,7 +2959,7 @@
       if ($('#tr-s-paie')) $('#tr-s-paie').onclick = () => navigate('#/paie');
       $$('#t-body [data-noter-rep]').forEach(b => b.onclick = () => noterRepete(dusRepetes[Number(b.dataset.noterRep)]));
       if ($('#tr-s-bul')) $('#tr-s-bul').onclick = () => navigate('#/paie');
-      if ($('#tr-s-ctr')) $('#tr-s-ctr').onclick = () => navigate('#/contrats');
+      if ($('#tr-s-ctr')) $('#tr-s-ctr').onclick = () => { const l = f.late.contrats || [], b = l.filter(e => e.aEmettre); navigate(b.length < l.length ? '#/contrats' : b.length > 1 ? '#/factures' : `#/doc/${b[0].id}`); };
       $$('#tr-s-fisc, #tr-s-fisc-du').forEach(b => { b.onclick = vers('#/compta', () => { comptaState.tab = 'calendrier'; }); });
     }
 
@@ -2991,7 +2991,7 @@
       if (e.kind === 'fiscal') return vers('#/compta', () => { comptaState.tab = 'calendrier'; })();
       if (e.kind === 'repete') { const m = (data.movements || []).find(x => x.id === e.movementId); if (m) movementForm(m, () => render(true)); return; }
       if (src === 'libre') { const m = (data.movements || []).find(x => x.id === e.id); if (m) movementForm(m, () => render(true)); return; }
-      navigate(e.kind === 'client' || src === 'vente' ? '#/doc/' + e.id : e.kind === 'fournisseur' || src === 'achat' ? '#/achat/' + e.id : '#/contrat/' + e.id);
+      navigate(e.kind === 'client' || src === 'vente' || e.aEmettre ? '#/doc/' + e.id : e.kind === 'fournisseur' || src === 'achat' ? '#/achat/' + e.id : '#/contrat/' + e.id);
     };
     // L'essai « et si je décale ce paiement ? » : une autre date pour une échéance, sans rien enregistrer.
     const decalerEcheance = e => modal(`<h2>Et si je décale cette échéance ?</h2>
@@ -3095,7 +3095,7 @@
         $$('#t-prev tr[data-ev]').forEach(tr => tr.onclick = ev => { if (ev.target.closest('button, a')) return; ouvrirEcheance(f.events[Number(tr.dataset.ev)]); });
         bindRowMenus($('#t-prev'), id => {
           const e = f.events[Number(id)]; if (!e) return [];
-          const ouvrir = e.kind === 'salaire-prevu' ? 'Voir la paie' : e.kind === 'fiscal' ? 'Voir le calendrier fiscal' : e.kind === 'repete' ? 'Ouvrir le mouvement d\'origine' : e.kind === 'salaire' || e.source === 'paie' ? 'Ouvrir le bulletin' : e.kind === 'contrat' ? 'Ouvrir le contrat' : 'Ouvrir la pièce';
+          const ouvrir = e.kind === 'salaire-prevu' ? 'Voir la paie' : e.kind === 'fiscal' ? 'Voir le calendrier fiscal' : e.kind === 'repete' ? 'Ouvrir le mouvement d\'origine' : e.kind === 'salaire' || e.source === 'paie' ? 'Ouvrir le bulletin' : e.aEmettre ? 'Ouvrir le brouillon' : e.kind === 'contrat' ? 'Ouvrir le contrat' : 'Ouvrir la pièce';
           const src = e.kind === 'repete' ? (data.movements || []).find(x => x.id === e.movementId) : null;
           return [
             { icon: 'loupe', label: ouvrir, run: () => ouvrirEcheance(e) },
@@ -4989,6 +4989,11 @@
               <span>${cur1.toPay ? 'TVA à reverser' : 'Crédit de TVA reportable sur la période suivante'}</span>
               <span class="num">${C.money(cur1.toPay || cur1.carryOut, cur)}</span></div>
           </div>
+          ${(() => {
+            // (1.390.396) La page comptait cette TVA sans un mot, quand la fiche de l'achat la disait à prouver.
+            const sp = bridge.piecesJointes === false ? null : C.tvaSansPiece(data, company(), C.packPeriod(year, upTo));
+            return sp && sp.nb ? `<p class="small mt" id="vat-sans-piece">Dans la TVA déductible, <b>${C.money(sp.tva, cur)}</b> viennent de ${pl(sp.nb, 'achat')} sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. <em>À VÉRIFIER avec ton comptable.</em> <button type="button" class="btn btn-sm" id="vat-sans-piece-voir">${sp.nb > 1 ? 'Voir ces achats' : 'Voir cet achat'}</button></p>` : '';
+          })()}
           <p class="small muted mt" id="vat-autres">${/* (1.388.42, FISC-2 et FISC-10) La FODEC collectée se dit ; le timbre est celui des factures de la période ; la retenue subie n'est pas à verser. */''}Se déclarent aussi : timbres des factures de la période ${C.money(cur1.stamps, cur)}${cur1.fodec ? ` · <b>FODEC collectée ${C.money(cur1.fodec, cur)}</b>` : ''} · retenues que tu as opérées ${C.money(cur1.withheldOnBuys, cur)}, à reverser. Les retenues subies (${C.money(cur1.withheldBySale, cur)}) ne se versent pas : elles s'imputent sur ton impôt, avec leurs attestations. <em>À VÉRIFIER avec ton comptable.</em></p>` : ''}
           ${blocCabinet}
           ${partPaie}
@@ -5036,6 +5041,7 @@
       $$('#c-body tr[data-vm]').forEach(tr => tr.onclick = () => { comptaState.month = tr.dataset.vm; comptaState.moisChoisi = true; if ($('#c-month')) $('#c-month').value = tr.dataset.vm; draw(); });
       if ($('#vat-ventes')) $('#vat-ventes').onclick = () => versOnglet('ventes', String(upTo).padStart(2, '0'));
       if ($('#vat-paie-voir')) $('#vat-paie-voir').onclick = () => pointMensuel.ouvrirMois(ymTva);
+      if ($('#vat-sans-piece-voir')) $('#vat-sans-piece-voir').onclick = () => { const m = C.packPeriod(year, upTo); CHECK_ACTIONS.justificatifs.run({ du: m.from, au: m.to }); };
       if ($('#vat-achats')) $('#vat-achats').onclick = () => versOnglet('achats', String(upTo).padStart(2, '0'));
       if ($('#vat-ecart-dire')) $('#vat-ecart-dire').onclick = () => ecrireAuComptable(`Bonjour, ma TVA ${deMois(moisNom)} : ${parCabinet.ecarts.map(e => `tu as déclaré une TVA ${e.nom} de ${C.money(e.declare, cur)}, mes pièces disent aujourd'hui ${C.money(e.maintenant, cur)} (${signe(e.ecart)})`).join(' ; ')}. Une pièce est sans doute arrivée après le dépôt : peux-tu la reprendre sur la prochaine déclaration ?`);
       if ($('#vat-cabinet-ecrire')) $('#vat-cabinet-ecrire').onclick = () => ecrireAuComptable(`Bonjour, où en est ma déclaration de TVA ${deMois(moisNom)} ? ${parCabinet.retard ? `La date limite était le ${C.fmtDate(parCabinet.limite)}.` : `Elle est à déposer d'ici le ${C.fmtDate(parCabinet.limite)}.`}`);
