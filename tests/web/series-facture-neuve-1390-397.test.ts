@@ -98,7 +98,7 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
       await p.locator('#modal-root').getByRole('button', { name: 'Attribuer', exact: true }).click();
       await expect.poll(() => p.locator('#modal-root .modal').count(), { timeout: 5_000 }).toBe(0);
     };
-    return { p, ent, jeton, erreurs, series, adresse, vue, auServeur, ecart, aller, ligneDuPortable, pour, choisir };
+    return { p, cn, ent, jeton, sien: autre?.jeton ?? jeton, erreurs, series, adresse, vue, auServeur, ecart, aller, ligneDuPortable, pour, choisir };
   };
   it('Inès choisit le numéro d\'un portable sur une facture neuve, et reste dessus', async () => {
     const { p, ent, erreurs, series, adresse, vue, auServeur, ecart } = await decor('ines');
@@ -293,6 +293,132 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
     await p.locator('#st-body [data-ser]').first().click();
     await expect.poll(messages, { timeout: 5_000 }).toContain('La fiche d\'une unité se corrige par le propriétaire, un administrateur ou le magasinier');
     expect(await p.locator('#modal-root .modal').count()).toBe(0);
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+
+  // (1.390.399, relecture) Le numéro qu'un vendeur change pendant qu'on émet sa facture ailleurs : le serveur garde le sien. Avant, ce
+  // refus bloquait tous les enregistrements suivants, et après un travail hors ligne l'entreprise ne s'ouvrait plus sur le poste.
+  const brouillonAvecNumero = [
+    { collection: 'documents', cle: 'f1', rang: 0, revision: null, contenu: { id: 'f1', type: 'facture', status: 'brouillon', number: '', date: '2026-12-10', clientId: 'c1', createdAt: Date.now(), payments: [], discountRate: 0, withholdingRate: 0, applyStamp: true,
+      lines: [{ label: 'Ordinateur portable', itemId: 'pc', unit: 'unité', qty: 1, unitPrice: 2150, vatRate: 19 }] } },
+  ] as Changement[];
+  const unites = async (ent: string) => (await admin.query<{ s: string; d: string }>(`select contenu ->> 'status' s, coalesce(contenu ->> 'outDocId', '') d from socle.dossier_v10 where entreprise = $1 and collection = 'serials' order by cle`, [ent])).rows.map((x) => `${x.s} ${x.d}`.trim());
+  const clientEcrit = async (ent: string, nom: string) => Number((await admin.query(`select count(*) n from socle.dossier_v10 where entreprise = $1 and collection = 'clients' and contenu ->> 'name' = $2`, [ent, nom])).rows[0].n);
+  const poserSurF1 = (ent: string) => admin.query(`update socle.dossier_v10 set contenu = contenu || '{"status":"vendu","outDocId":"f1","outDate":"2026-12-10","clientId":"c1","warrantyMonths":12}'::jsonb where entreprise = $1 and collection = 'serials' and cle = 'PC-7F31'`, [ent]);
+  const emettreAilleurs = (ent: string) => admin.query(`update socle.dossier_v10 set contenu = contenu || '{"status":"envoyée","number":"FAC-2026-031","stampFee":1,"regimeTva":"reel"}'::jsonb, revision = revision + 1 where entreprise = $1 and collection = 'documents' and cle = 'f1'`, [ent]);
+  const echanger = async (p: Page) => {
+    await p.getByRole('button', { name: 'Changer…', exact: true }).first().click();
+    await p.locator('#modal-root [data-pick="PC-7F31"]').uncheck();
+    await p.locator('#modal-root [data-pick="PC-7F32"]').check();
+    await p.locator('#modal-root').getByRole('button', { name: 'Attribuer', exact: true }).click();
+    await expect.poll(() => p.locator('#modal-root .modal').count(), { timeout: 5_000 }).toBe(0);
+  };
+  const creerClient = async (p: Page, nom: string) => {
+    await p.locator('#b-creer').click();
+    await p.locator('.sb-creer [role=menuitem]').filter({ hasText: /^Client/ }).click();
+    await p.locator('#modal-root input[name=name]').fill(nom);
+    await p.locator('#modal-root #ok').click();
+    await expect.poll(() => p.locator('#modal-root .modal').count(), { timeout: 10_000 }).toBe(0);
+  };
+
+  it('(1.390.399) un numéro que le serveur garde se dit, revient sur la ligne, et ne bloque pas la suite', async () => {
+    const { p, ent, erreurs, series } = await decor('karim', brouillonAvecNumero, 'commercial');
+    await poserSurF1(ent);
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/doc/f1`);
+    await expect.poll(series, { timeout: 20_000 }).toMatch(/1 choisi sur 1 PC-7F31/);
+    await plusTard(p);
+    await emettreAilleurs(ent);
+    await echanger(p);
+    await expect.poll(async () => net(await p.locator('body').innerText()), { timeout: 10_000 }).toMatch(/numéro PC-7F31 n'a pas changé : la facture FAC-2026-031 est émise.*Le reste est enregistré\./);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'series-neuve-7-gardee.png') });
+    await expect.poll(series, { timeout: 5_000 }).toMatch(/1 choisi sur 1 PC-7F31/);
+    expect(await unites(ent)).toEqual(['vendu f1', 'stock']);
+    await creerClient(p, 'Pharmacie El Menzah');
+    await expect.poll(() => clientEcrit(ent, 'Pharmacie El Menzah'), { timeout: 10_000 }).toBe(1);
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+
+  it('(1.390.399) changé sans réseau, la facture émise entre-temps : l\'entreprise se rouvre, le reste arrive, et le numéro gardé se dit', async () => {
+    const { ent, sien } = await decor('amine', brouillonAvecNumero, 'commercial');
+    await poserSurF1(ent);
+    // « Mon ordinateur » : ce qui se fait sans réseau se garde sur le poste.
+    const cn = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+    await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.jeton', j); }, sien);
+    const p = await cn.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    const ligne = async (q: Page) => net(await q.locator('#lines .ed-series').first().innerText().catch(() => ''));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/doc/f1`);
+    await expect.poll(() => ligne(p), { timeout: 20_000 }).toMatch(/1 choisi sur 1 PC-7F31/);
+    await plusTard(p);
+    await p.waitForTimeout(1_500);   // la copie du poste se range
+    await cn.setOffline(true);
+    await echanger(p);
+    await creerClient(p, 'Café de la Gare');
+    await expect.poll(async () => net(await p.locator('body').innerText()), { timeout: 10_000 }).toMatch(/Hors ligne/);
+    await p.waitForTimeout(1_000);
+    await p.close();
+    await emettreAilleurs(ent);
+    await cn.setOffline(false);
+    const q = await cn.newPage();
+    q.on('pageerror', (e) => erreurs.push(e.message));
+    await q.goto(`${serveur.adresse}/v10/?e=${ent}#/clients`);
+    await expect.poll(async () => net(await q.locator('body').innerText()), { timeout: 20_000 }).toMatch(/Le réseau est revenu.*numéro PC-7F31 n'a pas changé : la facture FAC-2026-031 est émise/);
+    await q.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'series-neuve-8-reprise.png') });
+    expect(await clientEcrit(ent, 'Café de la Gare')).toBe(1);
+    expect(await unites(ent)).toEqual(['vendu f1', 'stock']);
+    // Rouvert encore : plus rien n'attend, plus rien ne se redit.
+    await q.reload();
+    await expect.poll(() => titre(q), { timeout: 20_000 }).toBe('Clients');
+    expect(net(await q.locator('body').innerText())).not.toContain('n\'a pas changé');
+    expect(erreurs).toEqual([]);
+    await cn.close();
+  }, 120_000);
+
+  it('(1.390.399) la ligne retirée rend son numéro ; le bon d\'une facture émise garde les siens ; une unité retournée ne repart pas', async () => {
+    const ligne = { label: 'Ordinateur portable', itemId: 'pc', unit: 'unité', qty: 1, unitPrice: 2150, vatRate: 19 };
+    const piece = (id: string, contenu: Record<string, unknown>) => ({ collection: 'documents', cle: id, rang: 0, revision: null, contenu: { id, date: '2026-12-10', clientId: 'c1', createdAt: Date.now(), payments: [], discountRate: 0, withholdingRate: 0, applyStamp: true, lines: [ligne], ...contenu } });
+    const { p, ent, erreurs, aller, series, vue } = await decor('rim', [piece('f1', { type: 'facture', status: 'brouillon', number: '', lines: [ligne, { label: 'Sacoche', unit: 'unité', qty: 1, unitPrice: 60, vatRate: 19 }] }), piece('b1', { type: 'livraison', status: 'émis', number: 'BL-2026-001' })], 'commercial');
+    await poserSurF1(ent);
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/doc/f1`);
+    await expect.poll(series, { timeout: 20_000 }).toMatch(/1 choisi sur 1 PC-7F31/);
+    await plusTard(p);
+    // La ligne du portable retirée : l'appareil n'est plus vendu, il revient en stock, et ça se dit.
+    await p.locator('#lines tr[data-i="0"] [data-rowmenu]').click();
+    await p.getByRole('menuitem', { name: /^Supprimer la ligne/ }).click();
+    await expect.poll(async () => net(await p.locator('body').innerText()), { timeout: 10_000 }).toContain('Le numéro PC-7F31 revient en stock : son article n\'est plus sur la pièce.');
+    await expect.poll(() => unites(ent), { timeout: 15_000 }).toEqual(['stock', 'stock']);
+
+    // Le bon tient PC-7F31, sa facture est émise : les cases du bon sont figées pour qui vend, avec la raison.
+    await admin.query(`update socle.dossier_v10 set contenu = contenu || '{"status":"vendu","outDocId":"b1","outDate":"2026-12-10","clientId":"c1","warrantyMonths":12}'::jsonb, revision = revision + 1 where entreprise = $1 and collection = 'serials' and cle = 'PC-7F31'`, [ent]);
+    await admin.query(`insert into socle.dossier_v10 (entreprise, collection, cle, rang, contenu) values ($1, 'documents', 'fb', 0, $2::jsonb)`, [ent, JSON.stringify(piece('fb', { type: 'facture', status: 'envoyée', number: 'FAC-2026-032', stampFee: 1, regimeTva: 'reel', fromDocType: 'livraison', fromDocId: 'b1', issuedTs: Date.now() }).contenu)]);
+    await aller('#/doc/b1');
+    await p.reload();
+    await expect.poll(series, { timeout: 20_000 }).toMatch(/1 choisi sur 1 PC-7F31/);
+    await plusTard(p);
+    await p.getByRole('button', { name: 'Changer…', exact: true }).first().click();
+    expect(await p.locator('#modal-root [data-pick="PC-7F31"]').isDisabled()).toBe(true);
+    // Un de plus ne passe pas : il ne pourrait plus se retirer.
+    await p.locator('#modal-root [data-pick="PC-7F32"]').check();
+    await p.locator('#modal-root').getByRole('button', { name: 'Attribuer', exact: true }).click();
+    await expect.poll(async () => net(await p.locator('body').innerText()), { timeout: 5_000 }).toContain('1 unité sur cette pièce, 2 numéros choisis. Retire ce qui est de trop.');
+    await p.locator('#modal-root').getByRole('button', { name: 'Annuler', exact: true }).click();
+    expect(await unites(ent)).toEqual(['vendu b1', 'stock']);
+
+    // Retournée par le client, l'unité garde le nom de son bon, sans se compter ni se cocher.
+    await admin.query(`delete from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and cle = 'fb'`, [ent]);
+    await admin.query(`update socle.dossier_v10 set contenu = contenu || '{"status":"retour"}'::jsonb, revision = revision + 1 where entreprise = $1 and collection = 'serials' and cle = 'PC-7F31'`, [ent]);
+    await p.reload();
+    await expect.poll(series, { timeout: 20_000 }).toMatch(/0 choisi sur 1/);
+    await plusTard(p);
+    await p.getByRole('button', { name: 'Choisir celui qui manque…', exact: true }).first().click();
+    expect(await p.locator('#modal-root [data-pick="PC-7F31"]').isDisabled()).toBe(true);
+    expect(await p.locator('#modal-root [data-pick="PC-7F31"]').isChecked()).toBe(false);
+    expect(net(await p.locator('#sa-body').innerText())).toMatch(/PC-7F31 01\/12\/2026 Retourné/);
+    await p.locator('#modal-root [data-pick="PC-7F32"]').check();
+    await p.locator('#modal-root').getByRole('button', { name: 'Attribuer', exact: true }).click();
+    await expect.poll(() => unites(ent), { timeout: 10_000 }).toEqual(['retour b1', 'vendu b1']);
+    expect(await vue()).toMatch(/1 choisi sur 1 PC-7F32/);
     expect(erreurs).toEqual([]);
   }, 120_000);
 });

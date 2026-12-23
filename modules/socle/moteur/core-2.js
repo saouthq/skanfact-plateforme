@@ -587,18 +587,16 @@
     });
     return out;
   }
-  // Un numéro tenu par la pièce, ou par le bon de livraison dont elle est tirée.
-  // (1.390.399) Ce qu'un vendeur qui ne tient pas le stock renvoie d'une unité (serveur/v10/dossier.ts, `verifierSeries`) : la version du
+  // (1.390.399) Ce qu'un vendeur qui ne tient pas le stock renvoie d'une unité (serveur/v10/series.ts) : la version du
   // serveur (`avant`, en JSON comme `apres`), avec la pièce qui la fait sortir, ou plus aucune. Le reste de sa fiche (son numéro, son
-  // article, son état) est au stock. `null` : ce changement-là n'est pas le sien, rien ne part.
+  // article) est au stock. Rien de tel n'a changé : la version du serveur, telle quelle.
   const SORTIE_DE_SERIE = ['status', 'outDocId', 'outDate', 'clientId', 'warrantyMonths'];
   function serieVendue(avant, apres) {
     if (avant === apres) return avant;
     const a = JSON.parse(avant), b = JSON.parse(apres), change = SORTIE_DE_SERIE.filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
-    const juste = x => (x.status === 'vendu' ? !!x.outDocId : x.status === 'stock' && !x.outDocId);
-    if (!change.length) return avant;
-    return juste(a) && juste(b) ? JSON.stringify({ ...a, ...Object.fromEntries(change.map(k => [k, b[k]])) }) : null;
+    return change.length ? JSON.stringify({ ...a, ...Object.fromEntries(change.map(k => [k, b[k]])) }) : avant;
   }
+  // Un numéro tenu par la pièce, ou par le bon de livraison dont elle est tirée.
   function numeroDeLaVente(doc, x) { return !!x.outDocId && (x.outDocId === doc.id || bonsDeFacture(doc).some(b => b.id === x.outDocId)); }
   function serialGap(data, itemId, todayIso, reserves) {
     const item = (data.catalog || []).find(c => c.id === itemId);
@@ -1941,6 +1939,7 @@
     if (!rec) return '';
     if (kind === 'documents') return `${TITLES[rec.type] || 'Document'} ${rec.number || '(brouillon)'}`;
     if (kind === 'purchases') return `Achat ${rec.number || 'sans numéro'}`;
+    if (kind === 'serials') return rec.serial || rec.id || '';
     return rec.name || rec.label || rec.subject || rec.id || '';
   }
 
@@ -2076,6 +2075,15 @@
       if (x && PAR_CHAMP.has(kind) && !(kind === 'documents' && [cur, r].some(d => d.status === 'brouillon'))) {
         const reste = kind === 'documents' && cur.type === 'facture' ? invoiceBalance(cur, winner, out.company).remaining
           : kind === 'purchases' && cur.kind !== 'avoir' ? purchaseBalance(cur, out.company, winner).remaining : null;
+        // (1.390.399) La sortie d'une unité est d'un bloc : l'état de l'un avec la pièce de l'autre faisait un appareil « hors service »
+        // vendu par une facture. Celui qui la garde garde tout, et l'autre lit quelle pièce n'a plus son numéro.
+        const bouge = y => SORTIE_DE_SERIE.some(k => !sameJson(x[k], y[k]));
+        if (kind === 'serials' && bouge(cur) && bouge(r) && SORTIE_DE_SERIE.some(k => !sameJson(cur[k], r[k]))) {
+          const perdante = r.outDocId && r.outDocId !== cur.outDocId ? (loser.documents || []).find(d => d.id === r.outDocId) : null;
+          conflicts.push({ kind, id: r.id, label: perdante ? `${label}, choisi aussi sur ${recordLabel('documents', perdante)}` : label, kept: garde, champs: ['outDocId'] });
+          archive.push({ at: new Date().toISOString(), kind, id: r.id, label, record: r });
+          return fusionnerFiche(x, cur, { ...r, ...Object.fromEntries(SORTIE_DE_SERIE.map(k => [k, cur[k]])) }, reste).rec;
+        }
         const f = fusionnerFiche(x, cur, r, reste);
         if (!f.perdus.length) { fusions.push({ kind, id: r.id, label }); return f.rec; }
         conflicts.push({ kind, id: r.id, label, kept: garde, champs: f.perdus.map(p => p.champ), paiements: f.perdus.flatMap(p => p.paiements || []) });

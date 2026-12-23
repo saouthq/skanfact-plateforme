@@ -8016,8 +8016,9 @@
       if (isAv) { const inv = docById(doc.creditOf); doc.creditOfNumber = inv ? inv.number : ''; }
       const idx = data.documents.findIndex(d => d.id === doc.id);
       const clean = deepCopy(doc);
+      const avantElle = data.documents[idx];
       if (idx >= 0) data.documents[idx] = clean; else data.documents.push(clean);
-      suivreLesSeries(clean);
+      suivreLesSeries(clean, avantElle);
       save(true); untouch(); gardeLe = Date.now(); majEnreg();
       // Au serveur, elle n'a plus besoin de sa copie sur l'appareil : elle est dans la liste, en brouillon.
       if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; const g = $('#ed-garde'); if (g) g.hidden = true; }
@@ -8332,14 +8333,14 @@
     // numéros, et le geste qui choisit ceux qui manquent (la même fenêtre que « Numéros de série livrés… »).
     // (1.390.398) Ceux que le bon de livraison a déjà pris comptent : la facture tirée du bon en réclamait un second. Et le compte est
     // celui de l'article, toutes ses lignes réunies.
-    const seriesDe = it => (data.serials || []).filter(x => x.itemId === it.id && C.numeroDeLaVente(doc, x));
+    const seriesDe = it => (data.serials || []).filter(x => x.itemId === it.id && (figee || x.status === 'vendu') && C.numeroDeLaVente(doc, x)); // (1.390.399) retournée ou hors service, l'unité ne part plus avec ce brouillon
     const unitesDe = it => Math.round((doc.lines || []).filter(l => !l.noDiscount && (C.itemOfLine(l, data) || {}).id === it.id).reduce((s, l) => s + (Number(l.qty) || 0), 0));
     const seriesLigne = it => {
       const pris = seriesDe(it), siens = pris.filter(x => x.outDocId === doc.id).length, q = unitesDe(it);
       const n = siens + Math.min(pris.length - siens, Math.max(0, q - siens)), manque = Math.max(0, q - n);
       return `<span class="ed-series${manque ? ' manque' : ''}"><b>Numéros de série · ${n} choisi${sPl(n)} sur ${q}${pris.length > siens ? ', avec le bon de livraison' : ''}</b>
         ${pris.length ? `<span class="ed-series-l">${pris.slice(0, 12).map(x => `<span>${h(x.serial)}</span>`).join('')}${pris.length > 12 ? `<span>+${pris.length - 12}</span>` : ''}</span>` : ''}
-        ${figee || !peutChoisirSeries() || (!manque && !siens) ? '' : `<button type="button" class="lien-fl" data-series>${manque ? `Choisir ${manque > 1 ? `les ${manque} qui manquent` : 'celui qui manque'}…` : 'Changer…'}</button>`}</span>`;
+        ${figee || !peutChoisirSeries() || /^annul/.test(doc.status || '') || (!manque && !siens) ? '' : `<button type="button" class="lien-fl" data-series>${manque ? `Choisir ${manque > 1 ? `les ${manque} qui manquent` : 'celui qui manque'}…` : 'Changer…'}</button>`}</span>`;
     };
     // La ligne vide d'une pièce neuve (celle du modèle de départ) se retire au premier dessin seulement : une ligne libre
     // posée ensuite par « Entrée » dans la barre d'ajout est vide aussi, et disparaissait aussitôt.
@@ -9502,7 +9503,7 @@
         if (rcT && Number(rcT.exchangeRate) > 0 && Number(rcT.exchangeRate) === Number(doc.exchangeRate)) points.push([false, `Le taux est celui du contrat (1 ${cur} = ${tauxLu(doc.exchangeRate)} ${co.currency}) : vérifie celui du jour`, '']);
         new Map((doc.lines || []).map(l => C.itemOfLine(l, data)).filter(it => it && it.serialized).map(it => [it.id, it])).forEach(it => {
           const q = unitesDe(it), pris = seriesDe(it), n = pris.filter(x => x.outDocId === doc.id).length, duBon = pris.length - n;
-          if (n + duBon < q) points.push([false, `« ${it.label} » : ${pl(q - n - duBon, 'numéro')} de série à choisir${peutChoisirSeries() ? '' : ', par le propriétaire ou le magasinier'}`, '']);
+          if (n + duBon < q) points.push([false, `« ${it.label} » : ${pl(q - n - duBon, 'numéro')} de série à choisir${peutChoisirSeries() ? '' : ', par le propriétaire, un administrateur ou un commercial'}`, '']);
           // (1.390.398) Un numéro de trop (une quantité baissée après le choix) sortait du stock avec la facture, sans un mot.
           else if (n > Math.max(0, q - duBon)) points.push([false, `« ${it.label} » : ${pl(n + Math.min(duBon, q), 'numéro')} de série choisis pour ${pl(q, 'unité')}, retire ce qui est de trop`, '']);
         });
@@ -10186,8 +10187,9 @@
       // (1.306.0) Déjà parti chez le client, et changé : personne ne le lui a dit, jusqu'au prochain envoi.
       changeApresEnvoi = isQ && idx >= 0 && devisChezLeClient(data.documents[idx]) && empreinteDevis(data.documents[idx]) !== empreinteDevis(clean);
       if (changeApresEnvoi) clean.modifieApresEnvoi = C.today();
+      const avantElle = data.documents[idx];
       if (idx >= 0) data.documents[idx] = clean; else data.documents.push(clean);
-      suivreLesSeries(clean);
+      suivreLesSeries(clean, avantElle);
       save(true);
       untouch();
       return true;
@@ -10351,11 +10353,18 @@
     // Sans client ni ligne, elle ne pourrait pas s'enregistrer : on le dit avant de choisir.
     const choisirLesSeries = () => {
       if (!peutChoisirSeries()) { toast(refusLecture('serials', 'attribué'), true); return; }
+      if (/^annul/.test(doc.status || '')) { toast('Cette pièce est annulée : aucun appareil ne part avec elle.', true); return; }
       if (!figee && !docById(doc.id) && !validate()) return;
       serialAssignForm(figee ? docById(doc.id) || doc : doc, () => { if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); },
         () => figee || (!dirty && !!docById(doc.id)) || persist());
     };
     if ($('#serials')) $('#serials').onclick = choisirLesSeries;
+    // (1.390.399) Un numéro que le serveur n'a pas pris (series.ts) quitte la ligne tout de suite, sans toucher à ce qui se tape.
+    const seriesRendues = () => {
+      if (!document.contains(head)) { window.removeEventListener('skanfact-remis', seriesRendues); return; }
+      $$('#lines .ed-series').forEach(el => { const m = el.previousElementSibling, l = m && doc.lines[Number(m.dataset.marge)], it = l && C.itemOfLine(l, data); if (it && it.serialized) el.outerHTML = seriesLigne(it); });
+    };
+    window.addEventListener('skanfact-remis', seriesRendues);
     // Le geste des numéros de série sous une ligne (les lignes se redessinent : on écoute le tableau, qui reste).
     if ($('#lines')) $('#lines').addEventListener('click', e => {
       if (e.target.closest('[data-series]')) choisirLesSeries();
@@ -10581,6 +10590,7 @@
       const choisie = JSON.parse(JSON.stringify(b.dataset.conflit === 'mienne' ? conflitPiece.mienne : conflitPiece.autre));
       const i = data.documents.findIndex(d => d.id === choisie.id);
       if (i >= 0) data.documents[i] = choisie; else data.documents.push(choisie);
+      suivreLesSeries(choisie, b.dataset.conflit === 'mienne' ? conflitPiece.autre : conflitPiece.mienne);
       conflitPiece = null; save(true); render(true);
       toast(b.dataset.conflit === 'mienne' ? 'Ta version est gardée.' : 'La version de l\'autre poste est gardée.');
     });

@@ -509,5 +509,6 @@ Essais : `tests/moteur/total-voulu-1390-397`, `tests/v10/total-voulu-1390-397`, 
   s'enregistre d'abord, et une pièce neuve prend son adresse avant de partir.
 - (1.390.399, Skander, 23/12/2026) Un commercial choisit les numéros de ce qu'il vend, sur une facture ou un bon de livraison ; sur une
   facture émise, il ajoute celui qui manque, sans en retirer. La fiche de l'unité reste au stock (`docs/droits-dossier.md`).
+- (1.390.399) L'unité suit sa pièce au serveur, d'où que vienne le changement : une ligne retirée ou une pièce supprimée la rend au stock.
 - `tests/moteur/numeros-reserves-1390-397.test.ts`, `tests/web/series-facture-neuve-1390-397.test.ts`,
   `tests/web/stock-remarques-1390-398.test.ts` (les quatorze remarques de Skander sur le Stock) ; preuves V44A à V44ZC.

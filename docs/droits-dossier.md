@@ -149,15 +149,30 @@ Tests : `tests/v10/couts-par-role-1390-222.test.ts`, `tests/web/couts-par-role-1
 ## Le numéro de série d'une vente (1.390.399, 23/12/2026, décidé par Skander)
 
 Qui vend un article suivi par numéro choisit l'unité qui part : le commercial attendait le propriétaire ou le magasinier. Le geste
-`stock.series.vendre` (propriétaire, administrateur, magasinier, commercial) n'ouvre que ça ; `stock.modifier` ne change pas.
-- **Au serveur** (`verifierSeries`, `dossier.ts`), pour qui n'a pas `stock.modifier`, une unité passe de « en stock » à « sortie par
-  telle pièce », ou l'inverse. La pièce est une facture ou un bon de livraison qui existe. Le client et la date sont ceux de la pièce,
-  la garantie celle de l'article : le serveur les pose. Créer, renommer, mettre hors service ou supprimer une unité se refuse.
-- **Une facture émise garde ses numéros** : il ajoute celui qui manque, il n'en retire pas.
-- **L'écran** (`peutChoisirSeries`) ne renvoie d'une unité que cette sortie, posée sur la version du serveur (`C.serieVendue`). La fiche
-  d'une unité, ouverte depuis le Stock ou les Garanties, dit qui la corrige au lieu de s'enregistrer sans arriver au serveur.
+`stock.series.vendre` (propriétaire, administrateur, magasinier, commercial) n'ouvre que ça ; `stock.modifier` ne change pas. La règle
+vit au serveur (`serveur/v10/series.ts`).
+
+**Ce que change qui vend sans tenir le stock** (`jugerLesUnites`) : la pièce qui fait sortir l'unité, ou plus aucune.
+- La pièce est une facture ou un bon de livraison qui existe, pas annulé, et qui vend cet article. Le client est celui de la pièce, la
+  garantie celle de l'article : le serveur les pose. La date aussi, sauf un appareil livré avant sa facture : la garantie court du bon.
+- Une facture émise garde ses numéros, ceux de son bon de livraison compris ; elle reçoit celui qui manque, pas un de plus.
+- Créer, renommer ou supprimer une unité se refuse, et rien n'est écrit.
+- **Ce qui ne va plus quand l'envoi arrive ne bloque rien** (la facture émise entre-temps, le brouillon supprimé, l'unité mise hors
+  service) : l'unité reste comme le serveur l'a, le reste s'enregistre, et la page reprend la version du serveur avec la raison
+  (`remis`, dans la réponse ; `skanfact-remis`, à l'écran). Un refus entier bloquait tous les enregistrements suivants, et après un
+  travail hors ligne l'entreprise ne s'ouvrait plus sur le poste.
+- Ce qu'un poste retiré a remis se juge pareil quand un propriétaire l'accepte : mis de côté, avec sa raison.
+
+**L'unité suit sa pièce, quel que soit l'auteur** (`suivreLesUnites`) : une pièce supprimée rend ses unités (un bon facturé les laisse à
+sa facture), une ligne retirée rend les siennes, un client ou une date changés deviennent les leurs. L'écran le faisait pour les unités
+qu'il connaissait ; une unité choisie depuis une autre page restait à une pièce qui n'existe plus.
+
+**L'écran** (`peutChoisirSeries`) n'envoie d'une unité que cette sortie, posée sur la version du serveur (`C.serieVendue`). La fiche d'une
+unité, ouverte depuis le Stock ou les Garanties, dit qui la corrige. À la fusion, la sortie d'une unité est d'un bloc : l'état de l'un
+avec la pièce de l'autre faisait un appareil « hors service » vendu par une facture.
+
 Tests : `tests/v10/series-commercial-1390-399.test.ts`, `tests/moteur/serie-vendue-1390-399.test.ts`,
-`tests/web/series-facture-neuve-1390-397.test.ts` ; preuves V50A à V50O.
+`tests/web/series-facture-neuve-1390-397.test.ts` ; preuves V50A à V50ZI.
 
 ## Supprimer un brouillon : les siens (brique 117, 01/10/2026)
 

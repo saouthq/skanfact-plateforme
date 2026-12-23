@@ -1300,11 +1300,21 @@
     siens.forEach(x => { if (suite) x.outDocId = suite.id; else { x.status = 'stock'; x.outDate = ''; x.outDocId = ''; x.clientId = ''; } });
   }
   // (1.390.398) Le numéro suit sa pièce : son client ou sa date changés après le choix laissaient l'appareil et sa garantie à l'ancien
-  // client, à l'ancienne date.
-  function suivreLesSeries(doc) {
+  // client, à l'ancienne date. (1.390.399) `avant` : la pièce telle qu'elle était. Un appareil livré avant sa facture garde le jour de sa
+  // livraison (la garantie court d'elle) ; une ligne retirée rend ses numéros : l'appareil comptait chez le client sans être vendu.
+  function suivreLesSeries(doc, avant) {
     if (!peutChoisirSeries()) return;
-    (data.serials || []).forEach(x => { if (x.outDocId === doc.id && x.status === 'vendu') { x.outDate = doc.date; x.clientId = doc.clientId || ''; } });
+    const articles = new Set((doc.lines || []).filter(l => !l.noDiscount).map(l => (C.itemOfLine(l, data) || {}).id)), rendus = [];
+    (data.serials || []).forEach(x => {
+      if (x.outDocId !== doc.id || x.status !== 'vendu') return;
+      if (!articles.has(x.itemId)) { x.status = 'stock'; x.outDate = ''; x.outDocId = ''; x.clientId = ''; rendus.push(x.serial); return; }
+      if (!avant || x.outDate === avant.date) x.outDate = doc.date;
+      x.clientId = doc.clientId || '';
+    });
+    if (rendus.length) setTimeout(() => toast(`${rendus.length > 1 ? `Les numéros ${rendus.join(', ')} reviennent` : `Le numéro ${rendus[0]} revient`} en stock : ${rendus.length > 1 ? 'leur' : 'son'} article n'est plus sur la pièce.`), 0);
   }
+  // Ce que le serveur n'a pas pris (series.ts), avec sa raison : le reste est enregistré, la page a déjà repris le sien.
+  window.addEventListener('skanfact-remis', e => { if (e.detail && e.detail.length) toast(`${e.detail.join(' ')} Le reste est enregistré.`, true); });
 
   // `avant` : ce que la page doit enregistrer d'abord ; faux, elle a dit ce qui manque, et rien n'est attribué.
   function serialAssignForm(doc, done, avant) {
@@ -1314,26 +1324,28 @@
       const item = C.itemOfLine(l, data);
       if (item && item.serialized) parArticle.set(item.id, { item, qty: C.round3(((parArticle.get(item.id) || {}).qty || 0) + (Number(l.qty) || 0)) });
     });
-    const lines = [...parArticle.values()].map(x => ({ ...x, duBon: (data.serials || []).filter(y => y.itemId === x.item.id && y.outDocId !== doc.id && C.numeroDeLaVente(doc, y)) }));
+    const lines = [...parArticle.values()].map(x => ({ ...x, duBon: (data.serials || []).filter(y => y.itemId === x.item.id && y.outDocId !== doc.id && (C.isLocked(doc) || y.status === 'vendu') && C.numeroDeLaVente(doc, y)) }));
     if (!lines.length) return toast('Aucune ligne de ce document ne porte un article suivi par numéro de série.', true);
     const chosen = {};                       // itemId → Set d'identifiants
     // (1.390.399) Une facture émise garde ses numéros pour qui vend sans tenir le stock : il ajoute celui qui manque, sans en retirer.
-    const gardes = C.isLocked(doc) && enLecture('serials');
+    // Les numéros du bon de livraison d'une facture émise sont les siens.
+    const gardes = enLecture('serials') && (C.isLocked(doc) || data.documents.some(d => C.isLocked(d) && !/^annul/.test(d.status || '') && C.numeroDeLaVente(d, { outDocId: doc.id })));
     const draw = dansUnLot((root) => {
       const body = $('#sa-body', root);
       body.innerHTML = lines.map(({ qty, item, duBon }) => {
         const need = Math.max(0, C.round3(qty - duBon.length));
         const avail = C.availableSerials(data, item.id);
-        const already = data.serials.filter(x => x.outDocId === doc.id && x.itemId === item.id);
+        // Une unité retournée ou hors service garde le nom de sa pièce : elle se montre, et ne se coche ni ne se décoche ici.
+        const siennes = data.serials.filter(x => x.outDocId === doc.id && x.itemId === item.id), already = siennes.filter(x => x.status === 'vendu'), parties = siennes.filter(x => x.status !== 'vendu');
         const picked = chosen[item.id] || new Set(already.map(x => x.id));
         chosen[item.id] = picked;
         return `<div class="panel"><h2>${h(item.label)}</h2>
           <p class="small muted mb">${pct(qty)} unité${sPl(qty)} sur ce document.${duBon.length ? ` Déjà choisi${sPl(duBon.length)} sur le bon de livraison : ${h(duBon.map(x => x.serial).join(', '))}.` : ''}</p>
-          ${avail.length || already.length ? `<div class="scroll-x"><table class="list compact"><thead><tr><th></th><th>Numéro</th><th>Entré le</th><th>État</th></tr></thead><tbody>
-            ${already.concat(avail).map(x => `<tr>
-              <td><input type="checkbox" data-pick="${h(x.id)}" data-item="${h(item.id)}" ${picked.has(x.id) ? 'checked' : ''}${gardes && x.outDocId === doc.id ? ' disabled' : ''}></td>
+          ${avail.length || siennes.length ? `<div class="scroll-x"><table class="list compact"><thead><tr><th></th><th>Numéro</th><th>Entré le</th><th>État</th></tr></thead><tbody>
+            ${already.concat(avail, parties).map(x => `<tr>
+              <td><input type="checkbox" data-pick="${h(x.id)}" data-item="${h(item.id)}" ${picked.has(x.id) ? 'checked' : ''}${(gardes && x.outDocId === doc.id) || parties.includes(x) ? ' disabled' : ''}></td>
               <td><strong>${h(x.serial)}</strong></td><td class="nw">${C.fmtDate(x.inDate)}</td>
-              <td>${x.outDocId === doc.id ? `<span class="ok-text">déjà attribué à ce document</span>${gardes ? '<span class="small muted"> · se retire par le propriétaire ou le magasinier</span>' : ''}` : C.serialStatusLabel(x.status)}</td></tr>`).join('')}
+              <td>${x.outDocId === doc.id && !parties.includes(x) ? `<span class="ok-text">déjà attribué à ce document</span>${gardes ? '<span class="small muted"> · se retire par le propriétaire ou le magasinier</span>' : ''}` : C.serialStatusLabel(x.status)}</td></tr>`).join('')}
           </tbody></table></div>
           <p class="small ${picked.size === need ? 'muted' : 'warn-text'}">${pl(picked.size, 'sélectionné')} sur ${pct(need)} attendu${sPl(need)}.${item.warrantyMonths ? ` Garantie de ${item.warrantyMonths} mois à compter du ${C.fmtDate(doc.date)}.` : ' Aucune garantie définie sur cet article.'}</p>`
             : '<div class="empty">Aucune unité disponible en stock pour cet article. Saisis d\'abord les numéros entrés, depuis la page Stock.</div>'}
@@ -1352,12 +1364,15 @@
       (root, close) => {
         draw(root);
         $('#ok', root).onclick = () => {
+          // Une facture émise ne reçoit que ce qui manque : un numéro de trop ne pourrait plus se retirer.
+          const trop = gardes && lines.find(l => chosen[l.item.id].size > Math.max(0, C.round3(l.qty - l.duBon.length)));
+          if (trop) return toast(`« ${trop.item.label} » : ${pl(trop.qty, 'unité')} sur cette pièce, ${pl(chosen[trop.item.id].size + trop.duBon.length, 'numéro')} choisis. Retire ce qui est de trop.`, true);
           if (avant && !avant()) { close(); return; }
           const keep = new Set();
           Object.keys(chosen).forEach(k => chosen[k].forEach(id => keep.add(id)));
           // Ce qui était attribué à ce document et ne l'est plus revient en stock.
           data.serials.forEach(x => {
-            if (x.outDocId === doc.id && !keep.has(x.id)) {
+            if (x.outDocId === doc.id && x.status === 'vendu' && !keep.has(x.id)) {
               x.status = 'stock'; x.outDate = ''; x.outDocId = ''; x.clientId = '';
             }
           });
@@ -1407,7 +1422,9 @@
           const v = formValues($('#sef', root));
           if (!(v.serial || '').trim()) return refus($('[name=serial]', root), 'Le numéro ne peut pas être vide.');
           Object.assign(x, v, { warrantyMonths: Number(v.warrantyMonths) || 0 });
-          if (x.status === 'stock') { x.outDate = ''; x.outDocId = ''; x.clientId = ''; }
+          // (1.390.399) Hors service ou retournée avant de partir : elle quitte aussi le brouillon qui l'avait réservée.
+          const p = docById(x.outDocId);
+          if (x.status === 'stock' || (x.status !== 'vendu' && p && p.status === 'brouillon')) { x.outDate = ''; x.outDocId = ''; x.clientId = ''; }
           save(true); close(); if (done) done();
         };
         $('#del-ser', root).onclick = async () => {

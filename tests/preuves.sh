@@ -40033,37 +40033,75 @@ prouver $'V45ZG : sans caisse, le catalogue parle quand même d\'étiquettes' mo
 prouver $'V45ZH : la fiche se tait sur le millime' modules/socle/ecrans/entreprise/app-1.js \
   $'ecartTtc || deuxPrix() || proche();' $'ecartTtc || deuxPrix();' "$V45P8"
 
-# 1.390.399 — un commercial choisit les numéros de série de ce qu'il vend (Skander, 23/12/2026).
+# 1.390.399 — un commercial choisit les numéros de série de ce qu'il vend, et l'unité suit sa pièce au serveur (Skander, 23/12/2026).
 prouver $'V50A — le commercial ne choisit toujours pas les numéros de ses ventes' serveur/v10/droits.ts \
   $'magasinier: P, commercial: P } },' $'magasinier: P } },' $'il attribue une unité à sa facture'
-prouver $'V50B — une unité se renomme ou change d\'article par qui vend' serveur/v10/dossier.ts \
-  $' || ficheDeLUnite(avant) !== ficheDeLUnite(apres)) {' $') {' $'l\'unité elle-même reste au stock'
-prouver $'V50C — une unité se dit hors service par qui vend' serveur/v10/dossier.ts \
-  $'de === undefined || vers === undefined || ' $'' $'l\'unité elle-même reste au stock'
-prouver $'V50D — une unité se crée ou se supprime par qui vend' serveur/v10/dossier.ts \
-  $'    if (!estObjet(avant) || !estObjet(apres) || de' $'    if (!estObjet(avant) || !estObjet(apres)) continue;\n    if (de' $'l\'unité elle-même reste au stock'
-prouver $'V50E — le client et la date de l\'unité viennent de l\'écran' serveur/v10/dossier.ts \
-  $'{ ...apres, outDate: piece ? piece.date ?? \'\' : \'\', clientId: piece ? piece.clientId ?? \'\' : \'\',' $'{ ...apres,' $'il attribue une unité à sa facture'
-prouver $'V50F — la garantie de l\'unité vient de l\'écran' serveur/v10/dossier.ts \
-  $'...(garantie === undefined ? {} : { warrantyMonths: garantie }) };' $'};' $'il attribue une unité à sa facture'
-prouver $'V50G — une unité part avec un devis, ou une pièce qui n\'existe pas' serveur/v10/dossier.ts \
-  $'    if (vers && (!piece || ![\'facture\', \'livraison\'].includes(String(piece.type)) || piece.status === \'annulée\')) throw new Refus(\'v10.serie_sans_piece\');\n' $'' $'une unité ne part qu\'avec une facture ou un bon'
-prouver $'V50H — une facture émise rend son numéro de série à qui vend' serveur/v10/dossier.ts \
-  $'if (quittee && PIECES_LEGALES.includes(String(quittee.type)) && emise(quittee)) throw' $'if (false && quittee) throw' $'une unité ne part qu\'avec une facture ou un bon'
-prouver $'V50I — une unité part avec une pièce supprimée dans le même envoi' serveur/v10/dossier.ts \
-  $'const o = envoye ? envoye.contenu : (await' $'const o = envoye && envoye.contenu ? envoye.contenu : (await' $'deux vendeurs prennent la même unité'
-prouver $'V50J — l\'écran du vendeur n\'envoie pas le numéro choisi' web/public/plateforme/pont.js \
+prouver $'V50B — une unité se renomme ou change d\'article par qui vend' serveur/v10/series.ts \
+  $' || fiche(avant) !== fiche(apres)) {' $') {' $'l\'unité elle-même reste au stock'
+prouver $'V50C — une unité se dit hors service par qui vend' serveur/v10/series.ts \
+  $'if (de === undefined || vers === undefined) return { refus:' $'if (false) return { refus:' $'l\'unité elle-même reste au stock'
+prouver $'V50D — une unité se crée ou se supprime par qui vend' serveur/v10/series.ts \
+  $'      if (o.vend) throw new Refus(\'v10.partie_interdite\'' $'      if (false) throw new Refus(\'v10.partie_interdite\'' $'l\'unité elle-même reste au stock'
+prouver $'V50E — le client et la date de l\'unité viennent de l\'écran' serveur/v10/series.ts \
+  $'outDate: date, clientId: texte(r.piece?.clientId),' $'' $'il attribue une unité à sa facture'
+prouver $'V50F — la garantie de l\'unité vient de l\'écran' serveur/v10/series.ts \
+  $'.filter(([k]) => k !== \'warrantyMonths\')), outDate: date, clientId: texte(r.piece?.clientId), ...(garantie === undefined ? {} : { warrantyMonths: garantie }) };' $'), outDate: date, clientId: texte(r.piece?.clientId) };' $'il attribue une unité à sa facture'
+prouver $'V50G — une unité part avec un devis, ou une pièce annulée' serveur/v10/series.ts \
+  $'if (!p || !faitSortir(p) || annulee(p)) return' $'if (!p) return' $'une unité ne part qu\'avec une facture ou un bon qui la vend'
+prouver $'V50H — une unité part avec une facture qui ne vend pas cet article' serveur/v10/series.ts \
+  $'if (!(place > 0)) return' $'if (false) return' $'une unité ne part qu\'avec une facture ou un bon qui la vend'
+prouver $'V50I — une facture émise rend son numéro de série à qui vend' serveur/v10/series.ts \
+  $'if (facture && facture.id !== vers) return' $'if (false && facture) return' $'une unité ne part qu\'avec une facture ou un bon qui la vend'
+prouver $'V50J — les numéros du bon d\'une facture émise se retirent par le bon' serveur/v10/series.ts \
+  $'quittee && emise(quittee) ? quittee : await factureDuBon(tx, entreprise, de, true);' $'quittee && emise(quittee) ? quittee : null;' $'une unité ne part qu\'avec une facture ou un bon qui la vend'
+prouver $'V50K — une facture émise reçoit un numéro de trop' serveur/v10/series.ts \
+  $'if (tenues.length + ici.size + 1 > place + 0.0005) return' $'if (false) return' $'une unité ne part qu\'avec une facture ou un bon qui la vend'
+prouver $'V50L — une pièce supprimée dans l\'envoi se cherche encore en base' serveur/v10/series.ts \
+  $'estObjet(c.contenu) ? c.contenu : null;\n  };' $'estObjet(c.contenu) ? c.contenu : estObjet(a) ? a : null;\n  };' $'deux vendeurs prennent la même unité'
+prouver $'V50M — la page ignore ce que le serveur a écrit d\'autre' serveur/v10/series.ts \
+  $'    if (canonique(juste) !== canonique(arrivee)) o.remis?.push(' $'    if (false) o.remis?.push(' $'il attribue une unité à sa facture'
+prouver $'V50N — l\'unité garde l\'ancien client de sa pièce' serveur/v10/series.ts \
+  $'[\'clientId\', \'date\', \'lines\', \'type\'].every(' $'[\'lines\', \'type\'].every(' $'l\'unité suit sa pièce au serveur'
+prouver $'V50O — une ligne retirée laisse l\'appareil chez le client' serveur/v10/series.ts \
+  $'vendues(apres, await articleDe(tx, entreprise, u.contenu)) > 0;' $'true;' $'l\'unité suit sa pièce au serveur'
+prouver $'V50P — un brouillon supprimé garde ses appareils vendus' serveur/v10/series.ts \
+  $'if (c.collection !== \'documents\' || !estObjet(c.avant)' $'if (c.collection !== \'documents\' || c.apres === null || !estObjet(c.avant)' $'l\'unité suit sa pièce au serveur'
+prouver $'V50Q — un bon facturé qu\'on supprime remet l\'appareil en stock' serveur/v10/series.ts \
+  $'const suite = apres || avant.type !== \'livraison\' || !unites.length ? null :' $'const suite = true ? null :' $'l\'unité suit sa pièce au serveur'
+prouver $'V50R — la garantie d\'un appareil livré repart du jour de sa facture' serveur/v10/series.ts \
+  $'const date = !r.piece ? \'\' : duBon ||' $'const date = !r.piece ? \'\' : false ||' $'l\'unité suit sa pièce au serveur'
+prouver $'V50S — la remise d\'un poste retiré défait une facture émise' serveur/v10/routes.ts \
+  $'[c], { remise: true });' $'[c]);' $'ce qu\'un vendeur retiré a remis'
+prouver $'V50T — l\'écran du vendeur n\'envoie pas le numéro choisi' web/public/plateforme/pont.js \
   $'if (champ === \'serials\' && choisitSeries && listeAIdentifiants(brut))' $'if (false)' $'un commercial choisit le numéro de ce qu'
-prouver $'V50K — le vendeur ne voit pas « Choisir celui qui manque… »' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V50U — le numéro gardé par le serveur reste choisi à l\'écran' web/public/plateforme/pont.js \
+  $'=== su.json) l[i] = decoder(x.contenu);' $'=== su.json) {}' $'un numéro que le serveur garde se dit'
+prouver $'V50V — un numéro refusé hors ligne ne se dit pas à la réouverture' web/public/plateforme/pont.js \
+  $'finirAttente(conflits, sortie, [...dits, ...rendus]);' $'finirAttente(conflits, sortie, dits);' $'changé sans réseau, la facture émise entre-temps'
+prouver $'V50W — un seul numéro refusé bloque tout l\'enregistrement' serveur/v10/series.ts \
+  $'      if (!o.vend) throw r.refus;' $'      throw r.refus;' $'changé sans réseau, la facture émise entre-temps'
+prouver $'V50X — le vendeur ne voit pas « Choisir celui qui manque… »' modules/socle/ecrans/entreprise/app-1.js \
   $'const peutChoisirSeries = () => peutEcrireDossier(\'serials\') || bridge.droitsDossier().choisirSeries === true;' $'const peutChoisirSeries = () => peutEcrireDossier(\'serials\');' $'un commercial choisit le numéro de ce qu'
-prouver $'V50L — le vendeur coche pour rien le numéro d\'une facture émise' modules/socle/ecrans/entreprise/app-2.js \
-  $'const gardes = C.isLocked(doc) && enLecture(\'serials\');' $'const gardes = false;' $'un commercial choisit le numéro de ce qu'
-prouver $'V50M — la fiche d\'une unité s\'enregistre à l\'écran sans arriver au serveur' modules/socle/ecrans/entreprise/app-2.js \
+prouver $'V50Y — la ligne montre encore le numéro que le serveur n\'a pas pris' modules/socle/ecrans/entreprise/app-1.js \
+  $'window.addEventListener(\'skanfact-remis\', seriesRendues);' $'' $'un numéro que le serveur garde se dit'
+prouver $'V50ZA — le vendeur coche pour rien le numéro d\'une facture émise' modules/socle/ecrans/entreprise/app-2.js \
+  $'const gardes = enLecture(\'serials\') && (C.isLocked(doc) ||' $'const gardes = enLecture(\'serials\') && (false ||' $'un commercial choisit le numéro de ce qu'
+prouver $'V50ZB — le bon d\'une facture émise laisse décocher ses numéros' modules/socle/ecrans/entreprise/app-2.js \
+  $' || data.documents.some(d => C.isLocked(d) && !/^annul/.test(d.status || \'\') && C.numeroDeLaVente(d, { outDocId: doc.id })));' $');' $'la ligne retirée rend son numéro'
+prouver $'V50ZC — un numéro de trop se choisit sur une facture émise' modules/socle/ecrans/entreprise/app-2.js \
+  $'          if (trop) return toast(' $'          if (false) return toast(' $'la ligne retirée rend son numéro'
+prouver $'V50ZD — une ligne retirée garde son numéro à l\'écran' modules/socle/ecrans/entreprise/app-2.js \
+  $'      if (!articles.has(x.itemId)) { x.status' $'      if (false) { x.status' $'la ligne retirée rend son numéro'
+prouver $'V50ZE — une unité retournée se compte encore sur la pièce' modules/socle/ecrans/entreprise/app-1.js \
+  $'x.itemId === it.id && (figee || x.status === \'vendu\') && C.numeroDeLaVente(doc, x)' $'x.itemId === it.id && C.numeroDeLaVente(doc, x)' $'la ligne retirée rend son numéro'
+prouver $'V50ZF — la fiche d\'une unité s\'enregistre à l\'écran sans arriver au serveur' modules/socle/ecrans/entreprise/app-2.js \
   $'    if (enLecture(\'serials\')) return toast(peutChoisirSeries()' $'    if (false) return toast(peutChoisirSeries()' $'un commercial choisit le numéro de ce qu'
-prouver $'V50N — un champ que l\'écran a retouché part avec le numéro' modules/socle/moteur/core-2.js \
-  $'JSON.stringify({ ...a, ...Object.fromEntries(change.map(k => [k, b[k]])) }) : null;' $'JSON.stringify(b) : null;' $'la pièce qui fait sortir l\'unité part'
-prouver $'V50O — un état du stock part de l\'écran d\'un vendeur' modules/socle/moteur/core-2.js \
-  $'return juste(a) && juste(b) ? JSON' $'return true ? JSON' $'un état du stock ne part pas'
+prouver $'V50ZG — un champ que l\'écran a retouché part avec le numéro' modules/socle/moteur/core-2.js \
+  $'JSON.stringify({ ...a, ...Object.fromEntries(change.map(k => [k, b[k]])) }) : avant;' $'JSON.stringify(b) : avant;' $'la pièce qui fait sortir l\'unité part'
+prouver $'V50ZH — l\'état de l\'un et la pièce de l\'autre font un appareil hors service vendu' modules/socle/moteur/core-2.js \
+  $'if (kind === \'serials\' && bouge(cur) && bouge(r) &&' $'if (false &&' $'deux personnes changent la même unité'
+prouver $'V50ZI — la fenêtre de fusion nomme un identifiant interne' modules/socle/moteur/core-2.js \
+  $'    if (kind === \'serials\') return rec.serial || rec.id || \'\';\n' $'' $'deux personnes changent la même unité'
 
 # 1.390.397 — la relecture du fond mal tapé et de la fermeture (docs/caisse.md, « Un fond mal tapé se corrige », « Un gros écart se recompte »).
 V41R1=$'le virement supprimé, comme le refus le demande'

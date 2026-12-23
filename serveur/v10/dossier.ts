@@ -26,6 +26,7 @@ import { controlerCommandes, controlerEncours, controlerReceptions, controlerRem
 import { archiveVisible, coutsGardes, LISTES, marqueEcrivable, mesRoles, permet, verifierEcriture, voitLesCouts } from './droits.ts';
 import { suivreAchats } from './achats.ts';
 import { suivreIdentite } from './identite.ts';
+import { jugerLesUnites, suivreLesUnites, type Remis } from './series.ts';
 import { ecrireLesComptesDeLaPaie, garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
 import { garderLaNumerotation, reprendreAvantEmission, SERIE_V10 } from './numerotation.ts';
 import { archiveSansIdentite, ribGarde } from '../paie/identite.ts';
@@ -131,38 +132,6 @@ function verifierFactureDeTicket(avant: Json | null, apres: Json | null) {
   if (!apres) throw new Refus('v10.emise_ne_s_efface_pas', numero);
   const sansPointage = (o: Json) => ({ ...o, payments: Array.isArray(o.payments) ? o.payments.map((p) => (estObjet(p) ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'reconciled')) : p)) : o.payments });
   if (canonique(parValeur(sansPointage(avant))) !== canonique(parValeur(sansPointage(apres)))) throw new Refus('v10.emise_ne_se_modifie_plus', numero);
-}
-
-// ── Les numéros de série choisis par qui vend sans tenir le stock (1.390.399 ; docs/droits-dossier.md) ────────
-// Le commercial dit quelle unité part avec sa pièce. D'une unité, il ne change que ça : en stock, ou sortie par une facture ou un
-// bon qui existe. Le client et la date sont ceux de la pièce, la garantie celle de l'article : c'est le serveur qui les pose. Une
-// facture émise garde ses numéros ; il peut encore ajouter celui qui manquait.
-const SORTIE_DE_SERIE = ['status', 'outDocId', 'outDate', 'clientId', 'warrantyMonths'];
-const ficheDeLUnite = (o: Json) => canonique(parValeur(Object.fromEntries(Object.entries(o).filter(([k]) => !SORTIE_DE_SERIE.includes(k)))));
-const tenuePar = (o: Json): string | null | undefined => (o.status === 'vendu' && typeof o.outDocId === 'string' && o.outDocId !== '' ? o.outDocId
-  : o.status === 'stock' && (o.outDocId === undefined || o.outDocId === null || o.outDocId === '') ? null : undefined);
-async function verifierSeries(tx: Transaction, entreprise: string, changements: Changement[], actuels: Map<string, { contenu: unknown }>) {
-  const lire = async (collection: string, cle: string): Promise<Json | null> => {
-    const envoye = changements.find((c) => c.collection === collection && c.cle === cle);
-    const o = envoye ? envoye.contenu : (await tx.query('select contenu from socle.dossier_v10 where entreprise = $1 and collection = $2 and cle = $3', [entreprise, collection, cle])).rows[0]?.contenu;
-    return estObjet(o) ? o : null;
-  };
-  for (const c of changements) {
-    if (c.collection !== 'serials') continue;
-    const avant = actuels.get(`serials/${c.cle}`)?.contenu, apres = c.contenu;
-    const de = estObjet(avant) ? tenuePar(avant) : undefined, vers = estObjet(apres) ? tenuePar(apres) : undefined;
-    if (!estObjet(avant) || !estObjet(apres) || de === undefined || vers === undefined || ficheDeLUnite(avant) !== ficheDeLUnite(apres)) {
-      throw new Refus('v10.partie_interdite', { valeurs: { partie: t('v10.partie.serials') } });
-    }
-    if (de && de !== vers) {
-      const quittee = await lire('documents', de);
-      if (quittee && PIECES_LEGALES.includes(String(quittee.type)) && emise(quittee)) throw new Refus('v10.serie_deja_emise', { valeurs: { numero: String(quittee.number) } });
-    }
-    const piece = vers ? await lire('documents', vers) : null;
-    if (vers && (!piece || !['facture', 'livraison'].includes(String(piece.type)) || piece.status === 'annulée')) throw new Refus('v10.serie_sans_piece');
-    const garantie = Number(nombreEnTexte(avant.warrantyMonths)) > 0 || !piece ? avant.warrantyMonths : (await lire('catalog', String(avant.itemId)))?.warrantyMonths ?? avant.warrantyMonths;
-    c.contenu = { ...apres, outDate: piece ? piece.date ?? '' : '', clientId: piece ? piece.clientId ?? '' : '', ...(garantie === undefined ? {} : { warrantyMonths: garantie }) };
-  }
 }
 
 // ── Les règlements d'une facture (0012) ─────────────────────────────────────────────────────────
@@ -289,8 +258,9 @@ export async function lireDepuis(tx: Transaction, entreprise: string, depuis: st
 }
 
 // ── Enregistrer des changements ─────────────────────────────────────────────────────────────────
-// `serveur` : l'écriture vient du serveur lui-même (la référence de la TTN posée à l'acceptation, brique 83).
-export async function appliquer(tx: Transaction, entreprise: string, utilisateur: string, changements: Changement[], options: { serveur?: boolean } = {}): Promise<{ collection: string; cle: string; revision: number | null }[]> {
+// `serveur` : l'écriture vient du serveur lui-même (la référence de la TTN posée à l'acceptation, brique 83). `remise` : un propriétaire
+// accepte ce qu'un poste retiré a remis. `remis` : reçoit ce que le serveur a écrit ou gardé d'autre que ce qu'on lui envoyait.
+export async function appliquer(tx: Transaction, entreprise: string, utilisateur: string, changements: Changement[], options: { serveur?: boolean; remise?: boolean; remis?: Remis[] } = {}): Promise<{ collection: string; cle: string; revision: number | null }[]> {
   const db = requetes(tx);
   // Chaque partie s'écrit selon le geste de son module (brique 99) ; le serveur lui-même n'a pas de rôle.
   const roles = options.serveur ? null : await mesRoles(tx, entreprise);
@@ -305,7 +275,9 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   }
   // Rien n'est écrit tant qu'un seul objet a changé ailleurs : on ne mélange jamais deux versions.
   if (conflits.length) throw new Conflit(conflits);
-  if (roles && !permet(roles, (LISTES.serials as { ecrire: string }).ecrire, true)) await verifierSeries(tx, entreprise, changements, actuels);
+  // (1.390.399) Les numéros de série : ce que change qui vend sans tenir le stock, et ce qu'un poste retiré a remis (series.ts).
+  const vend = roles !== null && !permet(roles, (LISTES.serials as { ecrire: string }).ecrire, true);
+  const gardees = vend || options.remise ? await jugerLesUnites(tx, entreprise, changements, actuels, { vend, remis: options.remis }) : new Set<Changement>();
   // (1.388.95, 03 § 2.1) Un écart d'inventaire qui compte dans le stock (sans `aValider`) ne s'écrit, ne se modifie et ne
   // s'efface que par qui valide les inventaires : le magasinier enregistre le sien en attente, il ne le valide pas lui-même.
   // (1.390.184) Hors de l'inventaire aussi : sans ce droit, on enregistre ce qui SORT sans pièce (casse, matière utilisée)
@@ -411,6 +383,7 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   const resultat: { collection: string; cle: string; revision: number | null }[] = [];
   for (const c of changements) {
     const a = actuels.get(`${c.collection}/${c.cle}`);
+    if (gardees.has(c)) { resultat.push({ collection: c.collection, cle: c.cle, revision: a?.revision ?? null }); continue; }
     if (c.collection === 'documents') {
       c.contenu = identiteTenue(a?.contenu, c.contenu);
       verifierPiece(estObjet(a?.contenu) ? a.contenu : null, estObjet(c.contenu) ? c.contenu : null, options.serveur === true);
@@ -437,6 +410,7 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   // sa facture, un achat et son fournisseur, un bulletin et son salarié arrivent souvent ensemble
   // (0013, serveur/v10/achats.ts ; 0014, serveur/v10/paie.ts).
   const lus = changements.map((c) => ({ collection: c.collection, cle: c.cle, avant: actuels.get(`${c.collection}/${c.cle}`)?.contenu ?? null, apres: c.contenu }));
+  await suivreLesUnites(tx, entreprise, utilisateur, lus, new Set(changements.filter((c) => c.collection === 'serials' && !gardees.has(c)).map((c) => c.cle)), options.remis);
   await suivreAchats(tx, entreprise, utilisateur, lus);
   await suivrePaie(tx, entreprise, utilisateur, lus);
   // Les mouvements libres de la trésorerie (1.79.0) : après la paie, dont les mois disent le compte d'un salaire réglé.
