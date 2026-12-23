@@ -24721,29 +24721,30 @@ CORE2=modules/socle/moteur/core-2.js
 APP2=modules/socle/ecrans/entreprise/app-2.js
 T98R='une ligne du relevé retrouve les trois chèques dont la somme la fait au millime, et seulement eux'
 T98W="à la souris, du loyer oublié au relevé pointé, puis au téléphone"
+# (1.390.394) La recherche d'une somme vit dans `sommesDuReleve` (les groupes réglés ensemble, puis deux à quatre mouvements).
 prouver 'la remise de chèques passée pour absente du relevé' "$CORE2" \
-  'if (trouvees.length !== 1) return true;' \
-  'if (true) return true;' \
+  'if (s.length !== 1) { if (s.length) ambigues.push(l); return !s.length; }' \
+  'return true;' \
   "$T98R"
 prouver 'la remise de chèques proposée quand deux combinaisons font la somme' "$CORE2" \
-  'if (trouvees.length !== 1) return true;' \
-  'if (trouvees.length < 1) return true;' \
+  'if (s.length !== 1) { if (s.length) ambigues.push(l); return !s.length; }' \
+  'if (!s.length) return true;' \
   'deux combinaisons qui font la somme : rien ne se propose, la ligne reste à décider'
 prouver 'la remise de chèques qui remonte au-delà des vingt jours' "$CORE2" \
-  'x.m.date >= addDays(l.date, -20)' \
-  'x.m.date >= addDays(l.date, -40)' \
+  $'const s = sommesDuReleve(l, libres, groupes, 20, max);\n      if (s.length !== 1) { if (s.length) ambigues' \
+  $'const s = sommesDuReleve(l, libres, groupes, 40, max);\n      if (s.length !== 1) { if (s.length) ambigues' \
   "hors des vingt jours, d'un autre sens, ou à plus de quatre chèques : pas de remise"
 prouver 'la remise de chèques qui mêle une sortie aux encaissements' "$CORE2" \
-  'Math.sign(Number(x.m.amount) || 0) === signe && x.m.date' \
-  'x.m.date' \
+  'v: enMillimes(m.amount), j:' \
+  'v: Math.abs(enMillimes(m.amount)), j:' \
   "hors des vingt jours, d'un autre sens, ou à plus de quatre chèques : pas de remise"
 prouver 'la remise de chèques à cinq chèques' "$CORE2" \
-  'if (cheques.length === 4 || somme >= cible) return;' \
-  'if (cheques.length === 5 || somme >= cible) return;' \
+  'if (choisis.length === 4 ||' \
+  'if (choisis.length === 5 ||' \
   "hors des vingt jours, d'un autre sens, ou à plus de quatre chèques : pas de remise"
 prouver 'la remise de chèques qui reprend un chèque déjà apparié' "$CORE2" \
-  'const cands = libres.filter(x => !x.pris && Math.sign' \
-  'const cands = libres.filter(x => Math.sign' \
+  'const dedans = x => !x.pris && x.j' \
+  'const dedans = x => x.j' \
   "un chèque déjà apparié un pour un n'entre pas dans une remise"
 prouver 'le loyer passé sans être noté, cru payé' "$CORE2" \
   'if (d <= t && d < depuisRetard) continue;' \
@@ -24794,8 +24795,8 @@ prouver 'le loyer noté comme payé à la date du jour' "$APP2" \
   'date: C.today(), repeteDe: src.id' \
   "$T98W"
 prouver 'les chèques d'"'"'une remise pas pointés avec elle' "$APP2" \
-  "...\$\$('[data-remise]', root).filter(c => c.checked).flatMap(c => ap.remises[Number(c.dataset.remise)].mouvements)];" \
-  '];' \
+  "...\$\$('[data-remise]', root).filter(c => c.checked).flatMap(c => ap.remises[Number(c.dataset.remise)].mouvements)," \
+  '' \
   "$T98W"
 prouver 'les frais du relevé créés sans deviner leur nature (écran)' "$APP2" \
   'kind: C.natureDuReleve(l.libelle, l.montant), accountId: accId,' \
@@ -29364,8 +29365,8 @@ prouver $'carte 1.363.0 g : deux remises se partagent les mêmes tickets' module
   $'' \
   $'deux remises du même relevé prennent chacune leur jour, sans se voler les tickets'
 prouver $'carte 1.363.0 h : la ligne reste « absente », à créer une seconde fois' modules/socle/moteur/core-2.js \
-  $'remisesCarte, absentes: restantes,' \
-  $'remisesCarte, absentes: seules,' \
+  $'const absentesVraies = restantes.filter(l => {' \
+  $'const absentesVraies = seules.filter(l => {' \
   $'la ligne nette retrouve les ventes par carte du jour, et la différence est la commission'
 prouver $'carte 1.363.0 i : le ticket sans client porte un tiret' modules/socle/moteur/core-2.js \
   $'party: nomClientDe(d, data) || \'—\',' \
@@ -29526,8 +29527,8 @@ prouver $'cohérence 1.365.0 b : le texte secondaire garde deux gris selon la pa
   $'body.inconnu { --muted: var(--sb-gris-2); }' \
   $'les pages de l\'entreprise et du Cabinet ne montrent que les formes de la maison, et leurs couleurs viennent de la charte'
 prouver $'rouge 1.365.1 a : le résumé du relevé additionne la remise deux fois à la lecture (« 2 retrouvées, 1 remise, 1 absente » pour trois lignes)' modules/socle/ecrans/entreprise/app-2.js \
-  $'`<span>dont <b>${ap.remises.length}</b> remise${sPl(ap.remises.length)} en plusieurs mouvements</span>`' \
-  $'`<span><b>${ap.remises.length}</b> remise${sPl(ap.remises.length)} en plusieurs mouvements</span>`' \
+  $'`<span>dont <b>${ap.remises.length}</b> en plusieurs mouvements</span>`' \
+  $'`<span><b>${ap.remises.length}</b> en plusieurs mouvements</span>`' \
   $'à la souris, du loyer oublié au relevé pointé, puis au téléphone'
 
 prouver $'cohérence 1.366.0 a : un champ garde les coins de l\'ancienne feuille (9 px) à côté des boutons à 10 px' web/public/plateforme/charte.css \
@@ -38982,6 +38983,52 @@ prouver $'V35ZI — un salaire noté payé par le cabinet n\'a pas de compte' se
 prouver $'V35ZJ — le paiement d\'une commande en ligne n\'a pas de compte' serveur/v10/boutique.ts \
   $'const accountId = compteAEcrire(await lirePlan(tx, entreprise), p.mode);' $'const accountId = \'\'; void compteAEcrire; void lirePlan;' \
   $'une commande devient une facture payée, au millime'
+
+# (1.390.394, Y33) Une ligne du relevé pour plusieurs mouvements : ce que l'entreprise a réglé ensemble.
+Y33P=$'cinq salaires payés ensemble font une ligne du relevé, un loyer déjà noté ne se crée pas deux fois, et le relevé relu ne double rien'
+Y33C=$'deux ordres du même total : rien ne se pointe seul, la personne choisit, et chaque salaire ne se prend qu\'une fois'
+Y33G=$'les salaires d\'un mois payés sur deux jours, l\'avance du même ordre, les factures d\'un fournisseur, plusieurs fournisseurs, les règlements d\'un client, une même référence'
+prouver $'V35ZK — les salaires d\'un même ordre ne se cherchent pas ensemble' modules/socle/moteur/core-2.js \
+  $'        dans(0, jour, x, n => `${n} salaires payés ${le}`);\n' $'' \
+  $'cinq salaires d\'un même ordre de virement : proposés ensemble, avec leur mot, et la ligne n\'est plus absente'
+prouver $'V35ZL — les salaires d\'un mois payés sur deux jours restent absents' modules/socle/moteur/core-2.js \
+  $'        dans(2, m.label, x, n =>' $'        if (false) dans(2, m.label, x, n =>' "$Y33G"
+prouver $'V35ZM — l\'avance du même ordre casse le groupe' modules/socle/moteur/core-2.js \
+  $'if (m.source === \'paie\' || m.source === \'avance\') dans(1,' $'if (m.source === \'paie\') dans(1,' "$Y33G"
+prouver $'V35ZN — les factures d\'un fournisseur payées ensemble restent absentes' modules/socle/moteur/core-2.js \
+  $'        if (tiers) dans(3, ' $'        if (false) dans(3, ' "$Y33G"
+prouver $'V35ZO — les règlements d\'un client du même jour restent absents' modules/socle/moteur/core-2.js \
+  $'x.v > 0 && m.method !== \'carte\' && tiers) dans(5,' $'x.v < 0 && m.method !== \'carte\' && tiers) dans(5,' "$Y33G"
+prouver $'V35ZP — une remise prend une partie des chèques d\'un jour' modules/socle/moteur/core-2.js \
+  $'if (somme !== cible || k === i || (cheques[k + 1] && cheques[k + 1].j === cheques[k].j)) continue;' $'if (somme !== cible || k === i) continue;' \
+  $'six chèques reçus de jours d\'affilée, déposés ensemble : proposés ; six virements du même ordre de grandeur, jamais'
+prouver $'V35ZQ — un groupe hors des vingt jours se propose' modules/socle/moteur/core-2.js \
+  $'if (g.xs.every(dedans)) ajouter(g.xs, g.quoi);' $'ajouter(g.xs, g.quoi);' \
+  $'un salaire déjà pointé, ou payé hors des vingt jours, casse le groupe : la ligne ne se devine plus'
+prouver $'V35ZR — deux ordres du même total, et le premier se prend' modules/socle/moteur/core-2.js \
+  $'if (s.length !== 1) { if (s.length) ambigues.push(l); return !s.length; }' $'if (!s.length) return true;' \
+  $'deux ordres du même total : les deux se montrent, aucun ne se prend, et la ligne n\'est pas dite absente'
+prouver $'V35ZS — une ligne prise n\'en départage pas une autre' modules/socle/moteur/core-2.js \
+  $'if (s.length === 1) prendre(l, s[0]);\n      else if (s.length) aChoisir' \
+  $'if (s.length) aChoisir' \
+  $'une ligne qui en prend un départage l\'autre : le choix qui reste se propose'
+prouver $'V35ZT — une entrée et une sortie se compensent dans une somme' modules/socle/moteur/core-2.js \
+  $'dedans(x) && x.v * cible > 0 && ' $'dedans(x) && ' \
+  $'une entrée et une sortie ne se compensent pas dans une somme'
+prouver $'V35ZU — un seul mouvement du même montant, plus loin, ne se montre pas' modules/socle/moteur/core-2.js \
+  $'    if (seul) proches.filter(' $'    if (false) proches.filter(' \
+  $'un seul mouvement du même montant loin de la date, ou un ordre de virement vieux de six semaines : la question les montre'
+prouver $'V35ZV — un relevé relu redit la ligne des salaires absente' modules/socle/moteur/core-2.js \
+  $'      const s = sommesDuReleve(l, pointes, groupesPointes, 20, max);\n      if (s.length !== 1) return true;' $'      const s = sommesDuReleve(l, pointes, groupesPointes, 20, max);\n      if (s) return true;' \
+  $'le même relevé importé deux fois : la ligne des salaires est déjà pointée, pas absente ; et la question le dit encore'
+prouver $'V35ZW — « Créer le mouvement » ne demande plus rien' modules/socle/ecrans/entreprise/app-2.js \
+  $'            if (!q.choix.length) return creer();' $'            if (q) return creer();' "$Y33P"
+prouver $'V35ZX — ce que la question a retenu n\'est pas pointé' modules/socle/ecrans/entreprise/app-2.js \
+  $'.flatMap(offre), ...[...retenus.values()].flat()];' $'.flatMap(offre)];' "$Y33P"
+prouver $'V35ZY — un salaire se prend sur deux lignes du relevé' modules/socle/ecrans/entreprise/app-2.js \
+  $'offre(c).some(m => tient.has(m.id) && tient.get(m.id) !== qui(c)));' $'false);' "$Y33C"
+prouver $'V35ZZ — la réponse choisie sur la ligne n\'est pas pointée' modules/socle/ecrans/entreprise/app-2.js \
+  $'            ...$$(\'[data-choix]\', root).filter(c => c.checked).flatMap(offre), ' $'            ' "$Y33C"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

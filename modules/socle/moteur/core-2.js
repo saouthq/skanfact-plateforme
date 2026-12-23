@@ -1295,15 +1295,107 @@
   // cherche parmi ceux DÉJÀ pointés : un relevé importé recouvre souvent des jours déjà rapprochés, et dire « absente de
   // SkanFact » d'une ligne pointée la semaine dernière ferait créer un doublon. Ce qui reste est « absent de SkanFact » (un
   // prélèvement, des frais) ; un mouvement sans ligne reste à pointer.
+  // (1.390.394, Y33) Les mouvements d'un relevé, prêts à chercher : le montant en millimes et le jour en nombre, lus une fois
+  // (cinq cents lignes face à cinq mille mouvements ne doivent pas faire attendre).
+  const enMillimes = n => Math.round(round3(n) * 1000);
+  const jourEnNombre = iso => (iso ? Date.parse(iso + 'T00:00:00Z') / 864e5 : NaN);
+  const pourChercher = moves => moves.map((m, i) => ({ m, i, v: enMillimes(m.amount), j: jourEnNombre(m.date), pris: false }));
+  const parDate = l => l.map(x => x.m).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+  // (1.390.394, Y33) Ce que la banque montre en UNE ligne et que SkanFact porte un par un, parce qu'on l'a réglé ENSEMBLE :
+  // les salaires d'un ordre de virement, ceux d'un mois, les factures d'un fournisseur payées le même jour, les règlements
+  // d'un client. Ces groupes n'ont pas de limite de nombre : c'est le métier qui les fait, pas le hasard. Rangés par leur
+  // somme, une fois pour tout le relevé : une ligne les retrouve sans rien parcourir. `rang` : l'ordre où ils se proposent.
+  function groupesDuReleve(libres) {
+    const par = new Map(), parSomme = new Map();
+    const dans = (rang, cle, x, quoi) => { const c = `${rang}|${cle}`, g = par.get(c); if (g) g.xs.push(x); else par.set(c, { rang, xs: [x], quoi }); };
+    libres.forEach(x => {
+      const m = x.m;
+      if (x.pris || !x.v || !m.date) return;
+      const le = `le ${fmtDate(m.date)}`, jour = `${m.date}|${m.method || ''}`, tiers = m.party && m.party !== '—' ? m.party : '';
+      const reference = String(m.reference || '').trim();
+      if (m.source === 'paie') {
+        dans(0, jour, x, n => `${n} salaires payés ${le}`);
+        dans(2, m.label, x, n => `${n} salaires ${deLibelle(String(m.label).replace(/^Salaire /, ''))}`);
+      }
+      if (m.source === 'paie' || m.source === 'avance') dans(1, jour, x, n => `${n} versements aux salariés ${le}`);
+      if (m.source === 'achat' && x.v < 0) {
+        if (tiers) dans(3, `${m.date}|${tiers}`, x, n => `${n} règlements à ${tiers} ${le}`);
+        dans(4, jour, x, n => `${n} règlements de fournisseurs ${le}`);
+      }
+      if ((m.source === 'vente' || m.source === 'venteAvant') && x.v > 0 && m.method !== 'carte' && tiers) dans(5, `${m.date}|${tiers}`, x, n => `${n} règlements de ${tiers} ${le}`);
+      if (reference) dans(6, `${x.v > 0}|${reference}`, x, n => `${n} mouvements de référence ${reference}`);
+    });
+    par.forEach(g => {
+      if (g.xs.length < 2) return;
+      const somme = g.xs.reduce((s, x) => s + x.v, 0), l = parSomme.get(somme) || [];
+      l.push({ rang: g.rang, xs: g.xs, quoi: g.quoi(g.xs.length) }); parSomme.set(somme, l.sort((a, b) => a.rang - b.rang));
+    });
+    return parSomme;
+  }
+
+  // Toutes les réponses d'une ligne, au millime : ces groupes d'abord ; les chèques reçus de jours d'affilée (déposés ensemble) ;
+  // puis deux à quatre mouvements quelconques, parmi les vingt plus proches. On s'arrête à la cinquième : à plus d'une, c'est à
+  // la personne de dire laquelle, et quatre suffisent à le lui demander (`SOMMES_MAX`). `seul` : un mouvement du même montant
+  // compte aussi (la question posée avant de créer, qui regarde plus loin que cinq jours).
+  const SOMMES_MAX = 4;
+  function sommesDuReleve(l, libres, groupes, avant, apres, seul) {
+    const cible = enMillimes(l.montant), jl = jourEnNombre(l.date), out = [], vues = new Set();
+    if (!cible || Number.isNaN(jl)) return out;
+    const dedans = x => !x.pris && x.j >= jl - avant && x.j <= jl + apres;
+    const assez = () => out.length > SOMMES_MAX;
+    const ajouter = (xs, quoi) => {
+      const cle = xs.map(x => x.i).sort((a, b) => a - b).join();
+      if (assez() || vues.has(cle)) return;
+      vues.add(cle); out.push({ xs, mouvements: parDate(xs), quoi });
+    };
+    (groupes.get(cible) || []).forEach(g => { if (g.xs.every(dedans)) ajouter(g.xs, g.quoi); });
+    // Une vente par carte n'entre pas dans une somme quelconque : la banque verse des jours entiers (`remisesCarte`).
+    const cands = libres.filter(x => dedans(x) && x.v * cible > 0 && (x.v < 0 || x.m.method !== 'carte'));
+    const cheques = cible > 0 ? cands.filter(x => x.m.method === 'cheque').sort((a, b) => a.j - b.j) : [];
+    cheques.forEach((c, i) => {
+      if (i && cheques[i - 1].j === c.j) return;
+      let somme = 0;
+      for (let k = i; k < cheques.length && somme < cible; k++) {
+        somme += cheques[k].v;
+        if (somme !== cible || k === i || (cheques[k + 1] && cheques[k + 1].j === cheques[k].j)) continue;
+        ajouter(cheques.slice(i, k + 1), `${k + 1 - i} chèques reçus ${cheques[k].j === c.j ? `le ${fmtDate(c.m.date)}` : `du ${fmtDate(c.m.date)} au ${fmtDate(cheques[k].m.date)}`}`);
+      }
+    });
+    const proches = cands.map(x => ({ x, e: Math.abs(x.j - jl) })).sort((a, b) => a.e - b.e).map(y => y.x);
+    if (seul) proches.filter(x => x.v === cible).forEach(x => ajouter([x], ''));
+    const vingt = proches.slice(0, 20);
+    const essayer = (debut, choisis, somme) => {
+      if (assez()) return;
+      if (choisis.length >= 2 && somme === cible) { ajouter(choisis.slice(), `${choisis.length} ${choisis.every(x => x.m.method === 'cheque') ? 'chèques' : 'mouvements'}`); return; }
+      if (choisis.length === 4 || Math.abs(somme) >= Math.abs(cible)) return;
+      for (let i = debut; i < vingt.length; i++) { choisis.push(vingt[i]); essayer(i + 1, choisis, somme + vingt[i].v); choisis.pop(); }
+    };
+    essayer(0, [], 0);
+    return out;
+  }
+
+  // Avant de créer un mouvement depuis une ligne du relevé : est-ce que cet argent est déjà dans SkanFact ? On regarde plus loin
+  // que l'import (deux mois avant, deux semaines après, et un seul mouvement du même montant), puis parmi ceux déjà pointés
+  // (`deja` : la ligne a peut-être été lue avec un relevé d'avant ; moins d'un mois, pour que le loyer du mois passé ne pose pas
+  // la question à celui-ci). Rien : on crée sans rien demander.
+  function sommesPourLigne(ligne, mouvements) {
+    const lire = (l, avant, apres) => { const p = pourChercher(l); return sommesDuReleve(ligne, p, groupesDuReleve(p), avant, apres, true); };
+    const libres = lire((mouvements || []).filter(m => !m.reconciled), 60, 15);
+    const sommes = libres.length ? libres : lire((mouvements || []).filter(m => m.reconciled), 27, 5);
+    return { choix: sommes.slice(0, SOMMES_MAX).map(s => ({ mouvements: s.mouvements, quoi: s.quoi })), autres: sommes.length > SOMMES_MAX, deja: !libres.length && sommes.length > 0 };
+  }
+
   function apparierReleve(lignes, mouvements, joursMax) {
     const max = Number(joursMax) >= 0 ? Number(joursMax) : 5;
-    const libres = (mouvements || []).filter(m => !m.reconciled).map(m => ({ m, pris: false }));
-    const pointes = (mouvements || []).filter(m => m.reconciled).map(m => ({ m, pris: false }));
+    const libres = pourChercher((mouvements || []).filter(m => !m.reconciled));
+    const pointes = pourChercher((mouvements || []).filter(m => m.reconciled));
     const paires = [], dejaPointees = [], absentes = [];
     const chercher = (l, l2) => {
       let meilleur = null, ecart = Infinity;
+      const cible = enMillimes(l.montant);
       l2.forEach(x => {
-        if (x.pris || Math.abs(round3(x.m.amount) - round3(l.montant)) > 0.0005) return;
+        if (x.pris || x.v !== cible) return;
         const j = Math.abs(daysBetween(x.m.date, l.date));
         if (j <= max && j < ecart) { meilleur = x; ecart = j; }
       });
@@ -1322,26 +1414,15 @@
     // dont la somme fait la ligne au millime ; seule une combinaison UNIQUE se propose (la règle de la Banque du Cabinet :
     // au-delà de quatre, ou à deux réponses, la somme ne prouve plus rien). Sans elle, la ligne passait pour absente de
     // SkanFact, et « Créer le mouvement » comptait l'encaissement deux fois (vu le 06/11/2026, Menuiserie Ben Salah).
-    const remises = [];
+    // (1.390.394, Y33) Ce qu'on a réglé ensemble compte aussi, sans limite de nombre (`groupesDuReleve`) : cinq salaires en un
+    // seul ordre de virement. À plusieurs réponses, la ligne va dans `aChoisir`, avec ses réponses : la personne dit laquelle.
+    // Elle se relit à la fin : une autre ligne a pu prendre ce qui la faisait hésiter.
+    const remises = [], ambigues = [], groupes = groupesDuReleve(libres);
+    const prendre = (l, s) => { s.xs.forEach(x => { x.pris = true; }); remises.push({ ligne: l, mouvements: s.mouvements, quoi: s.quoi }); };
     const seules = absentes.filter(l => {
-      const cible = Math.round(Math.abs(Number(l.montant) || 0) * 1000);
-      const signe = Math.sign(Number(l.montant) || 0);
-      if (!cible || !signe || !l.date) return true;
-      const cands = libres.filter(x => !x.pris && Math.sign(Number(x.m.amount) || 0) === signe && x.m.date
-        && x.m.date >= addDays(l.date, -20) && x.m.date <= addDays(l.date, max))
-        .sort((a, b) => Math.abs(daysBetween(a.m.date, l.date)) - Math.abs(daysBetween(b.m.date, l.date)))
-        .slice(0, 20).map(x => ({ x, v: Math.round(Math.abs(Number(x.m.amount) || 0) * 1000) }));
-      const trouvees = [];
-      const essayer = (debut, cheques, somme) => {
-        if (trouvees.length > 1) return;
-        if (cheques.length >= 2 && somme === cible) { trouvees.push(cheques.slice()); return; }
-        if (cheques.length === 4 || somme >= cible) return;
-        for (let i = debut; i < cands.length; i++) { cheques.push(cands[i]); essayer(i + 1, cheques, somme + cands[i].v); cheques.pop(); }
-      };
-      essayer(0, [], 0);
-      if (trouvees.length !== 1) return true;
-      trouvees[0].forEach(c => { c.x.pris = true; });
-      remises.push({ ligne: l, mouvements: trouvees[0].map(c => c.x.m).sort((a, b) => (a.date || '').localeCompare(b.date || '')) });
+      const s = sommesDuReleve(l, libres, groupes, 20, max);
+      if (s.length !== 1) { if (s.length) ambigues.push(l); return !s.length; }
+      prendre(l, s[0]);
       return false;
     });
     // (1.363.0, bout en bout 30) Une remise de CARTES : la banque verse en une ligne les ventes par carte d'un jour (ou de jours
@@ -1377,7 +1458,23 @@
         ventes: t.somme / 1000, commission: (t.somme - cible) / 1000 });
       return false;
     });
-    return { paires, dejaPointees, remises, remisesCarte, absentes: restantes, restants: libres.filter(x => !x.pris).map(x => x.m) };
+    // Une somme déjà pointée avec un relevé d'avant : la ligne n'est pas absente, elle a été lue.
+    const groupesPointes = groupesDuReleve(pointes);
+    const absentesVraies = restantes.filter(l => {
+      const s = sommesDuReleve(l, pointes, groupesPointes, 20, max);
+      if (s.length !== 1) return true;
+      s[0].xs.forEach(x => { x.pris = true; }); dejaPointees.push({ ligne: l, mouvements: s[0].mouvements });
+      return false;
+    });
+    const aChoisir = [];
+    ambigues.forEach(l => {
+      const s = sommesDuReleve(l, libres, groupes, 20, max);
+      if (s.length === 1) prendre(l, s[0]);
+      else if (s.length) aChoisir.push({ ligne: l, choix: s.slice(0, SOMMES_MAX).map(x => ({ mouvements: x.mouvements, quoi: x.quoi })), autres: s.length > SOMMES_MAX });
+      else absentesVraies.push(l);
+    });
+    const dansLOrdre = l => l.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    return { paires, dejaPointees, remises, remisesCarte, aChoisir, absentes: dansLOrdre(absentesVraies), restants: libres.filter(x => !x.pris).map(x => x.m) };
   }
 
   // (1.266.0) La prévision semaine par semaine : ce qui rentre, ce qui sort, le solde au soir du dernier jour. Les semaines
@@ -8800,7 +8897,7 @@
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
-    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
+    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,
     lineCost, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,

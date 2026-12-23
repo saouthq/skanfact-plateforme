@@ -2370,6 +2370,26 @@
     });
   }
 
+  // (1.390.394, Y33) Avant de créer un mouvement depuis une ligne du relevé : ces mouvements-ci font déjà cette somme
+  // (`C.sommesPourLigne`). Une seule réponse se pointe d'un clic ; à plusieurs, la personne dit laquelle ; déjà pointés, la
+  // ligne a peut-être été lue avec un relevé d'avant, et il n'y a alors rien à faire.
+  function dejaDansSkanFact(ligne, q, creer, pointer) {
+    const cur = company().currency, un = q.choix.length === 1, n = un ? q.choix[0].mouvements.length : 0;
+    const groupe = x => `${x.quoi ? `<b class="tr-imp-quoi">${h(x.quoi)}</b>` : ''}${x.mouvements.map(m => `<div class="tr-imp-m"><span class="nw">${C.fmtDate(m.date)}</span> <span class="small muted">${h(m.label)}${m.party ? ' — ' + h(m.party) : ''}</span> <span class="nw m">${moneySigne(m.amount, cur)}</span></div>`).join('')}`;
+    modal(`<h2>${q.deja ? 'Cette ligne a peut-être déjà été pointée' : 'Cet argent est peut-être déjà dans SkanFact'}</h2>
+      <p class="small">${h(ligne.libelle || 'La ligne du relevé')}, ${C.fmtDate(ligne.date)} : <b class="nw">${moneySigne(ligne.montant, cur)}</b>. ${un ? (n > 1 ? `Ces ${n} mouvements font exactement cette somme` : 'Ce mouvement est du même montant')
+        : 'Plusieurs réponses tombent juste'}${q.deja ? `, et ${un && n === 1 ? 'il est déjà pointé' : 'ils sont déjà pointés'}` : ''}.</p>
+      <div class="esp-liste" id="deja-liste">${q.choix.map((x, i) => (un || q.deja ? `<div class="tr-imp-choix">${groupe(x)}</div>` : `<label class="tr-imp-choix"><input type="radio" name="deja" value="${i}"><span>${groupe(x)}</span></label>`)).join('')}</div>
+      <p class="small muted mt">Un mouvement créé en plus compterait cet argent deux fois.${q.autres ? ' D\'autres sommes tombent juste aussi : tu peux les pointer à la main.' : ''}</p>
+      <div class="modal-actions"><button class="btn" data-close style="margin-inline-end:auto">${q.deja ? 'Fermer' : 'Annuler'}</button><button class="btn" id="deja-creer">${q.deja ? 'Créer quand même' : 'Non, créer le mouvement'}</button>${q.deja ? '' : `<button class="btn btn-primary" id="deja-pointer"${un ? '' : ' disabled'}>${un ? (n > 1 ? `Pointer les ${n}` : 'Le pointer') : 'Les pointer'}</button>`}</div>`,
+    (root, close) => {
+      const p = $('#deja-pointer', root), choisi = () => (un ? 0 : Number(($('[name=deja]:checked', root) || {}).value));
+      $$('[name=deja]', root).forEach(c => c.onchange = () => { p.disabled = false; });
+      $('#deja-creer', root).onclick = () => { close(); creer(); };
+      if (p) p.onclick = () => { const x = q.choix[choisi()]; if (!x) return; close(); pointer(x); };
+    });
+  }
+
   // (1.266.0) `preset` : un mouvement neuf qui naît déjà sur un compte (le menu ⋯ d'un compte de la Trésorerie).
   function movementForm(mv, done, preset) {
     // (plateforme) 1.134.0 — le refus arrive à l'ouverture, avant la saisie.
@@ -3408,27 +3428,40 @@
       function revueReleve(rel, nom) {
         const acc = data.accounts.find(a => a.id === accId);
         const ap = C.apparierReleve(rel.lignes, r.moves, 5);
-        const crees = new Set();
+        // (1.390.394, Y33) Les lignes qu'on peut créer en mouvement : les absentes, puis celles qui ont plusieurs réponses.
+        // `retenus` : à la question « cet argent est-il déjà là ? », les mouvements que la personne a choisi de pointer.
+        const aCreer = ap.absentes.concat(ap.aChoisir.map(x => x.ligne)), crees = new Set(), retenus = new Map();
+        const unMv = m => `<div class="tr-imp-m"><span class="nw">${C.fmtDate(m.date)}</span> <span class="small muted">${h(m.label)}${m.party ? ' — ' + h(m.party) : ''}</span> <span class="nw m">${moneySigne(m.amount, cur)}</span></div>`;
+        // Le mot du groupe (« 5 salaires payés le … »), puis ses mouvements ; au-delà de six, ils se déplient.
+        const groupeHtml = x => `${x.quoi && !/^\d+ (mouvements|chèques)$/.test(x.quoi) ? `<b class="tr-imp-quoi">${h(x.quoi)}</b>` : ''}${x.mouvements.length > 6 ? `<details><summary class="small">Voir les ${x.mouvements.length}</summary>${x.mouvements.map(unMv).join('')}</details>` : x.mouvements.map(unMv).join('')}`;
+        const boutonCreer = k => `<button type="button" class="btn btn-sm" data-absente="${k}">Créer le mouvement</button><div class="small muted" data-retenu="${k}"></div>`;
         modal(`<h2>Le relevé de « ${h(acc.name)} »</h2>
           <p class="small muted">${h(nom)} · ${pl(rel.lignes.length, 'ligne lue', 'lignes lues')}${rel.ignorees.length ? ` · ${pl(rel.ignorees.length, 'ligne ignorée', 'lignes ignorées')} (date ou montant illisible)` : ''}</p>
-          <div class="tr-imp-res"><span><b>${ap.paires.length + ap.remises.length + (ap.remisesCarte || []).length}</b> retrouvée${sPl(ap.paires.length + ap.remises.length + (ap.remisesCarte || []).length)} dans SkanFact</span>${ap.remises.length ? `<span>dont <b>${ap.remises.length}</b> remise${sPl(ap.remises.length)} en plusieurs mouvements</span>` : ''}${(ap.remisesCarte || []).length ? `<span>dont <b>${ap.remisesCarte.length}</b> remise${sPl(ap.remisesCarte.length)} de cartes</span>` : ''}${ap.dejaPointees.length ? `<span><b>${ap.dejaPointees.length}</b> déjà pointée${sPl(ap.dejaPointees.length)}</span>` : ''}<span><b>${ap.absentes.length}</b> absente${sPl(ap.absentes.length)} de SkanFact</span><span><b>${ap.restants.length}</b> mouvement${sPl(ap.restants.length)} de SkanFact pas sur ce relevé</span></div>
+          <div class="tr-imp-res"><span><b>${ap.paires.length + ap.remises.length + (ap.remisesCarte || []).length}</b> retrouvée${sPl(ap.paires.length + ap.remises.length + (ap.remisesCarte || []).length)} dans SkanFact</span>${ap.remises.length ? `<span>dont <b>${ap.remises.length}</b> en plusieurs mouvements</span>` : ''}${(ap.remisesCarte || []).length ? `<span>dont <b>${ap.remisesCarte.length}</b> remise${sPl(ap.remisesCarte.length)} de cartes</span>` : ''}${ap.dejaPointees.length ? `<span><b>${ap.dejaPointees.length}</b> déjà pointée${sPl(ap.dejaPointees.length)}</span>` : ''}${ap.aChoisir.length ? `<span><b>${ap.aChoisir.length}</b> à choisir</span>` : ''}<span><b>${ap.absentes.length}</b> absente${sPl(ap.absentes.length)} de SkanFact</span><span><b>${ap.restants.length}</b> mouvement${sPl(ap.restants.length)} de SkanFact pas sur ce relevé</span></div>
           ${ap.paires.length ? `<h3 class="tr-h">Retrouvées : même montant, à cinq jours près ${info('tre.import')}</h3>
             <div class="scroll-x"><table class="list compact" id="imp-paires"><thead><tr><th style="width:40px"></th><th>Sur le relevé</th><th>Dans SkanFact</th><th class="r">Montant</th></tr></thead><tbody>
             ${ap.paires.map((x, i) => `<tr><td><input type="checkbox" data-paire="${i}" checked aria-label="Pointer ce mouvement"></td>
               <td><span class="nw">${C.fmtDate(x.ligne.date)}</span><div class="small muted">${h(x.ligne.libelle)}</div></td>
               <td><span class="nw">${C.fmtDate(x.mouvement.date)}</span>${x.jours ? ` <small class="muted">(${x.jours} j d'écart)</small>` : ''}<div class="small muted">${h(x.mouvement.label)}${x.mouvement.party ? ' — ' + h(x.mouvement.party) : ''}</div></td>
               <td class="r nw m ${x.ligne.montant > 0 ? 'ok-text' : ''}">${moneySigne(x.ligne.montant, cur)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-          ${ap.remises.length ? `<h3 class="tr-h">Une ligne du relevé, plusieurs mouvements : une remise ${info('tre.remise')}</h3>
+          ${ap.remises.length ? `<h3 class="tr-h">Une ligne du relevé, plusieurs mouvements ${info('tre.somme')}</h3>
             <div class="scroll-x"><table class="list compact" id="imp-remises"><thead><tr><th style="width:40px"></th><th>Sur le relevé</th><th>Dans SkanFact</th><th class="r">Montant</th></tr></thead><tbody>
-            ${ap.remises.map((x, i) => `<tr><td><input type="checkbox" data-remise="${i}" checked aria-label="Pointer ces ${x.mouvements.length} mouvements"></td>
+            ${ap.remises.map((x, i) => `<tr><td><input type="checkbox" data-remise="${i}" checked aria-label="Pointer les ${x.mouvements.length}"></td>
               <td><span class="nw">${C.fmtDate(x.ligne.date)}</span><div class="small muted">${h(x.ligne.libelle)}</div></td>
-              <td>${x.mouvements.map(m => `<div class="tr-imp-m"><span class="nw">${C.fmtDate(m.date)}</span> <span class="small muted">${h(m.label)}${m.party ? ' — ' + h(m.party) : ''}</span> <span class="nw m">${moneySigne(m.amount, cur)}</span></div>`).join('')}</td>
+              <td>${groupeHtml(x)}</td>
               <td class="r nw m ${x.ligne.montant > 0 ? 'ok-text' : ''}">${moneySigne(x.ligne.montant, cur)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          ${ap.aChoisir.length ? `<h3 class="tr-h">Plusieurs réponses tombent juste : à toi de choisir ${info('tre.somme')}</h3>
+            <p class="small muted">SkanFact ne pointe rien ici tant que tu n'as pas choisi.</p>
+            <div class="scroll-x"><table class="list compact" id="imp-choix"><thead><tr><th>Sur le relevé</th><th>Dans SkanFact</th><th class="r">Montant</th></tr></thead><tbody>
+            ${ap.aChoisir.map((x, i) => `<tr><td><span class="nw">${C.fmtDate(x.ligne.date)}</span><div class="small muted">${h(x.ligne.libelle)}</div></td>
+              <td>${x.choix.map((c, j) => `<label class="tr-imp-choix"><input type="radio" name="imp-choix-${i}" data-choix="${i}" value="${j}"><span>${groupeHtml(c)}</span></label>`).join('')}
+                <label class="tr-imp-choix"><input type="radio" name="imp-choix-${i}" data-choix="${i}" value="" checked><span>Aucun de ceux-là${x.autres ? ' <span class="small muted">(d\'autres sommes tombent juste aussi : pointe-les à la main)</span>' : ''}</span></label></td>
+              <td class="r"><span class="nw m ${x.ligne.montant > 0 ? 'ok-text' : ''}">${moneySigne(x.ligne.montant, cur)}</span><div class="mt">${boutonCreer(ap.absentes.length + i)}</div></td></tr>`).join('')}</tbody></table></div>` : ''}
           ${(ap.remisesCarte || []).length ? `<h3 class="tr-h">Une ligne du relevé, les ventes par carte moins la commission ${info('tre.remiseCarte')}</h3>
             <div class="scroll-x"><table class="list compact" id="imp-cartes"><thead><tr><th style="width:40px"></th><th>Sur le relevé</th><th>Dans SkanFact</th><th class="r">Commission</th><th class="r">Montant</th></tr></thead><tbody>
             ${ap.remisesCarte.map((x, i) => `<tr><td><input type="checkbox" data-carte="${i}" checked aria-label="Pointer ces ${x.mouvements.length} ventes par carte"></td>
               <td><span class="nw">${C.fmtDate(x.ligne.date)}</span><div class="small muted">${h(x.ligne.libelle)}</div></td>
-              <td>${x.mouvements.map(m => `<div class="tr-imp-m"><span class="nw">${C.fmtDate(m.date)}</span> <span class="small muted">${h(m.label)}${m.party ? ' — ' + h(m.party) : ''}</span> <span class="nw m">${moneySigne(m.amount, cur)}</span></div>`).join('')}
+              <td>${x.mouvements.map(unMv).join('')}
                 <div class="small muted">${pl(x.mouvements.length, 'vente par carte', 'ventes par carte')} : ${C.money(x.ventes, cur)}</div></td>
               <td class="r nw m">${x.commission ? moneySigne(-x.commission, cur) : '—'}</td>
               <td class="r nw m ok-text">${moneySigne(x.ligne.montant, cur)}</td></tr>`).join('')}</tbody></table></div>
@@ -3436,7 +3469,7 @@
           ${ap.absentes.length ? `<h3 class="tr-h">Sur le relevé, pas dans SkanFact</h3>
             <p class="small muted">Des frais, un prélèvement, un virement reçu sans facture : crée le mouvement, il naît pointé. Un paiement de client se note plutôt sur sa facture.${paieCachee() ? ' <b id="imp-sans-paie">Un salaire, une avance ou une déclaration sociale payés n\'apparaissent pas pour ton rôle : ne les crée pas ici, la paie les porte déjà.</b>' : ''}</p>
             <div class="scroll-x"><table class="list compact" id="imp-absentes"><tbody>
-            ${ap.absentes.map((l, i) => `<tr><td class="nw">${C.fmtDate(l.date)}</td><td>${h(l.libelle)}</td><td class="r nw m ${l.montant > 0 ? 'ok-text' : ''}">${moneySigne(l.montant, cur)}</td><td class="r"><button type="button" class="btn btn-sm" data-absente="${i}">Créer le mouvement</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+            ${ap.absentes.map((l, i) => `<tr><td class="nw">${C.fmtDate(l.date)}</td><td>${h(l.libelle)}</td><td class="r nw m ${l.montant > 0 ? 'ok-text' : ''}">${moneySigne(l.montant, cur)}</td><td class="r">${boutonCreer(i)}</td></tr>`).join('')}</tbody></table></div>` : ''}
           ${rel.soldes.fin != null ? `<p class="small">Solde final du relevé : <b>${C.money(rel.soldes.fin, cur)}</b>. Il sera recopié comme solde de ton relevé.</p>` : ''}
           <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="ok"></button></div>`,
         (root, close) => {
@@ -3446,16 +3479,44 @@
           // un mouvement de frais bancaires qui naît pointé.
           const cartes = () => $$('[data-carte]', root).filter(c => c.checked).map(c => ap.remisesCarte[Number(c.dataset.carte)]);
           const horsCartes = () => [...$$('[data-paire]', root).filter(c => c.checked).map(c => ap.paires[Number(c.dataset.paire)].mouvement),
-            ...$$('[data-remise]', root).filter(c => c.checked).flatMap(c => ap.remises[Number(c.dataset.remise)].mouvements)];
+            ...$$('[data-remise]', root).filter(c => c.checked).flatMap(c => ap.remises[Number(c.dataset.remise)].mouvements),
+            ...$$('[data-choix]', root).filter(c => c.checked).flatMap(offre), ...[...retenus.values()].flat()];
           const coches = () => horsCartes().concat(cartes().flatMap(x => x.mouvements));
           const commissions = () => cartes().filter(x => x.commission > 0);
-          const dire = () => { const n = coches().length, f = commissions().length; ok.textContent = n ? `Pointer ${pl(n, 'mouvement')}${f ? (f > 1 ? ' et noter les commissions' : ' et noter la commission') : ''}` : rel.soldes.fin != null ? 'Recopier le solde' : 'Rien à pointer'; ok.disabled = !n && rel.soldes.fin == null; };
-          $$('[data-paire], [data-remise], [data-carte]', root).forEach(c => c.onchange = dire); dire();
+          // (1.390.394, Y33) Ce que chaque case ou chaque choix pointerait. Un mouvement ne se pointe qu'une fois : ce qu'une ligne
+          // a pris ne se choisit plus sur une autre, tant qu'elle le tient ; et une ligne créée ou retenue n'a plus de choix à faire.
+          const offre = c => c.dataset.paire != null ? [ap.paires[Number(c.dataset.paire)].mouvement] : c.dataset.remise != null ? ap.remises[Number(c.dataset.remise)].mouvements
+            : c.dataset.carte != null ? ap.remisesCarte[Number(c.dataset.carte)].mouvements : c.value === '' ? [] : ap.aChoisir[Number(c.dataset.choix)].choix[Number(c.value)].mouvements;
+          const unSeulPointage = () => {
+            const cases = $$('[data-paire], [data-remise], [data-carte], [data-choix]', root), tient = new Map(), qui = c => c.name || c;
+            cases.filter(c => c.checked).forEach(c => offre(c).forEach(m => tient.set(m.id, qui(c))));
+            retenus.forEach(l => l.forEach(m => tient.set(m.id, retenus)));
+            cases.forEach(c => {
+              const k = c.dataset.choix != null ? String(ap.absentes.length + Number(c.dataset.choix)) : '';
+              c.disabled = !c.checked && (crees.has(k) || retenus.has(k) || offre(c).some(m => tient.has(m.id) && tient.get(m.id) !== qui(c)));
+            });
+          };
+          const dire = () => { unSeulPointage(); const n = coches().length, f = commissions().length; ok.textContent = n ? `Pointer ${pl(n, 'mouvement')}${f ? (f > 1 ? ' et noter les commissions' : ' et noter la commission') : ''}` : rel.soldes.fin != null ? 'Recopier le solde' : 'Rien à pointer'; ok.disabled = !n && rel.soldes.fin == null; };
+          $$('[data-paire], [data-remise], [data-carte], [data-choix]', root).forEach(c => c.onchange = dire); dire();
           $$('[data-absente]', root).forEach(b => b.onclick = () => {
-            const l = ap.absentes[Number(b.dataset.absente)];
-            movementForm(null, () => { crees.add(b.dataset.absente); b.disabled = true; b.textContent = 'Créé, pointé'; }, {
+            const k = b.dataset.absente, l = aCreer[Number(k)], dit = $(`[data-retenu="${k}"]`, root);
+            const choix = $$(`[data-choix="${Number(k) - ap.absentes.length}"]`, root), aucun = choix.find(c => c.value === '');
+            if (retenus.delete(k)) { b.textContent = 'Créer le mouvement'; dit.textContent = ''; return dire(); }
+            if (aucun) { aucun.checked = true; dire(); }
+            const creer = () => movementForm(null, () => { crees.add(k); b.disabled = true; b.textContent = 'Créé, pointé'; dire(); }, {
               date: l.date, amount: Math.abs(l.montant), kind: C.natureDuReleve(l.libelle, l.montant), accountId: accId,
               label: l.libelle || '', reference: l.reference || '', reconciled: true });
+            // (1.390.394, Y33) L'argent est peut-être déjà là : un ordre de virement plus ancien, le même montant à une autre date.
+            // Ce que ce relevé a déjà rapproché d'une autre de ses lignes ne compte pas.
+            const tenus = new Set(coches().concat(ap.dejaPointees.flatMap(x => x.mouvements || [x.mouvement])).map(m => m.id));
+            const q = C.sommesPourLigne(l, r.moves.filter(m => !tenus.has(m.id)));
+            if (!q.choix.length) return creer();
+            dejaDansSkanFact(l, q, creer, x => {
+              retenus.set(k, x.mouvements);
+              b.textContent = 'Ne plus les pointer';
+              dit.textContent = `${x.mouvements.length > 1 ? x.quoi || pl(x.mouvements.length, 'mouvement') : x.mouvements[0].label} : ${x.mouvements.length > 1 ? 'pointés' : 'pointé'} avec le reste`;
+              dire();
+            });
           });
           ok.onclick = () => {
             const l = coches();

@@ -40,7 +40,9 @@ describe('la remise de chèques (T1)', () => {
     const r = C.apparierReleve([{ date: '2026-10-28', montant: 300.25 }],
       [mv('a', '2026-10-20', 100.125), mv('b', '2026-10-21', 200.125), mv('c', '2026-10-22', 150.125), mv('d', '2026-10-23', 150.125)]);
     expect(r.remises).toHaveLength(0);
-    expect(r.absentes).toHaveLength(1);
+    // (1.390.394) La ligne n'est plus dite « absente » : ses deux réponses se montrent, et la personne choisit.
+    expect(r.absentes).toHaveLength(0);
+    expect(r.aChoisir.map((x: Obj) => x.choix.map((c: Obj) => ids(c.mouvements)))).toEqual([[['c', 'd'], ['a', 'b']]]);
     expect(ids(r.restants)).toEqual(['a', 'b', 'c', 'd']);
   });
 
