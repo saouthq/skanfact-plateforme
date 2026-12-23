@@ -126,7 +126,7 @@ describe('le lien du mois, à la souris', () => {
     const erreursC: string[] = [];
     c.on('pageerror', (e) => erreursC.push(e.message));
     await c.goto(adresse);
-    await expect.poll(async () => net(await c.locator('main').innerText()), { timeout: 15_000 }).toMatch(/^.+ — \S+ \d{4} Les fichiers du mois que .+ t'envoie par SkanFact\. Ce lien vaut jusqu'au \d+ \S+ \d{4}\./);
+    await expect.poll(async () => net(await c.locator('main').innerText()), { timeout: 15_000 }).toMatch(/^.+ — \S+ \d{4} Les fichiers du mois que .+ vous envoie par SkanFact\. Ce lien vaut jusqu'au \d+ \S+ \d{4}\./);
     const noms = await c.locator('ul.fichiers .nom').evaluateAll((els) => els.map((e) => (e.firstChild?.textContent ?? '').trim()));
     expect(noms).toContain(`journal-ventes-${mois}.csv`);
     expect(noms.filter((n) => n.endsWith('.pdf'))).toHaveLength(nPdf);

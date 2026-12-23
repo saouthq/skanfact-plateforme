@@ -346,7 +346,8 @@
   }
   function docLabel(type, company, lang) {
     if (type === 'facture' && estLiberal(company)) return lang === 'en' ? 'Fee note' : 'Note d\'honoraires';
-    return TITLES[type] || 'Document';
+    // (1.390.388) En anglais, le mot du gabarit : un avoir anglais imprimait « Cancels / corrects Facture FAC-… ».
+    return (lang === 'en' ? I18N.en[type] : TITLES[type]) || 'Document';
   }
 
   // Le RIB n'est réclamé que si on attend un virement. Un restaurant, un salon de coiffure ou un

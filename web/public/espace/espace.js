@@ -11,6 +11,19 @@
   const jeton = decodeURIComponent(location.hash.replace(/^#/, ''));
   const esc = (/** @type {unknown} */ x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+  // (1.390.388, E11) Les mots de la page (mots.js) : au « vous », et en anglais quand toutes les pièces du lien le sont.
+  /** @type {any} */ const MOTS = /** @type {any} */ (window).SkanEspaceMots;
+  /** @type {'fr' | 'en'} */ let langue = 'fr';
+  /** @type {any} */ let L = MOTS.fr;
+  /** @param {'fr' | 'en'} l */
+  function parler(l) { langue = l; L = MOTS[l]; document.documentElement.lang = l; }
+  parler(MOTS.duNavigateur);
+  { const attente = racine.querySelector('.attente'); if (attente) attente.textContent = L.ouverture; }
+  // Le motif d'un refus s'écrit au serveur, en français : en anglais, la page dit sa propre phrase. Un serveur en peine ou
+  // trop sollicité répond par une phrase commune à toute l'application, écrite pour ses utilisateurs : la page dit la sienne.
+  const motifDuRefus = (/** @type {Response} */ r, /** @type {any} */ lu, /** @type {string} */ sinon) =>
+    (r.status === 429 ? L.trop : r.status >= 500 || langue === 'en' || typeof lu.motif !== 'string' ? sinon : lu.motif);
+
   // Les nombres non entiers arrivent en texte exact ({ "~n": "450.5" }), comme le dossier les garde.
   /** @param {unknown} v @returns {any} */
   function decoder(v) {
@@ -25,20 +38,21 @@
 
   /** @param {string} titre @param {string} texte @param {boolean} [reessayer] */
   function refus(titre, texte, reessayer = false) {
-    racine.innerHTML = `<div class="refus" role="alert"><strong>${esc(titre)}</strong>${esc(texte)}${reessayer ? '<p><button type="button" id="reessayer">Réessayer</button></p>' : ''}</div>`;
+    racine.innerHTML = `<div class="refus" role="alert"><strong>${esc(titre)}</strong> ${esc(texte)}${reessayer ? `<p><button type="button" id="reessayer">${esc(L.reessayer)}</button></p>` : ''}</div>`;
     const b = document.getElementById('reessayer');
     if (b) b.onclick = () => location.reload();
   }
 
-  const STATUTS = { a_payer: 'À payer', en_retard: 'En retard', partielle: 'Payée en partie', payee: 'Payée', annulee: 'Annulée' };
-  // L'état d'un devis (le serveur le dit, avec la règle de la v10 : envoyé et sa validité passée, il est expiré).
-  const ETATS_DEVIS = { en_attente: 'En attente de ta réponse', accepte: 'Accepté', refuse: 'Refusé', expire: 'Expiré' };
+  // L'état d'une facture, et celui d'un devis (le serveur le dit, avec la règle de la v10 : envoyé et sa validité passée,
+  // il est expiré).
+  const ETATS = ['a_payer', 'en_retard', 'partielle', 'payee', 'annulee', 'en_attente', 'accepte', 'refuse', 'expire'];
+  const etat = (/** @type {string} */ s) => (ETATS.includes(s) ? String(L[s]) : '');
   /** @type {any} */ let vue = null;
-  // La devise telle que la pièce l'écrit (le dinar s'écrit « DT » sur les pièces).
+  // La devise telle que la pièce l'écrit (le dinar s'écrit « DT » sur les pièces, « TND » en anglais : `money`).
   const devise = (/** @type {string} */ d) => (d === 'TND' ? 'DT' : d);
-  const montant = (/** @type {string | null} */ x, /** @type {string} */ d) => C.money(Number(x), devise(d));
+  const montant = (/** @type {string | null} */ x, /** @type {string} */ d) => C.money(Number(x), devise(d), null, langue);
   /** @param {any} p */
-  const titre = (p) => `${C.titreDePiece(p.document, vue.entreprise)} ${p.numero}`;
+  const titre = (p) => `${C.titreDePiece(p.document, vue.entreprise, langue)} ${p.numero}`;
 
   // (1.155.0, maquette « ce que voit le client » de docs/maquettes/facture.html) Une seule page : en haut, qui écrit et
   // ce qu'est ce lien ; à gauche, ce que le client doit, ses pièces des douze derniers mois et la pièce ouverte, telle
@@ -48,18 +62,18 @@
   function entete() {
     const e = vue.entreprise;
     return `<header class="societe">${e.logo ? `<img src="${esc(e.logo)}" alt="">` : `<span class="pastille" aria-hidden="true">${esc(initiales(e.name))}</span>`}<div><h1>${esc(e.name)}</h1>
-      <p>Espace de ${esc(vue.client.name || 'ton compte')}</p></div><span class="lien-dit">Lien personnel · aucun mot de passe · tout est en lecture</span></header>`;
+      <p>${esc(L.espaceDe(vue.client.name))}</p></div><span class="lien-dit">${esc(L.lien)}</span></header>`;
   }
 
   // Sur un téléphone, la liste passe en cartes : chaque chiffre y dit ce qu'il est (sur un écran large,
   // le titre de la colonne le dit, et l'étiquette se cache).
-  const etiquette = (/** @type {string} */ nom) => `<span class="etiquette">${esc(nom)}&nbsp;: </span>`;
+  const etiquette = (/** @type {string} */ nom) => `<span class="etiquette">${esc(nom + L.deuxPoints)}</span>`;
 
   // Ce qu'une facture a déjà reçu : ses paiements, et ses avoirs (qui ont leur ligne dans la liste).
   /** @param {any} p */
   const recu = (p) => [
-    Number(p.paye) > 0 ? `Payé : ${esc(montant(p.paye, p.devise))}` : '',
-    Number(p.credite) > 0 ? `Avoirs : ${esc(montant(p.credite, p.devise))}` : '',
+    Number(p.paye) > 0 ? esc(L.paye + L.deuxPoints + montant(p.paye, p.devise)) : '',
+    Number(p.credite) > 0 ? esc(L.avoirs + L.deuxPoints + montant(p.credite, p.devise)) : '',
   ].filter(Boolean).join(' · ');
 
   // La pièce ouverte : { genre: 'piece' | 'devis', i }. Par défaut, la plus ancienne qui doit encore (celle à régler
@@ -95,56 +109,63 @@
     const selDevis = ouverte && ouverte.genre === 'devis' ? vue.devis[ouverte.i] : null;
     const ligne = (/** @type {any} */ p, /** @type {number} */ i) => {
       const ouv = sel === p;
-      return `<tr class="${ouv ? 'ouverte' : ''}"><td><strong>${p.type === 'avoir' ? 'Avoir ' : ''}${esc(p.numero)}</strong>${recu(p) ? `<div class="recu">${recu(p)}</div>` : ''}</td>
-        <td>${etiquette('Date')}${esc(C.fmtDate(p.date))}</td><td>${etiquette('Échéance')}${p.echeance ? `<span class="court">éch. </span>${esc(C.fmtDate(p.echeance))}` : '—'}</td>
-        <td class="m">${etiquette('Montant')}${esc(montant(p.net, p.devise))}</td>
-        <td class="s">${p.statut ? `<span class="statut ${esc(/** @type {any} */ (PASTILLES)[p.statut] || p.statut)}">${esc(/** @type {any} */ (STATUTS)[p.statut] || '')}</span>` : ''}</td>
-        <td class="g"><button type="button" data-voir="${i}"${ouv ? ' aria-current="true"' : ''}>${ouv ? 'Ouverte' : 'Voir'}</button></td></tr>`;
+      return `<tr class="${ouv ? 'ouverte' : ''}"><td><strong>${p.type === 'avoir' ? `${esc(L.avoir)} ` : ''}${esc(p.numero)}</strong>${recu(p) ? `<div class="recu">${recu(p)}</div>` : ''}</td>
+        <td>${etiquette(L.date)}${esc(C.fmtDate(p.date))}</td><td>${etiquette(L.echeance)}${p.echeance ? `<span class="court">${esc(L.echeanceCourt)}</span>${esc(C.fmtDate(p.echeance))}` : '—'}</td>
+        <td class="m">${etiquette(L.montant)}${esc(montant(p.net, p.devise))}</td>
+        <td class="s">${p.statut ? `<span class="statut ${esc(/** @type {any} */ (PASTILLES)[p.statut] || p.statut)}">${esc(etat(p.statut))}</span>` : ''}</td>
+        <td class="g"><button type="button" data-voir="${i}"${ouv ? ' aria-current="true"' : ''}>${esc(ouv ? L.ouverte : L.voir)}</button></td></tr>`;
     };
     const tuile = du.length
-      ? `<section class="carte du"><span>Tu dois</span> ${du.map((/** @type {any} */ t) => `<strong>${esc(montant(t.du, t.devise))}</strong>`).join(' ')}
-          <p class="aide">${dues.length ? `${dues.length > 1 ? `${dues.length} factures` : '1 facture'} à payer${prochaine ? ` · échéance le ${esc(C.fmtDate(prochaine))}` : ''}` : ''}</p></section>`
-      : '<section class="carte du rien"><strong>Rien à payer</strong><span>Merci !</span></section>';
-    const liste = `<section class="carte liste"><div class="carte-t"><h2>${seule ? 'Ta pièce' : 'Tes pièces'}</h2>${seule ? '' : `<small>${toutVoir ? 'toutes' : 'les 12 derniers mois'}</small>`}</div>
-        ${vue.pieces.length ? `<table class="pieces"><tbody>${montrees.map((/** @type {any[]} */ [p, i]) => ligne(p, i)).join('')}</tbody></table>` : '<p>Aucune pièce émise pour le moment.</p>'}
-        ${cachees > 0 ? `<button type="button" class="plus-anciennes" id="plus-anciennes">Voir ${cachees > 1 ? `les ${cachees} plus anciennes` : 'la plus ancienne'}</button>` : ''}</section>`;
+      ? `<section class="carte du"><span>${esc(L.vousDevez)}</span> ${du.map((/** @type {any} */ t) => `<strong>${esc(montant(t.du, t.devise))}</strong>`).join(' ')}
+          <p class="aide">${dues.length ? esc(L.dues(dues.length, prochaine ? C.fmtDate(prochaine) : '')) : ''}</p></section>`
+      : `<section class="carte du rien"><strong>${esc(L.rienAPayer)}</strong><span>${esc(L.merci)}</span></section>`;
+    const liste = `<section class="carte liste"><div class="carte-t"><h2>${esc(seule ? L.votrePiece : L.vosPieces)}</h2>${seule ? '' : `<small>${esc(toutVoir ? L.toutes : L.douzeMois)}</small>`}</div>
+        ${vue.pieces.length ? `<table class="pieces"><tbody>${montrees.map((/** @type {any[]} */ [p, i]) => ligne(p, i)).join('')}</tbody></table>` : `<p>${esc(L.aucune)}</p>`}
+        ${cachees > 0 ? `<button type="button" class="plus-anciennes" id="plus-anciennes">${esc(L.plusAnciennes(cachees))}</button>` : ''}</section>`;
     const devisVus = vue.devis.filter((/** @type {any} */ d) => toutVoir || recente(d) || d === selDevis || d.statut === 'en_attente').length;
-    const tesDevis = vue.devis.length ? `<section class="carte liste devis-l"><div class="carte-t"><h2>Tes devis</h2>${devisVus < vue.devis.length ? `<small>les 12 derniers mois · <button type="button" class="lien" id="devis-tous">voir les ${vue.devis.length - devisVus} autres</button></small>` : ''}</div><table class="pieces devis"><tbody>
+    const tesDevis = vue.devis.length ? `<section class="carte liste devis-l"><div class="carte-t"><h2>${esc(L.vosDevis)}</h2>${devisVus < vue.devis.length ? `<small>${esc(L.douzeMois)} · <button type="button" class="lien" id="devis-tous">${esc(L.autresDevis(vue.devis.length - devisVus))}</button></small>` : ''}</div><table class="pieces devis"><tbody>
         ${vue.devis.map((/** @type {any} */ d, /** @type {number} */ i) => [d, i]).filter((/** @type {any[]} */ [d]) => toutVoir || recente(d) || d === selDevis || d.statut === 'en_attente').map((/** @type {any[]} */ [d, i]) => `<tr class="${selDevis === d ? 'ouverte' : ''}"><td><strong>${esc(d.numero)}</strong></td>
-          <td>${etiquette('Date')}${d.date ? esc(C.fmtDate(d.date)) : '—'}</td><td>${etiquette('Valable jusqu\'au')}${d.validite ? `<span class="court">jusqu'au </span>${esc(C.fmtDate(d.validite))}` : '—'}</td>
-          <td class="m">${etiquette('Montant')}${esc(montantDevis(d))}</td>
-          <td class="s"><span class="statut devis-${esc(d.statut)}">${esc(/** @type {any} */ (ETATS_DEVIS)[d.statut] || '')}</span></td>
-          <td class="g"><button type="button" data-devis="${i}">${selDevis === d ? 'Ouvert' : 'Voir'}</button></td></tr>`).join('')}</tbody></table></section>` : '';
+          <td>${etiquette(L.date)}${d.date ? esc(C.fmtDate(d.date)) : '—'}</td><td>${etiquette(L.valable)}${d.validite ? `<span class="court">${esc(L.valableCourt)}</span>${esc(C.fmtDate(d.validite))}` : '—'}</td>
+          <td class="m">${etiquette(L.montant)}${esc(montantDevis(d))}</td>
+          <td class="s"><span class="statut devis-${esc(d.statut)}">${esc(etat(d.statut))}</span></td>
+          <td class="g"><button type="button" data-devis="${i}">${esc(selDevis === d ? L.ouvert : L.voir)}</button></td></tr>`).join('')}</tbody></table></section>` : '';
     // La colonne de droite : ce qui reste à payer sur la pièce ouverte, et le geste.
     let droite = '';
+    const qui = vue.entreprise.name;
     if (sel) {
       const doc = sel.document, t = C.computeTotals(doc, vue.entreprise);
       const doit = Number(sel.reste) > 0;
-      droite = `<section class="carte reste-carte"><span class="k">${sel.reste === null ? (sel.type === 'avoir' ? 'Avoir' : 'Montant') : 'Reste à payer'}</span>
+      // (1.390.388) Le fichier d'El Fatoora se propose quand il existe. Un bouton éteint, « après signature », ne disait rien à
+      // un client de Berlin, et personne ne sait encore ici si cette facture sera signée.
+      droite = `<section class="carte reste-carte"><span class="k">${esc(sel.reste === null ? (sel.type === 'avoir' ? L.avoir : L.montant) : L.reste)}</span>
           <strong class="reste-mt">${esc(sel.reste === null ? montant(sel.net, sel.devise) : montant(sel.reste, sel.devise))}</strong>
-          ${sel.payable ? `<button type="button" class="principal" id="payer">${carte}Payer ${esc(montant(sel.reste, sel.devise))} en ligne</button>
-            <p class="aide">Par carte bancaire, chez le prestataire de paiement de ${esc(vue.entreprise.name)}. Tu reviens ici une fois payé.</p>`
-          : `<p class="aide">${doit ? `Pour la régler, ${esc(vue.entreprise.name)} t'indique comment sur la facture (virement, chèque…).` : sel.type === 'avoir' ? 'Il diminue ce que tu dois.' : 'Rien à payer sur cette pièce.'}</p>`}
+          ${sel.payable ? `<button type="button" class="principal" id="payer">${carte}${esc(L.payer(montant(sel.reste, sel.devise)))}</button>
+            <p class="aide">${esc(L.parCarte(qui))}</p>`
+          : `<p class="aide">${esc(doit ? L.regler(qui) : sel.type === 'avoir' ? L.avoirDit : L.rienSurPiece)}</p>`}
           ${recu(sel) ? `<p class="recu">${recu(sel)}</p>` : ''}</section>
-        <section class="carte gestes-carte">${Number(t.withholding) > 0 && doit ? `<p class="note">La retenue à la source (${esc(C.money(t.withholding, devise(sel.devise)))}) est déjà déduite : tu paies le net. Ton attestation de retenue se remet à ${esc(vue.entreprise.name)}.</p>` : ''}
-          <button type="button" id="imprimer">${fleche}Enregistrer en PDF</button>
-          ${doc.ttn ? `<button type="button" id="efacture" title="La facture validée par la TTN (El Fatoora) : c'est elle qui fait foi.">${fleche}Fichier El Fatoora (XML)</button>` : sel.type === 'facture' ? `<button type="button" disabled title="Le fichier vient quand la facture est signée et acceptée par El Fatoora.">${fleche}Fichier El Fatoora (après signature)</button>` : ''}
+        <section class="carte gestes-carte">${Number(t.withholding) > 0 && doit ? `<p class="note">${esc(L.retenue(C.money(t.withholding, devise(sel.devise), null, langue), qui))}</p>` : ''}
+          <button type="button" id="imprimer">${fleche}${esc(L.pdf)}</button>
+          ${doc.ttn ? `<button type="button" id="efacture" title="${esc(L.efactureDit)}">${fleche}${esc(L.efacture)}</button>` : ''}
           <p class="refus-paiement" role="alert" hidden></p></section>`;
     } else if (selDevis) {
       const d = selDevis;
-      const etat = d.statut === 'en_attente' ? `${ETATS_DEVIS.en_attente}${d.validite ? ` · valable jusqu'au ${esc(C.fmtDate(d.validite))}` : ''}`
-        : d.statut === 'expire' && d.validite ? `Expiré le ${esc(C.fmtDate(d.validite))}` : esc(/** @type {any} */ (ETATS_DEVIS)[d.statut] || '');
-      droite = `<section class="carte reste-carte"><span class="k">Devis ${esc(d.numero)}</span><strong class="reste-mt">${esc(montantDevis(d))}</strong><p class="aide">${etat}. Pour l'accepter, le devis dit comment (ses conditions) : rien ne change d'ici.</p></section>
-        <section class="carte gestes-carte"><button type="button" id="imprimer">${fleche}Enregistrer en PDF</button></section>`;
+      const dit = d.statut === 'en_attente' ? `${L.en_attente}${d.validite ? L.valableAu(C.fmtDate(d.validite)) : ''}`
+        : d.statut === 'expire' && d.validite ? L.expireLe(C.fmtDate(d.validite)) : etat(d.statut);
+      droite = `<section class="carte reste-carte"><span class="k">${esc(L.devis)} ${esc(d.numero)}</span><strong class="reste-mt">${esc(montantDevis(d))}</strong><p class="aide">${esc(dit)}. ${esc(L.accepter)}</p></section>
+        <section class="carte gestes-carte"><button type="button" id="imprimer">${fleche}${esc(L.pdf)}</button></section>`;
     }
     const titreOuverte = sel ? titre(sel) : selDevis ? titre(selDevis) : '';
+    // (1.390.388, M13) Sans pièce émise, la carte « Vos pièces » n'a rien à dire (« Aucune pièce émise » au-dessus d'un devis) ;
+    // et le lien d'un seul devis montre ce devis, pas une liste d'un devis : la colonne de droite dit son numéro et son état.
+    const avecListe = vue.pieces.length > 0 || (!seule && !vue.devis.length);
+    const pied = !seule ? L.piedPieces(qui, vue.devis.length > 0) : selDevis ? L.piedDevis(qui) : L.piedPiece(qui);
     racine.innerHTML = `${entete()}
       <div class="grille">
-        <div class="gauche">${seule ? '' : tuile}${liste}
-          ${sel || selDevis ? `<div class="papier"><iframe class="piece" sandbox="allow-same-origin" title="${esc(titreOuverte)}"></iframe></div>` : ''}${tesDevis}</div>
+        <div class="gauche">${seule ? '' : tuile}${avecListe ? liste : ''}
+          ${sel || selDevis ? `<div class="papier"><iframe class="piece" sandbox="allow-same-origin" title="${esc(titreOuverte)}"></iframe></div>` : ''}${seule ? '' : tesDevis}</div>
         ${droite ? `<aside class="droite">${droite}</aside>` : ''}
       </div>
-      <footer>Cette page montre les pièces que ${esc(vue.entreprise.name)} t'a émises${vue.devis.length ? ', et ses devis' : ''}. Pour une question, écris-lui directement.</footer>`;
+      <footer>${esc(pied)}</footer>`;
     racine.querySelectorAll('[data-voir]').forEach((b) => {
       /** @type {HTMLElement} */ (b).onclick = () => { ouverte = { genre: 'piece', i: Number(/** @type {HTMLElement} */ (b).dataset.voir) }; dessiner(); voirLaPiece(); };
     });
@@ -160,6 +181,7 @@
     const be = /** @type {HTMLButtonElement | null} */ (document.getElementById('efacture'));
     if (be && sel) be.onclick = () => { void telechargerEfacture(sel, be); };
     const ouvert = sel || selDevis;
+    // Le tampon est une clé du gabarit d'impression, qui le traduit lui-même : il reste écrit en français ici.
     const tampon = sel ? (sel.statut === 'payee' ? 'Payée' : sel.statut === 'annulee' ? 'Annulée' : undefined) : undefined;
     const bi = document.getElementById('imprimer');
     if (bi && ouvert) bi.onclick = () => imprimer(ouvert.document, tampon);
@@ -193,11 +215,13 @@
     try {
       r = await fetch('/v1/espace/payer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jeton, numero: p.numero }) });
     } catch {
-      dire('Le serveur ne répond pas : vérifie ta connexion, puis réessaie.');
+      dire(L.coupure);
       return;
     }
     const lu = await r.json().catch(() => ({}));
-    if (!r.ok || typeof lu.adresse !== 'string') { dire(typeof lu.motif === 'string' ? lu.motif : 'Le paiement en ligne ne répond pas : réessaie dans un instant.'); return; }
+    if (!r.ok || typeof lu.adresse !== 'string') { dire(motifDuRefus(r, lu, L.payerRefus)); return; }
+    // La page de retour parle la langue de celle-ci.
+    try { sessionStorage.setItem('skanfact.espace.langue', langue); } catch { /* elle prendra celle du navigateur */ }
     // Le retour ramène à CET espace, jamais à un abonnement payé avant dans l'onglet (14b).
     try { sessionStorage.setItem('skanfact.espace', jeton); sessionStorage.removeItem('skanfact.abonnement.retour'); } catch { /* la page de retour proposera de la fermer */ }
     location.assign(lu.adresse);
@@ -218,11 +242,11 @@
     try {
       r = await fetch('/v1/espace/efacture', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jeton, type: p.type, numero: p.numero }) });
     } catch {
-      dire('Le serveur ne répond pas : vérifie ta connexion, puis réessaie.');
+      dire(L.coupure);
       return;
     }
     const lu = await r.json().catch(() => ({}));
-    if (!r.ok) { dire(typeof lu.motif === 'string' ? lu.motif : 'Le fichier ne vient pas : réessaie dans un instant.'); return; }
+    if (!r.ok) { dire(motifDuRefus(r, lu, L.fichierRefus)); return; }
     b.disabled = false;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([lu.xml], { type: 'application/xml' }));
@@ -251,29 +275,32 @@
 
   // Le montant d'un devis : son total TTC, calculé comme la v10 l'imprime (le même gabarit, la même fonction).
   /** @param {any} d */
-  const montantDevis = (d) => C.money(C.computeTotals(d.document, vue.entreprise).totalTTC, d.document.currency || vue.entreprise.currency);
+  const montantDevis = (d) => C.money(C.computeTotals(d.document, vue.entreprise).totalTTC, d.document.currency || vue.entreprise.currency, null, langue);
 
   async function ouvrir() {
-    if (!jeton) { refus('Ce lien est incomplet.', ' Ouvre-le tel qu\'il t\'a été envoyé, en entier.'); return; }
+    if (!jeton) { refus(L.incomplet, L.incompletSuite); return; }
     let r;
     try {
       r = await fetch('/v1/espace', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jeton }) });
     } catch {
-      refus('Le serveur ne répond pas.', ' Vérifie ta connexion, puis réessaie.', true);
+      refus(L.muet, L.muetSuite, true);
       return;
     }
     const lu = await r.json().catch(() => ({}));
-    if (!r.ok) { refus('Ce lien ne s\'ouvre pas.', ` ${typeof lu.motif === 'string' ? lu.motif : 'Réessaie dans un instant.'}`, r.status >= 500); return; }
+    if (!r.ok) { refus(L.ferme, motifDuRefus(r, lu, r.status >= 500 ? L.instant : L.lienMort), r.status >= 500); return; }
     // La fiche société telle que l'entreprise l'imprime : complétée de ses valeurs par défaut (les conditions d'un
     // devis, de paiement…) par la même fonction que la v10 (`migrateData`), sinon le client lirait une pièce sans elles.
     vue = { ...lu, entreprise: C.migrateData({ company: decoder(lu.entreprise) }).company, client: decoder(lu.client),
       pieces: lu.pieces.map((/** @type {any} */ p) => ({ ...p, document: decoder(p.document) })),
       devis: (lu.devis || []).map((/** @type {any} */ d) => ({ ...d, document: decoder(d.document) })) };
-    document.title = `${vue.entreprise.name} — espace client`;
+    // La langue de ce qu'on montre : l'anglais quand toutes les pièces du lien sont en anglais, le français sinon.
+    const documents = [...vue.pieces, ...vue.devis].map((/** @type {any} */ x) => x.document);
+    if (documents.length) parler(documents.every((/** @type {any} */ d) => (d.lang || vue.entreprise.defaultLang) === 'en') ? 'en' : 'fr');
+    document.title = `${vue.entreprise.name} — ${L.onglet}`;
     if (vue.lien === 'piece' && vue.pieces[0]) piece(vue.pieces[0]);
     else if (vue.lien === 'piece' && vue.devis[0]) devis(vue.devis[0]);
-    // Le lien d'un devis encore en brouillon (l'envoi n'est pas allé jusqu'au bout) : il le dit, sans rien montrer.
-    else if (vue.lien === 'piece') refus('Cette pièce n\'est pas encore envoyée.', ` Demande-la à ${vue.entreprise.name || 'l\'entreprise qui t\'a envoyé ce lien'}.`);
+    // Le lien d'un devis repris en brouillon après son envoi : il le dit, sans rien montrer.
+    else if (vue.lien === 'piece') refus(L.pasEnvoyee, L.demandez(vue.entreprise.name));
     else releve();
   }
   void ouvrir();

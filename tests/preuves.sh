@@ -3849,8 +3849,8 @@ prouver "un lien retiré qui s'ouvre encore" base/migrations/0047_paiement_en_li
 " "where jeton_empreinte = p_jeton_empreinte
 " \
   "$EC1"
-prouver "l'ouverture d'un lien jamais notée" base/migrations/0073_devis_par_son_lien.sql \
-  "  update ventes.lien set vu_le = p_maintenant, vues = vues + 1 where id = l.id;
+prouver "l'ouverture d'un lien jamais notée" base/migrations/0289_devis_par_un_envoi.sql \
+  "    update ventes.lien set vu_le = p_maintenant, vues = vues + 1 where id = l.id;
 " "" \
   "$EC1"
 prouver "les avoirs d'une facture oubliés par l'espace" base/migrations/0047_paiement_en_ligne.sql \
@@ -3961,7 +3961,7 @@ prouver "ce qu'une facture a déjà reçu tu au client" web/public/espace/espace
   "\${recu(p) ? \`<div class=\"recu\">\${recu(p)}</div>\` : ''}" "" \
   "$EC3"
 prouver "les avoirs d'une facture tus dans le relevé" web/public/espace/espace.js \
-  "    Number(p.credite) > 0 ? \`Avoirs : \${esc(montant(p.credite, p.devise))}\` : '',
+  "    Number(p.credite) > 0 ? esc(L.avoirs + L.deuxPoints + montant(p.credite, p.devise)) : '',
 " "" \
   "$EC3"
 
@@ -4014,7 +4014,7 @@ prouver "la clé scellée lisible par le compte du serveur" base/migrations/0047
   "grant select (entreprise, prestataire, portefeuille, cle_fin, compte_v10, pose_le, pose_par, dernier_refus, dernier_refus_le)
   on ventes.prestataire to skanfact_app;" "grant select on ventes.prestataire to skanfact_app;" \
   "$PA2"
-prouver "l'espace qui tait le paiement en ligne" base/migrations/0073_devis_par_son_lien.sql \
+prouver "l'espace qui tait le paiement en ligne" base/migrations/0289_devis_par_un_envoi.sql \
   "'paiement', exists (select 1 from ventes.prestataire pr where pr.entreprise = l.entreprise)," "'paiement', false," \
   "$PA3"
 prouver "« Payer en ligne » chez une entreprise qui ne l'accepte pas" serveur/ventes/espace.ts \
@@ -6759,13 +6759,13 @@ prouver "la facture électronique téléchargée sans son nom" web/public/espace
   "    a.download = lu.nom;" "    a.download = '';" \
   "$EP"
 prouver "un refus du serveur téléchargé comme un fichier" web/public/espace/espace.js \
-  "    if (!r.ok) { dire(typeof lu.motif === 'string' ? lu.motif : 'Le fichier ne vient pas : réessaie dans un instant.'); return; }
+  "    if (!r.ok) { dire(motifDuRefus(r, lu, L.fichierRefus)); return; }
     b.disabled = false;" "    b.disabled = false;" \
   "$EP"
 prouver "une coupure du réseau sans un mot" web/public/espace/espace.js \
   "      r = await fetch('/v1/espace/efacture', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jeton, type: p.type, numero: p.numero }) });
     } catch {
-      dire('Le serveur ne répond pas : vérifie ta connexion, puis réessaie.');
+      dire(L.coupure);
       return;
     }" "      r = await fetch('/v1/espace/efacture', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jeton, type: p.type, numero: p.numero }) });
     } catch {
@@ -8263,23 +8263,24 @@ prouver "« glisse-le » : un geste qu'un téléphone ne fait pas" modules/socle
   "$ENV9"
 
 # ── Le devis par son lien (06/10/2026 ; docs/espace-client.md, E9) ──
-DV1='le devis par son lien : un devis envoyé de CE client, à part des factures, jamais en brouillon ; il ne compte pas dans ce que le client doit'
+DV1='le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l'\''envoi qui le porte ; il ne compte pas dans ce que le client doit'
 DV2='une pièce réduite à ce qu'\''elle imprime s'\''imprime exactement comme la pièce entière'
 DV3='la facture part avec son lien, par e-mail puis par WhatsApp ; le devis aussi ; le relevé part sans rien de joint'
-prouver "l'espace qui montre le devis d'un autre client" base/migrations/0073_devis_par_son_lien.sql \
+prouver "l'espace qui montre le devis d'un autre client" base/migrations/0289_devis_par_un_envoi.sql \
   "     and d.contenu ->> 'clientId' = l.client_v10
 " "" \
   "$DV1"
-prouver "l'espace qui montre un devis en brouillon" base/migrations/0073_devis_par_son_lien.sql \
-  "     and coalesce(d.contenu ->> 'status', 'brouillon') <> 'brouillon'
-" "" \
+prouver "l'espace qui montre un devis en brouillon" base/migrations/0289_devis_par_un_envoi.sql \
+  "       or (l.piece_v10 = d.cle and l.canal is not null
+" "       or (true
+" \
   "$DV1"
-prouver "le lien d'un devis qui montre tous les devis du client" base/migrations/0073_devis_par_son_lien.sql \
+prouver "le lien d'un devis qui montre tous les devis du client" base/migrations/0289_devis_par_un_envoi.sql \
   "     and (l.piece_v10 is null or d.cle = l.piece_v10)
 " "" \
   "$DV1"
-prouver "l'espace qui ne rend pas les devis" base/migrations/0073_devis_par_son_lien.sql \
-  "    'devis', ventes.devis_du_lien(l.id));" "    'devis', '[]'::jsonb);" \
+prouver "l'espace qui ne rend pas les devis" base/migrations/0289_devis_par_un_envoi.sql \
+  "    'devis', v_devis);" "    'devis', '[]'::jsonb);" \
   "$DV1"
 prouver "le lien donné pour le devis d'un autre client" serveur/ventes/routes.ts \
   "and contenu ->> 'clientId' = \$3\`," "and \$3::text is not null\`," \
@@ -18095,7 +18096,7 @@ prouver 'le pied « état lu auprès du prestataire » sur un lien que rien n'"'
   '</section>${recu ? `' '</section>${true ? `' \
   "$PW"
 prouver 'le montant absent du reçu de retour' web/public/espace/retour.js \
-  '<div class="r-montant"><span>Montant</span><b>${esc(recu.montant)}</b></div>' '<div class="r-montant"><span>Montant</span><b></b></div>' \
+  '<div class="r-montant"><span>${L.montant}</span><b>${esc(recu.montant)}</b></div>' '<div class="r-montant"><span>${L.montant}</span><b></b></div>' \
   "$MFW"
 
 # 1.86.0 — l'espace du client dans la DA : ce qui est dû se lit en premier, le plus grand texte de la page.
@@ -37866,6 +37867,58 @@ prouver $'V27P — un achat copié ou rangé sans l\'éditeur naît sans le seui
   $'const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr > 0 ?' \
   $'const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr < 0 ?' \
   $'(Y9) un achat copié d\'une pièce ancienne prend le seuil du jour'
+
+# 1.390.388 — l'espace du client, au « vous » et dans la langue de sa pièce (E11).
+prouver $'V27Q — la page du client reste en français devant un devis anglais' web/public/espace/espace.js \
+  $'(d.lang || vue.entreprise.defaultLang) === \'en\') ? \'en\' : \'fr\');' \
+  $'(d.lang || vue.entreprise.defaultLang) === \'en\') ? \'fr\' : \'fr\');' \
+  $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
+prouver $'V27R — « Aucune pièce émise » au-dessus d\'un devis' web/public/espace/espace.js \
+  $'    const avecListe = vue.pieces.length > 0 || (!seule && !vue.devis.length);' \
+  $'    const avecListe = true;' \
+  $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
+prouver $'V27S — le bouton « Voir » d\'un devis une lettre par ligne au téléphone' web/public/espace/espace.css \
+  $'  table.pieces td.s, table.pieces td.g { width: auto; padding: 0; text-align: right; overflow-wrap: normal; }' \
+  $'  table.pieces td.s { width: auto; padding: 0; text-align: right; overflow-wrap: normal; }' \
+  $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
+prouver $'V27T — un serveur en peine tutoie le client' web/public/espace/espace.js \
+  $'(r.status === 429 ? L.trop : r.status >= 500 || langue === \'en\' || typeof lu.motif !== \'string\' ? sinon : lu.motif);' \
+  $'(typeof lu.motif !== \'string\' ? sinon : lu.motif);' \
+  $'un lien mort, un lien coupé et un serveur en peine parlent au client, dans sa langue'
+prouver $'V27U — l\'espace du client dit « ton lien »' web/public/espace/mots.js \
+  $'incompletSuite: \'Ouvrez-le tel qu\\\'il vous a été envoyé, en entier.\'' \
+  $'incompletSuite: \'Ouvre-le tel que tu l\\\'as reçu, en entier.\'' \
+  $'les mots français et anglais ont les mêmes clés, et aucun mot français ne tutoie'
+prouver $'V27V — une pièce en anglais garde son titre français' modules/socle/moteur/core-1.js \
+  $'    return (lang === \'en\' ? I18N.en[type] : TITLES[type]) || \'Document\';' \
+  $'    return TITLES[type] || \'Document\';' \
+  $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
+
+# 1.390.388 — le lien montre la pièce comme elle s'imprime, et le devis dès que son message est parti (Y6-b, Y7).
+prouver $'V27W — l\'espace du client recalcule la facture sans sa règle d\'arrondi' serveur/ventes/espace.ts \
+  $'  \'calcul\', \'bonsLivraison\',\n' \
+  $'  \'bonsLivraison\',\n' \
+  $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
+prouver $'V27X — l\'allure choisie ne suit pas la pièce chez le client' serveur/ventes/espace.ts \
+  $'  \'modeleFacture\', \'policeFacture\', \'logoPosition\', \'logoPorteNom\', \'masquerColonneRemise\',\n' \
+  $'' \
+  $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
+prouver $'V27Y — un numéro fiscal étranger devient « MF / CIN » chez le client' serveur/ventes/espace.ts \
+  $'\'phone\', \'contact\', \'currency\'] as const;' \
+  $'\'phone\', \'contact\'] as const;' \
+  $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
+prouver $'V27Z — le devis de l\'e-mail parti dit « pas encore envoyée »' base/migrations/0289_devis_par_un_envoi.sql \
+  $'       or (l.piece_v10 = d.cle and l.canal is not null\n' \
+  $'       or (false\n' \
+  $'le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l\'envoi qui le porte ; il ne compte pas dans ce que le client doit'
+prouver $'V28A — un devis repris en brouillon se lit chez le client pendant qu\'on le retouche' base/migrations/0289_devis_par_un_envoi.sql \
+  $'then jsonb_array_length(d.contenu -> \'emails\') else 0 end = 0))' \
+  $'then 0 else 0 end = 0))' \
+  $'le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l\'envoi qui le porte ; il ne compte pas dans ce que le client doit'
+prouver $'V28B — « Vu » compte une page qui n\'a rien montré' base/migrations/0289_devis_par_un_envoi.sql \
+  $'  if l.piece_v10 is null or v_pieces <> \'[]\'::jsonb or v_devis <> \'[]\'::jsonb then' \
+  $'  if true then' \
+  $'le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l\'envoi qui le porte ; il ne compte pas dans ce que le client doit'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

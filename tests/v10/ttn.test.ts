@@ -407,6 +407,6 @@ describe('l\'envoi à la TTN', () => {
     // Un lien retiré n'ouvre plus rien.
     const id = String((await admin.query(`select id from ventes.lien where entreprise = $1 and piece_v10 is null`, [e.ent])).rows[0].id);
     expect((await appeler('DELETE', `/entreprises/${e.ent}/espace/liens/${id}`, e.jeton)).statut).toBe(200);
-    expect(await efacture(compte, 'facture', 'FAC-2026-001')).toEqual({ statut: 404, corps: { motif: 'Ce lien n\'est plus valable : demande un nouveau lien à l\'entreprise qui te l\'a envoyé.' } });
+    expect(await efacture(compte, 'facture', 'FAC-2026-001')).toEqual({ statut: 404, corps: { motif: 'Ce lien n\'est plus valable : demandez un nouveau lien à l\'entreprise qui vous l\'a envoyé.' } });
   });
 });

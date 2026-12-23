@@ -233,7 +233,7 @@ describe('l\'envoi à la TTN, à la souris', () => {
     const alerte = espace.locator('.refus-paiement');
     await espace.route('**/v1/espace/efacture', (r) => r.abort('internetdisconnected'), { times: 1 });
     await bouton.click();
-    await expect.poll(() => alerte.innerText()).toBe('Le serveur ne répond pas : vérifie ta connexion, puis réessaie.');
+    await expect.poll(() => alerte.innerText()).toBe('Le serveur ne répond pas : vérifiez votre connexion, puis réessayez.');
     const recue = espace.waitForEvent('download');
     await bouton.click();
     const fichier = await recue;
@@ -246,7 +246,7 @@ describe('l\'envoi à la TTN, à la souris', () => {
     let telecharge = false;
     espace.on('download', () => { telecharge = true; });
     await bouton.click();
-    await expect.poll(() => alerte.innerText()).toBe('Ce lien n\'est plus valable : demande un nouveau lien à l\'entreprise qui te l\'a envoyé.');
+    await expect.poll(() => alerte.innerText()).toBe('Ce lien n\'est plus valable : demandez un nouveau lien à l\'entreprise qui vous l\'a envoyé.');
     expect(telecharge).toBe(false);
     expect(erreurs).toEqual([]);
     await cn.close();
