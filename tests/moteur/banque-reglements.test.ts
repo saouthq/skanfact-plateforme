@@ -122,6 +122,28 @@ describe('ce qu\'une ligne du relevé paie', () => {
     expect(o.map((p) => [p.piece, p.reste, p.entiere])).toEqual([['FAC-048', 59.532, false]]);
   });
 
+  // (1.390.385, N25, essai « Nejla ») La balance d'ouverture détaillée par tiers porte une seule pièce, « OUVERTURE » : les
+  // règlements de la Cimenterie et de Meubles Dridi s'en déduisaient en bloc, et la créance d'Agro disparaissait.
+  it('une ouverture que plusieurs clients portent se paie client par client', () => {
+    const ouverture: Ecriture = { id: 'an', date: '2029-01-01', journal: 'AN', piece: 'OUVERTURE', libelle: 'Balance d\'ouverture', statut: 'validee', lignes: [
+      { compte: '411000', tiers: 'Agro Sahel Export', debit: 19500, credit: 0 }, { compte: '411000', tiers: 'Cimenterie de Bizerte', debit: 31240.12, credit: 0 },
+      { compte: '411000', tiers: 'Meubles Dridi', debit: 8000, credit: 0 }, { compte: '101000', debit: 0, credit: 58740.12 }] };
+    const paye = (id: string, date: string, tiers: string, montant: number, libelle: string): Ecriture => ({ id, date, journal: 'BQ', piece: 'OUVERTURE', libelle: 'VIR RECU', statut: 'validee',
+      lignes: [{ compte: '532000', debit: montant, credit: 0 }, { compte: '411000', tiers, libelle, debit: 0, credit: montant }] });
+    const facture = (piece: string, date: string, ttc: number): Ecriture => { const v = vente(piece, date, piece, 'Agro Sahel Export', ttc); v.lignes.forEach((l) => { if (l.compte === '411') l.compte = '411000'; }); return v; };
+    const janvier = [ouverture, paye('b1', '2029-01-12', 'Cimenterie de Bizerte', 31240.12, 'Cimenterie de Bizerte · lettre OUVERTURE'), paye('b2', '2029-01-20', 'Meubles Dridi', 8000, 'Meubles Dridi · lettre OUVERTURE')];
+    const L = livre(janvier, [{ id: 'l1', date: '2029-02-06', libelle: 'VIR RECU AGRO SAHEL EXPORT REGL 2028', montant: 19305 }]);
+    expect(KC.piecesOuvertes(L, 1, { compteClients: '411000' }).map((p) => [p.tiers, p.reste, p.entiere])).toEqual([['Agro Sahel Export', 19500, true]]);
+    // La ligne de février, nette de 1 % de retenue, trouve sa pièce.
+    expect(KC.reponsesDeLigne(L, 'r', 'l1', { compteClients: '411000', taux: [1] }).proposees.map((p) => [p.tiers, p.piece])).toEqual([['Agro Sahel Export', 'OUVERTURE']]);
+    // Mars : l'ouverture d'Agro payée (à la main, sans nommer la pièce), ses deux factures de 2029 restent dues en entier.
+    const mars = livre([...janvier, paye('b3', '2029-02-06', 'Agro Sahel Export', 19500, 'VIR RECU AGRO SAHEL'), facture('F29-006', '2029-01-25', 10699.1), facture('F29-009', '2029-02-22', 13335.991)], []);
+    expect(KC.piecesOuvertes(mars, 1, { compteClients: '411000' }).map((p) => [p.piece, p.reste])).toEqual([['F29-009', 13335.991], ['F29-006', 10699.1]]);
+    // Un règlement qui nomme une facture que ce livre n'a pas (2028, reprise en bloc) couvre son client, pas un autre.
+    const ancienne = livre([ouverture, paye('b4', '2029-01-12', 'Meubles Dridi', 8000, 'Meubles Dridi · lettre F28-311')], []);
+    expect(KC.piecesOuvertes(ancienne, 1, { compteClients: '411000' }).map((p) => p.tiers).sort()).toEqual(['Agro Sahel Export', 'Cimenterie de Bizerte']);
+  });
+
   it('une pièce lettrée ou au brouillard le dit : lettrable seulement validée, entière et seule sur son compte', () => {
     const v = vente('v1', '2026-09-02', 'FV-01', 'Café Jasmin', 100);
     const b = vente('v2', '2026-09-03', 'FV-02', 'Café Jasmin', 50, 'brouillard');

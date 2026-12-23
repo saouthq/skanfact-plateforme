@@ -186,8 +186,8 @@
     compteDuLibelle, regleAdmet, motifDeLibelle, ecritureProposee, lettrageAuto,
     echeancierDepuisLignes, balanceAgeeDepuisLignes,
     // La déclaration mensuelle (9.6.0)
-    COMPTES_FISCAUX, CASES_A_VERIFIER, mouvementCompte, declarationMensuelle, controlesDeclaration,
-    ecritureDeclaration, MOTIF_RIEN_A_ECRIRE, ecritureComplementDeclaration, ecartDeclaration, phraseEcartDeclaration, LIBELLES_CASES_DECL, formulaireMensuel, RUBRIQUES_FORMULAIRE,
+    COMPTES_FISCAUX, compteAuPlan, CASES_A_VERIFIER, mouvementCompte, declarationMensuelle, controlesDeclaration,
+    ecritureDeclaration, MOTIF_RIEN_A_ECRIRE, ecritureComplementDeclaration, ecartDeclaration, phraseEcartDeclaration, LIBELLES_CASES_DECL, formulaireMensuel, formulaireUneFoisValide, lignesSansEcriture, comptesHorsDeclaration, ROLES_DE_LA_DECLARATION, compteAEcrire, RUBRIQUES_FORMULAIRE,
     poserDeclaration, pointerDeclaration, etatDuMois,
     // Les immobilisations et l'inventaire (9.7.0)
     IMMO_METHODES, COMPTES_IMMO, IMMO_A_VERIFIER,

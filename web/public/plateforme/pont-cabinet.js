@@ -1951,7 +1951,7 @@
     declaration: async (/** @type {any} */ o) => {
       const { KC, livre, d } = await declarationDuLivre(o.dossierId, o.annee, o.periode);
       const posee = (livre.declarations || []).find((/** @type {any} */ x) => x.periode === d.periode) || null;
-      return { ...d, posee, formulaire: KC.formulaireMensuel(livre, d) };
+      return { ...d, posee, formulaire: KC.formulaireMensuel(livre, d), uneFoisValide: KC.formulaireUneFoisValide(livre, d) };
     },
     poserDeclaration: async (/** @type {any} */ o) => {
       const { KC, livre, d } = await declarationDuLivre(o.dossierId, o.annee, o.periode);

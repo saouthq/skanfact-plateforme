@@ -1034,7 +1034,7 @@
     const somme = KC.round3(pieces.reduce((t, p) => t + p.reste, 0));
     const retenue = KC.round3(m - somme) ? KC.retenueDeReglement(pieces, m, tauxRetenueBq()) : null;
     const ecart = retenue ? 0 : KC.round3(m - somme);
-    const ec = KC.ecritureDeReglement(l, pieces, { compte: R.compte, journal: 'BQ', retenue });
+    const ec = KC.ecritureDeReglement(l, pieces, { compte: R.compte, journal: 'BQ', retenue, rsSubie: compteRoleCl(livresState.livre, 'rsSubie'), rsOperee: compteRoleCl(livresState.livre, 'rsOperee') });
     // (1.390.289) Une facture rouverte par l'à-nouveau (une ligne parmi d'autres de la pièce AN) se lettre aussi : le lettrage
     // ne vise que SA ligne (`seules`).
     const lettrable = !ecart && pieces.every(p => p.statut !== 'brouillard' && p.entiere && (p.seule || p.journal === 'AN'));
@@ -5973,6 +5973,11 @@
     const desequ = a.pieces.filter(p => ['nouvelle', 'brouillard', 'validee'].includes(p.action) && KC.round3(p.ecart) !== 0);
     const validees = parAction('validee');
     const aFaire = c.nouvelles + c.brouillards;
+    // (1.390.385, N14 et N24) Le total de ce qui entre, à rapprocher du fichier ; et les comptes de l'État qu'aucune case de la
+    // déclaration ne lit, dits avant l'import (4,000 DT de timbre au 437500 entraient sans un mot).
+    const entrent = a.pieces.filter(p => ['nouvelle', 'brouillard'].includes(p.action));
+    const totalEntre = k => KC.round3(entrent.reduce((t, p) => t + (Number(p[k]) || 0), 0));
+    const horsDecl = KC.comptesHorsDeclaration(s.livre, entrent.flatMap(p => p.lignes || []));
     const jourMiroir = s.livre ? KC.dateDuMiroir(s.livre, {}, K.today()) : K.today();
     // Le bouton dit ce que le clic FERA — la case cochée ajoute un geste, le libellé l'ajoute aussi.
     const libelleOk = corriger => {
@@ -5985,6 +5990,8 @@
       <div class="imp-bilan">
         ${c.nouvelles ? `<div class="ok-box mb"><b>${pl(c.nouvelles, 'pièce nouvelle', 'pièces nouvelles')}</b> — ${c.nouvelles > 1 ? 'elles entreront' : 'elle entrera'} en brouillard.</div>` : ''}
         ${c.brouillards ? `<div class="ok-box mb"><b>${pl(c.brouillards, 'brouillard corrigé', 'brouillards corrigés')}</b> — ta version remplace ${c.brouillards > 1 ? 'celles' : 'celle'} du livre, sans numéro.</div>` : ''}
+        ${entrent.length ? `<p class="small" id="imp-total">Ce qui entre : débit <b>${esc(money(totalEntre('debit')))}</b> · crédit <b>${esc(money(totalEntre('credit')))}</b>.</p>` : ''}
+        ${horsDecl.length ? `<div class="warn-box mb" id="imp-hors-decl"><b>${pl(horsDecl.length, 'compte')} de l'État ${horsDecl.length > 1 ? 'ne vont' : 'ne va'} dans aucune case de la déclaration du mois</b> : ${horsDecl.map(x => `<span class="mono">${esc(x.compte)}</span>${x.libelle ? ` ${esc(x.libelle)}` : ''}`).join(', ')}. Est-ce une TVA, un timbre ou une retenue ? Une fois importé, « Choisir les comptes de la déclaration… » (Déclarer et clôturer) dit à SkanFact quel compte lire.</div>` : ''}
         ${validees.length ? `<div class="warn-box mb" id="imp-validees"><b>${pl(validees.length, 'écriture validée que ton fichier change', 'écritures validées que ton fichier change')}</b> : une validée ne se modifie jamais.
           ${liste(validees, p => `n° ${p.cibleNumero} — ${esc(nomPiece(p))} <span class="muted">(${esc(lignesDe(p))})</span>`, 5)}
           <label class="check mt"><input type="checkbox" id="imp-corriger"> <span>${validees.length > 1 ? 'Les' : 'La'} contre-passer au ${esc(fmtJour(jourMiroir))} et poser ma version en brouillard</span></label>
