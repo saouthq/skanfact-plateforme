@@ -19,6 +19,19 @@ export const enc = (v: unknown): unknown => (typeof v === 'number' && !Number.is
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) : v);
 export const jourDe = (decalage: number) => new Date(Date.now() + decalage * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
 
+// Une scannette : une touche toutes les quatre millisecondes, puis Entrée. L'heure est donnée au navigateur, une machine chargée ne la change pas.
+export async function scannette(cx: BrowserContext, p: Page) {
+  const cdp = await cx.newCDPSession(p);
+  return async (code: string) => {
+    const debut = Date.now() / 1000;
+    for (const [i, c] of [...code, 'Enter'].entries()) {
+      const touche = { key: c, timestamp: debut + i * 0.004, ...(c === 'Enter' ? { code: 'Enter', windowsVirtualKeyCode: 13 } : {}) };
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...touche, text: c === 'Enter' ? '\r' : c });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...touche });
+    }
+  };
+}
+
 export function atelier(nom: string, avant?: (admin: pg.Client) => Promise<unknown>) {
   let navigateur: Browser;
   let serveur: Awaited<ReturnType<typeof demarrer>>;
