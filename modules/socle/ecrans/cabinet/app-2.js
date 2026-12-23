@@ -8970,9 +8970,21 @@
   // ouverture, à un cabinet qui avait tout déposé (« 16 » au téléphone).
   const ceQueDisentLesLivres = () => ({ employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus(), sansEcheances: !questionsAttenteLues });
   const echeancesConnues = () => (questionsAttenteLues ? K.echeances(S, null, ceQueDisentLesLivres()) : []);
+  // Lus sous une fenêtre ouverte, les livres ne se perdent pas : la page qui les attend se dessine quand elle se ferme (comme le classeur).
+  let luSousFenetre = 0;
+  function redessinerLu() {
+    const page = location.hash, couverte = () => $('#modal-root').children.length || $('#palette-root');
+    clearInterval(luSousFenetre);
+    if (!couverte()) { render(); return; }
+    drawNav();
+    luSousFenetre = setInterval(() => {
+      if (location.hash === page && couverte()) return;
+      clearInterval(luSousFenetre);
+      if (location.hash === page && /^#\/(production|echeances|dossiers)/.test(page)) render();
+    }, 300);
+  }
   function chargerQuestionsAttente(redessiner) {
     const avant = JSON.stringify(questionsAttente);
-    const redessinerLu = () => { if (!$('#modal-root').children.length && !$('#palette-root')) render(); else drawNav(); };
     return api.questionsEnAttente().then(r => {
       // La première lecture redessine toujours, même vide : chaque page quitte son attente.
       const premiere = !questionsAttenteLues;

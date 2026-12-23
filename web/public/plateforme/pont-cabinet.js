@@ -453,7 +453,7 @@
     /** @type {any[]} */ const toutes = [];
     let suite = null;
     do {
-      const q = new URLSearchParams({ limite: '500' });
+      const q = new URLSearchParams({ limite: '2000' }); // (1.390.396, N12) l'année d'un dossier en une page, le plus souvent
       if (du) q.set('du', du);
       if (au) q.set('au', au);
       if (suite) q.set('apres', suite);

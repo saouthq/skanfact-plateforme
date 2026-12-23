@@ -81,9 +81,18 @@ describe('1.390.396 — le tableau de bord à l\'ouverture', () => {
     const { p, lire } = await ouvrir({ viewport: { width: 1440, height: 1100 } });
     await avantLecture(p, 'cabinet-ouverture-1-avant.png');
     expect(await p.locator('#nav-echeances').isVisible()).toBe(false);
+    // Les livres arrivent pendant qu'on cherche : la liste des dossiers les attend, et se dessine quand la recherche se ferme.
+    await p.evaluate(() => { location.hash = '#/dossiers'; });
+    const moisDits = () => p.locator('#view tr[data-id] .cd-mo-c').allInnerTexts().then((l) => l.map(net));
+    await expect.poll(async () => (await moisDits()).filter((x) => x === '…').length, { timeout: 15_000 }).toBe(8);
+    await p.keyboard.press('Control+k');
+    await p.locator('#palette-root').waitFor({ timeout: 10_000 });
     lire();
-    await expect.poll(() => dit(p), { timeout: 20_000 }).toMatch(/déclarations? en retard|en retard de \d+ jours?/);
-    await expect.poll(() => p.locator('#nav-echeances').innerText(), { timeout: 10_000 }).toMatch(/^\d+$/);
+    await expect.poll(() => p.locator('#nav-echeances').innerText(), { timeout: 20_000 }).toMatch(/^\d+$/);
+    await p.keyboard.press('Escape');
+    await expect.poll(async () => (await moisDits()).filter((x) => x === '…').length, { timeout: 5_000 }).toBe(0);
+    await p.evaluate(() => { location.hash = '#/production'; });
+    await expect.poll(() => p.locator('#tb-afaire').innerText().then(net), { timeout: 20_000 }).toMatch(/en retard de \d+ jours?/);
 
     // ── Un mois tout validé : prêt ici, prêt aux Échéances ─────────────────────────────────────────────
     const etape = (e: string) => p.locator(`#tb-campagne [data-tb-etape="${e}"]`);
@@ -92,7 +101,9 @@ describe('1.390.396 — le tableau de bord à l\'ouverture', () => {
     expect(net(await p.locator('#tb-campagne .tb-h-pp').innerText())).toMatch(/^1 prête à déclarer · /);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-ouverture-2-lu.png') });
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/echeances`);
-    await expect.poll(() => dit(p), { timeout: 20_000 }).toMatch(/Studio Kairos.{0,200}(Prête à préparer|la déclaration peut se préparer)/);
+    const nomDuMois = new Date(`${fini}-15T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
+    await p.locator('#page-ech .ec-i').filter({ hasText: new RegExp(`Déclaration d(e |['’])${nomDuMois}`) }).first().click({ timeout: 20_000 });
+    await expect.poll(() => p.locator('#page-ech .ec-det .ec-r').filter({ hasText: 'Studio Kairos' }).innerText().then(net), { timeout: 15_000 }).toMatch(/validé : la déclaration peut se préparer/);
 
     // ── Le téléphone : la même attente, puis la fiche du dossier, en haut ───────────────────────────────
     const { p: t, lire: lireT } = await ouvrir({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

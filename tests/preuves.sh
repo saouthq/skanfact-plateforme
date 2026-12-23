@@ -39184,6 +39184,7 @@ prouver $'N59B — le résultat fiscal annoncé dans les fichiers de la liasse n
 prouver $'N54A — des déclarations en retard annoncées avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-2.js $'const echeancesConnues = () => (questionsAttenteLues ? ' $'const echeancesConnues = () => (questionsAttenteLues !== null ? ' $'rien n\'est en retard avant la lecture'
 prouver $'N54B — « Rien d\'urgent » avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-1.js $'if (!u.length && !v.length && !questionsAttenteLues) return' $'if (!u && !v.length) return' $'rien n\'est en retard avant la lecture'
 prouver $'N54C — « À faire » annonce une date avant la lecture' web/public/v10/cabinet/cabcore.js $'(opts && opts.sansEcheances ? [] : echeances(' $'(opts && opts.sansEcheances === 0 ? [] : echeances(' $'tant que les livres ne sont pas lus, « À faire »'
+prouver $'N54D — des livres lus sous une fenêtre laissent la page en attente' modules/socle/ecrans/cabinet/app-2.js $'if (location.hash === page && /^#' $'if (false && /^#' $'rien n\'est en retard avant la lecture'
 prouver $'N58A — le tableau de bord attend la révision, les Échéances disent le mois prêt' web/public/v10/cabinet/cabcore.js $'Number(p.brouillards) > 0 ? \'revise\' : \'declare\'' $'p.revise ? \'declare\' : \'revise\'' $'le tableau de bord et les Échéances disent le même'
 prouver $'N60A — au téléphone, une page s\'ouvre au milieu' modules/socle/ecrans/cabinet/app-1.js $'for (const e of [$(\'#view\'), $(\'main\'), document.scrollingElement]) if (e) e.scrollTop = 0;' $'for (const e of [$(\'#view\')]) if (e) e.scrollTop = 0;' $'rien n\'est en retard avant la lecture'
 prouver $'N60B — au téléphone, un dossier s\'ouvre sur son livre-journal' modules/socle/ecrans/cabinet/app-1.js $': telTb() ? \'\' : \'/comptabilite\'}`;' $': \'/comptabilite\'}`;' $'rien n\'est en retard avant la lecture'
@@ -39195,6 +39196,7 @@ prouver $'N53A — « 4 achats sans justificatif » : lesquels ?' modules/socle/
 prouver $'N53B — la demande au client ne nomme pas les achats' modules/socle/ecrans/cabinet/app-1.js $'\'la facture de cet achat\'} :\\n${liste}\\n' $'\'la facture de cet achat\'}. ' $'la TVA d\'un achat sans justificatif se dit'
 # 1.390.396 : établir un bulletin (N12 ; docs/cabinet.md).
 prouver $'N12A — chaque bulletin relit les écritures de l\'année avant de s\'écrire' web/public/plateforme/pont-cabinet.js $'poserLaPaie(versLeLivre(ent, Number(annee), []), await paieDe(ent), annee, ent);' $'livreEtPaie(ent, annee);' $'la paie demande le compte qui manque, une fois'
+prouver $'N12B — le livre d\'une année se relit par 500, l\'un après l\'autre' serveur/compta/routes.ts $'const n = limite(query, LIMITE_LIVRE);' $'const n = limite(query);' $'l\'année d\'un dossier se lit d\'une page'
 
 # 1.390.392 — une pièce émise garde l'identité du jour de son émission, et la ville ne s'écrit qu'une fois (docs/facture-details.md).
 prouver $'V38A — une facture émise se réimprime avec la fiche du jour' modules/socle/moteur/core-2.js \
