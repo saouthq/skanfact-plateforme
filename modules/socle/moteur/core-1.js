@@ -1436,7 +1436,8 @@
     const prefix = PREFIX[type] || 'DOC';
     // On repart du max existant pour éviter un doublon si le compteur est incohérent. La SÉRIE décide
     // (10.15.0) : un ticket de caisse est une facture, mais il a sa numérotation à lui.
-    const existing = data.documents
+    // (1.390.392) La facture d'un ticket prend son numéro dans la série des factures, rangée ailleurs.
+    const existing = data.documents.concat(type === 'facture' ? facturesDeTickets(data) : [])
       .filter(d => serieDe(d) === type && d.number && d.number.startsWith(`${prefix}-${year}-`))
       .map(d => parseInt(d.number.split('-')[2], 10) || 0);
     const fromDocs = existing.length ? Math.max(...existing) : 0;
@@ -1460,7 +1461,7 @@
     const d = data || {};
     const year = String(annee || today().slice(0, 4));
     const prefix = PREFIX[type] || 'DOC';
-    const numeros = (d.documents || [])
+    const numeros = (d.documents || []).concat(type === 'facture' ? facturesDeTickets(d) : [])
       .filter(x => serieDe(x) === type && x.number && x.number.startsWith(`${prefix}-${year}-`))
       .map(x => parseInt(x.number.split('-')[2], 10) || 0);
     const derniereIci = numeros.length ? Math.max(...numeros) : 0;
@@ -1505,7 +1506,7 @@
   function premiereNumerotation(data, type, annee) {
     if (!SALES_TYPES.includes(type)) return false;
     const e = etatNumerotation(data, type, annee);
-    return !(data.documents || []).some(x => x.type === type && x.number) && !e.derniere;
+    return !(data.documents || []).some(x => x.type === type && x.number) && !(type === 'facture' && facturesDeTickets(data).length) && !e.derniere;
   }
 
   function isLocked(doc) { return (doc.type === 'facture' || doc.type === 'avoir') && doc.status !== 'brouillon'; }
@@ -1534,8 +1535,14 @@
   // bons, une commande transformée) annonçait 485,806 dans la liste et dans son PDF pour 500,800 à l'émission. Le calcul les
   // prend pour ce qui n'est pas encore émis et n'en porte pas ; une pièce émise garde ce qu'elle a scellé. Le serveur ne les
   // pose jamais (il lit la règle à la date de la pièce) : zéro, elles ne font rien.
-  let reglesDuJour = { seuilRetenue: 0, tauxFodec: 0 };
-  function poserReglesDuJour(r) { reglesDuJour = { seuilRetenue: Number((r || {}).seuilRetenue) || 0, tauxFodec: Number((r || {}).tauxFodec) || 0 }; }
+  // (1.390.392) Le timbre d'un ticket (`timbre.ticket`, en dinars) arrive avec l'état de la caisse, gardé pour les heures sans réseau :
+  // un appel qui n'en parle pas ne l'efface pas.
+  let reglesDuJour = { seuilRetenue: 0, tauxFodec: 0, timbreTicket: 0 };
+  function poserReglesDuJour(r) {
+    const n = r || {};
+    reglesDuJour = { seuilRetenue: Number(n.seuilRetenue) || 0, tauxFodec: Number(n.tauxFodec) || 0, timbreTicket: n.timbreTicket === undefined ? reglesDuJour.timbreTicket : Number(n.timbreTicket) || 0 };
+  }
+  function poserTimbreDuTicket(v) { reglesDuJour.timbreTicket = Number(v) || 0; }
   const nonDit = v => v === undefined || v === null || v === '';
   // Une facture sans numéro, ou une proforma. Un avoir se juge sur la facture qu'il corrige (l'éditeur le fait).
   const seuilDuJour = doc => (doc.type === 'facture' && !doc.number) || doc.type === 'proforma' ? reglesDuJour.seuilRetenue : 0;
@@ -1775,6 +1782,9 @@
     // 633,370 DT » en orange — la seule des cinq à dire le contraire. Elle ne se marque annulée que
     // sans paiement ni avoir, donc il n'y a rien d'autre à solder.
     const annulee = doc.status === 'annulée';
+    // (1.390.392) La facture tirée d'un ticket ne réclame rien : la vente, ses paiements, ses retours et ce qui reste dû vivent sur le
+    // ticket. Lue ici comme une facture ordinaire, elle ne montrait que le timbre payé, et le reste de la vente « à encaisser » deux fois.
+    if (estFactureDeTicket(doc)) return { totals, credits, credited: 0, paid: totals.netToPay, remaining: 0, annulee };
     // Le reste se lit aux décimales de la DEVISE de la pièce (10.14.1) : un règlement saisi au
     // millime avant la 10.14.1 (« 938,014 € ») sur une facture qui vaut 938,01 € ne laisse ni un
     // reste ni un trop-perçu de 0,004 € — une fraction de centime n'existe pas sur un virement.
@@ -2071,7 +2081,7 @@
       .sort((a, b) => (a.date || '').localeCompare(b.date || '') || TRI_NUMERIQUE.compare((a.number || ''), b.number || ''));
     const noms = new Map(); (data.clients || []).forEach(c => { if (!noms.has(c.id)) noms.set(c.id, c.name || ''); });
     const clientName = id => noms.get(id) || '';
-    return docs.map(d => {
+    const rows = docs.map(d => {
       const t = computeTotals(d, company);
       const cancelled = d.type === 'facture' && d.status === 'annulée';
       const rate = (d.currency && d.currency !== company.currency) ? (Number(d.exchangeRate) || 1) : 1;
@@ -2115,6 +2125,18 @@
         withholdingCertificate: !!d.withholdingCertificate, creditOfNumber: d.creditOfNumber || ''
       };
     });
+    // (1.390.392) La facture tirée d'un ticket : une ligne sans vente ni TVA (elles sont sur la ligne du ticket, à sa date), avec son
+    // timbre s'il est neuf. Même sans timbre, elle se lit : sans elle, la série des factures paraîtrait trouée.
+    const deTickets = facturesDeTickets(data).filter(f => f.number && inPeriod(f.date, period.from, period.to));
+    if (!deTickets.length) return rows;
+    deTickets.forEach(f => {
+      const timbre = timbreDeLaFacture(f), vatByRate = {};
+      VAT_RATES.forEach(r => { vatByRate[r] = { base: 0, vat: 0, fodec: 0 }; });
+      rows.push({ id: f.id, date: f.date, number: f.number, type: 'facture', typeLabel: TITLES.facture, client: nomClientDe(f, data, clientName), clientId: f.clientId || '',
+        subject: `Vente du ticket ${(f.duTicket || {}).number || ''}`.trim(), ht: 0, vatByRate, natures: {}, sign: 1, tva: 0, timbre, fodec: 0, ttc: timbre, ecartConversion: 0, rs: 0, net: timbre,
+        status: 'payée', statusLabel: 'ticket déjà compté', paid: timbre, remaining: 0, currency: company.currency, rate: 1, withholdingCertificate: false, creditOfNumber: '', factureDeTicket: true });
+    });
+    return rows.sort((a, b) => (a.date || '').localeCompare(b.date || '') || TRI_NUMERIQUE.compare((a.number || ''), b.number || ''));
   }
 
   function vatSummary(rows) {
@@ -2145,6 +2167,11 @@
         rows.push({ id: p.id, date: p.date, number: d.number, client: nomClientDe(d, data, clientName), clientId: d.clientId || '', amount: montantRegle(d, p, company), amountTiers: toBase(d, Number(p.amount) || 0, company), rs: rs ? round3(toBase(d, rs.parts[cleReglement(p, i)] || 0, company)) : 0, remboursement: estRemboursement(p), method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: d.id, currency: d.currency || company.currency, accountId: p.accountId || '' });
       });
     });
+    // (1.390.392) Le timbre de la facture d'un ticket.
+    facturesDeTickets(data).forEach(f => (f.payments || []).filter(p => inPeriod(p.date, period.from, period.to)).forEach(p => {
+      const m = PAYMENT_METHODS.find(x => x[0] === p.method), montant = round3(Number(p.amount) || 0);
+      rows.push({ id: p.id, date: p.date, number: f.number, client: nomClientDe(f, data, clientName), clientId: f.clientId || '', amountTiers: montant, amount: montant, rs: 0, remboursement: false, method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: f.id, currency: company.currency, accountId: p.accountId || '', factureDeTicket: true });
+    }));
     // (1.390.302) Le règlement d'une facture d'avant SkanFact solde le client (411) comme un autre : la facture, elle, est
     // dans le solde repris à l'ouverture, pas dans le journal des ventes. En dinars, sans retenue (l'import n'en lit pas).
     (data.ventesAvant || []).forEach(v => (v.payments || []).filter(p => inPeriod(p.date, period.from, period.to)).forEach(p => {

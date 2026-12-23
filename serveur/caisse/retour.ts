@@ -32,8 +32,9 @@ const contenu: z.ZodType<unknown> = z.lazy(() => z.union([z.number().int(), z.st
 const quantite = (v: unknown) => { try { return depuisTexte(nombreEnTexte(v), DECIMALES.quantite); } catch { return -1n; } };
 const meme = (a: unknown, b: unknown) => nombreEnTexte(a) === nombreEnTexte(b);
 
+// Le ticket, verrouillé (1.390.392) : sa facture demandée au même instant attend, et l'avoir la cite si elle est déjà faite.
 async function piece(tx: Transaction, entreprise: string, cle: string) {
-  return (await tx.query(`select contenu, revision, rang from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and cle = $2`, [entreprise, cle])).rows[0] as
+  return (await tx.query(`select contenu, revision, rang from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and cle = $2 for update`, [entreprise, cle])).rows[0] as
     { contenu: Json; revision: string; rang: number | null } | undefined;
 }
 
@@ -143,8 +144,8 @@ export function routeRetour(sessionOuverte: (tx: Transaction, entreprise: string
       // L'avoir, numéroté et scellé par le serveur ; il porte les deux noms.
       const clientId = typeof tk.contenu.clientId === 'string' ? tk.contenu.clientId : '';
       const client = clientId ? ((await tx.query(`select contenu from socle.dossier_v10 where entreprise = $1 and collection = 'clients' and cle = $2`, [ent, clientId])).rows[0]?.contenu ?? null) : null;
-      // L'avoir se calcule comme son ticket (prix d'étiquette ou HT), quoi que l'écran envoie.
-      const document = { ...av, prixTtc: tk.contenu.prixTtc === true ? true : undefined, clientId, payments: [], retourCaisse: { faitPar, ...(corps.bon ? { bon: true } : {}), ...(approuvePar ? { approuvePar: approuvePar.nom } : {}) } };
+      // L'avoir se calcule comme son ticket (prix d'étiquette ou HT) et cite son numéro, quoi que l'écran envoie.
+      const document = { ...av, prixTtc: tk.contenu.prixTtc === true ? true : undefined, clientId, ...(tk.contenu.number ? { creditOfNumber: tk.contenu.number } : {}), payments: [], retourCaisse: { faitPar, ...(corps.bon ? { bon: true } : {}), ...(approuvePar ? { approuvePar: approuvePar.nom } : {}) } };
       const r = await emettreDepuisV10(tx, ent, qui.utilisateur, { document, client, revision: null, rang: corps.rang, netAPayer: corps.netAPayer }, 'avoir', { retour: true });
 
       // Le retour dans sa session : le Z le compte.

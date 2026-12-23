@@ -232,7 +232,7 @@
   // (1.266.7 ; 16 § 10.1, point 4) Le rôle ne lit pas la paie d'une entreprise qui en a une : l'écran le dit.
   let paieCachee = false;
   // (1.388.95) Il valide les écarts d'inventaire (le propriétaire, un administrateur, la comptabilité interne).
-  let avancerRemises = /** @type {null | (() => void)} */ (null), validerInventaire = true, couts = true, mesRoles = /** @type {string[]} */ ([]), arrivees = /** @type {any[]} */ ([]), droitsLus = false; // (1.390.125, COLLAB-19)
+  let avancerRemises = /** @type {null | (() => void)} */ (null), validerInventaire = true, couts = true, mesRoles = /** @type {string[]} */ ([]), arrivees = /** @type {any[]} */ ([]), mission = /** @type {string[]} */ ([]), droitsLus = false; // (1.390.125, COLLAB-19)
   /** @param {string} champ */
   const repart = (champ) => !cachees.has(champ) && !lectureSeule.has(champ) && (!ecrivables || ecrivables.has(champ)); const refuseSansDemander = () => Promise.reject(Object.assign(new Error('Ton rôle ne le permet pas.'), { statut: 403 })); // (issue 18, ENT2-11) ce que le rôle ne lit pas ne se demande pas
   /** @param {any} d */
@@ -243,7 +243,7 @@
     responsable = !!(d && d.responsable === true); messagerie = d && typeof d.messagerie === 'boolean' ? d.messagerie : responsable; proprio = d && typeof d.proprietaire === 'boolean' ? d.proprietaire : responsable;
     tientCaisse = !!(d && d.caisse === true);
     paieCachee = !!(d && d.paieCachee === true);
-    validerInventaire = !d || d.validerInventaire !== false; couts = !d || d.couts !== false; mesRoles = d && Array.isArray(d.roles) ? d.roles.map(String) : []; arrivees = d && Array.isArray(d.arrivees) ? d.arrivees : []; droitsLus = !!d;
+    validerInventaire = !d || d.validerInventaire !== false; couts = !d || d.couts !== false; mesRoles = d && Array.isArray(d.roles) ? d.roles.map(String) : []; arrivees = d && Array.isArray(d.arrivees) ? d.arrivees : []; mission = d && Array.isArray(d.mission) ? d.mission.map(String) : []; droitsLus = !!d;
   };
   /** @param {Record<string, unknown>} data @returns {Map<string, Morceau>} */
   function decouper(data) {
@@ -476,7 +476,7 @@
   }).sort((a, b) => (a.collection < b.collection ? -1 : a.collection > b.collection ? 1 : (a.rang ?? 0) - (b.rang ?? 0)));
   // La copie : les objets et leurs révisions, les questions, les droits, et la marque de la lecture qu'elle reflète.
   const contenuDeLaCopie = () => ({ objets: objetsVus(), questions: questionsLues, marque: marqueLue, profil: profilLu,
-    droits: { cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : [], tout: !ecrivables, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, paieCachee, validerInventaire, couts, roles: [...mesRoles] } });
+    droits: { cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : [], tout: !ecrivables, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });
   function garderLaCopie() {
     if (!poste.garde()) return;
     if (copieAFaire) clearTimeout(copieAFaire);
@@ -1364,8 +1364,8 @@
       // attendues, leur fin se dit (`reglesLues`, 1.357.0) ; le moteur les pose sur ce qui n'est pas émis (`poserReglesDuJour`).
       const lireRegle = (/** @type {string} */ code, /** @type {number} */ diviseur) => appel('GET', `/regles/${code}?date=${new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })}`)
         .then((r) => (r && r.valeur != null && /^\d+$/.test(String(r.valeur)) ? Number(r.valeur) / diviseur : 0));
-      const lireLesRegles = () => { reglesLues = Promise.all([lireRegle('retenue.seuil', 1000).then((v) => { seuilRetenue = v; }, () => undefined), lireRegle('fodec.taux', 10000).then((v) => { tauxFodec = v; }, () => undefined)])
-        .then(() => { /** @type {any} */ (window).SkanCore.poserReglesDuJour({ seuilRetenue, tauxFodec }); }); };
+      const lireLesRegles = () => { reglesLues = Promise.all([lireRegle('retenue.seuil', 1000).then((v) => { seuilRetenue = v; }, () => undefined), lireRegle('fodec.taux', 10000).then((v) => { tauxFodec = v; }, () => undefined), lireRegle('timbre.ticket', 1000).catch(() => numerotation?.timbre)]) // (1.390.392) le timbre d'un ticket : sans réseau, celui du dernier contact de la caisse
+        .then(([, , timbreTicket]) => { /** @type {any} */ (window).SkanCore.poserReglesDuJour({ seuilRetenue, tauxFodec, timbreTicket }); }); };
       lireLesRegles(); window.addEventListener('online', lireLesRegles);
       void appel('GET', '/efacture/signataire').then((lu) => { signaturePrete = !!(lu && lu.branche && lu.signataire); }).catch(() => undefined);
       const attente = await poste.lireAttente(ent).catch(() => null);
@@ -1445,7 +1445,7 @@
     // L'émission d'une facture ou d'un avoir (adaptation de `issue()` dans app.js) : le serveur prend la pièce telle
     // que l'écran la montre, la numérote, la scelle, et vérifie qu'il trouve le même net à payer.
     // Ce que la personne peut écrire dans le dossier (brique 99) : l'écran refuse avant le geste ce qui ne repartirait pas.
-    droitsDossier: () => ({ cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : null, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees: [...arrivees] }),
+    droitsDossier: () => ({ cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : null, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees: [...arrivees], mission: [...mission] }),
     // (1.388.95, 03 § 2.1) Valider ou refuser l'inventaire qu'un magasinier a compté : un geste du serveur, que le dossier
     // retient tel qu'il le renvoie (sinon le prochain enregistrement renverrait l'ancienne version).
     deciderInventaire: async (/** @type {string} */ inventaire, /** @type {string} */ decision) => {

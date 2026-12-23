@@ -37,7 +37,10 @@
     },
   };
   /** @type {any} */ (window).SkanLienDuMois = function (/** @type {any} */ o) {
-    const { $, $$, h, pl, lbl, C, bridge, toast, modal, confirmDialog, copierTexte, plainError, company, docById, clientById, stampFor, pageCachee, paieCachee } = o;
+    const { $, $$, h, pl, lbl, C, bridge, toast, modal, confirmDialog, copierTexte, plainError, company, clientById, stampFor, pageCachee, paieCachee } = o;
+    // (1.390.396) Une page ouverte avant la mise en ligne : son moteur ne sait ni citer la facture d'un ticket, ni mettre la paie en
+    // totaux. Rien ne part d'elle, et la carte dit quoi faire (le bouton restait muet).
+    if (!C.pieceParId) return { fichiersDuMois: () => [], auto: () => undefined, dessiner: (/** @type {any} */ el) => { el.innerHTML = '<p class="small warn-text" id="lm-version">Une version neuve de SkanFact est en ligne : recharge la page pour créer le lien.</p>'; } };
     // (1.390.320) Le lien du mois, pour un comptable qui n'est pas sur SkanFact (décidé avec Skander le 13/12/2026 ;
     // docs/cadrage/00-les-trois-parcours.md § 4 ter). Les fichiers sont CEUX QUE LA GÉRANTE EXPORTE DÉJÀ, chacun par la
     // fonction de son export : les journaux (ventes, encaissements, achats, règlements), les écritures et leur FEC, l'état des
@@ -62,7 +65,7 @@
         if (fec && fec.ok) f.push({ nom: fec.nom, texte: fec.texte, sorte: 'fec' });
       }
       tableau(`impayes-au-${C.today()}.csv`, C.etatDesImpayes(data, co, undefined, o.auLivre()).lignes, COLS_IMPAYES_LIEN);
-      ventes.map((/** @type {any} */ r) => docById(r.id)).filter(Boolean).forEach((/** @type {any} */ d) => f.push({ sorte: 'pdf',
+      ventes.map((/** @type {any} */ r) => C.pieceParId(data, r.id)).filter(Boolean).forEach((/** @type {any} */ d) => f.push({ sorte: 'pdf',
         nom: `${d.number}_${String((clientById(d.clientId) || {}).name || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`,
         html: C.documentHtml(d, clientById(d.clientId), co, { stampText: stampFor(d) }) }));
       return f;

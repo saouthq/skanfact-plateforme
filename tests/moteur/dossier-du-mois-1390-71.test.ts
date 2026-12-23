@@ -53,6 +53,17 @@ describe('1.390.71 — le dossier du mois : les pièces seules, sans écriture',
     expect(dm.fichiers).toContainEqual({ name: 'ventes/FAC-1_bon de commande.pdf', piece: U3 });
   });
 
+  it('la facture tirée d\'un ticket dit qu\'elle redit une vente déjà comptée (1.390.396)', () => {
+    const d = donnees(), t = piece('tic-1', 'facture', '2026-11-06', { ticket: true, prixTtc: true, clientId: '', lines: [ligne('Ceinture', 1, 41.176471)] });
+    d.documents.push(t);
+    const redite = (id: string, plus: Obj) => ({ ...t, ticket: undefined, id, number: id.toUpperCase(), date: '2026-11-07', client: { name: 'Hôtel Carthage' }, duTicket: { id: 'tic-1', number: 'TIC-1' }, applyStamp: true, stampFee: 1, payments: [], ...plus });
+    d.facturesDeTickets = [redite('fac-9', {}), redite('fac-10', { applyStamp: false, stampFee: 0 })];
+    const html = String(dossierDuMois(d, co, nov, { label: 'novembre 2026' }).html);
+    expect(html).toContain('<b>FAC-9</b><br><span class="redit">son timbre seul : vente du ticket TIC-1, déjà comptée</span>');
+    expect(html).toContain('<b>FAC-10</b><br><span class="redit">rien de plus : vente du ticket TIC-1, déjà comptée</span>');
+    expect(html.match(/déjà comptée/g)).toHaveLength(2);
+  });
+
   it('un justificatif d\'achat en ligne part tel quel, un second du même nom ne l\'écrase pas, un fichier du bureau est nommé', () => {
     const dm = dossierDuMois(donnees(), co, nov, { label: 'novembre 2026' });
     const achats = dm.fichiers.filter((f: Obj) => f.piece && f.name.startsWith('achats/'));

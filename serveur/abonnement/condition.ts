@@ -87,6 +87,8 @@ export const POLITIQUE_LECTURE_SEULE: Record<string, Politique> = {
   'caisse.compte.regler': 'ouvert',
   'caisse.code.poser': 'ouvert',
   'caisse.ticket.rendre': 'ferme',
+  // La facture d'une vente déjà faite : le client y a droit, et aucun ticket neuf n'est possible.
+  'caisse.ticket.facturer': 'ouvert',
   'caisse.code_responsable.poser': 'ouvert',
   // La lecture d'une facture d'achat en photo crée un achat.
   'achats.facture.lire': 'ferme',

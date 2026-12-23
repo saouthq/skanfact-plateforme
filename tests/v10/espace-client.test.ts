@@ -108,9 +108,10 @@ describe('l\'espace client', () => {
     await e.envoyer([{ collection: 'documents', cle: 'f3', rang: 3, revision: null, contenu: brouillon('f3', menuiserie.cle) }]);
     // f4 s'encaisse à la caisse, ouverte sur l'appareil de Nadia (briques 115-116), payé en entier.
     expect((await appeler('POST', `/entreprises/${e.ent}/caisse/ouvrir`, e.jeton, { fond: '0' })).statut).toBe(200);
-    const paye = [{ id: 'p4', date: '2026-10-01', amount: { '~n': '1073.19' }, method: 'especes', accountId: '', reference: '', note: 'Encaissé en caisse' }];
+    // (1.390.396) Sans le timbre d'une facture : un ticket a son tarif, éteint tant que l'entreprise ne l'allume pas.
+    const paye = [{ id: 'p4', date: '2026-10-01', amount: { '~n': '1072.19' }, method: 'especes', accountId: '', reference: '', note: 'Encaissé en caisse' }];
     expect((await appeler('POST', `/entreprises/${e.ent}/dossier-v10/ticket`, e.jeton,
-      { document: { ...brouillon('f4', menuiserie.cle), ticket: true, status: 'envoyée', payments: paye }, rang: 4, netAPayer: '1073.190' })).statut).toBe(200);
+      { document: { ...brouillon('f4', menuiserie.cle), ticket: true, status: 'envoyée', payments: paye }, rang: 4, netAPayer: '1072.190' })).statut).toBe(200);
     // Le brouillon f3, s'il était aussi une pièce du serveur (pas encore émise) : il reste un brouillon.
     const tiers = String((await admin.query('select id from socle.tiers where entreprise = $1 and ref_v10 = $2', [e.ent, menuiserie.cle])).rows[0].id);
     const aEmettre = await appeler('POST', `/entreprises/${e.ent}/ventes`, e.jeton, { type: 'facture', tiers, datePiece: '2026-10-02',
@@ -152,7 +153,13 @@ describe('l\'espace client', () => {
     // Ne part que ce que la pièce imprime (le prix de revient, l'article, les paiements, l'affaire, les
     // pièces jointes, les relances, les e-mails et l'abonnement restent dans l'entreprise).
     const f = compte.pieces.find((p) => p.type === 'facture')?.document ?? {};
-    expect(Object.keys(f).sort()).toEqual(['applyStamp', 'currency', 'date', 'discountRate', 'dueDate', 'exchangeRate', 'lines', 'number', 'reference', 'stampFee', 'status', 'subject', 'type', 'withholdingRate']);
+    expect(Object.keys(f).sort()).toEqual(['applyStamp', 'currency', 'date', 'discountRate', 'dueDate', 'exchangeRate', 'identite', 'lines', 'number', 'reference', 'stampFee', 'status', 'subject', 'type', 'withholdingRate']);
+    // (1.390.392) L'identité du jour de l'émission : rien que ce que les deux fiches montrent déjà ici.
+    const identite = f.identite as { societe: Record<string, unknown>; client: Record<string, unknown> };
+    expect(identite).toMatchObject({ entiere: true, societe: { name: compte.entreprise.name, rib: '08 000 0001234567890 12' }, client: { name: menuiserie.contenu.name } });
+    expect(Object.keys(identite).sort()).toEqual(['client', 'entiere', 'societe']);
+    expect(Object.keys(identite.societe).filter((k) => !(CHAMPS_SOCIETE as readonly string[]).includes(k))).toEqual([]);
+    expect(Object.keys(identite.client).filter((k) => ![...CHAMPS_CLIENT, 'adresseFigee'].includes(k))).toEqual([]);
     expect(Object.keys((f.lines as Record<string, unknown>[])[0] ?? {}).sort()).toEqual(['description', 'label', 'qty', 'unit', 'unitPrice', 'vatRate']);
     expect(compte.entreprise).toMatchObject({ rib: '08 000 0001234567890 12' });
     expect(Object.keys(compte.entreprise).filter((k) => !(CHAMPS_SOCIETE as readonly string[]).includes(k))).toEqual([]);
@@ -320,7 +327,7 @@ describe('l\'espace client', () => {
   // l'entreprise imprime) et sur la pièce réduite (ce que le client reçoit). Chaque champ imprimé est
   // présent, avec une valeur qui se voit : un champ oublié dans les listes fermées change le document.
   it('une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière', () => {
-    const C = ecranDeLaPlateforme('core.js') as { documentHtml: (d: unknown, c: unknown, s: unknown, o: unknown) => string; qrImage: ((texte: string) => string) | null; computeTotals: (d: unknown, s: unknown) => { lines: Record<string, unknown>[] } & Record<string, unknown> };
+    const C = ecranDeLaPlateforme('core.js') as { documentHtml: (d: unknown, c: unknown, s: unknown, o: unknown) => string; identiteALEmission: (c: unknown, s: unknown) => unknown; qrImage: ((texte: string) => string) | null; computeTotals: (d: unknown, s: unknown) => { lines: Record<string, unknown>[] } & Record<string, unknown> };
     const societe = {
       name: 'Atelier Ben Salah', matricule: '1234567/A/M/000', rc: 'B0123452026', capital: '20000', address: '12 rue de Marseille\n1000 Tunis',
       phone: '+216 71 000 000', email: 'contact@atelier.tn', website: 'atelier.tn', rib: '08 000 0001234567890 12', bank: 'Banque de Tunisie',
@@ -359,6 +366,11 @@ describe('l\'espace client', () => {
       { ...facture, deposit: undefined, fromQuoteNumber: 'DEV-2026-006' },
       { ...secrets, type: 'avoir', number: 'AVO-2026-003', date: '2026-10-10', status: 'émis', lang: 'fr', currency: 'DT', exchangeRate: '', creditOfNumber: 'FAC-2026-012',
         creditReason: 'Une table rendue', reference: 'RET-8', notes: 'Remboursé par virement', lines: [{ ...lignes[0], vatRate: 0 }], discountRate: 0, applyStamp: true, stampFee: 1, withholdingRate: 0 },
+      // (1.390.396) L'avoir d'un ticket vendu sur le compte d'un client : il dit « ticket », sans la mention du timbre ; et celui
+      // d'un ticket qui a sa facture la cite, au nom qu'elle porte. La fiche recopiée sur la facture perd ses secrets.
+      { ...secrets, type: 'avoir', number: 'AVO-2026-004', date: '2026-10-11', status: 'émis', lang: 'fr', currency: 'DT', creditOfNumber: 'TIC-2026-031', applyStamp: false, lines: [{ ...lignes[1], ligneTicket: 0 }] },
+      { ...secrets, type: 'avoir', number: 'AVO-2026-005', date: '2026-10-11', status: 'émis', lang: 'fr', currency: 'DT', creditOfNumber: 'TIC-2026-032', applyStamp: false, lines: [{ ...lignes[1], ligneTicket: 0 }],
+        factureDuTicket: { id: 'f32', number: 'FAC-2026-032', date: '2026-10-10', client: { ...client, name: 'Menuiserie du Lac (siège)' } } },
       // Un devis (le devis par son lien), en français et en anglais : sa validité et les conditions de la société.
       { ...secrets, type: 'devis', number: 'DEV-2026-004', date: '2026-10-01', dueDate: '2026-10-31', status: 'envoyé', lang: 'fr', currency: 'DT', exchangeRate: '',
         subject: 'Cuisine équipée', reference: 'RFQ-12', notes: 'Pose comprise', lines: lignes, discountRate: 5, applyStamp: true, stampFee: 1, withholdingRate: 0 },
@@ -378,6 +390,10 @@ describe('l\'espace client', () => {
       // (1.390.388, Y9-c) La règle d'arrondi « 2 » (par taux) et une facture qui regroupe deux bons de livraison.
       { ...facture, discountRate: 0, calcul: 2, deposit: undefined, bonsLivraison: [{ id: 'b1', number: 'BL-2026-031', date: '2026-09-12' }, { id: 'b2', number: 'BL-2026-034', date: '2026-09-20' }],
         lines: [10.013, 20.013, 30.013].map((unitPrice, i) => ({ label: `Article ${i + 1}`, description: '', qty: 1, unit: '', unitPrice, vatRate: 19 })) },
+      // (1.390.392) L'identité figée à l'émission, celle d'une autre adresse ; et celle d'une pièce d'avant, moins complète. Un
+      // champ qui n'a rien à y faire n'y passe pas.
+      { ...facture, identite: C.identiteALEmission({ ...client, name: 'Menuiserie du Port', city: 'Bizerte', phone: '72 000 000' }, { ...societe, name: 'Atelier du Port', phone: '72 111 111', tagline: 'Avant', bank: 'BIAT' }) },
+      { ...facture, identite: { societe: { name: 'Atelier du Port', accountantEmail: 'comptable@cabinet.tn' }, client: { name: 'Menuiserie du Port', adresseFigee: '1 quai du Port', notes: 'paie en retard' }, reste: 1 } },
     ];
     // Trois allures : celle par défaut, une profession libérale, et une société qui a tout choisi dans « Factures et devis »
     // (le modèle, l'écriture, le logo à droite qui porte le nom, la colonne des remises cachée). Et (1.390.392) une société, qui
@@ -398,7 +414,12 @@ describe('l\'espace client', () => {
         }
       }
     }
-    expect(compares).toBe(132);
+    expect(compares).toBe(180);
+    const avoirFacture = pieces.find((p) => p.number === 'AVO-2026-005');
+    expect(C.documentHtml(nettoyerPiece(avoirFacture), nettoyerClient(client), nettoyerSociete(societe), {})).toMatch(/FAC-2026-032[^]*Menuiserie du Lac \(siège\)|Menuiserie du Lac \(siège\)[^]*FAC-2026-032/);
+    expect(JSON.stringify(nettoyerPiece(avoirFacture))).not.toMatch(/paie toujours en retard|creditLimit|f32/);
+    expect(nettoyerPiece(pieces.at(-1))).toMatchObject({ identite: { societe: { name: 'Atelier du Port' }, client: { name: 'Menuiserie du Port', adresseFigee: '1 quai du Port' } } });
+    expect(JSON.stringify(nettoyerPiece(pieces.at(-1)))).not.toMatch(/comptable@|paie en retard|reste/);
     expect(C.documentHtml(nettoyerPiece(facture), nettoyerClient(client), nettoyerSociete(societes[3] ?? {}), {})).toContain('Droit de timbre payé sur déclaration, autorisation n° 1234 du 12/03/2024');
     expect(C.documentHtml(facture, etranger, societe, {})).toContain('N° fiscal 552 100 554');
     expect(C.documentHtml(nettoyerPiece(facture), nettoyerClient(etranger), nettoyerSociete(societe), {})).toBe(C.documentHtml(facture, etranger, societe, {}));
@@ -408,7 +429,8 @@ describe('l\'espace client', () => {
     const lus = { piece: new Set<string>(), ligne: new Set<string>(), client: new Set<string>(), societe: new Set<string>() };
     const noter = (o: Record<string, unknown>, ou: Set<string>): Record<string, unknown> => new Proxy(o, { get: (cible, k) => { if (typeof k === 'string') ou.add(k); return Reflect.get(cible, k) as unknown; } });
     for (const s of societes) {
-      for (const p of pieces as unknown as Record<string, unknown>[]) {
+      // Une pièce qui porte son identité recopie la fiche entière pour y poser l'ancienne : ses secrets y passent sans être lus.
+      for (const p of (pieces as unknown as Record<string, unknown>[]).filter((x) => !x.identite)) {
         const copie = { ...p, lines: (p.lines as Record<string, unknown>[]).map((l) => noter(l, lus.ligne)) };
         C.documentHtml(noter(copie, lus.piece), noter({ ...client }, lus.client), noter({ ...s }, lus.societe), {});
       }
@@ -418,8 +440,10 @@ describe('l\'espace client', () => {
     // bon, une proforma, un client de passage, un ticket).
     expect(absents(lus.ligne, CHAMPS_LIGNE, ['itemId', 'unitCost', 'coutBase'])).toEqual([]);
     // « ticket » : un ticket de caisse ne porte pas la mention du timbre ; il ne passe jamais par l'espace (0046).
-    expect(absents(lus.piece, CHAMPS_PIECE, ['ticket'])).toEqual([]);
-    expect(absents(lus.client, CHAMPS_CLIENT, [])).toEqual([]);
+    // « duTicket » : la facture tirée d'un ticket (type à part, 0293), remise à la caisse, n'y passe pas non plus.
+    expect(absents(lus.piece, CHAMPS_PIECE, ['ticket', 'duTicket'])).toEqual([]);
+    // « adresseFigee » : celle de l'identité d'une pièce émise, jamais une case de la fiche.
+    expect(absents(lus.client, CHAMPS_CLIENT, ['adresseFigee'])).toEqual([]);
     // La fiche société se copie entière dans le gabarit (`{ ...societe }`) : ses secrets y passent sans être lus. Et son seuil
     // de retenue ne sert qu'à une pièce qui n'en a pas à elle : l'écran ne l'écrit jamais, la pièce le porte.
     expect(absents(lus.societe, CHAMPS_SOCIETE, ['accountantEmail', 'revenueTarget', 'counters', 'exonerationsRS', 'seuilRetenue'])).toEqual([]);

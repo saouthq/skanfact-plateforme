@@ -15,8 +15,10 @@ import { Refus } from '../erreurs.ts';
 import { correspond, empreinte } from '../mot-de-passe.ts';
 import { tracer } from '../trace.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
+import { regle } from '../regles.ts';
 import { PREMIERE } from './chaine.ts';
 import { autresFluxDeLaSession, compteDuTiroir, sortiesDeLaSession } from './sortie.ts';
+import { routesFacturer } from './facturer.ts';
 import { codeDuResponsable, routeRetour } from './retour.ts';
 import { routeRetrouver } from './retrouver.ts';
 import { routePhotos } from './photos.ts';
@@ -134,7 +136,10 @@ export async function etatDeNumerotation(tx: Transaction, entreprise: string, ap
     { numero: number; periode: number };
   const chaine = String((await tx.query(`select empreinte_poste from caisse.ticket where session = $1 and empreinte_poste is not null
     order by cree_le desc, piece desc limit 1`, [s.id])).rows[0]?.empreinte_poste ?? PREMIERE);
-  return { session: s.id, serie: { format: serie.format, prefixe: serie.prefixe, remise: serie.remise }, prochain: { numero: prochain.numero, periode: prochain.periode }, chaine };
+  // (1.390.392) Le timbre d'un ticket, en dinars : sans réseau, le poste le calcule comme le serveur (l'entreprise l'allume ou non).
+  const timbre = await regle(tx, entreprise, 'timbre.ticket', jour);
+  return { session: s.id, serie: { format: serie.format, prefixe: serie.prefixe, remise: serie.remise }, prochain: { numero: prochain.numero, periode: prochain.periode }, chaine,
+    ...(timbre ? { timbre: versTexte(BigInt(timbre.valeur as string | number), 3) } : {}) };
 }
 
 // Un code de caisse : 4 chiffres, ni répétés (0000, 1111…) ni qui se suivent (1234, 9876…), les premiers qu'on essaie.
@@ -466,6 +471,7 @@ export function routesCaisse(): Route<never>[] {
     },
   });
   routes.push(routeRetour(sessionOuverte));
+  routes.push(...routesFacturer(sessionOuverte));
   routes.push(routeRetrouver());
   routes.push(routePhotos());
   routes.push(routeNouveautes());

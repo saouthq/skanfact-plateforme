@@ -45,9 +45,14 @@ export const CHAMPS_PIECE = [
   // recalculait la pièce sans sa FODEC, ses prix TTC, son export ni son seuil de retenue, et imprimait un autre total.
   // Un champ que `computeTotals` ou le gabarit apprend à lire s'ajoute ici : tests/v10/espace-client.test.ts le vérifie.
   'fodecRate', 'prixTtc', 'export', 'seuilRetenue',
+  // (1.390.392, Y28) L'identité figée à l'émission : les mêmes champs que les deux fiches, réduits par les mêmes listes.
+  'identite',
+  // (1.390.396) L'avoir d'un ticket facturé cite sa facture, et porte son client.
+  'factureDuTicket',
 ] as const;
-// La remise d'une ligne (`discount`), sa FODEC (`fodec`), et les titres de section (`kind`) : au calcul aussi.
-export const CHAMPS_LIGNE = ['label', 'description', 'qty', 'unit', 'unitPrice', 'vatRate', 'noDiscount', 'discount', 'fodec', 'kind'] as const;
+// La remise d'une ligne (`discount`), sa FODEC (`fodec`), et les titres de section (`kind`) : au calcul aussi. `ligneTicket` :
+// l'avoir d'un ticket (un client en compte le reçoit) dit « ticket », et ne porte pas la mention du timbre.
+export const CHAMPS_LIGNE = ['label', 'description', 'qty', 'unit', 'unitPrice', 'vatRate', 'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket'] as const;
 // Ce qu'une pièce imprime de l'acompte, du solde d'un devis, de l'exonération de retenue figée, et de la
 // facture électronique acceptée par la TTN (sa référence et le contenu de son code QR, brique 83).
 export const SOUS_CHAMPS = { deposit: ['percent', 'montant', 'quoteNumber'], settles: ['quoteNumber'], exonerationRS: ['numero', 'au'], ttn: ['reference', 'qr'] } as const;
@@ -65,6 +70,11 @@ export const nettoyerClient = (client: unknown) => garder(client, CHAMPS_CLIENT)
 export function nettoyerPiece(document: unknown): Objet {
   const d = garder(document, CHAMPS_PIECE);
   for (const [cle, champs] of Object.entries(SOUS_CHAMPS)) if (objet(d[cle])) d[cle] = garder(d[cle], champs);
+  if (objet(d.identite)) {
+    const { entiere, societe, client } = d.identite;
+    d.identite = { ...(entiere === true ? { entiere } : {}), ...(objet(societe) ? { societe: nettoyerSociete(societe) } : {}), ...(objet(client) ? { client: garder(client, [...CHAMPS_CLIENT, 'adresseFigee']) } : {}) };
+  }
+  if (objet(d.factureDuTicket)) d.factureDuTicket = { ...garder(d.factureDuTicket, ['number', 'date']), ...(objet(d.factureDuTicket.client) ? { client: nettoyerClient(d.factureDuTicket.client) } : {}) };
   if (Array.isArray(d.lines)) d.lines = d.lines.map((l) => garder(l, CHAMPS_LIGNE));
   if (Array.isArray(d.bonsLivraison)) d.bonsLivraison = d.bonsLivraison.map((b) => garder(b, ['number']));
   return d;

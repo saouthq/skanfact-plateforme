@@ -5,6 +5,15 @@
   // socle), et le service des écrans le garde pour le hors-ligne. L'application lui passe ses outils (`o`) ; `data` se relit à
   // chaque dessin, et quand une fusion la remplace.
   window.SkanPaie = function (o) {
+  // (1.390.396) Cet écran est plus neuf que la page restée ouverte pendant une mise en ligne : ses gestes appelleraient un moteur qui
+  // ne les connaît pas, et rien ne bougerait. La page se recharge une fois, là où l'on allait ; déjà fait, elle le dit.
+  if (typeof o.C.compteAEcrire !== 'function') {
+    // Une saisie en cours (`onbeforeunload`, posé par le pont) ne se recharge pas dans le dos de la personne : la phrase, et on continue.
+    let deja = !!window.onbeforeunload;
+    try { deja = deja || sessionStorage.getItem('skanfact.version_paie') === '1'; if (!deja) sessionStorage.setItem('skanfact.version_paie', '1'); } catch (_) { deja = true; }
+    if (!deja) { location.reload(); return new Proxy({}, { get: () => () => undefined }); }
+    o.toast('Une version neuve de SkanFact est en ligne : recharge la page avant de continuer.', true);
+  }
   const {
     $, $$, accountFieldHtml, accountForm, allerParametres, avertValideHtml, bindBack, bindCombo, bindPager, bindRowMenus, bridge, C,
     chiffreLisible, clearGuard, closedBlock, combo, company, compteSuitLeMode, confirmDialog, dansUnLot, dateDansLaPeriodeValidee,
@@ -14,7 +23,7 @@
     navigate, nombreFr, ouvrirJustificatif, pagerBar, paginate, paieConfieeAuCabinet, paieState, panneauJustificatifs, pct,
     periodeValideeLue, peutEcrireAuCabinet, phraseAnnulationValidee, phrasePeriodeValidee, pl, plainError, poserDateField, poserGuideMoi,
     premierJourOuvert, refus, refusLecture, render, reportDirty, retirerJustificatif, routeOf, rowMenuCell, sansCabinetRelie, save,
-    setGuard, sPl, toast, toastUndo
+    setGuard, sPl, toast, toastUndo, tvaChezCabinet = () => false
   } = o;
   let data = o.donnees();
   const relire = () => { data = o.donnees(); };
@@ -1126,6 +1135,9 @@
   // (1.390.388, Y16) Un rôle qui ne lit pas les comptes n'en voit aucun : ils existent, et l'argent sort du compte par défaut.
   // « Aucun compte de banque n'est créé » était faux, et « Créer le compte de ta banque… » finissait sur un refus.
   function comptesCaches() { return (bridge.droitsDossier().cachees || []).includes('accounts'); }
+  // (1.390.396, essai de l'agence, Y46) « Aucune retenue sur un fournisseur » se lisait chez qui n'a que la paie : ses achats lui
+  // sont cachés, l'état est incomplet, et l'écran l'affirmait complet.
+  function achatsCaches() { return (bridge.droitsDossier().cachees || []).includes('purchases'); }
   function sansCompte() { return comptesCaches() ? 'Le compte par défaut de l\'entreprise' : 'Aucun compte créé : la banque'; }
   function payerSalairesFenetre(year, month, done, garde) {
     const tous = C.salairesAPayer(data, year, month);
@@ -2407,6 +2419,19 @@
     // est en novembre » — il suivait le mois de paie, octobre tant qu'octobre n'est pas fini). On y passe d'un mois à
     // l'autre par ‹ ›, et « Ce mois-ci » y revient ; la largeur ne bouge pas (le bouton reste, grisé sur le mois du jour).
     const ptYm = () => `${s.ptY}-${String(s.ptM).padStart(2, '0')}`;
+    // (1.390.393, essai de l'agence, Y45) La déclaration des salaires d'un mois, telle qu'elle reste à faire. UNE règle pour la frise,
+    // la pastille du mois et « Ce que tu verses, et quand » : la frise disait « mars : non déclarée » et la liste passait mars.
+    // La déclaration mensuelle est UNE (employeur et TVA, 1.390.337) : marquée déposée au calendrier fiscal (`tva@` du mois
+    // suivant), elle l'est aussi ici ; déposée ET payée par le cabinet (1.390.235), elle est faite.
+    const declarationDuMois = (y, m) => {
+      const ym = `${y}-${String(m).padStart(2, '0')}`, suivant = C.addMonths(`${ym}-01`, 1, 1).slice(0, 7);
+      if ((data.socialFilings || []).some(f => f.id === `dm-${ym}`)) return { etat: 'notee' };
+      if ((data.fiscalFilings || []).some(f => String(f.id || '').startsWith(`tva@${suivant}`))) return { etat: 'calendrier' };
+      const dE = C.declarationMensuelleSalaires(data, y, m);
+      if (!dE.salaries) return { etat: 'sans-salaire', dE };
+      const depot = depotDeLaDeclaration(`dm-${ym}`, relireDepotPaie);
+      return depot && depot.payeeLe ? { etat: 'payee-cabinet', dE, depot } : { etat: 'a-faire', dE, depot, passee: dE.dueDate < C.today() };
+    };
     // (1.251.0) L'état d'un mois de paie, lu des mêmes fonctions que « À traiter » et « Ce que tu verses » : fait (tout
     // payé, la retenue déclarée), à faire (un bulletin manque, un salaire reste à payer, la déclaration attend), en retard
     // (sa date de déclaration est passée), en cours (le mois du jour), à venir, ou rien (personne en poste).
@@ -2422,22 +2447,12 @@
       if (ym === mc) return ['', 'en cours'];
       if (C.missingPayslips(data, y, m).length) return ['ambre', 'à faire'];
       if (C.payslipsOf(data, y, m).some(b => !b.paidDate)) return ['ambre', 'à payer'];
-      // (1.390.337, essai comptable T33) La déclaration mensuelle est UNE (employeur et TVA) : marquée déposée au calendrier
-      // fiscal (`tva@` du mois suivant), elle l'est aussi ici. Janvier à mai restaient « non déclarée » dans la Paie.
-      const suivant = C.addMonths(`${ym}-01`, 1, 1).slice(0, 7);
-      const parCalendrier = (data.fiscalFilings || []).some(f => String(f.id || '').startsWith(`tva@${suivant}`));
-      if (!parCalendrier && !(data.socialFilings || []).some(f => f.id === `dm-${ym}`)) {
-        const dE = C.declarationMensuelleSalaires(data, y, m);
-        if (!dE.salaries) return ['ok', 'payée'];
-        // (1.355.7) Le cabinet l'a déposée : il reste à la verser. La pastille disait « à déclarer » au-dessus de la ligne
-        // « déposée le … par ton cabinet ».
-        // (1.390.48) Déposée par le cabinet, elle reste « à verser » (« en retard » après sa date limite) : passé le 28, la
-        // pastille disait « non déclarée » au-dessus de la ligne « déposée le … par ton cabinet ».
-        const deposee = depotDeLaDeclaration(`dm-${ym}`, relireDepotPaie), passee = dE.dueDate < C.today();
-        // (1.390.235) Déposée ET payée par le cabinet : le mois est déclaré.
-        return deposee && deposee.payeeLe ? ['ok', 'déclarée'] : deposee ? (passee ? ['rouge', 'en retard'] : ['ambre', 'à verser']) : passee ? ['rouge', 'non déclarée'] : ['ambre', 'à déclarer'];
-      }
-      return ['ok', 'déclarée'];
+      const d = declarationDuMois(y, m);
+      if (d.etat === 'sans-salaire') return ['ok', 'payée'];
+      if (d.etat !== 'a-faire') return ['ok', 'déclarée'];
+      // (1.355.7, 1.390.48) Déposée par le cabinet, elle reste « à verser » (« en retard » après sa date limite), jamais « à
+      // déclarer » ni « non déclarée ».
+      return d.depot ? (d.passee ? ['rouge', 'en retard'] : ['ambre', 'à verser']) : d.passee ? ['rouge', 'non déclarée'] : ['ambre', 'à déclarer'];
     };
     const premierMoisPaie = (data.payslips || []).map(b => `${b.year}-${String(b.month).padStart(2, '0')}`).sort()[0] || C.today().slice(0, 7);
     const MOIS_CD = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -5000,16 +5015,29 @@
         // (1.390.349, essai comptable T42) La déclaration annuelle annonce « un salarié par ligne » : « Voir l'état » le montre,
         // l'année de la déclaration choisie et son panneau à l'écran. Seul « Marquer déposée » y menait.
         const voirEtat = an2 => `<button type="button" class="btn btn-sm btn-ghost" data-an-voir="${h(an2)}">Voir l'état</button>`;
+        const deMois = m => `${/^[aeiouyéè]/i.test(MONTHS_LONG[m - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[m - 1]}`;
+        // (1.390.393, Y45) Les déclarations des mois d'avant, échues et pas faites, douze mois en arrière : la liste sautait mars, en
+        // retard depuis le 28 avril. Qui la dépose se dit comme à la Comptabilité : le cabinet, quand les déclarations lui sont confiées.
+        const auCabinet = tvaChezCabinet();
+        const moisDus = [];
+        for (let k = 13; k >= 2; k--) {
+          const ym = C.addMonths(`${ty}-${String(tm).padStart(2, '0')}-01`, -k, 1).slice(0, 7), yy = Number(ym.slice(0, 4)), mm = Number(ym.slice(5, 7));
+          if (ym < premierMoisPaie) continue;
+          const d = declarationDuMois(yy, mm);
+          if (d.etat !== 'a-faire' || !d.passee) continue;
+          moisDus.push(['echeance', `Déclaration ${deMois(mm)}${yy === ty ? '' : ` ${yy}`} : retenues et taxes sur les salaires`, d.depot ? `déposée le ${C.fmtDate(d.depot.le)} par ton cabinet · il te reste à la verser` : auCabinet ? 'pas encore déposée par ton cabinet · tu verses le montant' : 'pas encore notée déposée',
+            `avant le ${C.fmtDate(d.dE.dueDate)}`, d.dE.total, true, geste(`dm-${ym}`, `les retenues et taxes sur les salaires ${deMois(mm)} ${yy}`, !!d.depot || auCabinet).replace(/ data-file=/, ' data-file-v=')]);
+        }
         const avant = due.filter(x => x.id !== idP && x.id !== idE).map(x => ['echeance', x.label, x.kind === 'employeur' ? 'un salarié par ligne, ses salaires et ses retenues' : 'pas encore notée déposée', `avant le ${C.fmtDate(x.dueDate)}`, x.amount || null, !!x.late, (x.kind === 'employeur' ? voirEtat(x.year) : '') + geste(x.id, x.label)]);
         // (1.355.6) Personne n'était encore embauché (ou tous étaient partis) sur ce trimestre : il n'y a rien à verser, et
         // « la paie était tenue ailleurs ? » serait une fausse question — la boulangerie qui embauche Hédi le 1er octobre lisait
         // la CNSS du 3e trimestre sous ce doute. Le Cabinet dit déjà « il n'y a rien à déclarer » ; la ligne disparaît.
         const presentsDu = (y, q) => { const d = `${y}-${String(q * 3 - 2).padStart(2, '0')}-01`, f = `${y}-${String(q * 3).padStart(2, '0')}-31`; return (data.employees || []).some(e => (!e.hireDate || e.hireDate <= f) && (!e.endDate || e.endDate >= d)); };
-        const L = avant.concat([
+        const L = avant.concat(moisDus).concat([
           // (1.248.0) Un trimestre sans aucun bulletin dans SkanFact n'est pas « 0,000 DT en retard » : la paie était tenue
           // ailleurs (ou pas encore saisie) ; on le dit, sans montant ni retard (recette du 02/11).
           ...(!fP && !cP.slips ? (!presentsDu(py, pq) ? [] : [['echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, 'aucun bulletin dans SkanFact pour ce trimestre : la paie était tenue ailleurs ?', `avant le ${C.fmtDate(cP.dueDate)}`, null, false, '']]) : [[fP ? 'coche' : 'echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, refDe(fP, `${pl(cP.employees, 'salarié')} · ${pl(cP.slips, 'bulletin')}`), fP ? dit(fP) : `avant le ${C.fmtDate(cP.dueDate)}`, cP.total, !fP && cP.dueDate < auj, fP ? retirer(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : due.some(x => x.id === idP) ? geste(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : '']]),
-          [fE || payeE ? 'coche' : 'echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} : retenues et taxes sur les salaires`, refDe(fE, fE && fE.parCabinet ? `déposée le ${C.fmtDate(fE.filedAt)} par ton cabinet` : payeE ? `déposée le ${C.fmtDate(depE.le)} et payée par ton cabinet` : depE ? `déposée le ${C.fmtDate(depE.le)} par ton cabinet · il te reste à la verser` : modeD === 'sans' ? 'tu la déposes avec la TVA du mois' : 'ton cabinet la prépare · tu verses le montant'), fE ? dit(fE) : payeE ? `payée le ${C.fmtDate(depE.payeeLe)}` : `avant le ${C.fmtDate(dE.dueDate)}`, dE.total, !fE && !payeE && dE.dueDate < auj, payeE && !fE ? '' : fE ? retirer(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`) : dE.salaries ? geste(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`, !!depE).replace(/ data-file=/, ' data-file-v=') : ''],
+          [fE || payeE ? 'coche' : 'echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} : retenues et taxes sur les salaires`, refDe(fE, fE && fE.parCabinet ? `déposée le ${C.fmtDate(fE.filedAt)} par ton cabinet` : payeE ? `déposée le ${C.fmtDate(depE.le)} et payée par ton cabinet` : depE ? `déposée le ${C.fmtDate(depE.le)} par ton cabinet · il te reste à la verser` : auCabinet && modeD === 'sans' ? 'ton cabinet la dépose avec la TVA du mois · tu verses le montant' : modeD === 'sans' ? 'tu la déposes avec la TVA du mois' : 'ton cabinet la prépare · tu verses le montant'), fE ? dit(fE) : payeE ? `payée le ${C.fmtDate(depE.payeeLe)}` : `avant le ${C.fmtDate(dE.dueDate)}`, dE.total, !fE && !payeE && dE.dueDate < auj, payeE && !fE ? '' : fE ? retirer(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`) : dE.salaries ? geste(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`, !!depE || auCabinet).replace(/ data-file=/, ' data-file-v=') : ''],
           // (1.251.0) Le mois en cours, comme le trimestre en cours : ce que ses bulletins déjà établis ajouteront.
           ['echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[tm - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[tm - 1]} : retenues et taxes sur les salaires`, `en cours : ${pl(dC.salaries, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(dC.dueDate)}`, dC.salaries ? dC.total : null, false, ''],
           ['echeance', `CNSS du ${C.quarterLabel(cq)} ${ty}`, `en cours : ${pl(cC.slips, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(cC.dueDate)}`, cC.total, false, ''],
@@ -5018,7 +5046,7 @@
           <ul class="pa-ctl">${L.map(([ic, t2, d, q2, mt, tard, g]) => `<li class="${ic === 'coche' ? 'ok' : ''}${g ? ' pa-ctl-g' : ''}">${lfIc(ic, 16, 2)}<span><b>${h(t2)}</b><small>${h(d)}</small></span><span class="pa-q${tard ? ' ambre' : ''}">${h(q2)}</span><b class="pa-mt">${mt == null ? '—' : montantU(mt, cur)}</b>${g}</li>`).join('')}</ul>
           <p class="small muted pa-note-c">SkanFact ne dépose rien et ne se connecte à aucune administration : il prépare les chiffres et te rappelle la date. <em>À VÉRIFIER avec ton comptable, pour tout cet écran : les dates, les taux et le barème des réglages, la base et le mois où se déclare une paie, la forme des formulaires et les modalités de dépôt.</em></p></section>`;
       })();
-      $('#p-body').innerHTML = `${modeD === 'sans' ? `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('pages', 18)}<span class="txt"><b>Tu déclares toi-même : SkanFact prépare, tu déposes</b><span>Les montants, la déclaration du mois et l'état CNSS du trimestre se préparent ici. Tu les déposes sur les sites officiels et tu marques chaque dépôt : SkanFact ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`
+      $('#p-body').innerHTML = `${modeD === 'sans' ? `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('pages', 18)}<span class="txt"><b>${tvaChezCabinet() ? 'Ton cabinet dépose la déclaration du mois ; la CNSS reste à toi' : 'Tu déclares toi-même : SkanFact prépare, tu déposes'}</b><span>${tvaChezCabinet() ? 'Tu fais la paie. Les retenues sur les salaires partent avec la TVA, dans la déclaration que ton cabinet dépose : tu verses le montant. L\'état CNSS du trimestre se prépare ici, et c\'est toi qui le déposes.' : 'Les montants, la déclaration du mois et l\'état CNSS du trimestre se préparent ici. Tu les déposes sur les sites officiels et tu marques chaque dépôt :'} SkanFact ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`
         : `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('comptable', 18)}<span class="txt"><b>Tes déclarations de paie sont faites par ton cabinet</b><span>Ici, tu vois ce que tu dois verser et quand ; le cabinet les dépose. SkanFact ne dépose rien et ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`}
         ${verses}
         <section class="pa-carte" id="dm-panneau"><div class="pa-carte-t"><b>La déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[dmMois - 1])}, sa part paie ${info('soc.mensuelle')}</b><span class="mu">${dmRepli ? `${h(MONTHS_LONG[dmChoisi - 1])} n'a pas encore de bulletin : voici celle à faire maintenant · ` : ''}${dm.salaries ? `ce que ${dm.salaries > 1 ? `les ${dm.salaries} bulletins y ajoutent` : 'le bulletin y ajoute'} · ` : ''}taux et barème des réglages de ta paie</span>
@@ -5120,6 +5148,7 @@
               <td class="r"><strong>${C.money(an.heldTotal, cur)}</strong></td><td></td></tr>
           </tbody></table></div>
           ${an.heldMissing ? `<p class="small warn-text mt">${pl(an.heldMissing, 'attestation')} de retenue ${an.heldMissing > 1 ? 'ne sont pas encore remises' : "n'est pas encore remise"} à tes fournisseurs. Sans elles, ils ne peuvent pas déduire ce que tu leur as retenu.</p>` : ''}`
+            : achatsCaches() ? '<p class="small warn-text" id="an-achats-caches">Ton rôle ne montre pas les achats : les retenues opérées sur les fournisseurs ne sont pas dans cet état. Ne le dépose pas tel quel ; qui voit les achats l\'a en entier.</p>'
             : '<p class="small muted">Aucune retenue à la source opérée sur un fournisseur cette année.</p>'}
           ${enCoursAnnee && !filed('employeur-' + y) ? `<p class="small muted mt" id="an-en-cours">${h(enCoursAnnee)}</p>` : ''}
           <div class="inline mt">

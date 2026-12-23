@@ -740,7 +740,7 @@
   // d'être bâclé, et c'est le premier contact d'un comptable avec SkanFact.
   // Le pluriel regarde la valeur absolue (10.12.0, jumeau de l'app entreprise : « −3 jour »).
   // (COLLAB-24) Un nombre non entier s'écrit à la française (« 3,5 articles ») : `${n}` écrivait « 3.5 ».
-  const pl = (n, un, plur) => `${Number.isInteger(n) && Math.abs(n) < 1000 ? n : Number(n).toLocaleString('fr-FR')} ${Math.abs(n) > 1 ? (plur || un + 's') : un}`;
+  const pl = (n, un, plur) => `${Number.isInteger(n) && Math.abs(n) < 1000 ? n : Number(n).toLocaleString('fr-FR')} ${Math.abs(n) > 1 ? (plur || (/[sxz]$/.test(un) ? un : un + 's')) : un}`;
   // Les douze mois, dans l'ordre du calendrier. Ils servent à dessiner l'année ENTIÈRE sur la fiche
   // d'un client : n'afficher que les mois attendus laissait croire que l'application en avait perdu.
   // Les codes de journal proposés. Ce réglage vaut pour TOUS les dossiers, donc la liste est celle
@@ -5695,7 +5695,7 @@
   function fenLireCl(d, x, apres) {
     const qui = prenomCl(d.contact) || 'Le client';
     modal(`<div class="tb-rel-t"><span class="cd-ic cl-ia-fond">${CL_IC.ia}</span><span><h2 id="lu-t">Lire ${esc(nomFichierCl(x))} avec l'IA</h2><small>${esc(d.name)} · le fournisseur, le numéro, la date et les montants</small></span><button type="button" class="tb-mc-x" data-close aria-label="Fermer">${CL_IC.croix}</button></div>
-      <ul class="cl-dep-l"><li>${CL_IC.ok}<span><b>Ce qui part :</b> le fichier, rien d'autre, chez l'IA de Claude (Anthropic), <b>hors de Tunisie</b>. Ni le nom ${esc(deFr(d.name))}, ni celui du cabinet.</span></li>
+      <ul class="cl-dep-l"><li>${CL_IC.ok}<span><b>Ce qui part :</b> le fichier, avec tout ce qui y est écrit (souvent le nom et le matricule ${esc(deFr(d.name))}), chez l'IA de Claude (Anthropic), <b>hors de Tunisie</b>. Rien d'autre : ni ses livres, ni ses autres pièces, ni le nom du cabinet.</span></li>
         <li>${CL_IC.ok}<span><b>Ce qui revient :</b> le fournisseur, le numéro, la date, la nature de la pièce (et la facture qu'un avoir corrige), le hors taxes, la TVA de chaque taux, la FODEC, le timbre, le total, et ce que la lecture n'a pas su lire ou recalculer, gardés pour le cabinet. Rien ne se saisit sans toi : tu vérifies sur la pièce.</span></li>
         ${/* (1.390.385, N18) Un dossier tenu n'a ni compte ni réglages : personne n'y a « laissé la lecture ouverte ». L'accord
               de ce client n'est connu que du cabinet (À VÉRIFIER avec un juriste : INPDP, lettre de mission). */''}<li>${CL_IC.ok}<span id="lu-accord">${d.manual ? 'Ce client n\'est pas sur SkanFact : c\'est ton cabinet qui décide d\'envoyer cette pièce, et qui recueille son accord (la lettre de mission, par exemple ; À VÉRIFIER).'

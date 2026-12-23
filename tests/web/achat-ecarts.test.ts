@@ -160,7 +160,7 @@ describe('les écarts de la maquette de l\'achat, à la souris', () => {
     expect(net(await p.locator('#ac-band-justif').innerText())).not.toContain('Hatem');
     libere();
     await expect.poll(async () => net(await p.locator('#ac-band-justif').innerText().catch(() => '')), { timeout: 20_000 })
-      .toBe(`Aucun justificatif : ni la charge ni la TVA ne sont récupérables sans lui Hatem, de ton cabinet, te l'a demandé le ${jm(auj)} dans votre fil. Joins la photo, le PDF ou le fichier El Fatoora de la pièce : il se range ici, et ton cabinet le verra. Joindre la pièce`);
+      .toBe(`Aucun justificatif : en cas de contrôle, ni la charge ni la TVA ne tiennent sans lui Hatem, de ton cabinet, te l'a demandé le ${jm(auj)} dans votre fil. Joins la photo, le PDF ou le fichier El Fatoora de la pièce : il se range ici, et ton cabinet le verra. Joindre la pièce`);
     await p.unroute(lente);
     await p.screenshot({ path: path.join(PHOTOS, 'achat-ecarts-2-demande-du-cabinet.png') });
 
