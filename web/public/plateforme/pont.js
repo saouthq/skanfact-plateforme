@@ -1998,9 +1998,7 @@
     const a = document.createElement('a');
     a.href = adresse;
     a.download = /** @type {any} */ (window).SkanCompta.nomDeFichier(lu.nom);
-    document.body.append(a);
-    a.click();
-    a.remove();
+    document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(adresse), 60_000);
     return a.download;
   }
