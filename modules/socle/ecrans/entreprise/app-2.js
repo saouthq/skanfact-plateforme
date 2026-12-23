@@ -2046,6 +2046,10 @@
       const y = Number(s.year);
       const t = C.assetTotals(data, y);
       const hors = C.immosHorsTableau(data, y);
+      // (1.390.390) L'année en cours, le résultat ne compte la dotation que jusqu'à aujourd'hui (1.390.388) : la phrase le dit, avec
+      // le montant. « Déjà comptée » sous 1 046,111 DT, quand le résultat n'en retirait que 19,444, était faux.
+      const jour = C.today(), compteeAuResultat = jour >= `${y}-12-31` ? 'elle est déjà comptée dans le résultat simplifié et dans le seuil de rentabilité'
+        : `le résultat simplifié et le seuil de rentabilité en comptent la part courue jusqu'à aujourd'hui (${C.money(jour < `${y}-01-01` ? 0 : C.depreciationFor(data, { from: `${y}-01-01`, to: jour }), cur)}), et l'année entière une fois l'exercice terminé`;
       // 10.12.0 — une entreprise sans AUCUN bien voyait quatre cartes à « 0,000 DT », un export sur
       // rien et une phrase sans bouton (7.0.0 : une liste vide dit à quoi elle sert et donne le geste
       // qui la remplit — ni filtres ni chiffres au-dessus du vide). Si des lignes d'achat attendent
@@ -2091,7 +2095,7 @@
               <td class="r"><strong>${C.money(t.nbv, cur)}</strong></td></tr>
           </tbody></table></div>${pagerBar(paginate(t.rows, pgI.t).pg, { noun: 'bien' })}
           ${t.rows.some(r => r.out) ? `<p class="small muted mt">${t.rows.filter(r => r.out).length > 1 ? 'Les biens sortis' : 'Le bien sorti'} en ${s.year} ${t.rows.filter(r => r.out).length > 1 ? 'comptent' : 'compte'} dans la dotation de l'année, jusqu'au jour de la sortie ; au 31/12, ${t.rows.filter(r => r.out).length > 1 ? 'ils ne sont' : 'il n\'est'} plus à l'actif : ${t.rows.filter(r => r.out).length > 1 ? 'ni leur valeur ni leur cumul n\'entrent' : 'ni sa valeur ni son cumul n\'entrent'} dans le total.</p>` : ''}
-          <p class="small muted mt">Amortissement linéaire, au prorata du nombre de jours d'utilisation la première année (base 360). La dotation de l'exercice est une <b>charge</b> : elle est déjà comptée dans le résultat simplifié et dans le seuil de rentabilité. <em>À VÉRIFIER avec ton comptable : les durées retenues et la règle de prorata.</em></p>`
+          <p class="small muted mt">Amortissement linéaire, au prorata du nombre de jours d'utilisation la première année (base 360). La dotation de l'exercice est une <b>charge</b> : ${compteeAuResultat}. <em>À VÉRIFIER avec ton comptable : les durées retenues et la règle de prorata.</em></p>`
             : '<div class="empty">Aucune immobilisation pour cet exercice. Un bien qui reste dans l\'entreprise — ordinateur, véhicule, mobilier — se saisit ici, ou se crée depuis l\'onglet « À immobiliser » à partir d\'une ligne d\'achat.</div>'}
         </div>`;
       $$('#im-body tr[data-aid]').forEach(tr => tr.onclick = () => navigate('#/immo/' + tr.dataset.aid));
@@ -4569,7 +4573,8 @@
       // (1.388.60, issue 23, CHIFFRE-5) Le reste dû est le net ; le 411 porte aussi la retenue que les clients garderont.
       // (1.390.388) Et il se diminue de ce qu'on leur doit : la phrase se recompte avec la balance (C.compteClients).
       const c411 = C.compteClients(data, company());
-      const dit411 = Math.abs(c411.ecart) < 0.0005 ? '' : ` · pour ces pièces, le compte 411 porte ${C.money(Math.abs(c411.ecart), cur)} de ${c411.ecart > 0 ? 'plus' : 'moins'} : ${[
+      // Un millime de conversion seul (une facture en euros payée en partie) n'est ni une retenue ni un dû : rien ne se dit.
+      const dit411 = Math.abs(c411.ecart) < 0.0005 || !(c411.retenue > 0.0005 || c411.enLeurFaveur > 0.0005) ? '' : ` · pour ces pièces, le compte 411 porte ${C.money(Math.abs(c411.ecart), cur)} de ${c411.ecart > 0 ? 'plus' : 'moins'} : ${[
         c411.retenue > 0.0005 ? `${c411.enLeurFaveur > 0.0005 ? `${C.money(c411.retenue, cur)} de` : 'la'} retenue que tes clients garderont en payant` : '',
         c411.enLeurFaveur > 0.0005 ? `${c411.retenue > 0.0005 ? `moins ${C.money(c411.enLeurFaveur, cur)}` : 'ce qui est'} en leur faveur (trop-perçus, avoirs)` : ''].filter(Boolean).join(', ')}`;
       // Les attestations à recevoir : ce que les clients ont DÉJÀ retenu en payant (10.14.0), en

@@ -232,5 +232,19 @@ describe('les factures périodiques émises seules', () => {
     expect(apres).toEqual({ p1: { ...avant.p1, revision: (avant.p1?.revision ?? 0) + 1, taux: '1' }, p2: avant.p2 });
     await admin.query(migration);
     expect(await lire()).toEqual(apres);
+    // (1.390.390) Une règle à 2 % posée après coup, à une date d'avant la facture : la 0288 relisait la règle du jour. La 0290
+    // rend le taux que l'émission a scellé, une seule fois, et ne touche pas la pièce sans FODEC.
+    await admin.query(`update socle.regle_entreprise set fin = '2026-09-30' where entreprise = $1 and code = 'fodec.taux'`, [ent]);
+    await admin.query(`insert into socle.regle_entreprise (entreprise, code, valeur, debut, motif, cree_par) values ($1, 'fodec.taux', '20000', '2026-10-01', 'Taux posé après coup', $2)`, [ent, proprio]);
+    await admin.query(`update socle.dossier_v10 set contenu = contenu - 'fodecRate' where entreprise = $1 and cle = 'contrat-p1-2026-10-05'`, [ent]);
+    await admin.query(migration);
+    expect((await lire()).p1?.taux).toBe('2');
+    const realigner = fs.readFileSync(path.join(import.meta.dirname, '../../base/migrations/0290_fodec_taux_scelle.sql'), 'utf8');
+    const faux = await lire();
+    await admin.query(realigner);
+    const justes = await lire();
+    expect(justes).toEqual({ p1: { ...faux.p1, revision: (faux.p1?.revision ?? 0) + 1, taux: '1' }, p2: faux.p2 });
+    await admin.query(realigner);
+    expect(await lire()).toEqual(justes);
   });
 });

@@ -1989,14 +1989,20 @@
       $$('.sugg-it', pop).forEach(d => d.onmousedown = e => { e.preventDefault(); pick(shown[Number(d.dataset.i)]); });
       const add = $('.sugg-add', pop);
       if (add) add.onmousedown = e => { e.preventDefault(); close(); o.onCreate(query); };
+      const mo = input.closest('.modal');
       if (pop.hidden) {
         if (closeOverlay) closeOverlay();
         // (1.390.388, Y11) Dans une fenêtre, la même règle que la liste déroulante : mesurée avant d'ouvrir ; elle déborde d'une
         // fenêtre basse, et dans une fenêtre qui défile elle s'amène à l'œil (son pied la couvrait).
-        const mo = input.closest('.modal');
         if (mo) mo.classList.toggle('defile', mo.scrollHeight > mo.clientHeight + 1);
         pop.hidden = false; closeOverlay = close;
-        if (mo && mo.classList.contains('defile')) pop.scrollIntoView({ block: 'nearest' });
+      }
+      // Une longue liste sortait par le bas de l'écran : faute de place dessous, elle s'ouvre au-dessus de sa case.
+      if (mo) {
+        host.classList.remove('sugg-haut');
+        const r = input.getBoundingClientRect();
+        host.classList.toggle('sugg-haut', pop.getBoundingClientRect().bottom > window.innerHeight - 8 && r.top - pop.offsetHeight > 8);
+        if (mo.classList.contains('defile')) pop.scrollIntoView({ block: 'nearest' });
       }
     });
     const pick = c => { if (!c) return; close(); o.onPick(c); };
@@ -4540,8 +4546,9 @@
     const dettes = dette.pieces;
     const doisTout = dette.total, doisRetard = dette.late;
     // (1.388.60, issue 23, CHIFFRE-5) Ce que tu garderas en retenue à la source en payant : la dette est le net, le compte
-    // 401 de tes écritures porte le brut. La carte le dit, comme la fiche du fournisseur.
-    const rsAGarderTout = C.round3((data.purchases || []).reduce((t, p) => t + C.toBase(p, C.retenueAOperer(p, company(), data) || 0, company()), 0));
+    // 401 de tes écritures porte le brut. La carte le dit, comme la fiche du fournisseur. (1.390.390) `retenueAOperer` rend déjà
+    // des dinars : reconvertie, la retenue de 10,00 EUR à 3,400 s'annonçait 115,600 au lieu de 34,000.
+    const rsAGarderTout = C.round3((data.purchases || []).reduce((t, p) => t + (C.retenueAOperer(p, company(), data) || 0), 0));
     const moisAvant = C.addMonths(C.today(), -1, 1).slice(0, 7);
     const ofAvant = issued.filter(d => d.date && d.date.startsWith(moisAvant));
     const nomMois = m => LF_MOIS[Number(m.slice(5, 7)) - 1];
@@ -7903,6 +7910,9 @@
     let catCombo = null;
     const poserArticle = (i, it) => {
       const l = doc.lines[i]; if (!l) return;
+      // (1.390.390) Le coût en dinars de l'article d'avant s'en va avec lui : la pièce revenue au dinar, `depuisCatalogue` n'en
+      // rend pas, et un article à 200,000 DT de coût gardait les 1 900,000 du précédent (« tu vends à perte »).
+      delete l.coutBase;
       Object.assign(l, depuisCatalogue(it));
       // Le prix par quantité (brique 92) et la liste de prix du client (brique 93) : la quantité déjà saisie
       // choisit le palier ; le prix n'est plus « tapé ».
@@ -7916,10 +7926,11 @@
     // Le taux vient d'être donné : la bulle « Devise » refermée, ou la case du taux quittée.
     function servirPrixDuTaux() {
       if (figee) return;
-      const servies = prixApresTaux(doc.lines, (it, l) => C.prixDuCatalogue(C.prixArticlePour(data, it, doc.clientId, doc.date, l.qty).prix, doc, company()));
+      const servies = prixApresTaux(doc.lines, (it, l) => prixCatalogue(it, l.qty).pu);
       if (!servies.length) return;
       servies.forEach(i => {
-        const l = doc.lines[i], cu = C.prixDuCatalogue((data.catalog.find(c => c.id === l.itemId) || {}).unitCost || '', doc, company());
+        const l = doc.lines[i], it = data.catalog.find(c => c.id === l.itemId), cu = C.prixDuCatalogue(it.unitCost || '', doc, company());
+        poserPrix(l, prixCatalogue(it, l.qty));
         if (cu !== null) l.unitCost = cu;
         const champ = $(`tr[data-i="${i}"] :is(input[data-k=unitPrice], input[data-k=puTtc])`, linesBody);
         if (champ) { champ.value = puAffiche(l); vueNum(champ); }
@@ -17451,7 +17462,7 @@
     const urgent = [...ret, ...semaine];
     const jours = ret.length ? C.daysBetween(ret[0].dueDate, auj) : 0;
     const exo = C.exonerationRS(s, auj), attSup = C.derniereAttestationRS(s);
-    const rsAGarder = C.round3(ret.reduce((t, p) => t + C.toBase(p, C.retenueAOperer(p, co, data), co), 0));
+    const rsAGarder = C.round3(ret.reduce((t, p) => t + C.retenueAOperer(p, co, data), 0));   // déjà en dinars
     const aRemettre = C.withholdingsToIssue(data, co).filter(x => { const p = purchaseById(x.id); return p && p.supplierId === s.id; });
     const commandes = commandesF().filter(o => o.supplierId === s.id).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const reglements = mine.flatMap(p => (p.payments || []).map(r => ({ r, p }))).sort((a, b) => String(b.r.date || '').localeCompare(String(a.r.date || '')));
@@ -18667,7 +18678,7 @@
     p.withholdingRate = sup ? C.tauxRetenueFournisseur(sup, p.date) : 0;
     if (p.kind === 'avoir' && prep.head.refFacture) {
       const f = (data.purchases || []).find(x => !C.PURCHASE_LIES.includes(x.kind) && x.number === prep.head.refFacture && (!supplierId || x.supplierId === supplierId));
-      if (f) Object.assign(p, { achatLie: f.id, tvaRecuperable: C.tvaRecuperable(f, company()) });
+      if (f) poserSeuilAchat(Object.assign(p, { achatLie: f.id, tvaRecuperable: C.tvaRecuperable(f, company()) }));
     }
     p.lines.forEach(l => {
       if (l.itemId || l.destination === 'stock') return;
@@ -19731,20 +19742,27 @@
     });
   }
 
-  const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr > 0 ? { seuilRetenue: sr } : {}; };
+  // (1.390.390) Une seule règle, partout où un achat naît : un avoir rattaché à une facture qui porte une retenue la suit, quel que
+  // soit son montant (comme une vente, 1.356.6) ; sinon le seuil du jour. L'avoir de 595,000 TTC sur une facture de
+  // 5 950,000 ne reprenait pas ses 5,950 de retenue : elle restait à verser en trop.
+  function poserSeuilAchat(p) {
+    const vise = p.kind === 'avoir' && p.achatLie ? purchaseById(p.achatLie) : null, sr = Number(bridge.seuilRetenue()) || 0;
+    if (vise && C.purchaseTotals(vise, company()).withholding > 0) delete p.seuilRetenue;
+    else if (sr > 0) p.seuilRetenue = sr;
+    return p;
+  }
   function newPurchase(kind, supplierId) {
     const date = C.today();
     const sup = supplierId ? supplierById(supplierId) : null;
     const days = delaiAchat(supplierId);
-    return {
+    // (1.390.388) Le seuil du jour, dès la naissance : la facture rangée depuis la pile de l'IA ou depuis des réceptions, sans
+    // passer par l'éditeur, retenait 1 % sous le seuil (l'éditeur le pose encore quand la règle arrive après lui).
+    return poserSeuilAchat({
       id: C.uid(), kind: C.PURCHASE_KINDS.some(k => k[0] === kind) ? kind : 'facture', supplierId: supplierId || '', number: '',
       date, dueDate: kind === 'depense' || C.PURCHASE_LIES.includes(kind) ? '' : C.addDays(date, days),
       subject: '', category: '', notes: '', fees: 0, achatLie: '',
       // Un fournisseur couvert par une attestation d'exonération ce jour-là se voit proposer 0 % (H7).
       withholdingRate: sup ? C.tauxRetenueFournisseur(sup, date) : 0,
-      // (1.390.388) Le seuil du jour, dès la naissance : la facture rangée depuis la pile de l'IA ou depuis des réceptions, sans
-      // passer par l'éditeur, retenait 1 % sous le seuil (l'éditeur le pose encore quand la règle arrive après lui).
-      ...seuilDuJourAchat(),
       // Côté ACHAT, le taux est celui du FOURNISSEUR, pas le nôtre : une entreprise exonérée paie
       // quand même la TVA de ses fournisseurs. Le réglage `defaultVatRate` ne s'applique donc pas ici.
       lines: [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, sup), destination: 'charge', deductible: true }],
@@ -19757,14 +19775,14 @@
       ...(sup && sup.currency && C.normCurrency(sup.currency) !== C.normCurrency(company().currency || 'TND')
         ? { currency: sup.currency, exchangeRate: '' } : { currency: company().currency || 'TND', exchangeRate: 1 }),
       payments: [], attachments: [], createdAt: Date.now()
-    };
+    });
   }
 
   function duplicatePurchase(p) {
     if (!p) return;
     // Une copie est une CRÉATION : elle échappait au garde-fou de la licence depuis la 6.4.0.
     if (licenceBlock('Créer une copie de cet achat', 'achats')) return;
-    const copy = { ...deepCopy(p), id: C.uid(), number: '', date: C.today(), createdAt: Date.now(), payments: [], attachments: [], withholdingCertificate: false, tvaRecuperable: C.assujettiTVA(company()), ...seuilDuJourAchat() };
+    const copy = poserSeuilAchat({ ...deepCopy(p), id: C.uid(), number: '', date: C.today(), createdAt: Date.now(), payments: [], attachments: [], withholdingCertificate: false, tvaRecuperable: C.assujettiTVA(company()) });
     // Les réceptions qu'un achat couvre sont les siennes (brique 87) : sa copie n'en couvre aucune, et ses
     // lignes font entrer leur marchandise en stock comme n'importe quel achat.
     delete copy.receptions;
@@ -20334,11 +20352,11 @@
     // (1.390.336, essai comptable T17 ; À VÉRIFIER) Une pièce NEUVE garde le seuil de retenue du jour, comme une vente
     // (`bridge.seuilRetenue`, la règle du serveur) : sous lui, pas de retenue. Une pièce d'avant n'en reçoit pas. Les règles
     // du jour arrivent parfois après l'ouverture (1.357.0, 1.390.338) : la pièce le reprend dès qu'elles sont lues, si c'est
-    // encore elle qui est à l'écran.
-    if (isNew && !(Number(p.seuilRetenue) > 0) && bridge.reglesLues) bridge.reglesLues().then(() => {
-      const sr = Number(bridge.seuilRetenue()) || 0;
-      if (!(sr > 0) || Number(p.seuilRetenue) > 0 || !$('#b-head')) return;
-      p.seuilRetenue = sr; refresh();
+    // encore elle qui est à l'écran. (1.390.390) Un avoir suit sa facture : `poserSeuilAchat`.
+    if (isNew) poserSeuilAchat(p);
+    if (isNew && bridge.reglesLues) bridge.reglesLues().then(() => {
+      const avant = p.seuilRetenue;
+      if ($('#b-head') && poserSeuilAchat(p).seuilRetenue !== avant) refresh();
     }, () => {});
     const stored = isNew ? null : purchaseById(p.id);
     // La facture de la pile que cette page a ouverte : un brouillon repris la retrouve, et l'enregistrer la retire de la pile.
@@ -20560,7 +20578,9 @@
       if (isNew) return `<div class="panel ed-geste" id="ed-geste">${net}${sauver}<p class="ed-phrase" id="ac-phrase">${phraseNeuve()}</p>${avertValide}</div>`;
       // (1.310.0) La retenue qui RESTE à garder : un premier règlement en a déjà gardé sa part (45,685 DT sur 116,650 DT),
       // la phrase disait la retenue entière ; la fenêtre du règlement, elle, comptait juste (`C.retenueAOperer`).
-      const aRetenir = solde && solde.remaining > 0.0005 && !isNew ? C.retenueAOperer(p, company(), data) : 0;
+      // (1.390.390) Dans la devise de la pièce, comme ce qu'on paie : `C.retenueAOperer` rend des dinars (« tu retiens 34,00 EUR »).
+      const rsP = solde && solde.remaining > 0.0005 && !isNew ? C.retenueDesReglements(p, company(), data) : null;
+      const aRetenir = rsP ? C.round3(rsP.due - rsP.operee) : 0;
       if (solde && solde.remaining > 0.0005) return `<div class="panel ed-geste" id="ed-geste">${net}<button class="btn btn-primary btn-grand" id="pay">${lfIc('carte', 17)}Enregistrer un règlement</button>
         <p class="ed-phrase" id="ac-phrase-regler">Tu paies ${C.money(solde.remaining, cur)}${aRetenir > 0.0005 ? ` et tu retiens ${C.money(aRetenir, cur)}` : ''}${p.dueDate ? ` · échéance le ${lfJm(p.dueDate)}` : ''}. Un règlement partiel se note aussi.</p>${sauver}${avertValide}</div>`;
       // (1.356.8) Sur une FACTURE payée en trop, « le remboursement solde l'avoir » parlait d'une autre pièce : la phrase dit d'où vient
@@ -21592,6 +21612,9 @@
           if (vides) drawLines();
         }
       }
+      // (1.390.390) La nature ou la facture visée a changé : un avoir libre se rattache après coup, et suit alors sa facture. Une
+      // pièce déjà enregistrée n'y repasse que si on la rattache autrement (une pièce d'avant, sans seuil, n'en reçoit pas).
+      if (isNew || (Number(p.seuilRetenue) > 0 && e && e.target && e.target.name === 'achatLie')) poserSeuilAchat(p);
       refresh();
     };
     const lieCombo = bindCombo($('[data-combo=achatLie]', head), { items: lieItems(p.supplierId), placeholder: phLie });
@@ -23460,9 +23483,12 @@
       const b = C.breakEven(data, company(), period());
       const cats = C.expenseCategories(data);
       const pctOf = v => b.breakEven ? Math.min(100, Math.round(v / Math.max(b.breakEven, b.revenue) * 100)) : 0;
-      // (1.390.388) Une année en cours se lit à ce jour : le résultat, l'amortissement, le seuil, et le seuil par mois (rapporté
-      // aux mois commencés ; divisé par douze, trois mois de salaires donnaient le quart de ce qu'il faut vendre).
-      const enCours = String(s.year) === C.today().slice(0, 4), moisComptes = enCours ? Number(C.today().slice(5, 7)) : 12;
+      // (1.390.388) Une année en cours se lit à ce jour : le résultat, l'amortissement, le seuil.
+      // (1.390.390) Le seuil PAR MOIS, lui, se compte sur les mois TERMINÉS et leurs charges : le mois en cours n'a pas encore les
+      // siennes (au 1er février, un salaire de 3 433,395 s'annonçait 1 716,698 par mois). En janvier, il ne se dit pas.
+      const enCours = String(s.year) === C.today().slice(0, 4), moisFinis = enCours ? Number(C.today().slice(5, 7)) - 1 : 12;
+      const finis = !enCours ? b : moisFinis ? C.breakEven(data, company(), { from: `${s.year}-01-01`, to: C.addDays(`${C.today().slice(0, 7)}-01`, -1) }) : null;
+      const parMois = finis && finis.breakEven != null && finis.fixed > 0.0005 ? finis.breakEven / moisFinis : null;
       // (1.262.0) La cascade se lit de haut en bas, un signe par ligne ; le point mort à côté, avec sa jauge ; « fixe ou
       // variable » en boutons segmentés, une charge par ligne (règle H-E1 : rien ne bouge sous le curseur).
       const ligne = (signe, txt, v, cls, bulle) => `<div class="mg-c ${cls || ''}"><span><i>${signe}</i>${txt}${bulle ? ' ' + info(bulle) : ''}</span><b>${C.money(v, cur)}</b></div>`;
@@ -23498,7 +23524,8 @@
             <p>pour couvrir tes charges fixes ${enCours ? 'notées à ce jour' : 'sur l\'année'}. ${b.reached ? `<span class="vert">Tu l'as dépassé de ${C.money(b.gap, cur)}.</span>` : `<span class="rouge">Il t'en manque ${C.money(-b.gap, cur)}.</span>`}</p>
             <div class="gauge"><div class="g-bar"><i style="width:${pctOf(b.revenue)}%"></i><span class="g-mark" style="inset-inline-start:${pctOf(b.breakEven)}%" title="Seuil de rentabilité"></span></div>
               <div class="g-legend"><span><strong>${C.money(b.revenue, cur)}</strong> réalisés</span><span class="mu">seuil ${C.money(b.breakEven, cur)}</span></div></div>
-            <div class="mg-par"><span><b>${C.money(C.round3(b.breakEven / moisComptes), cur)}</b><small>par mois${enCours && moisComptes > 1 && moisComptes < 12 ? `, sur ${moisComptes} mois` : ''}</small></span><span><b>${C.money(C.round3(b.breakEven / (220 * moisComptes / 12)), cur)}</b><small>par jour ouvré</small></span></div>
+            ${parMois == null ? (enCours && !moisFinis ? '<p class="small mu" id="mg-par-attend">Le seuil par mois se lira dès février, sur les mois terminés.</p>' : '')
+              : `<div class="mg-par"><span><b>${C.money(C.round3(parMois), cur)}</b><small>par mois${enCours ? `, sur ${moisFinis > 1 ? `${moisFinis} mois terminés` : 'le mois terminé'}` : ''}</small></span><span><b>${C.money(C.round3(parMois * 12 / 220), cur)}</b><small>par jour ouvré</small></span></div>`}
           </div>`}</div>`;
       // (1.263.0, revue métier du 03/11) L'année MOIS PAR MOIS : quand l'entreprise devient-elle rentable ? Chaque mois par
       // la même fonction que l'année ; le cumul dit le mois où l'on repasse au-dessus de zéro pour de bon.

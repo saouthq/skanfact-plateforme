@@ -1895,7 +1895,7 @@
       mots: ['immobilisation', 'amortissement', 'bien', 'materiel', 'vehicule'],
       mesure: () => nb('assets'), but: n0 => nb('assets') > n0 && aucuneFenetre(),
       bravo: 'Le bien est enregistré',
-      conclusion: 'Son amortissement de l\'année entre tout seul dans ton résultat.',
+      conclusion: 'Son amortissement entre tout seul dans ton résultat, jour après jour.',
       etapes: [
         { page: '#/immos', cible: '#new-imm', cote: 'dessous', faire: 'clic', titre: 'Nouveau bien', texte: 'Un bien, c\'est ce que tu gardes plusieurs années : un ordinateur, un véhicule, une machine. Il ne passe pas en charge d\'un coup : il s\'amortit, année après année.',
           action: 'Clique sur <b>« + Nouveau bien »</b>.', fait: () => !!$('#modal-root .modal'), essai: { clic: true } },

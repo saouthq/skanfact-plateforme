@@ -28,6 +28,21 @@ describe('(1.390.388, Y19) le compte 411 et le reste à encaisser', () => {
     expect(c).toEqual({ ouvert: 2309.6, retenue: 71.4, enLeurFaveur: 14.894, ecart: 56.506, solde: 2366.106 });
     expect(solde411(d, co, 2029)).toBe(c.solde);
   });
+  // (1.390.390) Les écritures convertissent la facture et chaque règlement à part : le reste converti d'un coup tombait à côté.
+  const enEuros = (plus: Obj) => ({ company: co, clients: [{ id: 'c1', name: 'Maison Olivier' }], purchases: [], catalog: [], movements: [], accounts: [], employees: [], payslips: [],
+    documents: [{ id: 'f1', type: 'facture', number: 'FAC-2029-001', status: 'partielle', date: '2029-03-05', dueDate: '2029-04-04', clientId: 'c1', currency: 'EUR', exchangeRate: 3.385, stampFee: 1,
+      lines: [{ label: 'Site', qty: 1, unitPrice: 1000, vatRate: 19 }], ...plus }] });
+  it('en euros, le trop-perçu et la retenue à venir tombent sur la balance, au millime', () => {
+    const regle = (amount: number) => [{ id: 'p', date: '2029-03-20', amount, method: 'virement' }];
+    // 1 190,30 € × 3,385 = 4 029,166 ; 1 200,00 € = 4 062,000 : 32,834 de trop (9,70 € × 3,385 = 32,835).
+    const trop = enEuros({ status: 'payée', payments: regle(1200) });
+    expect(C.compteClients(trop, co)).toEqual({ ouvert: 0, retenue: 0, enLeurFaveur: 32.834, ecart: -32.834, solde: -32.834 });
+    expect(solde411(trop, co, 2029)).toBe(-32.834);
+    // 1 190,00 € à 3 % de retenue, 500 € reçus : 4 028,150 − 1 692,500 − 52,346 = 2 283,304 ; il reste 654,30 €, soit 2 214,806.
+    const retenue = enEuros({ applyStamp: false, withholdingRate: 3, payments: regle(500) });
+    expect(C.compteClients(retenue, co)).toEqual({ ouvert: 2214.806, retenue: 68.498, enLeurFaveur: 0, ecart: 68.498, solde: 2283.304 });
+    expect(solde411(retenue, co, 2029)).toBe(2283.304);
+  });
   it('sur l\'exemple de cinq ans, la somme des pièces est le solde des écritures', () => {
     const d = demo.buildDemoData({ ...C.DEFAULT_COMPANY }, '2026-09-28');
     const c = C.compteClients(d, d.company);

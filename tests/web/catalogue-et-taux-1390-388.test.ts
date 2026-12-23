@@ -104,6 +104,7 @@ describe('1.390.388 : le catalogue et le taux de change', () => {
   it('(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas', async () => {
     const { jeton } = await a.personne('youssef');
     const { ent, lire } = await a.entreprise(jeton, { objets: [['clients', olive], ['clients', lyon], ['catalog', site], ['catalog', serenite], ['catalog', onduleur],
+      ...['Serveur', 'Poste'].flatMap((mot, k) => Array.from({ length: k ? 8 : 4 }, (_, i): [string, Obj] => ['catalog', { id: `a-${mot}-${i}`, label: `${mot} n° ${i + 1}`, description: 'Location au mois', unit: 'mois', unitPrice: 50, vatRate: 19 }])),
       ['priceLists', { id: 'lp1', nom: 'Olive 2026', categorie: '', clientIds: ['c-olive'], depuis: '', jusquau: '', lignes: [{ itemId: 'a-ser', prix: 380 }] }]] });
     const { p, erreurs, photo, toast, aller } = await a.ouvrir(jeton, ent, '#/contrats');
     const nouveau = async (client: string) => {
@@ -122,8 +123,19 @@ describe('1.390.388 : le catalogue et le taux de change', () => {
     const pop = p.locator('.sugg-pop:not([hidden])');
     expect(net(await pop.innerText())).toBe('Maintenance Sérénité Mises à jour et sauvegardes 380,000 DT HT');
     // La liste se voit en entier : ni la fenêtre ni son pied ne la coupent.
-    expect(await pop.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top + 6, r.bottom - 6].every((y) => e.contains(document.elementFromPoint(r.left + 30, y))); })).toBe(true);
+    const entiere = () => pop.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top + 6, r.bottom - 6].every((y) => e.contains(document.elementFromPoint(r.left + 30, y))); });
+    expect(await entiere()).toBe(true);
     await photo('contrat-liste');
+    // Quatre articles : la liste dépasse le bas de la fenêtre. Huit : elle passerait sous l'écran, elle s'ouvre au-dessus.
+    for (const [mot, combien, dessus] of [['serveur', 4, false], ['poste', 8, true]] as const) {
+      await l1.locator('input[data-k=label]').fill(mot);
+      expect(await pop.locator('.sugg-it').count()).toBe(combien);
+      expect(await entiere(), mot).toBe(true);
+      const [liste, saisie] = await Promise.all([pop.boundingBox(), l1.locator('input[data-k=label]').boundingBox()]);
+      expect((liste?.y ?? 0) < (saisie?.y ?? 0), mot).toBe(dessus);
+      await photo(`contrat-liste-${mot}`);
+    }
+    await l1.locator('input[data-k=label]').fill('seren');
     await p.keyboard.press('Enter');
     await expect.poll(prixDes(p, '#rl')).toEqual(['380']);
     expect([await l1.locator('select[data-k=unit]').inputValue(), await l1.locator('select[data-k=vatRate]').inputValue(), await l1.locator('textarea[data-k=description]').inputValue()]).toEqual(['mois', '7', 'Mises à jour et sauvegardes']);
