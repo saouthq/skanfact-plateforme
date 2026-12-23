@@ -699,7 +699,7 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   const dit = (m: string) => `${m.replace('.', ',')} ${r.devise.code === 'TND' ? 'DT' : r.devise.code}`;
   // (1.390.397) Au comptoir, l'écart n'est que celui du timbre : la page ne connaît pas encore son tarif (ouverte avant une mise à jour, ou
   // avant qu'il change). Chaque vente était refusée sans dire quoi faire.
-  if (ticket && demande.netAPayer !== null && serveur !== demande.netAPayer && r.devise.code === 'TND' && surLePapier !== r.totaux.timbre
+  if (ticket && !options.horsLigne && demande.netAPayer !== null && serveur !== demande.netAPayer && r.devise.code === 'TND' && surLePapier !== r.totaux.timbre
     && demande.netAPayer === versTexte(r.totaux.netAPayer - r.totaux.timbre + surLePapier, 3)) throw new Refus('caisse.timbre_a_relire', { valeurs: { ecran: dit(demande.netAPayer), serveur: dit(serveur) } });
   if (demande.netAPayer !== null && serveur !== demande.netAPayer) throw new Refus('v10.ecart_montant', { valeurs: { ecran: dit(demande.netAPayer), serveur: dit(serveur) } });
   // (1.379.6, issue 15 V-1) Le seuil de retenue que le serveur vient d'appliquer est gardé SUR la pièce du dossier quand

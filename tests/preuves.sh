@@ -39369,7 +39369,7 @@ prouver $'V41ZE : un ticket imprimé sans timbre se refuse au retour, et retient
 prouver $'V41ZF : un ticket imprimé au tarif d\'avant se refuse' serveur/v10/dossier.ts \
   $'  return avant ? { regle: avant } : null;' $'  return avant ? null : null;' "$V41P9"
 prouver $'V41ZG : une page qui n\'a pas le bon timbre ne sait pas quoi faire' serveur/v10/dossier.ts \
-  $'  if (ticket && demande.netAPayer !== null && serveur !== demande.netAPayer && r.devise' $'  if (false && demande.netAPayer !== null && r.devise' "$V41P9"
+  $'  if (ticket && !options.horsLigne && demande.netAPayer !== null && serveur !== demande.netAPayer && r.devise' $'  if (false && demande.netAPayer !== null && r.devise' "$V41P9"
 prouver $'V41ZH : tout écart au comptoir passe pour un timbre à relire' serveur/v10/dossier.ts \
   $'surLePapier !== r.totaux.timbre\n    && demande.netAPayer === versTexte(r.totaux.netAPayer - r.totaux.timbre + surLePapier, 3))' $'true)' "$V41P9"
 prouver $'V41ZI : l\'exonération du client d\'avant reste au nom du suivant' modules/caisse/ecrans/entreprise/facture-ticket.js \

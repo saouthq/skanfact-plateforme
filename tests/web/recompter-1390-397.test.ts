@@ -164,7 +164,7 @@ describe('un gros écart se recompte, à l\'écran', () => {
     const champ = b.p.locator('#pf input[name=caisseRecompterDes]');
     await expect.poll(() => champ.count(), { timeout: 20_000 }).toBe(1);
     expect(await champ.getAttribute('placeholder')).toBe('5');
-    expect(net(await b.p.locator('#pf label', { has: champ }).innerText())).toContain('À RÉGLER');
+    expect(net(await b.p.locator('#pf label:has(input[name=caisseRecompterDes])').innerText())).toContain('À RÉGLER');
     await b.photo('6-reglage');
     await champ.fill('30');
     await champ.scrollIntoViewIfNeeded();
