@@ -2271,6 +2271,12 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
   du relevé sans écriture se dit avant « Préparer ». Un mois sans aucune écriture se dit vide, et le déposer « néant » se
   confirme. Une case dont des pièces attendent au brouillard dit ce qu'elle vaudra « une fois validé ».
 
+- (1.390.391) **Un mois ne répond que de ses écritures.** Le complément d'un mois ne déplace que ce que ses écritures ont posé
+  (`remettreAuBonCompte`), et l'écriture du mois est la même qu'on déclare janvier avant ou après février, au brouillard ou
+  validé (`tvaPorteeAvant` refait les comptes mois par mois). Le crédit repris au 436700 et rangé au 4364 compte quel que
+  soit le journal. **Une ligne ne nourrit qu'une case** : celle dont le compte est le plus long début du sien
+  (`comptesDeLaDeclaration`). La TVA à payer reste au compte déjà utilisé cette année.
+
 **Une écriture, une seule fois**
 - Un bouton reste retenu **jusqu'à la fin du geste entier** (écrire, puis rapprocher), et un geste du clavier ne repart pas
   tant qu'il court (`unSeulGeste`). Si l'écriture est entrée et pas son rapprochement, la fenêtre se ferme et le dit.

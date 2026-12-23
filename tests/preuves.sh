@@ -20359,7 +20359,7 @@ prouver 'facture 23 : la FODEC des lignes perdue en base' serveur/ventes/pieces.
   '    fodec: l.fodec === true,' '    fodec: false,' \
   'le serveur lit le taux à la date de la pièce, scelle la FODEC'
 prouver 'facture 24 : la déclaration du mois oublie la FODEC' modules/socle/moteur/compta-1.js \
-  "    const fodec = retenuDuMois(livre, compteDuRole(livre, 'fodec'), du, au, horsMois);" "    const fodec = { v: 0, e: [] };" \
+  "    const fodec = retenu('fodec');" "    const fodec = { v: 0, e: [], sous: {} };" \
   'lue sur son compte, rangée dans sa rubrique et dans le récapitulatif'
 prouver 'facture 25 : la FODEC hors du récapitulatif du formulaire' modules/socle/moteur/compta-1.js \
   "      ...(avecFodec ? [{ cle: 'fodec', libelle: 'FODEC', montant: m('fodec') }] : [])," "" \
@@ -27505,7 +27505,7 @@ prouver 'déclaration 1.350.0 c : la note ne monte pas au formulaire du mois' mo
   'source: '\''creditReporte'\'', note: (c.creditReporte || {}).note || '\'''\'' }),' 'source: '\''creditReporte'\'' }),' \
   "$DM1350A"
 prouver 'déclaration 1.350.0 d : le crédit toujours refait, même quand le compte est tenu' modules/socle/moteur/compta-1.js \
-  'const nonSolde = Math.abs(round3(collAvant.credit - collAvant.debit)) > 0.0005;' 'const nonSolde = true;' \
+  'const nonSolde = collOuverte || portee.avoirsDus;' 'const nonSolde = true;' \
   "$DM1350C"
 prouver 'déclaration 1.350.0 e : le crédit refait oublie ce que le mois d'\''avant laissait' modules/socle/moteur/compta-1.js \
   'r = Math.max(0, round3(-(round3(c1.credit - c1.debit) - d1 - r)));' 'r = 0;' \
@@ -30230,7 +30230,7 @@ prouver $'issue 9 1.378.6 f : une année sans livre se lit comme un exercice' mo
   $'? String(y) : String(y);' \
   $'un client tenu commence son livre avec la balance d\'un CSV'
 prouver $'issue 9 1.378.7 a : les pièces d\'une case sans leur taxe' modules/socle/moteur/compta-1.js \
-  $'montant: compte ? som(k => k.startsWith(compte), rc[1]) : null };' \
+  $'montant: lit ? som(lit, rc[1]) : null };' \
   $'montant: null };' \
   $'la TVA collectée : la base et la taxe de chaque pièce'
 prouver $'issue 9 1.378.7 b : un total affiché qui ne retombe pas sur la case' modules/socle/moteur/compta-1.js \
@@ -37867,8 +37867,8 @@ prouver $'V22A — le crédit de TVA repris au 4364 est ignoré' modules/socle/m
 prouver $'V22B — ranger le crédit au 4364 se compte en TVA déductible en moins' modules/socle/moteur/compta-1.js $'const horsMois = e => horsDeclaration(e) || ouverture(e) || estVirementDeTva(e, comptes);' $'const horsMois = e => horsDeclaration(e) || ouverture(e);' $'ranger le crédit du mois au 4364'
 prouver $'V22C — un mois imputé sur le seul 4364 ne se reconnaît pas : il s\'écrirait deux fois' modules/socle/moteur/compta-1.js $'!(touche(ded) || surLeCredit)' $'!touche(ded)' $'un mois sans achat s\'impute sur le 4364'
 prouver $'V22D — l\'écriture de déclaration crédite le 4366 quand la TVA est au 436600' modules/socle/moteur/compta-1.js $'placerImputation(livre, decl, imputee).forEach(' $'[{ compte: \'4366\', montant: imputee }].forEach(' $'la TVA déductible, le timbre et l\'à-payer s\'écrivent aux comptes du dossier'
-prouver $'V22E — une écriture d\'avant qui a soldé le mauvais compte ne se répare pas' modules/socle/moteur/compta-1.js $'if (v >= 0.0005) { bougerAussi(c, v); bougerAussi(x.compte, -v); }' $'' $'son complément remet la TVA au bon compte'
-prouver $'V22F — un reclassement au brouillard se repropose à chaque clic' modules/socle/moteur/compta-1.js $'passees.concat(reclassements.filter(e => e.statut === \'brouillard\'))' $'passees' $'son complément remet la TVA au bon compte'
+prouver $'V22E — une écriture d\'avant qui a soldé le mauvais compte ne se répare pas' modules/socle/moteur/compta-1.js $'if (v >= 0.0005) { bouger(c, v); bouger(k, round3(-v)); }' $'' $'son complément remet la TVA au bon compte'
+prouver $'V22F — un reclassement au brouillard se repropose à chaque clic' modules/socle/moteur/compta-1.js $'const poses = passees.concat(reclassements.filter(e => e.statut === \'brouillard\'));' $'const poses = passees;' $'son complément remet la TVA au bon compte'
 prouver $'V22G — la créance d\'un client s\'efface avec le règlement d\'un autre' modules/socle/moteur/compta-1.js $'payer((n, f) => !n.tiers || !f.tiers || parPiece.get(f.piece).size === 1);' $'payer(() => true);' $'une ouverture que plusieurs clients portent se paie client par client'
 prouver $'V22H — un compte de l\'État que la déclaration ne lit pas se tait' modules/socle/ecrans/cabinet/app-1.js $'const nonLus = d.comptesNonLus || [];' $'const nonLus = [];' $'un compte de l\'État que la déclaration ne lit pas se dit'
 prouver $'V22I — le mois d\'avant reste à l\'écran, ses boutons actifs, pendant que le suivant se lit' modules/socle/ecrans/cabinet/app-1.js $'if (!d || (!d.erreur && d.periode !== veut)) return' $'if (!d) return' $'la page ne porte que le mois demandé'
@@ -38636,6 +38636,18 @@ prouver $'V30Z11 — le menu dit « Catalogue », la page « Prestations »' mod
 prouver $'V30Z12 — la pastille « Hors ligne » se redessine sans fin sous le doigt' web/public/plateforme/barre.js $'if (zone.dataset.html !== html) { zone.innerHTML = html;' $'if (zone.innerHTML !== html) { zone.innerHTML = html;' $'la pastille « Hors ligne » se touche et dit sa phrase'
 prouver $'V30Z13 — la feuille des gestes couvre la bulle du guide' web/public/plateforme/piece.css $'z-index: 86 !important' $'z-index: 1000 !important' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
 prouver $'V30Z14 — un guide nomme une ligne de menu avec la phrase grise dessous' web/public/v10/visite.js $'const ligne = el.querySelector(\'.rm-l\');' $'const ligne = null;' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
+
+# 1.390.391 : le Cabinet, sa relecture (docs/cabinet.md).
+prouver $'V31A — le complément d\'un mois reprend aussi les mois d\'avant' modules/socle/moteur/compta-1.js $'round3(-(soldes.get(c) || 0)), round3(-(duMois.get(c) || 0)));' $'round3(-(soldes.get(c) || 0)));' $'trois compléments, dans les trois ordres'
+prouver $'V31B — l\'écriture de février prend au 436600 ce que celle de janvier va y prendre' modules/socle/moteur/compta-1.js $'        if (collectee || imputee < 0) placerImputation(livre, { comptes, portent: { deductible: liste(duMois), reporte: liste(portes) } }, imputee).forEach(x => noter(duMois, x.compte, -x.montant));\n' $'' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
+prouver $'V31C — la retenue opérée choisie au 432100 se lit aussi comme l\'IRPP' modules/socle/moteur/compta-1.js $'        if (!txt(l.compte).startsWith(n) || (lit && !lit(l.compte))) return;\n        const naitre' $'        if (!txt(l.compte).startsWith(n)) return;\n        const naitre' $'la retenue opérée choisie au 432100 se compte une fois'
+prouver $'V31D — le crédit rangé au 4364 par une OD est ignoré' modules/socle/moteur/compta-1.js $'const avant = porte(e => e.date < du || ouverture(e) || (estVirementDeTva(e, comptes) && !horsDeclaration(e)));' $'const avant = porte(e => e.date < du || ouverture(e));' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
+prouver $'V31E — le crédit rangé en janvier se perd au refait mois par mois' modules/socle/moteur/compta-1.js $'const d1 = porte(e => e.date >= pm + \'-01\' && e.date <= fin && !horsDeclaration(e) && !ouverture(e));' $'const d1 = porte(e => e.date >= pm + \'-01\' && e.date <= fin && !horsMois(e));' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
+prouver $'V31F — le crédit rangé au 4364 se redemande encore' modules/socle/moteur/compta-1.js $'if (e.journal === \'AN\' || (estVirementDeTva(e, comptes) && !estEcritureDeclaration(e, comptes))) {' $'if (e.journal === \'AN\') {' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
+prouver $'V31G — février écrit la TVA à payer dans un autre compte que janvier' modules/socle/moteur/compta-1.js $'(role === \'tvaAPayer\' && compteAPayerDeLAnnee(livre))' $'false' $'janvier écrit et payé au 4365 : février continue au 4365'
+prouver $'V31H — l\'avoir d\'un fournisseur soldé à moitié : l\'écriture se dit incomplète sitôt posée' modules/socle/moteur/compta-1.js $'const part = duMois.includes(x) ? x.montant : Math.max(x.montant, -couvert);' $'const part = reste > 0 ? x.montant : Math.max(x.montant, reste);' $'un mois où les avoirs des fournisseurs dépassent les achats'
+prouver $'V31I — le complément d\'une vente tardive qui réduit le crédit ne se propose pas' modules/socle/moteur/compta-1.js $'[coll, ded, cred, txt(c.timbre)' $'[coll, ded, txt(c.timbre)' $'une pièce de janvier arrivée après les quatre écritures'
+prouver $'V31J — un mois sans vente qui doit de la TVA réduit le crédit du suivant' modules/socle/moteur/compta-1.js $'if (!collectee && imputee < 0 && !passees.some(e => e.statut !== \'brouillard\')) avoirsDus = true;' $'' $'un tirage de trois cents dossiers'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
