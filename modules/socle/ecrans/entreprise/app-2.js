@@ -1292,7 +1292,7 @@
   function rendreLesSeries(docId, suite) {
     const siens = (data.serials || []).filter(x => x.outDocId === docId && x.status === 'vendu');
     if (!siens.length) return;
-    if (enLecture('serials')) {
+    if (!peutChoisirSeries()) {
       const noms = siens.map(x => x.serial).slice(0, 3).join(', ');
       setTimeout(() => toast(`${siens.length > 1 ? `Les numéros ${noms} restent réservés` : `Le numéro ${noms} reste réservé`} : demande au propriétaire ou au magasinier de ${siens.length > 1 ? 'les' : 'le'} remettre en stock.`, true), 0);
       return;
@@ -1302,7 +1302,7 @@
   // (1.390.398) Le numéro suit sa pièce : son client ou sa date changés après le choix laissaient l'appareil et sa garantie à l'ancien
   // client, à l'ancienne date.
   function suivreLesSeries(doc) {
-    if (enLecture('serials')) return;
+    if (!peutChoisirSeries()) return;
     (data.serials || []).forEach(x => { if (x.outDocId === doc.id && x.status === 'vendu') { x.outDate = doc.date; x.clientId = doc.clientId || ''; } });
   }
 
@@ -1317,6 +1317,8 @@
     const lines = [...parArticle.values()].map(x => ({ ...x, duBon: (data.serials || []).filter(y => y.itemId === x.item.id && y.outDocId !== doc.id && C.numeroDeLaVente(doc, y)) }));
     if (!lines.length) return toast('Aucune ligne de ce document ne porte un article suivi par numéro de série.', true);
     const chosen = {};                       // itemId → Set d'identifiants
+    // (1.390.399) Une facture émise garde ses numéros pour qui vend sans tenir le stock : il ajoute celui qui manque, sans en retirer.
+    const gardes = C.isLocked(doc) && enLecture('serials');
     const draw = dansUnLot((root) => {
       const body = $('#sa-body', root);
       body.innerHTML = lines.map(({ qty, item, duBon }) => {
@@ -1329,9 +1331,9 @@
           <p class="small muted mb">${pct(qty)} unité${sPl(qty)} sur ce document.${duBon.length ? ` Déjà choisi${sPl(duBon.length)} sur le bon de livraison : ${h(duBon.map(x => x.serial).join(', '))}.` : ''}</p>
           ${avail.length || already.length ? `<div class="scroll-x"><table class="list compact"><thead><tr><th></th><th>Numéro</th><th>Entré le</th><th>État</th></tr></thead><tbody>
             ${already.concat(avail).map(x => `<tr>
-              <td><input type="checkbox" data-pick="${h(x.id)}" data-item="${h(item.id)}" ${picked.has(x.id) ? 'checked' : ''}></td>
+              <td><input type="checkbox" data-pick="${h(x.id)}" data-item="${h(item.id)}" ${picked.has(x.id) ? 'checked' : ''}${gardes && x.outDocId === doc.id ? ' disabled' : ''}></td>
               <td><strong>${h(x.serial)}</strong></td><td class="nw">${C.fmtDate(x.inDate)}</td>
-              <td>${x.outDocId === doc.id ? '<span class="ok-text">déjà attribué à ce document</span>' : C.serialStatusLabel(x.status)}</td></tr>`).join('')}
+              <td>${x.outDocId === doc.id ? `<span class="ok-text">déjà attribué à ce document</span>${gardes ? '<span class="small muted"> · se retire par le propriétaire ou le magasinier</span>' : ''}` : C.serialStatusLabel(x.status)}</td></tr>`).join('')}
           </tbody></table></div>
           <p class="small ${picked.size === need ? 'muted' : 'warn-text'}">${pl(picked.size, 'sélectionné')} sur ${pct(need)} attendu${sPl(need)}.${item.warrantyMonths ? ` Garantie de ${item.warrantyMonths} mois à compter du ${C.fmtDate(doc.date)}.` : ' Aucune garantie définie sur cet article.'}</p>`
             : '<div class="empty">Aucune unité disponible en stock pour cet article. Saisis d\'abord les numéros entrés, depuis la page Stock.</div>'}
@@ -1373,6 +1375,8 @@
 
   function serialForm(serial, done) {
     const x = serial;
+    // (1.390.399) Sans le droit du stock, la fiche s'enregistrait à l'écran et rien n'arrivait au serveur.
+    if (enLecture('serials')) return toast(peutChoisirSeries() ? 'Ton rôle choisit les numéros de série sur les pièces de vente. La fiche d\'une unité se corrige par le propriétaire, un administrateur ou le magasinier.' : refusLecture('serials'), true);
     modal(`<h2>${h(x.serial)}</h2>
       <form id="sef" class="grid-2">
         <label class="field span-2">${lbl('Numéro de série', 'ser.number')}<input type="text" name="serial" value="${h(x.serial)}"></label>

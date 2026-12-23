@@ -8339,7 +8339,7 @@
       const n = siens + Math.min(pris.length - siens, Math.max(0, q - siens)), manque = Math.max(0, q - n);
       return `<span class="ed-series${manque ? ' manque' : ''}"><b>Numéros de série · ${n} choisi${sPl(n)} sur ${q}${pris.length > siens ? ', avec le bon de livraison' : ''}</b>
         ${pris.length ? `<span class="ed-series-l">${pris.slice(0, 12).map(x => `<span>${h(x.serial)}</span>`).join('')}${pris.length > 12 ? `<span>+${pris.length - 12}</span>` : ''}</span>` : ''}
-        ${figee || enLecture('serials') || (!manque && !siens) ? '' : `<button type="button" class="lien-fl" data-series>${manque ? `Choisir ${manque > 1 ? `les ${manque} qui manquent` : 'celui qui manque'}…` : 'Changer…'}</button>`}</span>`;
+        ${figee || !peutChoisirSeries() || (!manque && !siens) ? '' : `<button type="button" class="lien-fl" data-series>${manque ? `Choisir ${manque > 1 ? `les ${manque} qui manquent` : 'celui qui manque'}…` : 'Changer…'}</button>`}</span>`;
     };
     // La ligne vide d'une pièce neuve (celle du modèle de départ) se retire au premier dessin seulement : une ligne libre
     // posée ensuite par « Entrée » dans la barre d'ajout est vide aussi, et disparaissait aussitôt.
@@ -9502,7 +9502,7 @@
         if (rcT && Number(rcT.exchangeRate) > 0 && Number(rcT.exchangeRate) === Number(doc.exchangeRate)) points.push([false, `Le taux est celui du contrat (1 ${cur} = ${tauxLu(doc.exchangeRate)} ${co.currency}) : vérifie celui du jour`, '']);
         new Map((doc.lines || []).map(l => C.itemOfLine(l, data)).filter(it => it && it.serialized).map(it => [it.id, it])).forEach(it => {
           const q = unitesDe(it), pris = seriesDe(it), n = pris.filter(x => x.outDocId === doc.id).length, duBon = pris.length - n;
-          if (n + duBon < q) points.push([false, `« ${it.label} » : ${pl(q - n - duBon, 'numéro')} de série à choisir${enLecture('serials') ? ', par le propriétaire ou le magasinier' : ''}`, '']);
+          if (n + duBon < q) points.push([false, `« ${it.label} » : ${pl(q - n - duBon, 'numéro')} de série à choisir${peutChoisirSeries() ? '' : ', par le propriétaire ou le magasinier'}`, '']);
           // (1.390.398) Un numéro de trop (une quantité baissée après le choix) sortait du stock avec la facture, sans un mot.
           else if (n > Math.max(0, q - duBon)) points.push([false, `« ${it.label} » : ${pl(n + Math.min(duBon, q), 'numéro')} de série choisis pour ${pl(q, 'unité')}, retire ce qui est de trop`, '']);
         });
@@ -10350,7 +10350,7 @@
     // jamais rouverte, la page se redessinait à l'adresse « nouvelle facture » : vide, avec « … t'attend en brouillon » au-dessus.
     // Sans client ni ligne, elle ne pourrait pas s'enregistrer : on le dit avant de choisir.
     const choisirLesSeries = () => {
-      if (enLecture('serials')) { toast(refusLecture('serials', 'attribué'), true); return; }
+      if (!peutChoisirSeries()) { toast(refusLecture('serials', 'attribué'), true); return; }
       if (!figee && !docById(doc.id) && !validate()) return;
       serialAssignForm(figee ? docById(doc.id) || doc : doc, () => { if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); },
         () => figee || (!dirty && !!docById(doc.id)) || persist());
@@ -12662,6 +12662,8 @@
   const NOMS_EN_LECTURE = { documents: 'les pièces de vente', serials: 'les numéros de série', clients: 'les fiches clients', suppliers: 'les fiches fournisseurs', projects: 'les affaires',
     employees: 'les salariés', stockAdjustments: 'les mouvements de stock', purchases: 'les achats', catalog: 'le catalogue', accounts: 'les comptes de trésorerie', movements: 'les mouvements de trésorerie' };
   const enLecture = partie => !peutEcrireDossier(partie);
+  // (1.390.399, Skander) Qui vend choisit les numéros de série de ses pièces, même sans tenir le stock (`stock.series.vendre`).
+  const peutChoisirSeries = () => peutEcrireDossier('serials') || bridge.droitsDossier().choisirSeries === true;
   // (1.390.222) Ce que coûte la marchandise (coût d'achat, coût moyen, marge, valeur du stock) : le serveur ne l'envoie pas à
   // qui ne le voit pas (le magasinier) ; l'écran n'en montre ni la colonne ni le chiffre, plutôt que des zéros.
   const voitCouts = () => bridge.droitsDossier().couts !== false;

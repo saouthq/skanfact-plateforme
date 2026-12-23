@@ -29,7 +29,7 @@
   const ROLES = {
     proprietaire: ['Propriétaire', 'Tout, dont l\'abonnement, le comptable et la propriété'],
     administrateur: ['Administrateur', 'Tout, sauf l\'abonnement, le choix du comptable et la propriété. Il gère aussi l\'équipe'],
-    commercial: ['Commercial', 'Vendre : devis, factures, clients, relances'],
+    commercial: ['Commercial', 'Vendre : devis, factures, clients, relances, numéros de série de ce qu\'il vend'],
     caissier: ['Caissier', 'La caisse'],
     serveur: ['Serveur', 'La salle : prendre les commandes, les envoyer en cuisine'],
     magasinier: ['Magasinier', 'Le stock : mouvements, transferts entre dépôts, inventaires, numéros de série'],

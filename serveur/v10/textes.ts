@@ -165,6 +165,8 @@ declarerTextes({
   'v10.partie.autre': 'cette partie du dossier',
   // (1.388.95) Les écarts d'inventaire : comptés par le magasinier, validés par un autre.
   'v10.inventaire_a_valider': 'un écart d\'inventaire n\'entre dans le stock que validé par le propriétaire, un administrateur ou la comptabilité interne : enregistre ton comptage, il attendra leur validation. Rien n\'a été enregistré',
+  'v10.serie_sans_piece': 'un numéro de série se choisit sur une facture ou un bon de livraison de l\'entreprise : celle-ci n\'existe plus. Recharge la page, puis choisis le numéro de nouveau. Rien n\'a été enregistré',
+  'v10.serie_deja_emise': 'la facture {numero} est émise : ses numéros de série ne se retirent plus que par le propriétaire, un administrateur ou le magasinier. Recharge la page pour la revoir telle qu\'elle est. Rien n\'a été enregistré',
   'v10.stock_sans_piece': 'ton rôle enregistre la casse, la matière utilisée et les transferts entre dépôts ; une entrée ou une correction du stock sans pièce passe par un inventaire, que valide le propriétaire, un administrateur ou la comptabilité interne. Rien n\'a été enregistré',
   'v10.inventaire_rien_a_decider': 'cet inventaire n\'a plus d\'écart en attente : il a déjà été validé ou refusé. Rien n\'a changé',
   'v10.partie_interdite': 'ton rôle ne permet pas d\'enregistrer {partie} dans le dossier de l\'entreprise : rien n\'a été enregistré. Demande au propriétaire ou à un administrateur',

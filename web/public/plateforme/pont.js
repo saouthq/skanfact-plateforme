@@ -228,7 +228,7 @@
   // Le propriétaire ou un administrateur : il règle les seuils et décide des accords (brique 100).
   let responsable = false, messagerie = false, proprio = false;
   // Il tient une caisse (brique 121) : la page Caisse s'ouvre, même sans lire les pièces de vente.
-  let tientCaisse = false, factureTicket = false; // (1.390.397) la facture d'un ticket : un commercial la fait sans tenir de caisse
+  let tientCaisse = false, factureTicket = false, choisitSeries = false; // (1.390.397) la facture d'un ticket, (1.390.399) les numéros de série d'une vente : un commercial les fait, sans caisse ni stock
   // (1.266.7 ; 16 § 10.1, point 4) Le rôle ne lit pas la paie d'une entreprise qui en a une : l'écran le dit.
   let paieCachee = false;
   // (1.388.95) Il valide les écarts d'inventaire (le propriétaire, un administrateur, la comptabilité interne).
@@ -241,7 +241,7 @@
     lectureSeule = new Set((d && d.lectureSeule) || []);
     ecrivables = !d || d.tout !== false ? null : new Set(d.ecrivables || []);
     responsable = !!(d && d.responsable === true); messagerie = d && typeof d.messagerie === 'boolean' ? d.messagerie : responsable; proprio = d && typeof d.proprietaire === 'boolean' ? d.proprietaire : responsable;
-    tientCaisse = !!(d && d.caisse === true); factureTicket = !!(d && d.facturerTicket === true);
+    tientCaisse = !!(d && d.caisse === true); factureTicket = !!(d && d.facturerTicket === true); choisitSeries = !!(d && d.choisirSeries === true);
     paieCachee = !!(d && d.paieCachee === true);
     validerInventaire = !d || d.validerInventaire !== false; couts = !d || d.couts !== false; mesRoles = d && Array.isArray(d.roles) ? d.roles.map(String) : []; arrivees = d && Array.isArray(d.arrivees) ? d.arrivees : []; mission = d && Array.isArray(d.mission) ? d.mission.map(String) : []; droitsLus = !!d;
   };
@@ -251,7 +251,7 @@
     const m = new Map();
     for (const [champ, brut] of Object.entries(data)) {
       if (brut === undefined || typeof brut === 'function') continue;
-      if (!repart(champ)) continue;
+      if (!repart(champ)) { if (champ === 'serials' && choisitSeries && listeAIdentifiants(brut)) for (const x of /** @type {any[]} */ (brut)) { const k = `serials\u0000${x.id}`, avant = vu.get(k), json = avant ? /** @type {any} */ (window).SkanCore.serieVendue(avant.json, JSON.stringify(encoder(x))) : null; if (avant && json) m.set(k, { collection: 'serials', cle: x.id, rang: avant.rang, json }); } continue; } // (1.390.399) d'une unité au stock, un vendeur ne renvoie que la pièce qui la fait sortir
       // Les questions du cabinet vivent dans les livres, au serveur (brique 44 bis) : jamais dans le dossier.
       const v = champ === 'questionsCabinet' ? [] : brut;
       if (COLLECTION.test(champ) && listeAIdentifiants(v)) {
@@ -476,7 +476,7 @@
   }).sort((a, b) => (a.collection < b.collection ? -1 : a.collection > b.collection ? 1 : (a.rang ?? 0) - (b.rang ?? 0)));
   // La copie : les objets et leurs révisions, les questions, les droits, et la marque de la lecture qu'elle reflète.
   const contenuDeLaCopie = () => ({ objets: objetsVus(), questions: questionsLues, marque: marqueLue, profil: profilLu,
-    droits: { cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : [], tout: !ecrivables, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, facturerTicket: factureTicket, paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });
+    droits: { cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : [], tout: !ecrivables, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, facturerTicket: factureTicket, choisirSeries: choisitSeries, paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });
   function garderLaCopie() {
     if (!poste.garde()) return;
     if (copieAFaire) clearTimeout(copieAFaire);
@@ -1446,7 +1446,7 @@
     // L'émission d'une facture ou d'un avoir (adaptation de `issue()` dans app.js) : le serveur prend la pièce telle
     // que l'écran la montre, la numérote, la scelle, et vérifie qu'il trouve le même net à payer.
     // Ce que la personne peut écrire dans le dossier (brique 99) : l'écran refuse avant le geste ce qui ne repartirait pas.
-    droitsDossier: () => ({ cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : null, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, facturerTicket: factureTicket, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees: [...arrivees], mission: [...mission] }),
+    droitsDossier: () => ({ cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : null, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, facturerTicket: factureTicket, choisirSeries: choisitSeries, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees: [...arrivees], mission: [...mission] }),
     // (1.388.95, 03 § 2.1) Valider ou refuser l'inventaire qu'un magasinier a compté : un geste du serveur, que le dossier
     // retient tel qu'il le renvoie (sinon le prochain enregistrement renverrait l'ancienne version).
     deciderInventaire: async (/** @type {string} */ inventaire, /** @type {string} */ decision) => {

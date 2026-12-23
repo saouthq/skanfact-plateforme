@@ -39781,8 +39781,6 @@ prouver $'V44M — un devis neuf part par WhatsApp sans être enregistré' modul
   $'if (!figee && (dirty || !docById(doc.id))) { if (!persist()) return; }\n' $'\n' $'un devis neuf envoyé par WhatsApp s\'enregistre d\'abord'
 prouver $'V44N — un devis neuf envoyé laisse la page à « nouveau devis »' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (isNew) await allerALaPiece();\n' $'' $'un devis neuf envoyé par WhatsApp s\'enregistre d\'abord'
-prouver $'V44O — un commercial choisit un numéro que le serveur ne reçoit pas' modules/socle/ecrans/entreprise/app-1.js \
-  $'${figee || enLecture(\'serials\') || (!manque && !siens) ? \'\'' $'${figee || (!manque && !siens) ? \'\'' $'un commercial lit qui choisit le numéro'
 prouver $'V44P — un appareil seulement réservé compte au parc du client' modules/socle/moteur/core-2.js \
   $'{ clientId, status: \'vendu\' }, todayIso).filter(x => !pris.has(x.id))' $'{ clientId, status: \'vendu\' }, todayIso)' $'réservé, l\'appareil n\'est ni chez le client ni sous garantie'
 prouver $'V44Q — un appareil seulement réservé court sous garantie' modules/socle/moteur/core-2.js \
@@ -40022,6 +40020,38 @@ prouver $'V45ZG : sans caisse, le catalogue parle quand même d\'étiquettes' mo
   $'const l = aLaCaisse() && peutEcrireDossier(' $'const l = peutEcrireDossier(' "$V45P8"
 prouver $'V45ZH : la fiche se tait sur le millime' modules/socle/ecrans/entreprise/app-1.js \
   $'ecartTtc || deuxPrix() || proche();' $'ecartTtc || deuxPrix();' "$V45P8"
+
+# 1.390.399 — un commercial choisit les numéros de série de ce qu'il vend (Skander, 23/12/2026).
+prouver $'V50A — le commercial ne choisit toujours pas les numéros de ses ventes' serveur/v10/droits.ts \
+  $'magasinier: P, commercial: P } },' $'magasinier: P } },' $'il attribue une unité à sa facture'
+prouver $'V50B — une unité se renomme ou change d\'article par qui vend' serveur/v10/dossier.ts \
+  $' || ficheDeLUnite(avant) !== ficheDeLUnite(apres)) {' $') {' $'l\'unité elle-même reste au stock'
+prouver $'V50C — une unité se dit hors service par qui vend' serveur/v10/dossier.ts \
+  $'de === undefined || vers === undefined || ' $'' $'l\'unité elle-même reste au stock'
+prouver $'V50D — une unité se crée ou se supprime par qui vend' serveur/v10/dossier.ts \
+  $'    if (!estObjet(avant) || !estObjet(apres) || de' $'    if (!estObjet(avant) || !estObjet(apres)) continue;\n    if (de' $'l\'unité elle-même reste au stock'
+prouver $'V50E — le client et la date de l\'unité viennent de l\'écran' serveur/v10/dossier.ts \
+  $'{ ...apres, outDate: piece ? piece.date ?? \'\' : \'\', clientId: piece ? piece.clientId ?? \'\' : \'\',' $'{ ...apres,' $'il attribue une unité à sa facture'
+prouver $'V50F — la garantie de l\'unité vient de l\'écran' serveur/v10/dossier.ts \
+  $'...(garantie === undefined ? {} : { warrantyMonths: garantie }) };' $'};' $'il attribue une unité à sa facture'
+prouver $'V50G — une unité part avec un devis, ou une pièce qui n\'existe pas' serveur/v10/dossier.ts \
+  $'    if (vers && (!piece || ![\'facture\', \'livraison\'].includes(String(piece.type)) || piece.status === \'annulée\')) throw new Refus(\'v10.serie_sans_piece\');\n' $'' $'une unité ne part qu\'avec une facture ou un bon'
+prouver $'V50H — une facture émise rend son numéro de série à qui vend' serveur/v10/dossier.ts \
+  $'if (quittee && PIECES_LEGALES.includes(String(quittee.type)) && emise(quittee)) throw' $'if (false && quittee) throw' $'une unité ne part qu\'avec une facture ou un bon'
+prouver $'V50I — un brouillon supprimé dans l\'envoi se cherche encore en base' serveur/v10/dossier.ts \
+  $'const o = envoye ? envoye.contenu : (await' $'const o = envoye && envoye.contenu ? envoye.contenu : (await' $'deux vendeurs prennent la même unité'
+prouver $'V50J — l\'écran du vendeur n\'envoie pas le numéro choisi' web/public/plateforme/pont.js \
+  $'if (champ === \'serials\' && choisitSeries && listeAIdentifiants(brut))' $'if (false)' $'un commercial choisit le numéro de ce qu'
+prouver $'V50K — le vendeur ne voit pas « Choisir celui qui manque… »' modules/socle/ecrans/entreprise/app-1.js \
+  $'const peutChoisirSeries = () => peutEcrireDossier(\'serials\') || bridge.droitsDossier().choisirSeries === true;' $'const peutChoisirSeries = () => peutEcrireDossier(\'serials\');' $'un commercial choisit le numéro de ce qu'
+prouver $'V50L — le vendeur coche pour rien le numéro d\'une facture émise' modules/socle/ecrans/entreprise/app-2.js \
+  $'const gardes = C.isLocked(doc) && enLecture(\'serials\');' $'const gardes = false;' $'un commercial choisit le numéro de ce qu'
+prouver $'V50M — la fiche d\'une unité s\'enregistre à l\'écran sans arriver au serveur' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (enLecture(\'serials\')) return toast(peutChoisirSeries()' $'    if (false) return toast(peutChoisirSeries()' $'un commercial choisit le numéro de ce qu'
+prouver $'V50N — un champ que l\'écran a retouché part avec le numéro' modules/socle/moteur/core-2.js \
+  $'JSON.stringify({ ...a, ...Object.fromEntries(change.map(k => [k, b[k]])) }) : null;' $'JSON.stringify(b) : null;' $'la pièce qui fait sortir l\'unité part'
+prouver $'V50O — un état du stock part de l\'écran d\'un vendeur' modules/socle/moteur/core-2.js \
+  $'return juste(a) && juste(b) ? JSON' $'return true ? JSON' $'un état du stock ne part pas'
 
 # 1.390.397 — la relecture du fond mal tapé et de la fermeture (docs/caisse.md, « Un fond mal tapé se corrige », « Un gros écart se recompte »).
 V41R1=$'le virement supprimé, comme le refus le demande'

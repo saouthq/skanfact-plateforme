@@ -31,7 +31,7 @@
     const a = w.skanfact.droitsDossier(), liste = (/** @type {any} */ x) => (Array.isArray(x) ? x : []);
     return liste(d.cachees).some((/** @type {string} */ x) => !a.cachees.includes(x))
       || (d.tout === false && (!a.ecrivables || a.ecrivables.some((/** @type {string} */ x) => !liste(d.ecrivables).includes(x))))
-      || ['responsable', 'messagerie', 'proprietaire', 'caisse', 'validerInventaire', 'couts'].some((x) => a[x] === true && d[x] === false)
+      || ['responsable', 'messagerie', 'proprietaire', 'caisse', 'validerInventaire', 'choisirSeries', 'couts'].some((x) => a[x] === true && d[x] === false)
       || (!a.paieCachee && d.paieCachee === true);
   };
   /** @param {any} droits @param {boolean} [refusee] une écriture vient d'être refusée */
