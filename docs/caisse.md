@@ -814,6 +814,66 @@ départ** ; le commerçant l'allume dans Réglages, à la caisse, et change les 
 Tests : `tests/moteur/fidelite-1390-378.test.ts`, `tests/v10/caisse-fidelite-1390-378.test.ts`,
 `tests/web/caisse-fidelite-1390-378.test.ts` ; preuves V19V à V20C.
 
+## La facture d'un ticket (1.390.392, 23/12/2026)
+
+Accord de Skander, le 23/12/2026. Le client a payé, son ticket est imprimé, et il lui faut une facture à son nom. **Le ticket reste la
+vente ; la facture la redit, avec un numéro de la série des factures, et n'ajoute que le timbre.** Avant, l'aide disait de refaire une
+facture depuis la page Factures : la vente comptait deux fois.
+
+Les textes cités ont été lus dans les codes de 2026. Ce qui vient de nous est écrit « choix de SkanFact ».
+
+| Point | Règle | D'où |
+|---|---|---|
+| Le droit | Tout client qui la demande l'obtient, sans montant minimum. | Loi 2015-36, art. 29 ; code de la TVA, art. 18-II |
+| Qui | Une entreprise : nom, matricule fiscal, adresse. Un particulier : nom et adresse, CIN facultative. | Code de la TVA, art. 18-II ; loi 2015-36, art. 29 et 33 |
+| La vente | Ni chiffre d'affaires, ni TVA, ni stock, ni points en plus ; la TVA reste au mois du ticket. | Code de la TVA, art. 5 et 6 ; note commune 19/1996 (lue chez deux commentateurs) |
+| Le timbre | Celui d'une facture (`timbre.facture`, 1,000 DT), au mois de la facture, en plus de celui du ticket. Un client exonéré n'en paie pas. | Code du timbre, art. 117-I n° 6, 118 et 119-I n° 7 ; note commune 15/2022 |
+| Les dates | Deux : « Émise le », qui donne le numéro, et « Vente du …, ticket … ». | Date de l'opération : art. 18-II ; écrire les deux : choix de SkanFact |
+| La signature | L'écran le rappelle : « Signe-la et mets ton cachet ». | Position de l'administration n° 670/2006 |
+| Une par ticket | Un ticket n'a qu'une facture ; une facture n'a qu'un ticket. | Choix de SkanFact |
+| Un ticket sur le compte d'un client | Au nom de ce client, et de lui seul. Le timbre se paie ; sa dette reste sur le ticket, et la facture dit où la verser. | Choix de SkanFact |
+| Des articles rendus avant | Facture entière, chaque avoir cité dessus. Tout rendu : refusée. | Choix de SkanFact |
+| Un retour après | Sur le ticket, comme toujours ; l'avoir cite la facture, porte son client et s'imprime. Le timbre n'est pas rendu. | Rappel de la facture d'origine : DGCF n° 215/2000 ; le timbre : choix de SkanFact |
+| Un ticket d'un autre jour | Le caissier, avec le code d'un responsable présent. Le propriétaire, un administrateur, un commercial : sans code. | Choix de SkanFact |
+| Un mauvais nom | Une facture faite ne change pas : on rend le ticket, on refait la vente, puis sa facture. | Règle du projet (`cadrage/01`, R6) |
+| Sans réseau | Refusée, à faire au retour du réseau : le numéro vient du serveur. | Choix de SkanFact, lot 2 |
+
+**Le timbre du ticket** (`timbre.ticket`, 0,100 DT depuis le 01/02/2022, règle datée, éteinte par défaut) n'est pas celui d'une
+facture : le réglage mettait 1,000 DT. Il ne vise que trois catégories (code du timbre, art. 117-I n° 10 ; note commune 15/2022) : les
+grandes surfaces autorisées, et les entreprises suivies par la direction des grandes ou des moyennes entreprises. L'aide du réglage le
+dit. Les deux timbres se cumulent. **Un ticket déjà fait garde ce qu'il a scellé** ; un ticket d'avant la règle, imprimé avec 1,000,
+a payé le timbre de sa facture : rien ne s'encaisse. La facture ne porte pas les 0,100 du ticket : elle écrit « Timbre du ticket
+(0,100) réglé au comptoir », et le client retrouve ce qu'il a payé.
+
+**À l'écran.** « Faire la facture » après l'encaissement (« Nouvelle vente » reste le bouton principal) et sur tout ticket retrouvé, celui
+d'une autre caisse compris ; « Faire la facture… » dans l'en-tête d'un ticket ouvert au bureau. Une seule fenêtre partout
+(`modules/caisse/ecrans/entreprise/facture-ticket.js`, chargée au premier geste avec `plateforme/facture-ticket.css`) : au nom de qui,
+comment le timbre est payé, ce qu'il y a à encaisser. Une fiche à qui il manque le matricule ou l'adresse se complète là ; un matricule
+déjà connu ramène sa fiche, avant la facture. Puis la facture se lit et s'imprime. Un ticket facturé ne se facture plus : le bouton
+devient « Voir la facture », et le ticket réimprimé dit « Facturé : FAC-… ».
+
+**Un ticket n'est plus pris pour une facture, au bureau.** Il ne se duplique plus (la copie comptait une seconde vente), ne propose plus
+d'avoir, de contrat, de signature ni d'El Fatoora, et son PDF s'intitule « Ticket », plus « Facture TIC-… ».
+
+**Où elle vit.** Au serveur, un type à part (`facture_ticket`, `0293`, `ventes.piece.reprend`), avec un index unique par ticket : aucune
+requête qui additionne des factures ne la voit. Dans le dossier, une liste à part (`facturesDeTickets`), jamais `documents`. Le livre
+bouge du timbre et de son encaissement ; le Z le dit « hors ventes ». Le journal des ventes a sa ligne, avec le timbre seul. Les
+numéros, la chaîne et le contenu scellé sont ceux d'une facture ; le fichier TEIF s'écrit si l'entreprise y est soumise et le client
+identifié. Au moteur, `tests/moteur/facture-ticket-1390-392.test.ts` joue deux dossiers jumeaux, avec et sans elle : tout ce qui
+additionne des ventes est égal au millime, et un lecteur neuf de la liste fait tomber l'essai.
+
+**À VÉRIFIER** (jamais affiché comme un fait) : une facture faite après la clôture du jour, quand la facture globale du jour est déjà
+établie ; un café ou un restaurant (facture électronique ou non) ; l'arrêté du ministère du Commerce sur la facture obligatoire sans
+demande, introuvable ; si la TTN accepte une TVA extraite d'un prix TTC (7,558 au lieu de 7,559) et un avoir daté avant sa facture.
+
+**Le lot suivant** : « Avec facture » avant de payer, le timbre dans le même paiement ; la facture sur le rouleau de 80 mm ; l'envoi par
+e-mail et WhatsApp ; la préparer sans réseau ; « refaire au bon nom » en un geste ; le registre du détaillant, facturé et non facturé,
+jour par jour.
+
+Tests : `tests/v10/facture-ticket-1390-392.test.ts` (le serveur, le livre, le Z, deux demandes au même instant),
+`tests/moteur/facture-ticket-1390-392.test.ts` (les jumeaux, l'imprimé), `tests/web/facture-ticket-1390-392.test.ts` (à la souris, au
+comptoir, au bureau et au téléphone) ; preuves V36A à V36Z.
+
 ## Ce qui part au serveur
 
 Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, reçu, rendu, paiement, client facultatif)
@@ -826,6 +886,8 @@ Pour un client créé au comptoir (1.390.378) : son nom et son téléphone ; pou
 À l'ouverture (1.390.386), d'où vient l'argent du fond s'il diffère de ce que la Trésorerie garde (« apport », un de ses
 comptes, « à préciser »…), et plus tard la réponse du responsable.
 Le numéro d'un ticket cherché ailleurs (1.390.386), et le code d'un responsable quand il approuve une remise.
+Pour la facture d'un ticket (1.390.392) : le ticket, le client choisi, ou le nom, l'adresse et le matricule (ou la CIN) tapés, comment le
+timbre est payé, et le code du responsable s'il en faut un.
 Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie et le code du responsable.
 
 ## Les tests
@@ -846,5 +908,6 @@ Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banq
 - Hors ligne : fait (brique 120, plus haut).
 - Le caissier à l'écran : fait (brique 121). Changer de caissier avec le code à 4 chiffres : fait (brique 123).
 - Le tiroir du bilan du jour : fait (brique 122, plus haut).
-- Le retour avec le code d'un responsable : fait (brique 124). La facture demandée pour un ticket, l'écriture par session.
+- Le retour avec le code d'un responsable : fait (brique 124). La facture demandée pour un ticket : fait (1.390.392, plus haut).
+  L'écriture par session.
 - **L'agent local** (étape 4) : imprimante de tickets, tiroir, douchette.
