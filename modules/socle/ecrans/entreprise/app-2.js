@@ -3063,7 +3063,7 @@
           <ul class="tr-fisc">${f.fiscal.map(x => {
             const e = f.events.find(ev => ev.kind === 'fiscal' && (ev.id === x.filingId || (x.socialId && ev.id === x.socialId)));
             return `<li><b>${C.fmtDate(x.date)}</b><span>${h(x.label)}</span>${e ? `<span class="m">${moneySigne(e.amount, cur)} <small class="mg-pas ambre">estimé</small></span>` : `<span class="muted">${x.rienAVerser ? 'rien à verser, d\'après ce qui est saisi' : 'montant inconnu'}</span>`}</li>`; }).join('')}</ul>
-          <p class="small muted tr-note">La déclaration du mois (TVA, retenues sur les achats et sur les salaires) et la CNSS du trimestre sont estimées sur ce qui est saisi à ce jour et comptées dans la courbe ; marquée déposée, une déclaration en sort. Les autres n'ont que leur date : pense à les provisionner. Les montants : À VÉRIFIER avec ton comptable.</p>` : ''}
+          <p class="small muted tr-note">La déclaration du mois (TVA, retenues sur les achats et sur les salaires) et la CNSS du trimestre sont estimées sur ce qui est saisi à ce jour et comptées dans la courbe ; marquée déposée, une déclaration en sort.${f.depuisUnDepot ? ' La TVA part de la dernière déclaration déposée par ton cabinet : une pièce arrivée depuis sur un mois déjà déclaré n\'y est pas encore comptée.' : ''} Les autres n'ont que leur date : pense à les provisionner. Les montants : À VÉRIFIER avec ton comptable.</p>` : ''}
         <h3 class="tr-h">Le détail, dans l'ordre ${info('tre.events')}</h3>
         ${f.events.length ? `<div id="t-prev"><div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th><th>Origine</th><th>Pièce</th><th class="r">Mouvement</th><th class="r">Solde après</th><th class="row-actions-h"></th></tr></thead><tbody>
           ${prevPage.rows.map(i => { const p = f.points[i + 1], e = f.events[i]; return `<tr class="clickable ${p.balance < f.seuil ? 'row-warn' : ''}" data-ev="${i}">
@@ -4991,6 +4991,7 @@
               <span>${cur1.toPay ? 'TVA à reverser' : 'Crédit de TVA reportable sur la période suivante'}</span>
               <span class="num">${C.money(cur1.toPay || cur1.carryOut, cur)}</span></div>
           </div>
+          ${cur1.creditDuDepot && cur1.creditDepose === undefined ? '<p class="small muted mt" id="vat-depot">Ce calcul part de la dernière déclaration déposée par ton cabinet. Une pièce arrivée depuis sur un mois déjà déclaré n\'y est pas : ton cabinet la reprend dans la prochaine, et la somme à verser changera d\'autant.</p>' : ''}
           <p class="small muted mt" id="vat-autres">${/* (1.388.42, FISC-2 et FISC-10) La FODEC collectée se dit ; le timbre est celui des factures de la période ; la retenue subie n'est pas à verser. */''}Se déclarent aussi : timbres des factures de la période ${C.money(cur1.stamps, cur)}${cur1.fodec ? ` · <b>FODEC collectée ${C.money(cur1.fodec, cur)}</b>` : ''} · retenues que tu as opérées ${C.money(cur1.withheldOnBuys, cur)}, à reverser. Les retenues subies (${C.money(cur1.withheldBySale, cur)}) ne se versent pas : elles s'imputent sur ton impôt, avec leurs attestations. <em>À VÉRIFIER avec ton comptable.</em></p>` : ''}
           ${blocCabinet}
           ${partPaie}

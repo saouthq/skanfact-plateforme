@@ -48,11 +48,15 @@ describe('1.390.397 : le crédit de TVA déposé par le cabinet', () => {
     expect(await page()).toMatch(/Crédit de TVA reportable sur la période suivante 246,695 DT/);
     expect(await page()).toMatch(/Crédit de TVA venu de décembre 2025 : 481,250 DT — celui de la déclaration déposée par ton cabinet, il vient en déduction de janvier\./);
     expect(await apres.p.locator('#vat-a-verser').count()).toBe(0);
+    // Ce que ce crédit ne porte pas encore se dit, ici et à la Trésorerie ; sans dépôt, la phrase n'a rien à dire.
+    expect(await apres.p.locator('#vat-depot').innerText().then(net)).toMatch(/^Ce calcul part de la dernière déclaration déposée par ton cabinet\. Une pièce arrivée depuis sur un mois déjà déclaré n'y est pas/);
+    expect(await avant.p.locator('#vat-depot').count()).toBe(0);
     await apres.p.screenshot({ path: 'dist/photos/prevision-credit-1-tva.png' });
     const prevision = await tresorerie(apres.p);
     await expect.poll(prevision, { timeout: 20_000 }).not.toMatch(/234,555/);
     // Zéro se sait : la date ne dit pas « montant inconnu ».
     expect(await prevision()).toMatch(/28\/02\/2026 Déclaration mensuelle de TVA rien à verser, d'après ce qui est saisi/);
+    expect(await prevision()).toMatch(/La TVA part de la dernière déclaration déposée par ton cabinet : une pièce arrivée depuis sur un mois déjà déclaré n'y est pas encore comptée\./);
     await apres.p.screenshot({ path: 'dist/photos/prevision-credit-2-tresorerie.png' });
     expect([...avant.erreurs, ...apres.erreurs]).toEqual([]);
   }, 180_000);

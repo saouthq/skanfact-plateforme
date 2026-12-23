@@ -1668,6 +1668,7 @@
     // mois écoulé, les retenues opérées sur les achats et sur les salaires) et la CNSS du trimestre — sur ce qui est saisi à
     // ce jour, donc « estimé ». L'acompte provisionnel et le bilan gardent leur date seule : leur montant ne se devine pas.
     const rienAVerser = new Set(); // (1.390.397) une déclaration estimée à zéro n'a pas un « montant inconnu »
+    let depuisUnDepot = false;
     if (o.impots !== false) {
       const regles = fiscalDeadlines(data).filter(r => r.active !== false);
       const done = fiscalDone(data), sociales = socialesDeposees(data);
@@ -1695,6 +1696,7 @@
             // (1.390.397) La TVA de la chaîne, comme la page TVA : lu seul, le mois ignorait le crédit reporté, et la prévision
             // annonçait 19,000 DT à sortir en janvier quand le crédit de décembre les couvrait.
             const v = vatChain(data, company, yy, mois, o.creditDepose)[mois - 1] || {};
+            if (v.creditDuDepot) depuisUnDepot = true; // l'écran dit ce que ce crédit ne porte pas encore
             // (1.266.7) La part paie payée à part (« Noter déposée et payée », `dm-AAAA-MM`) est déjà un mouvement : elle ne sort
             // pas une seconde fois. Sinon, celle des bulletins faits, plus l'estimation de ceux qui manquent.
             const sal = sociales.has(`dm-${yy}-${pad2(mois)}`) ? 0 : round3(partPaieDuMois(data, yy, mois) + retenuesPrevues(yy, mois));
@@ -1803,7 +1805,7 @@
     let sous = null;
     for (const p of points) if (p.balance < seuil - 0.0005) { sous = { date: p.date, balance: p.balance, label: p.label }; break; }
     return {
-      today: t, horizon, start, events, points, inflow, outflow, end: running, lowest, fiscal, seuil, mode,
+      today: t, horizon, start, events, points, inflow, outflow, end: running, lowest, fiscal, depuisUnDepot, seuil, mode,
       estimes: round3(events.filter(e => e.estime).reduce((x, e) => x + e.amount, 0)),
       // Le seul chiffre qui compte vraiment : à quelle date, si rien ne change, on passe sous le seuil. Le PREMIER passage
       // (la date où il faut agir), avec le point le plus bas à côté (`lowest`).
@@ -2185,7 +2187,7 @@
   }
   // (1.390.397) Le crédit de TVA que reporte la déclaration d'un mois DÉPOSÉE par le cabinet, parmi celles lues dans ses livres
   // (null : pas déposée, ou la case vide). Une pièce arrivée après le dépôt n'y est pas : le cabinet la reprend dans le mois
-  // qu'il déclare ensuite, et l'estimation annonce plutôt trop que trop peu.
+  // qu'il déclare ensuite, et les deux écrans le disent (un achat fera verser moins, une vente plus).
   function creditDuDepot(declarations, mois) {
     const d = (declarations || []).find(x => x && x.type === 'mensuelle' && String(x.periode) === String(mois) && x.deposee && x.deposee.le);
     const v = ((d && d.cases) || {}).creditAReporter, n = v === null || v === undefined || v === '' ? NaN : Number(String(v).replace(',', '.'));
