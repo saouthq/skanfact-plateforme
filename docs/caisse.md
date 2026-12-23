@@ -907,6 +907,16 @@ devient « Voir la facture », et le ticket réimprimé dit « Facturé : FAC-�
 **Un ticket n'est plus pris pour une facture, au bureau.** Il ne se duplique plus (la copie comptait une seconde vente), ne propose plus
 d'avoir, de contrat, de signature ni d'El Fatoora, et son PDF s'intitule « Ticket », plus « Facture TIC-… ».
 
+**Le timbre autour d'une mise à jour, ou d'un tarif qui change** (1.390.396, relecture). Un ticket imprimé sans réseau est parti avec son
+papier : il s'enregistre avec le timbre qu'il porte, zéro compris (sa page n'avait pas encore lu le tarif), ou un tarif d'avant ; refusé, il
+retenait tous les suivants. Un timbre qu'aucune règle n'a jamais fixé se refuse toujours. Au comptoir, en ligne, une page dont l'écart
+n'est que celui du timbre dit « Recharge la page, ta vente y reste » ; tout autre écart garde sa phrase.
+
+**Changer de nom dans la fenêtre** (1.390.396, relecture). Le serveur dit d'avance ce que coûte la facture au nom de quelqu'un sans fiche
+(`sansFiche`) : après un client exonéré, un autre nom doit le timbre, et la fenêtre le compte. Une fiche qui porte une carte d'identité, choisie
+sous « Une entreprise », passe sur « Un particulier » avec sa fiche. Le bouton suit le droit `caisse.ticket.facturer`
+(`droits.facturerTicket`) : un commercial l'a sans tenir de caisse. Preuves V42A à V42H.
+
 **Où elle vit.** Au serveur, un type à part (`facture_ticket`, `0293`, `ventes.piece.reprend`), avec un index unique par ticket : aucune
 requête qui additionne des factures ne la voit. Dans le dossier, une liste à part (`facturesDeTickets`), jamais `documents`. Le livre
 bouge du timbre et de son encaissement ; le Z le dit « hors ventes ». Le journal des ventes a sa ligne, avec le timbre seul. Les

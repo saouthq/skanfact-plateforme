@@ -183,12 +183,16 @@ export function routesFacturer(sessionOuverte: SessionOuverte): Route<never>[] {
       const surLeCompte = (await tx.query('select sur_compte > 0 c from caisse.ticket where piece = $1', [k.id])).rows[0]?.c === true;
       const duTicket = texte(k.ligne.contenu.clientId);
       const f = query.matricule ? await ficheDuMatricule(tx, ent, query.matricule) : (surLeCompte ? duTicket : texte(query.client) || duTicket) ? await ficheDuClient(tx, ent, surLeCompte ? duTicket : texte(query.client) || duTicket) : undefined;
-      const timbre = await timbreDe(tx, ent, k, f?.contenu ?? null);
-      const timbreM = depuisMillimes(timbre.montant, k.decimales);
+      // (1.390.396) `sansFiche` : ce que ça fait au nom de quelqu'un qui n'a pas de fiche. La fenêtre passe d'un client exonéré à un autre nom
+      // sans redemander, et sans garder l'exonération du premier.
+      const somme = async (client: Json | null) => {
+        const timbre = await timbreDe(tx, ent, k, client), montant = depuisMillimes(timbre.montant, k.decimales);
+        return { timbre: { montant: m(montant), raison: timbre.raison }, total: m(k.horsTimbre + montant), aEncaisser: m(timbre.raison === 'du' ? montant : 0n) };
+      };
       const personne = f ? estPersonne(f.contenu) : false;
       return { corps: { ticket, code: garde.code, caisseIci: Boolean(garde.ici), surLeCompte,
         client: f ? { cle: f.cle, nom: texte(f.contenu.name), matricule: texte(f.contenu.matricule), adresse: adresseImprimee(f.contenu), personne, manque: manqueAuClient(f.contenu, !personne) } : null,
-        timbre: { montant: m(timbreM), raison: timbre.raison }, total: m(k.horsTimbre + timbreM), aEncaisser: m(timbre.raison === 'du' ? timbreM : 0n) } };
+        ...(await somme(f?.contenu ?? null)), sansFiche: await somme(null) } };
     },
   };
 

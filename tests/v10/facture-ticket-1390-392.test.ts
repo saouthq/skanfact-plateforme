@@ -314,6 +314,39 @@ describe('les cas à part', () => {
     expect(ecart(avant4, await b.livre())).toEqual({ 4368: -1000, 54: 1000 });
   });
 
+  // (1.390.396, relecture) Le timbre des tickets autour d'une mise à jour, ou d'un tarif qui change.
+  it('imprimé sans réseau, un ticket passe avec le timbre de son papier ; au comptoir, une page qui n\'a pas le bon timbre dit de recharger', async () => {
+    await admin.query(`insert into socle.regle_fiscale (code, valeur, debut, fin, source) select 'timbre.ticket', '80'::jsonb, '2015-01-01', '2016-12-31', 'Un tarif d''avant, des tests' where not exists (select 1 from socle.regle_fiscale where code = 'timbre.ticket' and debut = '2015-01-01')`);
+    const b = await boutique({ societe: { caisseTimbre: true } });
+    const session = String(((await appeler('GET', `/entreprises/${b.ent}/caisse`, b.sami.jeton)).corps.session as Json).id);
+    const essayer = (v: Vente & { net: string }, sansReseau?: number) => appeler('POST', `/entreprises/${b.ent}/dossier-v10/ticket`, b.sami.jeton, { document: b.document({ ...v, payments: [[v.net, 'especes']] }), rang: 0, netAPayer: v.net,
+      ...(sansReseau ? { poste: { session, numero: `TIC-${annee}-00${sansReseau}`, precedente: '0'.repeat(64), empreinte: 'a'.repeat(64), encaisseLe: new Date().toISOString(), horsLigne: true } } : {}) });
+    // Zéro : la page n'avait pas lu le tarif. Refusé, il retenait tous les suivants. Un tarif d'avant : le papier le dit.
+    for (const [i, timbre, net] of [[1, '0', '72.103'], [2, '0.08', '72.183'], [3, '0.1', '72.203']] as const) {
+      const r = await essayer({ id: `h${i}`, timbre, net }, i);
+      expect(r.statut, JSON.stringify(r.corps)).toBe(200);
+    }
+    expect(await b.sql(`select ref_v10 r, timbre::text t, net_a_payer::text n from ventes.piece where entreprise = $1 and type = 'facture' order by ref_v10`)).toEqual([{ r: 'h1', t: '0', n: '72103' }, { r: 'h2', t: '80', n: '72183' }, { r: 'h3', t: '100', n: '72203' }]);
+    // Il doit tout le timbre de sa facture : le sien n'était pas celui-là.
+    expect(await b.preparer('h1')).toMatchObject({ timbre: { raison: 'du', montant: '1.000' }, aEncaisser: '1.000' });
+    // Un timbre que personne n'a jamais fixé ne passe pas.
+    expect(motif(await essayer({ id: 'h4', timbre: '0.5', net: '72.603' }, 4))).toContain('le même net à payer');
+    // Au comptoir : la page d'avant (un dinar), et celle qui ne connaît pas encore le tarif.
+    for (const [timbre, net] of [['1', '73.103'], ['0', '72.103']] as const) expect(motif(await essayer({ id: 'e1', timbre, net }))).toContain('Recharge la page');
+    // Un autre écart garde sa phrase.
+    expect(motif(await essayer({ id: 'e1', timbre: '0.1', net: '72.303' }))).toContain('le même net à payer');
+    expect((await essayer({ id: 'e1', timbre: '0.1', net: '72.203' })).statut).toBe(200);
+  });
+
+  it('la fenêtre sait ce que coûte un autre nom que celui d\'un client exonéré ; un commercial fait la facture sans tenir de caisse', async () => {
+    const b = await boutique();
+    await b.vendre({ id: 't1', clientId: 'c-export' });
+    expect(await b.preparer('t1')).toMatchObject({ client: { cle: 'c-export' }, aEncaisser: '0.000', total: '72.103', sansFiche: { timbre: { raison: 'du', montant: '1.000' }, total: '73.103', aEncaisser: '1.000' } });
+    const droits = async (jeton: string) => (await appeler('GET', `/entreprises/${b.ent}/dossier-v10`, jeton)).corps.droits as Json;
+    expect(await droits(b.amine.jeton)).toMatchObject({ caisse: false, facturerTicket: true });
+    expect(await droits(b.sami.jeton)).toMatchObject({ caisse: true, facturerTicket: true });
+  });
+
   it('la première facture de l\'année, faite par un caissier, suit la numérotation annoncée', async () => {
     const b = await boutique({ compteurs: { [`facture-${annee}`]: 47 } });
     await b.vendre({ id: 't1' });
