@@ -634,6 +634,11 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   const horsTimbre = r.totaux.netHT + r.totaux.fodec + r.totaux.totalTVA;
   const sousLeSeuil = sansSeuil && (type === 'facture' || type === 'avoir') && Number(nombreEnTexte(doc.withholdingRate ?? 0)) > 0 && r.totaux.retenue === 0n && horsTimbre > 0n;
   const seuilLu = sousLeSeuil ? await regle(tx, entreprise, 'retenue.seuil', String(doc.date ?? '')) : null;
+  // (1.390.388) De même le taux de la FODEC, quand le serveur vient d'en compter et que la pièce ne le porte pas (la facture
+  // d'un contrat émis seul) : sans lui, l'écran et le PDF disaient 1 191,000 pour une facture scellée à 1 202,900, et le
+  // contrôle du fichier de la facture électronique refusait l'émission.
+  const sansTauxFodec = doc.fodecRate === undefined || doc.fodecRate === null || doc.fodecRate === '';
+  const fodecLu = sansTauxFodec && r.totaux.fodec !== 0n ? await regle(tx, entreprise, 'fodec.taux', String(doc.date ?? '')) : null;
 
   // 5. La pièce du dossier devient émise, avec le numéro du serveur.
   // L'instant de l'émission (`issuedTs`), la v10 le pose elle-même juste après, comme avant.
@@ -651,6 +656,7 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   });
   const contenu = { ...doc, ...(Array.isArray(doc.lines) ? { lines: lignesFigees } : {}), number: r.numero, status: STATUT_EMISE[type], stampFee: enNombreV10(versTexte(r.totaux.timbreBase, 3)),
     ...(seuilLu ? { seuilRetenue: Number(seuilLu.valeur) / 1000 } : {}),
+    ...(fodecLu ? { fodecRate: enNombreV10(versTexte(BigInt(fodecLu.valeur as string | number), 4)) } : {}),
     // La pièce émise avec un accord porte les deux noms (03 D11).
     ...(accord ? { accordEncours: accord } : {}), ...(accordRemise ? { accordRemise } : {}) };
   // 6. Le fichier de la facture électronique, écrit maintenant et gardé (jamais réécrit) ; ses montants

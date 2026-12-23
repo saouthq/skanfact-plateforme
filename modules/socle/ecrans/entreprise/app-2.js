@@ -7688,6 +7688,19 @@
     $('#lic-banner').onclick = () => allerAbonnement();
     if (!location.hash) location.hash = '#/dashboard';
     render();
+    // (1.390.388) Le seuil de la retenue et le taux de la FODEC arrivent parfois après ce premier dessin, ou au retour du
+    // réseau : les pages qui additionnent des brouillons et des contrats se redessinent alors, si l'une de ces pièces en dépend.
+    let reglesDessinees = '';
+    const reglesDuDessin = () => `${bridge.seuilRetenue()}|${bridge.tauxFodec()}`;
+    const reprendreLesRegles = () => bridge.reglesLues().then(() => {
+      if (reglesDuDessin() === reglesDessinees) return;
+      const enDepend = x => Number(x.withholdingRate) > 0 || (x.lines || []).some(l => l && l.fodec === true);
+      if ($('#modal-root .modal') || !/^#\/(dashboard|factures|contrats?|autres|tresorerie|client)(\/|$)/.test(location.hash)) return;
+      reglesDessinees = reglesDuDessin();
+      if (data.documents.some(d => ((d.type === 'facture' && !d.number) || d.type === 'proforma') && enDepend(d)) || (data.recurring || []).some(enDepend)) render(true);
+    }, () => null);
+    reglesDessinees = reglesDuDessin();
+    void reprendreLesRegles(); window.addEventListener('online', () => { void reprendreLesRegles(); });
     if (decouvrirDabord) decouvrirDepuisLaPorte();
     // (plateforme) La visite demandée avant d'arriver ici — la porte « Découvrir », « Voir un exemple » d'une autre
     // entreprise, « Quitter l'exemple » — démarre une fois le dossier chargé : la découverte verse d'abord l'exemple s'il

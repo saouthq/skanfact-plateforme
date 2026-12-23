@@ -1342,10 +1342,12 @@
     // Ce qui revient tout seul : les contrats récurrents déjà programmés.
     (data.recurring || []).filter(r => r.active !== false).forEach(r => {
       let d = r.nextDate;
-      for (let i = 0; i < 24 && d && d <= horizon; i++) {
+      // (1.390.388) Jusqu'à la fin du contrat s'il en a une, et à l'échéance que SA facture portera (`echeancePour` : le délai
+      // de la fiche du client) : l'hôtel à soixante jours était attendu à trente.
+      for (let i = 0; i < 24 && d && d <= horizon && !(r.endDate && d > r.endDate); i++) {
         if (d >= t) {
           const inv = buildRecurringInvoice(r, d, company, (data.clients || []).find(c => c.id === r.clientId));
-          const due = addDays(d, delaiJours(company.paymentTermsDays, 30));
+          const due = inv.dueDate;
           // `toBase`, comme la branche des factures clients dix-neuf lignes plus haut : un contrat
           // porte sa devise et `buildRecurringInvoice` la reporte sur chaque facture. Sans la
           // conversion, un abonnement de 800 € entrait dans la prévision pour 800 DT — la courbe
@@ -4588,8 +4590,6 @@
   // devise, le relevé est dans cette devise ; quand elles en mêlent plusieurs, il reste dans celle de
   // la société et chaque pièce étrangère rappelle son montant d'origine. Sans `natif` (la fiche, le
   // menu), tout reste en devise de la société — c'est là qu'on additionne.
-  function releveClient(data, clientId, company, opts) {
-    opts = opts || {};
   // (1.390.388) Ce que les factures et avoirs émis laissent au compte 411, morceau par morceau : le reste à encaisser (le net),
   // plus la retenue que les clients garderont en payant, moins ce qu'on leur doit (trop-perçus, avoirs libres). Un trop-perçu
   // oublié faisait annoncer 194,593 DT de plus au 411 quand la balance en portait 191,599.
@@ -4604,6 +4604,8 @@
     });
     return { ouvert, retenue, enLeurFaveur, ecart: round3(retenue - enLeurFaveur), solde: round3(ouvert + retenue - enLeurFaveur) };
   }
+  function releveClient(data, clientId, company, opts) {
+    opts = opts || {};
     const t = opts.date || today();
     const client = (data.clients || []).find(c => c.id === clientId) || {};
     const lignes = [];
@@ -6524,7 +6526,7 @@
         <table class="totals">
           <tr><td>${L.subtotal}</td><td class="r num">${fmt(t.totalHT)}</td></tr>
           ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
-          ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
+          ${t.fodec ? `<tr><td>FODEC ${pct(t.fodecRate)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
           ${t.stamp ? `<tr><td>${L.stamp}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
           ${t.withholding ? `<tr class="sub"><td>${L.totalTTC}</td><td class="r num">${fmt(t.totalTTC)}</td></tr><tr><td>${L.withholding} ${pct(t.withholdingRate)}${pc}${t.withholdingBase ? ` <span class="dim">${L.on} ${fmt(t.withholdingBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.withholding)}</td></tr>` : ''}
@@ -8315,7 +8317,7 @@
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
-    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
+    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,

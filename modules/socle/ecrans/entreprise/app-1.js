@@ -7784,12 +7784,12 @@
       if (pu === null) toast(`Saisis d'abord le taux de change de la pièce : les prix du catalogue sont en ${company().currency || 'DT'}.`, true);
       return { label: it.label, description: it.description || '', unit: it.unit || '',
         unitPrice: pu === null ? '' : pu, unitCost: cu === null ? '' : cu, vatRate: C.tauxPourRegime(company(), it.vatRate), itemId: it.id,
+        // (1.390.388) Vendu dans une autre devise, son coût reste en dinars : il ne suit aucun taux (C.lineCostBase).
+        ...(C.normCurrency(cur) !== C.normCurrency(company().currency) ? { coutBase: Number(it.unitCost) > 0 ? Number(it.unitCost) : '' } : {}),
         // Un produit fabriqué (sa fiche : « Produit fabriqué : FODEC ») la porte d'office, chez une entreprise qui fabrique.
         ...(fabrique && it.fodec === true ? { fodec: true } : {}),
         // (1.387.58, issue 13, ENTACHATS-14) Un article suivi par lot sort d'office du lot conseillé (celui qui périme le plus
         // tôt sans être périmé) : une vente laissée « sans lot » restait « sans lot −10 » pour toujours. Il se change sur la ligne.
-        // (1.390.388) Vendu dans une autre devise, son coût reste en dinars : il ne suit aucun taux (C.lineCostBase).
-        ...(C.normCurrency(cur) !== C.normCurrency(company().currency) ? { coutBase: Number(it.unitCost) > 0 ? Number(it.unitCost) : '' } : {}),
         ...((isInv || isDelivery) && it.tracked && it.parLot ? (lc => lc ? { lot: lc.lot } : {})(C.lotConseille(data, it.id, doc.date)) : {}) };
     };
     // (1.317.0) Le prix qu'un article montre dans les choix de ce document est celui que sa ligne prendra : celui de la liste
@@ -8404,11 +8404,11 @@
     // coût. Le calculateur rend les prix ; la pièce n'est enregistrée qu'à « Enregistrer ».
     if ($('#calc-prix')) $('#calc-prix').onclick = () => {
       const coutUnitaire = l => {
+        if (Number(l.coutBase) > 0) return Number(C.prixDuCatalogue(l.coutBase, doc, company())) || 0;
         if (l.unitCost !== '' && l.unitCost != null && Number(l.unitCost) > 0) return Number(l.unitCost);
         const q = Number(l.qty) || 0;
         return q ? C.round3(C.lineCost(Object.assign({}, l, { unitCost: '' }), data, doc, company()) / q) : 0;
       };
-        if (Number(l.coutBase) > 0) return Number(C.prixDuCatalogue(l.coutBase, doc, company())) || 0;
       const lignes = doc.lines.map((l, i) => ({ i, label: l.label || '', cout: coutUnitaire(l), tva: Number(l.vatRate) || 0, prix: Number(l.unitPrice) || 0, titre: C.estTitre(l) }));
       const figee = !C.assujettiTVA(company());
       (charte ? prixCalculCharte : prixCalculForm)({ lignes: charte ? lignes.filter(l => !l.titre && (l.label || l.prix)) : lignes, devise: cur, tvaFigee: figee }, res => {
@@ -8947,8 +8947,8 @@
         // (1.356.6) Un avoir n'est pas réglé par le client : la phrase du paiement groupé ne le concerne pas.
         // (1.358.2) Sous le seuil ne dit quelque chose que si le client a une retenue : sans elle (« Retenue aucune »), la phrase
         // donnait une fausse raison — un avoir de 595 DT sur une facture de 3 571 DT se disait « comme sur sa facture ».
-        if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && isAv) points.push([true, `Sous ${C.money(Number(doc.seuilRetenue ?? co.seuilRetenue) || 0, co.currency)} TTC : pas de retenue sur l\'avoir${doc.creditOf ? ', comme sur sa facture' : ''}`, '']);
-        else if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && !isAv) points.push([true, `Sous ${C.money(Number(doc.seuilRetenue ?? co.seuilRetenue) || 0, co.currency)} TTC hors timbre (${C.money(C.round3((t.totalTTC || 0) - (t.stamp || 0)), doc.currency || co.currency)}) : pas de retenue sur la facture. Réglée avec d\'autres d\'un seul paiement de ce montant ou plus, la retenue peut s\'appliquer : À VÉRIFIER avec ton comptable, SkanFact ne la calcule pas sur un paiement groupé`, '']);
+        if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && isAv) points.push([true, `Sous ${C.money(t.seuil, co.currency)} TTC : pas de retenue sur l\'avoir${doc.creditOf ? ', comme sur sa facture' : ''}`, '']);
+        else if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && !isAv) points.push([true, `Sous ${C.money(t.seuil, co.currency)} TTC hors timbre (${C.money(C.round3((t.totalTTC || 0) - (t.stamp || 0)), doc.currency || co.currency)}) : pas de retenue sur la facture. Réglée avec d\'autres d\'un seul paiement de ce montant ou plus, la retenue peut s\'appliquer : À VÉRIFIER avec ton comptable, SkanFact ne la calcule pas sur un paiement groupé`, '']);
       }
       if (isQ) {
         const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), co);
@@ -14871,7 +14871,7 @@
         // Sans ligne chiffrée, le total n'était que le timbre : « 0,000 DT HT · 1,000 DT TTC par
         // facture » sur un contrat vide. On dit ce qui manque au lieu d'annoncer un dinar.
         const tot = () => {
-          const t2 = C.computeTotals({ type: 'facture', lines: r.lines, discountRate: lireChiffre($('input[name=discountRate]', root)), currency: cur, exchangeRate: lireChiffre(txTaux) || '', ...(exportOn() ? { export: true } : {}) }, co0);
+          const t2 = C.computeTotals({ type: 'facture', calcul: 2, lines: r.lines, discountRate: lireChiffre($('input[name=discountRate]', root)), currency: cur, exchangeRate: lireChiffre(txTaux) || '', ...(exportOn() ? { export: true } : {}) }, co0);
           // Sans taux, le TTC n'est pas encore connu : le timbre est en dinars, et le convertir à 1
           // pour 1 afficherait un total faux le temps de la frappe.
           // (1.362.0) Le taux se lit comme il s'écrit (« 3,4 ») : `Number('3,4')` ne valait rien, et le total disait attendre un
@@ -19465,6 +19465,7 @@
     });
   }
 
+  const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr > 0 ? { seuilRetenue: sr } : {}; };
   function newPurchase(kind, supplierId) {
     const date = C.today();
     const sup = supplierId ? supplierById(supplierId) : null;
@@ -19475,6 +19476,9 @@
       subject: '', category: '', notes: '', fees: 0, achatLie: '',
       // Un fournisseur couvert par une attestation d'exonération ce jour-là se voit proposer 0 % (H7).
       withholdingRate: sup ? C.tauxRetenueFournisseur(sup, date) : 0,
+      // (1.390.388) Le seuil du jour, dès la naissance : la facture rangée depuis la pile de l'IA ou depuis des réceptions, sans
+      // passer par l'éditeur, retenait 1 % sous le seuil (l'éditeur le pose encore quand la règle arrive après lui).
+      ...seuilDuJourAchat(),
       // Côté ACHAT, le taux est celui du FOURNISSEUR, pas le nôtre : une entreprise exonérée paie
       // quand même la TVA de ses fournisseurs. Le réglage `defaultVatRate` ne s'applique donc pas ici.
       lines: [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, sup), destination: 'charge', deductible: true }],
@@ -19494,7 +19498,7 @@
     if (!p) return;
     // Une copie est une CRÉATION : elle échappait au garde-fou de la licence depuis la 6.4.0.
     if (licenceBlock('Créer une copie de cet achat', 'achats')) return;
-    const copy = { ...deepCopy(p), id: C.uid(), number: '', date: C.today(), createdAt: Date.now(), payments: [], attachments: [], withholdingCertificate: false, tvaRecuperable: C.assujettiTVA(company()) };
+    const copy = { ...deepCopy(p), id: C.uid(), number: '', date: C.today(), createdAt: Date.now(), payments: [], attachments: [], withholdingCertificate: false, tvaRecuperable: C.assujettiTVA(company()), ...seuilDuJourAchat() };
     // Les réceptions qu'un achat couvre sont les siennes (brique 87) : sa copie n'en couvre aucune, et ses
     // lignes font entrer leur marchandise en stock comme n'importe quel achat.
     delete copy.receptions;
@@ -20054,6 +20058,11 @@
     // l'étranger est libellée en euros ou en dollars : l'écran la montre telle que le fournisseur
     // l'a écrite, et tout ce qui agrège passe par `t.base`.
     let cur = p.currency || company().currency;
+    // (1.390.388) Le montant payé se tape dans la devise du ticket : la case restait marquée DT sur une dépense en euros, et
+    // « au millime » ; qui recopiait les 304,854 DT de son relevé de banque enregistrait 304,854 euros.
+    const auPlusPetit = () => (C.decimalsFor(cur) === 3 ? 'au millime' : 'au centime');
+    const noteTtcVide = () => (cur === company().currency ? `SkanFact en déduit le hors taxes et la TVA, ${auPlusPetit()} : tape ce qui est écrit sur le ticket.`
+      : `Tape le montant du ticket, en ${cur} (pas celui de ton relevé de banque) : SkanFact en déduit le hors taxes et la TVA, ${auPlusPetit()}.`);
     // Le signe de la devise dans la puce du taux (« 1 € = 3,398 DT »), comme la fenêtre de la facture.
     const symb = c => ({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(c)] || c;
     // (1.390.336, essai comptable T17 ; À VÉRIFIER) Une pièce NEUVE garde le seuil de retenue du jour, comme une vente
@@ -20062,11 +20071,6 @@
     // encore elle qui est à l'écran.
     if (isNew && !(Number(p.seuilRetenue) > 0) && bridge.reglesLues) bridge.reglesLues().then(() => {
       const sr = Number(bridge.seuilRetenue()) || 0;
-    // (1.390.388) Le montant payé se tape dans la devise du ticket : la case restait marquée DT sur une dépense en euros, et
-    // « au millime » ; qui recopiait les 304,854 DT de son relevé de banque enregistrait 304,854 euros.
-    const auPlusPetit = () => (C.decimalsFor(cur) === 3 ? 'au millime' : 'au centime');
-    const noteTtcVide = () => (cur === company().currency ? `SkanFact en déduit le hors taxes et la TVA, ${auPlusPetit()} : tape ce qui est écrit sur le ticket.`
-      : `Tape le montant du ticket, en ${cur} (pas celui de ton relevé de banque) : SkanFact en déduit le hors taxes et la TVA, ${auPlusPetit()}.`);
       if (!(sr > 0) || Number(p.seuilRetenue) > 0 || !$('#b-head')) return;
       p.seuilRetenue = sr; refresh();
     }, () => {});
@@ -20751,6 +20755,12 @@
       touch(); drawLines();
     };
     if ($('#b-ttc')) $('#b-ttc').addEventListener('input', appliquerTtc);
+    // La devise ou le taux qui change : l'unité de la case et sa note suivent, et le hors taxes se refait dans la devise choisie.
+    const majTtcDevise = () => {
+      if (!$('#b-ttc')) return;
+      $('#b-ttc-dev').textContent = cur;
+      if ($('#b-ttc').value.trim() === '') $('#b-ttc-note').textContent = noteTtcVide(); else appliquerTtc();
+    };
     body.addEventListener('change', e => { if (e.target.matches('select[data-k=vatRate]')) appliquerTtc(); });
     // Un hors taxes tapé à la main reprend la main : le montant payé s'efface (il ne dirait plus vrai).
     body.addEventListener('input', e => { if (e.target.matches('input[data-k=unitPrice]') && $('#b-ttc')) { $('#b-ttc').value = ''; $('#b-ttc-note').textContent = noteTtcVide(); } });
@@ -20759,12 +20769,6 @@
     if ($('#b-regle-ok')) $('#b-regle-ok').onclick = () => {
       // (1.357.0) Depuis le résumé, rien n'est ouvert à modifier : le geste applique la règle et enregistre la pièce.
       if (lecture) {
-    // La devise ou le taux qui change : l'unité de la case et sa note suivent, et le hors taxes se refait dans la devise choisie.
-    const majTtcDevise = () => {
-      if (!$('#b-ttc')) return;
-      $('#b-ttc-dev').textContent = cur;
-      if ($('#b-ttc').value.trim() === '') $('#b-ttc-note').textContent = noteTtcVide(); else appliquerTtc();
-    };
         p.tvaRecuperable = C.assujettiTVA(company());
         if (persist()) { toast(C.tvaRecuperable(p, company()) ? 'Le régime du jour s\'applique : sa TVA se récupère' : 'Le régime du jour s\'applique : sa TVA entre dans son coût'); render(true); }
         return;
@@ -21177,6 +21181,7 @@
         const pd = $('#ac-puce-dev', head); if (pd) pd.classList.toggle('on', cur !== company().currency);
         drawLines();
       }
+      if (e && e.target && (e.target.name === 'currency' || e.target.name === 'exchangeRate')) majTtcDevise();
       // La nature décide du rattachement (10.2.0) : seuls un avoir et un acompte en ont un, et
       // repasser en facture efface le lien plutôt que de le laisser dormir dans les données.
       if (e && e.target && e.target.name === 'kind') {
@@ -21185,7 +21190,6 @@
         if ($('#b-lignes-hint')) $('#b-lignes-hint').textContent = mots.lignes;
         if ($('#b-titre')) { $('#b-titre').textContent = mots.titre; setWindowTitle('achat', []); }
         if ($('#b-chemin')) $('#b-chemin').textContent = mots.titre;
-      if (e && e.target && (e.target.name === 'currency' || e.target.name === 'exchangeRate')) majTtcDevise();
         const sv = $('#save'); if (sv && isNew) sv.innerHTML = libelleSauver();
         const nl = $('#view .ed-net-tel span'); if (nl) nl.textContent = motNetAchat() || 'Net à payer';
         const lf = $('#b-lie-field', head);
@@ -23112,6 +23116,9 @@
       const b = C.breakEven(data, company(), period());
       const cats = C.expenseCategories(data);
       const pctOf = v => b.breakEven ? Math.min(100, Math.round(v / Math.max(b.breakEven, b.revenue) * 100)) : 0;
+      // (1.390.388) Une année en cours se lit à ce jour : le résultat, l'amortissement, le seuil, et le seuil par mois (rapporté
+      // aux mois commencés ; divisé par douze, trois mois de salaires donnaient le quart de ce qu'il faut vendre).
+      const enCours = String(s.year) === C.today().slice(0, 4), moisComptes = enCours ? Number(C.today().slice(5, 7)) : 12;
       // (1.262.0) La cascade se lit de haut en bas, un signe par ligne ; le point mort à côté, avec sa jauge ; « fixe ou
       // variable » en boutons segmentés, une charge par ligne (règle H-E1 : rien ne bouge sous le curseur).
       const ligne = (signe, txt, v, cls, bulle) => `<div class="mg-c ${cls || ''}"><span><i>${signe}</i>${txt}${bulle ? ' ' + info(bulle) : ''}</span><b>${C.money(v, cur)}</b></div>`;
@@ -23135,9 +23142,6 @@
             ${b.exceptionnel ? ligne(b.exceptionnel > 0 ? '−' : '+', `${b.exceptionnel > 0 ? 'Moins-value' : 'Plus-value'} de cession d'un bien`, Math.abs(b.exceptionnel), '', 'mg.cession') : ''}
             ${b.change ? ligne(b.change < 0 ? '−' : '+', `${b.change < 0 ? 'Perte' : 'Gain'} de change`, Math.abs(b.change), '', 'compta.change') : ''}
             ${ligne('=', b.result < 0 ? 'Perte' : 'Résultat', b.result, `total ${b.result < 0 ? 'rouge' : 'vert'}`)}
-      // (1.390.388) Une année en cours se lit à ce jour : le résultat, l'amortissement, le seuil, et le seuil par mois (rapporté
-      // aux mois commencés ; divisé par douze, trois mois de salaires donnaient le quart de ce qu'il faut vendre).
-      const enCours = String(s.year) === C.today().slice(0, 4), moisComptes = enCours ? Number(C.today().slice(5, 7)) : 12;
           </div>
           ${/* (1.300.0, revue des Marges : l'électricien sans loyer ni bulletin notés) Sans charge fixe notée, le seuil valait
               zéro et la page disait « Tu l'as dépassé » : une phrase rassurante sur un univers vide. Elle dit ce qui manque. */''}

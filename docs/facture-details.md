@@ -174,6 +174,29 @@ fiche » : la case marquée, pas d'autre fenêtre ; Paramètres : la fenêtre, l
 téléphone enregistré, le serveur qui garde le bon matricule, « Corriger mon matricule », puis un client qui
 s'enregistre). Les preuves de `tests/preuves.sh`, section « E5 ».
 
+## 1.390.388 : les mêmes chiffres partout (une agence web qui facture à Tunis, à Lyon et à Berlin)
+
+- **Les règles du jour vivent dans le calcul, pas dans l'éditeur.** Le seuil de la retenue (`retenue.seuil`) et le taux de la
+  FODEC (`fodec.taux`) n'étaient posés que par l'éditeur, sur sa copie : le brouillon d'un contrat, une facture de bons, une
+  commande transformée, une proforma annonçaient 485,806 dans la liste, à l'accueil, au PDF et dans la prévision, pour
+  500,800 à l'émission. La page donne au moteur les règles qu'elle a lues (`poserReglesDuJour`), et `computeTotals` les prend
+  pour ce qui n'est **pas encore émis** et n'en porte pas ; une pièce émise garde ce qu'elle a scellé, un avoir suit sa
+  facture. Le serveur n'appelle jamais cette porte : il lit la règle à la date de la pièce. Arrivées après le premier
+  dessin, ou au retour du réseau, elles redessinent les pages qui en dépendent. À VÉRIFIER : le seuil lui-même.
+- **La facture d'un contrat émis seul garde le taux de FODEC** que le serveur vient d'appliquer (la migration 0288 le rend à
+  celles d'avant), et le brouillon d'un contrat se calcule à la même règle d'arrondi (`calcul: 2`). La prévision de trésorerie
+  l'attend à l'échéance de la fiche du client, et s'arrête avec le contrat.
+- **Le coût d'une prestation reste en dinars** (`coutBase` sur la ligne d'une pièce en devise, posé avec l'article, figé à
+  l'émission) : passé par l'euro, 1 900,000 DT devenaient 1 903,930. Les marges, les affaires et les contrats lisent
+  `lineCostBase` ; une ligne d'avant, qui n'a que son coût en devise, se convertit comme avant.
+- **Le total de la fiche client** ne compte que les factures et avoirs émis, comme « Facturé » en haut de la fiche.
+- **Un seul résultat à ce jour** : l'amortissement de l'année en cours s'arrête à aujourd'hui (`simpleResult`), et le seuil de
+  rentabilité par mois se rapporte aux mois commencés.
+- **La phrase du 411** (Comptabilité › Ventes) se recompte avec la balance : la retenue à venir en plus, les trop-perçus et
+  les avoirs libres en moins (`compteClients`).
+
+Preuves : `V27A` à `V27P` ; essais `tests/moteur/*-1390-388.test.ts` et `tests/web/ventes-1390-388.test.ts`.
+
 ## Ce qui reste (À FAIRE)
 
 - **Les matricules gardés tels qu'écrits avant E4** (sur le serveur d'essai seulement : des entreprises fictives

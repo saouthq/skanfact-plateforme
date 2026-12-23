@@ -16310,8 +16310,8 @@ prouver 'des jours payés sans borne' modules/personnel/moteur/compta-paie.js \
   'round3(p)' \
   'une prime au jour suit les jours payés, arrondie au millime ; une prime fixe passe entière ; une prime vide ne compte pas'
 prouver 'une fiche estimée sans ses primes' modules/personnel/moteur/core-paie.js \
-  'return { bonuses: primesDuMois(employee, t, t) };' \
-  'return { bonuses: [] };' \
+  'return { bonuses: primesDuMois(employee, t, t), year: an, month: m };' \
+  'return { bonuses: [], year: an, month: m };' \
   'une prime au jour suit les jours payés, arrondie au millime ; une prime fixe passe entière ; une prime vide ne compte pas'
 prouver 'le bulletin du mois sans les primes de la fiche' modules/personnel/moteur/core-paie.js \
   'bonuses: [...primesDuMois(employee, total - hors - absentDays, total), ...Compta.primeAncienneteDuMois(' \
@@ -22791,7 +22791,7 @@ prouver 'marges 1.263 g : un devis refusé compte dans le prévu' modules/socle/
   "    const prevus = quotes.filter(q => q.status !== 'refusé');" "    const prevus = quotes;" \
   'le prévu vient des devis non refusés ; sans devis, il n'\''y a pas de prévu'
 prouver 'marges 1.263 h : un mois compte aussi le premier jour du suivant' modules/socle/moteur/core-1.js \
-  "      const b = breakEven(data, company, { from, to });" "      const b = breakEven(data, company, { from, to: addDays(to, 1) });" \
+  "      const b = breakEven(data, company, { from, to }, t);" "      const b = breakEven(data, company, { from, to: addDays(to, 1) }, t);" \
   'l'\''année mois par mois : la somme des douze résultats est le résultat de l'\''année (exemple de cinq ans)'
 prouver 'marges 1.263 i : les heures ne comptent pas dans le coût de l'\''affaire' modules/socle/moteur/core-1.js \
   "    const cost = round3(achats + stockSorti + mainOeuvre);" "    const cost = round3(achats + stockSorti);" \
@@ -23216,7 +23216,7 @@ prouver 'paie 10.1-10 a : le salaire prévu sans les primes de la fiche' modules
   'return computePayslip(e, saisieDeLaFiche(e, sPaie, { data, year: y, month: m }), sPaie) || {};' 'return computePayslip(e, {}, sPaie) || {};' \
   "$PTR3"
 prouver 'paie 10.1-10 b : le coût d'"'"'une heure sans les primes de la fiche' modules/socle/moteur/core-1.js \
-  'computePayslip(emp, saisieDeLaFiche(emp, s), s).employerCost' 'computePayslip(emp, {}, s).employerCost' \
+  'computePayslip(emp, saisieDeLaFiche(emp, s, { year, month }), s).employerCost' 'computePayslip(emp, {}, s).employerCost' \
   "$PTR3"
 prouver 'paie 10.1-10 c : le contrôle d'"'"'une avance sans les primes de la fiche' modules/personnel/ecrans/entreprise/paie.js \
   'net = emp ? C.computePayslip(emp, C.saisieDeLaFiche(emp, st), st).net : 0;' 'net = emp ? C.computePayslip(emp, {}, st).net : 0;' \
@@ -32100,7 +32100,7 @@ prouver 'les Statistiques qui disent « à reverser » de la TVA collectée (1.3
   '</b>, avoirs déduits${Math.abs(cur1.cession.tva)' '</b>, à reverser, avoirs déduits${Math.abs(cur1.cession.tva)' \
   'les Statistiques disent la TVA collectée sans « à reverser »'
 prouver 'Reste à encaisser sans la retenue du 411 (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
-  '${rsOpen > 0.0005 ? ` · le compte 411 porte ${C.money(rsOpen, cur)} de plus : la retenue que tes clients garderont en payant` : '\'''\''}' '' \
+  "'facture ouverte', 'factures ouvertes')}\${dit411}" "'facture ouverte', 'factures ouvertes')}" \
   '« Reste à encaisser » et « Tu dois » disent l'\''écart avec les comptes 411 et 401'
 prouver 'Tu dois sans la retenue gardée (1.388.61)' modules/socle/ecrans/entreprise/app-1.js \
   '${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : '\'''\''}' '' \
@@ -34051,7 +34051,7 @@ prouver 'v10 1.390.114 a : l emission ne fige pas le cout' modules/socle/ecrans/
   $'if (doc.type === \'facture\' || doc.type === \'avoir\') C.figerCouts(doc, data, company());' $'if (false) C.figerCouts(doc, data, company());' \
   "$V10AM1"
 prouver 'v10 1.390.114 b : le cout fige suit le cout du jour' modules/socle/moteur/core-1.js \
-  $'      if (c > 0) l.unitCost = round3(c / q);' $'      void c;' \
+  $'      l.unitCost = round3(c / q);\n' $'' \
   "$V10AM2"
 prouver 'v10 1.390.114 c : la ligne hors d echelle se tait' modules/socle/ecrans/entreprise/app-1.js \
   $'Math.abs((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 1e9) r.push(' $'Math.abs((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 1e99) r.push(' \
@@ -37800,6 +37800,72 @@ prouver $'V21B — qui valide un dossier passe derrière son associé dans « su
 
 prouver $'V21C — une hausse de rôle abaisse un dossier ouvert plus largement' base/migrations/0280_role_suivi_par_les_dossiers.sql $'socle.rang_de_role(p_role) < socle.rang_de_role(v_avant) and ' $'' $'vaut tout de suite sur les dossiers déjà confiés'
 prouver $'V21D — deux invitations attendent ensemble à la même adresse' base/migrations/0280_role_suivi_par_les_dossiers.sql $'create trigger une_seule_invitation after insert on socle.invitation\n  for each row when (new.organisation is not null)' $'create trigger une_seule_invitation after insert on socle.invitation\n  for each row when (false)' $'vaut tout de suite sur les dossiers déjà confiés'
+
+# 1.390.388 : les mêmes chiffres partout (Y9, Y14, Y17, Y19, Y20, Y21, M38).
+prouver $'V27A — un brouillon né hors de l\'éditeur calcule sans le seuil du jour' modules/socle/moteur/core-1.js \
+  $'|| seuilDuJour(doc);' \
+  $'|| 0;' \
+  $'le brouillon d\'un contrat sous le seuil ne retient rien ; au-dessus, il retient'
+prouver $'V27B — une facture émise sans seuil perd la retenue qu\'elle a scellée' modules/socle/moteur/core-1.js \
+  $'(doc.type === \'facture\' && !doc.number) || doc.type === \'proforma\'' \
+  $'doc.type === \'facture\' || doc.type === \'proforma\'' \
+  $'une pièce émise garde ce qu\'elle a scellé, un avoir se juge sur sa facture'
+prouver $'V27C — la page lit le seuil et ne le donne pas au moteur' web/public/plateforme/pont.js \
+  $'.SkanCore.poserReglesDuJour({ seuilRetenue, tauxFodec });' \
+  $'.SkanCore.poserReglesDuJour({});' \
+  $'(Y9) le brouillon d\'un contrat dit le même net dans la liste, à l\'accueil et à l\'émission'
+prouver $'V27D — la règle arrivée après le premier dessin ne redessine rien' modules/socle/ecrans/entreprise/app-2.js \
+  $'      if (reglesDuDessin() === reglesDessinees) return;\n' \
+  $'      if (reglesDuDessin()) return;\n' \
+  $'(Y9) le brouillon d\'un contrat dit le même net dans la liste, à l\'accueil et à l\'émission'
+prouver $'V27E — la facture d\'un contrat émis seul perd son taux de FODEC' serveur/v10/dossier.ts \
+  $'const fodecLu = sansTauxFodec && r.totaux.fodec !== 0n ?' \
+  $'const fodecLu = sansTauxFodec && r.totaux.fodec === 1n ?' \
+  $'la facture d\'un contrat qui porte la FODEC dit la même somme partout'
+prouver $'V27F — la migration 0288 donne un taux à une pièce sans FODEC' base/migrations/0288_fodec_factures_des_contrats.sql \
+  $'   and coalesce(v.fodec, 0) <> 0\n' \
+  $'' \
+  $'la facture d\'un contrat qui porte la FODEC dit la même somme partout'
+prouver $'V27G — le brouillon d\'un contrat garde l\'ancienne règle d\'arrondi' modules/socle/moteur/core-1.js \
+  $'      calcul: 2, discountRate: rec.discountRate || 0,' \
+  $'      discountRate: rec.discountRate || 0,' \
+  $'(Y9-c) le brouillon de l\'écran et la facture émise seule, au même millime'
+prouver $'V27H — la prévision attend la facture d\'un contrat au délai des réglages' modules/socle/moteur/core-2.js \
+  $'          const due = inv.dueDate;\n' \
+  $'          const due = addDays(d, delaiJours(company.paymentTermsDays, 30));\n' \
+  $'la prévision de trésorerie compte la facture d\'un contrat à sa vraie somme, à son échéance, jusqu\'à sa fin'
+prouver $'V27I — la prévision facture un contrat après sa fin' modules/socle/moteur/core-2.js \
+  $' && !(r.endDate && d > r.endDate); i++) {\n        if (d >= t) {' \
+  $'; i++) {\n        if (d >= t) {' \
+  $'la prévision de trésorerie compte la facture d\'un contrat à sa vraie somme, à son échéance, jusqu\'à sa fin'
+prouver $'V27J — le total de la fiche client compte un brouillon' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const comptent = emises.length ? emises : ventes;' \
+  $'    const comptent = ventes;' \
+  $'(M38) le total de la fiche client ne compte que les pièces émises'
+prouver $'V27K — l\'année en cours retire l\'amortissement jusqu\'au 31 décembre' modules/socle/moteur/core-2.js \
+  $'period && period.to > t ? { ...period, to: t } : period' \
+  $'period' \
+  $'le haut de la page, le cumul des mois et la Comptabilité disent le même résultat'
+prouver $'V27L — le coût d\'une vente en euros passe par l\'euro' modules/socle/moteur/core-1.js \
+  $'sign * lineCostBase(l, data, d, company)' \
+  $'sign * toBase(d, c, company)' \
+  $'la marge par client compte le coût en dinars, quel que soit le taux de la facture'
+prouver $'V27M — le 411 oublie ce qu\'on doit aux clients' modules/socle/moteur/core-2.js \
+  $'ecart: round3(retenue - enLeurFaveur)' \
+  $'ecart: retenue' \
+  $'la retenue à venir en plus, le trop-perçu et l\'avoir libre en moins'
+prouver $'V27N — la case du montant payé reste marquée DT sur une dépense en euros' modules/socle/ecrans/entreprise/app-1.js \
+  $'      $(\'#b-ttc-dev\').textContent = cur;\n' \
+  $'' \
+  $'(Y14) une dépense en euros se tape en euros'
+prouver $'V27O — une estimation de salaire n\'a pas de mois' modules/personnel/moteur/core-paie.js \
+  $'bonuses: primesDuMois(employee, t, t), year: an, month: m };' \
+  $'bonuses: primesDuMois(employee, t, t) };' \
+  $'le net estimé de la fiche et la prévision suivent la même règle que le bulletin, au mois du jour'
+prouver $'V27P — un achat copié ou rangé sans l\'éditeur naît sans le seuil' modules/socle/ecrans/entreprise/app-1.js \
+  $'const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr > 0 ?' \
+  $'const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr < 0 ?' \
+  $'(Y9) un achat copié d\'une pièce ancienne prend le seuil du jour'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

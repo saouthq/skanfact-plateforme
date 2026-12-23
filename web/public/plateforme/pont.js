@@ -1360,17 +1360,16 @@
       // (1.136.0) Tant que le serveur n'a pas répondu, la page dit qu'elle s'ouvre (poste.js, « L'ouverture »).
       poste.ouverture('ton entreprise');
       avancerAbonnement(); const remisesLues = /** @type {Promise<any[]>} */ (new Promise((ok) => { avancerRemises = () => ok(lireRemises()); })); // (1.390.211) avec le dossier quand sa copie dit qu'on voit tout (S2, `relire`), sinon après lui
-      // (1.155.0) Le seuil de la retenue à la source, lu à la règle du jour (`retenue.seuil`, en millimes) : l'écran le
-      // pose sur chaque brouillon de facture (core.js, computeTotals), comme le serveur le lit à la date de la pièce.
-      // Sans réponse (hors ligne, règle inconnue) : pas de seuil, la règle qui ne fait rien. Non attendues, leur fin se dit (`reglesLues`, 1.357.0).
-      const lireSeuil = appel('GET', `/regles/retenue.seuil?date=${new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })}`).then((r) => {
-        seuilRetenue = r && r.valeur != null && /^\d+$/.test(String(r.valeur)) ? Number(r.valeur) / 1000 : 0;
-      }).catch(() => { /* hors ligne : on garde le seuil déjà connu */ });
-      // (1.155.0) Le taux de la FODEC, de la même façon : l'écran le pose sur un brouillon dont une ligne la porte. Inconnu,
-      // la FODEC vaut zéro (le serveur fait de même) : jamais un taux inventé.
-      const lireFodec = appel('GET', `/regles/fodec.taux?date=${new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })}`).then((r) => {
-        tauxFodec = r && r.valeur != null && /^\d+$/.test(String(r.valeur)) ? Number(r.valeur) / 10000 : 0;
-      }).catch(() => { /* hors ligne : on garde le taux déjà connu */ }); reglesLues = Promise.all([lireSeuil, lireFodec]).then(() => undefined); void appel('GET', '/efacture/signataire').then((lu) => { signaturePrete = !!(lu && lu.branche && lu.signataire); }).catch(() => undefined);
+      // (1.155.0) Le seuil de la retenue à la source et le taux de la FODEC, lus à la règle du jour (`retenue.seuil`, en millimes ;
+      // `fodec.taux`, en millionièmes), comme le serveur les lit à la date de la pièce. Règle inconnue : zéro, celle qui ne fait
+      // rien, jamais un taux inventé. Hors ligne, on garde ce qu'on sait, et (1.390.388) on relit au retour du réseau. Non
+      // attendues, leur fin se dit (`reglesLues`, 1.357.0) ; le moteur les pose sur ce qui n'est pas émis (`poserReglesDuJour`).
+      const lireRegle = (/** @type {string} */ code, /** @type {number} */ diviseur) => appel('GET', `/regles/${code}?date=${new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })}`)
+        .then((r) => (r && r.valeur != null && /^\d+$/.test(String(r.valeur)) ? Number(r.valeur) / diviseur : 0));
+      const lireLesRegles = () => { reglesLues = Promise.all([lireRegle('retenue.seuil', 1000).then((v) => { seuilRetenue = v; }, () => undefined), lireRegle('fodec.taux', 10000).then((v) => { tauxFodec = v; }, () => undefined)])
+        .then(() => { /** @type {any} */ (window).SkanCore.poserReglesDuJour({ seuilRetenue, tauxFodec }); }); };
+      lireLesRegles(); window.addEventListener('online', lireLesRegles);
+      void appel('GET', '/efacture/signataire').then((lu) => { signaturePrete = !!(lu && lu.branche && lu.signataire); }).catch(() => undefined);
       const attente = await poste.lireAttente(ent).catch(() => null);
       await lireFileTickets();
       try {

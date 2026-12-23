@@ -1500,6 +1500,17 @@
     });
     return out;
   }
+  // (1.390.388) Les règles du jour que la page a lues au serveur : le seuil de la retenue (`retenue.seuil`, en dinars) et le
+  // taux de la FODEC (`fodec.taux`, en %). L'éditeur seul les posait, sur SA copie : une facture née ailleurs (un contrat, des
+  // bons, une commande transformée) annonçait 485,806 dans la liste et dans son PDF pour 500,800 à l'émission. Le calcul les
+  // prend pour ce qui n'est pas encore émis et n'en porte pas ; une pièce émise garde ce qu'elle a scellé. Le serveur ne les
+  // pose jamais (il lit la règle à la date de la pièce) : zéro, elles ne font rien.
+  let reglesDuJour = { seuilRetenue: 0, tauxFodec: 0 };
+  function poserReglesDuJour(r) { reglesDuJour = { seuilRetenue: Number((r || {}).seuilRetenue) || 0, tauxFodec: Number((r || {}).tauxFodec) || 0 }; }
+  const nonDit = v => v === undefined || v === null || v === '';
+  // Une facture sans numéro, ou une proforma. Un avoir se juge sur la facture qu'il corrige (l'éditeur le fait).
+  const seuilDuJour = doc => (doc.type === 'facture' && !doc.number) || doc.type === 'proforma' ? reglesDuJour.seuilRetenue : 0;
+  const fodecDuJour = doc => (doc.type === 'facture' || doc.type === 'avoir') && !doc.number ? reglesDuJour.tauxFodec : 0;
   function computeTotals(doc, company) {
     // 10.14.1 — une pièce se calcule aux décimales de SA devise : au millime pour le dinar, au
     // centime pour l'euro ou le dollar. Calculée au millime, une facture en euros imprimait
@@ -1552,7 +1563,7 @@
     // HT mais pas de la base de la TVA (« Net HT − 475,000 », « TVA 19 % sur − 500,000 »). La même règle que le serveur.
     const factor = discountable !== 0 ? (discountable - remiseCalculee) / discountable : 1;
     const vatByRate = {};
-    let fodec = 0, fodecBase = 0;   // fodecBase (FISC-8) : la base remisée des lignes qui portent la FODEC, que l'imprimé dit
+    let fodec = 0, fodecBase = 0, fodecRate = 0;   // fodecRate : le taux qui a servi ; fodecBase (FISC-8) : la base remisée des lignes qui portent la FODEC, que l'imprimé dit
     // (plateforme, 1.275.0, audit du 04/11/2026, G04) La règle de calcul de la pièce (`calcul`, gardée avec elle, la même
     // que le serveur : moteur/piece.ts, `repartir`). Absente : celle de la v10 (la remise arrondie ligne à ligne, la TVA
     // d'un taux arrondie à chaque ligne ajoutée), pour qu'une pièce d'avant se relise au millime où elle a été émise. 2 :
@@ -1584,7 +1595,8 @@
       // `fodec.taux` du serveur et gelé à l'émission) sur sa base remisée, arrondi à la ligne, ajouté à la base de son
       // taux de TVA. La même règle que le serveur (moteur/piece.ts). Une pièce « prix TTC » n'en porte jamais.
       // À VÉRIFIER avec un comptable : l'assiette et l'entrée dans la base de la TVA.
-      const tauxFodec = Number(doc.fodecRate) || 0;
+      const tauxFodec = nonDit(doc.fodecRate) ? fodecDuJour(doc) : Number(doc.fodecRate) || 0;
+      fodecRate = tauxFodec;
       lines.forEach(l => {
         if (l.titre) return;
         const remisee = rd(l.noDiscount || discountable === 0 ? l.ht : regle2 ? partRepartie(l.ht) : l.ht * factor);
@@ -1635,8 +1647,9 @@
     // ne porte pas de retenue (réglée avec d'autres d'un seul paiement, elle peut s'appliquer : À VÉRIFIER, rien ne la calcule). Comparé en
     // dinars, au millime, comme le serveur. Sans seuil connu, rien ne change.
     // Le seuil est gardé SUR la pièce (`seuilRetenue`, posé par l'écran au brouillon, scellé à l'émission) : une loi qui
-    // le change ne réécrit pas une facture déjà faite. Une pièce d'avant n'en a pas : celui de l'entreprise, sinon aucun.
-    const seuil = doc.seuilRetenue != null && doc.seuilRetenue !== '' ? Number(doc.seuilRetenue) || 0 : Number((company || {}).seuilRetenue) || 0;
+    // le change ne réécrit pas une facture déjà faite. Une pièce d'avant n'en a pas : celui de l'entreprise, sinon la règle
+    // du jour si rien n'est encore émis (1.390.388), sinon aucun.
+    const seuil = !nonDit(doc.seuilRetenue) ? Number(doc.seuilRetenue) || 0 : Number((company || {}).seuilRetenue) || seuilDuJour(doc);
     // La retenue et son seuil portent sur le TTC hors timbre, FODEC comprise (comme le serveur).
     const horsTimbre = rd(netHT + fodec + totalVAT);
     const sousLeSeuil = seuil > 0 && round3(horsTimbre * rateOf(doc, company)) < seuil;
@@ -1646,7 +1659,7 @@
     // aller-retour par la devise (1 / 3,35 = 0,30 € ; 0,30 × 3,35 = 1,005), il était déclaré 1,002 DT.
     const stampBase = stampApplies ? round3(timbreDu) : 0;
     // (1.390.83, CALCV-5) La base de la retenue se dit comme celle de la TVA et de la FODEC : le TTC hors timbre.
-    return { lines, totalHT, discountRate, discount, discountBase: discountable, discountPartiel: lines.some(l => l.noDiscount), netHT, vatByRate, totalVAT, fodec, fodecBase, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil };
+    return { lines, totalHT, discountRate, discount, discountBase: discountable, discountPartiel: lines.some(l => l.noDiscount), netHT, vatByRate, totalVAT, fodec, fodecBase, fodecRate, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil, seuil };
   }
 
   // ---------- le lot de calcul (10.14.0, saturation) ----------
@@ -2347,7 +2360,9 @@
       // (1.362.0) La vente à l'exportation du contrat passe à chaque facture : sans TVA (lignes à 0 %) et sans timbre.
       ...(rec.export === true ? { export: true } : {}),
       lines: (rec.lines || []).map(l => ({ ...l, ...(rec.export === true && l.kind !== 'titre' ? { vatRate: 0 } : {}), label: fillTemplate(l.label, vars), description: fillTemplate(l.description || '', vars) })),
-      discountRate: rec.discountRate || 0, applyStamp: !(client && client.stampExempt), notes: fillTemplate(rec.notes || '', vars), payments: [],
+      // (1.390.388) La règle de calcul des pièces neuves (1.275.0), comme la facture que le serveur émet seul : le même contrat
+      // donnait 72,445 en brouillon et 72,446 émis.
+      calcul: 2, discountRate: rec.discountRate || 0, applyStamp: !(client && client.stampExempt), notes: fillTemplate(rec.notes || '', vars), payments: [],
       withholdingRate: Number(rec.withholdingRate) || 0, recurringId: rec.id, lang: rec.lang || company.defaultLang || 'fr', currency: rec.currency || company.currency, exchangeRate: rec.exchangeRate || ''
     };
   }
@@ -3319,7 +3334,22 @@
     }
     return { cout: fiche, source: fiche > 0 ? 'fiche' : '', fiche };
   }
+  // (1.390.388) Le coût d'une prestation se tient en DINARS : vendue en euros, sa ligne le garde tel quel (`coutBase`, posé
+  // avec l'article). `unitCost`, lui, est dans la devise de la pièce, au centime et au taux du jour où la ligne est née :
+  // 1 900,000 DT de coût devenaient 561,30 € au taux du devis (3,385), puis 1 903,930 DT au taux de la facture (3,392).
+  const coutEnBase = line => (line.coutBase !== '' && line.coutBase != null && Number.isFinite(Number(line.coutBase)) ? Number(line.coutBase) : null);
+  // Le même coût, dans la devise de l'entreprise : ce que lisent les marges, les affaires et les contrats.
+  function lineCostBase(line, data, doc, company) {
+    const propre = coutEnBase(line), q = Number(line.qty) || 0;
+    if (propre !== null) return round3(propre * q);
+    if (line.unitCost !== '' && line.unitCost != null && Number.isFinite(Number(line.unitCost))) return toBase(doc, lineCost(line, data, doc, company), company);
+    return lineCost(line, data);   // le coût de l'article, tenu dans la devise de l'entreprise
+  }
   function lineCost(line, data, doc, company) {
+    if (coutEnBase(line) !== null && doc && company) {
+      const cu = prixDuCatalogue(coutEnBase(line), doc, company);
+      return cu == null ? 0 : round3(cu * (Number(line.qty) || 0));
+    }
     if (line.unitCost !== '' && line.unitCost != null && Number.isFinite(Number(line.unitCost))) {
       return round3((Number(line.unitCost) || 0) * (Number(line.qty) || 0));
     }
@@ -3334,22 +3364,7 @@
   }
 
   // (1.390.114, revue du 30/11, ENTACHATS-5) Le coût d'une ligne se FIGE à l'émission, comme le timbre : sans ça, la marge
-  // (1.390.388) Le coût d'une prestation se tient en DINARS : vendue en euros, sa ligne le garde tel quel (`coutBase`, posé
-  // avec l'article). `unitCost`, lui, est dans la devise de la pièce, au centime et au taux du jour où la ligne est née :
-  // 1 900,000 DT de coût devenaient 561,30 € au taux du devis (3,385), puis 1 903,930 DT au taux de la facture (3,392).
-  const coutEnBase = line => (line.coutBase !== '' && line.coutBase != null && Number.isFinite(Number(line.coutBase)) ? Number(line.coutBase) : null);
-  // Le même coût, dans la devise de l'entreprise : ce que lisent les marges, les affaires et les contrats.
-  function lineCostBase(line, data, doc, company) {
-    const propre = coutEnBase(line), q = Number(line.qty) || 0;
-    if (propre !== null) return round3(propre * q);
-    if (line.unitCost !== '' && line.unitCost != null && Number.isFinite(Number(line.unitCost))) return toBase(doc, lineCost(line, data, doc, company), company);
-    return lineCost(line, data);   // le coût de l'article, tenu dans la devise de l'entreprise
-  }
   // d'une facture émise suivait le coût moyen du jour, et un achat plus cher après coup la faisait baisser (FAC-2026-001 à
-    if (coutEnBase(line) !== null && doc && company) {
-      const cu = prixDuCatalogue(coutEnBase(line), doc, company);
-      return cu == null ? 0 : round3(cu * (Number(line.qty) || 0));
-    }
   // « 24,600 DT » au lieu de 26,544, Marges et Statistiques à 40,500 au lieu de 43,416). Une ligne qui porte déjà son coût
   // le garde ; une ligne sans article connu n'en reçoit pas (zéro n'est pas un coût décidé).
   function figerCouts(doc, data, company) {
@@ -3391,6 +3406,7 @@
       if (c > 0) known++;
       revenue = round3(revenue + sign * round3(l.ht * factor));
       cost = round3(cost + sign * c);
+      costBase = round3(costBase + sign * lineCostBase(l, data, doc, company));
     });
     const margin = round3(revenue - cost);
     return {
@@ -3406,7 +3422,6 @@
   // (× 1,6), une marge sur le coût (+ 60 %), un taux de marque (la marge rapportée au prix de vente,
   // 37,5 % pour le même prix), ou un prix TTC qu'on vise en rayon. Aucune règle n'est écrite en dur
   // (5.0.0) : le calculateur applique celle qu'on lui donne, et `company.calculPrix` retient la
-      costBase = round3(costBase + sign * lineCostBase(l, data, doc, company));
   // dernière. Le prix se calcule en UNITÉS MINIMALES entières (le millime, le centime) : un flottant
   // arrondi deux fois donne un TTC qui ne retombe pas sur le prix d'étiquette.
   const MODES_PRIX = [

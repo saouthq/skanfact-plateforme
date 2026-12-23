@@ -495,3 +495,11 @@ la demande du cabinet ; ↶ et « Rétablir », Ctrl Z ; le brouillon repris sur
 (la dépense payée à la caisse, vue au serveur), `tests/web/complements.test.ts` (le XML joint, vu au serveur sous son type),
 `tests/socle/pieces-jointes.test.ts` (un TEIF se joint ; un SVG, un autre XML, un script, une entité, non),
 `tests/web/achats-lot.test.ts` (la retenue en titre de la fenêtre du règlement) ; leurs preuves dans `tests/preuves.sh`.
+
+## 1.390.388 : le seuil dès la naissance, la devise du ticket
+
+- Un achat **neuf** porte le seuil de la retenue dès qu'il naît (`newPurchase`, `duplicatePurchase`), et plus seulement quand
+  l'éditeur s'ouvre : une facture rangée depuis la pile, depuis des réceptions, ou copiée d'une pièce ancienne retenait 1 %
+  sous 1 000 DT. Un achat déjà enregistré ne change pas.
+- « Montant payé (TTC) » d'une dépense dit **sa** devise et se compte au centime en euros ; la note dit combien cela fait en
+  dinars au taux tapé (89,40 EUR, soit 304,854 DT).
