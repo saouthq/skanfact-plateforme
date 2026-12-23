@@ -143,6 +143,7 @@ describe('les prix, à l\'écran', () => {
     await p.locator('[data-tel-l="0"]').click({ timeout: 15_000 });
     await expect.poll(async () => net(await p.locator('#tf-ttc-tot').innerText().catch(() => '')), { timeout: 5_000 }).toBe('soit 14,93 TTC');
     expect(net(await p.locator('.t-feuille [data-tf-ttc]').inputValue())).toBe('14,93');
+    expect(net(await p.locator('.t-feuille [data-tf=unitPrice]').inputValue())).toBe('12,55');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'prix-390-4-euros.png') });
     await cx.close();
     expect(erreurs).toEqual([]);

@@ -38506,7 +38506,7 @@ prouver $'V25AJ : une promotion sur un produit fabriqué tait le prix de la cais
   $'${caisseDit(x, it)}</td>' $'</td>' \
   $'cocher « Produit fabriqué » garde le hors taxe'
 prouver $'V25AK : au téléphone, un centime de trop en euros' modules/socle/ecrans/entreprise/app-1.js \
-  $'const ttcUnitaire = () => brouillon.unitPrice * (1 + brouillon.vatRate / 100);' $'const ttcUnitaire = () => C.round3(brouillon.unitPrice * (1 + brouillon.vatRate / 100));' \
+  $'const ttcUnitaire = () => C.money(brouillon.unitPrice * (1 + brouillon.vatRate / 100), null, dec);' $'const ttcUnitaire = () => C.money(C.round3(brouillon.unitPrice * (1 + brouillon.vatRate / 100)), null, dec);' \
   $'au téléphone, une ligne en euros dit le même prix TTC'
 prouver $'V25AL : « 4 » et 4,280 vont ensemble à 19 %' modules/socle/moteur/core-2.js \
   $' && (dec >= 3 || Math.abs(exact - prix) <= 0.01 * exact)' $'' \
@@ -38636,6 +38636,16 @@ prouver $'V30Z11 — le menu dit « Catalogue », la page « Prestations »' mod
 prouver $'V30Z12 — la pastille « Hors ligne » se redessine sans fin sous le doigt' web/public/plateforme/barre.js $'if (zone.dataset.html !== html) { zone.innerHTML = html;' $'if (zone.innerHTML !== html) { zone.innerHTML = html;' $'la pastille « Hors ligne » se touche et dit sa phrase'
 prouver $'V30Z13 — la feuille des gestes couvre la bulle du guide' web/public/plateforme/piece.css $'z-index: 86 !important' $'z-index: 1000 !important' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
 prouver $'V30Z14 — un guide nomme une ligne de menu avec la phrase grise dessous' web/public/v10/visite.js $'const ligne = el.querySelector(\'.rm-l\');' $'const ligne = null;' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
+
+# 1.390.391 — les croisements entre les cinq chantiers.
+prouver $'V21P — la feuille d\'une ligne, au téléphone, écrit trois décimales en euros' modules/socle/ecrans/entreprise/app-1.js \
+  $'voile.className = \'t-voile\'; voile.dataset.devise = cur;' \
+  $'voile.className = \'t-voile\';' \
+  $'au téléphone, une ligne en euros dit le même prix TTC que le bas de sa feuille'
+prouver $'V21Q — le numéro tapé sur une facture lue se perd quand on touche « Remplir la pièce »' modules/socle/ecrans/entreprise/lecture.js \
+  $'numero = tete.number = num.value.trim(); };' \
+  $'numero = num.value.trim(); };' \
+  $'le numéro tapé sur une photo lue, puis « Remplir la pièce » : un seul toucher'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

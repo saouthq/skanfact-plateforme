@@ -200,7 +200,7 @@ describe('la fiche d\'un client, telle que la maquette', () => {
     await cx.setOffline(true);
     await expect.poll(async () => (await bandeaux())[0]).toBe('Pas de réseau : la fiche est celle que ce poste a gardée — tu lis les fiches, tu appelles, tu notes. Ce qu\'ils te doivent date de la dernière connexion ; une facture ne s\'émet pas sans réseau, une relance non plus.');
     expect(await principal()).toEqual(['Nouvelle facture']);
-    expect(await p.locator('#view .cf-tete .actions .btn').evaluateAll((l) => l.map((b) => (b as HTMLElement).innerText.trim()))).toEqual(['Guide-moi', 'Nouveau devis', 'Relevé de compte', '', 'Nouvelle facture']);
+    expect(await p.locator('#view .cf-tete .actions .btn:visible').evaluateAll((l) => l.map((b) => (b as HTMLElement).innerText.trim()))).toEqual(['Guide-moi', 'Nouveau devis', 'Relevé de compte', '', 'Nouvelle facture']);
     await cx.setOffline(false);
     await expect.poll(() => principal()).toEqual([`Relancer ${numero('f3')}`]);
 

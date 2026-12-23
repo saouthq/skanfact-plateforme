@@ -77,7 +77,8 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
   it('la lecture qui ne se charge pas n\'envoie pas la photo ; elle le dit, et le geste suivant réussit', async () => {
     const n = await nadia();
     reponse = TICKET;
-    const { p, fermer } = await ouvrir(n.jeton, n.ent);
+    // Sans le service des écrans : il garde lecture.js dès qu'il a le temps, et la page l'aurait déjà.
+    const { p, fermer } = await ouvrir(n.jeton, n.ent, { serviceWorkers: 'block' });
     let parties = 0;
     p.on('request', (r) => { if (r.method() === 'POST' && /\/lecture/.test(new URL(r.url()).pathname)) parties += 1; });
     await p.route(/\/v10\/lecture\.js/, (r) => r.abort());
