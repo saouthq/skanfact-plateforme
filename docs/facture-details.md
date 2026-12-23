@@ -210,6 +210,13 @@ Preuves : `V27A` à `V27P` ; essais `tests/moteur/*-1390-388.test.ts` et `tests/
   s'imprime telle qu'écrite, et le dossier garde la française), le dinar « TND » (au cours, au total, au capital, au relevé),
   la « Invoice » qu'un avoir corrige. Le slogan et le pied ont leur version anglaise dans Réglages › Modèle de facture, sous
   « J'ai des clients étrangers » ; vide, la française s'imprime.
+- **Un devis en devise passe en vente à l'exportation**, comme une facture : « Avant d'envoyer » pose la question, et la case
+  est dans la puce « Devise » (la proforma aussi). La facture, l'acompte, le solde, l'avoir et le contrat qu'on en tire le
+  restent. Elle ne se propose pas quand un acompte est déjà facturé avec sa TVA : le solde à 0 % ne rendrait pas cette TVA au
+  client (2 152,00 € payés pour un devis de 2 000) ; l'écran dit de l'annuler d'abord par un avoir. Un client d'ici, le retour
+  au dinar ou la case décochée rendent la TVA (`quitterExport` : celle de l'article, sinon celle de l'entreprise), et l'écran
+  le dit. **À VÉRIFIER** avec un comptable : un site web fait pour un client de Berlin est-il une exportation, et avec quelle
+  mention exacte ? Rien ne se coche tout seul.
 
 Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglais-1390-388`, `tests/web/ventes-export-1390-388`.
 

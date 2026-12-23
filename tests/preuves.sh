@@ -37950,6 +37950,32 @@ prouver $'V28I — le pied en anglais jamais imprimé' modules/socle/moteur/core
   $'company.footer' \
   $'(Y1, Y8) la ville et le pays tapés sur la fiche s\'impriment, le slogan et le pied anglais aussi'
 
+# 1.390.388 — le devis en vente à l'exportation, et ce qui l'en sort (Y10).
+prouver $'V28J — la facture d\'un devis d\'export retrouve son timbre' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (quote.export === true && !lines.some(l => l.noDiscount && Number(l.vatRate) > 0)) inv.export = true;\n' \
+  $'' \
+  $'(Y10) un devis en euros passe en vente à l\'exportation, et sa facture comme son acompte le restent'
+prouver $'V28K — la question de l\'export ne se pose pas sur un devis' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const exportPossible = () => (isInv || isQ || isProforma) && !acompteTaxe();' \
+  $'    const exportPossible = () => isInv && !acompteTaxe();' \
+  $'(Y10) un devis en euros passe en vente à l\'exportation, et sa facture comme son acompte le restent'
+prouver $'V28L — l\'export proposé sur un devis dont l\'acompte porte la TVA' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const exportPossible = () => (isInv || isQ || isProforma) && !acompteTaxe();' \
+  $'    const exportPossible = () => (isInv || isQ || isProforma);' \
+  $'(Y10) un acompte déjà facturé avec sa TVA garde le devis comme il est, et l\'écran dit pourquoi'
+prouver $'V28M — un devis d\'export repassé à un client de Tunis reste sans TVA' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (C.normCurrency(devise) === C.normCurrency(company().currency)) quitterExport(doc);\n' \
+  $'' \
+  $'(Y10) un client d\'ici, ou la case décochée, rend la TVA ; un avoir et un contrat gardent l\'exportation'
+prouver $'V28N — l\'avoir d\'une facture d\'export perd sa mention' modules/socle/ecrans/entreprise/app-1.js \
+  $'      calcul: inv.calcul, export: inv.export === true ? true : undefined\n' \
+  $'      calcul: inv.calcul\n' \
+  $'(Y10) un client d\'ici, ou la case décochée, rend la TVA ; un avoir et un contrat gardent l\'exportation'
+prouver $'V28O — le contrat tiré d\'une facture d\'export reprend le timbre' modules/socle/ecrans/entreprise/app-1.js \
+  $' exchangeRate: doc.exchangeRate || \'\', ...(doc.export === true ? { export: true } : {}) };' \
+  $' exchangeRate: doc.exchangeRate || \'\' };' \
+  $'(Y10) un client d\'ici, ou la case décochée, rend la TVA ; un avoir et un contrat gardent l\'exportation'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

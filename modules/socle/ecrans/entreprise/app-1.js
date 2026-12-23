@@ -6448,6 +6448,7 @@
     const devise = c.currency || company().currency;
     if (devise !== doc.currency) doc.exchangeRate = '';
     doc.currency = devise;
+    if (C.normCurrency(devise) === C.normCurrency(company().currency)) quitterExport(doc);
     // L'exonération de timbre (9.1.1) : on décoche la case du document, sans la verrouiller. Le
     // timbre reste réglable pièce par pièce — l'exonération est un défaut, pas un interdit, et
     // c'est le comptable qui tranche les cas (À VÉRIFIER).
@@ -6465,6 +6466,19 @@
     }
   }
 
+  // (1.390.388, Y10) Une pièce qui cesse d'être une vente à l'exportation (un client d'ici, le retour au dinar, la case décochée)
+  // reprend la TVA de l'article, sinon celle de l'entreprise. Rien ne la retirait : la pièce repassée à un client de Tunis
+  // restait à 0 %, avec la mention. Un acompte déduit (`noDiscount`) garde le taux qu'il a facturé.
+  function quitterExport(doc) {
+    if (doc.export !== true) return false;
+    delete doc.export;
+    (doc.lines || []).forEach(l => {
+      if (C.estTitre(l) || l.noDiscount) return;
+      const it = C.itemOfLine(l, data);
+      l.vatRate = C.tauxPourRegime(company(), it && it.vatRate != null && it.vatRate !== '' ? it.vatRate : C.defaultVat(company()));
+    });
+    return true;
+  }
   function clientWithholding(clientId) {
     return C.retenueDuClient(clientById(clientId), company());
   }
@@ -8477,12 +8491,15 @@
       // M-10 (10.14.1) : les prix déjà tapés ne se convertissent pas tout seuls — le taux n'est pas
       // encore saisi — mais ils se LISENT maintenant dans l'autre devise : on le dit, une fois.
       const avantDevise = cur;
+      const enExport = doc.export === true;
       const direDevise = () => {
-        if (cur !== avantDevise && doc.lines.some(l => Number(l.unitPrice))) toast(`La pièce passe en ${cur} : les prix déjà saisis se lisent maintenant en ${cur}. Vérifie-les.`);
+        const tva = enExport && doc.export !== true ? ' Ce n\'est plus une vente à l\'exportation : ses lignes reprennent leur TVA.' : '';
+        if (cur !== avantDevise && doc.lines.some(l => Number(l.unitPrice))) toast(`La pièce passe en ${cur} : les prix déjà saisis se lisent maintenant en ${cur}. Vérifie-les.${tva}`);
         if (cur !== avantDevise && catCombo) catCombo.setItems(itemsCatalogue());
       };
       if (e && e.target && e.target.name === 'currency') {
         cur = docCur(doc);
+        if (C.normCurrency(cur) === C.normCurrency(company().currency)) quitterExport(doc);
         poserDevise(head, cur);
         setRateLabel();
         drawLines();
@@ -8564,7 +8581,7 @@
         if (inv && !figee && (intactes || !doc.lines.some(l => String(l.label || '').trim() || Number(l.unitPrice)))) {
           const modele = creditDraftFrom(inv);
           if (intactes && doc.subject === objetRepris) doc.subject = '';
-          doc.lines = modele.lines; doc.discountRate = modele.discountRate; doc.withholdingRate = modele.withholdingRate;
+          doc.lines = modele.lines; doc.discountRate = modele.discountRate; doc.withholdingRate = modele.withholdingRate; doc.calcul = modele.calcul; doc.export = modele.export;
           const remise = $('input[name=discountRate]', head); if (remise) remise.value = modele.discountRate;
           const retenue = $('select[name=withholdingRate]', head); if (retenue) retenue.innerHTML = withholdingOptions(modele.withholdingRate);
           if (!String(doc.subject || '').trim()) { doc.subject = modele.subject; objetRepris = modele.subject; const objet = $('input[name=subject]', head); if (objet) objet.value = modele.subject; }
@@ -8744,6 +8761,13 @@
     });
 
     // --- totaux + aperçu
+    // (1.390.388, Y10) Un acompte déjà facturé avec sa TVA sur ce devis (ou sur celui que ce solde termine) : le reste à 0 % ne
+    // rendrait pas cette TVA au client. Un devis de 2 000 €, 952,00 d'acompte, puis 1 200,00 : il paierait 2 152,00.
+    const acompteTaxe = () => {
+      const id = isQ ? doc.id : (doc.settles || {}).quoteId;
+      return (id && piecesDuDevis(id).acomptes.find(a => a.export !== true && C.computeTotals(a, company()).totalVAT > 0.0005)) || null;
+    };
+    const exportPossible = () => (isInv || isQ || isProforma) && !acompteTaxe();
     let previewTimer = null;
     function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(drawPreview, 250); }
     previewRedraw = schedulePreview;
@@ -8880,6 +8904,14 @@
         [!!(cl && String(cl.matricule || '').trim()), !cl ? 'Le client n\'est pas choisi' : String(cl.matricule || '').trim() ? 'Le client a son matricule' : 'Le client n\'a pas de matricule (obligatoire pour une entreprise)', cl && !String(cl.matricule || '').trim() ? '<button type="button" class="lien" data-avant="client">Sa fiche</button>' : ''],
         [!tvaFausse, tvaFausse ? (C.assujettiTVA(co) ? 'Aucune ligne ne porte de TVA' : 'Une ligne porte de la TVA que ton régime ne facture pas') : doc.export ? 'Vente à l\'exportation : aucune TVA' : C.assujettiTVA(co) ? 'Chaque ligne a sa TVA' : 'La mention « TVA non applicable » s\'imprime', ''],
       ];
+      // (1.387.72, issue 15 V-10) Une facture en devise qui porte TVA ou timbre : l'exportation était une case au fond de
+      // la puce « Devise », et la facture partait à 19 % avec un timbre de 0,29 €. La question se pose ici, en clair.
+      // (1.390.388, Y10) Un devis et une proforma aussi : le client de Berlin acceptait 2 879,80 € pour une facture de 2 420,00.
+      if (exportPossible() && !doc.export && !figee && C.normCurrency(docCur(doc)) !== C.normCurrency(co.currency)) {
+        const te = C.computeTotals(doc, co);
+        if (te.totalVAT > 0.0005 || te.stamp > 0.0005) points.push([false, `${isQ ? 'Devis' : isInv ? 'Facture' : 'Proforma'} en ${docCur(doc)} avec ${te.totalVAT > 0.0005 ? 'de la TVA' : 'un timbre'} : une vente à l'exportation n'en porte pas (tu peux ${isInv ? 'émettre' : 'l\'envoyer'} quand même)`,
+          '<button type="button" class="lien" data-avant="export">Passer en export</button>', 'aide']);
+      }
       // (maquette facture) Ce qui ne bloque pas mais se lit AVANT le geste : l'encours du client, le stock qui manque,
       // une ligne vendue à perte, le taux de change, une date qui casse l'ordre des numéros, l'échéance, le seuil de la retenue.
       if (!isQ) {
@@ -8888,11 +8920,6 @@
         // (1.328.0) Un dépassement accordé pour ce montant est un point réglé : il se coche, avec le nom de qui l'a accordé.
         const accE = enc && isInv ? accordDe(doc.id, 'encours') : null;
         const encOk = !!(accE && accE.statut === 'accorde' && Number(accE.montant) >= Math.round(enc.piece * Math.pow(10, C.decimalsFor(co.currency))));
-        // (1.387.72, issue 15 V-10) Une facture en devise qui porte TVA ou timbre : l'exportation était une case au fond de
-        // la puce « Devise », et la facture partait à 19 % avec un timbre de 0,29 €. La question se pose ici, en clair.
-        if (isInv && !doc.export && !figee && C.normCurrency(docCur(doc)) !== C.normCurrency(co.currency) && (t.totalVAT > 0.0005 || t.stamp > 0.0005))
-          points.push([false, `Facture en ${docCur(doc)} avec ${t.totalVAT > 0.0005 ? 'de la TVA' : 'un timbre'} : une vente à l'exportation n'en porte pas (tu peux émettre quand même)`,
-            '<button type="button" class="lien" data-avant="export">Passer en export</button>', 'aide']);
         if (enc) points.push([encOk, encOk ? `Encours : ${C.money(enc.depasse, co.currency)} au-delà, accordé par ${accE.decideur}` : `Encours : ${C.money(enc.depasse, co.currency)} au-delà de ce qui est permis pour ce client`, '']);
         if (!isAv) doc.lines.forEach(l => {
           if (C.estTitre(l) || l.fromBon) return;
@@ -8961,7 +8988,7 @@
       const c = $('[data-avant=client]', el); if (c) c.onclick = ouvrirFicheClient;
       const jm = $('[data-avant=jumelle]', el); if (jm) jm.onclick = () => navigate('#/doc/' + jm.dataset.id);
       const ex = $('[data-avant=export]', el);
-      if (ex) ex.onclick = () => { doc.export = true; doc.lines.forEach(l => { if (l.kind !== 'titre') l.vatRate = 0; }); touch(); drawLines(); if (majEtiquettesApres) majEtiquettesApres(); toast('Vente à l\'exportation : sans TVA, sans droit de timbre. La mention s\'imprime sur la facture.'); };
+      if (ex) ex.onclick = () => { doc.export = true; doc.lines.forEach(l => { if (l.kind !== 'titre') l.vatRate = 0; }); touch(); drawLines(); if (majEtiquettesApres) majEtiquettesApres(); toast(`Vente à l'exportation : sans TVA${isQ ? '' : ', sans droit de timbre'}. La mention s'imprime sur ${isQ ? 'le devis, et la facture la reprendra' : isInv ? 'la facture' : 'la proforma'}.`); };
       const px = $('[data-avant=prix]', el);
       if (px) px.onclick = () => {
         const n = prixAReprendre.length;
@@ -9007,7 +9034,7 @@
           `Elle attend toujours d'être émise.${avant ? ` Sa date (${lfJm(doc.date)}) précède la dernière facture émise, ${avant.number} du ${lfJm(avant.date)} : la numérotation ne serait plus chronologique. Mets la date d'aujourd'hui avant d'émettre.` : ''} Changer le prix ici ne change pas le contrat.`, { id: 'contrat', lib: 'Voir le contrat' });
       }
       if (isInv && doc.passage && !doc.clientId) poser('info', 'clients', 'Client de passage : une facture sans fiche', 'Pour un particulier qui paie sur place, à réception. Le matricule n\'est exigé que d\'un client qui en a un (art. 18 du code de la TVA). Les ventes aux particuliers restent hors d\'El Fatoora pour l\'instant selon plusieurs guides : à confirmer avec TTN.');
-      if (doc.export) poser('info', 'changer', 'Vente à l\'exportation : sans TVA, sans droit de timbre', 'La facture porte d\'elle-même la mention « vente à l\'exportation » (art. 18 du code de la TVA). Les factures d\'export ne paient pas le timbre (note commune du ministère des Finances). Pour une prestation de services rendue à l\'étranger : À VÉRIFIER avec ton comptable.');
+      if (doc.export) poser('info', 'changer', 'Vente à l\'exportation : sans TVA, sans droit de timbre', 'La mention « vente à l\'exportation » (art. 18 du code de la TVA) s\'imprime d\'elle-même' + (isQ ? ', et la facture de ce devis la reprendra, sans timbre.' : '. Les factures d\'export ne paient pas le timbre (note commune du ministère des Finances).') + ' Pour une prestation de services rendue à l\'étranger : À VÉRIFIER avec ton comptable.');
       if (doc.deposit) poser('info', 'factures', `Acompte de ${C.acompteDit(doc.deposit, cur)} du devis ${doc.deposit.quoteNumber || ''}`, 'Le devis reste ouvert : le solde se facturera en déduisant cet acompte, jamais deux fois.', doc.deposit.quoteId ? { id: 'devis', lib: 'Voir le devis', doc: doc.deposit.quoteId } : null);
       if (doc.settles) {
         const ac = (doc.settles.depositIds || []).map(id => (docById(id) || {}).number).filter(Boolean);
@@ -9151,7 +9178,7 @@
           ${t.discount ? `<tr><td>Remise ${pct(t.discountRate)} %</td><td>${t.discount < 0 ? '+\u00a0' : '−\u00a0'}${nu(Math.abs(t.discount))}</td></tr><tr><td>Net HT</td><td>${nu(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)} % <small class="muted">(À VÉRIFIER)</small></td><td>${nu(t.fodec)}</td></tr>` : ''}
           ${lignesTva}
-          ${doc.export ? `<tr><td>Timbre fiscal · exonéré à l'export</td><td>—</td></tr>` : t.stamp ? `<tr><td>Timbre fiscal</td><td>${nu(t.stamp)}</td></tr>` : ''}
+          ${doc.export && (isInv || isProforma) ? `<tr><td>Timbre fiscal · exonéré à l'export</td><td>—</td></tr>` : t.stamp ? `<tr><td>Timbre fiscal</td><td>${nu(t.stamp)}</td></tr>` : ''}
           <tr class="trait"><td>Total TTC</td><td>${nu(t.totalTTC)}</td></tr>
           ${t.withholding ? `<tr class="retenue"><td>Retenue à la source ${pct(t.withholdingRate)} %${t.withholdingBase ? ` <span class="muted">sur ${nu(t.withholdingBase)}</span>` : ''}</td><td>${t.withholding < 0 ? '+\u00a0' : '−\u00a0'}${nu(Math.abs(t.withholding))}</td></tr>` : ''}
         </table>
@@ -10305,7 +10332,8 @@
             <div class="pop-seg">${C.CURRENCIES.map(c => `<button type="button" data-cur="${h(c)}" class="${c === cur ? 'on' : ''}" ${roDevise ? 'disabled' : ''}>${h(nomDevise(c))}</button>`).join('')}</div>
             <div class="pop-taux" ${cur === base ? 'hidden' : ''}><label>Taux · 1 ${h(symb(cur))} en ${h(base)}<input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" id="pop-taux" value="${h(frChiffre(doc.exchangeRate || ''))}" placeholder="ex. 3,412" ${roDevise ? 'disabled' : ''}></label>
               <small>cours du ${lfJm(doc.date || C.today())} · la source du cours se choisit dans les réglages</small></div>
-            ${isInv && cur !== base ? `<label class="pop-case"><input type="checkbox" id="pop-export" ${doc.export ? 'checked' : ''}> Vente à l'exportation : sans TVA, sans droit de timbre</label>` : ''}
+            ${!(isInv || isQ || isProforma) || (cur === base && !doc.export) ? '' : doc.export || exportPossible() ? `<label class="pop-case"><input type="checkbox" id="pop-export" ${doc.export ? 'checked' : ''}> Vente à l'exportation : sans TVA${isQ ? '' : ', sans droit de timbre'}</label>`
+              : `<p class="pop-n" id="pop-export-non">L'acompte ${h(acompteTaxe().number)} est facturé avec sa TVA : pour passer le reste en vente à l'exportation, annule-le d'abord par un avoir.</p>`}
             <p class="pop-n">${cur === base ? 'Une facture en devise se compte en dinars au taux que tu indiques.' : 'La comptabilité compte cette pièce en dinars à ce taux. Au paiement, l\'écart avec le taux du jour devient un gain ou une perte de change. Sans taux, rien ne s\'émet.'}</p>`,
           (pop, fermer) => {
             $$('[data-cur]', pop).forEach(x => x.onclick = () => { mettre('currency', x.dataset.cur); fermer(); if (x.dataset.cur !== base) setTimeout(() => { const e = $('[data-etq=devise]', head); if (e) e.click(); }, 0); });
@@ -10383,8 +10411,7 @@
       }
       // La vente à l'exportation (1.155.0) : sans TVA (toutes les lignes à 0 %) et sans timbre ; la mention s'imprime.
       function poserExport(oui) {
-        doc.export = !!oui;
-        if (oui) doc.lines.forEach(l => { if (l.kind !== 'titre') l.vatRate = 0; });
+        if (oui) { doc.export = true; doc.lines.forEach(l => { if (l.kind !== 'titre') l.vatRate = 0; }); } else quitterExport(doc);
         touch(); drawLines(); majEtiquettes();
       }
       // ── L'échéance : « à 30 jours · 23/11/2026 » ; son clic propose les délais d'usage, leurs dates calculées ─────
@@ -11134,6 +11161,9 @@
     { const sr = Number(bridge.seuilRetenue()) || 0; if (sr > 0) inv.seuilRetenue = sr; }
     // (1.388.42, FISC-1) La FODEC du devis passe à la facture : son taux, pour que l'annonce (acompte, solde) la compte.
     if (Number(quote.fodecRate) > 0) inv.fodecRate = Number(quote.fodecRate);
+    // (1.390.388, Y10) La vente à l'exportation passe à la facture, à l'acompte et au solde : sans elle, le timbre revenait et la mention partait.
+    // Un solde qui déduit un acompte taxé rend cette TVA : il reste une facture ordinaire, ses lignes du devis à 0 %.
+    if (quote.export === true && !lines.some(l => l.noDiscount && Number(l.vatRate) > 0)) inv.export = true;
     return inv;
   }
   // (1.307.0) Facturer un devis encore en attente, c'est que le client a dit oui : le jour où l'on facture se note comme sa
@@ -11194,7 +11224,9 @@
       lines: lignesRestantAAvoiser(inv), discountRate: inv.discountRate || 0, withholdingRate: inv.withholdingRate || 0, applyStamp: false, creditReason: '',
       projectId: inv.projectId || '',     // un avoir se retranche de l'affaire de la facture qu'il annule
       lang: inv.lang || 'fr', currency: inv.currency || company().currency, exchangeRate: inv.exchangeRate || '',
-      depotId: inv.depotId || ''          // la marchandise rentre là d'où elle était sortie
+      depotId: inv.depotId || '',         // la marchandise rentre là d'où elle était sortie
+      // (1.390.388) L'avoir suit la règle de calcul de sa facture (il l'annule au millime) et sa mention d'exportation.
+      calcul: inv.calcul, export: inv.export === true ? true : undefined
     };
   }
 
@@ -14738,7 +14770,7 @@
     const day = Number(doc.date.slice(8, 10)) || 1;
     return { id: C.uid(), clientId: doc.clientId, subject: (b => b ? b + ' — {mois}' : '')((doc.subject || '').replace(/\s+—.*$/, '').trim()), reference: '', lines: deepCopy(doc.lines || []).filter(l => !l.noDiscount),
       discountRate: doc.discountRate || 0, withholdingRate: doc.withholdingRate || 0, notes: doc.notes || '', every: 'month', day, nextDate: C.addMonths(doc.date, 1, day), active: true, createdAt: Date.now(),
-      lang: doc.lang || 'fr', currency: doc.currency || company().currency, exchangeRate: doc.exchangeRate || '' };
+      lang: doc.lang || 'fr', currency: doc.currency || company().currency, exchangeRate: doc.exchangeRate || '', ...(doc.export === true ? { export: true } : {}) };
   }
   // Un contrat NEUF, en un seul endroit. L'en-tête le fabriquait à la main pendant que l'état vide
   // passait `null` : le formulaire plantait sur `null.lines`, et « + Créer mon premier contrat » — le
