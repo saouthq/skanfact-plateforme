@@ -968,6 +968,14 @@
         reference: p.reference || '', docId: d.id, reconciled: !!p.reconciled, source: 'vente'
       });
     }));
+    // (1.390.392) Le timbre de la facture d'un ticket : la vente est déjà entrée avec son ticket.
+    facturesDeTickets(data).forEach(f => (f.payments || []).forEach(p => {
+      if (!inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
+      out.push({
+        id: p.id, kind: 'encaissement', date: p.date, accountId: compteDe(p.accountId, p.method), label: `Timbre de la facture ${f.number || ''}`.trim(), party: nomClientDe(f, data) || '—',
+        amount: round3(Number(p.amount) || 0), method: p.method || '', reference: p.reference || '', docId: f.id, reconciled: !!p.reconciled, source: 'vente'
+      });
+    }));
     // (1.390.302) L'argent reçu sur une facture d'avant SkanFact : entré comme les autres (`paymentsJournal` le lit aussi).
     (data.ventesAvant || []).forEach(v => (v.payments || []).forEach(p => {
       if (!inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
@@ -2864,7 +2872,9 @@
     // Rien à saisir : les paiements sont déjà rattachés à leur pièce, la lettre en découle.
     const lettreVente = doc => (doc && doc.type === 'facture' && doc.status !== 'annulée' && invoiceBalance(doc, data, company).remaining <= 0.0005) ? doc.number : '';
     const docsById = {}; (data.documents || []).forEach(d => { docsById[d.id] = d; });
-    const lettreDoc = id => { const d = docsById[id]; if (!d) return ''; if (d.type === 'avoir') return d.creditOf ? lettreVente(docsById[d.creditOf]) : ''; return lettreVente(d); };
+    // (1.390.392) La facture d'un ticket n'a que son timbre, encaissé dans le geste : soldée par lui, elle porte sa lettre.
+    const numerosDeTickets = new Map(facturesDeTickets(data).filter(f => (f.payments || []).length).map(f => [f.id, f.number]));
+    const lettreDoc = id => { const d = docsById[id]; if (!d) return numerosDeTickets.get(id) || ''; if (d.type === 'avoir') return d.creditOf ? lettreVente(docsById[d.creditOf]) : ''; return lettreVente(d); };
     // La référence d'un achat sans numéro (10.14.1, LET-01) : « SN- » et sa date, jamais son identifiant.
     const refsSN = referencesSansNumeroCalcul(data);
     const refAchat = p => (p && String(p.number || '').trim()) || (p && refsSN[p.id]) || '';
@@ -7182,6 +7192,16 @@
     if (passage) return String(passage.nom || '').trim() || 'Client de passage';
     return d.caisse || estTicket(d) || estTicket(f) ? CLIENT_COMPTOIR : '';
   }
+  // (1.390.392) La facture tirée d'un ticket déjà payé (`facturesDeTickets`, écrites par le serveur seul). Une liste À PART, jamais
+  // `documents` : le ticket reste la vente, et tout ce qui additionne les pièces ne la compte pas une seconde fois. Seul son timbre
+  // est neuf : zéro pour un client exonéré, ou quand le ticket le portait déjà. Ne jamais lui demander `invoiceBalance` ni
+  // `effectiveStatus` : elle n'a pas de dette à elle, son état est celui du ticket.
+  const facturesDeTickets = data => (data && data.facturesDeTickets) || [];
+  const estFactureDeTicket = d => !!(d && d.type === 'facture' && d.duTicket);
+  function factureDuTicket(data, ticketId) { return facturesDeTickets(data).find(f => (f.duTicket || {}).id === ticketId) || null; }
+  function timbreDeLaFacture(f) { return f && f.applyStamp !== false && !(f.duTicket || {}).timbreRepris ? round3(Number(f.stampFee) || 0) : 0; }
+  // Toute pièce par son identifiant, où qu'elle soit rangée.
+  function pieceParId(data, id) { return ((data && data.documents) || []).find(d => d.id === id) || facturesDeTickets(data).find(f => f.id === id) || null; }
   // La série d'une pièce décide de son numéro : un ticket a la sienne.
   function serieDe(d) { return estTicket(d) ? 'ticket' : (d || {}).type; }
   function titreDePiece(d, company, lang) { return estTicket(d) ? (lang === 'en' ? 'Receipt' : 'Ticket') : docLabel((d || {}).type, company, lang); }
@@ -7331,11 +7351,14 @@
   // (1.390.367) Un ticket se paie en plusieurs fois (20 DT en espèces, le reste par carte) : `verses`, ce que le client a déjà
   // donné ({ mode, montant }) ; `reste`, ce que le dernier paiement couvre. La monnaie et le manque se comptent sur ce reste.
   const sommeVersee = verses => round3((verses || []).reduce((s, v) => s + (Number(v.montant) || 0), 0));
+  // (1.390.392) Le timbre d'un ticket, si l'entreprise l'a allumé (`caisseTimbre`) : son propre tarif, la règle `timbre.ticket` lue au
+  // serveur (0,100 DT ; le réglage prenait celui d'une facture, 1,000). Règle inconnue : zéro, celle qui ne fait rien.
+  const timbreDuTicket = company => ((company || {}).caisseTimbre ? reglesDuJour.timbreTicket : 0);
   function totauxDuPanier(lignes, company, opts) {
     const o = opts || {};
     const co = company || {};
     const doc = { type: 'facture', ticket: true, prixTtc: true, lines: lignes || [], discountRate: tauxRemise(o.remise),
-      applyStamp: !!co.caisseTimbre, stampFee: co.caisseTimbre ? (Number(co.stampFee) || 0) : 0, currency: co.currency };
+      applyStamp: !!co.caisseTimbre, stampFee: timbreDuTicket(co), currency: co.currency };
     const t = computeTotals(doc, co);
     const recu = montantTape(o.recu);
     const verse = sommeVersee(o.verses), reste = round3(t.netToPay - verse);
@@ -7432,7 +7455,7 @@
       id: uid(), type: 'facture', ticket: true, prixTtc: true, number: nextNumber(data, 'ticket', jour), date: jour,
       dueDate: surCompte ? echeancePour(jour, ((data || {}).clients || []).find(c => c.id === o.clientId), co) : jour,
       clientId: o.clientId || '', subject: '', reference: '', lines: ls, discountRate: tauxRemise(o.remise) || 0,
-      applyStamp: !!co.caisseTimbre, stampFee: co.caisseTimbre ? (Number(co.stampFee) || 0) : 0,
+      applyStamp: !!co.caisseTimbre, stampFee: timbreDuTicket(co),
       regimeTva: regimeOf(co).id, status: 'envoyée', notes: '', withholdingRate: 0,
       lang: 'fr', currency: co.currency, exchangeRate: '', createdAt: maintenant, issuedTs: maintenant,
       // Le reçu et le rendu ne se disent qu'en espèces : le montant tapé d'une carte est son paiement.
@@ -7567,8 +7590,8 @@
     const qui = g => `${heure(g.le)}, ${g.qui}${g.approuvePar ? `, accord de ${g.approuvePar}` : ''}`;
     return {
       // Ce qu'un client a réglé de son compte : déjà dans les espèces entrées, ou à la banque ; il se nomme à part.
-      reglements: tous.filter(g => g.nature === 'reglement').map(g => ({ texte: `Compte réglé : ${g.motif}`, qui: `${qui(g)}, ${g.mode === 'especes' ? 'en espèces' : g.mode === 'carte' ? 'par carte' : 'par chèque'}`, montant: g.montant })),
-      argent: tous.filter(g => g.nature !== 'ouverture' && g.nature !== 'reglement').map(g => ({ texte: `${NOMS_DU_TIROIR[g.nature] || g.nature}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: g.nature === 'monnaie' || g.nature === 'apport' })),
+      reglements: tous.filter(g => g.nature === 'reglement' || g.nature === 'timbre').map(g => ({ texte: g.nature === 'timbre' ? `Timbre de la facture ${g.motif}` : `Compte réglé : ${g.motif}`, qui: `${qui(g)}, ${g.mode === 'especes' ? 'en espèces' : g.mode === 'carte' ? 'par carte' : 'par chèque'}`, montant: g.montant })),
+      argent: tous.filter(g => !['ouverture', 'reglement', 'timbre'].includes(g.nature)).map(g => ({ texte: `${NOMS_DU_TIROIR[g.nature] || g.nature}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: g.nature === 'monnaie' || g.nature === 'apport' })),
       ouvertures: tous.filter(g => g.nature === 'ouverture').map(g => ({ texte: g.motif, qui: qui(g) })),
     };
   }
@@ -8623,7 +8646,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, nomClientDe, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, timbreDeLaFacture, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,
@@ -8647,7 +8670,7 @@
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
-    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
+    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, poserTimbreDuTicket, timbreDuTicket, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,

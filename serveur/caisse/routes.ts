@@ -17,6 +17,7 @@ import { tracer } from '../trace.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { PREMIERE } from './chaine.ts';
 import { autresFluxDeLaSession, compteDuTiroir, sortiesDeLaSession } from './sortie.ts';
+import { routesFacturer } from './facturer.ts';
 import { codeDuResponsable, routeRetour } from './retour.ts';
 import { routeRetrouver } from './retrouver.ts';
 import { routePhotos } from './photos.ts';
@@ -466,6 +467,7 @@ export function routesCaisse(): Route<never>[] {
     },
   });
   routes.push(routeRetour(sessionOuverte));
+  routes.push(...routesFacturer(sessionOuverte));
   routes.push(routeRetrouver());
   routes.push(routePhotos());
   routes.push(routeNouveautes());

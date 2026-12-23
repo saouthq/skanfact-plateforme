@@ -25,6 +25,10 @@ export const GESTES_CAISSE: Geste[] = [
   // l'administrateur, eux-mêmes. Chacun de ces deux-là pose son code de responsable.
   { code: 'caisse.ticket.rendre', module: 'caisse', horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui' } },
+  // La facture d'un ticket déjà payé (1.390.392) : le client qui la demande y a droit. Le caissier la fait à sa caisse ; pour le ticket
+  // d'un autre jour, avec le code d'un responsable présent.
+  { code: 'caisse.ticket.facturer', module: 'caisse', horsCle: true, ecrit: true,
+    roles: { proprietaire: 'oui', administrateur: 'oui', commercial: 'oui', caissier: 'oui' } },
   { code: 'caisse.code_responsable.poser', module: 'caisse', horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui' } },
   // Le tiroir (1.390.369) : ce qui y entre et en sort au comptoir, et l'ouvrir sans vente. Le caissier fait le geste ; ce qui

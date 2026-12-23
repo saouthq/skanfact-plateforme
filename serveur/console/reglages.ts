@@ -281,6 +281,8 @@ type Connue = { unite: 'millimes' | 'taux' };
 export const REGLES_CONNUES: Readonly<Record<string, Connue>> = {
   // Le timbre d'une facture : des millimes de dinar (serveur/ventes/pieces.ts le lit tel quel dans le total).
   'timbre.facture': { unite: 'millimes' },
+  // Celui d'un ticket de caisse (1.390.392) : un autre tarif, pour trois catégories de commerces.
+  'timbre.ticket': { unite: 'millimes' },
   // Le seuil de la retenue à la source (1.155.0) : des millimes aussi (le moteur le compare au TTC hors timbre en dinars).
   'retenue.seuil': { unite: 'millimes' },
   // Le taux de la FODEC (1.155.0) : en millionièmes (1 % = 10 000), comme les taux du moteur (moteur/piece.ts).

@@ -151,11 +151,12 @@ async function noter(tx: Transaction, d: Du & { proprietaire: string }, e: Pris,
 // Acceptée, la pièce du dossier porte sa référence et le contenu de son code QR (brique 83) : elle s'imprime
 // avec, à l'écran comme dans l'espace client. Seul le serveur les écrit (serveur/v10/dossier.ts).
 async function poserLaReference(tx: Transaction, d: Du & { proprietaire: string }, depot: Depot, maintenant: Date): Promise<void> {
-  const x = (await tx.query(`select dv.contenu, dv.revision, dv.rang, p.ref_v10 from ventes.piece p
-      join socle.dossier_v10 dv on dv.entreprise = p.entreprise and dv.collection = 'documents' and dv.cle = p.ref_v10 where p.id = $1`, [d.piece])).rows[0] as
-    { contenu: Record<string, unknown>; revision: string; rang: number | null; ref_v10: string } | undefined;
+  // (1.390.392) La facture d'un ticket est rangée à part.
+  const x = (await tx.query(`select dv.collection, dv.contenu, dv.revision, dv.rang, p.ref_v10 from ventes.piece p
+      join socle.dossier_v10 dv on dv.entreprise = p.entreprise and dv.collection = case p.type when 'facture_ticket' then 'facturesDeTickets' else 'documents' end and dv.cle = p.ref_v10 where p.id = $1`, [d.piece])).rows[0] as
+    { collection: string; contenu: Record<string, unknown>; revision: string; rang: number | null; ref_v10: string } | undefined;
   if (!x) return;
-  await appliquer(tx, d.entreprise, d.proprietaire, [{ collection: 'documents', cle: x.ref_v10, rang: x.rang, revision: Number(x.revision),
+  await appliquer(tx, d.entreprise, d.proprietaire, [{ collection: x.collection, cle: x.ref_v10, rang: x.rang, revision: Number(x.revision),
     contenu: { ...x.contenu, ttn: { reference: depot.reference, qr: depot.qr, le: maintenant.toISOString() } } }], { serveur: true });
 }
 
