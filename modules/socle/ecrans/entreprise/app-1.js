@@ -3005,8 +3005,14 @@
   };
   // (1.390.392, essai de l'agence, Y27) Un mois échu dont les livres du cabinet, LUS, disent qu'il n'est pas payé, et que
   // l'entreprise n'a pas payé elle-même. Pas lus (pas de réseau, pas le droit) : rien ne s'affirme.
+  // Lus, l'écran qui en dépend se redessine : la Trésorerie, et l'accueil, qui calcule la même prévision avant ses échéances
+  // (il gardait sinon une déclaration déposée et payée par le cabinet tant qu'on ne changeait pas de page).
+  const prevoirAvecLesLivres = () => {
+    const vue = routeOf(location.hash);
+    if ((vue === 'dashboard' || vue === 'tresorerie') && !document.querySelector('#modal-root .modal')) render(true);
+  };
   const tvaDueAuCabinet = mois => {
-    const depot = depotDuCabinet(mois, () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); });
+    const depot = depotDuCabinet(mois, prevoirAvecLesLivres);
     const lu = depotsParAnnee.get(Number(String(mois).slice(0, 4)));
     if (!lu || lu.illisible || (lu.enCours && !lu.garde)) return false;
     return !(depot && depot.payeeLe) && !(C.paiementTvaDe(data, mois).montant > 0.0005);
@@ -3016,7 +3022,7 @@
       // Seul un mois terminé peut être déposé ; et les livres du cabinet se lisent une année à la fois : demander l'année
       // suivante pour un mois à venir relisait l'autre, et la page se redessinait sans fin.
       if (!(String(p) < C.today().slice(0, 7))) return false;
-      const d = tvaChezCabinet() ? depotDuCabinet(p, () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); }) : null;
+      const d = tvaChezCabinet() ? depotDuCabinet(p, prevoirAvecLesLivres) : null;
       return !!(d && d.payeeLe);
     } });
   // (DIR-10) La carte « Confier au cabinet » d'un achat neuf, sans cabinet relié : elle mène à « Mon comptable » et le dit.

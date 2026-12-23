@@ -38965,6 +38965,8 @@ prouver $'V37J — le champ de l\'autorisation ne suit pas la forme juridique' m
   $'' \
   $'la forme dite et l\'autorisation tapée, la facture déjà émise les porte partout ; son empreinte et son fichier El Fatoora ne bougent pas'
 
+prouver $'V21ZK — l\'accueil garde une déclaration que le cabinet a déposée et payée' modules/socle/ecrans/entreprise/app-1.js \
+  $'if ((vue === \'dashboard\' || vue === \'tresorerie\')' $'if ((vue === \'tresorerie\')' $'la ligne, le panneau, la pastille et l\'étape disent'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

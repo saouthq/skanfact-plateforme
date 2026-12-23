@@ -68,11 +68,15 @@ describe('deux postes sur le même dossier', () => {
   const encaisses = async (jeton: string, ent: string) => ((await objets(jeton, ent)).find((o) => o.collection === 'documents' && o.cle === 'f1')?.contenu.payments ?? []).map((x) => nombre(x.amount)).sort((a, b) => a - b);
   // Ce que fait l'autre poste : un client de plus, et un paiement sur la même facture.
   const ailleurs = async (jeton: string, ent: string, id: string, montant: string) => {
-    const l = await objets(jeton, ent), f = l.find((o) => o.collection === 'documents' && o.cle === 'f1');
-    const r = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
-      { collection: 'clients', cle: `c-${id}`, rang: 5, revision: null, contenu: { id: `c-${id}`, name: `Client de ${id}` } },
-      { collection: 'documents', cle: 'f1', rang: f?.rang ?? 0, revision: f?.revision ?? null, contenu: { ...f?.contenu, payments: [...(f?.contenu.payments ?? []), { id, date: jour, amount: nb(montant), method: 'especes', accountId: 'k1', reference: '', note: '' }] } },
-    ] });
+    // Le premier poste peut écrire entre sa lecture et son écriture : comme une vraie page, il relit et refait.
+    let r: Awaited<ReturnType<typeof api>> = { statut: 409, corps: {} };
+    for (let essai = 0; essai < 5 && r.statut === 409; essai++) {
+      const l = await objets(jeton, ent), f = l.find((o) => o.collection === 'documents' && o.cle === 'f1');
+      r = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+        { collection: 'clients', cle: `c-${id}`, rang: 5, revision: null, contenu: { id: `c-${id}`, name: `Client de ${id}` } },
+        { collection: 'documents', cle: 'f1', rang: f?.rang ?? 0, revision: f?.revision ?? null, contenu: { ...f?.contenu, payments: [...(f?.contenu.payments ?? []), { id, date: jour, amount: nb(montant), method: 'especes', accountId: 'k1', reference: '', note: '' }] } },
+      ] });
+    }
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
   };
   const telephone = async (jeton: string) => {
