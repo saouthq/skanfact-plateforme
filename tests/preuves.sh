@@ -38902,6 +38902,8 @@ prouver $'V21ZC — une facture de contrat due et pas générée quitte la prév
   $'une facture de contrat due et pas générée se compte comme si elle partait aujourd\'hui'
 prouver $'V21ZD — l\'accueil compte les contrats, pas leurs factures' modules/socle/moteur/core-2.js \
   $'const nbDues = due.reduce((n, r) => n + periodesDues(r, t), 0);' $'const nbDues = due.length;' $'une facture de contrat due et pas générée se compte comme si elle partait aujourd\'hui'
+prouver $'V21ZE — une page redessinée perd le clavier' modules/socle/ecrans/entreprise/app-1.js \
+  $'      n.focus({ preventScroll: true });\n      try { if (tenu.de' $'      try { if (tenu.de' $'la boulangerie corrige son solde de départ sous le chiffre, envoie l\'état'
 prouver $'V21ZB — le journal des achats dit « retard » avant l\'échéance' modules/socle/moteur/core-1.js \
   $'status: purchaseStatus(p, company, today(), data), subject' $'status: purchaseStatus(p, company, \'9999-12-31\', data), subject' \
   $'le journal des achats dit « à payer » avant l\'échéance, « retard » après'

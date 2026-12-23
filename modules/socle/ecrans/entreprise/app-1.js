@@ -4012,6 +4012,16 @@
     return C.enLot(() => {
     const view = $('#view');
     const scroll = keepScroll ? view.scrollTop : 0;
+    // (1.390.393) Un redessin de la même page (les livres du cabinet lus, une donnée arrivée) rend le clavier là où il était :
+    // Entrée, tapée sur « corriger », tombait dans le vide.
+    const tenu = keepScroll && location.hash === currentHash && view.contains(document.activeElement) && document.activeElement.id
+      ? { id: document.activeElement.id, de: document.activeElement.selectionStart, a: document.activeElement.selectionEnd } : null;
+    const rendreLeClavier = () => {
+      const n = tenu && (!document.activeElement || document.activeElement === document.body) ? document.getElementById(tenu.id) : null;
+      if (!n || !view.contains(n)) return;
+      n.focus({ preventScroll: true });
+      try { if (tenu.de != null) n.setSelectionRange(tenu.de, tenu.a); } catch (_) { /* une case sans sélection (nombre, date) */ }
+    };
     const parts = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/');
     const name = parts[0];
     // (plateforme, lot messagerie) La photo d'un message à ranger appartient à l'achat qu'elle ouvre : ailleurs, elle s'oublie.
@@ -4128,6 +4138,7 @@
       dessine.then(() => { bindDateFields(view); bindWithholdingFields(view); bindRibFields(view); bindVerifFields(view); }, () => {});
     }
     view.scrollTop = scroll;
+    rendreLeClavier(); if (tenu) Promise.resolve(dessine).then(rendreLeClavier, () => {});
     // (1.387.68, ENTACHATS-16) Au téléphone c'est le document qui défile, pas `#view` : une page neuve s'ouvrait là où
     // la précédente avait été laissée, titre coupé. Une page neuve commence en haut.
     // Seulement quand la PAGE change : un redessin de la même page ne ramène pas le lecteur en haut.
