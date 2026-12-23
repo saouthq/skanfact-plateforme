@@ -60,7 +60,7 @@ describe('le caissier à l\'écran', () => {
       lines: [{ itemId: 'lait', label: 'Lait demi-écrémé 1 L', unit: 'u', qty: 1, unitPrice: { '~n': pu }, vatRate: 19 }], discountRate: 0, applyStamp: false, stampFee: 0,
       status: 'envoyée', withholdingRate: 0, currency: 'DT', caisse: { mode: 'especes', recu: null, rendu: null },
       payments: [{ id: `p-${id}`, date: jour, amount: { '~n': paye }, method: 'especes', accountId: 'k-caisse', reference: '', note: '' }] });
-    expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, nadia, { fond: '0' })).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, nadia, { fond: '0', origine: 'retrait' })).statut).toBe(200);
     expect((await api('POST', `/entreprises/${ent}/dossier-v10/ticket`, nadia, { document: ticket('t-nadia', '2.35', '2.797'), rang: 0, netAPayer: '2.797' })).corps.numero).toBe(`TIC-${annee}-001`);
     expect((await api('POST', `/entreprises/${ent}/caisse/fermer`, nadia, { compte: '2.797' })).statut).toBe(200);
 
@@ -104,15 +104,16 @@ describe('le caissier à l\'écran', () => {
 
     // Il ouvre la caisse et vend une huile.
     await expect.poll(async () => net(await p.locator('#cs-fermee').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^La caisse est fermée\./);
-    // (1.387.82, issue 7, COLLAB-1) Il ne lit pas les mouvements : le fond proposé est le compté du dernier Z, pas son solde.
+    // (1.387.82, issue 7, COLLAB-1 ; 1.390.386) Il ne lit pas les mouvements : le fond proposé est ce que le serveur garde pour
+    // le tiroir (le compté du dernier Z, rien n'a bougé depuis), pas le solde qu'il calculerait (100 + 2,797).
     expect(await p.locator('#cs-fond').inputValue()).toBe('2,797');
     expect(net(await p.locator('#cs-fond-z').innerText())).toContain('Compté au dernier Z');
     await p.locator('#cs-fond').fill('30');
     await expect.poll(async () => net(await p.locator('#cs-fond-ecart').innerText())).toContain('27,203 DT de plus qu\'au dernier Z');
-    expect(await p.locator('#cs-fond-ecart').innerText()).not.toContain('Trésorerie, a');
+    expect(net(await p.locator('#cs-fond-ecart').innerText())).toContain('L\'ouverture les note, et la direction dira d\'où ils viennent.');
     await p.locator('#cs-ouvrir').click();
     await p.locator('#modal-root #ok').click();
-    await expect.poll(toast, { timeout: 10_000 }).toBe('Caisse ouverte, fond de caisse 30,000 DT');
+    await expect.poll(toast, { timeout: 10_000 }).toBe('Caisse ouverte, fond de caisse 30,000 DT ; 27,203 DT de plus, notés : la direction dira d\'où ils viennent');
     await expect.poll(async () => net(await p.locator('#cs-ouverte').innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^Ouverte par Sami/);
     await p.locator('#cs-articles .cs-art', { hasText: 'Huile d\'olive' }).click();
     await p.locator('#cs-encaisser').click();

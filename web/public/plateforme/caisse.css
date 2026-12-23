@@ -104,6 +104,10 @@ span.ct-caissier { padding-inline-end: 4px; }
 .ct-fond-ecart { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--sb-ambre-doux); }
 .ct-fond-ecart p { color: var(--sb-ambre-texte); font-size: 14px; }
 .ct-fond-ecart select { min-height: 44px; font-size: 15px; }
+/* (1.390.386) Ce que le responsable a encore à dire d'une ouverture : une ligne et son geste, sans puce. */
+.cs-fonds { list-style: none; margin: 0; padding: 0; }
+.cs-fonds li + li { margin-top: 8px; }
+.cs-fonds .btn { margin-inline-start: 6px; }
 
 /* ── Vendre ── */
 .ct-vente { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; }
@@ -485,7 +489,7 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 /* (1.390.374) À la caisse, un message se lit en haut, sur les onglets : en bas, il cachait « Encaisser » et « Valider », le
    seul bouton que le caissier touche à chaque vente. */
 @media (min-width: 701px) {
-  body.mode-caisse #toast { bottom: auto; top: 8px; transform: translateX(-50%) translateY(-6px); }
+  body.mode-caisse #toast { bottom: auto; top: calc(var(--poste-bandeau-h, 0px) + 8px); transform: translateX(-50%) translateY(-6px); }
   body.mode-caisse #toast.show { transform: translateX(-50%) translateY(0); }
 }
 

@@ -5734,7 +5734,7 @@ prouver "une copie d'une autre base complétée quand même" serveur/v10/routes.
   "      const profil = \`\${base}/\${qui.utilisateur}/\${[...roles].sort().join(',')}/\${EMPREINTE_REGLES}\`;" "      const profil = \`00000000-0000-0000-0000-000000000000/\${qui.utilisateur}/\${[...roles].sort().join(',')}/\${EMPREINTE_REGLES}\`;" \
   "$RL"
 prouver "un numéro d'une autre base dans une différence" serveur/v10/dossier.ts \
-  "and xid >= \$2::xid8 and xid < \$3::xid8\`" "and xid >= \$2::xid8 and \$3::text is not null\`" \
+  "and xid >= \$2::xid8 and xid < \$3::xid8 and (" "and xid >= \$2::xid8 and \$3::text is not null and (" \
   "$RL"
 prouver "la différence qui montre ce que le rôle ne voit pas" serveur/v10/routes.ts \
   "        const f = filtrer(roles, d.objets);" "        const f = { ...filtrer(roles, d.objets), objets: d.objets };" \
@@ -7320,7 +7320,7 @@ prouver "la caisse qui s'ouvre à 0 alors que le tiroir a son fond" modules/cais
   'id="cs-fond" placeholder="0" value="${h(fondPropose)}"' 'id="cs-fond" placeholder="0"' \
   "$CZF"
 prouver "le fond proposé qui ne lit pas le compte de caisse" modules/caisse/ecrans/entreprise/caisse.js \
-  "const dansLeTiroir = idCaisse ? C.accountBalance(data, company(), idCaisse, C.today()).balance : 0;" "const dansLeTiroir = 0;" \
+  "const repere = garde != null && isFinite(Number(garde)) ? C.round3(Number(garde)) : idCaisse ? C.accountBalance(data, company(), idCaisse, C.today()).balance : 0;" "const repere = 0;" \
   "compter le tiroir au clavier tout de suite ; 9 millimes d'écart ne sont pas un manque ; les tickets dans la DA"
 
 # Le premier article créé depuis une caisse vide (vu sur le vrai serveur le 05/10/2026 : « Nouvelle prestation »).
@@ -25650,20 +25650,20 @@ APP1=modules/socle/ecrans/entreprise/app-1.js
 APP2=modules/socle/ecrans/entreprise/app-2.js
 CORE1=modules/socle/moteur/core-1.js
 T313="l'épicerie de Sfax tient sa caisse un samedi : trois tickets, un pain rendu, le tiroir compté, et la journée se retrouve partout"
-prouver 'le fond tapé à l'\''ouverture n'\''entre pas dans la Trésorerie' modules/caisse/ecrans/entreprise/caisse.js \
-  "const m = Math.abs(d) >= 0.0005 ? noterEcartDuFond(d) : null;" "const m = null;" \
+prouver 'le fond tapé à l'\''ouverture n'\''entre pas dans la Trésorerie' serveur/caisse/fond.ts \
+  "  if (ecart === 0n) return null;" "  if (ecart !== undefined) return null;" \
   "$T313"
 prouver 'l'\''ouverture tait l'\''écart du fond jusqu'\''au geste' modules/caisse/ecrans/entreprise/caisse.js \
   "\$('#cs-fond').addEventListener('input', dessinerEcart);" "void 0;" \
   "$T313"
 prouver 'l'\''ouverture ne propose pas l'\''apport du gérant' modules/caisse/ecrans/entreprise/caisse.js \
-  "? [['apport', 'apportés par le gérant'], ...autres.map(" "? [...autres.map(" \
+  "? [['apport', 'apportés par le gérant'], ...banques.map(" "? [...banques.map(" \
   "$T313"
 prouver 'le gérant qui garde des espèces du tiroir n'\''a pas de choix' modules/caisse/ecrans/entreprise/caisse.js \
   "['retrait', 'pris par le gérant'], ['manque'," "['manque'," \
   "$T313"
-prouver 'les espèces prises par le gérant sortent comme un manque' modules/caisse/ecrans/entreprise/caisse.js \
-  "else if (o === 'retrait') Object.assign(m, { kind: 'retrait', accountId: idCaisse" "else if (false) Object.assign(m, { kind: 'retrait', accountId: idCaisse" \
+prouver 'les espèces prises par le gérant sortent sans que rien ne le dise' serveur/caisse/fond.ts \
+  "if (origine === 'retrait' && !entree) return" "if (origine === 'jamais') return" \
   "$T313"
 prouver 'le retour d'\''un article de caisse se nomme « — » à l'\''écran' "$APP1" \
   ": d && !d.clientId && (C.estTicket(d) || C.estRetourDeTicket(d, data)) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);" ": d && !d.clientId && C.estTicket(d) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);" \
@@ -25980,7 +25980,7 @@ prouver 'catalogue 1.318 s : l'\''article archivé reste dans la liste du catalo
   '() => data.catalog.filter(c => !c.archived === !catalogState.archives), {' '() => data.catalog.slice(), {' \
   "$CW1"
 prouver 'catalogue 1.318 t : l'\''article archivé garde sa tuile à la caisse' modules/caisse/ecrans/entreprise/caisse.js \
-  '    const articles = (data.catalog || []).filter(c => !c.archived).sort(' '    const articles = (data.catalog || []).slice().sort(' \
+  '    const lireArticles = () => (data.catalog || []).filter(c => !c.archived).sort(' '    const lireArticles = () => (data.catalog || []).slice().sort(' \
   "$CW1"
 prouver 'catalogue 1.318 u : la liste des archivés ne dit pas qu'\''il est archivé' modules/socle/ecrans/entreprise/app-1.js \
   '${c.archived ? ` <span class="badge" title="Archivé le ${h(C.fmtDate(c.archived))} : il ne se vend plus">archivé</span>` : '\'''\''}' '' \
@@ -28436,7 +28436,7 @@ prouver 'tiroir 1.357.6 f : une pièce changée garde ce qu'"'"'elle avait noté
 ' '' \
   'le versement à la BIAT, la farine payée à la caisse, la facture de l'"'"'hôtel encaissée : le Z tombe juste'
 prouver 'tiroir 1.357.6 g : le fond de l'"'"'ouverture compte comme une entrée' serveur/caisse/sortie.ts \
-  'if (o.ouverture === true || c.cle' 'if (c.cle' \
+  ' || (o.ouverture === true && (!texte(o.ouvertureDe) || o.ouvertureDe === tiroir || o.ouvertureAutre === tiroir))) return [];' ') return [];' \
   'le versement à la BIAT, la farine payée à la caisse, la facture de l'"'"'hôtel encaissée : le Z tombe juste'
 prouver 'tiroir 1.357.6 h : un mouvement d'"'"'avant la session compte' serveur/caisse/sortie.ts \
   'if (f.montant === 0n || !f.jour || f.jour < s.jour || f.jour > auj) continue;' 'if (f.montant === 0n || !f.jour || f.jour > auj) continue;' \
@@ -28523,7 +28523,7 @@ prouver 'rouge 1.357.6 a : le retour d'"'"'un ticket garde le numéro d'"'"'avoi
         // Le refus montre' '        // Le refus montre' \
   'l'"'"'épicerie de Sfax tient sa caisse un samedi : trois tickets, un pain rendu, le tiroir compté, et la journée se retrouve partout'
 prouver 'rouge 1.357.6 b : le serveur reconnaît l'"'"'ouverture de la caisse à sa phrase' serveur/caisse/sortie.ts \
-  '    if (o.ouverture === true || c.cle.startsWith('"'"'ecart-z-'"'"')) return [];' '    if (o.ouverture === true || texte(o.reference) === '"'"'Ouverture de la caisse'"'"' || c.cle.startsWith('"'"'ecart-z-'"'"')) return [];' \
+  '    if (c.cle.startsWith('"'"'ecart-z-'"'"') || (o.ouverture' '    if (texte(o.reference) === '"'"'Ouverture de la caisse'"'"' || c.cle.startsWith('"'"'ecart-z-'"'"') || (o.ouverture' \
   'aucune phrase n'"'"'est écrite en dur dans le code du serveur'
 prouver 'emprunt 1.357.7 q : l'"'"'avance d'"'"'hier s'"'"'écrit à la caisse ouverte aujourd'"'"'hui (serveur)' serveur/compta/plan.ts \
   '  if (jour && t?.depart && jour < t.depart) return { journal: '"'"'OD'"'"', compte: p.plan.attente };
@@ -30965,8 +30965,8 @@ prouver $'parametres-a-son-chemin' modules/socle/ecrans/entreprise/reglages.js \
 prouver $'session-finie-garde-l-enregistre' web/public/plateforme/pont.js $' try { const w = /** @type {any} */ (window); if (vu.size && w.__data && changementsDe(w.__data).length) { if (poste.garde()) { await poste.ecrireCopie(ent, contenuDeLaCopie()); await poste.ecrireAttente(ent, { data: w.__data, sortie: true }); } else sessionStorage.setItem(\'skanfact.sortie\', \'perdu\'); } } catch { /* rien de gardé : la sortie continue (1.387.82, issue 4, ENTREE-2) */ }' $'' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
 prouver $'session-finie-le-dit-au-retour' web/public/plateforme/pont.js $'poste.envoye(n, conflits, sortie);' $'poste.envoye(n, conflits);' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
 prouver $'session-finie-dit-le-perdu' web/src/ecrans/Connexion.tsx $'{sortie === \'perdu\' ? <> {phrase(\'ecran.connexion.session_perdu\')}</> : null}' $'' $'« Besoin d\'aide ? » montre l\'adresse de SkanFact sans quitter la page ; une session fermée dit pourquoi on est dehors'
-prouver $'caissier-part-du-dernier-z' modules/caisse/ecrans/entreprise/caisse.js $'const repere = livresVus || zCompte == null ? dansLeTiroir : zCompte;' $'const repere = dansLeTiroir;' $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
-prouver $'caissier-n-ecrit-pas-la-tresorerie' modules/caisse/ecrans/entreprise/caisse.js $'if (!livresVus || !peutEcrireDossier(\'movements\')) return null;' $'void 0;' $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
+prouver $'caissier-part-du-dernier-z' modules/caisse/ecrans/entreprise/caisse.js $'const garde = moi ? moi.garde : caisseEtat.garde;' $'const garde = null;' $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
+prouver $'caissier-ne-lit-pas-le-mouvement-du-fond' serveur/caisse/routes.ts $'...(note && lit ? { mouvement' $'...(note ? { mouvement' $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
 prouver $'cabpaie1-absences-a-venir' modules/personnel/ecrans/cabinet/paie.js $'effetAbsenceNonPayee(dossier, L, l, \'retirée du salaire, au prorata\')' $'\'retirée du salaire, au prorata\'' $'une absence sans solde posée après la validation : dite avant, à régulariser, retenue sur le bulletin du mois suivant'
 prouver $'cabpaie2-annuler-le-paiement' modules/personnel/ecrans/cabinet/paie.js $'if (dossier.manual && b.valideLe && b.payeLe && !(s.livre.exercice || {}).clos) a.push(' $'if (false) a.push(' $'le mois d\'un dossier tenu : établir, valider, remettre, sans accord ni envoi au client'
 prouver $'cabdecl4-index-dit-son-format' modules/socle/ecrans/cabinet/app-1.js $'indexFait = pdf ? \'pdf\' : \'html\';' $'void 0;' $'(1.350.0) marquer déposé le mois proposé ne fait pas sauter l\'écran au suivant : il reste à le marquer payé'
@@ -37040,7 +37040,7 @@ prouver $'V10NF la photo d une autre entreprise confiée au lecteur' serveur/ach
   $"      if (!p || corps.fiche.file !== corps.piece) return" $"      if (false) return" \
   $'sans l\'accord de la personne, pour une pièce d\'une autre entreprise'
 prouver $'V10NG les factures lues par le serveur qui n entrent dans la pile qu au rechargement' web/public/plateforme/pont.js \
-  $'.catch(() => null); pileDuServeur(r); const n =' $'.catch(() => null); void pileDuServeur; const n =' \
+  $'.catch(() => null); pileDuServeur(r); if (!r' $'.catch(() => null); void pileDuServeur; if (!r' \
   $'le dossier « jolene »'
 prouver $'V10NH la pile pas redessinée une fois la fenêtre du suivi fermée' modules/socle/ecrans/entreprise/app-1.js \
   $'    pileARedessiner = setTimeout(() => { pileARedessiner = null; redessinerLaPile(); }, 1500);' $'    void 0;' \
@@ -37641,7 +37641,7 @@ prouver $'V18O : le caissier reçoit toute la fiche du client' serveur/caisse/co
   $'const GARDES = [\'name\', \'phone\',' $'const GARDES = [\'notes\', \'email\', \'name\', \'phone\',' \
   $'Hédi prend à crédit, dépasse, puis paie un autre jour'
 prouver $'V18P : la caisse du caissier sans aucun client' modules/caisse/ecrans/entreprise/caisse.js \
-  $'if (clientsLus || !clientsCaches() || !bridge.clientsDeCaisse) return' $'if (true) return' \
+  $'if ((clientsLus && !encore) || !clientsCaches() || !bridge.clientsDeCaisse) return' $'if (true) return' \
   $'trois pains sur le compte de Hédi'
 prouver $'V18Q : le ticket réimprimé montre un règlement d\'un autre jour' modules/socle/moteur/core-2.js \
   $'const pris = round3(comptant + x.montant) <= Number(ca.comptant || 0) + 0.0005;' $'const pris = true;' \
@@ -37861,6 +37861,62 @@ prouver $'V24R : Ctrl K montre au caissier les copies du stock' modules/socle/ec
 prouver $'V24S : l\'accueil affirme à une caissière que tout est payé' modules/socle/ecrans/entreprise/app-1.js \
   $'${voitFactures && voitAchats ? \' Tout ce qui devait partir' $'${true ? \' Tout ce qui devait partir' \
   $'seulement des choses « quand tu peux » : elles se comptent'
+# S3 et S20 : une caisse ouverte suit le catalogue.
+prouver $'V24T : la caisse lit les prix neufs et ne redessine rien' modules/caisse/ecrans/entreprise/caisse.js \
+  $'    if (caisseRafraichir) caisseRafraichir();\n' $'' \
+  $'Inès vend sans recharger : le sac créé au bureau'
+prouver $'V24U : un code inconnu dit non sans rien demander' modules/caisse/ecrans/entreprise/caisse.js \
+  $'const r = await suivreLeCatalogue(true).catch(() => null);' $'const r = {};' \
+  $'Inès vend sans recharger : le sac créé au bureau'
+prouver $'V24V : un prix changé au bureau change le ticket en cours' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (neuf[i].unitPrice !== l.unitPrice) l.gele = v.clientId || \'\';' $'void neuf;' \
+  $'Inès vend sans recharger : le sac créé au bureau'
+prouver $'V24W : la ligne gardée reprend le prix neuf au premier geste' modules/socle/moteur/core-2.js \
+  $'      if (l.gele === (clientId || \'\')) return;\n' $'' \
+  $'Inès vend sans recharger : le sac créé au bureau'
+prouver $'V24X : les fiches des clients partent au comptoir avec les prix' serveur/caisse/nouveautes.ts \
+  $'objets: filtrer(roles, d.objets).objets' $'objets: d.objets' \
+  $'arrivent au comptoir, sans les fiches des clients'
+prouver $'V24Y : le ticket d\'une autre caisse se dit « une pièce faite ailleurs »' web/public/plateforme/pont.js \
+  $'=> autreRev(o) && !suivi(o)), de =' $'=> autreRev(o)), de =' \
+  $'Inès vend sans recharger : le sac créé au bureau'
+prouver $'V24Z : au téléphone, le bandeau « Hors ligne » cache le message' web/public/plateforme/charte.css \
+  $'top: calc(max(env(safe-area-inset-top, 0px), var(--poste-bandeau-h, 0px)) + 10px);' $'top: calc(env(safe-area-inset-top, 0px) + 10px);' \
+  $'sans réseau, un code inconnu dit que le poste ne peut pas le demander'
+# S2 : le fond d'une ouverture entre dans la Trésorerie.
+prouver $'V25A : une caissière ne sait pas ce que SkanFact garde pour son tiroir' serveur/caisse/routes.ts \
+  $'...(k.session ? {} : garde(k.compte))' $'' \
+  $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
+prouver $'V25B : la question du fond se pose à une caissière' serveur/caisse/routes.ts \
+  $'const fonds = responsable ? await' $'const fonds = true ? await' \
+  $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
+prouver $'V25C : quarante dinars retirés deux fois du Z de l\'étage' serveur/caisse/sortie.ts \
+  $' || o.ouvertureAutre === tiroir' $'' \
+  $'quarante dinars passés de l\'étage au rez-de-chaussée'
+prouver $'V25D : la caisse qui a donné cent dinars les cherche au Z' serveur/caisse/sortie.ts \
+  $'(o.ouverture === true && (!texte(' $'(o.ouverture === true && (true || !texte(' \
+  $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
+prouver $'V25E : le versement tapé le lendemain sort encore du tiroir ouvert' serveur/caisse/fond.ts \
+  $'{ ...autre.contenu, ouverture: true, ouvertureDe: tiroir }' $'autre.contenu' \
+  $'la recette portée à la banque le soir, tapée le lendemain'
+prouver $'V25F : la même somme notée aux deux ouvertures compte deux fois' serveur/caisse/fond.ts \
+  $'        if (meme) changements.push(changer(meme, null));\n' $'' \
+  $'quarante dinars passés de l\'étage au rez-de-chaussée'
+prouver $'V25G : un choix impossible efface la question' serveur/caisse/fond.ts \
+  $'if (aDire({ ...neuf, ouverture: true })) throw' $'if (false) throw' \
+  $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
+prouver $'V25H : une caisse ouverte après rend un argent qu\'elle n\'a jamais compté' serveur/caisse/sortie.ts \
+  $' and s.ouverte_le <= x.ouverte_le' $'' \
+  $'le rez-de-chaussée ouvert APRÈS l\'étage a compté son fond'
+prouver $'V25I : l\'accueil tait l\'argent qui attend une réponse' modules/socle/moteur/core-2.js \
+  $'if (fondsMuets.length) out.push' $'if (false) out.push' \
+  $'le versement tapé le lendemain ne sort pas deux fois'
+prouver $'V25J : le versement tapé s\'ajoute à la sortie de l\'ouverture' modules/socle/ecrans/entreprise/app-2.js \
+  $'const fond = mv ? null : C.fondDejaSorti(data, v);' $'const fond = null;' \
+  $'le versement tapé le lendemain ne sort pas deux fois'
+prouver $'V25K : la Trésorerie garde l\'ancien solde après la réponse' modules/caisse/pont/entreprise.js \
+  $'for (const m of r.mouvements) {' $'for (const m of r.mouvements.slice(9)) {' \
+  $'le versement tapé le lendemain ne sort pas deux fois'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

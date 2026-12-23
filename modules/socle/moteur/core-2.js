@@ -5347,6 +5347,14 @@
         count: dbl.length, route: '#/tresorerie', docs: []
       });
     }
+    // (1.390.386, S2) L'argent d'une ouverture de caisse que personne n'a encore nommé : il est dans la Trésorerie, en attente.
+    const fondsMuets = fondsADire(data);
+    if (fondsMuets.length) out.push({
+      id: 'fonds-caisse', level: 'warn',
+      label: `${fondsMuets.length > 1 ? `${fondsMuets.length} ouvertures de caisse` : 'Une ouverture de caisse'} à préciser`,
+      detail: fondsMuets.slice(0, 3).map(m => `« ${((data.accounts || []).find(a => a.id === m.accountId) || {}).name || 'La caisse'} », le ${fmtDate(m.date)} : ${fmt(Math.abs(Number(m.amount) || 0))} de ${m.kind === 'autre-entree' ? 'plus que prévu, d\'où viennent-ils' : 'moins que prévu, où sont-ils allés'} ?`).join(' · '),
+      count: fondsMuets.length, route: '#/caisse', docs: []
+    });
     // Garanties qui se terminent : une occasion de proposer un contrat, pas une mauvaise nouvelle.
     // (1.295.0) Une garantie déjà proposée (contrat ou devis) ne se compte plus : la page dit le même chiffre.
     const war = garantiesAProposer(data, 60, t);
@@ -7007,6 +7015,16 @@
     const banque = acc.find(a => a.isDefault && a.kind !== 'caisse') || acc.find(a => a.kind !== 'caisse');
     return { especes: caisse ? caisse.id : null, banque: banque ? banque.id : null };
   }
+  // (1.390.386, S2 ; docs/caisse.md, « Le fond de l'ouverture entre dans la Trésorerie ») Les ouvertures dont l'argent reste à
+  // dire (serveur/caisse/fond.ts) : une entrée ou une sortie du tiroir, sans contrepartie.
+  const fondsADire = data => ((data || {}).movements || []).filter(m => m.ouverture === true && ['autre-entree', 'autre-sortie'].includes(m.kind) && !m.compte);
+  // Celle qu'un mouvement qu'on tape explique peut-être déjà : le versement à la banque du soir, tapé le lendemain, sort une
+  // seconde fois du tiroir ce que l'ouverture a déjà sorti. Même tiroir, même sens, même somme.
+  function fondDejaSorti(data, v) {
+    return fondsADire(data).find(m => Math.abs(Math.abs(Number(m.amount) || 0) - Math.abs(Number(v.amount) || 0)) < 0.0005
+      && (m.kind === 'autre-sortie' ? ['virement', 'retrait'].includes(v.kind) && v.accountId === m.accountId
+        : (v.kind === 'virement' && v.versAccountId === m.accountId) || (v.kind === 'apport' && v.accountId === m.accountId))) || null;
+  }
   function compteDuMode(data, mode) {
     const c = comptesDeCaisse(data);
     // La carte et le chèque arrivent à la BANQUE, jamais dans le tiroir : sans compte bancaire, il
@@ -7033,6 +7051,9 @@
     (panier || []).forEach(l => {
       const it = l && l.itemId ? ((data && data.catalog) || []).find(x => x.id === l.itemId) : null;
       if (!it) return;
+      // (1.390.386) Un prix changé ailleurs pendant la vente : la ligne garde celui qu'elle a montré, tant que le client est le même.
+      if (l.gele === (clientId || '')) return;
+      delete l.gele;
       const p = prixArticlePour(data, it, clientId || '', jour || today(), l.qty);
       // (1.390.386) Un prix TTC tapé se vend à ce prix : la ligne porte le HT à six décimales qui y retombe, pour toute quantité.
       // Au taux de la fiche seulement : un régime sans TVA vend au prix HT, comme avant.
@@ -8307,7 +8328,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

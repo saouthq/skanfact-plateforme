@@ -231,8 +231,9 @@
     const d = e.detail || {}, v = $('#view');
     if (d.n > 0) ailleursVu = d;
     if (!v || $('#maj-ailleurs') || !(d.n > 0)) return;
-    const morceaux = [d.documents > 0 ? `${pl(d.documents, 'pièce')} faite${sPl(d.documents)} ou changée${sPl(d.documents)}` : '', d.clients > 0 ? `${pl(d.clients, 'fiche client', 'fiches clients')}` : ''].filter(Boolean);
-    const quoi = morceaux.length ? `${morceaux.join(' et ')} sur un autre poste` : `${d.n > 1 ? 'Des changements faits' : 'Un changement fait'} sur un autre poste`;
+    const morceaux = [d.documents > 0 ? `${pl(d.documents, 'pièce')} faite${sPl(d.documents)} ou changée${sPl(d.documents)}` : '', d.clients > 0 ? `${pl(d.clients, 'fiche client', 'fiches clients')}` : '',
+      d.articles > 0 ? `${pl(d.articles, 'article')} du catalogue` : ''].filter(Boolean);
+    const quoi = morceaux.length ? `${morceaux.length > 2 ? `${morceaux[0]}, ${morceaux[1]}` : morceaux[0]}${morceaux.length > 1 ? ` et ${morceaux[morceaux.length - 1]}` : ''} sur un autre poste` : `${d.n > 1 ? 'Des changements faits' : 'Un changement fait'} sur un autre poste`;
     v.insertAdjacentHTML('afterbegin', `<div class="banner info" id="maj-ailleurs" role="status"><span><b>${h(quoi)} depuis ton ouverture.</b> Cette page ne ${d.n > 1 ? 'les' : 'le'} montre pas encore : ses listes et ses totaux datent de ton ouverture.</span><button type="button" class="btn" id="maj-ailleurs-ok">Mettre à jour</button></div>`);
     $('#maj-ailleurs-ok').onclick = () => location.reload();
   });
@@ -2631,14 +2632,29 @@
           // Lu AVANT de ranger : `m` est le mouvement rangé lui-même quand on le modifie.
           const dvM = valideDuMouvement(v);
           const vir = v.kind === 'virement';
+          // (1.390.386, S2) L'ouverture d'une caisse a peut-être déjà sorti (ou fait entrer) cette même somme, à préciser : la compter
+          // deux fois mettait le tiroir à −543 DT. Le même argent : ce mouvement la dit, celui de l'ouverture s'en va.
+          const fond = mv ? null : C.fondDejaSorti(data, v);
+          let memeArgent = null;
+          if (fond) {
+            const caisse = (data.accounts.find(x => x.id === fond.accountId) || {}).name || 'la caisse', somme = C.money(Math.abs(Number(fond.amount)), company().currency), sort = fond.kind === 'autre-sortie';
+            if (await confirmDialog(`À son ouverture du ${C.fmtDate(fond.date)}, « ${caisse} » avait ${somme} de ${sort ? 'moins' : 'plus'} que prévu : ils ${sort ? 'en sont déjà sortis' : 'y sont déjà entrés'} dans la Trésorerie, sans qu'on sache ${sort ? 'où ils sont allés' : 'd\'où ils viennent'}. Est-ce le même argent ?`, 'Oui, le même argent', false, { titre: `Ces ${somme} sont déjà notés`, annuler: 'Non, une autre somme' })) {
+              memeArgent = fond;
+            }
+          }
           // (1.387.24, issue 16, constat 3) Un virement plus gros que ce que le compte de départ porte à sa date : on demande,
           // on ne refuse pas (un découvert autorisé existe). 100 000 partaient d'un compte à 50 000 sans un mot.
           if (vir) {
             const dep = data.accounts.find(x => x.id === v.accountId);
-            const deja = mv && mv.kind === 'virement' && mv.accountId === v.accountId && String(mv.date) <= String(v.date) ? Math.abs(Number(mv.amount)) || 0 : 0;
+            const deja = memeArgent ? Math.abs(Number(memeArgent.amount)) || 0 : mv && mv.kind === 'virement' && mv.accountId === v.accountId && String(mv.date) <= String(v.date) ? Math.abs(Number(mv.amount)) || 0 : 0;
             const porte = C.round3(C.accountBalance(data, company(), v.accountId, v.date).balance + deja);
             const apres = C.round3(porte - Math.abs(Number(v.amount)));
             if (dep && apres < -0.0005 && !await confirmDialog(`Le compte « ${dep.name || 'de départ'} » porte ${C.money(porte, company().currency)} au ${C.fmtDate(v.date)} : après ce virement, il serait à ${C.money(apres, company().currency)}. Enregistrer quand même ?`, 'Enregistrer le virement', undefined, { titre: 'Le compte passe dans le rouge' })) return;
+          }
+          if (memeArgent) {
+            Object.assign(m, { ouverture: true, ouvertureDe: memeArgent.accountId });
+            forget('movements', memeArgent.id, memeArgent.label || '');
+            data.movements = data.movements.filter(x => x.id !== memeArgent.id);
           }
           Object.assign(m, v, { amount: Math.abs(Number(v.amount)), compte: vir ? '' : String(v.compte || '').trim() });
           if (cptTiers) m.tiers = ((cptTiers === '411' ? data.clients : data.suppliers || []).find(x => x.id === v.tiersId) || {}).name || '';

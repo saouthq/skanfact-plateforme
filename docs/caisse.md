@@ -52,9 +52,9 @@ les autres membres ne lisent pas les appareils d'une personne.
 du soir aurait annoncé 50 DT de trop). Le champ du fond de caisse propose ce que le tiroir contient déjà : le solde du
 compte de caisse ce jour-là, par la même fonction que la Trésorerie et le bilan du jour (fond de départ, jours
 précédents, dépôts en banque compris). La caissière recompte et corrige si le tiroir dit autre chose.
-Un rôle qui ne lit pas les mouvements (le caissier, qui ne reçoit que ses tickets) part du dernier compté du Z, que
-« Compté au dernier Z » rappelle sous le champ ; il n'écrit rien dans la Trésorerie, et un écart avec le Z se confirme
-avant d'ouvrir (1.387.82, issue 7, COLLAB-1).
+Un rôle qui ne lit pas les mouvements (le caissier, qui ne reçoit que ses tickets) part de ce que le serveur garde pour le
+tiroir (1.390.386), que « Compté au dernier Z » rappelle sous le champ ; un écart se confirme avant d'ouvrir (1.387.82, issue
+7, COLLAB-1), et l'ouverture le note (« Le fond de l'ouverture entre dans la Trésorerie » plus bas).
 
 **S2. Caisse fermée, rien ne s'encaisse** : le refus dit pourquoi et porte le geste qui débloque. À l'écran, un bandeau
 en haut de la page Caisse dit l'état (fermée : le fond et « Ouvrir la caisse » ; ouverte ici : qui, depuis quand, le
@@ -408,10 +408,8 @@ le 05/10/2026 (« oui je valide »). Le code : `web/v10/caisse-tactile.txt` (les
   signée de qui l'écrit. Le serveur doit l'accepter : le lot suivant de la caisse.
 - **Le bouton « Ouvrir le tiroir »** sans vente : fait (1.390.369, « Le tiroir » plus bas), avec sa trace. L'application de bureau ouvre déjà le tiroir à un encaissement en
   espèces (brique 138).
-- **Le fond de caisse dans la comptabilité** : le fond tapé à l'ouverture et l'écart du Z ne s'écrivent pas au compte de
-  caisse ; à l'ouverture, la caisse propose le solde de ce compte (brique 122), qui peut donc différer du tiroir compté
-  au dernier Z. Écrire le fond (ou un écart d'ouverture) et l'écart du Z (une charge ou un produit) : **À DÉCIDER** avec
-  Skander et un comptable.
+- **Le fond de caisse dans la comptabilité** : fait. L'écart du Z s'écrit depuis la 1.79.0, le fond de l'ouverture depuis la
+  1.390.386 (« Le fond de l'ouverture entre dans la Trésorerie » plus bas).
 
 Tests : `tests/web/caisse-tactile.test.ts` (au comptoir et au téléphone), `tests/v10/caisse-z.test.ts` (le comptage
 gardé, le comptage faux refusé), et les tests d'écran de la caisse retournés vers le nouvel écran (`caisse`, `caisse-z`,
@@ -674,6 +672,53 @@ propriétaire et l'administrateur ajoutent une caisse depuis le menu de la caiss
 
 Tests : `tests/v10/plusieurs-caisses-1390-376.test.ts`, `tests/web/plusieurs-caisses-1390-376.test.ts` ; preuves V19K à V19P.
 
+## Une caisse ouverte suit le catalogue (1.390.386, 23/12/2026)
+
+Une caisse vendait sur la copie lue à l'ouverture de sa page : la ceinture passée de 29,900 à 27 DT au bureau se vendait encore
+29,900 à l'étage, l'article créé à l'instant était « inconnu », la carte restait bloquée après la création du compte bancaire.
+
+- **Ce qu'elle suit** : le catalogue, les listes de prix et les promotions, les comptes, les clients. Rien d'autre du dossier : un
+  ticket fait par une autre caisse ne dit plus « une pièce faite ailleurs » à une caissière, qui ne lit pas ces pièces.
+- **Quand** : toutes les vingt secondes, au retour sur la page, à chaque nouvelle vente. Le poste demande au serveur ce qui a changé
+  depuis sa dernière lecture (`GET /caisse/nouveautes`, `serveur/caisse/nouveautes.ts`), et chacun n'en reçoit que ce que ses
+  rôles lisent. La page ne se recharge pas, le champ de la douchette ne bouge pas.
+- **Un code inconnu redemande au serveur avant de dire non.** Pendant ce temps le champ est vide : l'article suivant se scanne. Sans
+  réseau, la phrase le dit.
+- **Une ligne déjà posée garde son prix**, celui que le client a vu ; elle le dit (« prix gardé, il vient de changer »). La tuile et la
+  vente suivante prennent le prix neuf. Une vente en attente garde aussi les siens. Choisir un autre client reprend ses prix à lui.
+  Pour le prix neuf sur la vente en cours : enlever la ligne et rescanner.
+- Une fiche ouverte (un client, un article) n'est jamais dérangée : la caisse attend qu'elle se ferme.
+- Ce qui est adopté entre dans la copie du poste : une page rouverte sans réseau le garde.
+
+Tests : `tests/v10/caisse-nouveautes-1390-386.test.ts`, `tests/web/caisse-catalogue-vivant-1390-386.test.ts` ; preuves V24T à V24Z.
+
+## Le fond de l'ouverture entre dans la Trésorerie (1.390.386, 23/12/2026, par délégation)
+
+Le Z compte un tiroir à partir de son fond ; la Trésorerie, à partir de ses mouvements. Une caissière ouvrait une deuxième caisse
+avec 100 DT de monnaie : le Z tombait juste, et la Trésorerie, le compte 54 et le livre du cabinet gardaient 100 DT de moins pour
+toujours. Seul l'écran d'un propriétaire notait cet argent (1.313.0). **Décidé par délégation le 23/12/2026** (cela revient sur
+COLLAB-1, « rien n'est écrit à sa place ») : l'ouverture l'écrit pour tous les rôles, et la patronne précise d'où il vient.
+
+- **Après l'ouverture, ce que SkanFact garde pour le tiroir est son fond.** L'écart s'écrit dans un mouvement du jour, un seul par
+  ouverture (`fond-<session>`, `serveur/caisse/fond.ts`) ; aucun écart, aucun mouvement. Le serveur dit à tous les rôles ce qu'il
+  garde pour un tiroir fermé : c'est ce que l'ouverture propose. « Compté au dernier Z » se lit à côté, et les deux se disent quand
+  ils diffèrent.
+- **Qui ouvre dit d'où vient l'argent, s'il le sait** : le gérant, une banque, une autre caisse, un manque. Une caissière ne le dit pas
+  (elle ne lit pas la Trésorerie) : le mouvement reste **à préciser**, une entrée ou une sortie sans contrepartie, en attente chez le
+  comptable, jamais un produit ni une perte inventés. Avec plusieurs caisses, rien n'est choisi d'avance.
+- **« À préciser » se déduit du mouvement**, ce n'est pas une alerte à éteindre. Le propriétaire et l'administrateur le lisent à l'accueil
+  (« À faire ») et sur la page Caisse ; leur réponse complète CE mouvement, jamais un second.
+- **Le même argent ne se compte pas deux fois.** La recette portée à la banque le soir et tapée le lendemain, après l'ouverture : en
+  la tapant, l'écran demande si c'est le même argent ; déjà tapée, elle se propose dans la réponse. Une somme passée d'une caisse à
+  l'autre, notée aux deux ouvertures, devient un seul virement.
+- **Le Z de l'autre caisse compte ce qu'elle a donné**, si elle était ouverte à ce moment-là. Celui de la caisse qui s'ouvre, jamais.
+- Un écran d'avant (sans origine) n'écrit rien au serveur : il notait son mouvement lui-même. Un dossier déjà faux se répare à
+  l'ouverture suivante : l'écart se note, à préciser.
+- **À VÉRIFIER** avec un comptable : l'attente au 471, l'apport du gérant au 4421, le manque au 658, et un compte 54 par tiroir ou un
+  seul.
+
+Tests : `tests/v10/caisse-fond-ouverture-1390-386.test.ts`, `tests/web/caisse-fond-1390-386.test.ts` ; preuves V25A à V25K.
+
 ## La fidélité (1.390.378, 22/12/2026)
 
 Règle approuvée par Skander le 22/12/2026 : **un point par dinar payé, 100 points font 5 DT** sur une vente suivante. **Éteinte au
@@ -703,6 +748,8 @@ de son retour (un oui ou un non, la règle de calcul ; lot caisse 3, 06/10/2026)
 Le prix TTC tapé d'un article ou d'une ligne de liste (1.390.386), à côté de son hors taxe.
 Pour la photo d'un article (1.390.370) : l'image réduite, quand on l'enregistre.
 Pour un client créé au comptoir (1.390.378) : son nom et son téléphone ; pour une récompense, les points qu'elle prend.
+À l'ouverture (1.390.386), d'où vient l'argent du fond s'il diffère de ce que la Trésorerie garde (« apport », un de ses
+comptes, « à préciser »…), et plus tard la réponse du responsable.
 Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie et le code du responsable.
 
 ## Les tests

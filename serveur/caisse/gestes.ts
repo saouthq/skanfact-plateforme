@@ -45,6 +45,9 @@ export const GESTES_CAISSE: Geste[] = [
   // Les caisses de l'entreprise (1.390.376) : en ajouter une, la renommer, la retirer.
   { code: 'caisse.caisses.gerer', module: 'caisse', horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui' } },
+  // Le fond d'une ouverture (1.390.386) : dire d'où vient l'argent que qui ouvrait ne savait pas nommer.
+  { code: 'caisse.fond.preciser', module: 'caisse', horsCle: true, ecrit: true,
+    roles: { proprietaire: 'oui', administrateur: 'oui' } },
   // Voir la caisse, sa session et ses Z (03 § 2.1 : la comptabilité interne et la lecture voient).
   { code: 'caisse.voir', module: 'caisse', ecrit: false,
     roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui', comptabilite_interne: 'voir', lecture: 'voir' } },

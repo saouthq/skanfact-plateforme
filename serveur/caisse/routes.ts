@@ -19,12 +19,15 @@ import { PREMIERE } from './chaine.ts';
 import { autresFluxDeLaSession, compteDuTiroir, sortiesDeLaSession } from './sortie.ts';
 import { routeRetour } from './retour.ts';
 import { routePhotos } from './photos.ts';
+import { routeNouveautes } from './nouveautes.ts';
+import { fondsAPreciser, noterLeFond, routeFond, soldesDesTiroirs } from './fond.ts';
 import { routesCompte } from './compte.ts';
 import { routesBon } from './bon.ts';
 import { routesFidelite } from './fidelite.ts';
 import { caissesActives, lesCaisses, premiereCaisse, routesCaisses } from './caisses.ts';
 import { gestesDuTiroir, routeTiroir } from './tiroir.ts';
 import { appliquer } from '../v10/dossier.ts';
+import { filtrer, mesRoles } from '../v10/droits.ts';
 import { enNombreV10 } from '../v10/lecture.ts';
 import { motif, rendre, t } from '../../textes/index.ts';
 import './textes.ts';
@@ -170,7 +173,14 @@ export function routesCaisse(): Route<never>[] {
       // Changer de caissier (brique 123) : cet appareil est-il celui de la caisse (même fermée), et qui est au poste.
       const posteDeCaisse = qui.appareil ? Boolean((await tx.query('select 1 from caisse.caisse where entreprise = $1 and active and appareil = $2', [ent, qui.appareil])).rowCount) : false;
       const moi = String((await tx.query('select nom from socle.utilisateur where id = socle.moi()')).rows[0]?.nom ?? '');
-      return { corps: { devise, decimales, posteDeCaisse, moi, caisses,
+      // (1.390.386, S2) Ce que SkanFact garde pour chaque tiroir FERMÉ : l'ouverture le propose et s'y compare, quel que soit le rôle
+      // (un caissier ne lit pas les mouvements). Une caisse ouverte ne le dit pas : elle se compte sans le voir. `garde`, à la racine :
+      // la première caisse, qui ne naît qu'à son ouverture.
+      const premier = caisses.length ? null : await compteDuTiroir(tx, ent);
+      const soldes = await soldesDesTiroirs(tx, ent, [...caisses.filter((k) => !k.session).map((k) => k.compte), premier].filter((c) => typeof c === 'string'), decimales);
+      const garde = (c: string | null | undefined) => { const g = c ? soldes.get(c) : undefined; return g === undefined ? {} : { garde: versTexte(g, decimales) }; };
+      const fonds = responsable ? await fondsAPreciser(tx, ent, decimales) : [];
+      return { corps: { devise, decimales, posteDeCaisse, moi, caisses: caisses.map((k) => ({ ...k, ...(k.session ? {} : garde(k.compte)) })), ...garde(premier), ...(fonds.length ? { fonds } : {}),
         session: s ? { id: s.id, caisse: s.caisse, fond: versTexte(BigInt(s.fond), decimales), ouverteLe: s.ouverte_le, qui: s.qui, appareil: s.appareil_nom, ici: s.appareil === qui.appareil } : null,
         dernierZ: dernier ? { ...(dernier.z as object), fermeeLe: dernier.fermee_le } : null,
         numerotation: s && s.appareil === qui.appareil ? await etatDeNumerotation(tx, ent, qui.appareil) : null, alertes } };
@@ -180,7 +190,7 @@ export function routesCaisse(): Route<never>[] {
   // Ouvrir : sur CET appareil, avec le fond de caisse. La caisse naît à la première ouverture.
   ajouter({
     methode: 'POST', chemin: '/entreprises/:entreprise/caisse/ouvrir', geste: 'caisse.session.ouvrir',
-    corps: z.object({ fond: montant, caisse: z.uuid().optional() }),
+    corps: z.object({ fond: montant, caisse: z.uuid().optional(), origine: z.string().trim().min(1).max(250).optional() }),
     traiter: async ({ params, corps, qui }, tx) => {
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
@@ -216,7 +226,13 @@ export function routesCaisse(): Route<never>[] {
       // La série des tickets existe dès l'ouverture (brique 120) : le poste connaît sa forme avant le premier ticket.
       await tx.query(`select ventes.serie_v10($1, 'facture', $2)`, [ent, voulue.prefixe]);
       await tracer(tx, ent, 'caisse.session.ouvrir', { type: 'session_caisse', id }, null, { fond: versTexte(fond, decimales) });
-      return { corps: { id, fond: versTexte(fond, decimales), numerotation: await etatDeNumerotation(tx, ent, qui.appareil) } };
+      // (1.390.386, S2) Le fond entre dans la Trésorerie, écrit par le serveur pour tous les rôles ; le mouvement ne revient qu'à qui
+      // lit les mouvements, les autres savent seulement qu'il reste à préciser.
+      const tiroir = corps.origine === undefined ? undefined : await compteDuTiroir(tx, ent, voulue.compte);
+      const note = tiroir && corps.origine !== undefined ? await noterLeFond(tx, ent, qui.utilisateur, { session: id, tiroir, fond, origine: corps.origine, decimales }) : null;
+      const lit = note ? filtrer(await mesRoles(tx, ent), [{ collection: 'movements', cle: note.cle, contenu: note.contenu }]).objets.length > 0 : false;
+      return { corps: { id, fond: versTexte(fond, decimales), numerotation: await etatDeNumerotation(tx, ent, qui.appareil),
+        ...(note ? { aPreciser: note.aPreciser } : {}), ...(note && lit ? { mouvement: { cle: note.cle, rang: note.rang, revision: note.revision, contenu: note.contenu } } : {}) } };
     },
   });
 
@@ -421,6 +437,8 @@ export function routesCaisse(): Route<never>[] {
   });
   routes.push(routeRetour(sessionOuverte));
   routes.push(routePhotos());
+  routes.push(routeNouveautes());
+  routes.push(routeFond({ deviseDe }));
   routes.push(...routesCaisses());
   routes.push(...routesFidelite());
   routes.push(...routesBon({ deviseDe, estResponsable: async (tx, ent) => Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r) }));

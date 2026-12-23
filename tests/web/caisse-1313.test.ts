@@ -110,7 +110,7 @@ describe('la caisse 1.313.0 : la journée d\'une épicerie, vue de partout', () 
     await p.locator('#cs-fond').fill('50');
     await expect.poll(async () => net(await p.locator('#cs-fond-ecart p').innerText().catch(() => ''))).toBe('Ta caisse, dans la Trésorerie, a 0,000 DT : les 50,000 DT de plus y entrent à l\'ouverture.');
     expect(await p.locator('#cs-fond-origine option:checked').innerText()).toBe('apportés par le gérant');
-    expect((await p.locator('#cs-fond-origine option').allInnerTexts()).map(net)).toEqual(['apportés par le gérant', 'retirés de « Banque de l\'Habitat »']);
+    expect((await p.locator('#cs-fond-origine option').allInnerTexts()).map(net)).toEqual(['apportés par le gérant', 'retirés de « Banque de l\'Habitat »', 'je le dirai plus tard']);
     await photo('a-ouverture');
     await p.locator('#cs-ouvrir').click();
     await expect.poll(() => toast(p), { timeout: 10_000 }).toBe('Caisse ouverte, fond de caisse 50,000 DT ; fond de caisse apporté par le gérant : 50,000 DT, noté dans la Trésorerie');
@@ -178,7 +178,7 @@ describe('la caisse 1.313.0 : la journée d\'une épicerie, vue de partout', () 
     expect(net(await p.locator('#cs-fond-ecart').innerText())).toBe('');
     await p.locator('#cs-fond').fill('60');
     await expect.poll(async () => net(await p.locator('#cs-fond-ecart p').innerText().catch(() => ''))).toBe('Ta caisse, dans la Trésorerie, a 66,000 DT : les 6,000 DT qui manquent en sortent à l\'ouverture.');
-    expect((await p.locator('#cs-fond-origine option').allInnerTexts()).map(net)).toEqual(['versés à « Banque de l\'Habitat »', 'pris par le gérant', 'un manque : sortis sans être notés']);
+    expect((await p.locator('#cs-fond-origine option').allInnerTexts()).map(net)).toEqual(['versés à « Banque de l\'Habitat »', 'pris par le gérant', 'un manque : sortis sans être notés', 'je le dirai plus tard']);
     await p.locator('#cs-fond-origine').selectOption('retrait');
     await p.locator('#cs-ouvrir').click();
     await expect.poll(() => toast(p), { timeout: 10_000 }).toBe('Caisse ouverte, fond de caisse 60,000 DT ; espèces du tiroir prises par le gérant : 6,000 DT, noté dans la Trésorerie');

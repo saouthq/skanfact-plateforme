@@ -75,6 +75,67 @@
     caissiers: async () => (await appel('GET', '/caisse/caissiers')).caissiers,
     poserCodeCaisse: async (/** @type {string} */ code) => appel('PUT', '/caisse/mon-code', { code }),
   });
+  // (1.390.386 ; docs/caisse.md, « Une caisse ouverte suit le catalogue ») Ce qui a changé ailleurs dans ce que la caisse vend : le
+  // catalogue, les listes de prix, les comptes, les clients. Lu depuis la dernière marque, un seul à la fois ; `neuve` : une lecture
+  // qui commence maintenant (un code qu'on vient de scanner). `adopter` met à jour ce que la page tient, sans rechargement, et rend
+  // le nombre d'objets changés : la caisse l'appelle quand elle peut (jamais une fiche ouverte). Un objet que CE poste a changé et
+  // pas encore envoyé reste le sien : l'enregistrement le dira comme toujours.
+  let marqueDuComptoir = '';
+  /** @type {Promise<any> | null} */ let lectureDuComptoir = null;
+  async function lireNouveautes() {
+    const dossier = w.Socle.porte('pont').dossier, depuis = marqueDuComptoir || dossier.etat().marque;
+    if (!depuis) return { adopter: () => 0, clients: false };
+    const r = await appel('GET', `/caisse/nouveautes?depuis=${encodeURIComponent(depuis)}`);
+    const adopter = () => {
+      const data = w.__data;
+      if (!data || dossier.etat().occupe) return -1;
+      const cle = (/** @type {any} */ o) => `${o.collection}\u0000${o.cle}`;
+      const connu = (/** @type {any} */ o) => { const v = dossier.vu(cle(o)); return v && v.revision === o.revision; };
+      if (!r.retires.length && r.objets.every(connu)) { marqueDuComptoir = r.marque; return 0; }
+      const ici = new Set(dossier.changes(data).filter((/** @type {any} */ c) => { const v = dossier.vu(cle(c)); return !v || c.contenu === null || JSON.stringify(c.contenu) !== v.json; }).map(cle));
+      /** @type {Set<string>} */ const listes = new Set();
+      let n = 0;
+      const repris = new Set(r.objets.map(cle));
+      for (const x of r.retires) {
+        if (repris.has(cle(x)) || ici.has(cle(x)) || !dossier.vu(cle(x)) || !Array.isArray(data[x.collection])) continue;
+        const i = data[x.collection].findIndex((/** @type {any} */ y) => y && y.id === x.cle);
+        if (i >= 0) data[x.collection].splice(i, 1);
+        dossier.oublier(cle(x)); n++;
+      }
+      for (const o of r.objets) {
+        if (ici.has(cle(o)) || connu(o)) continue;
+        const l = data[o.collection] = Array.isArray(data[o.collection]) ? data[o.collection] : [];
+        const i = l.findIndex((/** @type {any} */ y) => y && y.id === o.cle), neuf = dossier.decoder(o.contenu);
+        if (i >= 0) l[i] = neuf; else l.push(neuf);
+        dossier.tenir(o.collection, o); listes.add(o.collection); n++;
+      }
+      // Dans l'ordre du serveur : sinon l'enregistrement suivant lui renverrait des rangs.
+      const rang = (/** @type {string} */ c, /** @type {any} */ x) => { const v = dossier.vu(`${c}\u0000${x.id}`); return v && v.rang != null ? v.rang : Infinity; };
+      for (const c of listes) data[c].sort((/** @type {any} */ a, /** @type {any} */ b) => (rang(c, a) === rang(c, b) ? 0 : rang(c, a) - rang(c, b)));
+      // La marque n'avance qu'une fois tout adopté ; la copie du poste suit, pour une page rouverte sans réseau.
+      if (!ici.size || !r.objets.some((/** @type {any} */ o) => ici.has(cle(o)))) marqueDuComptoir = r.marque;
+      if (n) dossier.garder();
+      return n;
+    };
+    return { adopter, clients: r.clients };
+  }
+  w.skanfact.nouveautesDeCaisse = async (/** @type {boolean | undefined} */ neuve) => {
+    if (neuve && lectureDuComptoir) await lectureDuComptoir.catch(() => null);
+    if (!lectureDuComptoir) lectureDuComptoir = lireNouveautes().finally(() => { lectureDuComptoir = null; });
+    return lectureDuComptoir;
+  };
+  // (1.390.386, S2) D'où vient l'argent d'une ouverture : le serveur complète son mouvement (ou l'efface, s'il était déjà noté) ;
+  // la page tient ce qu'il a écrit.
+  w.skanfact.direLeFond = async (/** @type {string} */ session, /** @type {string} */ origine) => {
+    const r = await appel('PUT', `/caisse/fond/${encodeURIComponent(session)}`, { origine });
+    const dossier = w.Socle.porte('pont').dossier, l = (w.__data || {}).movements;
+    for (const m of r.mouvements) {
+      const i = Array.isArray(l) ? l.findIndex((/** @type {any} */ x) => x && x.id === m.cle) : -1;
+      if (m.contenu) { dossier.tenir('movements', m); if (i >= 0) l[i] = dossier.decoder(m.contenu); else if (Array.isArray(l)) l.push(dossier.decoder(m.contenu)); }
+      else { dossier.oublier(`movements\u0000${m.cle}`); if (i >= 0) l.splice(i, 1); }
+    }
+    dossier.garder();
+  };
   // (1.390.371 ; docs/caisse.md, « Sur le compte du client ») Ce qu'un client doit, et l'encaisser au comptoir : le serveur
   // répartit sur ses pièces les plus anciennes, l'écran reçoit celles qui ont changé.
   // (1.390.373) Qui a fait chaque ticket, pour les chiffres du comptoir.
