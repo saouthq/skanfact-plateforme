@@ -9299,27 +9299,35 @@
   // timbre au 437500 et ses retenues au 432100. SkanFact ne devine pas ; le cabinet choisit, et les écritures que SkanFact
   // prépare (la banque, l'écriture du mois) s'écrivent aux mêmes comptes.
   // (1.390.391) Les crédits de TVA repris au compte de la collectée (le 436700 d'un plan de Sage), leur compte d'arrivée, et
-  // le rangement qui attend déjà au brouillard : un second clic en ferait un second.
-  function creditsReprisDecl(d) {
-    const L = livresState.livre;
-    return ((d && d.comptesNonLus) || []).filter(x => x.ouverture).map(x => {
-      const montant = KC.round3(x.debit - x.credit), r = KC.rangementDuCredit(L, x.compte, montant, ''), cible = r.lignes[0].compte;
-      return { compte: x.compte, libelle: x.libelle, montant, cible,
-        auBrouillard: ((L && L.ecritures) || []).some(e => e.statut === 'brouillard' && (e.lignes || []).some(l => l.compte === cible && Number(l.debit) > 0) && (e.lignes || []).some(l => l.compte === x.compte && Number(l.credit) > 0)) };
-    });
+  // le rangement déjà au livre, au brouillard ou validé, même daté d'après ce mois (`KC.creditsRepris`) : la page de janvier
+  // redemandait un crédit rangé en février, et le second clic le comptait deux fois.
+  const creditsReprisDecl = d => (d && d.repris) || [];
+  const creditARanger = x => x.montant > 0 && !x.auBrouillard;
+  // (1.390.392) Le jour d'une écriture qui range : le premier jour ouvert d'un mois que personne n'a encore déclaré. Datée d'un
+  // mois déposé, elle changerait ce qui est déclaré.
+  function jourDuRangement(dossier) {
+    const ouvert = premierJourOuvertSa(), declare = dejaDeclareCp(dossier), an = ouvert.slice(0, 4);
+    let m = ouvert.slice(0, 7);
+    while (m.startsWith(an) && declare(m)) m = moisSuivant(m);
+    return m.startsWith(an) && m > ouvert.slice(0, 7) ? `${m}-01` : ouvert;
   }
-  async function rangerCreditTva(root, dossier, compte) {
+  const rangerCreditTva = (root, dossier, compte) => unSeulGeste('ranger-credit', async () => {
     const s = livresState, c = creditsReprisDecl(s.decl).find(x => x.compte === compte);
-    if (!c || c.auBrouillard) return;
-    const date = premierJourOuvertSa();
-    if (!await confirmDialog(`Ranger ${money(c.montant)} au ${c.cible} ?`, `<p>Une écriture au brouillard, le ${esc(fmtJour(date))} : ${esc(c.cible)} au débit, ${esc(c.compte)} au crédit. Une fois validée, ce crédit se déduit de la TVA des mois qui suivent.</p>
+    if (!c || !creditARanger(c)) return;
+    const date = jourDuRangement(dossier);
+    if (!await confirmDialog(`Ranger ${money(c.montant)} au ${c.cible} ?`, `<p>Une écriture au brouillard, le ${esc(fmtJour(date))} : ${esc(c.cible)} au débit, ${esc(c.compte)} au crédit. Une fois validée, ce crédit se déduit de la TVA à partir ${esc(deMois(date.slice(0, 7)))}.</p>
       <p class="small muted">À faire seulement si ce solde est bien un crédit de TVA à reporter, tel que la dernière déclaration d'avant le montre. <b>À VÉRIFIER.</b></p>`, 'Écrire au brouillard')) return;
     try {
-      s.livre = (await api.saisir(dossier.id, s.annee, KC.rangementDuCredit(s.livre, c.compte, c.montant, date))).livre;
-      toast(`Le crédit est rangé au ${c.cible}, au brouillard : valide-le, il se reporte ensuite.`);
+      // Relu juste avant d'écrire : rangé depuis un autre poste, il ne se range pas une seconde fois.
+      const livre = (await api.livre(dossier.id, s.annee)).livre || s.livre, la = KC.creditsRepris(livre, KC.declarationMensuelle(livre, s.decl.periode)).find(x => x.compte === compte);
+      if (!la || !creditARanger(la) || la.montant !== c.montant) toast(`Rien n'a été écrit : ce crédit a changé depuis l'ouverture de la page${la && la.le ? `, il est rangé au ${la.cible} le ${fmtJour(la.le)}` : ''}.`);
+      else {
+        s.livre = (await api.saisir(dossier.id, s.annee, KC.rangementDuCredit(livre, c.compte, c.montant, date))).livre;
+        toast(`Le crédit est rangé au ${c.cible}, au brouillard : valide-le, il se reporte ensuite.`);
+      }
       await chargerDeclaration(root, dossier);
     } catch (e) { toast(plainError(e), 'error'); }
-  }
+  });
   function fenComptesDeclaration(root, dossier) {
     const L = livresState.livre, roles = dossier.rolesCabinet || {};
     const plan = [...new Map((L.plan || []).filter(c => /^43/.test(c.compte)).map(c => [c.compte, c.libelle || KC.libelleDuPlan(c.compte)]))].sort((a, b) => a[0].localeCompare(b[0]));
@@ -9343,7 +9351,7 @@
         const non = KC.refusComptesDeclaration(L, neuf), geste = $('#dcc-ranger', layer);
         geste.innerHTML = '';
         if (non) {
-          const c = non.credit && creditsReprisDecl(livresState.decl).find(x => x.compte === non.credit && !x.auBrouillard);
+          const c = non.credit && creditsReprisDecl(livresState.decl).find(x => x.compte === non.credit && creditARanger(x));
           if (c) {
             geste.innerHTML = `<div class="warn-box mt">Le ${esc(c.compte)} porte ${esc(money(c.montant))} au débit depuis l'ouverture. <button type="button" class="btn btn-sm" id="dcc-range">Les ranger au ${esc(c.cible)}…</button></div>`;
             $('#dcc-range', layer).onclick = () => { close(); void rangerCreditTva(root, dossier, c.compte); };
@@ -9485,7 +9493,8 @@
       ${brAvant.length ? `<div class="warn-box mb" id="dc-brouillard-avant"><b>${esc(pl(brAvant.length, 'pièce', 'pièces'))} ${esc(K.de(K.monthLabel(d.periode)))} ${brAvant.length > 1 ? 'attendent' : 'attend'} encore au brouillard.</b> ${brAvant.length > 1 ? 'Elles n\'entrent' : 'Elle n\'entre'} dans aucun chiffre de cette déclaration : ${lecture ? `${esc(cap(reviseurCl(dossier)))} ${brAvant.length > 1 ? 'les' : 'la'} valide, puis prépare.` : `valide-${brAvant.length > 1 ? 'les' : 'la'} d'abord, puis prépare.`} <button type="button" class="btn btn-sm${lecture ? '' : ' btn-primary'}" data-vers-saisie>Voir le brouillard</button></div>` : ''}
       ${banqueAEcrire ? `<div class="warn-box mb" id="dc-banque-avant"><b>${esc(pl(banqueAEcrire, 'ligne'))} du relevé ${esc(K.de(K.monthLabel(d.periode)))} ${banqueAEcrire > 1 ? 'n\'ont' : 'n\'a'} pas encore ${banqueAEcrire > 1 ? 'leur' : 'son'} écriture.</b> ${banqueAEcrire > 1 ? 'Elles n\'entrent' : 'Elle n\'entre'} dans aucun chiffre de cette déclaration, et une retenue à la source naît au règlement. <button type="button" class="${suivante === 'banque' ? 'btn btn-sm btn-primary' : 'btn btn-sm'}" data-vers-banque>Voir la banque</button></div>` : ''}
       ${nonLus.length ? `<div class="warn-box mb" id="dc-non-lus"><b>${esc(pl(nonLus.length, 'compte'))} de l'État ${nonLus.length > 1 ? 'ne vont' : 'ne va'} dans aucune case de cette déclaration.</b> ${nonLus.map(x => `<span class="mono">${esc(x.compte)}</span>${x.libelle ? ` ${esc(x.libelle)}` : ''} : ${esc(soldeEnClair(KC.round3(x.debit - x.credit)))}`).join(' · ')}. Est-ce une TVA, un timbre ou une retenue du mois ? Dis quel compte SkanFact doit lire ; sinon, il n'y a rien à faire. ${lecture ? '' : '<button type="button" class="btn btn-sm" data-dc-comptes>Choisir les comptes de la déclaration…</button>'}</div>` : ''}
-      ${creditsRepris.map(x => `<div class="warn-box mb" data-credit-repris="${esc(x.compte)}"><b>Un crédit de TVA à reporter ?</b> Le <span class="mono">${esc(x.compte)}</span>${x.libelle ? ` ${esc(x.libelle)}` : ''} porte ${esc(money(x.montant))} au débit depuis l'ouverture. Resté là, il ne se déduit d'aucun mois. ${x.auBrouillard
+      ${creditsRepris.map(x => !x.montant && !x.auBrouillard ? `<div class="info-box mb" data-credit-repris="${esc(x.compte)}"><b>Crédit de TVA rangé au ${esc(x.cible)} le ${esc(fmtJour(x.le))}.</b> Les ${esc(money(x.range))} repris au <span class="mono">${esc(x.compte)}</span> se déduisent à partir ${esc(deMois(x.le.slice(0, 7)))}, pas de ce mois-ci.</div>`
+        : `<div class="warn-box mb" data-credit-repris="${esc(x.compte)}"><b>Un crédit de TVA à reporter ?</b> Le <span class="mono">${esc(x.compte)}</span>${x.libelle ? ` ${esc(x.libelle)}` : ''} porte ${esc(money(x.montant || x.range))} au débit depuis l'ouverture. Resté là, il ne se déduit d'aucun mois. ${x.auBrouillard
         ? `Son rangement au ${esc(x.cible)} attend au brouillard : il comptera une fois validé. <button type="button" class="btn btn-sm" data-vers-saisie>Voir le brouillard</button>`
         : lecture ? `Il se range au ${esc(x.cible)}, « crédit de TVA à reporter ».` : `<button type="button" class="btn btn-sm" data-dc-ranger="${esc(x.compte)}">Le ranger au ${esc(x.cible)}…</button>`}</div>`).join('')}
       <div class="dc-etapes">

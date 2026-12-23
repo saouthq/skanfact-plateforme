@@ -93,10 +93,21 @@ describe('1.390.392 — le crédit rangé compte dès le mois où on le range', 
     expect(['436400', '4366', '4367', '4365'].map((c) => solde(l, c))).toEqual([410463, 0, 0, 0]);
   });
 
+  it('le crédit à reporter choisi sous la TVA déductible (43667) se déduit aussi, rangé le 1er, le 31 janvier ou en février', () => {
+    for (const [jour, janvier, fevrier] of [['2029-01-01', [846.215, 0, 684.247], [684.247, 0, 576.87]], ['2029-01-31', [846.215, 0, 684.247], [684.247, 0, 576.87]], ['2029-02-10', [0, 161.968, 0], [846.215, 0, 738.838]]] as const) {
+      const l = epicerie();
+      l.plan.push({ compte: '436670', role: 'creditTva' });
+      poser(l, KC.rangementDuCredit(l, '436700', 846.215, jour));
+      expect([lire(l, '2029-01'), lire(l, '2029-02')], jour).toEqual([janvier, fevrier]);
+      for (const m of ['2029-01', '2029-02', '2029-03']) ecrire(l, m);
+      expect([['436700', '436600'].map((c) => solde(l, c)), solde(l, '436670') + solde(l, '4365')], jour).toEqual([[0, 0], 410463]);
+    }
+  });
+
   it('un crédit repris et pas encore rangé : la phrase du contrôle le nomme, et n\'accuse pas un mois d\'avant', () => {
     const l = epicerie();
     ecrire(l, '2029-01');
-    expect(enEchec(l, '2029-01')).toEqual([expect.stringMatching(/^Le compte 4367 porte encore 846,215 DT au débit : un crédit de TVA repris à l'ouverture, à ranger au crédit à reporter\.$/)]);
+    expect(enEchec(l, '2029-01')).toEqual([expect.stringMatching(/^Le compte 436700 porte encore 846,215.DT au débit : un crédit de TVA repris à l'ouverture, à ranger au 436400\.$/)]);
   });
 });
 
@@ -151,7 +162,7 @@ describe('1.390.392 — un crédit rangé ne se range pas deux fois', () => {
 
 describe('1.390.392 — quel que soit le jour où l\'on range, contre-passe ou refait', () => {
   it('un tirage de quatre cents dossiers : la même somme payée et le même crédit final que rangé le 1er janvier', () => {
-    let g = 392;
+    let g = Number(process.env.GRAINE ?? 392), pareils = 0, doubles = 0;
     const h = () => { g = (g * 48271) % 2147483647; return g / 2147483647; };
     const m3 = (max: number) => Math.round(h() * max * 1000) / 1000;
     const N = 5, noms = Array.from({ length: N }, (_, i) => `2029-0${i + 1}`);
@@ -161,7 +172,7 @@ describe('1.390.392 — quel que soit le jour où l\'on range, contre-passe ou r
       const premier = m === des.slice(0, 7) ? Number(des.slice(8, 10)) : 1;
       return `${m}-${String(premier + Math.floor(h() * (Number(fin.slice(8, 10)) - premier + 1))).padStart(2, '0')}`;
     };
-    for (let k = 0; k < 400; k++) {
+    for (let k = 0; k < Number(process.env.TIRAGES ?? 400); k++) {
       const repris = Math.round(m3(1500) * 1000) / 1000 + 1, grand = h() < 0.6, pieces: Ecriture[] = [], nets: number[] = [];
       noms.forEach((m, i) => {
         // Le dernier mois consomme tout, six fois sur dix : la somme payée et le crédit final se comparent alors un à un.
@@ -174,35 +185,47 @@ describe('1.390.392 — quel que soit le jour où l\'on range, contre-passe ou r
       });
       const an = () => e('OUVERTURE', '2029-01-01', 'AN', [['436700', repris, 0], ['101000', 0, repris]]);
       const copie = () => pieces.map((x) => ({ ...x }));
-      const apports = noms.map(() => 0);
+      const apports = noms.map(() => 0), apporter = (date: string, v: number) => { const i = noms.indexOf(date.slice(0, 7)); apports[i] = de(apports, i) + v; };
       const l = livreAvec([an(), ...copie()]);
-      let rangement: Ecriture | null = null;
-      const ranger = (date: string) => { rangement = poser(l, KC.rangementDuCredit(l, '436700', repris, date)); apports[noms.indexOf(date.slice(0, 7))]! += mille(repris); };
+      // Trois dossiers sur quatre refont le rangement après l'avoir annulé ; les autres le datent d'avant l'annulation, et le
+      // crédit compte double entre les deux.
+      const apresLAnnulation = h() < 0.75;
+      let rangement: Ecriture | null = null, annuleLe = '2029-01-01';
+      const ranger = () => { const date = jour(apresLAnnulation ? annuleLe : '2029-01-01'); rangement = poser(l, KC.rangementDuCredit(l, '436700', repris, date)); apporter(date, mille(repris)); };
       // La main : le crédit d'un mois est celui d'avant, plus ce qui s'y range ; retiré après avoir servi, il laisse un manque.
-      const attendu = (recus: number[]) => { let r = 0; return nets.map((n, i) => { const porte = r + de(recus, i), net = n - Math.max(0, porte); r = Math.min(0, porte) + Math.max(0, -net); return [Math.max(0, porte), Math.max(0, net), Math.max(0, -net)]; }); };
+      let manque = 0;
+      const attendu = (recus: number[]) => { let r = 0; const L = nets.map((n, i) => { const porte = r + de(recus, i), net = n - Math.max(0, porte); r = Math.min(0, porte) + Math.max(0, -net); return [Math.max(0, porte), Math.max(0, net), Math.max(0, -net)]; }); manque = Math.min(0, r); return L; };
       const lus = (x: Livre) => noms.map((m) => lire(x, m).map((v) => mille(Number(v))));
-      if (h() < 0.5) { ranger(jour('2029-01-01')); expect(lus(l), `tirage ${k}, rien de déclaré`).toEqual(attendu(apports)); }
+      if (h() < 0.5) { ranger(); expect(lus(l), `tirage ${k}, rien de déclaré`).toEqual(attendu(apports)); }
       // Déclarer un mois, ranger, contre-passer le rangement ou une déclaration : dans un ordre quelconque.
       const gestes = 3 + Math.floor(h() * 9);
       for (let n = 0; n < gestes; n++) {
         const quoi = h(), r = rangement as Ecriture | null;
         if (quoi < 0.5) ecrire(l, de(noms, Math.floor(h() * N)));
         else if (quoi < 0.8) {
-          if (!r) ranger(jour('2029-01-01'));
-          else { const d = jour(r.date); contrepasser(l, r, d); apports[noms.indexOf(d.slice(0, 7))]! -= mille(repris); rangement = null; }
+          if (!r) ranger();
+          else { annuleLe = jour(r.date); contrepasser(l, r, annuleLe); apporter(annuleLe, -mille(repris)); rangement = null; }
         } else {
           const faites = l.ecritures.filter((x) => /^DECL/.test(x.piece ?? '') && !x.contrepasseDe && x.statut === 'validee'), x = faites[Math.floor(h() * faites.length)];
           if (x) contrepasser(l, x, jour(x.date));
         }
       }
-      if (!rangement) ranger(jour('2029-01-01'));
+      if (!rangement) ranger();
       // Chaque mois écrit ce qui lui manque, dans un ordre quelconque, jusqu'à ce que plus rien ne manque.
       for (let tour = 0, bouge = true; bouge && tour < 12; tour++) {
         bouge = false;
         for (const m of [...noms].sort(() => h() - 0.5)) if (ecrire(l, m)) bouge = true;
       }
       expect(lus(l), `tirage ${k}`).toEqual(attendu(apports));
-      for (const m of noms) expect([KC.declarationMensuelle(l, m).complement, m === de(noms, N - 1) ? enEchec(l, m) : []], `tirage ${k}, ${m}`).toEqual([[], []]);
+      for (const m of noms) expect(KC.declarationMensuelle(l, m).complement, `tirage ${k}, ${m}`).toEqual([]);
+      // Un crédit compté double a pu servir : ce qui en manque à la fin se dit, au millime. Refait après l'annulation, jamais.
+      if (apresLAnnulation) expect(manque, `tirage ${k}`).toBe(0);
+      const dit = enEchec(l, de(noms, N - 1));
+      if (manque) {
+        doubles += 1;
+        expect(dit, `tirage ${k}`).toHaveLength(1);
+        expect(dit[0]?.replace(/\s/g, ''), `tirage ${k}`).toContain(`estcréditeurde${(-manque / 1000).toFixed(3).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '')}DT`);
+      } else expect(dit, `tirage ${k}`).toEqual([]);
       // Le même dossier, rangé le 1er janvier, déclaré dans l'ordre.
       const ref = livreAvec([an(), ...copie()]);
       poser(ref, KC.rangementDuCredit(ref, '436700', repris, '2029-01-01'));
@@ -210,9 +233,12 @@ describe('1.390.392 — quel que soit le jour où l\'on range, contre-passe ou r
       const fin = (x: Livre) => ({ collectee: solde(x, '4367'), paye: -solde(x, '4365'), credit: solde(x, '4366') + solde(x, '4364') });
       const a = fin(l), b = fin(ref);
       expect([a.collectee, a.paye - a.credit], `tirage ${k}`).toEqual([0, b.paye - b.credit]);
-      if (grand) expect([a.paye, a.credit], `tirage ${k}`).toEqual([b.paye, 0]);
-      // Aucun compte de TVA ne reste créditeur.
-      expect(['436600', '436610', '436620', '436400'].filter((c) => solde(l, c) < 0), `tirage ${k}`).toEqual([]);
+      // Le dernier mois a tout consommé : la même somme, le même crédit (aucun), et aucun compte de TVA créditeur.
+      if (grand && !manque) {
+        pareils += 1;
+        expect([a.paye, a.credit, ['436600', '436610', '436620', '436400'].filter((c) => solde(l, c) < 0)], `tirage ${k}`).toEqual([b.paye, 0, []]);
+      }
     }
-  });
+    expect([pareils > 200, doubles > 3]).toEqual([true, true]);
+  }, 180_000);
 });

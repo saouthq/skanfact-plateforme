@@ -27496,7 +27496,7 @@ DM1350C='sur un compte tenu, c'\''est le compte qui parle : une régularisation 
 DE1350A='(1.350.0) le mois à déposer d'\''abord, la frise et la liste d'\''accord, le crédit refait mois par mois, le vert sur la validation, l'\''écran qui reste sur son mois'
 DE1350B='(1.350.0) marquer déposé le mois proposé ne fait pas sauter l'\''écran au suivant : il reste à le marquer payé'
 prouver 'déclaration 1.350.0 a : le crédit lu sur un 4366 que personne n'\''a soldé' modules/socle/moteur/compta-1.js \
-  'const reporte = nonSolde ? enchainement() : Math.max(' 'const reporte = nonSolde && false ? enchainement() : Math.max(' \
+  'const reporte = Math.max(0, nonSolde ? enchainement() : avant);' 'const reporte = Math.max(0, avant);' \
   "$DM1350A"
 prouver 'déclaration 1.350.0 b : la case refaite ne dit pas pourquoi' modules/socle/moteur/compta-1.js \
   'creditReporte: { ...caseDe(reporte, []), ...(noteReport ? { note: noteReport } : {}) },' 'creditReporte: { ...caseDe(reporte, []) },' \
@@ -27508,7 +27508,7 @@ prouver 'déclaration 1.350.0 d : le crédit toujours refait, même quand le com
   'const nonSolde = collOuverte || portee.avoirsDus;' 'const nonSolde = true;' \
   "$DM1350C"
 prouver 'déclaration 1.350.0 e : le crédit refait oublie ce que le mois d'\''avant laissait' modules/socle/moteur/compta-1.js \
-  'r = Math.max(0, round3(-(round3(c1.credit - c1.debit) - d1 - r)));' 'r = 0;' \
+  'const porteAlors = round3(r + (apports.get(pm) || 0));' 'const porteAlors = round3(apports.get(pm) || 0);' \
   "$DM1350A"
 prouver 'déclaration 1.350.0 f : l'\''écran s'\''ouvre sur le dernier mois saisi, pas sur le plus ancien à déposer' modules/socle/ecrans/cabinet/app-1.js \
   '    return attend[0] || propose;
@@ -38830,13 +38830,13 @@ prouver $'V32U — « 1001 avenue de Paris » ne dit plus Paris' modules/socle/m
 
 # 1.390.391 : le Cabinet, sa relecture (docs/cabinet.md).
 prouver $'V31A — le complément d\'un mois reprend aussi les mois d\'avant' modules/socle/moteur/compta-1.js $'        remettreAuBonCompte(comptes, soldes, duMois, new Set(' $'        if (!soldes) remettreAuBonCompte(comptes, soldes, duMois, new Set(' $'trois compléments, dans les trois ordres'
-prouver $'V31B — l\'écriture de février prend au 436600 ce que celle de janvier va y prendre' modules/socle/moteur/compta-1.js $'        if (collectee || imputee < 0) placerImputation(livre, { comptes, portent: { deductible: liste(duMois), reporte: liste(portes) } }, imputee).forEach(x => noter(duMois, x.compte, -x.montant));\n' $'' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
+prouver $'V31B — l\'écriture de février prend au 436600 ce que celle de janvier va y prendre' modules/socle/moteur/compta-1.js $'        if (collectee || imputee < 0) placerImputation(livre, { comptes, portent: { deductible: liste(duMois).filter(' $'        if (false) placerImputation(livre, { comptes, portent: { deductible: liste(duMois).filter(' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
 prouver $'V31C — la retenue opérée choisie au 432100 se lit aussi comme l\'IRPP' modules/socle/moteur/compta-1.js $'        if (!txt(l.compte).startsWith(n) || (lit && !lit(l.compte))) return;\n        const naitre' $'        if (!txt(l.compte).startsWith(n)) return;\n        const naitre' $'la retenue opérée choisie au 432100 se compte une fois'
-prouver $'V31D — le crédit rangé au 4364 par une OD est ignoré' modules/socle/moteur/compta-1.js $'const avant = porte(e => e.date < du || ouverture(e) || (estVirementDeTva(e, comptes) && !horsDeclaration(e)));' $'const avant = porte(e => e.date < du || ouverture(e));' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
-prouver $'V31E — le crédit rangé en janvier se perd au refait mois par mois' modules/socle/moteur/compta-1.js $'const d1 = porte(e => e.date >= pm + \'-01\' && e.date <= fin && !horsDeclaration(e) && !ouverture(e));' $'const d1 = porte(e => e.date >= pm + \'-01\' && e.date <= fin && !horsMois(e));' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
+prouver $'V31D — le crédit rangé au 4364 par une OD est ignoré' modules/socle/moteur/compta-1.js $'const entier = e.journal === \'AN\' || estVirementDeTva(e, comptes), surCred' $'if (e.journal !== \'AN\') return 0;\n    const entier = true, surCred' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
+prouver $'V31E — le crédit rangé en janvier se perd au refait mois par mois' modules/socle/moteur/compta-1.js $'const porteAlors = round3(r + (apports.get(pm) || 0));' $'const porteAlors = r;' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
 prouver $'V31F — le crédit rangé au 4364 se redemande encore' modules/socle/moteur/compta-1.js $'if (e.journal === \'AN\' || (estVirementDeTva(e, comptes) && !estEcritureDeclaration(e, comptes))) {' $'if (e.journal === \'AN\') {' $'quatre mois dans trois ordres, au brouillard ou validés, sur deux plans et cinq reprises du crédit'
 prouver $'V31G — février écrit la TVA à payer dans un autre compte que janvier' modules/socle/moteur/compta-1.js $'(role === \'tvaAPayer\' && compteAPayerDeLAnnee(livre))' $'false' $'janvier écrit et payé au 4365 : février continue au 4365'
-prouver $'V31H — l\'avoir d\'un fournisseur soldé à moitié : l\'écriture se dit incomplète sitôt posée' modules/socle/moteur/compta-1.js $'const part = duMois.includes(x) ? x.montant : Math.max(x.montant, -couvert);' $'const part = reste > 0 ? x.montant : Math.max(x.montant, reste);' $'un mois où les avoirs des fournisseurs dépassent les achats'
+prouver $'V31H — l\'avoir d\'un fournisseur soldé à moitié : l\'écriture se dit incomplète sitôt posée' modules/socle/moteur/compta-1.js $'const part = duMois.includes(x) ? x.montant : Math.max(x.montant, Math.min(0, -couvert));' $'const part = reste > 0 ? x.montant : Math.max(x.montant, reste);' $'un mois où les avoirs des fournisseurs dépassent les achats'
 prouver $'V31I — le complément d\'une vente tardive qui réduit le crédit ne se propose pas' modules/socle/moteur/compta-1.js $'[coll, ded, cred, txt(c.timbre)' $'[coll, ded, txt(c.timbre)' $'une pièce de janvier arrivée après les quatre écritures'
 prouver $'V31J — un mois sans vente qui doit de la TVA réduit le crédit du suivant' modules/socle/moteur/compta-1.js $'if (!collectee && imputee < 0 && !passees.some(e => e.statut !== \'brouillard\')) avoirsDus = true;' $'' $'un tirage de trois cents dossiers'
 prouver $'V31K — un crédit cherché dans la TVA collectée s\'enregistre et ne change rien' modules/socle/moteur/compta-1.js $'if (credit && credit.startsWith(lu(\'tvaCollectee\')))' $'if (false)' $'le crédit de TVA repris au 436700 se range au 4364 depuis la déclaration'
@@ -38901,6 +38901,19 @@ prouver $'V21X — la Trésorerie tait les déclarations en retard qu\'elle comp
 prouver $'V21W — un devis déjà accepté dit encore comment l\'accepter' web/public/espace/espace.js \
   $'const suite = d.statut === \'en_attente\' ? L.accepter :' $'const suite = d.statut ? L.accepter :' \
   $'accepté, refusé ou expiré, un devis ne dit plus comment l\'accepter'
+
+# 1.390.392 : le crédit de TVA rangé n'importe quel jour (docs/cabinet.md).
+prouver $'V31ZM — janvier pas encore écrit, le crédit rangé en février attend mars' modules/socle/moteur/compta-1.js $'      return round3(r + (apports.get(p) || 0));' $'      return r;' $'janvier déjà déclaré, le crédit rangé le 1er ou le 28 février se déduit de février'
+prouver $'V31ZN — le miroir d\'un rangement se lit comme une déclaration' modules/socle/moteur/compta-1.js $'&& comptes && comptes.originalDe && comptes.originalDe(e)) || e;' $'&& false) || e;' $'le rangement contre-passé le 31 janvier'
+prouver $'V31ZO — le miroir d\'un mois sans achat se lit comme un rangement' modules/socle/moteur/compta-1.js $'  function estVirementDeTva(ecriture, comptes) {\n' $'  function estVirementDeTva(ecriture, comptes) {\n    if (ecriture && ecriture.contrepasseDe) comptes = { ...comptes };\n' $'un tirage de quatre cents dossiers'
+prouver $'V31ZP — la page de janvier propose de ranger une seconde fois' modules/socle/moteur/compta-1.js $'const range = Math.min(porte, Math.max(0, round3(' $'const range = 0 * Math.min(porte, Math.max(0, round3(' $'rangé en février, la page de janvier dit où et quand'
+prouver $'V31ZQ — une déclaration annulée plus tard se lit deux fois' modules/socle/moteur/compta-1.js $'porte(e => e.date < du && !annulee(e))' $'porte(e => e.date < du)' $'un tirage de quatre cents dossiers'
+prouver $'V31ZR — un crédit retiré après avoir servi s\'oublie' modules/socle/moteur/compta-1.js $'r = round3(Math.min(0, porteAlors) + Math.max(' $'r = round3(Math.max(' $'un tirage de quatre cents dossiers'
+prouver $'V31ZS — le crédit rangé au 43667 ne se déduit d\'aucun mois' modules/socle/moteur/compta-1.js $'(sur(cred) && !sur(ded)) || rangeSousLaDeductible(e.lignes, c);' $'(sur(cred) && !sur(ded));' $'le crédit à reporter choisi sous la TVA déductible (43667) se déduit aussi'
+prouver $'V31ZT — un crédit pas encore rangé accuse un mois précédent' modules/socle/moteur/compta-1.js $'return repris.reduce((t, x) => round3(t + x.montant + x.range), round3(m.credit - m.debit)); })();' $'return round3(m.credit - m.debit); })();' $'un crédit repris et pas encore rangé : la phrase du contrôle le nomme'
+prouver $'V31ZU — le crédit repris fait dire que les mois d\'avant n\'ont pas leur écriture' modules/socle/moteur/compta-1.js $'round3(soldeCollectee(e => !annulee(e)) - Math.min(' $'round3(soldeCollectee(e => !annulee(e)) - 0 * Math.min(' $'janvier déjà déclaré, le crédit rangé le 1er ou le 28 février se déduit de février'
+prouver $'V31ZV — une page restée ouverte range le crédit une seconde fois' modules/socle/ecrans/cabinet/app-1.js $'if (!la || !creditARanger(la) || la.montant !== c.montant)' $'if (false)' $'le crédit rangé après le dépôt de janvier se date de février'
+prouver $'V31ZW — le rangement se date d\'un mois déposé' modules/socle/ecrans/cabinet/app-1.js $'    while (m.startsWith(an) && declare(m)) m = moisSuivant(m);\n    return m.startsWith(an) && m >' $'    return m.startsWith(an) && m >' $'le crédit rangé après le dépôt de janvier se date de février'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

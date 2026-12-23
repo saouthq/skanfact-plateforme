@@ -2279,6 +2279,13 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
 - « Choisir ces comptes… » **refuse ce qu'il ne peut pas dire** (`refusComptesDeclaration`) : deux cases sur un compte, un
   compte qui porte la paie et les retenues, le crédit cherché dans la collectée. Ce crédit-là se range au 4364, au brouillard,
   depuis la page. Un mois sans activité qui porte un crédit ne se dit pas « néant ».
+- (1.390.392) **Le crédit rangé compte pour le mois où on le range**, quel que soit le jour (`creditApporte` : une ouverture, un
+  rangement, son annulation, une OD au 4364), par les deux chemins du crédit reporté. **Un miroir a la nature de son
+  original** ; une déclaration annulée et son miroir ne comptent ni l'un ni l'autre. Un crédit retiré après avoir servi
+  laisse un manque, que le crédit suivant comble ; ce qui en resterait se dit (« le compte est créditeur de… »). Le rangement
+  se date du premier mois ouvert que personne n'a déclaré, et la page d'un mois d'avant dit où et quand il est rangé
+  (`KC.creditsRepris`) au lieu de le proposer encore. Tenu par un tirage (`tests/moteur/credit-range-1390-392.test.ts`) :
+  l'année paie la même somme et finit sur le même crédit que rangé le 1er janvier.
 - **Le compte d'attente** : ce qui attend est compté ligne par ligne (`KC.lignesEnAttente`), le même à la fiche, au menu et à la
   clôture ; une imputation en sort une, celle que sa pièce nomme. Un mois déposé montre ses brouillards sur la fiche.
 
@@ -2324,4 +2331,4 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
 par session ») allégerait le livre d'une boutique ; elle est à décider avec un comptable (**À VÉRIFIER** : par session ou par
 jour).
 
-**Les preuves** : V22A à V23Zc, et V31A à V31ZL pour la relecture (1.390.391 ; `tests/preuves.sh`).
+**Les preuves** : V22A à V23Zc, et V31A à V31ZW pour la relecture (1.390.391 et 392 ; `tests/preuves.sh`).
