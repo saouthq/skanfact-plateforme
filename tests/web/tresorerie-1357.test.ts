@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { chromium, type Browser, type BrowserContext } from 'playwright-core';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
@@ -88,8 +88,9 @@ describe('le relevé BIAT de novembre 1.357.4 : le solde de départ se corrige l
 
     const cx = await contexte(sarra);
     const erreurs: string[] = [];
-    const ouvrir = async () => {
+    const ouvrir = async (avant?: (p: Page) => Promise<void>) => {
       const p = await cx.newPage();
+      if (avant) await avant(p);
       p.on('pageerror', (x) => erreurs.push(x.message));
       await p.goto(`${serveur.adresse}/v10/?e=${ent}#/tresorerie`);
       await p.locator('#tr-comptes .tr-compte').first().waitFor({ timeout: 20_000 });
@@ -117,12 +118,19 @@ describe('le relevé BIAT de novembre 1.357.4 : le solde de départ se corrige l
     await avant.close();
 
     // ── 2. « corriger » sous le solde de départ : la fiche du compte, le curseur dans la case, la valeur sélectionnée.
-    const e = await ouvrir();
+    // Les livres du cabinet arrivent pendant qu'elle est au clavier : la page se redessine, et le clavier reste où il était.
+    let arriver = () => {};
+    const arrivent = new Promise<void>((ok) => { arriver = ok; });
+    const e = await ouvrir(async (p) => { await p.route('**/compta/declarations?annee=*', async (r) => { await arrivent; await r.continue(); }); });
     expect(net(await e.locator('#tr-resume .mg-chiffre b').first().innerText())).toBe('48 000,000 DT');
     // Au CLAVIER (Tab jusqu'à « corriger », Entrée) : au clic, la règle générale des montants sélectionne déjà la case
     // (le clic est une entrée de la personne) ; au clavier, c'est le code qui y met le curseur, et la fiche doit
     // sélectionner elle-même — sinon « 48250 » tapé s'ajoute derrière « 48000,000 ».
     await e.locator('#t-depart').focus();
+    await e.evaluate(() => { const d = document.getElementById('t-depart'); if (d) d.dataset.avant = 'oui'; });
+    arriver();
+    await expect.poll(() => e.locator('#t-depart').getAttribute('data-avant'), { timeout: 15_000 }).toBe(null);
+    expect(await e.evaluate(() => document.activeElement?.id)).toBe('t-depart');
     await e.keyboard.press('Enter');
     const fiche = e.locator('#modal-root .modal', { has: e.locator('[name=opening]') });
     await fiche.waitFor({ timeout: 10_000 });

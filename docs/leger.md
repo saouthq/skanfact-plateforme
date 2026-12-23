@@ -373,7 +373,7 @@ Le levier : le plus gros morceau que l'arrivée ne montre pas, l'écran de la pa
   s'ouvre hors ligne, comme avant.
 - Quand une fusion remplace les données, le socle l'annonce (`donnees-remplacees`) : une fenêtre de la paie ouverte à ce moment
   écrit dans les nouvelles.
-- **Mesuré** : S1 **1 194 Ko en 13,5 s** (1 196 Ko avec la copie gardée) ; S2 inchangé (7 Ko). La marge est de 106 Ko.
+- **Mesuré**, L22 compris : S1 **1 196 Ko en 13,0 s** (1 197 Ko avec la copie gardée) ; S2 inchangé (7 Ko, 1,7 s). La marge est de 104 Ko.
   `tests/web/leger.test.ts` refuse que `paie.js` revienne avant le premier dessin ; `tests/web/paie-maquette-1334.test.ts` joue
   la palette, la fusion et le hors-ligne (preuves V34H à V34K).
 

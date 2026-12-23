@@ -1373,16 +1373,16 @@
       // (1.390.388) Jusqu'à la fin du contrat s'il en a une, et à l'échéance que SA facture portera (`echeancePour` : le délai
       // de la fiche du client) : l'hôtel à soixante jours était attendu à trente.
       for (let i = 0; i < 24 && d && d <= horizon && !(r.endDate && d > r.endDate); i++) {
-        if (d >= t) {
-          const inv = buildRecurringInvoice(r, d, company, (data.clients || []).find(c => c.id === r.clientId));
-          const due = inv.dueDate;
-          // `toBase`, comme la branche des factures clients dix-neuf lignes plus haut : un contrat
-          // porte sa devise et `buildRecurringInvoice` la reporte sur chaque facture. Sans la
-          // conversion, un abonnement de 800 € entrait dans la prévision pour 800 DT — la courbe
-          // montrait un creux qui n'existe pas, sur la page faite pour savoir si l'on tiendra.
-          if (due <= horizon) events.push({ date: due, amount: round3(toBase(inv, computeTotals(inv, company).netToPay, company)), kind: 'contrat',
-            label: fillTemplate(r.subject, { mois: monthLabel(d), annee: d.slice(0, 4) }), id: r.id });
-        }
+        // (1.390.393, essai de l'agence) Une facture de contrat due et pas encore générée compte aussi : celles du 1er mai
+        // n'étaient nulle part, alors que l'accueil les réclame. Elle se date du jour où on la fait (1.315.0), son échéance aussi ;
+        // celle qu'un contrat émet seul garde sa date.
+        const inv = buildRecurringInvoice(r, d < t && !r.emettreSeul ? t : d, company, (data.clients || []).find(c => c.id === r.clientId), d);
+        const due = inv.dueDate > t ? inv.dueDate : t;
+        // `toBase`, comme la branche des factures clients plus haut : un contrat porte sa devise et `buildRecurringInvoice` la
+        // reporte sur chaque facture. Sans la conversion, un abonnement de 800 € entrait dans la prévision pour 800 DT — la
+        // courbe montrait un creux qui n'existe pas, sur la page faite pour savoir si l'on tiendra.
+        if (due <= horizon) events.push({ date: due, amount: round3(toBase(inv, computeTotals(inv, company).netToPay, company)), kind: 'contrat', aGenerer: d <= t && !r.emettreSeul,
+          label: fillTemplate(r.subject, { mois: monthLabel(d), annee: d.slice(0, 4) }), id: r.id });
         d = nextRecurrenceDate(d, r.every, r.day);
       }
     });
@@ -1398,13 +1398,12 @@
     const ficheDe = (e, y, m) => { const k = `${e.id}|${y}-${m}`; return k in fiches ? fiches[k] : (fiches[k] = (() => { try { return computePayslip(e, saisieDeLaFiche(e, sPaie, { data, year: y, month: m }), sPaie) || {}; } catch (_) { return {}; } })()); };
     const aBulletin = new Set((data.payslips || []).map(sl => `${sl.employeeId}|${Number(sl.year)}-${Number(sl.month)}`));
     // (1.390.392, essai de l'agence, Y27) Le mois qui vient de finir, tant que ses bulletins manquent : la liste que l'accueil
-    // réclame (`missingPayslips`). Le 1er mai, les salaires d'avril quittaient la prévision le jour où ils étaient dus, et leurs
-    // retenues quittaient la déclaration du 28 : 6 236,527 DT de trop, toujours dans le sens qui rassure.
+    // réclame (`dejaDu.salaires`, remplie par la paie). Le 1er mai, les salaires d'avril quittaient la prévision le jour où ils
+    // étaient dus, et leurs retenues quittaient la déclaration du 28 : 6 236,527 DT de trop, toujours dans le sens qui rassure.
     const finAvant = addDays(`${t.slice(0, 7)}-01`, -1);
     const sansBulletin = (y, m) => {
       const debut = `${y}-${pad2(m)}-01`, fin = addDays(debut, daysInMonth(y, m) - 1);
-      // Quand rien ne dit depuis quel mois la paie se fait ici (`debutDePaie`), aucun salaire n'est inventé en retard.
-      if (fin === finAvant) return debutDePaie(data) ? missingPayslips(data, y, m, { reclamer: true }).filter(e => e.active !== false) : [];
+      if (fin === finAvant) return dejaDu.salaires(data, y, m);
       if (fin < t) return [];
       return (data.employees || []).filter(e => !(e.active === false || (e.hireDate && e.hireDate > fin) || (e.endDate && e.endDate < debut)) && !aBulletin.has(`${e.id}|${y}-${m}`));
     };
@@ -1478,9 +1477,9 @@
       // (1.390.392, Y27) Le trimestre de CNSS échu et pas marqué déposé, comme la TVA : dû aujourd'hui, et ses quatre-vingt-quinze
       // jours (plus vieux, le calendrier et la Paie le réclament ; la prévision n'invente pas une dette de deux ans).
       const cotisationsPrevues = (yy, mois) => mois.reduce((a, mo) => sansBulletin(yy, mo).reduce((b, e) => { const x = ficheDe(e, yy, mo); return round3(b + (x.cnssEmployee || 0) + (x.cnssEmployer || 0) + (x.accident || 0)); }, a), 0);
-      if (cnss) socialDue(data, t).filter(x => x.kind === 'cnss' && x.late && x.dueDate >= addDays(t, -95) && !done.has(fiscalFilingId('cnss', x.dueDate)))
-        .forEach(x => events.push({ date: t, amount: -round3(x.amount + cotisationsPrevues(x.year, cnssDeclaration(data, x.year, x.quarter).months)), kind: 'fiscal', estime: true, late: true,
-          label: `${cnss.label} — ${quarterLabel(x.quarter)} ${x.year} (en retard)`, id: x.id }));
+      if (cnss) dejaDu.cotisations(data, t).filter(x => x.dueDate >= addDays(t, -95) && !done.has(fiscalFilingId('cnss', x.dueDate)))
+        .forEach(x => events.push({ date: t, amount: -round3(x.amount + cotisationsPrevues(x.year, x.months)), kind: 'fiscal', estime: true, late: true,
+          label: `${cnss.label} — ${x.label} (en retard)`, id: x.id }));
       if (cnss) {
         let d = nextDeadline(cnss, t), garde = 0;
         while (d && d <= horizon && garde++ < 6) {
@@ -1571,7 +1570,7 @@
       // salaires en retard (et aurait compté le loyer pas noté) sous « achats échus ».
       late: { clients: events.filter(e => e.late && e.amount > 0), suppliers: events.filter(e => e.late && e.amount < 0 && e.kind === 'fournisseur'),
         salaires: events.filter(e => e.late && e.amount < 0 && e.kind === 'salaire'), repetes: events.filter(e => e.late && e.amount < 0 && e.kind === 'repete'),
-        sansBulletin: events.filter(e => e.late && e.kind === 'salaire-prevu'), fiscal: events.filter(e => e.late && e.kind === 'fiscal') }
+        contrats: events.filter(e => e.aGenerer), sansBulletin: events.filter(e => e.late && e.kind === 'salaire-prevu'), fiscal: events.filter(e => e.late && e.kind === 'fiscal') }
     };
   }
 
@@ -2081,6 +2080,19 @@
     const f = String((company || {}).formeJuridique || '');
     if (f === 'physique' || f === 'morale') return f;
     return /(^|[\s.,])(S\.?U?\.?A\.?R\.?L|S\.?A\.?S?|SNC|SCS|SCA|GIE)\.?($|[\s.,])/i.test(String((company || {}).name || '')) ? 'morale' : '';
+  }
+  // (1.390.392) Une société soumise à l'impôt sur les sociétés paie le timbre sur déclaration (code des droits d'enregistrement
+  // et de timbre, art. 124) et doit l'écrire sur ses factures (art. 127) : « droit de timbre payé sur déclaration ». Une société
+  // de personnes (SNC, commandite simple) ou un GIE n'est pas soumis à cet impôt : rien ne s'écrit sans le savoir, comme pour une
+  // entreprise en nom propre ou sans forme dite.
+  function timbreSurDeclaration(company) {
+    return formeJuridique(company) === 'morale' && !/(^|[\s.,])(SNC|SCS|GIE)\.?($|[\s.,])|en nom collectif|commandite simple/i.test(String((company || {}).name || ''));
+  }
+  // La mention d'une facture ou d'un avoir qui porte un timbre, jamais d'un devis, d'une proforma, d'un bon ou d'un ticket. Elle se
+  // lit dans la fiche à chaque impression, celle d'une pièce déjà émise comprise : ni la pièce ni son empreinte n'en gardent rien.
+  function mentionTimbre(doc, company, timbre) {
+    if (!(timbre > 0) || !['facture', 'avoir'].includes(doc.type) || !timbreSurDeclaration(company) || doc.ticket) return null;
+    return { autorisation: String(company.autorisationTimbre || '').trim().replace(/^n\s*[°ºo]\s*/i, '') };
   }
   function fiscalDeadlines(data) {
     const custom = (data && Array.isArray(data.fiscalDeadlines)) ? data.fiscalDeadlines : [];
@@ -5351,10 +5363,12 @@
       });
     }
     const due = dueRecurrences(data, t);
+    // Une par période échue (`periodesDues`), comme « Générer les brouillons » : trois mois d'un seul contrat font trois factures.
+    const nbDues = due.reduce((n, r) => n + periodesDues(r, t), 0);
     if (due.length) out.push({
-      id: 'contrats', level: 'warn', label: `${due.length} facture${due.length > 1 ? 's' : ''} de contrat à générer`,
+      id: 'contrats', level: 'warn', label: `${nbDues} facture${nbDues > 1 ? 's' : ''} de contrat à générer`,
       detail: due.map(r => fillTemplate(r.subject, { mois: monthLabel(r.nextDate) })).join(' · '),
-      count: due.length, route: '#/contrats', docs: []
+      count: nbDues, route: '#/contrats', docs: []
     });
 
     // Plateforme (brique 90) : ce qui est livré sans être facturé, reçu sans la facture du fournisseur, commandé
@@ -6274,7 +6288,7 @@
       deposit: 'Deposit', depositOf: '% of quote', depositAmountOf: 'incl. VAT, of quote', balance: 'Balance', balanceOf: 'of quote', afterQuote: 'Following quote', reference: 'Reference', cancels: 'Cancels / corrects',
       billedTo: 'Billed to', preparedFor: 'Prepared for', client: 'Client', subject: 'Subject', designation: 'Description', qty: 'Qty', unitPrice: 'Unit price', vat: 'VAT', lineTotal: 'Total excl. VAT', lineDiscount: 'Disc.', exportMention: 'Export sale: exempt from VAT (art. 18 of the Tunisian VAT code), no stamp duty.',
       payment: 'Payment', bank: 'Bank', rib: 'Account (RIB)', motif: 'Reference', creditText: (n, nom) => `This credit note is deducted from ${nom || 'invoice'} ${n}`, creditFreeText: 'This credit note is not attached to any invoice: it may be applied to a future invoice, or refunded', conditions: 'Terms', validText: d => `This quote is valid until ${d}.`,
-      subtotal: 'Subtotal excl. VAT', discount: 'Discount', netHT: 'Net excl. VAT', on: 'on', stamp: 'Stamp duty', totalTTC: 'Total incl. VAT', withholding: 'Withholding tax', exoRS: (n, d) => `Exempt from withholding tax${n ? ` — certificate no.\u00a0${n}` : ''}, valid until ${d}.`, netToPay: 'Amount due', creditAmount: 'Credit amount',
+      subtotal: 'Subtotal excl. VAT', discount: 'Discount', netHT: 'Net excl. VAT', on: 'on', stamp: 'Stamp duty', stampDeclared: 'paid on declaration', totalTTC: 'Total incl. VAT', withholding: 'Withholding tax', exoRS: (n, d) => `Exempt from withholding tax${n ? ` — certificate no.\u00a0${n}` : ''}, valid until ${d}.`, netToPay: 'Amount due', creditAmount: 'Credit amount',
       wordsInvoice: 'Total amount in words:', wordsFees: 'Total amount in words:', wordsCredit: 'Total amount in words:', wordsQuote: 'Total amount in words:', wordsDoc: 'Total amount in words:',
       approve: 'Approved — signature', approveSub: 'Date, signature and stamp of the client', stampSign: 'Stamp and signature', provider: 'Provider', draft: 'Draft', paid: 'Paid', cancelled: 'Cancelled', mf: 'Tax ID', mfCin: 'Tax ID', taxId: 'Tax ID', rate: 'Rate',
       proforma: 'Proforma invoice', commande: 'Purchase order', livraison: 'Delivery note', contrat: 'Service agreement',
@@ -6341,6 +6355,7 @@
     const mentionSansTva = showVat ? '' : mentionTVA(coTva, lang);
     // L'exonération de retenue de l'entreprise (10.15.0, H7), sur une facture qui n'en porte aucune.
     const exoRS = mentionExonerationRS(doc, company);
+    const declare = mentionTimbre(doc, company, t.stamp);
     const pct = n => String(n).replace('.', lang === 'en' ? '.' : ',');
     const foreign = cur !== (company.currency || 'DT') && Number(doc.exchangeRate) > 0;
 
@@ -6634,7 +6649,15 @@
   .page.dense .info + .info, .page.dense .notes { margin-top: 2.4mm; }
   .page.dense .sign { margin-top: 2.5mm; }
   .page.dense .sign .s { height: 11mm; }
-  .page.dense.t-contrat .sign .s { height: auto; min-height: 11mm; }${habit ? `
+  .page.dense.t-contrat .sign .s { height: auto; min-height: 11mm; }${declare ? `
+  /* La mention du timbre (2,4 mm) prend sa hauteur sur les marges du total : la suite de la page ne descend pas. */
+  table.totals tr.timbre td { vertical-align: top; }
+  table.totals small { font-size: 8pt; color: #8b95a3; }
+  table.totals .declare { display: block; font-size: 6.6pt; line-height: 2.4mm; color: #8b95a3; }
+  .card.a-declare .grand { margin-top: 1.2mm; padding-top: 1.6mm; }
+  .card.a-declare .words { margin-top: 1.8mm; }
+  .page.compact .a-declare .words { margin-top: 1.1mm; }
+  .page.dense .a-declare .words { margin-top: .7mm; }` : ''}${habit ? `
   /* L'habit choisi dans Réglages › Modèle de facture. Les polices sont celles du poste qui imprime : rien ne se charge. */
   .page.p-elegante { font-family: Georgia, "Times New Roman", "Liberation Serif", serif; }
   .page.p-bureau { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; }
@@ -6733,13 +6756,13 @@
         ${isSupplierOrder ? `<div class="info"><span class="k">${isDemandePrix ? L.demandePrix : L.commandeFournisseur}</span><div class="terms">${isDemandePrix ? L.demandePrixNote : L.supplierOrderNote}</div></div>` : ''}
         ${doc.notes ? `<div class="notes">${String(doc.notes).split('\n').map(l => `<div class="n-l">${escapeHtml(l)}</div>`).join('')}</div>` : ''}
       </div>
-      ${noPrices ? '' : `<div class="card">
+      ${noPrices ? '' : `<div class="card${declare ? ' a-declare' : ''}">
         <table class="totals">
           <tr><td>${L.subtotal}</td><td class="r num">${fmt(t.totalHT)}</td></tr>
           ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(t.fodecRate)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
-          ${t.stamp ? `<tr><td>${L.stamp}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
+          ${t.stamp ? `<tr${declare ? ' class="timbre"' : ''}><td>${L.stamp}${declare ? `${L.stampDeclared ? ` <small>${L.stampDeclared}</small>` : ''}<span class="declare">${escapeHtml(declare.autorisation ? `Droit de timbre payé sur déclaration, autorisation n° ${declare.autorisation}` : 'Droit de timbre payé sur déclaration')}</span>` : ''}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
           ${t.withholding ? `<tr class="sub"><td>${L.totalTTC}</td><td class="r num">${fmt(t.totalTTC)}</td></tr><tr><td>${L.withholding} ${pct(t.withholdingRate)}${pc}${t.withholdingBase ? ` <span class="dim">${L.on} ${fmt(t.withholdingBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.withholding)}</td></tr>` : ''}
         </table>
         <div class="grand"><span class="gl">${grandLabel}</span><span class="gv num">${fmt(grandValue)}<small>${escapeHtml(deviseEcrite(cur, lang))}</small></span></div>
@@ -8685,7 +8708,7 @@
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, phraseBaremes: Compta.phraseBaremes, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,
-    activeEmployees, payslipView, payslipsOf, payslipDate, payrollCost, payrollSummary, missingPayslips, bulletinsImpossibles, formeJuridique,
+    activeEmployees, payslipView, payslipsOf, payslipDate, payrollCost, payrollSummary, missingPayslips, bulletinsImpossibles, formeJuridique, timbreSurDeclaration,
     payslipHtml,
     // (plateforme) 1.61.0 — le journal de paie et les états de la paie.
     joursPayesDuBulletin, COLONNES_JOURNAL, journalDePaie, colonnesCsvJournal, journalDePaieHtml, etatRecapitulatifCnss, etatRecapitulatifCnssHtml, declarationMensuelleSalaires,

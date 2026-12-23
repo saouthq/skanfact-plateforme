@@ -3,7 +3,8 @@
 // tous les écrans partagent. Il vivait dans app.js et partait avec
 // la première ouverture de tout le monde ; il se charge avec la première lecture, et le service des écrans le garde pour le
 // hors-ligne. L'application lui passe ses outils (`o`) ; `data` se relit à chaque appel, et quand une fusion la remplace.
-window.SkanLecture = function (o) {
+// (1.390.392) `SkanLecture` est la lecture du support (plateforme/acces.js) : le même nom effaçait sa bande et sa fermeture.
+window.SkanLecturePiece = function (o) {
   'use strict';
   const {
     $, $$, apresLeDoigt, argentLu, bindCombo, bindDateFields, bridge, C, closedBlock, combo, company, confirmDialog, dateFieldHtml,
