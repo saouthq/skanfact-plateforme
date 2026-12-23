@@ -38637,6 +38637,54 @@ prouver $'V30Z12 — la pastille « Hors ligne » se redessine sans fin sous le 
 prouver $'V30Z13 — la feuille des gestes couvre la bulle du guide' web/public/plateforme/piece.css $'z-index: 86 !important' $'z-index: 1000 !important' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
 prouver $'V30Z14 — un guide nomme une ligne de menu avec la phrase grise dessous' web/public/v10/visite.js $'const ligne = el.querySelector(\'.rm-l\');' $'const ligne = null;' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
 
+# 1.390.391 — la caisse relue une seconde fois (docs/caisse.md) : la douchette au paiement, l'argent passé d'une caisse à l'autre dans tous
+# les ordres, la période clôturée, l'article archivé qu'on scanne, l'état de la caisse qui n'additionne plus l'histoire.
+V33P1='un code scanné au paiement ne vend rien'
+V33P2='entre dans l'\''autre tiroir : trente ordres'
+V33P3='Salma tape le virement que deux ouvertures attendent'
+V33P4='le solde additionné par la base est celui de l'\''écran'
+ENTRE='serveur/caisse/entre-caisses.ts'
+prouver $'V33A : un article scanné au paiement valide la vente' "$CSE" \
+  $'if (code) scanAuPaiement(code); else encaisser();' $'encaisser(); void code;' "$V33P1"
+prouver $'V33B : d\'une référence à lettres, le paiement ne lit que les chiffres' "$CSE" \
+  $'if (r.length >= 4 && /\\d/.test(r) && /[^\\d.,\\s]/.test(r)) return r;' $'' "$V33P1"
+prouver $'V33C : un billet touché, puis un montant tapé, se collent' "$CSE" \
+  $'if (caisseState.recuNeuf) $(\'#cs-recu\').select();' $'' "$V33P1"
+prouver $'V33D : six mille milliards reçus en espèces se valident' modules/socle/moteur/core-2.js \
+  $'if (mode === \'especes\' && !o.echange && t.rendu > 1000) return' $'if (false) return' \
+  $'mille de plus que la vente, en espèces : la caisse demande de relire'
+prouver $'V33E : cent dinars précisés après le Z de l\'autre caisse sortent deux fois' "$ENTRE" \
+  $'return alors.fermee ? { virement: false, ecartDe: alors.id } : simple;' $'return simple;' "$V33P2"
+prouver $'V33F : un Z d\'avant l\'ouverture, qui a vu partir l\'argent, s\'oublie' "$ENTRE" \
+  $'  if (vue) return { virement: false, ecartDe: vue.id };\n' $'' "$V33P2"
+prouver $'V33G : deux ouvertures pour le même argent font deux mouvements' "$ENTRE" \
+  $'  if (jumelle) return dite(jumelle);\n' $'' "$V33P2"
+prouver $'V33H : 99,900 comptés pour cent dinars pris les font sortir deux fois' "$ENTRE" \
+  $'return valeurDe(suivante) === undefined ? { virement: false, ecartDe: null } : dite(suivante);' $'return simple;' \
+  $'l\'autre caisse compte 99,900 pour cent dinars pris'
+prouver $'V33I : le virement tapé dans la Trésorerie ne règle qu\'une ouverture sur deux' modules/socle/ecrans/entreprise/app-2.js \
+  $'if ((data.accounts.find(x => x.id === autre) || {}).kind === \'caisse\') {' $'if (false) {' "$V33P3"
+prouver $'V33J : le serveur change un mois clôturé' serveur/caisse/fond.ts \
+  $'if (clos) throw new Refus' $'if (false) throw new Refus' \
+  $'un mois clôturé ne bouge plus : la réponse est refusée'
+prouver $'V33K : la question d\'une ouverture s\'ouvre sur un mois clôturé' "$CSE" \
+  $'    if (closedBlock(f.date, \'Ce mouvement\')) return;\n' $'' "$V33P3"
+prouver $'V33L : on clôture un mois sans savoir qu\'une ouverture attend' modules/socle/moteur/core-2.js \
+  $'const aDire = fondsADire(data).filter(m => inRange(m.date));' $'const aDire = [];' \
+  $'avant de clôturer, les ouvertures de caisse encore à préciser se disent'
+prouver $'V33M : l\'accueil du comptable lui demande ce qu\'il ne peut pas dire' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!(bridge.droitsDossier() || {}).responsable) items = items.filter(x => x.id !== \'fonds-caisse\');' $'' "$V33P3"
+prouver $'V33N : le code d\'un article archivé n\'est à personne' modules/socle/ecrans/entreprise/app-1.js \
+  $'return k ? data.catalog.find(c => c.archived && C.normCode(c.code) === k) || null : null; };' $'return k ? null : null; };' \
+  "$V25D"
+prouver $'V33O : l\'aide compte une facture réglée dans les espèces du jour' modules/socle/aide/guide.js \
+  $' Une facture réglée au comptoir se lit au Z, « Entré dans le tiroir hors ventes ».' $'' \
+  $'une facture réglée au comptoir n\'est pas dans « Espèces du jour »'
+prouver $'V33P : l\'état de la caisse additionne tous les tickets' serveur/caisse/routes.ts \
+  $'posteDeCaisse, moi, caisses, ...(fonds.length' $'posteDeCaisse, moi, caisses, garde: \'0\', ...(fonds.length' "$V33P4"
+prouver $'V33Q : la base oublie des tickets dans le solde d\'un tiroir' serveur/caisse/fond.ts \
+  $'sum(round(coalesce(' $'max(round(coalesce(' "$V33P4"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
