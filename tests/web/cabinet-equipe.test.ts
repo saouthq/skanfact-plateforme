@@ -162,7 +162,9 @@ describe('l\'équipe du cabinet, à la souris', () => {
     // passait derrière lui, et le dossier se disait suivi par l'associé.
     const utilAssocie = String((await equipe()).membres.find((m) => m.nom === 'associe')?.utilisateur);
     const poser = async (role: string) => {
-      await p.locator(`#d-droits .dr-role[data-collab="${utilAssocie}"]`).selectOption(role);
+      // Le tableau se redessine une fois l'enregistrement d'avant revenu : on choisit, et on vérifie que le choix tient.
+      const choix = p.locator(`#d-droits .dr-role[data-collab="${utilAssocie}"]`);
+      await expect.poll(async () => { await choix.selectOption(role); await p.waitForTimeout(400); return choix.inputValue(); }, { timeout: 15_000 }).toBe(role);
       await p.locator('#dr-save').click();
       await expect.poll(async () => (await equipe()).affectations.length).toBe(role ? 2 : 1);
     };
