@@ -1273,7 +1273,7 @@
         { cible: '#modal-root #eq-email', cote: 'droite', faire: 'valeur', bouton: 'Suivant',
           titre: 'Son adresse', texte: 'C\'est avec elle qu\'il se connectera pour rejoindre le cabinet.', action: 'Tape son adresse e-mail.', essai: { taper: 'amine@cabinet.tn' } },
         { cible: '#modal-root #eq-role', cote: 'droite', titre: 'Son rôle',
-          texte: '<b>Saisie</b> : saisir et corriger, pas valider. <b>Saisie et validation</b> : valider aussi. <b>Supervision</b> : tout, la clôture et l\'équipe comprises. La phrase sous la liste dit ce que le rôle ouvre.' },
+          texte: '<b>Saisie</b> : saisir et corriger, pas valider. <b>Saisie et validation</b> : valider aussi. <b>Supervision</b> : tout, la clôture et l\'équipe comprises. La phrase sous la liste dit ce que le rôle ouvre ; la <b>paie</b> se donne en plus, par la case d\'en dessous.' },
         { cible: '#modal-root #eq-ok', cote: 'dessus', faire: 'clic',
           titre: 'Inviter', texte: 'L\'invitation est prête : un lien, valable sept jours, une fois.', action: 'Clique sur <b>« Inviter »</b>.', fait: () => !!document.querySelector('#modal-root #eq-lien'), essai: { clic: true } },
         { cible: '#modal-root #eq-lien', cote: 'dessus', faire: 'clic', fait: () => aucuneFenetre(),

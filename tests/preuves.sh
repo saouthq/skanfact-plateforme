@@ -1805,7 +1805,7 @@ CJ="le cabinet ne fait jamais chez son client ce qui est au client"
 prouver "le créateur d'un cabinet qui n'en est pas l'associé" $M19 \
   "values (socle.moi(), v_org, array['supervision']);" "values (socle.moi(), v_org, array['revision']);" \
   "$CM"
-prouver "un rôle posé sur un dossier qui ne l'emporte pas" $M19 \
+prouver "un rôle posé sur un dossier qui ne l'emporte pas" base/migrations/0281_paie_en_plus_du_role.sql \
   "                else coalesce(a.role, case when 'supervision' = any(m.roles) then 'supervision' end) end" "                else 'supervision' end" \
   "$CM"
 prouver "un cabinet qui agit hors de tout périmètre" $M19 \
@@ -2982,7 +2982,7 @@ prouver "l'entrée qui n'ouvre pas le cabinet rejoint" web/src/App.tsx \
   "        if (r.statut === 200 && r.corps.cabinet) { ouvrirCabinet(r.corps.cabinet); return; }" "" \
   "$WE1"
 prouver "un dossier confié que le serveur ne reçoit pas" $PC \
-  "        if (voulu && voulu !== pose) await appel('PUT'" "        if (false) await appel('PUT'" \
+  "        if (voulu && voulu !== (pose === 'paie' ? 'saisie' : pose)) await appel('PUT'" "        if (false) await appel('PUT'" \
   "$WE1"
 prouver "« Saisie et validation » envoyé comme saisie" $PC \
   "validation: 'revision'" "validation: 'saisie'" \
@@ -13849,7 +13849,7 @@ prouver 'le cabinet tu dans l'"'"'e-mail' 'serveur/cabinet/routes.ts' \
   '(select nom from socle.organisation where id = $1 and false) ou' \
   'l'"'"'équipe d'"'"'un cabinet : le cabinet et le rôle dits dans la phrase'
 prouver 'le rôle du collaborateur tu' 'serveur/cabinet/routes.ts' \
-  'role: roleDansLaPhrase(corps.role)' \
+  "role: [corps.role, ...(paie ? ['paie'] : [])].map(roleDansLaPhrase).join(', ')" \
   'role: '"'"''"'"'' \
   'l'"'"'équipe d'"'"'un cabinet : le cabinet et le rôle dits dans la phrase'
 prouver 'renvoyer n'"'"'envoie pas le lien neuf' 'serveur/console/routes.ts' \
@@ -22363,7 +22363,7 @@ prouver "paie 1.243 b : la Paie ne reconnaît pas l'accusé CNSS du trimestre" m
   "x.rubrique === 'accuse' && x.periode === per && x.titre === titre" "x.rubrique === 'accuse' && x.periode === per && false" \
   "(1.344.0) l'écriture validée depuis la Paie, la paie passée au journal comptée dans l'année, le fichier CNSS une ligne par salarié"
 prouver "paie 1.244 a : la paie de tous mes dossiers se montre au collaborateur comptable" serveur/cabinet/routes.ts \
-  "             and f.role in ('paie', 'supervision'))," "             )," \
+  "             and socle.mes_roles(f.entreprise) && array['paie', 'supervision'])," "             )," \
   "(1.244.0) la paie de tous mes dossiers : une ligne par dossier dont je fais la paie, ses bulletins étape par étape ; un dossier sans la paie au mandat n'y est pas, ni pour un collaborateur comptable"
 prouver "paie 1.244 b : la paie de tous mes dossiers répond à qui n'est pas du cabinet" serveur/cabinet/routes.ts \
   "      if (!(await tx.query('select exists (select 1 from socle.mes_organisations() o where o = \$1) v', [params.cabinet])).rows[0].v) return introuvable;
@@ -37836,6 +37836,11 @@ prouver $'V23E — le SMIG, que SkanFact ne connaît pas, se compte « juste »'
 prouver $'V23F — tous les bulletins faits, le pointage reste sans suite' modules/personnel/ecrans/cabinet/paie.js $'if (fini) { s.paieVue' $'if (false) { s.paieVue' $'janvier 2027 au cabinet'
 prouver $'V23G — « Intitulé des comptes » n\'est pas reconnu, les noms viennent d\'ailleurs' modules/socle/moteur/compta-1.js $'souple ? formesDEntete(t) : [normEntete(t)]' $'[normEntete(t)]' $'« Intitulé des comptes » donne son nom à chaque compte'
 prouver $'V23H — « Montant débit » n\'est pas reconnu dans un export d\'écritures' modules/socle/moteur/compta-1.js $'if (champ && m[champ] == null) m[champ] = i;' $'' $'« Montant débit » et « Montant crédit » se lisent'
+prouver $'V23I — la paie donnée à une personne s\'ouvre sans le mandat de la paie' base/migrations/0281_paie_en_plus_du_role.sql $'and d.statut = \'actif\' and \'paie\' = any(d.perimetre)' $'and d.statut = \'actif\'' $'la paie s\'ajoute au rôle, par personne'
+prouver $'V23J — invitée avec la paie, la personne entre sans elle' base/migrations/0281_paie_en_plus_du_role.sql $'set paie = new.paie' $'set paie = m.paie' $'la paie s\'ajoute au rôle, par personne'
+prouver $'V23K — « Fait aussi la paie » cochée ne part pas' modules/socle/ecrans/cabinet/app-2.js $'S = await api.saveCollaborateur({ id: c.id, role: role2, paie: paie2 });' $'S = await api.saveCollaborateur({ id: c.id, role: r.value });' $'« Fait aussi la paie » : décochée au départ'
+prouver $'V23L — « Valider l\'écriture de paie » s\'offre à qui ne valide pas' modules/personnel/ecrans/cabinet/paie.js $'o.paieAttendSonJour ? \'\' : !peutValiderCl(dossier) ? quiValidePaie(dossier)' $'o.paieAttendSonJour ? \'\' : false ? quiValidePaie(dossier)' $'« Fait aussi la paie » : décochée au départ'
+prouver $'V23M — « Joindre à un achat » propose ceux qui ont déjà leur pièce, à côté de celui qui l\'attend' modules/socle/ecrans/cabinet/app-1.js $'(sansJustif.length ? sansJustif : autresAchats.filter(' $'(false ? sansJustif : [...sansJustif, ...autresAchats].filter(' $'une pièce lue dont le total est celui d\'un achat sans justificatif'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

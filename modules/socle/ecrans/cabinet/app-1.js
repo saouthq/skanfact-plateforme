@@ -5589,13 +5589,14 @@
   // d'abord (et ce qui les relie) ; sans indice, aucun ne passe pour le bon (pas de bouton principal).
   function fenJoindreCl(d, x, candidats, joindre, indice = () => '') {
     modal(`<div class="tb-rel-t"><span class="cd-ic">${CL_IC.pdf}</span><span><h2>Joindre ${esc(x.titre)} à un achat déjà saisi</h2><small>La pièce devient le justificatif de l'achat : rien n'est saisi deux fois</small></span><button type="button" class="tb-mc-x" data-close aria-label="Fermer">${CL_IC.croix}</button></div>
-      ${candidats.length ? `<ul class="cl-dp-l">${candidats.map((c, i) => { const ind = indice(c); return `<li><span class="cl-l-i pdf">${CL_IC.pdf}</span><span><b>${esc(c.num || c.titre)} · ${esc(c.titre)}</b><small>${esc([jjmm(c.date), `${dtCd(c.montant)} DT`, 'sans justificatif', ind ? POURQUOI_CL[ind].toLowerCase() : ''].filter(Boolean).join(' · '))}</small></span><span class="cl-dp-ou"><button type="button" class="btn btn-sm${i === 0 && ind ? ' btn-primary' : ''}" data-j="${i}">Joindre à ${esc(c.num || c.titre)}</button></span></li>`; }).join('')}</ul>`
+      ${candidats.length ? `<ul class="cl-dp-l">${candidats.map((c, i) => { const ind = indice(c); return `<li${i < 20 ? '' : ' hidden'}><span class="cl-l-i pdf">${CL_IC.pdf}</span><span><b>${esc(c.num || c.titre)} · ${esc(c.titre)}</b><small>${esc([jjmm(c.date), `${dtCd(c.montant)} DT`, c.e && c.e.justifClient === true ? 'justificatif déjà joint' : 'sans justificatif', ind ? POURQUOI_CL[ind].toLowerCase() : ''].filter(Boolean).join(' · '))}</small></span><span class="cl-dp-ou"><button type="button" class="btn btn-sm${i === 0 && ind ? ' btn-primary' : ''}" data-j="${i}">Joindre à ${esc(c.num || c.titre)}</button></span></li>`; }).join('')}</ul>${candidats.length > 20 ? `<button type="button" class="btn btn-sm mt" data-j-suite>${candidats.length > 21 ? `Voir les ${candidats.length - 20} autres` : 'Voir le dernier'}, plus loin de sa date</button>` : ''}`
         : '<p class="muted">Aucun achat de cette année n\'attend de justificatif : la pièce se saisit comme un achat nouveau.</p>'}
       <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button></div>`,
     (layer, close) => {
       $('.modal', layer).classList.add('tb-fen', 'cd-fen');
       $$('[data-close]', layer).forEach(b => { b.onclick = close; });
       $$('[data-j]', layer).forEach(b => { b.onclick = () => { close(); joindre(candidats[Number(b.dataset.j)]); }; });
+      const plus = $('[data-j-suite]', layer); if (plus) plus.onclick = () => { $$('.cl-dp-l li[hidden]', layer).forEach(l => { l.hidden = false; }); plus.remove(); };
     });
   }
 
@@ -6329,8 +6330,9 @@
     // Les achats qu'un indice relie à la pièce, le plus sûr d'abord : seuls ceux-là se proposent.
     const candidatsDe = x => [...sansJustif.map(c => ({ c, i: indiceDe(c, x) })), ...autresAchats.map(c => ({ c, i: memeAchatDe(c, x) }))].filter(o => o.i)
       .sort((a, b) => INDICES_CL.indexOf(a.i) - INDICES_CL.indexOf(b.i) || procheMois(x)(a.c, b.c)).map(o => o.c);
-    // Joindre à la main (la fenêtre) : tous les achats qui attendent, ceux qu'un indice relie en tête.
-    const aJoindreDe = x => { const cs = candidatsDe(x); return [...cs, ...[...sansJustif, ...autresAchats].filter(c => !cs.includes(c)).sort((a, b) => autresAchats.includes(a) - autresAchats.includes(b) || procheMois(x)(a, b))]; };
+    // Joindre à la main (la fenêtre) : tous les achats qui attendent, ceux qu'un indice relie en tête. Dans un dossier que le
+    // cabinet tient, aucun achat n'est « sans justificatif » au sens du client : ceux qu'il a saisis sans pièce attendent la leur.
+    const aJoindreDe = x => { const cs = candidatsDe(x); return [...cs, ...(sansJustif.length ? sansJustif : autresAchats.filter(c => c.e.justifClient !== true)).filter(c => !cs.includes(c)).sort(procheMois(x))]; };
     // (1.173.0) Une pièce lue dont le total est celui d'un achat sans justificatif : sa ligne le dit (la maquette : « un achat
     // du même montant existe déjà : FA-0919, sans justificatif »).
     for (const x of items) {

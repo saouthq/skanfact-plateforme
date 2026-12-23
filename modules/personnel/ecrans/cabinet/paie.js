@@ -40,7 +40,7 @@
     // « 0 salarié » avec « Déclarer un salarié… » en vert, et le refus n'arrivait qu'après avoir tout rempli.
     const refusRole = api.paieRefusee(dossier.id);
     if (refusRole && !(L.salaries || []).length && !(L.bulletins || []).length) return `<div class="panel" id="pa-refus-role"><h2>La paie de ce dossier ne t'est pas ouverte</h2>
-      <p>${esc(refusRole)}</p><p class="small muted">Les salariés et les bulletins existent peut-être : ils ne s'affichent pas ici. Un associé du cabinet voit la paie, et peut changer ton rôle dans Le cabinet › L'équipe.</p></div>`;
+      <p>${esc(refusRole)}</p><p class="small muted">Les salariés et les bulletins existent peut-être : ils ne s'affichent pas ici. Un associé du cabinet te l'ouvre dans Le cabinet › L'équipe : « Changer son rôle », la case « Fait aussi la paie ». Recharge ensuite cette page.</p></div>`;
     // U-12 — le dernier mois qui a des bulletins, sinon le mois courant : jamais décembre en
     // septembre, un mois futur qui avait l'air d'un dossier vide.
     // (1.355.4) Mais d'abord le mois terminé dont un salarié attend encore son bulletin (la règle de l'entreprise).
@@ -453,7 +453,7 @@
     const faits = paieFaits(dossier, L, annee, m, bulletins, P, o);
     const brouillard = !faits && o.auBrouillard && (o.paieAttendSonJour || P.valides !== false) ? (o.paieAttendSonJour
       ? `<div class="small mb ctrl-geste" id="pa-brouillard"><span>L'écriture de paie ${esc(KC.deMois(KC.moisPaie(m)))} est <b>au brouillard</b>, datée du ${esc(fmtJour(o.paieAttendSonJour))} : elle se valide à partir de ce jour-là.</span></div>`
-      : `<div class="small mb ctrl-geste" id="pa-brouillard"><span>L'écriture de paie ${esc(KC.deMois(KC.moisPaie(m)))} est <b>au brouillard</b> : elle n'entre dans les livres — et dans la déclaration du mois — qu'une fois validée.</span><button type="button" class="btn btn-sm" id="pa-valider">Valider l'écriture de paie</button></div>`) : '';
+      : `<div class="small mb ctrl-geste" id="pa-brouillard"><span>L'écriture de paie ${esc(KC.deMois(KC.moisPaie(m)))} est <b>au brouillard</b> : elle n'entre dans les livres — et dans la déclaration du mois — qu'une fois validée.</span>${peutValiderCl(dossier) ? '<button type="button" class="btn btn-sm" id="pa-valider">Valider l\'écriture de paie</button>' : quiValidePaie(dossier)}</div>`) : '';
     // « + Un bulletin… » reste à portée tant que le cabinet tient la paie et qu'elle n'est pas validée ; il prend le nom du
     // geste (#pa-bulletin) quand le bouton principal ne l'a pas déjà.
     const secondaires = `<span class="cp-pa-sec">${(P.mode === 'cabinet' || P.mode === 'tenue') && P.duMois && !P.valides && !(g && g.id === 'pa-bulletin') ? '<button type="button" class="btn btn-sm" id="pa-bulletin">+ Un bulletin…</button>' : ''}${bulletins.length ? '<button type="button" class="btn btn-sm" id="pa-journal">Journal de paie</button>' : ''}</span>`;
@@ -673,6 +673,8 @@
   }
   // Le dernier jour d'un mois de paie (AAAA-MM-JJ, en UTC : un jour, jamais un instant) : le jour où les salaires sont dus.
   const finDuMoisPaie = (annee, m) => new Date(Date.UTC(Number(annee), Number(m), 0)).toISOString().slice(0, 10);
+  // (1.390.385, N3) Qui fait la paie en plus de la saisie ne valide pas pour autant : l'écriture dit qui la valide.
+  const quiValidePaie = dossier => `<span class="small muted" id="pa-qui-valide">${esc(reviseurCl(dossier).replace(/^./, c => c.toUpperCase()))} la valide.</span>`;
   function paieFaits(dossier, L, annee, m, bulletins, P, o) {
     const pret = P.n > 0 && (P.valides || (P.mode === 'seule' && P.verifies && !P.enAttente.length));
     if (!pret) return '';
@@ -702,7 +704,7 @@
     const LE = o.auBrouillard ? etape('pa-f-ecriture', 3, false, 'Écriture de paie', o.paieAttendSonJour
       ? `au brouillard, datée du ${fmtJour(o.paieAttendSonJour)} : elle se valide à partir de ce jour-là`
       : 'au brouillard : elle n\'entre dans les livres — et dans la déclaration du mois — qu\'une fois validée',
-    o.paieAttendSonJour ? '' : `<button type="button" class="btn btn-sm${vertLibre ? ' btn-primary' : ''}" id="pa-valider">Valider l'écriture de paie</button>`)
+    o.paieAttendSonJour ? '' : !peutValiderCl(dossier) ? quiValidePaie(dossier) : `<button type="button" class="btn btn-sm${vertLibre ? ' btn-primary' : ''}" id="pa-valider">Valider l'écriture de paie</button>`)
       : bulletins.length && bulletins.every(b => o.etatDe(b) === 'ecrite') ? etape('pa-f-ecriture', 3, true, 'Écriture de paie', 'validée', '') : '';
     // (1.355.8) Déclarés (la déclaration du mois déposée, la CNSS d'un trimestre fini déposée), l'étape se coche et le dit.
     const D = paieDeclares(dossier, L, annee, m, bulletins);

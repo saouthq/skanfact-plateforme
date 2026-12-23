@@ -1294,7 +1294,11 @@ il n'ouvre plus le cabinet ni ses dossiers) ; **personne ne change son propre r�
 un autre associé le fait, et le cabinet garde donc toujours un associé. Une invitation qui attend
 s'annule. **Le rôle changé au cabinet vaut tout de suite sur les dossiers déjà confiés** (1.390.383, migration `0280`) : le
 dossier qui portait l'ancien rôle prend le nouveau, un rôle qui baisse baisse partout, un rôle étroit posé exprès sur un
-dossier y reste quand la personne monte ; la fenêtre le dit avant, avec le nombre de dossiers. **Confier un dossier** : dans sa fiche (onglet Suivi), un rôle posé sur une personne le lui
+dossier y reste quand la personne monte ; la fenêtre le dit avant, avec le nombre de dossiers. **La paie se donne en plus du
+rôle** (1.390.385, migration `0281`) : « Fait aussi la paie », une case par personne, décochée au départ, à l'invitation et
+dans « Changer son rôle ». Elle ouvre les salaires des dossiers qu'on lui confie et dont le mandat comprend la paie ; elle
+n'ouvre ni la validation ni un dossier de plus, ne bouge pas quand le rôle change, et tombe quand la personne part. La
+supervision voit la paie sans elle. **Confier un dossier** : dans sa fiche (onglet Suivi), un rôle posé sur une personne le lui
 confie (`confier_dossier`, brique 36) ; sans rôle posé, le dossier ne lui est pas ouvert — seuls les
 associés voient tous les dossiers (la v10 : « son rôle général » s'appliquait partout). Chaque geste
 se trace au nom du cabinet.
@@ -2245,4 +2249,4 @@ Il se demande à l'acceptation de **tout** client, même quand ses livres sont d
 **Les échéances** comptent les déclarations à faire par dossier (« 9 déclarations en retard »), et les dates passées à côté.
 Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « prêt ».
 
-**Les preuves** : V22A à V23H (`tests/preuves.sh`).
+**Les preuves** : V22A à V23M (`tests/preuves.sh`).

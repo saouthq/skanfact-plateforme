@@ -334,7 +334,7 @@
     /** @type {Record<string, unknown>} */ const settings = {};
     for (const k of REGLAGES_V10) if (c[k] !== undefined && c[k] !== null) settings[k] = c[k];
     const etat = K.migrate({ cabinet: { name: cab.nom, email: String(c.email || ''), phone: String(c.phone || '') }, dossiers: liste, settings });
-    etat.collaborateurs = equipeLue.membres.map((/** @type {any} */ m) => ({ id: m.utilisateur, nom: m.nom, role: VERS_V10[m.roles[0]] || 'saisie', actif: true, poste: m.email, creeLe: null }));
+    etat.collaborateurs = equipeLue.membres.map((/** @type {any} */ m) => ({ id: m.utilisateur, nom: m.nom, role: VERS_V10[m.roles[0]] || 'saisie', paie: m.paie === true, actif: true, poste: m.email, creeLe: null }));
     etat.anciens = (equipeLue.anciens || []).map((/** @type {any} */ m) => ({ id: m.utilisateur, nom: m.nom }));
     // Ce que la banque apprend pour tous les clients du cabinet (0023) : la v10 le gardait dans son état.
     etat.banques = reglages.contenu.banques || {};
@@ -1151,7 +1151,7 @@
       case 'cabinet.equipe.annuler': return `${x.qui} a annulé l'invitation de ${ap.email}.`;
       case 'cabinet.equipe.accepter': return `${x.qui} a rejoint le cabinet (${role((ap.roles || [])[0])}).`;
       case 'cabinet.equipe.changer_role': return `${x.qui} a changé le rôle de ${membre} : ${role((av.roles || [])[0])} → ${role((ap.roles || [])[0])}.`;
-      case 'cabinet.equipe.retirer': return `${x.qui} a retiré ${membre} du cabinet.`;
+      case 'cabinet.equipe.retirer': return `${x.qui} a retiré ${membre} du cabinet.`; case 'cabinet.equipe.paie': return ap.paie ? `${x.qui} a donné la paie à ${ap.email || membre}, en plus de son rôle.` : `${x.qui} a retiré la paie à ${ap.email || membre}.`;
       case 'cabinet.renommer': return `${x.qui} a renommé le cabinet : « ${av.nom} » → « ${ap.nom} ».`; case 'cabinet.equipe.code_exige': return ap.exige ? `${x.qui} a demandé un code de connexion à chaque comptable du cabinet.` : `${x.qui} ne demande plus de code de connexion aux comptables du cabinet.`;
       default: return `${x.qui} : ${x.geste}.`;
     }
@@ -2523,16 +2523,16 @@
     },
     // Inviter : le lien, à transmettre à la personne ; elle l'ouvre et se connecte avec cette adresse.
     inviterCollaborateur: async (/** @type {any} */ o) => {
-      const r = await appel('POST', `/cabinets/${cabinetId}/invitations`, { email: String(o.email || '').trim(), role: VERS_SERVEUR[o.role] || 'saisie' });
+      const r = await appel('POST', `/cabinets/${cabinetId}/invitations`, { email: String(o.email || '').trim(), role: VERS_SERVEUR[o.role] || 'saisie', ...(o.paie ? { paie: true } : {}) });
       return { lien: `${location.origin}/?invitation=${encodeURIComponent(r.jeton)}`, expire: r.expire, courriel: r.courriel === true };
     },
     exigerCode: async (/** @type {boolean} */ exige) => (await appel('PUT', `/cabinets/${cabinetId}/code-exige`, { exige: !!exige })).exige === true,
     annulerInvitation: async (/** @type {string} */ id) => { await appel('DELETE', `/cabinets/${cabinetId}/invitations/${id}`); return true; },
-    // Changer le rôle d'un membre (son nom est celui de son compte : il ne se change pas ici).
+    // Changer le rôle d'un membre, ou la paie en plus (0281) : seul ce qui change part. Son nom est celui de son compte.
     saveCollaborateur: async (/** @type {any} */ o = {}) => {
       const membre = membreDe(String(o.id || ''));
       if (!membre) throw new Error('Une personne rejoint le cabinet par une invitation : « Inviter un collaborateur… ».');
-      await appel('PUT', `/cabinets/${cabinetId}/membres/${membre}`, { role: VERS_SERVEUR[o.role] || 'saisie' });
+      await appel('PUT', `/cabinets/${cabinetId}/membres/${membre}`, { ...(o.role ? { role: VERS_SERVEUR[o.role] || 'saisie' } : {}), ...(typeof o.paie === 'boolean' ? { paie: o.paie } : {}) });
       return construireEtat();
     },
     retirerCollaborateur: async (/** @type {string} */ id) => {
@@ -2549,7 +2549,7 @@
         const choisi = droits ? droits[m.utilisateur] : undefined;
         const voulu = choisi ? VERS_SERVEUR[choisi] || '' : '';
         const pose = (equipeLue.affectations.find((a) => a.entreprise === dossierId && a.membre === m.membre) || {}).role || '';
-        if (voulu && voulu !== pose) await appel('PUT', `/cabinets/${cabinetId}/mandats/${mandat}/affectations/${m.membre}`, { role: voulu });
+        if (voulu && voulu !== (pose === 'paie' ? 'saisie' : pose)) await appel('PUT', `/cabinets/${cabinetId}/mandats/${mandat}/affectations/${m.membre}`, { role: voulu });
         else if (!voulu && pose) await appel('DELETE', `/cabinets/${cabinetId}/mandats/${mandat}/affectations/${m.membre}`);
       }
       return construireEtat();

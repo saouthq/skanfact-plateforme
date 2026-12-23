@@ -345,8 +345,8 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
            where f.statut = 'actif' and f.entreprise in (select socle.mes_entreprises_au_perimetre('paie'))
              -- Les rôles du geste « paie.dossier.voir » (serveur/paie/gestes.ts) : la paie et la supervision. La base laisse
              -- lire la paie d'un dossier à tout membre affecté (la porte trie, dossier par dossier) ; ici, la lecture est en
-             -- lot : le tri se fait dans la requête, sur le rôle que le portefeuille donne pour chaque dossier.
-             and f.role in ('paie', 'supervision')),
+             -- lot : le tri se fait dans la requête, sur les rôles de la personne pour chaque dossier (0281 : la paie en plus).
+             and socle.mes_roles(f.entreprise) && array['paie', 'supervision']),
         d as (select v.entreprise, v.collection, v.contenu from socle.dossier_v10 v
            where v.entreprise in (select entreprise from p) and (v.collection in ('employees', 'payslips', 'timesheets', 'pointageVersions')
              or (v.collection = '_racine' and v.cle = 'pointageOuverts')))
@@ -933,7 +933,7 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
     traiter: async ({ params }, tx) => {
       if (!tx || !uuid.safeParse(params.cabinet).success) return introuvable;
       const cabinet = params.cabinet ?? '';
-      const membres = (await tx.query(`select m.id membre, m.utilisateur, u.nom, u.email, m.roles from socle.membre m
+      const membres = (await tx.query(`select m.id membre, m.utilisateur, u.nom, u.email, m.roles, m.paie from socle.membre m
         join socle.utilisateur u on u.id = m.utilisateur where m.organisation = $1 and m.actif order by lower(u.nom), u.nom, m.id`, [cabinet])).rows;
       if (!membres.length) return introuvable;
       // (1.390.121, revue du 30/11, CAB2-8) Les anciens membres : leur NOM seul, pour qu'une écriture qu'ils ont saisie ou
@@ -943,13 +943,13 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
         order by u.nom`, [cabinet])).rows;
       const affectations = (await tx.query(`select a.mandat, d.entreprise, a.membre, a.role from socle.mandat_affectation a
         join socle.mandat d on d.id = a.mandat where d.cabinet = $1 and d.statut = 'actif' order by d.entreprise, a.membre`, [cabinet])).rows;
-      const invitations = (await tx.query(`select id, email, roles, expire_le, courriel, courriel_le from socle.invitation
-        where organisation = $1 and acceptee_le is null and annulee_le is null and expire_le > now() order by cree_le`, [cabinet])).rows as { id: string; email: string; roles: string[]; expire_le: Date; courriel: string | null; courriel_le: Date | null }[];
+      const invitations = (await tx.query(`select id, email, roles, paie, expire_le, courriel, courriel_le from socle.invitation
+        where organisation = $1 and acceptee_le is null and annulee_le is null and expire_le > now() order by cree_le`, [cabinet])).rows as { id: string; email: string; roles: string[]; paie: boolean; expire_le: Date; courriel: string | null; courriel_le: Date | null }[];
       return {
         corps: {
           membres, anciens, affectations,
           // Ce que son e-mail est devenu (0124 ; 0138 : « sans réponse » au-delà de dix minutes sans réponse du relais).
-          invitations: invitations.map((i) => ({ id: i.id, email: i.email, role: i.roles[0], expire: i.expire_le.toISOString(),
+          invitations: invitations.map((i) => ({ id: i.id, email: i.email, role: i.roles[0], paie: i.paie, expire: i.expire_le.toISOString(),
             courriel: etatVu(i.courriel, i.courriel_le, (ctx.maintenant ?? (() => new Date()))()) })),
         },
       };
@@ -972,18 +972,21 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
   // Inviter une personne par son adresse : le lien n'est rendu qu'ici, une fois ; la base n'en garde que l'empreinte.
   ajouter({
     methode: 'POST', chemin: '/cabinets/:cabinet/invitations', geste: 'compte.cabinet.gerer',
-    corps: z.object({ email: z.string().trim().email({ message: 'cabinet.champ.email' }), role: z.enum(ROLES_AU_CABINET) }).strict(),
+    // `paie` (0281) : il fera aussi la paie des dossiers qu'on lui confiera. Absente, elle est refusée : la case est décochée.
+    corps: z.object({ email: z.string().trim().email({ message: 'cabinet.champ.email' }), role: z.enum(ROLES_AU_CABINET), paie: z.boolean().optional() }).strict(),
     traiter: async ({ params, corps }, tx) => {
       if (!tx || !uuid.safeParse(params.cabinet).success) return introuvable;
       const jeton = randomBytes(24).toString('base64url');
       const expire = new Date((ctx.maintenant ?? (() => new Date()))().getTime() + 7 * 24 * 3600_000);
       const id = (await tx.query('select socle.inviter_au_cabinet($1, $2, $3, $4, $5) id',
         [params.cabinet, corps.email, corps.role, createHash('sha256').update(jeton).digest('hex'), expire])).rows[0].id as string;
+      const paie = corps.paie === true && corps.role !== 'supervision'; // la supervision la voit déjà
+      if (paie) await tx.query('select socle.paie_a_l_invitation($1, true)', [id]);
       // Elle part aussi par e-mail (0119, docs/console.md C42) : qui invite, le cabinet, son rôle, le lien.
       const n = (await tx.query(`select (select nom from socle.utilisateur where id = socle.moi()) qui,
           (select nom from socle.organisation where id = $1) ou`, [params.cabinet])).rows[0] as { qui: string | null; ou: string | null };
       // L'e-mail part une fois l'invitation écrite (0124, l'audit C07) ; la réponse dit ce qu'il est devenu.
-      const invitation = { a: corps.email.toLowerCase(), qui: n.qui ?? '', ou: n.ou ?? '', role: roleDansLaPhrase(corps.role), lien: lienApplication(ctx, jeton), expire };
+      const invitation = { a: corps.email.toLowerCase(), qui: n.qui ?? '', ou: n.ou ?? '', role: [corps.role, ...(paie ? ['paie'] : [])].map(roleDansLaPhrase).join(', '), lien: lienApplication(ctx, jeton), expire };
       // « À envoyer », dans la transaction (0138, l'audit 1.42.0 A08) : un arrêt avant l'envoi en laisse la trace.
       await noterAEnvoyer(tx, createHash('sha256').update(jeton).digest('hex'), (ctx.maintenant ?? (() => new Date()))());
       return { statut: 201, corps: { id, jeton, expire: expire.toISOString() },
@@ -1000,11 +1003,14 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
   });
   ajouter({
     methode: 'PUT', chemin: '/cabinets/:cabinet/membres/:membre', geste: 'compte.cabinet.gerer',
-    corps: z.object({ role: z.enum(ROLES_AU_CABINET) }).strict(),
+    // Le rôle, la paie en plus (0281), ou les deux : ce qui n'est pas dit ne change pas (une page ouverte avant ne la retire pas).
+    corps: z.object({ role: z.enum(ROLES_AU_CABINET).optional(), paie: z.boolean().optional() }).strict()
+      .refine((c) => c.role !== undefined || c.paie !== undefined, { path: ['role'], message: 'cabinet.champ.role' }),
     traiter: async ({ params, corps }, tx) => {
       if (!tx || !uuid.safeParse(params.cabinet).success || !uuid.safeParse(params.membre).success) return introuvable;
-      await tx.query('select socle.changer_role_cabinet($1, $2, $3)', [params.cabinet, params.membre, corps.role]);
-      return { corps: { membre: params.membre, role: corps.role } };
+      if (corps.role !== undefined) await tx.query('select socle.changer_role_cabinet($1, $2, $3)', [params.cabinet, params.membre, corps.role]);
+      if (corps.paie !== undefined) await tx.query('select socle.confier_la_paie($1, $2, $3)', [params.cabinet, params.membre, corps.paie]);
+      return { corps: { membre: params.membre, ...corps } };
     },
   });
   ajouter({

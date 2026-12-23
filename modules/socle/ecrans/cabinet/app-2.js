@@ -7762,11 +7762,11 @@
           <th>Nom</th><th>Rôle</th><th>Adresse</th><th></th></tr></thead>
         <tbody>${liste.map(c => `<tr${c.id === equipe.moi ? ' class="eq-moi"' : ''}>
           <td>${esc(c.nom)}${c.id === equipe.moi ? ' <span class="badge">toi</span>' : ''}</td>
-          <td>${esc(K.LIBELLE_ROLE[c.role])} <span class="muted small">— ${esc(K.DETAIL_ROLE[c.role])}</span></td>
+          <td>${esc(K.LIBELLE_ROLE[c.role])}${c.paie && c.role !== 'supervision' ? ' <span class="badge" data-eq-paie>+ la paie</span>' : ''} <span class="muted small">— ${esc(K.DETAIL_ROLE[c.role])}${c.role === 'supervision' || c.paie ? '' : ' Ne voit pas la paie.'}</span></td>
           <td class="muted">${esc(c.poste || '—')}</td>
           ${g.ok && c.id !== equipe.moi ? RowMenu.cellule('EQ:' + c.id) : '<td class="row-actions"></td>'}</tr>`).join('')}</tbody></table></div>` : ''}
       ${(equipe.invitations || []).length ? `<p class="small mt"><b>Invitations qui attendent :</b></p><div class="scroll-x"><table class="list compact" id="eq-invitations"><tbody>${equipe.invitations.map(i => `<tr>
-          <td>${esc(i.email)}</td><td>${esc(K.LIBELLE_ROLE[i.role])}</td><td class="muted small">jusqu'au ${esc(fmtJour(KC.jourDeLInstant(Date.parse(i.expire))))}${i.courriel === 'refuse' || i.courriel === 'sans_reponse' ? `<br><b>${i.courriel === 'refuse' ? 'e-mail refusé' : 'e-mail sans réponse du relais'}</b> : annule l'invitation et invite de nouveau (un nouveau lien)` : ''}</td>
+          <td>${esc(i.email)}</td><td>${esc(K.LIBELLE_ROLE[i.role])}${i.paie ? ' <span class="badge" data-eq-paie>+ la paie</span>' : ''}</td><td class="muted small">jusqu'au ${esc(fmtJour(KC.jourDeLInstant(Date.parse(i.expire))))}${i.courriel === 'refuse' || i.courriel === 'sans_reponse' ? `<br><b>${i.courriel === 'refuse' ? 'e-mail refusé' : 'e-mail sans réponse du relais'}</b> : annule l'invitation et invite de nouveau (un nouveau lien)` : ''}</td>
           <td class="row-actions">${g.ok ? `<button type="button" class="btn btn-sm" data-inv="${esc(i.id)}">Annuler l'invitation</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
 
       ${/* Un bouton éteint DIT pourquoi, et par la même fonction que celle qui refusera (9.4.5) :
@@ -7809,7 +7809,7 @@
       const c = liste.find(x => x.id === String(id).slice(3));
       if (!c) return [];
       return [
-        { icon: 'modifier', label: 'Changer son rôle', detail: 'Son nom est celui de son compte.', run: () => formCollaborateur(c) },
+        { icon: 'modifier', label: 'Changer son rôle', detail: 'Et lui donner ou lui retirer la paie. Son nom est celui de son compte.', run: () => formCollaborateur(c) },
         { sep: true },
         { icon: 'supprimer', label: 'Retirer du cabinet', danger: true,
           detail: 'Son nom reste sur les écritures validées sous son nom : une piste d\'audit ne s\'efface pas.',
@@ -7833,22 +7833,35 @@
         ${K.ROLES_COLLAB.map(r => `<option value="${r}" ${role === r ? 'selected' : ''}>${esc(K.LIBELLE_ROLE[r])}</option>`).join('')}
       </select></label>
       <p class="muted small" id="eq-detail"></p>
+      ${/* (1.390.385, N3) La paie s'ajoute au rôle, par personne, décochée au départ : elle montre le salaire de chacun. La
+            supervision la voit toujours : la case se coche et se ferme, sans bouger. */''}<label class="check" id="eq-paie-l"><input type="checkbox" id="eq-paie"><span>Fait aussi la paie ${info('eq.paie')}</span></label>
+      <p class="muted small" id="eq-paie-dit"></p>
       ${/* (1.390.130, revue du 30/11, C9) Les rôles se nomment comme dans la liste au-dessus : « associé » et « collaborateur »
             n'y figuraient pas. */''}<p class="muted small">La supervision voit tous les dossiers ; la saisie et la validation, ceux qu'on leur confie dans la fiche du dossier (« Confier à… »).</p>
       ${confies ? `<p class="small" id="eq-suit">Le nouveau rôle vaut tout de suite, ${confies > 1 ? `sur ses ${confies} dossiers confiés aussi` : 'sur son dossier confié aussi'}.</p>` : ''}
       <div class="modal-actions"><button class="btn" data-close>Annuler</button>
         <button class="btn btn-primary" id="eq-ok">${c ? 'Enregistrer' : 'Inviter'}</button></div>`,
     (couche, close) => {
-      const r = $('#eq-role', couche), d = $('#eq-detail', couche);
-      const dire = () => { d.textContent = K.DETAIL_ROLE[r.value] || ''; };
+      const r = $('#eq-role', couche), d = $('#eq-detail', couche), pa = $('#eq-paie', couche);
+      let paie = !!(c && c.paie);
+      const dire = () => {
+        const sup = r.value === 'supervision';
+        d.textContent = K.DETAIL_ROLE[r.value] || '';
+        pa.checked = sup || paie; pa.disabled = sup;
+        $('#eq-paie-dit', couche).textContent = sup ? 'La supervision voit la paie de tous les dossiers.' : 'Les salaires s\'ouvrent sur les dossiers confiés, quand le client a confié sa paie au cabinet.';
+      };
+      pa.onchange = () => { paie = pa.checked; };
       r.onchange = dire; dire();
       $('#eq-ok', couche).onclick = async () => {
         if (c) {
+          const role2 = r.value !== c.role ? r.value : undefined, paie2 = paie !== !!c.paie ? paie : undefined;
+          if (role2 === undefined && paie2 === undefined) { close(); return; }
           try {
-            S = await api.saveCollaborateur({ id: c.id, role: r.value });
+            S = await api.saveCollaborateur({ id: c.id, role: role2, paie: paie2 });
             equipe = await api.collaborateurs();
             close(); dessinerEquipe(document, true);
-            toast(confies ? `Rôle enregistré, au cabinet et sur ${confies > 1 ? `ses ${confies} dossiers confiés` : 'son dossier confié'}.` : 'Rôle enregistré.');
+            toast([role2 === undefined ? '' : confies ? `Rôle enregistré, au cabinet et sur ${confies > 1 ? `ses ${confies} dossiers confiés` : 'son dossier confié'}.` : 'Rôle enregistré.',
+              paie2 === undefined ? '' : paie2 ? `${c.nom} fait aussi la paie${confies ? '' : ', dès qu\'un dossier lui est confié'}.` : `${c.nom} ne voit plus la paie.`].filter(Boolean).join(' '));
           } catch (e) { toast(plainError(e), 'error'); }
           return;
         }
@@ -7860,7 +7873,7 @@
           ? `« ${email} » n'est pas une adresse complète : il manque la fin, par exemple « @gmail.com ».`
           : `« ${email} » n'est pas une adresse e-mail : il y manque le « @ », par exemple « nom@cabinet.tn ».`);
         try {
-          const inv = await api.inviterCollaborateur({ email, role: r.value });
+          const inv = await api.inviterCollaborateur({ email, role: r.value, paie: paie && r.value !== 'supervision' });
           equipe = await api.collaborateurs();
           close(); dessinerEquipe(document, true);
           // (plateforme, 0119) Avec un relais d'e-mails, l'invitation est déjà partie : le lien reste ici en secours.

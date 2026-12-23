@@ -31,6 +31,7 @@ declarerTextes({
   'cabinet.reglage.tauxRetenue': 'les taux de retenue reconnus',
   'cabinet.champ.annee': 'une année sur quatre chiffres',
   'cabinet.champ.email': 'une adresse e-mail, comme « amine@cabinet.tn »',
+  'cabinet.champ.role': 'un rôle au cabinet, ou la paie en plus de son rôle',
   'cabinet.champ.periode': 'une année (AAAA) ou un mois (AAAA-MM)',
   // (1.172.0, 0180) Le classeur d'un client.
   'cabinet.classeur.categorie': 'une pièce du dossier permanent se range dans une catégorie (juridique, fiscal, contrats, banque, cabinet) ; les autres n\'en ont pas',
