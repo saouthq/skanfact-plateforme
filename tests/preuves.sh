@@ -29610,8 +29610,8 @@ prouver $'import 1.369.0 a : la balance d\'un autre logiciel est lue par ses mou
   $'const soldes = false;\n    const signe = ' \
   $'une balance de fin d\'année se reprend par ses soldes, le résultat au compte 13, les sous-comptes gardent leur nom, l\'année d\'avant s\'ouvre, et un journal importé se valide d\'un geste'
 prouver $'import 1.369.0 b : « Intitulé du compte » n\'est pas reconnu, le nom du compte est perdu' modules/socle/moteur/compta-1.js \
-  $'\'designation\', \'intituleducompte\', ' \
-  $'\'designation\', ' \
+  $'\'designation\', \'intituleducompte\', \'libelleducompte\', \'intitulecompte\', ' \
+  $'\'designation\', \'libelleducompte\', ' \
   $'une balance de fin d\'année se reprend par ses soldes, le résultat au compte 13, les sous-comptes gardent leur nom, l\'année d\'avant s\'ouvre, et un journal importé se valide d\'un geste'
 prouver $'import 1.369.0 c : les charges et les produits d\'une balance de fin d\'année ouvrent l\'exercice suivant sans leur résultat' modules/socle/moteur/compta-1.js \
   $'gestion = round3(gestion + solde); nb++;' \
