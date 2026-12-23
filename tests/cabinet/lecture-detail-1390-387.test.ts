@@ -39,6 +39,25 @@ describe('ce que la photo lue garde pour le cabinet', () => {
     expect(detail(piece(sans, { ...pied, tvas: [{ taux: '13', base: '1120.400', montant: '78.428' }, ...pied.tvas.slice(1)] })).juste).not.toBe(true);
   });
 
+  it('(1.390.390) le pied qui tombe juste tout seul suffit : une ligne exonérée muette, une FODEC, un ticket sans hors taxes ; pas un acompte', () => {
+    // Une ligne exonérée qui ne le dit pas : 130 + 19 + 1 = 150, et 19 % de la base imprimée (100,000) font 19,000.
+    const tuiles: L[] = [['Tuiles', '10', '10.000', '100.000'], ['Transport', '1', '35.000', '35.000']];
+    const pied = { totalHT: '130.000', totalTVA: '19.000', tvas: [{ taux: '19', base: '100.000', montant: '19.000' }], timbre: '1.000', totalTTC: '150.000', netAPayer: '150.000' };
+    expect(detail(piece(tuiles, pied))).toMatchObject({ juste: true, taux: 'ecrit', totalTva: '19.000', tva: [{ taux: '19', base: '100.000', montant: '19.000' }], ecarts: [] });
+    // Un acompte déduit : le total tombe juste, le net à payer non. Le doute reste.
+    expect(detail(piece(tuiles, { ...pied, netAPayer: '80.000' })).juste).toBe(false);
+    // Deux taux et une FODEC, les bases non imprimées.
+    expect(detail(piece([['Carton', '1', '1000.000', '1000.000', '19'], ['Livre', '1', '100.000', '100.000', '7']], { totalHT: '1100.000', fodec: '10.000', totalTVA: '198.900', tvas: [{ taux: '19', base: null, montant: '191.900' }, { taux: '7', base: null, montant: '7.000' }], timbre: '1.000', totalTTC: '1309.900', netAPayer: '1309.900' })))
+      .toMatchObject({ juste: true, fodec: '10.000', totalTva: '198.900', tva: [{ taux: '19', montant: '191.900' }, { taux: '7', montant: '7.000' }] });
+    // Un ticket de restaurant : des prix TTC sans taux, deux taux au pied, aucun hors taxes imprimé.
+    expect(detail(piece([['Plat du jour', '2', '26.750', '53.500'], ['Boissons', '3', '6.500', '19.500']], { nature: 'ticket', tvas: [{ taux: '7', base: '50.000', montant: '3.500' }, { taux: '19', base: '16.387', montant: '3.113' }], totalTTC: '73.000' })))
+      .toMatchObject({ juste: true, taux: 'ecrit', totalTva: '6.613', tva: [{ taux: '19', montant: '3.113' }, { taux: '7', montant: '3.500' }] });
+  });
+
+  it('(1.390.390) des montants négatifs se disent avoir, même quand l\'IA lit « facture »', () => {
+    expect(detail(piece([['Régularisation', '-2', '50.000', '-100.000', '19']], { totalHT: '-100.000', totalTVA: '-19.000', totalTTC: '-119.000' }))).toMatchObject({ avoir: true, juste: true, ht: '100.000', totalTva: '19.000' });
+  });
+
   it('« TVA 19 % incluse » sans montant : la TVA se calcule, au millime du total', () => {
     const D = detail(piece([['Huile', '2', '14.280', '28.560']], { nature: 'ticket', prixLignes: 'TTC', tvas: [{ taux: '19', base: null, montant: null }], totalTTC: '28.560' }));
     expect(D).toMatchObject({ nature: 'ticket', juste: true, taux: 'ecrit', totalTva: '4.560', tva: [{ taux: '19', base: '24.000', montant: '4.560' }] });

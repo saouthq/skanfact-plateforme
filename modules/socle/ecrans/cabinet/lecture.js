@@ -45,8 +45,10 @@
 
   // ---- ce que la fiche prend de la pièce ----
   // Le timbre lu, toujours. La TVA lue, quand tout retombe (net à payer compris) : sinon la fiche garde ce qu'elle proposait et
-  // l'écart se dit. Deux « sans TVA » tiennent : un ticket (il n'est pas une facture : À VÉRIFIER), et un fournisseur dont la
+  // l'écart se dit. Trois « sans TVA » tiennent : un dossier qui ne la récupère pas (1.390.390 : au forfait, la facture d'un
+  // nouveau fournisseur écrivait 19,000 au 4366), un ticket (il n'est pas une facture : À VÉRIFIER), et un fournisseur dont la
   // dernière pièce est sans TVA récupérable ; « Celle de la pièce » reste au choix.
+  const sansTvaSx = () => sansTvaCd((S.dossiers || []).find(d => d.id === livresState.dossierId));
   function partirDuPiedSx(f, x) {
     const P = piedSx(x);
     if (!P) return;
@@ -116,7 +118,7 @@
     else if (!(millimesSx(f.ttc) > 0)) L.push(['att', 'Le total ne se lit pas sur la pièce', 'écris celui que tu y lis']);
     if (P.taux === 'absent' && f.tva !== 'sans') L.push(['att', 'La pièce n\'écrit pas sa TVA', f.tvaSrc === 'hab' && f.tva !== 'lignes' ? `${pctSx(f.tva)} vient de ses factures d'avant, pas de la pièce : à trancher` : 'son taux est à trancher']);
     if (P.juste === true && P.taux === 'deduit') L.push(['info', 'La pièce écrit sa TVA, pas son taux', `${enumererSx(P.tva.map(t => pctSx(t.taux)))} se déduit des montants`]);
-    if (P.juste === true && f.tva === 'sans' && P.tva.length) L.push(['info', `La pièce porte ${dtSx(millimesSx(P.totalTva))} de TVA`, `${f.tvaSrc === 'ticket' ? 'un ticket n\'est pas une facture (À VÉRIFIER)' : 'l\'écriture ne la récupère pas'} : « Celle${P.tva.length > 1 ? 's' : ''} de la pièce » la reprend`]);
+    if (P.juste === true && f.tva === 'sans' && P.tva.length) L.push(['info', `La pièce porte ${dtSx(millimesSx(P.totalTva))} de TVA`, `${f.tvaSrc === 'ticket' ? 'un ticket n\'est pas une facture (À VÉRIFIER)' : f.tvaSrc === 'regime' ? 'ce dossier ne récupère pas la TVA, elle reste dans la charge' : 'l\'écriture ne la récupère pas'} : « Celle${P.tva.length > 1 ? 's' : ''} de la pièce » la reprend`]);
     doutesPiedSx(f).forEach(d => L.push(['att', `La lecture hésite sur ${d.quoi}`, d.dit]));
     const ic = { ok: CL_IC.ok, info: 'i', att: '!', ko: '!' };
     return L.length ? `<ul class="sx-ck" id="sx-pied-ck">${L.map(([t, titre, sous, geste]) => `<li class="${t}"><i>${ic[t]}</i><span><b>${esc(titre)}</b><small>${esc(sous)}</small></span>${geste ? `<button type="button" class="cp-plus" id="sx-avoir">${esc(geste)}</button>` : ''}</li>`).join('')}</ul>` : '';
@@ -127,6 +129,7 @@
     if (f.tva === 'fichier' && D) return srcSx('lu', dit(D.tva));
     if (f.tva === 'piece') return suitLaPieceSx(f) ? srcSx('lu', dit(f.pied.tva)) : `<span class="sx-src ambre">recalculée à ${esc(pctSx(f.pied.tva[0].taux))} : le total a changé</span>`;
     if (f.tva === 'lignes') return f.tvaSrc === 'hab' ? srcSx('hab', 'comme sa dernière facture : leurs montants à taper') : '<span class="sx-src">un montant par taux, comme sur la pièce</span>';
+    if (f.tvaSrc === 'regime' && f.tva === 'sans') return srcSx('hab', 'ce dossier ne récupère pas la TVA');
     if (f.tvaSrc === 'nulle' && f.tva === 'sans') return srcSx('lu', 'la pièce n\'en porte aucune');
     if (f.tvaSrc === 'hab' && f.tva === h.taux) return srcSx('hab', habT);
     if (f.tvaSrc === 'ticket' && f.tva === 'sans') return '<span class="sx-src ambre">un ticket n\'est pas une facture : À VÉRIFIER</span>';
@@ -202,7 +205,7 @@
   function lignesDuPiedSx(x) {
     const P = piedSx(x), lu = x.lu, total = millimesSx(lu.total || ''), h = habitudesSx(lu.fournisseur || '');
     if (!P || P.juste !== true || P.taux === 'absent' || !(total > 0)) return null;
-    const sans = motPiecesSx(x)[0] === 'ticket' || h.taux === 'sans', tvas = sans ? [] : P.tva.map(t => ({ taux: t.taux, m: millimesSx(t.montant) }));
+    const sans = sansTvaSx() || motPiecesSx(x)[0] === 'ticket' || h.taux === 'sans', tvas = sans ? [] : P.tva.map(t => ({ taux: t.taux, m: millimesSx(t.montant) }));
     const charge = total - tvas.reduce((t, l) => t + l.m, 0), four = lu.fournisseur || '', lib = [four, lu.numero].filter(Boolean).join(' · ');
     const l = (compte, libelle, m, debit) => ({ compte, libelle, debit: debit === !P.avoir ? montantChamp(m / 1000) : '', credit: debit === !P.avoir ? '' : montantChamp(m / 1000) });
     return [l(h.compte || '', lib, charge, true), ...tvas.map(t => l(tvaCompteSx(), `TVA ${pctSx(t.taux)}${four ? ` · ${four}` : ''}`, t.m, true)),

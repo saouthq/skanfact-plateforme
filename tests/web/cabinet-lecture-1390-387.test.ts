@@ -83,14 +83,14 @@ describe('au Cabinet, la fiche part de ce que la pièce dit', () => {
   // Un livre qui n'a rien à dire des pièces : la frise des mois attend une première écriture.
   const LOYER: Livre[] = [{ date: '2026-08-31', piece: 'L-8', four: 'Location Sud', lignes: [['613', '100,000'], ['4366', '19,000']] }];
   // Un cabinet, un client, les achats déjà au livre et les pièces envoyées (lues par le serveur quand `lue` est donnée).
-  async function unDossier(livre: Livre[], pieces: { nom: string; lue?: ReponseIA }[]) {
+  async function unDossier(livre: Livre[], pieces: { nom: string; lue?: ReponseIA }[], fiche: Record<string, string> = {}) {
     const { jeton } = await personne('Leïla Jlassi');
     const cab = (await api('POST', '/cabinets', jeton, { nom: 'Jlassi Conseil' })).corps as { id: string; code: string };
     const { jeton: client } = await personne('Karim Ennour');
     const ent = String((await api('POST', '/entreprises', client, { raisonSociale: 'Transports Ennour' })).corps.id);
     const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, client, { codeCabinet: cab.code })).corps.mandat);
     expect((await api('POST', `/cabinets/${cab.id}/mandats/${mandat}/accepter`, jeton)).statut).toBe(200);
-    expect((await api('PUT', `/cabinets/${cab.id}/fiches/${ent}`, jeton, { contenu: { contact: 'Karim', from: '2026-09' }, revision: null })).statut).toBeLessThan(300);
+    expect((await api('PUT', `/cabinets/${cab.id}/fiches/${ent}`, jeton, { contenu: { contact: 'Karim', from: '2026-09', ...fiche }, revision: null })).statut).toBeLessThan(300);
     for (const e of livre) {
       const debit = e.lignes.map(([compte, montant, libelle]) => ({ compte, debit: montant, libelle: libelle ?? '' }));
       const total = e.lignes.reduce((t, [, m]) => t + Math.round(Number(m.replace(',', '.')) * 1000), 0);
@@ -281,6 +281,32 @@ describe('au Cabinet, la fiche part de ce que la pièce dit', () => {
     expect(erreurs).toEqual([]);
   }, 180_000);
 
+  it('(1.390.390) un dossier qui ne récupère pas la TVA : la facture d\'un nouveau fournisseur va toute à la charge, par la fiche et par la grille', async () => {
+    const facture = (four: string, n: string) => piece(four, n, '2026-09-21', [['Vitrine', '1', '100.000', '100.000', '19']], { totalHT: '100.000', totalTVA: '19.000', timbre: '1.000', totalTTC: '120.000', netAPayer: '120.000' });
+    const d = await unDossier(LOYER, [{ nom: 'vitrine', lue: facture('Vitrerie du Port', 'V-31') }, { nom: 'miroir', lue: facture('Miroiterie Sud', 'M-8') }], { tvaPeriod: 'non-assujetti' });
+    const { p, erreurs } = await ouvrir(d);
+    await puce(p, 'Vitrerie du Port').click();
+    await expect.poll(() => p.locator('#sx-tva').inputValue()).toBe('sans');
+    expect(await source(p, '#sx-tva')).toBe('ce dossier ne récupère pas la TVA');
+    expect(net(await p.locator('#sx-pied-ck').innerText())).toContain('La pièce porte 19,000 de TVA ce dossier ne récupère pas la TVA, elle reste dans la charge : « Celle de la pièce » la reprend');
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-lecture-7-sans-tva.png') });
+    await compte(p, '6155');
+    await p.locator('#sx-ok').click();
+    await expect.poll(async () => lignes((await achats(d)).find((e) => e.piece === 'V-31')), { timeout: 15_000 }).toEqual([['6155', '120.000', '0.000'], ['401', '0.000', '120.000']]);
+    // « Celle de la pièce » reste au choix ; au kilomètre, la grille part de la même règle.
+    await puce(p, 'Miroiterie Sud').click();
+    await p.locator('#sx-tva').selectOption('piece');
+    await expect.poll(() => ecriture(p)).toMatch(/101,000 4366 .* 19,000 401 Miroiterie Sud 120,000$/);
+    await p.locator('#sx-tva').selectOption('sans');
+    await p.locator('[data-sx-mode="km"]').click();
+    await p.locator('#sx-km-prendre').click();
+    const cases = (k: string) => p.locator(`#sa-lignes input[data-k="${k}"]`).evaluateAll((xs) => xs.map((x) => (x as HTMLInputElement).value.replace(/\s/g, '')).filter(Boolean));
+    if (await p.locator('#sx-lu-remplir').count()) await p.locator('#sx-lu-remplir').click();
+    await expect.poll(() => cases('debit')).toEqual(['120,000']);
+    expect(await cases('credit')).toEqual(['120,000']);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
+
   it('un avoir s\'écrit à l\'envers, un ticket reste sans TVA : un clic revient sur chacun ; une lecture d\'avant se relit', async () => {
     const d = await unDossier(LOYER, [{ nom: 'avoir', lue: AVOIR }, { nom: 'recu', lue: TICKET }, { nom: 'gasoil', lue: GASOIL }]);
     // La lecture du gasoil date d'avant la 1.390.387 : son total seul.
@@ -293,7 +319,8 @@ describe('au Cabinet, la fiche part de ce que la pièce dit', () => {
     expect(await p.locator('#sx-timbre').inputValue()).toBe('');
     expect(net(await p.locator('#sx-lire').innerText())).toBe('Relire la pièce, avec son timbre et sa TVA');
     await p.locator('#sx-lire').click();
-    expect(net(await fen(p).innerText())).toMatch(/Ce qui revient : le fournisseur, le numéro, la date, le total, le timbre et la TVA de chaque taux/);
+    // (1.390.390) Tout ce que le cabinet garde, compté (serveur/cabinet/detail-lecture.ts ; docs/cadrage/README.md, 23/12/2026).
+    expect(net(await fen(p).innerText())).toContain('Ce qui revient : le fournisseur, le numéro, la date, la nature de la pièce (et la facture qu\'un avoir corrige), le hors taxes, la TVA de chaque taux, la FODEC, le timbre, le total, et ce que la lecture n\'a pas su lire ou recalculer, gardés pour le cabinet.');
     await p.locator('#modal-root #ok').click();
     await expect.poll(() => p.locator('#sx-timbre').inputValue().then(net), { timeout: 15_000 }).toBe('1,000');
     expect(await p.locator('#sx-lire').count()).toBe(0);

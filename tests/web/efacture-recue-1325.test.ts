@@ -391,6 +391,17 @@ describe('la facture électronique reçue 1.325.0 : le fichier El Fatoora du fou
     await tel.waitForTimeout(800);
     await tel.screenshot({ path: path.join(PHOTOS, 'efr-1325-k-cabinet-tel.png'), fullPage: true });
     expect(await tel.evaluate(problemes, [true, 390] as [boolean, number])).toEqual([]);
+    // (1.390.390) Le même fichier, sur un dossier qui ne récupère pas la TVA : toute la facture est une charge.
+    const fiches = (await api('GET', `/cabinets/${cab.id}/fiches`, leila)).corps.fiches as Obj[];
+    expect((await api('PUT', `/cabinets/${cab.id}/fiches/${ent}`, leila, { contenu: { contact: 'Rim', from: mois, tvaPeriod: 'non-assujetti' }, revision: fiches.find((f) => f.entreprise === ent)?.revision ?? null })).statut).toBeLessThan(300);
+    await p.reload();
+    await p.locator(`[data-cp-mois="${mois}"]`).waitFor({ timeout: 25_000 });
+    await p.locator(`[data-cp-mois="${mois}"]`).click();
+    await p.locator(`[data-sx-k="p:${ids['TEIF_FA-2026-1290']}"]`).click();
+    await expect.poll(() => p.locator('#sx-ttc').inputValue().then(sans).catch(() => ''), { timeout: 15_000 }).toBe('233,240');
+    expect(await p.locator('#sx-tva').inputValue()).toBe('sans');
+    expect(net(await p.locator('#sx-fiche').innerText())).toContain('ce dossier ne récupère pas la TVA');
+    expect((await cellules(p, '#sx-ec-l tr')).map((c) => [sans(c[2] ?? ''), sans(c[3] ?? '')])).toEqual([['233,240', ''], ['', '233,240']]);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 240_000);
