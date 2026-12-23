@@ -1673,7 +1673,7 @@
       }
       const octets = new Uint8Array(await f.arrayBuffer()), [o0, o1, o2] = octets; // (#28, ROB-12) un fichier vide, une photo ou un PDF se disent
       if (!f.size || (o0 === 0x89 && o1 === 0x50) || (o0 === 0xff && o1 === 0xd8) || (o0 === 0x25 && o1 === 0x50 && o2 === 0x44)) return { ok: false, nom: f.name, motif: !f.size ? `« ${f.name} » est vide : rien à importer. Enregistre de nouveau la liste depuis ton tableur, puis choisis-la.` : `« ${f.name} » est une image ou un PDF, pas ${xml ? 'une facture électronique (un fichier .xml)' : 'une liste (un fichier .csv ou .xlsx exporté de ton tableur)'}.` };
-      const lu = xml ? /** @type {any} */ (window).SkanCompta.lireFichierTexte(octets, f.name, {}) : await /** @type {any} */ (window).SkanTableur.lire(octets, f.name);
+      const lu = xml ? /** @type {any} */ (window).SkanCompta.lireFichierTexte(octets, f.name, {}) : await (await /** @type {any} */ (window).SkanChargerTableur()).lire(octets, f.name);
       // (27/10/2026, maquette achat « Justificatif joint : …xml ») La facture électronique lue se garde : elle se joint ensuite
       // à l'achat comme son justificatif (attachPath), telle quelle.
       return Object.assign({ nom: f.name, taille: f.size }, xml ? { chemin: garderALire(f) } : {}, lu);
@@ -1842,7 +1842,7 @@
       const f = fichiersALire.get(chemin);
       if (!f) return { ok: false, motif: 'Le fichier n\'est plus là : choisis de nouveau le dossier.' };
       if (f.size > 5 * 1048576) return { ok: false, motif: `« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : trop lourd pour un tableau à importer.` };
-      return Object.assign({ nom: f.name }, await /** @type {any} */ (window).SkanTableur.lire(new Uint8Array(await f.arrayBuffer()), f.name));
+      return Object.assign({ nom: f.name }, await (await /** @type {any} */ (window).SkanChargerTableur()).lire(new Uint8Array(await f.arrayBuffer()), f.name));
     },
     // (1.390.305) Le justificatif d'une facture de la pile, déposé allégé : une photo de téléphone (2 à 4 Mo, 4 000 points)
     // part réduite à 2 400 points en JPEG, comme la copie lue par l'IA ; elle reste lisible et pèse trois à quatre fois moins
@@ -2175,11 +2175,10 @@
   // qui efface (06 § 4.4 : l'équipe fait d'abord l'essai, et te dit ce qui disparaîtrait).
   /** @param {HTMLElement} el @param {{ modal: any, toast: (t: string, erreur?: boolean) => void }} v10 */
   async function dessinerSauvegardes(el, v10) {
-    /** @type {any} */ let s;
-    try { s = await appel('GET', '/sauvegardes'); } catch (x) { el.innerHTML = `<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`; return; }
+    /** @type {any} */ let s; /** @type {any} */ let SV;
+    try { [s, SV] = await Promise.all([appel('GET', '/sauvegardes'), /** @type {any} */ (window).SkanChargerSauvegardes()]); } catch (x) { el.innerHTML = `<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`; return; }
     // (1.333.0) Ce que la veille a vu se dit par le module partagé avec le Cabinet (plateforme/sauvegardes.js) : les mêmes
-    // copies, les mêmes phrases.
-    /** @type {any} */ const SV = /** @type {any} */ (window).SkanSauvegardes;
+    // copies, les mêmes phrases. (1.390.391, L22) Il se charge avec ce panneau, plus avec la page.
     el.innerHTML = `${SV.etat(s)}
       ${s.remises.length ? `<p class="small mt"><b>Retours en arrière faits</b></p><ul class="small" id="sv-remises">${s.remises.map((/** @type {any} */ r) => `<li>Le ${esc(SV.quand(r.le))}${r.minute ? `, revenue au ${esc(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(r.minute) ? `${SV.date(r.minute.slice(0, 10))} à ${r.minute.slice(11)}` : r.minute)}` : ''} : ${esc(r.motif || '')}</li>`).join('')}</ul>` : ''}
       <div class="inline mt"><button type="button" class="btn" id="sv-revenir">Demander de revenir en arrière…</button></div>`;

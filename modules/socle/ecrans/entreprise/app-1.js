@@ -786,6 +786,14 @@
     if (el) el.innerHTML = '<p class="small cpt-alerte" role="alert">« Ton compte » ne s\'est pas chargé : vérifie la connexion, puis réessaie.</p>';
     return null;
   });
+  // (1.390.391, L22 ; docs/leger.md) Le lecteur des tableurs (tableur.js) attend la première liste qu'on importe, l'état des
+  // sauvegardes (sauvegardes.js) son panneau des Réglages : le pont les demande ici. Sans réseau, le refus se dit.
+  const aLaDemande = (nom, fichier, quoi) => () => (window[nom] ? Promise.resolve(true) : chargerScript(fichier)).then(ok => {
+    if (ok && window[nom]) return window[nom];
+    throw new Error(`${quoi} ne s'est pas chargé : vérifie la connexion, puis réessaie.`);
+  });
+  window.SkanChargerTableur = aLaDemande('SkanTableur', '../plateforme/tableur.js', 'Le lecteur des tableurs');
+  window.SkanChargerSauvegardes = aLaDemande('SkanSauvegardes', '../plateforme/sauvegardes.js', 'L\'état des sauvegardes');
   // Le texte de l'aide : déjà là quand guide.js est entier (le développement), sinon chargé.
   const textesPrets = () => !G.textesPrets || G.textesPrets();
   // (1.390.71, L16 ; docs/leger.md) La facture électronique (teif.js, 12 Ko) ne part plus avec la page : elle se charge quand

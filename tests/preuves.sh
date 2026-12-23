@@ -4460,11 +4460,10 @@ prouver "les cases d'un achat trop petites pour un doigt" web/public/plateforme/
 TB1="Nadia importe ses clients depuis un classeur Excel"
 TB2="un client tenu commence son livre avec la balance d'un CSV ; un client sur SkanFact reprend ses soldes depuis Excel, refusés tant qu'ils ne tombent pas juste"
 prouver "l'entreprise qui lit un classeur sans le décompresser" web/public/plateforme/pont.js \
-  "await /** @type {any} */ (window).SkanTableur.lire(octets, f.name);" "/** @type {any} */ (window).SkanCompta.lireFichierTexte(octets, f.name, {});" \
+  "await (await /** @type {any} */ (window).SkanChargerTableur()).lire(octets, f.name);" "/** @type {any} */ (window).SkanCompta.lireFichierTexte(octets, f.name, {});" \
   "$TB1"
-prouver "le lecteur des classeurs absent de la page de l'entreprise" web/public/v10/index.html \
-  "  <script src=\"../plateforme/tableur.js\"></script>
-" "" \
+prouver "le lecteur des classeurs que l'entreprise ne charge pas" modules/socle/ecrans/entreprise/app-1.js \
+  "aLaDemande('SkanTableur', '../plateforme/tableur.js'," "aLaDemande('SkanTableur', '../plateforme/absent.js'," \
   "$TB1"
 prouver "le lecteur des classeurs absent de la page du Cabinet" web/public/v10/cabinet/index.html \
   "  <script src=\"../../plateforme/tableur.js\"></script>
@@ -23776,7 +23775,7 @@ prouver 'B0 p : les registres posés ailleurs que sur la page' modules/socle/reg
   '  const w = /** @type {any} */ (window);' '  const w = /** @type {any} */ ({});' \
   "$RW1"
 prouver 'B0 q : les registres chargés après un autre script' web/public/v10/index.html \
-  '<script src="../plateforme/registres.js"></script>|||<script src="../plateforme/sauvegardes.js"></script>' '|||<script src="../plateforme/sauvegardes.js"></script><script src="../plateforme/registres.js"></script>' \
+  '<script src="../plateforme/registres.js"></script>|||<script src="../plateforme/qr.js"></script>' '|||<script src="../plateforme/qr.js"></script><script src="../plateforme/registres.js"></script>' \
   "$RW1"
 # ── 17 § 3.2, § 3.3 et § 5, lot P1b (1.266.14) : le Personnel ferme sa porte côté entreprise (sa boîte, ses entrées) ──
 PB1='la boîte du Personnel (lot P1b) : son morceau des écrans de l'"'"'entreprise ne pose aucun nom chez le socle ; il pose ses entrées une fois ses noms définis'
@@ -38865,6 +38864,7 @@ prouver $'V35I — la feuille d\'une vente à l\'exportation laisse choisir une 
 prouver $'V35J — une remise de 150 % se compte 100 % sans un mot' modules/socle/ecrans/entreprise/app-1.js $'? \'Une remise va de 0 à 100 %.\' : \'\')' $'? \'\' : \'\')' $'à l\'exportation, ni TVA ni prix TTC'
 prouver $'V35K — la porte promet un matricule que Réglages refusera' web/src/textes.ts $'Réglages le refusera tant que l\\\'autre entreprise le porte ;' $'Tu l\\\'ajouteras ensuite dans Réglages ;' $'au téléphone : le premier bouton sans défiler'
 prouver $'V35L — « mon fournisseur me doit un avoir » mène aux relances' modules/socle/aide/recherche.js $' && pleins.every((m) => seule.test(m))' $'' $'sur les vrais articles de l\'entreprise, une question'
+prouver $'V35M — le lecteur des tableurs part avec la première ouverture' web/public/v10/index.html $'  <script src="../plateforme/apercu-pdf.js"></script>\n' $'  <script src="../plateforme/apercu-pdf.js"></script>\n  <script src="../plateforme/tableur.js"></script>\n' $'S1 et S2 : la première ouverture'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
