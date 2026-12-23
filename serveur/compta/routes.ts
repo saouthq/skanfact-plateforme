@@ -204,6 +204,13 @@ export function routesCompta(ctx: Contexte): Route<never>[] {
     },
   });
 
+  // (1.390.391) L'export se fabrique sur le poste, avec des livres que la personne lit : le serveur dit d'abord si son rôle du
+  // jour sur ce dossier l'exporte (la porte refuse sinon). Le Cabinet le demande avant chaque fichier.
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/compta/export', geste: 'compta.livres.exporter',
+    traiter: async () => ({ corps: { permis: true } }),
+  });
+
   // (1.124.0) Le résumé d'une période pour le client : combien d'écritures son cabinet a validées, combien attendent au
   // brouillard, et le jour de la dernière validation. La carte « Ce mois-ci » de « Mon comptable » le dit (revue du mois
   // d'un client, 23/10/2026, point 4 : le client ne voyait rien de ce que faisait son comptable).

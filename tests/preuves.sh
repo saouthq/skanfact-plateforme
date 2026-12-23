@@ -37884,7 +37884,7 @@ prouver $'V22Q — deux Entrée de suite écrivent deux achats' modules/socle/ec
 prouver $'V22R — au kilomètre, une facture déjà au livre s\'écrit sans question' modules/socle/ecrans/cabinet/app-2.js $'if (!await pasDejaAuLivreSx({ four: pr.f.four' $'if (false && !await pasDejaAuLivreSx({ four: pr.f.four' $'deux Entrée de suite n\'écrivent qu\'un achat'
 prouver $'V22S — la photo d\'un achat importé se propose à la saisie' modules/socle/ecrans/cabinet/app-2.js $'.find(z => (sansPiece || []).includes(z.e.id));' $'.find(() => false);' $'deux Entrée de suite n\'écrivent qu\'un achat'
 prouver $'V22T — « Pneus Express » n\'est pas « PNEUS EXPRESS SUARL »' web/public/v10/cabinet/cabcore.js $'return !!A.length && !!B.length && (dans(A, B) || dans(B, A));' $'return false;' $'la même facture écrite de deux façons se reconnaît'
-prouver $'V22U — le numéro « 552 » se lit dans « PE-5521 »' web/public/v10/cabinet/cabcore.js $'String(b.libelle || \'\').split(/[\\s·]+/).some(m => nu(m) === n)' $'nu(b.libelle).includes(n)' $'la même facture écrite de deux façons se reconnaît'
+prouver $'V22U — le numéro « 552 » se lit dans « PE-5521 »' web/public/v10/cabinet/cabcore.js $'mots.some((m, i) => m === n && (' $'mots.some((m, i) => m.includes(n) && (' $'la même facture écrite de deux façons se reconnaît'
 prouver $'V22V — « Écrire à Dr… »' web/public/v10/cabinet/cabcore.js $'while (i < mots.length - 1 && TITRE' $'while (false && TITRE' $'le prénom d\'un interlocuteur saute son titre'
 prouver $'V22W — un mois tenu au brouillard se dit prêt à déclarer' web/public/v10/cabinet/cabcore.js $': m.brouillards > 0 ? \'provisoire\' : \'tenu\'' $': \'tenu\'' $'un mois tenu dont une écriture attend au brouillard'
 prouver $'V22X — les déclarations en retard comptent des dates, pas des dossiers' modules/socle/ecrans/cabinet/app-1.js $'pl(declarationsRestantes(enRetard), ' $'pl(enRetard.length, ' $'trois dossiers, cinq dates passées'
@@ -37921,7 +37921,7 @@ prouver $'V23Z2 — la recherche générale ne regarde que le dossier ouvert' mo
 prouver $'V23Z3 — la recherche d\'un livre ne lit pas le tiers qu\'elle annonce' modules/socle/moteur/compta-1.js $'${l.compte} ${l.libelle} ${l.tiers || \'\'}' $'${l.compte} ${l.libelle}' $'la recherche générale trouve un montant'
 prouver $'V23Z4 — « Confier à… » pose le rôle d\'avant un changement' modules/socle/ecrans/cabinet/app-1.js $'      await refresh();
       const c = collabDe(id);' $'      const c = collabDe(id);' $'« Confier à… » prend le rôle de la base'
-prouver $'V23Z5 — la Saisie exporte le FEC' modules/socle/ecrans/cabinet/app-2.js $'x && !peutValiderCl(dossier) && (x.cle === \'export-fec\'' $'false && (x.cle === \'export-fec\'' $'« Confier à… » prend le rôle de la base'
+prouver $'V23Z5 — la Saisie exporte le FEC' modules/socle/ecrans/cabinet/app-2.js $': !peutValiderCl(dossier) && (x.cle === \'export-fec\'' $': false && (x.cle === \'export-fec\'' $'« Confier à… » prend le rôle de la base'
 prouver $'V23Z6 — Échap laisse « Confier à… » ouvert' modules/socle/ecrans/cabinet/app-1.js $'(fermerMenusCd() || fermerMenusFd())) e.preventDefault();' $'false) e.preventDefault();' $'« Confier à… » prend le rôle de la base'
 prouver $'V23Z7 — « déjà déclaré jusqu\'à » est coché d\'office' modules/socle/ecrans/cabinet/app-2.js $'const garde = possibles.includes(avantSel.value) ? avantSel.value : \'\';' $'const garde = possibles[possibles.length - 1] || \'\';' $'demande jusqu\'où le comptable d\'avant a déclaré'
 prouver $'V23Za — « Attend le client » à côté du nom ne laisse que « M… »' web/public/plateforme/messagerie.js $'const puces = [x.nonLus || x.etat !== \'attend_client\'' $'const puces = [true || x.etat !== \'attend_client\'' $'la boîte à trois colonnes : la phrase, la portée, le mois de chaque client'
@@ -38114,8 +38114,8 @@ prouver $'V28Q — la relecture de la page ne regarde pas les droits' web/public
   $'' \
   $'sans rien faire, la relecture de la page suffit ; un rôle en plus ne coupe personne'
 prouver $'V28R — un rôle ajouté recharge la page en plein travail' modules/socle/pont/entreprise.js \
-  $'avant.some((r) => !maintenant.includes(r))' \
-  $'avant.join() !== maintenant.join()' \
+  $'if (perdu(droits)) fermer(' \
+  $'if (true) fermer(' \
   $'sans rien faire, la relecture de la page suffit ; un rôle en plus ne coupe personne'
 prouver $'V28S — sortie de l\'entreprise, la page reste' modules/socle/pont/entreprise.js \
   $'      if ([403, 404].includes(/** @type {any} */ (x).statut)) fermer({ sorti: true });\n' \
@@ -38835,6 +38835,22 @@ prouver $'V31S — un mois déposé cache ses brouillards' modules/socle/ecrans/
 prouver $'V31T — l\'imputation d\'un loyer cache l\'autre loyer du même montant' modules/socle/moteur/compta-1.js $'for (const lien of [deLui, ' $'for (const lien of [' $'deux loyers égaux sans pièce'
 prouver $'V31U — deux lignes qui se soldent attendent encore' modules/socle/moteur/compta-1.js $'if (Math.abs(L.reduce((t, x) => round3(t + x.montant), 0)) < 0.0005) return [];' $'' $'un compte soldé n\'attend rien'
 prouver $'V31V — la paie s\'écrit à côté du compte d\'IRPP choisi' moteur/comptes.ts $'\'rsOperee\', \'rsSubie\', \'irpp\'] as const' $'\'rsOperee\', \'rsSubie\'] as const' $'l\'IRPP se choisit comme les autres cases'
+prouver $'V31W — « 8 000 » répond par le premier client de l\'ouverture' serveur/cabinet/routes.ts $'select l.ecriture id, l.tiers_libelle tiers, case when l.tiers_libelle is null then 2 else 1 end rang,' $'select l.ecriture id, (select min(y.tiers_libelle) from compta.ligne y where y.ecriture = l.ecriture) tiers, case when l.tiers_libelle is null then 2 else 1 end rang,' $'la recherche dans tous les dossiers nomme le client de la ligne trouvée'
+prouver $'V31X — un nom tapé sans accent ne se trouve pas' serveur/cabinet/routes.ts $'x.normalize(\'NFD\').replace(/\\p{M}/gu, \'\').toLowerCase()' $'x.toLowerCase()' $'la recherche dans tous les dossiers nomme le client de la ligne trouvée'
+prouver $'V31Y — les mots dans un autre ordre ne trouvent rien' serveur/cabinet/routes.ts $'(montant ? [plier(q)] : plier(q).split(\' \'))' $'([plier(q)])' $'la recherche dans tous les dossiers nomme le client de la ligne trouvée'
+prouver $'V31Z — une recherche reste sur le poste' web/public/plateforme/poste.js $'if (!garde() || RECHERCHE.test(chemin)) return;' $'if (!garde()) return;' $'la recherche dans tous les dossiers nomme le client de la ligne trouvée'
+prouver $'V31ZA — les salaires d\'un dossier retiré restent sur le poste' web/public/plateforme/poste.js $'(dUn.length > 0 && /^\\/cabinets\\/[^/]+\\/paie\\?/.test(c))' $'false' $'la recherche dans tous les dossiers nomme le client de la ligne trouvée'
+prouver $'V31ZB — une ligne de relevé s\'écrit deux fois au 471' modules/socle/ecrans/cabinet/app-2.js $'unSeulGeste(`banque:${id}`, () => faireGesteBanque(root, dossier, R, id, faire, defaire))' $'faireGesteBanque(root, dossier, R, id, faire, defaire)' $'puis le menu, pendant que l\'écriture part'
+prouver $'V31ZC — la facture n° 12 entre deux fois' web/public/v10/cabinet/cabcore.js $'const numero = !!n && (' $'const numero = n.length > 2 && (' $'la même facture écrite de deux façons se reconnaît'
+prouver $'V31ZD — le serveur laisse la Saisie exporter' serveur/compta/gestes.ts $'  { code: \'compta.livres.exporter\', module: \'compta\', ecrit: false,\n    roles: { ' $'  { code: \'compta.livres.exporter\', module: \'compta\', ecrit: false,\n    roles: { saisie: \'oui\', ' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
+prouver $'V31ZE — la Saisie exporte les écritures de tous les clients' modules/socle/ecrans/cabinet/app-2.js $'if (aSaisir.length && !(S.dossiers || []).some(peutValiderCl)) {' $'if (false) {' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
+prouver $'V31ZF — le FEC sort d\'une page ouverte avant le changement de rôle' modules/socle/ecrans/cabinet/app-2.js $'const refuse = dossier ? await api.exportPermis(dossier.id) : \'\';' $'const refuse = \'\';' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
+prouver $'V31ZG — le lettrage s\'exporte en saisie' modules/socle/ecrans/cabinet/app-2.js $'[\'balance\', \'grand-livre\', \'lettrage\']' $'[\'balance\', \'grand-livre\']' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
+prouver $'V31ZH — l\'associé au rôle étroit est renvoyé à une case déjà cochée' modules/personnel/ecrans/cabinet/paie.js $'${monRole() === \'supervision\' //' $'${false //' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
+prouver $'V31ZI — un rôle retiré sans rapport jette le devis en cours' modules/socle/ecrans/entreprise/app-2.js $'if (sorti || refusee || !enCours || !droits || !travailPermis(droits)) {' $'if (true) {' $'un devis en cours de modification se finit et s\'enregistre'
+prouver $'V31ZJ — un rôle retiré qui n\'ouvrait rien recharge la page' modules/socle/pont/entreprise.js $'|| (d.tout === false && (!a.ecrivables' $'|| ((!a.ecrivables' $'ouvrait rien de plus ne change rien à la page'
+prouver $'V31ZK — tout enregistré, la page parle d\'une saisie perdue' modules/socle/ecrans/entreprise/app-2.js $'perdue ? \'perdue\' : \'rien\'' $'\'perdue\'' $'un devis en cours de modification se finit et s\'enregistre'
+prouver $'V31ZL — le devis enregistré, la page garde l\'ancien menu' modules/socle/pont/entreprise.js $'  window.addEventListener(\'hashchange\', () => { if (tenu) setTimeout(revoir, 60); });\n' $'' $'un devis en cours de modification se finit et s\'enregistre'
 
 # 1.390.391 : le téléphone relu (docs/telephone.md).
 prouver $'V35A — la photo d\'une dépense commencée se jette au retour du réseau' modules/socle/ecrans/entreprise/app-1.js $' && !await brouillonDeLAchat(f.id)) {' $') {' $'une photo prise sans réseau suit la dépense commencée'

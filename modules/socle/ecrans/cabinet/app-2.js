@@ -1143,7 +1143,10 @@
     const t = ordre.slice(i + 1).find(travail) || ordre.slice(0, i).find(travail) || ordre.find(x => x.id !== id);
     return t ? t.id : '';
   }
-  async function gesteBanque(root, dossier, R, id, faire, defaire) {
+  // (1.390.391) Une ligne ne s'écrit qu'une fois à la fois, par son bouton, sa lettre ou son menu : le verrou du clavier se
+  // rendait avant l'écriture de « A », et la même ligne partait deux fois au 471.
+  const gesteBanque = (root, dossier, R, id, faire, defaire) => unSeulGeste(`banque:${id}`, () => faireGesteBanque(root, dossier, R, id, faire, defaire));
+  async function faireGesteBanque(root, dossier, R, id, faire, defaire) {
     const suivante = suivanteBq(dossier, R, id);
     try {
       const msg = await faire();
@@ -1596,7 +1599,7 @@
       'Mettre au 471');
     if (!ok) return;
     let ecrite = '';
-    gesteBanque(root, dossier, R, l.id, async () => { ecrite = await ecrireEtRapprocher(dossier, R, l, '471', `${l.libelle || 'Mouvement bancaire'} · en attente`); return 'Au compte d\'attente (471), au brouillard, et rapprochée.'; },
+    return gesteBanque(root, dossier, R, l.id, async () => { ecrite = await ecrireEtRapprocher(dossier, R, l, '471', `${l.libelle || 'Mouvement bancaire'} · en attente`); return 'Au compte d\'attente (471), au brouillard, et rapprochée.'; },
       () => defaireEcriteBq(dossier, R, l.id, ecrite));
   }
   // Les écritures du livre pas encore passées en banque : les chèques émis, les virements en route.
@@ -5848,9 +5851,10 @@
         const barre = $('.filters[data-export]', el);
         // (1.390.385, cadrage 03 § 3.1) La comptabilité s'exporte (le FEC, la balance, le grand livre) par qui la valide. Le
         // livre-journal, lui, se sort et se réimporte corrigé : c'est la saisie.
-        const ferme = { off: true, hint: `${cap(reviseurCl(dossier))} l'exporte : ton rôle saisit`,
-          run: () => infoDialog('Ton rôle n\'exporte pas la comptabilité', `Le FEC, la balance et le grand livre s'exportent par qui valide ce dossier : ${reviseurCl(dossier)}. Tu les lis ici, et tu peux exporter le livre-journal pour le corriger.`) };
-        const selonRole = x => (x && !peutValiderCl(dossier) && (x.cle === 'export-fec' || (['balance', 'grand-livre'].includes(s.onglet) && /^export-(csv|xlsx|pdf)$/.test(x.cle || ''))) ? { ...x, ...ferme } : x);
+        // (1.390.391) Le lettrage est le grand livre d'un compte ; et le fichier de tous les clients ne porte que les dossiers
+        // que l'on valide : à qui n'en valide aucun, il est éteint, comme le FEC juste au-dessus.
+        const ferme = { off: true, hint: `${cap(reviseurCl(dossier))} l'exporte : ton rôle saisit`, run: () => exportFerme(dossier) };
+        const selonRole = x => (x && (x.cle === 'export-tous' ? !(S.dossiers || []).some(peutValiderCl) : !peutValiderCl(dossier) && (x.cle === 'export-fec' || (ONGLETS_DE_QUI_VALIDE.includes(s.onglet) && /^export-(csv|xlsx|pdf)$/.test(x.cle || '')))) ? { ...x, ...ferme } : x);
         return [
           { icon: 'extraire', label: barre ? barre.dataset.export : 'Exporter en CSV', cle: 'export-csv', hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un fichier CSV que tout tableur ouvre`, run: () => exporterLivre(lignes) },
           { icon: 'extraire', label: 'Exporter en Excel (.xlsx)', cle: 'export-xlsx', hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un classeur Excel : des nombres qui se calculent, la période en tête`, run: () => exporterLivre(lignes, 'xlsx') },
@@ -5881,9 +5885,20 @@
   // ne partent pas, et la question le dit AVANT d'enregistrer (9.4.2) : un comptable qui croit avoir
   // tout exporté découvrirait le trou chez son autre logiciel. La date de validation est celle que
   // le livre a écrite (`valideeLe`).
+  const ONGLETS_DE_QUI_VALIDE = ['balance', 'grand-livre', 'lettrage'];
+  const exportFerme = dossier => infoDialog('Ton rôle n\'exporte pas la comptabilité', `Le FEC, la balance et le grand livre s'exportent par qui valide ce dossier : ${reviseurCl(dossier)}. Tu les lis ici, et tu peux exporter le livre-journal pour le corriger.`);
+  // (1.390.391) Le serveur dit si le rôle du jour exporte ce dossier (`compta.livres.exporter`) : la page peut être ouverte
+  // d'avant un changement de rôle. Sans réseau, le rôle que la page connaît.
+  async function exportPermisCl() {
+    const dossier = (S.dossiers || []).find(d => d.id === livresState.dossierId);
+    if (dossier && !peutValiderCl(dossier)) { await exportFerme(dossier); return false; }
+    const refuse = dossier ? await api.exportPermis(dossier.id) : '';
+    if (refuse) await infoDialog('Export refusé', refuse);
+    return !refuse;
+  }
   async function exporterFec() {
     const s = livresState;
-    if (!s.livre) return;
+    if (!s.livre || !await exportPermisCl()) return;
     const toutes = KC.lignesDuLivre(s.livre, { brouillard: true });
     const brouillards = new Set(toutes.filter(l => l.statut === 'brouillard').map(l => l.ecritureId)).size;
     const plus = brouillards > 1;
@@ -5943,6 +5958,7 @@
   const ceQueGardeLExport = () => { const s = livresState, f = filtresDuLivre(s); return `${periodeDuLivre(s)}${f.length ? ` · seulement : ${f.join(', ')}` : ''}`; };
   async function exporterLivre(lignes, format) {
     const s = livresState;
+    if (ONGLETS_DE_QUI_VALIDE.includes(s.onglet) && !await exportPermisCl()) return;
     // (1.378.3, issue 9 CABDECLARER-9) Le grand livre exporte CE QUE L'ÉCRAN MONTRE : le compte choisi (ou tous), rangé par
     // compte, l'ouverture en tête, le solde après chaque ligne et son sens. Son fichier était le journal entier, dans
     // l'ordre du journal et sans solde, quel que soit le compte filtré.
@@ -7589,7 +7605,9 @@
   // (1.390.12, CABDECLARER-17) `annee` : « Toute l'année » couvre l'exercice depuis janvier, même quand le premier mois de
   // livres est février — sinon la balance d'ouverture du 1er janvier restait hors du fichier.
   const ecrState = { from: '', to: '', ids: null, annee: '' };
-  const periodeEcr = () => ({ from: ecrState.annee && ecrState.to.startsWith(ecrState.annee) ? `${ecrState.annee}-01` : ecrState.from, to: ecrState.to, ids: ecrState.ids });
+  const periodeEcr = () => ({ from: ecrState.annee && ecrState.to.startsWith(ecrState.annee) ? `${ecrState.annee}-01` : ecrState.from, to: ecrState.to,
+    // (1.390.391) Les dossiers que la personne valide : le fichier est la comptabilité de chacun (cadrage 03 § 3.1).
+    ids: (S.dossiers || []).filter(d => peutValiderCl(d) && (!ecrState.ids || ecrState.ids.includes(d.id))).map(d => d.id) });
 
   function moisDisponibles() {
     const s = new Set();
@@ -7601,7 +7619,16 @@
   }
 
   function drawEcritures(view) {
-    const mois = moisDisponibles();
+    const mois = moisDisponibles(), aSaisir = (S.dossiers || []).filter(d => !d.archived && !d.demo && !peutValiderCl(d));
+    if (aSaisir.length && !(S.dossiers || []).some(peutValiderCl)) {
+      view.innerHTML = `${ctxCabinet({ sansPortee: true })}<div class="page-head"><h1>Export des écritures</h1></div>
+        <div class="panel" id="e-ferme"><h2>Ce fichier s'exporte par qui valide les dossiers</h2>
+          <p>Il porte la comptabilité entière de plusieurs clients, et ton rôle la saisit. Dans un dossier, tu peux exporter son
+          <strong>livre-journal</strong> pour le corriger ; pour le reste, demande à ${esc(reviseurCl(aSaisir[0]))}.</p>
+          <div class="modal-actions"><button class="btn btn-primary" id="e-dossiers">Voir mes dossiers</button></div></div>`;
+      $('#e-dossiers').onclick = () => { location.hash = '#/dossiers'; };
+      return;
+    }
     if (!mois.length) {
       view.innerHTML = `${ctxCabinet({ sansPortee: true }) /* (1.390.150, CP-27) le fil des pages du cabinet */}<div class="page-head"><h1>Export des écritures</h1></div>
         <div class="panel"><h2>Rien à regrouper pour l'instant</h2>
@@ -7668,6 +7695,7 @@
           ${esc(plan.provisoires.slice(0, 6).join(' · '))}${plan.provisoires.length > 6 ? ' …' : ''}.
           Des écritures y sont encore au brouillard : les chiffres peuvent encore changer. ${provPlus ? 'Ils sont quand même exportés' : 'Il est quand même exporté'}.</div>` : ''}
         ${sansP.length ? `<p class="small mt">${info('e.manquants')} <span class="${aRel.length && !finEnCours ? 'err-inline' : ''}">${pl(sansP.length, 'client')} n'${sansP.length > 1 ? 'ont' : 'a'} aucun mouvement sur cette période</span> :</p><ul class="small" style="margin:4px 0 0;padding-inline-start:22px">${sansLi}</ul><p class="small muted" id="e-ouverture">Une balance d'ouverture, s'il en a une sur la période, part quand même dans le fichier.</p>` : ''}
+        ${aSaisir.length ? `<p class="small mt" id="e-fermes">${pl(aSaisir.length, 'dossier')} n'${aSaisir.length > 1 ? 'entrent' : 'entre'} pas dans ce fichier : ${nomsP(aSaisir)}. Tu ${aSaisir.length > 1 ? 'les saisis, et leur' : 'le saisis, et sa'} comptabilité s'exporte par qui ${aSaisir.length > 1 ? 'les' : 'le'} valide.</p>` : ''}
         ${plan.exempleExclu ? `<p class="small muted mt" id="e-exemple">Le dossier d'exemple n'entre pas dans ce fichier : il est fait pour ton logiciel, avec tes vrais clients.</p>` : (S.dossiers || []).some(d => d.demo && plan.packs.some(p => p.id === d.id)) ? `<p class="small muted mt" id="e-exemple">${(plan.sans || []).length ? 'Seul le dossier d\'exemple a des mois de livres sur cette période ; la balance d\'ouverture de tes clients part avec lui s\'ils en ont une' : 'Seul le dossier d\'exemple a des écritures'} : ce fichier sert à essayer l'import dans ton logiciel.</p>` : ''}
 
         <div class="modal-actions">
@@ -7712,6 +7740,7 @@
        ${r.illisibles && r.illisibles.length ? `<div class="warn-box mt"><strong>${pl(r.illisibles.length, 'livre')} n'${r.illisibles.length > 1 ? 'ont' : 'a'} pas pu être lu${r.illisibles.length > 1 ? 's' : ''}</strong> :
          <ul class="small" style="margin:6px 0 0;padding-inline-start:18px">${r.illisibles.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
          <div class="small mt">Le fichier a quand même été écrit avec le reste : mieux vaut 95 % avec le trou signalé qu'un export qui échoue.</div></div>` : ''}
+       ${r.interdits && r.interdits.length ? `<p class="small mt">Sans ${esc(r.interdits.join(', '))} : ton rôle d'aujourd'hui n'y valide pas, et sa comptabilité s'exporte par qui la valide.</p>` : ''}
        ${r.vides && r.vides.length ? `<p class="small muted mt">${pl(r.vides.length, 'mois', 'mois')} sans aucune écriture (mois sans activité) : ${esc(r.vides.slice(0, 5).join(', '))}.</p>` : ''}
        <p class="muted small mt">Les colonnes sont celles du livre-journal de SkanFact (numéro, date, journal, pièce, compte, tiers, libellé,
        débit, crédit, lettrage, état), avec <strong>Client</strong>, <strong>Matricule</strong> et <strong>Mois</strong> ajoutées devant. Le fichier est dans tes téléchargements.</p>
@@ -7915,7 +7944,7 @@
         const sup = r.value === 'supervision';
         d.textContent = K.DETAIL_ROLE[r.value] || '';
         pa.checked = sup || paie; pa.disabled = sup;
-        $('#eq-paie-dit', couche).textContent = sup ? 'La supervision voit la paie de tous les dossiers.' : 'Les salaires s\'ouvrent sur les dossiers confiés, quand le client a confié sa paie au cabinet.';
+        $('#eq-paie-dit', couche).textContent = sup ? 'La supervision voit la paie de tous les dossiers, sauf ceux où un rôle plus étroit lui est posé.' : 'Les salaires s\'ouvrent sur les dossiers confiés, quand le client a confié sa paie au cabinet.';
       };
       pa.onchange = () => { paie = pa.checked; };
       r.onchange = dire; dire();
@@ -8703,7 +8732,7 @@
         <div id="sv-panel"><p class="muted small">Chargement…</p></div>
         <h3 class="mt">Reprendre tes livres</h3>
         <p class="small">Un dossier que tu tiens toi-même : ouvre-le, puis <strong>Consulter › Livre-journal</strong> et « Exporter le livre-journal »
-        (la balance et le grand livre s'exportent de même). Un client sur SkanFact garde ses livres chez lui aussi, et les exporte de son côté.</p>
+        (la balance et le grand livre s'exportent de même, par qui valide le dossier). Un client sur SkanFact garde ses livres chez lui aussi, et les exporte de son côté.</p>
         <p class="small">Une erreur à défaire (un import, une suppression) ? Écris au support : l'équipe regarde avec toi ce qui peut revenir,
         dossier par dossier, et te dit ce qui changerait avant de faire quoi que ce soit.</p>
         <div class="modal-actions"><button class="btn" id="sv-support">Défaire une erreur : écrire au support…</button></div>

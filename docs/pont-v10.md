@@ -162,7 +162,10 @@ relecture qu'elle fait déjà toutes les deux minutes et au retour sur l'onglet.
 entreprise ont changé », et se relit : le menu, les pages et les listes suivent le rôle d'aujourd'hui, et le chiffre que le
 serveur vient de refuser ne reste pas affiché. Qui n'est plus de l'entreprise revient à l'entrée. Un rôle **ajouté** ne coupe
 personne (il se voit à la prochaine ouverture), une coupure du réseau ne décide de rien, et une lecture ordinairement refusée
-(ce que le rôle n'a jamais lu) ne redemande pas ce qui vient d'être lu. Le code : `modules/socle/pont/entreprise.js`, et
+(ce que le rôle n'a jamais lu) ne redemande pas ce qui vient d'être lu. (1.390.391) Ce sont les droits qui se comparent, pas
+les noms de rôle : un rôle retiré qui n'ouvrait rien de plus ne change rien. Et une saisie que les droits du jour permettent
+encore ne se jette pas : un bandeau dit « Enregistre ce que tu as commencé, puis mets la page à jour », et la page se relit
+dès que rien n'est en cours (à la page suivante, à la relecture suivante). Le code : `modules/socle/pont/entreprise.js`, et
 `skanfact-droits` dans `app-2.js`. Tenu par `tests/web/droits-retires-1390-388.test.ts`. Reste : la page du Cabinet, quand un
 rôle au cabinet change.
 

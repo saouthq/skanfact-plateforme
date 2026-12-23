@@ -240,18 +240,40 @@
   // (1.390.388, Y18) Un rôle retiré pendant que la page est ouverte (modules/socle/pont/entreprise.js) : elle se vide tout de
   // suite de ce qu'elle montrait, dit pourquoi, et se relit avec les droits du jour. Le refus seul laissait la page d'avant,
   // ses listes et ses PDF, jusqu'au rechargement ; et la case refusée gardait un chiffre que personne n'avait enregistré.
+  // (1.390.391) Mais une saisie que les droits du jour permettent encore ne se jette pas : la page la laisse finir et
+  // enregistrer, le dit, et se relit dès que rien n'est en cours. Une écriture refusée, elle, n'attend pas.
   const DROITS_CHANGES = 'skanfact.droits_changes';
-  window.addEventListener('skanfact-droits', e => {
-    const sorti = !!(e.detail && e.detail.sorti);
+  const travailPermis = d => {
+    const page = routeOf(currentHash), parties = PARTIES_DES_PAGES[page] || [], p = PARTIE_DU_TRAVAIL[page] || parties[0];
+    if (page === 'caisse' && d.caisse) return true;
+    return !parties.some(x => (d.cachees || []).includes(x)) && (!p || d.tout !== false || (d.ecrivables || []).includes(p));
+  };
+  const relireSelonLesDroits = (perdue, sorti) => {
     bridge.setDirty(false);
     $('#modal-root').innerHTML = ''; $('#nav').hidden = true;
     $('#view').innerHTML = `<div class="banner" role="alert"><span><b>${sorti ? 'Tu n\'as plus accès à cette entreprise.' : 'Tes droits dans cette entreprise ont changé.'}</b> La page se met à jour.</span></div>`;
-    try { if (!sorti) sessionStorage.setItem(DROITS_CHANGES, '1'); } catch (_) { /* la page se relit sans le redire */ }
+    try { if (!sorti) sessionStorage.setItem(DROITS_CHANGES, perdue ? 'perdue' : 'rien'); } catch (_) { /* la page se relit sans le redire */ }
     if (sorti) location.replace('/'); else location.reload();
+  };
+  window.addEventListener('skanfact-droits', e => {
+    const { sorti, droits, refusee } = e.detail || {};
+    const enCours = !!(guard && guard.dirty()) || [...fenetresGardees.values()].some(g => g());
+    if (sorti || refusee || !enCours || !droits || !travailPermis(droits)) {
+      reportDirty(); // une pièce neuve gardée sur cet appareil se retrouvera : elle n'est pas perdue
+      relireSelonLesDroits(!!refusee || dirtyReported === true, !!sorti);
+      return;
+    }
+    e.preventDefault();
+    if ($('#droits-a-jour')) return;
+    $('#view').insertAdjacentHTML('afterbegin', '<div class="banner info" id="droits-a-jour" role="status"><span><b>Tes droits dans cette entreprise ont changé.</b> Enregistre ce que tu as commencé, puis mets la page à jour : elle montrera ce que ton rôle permet.</span><button type="button" class="btn">Mettre à jour</button></div>');
+    // Le pont rappelle cette même question, l'envoi fini.
+    $('#droits-a-jour button').onclick = async () => { if (await leaveOk()) window.dispatchEvent(new CustomEvent('skanfact-droits-revoir')); };
   });
   const direDroitsChanges = () => {
-    try { if (!sessionStorage.getItem(DROITS_CHANGES)) return; sessionStorage.removeItem(DROITS_CHANGES); } catch (_) { return; }
-    $('#view').insertAdjacentHTML('afterbegin', '<div class="banner info" id="droits-changes" role="status"><span><b>Tes droits dans cette entreprise ont changé.</b> La page montre maintenant ce que ton rôle permet ; une saisie pas encore enregistrée n\'a pas été gardée.</span><button type="button" class="btn">Compris</button></div>');
+    let vu = null;
+    try { vu = sessionStorage.getItem(DROITS_CHANGES); sessionStorage.removeItem(DROITS_CHANGES); } catch (_) { /* rien à redire */ }
+    if (!vu) return;
+    $('#view').insertAdjacentHTML('afterbegin', `<div class="banner info" id="droits-changes" role="status"><span><b>Tes droits dans cette entreprise ont changé.</b> La page montre maintenant ce que ton rôle permet${vu === 'perdue' ? ' ; une saisie pas encore enregistrée n\'a pas été gardée' : ''}.</span><button type="button" class="btn">Compris</button></div>`);
     $('#droits-changes button').onclick = () => $('#droits-changes').remove();
   };
   // (1.357.9, L11 ; 1.390.369, L20 ; docs/leger.md) Ni la feuille de la caisse tactile (`plateforme/caisse.css`, toute sous

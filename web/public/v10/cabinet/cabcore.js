@@ -2007,7 +2007,10 @@
   function memeAchat(a, b) {
     if (!a || !b || !memeFournisseur(a.four, b.tiers)) return '';
     const memeTotal = Number(a.ttc) > 0 && Number(a.ttc) === Number(b.ttc);
-    const n = nu(a.numero), numero = n.length > 2 && (nu(b.piece) === n || String(b.libelle || '').split(/[\s·]+/).some(m => nu(m) === n));
+    // (1.390.391) La pièce entière suffit, même « 12 » : une facture n° 12 entrait deux fois, et la fiche cochait « n'est saisi
+    // qu'une fois ». Dans un libellé, un numéro d'un ou deux chiffres ne compte qu'après « facture » ou « n° ».
+    const n = nu(a.numero), mots = String(b.libelle || '').split(/[\s·]+/).map(nu);
+    const numero = !!n && (nu(b.piece) === n || mots.some((m, i) => m === n && (n.length > 2 || /^(?:facture|fact|fac|n|no|num|numero)$/.test(mots[i - 1] || ''))));
     if (numero && (memeTotal || nu(a.four) === nu(b.tiers))) return 'sur';
     return numero || (memeTotal && !!a.date && String(a.date) === String(b.date)) ? 'ressemble' : '';
   }

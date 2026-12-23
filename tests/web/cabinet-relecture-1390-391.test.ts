@@ -5,7 +5,7 @@
 //   - la fiche : un compte d'attente soldé n'attend rien, un mois déposé garde ses brouillards en vue ;
 //   - la recherche dans tous les dossiers nomme le client de la LIGNE trouvée, sans accents, mots dans n'importe quel ordre,
 //     et ne laisse rien sur le poste ;
-//   - « A » deux fois à la Banque n'écrit qu'une fois ; une facture n° 12 saisie deux fois se reconnaît ;
+//   - « A » deux fois à la Banque n'écrit qu'une fois ;
 //   - la Saisie n'exporte la comptabilité d'aucun client ; un associé au rôle étroit lit ce qui lui ouvre la paie.
 
 import fs from 'node:fs';
@@ -197,4 +197,146 @@ describe('la relecture du cabinet (1.390.391)', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-relecture-5-fiche.png'), fullPage: true });
     expect(erreurs).toEqual([]);
   }, 120_000);
+
+  // Une personne qui rejoint le cabinet : son rôle, et le dossier qu'on lui confie (avec un autre rôle, plus étroit).
+  const rejoindre = async (nom: string, cabinet: string, chef: string, role: string, ent: string, surLeDossier: string) => {
+    const qui = await personne(nom);
+    const inv = await api('POST', `/cabinets/${cabinet}/invitations`, chef, { email: qui.email, role });
+    expect((await api('POST', '/invitations/accepter', qui.jeton, { jeton: inv.corps.jeton })).statut).toBe(200);
+    const membre = ((await api('GET', `/cabinets/${cabinet}/equipe`, chef)).corps.membres as { membre: string; nom: string }[]).find((m) => m.nom === nom)?.membre;
+    const mandat = ((await api('GET', `/cabinets/${cabinet}/portefeuille`, chef)).corps.dossiers as { entreprise: string; mandat: string }[]).find((x) => x.entreprise === ent)?.mandat;
+    expect((await api('PUT', `/cabinets/${cabinet}/mandats/${mandat}/affectations/${membre}`, chef, { role: surLeDossier })).statut).toBe(200);
+    return qui.jeton;
+  };
+
+  it('la recherche dans tous les dossiers nomme le client de la ligne trouvée, sans accents, et ne laisse rien sur le poste', async () => {
+    const nejla = await personne('Nejla'), cabinet = await cabinetDe(nejla.jeton), erreurs: string[] = [];
+    const triki = await tenir(cabinet, nejla.jeton, 'Menuiserie Triki'), youssef = await tenir(cabinet, nejla.jeton, 'Studio Youssef');
+    // Une balance d'ouverture : trois clients au même compte. « 8 000 », c'est Meubles Dridi, pas le premier de l'alphabet.
+    await triki.saisir('2026-01-01', 'AN', 'OUVERTURE', 'Balance d\'ouverture', [['411', '31240,120', '', 'Cimenterie du Nord'], ['411', '19500,000', '', 'Agro Sahel Export'],
+      ['411', '8000,000', '', 'Meubles Dridi'], ['101', '', '58740,120']]);
+    await youssef.saisir('2026-02-14', 'VT', 'FV-31', 'Reportage', [['411', '1190,000', '', 'Hôtelière du Golfe'], ['707', '', '1000,000'], ['4367', '', '190,000']]);
+    const chercher = async (q: string) => ((await api('GET', `/cabinets/${cabinet}/recherche?${q}`, nejla.jeton)).corps.ecritures as { piece: string; tiers: string | null; total: string }[]).map((x) => [x.piece, x.tiers, Number(x.total) / 1000]);
+    expect(await chercher('q=8000&montant=8000000&entier=1')).toEqual([['OUVERTURE', 'Meubles Dridi', 8000]]);
+    expect(await chercher('q=agro%20sahel')).toEqual([['OUVERTURE', 'Agro Sahel Export', 19500]]);
+    // Sans accents, dans n'importe quel ordre ; tous les mots, sinon rien.
+    for (const q of ['hoteliere', 'golfe hoteliere', 'H%C3%94TELI%C3%88RE']) expect(await chercher(`q=${q}`), q).toEqual([['FV-31', 'Hôtelière du Golfe', 1190]]);
+    expect(await chercher('q=hoteliere%20tunis')).toEqual([]);
+    // Un numéro de pièce porte sur l'écriture entière : son total, et aucun client quand elle en a plusieurs.
+    expect(await chercher('q=ouverture')).toEqual([['OUVERTURE', null, 58740.12]]);
+
+    // « Mon ordinateur » : ce que le Cabinet lit se garde, sauf une recherche, qui mêle des clients.
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    await cx.addInitScript(() => { if (navigator.storage) Object.assign(navigator.storage, { persist: async () => true, persisted: async () => true }); });
+    await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) { localStorage.setItem('skanfact.jeton', j); localStorage.setItem('cab.visites', JSON.stringify({ proposer: false })); } }, nejla.jeton);
+    const p = await cx.newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await aller(p, cabinet, '#/dossiers');
+    const gardes = () => p.evaluate(async (c) => {
+      const db = await new Promise<IDBDatabase>((ok, ko) => { const r = indexedDB.open('skanfact-poste'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+      const cles = await new Promise<IDBValidKey[]>((ok) => { const r = db.transaction('copies').objectStore('copies').getAllKeys(); r.onsuccess = () => ok(r.result); });
+      db.close();
+      return cles.map(String).filter((k) => k.startsWith(`c:${c}:`)).map((k) => k.slice(c.length + 3).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '…'));
+    }, cabinet);
+    await expect.poll(async () => (await gardes()).some((c) => c.includes('/portefeuille')), { timeout: 20_000 }).toBe(true);
+    await p.keyboard.press('Control+k');
+    const trouvee = p.locator('#pal-res .res').filter({ has: p.locator('.kind', { hasText: /^écriture$/ }) });
+    await expect.poll(async () => { if (await p.locator('#pal-q').inputValue() !== '8000') await p.locator('#pal-q').fill('8000'); return trouvee.allInnerTexts().then((x) => x.map(net)); }, { timeout: 15_000 })
+      .toEqual([expect.stringMatching(/^écriture OUVERTURE · Meubles Dridi · 8 000,000 DT Menuiserie Triki · 01\/01\/2026/i)]);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-relecture-6-recherche.png') });
+    await p.waitForTimeout(500);
+    expect((await gardes()).filter((c) => c.includes('/recherche'))).toEqual([]);
+    // Un dossier qui part emporte sa part, et les salaires de tous, lus d'un coup ; ce qui reste au portefeuille demeure.
+    type Poste = { garderLecture: (c: string, ch: string, x: unknown) => Promise<void>; oublierAutresDossiers: (c: string, d: string[]) => Promise<void> };
+    await p.evaluate(async ([c, t, y]) => {
+      const poste = (window as unknown as { SkanPoste: Poste }).SkanPoste;
+      for (const ch of [`/cabinets/${c}/paie?mois=2026-03`, `/entreprises/${t}/essai`, `/entreprises/${y}/essai`]) await poste.garderLecture(c as string, ch, { essai: 1 });
+      await poste.oublierAutresDossiers(c as string, [t, y] as string[]);
+    }, [cabinet, triki.ent, youssef.ent]);
+    expect((await gardes()).filter((c) => /\/paie\?|\/essai$/.test(c)).sort()).toEqual(['/cabinets/…/paie?mois=2026-03', '/entreprises/…/essai', '/entreprises/…/essai']);
+    await p.evaluate(([c, y]) => (window as unknown as { SkanPoste: Poste }).SkanPoste.oublierAutresDossiers(c as string, [y as string]), [cabinet, youssef.ent]);
+    expect((await gardes()).filter((c) => /\/paie\?|\/essai$/.test(c))).toEqual(['/entreprises/…/essai']);
+    expect(erreurs).toEqual([]);
+  }, 150_000);
+
+  it('la Banque : « A » deux fois, puis le menu, pendant que l\'écriture part ; la ligne ne s\'écrit qu\'une fois', async () => {
+    const nejla = await personne('Nejla'), cabinet = await cabinetDe(nejla.jeton), erreurs: string[] = [];
+    const d = await tenir(cabinet, nejla.jeton, 'Café des Arts');
+    await d.valider(await d.saisir('2026-03-01', 'OD', 'OD-1', 'Apport', [['532', '1000,000', ''], ['101', '', '1000,000']]));
+    expect((await api('POST', `/entreprises/${d.ent}/compta/releves`, nejla.jeton, { annee: 2026, compte: '532', banque: 'BIAT', fichier: 'mars.csv', empreinte: 'd'.repeat(64), soldeDebut: '1000,000', soldeFin: '1190,000',
+      lignes: [{ date: '2026-03-12', libelle: 'VIR RECU 0042', reference: '', montant: '222,250' }, { date: '2026-03-20', libelle: 'PRLV 7731', reference: '', montant: '-32,250' }] })).statut).toBe(201);
+    const p = await ouvrirPage(nejla.jeton, erreurs);
+    let partis = 0; const attendre: (() => void)[] = [];
+    await p.route('**/compta/ecritures', async (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      partis += 1;
+      await new Promise<void>((ok) => { attendre.push(ok); });
+      return r.continue();
+    });
+    await aller(p, cabinet, `#/dossier/${d.ent}/comptabilite/banque/2026`);
+    const ligne = p.locator('table.bq-t [data-bq-ligne]').filter({ hasText: 'VIR RECU 0042' });
+    await ligne.locator('td').nth(1).click();
+    await expect.poll(() => p.locator('.bq-lh').innerText().catch(() => '')).toContain('VIR RECU 0042');
+    const confirmer = async () => { const b = fenetre(p).getByRole('button', { name: 'Mettre au 471', exact: true }); await b.click({ timeout: 1_500 }).catch(() => undefined); };
+    await p.keyboard.press('a');
+    await confirmer();
+    await expect.poll(() => partis).toBe(1);
+    // L'écriture est en route : la lettre, puis le menu ⋯ de la même ligne.
+    await p.keyboard.press('a');
+    await confirmer();
+    await (await menuDe(p, await ligne.locator('[data-rowmenu]').first().getAttribute('data-rowmenu') ?? '')).filter({ hasText: 'Mettre au compte d\'attente' }).click();
+    await confirmer();
+    await p.waitForTimeout(400);
+    expect(partis).toBe(1);
+    attendre.forEach((ok) => ok());
+    await expect.poll(() => p.locator('#bq-annonce').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/Au compte d'attente \(471\), au brouillard, et rapprochée/);
+    expect((await d.ecritures()).filter((e) => e.lignes.some((l) => l.compte.startsWith('471')))).toHaveLength(1);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-relecture-7-banque.png') });
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+
+  it('la Saisie n\'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran ; un associé au rôle étroit lit ce qui lui ouvre la paie', async () => {
+    const nejla = await personne('Nejla'), cabinet = await cabinetDe(nejla.jeton), erreurs: string[] = [];
+    const d = await tenir(cabinet, nejla.jeton, 'Menuiserie Triki');
+    await d.valider(await d.saisir('2026-02-10', 'OD', 'OD-1', 'Honoraires', [['6226', '100,250', ''], ['401', '', '100,250', 'Me Zouari']]));
+    const anis = await rejoindre('Anis', cabinet, nejla.jeton, 'saisie', d.ent, 'saisie');
+    const amine = await rejoindre('Amine', cabinet, nejla.jeton, 'revision', d.ent, 'revision');
+    const rim = await rejoindre('Rim', cabinet, nejla.jeton, 'supervision', d.ent, 'saisie');
+    // Le serveur décide : qui saisit lit, qui révise exporte ; une associée au rôle étroit sur ce dossier, non.
+    const permis = async (jeton: string) => (await api('GET', `/entreprises/${d.ent}/compta/export`, jeton)).statut;
+    expect([await permis(nejla.jeton), await permis(amine), await permis(anis), await permis(rim)]).toEqual([200, 200, 403, 403]);
+
+    const a = await ouvrirPage(anis, erreurs);
+    const eteints = async (onglet: string) => {
+      await aller(a, cabinet, `#/dossier/${d.ent}/comptabilite/${onglet}/2026`);
+      const t = (await (await menuDe(a, 'EXP')).allInnerTexts()).map(net).filter((x) => /l'exporte : ton rôle saisit/.test(x)).map((x) => x.split(' Nejla')[0]?.split(' Amine')[0]);
+      await a.screenshot({ path: path.join(PHOTOS, `cabinet-relecture-8-export-${onglet}.png`) });
+      await a.keyboard.press('Escape');
+      return t;
+    };
+    expect(await eteints('journal')).toEqual(['Fichier FEC…', 'Exporter les écritures de tous les clients…']);
+    expect((await eteints('balance')).length).toBeGreaterThan(3);
+    expect(await eteints('lettrage')).toEqual(['Exporter le lettrage', 'Exporter en Excel (.xlsx)', 'Exporter en PDF', 'Exporter les écritures de tous les clients…']);
+    // La page des écritures de tous les clients : fermée, avec ce qui lui reste ouvert.
+    await aller(a, cabinet, '#/ecritures');
+    await expect.poll(() => a.locator('#e-ferme').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Ce fichier s'exporte par qui valide les dossiers .*tu peux exporter son livre-journal pour le corriger ; pour le reste, demande à (?:Amine|Nejla)\. Voir mes dossiers$/);
+    await a.screenshot({ path: path.join(PHOTOS, 'cabinet-relecture-9-ecritures.png') });
+    // Une page ouverte d'avant : Amine ne révise plus ce dossier, le serveur refuse son FEC.
+    const b = await ouvrirPage(amine, erreurs);
+    await aller(b, cabinet, `#/dossier/${d.ent}/comptabilite/journal/2026`);
+    const membre = ((await api('GET', `/cabinets/${cabinet}/equipe`, nejla.jeton)).corps.membres as { membre: string; nom: string }[]).find((m) => m.nom === 'Amine')?.membre;
+    expect((await api('PUT', `/cabinets/${cabinet}/membres/${membre}`, nejla.jeton, { role: 'saisie' })).statut).toBe(200);
+    const mandat = ((await api('GET', `/cabinets/${cabinet}/portefeuille`, nejla.jeton)).corps.dossiers as { entreprise: string; mandat: string }[])[0]?.mandat;
+    expect((await api('PUT', `/cabinets/${cabinet}/mandats/${mandat}/affectations/${membre}`, nejla.jeton, { role: 'saisie' })).statut).toBe(200);
+    await (await menuDe(b, 'EXP')).filter({ hasText: 'Fichier FEC' }).click();
+    await expect.poll(() => fenetre(b).innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Export refusé/);
+    await b.screenshot({ path: path.join(PHOTOS, 'cabinet-relecture-10-refus.png') });
+
+    // Rim est associée, mais ce dossier lui est confié en saisie : la case « Fait aussi la paie », déjà cochée, n'y peut rien.
+    const r = await ouvrirPage(rim, erreurs);
+    await aller(r, cabinet, `#/dossier/${d.ent}/comptabilite/paie/2026`);
+    await expect.poll(() => r.locator('#pa-refus-role').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/Sur ce dossier, un rôle plus étroit que la supervision t'est posé : un autre associé te la rend dans sa fiche, « Qui travaille sur ce dossier », colonne « Sur ce dossier »\. Recharge/);
+    await r.screenshot({ path: path.join(PHOTOS, 'cabinet-relecture-11-paie.png') });
+    expect(erreurs).toEqual([]);
+  }, 180_000);
 });

@@ -33,6 +33,11 @@ describe('le moteur du Cabinet (1.390.385)', () => {
     // Le même numéro n'est pas un morceau d'un autre : « 552 » n'est pas « PE-5521 », « 55 » n'est pas « PE-552 ».
     expect(K.memeAchat(facture, { ...livre, libelle: 'Facture PE-5521', ttc: 400_000 })).toBe('');
     expect(K.memeAchat({ ...facture, numero: '55' }, { ...livre, ttc: 400_000 })).toBe('');
+    // (1.390.391) Un numéro d'un ou deux chiffres : la pièce entière suffit, à dix jours d'écart ; dans un libellé, il faut
+    // qu'il se dise numéro (« 12 » cartons ne sont pas la facture 12).
+    const boulons = { four: 'Boulons Sfax', numero: '12', ttc: 119_000, date: '2029-02-14' }, auLivre = { tiers: 'Boulons Sfax', piece: '12', libelle: 'Boulons', ttc: 119_000, date: '2029-02-04' };
+    expect(K.memeAchat(boulons, auLivre)).toBe('sur');
+    expect(['Facture n° 12', 'Fact. 12 boulons', '12 cartons'].map((libelle) => K.memeAchat(boulons, { ...auLivre, piece: 'AC-0040', libelle }))).toEqual(['sur', 'sur', '']);
     // Une autre facture du même fournisseur, un autre jour : rien. Le même jour et le même total : ça ressemble (deux tickets existent).
     expect(K.memeAchat({ ...facture, numero: 'PE-588', date: '2029-03-20' }, livre)).toBe('');
     expect(K.memeAchat({ ...facture, numero: 'PE-588' }, livre)).toBe('ressemble');
