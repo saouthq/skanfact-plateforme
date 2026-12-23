@@ -38748,7 +38748,7 @@ prouver $'V32A — un devis en brouillon, retouché après le départ du lien, s
   $'' \
   $'le devis par son lien : un devis de CE client'
 prouver $'V32B — le lien d\'un devis part avant la dernière frappe' web/public/plateforme/pont.js \
-  $'      await /** @type {any} */ (window).__enregistrerMaintenant?.();   // (1.390.391) le lien garde' \
+  $'      if (enCours) await enCours;   // (1.390.391) le lien garde' \
   $'      // le lien garde' \
   $'le lien d\'un devis part avec la dernière frappe : il attend l\'enregistrement en cours'
 prouver $'V32C — « Total à régler » oublie la paie et les salariés en plus' serveur/abonnement/factures.ts \
@@ -38922,6 +38922,48 @@ prouver $'V21ZA — l\'écran des factures lues prend le nom de la lecture du su
 prouver $'V21W — un devis déjà accepté dit encore comment l\'accepter' web/public/espace/espace.js \
   $'const suite = d.statut === \'en_attente\' ? L.accepter :' $'const suite = d.statut ? L.accepter :' \
   $'accepté, refusé ou expiré, un devis ne dit plus comment l\'accepter'
+
+# 1.390.392 — la mention du timbre payé sur déclaration (docs/facture-details.md).
+prouver $'V37A — une société ne dit pas comment elle paie le timbre' modules/socle/moteur/core-2.js \
+  $'    const declare = mentionTimbre(doc, company, t.stamp);' \
+  $'    const declare = null;' \
+  $'une société l\'écrit sous la ligne du timbre, sur une facture et un avoir ; en anglais, avec sa traduction'
+prouver $'V37B — la mention du timbre sur la facture d\'une personne en nom propre' modules/socle/moteur/core-2.js \
+  $'    return formeJuridique(company) === \'morale\' && !/' \
+  $'    return !/' \
+  $'rien en nom propre, sans forme dite, ni pour une société de personnes'
+prouver $'V37C — la mention du timbre sur une société de personnes' modules/socle/moteur/core-2.js \
+  $'    return formeJuridique(company) === \'morale\' && !/(^|[\\s.,])(SNC|SCS|GIE)\\.?($|[\\s.,])|en nom collectif|commandite simple/i.test(String((company || {}).name || \'\'));' \
+  $'    return formeJuridique(company) === \'morale\';' \
+  $'rien en nom propre, sans forme dite, ni pour une société de personnes'
+prouver $'V37D — la mention du timbre sur une pièce sans timbre' modules/socle/moteur/core-2.js \
+  $'    if (!(timbre > 0) || ![\'facture\', \'avoir\']' \
+  $'    if (![\'facture\', \'avoir\']' \
+  $'rien sans timbre, ni sur un devis, une proforma, un bon, une commande, un contrat ou un ticket'
+prouver $'V37E — la mention du timbre sur une proforma' modules/socle/moteur/core-2.js \
+  $'|| ![\'facture\', \'avoir\'].includes(doc.type) || !timbreSurDeclaration(company)' \
+  $'|| !timbreSurDeclaration(company)' \
+  $'rien sans timbre, ni sur un devis, une proforma, un bon, une commande, un contrat ou un ticket'
+prouver $'V37F — la mention du timbre sur un ticket' modules/socle/moteur/core-2.js \
+  $'!timbreSurDeclaration(company) || doc.ticket) return null;' \
+  $'!timbreSurDeclaration(company)) return null;' \
+  $'rien sans timbre, ni sur un devis, une proforma, un bon, une commande, un contrat ou un ticket'
+prouver $'V37G — l\'autorisation tapée « n° 12 » s\'imprime « n° n° 12 »' modules/socle/moteur/core-2.js \
+  $'.trim().replace(/^n\\s*[°ºo]\\s*/i, \'\') };' \
+  $'.trim() };' \
+  $'l\'autorisation s\'ajoute quand elle est remplie, telle qu\'on l\'a tapée, sans redire « n° »'
+prouver $'V37H — le client ne lit pas la mention que le PDF porte' serveur/ventes/espace.ts \
+  $'  \'formeJuridique\', \'autorisationTimbre\',\n' \
+  $'' \
+  $'la forme dite et l\'autorisation tapée, la facture déjà émise les porte partout ; son empreinte et son fichier El Fatoora ne bougent pas'
+prouver $'V37I — la mention du timbre pousse la page' modules/socle/moteur/core-2.js \
+  $'  .card.a-declare .grand { margin-top: 1.2mm; padding-top: 1.6mm; }\n' \
+  $'' \
+  $'la mention ne déplace rien : la case de signature reste à sa place, et aucune facture ne gagne de page'
+prouver $'V37J — le champ de l\'autorisation ne suit pas la forme juridique' modules/socle/ecrans/entreprise/reglages.js \
+  $'if (z) z.hidden = !C.timbreSurDeclaration(coChoisie());' \
+  $'' \
+  $'la forme dite et l\'autorisation tapée, la facture déjà émise les porte partout ; son empreinte et son fichier El Fatoora ne bougent pas'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

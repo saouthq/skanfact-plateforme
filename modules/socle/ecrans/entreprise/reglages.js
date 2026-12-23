@@ -305,6 +305,8 @@
           <label class="field">${lbl('Délai de paiement', 'doc.paymentDays')}${rgSuff(`<input type="number" name="paymentTermsDays" value="${h(c.paymentTermsDays)}" min="0" class="num">`, 'jours')}</label>
           <label class="field">${lbl('Validité des devis', 'doc.quoteValidity')}${rgSuff(`<input type="number" name="quoteValidityDays" value="${h(c.quoteValidityDays)}" min="0" class="num">`, 'jours')}</label>
           <label class="field">${lbl(`<span>Retenue à la source, par défaut ${RG_AVERIF}</span>`, 'doc.withholdingDefault')}${withholdingSelect('defaultWithholdingRate', c.defaultWithholdingRate)}</label>
+          ${/* (1.390.392) Une société seulement : c'est elle dont les factures portent la mention. */''}
+          <label class="field span-2" id="z-timbre-declare"${C.timbreSurDeclaration(c) ? '' : ' hidden'}>${lbl(`<span>Autorisation de payer le timbre sur déclaration ${RG_AVERIF}</span>`, 'doc.autorisationTimbre')}<input type="text" name="autorisationTimbre" value="${h(c.autorisationTimbre || '')}" placeholder="facultatif, ex. 1234 du 12/03/2024"></label>
         </div>
         <p class="aide-l">La retenue se calcule sur le total TTC, timbre non compris ; elle se change sur chaque facture et pour chaque client.</p></div>
       ${rgCarte('p-numerotation', info('doc.numerotation'), `Tu facturais déjà ailleurs ? Indique ta dernière pièce de ${annee} : la suivante continue, au lieu de repartir à 001.`)}
@@ -719,6 +721,7 @@
     // Le timbre se règle dans la devise de l'entreprise : son unité suit la liste pendant qu'on la change (9.4.8).
     pf.addEventListener('change', e => {
       if (e.target && e.target.name === 'currency') { const u = $('#pf [data-unite-timbre]'); if (u) u.textContent = C.normCurrency(e.target.value); }
+      if (e.target && /^(formeJuridique|name)$/.test(e.target.name)) { const z = $('#z-timbre-declare'); if (z) z.hidden = !C.timbreSurDeclaration(coChoisie()); }
       if (e.target && e.target.name === 'formeJuridique') { const d = $('#rg-plus'); if (d) { d.open = e.target.value === 'morale'; $('summary b', d).textContent = e.target.value === 'morale' ? 'Parce que ton entreprise est une société' : 'Plus d\'informations'; } }
     });
 
@@ -835,7 +838,7 @@
     const coChoisie = () => {
       const v = formValues($('#pf'));
       const co = { ...company() };
-      ['name', 'address', 'phone', 'email', 'website', 'matricule', 'rc', 'capital', 'tagline', 'bank', 'rib', 'bic', 'paymentTerms', 'paymentTermsEn', 'quoteTerms', 'quoteTermsEn', 'footer', 'taglineEn', 'footerEn', 'defaultLang', 'logo', 'stampImage', 'accentColor', 'primaryColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'taxRegime', 'currency'].forEach(k => { if (v[k] !== undefined) co[k] = v[k]; });
+      ['name', 'address', 'phone', 'email', 'website', 'matricule', 'rc', 'capital', 'tagline', 'bank', 'rib', 'bic', 'paymentTerms', 'paymentTermsEn', 'quoteTerms', 'quoteTermsEn', 'footer', 'taglineEn', 'footerEn', 'defaultLang', 'logo', 'stampImage', 'accentColor', 'primaryColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'taxRegime', 'currency', 'formeJuridique', 'autorisationTimbre'].forEach(k => { if (v[k] !== undefined) co[k] = v[k]; });
       if (v.logoPorteNom !== undefined) co.logoPorteNom = v.logoPorteNom === true;
       if (v.masquerColonneRemise !== undefined) co.masquerColonneRemise = v.masquerColonneRemise === '1';
       if (v.defaultVatRate !== undefined) co.defaultVatRate = String(v.defaultVatRate);

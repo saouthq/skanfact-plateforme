@@ -29,6 +29,8 @@ export const CHAMPS_SOCIETE = [
   'modeleFacture', 'policeFacture', 'logoPosition', 'logoPorteNom', 'masquerColonneRemise',
   // Le slogan et le pied d'une pièce en anglais (Y8).
   'taglineEn', 'footerEn',
+  // (1.390.392) La mention du timbre payé sur déclaration : la forme juridique la décide, l'autorisation s'imprime avec elle.
+  'formeJuridique', 'autorisationTimbre',
 ] as const;
 // La devise du client ne s'imprime pas : elle choisit le mot devant son numéro (« N° fiscal » d'un client étranger).
 export const CHAMPS_CLIENT = ['name', 'matricule', 'address', 'city', 'country', 'email', 'phone', 'contact', 'currency'] as const;
