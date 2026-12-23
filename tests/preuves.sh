@@ -38394,7 +38394,7 @@ prouver $'V25Z : le bouton du bon d\'achat reste allumé sans réseau' "$CSE" \
   $'if (!b || b.disabled === sans) return;' $'return;' \
   "$V25B"
 prouver $'V25ZA : un chiffre tapé au paiement se perd' "$CSE" \
-  $'else if ($(\'#cs-recu\') && /[\\d.,]/.test(e.key)) $(\'#cs-recu\').focus();' $'' \
+  $'else if ($(\'#cs-recu\') && /[\\d.,]/.test(e.key)) {' $'else if (false) {' \
   "$V25B"
 prouver $'V25ZB : la caisse vide n\'offre pas l\'import' "$CSE" \
   $', [\'cs-imp-art\', \'Importer depuis un tableur\']' $'' \

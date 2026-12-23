@@ -444,8 +444,26 @@ window.SkanCaisse = function (o) {
     if ($('#cs-scan')) $('#cs-scan').focus();
     // (1.390.386, S28) Au paiement, un chiffre va au montant reçu : après un bouton touché, « 10 » ne s'écrivait nulle part, et la
     // vente passait sans dire la monnaie à rendre.
-    else if ($('#cs-recu') && /[\d.,]/.test(e.key)) $('#cs-recu').focus();
+    else if ($('#cs-recu') && /[\d.,]/.test(e.key)) {
+      $('#cs-recu').focus();
+      // (1.390.391) Un billet touché, puis un montant tapé : la frappe le remplace, comme sur le pavé (90, puis 100, donnait 90100).
+      if (caisseState.recuNeuf) $('#cs-recu').select();
+    }
   }, true);
+  // (1.390.391) Au paiement, une douchette tape dans le montant reçu : le code entier s'y écrivait, et son Entrée encaissait, avec
+  // « reçu 6 194 100 900 032 DT ». Ses touches arrivent plus vite que d'une main : la dernière rafale se garde, lettres comprises.
+  const rafale = { a: 0, texte: '' };
+  document.addEventListener('keydown', e => {
+    if (!$('#cs-recu') || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+    rafale.texte = e.timeStamp - rafale.a < 50 ? rafale.texte + e.key : e.key;
+    rafale.a = e.timeStamp;
+  }, true);
+  // Le code que le champ vient de recevoir ; vide, c'est un montant. Huit chiffres sans virgule n'en sont jamais un au comptoir.
+  const codeAuPaiement = (tape, a) => {
+    const r = a - rafale.a < 200 ? rafale.texte.trim() : '', champ = String(tape || '').replace(/\s/g, '');
+    if (r.length >= 4 && /\d/.test(r) && /[^\d.,\s]/.test(r)) return r;
+    return /^\d{8,}$/.test(champ) ? (/^\d{8,14}$/.test(r) ? r : champ) : '';
+  };
   // (1.390.386, S27) Un bon d'achat se vérifie au serveur : sans réseau, son bouton s'éteint au lieu de refuser après les huit chiffres.
   const accorderLeBon = () => {
     const b = $('#cs-bon'), sans = !navigator.onLine;
@@ -1423,6 +1441,9 @@ window.SkanCaisse = function (o) {
         if (e.key === 'Escape' && scanIn.value) { e.preventDefault(); e.stopPropagation(); scanIn.value = ''; s.q = ''; drawFamilles(); drawArticles(); return; }
         if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return;
         e.preventDefault();
+        lireLeChamp();
+      };
+      const lireLeChamp = () => {
         const m = C.lireMultiple(scanIn.value), q = m.reste;
         if (!q && m.sans) return;
         if (!q) { s.multiple = m.qty; scanIn.value = ''; s.q = ''; drawArticles(); direMultiple(); return; }
@@ -1455,6 +1476,8 @@ window.SkanCaisse = function (o) {
       // Ce que la caisse vient d'adopter : les tuiles et le ticket se redessinent, le champ de la douchette ne bouge pas.
       rafraichirLaVente = () => { articles = lireArticles(); rangerLesArticles(); drawFamilles(); drawArticles(); drawTicket(); };
       drawFamilles(); drawArticles(); drawTicket(); direMultiple();
+      // (1.390.391) Le code scanné au paiement entre ici, par le même chemin qu'au champ de la douchette.
+      if (s.codeAuTicket) { scanIn.value = s.codeAuTicket; s.codeAuTicket = ''; lireLeChamp(); }
       if (window.matchMedia('(pointer: fine)').matches) scan();
       proposerLaVisite();
     };
@@ -1567,7 +1590,13 @@ window.SkanCaisse = function (o) {
         }; });
         // Le montant reçu se tape aussi au clavier : seules la monnaie et le bouton suivent la frappe (7.17.0).
         $('#cs-recu').oninput = () => { s.recu = $('#cs-recu').value; s.recuNeuf = false; majPaiement(); };
-        $('#cs-recu').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); encaisser(); } };
+        $('#cs-recu').onkeydown = e => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const code = codeAuPaiement($('#cs-recu').value, e.timeStamp);
+          rafale.texte = '';
+          if (code) scanAuPaiement(code); else encaisser();
+        };
       }
       if ($('#cs-bon')) $('#cs-bon').onclick = prendreUnBon;
       accorderLeBon();
@@ -1586,8 +1615,19 @@ window.SkanCaisse = function (o) {
       majPaiement();
       if ($('#cs-recu') && window.matchMedia('(pointer: fine)').matches) $('#cs-recu').focus();
     };
+    // (1.390.391) Un code scanné au paiement ne vend rien : un article revient au ticket et s'y ajoute, un bon d'achat se prend, le
+    // reste se dit et se vide.
+    const scanAuPaiement = code => {
+      s.recu = ''; s.recuNeuf = false; $('#cs-recu').value = '';
+      const article = C.articleParCode(data, code) || (C.etiquetteDeBalance(data, code) || {}).article;
+      if (article) { s.codeAuTicket = code; s.ecran = 'vente'; drawVendre(); s.codeAuTicket = ''; if (Number(article.unitPrice) > 0) toast(`« ${article.label} » est ajouté au ticket : rien n'est encaissé, touche « Encaisser » quand il est complet.`); return; }
+      majPaiement();
+      if (/^\d{8}$/.test(code) && bridge.bonDeCaisse) { void prendreLeBon(code); return; }
+      toast(`« ${code} » n'est ni un montant, ni un article, ni un bon d'achat : rien n'est encaissé.`, true);
+    };
     // Le bon scanné (ou tapé) paie ce qu'il peut du ticket ; ce qui dépasse reste dessus, pour une autre fois.
-    const prendreUnBon = () => pave('Le bon d\'achat du client', '', { entier: true, bouton: 'Prendre le bon', aide: 'Scanne son code-barres, ou tape les huit chiffres imprimés dessous.' }, async v => {
+    const prendreUnBon = () => pave('Le bon d\'achat du client', '', { entier: true, bouton: 'Prendre le bon', aide: 'Scanne son code-barres, ou tape les huit chiffres imprimés dessous.' }, v => prendreLeBon(v));
+    const prendreLeBon = async v => {
       const code = String(v || '').replace(/\s/g, '');
       // (1.390.386, S28) Un bon refusé rend la main au montant reçu : les chiffres tapés ensuite se perdaient.
       const refuse = t => { toast(t, true); if ($('#cs-recu')) $('#cs-recu').focus(); };
@@ -1603,7 +1643,7 @@ window.SkanCaisse = function (o) {
       drawPaiement();
       const garde = C.round3(Number(b.reste) - pris);
       toast(garde > 0 ? `Bon pris : ${C.money(pris, cur)}. Il restera ${C.money(garde, cur)} dessus : rends-le au client.` : `Bon pris : ${C.money(pris, cur)}. Il est dépensé en entier, garde-le.`);
-    });
+    };
     const majPaiement = () => {
       const especes = s.mode === 'especes';
       const p = partsIci(), t = C.totauxDuPanier(s.panier, company(), optionsPaiement());

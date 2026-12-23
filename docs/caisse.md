@@ -758,6 +758,9 @@ Une boutique d'essai tenue par quatre personnes, sur deux niveaux. Ce que chacun
 - **Changer de caissier** prévient qui n'a pas posé son code (il ne reprendrait pas la main), et le pose d'ici.
 - **Sans réseau**, le bouton « Bon d'achat » s'éteint et la demande d'un code dit ce qui attend. Au paiement, un chiffre tapé va
   toujours au montant reçu : après un bouton touché, il se perdait et la vente passait sans dire la monnaie à rendre.
+- **Un code scanné au paiement ne vend rien** (1.390.391) : un article revient au ticket et s'y ajoute, un bon d'achat se prend, le reste se
+  dit et s'efface. La douchette tapait dans le montant reçu et son Entrée encaissait, avec six mille milliards de dinars. Un reçu en espèces
+  de plus de mille au-dessus de la vente demande de le relire. Un billet touché puis un montant tapé : la frappe remplace le billet.
 - **La première caisse porte le nom qu'on lui a donné**, celui de son compte ; elle s'appelait « Caisse 1 ». La renommer renomme son
   compte, s'ils portaient le même nom. Avant sa première ouverture, « Les caisses… » la montre et annonce le prix de la suivante. La
   carte d'ouverture suit tout de suite une caisse ajoutée ou renommée, sans effacer le fond tapé.

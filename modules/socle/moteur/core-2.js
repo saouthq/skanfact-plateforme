@@ -7391,6 +7391,9 @@
       const t = totauxDuPanier(ls, company, { recu: o.recu, remise: o.remise, verses });
       if (!isFinite(t.recu)) return `Le montant ${mode === 'especes' ? 'reçu' : 'tapé'} n'est pas un nombre : tape-le comme 50 ou 50,500.`;
       if (t.manque > 0) return `Il manque ${money(t.manque, (company || {}).currency)} : le montant ${mode === 'especes' ? 'reçu' : 'tapé'} est plus petit que ${verses.length ? 'le reste à payer' : 'le total'}.`;
+      // (1.390.391) Mille de plus que la vente, en espèces : ce n'est pas un billet, c'est un code scanné dans la case du montant, ou un
+      // chiffre de trop. (Un article repris paie parfois bien plus que ce qu'on prend à la place : l'échange a sa propre règle.)
+      if (mode === 'especes' && !o.echange && t.rendu > 1000) return `Reçu ${money(t.recu, (company || {}).currency)} pour ${money(t.reste, (company || {}).currency)} : relis le montant, il ferait rendre ${money(t.rendu, (company || {}).currency)}.`;
       // Une carte ou un chèque ne rend pas de monnaie : le montant tapé ne dépasse pas ce qui reste à payer.
       if (mode !== 'especes' && t.rendu > 0) return `${money(t.recu, (company || {}).currency)}, c'est plus que ce qui reste à payer (${money(t.reste, (company || {}).currency)}) : une carte ou un chèque ne rend pas de monnaie.`;
     }
