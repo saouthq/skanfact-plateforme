@@ -1335,37 +1335,40 @@
   }
   // (1.390.385, N31) La validation annonce « Imputer la corrigera par une écriture » : le geste n'existait que sous la réponse
   // d'un client. Il est au menu de toute écriture VALIDÉE qui attend encore au 471, et sous l'alerte de la déclaration et de
-  // la clôture. Attend encore : une ligne du 471 ni lettrée, ni suivie de son « Imputation » (même pièce, même montant, sens
-  // contraire).
-  const lignes471Cl = e => (e.lignes || []).filter(l => /^471/.test(String(l.compte || ''))).map(l => [l, KC.round3((Number(l.debit) || 0) - (Number(l.credit) || 0))]).filter(([, m]) => m);
-  function attenteDe(e) {
-    if (!e || e.statut !== 'validee' || e.contrepasseDe || /^Imputation\b/.test(String(e.libelle || ''))) return null;
-    const [l, m] = lignes471Cl(e).find(([x]) => !x.lettre) || [];
-    const repris = l && ((livresState.livre || {}).ecritures || []).some(x => x.id !== e.id && x.statut !== 'contrepassee' && /^Imputation\b/.test(String(x.libelle || ''))
-      && String(x.piece || '') === String(e.piece || '') && lignes471Cl(x).some(([, n]) => n === -m));
-    return l && !repris ? { compte: String(l.compte), montant: m, autres: (e.lignes || []).filter(x => x !== l) } : null;
+  // la clôture. Ce qui attend encore se lit au moteur (`KC.lignesEnAttente`), pour toutes les lignes d'une écriture.
+  function attenteDe(e, attentes) {
+    const x = e && e.statut === 'validee' && (attentes || KC.lignesEnAttente(livresState.livre)).find(a => a.ecriture.id === e.id);
+    return x ? { compte: String(x.ligne.compte), montant: x.montant, autres: (x.ecriture.lignes || []).filter(l => l !== x.ligne) } : null;
+  }
+  // La pièce de l'imputation dit ce qu'elle impute : celle de l'écriture, et son numéro quand une autre ligne du même montant
+  // attend sous la même pièce (deux loyers sans pièce, deux virements égaux d'un relevé).
+  function pieceImputeeCl(e, at) {
+    const memes = KC.lignesEnAttente(livresState.livre).filter(a => a.montant === at.montant && String(a.ecriture.piece || '') === String(e.piece || '') && a.ecriture.id !== e.id);
+    return e.piece && !memes.length ? e.piece : `${e.piece ? `${e.piece} · ` : ''}n° ${e.numero}`;
   }
   function imputerEcriture(root, dossier, e) {
     const at = attenteDe(e), s = livresState;
     if (!at) return;
+    const piece = pieceImputeeCl(e, at);
     const texte = String(e.libelle || e.piece || '').replace(/ · en attente$/, '');
     fenImputer({ im: { compte: at.compte, montant: Math.abs(at.montant), sens: at.montant < 0 ? 'credit' : 'debit', banque: at.autres.some(l => /^53/.test(String(l.compte || ''))) },
       texte, date: jourMiroirPropose(dossier, e, K.today()), plan: () => (s.livre || {}).plan || [], dapres: 'D\'ordinaire', tiersDe: tiersDuLivreSa,
       intro: `${esc(e.piece || '(sans pièce)')} du ${esc(fmtJour(e.date))} : « ${esc(texte)} »`,
       envoyer: async v => {
         const m = Math.abs(at.montant), recu = at.montant < 0, l = (compte, debit, x) => ({ compte, libelle: v.libelle, debit: debit ? m : 0, credit: debit ? 0 : m, ...x });
-        s.livre = (await api.saisir(dossier.id, s.annee, { date: v.date, journal: v.journal, piece: e.piece || '', libelle: v.libelle, source: 'saisie', pieceJointe: null,
+        s.livre = (await api.saisir(dossier.id, s.annee, { date: v.date, journal: v.journal, piece, libelle: v.libelle, source: 'saisie', pieceJointe: null,
           lignes: [l(at.compte, recu, {}), l(v.compte, !recu, v.tiers ? { tiers: v.tiers.tiers, tiersId: v.tiers.tiersId, lettre: '' } : {})] })).livre;
       },
       apres: () => drawLivres(root, dossier) });
   }
   // Sous l'alerte « Le compte d'attente porte encore… » : l'écriture qui attend s'impute ; plusieurs, on choisit laquelle.
   function imputerLesAttentes(root, dossier) {
-    const qui = ((livresState.livre || {}).ecritures || []).filter(attenteDe).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const att = KC.lignesEnAttente(livresState.livre);
+    const qui = [...new Set(att.map(a => a.ecriture))].filter(e => attenteDe(e, att)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
     if (qui.length === 1) return imputerEcriture(root, dossier, qui[0]);
     if (!qui.length) { livresState.compte = compteAuPlan(livresState.livre, '471'); livresState.page = 1; toast('Chaque ligne du 471 a déjà son imputation : valide celles qui sont au brouillard, le solde suivra. Voici son grand livre.'); return allerSousOnglet(root, dossier, 'grand-livre'); }
     modal(`<h2>${pl(qui.length, 'écriture attend', 'écritures attendent')} au compte d'attente</h2><p class="muted pc-m-sous">Dis où va chacune : une écriture au brouillard la sort du 471, sans la modifier.</p>
-      <div class="lot-l-w"><table class="list compact" id="att-liste"><tbody>${qui.map(e => `<tr><td class="nw">${esc(fmtJour(e.date))}</td><td class="nw mono">${esc(e.piece || '—')}</td><td>${esc(e.libelle || '')}</td><td class="r nw">${esc(montant(Math.abs(attenteDe(e).montant)))}</td><td class="row-actions"><button type="button" class="btn btn-sm" data-imputer="${esc(e.id)}">Imputer…</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="lot-l-w"><table class="list compact" id="att-liste"><tbody>${qui.map(e => `<tr><td class="nw">${esc(fmtJour(e.date))}</td><td class="nw mono">${esc(e.piece || '—')}</td><td>${esc(e.libelle || '')}</td><td class="r nw">${esc(montant(Math.abs(attenteDe(e, att).montant)))}</td><td class="row-actions"><button type="button" class="btn btn-sm" data-imputer="${esc(e.id)}">Imputer…</button></td></tr>`).join('')}</tbody></table></div>
       <div class="modal-actions"><button type="button" class="btn" data-close>Fermer</button></div>`,
     (layer, close) => { $$('[data-imputer]', layer).forEach(b => { b.onclick = () => { close(); imputerEcriture(root, dossier, qui.find(e => e.id === b.dataset.imputer)); }; }); });
   }
@@ -2425,7 +2428,7 @@
       const cases = l.mois.map(c => (!aClasser.get(c.mois) ? c : { ...c, aClasser: aClasser.get(c.mois), ...(c.etape === 'recu' ? { etape: 'saisi' } : {}) }));
       const mois = new Map(cases.map(c => [c.mois, c]));
       // (#26, PONT-12) Un client qui dépose lui-même (déclarations hors du mandat) ne compte ni dans la campagne ni dans les retards.
-      const sansTva = sansTvaCd(d) || (!d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes('declarations'));
+      const sansTva = sansDeclarationIci(d);
       const retard = sansTva ? [] : cases.filter(c => !['fini', 'hors'].includes(c.etape) && !c.avant && dueTb(d, c.mois) < auj).map(c => c.mois);
       const n = e => cases.filter(c => c.etape === e).length;
       return { d, l, eq, mois, retard, sansTva, manque: n('recu'), reclame: R.aReclamer(d), aSaisir: n('saisi'), aReviser: n('revise'), aDeclarer: n('declare') };
@@ -4578,6 +4581,8 @@
   // (audit #30, CAB2-2) Un dossier qui ne dépose pas de TVA (« non assujetti » sur sa fiche, ou un régime « Pas de TVA ») : la
   // règle des Échéances (`K.periodeTva`). La fiche et le tableau de bord lui réclamaient quand même la déclaration du mois.
   const sansTvaCd = d => ['aucune', 'non-assujetti'].includes(K.periodeTva(S, d));
+  // Le cabinet ne dépose rien pour ce dossier : pas de TVA, ou un mandat qui garde les déclarations au client.
+  const sansDeclarationIci = d => sansTvaCd(d) || (!d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes('declarations'));
   // Les mois en retard de chaque dossier : la même lecture que la liste des Dossiers (K.echeances).
   function retardsConnus() {
     const retard = new Map(), tenus = tenusConnus(), declares = declaresConnus();
@@ -4612,7 +4617,7 @@
   function lireLivreFd(livre) {
     const parMois = {};
     const m0 = m => (parMois[m] = parMois[m] || { ca: 0, ecr: 0, br: 0, banque: 0 });
-    let banque = 0, attente = 0, attenteLignes = 0, derniere = '', lignesVente = 0, lignesBanque = 0;
+    let banque = 0, attente = 0, derniere = '', lignesVente = 0, lignesBanque = 0;
     // (1.378.6 ; issue 9, CABDECLARER-19) Les tuiles comptent les brouillards, la balance non : la fiche le dit, avec
     // leur nombre, pour que ses chiffres se retrouvent dans la balance (« Compter les écritures en brouillard »).
     let brVente = 0, brBanque = 0, brAttente = 0;
@@ -4639,9 +4644,13 @@
         const c = String(l.compte || ''), d = Number(l.debit) || 0, k = Number(l.credit) || 0;
         if (/^70/.test(c)) { x.ca += k - d; if (!annulee) lignesVente++; }
         if (/^532/.test(c)) { banque += d - k; if (!annulee) { x.banque++; lignesBanque++; } parCompteBq[c] = (parCompteBq[c] || 0) + d - k; }
-        if (/^471/.test(c)) { attente += d - k; if (!annulee && !l.lettre) attenteLignes++; }
+        if (/^471/.test(c)) attente += d - k;
       }
     }
+    // (1.390.391) Au millime, et les lignes que « Imputer » propose : une addition de nombres à virgule laissait 0,00000000000006
+    // DT sur un compte soldé, et la fiche réclamait « 4 lignes à expliquer · soldé ».
+    attente = KC.round3(attente);
+    const attenteLignes = KC.lignesEnAttente(livre).length;
     const decl = {};
     // (1.172.0) Le dépôt et le paiement sont des objets ({ le, par }) : seule leur date dit qu'ils sont faits — une déclaration
     // simplement préparée se lisait « déposée ».
@@ -4795,11 +4804,13 @@
     }
     // (1.390.385, N34) « Rien n'attend » sur un dossier dont 126 écritures du mois en cours attendaient au brouillard et trois
     // lignes au compte d'attente, comptées plus haut sur la même page : ce qui reste à réviser, et à expliquer, attend.
-    const moisDits = new Set([...tard, ...(tenuEnCours ? [mc] : []), ...(sansTva ? [] : [mp])]);
+    // (1.390.391) Un mois déposé n'a pas de ligne plus haut : ses brouillards (un complément écrit après le dépôt) se disent ici.
+    const depose = m => etatMoisFd(d, m, L, tard, mc)[0] === 'fait';
+    const moisDits = new Set([...tard, ...(tenuEnCours ? [mc] : []), ...(sansTva || depose(mp) ? [] : [mp])]);
     const brReste = L ? Object.entries(L.parMois).filter(([m, v]) => v.br && !moisDits.has(m) && !avantMission(d, m)).sort(([a], [b]) => (a < b ? -1 : 1)) : [];
     if (brReste.length) {
       const noms = brReste.map(([m]) => moisLong(m)), n = brReste.reduce((x, [, v]) => x + v.br, 0);
-      attend.push(['rev', 'gris', `${cap(noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0])} · ${pl(n, 'écriture')} au brouillard`, `À réviser, puis à valider${brReste.length === 1 && brReste[0][0] === mc ? ' ; le mois est en cours, rien ne presse' : ''}.`, ['Réviser', versSaisie]]);
+      attend.push(['rev', 'gris', `${cap(noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0])} · ${pl(n, 'écriture')} au brouillard`, `À réviser, puis à valider${brReste.length === 1 && brReste[0][0] === mc ? ' ; le mois est en cours, rien ne presse' : ''}.${brReste.some(([m]) => depose(m)) ? ` ${cap(brReste.filter(([m]) => depose(m)).map(([m]) => moisLong(m)).join(', '))} est déjà déposé : ce qui s'y valide n'entre plus dans ce qui a été déclaré.` : ''}`, ['Réviser', versSaisie]]);
     }
     if (L && L.attente) attend.push(['question', 'gris', `${pl(L.attenteLignes, 'ligne')} à expliquer au compte d'attente`, `${esc(soldeEnClair(KC.round3(L.attente)))} : ${L.attenteLignes > 1 ? 'leur compte reste' : 'son compte reste'} à trouver, ou à demander au client.`, ['Voir la révision', `#/dossier/${encodeURIComponent(d.id)}/comptabilite/revision`]]);
     if (nP) attend.push(['boite', 'ambre', `${pl(nP, 'pièce reçue', 'pièces reçues')} à classer`, 'Envoyées par le client : à saisir, ou à classer dans « Pièces reçues ».', [`Ouvrir ${nP > 1 ? `les ${nP} pièces` : 'la pièce'}`, '#/pieces']]);
@@ -8084,8 +8095,12 @@
   // (`KC.dateDuMiroir`) : jamais hors de l'exercice, ni avant l'écriture ; le 1er janvier pour des à-nouveaux.
   // (1.390.385, N29) Il se CHOISIT, et part du dernier jour du premier mois que le cabinet n'a pas encore déposé : posé
   // d'office au 6 avril, le miroir d'une TVA prise en trop attendait la déclaration d'avril, quand mars restait à déposer.
-  const dejaDeclareCp = dossier => { const { decl } = lireLivreFd(livresState.livre); return m => avantMission(dossier, m) || !!(decl[m] || {}).deposee; };
+  // (1.390.391) « Déclaré avant toi jusqu'à » compte comme déclaré, et un dossier dont le cabinet ne dépose rien garde le jour
+  // du geste : l'écran proposait le 31 janvier d'un mois déclaré par le comptable d'avant, « pas encore déposé ».
+  const dejaDeclareCp = dossier => { const { decl } = lireLivreFd(livresState.livre);
+    return m => (avantMission(dossier, m) || (dossier.declareAvant && m <= dossier.declareAvant) ? 'avant' : (decl[m] || {}).deposee ? 'depose' : ''); };
   function jourMiroirPropose(dossier, e, jour) {
+    if (sansDeclarationIci(dossier)) return KC.dateDuMiroir(livresState.livre, e, jour);
     const declare = dejaDeclareCp(dossier);
     let m = String(e.date).slice(0, 7);
     while (m < jour.slice(0, 7) && declare(m)) m = moisSuivant(m);
@@ -8099,7 +8114,9 @@
        ne se corrige qu'au jour où elle s'ouvre. Pour un simple écart avec la clôture de ${esc(String(Number(ex.annee) - 1))}, son
        onglet Exercice le pose en à-nouveaux complémentaires, sans rien contre-passer.`;
     }
-    return dejaDeclareCp(dossier)(m) ? `<b>${esc(cap(moisLong(m)))} est déjà déposé.</b> La correction entrerait au livre sans changer ce qui a été déclaré : date-la d'un mois à déposer, si tu peux.`
+    if (sansDeclarationIci(dossier)) return 'L\'écriture d\'origine garde sa date, et les deux restent dans le journal.';
+    const fait = dejaDeclareCp(dossier)(m);
+    return fait ? `<b>${esc(cap(moisLong(m)))} est déjà ${fait === 'avant' ? 'déclaré, avant toi' : 'déposé'}.</b> La correction entrerait au livre sans changer ce qui a été déclaré : date-la d'un mois à déposer, si tu peux.`
       : `La correction entre dans la déclaration ${esc(deMois(m))}, pas encore déposée. L'écriture d'origine garde sa date, et les deux restent dans le journal.`;
   }
 
@@ -9271,9 +9288,38 @@
   }
   // Un mois sans une seule écriture, au brouillard ou validée (l'ouverture n'est pas l'activité de janvier).
   const moisSansEcriture = (livre, periode) => !((livre && livre.ecritures) || []).some(e => String(e.date || '').slice(0, 7) === periode && e.journal !== 'AN');
+  // (1.390.391) Sans activité n'est pas à zéro : un crédit de TVA d'avant se reporte quand même, et « néant » au-dessus de lui
+  // le faisait oublier sur le portail. '' quand toutes les cases connues sont à zéro.
+  function sansActiviteDit(d) {
+    const m = k => Number(((d && d.cases && d.cases[k]) || {}).montant) || 0;
+    if (m('creditAReporter')) return `La déclaration n'est pas à zéro : le crédit de TVA de ${money(m('creditAReporter'))} se reporte, et se recopie sur le portail.`;
+    return Object.keys((d && d.cases) || {}).some(m) ? 'Ses cases ne sont pas toutes à zéro : elles se recopient sur le portail.' : '';
+  }
   // (1.390.385, N24) Quel compte la déclaration lit pour chaque case, dossier par dossier : un plan repris de Sage porte son
   // timbre au 437500 et ses retenues au 432100. SkanFact ne devine pas ; le cabinet choisit, et les écritures que SkanFact
   // prépare (la banque, l'écriture du mois) s'écrivent aux mêmes comptes.
+  // (1.390.391) Les crédits de TVA repris au compte de la collectée (le 436700 d'un plan de Sage), leur compte d'arrivée, et
+  // le rangement qui attend déjà au brouillard : un second clic en ferait un second.
+  function creditsReprisDecl(d) {
+    const L = livresState.livre;
+    return ((d && d.comptesNonLus) || []).filter(x => x.ouverture).map(x => {
+      const montant = KC.round3(x.debit - x.credit), r = KC.rangementDuCredit(L, x.compte, montant, ''), cible = r.lignes[0].compte;
+      return { compte: x.compte, libelle: x.libelle, montant, cible,
+        auBrouillard: ((L && L.ecritures) || []).some(e => e.statut === 'brouillard' && (e.lignes || []).some(l => l.compte === cible && Number(l.debit) > 0) && (e.lignes || []).some(l => l.compte === x.compte && Number(l.credit) > 0)) };
+    });
+  }
+  async function rangerCreditTva(root, dossier, compte) {
+    const s = livresState, c = creditsReprisDecl(s.decl).find(x => x.compte === compte);
+    if (!c || c.auBrouillard) return;
+    const date = premierJourOuvertSa();
+    if (!await confirmDialog(`Ranger ${money(c.montant)} au ${c.cible} ?`, `<p>Une écriture au brouillard, le ${esc(fmtJour(date))} : ${esc(c.cible)} au débit, ${esc(c.compte)} au crédit. Une fois validée, ce crédit se déduit de la TVA des mois qui suivent.</p>
+      <p class="small muted">À faire seulement si ce solde est bien un crédit de TVA à reporter, tel que la dernière déclaration d'avant le montre. <b>À VÉRIFIER.</b></p>`, 'Écrire au brouillard')) return;
+    try {
+      s.livre = (await api.saisir(dossier.id, s.annee, KC.rangementDuCredit(s.livre, c.compte, c.montant, date))).livre;
+      toast(`Le crédit est rangé au ${c.cible}, au brouillard : valide-le, il se reporte ensuite.`);
+      await chargerDeclaration(root, dossier);
+    } catch (e) { toast(plainError(e), 'error'); }
+  }
   function fenComptesDeclaration(root, dossier) {
     const L = livresState.livre, roles = dossier.rolesCabinet || {};
     const plan = [...new Map((L.plan || []).filter(c => /^43/.test(c.compte)).map(c => [c.compte, c.libelle || KC.libelleDuPlan(c.compte)]))].sort((a, b) => a[0].localeCompare(b[0]));
@@ -9282,6 +9328,7 @@
       <datalist id="dcc-plan">${plan.map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('')}</datalist>
       <table class="list compact" id="dcc-t"><tbody>${KC.ROLES_DE_LA_DECLARATION.map(([role, nom]) => `<tr><td>${esc(nom)}</td><td style="width:170px"><input class="mono" data-role="${esc(role)}" list="dcc-plan" value="${esc(roles[role] || '')}" placeholder="${esc((KC.COMPTES_FISCAUX || {})[role] || '')}" aria-label="${esc(nom)}" inputmode="numeric" autocomplete="off"></td></tr>`).join('')}</tbody></table>
       <p class="small muted mt">${dossier.manual ? 'Les écritures que SkanFact prépare pour ce dossier prennent ces comptes ; celles déjà au livre gardent les leurs.' : 'Les écritures des factures et règlements de ton client prennent aussi ces comptes ; celles déjà validées gardent les leurs.'} Ce qui va dans quelle case : <b>À VÉRIFIER</b> dans ton plan et les textes.</p>
+      <div id="dcc-ranger"></div>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`, (layer, close) => {
       const ok = $('#ok', layer);
       ok.onclick = async () => {
@@ -9290,6 +9337,18 @@
           const v = i.value.replace(/\s+/g, '');
           if (v && !/^[0-9]{3,20}$/.test(v)) return refus(i, `« ${i.value} » n'est pas un numéro de compte.`);
           if (v) neuf[i.dataset.role] = v; else delete neuf[i.dataset.role];
+        }
+        // (1.390.391) Ce que ce choix ne peut pas dire se refuse sur sa case ; pour un crédit resté à la collectée, le geste qui
+        // le range est là, sous le tableau.
+        const non = KC.refusComptesDeclaration(L, neuf), geste = $('#dcc-ranger', layer);
+        geste.innerHTML = '';
+        if (non) {
+          const c = non.credit && creditsReprisDecl(livresState.decl).find(x => x.compte === non.credit && !x.auBrouillard);
+          if (c) {
+            geste.innerHTML = `<div class="warn-box mt">Le ${esc(c.compte)} porte ${esc(money(c.montant))} au débit depuis l'ouverture. <button type="button" class="btn btn-sm" id="dcc-range">Les ranger au ${esc(c.cible)}…</button></div>`;
+            $('#dcc-range', layer).onclick = () => { close(); void rangerCreditTva(root, dossier, c.compte); };
+          }
+          return refus($(`[data-role="${non.role}"]`, layer), non.motif);
         }
         ok.disabled = true; ok.setAttribute('aria-busy', 'true');
         try {
@@ -9376,7 +9435,9 @@
     const roleIci = lecture ? K.LIBELLE_ROLE[roleSurCl(dossier)] : '';
     // (1.390.385, N26) Une ligne du relevé sans écriture : l'étape d'avant est de l'écrire (une retenue naît au règlement).
     const banqueAEcrire = deposee ? 0 : ((d.controles || []).find(c => c.id === 'banque') || {}).n || 0;
-    const nonLus = d.comptesNonLus || [];
+    // (1.390.391) Un crédit repris au compte de la collectée n'est pas un compte à choisir : il se range au 4364 (`creditsRepris`).
+    const creditsRepris = creditsReprisDecl(d);
+    const nonLus = (d.comptesNonLus || []).filter(x => !x.ouverture);
     // (1.390.385, N28) Un mois sans aucune écriture n'est ni juste ni faux : il se dit vide, et se dépose « néant » en le sachant.
     const moisVide = moisSansEcriture(s.livre, d.periode);
     const suivante = lecture ? '' : brAvant.length ? 'brouillard' : banqueAEcrire && !posee && !enCours ? 'banque' : enCours && !posee ? 'mois' : !posee || (perime && !deposee) ? 'preparer' : ((!ecrite && !rien) || aCompleter || auBrouillard) ? 'ecriture' : !deposee ? 'deposee' : !payee ? 'payee' : '';
@@ -9423,7 +9484,10 @@
       ${(() => { const sj = tvaSansJustifDe(dossier, d.periode); return sj && sj.tva > 0.0005 ? `<div class="warn-box mb" id="dc-sans-justif"><b>${esc(montant(sj.tva))} DT de TVA déductible viennent de ${esc(pl(sj.n, 'achat'))} sans justificatif.</b> La saisie les dit non récupérables tant que la pièce manque : demande-la avant de déposer, ou retire cette TVA du mois. <em>À VÉRIFIER.</em></div>` : ''; })()}
       ${brAvant.length ? `<div class="warn-box mb" id="dc-brouillard-avant"><b>${esc(pl(brAvant.length, 'pièce', 'pièces'))} ${esc(K.de(K.monthLabel(d.periode)))} ${brAvant.length > 1 ? 'attendent' : 'attend'} encore au brouillard.</b> ${brAvant.length > 1 ? 'Elles n\'entrent' : 'Elle n\'entre'} dans aucun chiffre de cette déclaration : ${lecture ? `${esc(cap(reviseurCl(dossier)))} ${brAvant.length > 1 ? 'les' : 'la'} valide, puis prépare.` : `valide-${brAvant.length > 1 ? 'les' : 'la'} d'abord, puis prépare.`} <button type="button" class="btn btn-sm${lecture ? '' : ' btn-primary'}" data-vers-saisie>Voir le brouillard</button></div>` : ''}
       ${banqueAEcrire ? `<div class="warn-box mb" id="dc-banque-avant"><b>${esc(pl(banqueAEcrire, 'ligne'))} du relevé ${esc(K.de(K.monthLabel(d.periode)))} ${banqueAEcrire > 1 ? 'n\'ont' : 'n\'a'} pas encore ${banqueAEcrire > 1 ? 'leur' : 'son'} écriture.</b> ${banqueAEcrire > 1 ? 'Elles n\'entrent' : 'Elle n\'entre'} dans aucun chiffre de cette déclaration, et une retenue à la source naît au règlement. <button type="button" class="${suivante === 'banque' ? 'btn btn-sm btn-primary' : 'btn btn-sm'}" data-vers-banque>Voir la banque</button></div>` : ''}
-      ${nonLus.length ? `<div class="warn-box mb" id="dc-non-lus"><b>${esc(pl(nonLus.length, 'compte'))} de l'État ${nonLus.length > 1 ? 'ne vont' : 'ne va'} dans aucune case de cette déclaration.</b> ${nonLus.map(x => `<span class="mono">${esc(x.compte)}</span>${x.libelle ? ` ${esc(x.libelle)}` : ''} : ${esc(soldeEnClair(KC.round3(x.debit - x.credit)))}${x.ouverture ? ' à l\'ouverture (un crédit de TVA à reporter ?)' : ''}`).join(' · ')}. Est-ce une TVA, un timbre ou une retenue du mois ? Dis quel compte SkanFact doit lire ; sinon, il n'y a rien à faire. ${lecture ? '' : '<button type="button" class="btn btn-sm" data-dc-comptes>Choisir les comptes de la déclaration…</button>'}</div>` : ''}
+      ${nonLus.length ? `<div class="warn-box mb" id="dc-non-lus"><b>${esc(pl(nonLus.length, 'compte'))} de l'État ${nonLus.length > 1 ? 'ne vont' : 'ne va'} dans aucune case de cette déclaration.</b> ${nonLus.map(x => `<span class="mono">${esc(x.compte)}</span>${x.libelle ? ` ${esc(x.libelle)}` : ''} : ${esc(soldeEnClair(KC.round3(x.debit - x.credit)))}`).join(' · ')}. Est-ce une TVA, un timbre ou une retenue du mois ? Dis quel compte SkanFact doit lire ; sinon, il n'y a rien à faire. ${lecture ? '' : '<button type="button" class="btn btn-sm" data-dc-comptes>Choisir les comptes de la déclaration…</button>'}</div>` : ''}
+      ${creditsRepris.map(x => `<div class="warn-box mb" data-credit-repris="${esc(x.compte)}"><b>Un crédit de TVA à reporter ?</b> Le <span class="mono">${esc(x.compte)}</span>${x.libelle ? ` ${esc(x.libelle)}` : ''} porte ${esc(money(x.montant))} au débit depuis l'ouverture. Resté là, il ne se déduit d'aucun mois. ${x.auBrouillard
+        ? `Son rangement au ${esc(x.cible)} attend au brouillard : il comptera une fois validé. <button type="button" class="btn btn-sm" data-vers-saisie>Voir le brouillard</button>`
+        : lecture ? `Il se range au ${esc(x.cible)}, « crédit de TVA à reporter ».` : `<button type="button" class="btn btn-sm" data-dc-ranger="${esc(x.compte)}">Le ranger au ${esc(x.cible)}…</button>`}</div>`).join('')}
       <div class="dc-etapes">
         ${/* (1.378.2, issue 9 CABDECLARER-37) Un mois déposé ne se recalcule pas : le bouton le dit AVANT le clic, au lieu de refuser après. */''}
         <button class="${cls('preparer')}" id="dc-preparer"${deposee ? ' disabled title="Une déclaration déposée ne se recalcule pas. Si elle était fausse, annule d\'abord le dépôt."' : ''}>${posee ? fait(true) + (deposee ? 'Préparée' : 'Préparée — recalculer') : 'Préparer la déclaration'}</button>${fleche}
@@ -9446,13 +9510,15 @@
       (${esc(d.ecrits.collectee.join(', '))} / ${esc(d.ecrits.deductible.join(', '))} → ${esc(d.ecrits.aPayer.join(', '))}) arrive en <b>brouillard</b>, au dernier jour
       du mois ; ${(s.livre.releves || []).length
         ? 'le règlement viendra du relevé bancaire — pointer « payée » ne l\'écrit pas, sinon il serait compté deux fois.'
-        : 'ce dossier n\'a pas de relevé bancaire : le règlement se saisit dans la grille, sur le journal de banque.'}</p>
+        : 'ce dossier n\'a pas de relevé bancaire : le règlement se saisit dans la grille, sur le journal de banque.'}${
+        // (1.390.391) Un compte mal choisi se rechoisit : la fenêtre ne s'ouvrait que du bandeau des comptes non lus, qui part avec eux.
+        lecture || nonLus.length ? '' : ' <button type="button" class="btn btn-sm btn-ghost" data-dc-comptes>Choisir ces comptes…</button>'}</p>
     </div>
     ${/* 10.14.1 — un contrôle qui échoue porte le geste qui le débloque (7.20.0) : « 1 pièce encore en
           brouillard » laissait le débutant chercher où elle était. */''}
     ${/* (plateforme) 1.96.0 — un mois en cours (pas encore préparé) n'a pas de fin : le contrôle « TVA soldée » se tait,
           et la ligne verte ne promet pas une TVA soldée qui ne peut pas l'être encore. */''}
-    ${(() => { const visibles = (enCours && !posee ? echecs.filter(c => c.id !== 'tva-soldee') : echecs).filter(c => !(c.id === 'brouillard' && brAvant.length) && c.id !== 'banque'); const vide = moisVide && !banqueAEcrire && !(enCours && !posee) ? `<p class="small muted mt" id="dc-vide">Aucune écriture sur ${esc(K.monthLabel(d.periode))} : il n'y a rien à contrôler. ${cap(prenomCl(dossier.contact) || 'le client')} n'a rien vendu ni acheté ce mois-là ? La déclaration se dépose « néant ».</p>` : '';
+    ${(() => { const visibles = (enCours && !posee ? echecs.filter(c => c.id !== 'tva-soldee') : echecs).filter(c => !(c.id === 'brouillard' && brAvant.length) && c.id !== 'banque'); const vide = moisVide && !banqueAEcrire && !(enCours && !posee) ? `<p class="small muted mt" id="dc-vide">Aucune écriture sur ${esc(K.monthLabel(d.periode))} : il n'y a rien à contrôler. ${cap(prenomCl(dossier.contact) || 'le client')} n'a rien vendu ni acheté ce mois-là ? ${esc(sansActiviteDit(d) || 'La déclaration se dépose « néant ».')}</p>` : '';
       return visibles.length || brAvant.length || banqueAEcrire ? visibles.length ? `${vide}<div class="warn-box mt" id="dc-controles">${visibles.map(c => `<div>${esc(c.detail)}${c.id === 'brouillard'
           ? ' <button type="button" class="btn btn-sm" data-vers-saisie>Voir le brouillard</button>'
           // (1.221.0, l'épreuve d'un mois) Le compte d'attente se solde depuis la réponse du client (« Imputer le virement »,
@@ -9587,6 +9653,7 @@
     $$('[data-vers-saisie]', el).forEach(b => { b.onclick = () => { pageFocus = 'sa-brouillard'; allerSousOnglet(root, dossier, 'saisie'); }; });
     $$('[data-vers-banque]', el).forEach(b => { b.onclick = () => { s.mode = 'mois'; s.mois = s.decl.periode; allerSousOnglet(root, dossier, 'banque'); }; });
     $$('[data-dc-comptes]', el).forEach(b => { b.onclick = () => fenComptesDeclaration(root, dossier); });
+    $$('[data-dc-ranger]', el).forEach(b => { b.onclick = () => rangerCreditTva(root, dossier, b.dataset.dcRanger); });
     $$('[data-imputer-ici]', el).forEach(b => { b.onclick = () => imputerLesAttentes(root, dossier); });
     $$('[data-vers-attente]', el).forEach(b => { b.onclick = () => { location.hash = `#/messages/${encodeURIComponent(dossier.id)}`; }; });
     // UN bouton « Préparer » (U-11) : il était répété sous « Ce qui suit » (T-17) parce que les
@@ -9679,9 +9746,10 @@
           return;
         }
         // (1.390.385, N28) Déposer un mois vide se confirme : une déclaration « néant » sur un mois oublié se dépose en silence.
-        if (quoi === 'deposee' && !actif && moisSansEcriture(s.livre, s.decl.periode) && !(await confirmDialog(`Déposer ${K.monthLabel(s.decl.periode)} « néant » ?`,
-          `<p>Le livre n'a aucune écriture ${esc(K.de(K.monthLabel(s.decl.periode)))} : ni vente, ni achat, ni banque. La déclaration notée déposée est à zéro.</p><p>Il reste des pièces de ce mois à saisir ? Saisis-les d'abord : après le dépôt, elles n'entreraient plus dans ce qui est déclaré.</p>`,
-          'Déposer néant', false, 'Garder', { prudent: true }))) return;
+        const porte = sansActiviteDit(s.decl);
+        if (quoi === 'deposee' && !actif && moisSansEcriture(s.livre, s.decl.periode) && !(await confirmDialog(`Déposer ${K.monthLabel(s.decl.periode)} ${porte ? 'sans activité' : '« néant »'} ?`,
+          `<p>Le livre n'a aucune écriture ${esc(K.de(K.monthLabel(s.decl.periode)))} : ni vente, ni achat, ni banque. ${esc(porte || 'La déclaration notée déposée est à zéro.')}</p><p>Il reste des pièces de ce mois à saisir ? Saisis-les d'abord : après le dépôt, elles n'entreraient plus dans ce qui est déclaré.</p>`,
+          porte ? 'Déposer sans activité' : 'Déposer néant', false, 'Garder', { prudent: true }))) return;
         // (1.378.2, issue 9 CABDECLARER-11) Annuler un dépôt se confirme : un clic l'effaçait, et le paiement noté avec lui.
         const lePaiement = quoi === 'deposee' && posee && posee.payee && posee.payee.le;
         if (actif && !(await confirmDialog(`Annuler le ${quoi === 'deposee' ? 'dépôt' : 'paiement'} ${K.de(K.monthLabel(s.decl.periode))} ?`,

@@ -2269,7 +2269,7 @@
     // Un rôle tenu par UN compte : celui que le cabinet a choisi (compteDuRole le lit).
     Object.entries(roles && typeof roles === 'object' ? roles : {}).forEach(([role, n]) => {
       const compte = String(n || '').trim();
-      if (!(ROLES_DU_CABINET.some(r => r[0] === role) || role === 'creditTva') || !/^[0-9][0-9A-Za-z]{0,19}$/.test(compte)) return;
+      if (!(ROLES_DU_CABINET.some(r => r[0] === role) || role === 'creditTva' || role === 'irpp') || !/^[0-9][0-9A-Za-z]{0,19}$/.test(compte)) return;
       livre.plan.forEach(x => { if (x.role === role && x.compte !== compte) delete x.role; });
       const c = livre.plan.find(x => x.compte === compte) || assurerCompte(livre, compte, (plan && plan[compte]) || '');
       if (c) c.role = role;
@@ -2278,7 +2278,37 @@
   }
   // (1.390.385, N24) Les comptes que la déclaration du mois LIT, dans l'ordre où l'écran les propose au choix.
   const ROLES_DE_LA_DECLARATION = [['tvaCollectee', 'TVA collectée'], ['tvaDeductible', 'TVA déductible'], ['creditTva', 'Crédit de TVA à reporter'], ['tvaAPayer', 'TVA à payer'],
-    ['timbre', 'Droit de timbre'], ['rsOperee', 'Retenue à la source opérée (à reverser)'], ['rsSubie', 'Retenue à la source subie (à imputer)']];
+    ['timbre', 'Droit de timbre'], ['rsOperee', 'Retenue à la source opérée (à reverser)'], ['rsSubie', 'Retenue à la source subie (à imputer)'],
+    ['irpp', 'IRPP retenu sur les salaires']];
+  // (1.390.391) Ce que ce choix ne peut pas dire : un crédit cherché dans la TVA collectée (l'écran disait « enregistré » et
+  // gardait le même chiffre), deux cases sur un même compte, un compte qui porte la paie ET les retenues. Rend la case à
+  // montrer et pourquoi ; rien ne se devine.
+  function refusComptesDeclaration(livre, roles) {
+    const R = roles || {}, lu = role => txt(R[role]) || COMPTES_FISCAUX[role] || '';
+    const credit = txt(R.creditTva);
+    if (credit && credit.startsWith(lu('tvaCollectee'))) return { role: 'creditTva', credit, motif: `Le ${credit} est un compte de la TVA collectée : un crédit repris là ne se reporte pas. Range-le au ${compteAuPlan(livre, COMPTES_FISCAUX.creditTva)}, « crédit de TVA à reporter ».` };
+    for (const [role] of ROLES_DE_LA_DECLARATION) {
+      const autre = txt(R[role]) && ROLES_DE_LA_DECLARATION.find(([r]) => r !== role && lu(r) === txt(R[role]) && !(role === 'creditTva' && r === 'tvaDeductible') && !(role === 'tvaDeductible' && r === 'creditTva'));
+      if (autre) return { role, motif: `Le ${txt(R[role])} sert déjà à « ${autre[1]} » : un compte ne nourrit qu'une case.` };
+    }
+    const { lit } = comptesDeLaDeclaration({ plan: Object.keys(R).map(role => ({ role, compte: txt(R[role]) })) });
+    const porte = (role, tiers) => ((livre && livre.ecritures) || []).find(e => (e.lignes || []).some(l => num(l.credit) > 0 && lit(role)(l.compte)) && (e.lignes || []).some(l => tiers.test(txt(l.compte))));
+    for (const [role, quoi, tiers] of [['rsOperee', 'l\'IRPP des salaires', /^(42|64)/], ['irpp', 'la retenue d\'un fournisseur', /^40/]]) {
+      const e = txt(R[role]) ? porte(role, tiers) : null;
+      if (e) return { role, motif: `Le ${txt(R[role])} porte aussi ${quoi} (${txt(e.piece) || txt(e.libelle)}, le ${fmtJour(e.date)}) : la part de chacun ne se devine pas. Donne un compte à part à l'un des deux.` };
+    }
+    return null;
+  }
+  // L'écriture qui range au 4364 un crédit de TVA repris au compte de la collectée : au jour donné, au journal des opérations
+  // diverses. Rien à ranger : null.
+  function rangementDuCredit(livre, compte, montant, date) {
+    const v = round3(num(montant)), vers = compteAEcrire(livre, 'creditTva');
+    if (!(v > 0)) return null;
+    const cible = vers.startsWith(compteDuRole(livre, 'tvaCollectee')) ? compteAuPlan(livre, COMPTES_FISCAUX.creditTva) : vers;
+    const libelle = `Crédit de TVA repris au ${compte}, rangé au ${cible}`;
+    return { journal: 'OD', date, piece: 'CREDIT-TVA', libelle, source: 'saisie', pieceJointe: null,
+      lignes: [{ compte: cible, libelle, debit: v, credit: 0 }, { compte: txt(compte), libelle, debit: 0, credit: v }] };
+  }
   function detailParTiers(rows, lignes, fichier) {
     const r = Array.isArray(rows) ? rows : [];
     const L = (Array.isArray(lignes) ? lignes : []).filter(l => txt(l.compte));
@@ -3944,6 +3974,31 @@
     return { periode: p, rubriques, recap, total, manquent, horsFormulaire, aDecaisser: m('aDecaisser'), alerteCaisse: alerteJoursDeCaisse(livre, p) };
   }
 
+  // (1.390.391) Les lignes du compte d'attente qui attendent VRAIMENT une explication : ni lettrées, ni sorties par leur
+  // imputation. Une imputation (une écriture sans trésorerie) sort UNE ligne de même montant et de sens contraire : celle que
+  // sa pièce nomme (« n° 12 »), sinon celle de la même pièce, sinon une autre. Cherchée au premier 471 et à son libellé, la
+  // seconde ligne d'une écriture ne se proposait plus, et une imputation renommée se reproposait. Un compte soldé n'attend rien.
+  function lignesEnAttente(livre, compte) {
+    const debut = txt(compte) || '471', L = [];
+    (livre && livre.ecritures || []).forEach(e => {
+      if (e.statut === 'contrepassee' || e.contrepasseDe) return;
+      const caisse = (e.lignes || []).some(l => /^5/.test(txt(l.compte)));
+      (e.lignes || []).forEach((ligne, rang) => {
+        const montant = round3(num(ligne.debit) - num(ligne.credit));
+        if (txt(ligne.compte).startsWith(debut) && montant && !ligne.lettre) L.push({ e, ligne, rang, montant, caisse, sortie: false });
+      });
+    });
+    if (Math.abs(L.reduce((t, x) => round3(t + x.montant), 0)) < 0.0005) return [];
+    const deLui = (b, a) => a.e.numero != null && new RegExp(`(^|\\s)n° ${a.e.numero}$`).test(txt(b.e.piece));
+    for (const lien of [deLui, (b, a) => txt(b.e.piece) && txt(a.e.piece) === txt(b.e.piece), () => true]) {
+      L.filter(b => !b.caisse).forEach(b => {
+        if (b.sortie) return;
+        const a = L.find(x => !x.sortie && x.e !== b.e && x.montant === -b.montant && lien(b, x));
+        if (a) { a.sortie = true; b.sortie = true; }
+      });
+    }
+    return L.filter(x => !x.sortie).map(({ e, ligne, montant }) => ({ ecriture: e, ligne, montant }));
+  }
   // (1.390.385, N26) Les lignes des relevés d'une période que rien ne rapproche d'une écriture.
   const lignesSansEcriture = (livre, du, au) => (livre.releves || []).flatMap(r => r.lignes || [])
     .filter(l => l.date >= du && l.date <= au && num(l.montant) && !(l.rapprochement && l.rapprochement.ecritureId));
@@ -4084,11 +4139,11 @@
     return [...soldes].filter(([, v]) => v > 0).sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b)).map(([compte, montant]) => ({ compte, montant }));
   }
   // Les comptes que les écritures de déclaration d'un mois ont rendus créditeurs, remis à zéro par ceux qui portent la TVA du
-  // dossier. (1.390.391) Jamais plus que ce que CE mois a posé (`duMois`) : borné au solde de l'année, le complément de mars
-  // reprenait janvier et février, et les trois écrits ensemble déplaçaient 5 107,072 DT de trop.
+  // dossier. (1.390.391) `soldes` part des mois d'avant une fois LEURS compléments passés (`tvaPorteeAvant`) : lu au solde du
+  // jour, le complément de mars reprenait janvier et février, et les trois écrits ensemble déplaçaient 5 107,072 DT de trop.
   function remettreAuBonCompte(comptes, soldes, duMois, touches, bouger) {
     [...touches].sort().forEach(c => comptesQuiPortent(comptes, soldes, duMois).filter(x => x.compte !== c).forEach(({ compte: k }) => {
-      const v = Math.min(soldes.get(k) || 0, round3(-(soldes.get(c) || 0)), round3(-(duMois.get(c) || 0)));
+      const v = Math.min(soldes.get(k) || 0, round3(-(soldes.get(c) || 0)));
       if (v >= 0.0005) { bouger(c, v); bouger(k, round3(-v)); }
     }));
   }
