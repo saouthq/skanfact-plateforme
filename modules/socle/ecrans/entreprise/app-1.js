@@ -10234,7 +10234,7 @@
       const a = [];
       if (emise && !annulee) {
         a.push({ titre: 'Envoyer' });
-        if ($('#email')) a.push({ icon: 'email', label: 'Par e-mail', hint: envois.length ? 'déjà envoyée : la renvoyer' : 'choisir les contacts', run: parBouton('email') });
+        if ($('#email')) a.push({ icon: 'email', cle: 'email', label: 'Par e-mail', hint: envois.length ? 'déjà envoyée : la renvoyer' : 'choisir les contacts', run: parBouton('email') });
         if ($('#wa')) a.push({ icon: 'message', label: 'Par WhatsApp', hint: 'le message porte le lien', run: parBouton('wa') });
         if ($('#lien-client')) a.push({ icon: 'client', label: 'Lien pour le client', hint: 'il la lit en ligne', run: parBouton('lien-client') });
         // (1.308.0) Une facture échue se relance même remise de la main à la main : la page Relances la compte déjà.
@@ -10268,7 +10268,7 @@
       }
       if (emise && isInv && !annulee) {
         a.push({ titre: 'Corriger' });
-        a.push({ icon: 'facture', label: 'Créer un avoir', hint: peutCorriger ? 'corrige une partie' : 'propriétaire ou administrateur', off: !peutCorriger, run: () => peutCorriger ? avoirSur(doc) : toast('Un avoir se fait par le propriétaire ou un administrateur : demande-le-lui.', true) });
+        a.push({ icon: 'facture', cle: 'avoir', label: 'Créer un avoir', hint: peutCorriger ? 'corrige une partie' : 'propriétaire ou administrateur', off: !peutCorriger, run: () => peutCorriger ? avoirSur(doc) : toast('Un avoir se fait par le propriétaire ou un administrateur : demande-le-lui.', true) });
         a.push({ icon: 'non', label: 'Avoir total', hint: peutCorriger ? 'neutralise toute la facture' : 'propriétaire ou administrateur', off: !peutCorriger, run: () => peutCorriger ? avoirSur(doc, true) : toast('Un avoir se fait par le propriétaire ou un administrateur : demande-le-lui.', true) });
       }
       if ($('#del')) { a.push({ sep: true });

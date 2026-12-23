@@ -85,6 +85,21 @@ export async function monterTelephone(nom: string, dependances?: Options, reglag
     if (r.motif) throw new Error(String(r.motif));
   };
 
+  // Un cabinet neuf ; `relie` : le dossier de l'artisan lui est confié, et il l'a accepté.
+  const comptable = async (a: Artisan, relie = true) => {
+    const email = `cabinet-${++n}-${Date.now()}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Sonia Ennour', motDePasse: 'Un-bon-mot-de-passe' });
+    const jeton = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).jeton);
+    await api('POST', '/moi/code', jeton, { methode: 'application' });
+    const cab = await api('POST', '/cabinets', jeton, { nom: 'Cabinet Ennour' });
+    if (relie) {
+      const { mandat, motif } = await api('POST', `/entreprises/${a.ent}/mandat`, a.jeton, { codeCabinet: String(cab.code) });
+      if (!mandat) throw new Error(`le mandat est refusé : ${String(motif)}`);
+      await api('POST', `/cabinets/${String(cab.id)}/mandats/${String(mandat)}/accepter`, jeton);
+    }
+    return { jeton, cabinet: String(cab.id), code: String(cab.code) };
+  };
+
   const plusTard = async (p: Page) => {
     await p.waitForTimeout(300);
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click().catch(() => undefined);
@@ -109,10 +124,10 @@ export async function monterTelephone(nom: string, dependances?: Options, reglag
   const fermer = async () => {
     await navigateur.close(); await serveur.arreter(); await admin.end(); fs.rmSync(dossier, { recursive: true, force: true });
   };
-  return { serveur, navigateur, admin, api, artisan, ecrire, societe, emettre, regler, ouvrir, aller, plusTard, fermer };
+  return { serveur, navigateur, admin, api, artisan, ecrire, societe, emettre, regler, comptable, ouvrir, aller, plusTard, fermer };
 }
 
-export const photo = (p: Page, nom: string) => p.screenshot({ path: path.join(PHOTOS, `essai4-${nom}.png`) });
+export const photo = (p: Page, nom: string) => p.screenshot({ path: path.join(PHOTOS, `essai4-${nom}.png`), animations: 'disabled' });
 export const boite = (l: Locator) => l.evaluate((e) => { const r = e.getBoundingClientRect(); return { haut: r.top, bas: r.bottom, gauche: r.left, droite: r.right, large: r.width, grand: r.height }; });
 // Le point que le doigt toucherait au milieu de l'élément est-il à lui (et pas à ce qui le couvre) ?
 export const touchable = (l: Locator) => l.evaluate((e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); });

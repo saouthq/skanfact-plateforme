@@ -803,6 +803,10 @@
     const surLaPiece = (page, sorte) => cle => cle !== page || ici(sorte);
     const fenetre = mot => [...document.querySelectorAll('#modal-root .modal')].some(m => { const t = m.querySelector('h2'); return !!(t && t.textContent.includes(mot)); });
     const aucuneFenetre = () => !document.querySelector('#modal-root .modal');
+    // Le menu des autres actions d'une pièce : son bouton n'a que trois points.
+    const TROIS_POINTS = 'Clique sur les trois points <b>« ⋯ »</b>, en haut de la pièce.';
+    const menuOuvert = () => { const l = document.querySelector('#more-list'); return !!document.querySelector('.row-menu') || !!(l && !l.hidden); };
+    const avoirNeuf = () => /^#\/doc\/new\/avoir/.test(hash());
     // Le bloc stock d'une prestation n'existe à l'écran que quand « Suivi en stock » est coché.
     const stockOuvert = () => { const b = document.querySelector('#modal-root #stock-block'); return !!(b && !b.hidden); };
     const combo = nom => `[data-combo="${nom}"] .combo-btn`;
@@ -918,25 +922,32 @@
   // Les étapes de la fiche se comptent dès le départ (le total « Étape 6 sur 11 » devenait « 7 sur 15 » à l'ouverture
   // de la fiche) : elles s'appliquent dès que la pièce s'édite au doigt, et la TVA seulement si l'entreprise en facture.
   const sansTvaTel = () => !!$('.ed-lignes.sans-tva');
+  // (1.390.389) Elles se comptent aussi depuis la liste, avant d'avoir ouvert la pièce : « 1 sur 9 » devenait « 2 sur 15 ».
+  const lignesTel = () => auDoigt() && (!!$('#ed-tel-ajout') || !/^#\/doc\//.test(hash()));
   const lignesAuDoigt = ({ vendre = 'ce que tu vends', essai = 'Pose de vitrage', quantite = true, tva = true, prix = null } = {}) => [
-    { si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: '#ed-tel-ajout', cote: 'dessus', faire: 'clic', titre: 'Ajouter une ligne',
+    { si: () => lignesTel(), cible: '#ed-tel-ajout', cote: 'dessus', faire: 'clic', titre: 'Ajouter une ligne',
       texte: 'Une ligne par chose vendue. Le bouton ouvre un panneau en bas de l\'écran : tu y cherches dans ton catalogue, ou tu gardes une ligne libre.',
       action: 'Touche <b>« Ajouter une ligne »</b>.', fait: () => !!$(T_AJOUT) || !!$(LIGNE_1), essai: { clic: true } },
-    { si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: T_AJOUT + ' input', cote: 'dessus', faire: 'valeur', titre: 'La désignation', eclairer: T_AJOUT + ' .tf-res',
+    { si: () => lignesTel(), cible: T_AJOUT + ' input', cote: 'dessus', faire: 'valeur', titre: 'La désignation', eclairer: T_AJOUT + ' .tf-res',
       texte: `Tape ${vendre} : SkanFact te propose ce qui ressemble dans ton catalogue, avec son prix. « Ligne libre » garde ce que tu as tapé.`,
       action: 'Tape la désignation, puis touche l\'article proposé ou <b>« Ligne libre »</b>.', fait: () => !!$(LIGNE_1), essai: { taper: essai } },
-    ...(quantite ? [{ si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: T_LIGNE + ' [data-tf="qty"]', cote: 'dessus', faire: 'valeur', titre: 'La quantité',
+    ...(quantite ? [{ si: () => lignesTel(), cible: T_LIGNE + ' [data-tf="qty"]', cote: 'dessus', faire: 'valeur', titre: 'La quantité',
       texte: 'Des heures, des pièces, un forfait : « − » et « + » la changent d\'une unité, ou tape-la.',
       action: 'Indique la quantité.', fait: () => montantTape(T_LIGNE + ' [data-tf="qty"]') > 0, essai: { taper: '2' } }] : []),
-    { si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: T_LIGNE + ' [data-tf="unitPrice"]', cote: 'dessus', faire: 'valeur', titre: prix || 'Le prix unitaire hors taxe',
+    { si: () => lignesTel(), cible: T_LIGNE + ' [data-tf="unitPrice"]', cote: 'dessus', faire: 'valeur', titre: prix || 'Le prix unitaire hors taxe',
       texte: 'Le prix d\'une unité, <b>hors TVA</b>. Si tu connais plutôt ton prix TTC, tape-le juste dessous : SkanFact retrouve le hors taxe.',
       action: 'Tape le prix unitaire HT.', fait: () => montantTape(T_LIGNE + ' [data-tf="unitPrice"]') > 0, essai: { taper: '350' } },
-    ...(tva ? [{ si: () => auDoigt() && !!$('#ed-tel-ajout') && !sansTvaTel(), cible: T_LIGNE + ' [data-tva]', zone: T_LIGNE + ' .tf-ch:has([data-tva])', cote: 'dessus', titre: 'La TVA de la ligne',
+    ...(tva ? [{ si: () => lignesTel() && !sansTvaTel(), cible: T_LIGNE + ' [data-tva]', zone: T_LIGNE + ' .tf-ch:has([data-tva])', cote: 'dessus', titre: 'La TVA de la ligne',
       texte: 'Elle vient de ton catalogue, sinon de tes Réglages, et chaque ligne a la sienne. Le total de la ligne, dessous, la suit. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }] : []),
-    { si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: T_LIGNE + ' [data-tf-ok]', cote: 'dessus', faire: 'clic', titre: 'Valider la ligne',
+    { si: () => lignesTel(), cible: T_LIGNE + ' [data-tf-ok]', cote: 'dessus', faire: 'clic', titre: 'Valider la ligne',
       texte: 'La ligne rejoint la pièce. Touche-la plus tard pour la changer, ou ajoute la suivante.',
       action: 'Touche <b>« Valider »</b>.', fait: () => !$(T_LIGNE) && !!$(LIGNE_1), essai: { clic: true } }
   ];
+    // (1.390.389) Ta messagerie ouverte, SkanFact demande si le message est parti et ne note l'envoi qu'à ta réponse : les deux
+    // guides s'arrêtaient sur « On s'est perdus de vue », devant cette question que personne n'expliquait.
+    const messageParti = (suite = '') => ({ si: () => fenetre('est-il parti'), cible: ['#mf-envoye', '#rg-envoye'], cote: 'dessus', faire: 'clic',
+      titre: 'Le message est-il parti ?', texte: `SkanFact ne voit pas ta messagerie : il te le demande. Rien ne s'est ouvert ? « Copier l'objet et le message » te le donne à coller dans ton e-mail. ${suite}`,
+      action: 'Envoie le message depuis ta messagerie, puis reviens ici et clique sur {bouton}.', fait: () => aucuneFenetre(), essai: { clic: true } });
     visite({
       id: 'decouvrir', theme: 'demarrer', type: 'decouverte', exemple: true, duree: '12 min',
       titre: 'Découvrir SkanFact avec un exemple',
@@ -960,9 +971,10 @@
           texte: '<p>Voici <b>une entreprise fictive qui a cinq ans</b> : des centaines de factures, des clients, des achats, deux salariés. Tout est inventé, rien ne part : tu peux cliquer partout.</p><p>Je te fais faire le tour, chapitre par chapitre — le compte est écrit en haut de cette bulle. <b>« Passer au chapitre suivant »</b> saute ce qui ne te concerne pas, et la croix met en pause : tu reprendras plus tard depuis « Me guider ».</p>' },
         { page: '#/dashboard', cible: '.demo-banner', cote: 'dessous', titre: 'Tu es dans un bac à sable',
           texte: 'Ce bandeau reste en haut de chaque page de l\'exemple. Son bouton te mène à ta vraie entreprise : <b>« Quitter l\'exemple »</b> l\'ouvre, <b>« Créer ma vraie entreprise »</b> la crée si tu n\'en as pas encore. L\'exemple vit à part, dans ton entreprise d\'essai, et rien de ce que tu y fais ne la touche.' },
-        { page: '#/dashboard', cible: 'nav#nav', cote: 'droite', facultatif: true, titre: 'Le menu',
+        // (1.390.389) Au téléphone, pas de menu à gauche : ces deux étapes ne s'y comptent pas (« 2 / 5 », puis « 5 / 5 »).
+        { page: '#/dashboard', si: () => !auDoigt(), cible: 'nav#nav', cote: 'droite', facultatif: true, titre: 'Le menu',
           texte: 'Tout SkanFact est rangé ici, en trois familles : <b>Vendre</b>, <b>Acheter</b> et <b>Piloter</b>. Un titre de famille se déplie et se replie d\'un clic. Le chiffre à côté d\'une page dit ce qui y attend.' },
-        { page: '#/dashboard', cible: '#nav-search', cote: 'droite', facultatif: true, titre: 'Tout trouver',
+        { page: '#/dashboard', si: () => !auDoigt(), cible: '#nav-search', cote: 'droite', facultatif: true, titre: 'Tout trouver',
           texte: 'Un client, une facture, une page, un réglage, un article d\'aide : tape quelques lettres. Au clavier : <kbd>Ctrl</kbd> <kbd>K</kbd>, de n\'importe où.' },
         { page: '#/dashboard', cible: '#brand-btn', cote: 'droite', titre: 'Ton entreprise',
           texte: 'Son nom s\'affiche ici. Si tu gères plusieurs entreprises — la tienne, celle d\'un proche — c\'est ici que tu passes de l\'une à l\'autre.' },
@@ -1013,8 +1025,10 @@
           texte: 'Tout ce que tu paies. C\'est d\'ici que vient <b>la TVA que tu récupères</b> : un achat oublié, c\'est de la TVA payée deux fois.' },
         { page: '#/achats', cible: '#view .page-head .actions', cote: 'dessous', titre: 'Deux façons de saisir',
           texte: '<b>« + Facture d\'achat »</b> pour une facture en bonne et due forme ; <b>« + Dépense »</b> pour le quotidien (carburant, fournitures). Dans les deux, <b>« Lire avec l\'IA »</b> remplit la pièce depuis la photo de la facture du fournisseur.' },
-        { page: fiche('achat'), cible: '#b-lines, #view table', cote: 'dessus', titre: 'Où va chaque ligne',
-          texte: 'Pour chaque ligne, sa <b>destination</b> : une charge du mois, du stock (à revendre), ou une immobilisation (gardée des années). C\'est ce qui rend ton résultat juste.' },
+        // (1.390.389) Au téléphone, un achat enregistré montre ses lignes en cartes : le tableau caché, l'étape éclairait celui
+        // des règlements.
+        { page: fiche('achat'), cible: ['#ac-tel-l', 'table:has(> #b-lines)', '#b-lines'], cote: 'dessus', titre: 'Où va chaque ligne',
+          get texte() { return `Pour chaque ligne, sa <b>destination</b> : une charge du mois, du stock (à revendre), ou une immobilisation (gardée des années). C\'est ce qui rend ton résultat juste.${auDoigt() ? ' Une ligne qui n\'en dit rien est une charge.' : ''}`; } },
         { page: '#/fournisseurs', cible: ['#view table.list', '#list-wrap .lc-cartes', '#view .panel'], cote: 'dessous', titre: 'Les fournisseurs',
           texte: 'Ceux qui te facturent, et <b>ce que tu leur dois</b>. « Régler » note ton paiement.' },
         // — L'argent
@@ -1027,7 +1041,9 @@
         // — Le personnel
         { chapitre: 'Le personnel', couleur: 'equipe', page: '#/paie', avant: onglet('#p-tabs', 'bulletins'), cible: ['#view table.list', '#view .panel', '#view .cf-carte', '#view .lf', '#p-body'], cote: 'dessus', titre: 'Les bulletins',
           texte: 'Chaque mois, les bulletins de tes salariés : SkanFact les calcule à partir de leur fiche, de leurs congés et de leurs avances. <b>Les taux sont réglables</b> (dans les Réglages de la paie) : ton comptable les vérifie une fois.' },
-        { page: '#/paie', avant: onglet('#p-tabs', 'declarations'), cible: ['#view .panel', '#view .cf-carte', '#view .lf', '#p-body'], cote: 'dessus', titre: 'La CNSS',
+        // (1.390.389) Les déclarations sont une étape du mois (1.234.0) : l'onglet d'avant n'existe plus, et l'étape parlait de
+        // la CNSS devant « Payer les salaires ».
+        { page: '#/paie', avant: sousVue('#p-tabs', 'bulletins', 'declarations'), cible: ['#view .panel', '#view .cf-carte', '#view .lf', '#p-body'], cote: 'dessus', titre: 'La CNSS',
           texte: 'La déclaration du trimestre, prête à recopier ou à envoyer à ton comptable. « Marquer déposée » est un pense-bête : SkanFact ne dépose rien à ta place.' },
         // — Stock et biens
         { chapitre: 'Stock et biens', couleur: 'acheter', page: '#/stock', avant: onglet('#st-tabs', 'etat'), cible: '#view table.list, #view .panel', cote: 'dessus', titre: 'Le stock',
@@ -1046,7 +1062,7 @@
           texte: 'Une fois le mois déclaré, tu le <b>clôtures</b> : plus aucune pièce de ce mois ne peut changer. C\'est ce qui rend tes déclarations définitives.' },
         { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-cabinet-mandat', cote: 'dessus', titre: 'Ton cabinet comptable',
           texte: 'Ton comptable tient tes livres <b>ici même</b> : il lit tes écritures à jour, et valide tes mois. Rien à lui envoyer : tu lui confies ton entreprise une fois, avec le code de son cabinet, et c\'est tout.' },
-        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: ['#p-questions', '#view .panel'], cote: 'dessus', titre: 'Ses questions',
+        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-questions', facultatif: true, cote: 'dessus', titre: 'Ses questions',
           texte: 'Quand ton comptable a une question, elle arrive ici <b>et sur la pièce qu\'elle vise</b>. Tu réponds en une phrase ; il la lit dès que tu l\'enregistres.' },
 
         // — Réglages
@@ -1247,7 +1263,7 @@
         { cible: 'input[name="subject"]', cote: 'dessous', faire: 'valeur',
           titre: 'L\'objet', texte: 'Une ligne qui dit de quoi il s\'agit : ton client la lira en premier.',
           action: 'Écris l\'objet du devis, puis clique sur <b>« C\'est fait »</b>.', essai: { taper: 'Réfection de la vitrine' } },
-        { cible: '#f-head', liste: '.datefield .d-txt, input[name="reference"], [data-combo="projectId"] .combo-btn, select[name="lang"], select[name="currency"], select[name="status"], input[name="discountRate"]', titre: 'Les autres cases',
+        { get cible() { return auDoigt() ? ['#ed-puces', '#f-head'] : '#f-head'; }, liste: '.datefield .d-txt, input[name="reference"], [data-combo="projectId"] .combo-btn, select[name="lang"], select[name="currency"], select[name="status"], input[name="discountRate"]', titre: 'Les autres cases',
           texte: 'Elles ont toutes déjà une valeur, ou sont facultatives : la date et la validité du devis, la référence de ton client, une affaire, la langue, la devise, le statut, une remise. Change-les seulement si tu en as besoin.' },
         // 10.14.1 — choisir une autre devise ICI fait paraître le taux, obligatoire : la première étape
         // du taux (après le client) était déjà passée, et la visite menait à « Enregistrer », qui
@@ -1284,7 +1300,7 @@
           texte: 'Le bon de commande du client, une photo du chantier, le devis signé scanné : glisse-les dans le cadre (ou clique dedans) : ils se rangent avec ce devis. Le fichier se range avec la pièce (ton original ne bouge pas), et la pièce porte un 📎 dans les listes. Rien ne s\'imprime sur le devis.' },
         { cible: '#notes', cote: 'dessus', titre: 'Les notes',
           texte: 'Un texte libre <b>imprimé</b> sur le devis : délai d\'intervention, matériel non compris, conditions particulières. Les phrases que tu réutilises s\'enregistrent en « textes prédéfinis » dans le Catalogue, pour les insérer en un clic.' },
-        { cible: ['#view .preview', '#ed-grand', '#pv-toggle'], cote: 'gauche', titre: 'L\'aperçu', texte: 'À droite, le document <b>tel que ton client le recevra</b>, mis à jour à chaque frappe. Le repère « 1 page » dit combien de feuilles il fera une fois imprimé, et « Aperçu », en haut (ou un clic sur l\'image), l\'ouvre en grand pour le relire avant de l\'envoyer.' },
+        { cible: ['#view .preview', '#ed-grand', '#pv-toggle'], cote: 'gauche', titre: 'L\'aperçu', get texte() { return `${auDoigt() ? 'Le' : 'À droite, le'} document <b>tel que ton client le recevra</b>, mis à jour à chaque ${auDoigt() ? 'changement' : 'frappe'}. Le repère « 1 page » dit combien de feuilles il fera une fois imprimé, et « Aperçu », en haut (ou un ${auDoigt() ? 'doigt' : 'clic'} sur l\'image), l\'ouvre en grand pour le relire avant de l\'envoyer.`; } },
         { cible: '#save', cote: 'dessous', faire: 'clic',
           titre: 'Enregistrer', texte: 'Le devis reçoit son numéro. Tu pourras encore le modifier tant qu\'il n\'est pas accepté.',
           action: 'Clique sur <b>« Enregistrer le devis »</b>.', fait: () => /^#\/doc\/(?!new)/.test(hash()), essai: { clic: true } }
@@ -1322,7 +1338,7 @@
         { cible: 'input[name="subject"]', cote: 'dessous', faire: 'valeur',
           titre: 'L\'objet', texte: 'Une ligne qui dit ce que la facture règle : ton client la lira en premier.',
           action: 'Écris l\'objet de la facture, puis clique sur <b>« C\'est fait »</b>.', essai: { taper: 'Réfection de la vitrine' } },
-        { cible: '#f-head', liste: '.datefield .d-txt, input[name="reference"], [data-combo="projectId"] .combo-btn, select[name="lang"], select[name="currency"], input[name="discountRate"]', titre: 'Les autres cases',
+        { get cible() { return auDoigt() ? ['#ed-puces', '#f-head'] : '#f-head'; }, liste: '.datefield .d-txt, input[name="reference"], [data-combo="projectId"] .combo-btn, select[name="lang"], select[name="currency"], input[name="discountRate"]', titre: 'Les autres cases',
           texte: 'Elles ont toutes déjà une valeur, ou sont facultatives : la date (c\'est elle qui range la facture dans le mois de ta TVA) et l\'échéance, la référence de ton client, une affaire, la langue, la devise, une remise. Change-les seulement si tu en as besoin.' },
         Object.assign(etapeTaux('#rate-field'), {
           texte: 'Cette facture est maintenant dans une autre devise que le dinar. Le taux dit combien vaut <b>une unité</b> de cette devise en dinars : c\'est lui qui convertit la facture dans ta comptabilité et ta TVA. <b>Il est obligatoire.</b>',
@@ -1356,7 +1372,7 @@
         { cible: '#notes', cote: 'dessus', titre: 'Les notes',
           texte: 'Un texte libre <b>imprimé</b> sur la facture : conditions de paiement, RIB à rappeler, remerciement. Les phrases que tu réutilises s\'enregistrent en « textes prédéfinis » dans le Catalogue.' },
         { cible: ['#view .preview', '#ed-grand', '#pv-toggle'], cote: 'gauche', titre: 'L\'aperçu',
-          texte: 'À droite, la facture <b>telle que ton client la recevra</b>, mise à jour à chaque frappe. Le repère « 1 page » dit combien de feuilles elle fera une fois imprimée, et « Aperçu », en haut (ou un clic sur l\'image), l\'ouvre en grand pour la relire.' },
+          get texte() { return `${auDoigt() ? 'La' : 'À droite, la'} facture <b>telle que ton client la recevra</b>, mise à jour à chaque ${auDoigt() ? 'changement' : 'frappe'}. Le repère « 1 page » dit combien de feuilles elle fera une fois imprimée, et « Aperçu », en haut (ou un ${auDoigt() ? 'doigt' : 'clic'} sur l\'image), l\'ouvre en grand pour la relire.`; } },
         { cible: '#save', cote: 'dessous', faire: 'clic',
           titre: 'Garder le brouillon', texte: 'La facture est gardée, sans numéro : tu peux encore tout y changer. « Émettre la facture », juste au-dessus, lui donnera son numéro définitif — ce n\'est pas le geste de cette visite.',
           action: 'Clique sur <b>« Garder le brouillon »</b>.', fait: () => /^#\/doc\/(?!new)/.test(hash()), essai: { clic: true } }
@@ -1376,17 +1392,18 @@
       // SkanFact PRÉPARE le message ; c'est ta messagerie qui l'envoie. La fin le dit tel quel, et ne
       // félicite qu'un envoi noté sur la pièce (10.14.1) — « Annuler » ferme aussi la fenêtre.
       mesure: () => envois(), but: n0 => envois() > n0 && aucuneFenetre(),
-      echec: 'Le message n\'est pas préparé — c\'est « Ouvrir dans la messagerie », dans la fenêtre du mail, qui le prépare. Rien n\'est parti, et la pièce n\'a pas changé.',
-      bravo: 'Ton message est prêt',
-      conclusion: 'Il t\'attend dans ta messagerie (pour une facture ou un avoir émis, avec le lien de la pièce ; sans pièce jointe) : relis-le et clique sur « Envoyer » — SkanFact ne peut pas le faire à ta place. De ce côté, la pièce est notée envoyée ; quand ton client répond à un devis, note sa réponse depuis le menu « Actions » de la liste, ou facture directement.',
+      echec: 'L\'envoi n\'est pas noté — c\'est « Je l\'ai envoyé », une fois le message parti de ta messagerie, qui le note. La pièce n\'a pas changé.',
+      bravo: 'C\'est envoyé, et noté',
+      conclusion: 'Le message est parti de ta messagerie (pour une facture ou un avoir émis, avec le lien de la pièce ; sans pièce jointe), et la pièce est notée envoyée ; quand ton client répond à un devis, note sa réponse depuis le menu « Actions » de la liste, ou facture directement.',
       etapes: [
         // 10.14.0 — sur un devis déjà envoyé, l'envoi n'est plus l'étape suivante : il vit dans
-        // « Plus ▾ » (la barre tient ainsi sur une rangée). La visite ouvre d'abord le menu.
-        { page: () => ctx.premier('pieceAEnvoyer'), si: () => !!($('#more-list #email')), cible: '#more-btn', cote: 'dessous', faire: 'clic',
-          titre: 'L\'envoi est dans « Plus »', texte: 'Ce devis est déjà parti : renvoyer n\'est plus l\'étape suivante, alors le geste attend dans le menu.',
-          action: 'Clique sur <b>« Plus ▾ »</b>.', fait: () => { const l = $('#more-list'); return !!(l && !l.hidden); }, essai: { clic: true } },
-        { page: () => ctx.premier('pieceAEnvoyer'), cible: '#email', cote: 'dessous', faire: 'clic',
-          titre: 'Envoyer par mail', texte: 'SkanFact prépare le mail dans ta messagerie, avec un texte poli (que tu changes dans Réglages → E-mails) ; pour une facture ou un avoir émis, avec le lien de la pièce.',
+        // « ⋯ » (la barre tient ainsi sur une rangée). La visite ouvre d'abord le menu. (1.390.389) Elle le nommait « Plus ▾ »,
+        // qu'aucun bouton ne porte : au téléphone, « Plus » est l'onglet du bas de l'écran.
+        { page: () => ctx.premier('pieceAEnvoyer'), cible: ['#email', '#more-btn'], cote: 'dessous', faire: 'clic',
+          titre: 'Envoyer par mail', texte: 'Le grand bouton de la pièce quand c\'est l\'étape suivante ; sinon, le geste attend dans le menu de ses autres actions.',
+          action: () => ($('#more-list #email') ? TROIS_POINTS : 'Clique sur {bouton}.'), fait: () => !aucuneFenetre() || menuOuvert(), essai: { clic: true } },
+        { si: () => aucuneFenetre() && !!$('#more-list #email'), cible: ['.row-menu [data-act="email"]', '#email'], cote: 'gauche', faire: 'clic',
+          titre: 'Le message se prépare', texte: 'SkanFact prépare le mail dans ta messagerie, avec un texte poli (que tu changes dans Réglages → E-mails) ; pour une facture ou un avoir émis, avec le lien de la pièce.',
           // Fait quand une fenêtre s'ouvre : « Annuler » dans la question qui suit y ramène (10.14.1).
           // (essai sur la production) Le bouton s'appelle « Envoyer le devis » (le grand geste de la pièce), « E-mail » ou
           // « Envoyer par e-mail… » selon la pièce : la bulle nomme celui qu'elle montre.
@@ -1404,9 +1421,10 @@
           action: 'Choisis celle avec laquelle tu écris.', fait: () => !$('#msg-choix'), essai: { clic: true } },
         { cible: '#modal-root .modal', cote: 'gauche', titre: 'Relis avant d\'envoyer',
           texte: '<b>Destinataire</b> : l\'adresse de la fiche du client (corrige-la ici, elle se retiendra). <b>Objet</b> et <b>message</b> : un texte poli, rempli avec le numéro, le montant et l\'échéance — change ce que tu veux. Pas de pièce jointe (un navigateur ne sait pas en joindre) : pour une facture ou un avoir émis, <b>Ajouter le lien de la pièce</b> la montre à ton client telle que tu l\'imprimes.' },
-        { si: () => fenetre('par email'), cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic',
-          titre: 'Ouvrir dans ta messagerie', texte: 'Ta messagerie s\'ouvre avec le message tout prêt. <b>Rien ne part tant que tu n\'as pas cliqué sur « Envoyer » dans ta messagerie</b> : tu peux encore tout relire.',
-          action: 'Clique sur <b>« Ouvrir dans la messagerie »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
+        { cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic',
+          titre: 'Ouvrir ta messagerie', texte: 'Ta messagerie s\'ouvre avec le message tout prêt. <b>Rien ne part tant que tu n\'as pas cliqué sur « Envoyer » dans ta messagerie</b> : tu peux encore tout relire.',
+          action: 'Clique sur {bouton}.', fait: () => aucuneFenetre() || fenetre('est-il parti'), essai: { clic: true } },
+        messageParti()
       ]
     });
 
@@ -1499,9 +1517,9 @@
       // Une relance de plus, notée sur la facture — par mail ou par téléphone. La visite finissait sur le
       // menu ouvert et félicitait une relance que personne n'avait faite (10.14.1).
       mesure: () => relancesNotees(), but: n0 => relancesNotees() > n0 && aucuneFenetre(),
-      echec: 'Aucune relance n\'est notée — c\'est « Ouvrir dans la messagerie » (ou « Enregistrer », pour un appel) qui la note sur la facture.',
+      echec: 'Aucune relance n\'est notée — c\'est « Je l\'ai envoyé » (ou « Enregistrer », pour un appel) qui la note sur la facture.',
       bravo: 'Ta relance est notée',
-      conclusion: 'Pour un mail, il ne reste qu\'à cliquer sur « Envoyer » dans ta messagerie. La relance est notée sur la facture : la prochaine passera au niveau suivant, avec un ton un peu plus ferme.',
+      conclusion: 'Elle est notée sur la facture, avec son jour et son moyen : la prochaine passera au niveau suivant, avec un ton un peu plus ferme.',
       etapes: [
         { page: '#/relances', titre: 'Les relances', texte: 'Les factures <b>en retard</b>, de la plus ancienne à la plus récente. Chaque ligne dit de combien de jours, et à quel <b>niveau</b> tu en es : 1 un rappel aimable, 2 une relance ferme, 3 la dernière relance avant d\'autres démarches.' },
         { page: '#/relances', cible: '#view table.list [data-rowmenu]', cote: 'gauche', faire: 'clic',
@@ -1522,8 +1540,9 @@
         { si: () => !!$('#modal-root #mf'), cible: '#modal-root .modal', cote: 'gauche', titre: 'Relis ta relance',
           texte: 'Le texte suit le niveau de la facture, avec son numéro, son montant et son retard. Adoucis-le si tu connais bien le client : c\'est ton nom qui signe.' },
         { si: () => !!$('#modal-root #mf'), cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic',
-          titre: 'Ouvrir dans ta messagerie', texte: 'La relance s\'ouvre dans ta messagerie et <b>se note sur la facture</b> : la prochaine passera au niveau suivant.',
-          action: 'Clique sur <b>« Ouvrir dans la messagerie »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
+          titre: 'Envoyer la relance', texte: 'La relance s\'ouvre dans ta messagerie : c\'est là que tu l\'envoies.',
+          action: 'Clique sur {bouton}.', fait: () => aucuneFenetre() || fenetre('est-il parti'), essai: { clic: true } },
+        messageParti('La relance <b>se note alors sur la facture</b> : la prochaine passera au niveau suivant.')
       ]
     });
 
@@ -1539,20 +1558,25 @@
       // enregistré, et disait « L'avoir est prêt » (10.14.1). Elle s'arrête au BROUILLON : l'émettre est
       // un geste irréversible qui se décide en relisant, pas dans une visite.
       mesure: () => nbType('avoir'), preuve: n0 => nbType('avoir') > n0,
-      echec: 'L\'avoir n\'a pas été enregistré : sans « Enregistrer le brouillon », il n\'existe nulle part et la facture n\'est pas corrigée.',
+      echec: 'L\'avoir n\'a pas été enregistré : sans « Garder le brouillon », il n\'existe nulle part et la facture n\'est pas corrigée.',
       bravo: 'Ton avoir est enregistré',
       conclusion: 'Il est en brouillon, sans numéro : relis-le, puis « Émettre l\'avoir » lui donne son numéro définitif. C\'est à ce moment-là qu\'il retire ce qu\'il faut de ton chiffre d\'affaires et de ta TVA — et, une fois émis, il ne se modifie plus.',
       etapes: [
-        { page: () => ctx.premier('factureEmise'), cible: ['#lock-credit', '#credit'], cote: 'dessous', faire: 'clic',
+        // (1.390.389) Le bandeau « Émise » peut céder sa place (dans l'exemple, à celui d'El Fatoora) : l'avoir attend alors dans
+        // le menu « ⋯ », et le guide n'éclairait rien.
+        { page: () => ctx.premier('factureEmise'), cible: ['#lock-credit', '#more-btn'], cote: 'dessous', faire: 'clic',
           titre: 'Corriger par un avoir', texte: 'Une facture émise ne se modifie jamais : ton client l\'a reçue, et elle compte déjà dans ta TVA. On la corrige par un <b>avoir</b>, une pièce qui retire ce qu\'il faut.',
-          action: 'Clique sur {bouton}.', fait: () => /^#\/doc\/new\/avoir/.test(hash()), essai: { clic: true } },
+          action: () => ($('#lock-credit') ? 'Clique sur {bouton}.' : TROIS_POINTS), fait: () => avoirNeuf() || menuOuvert(), essai: { clic: true } },
+        { si: () => !avoirNeuf() && !$('#lock-credit'), cible: ['.row-menu [data-act="avoir"]', '#credit'], cote: 'gauche', faire: 'clic',
+          titre: 'Créer l\'avoir', texte: 'Il reprend les lignes de la facture : tu gardes ce qu\'il faut retirer.',
+          action: 'Clique sur {bouton}.', fait: avoirNeuf, essai: { clic: true } },
         { cible: '#lines', cote: 'dessus', titre: 'Ce que l\'avoir retire',
           texte: 'Il reprend <b>toutes</b> les lignes de la facture. Garde ce qu\'il faut annuler : tout, pour une facture faite par erreur ; une ligne ou une quantité, pour un retour ou un geste commercial. Retire le reste.' },
         { cible: '#view input[name="creditReason"]', cote: 'dessous', facultatif: true, titre: 'Le motif',
           texte: 'Une erreur de facturation, une remise commerciale, un retour de marchandise : il s\'imprime sur l\'avoir, et ton client comme ton comptable sauront pourquoi.' },
         { cible: '#save', cote: 'dessous', faire: 'clic',
-          titre: 'Enregistrer le brouillon', texte: 'L\'avoir est gardé <b>en brouillon</b> : il n\'a pas encore de numéro et tu peux encore tout y changer. Rien ne bouge dans ta TVA tant qu\'il n\'est pas émis.',
-          action: 'Clique sur <b>« Enregistrer le brouillon »</b>.', fait: () => /^#\/doc\/(?!new)/.test(hash()), essai: { clic: true } }
+          titre: 'Garder le brouillon', texte: 'L\'avoir est gardé <b>en brouillon</b> : il n\'a pas encore de numéro et tu peux encore tout y changer. Rien ne bouge dans ta TVA tant qu\'il n\'est pas émis.',
+          action: 'Clique sur {bouton}.', fait: () => /^#\/doc\/(?!new)/.test(hash()), essai: { clic: true } }
       ]
     });
 
@@ -1677,7 +1701,14 @@
       etapes: [
         { page: '#/achats', cible: ['#pay-h', '.panel:has([data-payx])'], cote: 'dessous', titre: 'Ce que tu dois',
           texte: 'Le panneau <b>« À payer »</b> liste ce qui reste dû à tes fournisseurs, de l\'échéance la plus proche à la plus lointaine. Une ligne en retard se voit en premier.' },
-        { page: '#/achats', cible: '[data-payx]', cote: 'gauche', faire: 'clic',
+        // (1.390.389) Au téléphone, la liste est faite de cartes, sans bouton : on règle depuis la pièce, au pied de l'écran.
+        { page: '#/achats', si: () => auDoigt(), cible: '#list-wrap .la-carte:has(.la-c-b + .la-c-b)', cote: 'dessus', faire: 'clic',
+          titre: 'La facture que tu as payée', texte: 'Chaque carte dit ce qu\'il reste à payer, et pour quand. Ouvre celle du fournisseur que tu viens de payer.',
+          action: 'Touche une carte qui dit <b>« reste »</b>.', fait: () => /^#\/achat\/(?!new)/.test(hash()), essai: { clic: true } },
+        { si: () => auDoigt(), cible: '#pay', cote: 'dessus', faire: 'clic',
+          titre: 'Régler', texte: 'Virement, chèque, espèces : note-le ici, pour que ce que tu dois se mette à jour.',
+          action: 'Touche {bouton}.', fait: () => fenetre('règlement'), essai: { clic: true } },
+        { page: '#/achats', si: () => !auDoigt(), cible: '[data-payx]', cote: 'gauche', faire: 'clic',
           titre: 'Régler', texte: 'Tu as payé ce fournisseur (virement, chèque, espèces) : c\'est ici qu\'on le note, pour que ce que tu dois se mette à jour.',
           // (essai sur la production) La fenêtre s'appelle « Enregistrer un règlement · <numéro> » : attendue sous le nom
           // « Régler », elle passait pour une question posée par-dessus, et la visite se mettait en pause au lieu de la guider.
@@ -1712,10 +1743,13 @@
           action: 'Clique sur {bouton}, puis choisis le fichier.', fait: () => !!$('#attachments [data-open]'), essai: { clic: true } },
         { si: () => !!$('#attachments [data-open]'), cible: '.panel:has(> #attachments)', cote: 'dessus', titre: 'Où il est rangé',
           texte: 'SkanFact en garde une <b>copie</b> à côté de tes données : ton original ne bouge pas. Le nom ouvre le fichier ; le menu <b>« ⋯ »</b> de sa ligne l\'ouvre, le télécharge ou retire la copie. Et ton comptable le voit avec son achat, sans que tu le lui envoies.' },
-        { page: '#/achats', cible: '#list-wrap table.list', cote: 'dessus', titre: 'Le trombone',
+        // (1.390.389) Les cartes du téléphone n'ont pas de trombone : la puce « À justifier » rassemble les pièces qui en manquent.
+        { page: '#/achats', si: () => auDoigt(), cible: '#lf-puces [data-tst="sans justificatif"]', cote: 'dessous', titre: 'Celles qui en manquent',
+          texte: 'La puce <b>« À justifier »</b> ne garde que les achats sans justificatif : ce sont ceux que ton comptable te réclamera.' },
+        { page: '#/achats', si: () => !auDoigt(), cible: '#list-wrap table.list', cote: 'dessus', titre: 'Le trombone',
           texte: 'Dans la liste des achats, 📎 marque ceux qui ont leur justificatif — survole-le pour lire le nom du fichier. Ceux qui n\'en ont pas sont ceux que ton comptable te réclamera : le filtre <b>« Sans justificatif »</b> les rassemble.' },
         { page: '#/achats', cible: '#q', cote: 'dessous', titre: 'Le retrouver par son nom',
-          texte: 'Tape un morceau du nom du fichier (quittance, steg, facture de mars…) dans la recherche de la liste, ou n\'importe où avec <b>Ctrl K</b> : la pièce qui le porte remonte, et un clic l\'ouvre sur ses pièces jointes.' }
+          get texte() { return `Tape un morceau du nom du fichier (quittance, steg, facture de mars…) dans la recherche de la liste${auDoigt() ? '' : ', ou n\'importe où avec <b>Ctrl K</b>'} : la pièce qui le porte remonte, et un ${auDoigt() ? 'toucher' : 'clic'} l'ouvre sur ses pièces jointes.`; } }
       ]
     });
 
@@ -1803,6 +1837,8 @@
       ]
     });
 
+    let questionVisee = '';
+    const laReponse = () => $(`[data-msg-q-texte="${questionVisee}"]`);
     visite({
       id: 'repondre-comptable', theme: 'compta', type: 'faire', duree: '2 min', page: '#/compta',
       titre: 'Répondre aux questions de mon comptable',
@@ -1811,8 +1847,8 @@
       suite: ['justificatif'],
       // (essai sur la production) Sans aucune question reçue, le guide montrait la case « code du cabinet » (le premier
       // panneau de l'onglet) en parlant d'une liste de questions qui n'existe pas encore. Il attend la première question.
-      si: () => nb('questionsCabinet') > 0,
-      manque: { texte: 'Ton comptable ne t\'a encore posé aucune question : elles arriveront dans l\'onglet « Cabinet » de la Comptabilité, et sur la pièce qu\'elles visent.' },
+      si: () => (data().questionsCabinet || []).some(q => q.statut !== 'close' && !(q.reponse && String(q.reponse.texte || '').trim())),
+      manque: { texte: 'Aucune question de ton comptable n\'attend ta réponse : les prochaines arriveront dans l\'onglet « Cabinet » de la Comptabilité, et sur la pièce qu\'elles visent.' },
       bravo: 'Tu sais lui répondre',
       conclusion: 'Ton comptable lit ta réponse dès que tu l\'enregistres : il n\'y a rien d\'autre à envoyer.',
       etapes: [
@@ -1820,12 +1856,15 @@
           texte: 'Quand ton comptable t\'envoie une question, elle arrive ici d\'elle-même. Chacune vise une pièce, et dit ce qu\'il attend — une pièce, une explication ou une confirmation.' },
         { page: () => ctx.premier('pieceQuestion'), si: () => !!ctx.premier('pieceQuestion'), cible: '#q-piece', cote: 'dessous',
           titre: 'Sur la pièce elle-même', texte: 'La question s\'affiche aussi en haut de la pièce qu\'elle vise : tu la vois en travaillant, et tu réponds sans chercher.' },
-        { si: () => !!$('#q-piece'), cible: '#q-piece [data-qrep]', cote: 'dessous', faire: 'clic',
-          titre: 'Répondre', texte: 'Une phrase suffit : c\'est ce qu\'il lira.', action: 'Clique sur {bouton}.', fait: () => fenetre('Répondre'), essai: { clic: true } },
-        { si: () => fenetre('Répondre'), cible: '#modal-root .modal textarea[name="texte"]', cote: 'droite', faire: 'valeur',
-          titre: 'Ta réponse', texte: 'S\'il attend une pièce, dis-lui où la trouver.', action: 'Tape ta réponse.', essai: { taper: 'Oui : elle reste au bureau plusieurs années.' } },
-        { si: () => fenetre('Répondre'), cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic',
-          titre: 'Enregistrer ta réponse', texte: 'Tu pourras la reprendre : « Corriger ma réponse », dans la liste de ses questions.', action: 'Clique sur <b>« Enregistrer ma réponse »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
+        // (1.390.389) La réponse se donne dans la conversation, sous la question (1.191.0) : le guide attendait encore l'ancienne
+        // fenêtre « Répondre », et se perdait au premier geste. Une question sans pièce se suit depuis la liste.
+        { avant: () => { const b = $('#q-piece [data-qrep]') || $('#p-questions [data-rep]'); questionVisee = b ? b.dataset.qrep || b.dataset.rep : ''; },
+          cible: ['#q-piece [data-qrep]', '#p-questions [data-rep]'], cote: 'dessous', faire: 'clic',
+          titre: 'Répondre', texte: 'La conversation avec ton comptable s\'ouvre, le curseur sous sa question.', action: 'Clique sur {bouton}.', fait: () => !!laReponse(), essai: { clic: true } },
+        { cible: () => laReponse(), cote: 'dessus', faire: 'valeur',
+          titre: 'Ta réponse', texte: 'Une phrase suffit : c\'est ce qu\'il lira. S\'il attend une pièce, <b>« Joindre un fichier »</b>, juste dessous, l\'envoie avec ta réponse.', action: 'Tape ta réponse.', essai: { taper: 'Oui : elle reste au bureau plusieurs années.' } },
+        { cible: () => $(`[data-msg-q-envoyer="${questionVisee}"]`), cote: 'dessus', faire: 'clic',
+          titre: 'Envoyer ta réponse', texte: 'Tu pourras la reprendre : « Corriger ma réponse », dans la liste de ses questions.', action: 'Clique sur <b>« Envoyer ma réponse »</b>.', fait: () => !laReponse(), essai: { clic: true } }
       ]
     });
 
@@ -1966,7 +2005,12 @@
       etapes: [
         { page: '#/tresorerie', cible: ['#first-acc', '#new-acc'], cote: 'dessous', faire: 'clic', titre: 'Nouveau compte', texte: 'Chaque compte a son solde : ta banque, ta caisse, un second compte. SkanFact range chaque règlement sur celui que tu choisis, et le solde suit.',
           action: 'Clique sur {bouton}.', fait: () => !!$('#modal-root .modal'), essai: { clic: true } },
-        { cible: '#modal-root .modal', cote: 'gauche', titre: 'Le compte', texte: 'Son nom, sa banque, son RIB — repris de ta fiche société quand elle les porte — et son <b>solde de départ</b> : celui de ton relevé à la date de départ. C\'est lui qui fait que le solde affiché tombera juste sur ton relevé.' },
+        // (1.390.389) Le nom est obligatoire : le guide entourait la fenêtre sans rien demander, puis « Enregistrer » refusait.
+        { cible: '#modal-root .modal input[name="name"]', cote: 'droite', faire: 'valeur', titre: 'Le nom du compte',
+          texte: 'Celui que tu liras partout : ta banque, ta caisse, un second compte. Son RIB vient de ta fiche société quand elle le porte.',
+          action: 'Tape le nom du compte.', essai: { taper: 'Compte du chantier' } },
+        { cible: '#modal-root .modal input[name="opening"]', cote: 'droite', titre: 'Le solde de départ',
+          texte: 'Celui de ton relevé, à la date juste à côté. C\'est lui qui fait que le solde affiché tombera juste sur ton relevé ; il se corrige plus tard.' },
         { cible: '#modal-root .modal .modal-actions .btn-primary', cote: 'dessus', faire: 'clic',
           titre: 'Enregistrer', texte: 'Le compte apparaît dans ta trésorerie ; chaque paiement noté dessus y arrivera tout seul.',
           action: 'Clique sur <b>« Enregistrer »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
@@ -2054,7 +2098,17 @@
         { si: () => !!$('#pt-vue-grille') && !$('#pt-grille'), cible: '#pt-vue-grille', cote: 'dessous', faire: 'clic',
           titre: 'Tout le mois, case par case', texte: 'La page montre d\'abord les seuls écarts du mois. La grille montre chaque jour de chaque salarié : c\'est là qu\'on pointe à la main.',
           action: 'Clique sur {bouton}.', fait: () => !!$('#pt-grille'), essai: { clic: true } },
-        { avant: () => { ptAvant = ptSig(); }, cible: '#pt-grille .pt-c:not([disabled]):not([data-repos])', cote: 'dessous', faire: 'clic',
+        // (1.390.389) Au téléphone, la grille devient la liste des salariés : « Son mois » ouvre le calendrier d'un seul, où
+        // l'on touche un jour, puis ce qu'il a fait. Le guide éclairait une grille cachée.
+        { si: () => auDoigt(), cible: '#pt-tel [data-pt-tel]', cote: 'dessous', faire: 'clic',
+          titre: 'Le mois d\'un salarié', texte: 'Chaque salarié a son calendrier : une case par jour, sa couleur dit ce qui est noté.',
+          action: 'Touche {bouton}.', fait: () => !!$('#pt-sal-t'), essai: { clic: true } },
+        { si: () => auDoigt(), cible: '#pt-sal-t', cote: 'dessus', titre: 'Un jour',
+          texte: 'Touche le jour à changer : son nom s\'écrit au-dessus du calendrier, avec ce qui est noté ce jour-là. Un jour sans couleur est un jour de présence.' },
+        { si: () => auDoigt(), avant: () => { ptAvant = ptSig(); }, cible: '#pt-sal-edit [data-ptc]:not([aria-pressed="true"])', zone: '#pt-sal-edit .pt-seg', cote: 'dessous', faire: 'clic',
+          titre: 'Ce qu\'il a fait ce jour-là', texte: 'Présent, une demi-journée, absent, en congé, malade : un toucher suffit, et « Annuler », au bas de l\'écran, revient en arrière.',
+          action: 'Touche ce qui s\'est passé ce jour-là.', fait: () => ptSig() !== ptAvant, essai: { clic: true } },
+        { si: () => !auDoigt(), avant: () => { ptAvant = ptSig(); }, cible: '#pt-grille .pt-c:not([disabled]):not([data-repos])', cote: 'dessous', faire: 'clic',
           titre: 'Une case, un jour', texte: 'Une case vide, c\'est un jour de présence. Un clic change le code ; au clavier, sa lettre le pose (A, C, M, D, F) et les flèches passent d\'une case à l\'autre.',
           action: 'Clique sur une case.', fait: () => ptSig() !== ptAvant, essai: { clic: true } }
       ]
@@ -2337,7 +2391,7 @@
       bravo: 'La déclaration est notée déposée',
       conclusion: 'SkanFact ne dépose rien et ne se connecte à aucune administration : « Marquer déposée » est ton pense-bête, pour que le rappel s\'arrête. Si tu t\'es trompé : « Annuler » dans le bandeau du bas, ou plus tard choisis ce trimestre dans la liste de « Déclaration CNSS » — son bouton devient « Retirer « déposée » ».',
       etapes: [
-        { page: '#/paie', avant: onglet('#p-tabs', 'declarations'), cible: '#view .panel', cote: 'dessous', titre: 'Ce qui reste à déposer',
+        { page: '#/paie', avant: sousVue('#p-tabs', 'bulletins', 'declarations'), cible: '#view .panel', cote: 'dessous', titre: 'Ce qui reste à déposer',
           texte: 'En tête, chaque déclaration que les bulletins rendent due, avec son échéance et son montant. Une échéance <b>dépassée</b> est en orange : c\'est elle qu\'il faut déposer en premier.' },
         { cible: ['#view .panel:has(#d-quarter)', '#d-quarter'], cote: 'dessus', titre: 'Le tableau à recopier',
           texte: 'Choisis le trimestre dans la liste : un salarié par ligne, son salaire soumis (l\'assiette), sa part, la tienne et l\'accident du travail. Un matricule CNSS manquant est nommé sous le tableau.' },
@@ -2347,7 +2401,11 @@
           texte: '« Exporter en CSV » te donne le tableau à recopier sur le portail de la CNSS, ou à envoyer à ton comptable.' },
         { avant: () => { deposeesAvant = deposees(); }, cible: ['#view [data-file]:not([disabled])', '#cn-file:not([disabled])', '#cn-file'], cote: 'dessus', faire: 'clic',
           titre: 'Marquer déposée', texte: 'Une fois la déclaration déposée sur le portail. Le bouton d\'un trimestre qui n\'est pas terminé est éteint : on ne déclare pas un trimestre qui peut encore changer — c\'est pourquoi celui qui est dû se marque depuis « À déposer ».',
-          action: 'Clique sur <b>« Marquer déposée »</b> si tu l\'as déposée.', fait: () => deposees() > deposeesAvant, essai: { clic: true } }
+          action: 'Clique sur {bouton} si tu l\'as déposée.', fait: () => deposees() > deposeesAvant || !!$('#modal-root #pd-ok'), essai: { clic: true } },
+        // (1.390.389) La fenêtre du paiement s'ouvre alors : le guide disait « La visite t'attend » sans rien expliquer.
+        { si: () => aucuneFenetre() || !!$('#modal-root #pd-ok'), cible: '#modal-root #pd-ok', cote: 'dessus', faire: 'clic',
+          titre: 'Le jour et le compte', texte: 'Le montant vient des bulletins. Dis quel jour tu l\'as payée, et de quel compte : ta trésorerie suit.',
+          action: 'Clique sur {bouton}.', fait: () => deposees() > deposeesAvant, essai: { clic: true } }
       ]
     });
 
@@ -2369,7 +2427,7 @@
         { cible: '#modal-root .modal .hf-salaire input', cote: 'droite', facultatif: true, titre: 'Le salaire',
           texte: 'Il ne figure sur une attestation que si tu le coches : c\'est une information personnelle du salarié.' },
         { cible: '#modal-root .modal #hf-apercu', cote: 'gauche', titre: 'La page elle-même',
-          texte: 'À droite, la page A4 telle qu\'elle sortira : en page entière, ou en pleine largeur pour la lire.' },
+          get texte() { return `${auDoigt() ? 'La' : 'À droite, la'} page A4 telle qu\'elle sortira : en page entière, ou en pleine largeur pour la lire.`; } },
         { cible: '#modal-root .modal .modal-actions .btn-primary', cote: 'dessus', titre: 'Exporter en PDF',
           texte: 'SkanFact prépare le PDF à ton en-tête et te demande <b>où l\'enregistrer</b>. L\'export s\'inscrit dans « Les documents faits » de la fiche, avec « Refaire ». Imprime-le, signe-le et appose ton cachet avant de le remettre.' }
       ]

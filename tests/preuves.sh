@@ -9418,7 +9418,7 @@ prouver "l'étape des notes qui éclaire un panneau absent en ligne" modules/soc
   "texte: 'Un texte libre <b>imprimé</b> sur le devis : délai" "eclairer: '#p-maj', texte: 'Un texte libre <b>imprimé</b> sur le devis : délai" \
   "aucune visite ne vise un panneau des Paramètres que l'application ne pose pas"
 prouver "une étape par case dans l'en-tête du devis" modules/socle/visites/visites.js \
-  "{ cible: '#f-head', liste: '.datefield .d-txt, input[name=\"reference\"], [data-combo=\"projectId\"] .combo-btn, select[name=\"lang\"], select[name=\"currency\"], select[name=\"status\"]" "{ cible: 'input[name=\"reference\"]', titre: 'Référence' }, { cible: '#f-head', liste: '.datefield .d-txt, input[name=\"reference\"], [data-combo=\"projectId\"] .combo-btn, select[name=\"lang\"], select[name=\"currency\"], select[name=\"status\"]" \
+  "{ get cible() { return auDoigt() ? ['#ed-puces', '#f-head'] : '#f-head'; }, liste: '.datefield .d-txt, input[name=\"reference\"], [data-combo=\"projectId\"] .combo-btn, select[name=\"lang\"], select[name=\"currency\"], select[name=\"status\"]" "{ cible: 'input[name=\"reference\"]', titre: 'Référence' }, { get cible() { return auDoigt() ? ['#ed-puces', '#f-head'] : '#f-head'; }, liste: '.datefield .d-txt, input[name=\"reference\"], [data-combo=\"projectId\"] .combo-btn, select[name=\"lang\"], select[name=\"currency\"], select[name=\"status\"]" \
   "$KNV2"
 prouver "l'unité de la ligne qui reprend son étape" modules/socle/visites/visites.js \
   "        { cible: '#totals', cote: 'gauche', titre: 'Les totaux', texte: 'Hors taxe, TVA, total : tout suit" "        { cible: '#lines tr:first-child select[data-k=\"unit\"]', titre: 'Unité' }, { cible: '#totals', cote: 'gauche', titre: 'Les totaux', texte: 'Hors taxe, TVA, total : tout suit" \
@@ -36237,8 +36237,8 @@ prouver $'V10YE la facture d\'achat montre ses lignes sans les faire écrire' mo
   $'la facture d\'achat fait écrire sa ligne'
 
 prouver $'V10YF la fenêtre du règlement passe pour une question posée par-dessus' modules/socle/visites/visites.js \
-  $'fait: () => fenetre(\'règlement\')' \
-  $'fait: () => fenetre(\'Régler\')' \
+  $'au bout d\\\'une ligne.\', fait: () => fenetre(\'règlement\')' \
+  $'au bout d\\\'une ligne.\', fait: () => fenetre(\'Régler\')' \
   $'la facture d\'achat fait écrire sa ligne'
 
 prouver $'V10YG le justificatif montre l\'œil « Justificatif » au lieu de « Joindre la pièce »' modules/socle/visites/visites.js \
@@ -36281,7 +36281,7 @@ prouver $'V10YM « la page marche normalement » au-dessus de « Caisse arrive b
 
 # 14/12/2026 — les textes des guides : premiers pas, envoi, questions du comptable (essai guides).
 prouver $'V10YN le guide des questions du comptable s\'ouvre sans question' modules/socle/visites/visites.js \
-  $'      si: () => nb(\'questionsCabinet\') > 0,\n' \
+  $'      si: () => (data().questionsCabinet || []).some(q => q.statut !== \'close\' && !(q.reponse && String(q.reponse.texte || \'\').trim())),\n' \
   $'' \
   $'Les textes : « ton entreprise »'
 
@@ -37832,6 +37832,15 @@ prouver $'V30A — « aucun retard ancien » au-dessus d\'une facture reportée 
 prouver $'V30B — le client de passage perd son nom dans les journaux' modules/socle/moteur/core-2.js $'    if (passage) return String(passage.nom || \'\').trim() || \'Client de passage\';\n' $'' $'le journal des ventes, les encaissements et la trésorerie le nomment'
 prouver $'V30C — le client de passage est rangé au comptoir par les statistiques' modules/socle/moteur/core-1.js $'k = d.clientId || \'nom:\' + name.toLowerCase();' $'k = d.clientId || \'\';' $'les statistiques le classent sous son nom'
 prouver $'V30D — deux clients de passage se relancent ensemble' modules/socle/moteur/core-2.js $'(x.doc.passage ? \'passage:\' + String(x.doc.passage.nom || \'\').trim().toLowerCase() : \'\')' $'\'\'' $'les relances par client ne mêlent pas deux clients de passage'
+# 1.390.389 : les guides au doigt, ce qu'un iPhone montre, et rien de perdu (docs/telephone.md, « Le plombier »).
+prouver $'V30E — la bulle d\'un guide couvre ce qu\'elle demande de toucher' web/public/v10/visite.js $'.filter(x => x && x.n <= n && x.b > t && x.t < b)' $'.filter(x => x && x.n < n && x.b > t && x.t < b)' $'elle ne couvre jamais ce qu\'elle demande de toucher'
+prouver $'V30F — sans place entière, la bulle s\'efface au lieu de raccourcir' web/public/v10/visite.js $'      if (z && grand(z) >= HAUTEUR_TEL) return pose(z, grand(z));\n' $'' $'sans place entière, elle raccourcit'
+prouver $'V30G — au téléphone, un guide dit encore « Clique sur »' web/public/v10/visite.js $'    return tel ? String(' $'    return false ? String(' $'au téléphone on touche ; à l\'ordinateur on clique'
+prouver $'V30H — le guide « Répondre à mon comptable » attend une fenêtre qui n\'existe plus' modules/socle/visites/visites.js $'fait: () => !!laReponse(), essai' $'fait: () => fenetre(\'Répondre\'), essai' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
+prouver $'V30I — au téléphone, la bulle se place comme à l\'ordinateur, sur la case à remplir' web/public/v10/visite.js $'const posTel = tel && !cur.fin ? poserAuDoigt(' $'const posTel = false && !cur.fin ? poserAuDoigt(' $'pointer, ajouter un compte, déposer la CNSS'
+prouver $'V30Z9 — la fiche d\'un salarié déborde de l\'écran du téléphone' modules/personnel/styles/paie.css $'  .pa-fiche { grid-template-columns: minmax(0, 1fr); }' $'  .pa-fiche { grid-template-columns: 1fr; }' $'la fiche d\'un salarié tient dans la largeur'
+prouver $'V30Z13 — la feuille des gestes couvre la bulle du guide' web/public/plateforme/piece.css $'z-index: 86 !important' $'z-index: 1000 !important' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
+prouver $'V30Z14 — un guide nomme une ligne de menu avec la phrase grise dessous' web/public/v10/visite.js $'const ligne = el.querySelector(\'.rm-l\');' $'const ligne = null;' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

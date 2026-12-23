@@ -977,7 +977,7 @@
    au bouton, le menu sortait de l'écran et se lisait mal au doigt). */
 @media (max-width: 760px) {
   .row-menu.gestes-menu { left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: 100% !important; max-width: none !important;
-    max-height: 80vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 1000 !important;
+    max-height: 80vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 86 !important;
     box-shadow: 0 -12px 40px -8px rgba(15, 23, 32, .35); }
 }
 /* La barre d'ajout et « Pour qui ? » portent leur anneau sur leur cadre : la case ne double pas l'anneau. */

@@ -118,6 +118,46 @@ lui-même le « change », ce qui cachait les deux premiers défauts.
 - **Le client de passage garde son nom** dans les journaux, la trésorerie, les statistiques et les relances : une seule
   règle dans le moteur, `nomClientDe`.
 
+### Les guides, au doigt
+
+À 390 points de large il n'y a ni droite ni gauche : la bulle d'un guide n'avait aucune place prévue, et se rabattait sur la
+case à remplir. **Une seule règle la place** (`placerAuDoigt`, `web/public/v10/visite.js`, pure) :
+
+- elle prend la largeur et se colle au bord d'une bande LIBRE. Ce qu'on demande de toucher et la liste ouverte ne se
+  couvrent jamais ; les boutons que la bulle nomme et la case où l'on écrit, tant qu'il reste une place ;
+- elle est en bas quand on lit ou qu'on touche, en haut quand on écrit (le clavier prend le bas, `visualViewport` dit ce qui
+  reste) ; la page défile UNE fois pour montrer la cible et la bulle ensemble (`viserAuDoigt`) ;
+- sans place entière, elle raccourcit et son texte défile ; sans place du tout, elle s'efface plutôt que de couvrir ;
+- pendant un geste elle est courte : le titre, ce qu'il y a à faire, « Passer », « Expliquer » (le reste du texte) ;
+- « Clique sur » se lit « Touche » (`auMotDuDoigt`) : une étape s'écrit une fois, pour les deux.
+
+Une étape vise ce que CET écran montre : au téléphone une liste est faite de cartes, un règlement se note au pied de la
+pièce, le pointage passe par « Son mois ». Une étape propre au doigt porte `si: () => auDoigt()`, sa jumelle du bureau le
+contraire. Un geste rangé dans « ⋯ » se montre en deux étapes, et la consigne se calcule (`action: () => …`).
+
+`tests/web/guides-au-doigt-1390-389.test.ts` et `guides-au-doigt-suite-1390-389.test.ts` jouent **tous** les guides, d'un
+toucher à l'endroit de la cible, jusqu'à leur fin, et mesurent à chaque étape ce qu'une personne verrait
+(`tests/web/jouer-guides.ts`). `GUIDES=achat,regler` n'en joue que quelques-uns, `GUIDES_PHOTOS=1` photographie chaque étape.
+Un guide neuf s'ajoute à leurs listes.
+
+### Ce qu'on voit et ce qu'on touche
+
+- **Un menu ouvert, une bulle de la pièce, la recherche** passent devant les onglets et le pied (z 85, contre 80 et 70).
+- **La recherche** se ferme d'une croix, ne parle pas de touches, et comprend « ce qu'on me doit », « factures payées » ;
+  « annuler » mène à l'avoir, plus au retour de toute l'entreprise à une autre date.
+- **Couché** (750 × 342), les onglets tiennent sur une ligne de 48 points, le haut défile avec la page, et le pied d'une pièce
+  se range sur une seule rangée. Un iPhone plus large (844 points couché) prend la mise en page d'un petit ordinateur.
+- **« Grand »** (Réglages › Affichage, le menu « Moi » du Cabinet) agrandit le texte d'un cinquième, sur cet appareil :
+  `text-size-adjust` au téléphone, l'échelle de la page à l'ordinateur. « Compact » ne se propose que là où il agit.
+- **« Hors ligne »** se touche et dit sa phrase (`poste.texte`), la même que la bulle de la souris.
+- **On appelle** un client, un fournisseur depuis sa fiche : un lien par numéro, « Appeler » en tête au téléphone.
+- L'accueil montre les chiffres avant « Tes premiers pas » dès qu'une facture est partie ; « Pensée pour un ordinateur » se
+  lit une fois ; la pastille de l'abonnement ne prend une rangée que s'il y a quelque chose à faire.
+- **Le mode d'un paiement** reprend celui du dernier paiement de ce client ou de ce fournisseur, sinon le dernier noté
+  (`modePropose`) ; une avance, celui de la fiche du salarié.
+- **Une photo prise sans réseau** attend tant que SkanFact reste ouvert (`photosEnAttente`), et se joint quand il revient, que
+  l'achat soit encore à l'écran ou déjà quitté.
+
 Tests : `tests/web/telephone-saisie.test.ts`, `telephone-pied.test.ts`, `echeance-choisie-1390-389.test.ts`,
 `envoi-relances-1390-389.test.ts`, `signature.test.ts`, `tests/moteur/client-de-passage-1390-389.test.ts`,
 `tests/v10/case-chiffree-1390-389.test.ts`. **À VÉRIFIER** sur un vrai

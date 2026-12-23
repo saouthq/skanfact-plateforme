@@ -2338,6 +2338,39 @@ body.dark .scroll-x table.list:has(td.row-actions) thead th:last-child { box-sha
   55% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(calc(var(--r) * .6)); }
   100% { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 170px)) rotate(var(--r)); }
 }
+/* (1.390.389) Au téléphone, la bulle prend la largeur et se colle à un bord (`placerAuDoigt`, visite.js) : son en-tête et ses
+   boutons restent, c'est son texte qui défile quand la place manque. Chaque bouton se touche : 44 points. */
+@media (max-width: 760px) {
+  .visite-bulle, .visite-bulle.liste, .visite-bulle.fin, .visite-bulle.mini { width: min(560px, calc(100vw - 16px)); max-width: none; display: flex; flex-direction: column; border-radius: 16px; }
+  .visite-bulle.vb-efface { visibility: hidden; }
+  .visite-bulle .vb-pointe { display: none; }
+  .visite-bulle .vb-haut, .visite-bulle.mini .vb-haut { flex: none; padding: 6px 4px 6px 12px; border-radius: 15px 15px 0 0; }
+  .visite-bulle.fin .vb-haut { padding: 12px 6px 12px 14px; }
+  .visite-bulle .vb-tete { gap: 10px; }
+  .visite-bulle .vb-ico, .visite-bulle.mini .vb-ico { width: 30px; height: 30px; border-radius: 9px; }
+  .visite-bulle .vb-ico svg { width: 16px; height: 16px; }
+  .visite-bulle .vb-lieu { -webkit-line-clamp: 1; }
+  .visite-bulle .vb-fermer { align-self: center; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+  .visite-bulle .vb-progres { margin: 6px 8px 2px 0; }
+  .visite-bulle .vb-progres i { height: 4px; }
+  .visite-bulle .vb-tete h3 { margin: 0; font-size: 16px; line-height: 1.25; }
+  .visite-bulle .vb-corps, .visite-bulle.mini .vb-corps { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px 2px; font-size: 14px; line-height: 1.5; }
+  .visite-bulle h3 { font-size: 16.5px; margin-block-end: 4px; }
+  .visite-bulle .vb-liste { max-height: none; overflow: visible; margin-block-start: 8px; }
+  .visite-bulle .vb-afaire, .visite-bulle .vb-essai-note, .visite-bulle .vb-prochain { margin-block-start: 8px; }
+  .visite-bulle .vb-pied, .visite-bulle.mini .vb-pied { flex: none; padding: 4px 8px 8px 12px; gap: 6px; flex-wrap: nowrap; }
+  .visite-bulle .vb-pied button { min-height: 44px; }
+  .visite-bulle .vb-pied .vb-suiv { padding-inline: 18px; font-size: 14.5px; white-space: normal; }
+  .visite-bulle .vb-lien { min-height: 44px; padding: 0 8px; font-size: 13.5px; }
+  .visite-bulle .vb-attente { min-height: 44px; margin-inline-start: auto; padding-inline: 8px; }
+  .visite-bulle .vb-pied2 { flex: none; margin-block-start: -10px; padding: 0 6px 2px; }
+  .visite-bulle .vb-astuce { display: none; }
+  /* Pendant un geste : le titre dans l'en-tête, ce qu'il y a à faire, et rien d'autre tant qu'on ne demande pas. */
+  .visite-bulle.court .vb-action { font-size: 15px; font-weight: 550; line-height: 1.4; }
+  .visite-bulle.court .vb-texte { margin-block-start: 8px; }
+  /* Raccourcie : le bas du texte s'efface, on voit qu'il continue. */
+  .visite-bulle.raccourcie .vb-corps { padding-block-end: 20px; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
+}
 body.dark .visite-bulle { box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .75), 0 12px 28px -14px rgba(0, 0, 0, .5); }
 body.dark #visite-voile .vv-ombre { fill: rgba(0, 0, 0, .6); }
 /* En sombre, les teintes des domaines sont CLAIRES : le texte posé dessus passe au foncé. */
