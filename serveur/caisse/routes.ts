@@ -49,6 +49,8 @@ async function deviseDe(tx: Transaction, entreprise: string) {
 // Un montant tapé au comptoir (« 150 », « 150,5 », « 150.500 ») en entier de la devise ; illisible, refusé en le disant.
 function lireMontant(valeur: string, decimales: number): bigint {
   const v = valeur.replace(/\s/g, '').replace(',', '.');
+  // (1.390.399) Huit chiffres et plus, sans virgule : une scannette a tapé dans la case. Un code-barres n'est jamais un montant, nulle part.
+  if (/^\d{8,}$/.test(v)) throw new Refus('caisse.montant_code_barres', { valeurs: { valeur } });
   try {
     if (!/^\d+(\.\d+)?$/.test(v)) throw new Error('illisible');
     return depuisTexte(v, decimales);
@@ -180,7 +182,7 @@ export function routesCaisse(): Route<never>[] {
       const { devise, decimales } = await deviseDe(tx, ent);
       const s = await sessionOuverte(tx, ent, qui.appareil);
       const caisses = await lesCaisses(tx, ent, qui.appareil, decimales);
-      const dernier = (await tx.query(`select z, fermee_le, ouverte_par = socle.moi() a_moi, (${MAL_TAPE}) "malTape" from caisse.session s where entreprise = $1 and fermee_le is not null order by fermee_le desc limit 1`, [ent])).rows[0] as
+      const dernier = (await tx.query(`select z, fermee_le, socle.moi() in (ouverte_par, fermee_par) a_moi, (${MAL_TAPE}) "malTape" from caisse.session s where entreprise = $1 and fermee_le is not null order by fermee_le desc limit 1`, [ent])).rows[0] as
         { z: { compte?: string }; fermee_le: Date; a_moi: boolean; malTape: unknown } | undefined;
       // Les alertes de caisse (brique 120) : pour le propriétaire et l'administrateur, les plus récentes d'abord.
       const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
@@ -378,7 +380,7 @@ export function routesCaisse(): Route<never>[] {
 
   // Les Z passés (brique 126 ; docs/caisse.md, Z1 à Z3), les plus récents d'abord, par pages de 20 (`avant` : l'instant de
   // fermeture du dernier Z lu). Le propriétaire et l'administrateur les lisent tous ; un autre membre, ceux des sessions
-  // qu'il a ouvertes.
+  // qu'il a ouvertes ou (1.390.399) fermées : après un relais, celui qui compte le soir n'est pas celui du matin.
   ajouter({
     methode: 'GET', chemin: '/entreprises/:entreprise/caisse/z', geste: 'caisse.voir',
     traiter: async ({ params, query }, tx) => {
@@ -391,7 +393,7 @@ export function routesCaisse(): Route<never>[] {
       const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
       const lignes = (await tx.query(`select s.id, s.z, s.fermee_le, (${MAL_TAPE}) "malTape", u.nom ferme_par, s.fermee_par = socle.moi() a_moi from caisse.session s join socle.utilisateur u on u.id = s.fermee_par
          where s.entreprise = $1 and s.fermee_le is not null and ($2::timestamptz is null or s.fermee_le < $2)
-           and ($3 or s.ouverte_par = socle.moi())
+           and ($3 or socle.moi() in (s.ouverte_par, s.fermee_par))
            and ($4::date is null or $4::date in ((s.ouverte_le at time zone 'Africa/Tunis')::date, (s.fermee_le at time zone 'Africa/Tunis')::date))
          order by s.fermee_le desc limit ${PAGE_Z + 1}`, [ent, avant, responsable, jour])).rows as { id: string; z: Record<string, unknown>; fermee_le: Date; malTape: unknown; ferme_par: string; a_moi: boolean }[];
       const page = lignes.slice(0, PAGE_Z);

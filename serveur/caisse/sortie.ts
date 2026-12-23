@@ -8,6 +8,7 @@ import type { Transaction } from '../base.ts';
 import { compteDeTresorerie, lirePlan, type PlanDuDossier } from '../compta/porte.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { aVraimentChange, estObjet, nombreEnTexte, type ChangementLu, type Json } from '../v10/lecture.ts';
+import { comptageMarque, comptageApres, reprendre, repartir, type Comptage, type MouvementEcrit } from './comptages.ts';
 
 // Le compte du tiroir : le premier compte de caisse du dossier, celui où le Z écrit son écart et où la caisse de la v10 met
 // les espèces (`comptesDeCaisse`, core.js).
@@ -34,12 +35,28 @@ export async function noterSortieDeCaisse(tx: Transaction, ent: string, p: Paiem
 
 // (1.390.376) Les sessions ouvertes, verrouillées, chacune avec le compte de son tiroir : l'argent d'une caisse ne se compte
 // jamais dans le Z d'une autre.
-async function sessionsOuvertes(tx: Transaction, ent: string): Promise<{ id: string; jour: string; tiroir: string | undefined }[]> {
-  const l = (await tx.query(`select s.id, (s.ouverte_le at time zone 'Africa/Tunis')::date::text jour, k.compte_v10 compte from caisse.session s join caisse.caisse k on k.id = s.caisse
-    where s.entreprise = $1 and s.fermee_le is null order by s.ouverte_le, s.id for update of s`, [ent])).rows as { id: string; jour: string; compte: string | null }[];
+type Ouverte = { id: string; caisse: string; jour: string; muette: boolean; tiroir: string | undefined };
+async function sessionsOuvertes(tx: Transaction, ent: string): Promise<Ouverte[]> {
+  const l = (await tx.query(`select s.id, s.caisse, (s.ouverte_le at time zone 'Africa/Tunis')::date::text jour, s.garde is null muette, k.compte_v10 compte from caisse.session s join caisse.caisse k on k.id = s.caisse
+    where s.entreprise = $1 and s.fermee_le is null order by s.ouverte_le, s.id for update of s`, [ent])).rows as { id: string; caisse: string; jour: string; muette: boolean; compte: string | null }[];
   const sessions = [];
-  for (const s of l) sessions.push({ id: s.id, jour: s.jour, tiroir: await compteDuTiroir(tx, ent, s.compte) });
+  for (const s of l) sessions.push({ id: s.id, caisse: s.caisse, jour: s.jour, muette: s.muette, tiroir: await compteDuTiroir(tx, ent, s.compte) });
   return sessions;
+}
+// (1.390.399) Tous les tiroirs de l'entreprise, ouverts ou fermés : un tiroir fermé a été compté, et ce comptage-là tient aussi.
+type Tiroir = { compte: string; caisses: string[]; ouvertes: Ouverte[] };
+async function lesTiroirs(tx: Transaction, ent: string): Promise<Tiroir[]> {
+  const caisses = (await tx.query('select id, compte_v10 compte from caisse.caisse where entreprise = $1 order by cree_le, id', [ent])).rows as { id: string; compte: string | null }[];
+  if (!caisses.length) return [];
+  const ouvertes = await sessionsOuvertes(tx, ent), parCompte = new Map<string, Tiroir>();
+  for (const k of caisses) {
+    const compte = await compteDuTiroir(tx, ent, k.compte);
+    if (!compte) continue;
+    const t = parCompte.get(compte) ?? { compte, caisses: [], ouvertes: [] };
+    t.caisses.push(k.id); t.ouvertes.push(...ouvertes.filter((s) => s.caisse === k.id));
+    parCompte.set(compte, t);
+  }
+  return [...parCompte.values()];
 }
 
 // Ce que la paie a pris au tiroir pendant une session, pour son Z.
@@ -67,39 +84,72 @@ const COLLECTIONS_DU_TIROIR = ['movements', 'purchases', 'documents', 'facturesD
 const ENTREES = ['apport', 'pret', 'autre-entree'];
 const texte = (v: unknown) => (typeof v === 'string' ? v : '');
 
-export async function suivreLeTiroir(tx: Transaction, ent: string, changements: ChangementLu[]): Promise<void> {
+// (1.390.399, « Un tiroir compté ne bouge plus ») Chaque côté d'un mouvement appartient au premier comptage qui l'a vu : une session encore
+// ouverte le note et son Z le comptera ; un Z déjà fait, ou l'ouverture qui a trouvé l'argent dans ce que SkanFact gardait, ne changent plus, et
+// c'est leur écart qui se reprend (comptages.ts). `suite` : ce que le serveur a écrit pour cela, que l'écran adopte.
+export async function suivreLeTiroir(tx: Transaction, ent: string, utilisateur: string, changements: ChangementLu[], suite: MouvementEcrit[] = []): Promise<void> {
   const touches = changements.filter((c) => COLLECTIONS_DU_TIROIR.includes(c.collection) && aVraimentChange(c));
   if (!touches.length) return;
-  const sessions = (await sessionsOuvertes(tx, ent)).filter((s) => s.tiroir);
-  if (!sessions.length) return;
+  const tiroirs = await lesTiroirs(tx, ent);
+  if (!tiroirs.length) return;
+  type Ligne = { session: string; caisse: string; fermee: boolean; origine: string };
+  const notes = (await tx.query(`select x.session, s.caisse, s.fermee_le is not null fermee, x.origine from caisse.sortie x join caisse.session s on s.id = x.session
+    where x.entreprise = $1 and split_part(x.origine, '#', 1) = any($2)`, [ent, touches.map((c) => `${c.collection}/${c.cle}`)])).rows as Ligne[];
+  // Toutes les caisses fermées, et rien qu'un comptage ait vu : comme avant, rien à faire. Un mouvement, lui, a pu être compté à une ouverture.
+  if (!notes.length && !tiroirs.some((x) => x.ouvertes.length) && !touches.some((c) => c.collection === 'movements')) return;
   const plan = await lirePlan(tx, ent);
   const dev = (await tx.query(`select e.devise_base devise, coalesce(d.decimales, 3) decimales from socle.entreprise e
     left join socle.devise d on d.code = e.devise_base where e.id = $1`, [ent])).rows[0] as { devise: string; decimales: number };
-  const auj = aujourdhuiATunis();
-  for (const s of sessions) for (const c of touches) {
-    const tiroir = s.tiroir ?? '';
+  const auj = aujourdhuiATunis(), decimales = Number(dev.decimales);
+  for (const la of tiroirs) for (const c of touches) {
     const prefixe = `${c.collection}/${c.cle}#`;
     if (c.collection === 'documents' && ((estObjet(c.apres) && c.apres.ticket === true) || (estObjet(c.avant) && c.avant.ticket === true))) {
-      await suivreUnTicket(tx, ent, s, c, prefixe, plan, tiroir, dev.devise, Number(dev.decimales), auj);
+      for (const s of la.ouvertes) await suivreUnTicket(tx, ent, s, c, prefixe, plan, la.compte, dev.devise, decimales, auj);
       continue;
     }
-    const comptes = new Set((await tx.query('delete from caisse.sortie where session = $1 and left(origine, length($2)) = $2 returning origine', [s.id, prefixe])).rows.map((r) => String(r.origine)));
-    // (1.390.386) L'argent passé d'une caisse à l'autre à une ouverture : la caisse d'où il vient l'a donné si elle était déjà
-    // ouverte. Ouverte après, elle a compté son fond sans lui, même précisé dans la journée.
-    if (c.collection === 'movements' && c.cle.startsWith('fond-')
-      && !(await tx.query(`select 1 from caisse.session s, caisse.session x where s.id = $1 and 'fond-' || x.id = $2 and s.ouverte_le <= x.ouverte_le`, [s.id, c.cle])).rowCount) continue;
-    const flux = fluxDuTiroir(c, plan, tiroir, dev.devise, Number(dev.decimales));
-    // (1.390.390) Noté AVANT l'ouverture, et seulement retouché ou pointé depuis (même somme, même jour) : le fond a été compté avec. Le Z
-    // du soir le recomptait, et annonçait un manque qui n'existait pas.
-    const avant = new Map(fluxDuTiroir({ ...c, apres: c.avant }, plan, tiroir, dev.devise, Number(dev.decimales)).map((f) => [f.cle, f]));
-    for (const f of flux) {
-      if (f.montant === 0n || !f.jour || f.jour < s.jour || f.jour > auj) continue;
-      const a = avant.get(f.cle);
-      if (a && a.montant === f.montant && a.jour === f.jour && !comptes.has(prefixe + f.cle)) continue;
-      await tx.query(`insert into caisse.sortie (entreprise, session, nature, origine, montant, cree_par) values ($1, $2, $3, $4, $5, socle.moi())`,
-        [ent, s.id, f.nature, prefixe + f.cle, f.montant.toString()]);
+    const siennes = notes.filter((x) => x.origine.startsWith(prefixe) && la.caisses.includes(x.caisse));
+    const lire = (o: unknown, brut: boolean) => fluxDuTiroir({ ...c, apres: o }, plan, la.compte, dev.devise, decimales, brut);
+    // Un mouvement a un seul flux par tiroir (« depart », « vers » ou « mvt ») ; une pièce, un par paiement.
+    const un = c.collection === 'movements', de = (l: Flux[], cle: string) => l.find((f) => un || f.cle === cle);
+    const avant = lire(c.avant, true), apres = lire(c.apres, true), marques = lire(c.apres, false);
+    for (const cle of un ? [''] : new Set([...[...avant, ...apres].map((f) => f.cle), ...siennes.map((x) => x.origine.slice(prefixe.length))])) {
+      const a = de(avant, cle), b = de(apres, cle), lignes = siennes.filter((x) => un || x.origine === prefixe + cle), z = lignes.find((x) => x.fermee);
+      const vu = z ? { genre: 'z' as const, session: z.session, muette: false } : lignes.length ? null : await dejaVu(tx, ent, c, la, a, auj);
+      if (vu) {
+        // Ce que ce mouvement prend au tiroir de plus qu'avant, l'écart de ce comptage le rend : le tiroir contient ce qu'on y a compté.
+        // Noté en retard, il peut s'expliquer par deux comptages à la fois.
+        const pris = (b?.montant ?? 0n) - (a?.montant ?? 0n), enRetard = !a && comptageMarque(c.apres, la.compte);
+        if (!vu.muette) for (const x of enRetard ? await repartir(tx, ent, la.caisses, la.compte, vu, pris, decimales) : [{ comptage: vu, de: pris }]) suite.push(...await reprendre(tx, ent, utilisateur, x.comptage, la.compte, x.de, b?.jour ?? a?.jour ?? auj, decimales));
+        continue;
+      }
+      const f = de(marques, cle);
+      for (const s of la.ouvertes) {
+        await tx.query(`delete from caisse.sortie where session = $1 and ${un ? 'left(origine, length($2)) = $2' : 'origine = $2'}`, [s.id, prefixe + cle]);
+        // (1.390.386) L'argent passé d'une caisse à l'autre à une ouverture : la caisse d'où il vient l'a donné si elle était déjà
+        // ouverte. Ouverte après, elle a compté son fond sans lui, même précisé dans la journée.
+        if (un && c.cle.startsWith('fond-')
+          && !(await tx.query(`select 1 from caisse.session s, caisse.session x where s.id = $1 and 'fond-' || x.id = $2 and s.ouverte_le <= x.ouverte_le`, [s.id, c.cle])).rowCount) continue;
+        if (!f || f.montant === 0n || !f.jour || f.jour < s.jour || f.jour > auj) continue;
+        await tx.query(`insert into caisse.sortie (entreprise, session, nature, origine, montant, cree_par) values ($1, $2, $3, $4, $5, socle.moi())`,
+          [ent, s.id, f.nature, prefixe + f.cle, f.montant.toString()]);
+      }
     }
   }
+}
+
+// Le comptage de ce tiroir qui a déjà vu ce mouvement, quand aucune session ne l'a noté.
+async function dejaVu(tx: Transaction, ent: string, c: ChangementLu, la: Tiroir, a: Flux | undefined, auj: string): Promise<(Comptage & { muette: boolean }) | null> {
+  // Noté en retard, il le dit lui-même (tiroir.ts) ; donné en réponse à une ouverture, il porte sa session (fond.ts).
+  const marque = comptageMarque(c.apres, la.compte) ?? comptageMarque(c.avant, la.compte);
+  if (marque) return { ...marque, muette: false };
+  const o = estObjet(c.avant) ? c.avant : null;
+  if (o && o.ouvertureDe === la.compte && texte(o.ouvertureSession)) return { genre: 'ouverture', session: texte(o.ouvertureSession), muette: false };
+  // Un geste du tiroir garde son heure : la première ouverture de ce tiroir après lui l'a compté.
+  const geste = c.collection === 'movements' && c.cle.startsWith('tiroir-') ? await comptageApres(tx, ent, c.cle.slice('tiroir-'.length), la.caisses) : null;
+  if (geste) return geste;
+  // Les autres n'ont que leur jour : d'un jour de la session ouverte sans qu'elle l'ait noté, il était là avant elle.
+  const s = a?.jour ? la.ouvertes.find((x) => a.jour && a.jour >= x.jour && a.jour <= auj) : undefined;
+  return s ? { genre: 'ouverture', session: s.id, muette: s.muette } : null;
 }
 
 // (1.390.371) Un ticket mis sur le compte du client, payé un autre jour : l'argent entre dans le tiroir d'AUJOURD'HUI. Les
@@ -130,7 +180,8 @@ function enEntier(v: unknown, taux: number, decimales: number): bigint {
   return Number.isFinite(n) ? BigInt(Math.round(Math.abs(n) * 10 ** decimales)) * (n < 0 ? -1n : 1n) : 0n;
 }
 
-function fluxDuTiroir(c: ChangementLu, plan: PlanDuDossier, tiroir: string, devise: string, decimales: number): Flux[] {
+// `brut` : tout ce qui bouge dans ce tiroir, même ce qu'un comptage avait déjà vu et que le Z ne recompte pas.
+function fluxDuTiroir(c: ChangementLu, plan: PlanDuDossier, tiroir: string, devise: string, decimales: number, brut = false): Flux[] {
   const o = c.apres;
   if (!estObjet(o)) return [];
   const compte = (id: unknown, mode: unknown) => compteDeTresorerie(plan, texte(id) || null, texte(mode))?.id;
@@ -143,7 +194,10 @@ function fluxDuTiroir(c: ChangementLu, plan: PlanDuDossier, tiroir: string, devi
     // L'ajustement du fond noté à l'ouverture porte sa marque (`ouverture: true`) : le serveur ne reconnaît jamais une saisie à
     // sa phrase française (le catalogue des textes, tests/socle/textes.test.ts). (1.390.386) Et le tiroir qui s'ouvrait
     // (`ouvertureDe`) : pris dans une AUTRE caisse, cet argent sort bien du tiroir de celle-là, que son Z compte.
-    if (c.cle.startsWith('ecart-z-') || (o.ouverture === true && (!texte(o.ouvertureDe) || o.ouvertureDe === tiroir || o.ouvertureAutre === tiroir))) return [];
+    // (1.390.399) L'écart d'un Z, et ce qu'on en reprend, ne sont jamais de l'argent qui passe.
+    if (/^(ecart-z|repris)-/.test(c.cle)) return [];
+    const sienne = o.ouverture === true && (!texte(o.ouvertureDe) || o.ouvertureDe === tiroir);
+    if (brut ? sienne && (!texte(o.ouvertureDe) || c.cle.startsWith('fond-')) : sienne || (o.ouverture === true && o.ouvertureAutre === tiroir) || comptageMarque(o, tiroir)) return [];
     const montant = enEntier(o.amount, 1, decimales);
     const m = montant < 0n ? -montant : montant;
     if (o.kind === 'virement') {

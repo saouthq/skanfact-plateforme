@@ -23,7 +23,7 @@ import { nombreEnTexte } from './lecture.ts';
 import { rendUneIdentite } from '../paie/identite.ts';
 import { etatDeNumerotation, sessionOuverte } from '../caisse/routes.ts';
 import { empreinteDuPoste, PREMIERE, ticketDuPoste } from '../caisse/chaine.ts';
-import { creditAuDela, noterLesPoints, payerParBon, venduPar, verifierLaRecompense, verifierLesBons } from '../caisse/porte.ts';
+import { creditAuDela, noterLesPoints, payerParBon, venduPar, verifierLaRecompense, verifierLesBons, type MouvementEcrit } from '../caisse/porte.ts';
 import { remiseAuDelaDuPlafond } from '../caisse/remise.ts';
 import { codeDuResponsable } from '../caisse/retour.ts';
 import { routesContrats } from './api-contrats.ts';
@@ -117,9 +117,10 @@ export function routesV10(ctx: Contexte): Route<never>[] {
     traiter: async ({ params, corps, qui }, tx) => {
       if (!tx || !qui) throw new Error('transaction attendue');
       // (1.390.399) `remis` : ce que le serveur a écrit ou gardé d'autre que ce qu'on lui envoyait (un numéro de série), avec la raison.
-      const remis: Remis[] = [];
-      const revisions = await appliquer(tx, params.entreprise ?? '', qui.utilisateur, corps.changements as Changement[], { remis });
-      return { corps: { revisions, ...(remis.length ? { remis } : {}) } };
+      // `suite` : un passage d'argent corrigé après un comptage, ce que le serveur reprend de lui-même dans la Trésorerie.
+      const remis: Remis[] = [], suite: MouvementEcrit[] = [], ent = params.entreprise ?? '';
+      const revisions = await appliquer(tx, ent, qui.utilisateur, corps.changements as Changement[], { remis, suite });
+      return { corps: { revisions, ...(remis.length ? { remis } : {}), ...(suite.length && permet(await mesRoles(tx, ent), regleDe('movements', '').voir, false) ? { suite } : {}) } };
     },
   });
 

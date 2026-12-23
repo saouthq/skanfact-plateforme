@@ -14285,7 +14285,7 @@
       <form id="kf" class="grid-2">
         <label class="field span-2 obligatoire">${lbl('Désignation', 'cat.catalog')}<input type="text" name="label" value="${h(it.label)}"></label>
         <label class="field span-2">${lbl('Description', 'cat.description')}<textarea name="description">${h(it.description || '')}</textarea></label>
-        <label class="field">${lbl('Code-barres ou référence', 'cat.code')}<input type="text" name="code" id="cat-code" value="${h(it.code || '')}" autocomplete="off" spellcheck="false" placeholder="Scanne ou tape la référence"></label>
+        <label class="field">${lbl('Code-barres ou référence', 'cat.code')}<input type="text" name="code" id="cat-code" data-attend-code value="${h(it.code || '')}" autocomplete="off" spellcheck="false" placeholder="Scanne ou tape la référence"></label>
         ${/* (plateforme, 05/10/2026) La famille : les onglets de la caisse tactile ; celles déjà données sont proposées. */''}
         <label class="field">${lbl('Famille', 'cat.famille')}<input type="text" name="famille" id="cat-famille" value="${h(it.famille || '')}" list="cat-familles" autocomplete="off" placeholder="${h(C.exempleFamilles(company().activity))}"><datalist id="cat-familles">${[...new Set((data.catalog || []).map(c => String(c.famille || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')).map(f => `<option value="${h(f)}">`).join('')}</datalist></label>
         ${/* (1.390.370) La photo de la tuile, à la caisse : seulement là où la caisse s'ouvre. */''}${bridge.choisirPhotoArticle && !pageCachee('caisse')
@@ -19298,40 +19298,73 @@
   }
   const receptionsDeCommandeUI = id => receptionsF().filter(r => r.orderId === id && !/^annul/.test(r.status || ''));
 
-  // (1.390.399, S38 et S43) La douchette hors de la caisse. Elle tape comme un clavier, plus vite qu'une main, puis Entrée : où que soit le
-  // curseur, `lire` reçoit le code, et la case où il vient de s'écrire reprend ce qu'elle disait. S'arrête quand `repere` quitte la page.
-  // `actif` : la page l'écoute encore, et cette partie-là se voit (l'onglet Inventaire du stock).
-  function ecouterLaDouchette(repere, lire, actif) {
-    let r = { a: -1e9, code: '', champ: null, avant: '' }, tenue = null;
-    const enCours = () => { const c = document.activeElement; return c && c.matches('input, textarea') ? c : null; };
-    const tenir = () => { const c = enCours(); tenue = c && { champ: c, valeur: c.value }; };
-    const ecoute = e => {
-      if (!repere.isConnected) { window.removeEventListener('keydown', ecoute, true); document.removeEventListener('focusin', tenir); return; }
-      if ((actif && !actif()) || $('#modal-root').children.length || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key.length === 1) {
-        const saisie = enCours();
-        r = e.timeStamp - r.a < 50 ? { ...r, code: r.code + e.key } : { code: e.key, champ: saisie, avant: saisie ? saisie.value : '' };
-        r.a = e.timeStamp;
-        return;
-      }
-      if (e.key !== 'Enter') return;
-      // Une douchette lente, ou une case remplie à la main : huit chiffres dans une quantité sont encore un code.
-      const c = document.activeElement, rapide = e.timeStamp - r.a < 200 && r.code.trim().length >= 4, dansLaCase = !rapide && c && c.matches('[data-montant]') && /^\d{8,14}$/.test(C.normCode(c.value));
-      if (!rapide && !dansLaCase) return;
-      e.preventDefault(); e.stopImmediatePropagation();
-      // Le curseur n'était nulle part : la barre a envoyé ce qui se tapait dans la recherche de la page. On en retire le code.
-      const recu = rapide && !r.champ ? enCours() : null;
-      const code = rapide ? r.code.trim() : c.value, champ = recu || (rapide ? r.champ : c);
-      const avant = recu ? (recu.value.endsWith(r.code) ? recu.value.slice(0, -r.code.length) : recu.value) : rapide ? r.avant : tenue && tenue.champ === c ? tenue.valeur : '';
-      // Une liste filtrée pendant la frappe se redessine : la case est une autre, sous le même nom.
-      const ici = champ && (champ.isConnected ? champ : champ.id ? document.getElementById(champ.id) : null);
-      if (ici) { ici.value = avant; ici.dispatchEvent(new Event('input', { bubbles: true })); }
-      r = { a: -1e9, code: '', champ: null, avant: '' };
-      lire(code); tenir();
-    };
-    // Avant tous les autres (la barre, ses raccourcis) : ce que la case disait se lit avant que la première touche ne s'y écrive.
-    window.addEventListener('keydown', ecoute, true); document.addEventListener('focusin', tenir); tenir();
+  // (1.390.399, S38 et S43 ; docs/caisse.md, « La douchette hors de la vente ») LA SCANNETTE. Elle tape comme un clavier, plus vite qu'une main,
+  // puis Entrée. Un seul écouteur pour toute l'application, et une seule question : où suis-je ?
+  //   - une fenêtre est ouverte : elle attend une réponse, pas un article. Un code n'y est ni une quantité ni un montant, et son Entrée ne
+  //     confirme jamais une question (une réception partait sans l'article qu'on venait de scanner) ;
+  //   - la page attend des codes (`ecouterLaDouchette`) : elle les lit, où que soit le curseur, et la case où le code vient de s'écrire reprend
+  //     ce qu'elle disait. L'écoute s'arrête quand `repere` quitte la page ; `actif` : cette partie-là se voit (l'onglet Inventaire du stock) ;
+  //   - une case qui attend un code (`data-attend-code`, une liste qui cherche) le garde.
+  const quiAttend = [];
+  function ecouterLaDouchette(repere, lire, actif) { quiAttend.push({ repere, lire, actif }); }
+  const RIEN_LU = { a: -1e9, code: '', champ: null, avant: '' };
+  let rafaleLue = RIEN_LU, caseTenue = null;
+  const caseDuCurseur = () => { const c = document.activeElement; return c && c.matches('input, textarea, select') ? c : null; };
+  const tenirLaCase = () => { const c = caseDuCurseur(); caseTenue = c && { champ: c, valeur: c.value }; };
+  // Ce qu'une main ne tape pas : le code d'un article connu, celui d'une étiquette (8 à 14 chiffres), une référence en capitales et en chiffres.
+  const ressembleAUnCode = t => { const k = C.normCode(t); return /^\d{8,14}$/.test(k) || /^(?=.*\d)[A-Z0-9][A-Z0-9_./-]{5,}$/.test(String(t).trim()) || !!C.articleParCode(data, k); };
+  // La case reprend ce qu'elle disait. Une liste filtrée pendant la frappe se redessine : la case est une autre, sous le même nom.
+  function rendreLaCase(champ, avant) {
+    const ici = champ && (champ.isConnected ? champ : champ.id ? document.getElementById(champ.id) : null);
+    if (!ici || ici.value === avant) return;
+    ici.value = avant;
+    ici.dispatchEvent(new Event(ici.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
   }
+  function codeDansUneFenetre(e, lu, rapide) {
+    const champ = lu.champ && lu.champ.isConnected ? lu.champ : caseDuCurseur();
+    if (!rapide || (champ && champ.matches('[data-attend-code], .combo-q, textarea'))) return;
+    const code = lu.code.trim();
+    if (!champ || champ.matches('select, [type=radio], [type=checkbox]')) {
+      e.preventDefault(); e.stopImmediatePropagation(); rendreLaCase(champ, lu.avant);
+      toast('Réponds d\'abord à cette fenêtre, puis scanne de nouveau : ce code n\'a pas été pris.', true); return;
+    }
+    // Un nombre : le code n'y reste pas. Un nom, une recherche : il y reste, mais son Entrée n'enregistre pas la fenêtre.
+    const nombre = estNombre(champ) || /^(numeric|none)$/.test(champ.inputMode), chiffres = C.normCode(code);
+    if (nombre ? !(/^\d{8,14}$/.test(chiffres) && !(champ.matches('.d-txt') && chiffres.length < 9)) && !/[A-Za-z]/.test(code) : !ressembleAUnCode(code)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (nombre) { rendreLaCase(champ, lu.avant); champ.select(); toast(`« ${code} » est un code-barres, pas un ${champ.matches('.d-txt') ? 'jour' : 'nombre'} : rien n'a changé.`, true); }
+  }
+  // Avant tous les autres (la barre, ses raccourcis) : ce que la case disait se lit avant que la première touche ne s'y écrive.
+  window.addEventListener('keydown', e => {
+    const k = e.key || '';
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k.length === 1) {
+      // Une touche tenue se répète aussi vite qu'une scannette, et n'en est pas une.
+      if (e.repeat) { rafaleLue = RIEN_LU; return; }
+      const suite = e.timeStamp - rafaleLue.a < 50, c = suite ? null : caseDuCurseur();
+      rafaleLue = suite ? { ...rafaleLue, code: rafaleLue.code + k, a: e.timeStamp } : { code: k, champ: c, avant: c ? c.value : '', a: e.timeStamp };
+      // Une espace, au milieu d'un code, appuierait sur le bouton où est le curseur.
+      if (suite && k === ' ' && !caseDuCurseur()) e.preventDefault();
+      return;
+    }
+    if (k !== 'Enter') return;
+    const lu = rafaleLue, rapide = e.timeStamp - lu.a < 200 && lu.code.trim().length >= 4;
+    rafaleLue = RIEN_LU;
+    if ($('#modal-root').children.length) { codeDansUneFenetre(e, lu, rapide); return; }
+    if (!$('#palette-root').hidden) return;
+    for (let i = quiAttend.length - 1; i >= 0; i--) if (!quiAttend[i].repere.isConnected) quiAttend.splice(i, 1);
+    const page = quiAttend.filter(x => !x.actif || x.actif()).pop();
+    if (!page) return;
+    // Une douchette lente, ou une case remplie à la main : huit chiffres dans une quantité sont encore un code.
+    const c = document.activeElement, dansLaCase = !rapide && c && c.matches('[data-montant]') && /^\d{8,14}$/.test(C.normCode(c.value));
+    if (!rapide && !dansLaCase) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    // Le curseur n'était nulle part : la barre a envoyé ce qui se tapait dans la recherche de la page. On en retire le code.
+    const recu = rapide && !lu.champ ? caseDuCurseur() : null;
+    rendreLaCase(recu || (rapide ? lu.champ : c), recu ? (recu.value.endsWith(lu.code) ? recu.value.slice(0, -lu.code.length) : recu.value) : rapide ? lu.avant : caseTenue && caseTenue.champ === c ? caseTenue.valeur : '');
+    page.lire(rapide ? lu.code.trim() : C.normCode(c.value)); tenirLaCase();
+  }, true);
+  document.addEventListener('focusin', tenirLaCase);
   // L'article d'un code, et combien il en compte : un, ou le poids de l'étiquette d'une balance.
   const articleScanne = code => { const a = C.articleParCode(data, code); return a ? { article: a, qty: 1 } : C.etiquetteDeBalance(data, code); };
   // Le premier champ dont la quantité n'en est pas une ; dit, et montré.
@@ -19448,19 +19481,33 @@
         ? `<div class="warn-box">Reçu en plus de la commande — ${trop.map(h).join('<br>')}. C'est entré en stock ; si c'est une erreur, corrige-le par un mouvement de stock.</div>`
         : `<div class="warn-box">${trop.map(h).join('<br>')}. Vérifie avant de valider : ce qui est reçu en plus entre quand même en stock.</div>`;
     };
-    $$('[data-rq]').forEach(el => { el.oninput = () => { r.lines[Number(el.dataset.rq)].qty = lireChiffre(el); touch(); avis(); $('#rec-totaux').innerHTML = resumeR(); }; });
+    // `aLaMain` : quelqu'un a compté cette ligne (vidée, elle ne l'est plus). La marque suit le brouillon, comme `auScan`. Un code tapé là par la
+    // scannette, puis rendu (`rendreLaCase`, un évènement sans frappe), n'est pas un compte : la case reprend la marque qu'elle avait en y entrant.
+    let entree = { valeur: '', marque: false };
+    $$('[data-rq]').forEach(el => {
+      const l = r.lines[Number(el.dataset.rq)];
+      el.onfocus = () => { entree = { valeur: el.value, marque: !!l.aLaMain }; };
+      el.oninput = e => {
+        l.qty = lireChiffre(el);
+        if (el.value.trim() && (e.inputType || el.value !== entree.valeur || entree.marque)) l.aLaMain = true; else delete l.aLaMain;
+        touch(); avis(); $('#rec-totaux').innerHTML = resumeR();
+      };
+    });
     // (1.390.399, S38) Chaque article scanné ajoute un à sa ligne. Les quantités arrivent préremplies avec ce que la commande attend : au
-    // premier scan, celles des articles à code repartent de zéro (sinon on validerait une livraison sans l'avoir déballée), et se remettent.
-    const redireLignes = () => { $$('[data-rq]').forEach(el => { el.value = frChiffre(r.lines[Number(el.dataset.rq)].qty); }); avis(); $('#rec-totaux').innerHTML = resumeR(); };
+    // premier scan, celles des articles à code que personne n'a comptées repartent de zéro (sinon on validerait une livraison sans l'avoir
+    // déballée), et se remettent. Une quantité tapée est un compte : elle reste, même tapée hier dans le brouillon.
+    const resteACompter = l => { const x = autres && Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null; return !!C.normCode((C.itemOfLine(l, data) || {}).code) && !l.aLaMain && (!x || Math.abs((Number(l.qty) || 0) - Math.max(0, C.round3(x.commandee - x.recue))) < 0.0005); };
+    const redireLignes = () => { $$('[data-rq]').forEach(el => { el.value = frChiffre(r.lines[Number(el.dataset.rq)].qty); if (el === document.activeElement) el.onfocus(); }); avis(); $('#rec-totaux').innerHTML = resumeR(); };
     const compterScan = code => {
       const lu = articleScanne(code);
       if (!lu) return toast(`Aucun article ne porte le code « ${code} ».`, true);
       const siennes = r.lines.map((l, i) => i).filter(i => (C.itemOfLine(r.lines[i], data) || {}).id === lu.article.id);
       if (!siennes.length) return toast(`« ${lu.article.label} » n'est pas sur cette réception : rien n'est compté.`, true);
       if (!r.auScan) {
-        const avant = r.lines.map(l => l.qty), aCode = l => !!C.normCode((C.itemOfLine(l, data) || {}).code), sans = r.lines.filter(l => !aCode(l)).length;
-        r.auScan = true; r.lines.forEach(l => { if (aCode(l)) l.qty = 0; });
-        toastUndo(`Tu comptes à la douchette : les quantités repartent de zéro.${sans ? ` ${pl(sans, 'ligne')} sans code-barres : compte-${sans > 1 ? 'les' : 'la'} à la main.` : ''}`, () => { if (!$('#rec-scan')) return; r.auScan = false; r.lines.forEach((l, i) => { l.qty = avant[i]; }); redireLignes(); });
+        const avant = r.lines.map(l => l.qty), aCode = l => !!C.normCode((C.itemOfLine(l, data) || {}).code), sans = r.lines.filter(l => !aCode(l) && !l.aLaMain).length;
+        const zero = r.lines.filter(resteACompter), gardees = r.lines.filter(l => aCode(l) && !zero.includes(l)).length;
+        r.auScan = true; zero.forEach(l => { l.qty = 0; });
+        toastUndo(`Tu comptes à la douchette : ${zero.length ? 'les quantités de la commande repartent de zéro' : 'chaque article scanné ajoute un'}.${gardees ? ` ${pl(gardees, 'ligne')} déjà ${gardees > 1 ? 'comptées' : 'comptée'} à la main ${gardees > 1 ? 'gardent leur' : 'garde sa'} quantité.` : ''}${sans ? ` ${pl(sans, 'ligne')} sans code-barres : compte-${sans > 1 ? 'les' : 'la'} à la main.` : ''}`, () => { if (!$('#rec-scan')) return; r.auScan = false; r.lines.forEach((l, i) => { l.qty = avant[i]; }); redireLignes(); });
       }
       // Un article sur deux lignes de la commande : la première qui attend encore quelque chose.
       const attend = i => { const x = autres && Number.isInteger(r.lines[i].ligneCommande) ? autres.lignes[r.lines[i].ligneCommande] : null; return !x || (Number(r.lines[i].qty) || 0) < x.commandee - x.recue; };
@@ -19482,7 +19529,7 @@
       if (v.depotId) r.depotId = v.depotId;
       if (valider) {
         if (!r.lines.some(l => Number(l.qty) > 0)) { toast('Rien n\'est reçu : saisis au moins une quantité reçue, ou supprime cette réception.', true); return false; }
-        r.lines = r.lines.filter(l => Number(l.qty) > 0); delete r.auScan;
+        r.lines = r.lines.filter(l => Number(l.qty) > 0); delete r.auScan; r.lines.forEach(l => { delete l.aLaMain; });
         r.status = 'validée';
         r.number = r.number || C.numeroSuivant(data, receptionsF(), 'BR', r.date);
         r.validatedTs = Date.now();

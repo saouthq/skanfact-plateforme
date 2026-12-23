@@ -22,6 +22,7 @@ import { enNombreV10, nombreEnTexte } from '../v10/lecture.ts';
 import { codeDeLEcran, commeLaV10 } from '../v10/teif.ts';
 import { rendre, t } from '../../textes/index.ts';
 import { filtrer, mesRoles } from '../v10/droits.ts';
+import { ecartRestant } from './comptages.ts';
 import { argentEntreCaisses } from './entre-caisses.ts';
 import { codeDuResponsable } from './retour.ts';
 import { compteDuTiroir } from './sortie.ts';
@@ -67,7 +68,7 @@ export async function soldesDesTiroirs(tx: Transaction, ent: string, comptes: st
 }
 
 // Le mouvement d'une ouverture encore à préciser : une entrée ou une sortie de ce tiroir, sans contrepartie.
-const aDire = (m: Json) => m.ouverture === true && (m.kind === 'autre-entree' || m.kind === 'autre-sortie') && !texte(m.compte);
+export const aDire = (m: Json) => m.ouverture === true && (m.kind === 'autre-entree' || m.kind === 'autre-sortie') && !texte(m.compte);
 
 // D'où vient l'argent (ou où il est allé) : le gérant, un autre compte de l'entreprise (une banque, une autre caisse), un manque.
 // Une origine qui ne va pas avec le sens de l'écart, ou un compte disparu : à préciser, jamais devinée.
@@ -87,7 +88,7 @@ async function selonOrigine(tx: Transaction, ent: string, tiroir: string, entree
   return { kind: entree ? 'autre-entree' : 'autre-sortie', accountId: tiroir, compte: '', label: dit(entree ? 'caisse.fond.entree_a_preciser' : 'caisse.fond.sortie_a_preciser') };
 }
 
-const rangSuivant = async (tx: Transaction, ent: string) => Number((await tx.query(`select coalesce(max(rang), -1) + 1 n from socle.dossier_v10 where entreprise = $1 and collection = 'movements'`, [ent])).rows[0].n);
+export const rangSuivant = async (tx: Transaction, ent: string) => Number((await tx.query(`select coalesce(max(rang), -1) + 1 n from socle.dossier_v10 where entreprise = $1 and collection = 'movements'`, [ent])).rows[0].n);
 
 // À l'ouverture : l'écart entre ce que le tiroir contient et ce que SkanFact gardait pour lui, noté du jour. Aucun écart, rien.
 export async function noterLeFond(tx: Transaction, ent: string, utilisateur: string, o: { session: string; tiroir: string; fond: bigint; origine: string; decimales: number }) {
@@ -135,12 +136,12 @@ async function memesSommes(tx: Transaction, ent: string, fond: Json, decimales: 
 // 1 210 tapés pour 1 120 : le Z du soir annonçait 90 dinars manquants, sortis au 658, et l'ouverture en gardait 90 de trop, sans
 // contrepartie. Rien ne manquait. Ce qu'une ouverture a fait au tiroir : en plus, positif ; en moins, négatif.
 // Retouché dans la Trésorerie et rangé sur un autre compte, il n'y fait plus rien.
-const valeurDuFond = (m: Json, tiroir: string, decimales: number) => m.accountId !== tiroir && m.versAccountId !== tiroir ? 0n : (m.kind === 'virement' ? m.versAccountId === tiroir : ['apport', 'pret', 'autre-entree'].includes(texte(m.kind))) ? enEntier(m.amount, decimales) : -enEntier(m.amount, decimales);
-const mouvementDuFond = async (tx: Transaction, ent: string, session: string, verrou = false) => (await tx.query(`select cle, rang, revision, contenu from socle.dossier_v10
+export const valeurDuFond = (m: Json, tiroir: string, decimales: number) => m.accountId !== tiroir && m.versAccountId !== tiroir ? 0n : (m.kind === 'virement' ? m.versAccountId === tiroir : ['apport', 'pret', 'autre-entree'].includes(texte(m.kind))) ? enEntier(m.amount, decimales) : -enEntier(m.amount, decimales);
+export const mouvementDuFond = async (tx: Transaction, ent: string, session: string, verrou = false) => (await tx.query(`select cle, rang, revision, contenu from socle.dossier_v10
   where entreprise = $1 and collection = 'movements' and cle = 'fond-' || $2${verrou ? ' for update' : ''}`, [ent, session])).rows[0] as LigneDuDossier | undefined;
-const absolu = (n: bigint) => (n < 0n ? -n : n);
+export const absolu = (n: bigint) => (n < 0n ? -n : n);
 // L'argent pris à une autre caisse, ou passé à elle : son tiroir en dépend, une correction du fond n'y touche pas.
-async function autreCaisse(tx: Transaction, ent: string, m: Json, tiroir: string): Promise<string | null> {
+export async function autreCaisse(tx: Transaction, ent: string, m: Json, tiroir: string): Promise<string | null> {
   if (m.kind !== 'virement') return null;
   const autre = texte(m.accountId) === tiroir ? texte(m.versAccountId) : texte(m.accountId);
   return ((await tx.query(`select contenu->>'name' nom from socle.dossier_v10 where entreprise = $1 and collection = 'accounts' and cle = $2 and contenu->>'kind' = 'caisse'`, [ent, autre])).rows[0]?.nom as string | undefined) ?? null;
@@ -172,7 +173,7 @@ const ceQuIlManque = async (tx: Transaction, ent: string, s: Session, tiroir: st
 // La réponse du responsable est parfois un mouvement qu'il avait déjà noté (`deja:`) : ce mouvement porte alors la session.
 const ditAilleurs = async (tx: Transaction, ent: string, session: string) => Boolean((await tx.query(`select 1 from socle.dossier_v10 where entreprise = $1 and collection = 'movements' and contenu->>'ouvertureSession' = $2 limit 1`, [ent, session])).rowCount);
 // Ce que l'ouverture laisse à préciser : de l'argent en plus ou en moins, sans contrepartie, daté du jour donné.
-async function resteADire(tx: Transaction, ent: string, session: string, tiroir: string, v: bigint, date: string, decimales: number): Promise<Json> {
+export async function resteADire(tx: Transaction, ent: string, session: string, tiroir: string, v: bigint, date: string, decimales: number): Promise<Json> {
   const contenu: Json = { id: `fond-${session}`, date, method: 'especes', reference: rendre(t('caisse.fond.reference'), 'fr'), ouverture: true, ouvertureDe: tiroir,
     ...await selonOrigine(tx, ent, tiroir, v > 0n, ''), amount: enNombreV10(versTexte(absolu(v), decimales)) };
   // Ce qui était noté jusqu'ici est compris dans ce reste, et ne l'explique pas ; sauf ce que la caisse compte comme sorti ou entré dans sa
@@ -220,7 +221,7 @@ async function direMalTape(tx: Transaction, ent: string, utilisateur: string, se
   const manque = s.fermee ? 0n : await ceQuIlManque(tx, ent, s, tiroir, contenuDuTiroir, decimales);
   const v = m ? valeurDuFond(m.contenu, tiroir, decimales) : s.fermee ? (await ditAilleurs(tx, ent, s.id) ? 0n : depuisTexte(s.fondEcart ?? '0', decimales)) : manque, apres = BigInt(s.fond) - v;
   if (!m && v === 0n) throw new Refus('caisse.fond_deja_dit');
-  if (s.fermee ? !malTapeApresZ(v, BigInt(s.ecart ?? 0)) : apres < 0n) throw new Refus('caisse.fond_origine');
+  if (s.fermee ? !malTapeApresZ(v, await ecartRestant(tx, ent, s.id, decimales)) : apres < 0n) throw new Refus('caisse.fond_origine');
   await tracer(tx, ent, 'caisse.fond.preciser', { type: 'session_caisse', id: s.id }, { fond: versTexte(BigInt(s.fond), decimales) }, { origine: 'mal-tape', fond: versTexte(apres, decimales) });
   if (!s.fermee) return [await changerLeFond(tx, ent, utilisateur, s, tiroir, apres, manque, null, decimales)].filter((x) => x !== null);
   const base = m ? m.contenu : await resteADire(tx, ent, s.id, tiroir, v, s.jour, decimales);
@@ -294,7 +295,7 @@ export async function fondsAPreciser(tx: Transaction, ent: string, decimales: nu
   const fonds = [];
   for (const f of l) {
     if (!aDire(f.contenu)) continue;
-    const v = valeurDuFond(f.contenu, texte(f.contenu.accountId), decimales), auZ = f.ecart === null ? null : BigInt(f.ecart);
+    const v = valeurDuFond(f.contenu, texte(f.contenu.accountId), decimales), auZ = f.ecart === null ? null : await ecartRestant(tx, ent, f.session, decimales);
     // (1.390.397) « Le fond était mal tapé » : tant que la caisse est ouverte, ou quand son Z a trouvé l'inverse. `ecartZ` : à montrer avec.
     const malTape = auZ === null ? BigInt(f.fond) - v >= 0n : malTapeApresZ(v, auZ);
     fonds.push({ session: f.session, caisse: f.caisse, qui: f.qui, le: f.le, ...(malTape ? { malTape, fond: versTexte(BigInt(f.fond), decimales), garde: versTexte(BigInt(f.fond) - v, decimales) } : {}), ...(malTape && auZ !== null ? { ecartZ: versTexte(auZ, decimales) } : {}), entree: f.contenu.kind === 'autre-entree', montant: versTexte(enEntier(f.contenu.amount, decimales), decimales), compte: texte(f.contenu.accountId), date: texte(f.contenu.date),

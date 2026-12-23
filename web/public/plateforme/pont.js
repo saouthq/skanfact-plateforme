@@ -384,7 +384,7 @@
         const k = `${c.collection}\u0000${c.cle}`;
         const rev = r.revisions[j] && r.revisions[j].revision;
         if (c.contenu === null) { vu.delete(k); base.delete(k); } else { vu.set(k, { json: JSON.stringify(c.contenu), rang: c.rang, revision: rev }); base.set(k, rev); }
-      }
+      } if (r.suite) /** @type {any} */ (window).skanfact.suiteDesMouvements(r.suite); // (1.390.399) ce que le serveur en a repris (modules/caisse/pont)
       if (Array.isArray(r.remis)) rendre(r.remis, data);
     }
     garderLaCopie();
