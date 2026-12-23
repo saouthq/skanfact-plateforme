@@ -737,8 +737,8 @@ montre, la pièce choisie à côté (« La saisir dans la grille »). Sur « Tou
 
 - **À saisir** (S3) : la fiche se remplit de ce qui est su, et chaque champ dit d'où il vient : « lu sur la pièce » (la
   lecture du classeur), « comme ses 4 factures » (les écritures d'avant du même fournisseur : sa charge, son taux de
-  TVA, son compte), « numéro suivant » (le journal des achats), « date d'arrivée : mets celle de la pièce ». Aucun taux
-  n'est écrit dans le code : la liste vient des taux que ce dossier a déjà écrits sur ses achats, plus « Autre taux… ».
+  TVA, son compte), « numéro suivant » (le journal des achats), « date d'arrivée : mets celle de la pièce ». Les taux et le
+  numéro proposés : « La fiche part de ce que la pièce dit », plus bas (1.390.387).
   Un ticket se propose « Sans TVA récupérable » (un ticket n'est pas une facture, À VÉRIFIER). L'écriture qui s'écrit se
   montre (hors taxe, TVA au compte de TVA déductible, fournisseur ; en millimes, la TVA étant le reste). Une ligne du
   relevé sans écriture, du même montant et à dix jours au plus : « **Payée par carte le 24/09** », cochée : le règlement
@@ -774,11 +774,43 @@ montre, la pièce choisie à côté (« La saisir dans la grille »). Sur « Tou
 
 Écarts voulus avec la maquette : un mois sans pièce garde la grille visible sous sa phrase (au lieu d'un aperçu grisé) ;
 « Au kilomètre » est la grille d'une écriture à la fois, la pièce à côté (pas encore le journal du mois ligne à ligne) ; le
-timbre et la FODEC d'une pièce ne se lisent pas encore (la lecture ne les rend pas) ; le surlignage de ce qui a été lu sur
-la photo n'existe pas (la lecture ne rend pas de positions). Serveur : la fiche du dossier accepte `sansVerifier`
+surlignage de ce qui a été lu sur la photo n'existe pas (le cabinet ne garde pas les positions). Serveur : la fiche du dossier accepte `sansVerifier`
 (`serveur/cabinet/routes.ts`), le pont `sansVerifier(id, liste)`. Écran : `web/public/v10/cabinet/app.js` (« La Saisie
 face à la pièce »), `web/public/plateforme/saisie.css`. Essai : `tests/web/cabinet-saisie-piece.test.ts` ; preuves
 « saisie 1 » à « saisie 11 ».
+
+### La fiche part de ce que la pièce dit (1.390.387, 23/12/2026)
+
+Un essai comptable : l'IA lisait la TVA et le timbre d'une facture de gasoil, le cabinet les jetait, et la fiche refaisait la TVA
+en partant du total timbré (1 661,824 au lieu de 1 661,664, sur presque chaque facture) ; elle proposait « 9,9 % · comme sa
+dernière facture », et le numéro de la facture d'un autre fournisseur. La lecture garde maintenant son **détail** (base `0287`,
+`serveur/cabinet/detail-lecture.ts`) : le timbre, la TVA de chaque taux, la nature de la pièce, ce qui ne retombe pas et ce que
+l'IA a mal lu. Le calcul est celui des achats du client (`docs/achats.md`, « Le modèle lit, le code calcule ») ; rien de plus ne
+part chez l'IA.
+
+- **Tout retombe** (net à payer compris) : le timbre se remplit, la TVA prend « **Celle(s) de la pièce** », une ligne de TVA par
+  taux, chacune au millime de la pièce ; la charge est le reste (hors taxes, timbre, FODEC). La fiche montre l'addition.
+- **Quelque chose ne retombe pas** : le timbre se remplit, la TVA reste proposée comme avant, une ligne ambre dit l'écart, et
+  l'enregistrement le redemande, comme une hésitation de l'IA (« PR-588 ou PR-568 ? »). Rien n'est interdit. Un total corrigé à la
+  main ne bloque pas : à un seul taux, la TVA se recalcule.
+- **Deux « sans TVA » tiennent** : un ticket (il n'est pas une facture : À VÉRIFIER) et un fournisseur dont la dernière pièce est
+  sans TVA récupérable ; « Celle de la pièce » reste au choix. **Un avoir** s'écrit à l'envers ; un clic en refait une facture.
+- **« Plusieurs taux… »** : un taux et sa TVA par ligne, pour une pièce pas lue ou mal lue ; les taux viennent de la pièce, ou de
+  sa dernière facture.
+- **Seuls de vrais taux se proposent** : ceux de SkanFact (7, 13, 19 %) et un taux entier qu'une ligne de TVA du dossier écrit
+  (« TVA 12 % »). Le rapport TVA / hors taxes d'une facture à plusieurs taux, importée sur une seule ligne de TVA, n'en est pas
+  un : la fiche dit « sa dernière facture n'a pas un seul taux ». Un reste d'un dinar au plus (le timbre) n'y change rien.
+- **Le numéro de la pièce** : la série des tickets du dossier ; sinon la suite du journal, si les pièces d'avant de CE fournisseur
+  la portent (le cabinet numérote lui-même) ; sinon le numéro lu ; sinon la suite, si elle sert à plusieurs fournisseurs (« Station
+  Petrolia » et « STATION PETROLIA SARL » n'en font qu'un).
+- **Avant d'écrire**, la fiche et la grille comparent aussi la TVA et le numéro à ceux de la pièce. « À vérifier » et « Déjà
+  saisie ? » montrent la TVA lue. La grille reçoit d'un coup la charge, la TVA de chaque taux et le fournisseur.
+- **Une pièce lue avant** n'a que son total : « Relire la pièce, avec son timbre et sa TVA ». Les écritures déjà validées ne
+  changent pas toutes seules.
+
+À VÉRIFIER avec un comptable : le compte du timbre d'un achat (dans la charge aujourd'hui, comme chez le client). Écran :
+`modules/socle/ecrans/cabinet/lecture.js`. Essais : `tests/cabinet/lecture-detail-1390-387.test.ts`,
+`tests/web/cabinet-lecture-1390-387.test.ts` ; preuves V26L à V26Z.
 
 ### La Banque : l'état, les règles et l'import en pages (1.209.0, 31/10/2026)
 

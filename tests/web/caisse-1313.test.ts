@@ -110,7 +110,7 @@ describe('la caisse 1.313.0 : la journée d\'une épicerie, vue de partout', () 
     await p.locator('#cs-fond').fill('50');
     await expect.poll(async () => net(await p.locator('#cs-fond-ecart p').innerText().catch(() => ''))).toBe('Ta caisse, dans la Trésorerie, a 0,000 DT : les 50,000 DT de plus y entrent à l\'ouverture.');
     expect(await p.locator('#cs-fond-origine option:checked').innerText()).toBe('apportés par le gérant');
-    expect((await p.locator('#cs-fond-origine option').allInnerTexts()).map(net)).toEqual(['apportés par le gérant', 'retirés de « Banque de l\'Habitat »']);
+    expect((await p.locator('#cs-fond-origine option').allInnerTexts()).map(net)).toEqual(['apportés par le gérant', 'retirés de « Banque de l\'Habitat »', 'je le dirai plus tard']);
     await photo('a-ouverture');
     await p.locator('#cs-ouvrir').click();
     await expect.poll(() => toast(p), { timeout: 10_000 }).toBe('Caisse ouverte, fond de caisse 50,000 DT ; fond de caisse apporté par le gérant : 50,000 DT, noté dans la Trésorerie');
@@ -148,7 +148,7 @@ describe('la caisse 1.313.0 : la journée d\'une épicerie, vue de partout', () 
     await expect.poll(() => toast(p), { timeout: 10_000 }).toBe(`Avoir AVO-${an}-001 : 1,284 DT rendus.`);
     await p.locator('#cs-tabs [data-tab=tickets]').click();
     const ventes = p.locator('#cs-ventes');
-    await expect.poll(async () => net(await ventes.innerText().catch(() => '')), { timeout: 10_000 }).toBe(`Ventes du jour, retours déduits i 54,300 DT 55,584 DT vendus en 3 tickets − 1,284 DT en 1 retour (AVO-${an}-001)`);
+    await expect.poll(async () => net(await ventes.innerText().catch(() => '')), { timeout: 10_000 }).toBe(`Ventes du jour, retours déduits i 54,300 DT 55,584 DT vendus en 3 tickets − 1,284 DT en 1 retour (AVO-${an}-001) · TVA nette 8,549 DT`);
     await photo('b-tickets');
     // D. Le soir : 66 DT dans le tiroir (un billet de 50, un de 10, une pièce de 5, une de 1) ; il manque 159 millimes.
     await p.locator('#cs-tabs [data-tab=vendre]').click();
@@ -178,7 +178,7 @@ describe('la caisse 1.313.0 : la journée d\'une épicerie, vue de partout', () 
     expect(net(await p.locator('#cs-fond-ecart').innerText())).toBe('');
     await p.locator('#cs-fond').fill('60');
     await expect.poll(async () => net(await p.locator('#cs-fond-ecart p').innerText().catch(() => ''))).toBe('Ta caisse, dans la Trésorerie, a 66,000 DT : les 6,000 DT qui manquent en sortent à l\'ouverture.');
-    expect((await p.locator('#cs-fond-origine option').allInnerTexts()).map(net)).toEqual(['versés à « Banque de l\'Habitat »', 'pris par le gérant', 'un manque : sortis sans être notés']);
+    expect((await p.locator('#cs-fond-origine option').allInnerTexts()).map(net)).toEqual(['versés à « Banque de l\'Habitat »', 'pris par le gérant', 'un manque : sortis sans être notés', 'je le dirai plus tard']);
     await p.locator('#cs-fond-origine').selectOption('retrait');
     await p.locator('#cs-ouvrir').click();
     await expect.poll(() => toast(p), { timeout: 10_000 }).toBe('Caisse ouverte, fond de caisse 60,000 DT ; espèces du tiroir prises par le gérant : 6,000 DT, noté dans la Trésorerie');

@@ -23,13 +23,15 @@ const commande = (lang?: string) => ({ id: 'cf1', type: 'commandeFournisseur', n
   ] });
 
 describe('(1.390.204) les unités s\'accordent, et les petits mots disent juste', () => {
-  it('le bon de commande imprimé accorde ses unités en français, pas en anglais ni les abréviations', () => {
+  it('le bon de commande imprimé accorde ses unités, en français comme en anglais, et laisse les abréviations', () => {
     const fr = C.documentHtml(commande(), { name: 'Torréfaction du Sahel' }, company);
     expect(fr).toContain('<span class="unit"> paquets</span>');
     expect(fr).toContain('<span class="unit"> sac</span>');
     expect(fr).toContain('<span class="unit"> L</span>');
     const en = C.documentHtml(commande('en'), { name: 'Torréfaction du Sahel' }, company);
-    expect(en).toContain('<span class="unit"> paquet</span>');
+    // (1.390.388, Y8) Une pièce en anglais dit l'unité en anglais, accordée aussi.
+    expect(en).toContain('<span class="unit"> packs</span>');
+    expect(en).toContain('<span class="unit"> L</span>');
   });
   it('« Solder la commande ? » accorde l\'unité et cite la désignation', () => {
     const c = sansCommentaires(lire('modules/socle/ecrans/entreprise/app-1.js'));

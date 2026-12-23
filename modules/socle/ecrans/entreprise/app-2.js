@@ -59,7 +59,7 @@
     const opts = sel => deps.map(d => `<option value="${h(d.id)}" ${d.id === sel ? 'selected' : ''}>${h(d.nom)}</option>`).join('');
     // (1.390.356, essai C) Depuis Stock, un transfert porte PLUSIEURS articles (le réassort d'un magasin) : une ligne par
     // article, chacune avec ce que le dépôt de départ en a. Depuis la fiche d'un article ou une alerte, il reste sur lui.
-    const choix = items.map(c => ({ v: c.id, label: c.label, sub: c.unit || '', text: c.label }));
+    const choix = articlesDuStock(items);
     const ligneHtml = i => `<div class="tr-ligne" data-ligne="${i}"><div class="field obligatoire">${i ? '' : lbl('Article', 'stk.adjustItem')}${combo({ name: `item${i}`, value: '', items: choix, placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}</div>
         <label class="field">${i ? '' : 'Quantité'}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="qty${i}" class="num" aria-label="Quantité, ligne ${i + 1}"></label>
         <small class="muted trf-dispo" data-dispo="${i}"></small>${i ? `<button type="button" class="btn btn-sm btn-ghost" data-retirer="${i}" aria-label="Retirer la ligne ${i + 1}" title="Retirer cette ligne">×</button>` : ''}</div>`;
@@ -76,7 +76,7 @@
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="tr-ok">Transférer</button></div>`,
     (root, fermer) => {
-      const lier = i => bindCombo($(`[data-combo=item${i}]`, root), { items: choix.map(c => ({ v: c.v, label: c.label, text: c.text })), placeholder: '— Choisir un article —' });
+      const lier = i => bindCombo($(`[data-combo=item${i}]`, root), { items: choix, placeholder: '— Choisir un article —' });
       if (!fixe) lier(0);
       // Ce que le dépôt de départ a, lu avant de taper (essai « stock », 14/12/2026) : on ne découvrait le manque qu'au refus.
       const qteDe = (art, v) => (C.stockParDepot(data, art.id, v.date || C.today()).find(x => x.depotId === v.de) || { qty: 0 }).qty;
@@ -148,7 +148,7 @@
       <form id="adf" class="grid-2">
         ${dateFieldHtml(lbl('Date', 'stk.adjustDate'), 'date', a.date, { obligatoire: true })}
         <div class="field obligatoire">${lbl('Article', 'stk.adjustItem')}
-          ${combo({ name: 'itemId', value: a.itemId, items: items.map(c => ({ v: c.id, label: c.label, sub: c.unit || '', text: c.label })), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}
+          ${combo({ name: 'itemId', value: a.itemId, items: articlesDuStock(items), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}
         </div>
         <label class="field">${lbl('Nature', 'stk.moveKind')}<select name="source">${C.MOVE_SOURCES.filter(([k]) => naturesPermises.includes(k)).map(([v, l]) => `<option value="${v}" ${a.source === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${field(`<span class="fl"><span id="adj-qlbl">Quantité sortie</span> ${info('stk.adjustQty')}</span>`, 'qty', '', 'number', 'step="0.01" class="num" placeholder="ex. 10"')}
@@ -161,7 +161,7 @@
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
       (root, close) => {
-        bindCombo($('[data-combo=itemId]', root), { items: items.map(c => ({ v: c.id, label: c.label, text: c.label })), placeholder: '— Choisir un article —' });
+        bindCombo($('[data-combo=itemId]', root), { items: articlesDuStock(items), placeholder: '— Choisir un article —' });
         // Le libellé et l'invite suivent la nature : une casse ou de la matière utilisée se saisit en
         // quantité SORTIE, positive, et `C.qteMouvement` la signe ; seuls l'inventaire et l'ajustement
         // restent signés. Le libellé change EN PLACE (même ligne, même largeur) : rien ne descend.
@@ -231,11 +231,29 @@
     const d = e.detail || {}, v = $('#view');
     if (d.n > 0) ailleursVu = d;
     if (!v || $('#maj-ailleurs') || !(d.n > 0)) return;
-    const morceaux = [d.documents > 0 ? `${pl(d.documents, 'pièce')} faite${sPl(d.documents)} ou changée${sPl(d.documents)}` : '', d.clients > 0 ? `${pl(d.clients, 'fiche client', 'fiches clients')}` : ''].filter(Boolean);
-    const quoi = morceaux.length ? `${morceaux.join(' et ')} sur un autre poste` : `${d.n > 1 ? 'Des changements faits' : 'Un changement fait'} sur un autre poste`;
+    const morceaux = [d.documents > 0 ? `${pl(d.documents, 'pièce')} faite${sPl(d.documents)} ou changée${sPl(d.documents)}` : '', d.clients > 0 ? `${pl(d.clients, 'fiche client', 'fiches clients')}` : '',
+      d.articles > 0 ? `${pl(d.articles, 'article')} du catalogue` : ''].filter(Boolean);
+    const quoi = morceaux.length ? `${morceaux.length > 2 ? `${morceaux[0]}, ${morceaux[1]}` : morceaux[0]}${morceaux.length > 1 ? ` et ${morceaux[morceaux.length - 1]}` : ''} sur un autre poste` : `${d.n > 1 ? 'Des changements faits' : 'Un changement fait'} sur un autre poste`;
     v.insertAdjacentHTML('afterbegin', `<div class="banner info" id="maj-ailleurs" role="status"><span><b>${h(quoi)} depuis ton ouverture.</b> Cette page ne ${d.n > 1 ? 'les' : 'le'} montre pas encore : ses listes et ses totaux datent de ton ouverture.</span><button type="button" class="btn" id="maj-ailleurs-ok">Mettre à jour</button></div>`);
     $('#maj-ailleurs-ok').onclick = () => location.reload();
   });
+  // (1.390.388, Y18) Un rôle retiré pendant que la page est ouverte (modules/socle/pont/entreprise.js) : elle se vide tout de
+  // suite de ce qu'elle montrait, dit pourquoi, et se relit avec les droits du jour. Le refus seul laissait la page d'avant,
+  // ses listes et ses PDF, jusqu'au rechargement ; et la case refusée gardait un chiffre que personne n'avait enregistré.
+  const DROITS_CHANGES = 'skanfact.droits_changes';
+  window.addEventListener('skanfact-droits', e => {
+    const sorti = !!(e.detail && e.detail.sorti);
+    bridge.setDirty(false);
+    $('#modal-root').innerHTML = ''; $('#nav').hidden = true;
+    $('#view').innerHTML = `<div class="banner" role="alert"><span><b>${sorti ? 'Tu n\'as plus accès à cette entreprise.' : 'Tes droits dans cette entreprise ont changé.'}</b> La page se met à jour.</span></div>`;
+    try { if (!sorti) sessionStorage.setItem(DROITS_CHANGES, '1'); } catch (_) { /* la page se relit sans le redire */ }
+    if (sorti) location.replace('/'); else location.reload();
+  });
+  const direDroitsChanges = () => {
+    try { if (!sessionStorage.getItem(DROITS_CHANGES)) return; sessionStorage.removeItem(DROITS_CHANGES); } catch (_) { return; }
+    $('#view').insertAdjacentHTML('afterbegin', '<div class="banner info" id="droits-changes" role="status"><span><b>Tes droits dans cette entreprise ont changé.</b> La page montre maintenant ce que ton rôle permet ; une saisie pas encore enregistrée n\'a pas été gardée.</span><button type="button" class="btn">Compris</button></div>');
+    $('#droits-changes button').onclick = () => $('#droits-changes').remove();
+  };
   // (1.357.9, L11 ; 1.390.369, L20 ; docs/leger.md) Ni la feuille de la caisse tactile (`plateforme/caisse.css`, toute sous
   // `body.mode-caisse`, `.ct-*` et `.cs-*`), ni son écran (`caisse.js`, 126 Ko) ne partent avec la première ouverture : la
   // caisse les attend (« Un instant… », puis la caisse), une fois. Sans réseau et jamais chargés, la caisse le dit et
@@ -250,7 +268,8 @@
         refusComptes, $, formValues, refus, save, vers, pct, $$, closedBlock, licenceBlock, motifDuRole,
         info, render, pl, sPl, etatVide, catalogForm, peutEcrireDossier, articleNeuf, toastUndo,
         clientItems, accountForm, modeleCompte, quiCreeLesComptes, confirmDialog, dateFieldHtml,
-        bindDateFields, nomClientPiece, caisseState, CAISSE_TABS,
+        bindDateFields, nomClientPiece, caisseState, CAISSE_TABS, importerTableau,
+        inviter: () => appelGuide('caisse', false, true), taireLInvitation: fermerAppelGuide,
         donnees: () => data, licence: () => licence });
       return !!(ecranCaisse && feuille);
     });
@@ -357,7 +376,8 @@
       // (essai « stock », 14/12/2026) Filtrée sur un dépôt, la valeur est celle du dépôt (sa quantité au coût moyen de
       // l'article), pas celle du total : l'Entrepôt affichait 888,801 DT, la valeur de tous les dépôts.
       const valeur = r => dep ? Math.max(0, C.round3((qDep.get(r.itemId) || 0) * r.cmp)) : Math.max(0, r.value);
-      const rows = t.rows.filter(r => (!q || C.correspondRecherche(`${r.label || ''} ${r.location || ''}`, q))
+      const codes = q ? codesEtFamilles() : null;
+      const rows = t.rows.filter(r => (!q || C.correspondRecherche(`${r.label || ''} ${r.location || ''} ${codes.get(r.itemId)}`, q))
         && (!s.only || (s.only === 'alerte' ? (r.low || r.negative || r.negatifDepots.length) : (dep ? qDep.get(r.itemId) : r.qty) > 0)));
       // Paginé comme toute liste (2.2.0) : cent vingt articles faisaient six mille pixels. Le total,
       // lui, porte la sélection entière, jamais la page (2.2.0, 7.16.0).
@@ -616,7 +636,8 @@
       // Paginé : le comptage d'un article d'une autre page reste dans `s.counts`, et les écarts se
       // calculent sur TOUS les articles (`etatInventaire`), pas sur la page affichée.
       const qInv = String(s.invQ || '').trim();
-      const invPage = paginate(qInv ? rows.filter(r => C.correspondRecherche(r.label || '', qInv)) : rows, s.inv);
+      const codes = qInv ? codesEtFamilles() : null;
+      const invPage = paginate(qInv ? rows.filter(r => C.correspondRecherche(`${r.label || ''} ${codes.get(r.itemId)}`, qInv)) : rows, s.inv);
       $('#st-body').innerHTML = `
         ${s.dernierInventaire ? `<div class="cf-carte" id="inv-fait"><p><b>Inventaire du ${C.fmtDate(s.dernierInventaire.date)} enregistré</b> : ${pl(s.dernierInventaire.comptes, 'article compté', 'articles comptés')}, ${pl(s.dernierInventaire.ecarts, 'écart')}${voitCouts() ? ` pour ${C.money(s.dernierInventaire.valeur, company().currency)} au coût moyen` : ''}.
           ${s.dernierInventaire.attend ? 'Il attend la validation du propriétaire, d\'un administrateur ou de la comptabilité interne : le stock ne bouge pas avant.' : peutEcrireAuCabinet() ? 'La valeur du stock a changé : c\'est ce que ton cabinet passe en variation de stock à la clôture.' : ''}</p>
@@ -1144,9 +1165,13 @@
     const cur = (read && read.currency && C.normCurrency(read.currency)) || company().currency;
     // Toute la normalisation (nombres, dates, reconnaissance du fournisseur, avertissements) vit dans
     // core.js : elle est testable sans Electron, ce qui compte quand on manipule ce qu'une machine a cru lire.
-    const prep = C.ocrToPurchase(read, data);
+    // (1.390.387) Une pièce lue par l'IA part des choix déjà faits (`o.choix`) et du même calcul que « Ce que SkanFact a compris ».
+    const X = read && read.moteur === 'ia' ? C.examenLecture(read, o.choix || {}, data) : null;
+    const prep = X ? X.prep : C.ocrToPurchase(read, data);
     // `o.categorie` : celle déjà choisie sur la page de lecture (elle ne se perd pas en passant à la vérification).
-    const head = { ...prep.head, category: o.categorie || '' };
+    const head = { ...prep.head, category: o.categorie || '', ...(o.supplierId ? { supplierId: o.supplierId } : {}), ...(o.numero != null ? { number: o.numero } : {}) };
+    const lu = X ? { cases: casesDeLecture(X, autreAcheteurDe({ remarques: o.remarques })), lu: X.calcul.lu, tranches: X.doutes.filter(d => d.choisi != null && !d.ouvert).length } : null;
+    const vues = (i, k) => { if (lu) lu.cases.forEach(c => { const n = c.marques.length; c.marques = c.marques.filter(m => !(m.ligne === i && m.k === k)); if (n && !c.marques.length) c.vu = true; }); };
     const lines = prep.lines;
 
     const computed = () => C.round3(lines.reduce((a, l) => a + l.qty * l.unitPrice, 0));
@@ -1208,10 +1233,9 @@
 
         // (1.163.0) Ce que le contrôle laisse à revoir en remplissant la pièce : la phrase « elles restent en ambre sur la pièce »
         // se tient (la pièce le dit dans son bandeau « Lue par l'IA »).
-        let ctlCourant = [], justeCourant = false;
         const drawLines = () => {
           $('#orf-lines', root).innerHTML = lines.map((l, i) => `<tr data-i="${i}">
-            <td><input type="text" data-k="label" value="${h(l.label)}"></td>
+            <td><input type="text" data-k="label" value="${h(l.label)}">${l.ttcLu && l.ttcTicket != null ? `<small class="muted">${argentLu(l.ttcTicket, cur)} TTC sur la pièce</small>` : ''}</td>
             <td><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-k="qty" value="${h(frChiffre(l.qty))}"></td>
             <td><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num montant" data-k="unitPrice" value="${h(frChiffre(l.unitPrice))}"></td>
             <td><select data-k="vatRate">${C.VAT_RATES.map(r => `<option value="${r}" ${Number(l.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select></td>
@@ -1219,16 +1243,32 @@
             <td class="line-tools"><button type="button" class="btn btn-ghost btn-sm" data-rm="${i}" title="Supprimer">✕</button></td></tr>`).join('');
           $$('[data-k]', $('#orf-lines', root)).forEach(el => el.oninput = el.onchange = () => {
             const i = Number(el.closest('tr').dataset.i);
-            lines[i][el.dataset.k] = el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.dataset.k === 'vatRate' ? Number(el.value) : el.value;
+            vues(i, el.dataset.k);
+            if (el.dataset.k === 'vatRate') poserTaux(lines[i], Number(el.value), cur);
+            else {
+              lines[i][el.dataset.k] = el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.value;
+              if (el.dataset.k !== 'label') { delete lines[i].ttcTicket; delete lines[i].ttcLu; }
+            }
             drawLines();
           });
-          $$('[data-rm]', $('#orf-lines', root)).forEach(b => b.onclick = () => { lines.splice(Number(b.dataset.rm), 1); if (!lines.length) lines.push({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: 19, destination: 'charge', deductible: true }); drawLines(); });
+          $$('[data-rm]', $('#orf-lines', root)).forEach(b => b.onclick = () => { lines.splice(Number(b.dataset.rm), 1); if (lu) ligneRetiree(lu.cases, Number(b.dataset.rm)); if (!lines.length) lines.push({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: 19, destination: 'charge', deductible: true }); drawLines(); });
           const g = gapHT();
           $('#orf-sum', root).innerHTML = `Total des lignes : <b>${argentLu(computed(), cur)}</b> HT`
-            + (prep.readHT != null ? ` · total lu sur la pièce : ${argentLu(prep.readHT, cur)}` : '') + luIci('totalHT');
+            + (prep.readHT != null ? ` · total lu sur la pièce : ${argentLu(prep.readHT, cur)}${lu ? ' HT' : ''}` : '') + luIci('totalHT');
           const taux = $('[name=exchangeRate]', root);
           if (taux && taux.closest('.vc-taux')) taux.closest('.vc-taux').classList.toggle('ok', lireChiffre(taux) > 0);
-          const ctl = [
+          // (1.390.387) Pour l'IA, la même liste que partout (`resteDeLecture`) : le net à payer, la TVA et les cases pas sûres.
+          const piece = { ...head, lines, currency: cur, supplierId: $('input[name=supplierId]', root).value, number: ($('[name=number]', root).value || '').trim(), date: $('input[name=date]', root).value || head.date, fees: lireChiffre($('[name=fees]', root)) || 0, exchangeRate: enDevise ? (taux ? lireChiffre(taux) : '') : 1 };
+          const R = lu ? resteDeLecture(lu, piece) : null, tt = lu ? R.controle.totaux : null;
+          const ctl = lu ? [
+            ['Le fournisseur', !!piece.supplierId, piece.supplierId ? 'choisi' : 'aucun reconnu : choisis-le, ou crée-le depuis la liste'],
+            ...(R.controle.juste ? [['Le total', true, `recalculé ${argentLu(tt.totalTTC, cur)} = ${lu.lu.net != null ? 'net à payer' : 'total'} de la pièce, ${R.controle.arrondi ? `à ${argentLu(Math.abs(R.controle.arrondi), cur)} près (l'arrondi des lignes)` : `au ${millieme ? 'millime' : 'centime'}`} · HT ${argentLu(tt.totalHT, cur)}, TVA ${argentLu(tt.totalVAT, cur)}`]] : []),
+            ...(enDevise && piece.exchangeRate > 0 ? [['La devise', true, `1 ${symboleDevise(cur)} = ${frChiffre(piece.exchangeRate)} ${base}`]] : []),
+            ...R.reste.filter(x => x.type !== 'fournisseur').map(x => [({ ecart: 'Le total', sanstotal: 'Le total', numero: 'Le numéro', futur: 'La date', devise: 'La devise', deja: 'Déjà saisie ?', autre: 'Le destinataire', taux: 'Le taux de TVA', hors: 'Le taux de TVA', nature: 'La nature', ligne: 'Un prix' })[x.type] || 'La lecture', false,
+              x.type === 'devise' ? `en ${cur} : le taux de change, ci-dessus, avant d'enregistrer` : majLu(x.du ? `la lecture n'est pas sûre ${x.du}` : x.phrase)]),
+            // Ce que le serveur dit encore de la pièce, sans que rien soit à revoir : la retenue, la FODEC, la remise en pied.
+            ...(o.remarques || []).filter(m => /retenue à la source|FODEC|remise de/i.test(m)).map(m => ['À savoir', true, m])
+          ] : [
             ['Le fournisseur', !!$('input[name=supplierId]', root).value, $('input[name=supplierId]', root).value ? 'choisi' : 'aucun reconnu : choisis-le, ou crée-le depuis la liste'],
             ['Le total', g == null || Math.abs(g) <= 0.005, g == null ? `lignes : ${argentLu(computed(), cur)} HT, aucun total lu pour comparer` : Math.abs(g) <= 0.005 ? `recalculé ${argentLu(computed(), cur)} = total lu ${argentLu(prep.readHT, cur)} HT, au ${millieme ? 'millime' : 'centime'}` : `les lignes font ${argentLu(computed(), cur)}, la pièce dit ${argentLu(prep.readHT, cur)} : un écart de ${argentLu(g, cur)}`],
             ...(!read.number ? [['Le numéro', !!($('[name=number]', root).value || '').trim(), 'obligatoire pour déduire la TVA : saisis-le']] : []),
@@ -1239,26 +1279,24 @@
             ...(o.remarques || []).filter(m => !/^La pièce est en [A-Z]{3}|^Recompt/i.test(m)).map(m => [/matricule/i.test(m) ? 'Le destinataire' : 'La lecture', /celui de la pièce|tombe juste/i.test(m), m])
           ];
           $('#ocr-warn', root).innerHTML = ctl.map(([n, ok, t]) => `<div class="ac-lec-l ${ok ? 'sur' : 'douteux'}"><span class="st">${ok ? lfIc('coche', 12, 3) : '!'}</span><span class="n">${h(n)}</span><span class="v"><span class="vt">${h(t)}</span></span></div>`).join('');
-          ctlCourant = ctl; justeCourant = g != null && Math.abs(g) <= 0.005;
           const reste = ctl.filter(x => !x[1]).length;
           $('#vc-reste', root).textContent = reste ? `${pl(reste, 'case')} à revoir : ${reste > 1 ? 'elles restent' : 'elle reste'} en ambre sur la pièce` : 'Tout est vérifié';
         };
         drawLines();
         $('#orf-add', root).onclick = () => { lines.push({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: 19, destination: 'charge', deductible: true }); drawLines(); };
-        $('#orf', root).oninput = $('#orf', root).onchange = drawLines;
+        $('#orf', root).oninput = $('#orf', root).onchange = e => { if (e && e.target && e.target.name) vues(undefined, e.target.name); drawLines(); };
         $('#ok', root).onclick = () => {
           const v = formValues($('#orf', root));
           if (!v.supplierId) return refus($('[name=supplierId]', root), 'Choisis le fournisseur : sans lui, l\'achat n\'est rattaché à personne.');
           close();
-          const extra = teif ? {
+          const extra = teif || head.kind === 'avoir' ? {
             kind: head.kind, achatLie: autre ? autre.id : '',
             ...(head.currency && head.currency !== C.normCurrency(company().currency) ? { currency: head.currency } : {}),
             ...(head.refTtn ? { notes: `Référence TTN : ${head.refTtn}` } : {})
           } : {};
           done({ head: { supplierId: v.supplierId, number: v.number || '', date: v.date || C.today(), dueDate: v.dueDate || '',
             subject: v.subject || '', category: v.category || '', fees: Number(v.fees) || 0, currency: cur, exchangeRate: enDevise ? (Number(v.exchangeRate) > 0 ? Number(v.exchangeRate) : '') : 1, ...extra }, lines,
-            aRevoir: ctlCourant.filter(x => !x[1]).map(x => ({ 'Le fournisseur': 'du fournisseur', 'Le total': 'du total', 'Le numéro': 'du numéro de facture', 'La devise': 'du taux de change', 'Le destinataire': 'du destinataire de la facture', 'La facture corrigée': 'de la facture corrigée' })[x[0]] || 'd\'une remarque de la lecture'),
-            juste: justeCourant });
+            ...(lu ? { lu: { ...lu, zones: [], photo: file.name, pdf: /\.pdf$/i.test(file.name || '') } } : {}) });
         };
       }, () => { if (urlVue) URL.revokeObjectURL(urlVue); }, { classe: 'modal-vc' });
   }
@@ -1294,7 +1332,7 @@
       <p class="small muted">Un numéro par ligne. Tu peux les coller depuis un bon de livraison fournisseur ou un fichier : SkanFact ignore les lignes vides et refuse les doublons.</p>
       <form id="sif" class="grid-2">
         <div class="field obligatoire">${lbl('Article', 'ser.item')}
-          ${combo({ name: 'itemId', value: first, items: items.map(c => ({ v: c.id, label: c.label, sub: c.unit || '', text: c.label })), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}
+          ${combo({ name: 'itemId', value: first, items: articlesDuStock(items), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}
         </div>
         ${dateFieldHtml(lbl('Date d\'entrée', 'ser.inDate'), 'inDate', C.today(), {})}
         <div class="field span-2">${lbl('Facture d\'achat (optionnel)', 'ser.purchase')}
@@ -1305,7 +1343,7 @@
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
       (root, close) => {
-        bindCombo($('[data-combo=itemId]', root), { items: items.map(c => ({ v: c.id, label: c.label, text: c.label })), placeholder: '— Choisir un article —' });
+        bindCombo($('[data-combo=itemId]', root), { items: articlesDuStock(items), placeholder: '— Choisir un article —' });
         bindCombo($('[data-combo=inPurchaseId]', root), { items: achatsChoix, placeholder: '— Aucune —' });
         const parse = () => (formValues($('#sif', root)).list || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
         const hint = () => {
@@ -2631,14 +2669,29 @@
           // Lu AVANT de ranger : `m` est le mouvement rangé lui-même quand on le modifie.
           const dvM = valideDuMouvement(v);
           const vir = v.kind === 'virement';
+          // (1.390.386, S2) L'ouverture d'une caisse a peut-être déjà sorti (ou fait entrer) cette même somme, à préciser : la compter
+          // deux fois mettait le tiroir à −543 DT. Le même argent : ce mouvement la dit, celui de l'ouverture s'en va.
+          const fond = mv ? null : C.fondDejaSorti(data, v);
+          let memeArgent = null;
+          if (fond) {
+            const caisse = (data.accounts.find(x => x.id === fond.accountId) || {}).name || 'la caisse', somme = C.money(Math.abs(Number(fond.amount)), company().currency), sort = fond.kind === 'autre-sortie';
+            if (await confirmDialog(`À son ouverture du ${C.fmtDate(fond.date)}, « ${caisse} » avait ${somme} de ${sort ? 'moins' : 'plus'} que prévu : ils ${sort ? 'en sont déjà sortis' : 'y sont déjà entrés'} dans la Trésorerie, sans qu'on sache ${sort ? 'où ils sont allés' : 'd\'où ils viennent'}. Est-ce le même argent ?`, 'Oui, le même argent', false, { titre: `Ces ${somme} sont déjà notés`, annuler: 'Non, une autre somme' })) {
+              memeArgent = fond;
+            }
+          }
           // (1.387.24, issue 16, constat 3) Un virement plus gros que ce que le compte de départ porte à sa date : on demande,
           // on ne refuse pas (un découvert autorisé existe). 100 000 partaient d'un compte à 50 000 sans un mot.
           if (vir) {
             const dep = data.accounts.find(x => x.id === v.accountId);
-            const deja = mv && mv.kind === 'virement' && mv.accountId === v.accountId && String(mv.date) <= String(v.date) ? Math.abs(Number(mv.amount)) || 0 : 0;
+            const deja = memeArgent ? Math.abs(Number(memeArgent.amount)) || 0 : mv && mv.kind === 'virement' && mv.accountId === v.accountId && String(mv.date) <= String(v.date) ? Math.abs(Number(mv.amount)) || 0 : 0;
             const porte = C.round3(C.accountBalance(data, company(), v.accountId, v.date).balance + deja);
             const apres = C.round3(porte - Math.abs(Number(v.amount)));
             if (dep && apres < -0.0005 && !await confirmDialog(`Le compte « ${dep.name || 'de départ'} » porte ${C.money(porte, company().currency)} au ${C.fmtDate(v.date)} : après ce virement, il serait à ${C.money(apres, company().currency)}. Enregistrer quand même ?`, 'Enregistrer le virement', undefined, { titre: 'Le compte passe dans le rouge' })) return;
+          }
+          if (memeArgent) {
+            Object.assign(m, { ouverture: true, ouvertureDe: memeArgent.accountId });
+            forget('movements', memeArgent.id, memeArgent.label || '');
+            data.movements = data.movements.filter(x => x.id !== memeArgent.id);
           }
           Object.assign(m, v, { amount: Math.abs(Number(v.amount)), compte: vir ? '' : String(v.compte || '').trim() });
           if (cptTiers) m.tiers = ((cptTiers === '411' ? data.clients : data.suppliers || []).find(x => x.id === v.tiersId) || {}).name || '';
@@ -4514,7 +4567,11 @@
       // à une facture en dinars (7.16.0).
       const openAmount = open.reduce((s, d) => s + C.toBase(d, balance(d).remaining, company()), 0);
       // (1.388.60, issue 23, CHIFFRE-5) Le reste dû est le net ; le 411 porte aussi la retenue que les clients garderont.
-      const rsOpen = C.round3(open.reduce((s, d) => s + (C.retenueASubir(d, data, company()) || 0), 0));
+      // (1.390.388) Et il se diminue de ce qu'on leur doit : la phrase se recompte avec la balance (C.compteClients).
+      const c411 = C.compteClients(data, company());
+      const dit411 = Math.abs(c411.ecart) < 0.0005 ? '' : ` · pour ces pièces, le compte 411 porte ${C.money(Math.abs(c411.ecart), cur)} de ${c411.ecart > 0 ? 'plus' : 'moins'} : ${[
+        c411.retenue > 0.0005 ? `${c411.enLeurFaveur > 0.0005 ? `${C.money(c411.retenue, cur)} de` : 'la'} retenue que tes clients garderont en payant` : '',
+        c411.enLeurFaveur > 0.0005 ? `${c411.retenue > 0.0005 ? `moins ${C.money(c411.enLeurFaveur, cur)}` : 'ce qui est'} en leur faveur (trop-perçus, avoirs)` : ''].filter(Boolean).join(', ')}`;
       // Les attestations à recevoir : ce que les clients ont DÉJÀ retenu en payant (10.14.0), en
       // dinars. La liste comptait les factures impayées, et additionnait les retenues en devise sans
       // les convertir — la faute de la 7.16.0, un panneau plus bas.
@@ -4564,7 +4621,7 @@
           <div class="stat"><div class="lbl">Chiffre d'affaires HT — ${h(periodLabel())} ${info('dash.caMonth')}</div><div class="val">${C.money(sum.ht, cur)}</div><div class="sub">${pl(sum.count, 'document')}, avoirs déduits</div></div>
           <div class="stat"><div class="lbl">TVA collectée ${info('compta.vat')}</div><div class="val">${C.money(sum.tva, cur)}</div><div class="sub">+ timbres ${C.money(sum.timbre, cur)}${sum.fodec ? ` · FODEC ${C.money(sum.fodec, cur)}` : ''}</div></div>
           <div class="stat"><div class="lbl">Encaissé sur la période ${info('compta.payments')}</div><div class="val">${C.money(paidTotal, cur)}</div><div class="sub">${pl(pays.length, 'paiement')}</div></div>
-          <div class="stat" data-cstat="encaisser" role="button" tabindex="0" title="Voir les factures qui restent à encaisser"><div class="lbl">Reste à encaisser (total) ${info('dash.open')}</div><div class="val">${C.money(openAmount, cur)}</div><div class="sub">${pl(open.length, 'facture ouverte', 'factures ouvertes')}${rsOpen > 0.0005 ? ` · le compte 411 porte ${C.money(rsOpen, cur)} de plus : la retenue que tes clients garderont en payant` : ''}</div></div>
+          <div class="stat" data-cstat="encaisser" role="button" tabindex="0" title="Voir les factures qui restent à encaisser"><div class="lbl">Reste à encaisser (total) ${info('dash.open')}</div><div class="val">${C.money(openAmount, cur)}</div><div class="sub">${pl(open.length, 'facture ouverte', 'factures ouvertes')}${dit411}</div></div>
         </div>
         <div class="panel"><h2>TVA par taux — ${h(periodLabel())} ${info('compta.vat')}</h2>
           ${/* (1.388.42, FISC-2) La FODEC entre dans la base de la TVA de son taux : le tableau la dit, et la base imposable la compte. */''}
@@ -4979,7 +5036,7 @@
             <div class="stat"><div class="lbl">Résultat avant impôt</div><div class="val ${res.resultat >= 0 ? 'ok' : 'due'}">${C.money(res.resultat, cur)}</div><div class="sub">${res.marge == null ? '' : `${pct(res.marge).replace('-', '−')} % du chiffre d'affaires`}</div></div>
             <div class="stat"><div class="lbl">Non comptés en charges</div><div class="val">${C.money(C.round3(res.stock - res.horsSuivi + res.immo), cur)}</div><div class="sub">${C.money(C.round3(res.stock - res.horsSuivi), cur)} en stock · ${C.money(res.immo, cur)} en immobilisations</div></div>
           </div>
-          <p class="small muted mt">Sur un exercice terminé, ce résultat est celui des écritures, au millime. En cours d'année, les amortissements y sont comptés jour par jour (<a href="#/immos">Immobilisations</a>) et le stock par ses sorties (<a href="#/stock">Stock</a>), alors que les écritures ne les passent qu'au 31 décembre. Il n'y manque que les provisions et l'impôt. <em>À VÉRIFIER avec ton comptable.</em></p>
+          <p class="small muted mt">Sur un exercice terminé, ce résultat est celui des écritures, au millime. En cours d'année, les amortissements y sont comptés jour par jour, jusqu'à aujourd'hui (<a href="#/immos">Immobilisations</a>) et le stock par ses sorties (<a href="#/stock">Stock</a>), alors que les écritures ne les passent qu'au 31 décembre. Il n'y manque que les provisions et l'impôt. <em>À VÉRIFIER avec ton comptable.</em></p>
         </div>`;
       // Cinq chiffres sur lesquels tout repose, et aucun ne menait à la pièce qui le fabrique : il
       // fallait retenir le mois, changer d'onglet, refaire le filtre. Les douze lignes du tableau
@@ -6556,7 +6613,7 @@
     const a = document.getElementById('guide-appel');
     if (a) { if (typeof a._fermer === 'function') a._fermer(); else a.remove(); }
   }
-  function appelGuide(route, reprise) {
+  function appelGuide(route, reprise, auComptoir) {
     // Sur « Me guider » et sur l'Aide, la page EST déjà l'invitation : la proposer encore serait du bruit.
     if (!data || visiteEnCours() || route === 'guide' || route === 'aide') return;
     // (plateforme, Support S2) En lecture pour le support, la page n'est pas celle de qui la lit : aucune invitation (vue le
@@ -6565,6 +6622,9 @@
     // (DIR-16, issue 8) Au téléphone, l'invitation couvrait le tiers de l'écran à chaque page neuve : la visite reste à un toucher,
     // dans « Guide-moi ». Elle ne compte pas non plus comme vue.
     if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) return;
+    // (1.390.386, S16) La caisse la demande elle-même, sur l'écran de vente et le ticket vide : la visite lit ce qui est à l'écran, et
+    // caisse fermée elle n'aurait montré que la carte d'ouverture. Sur une tablette, « Guide-moi » suffit.
+    if (route === 'caisse' && (!auComptoir || window.innerWidth < 1100)) return;
     const et = visitesEtat();
     // (1.273.0, L9) Ce qui la tait sans lire les visites passe d'abord : elles ne se chargent que pour une invitation
     // qui peut encore se montrer, puis l'invitation reprend, si l'on est toujours sur la page.
@@ -6576,7 +6636,7 @@
     // posait par-dessus, et couvrait le tiers de l'écran d'un téléphone (vu sur app.skanfact.tn le 09/10/2026).
     if ($('#view .pp-accueil, #view .premiers-pas')) return;
     if (!visitesChargees()) {
-      chargerVisites(true).then(ok => { if (ok && cleDePage(location.hash) === route) appelGuide(route, reprise); });
+      chargerVisites(true).then(ok => { if (ok && cleDePage(location.hash) === route) appelGuide(route, reprise, auComptoir); });
       return;
     }
     const p = visitePage(route);
@@ -6614,18 +6674,15 @@
       // (plateforme, lot achats du 05/10/2026) Dans le coin bas droit de l'écran, plus sous le bouton : posée sous
       // « Guide-moi », elle couvrait le premier champ de la page (le fournisseur d'un achat, le texte d'une page vide), et le
       // clic donné pour écrire tombait sur elle. Le bouton s'allume tant qu'elle est là : elle dit toujours où se trouve la
-      // visite. La caisse tactile garde la place d'avant (ses tuiles et son ticket remplissent l'écran).
-      if (!document.body.classList.contains('mode-caisse')) { el.classList.add('ga-coin'); bouton.classList.add('guide-moi-signale'); return; }
-      const w = el.offsetWidth;
-      const gauche = Math.max(12, Math.min(window.innerWidth - w - 12, r.right - w));
-      el.style.top = Math.round(r.bottom + 10) + 'px';
-      el.style.left = Math.round(gauche) + 'px';
-      el.style.setProperty('--ga-fleche', Math.round(Math.min(w - 22, Math.max(14, r.left + r.width / 2 - gauche))) + 'px');
+      // visite. (1.390.386, S16) À la caisse, à gauche, sur le bas des tuiles : sous le bouton, elle couvrait le client et la
+      // première ligne du ticket ; à droite, elle couvrirait « Encaisser ».
+      el.classList.add(auComptoir ? 'ga-gauche' : 'ga-coin'); bouton.classList.add('guide-moi-signale');
     };
     // Le premier geste ailleurs la referme : on s'est mis au travail. Un clic sur « Guide-moi » ouvre
     // le menu (qui la referme aussi) ; un défilement de la page aussi — elle flotterait loin du bouton.
     const dehors = e => { if (!el.contains(e.target)) fermer(); };
-    const clavier = e => { if (e.key === 'Escape' && el.contains(document.activeElement)) { e.stopPropagation(); fermer(); bouton.focus(); } };
+    // Au comptoir, la douchette tape comme un clavier : l'article scanné est ce geste-là, et elle restait sur son ticket.
+    const clavier = e => { if (e.key === 'Escape' && el.contains(document.activeElement)) { e.stopPropagation(); fermer(); bouton.focus(); } else if (auComptoir && !el.contains(e.target)) fermer(); };
     const defile = () => { if (!scroller || Math.abs(scroller.scrollTop - depart) > 4 || Math.abs(window.scrollY - departFenetre) > 4) fermer(); };
     function fermer() {
       el.remove();
@@ -7683,7 +7740,20 @@
     });
     $('#lic-banner').onclick = () => allerAbonnement();
     if (!location.hash) location.hash = '#/dashboard';
-    render();
+    render(); direDroitsChanges();
+    // (1.390.388) Le seuil de la retenue et le taux de la FODEC arrivent parfois après ce premier dessin, ou au retour du
+    // réseau : les pages qui additionnent des brouillons et des contrats se redessinent alors, si l'une de ces pièces en dépend.
+    let reglesDessinees = '';
+    const reglesDuDessin = () => `${bridge.seuilRetenue()}|${bridge.tauxFodec()}`;
+    const reprendreLesRegles = () => bridge.reglesLues().then(() => {
+      if (reglesDuDessin() === reglesDessinees) return;
+      const enDepend = x => Number(x.withholdingRate) > 0 || (x.lines || []).some(l => l && l.fodec === true);
+      if ($('#modal-root .modal') || !/^#\/(dashboard|factures|contrats?|autres|tresorerie|client)(\/|$)/.test(location.hash)) return;
+      reglesDessinees = reglesDuDessin();
+      if (data.documents.some(d => ((d.type === 'facture' && !d.number) || d.type === 'proforma') && enDepend(d)) || (data.recurring || []).some(enDepend)) render(true);
+    }, () => null);
+    reglesDessinees = reglesDuDessin();
+    void reprendreLesRegles(); window.addEventListener('online', () => { void reprendreLesRegles(); });
     if (decouvrirDabord) decouvrirDepuisLaPorte();
     // (plateforme) La visite demandée avant d'arriver ici — la porte « Découvrir », « Voir un exemple » d'une autre
     // entreprise, « Quitter l'exemple » — démarre une fois le dossier chargé : la découverte verse d'abord l'exemple s'il

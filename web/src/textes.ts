@@ -327,7 +327,7 @@ declarerTextes({
   'ecran.porte.ville_aide': 'facultative : là où est ton entreprise (Sfax, Sousse…). Notre équipe s\'en sert pour te reconnaître quand tu nous appelles',
   'ecran.porte.facultatif': 'facultatif pour l\'instant',
   'ecran.porte.mf_ou': 'il est sur ta carte d\'identification fiscale (ou ta patente), sous la forme 1234567A/A/M/000. Pas encore ? Laisse vide et complète-le avant ta première facture',
-  'ecran.porte.mf_ok': 'matricule complet : il s\'imprimera sur chaque facture',
+  'ecran.porte.mf_ok': 'matricule complet : relis-le sur ta carte, il s\'imprimera sur chaque facture',
   'ecran.porte.mf_debut': 'il manque la suite, écrite juste après sur ta carte : le code TVA, la catégorie et l\'établissement, par exemple /A/M/000',
   'ecran.porte.mf_faux': 'ce n\'est pas encore la forme d\'un matricule : sept chiffres, une lettre, puis le code TVA, la catégorie et l\'établissement (1234567A/A/M/000)',
   'ecran.porte.apercu': 'le haut de ta facture',

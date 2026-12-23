@@ -26,7 +26,7 @@
     /** @type {any} */ let lu;
     try { lu = texte ? JSON.parse(texte) : {}; } catch { lu = {}; }
     if (!r.ok) {
-      const e = new Error(typeof lu.motif === 'string' ? lu.motif : 'Le serveur ne répond pas comme prévu : réessaie dans un instant.');
+      const e = new Error(typeof lu.motif === 'string' ? lu.motif : 'Le serveur ne répond pas comme prévu : réessayez dans un instant.');
       /** @type {any} */ (e).statut = r.status;
       throw e;
     }
@@ -53,13 +53,13 @@
     const initiales = nom.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || 'SF';
     const total = fichiers.reduce((s, f) => s + f.taille, 0);
     racine.innerHTML = `<header><span class="pastille" aria-hidden="true">${esc(initiales)}</span><div><h1>${esc(nom)} — ${esc(moisEnClair(String(v.mois)))}</h1>
-        <p>Les fichiers du mois que ${esc(nom)} t'envoie par SkanFact. Ce lien vaut jusqu'au ${esc(jour(String(v.expireLe)))}.</p></div></header>
+        <p>Les fichiers du mois que ${esc(nom)} vous envoie par SkanFact. Ce lien vaut jusqu'au ${esc(jour(String(v.expireLe)))}.</p></div></header>
       <section class="carte"><div class="tete"><div><h2>${fichiers.length} fichier${fichiers.length > 1 ? 's' : ''}</h2><small>${esc(taille(total))} en tout</small></div>
         ${fichiers.length > 1 ? '<button type="button" class="principal" id="tout">Tout télécharger (.zip)</button>' : ''}</div>
         <ul class="fichiers">${fichiers.map((f, i) => `<li><span class="sorte">${esc(SORTES[f.type] || 'FICHIER')}</span><span class="nom">${esc(f.nom)}<small>${esc(taille(f.taille))}</small></span>
           <button type="button" data-f="${i}">Télécharger</button></li>`).join('')}</ul>
         <p class="erreur" id="erreur" role="alert" hidden></p></section>
-      <p class="pied">Tu n'as besoin d'aucun compte. Chaque ouverture de ce lien est notée, et ${esc(nom)} la voit. Les fichiers sont ceux du jour où le lien a été envoyé : pour un mois corrigé, demande un nouveau lien.</p>`;
+      <p class="pied">Vous n'avez besoin d'aucun compte. Chaque ouverture de ce lien est notée, et ${esc(nom)} la voit. Les fichiers sont ceux du jour où le lien a été envoyé : pour un mois corrigé, demandez un nouveau lien.</p>`;
     const erreur = /** @type {HTMLElement} */ (document.getElementById('erreur'));
     /** @param {HTMLButtonElement} b @param {string | undefined} nomF */
     const prendre = async (b, nomF) => {
@@ -82,7 +82,7 @@
   }
 
   async function ouvrir() {
-    if (jeton.length < 20) { refus('Ce lien est incomplet', 'Recopie l\'adresse en entier, telle que tu l\'as reçue (elle se termine par une longue suite de lettres et de chiffres).'); return; }
+    if (jeton.length < 20) { refus('Ce lien est incomplet', 'Recopiez l\'adresse en entier, telle que vous l\'avez reçue (elle se termine par une longue suite de lettres et de chiffres).'); return; }
     try {
       dessiner(await demander('/lien-du-mois', { jeton }));
     } catch (e) {

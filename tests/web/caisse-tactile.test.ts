@@ -205,14 +205,13 @@ describe('la caisse tactile, à l\'écran', () => {
     await p.locator('#cs-scan').press('Enter');
     await expect.poll(lignes).toEqual(['Lait demi-écrémé 1 L 2,797 DT l\'unité − 1 + 2,797 DT']);
 
-    // 3. Un article libre, 4,500 TTC à 19 % : aucun HT n'y tombe ; la caisse le dit, et prend le plus proche.
+    // 3. Un article libre, 4,500 TTC à 19 % : aucun HT au millime n'y tombe ; il se vend 4,500 (1.390.386).
     await p.locator('#cs-libre').click();
-    await p.locator('#modal-root [name=label]').fill('Réparation de sac');
+    await p.locator('#modal-root [name=label]').fill('Réparation de sac'); await p.locator('#modal-root [name=nature]').selectOption('services');
     await p.locator('#modal-root [name=ttc]').fill('4,5');
     await p.locator('#modal-root #al-ok').click();
-    await expect.poll(toast).toBe('Aucun prix HT ne donne exactement 4,500 DT TTC à 19 % : le plus proche donne 4,501 DT.');
-    expect((await lignes())[1]).toBe('Réparation de sac 4,501 DT l\'unité − 1 + 4,501 DT');
-    expect(await texte(p, '#cs-total')).toBe('7,298 DT');
+    await expect.poll(async () => (await lignes())[1]).toBe('Réparation de sac 4,500 DT l\'unité − 1 + 4,500 DT');
+    expect(await texte(p, '#cs-total')).toBe('7,297 DT');
 
     // 4. Le client va chercher un article : la vente attend ; un pain se vend en attendant ; puis la vente reprend (le
     // pain attend à sa place). L'horloge dit combien attendent, et la liste dit ce qu'il y a dedans.
@@ -238,26 +237,26 @@ describe('la caisse tactile, à l\'écran', () => {
     const client = await cx.newPage();
     await client.goto(`${serveur.adresse}/plateforme/ecran-client.html?e=${ent}`);
     const vu = () => texte(client, 'body');
-    await expect.poll(vu, { timeout: 10_000 }).toBe('Épicerie Ben Youssef Votre ticket 1 × Lait demi-écrémé 1 L 2,797 DT 1 × Réparation de sac 4,501 DT Total 7,298 DT 2 lignes Prix toutes taxes comprises Merci de votre visite.');
+    await expect.poll(vu, { timeout: 10_000 }).toBe('Épicerie Ben Youssef Votre ticket 1 × Lait demi-écrémé 1 L 2,797 DT 1 × Réparation de sac 4,500 DT Total 7,297 DT 2 lignes Prix toutes taxes comprises Merci de votre visite.');
     // Le paiement : les billets proposés, puis le pavé ; un montant tapé après un billet le remplace.
     await p.locator('#cs-encaisser').click();
     expect((await p.locator('#cs-billets [data-billet]').allInnerTexts()).map(net)).toEqual(['Montant exact', '10 DT', '20 DT', '50 DT', '100 DT']);
     await p.locator('#cs-billets [data-billet="20"]').click();
     for (const k of ['5']) await p.locator(`#cs-pave [data-touche="${k}"]`).click();
     expect(await p.locator('#cs-recu').inputValue()).toBe('5');
-    await expect.poll(() => texte(p, '#cs-valider')).toBe('Il manque 2,298 DT');
+    await expect.poll(() => texte(p, '#cs-valider')).toBe('Il manque 2,297 DT');
     expect(await p.locator('#cs-valider').isDisabled()).toBe(true);
-    expect(await texte(p, '#cs-rendre-boite')).toBe('Il manque 2,298 DT');
+    expect(await texte(p, '#cs-rendre-boite')).toBe('Il manque 2,297 DT');
     await p.locator('#cs-billets [data-billet="10"]').click();
-    await expect.poll(() => texte(p, '#cs-valider')).toBe('Valider · rendre 2,702 DT');
-    await expect.poll(vu).toContain('Paiement 1 × Lait demi-écrémé 1 L 2,797 DT 1 × Réparation de sac 4,501 DT À payer 7,298 DT Reçu 10,000 DT Votre monnaie 2,702 DT');
+    await expect.poll(() => texte(p, '#cs-valider')).toBe('Valider · rendre 2,703 DT');
+    await expect.poll(vu).toContain('Paiement 1 × Lait demi-écrémé 1 L 2,797 DT 1 × Réparation de sac 4,500 DT À payer 7,297 DT Reçu 10,000 DT Votre monnaie 2,703 DT');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-1-paiement.png') });
     await p.locator('#cs-valider').click();
-    await expect.poll(toast, { timeout: 10_000 }).toBe(`Ticket TIC-${annee}-001 encaissé — à rendre 2,702 DT`);
+    await expect.poll(toast, { timeout: 10_000 }).toBe(`Ticket TIC-${annee}-001 encaissé — à rendre 2,703 DT`);
     // La monnaie, en grand ; le client la lit aussi.
     expect(await texte(p, '#cs-rendu-ecran .ct-rendu-titre')).toBe('Rendre au client');
-    expect(await texte(p, '#cs-a-rendre')).toBe('2,702 DT');
-    await expect.poll(vu).toBe(`Épicerie Ben Youssef Merci, à bientôt ! Votre monnaie 2,702 DT Reçu 10,000 DT · payé 7,298 DT · ticket TIC-${annee}-001 Prix toutes taxes comprises Merci de votre visite.`);
+    expect(await texte(p, '#cs-a-rendre')).toBe('2,703 DT');
+    await expect.poll(vu).toBe(`Épicerie Ben Youssef Merci, à bientôt ! Votre monnaie 2,703 DT Reçu 10,000 DT · payé 7,297 DT · ticket TIC-${annee}-001 Prix toutes taxes comprises Merci de votre visite.`);
     await client.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-2-ecran-client.png') });
 
     // 7. La douchette, sur l'écran de la monnaie : la vente suivante commence, avec l'article scanné ; un panier qui
@@ -275,7 +274,7 @@ describe('la caisse tactile, à l\'écran', () => {
     expect(await texte(p, '#cs-rendu-ecran .ct-rendu-titre')).toBe('Payé par carte : rien à rendre');
     await p.locator('#cs-nouvelle').click();
 
-    // 8. Le soir : le tiroir, billet par billet (50 de fond + 7,298 d'espèces = 57,298 attendus) ; il manque 8 millimes.
+    // 8. Le soir : le tiroir, billet par billet (50 de fond + 7,297 d'espèces = 57,297 attendus) ; il manque 7 millimes.
     await p.locator('#cs-menu-bouton').click();
     await p.locator('#cs-fermer').click();
     const compter = async (i: number, n: string) => {
@@ -293,15 +292,15 @@ describe('la caisse tactile, à l\'écran', () => {
     expect(await texte(p, '#cs-compte-detail')).toBe('Billets 50,000 DT · pièces 7,290 DT');
     expect(await p.locator('[data-coupure="10"]').getAttribute('aria-label')).toBe('Pièces de 20 millimes : 2');
     // Ce que le tiroir devait contenir ne se voit pas avant le Z.
-    expect(net(await p.locator('#cs-fermeture').innerText())).not.toContain('57,298');
+    expect(net(await p.locator('#cs-fermeture').innerText())).not.toContain('57,297');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-3-comptage.png') });
     await p.locator('#cs-z').click();
     const z = () => texte(p, '#modal-root #cs-z-table');
-    await expect.poll(z, { timeout: 10_000 }).toContain('Le tiroir devait contenir 57,298 DT Espèces comptées 57,290 DT 2 × 20 DT 40,000 DT 1 × 10 DT 10,000 DT 1 × 5 DT 5,000 DT 1 × 2 DT 2,000 DT 1 × 200 millimes 0,200 DT 1 × 50 millimes 0,050 DT 2 × 20 millimes 0,040 DT Écart − 0,008 DT');
+    await expect.poll(z, { timeout: 10_000 }).toContain('Le tiroir devait contenir 57,297 DT Espèces comptées 57,290 DT 2 × 20 DT 40,000 DT 1 × 10 DT 10,000 DT 1 × 5 DT 5,000 DT 1 × 2 DT 2,000 DT 1 × 200 millimes 0,200 DT 1 × 50 millimes 0,050 DT 2 × 20 millimes 0,040 DT Écart − 0,007 DT');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-4-z.png') });
     // Au serveur, le Z garde le détail.
     const zs = (await api('GET', `/entreprises/${ent}/caisse/z`, jeton)).corps.z as { comptage?: { valeur: string; nombre: number }[]; ecart: string }[];
-    expect(zs[0]).toMatchObject({ ecart: '-0.008', comptage: [{ valeur: '20.000', nombre: 2 }, { valeur: '10.000', nombre: 1 }, { valeur: '5.000', nombre: 1 },
+    expect(zs[0]).toMatchObject({ ecart: '-0.007', comptage: [{ valeur: '20.000', nombre: 2 }, { valeur: '10.000', nombre: 1 }, { valeur: '5.000', nombre: 1 },
       { valeur: '2.000', nombre: 1 }, { valeur: '0.200', nombre: 1 }, { valeur: '0.050', nombre: 1 }, { valeur: '0.020', nombre: 2 }] });
     // La bande imprimée du Z le dit aussi. (Elle s'imprime par une fenêtre du navigateur : on la lit.)
     await p.evaluate(() => { const w = window as unknown as { __imprime?: string; open: unknown };

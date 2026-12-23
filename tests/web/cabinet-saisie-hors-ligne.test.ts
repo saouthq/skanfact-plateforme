@@ -315,17 +315,17 @@ describe('la saisie du Cabinet sans réseau, à la souris', () => {
     await expect.poll(() => lAttente(q, cabinet), { timeout: 10_000 }).toBe(null);
   }, 180_000);
 
-  it('un navigateur qui ne promet pas de garder : sans réseau, la saisie est refusée, et dit pourquoi', async () => {
+  it('plus de 72 heures sans le serveur : la saisie est refusée, et dit pourquoi', async () => {
     const { c, p, remplir } = await ouvrir(false);
     await couper(c);
-    await p.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await p.evaluate(() => { localStorage.setItem('skanfact.dernier_contact', String(Date.now() - 73 * 3600 * 1000)); window.dispatchEvent(new Event('offline')); });
     await expect.poll(async () => net(await p.locator('#poste-bandeau').innerText().catch(() => '')), { timeout: 15_000 })
-      .toMatch(/Ce navigateur peut vider ce que ce poste garde : sans réseau, tu consultes, mais rien ne s'enregistre\./);
+      .toMatch(/Plus de 72 heures sans contact avec le serveur : rien de neuf ne s'enregistre sur ce poste/);
     await remplir('OD-HL5');
     await p.locator('#sa-ok').click();
     const fenetre = p.locator('#modal-root .modal').last();
     await expect.poll(() => fenetre.locator('h2').innerText()).toBe('Enregistrement impossible');
-    expect(net(await fenetre.innerText())).toMatch(/Hors ligne : rien n'a été enregistré\. Ce navigateur peut vider ce que ce poste garde/);
+    expect(net(await fenetre.innerText())).toMatch(/Hors ligne : rien n'a été enregistré\. Plus de 72 heures sans contact avec le serveur/);
     await fenetre.getByRole('button', { name: 'Fermer', exact: true }).click();
     expect(await p.locator('tr.br-ligne', { hasText: 'OD-HL5' }).count()).toBe(0);
     expect(await p.locator('#sa-piece').inputValue()).toBe('OD-HL5');

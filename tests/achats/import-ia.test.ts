@@ -77,6 +77,14 @@ describe('le plan de l\'IA appliqué au classeur', () => {
     expect(p.remarques).toEqual(['La ligne 4 est masquée dans le classeur.']);
   });
 
+  // (1.390.387) Sans colonne TTC, le serveur la refait du hors taxes : il dit que c'est lui, sinon « TTC = hors taxes » se
+  // lirait comme une facture sans TVA.
+  it('un TTC absent du classeur se refait du hors taxes, et se dit fait ici ; écrit, il se dit écrit', () => {
+    const avec = (colonnes: Partial<typeof COLONNES>) => rendu(appliquerPlan(lireClasseur(registre()), { ...PLAN, onglets: [{ ...ONGLET, colonnes: { ...COLONNES, ...colonnes } }] })).lignes.map((l) => [l.ttc, l.ttcEcrit]);
+    expect(avec({})[0]).toEqual(['267.776', true]);
+    expect(avec({ ttc: '', tva: '' })[0]).toEqual(['225.020', false]);
+  });
+
   it('une ligne oubliée par le plan se voit à l\'écart avec le total du classeur ; une colonne inventée ne lit rien', () => {
     const p = rendu(appliquerPlan(lireClasseur(registre()), { ...PLAN, onglets: [{ ...ONGLET, lignesExclues: [3], colonnes: { ...COLONNES, matricule: 'Z' } }] }));
     expect(p.controle).toMatchObject({ lignes: 3, totalTtc: '11490.412', totalDuFichier: '11371.412', ecart: '119.000' });

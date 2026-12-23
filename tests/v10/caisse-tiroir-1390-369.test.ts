@@ -91,9 +91,11 @@ describe('le tiroir de la caisse', () => {
 
     // Le relevé de 15 h : tout y est, la caisse reste ouverte. Sami n'y lit pas ce que le tiroir doit contenir ; Nadia, oui.
     const x = (await appeler('GET', `/entreprises/${ent}/caisse/x`, sami.jeton)).corps.x as Record<string, unknown>;
-    expect(x).toMatchObject({ enCours: true, nombre: 0, autresSorties: '34.500', autresEntrees: '20.000', fond: '50.000' });
-    expect(x).not.toHaveProperty('attendu');
-    expect((await appeler('GET', `/entreprises/${ent}/caisse/x`, nadia.jeton)).corps.x).toMatchObject({ attendu: '35.500' });
+    expect(x).toMatchObject({ enCours: true, nombre: 0, fond: '50.000' });
+    // (1.390.386, S6) Ni aucun des chiffres qui le donnent en les additionnant : ses gestes, un par un, sans total.
+    expect((x.tiroir as unknown[]).length).toBe(4);
+    for (const total of ['attendu', 'total', 'tva', 'parMode', 'rendu', 'sorties', 'autresSorties', 'autresEntrees', 'net', 'surCompte', 'bons']) expect(x, total).not.toHaveProperty(total);
+    expect((await appeler('GET', `/entreprises/${ent}/caisse/x`, nadia.jeton)).corps.x).toMatchObject({ attendu: '35.500', autresSorties: '34.500', autresEntrees: '20.000', total: '0.000' });
 
     // Le Z : 50 + 20 − 4,500 − 30 = 35,500, compté juste ; chaque geste avec qui l'a fait et qui l'a permis.
     const z = (await appeler('POST', `/entreprises/${ent}/caisse/fermer`, sami.jeton, { compte: '35,500' })).corps.z as Record<string, unknown>;

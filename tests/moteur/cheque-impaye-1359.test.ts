@@ -62,6 +62,6 @@ describe('le chèque revenu impayé', () => {
     // Le reste est le modèle tel quel : la même facture, sans le chèque, doit déjà 976 DT.
     expect(reste.join('\n\n')).toBe(sans.split('\n\n').slice(1).join('\n\n'));
     const en = facture([virement, cheque, rejet], 'en');
-    expect(C.emailFor('relance1', en, client, company, {}, donnees(en)).body).toMatch(/Your cheque CHQ 4521873 ATB of 02\/11\/2026 \(976\.000\sDT\) was returned unpaid on 06\/11\/2026\./);
+    expect(C.emailFor('relance1', en, client, company, {}, donnees(en)).body).toMatch(/Your cheque CHQ 4521873 ATB of 02\/11\/2026 \(976\.000\sTND\) was returned unpaid on 06\/11\/2026\./);
   });
 });

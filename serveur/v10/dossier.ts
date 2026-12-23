@@ -36,7 +36,7 @@ import { garderLaComptaConfiee, reecrireToutLeBrouillard, suivreOperations, suiv
 import { ecrireFamilleDeVente } from '../compta/ventes.ts';
 import { verifierDejaAuLivre } from '../ventes/porte.ts';
 import { canonique, deviseV10 as devise, enNombreV10, estJour, estObjet, lirePaiements, nombreEnTexte, PLAFOND_UNITES, type Json } from './lecture.ts';
-import { commeLaV10, ecartAvecLeServeur, fichierTeif, manquesAvantNumero } from './teif.ts';
+import { adresseImprimee, commeLaV10, ecartAvecLeServeur, fichierTeif, manquesAvantNumero } from './teif.ts';
 import './textes.ts';
 
 export { enNombreV10, nombreEnTexte };
@@ -226,11 +226,12 @@ export async function marqueDeLecture(tx: Transaction): Promise<{ marque: string
 // Ce qui a changé depuis une marque : les objets écrits par une transaction au moins aussi récente, et ce qui a été
 // retiré. Un numéro « de l'avenir » (une entreprise restaurée d'une autre base) n'entre pas dans une différence : le
 // poste l'a reçu à sa lecture entière.
-export async function lireDepuis(tx: Transaction, entreprise: string, depuis: string, avenir: string) {
+// `parties` : ces listes-là seulement (la caisse, 1.390.386) ; sans elles, tout le dossier.
+export async function lireDepuis(tx: Transaction, entreprise: string, depuis: string, avenir: string, parties: string[] | null = null) {
   const objets = (await tx.query(`select collection, cle, rang, contenu, revision from socle.dossier_v10
-     where entreprise = $1 and xid >= $2::xid8 and xid < $3::xid8`, [entreprise, depuis, avenir])).rows
+     where entreprise = $1 and xid >= $2::xid8 and xid < $3::xid8 and ($4::text[] is null or collection = any($4))`, [entreprise, depuis, avenir, parties])).rows
     .map((l) => ({ collection: String(l.collection), cle: String(l.cle), rang: l.rang === null ? null : Number(l.rang), contenu: l.contenu as unknown, revision: Number(l.revision) }));
-  const retires = (await tx.query(`select collection, cle from socle.dossier_v10_retire where entreprise = $1 and xid >= $2::xid8`, [entreprise, depuis])).rows
+  const retires = (await tx.query(`select collection, cle from socle.dossier_v10_retire where entreprise = $1 and xid >= $2::xid8 and ($3::text[] is null or collection = any($3))`, [entreprise, depuis, parties])).rows
     .map((l) => ({ collection: String(l.collection), cle: String(l.cle) }));
   return { objets, retires };
 }
@@ -544,7 +545,7 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   // 1. Le client, tel qu'il est aujourd'hui dans le dossier : sa fiche du serveur le suit.
   const fiche = {
     raison_sociale: String(client.name ?? '').trim() || '—', identifiant: String(client.matricule ?? '').trim() || null,
-    adresse: String(client.address ?? '') || null, email: String(client.email ?? '') || null, telephone: String(client.phone ?? '') || null,
+    adresse: adresseImprimee(client) || null, email: String(client.email ?? '') || null, telephone: String(client.phone ?? '') || null,
     devise: devise(client.currency),
   };
   // (#28, ROB-4) Une seule écriture qui crée OU met à jour : deux émissions simultanées pour le même client nouveau lisaient
@@ -634,6 +635,11 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   const horsTimbre = r.totaux.netHT + r.totaux.fodec + r.totaux.totalTVA;
   const sousLeSeuil = sansSeuil && (type === 'facture' || type === 'avoir') && Number(nombreEnTexte(doc.withholdingRate ?? 0)) > 0 && r.totaux.retenue === 0n && horsTimbre > 0n;
   const seuilLu = sousLeSeuil ? await regle(tx, entreprise, 'retenue.seuil', String(doc.date ?? '')) : null;
+  // (1.390.388) De même le taux de la FODEC, quand le serveur vient d'en compter et que la pièce ne le porte pas (la facture
+  // d'un contrat émis seul) : sans lui, l'écran et le PDF disaient 1 191,000 pour une facture scellée à 1 202,900, et le
+  // contrôle du fichier de la facture électronique refusait l'émission.
+  const sansTauxFodec = doc.fodecRate === undefined || doc.fodecRate === null || doc.fodecRate === '';
+  const fodecLu = sansTauxFodec && r.totaux.fodec !== 0n ? await regle(tx, entreprise, 'fodec.taux', String(doc.date ?? '')) : null;
 
   // 5. La pièce du dossier devient émise, avec le numéro du serveur.
   // L'instant de l'émission (`issuedTs`), la v10 le pose elle-même juste après, comme avant.
@@ -651,6 +657,7 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   });
   const contenu = { ...doc, ...(Array.isArray(doc.lines) ? { lines: lignesFigees } : {}), number: r.numero, status: STATUT_EMISE[type], stampFee: enNombreV10(versTexte(r.totaux.timbreBase, 3)),
     ...(seuilLu ? { seuilRetenue: Number(seuilLu.valeur) / 1000 } : {}),
+    ...(fodecLu ? { fodecRate: enNombreV10(versTexte(BigInt(fodecLu.valeur as string | number), 4)) } : {}),
     // La pièce émise avec un accord porte les deux noms (03 D11).
     ...(accord ? { accordEncours: accord } : {}), ...(accordRemise ? { accordRemise } : {}) };
   // 6. Le fichier de la facture électronique, écrit maintenant et gardé (jamais réécrit) ; ses montants

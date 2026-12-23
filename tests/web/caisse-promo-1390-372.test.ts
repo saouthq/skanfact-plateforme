@@ -74,14 +74,25 @@ describe('les promotions, à la caisse', () => {
 
     const { cx, p, erreurs } = await ouvrir(nadia, ent);
     const toast = async () => net(await p.locator('#toast').innerText().catch(() => ''));
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/listeprix/new`);
+    // (1.390.386, S34) « promotion », tapé dans la recherche, y mène ; la page des listes a son bouton, et la liste neuve naît pour
+    // tout le monde, au prix TTC.
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/listesprix`);
+    await p.locator('#lp-promo').waitFor({ timeout: 20_000 });
     await plusTard(p);
+    await p.keyboard.press('Control+k');
+    await p.locator('#palette-root #pal-q').fill('promotion');
+    await expect.poll(async () => net(await p.locator('#palette-root').innerText()), { timeout: 5_000 }).toMatch(/Nouvelle promotion.*Listes de prix et promotions/);
+    await p.keyboard.press('Escape');
+    await p.locator('#lp-promo').click();
     await p.locator('#lp-head [name=nom]').fill('Semaine du pain');
-    await p.locator('#lp-head [name=mode]').selectOption('tous');
+    expect(await p.locator('#lp-head [name=mode]').inputValue()).toBe('tous');
     expect(await p.locator('#lp-cat').isVisible()).toBe(false);
     expect(await p.locator('#lp-fin-opt').isVisible()).toBe(false);
     await p.locator('#lp-lignes [data-lk=itemId]').first().selectOption('pain');
-    await p.locator('#lp-lignes [data-lk=prix]').first().fill('1');
+    // (1.390.386, S34) Le prix d'une promotion se tape TTC : 1,200, qu'aucun hors taxe au millime ne donne à 7 % (1,199 ou 1,201).
+    expect(net(String(await p.locator('#lp-th-prix').textContent()))).toBe('Prix de la liste TTC (DT)');
+    expect(net(await p.locator('#lp-lignes td[data-lib=Catalogue]').first().innerText())).toBe('1,284 DT');
+    await p.locator('#lp-lignes [data-lk=prix]').first().fill('1,2');
     // Sans fin, une promotion deviendrait le prix de tout le monde : la page la demande.
     await p.locator('#save').click();
     await expect.poll(toast, { timeout: 5_000 }).toContain('Une promotion a une fin');
@@ -97,10 +108,11 @@ describe('les promotions, à la caisse', () => {
     expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, sami, { fond: '20' })).statut).toBe(200);
     const s = await ouvrir(sami, ent);
     const tuile = s.p.locator('#cs-articles .cs-art', { hasText: 'Pain de mie' });
-    // 1,200 HT à 7 % : 1,284 ; en promotion à 1,000 HT : 1,070.
-    expect([net(await tuile.locator('.cs-art-prix').innerText()), net(await tuile.locator('.cs-art-avant').innerText())]).toEqual(['1,070 DT', '1,284 DT']);
+    // 1,200 HT à 7 % : 1,284 ; en promotion : le prix TTC tapé, exactement, sur la tuile, la ligne et le total.
+    expect([net(await tuile.locator('.cs-art-prix').innerText()), net(await tuile.locator('.cs-art-avant').innerText())]).toEqual(['1,200 DT', '1,284 DT']);
     await tuile.click();
-    expect(net(await s.p.locator('.ct-ligne-nom').innerText())).toContain('1,070 DT l\'unité · Semaine du pain, au lieu de 1,284 DT');
+    expect(net(await s.p.locator('.ct-ligne-nom').innerText())).toContain('1,200 DT l\'unité · Semaine du pain, au lieu de 1,284 DT');
+    expect(net(await s.p.locator('#cs-total').innerText())).toBe('1,200 DT');
     await s.p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'promo-2-caisse.png') });
     // Mouna, revendeuse, a déjà 0,800 : son prix passe avant la promotion.
     await s.p.locator('#cs-client-bouton').click();

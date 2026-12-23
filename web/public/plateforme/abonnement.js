@@ -102,6 +102,12 @@
   // caisse n'est pas ouverte (`__aVenir`, l'état des modules réglé dans la console), ni les cartes, ni les ajouts, ni les
   // changements annoncés n'en parlent. Le jour où elle s'ouvre, elle y revient d'elle-même.
   const caisseAVenir = () => (Array.isArray(w.__aVenir) ? w.__aVenir : []).includes('caisse');
+  // (1.390.388, Y23) La facture électronique et le paiement en ligne restent dans l'offre (l'une est une obligation qui vient,
+  // l'autre se branche), mais la carte dit « à venir » tant que l'écran le dit : elle les cochait comme déjà là. La ligne
+  // porte cette fin, que la page rend en étiquette.
+  const A_VENIR = ' (à venir)';
+  /** @param {string} module */
+  const plusTard = (module) => (Array.isArray(w.__aVenir) ? w.__aVenir : []).includes(module);
 
   // Les lignes d'une carte : les fonctions de l'offre, puis ce qu'elle compte. Un nombre inconnu ne se dit pas.
   /** @param {string} k @param {Contenu} c @param {Contenu} [essentiel] */
@@ -120,7 +126,8 @@
         lesCaisses, equipe].filter(Boolean);
     }
     return ['Devis, factures, avoirs, clients et catalogue', sansStock ? 'Achats et fournisseurs' : 'Achats, fournisseurs et stock', lesCaisses, sansTreso ? '' : 'La banque et la trésorerie',
-      'La facture électronique, la retenue à la source et la déclaration du mois', 'L\'espace client et le paiement en ligne',
+      ...(plusTard('efacture') ? ['La retenue à la source et la déclaration du mois', `La facture électronique${A_VENIR}`] : ['La facture électronique, la retenue à la source et la déclaration du mois']),
+      ...(plusTard('paiement') ? ['L\'espace client', `Le paiement en ligne${A_VENIR}`] : ['L\'espace client et le paiement en ligne']),
       'Ton comptable dans les mêmes données', paie, compta, equipe].filter(Boolean);
   }
 
@@ -506,5 +513,5 @@
   }
 
   w.SkanAbonnement = { licence, pastille, bandeau, dessiner, etatEnClair, montant, OFFRES, volontaire, aAmener: '',
-    _: { DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, caisseAVenir, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourIso, joursEntre, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } };
+    _: { A_VENIR, DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, caisseAVenir, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourIso, joursEntre, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } };
 })();

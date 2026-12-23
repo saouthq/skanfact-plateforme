@@ -13,7 +13,8 @@
 /* L'invitation « Première fois sur cette page ? » se pose dans le coin bas droit (achats-lot.txt) : sous « Guide-moi »,
    elle couvrait le premier champ de la page. « Guide-moi » s'allume tant qu'elle est là. */
 .guide-appel.ga-coin { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
-.guide-appel.ga-coin .ga-fleche { display: none; }
+.guide-appel.ga-gauche { left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.guide-appel.ga-coin .ga-fleche, .guide-appel.ga-gauche .ga-fleche { display: none; }
 #guide-moi.guide-moi-signale { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent); }
 @media (max-width: 760px) {
   .guide-appel.ga-coin { left: 12px; right: 12px; width: auto; }

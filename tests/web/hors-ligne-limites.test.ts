@@ -1,9 +1,8 @@
 // Les limites du hors-ligne (brique 75 ; docs/hors-ligne.md, H11 et H12). À la souris, sur « mon
 // ordinateur » ; le réseau se coupe pour de vrai (le serveur s'arrête) et revient au même port. Ce que
 // le parcours vérifie, écran ET poste :
-//   - un navigateur qui ne promet pas de garder (pas de stockage persistant, 04 § 4) : sans réseau, on
-//     consulte la copie, mais rien ne s'enregistre ; le bandeau le dit, la fenêtre « Rien n'a été
-//     enregistré » dit pourquoi et quoi faire, et rien n'attend sur le poste ;
+//   - (1.390.384) un navigateur qui ne promet pas de garder (pas de stockage persistant, 04 § 4) : on enregistre quand même,
+//     le bandeau dit ce qui pourrait l'effacer, la page fermée retrouve ce qui attend, et ça part au retour ;
 //   - l'application qui DEMANDE à garder (un premier lancement) : c'est accordé, et elle enregistre ;
 //   - plus de 72 heures sans le serveur (04 § 7, 03 D8) : ce qui attendait partira, mais rien de neuf
 //     ne s'enregistre ; à 71 heures, si. Le serveur revenu, le compte repart.
@@ -105,41 +104,43 @@ describe('les limites du hors-ligne, à la souris', () => {
   const contact = (p: Page) => p.evaluate(() => Number(localStorage.getItem('skanfact.dernier_contact')) || 0);
   const reculer = (p: Page, heures: number) => p.evaluate((ms) => localStorage.setItem('skanfact.dernier_contact', String(Date.now() - ms)), heures * HEURE);
 
-  it('un navigateur qui ne promet pas de garder : sans réseau, on consulte, rien ne s\'enregistre, et l\'écran dit pourquoi', async () => {
+  it('un navigateur qui ne promet pas de garder : sans réseau, ce qu\'on enregistre se garde quand même, et l\'écran dit de ne pas vider ses données', async () => {
     const { jeton, ent } = await patron();
     const c = await monOrdinateur(jeton, false, false);
     const p = await c.newPage();
     await pret(p, ent);
     await couper(c);
-    const PHRASE = 'Ce navigateur peut vider ce que ce poste garde : sans réseau, tu consultes, mais rien ne s\'enregistre. Pour enregistrer sans réseau, installe l\'application (menu du navigateur, « Installer SkanFact »).';
-    await expect.poll(() => bandeau(p), { timeout: 10_000 }).toMatch(/^Hors ligne depuis \d{1,2} h \d\d\. Ce que tu vois reste à l'écran\. /);
-    expect((await bandeau(p)).endsWith(PHRASE)).toBe(true);
-    // Créer un client : refusé, et la fenêtre dit pourquoi ; rien n'attend sur le poste.
+    const PHRASE = 'D\'ici là, ne vide pas les données de ce navigateur : elles y sont.';
     await nouveauClient(p, 'Épicerie Sans Promesse');
-    await expect.poll(() => texteDe(p), { timeout: 10_000 }).toContain(PHRASE);
+    await expect.poll(() => bandeau(p), { timeout: 10_000 }).toMatch(/^Hors ligne depuis \d{1,2} h \d\d\. Ce que tu vois reste à l'écran\. Un changement attend le réseau : gardé sur ce poste, il partira seul à son retour\. /);
+    expect((await bandeau(p)).endsWith(PHRASE)).toBe(true);
+    expect(await fenetre(p).count()).toBe(0);
     await p.screenshot({ path: path.join(PHOTOS, 'hors-ligne-limites-1-persistant.png') });
-    expect(await attente(p, ent)).toBe(null);
-    await fenetre(p).getByRole('button', { name: 'Fermer', exact: true }).click();
-    // On consulte toujours : rechargée sans réseau, la copie s'ouvre.
+    expect(await attente(p, ent)).toEqual(['Boulangerie du Lac', 'Épicerie Sans Promesse']);
+    // La page fermée et rouverte sans réseau : le client y est encore.
     await p.reload();
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
     await plusTard(p);
-    await expect.poll(() => p.locator('#view').innerText(), { timeout: 15_000 }).toContain('Boulangerie du Lac');
-    expect((await bandeau(p)).endsWith(PHRASE)).toBe(true);
+    await expect.poll(() => p.locator('#view').innerText(), { timeout: 15_000 }).toContain('Épicerie Sans Promesse');
+    // Le réseau revenu, il part.
     await retablir();
-    expect(await clients(jeton, ent)).toEqual(['Boulangerie du Lac']);
+    await c.setOffline(false);
+    await expect.poll(() => clients(jeton, ent), { timeout: 40_000 }).toEqual(['Boulangerie du Lac', 'Épicerie Sans Promesse']);
   }, 180_000);
 
   // La fenêtre promet « rien n'est perdu tant que l'application reste ouverte ». Fermée, le client restait à l'écran sans
   // être sur le serveur, et rien ne repartait au retour du réseau : un rechargement l'effaçait (1.87.6, vu en recette).
-  it('un navigateur qui ne promet pas de garder : la page restée ouverte enregistre seule au retour du réseau, et le dit', async () => {
+  it('plus de 72 heures : la page restée ouverte enregistre seule au retour du réseau, et le dit', async () => {
     const { jeton, ent } = await patron();
     const c = await monOrdinateur(jeton, false, false);
     const p = await c.newPage();
     await pret(p, ent);
     await couper(c);
+    await reculer(p, 73);
     await nouveauClient(p, 'Épicerie Patiente');
     await expect.poll(() => fenetre(p).count(), { timeout: 10_000 }).toBe(1);
+    // (1.390.384) Le geste avait déjà dit « enregistré » : l'échec le retire, l'écran ne dit pas les deux.
+    expect(await p.locator('#toast').getAttribute('class') ?? '').not.toContain('show');
     await fenetre(p).getByRole('button', { name: 'Fermer', exact: true }).click();
     expect(await clients(jeton, ent).catch(() => null)).toBe(null);
     // (issue 18, ENT2-5) Se déconnecter maintenant perdrait ce qui n'est qu'à l'écran : la question d'abord, comme sur un
@@ -157,6 +158,7 @@ describe('les limites du hors-ligne, à la souris', () => {
     expect(await fenetre(p).count()).toBe(0);
     // La fenêtre laissée ouverte se referme quand l'enregistrement passe : elle ne dit plus « Rien n'a été enregistré ».
     await couper(c);
+    await reculer(p, 73);
     await nouveauClient(p, 'Fromagerie Ouverte');
     await expect.poll(() => fenetre(p).count(), { timeout: 10_000 }).toBe(1);
     await retablir();

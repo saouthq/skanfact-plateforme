@@ -69,6 +69,11 @@ describe('l\'horloge de l\'essai', () => {
     const defauts = await admin.query(`select table_schema || '.' || table_name || '.' || column_name c from information_schema.columns
       where table_schema not in ('pg_catalog', 'information_schema') and column_default ~* '(current_date|now\\(\\)\\s*at\\s+time\\s+zone[^)]+\\)\\s*::\\s*date\\s*\\)?$)'`);
     expect(defauts.rows.map((x) => x.c)).toEqual([]);
+    // (1.390.386, S8) Ni un instant de la caisse : le jour de sa session borne ce que son Z compte.
+    const caisse = await admin.query(`select table_name || '.' || column_name c, column_default d from information_schema.columns
+      where table_schema = 'caisse' and data_type = 'timestamp with time zone' and column_default is not null`);
+    expect(caisse.rows.filter((x) => !String(x.d).includes('decalage_jours')).map((x) => x.c)).toEqual([]);
+    expect(caisse.rows.map((x) => x.c)).toContain('session.ouverte_le');
     // Et elles l'emploient : la clôture, la validation d'une période, le mandat d'un cabinet.
     const emploient = await admin.query(`select p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where p.prosrc ~ 'socle\\.(aujourdhui|decalage_jours)\\(\\)' and p.proname in ('cloturer_exercice', 'valider', 'mes_entreprises') order by 1`);
@@ -114,6 +119,12 @@ describe('l\'horloge de l\'essai', () => {
     expect(ab.debut).toBe(`${an + 1}-01-02`);
     const attendu = (await admin.query(`select ($1::date + (plateforme.regle_du_jour('essai', $1::date))[1])::text f`, [`${an + 1}-01-02`])).rows[0].f;
     expect(ab.fin).toBe(attendu);
+    // (1.390.386, S8) Sa caisse s'ouvre ce jour-là aussi : le Z disait « ouverte le 23/12, fermée le 06/04 ».
+    const boutique = `/entreprises/${String(neuve.corps.id)}`;
+    expect((await api('POST', `${boutique}/dossier-v10`, nour2, { changements: [{ collection: 'accounts', cle: 'k', rang: 0, revision: null, contenu: { id: 'k', name: 'Caisse', kind: 'caisse', opening: 0, openingDate: `${an + 1}-01-02` } }] })).statut).toBe(200);
+    expect((await api('POST', `${boutique}/caisse/ouvrir`, nour2, { fond: '0' })).statut).toBe(200);
+    const session = (await api('GET', `${boutique}/caisse`, nour2)).corps.session as Obj;
+    expect(new VraiDate(String(session.ouverteLe)).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })).toBe(`${an + 1}-01-02`);
     expect(clos.statut, JSON.stringify(clos.corps)).toBe(200);
     expect(clos.corps.jusqua).toBe(`${an}-12-31`);
     // Elle ne recule pas.

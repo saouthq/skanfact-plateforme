@@ -88,9 +88,9 @@ describe('choisir son offre, à la souris', () => {
     // Une vraie fenêtre : au-dessus de tout, le reste de l'onglet inerte tant qu'elle est ouverte (Échap la referme).
     expect(await boite.evaluate((d) => d.matches(':modal'))).toBe(true);
     expect(net(await boite.locator('h3').innerText())).toBe('Complet, à l\'année');
-    // Le total TTC ne se dit que si l'entreprise SkanFact est désignée (ici, selon les fichiers passés avant) : il se vérifie
-    // dans abonnement-au-choix.test.ts.
-    expect(net(await boite.locator('.abo-recap').innerText())).toMatch(/^Abonnement Complet 690 DT HT par an( Total à régler TVA et timbre fiscal compris (822,100 DT par an|précisé sur la facture))?$/);
+    // (1.390.388, Y23) Le total se dit toujours, aux taux ordinaires tant que l'entreprise SkanFact n'est pas désignée (ici, selon
+    // les fichiers passés avant) ; il se vérifie aussi dans abonnement-au-choix.test.ts.
+    expect(net(await boite.locator('.abo-recap').innerText())).toMatch(/^Abonnement Complet 690 DT HT par an Total à régler TVA et timbre fiscal compris(, aux taux ordinaires)? 822,100 DT par an$/);
     expect(await liste()).toBe(avant);
     expect(await p.locator('#abonnement-panel .btn-primary:visible').evaluateAll((l) => l.map((b) => b.textContent?.trim()))).toEqual(['Je choisis Complet, à l\'année']);
     await cliquer(boite.getByRole('button', { name: 'Annuler', exact: true }));

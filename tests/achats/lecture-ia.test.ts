@@ -48,6 +48,7 @@ const bureauPlus = (o: Partial<ReponseIA> = {}): ReponseIA => ({
   ],
   ...o,
 });
+// (1.390.387) L'IA rend le montant d'une ligne tel qu'écrit (`montant`) ; les essais d'avant disaient `totalHT`.
 const texte = (x: unknown) => String(typeof x === 'string' ? x : rendreTout(x, 'fr')).replace(/[\u00a0\u202f]/g, ' ');
 
 describe('la réponse de l\'IA, relue et recomptée', () => {
@@ -55,12 +56,12 @@ describe('la réponse de l\'IA, relue et recomptée', () => {
     const p = propositionDeLIA(bureauPlus(), { notreMatricule: NOUS });
     expect(p.lecture).toEqual({
       supplier: 'Bureau Plus Sfax', matricule: '1390022T/A/M/000', number: 'BP-8812', date: '2026-10-23', dueDate: null, subject: null, currency: 'TND',
-      fees: '1.000', totalHT: '543.400', totalTTC: '647.646',
+      fees: '1.000', totalHT: '543.400', totalTVA: '103.246', totalTTC: '647.646', kind: 'facture', nature: '', refFacture: null, brut: expect.any(Object),
       lines: [{ label: 'Ramettes A4', qty: '20', unitPrice: '12.5', vatRate: '19' }, { label: 'Cartouches d\'encre', qty: '6', unitPrice: '48.9', vatRate: '19' }],
     });
     expect(p.ou).toMatchObject({ number: 'Facture n° BP-881?', matricule: 'MF 1390022T/A/M/000' });
-    expect(p.controle).toEqual({ recompte: 647_646n, lu: 647_646n, juste: true });
-    expect(texte(p.remarques[0])).toContain('647,646 DT');
+    expect(p.calcul).toMatchObject({ base: 'HT', juste: true, ecarts: [], lu: { total: '647.646' } });
+    expect(texte(p.remarques[0])).toMatch(/^Recompté depuis les montants lus, le total fait 647,646 DT : c'est celui de la pièce/);
     // Un matricule « inconnu » qui est le nôtre ne devient jamais celui du fournisseur.
     const seul = propositionDeLIA(bureauPlus({ matricules: [{ valeur: '7654321 B/A/M/000', de: 'inconnu' }] }), { notreMatricule: NOUS });
     expect(seul.lecture.matricule).toBeNull();
@@ -80,10 +81,15 @@ describe('la réponse de l\'IA, relue et recomptée', () => {
     expect([zone([]), zone([100, 40, 300]), zone([800, 40, 300, 30]), zone([100, 40, 0, 30]), zone([-5, 40, 300, 30]), zone([10.5, 40, 300, 30])]).toEqual([null, null, null, null, null, null]);
   });
 
-  it('dit l\'écart quand le total recompté ne tombe pas sur celui de la pièce, sans rien choisir', () => {
+  it('dit l\'écart quand un montant recompté ne tombe pas sur celui de la pièce, sans rien choisir', () => {
+    // (1.390.387) La TVA lue de travers (103,264) : ce sont les lignes qui le disent, et la remarque nomme le montant qui diffère.
     const p = propositionDeLIA(bureauPlus({ totalTVA: '103.264' }), { notreMatricule: NOUS });
-    expect(p.controle).toEqual({ recompte: 647_664n, lu: 647_646n, juste: false });
-    expect(texte(p.remarques[0])).toMatch(/647,664 DT.*647,646 DT/);
+    expect(p.calcul).toMatchObject({ juste: false, ecarts: [{ quoi: 'tva', lu: 103.264, calcule: 103.246 }] });
+    expect(texte(p.remarques[0])).toMatch(/la TVA fait 103,246 DT et la pièce annonce 103,264 DT/);
+    // Un total à payer qui ne se lit pas ne se dit jamais « juste ».
+    const sans = propositionDeLIA(bureauPlus({ totalTTC: null, netAPayer: null }), {});
+    expect(sans.calcul.juste).toBeNull();
+    expect(texte(sans.remarques[0])).toMatch(/^Le total à payer de la pièce ne se lit pas/);
   });
 
   it('ne devine aucun nombre ni aucune date hors de la forme demandée', () => {
@@ -102,7 +108,7 @@ describe('la réponse de l\'IA, relue et recomptée', () => {
       totalHT: '216.000', totalTVA: '41.040', totalTTC: '258.040', netAPayer: null, doutes: [],
     }), {});
     expect(p.lecture.lines).toEqual([{ label: 'Toner', qty: '3', unitPrice: '72', vatRate: '19' }]);
-    expect(p.controle.juste).toBe(true);
+    expect(p.calcul.juste).toBe(true);
   });
 });
 

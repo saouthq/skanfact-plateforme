@@ -18,7 +18,8 @@ Quand un point est tranché, il sort de cette liste et la version qui le fait le
 | CP-33 | La fiche d'un dossier n'a pas de « Lettre de mission » ; le Tableau de bord n'a pas de page « Priorités ». | Ce sont deux fonctions neuves : les faire, et dans quel ordre. |
 | CABPAIE-10 | Une augmentation (780 → 800) s'enregistre sans demander « depuis quel mois » ; le temps partiel n'existe pas. | Deux fonctions neuves : l'historique du salaire, le temps partiel. |
 | CABPAIE-31 | La Paie montre deux listes d'étapes : la frise du mois (1 à 5) et « Bulletins remis aux salariés », hors de la frise. | Faire entrer la remise des bulletins dans la frise, ou la garder à part. |
-| ENTACHATS-20 | Un article n'a qu'un champ « Code-barres ou référence ». | FODEC à l'achat (avec le comptable), quantité refusée à la réception, relevé de compte fournisseur, image et variantes d'un article, promotions : lesquels, et quand. |
+| ENTACHATS-20 | Un article n'a qu'un champ « Code-barres ou référence ». L'image et les promotions sont faites ; l'import met la taille et la couleur dans le nom (1.390.386). | FODEC à l'achat (avec le comptable), quantité refusée à la réception, relevé de compte fournisseur : lesquels, et quand. Et pour une boutique de vêtements ou de chaussures, un MODÈLE avec ses déclinaisons (une grille tailles × couleurs, une seule tuile à la caisse) : le faire, et quand ; maquette d'abord. |
+| S12 (essai, 23/12/2026) | Au Catalogue, la liste montre le prix hors taxes seulement, même quand l'entreprise vend à la caisse. | Pour une entreprise qui a la caisse, montrer le prix TTC de l'étiquette : à la place du HT, à côté (deux colonnes, sauf au téléphone), ou au choix de la personne. |
 | ENTACHATS-23 | Une facture d'achat offre quatre portes vers son justificatif et trois vers un règlement. | En garder une de chaque, et laquelle : chacune sert un chemin (l'en-tête, le bandeau, la frise). |
 
 | SOCIAL-3 | Une prime non mensuelle s'impose en la multipliant sur l'année, comme une prime du mois. | La méthode d'imposition d'une prime trimestrielle ou annuelle : à faire vérifier par un expert. |
@@ -29,6 +30,9 @@ Quand un point est tranché, il sort de cette liste et la version qui le fait le
 | MET2-2 | Un compte de trésorerie a un solde de départ en dinars, sans devise. | Un compte en devise (euros), et ce que la trésorerie en fait. |
 | MET2-9 | Dans l'éditeur, une désignation longue défile dans sa case, et une unité longue s'abrège (« mètre lin… »). | La désignation sur deux lignes dans l'éditeur, et des unités courtes (« ml ») ou longues. |
 | ENT2-11 | Les questions du cabinet se demandent avec le dossier, pour un chargement rapide ; un rôle qui ne les lit pas reçoit un refus, sans rien à l'écran. | Garder la vitesse, ou attendre les droits du dossier avant de les demander. |
+| Y22 | (1.390.388) Un achat payé « de ta poche » se range au compte de l'associé. Quand c'est un salarié qui avance l'argent (un taxi, un câble), rien ne le note à son nom ni ne rappelle qu'on le lui doit. | La note de frais, prévue en vague 3 (`cadrage/14` § 3.6) : l'avancer ou non ; remboursée avec la paie ou à part ; qui l'accepte ; et le compte qui la porte, à demander au comptable. |
+| Y26 | (1.390.388) Une facture émise seule par son contrat reste à envoyer : l'accueil le dit, une personne clique. | L'envoi au client sans personne, contrat par contrat : l'e-mail partirait au nom de l'entreprise sans que quelqu'un l'ait relu. |
+| Y2 | (1.390.388) Le PDF fait par le serveur dessine ses lettres avec ses propres polices : l'aperçu à l'écran a la même mise en page, pas toujours le même dessin des lettres. | Mettre toutes les pièces dans une seule police, embarquée dans le PDF : les pièces déjà envoyées se réimprimeraient avec une autre allure. |
 
 ## Des choix de charte
 
@@ -47,6 +51,9 @@ Quand un point est tranché, il sort de cette liste et la version qui le fait le
 |---|---|---|
 | CABPAIE-3 | Dans l'écriture de paie, le 425 reçoit le net ET les retenues (juste pour le remboursement d'une avance). | Une opposition sur salaire va-t-elle au 427 ? Et les autres retenues ? |
 | CABPAIE-30 | Le code d'exploitation CNSS s'écrit « 0000 » à l'écran et « 00 » sur l'état imprimé. | Combien de chiffres, et où le lire. |
+| Y10 | (1.390.388) Un devis ou une facture en devise propose « vente à l'exportation », sans TVA ; rien ne se coche tout seul. | Un service (un site web) rendu à un client de Berlin est-il une exportation, et avec quelle mention exacte sur la facture ? |
+| Y1 | (1.390.388) Le fichier El Fatoora d'un client à l'étranger porte son pays dans l'adresse, et « TN » comme code de pays. | Le code que la TTN attend pour un client étranger, et si sa facture passe par El Fatoora. |
+| FODEC au comptoir | Un produit fabriqué porte la FODEC sur une facture (250,000 HT : 300,475 TTC), jamais sur un ticket de caisse (297,500). La fiche dit les deux prix (1.390.386). | Un fabricant qui vend au détail à son comptoir doit-il la FODEC sur ces ventes ? Si oui, comment elle se lit dans un prix TTC de ticket. À VÉRIFIER. |
 
 ## Voulu, gardé
 

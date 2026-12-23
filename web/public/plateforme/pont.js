@@ -172,7 +172,7 @@
     if (r.status === 403 && lu.bouton === 'compte.code.configurer') { location.replace('/'); throw new Error(lu.motif); }
     if (!r.ok) {
       const e = new Error(typeof lu.motif === 'string' ? lu.motif : 'Le serveur a rencontré une erreur : réessaie dans un instant.');
-      /** @type {any} */ (e).statut = r.status;
+      /** @type {any} */ (e).statut = r.status; if (r.status === 403 || r.status === 404) window.dispatchEvent(new CustomEvent('skanfact-refus', { detail: methode })); // (1.390.388) les droits ont-ils changé ? (modules/socle/pont/entreprise.js)
       // Le bouton qui débloque, quand le serveur le nomme (brique 81 : « Désigner le signataire »…).
       /** @type {any} */ (e).bouton = typeof lu.bouton === 'string' ? lu.bouton : null;
       // Le champ qu'un refus désigne (E5 : le matricule de la fiche, déjà celui d'une autre entreprise).
@@ -181,7 +181,7 @@
     }
     return lu;
   }
-  /** @type {any} */ (window).Socle?.declarer('pont', { appel, appelCompte }); // (1.301.0) le serveur des morceaux modules/<m>/pont/ (17 § 3.3) ; (1.390.320) et le compte (le PDF)
+  /** @type {any} */ (window).Socle?.declarer('pont', { appel, appelCompte, rolesLus: () => (droitsLus && marqueLue && !LECTURE ? mesRoles : null), lectureDepuis: () => lectureDepuis(), dossier: { etat: () => ({ marque: marqueLue, occupe: !!enCours || nonEnregistre }), vu: (/** @type {string} */ k) => vu.get(k), changes: (/** @type {any} */ d) => changementsDe(d), tenir: (/** @type {string} */ c, /** @type {any} */ x) => tenir(c, x), oublier: (/** @type {string} */ k) => { vu.delete(k); base.delete(k); }, decoder: (/** @type {any} */ x) => decoder(x), garder: () => garderLaCopie() } }); // (1.390.386) ce que l'écran tient du serveur, pour la caisse ouverte (modules/caisse/pont) ; (1.301.0) le serveur des morceaux modules/<m>/pont/ (17 § 3.3) ; (1.390.320) et le compte (le PDF)
   // ── Les nombres : texte exact à l'aller, nombre au retour ───────────────────────────────────
   /** @param {unknown} v @returns {unknown} */
   function encoder(v) {
@@ -373,8 +373,8 @@
         // Comme dans la v10, la version enregistrée gagne (`syncWrittenAt` plus récent) : ce qui se
         // contredit est mis de côté (`conflictArchive`) et dit, jamais écrit par-dessus le serveur.
         // (16 § 10.1, urgence 2) Avec ce que la page avait du serveur (`ancetre`, lu AVANT de relire) : la fusion du pointage
-        // y distingue une case effacée d'une case jamais posée.
-        if (/** @type {any} */ (e).statut === 409) return { conflict: true, ancetre: assembler(objetsVus()), disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };
+        // y distingue une case effacée d'une case jamais posée. (1.390.384) Et seulement ce que la PAGE avait vraiment (`base`).
+        if (/** @type {any} */ (e).statut === 409) return { conflict: true, ancetre: assembler(objetsVus().filter((o) => base.get(`${o.collection}\u0000${o.cle}`) === o.revision)), disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };
         // Le réseau manque : sur « mon ordinateur », l'enregistrement se garde et partira seul.
         if (gardableHorsLigne(e)) return await mettreEnAttente(data);
         // Le matricule de la fiche, seul refusé : la fiche reprend le sien, et le reste repart.
@@ -534,12 +534,12 @@
     annoncerAttente();
     return { horsLigne: true };
   }
-  /** @param {number} conflits @param {boolean} [sortie] */
-  async function finirAttente(conflits, sortie = false) {
+  /** @param {number} conflits @param {boolean} [sortie] @param {string[]} [dits] */
+  async function finirAttente(conflits, sortie = false, dits = []) {
     const n = attenteN;
     attenteGardee = false; attenteN = 0;
     await poste.effacerAttente(ent);
-    poste.envoye(n, conflits, sortie);
+    poste.envoye(n, conflits, sortie, dits);
   }
   // ── La caisse sans réseau (brique 120 ; docs/caisse.md, H1 à H4) ────────────────────────────────────────────
   // Le poste qui tient la caisse sait, depuis son dernier contact, la forme de la série, le prochain numéro et la fin de
@@ -659,7 +659,7 @@
   // (1.390.312) Les factures que le SERVEUR a lues (achats/lecture-fond.ts) entrent dans la pile « À vérifier » tout de suite : la page les
   // reçoit (`__adopterPile`), le pont les compte comme lues (jamais « changé sur un autre poste », ni réécrites comme neuves).
   const pileDuServeur = (/** @type {any} */ r) => { const w = /** @type {any} */ (window), l = r && r.partiel && w.__adopterPile ? (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'aVerifier' && !vu.has(`aVerifier\u0000${o.cle}`)) : []; for (const o of l) vu.set(`aVerifier\u0000${o.cle}`, { json: JSON.stringify(o.contenu), rang: o.rang, revision: o.revision }); if (l.length) w.__adopterPile(l.map((/** @type {any} */ o) => decoder(o.contenu))); };
-  async function voirAilleurs() { if (!marqueLue || enCours || nonEnregistre) return; /** @type {any} */ const r = await appel('GET', `/dossier-v10?depuis=${encodeURIComponent(marqueLue)}&profil=${encodeURIComponent(profilLu)}`).catch(() => null); pileDuServeur(r); const n = r && r.partiel ? (r.objets || []).filter(autreRev).length + (r.retires || []).filter((/** @type {any} */ x) => vu.has(`${x.collection}\u0000${x.cle}`)).length : 0; if (n) window.dispatchEvent(new CustomEvent('skanfact-ailleurs', { detail: { n, documents: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'documents' && autreRev(o)).length, clients: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'clients' && autreRev(o)).length } })); }
+  const lectureDepuis = () => `/dossier-v10?depuis=${encodeURIComponent(marqueLue)}&profil=${encodeURIComponent(profilLu)}`; async function voirAilleurs() { if (!marqueLue || enCours || nonEnregistre) return; /** @type {any} */ const r = await appel('GET', lectureDepuis()).catch(() => null); if (r) window.dispatchEvent(new CustomEvent('skanfact-relu', { detail: r.droits })); pileDuServeur(r); if (!r || !r.partiel) return; const suivi = (/** @type {any} */ o) => location.hash.startsWith('#/caisse') && (cachees.has(o.collection) || ['accounts', 'catalog', 'clients', 'priceLists'].includes(o.collection)), neufs = (r.objets || []).filter((/** @type {any} */ o) => autreRev(o) && !suivi(o)), de = (/** @type {string} */ c) => neufs.filter((/** @type {any} */ o) => o.collection === c).length, n = neufs.length + (r.retires || []).filter((/** @type {any} */ x) => vu.has(`${x.collection}\u0000${x.cle}`) && !suivi(x)).length; if (n) window.dispatchEvent(new CustomEvent('skanfact-ailleurs', { detail: { n, documents: de('documents'), clients: de('clients'), articles: de('catalog') } })); } // (1.390.386) la caisse suit d'elle-même ses articles, ses prix, ses comptes et ses clients ; les tickets d'une autre caisse, qu'un caissier reçoit pour le stock, ne sont pas « des pièces faites ailleurs »
   async function relireLesQuestions() {
     if (!ent || LECTURE || document.hidden || !navigator.onLine) return; void voirAilleurs();
     /** @type {any[] | null} */ const q = await questionsDuCabinet().catch(() => null);
@@ -673,8 +673,6 @@
   // À l'ouverture, avec le réseau : ce qui attendait part d'abord, par rapport à la copie ; ce qui
   // avait changé ailleurs se fusionne comme la v10 le fait (version du serveur gardée, l'autre mise de
   // côté), puis le dossier se relit.
-  // Les parties du pointage, que la fusion rassemble case par case (16 § 10.1, urgence 2).
-  const PARTIES_POINTAGE = new Set(['timesheets', 'joursValides', 'pointageVersions', 'badgeImports', 'pointageOuverts']);
   /** @param {Record<string, unknown>} data */
   async function rejouer(data, sortie = false) {
     const c = await poste.lireCopie(ent);
@@ -689,16 +687,16 @@
       attenteN = compter(changementsDe(data));
       /** @type {any} */ let r = await envoyer(data);
       if (r && r.horsLigne) { const x = new Error('hors ligne'); /** @type {any} */ (x).horsLigne = true; throw x; }
-      let conflits = 0;
+      let conflits = 0, /** @type {string[]} */ dits = [];
       if (r !== true) {
-        const m = /** @type {any} */ (window).SkanCore.mergeData(data, r.disk, r.ancetre);
-        conflits = m.counts.conflicts || 0;
-        // (16 § 10.1, urgence 2) Le pointage fusionné contient déjà la version relue : il repart dans la révision du serveur
-        // (sinon le serveur le refusait encore, et ce que le poste avait noté sans réseau se perdait).
-        for (const [k, v] of vu) { const [col = '', cle = ''] = k.split('\u0000'); if (PARTIES_POINTAGE.has(col === '_racine' ? cle : col)) base.set(k, v.revision); }
+        const C = /** @type {any} */ (window).SkanCore, m = C.mergeData(data, r.disk, r.ancetre);
+        conflits = m.counts.conflicts || 0; dits = C.phrasesDeFusion(m, m.data.company.currency);
+        // Le dossier fusionné contient déjà la version relue : chaque objet repart dans la révision du serveur, comme quand la page
+        // est ouverte (`apresFusion`). (1.390.384) Le pointage seul le faisait ; un paiement ajouté à celui d'un autre était refusé.
+        adopter();
         r = await envoyer(m.data);
       }
-      if (r === true) await finirAttente(conflits, sortie);
+      if (r === true) await finirAttente(conflits, sortie, dits);
     } else await poste.effacerAttente(ent);
     return await relire();
   }
@@ -1360,17 +1358,16 @@
       // (1.136.0) Tant que le serveur n'a pas répondu, la page dit qu'elle s'ouvre (poste.js, « L'ouverture »).
       poste.ouverture('ton entreprise');
       avancerAbonnement(); const remisesLues = /** @type {Promise<any[]>} */ (new Promise((ok) => { avancerRemises = () => ok(lireRemises()); })); // (1.390.211) avec le dossier quand sa copie dit qu'on voit tout (S2, `relire`), sinon après lui
-      // (1.155.0) Le seuil de la retenue à la source, lu à la règle du jour (`retenue.seuil`, en millimes) : l'écran le
-      // pose sur chaque brouillon de facture (core.js, computeTotals), comme le serveur le lit à la date de la pièce.
-      // Sans réponse (hors ligne, règle inconnue) : pas de seuil, la règle qui ne fait rien. Non attendues, leur fin se dit (`reglesLues`, 1.357.0).
-      const lireSeuil = appel('GET', `/regles/retenue.seuil?date=${new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })}`).then((r) => {
-        seuilRetenue = r && r.valeur != null && /^\d+$/.test(String(r.valeur)) ? Number(r.valeur) / 1000 : 0;
-      }).catch(() => { /* hors ligne : on garde le seuil déjà connu */ });
-      // (1.155.0) Le taux de la FODEC, de la même façon : l'écran le pose sur un brouillon dont une ligne la porte. Inconnu,
-      // la FODEC vaut zéro (le serveur fait de même) : jamais un taux inventé.
-      const lireFodec = appel('GET', `/regles/fodec.taux?date=${new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })}`).then((r) => {
-        tauxFodec = r && r.valeur != null && /^\d+$/.test(String(r.valeur)) ? Number(r.valeur) / 10000 : 0;
-      }).catch(() => { /* hors ligne : on garde le taux déjà connu */ }); reglesLues = Promise.all([lireSeuil, lireFodec]).then(() => undefined); void appel('GET', '/efacture/signataire').then((lu) => { signaturePrete = !!(lu && lu.branche && lu.signataire); }).catch(() => undefined);
+      // (1.155.0) Le seuil de la retenue à la source et le taux de la FODEC, lus à la règle du jour (`retenue.seuil`, en millimes ;
+      // `fodec.taux`, en millionièmes), comme le serveur les lit à la date de la pièce. Règle inconnue : zéro, celle qui ne fait
+      // rien, jamais un taux inventé. Hors ligne, on garde ce qu'on sait, et (1.390.388) on relit au retour du réseau. Non
+      // attendues, leur fin se dit (`reglesLues`, 1.357.0) ; le moteur les pose sur ce qui n'est pas émis (`poserReglesDuJour`).
+      const lireRegle = (/** @type {string} */ code, /** @type {number} */ diviseur) => appel('GET', `/regles/${code}?date=${new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })}`)
+        .then((r) => (r && r.valeur != null && /^\d+$/.test(String(r.valeur)) ? Number(r.valeur) / diviseur : 0));
+      const lireLesRegles = () => { reglesLues = Promise.all([lireRegle('retenue.seuil', 1000).then((v) => { seuilRetenue = v; }, () => undefined), lireRegle('fodec.taux', 10000).then((v) => { tauxFodec = v; }, () => undefined)])
+        .then(() => { /** @type {any} */ (window).SkanCore.poserReglesDuJour({ seuilRetenue, tauxFodec }); }); };
+      lireLesRegles(); window.addEventListener('online', lireLesRegles);
+      void appel('GET', '/efacture/signataire').then((lu) => { signaturePrete = !!(lu && lu.branche && lu.signataire); }).catch(() => undefined);
       const attente = await poste.lireAttente(ent).catch(() => null);
       await lireFileTickets();
       try {
@@ -1563,7 +1560,7 @@
       const n = numerotation.serie.remise === 'annuelle' && numerotation.prochain.periode !== annee ? 1 : numerotation.prochain.numero;
       return { prochain: formaterNumero(numerotation.serie.format, numerotation.serie.prefixe, annee, n) };
     },
-    ouvrirCaisse: async (/** @type {string} */ fond, /** @type {string | undefined} */ caisse) => { const r = await appel('POST', '/caisse/ouvrir', { fond, ...(caisse ? { caisse } : {}) }); retenirNumerotation(r.numerotation); return r; },
+    ouvrirCaisse: async (/** @type {string} */ fond, /** @type {string | undefined} */ caisse, /** @type {string | undefined} */ origine) => { if (enCours) await enCours; const r = await appel('POST', '/caisse/ouvrir', { fond, ...(caisse ? { caisse } : {}), ...(origine ? { origine } : {}) }); retenirNumerotation(r.numerotation); if (r.mouvement) await tenirMouvement(r.mouvement); return r; }, // (1.390.386) l'enregistrement en cours d'abord : le serveur compare le fond à ce qu'il garde
     // Le détail du comptage (la caisse tactile, 05/10/2026) : combien de chaque coupure, s'il a été compté au détail ; le Z le garde.
     fermerCaisse: async (/** @type {string} */ compte, /** @type {{ valeur: string, nombre: number }[] | undefined} */ comptage, /** @type {string | undefined} */ session) => {
       const r = await appel('POST', '/caisse/fermer', { compte, ...(session ? { session } : {}), ...(comptage && comptage.length ? { comptage } : {}) });

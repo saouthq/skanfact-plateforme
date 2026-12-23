@@ -2923,7 +2923,8 @@
   // totaux (18,6 %) n'en est aucun ; elle n'en propose pas.
   const lignesTvaSx = e => (e.lignes || []).filter(l => String(l.compte).startsWith(tvaCompteSx().slice(0, 4)) && mtSx(l.debit) - mtSx(l.credit) !== 0);
   // (1.357.2) Un avoir reprend sa charge et sa TVA au crédit : son taux se lit dans l'autre sens.
-  const tauxDeSx = e => { if (lignesTvaSx(e).length > 1) return 'mixte'; const h = htSx(e) || sommeSx(e, /^[26]/, 'credit'), t = Math.abs(tvaSx(e)); return h > 0 && t > 0 ? String(Math.round(t * 1000 / h) / 10) : 'sans'; };
+  // (1.390.387) Et une facture à plusieurs taux importée sur UNE ligne de TVA (« 9,9 % ») non plus : `tauxReconnuSx`.
+  const tauxDeSx = e => { if (lignesTvaSx(e).length > 1) return 'mixte'; const h = htSx(e) || sommeSx(e, /^[26]/, 'credit'), t = Math.abs(tvaSx(e)); return h > 0 && t > 0 ? tauxReconnuSx(lignesTvaSx(e)[0], h, t) : 'sans'; };
   const journalAchatsSx = () => { const j = ((livresState.livre && livresState.livre.journaux) || []).find(x => /^(AC|HA)|achat/i.test(`${x.code} ${x.libelle || ''}`)); return j ? j.code : 'AC'; };
   // (1.342.0) Un ticket payé en espèces : sa caisse (le premier compte 54 du plan du dossier, sinon 54) et son journal.
   const compteCaisseSx = () => { const r = compteRoleCl(livresState.livre, 'caisse'); if (r && r !== '54') return r; const c = ((livresState.livre && livresState.livre.plan) || []).find(x => /^54/.test(String(x.compte))); return c ? String(c.compte) : compteAuPlan(livresState.livre, '54'); };
@@ -2960,25 +2961,27 @@
   // Qui a validé une écriture (le serveur le garde, compta.dater_validation) ; « toi » quand c'est moi.
   const valideurSx = e => (e && e.validePar ? (e.validePar === (S && S.moi) ? 'toi' : collabNomSx(e.validePar)) : '');
   function tauxVusSx() {
-    const vus = new Set([...TAUX_PROPOSES_SX, ...ecrituresSx().filter(achatSx).map(tauxDeSx).filter(t => t !== 'sans' && t !== 'mixte')]);
+    const vus = new Set([...TAUX_PROPOSES_SX, ...ecrituresSx().filter(achatSx).flatMap(e => lignesTvaSx(e).map(tauxDuLibelleSx)).filter(Boolean)]);
     return [...vus].sort((a, b) => Number(a) - Number(b));
   }
   // Ce que ce fournisseur a d'habitude : combien de pièces, et la charge, le taux et le compte de SA DERNIÈRE (1.211.0 : un
   // taux changé sur une pièce, les suivantes le reprennent ; « le plus fréquent » ne suivait jamais). « tous » dit si ses
   // pièces d'avant disent toutes la même chose (« comme ses 4 tickets ») ou non (« comme son dernier ticket »).
   function habitudesSx(nom, sauf) {
-    const n = normSx(nom);
+    // (1.390.387) Sans sa forme juridique : la facture dit « PNEUS EXPRESS SUARL », le livre « Pneus Express ».
+    const n = cleTiersSx(nom);
     if (!n) return { n: 0 };
     // (1.357.2) Les habitudes se lisent sur ses FACTURES : un avoir (le fournisseur au débit) n'a pas de charge au débit, et
     // venu en dernier il ne proposait plus rien.
-    const es = ecrituresSx().filter(e => achatSx(e) && e.id !== sauf && normSx(nomTiersSx(e)) === n && mtSx((ligne40Sx(e) || {}).credit) > 0)
+    const es = ecrituresSx().filter(e => achatSx(e) && e.id !== sauf && cleTiersSx(nomTiersSx(e)) === n && mtSx((ligne40Sx(e) || {}).credit) > 0)
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.piece || '').localeCompare(String(b.piece || '')));
     if (!es.length) return { n: 0 };
     const charge = e => ((e.lignes || []).find(l => /^[26]/.test(String(l.compte)) && mtSx(l.debit) > 0) || {}).compte || '';
     const der = es[es.length - 1];
     const compte = charge(der), taux = tauxDeSx(der);
     const c40 = String((ligne40Sx(der) || {}).compte || '');
-    return { n: es.length, compte, taux, c40, es, tousCompte: es.every(e => charge(e) === compte), tousTaux: es.every(e => tauxDeSx(e) === taux) };
+    const tauxes = lignesTvaSx(der).map(tauxDuLibelleSx); // les taux de sa dernière facture, quand elle en a plusieurs et les nomme
+    return { n: es.length, compte, taux, tauxes: tauxes.length > 1 && tauxes.every(Boolean) ? tauxes : [], c40, es, tousCompte: es.every(e => charge(e) === compte), tousTaux: es.every(e => tauxDeSx(e) === taux) };
   }
   // « comme ses 4 tickets » quand toutes disent pareil, « comme son dernier ticket » sinon.
   const commeSx = (h, tous, un, plusieurs, fem) => (!h.n ? '' : h.n === 1 ? `comme ${fem ? 'sa' : 'son'} ${un}` : tous ? `comme ses ${h.n} ${plusieurs}` : `comme ${fem ? 'sa dernière' : 'son dernier'} ${un}`);
@@ -3002,8 +3005,10 @@
     // série n'est celle du JOURNAL que si elle sert à plusieurs fournisseurs ; tapé comme pièce, le numéro de la facture d'un
     // fournisseur n'a de suite que chez lui. Sinon rien ne se propose : une case vide plutôt qu'un numéro faux.
     const meme = e => { const x = /^(.*?)(\d+)$/.exec(String(e.piece || '')); return x && x[1] === m[1] && x[2].length === m[2].length; };
-    const tiers = new Set(ecrituresSx().filter(e => e.journal === journal && e.source !== 'skanfact' && e.source !== 'an' && meme(e)).map(e => nomTiersSx(e) || ''));
-    if (tiers.size < 2) return '';
+    // (1.390.387) « Station Petrolia Mégrine » importé, « STATION PETROLIA MÉGRINE » lu : un fournisseur, pas deux ; et une
+    // écriture sans nom n'en est pas un de plus.
+    const tiers = tiersDistinctsSx(ecrituresSx().filter(e => e.journal === journal && e.source !== 'skanfact' && e.source !== 'an' && meme(e)).map(nomTiersSx));
+    if (tiers.length < 2) return '';
     let n = Number(m[2]) + 1, p = '';
     for (let i = 0; i < 50; i++, n++) { p = `${m[1]}${String(n).padStart(m[2].length, '0')}`; if (!pris.has(p)) break; }
     return p;
@@ -3092,7 +3097,7 @@
   function ficheSx(x) {
     let f = sxState.fiches.get(x.k);
     // (1.325.0) Le fichier se lit après l'ouverture de la fiche : elle repart de lui, tant que rien n'y a été tapé.
-    if (f && !(teifSx(x) && !f.teif && !f.touchee)) return f;
+    if (f && !(((teifSx(x) && !f.teif) || (piedSx(x) && !f.pied && !f.devise)) && !f.touchee)) return f;
     const lu = x.lu || null, tnd = !lu || !lu.devise || lu.devise === 'TND';
     const four = (lu && lu.fournisseur) || fournisseurDevineSx(x);
     const h = habitudesSx(four);
@@ -3108,7 +3113,9 @@
       c40: h.c40 || c401Sx(), journal: j, serie: ticket ? serieTicketSx(j) : '', numero: (lu && lu.numero) || '',
       paye: true, devise: tnd ? '' : String(lu.devise), montantDev: tnd ? '' : String(lu.total || '').replace('.', ','), taux: tnd ? '' : prefs.get(`sxTaux:${lu.devise}`, '') || '',
     };
-    f.piece = numeroSuivantSx(j, f.serie);
+    { const p = pieceProposeeSx(f, h); f.piece = p.piece; f.pieceSrc = p.src; }
+    // Sa dernière facture a plusieurs taux : une ligne par taux s'ouvre, leurs montants à taper.
+    if (f.tva === '' && h.taux === 'mixte' && h.tauxes.length && !(tnd && (teifSx(x) || piedSx(x)))) { f.tva = 'lignes'; f.tvaSrc = 'hab'; f.tvas = lignesDeTauxSx(f, h); }
     // (1.325.0) Le fichier El Fatoora dit chaque taux de TVA (et sa base) et le timbre : la fiche les prend tels quels,
     // « Celles du fichier » ; un avoir s'écrit à l'envers. Rien de deviné : le compte de la charge reste celui de ses habitudes.
     const D = tnd ? teifSx(x) : null;
@@ -3117,7 +3124,7 @@
       if ((D.tva || []).length) { f.tva = 'fichier'; f.tvaSrc = 'lu'; }
       const tb = millimesSx(D.timbre);
       if (tb > 0) { f.timbre = dtSx(tb); f.timbreSrc = 'lu'; }
-    }
+    } else if (tnd) partirDuPiedSx(f, x);
     sxState.fiches.set(x.k, f);
     return f;
   }
@@ -3132,17 +3139,18 @@
   // L'écriture que la fiche écrit (en millimes), et pourquoi elle ne s'écrit pas encore.
   // (1.325.0) Les taux du fichier El Fatoora : une ligne de TVA par taux, chacune au millime du fichier ; la charge prend le
   // reste du total (le hors taxes et le timbre). Le total changé n'est plus celui du fichier : la fiche le dit, sans écrire.
+  // (1.390.387) La même écriture pour une photo lue dont tout retombe (« Celles de la pièce ») et pour « Plusieurs taux… ».
   function ecritureFichierSx(f) {
-    const D = f.teif, ttc = millimesSx(f.ttc), timbre = millimesSx(f.timbre || '0') || 0, four = String(f.four || '').trim();
-    const tvas = (D.tva || []).map(t => ({ taux: String(t.taux), m: millimesSx(t.montant) })).filter(t => t.m > 0);
-    const tva = tvas.reduce((a, t) => a + t.m, 0), charge = ttc - tva, fichier = millimesSx(f.teifTotal || '') || 0;
+    const T = tvasDeLaFicheSx(f), tvas = T.tvas, duFichier = f.tva === 'fichier', de = duFichier ? 'du fichier' : 'de la pièce';
+    const ttc = millimesSx(f.ttc), timbre = millimesSx(f.timbre || '0') || 0, four = String(f.four || '').trim();
+    const tva = tvas.reduce((a, t) => a + t.m, 0), charge = ttc - tva, fichier = (duFichier && millimesSx(f.teifTotal || '')) || 0;
     const lib = `${f.avoir ? 'Avoir ' : ''}${four}${f.numero ? ` · ${f.numero}` : ''}`.slice(0, 120);
     const refus = !four ? ['four', 'Le fournisseur manque : écris son nom.']
       : !/^\d{4}-\d{2}-\d{2}$/.test(f.date || '') ? ['date', 'La date manque : celle de la pièce.']
         : String(f.date).slice(0, 4) !== String(livresState.annee) ? ['date', `Le ${fmtJourCourt(f.date)} n'est pas dans l'exercice ${livresState.annee}.`]
-          : !(ttc > 0) ? ['ttc', 'Le total TTC manque : celui du fichier, en dinars.']
+          : !(ttc > 0) ? ['ttc', `Le total TTC manque : celui ${de}, en dinars.`]
             : fichier && ttc !== fichier ? ['ttc', `Le total n'est plus celui du fichier (${dtSx(fichier)}) : remets-le, ou choisis un taux.`]
-              : !(charge - timbre > 0) ? ['timbre', 'Le timbre et la TVA dépassent le total : remets ceux du fichier.']
+              : T.refus ? T.refus : !(charge - timbre > 0) ? ['timbre', `Le timbre et la TVA dépassent le total : remets ceux ${de}.`]
                 : !/^\d{2,12}$/.test(String(f.compte || '').trim()) ? ['compte', 'Le compte de la charge manque : son numéro (6061, 6066…).']
                   : null;
     const sens = (m, l) => (f.avoir ? { ...l, debit: 0, credit: m } : { ...l, debit: m, credit: 0 });
@@ -3155,6 +3163,7 @@
   }
   function ecritureSx(f) {
     if (f.tva === 'fichier' && f.teif && !f.devise) return ecritureFichierSx(f);
+    if ((f.tva === 'piece' || f.tva === 'lignes') && !f.devise) { if (suitLaPieceSx(f)) return ecritureFichierSx(f); f = { ...f, tva: f.pied.tva[0].taux }; }
     const ttc = f.devise ? contreValeurSx(f) : millimesSx(f.ttc);
     const taux = tauxEffectifSx(f);
     // (1.221.0, l'épreuve d'un mois) Le timbre de la facture (1,000 DT sur la farine de la Minoterie) n'a pas de TVA : il sort
@@ -3187,20 +3196,23 @@
   // ---------- le dessin ----------
   const SRC_SX = { lu: ['lu', SX_IC.ok, 'lu sur la pièce'], nom: ['hab', SX_IC.rel, 'd\'après le nom du fichier'], hab: ['hab', SX_IC.rel, ''], arrivee: ['ambre', '!', 'date d\'arrivée : mets celle de la pièce'], calc: ['calc', '=', 'numéro suivant'] };
   const srcSx = (k, t) => { const s = SRC_SX[k]; return s ? `<span class="sx-src ${s[0]}">${s[1]} ${esc(t || s[2])}</span>` : '<span class="sx-src"></span>'; };
-  const motPiecesSx = x => (x.p && x.p.genre === 'ticket') || /ticket/i.test(fichierSx(x).nom) ? ['ticket', 'tickets'] : ['facture', 'factures'];
+  // (1.390.387) Ticket ou facture : ce que la lecture a vu d'abord, sinon le message et le nom du fichier.
+  const motPiecesSx = x => { const n = (piedSx(x) || {}).nature; return n === 'ticket' || (n !== 'facture' && ((x.p && x.p.genre === 'ticket') || /ticket/i.test(fichierSx(x).nom))) ? ['ticket', 'tickets'] : ['facture', 'factures']; };
 
   // (1.211.0) La pièce qui suit dans la bande, nommée dans la ligne des touches (« ouvre la pièce suivante (Minoterie…) »).
   const suivanteSx = x => { const L = (sxState.dernier || { liste: [] }).liste, i = L.findIndex(y => y.k === x.k), y = i < 0 ? null : L[i + 1]; return y ? ` (${courtSx(y)})` : ''; };
   // (1.211.0) Une pièce pas encore lue : « Lire la pièce » (avec l'accord du client), ou pourquoi elle se lit à l'œil.
   function lireSx(dossier, x) {
-    if (x.lu || (!x.p && !x.doc)) return '';
+    // (1.390.387) Lue avant que la lecture garde son timbre et sa TVA : elle se relit, sur un clic.
+    const ancienne = !!(x.lu && !x.lu.detail && !estXmlSx(x) && (!x.lu.devise || x.lu.devise === 'TND'));
+    if ((x.lu && !ancienne) || (!x.p && !x.doc)) return '';
     if (estXmlSx(x)) {
       const e = (clState.ef || new Map()).get(x.k);
       return `<small class="sx-aide" id="sx-ef-etat">${e && e.etape === 'refus' ? esc(e.motif) : navigator.onLine === false ? 'Le fichier El Fatoora se lit avec le réseau, sur le serveur de SkanFact.' : 'Le fichier El Fatoora se lit sur le serveur de SkanFact, sans l\'IA…'}</small>`;
     }
     const L = clState.lus.get(dossier.id) || {}, encours = clState.lit && clState.lit.k === x.k;
-    if (L.ia) return `<button type="button" class="btn btn-sm cl-ia-btn${encours ? ' cl-ia-encours' : ''}" id="sx-lire"${encours || clState.lit || navigator.onLine === false ? ` disabled title="${encours || clState.lit ? 'La lecture est en cours' : 'Attend le retour du réseau'}"` : ''}>${CL_IC.ia}${encours ? 'Lecture en cours…' : 'Lire la pièce'}</button>`;
-    return L.coupee ? `<small class="sx-aide">${esc(cap(prenomCl(dossier.contact) || 'le client'))} a coupé la lecture de ses pièces : celle-ci se lit à l'œil.</small>` : '';
+    if (L.ia) return `<button type="button" class="btn btn-sm cl-ia-btn${encours ? ' cl-ia-encours' : ''}" id="sx-lire"${encours || clState.lit || navigator.onLine === false ? ` disabled title="${encours || clState.lit ? 'La lecture est en cours' : 'Attend le retour du réseau'}"` : ''}>${CL_IC.ia}${encours ? 'Lecture en cours…' : ancienne ? 'Relire la pièce, avec son timbre et sa TVA' : 'Lire la pièce'}</button>`;
+    return L.coupee && !x.lu ? `<small class="sx-aide">${esc(cap(prenomCl(dossier.contact) || 'le client'))} a coupé la lecture de ses pièces : celle-ci se lit à l'œil.</small>` : '';
   }
   function barreSx(P, dossier) {
     const L = P.liste, i = Math.max(0, L.findIndex(x => x.k === sxState.sel));
@@ -3241,9 +3253,9 @@
     const nomC = c => ((plan.find(y => y.compte === String(c)) || {}).libelle) || KC.libelleDuPlan(String(c || '')) || '';
     const ch = (lab, id, champ, src) => `<div class="sx-fi-r"><label class="sx-fi-l" for="${id}">${lab}</label>${champ}${src}</div>`;
     // (1.325.0) « Celles du fichier » : chaque taux et son montant, tels que le fichier El Fatoora les dit.
-    const tauxF = D ? (D.tva || []).map(t => `${String(t.taux).replace('.', ',')} %`) : [];
-    const tvaF = D ? (D.tva || []).map(t => `${String(t.taux).replace('.', ',')} % : ${dtSx(millimesSx(t.montant))}`).join(' · ') : '';
-    const tvaSel = `<select id="sx-tva" class="sx-in">${tauxF.length ? `<option value="fichier"${f.tva === 'fichier' ? ' selected' : ''}>Celles du fichier : ${esc(tauxF.join(' et '))}</option>` : ''}<option value=""${f.tva === '' ? ' selected' : ''}>À choisir</option><option value="sans"${f.tva === 'sans' ? ' selected' : ''}>Sans TVA récupérable</option>${taux.map(t => `<option value="${esc(t)}"${f.tva === t ? ' selected' : ''}>${esc(t.replace('.', ','))} % de TVA</option>`).join('')}<option value="autre"${f.tva === 'autre' ? ' selected' : ''}>Autre taux…</option></select>`;
+    // (1.390.387) « Celles de la pièce » : les mêmes, lus sur une photo. « Plusieurs taux… » : une ligne par taux, à taper.
+    const tauxF = D ? (D.tva || []).map(t => pctSx(t.taux)) : [], tauxP = f.pied && !f.devise ? f.pied.tva.map(t => pctSx(t.taux)) : [];
+    const tvaSel = `<select id="sx-tva" class="sx-in">${tauxF.length ? `<option value="fichier"${f.tva === 'fichier' ? ' selected' : ''}>Celles du fichier : ${esc(tauxF.join(' et '))}</option>` : ''}${tauxP.length ? `<option value="piece"${f.tva === 'piece' ? ' selected' : ''}>Celle${tauxP.length > 1 ? 's' : ''} de la pièce : ${esc(enumererSx(tauxP))}</option>` : ''}<option value=""${f.tva === '' ? ' selected' : ''}>À choisir</option><option value="sans"${f.tva === 'sans' ? ' selected' : ''}>Sans TVA récupérable</option>${taux.map(t => `<option value="${esc(t)}"${f.tva === t ? ' selected' : ''}>${esc(t.replace('.', ','))} % de TVA</option>`).join('')}<option value="lignes"${f.tva === 'lignes' ? ' selected' : ''}>Plusieurs taux…</option><option value="autre"${f.tva === 'autre' ? ' selected' : ''}>Autre taux…</option></select>`;
     const devise = f.devise ? `<div class="sx-taux"><div><small>En ${esc(f.devise)}</small><b id="sx-mdev-v">${esc(montantDevSx(f))}</b></div>
         <div><small>Taux du ${esc(jjmm(f.date))} (À VÉRIFIER)</small><label class="sx-taux-in">× <input id="sx-taux" class="sx-in" inputmode="decimal" autocomplete="off" value="${esc(f.taux)}" placeholder="3,3812" aria-label="Le taux de change, en dinars pour 1 ${esc(f.devise)}"></label></div>
         <div class="eg"><small>Au livre, en dinars</small><b id="sx-cv">${E.ttc ? `${esc(dtSx(E.ttc))} DT` : '—'}</b></div></div>
@@ -3251,17 +3263,18 @@
         <li class="info"><i>i</i><span><b>La TVA et les droits payés à la douane</b><small>arrivent avec la déclaration en douane du transitaire : une pièce à part, à demander</small></span>${dossier.manual ? '' : `<button type="button" class="cp-plus" id="sx-douane">Demander</button>`}</li></ul>` : '';
     return `<div class="sx-fi" id="sx-fiche" data-arrondi-hote><div class="sx-fi-t"><div><b>${esc(f.devise ? `${f.four || fichierSx(x).nom} · facture en ${f.devise === 'EUR' ? 'euros' : f.devise}` : x.lu && x.lu.fournisseur ? `${x.lu.fournisseur}${x.lu.numero ? ` · ${f.avoir ? 'avoir' : un} ${x.lu.numero}` : ''}` : fichierSx(x).nom)}</b><small>${esc(D ? 'lue dans le fichier El Fatoora, sans l\'IA : chaque montant est celui du fichier, au millime' : x.lu ? `lue par SkanFact ${x.lu.luLe ? `le ${jjmm(jourTunisCl(x.lu.luLe))}` : ''} : chaque champ lu se vérifie sur la pièce` : 'pas encore lue : la fiche part de ses pièces d\'avant')}</small>${lireSx(dossier, x)}</div><span class="cl-st ambre">${esc(x.sx.mot)}</span></div>
       <div class="sx-fi-g">
-        ${ch('Fournisseur', 'sx-four', `<span class="sx-cpt sx-cpt-f"><input id="sx-four" class="sx-in" autocomplete="off" list="sx-fours" value="${esc(f.four)}" placeholder="Son nom"><small id="sx-c40" class="mono" title="Son compte : celui de ses écritures d'avant, ou 401">${esc(f.c40 || c401Sx())}</small></span><datalist id="sx-fours">${[...new Set(ecrituresSx().filter(achatSx).map(nomTiersSx).filter(Boolean))].map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`, f.fourSrc ? srcSx(f.fourSrc, f.fourSrc === 'lu' ? luT : '') : h.n ? srcSx('hab', `${h.n} ${h.n > 1 ? plusieurs : un} au livre`) : '<span class="sx-src ambre">nouveau fournisseur</span>')}
-        ${ch('Date', 'sx-date', `<input id="sx-date" class="sx-in" autocomplete="off" value="${esc(f.date ? fmtJourCourt(f.date) : '')}" placeholder="24/09/2026">`, srcSx(f.dateSrc, f.dateSrc === 'lu' ? luT || 'lu' : ''))}
+        ${ch('Fournisseur', 'sx-four', `<span class="sx-cpt sx-cpt-f"><input id="sx-four" class="sx-in" autocomplete="off" list="sx-fours" value="${esc(f.four)}" placeholder="Son nom"><small id="sx-c40" class="mono" title="Son compte : celui de ses écritures d'avant, ou 401">${esc(f.c40 || c401Sx())}</small></span><datalist id="sx-fours">${[...new Set(ecrituresSx().filter(achatSx).map(nomTiersSx).filter(Boolean))].map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`, f.fourSrc === 'lu' ? srcLuSx(f, 'fournisseur', srcSx('lu', luT)) : f.fourSrc ? srcSx(f.fourSrc) : h.n ? srcSx('hab', `${h.n} ${h.n > 1 ? plusieurs : un} au livre`) : '<span class="sx-src ambre">nouveau fournisseur</span>')}
+        ${ch('Date', 'sx-date', `<input id="sx-date" class="sx-in" autocomplete="off" value="${esc(f.date ? fmtJourCourt(f.date) : '')}" placeholder="24/09/2026">`, f.dateSrc === 'lu' ? srcLuSx(f, 'date', srcSx('lu', luT || 'lu')) : srcSx(f.dateSrc))}
         ${f.devise ? ch('Montant', 'sx-mdev', `<input id="sx-mdev" class="sx-in" inputmode="decimal" autocomplete="off" value="${esc(f.montantDev)}">`, `<span class="sx-src">${esc(f.devise)}</span>`)
-          : ch('Total TTC', 'sx-ttc', `<input id="sx-ttc" class="sx-in montant" inputmode="decimal" autocomplete="off" value="${esc(f.ttc)}" placeholder="85,000">`, srcSx(f.ttcSrc, luT || 'lu'))}
-        ${f.devise ? '' : ch('Timbre', 'sx-timbre', `<input id="sx-timbre" class="sx-in mono" inputmode="decimal" autocomplete="off" value="${esc(f.timbre || '')}" placeholder="0,000">`, f.timbreSrc === 'lu' && D ? srcSx('lu', 'lu dans le fichier · sans TVA') : '<span class="sx-src">sans TVA : hors de sa base</span>')}
-        ${f.devise ? '' : ch('TVA', 'sx-tva', `<span class="sx-tva">${tvaSel}${f.tva === 'autre' ? `<input id="sx-tva-autre" class="sx-in" inputmode="decimal" autocomplete="off" value="${esc(f.tvaAutre)}" placeholder="%" aria-label="Le taux de TVA, en %">` : ''}</span>`, f.tva === 'fichier' && D ? srcSx('lu', tvaF) : f.tvaSrc === 'hab' && f.tva === h.taux ? srcSx('hab', habT) : f.tvaSrc === 'ticket' && f.tva === 'sans' ? '<span class="sx-src ambre">un ticket n\'est pas une facture : À VÉRIFIER</span>' : '<span class="sx-src"></span>')}
+          : ch('Total TTC', 'sx-ttc', `<input id="sx-ttc" class="sx-in montant" inputmode="decimal" autocomplete="off" value="${esc(f.ttc)}" placeholder="85,000">`, f.ttcSrc === 'lu' ? srcLuSx(f, 'totalTTC', srcSx('lu', luT || 'lu')) : srcSx(f.ttcSrc))}
+        ${f.devise ? '' : ch('Timbre', 'sx-timbre', `<input id="sx-timbre" class="sx-in mono" inputmode="decimal" autocomplete="off" value="${esc(f.timbre || '')}" placeholder="0,000">`, f.timbreSrc === 'lu' ? srcLuSx(f, 'timbre', srcSx('lu', `${luT || 'lu'} · sans TVA`)) : '<span class="sx-src">sans TVA : hors de sa base</span>')}
+        ${f.devise ? '' : ch('TVA', 'sx-tva', `<span class="sx-tva">${tvaSel}${f.tva === 'autre' ? `<input id="sx-tva-autre" class="sx-in" inputmode="decimal" autocomplete="off" value="${esc(f.tvaAutre)}" placeholder="%" aria-label="Le taux de TVA, en %">` : ''}</span>`, srcTvaSx(f, h, habT))}
+        ${!f.devise && f.tva === 'lignes' ? tvasHtml(f) : ''}
         ${ch('Compte', 'sx-compte', `<span class="sx-cpt"><input id="sx-compte" class="sx-in mono" autocomplete="off" value="${esc(f.compte)}" placeholder="Numéro"><small id="sx-compte-nom">${esc(nomC(f.compte))}</small></span>`, f.compteSrc === 'hab' && f.compte === h.compte ? srcSx('hab', habC) : f.devise ? '<span class="sx-src">ou une immobilisation ? À VÉRIFIER</span>' : '<span class="sx-src"></span>')}
-        ${ch('Pièce', 'sx-piece', `<input id="sx-piece" class="sx-in mono" autocomplete="off" value="${esc(f.piece)}">`, f.piece && f.piece === numeroSuivantSx(f.journal, f.serie) ? srcSx('calc', `numéro suivant · ${f.serie ? 'série des tickets · ' : ''}journal ${f.journal}`) : `<span class="sx-src">journal ${esc(f.journal)}</span>`)}
+        ${ch('Pièce', 'sx-piece', `<input id="sx-piece" class="sx-in mono" autocomplete="off" value="${esc(f.piece)}">`, f.pieceSrc === 'lu' ? srcLuSx(f, 'numero', srcSx('lu', luT || 'lu')) : f.piece && f.piece === numeroSuivantSx(f.journal, f.serie) ? srcSx('calc', `numéro suivant · ${f.serie ? 'série des tickets · ' : ''}journal ${f.journal}`) : `<span class="sx-src">journal ${esc(f.journal)}</span>`)}
       </div>
-      ${!f.devise && (f.tvaSrc === 'hab' || f.compteSrc === 'hab' || f.tvaSrc === 'ticket') ? `<p class="sx-aide" id="sx-suivent">${h.n && D ? `Le compte reprend ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)} (la TVA, elle, vient du fichier) : changé ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} le reprendront.` : h.n ? `La TVA et le compte reprennent ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)} : changés ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} les reprendront.` : `Enregistrés, la TVA et le compte se proposeront pareil pour ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')}.`}</p>` : ''}
-      ${devise}${D ? controlesFichierSx(dossier, f) : ''}
+      ${!f.devise && (f.tvaSrc === 'hab' || f.compteSrc === 'hab' || f.tvaSrc === 'ticket') ? `<p class="sx-aide" id="sx-suivent">${h.n && (D || f.tva === 'piece' || f.tvaSrc === 'nulle') ? `Le compte reprend ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)} (la TVA, elle, vient ${D ? 'du fichier' : 'de la pièce'}) : changé ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} le reprendront.` : h.n ? `La TVA et le compte reprennent ${fem ? 'sa dernière' : 'son dernier'} ${esc(un)} : changés ici, ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')} les reprendront.` : `Enregistrés, la TVA et le compte se proposeront pareil pour ${fem ? 'les prochaines' : 'les prochains'} ${esc(plusieurs)} de ${esc(f.four || 'ce fournisseur')}.`}</p>` : ''}
+      ${devise}${D ? controlesFichierSx(dossier, f) : ''}<div id="sx-pied-dit"${f.pied ? '' : ' hidden'}>${controlesPiedSx(f)}</div>
       ${banque ? `<label class="sx-paye"><input type="checkbox" id="sx-paye"${f.paye ? ' checked' : ''}><span><b>Payée ${carte ? 'par carte ' : ''}le ${esc(jjmm(banque.l.date))}</b><small>« ${esc(banque.l.libelle)} ${esc(dtSx(-mtSx(banque.l.montant)))} » est sur le relevé ${esc(banque.R.banque || 'de banque')}, sans écriture : coché, son règlement s'écrit et se rapproche en même temps</small></span></label>` : ''}
       ${!banque && !f.devise && !f.avoir ? `<label class="sx-paye"><input type="checkbox" id="sx-especes"${f.especes ? ' checked' : ''}><span><b>Payée en espèces, le jour de la pièce</b><small>aucun relevé ne la montre : cochée, son règlement s'écrit en caisse (${esc(compteCaisseSx())}) le même jour, et ${esc(f.four || 'le fournisseur')} ne reste pas dû</small></span></label>` : ''}
       <div class="sx-ec"><div class="sx-ec-t"><b>L'écriture qui s'écrit</b><button type="button" class="cp-plus" id="sx-lignes">Ouvrir en lignes</button></div>
@@ -3310,7 +3323,7 @@
         ${rang('Fournisseur', lu && lu.fournisseur ? lu.fournisseur : null, `${tiers || '—'}${l40.compte ? ` · ${l40.compte}` : ''}`, lu && normSx(lu.fournisseur) === normSx(tiers))}
         ${rang('Date', lu && lu.date ? fmtJourCourt(lu.date) : null, fmtJourCourt(e.date), lu && lu.date === e.date)}
         ${rang('Total TTC', luTtc != null ? dtSx(luTtc) : null, dtSx(ttc), egal(luTtc, ttc))}
-        ${rang('TVA', null, tva ? `${dtSx(tva)} · ${tvaCompteSx()}` : 'aucune', false)}
+        ${rang('TVA', tvaLueSx(lu) == null ? null : tvaLueSx(lu) ? dtSx(tvaLueSx(lu)) : 'aucune', tva ? `${dtSx(tva)} · ${tvaCompteSx()}` : 'aucune', egal(tvaLueSx(lu), tva))}
         <tr><td class="mu">Justificatif</td>${luQ ? '<td>cette pièce</td>' : ''}<td class="${justifie ? '' : 'ambre'}">${justifie ? 'déjà joint par le client' : 'aucun'}</td><td></td></tr></tbody></table>
       <p class="sx-aide">La joindre complète ${esc(e.piece || 'l\'achat')}${tva ? ` : ses ${esc(dtSx(tva))} DT de TVA deviennent justifiés pour le contrôle` : ''}. ${e.statut === 'validee' ? `${esc(e.piece || 'L\'achat')} est validé : rien ne s'y modifie, la pièce s'y ajoute.` : 'Rien ne s\'y modifie : la pièce s\'y ajoute.'}</p>
       <div class="sx-gestes"><button type="button" class="btn${x.sx.i === 'ressemble' ? '' : ' btn-primary'}" id="sx-joindre">${SX_IC.lien} Joindre à ${esc(e.piece || 'cet achat')}${x.sx.i === 'ressemble' ? '' : ' <kbd>↵</kbd>'}</button><button type="button" class="btn" id="sx-pas-meme">Ce n'est pas la même : la saisir</button></div>
@@ -3320,7 +3333,7 @@
   // (S1) Ce que SkanFact a contrôlé sur une pièce que le client a saisie lui-même, et ce qui reste à regarder.
   function controlesSx(dossier, x) {
     const e = x.sx.e, lu = x.lu || null, tiers = nomTiersSx(e), l40 = ligne40Sx(e) || {};
-    const h = habitudesSx(tiers, e.id), ttc = ttcSx(e), ht = htSx(e), tva = tvaSx(e);
+    const h = habitudesSx(tiers, e.id), ttc = ttcSx(e);
     const ch = (e.lignes || []).find(l => /^[26]/.test(String(l.compte)) && mtSx(l.debit) > 0) || {};
     const plan = ((livresState.livre || {}).plan || []);
     const nomC = c => ((plan.find(y => y.compte === String(c)) || {}).libelle) || KC.libelleDuPlan(String(c || '')) || '';
@@ -3331,8 +3344,7 @@
     else L.push(['att', 'La charge n\'est pas celle d\'avant', `${h.tousCompte ? 'd\'habitude' : 'la dernière fois'} ${h.compte} ${nomC(h.compte)}, ici ${ch.compte || '—'}`, ch.compte || '']);
     const luT = lu && lu.total && (!lu.devise || lu.devise === 'TND') ? millimesSx(lu.total) : null;
     if (luT != null) L.push(luT === ttc ? ['ok', 'Le total lu = le total écrit', `${dtSx(ttc)} DT`, ''] : ['ko', 'Le total lu n\'est pas le total écrit', `la pièce dit ${dtSx(luT)}, l'écriture ${dtSx(ttc)} : à corriger avant de la marquer vérifiée`, '']);
-    L.push(tva && tauxDeSx(e) === 'mixte' ? ['ok', 'La TVA écrite, à plusieurs taux', `${lignesTvaSx(e).map(l => l.libelle || l.compte).join(' · ')}${luT == null ? ' · à comparer à la pièce' : ''}`, dtSx(tva)]
-      : tva ? [tauxVusSx().includes(tauxDeSx(e)) ? 'ok' : 'att', 'La TVA écrite', `${String(tauxDeSx(e)).replace('.', ',')} % de ${dtSx(ht)}${luT == null ? ' · à comparer à la pièce' : ''}`, dtSx(tva)] : ['info', 'Sans TVA', 'aucune TVA récupérable n\'est écrite', '']);
+    L.push(controleTvaSx(e, lu, luT != null));
     const num = (lu && lu.numero) || '';
     const memes = memesAchatsSx({ four: tiers, numero: num || e.piece, ttc, date: e.date, sauf: e.id }).filter(o => o.i === 'sur').map(o => o.e);
     L.push(memes.length ? ['ko', `${num ? `Le numéro ${num}` : 'Ce numéro'} est saisi deux fois`, `aussi dans ${memes.map(y => y.piece || jjmm(y.date)).join(', ')}`, ''] : ['ok', `${num ? `Le numéro ${num}` : `${e.piece || 'Ce numéro'}`} n'est saisi qu'une fois`, `aucune autre pièce de ${tiers || 'ce fournisseur'} avec ce numéro`, '']);
@@ -3580,8 +3592,10 @@
     const f = { four, date, ttc: L.ttc, tva: h.n && h.taux !== 'mixte' ? h.taux : '', tvaAutre: '', compte: h.n ? h.compte : '', c40: (h.n && h.c40) || c401Sx(), journal: j, piece: L.piece || numeroSuivantSx(j), numero: '', devise: '' };
     const E = ecritureSx(f);
     const dateOk = date && !Number.isNaN(Date.parse(`${date}T12:00:00Z`)) && new Date(`${date}T12:00:00Z`).toISOString().slice(0, 10) === date;
-    const refus = !four ? 'Le fournisseur manque.' : !h.n ? `${four} n'a pas de pièce d'avant : rien ne se propose. « Ouvrir en lignes » la saisit dans la grille.` : !dateOk ? `Le jour manque : 1 à ${new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()}.` : E.refus ? E.refus[1] : '';
-    return { f, E, h, refus, nouveau: four && !h.n };
+    const refus = !four ? 'Le fournisseur manque.' : !h.n ? `${four} n'a pas de pièce d'avant : rien ne se propose. « Ouvrir en lignes » la saisit dans la grille.` : !dateOk ? `Le jour manque : 1 à ${new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()}.`
+      // (1.390.387) Un fournisseur à plusieurs taux : cette ligne n'a pas de quoi les dire, la grille si.
+      : h.taux === 'mixte' ? `Sa dernière facture n'a pas un seul taux de TVA : « Ouvrir en lignes » la saisit dans la grille, une ligne par taux.` : E.refus ? E.refus[1] : '';
+    return { f, E, h, refus, nouveau: four && (!h.n || h.taux === 'mixte') };
   }
   // (1.215.0, la maquette) Sur un mois, « Au kilomètre » montre le journal du mois et la pièce à côté ; la grille au clavier
   // reste derrière « Une écriture à la main » (plusieurs charges, un autre journal), ou s'ouvre quand une écriture y est commencée.
@@ -3617,8 +3631,9 @@
     }).join('');
     const pr = propositionJmSx(m);
     const fours = [...new Set(ecrituresSx().filter(achatSx).map(nomTiersSx).filter(Boolean))];
-    const prop = pr.h.n && pr.E.ttc > 0 ? `${esc(pr.f.compte)} ${esc(nomC(pr.f.compte))} ${esc(dtSx(pr.E.ht))}${pr.E.tva ? ` · TVA ${esc(String(pr.E.taux).replace('.', ','))} % ${esc(dtSx(pr.E.tva))}` : ' · sans TVA'} · ${esc(pr.f.c40)} ${esc(dtSx(pr.E.ttc))} <span class="sx-src hab">${SX_IC.rel} ${esc(commeSx(pr.h, pr.h.tousCompte && pr.h.tousTaux, 'pièce', 'pièces', true))}</span>`
-      : pr.h.n ? `<span class="mu">la charge ${esc(pr.h.compte)} ${esc(nomC(pr.h.compte))} et ${pr.h.taux === 'sans' ? 'sans TVA' : pr.h.taux === 'mixte' ? 'la TVA (à choisir : sa dernière pièce a plusieurs taux)' : `la TVA à ${esc(String(pr.h.taux).replace('.', ','))} %`} se proposent : le TTC suffit</span>` : '';
+    const prop = pr.h.n && pr.h.taux !== 'mixte' && pr.E.ttc > 0 ? `${esc(pr.f.compte)} ${esc(nomC(pr.f.compte))} ${esc(dtSx(pr.E.ht))}${pr.E.tva ? ` · TVA ${esc(String(pr.E.taux).replace('.', ','))} % ${esc(dtSx(pr.E.tva))}` : ' · sans TVA'} · ${esc(pr.f.c40)} ${esc(dtSx(pr.E.ttc))} <span class="sx-src hab">${SX_IC.rel} ${esc(commeSx(pr.h, pr.h.tousCompte && pr.h.tousTaux, 'pièce', 'pièces', true))}</span>`
+      : pr.h.taux === 'mixte' ? `<span class="mu">la charge ${esc(pr.h.compte)} ${esc(nomC(pr.h.compte))} se propose ; sa TVA s'écrit en lignes, un taux par ligne : sa dernière facture n'en a pas un seul</span>`
+      : pr.h.n ? `<span class="mu">la charge ${esc(pr.h.compte)} ${esc(nomC(pr.h.compte))} et ${pr.h.taux === 'sans' ? 'sans TVA' : `la TVA à ${esc(String(pr.h.taux).replace('.', ','))} %`} se proposent : le TTC suffit</span>` : '';
     const equi = deb === cre;
     return `<section class="sx-jm" id="sx-jm" aria-label="Le journal du mois" data-arrondi-hote>
       <div class="sx-jm-t"><label class="sx-jm-sel">${svgBq(BQ_IC.chev, 12)}<select id="sx-jm-journal" aria-label="Le journal"><option value="${esc(j)}">${esc(j)} · Achats</option></select></label><label class="sx-jm-sel">${svgBq(BQ_IC.chev, 12)}<select id="sx-jm-mois" aria-label="Le mois">${MOIS_CD.map((n, i) => { const v = `${livresState.annee}-${String(i + 1).padStart(2, '0')}`; return `<option value="${v}"${v === m ? ' selected' : ''}>${esc(cap(moisLong(v)))} ${esc(String(livresState.annee))}</option>`; }).join('')}</select></label><span class="mu sx-jm-aide">Le compte du fournisseur et le TTC suffisent : la charge et la TVA se proposent d'après ses pièces d'avant, la pièce se solde seule.</span></div>
@@ -3666,7 +3681,8 @@
     if (pieceEnCours(saisieState.piece)) { toast('Une écriture est déjà commencée dans la grille : elle t\'attend dessous.'); return; }
     saisieState.dossierId = dossier.id;
     saisieState.piece = { ...pieceVide(pr.f.journal, pr.f.date || `${m}-01`), piece: pr.f.piece, libelle: pr.f.four, touchee: true,
-      lignes: [{ compte: '', libelle: pr.f.four, debit: ttc ? montantChamp(ttc / 1000) : '', credit: '' }, { compte: pr.f.c40, libelle: pr.f.four, debit: '', credit: ttc ? montantChamp(ttc / 1000) : '', tiers: pr.f.four, tiersId: null, lettre: '' }, ligneVide()] };
+      // (1.390.387) Un fournisseur connu à plusieurs taux garde sa charge, et ses lignes de TVA attendent leurs montants.
+      lignes: [{ compte: pr.h.compte || '', libelle: pr.f.four, debit: ttc ? montantChamp(ttc / 1000) : '', credit: '' }, ...(pr.h.tauxes || []).map(t => ({ compte: tvaCompteSx(), libelle: `TVA ${pctSx(t)} · ${pr.f.four}`, debit: '', credit: '' })), { compte: pr.f.c40, libelle: pr.f.four, debit: '', credit: ttc ? montantChamp(ttc / 1000) : '', tiers: pr.f.four, tiersId: null, lettre: '' }, ligneVide()] };
     sxState.jm = { jour: jmSx().jour, four: '', ttc: '', piece: '' };
     sxState.grille = true;
     drawLivres(root, dossier);
@@ -3683,7 +3699,11 @@
     if (lu.fournisseur) p.libelle = [lu.fournisseur, lu.numero].filter(Boolean).join(' · ');
     if (lu.numero) p.piece = lu.numero;
     if (/^\d{4}-\d{2}-\d{2}$/.test(String(lu.date || ''))) p.date = lu.date;
-    if (lu.total && tnd) {
+    // (1.390.387) Rien n'est tapé dans les lignes et tout retombe sur la pièce : la charge, la TVA de chaque taux et le
+    // fournisseur s'y posent ensemble. Sinon, comme avant, le total au fournisseur.
+    const duPied = tnd && p.lignes.every(l => !l.debit && !l.credit && (!l.compte || /^40/.test(String(l.compte)))) ? lignesDuPiedSx(x) : null;
+    if (duPied) p.lignes = [...duPied, ligneVide()];
+    else if (lu.total && tnd) {
       const t = montantChamp(Number(lu.total));
       const l40 = p.lignes.find(l => /^40/.test(String(l.compte))) || p.lignes.find(l => !l.compte && !l.debit && !l.credit);
       if (l40) { if (!l40.compte) l40.compte = c401Sx(); l40.credit = t; l40.debit = ''; if (lu.fournisseur && !l40.libelle) l40.libelle = lu.fournisseur; }
@@ -3699,11 +3719,14 @@
     if (t > 0 && o.total != null && Math.abs(Math.abs(o.total) - t) >= 0.0005) out.push(`le total : la pièce dit <b>${esc(dtCd(t))} DT</b>, l'écriture <b>${esc(dtCd(Math.abs(o.total)))} DT</b>`);
     const n = normSx(lu.numero || '');
     if (n && !normSx(o.numeros).includes(n)) out.push(`le numéro : la pièce porte le n° <b>${esc(lu.numero)}</b>, ${o.piece ? `l'écriture le n° <b>${esc(o.piece)}</b>` : 'l\'écriture n\'en porte aucun'}`);
+    // (1.390.387) La TVA aussi, quand l'écriture en récupère : celle que la pièce imprime (o.tva, en millimes).
+    const tv = o.tva > 0 ? tvaLueSx(lu) : null;
+    if (tv != null && tv !== o.tva) out.push(`la TVA : la pièce ${tv ? `dit <b>${esc(dtSx(tv))} DT</b>` : 'n\'en porte <b>aucune</b>'}, l'écriture <b>${esc(dtSx(o.tva))} DT</b>`);
     const mots = sansAccentsCl(lu.fournisseur || '').split(/[^a-z0-9]+/).filter(m => m.length >= 3 && !/^(sarl|suarl|ste|societe|ets|etablissements|cie|les|des)$/.test(m));
     if (mots.length && !mots.some(m => normSx(o.noms).includes(m))) out.push(`le fournisseur : la pièce dit <b>${esc(lu.fournisseur)}</b>, l'écriture ne le nomme pas`);
     return out;
   }
-  const confirmerEcartsSx = (nom, ecarts) => !ecarts.length || confirmDialog(ecarts.length > 1 ? 'La pièce ne dit pas la même chose' : 'La pièce dit autre chose',
+  const confirmerEcartsSx = (nom, ecarts, restes) => restes && restes.length ? confirmerRestesSx(nom, ecarts, restes) : !ecarts.length || confirmDialog(ecarts.length > 1 ? 'La pièce ne dit pas la même chose' : 'La pièce dit autre chose',
     `<p>Ce que SkanFact a lu sur <b>${esc(nom || 'la pièce')}</b> ne correspond pas à cette écriture :</p><ul>${ecarts.map(x => `<li>${x}</li>`).join('')}</ul><p class="small muted">La lecture peut se tromper : si l'écriture est juste, enregistre-la ; sinon, corrige avant d'écrire.</p>`,
     'L\'enregistrer quand même', false, 'Corriger');
   // La pièce jointe de la grille (venue de Pièces reçues ou de « Face à la pièce ») et ce qu'on y a lu.
@@ -3814,7 +3837,7 @@
   async function enregistrerSx(root, dossier, x, valider) {
     const f = ficheSx(x), E = ecritureSx(f), el = $('#sx-fiche');
     if (E.refus) {
-      const champ = { four: '#sx-four', date: '#sx-date', timbre: '#sx-timbre', ttc: f.devise ? '#sx-mdev' : '#sx-ttc', tva: f.tva === 'autre' ? '#sx-tva-autre' : '#sx-tva', compte: '#sx-compte', taux: '#sx-taux' }[E.refus[0]];
+      const champ = { four: '#sx-four', date: '#sx-date', timbre: '#sx-timbre', ttc: f.devise ? '#sx-mdev' : '#sx-ttc', tva: f.tva === 'autre' ? '#sx-tva-autre' : '#sx-tva', tvas: caseTvaVideSx(f), compte: '#sx-compte', taux: '#sx-taux' }[E.refus[0]];
       sxState.tente.add(x.k);
       const r = $('#sx-refus'); if (r) { r.hidden = false; r.classList.remove('reste'); r.textContent = E.refus[1]; }
       const c = champ && $(champ); if (c) { c.focus(); c.classList.add('sx-ko'); c.setAttribute('aria-invalid', 'true'); }
@@ -3823,7 +3846,7 @@
     const s = livresState;
     // (S4) Le même fournisseur, le même numéro : déjà au livre, on le dit avant d'écrire.
     if (!await pasDejaAuLivreSx({ four: f.four, numero: f.numero || f.piece, ttc: E.ttc, date: f.date, avoir: f.avoir })) return;
-    if (!await confirmerEcartsSx(fichierSx(x).nom, ecartsLuSx(x.lu, { total: f.devise ? null : E.ttc / 1000, numeros: `${f.numero || ''} ${f.piece || ''}`, piece: f.numero || f.piece, noms: f.four || '' }))) { const c = $('#sx-ttc'); if (c) c.focus(); return; }
+    if (!await confirmerEcartsSx(fichierSx(x).nom, ecartsLuSx(x.lu, { total: f.devise ? null : E.ttc / 1000, tva: f.devise ? null : E.tva, ...numerosFicheSx(f), noms: f.four || '' }), restesPiedSx(f))) { const c = $('#sx-ttc'); if (c) c.focus(); return; }
     const ok = el && $$('#sx-ok, #sx-ok-valider', el); if (ok) ok.forEach(b => { b.disabled = true; });
     const banque = !f.devise && !f.avoir && f.paye ? ligneBanqueSx(E.ttc, f.date) : null;
     try {
@@ -4013,9 +4036,10 @@
       const cv = $('#sx-cv', zone); if (cv) { const v = contreValeurSx(f); cv.textContent = v ? `${dtSx(v)} DT` : '—'; }
       const md = $('#sx-mdev-v', zone); if (md) md.textContent = montantDevSx(f);
       const r = $('#sx-refus', zone); if (r) { const E = ecritureSx(f); r.hidden = !E.refus; r.textContent = E.refus ? E.refus[1] : ''; }
+      majPiedSx(dossier, zone, f);
     };
     if (f) {
-      const champ = (id, k, lire) => { const c = $(id, zone); if (c) c.addEventListener('input', () => { f[k] = lire ? lire(c.value) : c.value; c.classList.remove('sx-ko'); c.removeAttribute('aria-invalid'); if (k === 'four' || k === 'ttc' || k === 'date' || k === 'timbre') { f[`${k}Src`] = ''; const lu = c.closest('.sx-fi-r') && c.closest('.sx-fi-r').querySelector('.sx-src'); if (lu) { lu.textContent = ''; lu.className = 'sx-src'; } } majEcriture(); }); };
+      const champ = (id, k, lire) => { const c = $(id, zone); if (c) c.addEventListener('input', () => { f[k] = lire ? lire(c.value) : c.value; c.classList.remove('sx-ko'); c.removeAttribute('aria-invalid'); if (k === 'piece') numeroSuitSx(f); if (k === 'four' || k === 'ttc' || k === 'date' || k === 'timbre' || k === 'piece') { f[`${k}Src`] = ''; const lu = c.closest('.sx-fi-r') && c.closest('.sx-fi-r').querySelector('.sx-src'); if (lu) { lu.textContent = ''; lu.className = 'sx-src'; } } majEcriture(); }); };
       champ('#sx-four', 'four'); champ('#sx-ttc', 'ttc'); champ('#sx-timbre', 'timbre'); champ('#sx-mdev', 'montantDev'); champ('#sx-taux', 'taux'); champ('#sx-tva-autre', 'tvaAutre'); champ('#sx-piece', 'piece');
       const dt = $('#sx-date', zone);
       // (1.342.0) La date tapée n'est plus celle d'arrivée : l'avertissement « mets celle de la pièce » se tait, il restait là.
@@ -4044,10 +4068,11 @@
       // se redessinait et le reste du mot partait ailleurs (« Sans » donnait le compte « ans », puis « Autre taux… »). Pendant
       // le choix, seule l'écriture suit ; la fiche se redessine quand on quitte la liste, le curseur là où il est allé (et
       // jamais sous un bouton qu'on presse, 1.215.0). « Autre taux… » ouvre son champ tout de suite, comme avant.
+      brancherTvasSx(dossier, zone, f, majEcriture);
       const tv = $('#sx-tva', zone);
       if (tv) {
         let aRedessiner = false;
-        tv.onchange = () => { f.tva = tv.value; f.tvaSrc = ''; if (f.tva === 'autre') { redessinerSx(dossier, true, '#sx-tva-autre'); return; } aRedessiner = true; majEcriture(); };
+        tv.onchange = () => { f.tva = tv.value; f.tvaSrc = ''; if (f.tva === 'autre') { redessinerSx(dossier, true, '#sx-tva-autre'); return; } if (f.tva === 'lignes') { f.tvas = lignesDeTauxSx(f, habitudesSx(f.four)); redessinerSx(dossier, true, '[data-sx-tm="0"]'); return; } aRedessiner = true; majEcriture(); };
         tv.addEventListener('blur', () => {
           if (!aRedessiner) return;
           aRedessiner = false;
@@ -4910,7 +4935,7 @@
           'L\'enregistrer quand même', false, 'Changer le journal')) { if (j) j.focus(); return; }
       }
       { const L = ecr.lignes || [], c40 = L.filter(l => /^40/.test(String(l.compte))).reduce((t, l) => t + montantDe(l.credit) - montantDe(l.debit), 0);
-        const ecarts = ecartsLuSx(luDeLaGrilleSx(dossier, p.depuisClasseur), { total: c40 || L.reduce((t, l) => t + montantDe(l.debit), 0), numeros: `${ecr.piece || ''} ${ecr.libelle || ''} ${L.map(l => l.libelle || '').join(' ')}`, piece: ecr.piece, noms: `${ecr.libelle || ''} ${L.map(l => `${l.libelle || ''} ${l.tiers || ''}`).join(' ')}` });
+        const ecarts = ecartsLuSx(luDeLaGrilleSx(dossier, p.depuisClasseur), { total: c40 || L.reduce((t, l) => t + montantDe(l.debit), 0), tva: tvaDesLignesSx(L), numeros: `${ecr.piece || ''} ${ecr.libelle || ''} ${L.map(l => l.libelle || '').join(' ')}`, piece: ecr.piece, noms: `${ecr.libelle || ''} ${L.map(l => `${l.libelle || ''} ${l.tiers || ''}`).join(' ')}` });
         if (!await confirmerEcartsSx(p.depuisClasseur && p.depuisClasseur.nom, ecarts)) { if (lb) lb.focus(); return; } }
       const deux = doublonDe() || doublonAilleurs();
       if (deux && !await confirmDialog('Déjà au livre ?', `<p>${esc(deux.journal)} ${esc(deux.piece)} du ${esc(fmtJour(deux.date))} porte déjà ce numéro. L'enregistrer encore compterait la pièce deux fois.</p>`, 'L\'enregistrer quand même')) return;

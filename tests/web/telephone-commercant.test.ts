@@ -422,10 +422,13 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     await p.locator('.t-feuille [data-tva="19"]').click();
     await p.locator('.t-feuille [data-tf-ttc]').fill('16,5');
     await p.locator('.t-feuille [data-tf-ttc]').dispatchEvent('change');
-    // 13,866 HT est le HT au millime le plus proche de 16,500 TTC à 19 % ; le total le redit en TTC.
+    // (1.390.386, M15) Le HT se garde à six décimales, comme à l'ordinateur : la case redit le prix tapé, et deux bouteilles font
+    // 33,000 (33,001 quand le HT s'arrondissait au millime). Une seule unité garde l'arrondi d'une facture, dit dans le total.
     await expect.poll(async () => net(await p.locator('.t-feuille [data-tf=unitPrice]').inputValue())).toBe('13,866');
     expect(net(await p.locator('#tf-ttc-tot').innerText())).toBe('soit 16,501 TTC');
-    expect(net(await p.locator('.t-feuille [data-tf-ttc]').inputValue())).toBe('16,501');
+    expect(net(await p.locator('.t-feuille [data-tf-ttc]').inputValue())).toBe('16,500');
+    await p.locator('.t-feuille [data-pas="1"]').click();
+    await expect.poll(async () => net(await p.locator('#tf-ttc-tot').innerText())).toBe('soit 33,000 TTC');
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);

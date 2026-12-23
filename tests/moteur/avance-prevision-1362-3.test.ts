@@ -20,25 +20,29 @@ const salaires = (d: Obj) => C.cashForecast(d, d.company, 90, JOUR, { impots: fa
   .filter((e: Obj) => e.kind === 'salaire-prevu').map((e: Obj) => [e.id, e.amount, e.avanceRetenue || 0]);
 
 describe('l\'avance sur salaire dans la prévision', () => {
-  const net = () => C.round3(C.computePayslip(base().employees[0], C.saisieDeLaFiche(base().employees[0], C.payrollSettings(base())), C.payrollSettings(base())).net);
+  const netDe = (year: number, month: number) => C.round3(C.computePayslip(base().employees[0], C.saisieDeLaFiche(base().employees[0], C.payrollSettings(base()), { year, month }), C.payrollSettings(base())).net);
+  // (1.390.388, Y17) La solidarité s'arrête avec 2026, comme au bulletin : janvier 2027 sort un net plus haut que décembre.
+  const net = () => netDe(2026, 12), netJanvier = () => netDe(2027, 1);
   it('sans avance, chaque mois sort le net de la fiche', () => {
-    expect(salaires(base())).toEqual([['y1@2026-11', -net(), 0], ['y1@2026-12', -net(), 0], ['y1@2027-01', -net(), 0]]);
+    // 1 200 × 90,32 % = 1 083,840 ; × 12 = 13 006,080 ; moins 10 % de frais professionnels : 11 705,472 ; 0,5 % / 12 = 4,877.
+    expect(C.round3(netJanvier() - net())).toBe(4.877);
+    expect(salaires(base())).toEqual([['y1@2026-11', -net(), 0], ['y1@2026-12', -net(), 0], ['y1@2027-01', -netJanvier(), 0]]);
   });
   it('300 DT à 150 par mois : 150 retenus en novembre et en décembre, rien en janvier', () => {
     const d = base();
     d.advances.push({ id: 'av1', employeeId: 'y1', date: '2026-11-05', amount: 300, monthly: 150 });
-    expect(salaires(d)).toEqual([['y1@2026-11', C.round3(-net() + 150), 150], ['y1@2026-12', C.round3(-net() + 150), 150], ['y1@2027-01', -net(), 0]]);
+    expect(salaires(d)).toEqual([['y1@2026-11', C.round3(-net() + 150), 150], ['y1@2026-12', C.round3(-net() + 150), 150], ['y1@2027-01', -netJanvier(), 0]]);
   });
   it('300 DT à 200 par mois : 200 en novembre, les 100 qui restent en décembre — jamais plus que l\'avance', () => {
     const d = base();
     d.advances.push({ id: 'av1', employeeId: 'y1', date: '2026-11-05', amount: 300, monthly: 200 });
-    expect(salaires(d)).toEqual([['y1@2026-11', C.round3(-net() + 200), 200], ['y1@2026-12', C.round3(-net() + 100), 100], ['y1@2027-01', -net(), 0]]);
+    expect(salaires(d)).toEqual([['y1@2026-11', C.round3(-net() + 200), 200], ['y1@2026-12', C.round3(-net() + 100), 100], ['y1@2027-01', -netJanvier(), 0]]);
   });
   it('une avance déjà remboursée en partie par un vrai bulletin : seul le reste se retient', () => {
     const d = base();
     d.advances.push({ id: 'av1', employeeId: 'y1', date: '2026-10-05', amount: 300, monthly: 200 });
     d.payslips.push({ id: 'b10', employeeId: 'y1', year: 2026, month: 10, paidDate: '2026-10-31', computed: { net: 700 }, deductions: [{ label: 'Avance', amount: 200, advanceId: 'av1' }] });
-    expect(salaires(d)).toEqual([['y1@2026-11', C.round3(-net() + 100), 100], ['y1@2026-12', -net(), 0], ['y1@2027-01', -net(), 0]]);
+    expect(salaires(d)).toEqual([['y1@2026-11', C.round3(-net() + 100), 100], ['y1@2026-12', -net(), 0], ['y1@2027-01', -netJanvier(), 0]]);
   });
   it('une avance versée en décembre ne se retient pas en novembre', () => {
     const d = base();
@@ -54,7 +58,7 @@ describe('l\'avance sur salaire dans la prévision', () => {
     // brut 1 000 × 6 / 26 = 230,769 (calculé à la main sur le calendrier).
     const brut = 230.769;
     const netDec = C.round3(C.computePayslip(n1, { gross: brut, workedDays: 26, bonuses: [], prorata: { jours: 6, sur: 26, brutFiche: 1000, brut }, year: 2026, month: 12 }, s).net);
-    const netPlein = C.round3(C.computePayslip(n1, C.saisieDeLaFiche(n1, s), s).net);
+    const netPlein = C.round3(C.computePayslip(n1, C.saisieDeLaFiche(n1, s, { year: 2027, month: 1 }), s).net);
     expect(salaires(d).filter((x: [string]) => x[0].startsWith('n1@'))).toEqual([['n1@2026-12', -netDec, 0], ['n1@2027-01', -netPlein, 0]]);
     expect(netDec).toBeLessThan(netPlein / 3);
   });

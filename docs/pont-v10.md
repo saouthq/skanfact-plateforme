@@ -154,6 +154,18 @@ Test : `tests/web/dates.test.ts` (navigateur en anglais : la péremption enregis
 impossible se voit, « 31122027 » devient 31/12/2027 et le serveur garde 2027-12-31) ; `tests/web/cabinet-abonnements.test.ts`
 (la date d'un abonnement du Cabinet, JJ/MM/AAAA).
 
+## 4 sexies. Les droits du jour, pendant que la page est ouverte (1.390.388, 23/12/2026)
+
+Le serveur juge chaque demande avec les rôles du jour ; la page gardait ceux de son ouverture. Un rôle retiré pendant qu'elle
+est ouverte se voit maintenant au premier refus du serveur (la page lui demande aussitôt quels rôles il connaît), et à la
+relecture qu'elle fait déjà toutes les deux minutes et au retour sur l'onglet. Alors elle se vide, dit « Tes droits dans cette
+entreprise ont changé », et se relit : le menu, les pages et les listes suivent le rôle d'aujourd'hui, et le chiffre que le
+serveur vient de refuser ne reste pas affiché. Qui n'est plus de l'entreprise revient à l'entrée. Un rôle **ajouté** ne coupe
+personne (il se voit à la prochaine ouverture), une coupure du réseau ne décide de rien, et une lecture ordinairement refusée
+(ce que le rôle n'a jamais lu) ne redemande pas ce qui vient d'être lu. Le code : `modules/socle/pont/entreprise.js`, et
+`skanfact-droits` dans `app-2.js`. Tenu par `tests/web/droits-retires-1390-388.test.ts`. Reste : la page du Cabinet, quand un
+rôle au cabinet change.
+
 ## 5. Reste à faire (connu, écrit ici pour ne pas l'oublier)
 
 - **Les PDF** : `exportPdfSilent` et `exportPdfMany` ne font rien ; un envoi par mail ou WhatsApp

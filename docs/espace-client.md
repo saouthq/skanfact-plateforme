@@ -31,7 +31,7 @@ fonction, qui ne s'appelle que par l'empreinte d'un lien, rend les factures et a
 du lien, ou la seule pièce du lien d'une pièce. Le serveur refuse de donner le lien d'une pièce qui
 n'est pas émise ou pas à ce client. Un ticket de caisse se remet au comptoir : il n'est pas de l'espace
 client (**à revoir** quand la caisse passera par le serveur, étape 4). Un lien retiré ne s'ouvre plus, et
-la page le dit : « Ce lien n'est plus valable : demande un nouveau lien à l'entreprise qui te l'a
+la page le dit : « Ce lien n'est plus valable : demandez un nouveau lien à l'entreprise qui vous l'a
 envoyé. »
 
 **E4. La pièce exactement comme l'entreprise l'imprime.** La page du client (`web/public/espace/`)
@@ -42,7 +42,7 @@ n'admet que les fichiers de la plateforme.
 
 **E5. Ce qu'il doit : le chiffre du serveur.** Le reste d'une facture se calcule au serveur, avec la
 même fonction que la liste des ventes de l'entreprise (`soldeFacture`) : net à payer − avoirs émis −
-règlements. Deux écrans, un chiffre. Le relevé dit « Tu dois … » (par devise, additionné en entiers),
+règlements. Deux écrans, un chiffre. Le relevé dit « Vous devez … » (par devise, additionné en entiers),
 puis chaque pièce, la plus récente d'abord : date, échéance, montant, reste à payer, état (« À payer »,
 « En retard », « Payée en partie », « Payée », « Annulée ») et ce que la facture a déjà reçu (« Payé : …
 · Avoirs : … »). Sur un téléphone, la liste passe en cartes, et chaque chiffre dit ce qu'il est.
@@ -85,11 +85,15 @@ devis part maintenant avec son lien, par e-mail et par WhatsApp, comme une factu
 voir le devis en ligne : … » (jamais « et le régler » : un devis ne se paie pas). « Lien pour le client… » se propose sur un
 devis envoyé. Un devis n'est pas une pièce légale (ni numéro du serveur, ni sceau) : il ne vit que dans le dossier, et le
 client le voit **tel qu'il est aujourd'hui**. C'est la base qui choisit (0073, `ventes.devis_du_lien`) : un devis de CE
-client, jamais en brouillon, jamais supprimé ; le lien d'un devis montre lui seul, le lien du compte tous ses devis
+client, jamais supprimé, jamais un brouillon hors de l'envoi qui le porte ; le lien d'un devis montre lui seul, le lien du compte tous ses devis
 envoyés. Le serveur donne le lien d'un devis envoyé ; d'un devis encore en brouillon, seulement par un envoi (l'e-mail ou
-le WhatsApp qui le fait passer à « envoyé » juste après) ; s'il est resté en brouillon, la page le dit (« Cette pièce
-n'est pas encore envoyée ») sans rien montrer. La page du client range les devis **à part des factures** (« Tes
-devis ») : ils ne comptent jamais dans « Tu dois ». Chacun dit son état, avec la règle de la v10 : « En attente de ta
+le WhatsApp qui le fait passer à « envoyé »). **Le lien que cet envoi porte montre le devis dès que le message est
+parti** (1.390.388, base 0289) : l'e-mail s'envoie depuis la messagerie, avant « Je l'ai envoyé », et le client lisait
+« Cette pièce n'est pas encore envoyée » sous un message qu'il venait de recevoir. Il le voit donc aussi en brouillon,
+rendu « envoyé », tant qu'aucun envoi n'est noté sur le devis. Repris en brouillon après un envoi noté, il se referme (la
+page le dit sans rien montrer) : on le retouche, son client ne lit pas ligne après ligne. Et « Vu le … » ne compte une
+ouverture que si la page avait quelque chose à montrer. La page du client range les devis **à part des factures** (« Vos
+devis ») : ils ne comptent jamais dans « Vous devez ». Chacun dit son état, avec la règle de la v10 : « En attente de votre
 réponse » (et sa validité), « Accepté », « Refusé », « Expiré » (envoyé, et sa validité passée) ; son montant est le total
 TTC que la v10 imprime (la même fonction). Pour l'accepter, le devis dit comment (ses conditions) : rien ne change par
 l'espace (E6). Et la fiche société que lit la page du client est complétée de ses valeurs par défaut par la même fonction
@@ -105,6 +109,17 @@ son montant est le plus grand texte de la page ; « Rien à payer » s'y lit en 
 elle-même reste sur papier blanc, comme l'entreprise l'imprime. Au téléphone, « Payer … en ligne » prend toute la largeur.
 Seule la feuille de style change : les textes, l'ordre et les gestes restent ceux de E1 à E9.
 
+**E11. L'espace vouvoie, et parle la langue de la pièce** (1.390.388, 23/12/2026, par délégation ; vu par une agence qui
+facture à Lyon et à Berlin). Celui qui lit ces pages est le CLIENT de l'entreprise, pas un utilisateur de SkanFact : on lui
+dit « vous », sur la page, dans un refus, au retour d'un paiement, et de même au comptable qui reçoit les fichiers du mois. La
+page de retour garde le « tu » pour l'abonné de SkanFact, qui y revient aussi. La page parle **anglais quand tout ce
+qu'elle montre est en anglais** (la langue de la pièce, sinon celle de l'entreprise) ; un compte mêlé reste en français ;
+sans pièce (un lien mort), la langue du navigateur : français ou arabe, la page dit le français, sinon l'anglais. Rien de
+la fiche du client ne sert à choisir. Les mots des deux langues vivent dans `web/public/espace/mots.js`, avec les mêmes clés ;
+les montants s'écrivent comme la pièce les écrit (`money`). Le lien d'un seul devis ne montre plus la carte des factures,
+ni « Aucune pièce émise » ; un fichier El Fatoora qui n'existe pas encore ne se propose plus. Au téléphone, le bouton
+« Voir » tient sur une ligne. Tenu par `tests/web/espace-langue-1390-388.test.ts`.
+
 ## Ce qui part vers le client, compté et décidé
 
 Des **listes fermées** (`serveur/ventes/espace.ts`), tirées de ce que lit le gabarit d'impression pour
@@ -112,14 +127,15 @@ une facture ou un avoir : un champ ajouté demain à une pièce, une fiche soci�
 reste dans l'entreprise tant qu'il n'est pas ajouté ici. Un test imprime des pièces qui portent chaque
 champ imprimé, avec une valeur qui se voit, deux fois : entières (ce que l'entreprise imprime) et
 réduites (ce que le client reçoit) ; les deux documents doivent être identiques. Retirer un seul champ
-des listes le fait échouer (vérifié champ par champ le 30/09/2026).
+des listes le fait échouer (vérifié champ par champ le 30/09/2026). Depuis la 1.390.388, le même test relève aussi chaque champ
+que le gabarit et le calcul LISENT : un champ neuf qui n'est ni dans une liste ni expliqué dans le test le fait échouer.
 
 | De | Ce qui part |
 |---|---|
-| La pièce | type, numéro, date, échéance, état, langue, devise et cours, objet, référence, notes, acompte (pourcentage ou montant, numéro du devis), solde d'un devis (son numéro), devis d'origine (son numéro), facture corrigée et motif (avoir), régime de TVA et exonération de retenue figés à l'émission, remise, timbre, retenue, lignes ; la référence de la TTN et le contenu de son code QR d'une facture électronique acceptée (brique 83, décidé le 30/09/2026 par délégation : ils s'impriment sur la pièce) |
+| La pièce | type, numéro, date, échéance, état, langue, devise et cours, objet, référence, notes, acompte (pourcentage ou montant, numéro du devis), solde d'un devis (son numéro), devis d'origine (son numéro), facture corrigée et motif (avoir), régime de TVA et exonération de retenue figés à l'émission, remise, timbre, retenue, lignes, la règle d'arrondi (sans elle, l'espace imprimait un autre total au millime) et les numéros des bons de livraison qu'elle regroupe (1.390.388) ; la référence de la TTN et le contenu de son code QR d'une facture électronique acceptée (brique 83, décidé le 30/09/2026 par délégation : ils s'impriment sur la pièce) |
 | Une ligne | désignation, description, quantité, unité, prix unitaire, taux de TVA, « hors remise » |
-| La fiche société | nom, matricule, RC, capital, adresse, téléphone, e-mail, site, RIB, banque, logo, pied de page, slogan, cachet, timbre, couleurs, devise, langue, conditions de paiement (français, anglais), métier (qui fait dire « note d'honoraires »), régime de TVA ; les conditions d'un devis (français, anglais : « Pour accepter ce devis… », décidé le 06/10/2026 par délégation, E9) |
-| La fiche client | nom, matricule, adresse, e-mail, téléphone, contact |
+| La fiche société | nom, matricule, RC, capital, adresse, téléphone, e-mail, site, RIB, banque, logo, pied de page, slogan, cachet, timbre, couleurs, devise, langue, conditions de paiement (français, anglais), métier (qui fait dire « note d'honoraires »), régime de TVA ; les conditions d'un devis (français, anglais : « Pour accepter ce devis… », décidé le 06/10/2026 par délégation, E9) ; l'allure choisie dans « Factures et devis » : le modèle, l'écriture, la place du logo, le nom porté par le logo, la colonne des remises (1.390.388, par délégation : le lien montrait la même pièce dans une autre mise en page que le PDF) ; le slogan et le pied en anglais |
+| La fiche client | nom, matricule, adresse, ville et pays (1.390.388 : ils s'impriment), e-mail, téléphone, contact ; sa devise (1.390.388), qui fait dire « N° fiscal » devant le numéro d'un client étranger |
 | Le serveur | pour chaque facture : montant, payé, avoirs, reste, état ; le total dû par devise ; pour chaque devis : son numéro, sa date, sa validité et son état (E9) |
 | Un devis (E9) | les mêmes champs qu'une pièce (la liste ci-dessus) : un devis envoyé, de ce client |
 | La facture électronique (E8) | sur demande, pour une pièce acceptée par la TTN : la facture validée par la TTN, entière (ce qu'elle contient est la pièce elle-même : l'entreprise, le client, les lignes, les montants, la signature du signataire et celle de la TTN), et son nom ; décidé le 05/10/2026 par délégation : c'est la facture officielle, adressée à ce client |
@@ -128,7 +144,7 @@ des listes le fait échouer (vérifié champ par champ le 30/09/2026).
 paiements eux-mêmes** (dates, modes, comptes, notes : seul leur total part) ; les e-mails envoyés, les
 relances, les pièces jointes, l'affaire, la caisse, l'abonnement ; l'adresse du comptable, l'objectif de
 chiffre d'affaires, les compteurs, les attestations d'exonération ; les notes,
-le plafond de crédit, la langue et la devise d'un client ; l'identifiant interne d'un client ; un devis en brouillon.
+le plafond de crédit et la langue d'un client ; l'identifiant interne d'un client ; un devis en brouillon.
 
 ## Reste à faire (§ 2.1)
 

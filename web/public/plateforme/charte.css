@@ -94,9 +94,9 @@ body.dark .btn-primary:hover { background: var(--sb-sarcelle-f); }
 @media (prefers-reduced-motion: reduce) { #toast .temps { animation: none; } }
 /* (27/10/2026, revue des toasts) Au téléphone : posé à left: 50 %, le toast ne prenait que la moitié de l'écran (cinq lignes
    pour une phrase) et couvrait le bouton principal du bas (« Enregistrer l'achat »). Il prend la largeur de l'écran et se
-   pose en haut, où il ne cache aucun geste. */
+   pose en haut, où il ne cache aucun geste. (1.390.386) Sous le bandeau « Hors ligne », qui le recouvrait. */
 @media (max-width: 700px) {
-  #toast { left: 12px; right: 12px; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 10px); max-width: none; transform: translateY(-6px); }
+  #toast { left: 12px; right: 12px; bottom: auto; top: calc(max(env(safe-area-inset-top, 0px), var(--poste-bandeau-h, 0px)) + 10px); max-width: none; transform: translateY(-6px); }
   #toast.show { transform: translateY(0); }
 }
 

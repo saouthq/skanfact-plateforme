@@ -180,8 +180,9 @@
   // ── Les limites du hors-ligne (brique 75 ; docs/hors-ligne.md, H11 et H12) ────────────────────
   // Le stockage persistant (04 § 4) : sans lui, le navigateur peut vider ce que le poste garde
   // (Safari après sept jours sans visite, Chromium quand le disque se remplit). Demandé sur « mon
-  // ordinateur » ; refusé, le poste garde sa copie pour qu'on consulte, mais n'enregistre rien sans
-  // réseau : on ne promet pas de garder ce qui peut disparaître.
+  // ordinateur ». (1.390.384, essai du 23/12/2026) Refusé, le poste garde quand même : refuser perdait à coup sûr, page
+  // fermée, ce que le navigateur aurait gardé presque toujours — le téléphone d'un artisan, la caisse d'une boutique en
+  // pleine vente. L'écran dit ce qui peut l'effacer d'ici le retour du réseau.
   /** @type {boolean | null} */ let persistant = null;
   if (garde() && navigator.storage && navigator.storage.persist) {
     navigator.storage.persisted().then((p) => p || navigator.storage.persist()).then((p) => { persistant = p; }, () => { persistant = false; });
@@ -190,14 +191,13 @@
   // serveur. Au-delà, on consulte, et ce qui attend partira ; rien de neuf ne s'enregistre.
   const CONTACT = 'skanfact.dernier_contact';
   const DROITS_MS = 72 * 3600 * 1000;
-  const PERSISTANT = 'Ce navigateur peut vider ce que ce poste garde : sans réseau, tu consultes, mais rien ne s\'enregistre. Pour enregistrer sans réseau, installe l\'application (menu du navigateur, « Installer SkanFact »).';
+  const FRAGILE = 'D\'ici là, ne vide pas les données de ce navigateur : elles y sont.';
   const DROITS = 'Plus de 72 heures sans contact avec le serveur : rien de neuf ne s\'enregistre sur ce poste tant qu\'il n\'a pas revu tes droits ; tu consultes.';
   // Ce qui empêche d'enregistrer sans réseau sur « mon ordinateur », ou null (l'ordinateur d'un
   // autre, lui, ne garde jamais rien : c'est dit ailleurs).
   /** @returns {string | null} */
   function limite() {
     if (!garde()) return null;
-    if (persistant !== true) return PERSISTANT;
     let c = 0;
     try { c = Number(localStorage.getItem(CONTACT)) || 0; } catch { /* sans mémoire : pas de limite de durée */ }
     return c && Date.now() - c > DROITS_MS ? DROITS : null;
@@ -209,7 +209,6 @@
   /** @returns {string | null} */
   function limiteCaisse() {
     if (!garde()) return null;
-    if (persistant !== true) return PERSISTANT;
     let c = 0;
     try { c = Number(localStorage.getItem(CONTACT)) || 0; } catch { /* sans mémoire : pas de limite de durée */ }
     return c && Date.now() - c > CAISSE_MS ? CAISSE : null;
@@ -276,9 +275,9 @@
     if (o.copieLe) copieLue = o.copieLe;
     if (horsLigneDepuis === null) horsLigneDepuis = Date.now();
     const vu = copieLue ? `Tu consultes la copie de ce poste, du ${jour(copieLue)} à ${heure(copieLue)}.` : 'Ce que tu vois reste à l\'écran.';
-    const l = limite();
+    const l = limite(), fragile = persistant === true ? '' : ` ${FRAGILE}`;
     const suite = !garde() ? 'Enregistrer demande le réseau : sur l\'ordinateur d\'un autre, rien n\'est gardé sur le poste.'
-      : attend ? `${attendent(enAttente)}${l ? ` ${l}` : ''}`
+      : attend ? `${attendent(enAttente)}${l ? ` ${l}` : fragile}`
       : cabinet ? l || 'Ta saisie au brouillard se garde sur ce poste et partira seule au retour du réseau ; le reste demande le réseau.'
         : l || 'Ce que tu enregistres se garde sur ce poste, et partira seul au retour du réseau.';
     texteHors = `Hors ligne depuis ${heure(horsLigneDepuis)}. ${vu} ${suite}`;
@@ -316,13 +315,14 @@
     recharger();
   }
   // Ce qui attendait est parti : on le dit (et, si une pièce avait changé ailleurs, ce qui en a été fait).
-  /** @param {number} n @param {number} [conflits] @param {boolean} [sortie] */
-  function envoye(n, conflits = 0, sortie = false) {
+  // (1.390.384) `dits` : ce que la fusion n'a pas pu garder (un paiement de trop, un numéro de devis changé), en phrases.
+  /** @param {number} n @param {number} [conflits] @param {boolean} [sortie] @param {string[]} [dits] */
+  function envoye(n, conflits = 0, sortie = false, dits = []) {
     attend = false; enAttente = 0;
     const pieces = conflits > 1 ? `${conflits} pièces avaient changé ailleurs` : 'Une pièce avait changé ailleurs';
     const faits = n > 1 ? `tes ${n} changements faits hors ligne sont enregistrés` : n === 1 ? 'ton changement fait hors ligne est enregistré' : 'tes changements faits hors ligne sont enregistrés';
     poser(`<span>${sortie ? (n > 1 ? `Tes ${n} changements enregistrés quand ta session s'est fermée sont arrivés sur le serveur.` : 'Ce que tu enregistrais quand ta session s\'est fermée est arrivé sur le serveur.') : `Le réseau est revenu : ${faits}.`}${conflits
-      ? ` ${pieces} : la version du serveur est gardée, la tienne est mise de côté, rien n'est perdu.` : ''}</span>${copieLue ? '<button type="button" id="poste-recharger">Recharger</button>' : ''}`, true);
+      ? ` ${pieces} : la version du serveur est gardée, la tienne est mise de côté, rien n'est perdu.` : ''}${dits.length ? ` <strong>${dits.map(esc).join(' ')}</strong>` : ''}</span>${copieLue ? '<button type="button" id="poste-recharger">Recharger</button>' : ''}`, true);
     recharger();
   }
   // (1.105.0) Les écritures du Cabinet faites hors ligne sont parties (H15) : on le dit, et ce que le serveur a refusé

@@ -12,6 +12,7 @@ import type { Transaction } from '../base.ts';
 import type { Contexte } from '../connexion.ts';
 import { motif, rendre, t } from '../../textes/index.ts';
 import { echecDeLecture, issueDe, noterLectureIA, propositionDeLIA } from '../achats/lecture-ia.ts';
+import { type DetailLu, detailDeLecture } from './detail-lecture.ts';
 import { type DetailEfacture, lireEfacture } from './efacture.ts';
 import { noterPresence } from '../v10/presence.ts';
 import { sorteDe, sorteJointeDe } from '../achats/sorte.ts';
@@ -291,7 +292,7 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
           from cabinet.lecture l left join socle.utilisateur u on u.id = l.lu_par
          where l.cabinet = $1 and l.entreprise = $2 order by l.lu_le desc limit 20000`, [cabinet, entreprise])).rows as
         { message: string | null; document: string | null; fournisseur: string | null; numero: string | null; date: string | null; total: string | null; devise: string | null; lu_le: Date; lu_nom: string | null;
-          source: 'ia' | 'teif'; detail: DetailEfacture | null }[];
+          source: 'ia' | 'teif'; detail: DetailEfacture | DetailLu | null }[];
       // La lecture par l'IA se propose-t-elle ici : la clé du serveur, et le client ne l'a pas coupée (le même accord que
       // ses achats, company.lectureIA).
       const coupee = await lectureCoupee(tx, entreprise);
@@ -307,7 +308,7 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
   });
   // Lire une pièce par l'IA (le même accord que les achats du client : sa société ne l'a pas coupée, et la personne le
   // confirme pour CE fichier). Ce qui part : le fichier, et la consigne (lecture-ia.ts) ; ni le nom du client, ni le
-  // cabinet. Le résultat se garde pour le cabinet : le fournisseur, le numéro, la date, le total.
+  // cabinet. Le résultat se garde pour le cabinet : le fournisseur, le numéro, la date, le total, et (1.390.387) son détail.
   ajouter({
     methode: 'POST', chemin: '/cabinets/:cabinet/classeur/:dossier/lectures', geste: 'compte.cabinet.gerer',
     corps: z.object({ message: uuid.optional(), document: uuid.optional(), ia: z.boolean() }).strict(),
@@ -353,16 +354,19 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
       }
       await noterLectureIA(ctx.pool, { entreprise, depuis: 'cabinet', issue: r.estUneFacture ? 'lue' : 'pas-facture', modele: suivi.modele ?? null, debut, octets: fichier.length, sorte });
       if (!r.estUneFacture) return { statut: 422, corps: { motif: motif('cabinet.classeur.lecture_pas_facture', { nom }), bouton: null } };
-      const p = propositionDeLIA(r, { notreMatricule: ent?.matricule_fiscal || null }).lecture;
+      const lue = propositionDeLIA(r, { notreMatricule: ent?.matricule_fiscal || null }), p = lue.lecture;
+      // (1.390.387) Le timbre, la TVA de chaque taux, la nature de la pièce et ce qui ne retombe pas se gardent aussi : l'IA
+      // les lisait, la fiche les redevinait. Rien de plus ne part.
+      const detail = detailDeLecture(lue);
       const total = p.totalTTC && /^\d{1,12}(\.\d{1,3})?$/.test(p.totalTTC) ? p.totalTTC : null;
       const devise = p.currency === 'EUR' || p.currency === 'USD' || p.currency === 'TND' ? p.currency : null;
-      const valeurs = [cabinet, entreprise, corps.message ?? null, corps.document ?? null, p.supplier ? p.supplier.slice(0, 200) : null, p.number ? p.number.slice(0, 100) : null, p.date, total, devise, qui.utilisateur];
-      await tx.query(`insert into cabinet.lecture (cabinet, entreprise, message, document, fournisseur, numero, date_piece, total, devise, lu_par)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      const valeurs = [cabinet, entreprise, corps.message ?? null, corps.document ?? null, p.supplier ? p.supplier.slice(0, 200) : null, p.number ? p.number.slice(0, 100) : null, p.date, total, devise, qui.utilisateur, JSON.stringify(detail)];
+      await tx.query(`insert into cabinet.lecture (cabinet, entreprise, message, document, fournisseur, numero, date_piece, total, devise, lu_par, detail)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         on conflict (cabinet, ${corps.message ? 'message' : 'document'}) do update set fournisseur = excluded.fournisseur, numero = excluded.numero,
           date_piece = excluded.date_piece, total = excluded.total, devise = excluded.devise, lu_par = excluded.lu_par, lu_le = now(),
-          source = 'ia', detail = null`, valeurs);
-      return { corps: { fournisseur: valeurs[4], numero: valeurs[5], date: p.date, total, devise } };
+          source = 'ia', detail = excluded.detail`, valeurs);
+      return { corps: { fournisseur: valeurs[4], numero: valeurs[5], date: p.date, total, devise, source: 'ia', detail } };
     },
   });
 

@@ -52,13 +52,15 @@ describe('le caissier à l\'écran', () => {
       { collection: 'accounts', cle: 'k-caisse', rang: 0, revision: null, contenu: { id: 'k-caisse', name: 'Caisse', kind: 'caisse', bank: '', rib: '', opening: 100, openingDate: '2026-01-01', isDefault: false, statementBalance: '', notes: '' } },
       { collection: 'catalog', cle: 'lait', rang: 0, revision: null, contenu: { id: 'lait', label: 'Lait demi-écrémé 1 L', unit: 'u', unitPrice: { '~n': '2.35' }, vatRate: 19 } },
       { collection: 'catalog', cle: 'huile', rang: 1, revision: null, contenu: { id: 'huile', label: 'Huile d\'olive 1 L', unit: 'u', unitPrice: { '~n': '12.5' }, vatRate: 19 } },
+      // Un achat de Nadia : Sami en reçoit une copie sans montant, pour le stock.
+      { collection: 'purchases', cle: 'ach1', rang: 0, revision: null, contenu: { id: 'ach1', kind: 'facture', date: jour, supplierId: '', number: '', lines: [{ itemId: 'lait', label: 'Lait demi-écrémé 1 L', qty: 12, unitPrice: 2, vatRate: 19 }] } },
     ] })).statut).toBe(200);
     // Nadia avait encaissé un lait sur son bureau (une session à elle, fermée).
     const ticket = (id: string, pu: string, paye: string) => ({ id, type: 'facture', ticket: true, number: '', date: jour, clientId: '',
       lines: [{ itemId: 'lait', label: 'Lait demi-écrémé 1 L', unit: 'u', qty: 1, unitPrice: { '~n': pu }, vatRate: 19 }], discountRate: 0, applyStamp: false, stampFee: 0,
       status: 'envoyée', withholdingRate: 0, currency: 'DT', caisse: { mode: 'especes', recu: null, rendu: null },
       payments: [{ id: `p-${id}`, date: jour, amount: { '~n': paye }, method: 'especes', accountId: 'k-caisse', reference: '', note: '' }] });
-    expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, nadia, { fond: '0' })).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, nadia, { fond: '0', origine: 'retrait' })).statut).toBe(200);
     expect((await api('POST', `/entreprises/${ent}/dossier-v10/ticket`, nadia, { document: ticket('t-nadia', '2.35', '2.797'), rang: 0, netAPayer: '2.797' })).corps.numero).toBe(`TIC-${annee}-001`);
     expect((await api('POST', `/entreprises/${ent}/caisse/fermer`, nadia, { compte: '2.797' })).statut).toBe(200);
 
@@ -82,6 +84,18 @@ describe('le caissier à l\'écran', () => {
     // Son menu propose la Caisse ; pas les Factures.
     await expect.poll(() => p.locator('#nav a[data-route="caisse"]').count(), { timeout: 10_000 }).toBe(1);
     expect(await p.locator('#nav a[data-route="factures"]').count()).toBe(0);
+    // (1.390.386, S14 et S19) Le ticket de Nadia et son achat lui arrivent sans montant, pour le stock : l'accueil en faisait une
+    // « Facture sans numéro · 1,000 · Émise » et un meilleur client « — ». Ce qu'il ne lit pas ne s'y montre pas, ni par Ctrl K.
+    const accueil = net(await p.locator('#view').innerText());
+    expect(accueil).toContain('Rien ne t\'attend aujourd\'hui.');
+    expect(accueil).not.toMatch(/Meilleurs clients|Dernières pièces|sans numéro|échu est payé|Toutes les factures|Aucune facture en retard|HT facturé/);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'caissier-0-accueil.png') });
+    await p.keyboard.press('Control+k');
+    await p.locator('#palette-root #pal-q').waitFor({ timeout: 5_000 });
+    expect(net(await p.locator('#palette-root').innerText())).not.toMatch(/Brouillon|Sans numéro|1,000/);
+    await p.locator('#palette-root #pal-q').fill('facture');
+    expect(net(await p.locator('#palette-root').innerText())).not.toMatch(/Brouillon|Sans numéro|1,000/);
+    await p.keyboard.press('Escape');
     await p.locator('#nav a[data-route="caisse"]').click();
     await expect.poll(() => p.locator('#cs-puce, #cs-ouverte').count(), { timeout: 20_000 }).toBe(1);
     // Il vend : la page ne lui dit pas « Lecture seule ».
@@ -90,15 +104,16 @@ describe('le caissier à l\'écran', () => {
 
     // Il ouvre la caisse et vend une huile.
     await expect.poll(async () => net(await p.locator('#cs-fermee').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^La caisse est fermée\./);
-    // (1.387.82, issue 7, COLLAB-1) Il ne lit pas les mouvements : le fond proposé est le compté du dernier Z, pas son solde.
+    // (1.387.82, issue 7, COLLAB-1 ; 1.390.386) Il ne lit pas les mouvements : le fond proposé est ce que le serveur garde pour
+    // le tiroir (le compté du dernier Z, rien n'a bougé depuis), pas le solde qu'il calculerait (100 + 2,797).
     expect(await p.locator('#cs-fond').inputValue()).toBe('2,797');
     expect(net(await p.locator('#cs-fond-z').innerText())).toContain('Compté au dernier Z');
     await p.locator('#cs-fond').fill('30');
     await expect.poll(async () => net(await p.locator('#cs-fond-ecart').innerText())).toContain('27,203 DT de plus qu\'au dernier Z');
-    expect(await p.locator('#cs-fond-ecart').innerText()).not.toContain('Trésorerie, a');
+    expect(net(await p.locator('#cs-fond-ecart').innerText())).toContain('L\'ouverture les note, et la direction dira d\'où ils viennent.');
     await p.locator('#cs-ouvrir').click();
     await p.locator('#modal-root #ok').click();
-    await expect.poll(toast, { timeout: 10_000 }).toBe('Caisse ouverte, fond de caisse 30,000 DT');
+    await expect.poll(toast, { timeout: 10_000 }).toBe('Caisse ouverte, fond de caisse 30,000 DT ; 27,203 DT de plus, notés : la direction dira d\'où ils viennent');
     await expect.poll(async () => net(await p.locator('#cs-ouverte').innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^Ouverte par Sami/);
     await p.locator('#cs-articles .cs-art', { hasText: 'Huile d\'olive' }).click();
     await p.locator('#cs-encaisser').click();
@@ -125,18 +140,11 @@ describe('le caissier à l\'écran', () => {
     await p.locator('#cs-tabs [data-tab=tickets]').click();
     await expect.poll(async () => net(await p.locator('#cs-body').innerText()), { timeout: 10_000 }).toContain(`TIC-${annee}-002`);
     expect(net(await p.locator('#cs-body').innerText())).not.toContain(`TIC-${annee}-001`);
-    expect(net(await p.locator('#cs-ventes').innerText())).toContain('1 ticket');
-    // La session est ouverte : le bilan ne dit pas ce que le tiroir devrait contenir (il se compte à l'aveugle au Z).
-    await expect.poll(async () => net(await p.locator('#cs-tiroir').innerText()), { timeout: 10_000 })
-      .toBe('Le tiroir se compte à la fermeture (Z), sans voir ce qu\'il devrait contenir.');
-    // Le bilan imprimé non plus.
-    // (La bande s'imprime par une fenêtre du navigateur : on la lit au lieu de l'imprimer.)
-    await p.evaluate(() => { const w = window as unknown as { __imprime?: string; open: unknown };
-      w.open = () => ({ document: { write: (html: string) => { w.__imprime = html; }, close: () => undefined }, print: () => undefined }); });
-    await p.locator('#cs-bilan-print').click();
-    const imprime = await p.evaluate(() => (window as unknown as { __imprime?: string }).__imprime ?? '');
-    expect(imprime).toContain('Espèces du jour');
-    expect(imprime).not.toContain('Le tiroir doit contenir');
+    // (1.390.386, S6) Sa session est ouverte : il compte son tiroir sans voir. Ni « Espèces du jour », ni le total des ventes (qui les
+    // donne), ni le bilan à imprimer : seulement le nombre de ses tickets, et où lire le reste.
+    await expect.poll(async () => net(await p.locator('#cs-resume').innerText()), { timeout: 10_000 })
+      .toMatch(/^Tickets du jour i 1 Les totaux se lisent au Z, une fois ton tiroir compté : on le compte sans les voir\.$/i);
+    expect(await p.locator('#cs-bilan-print, #cs-tiroir').count()).toBe(0);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'caissier-1-ses-tickets.png') });
     // Rechargée, la page garde son ticket (il vient du serveur).
     await p.reload();

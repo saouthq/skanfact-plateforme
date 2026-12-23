@@ -133,8 +133,18 @@ describe('changer de caissier, à l\'écran', () => {
     // La relève : son nom, en haut (« Changer de caissier »). Leila est la seule autre à avoir posé son code ; un code
     // faux la laisse à Sami.
     await p.locator('#cs-relais').click();
+    // (1.390.386, S24) Sami n'a pas de code : la main cédée, il ne la reprendrait plus. La fenêtre le dit avant, et son code se
+    // pose d'ici ; elle se rouvre ensuite, sans l'avertissement.
+    await expect.poll(async () => net(await p.locator('#modal-root #cs-sans-code').innerText().catch(() => '')), { timeout: 10_000 })
+      .toBe('Sami, tu n\'as pas de code de caisse : sans lui, tu ne pourras pas reprendre la main ici. Choisir mon code');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'relais-2-sans-code.png') });
+    await p.locator('#modal-root #cs-poser-code').click();
+    await p.locator('#modal-root #cs-nouveau').fill('5190');
+    await p.locator('#modal-root #cs-nouveau-bis').fill('5190');
+    await p.locator('#modal-root #cs-code-ok').click();
     await expect.poll(async () => net(await p.locator('#modal-root #cs-caissiers').innerText().catch(() => '')), { timeout: 10_000 }).toBe('Leila');
     expect(await p.locator('#modal-root input[name="cs-caissier"]:checked').count()).toBe(1);
+    expect(await p.locator('#modal-root #cs-sans-code').count()).toBe(0);
     await p.locator('#modal-root #cs-code').fill('4828');
     await p.locator('#modal-root #cs-prendre').click();
     await expect.poll(async () => net(await p.locator('#modal-root #cs-relais-refus').innerText()), { timeout: 10_000 }).toBe('Ce code ne correspond pas : la caisse reste à Sami.');
@@ -163,6 +173,9 @@ describe('changer de caissier, à l\'écran', () => {
     await expect.poll(async () => net(await p.locator('#cs-body').innerText()), { timeout: 10_000 }).toContain(`TIC-${annee}-002`);
     expect(net(await p.locator('#cs-body').innerText())).not.toContain(`TIC-${annee}-001`);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'relais-3-leila-a-la-caisse.png') });
+    // (1.390.386, S24) L'accueil la salue par son nom : son compte n'est pas ouvert ici, la caisse sait qui la tient.
+    await p.evaluate(() => { location.hash = '#/dashboard'; });
+    await expect.poll(async () => net(await p.locator('#a-bonjour').innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^Bon(jour|soir)? ?Leila$|Leila/);
     // Nadia, au bureau, voit les deux tickets dans la même session.
     const z = await api('POST', `/entreprises/${ent}/caisse/fermer`, nadia, { compte: '47.672' });
     expect(z.corps.z).toMatchObject({ nombre: 2, premier: `TIC-${annee}-001`, dernier: `TIC-${annee}-002`, ecart: '0.000' });

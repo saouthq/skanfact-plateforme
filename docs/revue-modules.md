@@ -5833,8 +5833,9 @@ Vu à l'écran, sur l'entreprise d'exemple à 1 440 px.
 - **COLLAB-1 (bloquant) — le fond de caisse proposé au caissier** venait d'un solde qu'il ne peut pas lire en entier (ses
   tickets seulement) : 9,866 DT proposés pour 59,000 comptés au Z, puis un mouvement « noté dans la Trésorerie » qui ne
   partait jamais. Le caissier part du dernier compté du Z, l'écran le rappelle, un écart se confirme avant d'ouvrir, et
-  rien n'est écrit dans la Trésorerie à sa place. Le propriétaire garde le solde du livre. **À DÉCIDER (Skander)** :
-  prévenir la patronne d'un écart de fond saisi par un caissier (une alerte de plus).
+  rien n'est écrit dans la Trésorerie à sa place. Le propriétaire garde le solde du livre. Prévenir la
+  patronne d'un écart de fond saisi par un caissier : fait le 23/12/2026 (1.390.386), autrement. L'écart s'écrit dans la
+  Trésorerie, à préciser, et elle dit d'où il vient (docs/caisse.md, « Le fond de l'ouverture entre dans la Trésorerie »).
 - Tests : `tests/web/rendu.test.ts`, `tests/web/entree.test.ts`, `tests/web/hors-ligne-envoi.test.ts`,
   `tests/web/console-reglages.test.ts`, `tests/web/caissier.test.ts`, `tests/web/caisse-z.test.ts`.
 
@@ -6970,7 +6971,8 @@ toucherait une centaine de tables et ne se défait pas ; on les **classe**.
 - **MET1-4** — La tuile « À facturer » des bons de livraison ne dit plus « chaque bon a sa facture » tant qu'un bon
   est en préparation : elle dit « N bons en préparation : à faire signer (ou émettre) pour les facturer » et mène à eux.
 - **MET1-5** — Un prix TTC qu'aucun HT au millime n'atteint (16,500 à 19 %) : la case prend le vrai TTC (16,501) et
-  l'écart s'écrit en orange sous le prix, au lieu d'un toast à coche verte qui s'effaçait.
+  l'écart s'écrit en orange sous le prix, au lieu d'un toast à coche verte qui s'effaçait. *Là où la caisse est ouverte, la
+  1.390.386 garde le prix tapé et dit les deux prix ; ailleurs, cette règle reste.*
 - **MET1-7** — Au téléphone, la feuille d'une ligne montre et accepte le prix TTC (le prix du rayon), et le total de la
   ligne se redit en TTC.
 - Tests : `metiers-1388`, `telephone-commercant`, `caisse-premier-article` (retourné vers la règle) ; quatre preuves.
@@ -7297,7 +7299,7 @@ Restes, dits ici :
 ## 1.388.67 — Ce qu'on envoie au cabinet se retrouve (retours de Skander, 25/11/2026)
 
 - **« Envoyées à ton cabinet »** sur la page Achats (quand le cabinet saisit les achats) : les cinq dernières photos envoyées, leur date et leur état (« ton cabinet la saisit », « saisie par ton cabinet », « rangée : … »), et le chemin vers « Mon comptable ». La page de suivi d'un envoi ne se retrouvait plus une fois quittée.
-- **« Ranger dans mes achats… »** ne paraît plus sous sa propre photo quand le cabinet saisit les achats : le pied dit « Ton cabinet la saisit : elle arrivera dans tes achats », et « La saisir moi-même » reste possible. Ailleurs, le bouton dit ce qu'il fait (bulle).
+- **« Ranger dans mes achats… »** ne paraît plus sous sa propre photo quand le cabinet saisit les achats : le pied dit « Ton cabinet la saisit : elle arrivera dans tes achats » (depuis la 1.390.388 : « Ton cabinet s'en occupe : si c'est un achat, il arrivera dans tes achats », un relevé n'en est pas un), et « La saisir moi-même » reste possible. Ailleurs, le bouton dit ce qu'il fait (bulle).
 - **Sans lecture des photos sur le serveur**, « Ranger dans mes achats » joint d'office la pièce du message au nouvel achat et saute « Comment arrive cette pièce ? » : on saisit en la regardant. Avant, on arrivait sur le choix, la pièce nulle part.
 - À décider (Skander) : la lecture des photos par IA n'est pas branchée sur le serveur (aucune clé) — c'est pourquoi elle ne se voit pas.
 

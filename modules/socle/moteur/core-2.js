@@ -31,14 +31,20 @@
     const supplier = (data.suppliers || []).find(s2 => r.matricule && mf(s2.matricule) && mf(s2.matricule) === mf(r.matricule))
       || (data.suppliers || []).find(s2 => r.supplier && norm(s2.name) === norm(r.supplier))
       || null;
-    let lines = (Array.isArray(r.lines) ? r.lines : []).map(l => ({
+    // (1.390.387) Une pièce lue par l'IA se RECALCULE d'abord (`calculLecture` : prix hors taxes ou TTC, remise en pied, FODEC,
+    // arrondis) : ses lignes en sortent hors taxes, avec le TTC qui fait foi quand il le faut (`ttcTicket`).
+    const calcul = r.moteur === 'ia' ? calculLecture(brutDeLecture(r)) : null;
+    let lines = (calcul ? calcul.lignes : Array.isArray(r.lines) ? r.lines : []).map(l => ({
       label: String(l.label || '').trim(),
       qty: ocrNumber(l.qty) || 1,
       unit: '',
       unitPrice: ocrNumber(l.unitPrice),
       vatRate: l.vatRate != null && l.vatRate !== '' && VAT_RATES.includes(ocrNumber(l.vatRate)) ? ocrNumber(l.vatRate) : 19,
+      ...(l.ttc != null ? { ttcTicket: ocrNumber(l.ttc) } : {}), ...(l.ttcLu ? { ttcLu: true } : {}),
       destination: 'charge', deductible: true
-    })).filter(l => l.label || l.unitPrice);
+    })).filter(l => calcul || l.label || l.unitPrice);
+    // Un taux que SkanFact ne propose pas passe à 19 % : sur une pièce en TTC, le total payé reste le sien.
+    if (calcul) lines = lines.map((l, i) => (l.ttcLu && l.vatRate !== ocrNumber(calcul.lignes[i].vatRate) && calcul.lignes[i].vatRate != null ? lignePourTaux(l, l.vatRate, r.currency) : l));
     if (!lines.length) {
       lines = [{ label: r.subject || 'À compléter', qty: 1, unit: '', unitPrice: ocrNumber(r.totalHT),
         vatRate: 19, destination: 'charge', deductible: true }];
@@ -64,7 +70,7 @@
         date,
         dueDate: parseDateInput(r.dueDate || '') || '',
         subject: r.subject || '',
-        fees: ocrNumber(r.fees),
+        fees: ocrNumber(calcul && calcul.frais != null ? calcul.frais : r.fees),
         // Ce qu'une facture électronique dit de plus qu'une photo (H1) : la devise, la nature (un avoir),
         // la facture qu'un avoir diminue et la référence de validation de la TTN.
         currency: r.currency ? normCurrency(r.currency) : '',
@@ -72,7 +78,7 @@
         refFacture: r.refFacture || '',
         refTtn: r.refTtn || ''
       },
-      lines, computedHT, readHT, warnings
+      lines, computedHT, readHT, warnings, calcul
     };
   }
 
@@ -104,7 +110,13 @@
       if (ht != null) ht = Math.abs(ht);
       if (tva != null) tva = Math.abs(tva);
       let taux = 0;
+      const sansTva = raisons.length;
+      // (1.390.387) Un fichier sans colonne de TVA n'est pas une facture sans TVA : 100,000 hors taxes et 119,000 TTC entraient à
+      // 100,000, cochés d'office. Le TTC ÉCRIT dans le fichier donne la TVA (un calcul, pas une invention ; il peut dire zéro) ;
+      // sans lui (`ttcEcrit`), le taux est à choisir, sauf chez qui ne récupère pas la TVA.
+      if (ht != null && tva == null && ttc != null && l.ttcEcrit !== false) tva = round3(Math.abs(ttc) - ht - timbre);
       if (ht == null && ttc != null) { ht = round3(Math.abs(ttc) - timbre); tva = null; raisons.push('seul le TTC est connu : choisis le taux de TVA'); }
+      else if (ht != null && tva == null && assujettiTVA(company)) raisons.push('la TVA n\'est pas dans le fichier : choisis le taux');
       else if (ht != null && ht > 0.0005 && tva != null) {
         // Le taux le plus proche, à un demi pour cent près de la TVA (les taux sont loin l'un de l'autre) ; puis la TVA qu'il
         // donne, comparée au millime : une TVA calculée ligne à ligne peut différer de quelques millimes, et ça se DIT.
@@ -126,6 +138,9 @@
         lines: [{ label: String(l.objet || '').trim() || 'Achat importé', qty: 1, unit: '', unitPrice: ht || 0, vatRate: taux, destination: 'charge', deductible: true }],
         tvaRecuperable: assujettiTVA(company), currency: (company && company.currency) || 'TND', exchangeRate: 1, payments: []
       };
+      // L'achat qu'elle ferait, comparé au TTC du fichier : un écart que rien n'a encore nommé se dit, et la ligne ne se coche plus.
+      const fait = purchaseTotals(achat, company).totalTTC;
+      if (raisons.length === sansTva && ttc != null && l.ttcEcrit !== false && Math.abs(fait - Math.abs(ttc)) > 0.0005) raisons.push(`l'achat ferait ${fr3(fait)}, le fichier dit ${fr3(Math.abs(ttc))}`);
       let statut = raisons.length ? 'verifier' : 'nouveau';
       const k = `${cle}|${achat.kind}|${norm(achat.number)}`;
       if (achat.number && cle && vus.has(k)) { statut = 'verifier'; raisons.push('la même pièce est deux fois dans le fichier'); }
@@ -933,7 +948,10 @@
       const rend = Number(p.amount) < 0;
       out.push({
         id: p.id, kind: rend ? 'decaissement' : 'encaissement', date: p.date, accountId: compteDe(p.accountId, p.method),
-        label: `${estRejet(p) ? libelleImpaye(p.method) : rend ? 'Remboursement' : 'Encaissement'} ${d.number || ''}`.trim(),
+        // (1.390.386, S35) Un bon d'achat dépensé en deux fois se lisait « Remboursement TIC-… » deux fois : rien ne se rembourse, le bon
+        // se dépense, une ligne sur le ticket qui l'a donné et une sur celui qu'il paie. Le tiroir ne bouge pas.
+        label: p.method === 'bon' ? (rend ? `Bon d'achat ${p.reference || ''} dépensé`.replace('  ', ' ') : `Bon d'achat reçu pour ${d.number || ''}`.trim())
+          : `${estRejet(p) ? libelleImpaye(p.method) : rend ? 'Remboursement' : 'Encaissement'} ${d.number || ''}`.trim(),
           // (1.363.0) Un ticket de caisse sans client : « Vente au comptoir », pas un tiret sous chaque ligne du pointage.
           party: !d.clientId && d.caisse ? 'Vente au comptoir' : clientName(d.clientId),
         amount: montantRegle(d, p, company), method: p.method || '',
@@ -1342,10 +1360,12 @@
     // Ce qui revient tout seul : les contrats récurrents déjà programmés.
     (data.recurring || []).filter(r => r.active !== false).forEach(r => {
       let d = r.nextDate;
-      for (let i = 0; i < 24 && d && d <= horizon; i++) {
+      // (1.390.388) Jusqu'à la fin du contrat s'il en a une, et à l'échéance que SA facture portera (`echeancePour` : le délai
+      // de la fiche du client) : l'hôtel à soixante jours était attendu à trente.
+      for (let i = 0; i < 24 && d && d <= horizon && !(r.endDate && d > r.endDate); i++) {
         if (d >= t) {
           const inv = buildRecurringInvoice(r, d, company, (data.clients || []).find(c => c.id === r.clientId));
-          const due = addDays(d, delaiJours(company.paymentTermsDays, 30));
+          const due = inv.dueDate;
           // `toBase`, comme la branche des factures clients dix-neuf lignes plus haut : un contrat
           // porte sa devise et `buildRecurringInvoice` la reporte sur chaque facture. Sans la
           // conversion, un abonnement de 800 € entrait dans la prévision pour 800 DT — la courbe
@@ -1554,9 +1574,10 @@
   // fichier à son tour. Le danger n'est pas la panne : c'est le silence. Sans garde-fou, le dernier
   // qui enregistre écrase le travail de l'autre sans que personne ne le sache jamais.
   //
-  // Le principe retenu : on ne fusionne JAMAIS deux versions d'une même pièce en une troisième.
-  // On garde celle du fichier écrit le plus récemment, on signale le désaccord, et on archive
-  // l'autre version pour qu'elle reste consultable. Rien n'est détruit sans trace.
+  // Le principe retenu : un brouillon changé des deux côtés ne se mélange pas — on garde celui du fichier
+  // écrit le plus récemment, on signale le désaccord, et on archive l'autre version. Rien n'est détruit sans
+  // trace. (1.390.384) Le reste part de ce que les deux avaient en COMMUN (`anc`) : ce qu'un seul a changé
+  // n'est pas un désaccord, et des faits (deux paiements) s'ajoutent, ils ne se remplacent pas.
 
   // Les listes du fichier qui se fusionnent pièce par pièce, grâce à leur identifiant.
   const MERGE_LISTS = ['clients', 'catalog', 'documents', 'recurring', 'templates', 'snippets', 'suppliers', 'purchases', 'accounts', 'movements', 'projects', 'assets', 'stockAdjustments', 'serials', 'employees', 'payslips', 'leaves', 'advances', 'socialFilings', 'fiscalFilings', 'packs', 'ecrituresOD'];
@@ -1668,14 +1689,73 @@
     }
   }
 
+  // Une liste tenue DANS une fiche (les paiements, les relances, les contacts), changée des deux côtés : ce que chacun a ajouté
+  // reste, ce que l'un a retiré part ; le même élément changé des deux côtés : celui du gagnant.
+  function fusionListe(x, y, z) {
+    const cle = e => (plat(e) && e.id ? `id:${e.id}` : canon(e));
+    const table = l => Object.fromEntries((Array.isArray(l) ? l : []).map(e => [cle(e), e]));
+    const t = fusion3(table(x), table(y), table(z), (k, u) => u), vus = new Set(), out = [];
+    [...(y || []), ...(z || [])].forEach(e => { const k = cle(e); if (vus.has(k) || !(k in t)) return; vus.add(k); out.push(t[k]); });
+    return out;
+  }
+  // (1.390.384, essai du 23/12/2026) Deux personnes encaissent la même facture, l'une change le téléphone d'un client et l'autre
+  // sa ville : la version du serveur remplaçait l'autre en entier, et un paiement se perdait. Champ par champ, à partir de ce que
+  // les deux avaient (`x`) : `y` le gagnant, `z` l'autre ; ce qui se contredit vraiment garde `y` et se dit (`perdus`). `reste` : ce
+  // qu'il reste dû sur la version gagnante ; un paiement de plus qui le dépasse est sans doute le même noté deux fois, il se dit.
+  const EN_BLOC = new Set(['lines']);   // les lignes vont avec leurs remises et leurs totaux : jamais mélangées
+  function fusionnerFiche(x, y, z, reste) {
+    const perdus = [], X = x || {};
+    const rec = fusion3(X, y, z, (k, u, v) => {
+      if (k === 'payments' && Array.isArray(u) && Array.isArray(v)) {
+        const l = fusionListe(X[k], u, v), plus = l.filter(p => !u.some(q => q.id === p.id));
+        if (!plus.length || reste === null || round3(plus.reduce((s, p) => s + (Number(p.amount) || 0), 0)) <= reste + 0.0005) return l;
+        perdus.push({ champ: k, paiements: plus });
+        return u;
+      }
+      if (!EN_BLOC.has(k) && [u, v].every(l => Array.isArray(l) && l.every(plat))) return fusionListe(X[k], u, v);
+      if (plat(u) && plat(v)) return fusion3(X[k], u, v, (c, m, n) => { perdus.push({ champ: `${k}.${c}`, valeur: n === undefined ? null : n }); return m; });
+      perdus.push({ champ: k, valeur: v === undefined ? null : v });
+      return u;
+    });
+    return { rec, perdus };
+  }
+  // Les listes dont une fiche se fusionne champ par champ. Un bulletin, une déclaration, un inventaire ou une écriture se calculent
+  // d'un bloc : changés des deux côtés, ils restent un désaccord entier. Un brouillon aussi (la page fait choisir, 1.155.0).
+  const PAR_CHAMP = new Set(['clients', 'catalog', 'suppliers', 'accounts', 'projects', 'employees', 'assets', 'serials', 'recurring', 'templates', 'snippets', 'documents', 'purchases']);
+  const LISTES_POINTAGE = ['timesheets', 'joursValides', 'pointageVersions', 'badgeImports', 'pointageOuverts'];
+  const HORS_FUSION = new Set(['company', 'counters', 'deleted', 'conflictArchive', 'syncWrittenAt', 'syncDeviceName', 'version', 'demo', 'exemple', ...LISTES_POINTAGE]);
+
   function mergeData(mine, theirs, anc) {
-    const a = migrateData(mine), b = migrateData(theirs);
+    const a = migrateData(mine), b = migrateData(theirs), A = anc ? migrateData(anc) : null;
     // Quel fichier a été écrit en dernier : c'est lui qui tranche en cas de désaccord sur une pièce.
     const aTime = Number(a.syncWrittenAt) || 0, bTime = Number(b.syncWrittenAt) || 0;
     const theirsWins = bTime > aTime;
     const out = JSON.parse(JSON.stringify(theirsWins ? b : a));
     const winner = theirsWins ? b : a, loser = theirsWins ? a : b;
-    const conflicts = [], added = [], archive = (out.conflictArchive || []).slice();
+    const conflicts = [], added = [], fusions = [], archive = (out.conflictArchive || []).slice();
+    const garde = theirsWins ? 'autre poste' : 'ce poste';
+    // Une même pièce, tenue par les deux : rend celle à garder. `x` : ce qu'ils avaient en commun (absent : on ne sait pas).
+    const trancher = (kind, x, cur, r) => {
+      if (sameJson(cur, r)) return cur;
+      if (x && sameJson(x, r)) return cur;   // l'autre seul l'a changée
+      if (x && sameJson(x, cur)) return r;   // le perdant seul l'a changée : son travail reste
+      const label = recordLabel(kind, r);
+      if (x && PAR_CHAMP.has(kind) && !(kind === 'documents' && [cur, r].some(d => d.status === 'brouillon'))) {
+        const reste = kind === 'documents' && cur.type === 'facture' ? invoiceBalance(cur, winner, out.company).remaining
+          : kind === 'purchases' && cur.kind !== 'avoir' ? purchaseBalance(cur, out.company, winner).remaining : null;
+        const f = fusionnerFiche(x, cur, r, reste);
+        if (!f.perdus.length) { fusions.push({ kind, id: r.id, label }); return f.rec; }
+        conflicts.push({ kind, id: r.id, label, kept: garde, champs: f.perdus.map(p => p.champ), paiements: f.perdus.flatMap(p => p.paiements || []) });
+        archive.push({ at: new Date().toISOString(), kind, id: r.id, label, record: r });
+        return f.rec;
+      }
+      // Les deux postes ont touché la même pièce : on garde celle du fichier le plus récent,
+      // on le dit, et on met l'autre de côté au lieu de la jeter.
+      conflicts.push({ kind, id: r.id, label, kept: garde });
+      archive.push({ at: new Date().toISOString(), kind, id: r.id, label, record: r });
+      return cur;
+    };
+    const parIdentifiant = l => new Map((Array.isArray(l) ? l : []).filter(r => r && r.id).map(r => [r.id, r]));
 
     // Suppressions : sans trace, une pièce supprimée ici réapparaîtrait à la fusion, venue de l'autre poste.
     const tombstones = {};
@@ -1683,21 +1763,35 @@
     out.deleted = Object.values(tombstones).sort((x, y) => (x.at || '').localeCompare(y.at || ''));
 
     MERGE_LISTS.forEach(kind => {
-      const byId = {};
-      (winner[kind] || []).forEach(r => { if (r && r.id) byId[r.id] = { rec: r, from: 'winner' }; });
+      const communs = parIdentifiant(A && A[kind]), byId = new Map();
+      (winner[kind] || []).forEach(r => { if (r && r.id) byId.set(r.id, r); });
       (loser[kind] || []).forEach(r => {
         if (!r || !r.id) return;
-        const cur = byId[r.id];
-        if (!cur) { byId[r.id] = { rec: r, from: 'loser' }; added.push({ kind, label: recordLabel(kind, r) }); return; }
-        if (sameJson(cur.rec, r)) return;
-        // Les deux postes ont touché la même pièce : on garde celle du fichier le plus récent,
-        // on le dit, et on met l'autre de côté au lieu de la jeter.
-        conflicts.push({ kind, id: r.id, label: recordLabel(kind, r), kept: theirsWins ? 'autre poste' : 'ce poste' });
-        archive.push({ at: new Date().toISOString(), kind, id: r.id, label: recordLabel(kind, r), record: r });
+        const x = communs.get(r.id);
+        if (byId.has(r.id)) { byId.set(r.id, trancher(kind, x, byId.get(r.id), r)); return; }
+        if (x && sameJson(x, r)) return;   // retirée par l'autre, intacte ici : elle ne revient pas
+        byId.set(r.id, r); added.push({ kind, id: r.id, label: recordLabel(kind, r) });
       });
-      out[kind] = Object.values(byId).map(x => x.rec).filter(r => !tombstones[r.id]);
+      out[kind] = [...byId.values()].filter(r => !tombstones[r.id]);
     });
-    fusionnerPointage(anc, winner, loser, out, conflicts, archive, theirsWins ? 'autre poste' : 'ce poste');
+    fusionnerPointage(anc, winner, loser, out, conflicts, archive, garde);
+    // (1.390.384) Tout le reste du dossier (les commandes aux fournisseurs, les listes de prix, les ventes d'avant, les réglages de la
+    // paie, la clôture…) n'était pas dans la fusion : le perdant y laissait son travail sans un mot. Même règle, quand on sait ce
+    // que les deux avaient : ce qu'un seul a changé reste ; sinon, élément par élément.
+    if (A) new Set([...Object.keys(winner), ...Object.keys(loser)]).forEach(k => {
+      if (HORS_FUSION.has(k) || MERGE_LISTS.includes(k)) return;
+      const x = A[k], y = winner[k], z = loser[k];
+      if (sameJson(y, z) || sameJson(x, z)) return;
+      if (sameJson(x, y)) { out[k] = z; return; }
+      if ([y, z].every(l => Array.isArray(l) && l.every(e => plat(e) && e.id))) {
+        const communs = parIdentifiant(x), siens = parIdentifiant(z), l = [];
+        y.forEach(e => { if (siens.has(e.id)) l.push(trancher(k, communs.get(e.id), e, siens.get(e.id))); else if (!(communs.has(e.id) && sameJson(communs.get(e.id), e))) l.push(e); });
+        const eus = parIdentifiant(y);
+        z.forEach(e => { if (!eus.has(e.id) && !(communs.has(e.id) && sameJson(communs.get(e.id), e))) l.push(e); });
+        out[k] = l.filter(e => !tombstones[e.id]);
+      } else if (Array.isArray(y) && Array.isArray(z)) out[k] = fusionListe(x, y, z);
+      else if (plat(y) && plat(z)) out[k] = fusion3(x, y, z, (c, u) => u);
+    });
 
     // Compteurs de numérotation : on prend toujours le plus haut. Un numéro déjà attribué quelque part
     // ne doit jamais être réutilisé, même si l'autre poste ne l'a pas encore vu.
@@ -1706,11 +1800,26 @@
       out.counters[k] = Math.max(Number(out.counters[k]) || 0, Number(winner.counters[k]) || 0);
     });
 
-    // Fiche société : elle ne se fusionne pas champ par champ. Celle du fichier le plus récent gagne.
-    if (!sameJson(a.company, b.company)) conflicts.push({ kind: 'company', id: 'company', label: 'Fiche société', kept: theirsWins ? 'autre poste' : 'ce poste' });
+    // Fiche société : ce qu'un seul a changé reste (1.390.384) ; un champ changé des deux côtés garde la valeur la plus récente et
+    // se dit. Sans l'ancêtre, celle du fichier le plus récent gagne en entier.
+    if (!sameJson(a.company, b.company)) {
+      const f = A ? fusionnerFiche(A.company, winner.company, loser.company, null) : null;
+      if (f) out.company = f.rec;
+      if (!f || f.perdus.length) conflicts.push({ kind: 'company', id: 'company', label: 'Fiche société', kept: garde, ...(f ? { champs: f.perdus.map(p => p.champ) } : {}) });
+    }
 
     // Deux personnes hors ligne peuvent avoir émis la même facture sous le même numéro. C'est le seul
     // désaccord que SkanFact ne peut pas trancher : il se signale fort, il se corrige à la main.
+    // (1.390.384) Un devis (ou une autre pièce sans valeur fiscale) prend son numéro dès le brouillon : deux postes qui en font un
+    // chacun lui donnaient le même. Celui qui n'est pas encore parti prend le numéro suivant, et l'écran le dit.
+    const renumerotes = [], neufs = new Set(added.filter(x => x.kind === 'documents').map(x => x.id));
+    (out.documents || []).filter(d => neufs.has(d.id) && d.number && d.status === 'brouillon' && !SALES_TYPES.includes(d.type)).forEach(d => {
+      if (!out.documents.some(o => o.id !== d.id && o.type === d.type && o.number === d.number)) return;
+      const avant = d.number, neuf = { ...d, number: '' };
+      out.documents = out.documents.map(o => (o.id === d.id ? neuf : o));
+      neuf.number = nextNumber(out, d.type, d.date);
+      renumerotes.push({ type: d.type, id: d.id, avant, apres: neuf.number, label: `${TITLES[d.type] || 'Document'} ${avant}` });
+    });
     const seen = {}, duplicates = [];
     (out.documents || []).forEach(d => {
       if (!d.number || d.status === 'brouillon') return;
@@ -1721,10 +1830,18 @@
 
     out.conflictArchive = archive.slice(-200);   // on ne garde pas l'historique des conflits à l'infini
     return {
-      data: out, conflicts, duplicates, added,
-      keptFrom: theirsWins ? 'autre poste' : 'ce poste',
-      counts: { conflicts: conflicts.length, duplicates: duplicates.length, added: added.length }
+      data: out, conflicts, duplicates, added, fusions, renumerotes,
+      keptFrom: garde,
+      counts: { conflicts: conflicts.length, duplicates: duplicates.length, added: added.length, fusions: fusions.length, renumerotes: renumerotes.length }
     };
+  }
+  // Ce qu'une fusion a changé et que la personne doit savoir, en phrases (la fenêtre de la page et le bandeau d'une page rouverte
+  // disent la même chose) : un paiement qui n'est pas entré, un devis qui change de numéro.
+  function phrasesDeFusion(m, currency) {
+    const l = [];
+    ((m && m.conflicts) || []).forEach(c => (c.paiements || []).forEach(p => l.push(`Ton paiement de ${money(p.amount, currency)} du ${fmtDate(p.date)} sur ${c.label} n'est pas entré : l'autre poste avait déjà noté de quoi régler cette pièce. S'il est bien en plus, note-le de nouveau.`)));
+    ((m && m.renumerotes) || []).forEach(r => l.push(`${r.label} devient ${r.apres} : l'autre poste avait pris le même numéro entre-temps.`));
+    return l;
   }
 
   // Enregistre la suppression d'une pièce, pour qu'elle ne revienne pas à la fusion suivante.
@@ -2140,7 +2257,9 @@
   // Résultat simple de la période : ce que tu as facturé moins ce que tu as dépensé, hors taxes.
   // Ce n'est PAS le résultat comptable : il manque les amortissements, les stocks, les salaires et
   // les provisions. À VÉRIFIER avec le comptable — c'est un ordre de grandeur, pas un bilan.
-  function simpleResult(data, company, period) {
+  // (1.390.388) L'amortissement s'arrête à AUJOURD'HUI, jour par jour, comme tout le reste du résultat : l'année en cours en
+  // retirait déjà les huit mois à venir (18 940,138 en haut des Marges, 19 873,471 au cumul du mois, plus bas).
+  function simpleResult(data, company, period, todayIso) {
     const sales = salesJournal(data, company, period);
     const buys = purchaseJournal(data, company, period);
     const produits = round3(sales.reduce((s, r) => s + r.ht, 0));
@@ -2174,7 +2293,8 @@
       .reduce((s2, e) => s2 + e.debit - e.credit, 0));
     // L'achat d'une immobilisation n'est pas une charge, mais son AMORTISSEMENT en est une : sans lui,
     // le résultat de l'année d'un gros investissement serait artificiellement bon (3.5.0).
-    const depreciation = depreciationFor(data, period);
+    const t = todayIso || today();
+    const depreciation = depreciationFor(data, period && period.to > t ? { ...period, to: t } : period);
     // La paie n'est pas un achat : elle a sa propre page, mais c'est bien une charge de la période,
     // et la plus lourde de toutes dès qu'il y a un salarié (5.0.0). On compte le COÛT EMPLOYEUR.
     const payroll = payrollCost(data, period);
@@ -4585,6 +4705,20 @@
   // devise, le relevé est dans cette devise ; quand elles en mêlent plusieurs, il reste dans celle de
   // la société et chaque pièce étrangère rappelle son montant d'origine. Sans `natif` (la fiche, le
   // menu), tout reste en devise de la société — c'est là qu'on additionne.
+  // (1.390.388) Ce que les factures et avoirs émis laissent au compte 411, morceau par morceau : le reste à encaisser (le net),
+  // plus la retenue que les clients garderont en payant, moins ce qu'on leur doit (trop-perçus, avoirs libres). Un trop-perçu
+  // oublié faisait annoncer 194,593 DT de plus au 411 quand la balance en portait 191,599.
+  function compteClients(data, company) {
+    let ouvert = 0, enLeurFaveur = 0, retenue = 0;
+    (data.documents || []).forEach(d => {
+      if ((d.type !== 'facture' && d.type !== 'avoir') || d.status === 'brouillon' || d.status === 'annulée' || !d.number) return;
+      retenue = round3(retenue + retenueASubir(d, data, company));
+      const reste = d.type === 'facture' ? invoiceBalance(d, data, company).remaining : d.creditOf ? 0 : -computeTotals(d, company).netToPay;
+      const enBase = round3(toBase(d, reste, company));
+      if (enBase > 0) ouvert = round3(ouvert + enBase); else enLeurFaveur = round3(enLeurFaveur - enBase);
+    });
+    return { ouvert, retenue, enLeurFaveur, ecart: round3(retenue - enLeurFaveur), solde: round3(ouvert + retenue - enLeurFaveur) };
+  }
   function releveClient(data, clientId, company, opts) {
     opts = opts || {};
     const t = opts.date || today();
@@ -4752,7 +4886,7 @@
   <h1>${W.titre}</h1>
   <p class="asof">${W.asof} ${dt(r.date)}${opts.stampText ? ' — ' + escapeHtml(opts.stampText) : ''}</p>
   <div class="who"><b>${escapeHtml(c.name || '')}</b>${c.matricule ? `<br>${W.mf} : ${escapeHtml(matriculeLisible(c.matricule))}` : ''}
-    ${c.address ? '<br>' + escapeHtml(c.address).replace(/\n/g, '<br>') : ''}</div>
+    ${adresseImprimee(c) ? '<br>' + escapeHtml(adresseImprimee(c)).replace(/\n/g, '<br>') : ''}</div>
   ${r.lignes.length ? `<table class="l">
     <thead><tr><th>${W.date}</th><th>${W.piece}</th><th>${W.objet}</th><th>${W.echeance}</th><th class="n">${W.montant}</th><th class="n">${W.regle}</th><th class="n">${W.reste}</th></tr></thead>
     <tbody>
@@ -4765,11 +4899,11 @@
         <td class="n">${l.regle ? fmt(l.regle) : '—'}</td>
         <td class="n">${fmt(l.reste)}</td></tr>`).join('')}
       ${/* Un compte qui penche en faveur du client le DIT (10.14.0) : « Total dû : −505,560 » se lit
-         comme une faute de frappe, et c'est le client qui la lit. */''}<tr class="tot"><td colspan="6">${r.total < -0.0005 ? W.faveur : W.total} ${dt(r.date)}</td><td class="n">${fmt(Math.abs(r.total))} ${escapeHtml(cur)}</td></tr>
+         comme une faute de frappe, et c'est le client qui la lit. */''}<tr class="tot"><td colspan="6">${r.total < -0.0005 ? W.faveur : W.total} ${dt(r.date)}</td><td class="n">${fmt(Math.abs(r.total))} ${escapeHtml(deviseEcrite(cur, lang))}</td></tr>
     </tbody></table>
   ${r.total < -0.0005 ? '' : `<div class="recap">
-    <div><div class="k">${W.echu}</div><div class="v">${fmt(r.echu)} ${escapeHtml(cur)}</div></div>
-    <div><div class="k">${W.aVenir}</div><div class="v">${fmt(r.aVenir)} ${escapeHtml(cur)}</div></div>
+    <div><div class="k">${W.echu}</div><div class="v">${fmt(r.echu)} ${escapeHtml(deviseEcrite(cur, lang))}</div></div>
+    <div><div class="k">${W.aVenir}</div><div class="v">${fmt(r.aVenir)} ${escapeHtml(deviseEcrite(cur, lang))}</div></div>
   </div>`}`
     : `<p>${W.solde}</p>`}
   ${r.total > 0.0005 && company.rib ? `<p class="pay">${W.virement} <b>${lignesDuCompte(company, lang === 'en' || normCurrency(cur) !== normCurrency(company.currency || 'DT'), '').map(([k, v]) => escapeHtml([k, v].filter(x => x && x !== 'RIB').join(' '))).join(' · ')}</b>${company.bank ? ' — ' + escapeHtml(company.bank) : ''}</p>` : ''}
@@ -5087,6 +5221,16 @@
 
   // Le panneau « À faire » de l'accueil. Renvoie des groupes ordonnés du plus urgent au moins urgent.
   // Chaque groupe : { id, level (danger|warn|info), label, detail, count, amount, route, docs }
+  // (1.390.388, Y26) Les factures qu'un contrat a émises SEULES et que le client n'a pas encore reçues. Le serveur les numérote à
+  // leur date (leur identifiant dit le contrat, serveur/v10/contrats.ts), il ne les envoie pas : rien ne le disait, et
+  // l'échéance courait. Un envoi noté, un paiement, un avoir ou « Je l'ai déjà remise » la retire ; après deux mois, c'est une
+  // relance, plus un envoi oublié.
+  function facturesSeulesAEnvoyer(data, company, todayIso) {
+    const t = todayIso || today();
+    return (data.documents || []).filter(d => d.type === 'facture' && d.number && d.recurringId && /^contrat-/.test(String(d.id))
+      && d.status !== 'annulée' && !d.remiseLe && !(d.emails || []).length && !(d.payments || []).length && daysBetween(d.date, t) <= 60
+      && invoiceBalance(d, data, company).remaining > 0.0005).sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));
+  }
   function todoList(data, company, todayIso, opts) {
     const t = todayIso || today();
     const out = [];
@@ -5154,6 +5298,16 @@
       });
     }
 
+    const seules = facturesSeulesAEnvoyer(data, company, t);
+    if (seules.length) {
+      const nom = d => ((data.clients || []).find(c => c.id === d.clientId) || {}).name || 'le client';
+      out.push({
+        id: 'emises-seules', level: 'warn', label: seules.length > 1 ? `${seules.length} factures émises toutes seules, à envoyer` : '1 facture émise toute seule, à envoyer',
+        detail: seules.length > 1 ? `${seules.slice(0, 3).map(d => `${d.number} (${nom(d)})`).join(', ')}${seules.length > 3 ? '…' : ''} : tes contrats les ont émises, tes clients ne les ont pas encore reçues.`
+          : `${seules[0].number} pour ${nom(seules[0])}, émise le ${fmtDate(seules[0].date)} par son contrat : il ne l'a pas encore reçue.`,
+        count: seules.length, route: `#/doc/${seules[0].id}`, docs: seules
+      });
+    }
     const due = dueRecurrences(data, t);
     if (due.length) out.push({
       id: 'contrats', level: 'warn', label: `${due.length} facture${due.length > 1 ? 's' : ''} de contrat à générer`,
@@ -5347,6 +5501,14 @@
         count: dbl.length, route: '#/tresorerie', docs: []
       });
     }
+    // (1.390.386, S2) L'argent d'une ouverture de caisse que personne n'a encore nommé : il est dans la Trésorerie, en attente.
+    const fondsMuets = fondsADire(data);
+    if (fondsMuets.length) out.push({
+      id: 'fonds-caisse', level: 'warn',
+      label: `${fondsMuets.length > 1 ? `${fondsMuets.length} ouvertures de caisse` : 'Une ouverture de caisse'} à préciser`,
+      detail: fondsMuets.slice(0, 3).map(m => `« ${((data.accounts || []).find(a => a.id === m.accountId) || {}).name || 'La caisse'} », le ${fmtDate(m.date)} : ${fmt(Math.abs(Number(m.amount) || 0))} de ${m.kind === 'autre-entree' ? 'plus que prévu, d\'où viennent-ils' : 'moins que prévu, où sont-ils allés'} ?`).join(' · '),
+      count: fondsMuets.length, route: '#/caisse', docs: []
+    });
     // Garanties qui se terminent : une occasion de proposer un contrat, pas une mauvaise nouvelle.
     // (1.295.0) Une garantie déjà proposée (contrat ou devis) ne se compte plus : la page dit le même chiffre.
     const war = garantiesAProposer(data, 60, t);
@@ -5562,6 +5724,29 @@
   // huit : la forme seule suffit à ne pas les confondre, même sur une fiche en dinars. « CIN… » et « PASS… » ne sont pas un pays.
   function numeroFiscalEtranger(v) { const c = mfCompact(v); return /^[A-Z]{2}[0-9A-Z]{4,}$/.test(c) && /\d/.test(c) && !/^(CIN|PASS)/.test(c); }
   function matriculeLisible(v) { const c = mfCompact(v); return MF_FORME.test(c) ? `${c.slice(0, 8)}/${c[8]}/${c[9]}/${c.slice(10)}` : String(v == null ? '' : v).trim(); }
+  // (1.390.388, Y1) L'adresse d'un client ou d'un fournisseur telle qu'elle s'imprime : la case « Adresse », puis la ville et le
+  // pays de leurs cases, s'ils n'y sont pas déjà (beaucoup écrivent « 1000 Tunis » dans l'adresse ET « Tunis » dans la ville).
+  // Un code postal au bout de l'adresse prend la ville sur sa ligne : l'import d'un tableur les range ainsi. La Tunisie ne
+  // s'écrit pas. UNE fonction pour la pièce, le relevé, l'attestation, le fichier El Fatoora et la copie scellée du serveur.
+  function paysEtranger(fiche) {
+    const p = String((fiche || {}).country || '').trim();
+    return /^(tunisie|tunisia|tn|tun)?$/.test(plier(p).trim()) ? '' : p;
+  }
+  function adresseImprimee(fiche) {
+    const f = fiche || {}, ville = String(f.city || '').trim(), pays = paysEtranger(f);
+    let adresse = String(f.address || '').trim();
+    const cp = /\b\d{4,5}\b/, cle = t => plier(t).replace(cp, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    // Un morceau de l'adresse EST ce mot (« Tunis », « 1000 Tunis »), ou la ligne finit par lui après son code postal. « 12
+    // avenue de Sfax » ne dit pas Sfax.
+    const y = mot => adresse.split(/[\n,;]|\s-\s/).some(m => cle(m) === cle(mot) || (cp.test(m) && cle(m.slice(m.search(cp))) === cle(mot)));
+    const codeVille = (cp.exec(ville) || [''])[0];
+    if (ville && !(y(ville) && adresse.includes(codeVille))) {
+      const code = /(^|[\s,;])([A-Za-z]{1,2}-)?\d{4,5}$/.test(adresse) && !codeVille;
+      adresse += (adresse ? (code ? ' ' : '\n') : '') + ville;
+    }
+    if (pays && !y(pays)) adresse += (adresse ? '\n' : '') + pays;
+    return adresse;
+  }
   function companyGaps(company) {
     const c = company || {};
     const out = [];
@@ -6147,7 +6332,7 @@
           <div class="lbl">${escapeHtml(l.label)}${fodecPartielle && l.fodec === true ? ' <span class="dim">· FODEC</span>' : ''}</div>
           ${l.description ? `<div class="desc">${nl2br(l.description)}</div>` : ''}${remiseDesLignes && remiseCachee && Number(l.discount) > 0 ? `<div class="desc">${L.lineDiscount} ${pct(Number(l.discount))}${pc}</div>` : ''}
         </td>
-        <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(lang === 'en' ? l.unit : uniteAccordee(l.qty, l.unit))}</span>` : ''}</td>
+        <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(lang === 'en' ? uniteAnglaise(l.qty, l.unit) : uniteAccordee(l.qty, l.unit))}</span>` : ''}</td>
         ${noPrices ? '' : `<td class="r num">${fmtPu(l.unitPrice)}</td>
         ${remiseLigne ? `<td class="r num dim">${Number(l.discount) > 0 ? pct(Number(l.discount)) + '%' : '—'}</td>` : ''}
         ${showVat ? `<td class="r num dim">${l.vatRate}${pc}</td>` : ''}
@@ -6201,7 +6386,7 @@
     ];
     // 10.12.0 — le taux s'écrivait à la française (« 3,350 DT ») au milieu d'un document anglais qui
     // écrit « 1,200.00 » : c'était le seul montant du modèle à oublier la langue de la pièce.
-    if (foreign) metaItems.push([L.rate, `1 ${cur} = ${money(doc.exchangeRate, company.currency, null, lang)}`]);
+    if (foreign) metaItems.push([L.rate, `1 ${deviseEcrite(cur, lang)} = ${money(doc.exchangeRate, company.currency, null, lang)}`]);
     const meta = metaItems.filter(Boolean).map(([k, v, sous]) => `<div class="chip"><span class="ck">${escapeHtml(k)}</span><span class="cv">${escapeHtml(v)}</span>${sous ? `<span class="cs">${escapeHtml(sous)}</span>` : ''}</div>`).join('');
 
     // Sans TVA, la mention légale prend la PLACE de la ligne de TVA, là où le lecteur la cherche.
@@ -6217,9 +6402,11 @@
 
     const contact = [company.phone, company.email, company.website].filter(Boolean).map(escapeHtml).join('<br>');
     // (issue 15 V-10) Un client à l'étranger a un numéro fiscal, pas un « MF / CIN » : il s'écrit tel quel.
-    const clientContact = [cl.contact ? escapeHtml(cl.contact) : '', cl.matricule ? ((cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || 'DT') && !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId : L.mfCin) + ' ' + escapeHtml(matriculeLisible(cl.matricule)) : '', cl.phone ? escapeHtml(cl.phone) : '', cl.email ? escapeHtml(cl.email) : ''].filter(Boolean).join('<br>');
+    const clientContact = [cl.contact ? escapeHtml(cl.contact) : '', cl.matricule ? (((paysEtranger(cl) || (cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || 'DT'))) && !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId : L.mfCin) + ' ' + escapeHtml(matriculeLisible(cl.matricule)) : '', cl.phone ? escapeHtml(cl.phone) : '', cl.email ? escapeHtml(cl.email) : ''].filter(Boolean).join('<br>');
     // Pied de page légal : le texte libre s'il est rempli, sinon composé du nom et du matricule
-    const footerBase = company.footer || [company.name, company.matricule ? (lang === 'en' ? 'Tax ID ' : 'Matricule fiscal ') + matriculeLisible(company.matricule) : ''].filter(Boolean).join(' — ');
+    // (1.390.388, Y8) Le slogan et le pied ont leur version anglaise ; vide, celle des pièces en français s'imprime.
+    const enAnglais = (en, fr) => (lang === 'en' && String(en || '').trim()) || fr;
+    const footerBase = enAnglais(company.footerEn, company.footer) || [company.name, company.matricule ? (lang === 'en' ? 'Tax ID ' : 'Matricule fiscal ') + matriculeLisible(company.matricule) : ''].filter(Boolean).join(' — ');
     // (1.387.74, issue 15 V-16) « Capital 1 000 DT » se coupait en deux lignes au pied : ses espaces ne se coupent plus.
     const legal = [footerBase, company.rc ? 'RC ' + company.rc : '', company.capital ? ((lang === 'en' ? 'Share capital ' : 'Capital ') + capitalAffiche(company.capital, company.currency, lang)).replace(/ /g, '\u00a0') : ''].filter(Boolean).join(' — ');
     const grandLabel = isInvoice || isProforma ? L.netToPay : isCredit ? L.creditAmount : L.totalTTC;
@@ -6439,7 +6626,7 @@
       <div class="brand">
         ${company.logo && logoPos === 'gauche' ? `<img class="logo" src="${company.logo}" alt="">` : ''}
         <div class="name">${escapeHtml(company.name)}</div>
-        ${company.tagline ? `<div class="tag">${escapeHtml(company.tagline)}</div>` : ''}
+        ${enAnglais(company.taglineEn, company.tagline) ? `<div class="tag">${escapeHtml(enAnglais(company.taglineEn, company.tagline))}</div>` : ''}
         <div class="addr">${[company.address ? nl2br(company.address) : '', String(company.matricule || '').trim() ? `${L.mf} ${escapeHtml(matriculeLisible(company.matricule))}` : '', contact].filter(Boolean).join('<br>')}</div>
       </div>
       <div class="title">
@@ -6456,7 +6643,7 @@
       <div class="party">
         <span class="k">${isSupplierOrder ? L.supplier : isInvoice || isProforma ? L.billedTo : isCredit || isDelivery || isContract ? L.client : L.preparedFor}</span>
         <div class="pname">${escapeHtml(cl.name || '')}</div>
-        ${cl.address ? `<div class="addr">${nl2br(cl.address)}</div>` : ''}
+        ${adresseImprimee(cl) ? `<div class="addr">${nl2br(adresseImprimee(cl))}</div>` : ''}
         ${clientContact ? `<div class="more">${clientContact}</div>` : ''}
       </div>
       ${doc.subject ? `<div class="party"><span class="k">${L.subject}</span><div class="pname" style="font-weight:600;font-size:10.5pt">${escapeHtml(doc.subject)}</div></div>` : ''}
@@ -6507,12 +6694,12 @@
         <table class="totals">
           <tr><td>${L.subtotal}</td><td class="r num">${fmt(t.totalHT)}</td></tr>
           ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
-          ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
+          ${t.fodec ? `<tr><td>FODEC ${pct(t.fodecRate)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
           ${t.stamp ? `<tr><td>${L.stamp}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
           ${t.withholding ? `<tr class="sub"><td>${L.totalTTC}</td><td class="r num">${fmt(t.totalTTC)}</td></tr><tr><td>${L.withholding} ${pct(t.withholdingRate)}${pc}${t.withholdingBase ? ` <span class="dim">${L.on} ${fmt(t.withholdingBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.withholding)}</td></tr>` : ''}
         </table>
-        <div class="grand"><span class="gl">${grandLabel}</span><span class="gv num">${fmt(grandValue)}<small>${escapeHtml(cur)}</small></span></div>
+        <div class="grand"><span class="gl">${grandLabel}</span><span class="gv num">${fmt(grandValue)}<small>${escapeHtml(deviseEcrite(cur, lang))}</small></span></div>
         ${showWords ? `<div class="words">${wordsIntro} <strong>${escapeHtml(amountToWords(grandValue, cur, lang).toLowerCase())}</strong>.</div>` : ''}
       </div>`}
     </div>
@@ -6786,6 +6973,16 @@
           : p + 's';
     return u.split('-').map(pluriel).join('-');
   }
+  // (1.390.388, Y8) L'unité d'une ligne dans un document en anglais : celles de la liste, et leur mot entier. Elle se garde en
+  // français dans le dossier (les listes, le fichier El Fatoora) ; une unité qu'on ne connaît pas s'imprime telle qu'écrite.
+  const UNITES_EN = { u: 'unit', unite: 'unit', heure: 'hour', j: 'day', jour: 'day', 'demi-journee': 'half day', semaine: 'week', mois: 'month', an: 'year', annee: 'year',
+    forfait: 'flat fee', intervention: 'service call', licence: 'licence', abonnement: 'subscription', poste: 'workstation', lot: 'lot', personne: 'person', seance: 'session',
+    piece: 'piece', carton: 'carton', paquet: 'pack', sac: 'bag', boite: 'box', bouteille: 'bottle', ml: 'linear m', page: 'page' };
+  function uniteAnglaise(n, unite) {
+    const u = String(unite == null ? '' : unite).trim(), cle = plier(u), mot = UNITES_EN[cle] || UNITES_EN[cle.replace(/s$/, '')];
+    if (!mot || Number(n) === 1 || / m$/.test(mot)) return mot || u;
+    return mot === 'person' ? 'people' : mot === 'box' ? 'boxes' : mot + 's';
+  }
   function usedUnits(data, extra) {
     const known = new Set(LINE_UNITS.map(u => u[0]));
     const out = [];
@@ -7007,6 +7204,16 @@
     const banque = acc.find(a => a.isDefault && a.kind !== 'caisse') || acc.find(a => a.kind !== 'caisse');
     return { especes: caisse ? caisse.id : null, banque: banque ? banque.id : null };
   }
+  // (1.390.386, S2 ; docs/caisse.md, « Le fond de l'ouverture entre dans la Trésorerie ») Les ouvertures dont l'argent reste à
+  // dire (serveur/caisse/fond.ts) : une entrée ou une sortie du tiroir, sans contrepartie.
+  const fondsADire = data => ((data || {}).movements || []).filter(m => m.ouverture === true && ['autre-entree', 'autre-sortie'].includes(m.kind) && !m.compte);
+  // Celle qu'un mouvement qu'on tape explique peut-être déjà : le versement à la banque du soir, tapé le lendemain, sort une
+  // seconde fois du tiroir ce que l'ouverture a déjà sorti. Même tiroir, même sens, même somme.
+  function fondDejaSorti(data, v) {
+    return fondsADire(data).find(m => Math.abs(Math.abs(Number(m.amount) || 0) - Math.abs(Number(v.amount) || 0)) < 0.0005
+      && (m.kind === 'autre-sortie' ? ['virement', 'retrait'].includes(v.kind) && v.accountId === m.accountId
+        : (v.kind === 'virement' && v.versAccountId === m.accountId) || (v.kind === 'apport' && v.accountId === m.accountId))) || null;
+  }
   function compteDuMode(data, mode) {
     const c = comptesDeCaisse(data);
     // La carte et le chèque arrivent à la BANQUE, jamais dans le tiroir : sans compte bancaire, il
@@ -7033,11 +7240,25 @@
     (panier || []).forEach(l => {
       const it = l && l.itemId ? ((data && data.catalog) || []).find(x => x.id === l.itemId) : null;
       if (!it) return;
+      // (1.390.386) Un prix changé ailleurs pendant la vente : la ligne garde celui qu'elle a montré, tant que le client est le même.
+      if (l.gele === (clientId || '')) return;
+      delete l.gele;
       const p = prixArticlePour(data, it, clientId || '', jour || today(), l.qty);
-      l.unitPrice = p.prix; l.prixSource = p.source === 'article' ? '' : p.source; l.prixListe = p.liste || '';
-      if (p.source === 'promo') l.prixAvant = p.avant; else delete l.prixAvant;
+      // (1.390.386) Un prix TTC tapé se vend à ce prix : la ligne porte le HT à six décimales qui y retombe, pour toute quantité.
+      // Au taux de la fiche seulement : un régime sans TVA vend au prix HT, comme avant.
+      const auTaux = (Number(l.vatRate) || 0) === (Number(it.vatRate) || 0);
+      l.unitPrice = p.etiquette && auTaux ? htDeTtc(p.etiquette, l.vatRate) : p.prix;
+      l.prixSource = p.source === 'article' ? '' : p.source; l.prixListe = p.liste || '';
+      if (p.source === 'promo') l.prixAvant = p.avantEtiquette && auTaux ? htDeTtc(p.avantEtiquette, l.vatRate) : p.avant; else delete l.prixAvant;
     });
     return panier;
+  }
+  // (1.390.386) Ce qu'une unité de cet article coûte au comptoir, TVA comprise, pour ce client : la tuile et la ligne du ticket
+  // disent le même prix. `avant` : le prix sans la promotion en cours.
+  function prixAuComptoir(data, item, company, clientId, jour) {
+    const [l] = prixDuPanier(data, [ligneDePanier(item, company)], clientId, jour);
+    const ttc = unitPrice => computeTotals({ type: 'facture', prixTtc: true, applyStamp: false, lines: [{ ...l, unitPrice }], currency: (company || {}).currency }, company || {}).totalTTC;
+    return { ttc: ttc(l.unitPrice), avant: l.prixAvant == null ? null : ttc(l.prixAvant), source: l.prixSource || 'article' };
   }
   // Un montant TAPÉ au comptoir : « 50,5 », « 50.5 », « 1 000 » — la virgule est la décimale de
   // l'utilisateur (H-3, 10.12.0). Vide vaut null (rien de reçu n'est pas zéro reçu) ; illisible, NaN,
@@ -7201,14 +7422,14 @@
       articles += (d.lines || []).reduce((s, l) => s + (Number(l.qty) || 0), 0);
     });
     // L'argent réellement encaissé ce jour, mode par mode — remboursements compris (montant négatif).
-    let rembourse = 0, bons = 0;
+    let rembourse = 0, bons = 0, renduEspeces = 0;
     docs.filter(estTicket).forEach(d => (d.payments || []).forEach(p => {
       if (p.date !== j) return;
       // Un bon d'achat n'est pas de l'argent du jour : il dit seulement comment un ticket a été payé.
       if (p.method === 'bon') { bons = round3(bons + Math.max(0, Number(p.amount) || 0)); return; }
       const k = parMode[p.method] !== undefined ? p.method : 'especes';
       parMode[k] = round3(parMode[k] + (Number(p.amount) || 0));
-      if (Number(p.amount) < 0) rembourse = round3(rembourse - Number(p.amount));
+      if (Number(p.amount) < 0) { rembourse = round3(rembourse - Number(p.amount)); if (k === 'especes') renduEspeces = round3(renduEspeces - Number(p.amount)); }
     }));
     // Ce que le tiroir doit contenir CE SOIR : le solde du compte de caisse au jour dit, par la même
     // fonction que la Trésorerie — fond de caisse, jours précédents, dépôts en banque compris. Les
@@ -7222,7 +7443,7 @@
     let retoursTtc = 0, retoursTva = 0;
     avoirs.forEach(a => { const t = computeTotals(a, company); retoursTtc += t.netToPay; retoursTva += t.totalVAT; });
     return { jour: j, nombre: tickets.length, total: round3(total), tva: round3(tva), articles: round3(articles), surCompte: round3(surCompte),
-      parMode, bons, rembourse, especes: parMode.especes, tiroir, tickets,
+      parMode, bons, rembourse, renduEspeces, especes: parMode.especes, tiroir, tickets,
       retours: avoirs.length, retoursTtc: round3(retoursTtc), avoirs: avoirs.map(a => a.number || ''),
       net: round3(round3(total) - round3(retoursTtc)), tvaNette: round3(round3(tva) - round3(retoursTva)) };
   }
@@ -7306,6 +7527,14 @@
     return (ticket.lines || []).map((l, i) => ({ i, label: l.label, unit: l.unit || '', vendu: Number(l.qty) || 0,
       rendu: repris[i] || 0, reste: round3(Math.max(0, (Number(l.qty) || 0) - (repris[i] || 0))) }));
   }
+  // (1.390.386) Ce que vaut un retour : `net`, le montant de l'avoir ; `argent`, ce qui sort vraiment (un ticket que le client doit
+  // encore voit d'abord sa dette diminuer). La fenêtre l'annonce et l'avoir le fait : une seule fonction, avec la règle de calcul
+  // du ticket (`prixTtc`). La fenêtre comptait hors taxes d'abord : trois paquets à 1,200 DT s'annonçaient 3,599 et se rendaient 3,600.
+  function montantDuRetour(data, company, ticket, lignes) {
+    const co = company || {}, du = invoiceBalance(ticket, data, co).remaining;
+    const net = computeTotals({ type: 'avoir', ...(ticket.prixTtc === true ? { prixTtc: true } : {}), discountRate: Number(ticket.discountRate) || 0, lines: lignes, applyStamp: false, regimeTva: ticket.regimeTva || regimeOf(co).id, currency: ticket.currency || co.currency }, co).netToPay;
+    return { net, argent: du > 0 ? round3(Math.max(0, net - du)) : net };
+  }
   // Rendre un article au comptoir : un AVOIR sur le ticket (la série légale des avoirs), et l'argent
   // rendu comme un règlement NÉGATIF sur le ticket — la règle du trop-perçu (10.14.0) : le reste du
   // ticket revient à zéro, la caisse voit une sortie, et l'article revient au stock par l'avoir.
@@ -7324,10 +7553,7 @@
       lignes.push({ itemId: l.itemId || '', label: l.label, unit: l.unit || '', qty: q, unitPrice: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0, ...(Number(l.discount) ? { discount: l.discount } : {}), ligneTicket: r.i });
     });
     if (!lignes.length) return { ok: false, motif: 'Choisis au moins un article à rendre.' };
-    // (1.390.371) Un ticket que le client doit encore : l'avoir diminue d'abord sa dette, seul ce qui dépasse se rend.
-    const du = invoiceBalance(ticket, data, co).remaining;
-    const net = computeTotals({ type: 'avoir', ...(ticket.prixTtc === true ? { prixTtc: true } : {}), discountRate: Number(ticket.discountRate) || 0, lines: lignes, applyStamp: false, regimeTva: ticket.regimeTva || regimeOf(co).id, currency: ticket.currency || co.currency }, co).netToPay;
-    const argent = du > 0 ? round3(Math.max(0, net - du)) : net;
+    const { argent } = montantDuRetour(data, co, ticket, lignes);
     // Le compte d'où sort l'argent rendu, AVANT de prendre le numéro de l'avoir (6.0.0) : sans lui,
     // un avoir numéroté partirait sans que l'argent sorte d'aucun compte.
     if (argent && !compteDuMode(data, mode)) return { ok: false, motif: mode === 'especes' || mode === 'bon' ? 'Aucun compte de caisse : crée la caisse, ou rends l\'argent par carte ou par chèque.' : MOTIF_SANS_BANQUE };
@@ -7374,6 +7600,9 @@
     const largeur = Number(co.caisseLargeur) === 58 ? 58 : 80;
     const cl = (o.clientName || '').trim();
     const ca = d.caisse || {};
+    // (1.390.386, S26) Qui a vendu, à quelle caisse s'il y en a plusieurs, et qui a accordé la remise ou le crédit : la fenêtre le
+    // promettait (« le ticket portera son nom »), le ticket ne disait rien. Le prénom suffit au client ; un ticket d'avant n'en dit rien.
+    const vendu = d.vendu || o.vendu || {}, prenom = nom => String(nom || '').trim().split(/\s+/)[0], accord = a => (a && a.approuvePar ? escapeHtml(prenom(a.approuvePar)) : '');
     // Chaque paiement sur sa ligne ; en espèces, ce que le client a donné, puis la monnaie rendue.
     const parts = paiementsDuTicket(d), dernier = parts.length - 1;
     const payes = parts.map((p, i) => [!i && ca.echange ? `Article repris (avoir ${ca.echange.avoir})` : nomDuMode(p.mode) || 'Payé', i === dernier && p.mode === 'especes' && ca.recu != null ? ca.recu : p.montant == null ? t.netToPay : p.montant]);
@@ -7400,12 +7629,14 @@
       <div class="c muted">${escapeHtml(co.address || '').replace(/\n/g, '<br>')}${co.phone ? '<br>Tél. ' + escapeHtml(co.phone) : ''}${co.matricule ? '<br>MF ' + escapeHtml(matriculeLisible(co.matricule)) : ''}</div>
       <hr>
       <table><tr><td><b>Ticket ${escapeHtml(d.number || '')}</b></td><td class="r">${escapeHtml(fmtDate(d.date))}${heureDuTicket(d) ? ' ' + heureDuTicket(d) : ''}</td></tr></table>
+      ${vendu.par ? `<div>Servi par ${escapeHtml(prenom(vendu.par))}${vendu.caisse ? `, ${escapeHtml(vendu.caisse)}` : ''}</div>` : ''}
       ${cl ? `<div>Client : ${escapeHtml(cl)}</div>` : ''}
       <hr>
       <table>${t.lines.map(l => `<tr><td>${escapeHtml(l.label)}<div class="q">${escapeHtml(String(l.qty).replace('.', ','))}${uniteImport(l.unit) === 'kg' || uniteImport(l.unit) === 'g' ? ' ' + uniteImport(l.unit) : ''} × ${m(prixUnitaireTtc(l, l.ttc))}${Number(l.discount) ? ` (remise ${escapeHtml(String(l.discount).replace('.', ','))} %)` : ''}</div></td><td class="r">${m(l.ttc)}</td></tr>`).join('')}</table>
       <hr>
       <table>
         ${remisesDuTicket(d, co).map(([nom, montant]) => `<tr><td>${escapeHtml(nom)}</td><td class="r">− ${m(montant)}</td></tr>`).join('')}
+        ${accord(d.remiseCaisse) ? `<tr><td colspan="2" class="q">Remise de ${escapeHtml(String(d.remiseCaisse.taux).replace('.', ','))} % accordée par ${accord(d.remiseCaisse)}</td></tr>` : ''}
         <tr><td>Total HT</td><td class="r">${m(t.netHT)}</td></tr>
         ${tva.map(r => `<tr><td>TVA ${r} % sur ${m(t.vatByRate[r].base)}</td><td class="r">${m(t.vatByRate[r].vat)}</td></tr>`).join('')}
         ${t.stamp ? `<tr><td>Timbre fiscal</td><td class="r">${m(t.stamp)}</td></tr>` : ''}
@@ -7415,6 +7646,7 @@
       <table>
         ${payes.map(([nom, montant]) => `<tr><td>${escapeHtml(nom)}</td><td class="r">${m(montant)}</td></tr>`).join('')}
         ${ca.rendu ? `<tr><td>Rendu</td><td class="r">${m(ca.rendu)}</td></tr>` : ''}
+        ${accord(d.creditCaisse) ? `<tr><td colspan="2" class="q">Crédit accordé par ${accord(d.creditCaisse)}</td></tr>` : ''}
       </table>
       <hr>
       ${(ca.fidelite || {}).solde != null ? `<div class="c">Fidélité : ${ca.fidelite.gagnes ? `+${ca.fidelite.gagnes} points, ` : ''}<b>${ca.fidelite.solde} points</b> au total</div><hr>` : ''}
@@ -7463,9 +7695,9 @@
       <hr>
       <table>
         ${ligne('Tickets', z.nombre ? `${z.nombre} (${escapeHtml(z.premier || '')} à ${escapeHtml(z.dernier || '')})` : '0')}
-        ${ligne('Dont TVA', m(z.tva))}
-        ${ligne('Ventes TTC', m(z.total), 'tot')}
-        ${(z.avoirs || []).length ? ligne(`Retours : ${z.avoirs.map(a => escapeHtml(a.numero)).join(', ')}`, `− ${m(z.retoursTtc)}`) + ligne('Net des ventes', m(z.net), 'tot') : ''}
+        ${/* (1.390.386, S6) Le relevé d'un caissier, pendant sa session, ne porte aucun total : il compte son tiroir sans le voir. */''}${z.total == null ? '' : ligne('Dont TVA', m(z.tva)) + ligne('Ventes TTC', m(z.total), 'tot')}
+        ${(z.avoirs || []).length ? ligne(`Retours : ${z.avoirs.map(a => escapeHtml(a.numero)).join(', ')}`, `− ${m(z.retoursTtc)}`) + ligne('Net des ventes', m(z.net), 'tot')
+          + (z.tvaNette == null || !(Number(z.tva) || Number(z.tvaNette)) ? '' : ligne('TVA des retours', `− ${m(round3(z.tva - z.tvaNette))}`) + ligne('TVA nette, retours déduits', m(z.tvaNette))) : ''}
       </table>
       <hr>
       <table>
@@ -7514,7 +7746,7 @@
         <tr><td>Articles vendus</td><td class="r">${String(bilan.articles).replace('.', ',')}</td></tr>
         <tr><td>Dont TVA</td><td class="r">${m(bilan.tva)}</td></tr>
         <tr class="tot"><td>Ventes TTC</td><td class="r">${m(bilan.total)}</td></tr>
-        ${bilan.retours ? `<tr><td>Retours (${escapeHtml(bilan.avoirs.join(', '))})</td><td class="r">− ${m(bilan.retoursTtc)}</td></tr><tr class="tot"><td>Net du jour</td><td class="r">${m(bilan.net)}</td></tr>` : ''}
+        ${bilan.retours ? `<tr><td>Retours (${escapeHtml(bilan.avoirs.join(', '))})</td><td class="r">− ${m(bilan.retoursTtc)}</td></tr><tr class="tot"><td>Net du jour</td><td class="r">${m(bilan.net)}</td></tr>${bilan.tva || bilan.tvaNette ? `<tr><td>TVA des retours</td><td class="r">− ${m(round3(bilan.tva - bilan.tvaNette))}</td></tr><tr><td>TVA nette, retours déduits</td><td class="r">${m(bilan.tvaNette)}</td></tr>` : ''}` : ''}
       </table>
       <hr>
       <table>${MODES_CAISSE.map(([k, l]) => `<tr><td>${l}</td><td class="r">${m(bilan.parMode[k] || 0)}</td></tr>`).join('')}
@@ -7564,6 +7796,10 @@
       // (essai « stock », 14/12/2026) Ce que la fiche d'un article a, l'import le prend aussi : sa famille, son seuil d'alerte
       // et son emplacement. Cent cinq articles arrivaient sans classement ni seuil, à reprendre fiche par fiche.
       { k: 'famille', label: 'Famille', joint: ' ', noms: ['famille', 'famille d article', 'famille article', 'categorie', 'categorie article', 'categorie produit', 'rayon', 'gamme', 'category', 'product category'] },
+      // (1.390.386, S4) Une robe a quatre tailles et trois couleurs : leurs colonnes tombaient sur « Ignorer » sans un mot, et douze
+      // articles portaient le même nom. Reconnues à leur titre exact, elles s'ajoutent au nom (`nomDecline`) et se gardent à part.
+      { k: 'taille', label: 'Taille (s\'ajoute au nom)', joint: ' ', noms: ['taille', 'tailles', 'pointure', 'pointures', 'size'] },
+      { k: 'couleur', label: 'Couleur (s\'ajoute au nom)', joint: ' ', noms: ['couleur', 'couleurs', 'coloris', 'teinte', 'color', 'colour'] },
       { k: 'minStock', label: 'Seuil d\'alerte', nombre: true, noms: ['seuil', 'seuil d alerte', 'seuil alerte', 'stock minimum', 'stock mini', 'stock min', 'minimum', 'mini', 'stock d alerte', 'stock de securite', 'reorder point', 'min stock'] },
       { k: 'location', label: 'Emplacement', joint: ' ', noms: ['emplacement', 'emplacement stock', 'casier', 'etagere', 'allee', 'localisation', 'location', 'bin', 'bin location'] }
     ]
@@ -7605,13 +7841,15 @@
     { k: 'creditLimit', label: 'Plafond de crédit', nombre: true, noms: ['plafond', 'plafond de credit', 'plafond credit', 'encours', 'encours autorise', 'encours maximum', 'credit autorise', 'credit maximum', 'limite de credit', 'credit limit'] },
     { k: 'categorieTarif', label: 'Catégorie de prix', joint: ' ', noms: ['categorie', 'categorie client', 'categorie de prix', 'categorie tarif', 'categorie tarifaire', 'type', 'type de client', 'type client', 'famille client', 'tarif client'] }
   ];
-  const VILLES = ['ville', 'localite', 'city', 'cite'];
+  const VILLES = ['ville', 'localite', 'city', 'cite'], PAYS = ['pays', 'country'];
   // (1.390.273, l'essai du comptable qui garde Sage, n° 10) Un ancien logiciel exporte SES tiers en une liste, clients et
   // fournisseurs mêlés, avec une colonne qui dit lequel. Cette colonne se lit : un fournisseur collé dans les clients est
   // laissé de côté, et le dit (« il va dans tes fournisseurs ») ; il devenait un client.
   const TYPE_TIERS = { k: 'tiersType', label: 'Client ou fournisseur', joint: ' ', noms: ['type de tiers', 'type tiers', 'nature du tiers', 'nature tiers', 'nature', 'genre de tiers', 'categorie de tiers', 'client fournisseur', 'client ou fournisseur', 'type de compte'] };
   IMPORT_CHAMPS.clients = IMPORT_CHAMPS.clients.flatMap(c => {
-    if (c.k === 'complement') return [{ ...c, label: 'Code postal, pays', noms: c.noms.filter(n => !VILLES.includes(n)) }, { k: 'city', label: 'Ville', joint: ' ', noms: VILLES.slice() }];
+    // (1.390.388) Le pays aussi a sa case : collé au code postal (« 10969 Allemagne »), il s'imprimait avant la ville.
+    if (c.k === 'complement') return [{ ...c, label: 'Code postal, région', noms: c.noms.filter(n => !VILLES.includes(n) && !PAYS.includes(n)) },
+      { k: 'city', label: 'Ville', joint: ' ', noms: VILLES.slice() }, { k: 'country', label: 'Pays', joint: ' ', noms: PAYS.slice() }];
     if (c.k === 'notes') return [...CONDITIONS_IMPORT, ...SEULEMENT_FICHE_CLIENT, TYPE_TIERS, c];
     return [c];
   });
@@ -7642,7 +7880,7 @@
   // catégorie, pas un nom) ; la ville d'un client va dans sa case, celle d'un fournisseur reste dans son adresse.
   const MOTS_CONDITIONS = [['withholdingRate', /\b(retenue|rs|ras)\b/], ['paymentTermsDays', /\b(delai|echeance)\b/]];
   IMPORT_MOTS.clients = [...IMPORT_MOTS.clients.slice(0, 3), ...MOTS_CONDITIONS, ['creditLimit', /\b(plafond|encours|credit)\b/],
-    ['categorieTarif', /\b(categorie|type)\b/], ['city', /\b(ville|localite|city)\b/], ...IMPORT_MOTS.clients.slice(3)];
+    ['categorieTarif', /\b(categorie|type)\b/], ['city', /\b(ville|localite|city)\b/], ['country', /\b(pays|country)\b/], ...IMPORT_MOTS.clients.slice(3)];
   IMPORT_MOTS.fournisseurs = [...IMPORT_MOTS.fournisseurs.slice(0, 3), ...MOTS_CONDITIONS, ...IMPORT_MOTS.fournisseurs.slice(3)];
   // (plateforme) 1.231.0 — les SALARIÉS par tableur (docs/revue-paie.md, M8) : une entreprise de vingt salariés qui arrive
   // ne retape pas vingt fiches. Les colonnes de la fiche, et ce qu'en écrivent les tableaux de paie (« Matricule CNSS »,
@@ -7757,6 +7995,15 @@
   // référence de l'article, sinon par son nom (sans accents ni majuscules) ; la quantité est celle de la colonne
   // « Compté » (ou « Quantité », « Qté »… ; « Stock » seulement s'il n'y a rien d'autre). Le même article sur deux lignes
   // (deux rayons) s'additionne. Rien n'est écrit ici : ce qui revient remplit le comptage à l'écran, qu'on relit.
+  // (1.390.386, S4) Le nom d'une déclinaison : la désignation, sa taille, sa couleur, sans redire ce qui la termine déjà
+  // (« Robe M Noir » reste « Robe M Noir » ; « Ceinture noir et blanc », en noir, devient « Ceinture noir et blanc Noir »).
+  // L'import, le comptage et la liste de prix l'écrivent par ici : un même fichier retrouve les articles qu'il a créés.
+  function nomDecline(nom, taille, couleur) {
+    const base = String(nom || '').trim(), axes = [taille, couleur].map(x => String(x || '').trim()).filter(cleNom);
+    const finit = (n, x) => ` ${cleNom(n)}`.endsWith(` ${cleNom(x)}`);
+    if (!base || !axes.length || finit(base, axes.join(' ')) || finit(base, axes.slice().reverse().join(' '))) return base;
+    return axes.reduce((n, x) => (finit(n, x) ? n : `${n} ${x}`), base);
+  }
   function comptageDepuisTableau(data, texte) {
     const quantite = v => { const t = String(v || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
     const quantiteRang = t => /(compte|reel|physique|inventaire)/.test(t) ? 3 : /(quantite|qte|qty|nombre|^nb\b)/.test(t) ? 2 : /stock/.test(t) && !/(theorique|selon|livre)/.test(t) ? 1 : 0;
@@ -7764,10 +8011,11 @@
     const cQte = lu.titres ? lu.notes.indexOf(Math.max(...lu.notes)) : -1;
     const comptes = {}, lus = [], nonReconnus = [], refus = [];
     const n = new Map();
-    lu.lignes.forEach(({ ligne, r, nomLu, article }) => {
+    lu.lignes.forEach(({ ligne, r, nomLu, article, homonymes }) => {
       // Sans titres, la quantité est dans la dernière colonne qui est un nombre.
       const qte = lu.titres ? quantite(r[cQte]) : dernierNombre(r, quantite);
       if (!nomLu && qte == null) return;
+      if (homonymes) { refus.push({ ligne, texte: nomLu, motif: motifHomonymes(homonymes) }); return; }
       if (!article) { nonReconnus.push({ ligne, texte: nomLu || r.filter(Boolean).slice(0, 2).join(', ') }); return; }
       if (qte == null) { refus.push({ ligne, texte: article.label, motif: `la quantité « ${r[cQte] != null && lu.titres ? r[cQte] : r[r.length - 1]} » n'est pas un nombre` }); return; }
       comptes[article.id] = round3((comptes[article.id] || 0) + qte);
@@ -7777,6 +8025,7 @@
     const additionnes = [...n].filter(([, k]) => k > 1).map(([id]) => (articles.find(c => c.id === id) || {}).label || id);
     return { comptes, articles: Object.keys(comptes).length, lignes: lus.length, nonReconnus, refus, additionnes, titres: lu.titres };
   }
+  const motifHomonymes = n => `${n} articles portent ce nom : ajoute leur référence à la ligne`;
   const dernierNombre = (r, lire) => { for (let j = r.length - 1; j > 0; j--) { const v = lire(r[j]); if (v != null) return v; } return null; };
   // Un tableau qui parle d'articles, ligne par ligne (le comptage d'un inventaire, les prix d'une liste) : les titres sont
   // la première ligne où l'on reconnaît une colonne d'article (référence ou nom) et une que `noter` retient (sa note, > 0).
@@ -7787,7 +8036,11 @@
     const marque = String(texte || '').replace(/\r\n?/g, '\n').replace(/^[ \t;,]*$/gm, '\u0000');
     const rangs = decouperTableau(marque, separateurTableau(texte)).map((r, k) => Object.assign(r.map(c => (c === '\u0000' ? '' : String(c == null ? '' : c)).trim()), { k })).filter(r => r.some(Boolean));
     const parCode = new Map(articles.filter(c => plier(c.code)).map(c => [plier(c.code), c]));
-    const parNom = new Map(articles.map(c => [plier(c.label), c]));
+    // (1.390.386, S4) Trois robes du même nom comptées 3, 4 et 5 donnaient 12 sur une seule, et rien sur les autres : un nom que
+    // plusieurs articles portent n'en désigne aucun, il faut sa référence.
+    const parNom = new Map();
+    articles.forEach(c => { const k = plier(c.label); parNom.set(k, (parNom.get(k) || []).concat(c)); });
+    const axe = (rang, k) => rang.findIndex(x => IMPORT_CHAMPS.catalogue.find(c => c.k === k).noms.includes(cleEntete(x)));
     const estRef = t => /^(ref|reference|code|sku|code ?barre|ean)\b/.test(t);
     const estNom = t => /(article|designation|libelle|produit|nom|intitule)/.test(t);
     let titre = -1, cRef = -1, cNom = -1, notes = [];
@@ -7797,14 +8050,17 @@
       const nom = seul >= 0 ? seul : t.findIndex((x, j) => j !== ref && estNom(x));
       if (Math.max(0, ...q) && (ref >= 0 || nom >= 0)) { titre = i; cRef = ref; cNom = nom; notes = q; }
     }
+    const cTaille = titre >= 0 ? axe(rangs[titre], 'taille') : -1, cCouleur = titre >= 0 ? axe(rangs[titre], 'couleur') : -1;
     const lignes = rangs.slice(titre + 1).map(r => {
-      let article = null, nomLu = r[0];
+      let article = null, nomLu = r[0], homonymes = 0;
+      const nomme = n => { const tous = parNom.get(plier(n)) || [], vifs = tous.filter(c => !c.archived), l = vifs.length ? vifs : tous; if (l.length > 1) homonymes = l.length; return l.length === 1 ? l[0] : null; };
       if (titre >= 0) {
-        const ref = cRef >= 0 ? r[cRef] : '', nom = cNom >= 0 ? r[cNom] : '';
-        nomLu = nom || ref || '';
-        article = (ref && parCode.get(plier(ref))) || (nom && (parNom.get(plier(nom)) || parCode.get(plier(nom)))) || null;
-      } else article = parCode.get(plier(r[0])) || parNom.get(plier(r[0])) || null;
-      return { ligne: r.k + 1, r, nomLu, article };
+        const ref = cRef >= 0 ? r[cRef] : '', nom = cNom >= 0 ? r[cNom] : '', entier = nomDecline(nom, r[cTaille], r[cCouleur]);
+        nomLu = entier || ref || '';
+        // Un article qui porte la taille dans son nom d'abord ; sinon celui que la désignation seule désigne.
+        article = (ref && parCode.get(plier(ref))) || (nom && (nomme(entier) || (entier !== nom && !homonymes && nomme(nom)) || parCode.get(plier(nom)))) || null;
+      } else article = parCode.get(plier(r[0])) || nomme(r[0]) || null;
+      return { ligne: r.k + 1, r, nomLu, article, homonymes: article ? 0 : homonymes };
     });
     return { lignes, notes, entetes: titre >= 0 ? rangs[titre].slice() : [], titres: titre >= 0 };
   }
@@ -7819,19 +8075,22 @@
     const mots = plierTitre(o.groupe).split(/[^a-z]+/).filter(m => m.length > 3).map(m => m.replace(/[sx]$/, ''));
     const colonne = colonnes.find(c => c.i === o.colonne) || colonnes.find(c => mots.some(m => plierTitre(c.titre).includes(m))) || colonnes.find(c => !c.ttc) || colonnes[0] || null;
     const lire = v => { const x = nombreImport(v); return x === null || Number.isNaN(x) ? null : x; };
-    const prix = {}, ligneDe = {}, nonReconnus = [], refus = [];
+    const prix = {}, etiquettes = {}, ligneDe = {}, nonReconnus = [], refus = [];
     let sansPrix = 0;
-    lu.lignes.forEach(({ ligne, r, nomLu, article }) => {
+    lu.lignes.forEach(({ ligne, r, nomLu, article, homonymes }) => {
       const brut = colonne ? r[colonne.i] : null, v = colonne ? nombreImport(brut) : dernierNombre(r, lire);
       if (!nomLu && !v) return;
+      if (homonymes) { refus.push({ ligne, texte: nomLu, motif: motifHomonymes(homonymes) }); return; }
       if (!article) { nonReconnus.push({ ligne, texte: nomLu || r.filter(Boolean).slice(0, 2).join(', ') }); return; }
       if (Number.isNaN(v) || v < 0) { refus.push({ ligne, texte: article.label, motif: `« ${brut} » n'est pas un prix` }); return; }
       if (!v) { sansPrix++; return; }
-      const p = round3(colonne && colonne.ttc ? v / (1 + (Number(article.vatRate) || 0) / 100) : v);
+      const p = round3(colonne && colonne.ttc ? htDeTtc(v, article.vatRate) : v);
       if (prix[article.id] != null) { if (prix[article.id] !== p) refus.push({ ligne, texte: article.label, motif: `un autre prix que la ligne ${ligneDe[article.id]}, qui est gardée` }); return; }
       prix[article.id] = p; ligneDe[article.id] = ligne;
+      // (1.390.386) Un prix TTC du fichier se garde tel quel : c'est lui que la caisse vend.
+      if (colonne && colonne.ttc) etiquettes[article.id] = round3(v);
     });
-    return { prix, articles: Object.keys(prix).length, sansPrix, nonReconnus, refus, colonnes, colonne, titres: lu.titres };
+    return { prix, etiquettes, articles: Object.keys(prix).length, sansPrix, nonReconnus, refus, colonnes, colonne, titres: lu.titres };
   }
   const plierTitre = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -7950,12 +8209,15 @@
     let brutes = decouperTableau(texte, sep).map(r => r.map(c => String(c == null ? '' : c)));
     // Une ligne de TITRES : plus de la moitié de ses cases désignent une colonne connue. Un seul mot
     // reconnu dans une ligne de données (« Client Dupont », « Contact Pro SARL ») ne suffit pas à
-    // la faire disparaître dans l'en-tête ; la case à cocher de l'écran tranche sinon.
+    // la faire disparaître dans l'en-tête ; la case à cocher de l'écran tranche sinon. (1.390.386, S4) Ou deux titres exacts et
+    // aucun nombre : « Désignation ; Marque ; Saison ; Prix TTC » créait un article nommé « Désignation » et perdait le prix.
     const lireTitres = r => {
       const reco = r.map(c => champDeEntete(type, c));
       const pleinesR = r.filter(c => String(c || '').trim()).length;
       const connus = reco.filter(Boolean).length;
-      return { reco, pleinesR, connus, titres: connus > 0 && connus * 2 > pleinesR };
+      const exacts = r.filter(c => champs.some(x => x.noms.includes(cleEntete(c)))).length;
+      const sansNombre = r.every(c => { const v = nombreImport(c); return v === null || Number.isNaN(v); });
+      return { reco, pleinesR, connus, titres: connus > 0 && (connus * 2 > pleinesR || (exacts >= 2 && sansNombre)) };
     };
     // (1.390.219, l'essai du grossiste de Sfax) Les lignes AU-DESSUS des titres — « EXPORT GESTCOM 2019 - Quincaillerie
     // - le 08/12/2026 », une ligne vide, le nom de la société — ne sont ni des titres ni des données : quand la première
@@ -8076,9 +8338,10 @@
         });
         if (!fournisseur) {
           condition('creditLimit', 'le plafond de crédit', b => { const v = nombreImport(b); return v === null || Number.isNaN(v) || v < 0 ? null : v; });
-          const cat = typeEnCategorie ? '' : lire(r, 'categorieTarif'), ville = lire(r, 'city');
+          const cat = typeEnCategorie ? '' : lire(r, 'categorieTarif'), ville = lire(r, 'city'), pays = lire(r, 'country');
           if (cat) obj.categorieTarif = cat;
           if (ville) obj.city = ville;
+          if (pays) obj.country = pays;
         }
         ligne.objet = obj;
         if (genre && genre !== type) {
@@ -8100,7 +8363,7 @@
           ligne.statut = 'existe'; ligne.existant = ex.id;
           // Une condition posée (même 0 : « à réception ») comble une case vide, jamais une case remplie.
           const pose = k => obj[k] != null && obj[k] !== '';
-          ligne.complete = ['contact', 'matricule', 'phone', 'email', 'address', 'notes'].concat(fournisseur ? ['bank', 'rib'] : ['city', 'categorieTarif']).filter(k => obj[k] && !String(ex[k] || '').trim())
+          ligne.complete = ['contact', 'matricule', 'phone', 'email', 'address', 'notes'].concat(fournisseur ? ['bank', 'rib'] : ['city', 'country', 'categorieTarif']).filter(k => obj[k] && !String(ex[k] || '').trim())
             .concat(['withholdingRate', 'paymentTermsDays'].concat(fournisseur ? [] : ['creditLimit']).filter(k => pose(k) && (ex[k] == null || ex[k] === '')));
         }
         vus.push(ligne);
@@ -8116,8 +8379,10 @@
         if (v < 0) { refus(`${negatif} (« ${brut} ») n'existe pas.`); return null; }
         return v;
       };
-      const label = lire(r, 'label');
-      if (!label) refus('la désignation manque — c\'est elle qui s\'écrit sur la ligne du devis.');
+      // (1.390.386, S4) La désignation SEULE manque : une taille et une couleur ne nomment pas un article (« S Noir »).
+      const designation = lire(r, 'label'), taille = lire(r, 'taille'), couleur = lire(r, 'couleur');
+      if (!designation) refus('la désignation manque — c\'est elle qui s\'écrit sur la ligne du devis.');
+      const label = nomDecline(designation, taille, couleur);
       let vat = null;
       const vBrut = lire(r, 'vatRate');
       if (vBrut) {
@@ -8130,7 +8395,18 @@
       if (!assujetti && vat > 0) { ligne.avert.push(`TVA mise à 0 % au lieu de ${vat} % : ton régime ne facture pas de TVA.`); vat = 0; }
       let prix = nombre('unitPrice', 'un prix', 'un prix négatif');
       const ttc = nombre('unitPriceTTC', 'un prix', 'un prix négatif');
-      if (prix == null && ttc != null) prix = round3(ttc / (1 + vat / 100));
+      // (1.390.386) Le prix TTC du fichier est celui de l'étiquette : il se garde, et le HT est son arrondi. Les deux dans le
+      // fichier : ils vont ensemble quand le HT écrit est l'arrondi du TTC, à SES décimales (« 71,43 » pour 85) ; sinon le HT reste,
+      // et la ligne le dit. Jamais un seuil en dinars : 0,050 hors taxe n'est pas 0,055 TTC.
+      let etiquette = 0;
+      if (ttc > 0) {
+        const exact = htDeTtc(ttc, vat), brut = lire(r, 'unitPrice').replace(/[^\d.,]/g, ''), dec = Math.min(6, (/[.,](\d+)$/.exec(brut) || ['', ''])[1].length);
+        if (prix == null || Math.abs(exact - prix) <= 0.5 / Math.pow(10, dec) + 1e-6) {
+          etiquette = round3(ttc);
+          if (prix != null && round3(exact) !== round3(prix)) ligne.avert.push(`prix HT ${money(prix, co.currency)} arrondi dans ton fichier : ${money(round3(exact), co.currency)} retenu, celui de ${money(ttc, co.currency)} TTC.`);
+          prix = round3(exact);
+        } else ligne.avert.push(`son prix HT (${money(prix, co.currency)}) et son prix TTC (${money(ttc, co.currency)}) ne vont pas ensemble à ${String(vat).replace('.', ',')} % de TVA : le HT est gardé, et il se vendra ${money(round3(prix * (1 + vat / 100)), co.currency)} TTC.`);
+      }
       const cout = nombre('unitCost', 'un coût', 'un coût négatif');
       // (1.390.219, l'essai du grossiste de Sfax : 137 lignes refusées) Un stock NÉGATIF (« -2 », l'article vendu avant
       // d'être réceptionné) ne refuse plus l'article : il entre, suivi en stock, à zéro — et la ligne dit de le compter.
@@ -8140,9 +8416,12 @@
       const qte = negatif ? null : nombre('initialQty', 'une quantité', 'un stock de départ négatif');
       const seuil = nombre('minStock', 'un seuil', 'un seuil négatif');
       const obj = { label, code: lire(r, 'code'), description: lire(r, 'description'), unit: uniteImport(lire(r, 'unit')), unitPrice: prix || 0, unitCost: cout || 0, vatRate: vat };
+      if (etiquette) obj.prixEtiquette = etiquette;
       const famille = lire(r, 'famille'), emplacement = lire(r, 'location');
       if (famille) obj.famille = famille;
       if (emplacement) obj.location = emplacement;
+      if (taille) obj.taille = taille;
+      if (couleur) obj.couleur = couleur;
       if (seuil) obj.minStock = seuil;
       // (essai « stock », 14/12/2026) Un stock ÉCRIT à 0 est un article suivi, à zéro aujourd'hui : il devenait « non suivi »
       // (102 suivis sur 105). Seule une case vide laisse l'article hors du stock (une prestation).
@@ -8164,7 +8443,10 @@
         ligne.statut = 'existe'; ligne.existant = ex.id;
         ligne.complete = [['code', !String(ex.code || '').trim() && obj.code], ['description', !String(ex.description || '').trim() && obj.description], ['unit', !String(ex.unit || '').trim() && obj.unit],
           ['unitCost', !(Number(ex.unitCost) > 0) && obj.unitCost > 0], ['famille', !String(ex.famille || '').trim() && obj.famille],
-          ['location', !String(ex.location || '').trim() && obj.location], ['minStock', !(Number(ex.minStock) > 0) && obj.minStock > 0]].filter(([, oui]) => oui).map(([k]) => k);
+          ['taille', !ex.taille && obj.taille], ['couleur', !ex.couleur && obj.couleur],
+          ['location', !String(ex.location || '').trim() && obj.location], ['minStock', !(Number(ex.minStock) > 0) && obj.minStock > 0],
+          // (1.390.386) Un article importé avant que le TTC ne se garde le retrouve, quand son HT en est l'arrondi et ne le redonne pas.
+          ['prixEtiquette', etiquette > 0 && !(Number(ex.prixEtiquette) > 0) && etiquetteDe({ ...ex, prix: ex.unitPrice, prixEtiquette: etiquette }, ex, co) > 0 && Number(ex.vatRate) === vat && round3(Number(ex.unitPrice) * (1 + vat / 100)) !== etiquette]].filter(([, oui]) => oui).map(([k]) => k);
         // Le stock d'une prestation qui existe déjà a peut-être déjà bougé : un stock de départ
         // posé après coup réécrirait son histoire. On le DIT au lieu de l'avaler (règle 9.8.0).
         if (obj.tracked && obj.initialQty > 0) ligne.avert.push('le stock de départ n\'est pas repris sur une prestation qui existe déjà : passe par un mouvement sur la page Stock.');
@@ -8188,8 +8470,14 @@
     const exemples = type === 'catalogue' && lignes.some(l => ['nouveau', 'remplace'].includes(l.statut))
       ? (d.catalog || []).filter(c => c.fromSetup && !repris.has(c.id) && !servi(c)).map(c => ({ id: c.id, label: c.label }))
       : [];
+    // (1.390.386, S4) Ce que l'écran dit avant d'importer : les colonnes titrées qu'on laisse de côté, et les articles que rien ne
+    // distinguera (deux codes, un seul nom, entre eux ou avec le catalogue).
+    const ignorees = titres.filter((t, i) => t && !colonnes[i] && donnees.some(r => String(r[i] || '').trim()));
+    const parNom = new Map(), entrants = type === 'catalogue' ? lignes.filter(l => l.statut === 'nouveau') : [];
+    (entrants.length ? existants.filter(c => !c.archived).map(c => c.label) : []).concat(entrants.map(l => l.objet.label)).forEach(x => parNom.set(cleNom(x), (parNom.get(cleNom(x)) || 0) + 1));
+    const memesNoms = entrants.filter(l => parNom.get(cleNom(l.objet.label)) > 1).map(l => l.objet.label);
     return {
-      type, sep, entete, sautees, titres, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe ? titresAutre : [],
+      type, sep, entete, sautees, titres, ignorees, memesNoms, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe ? titresAutre : [],
       nouveaux: compte('nouveau'), remplaces: compte('remplace'), doublons: compte('doublon'), refus: compte('refus'),
       autres: compte('autre'), autreGenre: (lignes.find(l => l.statut === 'autre') || {}).genre || '',
       completes: lignes.filter(l => l.statut === 'existe' && l.complete.length).length,
@@ -8224,7 +8512,8 @@
         const x = liste.find(y => y.id === l.existant);
         if (x) {
           ['label', 'unitPrice', 'vatRate'].forEach(k => { x[k] = l.objet[k]; });
-          ['code', 'description', 'unit', 'famille', 'location', 'minStock'].forEach(k => { if (l.objet[k]) x[k] = l.objet[k]; });
+          if (l.objet.prixEtiquette) x.prixEtiquette = l.objet.prixEtiquette; else delete x.prixEtiquette;
+          ['code', 'description', 'unit', 'famille', 'location', 'minStock', 'taille', 'couleur'].forEach(k => { if (l.objet[k]) x[k] = l.objet[k]; });
           if (l.objet.unitCost) x.unitCost = l.objet.unitCost;
           // Un exemple de l'assistant n'a jamais été suivi en stock (l'enregistrer lui retire son
           // repère d'exemple) : son stock de départ n'a pas d'histoire à réécrire.
@@ -8274,11 +8563,11 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,
-    pageInfo, compareValues, LINE_UNITS, UNITES_MARCHANDISE, usedUnits, uniteAccordee, usedWithholdingRates, parseDateInput, fmtDateInput, monthMatrix,
+    pageInfo, compareValues, LINE_UNITS, UNITES_MARCHANDISE, usedUnits, uniteAccordee, uniteAnglaise, usedWithholdingRates, parseDateInput, fmtDateInput, monthMatrix,
     uid, round3, money, fmtDate, addDays, daysInMonth, today, jourDeLInstant, escapeHtml, nl2br, capitalAffiche, statusLabel,
     // (plateforme) 1.60.0 — le pointage.
     CODES_POINTAGE, CODES_REPOS, libellePointage, pointageEnregistre, pointageDuMois, poserPointage, poserHeuresSup, heuresSupDuJour: Compta.heuresSupDuJour, poserHeuresSupDuJour: Compta.poserHeuresSupDuJour, poserRetard: Compta.poserRetard, equipeDe: Compta.equipeDe, joursReposDe: Compta.joursReposDe, ferieDu: Compta.ferieDu, lireBadges: Compta.lireBadges, importerBadges: Compta.importerBadges, journeeBadges: Compta.journeeBadges, anomaliesPointage: Compta.anomaliesPointage, poserSortie: Compta.poserSortie, majorationsHs, heuresDuMoisDe: Compta.heuresDuMoisDe, ecartDeRappel: Compta.ecartDeRappel, heuresSupDuMois, retardsDuMois, heuresDeNuitDuMois, reprisePointage, pointageSurBulletin,
@@ -8298,11 +8587,11 @@
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
-    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
+    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
-    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
+    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
@@ -8317,7 +8606,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
+    ocrNumber, ocrToPurchase, brutDeLecture, calculLecture, controleLecture, lignePourTaux, lectureTranchee, examenLecture, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, phraseBaremes: Compta.phraseBaremes, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,
@@ -8335,10 +8624,10 @@
     SERIAL_STATUSES, serialStatusLabel, WARRANTY_CHOICES, serializedItems, warrantyEnd, serialView,
     serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps,
     propositionsDeGarantie, garantiesAProposer, garantiesParClient, ligneDeMaintenance, etatDesGaranties,
-    mergeData, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
+    mergeData, phrasesDeFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
     purchaseTotals, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
     remiseEffective,
-    periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
+    periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, compteClients, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
     amountToWords, intToWords, intToWordsEn, documentHtml, fitToPage, paginate,
     MODULES, PAGES, moduleById, pageById, pageTitle, moduleCount, moduleCounts, modulesRevenus, moduleOn, moduleWhy, navPages, pageDuMetier, FAMILLES_DU_MENU, vuesDePage,
     sousModuleOn, sousModuleById, sousModules,

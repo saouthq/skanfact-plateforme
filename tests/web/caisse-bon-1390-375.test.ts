@@ -121,6 +121,17 @@ describe('le bon d\'achat, à l\'écran', () => {
     await toucher('Foulard'); await p.locator('#cs-encaisser').click();
     await prendre('20000000');
     await expect.poll(() => lire('#toast'), { timeout: 10_000 }).toContain('Aucun bon d\'achat ne porte le numéro « 20000000 »');
+    // (1.390.386, S28) Refusé, il rend la main au montant reçu ; et d'un autre bouton, un chiffre y va aussi : il se perdait.
+    await expect.poll(() => p.evaluate(() => document.activeElement?.id), { timeout: 5_000 }).toBe('cs-recu');
+    await p.locator('#cs-revenir').focus(); await p.keyboard.type('20');
+    expect(await p.locator('#cs-recu').inputValue()).toBe('20');
+    await expect.poll(() => lire('#cs-rendu')).toBe('2,000 DT');
+    await p.locator('#cs-recu').fill('');
+    // (1.390.386, S27) Sans réseau, un bon ne se vérifie pas : son bouton le dit et s'éteint, puis revient avec le réseau.
+    await b.cx.setOffline(true);
+    await expect.poll(async () => [await lire('#cs-bon'), await p.locator('#cs-bon').isDisabled()], { timeout: 5_000 }).toEqual(['Bon d\'achat (réseau)', true]);
+    await b.cx.setOffline(false);
+    await expect.poll(async () => [await lire('#cs-bon'), await p.locator('#cs-bon').isDisabled()], { timeout: 5_000 }).toEqual(['Bon d\'achat…', false]);
     await prendre(code);
     await expect.poll(() => lire('#cs-verses'), { timeout: 10_000 }).toContain(`Bon ${code.slice(0, 4)} ${code.slice(4)} 18,000 DT`);
     expect(await lire('#toast')).toContain('Il restera 7,000 DT dessus : rends-le au client.');
