@@ -39496,6 +39496,10 @@ prouver $'V38C : après un refus du serveur, le curseur ne revient pas au compta
   $'dire(plainError(e)); auComptage(); }' $'dire(plainError(e)); }' $'au comptoir : familles, douchette, article libre, attente'
 prouver $'V38D : Entrée répond « oui » à « Le tiroir est vide ? »' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (oui) oui.onkeydown = ' $'if (false) oui.onkeydown = ' $'au comptoir : familles, douchette, article libre, attente'
+prouver $'V41S — « Total voulu » reste sur un devis déjà facturé' modules/socle/ecrans/entreprise/app-1.js \
+  $' && t.discountBase > 0 && !dejaTiree()) {' \
+  $' && t.discountBase > 0) {' \
+  $'au téléphone, un devis : ce que la facture y ajoute se dit avant, et la facture tirée du devis garde la remise'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

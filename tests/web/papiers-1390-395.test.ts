@@ -122,6 +122,7 @@ describe('1.390.395 : les papiers d\'un client à l\'étranger', () => {
     await expect.poll(async () => net(await q.locator('#ed-geste').innerText()), { timeout: 15_000 }).toContain(`Facturée : ${numero}.`);
     expect(net(await q.locator('.ed-pill').first().innerText())).toBe('Facturée');
     expect(await q.locator('#ed-geste .btn-primary').count()).toBe(0);
+    expect(await q.locator('#ed-voulu').count()).toBe(0);
     await photoQ('proforma-facturee');
     // Son PDF ne demande plus rien, et ne porte aucun tampon.
     expect((await imprimer(q, () => q.locator('#pdf').click())).tampon).toBe('');

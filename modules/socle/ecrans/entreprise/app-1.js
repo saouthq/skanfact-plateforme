@@ -8945,6 +8945,8 @@
       if (!C.remiseEnMontant(doc)) { delete doc.discountAmount; delete doc.discountOn; }
       const champ = $('input[name=discountRate]', head); if (champ) champ.value = doc.discountRate || 0;
     }
+    // Un devis ou une proforma déjà facturés (un acompte compris) ne se renégocient plus : leur facture ne bougerait pas.
+    const dejaTiree = () => proformaFacturee || (isQ && !!doc.id && (q => q.totales.length + q.acomptes.length + q.brouillons.length > 0)(piecesDuDevis(doc.id)));
     // (1.390.397, M58) « Total voulu » : le total convenu avec le client, et la remise qui y mène. Le bouton porte le total que
     // la pièce fera VRAIMENT : quand aucune remise ne tombe juste (la TVA arrondie saute un millime), c'est le plus proche.
     function demanderTotal() {
@@ -8953,8 +8955,6 @@
       const bande = (ton, titre, texte) => `<div class="bandeau ${ton}">${lfIc(ton === 'info' ? 'coche' : 'aide', 18)}<span class="txt"><b>${h(titre)}</b><span>${h(texte)}</span></span></div>`;
       // Ce que le client versera, quand ce n'est pas le total : le timbre que la facture ajoute au devis, sa retenue.
       const paiera = total => {
-        // Un devis dont un acompte est déjà facturé : la facture qui vient est un solde, la carte du devis l'annonce.
-        if (isQ && doc.id && piecesDuDevis(doc.id).acomptes.length) return '';
         const p = { ...doc, ...total.remise };
         const net = isQ ? C.computeTotals(invoiceFromQuote(p, p.lines, C.remiseDe(p)), company()) : C.computeTotals(p, company());
         if (Math.abs(net.netToPay - total.total) < 0.0005) return '';
@@ -9741,7 +9741,7 @@
           ? (Number(doc.exchangeRate) > 0 ? `soit ${C.money(C.round3(net * Number(doc.exchangeRate)), company().currency)} au taux du ${lfJm(doc.date)}` : 'le taux manque : rien ne se convertit en dinars')
           : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>`}`;
         // (1.390.397, M58) « Fais-moi 600 tout rond » : le total convenu se tape, SkanFact trouve la remise.
-        if (!figee && (isInv || isQ || isProforma) && !sansLigne && t.discountBase > 0) {
+        if (!figee && (isInv || isQ || isProforma) && !sansLigne && t.discountBase > 0 && !dejaTiree()) {
           $('#totals .ed-net').insertAdjacentHTML('afterend', '<button type="button" class="btn-lien ed-voulu" id="ed-voulu">Total voulu…</button>');
           $('#ed-voulu').onclick = demanderTotal;
         }

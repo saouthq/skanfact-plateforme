@@ -426,6 +426,7 @@ en brouillon, prend le total TTC convenu et trouve la remise.
   ce total-là, « Prendre 650,999 DT ». En dinars, elle ajoute que le millime se solde à l'encaissement (§ 1.390.394). Plus haut que
   les lignes, ou plus bas que le timbre : elle le dit, et ne pose rien.
 - **Ce que le client versera** se dit quand ce n'est pas ce total : le timbre que la facture ajoute au devis, la retenue du client.
+  Un devis ou une proforma déjà facturés n'ont plus ce geste : leur facture ne bougerait pas.
 - **La pièce imprime « Remise − 26,639 »**, sans pour cent à rallonge. L'éditeur montre le pour cent équivalent (« soit 5,0262 % »),
   la case de la remise aussi ; un pour cent tapé remplace le montant, et « Annuler » le rend.
 - **Là où il faut un pour cent**, c'est l'équivalent (`tauxDeRemise`) : la limite au-delà de laquelle un responsable donne son accord,
@@ -434,7 +435,7 @@ en brouillon, prend le total TTC convenu et trouve la remise.
   qu'en pour cent, que la limite du caissier et la fidélité relisent.
 
 Essais : `tests/moteur/total-voulu-1390-397`, `tests/v10/total-voulu-1390-397`, `tests/web/total-voulu-1390-397`. Preuves : `V41A` à
-`V41R`.
+`V41S`.
 
 ## Ce qui reste (À FAIRE)
 

@@ -99,8 +99,9 @@ describe('1.390.397 : le total voulu', () => {
 
   it('au téléphone, un devis : ce que la facture y ajoute se dit avant, et la facture tirée du devis garde la remise', async () => {
     const { jeton } = await a.personne('mongi');
-    const { ent, lire } = await a.entreprise(jeton, { societe: { name: 'Garage Mongi' }, objets: [['accounts', caisse], ['clients', lotfi], ['documents', piece('d1', 'devis', [530], { number: 'DEV-2026-001' })]] });
-    const { p, photo, erreurs } = await a.ouvrir(jeton, ent, '#/doc/d1', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const { ent, lire } = await a.entreprise(jeton, { societe: { name: 'Garage Mongi' }, objets: [['accounts', caisse], ['clients', lotfi], ['documents', piece('d1', 'devis', [530], { number: 'DEV-2026-001' })],
+      ['documents', piece('d2', 'devis', [530], { number: 'DEV-2026-002', status: 'accepté' })], ['documents', piece('f3', 'facture', [530], { fromQuoteId: 'd2', fromQuoteNumber: 'DEV-2026-002' })]] });
+    const { p, photo, aller, erreurs } = await a.ouvrir(jeton, ent, '#/doc/d1', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const bouton = p.locator('#ed-voulu');
     await bouton.waitFor({ timeout: 15_000 });
     await bouton.scrollIntoViewIfNeeded();
@@ -114,6 +115,10 @@ describe('1.390.397 : le total voulu', () => {
     await expect.poll(() => lu(p, '#totals .ed-net')).toContain('600,000');
     await p.locator('#save').first().click();
     await expect.poll(async () => nombre((await lire()).find((o) => o.cle === 'd1')?.contenu.discountAmount), { timeout: 15_000 }).toBe(25.798);
+    // Un devis déjà facturé ne se renégocie plus : sa facture ne bougerait pas.
+    await aller('#/doc/d2');
+    await expect.poll(() => lu(p, '#totals .ed-net')).toContain('630,700');
+    expect(await bouton.count()).toBe(0);
     expect(erreurs).toEqual([]);
   }, 120_000);
 });
