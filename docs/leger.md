@@ -342,6 +342,21 @@ au ras du seuil. Le levier : ce qui ne sert qu'après une lecture par l'IA quitt
 - Mesuré : 1 290 Ko (S1) au lieu de 1 298 ; la caisse et les ventes réunies le ramenaient à 1 299, les deux pages d'une pièce lue
   à **1 292 Ko** (1.390.390), 1 293 Ko avec la copie gardée. `tests/web/leger.test.ts` refuse qu'ils reviennent avant le premier dessin (preuve « L21 a »).
 
+## L22 : le lecteur des tableurs et l'état des sauvegardes à la demande (23/12/2026, 1.390.391)
+
+Le téléphone et la lecture réunis portaient S1 à 1 299 Ko, et à **1 300** avec la copie gardée : plus un octet de marge, et la
+relecture du téléphone la dépassait d'un. Deux scripts de la page de l'entreprise ne servent qu'à un geste rare :
+
+- **`plateforme/tableur.js`** attend la première liste qu'on importe (`SkanChargerTableur`, app-1.js ; `openText` et
+  `ocrTexteTableur` dans le pont) ;
+- **`plateforme/sauvegardes.js`** attend le panneau des sauvegardes, qui lit déjà le serveur (`SkanChargerSauvegardes`).
+
+Mesuré : **1 296 Ko**, 1 298 avec la copie gardée. Le levier suivant est toujours la paie (« En réserve », plus bas), puis sa
+feuille (`paie.css`, 9 Ko), dont les autres pages ne prennent que la bascule `.pa-seg`.
+
+Sans réseau, un premier import se refuse en le disant ; ensuite, le service des écrans garde les deux. Le Cabinet les garde
+dans sa page. `tests/web/leger.test.ts` refuse qu'ils reviennent avant le premier dessin (preuve V35M).
+
 ## Ce qui reste (et pourquoi)
 
 - **S4 sur l'ordinateur d'un autre** : sans copie gardée (la session ne vit que dans l'onglet), tout le dossier repart à

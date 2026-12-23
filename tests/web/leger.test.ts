@@ -322,6 +322,8 @@ describe('léger sur une connexion lente', () => {
       expect(avantDessin.filter((c) => /\/v10\/caisse\.js$/.test(c))).toEqual([]);
       // (1.390.387, L21) L'écran de la lecture d'une pièce et son calcul non plus : ils attendent la première lecture.
       expect(avantDessin.filter((c) => /\/v10\/lecture(-piece)?\.js$/.test(c))).toEqual([]);
+      // (1.390.391, L22) Le lecteur des tableurs et l'état des sauvegardes non plus : l'un attend un import, l'autre son panneau.
+      expect(avantDessin.filter((c) => /\/plateforme\/(tableur|sauvegardes)\.js$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);
       expect(s1complet).toBeLessThanOrEqual(1_300);
       expect(s1.ms).toBeLessThan(15_000);
