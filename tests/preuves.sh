@@ -17570,7 +17570,7 @@ prouver 'le RIB d'"'"'un salarié qui ne se contrôle pas à la saisie' modules/
   '    $$('"'"'input[name=rib]'"'"', root || document).forEach(input => {' \
   'les manques dits avant le geste, le RIB renseigné depuis la fenêtre, l'"'"'ordre de virement, marquer payés puis annuler'
 prouver '« Marquer payés » qui ne pose pas le compte' modules/personnel/ecrans/entreprise/paie.js \
-  'x.paidDate = v.date; x.accountId = v.accountId || '"'"''"'"'; });' \
+  'x.paidDate = v.date; x.accountId = compteDuSalaire(lignes.find(l => l.id === id) || {}, v.accountId); });' \
   'x.paidDate = v.date; });' \
   'les manques dits avant le geste, le RIB renseigné depuis la fenêtre, l'"'"'ordre de virement, marquer payés puis annuler'
 prouver '« Marquer payés » qui paie aussi les lignes décochées' modules/personnel/ecrans/entreprise/paie.js \
@@ -24720,29 +24720,30 @@ CORE2=modules/socle/moteur/core-2.js
 APP2=modules/socle/ecrans/entreprise/app-2.js
 T98R='une ligne du relevé retrouve les trois chèques dont la somme la fait au millime, et seulement eux'
 T98W="à la souris, du loyer oublié au relevé pointé, puis au téléphone"
+# (1.390.394) La recherche d'une somme vit dans `sommesDuReleve` (les groupes réglés ensemble, puis deux à quatre mouvements).
 prouver 'la remise de chèques passée pour absente du relevé' "$CORE2" \
-  'if (trouvees.length !== 1) return true;' \
-  'if (true) return true;' \
+  'if (s.length !== 1) { if (s.length) ambigues.push(l); return !s.length; }' \
+  'return true;' \
   "$T98R"
 prouver 'la remise de chèques proposée quand deux combinaisons font la somme' "$CORE2" \
-  'if (trouvees.length !== 1) return true;' \
-  'if (trouvees.length < 1) return true;' \
+  'if (s.length !== 1) { if (s.length) ambigues.push(l); return !s.length; }' \
+  'if (!s.length) return true;' \
   'deux combinaisons qui font la somme : rien ne se propose, la ligne reste à décider'
 prouver 'la remise de chèques qui remonte au-delà des vingt jours' "$CORE2" \
-  'x.m.date >= addDays(l.date, -20)' \
-  'x.m.date >= addDays(l.date, -40)' \
+  $'const s = sommesDuReleve(l, libres, groupes, 20, max);\n      if (s.length !== 1) { if (s.length) ambigues' \
+  $'const s = sommesDuReleve(l, libres, groupes, 40, max);\n      if (s.length !== 1) { if (s.length) ambigues' \
   "hors des vingt jours, d'un autre sens, ou à plus de quatre chèques : pas de remise"
 prouver 'la remise de chèques qui mêle une sortie aux encaissements' "$CORE2" \
-  'Math.sign(Number(x.m.amount) || 0) === signe && x.m.date' \
-  'x.m.date' \
+  'v: enMillimes(m.amount), j:' \
+  'v: Math.abs(enMillimes(m.amount)), j:' \
   "hors des vingt jours, d'un autre sens, ou à plus de quatre chèques : pas de remise"
 prouver 'la remise de chèques à cinq chèques' "$CORE2" \
-  'if (cheques.length === 4 || somme >= cible) return;' \
-  'if (cheques.length === 5 || somme >= cible) return;' \
+  'if (choisis.length === 4 ||' \
+  'if (choisis.length === 5 ||' \
   "hors des vingt jours, d'un autre sens, ou à plus de quatre chèques : pas de remise"
 prouver 'la remise de chèques qui reprend un chèque déjà apparié' "$CORE2" \
-  'const cands = libres.filter(x => !x.pris && Math.sign' \
-  'const cands = libres.filter(x => Math.sign' \
+  'const dedans = x => !x.pris && x.j' \
+  'const dedans = x => x.j' \
   "un chèque déjà apparié un pour un n'entre pas dans une remise"
 prouver 'le loyer passé sans être noté, cru payé' "$CORE2" \
   'if (d <= t && d < depuisRetard) continue;' \
@@ -24793,8 +24794,8 @@ prouver 'le loyer noté comme payé à la date du jour' "$APP2" \
   'date: C.today(), repeteDe: src.id' \
   "$T98W"
 prouver 'les chèques d'"'"'une remise pas pointés avec elle' "$APP2" \
-  "...\$\$('[data-remise]', root).filter(c => c.checked).flatMap(c => ap.remises[Number(c.dataset.remise)].mouvements)];" \
-  '];' \
+  "...\$\$('[data-remise]', root).filter(c => c.checked).flatMap(c => ap.remises[Number(c.dataset.remise)].mouvements)," \
+  '' \
   "$T98W"
 prouver 'les frais du relevé créés sans deviner leur nature (écran)' "$APP2" \
   'kind: C.natureDuReleve(l.libelle, l.montant), accountId: accId,' \
@@ -27657,9 +27658,9 @@ prouver 'bout en bout 1.353.0 f : le virement tombe dans le tiroir (Trésorerie 
 prouver 'bout en bout 1.353.0 g : le virement sans compte ignore le compte bancaire' modules/socle/moteur/core-2.js \
   '    return comptes.find(a => a.kind !== '\''caisse'\'');
   }
-  // (1.357.7, bout en bout 16) Le compte' '    return undefined;
+  function poserCompteParDefaut' '    return undefined;
   }
-  // (1.357.7, bout en bout 16) Le compte' \
+  function poserCompteParDefaut' \
   "$BB1353M3"
 prouver 'bout en bout 1.353.0 h : les écritures gardent l'\''ancienne règle' modules/socle/moteur/core-2.js \
   '|| compteSansNom(comptes, method);
@@ -28613,8 +28614,8 @@ prouver 'poche 1.358.0 g : la dépense ne propose pas la poche' modules/socle/ec
   $'' \
   'Sarra paie une dépense puis une facture de sa poche : rien ne sort de la BIAT, l'"'"'entreprise lui doit, elle se rembourse ; au Cabinet, D 401 / C 4421 puis D 4421 / C banque'
 prouver 'poche 1.358.0 h : la dépense « de ta poche » sort de la banque' modules/socle/ecrans/entreprise/app-1.js \
-  $'accountId: payeeDep === \'poche\' ? C.POCHE : (C.compteDuMode(data, payeeDep) || \'\')' \
-  $'accountId: C.compteDuMode(data, payeeDep) || \'\'' \
+  $'accountId: payeeDep === \'poche\' ? C.POCHE : C.compteAEcrire(data, \'\', payeeDep)' \
+  $'accountId: C.compteAEcrire(data, \'\', payeeDep)' \
   'Sarra paie une dépense puis une facture de sa poche : rien ne sort de la BIAT, l'"'"'entreprise lui doit, elle se rembourse ; au Cabinet, D 401 / C 4421 puis D 4421 / C banque'
 prouver 'poche 1.358.0 i : le règlement d'"'"'une facture ne propose pas la poche' modules/socle/ecrans/entreprise/app-1.js \
   $'{ poche: !rend }' \
@@ -28653,7 +28654,7 @@ prouver $'achat en euros 1.358.1 f : « Passer à 0 % » ne fait rien' modules/s
   $'        if (false) t0.onclick = () => {' \
   'Sarra achète des moules en France : la ligne part à 0 %, l'"'"'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
 prouver $'achat en euros 1.358.1 g : le règlement d\'un achat en devise reprend l\'ancienne grille (montant écrasé)' modules/socle/ecrans/entreprise/app-1.js \
-  $'        ${rangeeDateCompteTaux(p, r0, \'buy.payRate\', dateFieldHtml(lbl(rend ? \'Date du remboursement\' : \'<span data-mot-date>Date</span>\', \'buy.payDate\'), \'date\', r0 ? (r0.effet && r0.effet.recuLe) || r0.date : C.today(), { obligatoire: true }), accountFieldHtml(r0 ? r0.accountId || \'\' : \'\', { poche: !rend }))}\n' \
+  $'        ${rangeeDateCompteTaux(p, r0, \'buy.payRate\', dateFieldHtml(lbl(rend ? \'Date du remboursement\' : \'<span data-mot-date>Date</span>\', \'buy.payDate\'), \'date\', r0 ? (r0.effet && r0.effet.recuLe) || r0.date : C.today(), { obligatoire: true }), accountFieldHtml(r0 ? C.compteTombe(data, r0) : \'\', { poche: !rend }))}\n' \
   $'        <div class="pf-deux">${dateFieldHtml(lbl(rend ? \'Date du remboursement\' : \'<span data-mot-date>Date</span>\', \'buy.payDate\'), \'date\', r0 ? (r0.effet && r0.effet.recuLe) || r0.date : C.today(), { obligatoire: true })}${accountFieldHtml(r0 ? r0.accountId || \'\' : \'\', { poche: !rend })}</div>\n        ${champTauxReglement(p, r0, \'buy.payRate\')}\n' \
   'Sarra achète des moules en France : la ligne part à 0 %, l'"'"'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
 prouver $'achat en euros 1.358.1 h : le taux garde le nom « pour 1 DT » après le choix de l\'euro' modules/socle/ecrans/entreprise/app-1.js \
@@ -29363,8 +29364,8 @@ prouver $'carte 1.363.0 g : deux remises se partagent les mêmes tickets' module
   $'' \
   $'deux remises du même relevé prennent chacune leur jour, sans se voler les tickets'
 prouver $'carte 1.363.0 h : la ligne reste « absente », à créer une seconde fois' modules/socle/moteur/core-2.js \
-  $'remisesCarte, absentes: restantes,' \
-  $'remisesCarte, absentes: seules,' \
+  $'const absentesVraies = restantes.filter(l => {' \
+  $'const absentesVraies = seules.filter(l => {' \
   $'la ligne nette retrouve les ventes par carte du jour, et la différence est la commission'
 prouver $'carte 1.363.0 i : le ticket sans client porte un tiret' modules/socle/moteur/core-2.js \
   $'party: nomClientDe(d, data) || \'—\',' \
@@ -29525,8 +29526,8 @@ prouver $'cohérence 1.365.0 b : le texte secondaire garde deux gris selon la pa
   $'body.inconnu { --muted: var(--sb-gris-2); }' \
   $'les pages de l\'entreprise et du Cabinet ne montrent que les formes de la maison, et leurs couleurs viennent de la charte'
 prouver $'rouge 1.365.1 a : le résumé du relevé additionne la remise deux fois à la lecture (« 2 retrouvées, 1 remise, 1 absente » pour trois lignes)' modules/socle/ecrans/entreprise/app-2.js \
-  $'`<span>dont <b>${ap.remises.length}</b> remise${sPl(ap.remises.length)} en plusieurs mouvements</span>`' \
-  $'`<span><b>${ap.remises.length}</b> remise${sPl(ap.remises.length)} en plusieurs mouvements</span>`' \
+  $'`<span>dont <b>${ap.remises.length}</b> en plusieurs mouvements</span>`' \
+  $'`<span><b>${ap.remises.length}</b> en plusieurs mouvements</span>`' \
   $'à la souris, du loyer oublié au relevé pointé, puis au téléphone'
 
 prouver $'cohérence 1.366.0 a : un champ garde les coins de l\'ancienne feuille (9 px) à côté des boutons à 10 px' web/public/plateforme/charte.css \
@@ -35735,8 +35736,8 @@ prouver $'v10 1.390.238 : l onglet prevision garde l ancienne option' modules/so
   $'{ encaissement: s.mode, decalages: dec, tvaEchue: !tvaChezCabinet() }' \
   $'la prévision ne compte plus'
 prouver $'v10 1.390.238 : les especes sans caisse ne se disent pas' modules/socle/ecrans/entreprise/app-2.js \
-  $'${bandeauT}${bandeauEsp}${bandeauSansPaie' \
-  $'${bandeauT}${bandeauSansPaie' \
+  $'${bandeauT}${bandeauEsp}${bandeauRanger}' \
+  $'${bandeauT}${bandeauRanger}' \
   $'la prévision ne compte plus'
 prouver $'v10 1.390.238 : les especes sans caisse ne se comptent pas' modules/socle/ecrans/entreprise/app-2.js \
   $'const nbEspBq = sansCaisse ?' \
@@ -38969,6 +38970,114 @@ prouver $'V21ZA — l\'écran des factures lues prend le nom de la lecture du su
 prouver $'V21W — un devis déjà accepté dit encore comment l\'accepter' web/public/espace/espace.js \
   $'const suite = d.statut === \'en_attente\' ? L.accepter :' $'const suite = d.statut ? L.accepter :' \
   $'accepté, refusé ou expiré, un devis ne dit plus comment l\'accepter'
+# 1.390.394 — tout ce qui part vers le cabinet, ou qu'il lit, suit son mandat (Y34).
+prouver $'V35N — l\'état de la banque part avec un salaire par ligne' modules/socle/ecrans/entreprise/app-1.js \
+  $'const mouvementsPourLeComptable = moves => (paieConfieeAuCabinet() ?' $'const mouvementsPourLeComptable = moves => (true ?' \
+  $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35O — à la banque, les salaires d\'un mois restent un par un' modules/socle/moteur/core-2.js \
+  $'cle = `${m.source}|${mois}`;' $'cle = `${m.source}|${mois}|${m.id}`;' $'à la banque, les salaires d\'un mois tiennent en une ligne'
+prouver $'V35P — un salaire noté à la main garde son libellé pour le comptable' modules/socle/moteur/core-2.js \
+  $'out.push(mv.kind === \'salaire\' ? { ...m, label: m.party, party: \'\' } : m);' $'out.push(m);' $'à la banque, les salaires d\'un mois tiennent en une ligne'
+prouver $'V35Q — les écritures en totaux nomment encore les salariés' modules/socle/moteur/core-2.js \
+  $'const salaries = opts.paieEnTotaux ?' $'const salaries = false ?' $'les écritures portent la paie en totaux'
+prouver $'V35R — les écritures en totaux gardent une ligne par salarié' modules/socle/moteur/core-2.js \
+  $'return (opts.paieEnTotaux ? paieEnTotaux(out) : out).sort(' $'return out.sort(' $'les écritures portent la paie en totaux'
+prouver $'V35S — les fichiers de la Comptabilité ne suivent pas le mandat' modules/socle/ecrans/entreprise/app-1.js \
+  $'const pourLeComptable = () => (paieConfieeAuCabinet() ? {} : { paieEnTotaux: true });' $'const pourLeComptable = () => ({});' \
+  $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35T — l\'e-mail des écritures porte les salariés' modules/socle/ecrans/entreprise/app-2.js \
+  $'pourFichier({ paieEnTotaux: true })' $'pourFichier({})' $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35U — le lien du mois porte les salariés' web/public/plateforme/lien-du-mois-carte.js \
+  $'const totaux = { paieEnTotaux: true };' $'const totaux = {};' $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35V — un message de la Paie au cabinet nomme le salarié sans mandat de paie' modules/personnel/ecrans/entreprise/paie.js \
+  $'const siMandat = texte => (paieConfieeAuCabinet() ? texte : \'\');' $'const siMandat = texte => texte;' \
+  $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35W — le livre du cabinet porte le libellé tapé d\'un salaire' serveur/compta/mouvements.ts \
+  $'const entree = (kind === \'salaire\' ? \'\' : texte(m.label))' $'const entree = (texte(m.label))' \
+  $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35X — un cabinet qui a la paie ne reçoit plus le détail' modules/socle/ecrans/entreprise/app-1.js \
+  $'const mouvementsPourLeComptable = moves => (paieConfieeAuCabinet() ?' $'const mouvementsPourLeComptable = moves => (false ?' \
+  $'avec la paie dans son mandat, le cabinet reçoit le détail'
+prouver $'V35Y — une correction de bulletin se demande à un cabinet sans la paie' modules/personnel/ecrans/entreprise/paie.js \
+  $'const demander = paieConfieeAuCabinet() && peutEcrireAuCabinet() ?' $'const demander = peutEcrireAuCabinet() ?' \
+  $'« Demander une correction… » porte un nom et un net'
+# 1.390.394 — un flux sans compte écrit ne change jamais de compte (M51).
+prouver $'V35Z — changer le compte par défaut déplace les flux sans compte' modules/socle/moteur/core-2.js \
+  $'if (porteur && porteur.id !== id) porteur.sansCompte = true;' $'' \
+  $'créer un compte, changer le compte par défaut, supprimer un compte vide'
+prouver $'V35ZA — le serveur suit encore le compte par défaut du moment' serveur/compta/plan.ts \
+  $'p.tresorerie.find((a) => a.sansNom) ??' $'' $'créer un compte, changer le compte par défaut, supprimer un compte vide'
+prouver $'V35ZB — la caisse vide supprimée emmène les virements sans compte' modules/socle/moteur/core-2.js \
+  $'if (banque && !banque.isDefault) banque.sansCompte = true;' $'' $'supprimer la caisse vide qui portait les flux sans compte'
+prouver $'V35ZC — des espèces écrites à la banque alors qu\'une caisse existe' modules/socle/moteur/core-2.js \
+  $'return modeEspeces(method) ? c.especes || defaut.id || \'\' : c.banque || \'\';' $'return modeEspeces(method) ? defaut.id || \'\' : c.banque || \'\';' \
+  $'un règlement enregistré écrit son compte'
+prouver $'V35ZD — les espèces clôturées se remettraient dans la caisse' modules/socle/moteur/core-2.js \
+  $'const deplacees = lignes.filter(m => !(clos && m.date <= clos));' $'const deplacees = lignes;' $'un dossier déjà touché : la Trésorerie dit les espèces'
+prouver $'V35ZE — les espèces pointées sur le relevé se remettraient dans la caisse' modules/socle/moteur/core-2.js \
+  $'if (!modeEspeces(m.method) || m.reconciled || m.virement) return false;' $'if (!modeEspeces(m.method) || m.virement) return false;' \
+  $'un dossier déjà touché : la Trésorerie dit les espèces'
+prouver $'V35ZF — la banque créée depuis un paiement prend la place « par défaut » de la caisse' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (parDefaut) C.poserCompteParDefaut(data.accounts, a.id);' $'if (parDefaut || !acc) data.accounts.forEach(x => { x.isDefault = x.id === a.id; });' \
+  $'la banque créée depuis un paiement, puis le compte par défaut changé'
+prouver $'V35ZG — un paiement noté n\'écrit pas son compte' modules/socle/ecrans/entreprise/app-1.js \
+  $'accountId: C.compteAEcrire(data, v.accountId || (p0 ? p0.accountId || \'\' : \'\'), v.method)' $'accountId: v.accountId || (p0 ? p0.accountId || \'\' : \'\')' \
+  $'la banque créée depuis un paiement, puis le compte par défaut changé'
+prouver $'V35ZH — les espèces comptées à la banque se rangent sans qu\'on décide' modules/socle/ecrans/entreprise/app-2.js \
+  $'if ($(\'#tr-especes-voir\')) $(\'#tr-especes-voir\').onclick = () => rangerLesEspeces(espBq, () => render(true));' \
+  $'if (espBq) { const par = C.porteursDesMouvements(data); espBq.lignes.forEach(m => { par.get(m.id).accountId = espBq.caisse.id; }); save(true); }' \
+  $'un dossier déjà touché : la Trésorerie le dit avec les deux soldes'
+prouver $'V35ZI — un salaire noté payé par le cabinet n\'a pas de compte' serveur/v10/paie.ts \
+  $'if (compte) f.apres.accountId = compte;' $'void compte;' $'un salaire noté payé par le cabinet, qui ne voit pas les comptes'
+prouver $'V35ZJ — le paiement d\'une commande en ligne n\'a pas de compte' serveur/v10/boutique.ts \
+  $'const accountId = compteAEcrire(await lirePlan(tx, entreprise), p.mode);' $'const accountId = \'\'; void compteAEcrire; void lirePlan;' \
+  $'une commande devient une facture payée, au millime'
+
+# (1.390.394, Y33) Une ligne du relevé pour plusieurs mouvements : ce que l'entreprise a réglé ensemble.
+Y33P=$'cinq salaires payés ensemble font une ligne du relevé, un loyer déjà noté ne se crée pas deux fois, et le relevé relu ne double rien'
+Y33C=$'deux ordres du même total : rien ne se pointe seul, la personne choisit, et chaque salaire ne se prend qu\'une fois'
+Y33G=$'les salaires d\'un mois payés sur deux jours, l\'avance du même ordre, les factures d\'un fournisseur, plusieurs fournisseurs, les règlements d\'un client, une même référence'
+prouver $'V35ZK — les salaires d\'un même ordre ne se cherchent pas ensemble' modules/socle/moteur/core-2.js \
+  $'        dans(0, jour, x, n => `${n} salaires payés ${le}`);\n' $'' \
+  $'cinq salaires d\'un même ordre de virement : proposés ensemble, avec leur mot, et la ligne n\'est plus absente'
+prouver $'V35ZL — les salaires d\'un mois payés sur deux jours restent absents' modules/socle/moteur/core-2.js \
+  $'        dans(2, m.label, x, n =>' $'        if (false) dans(2, m.label, x, n =>' "$Y33G"
+prouver $'V35ZM — l\'avance du même ordre casse le groupe' modules/socle/moteur/core-2.js \
+  $'if (m.source === \'paie\' || m.source === \'avance\') dans(1,' $'if (m.source === \'paie\') dans(1,' "$Y33G"
+prouver $'V35ZN — les factures d\'un fournisseur payées ensemble restent absentes' modules/socle/moteur/core-2.js \
+  $'        if (tiers) dans(3, ' $'        if (false) dans(3, ' "$Y33G"
+prouver $'V35ZO — les règlements d\'un client du même jour restent absents' modules/socle/moteur/core-2.js \
+  $'x.v > 0 && m.method !== \'carte\' && tiers) dans(5,' $'x.v < 0 && m.method !== \'carte\' && tiers) dans(5,' "$Y33G"
+prouver $'V35ZP — une remise prend une partie des chèques d\'un jour' modules/socle/moteur/core-2.js \
+  $'if (somme !== cible || k === i || (cheques[k + 1] && cheques[k + 1].j === cheques[k].j)) continue;' $'if (somme !== cible || k === i) continue;' \
+  $'six chèques reçus de jours d\'affilée, déposés ensemble : proposés ; six virements du même ordre de grandeur, jamais'
+prouver $'V35ZQ — un groupe hors des vingt jours se propose' modules/socle/moteur/core-2.js \
+  $'if (g.xs.every(dedans)) ajouter(g.xs, g.quoi);' $'ajouter(g.xs, g.quoi);' \
+  $'un salaire déjà pointé, ou payé hors des vingt jours, casse le groupe : la ligne ne se devine plus'
+prouver $'V35ZR — deux ordres du même total, et le premier se prend' modules/socle/moteur/core-2.js \
+  $'if (s.length !== 1) { if (s.length) ambigues.push(l); return !s.length; }' $'if (!s.length) return true;' \
+  $'deux ordres du même total : les deux se montrent, aucun ne se prend, et la ligne n\'est pas dite absente'
+prouver $'V35ZS — une ligne prise n\'en départage pas une autre' modules/socle/moteur/core-2.js \
+  $'if (s.length === 1) prendre(l, s[0]);\n      else if (s.length) aChoisir' \
+  $'if (s.length) aChoisir' \
+  $'une ligne qui en prend un départage l\'autre : le choix qui reste se propose'
+prouver $'V35ZT — une entrée et une sortie se compensent dans une somme' modules/socle/moteur/core-2.js \
+  $'dedans(x) && x.v * cible > 0 && ' $'dedans(x) && ' \
+  $'une entrée et une sortie ne se compensent pas dans une somme'
+prouver $'V35ZU — un seul mouvement du même montant, plus loin, ne se montre pas' modules/socle/moteur/core-2.js \
+  $'    if (seul) proches.filter(' $'    if (false) proches.filter(' \
+  $'un seul mouvement du même montant loin de la date, ou un ordre de virement vieux de six semaines : la question les montre'
+prouver $'V35ZV — un relevé relu redit la ligne des salaires absente' modules/socle/moteur/core-2.js \
+  $'      const s = sommesDuReleve(l, pointes, groupesPointes, 20, max);\n      if (s.length !== 1) return true;' $'      const s = sommesDuReleve(l, pointes, groupesPointes, 20, max);\n      if (s) return true;' \
+  $'le même relevé importé deux fois : la ligne des salaires est déjà pointée, pas absente ; et la question le dit encore'
+prouver $'V35ZW — « Créer le mouvement » ne demande plus rien' modules/socle/ecrans/entreprise/app-2.js \
+  $'            if (!q.choix.length) return creer();' $'            if (q) return creer();' "$Y33P"
+prouver $'V35ZX — ce que la question a retenu n\'est pas pointé' modules/socle/ecrans/entreprise/app-2.js \
+  $'.flatMap(offre), ...[...retenus.values()].flat()];' $'.flatMap(offre)];' "$Y33P"
+prouver $'V35ZY — un salaire se prend sur deux lignes du relevé' modules/socle/ecrans/entreprise/app-2.js \
+  $'offre(c).some(m => tient.has(m.id) && tient.get(m.id) !== qui(c)));' $'false);' "$Y33C"
+prouver $'V35ZZ — la réponse choisie sur la ligne n\'est pas pointée' modules/socle/ecrans/entreprise/app-2.js \
+  $'            ...$$(\'[data-choix]\', root).filter(c => c.checked).flatMap(offre), ' $'            ' "$Y33C"
 
 # 1.390.392 — la mention du timbre payé sur déclaration (docs/facture-details.md).
 prouver $'V37A — une société ne dit pas comment elle paie le timbre' modules/socle/moteur/core-2.js \

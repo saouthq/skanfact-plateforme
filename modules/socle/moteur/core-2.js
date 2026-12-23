@@ -368,7 +368,7 @@
     if (montant > reste + 0.0005) return { refus: `Le montant reçu (${money(montant)}) dépasse ce qui reste à encaisser (${money(reste)}).` };
     if (date > (todayIso || today())) return { refus: 'La date du règlement est à venir : un encaissement se note le jour où l\'argent arrive.' };
     if (v.date && date < v.date) return { refus: `La date du règlement est avant celle de la facture (${fmtDate(v.date)}).` };
-    const p = { id: uid(), date, amount: montant, method: String((r && r.method) || 'especes'), reference: String((r && r.reference) || '').trim(), accountId: (r && r.accountId) || '' };
+    const p = { id: uid(), date, amount: montant, method: String((r && r.method) || 'especes'), reference: String((r && r.reference) || '').trim(), accountId: compteAEcrire(data, r && r.accountId, (r && r.method) || 'especes') };
     v.payments = (v.payments || []).concat([p]);
     v.reste = round3(reste - montant);
     if (v.reste <= 0.0005) { v.reste = 0; v.paye = true; v.payeLe = date; }
@@ -881,7 +881,7 @@
     if (!m || m.kind !== 'virement') return null;
     const comptes = (data && data.accounts) || [];
     const existe = id => !!id && comptes.some(a => a.id === id);
-    const defaut = comptes.find(a => a.isDefault) || comptes[0];
+    const defaut = compteDesSansNom(comptes);
     const vers = existe(String(m.versAccountId || '')) ? String(m.versAccountId) : '';
     let depart = existe(m.accountId) ? m.accountId : '';
     // Sans départ connu : le compte par défaut quand le départ n'a jamais été choisi, ou quand
@@ -924,10 +924,93 @@
   // une caisse, et sans un tel compte ils restent sans compte (à la banque dans les écritures, le mode décide). Sans mode
   // connu, rien ne change. La MÊME règle sert la Trésorerie, les écritures et le serveur (`compteDeTresorerie`, plan.ts).
   const modeEspeces = m => m === 'espèces' || m === 'especes' || m === 'Espèces';
+  // (1.390.394, M51) Un flux sans compte reste où il est tombé : le compte par défaut du moment décidait, et le changer (ou
+  // créer une banque, qui prenait la place de la caisse) déplaçait d'un coup les espèces des mois passés, et leurs écritures.
+  // `sansCompte` marque le compte qui portait ces flux quand un autre est devenu le compte par défaut
+  // (`poserCompteParDefaut`) : c'est lui qui les garde. Le serveur suit la même règle (`compteDesSansNom`, plan.ts).
+  const compteDesSansNom = comptes => comptes.find(a => a.sansCompte) || comptes.find(a => a.isDefault) || comptes[0];
   function compteSansNom(comptes, method) {
-    const defaut = comptes.find(a => a.isDefault) || comptes[0];
+    const defaut = compteDesSansNom(comptes);
     if (!defaut || defaut.kind !== 'caisse' || !method || modeEspeces(method)) return defaut;
     return comptes.find(a => a.kind !== 'caisse');
+  }
+  function poserCompteParDefaut(comptes, id) {
+    const porteur = compteDesSansNom(comptes);
+    if (porteur && porteur.id !== id) porteur.sansCompte = true;
+    comptes.forEach(a => { a.isDefault = a.id === id; });
+  }
+  // La liste sans un compte supprimé. Il en faut toujours un par défaut ; et si celui qui s'en va était la caisse qui portait
+  // les flux sans compte, leurs virements (déjà au premier compte qui n'est pas une caisse) y restent.
+  function retirerCompte(comptes, id) {
+    const reste = comptes.filter(a => a.id !== id), porteur = compteDesSansNom(comptes);
+    if (reste.length && !reste.some(a => a.isDefault)) reste[0].isDefault = true;
+    if (porteur && porteur.id === id && porteur.kind === 'caisse') {
+      const banque = reste.find(a => a.kind !== 'caisse');
+      if (banque && !banque.isDefault) banque.sansCompte = true;
+    }
+    return reste;
+  }
+  // Le compte qu'un règlement ENREGISTRÉ écrit : celui qu'on a choisi, sinon celui où son mode le fait tomber aujourd'hui (des
+  // espèces dans la caisse quand il y en a une, jamais à la banque toutes seules ; le reste à la banque). '' quand aucun compte
+  // ne peut le recevoir (un virement noté avant d'avoir une banque).
+  function compteAEcrire(data, accountId, method) {
+    const comptes = (data && data.accounts) || [];
+    if (accountId && (accountId === POCHE || comptes.some(a => a.id === accountId))) return accountId;
+    const defaut = comptes.find(a => a.isDefault) || comptes[0] || {};
+    if (!method) return defaut.id || '';
+    const c = comptesDeCaisse(data);
+    return modeEspeces(method) ? c.especes || defaut.id || '' : c.banque || '';
+  }
+  // Celui où un règlement déjà rangé est tombé : le compte écrit, sinon la règle de la Trésorerie.
+  function compteTombe(data, p) {
+    const comptes = (data && data.accounts) || [], id = (p && p.accountId) || '';
+    if (id && (id === POCHE || comptes.some(a => a.id === id))) return id;
+    return (compteSansNom(comptes, p && p.method) || {}).id || '';
+  }
+  // Ce qui porte chaque ligne de la Trésorerie, par l'identifiant que `cashMovements` lui donne : le règlement, le bulletin,
+  // l'avance… Son compte et son pointage (`reconciled`) s'écrivent là. Une seule lecture du dossier pour toutes les lignes.
+  function porteursDesMouvements(data) {
+    const par = new Map(), regle = l => (l || []).forEach(d => (d.payments || []).forEach(p => par.set(p.id, p)));
+    // 10.14.0 : un salaire payé (« pay-… ») et une avance versée (« av-… ») portent leur drapeau
+    // sur le bulletin et sur l'avance. Sans ces deux lignes, leur case acceptait le clic et ne
+    // pointait rien : le rapprochement d'un mois de paie ne tombait jamais juste.
+    (data.payslips || []).forEach(sl => par.set('pay-' + sl.id, sl));
+    (data.advances || []).forEach(a => par.set('av-' + a.id, a));
+    (data.socialFilings || []).forEach(f => par.set('soc-' + f.id, f));
+    // (plateforme) 1.230.0 — le versement d'une saisie sur salaire porte son drapeau sur lui-même.
+    (data.employees || []).forEach(e => (Array.isArray(e.saisies) ? e.saisies : []).forEach(x => (x.versements || []).forEach(v => par.set(`sai-${x.id}-${v.id}`, v))));
+    regle(data.documents); regle(facturesDeTickets(data)); regle(data.purchases); regle(data.ventesAvant);
+    (data.movements || []).forEach(m => {
+      par.set(m.id, m);
+      // L'ARRIVÉE d'un virement entre deux comptes (10.14.0) se pointe sur le relevé du compte qui
+      // reçoit : son drapeau est `reconciledVers`, jamais celui du départ — sinon pointer la caisse
+      // pointait aussi la banque, et le relevé de la banque tombait juste sur une ligne jamais vue.
+      if (m.kind === 'virement') par.set(m.id + '~vers', { get reconciled() { return !!m.reconciledVers; }, set reconciled(x) { m.reconciledVers = x; } });
+    });
+    return par;
+  }
+  // (1.390.394, M51) Les espèces sans compte écrit que la Trésorerie range à la banque alors qu'une caisse existait déjà ce
+  // jour-là (la caisse avait son solde de départ), avec les deux soldes d'aujourd'hui et ce qu'ils seraient, remises dans la
+  // caisse. Ce qui est clôturé ne bouge pas (`figes`, comptés à part) ; ce qui est pointé sur le relevé est bien à la banque.
+  // null quand il n'y a rien à dire. Rien ne se corrige ici : la page le propose, la personne décide.
+  function especesALaBanque(data, company, todayIso) {
+    const t = todayIso || today(), comptes = (data && data.accounts) || [], clos = closedUntil(data);
+    const caisse = comptes.find(a => a.id === comptesDeCaisse(data).especes);
+    if (!caisse) return null;
+    const par = porteursDesMouvements(data);
+    const lignes = cashMovements(data, company, { from: caisse.openingDate || '', to: '9999-12-31' }, null).filter(m => {
+      if (!modeEspeces(m.method) || m.reconciled || m.virement) return false;
+      const ou = comptes.find(a => a.id === m.accountId), p = ou && ou.kind !== 'caisse' ? par.get(m.id) : null;
+      return !!p && !(p.accountId && comptes.some(a => a.id === p.accountId));
+    });
+    const deplacees = lignes.filter(m => !(clos && m.date <= clos));
+    if (!deplacees.length) return null;
+    const banque = comptes.find(a => a.id === deplacees[0].accountId), parmi = deplacees.filter(m => m.accountId === banque.id);
+    const somme = de => round3(parmi.filter(m => m.date <= t && (!de.openingDate || m.date >= de.openingDate)).reduce((s, m) => s + m.amount, 0));
+    const solde = a => accountBalance(data, company, a.id, t).balance;
+    return { lignes: parmi, figes: lignes.length - deplacees.length, caisse, banque,
+      avant: { caisse: solde(caisse), banque: solde(banque) },
+      apres: { caisse: round3(solde(caisse) + somme(caisse)), banque: round3(solde(banque) - somme(banque)) } };
   }
   // (1.357.7, bout en bout 16) Le compte de trésorerie d'un flux daté AVANT son solde de départ : ce flux y est déjà compris.
   // La Trésorerie ne le compte pas (`accountBalance` part du solde de départ), les écritures non plus (`journalDeCompte`) ;
@@ -1096,6 +1179,33 @@
     return out.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.label || '').localeCompare(b.label || ''));
   }
 
+  // (1.390.394) Ces mouvements, pour un comptable dont le mandat ne comprend pas la paie : les salaires d'un mois, les avances
+  // et les versements de saisie d'un mois tiennent en une ligne (combien, et le total) ; un salaire noté à la main porte sa
+  // nature, pas son libellé. Le total ne bouge pas. `au` : le dernier jour d'une ligne qui en couvre plusieurs.
+  function mouvementsSansNoms(data, moves) {
+    const groupes = {}, out = [];
+    (moves || []).forEach(m => {
+      if (m.source === 'libre') {
+        const mv = (data.movements || []).find(x => x.id === m.movementId) || {};
+        out.push(mv.kind === 'salaire' ? { ...m, label: m.party, party: '' } : m);
+        return;
+      }
+      if (!['paie', 'avance', 'saisie'].includes(m.source)) { out.push(m); return; }
+      const bul = m.source === 'paie' ? (data.payslips || []).find(s => s.id === m.payslipId) : null;
+      const mois = bul ? `${bul.year}-${pad2(bul.month)}` : (m.date || '').slice(0, 7), cle = `${m.source}|${mois}`;
+      let g = groupes[cle];
+      if (!g) { g = groupes[cle] = { ...m, id: `paie-${cle}`, party: '', reference: '', amount: 0, nombre: 0, mois, au: m.date }; out.push(g); }
+      g.nombre++; g.amount = round3(g.amount + m.amount);
+      if (m.date < g.date) g.date = m.date;
+      if (m.date > g.au) g.au = m.date;
+    });
+    Object.keys(groupes).forEach(k => {
+      const g = groupes[k], s = g.nombre > 1 ? 's' : '';
+      g.label = `${g.nombre} ${g.source === 'paie' ? `salaire${s}` : g.source === 'avance' ? `avance${s} sur salaire` : `versement${s} de saisie sur salaire`} ${deLibelle(monthLabel(`${g.mois}-01`))}`;
+    });
+    return out;
+  }
+
   // Solde d'un compte à une date : son solde de départ plus tous les mouvements jusque-là.
   function accountBalance(data, company, accountId, toIso) {
     const acc = (data.accounts || []).find(a => a.id === accountId);
@@ -1193,15 +1303,107 @@
   // cherche parmi ceux DÉJÀ pointés : un relevé importé recouvre souvent des jours déjà rapprochés, et dire « absente de
   // SkanFact » d'une ligne pointée la semaine dernière ferait créer un doublon. Ce qui reste est « absent de SkanFact » (un
   // prélèvement, des frais) ; un mouvement sans ligne reste à pointer.
+  // (1.390.394, Y33) Les mouvements d'un relevé, prêts à chercher : le montant en millimes et le jour en nombre, lus une fois
+  // (cinq cents lignes face à cinq mille mouvements ne doivent pas faire attendre).
+  const enMillimes = n => Math.round(round3(n) * 1000);
+  const jourEnNombre = iso => (iso ? Date.parse(iso + 'T00:00:00Z') / 864e5 : NaN);
+  const pourChercher = moves => moves.map((m, i) => ({ m, i, v: enMillimes(m.amount), j: jourEnNombre(m.date), pris: false }));
+  const parDate = l => l.map(x => x.m).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+  // (1.390.394, Y33) Ce que la banque montre en UNE ligne et que SkanFact porte un par un, parce qu'on l'a réglé ENSEMBLE :
+  // les salaires d'un ordre de virement, ceux d'un mois, les factures d'un fournisseur payées le même jour, les règlements
+  // d'un client. Ces groupes n'ont pas de limite de nombre : c'est le métier qui les fait, pas le hasard. Rangés par leur
+  // somme, une fois pour tout le relevé : une ligne les retrouve sans rien parcourir. `rang` : l'ordre où ils se proposent.
+  function groupesDuReleve(libres) {
+    const par = new Map(), parSomme = new Map();
+    const dans = (rang, cle, x, quoi) => { const c = `${rang}|${cle}`, g = par.get(c); if (g) g.xs.push(x); else par.set(c, { rang, xs: [x], quoi }); };
+    libres.forEach(x => {
+      const m = x.m;
+      if (x.pris || !x.v || !m.date) return;
+      const le = `le ${fmtDate(m.date)}`, jour = `${m.date}|${m.method || ''}`, tiers = m.party && m.party !== '—' ? m.party : '';
+      const reference = String(m.reference || '').trim();
+      if (m.source === 'paie') {
+        dans(0, jour, x, n => `${n} salaires payés ${le}`);
+        dans(2, m.label, x, n => `${n} salaires ${deLibelle(String(m.label).replace(/^Salaire /, ''))}`);
+      }
+      if (m.source === 'paie' || m.source === 'avance') dans(1, jour, x, n => `${n} versements aux salariés ${le}`);
+      if (m.source === 'achat' && x.v < 0) {
+        if (tiers) dans(3, `${m.date}|${tiers}`, x, n => `${n} règlements à ${tiers} ${le}`);
+        dans(4, jour, x, n => `${n} règlements de fournisseurs ${le}`);
+      }
+      if ((m.source === 'vente' || m.source === 'venteAvant') && x.v > 0 && m.method !== 'carte' && tiers) dans(5, `${m.date}|${tiers}`, x, n => `${n} règlements de ${tiers} ${le}`);
+      if (reference) dans(6, `${x.v > 0}|${reference}`, x, n => `${n} mouvements de référence ${reference}`);
+    });
+    par.forEach(g => {
+      if (g.xs.length < 2) return;
+      const somme = g.xs.reduce((s, x) => s + x.v, 0), l = parSomme.get(somme) || [];
+      l.push({ rang: g.rang, xs: g.xs, quoi: g.quoi(g.xs.length) }); parSomme.set(somme, l.sort((a, b) => a.rang - b.rang));
+    });
+    return parSomme;
+  }
+
+  // Toutes les réponses d'une ligne, au millime : ces groupes d'abord ; les chèques reçus de jours d'affilée (déposés ensemble) ;
+  // puis deux à quatre mouvements quelconques, parmi les vingt plus proches. On s'arrête à la cinquième : à plus d'une, c'est à
+  // la personne de dire laquelle, et quatre suffisent à le lui demander (`SOMMES_MAX`). `seul` : un mouvement du même montant
+  // compte aussi (la question posée avant de créer, qui regarde plus loin que cinq jours).
+  const SOMMES_MAX = 4;
+  function sommesDuReleve(l, libres, groupes, avant, apres, seul) {
+    const cible = enMillimes(l.montant), jl = jourEnNombre(l.date), out = [], vues = new Set();
+    if (!cible || Number.isNaN(jl)) return out;
+    const dedans = x => !x.pris && x.j >= jl - avant && x.j <= jl + apres;
+    const assez = () => out.length > SOMMES_MAX;
+    const ajouter = (xs, quoi) => {
+      const cle = xs.map(x => x.i).sort((a, b) => a - b).join();
+      if (assez() || vues.has(cle)) return;
+      vues.add(cle); out.push({ xs, mouvements: parDate(xs), quoi });
+    };
+    (groupes.get(cible) || []).forEach(g => { if (g.xs.every(dedans)) ajouter(g.xs, g.quoi); });
+    // Une vente par carte n'entre pas dans une somme quelconque : la banque verse des jours entiers (`remisesCarte`).
+    const cands = libres.filter(x => dedans(x) && x.v * cible > 0 && (x.v < 0 || x.m.method !== 'carte'));
+    const cheques = cible > 0 ? cands.filter(x => x.m.method === 'cheque').sort((a, b) => a.j - b.j) : [];
+    cheques.forEach((c, i) => {
+      if (i && cheques[i - 1].j === c.j) return;
+      let somme = 0;
+      for (let k = i; k < cheques.length && somme < cible; k++) {
+        somme += cheques[k].v;
+        if (somme !== cible || k === i || (cheques[k + 1] && cheques[k + 1].j === cheques[k].j)) continue;
+        ajouter(cheques.slice(i, k + 1), `${k + 1 - i} chèques reçus ${cheques[k].j === c.j ? `le ${fmtDate(c.m.date)}` : `du ${fmtDate(c.m.date)} au ${fmtDate(cheques[k].m.date)}`}`);
+      }
+    });
+    const proches = cands.map(x => ({ x, e: Math.abs(x.j - jl) })).sort((a, b) => a.e - b.e).map(y => y.x);
+    if (seul) proches.filter(x => x.v === cible).forEach(x => ajouter([x], ''));
+    const vingt = proches.slice(0, 20);
+    const essayer = (debut, choisis, somme) => {
+      if (assez()) return;
+      if (choisis.length >= 2 && somme === cible) { ajouter(choisis.slice(), `${choisis.length} ${choisis.every(x => x.m.method === 'cheque') ? 'chèques' : 'mouvements'}`); return; }
+      if (choisis.length === 4 || Math.abs(somme) >= Math.abs(cible)) return;
+      for (let i = debut; i < vingt.length; i++) { choisis.push(vingt[i]); essayer(i + 1, choisis, somme + vingt[i].v); choisis.pop(); }
+    };
+    essayer(0, [], 0);
+    return out;
+  }
+
+  // Avant de créer un mouvement depuis une ligne du relevé : est-ce que cet argent est déjà dans SkanFact ? On regarde plus loin
+  // que l'import (deux mois avant, deux semaines après, et un seul mouvement du même montant), puis parmi ceux déjà pointés
+  // (`deja` : la ligne a peut-être été lue avec un relevé d'avant ; moins d'un mois, pour que le loyer du mois passé ne pose pas
+  // la question à celui-ci). Rien : on crée sans rien demander.
+  function sommesPourLigne(ligne, mouvements) {
+    const lire = (l, avant, apres) => { const p = pourChercher(l); return sommesDuReleve(ligne, p, groupesDuReleve(p), avant, apres, true); };
+    const libres = lire((mouvements || []).filter(m => !m.reconciled), 60, 15);
+    const sommes = libres.length ? libres : lire((mouvements || []).filter(m => m.reconciled), 27, 5);
+    return { choix: sommes.slice(0, SOMMES_MAX).map(s => ({ mouvements: s.mouvements, quoi: s.quoi })), autres: sommes.length > SOMMES_MAX, deja: !libres.length && sommes.length > 0 };
+  }
+
   function apparierReleve(lignes, mouvements, joursMax) {
     const max = Number(joursMax) >= 0 ? Number(joursMax) : 5;
-    const libres = (mouvements || []).filter(m => !m.reconciled).map(m => ({ m, pris: false }));
-    const pointes = (mouvements || []).filter(m => m.reconciled).map(m => ({ m, pris: false }));
+    const libres = pourChercher((mouvements || []).filter(m => !m.reconciled));
+    const pointes = pourChercher((mouvements || []).filter(m => m.reconciled));
     const paires = [], dejaPointees = [], absentes = [];
     const chercher = (l, l2) => {
       let meilleur = null, ecart = Infinity;
+      const cible = enMillimes(l.montant);
       l2.forEach(x => {
-        if (x.pris || Math.abs(round3(x.m.amount) - round3(l.montant)) > 0.0005) return;
+        if (x.pris || x.v !== cible) return;
         const j = Math.abs(daysBetween(x.m.date, l.date));
         if (j <= max && j < ecart) { meilleur = x; ecart = j; }
       });
@@ -1220,26 +1422,15 @@
     // dont la somme fait la ligne au millime ; seule une combinaison UNIQUE se propose (la règle de la Banque du Cabinet :
     // au-delà de quatre, ou à deux réponses, la somme ne prouve plus rien). Sans elle, la ligne passait pour absente de
     // SkanFact, et « Créer le mouvement » comptait l'encaissement deux fois (vu le 06/11/2026, Menuiserie Ben Salah).
-    const remises = [];
+    // (1.390.394, Y33) Ce qu'on a réglé ensemble compte aussi, sans limite de nombre (`groupesDuReleve`) : cinq salaires en un
+    // seul ordre de virement. À plusieurs réponses, la ligne va dans `aChoisir`, avec ses réponses : la personne dit laquelle.
+    // Elle se relit à la fin : une autre ligne a pu prendre ce qui la faisait hésiter.
+    const remises = [], ambigues = [], groupes = groupesDuReleve(libres);
+    const prendre = (l, s) => { s.xs.forEach(x => { x.pris = true; }); remises.push({ ligne: l, mouvements: s.mouvements, quoi: s.quoi }); };
     const seules = absentes.filter(l => {
-      const cible = Math.round(Math.abs(Number(l.montant) || 0) * 1000);
-      const signe = Math.sign(Number(l.montant) || 0);
-      if (!cible || !signe || !l.date) return true;
-      const cands = libres.filter(x => !x.pris && Math.sign(Number(x.m.amount) || 0) === signe && x.m.date
-        && x.m.date >= addDays(l.date, -20) && x.m.date <= addDays(l.date, max))
-        .sort((a, b) => Math.abs(daysBetween(a.m.date, l.date)) - Math.abs(daysBetween(b.m.date, l.date)))
-        .slice(0, 20).map(x => ({ x, v: Math.round(Math.abs(Number(x.m.amount) || 0) * 1000) }));
-      const trouvees = [];
-      const essayer = (debut, cheques, somme) => {
-        if (trouvees.length > 1) return;
-        if (cheques.length >= 2 && somme === cible) { trouvees.push(cheques.slice()); return; }
-        if (cheques.length === 4 || somme >= cible) return;
-        for (let i = debut; i < cands.length; i++) { cheques.push(cands[i]); essayer(i + 1, cheques, somme + cands[i].v); cheques.pop(); }
-      };
-      essayer(0, [], 0);
-      if (trouvees.length !== 1) return true;
-      trouvees[0].forEach(c => { c.x.pris = true; });
-      remises.push({ ligne: l, mouvements: trouvees[0].map(c => c.x.m).sort((a, b) => (a.date || '').localeCompare(b.date || '')) });
+      const s = sommesDuReleve(l, libres, groupes, 20, max);
+      if (s.length !== 1) { if (s.length) ambigues.push(l); return !s.length; }
+      prendre(l, s[0]);
       return false;
     });
     // (1.363.0, bout en bout 30) Une remise de CARTES : la banque verse en une ligne les ventes par carte d'un jour (ou de jours
@@ -1275,7 +1466,23 @@
         ventes: t.somme / 1000, commission: (t.somme - cible) / 1000 });
       return false;
     });
-    return { paires, dejaPointees, remises, remisesCarte, absentes: restantes, restants: libres.filter(x => !x.pris).map(x => x.m) };
+    // Une somme déjà pointée avec un relevé d'avant : la ligne n'est pas absente, elle a été lue.
+    const groupesPointes = groupesDuReleve(pointes);
+    const absentesVraies = restantes.filter(l => {
+      const s = sommesDuReleve(l, pointes, groupesPointes, 20, max);
+      if (s.length !== 1) return true;
+      s[0].xs.forEach(x => { x.pris = true; }); dejaPointees.push({ ligne: l, mouvements: s[0].mouvements });
+      return false;
+    });
+    const aChoisir = [];
+    ambigues.forEach(l => {
+      const s = sommesDuReleve(l, libres, groupes, 20, max);
+      if (s.length === 1) prendre(l, s[0]);
+      else if (s.length) aChoisir.push({ ligne: l, choix: s.slice(0, SOMMES_MAX).map(x => ({ mouvements: x.mouvements, quoi: x.quoi })), autres: s.length > SOMMES_MAX });
+      else absentesVraies.push(l);
+    });
+    const dansLOrdre = l => l.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    return { paires, dejaPointees, remises, remisesCarte, aChoisir, absentes: dansLOrdre(absentesVraies), restants: libres.filter(x => !x.pris).map(x => x.m) };
   }
 
   // (1.266.0) La prévision semaine par semaine : ce qui rentre, ce qui sort, le solde au soir du dernier jour. Les semaines
@@ -3193,7 +3400,7 @@
           : duTiers ? (choisi === acc.clients ? cptClient(m.tiersId) : cptFourn(m.tiersId))
             : choisi || acc[compteDuMouvement(data, m, bulletins)];
         const e = entrySet({ date: m.date, journal: j.journal, piece: m.reference || nature, tiers: duTiers ? m.tiers || '' : '', tiersId: duTiers ? m.tiersId : '', source: 'mouvement', docId: m.id, currency: cur });
-        const label = m.label || (vers ? `Virement vers ${nomDe(vers)}` : nature);
+        const label = (opts.paieEnTotaux && m.kind === 'salaire' ? '' : m.label) || (vers ? `Virement vers ${nomDe(vers)}` : nature);
         const interets = vers ? 0 : interetsDeLEcheance(m);
         if (moveSign(m.kind) > 0) { e.debit(j.compte, label, montant); e.credit(contrepartie, label, montant); }
         else if (interets) {
@@ -3208,10 +3415,11 @@
 
     // --- paie : un bulletin = une écriture, avec la copie du calcul remise au salarié
     if (want('paie')) {
+      const salaries = opts.paieEnTotaux ? (data.employees || []).map(x => ({ ...x, name: '' })) : data.employees || [];
       (data.payslips || [])
         .filter(s => inPeriod(payslipDate(s), period && period.from, period && period.to))
         .forEach(s => {
-          const emp = (data.employees || []).find(x => x.id === s.employeeId) || {};
+          const emp = salaries.find(x => x.id === s.employeeId) || {};
           const c = s.computed || computePayslip(emp, s, payrollSettings(data));
           const d = payslipDate(s);
           const e = entrySet({ date: d, journal: 'PAIE', piece: `PAIE-${s.year}-${String(s.month).padStart(2, '0')}`, tiers: emp.name || '', source: 'bulletin', docId: s.id, currency: cur });
@@ -3234,7 +3442,7 @@
       (data.payslips || [])
         .filter(s => s.paidDate && inPeriod(s.paidDate, period && period.from, period && period.to))
         .forEach(s => {
-          const emp = (data.employees || []).find(x => x.id === s.employeeId) || {};
+          const emp = salaries.find(x => x.id === s.employeeId) || {};
           const net = round3(((s.computed || {}).net) || 0);
           if (!net) return;
           const j = journalDeCompte(data, acc, s.accountId, s.method, s.paidDate);
@@ -3254,7 +3462,7 @@
         .forEach(a => {
           const montant = round3(Number(a.amount) || 0);
           if (!montant) return;
-          const emp = (data.employees || []).find(x => x.id === a.employeeId) || {};
+          const emp = salaries.find(x => x.id === a.employeeId) || {};
           const j = journalDeCompte(data, acc, a.accountId, a.method, a.date);
           const e = entrySet({ date: a.date, journal: j.journal, piece: `AVANCE-${a.date || ''}`, tiers: emp.name || '', tiersId: '', source: 'avance', docId: a.id, currency: cur });
           const label = `Avance sur salaire ${emp.name || ''}`.trim();
@@ -3287,7 +3495,7 @@
       // (plateforme) 1.230.0 — le VERSEMENT au créancier d'une saisie sur salaire. Le bulletin a porté la retenue au crédit
       // du 425 avec le net ; le versement l'en retire, et la banque (ou la caisse) bouge comme la ligne de trésorerie.
       // À VÉRIFIER avec le comptable : un compte d'oppositions sur salaires distinct du 425 si le cabinet en tient un.
-      (data.employees || []).forEach(emp => (Array.isArray(emp.saisies) ? emp.saisies : []).forEach(x => (x.versements || [])
+      salaries.forEach(emp => (Array.isArray(emp.saisies) ? emp.saisies : []).forEach(x => (x.versements || [])
         .filter(v => v.date && Number(v.amount) && inPeriod(v.date, period && period.from, period && period.to))
         .forEach(v => {
           const montant = round3(Number(v.amount) || 0);
@@ -3482,9 +3690,24 @@
       }
     }
 
-    return out.sort((a, b) => (a.date || '').localeCompare(b.date || '')
+    return (opts.paieEnTotaux ? paieEnTotaux(out) : out).sort((a, b) => (a.date || '').localeCompare(b.date || '')
       || (a.journal || '').localeCompare(b.journal || '')
       || TRI_NUMERIQUE.compare((a.piece || ''), b.piece || ''));
+  }
+  // (1.390.394) Les écritures que lit un comptable dont le mandat ne comprend pas la paie (`opts.paieEnTotaux`) : les lignes de
+  // la paie d'une même pièce, d'un même compte et d'un même libellé (déjà sans nom) n'en font qu'une, leur total. Comme le
+  // livre que le serveur écrit au cabinet : mêmes pièces, mêmes numéros, mêmes soldes, jamais un salarié.
+  function paieEnTotaux(entries) {
+    const out = [], lignes = {};
+    entries.forEach(e => {
+      if (!['bulletin', 'salaire', 'avance', 'saisie'].includes(e.source)) { out.push(e); return; }
+      const label = e.label.replace(/\s*—\s*$/, '').replace(/\s+/g, ' ').trim();
+      const cle = [e.source, e.date, e.journal, e.piece, e.account, e.debit ? 'D' : 'C', label].join('|');
+      const l = lignes[cle];
+      if (!l) { out.push(lignes[cle] = { ...e, label, tiers: '', docId: e.piece }); return; }
+      l.debit = round3(l.debit + e.debit); l.credit = round3(l.credit + e.credit);
+    });
+    return out;
   }
   const SECTIONS_ECRITURES = ['ventes', 'achats', 'encaissements', 'reglements', 'ouverture', 'tresorerie', 'paie', 'declarations', 'od', 'amortissements', 'inventaire', 'anouveaux'];
 
@@ -3538,11 +3761,11 @@
   // `ValidDate` porte la date de la pièce : SkanFact ne VALIDE pas une écriture, il la déduit d'une
   // pièce émise — et le fichier le dit (`provisoire`) tant qu'un mois de la période n'est pas clôturé,
   // parce que les numéros d'un mois ouvert peuvent encore bouger (8.9.0).
-  function fecEntreprise(data, company, period) {
+  function fecEntreprise(data, company, period, opts) {
     const acc = chartAccounts(data);
     const codesC = codesAuxiliaires((data && data.clients) || []);
     const codesF = codesAuxiliaires((data && data.suppliers) || []);
-    const lignes = livreJournal(data, company, period, {});
+    const lignes = livreJournal(data, company, period, opts || {});
     const r = Compta.fichierFec(lignes, {
       identifiant: (company && company.matricule) || '',
       fin: period && period.to,
@@ -8801,7 +9024,7 @@
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
-    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, compteAvantDepart, cashMovements, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
+    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,
     lineCost, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,

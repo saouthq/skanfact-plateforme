@@ -107,8 +107,8 @@ describe('le comptoir, à l\'écran', () => {
     await p.locator('#modal-root #ok').click();
     await expect.poll(() => p.locator('#cs-sans-banque').count(), { timeout: 5_000 }).toBe(0);
     expect(await p.locator('#cs-fond').inputValue()).toBe('50');
-    // La banque reprend le rôle de compte par défaut : un virement n'arrive pas dans le tiroir.
-    await expect.poll(async () => (await salma.lireDossier('accounts')).map((a) => [a.name, a.kind, a.isDefault]), { timeout: 10_000 }).toEqual([['Rez-de-chaussée', 'caisse', false], ['BIAT', 'banque', true]]);
+    // (1.390.394) La banque ne prend pas la place « par défaut » de la caisse : un virement n'arrive pas dans le tiroir pour autant.
+    await expect.poll(async () => (await salma.lireDossier('accounts')).map((a) => [a.name, a.kind, a.isDefault]), { timeout: 10_000 }).toEqual([['Rez-de-chaussée', 'caisse', true], ['BIAT', 'banque', false]]);
 
     // (S7) Renommée depuis « Les caisses… », avant d'avoir ouvert ; puis une autre s'ajoute : la carte suit tout de suite, et le
     // fond tapé y est toujours.

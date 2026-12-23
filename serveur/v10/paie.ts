@@ -13,7 +13,7 @@ import { calculerBulletin, type BaremePaie, type Bulletin } from '../../moteur/p
 import { t } from '../../textes/index.ts';
 import { noterSortieDeCaisse } from '../caisse/sortie.ts';
 import { lireAvance, lireDeclaration, moisDe, reecrireLesMois, versementsDeSaisie, type AvanceLue, type Mois } from '../compta/paie.ts';
-import { compteDeTresorerie, lirePlan } from '../compta/plan.ts';
+import { compteAEcrire, compteDeTresorerie, lirePlan } from '../compta/plan.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { Refus } from '../erreurs.ts';
 import '../paie/textes.ts';
@@ -425,14 +425,43 @@ export async function suivrePaie(tx: Transaction, entreprise: string, utilisateu
   const versees = avances.filter((c) => versee(c.avant) !== versee(c.apres));
   if (!payes.length && !versees.length) return;
   const plan = await lirePlan(tx, entreprise);
-  const compte = (id: string | null) => compteDeTresorerie(plan, id)?.id;
+  // (1.390.394) Le mode aussi, comme les livres : un virement sans compte écrit ne sort pas d'une caisse par défaut.
+  const compte = (id: string | null, mode: string | null) => compteDeTresorerie(plan, id, mode ?? '')?.id;
   for (const c of payes) {
-    const b = c.apres === null ? undefined : await db.selectFrom('paie.bulletin').select(['net', 'paye_le', 'compte']).where('entreprise', '=', entreprise).where('ref_v10', '=', c.cle).executeTakeFirst();
-    await noterSortieDeCaisse(tx, entreprise, { nature: 'salaire', origine: `payslips/${c.cle}`, montant: b?.paye_le ? b.net : 0n, jour: b?.paye_le ?? null, compte: compte(b?.compte ?? null) });
+    const b = c.apres === null ? undefined : await db.selectFrom('paie.bulletin').select(['net', 'paye_le', 'mode', 'compte']).where('entreprise', '=', entreprise).where('ref_v10', '=', c.cle).executeTakeFirst();
+    await noterSortieDeCaisse(tx, entreprise, { nature: 'salaire', origine: `payslips/${c.cle}`, montant: b?.paye_le ? b.net : 0n, jour: b?.paye_le ?? null, compte: compte(b?.compte ?? null, b?.mode ?? null) });
   }
   for (const c of versees) {
     const a = c.apres === null ? null : lireAvance(c.apres);
     const v = a !== null && a !== 'illisible' ? a : null;
-    await noterSortieDeCaisse(tx, entreprise, { nature: 'avance', origine: `advances/${c.cle}`, montant: v ? v.montant : 0n, jour: v ? v.date : null, compte: compte(v ? v.compte : null) });
+    await noterSortieDeCaisse(tx, entreprise, { nature: 'avance', origine: `advances/${c.cle}`, montant: v ? v.montant : 0n, jour: v ? v.date : null, compte: compte(v ? v.compte : null, v ? v.mode : null) });
+  }
+}
+
+// (1.390.394, M51) Un salaire, une avance, une déclaration ou une saisie qu'on PAIE écrit le compte d'où l'argent sort. Qui ne
+// voit pas les comptes de trésorerie (la paie, un cabinet) ne peut pas l'écrire : le serveur l'écrit pour lui, et garde celui
+// qu'il a déjà écrit quand un envoi suivant revient sans lui. Un paiement d'avant, sans compte, reste tel quel.
+export async function ecrireLesComptesDeLaPaie(tx: Transaction, entreprise: string, changements: { collection: string; cle: string; contenu: unknown }[],
+  actuels: Map<string, { contenu: unknown }>): Promise<void> {
+  type Flux = { avant: Json | null; apres: Json; mode: unknown };
+  const flux: Flux[] = [];
+  const saisies = (o: unknown) => (estObjet(o) && Array.isArray(o.saisies) ? o.saisies : []).filter(estObjet)
+    .flatMap((s) => (Array.isArray(s.versements) ? s.versements : []).filter(estObjet).map((v) => ({ cle: `${String(s.id)}/${String(v.id)}`, v })));
+  for (const c of changements) {
+    if (!estObjet(c.contenu)) continue;
+    const lu = actuels.get(`${c.collection}/${c.cle}`)?.contenu, avant = estObjet(lu) ? lu : null;
+    if (c.collection === 'payslips' || c.collection === 'socialFilings') { if (c.contenu.paidDate) flux.push({ avant: avant?.paidDate ? avant : null, apres: c.contenu, mode: c.contenu.method || 'virement' }); }
+    else if (c.collection === 'advances') flux.push({ avant, apres: c.contenu, mode: c.contenu.method || 'virement' });
+    else if (c.collection === 'employees') {
+      const deja = new Map(saisies(avant).map((x) => [x.cle, x.v]));
+      for (const { cle, v } of saisies(c.contenu)) flux.push({ avant: deja.get(cle) ?? null, apres: v, mode: v.method || 'virement' });
+    }
+  }
+  const sans = flux.filter((f) => !f.apres.accountId);
+  if (!sans.length) return;
+  const neufs = sans.filter((f) => !f.avant), plan = neufs.length ? await lirePlan(tx, entreprise) : null;
+  for (const f of sans) {
+    const compte = f.avant ? f.avant.accountId : plan && compteAEcrire(plan, String(f.mode));
+    if (compte) f.apres.accountId = compte;
   }
 }

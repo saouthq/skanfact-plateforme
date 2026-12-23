@@ -54,9 +54,11 @@
       tableau(`journal-achats-${mois}.csv`, C.purchaseJournal(data, co, p), C.buyCsvColumns());
       tableau(`reglements-fournisseurs-${mois}.csv`, C.supplierPayments(data, co, p), C.supplierPayCsvColumns());
       if (!pageCachee('compta')) {
-        tableau(`ecritures-${mois}.csv`, C.livreJournal(data, co, p, {}), C.entryCsvColumns());
+        // (1.390.394) Un comptable hors de SkanFact n'a aucun mandat de paie : la paie y est en totaux, sans un salarié.
+        const totaux = { paieEnTotaux: true };
+        tableau(`ecritures-${mois}.csv`, C.livreJournal(data, co, p, totaux), C.entryCsvColumns());
         // Le FEC suit sa règle d'export : pas sans la paie, et pas s'il ne passerait pas l'import d'un logiciel comptable.
-        const fec = paieCachee() ? null : C.fecEntreprise(data, co, p);
+        const fec = paieCachee() ? null : C.fecEntreprise(data, co, p, totaux);
         if (fec && fec.ok) f.push({ nom: fec.nom, texte: fec.texte, sorte: 'fec' });
       }
       tableau(`impayes-au-${C.today()}.csv`, C.etatDesImpayes(data, co, undefined, o.auLivre()).lignes, COLS_IMPAYES_LIEN);

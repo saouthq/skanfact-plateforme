@@ -20,6 +20,7 @@ import { Refus } from '../erreurs.ts';
 import { soldesDeFactures } from '../ventes/reglements.ts';
 import { lienEcran } from '../ventes/situation.ts';
 import { refuserSiLectureSeule } from '../abonnement/condition.ts';
+import { compteAEcrire, lirePlan } from '../compta/porte.ts';
 import { appliquer, dossierPret, emettreDepuisV10 } from './dossier.ts';
 import { enNombreV10, type Json } from './lecture.ts';
 
@@ -130,8 +131,10 @@ async function ajouterPaiement(tx: Transaction, entreprise: string, utilisateur:
   if (!doc) return;
   const paiements = Array.isArray(doc.contenu.payments) ? doc.contenu.payments as Json[] : [];
   if (paiements.some((x) => x.id === id)) return;
+  // (1.390.394) Le compte où l'argent tombe s'écrit avec le paiement : le compte par défaut peut changer, pas ce qui est passé.
+  const accountId = compteAEcrire(await lirePlan(tx, entreprise), p.mode);
   await appliquer(tx, entreprise, utilisateur, [{ collection: 'documents', cle, rang: doc.rang, revision: Number(doc.revision), contenu: {
-    ...doc.contenu, payments: [...paiements, { id, date: p.date, amount: enNombreV10(p.montant), method: p.mode, reference: p.reference ?? '', accountId: '', note }],
+    ...doc.contenu, payments: [...paiements, { id, date: p.date, amount: enNombreV10(p.montant), method: p.mode, reference: p.reference ?? '', accountId, note }],
   } }], { serveur: true });
 }
 const idDuPaiement = (cle: string, id: string) => `cmd-pay-${empreinte(`${cle}/${id}`).slice(0, 24)}`;
