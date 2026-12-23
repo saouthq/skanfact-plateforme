@@ -146,7 +146,8 @@ describe('les fournisseurs 1.311.0 : un seul compte par fournisseur, sa devise, 
     // « Avant d'enregistrer » ne lui reproche plus de ne pas avoir de matricule tunisien ; sa carte dit « à l'étranger ».
     await expect.poll(() => txt('#ac-avant')).toContain('Fournisseur à l\'étranger : pas de matricule tunisien');
     expect(await txt('#ac-avant')).not.toContain('n\'a pas de matricule');
-    expect(await txt('#ac-sup')).toContain('Ferramenta Milano S.r.l. à l\'étranger · 20146 Milano, Italia');
+    // (1.390.388) La ville de sa case « Ville », plus la dernière ligne de son adresse.
+    expect(await txt('#ac-sup')).toContain('Ferramenta Milano S.r.l. à l\'étranger · Milan · ');
     await p.waitForTimeout(600);
     await photo('b-milan-euros');
 
