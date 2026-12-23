@@ -1223,7 +1223,7 @@
   // cabinet qui écrit à son client.
   function suggestionsMsg(d, retard) {
     if (!d) return [];
-    const prenom = String(d.contact || '').split(' ')[0];
+    const prenom = K.prenomDuContact(d.contact);
     const bonjour = prenom ? `Bonjour ${prenom}, ` : 'Bonjour, ';
     const mp = moisPrecedent(K.today().slice(0, 7));
     const l = [];
@@ -1318,7 +1318,7 @@
   function confierMsg(id) {
     const d = (S.dossiers || []).find(x => x.id === id);
     if (!d) return;
-    modal(`<h2>Confier ${esc(d.name)}</h2><p class="muted pc-m-sous">Qui suit le dossier : la saisie, la révision, les pièces, et cette conversation. ${esc(String(d.contact || d.name).split(' ')[0])} n'en voit rien.</p>${popConfier([d]).replace('class="row-menu cd-cf"', 'class="row-menu cd-cf cd-cf-modal"')}
+    modal(`<h2>Confier ${esc(d.name)}</h2><p class="muted pc-m-sous">Qui suit le dossier : la saisie, la révision, les pièces, et cette conversation. ${esc(d.contact ? K.prenomDuContact(d.contact) : d.name)} n'en voit rien.</p>${popConfier([d]).replace('class="row-menu cd-cf"', 'class="row-menu cd-cf cd-cf-modal"')}
       <div class="modal-actions"><button type="button" class="btn" data-x>Annuler</button></div>`, (m, close) => {
       $$('[data-cd-a]', m).forEach(b => { b.onclick = () => { close(); void confierA(b.dataset.cdA, [d]); }; });
       const x = $('[data-x]', m); if (x) x.onclick = close;
@@ -1499,13 +1499,13 @@
       aCote,
       contact: id => { const d = parId(id); return d ? [d.contact, d.contactRole].filter(Boolean).join(' · ') || null : null; },
       // Le prénom du contact ; sans contact connu, rien (« Message au client », pas « Message à Garage »).
-      prenom: id => { const d = parId(id); return String((d && d.contact) || '').split(' ')[0]; },
+      prenom: id => { const d = parId(id); return K.prenomDuContact(d && d.contact); },
       suggestions: id => suggestionsMsg(parId(id), retard),
       // « Saisir les N pièces » : elles s'ouvrent une par une dans « Pièces reçues » du dossier (le geste de chacune : saisir).
       saisirLot: id => { location.hash = '#/pieces/' + encodeURIComponent(id); },
       menu: id => [
         // (1.178.0, maquette « Messages ») « Confier à… » : qui suit le dossier ; le client n'en voit rien. La direction.
-        ...(dir ? [{ texte: 'Confier à…', sous: (() => { const d = parId(id); const eq = d ? equipeDe(d) : {}; const c = d ? String(d.contact || d.name).split(' ')[0] : 'le client'; return `${eq.suit ? `suivi par ${eq.suit.id === S.moi ? 'toi' : prenomDe(eq.suit)}` : aPlusieurs() ? 'personne ne le suit encore' : 'tu le tiens'} ; ${c} n'en voit rien`; })(), dessin: 'equipe', faire: () => confierMsg(id) }] : []),
+        ...(dir ? [{ texte: 'Confier à…', sous: (() => { const d = parId(id); const eq = d ? equipeDe(d) : {}; const c = d ? K.prenomDuContact(d.contact) || d.name : 'le client'; return `${eq.suit ? `suivi par ${eq.suit.id === S.moi ? 'toi' : prenomDe(eq.suit)}` : aPlusieurs() ? 'personne ne le suit encore' : 'tu le tiens'} ; ${c} n'en voit rien`; })(), dessin: 'equipe', faire: () => confierMsg(id) }] : []),
         { texte: 'Ouvrir le dossier', sous: 'le livre, mois par mois', dessin: 'piece', faire: () => { location.hash = '#/dossier/' + encodeURIComponent(id); } }],
       toastAnnuler: (texte, annuler) => toastUndo(texte, annuler),
       // « Écrire à plusieurs clients » : cochés d'avance ceux que le mois appelle (le mois d'avant sans pièces, ou en retard).
@@ -1620,7 +1620,7 @@
     demandePreparee = null;
     messagerieOuverte = api.messagerie.conversation(racine, id, {
       nom: d ? d.name : 'Ce client',
-      ...(d && d.contact ? { contactPrenom: String(d.contact).split(' ')[0] } : {}),
+      ...(d && d.contact ? { contactPrenom: K.prenomDuContact(d.contact) } : {}),
       toastAnnuler: (texte, annuler) => toastUndo(texte, annuler),
       demander: geste === 'demande',
       ...(prete ? { demandeTexte: prete } : {}),
@@ -4666,7 +4666,7 @@
     const em = etatsMessages.get(d.id) || {};
     const q = (questionsAttente || []).find(x => x.dossierId === d.id) || {};
     const nP = (comptesBarre.piecesParDossier && comptesBarre.piecesParDossier.get(d.id)) || 0;
-    const prenom = String(d.contact || '').split(' ')[0] || d.contact || '';
+    const prenom = K.prenomDuContact(d.contact);
 
     // L'année : douze mois.
     const mois = MOIS_CD.map((_, i) => `${annee}-${String(i + 1).padStart(2, '0')}`);
@@ -5069,13 +5069,11 @@
   // achat sans lien ne se propose pas à une pièce sans lien (Skander, 29/10/2026 : « à quoi ça sert si la pièce n'a rien à
   // voir ? ») ; il reste dans « Ce qui manque », et « Joindre à un achat… » le laisse choisir à la main.
   // a = { num, tiers, objet, montant, mois } ; x = { total, numero, fournisseur, texte, mois }.
-  const MOTS_VIDES_CL = new Set(['sarl', 'suarl', 'ste', 'societe', 'ets', 'etablissements', 'tunisie', 'tunis', 'cie', 'les', 'des', 'and', 'facture', 'ticket', 'achat', 'img', 'jpg', 'jpeg', 'png', 'pdf', 'scan', 'photo',
-    'janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre', 'mois']);
-  const motsCl = t => sansAccentsCl(t).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^\d+$/.test(w) && !MOTS_VIDES_CL.has(w));
+  const motsCl = t => K.motsDuNom(t); // (1.390.385) dans cabcore.js : le contrôle des doublons s'en sert aussi
   // Ce que vendent les fournisseurs que tout le monde connaît : « facture-electricite » est celle de la STEG, même si
   // l'écriture ne dit que « STEG ». Une liste courte, à compléter ; un mot qui n'y est pas ne relie rien.
   const VEND_CL = { steg: ['electricite', 'electrique', 'gaz'], sonede: ['eau'], ooredoo: ['telephone', 'internet', 'mobile', 'adsl', 'fibre'], orange: ['telephone', 'internet', 'mobile', 'adsl', 'fibre'], telecom: ['telephone', 'internet', 'mobile', 'adsl', 'fibre'], topnet: ['internet', 'adsl', 'fibre'], globalnet: ['internet', 'adsl', 'fibre'], agil: ['carburant', 'essence', 'gasoil'], shell: ['carburant', 'essence', 'gasoil'], oilibya: ['carburant', 'essence', 'gasoil'], star: ['carburant', 'essence', 'gasoil'], totalenergies: ['carburant', 'essence', 'gasoil'] };
-  const INDICES_CL = ['montant', 'numero', 'nom', 'objet', 'proche'];
+  const INDICES_CL = ['sur', 'montant', 'numero', 'ressemble', 'nom', 'objet', 'proche'];
   function indiceAchatCl(a, x) {
     const total = x.total == null || x.total === '' ? null : Number(x.total), m = Number(a.montant) || 0;
     if (total != null && m && Math.abs(m - total) < 0.0005) return 'montant';
@@ -5088,7 +5086,7 @@
     if (total != null && m && ecart >= -1 && ecart <= 32 && Math.abs(m - total) <= Math.max(1, m * 0.02)) return 'proche';
     return '';
   }
-  const POURQUOI_CL = { montant: 'Le même total que la pièce', numero: 'Le même numéro que la pièce', nom: 'Le même fournisseur que la pièce', objet: 'La pièce dit ce que l\'achat a payé', proche: 'Un total proche de celui de la pièce, le même mois' };
+  const POURQUOI_CL = { sur: 'Le même fournisseur et le même numéro que la pièce', ressemble: 'Le même fournisseur, le même total et la même date que la pièce', montant: 'Le même total que la pièce', numero: 'Le même numéro que la pièce', nom: 'Le même fournisseur que la pièce', objet: 'La pièce dit ce que l\'achat a payé', proche: 'Un total proche de celui de la pièce, le même mois' };
   const jourTunisCl = iso => new Date(iso).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' });
   const moisTunisCl = iso => jourTunisCl(iso).slice(0, 7);
   const heureCl = iso => new Date(iso).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: 'numeric', minute: '2-digit' }).replace(':', ' h ');
@@ -5106,7 +5104,7 @@
   const fichierDit = r => (r && r.path ? `Fichier enregistré dans tes téléchargements : ${r.path}` : 'Fichier enregistré.');
   const nomCompteCl = (livre, c, l) => (l && l.tiers && /^4[01]/.test(String(c))) ? l.tiers : ((((livre && livre.plan) || []).find(x => x.compte === String(c)) || {}).libelle || (l && l.libelle) || '');
   const quiCl = id => { if (!id) return 'le cabinet'; const c = (S.collaborateurs || []).find(x => x.id === id || x.utilisateur === id); return c ? String(c.nom || '').split(' ')[0] : 'le cabinet'; };
-  const prenomCl = t => String(t || '').split(' ')[0] || '';
+  const prenomCl = t => K.prenomDuContact(t); // (1.390.385, N4) « Dr Olfa Mansar » : Olfa
   // (1.390.299, coquille remontée : « de le client ») Un prénom manquant devient « le client » : « de » et « à » s'y contractent
   // (« du client », « au client ») et s'élident devant une voyelle (« d'Amine »).
   const deQui = q => (/^le client$/i.test(String(q)) ? 'du client' : /^[aeiouyhâàéèêëîïôûü]/i.test(String(q)) ? `d'${q}` : `de ${q}`);
@@ -6247,7 +6245,7 @@
       if (estPiece) voir.push(['historique', PC_IC.attente, 'Voir son historique', 'Reçue, rangée, jointe : qui et quand']);
       const ranger = [];
       // Joindre seulement s'il y a un achat à qui la joindre (la colonne de droite le dit sinon : « aucun achat n'attend »).
-      if (!x.classee && x.sorte === 'piece' && sansJustif.length) { const c = candidatsDe(x)[0]; ranger.push(['joindre', CD_IC.lien, 'Joindre à un achat déjà saisi', c ? `${c.num || c.titre} : ${POURQUOI_CL[indiceDe(c, x)].toLowerCase()}` : `${pl(sansJustif.length, 'achat attend', 'achats attendent')} un justificatif : choisir lequel`]); }
+      if (!x.classee && x.sorte === 'piece' && (sansJustif.length || autresAchats.length)) { const c = candidatsDe(x)[0]; ranger.push(['joindre', CD_IC.lien, 'Joindre à un achat déjà saisi', c ? `${c.num || c.titre} : ${POURQUOI_CL[indiceDe(c, x)].toLowerCase()}` : sansJustif.length ? `${pl(sansJustif.length, 'achat attend', 'achats attendent')} un justificatif : choisir lequel` : `${pl(autresAchats.length, 'achat')} au livre sans pièce : choisir lequel`]); }
       if (cour && !/^réponse\b/i.test(x.doc.titre) && !docs.some(y => y.rubrique === 'courrier' && y.titre === `Réponse · ${x.doc.titre}`.slice(0, 200))) ranger.push(['reponse', CD_IC.msg, 'Ranger sa réponse', 'La réponse du cabinet, à côté du courrier']);
       ranger.push(['remplacer', PC_IC.tourne, estPiece && x.photo ? 'Remplacer par une meilleure photo' : 'Remplacer le fichier', 'L\'ancien reste dans l\'historique']);
       if (estPiece) ranger.push(['mois', CL_SVG(IC_BARRE.echeances), 'Déplacer dans un autre mois', 'Si elle a été rangée au mauvais endroit']);
@@ -6305,13 +6303,18 @@
     const ditDe = x => ({ total: x.lu && (!x.lu.devise || x.lu.devise === 'TND') && x.lu.total ? x.lu.total : null, numero: x.lu && x.lu.numero, fournisseur: x.lu && x.lu.fournisseur,
       texte: `${nomFichierCl(x)} ${(x.p && x.p.texte) || ''}`, mois: x.mois });
     const objetE = e => `${e.libelle || ''} ${(e.lignes || []).map(l => l.libelle || '').join(' ')}`;
-    const indiceDe = (c, x) => indiceAchatCl({ num: c.num, tiers: c.titre, objet: objetE(c.e), montant: c.montant, mois: c.mois }, ditDe(x));
+    // (1.390.385, N17) Un achat saisi ou importé au cabinet, sans sa pièce : il ne se propose que s'il est (ou semble) la même
+    // facture ; un indice plus faible déclencherait à chaque loyer du même montant.
+    const autresAchats = items.filter(x => x.sorte === 'ecr' && x.rub === 'achats' && x.etat[1] !== 'sans justificatif');
+    const memeAchatDe = (c, x) => { const dit = ditDe(x), l = ((c.e.lignes || []).find(y => /^40/.test(String(y.compte)) && Number(y.credit) > 0)) || {}, m = v => Math.round((Number(v) || 0) * 1000);
+      return x.lu ? K.memeAchat({ four: dit.fournisseur, numero: dit.numero, ttc: m(dit.total), date: x.lu.date }, { tiers: l.tiers, piece: c.num, libelle: c.e.libelle, ttc: m(l.credit), date: c.e.date }) : ''; };
+    const indiceDe = (c, x) => (autresAchats.includes(c) ? memeAchatDe(c, x) : '') || indiceAchatCl({ num: c.num, tiers: c.titre, objet: objetE(c.e), montant: c.montant, mois: c.mois }, ditDe(x));
     const procheMois = x => (a, b) => Math.abs(Date.parse(`${a.mois}-15`) - Date.parse(`${x.mois}-15`)) - Math.abs(Date.parse(`${b.mois}-15`) - Date.parse(`${x.mois}-15`));
     // Les achats qu'un indice relie à la pièce, le plus sûr d'abord : seuls ceux-là se proposent.
-    const candidatsDe = x => sansJustif.map(c => ({ c, i: indiceDe(c, x) })).filter(o => o.i)
+    const candidatsDe = x => [...sansJustif.map(c => ({ c, i: indiceDe(c, x) })), ...autresAchats.map(c => ({ c, i: memeAchatDe(c, x) }))].filter(o => o.i)
       .sort((a, b) => INDICES_CL.indexOf(a.i) - INDICES_CL.indexOf(b.i) || procheMois(x)(a.c, b.c)).map(o => o.c);
     // Joindre à la main (la fenêtre) : tous les achats qui attendent, ceux qu'un indice relie en tête.
-    const aJoindreDe = x => { const cs = candidatsDe(x); return [...cs, ...[...sansJustif].filter(c => !cs.includes(c)).sort(procheMois(x))]; };
+    const aJoindreDe = x => { const cs = candidatsDe(x); return [...cs, ...[...sansJustif, ...autresAchats].filter(c => !cs.includes(c)).sort((a, b) => autresAchats.includes(a) - autresAchats.includes(b) || procheMois(x)(a, b))]; };
     // (1.173.0) Une pièce lue dont le total est celui d'un achat sans justificatif : sa ligne le dit (la maquette : « un achat
     // du même montant existe déjà : FA-0919, sans justificatif »).
     for (const x of items) {

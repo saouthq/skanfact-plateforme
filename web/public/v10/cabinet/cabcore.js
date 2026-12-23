@@ -1981,6 +1981,41 @@
     return { url: `mailto:${encodeURIComponent(o.to || '')}?${params(false)}`, bccInclus: false };
   }
 
+  // Les mots d'un nom de fournisseur qui le désignent : ni sa forme (SARL), ni « facture », ni un nom de mois seul.
+  const MOTS_VIDES = new Set(['sarl', 'suarl', 'ste', 'societe', 'ets', 'etablissements', 'tunisie', 'tunis', 'cie', 'les', 'des', 'and', 'facture', 'ticket', 'achat', 'img', 'jpg', 'jpeg', 'png', 'pdf', 'scan', 'photo',
+    'janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre', 'mois']);
+  const motsDuNom = t => sansAccents(t).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^\d+$/.test(w) && !MOTS_VIDES.has(w));
+  const nu = t => sansAccents(t).replace(/[^a-z0-9]/g, '');
+  // (1.390.385, N17) Le même fournisseur, écrit de deux façons : « PNEUS EXPRESS SUARL » et « Pneus Express ». Un nom sans
+  // aucun mot parlant (« 3M », une écriture sans tiers) n'est jamais celui d'un autre.
+  function memeFournisseur(a, b) {
+    const x = nu(a), y = nu(b);
+    if (!x || !y) return false;
+    if (x === y) return true;
+    const A = motsDuNom(a), B = motsDuNom(b), dans = (p, g) => p.every(w => g.includes(w));
+    return !!A.length && !!B.length && (dans(A, B) || dans(B, A));
+  }
+  // Une facture face à un achat du livre. a = { four, numero, ttc, date } ; b = { tiers, piece, libelle, ttc, date }, les
+  // montants en millimes. « sur » : le même fournisseur et le même numéro (la pièce, ou un mot ENTIER du libellé : « 55 »
+  // n'est pas dans « PE-552 ») ; un nom seulement voisin demande aussi le même total. « ressemble » : même fournisseur, même
+  // total, même jour (deux tickets de péage existent). Sinon rien.
+  function memeAchat(a, b) {
+    if (!a || !b || !memeFournisseur(a.four, b.tiers)) return '';
+    const memeTotal = Number(a.ttc) > 0 && Number(a.ttc) === Number(b.ttc);
+    const n = nu(a.numero), numero = n.length > 2 && (nu(b.piece) === n || String(b.libelle || '').split(/[\s·]+/).some(m => nu(m) === n));
+    if (numero && (memeTotal || nu(a.four) === nu(b.tiers))) return 'sur';
+    return numero || (memeTotal && !!a.date && String(a.date) === String(b.date)) ? 'ressemble' : '';
+  }
+  // (1.390.385, N4) Le prénom d'un interlocuteur : « Dr Olfa Mansar » se disait « Écrire à Dr… ». Un titre se saute tant qu'il
+  // reste un nom derrière ; un titre et un seul nom (« Dr Mansar ») se disent ensemble : ce n'est pas un prénom.
+  const TITRE = /^(?:dr|dre|docteur|pr|prof|professeur|m|mr|monsieur|mme|madame|mlle|mademoiselle|me|maitre)\.?$/;
+  function prenomDuContact(nom) {
+    const mots = String(nom || '').split('·')[0].trim().split(/\s+/).filter(Boolean);
+    let i = 0;
+    while (i < mots.length - 1 && TITRE.test(sansAccents(mots[i])) && !/^(?:et|and|&)$/i.test(mots[i + 1])) i++;
+    return i && i === mots.length - 1 ? `${mots[i - 1]} ${mots[i]}` : mots[i] || '';
+  }
+
   // 10.12.0 (U-07) — la palette connaît la comptabilité. « balance » rendait « Rien ne correspond. » :
   // elle ne cherchait que des clients, six pages et les panneaux des Réglages, alors que le comptable
   // passe ses journées dans les quatorze écrans d'un dossier. Chaque mot de la recherche désigne soit
@@ -2024,7 +2059,7 @@
     nbFr,
     parNom,
     mailtoUrl, MONTHS_FR, DEFAULT_SAISIE, TVA_PERIODS, REGIMES, RELANCE_WAYS, GESTES_DE_SAISIE, toucheEnDouble,
-    sansAccents, paletteCompta,
+    sansAccents, paletteCompta, motsDuNom, memeFournisseur, memeAchat, prenomDuContact,
     guidesDuDossier, dateTapee,
     monthLabel, moisTape, moisAffiche, monthListLabel, missingLabel, addMonth, monthsBetween, moisDeTravail, moisADeclarer, today, de, libelleLot,
     cleEcheance, echeanceDeposee,

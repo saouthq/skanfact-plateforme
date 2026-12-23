@@ -3041,16 +3041,30 @@
     const m = moisSx();
     const items = modeleCl(dossier, String(s.annee), s.livre);
     const sansJustif = items.filter(x => x.sorte === 'ecr' && x.etat[1] === 'sans justificatif');
+    const sansPiece = items.filter(x => x.sorte === 'ecr' && x.rub === 'achats').map(x => x.e.id);
     const conf = confianceSx(dossier);
     const liste = items.filter(x => (x.p || x.doc) && x.etat[2] === 'traiter' && x.rub === 'achats' && !['à importer', 'à ranger'].includes(x.etat[1]) && (x.etat[1] !== 'illisible' || x.p) && (!m || x.mois === m))
-      .map(x => ({ ...x, sx: quoiSx(x, sansJustif, conf) }))
+      .map(x => ({ ...x, sx: quoiSx(x, sansJustif, conf, sansPiece) }))
       // (1.390.360) À date égale, l'heure d'arrivée de la pièce puis sa clé : l'ordre ne dépendait que de celui du serveur, et
       // la pièce ouverte après une validation changeait d'une machine à l'autre (vu sur GitHub, 22/12/2026).
       .sort((a, b) => (a.sx.k === 'confiance') - (b.sx.k === 'confiance') || String(a.date).localeCompare(String(b.date))
         || String((a.p || {}).recueLe || '').localeCompare(String((b.p || {}).recueLe || '')) || String(a.k).localeCompare(String(b.k)));
     return { pret: true, liste, items };
   }
-  function quoiSx(x, sansJustif, conf) {
+  // (1.390.385, N17) Les achats du livre qui sont, ou pourraient être, CETTE facture, le plus sûr d'abord. Un avoir ne répète
+  // pas une facture : seules des pièces du même sens se comparent.
+  const memesAchatsSx = a => ecrituresSx().filter(y => achatSx(y) && y.id !== a.sauf && !y.contrepasseDe).map(y => {
+    const l = ligne40Sx(y) || {}, credit = mtSx(l.credit);
+    return (credit > 0) === !a.avoir ? { e: y, i: K.memeAchat(a, { tiers: nomTiersSx(y), piece: y.piece, libelle: y.libelle, ttc: credit > 0 ? ttcSx(y) : mtSx(l.debit), date: y.date }) } : { i: '' };
+  }).filter(o => o.i).sort((p, q) => (p.i === 'ressemble') - (q.i === 'ressemble'));
+  // Avant d'écrire : la question, avec l'achat déjà au livre. Vrai : on écrit.
+  async function pasDejaAuLivreSx(a) {
+    const o = memesAchatsSx(a)[0];
+    if (!o) return true;
+    const y = o.e;
+    return confirmDialog(o.i === 'sur' ? 'Déjà au livre ?' : 'Peut-être déjà au livre ?', `<p id="sx-deja-au-livre"><b>${esc(y.piece || 'Une écriture')}</b> de ${esc(nomTiersSx(y))}, du ${esc(fmtJourCourt(y.date))}, ${esc(dtSx(ttcSx(y)))} DT, ${o.i === 'sur' ? `porte déjà le numéro <b>${esc(a.numero)}</b>` : 'a le même fournisseur, le même total et la même date'}. L'écrire encore compterait la facture et sa TVA deux fois.</p>`, 'L\'écrire quand même', false, null, { prudent: true });
+  }
+  function quoiSx(x, sansJustif, conf, sansPiece) {
     if (x.etat[1] === 'illisible') return { k: 'illisible', ton: 'rouge', mot: 'illisible' };
     const e = x.numE ? ecrituresSx().find(y => y.id === x.numE) : null;
     if (x.etat[1] === 'à vérifier' && e) {
@@ -3065,6 +3079,10 @@
       const c = sansJustif.map(c2 => ({ c: c2, i: indiceAchatCl({ num: c2.num, tiers: c2.titre, objet: `${c2.e.libelle || ''} ${(c2.e.lignes || []).map(l => l.libelle || '').join(' ')}`, montant: c2.montant, mois: c2.mois }, dit) }))
         .filter(o => o.i).sort((a, b) => INDICES_CL.indexOf(a.i) - INDICES_CL.indexOf(b.i))[0];
       if (c) return { k: 'deja', e: c.c.e, i: c.i, ton: 'bleu', mot: 'déjà saisie ?' };
+      // (1.390.385, N17) Et parmi TOUS les achats sans pièce jointe, ceux du cabinet compris (saisis, importés) : la même facture
+      // venue du journal puis en photo entrait deux fois, et sa TVA avec elle.
+      const o = memesAchatsSx({ four: dit.fournisseur, numero: dit.numero, ttc: dit.total ? millimesSx(dit.total) : 0, date: x.lu && x.lu.date }).find(z => (sansPiece || []).includes(z.e.id));
+      if (o) return { k: 'deja', e: o.e, i: o.i, ton: 'bleu', mot: 'déjà saisie ?' };
     }
     if (x.lu && x.lu.devise && x.lu.devise !== 'TND') return { k: 'devise', ton: 'ambre', mot: 'en devises' };
     return { k: 'saisir', ton: 'ambre', mot: 'à saisir' };
@@ -3277,7 +3295,7 @@
 
   function ficheDejaSx(dossier, x) {
     const e = x.sx.e, lu = x.lu || null, qui = prenomCl(dossier.contact) || 'Le client';
-    const fort = x.sx.i === 'montant' || x.sx.i === 'numero';
+    const fort = ['montant', 'numero', 'sur'].includes(x.sx.i), duClient = e.source === 'skanfact', justifie = e.justifClient === true;
     const tiers = nomTiersSx(e), l40 = ligne40Sx(e) || {};
     const ttc = ttcSx(e), tva = tvaSx(e);
     const egal = (a, b) => a != null && b != null && a === b;
@@ -3286,17 +3304,17 @@
     const rang = (lab, a, b, ok) => `<tr><td class="mu">${lab}</td>${luQ ? `<td>${a == null ? '<span class="mu">—</span>' : esc(a)}</td>` : ''}<td>${esc(b)}</td><td class="ok">${ok ? CL_IC.ok : ''}</td></tr>`;
     const luTtc = lu && lu.total && (!lu.devise || lu.devise === 'TND') ? millimesSx(lu.total) : null;
     return `<div class="sx-fi" id="sx-fiche"><div class="sx-fi-t"><div><b>${esc(lu && lu.fournisseur ? `${lu.fournisseur}${lu.numero ? ` · facture ${lu.numero}` : ''}` : fichierSx(x).nom)}</b><small>${esc(deQuiSx(dossier, x))}</small></div><span class="cl-st bleu">${fort ? 'déjà saisie' : 'déjà saisie ?'}</span></div>
-      <div class="bandeau info sx-band">${SX_IC.lien}<span class="txt"><b>${fort ? 'Elle est déjà au livre' : 'Peut-être déjà au livre'} : ${esc(e.piece || 'un achat')}, sans justificatif</b><span>${esc(qui)} a saisi cet achat le ${esc(jjmm(e.date))} sans la pièce. ${esc(POURQUOI_CL[x.sx.i] || '')}. La saisir encore le compterait deux fois.</span></span></div>
+      <div class="bandeau info sx-band">${SX_IC.lien}<span class="txt"><b>${fort ? 'Elle est déjà au livre' : 'Peut-être déjà au livre'} : ${esc(e.piece || 'un achat')}${justifie ? '' : ', sans justificatif'}</b><span>${duClient ? `${esc(qui)} a saisi cet achat le ${esc(jjmm(e.date))} ${justifie ? 'avec son justificatif' : 'sans la pièce'}` : `Cet achat du ${esc(jjmm(e.date))} est au livre${e.statut === 'validee' ? '' : ', au brouillard'}, saisi ou importé au cabinet, sans sa pièce`}. ${esc(POURQUOI_CL[x.sx.i] || '')}. La saisir encore le compterait deux fois.</span></span></div>
       ${luQ ? '' : `<p class="sx-aide">La pièce n'est pas encore lue : compare-la à l'œil avec ce que dit ${esc(e.piece || 'l\'achat')}.</p>`}
       <table class="sx-t sx-cmp"><thead><tr><th></th>${luQ ? '<th>La pièce dit</th>' : ''}<th>${esc(e.piece || 'L\'achat')} dit</th><th></th></tr></thead><tbody>
         ${rang('Fournisseur', lu && lu.fournisseur ? lu.fournisseur : null, `${tiers || '—'}${l40.compte ? ` · ${l40.compte}` : ''}`, lu && normSx(lu.fournisseur) === normSx(tiers))}
         ${rang('Date', lu && lu.date ? fmtJourCourt(lu.date) : null, fmtJourCourt(e.date), lu && lu.date === e.date)}
         ${rang('Total TTC', luTtc != null ? dtSx(luTtc) : null, dtSx(ttc), egal(luTtc, ttc))}
         ${rang('TVA', null, tva ? `${dtSx(tva)} · ${tvaCompteSx()}` : 'aucune', false)}
-        <tr><td class="mu">Justificatif</td>${luQ ? '<td>cette pièce</td>' : ''}<td class="ambre">aucun</td><td></td></tr></tbody></table>
+        <tr><td class="mu">Justificatif</td>${luQ ? '<td>cette pièce</td>' : ''}<td class="${justifie ? '' : 'ambre'}">${justifie ? 'déjà joint par le client' : 'aucun'}</td><td></td></tr></tbody></table>
       <p class="sx-aide">La joindre complète ${esc(e.piece || 'l\'achat')}${tva ? ` : ses ${esc(dtSx(tva))} DT de TVA deviennent justifiés pour le contrôle` : ''}. ${e.statut === 'validee' ? `${esc(e.piece || 'L\'achat')} est validé : rien ne s'y modifie, la pièce s'y ajoute.` : 'Rien ne s\'y modifie : la pièce s\'y ajoute.'}</p>
-      <div class="sx-gestes"><button type="button" class="btn btn-primary" id="sx-joindre">${SX_IC.lien} Joindre à ${esc(e.piece || 'cet achat')} <kbd>↵</kbd></button><button type="button" class="btn" id="sx-pas-meme">Ce n'est pas la même : la saisir</button></div>
-      <p class="sx-touches">${SX_IC.clavier}<span><kbd>↵</kbd> joint et ouvre la pièce suivante · <kbd>Alt</kbd>+<kbd>→</kbd> la passe</span></p></div>`;
+      <div class="sx-gestes"><button type="button" class="btn${x.sx.i === 'ressemble' ? '' : ' btn-primary'}" id="sx-joindre">${SX_IC.lien} Joindre à ${esc(e.piece || 'cet achat')}${x.sx.i === 'ressemble' ? '' : ' <kbd>↵</kbd>'}</button><button type="button" class="btn" id="sx-pas-meme">Ce n'est pas la même : la saisir</button></div>
+      <p class="sx-touches">${SX_IC.clavier}<span>${x.sx.i === 'ressemble' ? '' : '<kbd>↵</kbd> joint et ouvre la pièce suivante · '}<kbd>Alt</kbd>+<kbd>→</kbd> la passe</span></p></div>`;
   }
 
   // (S1) Ce que SkanFact a contrôlé sur une pièce que le client a saisie lui-même, et ce qui reste à regarder.
@@ -3316,7 +3334,7 @@
     L.push(tva && tauxDeSx(e) === 'mixte' ? ['ok', 'La TVA écrite, à plusieurs taux', `${lignesTvaSx(e).map(l => l.libelle || l.compte).join(' · ')}${luT == null ? ' · à comparer à la pièce' : ''}`, dtSx(tva)]
       : tva ? [tauxVusSx().includes(tauxDeSx(e)) ? 'ok' : 'att', 'La TVA écrite', `${String(tauxDeSx(e)).replace('.', ',')} % de ${dtSx(ht)}${luT == null ? ' · à comparer à la pièce' : ''}`, dtSx(tva)] : ['info', 'Sans TVA', 'aucune TVA récupérable n\'est écrite', '']);
     const num = (lu && lu.numero) || '';
-    const memes = ecrituresSx().filter(y => y.id !== e.id && achatSx(y) && normSx(nomTiersSx(y)) === normSx(tiers) && ((num && `${y.libelle || ''} ${y.piece || ''}`.includes(num)) || (y.piece && y.piece === e.piece)));
+    const memes = memesAchatsSx({ four: tiers, numero: num || e.piece, ttc, date: e.date, sauf: e.id }).filter(o => o.i === 'sur').map(o => o.e);
     L.push(memes.length ? ['ko', `${num ? `Le numéro ${num}` : 'Ce numéro'} est saisi deux fois`, `aussi dans ${memes.map(y => y.piece || jjmm(y.date)).join(', ')}`, ''] : ['ok', `${num ? `Le numéro ${num}` : `${e.piece || 'Ce numéro'}`} n'est saisi qu'une fois`, `aucune autre pièce de ${tiers || 'ce fournisseur'} avec ce numéro`, '']);
     // Payée : la ligne du fournisseur lettrée, ou un relevé qui la paie (au même montant, ou net d'une retenue).
     const rel = ((livresState.livre && livresState.livre.releves) || []).flatMap(R => (R.lignes || []).map(l => ({ R, l })))
@@ -3631,6 +3649,7 @@
       return;
     }
     const s = livresState;
+    if (!await pasDejaAuLivreSx({ four: pr.f.four, numero: pr.f.piece, ttc: pr.E.ttc, date: pr.f.date })) return;
     try {
       const res = await api.saisir(dossier.id, s.annee, { date: pr.f.date, journal: pr.f.journal, piece: String(pr.f.piece || '').trim(), libelle: pr.E.lib, source: 'saisie', pieceJointe: null, lignes: versLeLivreSx(pr.E.lignes) });
       s.livre = res.livre;
@@ -3791,8 +3810,7 @@
     }
     const s = livresState;
     // (S4) Le même fournisseur, le même numéro : déjà au livre, on le dit avant d'écrire.
-    const deux = f.numero && ecrituresSx().find(y => achatSx(y) && normSx(nomTiersSx(y)) === normSx(f.four) && `${y.libelle || ''} ${y.piece || ''}`.includes(f.numero));
-    if (deux && !await confirmDialog('Déjà au livre ?', `<p>${esc(deux.piece || 'Une écriture')} du ${esc(fmtJourCourt(deux.date))} porte déjà le numéro <b>${esc(f.numero)}</b> de ${esc(f.four)}. L'écrire encore compterait la facture deux fois.</p>`, 'L\'écrire quand même')) return;
+    if (!await pasDejaAuLivreSx({ four: f.four, numero: f.numero || f.piece, ttc: E.ttc, date: f.date, avoir: f.avoir })) return;
     if (!await confirmerEcartsSx(fichierSx(x).nom, ecartsLuSx(x.lu, { total: f.devise ? null : E.ttc / 1000, numeros: `${f.numero || ''} ${f.piece || ''}`, piece: f.numero || f.piece, noms: f.four || '' }))) { const c = $('#sx-ttc'); if (c) c.focus(); return; }
     const ok = el && $$('#sx-ok, #sx-ok-valider', el); if (ok) ok.forEach(b => { b.disabled = true; });
     const banque = !f.devise && !f.avoir && f.paye ? ligneBanqueSx(E.ttc, f.date) : null;
@@ -5088,6 +5106,15 @@
     // point 8) : on peut valider quand même, ou le demander d'abord depuis la ligne.
     const sansJustif = cibles.filter(e => e.justifClient === false);
     const avert = sansJustif.length ? `<p class="small" id="lot-sans-justif"><b>${sansJustif.length > 1 ? `${sansJustif.length} achats du client n'ont pas de justificatif` : 'Un achat du client n\'a pas de justificatif'}</b> : ${sansJustif.slice(0, 5).map(e => esc(e.piece || e.libelle || '—')).join(', ')}${sansJustif.length > 5 ? '…' : ''}. Tu peux valider quand même, ou le lui demander d'abord (le menu de la ligne, « Demander le justificatif »).</p>` : '';
+    // (1.390.385, N17) Deux factures qui se ressemblent (l'une dans ce lot) se nomment : une fois validée, la TVA prise deux
+    // fois ne se rend que par une écriture de plus.
+    const vues = new Set();
+    const doubles = cibles.filter(e => achatSx(e) && !e.contrepasseDe).flatMap(e => {
+      const l = ligne40Sx(e) || {}, avoir = !(mtSx(l.credit) > 0);
+      return memesAchatsSx({ four: nomTiersSx(e), numero: e.piece, ttc: avoir ? mtSx(l.debit) : ttcSx(e), date: e.date, sauf: e.id, avoir }).slice(0, 1)
+        .filter(o => { const c = [e.id, o.e.id].sort().join('|'); if (vues.has(c)) return false; vues.add(c); return true; }).map(o => [e, o.e]);
+    });
+    const avertDouble = doubles.length ? `<div class="bandeau ambre lot-cas" id="lot-doubles">${EC_IC.alerte}<span class="txt"><b>${doubles.length > 1 ? `${doubles.length} achats ressemblent` : 'Un achat ressemble'} à un autre du livre</b><span>${doubles.slice(0, 5).map(([a, b]) => `${esc(a.piece || a.libelle || '—')} et ${esc(b.piece || b.libelle || '—')} (${esc(nomTiersSx(b))}, ${esc(dtSx(ttcSx(b)))} DT, le ${esc(jjmm(b.date))})`).join(' ; ')}${doubles.length > 5 ? '…' : ''}. La même facture saisie deux fois compterait sa TVA deux fois.</span></span></div>` : '';
     // (1.212.0, S8) La fenêtre LISTE ce qu'elle valide (pièce, libellé, montant), dit les cas à part (le compte d'attente),
     // et vérifie AVANT : l'équilibre de chacune, aucun mois déposé. Le bouton dit combien.
     const fausses = cibles.filter(e => !KC.soldeDeLignes(e.lignes).equilibre);
@@ -5102,7 +5129,7 @@
       ? `<p class="small lot-ok" id="lot-verif">${une ? 'Elle est équilibrée et ne tombe pas sur un mois déposé.' : 'Toutes sont équilibrées ; aucune ne tombe sur un mois déposé.'}</p>`
       : `<p class="small" id="lot-verif">${fausses.length ? `${pl(fausses.length, 'ne tombe pas juste', 'ne tombent pas juste')}` : ''}${fausses.length && deposes.length ? ' ; ' : ''}${deposes.length ? `${pl(deposes.length, 'tombe sur un mois déposé', 'tombent sur un mois déposé')}` : ''} : ${fausses.length ? (fausses.length + deposes.length > 1 ? 'elles ne seront pas validées, et te seront nommées' : 'elle ne sera pas validée, et te sera nommée') : (deposes.length > 1 ? 'la question suivante te demandera si elles se valident aussi' : 'la question suivante te demandera si elle se valide aussi')}.</p>`;
     const ok = await confirmDialog(`Valider ${une ? 'l\'écriture' : `les ${cibles.length} écritures`} ${quoi} ?`,
-      `<div class="lot-fen">${liste}${enDemande.length ? `<div class="bandeau ambre lot-cas" id="lot-demande">${EC_IC.alerte}<span class="txt"><b>${esc(enDemande.map(e => e.piece || e.libelle || '—').join(', '))} ${enDemande.length > 1 ? 'restent' : 'reste'} au brouillard</b><span>${enDemande.length > 1 ? 'Leur date est demandée' : 'Sa date est demandée'} à ${esc(prenomCl(dossier.contact) || 'le client')} : ${enDemande.length > 1 ? 'validées, elles ne changeraient' : 'validée, elle ne changerait'} plus de mois.</span></span></div>` : ''}${cas}${une
+      `<div class="lot-fen">${liste}${enDemande.length ? `<div class="bandeau ambre lot-cas" id="lot-demande">${EC_IC.alerte}<span class="txt"><b>${esc(enDemande.map(e => e.piece || e.libelle || '—').join(', '))} ${enDemande.length > 1 ? 'restent' : 'reste'} au brouillard</b><span>${enDemande.length > 1 ? 'Leur date est demandée' : 'Sa date est demandée'} à ${esc(prenomCl(dossier.contact) || 'le client')} : ${enDemande.length > 1 ? 'validées, elles ne changeraient' : 'validée, elle ne changerait'} plus de mois.</span></span></div>` : ''}${avertDouble}${cas}${une
         ? '<p class="small muted lot-regle">Une écriture validée reçoit son numéro et ne se modifie plus : une erreur se contre-passe.</p>'
         : '<p class="small muted lot-regle">Chacune reçoit son numéro et ne se modifie plus : une erreur se contre-passe.</p>'}${verif}${avert}</div>`,
       une ? 'Valider l\'écriture' : `Valider les ${cibles.length} écritures`);
@@ -7145,7 +7172,7 @@
   }
   function menuLigneEch(l, x) {
     const D = l.d;
-    const prenom = (String(D.contact || '').trim().split(/\s+/)[0]) || '';
+    const prenom = K.prenomDuContact(D.contact);
     const o = [
       x.t.sorte === 'mens' && ['sans', 'saisir', 'pieces', 'valider', 'prete'].includes(l.st) ? ['marquer-sans-livre', 'Marquer déposée…', 'Déposée avec des pièces reçues ailleurs, ou néant'] : null,
       x.t.sorte !== 'mens' && !x.pointee && !EC_FAIT(l.st) ? ['pointer-toute', `Marquer toute la ${minuscule(x.t.court)} déposée…`, 'Elle se pointe d\'un coup, pour tous ses dossiers'] : null,
@@ -7220,7 +7247,7 @@
     // (1.390.285, essai B n° 96) Un client de caisse (un café) envoie ses tickets Z en photo, et n'a pas toujours de relevé
     // suivi : la relance les propose aussi (pas cochés d'office), et son texte ne dit plus « seuls vos relevés ».
     const attendus = !mois.length || !relie ? [] : [`Vos relevés bancaires ${K.de(lesMois)}`, `Vos tickets Z de caisse ${K.de(lesMois)}`];
-    const bonjour = D.contact ? `Bonjour ${String(D.contact).split(' ')[0]}` : 'Bonjour';
+    const bonjour = D.contact ? `Bonjour ${K.prenomDuContact(D.contact)}` : 'Bonjour';
     const texte = o.texte || (!mois.length
       ? `${bonjour}, `
       : relie
@@ -7272,7 +7299,7 @@
       // remplace le message, rempli pour lui ({client} son prénom, {mois} les mois relancés), et se relit avant de partir.
       const bMod = $('#ec-modele', layer);
       if (bMod) bMod.onclick = () => api.modeles({
-        client: D.contact ? String(D.contact).split(' ')[0] : D.name,
+        client: D.contact ? K.prenomDuContact(D.contact) : D.name,
         mois: mois.length === 1 ? K.monthLabel(mois[0]) : mois.length ? lesMois : null,
         utiliser: t => { const z = $('#ec-msg', layer); if (!z) return; z.value = t; z.dispatchEvent(new Event('input', { bubbles: true })); z.focus(); },
       });

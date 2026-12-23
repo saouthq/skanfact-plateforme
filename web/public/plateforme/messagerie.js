@@ -1340,7 +1340,8 @@
         // demandées sans réponse, la plus ancienne d'abord ; et l'alerte par e-mail.
         const z = /** @type {HTMLElement} */ (o.coteEl || cote);
         if (o.coteEl) cote.hidden = true;
-        const prenom = String(o.contact || o.nom || '').split(/[\s·]/)[0] || 'ce client';
+        // (1.390.385, N4) Le prénom de l'interlocuteur ; sans lui, le nom ENTIER du client (« On attend de Maison », pour Maison Salma).
+        const prenom = (o.contact ? /** @type {any} */ (window).CabCore?.prenomDuContact(o.contact) : '') || o.nom || 'ce client';
         const qs = [...(lu.questions || []), ...anciennesQuestions].filter((q) => q.statut === 'envoyee' && !q.reponse);
         const ds = [...demandes().values()].filter((m) => !m.demande.recueLe);
         const jours = (/** @type {string} */ iso) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000));
