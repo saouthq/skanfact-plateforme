@@ -8963,6 +8963,23 @@
   let questionsAttenteRefus = null;
   // (1.168.0) Lu au moins une fois : avant, les Échéances se dessinent en squelette, sans rien affirmer.
   let questionsAttenteLues = false;
+  // (1.390.397) Ce que la réponse change se dessine quand la fenêtre ouverte se ferme. Un dossier accepté pose sa question
+  // (« À partir de quand… ? ») dès le premier dessin : la réponse arrivait dessous, et la liste restait sur « … » après Échap.
+  const PAGE_QUI_LIT_LE_RESUME = /^#\/(echeances|dossiers)(\/|$)/;
+  let dessinSousFenetre = null;
+  const fenetreOuverte = () => !!$('#modal-root').children.length || !!$('#palette-root');
+  function dessinerFenetreFermee() {
+    if (!fenetreOuverte()) { render(); return; }
+    if (dessinSousFenetre || !PAGE_QUI_LIT_LE_RESUME.test(location.hash)) return;
+    const ici = location.hash;
+    dessinSousFenetre = new MutationObserver(() => {
+      if (fenetreOuverte()) return;
+      dessinSousFenetre.disconnect(); dessinSousFenetre = null;
+      if (location.hash === ici) render();
+    });
+    dessinSousFenetre.observe(document.body, { childList: true });
+    dessinSousFenetre.observe($('#modal-root'), { childList: true });
+  }
   function chargerQuestionsAttente(redessiner) {
     const avant = JSON.stringify(questionsAttente);
     return api.questionsEnAttente().then(r => {
@@ -8971,7 +8988,7 @@
       questionsAttenteRefus = null;
       questionsAttenteLues = true;
       questionsAttente = Array.isArray(r) ? r : [];
-      if (redessiner && ((premiere && location.hash.startsWith('#/echeances')) || JSON.stringify(questionsAttente) !== avant) && !$('#modal-root').children.length && !$('#palette-root')) render();
+      if (redessiner && ((premiere && PAGE_QUI_LIT_LE_RESUME.test(location.hash)) || JSON.stringify(questionsAttente) !== avant)) dessinerFenetreFermee();
     }).catch(x => {
       const deja = questionsAttenteRefus;
       questionsAttenteRefus = x;

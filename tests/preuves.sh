@@ -39310,6 +39310,8 @@ prouver $'V43J — la carte du lien du mois reste muette dans une page d\'avant'
   $'if (!C.pieceParId) return {' $'if (false) return {' $'la carte du lien du mois, dans une page d\'avant la mise en ligne'
 prouver $'V43K — la copie du poste oublie la mission du cabinet' web/public/plateforme/pont.js \
   $'roles: [...mesRoles], mission: [...mission] } });' $'roles: [...mesRoles] } });' $'le pont transmet les rôles et les arrivées'
+prouver $'V43L — la liste des dossiers reste sur « … » après la question du début de mission' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (dessinSousFenetre || !PAGE_QUI_LIT_LE_RESUME.test(location.hash)) return;' $'return;' $'Dossiers relu au retour, le client dit'
 
 # 1.390.397 — les numéros de série choisis sur une facture jamais rouverte.
 prouver $'V44A — « Attribuer » ramène à une facture neuve et vide' modules/socle/ecrans/entreprise/app-1.js \
