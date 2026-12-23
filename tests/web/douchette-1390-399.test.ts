@@ -1,4 +1,4 @@
-// La douchette compte partout (1.390.398, essai de Salma, S38, S42, S43 ; docs/caisse.md, « La douchette hors de la vente ») :
+// La douchette compte partout (1.390.399, essai de Salma, S38, S42, S43 ; docs/caisse.md, « La douchette hors de la vente ») :
 //   - à la réception d'une commande, chaque scan ajoute un à la bonne ligne, où que soit le curseur ; un code-barres n'est jamais une quantité ;
 //   - à l'inventaire, le scan compte, et montre la ligne ;
 //   - à la caisse, un code que le serveur cherche appartient au ticket où il a été scanné : annulé, l'article ne tombe pas dans le suivant.
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { atelier, jourDe, net, type Obj } from './atelier-ventes.ts';
 
 describe('la douchette hors de la vente', () => {
-  const a = atelier('douchette-1390-398');
+  const a = atelier('douchette-1390-399');
   const jour = jourDe(0);
   // Une touche toutes les quatre millisecondes, puis Entrée : l'heure est donnée au navigateur, une machine chargée ne la change pas.
   const douchette = async (cx: BrowserContext, p: Page) => {

@@ -493,19 +493,14 @@
   const ICI = typeof document !== 'undefined' && document.currentScript instanceof HTMLScriptElement ? document.currentScript.src
     : typeof location !== 'undefined' ? location.href : '';
   /** @type {Promise<boolean> | null} */ let chargement = null;
-  const charger = () => (w.SkanAbonnementPage ? Promise.resolve(true) : (chargement = chargement || new Promise((ok) => {
-    const s = document.createElement('script');
-    s.src = new URL('abonnement-page.js', ICI).href;
-    s.onload = () => ok(!!w.SkanAbonnementPage);
-    s.onerror = () => { s.remove(); ok(false); };
-    document.head.appendChild(s);
-  }).then((ok) => { if (!ok) chargement = null; return ok; })));
+  const charger = () => (w.SkanAbonnementPage ? Promise.resolve(true) : (chargement = chargement
+    || w.SkanEcrans.charger(new URL('abonnement-page.js', ICI).href).then((/** @type {boolean} */ ok) => { if (!ok) chargement = null; return ok; })));
   /** @param {HTMLElement} el @param {any} o */
   async function dessiner(el, o) {
     if (!w.SkanAbonnementPage) {
       el.innerHTML = '<div class="abo"><p class="small muted" role="status">Ouverture de ton abonnement…</p></div>';
       if (!(await charger())) {
-        if (el.isConnected) el.innerHTML = '<div class="abo"><div class="panel"><b>Ton abonnement ne s\'est pas ouvert.</b><p>Vérifie la connexion, puis rouvre cette page.</p></div></div>';
+        if (el.isConnected) el.innerHTML = `<div class="abo"><div class="panel"><b>Ton abonnement ne s'est pas ouvert.</b><p>${w.SkanEcrans.pourquoi('Vérifie la connexion, puis rouvre cette page.')}</p></div></div>`;
         return;
       }
     }

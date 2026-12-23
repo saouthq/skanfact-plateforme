@@ -132,12 +132,12 @@
   function save(immediate) {
     try { window.__data = data; } catch (_) {}   // visible depuis les tests de bout en bout
     rappelerModules();
-    clearTimeout(saveTimer);
+    clearTimeout(saveTimer); saveTimer = null;
     const doSave = () => bridge.saveData(data)
       .then(r => { if (fermerEchec) fermerEchec(); if (r && r.matriculeRefuse) matriculeRefuse(r.matriculeRefuse); if (r && r.conflict) return resolveConflict(r); })
       .catch(echecEnregistrement);
     if (immediate) return doSave();
-    saveTimer = setTimeout(doSave, 300);
+    saveTimer = setTimeout(() => { saveTimer = null; doSave(); }, 300);
   }
 
   // 10.0.1 — Ce chemin-ci affichait `e.message` brut : le SEUL des trente endroits de ce fichier
@@ -730,17 +730,19 @@
   // (`guide-textes.js`, coupé de guide.js à la construction) et les visites guidées (`visite.js`, `visites.js`) se
   // chargent au premier geste qui les demande, une fois ; le service des écrans les garde alors pour le hors-ligne. Un
   // script qui ne vient pas (sans réseau, jamais gardé) rend « false », et le prochain geste réessaie.
+  // (1.390.393) Par la porte commune (plateforme/version-ecrans.js) : un écran d'une autre version que la page ne se joue pas. `fond` :
+  // personne ne l'a demandé (une invitation, un contrôle d'avance) ; il ne recharge rien. `pasCharge` : la phrase juste d'un refus.
   const scriptsCharges = new Map();
-  function chargerScript(nom) {
-    if (!scriptsCharges.has(nom)) scriptsCharges.set(nom, new Promise(ok => {
-      const s = document.createElement('script');
-      s.src = new URL(nom, document.baseURI).href;
-      s.onload = () => ok(true);
-      s.onerror = () => { scriptsCharges.delete(nom); s.remove(); ok(false); };
-      document.head.appendChild(s);
+  function chargerScript(nom, fond) {
+    if (!scriptsCharges.has(nom)) scriptsCharges.set(nom, window.SkanEcrans.charger(nom, { fond: !!fond }).then(ok => {
+      if (!ok) scriptsCharges.delete(nom);
+      return ok;
     }));
     return scriptsCharges.get(nom);
   }
+  const pasCharge = phrase => window.SkanEcrans.pourquoi(phrase);
+  // Pour un geste : la phrase, sauf quand « SkanFact a été mis à jour : recharge… » est déjà à l'écran, avec son bouton.
+  const direPasCharge = phrase => { if (pasCharge(phrase) === phrase) toast(phrase, true); };
   // (1.334.1, L10 ; docs/leger.md) Le même contrat pour une feuille de style qu'une page attend avant de se dessiner :
   // chargée une fois, « false » sans réseau (le prochain geste réessaie), gardée par le service des écrans au passage. Elle
   // se pose juste après `apres` (une feuille de la page) : sa place dans la cascade reste celle qu'elle avait dans la page.
@@ -773,7 +775,7 @@
     : Promise.all([chargerScript('../plateforme/messagerie.js'), chargerFeuille('../plateforme/messagerie-fil.css', '../plateforme/messagerie.css')])
       .then(([script, feuille]) => {
         if (script && feuille && window.SkanMessagerie) return window.SkanMessagerie;
-        throw new Error('La messagerie ne s\'est pas chargée : vérifie la connexion, puis réessaie.');
+        throw new Error(pasCharge('La messagerie ne s\'est pas chargée : vérifie la connexion, puis réessaie.'));
       });
   // (1.388.22, L14 ; docs/leger.md) « Ton compte » et « Tes appareils » (compte.js, 45 Ko) ne servent qu'aux Paramètres :
   // ils partent quand l'onglet se dessine, plus avec la première ouverture. Leur feuille (compte.css) reste dans la page :
@@ -785,14 +787,14 @@
     .then(([script, feuille]) => !!(script && feuille));
   window.SkanChargerCompte = (el) => (window.SkanCompte ? Promise.resolve(true) : chargerScript('../plateforme/compte.js')).then(ok => {
     if (ok && window.SkanCompte) return window.SkanCompte;
-    if (el) el.innerHTML = '<p class="small cpt-alerte" role="alert">« Ton compte » ne s\'est pas chargé : vérifie la connexion, puis réessaie.</p>';
+    if (el) el.innerHTML = `<p class="small cpt-alerte" role="alert">${pasCharge('« Ton compte » ne s\'est pas chargé : vérifie la connexion, puis réessaie.')}</p>`;
     return null;
   });
   // (1.390.391, L22 ; docs/leger.md) Le lecteur des tableurs (tableur.js) attend la première liste qu'on importe, l'état des
   // sauvegardes (sauvegardes.js) son panneau des Réglages : le pont les demande ici. Sans réseau, le refus se dit.
   const aLaDemande = (nom, fichier, quoi) => () => (window[nom] ? Promise.resolve(true) : chargerScript(fichier)).then(ok => {
     if (ok && window[nom]) return window[nom];
-    throw new Error(`${quoi} ne s'est pas chargé : vérifie la connexion, puis réessaie.`);
+    throw new Error(pasCharge(`${quoi} ne s'est pas chargé : vérifie la connexion, puis réessaie.`));
   });
   window.SkanChargerTableur = aLaDemande('SkanTableur', '../plateforme/tableur.js', 'Le lecteur des tableurs');
   window.SkanChargerSauvegardes = aLaDemande('SkanSauvegardes', '../plateforme/sauvegardes.js', 'L\'état des sauvegardes');
@@ -800,8 +802,8 @@
   const textesPrets = () => !G.textesPrets || G.textesPrets();
   // (1.390.71, L16 ; docs/leger.md) La facture électronique (teif.js, 12 Ko) ne part plus avec la page : elle se charge quand
   // on lit ou écrit un fichier El Fatoora, et à l'ouverture d'une facture d'une entreprise qui y est soumise.
-  const chargerTeif = () => (window.SkanTeif ? Promise.resolve(true) : chargerScript('teif.js'));
-  const chargerTextes = () => (textesPrets() ? Promise.resolve(true) : chargerScript('guide-textes.js').then(ok => ok && textesPrets()));
+  const chargerTeif = fond => (window.SkanTeif ? Promise.resolve(true) : chargerScript('teif.js', fond));
+  const chargerTextes = fond => (textesPrets() ? Promise.resolve(true) : chargerScript('guide-textes.js', fond === true).then(ok => ok && textesPrets()));
   const SANS_RESEAU_AIDE = 'L\'aide n\'est pas encore sur ce poste, et le réseau manque : elle se charge dès qu\'il revient.';
   function info(key) {
     const x = G.INFO[key];
@@ -999,7 +1001,7 @@
       if ($('#info-pop') !== pop) return;
       if (ok && G.INFO[btn.dataset.info] && G.INFO[btn.dataset.info].d != null) { openInfoPop(btn); return; }
       const attente = $('[data-ip-attente]', pop);
-      if (attente) attente.textContent = SANS_RESEAU_AIDE;
+      if (attente) attente.textContent = pasCharge(SANS_RESEAU_AIDE);
     });
     // Le lien ferme la bulle : sans ça, elle restait ouverte par-dessus l'article qu'elle vient d'ouvrir.
     const lien = $('.ip-more a', pop);
@@ -2696,6 +2698,23 @@
     dirtyReported = d;
     bridge.setDirty(d);
   }
+  // (1.390.393) Avant qu'une mise à jour recharge la page (plateforme/version-ecrans.js, qui regarde déjà les fenêtres et la case
+  // active) : d'elle-même, seulement sans pièce en saisie, ni lot que l'IA lit, ni photo qui attend le réseau, et si tout ce qui est
+  // fait est parti ; par le bouton, après la question de toute sortie.
+  const enSaisie = () => !!(guard && guard.dirty()) || !!lotEnCours || photosEnAttente.size > 0;
+  const toutEstParti = async () => {
+    if (saveTimer) await save(true);
+    const occupe = () => window.Socle.porte('pont').dossier.etat().occupe;
+    for (let i = 0; i < 40 && occupe(); i++) await new Promise(r => setTimeout(r, 250));
+    return !occupe();
+  };
+  window.__rechargeable = async () => !enSaisie() && await toutEstParti() && !enSaisie();
+  window.__avantDeRecharger = async () => {
+    if (!await leaveOk()) return false;
+    if (await toutEstParti()) return true;
+    toast('Ce que tu viens de faire part encore au serveur : recharge dans un instant.', true);
+    return false;
+  };
   // Demande à l'utilisateur avant de perdre son travail. Résout true si on peut continuer.
   async function leaveOk() {
     if (!guard || !guard.dirty()) return true;
@@ -5269,7 +5288,7 @@
         return;
       }
       if (/xml/i.test(r.type) && r.blob) {
-        Promise.all([r.blob.text(), chargerTeif()]).then(([t]) => {
+        Promise.all([r.blob.text(), chargerTeif(true)]).then(([t]) => {
           if (!window.SkanTeif) return;
           const l = window.SkanTeif.lireTeif(t, company()); if (!l.ok || !b.isConnected) return;
           const x = l.lecture, cu = x.currency || company().currency, mt = v => C.money(v, null, C.decimalsFor(cu));
@@ -10487,7 +10506,7 @@
     if ($('#lien-client')) $('#lien-client').onclick = () => bridge.lienClient(docById(doc.id) || doc, modal);
     if ($('#as-template')) $('#as-template').onclick = () => saveAsTemplate(doc);
     if ($('#ticket-facture')) $('#ticket-facture').onclick = () => { const f = C.factureDuTicket(data, doc.id); if (f) navigate('#/doc/' + f.id); else void factureDeTicket('ouvrir', docById(doc.id) || doc); };
-    if (company().efacture && !aVenir('efacture') && ['facture', 'avoir'].includes(doc.type)) chargerTeif();
+    if (company().efacture && !aVenir('efacture') && ['facture', 'avoir'].includes(doc.type)) chargerTeif(true);
     if ($('#teif')) $('#teif').onclick = () => exporterTeif(docById(doc.id) || doc);
     if ($('#signer')) $('#signer').onclick = () => bridge.signerPiece(docById(doc.id) || doc, modal, () => exporterTeif(docById(doc.id) || doc));
     if ($('#make-recurring')) $('#make-recurring').onclick = () => recurrenceForm(recurrenceFromInvoice(doc), () => { toast('Contrat créé'); navigate('#/contrats'); });
@@ -12357,7 +12376,7 @@
     return true;
   }
   async function exporterTeif(doc) {
-    if (!await chargerTeif()) return toast('La facture électronique ne s\'est pas chargée : vérifie la connexion, puis réessaie.', true);
+    if (!await chargerTeif()) return direPasCharge('La facture électronique ne s\'est pas chargée : vérifie la connexion, puis réessaie.');
     const T = window.SkanTeif;
     // (1.390.392) La même identité que la pièce imprimée : celle de l'émission, complétée de la fiche du jour pour ce qui manquait.
     const { client: cl, company: co } = C.identiteDeLaPiece(doc, clientById(doc.clientId), company(), true);
@@ -14114,7 +14133,7 @@
         // orange, sous le prix, tant qu'on n'a pas retouché le prix — un toast à coche verte s'effaçait comme un succès,
         // et la facture sortait 16,501 pour un rayon à 16,500.
         let ecartTtc = '';
-        // (1.390.398, essai S1) L'article d'avant, vendu à un millime de son étiquette : dit sous le prix, avec le geste qui le remet juste.
+        // (1.390.399, essai S1) L'article d'avant, vendu à un millime de son étiquette : dit sous le prix, avec le geste qui le remet juste.
         const proche = () => {
           const e = comptoir && !tapeTtc && !tapeHt && !tauxFabrique() && Number(champTva.value) === Number(it.vatRate) ? C.etiquetteProbable(it, company()) : 0;
           return e ? `À la caisse : <b>${h(C.money(ttcAuComptoir(it), company().currency))}</b>. Ton étiquette dit ${enChamp(e)} ? <button type="button" class="btn btn-sm" id="cat-etiquette">Vendre à ${enChamp(e)}</button>` : '';
@@ -14776,7 +14795,7 @@
   }
 
   const ttcAuComptoir = c => C.round3((Number(c.unitPrice) || 0) * (1 + (Number(c.vatRate) || 0) / 100));
-  // (1.390.398, essai S1) Coché, l'article prend son prix d'étiquette ; décoché, son prix vient bien du hors taxe, et la question ne revient pas.
+  // (1.390.399, essai S1) Coché, l'article prend son prix d'étiquette ; décoché, son prix vient bien du hors taxe, et la question ne revient pas.
   function remettreLesEtiquettes(articles, done) {
     const cur = company().currency;
     modal(`<h2>Remettre le prix de l'étiquette</h2>
@@ -14990,7 +15009,7 @@
     // à ajuster (les exemples de l'assistant) ou, sinon, les modèles prêts. Rien tant que le catalogue est vide : son premier
     // écran le dit mieux que des zéros.
     const chiffreC = (lbl2, val, sous, ton, bulle, aller) => `<div class="mg-chiffre"${aller ? ` data-aller="${aller}" role="button" tabindex="0"` : ''}><span class="mu">${lbl2}${bulle ? ' ' + info(bulle) : ''}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
-    // (1.390.398, essai S1) Les articles que la caisse vend à un millime de leur étiquette. « Rien ne me le dit » : on le dit ici, et on corrige
+    // (1.390.399, essai S1) Les articles que la caisse vend à un millime de leur étiquette. « Rien ne me le dit » : on le dit ici, et on corrige
     // d'un geste, article par article ; rien ne change tout seul.
     const drawEtiquettes = () => {
       const el = $('#cat-etiquettes'); if (!el) return;
@@ -17413,7 +17432,7 @@
     // (1.273.0, L9) La recherche cherche aussi dans les visites et dans le corps des articles : ouvrir la palette les
     // charge, et ses résultats se refont dès qu'ils sont là (sans réseau, elle cherche dans le reste).
     if (!visitesChargees() || !textesPrets()) {
-      Promise.all([chargerVisites(true), chargerTextes()]).then(() => {
+      Promise.all([chargerVisites(true), chargerTextes(true)]).then(() => {
         if (root.hidden || !input.isConnected) return;
         visitesPal = lesVisitesPal();
         draw();
@@ -18966,7 +18985,7 @@
   }
   const receptionsDeCommandeUI = id => receptionsF().filter(r => r.orderId === id && !/^annul/.test(r.status || ''));
 
-  // (1.390.398, S38 et S43) La douchette hors de la caisse. Elle tape comme un clavier, plus vite qu'une main, puis Entrée : où que soit le
+  // (1.390.399, S38 et S43) La douchette hors de la caisse. Elle tape comme un clavier, plus vite qu'une main, puis Entrée : où que soit le
   // curseur, `lire` reçoit le code, et la case où il vient de s'écrire reprend ce qu'elle disait. S'arrête quand `repere` quitte la page.
   // `actif` : la page l'écoute encore, et cette partie-là se voit (l'onglet Inventaire du stock).
   function ecouterLaDouchette(repere, lire, actif) {
@@ -19042,7 +19061,7 @@
     };
     // Le résumé suit la saisie (joué à la souris : 30 sacs au lieu de 40 laissaient la valeur de 40).
     const resumeR = () => {
-    // (1.390.398, S38) Un code-barres tombé dans la case n'est pas de la marchandise : ni reçu, ni compté dans la valeur.
+    // (1.390.399, S38) Un code-barres tombé dans la case n'est pas de la marchandise : ni reçu, ni compté dans la valeur.
     const recu = l => (!ro && C.quantiteImpossible(l.qty) ? 0 : Number(l.qty) || 0);
     const lignesRecues = r.lines.filter(l => recu(l) > 0).length;
     const valeurR = C.round3(r.lines.reduce((a, l) => a + recu(l) * (Number(l.unitPrice) || 0), 0));
@@ -19117,7 +19136,7 @@
         : `<div class="warn-box">${trop.map(h).join('<br>')}. Vérifie avant de valider : ce qui est reçu en plus entre quand même en stock.</div>`;
     };
     $$('[data-rq]').forEach(el => { el.oninput = () => { r.lines[Number(el.dataset.rq)].qty = lireChiffre(el); touch(); avis(); $('#rec-totaux').innerHTML = resumeR(); }; });
-    // (1.390.398, S38) Chaque article scanné ajoute un à sa ligne. Les quantités arrivent préremplies avec ce que la commande attend : au
+    // (1.390.399, S38) Chaque article scanné ajoute un à sa ligne. Les quantités arrivent préremplies avec ce que la commande attend : au
     // premier scan, celles des articles à code repartent de zéro (sinon on validerait une livraison sans l'avoir déballée), et se remettent.
     const redireLignes = () => { $$('[data-rq]').forEach(el => { el.value = frChiffre(r.lines[Number(el.dataset.rq)].qty); }); avis(); $('#rec-totaux').innerHTML = resumeR(); };
     const compterScan = code => {
@@ -19166,7 +19185,7 @@
     if ($('#save')) $('#save').onclick = () => { if (enregistrer(false)) { toast('Réception enregistrée (brouillon) : rien n\'est reçu tant qu\'elle n\'est pas validée.'); render(true); } };
     if ($('#rec-valider')) $('#rec-valider').onclick = async () => {
       // (DIR-6) Plus que ce qui reste commandé : on demande avant de valider (la réception validée entre en stock, et ne se
-      // modifie plus). On ne refuse pas : un fournisseur livre parfois plus. Un code-barres dans la case, si (1.390.398).
+      // modifie plus). On ne refuse pas : un fournisseur livre parfois plus. Un code-barres dans la case, si (1.390.399).
       if (refuserQuantiteImpossible($$('[data-rq]'))) return;
       const t = tropRecu();
       if (t.length && !await confirmDialog(`${t.join(' ; ')}. Le surplus entre en stock avec la réception. C'est bien ce que tu as reçu ?`, 'Valider quand même', undefined, { titre: 'Plus que ce qui reste commandé' })) return;
@@ -19266,7 +19285,7 @@
   const deLaLecture = nom => (...a) => ecranLecture[nom](...a);
   const [lectureOk, ligneRetiree, majLu, ocrReviewForm, resteDeLecture, texteBandeauLu] =
     ['lectureOk', 'ligneRetiree', 'majLu', 'ocrReviewForm', 'resteDeLecture', 'texteBandeauLu'].map(deLaLecture);
-  const ouvrirSerie = id => chargerLecture().then(ok => (ok ? ecranLecture.ouvrirSerie(id) : toast(SANS_RESEAU_LECTURE, true)));
+  const ouvrirSerie = id => chargerLecture().then(ok => (ok ? ecranLecture.ouvrirSerie(id) : direPasCharge(SANS_RESEAU_LECTURE)));
   const pageSerie = attendreAvant(() => !!ecranLecture, chargerLecture, 'Vérifier les factures lues', SANS_RESEAU_LECTURE, () => ecranLecture.vueVerifierSerie());
   const pageAchatLu = attendreAvant(() => !!ecranLecture, chargerLecture, 'Achat', SANS_RESEAU_LECTURE, parts => routes.achat(parts));
 
@@ -19857,7 +19876,7 @@
   let dossierEnCours = null;
   const avecDossier = geste => Promise.all([chargerScript('../plateforme/dossier.js'), chargerFeuille('../plateforme/dossier.css', '../plateforme/piece.css')])
     .then(([script, feuille]) => {
-      if (!script || !feuille || !window.SkanDossier) return toast('L\'import d\'un dossier ne s\'est pas chargé : vérifie la connexion, puis réessaie.', true);
+      if (!script || !feuille || !window.SkanDossier) return direPasCharge('L\'import d\'un dossier ne s\'est pas chargé : vérifie la connexion, puis réessaie.');
       return geste(window.SkanDossier({ $, $$, h, pl, lfIc, toast, modal, C, bridge, plainError, render, enLecture, refusLecture, licenceBlock, company,
         donnees: () => data, ouvrirSerie, importerPlusieurs, importerTableau, importerUnFichierIA, lotEnCours: () => lotEnCours,
         dossier: d => (d === undefined ? dossierEnCours : (dossierEnCours = d)) }));
@@ -22449,8 +22468,8 @@
       const nom = r.nom ? `« ${r.nom} »` : 'Ce fichier';
       const suite = 'Choisis le fichier XML que ton fournisseur ou la plateforme El Fatoora t\'a envoyé, ou saisis la pièce à la main.';
       if (!r.ok) return refusTeif(`${nom} ne se lit pas`, `${r.motif} ${suite}`);
-      if (!await chargerTeif()) return refusTeif(`${nom} ne se lit pas`, 'La lecture des factures électroniques ne s\'est pas chargée : vérifie la connexion, puis réessaie.');
-      if (!await chargerLecture()) return infoDialog('La lecture ne s\'est pas chargée', 'Vérifie la connexion, puis réessaie.');
+      if (!await chargerTeif()) return refusTeif(`${nom} ne se lit pas`, pasCharge('La lecture des factures électroniques ne s\'est pas chargée : vérifie la connexion, puis réessaie.'));
+      if (!await chargerLecture()) return infoDialog('La lecture ne s\'est pas chargée', pasCharge('Vérifie la connexion, puis réessaie.'));
       const l = window.SkanTeif.lireTeif(r.texte, company());
       if (!l.ok) return refusTeif(`${nom} n'est pas une facture électronique`, `SkanFact y cherche une facture El Fatoora et n'en trouve pas. ${suite}`, l.motif);
       const fichier = { name: r.nom, path: r.chemin || '', size: r.taille != null ? r.taille : (r.texte || '').length };
@@ -22530,7 +22549,7 @@
         if (prete || annulee() || !document.contains(head)) return;
         // (1.390.391) Sans l'écran qui la montre, la même suite qu'une lecture manquée : la photo se joint (et attend le réseau).
         fermerLecture();
-        return lectureManquee(file, { horsLigne: true, message: 'La lecture ne s\'est pas chargée : vérifie la connexion, puis réessaie.' }, opts);
+        return lectureManquee(file, { horsLigne: true, message: pasCharge('La lecture ne s\'est pas chargée : vérifie la connexion, puis réessaie.') }, opts);
       }
       try { read = opts.lu || await bridge.ocrRead(file.path, opts); }
       catch (e) {
@@ -22849,7 +22868,7 @@
       const zonesLues = luParIA && Array.isArray(luParIA.zones) ? luParIA.zones : [];
       panneauJustificatifs(el, {
         ownerId: p.id, list, etat: etatJustifs, titres: ['Justificatif', 'Justificatifs'],
-        vide: `<button type="button" class="ac-vide-j" id="add-att">${lfIc('photo', 26, 1.6)}<b>Pas de justificatif</b><span>Photographie la pièce, ou glisse-la ici : sans elle, ni la charge ni la TVA ne sont récupérables.</span></button>`,
+        vide: `<button type="button" class="ac-vide-j" id="add-att">${lfIc('photo', 26, 1.6)}<b>Pas de justificatif</b><span>Photographie la pièce, ou glisse-la ici : en cas de contrôle, ni la charge ni la TVA ne tiennent sans elle.</span></button>`,
         zones: a => (luParIA && a.name === luParIA.photo ? zonesLues : []),
         joindre: choisirEtJoindre,
         retirer: async a => {

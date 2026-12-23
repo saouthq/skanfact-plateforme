@@ -377,6 +377,33 @@ Le levier : le plus gros morceau que l'arrivée ne montre pas, l'écran de la pa
   `tests/web/leger.test.ts` refuse que `paie.js` revienne avant le premier dessin ; `tests/web/paie-maquette-1334.test.ts` joue
   la palette, la fusion et le hors-ligne (preuves V34H à V34K).
 
+## Une page d'avant, un écran d'après (23/12/2026, 1.390.393)
+
+Une page ouverte avant une mise en ligne chargeait un écran à la demande d'après : le nouveau `caisse.js` appelait un outil que
+l'ancien `app.js` n'a pas, et la caisse s'ouvrait vide, sans rien dire. La même chose attendait chaque écran sorti de la page
+(L8 à L23, et les suivants). Une seule règle, une seule porte : **`web/public/plateforme/version-ecrans.js`** (`SkanEcrans.charger`),
+pour l'entreprise (`chargerScript`) et le Cabinet.
+
+- **La page sait ce qu'elle attend.** Elle nomme les dossiers de ses écrans à la demande (`<meta name="skanfact-ecrans"
+  content="./ ../plateforme/">`) ; le serveur y met l'empreinte entière de chacun de leurs scripts (`serveur/ecrans.ts`). Un écran
+  ajouté demain y est sans rien écrire. Le navigateur vérifie l'empreinte en chargeant (`integrity`) : un autre contenu ne se joue
+  jamais. Un écran que la mise en ligne n'a pas changé s'ouvre donc sans rechargement.
+- **En ligne, rien en saisie** : la page se recharge d'elle-même, une fois, et revient où l'on allait ; pour un geste (« Nouveau
+  salarié »), elle dit de le refaire. D'abord, ce qui vient d'être fait finit de partir au serveur (`__rechargeable`, app-1.js).
+- **Une saisie en cours** (une pièce, une fenêtre, une case où l'on écrit, un lot que l'IA lit, une photo qui attend le réseau) :
+  « SkanFact a été mis à jour : recharge pour ouvrir la caisse », avec le bouton, qui pose la question de toute sortie.
+- **Sans réseau** : l'écran gardé sert, comme avant. En ligne aussi, une page d'avant retrouve le SIEN s'il est gardé sur ce poste :
+  le service des écrans fait la même demande, empreinte comprise, et rend sa copie quand le serveur en donne une autre.
+- **Jamais deux rechargements de suite** (dix minutes, `sessionStorage`) : un intermédiaire qui rendrait la page d'avant tournerait
+  en rond ; la page le dit alors, avec le bouton.
+- **Ce que personne n'a demandé** (l'invitation d'une visite, le contrôle d'avance d'une facture) ne recharge rien et ne dit rien.
+- La protection vaut pour les pages ouvertes à partir de cette version : une page plus ancienne a l'ancien `chargerScript`.
+- Pas couvert : une feuille de style seule d'une autre version se pose quand même (son script, inchangé, est aussi celui de la
+  nouvelle version) ; le dessin des QR et le lecteur de TIFF (code de tiers) ne passent pas par cette porte.
+
+Prouvé par `tests/web/version-ecrans-1390-393.test.ts` (une page d'une version, un serveur de la suivante : la caisse et la paie),
+`tests/commun/version-ecrans.test.ts` (les empreintes servies, la porte unique) ; preuves V34L à V34U.
+
 ## Ce qui reste (et pourquoi)
 
 - **S4 sur l'ordinateur d'un autre** : sans copie gardée (la session ne vit que dans l'onglet), tout le dossier repart à

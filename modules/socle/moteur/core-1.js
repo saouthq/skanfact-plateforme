@@ -1089,7 +1089,7 @@
     const ht = Number(porteur === item ? item.unitPrice : porteur.prix) || 0;
     return ht > 0 && Math.abs(htDeTtc(e, item.vatRate) - ht) <= 0.5 / Math.pow(10, decimalsFor((company || {}).currency)) + 1e-6 ? e : 0;
   }
-  // (1.390.398, essai S1) Un article d'avant que ce TTC ne se garde : la caisse le vend 189,001, et son hors taxe est l'arrondi de 189,000 tout
+  // (1.390.399, essai S1) Un article d'avant que ce TTC ne se garde : la caisse le vend 189,001, et son hors taxe est l'arrondi de 189,000 tout
   // rond. Ce prix rond (à dix millimes, la plus petite pièce), à PROPOSER : un hors taxe choisi tombe là lui aussi, une fois sur cinquante.
   // 0 : rien à demander, ou la question a déjà eu sa réponse (`sansEtiquette`).
   function etiquetteProbable(item, company) {

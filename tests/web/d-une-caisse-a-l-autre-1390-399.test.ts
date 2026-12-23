@@ -1,4 +1,4 @@
-// L'argent passé d'une caisse à l'autre, au comptoir (1.390.398, essai de Salma, S39 ; docs/caisse.md, « D'une caisse à l'autre »). Avec une
+// L'argent passé d'une caisse à l'autre, au comptoir (1.390.399, essai de Salma, S39 ; docs/caisse.md, « D'une caisse à l'autre »). Avec une
 // seule caisse, la fenêtre du tiroir ne change pas. Avec deux, elle propose de passer ou de recevoir des espèces : la caisse se choisit à la
 // place de la banque, le code d'un responsable se tape dans les deux sens, et la même somme notée d'en face se dit avant de compter deux fois.
 
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { atelier, jourDe, net } from './atelier-ventes.ts';
 
 describe('d\'une caisse à l\'autre, à l\'écran', () => {
-  const a = atelier('entre-caisses-1390-398');
+  const a = atelier('entre-caisses-1390-399');
 
   it('Mouna note ce qu\'elle a reçu : déjà noté par Sami, un second passage, et le relevé qui nomme l\'autre caisse', async () => {
     const salma = await a.personne('salma');

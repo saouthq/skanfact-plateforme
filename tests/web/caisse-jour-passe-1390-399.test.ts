@@ -1,4 +1,4 @@
-// « Tickets du jour », un jour passé (1.390.398, essai de Salma, S18 ; docs/caisse.md, « Un jour passé se lit dans ses Z »). Le rez-de-chaussée a
+// « Tickets du jour », un jour passé (1.390.399, essai de Salma, S18 ; docs/caisse.md, « Un jour passé se lit dans ses Z »). Le rez-de-chaussée a
 // fait deux Z, l'étage un : la page disait « Le tiroir doit contenir 695,000 DT ce soir », le compté d'une seule caisse. Chaque Z se lit,
 // nommé, avec ce qu'il attendait et ce qui a été compté ; un caissier ne lit que les siens.
 
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { atelier, jourDe, net, type Obj } from './atelier-ventes.ts';
 
 describe('« Tickets du jour », un jour passé', () => {
-  const a = atelier('caisse-jour-passe-1390-398');
+  const a = atelier('caisse-jour-passe-1390-399');
   const jour = jourDe(-40), enClair = jour.split('-').reverse().join('/');
 
   it('chaque Z de ce jour-là, nommé : attendu et compté ; sans réseau, la page le dit', async () => {

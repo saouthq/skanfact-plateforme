@@ -412,6 +412,59 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     expect(erreurs).toEqual([]);
   }, 60_000);
 
+  it('(1.390.396) au kilomètre, une ligne commencée chez un client ne suit pas chez le suivant', async () => {
+    const { associe, cab, ent } = await laBoulangerie();
+    // Une pizzeria, le même fournisseur connu : sans quoi Entrée ouvrirait la grille au lieu d'enregistrer.
+    const { jeton: anis } = await personne('Anis Gharbi');
+    const autre = String((await api('POST', '/entreprises', anis, { raisonSociale: 'Pizzeria du Port' })).corps.id);
+    const mandat = String((await api('POST', `/entreprises/${autre}/mandat`, anis, { codeCabinet: cab.code })).corps.mandat);
+    expect((await api('POST', `/cabinets/${cab.id}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
+    expect((await api('PUT', `/cabinets/${cab.id}/fiches/${autre}`, associe, { contenu: { contact: 'Anis', from: '2026-08' }, revision: null })).statut).toBeLessThan(300);
+    await api('GET', `/entreprises/${autre}/dossier-v10`, anis);
+    expect((await api('POST', `/entreprises/${autre}/dossier-v10`, anis, { changements: [
+      { collection: 'suppliers', cle: 's-min', rang: 0, revision: null, contenu: { id: 's-min', name: 'Minoterie du Cap Bon' } },
+      { collection: 'purchases', cle: 'p1', rang: 0, revision: null, contenu: { id: 'p1', kind: 'facture', number: 'FA-9001', date: '2026-09-02', supplierId: 's-min', currency: 'DT', category: 'Matières premières', fees: 0, withholdingRate: 0, createdAt: 1, attachments: [],
+        lines: [{ id: 'l1', label: 'Farine 00', qty: 1, unitPrice: { '~n': '410.500' }, vatRate: 19, destination: 'charge' }] } },
+    ] })).statut).toBe(200);
+    // Une pièce reçue de chacun : c'est elle qui offre « Au kilomètre ».
+    const f = await api('POST', `/entreprises/${autre}/messages/fichiers`, anis, { cote: 'entreprise', nom: 'facture-farine.png', contenu: PNG });
+    const recue = await api('POST', `/entreprises/${autre}/messages`, anis, { cote: 'entreprise', texte: '', fichier: f.corps.id });
+    expect(recue.statut).toBe(201);
+    const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+    await admin.connect();
+    try {
+      await admin.query(`update messagerie.message set ecrit_le = '2026-10-27T18:12:00+01:00' where entreprise = $1`, [autre]);
+      await admin.query(`insert into cabinet.lecture (cabinet, entreprise, message, fournisseur, numero, date_piece, total, devise, lu_par) select cabinet, $1, $2, 'Minoterie du Cap Bon', 'F-77', '2026-09-05', '99.000', 'TND', lu_par from cabinet.lecture where cabinet = $3 limit 1`, [autre, recue.corps.id, cab.id]);
+    } finally { await admin.end(); }
+    const { p, erreurs } = await ouvrir(associe, cab.id, ent);
+    const cases = () => Promise.all(['jour', 'four', 'ttc'].map((k) => p.locator(`#sx-jm-${k}`).inputValue()));
+    const chez = async (dossier: string, nom: string, piece: string) => {
+      await p.evaluate((e) => { location.hash = `#/dossier/${e}/comptabilite/saisie/2026`; }, dossier);
+      await expect.poll(async () => net(await p.locator('#view').innerText().catch(() => '')), { timeout: 20_000 }).toContain(nom);
+      // Le mois choisi reste choisi d'un client à l'autre ; un second clic l'enlèverait.
+      const septembre = p.locator('[data-cp-mois="2026-09"]');
+      if (await septembre.getAttribute('aria-pressed') !== 'true') await septembre.click();
+      await p.locator('[data-sx-mode="km"]').click({ timeout: 15_000 });
+      await expect.poll(async () => net(await p.locator('#sx-jm').innerText().catch(() => '')), { timeout: 20_000 }).toContain(piece);
+    };
+    await p.locator('[data-sx-mode="km"]').click();
+    await p.locator('#sx-jm').waitFor();
+    await p.locator('#sx-jm-jour').fill('12');
+    await p.locator('#sx-jm-four').fill('Minoterie du Cap Bon');
+    await p.locator('#sx-jm-ttc').click();
+    await p.keyboard.type('107');
+    await chez(autre, 'Pizzeria du Port', 'FA-9001');
+    expect(await cases()).toEqual(['', '', '']);
+    await p.locator('#sx-jm-ttc').click();
+    await p.keyboard.press('Enter');
+    await expect.poll(() => p.locator('#sx-jm-refus').isVisible(), { timeout: 10_000 }).toBe(true);
+    expect(net(await p.locator('#sx-jm').innerText())).not.toContain('107,000');
+    // Rien n'est perdu : la ligne attend chez son client.
+    await chez(ent, 'Boulangerie El Amal', 'FA-0914');
+    expect(await cases()).toEqual(['12', 'Minoterie du Cap Bon', '107,000']);
+    expect(erreurs).toEqual([]);
+  }, 90_000);
+
   it('(1.390.264) saisie depuis « Pièces reçues » : la date proposée est celle lue sur la pièce, pas le jour de son arrivée', async () => {
     const { associe, cab, ent } = await laBoulangerie();
     const { p, erreurs } = await ouvrir(associe, cab.id, ent);

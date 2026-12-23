@@ -1359,8 +1359,9 @@
     };
     (groupes.get(cible) || []).forEach(g => { if (g.xs.every(dedans)) ajouter(g.xs, g.quoi); });
     // Une vente par carte n'entre pas dans une somme quelconque : la banque verse des jours entiers (`remisesCarte`). `cartes` :
-    // « seules » (un lot fermé en cours de journée, cherché après les jours entiers), ou « aussi » (la question avant de créer).
-    const cands = libres.filter(x => dedans(x) && x.v * cible > 0 && (cartes === 'aussi' || (x.v > 0 && x.m.method === 'carte') === (cartes === 'seules')));
+    // « seules », un lot fermé en cours de journée. Jamais les deux ensemble : dans une boutique, quatre ventes prises au hasard
+    // font presque n'importe quelle somme.
+    const cands = libres.filter(x => dedans(x) && x.v * cible > 0 && (x.v > 0 && x.m.method === 'carte') === (cartes === 'seules'));
     const cheques = cible > 0 ? cands.filter(x => x.m.method === 'cheque').sort((a, b) => a.j - b.j) : [];
     cheques.forEach((c, i) => {
       if (i && cheques[i - 1].j === c.j) return;
@@ -1389,7 +1390,8 @@
   // (`deja` : la ligne a peut-être été lue avec un relevé d'avant ; moins d'un mois, pour que le loyer du mois passé ne pose pas
   // la question à celui-ci). Rien : on crée sans rien demander.
   function sommesPourLigne(ligne, mouvements) {
-    const lire = (l, avant, apres) => { const p = pourChercher(l); return sommesDuReleve(ligne, p, groupesDuReleve(p), avant, apres, true, 'aussi'); };
+    const lire = (l, avant, apres) => { const p = pourChercher(l), s = sommesDuReleve(ligne, p, groupesDuReleve(p), avant, apres, true);
+      return s.length ? s : sommesDuReleve(ligne, p, new Map(), 7, 0, true, 'seules'); };
     const libres = lire((mouvements || []).filter(m => !m.reconciled), 60, 15);
     const sommes = libres.length ? libres : lire((mouvements || []).filter(m => m.reconciled), 27, 5);
     return { choix: sommes.slice(0, SOMMES_MAX).map(s => ({ mouvements: s.mouvements, quoi: s.quoi })), autres: sommes.length > SOMMES_MAX, deja: !libres.length && sommes.length > 0 };
@@ -1443,6 +1445,7 @@
     // la commission (le taux se lit sur le contrat du terminal, À VÉRIFIER). Seule une suite UNIQUE se propose : à deux
     // réponses, la somme ne prouve plus rien (9.5.0).
     const remisesCarte = [];
+    const parCartes = l => sommesDuReleve(l, libres, new Map(), 7, 0, false, 'seules');
     const restantes = seules.filter(l => {
       const cible = Math.round((Number(l.montant) || 0) * 1000);
       if (cible <= 0 || !l.date) return true;
@@ -1461,6 +1464,8 @@
       }
       if (suites.length !== 1) return true;
       const t = suites[0];
+      // Un lot exact au millime passe avant un jour entier moins une commission qu'on suppose (la vente laissée au lendemain).
+      if (t.somme !== cible && parCartes(l).length) return true;
       const pris = cartes.filter(x => x.m.date >= t.du && x.m.date <= t.au);
       pris.forEach(x => { x.pris = true; });
       remisesCarte.push({ ligne: l, mouvements: pris.map(x => x.m).sort((a, b) => (a.date || '').localeCompare(b.date || '')),
@@ -1468,8 +1473,8 @@
       return false;
     });
     // (1.390.396) Un lot fermé en cours de journée : une partie des ventes par carte, à l'égalité exacte (la commission prélevée
-    // à part). Après les jours entiers, et à plusieurs réponses la personne choisit.
-    const parCartes = l => sommesDuReleve(l, libres, new Map(), 7, 0, false, 'seules'), lots = new Set();
+    // à part). Après les jours entiers versés tels quels, et à plusieurs réponses la personne choisit.
+    const lots = new Set();
     const sansLot = restantes.filter(l => {
       const s = Number(l.montant) > 0 ? parCartes(l) : [];
       if (s.length === 1) prendre(l, s[0]);
@@ -1654,8 +1659,14 @@
       // prévu, s'il est daté plus loin) : il ne sort pas une seconde fois. Il paie le mois où il tombe, du 16 au 15 du suivant
       // (un salaire se verse à la fin du mois ou dans les premiers jours d'après), et jamais plus que ce que ce mois doit. La CNSS
       // ou l'IRPP notés sous cette nature ne paient aucun salarié : leur contrepartie le dit, sinon leur libellé.
-      const paieUnSalarie = x => (String(x.compte || '').trim() ? /^(42|64[0-6])/.test(String(x.compte).trim())
-        : !/\b(cnss|irpp|css|tfp|foprolos|impots?|retenues?|cotisations?)\b/.test(String(x.label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
+      const paieUnSalarie = x => {
+        const compte = String(x.compte || '').trim();
+        if (compte && !compte.startsWith('471')) return /^(42|64[0-6])/.test(compte);
+        const dit = String(x.label || '').normalize('NFD').replace(/[\u0300-\u036f.]/g, '').replace(/_/g, ' ').toLowerCase().trim();
+        // « Salaire avril, retenues déduites » est un salaire ; « Salaires et charges : CNSS », non.
+        if (/^(virement )?(salaires?|paie|acompte sur salaire)\b(?! et charges)/.test(dit)) return true;
+        return !/\b(cnss|irpp|css|tfp|foprolos|impots?|retenues?|cotisations?|charges? sociales?|securite sociale|patronales?|declarations?|rs)\b/.test(dit);
+      };
       const verseALaMain = (y, m) => {
         const du = `${y}-${pad2(m)}-16`, au = addMonths(`${y}-${pad2(m)}-15`, 1, 15);
         return round3((data.movements || []).filter(x => x.kind === 'salaire' && !x.repete && x.date >= du && x.date <= au && paieUnSalarie(x)).reduce((a, x) => a + Math.abs(Number(x.amount) || 0), 0));
@@ -2693,8 +2704,10 @@
 
     // (plateforme, lot achats) Sans pièces jointes en ligne, « n achats sans justificatif » ne se règle pas : le contrôle se tait.
     const noProof = opts && opts.sansPiecesJointes ? [] : (data.purchases || []).filter(p => inRange(p.date) && sansJustificatif(p));
+    const tvaNoProof = noProof.length ? tvaSansPiece(data, company, { from, to }) : null;
     add('justificatifs', 'warn', `${plFr(noProof.length, 'achat')} sans justificatif`,
-      'Leur TVA est comptée comme déductible : vérifie que tu as une facture à ton nom pour chacun (À VÉRIFIER avec ton comptable), et joins-la, il la demandera.', noProof.length, { du: from, au: to });
+      tvaNoProof && tvaNoProof.nb ? `${money(tvaNoProof.tva, company.currency || 'DT')} de TVA y sont comptés comme déductibles : vérifie que tu as une facture à ton nom pour chacun (À VÉRIFIER avec ton comptable), et joins-la, il la demandera.`
+        : 'Joins la pièce de chacun : ton comptable la demandera.', noProof.length, { du: from, au: to });
 
     // (1.357.6) Une CAISSE se compte, elle ne se pointe pas contre un relevé (`seCompte`) : ses mouvements n'attendent rien.
     const caisses = new Set((data.accounts || []).filter(seCompte).map(a => a.id));
@@ -2857,12 +2870,17 @@
   // justifié aussi chez le client : `justifCabinet`, posé à la lecture (non énumérable : il ne s'écrit jamais dans le dossier).
   function sansJustificatif(p) { return !((p && p.attachments) || []).length && !(p && p.justifCabinet); }
   // (1.390.396, Skander le 23/12/2026) La part de la TVA déductible d'une période qui vient d'achats sans pièce jointe : elle est
-  // comptée, et la page le dit, avec combien d'achats. Un avoir en retire : il n'y entre pas. À VÉRIFIER : la loi demande une
-  // facture au nom de l'entreprise, qu'un ticket n'est pas.
+  // comptée, et la page le dit, avec combien d'achats. À VÉRIFIER : la loi demande une facture au nom de l'entreprise, qu'un
+  // ticket n'est pas.
+  // Un avoir du mois rattaché à l'un d'eux en retire sa part ; et cette part ne dépasse jamais la TVA déductible du mois. `ids` :
+  // les achats comptés, ceux que le bouton ouvre.
   function tvaSansPiece(data, company, period) {
-    const sans = new Set((data.purchases || []).filter(p => p.kind !== 'avoir' && sansJustificatif(p)).map(p => p.id));
-    const lignes = purchaseJournal(data, company, period).filter(r => sans.has(r.id) && r.deductible > 0.0005);
-    return { nb: lignes.length, tva: round3(lignes.reduce((s, r) => s + r.deductible, 0)) };
+    const achats = new Map((data.purchases || []).map(p => [p.id, p])), reste = new Map(), rows = purchaseJournal(data, company, period);
+    rows.forEach(r => { const p = achats.get(r.id); if (p && p.kind !== 'avoir' && sansJustificatif(p) && r.deductible > 0.0005) reste.set(r.id, r.deductible); });
+    rows.forEach(r => { const p = achats.get(r.id); if (p && p.kind === 'avoir' && reste.has(p.achatLie)) reste.set(p.achatLie, round3(reste.get(p.achatLie) - Math.abs(r.deductible))); });
+    const ids = [...reste].filter(([, v]) => v > 0.0005).map(([id]) => id);
+    const tva = Math.min(round3(ids.reduce((s, id) => s + reste.get(id), 0)), round3(rows.reduce((s, r) => s + r.deductible, 0)));
+    return tva > 0.0005 ? { nb: ids.length, tva, ids } : { nb: 0, tva: 0, ids: [] };
   }
   function nomsJustificatifs(x) {
     return ((x && x.attachments) || []).map(a => (a && a.name) || '').filter(Boolean).join(' ');
@@ -7639,7 +7657,7 @@
     if (!k) return null;
     return ((data || {}).catalog || []).find(c => normCode(c.code) === k) || null;
   }
-  // (1.390.398, S38) Huit chiffres et plus ne sont pas une quantité : c'est un code-barres tombé dans la case (« 6 194 100 002 034 paires »).
+  // (1.390.399, S38) Huit chiffres et plus ne sont pas une quantité : c'est un code-barres tombé dans la case (« 6 194 100 002 034 paires »).
   function quantiteImpossible(q) { return Math.abs(Number(q) || 0) >= 1e7; }
   // (1.390.368) L'étiquette d'une balance (fromage, fruits, viande au poids) : 13 chiffres qui commencent par 2, le code de
   // l'article sur 5 chiffres, son poids sur 5, une clé. L'article se reconnaît s'il se vend au kilo ou au gramme et porte ce
@@ -8016,7 +8034,7 @@
     const heure = x => new Date(x).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' });
     const tous = (z || {}).tiroir || [];
     const qui = g => `${heure(g.le)}, ${g.qui}${g.approuvePar ? `, accord de ${g.approuvePar}` : ''}`;
-    // (1.390.398, S39) D'une caisse à l'autre : l'autre se nomme, que le geste ait été noté ici ou là-bas.
+    // (1.390.399, S39) D'une caisse à l'autre : l'autre se nomme, que le geste ait été noté ici ou là-bas.
     const nom = g => (g.nature === 'vers_caisse' ? `Passé à « ${g.caisse} »` : g.nature === 'de_caisse' ? `Reçu de « ${g.caisse} »` : NOMS_DU_TIROIR[g.nature] || g.nature);
     return {
       // Ce qu'un client a réglé de son compte : déjà dans les espèces entrées, ou à la banque ; il se nomme à part.
@@ -8191,7 +8209,7 @@
   function phraseDuFond(z, company) {
     const m = v => money(Math.abs(Number(v)), (company || {}).currency), doute = fondSansDouteMalTape(z), dit = (z || {}).fondMalTape;
     const vrai = r => (Math.abs(r) < 0.0005 ? 'le tiroir tombait juste' : r < 0 ? `il ne manquait que ${m(r)}` : `il n'y avait que ${m(r)} de trop`);
-    if (dit) return `Le fond était mal tapé à l'ouverture (dit par ${dit.par} le ${fmtDate(dit.le)}) : ${vrai(round3((Number(z.fondEcart) || 0) + (Number(z.ecart) || 0)))}.`;
+    if (dit) return `Le fond était mal tapé à l'ouverture (dit par ${dit.par} le ${fmtDate(dit.le)}) : ${vrai(round3((Number(z.fondEcart ?? dit.ecart) || 0) + (Number(z.ecart) || 0)))}.`; // un Z d'avant la 1.390.397 ne garde pas `fondEcart` : la réponse le porte
     return !doute ? '' : `${doute.tape > 0 ? 'Il ne manque sans doute rien' : 'Il n\'y a sans doute rien de trop'} : à l'ouverture, le fond tapé ${doute.tape > 0 ? 'dépassait' : 'était en dessous'} de ${m(doute.tape)} ${doute.tape > 0 ? 'ce' : 'de ce'} que SkanFact gardait.`;
   }
   // (1.390.397, revue UE2) L'écart à partir duquel la fermeture propose de recompter. Vide : 5 dinars, une valeur proposée et À RÉGLER par
@@ -8294,7 +8312,7 @@
         ${bilan.surCompte ? `<tr><td>Sur le compte des clients</td><td class="r">${m(bilan.surCompte)}</td></tr>` : ''}
         ${bilan.rembourse ? `<tr><td>Dont remboursé</td><td class="r">− ${m(bilan.rembourse)}</td></tr>` : ''}</table>
       <hr>
-      ${/* (1.390.398, S18) Un jour passé : ce que ses Z disent, caisse par caisse. */''}${(bilan.z || []).map(z => `<table><tr class="tot"><td>Z${z.caisse ? ` de « ${escapeHtml(z.caisse)} »` : ''} : devait contenir</td><td class="r">${m(Number(z.attendu))}</td></tr><tr><td>Compté</td><td class="r">${m(Number(z.compte))}</td></tr></table>`).join('')}${bilan.z ? '' : bilan.tiroir != null ? `<table class="tot"><tr><td>Le tiroir doit contenir</td><td class="r">${m(bilan.tiroir)}</td></tr></table><div class="c">fond de caisse et jours précédents compris</div>` : `<div class="c">Espèces du jour : <b>${m(bilan.especes)}</b></div>`}
+      ${/* (1.390.399, S18) Un jour passé : ce que ses Z disent, caisse par caisse. */''}${(bilan.z || []).map(z => `<table><tr class="tot"><td>Z${z.caisse ? ` de « ${escapeHtml(z.caisse)} »` : ''} : devait contenir</td><td class="r">${m(Number(z.attendu))}</td></tr><tr><td>Compté</td><td class="r">${m(Number(z.compte))}</td></tr></table>`).join('')}${bilan.z ? '' : bilan.tiroir != null ? `<table class="tot"><tr><td>Le tiroir doit contenir</td><td class="r">${m(bilan.tiroir)}</td></tr></table><div class="c">fond de caisse et jours précédents compris</div>` : `<div class="c">Espèces du jour : <b>${m(bilan.especes)}</b></div>`}
     </body></html>`;
   }
   // ---------- l'import depuis un tableur (10.14.0) ----------

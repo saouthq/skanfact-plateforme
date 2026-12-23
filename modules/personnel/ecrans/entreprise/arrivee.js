@@ -47,7 +47,7 @@
   });
   // Une fusion a remplacé les données : une fenêtre de la paie ouverte à ce moment écrit dans les nouvelles.
   Socle.ecouter('donnees-remplacees', () => { if (ecranPaie) ecranPaie.relire(); });
-  const avecPaie = geste => chargerPaie().then(ok => (ok ? geste(ecranPaie) : toast(SANS_RESEAU_PAIE, true)));
+  const avecPaie = geste => chargerPaie().then(ok => (ok ? geste(ecranPaie) : direPasCharge(SANS_RESEAU_PAIE)));
   const pagePersonnel = (titre, dessiner) => parts => attendreAvant(() => !!ecranPaie && feuillePrete(MAQUETTE_PAIE), chargerPaie, titre, SANS_RESEAU_PAIE,
     p => dessiner(ecranPaie, p))(parts);
 

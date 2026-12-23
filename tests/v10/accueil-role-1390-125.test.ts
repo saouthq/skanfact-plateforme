@@ -38,7 +38,8 @@ describe('1.390.125 — l\'arrivée dans l\'équipe', () => {
 
   it('le pont transmet les rôles et les arrivées, et garde les rôles pour le hors-ligne', () => {
     expect(pont).toMatch(/mesRoles = d && Array\.isArray\(d\.roles\) \? d\.roles\.map\(String\) : \[\]; arrivees = d && Array\.isArray\(d\.arrivees\) \? d\.arrivees : \[\];/);
-    expect(pont).toMatch(/paieCachee, validerInventaire, couts, roles: \[\.\.\.mesRoles\], arrivees: \[\.\.\.arrivees\] \}\),/);
-    expect(pont).toMatch(/paieCachee, validerInventaire, couts, roles: \[\.\.\.mesRoles\] \} \}\);/);
+    // (1.390.396) Et la mission du cabinet, à la suite.
+    expect(pont).toMatch(/paieCachee, validerInventaire, couts, roles: \[\.\.\.mesRoles\], arrivees: \[\.\.\.arrivees\], mission: \[\.\.\.mission\] \}\),/);
+    expect(pont).toMatch(/paieCachee, validerInventaire, couts, roles: \[\.\.\.mesRoles\], mission: \[\.\.\.mission\] \} \}\);/);
   });
 });

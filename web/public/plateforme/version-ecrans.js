@@ -1,0 +1,122 @@
+// @ts-check
+// (1.390.393 ; docs/leger.md, « Une page d'avant, un écran d'après ») La seule porte des écrans à la demande (la caisse, la paie,
+// la lecture, les visites, l'aide…), dans l'entreprise et au Cabinet. Une page ouverte AVANT une mise en ligne recevait l'écran
+// d'APRÈS, qui appelle des outils qu'elle n'a pas : la caisse s'ouvrait vide, sans un mot.
+//
+// La page porte l'empreinte de chaque écran à la demande de SA version (`skanfact-ecrans`, posée par serveur/ecrans.ts) ; le
+// navigateur la vérifie en chargeant (`integrity`) et ne joue jamais un autre contenu ; le service des écrans, qui fait la même
+// demande, rend alors celui qui est gardé sur ce poste s'il est bien celui de la page. Refusé, on demande au serveur :
+//   - sans réseau, l'écran gardé sur ce poste sert, comme avant ;
+//   - la page servie attend le même écran : le chargement a raté, le prochain geste réessaie ;
+//   - elle en attend un autre : SkanFact a été mis à jour. Rien en saisie, la page se recharge d'elle-même, une fois, et revient
+//     où l'on était ; sinon elle le dit, avec le bouton, et rien ne se perd. Un chargement que personne n'a demandé (`fond`) ne
+//     recharge rien et ne dit rien.
+// Jamais deux rechargements de suite : un serveur qui rendrait la même page d'avant tournerait en rond.
+(function () {
+  'use strict';
+  const w = /** @type {any} */ (window);
+  /** @param {string | null | undefined} t @returns {Map<string, string>} */
+  const lire = (t) => new Map(/** @type {[string, string][]} */ (String(t || '').split(' ').filter((x) => x.includes(':')).map((x) => x.split(':'))));
+  const DE_LA_PAGE = lire(document.querySelector('meta[name="skanfact-ecrans"]')?.getAttribute('content'));
+  // Ce que chaque écran permet : « recharge pour ouvrir la caisse ».
+  /** @type {Record<string, string>} */
+  const POUR = {
+    'caisse.js': 'ouvrir la caisse', 'facture-ticket.js': 'faire la facture du ticket', 'paie.js': 'ouvrir la paie', 'lecture.js': 'lire la pièce', 'lecture-piece.js': 'lire la pièce', 'teif.js': 'lire ou contrôler la facture électronique',
+    'visite.js': 'suivre la visite', 'visites.js': 'suivre la visite', 'guide-textes.js': 'lire l\'aide', 'messagerie.js': 'écrire à ton cabinet', 'compte.js': 'ouvrir ton compte', 'equipe.js': 'ouvrir l\'équipe',
+    'assistant.js': 'ouvrir l\'assistant', 'dossier.js': 'importer le dossier', 'tableur.js': 'lire le tableau', 'sauvegardes.js': 'voir tes sauvegardes', 'dossier-du-mois.js': 'préparer le dossier du mois',
+    'lien-du-mois-carte.js': 'ouvrir le lien du mois', 'abonnement-page.js': 'ouvrir ton abonnement', 'support-page.js': 'ouvrir tes demandes', 'convertir.js': 'lire ce fichier', 'core.js': 'ouvrir ce document', 'exemple-cabinet.js': 'ouvrir l\'exemple',
+  };
+  const MARQUE = 'skanfact.ecran_recharge';
+  // Au-delà, un nouveau rechargement vient d'une autre mise en ligne, pas de la même.
+  const DE_SUITE = 10 * 60_000;
+  /** @returns {{ t: number, geste: string } | null} */
+  const marque = () => { try { return JSON.parse(sessionStorage.getItem(MARQUE) || 'null'); } catch { return null; } };
+  /** @param {{ t: number, geste: string } | null} m @returns {boolean} */
+  const marquer = (m) => { try { if (m) sessionStorage.setItem(MARQUE, JSON.stringify(m)); else sessionStorage.removeItem(MARQUE); return true; } catch { return false; } };
+
+  /** @param {string} adresse @param {string} [attendue] @returns {Promise<boolean>} */
+  const poser = (adresse, attendue) => new Promise((ok) => {
+    const s = document.createElement('script');
+    s.src = adresse;
+    if (attendue) s.integrity = `sha256-${attendue}`;
+    s.onload = () => ok(true);
+    s.onerror = () => { s.remove(); ok(false); };
+    document.head.appendChild(s);
+  });
+  // Les écrans qu'attend la page servie maintenant ; `null` sans réseau (l'adresse porte « ? » : rien n'en est gardé).
+  /** @returns {Promise<Map<string, string> | null>} */
+  async function pageServie() {
+    try {
+      const r = await fetch(`${location.pathname}?ecrans`, { cache: 'no-store', credentials: 'same-origin' });
+      const m = r.ok ? /<meta name="skanfact-ecrans" content="([^"]*)">/.exec(await r.text()) : null;
+      return m ? lire(m[1]) : null;
+    } catch { return null; }
+  }
+  /** @param {string} chemin */
+  const garde = async (chemin) => { try { return !!(await caches.match(chemin)); } catch { return false; } };
+
+  let autre = false; // le dernier refus vient d'une mise à jour
+  let enRoute = false; // la page se recharge
+  /** @param {string} adresse @param {{ fond?: boolean }} [o] @returns {Promise<boolean>} */
+  async function charger(adresse, o) {
+    const url = new URL(adresse, document.baseURI).href;
+    const chemin = new URL(url).pathname;
+    const attendue = DE_LA_PAGE.get(chemin);
+    if (await poser(url, attendue)) { autre = false; if (attendue && !enRoute) marquer(null); return true; }
+    if (!attendue) return false;
+    const servie = await pageServie();
+    autre = !!servie && servie.get(chemin) !== attendue;
+    if (!servie) return (await garde(chemin)) && poser(url);
+    if (!autre || (o && o.fond)) return false;
+    return recharger(POUR[chemin.replace(/^.*\//, '')] || 'continuer');
+  }
+  // Une fenêtre ouverte, une saisie que l'application n'a pas gardée, une case active où l'on a écrit ; l'application ajoute ce
+  // qu'elle seule connaît (`__rechargeable`) : sa pièce en cours, ce qui part encore au serveur.
+  const enSaisie = () => {
+    const a = /** @type {HTMLInputElement | null} */ (document.activeElement);
+    return !!document.querySelector('#modal-root .modal') || !!window.onbeforeunload
+      || !!(a && a.matches('input:not([type=checkbox]):not([type=radio]), textarea') && a.value);
+  };
+  const libre = async () => !enSaisie() && typeof w.__rechargeable === 'function' && await w.__rechargeable() && !enSaisie();
+  /** @param {string} pour @returns {Promise<boolean>} */
+  async function recharger(pour) {
+    const m = marque();
+    const deSuite = !!m && Date.now() - m.t < DE_SUITE;
+    // Une page qui attend son écran se rouvre seule ; un geste, lui, est à refaire : la page rechargée le dit (`redire`).
+    if (enRoute || (!deSuite && await libre() && marquer({ t: Date.now(), geste: document.querySelector('[data-attente-page]') ? '' : pour }))) {
+      if (!enRoute) { enRoute = true; location.reload(); }
+      return new Promise(() => {}); // la page s'en va : personne n'a de phrase à dire
+    }
+    dire(`<b>SkanFact a été mis à jour</b> : recharge pour ${pour}.`, async () => {
+      if (typeof w.__avantDeRecharger === 'function' && !(await w.__avantDeRecharger())) return;
+      location.reload();
+    });
+    return false;
+  }
+  /** @param {string} html @param {(() => void) | null} geste */
+  function dire(html, geste) {
+    document.getElementById('maj-ecran')?.remove();
+    const b = document.createElement('div');
+    b.id = 'maj-ecran';
+    b.className = 'banner info maj-ecran';
+    b.setAttribute('role', 'alert');
+    b.innerHTML = `<span>${html}</span>${geste ? '<button type="button" class="btn" data-recharger>Recharger</button>' : ''}<button type="button" class="btn btn-ghost" data-plus-tard>${geste ? 'Plus tard' : 'Compris'}</button>`;
+    /** @type {HTMLButtonElement} */ (b.querySelector('[data-plus-tard]')).onclick = () => b.remove();
+    const r = /** @type {HTMLButtonElement | null} */ (b.querySelector('[data-recharger]'));
+    if (r) r.onclick = geste;
+    document.body.appendChild(b);
+  }
+  // Rechargée pour un geste (« Nouveau salarié », lire une photo) : rien ne s'est ouvert, la page dit pourquoi, une fois.
+  const redire = () => {
+    const m = marque();
+    if (!m || !m.geste) return;
+    marquer({ t: m.t, geste: '' });
+    dire(`<b>SkanFact vient d'être mis à jour.</b> Refais ton geste pour ${m.geste}.`, null);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', redire); else redire();
+
+  // Un écran qui n'est pas venu : la phrase de qui l'attendait, sauf quand c'est la mise à jour (le réseau n'y est pour rien).
+  /** @param {string} phrase */
+  const pourquoi = (phrase) => (autre ? 'SkanFact a été mis à jour : recharge la page, puis réessaie.' : phrase);
+  w.SkanEcrans = { charger, pourquoi };
+})();

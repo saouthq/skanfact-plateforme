@@ -1,4 +1,4 @@
-// Les articles vendus à un millime de leur étiquette (1.390.398, essai de Salma, S1 ; docs/caisse.md, « Le prix tapé est le prix payé »).
+// Les articles vendus à un millime de leur étiquette (1.390.399, essai de Salma, S1 ; docs/caisse.md, « Le prix tapé est le prix payé »).
 // « Veste Carthage M toujours à 189,001 à la caisse, et rien ne me le dit. » Le catalogue le dit, et corrige d'un geste, article par
 // article, avec « Annuler » ; un prix qui vient du hors taxe se garde, et la question ne revient pas. La fiche le dit aussi, sous le prix.
 
@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { atelier, net, type Obj } from './atelier-ventes.ts';
 
 describe('les articles vendus à un millime de leur étiquette', () => {
-  const a = atelier('etiquettes-1390-398');
+  const a = atelier('etiquettes-1390-399');
 
   it('le catalogue les compte et les corrige ; la fiche aussi ; sans caisse, rien ne se dit', async () => {
     const { jeton } = await a.personne('salma');

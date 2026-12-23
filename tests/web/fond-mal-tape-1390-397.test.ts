@@ -136,6 +136,10 @@ describe('un fond mal tapé, à l\'écran', () => {
     await c.p.locator('#fc-ok').click();
     await expect.poll(() => c.texte('#toast'), { timeout: 10_000 }).toBe('Fond corrigé : 1 150,000 DT. Le Z le dira.');
     await expect.poll(() => c.texte('#cs-ouverte'), { timeout: 10_000 }).toContain('fond 1 150,000 DT');
+    // Le même montant retapé : rien n'a été corrigé, et le Z n'en dira rien.
+    await c.p.locator('#cs-menu-bouton').click(); await c.p.locator('#cs-fond-corriger').click();
+    await c.p.locator('#fc-fond').fill('1 150'); await c.p.locator('#fc-ok').click();
+    await expect.poll(() => c.texte('#toast'), { timeout: 10_000 }).toBe('C\'est déjà le fond enregistré : rien n\'a changé.');
 
     // Vers un tiroir plus maigre : le code de Salma, demandé quand il le faut (au téléphone, en sombre).
     await c.p.setViewportSize({ width: 390, height: 844 });
@@ -143,7 +147,7 @@ describe('un fond mal tapé, à l\'écran', () => {
     await c.p.locator('#cs-menu-bouton').click(); await c.p.locator('#cs-fond-corriger').click();
     await c.p.locator('#fc-fond').fill('1100'); await c.p.locator('#fc-ok').click();
     await expect.poll(() => c.p.locator('#rd-code').count(), { timeout: 10_000 }).toBe(1);
-    expect(await c.texte('#fc-refus')).toBe('Ce fond s\'éloigne de ce que SkanFact gardait pour ce tiroir : il se corrige avec le code d\'un responsable présent.');
+    expect(await c.texte('#fc-refus')).toBe('Ce fond s\'éloigne de ce que SkanFact gardait pour ce tiroir, ou passe de l\'autre côté : il se corrige avec le code d\'un responsable présent.');
     await c.photo('5-code');
     await c.p.locator('#rd-code').fill('4826'); await c.p.locator('#fc-ok').click();
     await expect.poll(() => c.texte('#toast'), { timeout: 10_000 }).toBe('Fond corrigé : 1 100,000 DT. Le Z le dira.');

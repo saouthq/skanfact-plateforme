@@ -249,12 +249,10 @@
   function chargerGabarit() {
     if (w.SkanCore) return Promise.resolve(w.SkanCore);
     if (!gabarit) {
-      gabarit = new Promise((ok, ko) => {
-        const s = document.createElement('script');
-        s.src = '../core.js';
-        s.onload = () => (w.SkanCore ? ok(w.SkanCore) : ko(new Error('Le gabarit des factures ne s\'est pas chargé : recharge la page.')));
-        s.onerror = () => { gabarit = null; ko(new Error('Le gabarit des factures ne s\'est pas chargé : vérifie ta connexion, puis réessaie.')); };
-        document.head.appendChild(s);
+      gabarit = w.SkanEcrans.charger('../core.js').then((/** @type {boolean} */ ok) => {
+        if (ok) return w.SkanCore;
+        gabarit = null;
+        throw new Error(w.SkanEcrans.pourquoi('Le gabarit des factures ne s\'est pas chargé : vérifie ta connexion, puis réessaie.'));
       });
     }
     return gabarit;

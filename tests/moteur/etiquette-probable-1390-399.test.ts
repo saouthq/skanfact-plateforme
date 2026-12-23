@@ -1,4 +1,4 @@
-// Un article d'avant, vendu à un millime de son étiquette (1.390.398, essai de Salma, S1 ; docs/caisse.md, « Le prix tapé est le prix payé »).
+// Un article d'avant, vendu à un millime de son étiquette (1.390.399, essai de Salma, S1 ; docs/caisse.md, « Le prix tapé est le prix payé »).
 // La Veste Carthage, importée à 189,000 avant que le TTC ne se garde, passait à 189,001 à la caisse, et rien ne le disait. Le moteur
 // reconnaît le prix rond dont le hors taxe est l'arrondi ; il ne le pose jamais, il le propose.
 

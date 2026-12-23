@@ -1,4 +1,4 @@
-// L'argent passé d'une caisse à l'autre (1.390.398, essai de Salma, S39 ; docs/caisse.md, « D'une caisse à l'autre »). Le rez-de-chaussée
+// L'argent passé d'une caisse à l'autre (1.390.399, essai de Salma, S39 ; docs/caisse.md, « D'une caisse à l'autre »). Le rez-de-chaussée
 // donne trente dinars de monnaie à l'étage : il n'y avait aucun geste pour le dire, et les deux Z se trompaient de trente dinars, l'un en
 // moins, l'autre en plus. Ce que le serveur garantit :
 //   - un seul geste, d'un côté ou de l'autre, et les deux Z tombent juste, chacun nommant l'autre caisse et qui a passé l'argent ;

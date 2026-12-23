@@ -26,7 +26,7 @@ import './textes.ts';
 
 export const NATURES_DU_TIROIR = ['ouverture', 'depense', 'banque', 'retrait', 'monnaie', 'apport', 'vers_caisse', 'de_caisse'] as const;
 export type NatureDuTiroir = typeof NATURES_DU_TIROIR[number];
-// Ce qui sort de l'argent, et l'ouverture sans vente : un responsable présent l'approuve. (1.390.398, S39) D'une caisse à l'autre, l'argent
+// Ce qui sort de l'argent, et l'ouverture sans vente : un responsable présent l'approuve. (1.390.399, S39) D'une caisse à l'autre, l'argent
 // sort toujours d'un tiroir, le sien ou celui d'un collègue : dans les deux sens.
 const AVEC_ACCORD: readonly NatureDuTiroir[] = ['ouverture', 'depense', 'banque', 'retrait', 'vers_caisse', 'de_caisse'];
 
@@ -48,7 +48,7 @@ export async function gestesDuTiroir(tx: Transaction, session: string) {
     { nature: NatureDuTiroir | 'reglement' | 'timbre'; montant: string | null; motif: string; mode: string | null; caisse: string | null; qui: string; approuve: string | null; le: Date }[];
 }
 
-// (1.390.398, S39) L'autre caisse d'un passage : son tiroir, et sa session si elle est ouverte. Les deux sessions se verrouillent dans le même
+// (1.390.399, S39) L'autre caisse d'un passage : son tiroir, et sa session si elle est ouverte. Les deux sessions se verrouillent dans le même
 // ordre des deux côtés : deux caisses qui se passent de l'argent au même instant ne s'attendent pas l'une l'autre.
 type Autre = { id: string; nom: string; tiroir: string; session: { id: string; fond: bigint } | null };
 async function lAutreCaisse(tx: Transaction, ent: string, caisse: string | undefined, sienne: Session): Promise<Autre> {
@@ -74,7 +74,7 @@ export function routeTiroir({ sessionOuverte, deviseDe, lireMontant, contenuDuTi
       // L'identité du geste, choisie par l'écran : renvoyé après une réponse perdue, il ne compte pas deux fois.
       id: z.uuid(), nature: z.enum(NATURES_DU_TIROIR), montant: z.string().trim().min(1).max(30).optional(),
       motif: z.string().trim().max(200).optional(), banque: z.string().max(200).optional(),
-      // (1.390.398, S39) L'autre caisse d'un passage ; `encore` : la même somme, passée une seconde fois pour de vrai.
+      // (1.390.399, S39) L'autre caisse d'un passage ; `encore` : la même somme, passée une seconde fois pour de vrai.
       caisse: z.uuid().optional(), encore: z.boolean().optional(),
       responsable: z.object({ utilisateur: z.uuid(), code: z.string().trim().max(20) }).optional(),
     }),

@@ -282,7 +282,7 @@
   let fenetreFactureTicket = null;
   async function factureDeTicket(geste, piece, opts) {
     const [script, feuille] = await Promise.all([window.SkanFactureTicket ? true : chargerScript('facture-ticket.js'), chargerFeuille('../plateforme/facture-ticket.css', '../plateforme/telephone.css')]);
-    if (!script || !window.SkanFactureTicket || !feuille) { toast('Le réseau manque, et cette fenêtre n\'est pas encore sur ce poste : réessaie dès qu\'il revient.', true); return null; }
+    if (!script || !window.SkanFactureTicket || !feuille) { direPasCharge('Le réseau manque, et cette fenêtre n\'est pas encore sur ce poste : réessaie dès qu\'il revient.'); return null; }
     fenetreFactureTicket = fenetreFactureTicket || window.SkanFactureTicket({ C, company, bridge, toast, plainError, modal, h, $, $$, refus, info, navigate, combo, bindCombo, clientItems, donnees: () => data, rafraichir: () => render(true) });
     return fenetreFactureTicket[geste](piece, opts);
   }
@@ -663,7 +663,7 @@
             : x.attend || peutValiderInv() ? `<button type="button" class="btn btn-sm" data-inv-annuler="${h(x.cle)}">Annuler cet inventaire</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div>${pagerBar(pg.pg, { noun: 'inventaire' })}</div>`;
     };
-    // (1.390.398, S43) Chaque article scanné en rayon ajoute un à son compte, et sa ligne se montre, sur sa page. La douchette trouvait
+    // (1.390.399, S43) Chaque article scanné en rayon ajoute un à son compte, et sa ligne se montre, sur sa page. La douchette trouvait
     // l'article sans le compter : il fallait taper sa quantité, puis vider la recherche, à chaque article.
     let invEcoute = false;
     function compterAuRayon(code) {
@@ -818,7 +818,7 @@
         // Le résumé se lit AVANT les mouvements : après eux, le stock compté et le stock théorique sont les mêmes.
         const { gaps, counted, value } = etatInventaire();
         if (!gaps.length) return;
-        // (1.390.398, S38) Un code-barres dans la case du compte : montré ici, ou sur la page où il est.
+        // (1.390.399, S38) Un code-barres dans la case du compte : montré ici, ou sur la page où il est.
         const faux = gaps.find(r => C.quantiteImpossible(r.counted));
         if (faux && !$(`.inv-in[data-iid="${CSS.escape(faux.itemId)}"]`)) { s.invQ = ''; s.inv.page = Math.floor(etatInventaire().rows.findIndex(r => r.itemId === faux.itemId) / (rowsPerPage() || 1e9)) + 1; drawInventory(); }
         if (refuserQuantiteImpossible($$('#st-body .inv-in'))) return;
@@ -4747,7 +4747,7 @@
       // personne ») : les pièces seules — factures et avoirs en PDF, justificatifs des achats, et la liste des pièces à
       // cocher —, aucune écriture. Toute la période, quelle que soit la recherche : c'est le mois qu'on remet, pas un extrait.
       const dossierPiecesSeules = async () => {
-        if (!window.SkanDossierDuMois && !await chargerScript('../plateforme/dossier-du-mois.js')) return toast('Le dossier du mois ne s\'est pas chargé : vérifie la connexion et réessaie.', true);
+        if (!window.SkanDossierDuMois && !await chargerScript('../plateforme/dossier-du-mois.js')) return direPasCharge('Le dossier du mois ne s\'est pas chargé : vérifie la connexion et réessaie.');
         const dm = window.SkanDossierDuMois(C, data, company(), p, { label: periodLabel() });
         if (!dm.ventes.length && !dm.achats.length) return toast('Aucune facture ni aucun achat sur cette période : il n\'y a pas de pièce à remettre.', true);
         const joints = dossier => dm.fichiers.filter(f => f.piece && f.name.startsWith(dossier + '/')).length;
@@ -5017,7 +5017,7 @@
           ${(() => {
             // (1.390.396) La page comptait cette TVA sans un mot, quand la fiche de l'achat la disait à prouver.
             const sp = bridge.piecesJointes === false ? null : C.tvaSansPiece(data, company(), C.packPeriod(year, upTo));
-            return sp && sp.nb ? `<p class="small mt" id="vat-sans-piece">Dans la TVA déductible, <b>${C.money(sp.tva, cur)}</b> viennent de ${pl(sp.nb, 'achat')} sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. <em>À VÉRIFIER avec ton comptable.</em> <button type="button" class="btn btn-sm" id="vat-sans-piece-voir">${sp.nb > 1 ? 'Voir ces achats' : 'Voir cet achat'}</button></p>` : '';
+            return sp && sp.nb ? `<p class="small mt" id="vat-sans-piece">Dans la TVA déductible, <b>${C.money(sp.tva, cur)}</b> viennent de ${pl(sp.nb, 'achat')} sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. <em>À VÉRIFIER avec ton comptable.</em> <button type="button" class="btn btn-sm" id="vat-sans-piece-voir">${sp.nb > 1 ? 'Voir les achats sans justificatif' : 'Voir cet achat'}</button></p>` : '';
           })()}
           <p class="small muted mt" id="vat-autres">${/* (1.388.42, FISC-2 et FISC-10) La FODEC collectée se dit ; le timbre est celui des factures de la période ; la retenue subie n'est pas à verser. */''}Se déclarent aussi : timbres des factures de la période ${C.money(cur1.stamps, cur)}${cur1.fodec ? ` · <b>FODEC collectée ${C.money(cur1.fodec, cur)}</b>` : ''} · retenues que tu as opérées ${C.money(cur1.withheldOnBuys, cur)}, à reverser. Les retenues subies (${C.money(cur1.withheldBySale, cur)}) ne se versent pas : elles s'imputent sur ton impôt, avec leurs attestations. <em>À VÉRIFIER avec ton comptable.</em></p>` : ''}
           ${blocCabinet}
@@ -5066,7 +5066,7 @@
       $$('#c-body tr[data-vm]').forEach(tr => tr.onclick = () => { comptaState.month = tr.dataset.vm; comptaState.moisChoisi = true; if ($('#c-month')) $('#c-month').value = tr.dataset.vm; draw(); });
       if ($('#vat-ventes')) $('#vat-ventes').onclick = () => versOnglet('ventes', String(upTo).padStart(2, '0'));
       if ($('#vat-paie-voir')) $('#vat-paie-voir').onclick = () => pointMensuel.ouvrirMois(ymTva);
-      if ($('#vat-sans-piece-voir')) $('#vat-sans-piece-voir').onclick = () => { const m = C.packPeriod(year, upTo); CHECK_ACTIONS.justificatifs.run({ du: m.from, au: m.to }); };
+      if ($('#vat-sans-piece-voir')) $('#vat-sans-piece-voir').onclick = () => { const m = C.packPeriod(year, upTo), { ids } = C.tvaSansPiece(data, company(), m); if (ids.length === 1) navigate('#/achat/' + ids[0]); else CHECK_ACTIONS.justificatifs.run({ du: m.from, au: m.to }); };
       if ($('#vat-achats')) $('#vat-achats').onclick = () => versOnglet('achats', String(upTo).padStart(2, '0'));
       if ($('#vat-ecart-dire')) $('#vat-ecart-dire').onclick = () => ecrireAuComptable(`Bonjour, ma TVA ${deMois(moisNom)} : ${parCabinet.ecarts.map(e => `tu as déclaré une TVA ${e.nom} de ${C.money(e.declare, cur)}, mes pièces disent aujourd'hui ${C.money(e.maintenant, cur)} (${signe(e.ecart)})`).join(' ; ')}. Une pièce est sans doute arrivée après le dépôt : peux-tu la reprendre sur la prochaine déclaration ?`);
       if ($('#vat-cabinet-ecrire')) $('#vat-cabinet-ecrire').onclick = () => ecrireAuComptable(`Bonjour, où en est ma déclaration de TVA ${deMois(moisNom)} ? ${parCabinet.retard ? `La date limite était le ${C.fmtDate(parCabinet.limite)}.` : `Elle est à déposer d'ici le ${C.fmtDate(parCabinet.limite)}.`}`);
@@ -6372,11 +6372,13 @@
   const visiteEnCours = () => typeof Visite !== 'undefined' && Visite.enCours();
   let visitesInstallees = false;
   async function chargerVisites(silencieux) {
-    const ok = (typeof Visite !== 'undefined' || await chargerScript('visite.js'))
-      && (typeof SkanVisites !== 'undefined' || await chargerScript('visites.js'))
-      && await chargerTextes();
+    // `true` : l'invitation d'une page, la palette (personne n'attend) ; `'page'` : la page « Me guider », qui le dit elle-même.
+    const fond = silencieux === true;
+    const ok = (typeof Visite !== 'undefined' || await chargerScript('visite.js', fond))
+      && (typeof SkanVisites !== 'undefined' || await chargerScript('visites.js', fond))
+      && await chargerTextes(fond);
     if (!ok) {
-      if (!silencieux) toast(SANS_RESEAU_VISITES, true);
+      if (!silencieux) direPasCharge(SANS_RESEAU_VISITES);
       return false;
     }
     if (!visitesInstallees) { visitesInstallees = true; installerVisites(); }
@@ -6812,11 +6814,11 @@
       if (pret()) return dessiner(parts);
       const hash = location.hash;
       $('#view').innerHTML = `<div class="page-head"><h1>${h(titre)}</h1></div><p class="muted" data-attente-page>Un instant…</p>`;
-      return charger(true).then(ok => {
+      return charger('page').then(ok => {
         if (location.hash !== hash) return;
         if (ok) { render(true); return; }
         const p = $('[data-attente-page]');
-        if (p) p.textContent = sansReseau;
+        if (p) p.textContent = pasCharge(sansReseau);
         window.addEventListener('online', () => { if (location.hash === hash) render(true); }, { once: true });
       });
     };

@@ -1,4 +1,4 @@
-// Ce que la bande imprime (1.390.398, essai de Salma ; docs/caisse.md) :
+// Ce que la bande imprime (1.390.399, essai de Salma ; docs/caisse.md) :
 //   - le bilan d'un jour passé (S18) : chaque Z de ce jour-là, nommé, ce qu'il attendait et ce qui a été compté ; jamais « doit contenir »
 //     avec le compté d'une seule caisse. Sans Z, rien n'a changé ;
 //   - le Z (S39) : l'argent passé d'une caisse à l'autre nomme l'autre, et dit ce qui entre et ce qui sort.
