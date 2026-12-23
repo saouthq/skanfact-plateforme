@@ -38965,6 +38965,19 @@ prouver $'V37J — le champ de l\'autorisation ne suit pas la forme juridique' m
   $'' \
   $'la forme dite et l\'autorisation tapée, la facture déjà émise les porte partout ; son empreinte et son fichier El Fatoora ne bougent pas'
 
+# 1.390.393 — les relances d'une facture payée en partie, l'achat réglé en cours de modification, le détail de la retenue.
+prouver $'V21ZF — la relance d\'une facture payée en partie dit « n\'a pas été réglée »' modules/socle/moteur/core-2.js \
+  $'    if (deduction && !sien) { origine' $'    if (false) { origine' $'dit ce que la facture vaut, ce qui est déduit et ce qui reste, sur les trois tons'
+prouver $'V21ZG — un modèle de relance réécrit tait ce qui est déjà payé' modules/socle/moteur/core-2.js \
+  $'    if (deduction && sien) {' $'    if (false) {' $'un modèle réécrit par la personne reste le sien'
+prouver $'V21ZH — la relance groupée dit « impayées » de factures payées en partie' modules/socle/moteur/core-2.js \
+  $'partiel = factures.some(enPartie);' $'partiel = false;' $'la relance groupée : la ligne dit le reste sur le total'
+prouver $'V21ZI — régler un achat en cours de modification perd ce qui était tapé' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const enregistreDAbord = geste => async () => {\n      if (dirty) {' $'    const enregistreDAbord = geste => async () => {\n      if (false) {' \
+  $'le règlement se calcule sur la pièce modifiée, et rien de ce qui était tapé ne se perd'
+prouver $'V21ZJ — le papier du fournisseur se dit attestation officielle' modules/socle/ecrans/entreprise/app-1.js \
+  $' Il ne remplace pas l\'attestation officielle de retenue à la source.</p>' $'</p>' $'le détail de la retenue remis au fournisseur : le logo, le cachet, la signature'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

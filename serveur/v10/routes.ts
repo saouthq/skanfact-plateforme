@@ -90,7 +90,10 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       const arrivees = !responsable ? [] : (await tx.query(`select u.nom, m.roles, m.depuis from socle.membre m join socle.utilisateur u on u.id = m.utilisateur
          where m.entreprise = $1 and m.actif and m.utilisateur <> $2 and not ('proprietaire' = any(m.roles)) and m.depuis > now() - interval '14 days'
          order by m.depuis desc limit 10`, [ent, qui.utilisateur])).rows.map((r) => ({ nom: String(r.nom ?? ''), roles: r.roles as string[], depuis: (r.depuis as Date).toISOString() }));
-      const plus = { paieCachee, roles: [...roles].sort(), arrivees };
+      // (1.390.393, essai de l'agence, Y45) Ce que le cabinet relié tient (« declarations », « paie »…), pour chaque membre : la
+      // personne qui fait la paie, sans la messagerie, lisait « Tu déclares toi-même » d'une déclaration que le cabinet dépose.
+      const mission = (await tx.query(`select perimetre from socle.mandat where entreprise = $1 and statut = 'actif' and (fin is null or fin >= current_date) limit 1`, [ent])).rows[0]?.perimetre as string[] | undefined;
+      const plus = { paieCachee, roles: [...roles].sort(), arrivees, mission: mission ?? [] };
       const depuis = query.depuis ?? '';
       if (/^\d{1,20}$/.test(depuis) && query.profil === profil && BigInt(depuis) <= BigInt(marque)) {
         const d = await lireDepuis(tx, ent, depuis, avenir);

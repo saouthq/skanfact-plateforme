@@ -106,6 +106,22 @@ describe('le journal de paie et les états de la paie, contre les documents rée
     expect([retouche.computed.absenceCut, retouche.computed.brutDuMois]).toEqual([38.462, 500]);
   });
 
+  // (1.390.396, essai de l'agence, Y47) L'état CNSS disait 26 jours pour un salarié entré le 5, à côté d'une assiette de 23 / 26.
+  it('l\'état CNSS du trimestre compte les jours payés d\'un mois d\'entrée, comme le journal, et retire les absences', () => {
+    const entre: Fiche = { id: 'e1', name: 'Salarié 1', grossSalary: 612.4, hireDate: '2026-08-08', contract: 'cdi' };
+    const ancien: Fiche = { id: 'e2', name: 'Salarié 2', grossSalary: 1037.25, hireDate: '2020-01-01', contract: 'cdi' };
+    const d = { employees: [entre, ancien], payslips: [] as Bulletin[], advances: [], payrollSettings: REGLAGES,
+      leaves: [{ id: 'l1', employeeId: 'e2', kind: 'sans-solde', from: '2026-09-21', to: '2026-09-22' }] };
+    for (const m of [8, 9]) for (const e of [entre, ancien]) d.payslips.push(bulletin(e, 2026, m, core.payslipInputFor(d, e, 2026, m)));
+    const jours = [8, 9].map((m) => core.journalDePaie(d, 2026, m).lignes.map((l) => [l.name, l.jours]));
+    // Entré le samedi 8 août : son premier mois est au prorata ; l'autre a deux jours sans solde en septembre.
+    const prorata = (d.payslips[0]?.prorata as { jours: number }).jours;
+    expect(prorata).toBeGreaterThan(15); expect(prorata).toBeLessThan(26);
+    expect(jours).toEqual([[['Salarié 2', 26], ['Salarié 1', prorata]], [['Salarié 2', 24], ['Salarié 1', 26]]]);
+    const etat = (core as unknown as { cnssDeclaration: (d: unknown, a: number, t: number) => { rows: { name: string; days: number; months: number }[] } }).cnssDeclaration(d, 2026, 3);
+    expect(etat.rows.map((r) => [r.name, r.months, r.days])).toEqual([['Salarié 1', 2, prorata + 26], ['Salarié 2', 2, 50]]);
+  });
+
   it('le journal de septembre a les colonnes du journal réel, au millime, sauf les écarts d\'un millime déjà nommés ; ses totaux sont la somme de ses lignes', () => {
     const j = core.journalDePaie(septembre(), 2026, 9);
     expect(j.nombre).toBe(12);

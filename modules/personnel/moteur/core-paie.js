@@ -878,7 +878,9 @@
       const emp = (data.employees || []).find(x => x.id === p.employeeId) || {};
       e.name = emp.name || ''; e.cnss = emp.cnss || '';
       e.months += 1;
-      e.days = round3(e.days + Math.max(0, (Number(c.workedDays) || 0) - (Number(c.absentDays) || 0)));
+      // (1.390.396, essai de l'agence, Y47) Les jours PAYÉS du bulletin, comme au journal : un salarié entré le 5 compte ses
+      // 23 jours, pas les 26 du mois. Son assiette suivait déjà le prorata ; la colonne des jours disait 26 à côté.
+      e.days = round3(e.days + joursPayesDuBulletin(p));
       e.base = round3(e.base + (c.cnssBase || 0));
       e.employee = round3(e.employee + (c.cnssEmployee || 0));
       e.employer = round3(e.employer + (c.cnssEmployer || 0));
