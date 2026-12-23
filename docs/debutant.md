@@ -67,6 +67,14 @@ plus), `tests/v10/aide-en-ligne.test.ts`, et `tests/web/entree.test.ts` (le bout
   d'étiquette fait foi depuis le lot caisse 3) et 70,001 DT sur un devis ou une facture (calculés hors taxes d'abord) :
   deux chiffres pour la même vente. Même chose sur une fiche du catalogue : 4,500 DT tapés en TTC donnent 3,782 DT hors
   taxe, et 4,501 DT sur la pièce. Proposer « prix TTC » sur une pièce à un particulier ? À VÉRIFIER avec un comptable.
+  *Complété en 1.390.386 (essai de Salma et de Mongi).* Un prix tapé TTC se vend maintenant à ce prix à la caisse. Sur une
+  facture, il peut rester un écart d'un millime par ligne, parce que le hors taxe de la ligne s'écrit au millime : une ceinture à
+  49 DT y fait 48,999, un robinet à 650 DT 649,999 (deux, tapés TTC, tombent juste ; deux claviers à 35, non). Trois réponses
+  possibles : garder ainsi, et le dire (c'est le cas : la fiche de l'article l'écrit) ; calculer TTC d'abord une facture
+  tapée TTC, comme un ticket ; ajouter une ligne d'arrondi de 0,001 DT, comme la boutique en ligne. La **facture tirée d'un
+  ticket**, le jour où elle existe, devra faire le même total que lui.
+- **Une entreprise qui passe à un régime sans TVA** vend ses articles à leur prix hors taxe (41,176 pour une étiquette à 49).
+  Faut-il plutôt garder le prix de l'étiquette ?
 - Inviter son équipe et télécharger toutes ses données : faits (lot équipe, 12/10/2026 ; `docs/equipe.md`,
   `docs/export-complet.md`).
 

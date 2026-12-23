@@ -57,7 +57,7 @@ describe('le Z imprimé et relu, à l\'écran', () => {
     expect((await api('POST', '/invitations/accepter', sami, { jeton: inv })).statut).toBe(200);
     // Vingt caisses déjà fermées par Sami (le fond dit leur rang).
     for (let i = 1; i <= 20; i++) {
-      expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, sami, { fond: String(i) })).statut).toBe(200);
+      expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, sami, { fond: String(i), ...(i === 20 ? { origine: 'a_preciser' } : {}) })).statut).toBe(200);
       expect((await api('POST', `/entreprises/${ent}/caisse/fermer`, sami, { compte: String(i) })).statut).toBe(200);
     }
 
@@ -70,7 +70,7 @@ describe('le Z imprimé et relu, à l\'écran', () => {
     await expect.poll(() => p.locator('#cs-fond').count(), { timeout: 20_000 }).toBe(1);
     await plusTard(p);
     // Le fond proposé est ce que le tiroir contient déjà, pas 0 (vu sur le serveur d'essai le 05/10/2026). Sami ne lit pas
-    // les mouvements : il part du dernier compté du Z (1.387.82, issue 7, COLLAB-1) ; il le garde et ouvre.
+    // les mouvements : le serveur lui dit ce qu'il garde pour le tiroir (1.390.386), pas les 30 du solde de départ ; il ouvre.
     await expect.poll(() => p.locator('#cs-fond').inputValue()).toBe('20,000');
     await p.locator('#cs-ouvrir').click();
     await expect.poll(async () => net(await p.locator('#cs-ouverte').innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^Ouverte par Sami/);

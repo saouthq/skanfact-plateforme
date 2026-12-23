@@ -113,6 +113,16 @@ describe('le catalogue 1.318.0 : la droguerie, ce qu\'elle revend, ce qu\'elle f
     await expect.poll(texteChoisi).toBe('Une marchandise que je revends telle quelle · compte 707');
     await modale.locator('[data-close]').first().click();
     await modale.waitFor({ state: 'detached' });
+    // (1.390.386, S11) Un article neuf d'une boutique naît suivi en stock, son stock de départ demandé ; un kit, ou une prestation, le
+    // décoche tant qu'elle n'y a pas touché.
+    const suivi = modale.locator('input[name=tracked]');
+    for (const autrement of [() => modale.locator('#kit-add').click(), () => nature().selectOption('services')]) {
+      await p.locator('#new').click();
+      expect([await suivi.isChecked(), await modale.locator('input[name=initialQty]').isVisible()]).toEqual([true, true]);
+      await autrement();
+      expect(await suivi.isChecked()).toBe(false);
+      await aller('#/catalogue', '#list-wrap');
+    }
     // B. Le mastic qu'elle fabrique : une droguerie (un commerce) revend ce qu'elle vend, la fiche neuve propose la marchandise
     // (1.356.0 : le métier d'abord) ; « Suivi en stock » coché la garde ; elle choisit « je le fabrique », et la case qu'elle
     // décoche ensuite ne touche plus son choix.
@@ -161,6 +171,13 @@ describe('le catalogue 1.318.0 : la droguerie, ce qu\'elle revend, ce qu\'elle f
     const journal = net(await p.locator('#view').innerText());
     for (const attendu of ['Ventes de marchandises', 'Ventes de produits fabriqués', 'Ventes (prestations de services)']) expect(journal).toContain(attendu);
     await photo('c-journal');
+    // (1.390.386, S36) Une droguerie n'a pas de chantiers : ses Marges s'ouvrent sur ses articles, au téléphone comme ici.
+    await p.setViewportSize({ width: 390, height: 844 });
+    await aller('#/marges', '#mg-body table');
+    expect(net(await p.locator('#view .lf-tete .sous').innerText())).toBe('Ce que te rapporte chaque article, chaque client');
+    expect([await p.locator('#mg-tabs [aria-selected=true]').innerText(), await p.locator('#mg-dim [aria-pressed=true]').innerText()]).toEqual(['Où est la marge', 'Par article']);
+    await photo('c-marges');
+    await p.setViewportSize({ width: 1440, height: 900 });
 
     // D. La peinture ne se vendra plus : « Supprimer » la propose à l'archive (elle a une facture et du stock), « Annuler » la
     // remet ; archivée, elle quitte les tuiles de la caisse et les propositions d'une pièce, son stock reste dans l'inventaire.

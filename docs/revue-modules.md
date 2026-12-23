@@ -5833,8 +5833,9 @@ Vu à l'écran, sur l'entreprise d'exemple à 1 440 px.
 - **COLLAB-1 (bloquant) — le fond de caisse proposé au caissier** venait d'un solde qu'il ne peut pas lire en entier (ses
   tickets seulement) : 9,866 DT proposés pour 59,000 comptés au Z, puis un mouvement « noté dans la Trésorerie » qui ne
   partait jamais. Le caissier part du dernier compté du Z, l'écran le rappelle, un écart se confirme avant d'ouvrir, et
-  rien n'est écrit dans la Trésorerie à sa place. Le propriétaire garde le solde du livre. **À DÉCIDER (Skander)** :
-  prévenir la patronne d'un écart de fond saisi par un caissier (une alerte de plus).
+  rien n'est écrit dans la Trésorerie à sa place. Le propriétaire garde le solde du livre. Prévenir la
+  patronne d'un écart de fond saisi par un caissier : fait le 23/12/2026 (1.390.386), autrement. L'écart s'écrit dans la
+  Trésorerie, à préciser, et elle dit d'où il vient (docs/caisse.md, « Le fond de l'ouverture entre dans la Trésorerie »).
 - Tests : `tests/web/rendu.test.ts`, `tests/web/entree.test.ts`, `tests/web/hors-ligne-envoi.test.ts`,
   `tests/web/console-reglages.test.ts`, `tests/web/caissier.test.ts`, `tests/web/caisse-z.test.ts`.
 
@@ -6970,7 +6971,8 @@ toucherait une centaine de tables et ne se défait pas ; on les **classe**.
 - **MET1-4** — La tuile « À facturer » des bons de livraison ne dit plus « chaque bon a sa facture » tant qu'un bon
   est en préparation : elle dit « N bons en préparation : à faire signer (ou émettre) pour les facturer » et mène à eux.
 - **MET1-5** — Un prix TTC qu'aucun HT au millime n'atteint (16,500 à 19 %) : la case prend le vrai TTC (16,501) et
-  l'écart s'écrit en orange sous le prix, au lieu d'un toast à coche verte qui s'effaçait.
+  l'écart s'écrit en orange sous le prix, au lieu d'un toast à coche verte qui s'effaçait. *Là où la caisse est ouverte, la
+  1.390.386 garde le prix tapé et dit les deux prix ; ailleurs, cette règle reste.*
 - **MET1-7** — Au téléphone, la feuille d'une ligne montre et accepte le prix TTC (le prix du rayon), et le total de la
   ligne se redit en TTC.
 - Tests : `metiers-1388`, `telephone-commercant`, `caisse-premier-article` (retourné vers la règle) ; quatre preuves.

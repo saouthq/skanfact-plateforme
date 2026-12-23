@@ -600,7 +600,7 @@ fournisseur, quand on appuie sur une ligne facture, le retour me renvoie vers ac
 
 | Ce qui se voit | Comment |
 |---|---|
-| L'en-tête | Celui des listes : « Accueil › Marges », « Ce que te rapporte chaque chantier, chaque client, chaque contrat » ; l'année (seulement sur « Où est la marge » et « Seuil »), « Nouvelle affaire » |
+| L'en-tête | Celui des listes : « Accueil › Marges », « Ce que te rapporte chaque chantier, chaque client, chaque contrat » (une boutique sans affaire s'ouvre sur « Où est la marge », par article : 1.390.386) ; l'année (seulement sur « Où est la marge » et « Seuil »), « Nouvelle affaire » |
 | Les onglets | La barre segmentée de la Paie (Skander, 03/11/2026 : « le style des sous-onglets comme partout ») : Affaires, Où est la marge, Contrats, Seuil de rentabilité, chacun avec son nombre ; l'année à droite, seulement sur « Où est la marge » et « Seuil » |
 | Affaires | La recherche (nom, client, notes) et les statuts comptés (Toutes, En cours, Terminée, Annulée) ; le tableau des factures : l'affaire (et ce qui reste en devis), le client et sa pastille, le statut, vendu HT, acheté HT, la marge et son taux, en caisse, le menu ⋯ (Ouvrir ; y ajouter un devis, un achat, des ventes ou des achats déjà saisis ; Modifier) ; au pied le total et ce que veut dire « En caisse » |
 | Où est la marge | « Par client / Par prestation » en barre segmentée ; un client se clique et ouvre sa fiche. Plus de tuiles : le chiffre d'affaires, la marge, son taux et le coût des ventes passent au pied du tableau, toujours calculés sur toute la sélection ; par client avec pastille, ou par prestation ; la barre de la part de marge (cachée au téléphone) |

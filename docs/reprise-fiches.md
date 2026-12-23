@@ -50,3 +50,22 @@ livre du Cabinet (R2).
 **Les tests** : `tests/v10/reprise-fiches.test.ts` (fournisseurs, RIB sans titres, tarif dans la mauvaise fenêtre,
 références, titres d'Odoo et de Sage) ; à la souris `tests/web/fournisseurs-tableur.test.ts` (la page vide, l'aperçu,
 l'import, le serveur champ par champ, « Annuler »).
+
+## Les tailles et les couleurs (1.390.386, 23/12/2026)
+
+Une boutique de robes a une ligne par taille et par couleur. L'import annonçait que tout entrait, et douze articles portaient le même
+nom.
+
+- **« Taille » (pointure, size) et « Couleur » (coloris, teinte)** se reconnaissent à leur titre exact et **s'ajoutent au nom** : « Robe
+  longue Yasmine M Noir », sans redire ce qui le termine déjà (`nomDecline`). Elles se gardent aussi à part sur l'article (`taille`,
+  `couleur`), pour un modèle à venir (`a-decider.md`, ENTACHATS-20). Chaque taille reste un article, avec son code et son stock.
+- **Ce qui reste de côté se dit** : les colonnes titrées que l'import ne prend pas, et les articles qui porteront un nom déjà pris.
+- **Une ligne de titres à moitié connue** (« Désignation ; Marque ; Saison ; Prix TTC ») est une ligne de titres : deux titres exacts et
+  aucun nombre suffisent. Elle créait un article nommé « Désignation » et perdait le prix.
+- **Le comptage d'inventaire et la liste de prix** lisent le même fichier de la même façon. Un nom que plusieurs articles portent n'en
+  désigne aucun : la ligne se refuse et demande la référence (3, 4 et 5 robes comptées en faisaient 12 sur une seule).
+- **Le coût d'une ligne est celui de son article**, pas du premier du même nom. « Dupliquer » ne recopie plus le code-barres.
+- Un catalogue déjà importé sans ses tailles : recollé avec elles, un article à code-barres est reconnu et garde son nom ; sans code,
+  « Robe M Noir » entre à côté de l'ancienne « Robe ».
+
+Test : `tests/moteur/import-tailles-1390-386.test.ts`.
