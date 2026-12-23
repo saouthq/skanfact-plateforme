@@ -1731,7 +1731,7 @@
       id: 'justificatif', theme: 'achats', type: 'faire', duree: '1 min', page: () => ctx.premier('achatSansJustif'),
       pages: ['achats', 'achat'], surLaPage: surLaPiece('achat', 'achatSansJustif'),
       titre: 'Joindre un justificatif, et le retrouver',
-      resume: 'La photo ou le PDF d\'une facture d\'achat : sans lui, ni la charge ni la TVA ne se récupèrent.',
+      resume: 'La photo ou le PDF d\'une facture d\'achat : en cas de contrôle, ni la charge ni la TVA ne tiennent sans lui.',
       mots: ['justificatif', 'piece jointe', 'photo', 'scan', 'pdf', 'fichier', 'joindre', 'trombone', 'retrouver'],
       si: () => !!ctx.premier('achatSansJustif'),
       manque: { texte: 'Il te faut d\'abord une facture d\'achat.', visite: 'achat' },
@@ -1743,7 +1743,7 @@
         // débutant attendait un aperçu et restait devant. Elle montre « Joindre la pièce » (le bandeau ambre) ou « Joindre »
         // (la frise), qui disent ce qu'ils font ; l'œil reste le dernier recours.
         { page: () => ctx.premier('achatSansJustif'), cible: ['#ac-band-justif [data-frise="attach-top"]', '#ed-frise [data-frise="attach-top"]', '#attach-top'], cote: 'dessous', faire: 'clic',
-          titre: 'Joindre le justificatif', texte: 'La photo ou le PDF de la facture du fournisseur. Sans lui, ni la charge ni la TVA ne se récupèrent — et c\'est la première chose que ton comptable réclame.',
+          titre: 'Joindre le justificatif', texte: 'La photo ou le PDF de la facture du fournisseur. En cas de contrôle, ni la charge ni la TVA ne tiennent sans lui, et c\'est la première chose que ton comptable réclame.',
           action: 'Clique sur {bouton}, puis choisis le fichier.', fait: () => !!$('#attachments [data-open]'), essai: { clic: true } },
         { si: () => !!$('#attachments [data-open]'), cible: '.panel:has(> #attachments)', cote: 'dessus', titre: 'Où il est rangé',
           texte: 'SkanFact en garde une <b>copie</b> à côté de tes données : ton original ne bouge pas. Le nom ouvre le fichier ; le menu <b>« ⋯ »</b> de sa ligne l\'ouvre, le télécharge ou retire la copie. Et ton comptable le voit avec son achat, sans que tu le lui envoies.' },

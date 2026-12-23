@@ -22734,7 +22734,7 @@
       const zonesLues = luParIA && Array.isArray(luParIA.zones) ? luParIA.zones : [];
       panneauJustificatifs(el, {
         ownerId: p.id, list, etat: etatJustifs, titres: ['Justificatif', 'Justificatifs'],
-        vide: `<button type="button" class="ac-vide-j" id="add-att">${lfIc('photo', 26, 1.6)}<b>Pas de justificatif</b><span>Photographie la pièce, ou glisse-la ici : sans elle, ni la charge ni la TVA ne sont récupérables.</span></button>`,
+        vide: `<button type="button" class="ac-vide-j" id="add-att">${lfIc('photo', 26, 1.6)}<b>Pas de justificatif</b><span>Photographie la pièce, ou glisse-la ici : en cas de contrôle, ni la charge ni la TVA ne tiennent sans elle.</span></button>`,
         zones: a => (luParIA && a.name === luParIA.photo ? zonesLues : []),
         joindre: choisirEtJoindre,
         retirer: async a => {
