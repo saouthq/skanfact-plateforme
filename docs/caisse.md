@@ -872,7 +872,7 @@ jour par jour.
 
 Tests : `tests/v10/facture-ticket-1390-392.test.ts` (le serveur, le livre, le Z, deux demandes au même instant),
 `tests/moteur/facture-ticket-1390-392.test.ts` (les jumeaux, l'imprimé), `tests/web/facture-ticket-1390-392.test.ts` (à la souris, au
-comptoir, au bureau et au téléphone) ; preuves V36A à V36Z.
+comptoir, au bureau et au téléphone) ; preuves V36A à V36ZA.
 
 ## Ce qui part au serveur
 

@@ -37127,7 +37127,7 @@ prouver $'V11G un lien pas encore envoyé se liste' serveur/lien-du-mois.ts \
   $'where l.entreprise = $1 and l.publie_le is not null order by' $'where l.entreprise = $1 order by' \
   $'Amira crée le lien de novembre'
 prouver $'V11H le lien du mois sans les PDF des factures' web/public/plateforme/lien-du-mois-carte.js \
-  $'docById(r.id)).filter(Boolean).forEach(' $'docById(r.id)).filter(() => false).forEach(' \
+  $'C.pieceParId(data, r.id)).filter(Boolean).forEach(' $'C.pieceParId(data, r.id)).filter(() => false).forEach(' \
   $'Amira envoie le lien du mois fini à son comptable'
 prouver $'V11I « Retirer » offert sur un lien déjà retiré' web/public/plateforme/lien-du-mois-carte.js \
   $'${!l.retireLe && l.expireLe > maintenant ? ' $'${l.expireLe > maintenant ? ' \
@@ -39012,6 +39012,22 @@ prouver $'V37J — le champ de l\'autorisation ne suit pas la forme juridique' m
   $'if (z) z.hidden = !C.timbreSurDeclaration(coChoisie());' \
   $'' \
   $'la forme dite et l\'autorisation tapée, la facture déjà émise les porte partout ; son empreinte et son fichier El Fatoora ne bougent pas'
+
+# 1.390.392 — la facture d'un ticket, à l'écran et sur le papier (docs/caisse.md).
+prouver $'V36U : un ticket se duplique, sa vente compte deux fois' modules/socle/ecrans/entreprise/app-1.js \
+  $'${!isAv && !C.estTicket(doc) ? `<button id="dup">' $'${!isAv ? `<button id="dup">' $'le comptoir la fait en trois gestes'
+prouver $'V36V : le papier d\'un ticket s\'intitule « Facture »' modules/socle/moteur/core-2.js \
+  $'const title = estTicket(doc) ? titreDePiece(doc, company, lang) : ' $'const title = ' $'un ticket ne s\'imprime jamais « Facture »'
+prouver $'V36W : l\'avoir d\'un ticket facturé vient en déduction d\'une « facture TIC-… »' modules/socle/moteur/core-2.js \
+  $'${citee ? L.creditText(`${escapeHtml(citee.number)} (ticket ${escapeHtml(doc.creditOfNumber || \'\')})`) : ' $'${' $'l\'avoir d\'un ticket facturé cite sa facture et porte son client'
+prouver $'V36X : la facture d\'un ticket réclame la vente déjà payée' modules/socle/moteur/core-1.js \
+  $'if (estFactureDeTicket(doc)) return { totals' $'if (false) return { totals' $'elle ne réclame rien : ce qui reste dû vit sur le ticket'
+prouver $'V36Y : une vente sur le compte du client, sans dire où la verser' modules/socle/moteur/core-2.js \
+  $'${rt.reste ? `<div class="row"><span>Sur le compte du client' $'${false ? `<div class="row"><span>Sur le compte du client' $'sur le compte du client : la facture dit ce qui reste dû'
+prouver $'V36Z : le comptoir propose une seconde facture au lieu de montrer la première' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (f) return o.factureDeTicket(\'montrer\', f);' $'if (false) return o.factureDeTicket(\'montrer\', f);' $'le comptoir la fait en trois gestes'
+prouver $'V36ZA : le timbre du ticket ne se dit pas, le client ne retrouve pas ce qu\'il a payé' modules/socle/moteur/core-2.js \
+  $'${rt.timbreDuTicket ? `<div class="terms">' $'${false ? `<div class="terms">' $'imprimée : les lignes s\'additionnent'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
