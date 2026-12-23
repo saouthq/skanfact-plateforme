@@ -114,27 +114,29 @@ const annee = (M: Mois[], ouverture: Record<string, number>, sien: Comptes, livr
     if (x.avance) E.push(e(jour(m, 12), 'OD', [[S('personnel'), x.avance, 0], [S('caisse'), 0, x.avance]], 'AVANCE'));
     E.push(e(jour(m, 28), 'OD', [[S('salairesBruts'), x.brut, 0], [S('chargesPatronales'), x.patronale, 0], [S('taxesSalaires'), x.tfp, 0], [S('personnel'), 0, net], [S('cnss'), 0, x.cnss + x.patronale], [S('irpp'), 0, x.irpp], [S('tfpFoprolos'), 0, x.tfp]], 'PAIE'));
     E.push(e(jour(m, 28), 'BQ', [[L('personnel'), net - x.avance, 0], [A.banque, 0, net - x.avance]]));
-    if (i) E.push(e(jour(m, 20), 'BQ', [[L('irpp'), M[i - 1].irpp, 0], [L('tfpFoprolos'), M[i - 1].tfp, 0], [A.banque, 0, M[i - 1].irpp + M[i - 1].tfp]]), e(jour(m, 15), 'BQ', [[L('cnss'), M[i - 1].cnss + M[i - 1].patronale, 0], [A.banque, 0, M[i - 1].cnss + M[i - 1].patronale]]));
+    const p = M[i - 1]; // les retenues et la CNSS du mois d'avant se paient ce mois-ci
+    if (p) E.push(e(jour(m, 20), 'BQ', [[L('irpp'), p.irpp, 0], [L('tfpFoprolos'), p.tfp, 0], [A.banque, 0, p.irpp + p.tfp]]), e(jour(m, 15), 'BQ', [[L('cnss'), p.cnss + p.patronale, 0], [A.banque, 0, p.cnss + p.patronale]]));
   });
   return E;
 };
 const DEFAUTS: Record<string, string> = Object.fromEntries(KC.ROLES_DU_DOSSIER.map(([r, c]) => [r, c]));
 const LES_SIENS: Record<string, string> = { ...depuis(REPRIS), tfpFoprolos: '437100' };
-const chezNous: Comptes = (r) => DEFAUTS[r], chezElle: Comptes = (r) => LES_SIENS[r] ?? DEFAUTS[r];
+const chezNous: Comptes = (r) => DEFAUTS[r] ?? '', chezElle: Comptes = (r) => LES_SIENS[r] ?? chezNous(r);
 const D6 = { banque: '532000', capital: '101000', client: '411000', fournisseur: '401000', vente: '706000', achat: '607000' }, D3 = { banque: '532', capital: '101', client: '411', fournisseur: '401', vente: '706', achat: '607' };
 const ROLES_JOUES = ['personnel', 'cnss', 'irpp', 'tfpFoprolos', 'salairesBruts', 'chargesPatronales', 'taxesSalaires', 'caisse', 'tvaDeductible', 'tvaCollectee', 'tvaAPayer', 'creditTva'];
 const solde = (l: Livre, compte: string) => l.ecritures.filter((x) => x.statut !== 'brouillard').flatMap((x) => x.lignes).filter((x) => x.compte === compte).reduce((t, x) => t + mille(x.debit) - mille(x.credit), 0);
-const bilan = (l: Livre) => { const b = KC.etatsDepuisLignes(KC.lignesDuLivre(l, { du: jour(1, 1), au: jour(12, 31) }), {}); expect(mille(b.totalActif)).toBe(mille(b.totalPassif)); return [mille(b.totalActif), mille(b.resultat)]; };
+const bilan = (l: Livre): [number, number] => { const b = KC.etatsDepuisLignes(KC.lignesDuLivre(l, { du: jour(1, 1), au: jour(12, 31) }), {}); expect(mille(b.totalActif)).toBe(mille(b.totalPassif)); return [mille(b.totalActif), mille(b.resultat)]; };
 const controle = (l: Livre, id: string) => KC.controlesCloture(l, { aujourdhui: '2030-01-10' }).find((c) => c.id === id);
 // Les écritures de TVA du mois, telles que l'ancienne version les écrivait (aux comptes de SkanFact) ou telles que celle-ci les écrit.
 const imputer = (l: Livre, mois: number[], ancien: boolean) => {
-  const nu = (compte: string) => { const r = Object.entries(LES_SIENS).find(([role, c]) => c === compte && /^(tva|creditTva)/.test(role)) ?? (compte === '436400' ? ['creditTva'] : compte === '436500' ? ['tvaAPayer'] : null); return ancien && r ? DEFAUTS[r[0]] : compte; };
+  const nu = (compte: string) => { const r = Object.entries(LES_SIENS).find(([role, c]) => c === compte && /^(tva|creditTva)/.test(role))?.[0] ?? (compte === '436400' ? 'creditTva' : compte === '436500' ? 'tvaAPayer' : ''); return ancien && r ? chezNous(r) : compte; };
   for (const m of mois) {
     const d = KC.declarationMensuelle(l, jour(m, 1).slice(0, 7));
     if (d.rienAEcrire) continue;
     const x = KC.ecritureDeclaration(l, d);
-    l.ecritures.push({ id: `d${rang += 1}`, date: x.date, journal: 'OD', piece: x.piece, statut: 'validee', lignes: x.lignes.map((y) => ({ ...y, compte: nu(y.compte) })) });
-    for (const y of l.ecritures[l.ecritures.length - 1].lignes) if (!l.plan.some((c) => c.compte === y.compte)) l.plan.push({ compte: y.compte, libelle: '' });
+    const lignes = x.lignes.map((y) => ({ ...y, compte: nu(y.compte) }));
+    l.ecritures.push({ id: `d${rang += 1}`, date: x.date, journal: 'OD', piece: x.piece, statut: 'validee', lignes });
+    for (const y of lignes) if (!l.plan.some((c) => c.compte === y.compte)) l.plan.push({ compte: y.compte, libelle: '' });
   }
 };
 const cases = (l: Livre, m: number) => { const d = KC.declarationMensuelle(l, jour(m, 1).slice(0, 7)); return [Object.entries(d.cases).map(([k, c]) => `${k} ${c.montant ?? c.ensemble?.montant}`).join(' · '), d.rienAEcrire, !!d.ecritureExistante]; };
@@ -163,7 +165,7 @@ describe('1.390.396 — la même année, sur un plan repris et sur celui de Skan
     expect(controle(avant, 'tiers')?.detail).toMatch(/^Le personnel doit 150,000\sDT à l'entreprise \(425000\)/);
     // Une seule écriture les réunit, datée d'un jour ouvert : au brouillard, elle attend ; validée, tout tombe juste.
     const od = KC.ecritureDeReclassement(avant, connues, jour(4, 30));
-    const x = { id: 'od', date: jour(4, 30), journal: 'OD', piece: od?.piece, statut: 'brouillard', lignes: od?.lignes ?? [] };
+    const x: Ecriture = { id: 'od', date: jour(4, 30), journal: 'OD', piece: od?.piece ?? '', statut: 'brouillard', lignes: od?.lignes ?? [] };
     avant.ecritures.push(x);
     expect(KC.comptesFaceAFace(avant).every((p) => p.pose)).toBe(true);
     expect(KC.ecritureDeReclassement(avant, KC.comptesFaceAFace(avant), jour(4, 30))).toBeNull();
@@ -190,7 +192,7 @@ describe('1.390.396 — la même année, sur un plan repris et sur celui de Skan
         expect(KC.pointerDeclaration(avant, jour(m, 1).slice(0, 7), 'deposee', { le: jour(12, 31) }, 'Anis', 1).ok).toBe(true);
       }
       // Le dossier écrit par cette version : les mêmes soldes que sur le plan de SkanFact, un compte par rôle.
-      for (const r of ROLES_JOUES) expect([dit, r, solde(neuf, chezElle(r))]).toEqual([dit, r, solde(nous, DEFAUTS[r])]);
+      for (const r of ROLES_JOUES) expect([dit, r, solde(neuf, chezElle(r))]).toEqual([dit, r, solde(nous, chezNous(r))]);
       expect([dit, bilan(neuf)]).toEqual([dit, bilan(nous)]);
       expect([dit, KC.comptesFaceAFace(neuf).map((p) => p.role)]).toEqual([dit, []]);
       // Le dossier écrit par la précédente : ce qui se déclare est le même, avant et après avoir réuni ses comptes.
@@ -200,8 +202,8 @@ describe('1.390.396 — la même année, sur un plan repris et sur celui de Skan
       expect([dit, mois.map((m) => cases(avant, m))]).toEqual([dit, declare]);
       if (bilan(avant)[0] !== bilan(nous)[0]) gonfles += 1;
       const le = jour(au(n, 12), au(28, 28)), od = KC.ecritureDeReclassement(avant, KC.comptesFaceAFace(avant), le);
-      avant.ecritures.push({ id: 'od', date: le, journal: 'OD', piece: od?.piece, statut: 'validee', lignes: od?.lignes ?? [] });
-      for (const r of ROLES_JOUES) expect([dit, r, le, solde(avant, chezElle(r)), solde(avant, DEFAUTS[r])]).toEqual([dit, r, le, solde(nous, DEFAUTS[r]), 0]);
+      avant.ecritures.push({ id: 'od', date: le, journal: 'OD', piece: od?.piece ?? '', statut: 'validee', lignes: od?.lignes ?? [] });
+      for (const r of ROLES_JOUES) expect([dit, r, le, solde(avant, chezElle(r)), solde(avant, chezNous(r))]).toEqual([dit, r, le, solde(nous, chezNous(r)), 0]);
       expect([dit, le, bilan(avant)]).toEqual([dit, le, bilan(nous)]);
       // Ce que la déclaration annuelle de l'employeur dit retenu : déplacer un solde ne retient rien.
       const retenu = (l: Livre) => KC.employeurAnnuel(l).cases.filter((c) => c.id !== 'rsFournisseurs').map((c) => mille(c.montant));
