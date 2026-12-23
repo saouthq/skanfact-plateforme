@@ -23,7 +23,7 @@ import { nombreEnTexte } from './lecture.ts';
 import { rendUneIdentite } from '../paie/identite.ts';
 import { etatDeNumerotation, sessionOuverte } from '../caisse/routes.ts';
 import { empreinteDuPoste, PREMIERE, ticketDuPoste } from '../caisse/chaine.ts';
-import { creditAuDela, noterLesPoints, payerParBon, venduPar, verifierLaRecompense, verifierLesBons } from '../caisse/porte.ts';
+import { creditAuDela, noterLesPoints, payerParBon, venduPar, verifierLaRecompense, verifierLesBons, type MouvementEcrit } from '../caisse/porte.ts';
 import { remiseAuDelaDuPlafond } from '../caisse/remise.ts';
 import { codeDuResponsable } from '../caisse/retour.ts';
 import { routesContrats } from './api-contrats.ts';
@@ -115,7 +115,10 @@ export function routesV10(ctx: Contexte): Route<never>[] {
     corps: z.object({ changements: z.array(changement).min(1).max(2000) }),
     traiter: async ({ params, corps, qui }, tx) => {
       if (!tx || !qui) throw new Error('transaction attendue');
-      return { corps: { revisions: await appliquer(tx, params.entreprise ?? '', qui.utilisateur, corps.changements as Changement[]) } };
+      // (1.390.399) Un passage d'argent corrigé après un comptage : ce que le serveur reprend de lui-même dans la Trésorerie revient avec la réponse.
+      const suite: MouvementEcrit[] = [], ent = params.entreprise ?? '';
+      const revisions = await appliquer(tx, ent, qui.utilisateur, corps.changements as Changement[], { suite });
+      return { corps: { revisions, ...(suite.length && permet(await mesRoles(tx, ent), regleDe('movements', '').voir, false) ? { suite } : {}) } };
     },
   });
 

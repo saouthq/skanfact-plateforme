@@ -217,8 +217,13 @@
   // l'Accueil (« À faire ») et la Comptabilité se redessinent ; jamais pendant une saisie (une fenêtre, une case active).
   window.addEventListener('skanfact-questions', e => {
     data.questionsCabinet = Array.isArray(e.detail) ? e.detail : [];
-    const enSaisie = !!$('#modal-root .modal') || !!(document.activeElement && document.activeElement.matches('input, textarea, select'));
-    if (!enSaisie && /^(#\/(dashboard|compta)([?].*)?)?$/.test(location.hash)) render();
+    if (!uneCaseAttend() && /^(#\/(dashboard|compta)([?].*)?)?$/.test(location.hash)) render();
+  });
+  const uneCaseAttend = () => !!$('#modal-root .modal') || !!(document.activeElement && document.activeElement.matches('input, textarea, select'));
+  // (1.390.399) Un mouvement changé après le comptage de son tiroir : ce que le serveur en a repris est entré dans les données.
+  window.addEventListener('skanfact-mouvements-suivis', () => {
+    toast('Ce tiroir avait déjà été compté : ce qu\'on y a compté reste, et l\'écart de ce comptage est corrigé d\'autant.');
+    if (!uneCaseAttend() && /^(#\/(dashboard|tresorerie)([/?].*)?)?$/.test(location.hash)) render(true);
   });
   // (audit #30, ROB-3) Ce qu'un autre poste a fait depuis l'ouverture (le point de contact le relit avec les questions) : la page
   // ne le montrait pas, et les listes et les totaux restaient faux jusqu'au rechargement. On le dit, avec le geste qui met à jour.

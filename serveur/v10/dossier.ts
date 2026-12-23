@@ -31,7 +31,7 @@ import { garderLaNumerotation, reprendreAvantEmission, SERIE_V10 } from './numer
 import { archiveSansIdentite, ribGarde } from '../paie/identite.ts';
 import { planChange } from '../compta/suivre.ts';
 import { suivreMouvements } from '../compta/mouvements.ts';
-import { factureACiter, suivreLeTiroir } from '../caisse/porte.ts';
+import { factureACiter, suivreLeTiroir, type MouvementEcrit } from '../caisse/porte.ts';
 import { garderLaComptaConfiee, reecrireToutLeBrouillard, suivreFacturesDeTickets, suivreOperations, suivreVentesAvant } from '../compta/porte.ts';
 import { ecrireFamilleDeVente } from '../compta/ventes.ts';
 import { verifierDejaAuLivre } from '../ventes/porte.ts';
@@ -258,7 +258,8 @@ export async function lireDepuis(tx: Transaction, entreprise: string, depuis: st
 
 // ── Enregistrer des changements ─────────────────────────────────────────────────────────────────
 // `serveur` : l'écriture vient du serveur lui-même (la référence de la TTN posée à l'acceptation, brique 83).
-export async function appliquer(tx: Transaction, entreprise: string, utilisateur: string, changements: Changement[], options: { serveur?: boolean } = {}): Promise<{ collection: string; cle: string; revision: number | null }[]> {
+// (1.390.399) `suite` : ce que le serveur change de lui-même dans la Trésorerie à cause de cet envoi (serveur/caisse/comptages.ts).
+export async function appliquer(tx: Transaction, entreprise: string, utilisateur: string, changements: Changement[], options: { serveur?: boolean; suite?: MouvementEcrit[] } = {}): Promise<{ collection: string; cle: string; revision: number | null }[]> {
   const db = requetes(tx);
   // Chaque partie s'écrit selon le geste de son module (brique 99) ; le serveur lui-même n'a pas de rôle.
   const roles = options.serveur ? null : await mesRoles(tx, entreprise);
@@ -409,7 +410,7 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   // Les mouvements libres de la trésorerie (1.79.0) : après la paie, dont les mois disent le compte d'un salaire réglé.
   await suivreMouvements(tx, entreprise, lus);
   // (1.357.6, 0209) Ce qui entre et sort du tiroir hors des tickets, la caisse ouverte : son Z le compte (serveur/caisse/sortie.ts).
-  await suivreLeTiroir(tx, entreprise, lus);
+  await suivreLeTiroir(tx, entreprise, utilisateur, lus, options.suite);
   // (1.303.0) Les opérations diverses que le client saisit lui-même : ses comptes à lui, le plan ne les change pas (0194).
   await suivreOperations(tx, entreprise, lus);
   // (1.390.344) L'encaissement d'une facture d'avant SkanFact : la banque contre le client, dans les livres du cabinet aussi.
