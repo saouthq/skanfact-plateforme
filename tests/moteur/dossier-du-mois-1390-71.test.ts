@@ -118,7 +118,8 @@ describe('1.390.71 — le dossier du mois : les pièces seules, sans écriture',
     const page = fs.readFileSync('web/public/v10/index.html', 'utf8');
     expect(page).not.toMatch(/<script src="teif\.js">/);
     const app = fs.readFileSync('modules/socle/ecrans/entreprise/app-1.js', 'utf8');
-    expect(app).toContain("const chargerTeif = () => (window.SkanTeif ? Promise.resolve(true) : chargerScript('teif.js'));");
+    // (1.390.393) `fond` : chargé d'avance, sans que la personne l'ait demandé, une autre version du module ne recharge pas la page.
+    expect(app).toContain("const chargerTeif = fond => (window.SkanTeif ? Promise.resolve(true) : chargerScript('teif.js', fond));");
     // Le contrôle avant émission ne laisse jamais passer une pièce sans l'avoir vérifiée : s'il manque, il le dit et refuse.
     const bloque = app.slice(app.indexOf('function bloqueParEfacture(doc) {'), app.indexOf('async function exporterTeif(doc) {'));
     expect(bloque.length).toBeLessThan(1500);
@@ -128,8 +129,8 @@ describe('1.390.71 — le dossier du mois : les pièces seules, sans écriture',
     expect(exp).toContain('if (!await chargerTeif())');
     const lit = app.slice(app.indexOf('const lireTeifDe = async r => {'), app.indexOf('const l = window.SkanTeif.lireTeif(r.texte'));
     expect(lit).toContain('if (!await chargerTeif())');
-    expect(app).toContain('Promise.all([r.blob.text(), chargerTeif()]).then(([t]) => {\n          if (!window.SkanTeif) return;');
+    expect(app).toContain('Promise.all([r.blob.text(), chargerTeif(true)]).then(([t]) => {\n          if (!window.SkanTeif) return;');
     // Une facture d'une entreprise soumise : le module se charge dès l'ouverture, pour que l'émission ne l'attende pas.
-    expect(app).toContain("if (company().efacture && !aVenir('efacture') && ['facture', 'avoir'].includes(doc.type)) chargerTeif();");
+    expect(app).toContain("if (company().efacture && !aVenir('efacture') && ['facture', 'avoir'].includes(doc.type)) chargerTeif(true);");
   });
 });
