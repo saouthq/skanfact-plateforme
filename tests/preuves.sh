@@ -38992,6 +38992,10 @@ prouver $'N49J — l\'entreprise lit un écart dans la TVA des mois d\'avant' mo
 prouver $'N49K — la déclaration ne garde pas ce qu\'elle a repris : mai le déduit encore' web/public/plateforme/pont-cabinet.js $'    \'tvaCollecteeRetard\', \'tvaDeductibleRetard\',' $'   ' $'avril reporte le crédit déposé en mars, nomme la TVA arrivée depuis'
 prouver $'N49L — le mois déposé ne dit pas où sa différence a été déclarée' modules/socle/ecrans/cabinet/app-1.js $'${d.apresDepot && !d.apresDepot.reste ? `<p class="small mt" id="dc-depuis">' $'${false ? `<p class="small mt" id="dc-depuis">' $'avril reporte le crédit déposé en mars, nomme la TVA arrivée depuis'
 
+prouver $'V21ZK — l\'accueil garde une déclaration que le cabinet a déposée et payée' modules/socle/ecrans/entreprise/app-1.js \
+  $'if ((vue === \'dashboard\' || vue === \'tresorerie\')' $'if ((vue === \'tresorerie\')' $'la ligne, le panneau, la pastille et l\'étape disent'
+prouver $'V21ZL — la fenêtre El Fatoora promet un dépôt qui n\'est pas ouvert' modules/socle/ecrans/entreprise/app-1.js \
+  $': aVenir(\'efacture\') ? `<ol class="teif-suite" id="teif-avenir">' $': false ? `<ol class="teif-suite" id="teif-avenir">' $'soumise, Nadia voit avant le numéro ce qui empêcherait le fichier'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

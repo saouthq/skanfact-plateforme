@@ -183,9 +183,13 @@ describe('les remarques du tournage sur les Réglages (1.390.379)', () => {
     // Le RIB est en bas de la page : on y va, on tape ; ni la page ni la barre ne le cachent.
     const rib = p.locator('#pf [name="rib"]');
     // Le champ tout en bas de l'écran, là où la barre va apparaître à la première frappe.
-    await rib.evaluate((e) => { const m = document.querySelector('main') as HTMLElement; m.scrollTop = 0; for (let i = 0; i < 400 && e.getBoundingClientRect().bottom > innerHeight - 12; i++) m.scrollTop += 8; });
-    await rib.click();
-    expect(await rib.evaluate((e) => innerHeight - e.getBoundingClientRect().bottom)).toBeLessThan(110); // la barre en prendra 113
+    // La page finit de se remplir pendant qu'on y va : on s'y remet jusqu'à ce que le champ tienne sa place.
+    await expect.poll(async () => {
+      await rib.evaluate((e) => { const m = document.querySelector('main') as HTMLElement; m.scrollTop = 0; for (let i = 0; i < 400 && e.getBoundingClientRect().bottom > innerHeight - 12; i++) m.scrollTop += 8; });
+      await rib.click();
+      await p.waitForTimeout(250);
+      return rib.evaluate((e) => innerHeight - e.getBoundingClientRect().bottom);
+    }, { timeout: 15_000 }).toBeLessThan(110); // la barre en prendra 113
     const haut = () => p.evaluate(() => (document.querySelector('#set-manque-zone') as HTMLElement).offsetHeight);
     const h0 = await haut();
     // Dès la première frappe, pas à la vingtième.
