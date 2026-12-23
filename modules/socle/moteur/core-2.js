@@ -8320,7 +8320,7 @@
     ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
-    cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,
+    cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, phraseBaremes: Compta.phraseBaremes, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,
     activeEmployees, payslipView, payslipsOf, payslipDate, payrollCost, payrollSummary, missingPayslips, bulletinsImpossibles, formeJuridique,
     payslipHtml,
     // (plateforme) 1.61.0 — le journal de paie et les états de la paie.

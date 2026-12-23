@@ -143,6 +143,33 @@
   function cssPoseePour(annee, mois) { const j = moisLu(annee, mois); return j === null || j <= CSS_JUSQU_AU; }
   function baremesNonRelus(annee, mois) { const j = moisLu(annee, mois); return j === null || j <= BAREMES_RELUS_JUSQU_AU ? null : { annee: Number(annee), relusJusquAu: BAREMES_RELUS_JUSQU_AU }; }
 
+  // (1.390.385, N8) Ces deux phrases, une seule fois pour l'entreprise, le bulletin imprimé et le Cabinet : le Cabinet disait
+  // « 0 % de l'imposable, − 0,000 » sans dire que la règle avait pris fin. `calcul` peut dater d'avant : le mois suffit.
+  function phraseCss(calcul, annee, mois) {
+    const c = calcul || {}, fin = c.cssFinie || (cssPoseePour(annee, mois) ? '' : CSS_JUSQU_AU);
+    return fin && !(Number(c.css) > 0) ? `non retenue, sa règle s'arrête le ${fmtJour(fin)}` : '';
+  }
+  function phraseBaremes(annee, mois, autres) {
+    const r = baremesNonRelus(annee, mois);
+    if (!r) return null;
+    return { titre: `Barèmes de ${r.annee} pas encore relus`,
+      dit: `SkanFact n'a pas encore lu la loi de finances ${r.annee} : les bulletins ${deMois(MOIS_PAIE[Number(mois) - 1])} ne retiennent aucune contribution sociale de solidarité (sa règle s'arrête le ${fmtJour(CSS_JUSQU_AU)}) et gardent les autres taux ${autres || 'du dossier'}.` };
+  }
+  // Le régime d'un contrat tel qu'il s'applique CE mois-là : la solidarité n'y est plus une fois sa règle finie.
+  function regimeDuMois(baremes, contrat, annee, mois) {
+    const r = regimeDuContrat(baremes, contrat);
+    if (!cssPoseePour(annee, mois)) delete r.solidarity;
+    return r;
+  }
+  // (1.390.385, N6) Les mois payés de chaque salarié, tous exercices, lus dans les objets du dossier : « premier bulletin fait
+  // ici » ne se dit qu'à qui n'en a aucun.
+  function moisPayesDe(objets) {
+    const par = {};
+    (objets || []).filter(o => o.collection === 'payslips').forEach(({ contenu: c }) => (par[c.employeeId] = par[c.employeeId] || []).push(`${c.year}-${String(c.month).padStart(2, '0')}`));
+    return par;
+  }
+  Object.assign(ajoutsDesModules, { phraseCss, phraseBaremes, regimeDuMois, moisPayesDe }); // le socle ne nomme pas une fonction d'un module
+
   // Impôt annuel sur un revenu imposable, barème progressif par tranches.
   function irppAnnual(base, brackets) {
     const total = Math.max(0, Number(base) || 0);
@@ -174,8 +201,12 @@
     const s = { ...(settings || DEFAULT_PAYROLL), ...regime };
     // (plateforme) 1.266.3 — la CSS s'arrête avec sa règle, quel que soit son taux (livré, réglé, régime) ; le mois vient
     // de la saisie. `s` est un objet neuf : les taux et le barème figés disent 0, et le serveur recalcule la même chose.
-    const cssFinie = Number(s.solidarity) > 0 && !cssPoseePour(i.year, i.month);
+    // (1.390.385, N8) La raison se déduit du MOIS, pas du taux : un bulletin MODIFIÉ repart de son barème figé, où le taux est
+    // déjà à 0, et perdait la phrase, à l'écran comme sur l'imprimé. Et le régime rendu est celui qui s'est appliqué : « CDD :
+    // Solidarité 0,5 % — réglé » s'affichait au-dessus d'un net qui n'en retenait pas.
+    const cssFinie = !cssPoseePour(i.year, i.month);
     if (cssFinie) s.solidarity = 0;
+    if (cssFinie) delete regime.solidarity;
     const baseGross = round3(Number(i.gross != null ? i.gross : emp.grossSalary) || 0);
     const workedDays = Number(i.workedDays) || 26;      // jours ouvrables du mois, modifiable
     const absent = Math.max(0, Number(i.absentDays) || 0);

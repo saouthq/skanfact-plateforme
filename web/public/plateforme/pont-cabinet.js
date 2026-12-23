@@ -857,7 +857,7 @@
     livre.bulletinsDecembreAvant = objets.filter((/** @type {any} */ o) => o.collection === 'payslips' && Number(o.contenu.year) === Number(annee) - 1 && Number(o.contenu.month) === 12)
       .map((/** @type {any} */ o) => bulletinDe(o.contenu, null));
     // 1.390.237 — le matricule CNSS employeur de la fiche du client : celui du dossier vide, c'est lui qui sert.
-    livre.cnssDuClient = String((modesPaie.get(ent) || {}).cnss || '').trim();
+    livre.cnssDuClient = String((modesPaie.get(ent) || {}).cnss || '').trim(); livre.moisPayes = /** @type {any} */ (window).SkanCompta.moisPayesDe(objets); // (1.390.385, compta-paie.js)
     // 1.67.0 — les réglages de paie du client qui tient sa paie dans SkanFact : l'écran calcule ses bulletins avec eux.
     livre.reglagesPaie = reglagesDuClient(ent);
     livre.modePaie = modesPaie.get(ent) || null;

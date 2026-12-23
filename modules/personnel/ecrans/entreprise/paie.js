@@ -2686,7 +2686,7 @@
     }
     // (plateforme) 1.266.3 — un mois après la dernière loi de finances relue (cadrage 16 § 3.7, § 10.1 point 1) : la page et
     // la fenêtre « Établir » le disent avant le geste, sans bloquer. Une seule phrase pour les deux.
-    const relusDit = (r, m) => `<b>Barèmes de ${r.annee} pas encore relus.</b> SkanFact n'a pas encore lu la loi de finances ${r.annee} : les bulletins ${/^[aeiouyéèh]/i.test(MONTHS_LONG[m - 1]) ? 'd’' : 'de '}${h(MONTHS_LONG[m - 1])} ne retiennent aucune contribution sociale de solidarité (sa règle s'arrête le ${C.fmtDate(C.CSS_JUSQU_AU)}) et gardent les autres taux de tes réglages. <em>À VÉRIFIER avec ton comptable avant de payer.</em>`;
+    const relusDit = (r, m) => { const x = C.phraseBaremes(r.annee, m, 'de tes réglages'); return `<b>${h(x.titre)}.</b> ${h(x.dit)} <em>À VÉRIFIER avec ton comptable avant de payer.</em>`; };
     function drawSlips() {
       const y = Number(s.year), m = Number(s.month);
       const nonRelus = C.baremesNonRelus(y, m);
@@ -5249,7 +5249,7 @@
           </div>
           <div class="panel"><h2>Impôt sur le revenu</h2>
             <div class="grid-3">
-              ${num('solidarity', 'Contribution de solidarité (%)', 'pay.solidarity')}
+              ${num('solidarity', 'Contribution de solidarité (%)', 'pay.solidarity')}${C.cssPoseePour(...C.today().slice(0, 7).split('-')) ? '' : `<div class="small muted" id="rf-css-finie" style="grid-column:auto;margin-top:-8px">Sa règle s'arrête le ${C.fmtDate(C.CSS_JUSQU_AU)} : les bulletins d'après n'en retiennent aucune, quel que soit ce taux. <em>À VÉRIFIER</em></div>`}
               ${num('proRate', 'Frais professionnels (%)', 'pay.pro')}
               ${num('proCap', `Plafond annuel des frais (${h(cur)})`, 'pay.proCap', true)}
               ${num('headOfFamily', `Déduction chef de famille (${h(cur)} par an)`, 'pay.family', true)}

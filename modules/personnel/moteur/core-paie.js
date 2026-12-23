@@ -523,7 +523,7 @@
       ${c.foprolos ? row('FOPROLOS', c.cnssBase, c.rates.foprolosRate, null, c.foprolos) : ''}
       ${row('Salaire imposable', null, null, c.afterCnss ?? c.cnssBase - c.cnssEmployee, null, 'sec')}
       ${row('Impôt sur le revenu (IRPP)', round3(c.annualTaxable / 12), null, -c.irpp, null)}
-      ${c.css ? row('Contribution sociale de solidarité', round3(c.annualTaxable / 12), c.rates.solidarity, -c.css, null) : c.cssFinie ? row(`Contribution sociale de solidarité : non retenue, sa règle s'arrête le ${fmtDate(c.cssFinie)}`, null, null, 0, null) : ''}
+      ${c.css ? row('Contribution sociale de solidarité', round3(c.annualTaxable / 12), c.rates.solidarity, -c.css, null) : Compta.phraseCss(c, slip.year, slip.month) ? row(`Contribution sociale de solidarité : ${Compta.phraseCss(c, slip.year, slip.month)}`, null, null, 0, null) : ''}
       ${c.deductions.map(d => row(d.label, null, null, -d.amount, null)).join('')}
       <tr class="tot"><td>Total des retenues</td><td class="n"></td><td class="n"></td>
         <td class="n">${fmt(round3(c.cnssEmployee + c.irpp + c.css + c.otherDeductions))}</td>
