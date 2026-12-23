@@ -3971,6 +3971,8 @@
     // (1.306.0) La réponse du client à un devis (quand, comment, pourquoi) et sa marque « modifié après l'envoi » sont les
     // siennes : une commande tirée d'un devis accepté ne porte pas son acceptation.
     'reponse', 'modifieApresEnvoi',
+    // (1.390.391) « Je l'ai déjà remise » se note sur UNE facture : une pièce tirée d'elle n'a encore été remise à personne.
+    'remiseLe',
     // Les bons de livraison qu'une facture regroupe (brique 86) sont les siens : une pièce tirée d'elle
     // n'en couvre aucun.
     'bonsLivraison'];
@@ -5757,8 +5759,9 @@
     let adresse = String(f.address || '').trim();
     const cp = /\b\d{4,5}\b/, cle = t => plier(t).replace(cp, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     // Un morceau de l'adresse EST ce mot (« Tunis », « 1000 Tunis »), ou la ligne finit par lui après son code postal. « 12
-    // avenue de Sfax » ne dit pas Sfax.
-    const y = mot => adresse.split(/[\n,;]|\s-\s/).some(m => cle(m) === cle(mot) || (cp.test(m) && cle(m.slice(m.search(cp))) === cle(mot)));
+    // avenue de Sfax » ne dit pas Sfax. (1.390.391) La ville peut être suivie d'un quartier ou du pays (« 1002 Tunis Belvédère »,
+    // « 1000 Tunis Tunisie ») : juste après le code, en mots entiers. « 1001 avenue de Paris » ne dit pas Paris.
+    const y = mot => adresse.split(/[\n,;]|\s-\s/).some(m => cle(m) === cle(mot) || (cp.test(m) && !!cle(mot) && `${cle(m.slice(m.search(cp)))} `.startsWith(`${cle(mot)} `)));
     const codeVille = (cp.exec(ville) || [''])[0];
     if (ville && !(y(ville) && adresse.includes(codeVille))) {
       const code = /(^|[\s,;])([A-Za-z]{1,2}-)?\d{4,5}$/.test(adresse) && !codeVille;

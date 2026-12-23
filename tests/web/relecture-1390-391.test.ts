@@ -138,6 +138,28 @@ describe('1.390.391 : la relecture des ventes', () => {
     expect(erreurs).toEqual([]);
   }, 150_000);
 
+  it('la copie d\'une facture « déjà remise » n\'a encore été remise à personne', async () => {
+    const { jeton } = await a.personne('youssef');
+    const { ent, lire, emettre, changer } = await a.entreprise(jeton, { objets: [['clients', olive],
+      ['documents', devis('f3', { type: 'facture', applyStamp: true, lines: [{ label: 'Logo', description: '', qty: 1, unit: '', unitPrice: 300, vatRate: 19 }] })]] });
+    await emettre('f3', '358.000');
+    await changer('documents', 'f3', { remiseLe: jourDe(-3) });
+    const { p, erreurs, vue, aller } = await a.ouvrir(jeton, ent, '#/doc/f3');
+    await expect.poll(vue, { timeout: 20_000 }).toContain('Remise au client, notée le');
+    await p.locator('#more-btn').click();
+    await p.getByRole('menuitem', { name: /^Dupliquer/ }).or(p.getByRole('button', { name: /^Dupliquer/ })).first().click();
+    const copie = async () => (await lire()).find((o) => o.collection === 'documents' && o.cle !== 'f3');
+    await expect.poll(async () => !!await copie(), { timeout: 15_000 }).toBe(true);
+    const cle = String((await copie())?.cle);
+    await emettre(cle, '358.000');
+    await aller('#/factures');
+    await p.reload();
+    await aller(`#/doc/${cle}`);
+    await expect.poll(vue, { timeout: 20_000 }).toContain('Pas encore envoyée');
+    expect(await vue()).not.toContain('Remise au client');
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+
   it('décocher « Vente à l\'exportation » rend à chaque ligne son taux, sur un devis et dans un contrat, et l\'écran le dit', async () => {
     const lyon: Obj = { id: 'c-lyon', name: 'Maison Olivier', city: 'Lyon', country: 'France', currency: 'EUR' };
     const ligne = (label: string, unitPrice: number, vatRate: number): Obj => ({ label, description: '', qty: 1, unit: '', unitPrice, vatRate });

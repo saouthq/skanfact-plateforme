@@ -38707,6 +38707,22 @@ prouver $'V32Q — la facture émise seule emporte le taux d\'avant l\'export' s
   $'({ ...l, vatAvantExport: undefined, ...(rec.export' \
   $'({ ...l, ...(rec.export' \
   $'n\'emporte pas le taux gardé en passant en vente à l\'exportation ; la pièce d\'origine le garde'
+prouver $'V32R — la copie d\'une facture se dit « remise au client »' modules/socle/ecrans/entreprise/app-1.js \
+  $'    delete copy.remiseLe;' \
+  $'    ' \
+  $'la copie d\'une facture « déjà remise » n\'a encore été remise à personne'
+prouver $'V32S — une pièce tirée d\'une facture remise se dit remise' modules/socle/moteur/core-2.js \
+  $'    \'remiseLe\',\n' \
+  $'' \
+  $'ne se dit pas « remise au client » parce que l\'autre l\'a été'
+prouver $'V32T — « 1002 Tunis Belvédère » s\'imprime avec « Tunis » dessous' modules/socle/moteur/core-2.js \
+  $'`${cle(m.slice(m.search(cp)))} `.startsWith(`${cle(mot)} `)' \
+  $'cle(m.slice(m.search(cp))) === cle(mot)' \
+  $'l\'adresse, puis la ville et le pays, chacun une seule fois'
+prouver $'V32U — « 1001 avenue de Paris » ne dit plus Paris' modules/socle/moteur/core-2.js \
+  $'.startsWith(`${cle(mot)} `)' \
+  $'.includes(`${cle(mot)} `)' \
+  $'l\'adresse, puis la ville et le pays, chacun une seule fois'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

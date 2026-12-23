@@ -205,7 +205,8 @@ Preuves : `V27A` à `V27P` ; essais `tests/moteur/*-1390-388.test.ts` et `tests/
 ## 1.390.388 : une pièce pour un client à l'étranger
 
 - **La ville et le pays s'impriment.** « Ville », sur la fiche d'un client, ne servait qu'à la liste ; aucune pièce ne la disait.
-  `adresseImprimee` (`core-2.js`) écrit l'adresse, puis la ville et le pays de leurs cases, sans les redire s'ils y sont déjà, et
+  `adresseImprimee` (`core-2.js`) écrit l'adresse, puis la ville et le pays de leurs cases, sans les redire s'ils y sont déjà
+  (1.390.391 : la ville aussi quand un quartier ou le pays la suit, « 1002 Tunis Belvédère »), et
   met la ville à côté d'un code postal laissé au bout de l'adresse (ce que fait l'import d'un tableur). La pièce, le bon de
   commande, le relevé, l'attestation de retenue, la fiche du client, le fichier El Fatoora et la fiche scellée du serveur la
   lisent tous. « Pays » est une case neuve, facultative (vide : la Tunisie, qui ne s'écrit pas), que l'import remplit aussi ;
@@ -232,7 +233,8 @@ Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglai
 - **L'accueil le dit** : un contrat « Émise seule » numérote sa facture à sa date et ne l'envoie à personne. « À faire
   maintenant » nomme ces factures (`facturesSeulesAEnvoyer`, `core-2.js`) et mène à la plus ancienne, dont le geste
   principal est « L'envoyer au client… ». Un envoi noté, un paiement, un avoir ou « Je l'ai déjà remise » (`remiseLe`) la
-  retirent ; après 60 jours, c'est une relance. L'envoi sans personne reste à décider (`docs/a-decider.md`).
+  retirent ; après 60 jours, c'est une relance. L'envoi sans personne reste à décider (`docs/a-decider.md`). (1.390.391) La
+  copie d'une facture remise n'a, elle, été remise à personne : `remiseLe` ne se copie pas.
 - **Un avoir n'annonce plus « part à El Fatoora »** : il prend son numéro, et ne se modifie plus.
 
 - **L'aperçu du modèle** (Réglages › Modèle de facture) suit la langue et la devise choisies avant d'enregistrer ; « Voir en

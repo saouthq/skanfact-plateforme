@@ -27,4 +27,9 @@ describe('1.390.391 : une pièce tirée d\'une autre', () => {
     }
     expect(lines[0]?.vatAvantExport).toBe(7);
   });
+
+  it('ne se dit pas « remise au client » parce que l\'autre l\'a été', () => {
+    const facture = { ...devis, id: 'f1', type: 'facture', number: 'FAC-2026-001', status: 'envoyée', remiseLe: '2026-12-10' };
+    expect(Object.keys(C.convertDoc(facture, 'livraison', societe, '2026-12-23', client))).not.toContain('remiseLe');
+  });
 });
