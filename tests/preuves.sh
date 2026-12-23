@@ -40159,7 +40159,7 @@ prouver $'V50X — le vendeur ne voit pas « Choisir celui qui manque… »' mod
 prouver $'V50Y — la ligne montre encore le numéro que le serveur n\'a pas pris' modules/socle/ecrans/entreprise/app-1.js \
   $'window.addEventListener(\'skanfact-remis\', seriesRendues);' $'' $'un numéro que le serveur garde se dit'
 prouver $'V50ZA — le vendeur coche pour rien le numéro d\'une facture émise' modules/socle/ecrans/entreprise/app-2.js \
-  $'const gardes = enLecture(\'serials\') && (C.isLocked(doc) ||' $'const gardes = enLecture(\'serials\') && (false ||' $'un commercial choisit le numéro de ce qu'
+  $'const gardes = enLecture(\'serials\') && (' $'const gardes = false && (' $'un commercial choisit le numéro de ce qu'
 prouver $'V50ZB — le bon d\'une facture émise laisse décocher ses numéros' modules/socle/ecrans/entreprise/app-2.js \
   $' || data.documents.some(d => C.isLocked(d) && !/^annul/.test(d.status || \'\') && C.numeroDeLaVente(d, { outDocId: doc.id })));' $');' $'la ligne retirée rend son numéro'
 prouver $'V50ZC — un numéro de trop se choisit sur une facture émise' modules/socle/ecrans/entreprise/app-2.js \
