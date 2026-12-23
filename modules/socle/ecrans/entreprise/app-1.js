@@ -9163,8 +9163,9 @@
           sel.disabled = taux.disabled = true;
           if (cur !== doc.currency) {
             cur = doc.currency; setRateLabel(); drawLines();
-            // Les montants déjà tapés se lisent maintenant dans l'autre devise : on le dit.
-            if (e && e.target && e.target.name === 'creditOf' && doc.lines.some(l => Number(l.unitPrice))) toast(`L'avoir passe en ${cur}, la devise de ${inv.number} : vérifie ses montants.`);
+            // Les montants déjà tapés se lisent maintenant dans l'autre devise : on le dit. (1.390.399) Ceux qu'il vient de reprendre
+            // de la facture sont déjà les siens : rien à vérifier.
+            if (e && e.target && e.target.name === 'creditOf' && JSON.stringify(doc.lines) !== lignesReprises && doc.lines.some(l => Number(l.unitPrice))) toast(`L'avoir passe en ${cur}, la devise de ${inv.number} : vérifie ses montants.`);
           } else setRateLabel();
         } else sel.disabled = taux.disabled = false;
       }

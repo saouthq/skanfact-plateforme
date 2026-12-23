@@ -445,7 +445,7 @@ Essais : `tests/moteur/total-voulu-1390-397`, `tests/v10/total-voulu-1390-397`, 
 - **Le fichier El Fatoora** d'une remise de 10 % et plus passe le schéma, celui d'une ligne à FODEC aussi
   (`docs/facture-electronique.md`, F2).
 - **Un avoir neuf qui choisit une facture en devise** garde sa remise en montant : elle est déjà dans cette devise. Un montant ne
-  redevient un pour cent que s'il vient d'une autre.
+  redevient un pour cent que s'il vient d'une autre. Et il ne demande plus de « vérifier ses montants » : ce sont ceux de la facture.
 - **On ne rend que ce que le client a donné.** 86 reçus pour 86,001, l'arrondi soldé, puis un avoir de tout : 86,000 à rendre, partout
   (la facture, la fenêtre d'émission de l'avoir, la fiche, le relevé). `invoiceBalance` laisse tomber l'écart (`ecartSansObjet`,
   `core-1.js`) quand il ferait rendre plus que l'argent reçu, quand il laisserait des millimes à rendre (un avoir sans le timbre :
@@ -463,7 +463,7 @@ Essais : `tests/moteur/total-voulu-1390-397`, `tests/v10/total-voulu-1390-397`, 
   pour de bon, la case ne se propose pas.
 
 Essais : `tests/moteur/total-convenu-partout-1390-399`, `tests/moteur/ecart-rendu-1390-399`,
-`tests/web/total-convenu-suites-1390-399`, `tests/v10/ecart-reglement-1390-394`. Preuves : `V49A` à `V49N`.
+`tests/web/total-convenu-suites-1390-399`, `tests/v10/ecart-reglement-1390-394`. Preuves : `V49A` à `V49O`.
 
 ## Ce qui reste (À FAIRE)
 

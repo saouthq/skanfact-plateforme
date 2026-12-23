@@ -23,10 +23,12 @@ describe('1.390.399 : après le total convenu', () => {
     const { jeton } = await a.personne('youssef');
     const { ent, lire, emettre } = await a.entreprise(jeton, { objets: [['clients', berlin], ['documents', piece('f1', 'facture', 52990, { clientId: 'c-ber', currency: 'EUR', exchangeRate: 3.4, applyStamp: false, discountAmount: 2569.83, discountOn: 52990 })]] });
     const numero = await emettre('f1', '60000.00');
-    const { p, photo, erreurs } = await a.ouvrir(jeton, ent, '#/doc/new/avoir');
-    // Sans choisir le client d'abord : l'avoir est encore en dinars quand il prend sa facture.
+    const { p, photo, toast, erreurs } = await a.ouvrir(jeton, ent, '#/doc/new/avoir');
+    // Sans choisir le client d'abord : l'avoir est encore en dinars quand il prend sa facture. Ses montants sont déjà ceux de la
+    // facture : il dit les avoir repris, pas de les vérifier.
     await p.locator('[data-combo=creditOf] .combo-btn').click({ timeout: 15_000 });
     await p.locator('[data-combo=creditOf] .combo-it').filter({ hasText: numero }).first().click();
+    await expect.poll(toast).toBe(`Les lignes de ${numero} sont reprises : retire ou baisse ce que cet avoir n'annule pas.`);
     await expect.poll(() => lu(p, '#totals .ed-net'), { timeout: 15_000 }).toMatch(/60 000,00 €/);
     await photo('avoir-en-euros');
     await p.locator('#save').click();

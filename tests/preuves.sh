@@ -40230,6 +40230,10 @@ prouver $'V49N — la facture qui ne reçoit rien reçoit deux fois son paiement
   $'.concat(porteur ? [] : [paye],' \
   $'.concat([paye],' \
   $'un paiement de 86 pour une facture entière et une autre restée due d\'un millime : chacune a le sien, les deux sont payées'
+prouver $'V49O — l\'avoir qui vient de reprendre sa facture en euros demande de vérifier ses montants' modules/socle/ecrans/entreprise/app-1.js \
+  $' && JSON.stringify(doc.lines) !== lignesReprises && doc.lines.some(' \
+  $' && doc.lines.some(' \
+  $'un avoir neuf qui choisit une facture en euros à total convenu fait le même total qu\'elle'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
