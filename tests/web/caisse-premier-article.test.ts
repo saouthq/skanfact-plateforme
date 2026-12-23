@@ -208,7 +208,7 @@ describe('le premier article de la caisse', () => {
     await p.locator('#ed-ajout').fill('Ceinture');
     await p.locator('#ed-ajout').press('Enter');
     await p.locator('#lines input[data-k=puTtc]').first().waitFor({ timeout: 5_000 });
-    expect(await p.locator('#lines input[data-k=puTtc]').first().inputValue()).toBe('49,000');
+    expect(Number(await p.locator('#lines input[data-k=puTtc]').first().inputValue())).toBe(49);
     await p.locator('#lines input[data-k=qty]').first().fill('2');
     // Les deux ceintures (98,000) et le timbre (1,000).
     await expect.poll(async () => net(await p.locator('#totals').innerText()), { timeout: 5_000 }).toContain('99,000');

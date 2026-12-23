@@ -25,7 +25,7 @@ const C = ecranDeLaPlateforme('core.js') as {
   prixDepuisTableau(a: Fiche[], t: string, o?: Fiche): { prix: Record<string, number>; etiquettes: Record<string, number> };
 };
 const JOUR = '2026-12-23';
-const societe: Fiche = { regimeTva: 'reel', currency: 'DT', stampFee: 1, defaultVat: 19 };
+const societe: Fiche = { taxRegime: 'reel', currency: 'DT', stampFee: 1, defaultVat: 19 };
 const m3 = (x: number) => Math.round(x * 1000) / 1000;
 // Un article comme la fiche l'enregistre : le prix TTC tapé, et le hors taxe au millime à côté.
 const article = (id: string, ttc: number, vatRate: number, plus: Fiche = {}): Fiche => ({ id, label: id, vatRate, unitPrice: m3(C.htDeTtc(ttc, vatRate)), prixEtiquette: ttc, ...plus });
@@ -67,7 +67,7 @@ describe('le prix d\'étiquette à la caisse', () => {
     expect(vend({ ...it, prixEtiquette: undefined })).toBe(48.999);
     expect(vend({ ...it, unitPrice: 41.177 })).toBe(49.001); // un millime de plus au hors taxe : l'étiquette se tait
     expect(vend({ ...it, vatRate: 7 })).toBe(44.058);
-    expect(vend(it, { ...societe, regimeTva: 'forfaitaire' })).toBe(41.176);
+    expect(vend(it, { ...societe, taxRegime: 'forfaitaire' })).toBe(41.176);
     // Le produit fabriqué porte la FODEC sur sa facture, jamais sur un ticket : pas d'étiquette, même quand l'arrondi tomberait juste.
     const fabricant = { ...societe, fodec: true };
     expect(C.etiquetteDe({ ...it, fodec: true }, { ...it, fodec: true }, fabricant)).toBe(0);

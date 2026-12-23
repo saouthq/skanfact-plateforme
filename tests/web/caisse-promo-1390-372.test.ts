@@ -82,7 +82,7 @@ describe('les promotions, à la caisse', () => {
     expect(await p.locator('#lp-fin-opt').isVisible()).toBe(false);
     await p.locator('#lp-lignes [data-lk=itemId]').first().selectOption('pain');
     // (1.390.386, S34) Le prix d'une promotion se tape TTC : 1,200, qu'aucun hors taxe au millime ne donne à 7 % (1,199 ou 1,201).
-    expect(net(await p.locator('#lp-th-prix').innerText())).toBe('Prix de la liste TTC (DT)');
+    expect(net(String(await p.locator('#lp-th-prix').textContent()))).toBe('Prix de la liste TTC (DT)');
     expect(net(await p.locator('#lp-lignes td[data-lib=Catalogue]').first().innerText())).toBe('1,284 DT');
     await p.locator('#lp-lignes [data-lk=prix]').first().fill('1,2');
     // Sans fin, une promotion deviendrait le prix de tout le monde : la page la demande.
