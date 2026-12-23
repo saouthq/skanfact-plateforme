@@ -1,6 +1,15 @@
+// Le calcul d'une pièce d'achat lue par l'IA (1.390.387 ; docs/achats.md, « Le modèle lit, le code calcule » ; docs/leger.md, L21).
+// Il servait dans core.js et partait avec la première ouverture de tout le monde ; il se charge avec la première lecture, et
+// s'ajoute alors aux fonctions du moteur (`C.examenLecture`…). Le serveur le charge d'emblée.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./core'));
+  else factory(root.SkanCore);
+})(typeof self !== 'undefined' ? self : this, function (C) {
+  const { decimalsFor, normCurrency, ocrToPurchase, purchaseTotals, round3, VAT_RATES } = C;
+
   // ---------- une pièce d'achat lue par l'IA, recalculée (1.390.387 ; docs/achats.md, « Le modèle lit, le code calcule ») ----------
   // Le modèle LIT la pièce ; ce fichier CALCULE et vérifie. Il sert à l'écran (chaque case tranchée se recalcule sans
-  // réseau) et au serveur (`codeDeLEcran('core.js')`) : une règle, pas deux. Tout est en entiers (millièmes) ; les faits lus
+  // réseau) et au serveur (`codeDeLEcran('lecture-piece.js')`) : une règle, pas deux. Tout est en entiers (millièmes) ; les faits lus
   // (`brut`) arrivent et repartent en texte (« 132.100 »), jamais corrigés.
   //
   // La règle. Les prix d'une pièce sont hors taxes OU toutes taxes comprises : on essaie les deux, et on garde ce qui retombe
@@ -256,12 +265,6 @@
     return { juste: ecarts.length ? false : total == null ? null : true, ecarts, totaux: t, arrondi: ecarts.length || total == null ? 0 : round3(t.totalTTC - total) };
   }
 
-  // Une ligne dont le TTC fait foi (`ttcLu`), à un autre taux : le total payé reste, le hors taxes en sort.
-  function lignePourTaux(l, taux, devise) {
-    const rd = arrondiDevise(devise), ht = rd(Number(l.ttcTicket) / (1 + (Number(taux) || 0) / 100)), q = Number(l.qty) || 1;
-    return { ...l, vatRate: Number(taux) || 0, unitPrice: Math.round(ht / q * 1000000) / 1000000 };
-  }
-
   // Un choix de la personne (un doute tranché) se pose sur les FAITS lus, puis tout se recalcule : jamais une ligne convertie
   // à la main. `choix` : { d0: '6', taux: '0', 'taux:2': '7', nature: 'facture' }. Le rang d'une ligne part de 0.
   function lectureTranchee(read, choix) {
@@ -333,3 +336,5 @@
     return { lu, prep, calcul, doutes };
   }
 
+  return Object.assign(C, C.brancherLecture({ brutDeLecture, calculLecture, controleLecture, lectureTranchee, examenLecture }));
+});

@@ -1,9 +1,11 @@
 {
   "_": "Le rangement (docs/cadrage/17-rangement.md § 3.1 et § 4.1). Pour chaque fichier servi (son adresse sous la racine des écrans construits), la liste ORDONNÉE de ses morceaux, chacun par son chemin depuis la racine du dépôt : le fichier servi est leur suite, octet pour octet (commun/assemblage.ts). Au lot R0a (03/11/2026), chaque fichier n'a qu'un morceau, lui-même : ce qui est servi ne change pas d'un octet. Les lots A le coupent en morceaux rangés sous modules/<module>/.",
   "fichiers": {
-    "v10/app.js": ["modules/socle/ecrans/entreprise/app-1.js", "modules/socle/ecrans/entreprise/lecture.js", "modules/personnel/ecrans/entreprise/paie.js", "modules/socle/ecrans/entreprise/reglages.js", "modules/socle/ecrans/entreprise/app-2.js"],
+    "v10/app.js": ["modules/socle/ecrans/entreprise/app-1.js", "modules/personnel/ecrans/entreprise/paie.js", "modules/socle/ecrans/entreprise/reglages.js", "modules/socle/ecrans/entreprise/app-2.js"],
+    "v10/lecture.js": ["modules/socle/ecrans/entreprise/lecture.js"],
     "v10/caisse.js": ["modules/caisse/ecrans/entreprise/caisse.js"],
-    "v10/core.js": ["modules/socle/moteur/core-1.js", "modules/personnel/moteur/core-paie.js", "modules/socle/moteur/lecture-piece.js", "modules/socle/moteur/core-2.js"],
+    "v10/core.js": ["modules/socle/moteur/core-1.js", "modules/personnel/moteur/core-paie.js", "modules/socle/moteur/core-2.js"],
+    "v10/lecture-piece.js": ["modules/socle/moteur/lecture-piece.js"],
     "v10/compta.js": ["modules/socle/moteur/compta-1.js", "modules/personnel/moteur/compta-paie.js", "modules/socle/moteur/compta-2.js"],
     "v10/guide.js": ["modules/socle/aide/guide.js"],
     "v10/aide-recherche.js": ["modules/socle/aide/recherche.js"],

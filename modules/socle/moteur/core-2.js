@@ -19,6 +19,16 @@
     return Number.isFinite(n) ? n : 0;
   }
 
+  // Une ligne dont le TTC fait foi (`ttcLu`), à un autre taux : le total payé reste, le hors taxes en sort.
+  function lignePourTaux(l, taux, devise) {
+    const rd = arrondiDevise(devise), ht = rd(Number(l.ttcTicket) / (1 + (Number(taux) || 0) / 100)), q = Number(l.qty) || 1;
+    return { ...l, vatRate: Number(taux) || 0, unitPrice: Math.round(ht / q * 1000000) / 1000000 };
+  }
+
+  // (1.390.387, L21) Le calcul d'une pièce lue par l'IA (lecture-piece.js) ne part qu'avec la première lecture : il se branche ici.
+  let lectureIA = null;
+  const brancherLecture = l => (lectureIA = l);
+
   // Ce qui a été lu, ramené à la forme d'un achat, avec la liste de ce qui mérite un coup d'œil.
   function ocrToPurchase(read, data, todayIso) {
     const r = read || {};
@@ -33,7 +43,7 @@
       || null;
     // (1.390.387) Une pièce lue par l'IA se RECALCULE d'abord (`calculLecture` : prix hors taxes ou TTC, remise en pied, FODEC,
     // arrondis) : ses lignes en sortent hors taxes, avec le TTC qui fait foi quand il le faut (`ttcTicket`).
-    const calcul = r.moteur === 'ia' ? calculLecture(brutDeLecture(r)) : null;
+    const calcul = r.moteur === 'ia' ? lectureIA.calculLecture(lectureIA.brutDeLecture(r)) : null;
     let lines = (calcul ? calcul.lignes : Array.isArray(r.lines) ? r.lines : []).map(l => ({
       label: String(l.label || '').trim(),
       qty: ocrNumber(l.qty) || 1,
@@ -8506,7 +8516,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase, brutDeLecture, calculLecture, controleLecture, lignePourTaux, lectureTranchee, examenLecture, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
+    ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, phraseBaremes: Compta.phraseBaremes, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,

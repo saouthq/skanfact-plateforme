@@ -20514,7 +20514,7 @@ prouver 'compléments 13 : l'"'"'IA rallumée sans « Annuler »' modules/socle/
 prouver 'compléments 15 : « Vérifier case par case » qui ferme la page derrière elle' modules/socle/ecrans/entreprise/app-1.js \
   "        \$('#tf-detail', z).onclick = () => ocrReviewForm(" "        \$('#tf-detail', z).onclick = () => fermerLecture() || ocrReviewForm(" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
-prouver 'compléments 16 : la catégorie choisie perdue à la vérification' modules/socle/ecrans/entreprise/app-2.js \
+prouver 'compléments 16 : la catégorie choisie perdue à la vérification' modules/socle/ecrans/entreprise/lecture.js \
   "    const head = { ...prep.head, category: o.categorie || ''," "    const head = { ...prep.head, category: ''," \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'compléments 17 : le refus d'"'"'un fichier sans le bouton qui débloque' modules/socle/ecrans/entreprise/app-1.js \
@@ -36976,16 +36976,16 @@ prouver $'V10MM la pièce du client qui n arrive qu au rechargement' modules/soc
 prouver $'V10MN les cases que l IA situe sans repère sur la photo' serveur/achats/lecture-ia.ts \
   $'  for (const x of r.ou) { const z = zoneDe(x.zone); if (z) zones[CHAMP_OU[x.champ]] ??= z; }' $'  void zoneDe;' \
   $'Nadia choisit trois photos'
-prouver $'V10MO la case visée qui n agrandit pas la photo' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V10MO la case visée qui n agrandit pas la photo' modules/socle/ecrans/entreprise/lecture.js \
   $'    const z = Math.max(serie.zoom, 2.4);' $'    const z = serie.zoom;' \
   $'Nadia choisit trois photos'
-prouver $'V10MP la facture enregistrée en série sans sa photo' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V10MP la facture enregistrée en série sans sa photo' modules/socle/ecrans/entreprise/lecture.js \
   $'      category: c.category != null ? c.category : categorieHabituelle(supplierId), attachments: it.piece ? [it.piece] : [] });' $'      category: c.category != null ? c.category : categorieHabituelle(supplierId), attachments: [] });' \
   $'Nadia choisit trois photos'
-prouver $'V10MQ la facture pas lue rangée parmi les autres' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V10MQ la facture pas lue rangée parmi les autres' modules/socle/ecrans/entreprise/lecture.js \
   $'    const rang = { revoir: 0, deja: 1, pas: 2, sans: 3 };' $'    const rang = { revoir: 0, deja: 0, pas: 0, sans: 0 };' \
   $'Nadia choisit trois photos'
-prouver $'V10MR « Annuler » qui laisse les factures enregistrées d un coup' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V10MR « Annuler » qui laisse les factures enregistrées d un coup' modules/socle/ecrans/entreprise/lecture.js \
   $'      data.purchases = data.purchases.filter(x => !crees.includes(x.id));' $'      void 0;' \
   $'les factures sans aucun doute s'
 
@@ -37825,7 +37825,7 @@ prouver $'V26D — un choix se pose sur la ligne d\'avant' modules/socle/moteur/
 prouver $'V26E — ce qui ne retombe pas s\'enregistre sans une question' modules/socle/ecrans/entreprise/app-1.js $'|| luParIA.teif || lectureOk(resteDeLecture(luParIA, p).reste));' $'|| luParIA.teif || true);' $'le doute reste sur la pièce, l\'enregistrement le redemande'
 prouver $'V26F — quitter pendant la vérification perd la pièce lue' modules/socle/ecrans/entreprise/app-1.js $'setGuard({ dirty: () => (dirty || !!lectureOuverte) && !dansLaPile(),' $'setGuard({ dirty: () => dirty && !dansLaPile(),' $'quitter pendant que l\'IA lit garde la photo'
 prouver $'V26G — un avoir en photo entre comme une facture' serveur/achats/lecture-ia.ts $'kind: nature === \'avoir\' ? \'avoir\' : \'facture\', nature,' $'kind: \'facture\', nature,' $'un avoir en photo se confirme, se remplit en avoir'
-prouver $'V26H — changer le taux d\'un ticket en TTC change le total payé' modules/socle/ecrans/entreprise/lecture.js $'if (l.ttcLu && l.ttcTicket != null) Object.assign(l,' $'if (false) Object.assign(l,' $'un ticket sans TVA écrite, passé à 19 % sur la pièce, garde ce qui a été payé'
+prouver $'V26H — changer le taux d\'un ticket en TTC change le total payé' modules/socle/ecrans/entreprise/app-1.js $'if (l.ttcLu && l.ttcTicket != null) Object.assign(l,' $'if (false) Object.assign(l,' $'un ticket sans TVA écrite, passé à 19 % sur la pièce, garde ce qui a été payé'
 prouver $'V26I — « Enregistrer quand même » n\'enregistre pas' modules/socle/ecrans/entreprise/app-1.js $'$(\'#db-oui\', root).onclick = () => { fin(true); close(); };' $'$(\'#db-oui\', root).onclick = () => { close(); fin(true); };' $'la même facture lue une seconde fois se dit dès la lecture'
 prouver $'V26J — un fichier sans colonne de TVA s\'importe sans TVA' modules/socle/moteur/core-2.js $'if (ht != null && tva == null && ttc != null && l.ttcEcrit !== false) tva =' $'if (false) tva =' $'sans colonne de TVA : le TTC écrit la donne'
 prouver $'V26K — un TTC fait ici se dit écrit dans le fichier' serveur/achats/import-ia.ts $'ttcEcrit: ttc != null,' $'ttcEcrit: true,' $'un TTC absent du classeur se refait du hors taxes'
@@ -38191,6 +38191,17 @@ prouver $'V28ZN — le catalogue d\'un contrat coupé par sa fenêtre' web/publi
   $'.modal:not(.defile):has(.sugg-pop:not([hidden])) { overflow: visible; }\n' \
   $'' \
   $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+
+# (1.390.387, L21) L'écran de la lecture d'une pièce et son calcul, à la demande (docs/leger.md).
+prouver $'L21 a : l\'écran de la lecture part avec la première ouverture' modules/socle/ecrans/entreprise/app-1.js \
+  $'  const pageSerie = attendreAvant(' $'  void chargerScript(\'lecture.js\'); const pageSerie = attendreAvant(' \
+  $'S1 et S2 : la première ouverture et la suivante'
+prouver $'L21 b : la photo part avant l\'écran qui la montre' modules/socle/ecrans/entreprise/app-1.js \
+  $'      const prete = await chargerLecture();' $'      const prete = true; void chargerLecture();' \
+  $'la lecture qui ne se charge pas n\'envoie pas la photo'
+prouver $'L21 c : un achat lu gardé se rouvre avant son écran' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (achatReprise && achatReprise.lecture && !ecranLecture) return pageAchatLu(parts);' $'' \
+  $'garde la pièce sur l\'appareil : ses lignes, sa photo'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

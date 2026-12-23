@@ -51,7 +51,7 @@ type Moteur = {
   examenLecture: (lue: { moteur: 'ia'; brut: Brut; doutes: { champ: string; ligne: number | null; valeurs: string[] }[] }, choix: Record<string, string>, data: { suppliers: never[] }) => { doutes: DoutePese[] };
   purchaseTotals: (p: { lines: { qty: number; unitPrice: number; vatRate: number; ttcTicket?: number }[]; fees: number; currency: string }, company: Record<string, never>) => { totalHT: number; totalVAT: number; totalTTC: number };
 };
-const moteur = () => codeDeLEcran<Moteur>('core.js');
+const moteur = () => codeDeLEcran<Moteur>('lecture-piece.js');
 export type Champ = 'supplier' | 'matricule' | 'number' | 'date' | 'dueDate' | 'subject' | 'fees' | 'totalHT' | 'totalTTC';
 // Un matricule se compare sans ses séparateurs ni ses accents : « 1234567 a/b/m/000 » est « 1234567ABM000 ».
 export const compacterMatricule = (m: string) => m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^0-9A-Z]/g, '');

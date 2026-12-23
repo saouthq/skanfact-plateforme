@@ -25,7 +25,7 @@ const C = codeDeLEcran<{
   examenLecture: (lue: unknown, choix: Record<string, string>, data: unknown, jour?: string) => Examen;
   controleLecture: (achat: unknown, lu: unknown, societe: unknown) => { juste: boolean | null; ecarts: Ecart[]; arrondi: number };
   purchaseTotals: (p: unknown, societe: unknown) => { totalHT: number; totalVAT: number; totalTTC: number; fees: number };
-}>('core.js');
+}>('lecture-piece.js');
 
 type L = [string, string, string | null, string | null, string?, string?];
 const piece = (lignes: L[], o: Partial<ReponseIA> = {}): ReponseIA => ({

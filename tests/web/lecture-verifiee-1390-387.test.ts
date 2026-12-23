@@ -73,6 +73,26 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
   const nb = (x: unknown) => Number(x && typeof x === 'object' && '~n' in x ? (x as { '~n': string })['~n'] : x);
 
   // Nadia, son atelier, et la Droguerie du Port dans ses fournisseurs. `garde` : sa session est gardée (« mon ordinateur »).
+  // (L21) L'écran de la lecture se charge avec la première photo : s'il ne vient pas, la photo ne part pas pour rien.
+  it('la lecture qui ne se charge pas n\'envoie pas la photo ; elle le dit, et le geste suivant réussit', async () => {
+    const n = await nadia();
+    reponse = TICKET;
+    const { p, fermer } = await ouvrir(n.jeton, n.ent);
+    let parties = 0;
+    p.on('request', (r) => { if (r.method() === 'POST' && /\/lecture/.test(new URL(r.url()).pathname)) parties += 1; });
+    await p.route(/\/v10\/lecture\.js/, (r) => r.abort());
+    await lire(p);
+    const dit = p.locator('#modal-root .modal').getByText('La lecture ne s\'est pas chargée');
+    await dit.waitFor({ timeout: 15_000 });
+    await photo(p, '11-pas-chargee');
+    expect(parties).toBe(0);
+    await p.locator('#modal-root .modal button').last().click();
+    await p.unroute(/\/v10\/lecture\.js/);
+    await lire(p); await comprise(p);
+    expect(parties).toBeGreaterThan(0);
+    await fermer();
+  }, 120_000);
+
   async function nadia(achats: Record<string, unknown>[] = []) {
     const email = `nadia-lv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email, nom: 'Nadia', motDePasse: 'Un-bon-mot-de-passe' });
@@ -254,6 +274,9 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     await versAccueil(p);
     await expect.poll(() => p.locator('#toast .toast-txt').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Facture d'achat gardée sur cet appareil/);
     await photo(p, '6-gardee');
+    // L'onglet rouvert plus tard : l'écran de la lecture n'est pas encore chargé (docs/leger.md, L21), la pièce l'attend.
+    await p.reload();
+    await p.locator('a[href="#/dashboard"]:visible').first().waitFor({ timeout: 20_000 });
     await p.evaluate(() => { location.hash = '#/achat/new'; });
     const reprise = p.locator('#ac-reprendre');
     await reprise.waitFor({ timeout: 15_000 });
