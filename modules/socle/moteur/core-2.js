@@ -968,6 +968,14 @@
         reference: p.reference || '', docId: d.id, reconciled: !!p.reconciled, source: 'vente'
       });
     }));
+    // (1.390.392) Le timbre de la facture d'un ticket : la vente est déjà entrée avec son ticket.
+    facturesDeTickets(data).forEach(f => (f.payments || []).forEach(p => {
+      if (!inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
+      out.push({
+        id: p.id, kind: 'encaissement', date: p.date, accountId: compteDe(p.accountId, p.method), label: `Timbre de la facture ${f.number || ''}`.trim(), party: nomClientDe(f, data) || '—',
+        docId: f.id, method: p.method || '', reference: p.reference || '', amount: round3(Number(p.amount) || 0), reconciled: !!p.reconciled, source: 'vente'
+      });
+    }));
     // (1.390.302) L'argent reçu sur une facture d'avant SkanFact : entré comme les autres (`paymentsJournal` le lit aussi).
     (data.ventesAvant || []).forEach(v => (v.payments || []).forEach(p => {
       if (!inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
@@ -2891,7 +2899,9 @@
     // Rien à saisir : les paiements sont déjà rattachés à leur pièce, la lettre en découle.
     const lettreVente = doc => (doc && doc.type === 'facture' && doc.status !== 'annulée' && invoiceBalance(doc, data, company).remaining <= 0.0005) ? doc.number : '';
     const docsById = {}; (data.documents || []).forEach(d => { docsById[d.id] = d; });
-    const lettreDoc = id => { const d = docsById[id]; if (!d) return ''; if (d.type === 'avoir') return d.creditOf ? lettreVente(docsById[d.creditOf]) : ''; return lettreVente(d); };
+    // (1.390.392) La facture d'un ticket n'a que son timbre, encaissé dans le geste : soldée par lui, elle porte sa lettre.
+    const numerosDeTickets = new Map(facturesDeTickets(data).filter(f => (f.payments || []).length).map(f => [f.id, f.number]));
+    const lettreDoc = id => { const d = docsById[id]; if (!d) return numerosDeTickets.get(id) || ''; if (d.type === 'avoir') return d.creditOf ? lettreVente(docsById[d.creditOf]) : ''; return lettreVente(d); };
     // La référence d'un achat sans numéro (10.14.1, LET-01) : « SN- » et sa date, jamais son identifiant.
     const refsSN = referencesSansNumeroCalcul(data);
     const refAchat = p => (p && String(p.number || '').trim()) || (p && refsSN[p.id]) || '';
@@ -4824,7 +4834,8 @@
         const montant = round3(conv(d, b.totals.netToPay));
         const reste = round3(conv(d, b.remaining));
         lignes.push({
-          id: d.id, type: 'facture', date: d.date, number: d.number || '', dueDate: d.dueDate || '',
+          // (1.390.392) Un ticket à crédit qui a sa facture : le client la connaît par son numéro à elle.
+          id: d.id, type: 'facture', date: d.date, number: numeroPourLeClient(d, data), dueDate: d.dueDate || '',
           libelle: d.subject || '', montant, regle: round3(montant - reste), reste,
           retard: d.dueDate && d.dueDate < t ? daysBetween(d.dueDate, t) : 0, origine: origine(d, b.remaining)
         });
@@ -5185,7 +5196,7 @@
       const t = computeTotals(x.doc, co);
       const relances = (x.reminders || []).filter(r => r && r.date);
       return {
-        numero: x.doc.number || '', date: x.doc.date || '', echeance: x.doc.dueDate || '', client: nom(x.doc), retard: x.daysLate,
+        numero: numeroPourLeClient(x.doc, data), date: x.doc.date || '', echeance: x.doc.dueDate || '', client: nom(x.doc), retard: x.daysLate,
         resteTTC: round3(toBase(x.doc, reste, co)),
         resteHT: t.totalTTC > 0 ? round3(toBase(x.doc, reste * t.netHT / t.totalTTC, co)) : 0,
         relances: relances.length, derniereRelance: relances.length ? String(relances[relances.length - 1].date).slice(0, 10) : '',
@@ -6342,6 +6353,11 @@
 
   function documentHtml(doc, client, company, opts) {
     // Le client de passage (une facture sans fiche) : le nom et l'identifiant tapés sur la pièce.
+    // (1.390.392) La facture d'un ticket s'imprime au nom scellé sur elle ; l'avoir d'un ticket facturé, au nom de sa facture.
+    const dt = estFactureDeTicket(doc) ? doc.duTicket : null, citee = doc && doc.type === 'avoir' ? doc.factureDuTicket : null;
+    const surTicket = !!doc && doc.type === 'avoir' && (doc.lines || []).some(l => l && l.ligneTicket != null);
+    if (dt && doc.client) client = doc.client;
+    if (citee && citee.client) client = citee.client;
     if (!client && doc && doc.passage) client = { name: doc.passage.nom || 'Client de passage', matricule: doc.passage.matricule || '' };
     ({ client, company } = identiteDeLaPiece(doc, client, company));
     opts = opts || {};
@@ -6372,7 +6388,8 @@
     const clauses = isContract ? { ...DEFAULT_CLAUSES, ...(doc.clauses || {}) } : null;
     // Le titre imprimé. Pour une profession libérale, « Facture » devient « Note d'honoraires » —
     // même pièce, même numéro, même valeur comptable, le nom que le client attend.
-    const title = (doc.type === 'facture' && estLiberal(company))
+    // (1.390.392) Un ticket enregistré en PDF depuis le bureau s'intitulait « Facture TIC-2026-003 » : une fausse facture.
+    const title = estTicket(doc) ? titreDePiece(doc, company, lang) : (doc.type === 'facture' && estLiberal(company))
       ? docLabel('facture', company, lang) : isDemandePrix ? L.demandePrix : (L[doc.type] || 'Document');
     const cl = client || {};
     const ink = company.primaryColor || '#1b2430';
@@ -6429,8 +6446,19 @@
         ${noPrices ? '' : `<td class="r num">${fmtPu(l.unitPrice)}</td>
         ${remiseLigne ? `<td class="r num dim">${Number(l.discount) > 0 ? pct(Number(l.discount)) + '%' : '—'}</td>` : ''}
         ${showVat ? `<td class="r num dim">${l.vatRate}${pc}</td>` : ''}
-        <td class="r num strong">${fmt(l.ht)}</td>`}
+        ${dt ? `<td class="r num">${fmt(prixUnitaireTtc({ ...l, discount: 0 }, l.brut))}</td><td class="r num strong">${fmt(l.ttc)}</td>` : `<td class="r num strong">${fmt(l.ht)}</td>`}`}
       </tr>`).join('');
+    // (1.390.392) La facture d'un ticket compte comme lui, prix d'étiquette d'abord : ses lignes et sa remise se lisent en TTC. En HT, la
+    // somme des lignes imprimées et le total diffèrent d'un millime.
+    const rt = dt ? reglementsDeLaFacture(doc, company) : null;
+    const dtLignes = !dt ? '' : `<tr><td>Total des articles, TTC</td><td class="r num">${fmt(t.lines.reduce((s, l) => s + l.ttc, 0))}</td></tr>
+          ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}</td><td class="r num">− ${fmt(remiseTtc(t))}</td></tr><tr><td>${L.totalTTC}</td><td class="r num">${fmt(round3(t.netHT + t.totalVAT))}</td></tr>` : ''}
+          <tr><td class="dim">dont HT</td><td class="r num dim">${fmt(t.netHT)}</td></tr>`;
+    // Le total de la facture, moins ce qui a déjà été payé avec le ticket, moins le timbre : il ne reste rien, ou ce que le client doit encore.
+    const dtReste = !dt ? '' : `<table class="totals regle">${!(rt.paye > 0) ? '' : `<tr><td>Déjà réglé${rt.payeLe ? ` le ${fmtDate(rt.payeLe)}` : ''}${rt.modes.length ? ` <span class="dim">(${escapeHtml(rt.modes.join(', '))})</span>` : ''}</td><td class="r num">− ${fmt(rt.paye)}</td></tr>`}
+          ${rt.deduit > 0 ? `<tr><td>Articles rendus, déduits</td><td class="r num">− ${fmt(rt.deduit)}</td></tr>` : ''}
+          ${rt.timbre ? `<tr><td>Timbre réglé le ${fmtDate(rt.timbrePaye.date)} <span class="dim">(${escapeHtml(nomDuMode(rt.timbrePaye.method).toLowerCase())})</span></td><td class="r num">− ${fmt(rt.timbre)}</td></tr>` : ''}
+          <tr class="sub"><td><b>Reste à payer</b></td><td class="r num"><b>${fmt(rt.reste)}</b></td></tr></table>`;
 
     // 10.12.0 — un délai de 0 jour : « À régler avant le 24/09 » sous « Émise le 24/09 » se lit
     // comme un délai impossible. La mention d'usage est « à réception », et c'est la même date.
@@ -6439,7 +6467,10 @@
     // second faisait chercher une seconde date qui n'existait pas.
     const aReception = d => !!(d.dueDate && d.dueDate === d.date);
     const dueCard = d => aReception(d) ? null : [L.dueBy, fmtDate(d.dueDate)];
-    const metaItems = isInvoice ? [
+    const metaItems = dt ? [
+      [L.issuedF, fmtDate(doc.date)],
+      ['Vente du', fmtDate(dt.date), `ticket ${dt.number}${dt.numeroPoste ? ` (imprimé ${dt.numeroPoste})` : ''}`]
+    ] : isInvoice ? [
       [L.issuedF, fmtDate(doc.date), aReception(doc) ? L.payOnReceipt : ''],
       dueCard(doc),
       doc.deposit ? [L.deposit, doc.deposit.montant ? `${money(doc.deposit.montant, cur, undefined, lang)} ${L.depositAmountOf} ${doc.deposit.quoteNumber}` : `${pct(doc.deposit.percent)} ${L.depositOf} ${doc.deposit.quoteNumber}`] : (doc.settles ? [L.balance, `${L.balanceOf} ${doc.settles.quoteNumber}`] : (doc.fromQuoteNumber ? [L.afterQuote, doc.fromQuoteNumber] : null)),
@@ -6449,7 +6480,8 @@
       doc.reference ? [L.reference, doc.reference] : null
     ] : isCredit ? [
       [L.issued, fmtDate(doc.date)],
-      doc.creditOfNumber ? [L.cancels, docLabel('facture', company, lang) + ' ' + doc.creditOfNumber] : null,
+      citee ? [L.cancels, `${docLabel('facture', company, lang)} ${citee.number}`, `ticket ${doc.creditOfNumber || ''}`.trim()]
+        : doc.creditOfNumber ? [L.cancels, (surTicket ? titreDePiece({ type: 'facture', ticket: true }, company, lang) : docLabel('facture', company, lang)) + ' ' + doc.creditOfNumber] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ] : isProforma ? [
       [L.established, fmtDate(doc.date), aReception(doc) ? L.payOnReceipt : ''],
@@ -6502,9 +6534,9 @@
     const footerBase = enAnglais(company.footerEn, company.footer) || [company.name, company.matricule ? (lang === 'en' ? 'Tax ID ' : 'Matricule fiscal ') + matriculeLisible(company.matricule) : ''].filter(Boolean).join(' — ');
     // (1.387.74, issue 15 V-16) « Capital 1 000 DT » se coupait en deux lignes au pied : ses espaces ne se coupent plus.
     const legal = [footerBase, company.rc ? 'RC ' + company.rc : '', company.capital ? ((lang === 'en' ? 'Share capital ' : 'Capital ') + capitalAffiche(company.capital, company.currency, lang)).replace(/ /g, '\u00a0') : ''].filter(Boolean).join(' — ');
-    const grandLabel = isInvoice || isProforma ? L.netToPay : isCredit ? L.creditAmount : L.totalTTC;
+    const grandLabel = dt ? 'Total de la facture' : isInvoice || isProforma ? L.netToPay : isCredit ? L.creditAmount : L.totalTTC;
     const grandValue = isQuote || isOrder || isContract ? t.totalTTC : t.netToPay;
-    const wordsIntro = isInvoice ? (estLiberal(company) ? L.wordsFees : L.wordsInvoice) : isCredit ? L.wordsCredit : isQuote ? L.wordsQuote : L.wordsDoc;
+    const wordsIntro = isInvoice && !estTicket(doc) ? (estLiberal(company) ? L.wordsFees : L.wordsInvoice) : isCredit ? L.wordsCredit : isQuote ? L.wordsQuote : L.wordsDoc;
     // Un contrat porte un échéancier de prix, pas un montant à régler : la somme en toutes lettres n'y a pas sa place.
     const showWords = !isContract;
     // (1.390.171, V-9) La phrase PROPOSÉE par défaut (« Paiement par virement bancaire. ») ne s'imprime pas sans RIB : la
@@ -6743,7 +6775,7 @@
     <div class="parties">
       <div class="party">
         <span class="k">${isSupplierOrder ? L.supplier : isInvoice || isProforma ? L.billedTo : isCredit || isDelivery || isContract ? L.client : L.preparedFor}</span>
-        <div class="pname">${escapeHtml(cl.name || '')}</div>
+        <div class="pname">${escapeHtml(cl.name || (estTicket(doc) ? CLIENT_COMPTOIR : ''))}</div>
         ${adresseImprimee(cl) ? `<div class="addr">${nl2br(adresseImprimee(cl))}</div>` : ''}
         ${clientContact ? `<div class="more">${clientContact}</div>` : ''}
       </div>
@@ -6756,14 +6788,21 @@
         <th class="r" style="width:16mm">${L.qty}</th>
         ${noPrices ? '' : `<th class="r" style="width:26mm">${L.unitPrice}</th>
         ${remiseLigne ? `<th class="r" style="width:14mm">${L.lineDiscount}</th>` : ''}
-        ${showVat ? `<th class="r" style="width:12mm">${L.vat}</th>` : ''}<th class="r" style="width:28mm">${L.lineTotal}</th>`}
+        ${showVat ? `<th class="r" style="width:12mm">${L.vat}</th>` : ''}${dt ? '<th class="r" style="width:24mm">Prix unit. TTC</th>' : ''}<th class="r" style="width:28mm">${dt ? L.totalTTC : L.lineTotal}</th>`}
       </tr></thead>
       <tbody>${linesHtml}</tbody>
     </table>
 
     <div class="after">
       <div>
-        ${isInvoice && (company.rib || company.bank || paymentTerms) ? `
+        ${dt ? `
+        <div class="info"><span class="k">${L.payment}</span>
+          ${(dt.paiements || []).map(p => `<div class="row"><span>${escapeHtml(p.avoir ? `Article repris, avoir ${p.avoir}` : nomDuMode(p.mode))}${p.date ? `, le ${fmtDate(p.date)}` : ''}</span><span class="num">${fmt(p.montant)}</span></div>`).join('')}
+          ${rt.timbreDuTicket ? `<div class="terms">Timbre du ticket (${fmt(rt.timbreDuTicket)}) ${rt.reste ? 'compté sur le ticket, en plus de cette facture' : 'réglé au comptoir'}.</div>` : ''}
+          ${rt.avoirs.map(a => `<div class="terms">Articles rendus : avoir ${escapeHtml(a.number)} du ${fmtDate(a.date)}, ${fmt(a.net)}.</div>`).join('')}
+          ${rt.reste ? `<div class="row"><span>Sur le compte du client</span><span class="num">${fmt(rt.reste)}</span></div>${company.bank ? `<div class="row"><span>${L.bank}</span><span>${escapeHtml(company.bank)}</span></div>` : ''}${lignesDuCompte(company, etrangere, L.rib).map(([k, v]) => `<div class="row"><span>${k}</span><span class="${etrangere ? 'num' : 'mono'}" style="white-space:nowrap">${escapeHtml(v)}</span></div>`).join('')}` : ''}
+        </div>` : ''}
+        ${isInvoice && !dt && (company.rib || company.bank || paymentTerms) ? `
         <div class="info"><span class="k">${L.payment}</span>
           ${company.bank ? `<div class="row"><span>${L.bank}</span><span>${escapeHtml(company.bank)}</span></div>` : ''}
           ${lignesDuCompte(company, etrangere, L.rib).map(([k, v]) => `<div class="row"><span>${k}</span><span class="${etrangere ? 'num' : 'mono'}" style="white-space:nowrap">${escapeHtml(v)}</span></div>`).join('')}
@@ -6774,7 +6813,7 @@
         ${doc.ttn && doc.ttn.reference ? `<div class="info ttn"><span class="k">${lang === 'en' ? 'E-invoice' : 'Facture électronique'}</span><div style="display:flex;gap:3mm;align-items:center;margin-top:1mm">${doc.ttn.qr && typeof api.qrImage === 'function' ? api.qrImage(doc.ttn.qr) : ''}<div class="terms">${lang === 'en' ? 'Validated by TTN (El Fatoora)' : 'Validée par la TTN (El Fatoora)'}<br>${lang === 'en' ? 'Reference' : 'Référence'} <b>${escapeHtml(doc.ttn.reference)}</b></div></div></div>` : ''}
         ${isCredit ? `
         <div class="info"><span class="k">${L.avoir}</span>
-          ${doc.creditOfNumber ? L.creditText(escapeHtml(doc.creditOfNumber), estLiberal(company) ? (lang === 'en' ? 'fee note' : 'la note d\'honoraires') : '') : L.creditFreeText}${doc.creditReason ? ' — ' + escapeHtml(doc.creditReason) : ''}.
+          ${citee ? L.creditText(`${escapeHtml(citee.number)} (ticket ${escapeHtml(doc.creditOfNumber || '')})`) : surTicket && doc.creditOfNumber ? L.creditText(escapeHtml(doc.creditOfNumber), lang === 'en' ? 'receipt' : 'la vente du ticket') : doc.creditOfNumber ? L.creditText(escapeHtml(doc.creditOfNumber), estLiberal(company) ? (lang === 'en' ? 'fee note' : 'la note d\'honoraires') : '') : L.creditFreeText}${doc.creditReason ? ' — ' + escapeHtml(doc.creditReason) : ''}.
         </div>` : ''}
         ${isQuote ? `
         <div class="info"><span class="k">${L.conditions}</span>
@@ -6793,14 +6832,15 @@
       </div>
       ${noPrices ? '' : `<div class="card${declare ? ' a-declare' : ''}">
         <table class="totals">
-          <tr><td>${L.subtotal}</td><td class="r num">${fmt(t.totalHT)}</td></tr>
-          ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
+          ${dt ? dtLignes : `<tr><td>${L.subtotal}</td><td class="r num">${fmt(t.totalHT)}</td></tr>`}
+          ${t.discount && !dt ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(t.fodecRate)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
           ${t.stamp ? `<tr${declare ? ' class="timbre"' : ''}><td>${L.stamp}${declare ? `${L.stampDeclared ? ` <small>${L.stampDeclared}</small>` : ''}<span class="declare">${escapeHtml(declare.autorisation ? `Droit de timbre payé sur déclaration, autorisation n° ${declare.autorisation}` : 'Droit de timbre payé sur déclaration')}</span>` : ''}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
           ${t.withholding ? `<tr class="sub"><td>${L.totalTTC}</td><td class="r num">${fmt(t.totalTTC)}</td></tr><tr><td>${L.withholding} ${pct(t.withholdingRate)}${pc}${t.withholdingBase ? ` <span class="dim">${L.on} ${fmt(t.withholdingBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.withholding)}</td></tr>` : ''}
         </table>
         <div class="grand"><span class="gl">${grandLabel}</span><span class="gv num">${fmt(grandValue)}<small>${escapeHtml(deviseEcrite(cur, lang))}</small></span></div>
+        ${dtReste}
         ${showWords ? `<div class="words">${wordsIntro} <strong>${escapeHtml(amountToWords(grandValue, cur, lang).toLowerCase())}</strong>.</div>` : ''}
       </div>`}
     </div>
@@ -7255,6 +7295,32 @@
     if (passage) return String(passage.nom || '').trim() || 'Client de passage';
     return d.caisse || estTicket(d) || estTicket(f) ? CLIENT_COMPTOIR : '';
   }
+  // (1.390.392) La facture tirée d'un ticket déjà payé (`facturesDeTickets`, écrites par le serveur seul). Une liste À PART, jamais
+  // `documents` : le ticket reste la vente, et tout ce qui additionne les pièces ne la compte pas une seconde fois. Seul son timbre
+  // est neuf : zéro pour un client exonéré, ou quand le ticket le portait déjà. Ne jamais lui demander `invoiceBalance` ni
+  // `effectiveStatus` : elle n'a pas de dette à elle, son état est celui du ticket.
+  const facturesDeTickets = data => (data && data.facturesDeTickets) || [];
+  const estFactureDeTicket = d => !!(d && d.type === 'facture' && d.duTicket);
+  function factureDuTicket(data, ticketId) { return facturesDeTickets(data).find(f => (f.duTicket || {}).id === ticketId) || null; }
+  function timbreDeLaFacture(f) { return f && f.applyStamp !== false && !(f.duTicket || {}).timbreRepris ? round3(Number(f.stampFee) || 0) : 0; }
+  // Comment elle est réglée, telle qu'elle s'imprime : ce que le client avait payé pour la vente, le timbre, ce que ses retours ont ôté de
+  // sa dette, ce qui reste sur son compte. Son total moins ces lignes fait toujours le reste. Le timbre propre du ticket (0,100) n'est pas
+  // sur la facture : il se dit à part, pour que le client retrouve ce qu'il a payé.
+  function reglementsDeLaFacture(f, company) {
+    const dt = (f || {}).duTicket || {}, total = computeTotals(f, company || {}).netToPay, timbre = timbreDeLaFacture(f), paiements = dt.paiements || [];
+    const vente = round3(total - timbre), reste = round3(Number(dt.reste) || 0);
+    const paye = round3(Math.min(vente, paiements.reduce((s, p) => s + (Number(p.montant) || 0), 0)));
+    return { total, vente, paye, reste, timbre, deduit: round3(vente - paye - reste), avoirs: dt.avoirs || [], timbrePaye: (f.payments || [])[0] || { date: f.date, method: '' },
+      timbreDuTicket: dt.timbreRepris ? 0 : round3(Number(dt.timbre) || 0), payeLe: paiements.map(p => p.date || '').sort().pop() || '',
+      modes: [...new Set(paiements.map(p => (p.avoir ? 'article repris' : nomDuMode(p.mode).toLowerCase())))] };
+  }
+  // Le numéro qu'un client reconnaît : sa facture si son ticket en a une (« FAC-2026-012 (ticket TIC-2026-045) »), sinon le numéro de la pièce.
+  function numeroPourLeClient(d, data) {
+    const f = estTicket(d) ? factureDuTicket(data, d.id) : null;
+    return f ? `${f.number} (ticket ${d.number})` : (d || {}).number || '';
+  }
+  // Toute pièce par son identifiant, où qu'elle soit rangée.
+  function pieceParId(data, id) { return ((data && data.documents) || []).find(d => d.id === id) || facturesDeTickets(data).find(f => f.id === id) || null; }
   // La série d'une pièce décide de son numéro : un ticket a la sienne.
   function serieDe(d) { return estTicket(d) ? 'ticket' : (d || {}).type; }
   function titreDePiece(d, company, lang) { return estTicket(d) ? (lang === 'en' ? 'Receipt' : 'Ticket') : docLabel((d || {}).type, company, lang); }
@@ -7404,11 +7470,14 @@
   // (1.390.367) Un ticket se paie en plusieurs fois (20 DT en espèces, le reste par carte) : `verses`, ce que le client a déjà
   // donné ({ mode, montant }) ; `reste`, ce que le dernier paiement couvre. La monnaie et le manque se comptent sur ce reste.
   const sommeVersee = verses => round3((verses || []).reduce((s, v) => s + (Number(v.montant) || 0), 0));
+  // (1.390.392) Le timbre d'un ticket, si l'entreprise l'a allumé (`caisseTimbre`) : son propre tarif, la règle `timbre.ticket` lue au
+  // serveur (0,100 DT ; le réglage prenait celui d'une facture, 1,000). Règle inconnue : zéro, celle qui ne fait rien.
+  const timbreDuTicket = company => ((company || {}).caisseTimbre ? reglesDuJour.timbreTicket : 0);
   function totauxDuPanier(lignes, company, opts) {
     const o = opts || {};
     const co = company || {};
     const doc = { type: 'facture', ticket: true, prixTtc: true, lines: lignes || [], discountRate: tauxRemise(o.remise),
-      applyStamp: !!co.caisseTimbre, stampFee: co.caisseTimbre ? (Number(co.stampFee) || 0) : 0, currency: co.currency };
+      applyStamp: !!co.caisseTimbre, stampFee: timbreDuTicket(co), currency: co.currency };
     const t = computeTotals(doc, co);
     const recu = montantTape(o.recu);
     const verse = sommeVersee(o.verses), reste = round3(t.netToPay - verse);
@@ -7505,7 +7574,7 @@
       id: uid(), type: 'facture', ticket: true, prixTtc: true, number: nextNumber(data, 'ticket', jour), date: jour,
       dueDate: surCompte ? echeancePour(jour, ((data || {}).clients || []).find(c => c.id === o.clientId), co) : jour,
       clientId: o.clientId || '', subject: '', reference: '', lines: ls, discountRate: tauxRemise(o.remise) || 0,
-      applyStamp: !!co.caisseTimbre, stampFee: co.caisseTimbre ? (Number(co.stampFee) || 0) : 0,
+      applyStamp: !!co.caisseTimbre, stampFee: timbreDuTicket(co),
       regimeTva: regimeOf(co).id, status: 'envoyée', notes: '', withholdingRate: 0,
       lang: 'fr', currency: co.currency, exchangeRate: '', createdAt: maintenant, issuedTs: maintenant,
       // Le reçu et le rendu ne se disent qu'en espèces : le montant tapé d'une carte est son paiement.
@@ -7640,8 +7709,8 @@
     const qui = g => `${heure(g.le)}, ${g.qui}${g.approuvePar ? `, accord de ${g.approuvePar}` : ''}`;
     return {
       // Ce qu'un client a réglé de son compte : déjà dans les espèces entrées, ou à la banque ; il se nomme à part.
-      reglements: tous.filter(g => g.nature === 'reglement').map(g => ({ texte: `Compte réglé : ${g.motif}`, qui: `${qui(g)}, ${g.mode === 'especes' ? 'en espèces' : g.mode === 'carte' ? 'par carte' : 'par chèque'}`, montant: g.montant })),
-      argent: tous.filter(g => g.nature !== 'ouverture' && g.nature !== 'reglement').map(g => ({ texte: `${NOMS_DU_TIROIR[g.nature] || g.nature}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: g.nature === 'monnaie' || g.nature === 'apport' })),
+      reglements: tous.filter(g => g.nature === 'reglement' || g.nature === 'timbre').map(g => ({ texte: g.nature === 'timbre' ? `Timbre de la facture ${g.motif}` : `Compte réglé : ${g.motif}`, qui: `${qui(g)}, ${g.mode === 'especes' ? 'en espèces' : g.mode === 'carte' ? 'par carte' : 'par chèque'}`, montant: g.montant })),
+      argent: tous.filter(g => !['ouverture', 'reglement', 'timbre'].includes(g.nature)).map(g => ({ texte: `${NOMS_DU_TIROIR[g.nature] || g.nature}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: g.nature === 'monnaie' || g.nature === 'apport' })),
       ouvertures: tous.filter(g => g.nature === 'ouverture').map(g => ({ texte: g.motif, qui: qui(g) })),
     };
   }
@@ -7779,6 +7848,7 @@
         ${accord(d.creditCaisse) ? `<tr><td colspan="2" class="q">Crédit accordé par ${accord(d.creditCaisse)}</td></tr>` : ''}
       </table>
       <hr>
+      ${o.facture ? `<div class="c"><b>Facturé : ${escapeHtml(o.facture.number)}</b>, le ${escapeHtml(fmtDate(o.facture.date))}</div><hr>` : ''}
       ${(ca.fidelite || {}).solde != null ? `<div class="c">Fidélité : ${ca.fidelite.gagnes ? `+${ca.fidelite.gagnes} points, ` : ''}<b>${ca.fidelite.solde} points</b> au total</div><hr>` : ''}
       <div class="c">${escapeHtml(pied).replace(/\n/g, '<br>')}</div>
     </body></html>`;
@@ -8696,7 +8766,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, nomClientDe, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,
@@ -8720,7 +8790,7 @@
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
-    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
+    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, poserTimbreDuTicket, timbreDuTicket, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,

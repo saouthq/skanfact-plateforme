@@ -221,6 +221,10 @@ vaut pour tout le dépôt.*
     vivent en mémoire ; le comptage part avec le total (`comptage` : [{valeur, nombre}], qui doit y tomber au millime,
     sinon `caisse.comptage_faux`) et le Z le garde ; l'écran du client écoute `BroadcastChannel('skanfact-ecran-client:<e>')`
     et ne lit rien au serveur. En dessous de 920 px, une coupure touchée demande son nombre dans une fenêtre.
+  - **La facture d'un ticket** (1.390.392, `0293`, `serveur/caisse/facturer.ts`, `docs/caisse.md`) : `GET …/dossier-v10/facturer` dit
+    ce qui se passera, `POST …/dossier-v10/facturer-ticket` la fait (geste `caisse.ticket.facturer`). Type à part au serveur
+    (`facture_ticket`, `ventes.piece.reprend`), liste à part dans le dossier (`facturesDeTickets`) : la vente reste le ticket, seul le
+    timbre s'écrit. Une pièce d'où qu'elle vienne : `C.pieceParId` ; la fenêtre : `modules/caisse/ecrans/entreprise/facture-ticket.js`.
   - **Supprimer un brouillon : les siens** (brique 117, `0058`, `docs/droits-dossier.md`) : chaque objet du dossier
     retient son auteur (`cree_par`) ; une pièce, une commande fournisseur ou une réception ne se supprime que par son
     auteur, P ou A (sans auteur connu : P ou A) ; le serveur, la base et l'écran (avant la question, par `autrui`) le

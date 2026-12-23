@@ -6,6 +6,12 @@
     "source": "Droit de timbre sur les factures : 1 dinar (1 000 millimes) par facture, loi de finances pour 2023. À VÉRIFIER avec un comptable : le texte, l'article et la date d'effet."
   },
   {
+    "code": "timbre.ticket",
+    "valeur": 100,
+    "debut": "2022-02-01",
+    "source": "Droit de timbre sur les tickets de caisse : 0,100 dinar (100 millimes) par ticket, en plus de celui des factures (les deux se cumulent). Code des droits d'enregistrement et de timbre, art. 117-I n° 10 ; note commune 15/2022. Dû par trois catégories de commerces seulement : les grandes surfaces autorisées, les entreprises suivies par la direction des grandes entreprises et celles suivies par la direction des moyennes entreprises. L'entreprise l'allume dans ses réglages ; éteint par défaut."
+  },
+  {
     "code": "retenue.seuil",
     "valeur": 1000000,
     "debut": "2023-01-01",
