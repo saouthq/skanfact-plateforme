@@ -5562,7 +5562,7 @@ prouver "un Z qui compte les tickets des autres sessions" serveur/caisse/routes.
 prouver "un écart compté à l'envers" serveur/caisse/routes.ts \
   "ecart: texte(compte - attendu)," "ecart: texte(attendu - compte)," \
   "$CS"
-prouver "un Z réécrit en base" base/migrations/0057_caisse.sql \
+prouver "un Z réécrit en base" base/migrations/0294_fond_mal_tape.sql \
   "  if old.fermee_le is not null then" "  if false then" \
   "$CS"
 prouver "une caisse fermée par un caissier sur un autre appareil" serveur/caisse/routes.ts \
@@ -5995,8 +5995,8 @@ prouver "le ticket remisé sans réseau, sans code, qui ne se dit pas" serveur/v
   "        if (remiseSansAccord && remise) await alerter('remise', remise);
 " "" \
   "$CM"
-prouver "le plafond de la caisse changé par un caissier en base" base/migrations/0064_remise_caisse.sql \
-  "  if apres is distinct from avant and socle.moi() is not null" "  if false and apres is distinct from avant and socle.moi() is not null" \
+prouver "le plafond de la caisse changé par un caissier en base" base/migrations/0295_recompter_un_gros_ecart.sql \
+  "  if apres is distinct from avant then" "  if false then" \
   "$CM"
 prouver "le panier qui ne compte pas sa remise" modules/socle/moteur/core-2.js \
   "discountRate: tauxRemise(o.remise)," "discountRate: 0," \
@@ -39307,6 +39307,10 @@ prouver $'V43J — la carte du lien du mois reste muette dans une page d\'avant'
   $'if (!C.pieceParId) return {' $'if (false) return {' $'la carte du lien du mois, dans une page d\'avant la mise en ligne'
 prouver $'V43K — la copie du poste oublie la mission du cabinet' web/public/plateforme/pont.js \
   $'roles: [...mesRoles], mission: [...mission] } });' $'roles: [...mesRoles] } });' $'le pont transmet les rôles et les arrivées'
+prouver $'V43L — la liste des dossiers reste sur « … » après la question du début de mission' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (dessinSousFenetre || !PAGE_QUI_LIT_LE_RESUME.test(location.hash)) return;' $'return;' $'Dossiers relu au retour, le client dit'
+prouver $'V43M — la garde de version de la caisse recharge une saisie en cours' modules/caisse/ecrans/entreprise/caisse.js \
+  $'let deja = !!window.onbeforeunload;' $'let deja = false;' $'le nouvel écran de la caisse sur un moteur d\'avant'
 
 # 1.390.396 — le Z ne se défait pas : Entrée ne ferme jamais la caisse (docs/caisse.md, « Compter le tiroir »).
 prouver $'V38A : après « Annuler », le curseur reste sur le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \
