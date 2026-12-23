@@ -110,7 +110,13 @@
       if (ht != null) ht = Math.abs(ht);
       if (tva != null) tva = Math.abs(tva);
       let taux = 0;
+      const sansTva = raisons.length;
+      // (1.390.387) Un fichier sans colonne de TVA n'est pas une facture sans TVA : 100,000 hors taxes et 119,000 TTC entraient à
+      // 100,000, cochés d'office. Le TTC ÉCRIT dans le fichier donne la TVA (un calcul, pas une invention ; il peut dire zéro) ;
+      // sans lui (`ttcEcrit`), le taux est à choisir, sauf chez qui ne récupère pas la TVA.
+      if (ht != null && tva == null && ttc != null && l.ttcEcrit !== false) tva = round3(Math.abs(ttc) - ht - timbre);
       if (ht == null && ttc != null) { ht = round3(Math.abs(ttc) - timbre); tva = null; raisons.push('seul le TTC est connu : choisis le taux de TVA'); }
+      else if (ht != null && tva == null && assujettiTVA(company)) raisons.push('la TVA n\'est pas dans le fichier : choisis le taux');
       else if (ht != null && ht > 0.0005 && tva != null) {
         // Le taux le plus proche, à un demi pour cent près de la TVA (les taux sont loin l'un de l'autre) ; puis la TVA qu'il
         // donne, comparée au millime : une TVA calculée ligne à ligne peut différer de quelques millimes, et ça se DIT.
@@ -132,6 +138,9 @@
         lines: [{ label: String(l.objet || '').trim() || 'Achat importé', qty: 1, unit: '', unitPrice: ht || 0, vatRate: taux, destination: 'charge', deductible: true }],
         tvaRecuperable: assujettiTVA(company), currency: (company && company.currency) || 'TND', exchangeRate: 1, payments: []
       };
+      // L'achat qu'elle ferait, comparé au TTC du fichier : un écart que rien n'a encore nommé se dit, et la ligne ne se coche plus.
+      const fait = purchaseTotals(achat, company).totalTTC;
+      if (raisons.length === sansTva && ttc != null && l.ttcEcrit !== false && Math.abs(fait - Math.abs(ttc)) > 0.0005) raisons.push(`l'achat ferait ${fr3(fait)}, le fichier dit ${fr3(Math.abs(ttc))}`);
       let statut = raisons.length ? 'verifier' : 'nouveau';
       const k = `${cle}|${achat.kind}|${norm(achat.number)}`;
       if (achat.number && cle && vus.has(k)) { statut = 'verifier'; raisons.push('la même pièce est deux fois dans le fichier'); }

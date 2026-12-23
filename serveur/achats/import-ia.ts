@@ -184,7 +184,9 @@ export function jourDe(brut: string): string | null {
 export type LigneImportee = {
   ou: string; // « Achats 2026!7 », ou « ligne 3 » d'une photo
   date: string | null; fournisseur: string; matricule: string; numero: string; objet: string; echeance: string | null;
-  ht: string | null; tva: string | null; timbre: string | null; ttc: string | null; paye: boolean | null; payeLe: string | null;
+  // `ttcEcrit` (1.390.387) : le TTC était dans le fichier ; faux, il est fait ici du hors taxes et de ce qui s'y ajoute (un
+  // fichier sans TVA rendrait « TTC = hors taxes » : ce n'est pas une facture à 0 %).
+  ht: string | null; tva: string | null; timbre: string | null; ttc: string | null; ttcEcrit: boolean; paye: boolean | null; payeLe: string | null;
   doutes: Texte[];
 };
 export type Controle = { lignes: number; totalTtc: string; totalDuFichier: string | null; ecart: string | null; ou: string | Texte | null };
@@ -267,7 +269,7 @@ function ligneDe(ou: string, lire: (c: Champ) => { texte: string; nombre?: strin
   if (ttcFinal == null) doutes.push(t('achats.import.doute.sans_montant'));
   return {
     ou, date, fournisseur, matricule: (lire('matricule')?.texte ?? '').trim(), numero: (lire('numero')?.texte ?? '').trim(), objet: (lire('objet')?.texte ?? '').trim(),
-    echeance, ht: enTexte(ht), tva: enTexte(tva), timbre: enTexte(timbre), ttc: enTexte(ttcFinal), paye: p.paye, payeLe: p.le,
+    echeance, ht: enTexte(ht), tva: enTexte(tva), timbre: enTexte(timbre), ttc: enTexte(ttcFinal), ttcEcrit: ttc != null, paye: p.paye, payeLe: p.le,
     doutes,
   };
 }

@@ -61,6 +61,32 @@ describe('les lignes lues deviennent des achats', () => {
     expect(p.fournisseursNeufs).toEqual([{ name: 'Fontana Events', matricule: '' }, { name: 'SKA', matricule: '' }]);
   });
 
+  // (1.390.387) Le plan regarde l'achat qu'il va créer : HT 100,000 et TTC 119,000 entraient à 100,000, cochés d'office ; un
+  // classeur qui n'a que le hors taxes s'importait tout entier à 0 % de TVA, sans un mot.
+  it('sans colonne de TVA : le TTC écrit la donne ; le hors taxes seul demande son taux ; un total qui ne tombe pas se dit', () => {
+    const F = { fournisseur: 'SKA', ttcEcrit: true };
+    const lignes = [
+      ligne({ ...F, numero: '1', ht: '100.000', ttc: '119.000' }),
+      ligne({ ...F, numero: '2', ht: '100.000', timbre: '1.000', ttc: '108.000' }),
+      // Un TTC écrit égal au hors taxes : une vraie facture sans TVA, rien à vérifier.
+      ligne({ ...F, numero: '3', ht: '100.000', ttc: '100.000' }),
+      ligne({ ...F, numero: '4', ht: '100.000', ttc: '100.000', ttcEcrit: false }),
+      ligne({ ...F, numero: '5', ht: '100.000', ttc: '125.000' }),
+      ligne({ ...F, numero: '6', ht: '100.000', tva: '19.000', timbre: '1.000', ttc: '119.000' }),
+    ];
+    const dit = (societe: unknown) => core.planImportAchats({ lignes }, donnees(), societe, '2026-12-16').lignes.map((l) => [l.statut, l.raisons, l.achat.lines[0].vatRate, core.purchaseTotals(l.achat, societe).totalTTC]);
+    expect(dit(company)).toEqual([
+      ['nouveau', [], 19, 119],
+      ['nouveau', [], 7, 108],
+      ['nouveau', [], 0, 100],
+      ['verifier', ['la TVA n\'est pas dans le fichier : choisis le taux'], 0, 100],
+      ['verifier', ['la TVA (25,000) ne tombe sur aucun taux (0, 7, 13 ou 19 %) du hors taxes'], 0, 100],
+      ['verifier', ['l\'achat ferait 120,000, le fichier dit 119,000'], 19, 120],
+    ]);
+    // Une entreprise qui ne récupère pas la TVA : son registre n'a que des montants payés, rien n'est à choisir.
+    expect(dit({ ...company, taxRegime: 'forfaitaire' })[3]?.[0]).toBe('nouveau');
+  });
+
   it('écrire : chaque fournisseur neuf une fois, un achat par ligne cochée, un déjà saisi jamais ; payé depuis le compte choisi', () => {
     const data = donnees();
     const lignes = [
