@@ -38646,6 +38646,9 @@ prouver $'V21Q — le numéro tapé sur une facture lue se perd quand on touche 
   $'numero = tete.number = num.value.trim(); };' \
   $'numero = num.value.trim(); };' \
   $'le numéro tapé sur une photo lue, puis « Remplir la pièce » : un seul toucher'
+prouver $'V35A — la photo d\'une dépense commencée se jette au retour du réseau' modules/socle/ecrans/entreprise/app-1.js $' && !await brouillonDeLAchat(f.id)) {' $') {' $'une photo prise sans réseau suit la dépense commencée'
+prouver $'V35B — une photo qui attend ne compte pas : la dépense qui n\'a qu\'elle se quitte sans un mot' modules/socle/ecrans/entreprise/app-1.js $'(p.attachments || []).length + photosDe(p.id) > 0;' $'(p.attachments || []).length > 0;' $'sur un appareil qui ne garde rien, une photo qui attend'
+prouver $'V35C — sans réseau avant toute lecture, la photo se jette avec la fenêtre' modules/socle/ecrans/entreprise/app-1.js $'if (prete || annulee() || !document.contains(head)) return;' $'return;' $'sans réseau avant toute lecture : la photo se joint'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

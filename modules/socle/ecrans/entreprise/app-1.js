@@ -19224,7 +19224,12 @@
 
   // (1.390.389) Les photos prises sans réseau, tant que SkanFact reste ouvert : au retour du réseau, chacune se joint à son
   // achat, qu'il soit encore à l'écran ou déjà enregistré. Le ticket était à photographier une seconde fois.
-  const photosEnAttente = new Map();
+  // (1.390.391) Ou commencé et quitté, gardé sur cet appareil : sa photo se jetait sans un mot. Elle rejoint le brouillon
+  // (`photosDuBrouillon` la rend aussi à la page qui le rouvre d'une lecture plus ancienne) ; un achat qui n'existe plus se dit.
+  const photosEnAttente = new Map(), photosDuBrouillon = new Map();
+  const photosDe = id => [...photosEnAttente.values()].filter(f => f.id === id).length;
+  const oublierPhotos = id => { for (const [chemin, f] of photosEnAttente) if (f.id === id) photosEnAttente.delete(chemin); };
+  const brouillonDeLAchat = async id => { const b = await bridge.brouillonAchat.relire(); return b && b.contenu && b.contenu.p && b.contenu.p.id === id ? b.contenu : null; };
   let photosMinuteur = 0, photosPartent = false, achatOuvert = null; // `achatOuvert` : l'achat à l'écran et son geste « joindre »
   function garderPhoto(id, file) {
     photosEnAttente.set(file.path, { id, nom: file.name });
@@ -19237,14 +19242,23 @@
     try {
       for (const [chemin, f] of [...photosEnAttente]) {
         const alEcran = () => !!achatOuvert && achatOuvert.id === f.id && document.contains(achatOuvert.vue);
-        if (!alEcran() && !purchaseById(f.id)) { photosEnAttente.delete(chemin); continue; } // la saisie a été abandonnée
+        if (!alEcran() && !purchaseById(f.id) && !await brouillonDeLAchat(f.id)) {
+          if (photosEnAttente.delete(chemin)) toast(`« ${f.nom} » n'a pas pu se joindre : son achat n'est plus là.`, true);
+          continue;
+        }
         let a = null;
         try { a = await bridge.attachPath(f.id, chemin); }
         catch (e) { if (e.horsLigne) return; photosEnAttente.delete(chemin); toast(`« ${f.nom} » n'a pas pu se joindre : ${plainError(e)}`, true); continue; }
-        photosEnAttente.delete(chemin);
-        const range = purchaseById(f.id);
+        if (!photosEnAttente.delete(chemin)) { try { bridge.removeAttachment(f.id, a.file); } catch (_) { /* déjà partie */ } continue; } // jeté entre-temps
+        const garde = !alEcran() && !purchaseById(f.id) ? await brouillonDeLAchat(f.id) : null, range = purchaseById(f.id);
         if (alEcran()) await achatOuvert.joindre([a]);
         else if (range) { range.attachments = (range.attachments || []).concat([a]); save(true); toast(`Le réseau est revenu : ${f.nom} est jointe à ${range.number || 'ta dépense'}.`); }
+        else if (garde) {
+          photosDuBrouillon.set(f.id, (photosDuBrouillon.get(f.id) || []).concat([a]));
+          garde.p.attachments = (garde.p.attachments || []).concat([a]);
+          await bridge.brouillonAchat.garder(garde);
+          toast(`Le réseau est revenu : ${f.nom} est jointe à l'achat que tu as commencé, gardé sur cet appareil.`);
+        }
       }
     } finally { photosPartent = false; }
     if (!photosEnAttente.size) { clearInterval(photosMinuteur); photosMinuteur = 0; }
@@ -20219,6 +20233,9 @@
     if (achatReprise && achatReprise.hash === location.hash) {
       p = achatReprise.p; isNew = achatReprise.isNew; repris = true; luParIA = achatReprise.lecture || null; payeeInit = achatReprise.payeeDep != null ? achatReprise.payeeDep : 'especes';
       parAnnuler = !!achatReprise.parAnnuler; repriseSale = !!achatReprise.sale; rempli = achatReprise.rempli || ''; achatReprise = null;
+      const jointes = (photosDuBrouillon.get(p.id) || []).filter(a => !(p.attachments || []).some(x => x.file === a.file));
+      if (jointes.length) p.attachments = (p.attachments || []).concat(jointes);
+      photosDuBrouillon.delete(p.id);
     } else if (parts[0] === 'new') {
       const sup = parts[1] && parts[1] !== '-' ? parts[1] : '';
       p = newPurchase(parts[2] || (parts[1] === 'depense' ? 'depense' : 'facture'), supplierById(sup) ? sup : '');
@@ -20842,7 +20859,7 @@
     // pas pour autant (un achat enregistré compte) ; la pièce se rouvre avec « Reprendre ».
     const brouillonA = brouillonPossible ? bridge.brouillonAchat : null;
     let brouillonTimer = null;
-    const aDuContenu = () => !!p.supplierId || (p.lines || []).some(l => String(l.label || '').trim() || Number(l.unitPrice)) || (p.attachments || []).length > 0;
+    const aDuContenu = () => !!p.supplierId || (p.lines || []).some(l => String(l.label || '').trim() || Number(l.unitPrice)) || (p.attachments || []).length + photosDe(p.id) > 0;
     const garderPlusTard = () => {
       if (!brouillonA) return;
       clearTimeout(brouillonTimer);
@@ -20895,7 +20912,7 @@
       manque: () => lectureOuverte ? 'il reste à vérifier la lecture' : (!p.supplierId && p.kind !== 'depense') ? 'il manque le fournisseur' : !p.date ? 'il manque la date' : '',
       // Quitter une pièce NEUVE sans l'enregistrer : les fichiers déjà copiés pour elle n'appartiennent
       // à personne, on les retire. L'original de l'utilisateur, lui, ne bouge jamais.
-      discard: () => { if (isNew) { oublierBrouillon(); (p.attachments || []).forEach(a => { try { bridge.removeAttachment(p.id, a.file); } catch (_) {} }); } },
+      discard: () => { if (isNew) { oublierBrouillon(); oublierPhotos(p.id); (p.attachments || []).forEach(a => { try { bridge.removeAttachment(p.id, a.file); } catch (_) {} }); } },
       // (1.164.0, maquette achat « Quitter : l'achat est gardé ») Gardé sur cet appareil, l'achat neuf se quitte sans question ;
       // sur un poste qui ne garde rien, la question dit pourquoi elle se pose.
       peutGarder: () => !!brouillonA && isNew && (aDuContenu() || !!lectureOuverte),
@@ -21816,14 +21833,16 @@
       const nom = motsDeNature(d.kind || 'facture').titre.replace(/^Nouvel(le)? /, '').replace(/^./, c => c.toUpperCase());
       const fem = d.kind === 'depense' || d.kind === 'facture' || !d.kind ? 'e' : '';
       const t = C.purchaseTotals(d, company());
-      const pjs = (d.attachments || []).length;
+      const pjs = (d.attachments || []).length + photosDe(d.id);
       g.prepend(bandeauReprise({ id: 'ac-reprendre',
         titre: `${nom}${sup ? ` ${/^[aeiouhéè]/i.test(sup.name) ? 'd\'' : 'de '}${sup.name}` : ''} commencé${fem} ${quandCommence(b.le)}, pas encore enregistré${fem}`,
         texte: `${[nl ? pl(nl, 'ligne') : '', t.netToPay ? C.money(t.netToPay, d.currency || company().currency) : '', pjs ? (pjs > 1 ? `${pjs} justificatifs joints` : 'le justificatif joint') : ''].filter(Boolean).join(' · ') || 'Presque vide'}. Gardé${fem} sur cet appareil seulement : rien ne compte dans tes achats avant « Enregistrer ».`,
         ok: 'Reprendre', non: 'Le jeter',
         surOk: () => { achatReprise = { hash: location.hash, p: d, isNew: true, payeeDep: b.contenu.payeeDep, rempli: b.contenu.rempli || '', ...(b.contenu.lecture ? { lecture: b.contenu.lecture } : {}) }; reprendreDeLaPile(b.contenu.pile); render(true); },
         surNon: el => {
-          (d.attachments || []).forEach(a => { try { bridge.removeAttachment(d.id, a.file); } catch (_) {} });
+          oublierPhotos(d.id);
+          (d.attachments || []).concat(photosDuBrouillon.get(d.id) || []).forEach(a => { try { bridge.removeAttachment(d.id, a.file); } catch (_) {} });
+          photosDuBrouillon.delete(d.id);
           brouillonA.effacer(); el.remove(); toast('Brouillon jeté : rien n\'avait été enregistré');
         } }));
     });
@@ -21952,13 +21971,15 @@
       toast(`${ajoutes.length > 1 ? `${ajoutes.length} justificatifs joints` : `Justificatif joint : ${ajoutes[0].name || 'le fichier'}`}${n > ajoutes.length ? ` · ${n} fichiers sur la pièce` : ''}`);
       return true;
     };
+    // Une photo qui attend compte comme une saisie (1.390.391) : un achat neuf qui n'a qu'elle se garde en partant.
+    const attendre = f => { garderPhoto(p.id, f); if (isNew) touchSansNoter(); };
     // Choisis à l'instant, ou glissés (`glisses`). (1.390.389) Sans réseau, ce qui n'a pas pu partir attend (`garderPhoto`).
     async function choisirEtJoindre(glisses) {
       try { await joindre(await bridge.addAttachments(p.id, glisses)); }
       catch (e) {
         if (!e.horsLigne || !e.aGarder) return toast(plainError(e), true);
         if (e.deposees.length) await joindre(e.deposees);
-        e.aGarder.forEach(f => garderPhoto(p.id, f));
+        e.aGarder.forEach(attendre);
       }
     }
     achatOuvert = { id: p.id, joindre, vue: $('#view .buy-editor') };
@@ -21996,7 +22017,7 @@
       try { return await joindre([await bridge.attachPath(p.id, file.path)]); }
       catch (e) {
         // (1.390.389) Sans réseau, la photo n'est pas perdue : elle attend ici, et se joint quand il revient (`photosEnAttente`).
-        if (e.horsLigne || navigator.onLine === false) { garderPhoto(p.id, file); return false; }
+        if (e.horsLigne || navigator.onLine === false) { attendre(file); return false; }
         toast(e.message || 'Impossible de joindre la photo', true); return false;
       }
     };
@@ -22139,24 +22160,16 @@
       const prete = await chargerLecture();
       if (!prete || annulee() || !document.contains(head)) {
         if (boutonPhoto) boutonPhoto.disabled = false;
-        if (!prete && document.contains(head)) { fermerLecture(); infoDialog('La lecture ne s\'est pas chargée', 'Vérifie la connexion, puis réessaie.'); }
-        return;
+        if (prete || annulee() || !document.contains(head)) return;
+        // (1.390.391) Sans l'écran qui la montre, la même suite qu'une lecture manquée : la photo se joint (et attend le réseau).
+        fermerLecture();
+        return lectureManquee(file, { horsLigne: true, message: 'La lecture ne s\'est pas chargée : vérifie la connexion, puis réessaie.' }, opts);
       }
       try { read = opts.lu || await bridge.ocrRead(file.path, opts); }
       catch (e) {
         fermerLecture();
         if (annulee() || !document.contains(head)) return;
-        // Sans pièces jointes en ligne (pour l'instant), l'échec se dit sans proposer de joindre la photo. Venue d'un message,
-        // la photo se range quand même : l'achat se saisit à la main, et le message dira où il est rangé.
-        const depuisMessage = rangementDuMessage && rangementDuMessage.lu ? ' Saisis l\'achat à la main, puis « Enregistrer » : ton cabinet lira dans votre fil où la pièce est rangée.' : '';
-        // (plateforme, pièces jointes) Un fichier qui n'est ni une photo ni un PDF (415) ne se joint pas non plus : l'échec
-        // se dit sans proposer de le joindre.
-        if (bridge.piecesJointes === false || e.statut === 415) return infoDialog('La lecture de la facture a échoué', (e.message || 'Erreur inconnue.') + depuisMessage);
-        // (27/10/2026) Plus de lecture de repli : une panne de l'IA se réessaie (503, 504) ; un refus ne se réessaie pas.
-        const choix = await echecLecture(file, e);
-        if (choix === 'relire') lirePhoto(file, { ia: true });
-        else if (choix === 'main') { sortirDuChoix(); if (await joindreFichier(file)) toast(`« ${file.name} » jointe : saisis la pièce à la main`); }
-        return;
+        return lectureManquee(file, e, { ia: true });
       } finally { if (boutonPhoto) boutonPhoto.disabled = false; }
       // La page a changé pendant la lecture (une autre pièce, une autre page) : ce qui a été lu ne se pose pas ailleurs.
       if (annulee() || !document.contains(head)) return;
@@ -22172,6 +22185,20 @@
         appliquerLecture(values, file, undefined, values.lu);
       }, { ...optsRelecture, ...etat }));
     };
+    // La lecture n'a pas eu lieu (l'IA en panne, un refus, ou son écran pas encore sur ce téléphone) : ce qu'il reste à faire de
+    // la photo. `relire` : les réglages de l'essai suivant.
+    async function lectureManquee(file, e, relire) {
+      // Sans pièces jointes en ligne (pour l'instant), l'échec se dit sans proposer de joindre la photo. Venue d'un message,
+      // la photo se range quand même : l'achat se saisit à la main, et le message dira où il est rangé.
+      const depuisMessage = rangementDuMessage && rangementDuMessage.lu ? ' Saisis l\'achat à la main, puis « Enregistrer » : ton cabinet lira dans votre fil où la pièce est rangée.' : '';
+      // (plateforme, pièces jointes) Un fichier qui n'est ni une photo ni un PDF (415) ne se joint pas non plus : l'échec
+      // se dit sans proposer de le joindre.
+      if (bridge.piecesJointes === false || e.statut === 415) return infoDialog('La lecture de la facture a échoué', (e.message || 'Erreur inconnue.') + depuisMessage);
+      // (27/10/2026) Plus de lecture de repli : une panne de l'IA se réessaie (503, 504) ; un refus ne se réessaie pas.
+      const choix = await echecLecture(file, e);
+      if (choix === 'relire') lirePhoto(file, relire);
+      else if (choix === 'main') { sortirDuChoix(); if (await joindreFichier(file)) toast(`« ${file.name} » jointe : saisis la pièce à la main`); }
+    }
     function echecLecture(file, e) {
       return new Promise(resolve => {
         let fait = false;

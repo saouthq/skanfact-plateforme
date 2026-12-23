@@ -87,10 +87,27 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     await dit.waitFor({ timeout: 15_000 });
     await photo(p, '11-pas-chargee');
     expect(parties).toBe(0);
-    await p.locator('#modal-root .modal button').last().click();
+    // (1.390.391) « Réessayer » relit la même photo : elle n'est pas à rechoisir.
     await p.unroute(/\/v10\/lecture\.js/);
-    await lire(p); await comprise(p);
+    await p.locator('#lec-ko-relire').click();
+    await comprise(p);
     expect(parties).toBeGreaterThan(0);
+    await fermer();
+  }, 120_000);
+
+  // (1.390.391) Un téléphone où aucune lecture n'a servi, le réseau tombé : la photo se jetait avec la fenêtre.
+  it('sans réseau avant toute lecture : la photo se joint à la main, attend, et rejoint l\'achat quand le réseau revient', async () => {
+    const n = await nadia();
+    const { p, erreurs, fermer } = await ouvrir(n.jeton, n.ent, { viewport: { width: 390, height: 664 }, serviceWorkers: 'block' });
+    await expect.poll(() => p.locator('#photo').isVisible(), { timeout: 10_000 }).toBe(true);
+    await p.context().setOffline(true);
+    await lire(p);
+    await p.locator('#lec-ko-main').click({ timeout: 15_000 });
+    await expect.poll(() => p.locator('#toast').innerText().then(net), { timeout: 15_000 }).toContain('Pas de réseau : la photo se joindra toute seule');
+    await p.context().setOffline(false);
+    await p.evaluate(() => { window.dispatchEvent(new Event('online')); });
+    await expect.poll(() => p.locator('#attachments [data-open]').evaluateAll((l) => new Set(l.map((x) => (x as HTMLElement).dataset.open)).size), { timeout: 25_000 }).toBe(1);
+    expect(erreurs).toEqual([]);
     await fermer();
   }, 120_000);
 
@@ -114,8 +131,8 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     const comptes = async () => (await admin.query('select numero_fournisseur numero, nature, total_ht::text ht, total_tva::text tva, total_ttc::text ttc from achats.piece where entreprise = $1 order by numero_fournisseur', [ent])).rows as { numero: string; nature: string; ht: string; tva: string; ttc: string }[];
     return { jeton, ent, de, comptes };
   }
-  async function ouvrir(jeton: string, ent: string, o: { viewport?: { width: number; height: number }; garde?: boolean; page?: string } = {}) {
-    const cn = await navigateur.newContext({ viewport: o.viewport ?? { width: 1440, height: 900 }, locale: 'fr-FR', ...(o.viewport && o.viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) });
+  async function ouvrir(jeton: string, ent: string, o: { viewport?: { width: number; height: number }; garde?: boolean; page?: string; serviceWorkers?: 'block' } = {}) {
+    const cn = await navigateur.newContext({ viewport: o.viewport ?? { width: 1440, height: 900 }, locale: 'fr-FR', ...(o.serviceWorkers ? { serviceWorkers: o.serviceWorkers } : {}), ...(o.viewport && o.viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) });
     await cn.addInitScript(([j, g]) => { if (location.protocol.startsWith('http')) (g ? localStorage : sessionStorage).setItem('skanfact.jeton', j as string); }, [jeton, !!o.garde] as const);
     const p = await cn.newPage();
     const erreurs: string[] = [];
