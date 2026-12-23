@@ -20,6 +20,7 @@ import type { AppelIA, ReponseIA } from '../../serveur/achats/lecture-ia.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import { libererMatricule } from '../matricule-libre.ts';
+import { teifDe } from '../teif-recu.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -114,8 +115,8 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     const comptes = async () => (await admin.query('select numero_fournisseur numero, nature, total_ht::text ht, total_tva::text tva, total_ttc::text ttc from achats.piece where entreprise = $1 order by numero_fournisseur', [ent])).rows as { numero: string; nature: string; ht: string; tva: string; ttc: string }[];
     return { jeton, ent, de, comptes };
   }
-  async function ouvrir(jeton: string, ent: string, o: { viewport?: { width: number; height: number }; garde?: boolean; page?: string } = {}) {
-    const cn = await navigateur.newContext({ viewport: o.viewport ?? { width: 1440, height: 900 }, locale: 'fr-FR', ...(o.viewport && o.viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) });
+  async function ouvrir(jeton: string, ent: string, o: { viewport?: { width: number; height: number }; garde?: boolean; page?: string; serviceWorkers?: 'block' } = {}) {
+    const cn = await navigateur.newContext({ viewport: o.viewport ?? { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: o.serviceWorkers ?? 'allow', ...(o.viewport && o.viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) });
     await cn.addInitScript(([j, g]) => { if (location.protocol.startsWith('http')) (g ? localStorage : sessionStorage).setItem('skanfact.jeton', j as string); }, [jeton, !!o.garde] as const);
     const p = await cn.newPage();
     const erreurs: string[] = [];
@@ -494,6 +495,100 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);
+
+  // (1.390.391) Une seule règle pour les trois portes : la même facture lue depuis une photo ou un fichier El Fatoora
+  // s'enregistrait sans la retenue que la série lui donnait ; et la page annonçait 3 % sous le seuil.
+  const avecRetenue = async (achats: Record<string, unknown>[] = []) => {
+    const n = await nadia(achats);
+    const proprio = String((await admin.query('select utilisateur from socle.membre where entreprise = $1', [n.ent])).rows[0].utilisateur);
+    await admin.query(`insert into socle.regle_entreprise (entreprise, code, valeur, debut, motif, cree_par) values ($1, 'retenue.seuil', '1000000', '2000-01-01', 'Règle de l''essai', $2)`, [n.ent, proprio]);
+    const port = ((await api('GET', `/entreprises/${n.ent}/dossier-v10`, n.jeton)).corps.objets as Objet[]).find((o) => o.collection === 'suppliers');
+    // 3 % sur sa fiche, sauf le 4 octobre : une attestation d'exonération le couvre ce jour-là.
+    const contenu = { ...port?.contenu, withholdingRate: 3, exonerationsRS: [{ du: '2026-10-04', au: '2026-10-04', numero: 'EX-1' }] };
+    expect((await api('POST', `/entreprises/${n.ent}/dossier-v10`, n.jeton, { changements: [{ collection: 'suppliers', cle: 'port', rang: 0, revision: port?.revision, contenu }] })).statut).toBe(200);
+    return n;
+  };
+  it('la même facture porte la même retenue par une photo, un fichier El Fatoora ou la série, et la page annonce celle de la pièce', async () => {
+    // La facture que l'avoir corrige a retenu 1 % (pas les 3 % de la fiche) : il la suit.
+    const n = await avecRetenue([{ id: 'f92', kind: 'facture', supplierId: 'port', number: 'D-092', date: '2026-10-01', dueDate: '2026-10-31', subject: '', category: '', notes: '', fees: 0, withholdingRate: 1, currency: 'DT', exchangeRate: 1, payments: [], attachments: [],
+      lines: [{ label: 'Colliers', qty: 1000, unit: '', unitPrice: 5, vatRate: 19, destination: 'charge', deductible: true }] }]);
+    // Au-dessus du seuil (2 975,000 hors timbre), au-dessous (595,000), le jour de l'exonération, et l'avoir de 595,000.
+    const cas = [
+      { cle: 'HAUTE', qte: 500, ht: '2500.000', tva: '475.000', ttc: '2976.000', date: '2026-10-05', dit: /^Retenue 3 % · 89,250 DT règle de la fiche du fournisseur$/, attendu: [3, 89.25, 2886.75] },
+      { cle: 'BASSE', qte: 100, ht: '500.000', tva: '95.000', ttc: '596.000', date: '2026-10-05', dit: /^Retenue aucune · 595,000 DT TTC hors timbre, sous le seuil règle de la fiche du fournisseur$/, attendu: [3, 0, 596] },
+      { cle: 'EXO', qte: 500, ht: '2500.000', tva: '475.000', ttc: '2976.000', date: '2026-10-04', dit: /^Retenue aucune règle de la fiche du fournisseur$/, attendu: [0, 0, 2976] },
+      { cle: 'AVOIR', qte: 100, ht: '500.000', tva: '95.000', ttc: '595.000', date: '2026-10-06', dit: /^Retenue 1 % · 5,950 DT comme la facture qu'il corrige, D-092$/, attendu: [1, 5.95, 589.05] },
+    ];
+    const lue = (porte: string, c: (typeof cas)[number]) => piece(`${porte}-${c.cle}`, [['Colliers', String(c.qte), '5.000', c.ht, '19']],
+      { totalHT: c.ht, totalTVA: c.tva, totalTTC: c.ttc, date: c.date, ...(c.cle === 'AVOIR' ? { nature: 'avoir', refFacture: 'D-092' } : { timbre: '1.000', netAPayer: c.ttc }) });
+    const { p, erreurs, fermer } = await ouvrir(n.jeton, n.ent);
+    const range = (numero: string) => expect.poll(async () => (await n.de('purchases')).some((x) => x.number === numero), { timeout: 15_000 }).toBe(true);
+    const neuf = async () => { await p.evaluate(() => { location.hash = '#/achats'; }); await p.locator('#view h1').getByText('Achats et dépenses').waitFor(); await p.evaluate(() => { location.hash = '#/achat/new'; }); await p.locator('#ac-zone').waitFor({ timeout: 15_000 }); };
+    for (const c of cas) {
+      await neuf();
+      reponse = lue('P', c);
+      await lire(p); await comprise(p);
+      if (c.cle === 'AVOIR') await ligneLue(p, 'Nature').getByRole('button', { name: 'C\'est un avoir' }).click();
+      await expect.poll(() => ligneLue(p, 'Retenue').innerText().then(net)).toMatch(c.dit);
+      if (c.cle === 'BASSE') { await ligneLue(p, 'Retenue').scrollIntoViewIfNeeded(); await photo(p, '15-retenue-sous-seuil'); }
+      await p.locator('#lec-remplir').click();
+      await p.locator('#ac-lu-ia').waitFor({ timeout: 15_000 });
+      if (c.cle === 'HAUTE') await photo(p, '16-retenue-remplie');
+      await p.locator('#save').click();
+      await range(`P-${c.cle}`);
+    }
+    for (const c of cas) {
+      await neuf();
+      const { xml } = teifDe({ numero: `X-${c.cle}`, date: c.date, ...(c.cle === 'AVOIR' ? { avoir: 'D-092' } : { timbre: 1 }), fournisseur: { mf: '1390022T/A/M/000', nom: 'Droguerie du Port' }, acheteur: { mf: NOUS, nom: 'Atelier Nadia' },
+        lignes: [{ code: 'COL', nom: 'Colliers', qte: c.qte, pu: 5, taux: 19 }] });
+      await p.evaluate((x) => {
+        const dt = new DataTransfer(); dt.items.add(new File([x], 'facture.xml', { type: 'text/xml' }));
+        document.querySelector('#ac-zone')?.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      }, xml);
+      await p.locator('#ac-lecture').getByText('Ce que dit le fichier El Fatoora').waitFor({ timeout: 15_000 });
+      expect(net(await ligneLue(p, 'Retenue').innerText())).toMatch(c.dit);
+      if (c.cle === 'AVOIR') { await ligneLue(p, 'Retenue').scrollIntoViewIfNeeded(); await photo(p, '17-retenue-xml'); }
+      await p.locator('#tf-remplir').click();
+      await p.locator('#ac-lu-ia').waitFor({ timeout: 15_000 });
+      await p.locator('#save').click();
+      await range(`X-${c.cle}`);
+    }
+    await serie(p, cas.map((c) => lue('S', c)));
+    for (const [i, c] of cas.entries()) {
+      await choisir(p, `IMG_000${i + 1}.JPG`);
+      if (c.cle === 'AVOIR') await caseSerie(p, 'nature').getByRole('button', { name: 'C\'est un avoir' }).click();
+      await enregistrer(p);
+      await range(`S-${c.cle}`);
+    }
+    const chiffres = await p.evaluate(() => {
+      const w = window as unknown as { SkanCore: { purchaseTotals: (x: unknown, co: unknown) => Record<string, number> }; __data: { company: unknown; purchases: Record<string, unknown>[] } };
+      return Object.fromEntries(w.__data.purchases.map((x) => { const t = w.SkanCore.purchaseTotals(x, w.__data.company); return [x.number, [x.withholdingRate, t.withholding, t.netToPay]]; }));
+    });
+    for (const c of cas) expect(['P', 'X', 'S'].map((porte) => chiffres[`${porte}-${c.cle}`]), c.cle).toEqual([c.attendu, c.attendu, c.attendu]);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 240_000);
+
+  it('un taux de retenue choisi à la main reste après la lecture ; en euros, le seuil attend le taux de change', async () => {
+    const n = await avecRetenue();
+    const { p, erreurs, fermer } = await ouvrir(n.jeton, n.ent);
+    // En euros : 476,000 EUR ne se comparent pas à 1 000 DT sans taux de change.
+    reponse = piece('E-1', [['Colliers', '80', '5.00', '400.00', '19']], { devise: 'EUR', totalHT: '400.00', totalTVA: '76.00', totalTTC: '476.00' });
+    await lire(p); await comprise(p);
+    expect(net(await ligneLue(p, 'Retenue').innerText())).toBe('Retenue 3 % à partir de 1 000,000 DT TTC : le taux de change le dira règle de la fiche du fournisseur');
+    await p.locator('#lec-main').click();
+    const taux = p.locator('#view select[name=withholdingRate]');
+    await taux.selectOption('1.5');
+    await p.evaluate(() => {
+      (window as unknown as { __ocrDemo: unknown }).__ocrDemo = { supplier: 'Droguerie du Port', number: 'M-1', date: '05/10/2026', lines: [{ label: 'Colliers', qty: '500', unitPrice: '5,000', vatRate: '19', total: '2 500,000' }], totalHT: '2 500,000' };
+      document.dispatchEvent(new Event('skanfact:ocr-demo'));
+    });
+    await p.locator('#modal-root .modal').getByRole('button', { name: 'Remplir la pièce' }).click();
+    await expect.poll(() => p.locator('[name=number]').first().inputValue(), { timeout: 15_000 }).toBe('M-1');
+    expect(await taux.inputValue()).toBe('1.5');
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 120_000);
 
   it('(1.390.390) en série : des montants négatifs dits « facture » et un taux qui ne couvre pas toute la pièce sont « à revoir » ; un clic par case les règle', async () => {
     const n = await nadia();

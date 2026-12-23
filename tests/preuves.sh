@@ -38527,8 +38527,8 @@ prouver $'V28ZO — un avoir fournisseur prend le seuil du jour au lieu de suivr
   $'    if' \
   $'un avoir fournisseur suit la retenue de sa facture, créé depuis elle ou rattaché après coup'
 prouver $'V28ZP — un avoir rangé depuis la série perd la retenue de sa facture' modules/socle/ecrans/entreprise/lecture.js \
-  $'      if (f) poserSeuilAchat(Object.assign(p, {' \
-  $'      if (f) (Object.assign(p, {' \
+  $'    poserRetenueLue(p);\n    p.lines.forEach' \
+  $'    p.lines.forEach' \
   $'un avoir rangé depuis la série suit la retenue de sa facture, même sous le seuil'
 prouver $'V28ZQ — un avoir rattaché après coup garde le seuil du jour' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (isNew || (Number(p.seuilRetenue) > 0 && e && e.target && e.target.name === \'achatLie\')) poserSeuilAchat(p);\n' \
@@ -38646,6 +38646,36 @@ prouver $'V21Q — le numéro tapé sur une facture lue se perd quand on touche 
   $'numero = tete.number = num.value.trim(); };' \
   $'numero = num.value.trim(); };' \
   $'le numéro tapé sur une photo lue, puis « Remplir la pièce » : un seul toucher'
+
+# 1.390.391 — la retenue d'une pièce lue : une seule règle pour la photo, le fichier El Fatoora et la série, dite par la page.
+prouver $'V34A — une photo seule ou un fichier El Fatoora perd la retenue du fournisseur' modules/socle/ecrans/entreprise/app-1.js \
+  $'      retenueLue(p);\n      p.lines = values.lines;' \
+  $'      p.lines = values.lines;' \
+  $'la même facture porte la même retenue par une photo'
+prouver $'V34B — la page de la lecture n\'annonce pas la retenue que la pièce portera' modules/socle/ecrans/entreprise/app-1.js \
+  $'=> retenueLue({ ...p, ...tete, lines })' \
+  $'=> ({ ...p, ...tete, lines })' \
+  $'la même facture porte la même retenue par une photo'
+prouver $'V34C — la page annonce une retenue sous le seuil' modules/socle/ecrans/entreprise/lecture.js \
+  $'          : t.sousLeSeuil ? ' \
+  $'          : false ? ' \
+  $'la même facture porte la même retenue par une photo'
+prouver $'V34D — un avoir lu prend le taux de la fiche au lieu de celui de sa facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'    p.withholdingRate = vise ? Number(vise.withholdingRate) || 0 : sup ?' \
+  $'    p.withholdingRate = sup ?' \
+  $'la même facture porte la même retenue par une photo'
+prouver $'V34E — le taux est celui du jour de la lecture, pas de la date de la pièce' modules/socle/ecrans/entreprise/app-1.js \
+  $' || 0 : sup ? C.tauxRetenueFournisseur(sup, p.date) : 0;' \
+  $' || 0 : sup ? C.tauxRetenueFournisseur(sup, C.today()) : 0;' \
+  $'la même facture porte la même retenue par une photo'
+prouver $'V34F — la lecture écrase un taux choisi à la main' modules/socle/ecrans/entreprise/app-1.js \
+  $'(!isNew ? q : rsChoisie ? poserSeuilAchat(q) : poserRetenueLue(q))' \
+  $'(!isNew ? q : poserRetenueLue(q))' \
+  $'un taux de retenue choisi à la main reste après la lecture'
+prouver $'V34G — une facture en euros sans taux de change se compare au seuil en dinars' modules/socle/ecrans/entreprise/lecture.js \
+  $'        : seuil > 0 && C.missingRate(q, company()) ? ' \
+  $'        : false ? ' \
+  $'un taux de retenue choisi à la main reste après la lecture'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

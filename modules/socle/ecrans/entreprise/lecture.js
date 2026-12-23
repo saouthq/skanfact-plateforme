@@ -9,7 +9,7 @@ window.SkanLecture = function (o) {
     $, $$, apresLeDoigt, argentLu, bindCombo, bindDateFields, bridge, C, closedBlock, combo, company, confirmDialog, dateFieldHtml,
     deepCopy, delaiAchat, enLecture, envoyerAuCabinet, field, fileSize, formValues, fournisseurDuLu, fournisseursEnService, frChiffre, h,
     ICONE_CHEVRON, lbl, lfIc, licenceBlock, lireChiffre, modal, navigate, newPurchase, nomSimple, ouvrirDeLaPile,
-    pct, pileTriee, pl, plainError, poserSeuilAchat, poserTaux, purchaseById, refus, refusLecture, render, save, supplierById, supplierForm,
+    pct, pileTriee, pl, plainError, poserRetenueLue, poserTaux, purchaseById, refus, refusLecture, render, save, supplierById, supplierForm,
     supplierName, symboleDevise, toast, toastUndo
   } = o;
   let data = o.donnees();
@@ -147,12 +147,11 @@ window.SkanLecture = function (o) {
       category: c.category != null ? c.category : categorieHabituelle(supplierId), attachments: it.piece ? [it.piece] : [] });
     if (prep.head.currency && C.normCurrency(prep.head.currency) !== C.normCurrency(company().currency || 'TND')) Object.assign(p, { currency: prep.head.currency, exchangeRate: '' });
     p.dueDate = p.kind === 'avoir' ? '' : prep.head.dueDate || C.addDays(p.date, delaiAchat(supplierId));
-    const sup = supplierId ? supplierById(supplierId) : null;
-    p.withholdingRate = sup ? C.tauxRetenueFournisseur(sup, p.date) : 0;
     if (p.kind === 'avoir' && prep.head.refFacture) {
       const f = (data.purchases || []).find(x => !C.PURCHASE_LIES.includes(x.kind) && x.number === prep.head.refFacture && (!supplierId || x.supplierId === supplierId));
-      if (f) poserSeuilAchat(Object.assign(p, { achatLie: f.id, tvaRecuperable: C.tvaRecuperable(f, company()) }));
+      if (f) Object.assign(p, { achatLie: f.id, tvaRecuperable: C.tvaRecuperable(f, company()) });
     }
+    poserRetenueLue(p);
     p.lines.forEach(l => {
       if (l.itemId || l.destination === 'stock') return;
       const art = (data.catalog || []).find(x => x.tracked && nomSimple(x.label) && nomSimple(x.label) === nomSimple(l.label));
@@ -621,8 +620,19 @@ window.SkanLecture = function (o) {
   function pageLue(page) {
     const {
       apercuFichier, appliquerLecture, avecCabinet, brancherEnGrand, creerOuChoisir, fermerLecture, gesteEnGrand, lirePhoto,
-      motsLu, pageLecture, peindrePdfs, sortirDuChoix, supplierItems, tenirLecture, untouch
+      motsLu, pageLecture, peindrePdfs, pieceLue, retenueChoisie, sortirDuChoix, supplierItems, tenirLecture, untouch
     } = page;
+    // (1.390.391) La retenue que l'achat portera, dite de même par les deux pages, sur `pieceLue` : elles l'annonçaient à 3 %
+    // sous le seuil, et la pièce remplie n'en portait pas. Sans taux de change, le seuil (en dinars) ne se compare pas encore.
+    const retenueDite = (q, t, cur) => {
+      const taux = Number(q.withholdingRate) || 0, seuil = Number(q.seuilRetenue) || 0;
+      const vise = q.kind === 'avoir' && q.achatLie ? purchaseById(q.achatLie) : null;
+      return [!taux ? 'aucune'
+        : seuil > 0 && C.missingRate(q, company()) ? `${pct(taux)} % à partir de ${argentLu(seuil, C.normCurrency(company().currency))} TTC : le taux de change le dira`
+          : t.sousLeSeuil ? `aucune · ${argentLu(C.round3(t.totalHT + t.totalVAT), cur)} TTC${t.fees ? ' hors timbre' : ''}, sous le seuil`
+            : `${pct(taux)} % · ${argentLu(t.withholding, cur)}`,
+      retenueChoisie() ? 'le taux choisi par toi sur la pièce' : vise ? `comme la facture qu'il corrige${vise.number ? `, ${h(vise.number)}` : ''}` : 'règle de la fiche du fournisseur'];
+    };
     // (1.155.13, maquette « Lecture intelligente · à vérifier ») Ce que SkanFact a compris, case par case : d'où vient chaque
     // valeur (lue, reconnue, de sa fiche, proposée) et ce qui reste à trancher. Ce qui manque se tape ici ; « Remplir la pièce »
     // remplit le formulaire, rien n'est enregistré avant « Enregistrer l'achat ».
@@ -665,16 +675,18 @@ window.SkanLecture = function (o) {
         const cat = categorie || propose;
         const pareil = derniers.filter(x => x.category === propose).length;
         const jumeau = tete.number && sup ? C.achatDoublon(data, { id: '', supplierId: sup.id, number: tete.number, kind: tete.kind || 'facture' }) : null;
-        const taux = sup ? C.tauxRetenueFournisseur(sup, tete.date) : 0;
         // (1.163.0) La devise lue sur la pièce : ses montants s'écrivent dans sa devise (une facture en euros parlait au
         // millime, en dinars), et le taux de change reste à poser sur la pièce (vu par Skander le 27/10/2026).
         const curP = tete.currency ? C.normCurrency(tete.currency) : C.normCurrency(company().currency);
         const enDevise = curP !== C.normCurrency(company().currency);
-        const tt = C.purchaseTotals({ ...tete, currency: curP, withholdingRate: taux, lines: lignes }, company());
         const nb = x => C.money(x, null, C.decimalsFor(curP));
         const matNous = String(company().matricule || '').trim();
         // La facture qu'un avoir corrige, s'il la nomme et qu'elle est dans les achats : il s'y rattache.
         const lie = avoir && tete.refFacture ? (data.purchases || []).find(x => !C.PURCHASE_LIES.includes(x.kind) && x.number === tete.refFacture && (!sup || x.supplierId === sup.id)) : null;
+        // Ce que la pièce reçoit : ses valeurs, et l'achat qu'elles donnent (ses totaux, sa retenue).
+        const valeurs = () => ({ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: avoir ? '' : tete.dueDate || '',
+          subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, currency: curP, exchangeRate: enDevise ? '' : 1, ...(avoir ? { kind: 'avoir', achatLie: lie ? lie.id : '' } : {}) }, lines: lignes });
+        const achat = pieceLue(valeurs()), tt = C.purchaseTotals(achat, company());
         // UNE liste de cases à revoir (`resteDeLecture`) : le titre, le bouton, puis le bandeau et le message de la pièce.
         const lu = { cases: casesDeLecture(X, autreAcheteur), lu: calcul.lu, tranches: D.filter(d => d.choisi != null && !d.ouvert).length };
         const piece = { ...tete, id: '', currency: curP, exchangeRate: enDevise ? '' : 1, lines: lignes };
@@ -747,7 +759,7 @@ window.SkanLecture = function (o) {
                 toute.choisi != null ? 'choisi par toi' : `${h(pct((lignes[toute.lignes[0]] || {}).vatRate))} % proposé${bonne(toute) != null ? ', le taux qui tombe sur le total' : ''} : à trancher${lignes.length > 1 ? `, pour ${toute.lignes.length === lignes.length ? 'toutes les lignes' : pl(toute.lignes.length, 'ligne')}` : ''}`, choixHtml(toute, v => `${pct(v)} %`)) : ''}
             ${total}
             ${sup && tete.number ? ligne(!jumeau, 'Déjà saisie ?', jumeau ? `oui : ${h(tete.number)} est déjà saisie, du ${C.fmtDate(jumeau.date)}` : `non : aucune ${h(tete.number)} chez ${h(sup.name)}`, 'vérifié dans tes achats') : ''}
-            ${sup ? ligne(true, 'Retenue', tt.withholding ? `${pct(taux)} % · ${argentLu(tt.withholding, curP)}` : `aucune${taux ? ` · ${argentLu(tt.totalTTC, curP)} TTC, sous le seuil` : ''}`, 'règle de la fiche du fournisseur') : ''}
+            ${sup || achat.withholdingRate ? ligne(true, 'Retenue', ...retenueDite(achat, tt, curP)) : ''}
           </div></div></div>
           <aside class="ed-droite">
             <div class="panel ac-lec-geste"><button type="button" class="btn btn-primary btn-grand" id="lec-remplir">${lfIc('coche', 17, 2.4)}Remplir la pièce${doutes ? ` · ${doutes} à revoir` : ''}</button>
@@ -778,8 +790,7 @@ window.SkanLecture = function (o) {
         $('#lec-detail', z).onclick = () => detail({ choix, supplierId: tete.supplierId, numero, categorie: cat });
         $('#lec-main', z).onclick = () => { fermerLecture(); sortirDuChoix(); };
         // Ce que la pièce reçoit : ses valeurs, et ce qui reste à vérifier (gardé avec elle jusqu'à l'enregistrement).
-        const verser = () => [{ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: avoir ? '' : tete.dueDate || '',
-          subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, currency: curP, exchangeRate: enDevise ? '' : 1, ...(avoir ? { kind: 'avoir', achatLie: lie ? lie.id : '' } : {}) }, lines: lignes }, file, undefined,
+        const verser = () => [valeurs(), file, undefined,
         // (1.160.0, maquette « 6 ou 8 ? ») Chaque case à revoir dit ses valeurs possibles, et se marque en ambre sur la pièce.
         { ...lu, zones: zones.filter(d => d.ouvert).map(d => ({ zone: d.zone, n: zones.indexOf(d) + 1 })), photo: file.name, pdf: M.pdf }];
         tenirLecture(verser);
@@ -815,7 +826,10 @@ window.SkanLecture = function (o) {
         const cat = categorie || propose;
         const delai = tete.dueDate && tete.date ? C.daysBetween(tete.date, tete.dueDate) : sup ? delaiAchat(sup.id) : null;
         const ech = tete.dueDate || (sup && tete.date ? C.addDays(tete.date, delai) : '');
-        const tt = C.purchaseTotals({ ...tete, withholdingRate: 0, lines: lignes }, company());
+        const valeurs = () => ({ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: tete.dueDate || '',
+          subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, kind: tete.kind, achatLie: lie ? lie.id : '',
+          ...(etrangere ? { currency: tete.currency } : {}), ...(tete.refTtn ? { notes: `Référence TTN : ${tete.refTtn}` } : {}) }, lines: lignes });
+        const achat = pieceLue(valeurs()), tt = C.purchaseTotals(achat, company());
         const calculHT = C.round3(lignes.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0));
         const ecartHT = prep.readHT == null ? 0 : C.round3(calculHT - prep.readHT);
         const ecartTTC = read.totalTTC == null ? 0 : C.round3(tt.totalTTC - read.totalTTC);
@@ -882,6 +896,7 @@ window.SkanLecture = function (o) {
               : ligne(true, 'Total', `recompté <b>${nb(tt.totalTTC)}</b> = total du fichier <b>${nb(read.totalTTC)}</b> TTC, ${auFin}`, [`HT ${nb(tt.totalHT)}`, ...Object.keys(read.vatByRate || {}).map(r => `TVA ${pct(Number(r))} % ${nb(read.vatByRate[r].vat)}`), tete.fees ? `timbre ${nb(tete.fees)}` : ''].filter(Boolean).join(' · '))}
             ${ligne(!!read.signe, 'Signature', read.signe ? `signature électronique présente${tete.refTtn ? ` · réf. TTN ${h(tete.refTtn)}` : ''}` : 'pas de signature électronique dans le fichier', read.signe ? (tete.refTtn ? 'la référence lue dans le fichier' : 'aucune référence TTN dans le fichier') : 'pas encore validée par la TTN')}
             ${sup && tete.number ? ligne(!jumeau, 'Déjà saisie ?', jumeau ? `oui : ${h(tete.number)} est déjà saisie, du ${C.fmtDate(jumeau.date)}${ttcJumeau != null ? ` · ${nb(ttcJumeau)} TTC${memeMontant ? ', comme le fichier' : ''}` : ''}` : `non : aucune ${h(tete.number)} chez ${h(sup.name)}`, 'vérifié dans tes achats') : ''}
+            ${sup || achat.withholdingRate ? ligne(true, 'Retenue', ...retenueDite(achat, tt, curF)) : ''}
             ${autresRemarques.map(m => ligne(false, 'À noter', h(m), 'lu dans le fichier')).join('')}
           </div></div></div>
           <aside class="ed-droite">
@@ -911,9 +926,6 @@ window.SkanLecture = function (o) {
         const cc = $('[data-combo=tfCat]', z);
         if (cc) bindCombo(cc, { items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', onPick: v => { categorie = v; dessiner(); } });
         const num = $('#tf-num', z); if (num) { num.oninput = () => { tete.number = num.value.trim(); }; num.onchange = () => apresLeDoigt(() => { if (num.isConnected) dessiner(); }); }
-        const valeurs = () => ({ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: tete.dueDate || '',
-          subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, kind: tete.kind, achatLie: lie ? lie.id : '',
-          ...(etrangere ? { currency: tete.currency } : {}), ...(tete.refTtn ? { notes: `Référence TTN : ${tete.refTtn}` } : {}) }, lines: lignes });
         const verser = () => [{ ...valeurs(), reste: doutes }, file, 'facture électronique', { teif: true, signe: !!read.signe, reste: [] }];
         tenirLecture(verser);
         $('#tf-remplir', z).onclick = () => { const v = verser(); fermerLecture(); appliquerLecture(...v); };
