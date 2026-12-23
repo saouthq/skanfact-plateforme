@@ -37959,12 +37959,12 @@ prouver $'V27G — le brouillon d\'un contrat garde l\'ancienne règle d\'arrond
   $'      discountRate: rec.discountRate || 0,' \
   $'(Y9-c) le brouillon de l\'écran et la facture émise seule, au même millime'
 prouver $'V27H — la prévision attend la facture d\'un contrat au délai des réglages' modules/socle/moteur/core-2.js \
-  $'          const due = inv.dueDate;\n' \
-  $'          const due = addDays(d, delaiJours(company.paymentTermsDays, 30));\n' \
+  $'        const due = inv.dueDate > t ? inv.dueDate : t;\n' \
+  $'        const due = addDays(d, delaiJours(company.paymentTermsDays, 30));\n' \
   $'la prévision de trésorerie compte la facture d\'un contrat à sa vraie somme, à son échéance, jusqu\'à sa fin'
 prouver $'V27I — la prévision facture un contrat après sa fin' modules/socle/moteur/core-2.js \
-  $' && !(r.endDate && d > r.endDate); i++) {\n        if (d >= t) {' \
-  $'; i++) {\n        if (d >= t) {' \
+  $'for (let i = 0; i < 24 && d && d <= horizon && !(r.endDate && d > r.endDate); i++) {' \
+  $'for (let i = 0; i < 24 && d && d <= horizon; i++) {' \
   $'la prévision de trésorerie compte la facture d\'un contrat à sa vraie somme, à son échéance, jusqu\'à sa fin'
 prouver $'V27J — le total de la fiche client compte un brouillon' modules/socle/ecrans/entreprise/app-1.js \
   $'    const comptent = emises.length ? emises : ventes;' \
