@@ -344,7 +344,8 @@ describe('la banque, à la souris', () => {
       await fenetre.locator('[name=compte]').fill(compte);
       await fenetre.locator('[name=compte]').press('Tab');
     };
-    // N22 : le rapprochement met deux secondes ; on clique tant que la fenêtre est là.
+    // N22 : l'écriture met 0,7 seconde, le rapprochement deux ; on clique tant que la fenêtre est là.
+    await p.route('**/compta/ecritures', async (r) => { if (r.request().method() === 'POST') await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
     await p.route('**/rapprochements', async (r) => { await new Promise((ok) => setTimeout(ok, 2_000)); await r.continue(); });
     await ecrire('FRAIS TENUE', '6275');
     const creer = fenetre.getByRole('button', { name: 'Créer le brouillard' });

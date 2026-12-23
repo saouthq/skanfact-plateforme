@@ -139,6 +139,9 @@ describe('ce qu\'une ligne du relevé paie', () => {
     // Mars : l'ouverture d'Agro payée (à la main, sans nommer la pièce), ses deux factures de 2029 restent dues en entier.
     const mars = livre([...janvier, paye('b3', '2029-02-06', 'Agro Sahel Export', 19500, 'VIR RECU AGRO SAHEL'), facture('F29-006', '2029-01-25', 10699.1), facture('F29-009', '2029-02-22', 13335.991)], []);
     expect(KC.piecesOuvertes(mars, 1, { compteClients: '411000' }).map((p) => [p.piece, p.reste])).toEqual([['F29-009', 13335.991], ['F29-006', 10699.1]]);
+    // Dridi paie 250,500 de trop en nommant l'ouverture : le trop-payé reste à lui, la créance d'Agro ne bouge pas.
+    const trop = livre([ouverture, paye('b5', '2029-01-20', 'Meubles Dridi', 8250.5, 'Meubles Dridi · lettre OUVERTURE')], []);
+    expect(KC.piecesOuvertes(trop, 1, { compteClients: '411000' }).map((p) => [p.tiers, p.reste]).sort()).toEqual([['Agro Sahel Export', 19500], ['Cimenterie de Bizerte', 31240.12]]);
     // Un règlement qui nomme une facture que ce livre n'a pas (2028, reprise en bloc) couvre son client, pas un autre.
     const ancienne = livre([ouverture, paye('b4', '2029-01-12', 'Meubles Dridi', 8000, 'Meubles Dridi · lettre F28-311')], []);
     expect(KC.piecesOuvertes(ancienne, 1, { compteClients: '411000' }).map((p) => p.tiers).sort()).toEqual(['Agro Sahel Export', 'Cimenterie de Bizerte']);

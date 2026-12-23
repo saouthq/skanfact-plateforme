@@ -177,7 +177,8 @@ cabinet ; l'exemple à six clients fictifs n'est pas encore en ligne (le bouton 
   validée, datée de demain, inconnue) est nommée avec sa raison et ne troue pas la numérotation.
 - **Contre-passer** (`compta.contrepasser`) et **extourner** (`compta.extourner`) une écriture SAISIE :
   le miroir est posé et validé d'un geste (comme la v10) ; la contre-passation au jour demandé,
-  jamais avant l'écriture ni dans la période close (premier jour ouvert) ; l'extourne au premier du
+  jamais avant l'écriture ni dans la période close (premier jour ouvert) ; l'écran propose le dernier jour du premier mois
+  pas encore déposé, et ce jour se change (1.390.385) ; l'extourne au premier du
   mois suivant, refusée si ce jour est clos, jamais pour des à-nouveaux ni une écriture contre-passée.
 - **Lettrer** (`compta.lettrer`, tables `compta.lettrage` et `compta.ligne_lettree`) des écritures
   validées d'un même compte dont la somme fait zéro (« il reste 690,000 » sinon), une lettre unique
@@ -2249,4 +2250,25 @@ Il se demande à l'acceptation de **tout** client, même quand ses livres sont d
 **Les échéances** comptent les déclarations à faire par dossier (« 9 déclarations en retard »), et les dates passées à côté.
 Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « prêt ».
 
-**Les preuves** : V22A à V23M (`tests/preuves.sh`).
+**Les gestes de tous les jours**
+- **La grille demande le tiers** : sur un compte de fournisseurs (40) ou de clients (41), la colonne de l'intitulé devient
+  « Fournisseur : lequel ? ». Facultative ; elle propose les noms du livre et reprend l'écriture qu'il en a déjà.
+- **Contre-passer se date** : le dernier jour du premier mois pas encore déposé, à changer dans la fenêtre ; un mois déposé
+  se dit. **Imputer** le compte d'attente se fait de toute écriture validée (son menu, l'alerte de la déclaration, la
+  clôture, la révision du 471), par la même fenêtre que la réponse d'un client.
+- **« Une écriture »** ouvre la grille même quand le mois est fini. La grille ouverte pour une pièce l'oublie dès que la
+  pièce est traitée ailleurs (`oublierPieceFaiteSx`).
+- **La recherche générale** (Ctrl K) trouve un montant, un numéro de pièce ou un tiers dans les livres de tous les dossiers
+  de la personne (`GET /cabinets/:cabinet/recherche`, douze au plus, les plus récentes d'abord). Un montant sans décimales
+  vaut pour sa partie entière.
+- **Un tableau collé** : les salariés partent en un seul envoi (102 demandes pour six salariés avant) et la colonne
+  « Famille » se voit avant d'entrer ; les biens gardent leur compte d'amortissement.
+- **« Confier à… »** relit l'équipe avant d'écrire : le rôle posé est celui de la base. **Qui ne valide pas n'exporte ni le
+  FEC, ni la balance, ni le grand livre** (`cadrage/03` § 3.1), à l'écran seulement : il lit les livres de toute façon.
+- **« Déjà déclaré jusqu'à »** attend une réponse : rien n'est coché d'office.
+
+**Une écriture par ticket de caisse** : la règle n'a pas changé. Une seule écriture par Z (`docs/caisse.md`, « l'écriture
+par session ») allégerait le livre d'une boutique ; elle est à décider avec un comptable (**À VÉRIFIER** : par session ou par
+jour).
+
+**Les preuves** : V22A à V23Z8 (`tests/preuves.sh`).
