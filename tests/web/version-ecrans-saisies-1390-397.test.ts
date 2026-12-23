@@ -187,7 +187,11 @@ describe('une mise à jour, et ce qui ne vit que dans la page', () => {
     // Le modèle de facture : toutes les sections des Réglages se dessinent d'un coup, et chargent leurs panneaux (l'équipe, cachée ici).
     for (const [hash, ecran, ou, attendu] of [['#/support', 'support-page.js', '#view', /Aucune demande pour l'instant/], ['#/parametres/abonnement', 'abonnement-page.js', '#abonnement-panel', /rien n'y est facturé/],
       ['#/parametres/modele', 'equipe.js', '#equipe-panel', /nadia/i], ['#/comptable', 'messagerie.js', '#view', /Mon comptable/]] as const) {
-      const { p, cx, erreurs } = await a.ouvrir(jeton, ent, hash, { ...SANS_SW, avant: avant([ecran]) });
+      const { p, cx, erreurs } = await a.ouvrir(jeton, ent, hash, { ...SANS_SW, avant: async (q) => {
+        await avant([ecran])(q);
+        // L'abonnement arrive après les autres panneaux des Réglages : l'attente qu'on lit est la sienne, pas la leur.
+        if (ecran === 'abonnement-page.js') await q.route(`**/plateforme/${ecran}`, async (r) => { await new Promise((ok) => { setTimeout(ok, 5_000); }); return r.continue().catch(() => undefined); });
+      } });
       await expect.poll(() => rechargee(p).catch(() => 0), { timeout: 20_000, message: hash }).toBe(1);
       await expect.poll(() => p.locator(ou).textContent().catch(() => ''), { timeout: 20_000, message: hash }).toMatch(attendu);
       await p.waitForTimeout(800);
