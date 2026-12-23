@@ -1842,7 +1842,10 @@
     el._value = hidden ? hidden.value : '';
     let sel = 0, shown = [];
     const leCode = () => { const k = C.normCode(q.value); return k ? el._items.find(x => x.code && C.normCode(x.code) === k) : null; };
-    const codeInconnu = () => !!o.douchette && !shown.length && /^\d{8,14}$/.test(C.normCode(q.value));
+    // (1.390.391) Le code d'un article archivé : « aucun article ne porte ce code » était faux, et créer sa fiche se refusait, le code
+    // étant déjà pris. La liste le nomme, et le remet au catalogue d'un geste (`o.remis` le pose sur la pièce).
+    const archive = () => { const k = o.remis && !shown.length ? C.normCode(q.value) : ''; return k ? data.catalog.find(c => c.archived && C.normCode(c.code) === k) || null : null; };
+    const codeInconnu = () => !!o.douchette && !shown.length && !archive() && /^\d{8,14}$/.test(C.normCode(q.value));
 
     const paint = () => {
       const it = el._items.find(x => x.v === el._value);
@@ -1872,8 +1875,10 @@
           ${x.right ? `<span class="ci-right">${h(x.right)}</span>` : ''}</div>`).join('')
         // Une liste VIDE n'est pas une recherche qui échoue : « Aucun résultat » sous un champ où
         // l'on n'a rien tapé faisait chercher ce qu'on avait mal écrit (10.12.0, H-E22).
+        : archive() ? `<div class="combo-empty">« ${h(archive().label)} » est archivé : il ne se propose plus.${peutEcrireDossier('catalog') ? '<br><button type="button" class="btn btn-sm mt" data-remettre>Le remettre au catalogue</button>' : ' Le propriétaire peut le remettre au catalogue.'}</div>`
         : `<div class="combo-empty">${codeInconnu() ? `Aucun article ne porte le code ${h(q.value.trim())}.` : el._items.length ? 'Aucun résultat' : h(o.vide || 'Rien à choisir pour l\'instant')}</div>`;
       $$('.combo-it', list).forEach(d => d.onmousedown = e => { e.preventDefault(); pick(shown[Number(d.dataset.i)]); });
+      if ($('[data-remettre]', list)) $('[data-remettre]', list).onclick = () => { const it = archive(); if (!it) return; it.archived = ''; save(true); close(); toast(`« ${it.label} » est de retour dans le catalogue.`); o.remis(it); };
       // Le bouton de création NOMME ce qu'il va créer : « + Nouveau fournisseur » sous « Felder
       // Tunisie » introuvable ne disait pas que la fiche arriverait déjà nommée (10.12.0).
       if (add) { const saisi = q.value.trim(); add.textContent = saisi ? `${addBase} «\u00a0${saisi}\u00a0»` : addBase; }
@@ -1919,9 +1924,9 @@
       if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, shown.length - 1); draw(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); draw(); }
       // stopPropagation : sinon Entrée validerait aussi le bouton principal de la fenêtre modale
-      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (codeInconnu()) q.select(); else pick(shown[sel]); }
+      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (codeInconnu() || archive()) q.select(); else pick(shown[sel]); }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); btn.focus(); }
-      else if (e.key === 'Tab') close();
+      else if (e.key === 'Tab' && !$('[data-remettre]', list)) close();
     };
     // Ce qu'on vient de taper dans la recherche est le NOM de ce qu'on va créer : « Bois du Sahel »
     // introuvable, « + Nouveau fournisseur » ouvrait une fiche vide, et il fallait le retaper (10.12.0,
@@ -14108,7 +14113,7 @@
           v.code = String(v.code || '').trim();
           v.famille = String(v.famille || '').trim();
           const meme = v.code && data.catalog.find(c => c.id !== it.id && C.normCode(c.code) === C.normCode(v.code));
-          if (meme) return refus('#cat-code', `Ce code est déjà celui de « ${meme.label} » : un code désigne un seul article, sinon la caisse vendrait l'un pour l'autre.`);
+          if (meme) return refus('#cat-code', `Ce code est déjà celui de « ${meme.label} »${meme.archived ? ', un article archivé : remets-le au catalogue plutôt que d\'en créer un second (Catalogue, « Archivés »).' : ' : un code désigne un seul article, sinon la caisse vendrait l\'un pour l\'autre.'}`);
           // Le prix par quantité (brique 92) : lu, trié ; un palier illisible se refuse en disant lequel.
           const lusPaliers = C.lirePaliers(v.paliers);
           if (lusPaliers.erreur) return refus('#cat-paliers', lusPaliers.erreur);
@@ -18477,6 +18482,7 @@
       reset: true, douchette: true, placeholder: 'Ajouter depuis le catalogue…',
       items: choixCF(),
       onPick: (id, _x, parCode) => { const it = data.catalog.find(c => c.id === id); if (it) ajouterArticleCF(it, parCode); },
+      remis: it => { cfCat.setItems(choixCF()); ajouterArticleCF(it, true); cfCat.rouvrir(); },
       onAdd: saisi => creerArticleCF(saisi, null),
     });
     if ($('#cf-add')) $('#cf-add').onclick = () => { o.lines.push({ label: '', description: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(o.supplierId)) }); touch(); dessinerLignes(); };
@@ -21113,6 +21119,7 @@
       // fallait quitter la facture pour créer l'article. La commande fournisseur offrait « + Nouvel article » ; l'achat aussi,
       // le nom tapé dans la recherche prérempli, suivi en stock, et la ligne posée à la fermeture de sa fiche.
       // (1.390.386, S5) Un code inconnu, scanné, va dans la case du code ; la liste connaît ensuite l'article, et se rouvre.
+      remis: it => { catAchat.setItems(choixAchat()); ajouterArticleAchat(it, true); catAchat.rouvrir(); },
       onAdd: saisi => catalogForm(articleNeuf({ ...nomOuCode(saisi), tracked: true }), it => {
         if (!it) return;
         catAchat.setItems(choixAchat()); ajouterArticleAchat(it);

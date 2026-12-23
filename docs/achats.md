@@ -576,6 +576,7 @@ article » en faisait la désignation. La facture de vente et la caisse, elles, 
 - **Un code inconnu** (8 à 14 chiffres) n'ajoute rien : la liste le dit, et le suivant l'efface. « + Nouvel article » le met dans la
   case du code, le nom reste à donner ; l'article créé, la liste le connaît et se rouvre.
 - **Un article archivé ne se propose plus sur une pièce** ; ce qu'il en reste se sort, se transfère et se compte encore, dit « archivé ».
+  Son code scanné le nomme (1.390.391) : « « Tong corail » est archivé », avec « Le remettre au catalogue », qui le pose sur la pièce.
 - Reste à faire : recevoir une COMMANDE en scannant (le code monte la quantité reçue de sa ligne). Sur un achat déjà enregistré, seule
   la case Désignation trouve le code.
 

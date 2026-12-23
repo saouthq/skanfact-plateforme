@@ -122,6 +122,31 @@ describe('la douchette dans les achats', () => {
     await p.keyboard.press('Control+k');
     await p.locator('#palette-root #pal-q').fill('6194100001754');
     await expect.poll(() => lire('#palette-root'), { timeout: 5_000 }).toContain('Ceinture tressée');
+    await p.keyboard.press('Escape');
+
+    // (1.390.391) La tong archivée revient en livraison : la liste la nomme au lieu de dire que personne ne porte ce code (sa fiche
+    // neuve était refusée, le code étant pris), et la remet au catalogue et sur la facture d'un geste.
+    await p.evaluate(() => { location.hash = '#/achat/new'; });
+    await p.locator('#ac-main').click({ timeout: 20_000 });
+    await p.keyboard.press('Control+l');
+    await biper('6194100009999');
+    expect(await lire('#b-cat .combo-list')).toBe('« Tong corail » est archivé : il ne se propose plus. Le remettre au catalogue');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'douchette-4-archive.png') });
+    await p.locator('#b-cat .combo-add').click();
+    await fiche.locator('[name=label]').fill('Tong neuve');
+    await fiche.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect.poll(() => lire('#toast'), { timeout: 5_000 }).toBe('Ce code est déjà celui de « Tong corail », un article archivé : remets-le au catalogue plutôt que d\'en créer un second (Catalogue, « Archivés »).');
+    await fiche.locator('[name=label]').fill('');
+    await fiche.locator('[data-close]').first().click();
+    await p.getByRole('button', { name: 'Abandonner la saisie' }).click({ timeout: 3_000 }).catch(() => undefined);
+    await expect.poll(() => p.locator('.modal').count(), { timeout: 5_000 }).toBe(0);
+    await p.keyboard.press('Control+l');
+    await biper('6194100009999');
+    await p.locator('#b-cat [data-remettre]').click();
+    await expect.poll(() => valeurs('#view input[data-k=label]'), { timeout: 5_000 }).toEqual(['Tong corail']);
+    // Remise, la liste s'est rouverte : le même code en compte une de plus.
+    await biper('6194100009999');
+    await expect.poll(() => valeurs('#view input[data-k=qty]')).toEqual(['2']);
     await cx.close();
     expect(erreurs).toEqual([]);
   }, 180_000);
