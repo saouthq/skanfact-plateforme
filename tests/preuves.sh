@@ -40171,6 +40171,18 @@ prouver $'V35CL — « Demander » pour des salaires laisse la ligne à traiter'
 prouver $'V35CM — les salaires notés payés par le client attendent encore sa réponse' "$BQE" \
   $'if (q && !verses(KC.candidatsDeLigne(L, R.id, l.id, { jours }).meilleur)) return' $'if (q) return' "$RL3"
 
+# (1.390.399, V46) La Banque du Cabinet et les écritures contre-passées.
+V46=modules/socle/moteur/compta-1.js
+prouver $'V46A — un règlement contre-passé revient en facture à payer, à son propre numéro' "$V46" \
+  $'const vivantes = (livre.ecritures || []).filter(e => !annulees.has(e.id) && !annulees.has(e.contrepasseDe));' $'const vivantes = (livre.ecritures || []);' \
+  $'le règlement contre-passé rouvre SA facture'
+prouver $'V46B — de deux factures égales, la Banque propose de payer l\'annulée' "$V46" \
+  $'const vivantes = (livre.ecritures || []).filter(e => !annulees.has(e.id) && !annulees.has(e.contrepasseDe));' $'const vivantes = (livre.ecritures || []);' \
+  $'de deux factures du même montant, l\'annulée ne se propose plus'
+prouver $'V46C — le miroir d\'une facture de l\'exercice d\'avant ne la solde plus à l\'ouverture' "$V46" \
+  $'!annulees.has(e.contrepasseDe));' $'!e.contrepasseDe);' \
+  $'un miroir dont l\'original est dans l\'exercice d\'avant compte toujours'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
