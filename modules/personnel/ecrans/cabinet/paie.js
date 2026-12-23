@@ -809,7 +809,7 @@
       ['Congés', r('leaveDaysPerYear') ? `${v(bar.leaveDaysPerYear)} jours ouvrables par an` : `non réglé (${v(b.leaveDaysPerYear)} par défaut, À VÉRIFIER)`, r('leaveDaysPerYear')],
       ['Accident du travail', r('accidentRate') ? `${v(bar.accidentRate)} % (taux de ce dossier)` : `non réglé (${v(b.accidentRate)} % par défaut)`, r('accidentRate')],
       ['TFP · FOPROLOS', r('tfpRate') || r('foprolosRate') ? `${v(b.tfpRate)} % · ${v(b.foprolosRate)} %` : `non réglés (${v(b.tfpRate)} % · ${v(b.foprolosRate)} % par défaut)`, r('tfpRate') || r('foprolosRate')],
-      // (1.390.395, N43) « réglé » : là où la paie s'écrit vraiment. La paie faite par le client s'écrit chez lui, et n'y lit que les
+      // (1.390.396, N43) « réglé » : là où la paie s'écrit vraiment. La paie faite par le client s'écrit chez lui, et n'y lit que les
       // comptes retenus : ceux que son plan dit attendent un clic.
       ['Comptes de la paie', `${cp.map(x => x.compte).join(' · ')}${aChoisir.length ? ` ; à choisir : ${aChoisir.map(x => x.nom).join(', ')}` : aRetenir ? ' ; lus dans ton plan, à enregistrer' : ''}`, !aChoisir.length && !aRetenir],
       // (1.377.2, CABPAIE-12) Ce que SkanFact ne règle pas (5e valeur) ne se compte pas « à régler » : on ne peut pas le
@@ -824,7 +824,7 @@
       <div class="scroll-x"><table class="list compact"><tbody>${L2.map(([k, val, ok, abord, pasIci]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(val)}</td><td class="nw">${ok ? '<span class="badge b-paid">réglé</span>' : abord ? '<span class="badge b-due">à vérifier d\'abord</span>' : pasIci ? '<span class="badge">hors SkanFact</span>' : '<span class="badge">non réglé</span>'}</td></tr>`).join('')}</tbody></table></div>
       <div class="ctrl-geste">${duClient ? '<span class="small muted">Ces taux se changent dans son SkanFact (Paie › Réglages).</span>' : `<button type="button" class="btn btn-sm" id="pa-regimes">Régler les taux…</button>${dossiersACopier(dossier).length ? '<button type="button" class="btn btn-sm" id="pa-copier-param">Copier le paramétrage d\'un autre dossier…</button>' : ''}`}<button type="button" class="btn btn-sm" id="pa-comptes">Choisir les comptes…</button></div></div>`;
   }
-  // (1.390.395, N43) Les comptes où la paie de ce dossier s'écrit. Avant un bulletin, un paiement ou une avance, ceux que le plan
+  // (1.390.396, N43) Les comptes où la paie de ce dossier s'écrit. Avant un bulletin, un paiement ou une avance, ceux que le plan
   // dit se retiennent, les autres se demandent une fois : la paie s'écrivait au 425 et au 4321 d'un dossier qui tient 425000 et
   // 432100, et le bilan comptait chaque net deux fois.
   const ROLES_PAIE = KC.ROLES_DU_DOSSIER.filter(r => r[3] === 'paie').map(r => r[0]);

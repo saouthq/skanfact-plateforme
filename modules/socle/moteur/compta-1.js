@@ -4459,7 +4459,7 @@
   // (1.390.392) Le crédit à reporter aussi, quand un rangement annulé après coup l'a mis à découvert.
   // (1.390.394) `servis` : sur un mois déposé, les comptes que les pièces du dossier utilisent. Leur découvert vient d'une pièce
   // arrivée après (un avoir), pas d'une erreur de compte : le premier mois ouvert la déclare et le solde.
-  // (1.390.395) Et jamais plus que ce que le compte doit encore au livre d'AUJOURD'HUI (`decouverts`) : réunis d'un coup avant
+  // (1.390.396) Et jamais plus que ce que le compte doit encore au livre d'AUJOURD'HUI (`decouverts`) : réunis d'un coup avant
   // la clôture (`ecritureDeReclassement`), les mois d'avant ne redemandent plus leur complément.
   function remettreAuBonCompte(comptes, soldes, duMois, touches, bouger, servis, decouverts) {
     const aussi = [...soldes].filter(([k, v]) => v < 0 && roleLu(k, comptes || {}) === 'credit' && !touches.has(k)).map(([k]) => k);
@@ -4816,7 +4816,7 @@
     subvention: 'La subvention se reprend au rythme de l\'amortissement du bien. Les comptes et la règle sont À VÉRIFIER.'
   };
 
-  // (1.390.395, N43) Où une écriture d'inventaire s'ÉCRIT : le compte du dossier, comme toute écriture proposée. Lire se fait par
+  // (1.390.396, N43) Où une écriture d'inventaire s'ÉCRIT : le compte du dossier, comme toute écriture proposée. Lire se fait par
   // `lecteurDuRole`. Les subventions n'ont pas de rôle au paramétrage : celui du plan du client, sinon le compte de SkanFact.
   const compteImmo = (livre, role) => {
     if (ROLES_DU_DOSSIER.some(r => r[0] === role)) return compteDuDossier(livre, role).compte;
@@ -5702,11 +5702,11 @@
       || (String(r.account).startsWith(txt(o.compteFournisseurs) || '401') && r.solde > 0.001));
     // (1.390.286, essai A) Le personnel qui doit de l'argent à l'entreprise (425, 3 709,921 DT chez Amira) ne se signalait
     // nulle part : une avance à retenir sur les salaires, ou une paie dont le net n'est pas écrit.
-    // (1.390.395, N43) Le compte de SkanFact et celui du dossier sont le même personnel : 24 994,113 DT s'annonçaient pour 150,000.
+    // (1.390.396, N43) Le compte de SkanFact et celui du dossier sont le même personnel : 24 994,113 DT s'annonçaient pour 150,000.
     const pers = lecteurDuRole(livre, 'personnel'), nomPers = compteDuDossier(livre, 'personnel'), parPers = new Map();
     bal.rows.filter(r => pers.lit(r.account)).forEach(r => { const k = String(r.account) === nomPers.defaut ? nomPers.compte : String(r.account); parPers.set(k, round3((parPers.get(k) || 0) + r.solde)); });
     const avancesPersonnel = round3([...parPers.values()].filter(v => v > 0.001).reduce((t, v) => t + v, 0));
-    // (1.390.395, N33 et N43) Deux comptes d'un même rôle face à face : le contrôle disait « rien à signaler » pendant que le
+    // (1.390.396, N33 et N43) Deux comptes d'un même rôle face à face : le contrôle disait « rien à signaler » pendant que le
     // bilan comptait la même somme de chaque côté.
     const paires = comptesFaceAFace(livre, au);
     out.push({ id: 'comptes', ok: !paires.length, paires, detail: phraseFaceAFace(paires) });

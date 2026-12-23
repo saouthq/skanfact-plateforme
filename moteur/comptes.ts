@@ -79,7 +79,7 @@ export function planDeLEntreprise(regle: Record<string, unknown> | null | undefi
 
 // (1.390.354, essai B n° 1) Les rôles que le cabinet choisit pour un dossier (`rolesCabinet`, 1.390.282). Ils l'emportent sur
 // le plan de l'entreprise quand elle lui a confié sa comptabilité (socle.comptes_du_cabinet) : un rôle inconnu ou un numéro
-// illisible ne remplace rien. (1.390.395, N43) Tous ceux de la liste du dossier (`ROLES_DU_DOSSIER`, compta-1.js : la paie, les
+// illisible ne remplace rien. (1.390.396, N43) Tous ceux de la liste du dossier (`ROLES_DU_DOSSIER`, compta-1.js : la paie, les
 // biens, l'attente, la clôture), avec le même compte par défaut : un essai compare les deux listes. Le crédit de TVA à reporter
 // n'a pas de rôle ici : seul le Cabinet l'écrit.
 export const ROLES_DU_CABINET = ['clients', 'fournisseurs', 'banque', 'caisse', 'attente', 'tvaDeductible', 'tvaCollectee', 'tvaAPayer', 'timbre', 'fodec', 'rsOperee', 'rsSubie',

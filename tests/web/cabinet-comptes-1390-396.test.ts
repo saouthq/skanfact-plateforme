@@ -110,9 +110,13 @@ describe('1.390.396 — les comptes d\'un dossier au plan repris', () => {
     // ── Le bulletin : aucune question, et chaque part à son compte ──────────────────────────────────────
     await p.locator('.pa-so [data-pa-vue="mois"]').click();
     await expect.poll(async () => { if (!await p.locator('#bf').count()) await p.locator('#pa-bulletin').first().click({ timeout: 2_000 }).catch(() => {}); return p.locator('#bf').count(); }, { timeout: 20_000 }).toBe(1);
+    // (N12) Établir un bulletin relit les écritures de l'année une fois, après l'avoir écrit ; elles se relisaient aussi avant.
+    const relus: string[] = [];
+    p.on('request', (r) => { if (/\/compta\/ecritures\?/.test(r.url())) relus.push(r.url()); });
     await fenetre.locator('#ok').click();
     await expect.poll(toast, { timeout: 15_000 }).toMatch(/^(Bulletin enregistré|Le bulletin d'octobre est fait)/);
     await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
+    expect(relus.length).toBe(1);
     const paie = async () => (await ecritures()).find((e) => e.journal === 'PAIE');
     await expect.poll(async () => [...new Set(lignes(await paie()))].sort(), { timeout: 10_000 }).toEqual(['425000 C', '432100 C', '437100 C', '453100 C', '640000 D', '645000 D', '661000 D']);
     const fiche = ((await api('GET', `/cabinets/${cabinet}/fiches`, associe)).corps.fiches as { entreprise: string; contenu: { rolesCabinet?: Record<string, string> } }[]).find((f) => f.entreprise === clinique)?.contenu.rolesCabinet;

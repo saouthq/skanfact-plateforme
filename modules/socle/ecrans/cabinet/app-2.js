@@ -1388,7 +1388,7 @@
       const rg = reglementBq(R, sel);
       if (rg) {
         if (rg.ecart) { toast(`Les pièces cochées ne font pas la ligne (écart ${money(rg.ecart)}) : coche ce que la ligne paie.`, 'error'); return; }
-        // (1.390.395, N43) La retenue de ce règlement va au compte de CE dossier : quand son plan ne le dit pas, on le demande.
+        // (1.390.396, N43) La retenue de ce règlement va au compte de CE dossier : quand son plan ne le dit pas, on le demande.
         const roleRs = Number(l.montant) > 0 ? 'rsSubie' : 'rsOperee';
         if (rg.retenue) {
           if (!await comptesPrets(root, dossier, [roleRs])) return;

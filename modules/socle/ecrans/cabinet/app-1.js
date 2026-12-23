@@ -5195,7 +5195,7 @@
   // (1.390.299 ; dans compta.js depuis la 1.390.385 : l'écriture de déclaration s'en sert aussi) Un compte proposé par défaut
   // prend le FORMAT du plan du dossier : « 4366 » devient « 436600 » dans un plan à six chiffres.
   const compteAuPlan = (livre, compte) => KC.compteAuPlan(livre, compte);
-  // (1.390.395, N43) Pour TOUT rôle, une seule règle : le compte de ce dossier (`KC.compteDuDossier`). `litRoleCl` : ce qui s'y lit.
+  // (1.390.396, N43) Pour TOUT rôle, une seule règle : le compte de ce dossier (`KC.compteDuDossier`). `litRoleCl` : ce qui s'y lit.
   const compteRoleCl = (livre, role) => KC.compteAEcrire(livre, role);
   const litRoleCl = (livre, role) => KC.lecteurDuRole(livre, role).lit;
   // (1.378.3, issue 9 CABDECLARER-9) Un export dit son NOM et où il est : « Fichier enregistré. » laissait chercher
@@ -7473,7 +7473,7 @@
             { sep: true }])({ hash: location.hash, nom: `la saisie ${/^[aeiouhéèAEIOUHÉÈ]/.test(dossier.name || '') ? 'd\'' : 'de '}${dossier.name || 'ce dossier'}` }) : []),
           ...(enCompta ? [
             { icon: 'modifier', label: 'Modifier la fiche', hint: 'L\'identité, le contact, la mission', run: () => dossierForm(dossier) },
-            // (1.390.395, N43) Où SkanFact écrit dans CE dossier : la banque, la TVA, la paie, les biens, la clôture.
+            // (1.390.396, N43) Où SkanFact écrit dans CE dossier : la banque, la TVA, la paie, les biens, la clôture.
             livresState.livre && livresState.livreEtat === 'ouvert' ? { icon: 'texte', label: 'Les comptes du dossier…', hint: 'Où SkanFact écrit la banque, la TVA, la paie, la clôture', run: () => void fenComptesDossier(view, dossier).then(fait => { if (fait) drawLivres($('#view'), dossier); }) } : null,
             row.missingCount ? { icon: 'email', label: 'Relancer le client', hint: pl(row.missingCount, 'mois manquant', 'mois manquants'), run: () => writeRelance(row) } : null,
             // (1.372.0) Un client tenu au cabinet n'envoie rien : ni « mois reçus », ni « paquets reçus » dans son menu.
@@ -9354,7 +9354,7 @@
       await chargerDeclaration(root, dossier);
     } catch (e) { toast(plainError(e), 'error'); }
   });
-  // (1.390.395, N43) Les comptes de ce dossier, rôle par rôle (`KC.ROLES_DU_DOSSIER`) : celui que SkanFact écrit, d'où il vient,
+  // (1.390.396, N43) Les comptes de ce dossier, rôle par rôle (`KC.ROLES_DU_DOSSIER`) : celui que SkanFact écrit, d'où il vient,
   // et la case pour le changer. UNE fenêtre pour tout le Cabinet : la déclaration et la paie en ouvrent leur part, et une
   // écriture qui ne sait pas où aller ne demande que les siens, une fois (`comptesPrets`). Rend une promesse : vrai une fois
   // les comptes enregistrés.
@@ -9436,7 +9436,7 @@
       intro: `Le plan ${esc(K.de(dossier.name))} ne dit pas où écrire ${aDemander.length > 1 ? 'ces rôles' : 'ce rôle'}. Réponds une fois : toutes les écritures suivantes ${aDemander.length > 1 ? 'les' : 'le'} prendront.`,
       note: 'Dans le doute, demande-le au comptable : <b>À VÉRIFIER</b>.' });
   }
-  // (1.390.395, N33 et N43) Le contrôle avant clôture : le compte de SkanFact (4366, 425…) et celui du dossier (436600, 425000…)
+  // (1.390.396, N33 et N43) Le contrôle avant clôture : le compte de SkanFact (4366, 425…) et celui du dossier (436600, 425000…)
   // tiennent le même rôle, face à face. Une OD au brouillard ramène le premier au second ; rien de validé ne se réécrit.
   async function reunirLesComptes(root, dossier) {
     const s = livresState, lire = () => KC.comptesFaceAFace(s.livre).filter(p => !p.pose);
@@ -9823,7 +9823,7 @@
         } catch (x) { toast(plainError(x), 'error'); ec.disabled = false; }
         return;
       }
-      // (1.390.395, N43) La TVA à payer va au compte de l'année, sinon à celui du plan : quand ni l'un ni l'autre ne le dit, on demande.
+      // (1.390.396, N43) La TVA à payer va au compte de l'année, sinon à celui du plan : quand ni l'un ni l'autre ne le dit, on demande.
       const aPayer = KC.compteDuDossier(s.livre, 'tvaAPayer');
       if (aPayer.aDemander && Number((s.decl.cases.aDecaisser || {}).montant) && KC.compteAEcrire(s.livre, 'tvaAPayer') === aPayer.compte && !await comptesPrets(root, dossier, ['tvaAPayer'])) { ec.disabled = false; return; }
       try {
