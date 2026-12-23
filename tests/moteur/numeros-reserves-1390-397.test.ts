@@ -38,3 +38,25 @@ it('les vrais écarts se disent toujours', () => {
   const bon = { ...facture('b1', 'livré', [ligne(1)]), type: 'livraison', number: 'BL-2026-001' };
   expect(C.serialGaps(base([bon, facture('f1', 'brouillon', [ligne(1, { fromBon: 'b1' })], { fromDocType: 'livraison' })], { A1: 'f1' }), T)).toEqual([]);
 });
+
+it('(1.390.398) réservé, l\'appareil n\'est ni chez le client ni sous garantie ; émise, il y est', () => {
+  const garanti = (status: string) => { const d = base([facture('f1', status, [ligne(1)])], { A1: 'f1' }); d.serials[0].warrantyMonths = 1; return d; };
+  const vu = (d: Obj) => [C.clientFleet(d, 'c1', T).length, C.warrantiesEnding(d, 60, T).length, C.etatDesGaranties(d, '2026-12-31', co).nombre];
+  expect(vu(garanti('brouillon'))).toEqual([0, 0, 0]);
+  expect(vu(garanti('envoyée'))).toEqual([1, 1, 1]);
+});
+
+it('(1.390.398) un numéro de trop est un écart, dit avec ce qui est libre et ce qui est réservé', () => {
+  const d = base([facture('f1', 'brouillon', [ligne(1)])], { A1: 'f1', A2: 'f1' });
+  expect(C.serialGaps(d, T)).toMatchObject([{ qty: 3, serials: 2, reserves: 1 }]);
+  expect(accueil(d)).toEqual(['Ordinateur portable : 3 en stock, 1 numéro disponible et 1 réservé sur un brouillon. Un numéro n\'a pas été saisi à l\'entrée, ou pas attribué à la sortie.']);
+  // L'accueil, la page Stock et la clôture lisent le même écart, même d'une pièce datée de demain.
+  const demain = base([facture('f1', 'envoyée', [ligne(1)], { date: '2026-12-24' })], { A1: 'f1' });
+  expect([accueil(demain), C.serialGaps(demain)]).toEqual([[], []]);
+});
+
+it('(1.390.398) la facture tirée d\'un bon tient les numéros du bon', () => {
+  const f = facture('f1', 'brouillon', [ligne(1, { fromBon: 'BL-1' })], { fromDocType: 'livraison', fromDocId: 'b1', fromDocNumber: 'BL-1' });
+  const d = base([{ ...facture('b1', 'livré', [ligne(1)]), type: 'livraison', number: 'BL-1' }, f], { A1: 'b1', A2: 'autre' });
+  expect(d.serials.filter((x: Obj) => C.numeroDeLaVente(f, x)).map((x: Obj) => x.id)).toEqual(['A1']);
+});

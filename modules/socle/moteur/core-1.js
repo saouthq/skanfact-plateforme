@@ -2147,6 +2147,13 @@
     return item.tracked === true || (Array.isArray(item.composants) && item.composants.length > 0) ? 'marchandises' : '';
   }
 
+  // (1.390.398, Skander) Un coffret suit ce qu'il contient : deux marchandises se revendent au 707, deux produits de l'atelier au 701 ;
+  // mélangés, il se revend comme une marchandise. Il restait « une prestation », au 706.
+  function natureDuKit(data, kit) {
+    const n = ((kit && kit.composants) || []).map(k => (data.catalog || []).find(c => c.id === k.itemId)).filter(Boolean).map(natureDeLArticle);
+    return !n.length ? '' : n.every(x => x === 'produits') ? 'produits' : n.every(Boolean) ? 'marchandises' : '';
+  }
+
   function salesJournal(data, company, period) {
     period = period || {};
     const docs = (data.documents || [])

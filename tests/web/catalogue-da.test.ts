@@ -84,15 +84,15 @@ describe('le Catalogue dans la nouvelle DA', () => {
     expect(net(await p.locator('#cat-head .sous').innerText())).toBe('Ce que tu vends, avec son prix, sa TVA et son unité : tes devis et tes factures le reprennent d\'un clic');
     const chiffres = (await p.locator('#cat-resume .mg-chiffre').allInnerTexts()).map(net);
     expect(chiffres).toEqual([
-      'Prestations i 5 dont 1 suivie en stock',
+      'Articles i 5 dont 1 suivi en stock',
       'Sans prix 1 à compléter avant de les vendre',
-      'Marge moyenne 34,8 % 1 prestation sans marge (prix ≤ coût)',
+      'Marge moyenne 34,8 % 1 article sans marge (prix ≤ coût)',
       'Modèles de documents i 0 depuis un devis : Plus ▾',
     ]);
     expect(await p.locator('#cat-resume b.rouge').count()).toBe(1);
     expect(await p.locator('#cat-resume b.ambre').count()).toBe(1);
     // Les onglets : une barre segmentée, l'onglet ouvert le dit ; la liste est dans sa carte.
-    expect(await p.locator('#cat-tabs.pa-seg button[aria-selected=true]').innerText()).toBe('Prestations');
+    expect(await p.locator('#cat-tabs.pa-seg button[aria-selected=true]').innerText()).toBe('Articles');
     expect(await p.locator('.lf.mg .cf-carte #list-wrap table.list tbody tr').count()).toBe(5);
     await p.screenshot({ path: path.join(PHOTOS, 'catalogue-da-1.png') });
 

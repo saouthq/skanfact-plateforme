@@ -112,7 +112,9 @@ describe('le lot débutant (2), à la souris', () => {
 
   it('Catalogue : le mot suit le métier (« article » chez un commerçant) ; le coût du stock de départ suit le coût de revient tant qu\'on n\'y a pas touché', async () => {
     const { jeton, ent } = await personne(false);
-    // Sans métier qui vende des marchandises, le catalogue parle de prestations.
+    // (1.390.398, Skander) Un métier de service choisi, sans marchandise au catalogue : « prestation ». Partout ailleurs, « article ».
+    const f = await fiche(jeton, ent);
+    await poser(jeton, ent, [{ collection: '_racine', cle: 'company', rang: null, revision: f?.revision ?? null, contenu: { ...f?.contenu, activity: 'conseil' } }]);
     const avant = await ouvrir(jeton, ent, '#/catalogue');
     expect(net(await avant.p.locator('#view h1').first().innerText())).toMatch(/^Catalogue( i)?$/);
     expect(net(await avant.p.locator('#cat-tabs [aria-selected=true]').innerText())).toBe('Prestations');
