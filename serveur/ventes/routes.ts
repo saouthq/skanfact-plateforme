@@ -289,8 +289,10 @@ export function routesVentes(ctx: Contexte): Route<never>[] {
         }
       }
       const jeton = randomBytes(24).toString('base64url');
-      const id = String((await tx.query(`insert into ventes.lien (entreprise, client_v10, piece_v10, jeton_empreinte, cree_par, cree_le, canal)
-        values ($1, $2, $3, $4, socle.moi(), $5, $6) returning id`, [ent, corps.client, corps.piece ?? null, empreinte(jeton), maintenant(), corps.canal ?? null])).rows[0].id);
+      // (1.390.391, 0292) Le devis tel qu'il part : retouché ensuite en brouillon, il ne se lit pas par ce lien.
+      const id = String((await tx.query(`insert into ventes.lien (entreprise, client_v10, piece_v10, jeton_empreinte, cree_par, cree_le, canal, devis_empreinte)
+        values ($1, $2, $3, $4, socle.moi(), $5, $6, (select ventes.empreinte_devis(contenu) from socle.dossier_v10
+          where entreprise = $1 and collection = 'documents' and cle = $3 and contenu ->> 'type' = 'devis')) returning id`, [ent, corps.client, corps.piece ?? null, empreinte(jeton), maintenant(), corps.canal ?? null])).rows[0].id);
       await tracer(tx, ent, 'ventes.lien.partager', { type: 'lien', id }, null, { client: corps.client, piece: corps.piece ?? null, canal: corps.canal ?? null });
       // Se règle-t-elle en ligne ? Le reste par la fonction de la liste des ventes, la règle de l'espace.
       let payable = false;

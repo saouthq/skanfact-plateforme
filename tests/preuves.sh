@@ -8264,16 +8264,16 @@ prouver "« glisse-le » : un geste qu'un téléphone ne fait pas" modules/socle
 DV1='le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l'\''envoi qui le porte ; il ne compte pas dans ce que le client doit'
 DV2='une pièce réduite à ce qu'\''elle imprime s'\''imprime exactement comme la pièce entière'
 DV3='la facture part avec son lien, par e-mail puis par WhatsApp ; le devis aussi ; le relevé part sans rien de joint'
-prouver "l'espace qui montre le devis d'un autre client" base/migrations/0289_devis_par_un_envoi.sql \
+prouver "l'espace qui montre le devis d'un autre client" base/migrations/0292_devis_tel_qu_envoye.sql \
   "     and d.contenu ->> 'clientId' = l.client_v10
 " "" \
   "$DV1"
-prouver "l'espace qui montre un devis en brouillon" base/migrations/0289_devis_par_un_envoi.sql \
+prouver "l'espace qui montre un devis en brouillon" base/migrations/0292_devis_tel_qu_envoye.sql \
   "       or (l.piece_v10 = d.cle and l.canal is not null
 " "       or (true
 " \
   "$DV1"
-prouver "le lien d'un devis qui montre tous les devis du client" base/migrations/0289_devis_par_un_envoi.sql \
+prouver "le lien d'un devis qui montre tous les devis du client" base/migrations/0292_devis_tel_qu_envoye.sql \
   "     and (l.piece_v10 is null or d.cle = l.piece_v10)
 " "" \
   "$DV1"
@@ -38034,11 +38034,11 @@ prouver $'V27Y — un numéro fiscal étranger devient « MF / CIN » chez le cl
   $'\'phone\', \'contact\', \'currency\'] as const;' \
   $'\'phone\', \'contact\'] as const;' \
   $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
-prouver $'V27Z — le devis de l\'e-mail parti dit « pas encore envoyée »' base/migrations/0289_devis_par_un_envoi.sql \
+prouver $'V27Z — le devis de l\'e-mail parti dit « pas encore envoyée »' base/migrations/0292_devis_tel_qu_envoye.sql \
   $'       or (l.piece_v10 = d.cle and l.canal is not null\n' \
   $'       or (false\n' \
   $'le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l\'envoi qui le porte ; il ne compte pas dans ce que le client doit'
-prouver $'V28A — un devis repris en brouillon se lit chez le client pendant qu\'on le retouche' base/migrations/0289_devis_par_un_envoi.sql \
+prouver $'V28A — un devis repris en brouillon se lit chez le client pendant qu\'on le retouche' base/migrations/0292_devis_tel_qu_envoye.sql \
   $'then jsonb_array_length(d.contenu -> \'emails\') else 0 end = 0))' \
   $'then 0 else 0 end = 0))' \
   $'le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l\'envoi qui le porte ; il ne compte pas dans ce que le client doit'
@@ -38636,6 +38636,16 @@ prouver $'V30Z11 — le menu dit « Catalogue », la page « Prestations »' mod
 prouver $'V30Z12 — la pastille « Hors ligne » se redessine sans fin sous le doigt' web/public/plateforme/barre.js $'if (zone.dataset.html !== html) { zone.innerHTML = html;' $'if (zone.innerHTML !== html) { zone.innerHTML = html;' $'la pastille « Hors ligne » se touche et dit sa phrase'
 prouver $'V30Z13 — la feuille des gestes couvre la bulle du guide' web/public/plateforme/piece.css $'z-index: 86 !important' $'z-index: 1000 !important' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
 prouver $'V30Z14 — un guide nomme une ligne de menu avec la phrase grise dessous' web/public/v10/visite.js $'const ligne = el.querySelector(\'.rm-l\');' $'const ligne = null;' $'régler, corriger par un avoir, envoyer une facture émise, répondre au comptable'
+
+# 1.390.391 — la relecture des ventes : le devis tel qu'envoyé, le total à régler, le prix d'un contrat, le taux d'une ligne, le refus en anglais, la ville.
+prouver $'V32A — un devis en brouillon, retouché après le départ du lien, se lit chez le client' base/migrations/0292_devis_tel_qu_envoye.sql \
+  $'         and l.devis_empreinte = ventes.empreinte_devis(d.contenu)\n' \
+  $'' \
+  $'le devis par son lien : un devis de CE client'
+prouver $'V32B — le lien d\'un devis part avant la dernière frappe' web/public/plateforme/pont.js \
+  $'      await /** @type {any} */ (window).__enregistrerMaintenant?.();   // (1.390.391) le lien garde' \
+  $'      // le lien garde' \
+  $'le lien d\'un devis part avec la dernière frappe : il attend l\'enregistrement en cours'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
