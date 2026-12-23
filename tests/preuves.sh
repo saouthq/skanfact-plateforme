@@ -4541,7 +4541,7 @@ prouver "la fenêtre qui annonce la somme des bons pour le montant de la facture
   "        const total = tInv ? tInv.netHT : 0;" "        const total = tInv ? bons.reduce((s, b) => s + C.computeTotals(b, company()).netHT, 0) : 0;" \
   "$LCW"
 prouver "la liste des commandes qui filtre sur le statut enregistré" modules/socle/ecrans/entreprise/app-1.js \
-  "        .filter(d => !s.st || effStatus(d) === s.st)" "        .filter(d => !s.st || d.status === s.st)" \
+  "        .filter(d => !s.st || etatDe(d) === s.st)" "        .filter(d => !s.st || d.status === s.st)" \
   "$LCW"
 prouver "le menu d'une commande livrée en partie sans « Livrer le reste »" modules/socle/ecrans/entreprise/app-1.js \
   "          if (suivi && suivi.bons.length && suivi.aProposer && d.status !== 'livrée') {" "          if (false) {" \
@@ -9356,7 +9356,7 @@ prouver "le panneau de l'export montré à un commercial" modules/socle/ecrans/e
   '  const exportVisible = () => !!bridge.droitsDossier().responsable;' '  const exportVisible = () => true;' \
   "$EXW"
 prouver "un fichier téléchargé sans le nom de l'entreprise" web/public/plateforme/pont.js \
-  "        a.download = r.nom;" "        a.download = 'export.jsonl';" \
+  ".nomDeFichier(r.nom);" ".nomDeFichier('export.jsonl');" \
   "$EXW"
 prouver "la ligne d'état qui pousse le panneau du dessous" web/public/plateforme/pont.js \
   ' id="export-etat" style="min-height: 1.5em"></p>' ' id="export-etat"></p>' \
@@ -20638,9 +20638,9 @@ prouver 'écarts facture 6 : l'"'"'unité d'"'"'une pièce émise dans une liste
 prouver 'écarts facture 7 : l'"'"'unité lue en code (« j »)' modules/socle/ecrans/entreprise/app-1.js \
   '      return C.uniteAccordee(Number(l.qty) || 0, lib);
     };
-    const reperesCharte' '      return u;
+    // (1.390.394, M15)' '      return u;
     };
-    const reperesCharte' \
+    // (1.390.394, M15)' \
   'la liste et la facture parlent comme leurs maquettes : montants, devises, retard du client, timbre, unité'
 prouver 'écarts facture 8 : le timbre imprimé sur une pièce sans ligne' modules/socle/ecrans/entreprise/app-1.js \
   '!isQ ? { ...doc, applyStamp: false } : doc);' '!isQ ? doc : doc);' \
@@ -24303,7 +24303,7 @@ prouver 'contrats 1.280 c : l'"'"'en-tête ne dit pas à quoi sert la page' modu
   '<p class="sous">Les factures qui reviennent toutes seules : abonnements, maintenances, forfaits</p>' '' \
   'l'"'"'en-tête, les quatre chiffres sur tous les contrats ; « À générer » filtre la liste ; au téléphone rien ne déborde'
 prouver 'autres 1.281 a : le montant de l'"'"'année compte les brouillons et les annulées' modules/socle/ecrans/entreprise/app-1.js \
-  '!ANNULE.includes(effStatus(d)) && effStatus(d) !== '"'"'brouillon'"'"'' 'true' \
+  '!ANNULE.includes(etatDe(d)) && etatDe(d) !== '"'"'brouillon'"'"'' 'true' \
   'l'"'"'en-tête, les quatre chiffres de l'"'"'onglet, les onglets ; « Brouillons » filtre, « À facturer » ouvre la facturation ; au téléphone rien ne déborde'
 prouver 'autres 1.281 b : « À facturer » n'"'"'ouvre pas la facturation des bons' modules/socle/ecrans/entreprise/app-1.js \
   'if (x.dataset.aller === '"'"'facturer'"'"') return facturerDesBons(); ' '' \
@@ -28352,7 +28352,7 @@ prouver 'tournée 1.357.3 j : un bon dont la facture attend en brouillon se dit 
   'f && f.number && !['\''brouillon'\'', '\''annulée'\''].includes(effStatus(f)) ? (C.resteDuBon' 'f ? (C.resteDuBon' \
   "$BLT"
 prouver 'tournée 1.357.3 k : la pastille d'\''un bon facturé dit « Signé »' 'modules/socle/ecrans/entreprise/app-1.js' \
-  'const st = stored && doc.type === '\''livraison'\'' ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || '\''brouillon'\'';' 'const st = (stored && stored.status) || doc.status || '\''brouillon'\'';' \
+  'const st = stored && (isDelivery || isProforma) ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || '\''brouillon'\'';' 'const st = (stored && stored.status) || doc.status || '\''brouillon'\'';' \
   "$BLT"
 prouver 'tournée 1.357.3 l : la puce Statut d'\''un bon facturé dit « Signé »' 'modules/socle/ecrans/entreprise/app-1.js' \
   'etq('\''statut'\'', '\''Statut'\'', optionStatutPiece(doc.status), '\'''\'')' 'etq('\''statut'\'', '\''Statut'\'', optionStatut(doc.status, doc.type), '\'''\'')' \
@@ -28731,12 +28731,12 @@ prouver $'tiers de janvier 1.358.2 l : « Quitter sans enregistrer ? » juste ap
   $'      return supprimerPiece(doc, () => navigate(backTo));\n' \
   'Nour facture en décembre, l'"'"'hôtel règle en janvier : un seul tiers au lettrage de 2026, la grille dans son exercice, le brouillard compté en entier'
 prouver $'chèque impayé 1.359.0 a : un rejet compté comme un remboursement (son jour devient « le dernier règlement »)' modules/socle/moteur/core-1.js \
-  $'return (Number(p && p.amount) || 0) < 0 && !estRejet(p); }' \
-  $'return (Number(p && p.amount) || 0) < 0; }' \
+  $'return (Number(p && p.amount) || 0) < 0 && !estRejet(p) && !estEcart(p); }' \
+  $'return (Number(p && p.amount) || 0) < 0 && !estEcart(p); }' \
   'la facture redevient due ; le paiement rejeté et son rejet ne sont ni « tenus » ni un dernier règlement'
 prouver $'chèque impayé 1.359.0 b : le paiement rejeté compte encore comme tenu' modules/socle/moteur/core-1.js \
-  $'return ps.filter(p => !estRejet(p) && !rejetes.has(String(p.id)));' \
-  $'return ps.filter(p => !estRejet(p));' \
+  $'return ps.filter(p => !estRejet(p) && !estEcart(p) && !rejetes.has(String(p.id)));' \
+  $'return ps.filter(p => !estRejet(p) && !estEcart(p));' \
   'la facture redevient due ; le paiement rejeté et son rejet ne sont ni « tenus » ni un dernier règlement'
 prouver $'chèque impayé 1.359.0 c : la Trésorerie appelle le rejet « Remboursement »' modules/socle/moteur/core-2.js \
   $': `${estRejet(p) ? libelleImpaye(p.method) : rend ? \'Remboursement\' : \'Encaissement\'}' \
@@ -28755,16 +28755,16 @@ prouver $'chèque impayé 1.359.0 f : le serveur ne garde pas le paiement que le
   $'note: r.note,' \
   'le chèque de l'"'"'hôtel revient impayé : la facture redevient due, « Chèque impayé » partout, la relance le dit, le rejet se retire'
 prouver $'chèque impayé 1.359.0 g : l\'écriture du comptable s\'appelle « Remboursement »' serveur/compta/ventes.ts \
-  $'const cle = r.rejet_de ? (' \
-  $'const cle = false ? (' \
+  $'\'compta.libelle.ecart_reglement\' : r.rejet_de ? (' \
+  $'\'compta.libelle.ecart_reglement\' : false ? (' \
   'le chèque de l'"'"'hôtel revient impayé : la facture redevient due, « Chèque impayé » partout, la relance le dit, le rejet se retire'
 prouver $'chèque impayé 1.359.0 h : le menu d\'un chèque reçu n\'offre pas « revenu impayé »' modules/socle/ecrans/entreprise/app-1.js \
   $'...(rejetable ? [{ icon: \'non\',' \
   $'...(false ? [{ icon: \'non\',' \
   'le chèque de l'"'"'hôtel revient impayé : la facture redevient due, « Chèque impayé » partout, la relance le dit, le rejet se retire'
 prouver $'chèque impayé 1.359.0 i : supprimer le chèque laisse son rejet orphelin' modules/socle/ecrans/entreprise/app-1.js \
-  $'s.payments = s.payments.filter(x => x.id !== p.id && x.rejetDe !== p.id); save(true); render();' \
-  $'s.payments = s.payments.filter(x => x.id !== p.id); save(true); render();' \
+  $'filter(x => x.id !== p.id && x.rejetDe !== p.id && ' \
+  $'filter(x => x.id !== p.id && ' \
   'le chèque de l'"'"'hôtel revient impayé : la facture redevient due, « Chèque impayé » partout, la relance le dit, le rejet se retire'
 prouver $'chèque impayé 1.359.0 j : « Le dernière relance est prêt »' modules/socle/ecrans/entreprise/app-1.js \
   $'${pretG(echueG.level)} à partir' \
@@ -28813,7 +28813,7 @@ prouver $'paiement groupé 1.360.0 c : la facture d\'où l\'on vient se décoche
 # (1.390.212) Le bouton s'éteint aussi depuis la 1.390.111 (V-12) : sans lui le défaut restait invisible au clic. Le
 # défaut retire les deux gardes, le refus et le bouton éteint.
 prouver $'paiement groupé 1.360.0 d : un montant au-dessus des factures cochées passe' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (montant > tc + 0.0005) return refus(mE,|||const trop = montant > tc + 0.0005;' \
+  $'if (!solde && montant > tc + 0.0005) return refus(mE,|||const trop = montant > tc + 0.0005;' \
   $'if (false) return refus(mE,|||const trop = false;' \
   $'le virement de l\'hôtel règle deux factures : la plus ancienne d\'abord, un règlement par facture, et le lettrage du Cabinet'
 prouver $'paiement groupé 1.360.0 e : la note ne nomme pas les factures réglées' modules/socle/ecrans/entreprise/app-1.js \
@@ -31674,8 +31674,8 @@ prouver $'l3-dir11-precedent-ne-rouvre-pas-l-avoir-neuf' modules/socle/ecrans/en
   $'  function remplacerPage(hash) { pageRemplacee = currentHash; navigate(hash); }' \
   $'le motif dit si la marchandise revient, chaque ligne se change, et la fenêtre d\'émission le dit'
 prouver $'l3-dir11-un-second-avoir-ne-propose-que-le-reste' modules/socle/ecrans/entreprise/app-1.js \
-  $'      lines: C.sansTauxAvantExport(lignesRestantAAvoiser(inv)), discountRate:' \
-  $'      lines: deepCopy(inv.lines || []), discountRate:' \
+  $'      lines: C.sansTauxAvantExport(lignesRestantAAvoiser(inv)), ...C.remiseDe(inv)' \
+  $'      lines: deepCopy(inv.lines || []), ...C.remiseDe(inv)' \
   $'le motif dit si la marchandise revient, chaque ligne se change, et la fenêtre d\'émission le dit'
 prouver $'l3-dir12-la-remise-negative-s-ecrit-plus' modules/socle/ecrans/entreprise/app-1.js \
   $'<td>${t.discount < 0 ? \'+\\u00a0\' : \'−\\u00a0\'}${nu(Math.abs(t.discount))}</td>' \
@@ -32172,7 +32172,7 @@ prouver 'l'\''échéance ouverte écrasée à la tablette (1.388.65)' web/public
   'la déclaration ouverte passe sous la liste'
 # 1.388.66 (#28) — la robustesse.
 prouver "la remise de 150 % émise" serveur/v10/dossier.ts \
-  "  if (!(tauxR >= 0 && tauxR <= 100)) throw new Refus('v10.remise_hors_bornes');" "  if (tauxR < -1) throw new Refus('v10.remise_hors_bornes');" \
+  "  if (!(tauxR >= 0 && tauxR <= 100) ||" "  if (tauxR < -1 ||" \
   "le serveur refuse au-delà, avant le numéro"
 prouver "le 30 février dit « écris-la sous la forme »" modules/socle/ecrans/entreprise/app-1.js \
   "    if (j < 1 || j > dernier) return" "    if (j < 1 || j > 99) return" \
@@ -39133,11 +39133,11 @@ prouver $'V37A — une société ne dit pas comment elle paie le timbre' modules
   $'    const declare = null;' \
   $'une société l\'écrit sous la ligne du timbre, sur une facture et un avoir ; en anglais, avec sa traduction'
 prouver $'V37B — la mention du timbre sur la facture d\'une personne en nom propre' modules/socle/moteur/core-2.js \
-  $'    return formeJuridique(company) === \'morale\' && !/' \
-  $'    return !/' \
+  $'    return formeJuridique(company) === \'morale\' && !societe' \
+  $'    return !societe' \
   $'rien en nom propre, sans forme dite, ni pour une société de personnes'
 prouver $'V37C — la mention du timbre sur une société de personnes' modules/socle/moteur/core-2.js \
-  $'    return formeJuridique(company) === \'morale\' && !/(^|[\\s.,])(SNC|SCS|GIE)\\.?($|[\\s.,])|en nom collectif|commandite simple/i.test(String((company || {}).name || \'\'));' \
+  $'    return formeJuridique(company) === \'morale\' && !societeDePersonnes(String((company || {}).name || \'\'));' \
   $'    return formeJuridique(company) === \'morale\';' \
   $'rien en nom propre, sans forme dite, ni pour une société de personnes'
 prouver $'V37D — la mention du timbre sur une pièce sans timbre' modules/socle/moteur/core-2.js \
@@ -39389,6 +39389,252 @@ prouver $'V38N — le fichier El Fatoora fait après coup prend le nom du jour' 
   $'= { client: clientById(doc.clientId), company: company() };' \
   $'émise sans matricule : le PDF part sans réclamer une fiche qu\'elle ne lira pas ; son fichier El Fatoora prend le nom d\'alors et le matricule corrigé'
 
+# 1.390.394 — le millime qui reste après un paiement, et le prix rond qui ne tombe pas juste (docs/facture-details.md).
+prouver $'V39A — un écart de règlement solde un dinar' modules/socle/moteur/core-1.js \
+  $'LIMITE_ECART = 0.01;' \
+  $'LIMITE_ECART = 1;' \
+  $'se solde jusqu\'à dix millimes par facture, en dinars, sur une facture seulement'
+prouver $'V39B — l\'écart de règlement entre en caisse' modules/socle/moteur/core-2.js \
+  $'      if (estEcart(p) || !inPeriod(' \
+  $'      if (!inPeriod(' \
+  $'la facture est payée, l\'argent reçu reste celui que le client a donné'
+prouver $'V39C — « Encaissé » compte l\'écart de règlement' modules/socle/moteur/core-1.js \
+  $' && (avecEcarts || !estEcart(x.p))' \
+  $'' \
+  $'la facture est payée, l\'argent reçu reste celui que le client a donné'
+prouver $'V39D — le millime donné en trop passe en charge' modules/socle/moteur/core-2.js \
+  $'compte: montant < 0 ? acc.ecartsGain : acc.ecartsPerte' \
+  $'compte: acc.ecartsPerte' \
+  $'les écritures : le client soldé, la caisse à 86, une charge ou un produit d\'un millime ; le résultat le compte'
+prouver $'V39E — le résultat simplifié oublie l\'écart de règlement' modules/socle/moteur/core-2.js \
+  $'(r.ecart ? r.amount : 0), 0));' \
+  $'0, 0));' \
+  $'les écritures : le client soldé, la caisse à 86, une charge ou un produit d\'un millime ; le résultat le compte'
+prouver $'V39F — la retenue de l\'écart se perd' modules/socle/moteur/core-1.js \
+  $'paymentsJournal(data, company, period, true) : supplierPayments' \
+  $'paymentsJournal(data, company, period) : supplierPayments' \
+  $'la retenue que le client garde reste entière quand le paiement est court d\'un écart'
+prouver $'V39G — le serveur prend un écart sans limite ni paiement' serveur/v10/lecture.ts \
+  $'  verifierEcarts(liste, lus, numero, decimales, devise, refus);\n' \
+  $'' \
+  $'soldé, il paie la facture sans argent ; hors limite, sans son paiement ou sur un achat, il est refusé en entier'
+prouver $'V39H — l\'écart de règlement va à la banque au livre du serveur' serveur/compta/plan.ts \
+  $'  if (compte === ECART) return { journal: \'OD\', compte: montant < 0n ? p.plan.ecartsGain : p.plan.ecartsPerte };\n' \
+  $'' \
+  $'soldé, il paie la facture sans argent ; hors limite, sans son paiement ou sur un achat, il est refusé en entier'
+prouver $'V39I — un écart s\'annonce comme de l\'argent reçu' serveur/ventes/annonces.ts \
+  $'    if (r.saisi.compte === ECART) continue;' \
+  $'    ' \
+  $'soldé, il paie la facture sans argent ; hors limite, sans son paiement ou sur un achat, il est refusé en entier'
+prouver $'V39J — la case de l\'écart décochée d\'avance' modules/socle/ecrans/entreprise/app-1.js \
+  $'<input type="checkbox" checked> ${libelleSolder(ecart, cur)}' \
+  $'<input type="checkbox"> ${libelleSolder(ecart, cur)}' \
+  $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
+prouver $'V39K — le paiement retiré laisse son écart' modules/socle/ecrans/entreprise/app-1.js \
+  $' && !(C.estEcart(x) && x.ecartDe === p.id)); save(true); render();' \
+  $'); save(true); render();' \
+  $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
+prouver $'V39L — on relance un client pour un millime' modules/socle/ecrans/entreprise/app-1.js \
+  $'        if (ecG) return `' \
+  $'        if (false) return `' \
+  $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
+prouver $'V39M — la case de l\'écart pousse la date' modules/socle/ecrans/entreprise/app-1.js \
+  $'\' pf-ecart-place\' : \'\'}" id="pf-ecart"' \
+  $'\'\' : \'\'}" id="pf-ecart"' \
+  $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
+prouver $'V39N — le millime d\'un paiement pour deux factures reste dû' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (solde && d === parts[parts.length - 1][0])' \
+  $'if (false)' \
+  $'au téléphone, et un paiement pour deux factures : le millime se solde sur la dernière'
+prouver $'V39O — 650 tapé au-dessus de 649,999 sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (rond) r.push(`<span class="dit">${rond}</span>`);\n' \
+  $'' \
+  $'650 TTC tapés : la ligne dit qu\'elle fait 649,999 et propose 650,001 ; à l\'ordinateur et au téléphone'
+prouver $'V39P — la feuille du téléphone se tait sur 649,999' modules/socle/ecrans/entreprise/app-1.js \
+  $'${rond ? `<small id="tf-rond">${rond}</small>` : \'\'}' \
+  $'' \
+  $'650 TTC tapés : la ligne dit qu\'elle fait 649,999 et propose 650,001 ; à l\'ordinateur et au téléphone'
+prouver $'V39Q — un prix retapé hors taxe se dit encore « pas juste »' modules/socle/moteur/core-1.js \
+  $'    if (Math.abs(htDeTtc(l.puTtc, taux) - (Number(l.unitPrice) || 0)) > 1e-5) return null;\n' \
+  $'' \
+  $'un prix TTC tapé qu\'aucun hors taxe ne redonne se dit, avec les deux prix voisins qui, eux, se tiennent'
+
+# 1.390.395 — des papiers irréprochables chez le client (docs/facture-details.md).
+prouver $'V40A — un contrat en anglais propose ses clauses en français' modules/socle/moteur/core-2.js \
+  $'...(lang === \'en\' ? CLAUSES_EN : DEFAULT_CLAUSES)' \
+  $'...DEFAULT_CLAUSES' \
+  $'sept clauses en anglais, avec leurs titres, et la facturation au prix du forfait'
+prouver $'V40B — les titres des clauses anglaises en français' modules/socle/moteur/core-2.js \
+  $'resteEnFrancais(clauses[k])) ? CLAUSE_LABELS_EN[k] : label)' \
+  $'resteEnFrancais(clauses[k])) ? label : label)' \
+  $'sept clauses en anglais, avec leurs titres, et la facturation au prix du forfait'
+prouver $'V40C — un forfait facturé mensuellement' modules/socle/moteur/core-2.js \
+  $'? \'an\' : \'prix\';' \
+  $'? \'an\' : \'mois\';' \
+  $'au mois, à l\'année, ou au prix des lignes'
+prouver $'V40D — la clause réécrite redevient celle de SkanFact' modules/socle/moteur/core-2.js \
+  $'if (ecrites[k] != null && !estClauseProposee(k, ecrites[k])) out[k] = ecrites[k];' \
+  $'' \
+  $'un texte proposé suit ; une clause réécrite ou vidée reste, et se dit restée en français'
+prouver $'V40E — un contrat signé change de clauses' modules/socle/moteur/core-2.js \
+  $'    if (parti) return { ...DEFAULT_CLAUSES, ...ecrites };\n' \
+  $'' \
+  $'parti chez le client, un contrat garde son texte et ses titres'
+prouver $'V40F — un contrat part sans garder les clauses qu\'il imprime' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (stored.type === \'contrat\') stored.clauses = C.clausesDuContrat(stored, company());\n' \
+  $'' \
+  $'un contrat gardé avant, envoyé depuis la liste, part avec les clauses qu\'il imprime'
+prouver $'V40G — la clause restée en français ne se dit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'enFrancais.includes(k) ? \'Restée en français : le contrat est en anglais.\' : \'\'' \
+  $'\'\'' \
+  $'un contrat en anglais a ses clauses en anglais ; la clause réécrite reste, et l\'écran dit qu\'elle est en français'
+prouver $'V40H — l\'objet d\'un avoir anglais en français' modules/socle/moteur/core-2.js \
+  $'    [/^Avoir sur facture /, () => \'Credit note on invoice \'],\n' \
+  $'' \
+  $'ce que la personne a tapé ne se traduit pas, et la pièce en français ne change pas d\'un mot'
+prouver $'V40I — l\'objet d\'une pièce anglaise s\'imprime sans se traduire' modules/socle/moteur/core-2.js \
+  $'font-size:10.5pt">${escapeHtml(dit(doc.subject))}</div>' \
+  $'font-size:10.5pt">${escapeHtml(doc.subject)}</div>' \
+  $'facture d\'un contrat sans objet'
+prouver $'V40J — le relevé anglais garde « Avoir sur facture »' modules/socle/moteur/core-2.js \
+  $'const libelle = l => dansSaLangue(l.libelle, lang, l.contrat) || (' \
+  $'const libelle = l => l.libelle || (' \
+  $'le relevé, le reçu et l\'essai lui-même'
+prouver $'V40K — le reçu d\'un client anglais en français' modules/socle/moteur/core-2.js \
+  $'const en = r.lang === \'en\', mot =' \
+  $'const en = false, mot =' \
+  $'le relevé, le reçu et l\'essai lui-même'
+prouver $'V40L — la caisse ne sait pas la langue du client' serveur/caisse/compte.ts \
+  $'\'currency\', \'lang\'];' \
+  $'\'currency\'];' \
+  $'Hédi prend à crédit, dépasse, puis paie un autre jour : chaque Z tombe juste'
+prouver $'V40M — le PDF d\'une proforma part tamponné sans rien demander' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const doc = await pieceAExporter(piece);\n' \
+  $'    const doc = piece;\n' \
+  $'le PDF d\'une proforma demande si elle part ; facturée, elle n\'est plus à finir'
+prouver $'V40N — une proforma facturée reste à finir et envoyer' modules/socle/ecrans/entreprise/app-1.js \
+  $'type === \'proforma\' ? etatAffichePiece(d) : effStatus(d)' \
+  $'effStatus(d)' \
+  $'le PDF d\'une proforma demande si elle part ; facturée, elle n\'est plus à finir'
+prouver $'V40O — une facture annulée finit encore la proforma' modules/socle/moteur/core-2.js \
+  $'if (f.type !== \'facture\' || !f.number || f.deposit || [\'brouillon\', \'annulée\'].includes(effectiveStatus(f, data, data.company))) return;\n        [f.fromDocId' \
+  $'if (f.type !== \'facture\' || !f.number || f.deposit) return;\n        [f.fromDocId' \
+  $'tirée d\'elle, ou de son bon ; pas en brouillon, ni annulée, ni la facture d\'une autre'
+prouver $'V40P — un nom accentué devient « download »' modules/socle/moteur/compta-1.js \
+  $'\n      .normalize(\'NFD\').replace(/[^\\x20-\\x7e]/g, \'\')' \
+  $'' \
+  $'dans un Chrome qui n\'est pas en UTF-8, le PDF garde son numéro et son extension'
+
+# 1.390.395 — ce que les photos des deux lots ont montré (docs/facture-details.md).
+prouver $'V39R — « Prendre 650,001 » disparaît sous le doigt qui l\'appuie' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (tot !== totEcrit) { ch(\'.tf-tot\')' \
+  $'{ ch(\'.tf-tot\')' \
+  $'650 TTC tapés : la ligne dit qu\'elle fait 649,999 et propose 650,001 ; à l\'ordinateur et au téléphone'
+prouver $'V39S — « Retirer » déborde sur le montant de l\'écart' web/public/plateforme/piece.css \
+  $'.ed-paie table.ed-paie-t .row-menu-btn.ico.row-menu-solo { width: auto; padding: 0 8px; }\n' \
+  $'' \
+  $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
+prouver $'V39T — la facture qui reçoit l\'arrondi ne le dit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'${solde && d === parts[parts.length - 1][0] ? `<div' \
+  $'${false ? `<div' \
+  $'au téléphone, et un paiement pour deux factures : le millime se solde sur la dernière'
+prouver $'V40Q — « Avant d\'envoyer » tait la clause restée en français' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (clausesFr.length) points.push(' \
+  $'      if (false) points.push(' \
+  $'un contrat en anglais a ses clauses en anglais ; la clause réécrite reste, et l\'écran dit qu\'elle est en français'
+
+# 1.390.396 — la mention du timbre, relue : les sigles avec leurs points, et le numéro de l'autorisation (docs/facture-details.md).
+prouver $'V37K — « S.N.C. » porte la mention que « SNC » ne porte pas' modules/socle/moteur/core-2.js \
+  $'S(\\.\\s?)?N(\\.\\s?)?C|' \
+  $'SNC|' \
+  $'une société de personnes ou un GIE, avec ou sans points, ou en toutes lettres'
+prouver $'V37L — un groupement d\'intérêt économique en toutes lettres porte la mention' modules/socle/moteur/core-2.js \
+  $'|groupements? d.? ?interets? economiques?/' \
+  $'/' \
+  $'une société de personnes ou un GIE, avec ou sans points, ou en toutes lettres'
+prouver $'V37M — l\'autorisation du timbre pousse la signature et ajoute une page' modules/socle/moteur/core-2.js \
+  $'  .card.a-declare .grand { margin-top: .9mm; padding-top: 1.2mm; }\n' \
+  $'' \
+  $'la mention ne déplace rien : la case de signature reste à sa place, et aucune facture ne gagne de page'
+prouver $'V37N — l\'autorisation du timbre se coupe où elle peut' modules/socle/moteur/core-2.js \
+  $'display: block; width: 0; white-space: nowrap; font-size: 6.6pt;' \
+  $'display: block; font-size: 6.6pt;' \
+  $'la mention ne déplace rien : la case de signature reste à sa place, et aucune facture ne gagne de page'
+
+# 1.390.397 — « Total voulu » : la remise en montant (docs/facture-details.md).
+prouver $'V41A — l\'écran ignore la remise en montant' modules/socle/moteur/core-1.js \
+  $'rd(enMontant ? discountable * enMontant.montant / enMontant.sur : discountable' \
+  $'rd(discountable' \
+  $'« 600 tout rond » : la remise au millime, et le total juste, à l\'écran comme au serveur'
+prouver $'V41B — au serveur, un avoir partiel reprend toute la remise en montant' moteur/piece.ts \
+  $'diviserArrondi(remisable * p.remiseMontant.montant, p.remiseMontant.sur)' \
+  $'p.remiseMontant.montant' \
+  $'écran et serveur, le même millime : 3 000 pièces tirées au hasard, sur leur base et sur une part (un avoir)'
+prouver $'V41C — un total qui ne tombe pas juste se dit juste' modules/socle/moteur/core-1.js \
+  $'juste: mieux.ecart < 0.0005' \
+  $'juste: true' \
+  $'un total que la TVA saute rend le plus proche, à un millime, et le dit'
+prouver $'V41D — à égalité, le total voulu prend le plus haut des deux' modules/socle/moteur/core-1.js \
+  $'&& total < mieux.total)' \
+  $'&& total > mieux.total)' \
+  $'un total que la TVA saute rend le plus proche, à un millime, et le dit'
+prouver $'V41E — un total voulu plus haut que les lignes invente une remise' modules/socle/moteur/core-1.js \
+  $'    if (but > plein.totalTTC + 0.0005) return { trop: true, plein: plein.totalTTC };\n' \
+  $'' \
+  $'trop haut, trop bas, rien à remiser : aucune remise inventée'
+prouver $'V41F — ce qu\'on tire d\'une pièce perd sa remise en montant' modules/socle/moteur/core-1.js \
+  $'return m ? { ...SANS_REMISE, discountAmount: m.montant, discountOn: m.sur } : {' \
+  $'return {' \
+  $'ce qu\'on tire de la pièce garde la remise : son solde au millime, un avoir partiel à sa part, un pour cent là où il en faut un'
+prouver $'V41G — la pièce imprime le pour cent à rallonge d\'une remise en montant' modules/socle/moteur/core-2.js \
+  $'${t.discountEnMontant ? \'\' : ` ${pct(t.discountRate)}${pc}`}' \
+  $'${` ${pct(t.discountRate)}${pc}`}' \
+  $'la pièce imprimée dit la remise en montant, sans pour cent inventé'
+prouver $'V41H — le serveur ignore la remise en montant' serveur/v10/dossier.ts \
+  $'...(remiseEnMontant(doc) ? { remiseMontant:' \
+  $'...(doc.jamais ? { remiseMontant:' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41I — la remise en montant d\'une facture émise se change' serveur/v10/dossier.ts \
+  $'\'discountRate\', \'discountAmount\', \'discountOn\', \'withholdingRate\'' \
+  $'\'discountRate\', \'withholdingRate\'' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41J — l\'empreinte d\'une facture ne porte pas sa remise en montant' serveur/ventes/pieces.ts \
+  $'    // (1.390.397, M58) La remise en montant, quand il y en a une : l\'empreinte des pièces d\'avant ne change pas.\n    ...(p.remise ? { remiseMontant: p.remise } : {}),\n' \
+  $'' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41K — l\'espace du client perd la remise en montant' serveur/ventes/espace.ts \
+  $'  \'discountAmount\', \'discountOn\',\n' \
+  $'' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41L — un ticket se remise en montant, sans la limite du caissier' serveur/v10/dossier.ts \
+  $' || ((ticket || options.retour === true) && remiseEnMontant(doc))' \
+  $'' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41M — une remise en montant plus grande que ses lignes passe' serveur/v10/dossier.ts \
+  $'if (montant < 0n || montant > sur) throw' \
+  $'if (sur < 0n) throw' \
+  $'la facture fait 600 tout rond, se scelle avec sa remise ; l\'avoir en porte la part ; un montant de travers se refuse'
+prouver $'V41N — le bouton promet le total voulu, pas celui que la facture fera' modules/socle/ecrans/entreprise/app-1.js \
+  $'prete ? `Prendre ${dit(prete.total)}`' \
+  $'prete ? `Prendre ${dit(prete.voulu)}`' \
+  $'651 ne tombe pas juste : la fenêtre donne 650,999 et dit ce que devient le millime ; l\'encaissement le solde'
+prouver $'V41O — un pour cent tapé laisse la remise en montant' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (e && e.target && e.target.name === \'discountRate\') { delete doc.discountAmount; delete doc.discountOn; }\n' \
+  $'' \
+  $'à l\'ordinateur : 600 tout rond, enregistré, émis, imprimé ; un pour cent tapé le remplace, « Annuler » le rend'
+prouver $'V41P — la case de la remise dit 0 % sous un total voulu' modules/socle/ecrans/entreprise/app-1.js \
+  $'er.value = frChiffre(C.tauxDeRemise(doc));' \
+  $'er.value = frChiffre(doc.discountRate || 0);' \
+  $'à l\'ordinateur : 600 tout rond, enregistré, émis, imprimé ; un pour cent tapé le remplace, « Annuler » le rend'
+prouver $'V41Q — un devis au total rond tait le timbre que la facture ajoute' modules/socle/ecrans/entreprise/app-1.js \
+  $'${remise.stamp ? \', timbre compris\' : \'\'}.${paiera(r)}`)' \
+  $'${remise.stamp ? \', timbre compris\' : \'\'}.`)' \
+  $'au téléphone, un devis : ce que la facture y ajoute se dit avant, et la facture tirée du devis garde la remise'
+prouver $'V41R — la facture tirée d\'un devis perd sa remise en montant' modules/socle/ecrans/entreprise/app-1.js \
+  $'discountRate: 0, ...(remise || {}), notes:' \
+  $'discountRate: 0, notes:' \
+  $'au téléphone, un devis : ce que la facture y ajoute se dit avant, et la facture tirée du devis garde la remise'
+
 # 1.390.392 — la facture d'un ticket, à l'écran et sur le papier (docs/caisse.md).
 prouver $'V36U : un ticket se duplique, sa vente compte deux fois' modules/socle/ecrans/entreprise/app-1.js \
   $'${!isAv && !C.estTicket(doc) ? `<button id="dup">' $'${!isAv ? `<button id="dup">' $'le comptoir la fait en trois gestes'
@@ -39529,6 +39775,10 @@ prouver $'V38C : après un refus du serveur, le curseur ne revient pas au compta
   $'dire(plainError(e)); auComptage(); }' $'dire(plainError(e)); }' $'au comptoir : familles, douchette, article libre, attente'
 prouver $'V38D : Entrée répond « oui » à « Le tiroir est vide ? »' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (oui) oui.onkeydown = ' $'if (false) oui.onkeydown = ' $'au comptoir : familles, douchette, article libre, attente'
+prouver $'V41S — « Total voulu » reste sur un devis déjà facturé' modules/socle/ecrans/entreprise/app-1.js \
+  $' && t.discountBase > 0 && !dejaTiree()) {' \
+  $' && t.discountBase > 0) {' \
+  $'au téléphone, un devis : ce que la facture y ajoute se dit avant, et la facture tirée du devis garde la remise'
 
 # 1.390.397 : la prévision de trésorerie lit le crédit de TVA reporté, celui du dépôt quand un cabinet dépose (docs/cabinet.md).
 prouver $'P397A — la prévision fait sortir la TVA d\'un mois que le crédit reporté couvre' modules/socle/moteur/core-2.js \
@@ -39695,6 +39945,11 @@ prouver $'V41ZZH : « Fond corrigé » s\'affiche quand rien n\'a changé' modul
   $'toast(Number(r.fond) === Number(ss.fond) ?' $'toast(false ?' "$V41P4"
 prouver $'V41ZZI : l\'aide dit de faire deux tickets' modules/socle/aide/guide.js \
   $'<h3>Ce que la caisse ne fait pas</h3>\n<p>' $'<h3>Ce que la caisse ne fait pas</h3>\n<p>Pas de paiement en plusieurs modes sur un même ticket (fais deux tickets). ' $'l\'aide de la Caisse dit ce que l\'écran fait'
+
+prouver $'V40R — l\'espace du client laisse en français le mois d\'une facture de contrat en anglais' serveur/ventes/espace.ts \
+  $'  if (objet(document) && document.recurringId) d.contrat = true;\n' \
+  $'' \
+  $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
 
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été

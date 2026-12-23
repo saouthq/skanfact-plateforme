@@ -306,7 +306,7 @@
           <label class="field">${lbl('Validité des devis', 'doc.quoteValidity')}${rgSuff(`<input type="number" name="quoteValidityDays" value="${h(c.quoteValidityDays)}" min="0" class="num">`, 'jours')}</label>
           <label class="field">${lbl(`<span>Retenue à la source, par défaut ${RG_AVERIF}</span>`, 'doc.withholdingDefault')}${withholdingSelect('defaultWithholdingRate', c.defaultWithholdingRate)}</label>
           ${/* (1.390.392) Une société seulement : c'est elle dont les factures portent la mention. */''}
-          <label class="field span-2" id="z-timbre-declare"${C.timbreSurDeclaration(c) ? '' : ' hidden'}>${lbl(`<span>Autorisation de payer le timbre sur déclaration ${RG_AVERIF}</span>`, 'doc.autorisationTimbre')}<input type="text" name="autorisationTimbre" value="${h(c.autorisationTimbre || '')}" placeholder="facultatif, ex. 1234 du 12/03/2024"></label>
+          <label class="field span-2" id="z-timbre-declare"${C.timbreSurDeclaration(c) ? '' : ' hidden'}>${lbl(`<span>Autorisation de payer le timbre sur déclaration ${RG_AVERIF}</span>`, 'doc.autorisationTimbre')}<input type="text" name="autorisationTimbre" maxlength="40" value="${h(c.autorisationTimbre || '')}" placeholder="facultatif, ex. 1234 du 12/03/2024"></label>
         </div>
         <p class="aide-l">La retenue se calcule sur le total TTC, timbre non compris ; elle se change sur chaque facture et pour chaque client.</p></div>
       ${rgCarte('p-numerotation', info('doc.numerotation'), `Tu facturais déjà ailleurs ? Indique ta dernière pièce de ${annee} : la suivante continue, au lieu de repartir à 001.`)}

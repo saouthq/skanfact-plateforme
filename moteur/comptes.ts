@@ -53,6 +53,9 @@ export const PLAN_PAR_DEFAUT = {
   repriseSubventions: '739',
   pertesChange: '655',
   gainsChange: '755',
+  // (1.390.394) Le millime qui solde une facture après un paiement. À VÉRIFIER avec le comptable (le sous-compte exact).
+  ecartsPerte: '63',
+  ecartsGain: '73',
   // (1.361.0) La traite reçue d'un client (ou remise à un fournisseur) avant son échéance : la créance quitte le 411 (la
   // dette, le 401) le jour de la traite, et la banque solde le 413 (le 403) à l'échéance. À VÉRIFIER avec le comptable.
   effetsARecevoir: '413',

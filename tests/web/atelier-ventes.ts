@@ -82,9 +82,10 @@ export function atelier(nom: string, avant?: (admin: pg.Client) => Promise<unkno
     return { ent, lire, objet, changer, emettre };
   };
   // Une page ouverte sur l'écran voulu, sans visite guidée ; ses erreurs se lisent dans `erreurs`.
-  const ouvrir = async (jeton: string, ent: string, hash: string, o: BrowserContextOptions & { avant?: (p: Page) => Promise<unknown> } = {}) => {
-    const { avant: faire, ...options } = o;
-    const cx: BrowserContext = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis', ...options });
+  // `chrome` : un autre navigateur que celui de l'essai (une machine réglée autrement).
+  const ouvrir = async (jeton: string, ent: string, hash: string, o: BrowserContextOptions & { avant?: (p: Page) => Promise<unknown>; chrome?: Browser } = {}) => {
+    const { avant: faire, chrome, ...options } = o;
+    const cx: BrowserContext = await (chrome ?? navigateur).newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis', ...options });
     await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) { sessionStorage.setItem('skanfact.jeton', j); localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); } }, jeton);
     await cx.addInitScript(() => { const x = new URLSearchParams(location.search).get('e'); if (x) sessionStorage.setItem('skanfact.essai_tel_quel', x); });
     const p = await cx.newPage();

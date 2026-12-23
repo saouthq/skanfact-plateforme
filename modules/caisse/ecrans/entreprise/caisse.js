@@ -860,7 +860,7 @@ window.SkanCaisse = function (o) {
             close();
             toast(`${C.money(n, cur)} reçus de ${compte.nom}${Number(r.du) ? ` : reste ${C.money(Number(r.du), cur)} à payer` : ' : son compte est soldé'}.`);
             if (mode === 'especes') ouvrirLeTiroir({ siReglee: true });
-            recuDuCompte({ nom: compte.nom, date: C.today(), montant: n, mode, pieces: r.pieces, reste: r.du });
+            recuDuCompte({ nom: compte.nom, lang: ((avecClients().clients || []).find(c => c.id === client) || {}).lang, date: C.today(), montant: n, mode, pieces: r.pieces, reste: r.du });
           } catch (e) { b.disabled = false; $('#dt-refus', root).textContent = plainError(e); }
         };
         dessiner(); $('#dt-q', root).focus();

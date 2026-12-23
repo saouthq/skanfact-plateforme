@@ -532,7 +532,7 @@
   window.__societe = () => company();
   const clientName = id => (clientById(id) || {}).name || '—';
   // (maquette de l'avoir) Les motifs proposés ; « Autre motif… » laisse taper le sien.
-  const MOTIFS_AVOIR = ['Prestation non faite', 'Remise accordée', 'Retour de marchandise', 'Erreur de prix', 'Annulation totale'];
+  const MOTIFS_AVOIR = C.MOTIFS_AVOIR.map(([fr]) => fr);
   // Le nom du client d'une pièce ; une facture « de passage » n'a pas de fiche : le nom tapé sur la pièce.
   // (1.313.0) Un ticket, ou le retour d'un article de caisse, sans client : « Vente au comptoir », jamais « — ».
   // (1.390.389) La règle vit dans le moteur (`nomClientDe`) : les journaux et les statistiques la lisent aussi.
@@ -2376,6 +2376,8 @@
   // affiché qui suit la facture, comme la commande fournisseur « reçue et facturée » (1.357.2).
   function etatAffichePiece(doc) {
     const st = effStatus(doc);
+    // (1.390.395, Y41) Une proforma dont la facture est émise est « facturée » : elle restait « à finir et envoyer ».
+    if (doc && doc.type === 'proforma' && st !== 'annulée') return C.factureDeLaProforma(data, doc) ? 'facturée' : st;
     if (!doc || doc.type !== 'livraison' || !C.BON_LIVRE.includes(st)) return st;
     const f = C.factureDuBon(data, doc);
     // (1.390.84, CALCV-4) Facturé pour une partie seulement : il le dit, et il reste à facturer.
@@ -2383,7 +2385,7 @@
   }
   function statusBadge(doc) { return badge(etatAffichePiece(doc), doc && doc.type); }
   // (1.358.0) « poche » n'est pas un mode de la liste : c'est un achat payé avec l'argent personnel du gérant (`C.POCHE`).
-  function methodLabel(m) { if (m === 'poche') return 'De ta poche'; if (m === 'bon') return 'Bon d\'achat'; const x = C.PAYMENT_METHODS.find(p => p[0] === m); return x ? x[1] : (m || ''); }
+  function methodLabel(m) { if (m === 'poche') return 'De ta poche'; if (m === 'bon') return 'Bon d\'achat'; if (m === 'ecart') return 'Écart d\'arrondi'; const x = C.PAYMENT_METHODS.find(p => p[0] === m); return x ? x[1] : (m || ''); }
 
   // (1.390.302) Encaisser une facture d'avant SkanFact (importée) : en tout ou en partie, le jour où l'argent arrive. Le
   // règlement se range dans la facture d'avant ; la Trésorerie et les écritures le lisent là. Le refus dit ce qui ne va
@@ -5791,7 +5793,7 @@
     if (d.type === 'avoir') { const f = d.creditOf && docById(d.creditOf); return `<span class="mu">${f && f.number ? `sur ${h(f.number)}` : '—'}</span>`; }
     // (1.361.0) Une traite que la banque n'a pas encore encaissée : « payée le 15/01 », c'était une date future.
     if (st === 'payée' && effetEnAttente(d)) return effetCourt(effetEnAttente(d));
-    if (st === 'payée') { const le = (d.payments || []).map(p => p.date).filter(Boolean).sort().pop(); return `<span class="mu">${le ? `payée le ${lfJm(le)}` : 'payée'}</span>`; }
+    if (st === 'payée') { const le = (d.payments || []).filter(p => !C.estEcart(p)).map(p => p.date).filter(Boolean).sort().pop(); return `<span class="mu">${le ? `payée le ${lfJm(le)}` : 'payée'}</span>`; }
     if (st === 'annulée') { const a = balance(d).credits.map(x => x.number).filter(Boolean); return `<span class="mu">${a.length ? `par ${h(a.join(', '))}` : 'annulée'}</span>`; }
     if (!d.dueDate) return '<span class="mu">—</span>';
     if (st === 'brouillon') return `<span class="mu">${lfJm(d.dueDate)}</span><small>prévue, fixée à l'émission</small>`;
@@ -6301,7 +6303,9 @@
   // TVA, remise de la ligne). Un devis déjà parti chez lui, changé ensuite : son lien montre la version du jour (l'espace lit le
   // dossier), mais le message qu'il a reçu disait l'autre, et personne ne le lui a dit. L'éditeur le dit pendant la saisie, et
   // après, jusqu'à ce qu'on le renvoie.
-  const empreinteDevis = d => JSON.stringify([d.date || '', d.dueDate || '', d.subject || '', Number(d.discountRate) || 0, d.notes || '',
+  // (1.390.397) La remise de la pièce pour comparer deux versions : son pour cent, ou le montant d'un « Total voulu » et sa base.
+  const remiseLue = d => { const m = C.remiseEnMontant(d); return m ? `${m.montant}/${m.sur}` : Number((d || {}).discountRate) || 0; };
+  const empreinteDevis = d => JSON.stringify([d.date || '', d.dueDate || '', d.subject || '', remiseLue(d), d.notes || '',
     (d.lines || []).map(l => [l.kind || '', l.label || '', l.description || '', Number(l.qty) || 0, l.unit || '', C.round3(Number(l.unitPrice) || 0), Number(l.vatRate) || 0, Number(l.discount) || 0])]);
   const envoisDuDevis = d => ((d && d.emails) || []).filter(x => !/^relance/.test(x.kind || ''));
   const devisChezLeClient = d => !!d && d.type === 'devis' && envoisDuDevis(d).length > 0 && ['envoyé', 'expiré'].includes(effStatus(d));
@@ -6654,7 +6658,7 @@
       // taux sur sa base entière) ; une pièce d'avant, sans ce champ, garde la sienne (core.js, `computeTotals`).
       calcul: 2
     };
-    if (type === 'contrat') d.clauses = { ...C.DEFAULT_CLAUSES };
+    if (type === 'contrat') d.clauses = C.clausesDuContrat(d, company());
     if (type === 'livraison') d.hidePrices = true;
     return d;
   }
@@ -6880,7 +6884,7 @@
       const ligne = (k, v) => `<div class="lp-ligne"><dt>${k}</dt><dd>${v}</dd></div>`;
       const nuR = v => C.money(v, null, C.decimalsFor(cur));
       const conditions = [
-        Number(doc.discountRate) ? `remise ${pct(doc.discountRate)} %` : '',
+        t.discountEnMontant ? `remise de ${C.money(t.discount, cur)}` : Number(doc.discountRate) ? `remise ${pct(doc.discountRate)} %` : '',
         t.withholding ? `retenue à la source ${C.money(t.withholding, cur)}` : '',
         t.stamp ? `timbre fiscal ${C.money(t.stamp, cur)}` : '',
         cur !== company().currency && doc.exchangeRate ? `1 ${h(cur)} = ${h(tauxLu(doc.exchangeRate))} ${h(company().currency)}` : ''].filter(Boolean);
@@ -7005,7 +7009,9 @@
     const title = titreHistoire ? titreHistoire : (isInv || isAv) && doc.number && !isNew ? doc.number : isNew || ((isInv || isAv) && !doc.number) ? (isQ ? 'Nouveau devis' : isInv ? (C.estLiberal(company()) ? 'Nouvelle note d\'honoraires' : 'Nouvelle facture') : isAv ? 'Nouvel avoir' : NEW_TITLES[doc.type]) : docLabel(doc);
     // (1.357.3) La case Statut d'un bon facturé dit « Signé · facturé » : la pastille dit « Facturé », la case disait
     // « Signé » à côté. La VALEUR ne change pas (on ne choisit pas « facturé » : la facture le dit).
-    const optionStatutPiece = st => `${optionStatut(st, doc.type)}${isDelivery && stored && st === doc.status && etatAffichePiece(stored) !== doc.status && /^facturé/.test(etatAffichePiece(stored)) ? ' · ' + etatAffichePiece(stored) : ''}`;
+    // (1.390.395, Y41) Une proforma facturée aussi ; restée en brouillon, elle dit seulement « Facturée ».
+    const proformaFacturee = isProforma && !!stored && etatAffichePiece(stored) === 'facturée';
+    const optionStatutPiece = st => proformaFacturee && st === doc.status ? (st === 'brouillon' ? 'Facturée' : `${optionStatut(st, doc.type)} · facturée`) : `${optionStatut(st, doc.type)}${isDelivery && stored && st === doc.status && etatAffichePiece(stored) !== doc.status && /^facturé/.test(etatAffichePiece(stored)) ? ' · ' + etatAffichePiece(stored) : ''}`;
     const statusCell = isQ || isExtra
       ? `<label class="field">${lbl('Statut', isQ ? 'ed.statusQuote' : 'ed.statusExtra')}<select name="status">${C.STATUSES[doc.type].map(st => `<option value="${h(st)}" ${st === doc.status ? 'selected' : ''}>${h(optionStatutPiece(st))}</option>`).join('')}</select></label>`
       : `<div class="field">${lbl('Statut', isInv ? 'ed.statusInvoice' : '')}<div class="status-cell">${isNew || doc.status === 'brouillon' ? `${badge('brouillon')}<span class="small muted">numéro attribué à l'émission</span> ${info('ed.draftNumber')}` : (isInv ? statusBadge(stored) : badge(doc.status, doc.type))}</div></div>`;
@@ -7048,7 +7054,7 @@
     // quelque chose à enregistrer, quand l'étape suivante est de l'ENVOYER. « Enregistrer » redevient
     // principal dès qu'on modifie (`touch`), et l'envoi cède alors la place.
     const envoiSuivant = !isNew && !figee && !devisFacturable && doc.status === 'brouillon' && !!doc.number
-      && (isQ || doc.type === 'proforma' || doc.type === 'contrat');
+      && (isQ || (doc.type === 'proforma' && !proformaFacturee) || doc.type === 'contrat');
     const facturerMenu = !isNew && isQ
       ? (devisFacturable
         ? `<div class="colle-bouton"><button class="btn btn-primary" id="convert">Facturer ce devis</button>${info('ed.convert')}
@@ -7194,6 +7200,12 @@
       const changeLui = (x, y) => !o || JSON.stringify(x ?? '') !== JSON.stringify(y ?? '');
       const dire = (k, v) => k === 'clientId' ? nomClientPiece({ clientId: v }) : k === 'unitPrice' ? C.money(Number(v) || 0, cur) : ['discount', 'discountRate', 'withholdingRate', 'vatRate'].includes(k) ? `${pct(Number(v) || 0)} %` : k === 'date' || k === 'dueDate' ? (v ? C.fmtDate(v) : '—') : String(v ?? '—');
       ['date', 'dueDate', 'subject', 'clientId', 'discountRate', 'withholdingRate', 'notes'].forEach(k => { if (JSON.stringify(a[k] ?? '') !== JSON.stringify(b[k] ?? '')) out.push({ quoi: NOMS_CHAMP[k], toi: dire(k, a[k]), lui: dire(k, b[k]), sien: changeLui(o && o[k], b[k]) }); });
+      // (1.390.397, M58) La remise d'un « Total voulu » est un montant : l'écart se dit en montant.
+      const enMontant = d => { const m = C.remiseEnMontant(d); return m ? C.money(m.montant, cur) : `${pct(Number((d || {}).discountRate) || 0)} %`; };
+      if ((C.remiseEnMontant(a) || C.remiseEnMontant(b)) && remiseLue(a) !== remiseLue(b)) {
+        const i = out.findIndex(x => x.quoi === NOMS_CHAMP.discountRate); if (i >= 0) out.splice(i, 1);
+        out.push({ quoi: NOMS_CHAMP.discountRate, toi: enMontant(a), lui: enMontant(b), sien: changeLui(o && remiseLue(o), remiseLue(b)) });
+      }
       const la = a.lines || [], lb = b.lines || [], lo = (o && o.lines) || [];
       for (let i = 0; i < Math.max(la.length, lb.length); i++) {
         const x = la[i], y = lb[i];
@@ -7229,7 +7241,7 @@
       // (1.291.0) Une autre pièce prend son numéro à l'enregistrement ; ensuite la pastille dit son statut.
       if (isExtra) {
         if (!doc.number) return `<span class="badge brouillon ed-pill">Brouillon · numéro à l'enregistrement</span>`;
-        const st = stored && doc.type === 'livraison' ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || 'brouillon';
+        const st = stored && (isDelivery || isProforma) ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || 'brouillon';
         return `<span class="badge ${h(st)} ed-pill">${h(C.statusLabel(st, doc.type).replace(/^./, c => c.toUpperCase()))}</span>`;
       }
       return !stored || doc.status === 'brouillon'
@@ -7419,6 +7431,12 @@
         const impayeG = rjG ? ` ${rjG.method === 'traite' ? 'L\'effet' : rjG.method === 'cheque' ? 'Le chèque' : 'Le paiement'}${pRjG && pRjG.reference ? ` ${h(pRjG.reference)}` : ''} de ${argentLu(-rjG.amount, cur)} est revenu impayé le ${lfJm(rjG.date)}.` : '';
         // « Le dernière relance est prêt » : le libellé est féminin, sauf le rappel.
         const pretG = lvl => ({ 1: 'Le rappel est prêt', 2: 'La relance est prête', 3: 'La dernière relance est prête' })[lvl] || 'La relance est prête';
+        // (1.390.394, M52) Il ne reste que l'arrondi de la TVA : on ne relance pas pour un millime, on le solde.
+        const ecG = ecartDe(stored);
+        if (ecG) return `<div class="panel ed-geste" id="ed-geste">${net}<button type="button" class="btn btn-primary btn-grand" data-solder>${lfIc('coche', 17, 2.4)}${libelleSolder(ecG.montant, cur)}</button>
+          <p class="ed-phrase">${ouEnEst} C'est l'arrondi de la TVA : le solder ne demande rien au client, et la facture est payée.</p>
+          <div class="ed-deux"><button class="btn" id="pay">${lfIc('carte', 15)}Enregistrer un paiement</button></div>
+          <p class="ed-phrase ed-tous">Tous les gestes de la facture : ⋯ en haut à droite.</p>${tous}</div>`;
         if (echueG && !echueG.snoozed && !echueG.attente && !echueG.litige) {
           return `<div class="panel ed-geste" id="ed-geste">${net}<button class="btn btn-primary btn-grand" id="ed-relancer">${lfIc('cloche', 17)}Relancer ${h(nomClientPiece(doc) || 'le client')}…</button>
           <p class="ed-phrase">${ouEnEst}${impayeG} ${pretG(echueG.level)} à partir ; un paiement arrivé se note à côté.</p>
@@ -7634,7 +7652,7 @@
         factureEtape,
       ] : [
         { t: 'Créée', fait: true, d: lfJm(doc.date) },
-        { t: 'Envoyée', fait: !!envois.length || st === 'envoyée', d: envois.length ? lfJm(envois[envois.length - 1].date) : st === 'envoyée' ? 'marquée envoyée' : 'pas encore' },
+        { t: 'Envoyée', fait: !!envois.length || st === 'envoyée' || proformaFacturee, d: envois.length ? lfJm(envois[envois.length - 1].date) : st === 'envoyée' ? 'marquée envoyée' : proformaFacturee ? 'sans envoi noté' : 'pas encore' },
         ...(liv.length ? [{ t: 'Livrée', fait: true, d: liv.map(x => `<a href="#/doc/${h(x.id)}">${h(x.number || 'bon en brouillon')}</a>`).join(', ') }] : []),
         factureEtape,
       ];
@@ -7662,7 +7680,7 @@
       const envois = (stored.emails || []).filter(x => !/^relance/.test(x.kind || ''));
       const dernier = envois[envois.length - 1];
       if (!dernier) return '';
-      const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
+      const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, C.remiseDe(doc)), company());
       const manque = [tf.stamp ? 'timbre' : '', tf.withholding ? 'retenue' : ''].filter(Boolean);
       const l = [
         dernier.canal === 'whatsapp' ? `Le devis par WhatsApp, le ${lfJm(dernier.date)}` : `${ceQuiEstParti(dernier)}, le ${lfJm(dernier.date)}`,
@@ -7871,7 +7889,7 @@
           ${isContract ? `<div class="panel"><h2>Clauses du contrat ${info('ed.clauses')}</h2>
             <p class="small muted mb">Ces textes s'impriment sur le contrat, numérotés dans l'ordre. Vide un champ pour retirer la clause. Ce sont des formulations courantes, pas un conseil juridique : <em>à faire relire par un juriste ou ton comptable</em> avant la première signature.</p>
             <form id="f-clauses">${C.CLAUSE_LABELS.map(([k, label]) =>
-              `<label class="field mb">${h(label)}<textarea name="${k}" rows="2" ${ro}>${h((doc.clauses || {})[k] || '')}</textarea></label>`).join('')}
+              `<label class="field mb"><span class="fl">${h(label)}<span class="rib-note" data-clause-fr="${k}"></span></span><textarea name="${k}" rows="2" ${ro}>${h(C.clausesDuContrat(doc, company())[k] || '')}</textarea></label>`).join('')}
             <button type="button" class="btn btn-sm" id="reset-clauses">Revenir aux textes proposés</button></form></div>` : ''}
           <!-- Une pièce jointe se joint AVANT l'enregistrement (8.5.1) : la pièce neuve a déjà son
                identifiant. La liste vit dans la pièce en cours jusqu'à l'enregistrement, et part
@@ -8110,6 +8128,13 @@
 
     // --- lignes
     const linesBody = $('#lines');
+    // (1.390.394, M15) « Prendre 650,001 » : le prix TTC voisin devient celui de la ligne.
+    linesBody.addEventListener('click', e => {
+      const b = e.target.closest('[data-ttc-voisin]'), l = b && doc.lines[Number(b.closest('tr').dataset.i)];
+      if (!l) return;
+      l.puTtc = Number(b.dataset.ttcVoisin); l.unitPrice = C.htDeTtc(l.puTtc, l.vatRate); l.prixManuel = true;
+      touch(); drawLines();
+    });
     const openDesc = new Set();   // lignes dont la description est dépliée
     doc.lines.forEach((l, i) => { if (l.description) openDesc.add(i); });
     // Ce que « choisir un article » pose sur une ligne EXISTANTE : la même chose que le sélecteur du
@@ -8240,8 +8265,17 @@
       const lib = (C.LINE_UNITS.find(x => x[0] === u) || [u, u])[1].replace(/\s*\([^)]*\)$/, '');
       return C.uniteAccordee(Number(l.qty) || 0, lib);
     };
+    // (1.390.394, M15) « 650,000 » tapé au-dessus d'une ligne à 649,999, sans un mot : la phrase dit pourquoi, et propose l'autre prix
+    // qui tombe juste, à côté de celui que la ligne fait. Gardé tel quel, le millime se solde à l'encaissement.
+    const ditTtcNonTenu = l => {
+      const t = figee ? null : C.ttcNonTenu(l, doc, company()), m = v => C.money(v, null, C.decimalsFor(cur));
+      if (!t) return '';
+      const autre = t.bas === undefined ? 0 : t.fait === t.bas ? t.haut : t.bas;
+      return `${m(t.voulu)} TTC ne tombe pas juste hors taxe : la ligne fait ${m(t.fait)}${autre ? ` <button type="button" class="lien" data-ttc-voisin="${autre}">Prendre ${m(autre)}</button>` : ''}`;
+    };
     const reperesCharte = (l, ventes, i) => {
-      const r = [];
+      const r = [], rond = ditTtcNonTenu(l);
+      if (rond) r.push(`<span class="dit">${rond}</span>`);
       // (DIR-12, issue 8) Une quantité négative sur une facture ou un devis se DIT sous la ligne, pendant la frappe : elle
       // passait en silence. Reprendre de la marchandise, rendre de l'argent : un avoir.
       if ((isInv || isQ) && !l.noDiscount && (Number(l.qty) || 0) < 0) r.push('<span class="alerte">quantité négative : pour reprendre de la marchandise ou rendre de l\'argent, fais un avoir</span>');
@@ -8535,6 +8569,7 @@
           <div class="tf-pied"><button type="button" class="btn danger" data-tf-suppr>${lfIc('annuler', 15)}Supprimer</button><button type="button" class="btn btn-primary" data-tf-ok>Valider</button></div></div>`;
       const ch = sel => $(sel, voile);
       // Ce que la feuille calcule, réécrit autour de la case qu'on tape (`tapee`), jamais dedans.
+      let totEcrit = '';
       const rafraichir = tapee => {
         if (titre) return;
         const tt = total(), libre = !remises.includes(brouillon.discount), rem = ch('[data-tf-rem]');
@@ -8549,7 +8584,13 @@
           if (autre) { b.hidden = ouverte; b.textContent = libre ? pct(brouillon.discount) + ' %' : 'Autre…'; }
         });
         $$('[data-tva]', voile).forEach(b => b.classList.toggle('on', brouillon.vatRate === Number(b.dataset.tva)));
-        ch('.tf-tot').innerHTML = `<span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTaxe ? '' : ' HT'}</b>${sansTaxe ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}`;
+        // Un prix TTC tapé ici, ou celui que la ligne portait déjà et qu'on n'a pas touché.
+        const rond = ditTtcNonTenu({ ...l, ...brouillon, puTtc: prixTape ? ttcTape : l.puTtc });
+        // Récrit seulement s'il change : la case quittée se relit, et « Prendre 650,001 » disparaissait sous le doigt qui l'appuyait.
+        const tot = `<span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTaxe ? '' : ' HT'}</b>${sansTaxe ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${rond ? `<small id="tf-rond">${rond}</small>` : ''}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}`;
+        if (tot !== totEcrit) { ch('.tf-tot').innerHTML = tot; totEcrit = tot; }
+        const voisin = ch('[data-ttc-voisin]');
+        if (voisin) voisin.onclick = () => { ttcTape = Number(voisin.dataset.ttcVoisin); prixTape = 'ttc'; brouillon.unitPrice = htDuTtc(ttcTape); rafraichir(); };
         const note = ch('#tf-reste');
         if (note) {
           const reste = C.round3(facturee.qte - facturee.repris - brouillon.qty), u = n => `${pct(n)} ${C.uniteAccordee(n, l.unit || '')}`.trim();
@@ -8922,7 +8963,62 @@
     // Voir la note de l'éditeur d'achat : la fermeture de la liste déroulante émet un `change` anonyme
     // qui a déjà recopié le nouveau client dans `doc`. On mémorise donc le dernier client appliqué.
     let appliedClient = doc.clientId;
+    // (1.390.397, M58) La remise de la pièce, en % ou en montant (un « Total voulu ») : posée ici, jamais les deux à la fois.
+    function poserRemise(r) {
+      delete doc.discountAmount; delete doc.discountOn;
+      Object.assign(doc, r);
+      if (!C.remiseEnMontant(doc)) { delete doc.discountAmount; delete doc.discountOn; }
+      const champ = $('input[name=discountRate]', head); if (champ) champ.value = doc.discountRate || 0;
+    }
+    // Un devis ou une proforma déjà facturés (un acompte compris) ne se renégocient plus : leur facture ne bougerait pas.
+    const dejaTiree = () => proformaFacturee || (isQ && !!doc.id && (q => q.totales.length + q.acomptes.length + q.brouillons.length > 0)(piecesDuDevis(doc.id)));
+    // (1.390.397, M58) « Total voulu » : le total convenu avec le client, et la remise qui y mène. Le bouton porte le total que
+    // la pièce fera VRAIMENT : quand aucune remise ne tombe juste (la TVA arrondie saute un millime), c'est le plus proche.
+    function demanderTotal() {
+      const nom = isQ ? 'le devis' : isProforma ? 'la proforma' : 'la facture', Nom = nom[0].toUpperCase() + nom.slice(1);
+      const dit = v => C.money(v, cur), avant = C.computeTotals(doc, company());
+      const bande = (ton, titre, texte) => `<div class="bandeau ${ton}">${lfIc(ton === 'info' ? 'coche' : 'aide', 18)}<span class="txt"><b>${h(titre)}</b><span>${h(texte)}</span></span></div>`;
+      // Ce que le client versera, quand ce n'est pas le total : le timbre que la facture ajoute au devis, sa retenue.
+      const paiera = total => {
+        const p = { ...doc, ...total.remise };
+        const net = isQ ? C.computeTotals(invoiceFromQuote(p, p.lines, C.remiseDe(p)), company()) : C.computeTotals(p, company());
+        if (Math.abs(net.netToPay - total.total) < 0.0005) return '';
+        const de = [isQ && net.stamp ? `avec le timbre (${dit(net.stamp)})` : '', net.withholding ? `sa retenue déduite (${dit(net.withholding)})` : ''].filter(Boolean).join(' et ');
+        return ` ${isQ ? 'Sur la facture, ton' : 'Ton'} client paiera ${dit(net.netToPay)}${de ? `, ${de}` : ''}.`;
+      };
+      modal(`<h2>Total voulu</h2><p class="small muted">Le total TTC convenu avec ton client${avant.stamp ? ', timbre compris' : ''} : SkanFact trouve la remise qui y mène.${avant.discount ? ' Elle remplace celle de la pièce.' : ''}</p>
+        <form id="tv-f" class="ac-f" data-devise="${h(cur)}">
+          <label class="field">${lbl('Total TTC voulu', 'ed.totalVoulu')}<span class="in-u"><input type="text" inputmode="decimal" data-montant autocomplete="off" name="total" class="num montant grand" placeholder="${h(frMontant(avant.totalTTC, cur))}"><small>${h(cur)}</small></span></label>
+          <div id="tv-dit" aria-live="polite"></div>
+        </form>
+        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Prendre ce total</button></div>`, (root, close) => {
+        const f = $('#tv-f', root), champ = $('[name=total]', f), ok = $('#ok', root);
+        let prete = null, r = null;
+        f.oninput = () => {
+          r = String(champ.value).trim() && chiffreLisible(champ) ? C.totalVoulu(doc, lireMontant(champ.value), company()) : null;
+          prete = r && r.remise ? r : null;
+          ok.textContent = prete ? `Prendre ${dit(prete.total)}` : 'Prendre ce total';
+          const remise = prete ? C.computeTotals({ ...doc, ...prete.remise }, company()) : null;
+          $('#tv-dit', root).innerHTML = !r ? `<p class="small muted">Aujourd'hui, ${nom} fait ${h(dit(avant.totalTTC))}.</p>`
+            : r.trop ? bande('ambre', `Sans remise, ${nom} fait ${dit(r.plein)}`, 'Une remise ne fait que baisser le total : pour monter, change le prix d\'une ligne.')
+            : !prete ? bande('ambre', 'C\'est trop bas', `Remisée en entier, la pièce fait encore ${dit(r.plancher)}.`)
+            : r.juste ? bande('info', remise.discount ? `Une remise de ${dit(remise.discount)}, soit ${pct(remise.discountRate)} %` : 'Aucune remise à faire', `${Nom} fera ${dit(r.total)}${remise.stamp ? ', timbre compris' : ''}.${paiera(r)}`)
+            : bande('ambre', `${dit(r.voulu)} ne tombe pas juste avec la TVA`, `Le plus proche est ${dit(r.total)}, avec une remise de ${dit(remise.discount)}.${C.ecartASolder({ type: 'facture', currency: cur }, C.round3(r.total - r.voulu), company()) ? ` Le millime d'écart se solde à l'encaissement${isInv ? '' : ' de la facture'}.` : ''}${paiera(r)}`);
+        };
+        f.onsubmit = e => { e.preventDefault(); ok.click(); };
+        ok.onclick = () => {
+          if (!prete) return refus(champ, !r ? 'Écris le total convenu avec ton client.' : r.trop ? `Le total voulu dépasse celui de la pièce sans remise (${dit(r.plein)}).` : `Même remisée en entier, la pièce fait ${dit(r.plancher)}.`);
+          const remise = prete.remise, total = prete.total;
+          close(); poserRemise(remise); touch(); drawLines();
+          toast(`${Nom} fait ${dit(total)}.`);
+        };
+        f.oninput();
+        champ.focus();
+      });
+    }
     head.oninput = head.onchange = (e) => {
+      // Un pour cent tapé remplace le montant.
+      if (e && e.target && e.target.name === 'discountRate') { delete doc.discountAmount; delete doc.discountOn; }
       Object.assign(doc, formValues(head));
       touch();
       const setRateLabel = () => { const rf = $('#rate-field', head); rf.hidden = cur === company().currency; $('.rate-lbl', rf).textContent = `1 ${cur} = ? ${company().currency}`; };
@@ -9022,8 +9118,7 @@
         if (inv && !figee && (intactes || !doc.lines.some(l => String(l.label || '').trim() || Number(l.unitPrice)))) {
           const modele = creditDraftFrom(inv);
           if (intactes && doc.subject === objetRepris) doc.subject = '';
-          doc.lines = modele.lines; doc.discountRate = modele.discountRate; doc.withholdingRate = modele.withholdingRate; doc.calcul = modele.calcul; doc.export = modele.export;
-          const remise = $('input[name=discountRate]', head); if (remise) remise.value = modele.discountRate;
+          doc.lines = modele.lines; poserRemise(C.remiseDe(modele)); doc.withholdingRate = modele.withholdingRate; doc.calcul = modele.calcul; doc.export = modele.export;
           const retenue = $('select[name=withholdingRate]', head); if (retenue) retenue.innerHTML = withholdingOptions(modele.withholdingRate);
           if (!String(doc.subject || '').trim()) { doc.subject = modele.subject; objetRepris = modele.subject; const objet = $('input[name=subject]', head); if (objet) objet.value = modele.subject; }
           lignesReprises = JSON.stringify(doc.lines);
@@ -9060,6 +9155,8 @@
           } else setRateLabel();
         } else sel.disabled = taux.disabled = false;
       }
+      // Un montant donné dans une devise ne vaut rien dans une autre : la remise redevient son pour cent.
+      if (cur !== avantDevise && C.remiseEnMontant(doc)) poserRemise({ discountRate: C.tauxDeRemise(doc) });
       refreshTotals();
     };
     $('#notes').oninput = e => { doc.notes = e.target.value; touch(); schedulePreview(); };
@@ -9210,11 +9307,24 @@
     };
     const exportPossible = () => (isInv || isQ || isProforma) && !acompteTaxe();
     let previewTimer = null;
-    function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(drawPreview, 250); }
+    function schedulePreview() { majClauses(); clearTimeout(previewTimer); previewTimer = setTimeout(drawPreview, 250); }
+    // (1.390.395, Y43) Les clauses proposées suivent la langue du contrat et ce qu'il vend, tant qu'il est en brouillon ; la
+    // clause réécrite reste, et dit qu'elle est restée en français. La case où l'on tape ne change pas sous les doigts.
+    function majClauses() {
+      const f = $('#f-clauses'); if (!f || !isContract) return;
+      doc.clauses = C.clausesDuContrat(doc, company());
+      const enFrancais = C.clausesEnFrancais(doc, company()).map(([k]) => k);
+      C.CLAUSE_LABELS.forEach(([k]) => {
+        const ta = $(`textarea[name=${k}]`, f), note = $(`[data-clause-fr=${k}]`, f), v = doc.clauses[k] || '';
+        if (ta && ta !== document.activeElement && ta.value !== v) ta.value = v;
+        if (note) note.textContent = enFrancais.includes(k) ? 'Restée en français : le contrat est en anglais.' : '';
+      });
+      dessinerAvant();
+    }
     previewRedraw = schedulePreview;
     // Une pièce sans ligne ne doit rien (le panneau des totaux le dit, refreshTotals) : son aperçu ne compte pas non plus le
     // timbre, sinon deux endroits de la même page disaient deux montants (0,000 et 1,000).
-    const pieceApercue = () => (!doc.lines.some(l => !C.estTitre(l) && (String(l.label || '').trim() || Number(l.unitPrice))) && !isQ ? { ...doc, applyStamp: false } : doc);
+    const pieceApercue = () => (proformaFacturee && doc.status === 'brouillon' ? { ...doc, status: 'envoyée' } : !doc.lines.some(l => !C.estTitre(l) && (String(l.label || '').trim() || Number(l.unitPrice))) && !isQ ? { ...doc, applyStamp: false } : doc);
     function drawPreview() {
       const pv = $('#preview'); if (!pv || previewHidden) return; // masqué, ou l'utilisateur a quitté l'éditeur
       const html = C.documentHtml(pieceApercue(), clientById(doc.clientId), company(), { preview: true, stampText: stampFor(doc), zoom: Math.max(0.3, Math.floor((pv.clientWidth - 2) / 794 * 100) / 100) });
@@ -9419,14 +9529,18 @@
         if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && isAv) points.push([true, `Sous ${C.money(t.seuil, co.currency)} TTC : pas de retenue sur l\'avoir${doc.creditOf ? ', comme sur sa facture' : ''}`, '']);
         else if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && !isAv) points.push([true, `Sous ${C.money(t.seuil, co.currency)} TTC hors timbre (${C.money(C.round3((t.totalTTC || 0) - (t.stamp || 0)), doc.currency || co.currency)}) : pas de retenue sur la facture. Réglée avec d\'autres d\'un seul paiement de ce montant ou plus, la retenue peut s\'appliquer : À VÉRIFIER avec ton comptable, SkanFact ne la calcule pas sur un paiement groupé`, '']);
       }
+      const clausesFr = figee ? [] : C.clausesEnFrancais(doc, co);
+      if (clausesFr.length) points.push([false, `Contrat en anglais : ${clausesFr.length > 1 ? 'des clauses restent' : 'une clause reste'} en français (${C.liste(clausesFr.map(([, l]) => l))})`, '<button type="button" class="lien" data-avant="clauses">Voir</button>']);
       if (isQ) {
-        const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), co);
+        const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, C.remiseDe(doc)), co);
         points.push([!!String(doc.subject || '').trim(), String(doc.subject || '').trim() ? 'L\'objet dit ce que couvre le devis' : 'L\'objet est vide : le client lira d\'abord une ligne qui dit ce que couvre le devis', '']);
         points.push([true, `La facture fera ${C.money(tf.netToPay, cur)} à payer${tf.stamp || tf.withholding ? ` (${[tf.stamp ? 'timbre' : '', tf.withholding ? 'retenue' : ''].filter(Boolean).join(' et ')} compris)` : ''}`, '']);
       }
       el.innerHTML = `<h3>${isQ || (isExtra && envoiSuivant) ? 'Avant d\'envoyer' : isExtra ? 'Avant d\'enregistrer' : 'Avant d\'émettre'}</h3><ul>${points.map(([ok, txt, g]) => `<li class="${ok ? 'ok' : 'alerte'}">${lfIc(ok ? 'coche' : 'aide', 15, 2.4)}<span>${numerosInsecables(h(txt))}</span>${g}</li>`).join('')}</ul>`;
       const f = $('[data-avant=fiche]', el); if (f) f.onclick = () => allerParametres('entreprise', 'p-identite');
       const c = $('[data-avant=client]', el); if (c) c.onclick = ouvrirFicheClient;
+      const cf = $('[data-avant=clauses]', el);
+      if (cf) cf.onclick = () => { const ta = $(`#f-clauses textarea[name=${clausesFr[0][0]}]`); if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); } };
       const jm = $('[data-avant=jumelle]', el); if (jm) jm.onclick = () => navigate('#/doc/' + jm.dataset.id);
       const ex = $('[data-avant=export]', el);
       if (ex) ex.onclick = () => { passerEnExport(doc); touch(); drawLines(); if (majEtiquettesApres) majEtiquettesApres(); toast(`Vente à l'exportation : sans TVA${isQ ? '' : ', sans droit de timbre'}. La mention s'imprime sur ${isQ ? 'le devis, et la facture la reprendra' : isInv ? 'la facture' : 'la proforma'}.`); };
@@ -9616,7 +9730,7 @@
               ? `rien n'est dû sur ${h(leAutre)} : seule la facture se paie` : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>`;
         } else $('#totals').innerHTML = `<table class="ed-tot">
           <tr><td>Total HT</td><td>${nu(t.totalHT)}</td></tr>
-          ${t.discount ? `<tr><td>Remise ${pct(t.discountRate)} %</td><td>${t.discount < 0 ? '+\u00a0' : '−\u00a0'}${nu(Math.abs(t.discount))}</td></tr><tr><td>Net HT</td><td>${nu(t.netHT)}</td></tr>` : ''}
+          ${t.discount ? `<tr><td>Remise${t.discountEnMontant ? `<span class="muted">, soit ${pct(t.discountRate)} %</span>` : ` ${pct(t.discountRate)} %`}</td><td>${t.discount < 0 ? '+\u00a0' : '−\u00a0'}${nu(Math.abs(t.discount))}</td></tr><tr><td>Net HT</td><td>${nu(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)} % <small class="muted">(À VÉRIFIER)</small></td><td>${nu(t.fodec)}</td></tr>` : ''}
           ${lignesTva}
           ${doc.export && (isInv || isProforma) ? `<tr><td>Timbre fiscal · exonéré à l'export</td><td>—</td></tr>` : t.stamp ? `<tr><td>Timbre fiscal</td><td>${nu(t.stamp)}</td></tr>` : ''}
@@ -9633,7 +9747,7 @@
           // (1.387.73, issue 15 V-18) Un devis vide annonçait « Le client paiera 1,000 » : le timbre seul.
           if (!(t.totalTTC > 0.0005)) return '';
           const solde = pdq.acomptes.length > 0;
-          const tf = C.computeTotals(solde ? invoiceFromQuote(doc, C.settlementLines(doc, pdq.acomptes, data, company()), doc.discountRate) : invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
+          const tf = C.computeTotals(solde ? invoiceFromQuote(doc, C.settlementLines(doc, pdq.acomptes, data, company()), C.remiseDe(doc)) : invoiceFromQuote(doc, doc.lines, C.remiseDe(doc)), company());
           // Ce que les acomptes ôtent au devis, en TTC : la ligne qui fait tomber le compte juste (devis − acomptes + timbre − retenue).
           // (audit #30, MET2-7) Le montant que les acomptes ont VRAIMENT facturé (hors timbre), pas la différence : celle-ci
           // portait l'arrondi de TVA des deux pièces, et le client lisait un acompte déduit d'un millime qui n'existe sur
@@ -9651,6 +9765,11 @@
         })()}` : isExtra && !isProforma ? `<div class="ed-net"><span class="k">Total TTC</span><span class="v"><b>${nu(t.totalTTC)}</b> <small>${h(({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(cur)] || cur)}</small></span><span class="s">rien n'est dû sur ${h(leAutre)} : seule la facture se paie</span></div>` : `<div class="ed-net"><span class="k">${isAv ? 'Montant de l\'avoir' : 'Net à payer'}</span><span class="v"><b>${nu(net)}</b> <small>${h(({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(cur)] || cur)}</small></span><span class="s${cur !== company().currency && !(Number(doc.exchangeRate) > 0) ? ' ko' : ''}">${cur !== company().currency
           ? (Number(doc.exchangeRate) > 0 ? `soit ${C.money(C.round3(net * Number(doc.exchangeRate)), company().currency)} au taux du ${lfJm(doc.date)}` : 'le taux manque : rien ne se convertit en dinars')
           : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>`}`;
+        // (1.390.397, M58) « Fais-moi 600 tout rond » : le total convenu se tape, SkanFact trouve la remise.
+        if (!figee && (isInv || isQ || isProforma) && !sansLigne && t.discountBase > 0 && !dejaTiree()) {
+          $('#totals .ed-net').insertAdjacentHTML('afterend', '<button type="button" class="btn-lien ed-voulu" id="ed-voulu">Total voulu…</button>');
+          $('#ed-voulu').onclick = demanderTotal;
+        }
         // (1.390.104, UXE-3) Le pied du téléphone dit le montant de la carte : une pièce sans ligne ne doit rien, pas le timbre.
         if (isInv || isAv) poserNetTel(netDuPied(sansLigne ? { ...t, netToPay: 0 } : t), cur);
         else { const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(sansLigne && !isQ ? 0 : isQ || !isProforma ? t.totalTTC : net, cur); }
@@ -9660,7 +9779,7 @@
           rs.textContent = duClient ? '· du client' : '';
           const puce = rs.closest('.puce-champ'); if (puce) puce.classList.toggle('on', Number(doc.withholdingRate) > 0);
         }
-        const er = $('#ed-remise'); if (er && document.activeElement !== er) er.value = frChiffre(doc.discountRate || 0);
+        const er = $('#ed-remise'); if (er && document.activeElement !== er) er.value = frChiffre(C.tauxDeRemise(doc));
         // La marge de chaque ligne au coût connu, sous sa désignation.
         $$('[data-marge]').forEach(m => {
           const i = Number(m.dataset.marge), l = doc.lines[i], tl = t.lines[i];
@@ -9731,6 +9850,8 @@
       const rendu = C.round3(rows.filter(p => C.estRemboursement(p)).reduce((t, p) => t - (Number(p.amount) || 0), 0));
       // (1.359.0) Un chèque revenu impayé : l'argent n'est jamais arrivé, la carte « Reçu » le dit.
       const rejete = C.round3(rows.filter(p => C.estRejet(p)).reduce((t, p) => t - (Number(p.amount) || 0), 0));
+      // (1.390.394, M52) Un écart d'arrondi solde la facture sans argent : la carte « Reçu » ne le compte pas, la ligne le dit.
+      const ecarts = C.round3(rows.filter(p => C.estEcart(p)).reduce((t, p) => t + (Number(p.amount) || 0), 0)), aSolder = ecartDe(s);
       const plusieursComptes = (data.accounts || []).length > 1;
       // La retenue que le client garde en payant naît à CHAQUE encaissement (10.14.0) : la ligne dit
       // la part de ce règlement-là, la case d'attestation dit ce qui a déjà été retenu.
@@ -9746,7 +9867,7 @@
           <div><div class="k-label">Avoirs ${info('ed.credit')}</div><div class="v">${mo(b.credited)}</div>${b.credits.length ? `<div class="small">${b.credits.map(a => `<a href="#/doc/${a.id}">${h(a.number)}</a>`).join(', ')}</div>` : ''}</div>
           ${/* « Payé 1,000 DT » sur une facture réglée 405,600 puis remboursée de 404,600 (vu au test
                humain, 10.14.0) : le net se lisait comme ce que le client avait versé. La carte dit
-               ce qui est REÇU, et ce qui a été rendu dessous. */''}<div><div class="k-label">${charte ? 'Reçu' : 'Payé'}</div><div class="v">${mo(C.round3(b.paid + rendu))}</div>${rendu ? `<div class="small muted">puis ${C.money(rendu, cur)} rendus au client</div>` : ''}${rejete ? `<div class="small muted">sans ${C.money(rejete, cur)} revenus impayés</div>` : ''}</div>
+               ce qui est REÇU, et ce qui a été rendu dessous. */''}<div><div class="k-label">${charte ? 'Reçu' : 'Payé'}</div><div class="v">${mo(C.round3(b.paid + rendu - ecarts))}</div>${rendu ? `<div class="small muted">puis ${C.money(rendu, cur)} rendus au client</div>` : ''}${rejete ? `<div class="small muted">sans ${C.money(rejete, cur)} revenus impayés</div>` : ''}</div>
           ${b.remaining < -0.0005
             // Un trop-perçu n'est pas « 0,000 DT » en vert (10.12.0) : c'est de l'argent qui appartient
             // au CLIENT — un avoir émis après le paiement, ou un paiement plus fort que la facture. La
@@ -9758,19 +9879,21 @@
               : `<div><div class="k-label">${charte ? 'Reste' : 'Reste à payer'}</div><div class="v ${b.remaining > 0.0005 ? 'due' : 'ok'}">${mo(Math.max(0, b.remaining))}</div></div>`}
         </div>
         ${rows.length ? `<table class="list compact${charte ? ' ed-paie-t' : ''}"><thead><tr><th>Date</th><th>Mode</th>${plusieursComptes ? '<th>Compte</th>' : ''}<th>Référence</th><th class="r">Montant</th><th></th></tr></thead><tbody>
-          ${rows.map(p => { const rj = C.rejetDuPaiement(s, p); return `<tr><td>${dateDuReglement(p)}</td><td>${h(C.estRejet(p) ? C.libelleImpaye(p.method) : methodLabel(p.method))}</td>${plusieursComptes ? `<td>${h(accountLabel(p.accountId, p.method))}</td>` : ''}<td>${h(p.reference || '')}${p.note ? `<div class="small muted">${h(p.note)}</div>` : ''}${rj ? `<div class="small warn-text">revenu impayé le ${C.fmtDate(rj.date)}</div>` : ''}${p.dejaAuLivre ? '<div class="small muted">déjà au livre de ton cabinet : aucun second encaissement</div>' : ''}</td><td class="r">${mo(p.amount)}${reglementEnDinars(s, p)}${C.estRemboursement(p) ? '<div class="small muted">rendu au client</div>' : ''}${C.estRejet(p) ? '<div class="small muted">redevient dû</div>' : ''}${rsParts[p.id] ? `<div class="small muted">${rsParts[p.id] > 0 ? `+ ${C.money(rsParts[p.id], cur)} retenus par le client` : `retenue défaite : ${C.money(-rsParts[p.id], cur)}`}</div>` : ''}</td>${menuP(p.id)}</tr>`; }).join('')}
+          ${rows.map(p => { const rj = C.rejetDuPaiement(s, p); return `<tr><td>${dateDuReglement(p)}</td><td>${h(C.estRejet(p) ? C.libelleImpaye(p.method) : methodLabel(p.method))}</td>${plusieursComptes ? `<td>${C.estEcart(p) ? '<span class="muted">—</span>' : h(accountLabel(p.accountId, p.method))}</td>` : ''}<td>${h(p.reference || '')}${p.note ? `<div class="small muted">${h(p.note)}</div>` : ''}${rj ? `<div class="small warn-text">revenu impayé le ${C.fmtDate(rj.date)}</div>` : ''}${p.dejaAuLivre ? '<div class="small muted">déjà au livre de ton cabinet : aucun second encaissement</div>' : ''}</td><td class="r">${mo(p.amount)}${reglementEnDinars(s, p)}${C.estRemboursement(p) ? '<div class="small muted">rendu au client</div>' : ''}${C.estRejet(p) ? '<div class="small muted">redevient dû</div>' : ''}${C.estEcart(p) ? `<div class="small muted">${p.amount > 0 ? 'soldé, sans argent' : 'donné en trop, gardé'}</div>` : ''}${rsParts[p.id] ? `<div class="small muted">${rsParts[p.id] > 0 ? `+ ${C.money(rsParts[p.id], cur)} retenus par le client` : `retenue défaite : ${C.money(-rsParts[p.id], cur)}`}</div>` : ''}</td>${menuP(p.id)}</tr>`; }).join('')}
         </tbody></table>` : `<p class="small muted">Aucun paiement enregistré.</p>`}
         <div class="inline mt">
           ${s.status !== 'annulée' && b.remaining > 0.0005
             // Le même geste que « Enregistrer un paiement » de l'en-tête : vert seulement quand
             // l'en-tête ne le porte pas (pièce rouverte par « Modifier quand même »).
             ? `<button class="btn ${$('#pay') ? '' : 'btn-primary'}" id="pay2">+ Enregistrer un paiement</button>` : ''}
+          ${s.status !== 'annulée' && aSolder ? `<button type="button" class="btn" data-solder>${libelleSolder(aSolder.montant, cur)}</button> ${info('ed.ecart')}` : ''}
           ${/* Le trop-perçu a enfin son geste (10.14.0) : la bulle disait « note la sortie dans
                Trésorerie, le trop-perçu restera affiché ici » — une sortie sans pièce, et une carte
                d'alerte pour toujours. Le remboursement s'enregistre SUR la facture, comme un
                règlement négatif. C'est l'étape suivante d'une facture payée en trop : vert, sauf si
                l'en-tête porte déjà le sien (U-11). */''}${s.status !== 'annulée' && b.remaining < -0.0005
-            ? `<button class="btn ${document.querySelector('.page-head .btn-primary, #ed-geste .btn-primary') ? '' : 'btn-primary'}" id="rembourser">Rembourser ${C.money(-b.remaining, cur)} au client…</button> ${info('ed.rembourser')}` : ''}
+            // (1.390.394, M52) Un millime de trop se garde, il ne se rembourse pas.
+            ? aSolder ? '' : `<button class="btn ${document.querySelector('.page-head .btn-primary, #ed-geste .btn-primary') ? '' : 'btn-primary'}" id="rembourser">Rembourser ${C.money(-b.remaining, cur)} au client…</button> ${info('ed.rembourser')}` : ''}
           ${/* L'attestation se réclame quand le client a RETENU, c'est-à-dire payé (10.14.0) : la case
                s'offrait sur une facture que personne n'avait réglée, pour la retenue entière. */''}${t.withholding && s.status !== 'annulée' ? (rsSubie.operee > 0.0005 || s.withholdingCertificate
             ? `<label class="check"><input type="checkbox" id="rs-cert" ${s.withholdingCertificate ? 'checked' : ''}> Attestation de retenue à la source reçue (${C.money(rsSubie.operee, cur)}${rsSubie.operee < rsSubie.due - 0.0005 ? ` retenus sur ${C.money(rsSubie.due, cur)}` : ''}) ${info('compta.rs')}</label>`
@@ -9796,6 +9919,11 @@
             s.payments = s.payments.filter(x => x.id !== p.id); save(true); render();
           } },
         ];
+        // (1.390.394, M52) L'écart d'arrondi se retire seul (la facture redevient due de ce millime), ou avec son paiement.
+        if (C.estEcart(p)) return [{ icon: 'supprimer', label: 'Retirer cet écart', court: 'Retirer', hint: p.amount > 0 ? `${s.number} redeviendra due de ${C.money(p.amount, cur)}` : `${C.money(-p.amount, cur)} redeviendront à rendre`, danger: true, run: () => {
+          if (closedBlock(p.date, 'Cet écart')) return;
+          s.payments = s.payments.filter(x => x.id !== p.id); save(true); render(); toast('Écart d\'arrondi retiré');
+        } }];
         const rjDe = C.rejetDuPaiement(s, p);
         // (1.361.0) Un effet ne revient impayé qu'une fois présenté, à son échéance : avant, la banque ne l'a pas encore.
         const rejetable = !rjDe && Number(p.amount) > 0 && (p.method === 'cheque' || p.method === 'traite') && !(p.effet && p.date > C.today());
@@ -9813,7 +9941,7 @@
             // couvre une partie de la facture — vu au test humain, un paiement de 507,940 dont le
             // retrait ne laissait qu'1,000 DT à payer (10.12.0).
             // Un paiement revenu impayé part avec son rejet : la facture reste due de ce qu'elle doit.
-            const apres = C.round3(b.remaining + (rjDe ? 0 : Number(p.amount) || 0));
+            const apres = C.round3(b.remaining + (rjDe ? 0 : (Number(p.amount) || 0) + ecartAvec(s, p)));
             const suite = (rjDe ? `Son rejet du ${C.fmtDate(rjDe.date)} part avec lui. ` : '') + (apres > 0.0005 ? `${s.number} redeviendra due de ${C.money(apres, cur)}.` : apres < -0.0005 ? `${C.money(-apres, cur)} redeviendront à rendre au client.` : `${s.number} restera réglée.`);
             const rend = C.estRemboursement(p);
             // (1.304.0) Daté dans la période que le cabinet a validée, il s'annule chez lui au premier jour encore ouvert : la
@@ -9822,7 +9950,8 @@
             const dvSup = dateDansLaPeriodeValidee([p.date]);
             if (!await confirmDialog(`Supprimer ${rend ? 'le remboursement' : 'le paiement'} de ${C.money(Math.abs(p.amount), cur)} du ${C.fmtDate((p.effet && p.effet.recuLe) || p.date)}${p.effet && p.effet.recuLe && p.effet.recuLe !== p.date ? ` (échéance le ${C.fmtDate(p.date)})` : ''}${p.reference ? ` (${p.reference})` : ''} ? ${suite}${dvSup ? ` ${phraseAnnulationValidee(dvSup, { sujet: 'Il', fem: false })}` : ''}`, rend ? 'Supprimer le remboursement' : 'Supprimer le paiement')) return;
             // (1.359.0) Son rejet part avec lui : un rejet ne désigne que le paiement qu'il annule.
-            s.payments = s.payments.filter(x => x.id !== p.id && x.rejetDe !== p.id); save(true); render();
+            // (1.390.394, M52) Son écart d'arrondi aussi : il ne vaut que par lui.
+            s.payments = s.payments.filter(x => x.id !== p.id && x.rejetDe !== p.id && !(C.estEcart(x) && x.ecartDe === p.id)); save(true); render();
             if (dvSup) {
               const clS = clientById(s.clientId);
               direAuComptableApres(rend ? 'Remboursement supprimé' : 'Paiement supprimé', { fait: 'de supprimer', fem: false, annule: true, quoi: `${rend ? 'un remboursement' : 'un paiement'} daté du ${C.fmtDate(dvSup)} (facture ${s.number}${clS ? `, ${clS.name}` : ''}, ${C.money(Math.abs(p.amount), cur)})` });
@@ -9847,6 +9976,7 @@
         }
       }
       if ($('#pay2')) $('#pay2').onclick = () => paymentForm(s, () => render());
+      $$('[data-solder]').forEach(b2 => { b2.onclick = () => solderEcart(s); });
       if ($('#rembourser')) $('#rembourser').onclick = () => paymentForm(s, () => render(), null, true);
       if ($('#rs-cert')) $('#rs-cert').onchange = e => { s.withholdingCertificate = e.target.checked; save(true); };
     }
@@ -9902,7 +10032,7 @@
       // « 150 » se comptait 100 % et la facture s'émettait à son seul timbre.
       const gratuites = (doc.lines || []).filter(l => !l.noDiscount && !C.estTitre(l) && (Number(l.discount) || 0) >= 100);
       if (gratuites.length) w.push(`${gratuites.length > 1 ? `${gratuites.length} lignes ont` : `« ${gratuites[0].label || 'Une ligne'} » a`} une remise de 100 % : ${gratuites.length > 1 ? 'elles ne rapportent' : 'elle ne rapporte'} rien. Une remise va de 0 à 100 % : vérifie la case Remise.`);
-      if ((Number(doc.discountRate) || 0) >= 100) w.push('La remise sur toute la pièce est de 100 % : la facture ne porterait que son timbre. Vérifie la remise au pied des lignes.');
+      if (C.tauxDeRemise(doc) >= 100) w.push('La remise sur toute la pièce est de 100 % : la facture ne porterait que son timbre. Vérifie la remise au pied des lignes.');
       // L'encours autorisé du client (brique 91 ; 14 § 3.2) : dit AVANT d'émettre, avec ses chiffres ; la personne décide.
       const enc = isInv || doc.type === 'livraison' ? C.depassementEncours(data, doc, co) : null;
       // (1.328.0) Un dépassement qu'un responsable a ACCORDÉ pour ce montant n'est plus un avertissement : le bouton disait
@@ -10242,7 +10372,8 @@
         return;
       }
       if (!persist()) return;
-      exportPdf(docById(doc.id));
+      const export_ = exportPdf(docById(doc.id));
+      if (isExtra) await export_;   // sa question se lit avant que la page se redessine
       // Le seul moment où l'application SAIT qu'un devis part. Un devis reste « brouillon » tant
       // qu'on ne l'envoie pas par le bouton Email — le seul endroit du code qui fasse avancer son
       // statut. Envoyé par WhatsApp, imprimé, remis en main propre, il reste brouillon à vie : ni
@@ -10342,7 +10473,7 @@
           ? (resteTtc > 0.0005 ? `Il reste ${pct(restePct)} % du devis à facturer (${C.money(resteTtc, cur)}) : l'acompte doit être plus petit, et le reste se facture par la facture de solde.` : 'Les acomptes déjà faits couvrent tout le devis : il ne reste rien à facturer en acompte.')
           : `Entre 0 et 100 % de son total TTC (${C.money(ttcDevis, cur)}).`;
         // Une seule facture du devis entier : ce que le client paierait sans acompte (pour dire ce que coûte le second timbre).
-        const toutEnUne = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
+        const toutEnUne = C.computeTotals(invoiceFromQuote(doc, doc.lines, C.remiseDe(doc)), company());
         const apercu = () => {
           const q = demande();
           const el = $('#dp-apercu', root);
@@ -10353,7 +10484,7 @@
           // solde, deux dinars de moins que la vraie facture — le chiffre qu'on annonce au client au
           // téléphone. Et un client exonéré de timbre n'en a sur aucune des deux.
           const acompte = invoiceFromQuote(doc, q.lignes, 0);
-          const solde = invoiceFromQuote(doc, C.settlementLines(doc, [...avant, acompte], data, company()), doc.discountRate);
+          const solde = invoiceFromQuote(doc, C.settlementLines(doc, [...avant, acompte], data, company()), C.remiseDe(doc));
           const ta = C.computeTotals(acompte, company()), ts = C.computeTotals(solde, company());
           // Ce que le client paie sur les acomptes d'avant : leur net, moins leurs avoirs (CALCV-1).
           const dejaNet = C.round3(avant.reduce((x, d) => { const b = C.invoiceBalance(d, data, company()); return x + (Number(b.totals.netToPay) || 0) - (Number(b.credited) || 0); }, 0));
@@ -10639,10 +10770,10 @@
       clausesForm.oninput = () => { doc.clauses = formValues(clausesForm); touch(); schedulePreview(); };
       $('#reset-clauses').onclick = async () => {
         if (!await confirmDialog('Remplacer toutes les clauses par les textes proposés ?', 'Remplacer', false)) return;
-        doc.clauses = { ...C.DEFAULT_CLAUSES };
-        C.CLAUSE_LABELS.forEach(([k]) => { const ta = $(`textarea[name=${k}]`, clausesForm); if (ta) ta.value = doc.clauses[k]; });
+        doc.clauses = C.clausesProposees(doc, company());
         touch(); schedulePreview();
       };
+      majClauses();
     }
 
     // --- pièces jointes : copiées à côté du fichier de données, jamais dans le JSON
@@ -11207,7 +11338,7 @@
             if (String(x[k] ?? '') !== String(y[k] ?? '')) return `${mot} de « ${x.label || y.label || 'la ligne ' + (i + 1)} » revient à ${k === 'unitPrice' ? C.money(y[k], null, C.decimalsFor(cur)) : k === 'discount' ? (Number(y[k]) ? pct(y[k]) + ' %' : 'aucune') : k === 'vatRate' ? pct(y[k]) + ' %' : h(String(y[k] ?? ''))}`;
           }
         }
-        for (const [k, mot] of [['clientId', 'le client'], ['date', 'la date'], ['dueDate', 'l\'échéance'], ['subject', 'l\'objet'], ['notes', 'les notes'], ['withholdingRate', 'la retenue'], ['currency', 'la devise'], ['discountRate', 'la remise de la pièce']]) {
+        for (const [k, mot] of [['clientId', 'le client'], ['date', 'la date'], ['dueDate', 'l\'échéance'], ['subject', 'l\'objet'], ['notes', 'les notes'], ['withholdingRate', 'la retenue'], ['currency', 'la devise'], ['discountRate', 'la remise de la pièce'], ['discountAmount', 'la remise de la pièce']]) {
           if (String(a[k] ?? '') !== String(b[k] ?? '')) return `${mot} revient comme avant`;
         }
         return 'la pièce revient comme avant';
@@ -11453,7 +11584,7 @@
     const cl = clientById(doc.clientId) || {};
     const ligne = `${h(doc.number)}${cl.name ? ` · ${h(cl.name)}` : ''}`;
     if (statut === 'accepté') {
-      const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
+      const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, C.remiseDe(doc)), company());
       const facture = Math.abs(tf.netToPay - t.totalTTC) > 0.0005 ? ` · la facture fera ${C.money(tf.netToPay, cur)} à payer` : '';
       modal(`<h2>Le client a accepté ?</h2>
         <dl class="ed-recap">
@@ -11543,7 +11674,7 @@
       });
       if (!suite) return;
     }
-    const inv = invoiceFromQuote(q, deepCopy(q.lines), q.discountRate);
+    const inv = invoiceFromQuote(q, deepCopy(q.lines), C.remiseDe(q));
     inv.fromQuoteId = q.id; inv.fromQuoteNumber = q.number;
     acceptQuote(q.id);
     data.documents.push(inv); save(true);
@@ -11561,7 +11692,7 @@
     if (totales.length && !await confirmDialog(
       `Ce devis a déjà donné ${totales.map(nomDePiece).join(', ')}.\n\nUne facture de solde de plus facturerait une seconde fois ce qui reste à payer.`,
       'Créer quand même', true, { titre: 'Une seconde facture de solde ?' })) return;
-    const inv = invoiceFromQuote(q, C.settlementLines(q, acomptes, data, company()), q.discountRate);
+    const inv = invoiceFromQuote(q, C.settlementLines(q, acomptes, data, company()), C.remiseDe(q));
     // (audit #30, MET2-1) Des acomptes qui dépassent le devis feraient un « solde » négatif : on le dit, on ne le propose pas.
     if (C.computeTotals(inv, company()).totalHT < -0.0005) {
       const cur0 = docCur(q), tq0 = C.computeTotals(q, company());
@@ -11606,7 +11737,8 @@
   // Total TTC 386,560 ») : « TTC 386,560 + timbre 1,000 » l'ajoutait une seconde fois. Un montant ne se sépare pas de son
   // mot (1.356.2) : « + timbre » finissait une ligne, « 1,000 DT » commençait la suivante.
   const detailAPayer = (t, cur) => `${C.money(t.totalTTC, cur)}\u00a0TTC${Number(t.stamp) > 0 ? `, dont\u00a0timbre\u00a0${C.money(t.stamp, cur)}` : ''}${Number(t.withholding) > 0 ? ` −\u00a0retenue\u00a0${C.money(t.withholding, cur)}` : ''}`;
-  function invoiceFromQuote(quote, lines, discountRate) {
+  // `remise` : celle du devis (`C.remiseDe`, en % ou en montant) ; rien pour un acompte, dont les lignes en ont déjà tenu compte.
+  function invoiceFromQuote(quote, lines, remise) {
     const inv = newDocument('facture');
     // `projectId` fait partie de ce qui se recopie (7.16.0). Il manquait : les TROIS chemins qui
     // passent par ici — « Facturer ce devis », l'acompte, le solde — fabriquaient une facture sans
@@ -11614,7 +11746,7 @@
     // affichait 0 facturé et 0 encaissé pendant que les achats rattachés, eux, étaient comptés :
     // l'affaire paraissait perdre de l'argent. Et `core.convertDoc` (« Transformer ▾ ») recopie le
     // document en entier, donc il la gardait — deux conversions, deux comportements.
-    Object.assign(inv, { clientId: quote.clientId, subject: quote.subject, reference: quote.reference || '', lines: C.sansTauxAvantExport(lines), discountRate: discountRate || 0, notes: quote.notes || '', projectId: quote.projectId || '', withholdingRate: clientWithholding(quote.clientId), lang: quote.lang || 'fr', currency: quote.currency || company().currency, exchangeRate: quote.exchangeRate || '' });
+    Object.assign(inv, { clientId: quote.clientId, subject: quote.subject, reference: quote.reference || '', lines: C.sansTauxAvantExport(lines), discountRate: 0, ...(remise || {}), notes: quote.notes || '', projectId: quote.projectId || '', withholdingRate: clientWithholding(quote.clientId), lang: quote.lang || 'fr', currency: quote.currency || company().currency, exchangeRate: quote.exchangeRate || '' });
     // L'exonération de timbre du client (9.1.1) se copie ICI aussi : elle ne se posait qu'en
     // choisissant le client dans l'éditeur, et les trois factures tirées d'un devis — la totale,
     // l'acompte, le solde — portaient un timbre à un client qui en est exonéré (trouvé en corrigeant
@@ -11699,7 +11831,7 @@
   function creditDraftFrom(inv) {
     return {
       creditOf: inv.id, creditOfNumber: inv.number, clientId: inv.clientId, subject: `Avoir sur facture ${inv.number}${inv.subject ? ' — ' + inv.subject : ''}`,
-      lines: C.sansTauxAvantExport(lignesRestantAAvoiser(inv)), discountRate: inv.discountRate || 0, withholdingRate: inv.withholdingRate || 0, applyStamp: false, creditReason: '',
+      lines: C.sansTauxAvantExport(lignesRestantAAvoiser(inv)), ...C.remiseDe(inv), withholdingRate: inv.withholdingRate || 0, applyStamp: false, creditReason: '',
       projectId: inv.projectId || '',     // un avoir se retranche de l'affaire de la facture qu'il annule
       lang: inv.lang || 'fr', currency: inv.currency || company().currency, exchangeRate: inv.exchangeRate || '',
       depotId: inv.depotId || '',         // la marchandise rentre là d'où elle était sortie
@@ -11934,6 +12066,33 @@
   // 1.390.232 (essai A) — `auLivre` : le règlement de cette facture que le cabinet a déjà écrit au livre (son écriture de
   // banque la lettre), lu AVANT d'ouvrir la fenêtre (rien n'apparaît ensuite sous le curseur). La gérante notait le virement
   // que le cabinet avait déjà rapproché, et le serveur en écrivait un second encaissement : le même argent compté deux fois.
+  // (1.390.394, M52) Ce qui reste d'une facture après un paiement, ou ce que le client a donné de trop, quand ce n'est que l'arrondi
+  // de la TVA : l'écart (signé), et le dernier paiement reçu qui n'en porte pas encore.
+  function ecartDe(inv) {
+    const montant = inv ? C.ecartASolder(inv, balance(inv).remaining, company()) : 0;
+    const paiement = montant ? C.paiementsTenus(inv).filter(x => !C.estRemboursement(x) && !inv.payments.some(y => C.estEcart(y) && y.ecartDe === x.id)).sort((a, x) => String(a.date).localeCompare(String(x.date))).pop() : null;
+    return paiement ? { montant, paiement } : null;
+  }
+  // L'écart d'arrondi qu'un paiement emporte avec lui (signé), 0 s'il n'en a pas.
+  const ecartAvec = (inv, p) => (inv.payments || []).reduce((s, x) => s + (C.estEcart(x) && x.ecartDe === p.id ? Number(x.amount) || 0 : 0), 0);
+  const libelleSolder = (montant, cur) => montant > 0 ? `Solder les ${C.money(montant, cur)} qui restent` : `Garder les ${C.money(-montant, cur)} donnés en trop`;
+  // La case de l'écart (signé ; 0 : rien) dans une fenêtre d'encaissement, cochée d'avance ; redessinée quand l'écart change seulement.
+  function majCaseEcart(z, ecart, cur, dire) {
+    if (z.dataset.pour === String(ecart)) return;
+    z.dataset.pour = String(ecart);
+    z.innerHTML = ecart ? `<label class="check"><input type="checkbox" checked> ${libelleSolder(ecart, cur)}</label> ${info('ed.ecart')}` : '';
+    if (ecart) $('input', z).onchange = dire;
+  }
+  function solderEcart(inv) {
+    const e = ecartDe(inv);
+    if (!e) return;
+    if (enLecture('documents')) return toast(refusLecture('documents'), true);
+    if (closedBlock(C.today(), 'Cet écart')) return;
+    inv.payments.push(C.reglementEcart(e.paiement, e.montant, C.today()));
+    save(true); render();
+    toast(`${inv.number} payée intégralement, avec un écart d'arrondi de ${C.money(Math.abs(e.montant), docCur(inv))}`);
+  }
+
   function paymentForm(inv, done, pay, rembourser, auLivre) {
     // (1.390.250, essai A du 02/01/2029) Un paiement DÉJÀ noté se marque aussi : le doublon né avant la 1.390.232 (la
     // gérante a noté le virement, le cabinet l'a rapproché) restait au brouillard du cabinet sans issue, et son exercice ne
@@ -11947,7 +12106,10 @@
     const b = balance(inv); const cur = docCur(inv);
     const p0 = pay || null;
     const rend = p0 ? C.estRemboursement(p0) : !!rembourser;
-    const reste = Math.max(0, b.remaining + (p0 ? Number(p0.amount) || 0 : 0));
+    // (1.390.394, M52) L'écart d'arrondi soldé avec le paiement qu'on modifie se rejuge avec lui.
+    const estSonEcart = x => !!p0 && C.estEcart(x) && x.ecartDe === p0.id;
+    const reste = Math.max(0, C.round3(b.remaining + (p0 ? (Number(p0.amount) || 0) + ecartAvec(inv, p0) : 0)));
+    const ecartPour = v => (rend || !(Number(v) > 0) ? 0 : C.ecartASolder({ ...inv, payments: (inv.payments || []).filter(x => !estSonEcart(x)) }, reste - Number(v), company()));
     // Ce que le livre du cabinet porte encore, moins les paiements déjà marqués « déjà au livre » : en dinars seulement.
     const dejaMarques = (inv.payments || []).filter(x => x.dejaAuLivre).reduce((t, x) => t + (Number(x.amount) || 0), 0);
     const auLivreDispo = auLivre && (!p0 || (!p0.dejaAuLivre && !C.estRejet(p0))) && !rend && cur === company().currency ? C.round3(Math.min(reste, auLivre.montant - dejaMarques)) : 0;
@@ -11979,6 +12141,7 @@
       <form id="pf2" class="pf-charte" data-devise="${h(cur)}">
         <div class="pf-montant"><label class="field">${lbl(rend ? 'Montant rendu' : 'Montant reçu', 'ed.payAmount')}<span class="pf-m"><input type="text" inputmode="decimal" data-montant name="amount" value="${h(C.money(p0 ? Math.abs(Number(p0.amount) || 0) : (rend ? aRendre : montantPropose), null, C.decimalsFor(cur)))}" class="num" autocomplete="off"><span>${h(cur)}</span></span></label>
           ${!rend && !p0 ? '<span class="choix-t pf-vite"><button type="button" data-vite="tout" class="on">Tout le reste</button><button type="button" data-vite="partie">Une partie…</button></span>' : ''}</div>
+        ${/* (1.390.394, M52) Sa place est gardée quand le reste finit par un millime : la case qui paraît en tapant ne pousse rien. */''}${rend ? '' : `<div class="pf-ecart${Math.round(reste * 1000) % 10 ? ' pf-ecart-place' : ''}" id="pf-ecart" aria-live="polite"></div>`}
         ${rangeeDateCompteTaux(inv, p0, 'ed.payRate', dateFieldHtml(lbl('<span data-mot-date>Date</span>', 'ed.payDate'), 'date', p0 ? (p0.effet && p0.effet.recuLe) || p0.date : jourPropose, { obligatoire: true }), accountFieldHtml(p0 && C.compteTombe(data, p0)))}
         <div class="choix-t pf-modes" role="group" aria-label="Mode de paiement">${modesP.map(m => `<button type="button" data-mode="${h(m[0])}" class="${m[0] === modeur ? 'on' : ''}">${h(m[1])}</button>`).join('')}</div>
         <input type="hidden" name="method" value="${h(modeur)}">
@@ -12011,6 +12174,8 @@
       (root, close) => {
         brancherTauxReglement(root, inv, !rend, rend ? 'Rendu' : 'Reçu');
         brancherEffet(root, 'Reçue le');
+        // L'écart que ce paiement solde : celui de la case cochée, 0 sinon.
+        const ecartSolde = () => ($('#pf-ecart input:checked', root) ? ecartPour(lireMontant($('[name=amount]', root).value)) : 0);
         const majValideP = () => { const x = valideDuPaiement(formValues($('#pf2', root)), majValideP); majAvertValide($('#pf-valide', root), x.d, x.nouvelle, sujetPaiement); };
         $('#pf2', root).addEventListener('input', majValideP);
         $('#pf2', root).addEventListener('change', majValideP);
@@ -12029,7 +12194,8 @@
           });
           const dire = () => {
             if (rend) return;
-            const v = lireMontant(m.value), apres = C.round3(reste - v);
+            majCaseEcart($('#pf-ecart', root), ecartPour(lireMontant(m.value)), cur, dire);
+            const v = lireMontant(m.value), apres = ecartSolde() ? 0 : C.round3(reste - v);
             ok.innerHTML = `${lfIc('coche', 15, 2.4)}Enregistrer${v > 0 ? apres > 0.0005 ? ` · reste ${C.money(apres, cur)}` : apres < -0.0005 ? ' · un trop-perçu' : ' · la facture sera payée' : ''}`;
             $$('[data-vite]', root).forEach(x => x.classList.toggle('on', x.dataset.vite === (Math.abs(v - reste) < 0.0005 ? 'tout' : v < reste ? 'partie' : '')));
           };
@@ -12087,7 +12253,8 @@
         // (1.360.0) Un paiement plus grand que le reste, d'un client qui doit d'autres factures : c'est presque toujours un
         // virement qui en règle plusieurs. Le surplus peut les solder, la plus ancienne d'abord, au lieu de laisser un
         // trop-perçu ici et des factures « en retard » à côté.
-        if (!rend && Number(v.amount) > reste + 0.0005) {
+        const ecartS = ecartSolde();
+        if (!rend && !ecartS && Number(v.amount) > reste + 0.0005) {
           const autresF = !p0 && !ech && docCur(inv) === company().currency ? facturesAEncaisser(inv.clientId).filter(d => d.id !== inv.id) : [];
           if (autresF.length) {
             const dues = C.round3(autresF.reduce((a, d) => a + balance(d).remaining, 0));
@@ -12114,6 +12281,9 @@
         if (ech) champs.effet = { ...((cible && cible.effet) || {}), recuLe: v.date };
         if (cible) { Object.assign(cible, champs); if (!ech) delete cible.effet; }
         else inv.payments.push({ id: C.uid(), ...champs });
+        // (1.390.394, M52) Le millime d'arrondi, soldé avec le paiement ; celui d'avant s'en va quand le montant change.
+        inv.payments = inv.payments.filter(x => !estSonEcart(x));
+        if (ecartS) inv.payments.push(C.reglementEcart(cible || inv.payments[inv.payments.length - 1], ecartS, champs.date));
         // (1.359.0) Le rejet d'un paiement qu'on corrige le suit : il en reprend le montant exact (le serveur l'exige, 0211).
         const rjP = cible && C.rejetDuPaiement(inv, cible);
         if (rjP) Object.assign(rjP, { amount: C.round3(-cible.amount), method: cible.method, accountId: cible.accountId || '', ...(cible.exchangeRate ? { exchangeRate: cible.exchangeRate } : {}) });
@@ -12161,6 +12331,7 @@
       </tbody></table>
       <form id="ee" class="pf-charte mt" data-devise="${h(cur)}">
         <div class="pf-montant"><label class="field obligatoire">${lbl('Montant reçu', 'ed.payAmount')}<span class="pf-m"><input type="text" inputmode="decimal" data-montant name="amount" value="${h(C.money(o.amount > 0 ? o.amount : total0, null, C.decimalsFor(cur)))}" class="num" autocomplete="off"><span class="pf-dev">${h(cur)}</span></span></label></div>
+        <div class="pf-ecart${Math.round(total0 * 1000) % 10 ? ' pf-ecart-place' : ''}" id="ee-ecart" aria-live="polite"></div>
         <div class="pf-deux">${dateFieldHtml(lbl('<span data-mot-date>Date</span>', 'ed.payDate'), 'date', o.date || C.today(), { obligatoire: true })}${accountFieldHtml(o.accountId || '')}</div>
         <div class="choix-t pf-modes" role="group" aria-label="Mode de paiement">${modes.map(([v, lb]) => `<button type="button" data-mode="${h(v)}" class="${v === modeur ? 'on' : ''}">${h(lb)}</button>`).join('')}</div>
         <input type="hidden" name="method" value="${h(modeur)}">
@@ -12177,13 +12348,22 @@
       if (o.exige) { const x = $(`[data-coche="${o.exige}"]`, root); if (x) { x.checked = true; x.disabled = true; x.title = 'La facture d\'où tu viens'; } }
       const cochees = () => l.filter(d => { const x = $(`[data-coche="${d.id}"]`, root); return x && x.checked; });
       const totalC = () => C.round3(cochees().reduce((a, d) => a + reste(d), 0));
-      const repartir = v => { let x = C.round3(v); return cochees().map(d => { const m = C.round3(Math.min(reste(d), Math.max(0, x))); x = C.round3(x - m); return [d, m]; }); };
+      // (1.390.394, M52) L'arrondi de la TVA, sur la dernière facture cochée : le millime qui manque se solde, celui de trop y reste.
+      const ecartE = () => { const m = lireMontant(mE.value), d = cochees().pop(); return d && m > 0 ? C.ecartASolder(d, totalC() - m, company()) : 0; };
+      const soldeE = () => ($('#ee-ecart input:checked', root) ? ecartE() : 0);
+      const repartir = v => {
+        let x = C.round3(v);
+        const p = cochees().map(d => { const m = C.round3(Math.min(reste(d), Math.max(0, x))); x = C.round3(x - m); return [d, m]; });
+        if (x > 0 && soldeE()) p[p.length - 1][1] = C.round3(p[p.length - 1][1] + x);
+        return p;
+      };
       $$('[data-mode]', root).forEach(b => b.onclick = () => { $('[name=method]', fE).value = b.dataset.mode; $$('[data-mode]', root).forEach(x => x.classList.toggle('on', x === b)); suivreE(b.dataset.mode); annoncer(); });
       if (!o.accountId) suivreE(modeur);
       function annoncer() {
-        const v = formValues(fE), montant = lireMontant(mE.value), parts = repartir(montant), d0 = v.date || C.today();
+        majCaseEcart($('#ee-ecart', root), ecartE(), cur, annoncer);
+        const v = formValues(fE), solde = soldeE(), montant = lireMontant(mE.value), parts = repartir(montant), d0 = v.date || C.today();
         const part = new Map(parts);
-        l.forEach(d => { const td = $(`#ee-l tr[data-id="${d.id}"] [data-part]`, root); if (!td) return; const m = part.get(d); td.innerHTML = m > 0.0005 ? `<b>${C.money(m, cur)}</b>${m < reste(d) - 0.0005 ? '<div class="small muted">en partie</div>' : ''}` : '<span class="muted">—</span>'; });
+        l.forEach(d => { const td = $(`#ee-l tr[data-id="${d.id}"] [data-part]`, root); if (!td) return; const m = part.get(d); td.innerHTML = m > 0.0005 ? `<b>${C.money(m, cur)}</b>${solde && d === parts[parts.length - 1][0] ? `<div class="small muted">${solde > 0 ? 'et' : 'dont'} ${C.money(Math.abs(solde), cur)} d'arrondi</div>` : m < reste(d) - 0.0005 && !solde ? '<div class="small muted">en partie</div>' : ''}` : '<span class="muted">—</span>'; });
         const rs = parts.reduce((a, [d, m]) => {
           if (!(m > 0.0005) || !(Number(d.withholdingRate) > 0)) return a;
           const essai = { ...d, payments: (d.payments || []).concat([{ id: '__essai', date: d0, amount: m }]) };
@@ -12191,7 +12371,7 @@
         }, 0);
         const moisRs = C.MONTHS_FR[Number(d0.slice(5, 7)) - 1];
         $('#ee-rs', root).innerHTML = rs > 0.0005 ? `<div class="bandeau gris">${lfIc('aide', 16, 2)}<span class="txt"><b>Le client garde ${C.money(rs, cur)} de retenue à la source</b><span>${/* (1.387.79, issue 15 V-18) Le titre et sa phrase vivent sur deux rangées de la grille : « : une retenue subie… » commençait la seconde. */''}C'est une retenue subie ${/^[aeiou]/i.test(moisRs) ? 'd\'' : 'de '}${moisRs} ${d0.slice(0, 4)}, qu'il doit te justifier par une attestation.</span></span></div>` : '';
-        const nb = parts.filter(([, m]) => m > 0.0005).length, tc = totalC();
+        const nb = parts.filter(([, m]) => m > 0.0005).length, tc = solde ? C.round3(montant) : totalC();
         $('#ok', root).innerHTML = `${lfIc('coche', 15, 2.4)}Enregistrer${montant > 0 && nb ? ` sur ${pl(nb, 'facture')}${montant > tc + 0.0005 ? ` · ${C.money(C.round3(montant - tc), cur)} de trop` : montant < tc - 0.0005 ? ` · reste dû ${C.money(C.round3(tc - montant), cur)}` : ' · toutes soldées'}` : ''}`;
         majAvertValide($('#ee-valide', root), dateDansLaPeriodeValidee([v.date], annoncer), v.date, { sujet: 'Ce paiement', fem: false, neuve: true, geste: 'En l\'enregistrant' });
         // (1.390.111, revue du 30/11, V-12) Un montant plus grand que ce que les factures cochées doivent : le bouton s'éteint et
@@ -12210,8 +12390,8 @@
         if (!cochees().length) return refus($('[data-coche]', root), 'Coche au moins une facture que ce paiement règle.');
         if (!(montant > 0)) return refus(mE, 'Écris le montant reçu en chiffres, plus grand que zéro : par exemple 250,500.');
         if ((String(v.amount).split('.')[1] || '').length > C.decimalsFor(cur)) return refus(mE, `Un montant en ${cur} se compte à ${C.decimalsFor(cur)} décimales au plus.`);
-        const tc = totalC();
-        if (montant > tc + 0.0005) return refus(mE, `Les factures cochées ne doivent plus que ${C.money(tc, cur)} : coche une facture de plus, ou enregistre le surplus sur la facture qu'il règle, pour dire à laquelle il va.`);
+        const tc = totalC(), solde = soldeE();
+        if (!solde && montant > tc + 0.0005) return refus(mE, `Les factures cochées ne doivent plus que ${C.money(tc, cur)} : coche une facture de plus, ou enregistre le surplus sur la facture qu'il règle, pour dire à laquelle il va.`);
         if (!v.date) return refus($('[name=date]', root), 'Date obligatoire.');
         const echE = echeanceEffet(v);
         if (!echE && v.date > C.today() && !await confirmDialog(`La date du paiement (${C.fmtDate(v.date)}) est dans le futur. Un paiement s'enregistre quand l'argent arrive. Enregistrer quand même ?`, 'Enregistrer', undefined, { titre: 'Un paiement daté dans le futur' })) return;
@@ -12221,6 +12401,7 @@
         for (const [d, m] of parts) {
           const stored = docById(d.id) || d;
           stored.payments = (stored.payments || []).concat([{ id: C.uid(), date: echE || v.date, amount: m, method: v.method, accountId: C.compteAEcrire(data, v.accountId, v.method), reference: v.reference || '', note, ...(echE ? { effet: { recuLe: v.date } } : {}) }]);
+          if (solde && d === parts[parts.length - 1][0]) stored.payments.push(C.reglementEcart(stored.payments[stored.payments.length - 1], solde, echE || v.date));
         }
         const dvE = dateDansLaPeriodeValidee([v.date]);
         save(true); close();
@@ -12242,7 +12423,7 @@
     const cur = docCur(inv);
     const r0 = C.rejetDuPaiement(inv, pay);
     const quoi = pay.method === 'traite' ? 'L\'effet' : pay.method === 'cheque' ? 'Le chèque' : 'Le paiement';
-    const reste = C.round3(balance(inv).remaining + (r0 ? 0 : Number(pay.amount) || 0));
+    const reste = C.round3(balance(inv).remaining + (r0 ? 0 : (Number(pay.amount) || 0) + ecartAvec(inv, pay)));
     const compteDuPaiement = () => C.compteTombe(data, pay);
     modal(`<h2>${r0 ? `Modifier le rejet · ${h(inv.number)}` : `${h(quoi)} est revenu impayé · ${h(inv.number)}`}</h2>
       <p class="small">${h(methodLabel(pay.method))}${pay.reference ? ` ${h(pay.reference)}` : ''} du ${C.fmtDate(pay.date)} · ${C.money(pay.amount, cur)}</p>
@@ -12264,6 +12445,8 @@
           if (closedBlock(r0 ? [r0.date, v.date] : v.date, 'Ce rejet')) return;
           if (r0) r0.date = v.date;
           else {
+            // (1.390.394, M52) Le paiement n'est pas arrivé : le millime d'arrondi qu'il soldait redevient dû avec lui.
+            inv.payments = inv.payments.filter(x => !(C.estEcart(x) && x.ecartDe === pay.id));
             inv.payments.push({ id: C.uid(), date: v.date, amount: C.round3(-(Number(pay.amount) || 0)), method: pay.method, accountId: C.compteTombe(data, pay),
               reference: `Rejet${pay.reference ? ` ${pay.reference}` : ''}`, note: '', rejetDe: pay.id, ...(pay.exchangeRate ? { exchangeRate: pay.exchangeRate } : {}) });
             if (frais > 0.0005) {
@@ -12278,7 +12461,22 @@
       });
   }
 
-  async function exportPdf(doc) {
+  // (1.390.395, Y41) Une proforma ou un bon en brouillon s'imprime « BROUILLON » en travers, et c'est ce PDF-là qu'on joignait au
+  // message prêt à partir. On demande d'abord s'il part ; son statut, lui, change avec l'envoi. Facturée, elle est partie.
+  async function pieceAExporter(doc) {
+    if (doc.status !== 'brouillon' || !['proforma', 'commande', 'livraison'].includes(doc.type) || !doc.number || C.estDemo(data)) return doc;
+    const partie = { ...doc, status: C.STATUT_ENVOI[doc.type] };
+    if (etatAffichePiece(doc) === 'facturée') return partie;
+    const f = doc.type === 'proforma', pret = f ? 'prête' : 'prêt';
+    const c = await choiceDialog(`${f ? 'Cette proforma est' : `Ce ${C.docLabel(doc.type, company()).toLowerCase()} est`} ${pret} à partir ?`,
+      `${f ? 'Prête' : 'Prêt'}, son PDF est celui que ton client reçoit. Sinon, il porte « BROUILLON » en travers, pour une relecture.`,
+      `Oui, ${pret} à partir`, 'Pas encore', null, { id: 'pdf-pret' });
+    return c === 'a' ? partie : c === 'b' ? doc : null;
+  }
+
+  async function exportPdf(piece) {
+    const doc = await pieceAExporter(piece);
+    if (!doc) return;
     const html = C.documentHtml(doc, clientById(doc.clientId), company(), { stampText: stampFor(doc) });
     const client = (clientById(doc.clientId) || {}).name || '';
     const safe = s => String(s).replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_');
@@ -13452,7 +13650,7 @@
     const depasse = !!(encours && encours.total > Number(c.creditLimit) + 0.0005);
     const enTrop = sum.aRendre > 0.0005 ? docs.find(d => d.type === 'facture' && d.number && balance(d).remaining < -0.0005) : null;
     const factures = docs.filter(d => d.type === 'facture' && d.number && d.status !== 'brouillon');
-    const paiements = factures.flatMap(d => (d.payments || []).map(p => ({ p, d }))).sort((a, b) => String(b.p.date || '').localeCompare(String(a.p.date || '')));
+    const paiements = factures.flatMap(d => (d.payments || []).filter(p => !C.estEcart(p)).map(p => ({ p, d }))).sort((a, b) => String(b.p.date || '').localeCompare(String(a.p.date || '')));
     const affaires = C.projectList(data, co).filter(x => x.clientId === c.id);
     const contrats = (data.recurring || []).filter(r => r.clientId === c.id);
     const parc = C.clientFleet(data, c.id);
@@ -15090,12 +15288,12 @@
     if (!doc.subject) doc.subject = t.subject || '';
     doc.lines = deepCopy(t.lines || []).map(l => ({ ...l, noDiscount: false }));
     if (!doc.lines.length) doc.lines = [C.newLine(company())];
-    doc.discountRate = t.discountRate || 0;
+    doc.discountRate = t.discountRate || 0; delete doc.discountAmount; delete doc.discountOn;
     if (!doc.notes) doc.notes = t.notes || '';
   }
   function saveAsTemplate(doc) {
     promptDialog('Enregistrer comme modèle', 'Nom du modèle', doc.subject || '', name => {
-      data.templates.push({ id: C.uid(), name, type: doc.type === 'avoir' ? 'facture' : doc.type, subject: doc.subject || '', lines: C.sansTauxAvantExport(deepCopy(doc.lines || [])).filter(l => !l.noDiscount), discountRate: doc.discountRate || 0, notes: doc.notes || '' });
+      data.templates.push({ id: C.uid(), name, type: doc.type === 'avoir' ? 'facture' : doc.type, subject: doc.subject || '', lines: C.sansTauxAvantExport(deepCopy(doc.lines || [])).filter(l => !l.noDiscount), discountRate: C.tauxDeRemise(doc), notes: doc.notes || '' });
       save(true); toast('Modèle « ' + name + ' » enregistré (Catalogue → Modèles)');
     }, 'text', { info: 'cat.tplName' });
   }
@@ -15114,6 +15312,14 @@
     if (C.estDemo(data)) return 'EXEMPLE';
     const st = doc.type === 'facture' && doc.status !== 'brouillon' && !doc.duTicket ? effStatus(doc) : null; // (1.390.392) la facture d'un ticket dit elle-même ce qui est réglé
     return st === 'payée' ? 'Payée' : st === 'annulée' ? 'Annulée' : undefined;
+  }
+  // (1.390.395, Y43) La pièce part : de brouillon à envoyée. Un contrat garde alors les clauses qu'il imprimait ; plus rien ne
+  // les fait suivre la langue ou les lignes.
+  function marquerPartie(stored, doc, statut) {
+    if (stored.status !== 'brouillon') return;
+    if (stored.type === 'contrat') stored.clauses = C.clausesDuContrat(stored, company());
+    stored.status = statut;
+    if (doc !== stored) { doc.status = statut; if (stored.clauses) doc.clauses = { ...stored.clauses }; }
   }
 
   // La mise en page d'un aperçu, dans le même ordre que la fenêtre PDF de main.js : on resserre s'il
@@ -15297,7 +15503,7 @@
             stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: v.to, subject: v.subject, kind, pdf: false, lien: !!(lien && v.lien) });
             // (1.306.0) Reparti : le client sait ce qui a changé.
             delete stored.modifieApresEnvoi; // reparti par e-mail
-            if (passe && stored.status === 'brouillon') { stored.status = envoi; if (doc !== stored) doc.status = envoi; }
+            if (passe) marquerPartie(stored, doc, envoi);
             if (afterSend) afterSend(stored, kind, 'email');
             save(true); close();
             toast(`Envoi noté sur ${stored.number || 'la pièce'}.`);
@@ -15366,7 +15572,7 @@
             const stored = docById(doc.id) || doc;
             stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: '+' + n.numero, kind, canal: 'whatsapp' });
             delete stored.modifieApresEnvoi; // reparti par WhatsApp
-            if (passe && stored.status === 'brouillon') { stored.status = envoi; if (doc !== stored) doc.status = envoi; }
+            if (passe) marquerPartie(stored, doc, envoi);
             if (afterSend) afterSend(stored, kind, 'whatsapp');
             save(true); close();
             toast(corps !== v.body ? 'WhatsApp s\'ouvre sur la conversation, avec le lien de la pièce' : 'WhatsApp s\'ouvre sur la conversation');
@@ -15390,7 +15596,7 @@
     });
     if (promos.size) toast(`La promotion « ${[...promos].join(' », « ')} » a une fin : le contrat prend le prix de ce client.`);
     return { id: C.uid(), clientId: doc.clientId, subject: (b => b ? b + ' — {mois}' : '')((doc.subject || '').replace(/\s+—.*$/, '').trim()), reference: '', lines,
-      discountRate: doc.discountRate || 0, withholdingRate: doc.withholdingRate || 0, notes: doc.notes || '', every: 'month', day, nextDate: C.addMonths(doc.date, 1, day), active: true, createdAt: Date.now(),
+      discountRate: C.tauxDeRemise(doc), withholdingRate: doc.withholdingRate || 0, notes: doc.notes || '', every: 'month', day, nextDate: C.addMonths(doc.date, 1, day), active: true, createdAt: Date.now(),
       lang: doc.lang || 'fr', currency: doc.currency || company().currency, exchangeRate: doc.exchangeRate || '', ...(doc.export === true ? { export: true } : {}) };
   }
   // Un contrat NEUF, en un seul endroit. L'en-tête le fabriquait à la main pendant que l'état vide
@@ -23078,10 +23284,13 @@
     // chiffres sur toutes les pièces de cet onglet (pas la sélection filtrée), dont celui qui attend la suite.
     const chiffreA = (lbl2, val, sous, ton, aller) => `<div class="mg-chiffre"${aller ? ` data-aller="${aller}" role="button" tabindex="0"` : ''}><span class="mu">${lbl2}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
     const annee = C.today().slice(0, 4);
-    const nStatut = (...sts) => mine.filter(d => sts.includes(effStatus(d))).length;
+    // (1.390.395, Y41) Les tuiles, le filtre et la liste lisent le même état : facturée, une proforma n'est plus un brouillon.
+    const etats = C.enLot(() => new Map(mine.map(d => [d.id, type === 'proforma' ? etatAffichePiece(d) : effStatus(d)])));
+    const etatDe = d => etats.get(d.id);
+    const nStatut = (...sts) => mine.filter(d => sts.includes(etatDe(d))).length;
     const brouillons = nStatut('brouillon');
     const ANNULE = ['annulée', 'annulé'];
-    const htAnnee = C.round3(mine.filter(d => (d.date || '').startsWith(annee) && !ANNULE.includes(effStatus(d)) && effStatus(d) !== 'brouillon')
+    const htAnnee = C.round3(mine.filter(d => (d.date || '').startsWith(annee) && !ANNULE.includes(etatDe(d)) && etatDe(d) !== 'brouillon')
       .reduce((a2, d) => a2 + C.toBase({ currency: d.currency, exchangeRate: d.exchangeRate }, C.computeTotals(d, company()).netHT, company()), 0));
     // Ce qui attend la suite, selon la pièce : le client (proforma), la livraison (commande), la facture (bon), la signature (contrat).
     const attente = {
@@ -23121,7 +23330,7 @@
       if (typeof sortKey === 'string' && sortKey) { s.sort = toggleSort(s.sort, sortKey, cols); s.page = 1; }
       const list = mine
         .filter(d => !s.year || (d.date || '').startsWith(s.year))
-        .filter(d => !s.st || effStatus(d) === s.st)
+        .filter(d => !s.st || etatDe(d) === s.st)
         .filter(d => !s.q || C.correspondRecherche([d.number, nomClientPiece(d), d.subject, d.reference, C.nomsJustificatifs(d)].join(' '), s.q))
         .sort(byNumberDesc);
       const filtered = !!(s.q || s.st || s.year);

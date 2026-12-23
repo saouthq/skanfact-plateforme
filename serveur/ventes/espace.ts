@@ -45,6 +45,8 @@ export const CHAMPS_PIECE = [
   // recalculait la pièce sans sa FODEC, ses prix TTC, son export ni son seuil de retenue, et imprimait un autre total.
   // Un champ que `computeTotals` ou le gabarit apprend à lire s'ajoute ici : tests/v10/espace-client.test.ts le vérifie.
   'fodecRate', 'prixTtc', 'export', 'seuilRetenue',
+  // (1.390.397, M58) La remise en montant d'un « Total voulu », et la base qui l'a donnée.
+  'discountAmount', 'discountOn',
   // (1.390.392, Y28) L'identité figée à l'émission : les mêmes champs que les deux fiches, réduits par les mêmes listes.
   'identite',
   // (1.390.396) L'avoir d'un ticket facturé cite sa facture, et porte son client.
@@ -75,6 +77,9 @@ export function nettoyerPiece(document: unknown): Objet {
     d.identite = { ...(entiere === true ? { entiere } : {}), ...(objet(societe) ? { societe: nettoyerSociete(societe) } : {}), ...(objet(client) ? { client: garder(client, [...CHAMPS_CLIENT, 'adresseFigee']) } : {}) };
   }
   if (objet(d.factureDuTicket)) d.factureDuTicket = { ...garder(d.factureDuTicket, ['number', 'date']), ...(objet(d.factureDuTicket.client) ? { client: nettoyerClient(d.factureDuTicket.client) } : {}) };
+  // (1.390.397) Une facture qui vient d'un contrat le dit, sans dire lequel : en anglais, le mois qu'il y écrit se traduit ici
+  // comme sur le PDF (« Maintenance — January 2026 »).
+  if (objet(document) && document.recurringId) d.contrat = true;
   if (Array.isArray(d.lines)) d.lines = d.lines.map((l) => garder(l, CHAMPS_LIGNE));
   if (Array.isArray(d.bonsLivraison)) d.bonsLivraison = d.bonsLivraison.map((b) => garder(b, ['number']));
   return d;

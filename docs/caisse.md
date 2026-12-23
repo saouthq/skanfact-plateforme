@@ -584,8 +584,8 @@ dans les livres, la fiche du client et les relances. Il manquait le geste au com
 - **Un article rendu** sur un ticket encore dû diminue la dette ; seul ce qui dépasse, donc déjà payé, se rend.
 - **Sans réseau**, pas de crédit : ce que le client doit ne se vérifie qu'au serveur.
 - **Le caissier et les clients.** Son rôle ne lit pas les fiches, et « Le client » de sa caisse n'en montrait **aucun**
-  (trouvé en testant cet écran). `GET /caisse/clients` lui donne le nom, le téléphone, la liste de prix et le délai, rien
-  d'autre ; un client choisi donne aussi son prix, comme chez la patronne.
+  (trouvé en testant cet écran). `GET /caisse/clients` lui donne le nom, le téléphone, la liste de prix, le délai et (1.390.395) la langue
+  de son reçu, rien d'autre ; un client choisi donne aussi son prix, comme chez la patronne.
 
 **À VÉRIFIER** avec un comptable : un ticket à crédit vaut-il facture pour un client assujetti, ou faut-il la lui établir.
 

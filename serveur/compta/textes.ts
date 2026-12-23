@@ -59,6 +59,8 @@ declarerTextes({
   'compta.libelle.regularisation': 'Régularisation de la retenue {facture} (avoir {numero})',
   'compta.libelle.reglement': 'Règlement {numero} — {client}',
   'compta.libelle.remboursement': 'Remboursement {numero} — {client}',
+  // (1.390.394) Le millime d'arrondi qui solde une facture après un paiement : une opération diverse, sans argent.
+  'compta.libelle.ecart_reglement': 'Écart de règlement {numero} — {client}',
   // (1.359.0) Un chèque ou un effet revenu impayé n'est pas un remboursement : l'argent n'est jamais arrivé (0211).
   'compta.libelle.cheque_impaye': 'Chèque impayé {numero} — {client}',
   'compta.libelle.effet_impaye': 'Effet impayé {numero} — {client}',

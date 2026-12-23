@@ -87,26 +87,38 @@ describe('1.390.392 : la mention du timbre, à l\'écran', () => {
           lines: Array.from({ length: lignes }, (_, i) => ({ label: `Ligne ${i + 1}`, description: '', qty: 1, unit: '', unitPrice: 100, vatRate: 19 })) };
         await new Promise((ok) => { cadre.onload = ok; cadre.srcdoc = C.documentHtml(doc, client, societe, {}); });
         const d = cadre.contentDocument as Document;
-        const mention = d.querySelector('.declare');
-        // Avant la mise en pages : la place de la signature ; après : le nombre de feuilles.
-        const bas = (d.querySelector('.sign') as HTMLElement).getBoundingClientRect().top;
+        const mention = d.querySelector('.declare'), feuille = d.querySelector('.page') as HTMLElement;
+        // Avant la mise en pages : la place de la signature, dans les trois serrages ; après : le nombre de feuilles.
+        const bas = ['', 'compact', 'compact dense'].map((serre) => {
+          feuille.classList.remove('compact', 'dense'); if (serre) feuille.classList.add(...serre.split(' '));
+          return (d.querySelector('.sign') as HTMLElement).getBoundingClientRect().top;
+        });
+        feuille.classList.remove('compact', 'dense');
         const large = mention ? mention.getBoundingClientRect().height : 0;
+        // Ce que la mention dépasse à droite de la carte du total (son texte peut passer sous le montant du timbre).
+        let deborde = 0;
+        if (mention) { const r = d.createRange(); r.selectNodeContents(mention); deborde = r.getBoundingClientRect().right - (d.querySelector('.card') as HTMLElement).getBoundingClientRect().right; }
         C.fitToPage(d); C.paginate(d);
-        return { bas, large, pages: d.querySelectorAll('.page').length };
+        return { bas, large, deborde, pages: d.querySelectorAll('.page').length };
       };
-      const vus: { cas: string; ecart: number; hauteur: number; pages: number[] }[] = [];
+      const vus: { cas: string; ecart: number; hauteur: number; deborde: number; pages: number[] }[] = [];
+      const loin = (a: number[], b: number[]) => Math.max(...a.map((x, i) => Math.abs(x - (b[i] ?? 0))));
       for (const [nom, plus] of [['moderne', {}], ['classique', { modeleFacture: 'classique', policeFacture: 'elegante' }], ['sobre', { modeleFacture: 'sobre', policeFacture: 'bureau' }], ['anglais', { lang: 'en' }]] as [string, Record<string, unknown>][]) {
         for (let n = 1; n <= 40; n += nom === 'moderne' ? 1 : 5) {
           const sans = await mesurer('physique', n, plus), avec = await mesurer('morale', n, plus);
-          vus.push({ cas: `${nom} ${n}`, ecart: Math.abs(avec.bas - sans.bas), hauteur: avec.large, pages: [sans.pages, avec.pages] });
+          vus.push({ cas: `${nom} ${n}`, ecart: loin(avec.bas, sans.bas), hauteur: avec.large, deborde: avec.deborde, pages: [sans.pages, avec.pages] });
+          // (1.390.396) Avec le numéro de son autorisation, le plus long que le réglage accepte (quarante signes).
+          const numero = await mesurer('morale', n, { ...plus, autorisationTimbre: '1234567/2024 du 12/03/2024, Tunis Ville' });
+          vus.push({ cas: `${nom} ${n}, autorisée`, ecart: loin(numero.bas, sans.bas), hauteur: numero.large / 2, deborde: numero.deborde, pages: [sans.pages, numero.pages] });
         }
       }
       cadre.remove();
       return vus;
     });
-    expect(mesures).toHaveLength(64);
-    // Elle est bien là, sur une ligne (2,4 mm : 9 pixels) ; la suite ne descend pas d'un demi-pixel.
+    expect(mesures).toHaveLength(128);
+    // Elle est bien là, sur une ligne (2,4 mm : 9 pixels), une de plus pour l'autorisation ; la suite ne descend pas d'un demi-pixel.
     expect(mesures.filter((m) => !(m.hauteur > 8 && m.hauteur < 10))).toEqual([]);
+    expect(mesures.filter((m) => m.deborde > 0)).toEqual([]);
     expect(mesures.filter((m) => m.ecart > 0.5)).toEqual([]);
     expect(mesures.filter((m) => m.pages[0] !== m.pages[1])).toEqual([]);
     expect(new Set(mesures.map((m) => m.pages[0])).size).toBeGreaterThan(1);   // des factures d'une page, et de plusieurs

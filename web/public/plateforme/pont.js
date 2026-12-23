@@ -1997,12 +1997,12 @@
     const adresse = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
     const a = document.createElement('a');
     a.href = adresse;
-    a.download = String(lu.nom);
+    a.download = /** @type {any} */ (window).SkanCompta.nomDeFichier(lu.nom);
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(adresse), 60_000);
-    return String(lu.nom);
+    return a.download;
   }
   // « Exporter tous les PDF de la période » (1.93.0) : le bouton annonçait « Génération de N PDF… » et rien ne venait (la
   // v10 les rangeait dans un dossier de l'ordinateur). Chaque PDF est fait par le serveur, deux à la fois (sa file), et
@@ -2155,7 +2155,7 @@
         const url = URL.createObjectURL(new Blob([r.contenu], { type: 'application/json' }));
         const a = document.createElement('a');
         a.href = url;
-        a.download = r.nom;
+        a.download = /** @type {any} */ (window).SkanCompta.nomDeFichier(r.nom);
         document.body.append(a);
         a.click();
         a.remove();
@@ -3033,7 +3033,7 @@
   }
   /** @param {string} nom @param {string | Blob} contenu */
   function telecharger(nom, contenu) {
-    const propre = String(nom || 'export.txt').replace(/[\\/:*?"<>|]/g, '_');
+    const propre = /** @type {any} */ (window).SkanCompta.nomDeFichier(nom || 'export.txt');
     const url = URL.createObjectURL(new Blob([contenu], { type: 'application/octet-stream' }));
     const a = document.createElement('a');
     a.href = url; a.download = propre; a.hidden = true;

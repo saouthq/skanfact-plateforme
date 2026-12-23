@@ -248,12 +248,12 @@
     const adresse = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
     const a = document.createElement('a');
     a.href = adresse;
-    a.download = String(lu.nom);
+    a.download = /** @type {any} */ (window).SkanCompta.nomDeFichier(lu.nom);
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(adresse), 60_000);
-    return String(lu.nom);
+    return a.download;
   }
 
   // Les gestes enregistrés depuis l'ouverture : la piste d'audit du livre en porte autant (brique 45).
@@ -1045,7 +1045,7 @@
   // Un fichier que le navigateur télécharge : la v10 l'enregistrait par sa fenêtre « Enregistrer ».
   /** @param {string} nom @param {string | Blob | Uint8Array} contenu */
   function telecharger(nom, contenu) {
-    const propre = String(nom || 'export.txt').replace(/[\\/:*?"<>|]/g, '_');
+    const propre = /** @type {any} */ (window).SkanCompta.nomDeFichier(nom || 'export.txt');
     const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (contenu)], { type: 'application/octet-stream' }));
     const a = document.createElement('a');
     a.href = url; a.download = propre; a.hidden = true;

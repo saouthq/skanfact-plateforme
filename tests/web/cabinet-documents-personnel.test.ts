@@ -163,7 +163,7 @@ describe('les documents du personnel au Cabinet, à la souris', () => {
       expect(pdf.nom).toBe(nom);
       return pdf.texte;
     };
-    const solde = await imprimer(() => fenetre.locator('#ok').click(), 'Solde_de_tout_compte_Salariée_Numéro_Une.pdf');
+    const solde = await imprimer(() => fenetre.locator('#ok').click(), 'Solde_de_tout_compte_Salariee_Numero_Une.pdf');
     expect(solde).toContain('SOLDE DE TOUT COMPTE');
     expect(solde).toContain('et Madame Salariée Numéro Une, CIN n° 07123456, employée du 10/03/2025 au 14/08/2026');
     expect(solde).toContain('Indemnité de congés non pris (10,5 jours) 525,505');
@@ -181,7 +181,7 @@ describe('les documents du personnel au Cabinet, à la souris', () => {
     await ouvrirDocument();
     await fenetre.locator('[name=kind]').selectOption('certificat');
     await fenetre.locator('[name=date]').fill('14/08/2026');
-    const certificat = await imprimer(() => fenetre.locator('#ok').click(), 'Certificat_de_travail_Salariée_Numéro_Une.pdf');
+    const certificat = await imprimer(() => fenetre.locator('#ok').click(), 'Certificat_de_travail_Salariee_Numero_Une.pdf');
     expect(certificat).toContain('Je soussigné, Gérant Numéro Un, agissant en qualité de représentant légal de la société Boulangerie du Port');
     expect(certificat).toContain('Madame Salariée Numéro Une');
     expect(certificat).toContain('a été employée au sein de notre société du 10/03/2025 au 14/08/2026, en qualité de Comptable');

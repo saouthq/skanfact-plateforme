@@ -2222,6 +2222,8 @@ export interface BaseDeDonnees {
     fodec: bigint | null;
     calcul: Generated<number>;
     reprend: string | null;
+    remise_montant: bigint | null;
+    remise_sur: bigint | null;
   };
   'ventes.prestataire': {
     entreprise: string;

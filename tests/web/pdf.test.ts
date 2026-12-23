@@ -83,7 +83,7 @@ describe('« PDF » d\'une pièce, à l\'écran', () => {
     p.on('popup', () => { fenetres++; });
     const [telechargement] = await Promise.all([p.waitForEvent('download', { timeout: 30_000 }), cliquerPdf(p)]);
     const nom = telechargement.suggestedFilename();
-    expect(nom).toMatch(/_Société_des_Transports_du_Sahel\.pdf$/);
+    expect(nom).toMatch(/_Societe_des_Transports_du_Sahel\.pdf$/);
     const fichier = path.join(dossier, 'telecharge.pdf');
     await telechargement.saveAs(fichier);
     expect(fs.readFileSync(fichier).subarray(0, 5).toString('latin1')).toBe('%PDF-');
