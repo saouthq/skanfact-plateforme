@@ -280,6 +280,8 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 .ct-rendu-gestes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; margin-top: 4px; }
 .ct-rendu-gestes .ct-bouton { height: 60px; font-size: 17px; }
 .ct-rendu .ct-principal { width: 100%; min-height: 76px; font-size: 24px; }
+/* (1.390.392) La fenêtre d'un ticket : ce qu'on fait DU ticket (sa facture, un retour), au-dessus de ce qu'on fait de sa bande. */
+.cs-tk-gestes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
 
 /* ── Le soir : compter le tiroir ── */
 .ct-fermeture { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 460px; }

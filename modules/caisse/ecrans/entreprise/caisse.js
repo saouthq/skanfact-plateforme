@@ -171,9 +171,8 @@ window.SkanCaisse = function (o) {
     const peutRendre = reste.some(r => r.reste > 0), facture = factureDe(doc);
     modal(`<h2>Ticket ${h(doc.number)}</h2>
       <iframe class="cs-apercu" title="Aperçu du ticket ${h(doc.number)}" sandbox></iframe>
+      <div class="cs-tk-gestes">${facture || peutRendre ? `<button class="btn" id="tk-facture">${facture ? `Voir la facture ${h(facture.number)}` : 'Faire la facture…'}</button>` : ''}${peutRendre ? '<button class="btn" id="tk-rendre">Rendre un article…</button>' : ''}</div>
       <div class="modal-actions">
-        ${facture || peutRendre ? `<button class="btn" id="tk-facture" style="margin-inline-end:auto">${facture ? `Voir la facture ${h(facture.number)}` : 'Faire la facture…'}</button>` : ''}
-        ${peutRendre ? `<button class="btn" id="tk-rendre">Rendre un article…</button>` : ''}
         <button class="btn" data-close>Fermer</button>
         <button class="btn" id="tk-pdf">Enregistrer en PDF</button>
         <button class="btn btn-primary" id="tk-print">Imprimer le ticket</button></div>`,

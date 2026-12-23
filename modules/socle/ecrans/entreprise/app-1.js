@@ -13368,6 +13368,7 @@
     const mo = n => C.money(n, cur);
     const sum = C.clientSummary(data, co, c.id);
     const docs = sum.docs.slice().sort(byNumberDesc);
+    const deTickets = C.facturesDeTickets(data).filter(f => f.clientId === c.id);
     const lecture = aboBloque(true), roleLit = enLecture('clients'), horsLigne = clientsHorsLigne();
     const peutEcrire = !lecture && !roleLit, peutVendre = !lecture && !enLecture('documents');
     // En retard : la même liste que les Relances (une facture échue payée en partie est en retard), la plus ancienne d'abord.
@@ -13386,7 +13387,7 @@
 
     const pill = c.archived ? '<span class="badge">Archivé</span>' : late.length ? '<span class="badge b-late">En retard</span>' : !sum.count ? '<span class="badge">Nouveau</span>'
       : sum.net < -0.0005 ? '<span class="badge partielle">En sa faveur</span>' : sum.net > 0.0005 ? '<span class="badge b-due">Te doit</span>' : '<span class="badge b-paid">À jour</span>';
-    const depuis = sum.first ? `client depuis ${cfMois(sum.first)}` : 'aucun document pour l\'instant';
+    const depuis = sum.first ? `client depuis ${cfMois(sum.first)}` : deTickets.length ? pl(deTickets.length, 'facture de ticket', 'factures de tickets') : 'aucun document pour l\'instant';
     // (1.309.0) Un client à l'étranger doit dans sa devise : elle d'abord, le dinar ensuite (au taux de ses pièces).
     const rvNatif = etranger ? C.releveClient(data, c.id, co, { natif: true }) : null;
     const enSaDevise = rvNatif && rvNatif.currency && rvNatif.currency !== cur && rvNatif.total > 0.0005 ? `${C.money(rvNatif.total, rvNatif.currency)}, soit ` : '';
@@ -13539,12 +13540,12 @@
         if (typeof sortKey === 'string' && sortKey) { clientDocState.sort = toggleSort(clientDocState.sort, sortKey, dcols); clientDocState.page = 1; }
         $('#cl-docs').innerHTML = docTable(docs, {
           hideClient: true, sort: clientDocState.sort, onSort: true, page: clientDocState, mini: true,
-          empty: `Aucun document pour ce client. Commence par un devis : il reprendra sa fiche (adresse, matricule, retenue).`
+          empty: `${deTickets.length ? 'Rien d\'autre' : 'Aucun document'} pour ce client. Commence par un devis : il reprendra sa fiche (adresse, matricule, retenue).`
         });
         bindDocTable(drawDocs, clientDocState, '#cl-docs');
       };
       drawDocs();
-      dessinerFacturesDeTickets($('#cl-tickets'), C.facturesDeTickets(data).filter(f => f.clientId === c.id), { page: 1 });
+      dessinerFacturesDeTickets($('#cl-tickets'), deTickets, { page: 1 });
     }
     $$('#view [data-onglet]').forEach(b => b.onclick = () => { st.onglet = b.dataset.onglet; refaire(); });
     brancherFeuillets($('#view'), refaire);

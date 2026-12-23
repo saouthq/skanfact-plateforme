@@ -109,6 +109,52 @@ describe('la facture d\'un ticket : deux dossiers jumeaux', () => {
     expect((f('computeTotals')({ ...ft, prixTtc: undefined }, co) as { netToPay: number }).netToPay).not.toBe(73.103);
   });
 
+  // Ce qui sort de l'imprimante : ce que le client et son comptable liront, sans l'écran.
+  const imprime = (h: unknown) => String(h).replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/[\s\u00a0\u202f]+/g, ' ');
+  const papier = (d: Obj, societe: Obj = co) => imprime(f('documentHtml')(d, null, societe, {}));
+  it('imprimée : les lignes s\'additionnent, le total moins ce qui est réglé fait zéro, et le client retrouve ce qu\'il a payé', () => {
+    const p = papier(factureDe('x1', 'FAC-2026-012', t1, { duTicket: { id: '001', number: 'TIC-2026-001', date: '2026-11-28', net: 72.203, timbre: 0.1, reste: 0, paiements: [{ mode: 'especes', montant: 50, date: '2026-11-28' }, { mode: 'carte', montant: 22.203, date: '2026-11-28' }] } }), { ...co, bank: 'BIAT', rib: '08000000000000000000' });
+    // 50,000 + 22,203 = 72,203 : la vente (72,103) et le timbre du ticket (0,100), dit en clair.
+    expect(p).toContain('Vente du 28/11/2026 ticket TIC-2026-001 Facturé à Hôtel Carthage');
+    expect(p).toContain('Biscuit 3 u 1,0084 — 19 % 1,200 3,600');
+    expect(p).toContain('Règlement Espèces, le 28/11/2026 50,000 Carte, le 28/11/2026 22,203 Timbre du ticket (0,100) réglé au comptoir. Total des articles, TTC 80,115 Remise 10 % − 8,012 Total TTC 72,103 dont HT 61,999');
+    expect(p).toContain('Timbre fiscal 1,000 Total de la facture 73,103 DT Déjà réglé le 28/11/2026 (espèces, carte) − 72,103 Timbre réglé le 23/12/2026 (espèces) − 1,000 Reste à payer 0,000');
+    // Payée : aucun compte bancaire à qui verser.
+    expect(p).not.toContain('08000000000000000000');
+  });
+
+  it('sur le compte du client : la facture dit ce qui reste dû et où le verser, jamais « réglé »', () => {
+    const p = papier(factureDe('x2', 'FAC-2026-013', t2, { duTicket: { id: '002', number: 'TIC-2026-002', date: '2026-12-02', net: 72.103, reste: 72.103, paiements: [] } }), { ...co, bank: 'BIAT', rib: '08000000000000000000' });
+    expect(p).toContain('Sur le compte du client 72,103 Banque BIAT');
+    expect(p).toContain('Total de la facture 73,103 DT Timbre réglé le 23/12/2026 (espèces) − 1,000 Reste à payer 72,103');
+    expect(p).not.toContain('Déjà réglé');
+  });
+
+  it('l\'avoir d\'un ticket facturé cite sa facture et porte son client ; sans facture, il cite la vente du ticket', () => {
+    const p = papier({ ...avoir, factureDuTicket: { id: 'x3', number: 'FAC-2026-014', date: JOUR, client: { name: 'Hôtel Carthage', matricule: '1234567A/A/M/000' } } });
+    expect(p).toContain('Facture FAC-2026-014 ticket TIC-2026-003');
+    expect(p).toContain('Hôtel Carthage');
+    expect(p).toContain('Cet avoir vient en déduction de la facture FAC-2026-014 (ticket TIC-2026-003)');
+    const seul = papier(avoir);
+    expect(seul).toContain('Cet avoir vient en déduction de la vente du ticket TIC-2026-003');
+    expect(seul).not.toMatch(/facture TIC-/i);
+  });
+
+  it('un ticket ne s\'imprime jamais « Facture » ; sa bande nomme la facture qui en est tirée', () => {
+    const p = papier(t1);
+    expect(p).toMatch(/^ ?Ticket TIC-2026-001 /);
+    expect(p).not.toMatch(/facture TIC-|présente facture/i);
+    const bande = (plus: Obj) => imprime(f('ticketHtml')(t1, co, plus));
+    expect(bande({ facture: factureDe('x1', 'FAC-2026-012', t1) })).toMatch(/Facturé : FAC-2026-012 ?, le 23\/12\/2026/);
+    expect(bande({})).not.toContain('Facturé');
+  });
+
+  it('elle ne réclame rien : ce qui reste dû vit sur le ticket', () => {
+    const lire = (d: Obj) => { const b = f('invoiceBalance')(d, avec(), co) as { paid: number; remaining: number }; return [b.paid, b.remaining]; };
+    expect(lire(factureDe('x1', 'FAC-2026-012', t1))).toEqual([73.103, 0]);
+    expect(lire(t2)).toEqual([0, 72.103]);
+  });
+
   it('qui lit la liste à part : ces fonctions du moteur, et aucune autre (un lecteur neuf se décide)', () => {
     const src = ['core-1.js', 'core-2.js'].map((x) => fs.readFileSync(path.join(import.meta.dirname, '../../modules/socle/moteur', x), 'utf8')).join('\n');
     let dans = '';
@@ -122,4 +168,4 @@ describe('la facture d\'un ticket : deux dossiers jumeaux', () => {
     expect([...lecteurs].sort()).toEqual(LECTEURS);
   });
 });
-const LECTEURS = ['cashMovements', 'etatNumerotation', 'factureDuTicket', 'facturesDeTickets', 'journalEntriesCalcul', 'nextNumber', 'paymentsJournal', 'pieceParId', 'premiereNumerotation', 'salesJournal'].sort();
+const LECTEURS = ['cashMovements', 'etatNumerotation', 'factureDuTicket', 'facturesDeTickets', 'journalEntriesCalcul', 'nextNumber', 'numeroPourLeClient', 'paymentsJournal', 'pieceParId', 'premiereNumerotation', 'salesJournal'].sort();

@@ -6420,7 +6420,7 @@
           ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}</td><td class="r num">− ${fmt(remiseTtc(t))}</td></tr><tr><td>${L.totalTTC}</td><td class="r num">${fmt(round3(t.netHT + t.totalVAT))}</td></tr>` : ''}
           <tr><td class="dim">dont HT</td><td class="r num dim">${fmt(t.netHT)}</td></tr>`;
     // Le total de la facture, moins ce qui a déjà été payé avec le ticket, moins le timbre : il ne reste rien, ou ce que le client doit encore.
-    const dtReste = !dt ? '' : `<table class="totals regle"><tr><td>Déjà réglé${rt.payeLe ? ` le ${fmtDate(rt.payeLe)}` : ''}${rt.modes.length ? ` <span class="dim">(${escapeHtml(rt.modes.join(', '))})</span>` : ''}</td><td class="r num">− ${fmt(rt.paye)}</td></tr>
+    const dtReste = !dt ? '' : `<table class="totals regle">${!(rt.paye > 0) ? '' : `<tr><td>Déjà réglé${rt.payeLe ? ` le ${fmtDate(rt.payeLe)}` : ''}${rt.modes.length ? ` <span class="dim">(${escapeHtml(rt.modes.join(', '))})</span>` : ''}</td><td class="r num">− ${fmt(rt.paye)}</td></tr>`}
           ${rt.deduit > 0 ? `<tr><td>Articles rendus, déduits</td><td class="r num">− ${fmt(rt.deduit)}</td></tr>` : ''}
           ${rt.timbre ? `<tr><td>Timbre réglé le ${fmtDate(rt.timbrePaye.date)} <span class="dim">(${escapeHtml(nomDuMode(rt.timbrePaye.method).toLowerCase())})</span></td><td class="r num">− ${fmt(rt.timbre)}</td></tr>` : ''}
           <tr class="sub"><td><b>Reste à payer</b></td><td class="r num"><b>${fmt(rt.reste)}</b></td></tr></table>`;
@@ -6765,6 +6765,7 @@
           ${(dt.paiements || []).map(p => `<div class="row"><span>${escapeHtml(p.avoir ? `Article repris, avoir ${p.avoir}` : nomDuMode(p.mode))}${p.date ? `, le ${fmtDate(p.date)}` : ''}</span><span class="num">${fmt(p.montant)}</span></div>`).join('')}
           ${rt.timbreDuTicket ? `<div class="terms">Timbre du ticket (${fmt(rt.timbreDuTicket)}) ${rt.reste ? 'compté sur le ticket, en plus de cette facture' : 'réglé au comptoir'}.</div>` : ''}
           ${rt.avoirs.map(a => `<div class="terms">Articles rendus : avoir ${escapeHtml(a.number)} du ${fmtDate(a.date)}, ${fmt(a.net)}.</div>`).join('')}
+          ${rt.reste ? `<div class="row"><span>Sur le compte du client</span><span class="num">${fmt(rt.reste)}</span></div>${company.bank ? `<div class="row"><span>${L.bank}</span><span>${escapeHtml(company.bank)}</span></div>` : ''}${lignesDuCompte(company, etrangere, L.rib).map(([k, v]) => `<div class="row"><span>${k}</span><span class="${etrangere ? 'num' : 'mono'}" style="white-space:nowrap">${escapeHtml(v)}</span></div>`).join('')}` : ''}
         </div>` : ''}
         ${isInvoice && !dt && (company.rib || company.bank || paymentTerms) ? `
         <div class="info"><span class="k">${L.payment}</span>
