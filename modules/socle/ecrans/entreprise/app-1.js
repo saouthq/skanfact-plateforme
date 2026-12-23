@@ -18659,8 +18659,8 @@
   }));
   const SANS_RESEAU_LECTURE = 'La lecture des factures n\'est pas encore sur ce poste, et le réseau manque : elle s\'ouvre dès qu\'il revient.';
   const deLaLecture = nom => (...a) => ecranLecture[nom](...a);
-  const [autreAcheteurDe, casesDeLecture, ecritTtc, horsListeLu, lectureOk, ligneRetiree, majLu, ocrReviewForm, resteDeLecture, texteBandeauLu] =
-    ['autreAcheteurDe', 'casesDeLecture', 'ecritTtc', 'horsListeLu', 'lectureOk', 'ligneRetiree', 'majLu', 'ocrReviewForm', 'resteDeLecture', 'texteBandeauLu'].map(deLaLecture);
+  const [autreAcheteurDe, casesDeLecture, ecritTtc, horsListeLu, lectureOk, ligneRetiree, majLu, ocrReviewForm, phraseNature, resteDeLecture, texteBandeauLu] =
+    ['autreAcheteurDe', 'casesDeLecture', 'ecritTtc', 'horsListeLu', 'lectureOk', 'ligneRetiree', 'majLu', 'ocrReviewForm', 'phraseNature', 'resteDeLecture', 'texteBandeauLu'].map(deLaLecture);
   const ouvrirSerie = id => chargerLecture().then(ok => (ok ? ecranLecture.ouvrirSerie(id) : toast(SANS_RESEAU_LECTURE, true)));
   const pageSerie = attendreAvant(() => !!ecranLecture, chargerLecture, 'Vérifier les factures lues', SANS_RESEAU_LECTURE, () => ecranLecture.vueVerifierSerie());
   const pageAchatLu = attendreAvant(() => !!ecranLecture, chargerLecture, 'Achat', SANS_RESEAU_LECTURE, parts => routes.achat(parts));
@@ -19910,10 +19910,10 @@
   routes.achat = (parts) => {
     if (parts[0] === 'envoyee') { pageEnvoiCabinet(); return; }
     if (achatReprise && achatReprise.lecture && !ecranLecture) return pageAchatLu(parts);
-    let p, isNew = false, repris = false, luParIA = null, payeeInit = 'especes', parAnnuler = false, repriseSale = false;
+    let p, isNew = false, repris = false, luParIA = null, payeeInit = 'especes', parAnnuler = false, repriseSale = false, rempli = '';
     if (achatReprise && achatReprise.hash === location.hash) {
       p = achatReprise.p; isNew = achatReprise.isNew; repris = true; luParIA = achatReprise.lecture || null; payeeInit = achatReprise.payeeDep != null ? achatReprise.payeeDep : 'especes';
-      parAnnuler = !!achatReprise.parAnnuler; repriseSale = !!achatReprise.sale; achatReprise = null;
+      parAnnuler = !!achatReprise.parAnnuler; repriseSale = !!achatReprise.sale; rempli = achatReprise.rempli || ''; achatReprise = null;
     } else if (parts[0] === 'new') {
       const sup = parts[1] && parts[1] !== '-' ? parts[1] : '';
       p = newPurchase(parts[2] || (parts[1] === 'depense' ? 'depense' : 'facture'), supplierById(sup) ? sup : '');
@@ -20540,15 +20540,19 @@
     // que l'IA lit encore) : elle ne vit que sur la page, le formulaire dessous est vide. Quitter la perdait sans un mot. Elle
     // compte maintenant comme une saisie : en quittant, elle se verse dans la pièce, son fichier se joint, et le brouillon garde
     // le tout, doutes compris. Rend [valeurs, fichier, quoi, lecture], ce que « Remplir la pièce » donne aussi.
-    let lectureOuverte = null, etatRempli = '';
+    // `etatRempli` : la pièce telle que la lecture l'a remplie, posée une seule fois (à la fin de la page), puis suivie telle
+    // quelle par ce qui la redessine (« Annuler », le brouillon). (1.390.390) Recalculée à chaque dessin, elle comptait pour
+    // « rien changé » les corrections restées après un ↶ : quitter les perdait.
+    let lectureOuverte = null, etatRempli = typeof rempli === 'string' ? rempli : '';
     const tenirLecture = f => { lectureOuverte = f; reportDirty(); };
     // Une facture de la pile « À vérifier » y est déjà gardée : rien à garder de plus tant que rien n'y a été changé à la main.
-    const dansLaPile = () => !!(isNew && pileAOuvrir && pileAOuvrir.ouverte) && (!!lectureOuverte || !etatRempli || JSON.stringify(p) === etatRempli);
+    // (1.390.390) Sans lecture affichée ni versée (« Saisir à la main »), c'est une saisie comme une autre : elle se garde.
+    const dansLaPile = () => !!(isNew && pileAOuvrir && pileAOuvrir.ouverte) && (!!lectureOuverte || (!!etatRempli && JSON.stringify(p) === etatRempli));
     async function garderAchatMaintenant() {
       if (!brouillonA || !aDuContenu() || dansLaPile()) return;
       clearTimeout(brouillonTimer);
       const etat = JSON.stringify(p);
-      await brouillonA.garder({ p: deepCopy(p), payeeDep, le: Date.now(), ...(luParIA ? { lecture: deepCopy(luParIA) } : {}), ...(pileAOuvrir && pileAOuvrir.ouverte ? { pile: pileAOuvrir.id } : {}) });
+      await brouillonA.garder({ p: deepCopy(p), payeeDep, le: Date.now(), ...(luParIA ? { lecture: deepCopy(luParIA) } : {}), ...(pileAOuvrir && pileAOuvrir.ouverte ? { pile: pileAOuvrir.id, rempli: etatRempli } : {}) });
       etatGardeAchat = etat;
       const g = $('#ac-garde'); if (g) g.hidden = false;
       reportDirty();
@@ -20593,7 +20597,7 @@
         await garderAchatMaintenant();
       },
       gardeTexte: () => `${motsDeNature(p.kind || 'facture').titre.replace(/^Nouvel(le)? /, '').replace(/^./, c => c.toUpperCase())} gardé${p.kind === 'depense' || p.kind === 'facture' || !p.kind ? 'e' : ''} sur cet appareil : « ${motsDePiece(p.kind).titre} » te proposera de ${p.kind === 'depense' || p.kind === 'facture' || !p.kind ? 'la' : 'le'} reprendre`,
-      rouvrir: () => { achatReprise = { hash: '#/achat/new', p: deepCopy(p), isNew: true, payeeDep, ...(luParIA ? { lecture: luParIA } : {}) }; reprendreDeLaPile(pileDe); navigate('#/achat/new'); },
+      rouvrir: () => { achatReprise = { hash: '#/achat/new', p: deepCopy(p), isNew: true, payeeDep, rempli: etatRempli, ...(luParIA ? { lecture: luParIA } : {}) }; reprendreDeLaPile(pileDe); navigate('#/achat/new'); },
       posteSansGarde: () => isNew && !brouillonA && (aDuContenu() || !!lectureOuverte) });
 
     // --- lignes
@@ -21023,7 +21027,7 @@
         const pointsLus = [
           ...(flous ? [[false, `${pl(flous, 'case')} lue${flous > 1 ? 's' : ''} ${luParIA.pdf ? 'sur le PDF' : 'sur la photo'} à vérifier`, '', 'aide']] : []),
           ...lus.filter(x => ['ecart', 'sanstotal'].includes(x.type)).map(x => [false, h(majLu(x.phrase)), '', 'aide']),
-          ...lus.filter(x => ['taux', 'nature', 'ligne', 'hors', 'autre'].includes(x.type)).map(x => [false, h(majLu(x.phrase)), juste(x.type, { nature: 'C\'est un avoir', autre: 'C\'est la mienne' }[x.type] || 'C\'est juste'), 'aide']),
+          ...lus.filter(x => ['taux', 'nature', 'ligne', 'hors', 'autre'].includes(x.type)).map(x => [false, h(majLu(x.phrase)), juste(x.type, { nature: p.kind === 'avoir' ? 'C\'est un avoir' : 'C\'est bien une facture', autre: 'C\'est la mienne' }[x.type] || 'C\'est juste'), 'aide']),
         ];
         const tvaEtrangere = supEtranger && p.kind !== 'avoir' ? p.lines.filter(l => String(l.label || '').trim() && Number(l.vatRate) > 0).length : 0;
         const pts = [
@@ -21237,7 +21241,7 @@
             subject: p.subject || 'Avoir sur ' + (vise.number || vise.subject || 'la facture'),
             lines: deepCopy(vise.lines || []).map(l => ({ ...l })) });
           if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true }];
-          achatReprise = { hash: location.hash, p, isNew, ...(luParIA ? { lecture: luParIA } : {}) };
+          achatReprise = { hash: location.hash, p, isNew, rempli: etatRempli, ...(luParIA ? { lecture: luParIA } : {}) };
           render(true);
           return;
         }
@@ -21455,7 +21459,7 @@
       // Les justificatifs et les règlements ont leurs propres gestes : la pièce est « comme à l'ouverture » sans eux.
       const sansGestes = x => { const y = typeof x === 'string' ? JSON.parse(x) : deepCopy(x); delete y.attachments; delete y.payments; return JSON.stringify(y); };
       const sale = sansGestes(o) !== sansGestes(annulAchat.ouverture);
-      achatReprise = { hash: location.hash, p: o, isNew, payeeDep, parAnnuler: true, sale, ...(luParIA ? { lecture: luParIA } : {}) };
+      achatReprise = { hash: location.hash, p: o, isNew, payeeDep, parAnnuler: true, sale, rempli: etatRempli, ...(luParIA ? { lecture: luParIA } : {}) };
       render(true);
     };
     const annulerAchat = () => {
@@ -21500,7 +21504,7 @@
         titre: `${nom}${sup ? ` ${/^[aeiouhéè]/i.test(sup.name) ? 'd\'' : 'de '}${sup.name}` : ''} commencé${fem} ${quandCommence(b.le)}, pas encore enregistré${fem}`,
         texte: `${[nl ? pl(nl, 'ligne') : '', t.netToPay ? C.money(t.netToPay, d.currency || company().currency) : '', pjs ? (pjs > 1 ? `${pjs} justificatifs joints` : 'le justificatif joint') : ''].filter(Boolean).join(' · ') || 'Presque vide'}. Gardé${fem} sur cet appareil seulement : rien ne compte dans tes achats avant « Enregistrer ».`,
         ok: 'Reprendre', non: 'Le jeter',
-        surOk: () => { achatReprise = { hash: location.hash, p: d, isNew: true, payeeDep: b.contenu.payeeDep, ...(b.contenu.lecture ? { lecture: b.contenu.lecture } : {}) }; reprendreDeLaPile(b.contenu.pile); render(true); },
+        surOk: () => { achatReprise = { hash: location.hash, p: d, isNew: true, payeeDep: b.contenu.payeeDep, rempli: b.contenu.rempli || '', ...(b.contenu.lecture ? { lecture: b.contenu.lecture } : {}) }; reprendreDeLaPile(b.contenu.pile); render(true); },
         surNon: el => {
           (d.attachments || []).forEach(a => { try { bridge.removeAttachment(d.id, a.file); } catch (_) {} });
           brouillonA.effacer(); el.remove(); toast('Brouillon jeté : rien n\'avait été enregistré');
@@ -21697,7 +21701,7 @@
       // (27/10/2026) Un fichier sans chemin ne se joint pas : l'essayer finissait sur « Le fichier lu n'est plus là ». La
       // facture électronique, sur la plateforme, garde le sien (maquette : « Justificatif joint : …xml »).
       const jointe = bridge.piecesJointes === false || !file.path ? false : await joindreFichier(file);
-      achatReprise = { hash: location.hash, p, isNew, ...(lu ? { lecture: lu } : {}) };
+      achatReprise = { hash: location.hash, p, isNew, rempli: true, ...(lu ? { lecture: lu } : {}) };
       render(true);
       // (27/10/2026, revue des toasts) D'où vient la pièce, ce qui reste à revoir, et le geste qui suit.
       // Le toast compte ce que le bandeau compte (il disait « 3 cases à revoir » sous un bandeau qui en annonçait 2).
@@ -22072,7 +22076,7 @@
           if (rec) return ligne(false, nomL, `${calc} · TVA ${pct(l.vatRate)} %`, `le prix lu (${h(pct(rec.recalculee.prix))}) ne donne pas le total de la ligne (${h(pct(rec.recalculee.total))}) : il est recalculé de ce total`, `<span class="ac-lec-choix"><button type="button" data-doute="${h(rec.cle)}" data-v="${h(rec.valeurs[0].valeur)}">C'est juste</button></span>`);
           const h2 = hors.find(x => x.ligne === i);
           const src = [ttc ? `${ttc}, hors taxes ici` : 'lue', it ? 'en stock, comme ton article' : 'en charge'].join(' · ');
-          if (dt && dt.ouvert) return ligne(false, nomL, `${calc} · TVA à trancher :`, `son taux n'est pas écrit sur la pièce : ${h(pct(l.vatRate))} % proposé${ttc ? ` · ${ttc}` : ''}`, choixHtml(dt, v => `${pct(v)} %`));
+          if (dt && dt.ouvert) return ligne(false, nomL, `${calc} · TVA à trancher :`, `son taux ${(dt.auPied || []).length ? 'est écrit au pied de la pièce, pas sur sa ligne' : 'n\'est pas écrit sur la pièce'} : ${h(pct(l.vatRate))} % proposé${ttc ? ` · ${ttc}` : ''}`, choixHtml(dt, v => `${pct(v)} %`));
           return ligne(!h2 && !sansT, nomL, `${calc} · ${sansT ? 'TVA à trancher' : `TVA ${pct(l.vatRate)} %`}`, h2 ? `taux ${h(pct(h2.taux))} % lu : pas un taux proposé, mis à 19 %` : sansT ? src.replace(/^lue · /, '') : src);
         };
         const total = (() => {
@@ -22097,7 +22101,7 @@
             ${sup && !avoir ? ligne(true, 'Délai de paiement', `${pl(delai, 'jour')}${ech ? ` · échéance ${C.fmtDate(ech)}` : ''}`, tete.dueDate ? 'lue sur la pièce' : 'de sa fiche') : ''}
           </div>
           <div class="ac-lec-g"><b class="gt">La pièce</b>
-            ${nature ? ligne(!nature.ouvert, 'Nature', nature.ouvert ? 'elle se lit comme un avoir :' : avoir ? 'avoir fournisseur' : 'facture', avoir ? `${nature.ouvert ? 'un avoir diminue ce que tu dois au fournisseur : confirme-le' : 'choisi par toi'}${tete.refFacture ? ` · il corrige ${h(tete.refFacture)}${lie ? ', dans tes achats : il s\'y rattache' : ', qui n\'est pas dans tes achats'}` : ''}` : 'choisi par toi', choixHtml(nature, v => (v === 'avoir' ? 'C\'est un avoir' : 'C\'est une facture'))) : ''}
+            ${nature ? ligne(!nature.ouvert, 'Nature', nature.ouvert && (nature.choisi != null || !nature.lueAvoir) ? `${h(phraseNature(nature))} :` : nature.ouvert ? 'elle se lit comme un avoir :' : avoir ? 'avoir fournisseur' : 'facture', avoir ? `${nature.ouvert ? 'un avoir diminue ce que tu dois au fournisseur : confirme-le' : 'choisi par toi'}${tete.refFacture ? ` · il corrige ${h(tete.refFacture)}${lie ? ', dans tes achats : il s\'y rattache' : ', qui n\'est pas dans tes achats'}` : ''}` : 'choisi par toi', choixHtml(nature, v => (v === 'avoir' ? 'C\'est un avoir' : 'C\'est une facture'))) : ''}
             ${kNum ? ligne(false, 'Numéro', `${h(kNum.raison || 'pas sûr')} :`, `lu ${M.sur}${zoneDe(kNum)}${ou.number ? ` : « ${h(ou.number)} »` : ''}`, choixHtml(kNum))
               : tete.number ? ligne(true, 'Numéro', `<b>${h(tete.number)}</b>`, ou.number ? `lu : « ${h(ou.number)} »` : 'lu sur la pièce') : ligne(false, 'Numéro', 'aucun numéro lu :', 'il est obligatoire pour déduire la TVA', '<span class="ac-lec-saisie"><input type="text" id="lec-num" placeholder="Le numéro écrit sur la facture"></span>')}
             ${kDate ? ligne(false, 'Date', `${h(kDate.raison || 'pas sûre')} :`, `lue ${M.sur}${zoneDe(kDate)}`, choixHtml(kDate)) : ligne(!futur, 'Date', C.fmtDate(tete.date), futur ? 'dans le futur : vérifie-la sur la photo' : ou.date ? `lue : « ${h(ou.date)} »` : 'lue sur la pièce')}
@@ -22112,7 +22116,7 @@
           </div>
           <div class="ac-lec-g"><b class="gt">Le contrôle</b>
             ${D.map(d => d.source === 'ia' && d.ouvert && NOM_DOUTE[d.champ] ? ligne(false, NOM_DOUTE[d.champ], `${h(d.raison || 'pas sûr')} :`, `compare avec ${M.le}${zoneDe(d)}`, choixHtml(d)) : '').join('')}
-            ${toute ? ligne(!toute.ouvert, 'Taux de TVA', toute.ouvert ? (toute.nulle ? 'la pièce n\'écrit aucune TVA :' : toute.choisi != null ? `à ${h(pct(toute.choisi))} %, le total ne tombe pas sur celui de la pièce :` : 'la pièce ne l\'écrit pas :') : `${h(pct(toute.choisi))} %`,
+            ${toute ? ligne(!toute.ouvert, 'Taux de TVA', toute.ouvert ? (toute.nulle ? 'la pièce n\'écrit aucune TVA :' : toute.choisi != null ? `à ${h(pct(toute.choisi))} %, le total ne tombe pas sur celui de la pièce :` : (toute.auPied || []).length ? 'la pièce l\'écrit au pied, pas sur ses lignes :' : 'la pièce ne l\'écrit pas :') : `${h(pct(toute.choisi))} %`,
                 toute.choisi != null ? 'choisi par toi' : `${h(pct((lignes[toute.lignes[0]] || {}).vatRate))} % proposé${bonne(toute) != null ? ', le taux qui tombe sur le total' : ''} : à trancher${lignes.length > 1 ? `, pour ${toute.lignes.length === lignes.length ? 'toutes les lignes' : pl(toute.lignes.length, 'ligne')}` : ''}`, choixHtml(toute, v => `${pct(v)} %`)) : ''}
             ${total}
             ${sup && tete.number ? ligne(!jumeau, 'Déjà saisie ?', jumeau ? `oui : ${h(tete.number)} est déjà saisie, du ${C.fmtDate(jumeau.date)}` : `non : aucune ${h(tete.number)} chez ${h(sup.name)}`, 'vérifié dans tes achats') : ''}
@@ -22523,6 +22527,8 @@
       } })) return false;
       if (!data.purchases.some(x => x.id === p.id) && licenceBlock('Enregistrer un nouvel achat', 'achats')) return false;
       if (!p.supplierId && p.kind === 'depense') p.supplierId = fournisseurDivers().id;
+      // (1.390.390) Une facture de la pile saisie à la main garde sa photo : l'achat enregistré la sort de la pile, avec elle.
+      if (isNew && !luParIA && pileAOuvrir && pileAOuvrir.ouverte && pileAOuvrir.piece && !(p.attachments || []).length) p.attachments = [deepCopy(pileAOuvrir.piece)];
       const idx = data.purchases.findIndex(x => x.id === p.id);
       const clean = deepCopy(p);
       // (27/10/2026, maquette achat « Dépense ») Une dépense neuve « payée à la caisse » ou « par carte » s'enregistre réglée, à
@@ -22706,7 +22712,7 @@
     // Une page redessinée avec la pièce en cours (lecture d'une photo) est, par construction, modifiée — sauf quand « Annuler »
     // l'a ramenée à son ouverture : il n'y a plus rien à enregistrer (1.356.7).
     if (repris && !(parAnnuler && !repriseSale)) touch();
-    if (repris && luParIA && pileAOuvrir && pileAOuvrir.ouverte) { etatRempli = JSON.stringify(p); reportDirty(); }
+    if (rempli === true && pileAOuvrir && pileAOuvrir.ouverte) { etatRempli = JSON.stringify(p); reportDirty(); }
   };
 
   // ---------- Autres documents : proforma, bon de commande, bon de livraison, contrat ----------
