@@ -4005,6 +4005,8 @@
     'reponse', 'modifieApresEnvoi',
     // (1.390.391) « Je l'ai déjà remise » se note sur UNE facture : une pièce tirée d'elle n'a encore été remise à personne.
     'remiseLe',
+    // (1.390.392) L'identité du jour de l'émission est celle de LA pièce émise.
+    'identite',
     // Les bons de livraison qu'une facture regroupe (brique 86) sont les siens : une pièce tirée d'elle
     // n'en couvre aucun.
     'bonsLivraison'];
@@ -5790,19 +5792,51 @@
   }
   function adresseImprimee(fiche) {
     const f = fiche || {}, ville = String(f.city || '').trim(), pays = paysEtranger(f);
+    if (typeof f.adresseFigee === 'string') return f.adresseFigee;   // celle d'une pièce émise (`identiteDeLaPiece`)
     let adresse = String(f.address || '').trim();
     const cp = /\b\d{4,5}\b/, cle = t => plier(t).replace(cp, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     // Un morceau de l'adresse EST ce mot (« Tunis », « 1000 Tunis »), ou la ligne finit par lui après son code postal. « 12
     // avenue de Sfax » ne dit pas Sfax. (1.390.391) La ville peut être suivie d'un quartier ou du pays (« 1002 Tunis Belvédère »,
     // « 1000 Tunis Tunisie ») : juste après le code, en mots entiers. « 1001 avenue de Paris » ne dit pas Paris.
     const y = mot => adresse.split(/[\n,;]|\s-\s/).some(m => cle(m) === cle(mot) || (cp.test(m) && !!cle(mot) && `${cle(m.slice(m.search(cp)))} `.startsWith(`${cle(mot)} `)));
-    const codeVille = (cp.exec(ville) || [''])[0];
-    if (ville && !(y(ville) && adresse.includes(codeVille))) {
-      const code = /(^|[\s,;])([A-Za-z]{1,2}-)?\d{4,5}$/.test(adresse) && !codeVille;
-      adresse += (adresse ? (code ? ' ' : '\n') : '') + ville;
+    const codeDe = mot => (cp.exec(mot) || [''])[0], dite = mot => y(mot) && adresse.includes(codeDe(mot));
+    // (1.390.392) « 10119 Berlin, Germany » dans la case « Ville » : chaque morceau se cherche à part, et seul ce que l'adresse ne
+    // dit pas s'ajoute. Rien de dit : la case s'imprime telle qu'elle est écrite.
+    const morceaux = ville.split(/[\n,;]/).map(x => x.trim()).filter(Boolean), reste = morceaux.filter(x => !dite(x));
+    const aDire = reste.length === morceaux.length ? ville : reste.join(', ');
+    if (aDire) {
+      const code = /(^|[\s,;])([A-Za-z]{1,2}-)?\d{4,5}$/.test(adresse) && !codeDe(aDire);
+      adresse += (adresse ? (code ? ' ' : '\n') : '') + aDire;
     }
     if (pays && !y(pays)) adresse += (adresse ? '\n' : '') + pays;
     return adresse;
+  }
+  // (1.390.392, Y28) L'identité d'une facture ou d'un avoir est celle du jour de son émission : le client qui déménage, le téléphone
+  // ou le slogan qu'on change ne réécrivent pas une pièce partie (« Un numéro ne désigne jamais deux contenus »). Le serveur la
+  // range dans la pièce en l'émettant (`identiteALEmission`) ; tout ce qui imprime la lit par `identiteDeLaPiece`. Ce qui fait un
+  // texte est ici ; la mise en forme (logo, cachet, couleurs, modèle, colonne des remises) suit le réglage du jour.
+  const IDENTITE_SOCIETE = ['name', 'matricule', 'rc', 'capital', 'address', 'phone', 'email', 'website', 'bank', 'rib', 'bic', 'tagline', 'taglineEn', 'footer', 'footerEn',
+    'paymentTerms', 'paymentTermsEn', 'activity', 'taxRegime', 'currency', 'defaultLang', 'formeJuridique', 'autorisationTimbre'];
+  const IDENTITE_CLIENT = ['name', 'matricule', 'contact', 'email', 'phone', 'currency', 'country', 'adresseFigee'];
+  // Rien n'est gardé d'une case vide : `entiere` dit qu'elle l'était à l'émission. Une pièce d'avant n'a que ce que sa copie
+  // scellée sait (migration 0296) : le reste y suit la fiche du jour. Sans client (une facture de passage), son nom est sur elle.
+  function identiteALEmission(client, company) {
+    const prendre = (fiche, cles) => Object.fromEntries(cles.filter(k => fiche[k] !== undefined && fiche[k] !== null && String(fiche[k]).trim() !== '').map(k => [k, String(fiche[k])]));
+    return { entiere: true, societe: prendre(company || {}, IDENTITE_SOCIETE), ...(client ? { client: prendre({ ...client, adresseFigee: adresseImprimee(client) }, IDENTITE_CLIENT) } : {}) };
+  }
+  // `combler` : le fichier El Fatoora fait après coup, qui ne peut pas exister sans le matricule qui manquait à l'émission, ou qui
+  // était mal écrit : celui de la fiche, corrigée depuis.
+  function identiteDeLaPiece(doc, client, company, combler) {
+    const i = doc && ['facture', 'avoir'].includes(doc.type) && doc.number && doc.status && doc.status !== 'brouillon' ? doc.identite : null;
+    if (!i) return { client, company };
+    const poser = (jour, figee, cles) => {
+      if (!figee) return jour;
+      const r = { ...(jour || {}) };
+      const corrige = combler && !matriculeBienForme(figee.matricule) && matriculeBienForme(r.matricule);
+      cles.forEach(k => { if (corrige && k === 'matricule') return; if (figee[k]) r[k] = figee[k]; else if (i.entiere && !combler) r[k] = ''; });
+      return r;
+    };
+    return { client: poser(client, i.client, IDENTITE_CLIENT), company: poser(company, i.societe, IDENTITE_SOCIETE) };
   }
   function companyGaps(company) {
     const c = company || {};
@@ -6309,6 +6343,7 @@
   function documentHtml(doc, client, company, opts) {
     // Le client de passage (une facture sans fiche) : le nom et l'identifiant tapés sur la pièce.
     if (!client && doc && doc.passage) client = { name: doc.passage.nom || 'Client de passage', matricule: doc.passage.matricule || '' };
+    ({ client, company } = identiteDeLaPiece(doc, client, company));
     opts = opts || {};
     const t = computeTotals(doc, company);
     const lang = (doc.lang || company.defaultLang) === 'en' ? 'en' : 'fr';
@@ -8708,7 +8743,7 @@
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, phraseBaremes: Compta.phraseBaremes, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,
-    activeEmployees, payslipView, payslipsOf, payslipDate, payrollCost, payrollSummary, missingPayslips, bulletinsImpossibles, formeJuridique, timbreSurDeclaration,
+    activeEmployees, payslipView, payslipsOf, payslipDate, payrollCost, payrollSummary, missingPayslips, bulletinsImpossibles, formeJuridique, timbreSurDeclaration, identiteALEmission, identiteDeLaPiece,
     payslipHtml,
     // (plateforme) 1.61.0 — le journal de paie et les états de la paie.
     joursPayesDuBulletin, COLONNES_JOURNAL, journalDePaie, colonnesCsvJournal, journalDePaieHtml, etatRecapitulatifCnss, etatRecapitulatifCnssHtml, declarationMensuelleSalaires,

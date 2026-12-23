@@ -3864,9 +3864,8 @@ prouver "le prix de revient d'une ligne envoyé au client" serveur/ventes/espace
   "'noDiscount', 'discount', 'fodec', 'kind'] as const;" "'noDiscount', 'discount', 'fodec', 'kind', 'unitCost'] as const;" \
   "$EC1"
 prouver "les paiements envoyés au client" serveur/ventes/espace.ts \
-  "'fodecRate', 'prixTtc', 'export', 'seuilRetenue',
-] as const;" "'fodecRate', 'prixTtc', 'export', 'seuilRetenue', 'payments',
-] as const;" \
+  "'fodecRate', 'prixTtc', 'export', 'seuilRetenue'," \
+  "'fodecRate', 'prixTtc', 'export', 'seuilRetenue', 'payments'," \
   "$EC1"
 prouver "la fiche société entière envoyée au client" serveur/ventes/espace.ts \
   "export const nettoyerSociete = (societe: unknown) => garder(societe, CHAMPS_SOCIETE);" "export const nettoyerSociete = (societe: unknown) => societe as Objet;" \
@@ -38053,12 +38052,12 @@ prouver $'V28C — la ville de la fiche ne s\'imprime pas' modules/socle/moteur/
   $'        ${cl.address ? `<div class="addr">${nl2br(cl.address)}</div>` : \'\'}' \
   $'la pièce et le fichier El Fatoora la disent ; un client étranger attend le code de son pays'
 prouver $'V28D — la ville déjà dans l\'adresse s\'imprime deux fois' modules/socle/moteur/core-2.js \
-  $'    if (ville && !(y(ville) && adresse.includes(codeVille))) {' \
-  $'    if (ville) {' \
+  $'reste = morceaux.filter(x => !dite(x));' \
+  $'reste = morceaux;' \
   $'l\'adresse, puis la ville et le pays, chacun une seule fois'
 prouver $'V28E — le code postal d\'un tableur reste seul sur sa ligne' modules/socle/moteur/core-2.js \
-  $'      adresse += (adresse ? (code ? \' \' : \'\\n\') : \'\') + ville;' \
-  $'      adresse += (adresse ? \'\\n\' : \'\') + ville;' \
+  $'      adresse += (adresse ? (code ? \' \' : \'\\n\') : \'\') + aDire;' \
+  $'      adresse += (adresse ? \'\\n\' : \'\') + aDire;' \
   $'un tableur de clients range la ville et le pays dans leurs cases, et la pièce les remet dans l\'ordre'
 prouver $'V28F — le fichier El Fatoora écrit une adresse sans la ville' web/public/v10/teif.js \
   $'        adresse(C.adresseImprimee(cl))])]);' \
@@ -38969,6 +38968,72 @@ prouver $'V21ZK — l\'accueil garde une déclaration que le cabinet a déposée
   $'if ((vue === \'dashboard\' || vue === \'tresorerie\')' $'if ((vue === \'tresorerie\')' $'la ligne, le panneau, la pastille et l\'étape disent'
 prouver $'V21ZL — la fenêtre El Fatoora promet un dépôt qui n\'est pas ouvert' modules/socle/ecrans/entreprise/app-1.js \
   $': aVenir(\'efacture\') ? `<ol class="teif-suite" id="teif-avenir">' $': false ? `<ol class="teif-suite" id="teif-avenir">' $'soumise, Nadia voit avant le numéro ce qui empêcherait le fichier'
+# 1.390.392 — une pièce émise garde l'identité du jour de son émission, et la ville ne s'écrit qu'une fois (docs/facture-details.md).
+prouver $'V38A — une facture émise se réimprime avec la fiche du jour' modules/socle/moteur/core-2.js \
+  $'    ({ client, company } = identiteDeLaPiece(doc, client, company));\n' \
+  $'' \
+  $'le même numéro réimprimé après un changement de fiche et de réglages est identique, au texte près'
+prouver $'V38B — le slogan d\'une facture émise suit le réglage du jour' modules/socle/moteur/core-2.js \
+  $'\'rib\', \'bic\', \'tagline\', \'taglineEn\', \'footer\',' \
+  $'\'rib\', \'bic\', \'taglineEn\', \'footer\',' \
+  $'chaque champ qu\'une pièce imprime est figé à l\'émission, ou dit ici pourquoi il suit le jour'
+prouver $'V38C — le téléphone ajouté après coup paraît sur la facture d\'avant' modules/socle/moteur/core-2.js \
+  $'else if (i.entiere && !combler) r[k] = \'\';' \
+  $'' \
+  $'une case vide à l\'émission reste vide ; une pièce d\'avant la version ne tient que ce que sa copie savait'
+prouver $'V38D — un brouillon lit une identité figée' modules/socle/moteur/core-2.js \
+  $'doc.number && doc.status && doc.status !== \'brouillon\' ? doc.identite : null' \
+  $'doc.number ? doc.identite : null' \
+  $'un brouillon, un devis, une proforma et une pièce tirée d\'une autre lisent les fiches du jour'
+prouver $'V38E — un bon tiré d\'une facture emporte son identité' modules/socle/moteur/core-2.js \
+  $'    \'identite\',\n' \
+  $'' \
+  $'un brouillon, un devis, une proforma et une pièce tirée d\'une autre lisent les fiches du jour'
+prouver $'V38F — le fichier El Fatoora reste bloqué par un matricule corrigé depuis' modules/socle/moteur/core-2.js \
+  $'const corrige = combler && ' \
+  $'const corrige = false && ' \
+  $'le fichier El Fatoora fait après coup lit la même identité, complétée de ce qui manquait à l\'émission'
+prouver $'V38G — le serveur n\'écrit pas l\'identité en émettant' serveur/v10/dossier.ts \
+  $'    identite: ticket ? undefined : identiteALEmission(comptoir ? null : client, societe) };' \
+  $'    };' \
+  $'l\'émission l\'écrit d\'après les fiches du serveur, jamais d\'après l\'écran ; la pièce suivante prend les nouvelles'
+prouver $'V38H — un écran change l\'identité d\'une facture émise' serveur/v10/dossier.ts \
+  $'      c.contenu = identiteTenue(a?.contenu, c.contenu);\n' \
+  $'' \
+  $'une fois émise, elle reste telle quelle : un écran qui la change, ou une page ouverte avant qui la perd, n\'y fait rien'
+prouver $'V38I — un ticket de caisse garde une identité' serveur/v10/dossier.ts \
+  $'identite: ticket ? undefined : identiteALEmission(' \
+  $'identite: identiteALEmission(' \
+  $'une facture de passage n\'en garde que l\'entreprise ; un ticket de caisse, rien'
+prouver $'V38J — l\'espace du client perd l\'identité de la facture' serveur/ventes/espace.ts \
+  $'  \'identite\',\n' \
+  $'' \
+  $'le PDF, l\'aperçu, l\'espace du client et le lien du comptable redisent la même facture, au texte près'
+prouver $'V38K — l\'identité emporte ce que la fiche garde pour elle' serveur/ventes/espace.ts \
+  $'{ client: garder(client, [...CHAMPS_CLIENT, \'adresseFigee\']) }' \
+  $'{ client }' \
+  $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
+prouver $'V38L — la 0296 reprend le nom d\'ouverture d\'une entreprise d\'essai' base/migrations/0296_identite_des_pieces_emises.sql \
+  $'case when not e.essai and btrim(' \
+  $'case when btrim(' \
+  $'la 0296 rend aux pièces d\'avant ce que leur copie scellée sait, une seule fois ; rien de scellé ne bouge'
+prouver $'V38M — la 0296 réécrit l\'identité d\'une pièce qui l\'a déjà' base/migrations/0296_identite_des_pieces_emises.sql \
+  $' and not x.contenu ? \'identite\')' \
+  $')' \
+  $'la 0296 rend aux pièces d\'avant ce que leur copie scellée sait, une seule fois ; rien de scellé ne bouge'
+prouver $'V38O — la fiche ouverte depuis le fichier El Fatoora est une copie de l\'ancienne' modules/socle/ecrans/entreprise/app-1.js \
+  $'manquesTeif(r.bloquants, clientById(doc.clientId), false)' \
+  $'manquesTeif(r.bloquants, cl, false)' \
+  $'émise sans matricule : le PDF part sans réclamer une fiche qu\'elle ne lira pas ; son fichier El Fatoora prend le nom d\'alors et le matricule corrigé'
+prouver $'V38P — « 10119 Berlin, Germany » s\'imprime deux fois' modules/socle/moteur/core-2.js \
+  $'reste = morceaux.filter(x => !dite(x));' \
+  $'reste = morceaux.filter(() => !dite(ville));' \
+  $'l\'adresse, puis la ville et le pays, chacun une seule fois'
+prouver $'V38N — le fichier El Fatoora fait après coup prend le nom du jour' modules/socle/ecrans/entreprise/app-1.js \
+  $'= C.identiteDeLaPiece(doc, clientById(doc.clientId), company(), true);' \
+  $'= { client: clientById(doc.clientId), company: company() };' \
+  $'émise sans matricule : le PDF part sans réclamer une fiche qu\'elle ne lira pas ; son fichier El Fatoora prend le nom d\'alors et le matricule corrigé'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
