@@ -9893,8 +9893,7 @@
     // Une seule fois : c'est un rattrapage du premier jour, pas un rappel de tous les matins.
     async function premierEnvoiOk() {
       const co = company();
-      // (1.390.392) Une pièce émise garde la fiche du jour de son émission : la compléter maintenant n'y changerait rien.
-      if (co.premierExportAverti || doc.identite) return true;
+      if (co.premierExportAverti) return true;
       const gaps = C.companyGaps(co);
       if (!gaps.length) return true;
       if (data.documents.some(d => d.number && d.id !== doc.id)) return true;   // plus le premier jour

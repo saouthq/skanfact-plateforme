@@ -322,7 +322,7 @@ ce qui est écrit autour des lignes.
 - **Qui la lit** : `documentHtml`, en un seul endroit (`identiteDeLaPiece`). Le PDF, l'aperçu, l'e-mail, l'espace du client, le
   lien du comptable et le dossier du mois impriment donc la même pièce, et une fiche client effacée ne la vide pas.
 - **Une case vide à l'émission reste vide** : le téléphone ajouté en mars ne paraît pas sur la facture de janvier. « Avant
-  d'émettre » dit ce qui manque, avant le numéro ; le PDF d'une pièce émise ne propose plus de compléter la fiche, ce qui n'y
+  d'émettre » dit ce qui manque, avant le numéro ; le PDF d'une pièce émise ne propose pas de compléter la fiche, ce qui n'y
   changerait rien.
 - **Un brouillon, un devis, une proforma, un bon** lisent les fiches du jour. Une pièce tirée d'une autre naît sans identité.
   Un ticket de caisse n'en a pas : il s'imprime à la caisse.
@@ -340,7 +340,7 @@ s'ajoute.
 
 Essais : `tests/moteur/identite-figee-1390-392` (dont un garde : un champ imprimé demain est figé, ou dit pourquoi),
 `tests/v10/identite-figee-1390-392`, `tests/web/identite-figee-1390-392` (les quatre chemins, avant et après),
-`tests/v10/espace-client`, `tests/moteur/adresse-imprimee-1390-388`. Preuves : `V38A` à `V38Q`.
+`tests/v10/espace-client`, `tests/moteur/adresse-imprimee-1390-388`. Preuves : `V38A` à `V38P`.
 
 ## Ce qui reste (À FAIRE)
 

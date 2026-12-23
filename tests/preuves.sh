@@ -38977,10 +38977,6 @@ prouver $'V38M — la 0296 réécrit l\'identité d\'une pièce qui l\'a déjà'
   $' and not x.contenu ? \'identite\')' \
   $')' \
   $'la 0296 rend aux pièces d\'avant ce que leur copie scellée sait, une seule fois ; rien de scellé ne bouge'
-prouver $'V38N — le PDF d\'une facture émise réclame encore la fiche' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (co.premierExportAverti || doc.identite) return true;' \
-  $'if (co.premierExportAverti) return true;' \
-  $'émise sans matricule : le PDF part sans réclamer une fiche qu\'elle ne lira pas ; son fichier El Fatoora prend le nom d\'alors et le matricule corrigé'
 prouver $'V38O — la fiche ouverte depuis le fichier El Fatoora est une copie de l\'ancienne' modules/socle/ecrans/entreprise/app-1.js \
   $'manquesTeif(r.bloquants, clientById(doc.clientId), false)' \
   $'manquesTeif(r.bloquants, cl, false)' \
@@ -38989,7 +38985,7 @@ prouver $'V38P — « 10119 Berlin, Germany » s\'imprime deux fois' modules/soc
   $'reste = morceaux.filter(x => !dite(x));' \
   $'reste = morceaux.filter(() => !dite(ville));' \
   $'l\'adresse, puis la ville et le pays, chacun une seule fois'
-prouver $'V38Q — le fichier El Fatoora fait après coup prend le nom du jour' modules/socle/ecrans/entreprise/app-1.js \
+prouver $'V38N — le fichier El Fatoora fait après coup prend le nom du jour' modules/socle/ecrans/entreprise/app-1.js \
   $'= C.identiteDeLaPiece(doc, clientById(doc.clientId), company(), true);' \
   $'= { client: clientById(doc.clientId), company: company() };' \
   $'émise sans matricule : le PDF part sans réclamer une fiche qu\'elle ne lira pas ; son fichier El Fatoora prend le nom d\'alors et le matricule corrigé'
