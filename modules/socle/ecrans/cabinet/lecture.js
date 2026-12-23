@@ -114,7 +114,7 @@
     } else if (P.juste === true) L.push(['ok', 'Les montants de la pièce se retrouvent, au millime', sommePiedSx(P, f.piedTotal)]);
     else if (P.juste === false) L.push(['att', 'Les montants lus ne se retrouvent pas', `${ecartsPiedSx(P).join(' ; ')} : compare avec la pièce`]);
     else if (!(millimesSx(f.ttc) > 0)) L.push(['att', 'Le total ne se lit pas sur la pièce', 'écris celui que tu y lis']);
-    if (P.juste === true && P.taux === 'absent') L.push(['att', 'La pièce n\'écrit pas sa TVA', f.tvaSrc === 'hab' && f.tva !== 'sans' ? `${pctSx(f.tva)} vient de ses factures d'avant, pas de la pièce : à trancher` : 'son taux est à trancher']);
+    if (P.taux === 'absent' && f.tva !== 'sans') L.push(['att', 'La pièce n\'écrit pas sa TVA', f.tvaSrc === 'hab' && f.tva !== 'lignes' ? `${pctSx(f.tva)} vient de ses factures d'avant, pas de la pièce : à trancher` : 'son taux est à trancher']);
     if (P.juste === true && P.taux === 'deduit') L.push(['info', 'La pièce écrit sa TVA, pas son taux', `${enumererSx(P.tva.map(t => pctSx(t.taux)))} se déduit des montants`]);
     if (P.juste === true && f.tva === 'sans' && P.tva.length) L.push(['info', `La pièce porte ${dtSx(millimesSx(P.totalTva))} de TVA`, `${f.tvaSrc === 'ticket' ? 'un ticket n\'est pas une facture (À VÉRIFIER)' : 'l\'écriture ne la récupère pas'} : « Celle${P.tva.length > 1 ? 's' : ''} de la pièce » la reprend`]);
     doutesPiedSx(f).forEach(d => L.push(['att', `La lecture hésite sur ${d.quoi}`, d.dit]));
@@ -188,7 +188,7 @@
     const P = f.pied;
     if (!P || f.devise) return [];
     return [...(P.juste === false && !totalChangeSx(f) ? ecartsPiedSx(P).map(t => `les montants : ${esc(t)}`) : []),
-      ...(P.juste === true && P.taux === 'absent' && f.tvaSrc === 'hab' && f.tva !== 'sans' ? [`la TVA : la pièce ne l'écrit pas, <b>${esc(pctSx(f.tva))}</b> vient de ses factures d'avant`] : []),
+      ...(P.taux === 'absent' && f.tvaSrc === 'hab' && !['sans', 'lignes'].includes(f.tva) ? [`la TVA : la pièce ne l'écrit pas, <b>${esc(pctSx(f.tva))}</b> vient de ses factures d'avant`] : []),
       ...doutesPiedSx(f).map(d => `${d.quoi} : la lecture hésite, <b>${esc(d.dit)}</b>`)];
   }
   // La question avant d'écrire : ce qui ne correspond pas, et ce que la lecture n'a pas su dire.

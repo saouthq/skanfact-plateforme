@@ -260,6 +260,27 @@ describe('au Cabinet, la fiche part de ce que la pièce dit', () => {
     expect(erreurs).toEqual([]);
   }, 180_000);
 
+  it('une pièce qui n\'écrit pas sa TVA : le taux de ses factures d\'avant se propose sans se dire lu, et se redemande', async () => {
+    const d = await unDossier(LOYER, [{ nom: 'loyer', lue: piece('Location Sud', 'L-9', '2026-09-30', [['Loyer de septembre', '1', '100.000', '100.000']], { totalTTC: '119.000' }) },
+      { nom: 'forfait', lue: piece('Peinture Hédi', '41', '2026-09-29', [['Peinture', '1', '250.000', '250.000']], { totalHT: '250.000', netAPayer: '250.000' }) }]);
+    const { p, erreurs } = await ouvrir(d);
+    await puce(p, 'Location Sud').click();
+    await expect.poll(() => p.locator('#sx-pied-ck').innerText().then(net).catch(() => '')).toContain('La pièce n\'écrit pas sa TVA 19 % vient de ses factures d\'avant, pas de la pièce : à trancher');
+    expect(await source(p, '#sx-tva')).toBe('comme sa facture');
+    await p.locator('#sx-ok').click();
+    await expect.poll(() => fen(p).innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/la TVA : la pièce ne l'écrit pas, 19 % vient de ses factures d'avant/);
+    await fen(p).getByRole('button', { name: 'Vérifier', exact: true }).click();
+    expect((await achats(d)).length).toBe(1);
+    // Un fournisseur au forfait : aucune TVA sur la pièce, aucune dans l'écriture, et rien à redemander.
+    await puce(p, 'Peinture Hédi').click();
+    await expect.poll(() => p.locator('#sx-tva').inputValue()).toBe('sans');
+    expect(await source(p, '#sx-tva')).toBe('la pièce n\'en porte aucune');
+    await compte(p, '6155');
+    await p.locator('#sx-ok').click();
+    await expect.poll(async () => lignes((await achats(d)).find((e) => e.piece === '41')), { timeout: 15_000 }).toEqual([['6155', '250.000', '0.000'], ['401', '0.000', '250.000']]);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
+
   it('un avoir s\'écrit à l\'envers, un ticket reste sans TVA : un clic revient sur chacun ; une lecture d\'avant se relit', async () => {
     const d = await unDossier(LOYER, [{ nom: 'avoir', lue: AVOIR }, { nom: 'recu', lue: TICKET }, { nom: 'gasoil', lue: GASOIL }]);
     // La lecture du gasoil date d'avant la 1.390.387 : son total seul.
