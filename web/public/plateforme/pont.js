@@ -228,7 +228,7 @@
   // Le propriétaire ou un administrateur : il règle les seuils et décide des accords (brique 100).
   let responsable = false, messagerie = false, proprio = false;
   // Il tient une caisse (brique 121) : la page Caisse s'ouvre, même sans lire les pièces de vente.
-  let tientCaisse = false;
+  let tientCaisse = false, factureTicket = false; // (1.390.397) la facture d'un ticket : un commercial la fait sans tenir de caisse
   // (1.266.7 ; 16 § 10.1, point 4) Le rôle ne lit pas la paie d'une entreprise qui en a une : l'écran le dit.
   let paieCachee = false;
   // (1.388.95) Il valide les écarts d'inventaire (le propriétaire, un administrateur, la comptabilité interne).
@@ -241,7 +241,7 @@
     lectureSeule = new Set((d && d.lectureSeule) || []);
     ecrivables = !d || d.tout !== false ? null : new Set(d.ecrivables || []);
     responsable = !!(d && d.responsable === true); messagerie = d && typeof d.messagerie === 'boolean' ? d.messagerie : responsable; proprio = d && typeof d.proprietaire === 'boolean' ? d.proprietaire : responsable;
-    tientCaisse = !!(d && d.caisse === true);
+    tientCaisse = !!(d && d.caisse === true); factureTicket = !!(d && d.facturerTicket === true);
     paieCachee = !!(d && d.paieCachee === true);
     validerInventaire = !d || d.validerInventaire !== false; couts = !d || d.couts !== false; mesRoles = d && Array.isArray(d.roles) ? d.roles.map(String) : []; arrivees = d && Array.isArray(d.arrivees) ? d.arrivees : []; mission = d && Array.isArray(d.mission) ? d.mission.map(String) : []; droitsLus = !!d;
   };
@@ -476,7 +476,7 @@
   }).sort((a, b) => (a.collection < b.collection ? -1 : a.collection > b.collection ? 1 : (a.rang ?? 0) - (b.rang ?? 0)));
   // La copie : les objets et leurs révisions, les questions, les droits, et la marque de la lecture qu'elle reflète.
   const contenuDeLaCopie = () => ({ objets: objetsVus(), questions: questionsLues, marque: marqueLue, profil: profilLu,
-    droits: { cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : [], tout: !ecrivables, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });
+    droits: { cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : [], tout: !ecrivables, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, facturerTicket: factureTicket, paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });
   function garderLaCopie() {
     if (!poste.garde()) return;
     if (copieAFaire) clearTimeout(copieAFaire);
@@ -1445,7 +1445,7 @@
     // L'émission d'une facture ou d'un avoir (adaptation de `issue()` dans app.js) : le serveur prend la pièce telle
     // que l'écran la montre, la numérote, la scelle, et vérifie qu'il trouve le même net à payer.
     // Ce que la personne peut écrire dans le dossier (brique 99) : l'écran refuse avant le geste ce qui ne repartirait pas.
-    droitsDossier: () => ({ cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : null, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees: [...arrivees], mission: [...mission] }),
+    droitsDossier: () => ({ cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : null, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, facturerTicket: factureTicket, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees: [...arrivees], mission: [...mission] }),
     // (1.388.95, 03 § 2.1) Valider ou refuser l'inventaire qu'un magasinier a compté : un geste du serveur, que le dossier
     // retient tel qu'il le renvoie (sinon le prochain enregistrement renverrait l'ancienne version).
     deciderInventaire: async (/** @type {string} */ inventaire, /** @type {string} */ decision) => {
@@ -1562,8 +1562,8 @@
     },
     ouvrirCaisse: async (/** @type {string} */ fond, /** @type {string | undefined} */ caisse, /** @type {string | undefined} */ origine) => { if (enCours) await enCours; const r = await appel('POST', '/caisse/ouvrir', { fond, ...(caisse ? { caisse } : {}), ...(origine ? { origine } : {}) }); retenirNumerotation(r.numerotation); if (r.mouvement) await tenirMouvement(r.mouvement); return r; }, // (1.390.386) l'enregistrement en cours d'abord : le serveur compare le fond à ce qu'il garde
     // Le détail du comptage (la caisse tactile, 05/10/2026) : combien de chaque coupure, s'il a été compté au détail ; le Z le garde.
-    fermerCaisse: async (/** @type {string} */ compte, /** @type {{ valeur: string, nombre: number }[] | undefined} */ comptage, /** @type {string | undefined} */ session) => {
-      const r = await appel('POST', '/caisse/fermer', { compte, ...(session ? { session } : {}), ...(comptage && comptage.length ? { comptage } : {}) });
+    fermerCaisse: async (/** @type {string} */ compte, /** @type {{ valeur: string, nombre: number }[] | undefined} */ comptage, /** @type {string | undefined} */ session, /** @type {'demander' | 'fait' | undefined} */ recompte) => {
+      const r = await appel('POST', '/caisse/fermer', { compte, ...(session ? { session } : {}), ...(recompte ? { recompte } : {}), ...(comptage && comptage.length ? { comptage } : {}) });
       await tenirMouvement(r.mouvement);
       return r;
     },

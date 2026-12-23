@@ -122,7 +122,7 @@ describe('1.390.392 : l\'identité d\'une pièce émise, au serveur', () => {
     expect((await e.identite('p1'))?.societe).toMatchObject(SOCIETE);
     expect(await e.identite('p1')).not.toHaveProperty('client');
     expect((await appeler('POST', `/entreprises/${e.ent}/caisse/ouvrir`, e.jeton, { fond: '0' })).statut).toBe(200);
-    const t1 = piece('t1', { ticket: true, status: 'envoyée', payments: [{ id: 'p', date: '2026-10-01', amount: 1190, method: 'especes', accountId: '', reference: '', note: '' }] });
+    const t1 = piece('t1', { ticket: true, applyStamp: false, status: 'envoyée', payments: [{ id: 'p', date: '2026-10-01', amount: 1190, method: 'especes', accountId: '', reference: '', note: '' }] });
     // (1.390.396) Un ticket ne porte pas le timbre d'une facture : il a son tarif, éteint tant que l'entreprise ne l'allume pas.
     expect((await appeler('POST', `/entreprises/${e.ent}/dossier-v10/ticket`, e.jeton, { document: t1, rang: 4, netAPayer: '1190.000' })).statut).toBe(200);
     expect(await e.identite('t1')).toBeUndefined();

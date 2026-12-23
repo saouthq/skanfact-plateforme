@@ -179,10 +179,18 @@
   w.skanfact.gardeDesTiroirs = async () => appel('GET', '/caisse/garde');
   // (1.390.386, S2) D'où vient l'argent d'une ouverture : le serveur complète son mouvement (ou l'efface, s'il était déjà noté) ;
   // la page tient ce qu'il a écrit.
-  w.skanfact.direLeFond = async (/** @type {string} */ session, /** @type {string} */ origine) => {
-    const r = await appel('PUT', `/caisse/fond/${encodeURIComponent(session)}`, { origine });
+  w.skanfact.direLeFond = async (/** @type {string} */ session, /** @type {string} */ origine) => tenirLesMouvements((await appel('PUT', `/caisse/fond/${encodeURIComponent(session)}`, { origine })).mouvements);
+  // (1.390.397) Un fond mal tapé, corrigé la caisse ouverte : le mouvement de l'ouverture suit, chez qui lit la Trésorerie.
+  w.skanfact.corrigerLeFond = async (/** @type {string} */ fond, /** @type {{ utilisateur: string, code: string } | undefined} */ responsable) => {
+    const r = await appel('POST', '/caisse/corriger-fond', { fond, ...(responsable ? { responsable } : {}) });
+    if (r.mouvement) tenirLesMouvements([r.mouvement]);
+    return r;
+  };
+  // (1.390.397) Le mot de qui a fermé, quand l'écart reste au Z.
+  w.skanfact.motifEcart = async (/** @type {string} */ session, /** @type {string} */ mot) => appel('POST', '/caisse/motif-ecart', { session, motif: mot });
+  const tenirLesMouvements = (/** @type {any[]} */ mouvements) => {
     const dossier = w.Socle.porte('pont').dossier, l = (w.__data || {}).movements;
-    for (const m of r.mouvements) {
+    for (const m of mouvements) {
       const i = Array.isArray(l) ? l.findIndex((/** @type {any} */ x) => x && x.id === m.cle) : -1;
       if (m.contenu) { dossier.tenir('movements', m); if (i >= 0) l[i] = dossier.decoder(m.contenu); else if (Array.isArray(l)) l.push(dossier.decoder(m.contenu)); }
       else { dossier.oublier(`movements\u0000${m.cle}`); if (i >= 0) l.splice(i, 1); }

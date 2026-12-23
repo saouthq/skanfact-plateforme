@@ -363,6 +363,8 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'la facture d\'un ticket reprend un ticket encaissé de la même entreprise', cle: 'base.caisse.facture_ticket', fr: 'la facture d\'un ticket reprend un ticket encaissé de la même entreprise' },
   // La remise à la caisse (0064, brique 125).
   { base: 'Le plafond de remise de la caisse se règle par le propriétaire ou un administrateur.', cle: 'base.caisse.plafond', fr: 'le plafond de remise de la caisse se règle par le propriétaire ou un administrateur' },
+  // L'écart qui fait recompter la caisse (0295, 1.390.397).
+  { base: 'L\'écart qui fait recompter la caisse se règle par le propriétaire ou un administrateur.', cle: 'base.caisse.recompter', fr: 'l\'écart qui fait recompter la caisse se règle par le propriétaire ou un administrateur' },
   // Les factures périodiques émises seules (0065, brique 129).
   { base: 'Une facture émise seule engage l\'entreprise : ce choix se fait par le propriétaire ou un administrateur.', cle: 'base.contrat.seul', fr: 'une facture émise seule engage l\'entreprise : ce choix se fait par le propriétaire ou un administrateur' },
   // L'accord au-delà d'une commande fournisseur (0055, brique 114).

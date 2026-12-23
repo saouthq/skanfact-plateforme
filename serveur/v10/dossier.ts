@@ -21,7 +21,7 @@ import { annoncerReglements, resteAvant } from '../ventes/annonces.ts';
 import { tracer } from '../trace.ts';
 import { creerBrouillon, DECIMALES, emettre, supprimerBrouillon, type BrouillonSaisi } from '../ventes/pieces.ts';
 import { TAUX_RETENUE_MAX, TAUX_TVA_ADMIS } from '../../moteur/piece.ts';
-import { regle } from '../regles.ts';
+import { regle, type RegleLue } from '../regles.ts';
 import { controlerCommandes, controlerEncours, controlerReceptions, controlerRemise } from './accords.ts';
 import { archiveVisible, coutsGardes, marqueEcrivable, mesRoles, permet, verifierEcriture, voitLesCouts } from './droits.ts';
 import { suivreAchats } from './achats.ts';
@@ -529,6 +529,17 @@ export async function garderLeTeif(tx: Transaction, entreprise: string, utilisat
     values ($1, $2, $3, $4, $5, $6, now(), $7)`, [piece, entreprise, f.nom, f.xml, createHash('sha256').update(f.xml, 'utf8').digest('hex'), f.version, utilisateur]);
 }
 
+// (1.390.397) Le timbre qu'un ticket déjà imprimé porte, et la règle qui le lui a donné : celle des tickets, ce jour-là ; celle d'une facture,
+// avant que les tickets aient la leur ; ou un tarif de ticket d'avant, que la page n'avait pas relu. Aucune : le total se compare, comme toujours.
+async function regleDuTimbreImprime(tx: Transaction, entreprise: string, montant: bigint, date: string): Promise<{ regle: RegleLue; dUneFacture?: true } | null> {
+  const egale = (r: RegleLue | null): r is RegleLue => r !== null && BigInt(r.valeur as string | number) === montant;
+  const ticket = await regle(tx, entreprise, 'timbre.ticket', date), facture = await regle(tx, entreprise, 'timbre.facture', date);
+  if (egale(ticket)) return { regle: ticket };
+  if (egale(facture)) return { regle: facture, dUneFacture: true };
+  const avant = (await tx.query(`select valeur, 'commune' origine, id regle, source from socle.regle_fiscale where code = 'timbre.ticket' and debut <= $1::date and valeur #>> '{}' = $2 order by debut desc limit 1`, [date, montant.toString()])).rows[0] as RegleLue | undefined;
+  return avant ? { regle: avant } : null;
+}
+
 // `type` : la pièce que la route émet (chacune a son geste : un commercial émet une facture, pas un
 // avoir, 03 § 2.1). Une pièce d'un autre type ne passe pas par cette route.
 // `ticket` (brique 115) : un ticket de caisse, par sa route à lui ; il a sa série (TIC, puis TIC2… une par caisse) et peut se vendre à un passant
@@ -630,12 +641,15 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   if (ancien?.statut === 'emise') throw new Refus('ventes.deja_emise');
   if (ancien) await supprimerBrouillon(tx, entreprise, ancien.id);
   const dev = devise(doc.currency);
+  // (1.390.397) Un ticket imprimé sans réseau avec un timbre à zéro (sa page n'avait pas encore lu le tarif) n'en porte pas : le total que le
+  // client a payé est le bon. Refusé, il retenait tous les suivants.
+  const sansTimbreImprime = ticket && options.horsLigne === true && !(Number(nombreEnTexte(doc.stampFee ?? 0)) > 0);
   const b: BrouillonSaisi = {
     type, tiers, datePiece: String(doc.date ?? ''), ...(doc.dueDate ? { echeance: String(doc.dueDate) } : {}), ...(corrige ? { corrige } : {}),
     ...(dev === 'TND' ? {} : { devise: dev, cours: decimal(doc.exchangeRate, DECIMALES.cours) }),
     tauxRemise: decimal(doc.discountRate ?? 0, DECIMALES.taux), tauxRetenue: decimal(doc.withholdingRate ?? 0, DECIMALES.taux),
     // (1.155.0) Une vente à l'exportation ne paie pas le timbre : le serveur le retire comme l'écran (core.js).
-    ...(doc.export === true ? { appliquerTimbre: false } : doc.applyStamp === undefined ? {} : { appliquerTimbre: doc.applyStamp !== false }),
+    ...(doc.export === true || sansTimbreImprime ? { appliquerTimbre: false } : doc.applyStamp === undefined ? {} : { appliquerTimbre: doc.applyStamp !== false }),
     // Le prix d'étiquette fait foi (lot caisse 3) : le ticket et l'avoir de son retour se calculent TTC d'abord ;
     // une facture, jamais (le drapeau qu'un écran y mettrait ne change rien).
     ...((ticket || retour) && doc.prixTtc === true ? { prixTtc: true } : {}),
@@ -672,17 +686,21 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   if (!ticket && !retour) await reprendreAvantEmission(tx, entreprise, serie, type, String(doc.date ?? ''));
 
   // 4. L'émission : les contrôles, le numéro, les montants en entiers, le maillon.
-  // (1.390.392) Le timbre d'un ticket a son tarif (`timbre.ticket`). Un ticket encaissé sans réseau avant cette règle portait celui d'une
-  // facture : le client l'a payé, son papier le dit, il le garde.
-  const timbreImprime = ticket && options.horsLigne && doc.applyStamp === true ? depuisTexte(nombreEnTexte(doc.stampFee ?? 0), 3) : 0n;
-  const dejaImprime = timbreImprime > 0n && timbreImprime === BigInt((await regle(tx, entreprise, 'timbre.facture', String(doc.date ?? '')))?.valeur as string | number ?? 0);
-  const r = await emettre(tx, utilisateur, entreprise, piece, serie, { timbreDuTicket: ticket && !dejaImprime,
+  // (1.390.392) Le timbre d'un ticket a son tarif (`timbre.ticket`). Encaissé sans réseau, le papier est parti : il garde le timbre qu'il
+  // porte, que le client a payé.
+  const surLePapier = ticket && doc.applyStamp === true ? depuisTexte(nombreEnTexte(doc.stampFee ?? 0), 3) : 0n;
+  const imprime = options.horsLigne && surLePapier > 0n ? await regleDuTimbreImprime(tx, entreprise, surLePapier, String(doc.date ?? '')) : null;
+  const r = await emettre(tx, utilisateur, entreprise, piece, serie, { timbreDuTicket: ticket && !imprime?.dUneFacture, timbreImprime: imprime?.regle,
     ...(factureDuTicket ? { copie: { factureDuTicket: { numero: factureDuTicket.number, date: factureDuTicket.date, client: factureDuTicket.client } } } : {}) });
   // Deux chemins, un chiffre : le net à payer que l'écran de la v10 a montré doit être celui que le
   // serveur scelle. Sinon rien n'est émis (et aucun numéro n'est pris : tout s'annule).
   const serveur = versTexte(r.totaux.netAPayer, r.devise.decimales);
   // (1.379.6, issue 15 V-1) Les deux montants du refus se lisent comme sur l'écran : « 210,987 DT », jamais « 210.987 ».
   const dit = (m: string) => `${m.replace('.', ',')} ${r.devise.code === 'TND' ? 'DT' : r.devise.code}`;
+  // (1.390.397) Au comptoir, l'écart n'est que celui du timbre : la page ne connaît pas encore son tarif (ouverte avant une mise à jour, ou
+  // avant qu'il change). Chaque vente était refusée sans dire quoi faire.
+  if (ticket && !options.horsLigne && demande.netAPayer !== null && serveur !== demande.netAPayer && r.devise.code === 'TND' && surLePapier !== r.totaux.timbre
+    && demande.netAPayer === versTexte(r.totaux.netAPayer - r.totaux.timbre + surLePapier, 3)) throw new Refus('caisse.timbre_a_relire', { valeurs: { ecran: dit(demande.netAPayer), serveur: dit(serveur) } });
   if (demande.netAPayer !== null && serveur !== demande.netAPayer) throw new Refus('v10.ecart_montant', { valeurs: { ecran: dit(demande.netAPayer), serveur: dit(serveur) } });
   // (1.379.6, issue 15 V-1) Le seuil de retenue que le serveur vient d'appliquer est gardé SUR la pièce du dossier quand
   // l'écran ne l'y avait pas posé (une facture née d'un contrat, d'un lot, ou ouverte avant que les règles soient lues) :
