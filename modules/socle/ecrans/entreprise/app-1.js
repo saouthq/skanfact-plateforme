@@ -3135,6 +3135,13 @@
     && (!!messagerieVue.cabinetQuitte || !((data && data.payslips) || []).some(p => p.pourAccordLe || p.correction));
   // (1.355.6) La mission du cabinet relié confie-t-elle la paie ? Sans choix écrit, la paie suit la mission (le Cabinet le fait).
   const paieConfieeAuCabinet = () => !!(messagerieVue && messagerieVue.cabinet && messagerieVue.paieConfiee);
+  // (1.390.394) Ce qu'on donne à un comptable suit son mandat. Sans la paie (ou sans cabinet : aucun mandat ne la confie), les
+  // écritures la portent en totaux et la banque tient les salaires d'un mois en une ligne : ni nom, ni net d'un salarié.
+  const pourLeComptable = () => (paieConfieeAuCabinet() ? {} : { paieEnTotaux: true });
+  const lignesDePaie = lignes => lignes.some(e => ['bulletin', 'salaire', 'avance', 'saisie'].includes(e.source));
+  const phrasePaieEnTotaux = lignes => (paieConfieeAuCabinet() || !lignesDePaie(lignes) ? '' : `<p class="small muted mt" id="paie-en-totaux">Dans les fichiers exportés d'ici, la paie est en totaux, sans le nom ni le net d'un salarié${messagerieVue && messagerieVue.cabinet ? ' : ton cabinet n\'a pas la paie dans son mandat' : ''}. Salarié par salarié, c'est le journal de paie, dans ta Paie.</p>`);
+  const mouvementPourLeComptable = m => (m.kind !== 'salaire' || paieConfieeAuCabinet() ? m.label : '') || (C.MOVE_KINDS.find(k => k[0] === m.kind) || [])[1] || 'mouvement';
+  const mouvementsPourLeComptable = moves => (paieConfieeAuCabinet() ? moves : C.mouvementsSansNoms(data, moves));
   // (1.390.244) La comptabilité confiée : le cabinet écrit et clôture ; l'entreprise lit ses livres.
   const comptaTenueParCabinet = () => !!(messagerieVue && messagerieVue.cabinet && messagerieVue.comptaConfiee);
   // (1.327.0) Réglages → E-mails : la phrase sous « Email du comptable » disait « Relie-le plutôt dans Ton cabinet

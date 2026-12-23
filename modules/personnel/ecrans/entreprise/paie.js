@@ -26,6 +26,8 @@
   const MONTHS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   // (1.305.0) « d'Amel », « d'octobre 2026 », « de Karim » : ce qu'on écrit au comptable s'élide comme on le dirait.
   const deDit = x => window.SkanCompta.deMois(String(x || ''));
+  // (1.390.394) Ce qu'un message prêt pour le cabinet dit d'UN salarié (son nom, son net) : seulement si le mandat a la paie.
+  const siMandat = texte => (paieConfieeAuCabinet() ? texte : '');
   // (1.390.56, issue 16, GEST-22) « le bulletin d'Ahmed », pas « de Ahmed » : un prénom qui commence par une voyelle s'élide.
   const deNomP = n => (/^[aeiouyàâäéèêëîïôöùûü]/i.test(String(n || '').trim()) ? `d'${n}` : `de ${n}`);
   // (1.257.0) Le minimum d'une équipe (« le fournil tient la nuit à deux ») : les jours d'un congé où, ce salarié parti,
@@ -1041,7 +1043,7 @@
           if (!slip) data.payslips.push(p);
           save(true); close();
           if (dvB) direAuComptableApres(dvB.sujet === 'Ce bulletin' ? (slip ? 'Bulletin modifié' : 'Bulletin enregistré') : 'Salaire marqué payé', { fait: slip && dvB.sujet === 'Ce bulletin' ? 'de modifier' : 'd\'enregistrer', fem: false,
-            quoi: dvB.sujet === 'Ce bulletin' ? `le bulletin ${deDit(emp.name)} ${deDit(nomDuMois)}, daté du ${C.fmtDate(dvB.d)} (net ${C.money(p.computed.net, cur)})` : `le paiement du salaire ${deDit(emp.name)} ${deDit(nomDuMois)}, daté du ${C.fmtDate(dvB.d)} (${C.money(p.computed.net, cur)})` });
+            quoi: dvB.sujet === 'Ce bulletin' ? `le bulletin ${siMandat(`${deDit(emp.name)} `)}${deDit(nomDuMois)}, daté du ${C.fmtDate(dvB.d)}${siMandat(` (net ${C.money(p.computed.net, cur)})`)}` : `le paiement du salaire ${siMandat(`${deDit(emp.name)} `)}${deDit(nomDuMois)}, daté du ${C.fmtDate(dvB.d)}${siMandat(` (${C.money(p.computed.net, cur)})`)}` });
           if (done) done(p);
         };
         if ($('#del-slip', root)) $('#del-slip', root).onclick = async () => {
@@ -1053,7 +1055,7 @@
           forget('payslips', p.id, `${emp.name} ${p.month}/${p.year}`);
           data.payslips = data.payslips.filter(x => x.id !== p.id);
           save(true); close();
-          if (dvSup) direAuComptableApres('Bulletin supprimé', { fait: 'de supprimer', fem: false, annule: true, quoi: `le bulletin ${deDit(emp.name)} ${deDit(nomDuMois)}, daté du ${C.fmtDate(dvSup)}` });
+          if (dvSup) direAuComptableApres('Bulletin supprimé', { fait: 'de supprimer', fem: false, annule: true, quoi: `le bulletin ${siMandat(`${deDit(emp.name)} `)}${deDit(nomDuMois)}, daté du ${C.fmtDate(dvSup)}` });
           if (done) done(null);
         };
       }, null, { classe: 'pa-bf' });
@@ -1738,7 +1740,7 @@
           if (!advance) data.advances.push(a);
           save(true); close();
           if (dvAv) { const pret = a.kind === 'pret'; direAuComptableApres(`${pret ? 'Prêt' : 'Avance'} ${advance ? (pret ? 'modifié' : 'modifiée') : (pret ? 'enregistré' : 'enregistrée')}`, { fait: advance ? 'de modifier' : 'd\'enregistrer', fem: !pret,
-            quoi: `${pret ? 'un prêt' : 'une avance sur salaire'} versé${pret ? '' : 'e'} le ${C.fmtDate(dvAv)} à ${(employeeById(a.employeeId) || {}).name || 'un salarié'} (${C.money(a.amount, cur)})` }); }
+            quoi: `${pret ? 'un prêt' : 'une avance sur salaire'} versé${pret ? '' : 'e'} le ${C.fmtDate(dvAv)} à ${siMandat((employeeById(a.employeeId) || {}).name) || 'un salarié'} (${C.money(a.amount, cur)})` }); }
           if (done) done();
         };
         if ($('#del-av', root)) $('#del-av', root).onclick = async () => {
@@ -1751,7 +1753,7 @@
           forget('advances', a.id, C.money(a.amount, cur));
           data.advances = data.advances.filter(x => x.id !== a.id);
           save(true); close();
-          if (dvSup) direAuComptableApres('Avance supprimée', { fait: 'de supprimer', fem: true, annule: true, quoi: `une avance sur salaire versée le ${C.fmtDate(dvSup)} à ${(employeeById(a.employeeId) || {}).name || 'un salarié'} (${C.money(a.amount, cur)})` });
+          if (dvSup) direAuComptableApres('Avance supprimée', { fait: 'de supprimer', fem: true, annule: true, quoi: `une avance sur salaire versée le ${C.fmtDate(dvSup)} à ${siMandat((employeeById(a.employeeId) || {}).name) || 'un salarié'} (${C.money(a.amount, cur)})` });
           if (done) done();
         };
       });
@@ -2523,7 +2525,8 @@
       }
       const acc = month.filter(x => x.correction && x.correction.reponse === 'acceptee').sort((a, b) => String(b.correction.reponduLe || '').localeCompare(String(a.correction.reponduLe || '')))[0];
       const aApprouver = aApprouverDe(month, y, m), enPrep = enPreparationDe(month, y, m);
-      const demander = peutEcrireAuCabinet() ? '<button type="button" class="btn" id="p-dem-corr">Demander une correction…</button>' : '';
+      // (1.390.394) La demande porte le nom et le net du bulletin : elle ne se propose qu'à un cabinet qui a la paie.
+      const demander = paieConfieeAuCabinet() && peutEcrireAuCabinet() ? '<button type="button" class="btn" id="p-dem-corr">Demander une correction…</button>' : '';
       if (enPrep.length && !aApprouver.length && !C.missingPayslips(data, y, m).length) return `<div class="bandeau info pa-bandeau" id="p-prep-b" role="status">${lfIc('comptable', 18)}<span class="txt"><b>${enPrep.length > 1 ? `Ton cabinet prépare tes ${enPrep.length} bulletins de ${h(mo)}` : `Ton cabinet prépare le bulletin de ${h(enPrep[0].employeeName)}`}</b><span>Il te les envoie quand ils sont prêts : tu les approuves alors (ton « bon à payer »), puis tu paies. Rien à faire d'ici là.</span></span>${demander}</div>`;
       if (aApprouver.length && !C.missingPayslips(data, y, m).length) return `<div class="bandeau info pa-bandeau" id="p-bap-b" role="status">${lfIc('comptable', 18)}<span class="txt"><b>${aApprouver.length > 1 ? `Tes ${aApprouver.length} bulletins de ${h(mo)} sont prêts : approuve-les avant de payer` : `Le bulletin de ${h(aApprouver[0].employeeName)} est prêt : approuve-le avant de payer`}</b><span>C'est ton « bon à payer » : tu regardes ce que chacun touchera et ce que la paie te coûte. Un bulletin changé après ton accord se réapprouve.${demander ? ' Un doute : demande une correction à ton comptable, il te répond dans votre conversation.' : ''}</span></span>${demander}</div>`;
       // (1.256.0) Un virement de salaire revenu (la maquette, « Un virement de salaire rejeté ») : qui, combien, pourquoi, et les
@@ -2697,7 +2700,7 @@
           q.paiementsAnnules = [...(Array.isArray(q.paiementsAnnules) ? q.paiementsAnnules : []), { paidDate: q.paidDate, accountId: q.accountId || '', le: C.today(), raison: String(formValues($('#ap', root)).raison || '') }];
           q.paidDate = ''; q.accountId = '';
           save(true); fermer(); draw();
-          if (dvAp) { direAuComptableApres(`Paiement ${deDit(x.employeeName)} annulé`, { fait: 'd\'annuler', fem: false, annule: true, quoi: `le paiement du salaire ${deDit(x.employeeName)} ${deDit(`${MONTHS_LONG[Number(q.month) - 1]} ${q.year}`)}, daté du ${C.fmtDate(dvAp)} (${C.money(x.c.net, cur)})` }); return; }
+          if (dvAp) { direAuComptableApres(`Paiement ${deDit(x.employeeName)} annulé`, { fait: 'd\'annuler', fem: false, annule: true, quoi: `le paiement du salaire ${siMandat(`${deDit(x.employeeName)} `)}${deDit(`${MONTHS_LONG[Number(q.month) - 1]} ${q.year}`)}, daté du ${C.fmtDate(dvAp)}${siMandat(` (${C.money(x.c.net, cur)})`)}` }); return; }
           toastUndo(`Paiement de ${x.employeeName} annulé : son salaire est de nouveau à payer`, () => { const r = payslipById(x.id); if (r) { Object.assign(r, avant); if (!avant.paiementsAnnules) delete r.paiementsAnnules; save(true); draw(); } });
         };
       });
@@ -2856,7 +2859,7 @@
                 if (closedBlock(C.payslipDate(x), 'Ce bulletin')) return;
                 const garde = deepCopy(payslipById(x.id));
                 data.payslips = data.payslips.filter(z => z.id !== x.id); save(true); draw();
-                if (dvSupB) direAuComptableApres(`Bulletin ${deDit(nomB)} supprimé`, { fait: 'de supprimer', fem: false, annule: true, quoi: `le bulletin ${deDit(nomB)} ${deDit(`${MONTHS_LONG[Number(x.month) - 1]} ${x.year}`)}, daté du ${C.fmtDate(dvSupB)}` });
+                if (dvSupB) direAuComptableApres(`Bulletin ${deDit(nomB)} supprimé`, { fait: 'de supprimer', fem: false, annule: true, quoi: `le bulletin ${siMandat(`${deDit(nomB)} `)}${deDit(`${MONTHS_LONG[Number(x.month) - 1]} ${x.year}`)}, daté du ${C.fmtDate(dvSupB)}` });
                 else toastUndo(`Bulletin ${deDit(nomB)} supprimé`, () => { if (garde && !payslipById(garde.id)) { data.payslips.push(garde); save(true); draw(); } });
               } }])]),
           ...(x.paidDate ? [{ icon: 'annuler', label: 'Annuler le paiement…', hint: 'un virement rejeté par la banque : le salaire redevient à payer', run: () => annulerPaiementSalaire(C.payslipsOf(data, x.year, x.month).find(b => b.id === x.id) || x) }] : [])
@@ -3080,8 +3083,8 @@
         // Le message dit la devise (l'aperçu de la fenêtre, en colonnes, la tait).
         const net = C.round3(apercu.reduce((a, x) => a + (Number(x.c.net) || 0), 0)), dev = company().currency;
         direAuComptableApres(`${pl(missing.length, 'bulletin')} établi${sPl(missing.length)}`, { fait: 'd\'établir', fem: false, plur: missing.length > 1,
-          quoi: missing.length > 1 ? `les ${missing.length} bulletins ${deDit(`${MONTHS_LONG[m - 1]} ${y}`)} (${missing.map(e => e.name).join(', ')}), datés du ${C.fmtDate(dvEtab)} (net ${C.money(net, dev)})`
-            : `le bulletin ${deDit(missing[0].name)} ${deDit(`${MONTHS_LONG[m - 1]} ${y}`)}, daté du ${C.fmtDate(dvEtab)} (net ${C.money(net, dev)})` });
+          quoi: missing.length > 1 ? `les ${missing.length} bulletins ${deDit(`${MONTHS_LONG[m - 1]} ${y}`)}${siMandat(` (${missing.map(e => e.name).join(', ')})`)}, datés du ${C.fmtDate(dvEtab)} (net ${C.money(net, dev)})`
+            : `le bulletin ${siMandat(`${deDit(missing[0].name)} `)}${deDit(`${MONTHS_LONG[m - 1]} ${y}`)}, daté du ${C.fmtDate(dvEtab)}${siMandat(` (net ${C.money(net, dev)})`)}` });
       } else toast(`${pl(missing.length, 'bulletin')} établi${sPl(missing.length)}`);
     }
     // Remettre les bulletins payés : chacun en PDF, à donner ou envoyer ; la remise se garde sur le bulletin (un fait, avec

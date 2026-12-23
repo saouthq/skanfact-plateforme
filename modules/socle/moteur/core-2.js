@@ -1088,6 +1088,33 @@
     return out.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.label || '').localeCompare(b.label || ''));
   }
 
+  // (1.390.394) Ces mouvements, pour un comptable dont le mandat ne comprend pas la paie : les salaires d'un mois, les avances
+  // et les versements de saisie d'un mois tiennent en une ligne (combien, et le total) ; un salaire noté à la main porte sa
+  // nature, pas son libellé. Le total ne bouge pas. `au` : le dernier jour d'une ligne qui en couvre plusieurs.
+  function mouvementsSansNoms(data, moves) {
+    const groupes = {}, out = [];
+    (moves || []).forEach(m => {
+      if (m.source === 'libre') {
+        const mv = (data.movements || []).find(x => x.id === m.movementId) || {};
+        out.push(mv.kind === 'salaire' ? { ...m, label: m.party, party: '' } : m);
+        return;
+      }
+      if (!['paie', 'avance', 'saisie'].includes(m.source)) { out.push(m); return; }
+      const bul = m.source === 'paie' ? (data.payslips || []).find(s => s.id === m.payslipId) : null;
+      const mois = bul ? `${bul.year}-${pad2(bul.month)}` : (m.date || '').slice(0, 7), cle = `${m.source}|${mois}`;
+      let g = groupes[cle];
+      if (!g) { g = groupes[cle] = { ...m, id: `paie-${cle}`, party: '', reference: '', amount: 0, nombre: 0, mois, au: m.date }; out.push(g); }
+      g.nombre++; g.amount = round3(g.amount + m.amount);
+      if (m.date < g.date) g.date = m.date;
+      if (m.date > g.au) g.au = m.date;
+    });
+    Object.keys(groupes).forEach(k => {
+      const g = groupes[k], s = g.nombre > 1 ? 's' : '';
+      g.label = `${g.nombre} ${g.source === 'paie' ? `salaire${s}` : g.source === 'avance' ? `avance${s} sur salaire` : `versement${s} de saisie sur salaire`} ${deLibelle(monthLabel(`${g.mois}-01`))}`;
+    });
+    return out;
+  }
+
   // Solde d'un compte à une date : son solde de départ plus tous les mouvements jusque-là.
   function accountBalance(data, company, accountId, toIso) {
     const acc = (data.accounts || []).find(a => a.id === accountId);
@@ -3170,7 +3197,7 @@
           : duTiers ? (choisi === acc.clients ? cptClient(m.tiersId) : cptFourn(m.tiersId))
             : choisi || acc[compteDuMouvement(data, m, bulletins)];
         const e = entrySet({ date: m.date, journal: j.journal, piece: m.reference || nature, tiers: duTiers ? m.tiers || '' : '', tiersId: duTiers ? m.tiersId : '', source: 'mouvement', docId: m.id, currency: cur });
-        const label = m.label || (vers ? `Virement vers ${nomDe(vers)}` : nature);
+        const label = (opts.paieEnTotaux && m.kind === 'salaire' ? '' : m.label) || (vers ? `Virement vers ${nomDe(vers)}` : nature);
         const interets = vers ? 0 : interetsDeLEcheance(m);
         if (moveSign(m.kind) > 0) { e.debit(j.compte, label, montant); e.credit(contrepartie, label, montant); }
         else if (interets) {
@@ -3185,10 +3212,11 @@
 
     // --- paie : un bulletin = une écriture, avec la copie du calcul remise au salarié
     if (want('paie')) {
+      const salaries = opts.paieEnTotaux ? (data.employees || []).map(x => ({ ...x, name: '' })) : data.employees || [];
       (data.payslips || [])
         .filter(s => inPeriod(payslipDate(s), period && period.from, period && period.to))
         .forEach(s => {
-          const emp = (data.employees || []).find(x => x.id === s.employeeId) || {};
+          const emp = salaries.find(x => x.id === s.employeeId) || {};
           const c = s.computed || computePayslip(emp, s, payrollSettings(data));
           const d = payslipDate(s);
           const e = entrySet({ date: d, journal: 'PAIE', piece: `PAIE-${s.year}-${String(s.month).padStart(2, '0')}`, tiers: emp.name || '', source: 'bulletin', docId: s.id, currency: cur });
@@ -3211,7 +3239,7 @@
       (data.payslips || [])
         .filter(s => s.paidDate && inPeriod(s.paidDate, period && period.from, period && period.to))
         .forEach(s => {
-          const emp = (data.employees || []).find(x => x.id === s.employeeId) || {};
+          const emp = salaries.find(x => x.id === s.employeeId) || {};
           const net = round3(((s.computed || {}).net) || 0);
           if (!net) return;
           const j = journalDeCompte(data, acc, s.accountId, s.method, s.paidDate);
@@ -3231,7 +3259,7 @@
         .forEach(a => {
           const montant = round3(Number(a.amount) || 0);
           if (!montant) return;
-          const emp = (data.employees || []).find(x => x.id === a.employeeId) || {};
+          const emp = salaries.find(x => x.id === a.employeeId) || {};
           const j = journalDeCompte(data, acc, a.accountId, a.method, a.date);
           const e = entrySet({ date: a.date, journal: j.journal, piece: `AVANCE-${a.date || ''}`, tiers: emp.name || '', tiersId: '', source: 'avance', docId: a.id, currency: cur });
           const label = `Avance sur salaire ${emp.name || ''}`.trim();
@@ -3264,7 +3292,7 @@
       // (plateforme) 1.230.0 — le VERSEMENT au créancier d'une saisie sur salaire. Le bulletin a porté la retenue au crédit
       // du 425 avec le net ; le versement l'en retire, et la banque (ou la caisse) bouge comme la ligne de trésorerie.
       // À VÉRIFIER avec le comptable : un compte d'oppositions sur salaires distinct du 425 si le cabinet en tient un.
-      (data.employees || []).forEach(emp => (Array.isArray(emp.saisies) ? emp.saisies : []).forEach(x => (x.versements || [])
+      salaries.forEach(emp => (Array.isArray(emp.saisies) ? emp.saisies : []).forEach(x => (x.versements || [])
         .filter(v => v.date && Number(v.amount) && inPeriod(v.date, period && period.from, period && period.to))
         .forEach(v => {
           const montant = round3(Number(v.amount) || 0);
@@ -3459,9 +3487,24 @@
       }
     }
 
-    return out.sort((a, b) => (a.date || '').localeCompare(b.date || '')
+    return (opts.paieEnTotaux ? paieEnTotaux(out) : out).sort((a, b) => (a.date || '').localeCompare(b.date || '')
       || (a.journal || '').localeCompare(b.journal || '')
       || TRI_NUMERIQUE.compare((a.piece || ''), b.piece || ''));
+  }
+  // (1.390.394) Les écritures que lit un comptable dont le mandat ne comprend pas la paie (`opts.paieEnTotaux`) : les lignes de
+  // la paie d'une même pièce, d'un même compte et d'un même libellé (déjà sans nom) n'en font qu'une, leur total. Comme le
+  // livre que le serveur écrit au cabinet : mêmes pièces, mêmes numéros, mêmes soldes, jamais un salarié.
+  function paieEnTotaux(entries) {
+    const out = [], lignes = {};
+    entries.forEach(e => {
+      if (!['bulletin', 'salaire', 'avance', 'saisie'].includes(e.source)) { out.push(e); return; }
+      const label = e.label.replace(/\s*—\s*$/, '').replace(/\s+/g, ' ').trim();
+      const cle = [e.source, e.date, e.journal, e.piece, e.account, e.debit ? 'D' : 'C', label].join('|');
+      const l = lignes[cle];
+      if (!l) { out.push(lignes[cle] = { ...e, label, tiers: '', docId: e.piece }); return; }
+      l.debit = round3(l.debit + e.debit); l.credit = round3(l.credit + e.credit);
+    });
+    return out;
   }
   const SECTIONS_ECRITURES = ['ventes', 'achats', 'encaissements', 'reglements', 'ouverture', 'tresorerie', 'paie', 'declarations', 'od', 'amortissements', 'inventaire', 'anouveaux'];
 
@@ -3515,11 +3558,11 @@
   // `ValidDate` porte la date de la pièce : SkanFact ne VALIDE pas une écriture, il la déduit d'une
   // pièce émise — et le fichier le dit (`provisoire`) tant qu'un mois de la période n'est pas clôturé,
   // parce que les numéros d'un mois ouvert peuvent encore bouger (8.9.0).
-  function fecEntreprise(data, company, period) {
+  function fecEntreprise(data, company, period, opts) {
     const acc = chartAccounts(data);
     const codesC = codesAuxiliaires((data && data.clients) || []);
     const codesF = codesAuxiliaires((data && data.suppliers) || []);
-    const lignes = livreJournal(data, company, period, {});
+    const lignes = livreJournal(data, company, period, opts || {});
     const r = Compta.fichierFec(lignes, {
       identifiant: (company && company.matricule) || '',
       fin: period && period.to,
@@ -8674,7 +8717,7 @@
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
-    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, compteAvantDepart, cashMovements, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
+    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
     lineCost, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,

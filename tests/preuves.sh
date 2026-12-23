@@ -38920,6 +38920,37 @@ prouver $'V21ZA — l\'écran des factures lues prend le nom de la lecture du su
 prouver $'V21W — un devis déjà accepté dit encore comment l\'accepter' web/public/espace/espace.js \
   $'const suite = d.statut === \'en_attente\' ? L.accepter :' $'const suite = d.statut ? L.accepter :' \
   $'accepté, refusé ou expiré, un devis ne dit plus comment l\'accepter'
+# 1.390.394 — tout ce qui part vers le cabinet, ou qu'il lit, suit son mandat (Y34).
+prouver $'V35N — l\'état de la banque part avec un salaire par ligne' modules/socle/ecrans/entreprise/app-1.js \
+  $'const mouvementsPourLeComptable = moves => (paieConfieeAuCabinet() ?' $'const mouvementsPourLeComptable = moves => (true ?' \
+  $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35O — à la banque, les salaires d\'un mois restent un par un' modules/socle/moteur/core-2.js \
+  $'cle = `${m.source}|${mois}`;' $'cle = `${m.source}|${mois}|${m.id}`;' $'à la banque, les salaires d\'un mois tiennent en une ligne'
+prouver $'V35P — un salaire noté à la main garde son libellé pour le comptable' modules/socle/moteur/core-2.js \
+  $'out.push(mv.kind === \'salaire\' ? { ...m, label: m.party, party: \'\' } : m);' $'out.push(m);' $'à la banque, les salaires d\'un mois tiennent en une ligne'
+prouver $'V35Q — les écritures en totaux nomment encore les salariés' modules/socle/moteur/core-2.js \
+  $'const salaries = opts.paieEnTotaux ?' $'const salaries = false ?' $'les écritures portent la paie en totaux'
+prouver $'V35R — les écritures en totaux gardent une ligne par salarié' modules/socle/moteur/core-2.js \
+  $'return (opts.paieEnTotaux ? paieEnTotaux(out) : out).sort(' $'return out.sort(' $'les écritures portent la paie en totaux'
+prouver $'V35S — les fichiers de la Comptabilité ne suivent pas le mandat' modules/socle/ecrans/entreprise/app-1.js \
+  $'const pourLeComptable = () => (paieConfieeAuCabinet() ? {} : { paieEnTotaux: true });' $'const pourLeComptable = () => ({});' \
+  $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35T — l\'e-mail des écritures porte les salariés' modules/socle/ecrans/entreprise/app-2.js \
+  $'pourFichier({ paieEnTotaux: true })' $'pourFichier({})' $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35U — le lien du mois porte les salariés' web/public/plateforme/lien-du-mois-carte.js \
+  $'const totaux = { paieEnTotaux: true };' $'const totaux = {};' $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35V — un message de la Paie au cabinet nomme le salarié sans mandat de paie' modules/personnel/ecrans/entreprise/paie.js \
+  $'const siMandat = texte => (paieConfieeAuCabinet() ? texte : \'\');' $'const siMandat = texte => texte;' \
+  $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35W — le livre du cabinet porte le libellé tapé d\'un salaire' serveur/compta/mouvements.ts \
+  $'const entree = (kind === \'salaire\' ? \'\' : texte(m.label))' $'const entree = (texte(m.label))' \
+  $'sans la paie : l\'état de la banque, les écritures'
+prouver $'V35X — un cabinet qui a la paie ne reçoit plus le détail' modules/socle/ecrans/entreprise/app-1.js \
+  $'const mouvementsPourLeComptable = moves => (paieConfieeAuCabinet() ?' $'const mouvementsPourLeComptable = moves => (false ?' \
+  $'avec la paie dans son mandat, le cabinet reçoit le détail'
+prouver $'V35Y — une correction de bulletin se demande à un cabinet sans la paie' modules/personnel/ecrans/entreprise/paie.js \
+  $'const demander = paieConfieeAuCabinet() && peutEcrireAuCabinet() ?' $'const demander = peutEcrireAuCabinet() ?' \
+  $'« Demander une correction… » porte un nom et un net'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

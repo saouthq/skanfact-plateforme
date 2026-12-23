@@ -2584,7 +2584,7 @@
           if (!mv) data.movements.push(m);
           enregistre = true;
           save(true); close();
-          if (dvM) direAuComptableApres(mv ? 'Mouvement modifié' : 'Mouvement enregistré', { fait: mv ? 'de modifier' : 'd\'enregistrer', fem: false, quoi: `un mouvement daté du ${C.fmtDate(dvM)} (${m.label || (C.MOVE_KINDS.find(k => k[0] === m.kind) || [])[1] || 'mouvement'}, ${C.money(m.amount, company().currency)})` });
+          if (dvM) direAuComptableApres(mv ? 'Mouvement modifié' : 'Mouvement enregistré', { fait: mv ? 'de modifier' : 'd\'enregistrer', fem: false, quoi: `un mouvement daté du ${C.fmtDate(dvM)} (${mouvementPourLeComptable(m)}, ${C.money(m.amount, company().currency)})` });
           if (done) done(m);
         };
         if ($('#del-mv', root)) $('#del-mv', root).onclick = async () => {
@@ -2597,7 +2597,7 @@
           forget('movements', m.id, m.label || '');
           (m.attachments || []).forEach(a => { try { bridge.removeAttachment(m.id, a.file); } catch (_) { /* une copie déjà partie */ } });
           data.movements = data.movements.filter(x => x.id !== m.id); enregistre = true; save(true); close(); render();
-          if (dvSup) direAuComptableApres('Mouvement supprimé', { fait: 'de supprimer', fem: false, annule: true, quoi: `un mouvement daté du ${C.fmtDate(dvSup)} (${m.label || (C.MOVE_KINDS.find(k => k[0] === m.kind) || [])[1] || 'mouvement'}, ${C.money(m.amount, company().currency)})` });
+          if (dvSup) direAuComptableApres('Mouvement supprimé', { fait: 'de supprimer', fem: false, annule: true, quoi: `un mouvement daté du ${C.fmtDate(dvSup)} (${mouvementPourLeComptable(m)}, ${C.money(m.amount, company().currency)})` });
         };
       },
       // Une fenêtre abandonnée ne laisse pas de copie derrière elle (le jumeau de `discard` des
@@ -3294,17 +3294,24 @@
       $('#t-depart').onclick = () => accountForm(data.accounts.find(a => a.id === accId), () => render(true), null, { focus: 'opening' });
       if ($('#t-pend')) bindPager($('#t-pend'), s.pending, () => draw(), '#t-pend');
       if ($('#t-vus-l')) bindPager($('#t-vus-l'), s.pointes, () => draw(), '#t-vus-l');
+      // (1.390.394) L'état, tel qu'un comptable le reçoit (le message et le fichier) : sans mandat de paie, les salaires d'un mois
+      // y tiennent en une ligne (`mouvementsPourLeComptable`) ; les totaux et l'écart sont ceux de l'écran.
+      const etatPourLeComptable = () => {
+        const et = C.etatRapprochement(data, company(), accId, C.today());
+        return { ...et, entrees: mouvementsPourLeComptable(et.entrees), sorties: mouvementsPourLeComptable(et.sorties) };
+      };
+      const joursDe = m => (m.au && m.au !== m.date ? `du ${C.fmtDate(m.date)} au ${C.fmtDate(m.au)}` : C.fmtDate(m.date));
       // (1.298.0, revue de la Trésorerie) Le rapprochement fini est ce que le comptable joint au dossier ; un écart qu'on ne
       // trouve pas, c'est à lui qu'on le demande. La conversation s'ouvre avec le résumé prêt (`ecrireAuComptable`).
       if ($('#t-etat-compta')) $('#t-etat-compta').onclick = () => {
-        const et = C.etatRapprochement(data, company(), accId, C.today());
+        const et = etatPourLeComptable();
         const acc = data.accounts.find(a => a.id === accId) || {};
         // (1.357.4, bout en bout joué à la souris) Le message PORTE l'état : il disait « L'état de rapprochement est dans
         // SkanFact (Trésorerie, Rapprochement) », un écran que le comptable n'a pas — sa Banque travaille sur les relevés
         // importés. Les mouvements pas encore passés à la banque, un par ligne (dix au plus), puis le solde de SkanFact et
         // son calcul : le comptable le refait de tête.
         const enCours = et.entrees.concat(et.sorties).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-        const ligneEnCours = m => `- ${C.fmtDate(m.date)} · ${[m.label, m.party, m.reference].filter(Boolean).join(' · ')} : ${moneySigne(m.amount, cur)}`;
+        const ligneEnCours = m => `- ${joursDe(m)} · ${[m.label, m.party, m.reference].filter(Boolean).join(' · ')} : ${moneySigne(m.amount, cur)}`;
         const detail = enCours.length
           ? `\n${enCours.length > 1 ? 'Pas encore passés à la banque' : 'Pas encore passé à la banque'} :\n${enCours.slice(0, 10).map(ligneEnCours).join('\n')}${enCours.length > 10 ? `\n… et ${pl(enCours.length - 10, 'autre mouvement', 'autres mouvements')}.` : ''}`
             + `\nSolde dans SkanFact : ${C.money(et.balance, cur)} (= ${C.money(et.statement, cur)}${et.totalEntrees ? ` + ${C.money(et.totalEntrees, cur)}` : ''}${et.totalSorties ? ` − ${C.money(et.totalSorties, cur)}` : ''}${Math.abs(et.ecart) < 0.0005 ? '' : ` + écart ${moneySigne(et.ecart, cur)}`}).`
@@ -3314,10 +3321,10 @@
           : `Bonjour, je rapproche le compte « ${acc.name} » de son relevé au ${C.fmtDate(C.today())} et il reste un écart de ${C.money(Math.abs(et.ecart), cur)} (${et.ecart > 0 ? 'SkanFact compte plus que la banque' : 'la banque compte plus que SkanFact'}).${detail}\nPeux-tu m'aider à le trouver ?`);
       };
       if ($('#t-etat-csv')) $('#t-etat-csv').onclick = async () => {
-        const et = C.etatRapprochement(data, company(), accId, C.today());
+        const et = etatPourLeComptable(), quoi = m => `${joursDe(m)} ${m.label}${m.party ? ` (${m.party})` : ''}`;
         const rows = [{ poste: 'Solde du relevé bancaire', montant: et.statement }]
-          .concat(et.entrees.map(m => ({ poste: `+ ${C.fmtDate(m.date)} ${m.label} (${m.party || ''}) — non crédité`, montant: m.amount })))
-          .concat(et.sorties.map(m => ({ poste: `− ${C.fmtDate(m.date)} ${m.label} (${m.party || ''}) — non débité`, montant: -m.amount })))
+          .concat(et.entrees.map(m => ({ poste: `+ ${quoi(m)} — non crédité`, montant: m.amount })))
+          .concat(et.sorties.map(m => ({ poste: `− ${quoi(m)} — non débité`, montant: -m.amount })))
           .concat([{ poste: 'Solde que SkanFact devrait porter', montant: et.theorique }, { poste: 'Solde de SkanFact', montant: et.balance }, { poste: 'Écart', montant: et.ecart }]);
         const f = await bridge.saveText(`rapprochement-${C.today()}.csv`, C.toCsv(rows, [{ key: 'poste', label: 'Poste' }, { key: 'montant', label: 'Montant', type: 'money' }]));
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
@@ -5028,6 +5035,7 @@
             <button class="btn" id="ecr-mail" ${bal.lines ? '' : 'disabled'}>${messagerieVue && messagerieVue.cabinet ? 'Envoyer par e-mail…' : 'Envoyer au comptable'}</button>
             <button class="btn btn-ghost" id="ecr-plan">Plan de comptes…</button>
           </div>
+          ${phrasePaieEnTotaux(entries)}
           ${comptaTenueParCabinet() ? `<p class="small muted mt" id="ecr-od-cabinet">Ton cabinet tient ta comptabilité : c'est lui qui passe les opérations diverses et clôture l'exercice. Tu lis tes livres ici ; une opération (un loyer sans facture, une avance du gérant) se demande à lui.</p>` : ''}
           ${/* (1.388.60, issue 23, CHIFFRE-4 ; 1.390.162 : le troisième point, les biens) La balance du cabinet n'est pas tout à fait celle-ci : on le dit. */''}${messagerieVue && messagerieVue.cabinet ? '<p class="small muted mt" id="ecr-cabinet-lit">Ton cabinet lit tes pièces en direct : il n\'y a rien à lui envoyer. Ce bouton sert à les envoyer à quelqu\'un d\'autre, par e-mail. Sa balance peut différer de celle-ci sur trois points : la déclaration du mois n\'y est que lorsqu\'il l\'a passée ; ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'attente 471 ; et la dotation ou la cession d\'un bien (comptes 28, 681, 675) n\'y est qu\'une fois qu\'il a repris la fiche du bien.</p>' : ''}
         </div>
@@ -5089,8 +5097,10 @@
       bindSort($('#c-body'), key => { ecrState.sort = toggleSort(ecrState.sort, key, cols); ecrState.page = 1; drawEntries(); });
       bindPager($('#c-body'), ecrState, drawEntries);
       const tag = comptaState.month ? `${comptaState.year}-${comptaState.month}` : comptaState.year;
+      // (1.390.394) Ce que le fichier porte suit le mandat (`pourLeComptable`) ; l'écran, lui, garde les noms. Le tri de l'écran suit.
+      const pourFichier = opts => applySort(C.livreJournal(data, company(), p, opts), cols, ecrState.sort);
       $('#ecr-csv').onclick = async () => {
-        const f = await bridge.saveText(`ecritures-${tag}.csv`, C.toCsv(sorted, C.entryCsvColumns()));
+        const f = await bridge.saveText(`ecritures-${tag}.csv`, C.toCsv(pourFichier(pourLeComptable()), C.entryCsvColumns()));
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
       };
       // H3 — le fichier des écritures (FEC) : la période ENTIÈRE, jamais la page ni le tri de l'écran
@@ -5099,7 +5109,7 @@
       $('#ecr-fec').onclick = async () => {
         // (16 § 10.1, point 4) Un FEC se lit comme les livres complets : sans la paie, il ne s'écrit pas (choix par défaut, À VÉRIFIER).
         if (paieCachee()) return infoDialog('Le fichier FEC ne s\'écrit pas sans la paie', `Il n'aurait ni les salaires ni les charges sociales, et un FEC se lit comme les livres complets. Demande-le à ${company().managerName || 'la direction'} ou au cabinet.`);
-        const r = C.fecEntreprise(data, company(), p);
+        const r = C.fecEntreprise(data, company(), p, pourLeComptable());
         if (!r.ok) {
           infoDialog(r.vide ? 'Rien à exporter' : 'Le fichier FEC ne peut pas s\'écrire',
             r.vide ? 'Aucune écriture sur cette période.'
@@ -5116,10 +5126,12 @@
       };
       $('#ecr-mail').onclick = async () => {
         if (await demoBlock('Envoyer les écritures au comptable')) return;
-        const att = await bridge.saveTextSilent(`ecritures-${tag}.csv`, C.toCsv(sorted, C.entryCsvColumns()));
+        // L'e-mail va à quelqu'un qui n'est pas le cabinet relié : aucun mandat ne lui confie la paie.
+        const lignes = pourFichier({ paieEnTotaux: true }), b = C.entriesBalance(lignes);
+        const att = await bridge.saveTextSilent(`ecritures-${tag}.csv`, C.toCsv(lignes, C.entryCsvColumns()));
         await bridge.composeMail({
           to: messagerieVue && messagerieVue.cabinet ? '' : company().accountantEmail || '', subject: `Écritures ${periodLabel()} — ${company().name || ''}`,
-          body: `Bonjour,\n\nVoici les écritures comptables de ${periodLabel()} : ${bal.lines} lignes, ${bal.pieces} pièces, débit = crédit = ${C.money(bal.debit, cur)}.\n\nLes numéros de compte sont ceux réglés dans SkanFact ; dis-moi s'ils ne correspondent pas aux tiens, je les change.\n\nBien à toi,\n${company().name || ''}`
+          body: `Bonjour,\n\nVoici les écritures comptables de ${periodLabel()} : ${b.lines} lignes, ${b.pieces} pièces, débit = crédit = ${C.money(b.debit, cur)}.${lignesDePaie(lignes) ? ' La paie y est en totaux, sans le détail par salarié.' : ''}\n\nLes numéros de compte sont ceux réglés dans SkanFact ; dis-moi s'ils ne correspondent pas aux tiens, je les change.\n\nBien à toi,\n${company().name || ''}`
         });
         toast(messageOuvert(att ? 'le fichier des écritures' : null));
       };
@@ -5282,6 +5294,7 @@
             <button class="btn" id="gl-csv" ${lignes ? '' : 'disabled'}>Exporter en CSV</button>
             <button class="btn btn-ghost" id="gl-plan">Plan de comptes…</button>
           </div>
+          ${phrasePaieEnTotaux(gl.comptes.flatMap(c => c.lignes))}
           <div class="pay-grid mt">
             <div><div class="k-label">Comptes</div><div class="v">${gl.comptes.length}</div></div>
             <div><div class="k-label">Lignes</div><div class="v">${lignes}</div></div>
@@ -5312,7 +5325,9 @@
       bindCombo($('[data-combo=glCompte]'), { items: [{ v: '', label: 'Tous les comptes' }, ...choix], onPick: v => { glState.compte = v || ''; drawGrandLivre(); } });
       const tag = comptaState.month ? `${comptaState.year}-${comptaState.month}` : comptaState.year;
       $('#gl-csv').onclick = async () => {
-        const f = await bridge.saveText(`grand-livre-${tag}${glState.compte ? '-' + glState.compte : ''}.csv`, C.toCsv(C.grandLivreRows(gl), C.grandLivreCsvColumns()));
+        // (1.390.394) Le fichier suit le mandat, comme celui des écritures.
+        const pourLui = C.grandLivre(data, company(), p, { compte: glState.compte, ...pourLeComptable() });
+        const f = await bridge.saveText(`grand-livre-${tag}${glState.compte ? '-' + glState.compte : ''}.csv`, C.toCsv(C.grandLivreRows(pourLui), C.grandLivreCsvColumns()));
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
       };
       $('#gl-plan').onclick = () => chartForm(drawGrandLivre);

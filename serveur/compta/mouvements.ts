@@ -93,7 +93,9 @@ export function ecrituresDuMouvement(famille: string, m: unknown, p: PlanDuDossi
   const duTiers = !jVers && choisi ? compteDuTiersV10(p, choisi, texte(m.tiersId)) : { compte: choisi, sorte: null };
   if (duTiers.sorte) tiers = fiche;
   const contrepartie = jVers ? jVers.compte : duTiers.compte || p.plan[role];
-  const entree = texte(m.label) || (vers ? libelle('compta.libelle.mouvement.virement_vers', { compte: nom(vers) }) : nature(kind));
+  // (1.390.394) Un salaire noté à la main porte au livre sa nature, pas le libellé tapé : le livre se lit sous un mandat de
+  // comptabilité, qui ne comprend pas toujours la paie. Une écriture déjà validée ne bouge pas (0018 ne compare pas le libellé).
+  const entree = (kind === 'salaire' ? '' : texte(m.label)) || (vers ? libelle('compta.libelle.mouvement.virement_vers', { compte: nom(vers) }) : nature(kind));
   // (1.357.7, bout en bout 16) Une échéance d'emprunt porte ses intérêts : le capital à la contrepartie, les intérêts en charge
   // (651), une seule pièce (`interetsDeLEcheance`, core.js : bornés au montant, rien pour une autre nature).
   const interets = kind === 'emprunt' ? exact(m.interets ?? 0, 3) : null;

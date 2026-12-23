@@ -294,6 +294,8 @@ tenus par le serveur : le Cabinet tenait une banque et une caisse fausses de ces
   par défaut ; la contrepartie choisie à la main, sinon le rôle de la nature ; un salaire d'un mois sans bulletin (ni le
   mois d'avant) au 640, sinon au 425 ; un virement : l'arrivée est la contrepartie, un départ disparu laisse l'arrivée
   contre le 471, un virement d'un compte vers lui-même n'écrit rien.
+- (1.390.394) Un mouvement « Salaires et charges » s'écrit sous sa nature, pas sous le libellé tapé : le livre se lit sous
+  un mandat de comptabilité, qui ne comprend pas toujours la paie. Une écriture déjà validée garde le sien (0018).
 - (1.357.7) **Un flux daté avant le solde de départ de son compte** (`openingDate`) y est déjà compris : ni la Trésorerie
   ni la banque des livres ne le comptent. Son côté trésorerie va à la contrepartie du solde de départ (le 12 chez le client,
   le 471 sur le serveur, où le solde de départ arrive), en opération diverse (`journalDeCompte` reçoit la date, dans les
