@@ -6635,6 +6635,7 @@
   .page.dense .sign .s { height: 11mm; }
   .page.dense.t-contrat .sign .s { height: auto; min-height: 11mm; }${declare ? `
   /* La mention du timbre (2,4 mm) prend sa hauteur sur les marges du total : la suite de la page ne descend pas. */
+  table.totals tr.timbre td { vertical-align: top; }
   table.totals small { font-size: 8pt; color: #8b95a3; }
   table.totals .declare { display: block; font-size: 6.6pt; line-height: 2.4mm; color: #8b95a3; }
   .card.a-declare .grand { margin-top: 1.2mm; padding-top: 1.6mm; }
@@ -6745,7 +6746,7 @@
           ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(t.fodecRate)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
-          ${t.stamp ? `<tr><td>${L.stamp}${declare ? `${L.stampDeclared ? ` <small>${L.stampDeclared}</small>` : ''}<span class="declare">${escapeHtml(declare.autorisation ? `Droit de timbre payé sur déclaration, autorisation n° ${declare.autorisation}` : 'Droit de timbre payé sur déclaration')}</span>` : ''}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
+          ${t.stamp ? `<tr${declare ? ' class="timbre"' : ''}><td>${L.stamp}${declare ? `${L.stampDeclared ? ` <small>${L.stampDeclared}</small>` : ''}<span class="declare">${escapeHtml(declare.autorisation ? `Droit de timbre payé sur déclaration, autorisation n° ${declare.autorisation}` : 'Droit de timbre payé sur déclaration')}</span>` : ''}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
           ${t.withholding ? `<tr class="sub"><td>${L.totalTTC}</td><td class="r num">${fmt(t.totalTTC)}</td></tr><tr><td>${L.withholding} ${pct(t.withholdingRate)}${pc}${t.withholdingBase ? ` <span class="dim">${L.on} ${fmt(t.withholdingBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.withholding)}</td></tr>` : ''}
         </table>
         <div class="grand"><span class="gl">${grandLabel}</span><span class="gv num">${fmt(grandValue)}<small>${escapeHtml(deviseEcrite(cur, lang))}</small></span></div>
