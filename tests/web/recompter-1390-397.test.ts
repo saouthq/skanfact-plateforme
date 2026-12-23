@@ -140,9 +140,31 @@ describe('un gros écart se recompte, à l\'écran', () => {
     expect(await c.texte('#cs-z-mot-refus')).toBe('Écris ce que tu sais de cet écart, ou « je ne sais pas ».');
     await c.p.locator('#cs-z-mot').scrollIntoViewIfNeeded();
     await c.photo('4-telephone-mot');
+    // Échap, un mot commencé : la question d'abord. Abandonné, la fenêtre se ferme et l'écran suit : la caisse est fermée, plus de comptage mort.
+    await c.p.locator('#cs-z-mot').fill('Salma a');
+    await c.p.keyboard.press('Escape');
+    await expect.poll(async () => net(await c.p.locator('#modal-root').innerText()), { timeout: 5_000 }).toMatch(/Abandonner cette saisie \? .*L'écart restera sans explication\./);
+    await c.p.locator('#modal-root .modal-actions .btn', { hasText: 'Continuer la saisie' }).click();
+    expect(await c.p.locator('#cs-z-mot').inputValue()).toBe('Salma a');
+    await c.p.keyboard.press('Escape');
+    await c.p.locator('#modal-root .modal-actions .btn', { hasText: 'Abandonner la saisie' }).click();
+    await expect.poll(() => c.p.locator('#modal-root .modal').count(), { timeout: 10_000 }).toBe(0);
+    await expect.poll(() => c.p.locator('#cs-fond').count(), { timeout: 10_000 }).toBe(1);
+    expect(await c.p.locator('#cs-z').count()).toBe(0);
+    // Le mot sauté s'écrit encore depuis « Les Z », sans être réclamé.
+    await c.p.locator('#cs-tabs [data-tab=tickets]').click();
+    await c.p.locator('#cs-z-liste [data-z]').first().click();
+    await expect.poll(() => c.p.locator('#cs-z-mot').count(), { timeout: 10_000 }).toBe(1);
+    await c.p.locator('#cs-z-ok').click();
+    await expect.poll(() => c.p.locator('#modal-root .modal').count(), { timeout: 10_000 }).toBe(0);
+    await c.p.locator('#cs-z-liste [data-z]').first().click();
     await c.p.locator('#cs-z-mot').fill('Salma a pris quarante dinars pour le livreur');
     await c.p.locator('#cs-z-ok').click();
     await expect.poll(() => c.p.locator('#modal-root .modal').count(), { timeout: 10_000 }).toBe(0);
+    await c.p.locator('#cs-z-liste [data-z]').first().click();
+    await expect.poll(() => c.texte('#cs-z-mot-dit'), { timeout: 10_000 }).toContain('pour le livreur');
+    expect(await c.p.locator('#cs-z-mot').count()).toBe(0);
+    await c.p.keyboard.press('Escape');
     await c.cx.close();
 
     // Salma : les deux Z, chacun avec le premier compte ; le dernier, avec le mot d'Ines.

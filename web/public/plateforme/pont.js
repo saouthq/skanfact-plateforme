@@ -609,7 +609,7 @@
   }
   // Remettre les tickets, dans l'ordre, un par un ; chacun remplace à l'écran celui que le poste montrait. Un refus du
   // serveur (autre que le réseau) arrête la remise et se dit : le ticket reste gardé, rien n'est perdu.
-  /** @type {Promise<number> | null} */ let remise = null;
+  /** @type {Promise<number> | null} */ let remise = null; let refusDeRemise = ''; // (1.390.397) ce que le serveur en a dit
   function remettreTickets() {
     if (remise) return remise;
     remise = (async () => {
@@ -618,7 +618,8 @@
       while (fileTickets.length) {
         const t = fileTickets[0];
         try { dernier = await appel('POST', '/dossier-v10/ticket', t); } catch (e) {
-          if (!(/** @type {any} */ (e).horsLigne)) poste.annoncer(`Le ticket ${t.poste.numero}, encaissé sans réseau, n'a pas pu être remis : ${/** @type {any} */ (e).message || e}. Il reste gardé sur ce poste.`, 'Réessayer', () => { void remettreTickets(); });
+          refusDeRemise = /** @type {any} */ (e).horsLigne ? '' : String(/** @type {any} */ (e).message || e);
+          if (refusDeRemise) poste.annoncer(`Le ticket ${t.poste.numero}, encaissé sans réseau, n'a pas pu être remis : ${/** @type {any} */ (e).message || e}. Il reste gardé sur ce poste.`, 'Réessayer', () => { void remettreTickets(); });
           break;
         }
         const k = `documents\u0000${t.document.id}`;
@@ -1564,9 +1565,10 @@
     // Le détail du comptage (la caisse tactile, 05/10/2026) : combien de chaque coupure, s'il a été compté au détail ; le Z le garde.
     fermerCaisse: async (/** @type {string} */ compte, /** @type {{ valeur: string, nombre: number }[] | undefined} */ comptage, /** @type {string | undefined} */ session, /** @type {'demander' | 'fait' | undefined} */ recompte) => {
       const r = await appel('POST', '/caisse/fermer', { compte, ...(session ? { session } : {}), ...(recompte ? { recompte } : {}), ...(comptage && comptage.length ? { comptage } : {}) });
-      await tenirMouvement(r.mouvement);
+      await tenirMouvement(r.ouverture); await tenirMouvement(r.mouvement);
       return r;
     },
+    remettreLesVentes: async () => { if (fileTickets.length) await remettreTickets(); return { restent: fileTickets.slice(), refus: refusDeRemise }; }, // (1.390.397) les ventes gardées sans réseau partent ; celles qui restent (modules/caisse/pont)
     // (1.390.371) Des pièces que le serveur vient de changer (le compte d'un client réglé à la caisse) : l'écran les tient.
     tenirMouvement,
     tenirDocuments: async (/** @type {any[]} */ liste) => {

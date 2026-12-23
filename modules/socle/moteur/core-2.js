@@ -8218,7 +8218,7 @@
   function phraseDuFond(z, company) {
     const m = v => money(Math.abs(Number(v)), (company || {}).currency), doute = fondSansDouteMalTape(z), dit = (z || {}).fondMalTape;
     const vrai = r => (Math.abs(r) < 0.0005 ? 'le tiroir tombait juste' : r < 0 ? `il ne manquait que ${m(r)}` : `il n'y avait que ${m(r)} de trop`);
-    if (dit) return `Le fond était mal tapé à l'ouverture (dit par ${dit.par} le ${fmtDate(dit.le)}) : ${vrai(round3((Number(z.fondEcart) || 0) + (Number(z.ecart) || 0)))}.`;
+    if (dit) return `Le fond était mal tapé à l'ouverture (dit par ${dit.par} le ${fmtDate(dit.le)}) : ${vrai(round3((Number(z.fondEcart ?? dit.ecart) || 0) + (Number(z.ecart) || 0)))}.`; // un Z d'avant la 1.390.397 ne garde pas `fondEcart` : la réponse le porte
     return !doute ? '' : `${doute.tape > 0 ? 'Il ne manque sans doute rien' : 'Il n\'y a sans doute rien de trop'} : à l'ouverture, le fond tapé ${doute.tape > 0 ? 'dépassait' : 'était en dessous'} de ${m(doute.tape)} ${doute.tape > 0 ? 'ce' : 'de ce'} que SkanFact gardait.`;
   }
   // (1.390.397, revue UE2) L'écart à partir duquel la fermeture propose de recompter. Vide : 5 dinars, une valeur proposée et À RÉGLER par

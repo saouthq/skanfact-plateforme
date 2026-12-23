@@ -38309,7 +38309,7 @@ prouver $'V25D : la caisse qui a donné cent dinars les cherche au Z' serveur/ca
   $'(o.ouverture === true && (!texte(' $'(o.ouverture === true && (true || !texte(' \
   $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
 prouver $'V25E : le versement tapé le lendemain sort encore du tiroir ouvert' serveur/caisse/fond.ts \
-  $'changer(note, { ...note.contenu, ...marques })' $'changer(note, note.contenu)' \
+  $'changer(note, { ...note.contenu, ...marques, ouvertureSession: params.session ?? \'\' })' $'changer(note, note.contenu)' \
   $'la recette portée à la banque le soir, tapée le lendemain'
 prouver $'V25F : la même somme notée aux deux ouvertures compte deux fois' serveur/caisse/fond.ts \
   $'if (issue.autre && jumelle) {' $'if (false) {' \
@@ -39481,19 +39481,19 @@ V41P4='le Z d'\''Ines dit qu'\''il ne manque sans doute rien'
 prouver $'V41E : la base laisse changer un fond sans trace' base/migrations/0294_fond_mal_tape.sql \
   $'if new.fond is distinct from old.fond and not exists (' $'if false and not exists (' "$V41P2"
 prouver $'V41F : s\'éloigner de ce que SkanFact gardait ne demande personne' serveur/caisse/fond.ts \
-  $'if (absolu(apres - garde) > absolu(avant - garde) && ' $'if (false && ' $'s\'éloigner de ce que SkanFact gardait demande un responsable'
+  $'if ((!libre || dite) && ' $'if (false && ' $'s\'éloigner de ce que SkanFact gardait demande un responsable'
 prouver $'V41G : « mal tapé » s\'accepte quand l\'argent était bien là' serveur/caisse/fond.ts \
   $'=> v !== 0n && ecart !== 0n && v > 0n !== ecart > 0n && absolu(v + ecart) < absolu(ecart);' $'=> v !== 0n;' $'l\'argent était bien là : le Z tombe juste'
 prouver $'V41H : un fond tapé trop bas, dit mal tapé, sort au mauvais compte' serveur/caisse/fond.ts \
   $'compte: v > 0n ? \'658\' : \'758\', label: rendre(t(\'caisse.fond.mal_tape\')' $'compte: \'658\', label: rendre(t(\'caisse.fond.mal_tape\')' $'tapé trop bas : le gain s\'annule de même'
 prouver $'V41I : le fond se corrige, la Trésorerie garde le mouvement d\'avant' serveur/caisse/fond.ts \
-  $'neuf = v + apres - avant, entree' $'neuf = v, entree' "$V41P2"
+  $'suite = v + apres - avant;' $'suite = v;' "$V41P2"
 prouver $'V41J : le Z ne dit pas que son fond a été corrigé' serveur/caisse/routes.ts \
   $'...(corrections.length ? { fondCorrige: ' $'...(corrections.length > 99 ? { fondCorrige: ' "$V41P2"
 prouver $'V41K : la correction défait l\'argent passé d\'une caisse à l\'autre' serveur/caisse/fond.ts \
   $'const caisse = m && tiroir ? await autreCaisse(tx, ent, m.contenu, tiroir) : null;' $'const caisse = null as string | null;' "$V41P3"
 prouver $'V41L : « mal tapé » change un mois clôturé' serveur/caisse/fond.ts \
-  $'  await refuserLeClos(tx, ent, [texte(m.contenu.date)]);\n' $'' "$V41P3"
+  $'  await refuserLeClos(tx, ent, [texte(base.date)]);\n' $'' "$V41P3"
 prouver $'V41M : le Z accuse d\'un manque que l\'ouverture explique' modules/socle/moteur/core-2.js \
   $'&& Math.abs(reste) < Math.min(1, Math.abs(v) / 2) ? {' $'&& Math.abs(reste) < 0 ? {' "$V41P4"
 prouver $'V41N : le comptoir ne demande pas le code qu\'il faut' modules/caisse/ecrans/entreprise/caisse.js \
@@ -39508,7 +39508,7 @@ V41P8='on lui propose de recompter, une fois ; Salma lit le premier compte'
 prouver $'V41T : la question revient à chaque compte, et dit s\'il est juste' serveur/caisse/recompte.ts \
   $'if (deja) return BigInt(deja.compte) === compte;' $'if (deja) return grosEcart(tx, ent, chiffres);' "$V41P7"
 prouver $'V41U : la question dit de combien' serveur/caisse/routes.ts \
-  $'return { corps: { aRecompter: true } };' $'return { corps: { aRecompter: true, ecart: juge.ecart } };' "$V41P6"
+  $'return { corps: { aRecompter: true, ...(ouverture' $'return { corps: { aRecompter: true, ecart: juge.ecart, ...(ouverture' "$V41P6"
 prouver $'V41V : le premier compte se perd' serveur/caisse/recompte.ts \
   $'  await tx.query(\'insert into caisse.recompte (session, entreprise, compte, compte_par) values ($1, $2, $3, socle.moi())\', [session, ent, compte.toString()]);\n  return true;' $'  return true;' "$V41P6"
 prouver $'V41W : qui a compté lit le premier compte de chacun' serveur/caisse/recompte.ts \
@@ -39555,6 +39555,58 @@ prouver $'V39L — « Au kilomètre » : l\'achat suivant s\'enregistre au total
   $'au kilomètre, le total d\'une pièce enregistrée ne passe pas à la suivante'
 prouver $'V41ZM : une page d\'avant ferme la caisse sur un moteur qui ne connaît pas le nouveau Z' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (typeof o.C.grosEcart !== \'function\') {' $'if (typeof o.C.factureDuTicket !== \'function\') {' $'le nouvel écran de la caisse sur un moteur d\'avant'
+
+# 1.390.397 — la relecture du fond mal tapé et de la fermeture (docs/caisse.md, « Un fond mal tapé se corrige », « Un gros écart se recompte »).
+V41R1=$'le virement supprimé, comme le refus le demande'
+V41R2=$'supprimé et rien de corrigé : la fermeture le remet'
+V41R3=$'déjà noté autrement : ni la correction ni la fermeture'
+V41R4=$'le versement de la veille, noté après l\'ouverture'
+V41R5=$'sans code, entre l\'ancien fond et ce que SkanFact gardait'
+V41R9=$'elles partent d\'abord ; refusée par le serveur, une vente se dit'
+prouver $'V41ZN : le virement supprimé, corriger le fond sort l\'argent du tiroir' serveur/caisse/fond.ts \
+  $'neuf = garde ? suite : suite + manque;' $'neuf = suite;' "$V41R1"
+prouver $'V41ZO : l\'écart d\'une ouverture supprimée part en perte' serveur/caisse/routes.ts \
+  $'const ouverture = await remettreLOuverture(tx, ent, qui.utilisateur, s.id, contenuDuTiroir, decimales);' $'const ouverture = null as Awaited<ReturnType<typeof remettreLOuverture>>;' "$V41R2"
+prouver $'V41ZP : supprimé après le Z, « mal tapé » ne se dit plus' serveur/caisse/fond.ts \
+  $'s.fermee ? (await ditAilleurs(tx, ent, s.id) ? 0n :' $'s.fermee ? (s ? 0n :' "$V41R2"
+prouver $'V41ZQ : ce que SkanFact gardait se réécrit' base/migrations/0294_fond_mal_tape.sql \
+  $'if old.garde is not null and new.garde' $'if false and new.garde' "$V41R2"
+prouver $'V41ZR : un mouvement déjà noté ne compte pas comme une réponse' serveur/caisse/fond.ts \
+  $', ouvertureSession: params.session ?? \'\' }' $' }' "$V41R3"
+prouver $'V41ZS : ce qu\'un responsable a dit se change sans lui' serveur/caisse/fond.ts \
+  $'if ((!libre || dite) && ' $'if (!libre && ' "$V41R5"
+prouver $'V41ZT : ouvrir trop haut cache un manque de l\'autre côté' serveur/caisse/fond.ts \
+  $'const libre = apres >= (garde <= avant ? garde - dinar : avant) && apres <= (garde >= avant ? garde + dinar : avant)' $'const libre = absolu(apres - garde) <= absolu(avant - garde)' "$V41R5"
+prouver $'V41ZU : cinq millimes de moins que ce que SkanFact gardait demandent un code' serveur/caisse/fond.ts \
+  $'dinar = 10n ** BigInt(decimales);' $'dinar = 0n;' "$V41R5"
+prouver $'V41ZV : la réponse notée le matin même ne se propose plus' serveur/caisse/fond.ts \
+  $' && !vus.some((o) => o.startsWith(`movements/${l.cle}#`))' $'' "$V41R4"
+prouver $'V41ZW : le Z se fige avec le fond d\'avant la correction' serveur/caisse/routes.ts \
+  $'const fond = BigInt(verrou.fond);' $'const fond = BigInt(s.fond);' $'corrigé au même instant : la fermeture attend'
+prouver $'V41ZX : un retrait de la banque passe pour une faute de frappe' serveur/caisse/fond.ts \
+  $'m && tiroir && m.contenu.kind !== \'virement\' ?' $'m && tiroir ?' $'retirés de la banque, puis un billet oublié du même montant'
+prouver $'V41ZY : la réponse sur un Z d\'avant oublie ce que l\'ouverture avait trouvé' serveur/caisse/fond.ts \
+  $'le: aujourdhuiATunis(), ecart: versTexte(v, decimales) }' $'le: aujourdhuiATunis() }' $'un Z d\'avant cette version ne garde pas l\'écart'
+prouver $'V41ZZ : un Z d\'avant accuse du montant qu\'on vient d\'annuler' modules/socle/moteur/core-2.js \
+  $'Number(z.fondEcart ?? dit.ecart)' $'Number(z.fondEcart)' $'le Z d\'avant et la réponse donnée depuis'
+prouver $'V41ZZA : Échap sur le Z laisse un comptage mort, la caisse dite ouverte' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (relire && location.hash.startsWith(' $'if (false && location.hash.startsWith(' "$V41R9"
+prouver $'V41ZZB : Échap jette le mot commencé' modules/caisse/ecrans/entreprise/caisse.js \
+  $'aExpliquer ? { garde: ' $'false ? { garde: ' "$V41P8"
+prouver $'V41ZZC : le mot sauté ne s\'écrit plus jamais' serveur/caisse/routes.ts \
+  $', ...(sansMot(l) ? { motifAttendu: true } : {})' $'' "$V41P8"
+prouver $'V41ZZD : la caisse se ferme sans les ventes gardées' modules/caisse/pont/entreprise.js \
+  $'const remise = sansElles ?' $'const remise = true ?' "$V41R9"
+prouver $'V41ZZE : fermer sans une vente refusée fait recompter' modules/caisse/ecrans/entreprise/caisse.js \
+  $'session, sansElles || (c.recompte && c.recompte.session === session) ?' $'session, (c.recompte && c.recompte.session === session) ?' "$V41R9"
+prouver $'V41ZZF : l\'écart d\'une vente refusée réclame un mot' modules/caisse/ecrans/entreprise/caisse.js \
+  $'...(sansElles ? { sansElles } : { motifAttendu: r.motifAttendu })' $'sansElles, motifAttendu: r.motifAttendu' "$V41R9"
+prouver $'V41ZZG : sans réseau, la fermeture parle des ventes au lieu du réseau' modules/caisse/pont/entreprise.js \
+  $'.then(() => true, (/** @type {any} */ e) => !e.horsLigne)' $'.then(() => true, () => true)' "$V41R9"
+prouver $'V41ZZH : « Fond corrigé » s\'affiche quand rien n\'a changé' modules/caisse/ecrans/entreprise/caisse.js \
+  $'toast(Number(r.fond) === Number(ss.fond) ?' $'toast(false ?' "$V41P4"
+prouver $'V41ZZI : l\'aide dit de faire deux tickets' modules/socle/aide/guide.js \
+  $'<h3>Ce que la caisse ne fait pas</h3>\n<p>' $'<h3>Ce que la caisse ne fait pas</h3>\n<p>Pas de paiement en plusieurs modes sur un même ticket (fais deux tickets). ' $'l\'aide de la Caisse dit ce que l\'écran fait'
 
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
