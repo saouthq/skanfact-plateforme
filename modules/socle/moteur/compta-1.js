@@ -214,8 +214,14 @@
     'libellé écriture': 'label', 'libelle ecriture': 'label', 'libellé de l\'écriture': 'label',
     'date pièce': 'date', 'date piece': 'date', 'date écriture': 'date', 'date ecriture': 'date', 'date (jjmmaa)': 'date',
     'montant': 'montant', 'montant tnd': 'montant', 'montant dt': 'montant', 'montant (dt)': 'montant',
-    'sens': 'sens', 'd/c': 'sens', 'débit/crédit': 'sens', 'debit/credit': 'sens'
+    'sens': 'sens', 'd/c': 'sens', 'débit/crédit': 'sens', 'debit/credit': 'sens',
+    // (1.390.385, N14) « Montant débit » et « Montant crédit », les titres du journal de Sage : l'import le refusait.
+    'montant débit': 'debit', 'montant crédit': 'credit', 'débits': 'debit', 'crédits': 'credit',
+    'débit tnd': 'debit', 'crédit tnd': 'credit', 'débit dt': 'debit', 'crédit dt': 'credit', 'débit (dt)': 'debit', 'crédit (dt)': 'credit'
   };
+  // Ce qui peut se lire aussi sans ses accents ni sa ponctuation (« Montant debit », « N°pièce ») : jamais le numéro
+  // d'écriture — « N. », le rang de la ligne dans un tableur, couperait chaque pièce en autant de pièces que de lignes.
+  const ENTETES_SOUPLES = ['account', 'tiers', 'label', 'date', 'piece', 'debit', 'credit', 'montant', 'sens'];
 
   // Un montant tel qu'un tableur l'écrit. Trois écritures possibles pour le même nombre, et la
   // seule façon de ne pas se tromper est de regarder QUEL séparateur vient en dernier : dans
@@ -348,6 +354,12 @@
     const mapDe = ligne => {
       const m = {};
       ligne.map(c => txt(c).toLowerCase()).forEach((nom, i) => { if (ENTETES[nom] && m[ENTETES[nom]] == null) m[ENTETES[nom]] = i; });
+      const nus = Object.keys(ENTETES).map(k => [normEntete(k), ENTETES[k]]).filter(([k, champ]) => k.length > 2 && ENTETES_SOUPLES.includes(champ));
+      ligne.forEach((t, i) => {
+        if (Object.values(m).includes(i)) return;
+        const champ = (nus.find(([k]) => k === normEntete(t)) || [])[1];
+        if (champ && m[champ] == null) m[champ] = i;
+      });
       return m;
     };
     const h = ligneDEntete(rows, l => mapDe(l).account != null);
@@ -2091,12 +2103,23 @@
   const normEntete = s => String(s || '').toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
-  function colonnesPar(tete, alias) {
+  // (1.390.385, N1) Un titre se reconnaît aussi sans ses petits mots, puis au singulier : « Intitulé des comptes », celui de
+  // Sage, est « Intitulé compte ». Les trois formes, de la plus exacte à la plus souple.
+  const PETITS_MOTS = ['de', 'du', 'des', 'le', 'la', 'les', 'l', 'd', 'n', 'no', 'num'];
+  function formesDEntete(t) {
+    const mots = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(m => m && !PETITS_MOTS.includes(m));
+    return [normEntete(t), mots.join(''), mots.map(m => (m.length > 3 && m !== 'tiers' ? m.replace(/s$/, '') : m)).join('')];
+  }
+  // `souple` va à la balance, au plan et aux tiers, jamais au relevé bancaire : « Date de valeur » y deviendrait la date.
+  function colonnesPar(tete, alias, souple) {
     const out = {};
-    tete.forEach((t, i) => {
-      const n = normEntete(t);
-      Object.keys(alias).forEach(k => { if (out[k] === undefined && alias[k].includes(n)) out[k] = i; });
-    });
+    const formes = tete.map(t => (souple ? formesDEntete(t) : [normEntete(t)]));
+    for (let f = 0; f < (souple ? 3 : 1); f++) {
+      formes.forEach((n, i) => {
+        if (f && Object.values(out).includes(i)) return;
+        Object.keys(alias).forEach(k => { if (out[k] === undefined && n[f] && alias[k].includes(n[f]) && !(f && Object.values(out).includes(i))) out[k] = i; });
+      });
+    }
     return out;
   }
 
@@ -2110,19 +2133,19 @@
     // (« N° de compte », « Intitulé du compte »).
     const ALIAS = {
       compte: ['compte', 'numero', 'numerodecompte', 'numerocompte', 'numcompte', 'ncompte', 'ndecompte', 'nodecompte', 'nocompte', 'code', 'comptegeneral'],
-      libelle: ['libelle', 'intitule', 'nom', 'designation', 'intituleducompte', 'libelleducompte', 'intitulecompte', 'libellecompte', 'nomducompte'],
+      libelle: ['libelle', 'intitule', 'nom', 'designation', 'intituleducompte', 'libelleducompte', 'intitulecompte', 'libellecompte', 'nomducompte', 'nomcompte', 'designationcompte', 'intitulecomptegeneral', 'libellecomptegeneral'],
       soldeDebit: ['soldedebit', 'debiteur', 'soldedebiteur', 'soldesdebiteurs', 'soldedebiteurs', 'soldefindebit', 'soldefinaldebit'],
       soldeCredit: ['soldecredit', 'crediteur', 'soldecrediteur', 'soldescrediteurs', 'soldecrediteurs', 'soldefincredit', 'soldefinalcredit'],
-      debit: ['debit', 'totaldebit', 'mouvementdebit', 'mouvementsdebit', 'cumuldebit', 'totaldebits'],
-      credit: ['credit', 'totalcredit', 'mouvementcredit', 'mouvementscredit', 'cumulcredit', 'totalcredits'],
+      debit: ['debit', 'totaldebit', 'mouvementdebit', 'mouvementsdebit', 'cumuldebit', 'totaldebits', 'montantdebit', 'debittnd', 'debitdt'],
+      credit: ['credit', 'totalcredit', 'mouvementcredit', 'mouvementscredit', 'cumulcredit', 'totalcredits', 'montantcredit', 'credittnd', 'creditdt'],
       // (1.390.260, essai en production « Cabinet ») Une seule colonne « Solde », signée : positive au débit, négative au
       // crédit (ce qu'exportent beaucoup de logiciels). Elle était refusée ; la comptable retouchait son fichier.
       solde: ['solde', 'soldefinal', 'soldefin', 'soldenet', 'soldesigne', 'soldedecloture', 'soldecloture', 'soldeau']
     };
     const paires = c => (c.soldeDebit !== undefined && c.soldeCredit !== undefined) || (c.debit !== undefined && c.credit !== undefined) || c.solde !== undefined;
     // « Balance générale au 31/12/2025 » au-dessus du tableau : on cherche la ligne des titres (IMP-01).
-    const h = ligneDEntete(r, l => { const c = colonnesPar(l, ALIAS); return c.compte !== undefined && paires(c); });
-    const col = colonnesPar(r[h], ALIAS);
+    const h = ligneDEntete(r, l => { const c = colonnesPar(l, ALIAS, true); return c.compte !== undefined && paires(c); });
+    const col = colonnesPar(r[h], ALIAS, true);
     if (col.compte === undefined || !paires(col)) {
       return { lignes: [], ignorees: [], motif: 'Il faut les colonnes « Compte », « Débit » et « Crédit » (ou « Solde débiteur » et « Solde créditeur », ou une seule colonne « Solde », positive au débit et négative au crédit).' };
     }
@@ -2140,7 +2163,9 @@
       if (!solde) return;                                      // un compte à zéro n'ouvre rien
       lignes.push({ compte: n, libelle: col.libelle !== undefined ? String(ligne[col.libelle] || '').trim() : '', debit: solde > 0 ? solde : 0, credit: solde < 0 ? round3(-solde) : 0 });
     });
-    return { lignes, ignorees, motif: '', colonnes: soldes ? 'soldes' : signe ? 'solde' : 'mouvements' };
+    // (1.390.385, N1) Ce que le fichier porte et que personne n'a lu se dit : la colonne des noms se perdait en silence.
+    const prises = Object.values(col), colonnesIgnorees = (r[h] || []).map(txt).filter((t, i) => t && !prises.includes(i));
+    return { lignes, ignorees, motif: '', colonnesIgnorees, sansNom: col.libelle === undefined, colonnes: soldes ? 'soldes' : signe ? 'solde' : 'mouvements' };
   }
 
   // (1.369.0) La reprise d'une balance lue dans un tableur, d'un bloc : ses lignes d'ouverture, et ce que l'écran en dit
@@ -2156,7 +2181,7 @@
     // (1.390.264, essai en production « Cabinet » n° 18) « Clients, effets à recevoir » (41110000) est un compte, pas un
     // client : un intitulé qui commence par « Clients » ou « Fournisseurs » au pluriel nomme le compte, il n'entre pas en tiers.
     o.lignes.forEach(l => { const c = txt(l.compte); if (/^(411|401)\d*[1-9]\d*$/.test(c) && l.libelle && !l.tiers && !/^(clients|fournisseurs)\b/i.test(txt(l.libelle))) l.tiers = txt(l.libelle).slice(0, 200); });
-    return { motif: '', lignes: o.lignes, ignorees: r.ignorees, balance: { comptes: r.lignes.length, colonnes: r.colonnes, ignorees: r.ignorees.length, gestion: o.gestion, resultat: o.resultat, compteResultat: o.compteResultat, debit: o.debit, credit: o.credit, ecart: o.ecart, lignes: o.lignes.length } };
+    return { motif: '', lignes: o.lignes, ignorees: r.ignorees, balance: { comptes: r.lignes.length, colonnes: r.colonnes, colonnesIgnorees: r.colonnesIgnorees, sansNom: r.sansNom, ignorees: r.ignorees.length, gestion: o.gestion, resultat: o.resultat, compteResultat: o.compteResultat, debit: o.debit, credit: o.credit, ecart: o.ecart, lignes: o.lignes.length } };
   }
 
   // (1.390.220, l'essai du comptable qui garde Sage) La balance des TIERS — la « balance auxiliaire » d'un ancien logiciel,
@@ -2175,10 +2200,10 @@
     const r = Array.isArray(rows) ? rows : [];
     const ALIAS = {
       compte: ['compte', 'ncompte', 'numerodecompte', 'numero', 'numerocompte', 'ndecompte', 'ncomptegeneral', 'comptegeneral', 'codecompte', 'code'],
-      libelle: ['intitule', 'libelle', 'intituleducompte', 'libelleducompte', 'designation', 'nom', 'nomducompte']
+      libelle: ['intitule', 'libelle', 'intituleducompte', 'libelleducompte', 'designation', 'nom', 'nomducompte', 'intitulecompte', 'libellecompte', 'nomcompte', 'designationcompte', 'intitulecomptegeneral', 'libellecomptegeneral']
     };
-    const h = ligneDEntete(r, l => { const c = colonnesPar(l, ALIAS); return c.compte !== undefined && c.libelle !== undefined; });
-    const col = colonnesPar(r[h] || [], ALIAS);
+    const h = ligneDEntete(r, l => { const c = colonnesPar(l, ALIAS, true); return c.compte !== undefined && c.libelle !== undefined; });
+    const col = colonnesPar(r[h] || [], ALIAS, true);
     if (col.compte === undefined || col.libelle === undefined) return { motif: 'Il faut une colonne « Compte » (ou « N° compte ») et une colonne « Intitulé » (ou « Libellé ») : le numéro de chaque compte et son nom.' };
     const comptes = [], ignorees = [], vus = new Set();
     for (let i = h + 1; i < r.length; i++) {
@@ -2263,15 +2288,15 @@
       collectif: ['collectif', 'comptecollectif', 'compteprincipal', 'comptegeneral', 'general', 'collectiftiers'],
       soldeDebit: ['soldedebit', 'debiteur', 'soldedebiteur', 'soldesdebiteurs', 'soldedebiteurs', 'soldefindebit', 'soldefinaldebit'],
       soldeCredit: ['soldecredit', 'crediteur', 'soldecrediteur', 'soldescrediteurs', 'soldecrediteurs', 'soldefincredit', 'soldefinalcredit'],
-      debit: ['debit', 'totaldebit', 'mouvementdebit', 'mouvementsdebit', 'cumuldebit', 'totaldebits'],
-      credit: ['credit', 'totalcredit', 'mouvementcredit', 'mouvementscredit', 'cumulcredit', 'totalcredits']
+      debit: ['debit', 'totaldebit', 'mouvementdebit', 'mouvementsdebit', 'cumuldebit', 'totaldebits', 'montantdebit', 'debittnd', 'debitdt'],
+      credit: ['credit', 'totalcredit', 'mouvementcredit', 'mouvementscredit', 'cumulcredit', 'totalcredits', 'montantcredit', 'credittnd', 'creditdt']
     };
     const paires = c => (c.soldeDebit !== undefined && c.soldeCredit !== undefined) || (c.debit !== undefined && c.credit !== undefined);
     // « Compte » seul : le numéro du tiers quand aucune colonne ne s'appelle « Tiers », son compte collectif sinon.
     const GENERIQUES = ['compte', 'ncompte', 'numerodecompte', 'numero', 'numerocompte'];
     const colonnes = l => {
-      const c = colonnesPar(l, ALIAS);
-      const g = (l || []).findIndex(t => GENERIQUES.includes(normEntete(t)));
+      const c = colonnesPar(l, ALIAS, true);
+      const g = (l || []).findIndex((t, i) => !Object.values(c).includes(i) && formesDEntete(t).some(f => GENERIQUES.includes(f)));
       if (g >= 0 && c.tiers === undefined) c.tiers = g;
       else if (g >= 0 && c.collectif === undefined && g !== c.tiers) c.collectif = g;
       return c;
@@ -2367,8 +2392,8 @@
     date: ['date', 'dateoperation', 'dateopration', 'dateop', 'datevaleur', 'jour', 'dateecriture', 'datecriture'],
     libelle: ['libelle', 'libell', 'libelleoperation', 'intitule', 'intitul', 'description', 'motif', 'operation', 'oprtion', 'nature', 'detail'],
     montant: ['montant', 'mouvement', 'somme', 'amount'],
-    debit: ['debit', 'dbit', 'retrait', 'sortie', 'depense', 'dpense'],
-    credit: ['credit', 'crdit', 'versement', 'entree', 'entre', 'recette'],
+    debit: ['debit', 'dbit', 'retrait', 'sortie', 'depense', 'dpense', 'montantdebit', 'debittnd', 'debitdt'], // (1.390.385, N14)
+    credit: ['credit', 'crdit', 'versement', 'entree', 'entre', 'recette', 'montantcredit', 'credittnd', 'creditdt'],
     reference: ['reference', 'rfrence', 'ref', 'numero', 'numro', 'piece', 'pice', 'numoperation']
   };
 
