@@ -232,7 +232,7 @@ describe('ce qui attend, la prochaine facture, les rappels partis', () => {
     await appeler('POST', '/espace/paiement', undefined, { paiement: fragment.get('paiement'), s: fragment.get('s') });
     const fin = plusJours(plusMois(jour, 1), -1);
     const lire = async () => (await appeler('GET', `/entreprises/${d.id}/abonnement`, d.jeton)).corps;
-    expect((await lire()).prochaine).toEqual({ debut: plusJours(fin, 1), offre: 'essentiel', periodicite: 'mensuel', montantHt: '39.000', remise: null });
+    expect((await lire()).prochaine).toEqual({ debut: plusJours(fin, 1), offre: 'essentiel', periodicite: 'mensuel', montantHt: '39.000', net: '47.410', remise: null });
     // Les rappels déjà partis pour l'échéance : leur rang et leur jour.
     expect((await lire()).rappels).toEqual([]);
     await admin.query("insert into plateforme.relance_abonnement (entreprise, echeance, rang, partie_le) values ($1, $2, 'j15', now())", [d.id, fin]);

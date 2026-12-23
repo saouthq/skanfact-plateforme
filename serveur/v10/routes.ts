@@ -717,7 +717,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
     traiter: async ({ corps }) => {
       const r = await demanderPaiement(ctx, corps.jeton, corps.numero);
       if (!r) return { statut: 404, corps: { motif: motif('espace.lien_invalide') } };
-      if ('refus' in r) return { statut: r.statut, corps: { motif: r.refus } };
+      if ('refus' in r) return { statut: r.statut, corps: { motif: r.refus, code: r.code } };
       return { corps: { adresse: r.adresse } };
     },
   });

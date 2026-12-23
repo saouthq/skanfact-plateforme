@@ -2116,6 +2116,7 @@ export interface BaseDeDonnees {
     vu_le: Date | null;
     vues: Generated<number>;
     canal: string | null;
+    devis_empreinte: string | null;
   };
   'ventes.ligne': {
     id: Generated<string>;

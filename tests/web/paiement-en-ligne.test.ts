@@ -190,4 +190,49 @@ describe('le paiement en ligne, à la souris', () => {
     expect(erreurs).toEqual([]);
     expect(erreursClient).toEqual([]);
   }, 180_000);
+
+  it('(1.390.391) en anglais aussi, un refus dit le vrai : déjà payée, son avis perdu, la facture s\'affiche payée ; le paiement arrêté se dit', async () => {
+    const email = `nadia-en-${Date.now()}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Nadia', motDePasse: 'Un-bon-mot-de-passe' });
+    const premier = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Premier', type: 'navigateur' } })).corps.jeton);
+    const ent = String((await api('POST', '/entreprises-essai', premier)).corps.id);
+    const secret = /secret=([A-Z2-7]+)/.exec(String((await api('POST', '/moi/code', premier, { methode: 'application' })).corps.adresseApplication))?.[1] ?? '';
+    const defi = (await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Bureau', type: 'navigateur' } })).corps.defi;
+    const jeton = String((await api('POST', '/connexion/code', undefined, { defi, code: codeTotp(depuisBase32(secret), Date.now()) })).corps.jeton);
+    const menuiserie = ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; cle: string; contenu: Record<string, unknown> }[])
+      .find((o) => o.collection === 'clients' && String(o.contenu.name).startsWith('Menuiserie'));
+    if (!menuiserie) throw new Error('client d\'exemple absent');
+    expect((await api('PUT', `/entreprises/${ent}/paiement-en-ligne`, jeton, { portefeuille: 'portefeuille-nadia-en', cle: 'sk_test_nadia-anglais-b3f2' })).statut).toBe(200);
+    // Deux factures en anglais, en dinars : 1 000 × 1,19 + 1 de timbre.
+    const ouvrir = async (id: string, rang: number) => {
+      const doc = { id, type: 'facture', number: '', date: '2026-10-01', dueDate: '2026-10-31', clientId: menuiserie.cle, subject: 'Website', status: 'brouillon', lang: 'en',
+        lines: [{ label: 'Website', description: '', qty: 1, unit: '', unitPrice: 1000, vatRate: 19 }], discountRate: 0, applyStamp: true, withholdingRate: 0, currency: 'DT', exchangeRate: '', payments: [], stampFee: 1 };
+      await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'documents', cle: id, rang, revision: null, contenu: doc }] });
+      expect((await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: doc, client: menuiserie.contenu, revision: 1, rang, netAPayer: '1191.000' })).statut).toBe(200);
+      const lien = `${serveur.adresse}/espace/#${String((await api('POST', `/entreprises/${ent}/espace/liens`, jeton, { client: menuiserie.cle, piece: id })).corps.jeton)}`;
+      const p = await (await navigateur.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-GB' })).newPage();
+      await p.goto(lien);
+      const payer = p.getByRole('button', { name: /^Pay .* online$/ });
+      await payer.waitFor({ timeout: 15_000 });
+      return { p, lien, payer, espace: async () => net(await p.locator('#espace').innerText()) };
+    };
+    // Il paie, ferme la page du prestataire, et l'avis se perd. Il rouvre son lien et clique encore.
+    const un = await ouvrir('en1', 0);
+    await un.payer.click();
+    await un.p.waitForURL(/\/payer\/[0-9a-f]+$/, { timeout: 15_000 });
+    await konnect.payer(un.p.url().split('/').pop() ?? '', { avis: false });
+    await un.p.goto(un.lien);
+    await un.payer.waitFor({ timeout: 15_000 });
+    await un.payer.click();
+    await expect.poll(() => un.payer.count(), { timeout: 15_000 }).toBe(0);
+    await un.p.screenshot({ path: path.join(PHOTOS, 'paiement-8-deja-payee.png') });
+    expect(await un.espace()).toContain('Paid');
+    expect(await un.espace()).not.toMatch(/try again|another way/);
+    // L'entreprise arrête le paiement en ligne pendant que la page est ouverte : réessayer n'y changerait rien.
+    const deux = await ouvrir('en2', 1);
+    expect((await api('DELETE', `/entreprises/${ent}/paiement-en-ligne`, jeton)).statut).toBe(200);
+    await deux.payer.click();
+    await expect.poll(async () => net(await deux.p.locator('.refus-paiement').innerText()), { timeout: 15_000 }).toBe('This company does not take online payments: please write to them to pay another way.');
+    await deux.p.screenshot({ path: path.join(PHOTOS, 'paiement-9-arrete.png') });
+  }, 180_000);
 });

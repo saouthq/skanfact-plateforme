@@ -618,6 +618,12 @@
   function tauxPourRegime(company, rate) {
     return assujettiTVA(company || {}) ? rate : 0;
   }
+  // (1.390.391) `vatAvantExport` : le taux qu'une ligne avait avant « Vente à l'exportation », pour le lui rendre. Il appartient à
+  // la pièce où on l'a cochée : une pièce, un contrat ou un modèle tiré d'elle ne l'emporte pas.
+  const sansTauxAvantExport = lignes => (lignes || []).map(l => {
+    if (!l || l.vatAvantExport === undefined) return l;
+    const c = { ...l }; delete c.vatAvantExport; return c;
+  });
   // La TVA d'un ACHAT n'est récupérable que pour un assujetti (10.14.0). Un forfaitaire ou un exonéré
   // paie la TVA de ses fournisseurs et ne la déduit jamais : elle fait partie du coût. SkanFact la
   // déduisait quand même — 4366 débité, charge au HT, résultat trop beau de toute la TVA payée. La
@@ -2377,7 +2383,7 @@
       clientId: rec.clientId, subject: fillTemplate(rec.subject, vars), reference: rec.reference || '',
       // (1.362.0) La vente à l'exportation du contrat passe à chaque facture : sans TVA (lignes à 0 %) et sans timbre.
       ...(rec.export === true ? { export: true } : {}),
-      lines: (rec.lines || []).map(l => ({ ...l, ...(rec.export === true && l.kind !== 'titre' ? { vatRate: 0 } : {}), label: fillTemplate(l.label, vars), description: fillTemplate(l.description || '', vars) })),
+      lines: sansTauxAvantExport(rec.lines).map(l => ({ ...l, ...(rec.export === true && l.kind !== 'titre' ? { vatRate: 0 } : {}), label: fillTemplate(l.label, vars), description: fillTemplate(l.description || '', vars) })),
       // (1.390.388) La règle de calcul des pièces neuves (1.275.0), comme la facture que le serveur émet seul : le même contrat
       // donnait 72,445 en brouillon et 72,446 émis.
       calcul: 2, discountRate: rec.discountRate || 0, applyStamp: !(client && client.stampExempt), notes: fillTemplate(rec.notes || '', vars), payments: [],

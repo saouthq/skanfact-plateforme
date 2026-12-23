@@ -90,8 +90,10 @@ envoyés. Le serveur donne le lien d'un devis envoyé ; d'un devis encore en bro
 le WhatsApp qui le fait passer à « envoyé »). **Le lien que cet envoi porte montre le devis dès que le message est
 parti** (1.390.388, base 0289) : l'e-mail s'envoie depuis la messagerie, avant « Je l'ai envoyé », et le client lisait
 « Cette pièce n'est pas encore envoyée » sous un message qu'il venait de recevoir. Il le voit donc aussi en brouillon,
-rendu « envoyé », tant qu'aucun envoi n'est noté sur le devis. Repris en brouillon après un envoi noté, il se referme (la
-page le dit sans rien montrer) : on le retouche, son client ne lit pas ligne après ligne. Et « Vu le … » ne compte une
+rendu « envoyé », tant qu'aucun envoi n'est noté sur le devis **et qu'il est resté tel qu'il est parti** (1.390.391, base
+0292 : le lien garde l'empreinte du devis ; l'état, les envois, les relances, les pièces jointes et l'affaire n'y comptent
+pas). Retouché en brouillon, ou repris en brouillon après un envoi noté, il se referme (la page le dit sans rien montrer)
+jusqu'au prochain envoi : son client ne lit pas ligne après ligne. Et « Vu le … » ne compte une
 ouverture que si la page avait quelque chose à montrer. La page du client range les devis **à part des factures** (« Vos
 devis ») : ils ne comptent jamais dans « Vous devez ». Chacun dit son état, avec la règle de la v10 : « En attente de votre
 réponse » (et sa validité), « Accepté », « Refusé », « Expiré » (envoyé, et sa validité passée) ; son montant est le total
@@ -118,7 +120,9 @@ sans pièce (un lien mort), la langue du navigateur : français ou arabe, la pag
 la fiche du client ne sert à choisir. Les mots des deux langues vivent dans `web/public/espace/mots.js`, avec les mêmes clés ;
 les montants s'écrivent comme la pièce les écrit (`money`). Le lien d'un seul devis ne montre plus la carte des factures,
 ni « Aucune pièce émise » ; un fichier El Fatoora qui n'existe pas encore ne se propose plus. Au téléphone, le bouton
-« Voir » tient sur une ligne. Tenu par `tests/web/espace-langue-1390-388.test.ts`.
+« Voir » tient sur une ligne. Tenu par `tests/web/espace-langue-1390-388.test.ts`. (1.390.391) Un refus de paiement en ligne
+porte un code, et la page dit sa raison dans les deux langues : rien à payer (l'espace se relit, la facture s'affiche payée),
+pas de paiement en ligne, une autre devise. En anglais, tous disaient « réessayez, ou payez autrement ».
 
 ## Ce qui part vers le client, compté et décidé
 

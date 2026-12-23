@@ -27,6 +27,11 @@ describe('1.390.388 : la ville et le pays s\'impriment', () => {
       [{ address: 'Zone industrielle\nBÉJA', city: 'Beja' }, 'Zone industrielle\nBÉJA'],
       // Une rue qui porte le nom d'une ville ne dit pas la ville.
       [{ address: '12 avenue de Sfax', city: 'Sfax' }, '12 avenue de Sfax\nSfax'],
+      [{ address: '1001 avenue de Paris', city: 'Paris' }, '1001 avenue de Paris\nParis'],
+      // (1.390.391) La ville juste après le code postal, suivie de son quartier ou du pays, est déjà dite ; en mots entiers.
+      [{ address: '12 rue X\n1002 Tunis Belvédère', city: 'Tunis' }, '12 rue X\n1002 Tunis Belvédère'],
+      [{ address: 'Avenue Habib Bourguiba 1000 Tunis Tunisie', city: 'Tunis' }, 'Avenue Habib Bourguiba 1000 Tunis Tunisie'],
+      [{ address: '3 rue Y\n4000 Soussette', city: 'Sousse' }, '3 rue Y\n4000 Soussette\nSousse'],
       // Ce que range l'import d'un tableur : le code postal au bout de l'adresse, la ville dans sa case.
       [{ address: '12 rue X\n1000', city: 'Tunis' }, '12 rue X\n1000 Tunis'],
       [{ address: '12 rue X\nF-69003', city: 'Lyon', country: 'France' }, '12 rue X\nF-69003 Lyon\nFrance'],

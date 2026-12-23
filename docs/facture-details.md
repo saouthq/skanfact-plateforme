@@ -205,7 +205,8 @@ Preuves : `V27A` à `V27P` ; essais `tests/moteur/*-1390-388.test.ts` et `tests/
 ## 1.390.388 : une pièce pour un client à l'étranger
 
 - **La ville et le pays s'impriment.** « Ville », sur la fiche d'un client, ne servait qu'à la liste ; aucune pièce ne la disait.
-  `adresseImprimee` (`core-2.js`) écrit l'adresse, puis la ville et le pays de leurs cases, sans les redire s'ils y sont déjà, et
+  `adresseImprimee` (`core-2.js`) écrit l'adresse, puis la ville et le pays de leurs cases, sans les redire s'ils y sont déjà
+  (1.390.391 : la ville aussi quand un quartier ou le pays la suit, « 1002 Tunis Belvédère »), et
   met la ville à côté d'un code postal laissé au bout de l'adresse (ce que fait l'import d'un tableur). La pièce, le bon de
   commande, le relevé, l'attestation de retenue, la fiche du client, le fichier El Fatoora et la fiche scellée du serveur la
   lisent tous. « Pays » est une case neuve, facultative (vide : la Tunisie, qui ne s'écrit pas), que l'import remplit aussi ;
@@ -219,8 +220,10 @@ Preuves : `V27A` à `V27P` ; essais `tests/moteur/*-1390-388.test.ts` et `tests/
   est dans la puce « Devise » (la proforma aussi). La facture, l'acompte, le solde, l'avoir et le contrat qu'on en tire le
   restent. Elle ne se propose pas quand un acompte est déjà facturé avec sa TVA : le solde à 0 % ne rendrait pas cette TVA au
   client (2 152,00 € payés pour un devis de 2 000) ; l'écran dit de l'annuler d'abord par un avoir. Un client d'ici, le retour
-  au dinar ou la case décochée rendent la TVA (`quitterExport` : celle de l'article, sinon celle de l'entreprise), et l'écran
-  le dit. **À VÉRIFIER** avec un comptable : un site web fait pour un client de Berlin est-il une exportation, et avec quelle
+  au dinar ou la case décochée rendent la TVA (`quitterExport`), et l'écran le dit. (1.390.391) Chaque ligne reprend le taux
+  qu'elle avait, gardé en passant en export (`vatAvantExport`, qui ne passe pas aux pièces qu'on en tire) : une ligne tapée à
+  7 % revenait à 19 %. Sans taux gardé (une copie, une pièce d'avant), celui de l'article, sinon celui de l'entreprise, et
+  l'écran compte ces dernières lignes à vérifier. **À VÉRIFIER** avec un comptable : un site web fait pour un client de Berlin est-il une exportation, et avec quelle
   mention exacte ? Rien ne se coche tout seul.
 
 Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglais-1390-388`, `tests/web/ventes-export-1390-388`.
@@ -230,7 +233,8 @@ Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglai
 - **L'accueil le dit** : un contrat « Émise seule » numérote sa facture à sa date et ne l'envoie à personne. « À faire
   maintenant » nomme ces factures (`facturesSeulesAEnvoyer`, `core-2.js`) et mène à la plus ancienne, dont le geste
   principal est « L'envoyer au client… ». Un envoi noté, un paiement, un avoir ou « Je l'ai déjà remise » (`remiseLe`) la
-  retirent ; après 60 jours, c'est une relance. L'envoi sans personne reste à décider (`docs/a-decider.md`).
+  retirent ; après 60 jours, c'est une relance. L'envoi sans personne reste à décider (`docs/a-decider.md`). (1.390.391) La
+  copie d'une facture remise n'a, elle, été remise à personne : `remiseLe` ne se copie pas.
 - **Un avoir n'annonce plus « part à El Fatoora »** : il prend son numéro, et ne se modifie plus.
 
 - **L'aperçu du modèle** (Réglages › Modèle de facture) suit la langue et la devise choisies avant d'enregistrer ; « Voir en
@@ -240,9 +244,13 @@ Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglai
 - **Une ligne posée avant le taux de change prend son prix quand il arrive** (`prixApresTaux`) : à la fermeture de la bulle
   « Devise », ou quand on quitte la case du taux (achat, commande fournisseur, contrat). Un prix tapé, recopié ou déjà posé ne
   bouge pas. La bulle propose le taux de la dernière pièce de vente dans cette devise, avec sa pièce et son jour ; elle ne le
-  pose jamais seule. SkanFact ne va chercher aucun cours. Une commande fournisseur en euros recopiait le coût en dinars : elle
-  le convertit.
-- **Un contrat récurrent propose le catalogue** sous la désignation, au prix de son client et au palier de la quantité ; la
+  pose jamais seule. SkanFact ne va chercher aucun cours. Une commande fournisseur passée en euros **avant** de choisir
+  l'article convertit son coût en dinars ; passée en euros après, elle garde le nombre déjà posé (220 DT se lit 220 €) : à
+  relire, ce cas-là n'est pas encore corrigé.
+- **Un contrat récurrent propose le catalogue** sous la désignation, au prix de son client et au palier de la quantité.
+  (1.390.391) Comme sur une facture, la ligne encore au prix du catalogue suit ensuite la quantité, le client et la devise
+  (sans taux, elle l'attend) ; un prix tapé ne bouge plus. La promotion du moment n'y entre pas (`prixDuClientPour`), même
+  quand le contrat part d'une facture qui l'avait : elle a une fin, le contrat la recopierait à chaque échéance. La
   ligne garde son article (sa nature, son coût, sa FODEC, son stock) quand on complète son nom (« — {mois} »). Un article à
   numéros de série se dit avant « Émise seule ». L'export décoché rend la TVA des lignes.
 

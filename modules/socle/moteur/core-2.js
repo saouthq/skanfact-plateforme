@@ -3976,6 +3976,8 @@
     // (1.306.0) La réponse du client à un devis (quand, comment, pourquoi) et sa marque « modifié après l'envoi » sont les
     // siennes : une commande tirée d'un devis accepté ne porte pas son acceptation.
     'reponse', 'modifieApresEnvoi',
+    // (1.390.391) « Je l'ai déjà remise » se note sur UNE facture : une pièce tirée d'elle n'a encore été remise à personne.
+    'remiseLe',
     // Les bons de livraison qu'une facture regroupe (brique 86) sont les siens : une pièce tirée d'elle
     // n'en couvre aucun.
     'bonsLivraison'];
@@ -3998,6 +4000,7 @@
     const PORTE_RETENUE = ['facture', 'avoir', 'proforma'];
     const copy = JSON.parse(JSON.stringify(doc));
     NOT_COPIED.forEach(k => { delete copy[k]; });
+    if (copy.lines) copy.lines = sansTauxAvantExport(copy.lines);
     delete copy.fromQuoteId; delete copy.fromQuoteNumber;
     const days = delaiJours(targetType === 'devis' ? company.quoteValidityDays : company.paymentTermsDays, 30);
     const out = {
@@ -5761,8 +5764,9 @@
     let adresse = String(f.address || '').trim();
     const cp = /\b\d{4,5}\b/, cle = t => plier(t).replace(cp, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     // Un morceau de l'adresse EST ce mot (« Tunis », « 1000 Tunis »), ou la ligne finit par lui après son code postal. « 12
-    // avenue de Sfax » ne dit pas Sfax.
-    const y = mot => adresse.split(/[\n,;]|\s-\s/).some(m => cle(m) === cle(mot) || (cp.test(m) && cle(m.slice(m.search(cp))) === cle(mot)));
+    // avenue de Sfax » ne dit pas Sfax. (1.390.391) La ville peut être suivie d'un quartier ou du pays (« 1002 Tunis Belvédère »,
+    // « 1000 Tunis Tunisie ») : juste après le code, en mots entiers. « 1001 avenue de Paris » ne dit pas Paris.
+    const y = mot => adresse.split(/[\n,;]|\s-\s/).some(m => cle(m) === cle(mot) || (cp.test(m) && !!cle(mot) && `${cle(m.slice(m.search(cp)))} `.startsWith(`${cle(mot)} `)));
     const codeVille = (cp.exec(ville) || [''])[0];
     if (ville && !(y(ville) && adresse.includes(codeVille))) {
       const code = /(^|[\s,;])([A-Za-z]{1,2}-)?\d{4,5}$/.test(adresse) && !codeVille;
@@ -8648,7 +8652,7 @@
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
     numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
-    CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
+    CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,

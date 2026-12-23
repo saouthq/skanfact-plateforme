@@ -124,11 +124,11 @@ export function ceQueDiraLaFacture(piece: Json, societe: Json) {
 // Ce qu'une facture d'une offre coûtera, TVA et timbre compris (1.119.0 ; docs/revue-abonnement.md, P2 11) : la pièce
 // telle que la préparation la fabriquerait (la ligne de l'offre au prix du jour, la TVA de l'entreprise SkanFact, le
 // timbre d'une fiche de client qui n'en est pas exemptée), calculée par le moteur de la v10 — le calcul de la facture.
-// Avant la remise et ce qui s'ajoute : l'écran le dit.
-// (1.390.388) `remise` : celle de sa prochaine période, pour dire ce que la facture demandera vraiment. Une fiche vide est complétée
-// des valeurs par défaut de toute entreprise (`migrateData`) : la TVA et le timbre ordinaires.
-export function netDUneOffre(societe: Json, offre: Offre, periodicite: Periodicite, prixHt: bigint, jour: string, remise: Remise | null = null) {
-  const piece = pieceDAbonnement({ cle: 'apercu', client: { id: 'apercu' }, offre, periodicite, debut: jour, fin: jour, echeance: jour, jour, prixHt, societe, remise });
+// L'offre seule, sous son prix ; avec `remise` et `enPlus` (1.390.391), la facture entière : ce qu'on paiera vraiment. Une fiche
+// vide est complétée des valeurs par défaut de toute entreprise (`migrateData`) : la TVA et le timbre ordinaires.
+export function netDUneOffre(societe: Json, offre: Offre, periodicite: Periodicite, prixHt: bigint, jour: string, remise: Remise | null = null,
+  enPlus: readonly LigneEnPlus[] = []) {
+  const piece = pieceDAbonnement({ cle: 'apercu', client: { id: 'apercu' }, offre, periodicite, debut: jour, fin: jour, echeance: jour, jour, prixHt, societe, remise, enPlus });
   return ceQueDiraLaFacture(piece, societe);
 }
 

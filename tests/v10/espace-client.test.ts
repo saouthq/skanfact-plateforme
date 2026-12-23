@@ -285,9 +285,34 @@ describe('l\'espace client', () => {
     expect((await ouvrir(d2.corps.jeton)).devis).toEqual([]);
     expect(await vues(d2.corps.id)).toBe(2);
     await changerD2({ status: 'envoyé' });
+
+    // (1.390.391, 0292) Aucun envoi noté. Cas 1 : « Pas encore », puis le prix retouché : le client ne lit pas la retouche.
+    // Remis comme il est parti, il se relit ; ce que l'entreprise note pour elle, ou un autre rang dans la liste, ne ferme rien.
+    const prix = (n: string) => ({ lines: [{ label: 'Plan de travail en granit', description: '', qty: 3, unit: 'm', unitPrice: { '~n': n }, unitCost: 180, itemId: 'art-9', vatRate: 19 }] });
+    await e.envoyer([{ collection: 'documents', cle: 'd6', rang: 5, revision: null, contenu: { ...devis('d6', 'DEV-2026-006', menuiserie.cle, 'brouillon', '2099-12-31'), emails: [] } }]);
+    const changerD6 = async (plus: Record<string, unknown>, rang = 5) => {
+      const lu = (await e.lire()).find((o) => o.collection === 'documents' && o.cle === 'd6');
+      await e.envoyer([{ collection: 'documents', cle: 'd6', rang, revision: lu?.revision ?? null, contenu: { ...lu?.contenu, ...plus } }]);
+    };
+    const lien6 = (await donner({ client: menuiserie.cle, piece: 'd6', canal: 'email' })).corps.jeton;
+    const lu6 = async () => (await ouvrir(lien6)).devis.map((d) => ((d.document.lines as { unitPrice: unknown }[])[0])?.unitPrice);
+    expect(await lu6()).toHaveLength(1);
+    const envoyeA = await lu6();
+    await changerD6(prix('250.5'));
+    expect(await lu6()).toEqual([]);
+    await changerD6({ ...prix('312.75'), projectId: 'une autre affaire' }, 7);
+    expect(await lu6()).toEqual(envoyeA);
+    // Cas 2 : marqué envoyé par son état (sans envoi noté), le lien lit le devis du jour, comme tout devis envoyé ; repris en
+    // brouillon et retouché, il se referme.
+    await changerD6({ status: 'envoyé' });
+    expect(await lu6()).toHaveLength(1);
+    await changerD6({ status: 'brouillon', ...prix('199.9') });
+    expect(await lu6()).toEqual([]);
+    await changerD6({ status: 'refusé' });
+
     // Le lien du compte : ses devis envoyés (jamais celui de l'Atelier), chacun avec son état ; rien de dû.
     const compte = await ouvrir((await donner({ client: menuiserie.cle })).corps.jeton);
-    expect(compte.devis.map((d) => [d.numero, d.statut]).sort()).toEqual([['DEV-2026-001', 'en_attente'], ['DEV-2026-002', 'en_attente'], ['DEV-2026-004', 'accepte'], ['DEV-2026-005', 'expire']]);
+    expect(compte.devis.map((d) => [d.numero, d.statut]).sort()).toEqual([['DEV-2026-001', 'en_attente'], ['DEV-2026-002', 'en_attente'], ['DEV-2026-004', 'accepte'], ['DEV-2026-005', 'expire'], ['DEV-2026-006', 'refuse']]);
     expect(compte.totaux).toEqual([]);
   });
 

@@ -103,7 +103,7 @@ body.dark .abo-tete { box-shadow: inset 0 0 0 1px rgba(127, 224, 211, .12); }
 .abo-recap dd { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .abo-recap-total { background: var(--primary-soft); }
 .abo-recap-total dt, .abo-recap-total dd { font-weight: 700; }
-.abo-recap-total dt span { display: block; margin-top: 2px; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+.abo-recap-total dt span, .abo-recap-plus dt span { display: block; margin-top: 2px; font-weight: 400; font-size: 12.5px; color: var(--muted); }
 .abo-suite { margin: 0 0 20px; padding: 0; list-style: none; display: grid; gap: 9px; font-size: 13.5px; line-height: 1.55; color: var(--text); }
 .abo-suite li { position: relative; padding-left: 20px; }
 .abo-suite li::before { content: ''; position: absolute; left: 3px; top: .6em; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
