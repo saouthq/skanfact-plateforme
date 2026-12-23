@@ -651,7 +651,7 @@
          <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" id="ok">${esc(okLabel || 'Continuer')}</button></div>`,
         (layer, close) => {
           $('#no', layer).onclick = () => { close(); resolve(false); };
-          $('#ok', layer).onclick = () => { if (opts && opts.avant) opts.avant(layer); close(); resolve(true); }; // (1.390.282) `avant` lit les cases de la fenêtre
+          $('#ok', layer).onclick = () => { if (opts && opts.avant && opts.avant(layer) === false) return; close(); resolve(true); }; // (1.390.282) `avant` lit les cases de la fenêtre
           // (CABDECLARER-25) Une question PRUDENTE pose le curseur sur le bouton qui ne détruit rien : Entrée, par réflexe, garde
           // ce qui est là (`modal()` ne reprend pas un curseur déjà posé dans la fenêtre).
           if (opts && opts.prudent) { try { $('#no', layer).focus({ preventScroll: true }); } catch (_) { $('#no', layer).focus(); } }
@@ -1340,7 +1340,7 @@
   // la clôture. Ce qui attend encore se lit au moteur (`KC.lignesEnAttente`), pour toutes les lignes d'une écriture.
   function attenteDe(e, attentes) {
     const x = e && e.statut === 'validee' && (attentes || KC.lignesEnAttente(livresState.livre)).find(a => a.ecriture.id === e.id);
-    return x ? { compte: String(x.ligne.compte), montant: x.montant, autres: (x.ecriture.lignes || []).filter(l => l !== x.ligne) } : null;
+    return x ? { compte: String(x.compte), montant: x.montant, autres: (x.ecriture.lignes || []).filter(l => l !== x.ligne) } : null;
   }
   // La pièce de l'imputation dit ce qu'elle impute : celle de l'écriture, et son numéro quand une autre ligne du même montant
   // attend sous la même pièce (deux loyers sans pièce, deux virements égaux d'un relevé).
@@ -5616,7 +5616,9 @@
             if (par === 'mail') {
               try { await api.classeur.courriel(d.id, m.id); parMail = ` par e-mail (${mail}) et`; } catch (x2) { close(); toast(`La demande est dans votre conversation ; l'e-mail n'est pas parti : ${plainError(x2)}`, 'error'); await (o.apres ? o.apres() : apresGesteCl(d)); return; }
             }
-            close(); toast(`Demande envoyée à ${prenom || d.name}${parMail} dans votre conversation${pour ? `, pour le ${jjmm(pour)}` : ''}${o.hors ? '.' : ` : elle attend dans ${moisLong(item.mois || aujourdhui.slice(0, 7))}.`}`);
+            // (1.390.399) Déjà demandée et pas encore reçue : le serveur n'ouvre pas une seconde demande, et ça se dit.
+            const deja = ((m && m.deja) || []).length > 0;
+            close(); toast(deja ? `Ton message est parti à ${prenom || d.name}${parMail} dans votre conversation : cette pièce était déjà demandée, une seule demande reste ouverte.` : `Demande envoyée à ${prenom || d.name}${parMail} dans votre conversation${pour ? `, pour le ${jjmm(pour)}` : ''}${o.hors ? '.' : ` : elle attend dans ${moisLong(item.mois || aujourdhui.slice(0, 7))}.`}`);
             await (o.apres ? o.apres() : apresGesteCl(d));
           } else {
             window.open(`https://wa.me/${tel.length === 8 ? `216${tel}` : tel}?text=${encodeURIComponent(t)}`, '_blank');
@@ -8023,7 +8025,12 @@
               + '<p class="small muted" id="rf-plan-chez">C\'est le plan du cabinet pour ce dossier. Chez ton client, rien ne change, sauf s\'il te confie sa comptabilité : ses livres, que tu tiens alors, prennent ces comptes (ses écritures déjà validées gardent les leurs).</p>';
             let rolesLus = {};
             if (!(await confirmDialog('Reprendre le plan du cabinet ?', html, `Reprendre ${pl(r.comptes.length, 'compte')}`, false, null, {
-              avant: layer => { rolesLus = Object.fromEntries($$('#rf-roles [data-role]', layer).map(i => [i.dataset.role, i.value.replace(/\s+/g, '')]).filter(([, c]) => /^[0-9][0-9A-Za-z]{0,19}$/.test(c))); } }))) return;
+              avant: layer => { rolesLus = Object.fromEntries($$('#rf-roles [data-role]', layer).map(i => [i.dataset.role, i.value.replace(/\s+/g, '')]).filter(([, c]) => /^[0-9][0-9A-Za-z]{0,19}$/.test(c)));
+                // (1.390.399) Un compte, un rôle : ici aussi, et le refus montre la case qu'on vient de changer.
+                const dits = Object.fromEntries($$('#rf-roles [data-role]', layer).filter(i => i.value !== i.defaultValue && rolesLus[i.dataset.role]).map(i => [i.dataset.role, rolesLus[i.dataset.role]]));
+                const non = KC.refusCompteDejaTenu({ plan: r.comptes }, rolesLus, dits);
+                if (non) refus($(`#rf-roles [data-role="${non.role}"]`, layer), non.motif);
+                return !non; } }))) return;
             planRepris = { ...planRepris, ...Object.fromEntries(r.comptes.map(c => [c.compte, c.libelle])) };
             rolesRepris = { ...rolesRepris, ...rolesLus };
             lignes = lireRangees().map(l => { const n = planRepris[String(l.compte || '').trim()]; return n ? { ...l, libelle: n } : l; });
@@ -9315,16 +9322,25 @@
     if (tva <= 0.0005) return '';
     return `<div class="warn-box mb" id="dc-sans-justif"><b>${esc(montant(tva))} DT de TVA déductible viennent de ${esc(pl(L.length, 'achat'))} sans justificatif.</b> La saisie les dit non récupérables tant que la pièce manque : demande-la avant de déposer, ou retire cette TVA du mois. <em>À VÉRIFIER.</em>
       <ul class="small" id="dc-sj-l">${L.slice(0, 12).map(x => `<li><button type="button" class="btn-lien" data-sj="${esc(x.e.id)}">${esc(nomAchat(x))}</button> · ${esc(fmtJour(x.e.date))} · ${esc(money(x.ttc))}, dont ${esc(montant(x.tva))} de TVA</li>`).join('')}${L.length > 12 ? `<li>et ${esc(pl(L.length - 12, 'autre'))}, dans le classeur</li>` : ''}</ul>
-      ${dossier.manual ? '' : `<button type="button" class="btn btn-sm" id="dc-sj-demander">${L.length > 1 ? 'Les demander' : 'La demander'} à ${esc(prenomCl(dossier.contact) || dossier.name)}…</button>`}</div>`;
+      ${dossier.manual ? '' : demandeSansJustif(dossier, periode, L.length)}</div>`;
+  }
+  // (1.390.399) La demande porte le nom du MOIS, pas le nombre d'achats : passée de quatre à trois, elle s'ouvrait une seconde
+  // fois, avec ses propres rappels. Déjà partie, la page dit quand, et n'offre de relancer qu'une fois sa date passée.
+  const nomDemandeSansJustif = periode => `Les factures d'achat ${K.de(K.monthLabel(periode))} qui manquent`;
+  function demandeSansJustif(dossier, periode, n) {
+    const x = (piecesLues.demandes || []).find(y => y.entreprise === dossier.id && !y.recueLe && String(y.texte).trim() === nomDemandeSansJustif(periode)), qui = esc(prenomCl(dossier.contact) || dossier.name);
+    const bouton = lib => `<button type="button" class="btn btn-sm" id="dc-sj-demander">${lib} ${qui}…</button>`, passee = x && x.pour && x.pour < K.today();
+    if (!x) return bouton(n > 1 ? 'Les demander à' : 'La demander à');
+    return `<p class="small" id="dc-sj-demandee">Demandé à ${qui} le ${esc(fmtJour(jourTunisCl(x.demandeeLe)))}${x.pour ? `, ${passee ? 'attendu depuis' : 'pour'} le ${esc(fmtJour(x.pour))}` : ''}.</p>${passee ? bouton('Relancer') : ''}`;
   }
   // La demande part de la fenêtre commune, les achats nommés un par un : le client sait quoi chercher.
   function demanderSansJustif(root, dossier) {
     const p = livresState.decl.periode, L = achatsSansJustif(livresState.livre, p), n = L.length, prenom = prenomCl(dossier.contact), mois = K.monthLabel(p);
     if (!n) return;
     const liste = L.slice(0, 12).map(x => `- ${nomAchat(x)}, ${fmtJour(x.e.date)}, ${money(x.ttc)}`).join('\n') + (n > 12 ? `\n- et ${pl(n - 12, 'autre')}` : '');
-    fenDemanderCl(dossier, { titre: `${cap(mois)} · ${n > 1 ? `${n} factures d'achat` : `la facture ${nomAchat(L[0])}`}`, piece: n > 1 ? `Les factures de ${n} achats ${K.de(mois)}` : `La facture de l'achat ${nomAchat(L[0])}`, mois: p,
+    fenDemanderCl(dossier, { titre: `${cap(mois)} · ${n > 1 ? `${n} factures d'achat` : `la facture ${nomAchat(L[0])}`}`, piece: nomDemandeSansJustif(p), mois: p,
       texte: `Bonjour${prenom ? ` ${prenom}` : ''}, pour ta déclaration ${K.de(mois)}, il me manque ${n > 1 ? 'les factures de ces achats' : 'la facture de cet achat'} :\n${liste}\nPeux-tu ${n > 1 ? 'me les envoyer' : 'me l\'envoyer'} ici\u00a0? Une photo suffit.` },
-    { hors: true, apres: async () => drawLivres(root, dossier) });
+    { hors: true, apres: async () => { await relirePieces(); drawLivres(root, dossier); } });
   }
   // Un mois sans une seule écriture, au brouillard ou validée (l'ouverture n'est pas l'activité de janvier).
   const moisSansEcriture = (livre, periode) => !((livre && livre.ecritures) || []).some(e => String(e.date || '').slice(0, 7) === periode && e.journal !== 'AN');
@@ -9396,18 +9412,20 @@
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${esc(o.ok || 'Enregistrer')}</button></div>`, (layer, close) => {
       const ok = $('#ok', layer);
       ok.onclick = async () => {
-        const dits = {};
+        const dits = {}, changes = {};
         for (const i of $$('[data-role]', layer)) {
-          const v = i.value.replace(/\s+/g, '');
+          const v = i.value.replace(/\s+/g, ''), role = i.dataset.role;
           if (v && !/^[0-9]{2,20}$/.test(v)) return refus(i, `« ${i.value} » n'est pas un numéro de compte.`);
           if (!v && o.requis) return refus(i, 'Dis quel compte de ton plan tient ce rôle : sans lui, l\'écriture ne sait pas où aller.');
-          dits[i.dataset.role] = v;
+          if (v !== (roles[role] || '')) changes[role] = v;
+          // (1.390.399) Une case qu'on n'a pas touchée ne devient pas un choix : le compte du plan reste celui du plan.
+          if (o.requis || roles[role] || v !== i.defaultValue) dits[role] = v; else delete changes[role];
         }
         // Les cases montrées, et elles seules : ce que la fiche retient d'autre reste.
         const poser = avant => Object.fromEntries(Object.entries({ ...avant, ...dits }).filter(([, v]) => v));
         // (1.390.391) Ce que ce choix ne peut pas dire se refuse sur sa case ; pour un crédit resté à la collectée, le geste qui
         // le range est là, sous le tableau. Un mélange que ces cases-ci ne montrent pas ne retient pas la réponse.
-        const non = KC.refusComptesDeclaration(L, poser(roles)), geste = $('#dcc-ranger', layer);
+        const lu = KC.refusComptesDeclaration(L, poser(roles)), non = (lu && lu.credit ? lu : KC.refusCompteDejaTenu(L, poser(roles), changes)) || lu, geste = $('#dcc-ranger', layer);
         geste.innerHTML = '';
         if (non && non.role in dits) {
           const c = non.credit && creditsReprisDecl(livresState.decl).find(x => x.compte === non.credit && creditARanger(x));
@@ -9428,7 +9446,7 @@
   // `poser` : ce que les comptes deviennent, depuis ceux que la fiche retient. La fiche a changé entre-temps (une autre page, un
   // collègue) : on la relit, et la réponse se pose sur elle, une fois.
   async function retenirLesComptes(dossier, poser) {
-    const s = livresState, enregistrer = async () => {
+    const s = livresState, cle = s.livreCle, enregistrer = async () => {
       const roles = poser(dossier.rolesCabinet || {});
       S = (await api.saveDossier(dossier.id, { rolesCabinet: roles })).state;
       dossier.rolesCabinet = roles;
@@ -9440,7 +9458,8 @@
       await enregistrer();
     }
     // Le livre ouvert les lit tout de suite : ses écritures au brouillard viennent de les prendre au serveur.
-    if (s.livre && s.livreEtat === 'ouvert') { const r = await api.livre(dossier.id, s.annee); if (r && r.livre) s.livre = r.livre; }
+    // (1.390.399) Le même livre, encore : un dossier ouvert entre-temps garde le sien.
+    if (s.livre && s.livreEtat === 'ouvert' && s.livreCle === cle) { const r = await api.livre(dossier.id, s.annee); if (r && r.livre && s.livreCle === cle) s.livre = r.livre; }
   }
   const fenComptesDeclaration = (root, dossier) => fenComptes(root, dossier, { titre: 'Les comptes de la déclaration', roles: KC.ROLES_DE_LA_DECLARATION, fait: 'Les comptes de la déclaration sont enregistrés.',
     intro: `Le compte que chaque case lit dans le livre ${esc(K.de(dossier.name))}, avec tous ses sous-comptes : « 4366 » lit aussi 436610 et 436620. Laisse la case <b>vide</b> pour le compte de SkanFact (en gris).`,
@@ -9452,16 +9471,20 @@
   // Avant une écriture que SkanFact propose : ses rôles ont-ils leur compte dans ce dossier ? Ceux qui ne se demandent pas se
   // retiennent (la paie et la caisse s'écrivent au serveur, qui ne lit que ce que la fiche a retenu) ; plusieurs comptes pour un
   // rôle, on demande, une fois. Faux : on a renoncé, rien ne s'écrit.
+  // (1.390.399) Pendant que les comptes se retiennent, on a pu ouvrir un autre dossier : le geste s'arrête, il écrirait avec le
+  // livre de l'autre. Hors réseau, un compte que l'écran connaît déjà ne retient pas la saisie : il se retiendra plus tard.
   async function comptesPrets(root, dossier, roles) {
-    const s = livresState;
+    const s = livresState, cle = s.livreCle;
+    const encoreLa = () => { if (s.livreCle !== cle) toast(`Tu as changé de page avant la fin : rien n'a été écrit pour ${dossier.name}. Refais le geste depuis son dossier.`, 'error'); return s.livreCle === cle; };
     if (!s.livre || s.dossierId && s.dossierId !== dossier.id) return true;
     const R = roles.map(role => KC.compteDuDossier(s.livre, role)), aDemander = R.filter(r => r.source === 'plusieurs' || r.aDemander), dits = R.filter(r => !aDemander.includes(r) && r.source !== 'choisi' && r.compte !== r.defaut);
     try { if (dits.length) await retenirLesComptes(dossier, avant => ({ ...Object.fromEntries(dits.map(r => [r.role, r.compte])), ...avant })); }
-    catch (e) { toast(plainError(e), 'error'); return false; }
+    catch (e) { if (!(e && e.horsLigne) || aDemander.length) { toast(plainError(e), 'error'); return false; } }
+    if (!encoreLa()) return false;
     if (!aDemander.length) return true;
-    return fenComptes(root, dossier, { titre: aDemander.length > 1 ? 'Quels comptes, dans ce dossier ?' : 'Quel compte, dans ce dossier ?', roles: aDemander.map(r => [r.role]), requis: true, ok: 'Retenir et continuer',
+    return (await fenComptes(root, dossier, { titre: aDemander.length > 1 ? 'Quels comptes, dans ce dossier ?' : 'Quel compte, dans ce dossier ?', roles: aDemander.map(r => [r.role]), requis: true, ok: 'Retenir et continuer',
       intro: `Le plan ${esc(K.de(dossier.name))} ne dit pas où écrire ${aDemander.length > 1 ? 'ces rôles' : 'ce rôle'}. Réponds une fois : toutes les écritures suivantes ${aDemander.length > 1 ? 'les' : 'le'} prendront.`,
-      note: 'Dans le doute, demande-le au comptable : <b>À VÉRIFIER</b>.' });
+      note: 'Dans le doute, demande-le au comptable : <b>À VÉRIFIER</b>.' })) && encoreLa();
   }
   // (1.390.396, N33 et N43) Le contrôle avant clôture : le compte de SkanFact (4366, 425…) et celui du dossier (436600, 425000…)
   // tiennent le même rôle, face à face. Une OD au brouillard ramène le premier au second ; rien de validé ne se réécrit.

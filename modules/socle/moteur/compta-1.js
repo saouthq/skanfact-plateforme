@@ -2296,10 +2296,25 @@
   }
   // Ce qui se LIT d'un rôle : le début de ses comptes (`debut`), et `lit(compte)`, qui prend aussi le compte de SkanFact lui-même :
   // le 425 et le 425000 d'un dossier sont le même personnel.
+  // (1.390.399) Choisir un compte dit où ÉCRIRE, pas de cesser de lire ses voisins : le 436610 retenu, un achat au 436620 sortait
+  // de la déclaration (1 140 DT de trop à payer). Un compte de la racine laisse donc lire toute la racine, moins les comptes que
+  // le cabinet a donnés à un autre rôle ; un compte d'ailleurs (432100 pour les retenues) se lit lui-même.
   function lecteurDuRole(livre, role) {
-    const defaut = (ROLES_DU_DOSSIER.find(r => r[0] === role) || [])[1] || '', c = txt((((livre && livre.plan) || []).find(x => x.role === role) || {}).compte);
-    const debut = !c || (c.startsWith(defaut) && /^0*$/.test(c.slice(defaut.length))) ? defaut : c;
-    return { debut, lit: compte => txt(compte).startsWith(debut) || txt(compte) === defaut };
+    const defaut = (ROLES_DU_DOSSIER.find(r => r[0] === role) || [])[1] || '', plan = (livre && livre.plan) || [], c = txt((plan.find(x => x.role === role) || {}).compte);
+    const debut = !c || (defaut && c.startsWith(defaut)) ? defaut : c, autres = plan.filter(x => x.role && x.role !== role && txt(x.compte).startsWith(debut)).map(x => txt(x.compte));
+    return { debut, lit: compte => { const n = txt(compte); return n === defaut || (n.startsWith(debut) && !autres.some(a => n.startsWith(a) && !(c && n.startsWith(c) && c.length > a.length))); } };
+  }
+  // (1.390.399) Une écriture qui déplace un solde d'un compte à l'autre du MÊME rôle, pour tous ses rôles (« Les réunir… ») : ni une
+  // naissance, ni un paiement, même quand elle touche la caisse. Rend le juge d'un livre : il lit ses rôles une fois.
+  function jugeDeReunion(livre) {
+    const L = ROLES_DU_DOSSIER.map(([role]) => [role, lecteurDuRole(livre, role).lit]), vus = new Map();
+    const roleDe = c => { if (!vus.has(c)) vus.set(c, (L.find(([, lit]) => lit(c)) || [''])[0]); return vus.get(c); };
+    return e => {
+      const lignes = ((e && e.lignes) || []).filter(l => txt(l.compte)), total = {};
+      if (lignes.length < 2 || e.journal === 'AN') return false;
+      for (const l of lignes) { const r = roleDe(txt(l.compte)); if (!r) return false; total[r] = round3((total[r] || 0) + num(l.debit) - num(l.credit)); }
+      return Object.values(total).every(v => Math.abs(v) < 0.0005);
+    };
   }
   // Les rôles d'un plan qu'on reprend : ceux que ses comptes disent sans question.
   function rolesDepuisPlan(comptes) {
@@ -2317,24 +2332,26 @@
     const plan = (livre && livre.plan) || [], fin = txt(au) || txt(((livre && livre.exercice) || {}).au) || '9999';
     const paires = ROLES_DU_DOSSIER.map(([role]) => compteDuDossier(livre, role)).filter(r => (r.compte !== r.defaut || r.aDemander) && plan.some(c => txt(c.compte) === r.defaut));
     if (!paires.length) return [];
-    const de = new Map(paires.map(r => [r.defaut, { solde: 0, brouillard: 0, dernier: '', tiers: new Map() }])), vers = new Map(paires.map(r => [r.compte, 0]));
+    const de = new Map(paires.map(r => [r.defaut, { solde: 0, reuni: 0, dernier: '', tiers: new Map() }])), vers = new Map(paires.map(r => [r.compte, 0])), reunie = jugeDeReunion(livre);
     ((livre && livre.ecritures) || []).forEach(e => {
-      if (e.date > fin) return;
+      // (1.390.399) Au brouillard, seule compte l'écriture qui les réunit : une autre pièce au 471 la cachait, et chaque clic en
+      // écrivait une de plus (471 créditeur de 220 et 471000 à 600, au lieu de 80 et 300).
+      if (e.date > fin || (e.statut === 'brouillard' && !reunie(e))) return;
       (e.lignes || []).forEach(l => {
-        const c = txt(l.compte), v = round3(num(l.debit) - num(l.credit)), d = de.get(c);
-        if (e.statut === 'brouillard') { if (d) d.brouillard = round3(d.brouillard + v); return; }
-        if (vers.has(c)) vers.set(c, round3(vers.get(c) + v));
+        const c = txt(l.compte), v = round3(num(l.debit) - num(l.credit)), d = de.get(c), t = txt(l.tiers), k = t || txt(l.tiersId);
+        if (e.statut !== 'brouillard' && vers.has(c)) vers.set(c, round3(vers.get(c) + v));
         if (!d) return;
-        d.solde = round3(d.solde + v); if (e.date > d.dernier) d.dernier = e.date;
-        const t = txt(l.tiers), k = t || txt(l.tiersId), x = d.tiers.get(k) || { tiers: t, tiersId: l.tiersId || null, solde: 0 };
+        const x = d.tiers.get(k) || { tiers: t, tiersId: l.tiersId || null, solde: 0 };
         x.solde = round3(x.solde + v); d.tiers.set(k, x);
+        if (e.statut === 'brouillard') { d.reuni = round3(d.reuni + v); return; }
+        d.solde = round3(d.solde + v); if (e.date > d.dernier) d.dernier = e.date;
       });
     });
     return paires.map(r => { const d = de.get(r.defaut);
-      // `pose` : l'écriture qui les réunit attend déjà au brouillard. `deTrop` : ce que le bilan compte deux fois. `dernier` :
-      // le jour de la dernière écriture au compte de SkanFact.
-      const v = r.compte === r.defaut ? 0 : vers.get(r.compte);
-      return { ...r, de: r.defaut, vers: r.compte, solde: d.solde, soldeVers: v, dernier: d.dernier, pose: Math.abs(round3(d.solde + d.brouillard)) < 0.0005, deTrop: d.solde * v < 0 ? Math.min(Math.abs(d.solde), Math.abs(v)) : 0,
+      // `pose` : l'écriture qui les réunit attend déjà au brouillard (`reste` : ce qu'elle ne porte pas encore). `deTrop` : ce que
+      // le bilan compte deux fois. `dernier` : le jour de la dernière écriture au compte de SkanFact.
+      const v = r.compte === r.defaut ? 0 : vers.get(r.compte), reste = round3(d.solde + d.reuni);
+      return { ...r, de: r.defaut, vers: r.compte, solde: d.solde, reste, soldeVers: v, dernier: d.dernier, pose: Math.abs(reste) < 0.0005, deTrop: d.solde * v < 0 ? Math.min(Math.abs(d.solde), Math.abs(v)) : 0,
         tiers: [...d.tiers.values()].filter(x => Math.abs(x.solde) >= 0.0005) }; })
       .filter(r => Math.abs(r.solde) >= 0.0005);
   }
@@ -2350,7 +2367,7 @@
   function ecritureDeReclassement(livre, paires, date) {
     const lignes = [];
     (paires || []).filter(p => !p.aDemander && !p.pose).forEach(p => {
-      const libelle = `${p.nom} : du ${p.de} au ${p.vers}`, L = p.famille === 'tiers' ? p.tiers : [{ solde: p.solde }];
+      const libelle = `${p.nom} : du ${p.de} au ${p.vers}`, L = p.famille === 'tiers' ? p.tiers : [{ solde: p.reste === undefined ? p.solde : p.reste }];
       L.forEach(x => [[p.de, -x.solde], [p.vers, x.solde]].forEach(([compte, v]) => lignes.push({ compte, libelle, ...(x.tiers ? { tiers: x.tiers, tiersId: x.tiersId } : {}), debit: v > 0 ? round3(v) : 0, credit: v < 0 ? round3(-v) : 0 })));
     });
     return lignes.length ? { journal: 'OD', date, piece: 'RECLASSEMENT', libelle: 'Reclassement aux comptes du dossier', source: 'saisie', pieceJointe: null, lignes } : null;
@@ -2378,6 +2395,19 @@
   const ROLES_DE_LA_DECLARATION = [['tvaCollectee', 'TVA collectée'], ['tvaDeductible', 'TVA déductible'], ['creditTva', 'Crédit de TVA à reporter'], ['tvaAPayer', 'TVA à payer'],
     ['timbre', 'Droit de timbre'], ['rsOperee', 'Retenue à la source opérée (à reverser)'], ['rsSubie', 'Retenue à la source subie (à imputer)'],
     ['irpp', 'IRPP retenu sur les salaires']];
+  // (1.390.399) Un compte ne tient qu'UN rôle : donné à un second, il faisait perdre le premier (« IRPP, TFP, FOPROLOS » au 432100 :
+  // 180 DT dans chaque case, et la question reposée à chaque bulletin). `dits` : ce qu'on vient de répondre ; `roles` : tout ce
+  // que la fiche retiendra. Rend la case à montrer. Le crédit de TVA, lui, peut rester sur le compte de la TVA déductible.
+  function refusCompteDejaTenu(livre, roles, dits) {
+    const nu = { ...livre, plan: ((livre && livre.plan) || []).map(c => ({ ...c, role: undefined })) };
+    const tenu = r => txt((roles || {})[r]) || (x => (x.source === 'plan' || x.source === 'defaut' ? x.compte : ''))(compteDuDossier(nu, r));
+    const ensemble = (a, b) => ['creditTva', 'tvaDeductible'].includes(a) && ['creditTva', 'tvaDeductible'].includes(b);
+    for (const [role, v] of Object.entries(dits || {})) {
+      const autre = txt(v) && ROLES_DU_DOSSIER.find(([r]) => r !== role && !ensemble(r, role) && tenu(r) === txt(v));
+      if (autre) return { role, motif: `Le ${txt(v)} sert déjà à « ${autre[2]} » : un compte ne tient qu'un rôle, sinon la part de chacun ne se sait plus. Donne-lui un compte à part ; s'il n'est pas encore dans ce plan, tape son numéro.` };
+    }
+    return null;
+  }
   // (1.390.391) Ce que ce choix ne peut pas dire : un crédit cherché dans la TVA collectée (l'écran disait « enregistré » et
   // gardait le même chiffre), deux cases sur un même compte, un compte qui porte la paie ET les retenues. Rend la case à
   // montrer et pourquoi ; rien ne se devine.
@@ -3808,10 +3838,10 @@
   }
 
   // Le début des comptes qu'une case LIT : celui du compte choisi. (1.390.392) Le compte général du plan (436600 pour 4366) lit
-  // toute sa famille, comme avant d'être choisi : 436610 et 436620 y sont.
+  // toute sa famille, comme avant d'être choisi : 436610 et 436620 y sont. (1.390.399) Un de ses sous-comptes aussi (`lecteurDuRole`).
   const compteDuRole = (livre, role) => {
     const p = (livre.plan || []).find(c => c.role === role), c = txt(p && p.compte), defaut = COMPTES_FISCAUX[role] || '';
-    return !c || (defaut && c.startsWith(defaut) && /^0*$/.test(c.slice(defaut.length))) ? defaut : c;
+    return !c || (defaut && c.startsWith(defaut)) ? defaut : c;
   };
   const estReuni = (e, comptes) => { const L = ((e && e.lignes) || []).filter(l => txt(l.compte)); return neTouchePasLesRoles(L, L.map(l => roleLu(l.compte, comptes))); };
   // Le compte où une écriture préparée ÉCRIT ce rôle : celui de ce dossier (`compteDuDossier`).
@@ -3848,13 +3878,18 @@
     // (1.390.392, N43) Et le compte de SkanFact lui-même (4352, sans suite) : ce qu'il y a écrit avant que le dossier ait son compte
     // (432100) reste de ce rôle, sinon un mois déjà déclaré changeait de chiffre.
     const nus = new Map(Object.keys(comptes).map(r => [COMPTES_FISCAUX[{ collectee: 'tvaCollectee', deductible: 'tvaDeductible', credit: 'creditTva', aPayer: 'tvaAPayer' }[r] || r], r]));
+    // (1.390.399) Le compte donné à un rôle que la déclaration ne lit pas (la TFP au 432150) sort de la case de sa racine.
+    const ailleurs = ((livre && livre.plan) || []).filter(c => c.role && !COMPTES_FISCAUX[c.role] && txt(c.compte)).map(c => txt(c.compte));
     const roleDe = compte => {
-      if (!vus.has(compte)) vus.set(compte, (roles.filter(([, c]) => compte.startsWith(c)).sort((a, b) => b[1].length - a[1].length)[0] || [nus.get(compte) || ''])[0]);
+      if (!vus.has(compte)) {
+        const lu = roles.filter(([, c]) => compte.startsWith(c)).sort((a, b) => b[1].length - a[1].length)[0] || null;
+        vus.set(compte, !lu ? nus.get(compte) || '' : ailleurs.some(a => a.length > lu[1].length && compte.startsWith(a)) ? '' : lu[0]);
+      }
       return vus.get(compte);
     };
     Object.defineProperties(comptes, { jugees: { value: { declaration: new WeakMap(), virement: new WeakMap() } }, creditSous: { value: cDed && sousDed !== cDed && sousDed.startsWith(cDed) ? sousDed : '' }, roleDe: { value: roleDe },
       originalDe: { value: e => (parId = parId || new Map((livre.ecritures || []).map(x => [x.id, x]))).get(e.contrepasseDe || e.extourneDe) } });
-    return { comptes, lit: role => { const r = { tvaCollectee: 'collectee', tvaDeductible: 'deductible' }[role] || role; return compte => roleDe(txt(compte)) === r; } };
+    return { comptes, reunie: jugeDeReunion(livre), lit: role => { const r = { tvaCollectee: 'collectee', tvaDeductible: 'deductible' }[role] || role; return compte => roleDe(txt(compte)) === r; } };
   }
 
   // Le mouvement d'un compte (et de ses sous-comptes) sur une période, avec les écritures qui le
@@ -4045,7 +4080,7 @@
       if (!carte.has(m)) carte.set(m, []);
       carte.get(m).push(e);
     });
-    const horsMois = e => estEcritureDeclaration(e, comptes) || e.journal === 'AN' || estVirementDeTva(e, comptes);
+    const horsMois = e => estEcritureDeclaration(e, comptes) || e.journal === 'AN' || estVirementDeTva(e, comptes) || lecture.reunie(e);
     let credit = A.parDepot ? A.credit : 0, depose = A.parDepot ? A.depose : null, parDepot = !!A.parDepot, retard = { ...(A.retard || {}) }, concernes = [...(A.deMois || [])], flou = !!A.flou, ensemble = !!A.ensemble, out = null;
     const bouger = (k, v) => { const r = round3((retard[k] || 0) + v); if (Math.abs(r) < 0.0005) delete retard[k]; else retard[k] = r; };
     // Une pièce entrée depuis le dépôt, ou un compte que la déclaration ne lisait pas encore : la ligne ne dit que ce qui est sûr.
@@ -4181,7 +4216,9 @@
     // l'a montré. L'ouverture (reprise ou report, journal AN) sort des cases du mois ; le crédit de
     // TVA qu'elle porte va au crédit REPORTÉ, qui est ce qu'il est.
     const ouverture = e => e.journal === 'AN';
-    const horsMois = e => horsDeclaration(e) || ouverture(e) || estVirementDeTva(e, comptes);
+    // (1.390.399) Et l'écriture qui réunit deux comptes d'un même rôle : avec sa ligne de caisse, elle passait pour un paiement
+    // de la TFP, et son crédit au 437100 pour la taxe de neuf mois née en octobre.
+    const horsMois = e => horsDeclaration(e) || ouverture(e) || estVirementDeTva(e, comptes) || lecture.reunie(e);
     const mColl = mouvementCompte(livre, cColl, du, au, horsMois, lit('collectee'));
     const mDed = mouvementCompte(livre, cDed, du, au, horsMois, lit('deductible'));
     // (1.390.394, N49) Ce que les mois déjà déposés n'ont pas déclaré entre ici, dans le premier mois pas encore déposé ; une
@@ -4638,6 +4675,8 @@
     const lit = txt(compte) ? c => c.startsWith(txt(compte)) : lecteurDuRole(livre, 'attente').lit, L = [];
     (livre && livre.ecritures || []).forEach(e => {
       if (e.statut === 'contrepassee' || e.contrepasseDe) return;
+      // (1.390.399) Une pièce qui déplace l'attente d'un compte à l'autre (471 → 471000) n'attend aucune explication.
+      if (Math.abs((e.lignes || []).reduce((t, l) => (lit(txt(l.compte)) ? round3(t + num(l.debit) - num(l.credit)) : t), 0)) < 0.0005) return;
       const caisse = (e.lignes || []).some(l => /^5/.test(txt(l.compte)));
       (e.lignes || []).forEach((ligne, rang) => {
         const montant = round3(num(ligne.debit) - num(ligne.credit));
@@ -4653,7 +4692,11 @@
         if (a) { a.sortie = true; b.sortie = true; }
       });
     }
-    return L.filter(x => !x.sortie).map(({ e, ligne, montant }) => ({ ecriture: e, ligne, montant }));
+    // (1.390.399) `compte` : là où l'attente se trouve AUJOURD'HUI. Réunie au 471000, l'imputer au 471 de sa ligne rouvrait les deux.
+    const soldes = new Map(), reunie = jugeDeReunion(livre), duDossier = compteDuDossier(livre, 'attente').compte;
+    (livre.ecritures || []).filter(e => e.statut !== 'brouillard' || reunie(e)).forEach(e => (e.lignes || []).forEach(l => { const c = txt(l.compte); if (lit(c)) soldes.set(c, round3((soldes.get(c) || 0) + num(l.debit) - num(l.credit))); }));
+    const porte = (c, v) => (soldes.get(c) || 0) * v > 0 && Math.abs(soldes.get(c)) + 0.0005 > Math.abs(v), ou = (c, v) => (!porte(c, v) && lit(duDossier) && porte(duDossier, v) ? duDossier : c);
+    return L.filter(x => !x.sortie).map(({ e, ligne, montant }) => ({ ecriture: e, ligne, montant, compte: ou(txt(ligne.compte), montant) }));
   }
   // (1.390.385, N26) Les lignes des relevés d'une période que rien ne rapproche d'une écriture.
   const lignesSansEcriture = (livre, du, au) => (livre.releves || []).flatMap(r => r.lignes || [])
@@ -6448,8 +6491,13 @@
       t[cote] = round3(t[cote] + num(l.debit) - num(l.credit));
       net.set(k, t);
     };
-    ecritureAnouveaux(livre, suivante, opts).lignes.forEach(l => ajoute(l, 'attendu'));
-    ((cible && cible.ecritures) || []).filter(anEnVigueur).forEach(e => (e.lignes || []).forEach(l => ajoute(l, 'porte')));
+    const portees = ((cible && cible.ecritures) || []).filter(anEnVigueur).flatMap(e => e.lignes || []);
+    // (1.390.399) Des à-nouveaux validés au « 13 » gardent leur compte de résultat : comparés à celui du dossier (131000), un
+    // exercice clos sans y toucher se disait changé, et « Ajuster » rouvrait un 13 déjà affecté.
+    const { lit } = lecteurDuRole(livre, 'resultat'), duDossier = compteDuDossier(livre, 'resultat').compte;
+    const deja = (opts && txt(opts.compteResultat)) || portees.some(l => txt(l.compte) === duDossier) ? '' : txt((portees.find(l => lit(l.compte)) || {}).compte);
+    ecritureAnouveaux(livre, suivante, deja ? { ...opts, compteResultat: deja } : opts).lignes.forEach(l => ajoute(l, 'attendu'));
+    portees.forEach(l => ajoute(l, 'porte'));
     return [...net.keys()].sort().map(k => net.get(k)).map(t => ({ ...t, ecart: round3(t.attendu - t.porte) }));
   }
 

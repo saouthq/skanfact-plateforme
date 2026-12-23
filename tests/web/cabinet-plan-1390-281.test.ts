@@ -76,6 +76,11 @@ describe('les codes des tiers de Sage, gardés et portés par le FEC (1.390.275)
     // (1.390.282) Les comptes que SkanFact écrira à la place des siens, proposés et modifiables : la banque passe au 53200001.
     expect(await fen.locator('#rf-roles [data-role]').evaluateAll((xs) => xs.map((x) => `${(x as HTMLInputElement).dataset.role}=${(x as HTMLInputElement).value}`)))
       .toEqual(['clients=41100000', 'fournisseurs=40100000', 'banque=53200000']);
+    // (1.390.399) Un compte ne tient qu'un rôle : la banque écrite au compte des clients se refuse, la fenêtre reste ouverte.
+    await fen.locator('#rf-roles [data-role="banque"]').fill('41100000');
+    await fen.getByRole('button', { name: 'Reprendre 5 comptes', exact: true }).click();
+    await expect.poll(async () => net(await p.locator('#toast').innerText()), { timeout: 10_000 }).toMatch(/Le 41100000 sert déjà à « .+ » : un compte ne tient qu'un rôle/);
+    expect(await fen.locator('#rf-roles [data-role="banque"]').getAttribute('aria-invalid')).toBe('true');
     await fen.locator('#rf-roles [data-role="banque"]').fill('53200001');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-plan-1-apercu.png') });
     await fen.getByRole('button', { name: 'Reprendre 5 comptes', exact: true }).click();

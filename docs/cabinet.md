@@ -2335,10 +2335,14 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
   lisait chaque mois seul et faisait sortir une TVA que le crédit reporté couvrait. Quand le cabinet dépose, le mois d'après
   part du crédit **de sa déclaration déposée** (`creditDuDepot`), qui porte ce que nos pièces n'ont pas : un crédit d'avant
   SkanFact, rangé au 436400. La page dit d'où il vient. Une pièce arrivée après le dépôt n'est pas dans ce crédit : un achat
-  fera verser moins, une vente plus, à la déclaration suivante. Les deux écrans le disent.
+  fera verser moins, une vente plus, à la déclaration suivante. Les deux écrans le disent. (1.390.399) Un mois déposé dit ce que
+  le cabinet a déclaré, **à payer comme en crédit** (`tvaDuDepot`, `aDeclarerDuMois` : la même somme pour la ligne, le total, la
+  phrase « tu verses » et la prévision) ; quand nos pièces diffèrent, la page le dit. Échu et pas payé, il reste dans la
+  prévision même si nos pièces le mettent à zéro.
 - (1.390.396) **Les achats sans justificatif se nomment** dans la déclaration (`achatsSansJustif`, lus dans le livre ouvert) : numéro,
   fournisseur, date, montant et TVA de chacun ; un clic ouvre l'écriture. « Les demander à… » écrit au client la liste, par la
-  fenêtre de demande commune. Le montant et la liste viennent du même calcul.
+  fenêtre de demande commune. Le montant et la liste viennent du même calcul. (1.390.399) La demande porte le nom du **mois**,
+  pas le nombre d'achats : une seule reste ouverte. Partie, la page dit quand, et n'offre de relancer qu'une fois sa date passée.
 - **Le compte d'attente** : ce qui attend est compté ligne par ligne (`KC.lignesEnAttente`), le même à la fiche, au menu et à la
   clôture ; une imputation en sort une, celle que sa pièce nomme. Un mois déposé montre ses brouillards sur la fiche.
 
@@ -2354,10 +2358,22 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
   serveur, qui ne lit que les comptes retenus (`ROLES_DU_CABINET`, la même liste) : ceux que le plan dit se retiennent au
   premier geste. Chez un client relié qui fait sa paie, le paramétrage dit « à enregistrer ».
 - **Lire** un rôle prend aussi ce que SkanFact avait écrit à sa racine (`KC.lecteurDuRole`) : aucun mois déclaré ne change.
+  (1.390.399) **Choisir un compte dit où écrire, pas de cesser de lire ses voisins** : le 436610 retenu, un achat au 436620 reste
+  dans la déclaration (`compteDuRole`, `lecteurDuRole` lisent toute la racine, moins les comptes donnés à un autre rôle). Une case
+  de la fenêtre qu'on ne touche pas ne s'enregistre pas.
+- (1.390.399) **Un compte ne tient qu'un rôle** (`KC.refusCompteDejaTenu`) : le second se refuse, sur la case qu'on vient de
+  remplir, dans la fenêtre des comptes comme dans la reprise du plan de l'ancien logiciel. Le crédit de TVA, lui, peut rester sur
+  le compte de la TVA déductible.
+- (1.390.399) Un autre dossier ouvert pendant que les comptes se retiennent : le geste s'arrête et le dit, rien ne s'écrit avec le
+  livre de l'autre. Hors réseau, un compte que l'écran connaît déjà ne retient pas la saisie.
 - **Ce qui était déjà écrit** ne se réécrit pas. La clôture nomme les rôles tenus par deux comptes et ce que le bilan compte de
   trop ; « Les réunir… » pose **une** écriture au brouillard qui ramène chaque solde, datée du premier mois encore à déposer.
   Elle n'est ni une TVA, ni une retenue, ni un complément. Tenu par un tirage qui joue la même année sur le plan repris et sur
   celui de SkanFact (`tests/moteur/comptes-du-dossier-1390-396.test.ts`) : mêmes soldes, rôle par rôle, au millime.
+  (1.390.399) Elle se reconnaît à ce qu'elle fait (`jugeDeReunion` : chaque rôle y retrouve son total), pas à son nom : la caisse
+  dedans, elle n'est ni un paiement de TFP ou de CNSS (`KC.cnssVersee`, débit moins crédit), ni une ligne à imputer ; au
+  brouillard, elle ne se propose pas deux fois, et l'attente s'impute depuis le compte qui la porte. Des à-nouveaux déjà validés
+  gardent leur compte de résultat (13) : un exercice clos n'a rien à refaire.
 
 **Ce qu'un geste relit** (1.390.396)
 - Établir un bulletin relit **la paie seule** (`paieSeule`), l'écrit, puis relit le livre une fois : il le relisait aussi avant.

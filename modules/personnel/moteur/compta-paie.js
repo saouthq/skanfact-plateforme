@@ -168,7 +168,16 @@
     (objets || []).filter(o => o.collection === 'payslips').forEach(({ contenu: c }) => (par[c.employeeId] = par[c.employeeId] || []).push(`${c.year}-${String(c.month).padStart(2, '0')}`));
     return par;
   }
-  Object.assign(ajoutsDesModules, { phraseCss, phraseBaremes, regimeDuMois, moisPayesDe }); // le socle ne nomme pas une fonction d'un module
+  // Ce que le livre a VERSÉ de la CNSS d'un trimestre : les règlements passés le trimestre suivant (elle se paie dans le mois qui le
+  // suit). (1.390.399) Débit moins crédit : l'écriture qui réunit le 4531 au 453100, avec la caisse dedans, n'a rien versé. Et
+  // l'argent sort quand la dette baisse : une paie écrite et payée d'un seul tenant fait naître la cotisation, elle ne la paie pas.
+  function cnssVersee(livre, annee, t) {
+    const fin = m => new Date(Date.UTC(Number(annee), m, 0)).toISOString().slice(0, 10), au = fin(t * 3), lecteur = lecteurDuRole(livre, 'cnss');
+    const net = (e, lu) => (e.lignes || []).reduce((s, l) => (lu(txt(l.compte)) ? round3(s + num(l.debit) - num(l.credit)) : s), 0);
+    const x = mouvementCompte(livre, lecteur.debut, '', fin(t * 3 + 3), e => e.date <= au || !(net(e, lecteur.lit) * net(e, c => /^5/.test(c)) < 0), lecteur.lit);
+    return round3(x.debit - x.credit);
+  }
+  Object.assign(ajoutsDesModules, { phraseCss, phraseBaremes, regimeDuMois, moisPayesDe, cnssVersee }); // le socle ne nomme pas une fonction d'un module
 
   // Impôt annuel sur un revenu imposable, barème progressif par tranches.
   function irppAnnual(base, brackets) {

@@ -531,11 +531,7 @@
   // (1.376.1) Le trimestre est payé quand le livre porte, le trimestre suivant, un versement au moins égal à ce qui est
   // dû : la ligne de la date limite le lit aussi, pour ne plus crier « dépassée » au-dessus de « le trimestre est payé ».
   function cnssPayeeAuLivre(L, annee, t, cnss) {
-    if (!L || !cnss || !(cnss.total > 0)) return false;
-    const compte = KC.compteDuDossier(L, 'cnss').compte, lecteur = KC.lecteurDuRole(L, 'cnss');
-    const au = finDuMoisPaie(annee, t * 3);
-    const verse = KC.mouvementCompte(L, lecteur.debut, '', finDuMoisPaie(annee, t * 3 + 3), e => !(e.lignes || []).some(l => /^5/.test(String(l.compte || ''))) || e.date <= au, lecteur.lit);
-    return verse.debit >= cnss.total - 0.0005;
+    return !!(L && cnss && cnss.total > 0) && KC.cnssVersee(L, annee, t) >= cnss.total - 0.0005;
   }
   function paieCnssDuLivre(L, annee, t, cnss) {
     const compte = KC.compteDuDossier(L, 'cnss').compte, lecteur = KC.lecteurDuRole(L, 'cnss');
@@ -545,13 +541,11 @@
     const livre = KC.round3(ne.credit - ne.debit);
     const ecart = KC.round3(livre - cnss.total);
     const brouillard = (L.ecritures || []).some(e => e.statut === 'brouillard' && e.date >= du && e.date <= au && (e.lignes || []).some(l => lecteur.lit(l.compte)));
-    // Versé : un règlement passé le trimestre suivant (la CNSS se paie dans le mois qui suit le trimestre).
-    const verse = KC.mouvementCompte(L, lecteur.debut, '', finDuMoisPaie(annee, t * 3 + 3), e => !tresorerie(e) || e.date <= au, lecteur.lit);
-    const egaux = Math.abs(ecart) < 0.0005;
+    const verse = KC.cnssVersee(L, annee, t), egaux = Math.abs(ecart) < 0.0005;
     return `<div class="ctrl-geste mt ${egaux ? 'ok' : 'ko'}" id="pa-cnss-livre"><span class="small">Le compte ${esc(compte)} du livre (écritures validées du trimestre) : <b>${esc(money(livre))}</b> · la déclaration : <b>${esc(money(cnss.total))}</b> · ${egaux
       ? '<span class="ok-text">égaux au millime</span>'
-      : `<span class="warn-text">écart de ${esc(money(Math.abs(ecart)))}${brouillard ? ' : des écritures de paie du trimestre sont encore au brouillard' : ' : une écriture CNSS passée hors de la paie, ou un bulletin sans son écriture'}</span>`}${verse.debit > 0.0005
-      ? ` · versé le trimestre suivant : <b>${esc(money(verse.debit))}</b>${verse.debit >= cnss.total - 0.0005 ? ' <span class="ok-text">(le trimestre est payé)</span>' : ''}`
+      : `<span class="warn-text">écart de ${esc(money(Math.abs(ecart)))}${brouillard ? ' : des écritures de paie du trimestre sont encore au brouillard' : ' : une écriture CNSS passée hors de la paie, ou un bulletin sans son écriture'}</span>`}${verse > 0.0005
+      ? ` · versé le trimestre suivant : <b>${esc(money(verse))}</b>${verse >= cnss.total - 0.0005 ? ' <span class="ok-text">(le trimestre est payé)</span>' : ''}`
       : ' · rien de versé le trimestre suivant dans le livre'}</span></div>`;
   }
   // (plateforme) 1.238.0 — un mois validé, et ce qui est arrivé depuis (la maquette, paieapresval) : un pointage changé
