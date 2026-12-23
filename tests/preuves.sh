@@ -3684,7 +3684,7 @@ prouver "l'entrée qui tait ce que l'appareil a remis" serveur/app.ts \
   "            const remis = await remisParCeJeton(ctx, jeton);" "            const remis = 0;" \
   "$AQ1"
 prouver "accepter qui écrase ce qui a changé depuis" serveur/v10/routes.ts \
-  "            await appliquer(tx, params.entreprise ?? '', qui.utilisateur, [c]);" "            await appliquer(tx, params.entreprise ?? '', qui.utilisateur, [{ ...c, revision: ((l) => (l ? Number(l.revision) : null))((await tx.query('select revision from socle.dossier_v10 where entreprise = \$1 and collection = \$2 and cle = \$3', [params.entreprise, c.collection, c.cle])).rows[0]) }]);" \
+  "            await appliquer(tx, params.entreprise ?? '', qui.utilisateur, [c], { remise: true });" "            await appliquer(tx, params.entreprise ?? '', qui.utilisateur, [{ ...c, revision: ((l) => (l ? Number(l.revision) : null))((await tx.query('select revision from socle.dossier_v10 where entreprise = \$1 and collection = \$2 and cle = \$3', [params.entreprise, c.collection, c.cle])).rows[0]) }]);" \
   "$AQ1"
 prouver "un changement refusé qui fait échouer toute la remise" serveur/v10/routes.ts \
   "            else if (e instanceof Refus || (e as { code?: unknown }).code === '42501') misDeCote.push({ collection: c.collection, cle: c.cle, raison: texteDuRefus(e as Error) });
@@ -39854,8 +39854,9 @@ prouver $'V44G — un numéro parti avec son bon de livraison compte encore en s
 # 1.390.398 — les numéros de série suivent leur pièce, et les quatorze remarques de Skander sur le Stock (23/12/2026).
 prouver $'V44H — un bon facturé qu\'on supprime rend un appareil livré' modules/socle/ecrans/entreprise/app-2.js \
   $'if (suite) x.outDocId = suite.id; else {' $'if (false) x.outDocId = suite.id; else {' $'la facture tirée d\'un bon tient son numéro, et le bon supprimé'
-prouver $'V44I — le numéro reste à l\'ancien client quand la facture en change' modules/socle/ecrans/entreprise/app-1.js \
-  $'      suivreLesSeries(clean);\n      save(true); untouch(); gardeLe' $'      save(true); untouch(); gardeLe' $'une fiche créée pendant une facture neuve ne la vide pas'
+# (1.390.399) L'écran et le serveur font suivre l'unité, l'un ou l'autre suffit : la preuve retire les deux.
+prouver $'V44I — le numéro reste à l\'ancien client quand la facture en change' 'modules/socle/ecrans/entreprise/app-1.js|||serveur/v10/series.ts' \
+  $'      suivreLesSeries(clean, avantElle);\n      save(true); untouch(); gardeLe|||{ ...u.contenu, clientId: texte(apres.clientId), outDate:' $'      save(true); untouch(); gardeLe|||{ ...u.contenu, outDate:' $'une fiche créée pendant une facture neuve ne la vide pas'
 prouver $'V44J — « Créer › Client » vide la facture neuve' modules/socle/ecrans/entreprise/app-1.js \
   $'if (!guard && !/^#\\/(doc|achat|commandef)\\/new(\\/|$)/.test(location.hash)) { render(garderLaPlace); return; }' $'render(garderLaPlace); return;' $'une fiche créée pendant une facture neuve ne la vide pas'
 prouver $'V44K — un numéro de trop ne se dit pas avant l\'émission' modules/socle/ecrans/entreprise/app-1.js \
