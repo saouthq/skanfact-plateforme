@@ -1,6 +1,6 @@
   // ---------- Paie (5.0.0) ----------
   // (plateforme, 17 § 3.2, lot P1b) L'écran du Personnel : rien de ce qui suit ne se voit du reste de la page.
-  // (1.390.391, L22 ; docs/leger.md) Il partait avec la première ouverture de tout le monde ; il se charge à la première page de
+  // (1.390.391, L23 ; docs/leger.md) Il partait avec la première ouverture de tout le monde ; il se charge à la première page de
   // la paie, ou au premier geste qui en a besoin (arrivee.js, sa boîte : ce que l'accueil en montre, et ce qu'il pose chez le
   // socle), et le service des écrans le garde pour le hors-ligne. L'application lui passe ses outils (`o`) ; `data` se relit à
   // chaque dessin, et quand une fusion la remplace.

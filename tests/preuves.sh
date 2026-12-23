@@ -38724,6 +38724,23 @@ prouver $'V34G — une facture en euros sans taux de change se compare au seuil 
   $'        : seuil > 0 && C.missingRate(q, company()) ? ' \
   $'        : false ? ' \
   $'un taux de retenue choisi à la main reste après la lecture'
+# 1.390.391, L23 — l'écran de la paie se charge à sa première ouverture (docs/leger.md).
+prouver $'V34H — l\'écran de la paie repart avec la première ouverture' modules/personnel/ecrans/entreprise/arrivee.js \
+  $'  let ecranPaie = null;' \
+  $'  let ecranPaie = null; chargerScript(\'paie.js\');' \
+  $'l\'écran de la paie se charge au premier geste'
+prouver $'V34I — une fenêtre de la paie écrit dans les données d\'avant la fusion' modules/personnel/ecrans/entreprise/arrivee.js \
+  $'  Socle.ecouter(\'donnees-remplacees\', () => { if (ecranPaie) ecranPaie.relire(); });\n' \
+  $'' \
+  $'l\'écran de la paie se charge au premier geste'
+prouver $'V34J — « Nouveau salarié », depuis l\'accueil, n\'attend pas l\'écran de la paie' modules/personnel/ecrans/entreprise/arrivee.js \
+  $'chargerPaie().then(ok => (ok ? geste(ecranPaie) : toast(SANS_RESEAU_PAIE, true)))' \
+  $'geste(ecranPaie)' \
+  $'l\'écran de la paie se charge au premier geste'
+prouver $'V34K — sans réseau, un geste de la paie ne dit rien' modules/personnel/ecrans/entreprise/arrivee.js \
+  $'(ok ? geste(ecranPaie) : toast(SANS_RESEAU_PAIE, true))' \
+  $'(ok ? geste(ecranPaie) : null)' \
+  $'l\'écran de la paie se charge au premier geste'
 
 # 1.390.391 — la relecture des ventes : le devis tel qu'envoyé, le total à régler, le prix d'un contrat, le taux d'une ligne, le refus en anglais, la ville.
 prouver $'V32A — un devis en brouillon, retouché après le départ du lien, se lit chez le client' base/migrations/0292_devis_tel_qu_envoye.sql \
