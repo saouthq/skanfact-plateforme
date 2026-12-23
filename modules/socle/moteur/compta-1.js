@@ -2986,7 +2986,12 @@
     const o = opts || {};
     const prefixe = sens > 0 ? (txt(o.compteClients) || COMPTES_TIERS.clients) : (txt(o.compteFournisseurs) || COMPTES_TIERS.fournisseurs);
     const groupes = new Map();
-    (livre.ecritures || []).forEach(e => {
+    // (1.390.399) Une écriture contre-passée et son miroir ne doivent rien et ne paient rien. Lus comme des pièces, le règlement
+    // annulé revenait en facture à payer sous son propre numéro, et la facture annulée restait ouverte à la place de sa voisine.
+    // Le miroir dont l'original n'est pas dans ce livre (l'exercice d'avant) compte toujours : il solde ce que l'à-nouveau rouvre.
+    const annulees = new Set((livre.ecritures || []).filter(e => e.statut === 'contrepassee').map(e => e.id));
+    const vivantes = (livre.ecritures || []).filter(e => !annulees.has(e.id) && !annulees.has(e.contrepasseDe));
+    vivantes.forEach(e => {
       const surCompte = {};
       (e.lignes || []).forEach(l => { const c = txt(l.compte); surCompte[c] = round3((surCompte[c] || 0) + num(l.debit) - num(l.credit)); });
       (e.lignes || []).forEach((l, i) => {
@@ -3022,7 +3027,7 @@
     // porte ce numéro (un nom écrit de deux façons), à celle qu'il nomme ; s'il nomme une pièce que ce livre n'a pas (une
     // facture de l'an passé, reprise en bloc), il couvre son tiers.
     const nommes = [], parPiece = new Map(), connues = new Set();
-    (livre.ecritures || []).forEach(e => { if ((e.lignes || []).some(l => txt(l.compte).startsWith(prefixe) && Math.sign(num(l.debit) - num(l.credit)) === sens)) connues.add(txt(e.piece)); });
+    vivantes.forEach(e => { if ((e.lignes || []).some(l => txt(l.compte).startsWith(prefixe) && Math.sign(num(l.debit) - num(l.credit)) === sens)) connues.add(txt(e.piece)); });
     const nomNu = t => sansAccents(txt(t).toLowerCase());
     // (1.390.397) Le numéro se lit en entier, même sans nom de tiers devant (« lettre ME-340 ») et même avec une espace (« FA 13 ») :
     // l'acompte se retranchait de la facture la plus ancienne. Suivi d'autres mots, son premier mot.

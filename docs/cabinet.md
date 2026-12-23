@@ -863,7 +863,9 @@ Le lot B2 du plan (`docs/maquettes/cabinet/plan-saisie-banque.md`), maquette B7,
 ligne au compte de banque, elle paie peut-être des factures **encore ouvertes** : une facture de client pour de l'argent
 qui entre (411, au débit), de fournisseur pour de l'argent qui sort (401, au crédit). Ouverte : sa ligne n'est pas
 lettrée, et les règlements pas encore lettrés du même tiers ne l'ont pas déjà couverte (les plus anciennes d'abord) ;
-sans cette règle, une facture payée le mois dernier et pas encore lettrée se proposerait encore.
+sans cette règle, une facture payée le mois dernier et pas encore lettrée se proposerait encore. Une écriture
+**contre-passée** et son miroir ne sont pas des pièces (1.390.399) : un règlement contre-passé rouvre la facture qu'il
+payait, et une facture annulée ne se propose plus. Seul compte encore le miroir dont l'original est dans l'exercice d'avant.
 
 - **Ce qui se propose**, seulement quand la réponse est UNIQUE (la règle du rapprochement : une ambiguïté n'est jamais
   sûre) : la facture du même montant (le tiers que la banque nomme départage deux factures égales ; « la seule non

@@ -40426,6 +40426,18 @@ prouver $'V49O — l\'avoir qui vient de reprendre sa facture en euros demande d
   $' && doc.lines.some(' \
   $'un avoir neuf qui choisit une facture en euros à total convenu fait le même total qu\'elle'
 
+# (1.390.399, V46) La Banque du Cabinet et les écritures contre-passées.
+V46=modules/socle/moteur/compta-1.js
+prouver $'V46A — un règlement contre-passé revient en facture à payer, à son propre numéro' "$V46" \
+  $'const vivantes = (livre.ecritures || []).filter(e => !annulees.has(e.id) && !annulees.has(e.contrepasseDe));' $'const vivantes = (livre.ecritures || []);' \
+  $'le règlement contre-passé rouvre SA facture'
+prouver $'V46B — de deux factures égales, la Banque propose de payer l\'annulée' "$V46" \
+  $'const vivantes = (livre.ecritures || []).filter(e => !annulees.has(e.id) && !annulees.has(e.contrepasseDe));' $'const vivantes = (livre.ecritures || []);' \
+  $'de deux factures du même montant, l\'annulée ne se propose plus'
+prouver $'V46C — le miroir d\'une facture de l\'exercice d\'avant ne la solde plus à l\'ouverture' "$V46" \
+  $'!annulees.has(e.contrepasseDe));' $'!e.contrepasseDe);' \
+  $'un miroir dont l\'original est dans l\'exercice d\'avant compte toujours'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
