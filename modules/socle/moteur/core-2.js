@@ -1679,7 +1679,7 @@
       // La part des salaires, elle, se paie depuis la Paie : elle s'ajoute, comme au calendrier.
       const retenuesPrevues = (yy, mo) => sansBulletin(yy, mo).reduce((a, e) => { const c = ficheDe(e, yy, mo); return round3(a + (c.irpp || 0) + (c.css || 0) + (c.tfp || 0) + (c.foprolos || 0)); }, 0);
       const selonLeCabinet = (dit, calcule, sal) => (dit === false ? 0 : typeof dit === 'number' ? round3(dit + sal) : calcule);
-      if (tva && o.tvaEchue !== false) tvaEchue(data, company, t, retenuesPrevues).forEach(x => {
+      if (tva && o.tvaEchue !== false) tvaEchue(data, company, t, retenuesPrevues, o.creditDepose).forEach(x => {
         const montant = selonLeCabinet(typeof o.tvaEchue === 'function' ? o.tvaEchue(x.mois) : true, x.amount, x.salaires);
         if (montant > 0.0005) events.push({ date: t, amount: -montant, kind: 'fiscal', estime: true, late: true, label: `${tva.label} — ${x.moisLabel} (en retard)`, id: x.filingId });
       });
@@ -1691,8 +1691,9 @@
           // prévision la comptait (648,209 DT le 28/09) pendant que le calendrier disait « Déposée par ton cabinet ».
           const ailleurs = typeof o.tvaPayeeAilleurs === 'function' && o.tvaPayeeAilleurs(`${yy}-${pad2(mois)}`);
           if (!done.has(fiscalFilingId('tva', d)) && ailleurs !== true) {
-            const from = `${yy}-${pad2(mois)}-01`, to = addDays(from, daysInMonth(yy, mois) - 1);
-            const v = vatReturn(data, company, { from, to });
+            // (1.390.397) La TVA de la chaîne, comme la page TVA : lu seul, le mois ignorait le crédit reporté, et la prévision
+            // annonçait 19,000 DT à sortir en janvier quand le crédit de décembre les couvrait.
+            const v = vatChain(data, company, yy, mois, o.creditDepose)[mois - 1] || {};
             // (1.266.7) La part paie payée à part (« Noter déposée et payée », `dm-AAAA-MM`) est déjà un mouvement : elle ne sort
             // pas une seconde fois. Sinon, celle des bulletins faits, plus l'estimation de ceux qui manquent.
             const sal = sociales.has(`dm-${yy}-${pad2(mois)}`) ? 0 : round3(partPaieDuMois(data, yy, mois) + retenuesPrevues(yy, mois));
@@ -2180,13 +2181,27 @@
       return min;
     });
   }
-  function reportTvaDebut(data, company, year) {
+  // (1.390.397) Le crédit de TVA que reporte la déclaration d'un mois DÉPOSÉE par le cabinet, parmi celles lues dans ses livres
+  // (null : pas déposée, ou la case vide). Une pièce arrivée après le dépôt n'y est pas : le cabinet la reprend dans le mois
+  // qu'il déclare ensuite, et l'estimation annonce plutôt trop que trop peu.
+  function creditDuDepot(declarations, mois) {
+    const d = (declarations || []).find(x => x && x.type === 'mensuelle' && String(x.periode) === String(mois) && x.deposee && x.deposee.le);
+    const v = ((d && d.cases) || {}).creditAReporter, n = v === null || v === undefined || v === '' ? NaN : Number(String(v).replace(',', '.'));
+    return Number.isFinite(n) ? round3(n) : null;
+  }
+  // `creditDepose(mois)` rend ce crédit, ou null. Le mois d'après part de lui, comme au Cabinet : ses livres portent un crédit
+  // d'avant SkanFact que nos pièces n'ont pas.
+  const creditLu = (creditDepose, mois) => { const v = typeof creditDepose === 'function' ? creditDepose(mois) : null; return typeof v === 'number' && v >= 0 ? round3(v) : null; };
+  function reportTvaDebut(data, company, year, creditDepose) {
     const y = String(year);
     const saisi = round3(Math.max(0, Number((data.vatCarryIn || {})[y]) || 0));
+    const precedente = String(Number(y) - 1), depose = creditLu(creditDepose, `${precedente}-12`);
+    if (depose !== null) return { montant: depose, source: 'depose', saisi, depuis: precedente };
     const premiere = premiereAnneeTva(data);
     if (!premiere || y <= premiere) return { montant: saisi, source: 'saisi', saisi };
-    const precedente = String(Number(y) - 1);
-    const montant = duLot(data, 'tva:report:' + y, () => vatChain(data, company, precedente, 12)[11].carryOut);
+    // Décembre pas encore déposé : son crédit part du dernier dépôt de l'année d'avant (pas plus loin : une seule année se lit).
+    const montant = creditDepose ? vatChain(data, company, precedente, 12, mois => (mois.slice(0, 4) === precedente ? creditDepose(mois) : null))[11].carryOut
+      : duLot(data, 'tva:report:' + y, () => vatChain(data, company, precedente, 12)[11].carryOut);
     return { montant, source: 'calcule', saisi, depuis: precedente };
   }
 
@@ -2195,17 +2210,20 @@
   // d'avant, donc la chaîne jusqu'à M est le début de la chaîne entière. Sans ça, l'écriture des
   // à-nouveaux rappelait la chaîne de chaque année passée, et `reportTvaDebut` celle de l'année
   // d'avant, encore et encore : une entreprise de dix ans attendait quatre secondes par écran.
-  function vatChain(data, company, year, upToMonth) {
+  function vatChain(data, company, year, upToMonth, creditDepose) {
     const last = Math.min(12, Math.max(1, Number(upToMonth) || 12));
+    // Les dépôts du cabinet font une autre chaîne, sous sa propre clé : les crédits lus de l'année, et de celle d'avant qui l'ouvre.
+    const lus = creditDepose ? [Number(year) - 1, year].flatMap(a => Array.from({ length: 12 }, (_, i) => creditLu(creditDepose, `${a}-${pad2(i + 1)}`))) : [];
+    const depots = lus.some(v => v !== null) ? creditDepose : undefined;
     if (lot && data && typeof data === 'object') {
-      const pleine = duLot(data, 'tva:chaine:' + year, () => vatChainCalcul(data, company, year, 12));
+      const pleine = duLot(data, `tva:chaine:${year}${depots ? `:${lus.join()}` : ''}`, () => vatChainCalcul(data, company, year, 12, depots));
       return JSON.parse(JSON.stringify(pleine.slice(0, last)));
     }
-    return vatChainCalcul(data, company, year, last);
+    return vatChainCalcul(data, company, year, last, depots);
   }
-  function vatChainCalcul(data, company, year, last) {
-    const out = [];
-    let carry = reportTvaDebut(data, company, year).montant;
+  function vatChainCalcul(data, company, year, last, creditDepose) {
+    const out = [], debut = reportTvaDebut(data, company, year, creditDepose);
+    let carry = debut.montant, duDepot = debut.source === 'depose';
     for (let m = 1; m <= last; m++) {
       const from = `${year}-${pad2(m)}-01`;
       const to = `${year}-${pad2(m)}-${pad2(new Date(Date.UTC(Number(year), m, 0)).getUTCDate())}`;
@@ -2213,7 +2231,11 @@
       r.month = `${year}-${pad2(m)}`;
       r.label = MONTHS_FR[m - 1];
       out.push(r);
-      carry = r.carryOut;
+      if (duDepot) r.creditDuDepot = true; // le crédit repris est celui d'une déclaration déposée : la page le dit
+      const depose = creditLu(creditDepose, r.month);
+      duDepot = depose !== null;
+      if (duDepot) r.creditDepose = depose; // à côté de `carryOut`, qui reste la soustraction de nos pièces
+      carry = duDepot ? depose : r.carryOut;
     }
     return out;
   }
@@ -2447,8 +2469,8 @@
   // (1.390.103, revue du 30/11, UXE-6) La déclaration d'un mois en une phrase : ce qu'on VERSE (la TVA de la chaîne, les
   // timbres, les retenues opérées, la part paie — la même somme que « À déclarer » et que `tvaEchue`) et pour quand (la
   // règle du calendrier, réglable). `date` vaut '' quand la règle est éteinte : on ne promet pas de date.
-  function versementDuMois(data, company, y, mois) {
-    const v = vatChain(data, company, y, mois)[mois - 1] || {};
+  function versementDuMois(data, company, y, mois, creditDepose) {
+    const v = vatChain(data, company, y, mois, creditDepose)[mois - 1] || {};
     const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false);
     const suivant = mois === 12 ? `${y + 1}-01-01` : `${y}-${pad2(mois + 1)}-01`;
     const paie = socialesDeposees(data).has(`dm-${y}-${pad2(mois)}`) ? 0 : partPaieDuMois(data, y, mois);
@@ -2478,7 +2500,7 @@
     return { n, total, mois: [...parMois.values()].sort((a, b) => a.ym.localeCompare(b.ym)) };
   }
   // `salairesPrevus(année, mois)` (la prévision seule) : les retenues estimées des salariés dont le bulletin manque encore.
-  function tvaEchue(data, company, todayIso, salairesPrevus) {
+  function tvaEchue(data, company, todayIso, salairesPrevus, creditDepose) {
     const t = todayIso || today();
     const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false);
     if (!r) return [];
@@ -2488,7 +2510,7 @@
     while (d && d < t && garde++ < 6) {
       if (!deposees.has(fiscalFilingId('tva', d))) {
         const y = Number(d.slice(0, 4)), mm = Number(d.slice(5, 7)) - 1, yy = mm === 0 ? y - 1 : y, mois = mm === 0 ? 12 : mm;
-        const v = vatChain(data, company, yy, mois)[mois - 1] || {};
+        const v = vatChain(data, company, yy, mois, creditDepose)[mois - 1] || {};
         let sal = 0;
         if (!sociales.has(`dm-${yy}-${pad2(mois)}`)) sal = round3(partPaieDuMois(data, yy, mois) + (salairesPrevus ? salairesPrevus(yy, mois) : 0));
         const aDeclarer = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);
@@ -9087,7 +9109,7 @@
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
-    vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
+    vatReturn, vatChain, creditDuDepot, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,
     lineCost, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,

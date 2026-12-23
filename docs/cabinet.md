@@ -2302,6 +2302,11 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
   puis où cela l'a été (`apresDepot`) ; il ne demande plus de complément pour cela. Un dépôt d'avant cette règle, qui comptait
   cette TVA dans son crédit reporté, ne la compte pas deux fois. Le délai et la case d'une TVA oubliée : **À VÉRIFIER**
   (`a-decider.md`). Tenu par un tirage (`tests/moteur/depot-tardif-1390-394.test.ts`).
+- (1.390.397) **Chez l'entreprise**, la page TVA et la prévision de trésorerie suivent la même chaîne (`vatChain`) : la prévision
+  lisait chaque mois seul et faisait sortir une TVA que le crédit reporté couvrait. Quand le cabinet dépose, le mois d'après
+  part du crédit **de sa déclaration déposée** (`creditDuDepot`), qui porte ce que nos pièces n'ont pas : un crédit d'avant
+  SkanFact, rangé au 436400. La page dit d'où il vient. Une pièce arrivée après le dépôt n'est pas dans ce crédit : la prévision
+  annonce alors un peu trop, jusqu'à la déclaration suivante.
 - (1.390.396) **Les achats sans justificatif se nomment** dans la déclaration (`achatsSansJustif`, lus dans le livre ouvert) : numéro,
   fournisseur, date, montant et TVA de chacun ; un clic ouvre l'écriture. « Les demander à… » écrit au client la liste, par la
   fenêtre de demande commune. Le montant et la liste viennent du même calcul.

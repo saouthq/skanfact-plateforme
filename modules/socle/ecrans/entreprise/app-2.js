@@ -4856,7 +4856,9 @@
     // ---------- onglet TVA : la soustraction qui manquait ----------
     function drawVat() {
       const year = comptaState.year;
-      const chain = C.vatChain(data, company(), year, 12);
+      // (1.390.397) Un mois déposé par le cabinet reporte SON crédit : lu, l'onglet se redessine.
+      const creditDepose = creditsDuCabinet(() => { if (routeOf(location.hash) === 'compta' && comptaState.tab === 'tva' && !$('#modal-root .modal')) draw(); });
+      const chain = C.vatChain(data, company(), year, 12, creditDepose);
       // Le montant de la déclaration d'un mois, comme l'écriture le porte au 4365 et comme la prévision le paie (CHIFFRE-1).
       const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0) + (m.fodec || 0));
       // (1.357.9, bout en bout 17 ; règle U-12) La TVA d'un mois se déclare et se paie le mois SUIVANT : tant qu'on n'a pas choisi
@@ -4885,15 +4887,15 @@
       // d'avant — c'est le crédit que décembre reporte —, saisi à la main pour la première seulement.
       // Le bouton « Reporter un crédit… » s'offrait sur toutes les années, et le chiffre calculé,
       // lui, n'existait pas : le crédit de décembre se perdait chaque 1er janvier.
-      const rep = C.reportTvaDebut(data, company(), year);
+      const rep = C.reportTvaDebut(data, company(), year, creditDepose);
       const carryIn = rep.saisi;
-      const ligneReport = rep.source === 'calcule'
+      const ligneReport = rep.source !== 'saisi'
         ? `<p class="small mt">${rep.montant
-            ? `Crédit de TVA venu de décembre ${h(rep.depuis)} : <b class="nw">${C.money(rep.montant, cur)}</b> — calculé sur tes pièces de ${h(rep.depuis)}, il vient en déduction de janvier.`
+            ? `Crédit de TVA venu de décembre ${h(rep.depuis)} : <b class="nw">${C.money(rep.montant, cur)}</b> — ${rep.source === 'depose' ? 'celui de la déclaration déposée par ton cabinet' : `calculé sur tes pièces de ${h(rep.depuis)}`}, il vient en déduction de janvier.`
             // Un crédit nul ne « vient en déduction » de rien : on dit qu'il n'y en a pas.
             : `Aucun crédit de TVA venu de décembre ${h(rep.depuis)} : sa déclaration ne reporte rien sur janvier.`} ${info('compta.carryIn')}</p>
            <div class="inline"><button class="btn btn-sm" id="carry-voir">Voir la déclaration de décembre ${h(rep.depuis)}</button>${carryIn && carryIn !== rep.montant ? `<button class="btn btn-sm" id="carry-oublier">Oublier le ${C.money(carryIn, cur)} saisi à la main</button>` : ''}</div>
-           ${carryIn && carryIn !== rep.montant ? `<p class="small muted">Un crédit de ${C.money(carryIn, cur)} avait été saisi à la main pour ${h(year)} : il n'est plus repris, SkanFact connaît ${h(rep.depuis)} et en calcule le report.</p>` : ''}`
+           ${carryIn && carryIn !== rep.montant ? `<p class="small muted">Un crédit de ${C.money(carryIn, cur)} avait été saisi à la main pour ${h(year)} : il n'est plus repris, ${rep.source === 'depose' ? 'la déclaration déposée par ton cabinet dit le sien' : `SkanFact connaît ${h(rep.depuis)} et en calcule le report`}.</p>` : ''}`
         : `<div class="inline mt"><button class="btn btn-sm" id="set-carry">${carryIn ? `Crédit de TVA venu de ${Number(year) - 1} : ${C.money(carryIn, cur)} — corriger…` : `Reporter un crédit de TVA de ${Number(year) - 1}…`}</button>${info('compta.carryIn')}</div>`;
       // (1.301.0) La déclaration du mois chez le cabinet : déposée le…, et ce que les pièces du mois disent depuis. Un achat de
       // septembre saisi après le dépôt changeait la TVA de septembre ici sans un mot, alors que le cabinet en avait déclaré une
@@ -4977,14 +4979,14 @@
             : cur1 ? `${(() => {
               // (1.390.103, revue du 30/11, UXE-6) Combien et pour quand, en une phrase en tête : la TVA, les timbres, les
               // retenues et la part paie font ce qu'on verse ; la date vient du calendrier fiscal (réglable).
-              const vv = C.versementDuMois(data, company(), year, upTo);
+              const vv = C.versementDuMois(data, company(), year, upTo, creditDepose);
               if (!(vv.total > 0.0005)) return '';
               const parts = [['TVA', vv.tva], ['timbres', vv.timbres], ['retenues opérées', vv.retenues], ['FODEC', vv.fodec], ['part paie', vv.paie]].filter(([, x]) => x > 0.0005);
               return `<p class="vat-tete" id="vat-a-verser">Pour ${h(MONTHS[upTo - 1])}, tu verses <b>${C.money(vv.total, cur)}</b>${parts.length > 1 ? ` (${parts.map(([l, x]) => `${l} ${C.money(x, cur)}`).join(' + ')})` : ''}${vv.date ? `, avant le <b>${C.fmtDate(vv.date)}</b>` : ''}. <em>À VÉRIFIER avec ton comptable.</em></p>`;
             })()}<div class="vat-box">
             <div class="vat-line"><span>TVA collectée sur tes ventes</span><span class="num">${C.money(cur1.collected, cur)}</span></div>
             <div class="vat-line minus"><span>− TVA déductible sur tes achats</span><span class="num">${C.money(cur1.deductible, cur)}</span></div>
-            ${cur1.carryIn ? `<div class="vat-line minus"><span>− Crédit de TVA reporté ${info('compta.carry')}</span><span class="num">${C.money(cur1.carryIn, cur)}</span></div>` : ''}
+            ${cur1.carryIn ? `<div class="vat-line minus"><span>− Crédit de TVA reporté ${info('compta.carry')}${cur1.creditDuDepot ? ' <small class="muted">celui de la déclaration déposée par ton cabinet</small>' : ''}</span><span class="num">${C.money(cur1.carryIn, cur)}</span></div>` : ''}
             <div class="vat-line total ${cur1.toPay ? 'due' : 'ok'}">
               <span>${cur1.toPay ? 'TVA à reverser' : 'Crédit de TVA reportable sur la période suivante'}</span>
               <span class="num">${C.money(cur1.toPay || cur1.carryOut, cur)}</span></div>
@@ -5005,7 +5007,7 @@
               <td class="r nw">${m.carryIn ? montantCompta(m.carryIn) : '<span class="muted">—</span>'}</td>
               <td class="r nw">${m.toPay ? `<strong>${montantCompta(m.toPay)}</strong>` : '<span class="muted">—</span>'}</td>
               ${/* (1.388.60, issue 23, CHIFFRE-1) Un seul montant de la déclaration : TVA, timbres, retenues opérées. */''}<td class="r nw" data-vm-declarer>${aDeclarer(m) ? montantCompta(aDeclarer(m)) : '<span class="muted">—</span>'}</td>
-              <td class="r nw">${m.carryOut ? montantCompta(m.carryOut) : '<span class="muted">—</span>'}</td></tr>`).join('')}
+              <td class="r nw">${(m.creditDepose ?? m.carryOut) ? montantCompta(m.creditDepose ?? m.carryOut) : '<span class="muted">—</span>'}</td></tr>`).join('')}
             <tr class="total-row"><td><strong>Total à reverser</strong></td><td class="r">${montantCompta(chain.reduce((s, m) => s + m.collected, 0))}</td>
               <td class="r">${montantCompta(chain.reduce((s, m) => s + m.deductible, 0))}</td><td></td>
               <td class="r"><strong>${montantCompta(chain.reduce((s, m) => s + m.toPay, 0))}</strong></td><td class="r"><strong>${montantCompta(chain.reduce((s, m) => s + aDeclarer(m), 0))}</strong></td><td></td></tr>

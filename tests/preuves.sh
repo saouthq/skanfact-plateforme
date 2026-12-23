@@ -39287,7 +39287,7 @@ prouver $'V21ZN — un salaire noté par un mouvement sort deux fois' modules/so
 prouver $'V21ZO — le salaire du mois d\'avant paie le mois' modules/socle/moteur/core-2.js \
   $'const du = `${y}-${pad2(m)}-16`, au =' $'const du = `${y}-${pad2(m)}-01`, au =' $'un salaire noté par un mouvement, sans bulletin, ne sort pas deux fois'
 prouver $'V21ZP — sans bulletin, les retenues disparaissent le lendemain de leur date' modules/socle/moteur/core-2.js \
-  $'tvaEchue(data, company, t, retenuesPrevues).forEach' $'tvaEchue(data, company, t).forEach' $'sans bulletin d\'avril : les retenues restent dues le 29 mai'
+  $'tvaEchue(data, company, t, retenuesPrevues, o.creditDepose).forEach' $'tvaEchue(data, company, t).forEach' $'sans bulletin d\'avril : les retenues restent dues le 29 mai'
 prouver $'V21ZQ — la CNSS d\'un trimestre sans bulletin disparaît le lendemain' modules/personnel/moteur/core-paie.js \
   $'if (c.dueDate < t && !(c.total > 0.0005) && !dus.some' $'if (c.dueDate < t && c.total < 0 && !dus.some' $'un trimestre de CNSS sans aucun bulletin'
 prouver $'V21ZR — « 0,000 DT de CNSS en retard »' modules/socle/moteur/core-2.js \
@@ -39322,6 +39322,21 @@ prouver $'V38C : après un refus du serveur, le curseur ne revient pas au compta
   $'dire(plainError(e)); auComptage(); }' $'dire(plainError(e)); }' $'au comptoir : familles, douchette, article libre, attente'
 prouver $'V38D : Entrée répond « oui » à « Le tiroir est vide ? »' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (oui) oui.onkeydown = ' $'if (false) oui.onkeydown = ' $'au comptoir : familles, douchette, article libre, attente'
+
+# 1.390.397 : la prévision de trésorerie lit le crédit de TVA reporté, celui du dépôt quand un cabinet dépose (docs/cabinet.md).
+prouver $'P397A — la prévision fait sortir la TVA d\'un mois que le crédit reporté couvre' modules/socle/moteur/core-2.js \
+  $'vatChain(data, company, yy, mois, o.creditDepose)[mois - 1] || {}' $'vatReturn(data, company, { from: `${yy}-${pad2(mois)}-01`, to: `${yy}-${pad2(mois)}-31` })' \
+  $'le crédit de décembre couvre la TVA de janvier'
+prouver $'P397B — la prévision ignore le crédit que le cabinet a déposé' modules/socle/moteur/core-2.js \
+  $'vatChain(data, company, yy, mois, o.creditDepose)[mois - 1]' $'vatChain(data, company, yy, mois)[mois - 1]' $'le crédit rangé au 436400 dans ses livres est lu'
+prouver $'P397C — décembre pas encore déposé : le dépôt de novembre se perd au 1er janvier' modules/socle/moteur/core-2.js \
+  $'(mois.slice(0, 4) === precedente ? creditDepose(mois) : null)' $'null' $'le dépôt de décembre ouvre janvier'
+prouver $'P397D — dans un lot, la chaîne des dépôts prend la place de la nôtre' modules/socle/moteur/core-2.js \
+  $'`tva:chaine:${year}${depots ? `:${lus.join()}` : \'\'}`' $'`tva:chaine:${year}`' $'le dépôt de décembre ouvre janvier'
+prouver $'P397E — la prévision de l\'écran n\'est pas branchée sur les dépôts' modules/socle/ecrans/entreprise/app-1.js \
+  $'creditDepose: creditsDuCabinet(prevoirAvecLesLivres), ' $'' $'la page TVA de janvier part du crédit déposé en décembre'
+prouver $'P397F — la page TVA tait d\'où vient le crédit de janvier' modules/socle/ecrans/entreprise/app-2.js \
+  $'C.vatChain(data, company(), year, 12, creditDepose)' $'C.vatChain(data, company(), year, 12)' $'la page TVA de janvier part du crédit déposé en décembre'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
