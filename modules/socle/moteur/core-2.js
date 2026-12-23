@@ -1398,13 +1398,12 @@
     const ficheDe = (e, y, m) => { const k = `${e.id}|${y}-${m}`; return k in fiches ? fiches[k] : (fiches[k] = (() => { try { return computePayslip(e, saisieDeLaFiche(e, sPaie, { data, year: y, month: m }), sPaie) || {}; } catch (_) { return {}; } })()); };
     const aBulletin = new Set((data.payslips || []).map(sl => `${sl.employeeId}|${Number(sl.year)}-${Number(sl.month)}`));
     // (1.390.392, essai de l'agence, Y27) Le mois qui vient de finir, tant que ses bulletins manquent : la liste que l'accueil
-    // réclame (`missingPayslips`). Le 1er mai, les salaires d'avril quittaient la prévision le jour où ils étaient dus, et leurs
-    // retenues quittaient la déclaration du 28 : 6 236,527 DT de trop, toujours dans le sens qui rassure.
+    // réclame (`dejaDu.salaires`, remplie par la paie). Le 1er mai, les salaires d'avril quittaient la prévision le jour où ils
+    // étaient dus, et leurs retenues quittaient la déclaration du 28 : 6 236,527 DT de trop, toujours dans le sens qui rassure.
     const finAvant = addDays(`${t.slice(0, 7)}-01`, -1);
     const sansBulletin = (y, m) => {
       const debut = `${y}-${pad2(m)}-01`, fin = addDays(debut, daysInMonth(y, m) - 1);
-      // Quand rien ne dit depuis quel mois la paie se fait ici (`debutDePaie`), aucun salaire n'est inventé en retard.
-      if (fin === finAvant) return debutDePaie(data) ? missingPayslips(data, y, m, { reclamer: true }).filter(e => e.active !== false) : [];
+      if (fin === finAvant) return dejaDu.salaires(data, y, m);
       if (fin < t) return [];
       return (data.employees || []).filter(e => !(e.active === false || (e.hireDate && e.hireDate > fin) || (e.endDate && e.endDate < debut)) && !aBulletin.has(`${e.id}|${y}-${m}`));
     };
@@ -1478,9 +1477,9 @@
       // (1.390.392, Y27) Le trimestre de CNSS échu et pas marqué déposé, comme la TVA : dû aujourd'hui, et ses quatre-vingt-quinze
       // jours (plus vieux, le calendrier et la Paie le réclament ; la prévision n'invente pas une dette de deux ans).
       const cotisationsPrevues = (yy, mois) => mois.reduce((a, mo) => sansBulletin(yy, mo).reduce((b, e) => { const x = ficheDe(e, yy, mo); return round3(b + (x.cnssEmployee || 0) + (x.cnssEmployer || 0) + (x.accident || 0)); }, a), 0);
-      if (cnss) socialDue(data, t).filter(x => x.kind === 'cnss' && x.late && x.dueDate >= addDays(t, -95) && !done.has(fiscalFilingId('cnss', x.dueDate)))
-        .forEach(x => events.push({ date: t, amount: -round3(x.amount + cotisationsPrevues(x.year, cnssDeclaration(data, x.year, x.quarter).months)), kind: 'fiscal', estime: true, late: true,
-          label: `${cnss.label} — ${quarterLabel(x.quarter)} ${x.year} (en retard)`, id: x.id }));
+      if (cnss) dejaDu.cotisations(data, t).filter(x => x.dueDate >= addDays(t, -95) && !done.has(fiscalFilingId('cnss', x.dueDate)))
+        .forEach(x => events.push({ date: t, amount: -round3(x.amount + cotisationsPrevues(x.year, x.months)), kind: 'fiscal', estime: true, late: true,
+          label: `${cnss.label} — ${x.label} (en retard)`, id: x.id }));
       if (cnss) {
         let d = nextDeadline(cnss, t), garde = 0;
         while (d && d <= horizon && garde++ < 6) {

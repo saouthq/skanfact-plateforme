@@ -26,6 +26,11 @@
   const EXTRA_TYPES = ['proforma', 'commande', 'livraison', 'contrat'];
   const SALES_TYPES = ['facture', 'avoir'];
 
+  // (1.390.392 ; docs/cadrage/17-rangement.md § 2) Ce qu'un module sait déjà dû, et que la prévision de trésorerie compte : la
+  // paie remplit ces deux points (modules/personnel/moteur/core-paie.js) ; sans elle, il n'y a rien à compter.
+  const dejaDu = { salaires: (_data, _annee, _mois) => [], cotisations: (_data, _jour) => [] };
+  const poserDejaDu = points => { Object.assign(dejaDu, points); };
+
   // Réglages d'une entreprise. Volontairement vides : SkanFact ne présuppose aucune société,
   // l'assistant de première utilisation les remplit. Voir onboarding dans app.js.
   const DEFAULT_COMPANY = {
@@ -3125,7 +3130,8 @@
           ht: t.base.totalHT, tva: t.base.totalVAT, deductible: round3(t.base.deductibleVAT - deductibleAcompte.total), deductibleAcompte: deductibleAcompte.total, fees: t.base.fees,
           ttc: t.base.totalTTC, rs: t.base.withholding, net: t.base.netToPay,
           currency: t.currency, rate: t.rate,
-          status: purchaseStatus(p, company, '9999-12-31', data), subject: p.subject || ''
+          // (1.390.392, essai de la boutique, S41) Le statut du jour : toute facture à payer s'y lisait « retard », échue ou non.
+          status: purchaseStatus(p, company, today(), data), subject: p.subject || ''
         };
       });
   }

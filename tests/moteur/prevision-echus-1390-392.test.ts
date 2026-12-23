@@ -73,6 +73,23 @@ describe('1.390.392 — ce qui est échu reste dû dans la prévision', () => {
     expect(prevu(d, '2029-05-02').late.sansBulletin).toHaveLength(1);
   });
 
+  it('un mois plus ancien, sans bulletin, n\'est ni réclamé ni estimé : la prévision suit ce que l\'accueil réclame', () => {
+    const d = agence(), s = C.payrollSettings(d), f = prevu(d, '2029-06-04', {}), long = C.cashForecast(d, d.company, 60, '2029-06-04') as Obj;
+    const cotisations = d.employees.reduce((a: number, e: Obj) => { const x = C.computePayslip(e, C.saisieDeLaFiche(e, s, { data: d, year: 2029, month: 5 }), s); return a + (x.cnssEmployee || 0) + (x.cnssEmployer || 0) + (x.accident || 0); }, 0);
+    // Le 4 juin : mai manque et se compte ; avril, plus ancien, non. La CNSS du 2e trimestre porte donc mai et juin.
+    expect(f.late.sansBulletin.map((e: Obj) => e.id)).toEqual(['e1@2029-05', 'e2@2029-05']);
+    expect(-long.events.find((e: Obj) => e.id === 'cnss-2029-T2').amount).toBeCloseTo(2 * cotisations, 2);
+  });
+
+  // (S41, essai de la boutique) Comptabilité → Achats marquait « retard » deux factures qui échoient dans quatre et dix-huit jours.
+  it('le journal des achats dit « à payer » avant l\'échéance, « retard » après', () => {
+    const d = agence(), jour = C.today(), ligne = [{ label: 'Écran', qty: 1, unitPrice: 340.5, vatRate: 19 }];
+    const achat = (id: string, dueDate: string): Obj => ({ id, kind: 'facture', supplierId: 's1', number: id, date: C.addDays(jour, -40), dueDate, currency: 'DT', lines: ligne, fees: 0, payments: [] });
+    d.purchases.push(achat('a-venir', C.addDays(jour, 4)), achat('jour-meme', jour), achat('echue', C.addDays(jour, -1)));
+    const statuts = C.purchaseJournal(d, d.company, { from: C.addDays(jour, -60), to: jour }).map((r: Obj) => [r.number, r.status]);
+    expect(Object.fromEntries(statuts)).toEqual({ 'a-venir': 'à payer', 'jour-meme': 'à payer', echue: 'retard' });
+  });
+
   it('un salarié saisi ce mois-ci, ou sorti avant, ne laisse pas de salaire en retard ; en janvier, décembre se lit', () => {
     const d = agence();
     d.employees[1].endDate = '2029-03-31';

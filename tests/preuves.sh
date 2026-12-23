@@ -23202,11 +23202,11 @@ prouver 'paie 10.1-4 b : la part paie d'"'"'un mois sans bulletins n'"'"'est pas
   '              sal = round3(sansBulletin(yy, mois).reduce(' '              void (sansBulletin(yy, mois).reduce(' \
   "$PTR2"
 prouver 'paie 10.1-4 c : la CNSS du trimestre ne compte que les bulletins faits' modules/socle/moteur/core-2.js \
-  'const total = c ? round3(c.months.reduce(' 'const total = c ? round3([].reduce(' \
+  'const total = c ? round3(c.total + cotisationsPrevues(' 'const total = c ? round3(c.total + 0 * cotisationsPrevues(' \
   "$PTR2"
 prouver 'paie 10.1-4 d : un mois passé sans bulletin estimé aux impôts, pas au salaire' modules/socle/moteur/core-2.js \
   '      if (fin < t) return [];' '      if (false) return [];' \
-  "$PTR2"
+  'un mois plus ancien, sans bulletin, n'"'"'est ni réclamé ni estimé'
 prouver 'paie 10.1-4 e : un salarié sorti estimé après sa sortie' modules/socle/moteur/core-2.js \
   ' || (e.endDate && e.endDate < debut)) && !aBulletin' ') && !aBulletin' \
   "$PTR2"
@@ -36570,8 +36570,8 @@ prouver $'V10IN l\'accueil du magasinier compte des factures qu\'il ne lit pas' 
   $'const voitFactures = true, voitAchats = true;' \
   $'le magasinier ne voit ni coût'
 prouver $'V10IO l\'accueil réannonce la TVA que le cabinet a déposée' modules/socle/ecrans/entreprise/app-1.js \
-  $'tvaEchue: !tvaChezCabinet(), deposeeAilleurs: tvaDeposeeParLeCabinet });' \
-  $'tvaEchue: !tvaChezCabinet() });' \
+  $'tvaEchue: !tvaChezCabinet(), deposeeAilleurs: tvaDeposeeParLeCabinet, treso' \
+  $'tvaEchue: !tvaChezCabinet(), treso' \
   $'la ligne, le panneau, la pastille'
 prouver $'V10IP le calendrier ignore une déclaration déposée ailleurs' modules/socle/moteur/core-2.js \
   $'|| !!(typeof ailleurs === \'function\' && ailleurs(r.id, date));' \
@@ -38885,18 +38885,32 @@ prouver $'V35M — le lecteur des tableurs part avec la première ouverture' web
 
 # 1.390.392 — la prévision oubliait ce qui est déjà échu côté État et salaires (Y27).
 prouver $'V21R — les salaires du mois fini sans bulletin quittent la prévision' modules/socle/moteur/core-2.js \
-  $'if (fin === finAvant) return debutDePaie(data) ?' $'if (false) return debutDePaie(data) ?' $'le solde prévu au 15 juin est le même, lu chaque jour'
+  $'if (fin === finAvant) return dejaDu.salaires(' $'if (false) return dejaDu.salaires(' $'le solde prévu au 15 juin est le même, lu chaque jour'
 prouver $'V21S — la CNSS échue quitte la prévision' modules/socle/moteur/core-2.js \
-  $'if (cnss) socialDue(data, t).filter(' $'if (false) socialDue(data, t).filter(' $'le solde prévu au 15 juin est le même, lu chaque jour'
+  $'if (cnss) dejaDu.cotisations(data, t).filter(' $'if (false) dejaDu.cotisations(data, t).filter(' $'le solde prévu au 15 juin est le même, lu chaque jour'
 prouver $'V21T — chez un cabinet, la déclaration en retard se compte sans regarder ses livres' modules/socle/moteur/core-2.js \
   $'.filter(x => typeof o.tvaEchue !== \'function\' || o.tvaEchue(x.mois))' $'' $'marqué déposé, payé ou établi : la ligne sort, une seule fois'
 prouver $'V21U — en janvier, décembre ne se lit pas' modules/socle/moteur/core-2.js \
   $'m = ((m0 + 12) % 12) + 1;' $'m = (m0 % 12) + 1;' $'un salarié saisi ce mois-ci, ou sorti avant'
-prouver $'V21V — un salaire inventé en retard quand rien ne dit depuis quand la paie se fait ici' modules/socle/moteur/core-2.js \
-  $'if (fin === finAvant) return debutDePaie(data) ?' $'if (fin === finAvant) return true ?' $'un salarié saisi ce mois-ci, ou sorti avant'
+prouver $'V21V — un salaire inventé en retard quand rien ne dit depuis quand la paie se fait ici' modules/personnel/moteur/core-paie.js \
+  $'salaires: (data, y, m) => (debutDePaie(data) ?' $'salaires: (data, y, m) => (true ?' $'un salarié saisi ce mois-ci, ou sorti avant'
 prouver $'V21X — la Trésorerie tait les déclarations en retard qu\'elle compte' modules/socle/ecrans/entreprise/app-2.js \
   $'        dusFisc.length ? `<li class="tr-s" id="tr-s-fisc-l">' $'        false ? `<li class="tr-s" id="tr-s-fisc-l">' \
   $'les salaires du mois passé sans bulletin et la déclaration en retard se lisent dans « À surveiller »'
+prouver $'V21ZB — le journal des achats dit « retard » avant l\'échéance' modules/socle/moteur/core-1.js \
+  $'status: purchaseStatus(p, company, today(), data), subject' $'status: purchaseStatus(p, company, \'9999-12-31\', data), subject' \
+  $'le journal des achats dit « à payer » avant l\'échéance, « retard » après'
+# 1.390.392 — trois fautes de la dernière relecture avant la mise en ligne.
+prouver $'V21Y — « une version neuve ? » remplace la page gardée par une page sans ses fichiers' web/public/sw.js \
+  $'if (r.ok && e.request.cache !== \'no-store\') {' $'if (r.ok) {' $'« une version neuve ? » ne remplace pas la page gardée'
+prouver $'V21Z — le second scan d\'une pièce en euros redivise le prix' modules/socle/ecrans/entreprise/app-1.js \
+  $'${deja ? C.money(Number(deja.unitPrice) || 0, cur) : prixAffiche(it)} HT' $'${deja ? enDevise(Number(deja.unitPrice) || 0) : prixAffiche(it)} HT' \
+  $'sur une pièce en euros, le second scan dit le même prix que le premier'
+prouver $'V21ZA — l\'écran des factures lues prend le nom de la lecture du support' \
+  $'modules/socle/ecrans/entreprise/lecture.js|||modules/socle/ecrans/entreprise/app-1.js' \
+  $'window.SkanLecturePiece = function (o) {|||window.SkanLecturePiece && !ecranLecture) ecranLecture = window.SkanLecturePiece({' \
+  $'window.SkanLecture = window.SkanLecturePiece = function (o) {|||window.SkanLecturePiece && !ecranLecture) ecranLecture = window.SkanLecturePiece({' \
+  $'la propriétaire voit les pages lues et retire l\'accès ; la page suivante du support se ferme'
 # 1.390.392 — l'espace du client (remarques de Skander, 23/12) : la phrase d'un devis suit son état.
 prouver $'V21W — un devis déjà accepté dit encore comment l\'accepter' web/public/espace/espace.js \
   $'const suite = d.statut === \'en_attente\' ? L.accepter :' $'const suite = d.statut ? L.accepter :' \

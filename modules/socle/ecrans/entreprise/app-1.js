@@ -8580,7 +8580,7 @@
             else {
               const deja = ajouterTel(it, true); ajoutes++;
               $('.ts-art', vue).textContent = `${it.label} · ${deja ? `quantité ${pct(deja.qty)}` : 'ajouté'}`;
-              $('.ts-sous', vue).textContent = `${deja ? enDevise(Number(deja.unitPrice) || 0) : prixAffiche(it)} HT · scanne-le encore : la quantité monte`;
+              $('.ts-sous', vue).textContent = `${deja ? C.money(Number(deja.unitPrice) || 0, cur) : prixAffiche(it)} HT · scanne-le encore : la quantité monte`;
               $('[data-ts-ok]', vue).textContent = `Terminer · ${pl(ajoutes, 'article ajouté', 'articles ajoutés')}`;
             }
           }
@@ -19033,7 +19033,7 @@
   // attend, une fois. Une page qui en a besoin d'emblée (la pile, un achat lu repris) dit « Un instant… », puis se dessine.
   let ecranLecture = null;
   const chargerLecture = () => (ecranLecture ? Promise.resolve(true) : Promise.all([chargerScript('lecture-piece.js'), chargerScript('lecture.js')]).then(([calcul, ecran]) => {
-    if (calcul && ecran && window.SkanLecture && !ecranLecture) ecranLecture = window.SkanLecture({
+    if (calcul && ecran && window.SkanLecturePiece && !ecranLecture) ecranLecture = window.SkanLecturePiece({
       $, $$, apresLeDoigt, argentLu, bindCombo, bindDateFields, bridge, C, closedBlock, combo, company, confirmDialog, dateFieldHtml,
       deepCopy, delaiAchat, enLecture, envoyerAuCabinet, field, fileSize, formValues, fournisseurDuLu, fournisseursEnService, frChiffre, h,
       ICONE_CHEVRON, lbl, lfIc, licenceBlock, lireChiffre, modal, navigate, newPurchase, nomSimple, ouvrirDeLaPile,
