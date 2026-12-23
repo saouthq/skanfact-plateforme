@@ -18387,69 +18387,50 @@
     return der ? der.category : '';
   };
   const choixDe = it => serie.choix[it.id] || (serie.choix[it.id] = {});
-  // La lecture, avec ce que la personne a tranché ou corrigé : une copie, jamais la lecture gardée dans la pile.
-  function luAvecChoix(it) {
-    const c = choixDe(it), lu = deepCopy(it.lecture || {});
-    lu.lines = (lu.lines || []).map(l => ({ ...l }));
-    (lu.doutes || []).forEach((d, i) => {
-      const v = c['d' + i];
-      if (v == null) return;
-      if (d.champ === 'numero') lu.number = v;
-      else if (d.champ === 'date') lu.date = v;
-      else if (d.champ === 'echeance') lu.dueDate = v;
-      else if (d.ligne && lu.lines[d.ligne - 1]) {
-        const l = lu.lines[d.ligne - 1];
-        if (d.champ === 'quantite') l.qty = v; else if (d.champ === 'prixUnitaire') l.unitPrice = v; else if (d.champ === 'tauxTva') l.vatRate = v;
-      }
-    });
-    if (c.number != null) lu.number = c.number;
-    if (c.date) lu.date = c.date;
-    return lu;
-  }
-  // L'achat que la facture deviendra : celui que la saisie ferait de la même lecture (C.ocrToPurchase, newPurchase, le stock
-  // reconnu à son article suivi, l'échéance du délai du fournisseur), sa photo jointe telle qu'elle est déjà déposée.
+  // L'achat que la facture deviendra : celui que la saisie ferait de la même lecture (`C.examenLecture`, avec ce que la personne
+  // a tranché ; newPurchase, le stock reconnu à son article suivi, l'échéance du délai du fournisseur), sa photo jointe telle
+  // qu'elle est déjà déposée. La lecture gardée dans la pile ne change pas.
   function achatDeLaPile(it) {
-    const c = choixDe(it), lu = luAvecChoix(it), prep = C.ocrToPurchase(lu, data);
+    const c = choixDe(it), X = C.examenLecture(it.lecture || {}, c, data), prep = X.prep;
+    if (c.number != null) prep.head.number = c.number;
+    if (c.date) prep.head.date = c.date;
     const supplierId = c.supplierId || prep.head.supplierId || '';
     const p = newPurchase(prep.head.kind, supplierId);
     Object.assign(p, { number: prep.head.number, date: prep.head.date, subject: prep.head.subject, fees: prep.head.fees || 0, lines: prep.lines,
       category: c.category != null ? c.category : categorieHabituelle(supplierId), attachments: it.piece ? [it.piece] : [] });
     if (prep.head.currency && C.normCurrency(prep.head.currency) !== C.normCurrency(company().currency || 'TND')) Object.assign(p, { currency: prep.head.currency, exchangeRate: '' });
-    p.dueDate = prep.head.dueDate || (p.kind === 'avoir' ? '' : C.addDays(p.date, delaiAchat(supplierId)));
+    p.dueDate = p.kind === 'avoir' ? '' : prep.head.dueDate || C.addDays(p.date, delaiAchat(supplierId));
     const sup = supplierId ? supplierById(supplierId) : null;
     p.withholdingRate = sup ? C.tauxRetenueFournisseur(sup, p.date) : 0;
     if (p.kind === 'avoir' && prep.head.refFacture) {
-      const f = (data.purchases || []).find(x => x.kind !== 'avoir' && x.number === prep.head.refFacture && (!supplierId || x.supplierId === supplierId));
-      if (f) p.achatLie = f.id;
+      const f = (data.purchases || []).find(x => !C.PURCHASE_LIES.includes(x.kind) && x.number === prep.head.refFacture && (!supplierId || x.supplierId === supplierId));
+      if (f) Object.assign(p, { achatLie: f.id, tvaRecuperable: C.tvaRecuperable(f, company()) });
     }
     p.lines.forEach(l => {
       if (l.itemId || l.destination === 'stock') return;
       const art = (data.catalog || []).find(x => x.tracked && nomSimple(x.label) && nomSimple(x.label) === nomSimple(l.label));
       if (art) Object.assign(l, { itemId: art.id, destination: 'stock' });
     });
-    return { p, prep, lu };
+    return { p, prep, X };
   }
   // Ce qui reste à revoir sur une facture, en mots ; `cle` : sans (rien à revoir), revoir, deja (déjà saisie ?), pas (pas lue).
   function examenPile(it) {
     if (it.statut !== 'lue') return { cle: 'pas', raisons: [it.motif || 'L\'IA ne l\'a pas lue.'] };
-    const { p, prep, lu } = achatDeLaPile(it);
+    const { p, prep, X } = achatDeLaPile(it);
     const c = choixDe(it), cur = p.currency || company().currency;
-    const raisons = [];
-    if (!p.supplierId) raisons.push(prep.head.supplierName ? `« ${prep.head.supplierName} » n'est pas dans tes fournisseurs` : 'aucun fournisseur lu');
-    if (!p.number) raisons.push('aucun numéro lu');
-    const ouverts = (lu.doutes || []).filter((d, i) => c['d' + i] == null).length;
-    if (ouverts) raisons.push(pl(ouverts, 'case douteuse', 'cases douteuses'));
     const autre = autreAcheteurDe(it.lecture);
-    if (autre && !c.autreOk) raisons.push(`adressée au matricule ${autre}`);
-    const t = C.purchaseTotals(p, company());
-    const lu3 = lu.totalTTC != null && lu.totalTTC !== '' ? Number(lu.totalTTC) : null;
-    const juste = lu3 == null ? null : Math.abs(t.totalTTC - lu3) < 0.0005 || Math.abs(t.netToPay - lu3) < 0.0005;
-    if (juste === false) raisons.push(`le total recalculé (${C.money(t.totalTTC, cur)}) n'est pas le total lu (${C.money(lu3, cur)})`);
+    const lu = { cases: casesDeLecture(X, c.autreOk ? '' : autre), lu: X.calcul.lu }, { reste, controle } = resteDeLecture(lu, p);
+    // (1.390.387) Les mêmes cases que la lecture d'une seule facture : un taux non écrit, un avoir, un total qui ne tombe pas
+    // sur le net à payer, un total illisible la sortent des « sans doute ».
+    const ouverts = reste.filter(x => x.type === 'doute').length;
+    const raisons = reste.filter(x => !['doute', 'deja', 'fournisseur', 'devise'].includes(x.type)).map(x => x.phrase);
+    if (!p.supplierId) raisons.unshift(prep.head.supplierName ? `« ${prep.head.supplierName} » n'est pas dans tes fournisseurs` : 'aucun fournisseur lu');
+    if (ouverts) raisons.push(pl(ouverts, 'case douteuse', 'cases douteuses'));
     if (C.missingRate(p, company())) raisons.push(`en ${p.currency} : le taux de change manque`);
     if (C.isClosedDate(data, p.date)) raisons.push('datée dans un mois clôturé');
-    if (p.date > C.today()) raisons.push('datée dans le futur');
     const jumeau = C.achatDoublon(data, p);
-    return { cle: jumeau ? 'deja' : raisons.length ? 'revoir' : 'sans', p, prep, lu, raisons, jumeau, t, juste, lu3, autre };
+    // `points` : chaque case douteuse compte pour elle, comme à l'écran (« 2 cases douteuses » n'est qu'une raison).
+    return { cle: jumeau ? 'deja' : raisons.length ? 'revoir' : 'sans', points: raisons.length + Math.max(0, ouverts - 1), p, prep, X, reste, controle, raisons, jumeau, t: C.purchaseTotals(p, company()), juste: controle ? controle.juste : null, autre, cur };
   }
   const SERIE_ETATS = { sans: ['Sans doute', 'payée'], revoir: ['À revoir', 'partielle'], deja: ['Déjà saisie ?', 'partielle'], pas: ['Pas lue', 'retard'] };
   function listeSerie() {
@@ -18476,6 +18457,8 @@
       const t = C.purchaseTotals(e.jumeau, company());
       if (!await confirmDialog(`La facture n° ${p.number} de ${supplierName(p.supplierId)} est déjà dans tes achats (celle du ${C.fmtDate(e.jumeau.date)}, ${C.money(t.totalTTC, e.jumeau.currency || company().currency)}). La saisir une seconde fois compterait deux fois sa TVA et sa charge.`, 'L\'enregistrer quand même', true, { titre: 'Cette facture est déjà saisie' })) return false;
     }
+    // (1.390.387) Ce que la lecture laisse ouvert se redemande ici aussi (le bouton comme la touche Entrée).
+    if (!await lectureOk(e.reste)) return false;
     data.purchases.push(deepCopy(p));
     data.aVerifier = (data.aVerifier || []).filter(x => x.id !== it.id);
     delete serie.choix[it.id];
@@ -18547,19 +18530,31 @@
     const cases = [];
     const ajouter = (cle, nom, html, revoir) => cases.push({ cle, nom, html, revoir, zone: zones[cle] || null });
     if (e.cle !== 'pas') {
-      const lu = e.lu, doutes = lu.doutes || [];
-      const doutesDe = champs => doutes.map((d, i) => ({ d, i })).filter(x => champs.includes(x.d.champ));
-      const puces = list => list.map(({ d, i }) => `<div class="vs-doute"><span>${h(d.raison || 'à vérifier')} :</span>${(d.valeurs || []).map(v => `<button type="button" class="btn btn-sm${c['d' + i] === v.valeur ? ' btn-primary' : ''}" data-vs-doute="${i}" data-v="${h(v.valeur)}">${h(v.valeur)}${v.juste ? ' ✓' : ''}</button>`).join('')}</div>`).join('');
+      // (1.390.387) Les doutes de `C.examenLecture` : le rang d'une ligne part de 0 (un doute sur la deuxième ligne s'affichait
+      // sous la première, et la changeait).
+      const X = e.X, doutes = X.doutes, nb = x => C.money(x, null, C.decimalsFor(cur));
+      const doutesDe = champs => doutes.filter(d => d.source === 'ia' && champs.includes(d.champ));
+      const ouvert = L => L.some(d => d.ouvert);
+      const puces = (list, dire) => list.map(d => `<div class="vs-doute"><span>${h(d.raison || (d.source === 'taux' ? 'taux non écrit, à trancher' : d.source === 'nature' ? 'à confirmer' : 'à vérifier'))} :</span>${d.valeurs.map((v, k) => `<button type="button" class="btn btn-sm${d.choisi === v.valeur ? ' btn-primary' : ''}" data-vs-doute="${h(d.cle)}" data-v="${h(v.valeur)}">${h(dire ? dire(v.valeur) : valeursLues(d)[k])}${v.juste ? ' ✓' : ''}</button>`).join('')}</div>`).join('');
+      const enPct = v => `${pct(v)} %`;
       const fourn = e.p.supplierId ? `<b>${h(supplierName(e.p.supplierId))}</b><small>${c.supplierId ? 'choisi' : 'reconnu'}${e.prep.head.matricule ? ` · MF ${h(e.prep.head.matricule)} lu` : ''}</small>`
         : `<b>${h(e.prep.head.supplierName || 'aucun lu')}</b><small>pas dans tes fournisseurs</small>${e.prep.head.supplierName ? `<button type="button" class="btn btn-sm btn-primary" id="vs-creer">Créer « ${h(e.prep.head.supplierName)} »</button>` : ''}`;
-      ajouter('supplier', 'Fournisseur', `${fourn}<select id="vs-four" aria-label="Choisir le fournisseur"><option value="">ou choisir…</option>${(data.suppliers || []).filter(s => !s.archived).map(s => `<option value="${h(s.id)}"${s.id === e.p.supplierId ? ' selected' : ''}>${h(s.name)}</option>`).join('')}</select>${puces(doutesDe(['fournisseur', 'matricule']))}`, !e.p.supplierId || doutesDe(['fournisseur', 'matricule']).some(x => c['d' + x.i] == null));
-      ajouter('number', 'N° de facture', `<input id="vs-num" value="${h(e.p.number || '')}" aria-label="Numéro de la facture">${it.lecture.ou && it.lecture.ou.number ? `<small>lu : « ${h(it.lecture.ou.number)} »</small>` : ''}${puces(doutesDe(['numero']))}`, !e.p.number || doutesDe(['numero']).some(x => c['d' + x.i] == null));
-      ajouter('date', 'Date', `<input id="vs-date" type="date" value="${h(e.p.date || '')}" aria-label="Date de la facture">${puces(doutesDe(['date', 'echeance']))}`, C.isClosedDate(data, e.p.date) || e.p.date > C.today() || doutesDe(['date']).some(x => c['d' + x.i] == null));
+      const dF = doutesDe(['fournisseur', 'matricule']), dN = doutesDe(['numero']), dD = doutesDe(['date', 'echeance']), dT = doutesDe(['totalHT', 'totalTVA', 'totalTTC']);
+      ajouter('supplier', 'Fournisseur', `${fourn}<select id="vs-four" aria-label="Choisir le fournisseur"><option value="">ou choisir…</option>${(data.suppliers || []).filter(s => !s.archived).map(s => `<option value="${h(s.id)}"${s.id === e.p.supplierId ? ' selected' : ''}>${h(s.name)}</option>`).join('')}</select>${puces(dF)}`, !e.p.supplierId || ouvert(dF));
+      const nature = doutes.filter(d => d.source === 'nature');
+      if (nature.length) ajouter('nature', 'Nature', `<b>${e.p.kind === 'avoir' ? 'Avoir fournisseur' : 'Facture'}</b><small>${e.p.kind === 'avoir' ? `il diminue ce que tu dois au fournisseur${e.p.achatLie ? ` · il corrige ${h(e.prep.head.refFacture)}` : ''}` : 'choisi par toi'}</small>${puces(nature, v => (v === 'avoir' ? 'C\'est un avoir' : 'C\'est une facture'))}`, ouvert(nature));
+      ajouter('number', 'N° de facture', `<input id="vs-num" value="${h(e.p.number || '')}" aria-label="Numéro de la facture">${it.lecture.ou && it.lecture.ou.number ? `<small>lu : « ${h(it.lecture.ou.number)} »</small>` : ''}${puces(dN)}`, !e.p.number || ouvert(dN));
+      ajouter('date', 'Date', `<input id="vs-date" type="date" value="${h(e.p.date || '')}" aria-label="Date de la facture">${puces(dD)}`, C.isClosedDate(data, e.p.date) || e.p.date > C.today() || ouvert(dD));
+      const hors = horsListeLu(X);
       e.p.lines.forEach((l, i) => {
-        const dl = doutes.map((d, k) => ({ d, i: k })).filter(x => x.d.ligne === i + 1);
-        ajouter(`ligne:${i + 1}`, `Ligne ${i + 1}`, `<b>${h(l.label)}</b><small>${C.round3(l.qty)} × ${C.money(l.unitPrice, cur)} = ${C.money(C.round3(l.qty * l.unitPrice), cur)} · TVA ${l.vatRate} %${l.destination === 'stock' ? ' · en stock' : ''}</small>${puces(dl)}`, dl.some(x => c['d' + x.i] == null));
+        const dl = doutes.filter(d => d.ligne === i && d.source !== 'taux'), dt = doutes.filter(d => d.source === 'taux' && d.ligne === i), sansT = doutes.some(d => d.source === 'taux' && d.ouvert && d.lignes.includes(i)), h2 = hors.find(x => x.ligne === i);
+        const ttc = ecritTtc(X.calcul.lignes[i], l.qty, nb);
+        ajouter(`ligne:${i + 1}`, `Ligne ${i + 1}`, `<b>${h(l.label)}</b><small>${pct(C.round3(l.qty))} × ${C.money(l.unitPrice, cur)} = ${C.money((e.t.lines[i] || {}).ht || 0, cur)} · ${sansT ? 'TVA à trancher' : `TVA ${pct(l.vatRate)} %`}${l.destination === 'stock' ? ' · en stock' : ''}</small>${ttc ? `<small>${ttc}, hors taxes ici</small>` : ''}${h2 ? `<small>taux ${h(pct(h2.taux))} % lu : pas un taux proposé, mis à 19 %</small>` : ''}${puces(dl)}${puces(dt, enPct)}`, ouvert(dl) || ouvert(dt) || !!h2);
       });
-      ajouter('totalTTC', 'Total', `<b>${C.money(e.t.totalTTC, cur)}</b><small>${e.juste === true ? 'recalculé = total lu, au millime' : e.juste === false ? `le total lu est ${C.money(e.lu3, cur)} : vérifie les lignes, ou ouvre la saisie complète` : 'aucun total lu à comparer'}</small>${puces(doutesDe(['totalHT', 'totalTVA', 'totalTTC', 'totalLigne']))}`, e.juste === false);
+      const toute = doutes.filter(d => d.cle === 'taux');
+      if (toute.length) ajouter('taux', 'Taux de TVA', `<b>${toute[0].choisi != null ? `${h(pct(toute[0].choisi))} %` : `${h(pct((e.p.lines[toute[0].lignes[0]] || {}).vatRate))} % proposé`}</b><small>${toute[0].nulle ? 'la pièce n\'écrit aucune TVA' : 'la pièce ne l\'écrit pas'}${toute[0].choisi != null ? ' : choisi par toi' : ''}</small>${puces(toute, enPct)}`, ouvert(toute));
+      const ecartsT = e.reste.filter(x => x.type === 'ecart'), arrondi = Math.abs((e.controle && e.controle.arrondi) || 0);
+      ajouter('totalTTC', 'Total', `<b>${C.money(e.t.totalTTC, cur)}</b><small>${e.juste === true ? `recalculé = ${X.calcul.lu.net != null ? 'net à payer' : 'total'} de la pièce, ${arrondi ? `à ${nb(arrondi)} près (l'arrondi des lignes)` : `au ${C.decimalsFor(cur) === 3 ? 'millime' : 'centime'}`}` : e.juste === false ? `${h(ecartsT.map(x => x.phrase).join(' ; '))} : vérifie les lignes, ou ouvre la saisie complète` : 'aucun total à payer lu : compare avec la photo'}</small><small>HT ${nb(e.t.totalHT)} · TVA ${nb(e.t.totalVAT)}${e.t.fees ? ` · timbre ${nb(e.t.fees)}` : ''}</small>${puces(dT)}`, e.juste !== true || ouvert(dT));
       if (e.autre) ajouter('matricule', 'Adressée à', `<b>au matricule ${h(e.autre)}</b><small>pas celui de ton entreprise : vérifie qu'elle est bien à toi</small><label class="vs-ok"><input type="checkbox" id="vs-autre"${c.autreOk ? ' checked' : ''}> C'est bien ma facture</label>`, !c.autreOk);
     }
     const marques = cases.filter(x => x.zone).map(x => `<button type="button" class="vs-marque${x.revoir ? ' revoir' : ''}${serie.champ === x.cle ? ' on' : ''}" data-vs-marque="${h(x.cle)}" aria-label="Repère ${cases.indexOf(x) + 1} : ${h(x.nom)}" style="left:${x.zone[0] / 10}%;top:${x.zone[1] / 10}%;width:${x.zone[2] / 10}%;height:${x.zone[3] / 10}%"><span>${cases.indexOf(x) + 1}</span></button>`).join('');
@@ -18582,7 +18577,7 @@
           <p class="small muted vs-aide">Molette ou pincement pour zoomer, glisser pour se déplacer. Un clic sur une case à droite amène la photo dessus, agrandie. Orange : à revoir · vert : lu.</p>
         </section>
         <section class="vs-lu card" aria-label="Ce que l'IA a lu">
-          <div class="vs-lu-t"><b>Facture ${rang + 1} sur ${pile.length}</b><span class="badge ${ton}">${e.cle === 'revoir' ? pl(e.raisons.length, 'point à revoir', 'points à revoir') : etat}</span></div>
+          <div class="vs-lu-t"><b>Facture ${rang + 1} sur ${pile.length}</b><span class="badge ${ton}">${e.cle === 'revoir' ? pl(e.points, 'point à revoir', 'points à revoir') : etat}</span></div>
           ${e.cle === 'pas' ? `<div class="bandeau ambre"><span class="txt"><b>L'IA n'a pas lu cette facture</b><span>${h(e.raisons[0])}</span></span></div>` : ''}
           ${e.cle === 'deja' ? `<div class="bandeau ambre"><span class="txt"><b>Déjà saisie ?</b><span>Le n° ${h(e.p.number)} est déjà dans tes achats, le ${h(C.fmtDate(e.jumeau.date))}. L'enregistrer une seconde fois compterait deux fois sa TVA.</span></span></div>` : ''}
           ${cases.map((x, i) => `<div class="vs-case${x.revoir ? ' revoir' : ''}${serie.champ === x.cle ? ' on' : ''}" data-vs-ligne="${h(x.cle)}"><button type="button" class="vs-num" data-vs-viser="${h(x.cle)}" aria-label="Montrer « ${h(x.nom)} » sur la photo"${x.zone ? '' : ' disabled title="L\'IA n\'a pas situé cette case sur la photo"'}>${i + 1}</button><div class="vs-c"><span class="vs-c-n">${h(x.nom)}</span>${x.html}</div></div>`).join('')}
@@ -18604,7 +18599,7 @@
     $('#vs-quitter').onclick = () => navigate('#/achats');
     $$('[data-vs-filtre]').forEach(b => { b.onclick = () => { serie.filtre = b.dataset.vsFiltre; redessiner(); }; });
     $$('[data-vs-item]').forEach(b => { b.onclick = () => { serie.id = b.dataset.vsItem; serie.champ = ''; redessiner(); }; });
-    $$('[data-vs-doute]').forEach(b => { b.onclick = () => { c['d' + b.dataset.vsDoute] = b.dataset.v; redessiner(); }; });
+    $$('[data-vs-doute]').forEach(b => { b.onclick = () => { c[b.dataset.vsDoute] = b.dataset.v; redessiner(); }; });
     const parCle = cle => cases.find(x => x.cle === cle);
     $$('[data-vs-viser]').forEach(b => { b.onclick = () => { const x = parCle(b.dataset.vsViser); viserZone(b.dataset.vsViser, x && x.zone); }; });
     $$('[data-vs-marque]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); viserZone(b.dataset.vsMarque, null); const l = $(`[data-vs-ligne="${CSS.escape(b.dataset.vsMarque)}"]`); if (l) l.scrollIntoView({ block: 'nearest' }); }; });
@@ -18700,7 +18695,7 @@
     if (!lot.length) return;
     const cur = company().currency;
     const ttc = C.round3(lot.reduce((t, x) => t + x.e.t.totalTTC, 0)), tva = C.round3(lot.reduce((t, x) => t + (x.e.t.totalVAT || 0), 0));
-    const oui = await confirmDialog(`Pour chacune, l'IA n'a aucun doute et SkanFact l'a vérifiée : le fournisseur est reconnu, elle est adressée à ton entreprise, le total recalculé tombe juste au millime, elle n'est pas déjà saisie, et son mois n'est pas clôturé. ${pl(lot.length, 'facture')}, ${C.money(ttc, cur)} TTC, dont ${C.money(tva, cur)} de TVA. Chacune entre avec sa photo jointe ; « Annuler » juste après les retire toutes.`, `Enregistrer les ${lot.length}`, false, { titre: `Enregistrer les ${pl(lot.length, 'facture')} sans doute ?` });
+    const oui = await confirmDialog(`Pour chacune, l'IA n'a aucun doute et SkanFact l'a vérifiée : le fournisseur est reconnu, elle est adressée à ton entreprise, le total recalculé tombe juste sur celui de la pièce, son taux de TVA y est écrit, elle n'est pas déjà saisie, et son mois n'est pas clôturé. ${pl(lot.length, 'facture')}, ${C.money(ttc, cur)} TTC, dont ${C.money(tva, cur)} de TVA. Chacune entre avec sa photo jointe ; « Annuler » juste après les retire toutes.`, `Enregistrer les ${lot.length}`, false, { titre: `Enregistrer les ${pl(lot.length, 'facture')} sans doute ?` });
     if (!oui) return;
     const crees = [], retires = [];
     lot.forEach(({ it, e }) => { data.purchases.push(deepCopy(e.p)); crees.push(e.p.id); retires.push(it); delete serie.choix[it.id]; });
@@ -19061,6 +19056,11 @@
       <div class="pile-barre"><span data-lot-barre style="width:${Math.round((l.faites / l.total) * 100)}%"></span></div>${dossierEnCours ? `<button type="button" class="btn btn-sm" id="pile-dossier">Le dossier « ${h(dossierEnCours.nom)} »</button>` : ''}</div>`;
   }
   const prochaineAVerifier = () => pileTriee().find(x => x.statut === 'lue') || null;
+  // (1.390.387) Une pièce ouverte depuis la pile, corrigée, gardée puis reprise : elle reste celle de la pile.
+  function reprendreDeLaPile(id) {
+    const it = id && (data.aVerifier || []).find(x => x.id === id);
+    if (it) pileAOuvrir = { id: it.id, piece: it.piece, lecture: it.lecture, ouverte: true };
+  }
   function ouvrirDeLaPile(it) {
     if (!it || !(data.aVerifier || []).some(x => x.id === it.id)) return;
     pileAOuvrir = { id: it.id, piece: it.piece, lecture: it.lecture };
@@ -20069,6 +20069,8 @@
       p.seuilRetenue = sr; refresh();
     }, () => {});
     const stored = isNew ? null : purchaseById(p.id);
+    // La facture de la pile que cette page a ouverte : un brouillon repris la retrouve, et l'enregistrer la retire de la pile.
+    const pileDe = isNew && pileAOuvrir ? pileAOuvrir.id : '';
     // Le brouillon d'un achat neuf se garde sur « mon ordinateur » seulement (la session gardée sur l'appareil).
     const brouillonPossible = isNew && bridge.brouillonAchat.garde();
     // Un achat daté d'un mois CLÔTURÉ se lit, se règle et reçoit son justificatif ; il ne se modifie
@@ -20115,7 +20117,7 @@
       // (1.160.0, maquette « Lue par l'IA · à vérifier ») Une pièce neuve remplie par l'IA le dit, en ambre tant qu'une case
       // reste à comparer avec la photo.
       if (!stored && luParIA && luParIA.teif) return '<span class="badge envoyée ed-pill">Lue depuis El Fatoora</span>';
-      if (!stored && luParIA) return luParIA.reste && luParIA.reste.length ? '<span class="badge partielle ed-pill">Lue par l\'IA · à vérifier</span>' : '<span class="badge envoyée ed-pill">Lue par l\'IA</span>';
+      if (!stored && luParIA) return resteDeLecture(luParIA, p).reste.length ? '<span class="badge partielle ed-pill">Lue par l\'IA · à vérifier</span>' : '<span class="badge envoyée ed-pill">Lue par l\'IA</span>';
       if (!stored) return '<span class="badge brouillon ed-pill">Brouillon</span>';
       if (!solde) return '';
       // (1.155.12, maquette achat) Les statuts de la maquette : à récupérer (bleu), sans justificatif (ambre, une dépense),
@@ -20314,9 +20316,8 @@
     // avoir à se faire rembourser, en retard, sans justificatif. Un seul à la fois, le plus urgent d'abord.
     // (27/10/2026, maquette achat) La pièce remplie depuis la lecture de l'IA : ce qui reste à vérifier sur la photo, ou, tout
     // tranché, que tout l'a été (et que les totaux tombent juste, seulement s'ils tombent juste).
-    const bandeauLuParIA = lu => (lu.reste.length
-      ? `<div class="bandeau ambre" id="ac-lu-ia" role="status">${lfIc('photo', 18, 2)}<span class="txt"><b>Lue par l'IA : ${pl(lu.reste.length, 'case')} à vérifier</b><span>La lecture n'est pas sûre ${h(lu.reste.length > 1 ? `${lu.reste.slice(0, -1).join(', ')} et ${lu.reste[lu.reste.length - 1]}` : lu.reste[0])}. ${lu.reste.length > 1 ? 'Elles sont marquées' : 'Elle est marquée'} en ambre ; compare avec ${lu.pdf ? 'le PDF' : 'la photo'} avant d'enregistrer.</span></span></div>`
-      : `<div class="bandeau info" id="ac-lu-ia" role="status">${lfIc('eclat', 18, 2)}<span class="txt"><b>Lue par l'IA${lu.tranches ? ', et tout a été vérifié' : ''}</b><span>${lu.tranches ? 'Les cases douteuses ont été tranchées à la lecture' : 'Aucune case douteuse à la lecture'}${lu.juste ? ` ; les totaux tombent juste au ${C.decimalsFor(C.normCurrency(p.currency || company().currency)) === 3 ? 'millime' : 'centime'}.` : ' ; vérifie les totaux sur la photo jointe.'}</span></span></div>`);
+    // (1.390.387) Recalculé à chaque frappe (`majBandeauLu`) : le doute s'éteint quand le total retombe, et se rallume s'il casse.
+    const bandeauLuParIA = lu => { const t = texteBandeauLu(lu, resteDeLecture(lu, p), p); return `<div class="bandeau ${t.ton}" id="ac-lu-ia" role="status">${lfIc(t.ic, 18, 2)}<span class="txt"><b>${h(t.titre)}</b><span>${h(t.corps)}</span></span></div>`; };
     // (27/10/2026, maquette achat « E-facture ») La pièce remplie depuis le fichier El Fatoora : d'où viennent les montants, et
     // ce que le fichier ne dit pas (la destination de chaque ligne).
     const bandeauLuTeif = lu => `<div class="bandeau info" id="ac-lu-ia" role="status">${lfIc('nuage', 18, 2)}<span class="txt"><b>Lue depuis le fichier El Fatoora du fournisseur : chaque montant vient du fichier${lu.signe ? ' signé' : ''}</b><span>Fournisseur, numéro, dates, lignes et TVA sont repris tels quels${(p.attachments || []).some(a => /\.xml$/i.test(a.name || '')) ? ' ; le fichier est joint comme justificatif' : ''}. Choisis la destination de chaque ligne (stock, charge, immobilisation) : le fichier ne la connaît pas.</span></span></div>`;
@@ -20572,11 +20573,19 @@
     };
     // Son état exact, gardé : le navigateur ne demande plus « quitter la page ? », et la sortie se fait sans question.
     let etatGardeAchat = '';
+    // (1.390.387) La lecture affichée et pas encore versée (« Ce que SkanFact a compris », la facture électronique, ou la photo
+    // que l'IA lit encore) : elle ne vit que sur la page, le formulaire dessous est vide. Quitter la perdait sans un mot. Elle
+    // compte maintenant comme une saisie : en quittant, elle se verse dans la pièce, son fichier se joint, et le brouillon garde
+    // le tout, doutes compris. Rend [valeurs, fichier, quoi, lecture], ce que « Remplir la pièce » donne aussi.
+    let lectureOuverte = null, etatRempli = '';
+    const tenirLecture = f => { lectureOuverte = f; reportDirty(); };
+    // Une facture de la pile « À vérifier » y est déjà gardée : rien à garder de plus tant que rien n'y a été changé à la main.
+    const dansLaPile = () => !!(isNew && pileAOuvrir && pileAOuvrir.ouverte) && (!!lectureOuverte || !etatRempli || JSON.stringify(p) === etatRempli);
     async function garderAchatMaintenant() {
-      if (!brouillonA || !aDuContenu()) return;
+      if (!brouillonA || !aDuContenu() || dansLaPile()) return;
       clearTimeout(brouillonTimer);
       const etat = JSON.stringify(p);
-      await brouillonA.garder({ p: deepCopy(p), payeeDep, le: Date.now() });
+      await brouillonA.garder({ p: deepCopy(p), payeeDep, le: Date.now(), ...(luParIA ? { lecture: deepCopy(luParIA) } : {}), ...(pileAOuvrir && pileAOuvrir.ouverte ? { pile: pileAOuvrir.id } : {}) });
       etatGardeAchat = etat;
       const g = $('#ac-garde'); if (g) g.hidden = false;
       reportDirty();
@@ -20600,30 +20609,53 @@
     const touchSansNoter = () => { garderPlusTard(); if (dirty) return; dirty = true; const el = $('#dirty-dot'); if (el) el.hidden = false; const ok = $('#ed-enreg'); if (ok) ok.hidden = true; majBarre(); enregistrerDevientPrincipal(); reportDirty(); };
     const touch = () => { noterModif(); garderPlusTard(); if (dirty) return; dirty = true; const el = $('#dirty-dot'); if (el) el.hidden = false; const ok = $('#ed-enreg'); if (ok) ok.hidden = true; majBarre(); enregistrerDevientPrincipal(); reportDirty(); };
     const untouch = () => { dirty = false; const el = $('#dirty-dot'); if (el) el.hidden = true; majBarre(); reportDirty(); };
-    setGuard({ dirty: () => dirty, get what() { return p.kind === 'depense' ? 'cette dépense' : p.kind === 'avoir' ? 'cet avoir' : p.kind === 'acompte' ? 'cet acompte' : 'cette facture d\'achat'; },
-      save: async () => { if (!validate() || !await doublonOk()) return false; const ok = persist(); if (ok) { creerFichesProposees(); untouch(); } return ok; },
-      manque: () => (!p.supplierId && p.kind !== 'depense') ? 'il manque le fournisseur' : !p.date ? 'il manque la date' : '',
+    setGuard({ dirty: () => (dirty || !!lectureOuverte) && !dansLaPile(), get what() { return p.kind === 'depense' ? 'cette dépense' : p.kind === 'avoir' ? 'cet avoir' : p.kind === 'acompte' ? 'cet acompte' : 'cette facture d\'achat'; },
+      save: async () => { if (lectureOuverte || !validate() || !await avantDEcrire()) return false; const ok = persist(); if (ok) { creerFichesProposees(); untouch(); } return ok; },
+      manque: () => lectureOuverte ? 'il reste à vérifier la lecture' : (!p.supplierId && p.kind !== 'depense') ? 'il manque le fournisseur' : !p.date ? 'il manque la date' : '',
       // Quitter une pièce NEUVE sans l'enregistrer : les fichiers déjà copiés pour elle n'appartiennent
       // à personne, on les retire. L'original de l'utilisateur, lui, ne bouge jamais.
       discard: () => { if (isNew) { oublierBrouillon(); (p.attachments || []).forEach(a => { try { bridge.removeAttachment(p.id, a.file); } catch (_) {} }); } },
       // (1.164.0, maquette achat « Quitter : l'achat est gardé ») Gardé sur cet appareil, l'achat neuf se quitte sans question ;
       // sur un poste qui ne garde rien, la question dit pourquoi elle se pose.
-      peutGarder: () => !!brouillonA && isNew && aDuContenu(),
-      estGarde: () => !!brouillonA && isNew && etatGardeAchat === JSON.stringify(p),
-      avantSortie: () => garderAchatMaintenant(),
+      peutGarder: () => !!brouillonA && isNew && (aDuContenu() || !!lectureOuverte),
+      estGarde: () => !!brouillonA && isNew && !lectureOuverte && etatGardeAchat === JSON.stringify(p),
+      avantSortie: async () => {
+        if (lectureOuverte) {
+          const [valeurs, file, , lu] = lectureOuverte();
+          lectureOuverte = null;
+          if (valeurs) verserLecture(valeurs);
+          if (lu) luParIA = lu;
+          if (bridge.piecesJointes !== false && file && file.path) await joindreFichier(file);
+        }
+        await garderAchatMaintenant();
+      },
       gardeTexte: () => `${motsDeNature(p.kind || 'facture').titre.replace(/^Nouvel(le)? /, '').replace(/^./, c => c.toUpperCase())} gardé${p.kind === 'depense' || p.kind === 'facture' || !p.kind ? 'e' : ''} sur cet appareil : « ${motsDePiece(p.kind).titre} » te proposera de ${p.kind === 'depense' || p.kind === 'facture' || !p.kind ? 'la' : 'le'} reprendre`,
-      rouvrir: () => { achatReprise = { hash: '#/achat/new', p: deepCopy(p), isNew: true, payeeDep }; navigate('#/achat/new'); },
-      posteSansGarde: () => isNew && !brouillonA && aDuContenu() });
+      rouvrir: () => { achatReprise = { hash: '#/achat/new', p: deepCopy(p), isNew: true, payeeDep, ...(luParIA ? { lecture: luParIA } : {}) }; reprendreDeLaPile(pileDe); navigate('#/achat/new'); },
+      posteSansGarde: () => isNew && !brouillonA && (aDuContenu() || !!lectureOuverte) });
 
     // --- lignes
     const body = $('#b-lines');
     // (1.160.0, maquette « Lue par l'IA · à vérifier ») Les cases que l'IA n'a pas lues avec sûreté restent en ambre sur la
     // pièce, jusqu'à ce qu'on les touche.
-    const marquesLues = luParIA && Array.isArray(luParIA.marques) ? luParIA.marques : [];
-    const estMarque = (i, k) => marquesLues.some(m => m.ligne === i && m.k === k);
-    const oterMarque = (i, k) => { const j = marquesLues.findIndex(m => m.ligne === i && m.k === k); if (j >= 0) marquesLues.splice(j, 1); };
+    // (1.390.387) Une case de la lecture est vue quand tous ses champs ont été touchés (`vu`), ou d'un « C'est juste ».
+    const casesLues = luParIA && Array.isArray(luParIA.cases) ? luParIA.cases : [];
+    const estMarque = (i, k) => casesLues.some(c => !c.vu && c.marques.some(m => m.ligne === i && m.k === k));
+    const oterMarque = (i, k) => casesLues.forEach(c => { const n = c.marques.length; c.marques = c.marques.filter(m => !(m.ligne === i && m.k === k)); if (n && !c.marques.length) c.vu = true; });
+    const majBandeauLu = () => {
+      const el = $('#ac-lu-ia');
+      if (!luParIA || luParIA.teif || !el || stored) return;
+      const neuf = document.createElement('template');
+      neuf.innerHTML = bandeauLuParIA(luParIA);
+      const x = neuf.content.firstElementChild;
+      if (x.className === el.className && x.textContent === el.textContent) return;
+      // Le même bloc, à la même hauteur au moins : ce qui se dit autrement ne pousse pas la ligne qu'on est en train de taper.
+      x.style.minHeight = `${el.offsetHeight}px`;
+      el.replaceWith(x);
+      const pill = $('#view .ed-tete .ed-pill'), np = document.createElement('template'); np.innerHTML = pillAchat();
+      if (pill && np.content.firstElementChild) pill.replaceWith(np.content.firstElementChild);
+    };
     for (const k of ['number', 'date', 'dueDate']) {
-      const el = marquesLues.some(m => m.k === k && m.ligne == null) && $(`#b-head [name=${k}]`);
+      const el = estMarque(undefined, k) && $(`#b-head [name=${k}]`);
       if (el) { el.classList.add('lu-douteux'); el.addEventListener('input', () => { el.classList.remove('lu-douteux'); oterMarque(undefined, k); }, { once: true }); }
     }
     // Ce que « choisir un article » pose sur une ligne EXISTANTE (9.2.1) : la même chose que le
@@ -20656,7 +20688,7 @@
     };
     function drawLines() {
       body.innerHTML = p.lines.map((l, i) => `<tr data-i="${i}">
-        <td><input type="text" data-k="label" value="${h(l.label || '')}" placeholder="Désignation">${lecture ? `<span class="ligne-lue">${h(l.label || '—')}</span>` : ''}${lotSaisie(l)}<div class="ligne-reperes"><span class="ok" data-stk="${i}"></span></div></td>
+        <td><input type="text" data-k="label" value="${h(l.label || '')}" placeholder="Désignation">${lecture ? `<span class="ligne-lue">${h(l.label || '—')}</span>` : ''}${lotSaisie(l)}<div class="ligne-reperes"><span class="ok" data-stk="${i}"></span><span data-ttclu="${i}"></span></div></td>
         <td><input type="text" inputmode="decimal" data-montant class="num${estMarque(i, 'qty') ? ' lu-douteux' : ''}" data-k="qty" value="${h(frChiffre(l.qty))}" autocomplete="off"></td>
         <td><input type="text" inputmode="decimal" data-montant class="num montant${estMarque(i, 'unitPrice') ? ' lu-douteux' : ''}" data-k="unitPrice" value="${h(frMontant(l.unitPrice, p.currency))}" autocomplete="off" placeholder="prix d'achat"></td>
         <td><select data-k="vatRate"${estMarque(i, 'vatRate') ? ' class="lu-douteux"' : ''}>${C.VAT_RATES.map(r => `<option value="${r}" ${Number(l.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select></td>
@@ -20687,9 +20719,15 @@
         const ev = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'onchange' : 'oninput';
         el[ev] = () => {
           const i = Number(el.closest('tr').dataset.i);
-          p.lines[i][el.dataset.k] = el.type === 'checkbox' ? el.checked : el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.value;
-          // Une quantité, un prix ou un taux changé à la main : le montant du ticket ne dit plus vrai (1.390.334).
-          if (['qty', 'unitPrice', 'vatRate'].includes(el.dataset.k)) delete p.lines[i].ttcTicket;
+          // (1.390.387) Un autre taux sur une ligne lue TTC garde le total payé : son hors taxes se recalcule, et se montre.
+          if (el.dataset.k === 'vatRate' && p.lines[i].ttcLu) {
+            poserTaux(p.lines[i], Number(el.value), cur);
+            const pu = $(`tr[data-i="${i}"] input[data-k=unitPrice]`, body); if (pu) pu.value = frMontant(p.lines[i].unitPrice, p.currency);
+          } else {
+            p.lines[i][el.dataset.k] = el.type === 'checkbox' ? el.checked : el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.value;
+            // Une quantité, un prix ou un taux changé à la main : le montant du ticket ne dit plus vrai (1.390.334).
+            if (['qty', 'unitPrice', 'vatRate'].includes(el.dataset.k)) { delete p.lines[i].ttcTicket; delete p.lines[i].ttcLu; }
+          }
           if (el.classList.contains('lu-douteux')) { el.classList.remove('lu-douteux'); oterMarque(i, el.dataset.k); }
           touch(); refresh();
         };
@@ -20718,6 +20756,7 @@
           { sep: true },
           { icon: 'annuler', label: 'Supprimer la ligne', danger: true, run: () => {
             p.lines.splice(i, 1);
+            ligneRetiree(casesLues, i);
             if (!p.lines.length) p.lines.push({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true });
             touch(); drawLines();
           } },
@@ -20965,6 +21004,8 @@
       // (1.157.0) La maquette de l'achat : le net sous le pouce au téléphone, la retenue « de sa fiche », le nombre de lignes,
       // le stock que chaque ligne fait bouger, et ce qui se vérifie avant d'enregistrer.
       const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(t.netToPay, cur);
+      majBandeauLu();
+      $$('[data-ttclu]', body).forEach(el => { const l = p.lines[Number(el.dataset.ttclu)]; el.textContent = l && l.ttcLu && l.ttcTicket != null ? `${C.money(l.ttcTicket, null, C.decimalsFor(cur))} TTC sur la pièce` : ''; });
       const supR = supplierById(p.supplierId);
       const rsFiche = $('#ac-rs-fiche');
       if (rsFiche) {
@@ -20998,6 +21039,13 @@
         // (1.358.1) Une facture d'un fournisseur à l'étranger ne porte pas de TVA tunisienne : une ligne qui en porte la ferait
         // récupérer sur une pièce qui ne la montre pas. On le dit avant d'enregistrer, avec le geste ; on ne bloque pas.
         const tvaEchueAchat = p.date && p.kind !== 'acompte' ? C.tvaEchueDuMois(data, p.date, C.today()) : null;
+        const lus = luParIA && !luParIA.teif && !stored ? resteDeLecture(luParIA, p).reste : [], flous = lus.filter(x => x.type === 'doute').length;
+        const juste = (type, mot) => `<button type="button" class="lien" data-avant="lu" data-lu="${type}">${mot}</button>`;
+        const pointsLus = [
+          ...(flous ? [[false, `${pl(flous, 'case')} lue${flous > 1 ? 's' : ''} ${luParIA.pdf ? 'sur le PDF' : 'sur la photo'} à vérifier`, '', 'aide']] : []),
+          ...lus.filter(x => ['ecart', 'sanstotal'].includes(x.type)).map(x => [false, h(majLu(x.phrase)), '', 'aide']),
+          ...lus.filter(x => ['taux', 'nature', 'ligne', 'hors', 'autre'].includes(x.type)).map(x => [false, h(majLu(x.phrase)), juste(x.type, { nature: 'C\'est un avoir', autre: 'C\'est la mienne' }[x.type] || 'C\'est juste'), 'aide']),
+        ];
         const tvaEtrangere = supEtranger && p.kind !== 'avoir' ? p.lines.filter(l => String(l.label || '').trim() && Number(l.vatRate) > 0).length : 0;
         const pts = [
           // (1.311.0) Un fournisseur à l'étranger n'a pas de matricule tunisien : la liste ne le lui reproche plus (sa fiche, 1.310.0).
@@ -21007,7 +21055,8 @@
           [!sansTva, 'Chaque ligne a sa TVA et sa destination', ''],
           ...(tvaEtrangere ? [[false, `TVA sur ${tvaEtrangere > 1 ? `${tvaEtrangere} lignes` : '1 ligne'} : un fournisseur à l'étranger n'en facture pas`, '<button type="button" class="lien" data-avant="tva0">Passer à 0 %</button>']] : []),
           // (1.160.0, maquette) Ce que l'IA n'a pas lu avec sûreté, compté comme les cases en ambre de la pièce.
-          ...(marquesLues.length ? [[false, `${pl(marquesLues.length, 'case')} lue${marquesLues.length > 1 ? 's' : ''} ${luParIA && luParIA.pdf ? 'sur le PDF' : 'sur la photo'} à vérifier`, '', 'aide']] : []),
+          // (1.390.387) Et ce que le calcul ne peut pas affirmer : le total de la pièce, un taux qu'elle n'écrit pas, un avoir.
+          ...pointsLus,
           // (1.387.57, issue 13, ENTACHATS-17) La date se dit AVANT d'enregistrer : un mois clôturé sera refusé (on le savait dès la
           // frappe, la liste ne le disait qu'au clic), et une pièce datée de plus de trois mois dans le futur est presque toujours
           // une faute de frappe (« 2031 » pour « 2026 »). Le geste ramène le curseur dans la date ; rien n'est bloqué ici.
@@ -21021,7 +21070,8 @@
         avant.innerHTML = `<h3>Avant d'enregistrer</h3><ul>${pts.map(([ok, txt, g, ic]) => `<li class="${ok ? 'ok' : 'alerte'}">${lfIc(ok ? 'coche' : ic || 'alerte', 15, 2.4)}<span>${txt}</span>${g}</li>`).join('')}</ul>`;
         if (phr && isNew && dejaSaisi) phr.textContent = 'SkanFact vérifie le numéro avant d\'enregistrer : cette facture semble déjà saisie.';
         const t0 = $('[data-avant=tva0]', avant);
-        if (t0) t0.onclick = () => { p.lines.forEach(l => { if (String(l.label || '').trim() && Number(l.vatRate) > 0) l.vatRate = 0; }); touch(); drawLines(); refresh(); };
+        if (t0) t0.onclick = () => { p.lines.forEach((l, i) => { if (String(l.label || '').trim() && Number(l.vatRate) > 0) { poserTaux(l, 0, cur); oterMarque(i, 'vatRate'); } }); touch(); drawLines(); refresh(); };
+        $$('[data-avant=lu]', avant).forEach(b => { b.onclick = () => { casesLues.forEach(c => { if (c.type === b.dataset.lu) c.vu = true; }); touch(); drawLines(); }; });
         const f = $('[data-avant=fiche]', avant); if (f) f.onclick = () => { const x = supplierById(p.supplierId); if (x) supplierForm(x, () => { supCombo.setItems(supplierItems()); majFournisseur(); refresh(); }); };
         const j = $('[data-avant=joindre]', avant); if (j) j.onclick = () => { const b = $('#attach-top'); if (b) b.click(); };
         const dt = $('[data-avant=date]', avant); if (dt) dt.onclick = () => { const x = $('#view [name=date]'); const v = x && x.closest('.datefield') ? x.closest('.datefield').querySelector('.d-txt') : null; if (v) { v.scrollIntoView({ block: 'center' }); v.focus(); v.select(); } };
@@ -21084,7 +21134,7 @@
         // fiche du bien préremplie depuis la ligne — ou la liste, quand il y en a plusieurs.
         if ($('#b-immo')) $('#b-immo').onclick = async () => {
           if (!validate()) return;
-          if (!await doublonOk()) return;
+          if (!await avantDEcrire()) return;
           if (!persist()) return;
           const lignes = C.assetsToCreate(data).filter(w => w.purchaseId === p.id);
           if (lignes.length !== 1) { immoState.tab = 'attente'; navigate('#/immos'); return; }
@@ -21201,7 +21251,7 @@
             subject: p.subject || 'Avoir sur ' + (vise.number || vise.subject || 'la facture'),
             lines: deepCopy(vise.lines || []).map(l => ({ ...l })) });
           if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true }];
-          achatReprise = { hash: location.hash, p, isNew };
+          achatReprise = { hash: location.hash, p, isNew, ...(luParIA ? { lecture: luParIA } : {}) };
           render(true);
           return;
         }
@@ -21464,7 +21514,7 @@
         titre: `${nom}${sup ? ` ${/^[aeiouhéè]/i.test(sup.name) ? 'd\'' : 'de '}${sup.name}` : ''} commencé${fem} ${quandCommence(b.le)}, pas encore enregistré${fem}`,
         texte: `${[nl ? pl(nl, 'ligne') : '', t.netToPay ? C.money(t.netToPay, d.currency || company().currency) : '', pjs ? (pjs > 1 ? `${pjs} justificatifs joints` : 'le justificatif joint') : ''].filter(Boolean).join(' · ') || 'Presque vide'}. Gardé${fem} sur cet appareil seulement : rien ne compte dans tes achats avant « Enregistrer ».`,
         ok: 'Reprendre', non: 'Le jeter',
-        surOk: () => { achatReprise = { hash: location.hash, p: d, isNew: true, payeeDep: b.contenu.payeeDep }; render(true); },
+        surOk: () => { achatReprise = { hash: location.hash, p: d, isNew: true, payeeDep: b.contenu.payeeDep, ...(b.contenu.lecture ? { lecture: b.contenu.lecture } : {}) }; reprendreDeLaPile(b.contenu.pile); render(true); },
         surNon: el => {
           (d.attachments || []).forEach(a => { try { bridge.removeAttachment(d.id, a.file); } catch (_) {} });
           brouillonA.effacer(); el.remove(); toast('Brouillon jeté : rien n\'avait été enregistré');
@@ -21634,8 +21684,13 @@
     // elle : `render()` repartirait de la pièce enregistrée (ou d'une pièce neuve et vide) et
     // jetterait tout. La reprise relaie `p` à la page qui se redessine.
     // `quoi` nomme ce qui a été joint : un fichier XML n'est pas une photo.
-    const appliquerLecture = async (values, file, quoi, lu) => {
+    // (1.390.387) `verserLecture` met la lecture dans la pièce ; `appliquerLecture` la redessine ensuite. Quitter pendant la
+    // vérification verse aussi (le brouillon de l'appareil), sans redessiner.
+    const verserLecture = (values) => {
       Object.assign(p, values.head);
+      // Un avoir qui corrige une facture des achats prend sa règle de TVA, comme l'avoir créé depuis elle.
+      const vise = p.kind === 'avoir' && p.achatLie ? purchaseById(p.achatLie) : null;
+      if (vise) p.tvaRecuperable = C.tvaRecuperable(vise, company());
       p.lines = values.lines;
       // (plateforme, lot débutant) « Clavier USB » lu sur la facture restait en « Charge » : le stock ne bougeait pas.
       const nomArticle = x => String(x || '').trim().toLowerCase();
@@ -21647,6 +21702,9 @@
       // (plateforme, lot achats) L'échéance que la pièce ne dit pas se calcule comme pour un achat neuf : la date plus le délai
       // du fournisseur (souvent celui qu'on vient de créer depuis la lecture). Elle restait vide.
       if (!p.dueDate && p.date && p.kind !== 'depense' && p.kind !== 'avoir') p.dueDate = C.addDays(p.date, delaiAchat(p.supplierId));
+    };
+    const appliquerLecture = async (values, file, quoi, lu) => {
+      verserLecture(values);
       // (plateforme, 1.113.0) Pendant l'envoi de la pièce lue, « Enregistrer » attend : enregistré avant, l'achat partait sans
       // sa photo, et le dessin qui suit le rouvrait en « Nouvelle facture d'achat » (lecture-attente.txt).
       for (const b of [$('#save'), $('#b-save-bas')]) if (b) b.disabled = true;
@@ -21657,7 +21715,7 @@
       render(true);
       // (27/10/2026, revue des toasts) D'où vient la pièce, ce qui reste à revoir, et le geste qui suit.
       // Le toast compte ce que le bandeau compte (il disait « 3 cases à revoir » sous un bandeau qui en annonçait 2).
-      const reste = lu && Array.isArray(lu.reste) ? lu.reste.length : Number(values.reste) || 0;
+      const reste = lu && !lu.teif ? resteDeLecture(lu, p).reste.filter(x => x.type !== 'fournisseur').length : Number(values.reste) || 0;
       toast(`Pièce remplie depuis ${quoi === 'facture électronique' ? 'la facture électronique' : motsLu(file).le}${jointe ? `, ${quoi !== 'facture électronique' && motsLu(file).pdf ? 'joint' : 'jointe'} à l'achat` : ''} : ${(() => { const sansF = !p.supplierId && p.kind !== 'depense'; const quoi2 = [reste ? `${pl(reste, 'case')} à revoir` : '', sansF ? 'le fournisseur à choisir' : ''].filter(Boolean).join(' et '); return quoi2 ? `${quoi2}, puis` : 'vérifie, puis'; })()}\u00a0«\u00a0Enregistrer\u00a0l'achat\u00a0».`);
     };
     // --- lire la facture électronique (TEIF) d'un fournisseur (H1)
@@ -21754,10 +21812,12 @@
       const boutonPhoto = $('#photo');
       if (boutonPhoto) boutonPhoto.disabled = true;
       const annulee = isNew && !clos ? lectureEnCours(file, !!opts.ia) : Object.assign(() => false, { finir: async () => {} });
+      // Quitter pendant que l'IA lit : la photo se joint au brouillon, au lieu de se perdre avec la page.
+      if (isNew && !clos && !file.pieceJointe) tenirLecture(() => [null, file]);
       try { read = opts.lu || await bridge.ocrRead(file.path, opts); }
       catch (e) {
         fermerLecture();
-        if (annulee()) return;
+        if (annulee() || !document.contains(head)) return;
         // Sans pièces jointes en ligne (pour l'instant), l'échec se dit sans proposer de joindre la photo. Venue d'un message,
         // la photo se range quand même : l'achat se saisit à la main, et le message dira où il est rangé.
         const depuisMessage = rangementDuMessage && rangementDuMessage.lu ? ' Saisis l\'achat à la main, puis « Enregistrer » : ton cabinet lira dans votre fil où la pièce est rangée.' : '';
@@ -21770,22 +21830,19 @@
         else if (choix === 'main') { sortirDuChoix(); if (await joindreFichier(file)) toast(`« ${file.name} » jointe : saisis la pièce à la main`); }
         return;
       } finally { if (boutonPhoto) boutonPhoto.disabled = false; }
-      if (annulee()) return;
+      // La page a changé pendant la lecture (une autre pièce, une autre page) : ce qui a été lu ne se pose pas ailleurs.
+      if (annulee() || !document.contains(head)) return;
       await annulee.finir(read);
-      if (annulee()) return;
+      if (annulee() || !document.contains(head)) return;
       // Ce que le serveur dit de sa lecture (le recomptage du total, ce qui manque) et où il a lu chaque
-      // champ. Un taux lu que SkanFact ne propose pas se dit aussi : la ligne passe au taux d'une ligne neuve.
-      const horsListe = [...new Set((read.lines || []).map(l => l.vatRate).filter(r => r != null && r !== '' && !C.VAT_RATES.includes(Number(r))))];
-      const optsRelecture = {
-        remarques: (read.remarques || []).concat(horsListe.map(r => `Le taux de TVA ${r} % lu sur la pièce n'est pas un taux que SkanFact propose : la ligne est proposée à 19 %, vérifie-la.`)),
-        ou: read.ou || {}
-      };
+      // champ. Un taux lu que SkanFact ne propose pas se dit aussi : la ligne passe au taux d'une ligne neuve (`horsListeLu`).
+      const optsRelecture = { remarques: read.remarques || [], ou: read.ou || {} };
       // (1.163.0) Remplie depuis « Vérifier case par case », une pièce lue par l'IA le dit comme l'autre chemin : son bandeau
       // nomme ce qui reste à revoir (la fenêtre l'annonçait « en ambre sur la pièce », et rien ne le tenait).
-      lectureComprise(read, file, horsListe, () => ocrReviewForm(read, file, values => {
+      lectureComprise(read, file, etat => ocrReviewForm(read, file, values => {
         fermerLecture();
-        appliquerLecture(values, file, undefined, read.moteur === 'ia' ? { reste: values.aRevoir || [], zones: [], photo: file.name, pdf: /\.pdf$/i.test(file.name || ''), marques: [], tranches: 0, juste: !!values.juste } : undefined);
-      }, optsRelecture));
+        appliquerLecture(values, file, undefined, values.lu);
+      }, { ...optsRelecture, ...etat }));
     };
     function echecLecture(file, e) {
       return new Promise(resolve => {
@@ -21852,18 +21909,16 @@
       const annulee = () => annule;
       annulee.finir = async read => {
         if (annule || !z.isConnected) return;
-        const prep = C.ocrToPurchase(read, data);
+        const { prep, calcul } = C.examenLecture(read, {}, data);
         const sup = supplierById(prep.head.supplierId);
         const mfx = x => String(x || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
         const parMF = sup && read.matricule && mfx(sup.matricule) === mfx(read.matricule);
         const n = (prep.lines || []).length;
         const connus = (prep.lines || []).filter(l => (data.catalog || []).some(c => String(c.label || '').trim().toLowerCase() === String(l.label || '').trim().toLowerCase())).length;
-        const calcul = C.round3((prep.lines || []).reduce((a2, l) => a2 + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0));
-        const juste = prep.readHT != null && Math.abs(calcul - prep.readHT) <= 0.005;
         const sous = [lu,
           sup ? `${sup.name}, par son ${parMF ? 'matricule' : 'nom'}` : prep.head.supplierName ? `« ${prep.head.supplierName} » : pas encore dans tes fournisseurs` : 'aucun nom lu',
           n ? `${pl(n, 'ligne')}, comparée${n > 1 ? 's' : ''} à ton catalogue${connus ? ` : ${connus} ${connus > 1 ? 'reconnues' : 'reconnue'}` : ''}` : 'aucune ligne lue',
-          prep.readHT == null ? 'aucun total lu pour comparer' : juste ? 'les totaux recalculés contre le total lu : juste' : 'les totaux recalculés contre le total lu : un écart à vérifier'];
+          calcul.juste == null ? 'aucun total à payer lu pour comparer' : calcul.juste ? 'les totaux recalculés contre ceux de la pièce : juste' : 'les totaux recalculés contre ceux de la pièce : un écart à vérifier'];
         const vite = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         for (let i = 1; i < ETAPES_LECTURE.length; i++) {
           if (annule || !z.isConnected) return;
@@ -21930,6 +21985,7 @@
       return z;
     }
     function fermerLecture() {
+      tenirLecture(null);
       const z = $('#ac-lecture'); if (z) z.remove();
       const ed = $('#view .buy-editor'); if (ed) ed.hidden = false;
       const tete = $('#view .ed-tete');
@@ -21945,98 +22001,112 @@
     // (1.155.13, maquette « Lecture intelligente · à vérifier ») Ce que SkanFact a compris, case par case : d'où vient chaque
     // valeur (lue, reconnue, de sa fiche, proposée) et ce qui reste à trancher. Ce qui manque se tape ici ; « Remplir la pièce »
     // remplit le formulaire, rien n'est enregistré avant « Enregistrer l'achat ».
-    function lectureComprise(read, file, horsListe, detail) {
-      const prep = C.ocrToPurchase(read, data);
+    function lectureComprise(read, file, detail) {
       const ou = read.ou || {};
-      const tete = Object.assign({}, prep.head);
-      const lignes = prep.lines.map(l => Object.assign({}, l));
       const mf = x => String(x || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
-      // (27/10/2026, maquette « Lecture intelligente · à vérifier ») Ce que l'IA n'a pas su lire avec sûreté revient avec ses
-      // valeurs possibles : la personne tranche d'un clic, en regardant la photo ; le serveur a recompté chaque valeur d'une
-      // quantité ou d'un prix contre le hors-taxes lu (`juste`).
       const parIA = read.moteur === 'ia';
-      const doutesIA = (read.doutes || []).filter(d => d && Array.isArray(d.valeurs) && d.valeurs.length).map(d => Object.assign({}, d, { choisi: null }));
-      // (1.160.0, maquette « zone 1 », « zone 2 ») Les doutes que l'IA sait situer sur la photo portent un numéro, posé sur
-      // l'image ; la ligne dit « lu sur la photo · zone 1 ». Un PDF ne se montre pas en image : pas de zone.
       const M = motsLu(file);
       const enImage = !M.pdf;
-      const zones = enImage ? doutesIA.filter(d => Array.isArray(d.zone) && d.zone.length === 4) : [];
-      const zoneDe = d => { const i = zones.indexOf(d); return i >= 0 ? ` · zone ${i + 1}` : ''; };
-      let categorie = '';
+      // (1.390.387) Ce que la personne tranche se pose sur les FAITS lus, et tout se recalcule (`C.examenLecture`) : une valeur
+      // choisie sur un ticket en TTC est un prix TTC, un total choisi change le total comparé.
+      const choix = {};
+      let supplierId = null, numero = null, categorie = '';
       // La fiche créée d'un clic depuis cette lecture : la ligne le dit (« nouveau »), au lieu de « reconnu ».
       let creeIci = '';
       const CHAMPS_LIGNE = ['quantite', 'prixUnitaire', 'tauxTva', 'totalLigne'];
-      // Un doute reste à revoir tant qu'il n'est pas tranché, ou, pour une ligne, tranché sur une valeur qui ne tombe pas juste.
-      const aRevoir = d => d.choisi == null || (CHAMPS_LIGNE.includes(d.champ) && (d.valeurs.find(v => v.valeur === d.choisi) || {}).juste === false);
-      const ouvert = k => k >= 0 && aRevoir(doutesIA[k]);
-      const doute = (champ, i) => doutesIA.findIndex(d => (Array.isArray(champ) ? champ.includes(d.champ) : d.champ === champ) && (i === undefined ? d.ligne == null : d.ligne === i) && aRevoir(d));
       const enDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? C.fmtDate(v) : v;
-      const choixHtml = k => `<span class="ac-lec-choix">${doutesIA[k].valeurs.map(v => `<button type="button" data-doute="${k}" data-v="${h(v.valeur)}" aria-pressed="${doutesIA[k].choisi === v.valeur}">${h(/date|echeance/.test(doutesIA[k].champ) ? enDate(v.valeur) : v.valeur)}</button>`).join('')}</span>`;
       const NOM_DOUTE = { fournisseur: 'Fournisseur', matricule: 'Matricule', echeance: 'Échéance', totalHT: 'Total hors taxes', totalTVA: 'TVA', totalTTC: 'Total TTC' };
-      const trancher = (d, v) => {
-        d.choisi = v;
-        const n = Number(String(v).replace(',', '.'));
-        if (d.champ === 'numero') tete.number = v;
-        else if (d.champ === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(v)) tete.date = v;
-        else if (d.champ === 'echeance' && /^\d{4}-\d{2}-\d{2}$/.test(v)) tete.dueDate = v;
-        else if (d.champ === 'fournisseur') tete.supplierName = v;
-        else if (d.champ === 'matricule') { tete.matricule = v; const f = (data.suppliers || []).find(x => mf(x.matricule) && mf(x.matricule) === mf(v)); if (f) tete.supplierId = f.id; }
-        else if (d.champ === 'totalHT' && Number.isFinite(n)) prep.readHT = n;
-        else if (d.ligne != null && lignes[d.ligne] && Number.isFinite(n)) {
-          if (d.champ === 'quantite') lignes[d.ligne].qty = n;
-          else if (d.champ === 'prixUnitaire') lignes[d.ligne].unitPrice = n;
-          else if (d.champ === 'tauxTva' && C.VAT_RATES.includes(n)) lignes[d.ligne].vatRate = n;
-        }
-      };
+      // (1.163.0, maquette « en euros ») La pièce adressée à un autre matricule que celui de l'entreprise : le serveur l'a vu en
+      // lisant (achats.lecture.autre_acheteur), la page le dit à sa ligne, et il compte parmi les cases à revoir.
+      const autreAcheteur = autreAcheteurDe(read);
       const dessiner = () => {
+        const X = C.examenLecture(read, choix, data), { doutes: D, calcul } = X, lignes = X.prep.lines;
+        const tete = Object.assign({}, X.prep.head);
+        if (supplierId != null) tete.supplierId = supplierId;
+        if (numero != null) tete.number = numero;
+        // (1.160.0, maquette « zone 1 », « zone 2 ») Les doutes que l'IA sait situer sur la photo portent un numéro, posé sur
+        // l'image ; la ligne dit « lu sur la photo · zone 1 ». Un PDF ne se montre pas en image : pas de zone.
+        const zones = enImage ? D.filter(d => Array.isArray(d.zone) && d.zone.length === 4) : [];
+        const zoneDe = d => { const i = zones.indexOf(d); return i >= 0 ? ` · zone ${i + 1}` : ''; };
+        const doute = (champ, i) => D.find(d => d.source === 'ia' && (Array.isArray(champ) ? champ.includes(d.champ) : d.champ === champ) && (i === undefined ? d.ligne == null : d.ligne === i) && d.ouvert);
+        const choixHtml = (d, dire) => `<span class="ac-lec-choix">${d.valeurs.map(v => `<button type="button" data-doute="${h(d.cle)}" data-v="${h(v.valeur)}" aria-pressed="${d.choisi === v.valeur}">${h(dire ? dire(v.valeur) : /date|echeance/.test(d.champ) ? enDate(v.valeur) : v.valeur)}</button>`).join('')}</span>`;
         const sup = supplierById(tete.supplierId);
-        const parMF = sup && read.matricule && mf(sup.matricule) === mf(read.matricule);
+        const parMF = sup && tete.matricule && mf(sup.matricule) === mf(tete.matricule);
         const delai = sup ? delaiAchat(sup.id) : 0;
-        const ech = tete.dueDate || (sup && tete.date ? C.addDays(tete.date, delai) : '');
+        const avoir = tete.kind === 'avoir';
+        const ech = avoir ? '' : tete.dueDate || (sup && tete.date ? C.addDays(tete.date, delai) : '');
         const derniers = sup ? (data.purchases || []).filter(x => x.supplierId === sup.id && x.category).slice(-4) : [];
         const propose = derniers.length ? derniers[derniers.length - 1].category : '';
         const cat = categorie || propose;
         const pareil = derniers.filter(x => x.category === propose).length;
-        const calcul = C.round3(lignes.reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0));
-        const ecart = prep.readHT == null ? null : C.round3(calcul - prep.readHT);
         const jumeau = tete.number && sup ? C.achatDoublon(data, { id: '', supplierId: sup.id, number: tete.number, kind: tete.kind || 'facture' }) : null;
         const taux = sup ? C.tauxRetenueFournisseur(sup, tete.date) : 0;
-        const brouillon = { ...tete, withholdingRate: taux, lines: lignes };
-        const tt = C.purchaseTotals(brouillon, company());
-        const futur = tete.date > C.today();
         // (1.163.0) La devise lue sur la pièce : ses montants s'écrivent dans sa devise (une facture en euros parlait au
         // millime, en dinars), et le taux de change reste à poser sur la pièce (vu par Skander le 27/10/2026).
         const curP = tete.currency ? C.normCurrency(tete.currency) : C.normCurrency(company().currency);
         const enDevise = curP !== C.normCurrency(company().currency);
+        const tt = C.purchaseTotals({ ...tete, currency: curP, withholdingRate: taux, lines: lignes }, company());
         const nb = x => C.money(x, null, C.decimalsFor(curP));
-        // (1.163.0, maquette « en euros ») La pièce adressée à un autre matricule que celui de l'entreprise : le serveur l'a vu en
-        // lisant (achats.lecture.autre_acheteur), la page le dit à sa ligne, et il compte parmi les cases à revoir.
-        const autreAcheteur = (((read.remarques || []).map(m => /matricule\s+(\S+), et pas celui de ta société/i.exec(m)).find(Boolean)) || [])[1] || '';
         const matNous = String(company().matricule || '').trim();
+        // La facture qu'un avoir corrige, s'il la nomme et qu'elle est dans les achats : il s'y rattache.
+        const lie = avoir && tete.refFacture ? (data.purchases || []).find(x => !C.PURCHASE_LIES.includes(x.kind) && x.number === tete.refFacture && (!sup || x.supplierId === sup.id)) : null;
+        // UNE liste de cases à revoir (`resteDeLecture`) : le titre, le bouton, puis le bandeau et le message de la pièce.
+        const lu = { cases: casesDeLecture(X, autreAcheteur), lu: calcul.lu, tranches: D.filter(d => d.choisi != null && !d.ouvert).length };
+        const piece = { ...tete, id: '', currency: curP, exchangeRate: enDevise ? '' : 1, lines: lignes };
+        const R = resteDeLecture(lu, piece), doutes = R.reste.length;
         const ligne = (ok, nom, val, src, saisie) => `<div class="ac-lec-l ${ok ? 'sur' : 'douteux'}"><span class="st">${ok ? lfIc('coche', 12, 3) : '!'}</span><span class="n">${nom}</span><span class="v">${val ? `<span class="vt">${val}</span>` : ''}${saisie || ''}</span><span class="src">${src}</span></div>`;
-        const kNum = doute('numero'), kDate = doute('date');
+        const kNum = doute('numero'), kDate = doute('date'), futur = tete.date > C.today();
+        const nature = D.find(d => d.source === 'nature'), sansTaux = D.filter(d => d.source === 'taux'), toute = sansTaux.find(d => d.cle === 'taux');
         // Un doute de ligne encore ouvert : la valeur qui fait tomber les lignes juste, s'il y en a une ; une valeur choisie qui ne
         // tombe pas juste nomme celle qui tombe juste.
-        const kLigne = doutesIA.findIndex(d => d.choisi == null && CHAMPS_LIGNE.includes(d.champ));
         const bonne = d => (d.valeurs.find(v => v.juste === true) || {}).valeur;
-        const tranchee = doutesIA.find(d => d.choisi != null && CHAMPS_LIGNE.includes(d.champ) && (d.valeurs.find(v => v.valeur === d.choisi) || {}).juste === false && bonne(d));
-        const doutes = [!sup, !tete.number || ouvert(kNum), futur || ouvert(kDate), enDevise, !!autreAcheteur, ecart != null && Math.abs(ecart) > 0.005, ...lignes.map((l, i) => (horsListe.length && read.lines && read.lines[i] && horsListe.includes(read.lines[i].vatRate)) || ouvert(doute(CHAMPS_LIGNE, i)))].filter(Boolean).length
-          + doutesIA.filter(d => d.choisi == null && !['numero', 'date'].includes(d.champ) && !CHAMPS_LIGNE.includes(d.champ)).length;
+        const kLigne = D.find(d => d.source === 'ia' && d.choisi == null && CHAMPS_LIGNE.includes(d.champ) && bonne(d) != null);
+        const tranchee = D.find(d => d.source === 'ia' && d.choisi != null && CHAMPS_LIGNE.includes(d.champ) && d.ouvert && bonne(d) != null);
+        const hors = horsListeLu(X), ecarts = R.reste.filter(x => x.type === 'ecart');
+        const unite = C.decimalsFor(curP) === 3 ? 'millime' : 'centime';
+        const detailTotal = [`HT ${nb(tt.totalHT)}`, `TVA ${nb(tt.totalVAT)}`, tt.fees ? `timbre${Number(calcul.lu.fodec) && calcul.fodec === 'frais' ? ' et FODEC' : ''} ${nb(tt.fees)}` : '', calcul.remise ? `remise de ${nb(Number(calcul.lu.remise))} répartie sur les lignes` : ''].filter(Boolean).join(' · ');
         const z = pageLecture(doutes ? `${pl(doutes, 'case')} à vérifier` : 'Vérifiée', doutes ? 'partielle' : 'payée', file, { geste: gesteEnGrand(file), titre: M.titre });
         if (!z) return;
         brancherEnGrand(file);
+        // Une ligne de la pièce : ce qui s'enregistre (hors taxes), et d'où ça vient (lu tel quel, converti d'un prix TTC, un taux
+        // proposé que la pièce n'écrit pas).
+        const ligneDePiece = (l, i) => {
+          const c = calcul.lignes[i] || {}, d = doute(CHAMPS_LIGNE, i), rec = D.find(x => x.source === 'ligne' && x.ligne === i && x.ouvert), dt = sansTaux.find(x => x.ligne === i), sansT = sansTaux.some(x => x.ouvert && x.lignes.includes(i));
+          const it = (data.catalog || []).find(k => k.tracked && String(k.label || '').trim().toLowerCase() === String(l.label || '').trim().toLowerCase());
+          const calc = `${pct(l.qty)} × ${nb(l.unitPrice)} = <b>${nb((tt.lines[i] || {}).ht || 0)}</b>`, nomL = h(l.label || 'Sans désignation'), ttc = ecritTtc(c, l.qty, nb);
+          if (d) return ligne(false, nomL, d.choisi == null ? `${h(d.raison || 'pas sûr')} :` : `${calc} :`, d.choisi == null ? `lue ${M.sur}${zoneDe(d)}` : 'avec cette valeur, le total ne tombe pas sur celui de la pièce', choixHtml(d));
+          if (rec) return ligne(false, nomL, `${calc} · TVA ${pct(l.vatRate)} %`, `le prix lu (${h(pct(rec.recalculee.prix))}) ne donne pas le total de la ligne (${h(pct(rec.recalculee.total))}) : il est recalculé de ce total`, `<span class="ac-lec-choix"><button type="button" data-doute="${h(rec.cle)}" data-v="${h(rec.valeurs[0].valeur)}">C'est juste</button></span>`);
+          const h2 = hors.find(x => x.ligne === i);
+          const src = [ttc ? `${ttc}, hors taxes ici` : 'lue', it ? 'en stock, comme ton article' : 'en charge'].join(' · ');
+          if (dt && dt.ouvert) return ligne(false, nomL, `${calc} · TVA à trancher :`, `son taux n'est pas écrit sur la pièce : ${h(pct(l.vatRate))} % proposé${ttc ? ` · ${ttc}` : ''}`, choixHtml(dt, v => `${pct(v)} %`));
+          return ligne(!h2 && !sansT, nomL, `${calc} · ${sansT ? 'TVA à trancher' : `TVA ${pct(l.vatRate)} %`}`, h2 ? `taux ${h(pct(h2.taux))} % lu : pas un taux proposé, mis à 19 %` : sansT ? src.replace(/^lue · /, '') : src);
+        };
+        const total = (() => {
+          if (tranchee) return ecarts.map(() => ligne(false, 'Total', `avec ${h(tranchee.choisi)}, l'achat fait <b>${nb(tt.totalTTC)}</b>, la pièce dit <b>${nb(Number(calcul.lu.total))}</b>`, `ce n'est donc pas ${h(tranchee.choisi)} : choisis ${h(bonne(tranchee))}`)).slice(0, 1).join('');
+          if (kLigne) {
+            // (1.160.0, maquette) Le total que la personne compare avec la facture : le TTC, avec la bonne valeur.
+            const l = lignes[kLigne.ligne], Y = C.examenLecture(read, { ...choix, [kLigne.cle]: bonne(kLigne) }, data);
+            const ttc = C.purchaseTotals({ ...Y.prep.head, currency: curP, withholdingRate: 0, lines: Y.prep.lines }, company()).totalTTC;
+            return ligne(true, 'Total', `avec ${h(bonne(kLigne))}${l && kLigne.champ === 'quantite' ? ` × « ${h(l.label || '')} »` : ''}, le total tombe juste : <b>${nb(ttc)}</b>`, tt.fees ? `TVA ligne par ligne, timbre ${nb(tt.fees)} à part` : 'les lignes recomptées contre le total de la pièce');
+          }
+          if (ecarts.length) return ecarts.map(x => ligne(false, 'Total', `${h(majLu(x.phrase))}`, `${detailTotal} · compare les lignes avec ${M.le}, et corrige sur la pièce`)).join('');
+          if (calcul.juste == null) return ligne(false, 'Total', `l'achat fait <b>${nb(tt.totalTTC)}</b> TTC`, 'aucun total à payer ne se lit sur la pièce : compare-le');
+          const ecartA = Math.abs(calcul.arrondi || 0);
+          return ligne(true, 'Total', `recalculé <b>${nb(tt.totalTTC)}</b> = ${calcul.lu.net != null ? 'net à payer' : 'total'} de la pièce, ${ecartA ? `à ${nb(ecartA)} près (l'arrondi des lignes)` : `au ${unite}`}`, detailTotal);
+        })();
         z.innerHTML = `<div class="buy-editor editor charte ac-lec"><div class="ed-gauche"><div class="panel ac-lec-compris">
           <div class="ac-lec-t"><h2>${lfIc('eclat', 17)}Ce que SkanFact a compris</h2><span class="small muted">${doutes ? `${pl(doutes, 'case')} à trancher` : 'tout est vérifié'}</span></div>
           <div class="ac-lec-g"><b class="gt">Le fournisseur</b>
             ${sup && sup.id === creeIci ? ligne(true, 'Fournisseur', `<b>${h(sup.name)}</b> <span class="badge payée">nouveau</span>`, `fiche créée depuis la pièce : son nom${sup.matricule ? ` et son matricule ${h(sup.matricule)}` : ''}`)
-              : sup ? ligne(true, 'Fournisseur', `<b>${h(sup.name)}</b>`, parMF ? `reconnu par son matricule ${h(read.matricule)}${ou.matricule ? ', lu sur la pièce' : ''}` : 'reconnu par son nom')
-              : ligne(false, 'Fournisseur', tete.supplierName ? `« ${h(tete.supplierName)} » n'est pas dans tes fournisseurs :` : 'aucun nom lu :', tete.supplierName ? (read.matricule ? `nom et matricule ${h(read.matricule)} lus sur la pièce` : 'nom lu sur la pièce, sans matricule') : 'à choisir, ou à créer', creerOuChoisir('lecSup', tete.supplierName))}
-            ${sup ? ligne(true, 'Délai de paiement', `${pl(delai, 'jour')}${ech ? ` · échéance ${C.fmtDate(ech)}` : ''}`, tete.dueDate ? 'lue sur la pièce' : 'de sa fiche') : ''}
+              : sup ? ligne(true, 'Fournisseur', `<b>${h(sup.name)}</b>`, parMF ? `reconnu par son matricule ${h(tete.matricule)}${ou.matricule ? ', lu sur la pièce' : ''}` : 'reconnu par son nom')
+              : ligne(false, 'Fournisseur', tete.supplierName ? `« ${h(tete.supplierName)} » n'est pas dans tes fournisseurs :` : 'aucun nom lu :', tete.supplierName ? (tete.matricule ? `nom et matricule ${h(tete.matricule)} lus sur la pièce` : 'nom lu sur la pièce, sans matricule') : 'à choisir, ou à créer', creerOuChoisir('lecSup', tete.supplierName))}
+            ${sup && !avoir ? ligne(true, 'Délai de paiement', `${pl(delai, 'jour')}${ech ? ` · échéance ${C.fmtDate(ech)}` : ''}`, tete.dueDate ? 'lue sur la pièce' : 'de sa fiche') : ''}
           </div>
           <div class="ac-lec-g"><b class="gt">La pièce</b>
-            ${ouvert(kNum) ? ligne(false, 'Numéro', `${h(doutesIA[kNum].raison || 'pas sûr')} :`, `lu ${M.sur}${zoneDe(doutesIA[kNum])}${ou.number ? ` : « ${h(ou.number)} »` : ''}`, choixHtml(kNum))
-              : tete.number ? ligne(true, 'Numéro', `<b>${h(tete.number)}</b>${jumeau ? '' : ''}`, ou.number ? `lu : « ${h(ou.number)} »` : 'lu sur la pièce') : ligne(false, 'Numéro', 'aucun numéro lu :', 'il est obligatoire pour déduire la TVA', '<span class="ac-lec-saisie"><input type="text" id="lec-num" placeholder="Le numéro écrit sur la facture"></span>')}
-            ${ouvert(kDate) ? ligne(false, 'Date', `${h(doutesIA[kDate].raison || 'pas sûre')} :`, `lue ${M.sur}${zoneDe(doutesIA[kDate])}`, choixHtml(kDate)) : ligne(!futur, 'Date', C.fmtDate(tete.date), futur ? 'dans le futur : vérifie-la sur la photo' : ou.date ? `lue : « ${h(ou.date)} »` : 'lue sur la pièce')}
+            ${nature ? ligne(!nature.ouvert, 'Nature', nature.ouvert ? 'elle se lit comme un avoir :' : avoir ? 'avoir fournisseur' : 'facture', avoir ? `${nature.ouvert ? 'un avoir diminue ce que tu dois au fournisseur : confirme-le' : 'choisi par toi'}${tete.refFacture ? ` · il corrige ${h(tete.refFacture)}${lie ? ', dans tes achats : il s\'y rattache' : ', qui n\'est pas dans tes achats'}` : ''}` : 'choisi par toi', choixHtml(nature, v => (v === 'avoir' ? 'C\'est un avoir' : 'C\'est une facture'))) : ''}
+            ${kNum ? ligne(false, 'Numéro', `${h(kNum.raison || 'pas sûr')} :`, `lu ${M.sur}${zoneDe(kNum)}${ou.number ? ` : « ${h(ou.number)} »` : ''}`, choixHtml(kNum))
+              : tete.number ? ligne(true, 'Numéro', `<b>${h(tete.number)}</b>`, ou.number ? `lu : « ${h(ou.number)} »` : 'lu sur la pièce') : ligne(false, 'Numéro', 'aucun numéro lu :', 'il est obligatoire pour déduire la TVA', '<span class="ac-lec-saisie"><input type="text" id="lec-num" placeholder="Le numéro écrit sur la facture"></span>')}
+            ${kDate ? ligne(false, 'Date', `${h(kDate.raison || 'pas sûre')} :`, `lue ${M.sur}${zoneDe(kDate)}`, choixHtml(kDate)) : ligne(!futur, 'Date', C.fmtDate(tete.date), futur ? 'dans le futur : vérifie-la sur la photo' : ou.date ? `lue : « ${h(ou.date)} »` : 'lue sur la pièce')}
             ${autreAcheteur ? ligne(false, 'Adressée à', `au matricule ${h(autreAcheteur)}, pas à celui de ton entreprise${matNous ? ` (${h(matNous)})` : ''}`, 'vérifie qu\'elle est bien à toi : sinon, ne la saisis pas ici') : ''}
             ${enDevise ? ligne(false, 'Devise', `la facture est en ${h(({ EUR: 'euros', USD: 'dollars', GBP: 'livres sterling' })[curP] || curP)} (${h(symboleDevise(curP))})`, 'le taux de change se saisit sur la pièce, avant de l\'enregistrer') : ''}
             ${cat && !categorie ? ligne(true, 'Catégorie', h(cat), `proposée : ${pareil > 1 ? `ses ${pareil} dernières factures` : 'sa dernière facture'}`)
@@ -22044,32 +22114,20 @@
                 `<span class="ac-lec-saisie">${combo({ name: 'lecCat', value: categorie, items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', search: 'Rechercher une catégorie…' })}</span>`)}
           </div>
           <div class="ac-lec-g"><b class="gt">Les lignes</b>
-            ${lignes.map((l, i) => { const hors = read.lines && read.lines[i] && horsListe.includes(read.lines[i].vatRate); const it = (data.catalog || []).find(c => c.tracked && String(c.label || '').trim().toLowerCase() === String(l.label || '').trim().toLowerCase());
-              const kL = doute(CHAMPS_LIGNE, i);
-              if (kL >= 0) return ligne(false, h(l.label || 'Sans désignation'), doutesIA[kL].choisi == null ? `${h(doutesIA[kL].raison || 'pas sûr')} :` : `${pct(l.qty)} × ${nb(l.unitPrice)} = <b>${nb(C.round3(l.qty * l.unitPrice))}</b> :`, doutesIA[kL].choisi == null ? `lue ${M.sur}${zoneDe(doutesIA[kL])}` : 'les lignes ne tombent pas sur le total lu', choixHtml(kL));
-              return ligne(!hors, h(l.label || 'Sans désignation'), `${pct(l.qty)} × ${nb(l.unitPrice)} = <b>${nb(C.round3(l.qty * l.unitPrice))}</b> · TVA ${pct(l.vatRate)} %`, hors ? `taux ${h(String(read.lines[i].vatRate))} % lu : pas un taux proposé, mis à 19 %` : it ? 'lue · en stock, comme ton article' : 'lue · en charge'); }).join('')}
+            ${lignes.map(ligneDePiece).join('')}
           </div>
           <div class="ac-lec-g"><b class="gt">Le contrôle</b>
-            ${doutesIA.map((d, k) => d.choisi == null && NOM_DOUTE[d.champ] ? ligne(false, NOM_DOUTE[d.champ], `${h(d.raison || 'pas sûr')} :`, `compare avec ${M.le}${zoneDe(d)}`, choixHtml(k)) : '').join('')}
-            ${kLigne >= 0 && prep.readHT != null && bonne(doutesIA[kLigne]) ? ligne(true, 'Total', (() => {
-                // (1.160.0, maquette) Le total que la personne compare avec la facture : le TTC, avec la bonne valeur.
-                const d = doutesIA[kLigne], l = lignes[d.ligne], v = Number(String(bonne(d)).replace(',', '.'));
-                const essai = lignes.map((x, i) => i === d.ligne ? Object.assign({}, x, d.champ === 'quantite' ? { qty: v } : d.champ === 'prixUnitaire' ? { unitPrice: v } : {}) : x);
-                const ttc = C.purchaseTotals({ ...tete, withholdingRate: 0, lines: essai }, company()).totalTTC;
-                const dit = read.totalTTC != null && Math.abs(ttc - Number(read.totalTTC)) <= 0.0015;
-                return `avec ${h(bonne(d))}${l && d.champ === 'quantite' ? ` × « ${h(l.label || '')} »` : ''}, ${dit ? `le total tombe juste : <b>${nb(ttc)}</b>` : `les lignes tombent juste : <b>${nb(prep.readHT)}</b> HT`}`;
-              })(), Number(tete.fees) ? `TVA ligne par ligne, timbre ${nb(tete.fees)} à part` : 'les lignes recomptées contre le total lu')
-              : tranchee && Math.abs(ecart) > 0.005 ? ligne(false, 'Total', `avec ${h(tranchee.choisi)}, les lignes font <b>${nb(calcul)}</b> HT, la pièce dit <b>${nb(prep.readHT)}</b>`, `ce n'est donc pas ${h(tranchee.choisi)} : choisis ${h(bonne(tranchee))}`)
-              : prep.readHT == null ? ligne(true, 'Total', `lignes : <b>${nb(calcul)}</b> HT`, 'aucun total lu sur la pièce pour comparer')
-              : Math.abs(ecart) > 0.005 ? ligne(false, 'Total', `les lignes font <b>${nb(calcul)}</b> HT, la pièce dit <b>${nb(prep.readHT)}</b>`, `écart de ${nb(ecart)} : corrige une ligne sur la pièce`)
-              : ligne(true, 'Total', `recalculé <b>${nb(calcul)}</b> = total lu <b>${nb(prep.readHT)}</b> HT, au ${C.decimalsFor(curP) === 3 ? 'millime' : 'centime'}`, 'TVA ligne par ligne, timbre à part')}
+            ${D.map(d => d.source === 'ia' && d.ouvert && NOM_DOUTE[d.champ] ? ligne(false, NOM_DOUTE[d.champ], `${h(d.raison || 'pas sûr')} :`, `compare avec ${M.le}${zoneDe(d)}`, choixHtml(d)) : '').join('')}
+            ${toute ? ligne(!toute.ouvert, 'Taux de TVA', toute.ouvert ? (toute.nulle ? 'la pièce n\'écrit aucune TVA :' : toute.choisi != null ? `à ${h(pct(toute.choisi))} %, le total ne tombe pas sur celui de la pièce :` : 'la pièce ne l\'écrit pas :') : `${h(pct(toute.choisi))} %`,
+                toute.choisi != null ? 'choisi par toi' : `${h(pct((lignes[toute.lignes[0]] || {}).vatRate))} % proposé${bonne(toute) != null ? ', le taux qui tombe sur le total' : ''} : à trancher${lignes.length > 1 ? `, pour ${toute.lignes.length === lignes.length ? 'toutes les lignes' : pl(toute.lignes.length, 'ligne')}` : ''}`, choixHtml(toute, v => `${pct(v)} %`)) : ''}
+            ${total}
             ${sup && tete.number ? ligne(!jumeau, 'Déjà saisie ?', jumeau ? `oui : ${h(tete.number)} est déjà saisie, du ${C.fmtDate(jumeau.date)}` : `non : aucune ${h(tete.number)} chez ${h(sup.name)}`, 'vérifié dans tes achats') : ''}
             ${sup ? ligne(true, 'Retenue', tt.withholding ? `${pct(taux)} % · ${argentLu(tt.withholding, curP)}` : `aucune${taux ? ` · ${argentLu(tt.totalTTC, curP)} TTC, sous le seuil` : ''}`, 'règle de la fiche du fournisseur') : ''}
           </div></div></div>
           <aside class="ed-droite">
             <div class="panel ac-lec-geste"><button type="button" class="btn btn-primary btn-grand" id="lec-remplir">${lfIc('coche', 17, 2.4)}Remplir la pièce${doutes ? ` · ${doutes} à revoir` : ''}</button>
               <p class="ed-phrase">${doutes ? 'Tu peux remplir tout de suite : ce qui reste à trancher se corrige sur la pièce. ' : ''}Rien n'est enregistré avant que tu cliques sur « Enregistrer l'achat ».</p></div>
-            <div class="panel ac-lec-photo"><div class="q"><span>${M.vu}</span><span>${h(file.name)}</span></div><div class="ac-lec-zones">${apercuFichier(file)}${zones.map((d, i) => aRevoir(d) ? `<span class="ac-lec-repere" style="left:${d.zone[0] / 10}%;top:${d.zone[1] / 10}%;width:${d.zone[2] / 10}%;height:${d.zone[3] / 10}%" title="${h(d.raison || '')}"><i>${i + 1}</i></span>` : '').join('')}</div></div>
+            <div class="panel ac-lec-photo"><div class="q"><span>${M.vu}</span><span>${h(file.name)}</span></div><div class="ac-lec-zones">${apercuFichier(file)}${zones.map((d, i) => d.ouvert ? `<span class="ac-lec-repere" style="left:${d.zone[0] / 10}%;top:${d.zone[1] / 10}%;width:${d.zone[2] / 10}%;height:${d.zone[3] / 10}%" title="${h(d.raison || '')}"><i>${i + 1}</i></span>` : '').join('')}</div></div>
             <div class="panel ed-avant"><h3>${M.parti}</h3><ul>
               <li class="ok">${lfIc('coche', 15, 2.4)}<span>${parIA ? 'Lue par l\'IA de Claude (Anthropic), hors de Tunisie, avec ton accord' : 'Lue par le service de lecture, avec ton accord'}</span></li>
               <li class="ok">${lfIc('coche', 15, 2.4)}<span>Rien d'autre n'est parti : ni tes clients, ni tes chiffres</span></li>
@@ -22078,33 +22136,29 @@
           </aside></div>`;
         peindrePdfs(z);
         const sc = $('[data-combo=lecSup]', z);
-        if (sc) bindCombo(sc, { items: supplierItems(), placeholder: tete.supplierName ? 'ou choisir' : '— Choisir —', onPick: v => { tete.supplierId = v; dessiner(); },
-          onAdd: saisi => supplierForm(null, x => { tete.supplierId = x.id; dessiner(); }, { name: saisi || tete.supplierName, matricule: tete.matricule || '' }) });
+        if (sc) bindCombo(sc, { items: supplierItems(), placeholder: tete.supplierName ? 'ou choisir' : '— Choisir —', onPick: v => { supplierId = v; dessiner(); },
+          onAdd: saisi => supplierForm(null, x => { supplierId = x.id; dessiner(); }, { name: saisi || tete.supplierName, matricule: tete.matricule || '' }) });
         const cree = $('#lec-creer', z);
-        if (cree) cree.onclick = () => fournisseurDuLu({ name: tete.supplierName, matricule: tete.matricule || '' }, x => { tete.supplierId = x ? x.id : ''; creeIci = x ? x.id : ''; dessiner(); });
+        if (cree) cree.onclick = () => fournisseurDuLu({ name: tete.supplierName, matricule: tete.matricule || '' }, x => { supplierId = x ? x.id : ''; creeIci = x ? x.id : ''; dessiner(); });
         const cc = $('[data-combo=lecCat]', z);
         if (cc) bindCombo(cc, { items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', onPick: v => { categorie = v; dessiner(); } });
-        const num = $('#lec-num', z); if (num) num.onchange = () => { tete.number = num.value.trim(); dessiner(); };
-        $$('[data-doute]', z).forEach(b => b.onclick = () => { const d = doutesIA[Number(b.dataset.doute)]; if (d) { trancher(d, b.dataset.v); dessiner(); } });
+        const num = $('#lec-num', z); if (num) num.onchange = () => { numero = num.value.trim(); dessiner(); };
+        $$('[data-doute]', z).forEach(b => b.onclick = () => { choix[b.dataset.doute] = b.dataset.v; if (D.some(d => d.cle === b.dataset.doute && d.champ === 'matricule')) supplierId = null; dessiner(); });
         $('#lec-relire', z).onclick = () => { fermerLecture(); lirePhoto(file); };
         if ($('#lec-cabinet', z)) $('#lec-cabinet', z).onclick = async () => {
           const f = bridge.fichierALire(file.path);
           const r = f ? await envoyerAuCabinet([f]) : { partis: [] };
           if (r.partis.length) { fermerLecture(); untouch(); navigate('#/achat/envoyee'); }
         };
-        $('#lec-detail', z).onclick = () => detail();
+        $('#lec-detail', z).onclick = () => detail({ choix, supplierId: tete.supplierId, numero, categorie: cat });
         $('#lec-main', z).onclick = () => { fermerLecture(); sortirDuChoix(); };
-        $('#lec-remplir', z).onclick = () => {
-          fermerLecture();
-          const reste = doutesIA.filter(aRevoir);
-          appliquerLecture({ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: tete.dueDate || '',
-            subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, currency: curP, exchangeRate: enDevise ? '' : 1 }, lines: lignes, reste: doutes }, file, undefined,
-          // (1.160.0, maquette « 6 ou 8 ? ») Chaque case à revoir dit ses valeurs possibles, et se marque en ambre sur la pièce.
-          parIA ? { reste: reste.map(d => `${d.champ === 'numero' ? 'du numéro de facture' : d.champ === 'date' ? 'de la date' : d.ligne != null && lignes[d.ligne] ? `${d.champ === 'prixUnitaire' ? 'du prix' : d.champ === 'tauxTva' ? 'du taux de TVA' : d.champ === 'totalLigne' ? 'du montant' : 'de la quantité'} de « ${lignes[d.ligne].label} »` : `de la case « ${NOM_DOUTE[d.champ] || d.champ} »`} (${d.valeurs.map(v => /date|echeance/.test(d.champ) ? enDate(v.valeur) : v.valeur).join(' ou ')} ?)`),
-            zones: reste.filter(d => zones.includes(d)).map(d => ({ zone: d.zone, n: zones.indexOf(d) + 1 })), photo: file.name, pdf: M.pdf,
-            marques: reste.map(d => d.champ === 'numero' ? { k: 'number' } : d.champ === 'date' ? { k: 'date' } : d.champ === 'echeance' ? { k: 'dueDate' } : d.ligne != null ? { ligne: d.ligne, k: d.champ === 'prixUnitaire' || d.champ === 'totalLigne' ? 'unitPrice' : d.champ === 'tauxTva' ? 'vatRate' : 'qty' } : null).filter(Boolean),
-            tranches: doutesIA.length - reste.length, juste: prep.readHT != null && Math.abs(ecart) <= 0.005 } : null);
-        };
+        // Ce que la pièce reçoit : ses valeurs, et ce qui reste à vérifier (gardé avec elle jusqu'à l'enregistrement).
+        const verser = () => [{ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: avoir ? '' : tete.dueDate || '',
+          subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, currency: curP, exchangeRate: enDevise ? '' : 1, ...(avoir ? { kind: 'avoir', achatLie: lie ? lie.id : '' } : {}) }, lines: lignes }, file, undefined,
+        // (1.160.0, maquette « 6 ou 8 ? ») Chaque case à revoir dit ses valeurs possibles, et se marque en ambre sur la pièce.
+        { ...lu, zones: zones.filter(d => d.ouvert).map(d => ({ zone: d.zone, n: zones.indexOf(d) + 1 })), photo: file.name, pdf: M.pdf }];
+        tenirLecture(verser);
+        $('#lec-remplir', z).onclick = () => { const v = verser(); fermerLecture(); appliquerLecture(...v); };
       };
       dessiner();
     }
@@ -22235,7 +22289,9 @@
         const valeurs = () => ({ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: tete.dueDate || '',
           subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, kind: tete.kind, achatLie: lie ? lie.id : '',
           ...(etrangere ? { currency: tete.currency } : {}), ...(tete.refTtn ? { notes: `Référence TTN : ${tete.refTtn}` } : {}) }, lines: lignes });
-        $('#tf-remplir', z).onclick = () => { fermerLecture(); appliquerLecture({ ...valeurs(), reste: doutes }, file, 'facture électronique', { teif: true, signe: !!read.signe, reste: [] }); };
+        const verser = () => [{ ...valeurs(), reste: doutes }, file, 'facture électronique', { teif: true, signe: !!read.signe, reste: [] }];
+        tenirLecture(verser);
+        $('#tf-remplir', z).onclick = () => { const v = verser(); fermerLecture(); appliquerLecture(...v); };
         const ouvrirJumeau = () => { fermerLecture(); navigate(`#/achat/${jumeau.id}`); };
         if ($('#tf-ouvrir', z)) $('#tf-ouvrir', z).onclick = ouvrirJumeau;
         if ($('#tf-joindre', z)) $('#tf-joindre', z).onclick = async () => {
@@ -22448,12 +22504,17 @@
           <div class="modal-actions"><button class="btn" id="db-voir">Voir celle déjà saisie</button><button class="btn" id="db-non">Ne pas l'enregistrer</button><button class="btn btn-danger" id="db-oui">Enregistrer quand même</button></div>`,
         (root, close) => {
           $('#db-non', root).onclick = () => { close(); fin(false); };
-          $('#db-oui', root).onclick = () => { close(); fin(true); };
+          // (1.390.387) La réponse AVANT la fermeture : `close` passe par « non », et « Enregistrer quand même » n'enregistrait rien.
+          $('#db-oui', root).onclick = () => { fin(true); close(); };
           $('#db-voir', root).onclick = () => { close(); fin(false); navigate('#/achat/' + jumeau.id); };
           setTimeout(() => $('#db-non', root).focus(), 0);
         }, () => fin(false));
       });
     }
+
+    // (1.390.387) Ce qui se demande avant d'écrire, par tous les chemins qui écrivent (« Enregistrer », quitter en enregistrant,
+    // « Créer la fiche du bien ») : la facture déjà saisie, puis ce que la lecture laisse encore ouvert.
+    const avantDEcrire = async () => await doublonOk() && (!luParIA || !!stored || luParIA.teif || lectureOk(resteDeLecture(luParIA, p).reste));
 
     function persist() {
       { const dIll = dateIllisibleDans($('#view')); if (dIll) { refus(dIll, DATE_ILLISIBLE); return false; } }
@@ -22492,7 +22553,7 @@
     majValide();
     if ($('#save')) $('#save').onclick = async () => {
       if (!validate()) return;            // les contrôles de saisie AVANT la grande question (7.6.0)
-      if (!await doublonOk()) return;
+      if (!await avantDEcrire()) return;
       // (1.302.0) La date dans la période que le cabinet a validée, lue AVANT l'enregistrement (la pièce enregistrée change
       // `stored`) : le message qui suit offre de le lui dire, la phrase prête.
       const dv = dateValidee();
@@ -22651,6 +22712,7 @@
     // Une page redessinée avec la pièce en cours (lecture d'une photo) est, par construction, modifiée — sauf quand « Annuler »
     // l'a ramenée à son ouverture : il n'y a plus rien à enregistrer (1.356.7).
     if (repris && !(parAnnuler && !repriseSale)) touch();
+    if (repris && luParIA && pileAOuvrir && pileAOuvrir.ouverte) { etatRempli = JSON.stringify(p); reportDirty(); }
   };
 
   // ---------- Autres documents : proforma, bon de commande, bon de livraison, contrat ----------

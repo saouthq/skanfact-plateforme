@@ -115,7 +115,7 @@ describe('la Saisie d\'un dossier au Cabinet, au clavier (1.342.0)', () => {
     expect(await p.locator('#sx-qui-valide').count()).toBe(0);
     expect(net(await p.locator('.sx-touches').innerText())).toContain('enregistre, valide et ouvre la pièce suivante');
     // Aucun achat taxé dans ce livre : les taux que SkanFact propose sont là quand même, le chiffre en tête.
-    expect(await p.locator('#sx-tva option').allInnerTexts()).toEqual(['À choisir', 'Sans TVA récupérable', '7 % de TVA', '13 % de TVA', '19 % de TVA', 'Autre taux…']);
+    expect(await p.locator('#sx-tva option').allInnerTexts()).toEqual(['À choisir', 'Sans TVA récupérable', '7 % de TVA', '13 % de TVA', '19 % de TVA', 'Plusieurs taux…', 'Autre taux…']);
 
     // Au clavier, comme Anis : le fournisseur, la date, le total, le timbre passé, « 19 », le compte.
     await p.locator('#sx-four').click();

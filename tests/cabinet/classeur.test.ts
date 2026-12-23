@@ -35,7 +35,7 @@ const pool = creerPool(inject('pgApp'));
 const versIA: Buffer[] = [];
 const envoyes: Courriel[] = [];
 const LU: ReponseIA = { estUneFacture: true, fournisseur: 'STEG', matricules: [], numero: '0298 4471', date: '2026-09-30', echeance: null, objet: null, devise: 'TND',
-  lignes: [], totalHT: '1000.000', totalTVA: '190.000', timbre: null, fodec: null, retenue: null, totalTTC: '1190.000', netAPayer: '1190.000', ou: [], doutes: [] };
+  lignes: [], totalHT: '1000.000', totalTVA: '190.000', timbre: '1.000', fodec: null, retenue: null, totalTTC: '1191.000', netAPayer: '1191.000', ou: [], doutes: [{ champ: 'numero', ligne: null, valeurs: ['0298 4471', '0298 4477'], raison: 'pli' }] };
 const ctx: Contexte = { pool, listeVolee: listeDepuisFichier(path.join(import.meta.dirname, '../donnees/mots-de-passe-voles.txt')), sms: { envoyer: async () => {} } };
 // Les routes du classeur ont l'IA et le relais d'e-mails ; l'application des tests n'a pas de relais (l'inscription
 // demanderait alors un code par e-mail), comme tests/messagerie.
@@ -212,10 +212,13 @@ describe('le classeur d\'un dossier', () => {
     expect(versIA.length).toBe(0);
     const lu = await appeler('POST', `/cabinets/${d.cab}/classeur/${d.ent}/lectures`, d.associe.jeton, { message: a, ia: true });
     expect(lu.statut, JSON.stringify(lu.corps)).toBe(200);
-    expect(lu.corps).toEqual({ fournisseur: 'STEG', numero: '0298 4471', date: '2026-09-30', total: '1190.000', devise: 'TND' });
+    // (1.390.387) Son détail se garde aussi (tests/cabinet/lecture-detail-1390-387) : la TVA et le timbre que la pièce écrit, et
+    // ce que la lecture n'a pas su lire sûrement.
+    const detail = expect.objectContaining({ ht: '1000.000', timbre: '1.000', totalTva: '190.000', juste: true, doutes: [{ champ: 'numero', valeurs: ['0298 4471', '0298 4477'], raison: 'pli' }] });
+    expect(lu.corps).toEqual({ fournisseur: 'STEG', numero: '0298 4471', date: '2026-09-30', total: '1191.000', devise: 'TND', source: 'ia', detail });
     // Le fichier lui-même est parti, rien d'autre : ce que reçoit l'IA, ce sont ses octets.
     expect(versIA.map((x) => x.toString('base64'))).toEqual([PNG]);
-    expect((await lectures()).corps.lectures).toEqual([expect.objectContaining({ message: a, fournisseur: 'STEG', total: '1190.000' })]);
+    expect((await lectures()).corps.lectures).toEqual([expect.objectContaining({ message: a, fournisseur: 'STEG', total: '1191.000', source: 'ia', detail })]);
     // L'autre cabinet ne lit ni ne lance rien.
     expect((await lectures(d.autre.jeton, d.cab2)).statut).toBe(404);
     expect((await appeler('POST', `/cabinets/${d.cab2}/classeur/${d.ent}/lectures`, d.autre.jeton, { message: a, ia: true })).statut).toBe(404);

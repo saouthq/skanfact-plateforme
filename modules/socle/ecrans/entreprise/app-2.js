@@ -1144,9 +1144,13 @@
     const cur = (read && read.currency && C.normCurrency(read.currency)) || company().currency;
     // Toute la normalisation (nombres, dates, reconnaissance du fournisseur, avertissements) vit dans
     // core.js : elle est testable sans Electron, ce qui compte quand on manipule ce qu'une machine a cru lire.
-    const prep = C.ocrToPurchase(read, data);
+    // (1.390.387) Une pièce lue par l'IA part des choix déjà faits (`o.choix`) et du même calcul que « Ce que SkanFact a compris ».
+    const X = read && read.moteur === 'ia' ? C.examenLecture(read, o.choix || {}, data) : null;
+    const prep = X ? X.prep : C.ocrToPurchase(read, data);
     // `o.categorie` : celle déjà choisie sur la page de lecture (elle ne se perd pas en passant à la vérification).
-    const head = { ...prep.head, category: o.categorie || '' };
+    const head = { ...prep.head, category: o.categorie || '', ...(o.supplierId ? { supplierId: o.supplierId } : {}), ...(o.numero != null ? { number: o.numero } : {}) };
+    const lu = X ? { cases: casesDeLecture(X, autreAcheteurDe({ remarques: o.remarques })), lu: X.calcul.lu, tranches: X.doutes.filter(d => d.choisi != null && !d.ouvert).length } : null;
+    const vues = (i, k) => { if (lu) lu.cases.forEach(c => { const n = c.marques.length; c.marques = c.marques.filter(m => !(m.ligne === i && m.k === k)); if (n && !c.marques.length) c.vu = true; }); };
     const lines = prep.lines;
 
     const computed = () => C.round3(lines.reduce((a, l) => a + l.qty * l.unitPrice, 0));
@@ -1208,10 +1212,9 @@
 
         // (1.163.0) Ce que le contrôle laisse à revoir en remplissant la pièce : la phrase « elles restent en ambre sur la pièce »
         // se tient (la pièce le dit dans son bandeau « Lue par l'IA »).
-        let ctlCourant = [], justeCourant = false;
         const drawLines = () => {
           $('#orf-lines', root).innerHTML = lines.map((l, i) => `<tr data-i="${i}">
-            <td><input type="text" data-k="label" value="${h(l.label)}"></td>
+            <td><input type="text" data-k="label" value="${h(l.label)}">${l.ttcLu && l.ttcTicket != null ? `<small class="muted">${argentLu(l.ttcTicket, cur)} TTC sur la pièce</small>` : ''}</td>
             <td><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-k="qty" value="${h(frChiffre(l.qty))}"></td>
             <td><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num montant" data-k="unitPrice" value="${h(frChiffre(l.unitPrice))}"></td>
             <td><select data-k="vatRate">${C.VAT_RATES.map(r => `<option value="${r}" ${Number(l.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select></td>
@@ -1219,16 +1222,32 @@
             <td class="line-tools"><button type="button" class="btn btn-ghost btn-sm" data-rm="${i}" title="Supprimer">✕</button></td></tr>`).join('');
           $$('[data-k]', $('#orf-lines', root)).forEach(el => el.oninput = el.onchange = () => {
             const i = Number(el.closest('tr').dataset.i);
-            lines[i][el.dataset.k] = el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.dataset.k === 'vatRate' ? Number(el.value) : el.value;
+            vues(i, el.dataset.k);
+            if (el.dataset.k === 'vatRate') poserTaux(lines[i], Number(el.value), cur);
+            else {
+              lines[i][el.dataset.k] = el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.value;
+              if (el.dataset.k !== 'label') { delete lines[i].ttcTicket; delete lines[i].ttcLu; }
+            }
             drawLines();
           });
-          $$('[data-rm]', $('#orf-lines', root)).forEach(b => b.onclick = () => { lines.splice(Number(b.dataset.rm), 1); if (!lines.length) lines.push({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: 19, destination: 'charge', deductible: true }); drawLines(); });
+          $$('[data-rm]', $('#orf-lines', root)).forEach(b => b.onclick = () => { lines.splice(Number(b.dataset.rm), 1); if (lu) ligneRetiree(lu.cases, Number(b.dataset.rm)); if (!lines.length) lines.push({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: 19, destination: 'charge', deductible: true }); drawLines(); });
           const g = gapHT();
           $('#orf-sum', root).innerHTML = `Total des lignes : <b>${argentLu(computed(), cur)}</b> HT`
-            + (prep.readHT != null ? ` · total lu sur la pièce : ${argentLu(prep.readHT, cur)}` : '') + luIci('totalHT');
+            + (prep.readHT != null ? ` · total lu sur la pièce : ${argentLu(prep.readHT, cur)}${lu ? ' HT' : ''}` : '') + luIci('totalHT');
           const taux = $('[name=exchangeRate]', root);
           if (taux && taux.closest('.vc-taux')) taux.closest('.vc-taux').classList.toggle('ok', lireChiffre(taux) > 0);
-          const ctl = [
+          // (1.390.387) Pour l'IA, la même liste que partout (`resteDeLecture`) : le net à payer, la TVA et les cases pas sûres.
+          const piece = { ...head, lines, currency: cur, supplierId: $('input[name=supplierId]', root).value, number: ($('[name=number]', root).value || '').trim(), date: $('input[name=date]', root).value || head.date, fees: lireChiffre($('[name=fees]', root)) || 0, exchangeRate: enDevise ? (taux ? lireChiffre(taux) : '') : 1 };
+          const R = lu ? resteDeLecture(lu, piece) : null, tt = lu ? R.controle.totaux : null;
+          const ctl = lu ? [
+            ['Le fournisseur', !!piece.supplierId, piece.supplierId ? 'choisi' : 'aucun reconnu : choisis-le, ou crée-le depuis la liste'],
+            ...(R.controle.juste ? [['Le total', true, `recalculé ${argentLu(tt.totalTTC, cur)} = ${lu.lu.net != null ? 'net à payer' : 'total'} de la pièce, ${R.controle.arrondi ? `à ${argentLu(Math.abs(R.controle.arrondi), cur)} près (l'arrondi des lignes)` : `au ${millieme ? 'millime' : 'centime'}`} · HT ${argentLu(tt.totalHT, cur)}, TVA ${argentLu(tt.totalVAT, cur)}`]] : []),
+            ...(enDevise && piece.exchangeRate > 0 ? [['La devise', true, `1 ${symboleDevise(cur)} = ${frChiffre(piece.exchangeRate)} ${base}`]] : []),
+            ...R.reste.filter(x => x.type !== 'fournisseur').map(x => [({ ecart: 'Le total', sanstotal: 'Le total', numero: 'Le numéro', futur: 'La date', devise: 'La devise', deja: 'Déjà saisie ?', autre: 'Le destinataire', taux: 'Le taux de TVA', hors: 'Le taux de TVA', nature: 'La nature', ligne: 'Un prix' })[x.type] || 'La lecture', false,
+              x.type === 'devise' ? `en ${cur} : le taux de change, ci-dessus, avant d'enregistrer` : majLu(x.du ? `la lecture n'est pas sûre ${x.du}` : x.phrase)]),
+            // Ce que le serveur dit encore de la pièce, sans que rien soit à revoir : la retenue, la FODEC, la remise en pied.
+            ...(o.remarques || []).filter(m => /retenue à la source|FODEC|remise de/i.test(m)).map(m => ['À savoir', true, m])
+          ] : [
             ['Le fournisseur', !!$('input[name=supplierId]', root).value, $('input[name=supplierId]', root).value ? 'choisi' : 'aucun reconnu : choisis-le, ou crée-le depuis la liste'],
             ['Le total', g == null || Math.abs(g) <= 0.005, g == null ? `lignes : ${argentLu(computed(), cur)} HT, aucun total lu pour comparer` : Math.abs(g) <= 0.005 ? `recalculé ${argentLu(computed(), cur)} = total lu ${argentLu(prep.readHT, cur)} HT, au ${millieme ? 'millime' : 'centime'}` : `les lignes font ${argentLu(computed(), cur)}, la pièce dit ${argentLu(prep.readHT, cur)} : un écart de ${argentLu(g, cur)}`],
             ...(!read.number ? [['Le numéro', !!($('[name=number]', root).value || '').trim(), 'obligatoire pour déduire la TVA : saisis-le']] : []),
@@ -1239,26 +1258,24 @@
             ...(o.remarques || []).filter(m => !/^La pièce est en [A-Z]{3}|^Recompt/i.test(m)).map(m => [/matricule/i.test(m) ? 'Le destinataire' : 'La lecture', /celui de la pièce|tombe juste/i.test(m), m])
           ];
           $('#ocr-warn', root).innerHTML = ctl.map(([n, ok, t]) => `<div class="ac-lec-l ${ok ? 'sur' : 'douteux'}"><span class="st">${ok ? lfIc('coche', 12, 3) : '!'}</span><span class="n">${h(n)}</span><span class="v"><span class="vt">${h(t)}</span></span></div>`).join('');
-          ctlCourant = ctl; justeCourant = g != null && Math.abs(g) <= 0.005;
           const reste = ctl.filter(x => !x[1]).length;
           $('#vc-reste', root).textContent = reste ? `${pl(reste, 'case')} à revoir : ${reste > 1 ? 'elles restent' : 'elle reste'} en ambre sur la pièce` : 'Tout est vérifié';
         };
         drawLines();
         $('#orf-add', root).onclick = () => { lines.push({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: 19, destination: 'charge', deductible: true }); drawLines(); };
-        $('#orf', root).oninput = $('#orf', root).onchange = drawLines;
+        $('#orf', root).oninput = $('#orf', root).onchange = e => { if (e && e.target && e.target.name) vues(undefined, e.target.name); drawLines(); };
         $('#ok', root).onclick = () => {
           const v = formValues($('#orf', root));
           if (!v.supplierId) return refus($('[name=supplierId]', root), 'Choisis le fournisseur : sans lui, l\'achat n\'est rattaché à personne.');
           close();
-          const extra = teif ? {
+          const extra = teif || head.kind === 'avoir' ? {
             kind: head.kind, achatLie: autre ? autre.id : '',
             ...(head.currency && head.currency !== C.normCurrency(company().currency) ? { currency: head.currency } : {}),
             ...(head.refTtn ? { notes: `Référence TTN : ${head.refTtn}` } : {})
           } : {};
           done({ head: { supplierId: v.supplierId, number: v.number || '', date: v.date || C.today(), dueDate: v.dueDate || '',
             subject: v.subject || '', category: v.category || '', fees: Number(v.fees) || 0, currency: cur, exchangeRate: enDevise ? (Number(v.exchangeRate) > 0 ? Number(v.exchangeRate) : '') : 1, ...extra }, lines,
-            aRevoir: ctlCourant.filter(x => !x[1]).map(x => ({ 'Le fournisseur': 'du fournisseur', 'Le total': 'du total', 'Le numéro': 'du numéro de facture', 'La devise': 'du taux de change', 'Le destinataire': 'du destinataire de la facture', 'La facture corrigée': 'de la facture corrigée' })[x[0]] || 'd\'une remarque de la lecture'),
-            juste: justeCourant });
+            ...(lu ? { lu: { ...lu, zones: [], photo: file.name, pdf: /\.pdf$/i.test(file.name || '') } } : {}) });
         };
       }, () => { if (urlVue) URL.revokeObjectURL(urlVue); }, { classe: 'modal-vc' });
   }

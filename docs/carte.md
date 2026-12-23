@@ -42,7 +42,8 @@ vaut pour tout le dépôt.*
   seulement (`serveur/achats/lecture-ia.ts`), avec l'accord de la personne pour chaque fichier, même écrite à la
   main ; le fichier jamais gardé ; une proposition que la v10 fait relire, chaque champ avec l'endroit où il a été
   lu, ses doutes, le total recompté. La lecture sur nos serveurs (Tesseract) est retirée le 27/10/2026 : elle se
-  trompait trop.
+  trompait trop. (1.390.387) Le modèle lit, le code calcule : `modules/socle/moteur/lecture-piece.js` (l'écran et le
+  serveur), `ecrans/entreprise/lecture.js`, `ecrans/cabinet/lecture.js`, `serveur/cabinet/detail-lecture.ts`.
 - **Les commandes livrées en plusieurs fois** (brique 86, `docs/livraisons.md`) : le bon tiré d'une commande
   reprend ce qui reste (lignes rattachées : `ligneCommande`) ; UNE fonction compte ce qui est livré
   (`suiviCommande`, core.js) ; « Facturer des bons… » fait une facture de plusieurs bons, chaque ligne de

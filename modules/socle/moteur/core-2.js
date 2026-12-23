@@ -31,14 +31,20 @@
     const supplier = (data.suppliers || []).find(s2 => r.matricule && mf(s2.matricule) && mf(s2.matricule) === mf(r.matricule))
       || (data.suppliers || []).find(s2 => r.supplier && norm(s2.name) === norm(r.supplier))
       || null;
-    let lines = (Array.isArray(r.lines) ? r.lines : []).map(l => ({
+    // (1.390.387) Une pièce lue par l'IA se RECALCULE d'abord (`calculLecture` : prix hors taxes ou TTC, remise en pied, FODEC,
+    // arrondis) : ses lignes en sortent hors taxes, avec le TTC qui fait foi quand il le faut (`ttcTicket`).
+    const calcul = r.moteur === 'ia' ? calculLecture(brutDeLecture(r)) : null;
+    let lines = (calcul ? calcul.lignes : Array.isArray(r.lines) ? r.lines : []).map(l => ({
       label: String(l.label || '').trim(),
       qty: ocrNumber(l.qty) || 1,
       unit: '',
       unitPrice: ocrNumber(l.unitPrice),
       vatRate: l.vatRate != null && l.vatRate !== '' && VAT_RATES.includes(ocrNumber(l.vatRate)) ? ocrNumber(l.vatRate) : 19,
+      ...(l.ttc != null ? { ttcTicket: ocrNumber(l.ttc) } : {}), ...(l.ttcLu ? { ttcLu: true } : {}),
       destination: 'charge', deductible: true
-    })).filter(l => l.label || l.unitPrice);
+    })).filter(l => calcul || l.label || l.unitPrice);
+    // Un taux que SkanFact ne propose pas passe à 19 % : sur une pièce en TTC, le total payé reste le sien.
+    if (calcul) lines = lines.map((l, i) => (l.ttcLu && l.vatRate !== ocrNumber(calcul.lignes[i].vatRate) && calcul.lignes[i].vatRate != null ? lignePourTaux(l, l.vatRate, r.currency) : l));
     if (!lines.length) {
       lines = [{ label: r.subject || 'À compléter', qty: 1, unit: '', unitPrice: ocrNumber(r.totalHT),
         vatRate: 19, destination: 'charge', deductible: true }];
@@ -64,7 +70,7 @@
         date,
         dueDate: parseDateInput(r.dueDate || '') || '',
         subject: r.subject || '',
-        fees: ocrNumber(r.fees),
+        fees: ocrNumber(calcul && calcul.frais != null ? calcul.frais : r.fees),
         // Ce qu'une facture électronique dit de plus qu'une photo (H1) : la devise, la nature (un avoir),
         // la facture qu'un avoir diminue et la référence de validation de la TTN.
         currency: r.currency ? normCurrency(r.currency) : '',
@@ -72,7 +78,7 @@
         refFacture: r.refFacture || '',
         refTtn: r.refTtn || ''
       },
-      lines, computedHT, readHT, warnings
+      lines, computedHT, readHT, warnings, calcul
     };
   }
 
@@ -104,7 +110,13 @@
       if (ht != null) ht = Math.abs(ht);
       if (tva != null) tva = Math.abs(tva);
       let taux = 0;
+      const sansTva = raisons.length;
+      // (1.390.387) Un fichier sans colonne de TVA n'est pas une facture sans TVA : 100,000 hors taxes et 119,000 TTC entraient à
+      // 100,000, cochés d'office. Le TTC ÉCRIT dans le fichier donne la TVA (un calcul, pas une invention ; il peut dire zéro) ;
+      // sans lui (`ttcEcrit`), le taux est à choisir, sauf chez qui ne récupère pas la TVA.
+      if (ht != null && tva == null && ttc != null && l.ttcEcrit !== false) tva = round3(Math.abs(ttc) - ht - timbre);
       if (ht == null && ttc != null) { ht = round3(Math.abs(ttc) - timbre); tva = null; raisons.push('seul le TTC est connu : choisis le taux de TVA'); }
+      else if (ht != null && tva == null && assujettiTVA(company)) raisons.push('la TVA n\'est pas dans le fichier : choisis le taux');
       else if (ht != null && ht > 0.0005 && tva != null) {
         // Le taux le plus proche, à un demi pour cent près de la TVA (les taux sont loin l'un de l'autre) ; puis la TVA qu'il
         // donne, comparée au millime : une TVA calculée ligne à ligne peut différer de quelques millimes, et ça se DIT.
@@ -126,6 +138,9 @@
         lines: [{ label: String(l.objet || '').trim() || 'Achat importé', qty: 1, unit: '', unitPrice: ht || 0, vatRate: taux, destination: 'charge', deductible: true }],
         tvaRecuperable: assujettiTVA(company), currency: (company && company.currency) || 'TND', exchangeRate: 1, payments: []
       };
+      // L'achat qu'elle ferait, comparé au TTC du fichier : un écart que rien n'a encore nommé se dit, et la ligne ne se coche plus.
+      const fait = purchaseTotals(achat, company).totalTTC;
+      if (raisons.length === sansTva && ttc != null && l.ttcEcrit !== false && Math.abs(fait - Math.abs(ttc)) > 0.0005) raisons.push(`l'achat ferait ${fr3(fait)}, le fichier dit ${fr3(Math.abs(ttc))}`);
       let statut = raisons.length ? 'verifier' : 'nouveau';
       const k = `${cle}|${achat.kind}|${norm(achat.number)}`;
       if (achat.number && cle && vus.has(k)) { statut = 'verifier'; raisons.push('la même pièce est deux fois dans le fichier'); }
@@ -8414,7 +8429,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
+    ocrNumber, ocrToPurchase, brutDeLecture, calculLecture, controleLecture, lignePourTaux, lectureTranchee, examenLecture, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,
