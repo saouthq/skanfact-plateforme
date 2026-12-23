@@ -240,7 +240,7 @@
     const encre = (c.primaryColor || C.DEFAULT_COMPANY.primaryColor).toLowerCase();
     const mini = m => `<div class="mini-tpl" style="${m === 'moderne' ? `background:linear-gradient(${accent}22 0 34%,#fff 0)` : ''}"><i style="width:${m === 'sobre' ? 60 : 40}%;height:${m === 'sobre' ? 9 : 6}px;background:${m === 'sobre' ? '#333' : accent};${m === 'classique' ? `outline:1.5px solid ${accent};background:none;` : ''}"></i><i style="width:70%"></i><i style="width:85%;${m === 'classique' ? 'outline:1px solid #ccd' : ''}"></i><i style="width:85%"></i></div>`;
     const tva = C.assujettiTVA(c);
-    const etrangers = !!(String(c.paymentTermsEn || '').trim() && String(c.paymentTermsEn).trim() !== C.DEFAULT_COMPANY.paymentTermsEn) || !!String(c.quoteTermsEn || '').trim() || c.defaultLang === 'en';
+    const etrangers = !!(String(c.paymentTermsEn || '').trim() && String(c.paymentTermsEn).trim() !== C.DEFAULT_COMPANY.paymentTermsEn) || !!String(c.quoteTermsEn || c.taglineEn || c.footerEn || '').trim() || c.defaultLang === 'en';
     return `<div class="mod-grid"><div>
         <div id="rg-tete-modele"></div>
         ${rgCarte('p-modele', info('mq.modele'))}
@@ -282,8 +282,10 @@
           <div class="champ mt"><div class="etiq">Langue des nouvelles pièces ${info('ap.defaultLang')}</div>${rgPuces('defaultLang', [['fr', 'Français'], ['en', 'English']], c.defaultLang === 'en' ? 'en' : 'fr')}</div>
           <div class="mt">${rgOpt({ id: 'rg-etrangers', t: 'J\'ai des clients étrangers', d: 'Montre les textes en anglais à remplir.', data: ' data-rg-etrangers', on: etrangers })}</div>
           <div class="grid-2" id="rg-textes-en"${etrangers ? '' : ' hidden'}>
+            <label class="field span-2">${lbl('Slogan, en anglais', 'doc.en')}<input type="text" name="taglineEn" value="${h(c.taglineEn || '')}" placeholder="${h(c.tagline || '')}"></label>
             <label class="field span-2">${lbl('Conditions de paiement, en anglais', 'doc.en')}<textarea name="paymentTermsEn" rows="2">${h(c.paymentTermsEn || '')}</textarea></label>
             <label class="field span-2">${lbl('Conditions des devis, en anglais', 'doc.en')}<textarea name="quoteTermsEn" rows="2">${h(c.quoteTermsEn || '')}</textarea></label>
+            <label class="field span-2">${lbl('Pied de page, en anglais', 'doc.en')}<textarea name="footerEn" rows="2" placeholder="${h(c.footer || '')}">${h(c.footerEn || '')}</textarea></label>
           </div></div>
       </div>
       <div class="ap-col">
@@ -832,7 +834,7 @@
     const coChoisie = () => {
       const v = formValues($('#pf'));
       const co = { ...company() };
-      ['name', 'address', 'phone', 'email', 'website', 'matricule', 'rc', 'capital', 'tagline', 'bank', 'rib', 'bic', 'paymentTerms', 'paymentTermsEn', 'quoteTerms', 'quoteTermsEn', 'footer', 'defaultLang', 'logo', 'stampImage', 'accentColor', 'primaryColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'taxRegime', 'currency'].forEach(k => { if (v[k] !== undefined) co[k] = v[k]; });
+      ['name', 'address', 'phone', 'email', 'website', 'matricule', 'rc', 'capital', 'tagline', 'bank', 'rib', 'bic', 'paymentTerms', 'paymentTermsEn', 'quoteTerms', 'quoteTermsEn', 'footer', 'taglineEn', 'footerEn', 'defaultLang', 'logo', 'stampImage', 'accentColor', 'primaryColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'taxRegime', 'currency'].forEach(k => { if (v[k] !== undefined) co[k] = v[k]; });
       if (v.logoPorteNom !== undefined) co.logoPorteNom = v.logoPorteNom === true;
       if (v.masquerColonneRemise !== undefined) co.masquerColonneRemise = v.masquerColonneRemise === '1';
       if (v.defaultVatRate !== undefined) co.defaultVatRate = String(v.defaultVatRate);

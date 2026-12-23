@@ -197,6 +197,22 @@ s'enregistre). Les preuves de `tests/preuves.sh`, section « E5 ».
 
 Preuves : `V27A` à `V27P` ; essais `tests/moteur/*-1390-388.test.ts` et `tests/web/ventes-1390-388.test.ts`.
 
+## 1.390.388 : une pièce pour un client à l'étranger
+
+- **La ville et le pays s'impriment.** « Ville », sur la fiche d'un client, ne servait qu'à la liste ; aucune pièce ne la disait.
+  `adresseImprimee` (`core-2.js`) écrit l'adresse, puis la ville et le pays de leurs cases, sans les redire s'ils y sont déjà, et
+  met la ville à côté d'un code postal laissé au bout de l'adresse (ce que fait l'import d'un tableur). La pièce, le bon de
+  commande, le relevé, l'attestation de retenue, la fiche du client, le fichier El Fatoora et la fiche scellée du serveur la
+  lisent tous. « Pays » est une case neuve, facultative (vide : la Tunisie, qui ne s'écrit pas), que l'import remplit aussi ;
+  elle fait dire « N° fiscal » au numéro d'un client étranger facturé en dinars. **À VÉRIFIER** avec la TTN : le code de pays
+  d'un client étranger dans le fichier El Fatoora ; il reste « TN », et la fenêtre le dit.
+- **Une pièce en anglais parle anglais** : ses unités (`uniteAnglaise` : « 1 flat fee », « 2 days » ; une unité inconnue
+  s'imprime telle qu'écrite, et le dossier garde la française), le dinar « TND » (au cours, au total, au capital, au relevé),
+  la « Invoice » qu'un avoir corrige. Le slogan et le pied ont leur version anglaise dans Réglages › Modèle de facture, sous
+  « J'ai des clients étrangers » ; vide, la française s'imprime.
+
+Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglais-1390-388`, `tests/web/ventes-export-1390-388`.
+
 ## Ce qui reste (À FAIRE)
 
 - **Les matricules gardés tels qu'écrits avant E4** (sur le serveur d'essai seulement : des entreprises fictives

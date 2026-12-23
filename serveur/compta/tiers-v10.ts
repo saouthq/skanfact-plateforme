@@ -5,6 +5,7 @@
 
 import { requetes, type Transaction } from '../base.ts';
 import { estObjet } from '../v10/lecture.ts';
+import { adresseImprimee } from '../v10/teif.ts';
 
 const texteOuNul = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
 
@@ -24,7 +25,7 @@ export async function ficheDuTiersV10(tx: Transaction, entreprise: string, sorte
   const identifiant = texteOuNul(t.matricule, 40);
   const fiche = {
     raison_sociale: texteOuNul(t.name, 300) ?? '—', identifiant, type_identifiant: identifiant ? 'matricule' : null,
-    adresse: texteOuNul(t.address, 1000), email: texteOuNul(t.email, 300), telephone: texteOuNul(t.phone, 40),
+    adresse: texteOuNul(adresseImprimee(t), 1000), email: texteOuNul(t.email, 300), telephone: texteOuNul(t.phone, 40),
   };
   // Deux envois simultanés pour le même tiers neuf : le second retrouve la fiche du premier (contrainte tiers_ref_v10).
   await db.insertInto('socle.tiers').values({ entreprise, nature: 'societe', ...fiche, pays: 'TN', roles: [role], ref_v10: ref })

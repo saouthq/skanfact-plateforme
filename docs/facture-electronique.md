@@ -245,4 +245,5 @@ repropose pour les suivantes.
   § 3.8 : elle est gardée ; la durée et l'effacement au bout, à écrire).
 - « Tes premiers pas » : l'adhésion à El Fatoora expliquée pas à pas, avec le lien.
 - **À VÉRIFIER** avec la TTN (`05` § 3.1) : la version du schéma en vigueur, les tickets de caisse,
-  l'acompte, la note d'honoraires (I-13), ce que devient une facture refusée.
+  l'acompte, la note d'honoraires (I-13), ce que devient une facture refusée ; le code de pays d'un client à l'étranger
+  (1.390.388 : son pays s'écrit dans l'adresse, le code reste « TN » pour tous, et la fenêtre le dit).

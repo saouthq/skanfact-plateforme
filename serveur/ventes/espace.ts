@@ -27,9 +27,11 @@ export const CHAMPS_SOCIETE = [
   // (1.390.388, Y6-b) L'allure choisie dans « Factures et devis » : le modèle, l'écriture, la place du logo, la colonne des
   // remises. Sans elles, le client lisait la même pièce dans une autre mise en page que celle reçue en PDF.
   'modeleFacture', 'policeFacture', 'logoPosition', 'logoPorteNom', 'masquerColonneRemise',
+  // Le slogan et le pied d'une pièce en anglais (Y8).
+  'taglineEn', 'footerEn',
 ] as const;
 // La devise du client ne s'imprime pas : elle choisit le mot devant son numéro (« N° fiscal » d'un client étranger).
-export const CHAMPS_CLIENT = ['name', 'matricule', 'address', 'email', 'phone', 'contact', 'currency'] as const;
+export const CHAMPS_CLIENT = ['name', 'matricule', 'address', 'city', 'country', 'email', 'phone', 'contact', 'currency'] as const;
 export const CHAMPS_PIECE = [
   'type', 'number', 'date', 'dueDate', 'status', 'lang', 'currency', 'exchangeRate', 'subject', 'reference', 'notes',
   'deposit', 'settles', 'fromQuoteNumber', 'creditOfNumber', 'creditReason', 'regimeTva', 'exonerationRS',

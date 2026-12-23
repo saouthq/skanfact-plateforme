@@ -5485,6 +5485,8 @@
   // La pastille d'un client : ses initiales, sur une teinte qui le suit d'une page à l'autre (tirée de son identifiant).
   const LF_TEINTES = [['#e77fa8', '#b8487a'], ['#f0a24a', '#c2700f'], ['#1fb8a8', '#0c877b'], ['#6d7cf2', '#4553c9'], ['#5fa8e8', '#2f6fb0'], ['#9bbf4f', '#5d8a1f'], ['#c58cf0', '#8a4fc2'], ['#f08a7a', '#c24f3e']];
   const LF_MOTS_VIDES = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'el', 'et', 'l', 'd', 'sarl', 'suarl', 'sa', 'ste', 'société', 'societe']);
+  // (1.390.388, Y1) La ville d'une fiche : sa case, sinon la dernière ligne de l'adresse (« 1000 Tunis »).
+  const villeDe = f => (String(f.city || '').trim() || String(f.address || '').split(/\n/).map(x => x.trim()).filter(Boolean).pop() || '').replace(/^\d{4}\s+/, '');
   function pastilleClient(id, nomDonne) {
     const nom = nomDonne || clientName(id) || '?';
     const mots = nom.replace(/['’]/g, ' ').split(/\s+/).filter(m => m && !LF_MOTS_VIDES.has(m.toLowerCase()));
@@ -8622,8 +8624,7 @@
     const carteClient = c => {
       const s = C.clientSummary(data, company(), c.id);
       const base = company().currency;
-      const ville = String(c.address || '').split(/\n/).map(x => x.trim()).filter(Boolean).pop() || '';
-      const qui = [c.matricule ? (/^(CIN|TVA|VAT|PASS)/i.test(String(c.matricule).trim()) ? h(c.matricule) : (C.numeroFiscalEtranger(c.matricule) ? `N° fiscal ${h(c.matricule)}` : `MF ${h(c.matricule)}`)) : c.currency && C.normCurrency(c.currency) !== C.normCurrency(base) ? 'à l\'étranger' : 'sans matricule', h(ville.replace(/^\d{4}\s+/, '')), h(c.email || '')].filter(Boolean).join(' · ');
+      const qui = [c.matricule ? (/^(CIN|TVA|VAT|PASS)/i.test(String(c.matricule).trim()) ? h(c.matricule) : (C.numeroFiscalEtranger(c.matricule) ? `N° fiscal ${h(c.matricule)}` : `MF ${h(c.matricule)}`)) : C.paysEtranger(c) || (c.currency && C.normCurrency(c.currency) !== C.normCurrency(base)) ? 'à l\'étranger' : 'sans matricule', h(villeDe(c)), h(c.email || '')].filter(Boolean).join(' · ');
       const derniere = s.docs.filter(d => d.type === 'facture' && d.id !== doc.id && d.number && d.status !== 'brouillon' && d.status !== 'annulée')
         .sort((a, b) => (b.date || '').localeCompare(a.date || '') || byNumberDesc(a, b))[0];
       // (maquette « Encours dépassé ») Un client en retard le dit en rouge, avec ce qui est en retard et le geste qui relance.
@@ -10429,9 +10430,8 @@
       const pq = $('#ed-pourqui', head);
       const phraseClient = c => {
         const s = C.clientSummary(data, company(), c.id);
-        const ville = String(c.address || '').split(/\n/).map(x => x.trim()).filter(Boolean).pop() || '';
         const retards = C.overdueInvoices(data, company()).filter(x => x.doc.clientId === c.id);
-        const parts = [h(ville.replace(/^\d{4}\s+/, ''))];
+        const parts = [h(villeDe(c))];
         if (retards.length) parts.push(`<span class="alerte">${C.money(C.round3(retards.reduce((t, x) => t + C.toBase(x.doc, x.remaining, company()), 0)), base)} en retard de ${pl(retards[0].daysLate, 'jour')}</span>`);
         else if (s.due > 0.0005) parts.push(`doit ${C.money(s.due, base)}`);
         else { const der = s.docs.filter(d => d.type === 'facture' && d.number).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0]; if (der) parts.push(`facturée le ${lfJm(der.date)}`); }
@@ -11953,7 +11953,8 @@
         ${field(lbl('Matricule fiscal / CIN', 'co.matricule'), 'matricule', c.matricule).replace(/<\/label>$/, '<small class="cf-aide" id="cf-mf-aide" aria-live="polite"></small></label>')}
         ${field(lbl('Téléphone', 'cl.phone'), 'phone', c.phone)}
         <label class="field">${lbl('Adresse', 'cl.address')}<textarea name="address">${h(c.address)}</textarea></label>
-        ${field(lbl('Ville', 'cl.city'), 'city', c.city || '', 'text', 'placeholder="Sfax"')}
+        <div class="cf-ville">${field(lbl('Ville', 'cl.city'), 'city', c.city || '', 'text', 'placeholder="Sfax"')}
+          ${field(lbl('Pays', 'cl.country'), 'country', c.country || '', 'text', 'placeholder="Tunisie"')}</div>
         ${/* (plateforme) 1.132.0 — un client neuf, créé depuis une pièce, n'a besoin que de son nom, de son matricule, de son
               téléphone et de son adresse ; le reste attend derrière « Plus de détails » (revue du mois d'un client, point 15). */''}
         ${client ? '' : '<details class="span-2 plus-details" id="cf-plus"><summary>Plus de détails <span class="muted small">— contact, retenue, délai, timbre, encours, e-mail, langue, devise, code, notes</span></summary><div class="grid-2 mt">'}
@@ -11990,7 +11991,7 @@
           // forme : « FR 12 345678901 » ne se reproche pas, il s'écrit tel quel.
           const dev = ($('#cf select[name=currency]', root) || {}).value || '';
           // (1.390.172, V-10) …et la forme du numéro le dit aussi, même sur une fiche en dinars (« FR40123456789 »).
-          const ailleurs = (!!dev && C.normCurrency(dev) !== C.normCurrency(company().currency)) || C.numeroFiscalEtranger(v);
+          const ailleurs = (!!dev && C.normCurrency(dev) !== C.normCurrency(company().currency)) || !!C.paysEtranger({ country: ($('#cf input[name=country]', root) || {}).value }) || C.numeroFiscalEtranger(v);
           const mal = !ailleurs && v.trim() && !C.matriculeBienForme(v) && !/^\d{8}$/.test(mfC(v));
           z.className = 'cf-aide' + (autre ? ' ko' : '');
           z.innerHTML = autre ? `Déjà la fiche de « ${h(autre.name)} » · <a href="#/client/${h(autre.id)}" id="cf-mf-ouvrir">ouvrir sa fiche</a>`
@@ -12002,6 +12003,7 @@
         };
         $('#cf input[name=matricule]', root).addEventListener('input', aideMf);
         if ($('#cf select[name=currency]', root)) $('#cf select[name=currency]', root).addEventListener('change', aideMf);
+        $('#cf input[name=country]', root).addEventListener('input', aideMf);
         aideMf();
         $('#ok', root).onclick = () => {
           if (enLecture('clients')) return refus('#cf input[name=name]', refusLecture('clients'));
@@ -12276,7 +12278,7 @@
     return data.clients.map(c => {
       const sum = C.clientSummary(data, company(), c.id);
       const r = retard.get(c.id) || { m: 0, j: 0, items: [] };
-      const etranger = !!(c.currency && c.currency !== base);
+      const etranger = !!C.paysEtranger(c) || !!(c.currency && c.currency !== base);
       const manqueMf = !c.matricule && !etranger, manqueMail = !c.email;
       const der = sum.docs.filter(d => d.date).sort((a, b) => b.date.localeCompare(a.date) || String(b.number || '').localeCompare(String(a.number || ''), undefined, { numeric: true }))[0] || null;
       return { c, sum, retard: C.round3(r.m), jours: r.j, relances: r.items, etranger, manqueMf, manqueMail, aCompleter: manqueMf || manqueMail,
@@ -12867,7 +12869,7 @@
     // En retard : la même liste que les Relances (une facture échue payée en partie est en retard), la plus ancienne d'abord.
     const late = C.overdueInvoices(data, co).filter(x => x.doc.clientId === c.id).sort((a, b) => b.daysLate - a.daysLate);
     const retard = C.round3(late.reduce((t, x) => t + C.toBase(x.doc, x.remaining, co), 0));
-    const etranger = !!(c.currency && c.currency !== cur);
+    const etranger = !!(c.currency && c.currency !== cur), ailleurs = etranger || !!C.paysEtranger(c);
     const encours = Number(c.creditLimit) > 0 ? C.encoursClient(data, c.id, co) : null;
     const depasse = !!(encours && encours.total > Number(c.creditLimit) + 0.0005);
     const enTrop = sum.aRendre > 0.0005 ? docs.find(d => d.type === 'facture' && d.number && balance(d).remaining < -0.0005) : null;
@@ -12907,7 +12909,7 @@
     if (depasse) bandeaux.push(`<div class="banner" id="cf-depasse"><span><b>Encours au-delà de son plafond : ${mo(encours.total)} pour ${mo(Number(c.creditLimit))} autorisés</b> — une nouvelle facture le dira avant l'émission ; tu émets quand même si tu veux : c'est toi qui décides.</span></div>`);
     if (enTrop) bandeaux.push(`<div class="banner" id="cf-trop"><span><b>${C.money(-balance(enTrop).remaining, enTrop.currency || cur)} payés en trop sur ${h(enTrop.number)}</b> — son compte le déduit déjà de ce qu'il te doit. Rends-les-lui depuis la facture, ou laisse-les à déduire de sa prochaine (À VÉRIFIER avec ton comptable).</span><button type="button" class="btn" data-doc="${h(enTrop.id)}">Ouvrir ${h(enTrop.number)}</button></div>`);
     if (etranger) bandeaux.push(`<div class="banner info"><span><b>Client à l'étranger : ses pièces sont en ${h(c.currency)}${c.lang === 'en' ? ' et en anglais' : ''}</b> — ce qu'il doit se lit ici converti en ${h(symboleDevise(cur))}. La mention qui justifie l'exonération et le timbre d'une facture à l'export : À VÉRIFIER avec ton comptable.</span></div>`);
-    if (!c.matricule && !etranger) bandeaux.push(`<div class="banner" id="cf-mf"><span><b>Son matricule fiscal manque</b> — le brouillon s'écrit sans lui ; à l'émission, El Fatoora le demandera. Pour un particulier, c'est son numéro de CIN.</span>${peutEcrire ? '<button type="button" class="btn" data-modifier>Compléter la fiche</button>' : ''}</div>`);
+    if (!c.matricule && !ailleurs) bandeaux.push(`<div class="banner" id="cf-mf"><span><b>Son matricule fiscal manque</b> — le brouillon s'écrit sans lui ; à l'émission, El Fatoora le demandera. Pour un particulier, c'est son numéro de CIN.</span>${peutEcrire ? '<button type="button" class="btn" data-modifier>Compléter la fiche</button>' : ''}</div>`);
 
     // (1.390.298) Ses factures d'avant SkanFact (importées) : un onglet à elles, seulement s'il en a.
     const avant = C.ventesAvantDuClient(data, c.id);
@@ -12998,8 +13000,8 @@
         <dl class="cf-dl"><dt>Contact</dt><dd>${c.contact ? h(c.contact) : '<span class="mu">—</span>'}</dd>
         <dt>Téléphone</dt><dd>${c.phone ? telLisible(c.phone) : '<span class="mu">—</span>'}</dd>
         <dt>E-mail</dt><dd>${c.email ? h(c.email) : '<span class="manque">à renseigner</span><small>pour lui envoyer ses pièces et ses relances</small>'}</dd>
-        <dt>Adresse</dt><dd>${c.address ? h(c.address).replace(/\n/g, '<br>') : '<span class="mu">—</span>'}${c.city ? `<small>${h(c.city)}</small>` : ''}</dd>
-        <dt>${C.numeroFiscalEtranger(c.matricule) ? 'N° fiscal' : 'MF / CIN'}</dt><dd>${c.matricule ? mfCoupable(c.matricule) : etranger ? '<span class="mu">sans matricule tunisien</span>' : '<span class="manque">à renseigner</span><small>ou son CIN pour un particulier</small>'}</dd></dl></div>
+        <dt>Adresse</dt><dd>${h(C.adresseImprimee(c)).replace(/\n/g, '<br>') || '<span class="mu">—</span>'}</dd>
+        <dt>${C.numeroFiscalEtranger(c.matricule) ? 'N° fiscal' : 'MF / CIN'}</dt><dd>${c.matricule ? mfCoupable(c.matricule) : ailleurs ? '<span class="mu">sans matricule tunisien</span>' : '<span class="manque">à renseigner</span><small>ou son CIN pour un particulier</small>'}</dd></dl></div>
       <div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Ses conditions</b><span class="mu">reprises sur chaque pièce</span></div>
         <dl class="cf-dl"><dt>Retenue ${info('ed.withholding')}</dt><dd>${rsDit}</dd>
         <dt>Délai</dt><dd id="cf-delai">${delaiDit}</dd>
@@ -17300,7 +17302,7 @@
         <dl class="cf-dl"><dt>Contact</dt><dd>${s.contact ? h(s.contact) : '<span class="mu">—</span>'}</dd>
         <dt>Téléphone</dt><dd>${s.phone ? telLisible(s.phone) : '<span class="mu">—</span>'}</dd>
         <dt>E-mail</dt><dd>${s.email ? h(s.email) : '<span class="manque">à renseigner</span><small>pour lui envoyer tes commandes et ses attestations</small>'}</dd>
-        <dt>Adresse</dt><dd>${s.address ? `${h(s.address).replace(/\n/g, '<br>')}${s.city ? `<small>${h(s.city)}</small>` : ''}` : s.city ? h(s.city) : '<span class="mu">—</span>'}</dd>
+        <dt>Adresse</dt><dd>${h(C.adresseImprimee(s)).replace(/\n/g, '<br>') || '<span class="mu">—</span>'}</dd>
         <dt>Matricule</dt><dd>${s.matricule ? `${mfCoupable(s.matricule)}${efact ? `<small>${pl(efact, 'facture reçue', 'factures reçues')} par El Fatoora</small>` : ''}` : etranger ? '<span class="mu">—</span><small>à l\'étranger : pas de matricule fiscal tunisien</small>' : '<span class="manque">à renseigner</span><small>il s\'écrit sur l\'attestation de retenue</small>'}</dd></dl></div>
       <div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Ses conditions</b><span class="mu">reprises sur chaque achat</span></div>
         <dl class="cf-dl"><dt>Délai</dt><dd id="ff-delai">${delaiDit}</dd>
@@ -19548,7 +19550,7 @@
           .n{margin-top:32px;font-size:11px;color:#5b6675}</style></head><body>
           <h1>Attestation de retenue à la source</h1><p class="s">Établie le ${C.fmtDate(C.today())}</p>
           <div class="p"><div><small>Payeur</small><b>${h(co.name || '')}</b>${co.matricule ? `MF ${h(co.matricule)}` : ''}<br>${h(co.address || '').replace(/\n/g, '<br>')}</div>
-          <div><small>Bénéficiaire</small><b>${h(sup.name || '')}</b>${sup.matricule ? `MF ${h(sup.matricule)}` : ''}<br>${h(sup.address || '').replace(/\n/g, '<br>')}</div></div>
+          <div><small>Bénéficiaire</small><b>${h(sup.name || '')}</b>${sup.matricule ? `MF ${h(sup.matricule)}` : ''}<br>${h(C.adresseImprimee(sup)).replace(/\n/g, '<br>')}</div></div>
           <table><tr><td>Pièce</td><td>${h(pur.number || C.referenceAchat(pur, data))} du ${C.fmtDate(pur.date)}</td></tr>
           <tr><td>Montant brut (TTC hors timbre)${moinsLiees ? `<br><small>${h(moinsLiees.slice(2, -1))}</small>` : ''}</td><td>${C.money(brut, cur)}</td></tr>${partiel ? `<tr><td>Brut réglé (versé ${C.money(verse, cur)} + retenue)</td><td>${C.money(brutRegle, cur)}</td></tr>` : ''}<tr><td>Taux de la retenue</td><td>${pct(t.withholdingRate)} %</td></tr>
           <tr><td>Retenue opérée</td><td>${C.money(rs.operee, cur)}</td></tr><tr><td>Réglée le</td><td>${h(reglements || '—')}</td></tr></table>
@@ -20183,9 +20185,8 @@
       const efacture = (data.purchases || []).some(x => x.supplierId === sup.id && (x.attachments || []).some(a => /\.xml$/i.test(a.name || a.file || '')));
       const s = C.supplierSummary(data, company(), sup.id);
       const base = company().currency;
-      const ville = String(sup.address || '').split(/\n/).map(x => x.trim()).filter(Boolean).pop() || '';
       // (1.311.0) À l'étranger, l'absence de matricule tunisien n'est pas un manque.
-      const qui = [sup.matricule ? `MF ${h(sup.matricule)}` : sup.currency && C.normCurrency(sup.currency) !== C.normCurrency(company().currency) ? 'à l\'étranger' : 'sans matricule', h(ville.replace(/^\d{4}\s+/, '')), h(sup.email || '')].filter(Boolean).join(' · ');
+      const qui = [sup.matricule ? `MF ${h(sup.matricule)}` : sup.currency && C.normCurrency(sup.currency) !== C.normCurrency(company().currency) ? 'à l\'étranger' : 'sans matricule', h(villeDe(sup)), h(sup.email || '')].filter(Boolean).join(' · ');
       const autres = (data.purchases || []).filter(x => x.supplierId === sup.id && x.id !== p.id && !C.PURCHASE_LIES.includes(x.kind) && C.purchaseBalance(x, company(), data).remaining > 0.0005);
       const enRetard = autres.filter(x => x.dueDate && x.dueDate < C.today()).length;
       // (1.155.13, maquette « En retard ») La pièce elle-même en retard : ce qu'on lui doit en tout, et ce qui est échu.

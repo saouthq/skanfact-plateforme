@@ -998,6 +998,8 @@
     if (decimalsFor(currency) === 3) return round3;
     return n => { const x = Number(n) || 0, r = Math.round(Math.abs(x) * 100 * (1 + 4 * Number.EPSILON)) / 100; return x < 0 && r ? -r : r; };
   }
+  // (1.390.388, Y8) Hors de Tunisie, « DT » ne dit rien : un document en anglais écrit le code du dinar, « TND ».
+  const deviseEcrite = (currency, lang) => (lang === 'en' && currency === 'DT' ? 'TND' : currency);
   function money(n, currency, decimals, lang) {
     // Un seul arrondi, à la précision de la devise : arrondir au millime PUIS au centime ferait
     // 2,67465 → 2,675 → 2,68 au lieu de 2,67 (le double arrondi).
@@ -1017,7 +1019,7 @@
     const [ent, frac] = a.toFixed(dec).split('.');
     const s = ent.replace(/\B(?=(\d{3})+(?!\d))/g, en ? ',' : '\u00a0') + (frac ? (en ? '.' : ',') + frac : '');
     const out = (neg && a ? '−\u00a0' : '') + s;
-    return currency ? `${out}\u00a0${currency}` : out;
+    return currency ? `${out}\u00a0${deviseEcrite(currency, lang)}` : out;
   }
   // Montant d'un document ramené à la devise de la société (taux saisi sur le document : 1 devise = x DT)
   // Le taux d'un document : « 1 devise = x DT ». Vaut 1 quand le document est dans la devise de

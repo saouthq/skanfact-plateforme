@@ -302,11 +302,11 @@ describe('l\'espace client', () => {
       logo: 'data:image/png;base64,iVBORw0KGgo=', footer: 'Merci de votre confiance', tagline: 'Mobilier sur mesure', stampImage: 'data:image/png;base64,AAAA',
       stampFee: 1.2, primaryColor: '#123456', accentColor: '#b3541e', currency: 'DT', defaultLang: 'en', paymentTerms: 'Paiement à 30 jours',
       paymentTermsEn: 'Payment within 30 days', activity: 'artisanat', taxRegime: 'forfaitaire',
-      quoteTerms: 'Bon pour accord, daté et signé', quoteTermsEn: 'Approved, dated and signed',
+      quoteTerms: 'Bon pour accord, daté et signé', quoteTermsEn: 'Approved, dated and signed', taglineEn: 'Custom furniture', footerEn: 'Thank you for your trust',
       // Ce que la fiche garde pour elle.
       accountantEmail: 'comptable@cabinet.tn', revenueTarget: 500000, counters: { 'facture-2026': 12 }, exonerationsRS: [{ id: 'x', numero: 'EXO-9', du: '2026-01-01', au: '2026-12-31' }],
     };
-    const client = { id: 'c1', name: 'Menuiserie du Lac', matricule: '7654321/B/M/000', rc: 'C77', address: 'Route de la Marsa\n2078 La Marsa', email: 'achats@menuiserie.tn',
+    const client = { id: 'c1', name: 'Menuiserie du Lac', matricule: '7654321/B/M/000', rc: 'C77', address: 'Route de la Marsa', city: '2078 La Marsa', country: 'Libye', email: 'achats@menuiserie.tn',
       phone: '+216 98 000 000', contact: 'Mme Trabelsi', lang: 'fr', currency: 'DT', notes: 'paie toujours en retard', creditLimit: 2000 };
     const secrets = {
       id: 'f1', clientId: 'c1', projectId: 'affaire', attachments: [{ id: 'pj' }], reminders: [{ date: '2026-10-20' }], emails: [{ a: 'x@y.tn' }],

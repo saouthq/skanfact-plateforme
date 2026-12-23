@@ -36,7 +36,7 @@ import { garderLaComptaConfiee, reecrireToutLeBrouillard, suivreOperations, suiv
 import { ecrireFamilleDeVente } from '../compta/ventes.ts';
 import { verifierDejaAuLivre } from '../ventes/porte.ts';
 import { canonique, deviseV10 as devise, enNombreV10, estJour, estObjet, lirePaiements, nombreEnTexte, PLAFOND_UNITES, type Json } from './lecture.ts';
-import { commeLaV10, ecartAvecLeServeur, fichierTeif, manquesAvantNumero } from './teif.ts';
+import { adresseImprimee, commeLaV10, ecartAvecLeServeur, fichierTeif, manquesAvantNumero } from './teif.ts';
 import './textes.ts';
 
 export { enNombreV10, nombreEnTexte };
@@ -544,7 +544,7 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   // 1. Le client, tel qu'il est aujourd'hui dans le dossier : sa fiche du serveur le suit.
   const fiche = {
     raison_sociale: String(client.name ?? '').trim() || '—', identifiant: String(client.matricule ?? '').trim() || null,
-    adresse: String(client.address ?? '') || null, email: String(client.email ?? '') || null, telephone: String(client.phone ?? '') || null,
+    adresse: adresseImprimee(client) || null, email: String(client.email ?? '') || null, telephone: String(client.phone ?? '') || null,
     devise: devise(client.currency),
   };
   // (#28, ROB-4) Une seule écriture qui crée OU met à jour : deux émissions simultanées pour le même client nouveau lisaient

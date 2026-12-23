@@ -34938,11 +34938,11 @@ prouver "v10 1.390.203 : un inventaire futur s'enregistre sans un mot" modules/s
   "if (/^\\d{4}-\\d{2}-\\d{2}\$/.test(inv.date) && inv.date > K.today()" "if (/^\\d{4}-\\d{2}-\\d{2}\$/.test(inv.date) && inv.date > '9999'" \
   "$V10DU1"
 
-V10DV1=$'le bon de commande imprimé accorde ses unités en français, pas en anglais ni les abréviations'
+V10DV1=$'le bon de commande imprimé accorde ses unités, en français comme en anglais, et laisse les abréviations'
 V10DV2=$'« Solder la commande ? » accorde l\'unité et cite la désignation'
 V10DV3=$'une pièce sans ligne remplie le dit, et un achat d\'une destination ne parle pas de « chaque »'
 prouver "v10 1.390.204 : « 12 paquet » sur la pièce imprimée" modules/socle/moteur/core-2.js \
-  "escapeHtml(lang === 'en' ? l.unit : uniteAccordee(l.qty, l.unit))" "escapeHtml(l.unit)" \
+  "escapeHtml(lang === 'en' ? uniteAnglaise(l.qty, l.unit) : uniteAccordee(l.qty, l.unit))" "escapeHtml(l.unit)" \
   "$V10DV1"
 prouver "v10 1.390.204 : « 8 paquet » dans la question" modules/socle/ecrans/entreprise/app-1.js \
   "\${x.unit ? C.uniteAccordee(x.reste, x.unit) : ''} \${x.label ? \`« \${x.label} »\` : ''}" "\${x.unit || ''} \${x.label || ''}" \
@@ -37878,8 +37878,8 @@ prouver $'V27R — « Aucune pièce émise » au-dessus d\'un devis' web/public/
   $'    const avecListe = true;' \
   $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
 prouver $'V27S — le bouton « Voir » d\'un devis une lettre par ligne au téléphone' web/public/espace/espace.css \
-  $'  table.pieces td.s, table.pieces td.g { width: auto; padding: 0; text-align: right; overflow-wrap: normal; }' \
-  $'  table.pieces td.s { width: auto; padding: 0; text-align: right; overflow-wrap: normal; }' \
+  $'  table.pieces td.s, table.pieces td.g { width: auto; padding: 0; text-align: right; overflow-wrap: normal; }|||  table.pieces td.g button { min-height: 40px; white-space: nowrap; }' \
+  $'  table.pieces td.s { width: auto; padding: 0; text-align: right; overflow-wrap: normal; }|||' \
   $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
 prouver $'V27T — un serveur en peine tutoie le client' web/public/espace/espace.js \
   $'(r.status === 429 ? L.trop : r.status >= 500 || langue === \'en\' || typeof lu.motif !== \'string\' ? sinon : lu.motif);' \
@@ -37919,6 +37919,36 @@ prouver $'V28B — « Vu » compte une page qui n\'a rien montré' base/migratio
   $'  if l.piece_v10 is null or v_pieces <> \'[]\'::jsonb or v_devis <> \'[]\'::jsonb then' \
   $'  if true then' \
   $'le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l\'envoi qui le porte ; il ne compte pas dans ce que le client doit'
+
+# 1.390.388 — une pièce pour un client à l'étranger : la ville, le pays, les mots anglais (Y1, Y8).
+prouver $'V28C — la ville de la fiche ne s\'imprime pas' modules/socle/moteur/core-2.js \
+  $'        ${adresseImprimee(cl) ? `<div class="addr">${nl2br(adresseImprimee(cl))}</div>` : \'\'}' \
+  $'        ${cl.address ? `<div class="addr">${nl2br(cl.address)}</div>` : \'\'}' \
+  $'la pièce et le fichier El Fatoora la disent ; un client étranger attend le code de son pays'
+prouver $'V28D — la ville déjà dans l\'adresse s\'imprime deux fois' modules/socle/moteur/core-2.js \
+  $'    if (ville && !(y(ville) && adresse.includes(codeVille))) {' \
+  $'    if (ville) {' \
+  $'l\'adresse, puis la ville et le pays, chacun une seule fois'
+prouver $'V28E — le code postal d\'un tableur reste seul sur sa ligne' modules/socle/moteur/core-2.js \
+  $'      adresse += (adresse ? (code ? \' \' : \'\\n\') : \'\') + ville;' \
+  $'      adresse += (adresse ? \'\\n\' : \'\') + ville;' \
+  $'un tableur de clients range la ville et le pays dans leurs cases, et la pièce les remet dans l\'ordre'
+prouver $'V28F — le fichier El Fatoora écrit une adresse sans la ville' web/public/v10/teif.js \
+  $'        adresse(C.adresseImprimee(cl))])]);' \
+  $'        adresse(cl.address)])]);' \
+  $'la pièce et le fichier El Fatoora la disent ; un client étranger attend le code de son pays'
+prouver $'V28G — l\'unité d\'une pièce anglaise reste en français' modules/socle/moteur/core-2.js \
+  $'lang === \'en\' ? uniteAnglaise(l.qty, l.unit) :' \
+  $'lang === \'en\' ? l.unit :' \
+  $'ses unités, son cours, son pied et son slogan'
+prouver $'V28H — un document anglais écrit « DT »' modules/socle/moteur/core-1.js \
+  $'(lang === \'en\' && currency === \'DT\' ? \'TND\' : currency)' \
+  $'(lang === \'en\' && currency === \'jamais\' ? \'TND\' : currency)' \
+  $'le total en dinars, l\'avoir et le relevé aussi'
+prouver $'V28I — le pied en anglais jamais imprimé' modules/socle/moteur/core-2.js \
+  $'enAnglais(company.footerEn, company.footer)' \
+  $'company.footer' \
+  $'(Y1, Y8) la ville et le pays tapés sur la fiche s\'impriment, le slogan et le pied anglais aussi'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
