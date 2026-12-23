@@ -47,6 +47,8 @@ describe('1.390.399 : l\'arrondi soldé, puis l\'argent rendu', () => {
     const garde = payee(86, -0.001, { lines: [{ label: 'Vidange', qty: 1, unitPrice: 84.999, vatRate: 0 }] });
     expect(solde(garde).remaining).toBe(0);
     expect(solde(garde, avoir({ lines: garde.lines })).remaining).toBe(-86);
+    expect(solde(payee(86.002, -0.001), avoir()).remaining).toBe(-86.002);
+    expect(solde(payee(86.002, -0.001), avoir({ lines: dix.lines, applyStamp: false }))).toMatchObject({ remaining: -10, ecartDefait: 0 });
     // Sans avoir, rien ne change : payée ; et sans écart, un trop-perçu reste ce qu'il est.
     expect(solde(f)).toMatchObject({ remaining: 0, ecartDefait: 0 });
     expect(solde(facture({ payments: [especes(86.004)] })).remaining).toBe(-0.003);

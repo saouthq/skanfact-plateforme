@@ -1848,7 +1848,8 @@
     const sans = round3(brut + e), millimes = x => Math.round(Math.abs(x) * 1000) % 10;
     if (!sans) return e;
     const recu = round3(((inv && inv.payments) || []).reduce((s, p) => s + (estEcart(p) ? 0 : Number(p.amount) || 0), 0));
-    return brut < 0 && (-brut > recu + 0.0005 || (millimes(brut) && !millimes(sans))) ? e : 0;
+    // Le millime gardé (`e` négatif) lui revient de même quand tout ce qu'il a donné se rend.
+    return brut < 0 && (-brut > recu + 0.0005 || (e < 0 && -sans > recu - 0.0005) || (millimes(brut) && !millimes(sans))) ? e : 0;
   }
   const reglementEcart = (paiement, montant, date) => ({ id: uid(), date, amount: round3(montant), method: 'ecart', accountId: ECART, reference: '', note: '', ecartDe: paiement.id });
   function estRemboursement(p) { return (Number(p && p.amount) || 0) < 0 && !estRejet(p) && !estEcart(p); }

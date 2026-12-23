@@ -24,7 +24,7 @@ import { ecartAvecLeServeur } from '../../serveur/v10/teif.ts';
 import { routesV10 } from '../../serveur/v10/routes.ts';
 import { declarerGestesVentes } from '../../serveur/ventes/gestes.ts';
 import { routesVentes } from '../../serveur/ventes/routes.ts';
-import { v10, type DocV10 } from '../moteur/v10.ts';
+import { ecranDeLaPlateforme, v10, type DocV10 } from '../moteur/v10.ts';
 
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
 const pool = creerPool(inject('pgApp'));
@@ -145,6 +145,29 @@ describe('la facture électronique', () => {
     expect(fa).toMatch(/<Reference refID="I-89">FAC-2026-001<\/Reference>\s*<ReferenceDate>\s*<DateText format="ddMMyy" functionCode="I-31">011026<\/DateText>/);
     const schemaAvoir = valider(fa);
     expect(schemaAvoir.ok, schemaAvoir.sortie).toBe(true);
+  });
+
+  it('un total convenu, une remise de ligne et la FODEC : le fichier gardé à l\'émission passe le schéma, l\'avoir qui l\'annule aussi', async () => {
+    const e = await essai({ matricule: '7654321B/A/M/000', soumise: true, client: '1234567A/A/M/000' });
+    const C = ecranDeLaPlateforme('core.js') as Record<string, (...a: unknown[]) => Record<string, unknown>>;
+    const societe = { currency: 'DT', stampFee: 1 };
+    const base = { ...facture('f1', e.client), discountRate: 0, calcul: 2, fodecRate: 1, lines: [
+      { label: 'Portail en acier', description: '', qty: 1, unit: '', unitPrice: 1450.5, vatRate: 19, fodec: true },
+      { label: 'Pose', description: '', qty: 3, unit: 'h', unitPrice: 37.333, vatRate: 7, discount: 7.5 }] };
+    // 1 855,207 sans remise ; 1 600 convenus : une remise au-dessus de 10 %, qui ne tombe pas sur un pour cent rond.
+    expect(C.computeTotals?.(base, societe)?.totalTTC).toBe(1855.207);
+    const f = { ...base, ...C.totalVoulu?.(base, 1600, societe)?.remise as Record<string, unknown> };
+    const net = String((C.computeTotals?.(f, societe)?.netToPay as number).toFixed(3));
+    expect(net).toMatch(/^1(600\.00[01]|599\.999)$/);
+    const avoir = { ...f, id: 'a1', type: 'avoir', creditOf: 'f1', creditOfNumber: 'FAC-2026-001', creditReason: 'Tout est rendu', date: '2026-10-10', dueDate: '' };
+    const fiche = (await e.lire()).find((o) => o.cle === e.client)?.contenu;
+    for (const [rang, doc] of [[0, f], [1, avoir]] as const) {
+      const r = await appeler('POST', `/entreprises/${e.ent}/dossier-v10/${doc === avoir ? 'emettre-avoir' : 'emettre'}`, e.jeton, { document: enc(doc), client: fiche, revision: null, rang, netAPayer: net });
+      expect(r.statut, JSON.stringify(r.corps)).toBe(200);
+      const xml = String((await e.teif(String(doc.id))).corps.xml), schema = valider(xml);
+      expect(schema.ok, schema.sortie).toBe(true);
+      expect(/amountTypeCode="I-180">\s*<Amount[^>]*>([^<]*)</.exec(xml)?.[1]).toBe(net);
+    }
   });
 
   it('soumise, une pièce dont le fichier serait refusé ne s\'émet pas : c\'est dit avant le numéro', async () => {
