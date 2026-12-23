@@ -10612,8 +10612,9 @@
       // ouverte avec elle nommée dans le message.
       if (peutEcrireAuCabinet() && stored && (stored.number || stored.status !== 'brouillon')) a.push({ icon: 'message', label: 'Écrire au cabinet sur cette pièce', hint: 'la question arrive dans votre fil', run: () => ecrireAuCabinetSur(stored) });
       if (isQ && $('#more-list')) {
-        // Le devis garde ses autres gestes (transformer, envoyer…), tels que sa liste les propose.
-        $$('#more-list > button:not(.i), #more-list .ml-ligne > button:not(.i)').filter(b => !['dup', 'as-template', 'del', 'serials'].includes(b.id) && b.textContent.trim().length > 1 && !b.hidden).forEach(b => a.push({ icon: b.id === 'email' ? 'email' : b.id === 'wa' ? 'message' : b.dataset.conv ? 'facture' : 'ouvrir', label: b.textContent.trim().replace(/…$/, '…'), run: () => b.click() }));
+        // Le devis garde ses autres gestes (transformer, envoyer…), tels que sa liste les propose. (1.390.399) « Envoyer par e-mail… »
+        // porte sa clé : le guide de l'envoi, sur un devis déjà envoyé, disait « Clique sur le bouton éclairé » sans rien éclairer.
+        $$('#more-list > button:not(.i), #more-list .ml-ligne > button:not(.i)').filter(b => !['dup', 'as-template', 'del', 'serials'].includes(b.id) && b.textContent.trim().length > 1 && !b.hidden).forEach(b => a.push({ cle: b.id === 'email' ? 'email' : '', icon: b.id === 'email' ? 'email' : b.id === 'wa' ? 'message' : b.dataset.conv ? 'facture' : 'ouvrir', label: b.textContent.trim().replace(/…$/, '…'), run: () => b.click() }));
       }
       if (emise && isInv && !annulee && !C.estTicket(doc)) {
         a.push({ titre: 'Corriger' });
