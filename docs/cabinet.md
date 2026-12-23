@@ -2388,9 +2388,22 @@ Résultat de l'exercice), puis le résultat fiscal et l'impôt au taux saisi (1.
   Les comptes ne se choisissent pas ici : ce sont ceux que la paie et l'écriture du mois ont crédités (43…, 453…, 425…), au
   millime. À deux mois du même montant, le libellé départage (« 01/2029 », « février », « T1 »), sinon la personne choisit.
   Rien ne s'écrit sans un geste ; la déclaration déposée qu'il solde se note payée du même coup, et « Annuler » défait les deux.
+  Qui n'a pas le droit de la noter payée lit qui le fera (1.390.397).
+- **Ce qui est sûr** (1.390.397) : une dette née avant le paiement, encore due au millime, en entier, et que le libellé ne
+  contredit pas. « Rapprocher les N » ne prend que cela. Le reste se montre « à traiter », avec sa raison : le libellé nomme un
+  autre mois, un autre versement du mois la paie peut-être déjà, une partie seulement de ses comptes, une facture du même
+  montant. Une date d'opération (« DU 28/02/2029 ») ne nomme pas un mois.
+- **Un paiement éteint la dette quelle que soit sa contrepartie** (la banque, le 471 qu'on impute, l'associé, une ligne
+  partagée). Il va à la période qu'il nomme, sinon à l'ouverture et aux mois d'avant lui, jamais à ce qui est né après lui ;
+  une correction de charge n'est pas un paiement. Plusieurs comptes 425 : chacun est débité de ce qu'il doit.
+- **Un paiement ne s'écrit jamais deux fois** (1.390.397) : un rapprochement raté laisse l'écriture au livre, l'écran se relit et
+  la propose en face ; sans réseau, elle est gardée sur le poste, et « Annuler » la retire.
 - **Les salaires d'un dossier tenu** ne s'écrivent pas depuis la Banque : ils se **notent payés**, et c'est cette marque qui
-  écrit leur versement (à la main, il compterait deux fois, et la Paie dirait encore « 0 sur 6 payés »). Chez un client qui
-  tient sa paie dans SkanFact, la Banque le lui demande.
+  écrit leur versement (à la main, il compterait deux fois, et la Paie dirait encore « 0 sur 6 payés »). Ceux de décembre,
+  payés en janvier, aussi : ils se lisent dans l'ouverture. Sans la paie, la Banque dit qui peut les noter, au lieu d'ouvrir une
+  page fermée. Chez un client qui tient sa paie dans SkanFact, la Banque le lui demande, et la ligne attend sa réponse.
+- **Chez un client relié**, le paiement d'une déclaration ou de la CNSS vient en double s'il le note aussi : chaque ligne le dit,
+  et « Rapprocher les N » le redit avant d'écrire.
 - **« Écrire l'écriture » se partage** entre plusieurs comptes (le capital et les intérêts d'un prêt) : la première contrepartie
   prend toujours le reste ; un montant négatif passe de l'autre côté (la retenue gardée sur un loyer).
 - **Un acompte se règle en partie** (`reglementPartiel`) : la ligne paie moins que la facture cochée, l'écriture porte ce qu'elle
@@ -2398,8 +2411,9 @@ Résultat de l'exercice), puis le résultat fiscal et l'impôt au taux saisi (1.
   coche d'elle-même. Une retenue réglée au millime passe avant ; sans taux réglé, la phrase le rappelle.
 - **Une facture se paie moins son avoir** : l'avoir est une pièce à part, qui se coche avec elle et se lettre avec elle. Il ne se
   retranche plus d'office de la facture la plus ancienne ; du même montant qu'elle, il l'annule.
+  La retenue à la source se compte sur le net : 2 000 moins 500, moins 1,5 %, se reconnaît (1.390.397).
 - **« Écrire l'écriture » au 401 ou au 411 demande lequel**, et propose le nom que la banque écrit. Un compte tenu pour un seul
-  tiers porte déjà le sien.
+  tiers porte déjà le sien. Une règle retenue vers un 401 ou un 411 passe par la même fenêtre (1.390.397).
 - **« Rien dans le livre en face » n'est dit que quand c'est vrai** : plusieurs factures qui font la ligne une fois leur retenue
   ôtée, ou les factures ouvertes du fournisseur que la banque nomme, se disent et se cochent.
 - **Le mois montré est le mois affiché** : le ruban, la liste de la période et les chiffres suivent le même état, relu à chaque
@@ -2422,5 +2436,5 @@ Résultat de l'exercice), puis le résultat fiscal et l'impôt au taux saisi (1.
 par session ») allégerait le livre d'une boutique ; elle est à décider avec un comptable (**À VÉRIFIER** : par session ou par
 jour).
 
-**Les preuves** : V22A à V23Zc, V31A à V31ZW pour la relecture (1.390.391 et 392), et V35AA à V35BB pour la Banque
-(1.390.394 ; `tests/preuves.sh`).
+**Les preuves** : V22A à V23Zc, V31A à V31ZW pour la relecture (1.390.391 et 392), et V35AA à V35CM pour la Banque (1.390.394,
+1.390.397 ; `tests/preuves.sh`).

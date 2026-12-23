@@ -588,6 +588,17 @@
     return out;
   }
   // Un numéro tenu par la pièce, ou par le bon de livraison dont elle est tirée.
+  // (1.390.399) Ce qu'un vendeur qui ne tient pas le stock renvoie d'une unité (serveur/v10/dossier.ts, `verifierSeries`) : la version du
+  // serveur (`avant`, en JSON comme `apres`), avec la pièce qui la fait sortir, ou plus aucune. Le reste de sa fiche (son numéro, son
+  // article, son état) est au stock. `null` : ce changement-là n'est pas le sien, rien ne part.
+  const SORTIE_DE_SERIE = ['status', 'outDocId', 'outDate', 'clientId', 'warrantyMonths'];
+  function serieVendue(avant, apres) {
+    if (avant === apres) return avant;
+    const a = JSON.parse(avant), b = JSON.parse(apres), change = SORTIE_DE_SERIE.filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+    const juste = x => (x.status === 'vendu' ? !!x.outDocId : x.status === 'stock' && !x.outDocId);
+    if (!change.length) return avant;
+    return juste(a) && juste(b) ? JSON.stringify({ ...a, ...Object.fromEntries(change.map(k => [k, b[k]])) }) : null;
+  }
   function numeroDeLaVente(doc, x) { return !!x.outDocId && (x.outDocId === doc.id || bonsDeFacture(doc).some(b => b.id === x.outDocId)); }
   function serialGap(data, itemId, todayIso, reserves) {
     const item = (data.catalog || []).find(c => c.id === itemId);
@@ -9360,7 +9371,7 @@
     // (plateforme) 1.72.0 — du moteur commun : la civilité, l'indemnité de congés non pris, les lignes du solde.
     CIVILITES, indemniteConges, lignesDuSolde,
     SERIAL_STATUSES, serialStatusLabel, WARRANTY_CHOICES, serializedItems, warrantyEnd, serialView,
-    serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps, phraseEcartSeries, numerosReserves, numeroDeLaVente,
+    serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps, phraseEcartSeries, numerosReserves, numeroDeLaVente, serieVendue,
     propositionsDeGarantie, garantiesAProposer, garantiesParClient, ligneDeMaintenance, etatDesGaranties,
     mergeData, phrasesDeFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
     purchaseTotals, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,

@@ -241,15 +241,58 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
     expect(erreurs).toEqual([]);
   }, 120_000);
 
-  it('(1.390.398) un commercial lit qui choisit le numéro, au lieu d\'en choisir un qui ne s\'enregistre pas', async () => {
-    const { p, ent, erreurs, series, vue, ligneDuPortable, pour } = await decor('leila', [], 'commercial');
+  it('(1.390.399) un commercial choisit le numéro de ce qu\'il vend ; émise, sa facture garde le sien', async () => {
+    const { p, ent, erreurs, series, vue, aller, ligneDuPortable, pour, choisir } = await decor('leila', [], 'commercial');
+    const numero = async (n: string) => (await admin.query<{ c: Record<string, unknown> }>('select contenu c from socle.dossier_v10 where entreprise = $1 and collection = $2 and cle = $3', [ent, 'serials', n])).rows[0]?.c;
+    const messages = async () => net(await p.locator('body').innerText());
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/doc/new/facture`);
     await expect.poll(() => titre(p), { timeout: 20_000 }).toMatch(/^Nouvelle facture/);
     await plusTard(p);
     await ligneDuPortable();
     await pour('Lycée');
-    expect(await series()).toBe('Numéros de série · 0 choisi sur 1');
-    await expect.poll(vue, { timeout: 10_000 }).toContain('1 numéro de série à choisir, par le propriétaire ou le magasinier');
+    await expect.poll(vue, { timeout: 10_000 }).toMatch(/1 numéro de série à choisir(?!, par le propriétaire)/);
+    await choisir(['PC-7F31']);
+    await expect.poll(series, { timeout: 10_000 }).toMatch(/1 choisi sur 1 PC-7F31 Changer…/);
+    // Au serveur, avec le client, la date et la garantie de l'article.
+    await expect.poll(async () => (await numero('PC-7F31'))?.status, { timeout: 10_000 }).toBe('vendu');
+    expect(await numero('PC-7F31')).toMatchObject({ clientId: 'c1', warrantyMonths: 12, serial: 'PC-7F31' });
+    // Il se ravise, puis le brouillon part : chaque fois, l'unité laissée revient en stock.
+    await p.getByRole('button', { name: /^Changer…/ }).first().click();
+    await p.locator('#modal-root [data-pick="PC-7F31"]').uncheck();
+    await p.locator('#modal-root [data-pick="PC-7F32"]').check();
+    await p.locator('#modal-root').getByRole('button', { name: 'Attribuer', exact: true }).click();
+    await expect.poll(async () => [(await numero('PC-7F31'))?.status, (await numero('PC-7F32'))?.status], { timeout: 10_000 }).toEqual(['stock', 'vendu']);
+    await plusTard(p);
+    await p.locator('#more-btn').click();
+    await p.getByRole('menuitem', { name: /^Supprimer le brouillon/ }).click();
+    await p.locator('#modal-root').getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await expect.poll(async () => (await numero('PC-7F32'))?.status, { timeout: 10_000 }).toBe('stock');
+    expect(await messages()).not.toContain('reste réservé');
+
+    // Une facture émise avec un numéro sur deux : il ajoute celui qui manque, sans pouvoir retirer l'autre.
+    const ligne = { label: 'Ordinateur portable', itemId: 'pc', unit: 'unité', qty: 2, unitPrice: 2150, vatRate: 19 };
+    await admin.query(`insert into socle.dossier_v10 (entreprise, collection, cle, rang, contenu) values ($1, 'documents', 'fe', 0, $2::jsonb)`, [ent, JSON.stringify({ id: 'fe', type: 'facture', status: 'envoyée', number: 'FAC-2026-009', date: '2026-12-10', clientId: 'c2',
+      createdAt: Date.now(), issuedTs: Date.now(), payments: [], discountRate: 0, withholdingRate: 0, applyStamp: true, stampFee: 1, regimeTva: 'reel', lines: [ligne] })]);
+    await admin.query(`update socle.dossier_v10 set contenu = contenu || $3::jsonb, revision = revision + 1 where entreprise = $1 and collection = 'serials' and cle = $2`, [ent, 'PC-7F31', JSON.stringify({ status: 'vendu', outDocId: 'fe', outDate: '2026-12-10', clientId: 'c2', warrantyMonths: 12 })]);
+    await aller('#/doc/fe');
+    await p.reload();
+    await expect.poll(() => titre(p), { timeout: 20_000 }).toContain('FAC-2026-009');
+    await plusTard(p);
+    await p.locator('#more-btn').click();
+    await p.getByRole('menuitem', { name: /Numéros de série/ }).first().click();
+    expect(await p.locator('#modal-root [data-pick="PC-7F31"]').isDisabled()).toBe(true);
+    expect(net(await p.locator('#sa-body').innerText())).toContain('se retire par le propriétaire ou le magasinier');
+    await p.locator('#modal-root [data-pick="PC-7F32"]').check();
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'series-neuve-6-commercial-emise.png') });
+    await p.locator('#modal-root').getByRole('button', { name: 'Attribuer', exact: true }).click();
+    await expect.poll(async () => [(await numero('PC-7F31'))?.outDocId, (await numero('PC-7F32'))?.outDocId], { timeout: 10_000 }).toEqual(['fe', 'fe']);
+
+    // La fiche d'une unité reste au stock : elle le dit au lieu de s'enregistrer à l'écran seulement.
+    await aller('#/stock');
+    await p.locator('#st-tabs button[data-tab="series"]').click({ timeout: 15_000 });
+    await p.locator('#st-body [data-ser]').first().click();
+    await expect.poll(messages, { timeout: 5_000 }).toContain('La fiche d\'une unité se corrige par le propriétaire, un administrateur ou le magasinier');
+    expect(await p.locator('#modal-root .modal').count()).toBe(0);
     expect(erreurs).toEqual([]);
   }, 120_000);
 });

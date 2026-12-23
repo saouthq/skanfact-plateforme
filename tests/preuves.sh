@@ -5155,7 +5155,7 @@ prouver "une liste vide sans la règle de sa liste" serveur/v10/droits.ts \
   "RACINE[cle] ?? LISTES[cle] : LISTES[collection]" "RACINE[cle] : LISTES[collection]" \
   "$DDW"
 prouver "l'écran qui renvoie ce qu'il ne peut pas écrire" web/public/plateforme/pont.js \
-  "      if (!repart(champ)) continue;" "      if (false) continue;" \
+  "      if (!repart(champ)) { if (champ === 'serials'" "      if (false) { if (champ === 'serials'" \
   "$DDW"
 prouver "une partie non renvoyée prise pour une partie supprimée" web/public/plateforme/pont.js \
   "        if (!repart(collection === '_racine' ? cle : collection)) continue;" "        if (false) continue;" \
@@ -21785,7 +21785,7 @@ prouver 'règlements 8 : « Rapprocher et lettrer » ne lettre pas' modules/socl
   "    if (!lettrer) return { id: r.id, msg:" "    if (lettrer || !lettrer) return { id: r.id, msg:" \
   "$WB2"
 prouver 'règlements 9 : un règlement écrit au brouillard ne s'"'"'annule pas' modules/socle/ecrans/cabinet/app-2.js \
-  "rg.lettrable ? null : () => defaireEcriteBq(dossier, R, l.id, fait && fait.id));" "null);" \
+  "rg.lettrable ? null : () => defaireLigneBq(dossier, R, l.id, fait));" "null);" \
   "$WB2"
 prouver 'règlements 10 : « Valider les proposées » laisse de côté celles qui paient une facture' modules/socle/ecrans/cabinet/app-2.js \
   "const factures = choisies.filter(x => !x.c && !x.remise && (x.fact || x.dettes)), piecesDuLot = [];" "const factures = [], piecesDuLot = [];" \
@@ -23245,7 +23245,7 @@ prouver 'paie 10.1-4 k : la copie du poste oublie « sans la paie »' web/public
   'paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' 'validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' \
   "$SPP1"
 prouver 'paie 10.1-4 l : la page ne reçoit pas « sans la paie »' web/public/plateforme/pont.js \
-  'caisse: tientCaisse, facturerTicket: factureTicket, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, facturerTicket: factureTicket, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
+  'caisse: tientCaisse, facturerTicket: factureTicket, choisirSeries: choisitSeries, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, facturerTicket: factureTicket, choisirSeries: choisitSeries, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
   "$SPP1"
 prouver 'paie 10.1-4 m : la trésorerie se tait sur la paie' modules/socle/ecrans/entreprise/app-2.js \
   '${bandeauSansPaie('"'"'ces soldes et cette prévision'"'"', true)}' '' \
@@ -28069,9 +28069,11 @@ prouver 'hotel 1.356.4 m : la fiche complétée depuis l'\''émission, « Avant 
   "$PS13564"
 # (1.356.5) Bout en bout 8 : le devis de l'hôtel, son acompte et son solde.
 PS13565='le devis respecte le seuil, l'\''acompte s'\''annonce comme il naîtra, et le message dit le montant de la facture'
-prouver 'acompte 1.356.5 a : le devis annonce une retenue sous le seuil' 'modules/socle/ecrans/entreprise/app-1.js' \
+# Depuis la 1.390.388, le moteur pose lui-même le seuil du jour sur une facture pas encore émise : l'une ou l'autre des deux
+# gardes suffit, et la preuve retire les deux.
+prouver 'acompte 1.356.5 a : le devis annonce une retenue sous le seuil' 'modules/socle/ecrans/entreprise/app-1.js|||modules/socle/moteur/core-1.js' \
   '    { const sr = Number(bridge.seuilRetenue()) || 0; if (sr > 0) inv.seuilRetenue = sr; }
-' '' \
+|||.seuilRetenue) || seuilDuJour(doc);' '|||.seuilRetenue) || 0;' \
   "$PS13565"
 prouver 'acompte 1.356.5 b : la fenêtre d'\''acompte ajoute le timbre une seconde fois au TTC' 'modules/socle/ecrans/entreprise/app-1.js' \
   '\u00a0TTC${Number(t.stamp) > 0 ? `, dont\u00a0timbre\u00a0' '\u00a0TTC${Number(t.stamp) > 0 ? ` +\u00a0timbre\u00a0' \
@@ -35962,8 +35964,8 @@ prouver $'V10FP une seule année de dépôts du cabinet gardée' modules/socle/e
 # 1.390.254 — la banque ne repropose plus une facture que son règlement nomme (« · lettre FAC-048 »), essai A du 05/01/2029.
 V10FQ=$'un règlement qui nomme sa pièce (« · lettre FAC-048 ») la paie'
 prouver $'V10FQ le règlement qui nomme sa pièce ne la paie pas' modules/socle/moteur/compta-1.js \
-  $'if (m) { x.nomme = true; nommes.push(' \
-  $'if (m) { x.nomme = true; [].push(' \
+  $'if (lettree) { x.nomme = true; nommes.push(' \
+  $'if (lettree) { x.nomme = true; [].push(' \
   "$V10FQ"
 prouver $'V10FQ le règlement nommé couvre aussi les autres pièces du tiers' modules/socle/moteur/compta-1.js \
   $'x => Math.sign(x.montant) !== sens && !x.nomme && !x.avoir).reduce(' \
@@ -36280,6 +36282,14 @@ prouver $'V10YO les premiers pas d\'un commerce réclament un RIB' modules/socle
   $'Les textes : « ton entreprise »'
 
 prouver $'V10YP le guide de l\'envoi nomme « E-mail » au lieu du vrai bouton' modules/socle/visites/visites.js \
+  $'TROIS_POINTS : \'Clique sur {bouton}.\'), fait: () => !aucuneFenetre()' \
+  $'TROIS_POINTS : \'Clique sur <b>« E-mail »</b>.\'), fait: () => !aucuneFenetre()' \
+  $'Les textes : « ton entreprise »'
+prouver $'V10YR le guide de l\'envoi n\'éclaire rien sur un devis déjà envoyé' modules/socle/ecrans/entreprise/app-1.js \
+  $'a.push({ cle: b.id === \'email\' ? \'email\' : \'\', icon:' \
+  $'a.push({ icon:' \
+  $'Les textes : « ton entreprise »'
+prouver $'V10YQ le guide de l\'envoi nomme « E-mail » au lieu de la ligne du menu' modules/socle/visites/visites.js \
   $'action: \'Clique sur {bouton}.\', fait: () => !aucuneFenetre()' \
   $'action: \'Clique sur <b>« E-mail »</b>.\', fait: () => !aucuneFenetre()' \
   $'Les textes : « ton entreprise »'
@@ -39322,16 +39332,16 @@ prouver $'V35AA — la CNSS d\'un trimestre se cherche mois par mois' modules/so
   $'    trimestres.forEach((r, periode) => { if (r.n > 1)' $'    trimestres.forEach((r, periode) => { if (r.n > 9)' \
   $'la CNSS du trimestre et le net des salaires d\'un mois'
 prouver $'V35AB — une dette payée se propose encore' modules/socle/moteur/compta-1.js \
-  $'p.reste -= pris; d.reste.set(p.compte, d.reste.get(p.compte) - pris); });' $'p.reste -= pris; });' \
+  $'p.reste -= pris; if (pris) d.reste.set(p.compte, du(d, p.compte) - pris); };' $'p.reste -= pris; };' \
   $'ce qui est payé ne se propose plus ; un paiement solde le mois de son montant, pas le plus ancien'
 prouver $'V35AC — un paiement solde le mois le plus ancien, pas celui de son montant' modules/socle/moteur/compta-1.js \
-  $'(juste ? [juste] : dues).forEach(d => {' $'dues.forEach(d => {' \
+  $'(juste ? [juste] : trimestre || dettes).forEach(d => {' $'dettes.forEach(d => {' \
   $'ce qui est payé ne se propose plus ; un paiement solde le mois de son montant, pas le plus ancien'
 prouver $'V35AD — le libellé ne départage pas deux mois au même montant' modules/socle/moteur/compta-1.js \
-  $'    return nommees.length === 1 ? nommees : out;' $'    return out;' \
+  $'    return nommees.length === 1 ? nommees : R;' $'    return R;' \
   $'deux mois au même montant : les deux réponses se rendent, le libellé départage, et ce qu\'une autre ligne paie ne revient pas'
 prouver $'V35AE — une avance versée plus tôt cache les salaires du mois' modules/socle/moteur/compta-1.js \
-  $'[somme(d.lignes), somme(d.brut)].includes(cible)' $'somme(d.lignes) === cible' \
+  $'        else if (d.avance && somme(d.brut) === cible) pose(d.brut, { doute: \'avance\' });\n' $'' \
   $'une avance versée plus tôt ne cache pas les salaires du mois ; la paie tenue ici se lit sur ses bulletins pas encore payés'
 prouver $'V35AF — la TVA du mois et l\'impôt sur les bénéfices passent pour des dettes de la déclaration' modules/socle/moteur/compta-1.js \
   $': /^43/.test(c) && !/^431/.test(c) && !horsDette.some(f => f(c)) ?' $': /^43/.test(c) ?' \
@@ -39346,7 +39356,7 @@ prouver $'V35AI — les salaires reconnus s\'écrivent à la main, et la Paie di
 prouver $'V35AJ — la première contrepartie garde tout le montant du prêt' modules/socle/ecrans/cabinet/app-2.js \
   $'{ ...ec.lignes[1], ...cote(reste()) }' $'ec.lignes[1]' "$N44W"
 prouver $'V35AK — la Banque écrit les salaires d\'un client qui tient sa paie dans SkanFact' modules/socle/ecrans/cabinet/app-2.js \
-  $'!dossier.manual ? \'demander\' : bulletins.length &&' $'!dossier.manual ? \'ecrire\' : bulletins.length &&' \
+  $'!dossier.manual ? \'demander\' : !bulletins.length' $'!dossier.manual ? \'ecrire\' : !bulletins.length' \
   $'le client tient sa paie dans SkanFact : la Banque dit que ce sont ses salaires et le lui demande, sans rien écrire'
 
 # (1.390.394, N45) Un acompte se règle en partie, une facture se paie moins son avoir, le 401 demande lequel.
@@ -39721,6 +39731,8 @@ prouver $'V36Y : une vente sur le compte du client, sans dire où la verser' mod
   $'${rt.reste ? `<div class="row"><span>Sur le compte du client' $'${false ? `<div class="row"><span>Sur le compte du client' $'sur le compte du client : la facture dit ce qui reste dû'
 prouver $'V36Z : le comptoir propose une seconde facture au lieu de montrer la première' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (f) return o.factureDeTicket(\'montrer\', f);' $'if (false) return o.factureDeTicket(\'montrer\', f);' $'le comptoir la fait en trois gestes'
+prouver $'V40Q — au téléphone, les factures de tickets passent avant les factures' web/public/plateforme/liste.css \
+  $'  .lf #lf-tickets { order: 4; }' $'  .lf #lf-tickets { order: 0; }' $'le comptoir la fait en trois gestes'
 prouver $'V36ZA : le timbre du ticket ne se dit pas, le client ne retrouve pas ce qu\'il a payé' modules/socle/moteur/core-2.js \
   $'${rt.timbreDuTicket ? `<div class="terms">' $'${false ? `<div class="terms">' $'imprimée : les lignes s\'additionnent'
 
@@ -39854,8 +39866,6 @@ prouver $'V44M — un devis neuf part par WhatsApp sans être enregistré' modul
   $'if (!figee && (dirty || !docById(doc.id))) { if (!persist()) return; }\n' $'\n' $'un devis neuf envoyé par WhatsApp s\'enregistre d\'abord'
 prouver $'V44N — un devis neuf envoyé laisse la page à « nouveau devis »' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (isNew) await allerALaPiece();\n' $'' $'un devis neuf envoyé par WhatsApp s\'enregistre d\'abord'
-prouver $'V44O — un commercial choisit un numéro que le serveur ne reçoit pas' modules/socle/ecrans/entreprise/app-1.js \
-  $'${figee || enLecture(\'serials\') || (!manque && !siens) ? \'\'' $'${figee || (!manque && !siens) ? \'\'' $'un commercial lit qui choisit le numéro'
 prouver $'V44P — un appareil seulement réservé compte au parc du client' modules/socle/moteur/core-2.js \
   $'{ clientId, status: \'vendu\' }, todayIso).filter(x => !pris.has(x.id))' $'{ clientId, status: \'vendu\' }, todayIso)' $'réservé, l\'appareil n\'est ni chez le client ni sous garantie'
 prouver $'V44Q — un appareil seulement réservé court sous garantie' modules/socle/moteur/core-2.js \
@@ -40096,6 +40106,38 @@ prouver $'V45ZG : sans caisse, le catalogue parle quand même d\'étiquettes' mo
 prouver $'V45ZH : la fiche se tait sur le millime' modules/socle/ecrans/entreprise/app-1.js \
   $'ecartTtc || deuxPrix() || proche();' $'ecartTtc || deuxPrix();' "$V45P8"
 
+# 1.390.399 — un commercial choisit les numéros de série de ce qu'il vend (Skander, 23/12/2026).
+prouver $'V50A — le commercial ne choisit toujours pas les numéros de ses ventes' serveur/v10/droits.ts \
+  $'magasinier: P, commercial: P } },' $'magasinier: P } },' $'il attribue une unité à sa facture'
+prouver $'V50B — une unité se renomme ou change d\'article par qui vend' serveur/v10/dossier.ts \
+  $' || ficheDeLUnite(avant) !== ficheDeLUnite(apres)) {' $') {' $'l\'unité elle-même reste au stock'
+prouver $'V50C — une unité se dit hors service par qui vend' serveur/v10/dossier.ts \
+  $'de === undefined || vers === undefined || ' $'' $'l\'unité elle-même reste au stock'
+prouver $'V50D — une unité se crée ou se supprime par qui vend' serveur/v10/dossier.ts \
+  $'    if (!estObjet(avant) || !estObjet(apres) || de' $'    if (!estObjet(avant) || !estObjet(apres)) continue;\n    if (de' $'l\'unité elle-même reste au stock'
+prouver $'V50E — le client et la date de l\'unité viennent de l\'écran' serveur/v10/dossier.ts \
+  $'{ ...apres, outDate: piece ? piece.date ?? \'\' : \'\', clientId: piece ? piece.clientId ?? \'\' : \'\',' $'{ ...apres,' $'il attribue une unité à sa facture'
+prouver $'V50F — la garantie de l\'unité vient de l\'écran' serveur/v10/dossier.ts \
+  $'...(garantie === undefined ? {} : { warrantyMonths: garantie }) };' $'};' $'il attribue une unité à sa facture'
+prouver $'V50G — une unité part avec un devis, ou une pièce qui n\'existe pas' serveur/v10/dossier.ts \
+  $'    if (vers && (!piece || ![\'facture\', \'livraison\'].includes(String(piece.type)) || piece.status === \'annulée\')) throw new Refus(\'v10.serie_sans_piece\');\n' $'' $'une unité ne part qu\'avec une facture ou un bon'
+prouver $'V50H — une facture émise rend son numéro de série à qui vend' serveur/v10/dossier.ts \
+  $'if (quittee && PIECES_LEGALES.includes(String(quittee.type)) && emise(quittee)) throw' $'if (false && quittee) throw' $'une unité ne part qu\'avec une facture ou un bon'
+prouver $'V50I — une unité part avec une pièce supprimée dans le même envoi' serveur/v10/dossier.ts \
+  $'const o = envoye ? envoye.contenu : (await' $'const o = envoye && envoye.contenu ? envoye.contenu : (await' $'deux vendeurs prennent la même unité'
+prouver $'V50J — l\'écran du vendeur n\'envoie pas le numéro choisi' web/public/plateforme/pont.js \
+  $'if (champ === \'serials\' && choisitSeries && listeAIdentifiants(brut))' $'if (false)' $'un commercial choisit le numéro de ce qu'
+prouver $'V50K — le vendeur ne voit pas « Choisir celui qui manque… »' modules/socle/ecrans/entreprise/app-1.js \
+  $'const peutChoisirSeries = () => peutEcrireDossier(\'serials\') || bridge.droitsDossier().choisirSeries === true;' $'const peutChoisirSeries = () => peutEcrireDossier(\'serials\');' $'un commercial choisit le numéro de ce qu'
+prouver $'V50L — le vendeur coche pour rien le numéro d\'une facture émise' modules/socle/ecrans/entreprise/app-2.js \
+  $'const gardes = C.isLocked(doc) && enLecture(\'serials\');' $'const gardes = false;' $'un commercial choisit le numéro de ce qu'
+prouver $'V50M — la fiche d\'une unité s\'enregistre à l\'écran sans arriver au serveur' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (enLecture(\'serials\')) return toast(peutChoisirSeries()' $'    if (false) return toast(peutChoisirSeries()' $'un commercial choisit le numéro de ce qu'
+prouver $'V50N — un champ que l\'écran a retouché part avec le numéro' modules/socle/moteur/core-2.js \
+  $'JSON.stringify({ ...a, ...Object.fromEntries(change.map(k => [k, b[k]])) }) : null;' $'JSON.stringify(b) : null;' $'la pièce qui fait sortir l\'unité part'
+prouver $'V50O — un état du stock part de l\'écran d\'un vendeur' modules/socle/moteur/core-2.js \
+  $'return juste(a) && juste(b) ? JSON' $'return true ? JSON' $'un état du stock ne part pas'
+
 # 1.390.397 — la relecture du fond mal tapé et de la fermeture (docs/caisse.md, « Un fond mal tapé se corrige », « Un gros écart se recompte »).
 V41R1=$'le virement supprimé, comme le refus le demande'
 V41R2=$'supprimé et rien de corrigé : la fermeture le remet'
@@ -40153,6 +40195,96 @@ prouver $'V40R — l\'espace du client laisse en français le mois d\'une factur
   $'' \
   $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
 
+
+# 1.390.397 — la relecture de la Banque du Cabinet, au moteur (docs/cabinet.md) : tests/moteur/banque-relecture-1390-397.test.ts.
+KM=modules/socle/moteur/compta-1.js
+prouver $'V35BC — une facture moins son avoir, payée au net de la retenue, ne se reconnaît plus' "$KM" \
+  $'(somme === but || (somme > but && retenueDeReglement([...pris, a], m, o.taux)))' $'somme === but' $'une facture moins son avoir se reconnaît au net de sa retenue'
+V35BD=$'un acompte se retranche de sa facture, sans nom de tiers et avec une espace dans le numéro'
+prouver $'V35BD — l\'acompte d\'une facture sans nom de tiers se retranche de la plus ancienne' "$KM" \
+  $'/^(?:.* )?lettre (.+)$/.exec(lib)' $'/ lettre (.+)$/.exec(lib)' "$V35BD"
+prouver $'V35BE — un numéro à espace (« FA 13 ») se lit « FA »' "$KM" \
+  $'numeros.has(m[1]) ? m[1] : m[1].split(' $'m[1].split(' "$V35BD"
+prouver $'V35BF — le net des salaires part tout entier sur le premier compte 425' "$KM" \
+  $'        if (somme(d.lignes) === cible) pose(d.lignes);\n' $'        if (somme(d.lignes) === cible) pose([{ compte: d.lignes[0].compte, montant: cible / 1000 }]);\n' $'plusieurs comptes de personnel : l\'écriture débite chacun de ce qu\'il doit'
+V35BG=$'un paiement éteint la dette quelle que soit sa contrepartie'
+prouver $'V35BG — le 471 imputé et l\'associé ne paient pas la dette' "$KM" \
+  $'(banque || (!duMois && !corrige(c)))' $'banque' "$V35BG"
+prouver $'V35BH — une correction de février paie janvier' "$KM" \
+  $'(banque || (!duMois && !corrige(c)))' $'(banque || !duMois)' "$V35BG"
+prouver $'V35BI — décembre payé en janvier efface janvier, né après' "$KM" \
+  $'const admise = d => du(d, c) > 0 && (d.periode ===' $'const admise = d => du(d, c) > 0 && (d || d.periode ===' $'un paiement ne solde pas ce qui est né après lui'
+V35BJ=$'un paiement va à la période qu\'il nomme'
+prouver $'V35BJ — un paiement de février solde janvier, du même montant' "$KM" \
+  $'if (siennes.length || avantLExercice(p.nommee)) {' $'if (!siennes) {' "$V35BJ"
+prouver $'V35BK — le 2e trimestre payé d\'abord solde le 1er' "$KM" \
+  $'(juste ? [juste] : trimestre || dettes)' $'(juste ? [juste] : dettes)' "$V35BJ"
+prouver $'V35BL — un mois payé à 0,261 près se repropose en entier' "$KM" \
+  $'else if (d.avance && somme(d.brut)' $'else if (d.lignes.length && somme(d.brut)' $'un mois presque payé ne se repropose pas pour son montant entier'
+V35BM=$'une date d\'opération, « LA MARSA » ne nomment pas un mois'
+prouver $'V35BM — « DU 03/02/2029 » désigne février' "$KM" \
+  $'\\2(?:20\\d\\d|\\d\\d)(?!\\d)/g, \'$1 \')' $'\\2(?:20\\d\\d|\\d\\d)(?!\\d)/g, \'$&\')' "$V35BM"
+prouver $'V35BN — « LA MARSA » désigne mars' "$KM" \
+  $'(?:${m})(?![a-z])' $'(?:${m})' "$V35BM"
+prouver $'V35BO — le libellé nomme un autre mois, et la dette reste sûre' "$KM" \
+  $') d.doute = \'mois\';' $') void d;' "$V35BM"
+V35BP=$'une dette pas encore née à la date de la ligne n\'est pas sûre'
+prouver $'V35BP — une dette née après la ligne est sûre' "$KM" \
+  $'doute: d.derniere > txt(l.date) ? \'date\' : d.doute' $'doute: d.doute' "$V35BP"
+prouver $'V35BQ — une partie de la déclaration est sûre' "$KM" \
+  $', doute: \'partie\' }' $' }' "$V35BP"
+V35BR=$'un seul mois de CNSS dû se dit une fois'
+prouver $'V35BR — le dernier mois dû d\'un trimestre se propose deux fois' "$KM" \
+  $'d.periode !== \'ouverture\' && lignes(d.reste).length)' $'d.periode !== \'ouverture\')' "$V35BR"
+prouver $'V35BS — un trimestre pris par une ligne laisse ses mois à une autre' "$KM" \
+  $'(d.sorte === \'cnss\' && [...prises].some(' $'(!d && [...prises].some(' "$V35BR"
+V35BT=$'tous les bulletins payés, ce qui reste au 425 n\'est pas un salaire'
+prouver $'V35BT — la saisie versée au tribunal se dit « les salaires de janvier »' "$KM" \
+  $'if (siens.length) return;' $'if (bulletins.length) return;' "$V35BT"
+prouver $'V35BU — les bulletins de décembre ne se lisent pas dans l\'ouverture' "$KM" \
+  $'(livre && livre.bulletinsDecembreAvant) || []' $'[]' "$V35BT"
+
+# 1.390.397 — la même relecture, à l'écran : tests/web/cabinet-banque-relecture-1390-397.test.ts.
+BQE=modules/socle/ecrans/cabinet/app-2.js
+RL1=$'le même paiement ne s\'écrit jamais deux fois ; une facture ou une dette, la personne choisit'
+RL2=$'décembre payé en janvier se note payé, une seule fois'
+RL3=$'chez un client relié, le double se lit avant d\'écrire, une question met la ligne en attente'
+prouver $'V35BV — une facture du même montant cache la déclaration' "$BQE" \
+  $'const dues = f0Nommee ? [] :' $'const dues = f0 ? [] :' "$RL1"
+prouver $'V35BW — une dette douteuse entre dans « Rapprocher les N »' "$BQE" \
+  $'dt.mode === \'ecrire\' && !dt.doute;' $'dt.mode === \'ecrire\';' "$RL1"
+prouver $'V35BX — sans réseau, l\'écriture gardée passe pour un refus, et chaque Entrée en garde une de plus' "$BQE" \
+  $'    if (r.attente) return { id: r.id, gardee: true };\n' $'' "$RL1"
+prouver $'V35BY — après un rapprochement raté, l\'écran garde le même bouton vert' "$BQE" \
+  $'catch (e) { toast(plainError(e), \'error\'); drawLivres(root, dossier); }\n  }\n  // `autres` (1.299.0)' $'catch (e) { toast(plainError(e), \'error\'); }\n  }\n  // `autres` (1.299.0)' "$RL1"
+prouver $'V35BZ — la facture déjà proposée se dit « pas du même montant »' "$BQE" \
+  $'      if (deja) return {' $'      if (deja && !deja) return {' "$RL1"
+prouver $'V35CA — une partie de la déclaration se lit « La déclaration de février »' "$BQE" \
+  $'const nomDetteBq = d => `${d.partie ? \'une partie de \' : \'\'}${d.nom}`;' $'const nomDetteBq = d => d.nom;' "$RL1"
+prouver $'V35CB — une règle vers le 401 écrit sans demander lequel' "$BQE" \
+  $'const regleDeTiersBq = prop => /^4[01]1/' $'const regleDeTiersBq = prop => /^zz/' "$RL1"
+prouver $'V35CC — le nom proposé reste quand on corrige le compte' "$BQE" \
+  $'if (!champ.value || champ.value === champ.dataset.pose)' $'if (!champ.value)' "$RL1"
+prouver $'V35CD — partager une ligne perd la TVA de la règle sans le dire' "$BQE" \
+  $'brouillon.lignes.length > 2 ? \' La TVA' $'brouillon.lignes.length > 9 ? \' La TVA' "$RL1"
+prouver $'V35CE — le versement de décembre se cherche au nom de l\'ouverture' "$BQE" \
+  $'c.piece === `PAIE-${dt.mois}`' $'c.piece === `PAIE-${dt.d.periode}`' "$RL2"
+prouver $'V35CF — sans la paie, la Banque envoie vers une page fermée' "$BQE" \
+  $'!bulletins.length ? \'ferme\'' $'!bulletins.length ? \'valider\'' "$RL2"
+prouver $'V35CG — « Ouvrir la Paie » ouvre le dernier mois, pas celui des bulletins' "$BQE" \
+  $'s.paieMois = Number(dt.mois.slice(5, 7)); s.paieMoisAnnee' $'s.paieMoisAnnee' "$RL2"
+prouver $'V35CH — « Rapprocher les N » paie chez un client relié sans rien dire du double' "$BQE" \
+  $'      if (aDoubler.length) {' $'      if (aDoubler.length > 99) {' "$RL3"
+prouver $'V35CI — la ligne d\'un client relié ne dit pas le double' "$BQE" \
+  $'${dossier.manual ? \'\' : ` · en double si ${client} ${seule.sorte === \'salaires\' ? \'les\' : \'la\'} note aussi`}' $'' "$RL3"
+prouver $'V35CJ — « Elle sera notée payée du même geste », promis à qui n\'en a pas le droit' "$BQE" \
+  $'declaration: duePayee && peutLaNoter ?' $'declaration: duePayee ?' "$RL3"
+prouver $'V35CK — le lot tait qu\'une déclaration reste à noter payée' "$BQE" \
+  $'pasNotees.add(' $'[].push(' "$RL3"
+prouver $'V35CL — « Demander » pour des salaires laisse la ligne à traiter' "$BQE" \
+  $'return demanderLigneBq(root, dossier, R, l, { attendu: \'confirmation\', texte:' $'return fenDemanderCl(dossier, { titre: \'Salaires\', texte:' "$RL3"
+prouver $'V35CM — les salaires notés payés par le client attendent encore sa réponse' "$BQE" \
+  $'if (q && !verses(KC.candidatsDeLigne(L, R.id, l.id, { jours }).meilleur)) return' $'if (q) return' "$RL3"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

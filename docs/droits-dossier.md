@@ -27,7 +27,7 @@ rôle ne lui arrivait qu'au prochain changement de chaque objet).
 | Catalogue, listes de prix | P, A, M ; C, K, I, L voient | P, A (les prix) |
 | Fournisseurs, achats, commandes fournisseurs, réceptions | P, A, I ; L voit | P, A, I |
 | Comptes de trésorerie / leurs mouvements | P, A, I ; L voit | P, A / P, A, I |
-| Mouvements de stock, numéros de série, dépôts | stock | P, A, M |
+| Mouvements de stock, numéros de série, dépôts | stock | P, A, M ; C choisit les numéros de ses ventes (depuis 1.390.399) |
 | Salariés, bulletins, congés, avances, déclarations sociales, barèmes | P, A, Pa | P, A, Pa |
 | Pointage validé : journées validées, versions du mois, mois rouverts, imports de la pointeuse (depuis 1.266.6) | P, A, Pa | P, A, Pa |
 | Immobilisations, opérations diverses, échéances fiscales, clôtures | comptabilité | P, A, I |
@@ -145,6 +145,19 @@ caissier, lecture seule) dit qui voit ce que coûte la marchandise.
   vente reste.
 - **L'inventaire qu'il compte** arrive sans valeur : chez qui le valide, l'écart vaut sa quantité au coût moyen du jour.
 Tests : `tests/v10/couts-par-role-1390-222.test.ts`, `tests/web/couts-par-role-1390-222.test.ts` ; preuves V10EL1 à 3.
+
+## Le numéro de série d'une vente (1.390.399, 23/12/2026, décidé par Skander)
+
+Qui vend un article suivi par numéro choisit l'unité qui part : le commercial attendait le propriétaire ou le magasinier. Le geste
+`stock.series.vendre` (propriétaire, administrateur, magasinier, commercial) n'ouvre que ça ; `stock.modifier` ne change pas.
+- **Au serveur** (`verifierSeries`, `dossier.ts`), pour qui n'a pas `stock.modifier`, une unité passe de « en stock » à « sortie par
+  telle pièce », ou l'inverse. La pièce est une facture ou un bon de livraison qui existe. Le client et la date sont ceux de la pièce,
+  la garantie celle de l'article : le serveur les pose. Créer, renommer, mettre hors service ou supprimer une unité se refuse.
+- **Une facture émise garde ses numéros** : il ajoute celui qui manque, il n'en retire pas.
+- **L'écran** (`peutChoisirSeries`) ne renvoie d'une unité que cette sortie, posée sur la version du serveur (`C.serieVendue`). La fiche
+  d'une unité, ouverte depuis le Stock ou les Garanties, dit qui la corrige au lieu de s'enregistrer sans arriver au serveur.
+Tests : `tests/v10/series-commercial-1390-399.test.ts`, `tests/moteur/serie-vendue-1390-399.test.ts`,
+`tests/web/series-facture-neuve-1390-397.test.ts` ; preuves V50A à V50O.
 
 ## Supprimer un brouillon : les siens (brique 117, 01/10/2026)
 

@@ -3024,14 +3024,19 @@
     const nommes = [], parPiece = new Map(), connues = new Set();
     (livre.ecritures || []).forEach(e => { if ((e.lignes || []).some(l => txt(l.compte).startsWith(prefixe) && Math.sign(num(l.debit) - num(l.credit)) === sens)) connues.add(txt(e.piece)); });
     const nomNu = t => sansAccents(txt(t).toLowerCase());
+    // (1.390.397) Le numéro se lit en entier, même sans nom de tiers devant (« lettre ME-340 ») et même avec une espace (« FA 13 ») :
+    // l'acompte se retranchait de la facture la plus ancienne. Suivi d'autres mots, son premier mot.
+    const numeros = new Set(connues);
+    groupes.forEach(lignes => lignes.forEach(x => numeros.add(x.piece)));
+    const pieceLettree = lib => { const m = /^(?:.* )?lettre (.+)$/.exec(lib); return !m ? '' : numeros.has(m[1]) ? m[1] : m[1].split(' ')[0]; };
     groupes.forEach((lignes, groupe) => lignes.forEach(x => {
       if (x.avoir) return;
+      const lettree = pieceLettree(x.libelle);
       // Un avoir compté dans un règlement (« lettre AV-12 », de son côté) n'est pas une facture : il est consommé.
-      const rendu = x.regle && Math.sign(x.montant) === sens ? / lettre (\S+)/.exec(x.libelle) : null, av = rendu && lignes.find(y => y.avoir && y.piece === rendu[1] && !y.pris);
+      const av = lettree && x.regle && Math.sign(x.montant) === sens && lignes.find(y => y.avoir && y.piece === lettree && !y.pris);
       if (av) { av.pris = true; x.rendu = true; return; }
       if (Math.sign(x.montant) === sens) { parPiece.set(x.piece, (parPiece.get(x.piece) || new Set()).add(nomNu(x.tiers))); return; }
-      const m = / lettre (\S+)/.exec(x.libelle);
-      if (m) { x.nomme = true; nommes.push({ groupe, piece: m[1], tiers: nomNu(x.tiers), reste: Math.round(Math.abs(x.montant) * 1000) }); }
+      if (lettree) { x.nomme = true; nommes.push({ groupe, piece: lettree, tiers: nomNu(x.tiers), reste: Math.round(Math.abs(x.montant) * 1000) }); }
     }));
     const payeParNom = new Map();
     const payer = admet => groupes.forEach(lignes => lignes.filter(x => Math.sign(x.montant) === sens && !x.rendu)
@@ -3069,8 +3074,17 @@
   // de calculer. Aucun compte ne se choisit ici : on lit ceux que la paie et l'écriture du mois ont crédités (43… sans la TVA
   // du mois ni l'impôt sur les bénéfices, 453…, 425…), quel que soit le plan du dossier. Une dette est du mois que sa pièce
   // nomme (DECL-2029-01, PAIE-2029-01), sinon de sa date ; celles de l'ouverture restent ensemble (`periode` : 'ouverture').
-  // Un paiement solde d'abord le mois du même montant, sinon le plus ancien. La CNSS se lit par trimestre et par mois.
-  // `brut` : le montant né, avant tout paiement (une avance versée plus tôt ne diminue pas ce qu'on doit pour le mois).
+  // La CNSS se lit par trimestre et par mois. `brut` : le montant né, avant tout paiement.
+  // (1.390.397) Un PAIEMENT est tout débit d'un de ces comptes, quelle que soit sa contrepartie (la banque, le 471 qu'on impute,
+  // l'associé, une ligne partagée) ; seule une correction, contre une charge ou un produit, change le mois où elle s'écrit. Il
+  // solde la période qu'il nomme (sa pièce PAIE-2029-01, DM-2029-01, CNSS-2029-T1, ou le libellé que la Banque lui a donné) ;
+  // sinon l'ouverture et les mois d'avant lui, le même montant d'abord, puis le plus ancien ; et dans son propre mois, ce qui
+  // était déjà né. Les salaires de décembre payés le 3 janvier n'effacent plus ceux de janvier, que le livre n'a pas encore.
+  // `derniere` : le jour où elle finit de naître ; `avance` : une part en a été versée avant ; `doute` : un versement du même
+  // mois ne dit pas s'il la paie.
+  const trimestreDe = m => (/^\d{4}-\d\d$/.test(m) ? `${m.slice(0, 4)}-T${Math.ceil(Number(m.slice(5)) / 3)}` : '');
+  const finDePeriode = n => (/T\d$/.test(n) ? `${n.slice(0, 4)}-${String(Number(n.slice(-1)) * 3).padStart(2, '0')}` : n);
+  const titreDeDette = d => { const n = nomDeDette(d).replace(/^(la|les) /, ''); return n.charAt(0).toUpperCase() + n.slice(1); };
   function dettesDuLivre(livre) {
     const { lit } = comptesDeLaDeclaration(livre), horsDette = ['collectee', 'deductible', 'credit', 'rsSubie'].map(lit), social = compteDuRole(livre, 'cnss');
     const sortes = new Map(), lireSorte = c => (/^453/.test(c) || (social && c.startsWith(social)) ? 'cnss' : /^425/.test(c) ? 'salaires'
@@ -3080,33 +3094,58 @@
     // (1.390.397) Ce que SkanFact avait écrit au sien (425, 4321) se doit au compte du dossier (425000, 432100) : l'écriture qui les
     // réunit ne fait ni une dette ni un paiement, et la banque ne rouvre pas le compte qu'on vient de solder.
     const auDossier = new Map(ROLES_DU_DOSSIER.map(([role]) => compteDuDossier(livre, role)).filter(r => r.compte !== r.defaut && !r.aDemander).map(r => [r.defaut, r.compte]));
-    const vivantes =((livre && livre.ecritures) || []).filter(e => e.statut !== 'contrepassee' && !e.contrepasseDe);
+    const vivantes = ((livre && livre.ecritures) || []).filter(e => e.statut !== 'contrepassee' && !e.contrepasseDe);
+    const debut = txt(((livre && livre.exercice) || {}).du) || vivantes.reduce((m, e) => (!m || txt(e.date) < m ? txt(e.date) : m), '');
     vivantes.forEach(e => {
-      const L = e.lignes || [], tresorerie = L.some(l => /^5/.test(txt(l.compte))) && !L.some(l => /^4[01]/.test(txt(l.compte)));
-      const nomme = /^(?:DECL|PAIE)-(\d{4}-(?:0[1-9]|1[0-2]))/.exec(txt(e.piece));
-      const periode = txt(e.journal) === 'AN' ? 'ouverture' : nomme && !tresorerie ? nomme[1] : txt(e.date).slice(0, 7);
+      const L = e.lignes || [], date = txt(e.date), an = txt(e.journal) === 'AN', banque = L.some(l => /^5/.test(txt(l.compte)));
+      const nommee = (/^(?:DECL|PAIE|DM|CNSS)-(\d{4}-(?:0[1-9]|1[0-2]|T[1-4]))/.exec(txt(e.piece)) || [])[1] || '', duMois = !banque && /-\d\d$/.test(nommee) ? nommee : '';
+      // Une correction : la charge revue, ou la retenue d'une facture annulée. Elle change ce qui est né, elle ne paie rien.
+      const autres = L.map(l => txt(l.compte)).filter(c => !sorteDe(c));
+      const corrige = c => autres.length > 0 && autres.every(x => /^[67]/.test(x) || (/^4[01]/.test(x) && lit('rsOperee')(c)));
       const soldes = new Map();
       L.forEach(l => { const c = auDossier.get(txt(l.compte)) || txt(l.compte); if (sorteDe(c)) soldes.set(c, (soldes.get(c) || 0) + Math.round((num(l.credit) - num(l.debit)) * 1000)); });
       soldes.forEach((v, c) => {
-        if (v < 0 && tresorerie) { paiements.push({ compte: c, reste: -v, date: txt(e.date) }); return; }
-        const k = `${sorteDe(c)}|${periode}`, d = par.get(k) || { sorte: sorteDe(c), periode, brut: new Map(), reste: new Map() };
+        if (v < 0 && !an && (banque || (!duMois && !corrige(c)))) { paiements.push({ compte: c, reste: -v, date, nommee, dits: L.filter(l => (auDossier.get(txt(l.compte)) || txt(l.compte)) === c).map(l => txt(l.libelle)) }); return; }
+        const periode = an ? 'ouverture' : duMois || date.slice(0, 7), k = `${sorteDe(c)}|${periode}`;
+        const d = par.get(k) || { sorte: sorteDe(c), periode, brut: new Map(), reste: new Map(), nees: new Map(), fins: new Map() };
         d.brut.set(c, (d.brut.get(c) || 0) + v); par.set(k, d);
+        if (v > 0 && !(d.nees.get(c) <= date)) d.nees.set(c, date);
+        if (v > 0 && !(d.fins.get(c) >= date)) d.fins.set(c, date);
       });
     });
     const rang = d => `${d.periode === 'ouverture' ? '0' : d.periode}|${d.sorte}`, dettes = [...par.values()].sort((a, b) => rang(a).localeCompare(rang(b)));
     dettes.forEach(d => { d.reste = new Map(d.brut); });
+    const du = (d, c) => Math.max(0, d.reste.get(c) || 0), total = m => [...m.values()].reduce((t, v) => t + v, 0);
+    const jours = (a, b) => (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000;
+    const avantLExercice = n => !!n && finDePeriode(n) < debut.slice(0, 7);
+    const nomme = (p, d) => p.dits.includes(titreDeDette(d)) || (d.periode === 'ouverture' ? avantLExercice(p.nommee)
+      : d.periode === p.nommee || trimestreDe(d.periode) === p.nommee || (d.sorte === 'cnss' && p.dits.includes(titreDeDette({ sorte: 'cnss', periode: trimestreDe(d.periode) }))));
+    const verser = (p, d) => { const pris = Math.min(p.reste, du(d, p.compte)); p.reste -= pris; if (pris) d.reste.set(p.compte, du(d, p.compte) - pris); };
     paiements.sort((a, b) => a.date.localeCompare(b.date)).forEach(p => {
-      const dues = dettes.filter(d => (d.reste.get(p.compte) || 0) > 0), juste = dues.find(d => d.reste.get(p.compte) === p.reste);
-      (juste ? [juste] : dues).forEach(d => { const pris = Math.min(p.reste, d.reste.get(p.compte)); p.reste -= pris; d.reste.set(p.compte, d.reste.get(p.compte) - pris); });
+      const c = p.compte, mois = p.date.slice(0, 7), siennes = dettes.filter(d => d.brut.has(c) && nomme(p, d));
+      if (siennes.length || avantLExercice(p.nommee)) { siennes.forEach(d => verser(p, d)); return; }
+      const avance = d => d.sorte === 'salaires' && d.periode === mois && d.nees.get(c) > p.date && p.reste < total(d.brut);
+      // Dans son propre mois : une déclaration, un mois de CNSS, en entier et déjà nés ; des salaires déjà nés, une avance, ou le
+      // virement passé quelques jours avant que leur écriture ne se date (le 28 pour le 31).
+      const admise = d => du(d, c) > 0 && (d.periode === 'ouverture' || d.periode < mois || (d.periode === mois && (d.sorte !== 'salaires' ? d.fins.get(c) <= p.date && du(d, c) <= p.reste
+        : d.nees.get(c) <= p.date || avance(d) || (du(d, c) === p.reste && jours(p.date, d.nees.get(c)) <= 10))));
+      // Le trimestre de CNSS de ce montant, comme le mois de ce montant : le 2e payé avant le 1er ne solde pas le 1er.
+      const juste = dettes.find(d => admise(d) && du(d, c) === p.reste), trimestre = juste || sorteDe(c) !== 'cnss' ? null
+        : dettes.map(d => dettes.filter(x => trimestreDe(x.periode) && trimestreDe(x.periode) === trimestreDe(d.periode) && du(x, c))).find(T => T.every(x => x.periode <= mois) && T.reduce((t, x) => t + du(x, c), 0) === p.reste);
+      (juste ? [juste] : trimestre || dettes).forEach(d => { if (p.reste && admise(d)) { d.avance = d.avance || avance(d); verser(p, d); } });
+      if (p.reste) dettes.forEach(d => { if (d.periode === mois && du(d, c) && (d.sorte === 'salaires' || d.fins.get(c) <= p.date)) d.doute = true; });
     });
     const lignes = m => [...m].filter(([, v]) => v > 0).map(([compte, v]) => ({ compte, montant: v / 1000 })).sort((a, b) => a.compte.localeCompare(b.compte));
-    const out = dettes.map(d => ({ sorte: d.sorte, periode: d.periode, lignes: lignes(d.reste), brut: lignes(d.brut) }));
+    const fin = d => [...d.fins].filter(([c]) => du(d, c)).reduce((m, [, j]) => (j > m ? j : m), '');
+    const out = dettes.map(d => ({ sorte: d.sorte, periode: d.periode, lignes: lignes(d.reste), brut: lignes(d.brut), derniere: fin(d), avance: !!d.avance, doute: !!d.doute }));
+    // Un trimestre de CNSS : ses mois encore dus, quand il y en a plus d'un (seul, le mois se dit lui-même).
     const trimestres = new Map();
-    dettes.filter(d => d.sorte === 'cnss' && d.periode !== 'ouverture').forEach(d => {
-      const t = `${d.periode.slice(0, 4)}-T${Math.ceil(Number(d.periode.slice(5)) / 3)}`, r = trimestres.get(t) || { n: 0, reste: new Map() };
+    dettes.filter(d => d.sorte === 'cnss' && d.periode !== 'ouverture' && lignes(d.reste).length).forEach(d => {
+      const t = trimestreDe(d.periode), r = trimestres.get(t) || { n: 0, reste: new Map(), derniere: '', doute: false };
       r.n++; d.reste.forEach((v, c) => r.reste.set(c, (r.reste.get(c) || 0) + v)); trimestres.set(t, r);
+      r.derniere = fin(d) > r.derniere ? fin(d) : r.derniere; r.doute = r.doute || !!d.doute;
     });
-    trimestres.forEach((r, periode) => { if (r.n > 1) out.push({ sorte: 'cnss', periode, lignes: lignes(r.reste), brut: [] }); });
+    trimestres.forEach((r, periode) => { if (r.n > 1) out.push({ sorte: 'cnss', periode, lignes: lignes(r.reste), brut: [], derniere: r.derniere, avance: false, doute: r.doute }); });
     return out;
   }
 
@@ -3117,43 +3156,77 @@
   const nomDeDette = d => (d.periode === 'ouverture' ? { declaration: 'la déclaration reprise à l\'ouverture', cnss: 'la CNSS reprise à l\'ouverture', salaires: 'les salaires repris à l\'ouverture' }[d.sorte]
     : d.sorte === 'declaration' ? `la déclaration ${deMois(fmtMois(d.periode))}` : d.sorte === 'salaires' ? `les salaires ${deMois(fmtMois(d.periode))}`
       : /-T\d$/.test(d.periode) ? `la CNSS du ${d.periode.slice(-1) === '1' ? '1er' : `${d.periode.slice(-1)}e`} trimestre ${d.periode.slice(0, 4)}` : `la CNSS ${deMois(fmtMois(d.periode))}`);
-  function periodeNommee(libelle, periode) {
-    const t = sansAccents(txt(libelle).toLowerCase()), [a, m] = String(periode).split('-');
-    if (!m) return false;
-    if (m[0] === 'T') return new RegExp(`\\bt ?${m[1]}\\b|\\b${m[1]} ?(?:er|e|eme)? ?trim`).test(t);
-    return new RegExp(`(^|\\D)${m}[ /.-]?(?:${a}|${a.slice(2)})(\\D|$)|(^|\\D)${a}[ /.-]?${m}(\\D|$)|\\b${sansAccents(MOIS_FR[Number(m) - 1]).slice(0, 4)}`).test(t);
+  // (1.390.397) Les périodes qu'un libellé nomme : « 01/2029 », « 2029-01 », « JANV 29 », « T1 », « 1er trimestre ». Une date entière
+  // (« DU 28/02/2029 ») est le jour de l'opération, pas ce qu'on paie, et « LA MARSA » n'est pas le mois de mars. Sans année, la
+  // dernière de ce nom à la date de la ligne. Rend des mois (« 2029-01 ») et des trimestres (« 2029-T1 »).
+  const MOIS_LUS = ['janv(?:ier)?|jan', 'fevr(?:ier)?|fev', 'mars', 'avr(?:il)?', 'mai', 'juin', 'juil(?:let)?', 'aout', 'sept(?:embre)?|sep', 'oct(?:obre)?', 'nov(?:embre)?', 'decembre']
+    .map(m => new RegExp(`(?:^|[^a-z])(?:${m})(?![a-z])[ ./-]*(20\\d\\d|\\d\\d)?(?!\\d)`, 'g'));
+  function periodesDuLibelle(libelle, date) {
+    const an = Number(txt(date).slice(0, 4)), mois = Number(txt(date).slice(5, 7)), out = new Set();
+    const proche = y => y === an || y === an - 1, lue = a => (!a ? 0 : a.length === 4 ? Number(a) : proche(2000 + Number(a)) ? 2000 + Number(a) : 0);
+    const mm = m => String(m).padStart(2, '0'), trimestre = (q, a) => out.add(`${lue(a) || (q > Math.ceil(mois / 3) ? an - 1 : an)}-T${q}`);
+    const t = sansAccents(libelle)
+      .replace(/(^|\D)20\d\d([/.-])\d{1,2}\2\d{1,2}(?!\d)/g, '$1 ').replace(/(^|\D)\d{1,2}([ /.-])\d{1,2}\2(?:20\d\d|\d\d)(?!\d)/g, '$1 ')
+      .replace(/(^|\D)(0[1-9]|1[0-2])(?:([ /.-]?)(20\d\d)|[/.-](\d\d))(?!\d)/g, (x, a, m, s, y4, y2) => {
+        const y = Number(y4 || `20${y2}`);
+        if (!proche(y) && !(y4 && s.trim())) return x;
+        out.add(`${y}-${m}`); return `${a} `;
+      })
+      .replace(/(^|\D)(20\d\d)[ /.-]?(0[1-9]|1[0-2])(?!\d)/g, (x, a, y, m) => { if (!proche(Number(y))) return x; out.add(`${y}-${m}`); return `${a} `; });
+    MOIS_LUS.forEach((re, i) => { for (const x of t.matchAll(re)) out.add(`${lue(x[1]) || (i + 1 > mois ? an - 1 : an)}-${mm(i + 1)}`); });
+    for (const x of t.matchAll(/(?:^|[^a-z0-9])t ?([1-4])(?![0-9a-z])[ ./-]*(20\d\d|\d\d)?(?!\d)/g)) trimestre(Number(x[1]), x[2]);
+    for (const x of t.matchAll(/(?:^|\D)([1-4]) ?(?:er|ere|eme|e)? ?t(?:rim[a-z]*)?(?![a-z])[ ./-]*(20\d\d|\d\d)?(?!\d)/g)) trimestre(Number(x[1]), x[2]);
+    return [...out];
   }
+  // `sur` : née avant le paiement, encore due au millime, en entier, et le libellé ne nomme pas une autre période. Sinon `doute` dit
+  // pourquoi (date, paye, avance, partie, bulletins, mois) et la personne décide. `nommee` : le libellé nomme SA période.
   function dettesDeLigne(livre, ligne, opts) {
     const o = opts || {}, l = ligne || {}, cible = Math.round(-num(l.montant) * 1000), prises = o.prises || new Set();
     if (!(cible > 0)) return [];
     const somme = L => L.reduce((t, x) => t + Math.round(x.montant * 1000), 0), out = [];
+    // Un trimestre pris par une autre ligne prend ses mois, et un mois pris, son trimestre.
+    const prise = d => prises.has(`${d.sorte}|${d.periode}`) || (d.sorte === 'cnss' && [...prises].some(k => k.startsWith('cnss|') && (trimestreDe(k.slice(5)) === d.periode || k.slice(5) === trimestreDe(d.periode))));
     (o.dettes || dettesDuLivre(livre)).forEach(d => {
-      const cle = `${d.sorte}|${d.periode}`, mois = /-T\d$/.test(d.periode) ? `${d.periode.slice(0, 4)}-${String(Number(d.periode.slice(-1)) * 3 - 2).padStart(2, '0')}` : d.periode;
-      if (prises.has(cle) || (mois !== 'ouverture' && `${mois}-01` > txt(l.date))) return;
-      const pose = (lignes, plus) => out.push({ sorte: d.sorte, periode: d.periode, cle, nom: nomDeDette(d), lignes, ...(plus || {}) });
+      const mois = /-T\d$/.test(d.periode) ? `${d.periode.slice(0, 4)}-${String(Number(d.periode.slice(-1)) * 3 - 2).padStart(2, '0')}` : d.periode;
+      if (prise(d) || (mois !== 'ouverture' && `${mois}-01` > txt(l.date))) return;
+      const pose = (lignes, plus) => out.push({ sorte: d.sorte, periode: d.periode, cle: `${d.sorte}|${d.periode}`, nom: nomDeDette(d), lignes, debut: d.derniere,
+        doute: d.derniere > txt(l.date) ? 'date' : d.doute ? 'paye' : '', ...(plus || {}) });
       if (d.sorte === 'salaires') {
-        const compte = ((d.lignes[0] || d.brut[0]) || {}).compte;
-        const bulletins = ((livre && livre.bulletins) || []).filter(b => `${b.annee}-${String(b.mois).padStart(2, '0')}` === d.periode && !b.payeLe);
-        const net = bulletins.reduce((t, b) => t + Math.round(num((b.calcul || {}).net) * 1000), 0);
-        if (bulletins.length ? net === cible : d.lignes.length && [somme(d.lignes), somme(d.brut)].includes(cible)) pose([{ compte, montant: cible / 1000 }], { bulletins: bulletins.map(b => b.id) });
+        // Une paie tenue ici se lit sur ses bulletins pas encore payés ; ceux de décembre, dans ce que l'ouverture reprend. Tous
+        // payés, ce qui reste au compte du personnel n'est plus un salaire (une saisie à verser) : la ligne garde ses gestes ordinaires.
+        const siens = d.periode === 'ouverture' ? (livre && livre.bulletinsDecembreAvant) || [] : ((livre && livre.bulletins) || []).filter(b => `${b.annee}-${String(b.mois).padStart(2, '0')}` === d.periode);
+        const bulletins = siens.filter(b => !b.payeLe), net = bulletins.reduce((t, b) => t + Math.round(num((b.calcul || {}).net) * 1000), 0);
+        if (bulletins.length && net === cible) pose([{ compte: ((d.lignes[0] || d.brut[0]) || {}).compte, montant: cible / 1000 }], { bulletins: bulletins.map(b => b.id), doute: '' });
+        else if (bulletins.length && d.periode === 'ouverture' && somme(d.lignes) === cible) pose(d.lignes, { bulletins: bulletins.map(b => b.id), autreNet: net / 1000, doute: 'bulletins' });
+        if (siens.length) return;
+        if (somme(d.lignes) === cible) pose(d.lignes);
+        else if (d.avance && somme(d.brut) === cible) pose(d.brut, { doute: 'avance' });
         return;
       }
       if (somme(d.lignes) === cible) { pose(d.lignes); return; }
       // Une partie de ses comptes : seulement quand une seule façon tombe juste.
       const L = d.lignes.slice(0, 10), parts = [];
       for (let k = 1; k < (1 << L.length) - 1 && parts.length < 2; k++) { const p = L.filter((x, i) => k & (1 << i)); if (somme(p) === cible) parts.push(p); }
-      if (parts.length === 1) pose(parts[0], { partie: true });
+      if (parts.length === 1) pose(parts[0], { partie: true, reste: (somme(d.lignes) - cible) / 1000, doute: 'partie' });
     });
-    const nommees = out.filter(d => periodeNommee(l.libelle, d.periode));
-    return nommees.length === 1 ? nommees : out;
+    const dites = periodesDuLibelle(l.libelle, l.date);
+    const sienne = d => n => (d.periode === 'ouverture' ? finDePeriode(n) < d.debut.slice(0, 7) : n === d.periode);
+    out.forEach(d => {
+      d.nommee = dites.some(sienne(d));
+      if (!d.doute && dites.length && !d.nommee && !(d.sorte === 'cnss' && dites.some(n => trimestreDe(n) === d.periode || trimestreDe(d.periode) === n))) d.doute = 'mois';
+      d.sur = !d.doute;
+    });
+    // Un mois dû au millime passe avant un mois déjà payé en partie.
+    const entieres = out.filter(d => d.doute !== 'avance'), R = entieres.length ? entieres : out, nommees = R.filter(d => d.nommee);
+    return nommees.length === 1 ? nommees : R;
   }
   // L'écriture de ce paiement : la banque au crédit, chaque compte de la dette au débit, pour ce qu'il porte. Un brouillon,
   // comme `ecritureDeReglement` : elle se lit avant de se passer.
   function ecritureDeDette(ligne, dette, opts) {
-    const o = opts || {}, l = ligne || {}, nom = dette.nom.replace(/^(la|les) /, ''), lib = txt(l.libelle) || dette.nom;
+    const o = opts || {}, l = ligne || {}, titre = titreDeDette(dette), lib = txt(l.libelle) || dette.nom;
     return { journal: txt(o.journal) || 'BQ', date: txt(l.date), piece: txt(l.reference), libelle: lib, source: 'banque',
       lignes: [{ compte: txt(o.compte), libelle: lib, debit: 0, credit: Math.abs(round3(num(l.montant))) },
-        ...dette.lignes.map(x => ({ compte: x.compte, libelle: nom.charAt(0).toUpperCase() + nom.slice(1), debit: x.montant, credit: 0 }))] };
+        ...dette.lignes.map(x => ({ compte: x.compte, libelle: titre, debit: x.montant, credit: 0 }))] };
   }
 
   // La retenue à la source qui explique qu'une ligne paie MOINS que ses pièces : au millime, à l'un des taux du cabinet,
@@ -3228,14 +3301,17 @@
         for (let i = debut; i < C.length; i++) { pris.push(C[i].p); chercher(i + 1, pris, somme + C[i].v); pris.pop(); }
       };
       chercher(0, [], 0);
-      // (1.390.394, N45) Des factures moins un avoir du MÊME tiers : un avoir, et une à trois de ses factures.
-      const nu = p => `${p.compte}|${sansAccents(p.tiers.toLowerCase())}`;
+      // (1.390.394, N45) Des factures moins un avoir du MÊME tiers : un avoir, et une à trois de ses factures. (1.390.397) Ou leur
+      // net une fois la retenue à la source ôtée : ce que la ligne paie quand le client retient (2 000 moins 500, moins 1,5 %).
+      const nu = p => `${p.compte}|${sansAccents(p.tiers.toLowerCase())}`, tauxHaut = Math.max(0, ...(Array.isArray(o.taux) ? o.taux : []).map(Number).filter(t => t > 0 && t < 100));
       ouvertes.filter(p => p.avoir).slice(0, 20).forEach(a => {
         const siennes = factures.filter(p => nu(p) === nu(a)).slice(0, 20), but = cible + Math.round(Math.abs(a.reste) * 1000);
+        // Au-delà, même le plus fort des taux n'explique plus l'écart (quatre millimes : l'arrondi de chaque pièce).
+        const haut = but + cible * tauxHaut / (100 - tauxHaut) + 4;
         const avecLui = (debut, pris, somme) => {
           if (trouvees.length > 1) return;
-          if (pris.length && somme === but) { trouvees.push([...pris, a]); return; }
-          if (pris.length === 3 || somme >= but) return;
+          if (pris.length && (somme === but || (somme > but && retenueDeReglement([...pris, a], m, o.taux)))) { trouvees.push([...pris, a]); return; }
+          if (pris.length === 3 || somme > haut) return;
           for (let i = debut; i < siennes.length; i++) { pris.push(siennes[i]); avecLui(i + 1, pris, somme + Math.round(Math.abs(siennes[i].reste) * 1000)); pris.pop(); }
         };
         avecLui(0, [], 0);
@@ -3243,17 +3319,18 @@
       // Du plus ancien au plus récent : l'ordre où on les lit sur le bordereau de remise.
       if (trouvees.length === 1) remise = trouvees[0].slice().sort((a, b) => a.date.localeCompare(b.date) || a.piece.localeCompare(b.piece));
     }
+    const rsAvoir = remise && remise.some(p => p.avoir) ? retenueDeReglement(remise, m, o.taux) : null;
     const un = departage(meme);
     const unNet = !un && departage(net);
     const proposees = un ? [un] : unNet ? [unNet] : remise || [];
     const seuleNonReglee = un && ouvertes.filter(p => p.compte === un.compte && sansAccents(p.tiers.toLowerCase()) === sansAccents(un.tiers.toLowerCase())).length === 1;
     const mot = p => { const A = motsDe(l.libelle); const B = motsDe(nomDe(p)); const c = A.find(x => B.includes(x)); return c ? `« ${c.toUpperCase()} »` : ''; };
     const pourquoi = un ? ['même montant', refDans(l.libelle, un.piece) ? `réf. ${un.piece} au libellé` : mot(un), seuleNonReglee && un.tiers ? 'la seule non réglée' : ''].filter(Boolean).join(' · ')
-      : unNet ? `net de sa retenue ${fmtMontant(unNet.retenue.montant)}${m > 0 ? ' · certificat à demander' : ' · certificat à remettre'}`
+      : unNet || rsAvoir ? `${rsAvoir ? 'moins l\'avoir, ' : ''}net de sa retenue ${fmtMontant((rsAvoir || unNet.retenue).montant)}${m > 0 ? ' · certificat à demander' : ' · certificat à remettre'}`
         : remise ? (remise.some(p => p.avoir) ? 'moins l\'avoir, au millime' : `${remise.length} pièces : leur somme fait la ligne`) : '';
     // `duTiers` : les pièces ouvertes du tiers que la banque nomme, montrées en face même quand rien ne tombe juste.
     const duTiers = ouvertes.filter(p => mots(p) > 0);
-    return { ouvertes, meme, net, remise, proposees, pourquoi, retenue: unNet ? unNet.retenue : null, duTiers };
+    return { ouvertes, meme, net, remise, proposees, pourquoi, retenue: unNet ? unNet.retenue : rsAvoir, duTiers };
   }
 
   // L'écriture de RÈGLEMENT d'une ligne de relevé : la banque d'un côté, chaque pièce payée de l'autre (son compte, son

@@ -23,7 +23,7 @@ import { creerBrouillon, DECIMALES, emettre, supprimerBrouillon, type BrouillonS
 import { TAUX_RETENUE_MAX, TAUX_TVA_ADMIS } from '../../moteur/piece.ts';
 import { regle, type RegleLue } from '../regles.ts';
 import { controlerCommandes, controlerEncours, controlerReceptions, controlerRemise } from './accords.ts';
-import { archiveVisible, coutsGardes, marqueEcrivable, mesRoles, permet, verifierEcriture, voitLesCouts } from './droits.ts';
+import { archiveVisible, coutsGardes, LISTES, marqueEcrivable, mesRoles, permet, verifierEcriture, voitLesCouts } from './droits.ts';
 import { suivreAchats } from './achats.ts';
 import { suivreIdentite } from './identite.ts';
 import { ecrireLesComptesDeLaPaie, garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
@@ -131,6 +131,38 @@ function verifierFactureDeTicket(avant: Json | null, apres: Json | null) {
   if (!apres) throw new Refus('v10.emise_ne_s_efface_pas', numero);
   const sansPointage = (o: Json) => ({ ...o, payments: Array.isArray(o.payments) ? o.payments.map((p) => (estObjet(p) ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'reconciled')) : p)) : o.payments });
   if (canonique(parValeur(sansPointage(avant))) !== canonique(parValeur(sansPointage(apres)))) throw new Refus('v10.emise_ne_se_modifie_plus', numero);
+}
+
+// ── Les numéros de série choisis par qui vend sans tenir le stock (1.390.399 ; docs/droits-dossier.md) ────────
+// Le commercial dit quelle unité part avec sa pièce. D'une unité, il ne change que ça : en stock, ou sortie par une facture ou un
+// bon qui existe. Le client et la date sont ceux de la pièce, la garantie celle de l'article : c'est le serveur qui les pose. Une
+// facture émise garde ses numéros ; il peut encore ajouter celui qui manquait.
+const SORTIE_DE_SERIE = ['status', 'outDocId', 'outDate', 'clientId', 'warrantyMonths'];
+const ficheDeLUnite = (o: Json) => canonique(parValeur(Object.fromEntries(Object.entries(o).filter(([k]) => !SORTIE_DE_SERIE.includes(k)))));
+const tenuePar = (o: Json): string | null | undefined => (o.status === 'vendu' && typeof o.outDocId === 'string' && o.outDocId !== '' ? o.outDocId
+  : o.status === 'stock' && (o.outDocId === undefined || o.outDocId === null || o.outDocId === '') ? null : undefined);
+async function verifierSeries(tx: Transaction, entreprise: string, changements: Changement[], actuels: Map<string, { contenu: unknown }>) {
+  const lire = async (collection: string, cle: string): Promise<Json | null> => {
+    const envoye = changements.find((c) => c.collection === collection && c.cle === cle);
+    const o = envoye ? envoye.contenu : (await tx.query('select contenu from socle.dossier_v10 where entreprise = $1 and collection = $2 and cle = $3', [entreprise, collection, cle])).rows[0]?.contenu;
+    return estObjet(o) ? o : null;
+  };
+  for (const c of changements) {
+    if (c.collection !== 'serials') continue;
+    const avant = actuels.get(`serials/${c.cle}`)?.contenu, apres = c.contenu;
+    const de = estObjet(avant) ? tenuePar(avant) : undefined, vers = estObjet(apres) ? tenuePar(apres) : undefined;
+    if (!estObjet(avant) || !estObjet(apres) || de === undefined || vers === undefined || ficheDeLUnite(avant) !== ficheDeLUnite(apres)) {
+      throw new Refus('v10.partie_interdite', { valeurs: { partie: t('v10.partie.serials') } });
+    }
+    if (de && de !== vers) {
+      const quittee = await lire('documents', de);
+      if (quittee && PIECES_LEGALES.includes(String(quittee.type)) && emise(quittee)) throw new Refus('v10.serie_deja_emise', { valeurs: { numero: String(quittee.number) } });
+    }
+    const piece = vers ? await lire('documents', vers) : null;
+    if (vers && (!piece || !['facture', 'livraison'].includes(String(piece.type)) || piece.status === 'annulée')) throw new Refus('v10.serie_sans_piece');
+    const garantie = Number(nombreEnTexte(avant.warrantyMonths)) > 0 || !piece ? avant.warrantyMonths : (await lire('catalog', String(avant.itemId)))?.warrantyMonths ?? avant.warrantyMonths;
+    c.contenu = { ...apres, outDate: piece ? piece.date ?? '' : '', clientId: piece ? piece.clientId ?? '' : '', ...(garantie === undefined ? {} : { warrantyMonths: garantie }) };
+  }
 }
 
 // ── Les règlements d'une facture (0012) ─────────────────────────────────────────────────────────
@@ -273,6 +305,7 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   }
   // Rien n'est écrit tant qu'un seul objet a changé ailleurs : on ne mélange jamais deux versions.
   if (conflits.length) throw new Conflit(conflits);
+  if (roles && !permet(roles, (LISTES.serials as { ecrire: string }).ecrire, true)) await verifierSeries(tx, entreprise, changements, actuels);
   // (1.388.95, 03 § 2.1) Un écart d'inventaire qui compte dans le stock (sans `aValider`) ne s'écrit, ne se modifie et ne
   // s'efface que par qui valide les inventaires : le magasinier enregistre le sien en attente, il ne le valide pas lui-même.
   // (1.390.184) Hors de l'inventaire aussi : sans ce droit, on enregistre ce qui SORT sans pièce (casse, matière utilisée)
