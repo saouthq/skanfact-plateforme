@@ -136,7 +136,8 @@ describe('1.390.394 : la Banque du Cabinet reconnaît ce que le livre doit', () 
   }, 240_000);
 
   it('le client tient sa paie dans SkanFact : la Banque dit que ce sont ses salaires et le lui demande, sans rien écrire', async () => {
-    const [annee, mois] = jour(-35).split('-').map(Number) as [number, number], le = jour(-3), liste = paie(annee, mois);
+    // Le mois d'avant la ligne, dans la même année qu'elle (en janvier, on se place à la fin de l'année d'avant).
+    const recent = jour(-3), le = recent.slice(5, 7) === '01' ? `${Number(recent.slice(0, 4)) - 1}-12-28` : recent, annee = Number(le.slice(0, 4)), mois = Number(le.slice(5, 7)) - 1, liste = paie(annee, mois);
     const a = await b.artisan([['accounts', { id: 'biat', name: 'BIAT', kind: 'banque', opening: 0, openingDate: jour(-90), isDefault: true }], ...liste.map((x): [string, Record<string, unknown>] => ['employees', x.salarie]), ...liste.map((x): [string, Record<string, unknown>] => ['payslips', x.bulletin])]);
     const cab = await b.comptable(a, true, ['comptabilite', 'paie']);
     const nets = total(liste, (c) => c.net);
