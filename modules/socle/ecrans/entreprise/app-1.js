@@ -20058,6 +20058,11 @@
     // encore elle qui est à l'écran.
     if (isNew && !(Number(p.seuilRetenue) > 0) && bridge.reglesLues) bridge.reglesLues().then(() => {
       const sr = Number(bridge.seuilRetenue()) || 0;
+    // (1.390.388) Le montant payé se tape dans la devise du ticket : la case restait marquée DT sur une dépense en euros, et
+    // « au millime » ; qui recopiait les 304,854 DT de son relevé de banque enregistrait 304,854 euros.
+    const auPlusPetit = () => (C.decimalsFor(cur) === 3 ? 'au millime' : 'au centime');
+    const noteTtcVide = () => (cur === company().currency ? `SkanFact en déduit le hors taxes et la TVA, ${auPlusPetit()} : tape ce qui est écrit sur le ticket.`
+      : `Tape le montant du ticket, en ${cur} (pas celui de ton relevé de banque) : SkanFact en déduit le hors taxes et la TVA, ${auPlusPetit()}.`);
       if (!(sr > 0) || Number(p.seuilRetenue) > 0 || !$('#b-head')) return;
       p.seuilRetenue = sr; refresh();
     }, () => {});
@@ -20517,8 +20522,8 @@
           </div>
           <div class="panel ed-lignes"><h2>Lignes ${info('buy.lines')}<span class="ed-compte" id="ac-compte"></span></h2>
             ${/* (1.387.68, ENTACHATS-16) Le montant du ticket vient en premier : c'est la seule chose qu'on lit sur un ticket de comptoir. */''}
-            ${isDep && !clos && isNew ? `<div class="inline" id="b-ttc-zone"><label class="field" style="max-width:240px">Montant payé (TTC)<span class="ac-ttc-m"><input type="text" inputmode="decimal" data-montant id="b-ttc" class="num montant" placeholder="ce que dit le ticket" autocomplete="off"><span class="unite">${h(cur)}</span></span></label>
-              <span class="small muted" id="b-ttc-note">SkanFact en déduit le hors taxes et la TVA, au millime : tape ce qui est écrit sur le ticket.</span></div>` : ''}
+            ${isDep && !clos && isNew ? `<div class="inline" id="b-ttc-zone"><label class="field" style="max-width:240px">Montant payé (TTC)<span class="ac-ttc-m"><input type="text" inputmode="decimal" data-montant id="b-ttc" class="num montant" placeholder="ce que dit le ticket" autocomplete="off"><span class="unite" id="b-ttc-dev">${h(cur)}</span></span></label>
+              <span class="small muted" id="b-ttc-note">${h(noteTtcVide())}</span></div>` : ''}
             ${clos || !isNew ? '' : `<div class="catalog-pick"><div id="b-cat" class="ac-ajout">${lfIc('loupe', 16)}${combo({ items: [], placeholder: 'Ajouter un article du catalogue, au coût d\'achat', search: 'Rechercher dans le catalogue…', add: '+ Nouvel article' })}<kbd>Ctrl L</kbd></div>
               <button class="btn btn-sm" id="add-line">+ Ligne libre</button>
               <span class="small muted" id="b-lignes-hint">${h(motsDePiece(p.kind).lignes)}</span></div>`}
@@ -20729,24 +20734,33 @@
       // (1.390.334, essai T18) Le ticket fait foi : la TVA est ce qui reste du payé (le moteur, `tvaLigneAchat`).
       l.ttcTicket = C.round3(voulu - frais);
       const total = ht => C.purchaseTotals({ ...p, lines: [{ ...l, qty: 1, unitPrice: ht }] }, company()).totalTTC;
-      const base = C.round3((voulu - frais) / (1 + taux / 100));
+      const rd = C.arrondiDevise(cur), pas = C.decimalsFor(cur) === 3 ? 0.001 : 0.01;   // un hors taxes en euros se compte au centime
+      const base = rd((voulu - frais) / (1 + taux / 100));
       let ht = base;
-      for (const d of [0, -1, 1, -2, 2, -3, 3]) { const x = C.round3(base + d / 1000); if (C.round3(total(x)) === voulu) { ht = x; break; } }
+      for (const d of [0, -1, 1, -2, 2, -3, 3]) { const x = rd(base + d * pas); if (C.round3(total(x)) === voulu) { ht = x; break; } }
       Object.assign(l, { qty: 1, unitPrice: Math.max(0, ht) });
       const obtenu = C.round3(total(l.unitPrice));
-      note.textContent = obtenu === voulu ? `SkanFact en déduit le hors taxes (${C.money(l.unitPrice)}) et la TVA à ${taux} % (${C.money(C.round3(obtenu - l.unitPrice - frais))}), au millime : tape ce qui est écrit sur le ticket.`
-        : `Avec ${taux} % de TVA, le total tombe sur ${C.money(obtenu, cur)}, au millime près : vérifie le taux sur ton ticket.`;
+      const nu = n => C.money(n, null, C.decimalsFor(cur)), etranger = cur !== company().currency;
+      note.textContent = obtenu === voulu ? `SkanFact en déduit le hors taxes (${nu(l.unitPrice)}) et la TVA à ${taux} % (${nu(C.round3(obtenu - l.unitPrice - frais))}), ${auPlusPetit()} : ${etranger
+        ? `${C.money(voulu, cur)}${Number(p.exchangeRate) > 0 ? `, soit ${C.money(C.toBase(p, voulu, company()), company().currency)} au taux ${pct(Number(p.exchangeRate))}` : ''}.` : 'tape ce qui est écrit sur le ticket.'}`
+        : `Avec ${taux} % de TVA, le total tombe sur ${C.money(obtenu, cur)}, ${auPlusPetit()} près : vérifie le taux sur ton ticket.`;
       touch(); drawLines();
     };
     if ($('#b-ttc')) $('#b-ttc').addEventListener('input', appliquerTtc);
     body.addEventListener('change', e => { if (e.target.matches('select[data-k=vatRate]')) appliquerTtc(); });
     // Un hors taxes tapé à la main reprend la main : le montant payé s'efface (il ne dirait plus vrai).
-    body.addEventListener('input', e => { if (e.target.matches('input[data-k=unitPrice]') && $('#b-ttc')) { $('#b-ttc').value = ''; $('#b-ttc-note').textContent = 'SkanFact en déduit le hors taxes et la TVA, au millime : tape ce qui est écrit sur le ticket.'; } });
+    body.addEventListener('input', e => { if (e.target.matches('input[data-k=unitPrice]') && $('#b-ttc')) { $('#b-ttc').value = ''; $('#b-ttc-note').textContent = noteTtcVide(); } });
     // Appliquer le régime du jour à une pièce saisie sous un autre : la phrase reste à sa place (elle
     // dit ce qui vient de changer) — une ligne qui disparaît sous le clic ferait remonter la page.
     if ($('#b-regle-ok')) $('#b-regle-ok').onclick = () => {
       // (1.357.0) Depuis le résumé, rien n'est ouvert à modifier : le geste applique la règle et enregistre la pièce.
       if (lecture) {
+    // La devise ou le taux qui change : l'unité de la case et sa note suivent, et le hors taxes se refait dans la devise choisie.
+    const majTtcDevise = () => {
+      if (!$('#b-ttc')) return;
+      $('#b-ttc-dev').textContent = cur;
+      if ($('#b-ttc').value.trim() === '') $('#b-ttc-note').textContent = noteTtcVide(); else appliquerTtc();
+    };
         p.tvaRecuperable = C.assujettiTVA(company());
         if (persist()) { toast(C.tvaRecuperable(p, company()) ? 'Le régime du jour s\'applique : sa TVA se récupère' : 'Le régime du jour s\'applique : sa TVA entre dans son coût'); render(true); }
         return;
@@ -21167,6 +21181,7 @@
         if ($('#b-lignes-hint')) $('#b-lignes-hint').textContent = mots.lignes;
         if ($('#b-titre')) { $('#b-titre').textContent = mots.titre; setWindowTitle('achat', []); }
         if ($('#b-chemin')) $('#b-chemin').textContent = mots.titre;
+      if (e && e.target && (e.target.name === 'currency' || e.target.name === 'exchangeRate')) majTtcDevise();
         const sv = $('#save'); if (sv && isNew) sv.innerHTML = libelleSauver();
         const nl = $('#view .ed-net-tel span'); if (nl) nl.textContent = motNetAchat() || 'Net à payer';
         const lf = $('#b-lie-field', head);
