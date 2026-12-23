@@ -11474,6 +11474,13 @@
     drawLivres(root, dossier);
   }
 
+  // (1.390.89, revue du 30/11, CALCC-7) Le compte d'amortissement du BIEN (2824 pour un 224), jamais tous les 28 : chaque
+  // bien repris se comparait à l'amortissement des trois (14 594,444 en rouge à côté de chacun). Proposé : le 28 du
+  // compte du bien que le plan tient (« 28 » + le compte sans son 2), sinon son préfixe le plus long, sinon 28.
+  function compteAmortDe(livre, compte) {
+    const cible = '28' + String(compte || '').slice(1);
+    return ((livre || {}).plan || []).map(c => String(c.compte)).filter(c => c.startsWith('28') && cible.startsWith(c)).sort((a, b) => b.length - a.length)[0] || '28';
+  }
   function immoForm(root, dossier, fiche, viser) {
     const s = livresState;
     const f = fiche || {};
@@ -11484,13 +11491,7 @@
     // Ce que le compte 28 reprend au premier jour de l'exercice : le chiffre à reconstituer quand on
     // crée la fiche d'un bien repris.
     const du = (s.livre.exercice || {}).du || '';
-    // (1.390.89, revue du 30/11, CALCC-7) Le compte d'amortissement du BIEN (2824 pour un 224), jamais tous les 28 : chaque
-    // bien repris se comparait à l'amortissement des trois (14 594,444 en rouge à côté de chacun). Proposé : le 28 du
-    // compte du bien que le plan tient (« 28 » + le compte sans son 2), sinon son préfixe le plus long, sinon 28.
-    const amortDe = compte => {
-      const cible = '28' + String(compte || '').slice(1);
-      return comptes.filter(c => String(c).startsWith('28') && cible.startsWith(String(c))).sort((a, b) => String(b).length - String(a).length)[0] || '28';
-    };
+    const amortDe = compte => compteAmortDe(s.livre, compte);
     const deja28De = pref => (f.reprise ? KC.round3(KC.lignesDuLivre(s.livre, { du, au: du })
       .filter(x => String(x.account).startsWith(pref)).reduce((t, x) => t + (Number(x.credit) || 0) - (Number(x.debit) || 0), 0)
       + Object.entries(KC.soldesDepuisOuverture(s.livre)).filter(([c]) => c.startsWith(pref)).reduce((t, [, v]) => t - v, 0)) : 0);

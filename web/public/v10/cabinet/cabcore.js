@@ -786,7 +786,10 @@
     ['valeur', /^(valeurs?( d['’]acquisition| d['’]origine| brutes?)?|prix( d['’]achat| d['’]acquisition)?|co[uû]ts?( d['’]acquisition)?|montants?)( h\.?t\.?)?( \(?(dt|tnd)\)?)?$/i],
     ['duree', /^dur[ée]es?( d['’]amortissement| de vie)?( \(?(ans?|ann[ée]es?)\)?)?$/i],
     ['taux', /^taux( d['’]amortissement)?( \(?%\)?)?$/i],
-    ['compte', /^(n[°o]\.? ?(de )?)?comptes?( du bien)?$/i]
+    ['compte', /^(n[°o]\.? ?(de )?)?comptes?( du bien)?$/i],
+    // (1.390.385, N32) Les cumuls repris sont au 282410 : ignorée, la colonne laissait les dotations partir au « 28 ».
+    ['compteAmort', /^(n[°o]\.? ?(de )?)?comptes? (d['’]|des? )?amort(\.|issements?)?( cumul[ée]s?)?$/i],
+    ['compteDotation', /^(n[°o]\.? ?(de )?)?comptes? (de |des )?dotations?( aux amortissements)?$/i]
   ];
   const cellulesCollees = ligne => (ligne.includes('\t') ? ligne.split('\t') : ligne.split(';')).map(c => String(c || '').trim());
   // Les lignes d'un tableau collé : `carte` (titre → colonne) quand la première ligne est une ligne de titres.
@@ -869,7 +872,7 @@
       let f;
       if (carte) {
         const lu = k => (carte[k] === undefined ? '' : (cols[carte[k]] || ''));
-        f = { libelle: lu('libelle'), famille: lu('famille'), mise: lu('mise') || lu('acquisition'), acquisition: lu('acquisition'), valeur: lu('valeur'), duree: lu('duree'), taux: lu('taux'), compte: lu('compte') };
+        f = { libelle: lu('libelle'), famille: lu('famille'), mise: lu('mise') || lu('acquisition'), acquisition: lu('acquisition'), valeur: lu('valeur'), duree: lu('duree'), taux: lu('taux'), compte: lu('compte'), compteAmort: lu('compteAmort'), compteDotation: lu('compteDotation') };
       } else {
         f = { libelle: cols[0] || '', famille: '', mise: '', acquisition: '', valeur: '', duree: '', taux: '', compte: '' };
         cols.slice(1).forEach(c => {
@@ -902,7 +905,7 @@
       if (vus.has(k)) return ignores.push(libelle);
       vus.add(k);
       biens.push({ libelle, famille: fam ? fam[0] : '', dateMiseEnService: mise, dateAcquisition: acquisition || mise, valeur, duree, dureeProposee,
-        compte: String(f.compte || '').replace(/\s/g, ''), methode: 'lineaire' });
+        compte: String(f.compte || '').replace(/\s/g, ''), compteAmort: String(f.compteAmort || '').replace(/\s/g, ''), compteDotation: String(f.compteDotation || '').replace(/\s/g, ''), methode: 'lineaire' });
     });
     return { biens, refus, ignores, colonnesIgnorees, avecTitres: !!carte };
   }

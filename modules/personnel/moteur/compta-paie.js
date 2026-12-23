@@ -1134,6 +1134,12 @@
     trace(livre, qui, dejaLa >= 0 ? 'salarie-modifie' : 'salarie-ajoute', s.nom, quand);
     return { ok: true, salarie: s };
   }
+  // (1.390.385, N12) Une liste collée : les salariés qui entrent, et ceux que le moteur refuse, nommés.
+  function ajouterSalaries(livre, liste, quand) {
+    const faits = [], refuses = [];
+    (liste || []).forEach(x => { const r = ajouterSalarie(livre, x, '', quand); if (r.ok) faits.push(r.salarie); else refuses.push({ nom: txt((x || {}).nom), motif: r.motif }); });
+    return { faits, refuses };
+  }
 
   // (1.362.3, bout en bout 27) Les salariés qu'un mois attend : leur contrat couvre au moins un jour du mois. Le contrôle
   // jugeait sur le 28 seul : une entrée le 30 ou une sortie le 15 n'avaient pas leur bulletin réclamé ce mois-là. L'écran
@@ -1147,7 +1153,7 @@
     return (livre.salaries || []).filter(s => (s.actif || (s.sortie && s.sortie >= premier)) && (!s.embauche || s.embauche <= dernier) && (!s.sortie || s.sortie >= premier));
   }
   // Le socle ne nomme pas une fonction d'un module (1.276.1) : l'écran de la Paie du Cabinet la lit dans ses ajouts.
-  Object.assign(ajoutsDesModules, { salariesDuMois, MOTIFS_SORTIE });
+  Object.assign(ajoutsDesModules, { salariesDuMois, MOTIFS_SORTIE, ajouterSalaries });
 
   const bulletinsDuMois = (livre, annee, mois) => (livre.bulletins || [])
     .filter(b => Number(b.annee) === Number(annee) && Number(b.mois) === Number(mois));

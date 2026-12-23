@@ -32,11 +32,11 @@ describe('1.390.89 — les biens d\'un dossier tenu au Cabinet', () => {
 
   it('la reprise compare le bien à SON compte 28 (2824 pour un 224), pas à tous les 28 (CALCC-7)', () => {
     const app = lireEcran('v10/cabinet/app.js');
-    const debut = app.indexOf('const amortDe = compte => {');
+    // (1.390.385) Une seule fonction pour la fiche et pour le tableau collé.
+    expect(app).toContain('const amortDe = compte => compteAmortDe(s.livre, compte);');
+    const debut = app.indexOf('function compteAmortDe(livre, compte) {');
     expect(debut).toBeGreaterThan(0);
-    const corps = app.slice(debut, app.indexOf('const deja28 = deja28De(amortInitial);', debut));
-    expect(corps.length).toBeLessThan(1400);
-    expect(corps).toContain("const cible = '28' + String(compte || '').slice(1);");
+    expect(app.slice(debut, debut + 400)).toContain("const cible = '28' + String(compte || '').slice(1);");
     expect(app).toContain('<input name="compteAmort" value="${esc(amortInitial)}" list="im-c1">');
     expect(app).toContain('const comptAm = String(p.compteAmort || \'28\'), repris = f.reprise ? deja28De(comptAm) : 0;');
     expect(app).not.toContain('le compte 28 en reprend');
@@ -44,6 +44,6 @@ describe('1.390.89 — les biens d\'un dossier tenu au Cabinet', () => {
 
   it('« + Une écriture » sur un mois tout saisi ouvre la grille (CALCC-4)', () => {
     const app = lireEcran('v10/cabinet/app.js');
-    expect(app).toContain("if (!$('#sa-date')) { montrerLaGrille(); drawLivres(view, dossier); }");
+    expect(app).toContain("if (!$('#sa-date') || $('#sa-date').closest('[hidden]')) { montrerLaGrille(); drawLivres(view, dossier); }");
   });
 });

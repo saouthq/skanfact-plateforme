@@ -6355,7 +6355,11 @@
           ok.disabled = true; champ.disabled = true;
           const liste = bons.slice(), rates = [];
           let faits = 0;
-          for (const x of liste) {
+          // (1.390.385, N12) En un seul envoi quand la liste le sait ; sinon un par un.
+          if (o.enregistrerTout) {
+            ok.textContent = `Ajout ${liste.length > 1 ? `des ${liste.length} ${o.un}s` : `du ${o.un}`}…`;
+            try { const r = await o.enregistrerTout(liste); faits = r.faits; rates.push(...r.refuses.map(x => `${x.nom} (${x.motif})`)); } catch (e) { ok.disabled = false; champ.disabled = false; dessiner(); return refus(champ, `Rien n'est entré : ${plainError(e)}`); }
+          } else for (const x of liste) {
             ok.textContent = `${faits + rates.length + 1} sur ${liste.length}…`;
             try { await o.enregistrer(x); faits++; } catch (e) { rates.push(`${o.nom(x)} (${plainError(e)})`); }
           }
@@ -6386,8 +6390,10 @@
         return n ? `<b>${esc(pl(n, 'date d\'embauche manque', 'dates d\'embauche manquent'))}</b> : ${n > 1 ? 'elles entreront' : 'elle entrera'} au ${esc(fmtJour(`${s.annee}-01-01`))}, à corriger sur ${n > 1 ? 'les fiches' : 'la fiche'} avant la paie. Si ta colonne existe, donne-lui le titre « Date d'embauche ».` : ''; },
       motif: x => (KC.salarieValide(x).ok ? '' : KC.salarieValide(x).motif),
       colonnes: [['Nom', x => esc(x.nom)], ['Poste', x => esc(x.poste)], ['Contrat', x => esc(x.contrat.toUpperCase())], ['N° CNSS', x => (x.cnssIllisible ? `<span class="small douteux">« ${esc(x.cnssIllisible)} » illisible : laissé vide</span>` : esc(x.cnss))],
-        ['Embauche', x => `${esc(fmtJour(x.embauche))}${x.embaucheSupposee ? ' <span class="small douteux">(à préciser)</span>' : ''}`], ['Brut', x => esc(montant(x.brut)), 1]],
-      enregistrer: async x => { const { embaucheSupposee: _e, cnssIllisible: _c, ...v } = x; const r = await api.saveSalarie({ dossierId: dossier.id, annee: s.annee, salarie: { ...v, id: '' } }); s.livre = r.livre; },
+        ['Embauche', x => `${esc(fmtJour(x.embauche))}${x.embaucheSupposee ? ' <span class="small douteux">(à préciser)</span>' : ''}`],
+      // (1.390.385) Sa famille change son impôt : ce qui a été lu se voit avant d'entrer.
+      ['Famille', x => esc([x.chefDeFamille ? 'chef de famille' : '', x.enfants ? pl(x.enfants, 'enfant') : ''].filter(Boolean).join(', '))], ['Brut', x => esc(montant(x.brut)), 1]],
+      enregistrerTout: async l => { const r = await api.saveSalaries({ dossierId: dossier.id, annee: s.annee, salaries: l.map(({ embaucheSupposee: _e, cnssIllisible: _c, ...v }) => ({ ...v, id: '' })) }); s.livre = r.livre; return r; },
       apres: () => drawLivres(root, dossier)
     });
   }
@@ -6395,20 +6401,22 @@
     const s = livresState;
     collerTableauForm({
       titre: 'Coller le tableau des immobilisations', bulle: 'im.liste', etiquette: 'Un bien par ligne', un: 'bien', bouton: 'Ajouter ces biens',
-      consigne: 'Depuis Excel, copie le tableau <strong>avec sa ligne de titres</strong> : désignation, date de mise en service, valeur d\'acquisition HT, durée (années) ou taux d\'amortissement, compte. La durée se déduit du taux. Amortissement linéaire, à vérifier avec le tableau d\'origine ; tu vois ce qui entrera avant de valider.',
+      consigne: 'Depuis Excel, copie le tableau <strong>avec sa ligne de titres</strong> : désignation, date de mise en service, valeur d\'acquisition HT, durée (années) ou taux d\'amortissement, compte, compte d\'amortissement. La durée se déduit du taux. Amortissement linéaire, à vérifier avec le tableau d\'origine ; tu vois ce qui entrera avant de valider.',
       exemple: 'Désignation ; Date de mise en service ; Valeur HT ; Taux\nFour rotatif ; 15/03/2023 ; 45 000,000 ; 10 %\nCamionnette ; 01/06/2024 ; 62 000,000 ; 20 %',
       lire: txt => { const r = K.parseBiensLines(txt, { nombre: KC.nombreStrict, annee: s.annee, familles: KC.DEFAULT_ASSET_CLASSES, existants: (s.livre && s.livre.immobilisations) || [] }); return { items: r.biens, refus: r.refus, ignores: r.ignores, colonnesIgnorees: r.colonnesIgnorees }; },
       nom: x => x.libelle,
-      motif: x => { const v = KC.immoValide(ficheDuBienColle(x)); return v.ok ? '' : v.motifs[0]; },
+      motif: x => { const v = KC.immoValide(ficheDuBienColle(x)); return !v.ok ? v.motifs[0] : x.compteAmort && !/^28\d*$/.test(x.compteAmort) ? `« ${x.compteAmort} » n'est pas un compte d'amortissement : il commence par 28` : ''; },
       colonnes: [['Désignation', x => esc(x.libelle)], ['Mise en service', x => esc(fmtJour(x.dateMiseEnService))], ['Durée', x => `${esc(String(x.duree).replace('.', ','))} ans${x.dureeProposee ? ' <span class="small douteux">(proposée)</span>' : ''}`],
-        ['Compte', x => esc(ficheDuBienColle(x).compte)], ['Valeur HT', x => esc(montant(x.valeur)), 1]],
+        ['Compte', x => esc(ficheDuBienColle(x).compte)], ['Amortissement', x => esc(ficheDuBienColle(x).compteAmort)], ['Valeur HT', x => esc(montant(x.valeur)), 1]],
       enregistrer: async x => { const r = await api.saveImmobilisation({ dossierId: dossier.id, annee: s.annee, fiche: ficheDuBienColle(x) }); s.livre = r.livre; },
       apres: () => chargerImmobilisations(root, dossier)
     });
   }
-  // La fiche d'un bien collé : ses comptes sont ceux que le formulaire aurait proposés (la famille, sinon 22 / 28 / 681).
-  const ficheDuBienColle = x => ({ libelle: x.libelle, famille: x.famille, dateMiseEnService: x.dateMiseEnService, dateAcquisition: x.dateAcquisition, valeur: x.valeur, residuelle: 0,
-    duree: x.duree, methode: 'lineaire', compte: x.compte || KC.compteDeFamille(x.famille) || '22', compteAmort: '28', compteDotation: '681' });
+  // La fiche d'un bien collé : les comptes du tableau, sinon ceux que le formulaire aurait proposés (la famille, le 28 du bien
+  // que le plan tient, 681).
+  const ficheDuBienColle = x => { const compte = x.compte || KC.compteDeFamille(x.famille) || '22';
+    return { libelle: x.libelle, famille: x.famille, dateMiseEnService: x.dateMiseEnService, dateAcquisition: x.dateAcquisition, valeur: x.valeur, residuelle: 0,
+      duree: x.duree, methode: 'lineaire', compte, compteAmort: x.compteAmort || compteAmortDe(livresState.livre, compte), compteDotation: x.compteDotation || '681' }; };
   function collerDossiersForm(peut) {
     let change = () => false;
     modal(

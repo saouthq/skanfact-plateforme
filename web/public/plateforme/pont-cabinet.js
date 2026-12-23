@@ -2141,13 +2141,13 @@
 
     // ── La paie (brique 43) : les salariés et les bulletins du dossier du client ──
     saveSalarie: async (/** @type {any} */ o) => {
-      /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
-      const livre = await livreEtPaie(o.dossierId, o.annee);
-      const r = KC.ajouterSalarie(livre, o.salarie, '', Date.now());
-      if (!r.ok) throw new Error(r.motif);
+      const r = /** @type {any} */ (window).SkanCompta.ajouterSalarie(await livreEtPaie(o.dossierId, o.annee), o.salarie, '', Date.now()); if (!r.ok) throw new Error(r.motif);
       await ecrirePaieDuDossier(o.dossierId, 'employees', r.salarie.id, employeDe(r.salarie, paieAvant(o.dossierId, 'employees', r.salarie.id)));
       return { ok: true, salarie: r.salarie, livre: await livreEtPaie(o.dossierId, o.annee) };
-    },
+    }, // (1.390.385, N12) Un tableau collé part en UN envoi : six salariés faisaient 102 demandes. Refusé en bloc, il repart un par un, pour nommer le fautif.
+    saveSalaries: async (/** @type {any} */ o) => { const r = /** @type {any} */ (window).SkanCompta.ajouterSalaries(await livreEtPaie(o.dossierId, o.annee), o.salaries, Date.now()), envoyer = (/** @type {any[]} */ l) => appel('POST', `/entreprises/${o.dossierId}/paie/dossier`, { changements: l.map((s) => ({ collection: 'employees', cle: s.id, rang: null, revision: null, contenu: encoder(employeDe(s, null)) })) });
+      if (r.faits.length) await envoyer(r.faits).catch(async (/** @type {any} */ e) => { if (!(e && e.statut >= 400 && e.statut < 500)) throw e; for (const s of r.faits.splice(0)) await envoyer([s]).then(() => r.faits.push(s), (/** @type {any} */ x) => r.refuses.push({ nom: s.nom, motif: String((x && x.message) || x) })); });
+      return { ok: true, faits: r.faits.length, refuses: r.refuses, livre: await livreEtPaie(o.dossierId, o.annee) }; },
     // 1.69.0 — le pointage d'un salarié pour un mois (`timesheets`, la forme de l'entreprise : ses jours pointés, ses
     // heures supplémentaires). Seul cet objet s'écrit, dans la révision lue ; la paie relue tient les révisions à jour
     // pour le geste suivant (une case pointée juste après l'autre). Le livre ne se relit pas : l'écran l'a déjà.

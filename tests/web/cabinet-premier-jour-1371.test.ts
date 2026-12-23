@@ -117,8 +117,14 @@ describe('le premier jour d\'un client tenu au cabinet (1.371.0)', () => {
     expect(dit).toContain(`01/01/${annee} (à préciser)`);
     expect(dit).toContain('1 250,500');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-jour1-1-salaries-colles.png') });
+    // (1.390.385, N12) La famille lue se voit avant d'entrer (elle change l'impôt), et la liste part en UN envoi.
+    expect(dit).toContain('chef de famille, 2 enfants');
+    let envois = 0, demandes = 0;
+    p.on('request', (r) => { if (/\/v1\//.test(r.url())) { demandes++; if (r.method() === 'POST' && /\/paie\/dossier$/.test(r.url())) envois++; } });
     await p.locator('.modal #ok').click();
     await expect.poll(async () => net(await p.locator('#toast, .toast').first().innerText().catch(() => '')), { timeout: 60_000 }).toContain('3 salariés ajoutés');
+    expect(envois).toBe(1);
+    expect(demandes).toBeLessThan(30);
     const salaries = await p.evaluate(async ([d, a]) => (await (window as unknown as { cabinet: { livre: (d: string, a: number) => Promise<{ livre: { salaries: { nom: string; brut: number; cnss: string; contrat: string; embauche: string; enfants: number }[] } }> } }).cabinet.livre(String(d), Number(a))).livre.salaries, [idZ, annee] as const);
     expect(salaries.map((s) => `${s.nom}|${s.brut}|${s.cnss}|${s.contrat}|${s.embauche}|${s.enfants}`).sort()).toEqual([
       'Amine Ben Salah|1250.5|12345678-90|cdi|2022-03-01|2', `Karim Jaziri|650||sivp|${annee}-01-01|0`, 'Sonia Khelifi|900||cdd|2024-09-15|0']);
@@ -131,20 +137,22 @@ describe('le premier jour d\'un client tenu au cabinet (1.371.0)', () => {
     expect(net(await p.locator('#im-degr-n').textContent() ?? '')).toMatch(/^Saisis le taux dégressif/);
     expect(net(await p.locator('#im-degr-n').textContent() ?? '')).not.toMatch(/personne ne l|nul n'a dit/);
     await p.locator('#im-coller').click();
-    await p.locator('#ct-liste').fill(['Désignation\tDate de mise en service\tValeur d\'acquisition HT\tTaux\tDurée\tCompte\tFournisseur',
-      'Scie à format\t15/03/2023\t18500,000\t10 %\t\t2231\tSCM', 'Camionnette Partner\t01/06/2024\t62000\t20%\t\t\tStafim',
+    await p.locator('#ct-liste').fill(['Désignation\tDate de mise en service\tValeur d\'acquisition HT\tTaux\tDurée\tCompte\tFournisseur\tCompte amortissement',
+      'Scie à format\t15/03/2023\t18500,000\t10 %\t\t2231\tSCM\t282310', 'Camionnette Partner\t01/06/2024\t62000\t20%\t\t\tStafim',
       `Ordinateur portable\t10/01/${annee}\t2400,000\t\t3\t\tMytek`, 'Matériel de bureau divers\t01/02/2025\t1500\t\t\t\t', 'Enseigne\t\t900\t10%\t\t\t'].join('\n'));
     await expect.poll(async () => net(await bilan.innerText()), { timeout: 10_000 }).toContain('4 biens entreront');
     const ditB = net(await p.locator('#ct-apercu').innerText());
     expect(ditB).toContain('1 ligne refusée : ligne 6 (Enseigne), la date de mise en service manque');
-    expect(ditB).toContain('Scie à format 15/03/2023 10 ans 2231 18 500,000');
+    // (1.390.385, N32) Son compte d'amortissement se lit aussi : les dotations iront où sont ses cumuls.
+    expect(ditB).toContain('1 colonne laissée de côté : Fournisseur');
+    expect(ditB).toContain('Scie à format 15/03/2023 10 ans 2231 282310 18 500,000');
     expect(ditB).toContain('Matériel de bureau divers 01/02/2025 5 ans (proposée)');
     await p.locator('.modal #ok').click();
     await expect.poll(async () => net(await p.locator('#toast, .toast').first().innerText().catch(() => '')), { timeout: 60_000 }).toContain('4 biens ajoutés');
     await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 30_000 }).toContain('Scie à format');
-    const biens = await p.evaluate(async ([d, a]) => (await (window as unknown as { cabinet: { livre: (d: string, a: number) => Promise<{ livre: { immobilisations: { libelle: string; duree: number; valeur: number; compte: string }[] } }> } }).cabinet.livre(String(d), Number(a))).livre.immobilisations, [idZ, annee] as const);
-    expect(biens.map((b) => `${b.libelle}|${b.duree}|${b.valeur}|${b.compte}`).sort()).toEqual([
-      'Camionnette Partner|5|62000|22', 'Matériel de bureau divers|5|1500|2282', 'Ordinateur portable|3|2400|22', 'Scie à format|10|18500|2231']);
+    const biens = await p.evaluate(async ([d, a]) => (await (window as unknown as { cabinet: { livre: (d: string, a: number) => Promise<{ livre: { immobilisations: { libelle: string; duree: number; valeur: number; compte: string; compteAmort: string }[] } }> } }).cabinet.livre(String(d), Number(a))).livre.immobilisations, [idZ, annee] as const);
+    expect(biens.map((b) => `${b.libelle}|${b.duree}|${b.valeur}|${b.compte}|${b.compteAmort}`).sort()).toEqual([
+      'Camionnette Partner|5|62000|22|28', 'Matériel de bureau divers|5|1500|2282|28', 'Ordinateur portable|3|2400|22|28', 'Scie à format|10|18500|2231|282310']);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-jour1-2-biens-colles.png') });
 
     // Ses soldes, repris APRÈS coup sur le livre déjà commencé : l'écran Exercice l'offre en tête, la fenêtre dit « Reprendre
