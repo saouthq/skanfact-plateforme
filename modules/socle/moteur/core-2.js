@@ -474,8 +474,10 @@
   }
 
   // Le parc d'un client : ce qu'il a chez lui, depuis quand, garanti jusqu'à quand.
+  // (1.390.398) Un numéro seulement réservé, sur un brouillon, n'est pas encore chez lui : ni matériel, ni garantie qui court.
   function clientFleet(data, clientId, todayIso) {
-    return serialList(data, { clientId, status: 'vendu' }, todayIso)
+    const pris = numerosReserves(data);
+    return serialList(data, { clientId, status: 'vendu' }, todayIso).filter(x => !pris.has(x.id))
       .sort((a, b) => (b.outDate || '').localeCompare(a.outDate || ''));
   }
 
@@ -483,9 +485,9 @@
   // contrat de maintenance, pas une mauvaise nouvelle.
   function warrantiesEnding(data, days, todayIso) {
     const t = todayIso || today();
-    const limit = addDays(t, days == null ? 60 : days);
+    const limit = addDays(t, days == null ? 60 : days), pris = numerosReserves(data);
     return serialList(data, { status: 'vendu' }, t)
-      .filter(x => x.warrantyEndDate && x.warrantyEndDate >= t && x.warrantyEndDate <= limit)
+      .filter(x => !pris.has(x.id) && x.warrantyEndDate && x.warrantyEndDate >= t && x.warrantyEndDate <= limit)
       .sort((a, b) => a.warrantyEndDate.localeCompare(b.warrantyEndDate));
   }
 
@@ -543,7 +545,9 @@
     const libelle = id => String(((data.catalog || []).find(c => c.id === id) || {}).label || 'Article').trim();
     const parArticle = new Map(), clients = new Set();
     let nombre = 0, ht = 0, anNombre = 0, anHt = 0;
+    const pris = numerosReserves(data);
     for (const x of data.serials || []) {
+      if (pris.has(x.id)) continue;
       const fin = warrantyEnd(x);
       if (!fin || !x.outDate || x.outDate > date) continue;
       const v = venteHTDeLUnite(docs.get(x.outDocId), x.itemId, co);
@@ -568,17 +572,43 @@
 
   // Le stock compté en quantité et le stock compté en numéros doivent dire la même chose. Quand ils
   // divergent, c'est qu'un numéro n'a pas été saisi à l'entrée ou pas attribué à la sortie.
-  function serialGap(data, itemId, todayIso) {
+  // (1.390.397) Un numéro choisi sur un brouillon est réservé, pas sorti : la quantité ne bouge qu'à l'émission, et l'accueil disait
+  // « les numéros ne collent pas au stock » tant que la facture attendait. Une ligne partie avec son bon est déjà sortie, elle.
+  // (1.390.398) Pas plus que les unités de ses lignes : le numéro de trop, lui, est un vrai écart.
+  function numerosReserves(data) {
+    const brouillons = new Map((data.documents || []).filter(d => d.status === 'brouillon' && (d.type === 'facture' || d.type === 'livraison')).map(d => [d.id, d]));
+    const reste = new Map(), out = new Set();
+    (data.serials || []).forEach(x => {
+      const d = x.status === 'vendu' && x.outDocId ? brouillons.get(x.outDocId) : null;
+      if (!d) return;
+      const k = `${d.id}|${x.itemId}`;
+      if (!reste.has(k)) reste.set(k, (d.lines || []).filter(l => !l.noDiscount && !sortieAuBon(d, l) && (itemOfLine(l, data) || {}).id === x.itemId).reduce((n, l) => n + (Number(l.qty) || 0), 0));
+      if (reste.get(k) > 0) { reste.set(k, reste.get(k) - 1); out.add(x.id); }
+    });
+    return out;
+  }
+  // Un numéro tenu par la pièce, ou par le bon de livraison dont elle est tirée.
+  function numeroDeLaVente(doc, x) { return !!x.outDocId && (x.outDocId === doc.id || bonsDeFacture(doc).some(b => b.id === x.outDocId)); }
+  function serialGap(data, itemId, todayIso, reserves) {
     const item = (data.catalog || []).find(c => c.id === itemId);
     if (!item || !item.serialized || !item.tracked) return null;
+    const pris = reserves || numerosReserves(data);
     const qty = stockOf(data, itemId, todayIso).qty;
-    const serials = (data.serials || []).filter(x => x.itemId === itemId && x.status === 'stock').length;
+    const serials = (data.serials || []).filter(x => x.itemId === itemId && (x.status === 'stock' || pris.has(x.id))).length;
     const gap = round3(qty - serials);
-    return gap === 0 ? null : { itemId, label: item.label, qty, serials, gap };
+    return gap === 0 ? null : { itemId, label: item.label, qty, serials, gap, reserves: (data.serials || []).filter(x => x.itemId === itemId && pris.has(x.id)).length };
   }
 
+  // L'accueil et la page Stock disent l'écart avec les mêmes mots : ce qui est libre, et ce qu'un brouillon retient.
+  function phraseEcartSeries(g) {
+    const libres = g.serials - (g.reserves || 0);
+    return `${String(g.qty).replace('.', ',')} en stock, ${plFr(libres, 'numéro')} disponible${sAccord(libres)}${g.reserves ? ` et ${g.reserves} réservé${sAccord(g.reserves)} sur un brouillon` : ''}`;
+  }
   function serialGaps(data, todayIso) {
-    return serializedItems(data).map(c => serialGap(data, c.id, todayIso)).filter(Boolean);
+    const items = serializedItems(data);
+    if (!items.length) return [];
+    const pris = numerosReserves(data);
+    return items.map(c => serialGap(data, c.id, todayIso, pris)).filter(Boolean);
   }
 
   // ---------- immobilisations et amortissements (3.5.0) ----------
@@ -1869,7 +1899,7 @@
   // Les listes du fichier qui se fusionnent pièce par pièce, grâce à leur identifiant.
   const MERGE_LISTS = ['clients', 'catalog', 'documents', 'recurring', 'templates', 'snippets', 'suppliers', 'purchases', 'accounts', 'movements', 'projects', 'assets', 'stockAdjustments', 'serials', 'employees', 'payslips', 'leaves', 'advances', 'socialFilings', 'fiscalFilings', 'packs', 'ecrituresOD'];
   const LIST_LABELS = {
-    clients: 'client', catalog: 'prestation', documents: 'document', recurring: 'contrat récurrent',
+    clients: 'client', catalog: 'article du catalogue', documents: 'document', recurring: 'contrat récurrent',
     templates: 'modèle', snippets: 'texte', suppliers: 'fournisseur', purchases: 'achat',
     accounts: 'compte', movements: 'mouvement', projects: 'affaire', assets: 'immobilisation', stockAdjustments: 'mouvement de stock', serials: 'numéro de série', employees: 'salarié', payslips: 'bulletin de paie', leaves: 'congé', advances: 'avance sur salaire', socialFilings: 'déclaration sociale', fiscalFilings: 'échéance fiscale déposée', packs: 'envoi au cabinet', ecrituresOD: 'opération diverse'
   };
@@ -1877,7 +1907,7 @@
   // de paie » ni « 2 bulletin de paies ». Ajouter un « s » au bout n'accorde que le dernier mot, et
   // ne rien ajouter n'en accorde aucun. Les deux tables portent les MÊMES clés : un test les confronte.
   const LIST_PLURIELS = {
-    clients: 'clients', catalog: 'prestations', documents: 'documents', recurring: 'contrats récurrents',
+    clients: 'clients', catalog: 'articles du catalogue', documents: 'documents', recurring: 'contrats récurrents',
     templates: 'modèles', snippets: 'textes', suppliers: 'fournisseurs', purchases: 'achats',
     accounts: 'comptes', movements: 'mouvements', projects: 'affaires', assets: 'immobilisations', stockAdjustments: 'mouvements de stock', serials: 'numéros de série', employees: 'salariés', payslips: 'bulletins de paie', leaves: 'congés', advances: 'avances sur salaire', socialFilings: 'déclarations sociales', fiscalFilings: 'échéances fiscales déposées', packs: 'envois au cabinet', ecrituresOD: 'opérations diverses'
   };
@@ -4962,7 +4992,8 @@
   // globale comprise, en devise de base), factures émises moins avoirs — la règle de `topItems`, mais par article (son
   // identifiant), pas par libellé : un article renommé reste le même.
   function ventesDeLArticle(data, company, itemId, fromIso, toIso) {
-    let ht = 0, qty = 0, pieces = 0;
+    // (1.390.398, Skander) Une facture et son avoir ne font pas « 2 factures » : les avoirs se comptent à part.
+    let ht = 0, qty = 0, pieces = 0, avoirs = 0;
     ventesDuMetier(data, fromIso, toIso).forEach(d => {
       const sign = d.type === 'avoir' ? -1 : 1;
       const tt = computeTotals(d, company);
@@ -4974,9 +5005,9 @@
         qty = round3(qty + sign * (Number(l.qty) || 0));
         vu = true;
       });
-      if (vu) pieces++;
+      if (vu) { if (sign < 0) avoirs++; else pieces++; }
     });
-    return { ht, qty, pieces };
+    return { ht, qty, pieces, avoirs };
   }
 
   // Clients nouveaux sur la période (première facture dedans) et clients endormis (plus rien depuis `dormantDays`).
@@ -5687,7 +5718,8 @@
     if (recAF.length) {
       const noms = Array.from(new Set(recAF.map(r => ((data.suppliers || []).find(x => x.id === r.supplierId) || {}).name).filter(Boolean)));
       out.push({ id: 'receptions-a-facturer', level: 'info', label: `${plFr(recAF.length, 'réception attend', 'réceptions attendent')} la facture du fournisseur`,
-        detail: `${noms.join(', ')} : la marchandise est en stock, sa facture n'est pas saisie. Saisis-la depuis la réception.`,
+        // (1.390.398, Skander) « En stock » seulement si tout ce qui est reçu y entre : des menus plastifiés, écrits à la main, non.
+        detail: `${noms.join(', ')} : la marchandise est ${recAF.every(r => (r.lines || []).every(l => { const c = itemOfLine(l, data); return c && c.tracked; })) ? 'en stock' : 'arrivée'}, sa facture n'est pas saisie. Saisis-la depuis la réception.`,
         count: recAF.length, route: '#/commandesf/receptions', docs: [] });
     }
     const enRetard = commandesFournisseurEnRetard(data, t);
@@ -5878,11 +5910,12 @@
       count: war.length, route: '#/garanties', docs: []
     });
     // Numéros de série et quantités qui ne disent plus la même chose
-    const gaps = serialGaps(data, t);
+    // Sans date, comme la page Stock et la clôture : une facture datée de demain faisait dire un écart à l'accueil seul.
+    const gaps = serialGaps(data);
     if (gaps.length) out.push({
       id: 'series-ecart', level: 'warn',
       label: `${gaps.length} article${gaps.length > 1 ? 's' : ''} dont les numéros de série ne collent pas au stock`,
-      detail: gaps.map(g => `${g.label} : ${g.qty} en stock, ${plFr(g.serials, 'numéro')} disponible${sAccord(g.serials)}`).join(' · ') + '. Un numéro n\'a pas été saisi à l\'entrée, ou pas attribué à la sortie.',
+      detail: gaps.map(g => `${g.label} : ${phraseEcartSeries(g)}`).join(' · ') + '. Un numéro n\'a pas été saisi à l\'entrée, ou pas attribué à la sortie.',
       count: gaps.length, route: '#/stock', docs: []
     });
     // Un bien créé avant l'avoir de son fournisseur (10.14.1) : sa fiche garde le montant d'avant, le
@@ -9124,7 +9157,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, quantiteImpossible, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, etiquetteProbable, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, recompterDes, grosEcart, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, natureDuKit, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, quantiteImpossible, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, etiquetteProbable, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, recompterDes, grosEcart, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,
@@ -9183,7 +9216,7 @@
     // (plateforme) 1.72.0 — du moteur commun : la civilité, l'indemnité de congés non pris, les lignes du solde.
     CIVILITES, indemniteConges, lignesDuSolde,
     SERIAL_STATUSES, serialStatusLabel, WARRANTY_CHOICES, serializedItems, warrantyEnd, serialView,
-    serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps,
+    serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps, phraseEcartSeries, numerosReserves, numeroDeLaVente,
     propositionsDeGarantie, garantiesAProposer, garantiesParClient, ligneDeMaintenance, etatDesGaranties,
     mergeData, phrasesDeFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
     purchaseTotals, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,

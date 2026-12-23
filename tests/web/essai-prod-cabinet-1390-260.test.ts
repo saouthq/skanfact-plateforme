@@ -175,7 +175,8 @@ describe('(1.390.260) essai en production « Cabinet »', () => {
     // Le second clic de Sonia : rien ne s'ouvre, rien ne s'écrit deux fois.
     await p.locator('.bq-livre #bq-attente').click({ force: true });
     await p.waitForTimeout(300);
-    if (await p.getByRole('button', { name: 'Mettre au 471' }).count()) await p.getByRole('button', { name: 'Mettre au 471' }).last().click();
+    // (1.390.398) Rien ne s'ouvre : le geste de la Banque est retenu une seconde fois plus loin, et seul ce clic montre que le bouton l'est.
+    expect(await p.getByRole('button', { name: 'Mettre au 471' }).count()).toBe(0);
     await p.waitForTimeout(8000);
     await p.unroute(/\/compta\//);
     type Ecr = { piece: string; lignes: { compte: string }[] };
