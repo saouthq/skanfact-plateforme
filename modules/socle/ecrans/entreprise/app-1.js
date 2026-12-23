@@ -12281,6 +12281,9 @@
   // 14/12/2026, c'est la page Réglages › Modèle de facture qui la montre (la fenêtre a disparu).
   function factureDApercu(co) {
     const doc = newDocument('facture');
+    // (1.390.388, Y3) La langue et la devise CHOISIES à l'écran, pas celles déjà enregistrées : « English » cliqué, l'aperçu
+    // restait en français jusqu'à l'enregistrement.
+    doc.lang = co.defaultLang === 'en' ? 'en' : 'fr'; doc.currency = C.normCurrency(co.currency);
     // Émise, pour qu'aucun tampon « BROUILLON » ne couvre ce qu'on regarde ; son numéro est celui que
     // la prochaine facture PRENDRA — `etatNumerotation` ne fait que lire, il ne consomme rien.
     doc.status = 'envoyée';

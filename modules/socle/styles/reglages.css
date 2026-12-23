@@ -419,3 +419,9 @@ body.dark .rg .champ-c input:not([type=checkbox]):not([type=radio]):not([type=fi
 .rg .lm-liens li > b { grid-column: 1; color: var(--encre); }
 .rg .lm-liens li > span { grid-column: 1; }
 .rg .lm-liens li > button { grid-column: 2; grid-row: 1 / span 3; }
+
+/* (1.390.388, Y4) « Voir en grand » s'ouvrait dans la fenêtre ordinaire, plus étroite que l'aperçu de la page ; au téléphone, elle
+   garde toute la place. */
+.modal:has(#rg-apercu-grand) { width: min(920px, 100%); max-width: 100%; }
+/* (Y5) Les titres des tableaux restent collés en haut au défilement ; ici, sans fond, les lignes se lisaient au travers. */
+#view .rg table.list thead th { position: static; }

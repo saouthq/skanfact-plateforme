@@ -228,7 +228,11 @@ Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglai
   retirent ; après 60 jours, c'est une relance. L'envoi sans personne reste à décider (`docs/a-decider.md`).
 - **Un avoir n'annonce plus « part à El Fatoora »** : il prend son numéro, et ne se modifie plus.
 
-Essais : `tests/moteur/factures-seules-1390-388`, `tests/web/contrat-a-envoyer-1390-388`.
+- **L'aperçu du modèle** (Réglages › Modèle de facture) suit la langue et la devise choisies avant d'enregistrer ; « Voir en
+  grand » est plus large que l'aperçu de la page. Il ne promet que la mise en page : le PDF du serveur n'a pas les polices
+  du poste (la police commune reste à décider, `docs/a-decider.md`).
+
+Essais : `tests/moteur/factures-seules-1390-388`, `tests/web/contrat-a-envoyer-1390-388`, `tests/web/phrases-justes-1390-388`.
 
 ## Ce qui reste (À FAIRE)
 

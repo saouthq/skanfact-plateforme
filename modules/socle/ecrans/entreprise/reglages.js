@@ -169,7 +169,7 @@
     const ex = factureDApercu(co);
     if (type === 'devis') {
       const d = newDocument('devis');
-      d.lines = ex.doc.lines; d.clientId = ex.doc.clientId; d.status = 'envoyé';
+      d.lines = ex.doc.lines; d.clientId = ex.doc.clientId; d.status = 'envoyé'; d.lang = ex.doc.lang; d.currency = ex.doc.currency;
       d.number = C.etatNumerotation(data, 'devis', C.today().slice(0, 4)).prochaine;
       return { doc: d, client: ex.client };
     }
@@ -950,7 +950,7 @@
     $$('[data-rg-type]', rg).forEach(b => b.onclick = () => { typeApercu = b.dataset.rgType; $$('[data-rg-type]', rg).forEach(x => x.setAttribute('aria-pressed', String(x === b))); apercu(); });
     const enGrand = () => {
       const co = coChoisie(), ex = regPieceApercu(co, typeApercu);
-      modal(`<h2>${typeApercu === 'devis' ? 'Ton prochain devis' : 'Ta prochaine facture'}</h2><p class="small muted">Telle que ton client la verra, avec les choix pas encore enregistrés.</p><iframe id="rg-apercu-grand" title="Aperçu en grand" style="width:100%;height:70vh;border:0;border-radius:8px;background:#e9edf1"></iframe><div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`, layer => {
+      modal(`<h2>${typeApercu === 'devis' ? 'Ton prochain devis' : 'Ta prochaine facture'}</h2><p class="small muted">Sa mise en page, avec les choix pas encore enregistrés. Dans le PDF, le dessin des lettres peut changer un peu.</p><iframe id="rg-apercu-grand" title="Aperçu en grand" style="width:100%;height:70vh;border:0;border-radius:8px;background:#e9edf1"></iframe><div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`, layer => {
         const f = $('#rg-apercu-grand', layer);
         setTimeout(() => poserApercu(f, co, ex), 30);
       });

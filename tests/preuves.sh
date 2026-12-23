@@ -19073,7 +19073,7 @@ prouver 'la boîte plus haute que l'\''écran' 'web/public/plateforme/messagerie
   '  height: calc(100dvh - var(--msg-haut-boite, 210px)); min-height: 520px;|||.msg-boite-conv, .msg-boite-conv > div { min-width: 0; min-height: 0; height: 100%; }|||      if (c) caler(el, () => jusquEnBas(c, 520));' '  min-height: 520px;|||.msg-boite-conv, .msg-boite-conv > div { min-width: 0; height: 100%; }|||      if (c) void c;' \
   "$MW115"
 prouver 'la pièce du dossier choisie, mais pas envoyée' $MJ \
-  "            await o.appel('POST', '/messages', { cote: o.cote, texte, piece: dejaLa, repondA: m.id });" "            await o.appel('POST', '/messages', { cote: o.cote, texte, piece: null, repondA: m.id });" \
+  "            await o.appel('POST', '/messages', { cote: o.cote, texte, piece: dejaLa, repondA });" "            await o.appel('POST', '/messages', { cote: o.cote, texte, piece: null, repondA });" \
   "$MW115"
 prouver 'la pièce demandée qui part dès le fichier choisi' $MJ \
   "          choisi = f; apercu = String(f.type).startsWith('image/') ? URL.createObjectURL(f) : null; refus.textContent = '';
@@ -27724,7 +27724,7 @@ prouver 'premier salarié 1.355.0 h : « Voir ses écritures dans Saisie » ne m
 ' '' \
   "$PS1355C"
 prouver 'premier salarié 1.355.0 i : « Compte principal » sans aucun compte' modules/personnel/ecrans/entreprise/paie.js \
-  '${comptes.length ? '\'''\'' : '\''<option value="">Aucun compte créé : la banque</option>'\''}' '${comptes.length ? '\'''\'' : '\''<option value="">Compte principal</option>'\''}' \
+  '${comptes.length ? '\'''\'' : `<option value="">${sansCompte()}</option>`}' '${comptes.length ? '\'''\'' : '\''<option value="">Compte principal</option>'\''}' \
   "$PS1355W"
 
 # 1.355.1 : l'absence d'un salarié — le bouton nommé, la fenêtre qui garde sa hauteur, le brut retenu dit avant ; la paie du mois pas finie.
@@ -38008,8 +38008,8 @@ prouver $'V28V — la page d\'une facture émise seule ne propose pas de l\'envo
   $'      if (false) {' \
   $'l\'accueil la nomme, sa page propose de l\'envoyer, et « déjà remise » la range'
 prouver $'V28W — un avoir « part à El Fatoora » en s\'émettant' modules/socle/ecrans/entreprise/app-1.js \
-  $' : \'SkanFact donne le numéro ; l\\\'avoir ne se modifie plus.\'}</p>' \
-  $' : \'L\\\'avoir prend son numéro et part à El Fatoora.\'}</p>' \
+  $' : \'SkanFact donne le numéro ; l\\\'avoir ne se modifie plus.\';' \
+  $' : \'L\\\'avoir prend son numéro et part à El Fatoora.\';' \
   $'l\'accueil la nomme, sa page propose de l\'envoyer, et « déjà remise » la range'
 prouver $'V28X — l\'offre coche une fonction à venir' web/public/plateforme/abonnement.js \
   $'      ...(plusTard(\'efacture\') ? ' \
@@ -38023,6 +38023,28 @@ prouver $'V28Z — la remise reste hors du total' serveur/abonnement/factures.ts
   $'jour, jour, prixHt, societe, remise });' \
   $'jour, jour, prixHt, societe });' \
   $'(Y23) sans l\'entreprise SkanFact désignée, le total se compte aux taux ordinaires d\'une entreprise'
+
+# 1.390.388 — des phrases qui disent vrai : l'aperçu du modèle (Y2 à Y5), payer sans lire les comptes (Y16), la pièce en partie (Y25).
+prouver $'V28ZA — l\'aperçu du modèle reste dans la langue enregistrée' modules/socle/ecrans/entreprise/app-1.js \
+  $'    doc.lang = co.defaultLang === \'en\' ? \'en\' : \'fr\'; doc.currency = C.normCurrency(co.currency);\n' \
+  $'' \
+  $'(Y2 à Y5) l\'aperçu du modèle parle la langue choisie avant d\'enregistrer, s\'ouvre plus grand, et les titres ne se posent pas sur les lignes'
+prouver $'V28ZB — « Voir en grand » plus étroit que l\'aperçu de la page' modules/socle/styles/reglages.css \
+  $'.modal:has(#rg-apercu-grand) { width: min(920px, 100%); max-width: 100%; }\n' \
+  $'' \
+  $'(Y2 à Y5) l\'aperçu du modèle parle la langue choisie avant d\'enregistrer, s\'ouvre plus grand, et les titres ne se posent pas sur les lignes'
+prouver $'V28ZC — les titres d\'un tableau des Réglages restent collés sur ses lignes' modules/socle/styles/reglages.css \
+  $'#view .rg table.list thead th { position: static; }\n' \
+  $'' \
+  $'(Y2 à Y5) l\'aperçu du modèle parle la langue choisie avant d\'enregistrer, s\'ouvre plus grand, et les titres ne se posent pas sur les lignes'
+prouver $'V28ZD — « Aucun compte de banque n\'est créé » à qui ne lit pas les comptes' modules/personnel/ecrans/entreprise/paie.js \
+  $'        if (!comptes.length && comptesCaches()) motifs.push(' \
+  $'        if (false) motifs.push(' \
+  $'(Y16) qui n\'a que la paie lit que l\'argent sort du compte par défaut, pas qu\'aucun compte n\'existe'
+prouver $'V28ZE — une pièce envoyée en partie ferme la demande du cabinet' web/public/plateforme/messagerie.js \
+  $'          const repondA = partiel ? null : m && m.id;' \
+  $'          const repondA = m && m.id;' \
+  $'(Y25) une pièce envoyée en partie laisse la demande du cabinet ouverte ; sous son propre envoi, la phrase ne présume pas un achat'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

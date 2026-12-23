@@ -2534,6 +2534,8 @@ on l'affiche sur les écrans », puis « je suis d'accord avec les trois choses 
 **Vérifiée : payer avant la vérification reste permis, et se dit avant le geste.** Dans « Payer les salaires », quand un
 bulletin n'a pas encore été vérifié par le cabinet : « Ton cabinet n'a pas encore vérifié un de ces bulletins. Tu peux payer
 quand même. S'il trouve une erreur, elle se corrige sur le bulletin suivant. » « Marquer payés » reste ouvert.
+(1.390.388) Un rôle qui ne lit pas les comptes lit que l'argent sort du compte par défaut de l'entreprise ; « Aucun compte
+de banque n'est créé » ne se dit qu'à qui les voit tous.
 
 **Essentiel avec un cabinet qui tient la paie** (16 § 9, question 3) : le client saisit ses congés et ses avances. Le serveur
 le permet seulement si un mandat actif du cabinet couvre la paie **et** que la paie est tenue ce mois-là
