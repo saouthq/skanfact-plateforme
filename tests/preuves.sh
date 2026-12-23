@@ -39241,6 +39241,16 @@ prouver $'V21ZX — l\'état CNSS compte le mois entier d\'un salarié entré le
 prouver $'V21ZY — sans la messagerie, la paie croit que l\'entreprise dépose elle-même' modules/socle/ecrans/entreprise/app-1.js \
   $'(bridge.droitsDossier().mission || []).includes(\'declarations\'))' $'(bridge.droitsDossier().missions || []).includes(\'declarations\'))' $'une déclaration passée se lit dans « Ce que tu verses »'
 
+# 1.390.396 — le Z ne se défait pas : Entrée ne ferme jamais la caisse (docs/caisse.md, « Compter le tiroir »).
+prouver $'V38A : après « Annuler », le curseur reste sur le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (!await vide) { auComptage(); return; }' $'if (!await vide) return;' $'au comptoir : familles, douchette, article libre, attente'
+prouver $'V38B : Entrée ferme la caisse depuis le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (e.key === \'Enter\' && surLeZ) {' $'if (false) {' $'au comptoir : familles, douchette, article libre, attente'
+prouver $'V38C : après un refus du serveur, le curseur ne revient pas au comptage' modules/caisse/ecrans/entreprise/caisse.js \
+  $'dire(plainError(e)); auComptage(); }' $'dire(plainError(e)); }' $'au comptoir : familles, douchette, article libre, attente'
+prouver $'V38D : Entrée répond « oui » à « Le tiroir est vide ? »' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (oui) oui.onkeydown = ' $'if (false) oui.onkeydown = ' $'au comptoir : familles, douchette, article libre, attente'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

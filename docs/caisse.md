@@ -389,6 +389,8 @@ le 05/10/2026 (« oui je valide »). Le code : `web/v10/caisse-tactile.txt` (les
   le total compté à la place ». Toujours à l'aveugle : ce que le tiroir devait contenir ne se voit qu'au Z (brique 122).
   Le détail part au serveur avec le total ; il doit y tomber au millime, sinon il est refusé (`caisse.comptage_faux`) et
   la caisse reste ouverte ; le Z le garde (une ligne par coupure, à l'écran et sur la bande). Un tiroir vide se confirme.
+  **Entrée ne ferme jamais la caisse** (1.390.396) : seuls le clic et Espace le font, à la question du tiroir vide aussi. Après
+  « Annuler » ou un refus du serveur, le curseur revient sur la coupure choisie ; Entrée y passe à la suivante.
   Les coupures retenues : billets de 50, 20 et 10 dinars ; pièces de 5, 2 et 1 dinars, de 500, 200, 100, 50, 20 et
   10 millimes — **À VÉRIFIER** auprès de la Banque centrale de Tunisie (le billet de 5 dinars a-t-il encore cours ? la
   pièce de 5 millimes ?). Dans une autre devise que le dinar : le total tapé seulement.

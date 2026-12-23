@@ -1985,10 +1985,20 @@ window.SkanCaisse = function (o) {
       }; });
       $$('#cs-pave-compte [data-touche]').forEach(b => { b.onclick = () => taper(b.dataset.touche); });
       champ.oninput = () => { c.tape = champ.value; maj(); };
+      // (1.390.396, revue UE1) Le Z ne se défait pas : Entrée ne ferme jamais la caisse, seuls le clic et Espace le font. Après « Annuler »
+      // ou un refus, le curseur restait sur le bouton du Z, et « 5, Entrée » le sortait avec cinq billets : il revient au comptage.
+      const dire = t => { $('#cs-compte-refus').textContent = t; };
+      const auComptage = () => {
+        if (!dinars || champ.value.trim()) { $('#cs-tape').open = true; champ.focus(); return; }
+        const x = $(`#cs-fermeture [data-coupure="${c.actif}"]`);
+        if (x) x.focus({ preventScroll: true });
+      };
       // Au clavier aussi : les chiffres comptent la coupure choisie, Entrée passe à la suivante.
       $('#cs-fermeture').onkeydown = e => {
+        const surLeZ = !!e.target.closest('#cs-z');
+        if (e.key === 'Enter' && surLeZ) { e.preventDefault(); dire('Entrée ne ferme pas la caisse : clique sur le bouton, ou appuie sur Espace.'); return; }
         if (!dinars || e.target === champ || e.ctrlKey || e.metaKey || e.altKey) return;
-        if (/^[0-9]$/.test(e.key)) { e.preventDefault(); taper(e.key); }
+        if (/^[0-9]$/.test(e.key)) { e.preventDefault(); taper(e.key); if (surLeZ) { dire(''); auComptage(); } }
         else if (e.key === 'Backspace') { e.preventDefault(); taper('⌫'); }
         else if (e.key === 'Enter' && e.target.closest('[data-coupure], #cs-pave-compte')) { e.preventDefault(); taper('suivant'); }
       };
@@ -1996,15 +2006,19 @@ window.SkanCaisse = function (o) {
       $('#cs-z').onclick = async () => {
         const b = $('#cs-z');
         if (b.disabled) return;
-        const refus = t => { $('#cs-compte-refus').textContent = t; };
         const tape = champ.value.trim();
         const tot = totalCoupures();
-        if (!tape && !dinars) { refus('Tape le total des espèces comptées (0 si le tiroir est vide).'); champ.focus(); return; }
-        // Rien de compté : un tiroir vide se dit, il ne se suppose pas.
-        if (!tape && !tot && !await confirmDialog('Le tiroir est vide ?\nRien n\'est compté : la caisse se fermera avec 0 compté, et le Z dira l\'écart avec ce qu\'il devait contenir.', 'Fermer avec un tiroir vide')) return;
+        if (!tape && !dinars) { dire('Tape le total des espèces comptées (0 si le tiroir est vide).'); champ.focus(); return; }
+        // Rien de compté : un tiroir vide se dit, il ne se suppose pas. Le curseur sur « Annuler », et Entrée n'y répond pas « oui ».
+        if (!tape && !tot) {
+          const vide = confirmDialog('Le tiroir est vide ?\nRien n\'est compté : la caisse se fermera avec 0 compté, et le Z dira l\'écart avec ce qu\'il devait contenir.', 'Fermer avec un tiroir vide', true, { prudent: true });
+          const oui = $$('#modal-root #ok').pop();
+          if (oui) oui.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+          if (!await vide) { auComptage(); return; }
+        }
         const compte = tape || (tot / 1000).toFixed(3);
         const comptage = tape ? [] : coupures.map(([v], i) => ({ valeur: (v / 1000).toFixed(3), nombre: Number(c.nombres[i]) || 0 })).filter(x => x.nombre > 0);
-        b.disabled = true; refus('');
+        b.disabled = true; dire('');
         try {
           const r = await bridge.fermerCaisse(compte, comptage, caisseEtat && caisseEtat.session ? caisseEtat.session.id : undefined);
           // (1.357.6) Le Z est un COMPTAGE du tiroir : la caisse de la Trésorerie le retient (« Comptée le … »), sinon elle se
@@ -2013,7 +2027,7 @@ window.SkanCaisse = function (o) {
           if (accT && r && r.z && r.z.compte != null && isFinite(Number(r.z.compte))) { accT.statementBalance = C.round3(Number(r.z.compte)); accT.statementDate = C.today(); save(true); }
           s.comptage = null; s.ecran = 'vente';
           montrerZ(r.z);
-        } catch (e) { b.disabled = false; refus(plainError(e)); }
+        } catch (e) { b.disabled = false; dire(plainError(e)); auComptage(); }
       };
       maj();
       // 1.294.0 : le comptage s'ouvre depuis le menu, le focus n'est nulle part dans l'écran ; le premier chiffre tapé se
