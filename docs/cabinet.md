@@ -2339,6 +2339,11 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
   ôtée, ou les factures ouvertes du fournisseur que la banque nomme, se disent et se cochent.
 - **Le mois montré est le mois affiché** : le ruban, la liste de la période et les chiffres suivent le même état, relu à chaque
   dessin ; la Banque ne s'ouvre jamais d'elle-même sur un mois à venir (choisi à son ruban, ou avec son relevé, il se montre).
+  *La règle est posée, la cause n'est pas trouvée* : au quatrième essai, la Saisie en avril menait la Banque en juillet, le
+  2 mai. Les mêmes gestes refaits (avril au ruban, tout valider, Saisie puis Banque ; sans pièce, une pièce en juillet, une en
+  avril) restent en avril. Un seul chemin connu y menait : « Au kilomètre » sur « Toute l'année », avec une pièce rangée en
+  juillet. À demander à l'étape 3 de l'essai : le dernier geste dans la Saisie avant d'ouvrir la Banque (« Au kilomètre »
+  avait-il servi ?), les pièces du dossier datées après le jour, et si le mois revient après avoir rechargé la page.
 - **Un tableau collé** : les salariés partent en un seul envoi (102 demandes pour six salariés avant) et la colonne
   « Famille » se voit avant d'entrer ; les biens gardent leur compte d'amortissement.
 - **« Confier à… »** relit l'équipe avant d'écrire : le rôle posé est celui de la base. **Qui ne valide pas n'exporte ni le
