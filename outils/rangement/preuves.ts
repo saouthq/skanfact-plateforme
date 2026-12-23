@@ -28,9 +28,9 @@ export type Faute = { genre: string; nom: string; detail: string };
 // Les familles : les fichiers servis dans lesquels un motif doit se trouver une seule fois (17 § 6). Un morceau déplacé
 // d'un fichier à l'autre reste dans sa famille.
 export const FAMILLES: Record<string, string[]> = {
-  entreprise: ['v10/app.js', 'v10/caisse.js', 'plateforme/pont.js'],
+  entreprise: ['v10/app.js', 'v10/caisse.js', 'v10/lecture.js', 'plateforme/pont.js'],
   cabinet: ['v10/cabinet/app.js', 'plateforme/pont-cabinet.js'],
-  moteur: ['v10/core.js', 'v10/compta.js'],
+  moteur: ['v10/core.js', 'v10/lecture-piece.js', 'v10/compta.js'],
   aide: ['v10/guide.js', 'v10/visites.js', 'v10/cabinet/cabguide.js', 'v10/cabinet/cabvisites.js'],
   styles: ['plateforme/paie.css', 'plateforme/paie-maquette.css', 'plateforme/paie-cabinet.css'],
 };
@@ -87,7 +87,13 @@ export function serviDe(fichier: string, e: Etat): string | null {
 }
 export const familleDe = (servi: string | null) => (servi ? Object.keys(FAMILLES).find((f) => FAMILLES[f]?.includes(servi)) ?? null : null);
 const fichiersDeLaFamille = (famille: string, e: Etat) => (FAMILLES[famille] ?? []).flatMap((s) => morceauxDe(s, e));
-const occurrences = (texte: string, motif: string) => (motif ? texte.split(motif).length - 1 : 0);
+// (1.390.384) Compter sans découper : dix mille preuves découpaient des écrans de plusieurs mégaoctets, et le contrôle prenait
+// jusqu'à 6 Go de mémoire.
+const occurrences = (texte: string, motif: string) => {
+  let n = 0;
+  if (motif) for (let i = texte.indexOf(motif); i >= 0; i = texte.indexOf(motif, i + motif.length)) n++;
+  return n;
+};
 // Le fichier servi, assemblé, avec les retouches de la preuve posées dans ses morceaux (dans l'ordre, comme preuves.sh).
 export function assembleAvecDefaut(servi: string, retouches: Retouche[], e: Etat): string | null {
   const copies = new Map<string, string>();
@@ -153,6 +159,13 @@ export function syntaxeCassee(propre: string, abime: string): string | null {
 export function controlerLesPreuves(preuves: Preuve[], racine = RACINE_DU_DEPOT): Faute[] {
   const e = etatDuDepot(racine);
   const fautes: Faute[] = [];
+  // Chaque fichier servi, assemblé une seule fois.
+  const assembles = new Map<string, string>();
+  const assemble = (servi: string) => {
+    let t = assembles.get(servi);
+    if (t === undefined) assembles.set(servi, t = Buffer.from(morceauxDe(servi, e).map((m) => e.lire(m) ?? '').join(''), 'utf8').toString('utf8'));
+    return t;
+  };
   const declares = new Set(Object.values(e.table).flat());
   // Les tests, pour retrouver le fichier de chacun (par son titre, comme preuves.sh le cherche).
   const tests: [string, string][] = [];
@@ -188,7 +201,7 @@ export function controlerLesPreuves(preuves: Preuve[], racine = RACINE_DU_DEPOT)
     }
     // Un morceau d'écran : la syntaxe se lit dans le fichier ASSEMBLÉ, avec le défaut posé.
     for (const servi of servis) {
-      const propre = morceauxDe(servi, e).map((m) => e.lire(m) ?? '').join('');
+      const propre = assemble(servi);
       const abime = assembleAvecDefaut(servi, p.retouches.filter((r) => serviDe(r.fichier, e) === servi), e);
       if (abime == null) continue;
       const casse = syntaxeCassee(propre, abime);

@@ -131,6 +131,17 @@ export function VitrineComptable({ ou, qui }: { ou: string; qui: string }) {
   );
 }
 
+// (1.390.385) La vitrine de la première fois, la même en créant son compte et devant le code reçu par e-mail : le comptable y
+// relisait « Ton entreprise, ses factures, ta TVA » juste après avoir demandé un cabinet. Une invitation dit déjà où l'on va.
+type Lieu = { ou: string; qui: string } | null | undefined;
+export type Venue = { invitation?: Lieu; comptable?: Lieu; dossier?: { ou: string; cabinet: string } | null | undefined; profil?: 'cabinet' | 'entreprise' | null | undefined };
+// (1.390.389) Invité par une entreprise, un client ou un cabinet : ni « étape 1 sur 3 » ni les étapes de quelqu'un d'autre.
+export const estInvite = (v: Venue) => !!(v.invitation || v.comptable || v.dossier);
+export function VitrinePremiereFois({ invitation, comptable, dossier, profil, code }: Venue & { code: boolean }) {
+  return invitation ? <VitrineInvitation ou={invitation.ou} qui={invitation.qui} /> : comptable ? <VitrineComptable ou={comptable.ou} qui={comptable.qui} />
+    : dossier ? <VitrineDossier ou={dossier.ou} cabinet={dossier.cabinet} /> : profil === 'cabinet' ? <VitrineCabinet /> : <VitrineCompte code={code} />;
+}
+
 // (1.379.3) Le comptable venu créer son cabinet : ses trois étapes à lui, pas celles d'une entreprise.
 export function VitrineCabinet() {
   const etapes = [['ecran.etape.compte', 'ecran.etape.compte_texte'], ['ecran.etape.cabinet', 'ecran.vitrine.cabinet_cabinet'],
@@ -167,20 +178,6 @@ export function VitrineDossier({ ou, cabinet }: { ou: string; cabinet: string })
       </ol>
     </>
   );
-}
-
-// (1.390.389) La vitrine de CELUI qui arrive, sur « Crée ton compte » et sur le code reçu par e-mail : une invitée vérifiait
-// son adresse devant « Trois étapes, et tu es chez toi · Ton entreprise… », les étapes de quelqu'un d'autre.
-export type Venue = {
-  invitation?: { ou: string; qui: string } | null | undefined; comptable?: { ou: string; qui: string } | null | undefined;
-  dossier?: { ou: string; cabinet: string } | null | undefined; cabinet?: boolean | undefined;
-};
-export const estInvite = (v: Venue) => !!(v.invitation || v.comptable || v.dossier);
-export function VitrineDe({ venue, code }: { venue: Venue; code: boolean }) {
-  if (venue.invitation) return <VitrineInvitation ou={venue.invitation.ou} qui={venue.invitation.qui} />;
-  if (venue.comptable) return <VitrineComptable ou={venue.comptable.ou} qui={venue.comptable.qui} />;
-  if (venue.dossier) return <VitrineDossier ou={venue.dossier.ou} cabinet={venue.dossier.cabinet} />;
-  return venue.cabinet ? <VitrineCabinet /> : <VitrineCompte code={code} />;
 }
 
 // « Besoin d'aide ? » (1.379.0, issue 4, ENTREE-3) : le lien menait à une page du site qui ne répond pas (une alerte de

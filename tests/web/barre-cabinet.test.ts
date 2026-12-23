@@ -804,7 +804,8 @@ describe('la barre du Cabinet, à la souris', () => {
     await expect.poll(() => p.locator('#pc-voir .pc-vt b').innerText(), { timeout: 15_000 }).toBe('ticket-agil.png');
     await p.keyboard.press('Control+k');
     await p.locator('#pal-q').fill('zzqx');
-    await expect.poll(() => p.locator('#pal-rien').innerText()).toMatch(/^Rien ne correspond\. Une écriture se cherche dans son dossier/);
+    // (1.390.385, N40) Les livres de tous ses dossiers ont été cherchés aussi : la phrase le dit, une fois la réponse venue.
+    await expect.poll(() => p.locator('#pal-rien').innerText(), { timeout: 10_000 }).toMatch(/^Rien ne correspond, dans tes dossiers ni dans leurs livres\. Un mot d'un libellé se cherche dans son dossier/);
     // (CABPORTEFEUILLE-14) Un dossier s'y range sous « dossier », le mot de tout le Cabinet, pas « client ».
     await p.locator('#pal-q').fill('boulang');
     const dos = p.locator('#pal-res .res[data-i]').filter({ has: p.locator('.main', { hasText: /^Boulangerie El Amal$/ }) });

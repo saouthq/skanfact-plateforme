@@ -100,12 +100,21 @@ export function routesAbonnement(ctx: Contexte): Route<never>[] {
       const etat: Etat = f ? etatAbonnement(f, jour) : { etat: 'hors', raison: 'inconnu' };
       // Les prix hors taxes, en texte décimal (l'argent ne sort jamais en millimes bruts).
       // `net` (1.119.0) : ce que sa facture coûtera, TVA et timbre compris, par le moteur de l'entreprise SkanFact (sa
-      // fiche ne sort pas d'ici : seuls les montants partent) ; absent quand elle n'est pas désignée.
+      // fiche ne sort pas d'ici : seuls les montants partent). (1.390.388, Y23) Tant qu'elle n'est pas désignée, aux taux
+      // ordinaires d'une entreprise, et l'écran le dit (`netEstime`) : on ne s'engage pas sans lire un total. `netRemise` : la
+      // même facture, sa remise déduite.
       const societe = (await tx.query('select plateforme.fiche_editeur_pour_prix() f')).rows[0]?.f as Json | null;
+      // `remise` : celle de sa prochaine période (0106 : son groupe, ou son cabinet la première année), la plus forte, que
+      // l'onglet dit avec sa raison ; rien pour qui ne gère pas l'abonnement (la base ne rend rien).
+      const debutProchaine = f ? periodeDeLaFacture(f, f.periodicite ?? 'annuel', jour).debut : null;
+      const remise = debutProchaine ? lireRemise((await tx.query('select plateforme.ma_remise($1, $2::date) r', [ent, debutProchaine])).rows[0]?.r) : null;
       const prix = ((await tx.query('select plateforme.prix_du_jour($1::date) p', [jour])).rows[0].p as { offre: string; periodicite: string; montantHt: string }[])
-        .map((p) => ({ ...p, montantHt: versTexte(BigInt(p.montantHt), 3),
-          ...(societe && (p.offre === 'essentiel' || p.offre === 'complet') && (p.periodicite === 'annuel' || p.periodicite === 'mensuel')
-            ? { net: netDUneOffre(societe, p.offre, p.periodicite, BigInt(p.montantHt), jour).net } : {}) }));
+        .map((p) => {
+          const { offre, periodicite } = p, ht = BigInt(p.montantHt), lu = { ...p, montantHt: versTexte(ht, 3) };
+          if ((offre !== 'essentiel' && offre !== 'complet') || (periodicite !== 'annuel' && periodicite !== 'mensuel')) return lu;
+          const net = (r: typeof remise) => netDUneOffre(societe ?? {}, offre, periodicite, ht, jour, r).net;
+          return { ...lu, net: net(null), ...(remise ? { netRemise: net(remise) } : {}), ...(societe ? {} : { netEstime: true }) };
+        });
       const options = await prixDesAjouts(tx, jour);
       // Les prix à venir (0103), des offres et de ce qui s'ajoute : l'abonné les lit dès qu'ils sont préparés.
       const aVenir = ((await tx.query('select plateforme.prix_a_venir($1::date) p', [jour])).rows[0].p as { quoi: string; periodicite: string; aPartirDu: string; montantHt: string }[])
@@ -126,10 +135,6 @@ export function routesAbonnement(ctx: Contexte): Route<never>[] {
       // `fermes` : les modules que son abonnement ne contient pas (la même fonction que la porte), que la carte de son
       // offre dit.
       const contenu = (await tx.query('select plateforme.contenu_offres_pour_abonne($1::date) c', [jour])).rows[0].c as ContenuPourAbonne;
-      // `remise` : celle de sa prochaine période (0106 : son groupe, ou son cabinet la première année), la plus forte, que
-      // l'onglet dit avec sa raison ; rien pour qui ne gère pas l'abonnement (la base ne rend rien).
-      const prochaine = f ? periodeDeLaFacture(f, f.periodicite ?? 'annuel', jour).debut : null;
-      const remise = prochaine ? lireRemise((await tx.query('select plateforme.ma_remise($1, $2::date) r', [ent, prochaine])).rows[0]?.r) : null;
       // `choix` (1.84.0, 0158) : l'offre qu'elle a choisie ici et dont la facture n'est pas encore préparée ;
       // `peutChoisir` : qui peut payer l'abonnement le choisit (la propriétaire, l'administratrice ; les textes des refus le
       // disent).

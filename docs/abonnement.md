@@ -664,6 +664,10 @@ cabinet s'applique ». Le détail par délégation, À VÉRIFIER aux entretiens 
   Un fournisseur, une affaire, un compte ou un mouvement de trésorerie neufs refusent à l'ouverture, plus après la saisie.
   Ce que la lecture seule ferme ne change pas (A3 ; `web/v10/lecture-seule-listes.txt`).
 - **Le Cabinet** : les trois premiers dossiers tenus disent, avant la saisie, qu'ils ne coûtent rien.
+- **(1.390.388) Avant de s'engager** : la carte dit « à venir » pour ce que l'offre comprend et que l'écran n'ouvre pas encore
+  (la facture électronique, le paiement en ligne : la même liste que le menu, `__aVenir`), sans changer ni l'offre ni son
+  prix. Le récapitulatif donne toujours le total TVA et timbre compris : la remise déduite quand il y en a une
+  (`netRemise`), et « aux taux ordinaires » tant que l'entreprise SkanFact n'est pas désignée (`netEstime`).
 
 ## Revu à la souris (14/10/2026, C17 : les remises)
 

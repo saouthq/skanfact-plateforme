@@ -55,7 +55,7 @@ describe('PONT-8 : archiver un client sur SkanFact ne met pas fin au mandat, et 
 describe('PONT-12 : les déclarations hors du mandat', () => {
   it('la Déclaration le dit à l\'ouverture, et le dossier sort de la campagne', () => {
     const i = CAB.indexOf('function vueDeclaration(dossier)');
-    const bloc = CAB.slice(i, i + 1400);
+    const bloc = CAB.slice(i, i + 2600);
     expect(bloc).toContain('Les déclarations ne sont pas confiées au cabinet');
     expect(bloc.indexOf("!dossier.perimetre.includes('declarations')")).toBeLessThan(bloc.indexOf('Lecture de la déclaration'));
     expect(CAB).toContain("const sansTva = sansTvaCd(d) || (!d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes('declarations'));");

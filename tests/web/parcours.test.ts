@@ -806,14 +806,16 @@ describe('le parcours, à la souris', () => {
     await p.locator('#modal-root #ok').click();
     await expect.poll(async () => (await fiche())?.primes?.map((x: { label: string; amount: number; parJour: boolean }) => [x.label, x.amount, x.parJour]))
       .toEqual([['Prime de présence', 30, true], ['Prime de transport', 50, true]]);
-    // La liste des salariés estime le net avec les primes : 692 de brut, CNSS 66,986, IRPP 21,877, CSS 2,813.
-    await expect.poll(() => p.locator('#p-body tr[data-eid]').first().innerText()).toMatch(/600,324/);
+    // La liste des salariés estime le net avec les primes : 692 de brut, CNSS 66,986, IRPP 21,877, et 2,813 de solidarité
+    // jusqu'à la fin de 2026 (1.390.388 : l'estimation suit la règle du bulletin, au mois du jour).
+    const netEstime = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }) <= '2026-12-31' ? '600,324' : '603,137';
+    await expect.poll(() => p.locator('#p-body tr[data-eid]').first().innerText()).toContain(netEstime);
     // Et le brut dit ses primes, que le net estimé compte.
     expect(await p.locator('#p-body tr[data-eid]').first().innerText()).toMatch(/\+ 80,000 de primes/);
     // Sa page aussi, et elle nomme les primes.
     await p.locator('#p-body tr[data-eid]').first().click();
     await pageV10(p, /Nour Ben Salah/);
-    await expect.poll(() => p.locator('#view').innerText()).toMatch(/Net estimé\s+600,324[\s\S]*primes de la fiche comprises, hors retenues/i);
+    await expect.poll(() => p.locator('#view').innerText()).toMatch(new RegExp(`Net estimé\\s+${netEstime}[\\s\\S]*primes de la fiche comprises, hors retenues`, 'i'));
     await expect.poll(() => p.locator('#view').innerText()).toMatch(/Primes de chaque mois\s+Prime de présence 30,000\sDT au jour · Prime de transport 50,000\sDT au jour/);
     // La fiche se quitte par son chemin « Paie › Salariés » (1.225.0, la maquette) : plus de bouton retour.
     await p.locator('#fs-head .chemin a').first().click();

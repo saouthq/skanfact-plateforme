@@ -60,8 +60,8 @@ export async function autresFluxDeLaSession(tx: Transaction, session: string): P
 // « à la caisse », une facture qu'un client règle en espèces au comptoir. Les livres et la Trésorerie le savaient, le Z non :
 // il annonçait le soir un manque (ou un excédent) qu'il sortait (ou entrait) une seconde fois contre le 658 (ou le 758). Une
 // pièce changée remplace tout ce qu'elle avait noté (supprimée : plus rien). Restent hors de ce compte, parce que le Z les
-// compte déjà ou qu'ils précèdent la session : les tickets et leurs retours, l'ajustement du fond noté à l'ouverture, l'écart
-// d'un Z. Un fait n'est jamais refusé (04 § 5.1) : sans session ouverte, rien n'est noté.
+// compte déjà ou qu'ils précèdent la session : les tickets et leurs retours, l'ajustement du fond noté à l'ouverture (fond.ts),
+// l'écart d'un Z. Un fait n'est jamais refusé (04 § 5.1) : sans session ouverte, rien n'est noté.
 type Flux = { nature: 'mouvement' | 'achat' | 'vente'; cle: string; montant: bigint; jour: string | null };
 const COLLECTIONS_DU_TIROIR = ['movements', 'purchases', 'documents'];
 const ENTREES = ['apport', 'pret', 'autre-entree'];
@@ -83,10 +83,19 @@ export async function suivreLeTiroir(tx: Transaction, ent: string, changements: 
       await suivreUnTicket(tx, ent, s, c, prefixe, plan, tiroir, dev.devise, Number(dev.decimales), auj);
       continue;
     }
-    await tx.query('delete from caisse.sortie where session = $1 and left(origine, length($2)) = $2', [s.id, prefixe]);
+    const comptes = new Set((await tx.query('delete from caisse.sortie where session = $1 and left(origine, length($2)) = $2 returning origine', [s.id, prefixe])).rows.map((r) => String(r.origine)));
+    // (1.390.386) L'argent passé d'une caisse à l'autre à une ouverture : la caisse d'où il vient l'a donné si elle était déjà
+    // ouverte. Ouverte après, elle a compté son fond sans lui, même précisé dans la journée.
+    if (c.collection === 'movements' && c.cle.startsWith('fond-')
+      && !(await tx.query(`select 1 from caisse.session s, caisse.session x where s.id = $1 and 'fond-' || x.id = $2 and s.ouverte_le <= x.ouverte_le`, [s.id, c.cle])).rowCount) continue;
     const flux = fluxDuTiroir(c, plan, tiroir, dev.devise, Number(dev.decimales));
+    // (1.390.390) Noté AVANT l'ouverture, et seulement retouché ou pointé depuis (même somme, même jour) : le fond a été compté avec. Le Z
+    // du soir le recomptait, et annonçait un manque qui n'existait pas.
+    const avant = new Map(fluxDuTiroir({ ...c, apres: c.avant }, plan, tiroir, dev.devise, Number(dev.decimales)).map((f) => [f.cle, f]));
     for (const f of flux) {
       if (f.montant === 0n || !f.jour || f.jour < s.jour || f.jour > auj) continue;
+      const a = avant.get(f.cle);
+      if (a && a.montant === f.montant && a.jour === f.jour && !comptes.has(prefixe + f.cle)) continue;
       await tx.query(`insert into caisse.sortie (entreprise, session, nature, origine, montant, cree_par) values ($1, $2, $3, $4, $5, socle.moi())`,
         [ent, s.id, f.nature, prefixe + f.cle, f.montant.toString()]);
     }
@@ -131,9 +140,10 @@ function fluxDuTiroir(c: ChangementLu, plan: PlanDuDossier, tiroir: string, devi
     return Number(nombreEnTexte(p.exchangeRate)) || Number(nombreEnTexte(piece.exchangeRate)) || 1;
   };
   if (c.collection === 'movements') {
-    // L'ajustement du fond noté à l'ouverture porte sa marque (`ouverture: true`, posée par l'écran qui ouvre la caisse) :
-    // le serveur ne reconnaît jamais une saisie à sa phrase française (le catalogue des textes, tests/socle/textes.test.ts).
-    if (o.ouverture === true || c.cle.startsWith('ecart-z-')) return [];
+    // L'ajustement du fond noté à l'ouverture porte sa marque (`ouverture: true`) : le serveur ne reconnaît jamais une saisie à
+    // sa phrase française (le catalogue des textes, tests/socle/textes.test.ts). (1.390.386) Et le tiroir qui s'ouvrait
+    // (`ouvertureDe`) : pris dans une AUTRE caisse, cet argent sort bien du tiroir de celle-là, que son Z compte.
+    if (c.cle.startsWith('ecart-z-') || (o.ouverture === true && (!texte(o.ouvertureDe) || o.ouvertureDe === tiroir || o.ouvertureAutre === tiroir))) return [];
     const montant = enEntier(o.amount, 1, decimales);
     const m = montant < 0n ? -montant : montant;
     if (o.kind === 'virement') {

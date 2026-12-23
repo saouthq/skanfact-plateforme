@@ -558,6 +558,58 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
 
   }, 180_000);
 
+  it('(1.390.385) deux Entrée de suite n\'écrivent qu\'un achat ; la même facture, sous un nom écrit autrement, se demande avant', async () => {
+    const { associe, cab, ent } = await laBoulangerie();
+    // Deux achats importés de l'ancien logiciel, sans leur pièce : la même maison, écrite comme au registre.
+    const importer = async (date: string, piece: string, libelle: string, tiers: string, ttc: string) => expect((await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date, journal: 'AC', piece, libelle,
+      lignes: [{ compte: '601', debit: ttc }, { compte: '401', tiers, credit: ttc }] })).statut).toBe(201);
+    await importer('2026-09-12', 'AC-0077', 'Facture MC-410 farine', 'MINOTERIE DU CAP BON SUARL', '595,000');
+    await importer('2026-09-24', 'AC-0088', 'Carburant', 'TOTAL ENNASR SARL', '85,000');
+    const { p, erreurs } = await ouvrir(associe, cab.id, ent);
+    const achats = async (test: (e: Ecriture) => boolean) => ((await api('GET', `/entreprises/${ent}/compta/ecritures?limite=500`, associe)).corps.ecritures as Ecriture[]).filter((e) => e.journal === 'AC' && test(e)).length;
+    const fenetre = p.locator('#modal-root .modal').last();
+
+    // La photo du ticket : même maison, même total, même jour qu'un achat importé. « Peut-être », et le vert ne joint pas d'office.
+    await expect.poll(() => puce(p, 'Total Ennasr').getAttribute('title')).toBe('Total Ennasr · déjà saisie ?');
+    await puce(p, 'Total Ennasr').click();
+    await expect.poll(() => fiche(p).innerText().then(net)).toMatch(/Peut-être déjà au livre : AC-0088, sans justificatif Cet achat du 24\/09 est au livre, au brouillard, saisi ou importé au cabinet, sans sa pièce\./);
+    expect(await p.locator('#sx-joindre').getAttribute('class')).not.toMatch(/btn-primary/);
+    await p.screenshot({ path: path.join(PHOTOS, 'saisie-piece-385-ressemble.png') });
+
+    // Au kilomètre : deux Entrée pendant que l'écriture part (le réseau est lent), un seul achat.
+    await p.locator('[data-sx-mode="km"]').click();
+    await p.locator('#sx-jm').waitFor();
+    await p.route('**/compta/ecritures', async (r) => { if (r.request().method() === 'POST') await new Promise((ok) => setTimeout(ok, 1_200)); await r.continue(); });
+    const taper = async (jour: string, piece: string, four: string, ttc: string) => {
+      await p.locator('#sx-jm-jour').fill(jour);
+      await p.locator('#sx-jm-piece').fill(piece);
+      await p.locator('#sx-jm-four').fill(four);
+      await p.locator('#sx-jm-ttc').fill(ttc);
+      await expect.poll(() => p.locator('#sx-jm-prop').innerText().then(net)).toContain(`401 ${ttc}`);
+    };
+    await taper('11', 'MC-411', 'Minoterie du Cap Bon', '119,000');
+    await p.locator('#sx-jm-ttc').press('Enter');
+    await p.waitForTimeout(150);
+    await p.locator('#sx-jm-ttc').press('Enter');
+    await expect.poll(() => achats((e) => e.piece === 'MC-411'), { timeout: 15_000 }).toBe(1);
+    await p.waitForTimeout(2_000);
+    expect(await achats((e) => e.piece === 'MC-411')).toBe(1);
+
+    // MC-410 est au livre sous « MINOTERIE DU CAP BON SUARL » : la question se pose avant d'écrire, et « Annuler » n'écrit rien.
+    await taper('12', 'MC-410', 'Minoterie du Cap Bon', '595,000');
+    await p.locator('#sx-jm-ttc').press('Enter');
+    await expect.poll(() => fenetre.innerText().then(net).catch(() => '')).toMatch(/^Déjà au livre \? AC-0077 de MINOTERIE DU CAP BON SUARL, du 12\/09\/2026, 595,000 DT, porte déjà le numéro MC-410\. L'écrire encore compterait la facture et sa TVA deux fois\./);
+    await p.screenshot({ path: path.join(PHOTOS, 'saisie-piece-385-deja.png') });
+    await fenetre.getByRole('button', { name: 'Annuler', exact: true }).click();
+    await p.waitForTimeout(1_500);
+    expect(await achats((e) => e.lignes.some((l) => l.credit === '595.000'))).toBe(1);
+    // Une autre facture de la même maison ne demande rien.
+    await taper('14', 'MC-412', 'Minoterie du Cap Bon', '238,000');
+    await p.locator('#sx-jm-ttc').press('Enter');
+    await expect.poll(() => achats((e) => e.piece === 'MC-412'), { timeout: 15_000 }).toBe(1);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
+
   it('quatre décimales tapées : l\'arrondi au millime se dit sous la grille, dans les deux saisies', async () => {
     const { associe, cab, ent } = await laBoulangerie();
     const { p, erreurs } = await ouvrir(associe, cab.id, ent);

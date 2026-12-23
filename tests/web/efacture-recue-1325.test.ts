@@ -213,8 +213,10 @@ describe('la facture électronique reçue 1.325.0 : le fichier El Fatoora du fou
     await p.waitForTimeout(600);
     noter(`D page : ${net(await p.locator('#view').innerText())}`);
     await p.screenshot({ path: path.join(PHOTOS, 'efr-1325-d-euros.png'), fullPage: true });
-    // La liste des achats.
+    // La liste des achats. (1.390.387) La facture lue n'est pas encore remplie : sur ce poste sans « mon ordinateur », la
+    // quitter se demande, comme pour un achat tapé.
     await p.goto(`${serveur.adresse}/v10/?e=${q}#/achats`);
+    await p.getByRole('button', { name: 'Quitter sans enregistrer', exact: true }).click({ timeout: 10_000 });
     await p.waitForTimeout(1500);
     noter(`Liste : ${net(await p.locator('#view').innerText())}`);
     // La facture que l'avoir diminue, sans rien de payé : elle reste à payer (un avoir n'est pas un paiement).
@@ -349,7 +351,7 @@ describe('la facture électronique reçue 1.325.0 : le fichier El Fatoora du fou
     expect(await p.locator('#sx-compte').inputValue()).toBe('6071');
     // Une facture à deux taux n'en a pas UN : aucun « 18,6 % » ne se propose (le rapport de ses totaux n'est aucun taux).
     // (1.342.0) Les taux que SkanFact propose (7, 13, 19 %) sont toujours dans la liste, le chiffre en tête.
-    expect(await p.locator('#sx-tva option').allInnerTexts()).toEqual(['Celles du fichier : 19 %', 'À choisir', 'Sans TVA récupérable', '7 % de TVA', '13 % de TVA', '19 % de TVA', 'Autre taux…']);
+    expect(await p.locator('#sx-tva option').allInnerTexts()).toEqual(['Celles du fichier : 19 %', 'À choisir', 'Sans TVA récupérable', '7 % de TVA', '13 % de TVA', '19 % de TVA', 'Plusieurs taux…', 'Autre taux…']);
     expect(net(await p.locator('#sx-suivent').innerText())).toBe('Le compte reprend sa dernière facture (la TVA, elle, vient du fichier) : changé ici, les prochaines factures de GROSSISTE EL WAFA SARL le reprendront.');
     await expect.poll(() => cellules(p, '#sx-ec-l tr').then((l) => l.map((c) => [c[0], sans(c[2] ?? ''), sans(c[3] ?? '')]))).toEqual([
       ['6071', '', '76,500'], ['4366', '', '14,535'], ['401', '91,035', ''],
@@ -389,6 +391,17 @@ describe('la facture électronique reçue 1.325.0 : le fichier El Fatoora du fou
     await tel.waitForTimeout(800);
     await tel.screenshot({ path: path.join(PHOTOS, 'efr-1325-k-cabinet-tel.png'), fullPage: true });
     expect(await tel.evaluate(problemes, [true, 390] as [boolean, number])).toEqual([]);
+    // (1.390.390) Le même fichier, sur un dossier qui ne récupère pas la TVA : toute la facture est une charge.
+    const fiches = (await api('GET', `/cabinets/${cab.id}/fiches`, leila)).corps.fiches as Obj[];
+    expect((await api('PUT', `/cabinets/${cab.id}/fiches/${ent}`, leila, { contenu: { contact: 'Rim', from: mois, tvaPeriod: 'non-assujetti' }, revision: fiches.find((f) => f.entreprise === ent)?.revision ?? null })).statut).toBeLessThan(300);
+    await p.reload();
+    await p.locator(`[data-cp-mois="${mois}"]`).waitFor({ timeout: 25_000 });
+    await p.locator(`[data-cp-mois="${mois}"]`).click();
+    await p.locator(`[data-sx-k="p:${ids['TEIF_FA-2026-1290']}"]`).click();
+    await expect.poll(() => p.locator('#sx-ttc').inputValue().then(sans).catch(() => ''), { timeout: 15_000 }).toBe('233,240');
+    expect(await p.locator('#sx-tva').inputValue()).toBe('sans');
+    expect(net(await p.locator('#sx-fiche').innerText())).toContain('ce dossier ne récupère pas la TVA');
+    expect((await cellules(p, '#sx-ec-l tr')).map((c) => [sans(c[2] ?? ''), sans(c[3] ?? '')])).toEqual([['233,240', ''], ['', '233,240']]);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 240_000);

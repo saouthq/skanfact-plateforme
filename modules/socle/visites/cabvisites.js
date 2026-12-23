@@ -1273,7 +1273,7 @@
         { cible: '#modal-root #eq-email', cote: 'droite', faire: 'valeur', bouton: 'Suivant',
           titre: 'Son adresse', texte: 'C\'est avec elle qu\'il se connectera pour rejoindre le cabinet.', action: 'Tape son adresse e-mail.', essai: { taper: 'amine@cabinet.tn' } },
         { cible: '#modal-root #eq-role', cote: 'droite', titre: 'Son rôle',
-          texte: '<b>Saisie</b> : saisir et corriger, pas valider. <b>Saisie et validation</b> : valider aussi. <b>Supervision</b> : tout, la clôture et l\'équipe comprises. La phrase sous la liste dit ce que le rôle ouvre.' },
+          texte: '<b>Saisie</b> : saisir et corriger, pas valider. <b>Saisie et validation</b> : valider aussi. <b>Supervision</b> : tout, la clôture et l\'équipe comprises. La phrase sous la liste dit ce que le rôle ouvre ; la <b>paie</b> se donne en plus, par la case d\'en dessous.' },
         { cible: '#modal-root #eq-ok', cote: 'dessus', faire: 'clic',
           titre: 'Inviter', texte: 'L\'invitation est prête : un lien, valable sept jours, une fois.', action: 'Clique sur <b>« Inviter »</b>.', fait: () => !!document.querySelector('#modal-root #eq-lien'), essai: { clic: true } },
         { cible: '#modal-root #eq-lien', cote: 'dessus', faire: 'clic', fait: () => aucuneFenetre(),
@@ -1393,7 +1393,7 @@
       si: () => !!ctx.dossier('livre'), manque: DOSSIER_MANQUE.livre,
       suite: ['saisir-piece', 'page-compta-journal'],
       bravo: 'Tu sais corriger',
-      conclusion: 'La contre-passation est datée du jour où tu corriges — jamais avant la pièce qu\'elle corrige, jamais dans un mois passé : un mois déjà déclaré ne change pas en silence. L\'extourne, elle, tombe le 1er du mois suivant.',
+      conclusion: 'La contre-passation se date du premier mois que tu n\'as pas encore déposé, et tu peux changer ce jour : jamais avant la pièce qu\'elle corrige, et un mois déjà déposé se dit. L\'extourne, elle, tombe le 1er du mois suivant.',
       etapes: [
         { page: dans('livre', 'comptabilite/journal'), cible: ['#view table.list', '#c-livres .panel'], cote: 'dessus', titre: 'Le livre-journal',
           texte: 'Chaque pièce validée porte son numéro. Au bout de sa ligne, le menu <b>« Actions »</b>.' },
@@ -1401,7 +1401,7 @@
         // propose pas l'extourne, et son miroir tombe au 1er janvier — le texte ci-dessous serait faux.
         { page: dans('livre', 'comptabilite/journal'), cible: pieceOrdinaire, cote: 'gauche', faire: 'clic', titre: 'Contre-passer ou extourner',
           action: 'Ouvre le menu d\'une pièce : rien ne change tant que tu n\'y choisis rien.', essai: { clic: true },
-          texte: '<b>Contre-passer</b> écrit la pièce miroir au jour où tu corriges — jamais avant la pièce, et le menu dit la date : l\'originale et son miroir s\'annulent. <b>Extourner</b> la reprend au 1er du mois suivant : c\'est le geste d\'une charge à payer. Dans les deux cas, l\'originale reste, avec son numéro.' },
+          texte: '<b>Contre-passer</b> écrit la pièce miroir dans le premier mois pas encore déposé — le menu dit la date, la fenêtre la change : l\'originale et son miroir s\'annulent. <b>Extourner</b> la reprend au 1er du mois suivant : c\'est le geste d\'une charge à payer. Dans les deux cas, l\'originale reste, avec son numéro.' },
         { page: dans('livre', 'comptabilite/journal'), cible: '.row-menu', cote: 'gauche', titre: 'Choisir, ou refermer',
           texte: 'Une pièce <b>validée</b> propose de contre-passer ou d\'extourner ; un <b>brouillard</b> se modifie ou se supprime. Un clic à côté referme le menu sans rien changer.' }
       ]

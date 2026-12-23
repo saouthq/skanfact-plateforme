@@ -17,6 +17,9 @@ const compta = ecranDeLaPlateforme('compta.js') as {
   baremesPaie: (r: Obj) => Obj;
   cssPoseePour: (a: unknown, m: unknown) => boolean;
   baremesNonRelus: (a: unknown, m: unknown) => { annee: number; relusJusquAu: string } | null;
+  phraseCss: (calcul: Obj, a: number, m: number) => string;
+  phraseBaremes: (a: number, m: number, autres?: string) => { titre: string; dit: string } | null;
+  regimeDuMois: (baremes: Obj, contrat: string, a: number, m: number) => Obj;
   livreVide: (dossier: string, annee: number) => Obj & { salaries: Obj[]; bulletins: Obj[] };
   ajouterBulletin: (livre: unknown, b: unknown, baremes: Obj, qui: string, quand: number) => { ok: boolean; motif?: string; bulletin: { calcul: Calcul } };
 };
@@ -25,6 +28,8 @@ const core = ecranDeLaPlateforme('core.js') as {
   payslipInputFor: (d: Obj, e: Obj, y: number, m: number) => Obj;
   controlesDuMois: (d: Obj, y: number, m: number) => { id: string; ok: boolean; titre?: string; dit?: string }[];
   DEFAULT_COMPANY: Obj;
+  payrollSettings: (d: Obj) => Obj; saisieDeLaFiche: (e: Obj, s: Obj, mois?: Obj) => Obj; today: () => string;
+  cashForecast: (d: Obj, c: Obj, jours: number, jour: string, o: Obj) => { events: { kind: string; amount: number }[] };
 };
 
 const SONIA = { id: 's1', name: 'Sonia Trabelsi', grossSalary: 1234.567, headOfFamily: true, children: 2, contract: 'cdi', hireDate: '2025-03-01', active: true, cnss: '223344-55', method: 'virement' };
@@ -44,9 +49,27 @@ describe('la CSS s\'arrête avec sa règle', () => {
     const saisonnier = compta.baremesPaie({ regimesContrat: { saisonnier: { solidarity: 0.5 } } });
     expect(compta.computePayslip({ ...SONIA, contract: 'saisonnier' }, { ...SAISIE, year: 2026, month: 6 }, saisonnier).css).toBe(5.421);
     expect(compta.computePayslip({ ...SONIA, contract: 'saisonnier' }, { ...SAISIE, year: 2027, month: 6 }, saisonnier).css).toBe(0);
-    // Sans mois (une estimation de la fiche), rien ne se coupe ; un mois lu en texte se lit comme un nombre.
+    // Sans mois, le calcul nu ne coupe rien ; un mois lu en texte se lit comme un nombre.
     expect(compta.computePayslip(SONIA, SAISIE, compta.baremesPaie({})).css).toBe(5.421);
     expect([compta.cssPoseePour('2027', '1'), compta.cssPoseePour(2026, 12), compta.cssPoseePour(null, null)]).toEqual([false, true, true]);
+  });
+
+  // (1.390.388, Y17) Une agence de 2029 lisait 2 093,551 sur le bulletin et « Net estimé » 2 081,722 sur la fiche : l'estimation
+  // n'avait pas de mois, et retenait la solidarité que le bulletin ne retient plus.
+  it('le net estimé de la fiche et la prévision suivent la même règle que le bulletin, au mois du jour', () => {
+    const reglages = core.payrollSettings({ payrollSettings: {} });
+    const bulletin = (y: number, m: number) => compta.computePayslip(SONIA, { ...SAISIE, bonuses: [], year: y, month: m }, reglages).net;
+    const estime = (mois?: Obj) => compta.computePayslip(SONIA, core.saisieDeLaFiche(SONIA, reglages, mois), reglages).net;
+    expect([estime({ year: 2026, month: 12 }), estime({ year: 2029, month: 4 })]).toEqual([bulletin(2026, 12), bulletin(2029, 4)]);
+    expect(estime({ year: 2029, month: 4 })).toBeGreaterThan(estime({ year: 2026, month: 12 }) as number);
+    // Sans mois : celui d'aujourd'hui, jamais « aucun mois ».
+    const [y, m] = core.today().split('-').map(Number) as [number, number];
+    expect(core.saisieDeLaFiche(SONIA, reglages)).toMatchObject({ year: y, month: m });
+    expect(estime()).toBe(bulletin(y, m));
+    // La prévision de trésorerie, un an plus tard : le salaire à venir sort au net du bulletin.
+    const d = { company: { ...core.DEFAULT_COMPANY }, employees: [SONIA], payslips: [], documents: [], purchases: [], recurring: [], movements: [], accounts: [], advances: [], fiscalDeadlines: [] };
+    const prevu = core.cashForecast(d, d.company, 60, '2029-04-06', { impots: false }).events.filter((e) => e.kind === 'salaire-prevu');
+    expect(prevu.map((e) => e.amount)).toEqual([-Number(bulletin(2029, 4)), -Number(bulletin(2029, 5))]);
   });
 
   it('le bulletin imprimé dit pourquoi janvier 2027 n\'a pas de CSS ; décembre 2026 garde sa ligne à 5,421', () => {
@@ -95,6 +118,28 @@ describe('la CSS s\'arrête avec sa règle', () => {
     };
     expect([calcul(2027, 1).css, calcul(2027, 1).net]).toEqual([0, 1125.807]);
     expect([calcul(2026, 12).css, calcul(2026, 12).net]).toEqual([5.421, 1120.386]);
+  });
+
+  // (1.390.385, essai du cabinet, N8) Latifa, en CDD à 540,000, son contrat réglé à « Solidarité 0,5 % » : en février 2029
+  // l'écran disait « Solidarité 0,5 % — réglé » au-dessus d'un net qui n'en retenait pas, et un bulletin MODIFIÉ perdait la raison.
+  it('après la fin de sa règle, la solidarité d\'un contrat ne se dit plus réglée, et un bulletin modifié garde la raison', () => {
+    const latifa = { id: 'l1', name: 'Latifa Ayari', grossSalary: 540, headOfFamily: false, children: 0, contract: 'cdd', hireDate: '2027-02-01', active: true };
+    const reglages = compta.baremesPaie({ regimesContrat: { cdd: { solidarity: 0.5 } } });
+    const saisie = { gross: 540, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
+    const calcul = (y: number, m: number, bareme: Obj) => compta.computePayslip(latifa, { ...saisie, year: y, month: m }, bareme) as Calcul & { regime?: unknown };
+    const fevrier = calcul(2029, 2, reglages);
+    expect([fevrier.css, fevrier.net, fevrier.regime ?? null, fevrier.cssFinie]).toEqual([0, 484.385, null, '2026-12-31']);
+    expect(compta.phraseCss(fevrier, 2029, 2)).toBe('non retenue, sa règle s\'arrête le 31/12/2026');
+    // Modifié : il repart de son barème figé, où le taux est déjà 0. La raison vient du mois.
+    const modifie = calcul(2029, 2, fevrier.bareme);
+    expect([modifie.net, modifie.cssFinie]).toEqual([484.385, '2026-12-31']);
+    // Un bulletin fait avant cette version, sans la raison dans son calcul : le mois suffit. Un bulletin qui la retient ne la tait pas.
+    expect(compta.phraseCss({ css: 0 }, 2029, 2)).toBe('non retenue, sa règle s\'arrête le 31/12/2026');
+    expect([compta.phraseCss({ css: 5.421 }, 2026, 12), compta.phraseCss({ css: 0 }, 2026, 6)]).toEqual(['', '']);
+    // Le régime du contrat, tel qu'il s'applique ce mois-là.
+    expect([compta.regimeDuMois(reglages, 'cdd', 2029, 2), compta.regimeDuMois(reglages, 'cdd', 2026, 6)]).toEqual([{}, { solidarity: 0.5 }]);
+    expect(compta.phraseBaremes(2029, 2)?.dit).toBe('SkanFact n\'a pas encore lu la loi de finances 2029 : les bulletins de février ne retiennent aucune contribution sociale de solidarité (sa règle s\'arrête le 31/12/2026) et gardent les autres taux du dossier.');
+    expect(compta.phraseBaremes(2026, 12)).toBeNull();
   });
 
   it('l\'exemple construit en 2027 : ses bulletins de 2027 sans CSS, ceux de 2026 avec', () => {

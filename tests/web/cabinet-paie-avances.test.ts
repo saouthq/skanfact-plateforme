@@ -252,6 +252,33 @@ describe('les avances au Cabinet, à la souris et au clavier', () => {
     expect(erreurs).toEqual([]);
   }, 120_000);
 
+  // (1.390.385) La même fiche en 2027 : la solidarité s'est arrêtée le 31/12/2026 (À VÉRIFIER), le bulletin ne la retient plus.
+  // L'annonce la retenait encore (net habituel 1 251,313) : elle dit maintenant le net du bulletin de son mois.
+  it('une avance de 2027 au Cabinet : le net habituel est celui du bulletin du mois, sans la solidarité', async () => {
+    const associe = await personne('associe');
+    const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps.id);
+    const fournil = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Boulangerie du Port' })).corps.entreprise);
+    expect((await api('POST', `/entreprises/${fournil}/compta/exercices`, associe, { annee: 2027, ouverture: [] })).statut).toBe(201);
+    const primes = [{ label: 'Prime de transport', amount: 63.25, taxable: true, parJour: true }, { label: 'Indemnité de panier', amount: 41.5, taxable: false }];
+    const mourad = { ...salarie('s1', 'Mourad Trabelsi', 1450.375, '2023-03-10'), headOfFamily: true, children: 2, primes };
+    expect((await api('POST', `/entreprises/${fournil}/paie/dossier`, associe, { changements: [
+      { collection: 'employees', cle: 's1', rang: null, revision: null, contenu: encoder(mourad) }] })).statut).toBe(200);
+    const compta = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: object, i: object, s: object) => { net: number }; baremesPaie: (r: object) => object };
+    const bulletin = (year: number, month: number) => compta.computePayslip(mourad, { year, month, gross: 1450.375, workedDays: 26, bonuses: primes }, compta.baremesPaie({})).net;
+    expect(bulletin(2025, 10)).toBe(1251.313);
+    expect(bulletin(2027, 2)).toBeGreaterThan(1251.313);
+    const erreurs: string[] = [];
+    const p = await page(associe, erreurs);
+    await ouvrirLaPaie(p, `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${fournil}/comptabilite/paie/2027`);
+    await p.locator('#av-ajouter').click();
+    const fenetre = p.locator('#modal-root .modal').last();
+    await fenetre.locator('[name=date]').fill('05/02/2027');
+    await fenetre.locator('[name=amount]').fill('1000');
+    await fenetre.locator('[name=monthly]').fill('360');
+    await expect.poll(() => fenetre.locator('#av-annonce').innerText().then(net)).toContain(`du net habituel de Mourad Trabelsi (1 ${bulletin(2027, 2).toFixed(3).slice(1).replace('.', ',')} DT).`);
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+
   it('un client sur SkanFact : ses avances se lisent, et le bulletin du Cabinet en retient l\'échéance — le client lit le même reste', async () => {
     const associe = await personne('associe');
     const cab = (await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps;

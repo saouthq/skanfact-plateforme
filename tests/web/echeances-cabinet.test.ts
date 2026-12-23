@@ -256,6 +256,50 @@ describe('les Échéances du Cabinet, à la souris', () => {
     await cx.close();
   }, 120_000);
 
+  // (1.390.385, essai du cabinet) N10 : « 4 déclarations en retard » comptait des dates limites, et aurait dit 4 avec vingt
+  // dossiers. N9 : « septembre validé : la déclaration peut se préparer » au-dessus d'une écriture encore au brouillard.
+  it('trois dossiers, cinq dates passées : les déclarations se comptent par dossier, et un mois au brouillard n\'est pas prêt', async () => {
+    const associe = await personne('Nejla Ayari');
+    const cab = (await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps as { id: string };
+    const tenu = async (nom: string, forme: string) => {
+      const ent = String((await api('POST', `/cabinets/${cab.id}/dossiers`, associe, { raisonSociale: nom })).corps.entreprise);
+      const lues = (await api('GET', `/cabinets/${cab.id}/fiches`, associe)).corps.fiches as { entreprise: string; revision: number }[];
+      expect((await api('PUT', `/cabinets/${cab.id}/fiches/${ent}`, associe, { contenu: { from: '2026-08', forme }, revision: lues.find((f) => f.entreprise === ent)?.revision ?? null })).statut).toBeLessThan(300);
+      return ent;
+    };
+    const garage = await tenu('Garage Triki', 'SARL'), pneus = await tenu('Pneus Express', 'SARL');
+    await tenu('Dr Mansar', 'Personne physique');
+    const ecrire = async (ent: string, date: string, piece: string, valide: boolean) => {
+      const id = String((await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date, journal: 'OD', piece, libelle: 'Honoraires', lignes: [{ compte: '6226', debit: '100,000' }, { compte: '401', credit: '100,000' }] })).corps.id);
+      if (valide) expect((await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, associe, { ids: [id] })).statut).toBe(200);
+    };
+    // Septembre : validé au garage ; chez Pneus Express, une écriture validée et une encore au brouillard.
+    await ecrire(garage, '2026-09-10', 'OD-1', true);
+    await ecrire(pneus, '2026-09-10', 'OD-1', true);
+    await ecrire(pneus, '2026-09-20', 'OD-2', false);
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    await cx.clock.setFixedTime(LE_29);
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    await ouvrir(p, cab.id);
+    // Cinq dates : la TVA d'août et de septembre, chacune à deux jours (les sociétés, la personne physique), et la CNSS.
+    expect(await p.locator('#page-ech .ec-i').filter({ hasText: /en retard de/ }).count()).toBe(5);
+    expect(await p.locator('#nav-echeances').innerText()).toBe('5');
+    // Septembre : le garage peut se préparer ; Pneus Express a d'abord une écriture à valider.
+    await p.locator('#page-ech .ec-i').filter({ hasText: 'Déclaration de septembre' }).filter({ hasNotText: 'physique' }).first().click();
+    const ligne = (nom: string) => p.locator('#page-ech .ec-det .ec-r').filter({ hasText: nom }).innerText().then((t) => t.replace(/\s+/g, ' '));
+    await expect.poll(() => ligne('Garage Triki').catch(() => ''), { timeout: 10_000 }).toMatch(/septembre validé : la déclaration peut se préparer/);
+    expect(await ligne('Pneus Express')).toMatch(/1 écriture de septembre au brouillard/);
+    expect(await ligne('Pneus Express')).not.toMatch(/peut se préparer/);
+    // Le Tableau de bord : neuf déclarations à faire, sur cinq dates.
+    await p.evaluate(() => { location.hash = '#/production'; });
+    await expect.poll(() => p.locator('#tb-afaire').innerText().then((t) => t.replace(/\s+/g, ' ')).catch(() => ''), { timeout: 20_000 }).toMatch(/9 déclarations en retard Dr Mansar, Garage Triki, Pneus Express · 5 dates passées : /);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
+
   it('des clients sans aucune écriture : la page quitte son squelette et dit pourquoi elle est vide', async () => {
     // La première lecture ne change rien à ce que la page savait (rien) : elle redessine quand même (1.168.0).
     const { associe, cab } = await unCabinet(false);

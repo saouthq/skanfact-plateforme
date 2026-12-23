@@ -23,8 +23,10 @@
     const d = new Date(Date.UTC(Number(j.slice(0, 4)), Number(j.slice(5, 7)) - 1, Number(j.slice(8, 10)) + n));
     return d.toISOString().slice(0, 10);
   }
+  /** @param {number} n Un grand nombre se lit par tranches de trois (« 100 000 gratuits »). */
+  const nb = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u202f');
   /** @param {number} n @param {string} un @param {string} [plusieurs] */
-  const pl = (n, un, plusieurs) => `${n}\u00a0${n > 1 ? (plusieurs || `${un}s`) : un}`;
+  const pl = (n, un, plusieurs) => `${nb(n)}\u00a0${n > 1 ? (plusieurs || `${un}s`) : un}`;
   // Un montant du serveur (« 1990.000 ») : 1 990 DT ; 16,438 DT s'il a des millimes.
   /** @param {string | null | undefined} t */
   function montant(t) {
@@ -128,7 +130,7 @@
       return { ton: 'calme', pastille: 'Gratuit', titre: `Rien à régler avant le ${jour(e.reporteAu)}`,
         texte: `SkanFact a reporté ta prochaine facture : elle partira le ${jour(e.reporteAu)}, pour ${pl(payants, 'dossier payant', 'dossiers payants')}.` };
     }
-    return { ton: 'calme', pastille: 'Gratuit', titre: gratuits === null ? 'Rien à payer aujourd\'hui' : `${pl(n, 'dossier tenu', 'dossiers tenus')} sur ${gratuits} gratuits`,
+    return { ton: 'calme', pastille: 'Gratuit', titre: gratuits === null ? 'Rien à payer aujourd\'hui' : `${pl(n, 'dossier tenu', 'dossiers tenus')} sur ${nb(gratuits)} gratuits`,
       texte: gratuits === null ? 'Tes dossiers tenus ne se paient pas.'
         : n < gratuits ? `Encore ${pl(gratuits - n, 'dossier gratuit', 'dossiers gratuits')} avant le premier qui se paie. Tes clients abonnés à SkanFact, eux, ne comptent jamais.${offerts}`
           : `Le prochain dossier tenu se paie : l'abonnement du cabinet commencera ce jour-là. Tes clients abonnés à SkanFact, eux, ne comptent jamais.${offerts}` };
@@ -385,14 +387,14 @@
     const plafond = r && r.plafondHt ? ` (jamais plus de ${montant(r.plafondHt)} HT par an en tout)` : '';
     return d.abonne
       ? `Ce sera ton ${d.rang}e dossier tenu : il se paie ${montant(d.prixHt)} HT par an${plafond}, au prorata de ses jours sur ta prochaine facture. Un client qui s'abonne lui-même à SkanFact, lui, ne compte pas.`
-      : `Ce sera ton ${d.rang}e dossier tenu : au-delà de tes ${r && typeof r.gratuits === 'number' ? r.gratuits : 'premiers'} gratuits, il se paie ${montant(d.prixHt)} HT par an${plafond}. Ton abonnement commence le jour où tu le crées : sa facture arrive aussitôt dans Réglages, « Ton abonnement ». Un client qui s'abonne lui-même à SkanFact, lui, ne compte pas.`;
+      : `Ce sera ton ${d.rang}e dossier tenu : au-delà de tes ${r && typeof r.gratuits === 'number' ? nb(r.gratuits) : 'premiers'} gratuits, il se paie ${montant(d.prixHt)} HT par an${plafond}. Ton abonnement commence le jour où tu le crées : sa facture arrive aussitôt dans Réglages, « Ton abonnement ». Un client qui s'abonne lui-même à SkanFact, lui, ne compte pas.`;
   }
 
   // (1.122.0) Un dossier gratuit le dit aussi, avant la saisie : rien ne disait qu'il ne coûte rien (recette du 23/10/2026).
   /** @param {Lu['prochainDossier'] | null | undefined} d @param {Lu['regles'] | null | undefined} r */
   function gratuit(d, r) {
     if (!d || d.payant || !r || typeof r.gratuits !== 'number' || d.rang > r.gratuits) return '';
-    return `Ce sera ton ${d.rang === 1 ? '1er' : `${d.rang}e`} dossier tenu sur ${r.gratuits} gratuits : il ne coûte rien.${r.prixHt ? ` Au-delà, chaque dossier se paie ${montant(r.prixHt)} HT par an.` : ''}`;
+    return `Ce sera ton ${d.rang === 1 ? '1er' : `${d.rang}e`} dossier tenu sur ${nb(r.gratuits)} gratuits : il ne coûte rien.${r.prixHt ? ` Au-delà, chaque dossier se paie ${montant(r.prixHt)} HT par an.` : ''}`;
   }
 
   // (1.374.0) Plusieurs dossiers d'un coup (une liste collée) : la même annonce, comptée. La fenêtre d'UN dossier disait
@@ -402,7 +404,7 @@
     if (!n || !d || !r) return '';
     const libres = typeof r.gratuits === 'number' ? Math.max(0, Math.min(n, r.gratuits - (d.rang - 1))) : (d.payant ? 0 : n);
     const payants = n - libres;
-    if (!payants) return typeof r.gratuits === 'number' ? `${n > 1 ? `Ces ${n} dossiers entrent` : 'Ce dossier entre'} dans tes ${r.gratuits} gratuits : ${n > 1 ? 'ils ne coûtent' : 'il ne coûte'} rien.` : '';
+    if (!payants) return typeof r.gratuits === 'number' ? `${n > 1 ? `Ces ${n} dossiers entrent` : 'Ce dossier entre'} dans tes ${nb(r.gratuits)} gratuits : ${n > 1 ? 'ils ne coûtent' : 'il ne coûte'} rien.` : '';
     if (!d.prixHt) return '';
     const plafond = r.plafondHt ? ` (jamais plus de ${montant(r.plafondHt)} HT par an en tout)` : '';
     const un = payants === 1;

@@ -177,7 +177,8 @@ cabinet ; l'exemple à six clients fictifs n'est pas encore en ligne (le bouton 
   validée, datée de demain, inconnue) est nommée avec sa raison et ne troue pas la numérotation.
 - **Contre-passer** (`compta.contrepasser`) et **extourner** (`compta.extourner`) une écriture SAISIE :
   le miroir est posé et validé d'un geste (comme la v10) ; la contre-passation au jour demandé,
-  jamais avant l'écriture ni dans la période close (premier jour ouvert) ; l'extourne au premier du
+  jamais avant l'écriture ni dans la période close (premier jour ouvert) ; l'écran propose le dernier jour du premier mois
+  pas encore déposé, et ce jour se change (1.390.385) ; l'extourne au premier du
   mois suivant, refusée si ce jour est clos, jamais pour des à-nouveaux ni une écriture contre-passée.
 - **Lettrer** (`compta.lettrer`, tables `compta.lettrage` et `compta.ligne_lettree`) des écritures
   validées d'un même compte dont la somme fait zéro (« il reste 690,000 » sinon), une lettre unique
@@ -736,8 +737,8 @@ montre, la pièce choisie à côté (« La saisir dans la grille »). Sur « Tou
 
 - **À saisir** (S3) : la fiche se remplit de ce qui est su, et chaque champ dit d'où il vient : « lu sur la pièce » (la
   lecture du classeur), « comme ses 4 factures » (les écritures d'avant du même fournisseur : sa charge, son taux de
-  TVA, son compte), « numéro suivant » (le journal des achats), « date d'arrivée : mets celle de la pièce ». Aucun taux
-  n'est écrit dans le code : la liste vient des taux que ce dossier a déjà écrits sur ses achats, plus « Autre taux… ».
+  TVA, son compte), « numéro suivant » (le journal des achats), « date d'arrivée : mets celle de la pièce ». Les taux et le
+  numéro proposés : « La fiche part de ce que la pièce dit », plus bas (1.390.387).
   Un ticket se propose « Sans TVA récupérable » (un ticket n'est pas une facture, À VÉRIFIER). L'écriture qui s'écrit se
   montre (hors taxe, TVA au compte de TVA déductible, fournisseur ; en millimes, la TVA étant le reste). Une ligne du
   relevé sans écriture, du même montant et à dix jours au plus : « **Payée par carte le 24/09** », cochée : le règlement
@@ -773,11 +774,46 @@ montre, la pièce choisie à côté (« La saisir dans la grille »). Sur « Tou
 
 Écarts voulus avec la maquette : un mois sans pièce garde la grille visible sous sa phrase (au lieu d'un aperçu grisé) ;
 « Au kilomètre » est la grille d'une écriture à la fois, la pièce à côté (pas encore le journal du mois ligne à ligne) ; le
-timbre et la FODEC d'une pièce ne se lisent pas encore (la lecture ne les rend pas) ; le surlignage de ce qui a été lu sur
-la photo n'existe pas (la lecture ne rend pas de positions). Serveur : la fiche du dossier accepte `sansVerifier`
+surlignage de ce qui a été lu sur la photo n'existe pas (le cabinet ne garde pas les positions). Serveur : la fiche du dossier accepte `sansVerifier`
 (`serveur/cabinet/routes.ts`), le pont `sansVerifier(id, liste)`. Écran : `web/public/v10/cabinet/app.js` (« La Saisie
 face à la pièce »), `web/public/plateforme/saisie.css`. Essai : `tests/web/cabinet-saisie-piece.test.ts` ; preuves
 « saisie 1 » à « saisie 11 ».
+
+### La fiche part de ce que la pièce dit (1.390.387, 23/12/2026)
+
+Un essai comptable : l'IA lisait la TVA et le timbre d'une facture de gasoil, le cabinet les jetait, et la fiche refaisait la TVA
+en partant du total timbré (1 661,824 au lieu de 1 661,664, sur presque chaque facture) ; elle proposait « 9,9 % · comme sa
+dernière facture », et le numéro de la facture d'un autre fournisseur. La lecture garde maintenant son **détail** (base `0287`,
+`serveur/cabinet/detail-lecture.ts`) : le timbre, la TVA de chaque taux, la nature de la pièce, ce qui ne retombe pas et ce que
+l'IA a mal lu. Le calcul est celui des achats du client (`docs/achats.md`, « Le modèle lit, le code calcule ») ; rien de plus ne
+part chez l'IA.
+
+- **Tout retombe** (net à payer compris) : le timbre se remplit, la TVA prend « **Celle(s) de la pièce** », une ligne de TVA par
+  taux, chacune au millime de la pièce ; la charge est le reste (hors taxes, timbre, FODEC). La fiche montre l'addition.
+- **Quelque chose ne retombe pas** : le timbre se remplit, la TVA reste proposée comme avant, une ligne ambre dit l'écart, et
+  l'enregistrement le redemande, comme une hésitation de l'IA (« PR-588 ou PR-568 ? »). Rien n'est interdit. Un total corrigé à la
+  main ne bloque pas : à un seul taux, la TVA se recalcule.
+- **Le pied suffit** (1.390.390) : dès qu'il tombe juste tout seul, chaque TVA face à sa base, les montants se retrouvent, même quand
+  les lignes ne disent pas leur taux (une ligne exonérée, une FODEC, un ticket sans hors taxes) ; pas quand un acompte est déduit.
+- **Trois « sans TVA » tiennent** : un dossier qui ne récupère pas la TVA (« non assujetti » sur sa fiche, ou un régime « Pas de
+  TVA » ; 1.390.390, la photo comme le fichier El Fatoora), un ticket (il n'est pas une facture : À VÉRIFIER) et un fournisseur dont
+  la dernière pièce est sans TVA récupérable ; « Celle de la pièce » reste au choix. **Un avoir** s'écrit à l'envers ; un clic en refait une facture.
+- **« Plusieurs taux… »** : un taux et sa TVA par ligne, pour une pièce pas lue ou mal lue ; les taux viennent de la pièce, ou de
+  sa dernière facture.
+- **Seuls de vrais taux se proposent** : ceux de SkanFact (7, 13, 19 %) et un taux entier qu'une ligne de TVA du dossier écrit
+  (« TVA 12 % »). Le rapport TVA / hors taxes d'une facture à plusieurs taux, importée sur une seule ligne de TVA, n'en est pas
+  un : la fiche dit « sa dernière facture n'a pas un seul taux ». Un reste d'un dinar au plus (le timbre) n'y change rien.
+- **Le numéro de la pièce** : la série des tickets du dossier ; sinon la suite du journal, si les pièces d'avant de CE fournisseur
+  la portent (le cabinet numérote lui-même) ; sinon le numéro lu ; sinon la suite, si elle sert à plusieurs fournisseurs (« Station
+  Petrolia » et « STATION PETROLIA SARL » n'en font qu'un).
+- **Avant d'écrire**, la fiche et la grille comparent aussi la TVA et le numéro à ceux de la pièce. « À vérifier » et « Déjà
+  saisie ? » montrent la TVA lue. La grille reçoit d'un coup la charge, la TVA de chaque taux et le fournisseur.
+- **Une pièce lue avant** n'a que son total : « Relire la pièce, avec son timbre et sa TVA ». Les écritures déjà validées ne
+  changent pas toutes seules.
+
+À VÉRIFIER avec un comptable : le compte du timbre d'un achat (dans la charge aujourd'hui, comme chez le client). Écran :
+`modules/socle/ecrans/cabinet/lecture.js`. Essais : `tests/cabinet/lecture-detail-1390-387.test.ts`,
+`tests/web/cabinet-lecture-1390-387.test.ts` ; preuves V26L à V26Z.
 
 ### La Banque : l'état, les règles et l'import en pages (1.209.0, 31/10/2026)
 
@@ -1294,7 +1330,11 @@ il n'ouvre plus le cabinet ni ses dossiers) ; **personne ne change son propre r�
 un autre associé le fait, et le cabinet garde donc toujours un associé. Une invitation qui attend
 s'annule. **Le rôle changé au cabinet vaut tout de suite sur les dossiers déjà confiés** (1.390.383, migration `0280`) : le
 dossier qui portait l'ancien rôle prend le nouveau, un rôle qui baisse baisse partout, un rôle étroit posé exprès sur un
-dossier y reste quand la personne monte ; la fenêtre le dit avant, avec le nombre de dossiers. **Confier un dossier** : dans sa fiche (onglet Suivi), un rôle posé sur une personne le lui
+dossier y reste quand la personne monte ; la fenêtre le dit avant, avec le nombre de dossiers. **La paie se donne en plus du
+rôle** (1.390.385, migration `0281`) : « Fait aussi la paie », une case par personne, décochée au départ, à l'invitation et
+dans « Changer son rôle ». Elle ouvre les salaires des dossiers qu'on lui confie et dont le mandat comprend la paie ; elle
+n'ouvre ni la validation ni un dossier de plus, ne bouge pas quand le rôle change, et tombe quand la personne part. La
+supervision voit la paie sans elle. **Confier un dossier** : dans sa fiche (onglet Suivi), un rôle posé sur une personne le lui
 confie (`confier_dossier`, brique 36) ; sans rôle posé, le dossier ne lui est pas ouvert — seuls les
 associés voient tous les dossiers (la v10 : « son rôle général » s'appliquait partout). Chaque geste
 se trace au nom du cabinet.
@@ -2214,3 +2254,57 @@ marquée (**À VÉRIFIER** avec un comptable pilote : faut-il la distinguer dans
 **Les adaptations** : `web/v10/reprise-fec-livre.txt` (le bouton, le titre de la fenêtre, le bloc « Un FEC ») ; le
 point de contact (`lireEcrituresTableur`). **Les tests** : `tests/v10/fec.test.ts` (l'historique d'une année, les
 journaux d'Odoo, l'analyse de la v10 sur le texte produit) ; à la souris `tests/web/cabinet-fec-livre.test.ts`.
+
+## L'essai du cabinet (1.390.385)
+
+Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'un autre logiciel. Ce que le code tient depuis :
+
+**La déclaration du mois**
+- Le **crédit de TVA** se lit sur le compte de la TVA déductible **et** sur le 4364 « crédit de TVA à reporter » (le rôle
+  `creditTva`). L'écriture du mois solde **les comptes du dossier** : une TVA déductible au 436600 se solde au 436600. Une
+  écriture passée avant, qui avait soldé le 4366, se dit et se répare par son complément. Ranger le crédit au 4364 n'est ni
+  une TVA déductible en moins, ni l'écriture du mois.
+- Un **compte de l'État que la déclaration ne lit pas** (un timbre au 437500, repris d'un autre plan) se dit, dans la
+  déclaration et à l'import. « Choisir les comptes de la déclaration… » pose le compte de chaque case sur la fiche du
+  dossier (`rolesCabinet`). SkanFact ne devine pas la correspondance (**À VÉRIFIER** par le comptable).
+- L'écran porte **le mois demandé, ou aucun** : pendant qu'un mois se lit, aucun bouton d'un autre mois n'est là. Une ligne
+  du relevé sans écriture se dit avant « Préparer ». Un mois sans aucune écriture se dit vide, et le déposer « néant » se
+  confirme. Une case dont des pièces attendent au brouillard dit ce qu'elle vaudra « une fois validé ».
+
+**Une écriture, une seule fois**
+- Un bouton reste retenu **jusqu'à la fin du geste entier** (écrire, puis rapprocher), et un geste du clavier ne repart pas
+  tant qu'il court (`unSeulGeste`). Si l'écriture est entrée et pas son rapprochement, la fenêtre se ferme et le dit.
+- **La même facture sous un nom écrit autrement** (« Pneus Express », « PNEUS EXPRESS SUARL ») se reconnaît partout par une
+  seule fonction (`CabCore.memeAchat`) : le même fournisseur et le même numéro, c'est elle ; le même fournisseur, le même
+  total et le même jour, « peut-être ». La question se pose avant d'écrire, à la saisie, au kilomètre et avant de valider un lot.
+
+**Le début de mission** est le même partout (`debutMissionDe` : la fiche, sinon le premier mois des livres d'un client relié).
+Il se demande à l'acceptation de **tout** client, même quand ses livres sont déjà pleins, et propose le mois que le client a
+écrit. Ce qui reste au brouillard et au compte d'attente **attend**, sur la fiche : elle ne dit plus « Rien n'attend ».
+
+**Les échéances** comptent les déclarations à faire par dossier (« 9 déclarations en retard »), et les dates passées à côté.
+Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « prêt ».
+
+**Les gestes de tous les jours**
+- **La grille demande le tiers** : sur un compte de fournisseurs (40) ou de clients (41), la colonne de l'intitulé devient
+  « Fournisseur : lequel ? ». Facultative ; elle propose les noms du livre et reprend l'écriture qu'il en a déjà.
+- **Contre-passer se date** : le dernier jour du premier mois pas encore déposé, à changer dans la fenêtre ; un mois déposé
+  se dit. **Imputer** le compte d'attente se fait de toute écriture validée (son menu, l'alerte de la déclaration, la
+  clôture, la révision du 471), par la même fenêtre que la réponse d'un client.
+- **« Une écriture »** ouvre la grille même quand le mois est fini. La grille ouverte pour une pièce l'oublie dès que la
+  pièce est traitée ailleurs (`oublierPieceFaiteSx`).
+- **La recherche générale** (Ctrl K) trouve un montant, un numéro de pièce ou un tiers dans les livres de tous les dossiers
+  de la personne (`GET /cabinets/:cabinet/recherche`, douze au plus, les plus récentes d'abord). Un montant sans décimales
+  vaut pour sa partie entière.
+- **Un tableau collé** : les salariés partent en un seul envoi (102 demandes pour six salariés avant) et la colonne
+  « Famille » se voit avant d'entrer ; les biens gardent leur compte d'amortissement.
+- **« Confier à… »** relit l'équipe avant d'écrire : le rôle posé est celui de la base. **Qui ne valide pas n'exporte ni le
+  FEC, ni la balance, ni le grand livre** (`cadrage/03` § 3.1), à l'écran seulement : il lit les livres de toute façon.
+- **« Déjà déclaré jusqu'à »** attend une réponse : rien n'est coché d'office.
+- **Messages** : « Attend le client » se lit sous le nom du client, qui garde sa ligne entière.
+
+**Une écriture par ticket de caisse** : la règle n'a pas changé. Une seule écriture par Z (`docs/caisse.md`, « l'écriture
+par session ») allégerait le livre d'une boutique ; elle est à décider avec un comptable (**À VÉRIFIER** : par session ou par
+jour).
+
+**Les preuves** : V22A à V23Zc (`tests/preuves.sh`).

@@ -126,7 +126,7 @@ describe('l\'espace client, à la souris', () => {
     // Ce qu'il en doit encore, ce qu'il a déjà payé et l'avoir qui la corrige (lot facture, 05/10/2026 ;
     // docs/facture-details.md) : 337,095 + 200,000 + 536,095 = 1 073,190, la facture.
     await expect.poll(() => client.locator('.reste-carte').evaluate((c) => { const t = (s: string) => (c.querySelector(s) as HTMLElement | null)?.innerText.trim() ?? ''; return [`${t('.k')} : ${t('.reste-mt')}`, t('.recu')].filter(Boolean).join(' · '); }), { timeout: 15_000 })
-      .toMatch(/^Reste à payer : 337,095\sDT\s·\sPayé : 200,000\sDT\s·\sAvoirs : 536,095\sDT$/);
+      .toMatch(/^Reste à payer : 337,095\sDT\s·\sPayé\s: 200,000\sDT\s·\sAvoirs\s: 536,095\sDT$/);
     const cadre = client.frameLocator('iframe.piece');
     await expect.poll(() => cadre.locator('body').innerText(), { timeout: 15_000 }).toContain('FAC-2026-001');
     expect(net(await client.evaluate(() => (document.querySelector('iframe.piece') as HTMLIFrameElement).contentDocument?.body.textContent ?? ''))).toBe(net(imprime));
@@ -157,7 +157,7 @@ describe('l\'espace client, à la souris', () => {
     expect(lienCompte).not.toBe(lienPiece);
     await client.goto(lienCompte);
     await client.reload();
-    await expect.poll(() => client.locator('.carte.du').innerText(), { timeout: 15_000 }).toMatch(/^Tu dois\s+337,095\sDT\s+1 facture à payer/);
+    await expect.poll(() => client.locator('.carte.du').innerText(), { timeout: 15_000 }).toMatch(/^Vous devez\s+337,095\sDT\s+1 facture à payer/);
     // Chaque pièce, la plus récente d'abord ; ce que la facture a déjà reçu se lit sous elle.
     // (1.155.x, l'espace dans la maquette) Numéro, date, échéance, montant, état ; la pièce ouverte le dit.
     expect(net(await client.locator('table.pieces tbody').innerText())).toBe(net(`Avoir AVO-2026-001 10/10/2026 — 536,095 DT Voir
@@ -195,7 +195,7 @@ describe('l\'espace client, à la souris', () => {
     await client.goto(lienPiece);
     await client.reload();
     await expect.poll(async () => net(await client.locator('.refus').innerText()), { timeout: 15_000 })
-      .toBe('Ce lien ne s\'ouvre pas. Ce lien n\'est plus valable : demande un nouveau lien à l\'entreprise qui te l\'a envoyé.');
+      .toBe('Ce lien ne s\'ouvre pas. Ce lien n\'est plus valable : demandez un nouveau lien à l\'entreprise qui vous l\'a envoyé.');
     await client.screenshot({ path: path.join(PHOTOS, 'espace-6-retire.png') });
     expect(erreurs).toEqual([]);
     // Le seul message attendu : le refus du lien retiré (404), que la page dit.

@@ -964,7 +964,7 @@ mode disait déjà le contraire).
   ce qui a été retenu, ce qui reste (« soldée »), la note ; combien sont en cours et ce qui reste à retenir. Pour un dossier
   tenu, « + Avance sur salaire… » ouvre la fenêtre de l'entreprise (le salarié, versée le, le mode, le montant, la retenue
   mensuelle, la note), qui dit **avant** d'enregistrer en combien de mois elle se rembourse et la part du net habituel du
-  salarié (au-delà de 30 % : « c'est beaucoup », À VÉRIFIER) ; une ligne s'ouvre au clic ou au clavier pour se corriger
+  salarié (celui du bulletin du mois de l'avance, 1.390.385 ; au-delà de 30 % : « c'est beaucoup », À VÉRIFIER) ; une ligne s'ouvre au clic ou au clavier pour se corriger
   ou se supprimer (la fenêtre demande, et dit ce qui reste sur les bulletins). Pour un client sur SkanFact, tout se lit,
   sans geste pour le changer.
 - **Le bulletin nouveau** du Cabinet propose l'échéance de chaque avance en cours du salarié (« Remboursement d'avance du
@@ -2316,8 +2316,9 @@ l'argent ou perdent des données. Ils se réparent dans les gros fichiers (excep
   l'année » ne se dit plus juste. **Le serveur lit la même règle** dans le moteur de l'écran et refuse un bulletin de 2027
   qui retient encore la CSS (un onglet resté sur l'ancien code), avec le geste qui débloque. Une loi de finances relue
   avance ces deux dates dans une nouvelle version. Un salaire de décembre 2026 payé en janvier garde la CSS (le mois du
-  bulletin fait foi : À VÉRIFIER). Reste à faire : comparer tout le barème aux règles du mois ; les estimations sans mois
-  (fiche, coût d'une heure, trésorerie) gardent la CSS (environ 0,4 % d'écart avec le bulletin de janvier). Tests :
+  bulletin fait foi : À VÉRIFIER). Reste à faire : comparer tout le barème aux règles du mois. (1.390.388) Une estimation de
+  l'entreprise (fiche, liste, coût d'une embauche, avance, trésorerie) porte le mois qu'elle estime, sinon celui du jour
+  (`saisieDeLaFiche`) : elle suit la même date de fin que le bulletin, et dit le même net que lui. Tests :
   `tests/moteur/paie-css-2027.test.ts`, `tests/v10/paie.test.ts`, `tests/web/paie-1256-gestes.test.ts` (février 2027 à la
   souris) ; preuves `paie 10.1-1 a` à `m`.
 - **1.266.4 — Le pointage se fusionne case par case** (point 2). Il n'était pas dans la fusion : dès qu'un enregistrement
@@ -2533,6 +2534,8 @@ on l'affiche sur les écrans », puis « je suis d'accord avec les trois choses 
 **Vérifiée : payer avant la vérification reste permis, et se dit avant le geste.** Dans « Payer les salaires », quand un
 bulletin n'a pas encore été vérifié par le cabinet : « Ton cabinet n'a pas encore vérifié un de ces bulletins. Tu peux payer
 quand même. S'il trouve une erreur, elle se corrige sur le bulletin suivant. » « Marquer payés » reste ouvert.
+(1.390.388) Un rôle qui ne lit pas les comptes lit que l'argent sort du compte par défaut de l'entreprise ; « Aucun compte
+de banque n'est créé » ne se dit qu'à qui les voit tous.
 
 **Essentiel avec un cabinet qui tient la paie** (16 § 9, question 3) : le client saisit ses congés et ses avances. Le serveur
 le permet seulement si un mandat actif du cabinet couvre la paie **et** que la paie est tenue ce mois-là
@@ -2630,6 +2633,20 @@ Le suivi : `docs/audit-global-suivi.md`. Chaque règle a sa recette et ses preuv
   majoration.
 - **Un congé à cheval sur deux années** (G10) compte, dans chaque année, les jours qui y tombent (`joursAnnee`). La liste
   montre toujours le congé entier.
+
+## La paie tenue au cabinet : ce que l'écran affirme (1.390.385)
+
+- **Après la dernière loi de finances relue**, la contribution sociale de solidarité se dit « non retenue, sa règle s'arrête
+  le 31/12/2026 » : au Cabinet, sur le bulletin imprimé et dans les Réglages, jamais « 0 % » ni « réglé ». Une seule phrase
+  (`Compta.phraseCss`, `phraseBaremes`), déduite du **mois** : un bulletin modifié la garde. **Aucun taux n'est posé pour les
+  années suivantes** : la règle est **À VÉRIFIER** dans leur loi de finances.
+- Un salarié sans bulletin le mois d'avant dit **pourquoi** : il est entré ce mois-ci (sa date d'embauche), c'est son premier
+  bulletin fait ici (un dossier repris), ou il lui manque celui du mois d'avant.
+- Les contrôles du mois ont **trois états** : juste, à savoir, et « à vérifier toi-même » (ce que SkanFact ne connaît pas :
+  le SMIG de l'année, la méthode du prorata, le plafond des heures sup). Ces derniers n'ont pas de coche et ne se comptent
+  pas « justes ».
+- Depuis le pointage, le dernier bulletin du mois **ramène au mois** et dit l'étape suivante ; « pointé » se compte de la
+  même façon sur les deux pages.
 
 ## Une avance se donne comme on paie (1.390.389)
 

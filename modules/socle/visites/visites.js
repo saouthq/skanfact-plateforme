@@ -198,7 +198,7 @@
     'paie:registre': "Le registre du personnel : tous ceux qui ont travaillé pour toi, entrées et sorties.",
     'paie:baremes': "Les taux : CNSS, IRPP, frais professionnels. Ils ne sont écrits nulle part en dur — ton comptable les vérifie une fois.",
     'caisse:vendre': "Le comptoir : les articles à gauche, le ticket en cours à droite, et « Encaisser ».",
-    'caisse:tickets': "Les tickets d'un jour, et son bilan : ce qui est entré en espèces, par carte, par chèque, et ce qui a été rendu.",
+    'caisse:tickets': "Les tickets d'un jour, et son bilan : ce qui est entré en espèces, par carte, par chèque, et ce qui a été rendu. Un caissier lit les totaux une fois son tiroir compté.",
     'stock:etat': "L'état du stock : chaque article suivi, sa quantité, son coût moyen et sa valeur.",
     'stock:mouvements': "Chaque entrée (achat) et chaque sortie (vente, casse, inventaire), dans l'ordre.",
     'stock:series': "Le matériel suivi numéro par numéro : en stock, chez quel client, sous garantie jusqu'à quand.",
@@ -452,7 +452,7 @@
   b('#cs-attente', "Met la vente en attente (le client est allé chercher un article) : le ticket se vide, l'horloge la reprend.");
   b('#cs-reprendre', "Les ventes en attente : en reprendre une, ou l'abandonner.");
   b('#cs-remise-bouton', "Une remise sur tout le ticket, en %, tapée au pavé.");
-  b('[data-billet]', "Le billet que le client donne : la monnaie à rendre se calcule.", { route: 'caisse', nom: 'Billet' });
+  b('[data-billet]', "Ce que le client donne : le montant exact, ou une somme ronde (90 DT = 50 + 20 + 20). La monnaie à rendre se calcule.", { route: 'caisse', nom: 'Somme donnée' });
   b('#cs-valider', "Enregistre la vente : le ticket prend son numéro, le paiement entre dans ta caisse ou à la banque, le stock baisse.");
   b('#cs-revenir', "Revient au ticket pour le changer, sans rien enregistrer.");
   b('#cs-nouvelle', "Commence la vente suivante ; scanner un article la commence aussi.");
@@ -481,7 +481,7 @@
   b('[data-client]', "Met ce client sur le ticket ; « Vente au comptoir » : sans client.", { route: 'caisse', nom: 'Client' });
   b('.ct-sortie', "Revient à l'accueil de SkanFact ; la caisse reste ouverte, et le ticket en cours attend ton retour.", { route: 'caisse', nom: 'Quitter la caisse' });
   b('#cs-tabs [data-tab=vendre]', "Le comptoir : les articles à gauche, le ticket en cours à droite, et « Encaisser ».", { route: 'caisse', nom: 'Vendre' });
-  b('#cs-tabs [data-tab=tickets]', "Les tickets d'un jour, et son bilan : ce qui est entré en espèces, par carte, par chèque, et ce qui a été rendu.", { route: 'caisse', nom: 'Tickets du jour' });
+  b('#cs-tabs [data-tab=tickets]', "Les tickets d'un jour, et son bilan : ce qui est entré en espèces, par carte, par chèque, et ce qui a été rendu. Un caissier lit les totaux une fois son tiroir compté.", { route: 'caisse', nom: 'Tickets du jour' });
   b('[data-mode]', "Comment le client paie : les espèces vont dans ta caisse, la carte et le chèque à la banque.", { route: 'caisse', nom: 'Mode de paiement', cle: 'cs-mode' });
   b('#cs-recu', "Ce que le client te tend, en espèces : SkanFact calcule la monnaie à rendre.", { nom: 'Reçu' });
   b('#cs-encaisser', "Passe au paiement : le mode, ce que le client donne, la monnaie à rendre.");
@@ -636,7 +636,7 @@
   b('#abo-voir', "Ouvre l'abonnement de l'entreprise : pourquoi la création attend, et comment la rouvrir.");
   b('#abo-accueil-go', "Ouvre l'abonnement de l'entreprise, là où se choisit l'offre et se règle la facture. C'est le propriétaire, ou un administrateur, qui le règle ; aux autres, ce bouton dit qui s'en occupe.");
   b('#pp-decouvrir', "Charge l'entreprise d'exemple — tes données sont mises de côté — et lance le grand tour, chapitre par chapitre.");
-  b('#pp-guider', "Te guide clic par clic dans ta vraie entreprise : ta fiche, ton premier client, ton premier devis.");
+  b('#pp-guider', "Te guide clic par clic dans ta vraie entreprise : ta fiche, puis chaque premier geste de ton métier.");
   b('#pp-plus-tard', "Range cet accueil. La découverte et chaque visite restent dans « Me guider », en bas du menu.");
   b('#guide-proposer', "Propose (ou non) la visite d'une page la première fois que tu l'ouvres.", { nom: 'Proposer les visites' });
 
@@ -826,6 +826,8 @@
       action: 'Tape le taux du jour (par exemple 3,4).', fait: () => Number(valeur(champ + ' input[name="exchangeRate"]')) > 0, essai: { taper: '3,4' }
     });
     const nb = liste => (data()[liste] || []).length;
+    // (1.390.386, S10) La bulle dit les étapes que la liste montre : une boutique qui a la caisse y a sa première vente.
+    const pasDeVente = () => /Ta première vente à la caisse/.test(($('.premiers-pas') || {}).textContent || '');
     // Le RIB n'est une étape des premiers pas que si l'on attend des virements (la règle du moteur, `ribAttendu`).
     const ribAttendu = () => { const K = typeof window !== 'undefined' ? window.SkanCore : null; return !!(K && K.ribAttendu && K.ribAttendu(data().company || {})); };
     // Ce que le serveur dit « à venir » (`window.__aVenir`, posé par l'application : la caisse) : pas encore ouvert.
@@ -1089,7 +1091,7 @@
       // d'abord (l'hôte le propose), sinon sa première bulle mentirait.
       id: 'premiers-pas', theme: 'demarrer', type: 'faire', reel: true, duree: '3 min', page: '#/dashboard',
       titre: 'Démarrer dans ma vraie entreprise',
-      resume: 'Tes premiers pas, dans l\'ordre où ils servent : la protection de ton compte, ton premier client, ton premier devis — et ton RIB, si tes clients te paient par virement.',
+      resume: 'Tes premiers pas, dans l\'ordre où ils servent : la protection de ton compte, puis ton premier client et ton premier devis, ou ton premier article et ta première vente à la caisse — et ton RIB, si tes clients te paient par virement.',
       mots: ['premiers pas', 'demarrer', 'commencer', 'reel', 'vraie entreprise'],
       suite: ['societe', 'premier-client', 'premier-devis'],
       bravo: 'Te voilà prêt',
@@ -1100,7 +1102,7 @@
         // si l'on attend des virements), et « « Me guider », juste à côté » sur une étape qui n'a pas ce bouton : elle ne dit
         // plus que ce que la liste montre.
         { page: '#/dashboard', cible: '.premiers-pas', cote: 'gauche', titre: 'Tes premiers pas',
-          get texte() { return `Dans l\'ordre où ils servent : ton compte, ton entreprise et ton activité (l\'assistant vient de les faire), puis ${ribAttendu() ? 'ton RIB pour être payé par virement, ' : ''}la protection de ton compte, ton premier client et ton premier devis. <b>Chaque étape se coche toute seule</b> quand c\'est fait ; celles marquées « Facultatif » t\'attendent sans te presser.`; } },
+          get texte() { return `Dans l\'ordre où ils servent : ton compte, ton entreprise et ton activité (l\'assistant vient de les faire), puis ${ribAttendu() ? 'ton RIB pour être payé par virement, ' : ''}la protection de ton compte, ${pasDeVente() ? 'ton premier article et ta première vente à la caisse' : 'ton premier client et ton premier devis'}. <b>Chaque étape se coche toute seule</b> quand c\'est fait ; celles marquées « Facultatif » t\'attendent sans te presser.`; } },
         { page: '#/dashboard', cible: '.premiers-pas .encours .pp-go', cote: 'gauche', titre: 'Le bouton de chaque étape', facultatif: true,
           get texte() {
             return $('.premiers-pas .encours .pp-guide')
@@ -1608,17 +1610,17 @@
         { cible: '#modal-root .modal select[name="vatRate"]', cote: 'droite', eclairer: '#modal-root .modal #cat-unit', titre: 'Sa TVA et son unité',
           texte: 'La TVA est proposée d\'après ton régime ; la plupart des ventes sont à 19 %, certaines à 7 ou 13 % — À VÉRIFIER avec ton comptable. Si ton régime ne facture pas de TVA, tes pièces sortent à 0 % quoi qu\'il soit écrit ici. L\'unité, juste à côté, dit comment tu le comptes : la pièce, l\'heure, le kilo… Elle s\'imprime à côté de la quantité.' },
         { cible: '#modal-root .modal input[name="tracked"]', cote: 'droite', titre: 'Suivi en stock',
-          texte: 'Pour une marchandise que tu achètes et revends : SkanFact compte ce qui entre et ce qui sort, et te prévient quand il en manque. Un service ne se stocke pas — une heure de travail, laisse la case décochée.' },
+          texte: 'Pour une marchandise que tu achètes et revends : SkanFact compte ce qui entre et ce qui sort, et te prévient quand il en manque. Un service ne se stocke pas : pour une heure de travail, la case reste décochée.' },
         { cible: '#modal-root .modal input[name="serialized"]', cote: 'droite', titre: 'Les numéros de série',
           texte: 'Seulement pour du matériel que tu garantis à l\'unité (un appareil, un ordinateur) : chaque unité vendue garde son numéro et sa fin de garantie. Sinon, laisse la case décochée.' },
-        { cible: '#modal-root .modal input[name="minStock"]', cote: 'droite', si: stockOuvert,
-          titre: 'Le seuil d\'alerte', texte: 'Quand le stock descend à ce nombre, SkanFact te le signale dans « À faire » : c\'est le moment de recommander. À zéro, rien ne te prévient avant la rupture.' },
-        { cible: '#modal-root .modal input[name="location"]', cote: 'droite', si: stockOuvert,
-          titre: 'Où il est rangé', texte: 'Une étagère, une réserve, un dépôt : pour le retrouver le jour de l\'inventaire.' },
         { cible: '#modal-root .modal input[name="initialQty"]', cote: 'droite', si: stockOuvert,
           titre: 'Ce que tu as déjà', texte: 'La quantité que tu as aujourd\'hui sur l\'étagère. Les achats l\'augmenteront, les factures la diminueront.' },
         { cible: '#modal-root .modal input[name="initialCost"]', cote: 'droite', si: stockOuvert,
           titre: 'Ce qu\'il t\'a coûté', texte: 'Le prix d\'achat d\'une unité de ce stock de départ, hors taxe : c\'est lui qui donne sa valeur à ton stock, et le coût de ce que tu vendras. SkanFact y a mis ton coût de revient ; change-le si ce stock t\'a coûté autre chose.' },
+        { cible: '#modal-root .modal input[name="minStock"]', cote: 'droite', si: stockOuvert,
+          titre: 'Le seuil d\'alerte', texte: 'Quand le stock descend à ce nombre, SkanFact te le signale dans « À faire » : c\'est le moment de recommander. À zéro, rien ne te prévient avant la rupture.' },
+        { cible: '#modal-root .modal input[name="location"]', cote: 'droite', si: stockOuvert,
+          titre: 'Où il est rangé', texte: 'Une étagère, une réserve, un dépôt : pour le retrouver le jour de l\'inventaire.' },
         { cible: '#modal-root .modal .modal-actions .btn-primary', cote: 'dessus', faire: 'clic',
           titre: 'Enregistrer', texte: 'Il rejoint ton catalogue : la prochaine fois, tu le choisis dans une liste au lieu de retaper son nom et son prix.', action: 'Clique sur <b>« Enregistrer »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
       ]
@@ -1932,7 +1934,7 @@
       mots: ['immobilisation', 'amortissement', 'bien', 'materiel', 'vehicule'],
       mesure: () => nb('assets'), but: n0 => nb('assets') > n0 && aucuneFenetre(),
       bravo: 'Le bien est enregistré',
-      conclusion: 'Son amortissement de l\'année entre tout seul dans ton résultat.',
+      conclusion: 'Son amortissement entre tout seul dans ton résultat, jour après jour.',
       etapes: [
         { page: '#/immos', cible: '#new-imm', cote: 'dessous', faire: 'clic', titre: 'Nouveau bien', texte: 'Un bien, c\'est ce que tu gardes plusieurs années : un ordinateur, un véhicule, une machine. Il ne passe pas en charge d\'un coup : il s\'amortit, année après année.',
           action: 'Clique sur <b>« + Nouveau bien »</b>.', fait: () => !!$('#modal-root .modal'), essai: { clic: true } },

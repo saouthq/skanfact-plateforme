@@ -345,6 +345,10 @@ Comme aujourd'hui, **un rôle posé sur un dossier l'emporte sur le rôle géné
 un collaborateur qui valide partout peut n'être qu'assistant sur le dossier d'un proche. Un cabinet
 d'une seule personne n'a rien à régler : il est associé.
 
+**La paie s'ajoute au rôle** (23/12/2026, 1.390.385) : dans un petit cabinet, la personne qui saisit fait aussi la paie (D7).
+Un associé la lui donne en plus de son rôle, **par personne** (« Fait aussi la paie », décochée au départ) ; elle a alors les
+deux colonnes, Assistant et Paie, sur les dossiers qui lui sont confiés et dont le mandat comprend la paie.
+
 ### 3.1 Les gestes sur un dossier
 
 | Geste | Associé | Collaborateur | Assistant | Paie |
@@ -647,3 +651,4 @@ Détail de la reprise : document 08.
 | 12/10/2026 (Skander) | **Le code de connexion au choix** : par e-mail par défaut, par SMS (WinSMS) ou par une application, pour tous, le comptable d'un cabinet compris quand le serveur envoie des e-mails ; Resend gardé pour les e-mails, aussi avec de vraies données (À VÉRIFIER : l'INPDP) ; le serveur de production exige le relais d'e-mails, le SMS reste facultatif. Complète la ligne du 09/10/2026 |
 | 30/09/2026 (par délégation, étape 2, brique 99) | Le dossier de l'application s'ouvre pour chaque membre, qui n'en lit et n'en écrit que les parties que ses rôles permettent (la règle par partie : `docs/droits-dossier.md` de la plateforme) ; une partie sans règle reste au propriétaire et à l'administrateur ; l'écran ne renvoie jamais ce que la personne ne peut pas écrire et le lui refuse avant le geste ; la série de numéros d'une facture ou d'un avoir naît avec la première pièce, même émise par un commercial (créer une autre série reste à P et A) |
 | 16/12/2026 (1.390.320, `00` § 4 ter) | Le geste « lien du mois » au tableau du socle (P et A, qui prévient P), jamais donné à une clé de l'API : une personne donne à un tiers, 30 jours, l'accès à des exports du mois. Ouvert en lecture seule (jamais de données en otage). |
+| 23/12/2026 (par délégation, 1.390.385) | Au cabinet, **la paie s'ajoute au rôle, par personne** (« Fait aussi la paie »), jamais par dossier : décochée au départ, sur les dossiers confiés dont le mandat comprend la paie |

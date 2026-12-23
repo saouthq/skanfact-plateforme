@@ -1057,7 +1057,7 @@
           // (1.388.67, retour de Skander) La photo qu'on ENVOIE à un cabinet qui saisit les achats, c'est lui qui la saisit :
           // « Ranger dans mes achats… » sous son propre envoi ne disait pas ce qu'il faisait, et menait à un doublon. Le pied
           // dit qui s'en charge ; la saisir soi-même reste possible, dit en toutes lettres.
-          : moi && o.rangerAchat && o.achatsConfies && o.achatsConfies() ? `<span class="msg-ranger-cite"><span class="msg-poids">Ton cabinet la saisit : elle arrivera dans tes achats.</span><button type="button" class="msg-lien" data-msg-ranger="${esc(m.id)}">La saisir moi-même</button></span>`
+          : moi && o.rangerAchat && o.achatsConfies && o.achatsConfies() ? `<span class="msg-ranger-cite"><span class="msg-poids">Ton cabinet s'en occupe : si c'est un achat, il arrivera dans tes achats.</span><button type="button" class="msg-lien" data-msg-ranger="${esc(m.id)}">La saisir moi-même</button></span>`
           : o.rangerAchat ? `<button type="button" class="btn btn-sm" data-msg-ranger="${esc(m.id)}" title="Ouvre un nouvel achat avec ce fichier joint : tu le saisis en le regardant">Ranger dans mes achats…</button>` : '';
       return `<div class="msg-ligne${moi ? ' moi' : ''}${g.suite ? ' suite' : ''}" data-msg-id="${esc(m.id)}">
         ${tete ? `<span class="msg-qui">${tete}</span>` : ''}${corps}
@@ -1344,7 +1344,8 @@
         // demandées sans réponse, la plus ancienne d'abord ; et l'alerte par e-mail.
         const z = /** @type {HTMLElement} */ (o.coteEl || cote);
         if (o.coteEl) cote.hidden = true;
-        const prenom = String(o.contact || o.nom || '').split(/[\s·]/)[0] || 'ce client';
+        // (1.390.385, N4) Le prénom de l'interlocuteur ; sans lui, le nom ENTIER du client (« On attend de Maison », pour Maison Salma).
+        const prenom = (o.contact ? /** @type {any} */ (window).CabCore?.prenomDuContact(o.contact) : '') || o.nom || 'ce client';
         const qs = [...(lu.questions || []), ...anciennesQuestions].filter((q) => q.statut === 'envoyee' && !q.reponse);
         const ds = [...demandes().values()].filter((m) => !m.demande.recueLe);
         const jours = (/** @type {string} */ iso) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000));
@@ -2113,6 +2114,9 @@
         </div>
         <label class="msg-ep-mot"><span data-ep-mot-t>Un mot pour ton cabinet <span class="muted">(facultatif)</span></span>
           <textarea rows="2" maxlength="4000" data-ep-mot></textarea></label>
+        ${/* (1.390.388, Y25) « La facture, et la preuve de son paiement » : la facture envoyée, la demande passait à « Reçue » et
+             plus rien ne rappelait la preuve. Cochée, la pièce part et la demande reste ouverte. */''}
+        ${q ? '' : '<label class="msg-ep-partiel" data-ep-partiel-z><input type="checkbox" data-ep-partiel><span>Il en manque une partie : la demande reste ouverte</span></label>'}
         ${/* Le refus se lit à côté des boutons : posé au-dessus, il les faisait descendre sous le curseur. */''}
         <div class="msg-fp-gestes msg-ep-gestes"><p class="msg-refus" role="alert" data-ep-refus></p>
           <button type="button" class="btn" data-fermer>Annuler</button><button type="submit" class="btn btn-primary" data-ep-envoyer>Envoyer à mon cabinet</button></div>
@@ -2175,6 +2179,7 @@
         zoneFichier.hidden = facon !== 'fichier'; zoneDossier.hidden = facon !== 'dossier'; refus.textContent = '';
         titreMot.innerHTML = facon === 'ecrit' ? 'Ta réponse' : 'Un mot pour ton cabinet <span class="muted">(facultatif)</span>';
         mot.placeholder = facon === 'ecrit' ? 'par exemple : 12345678-90' : '';
+        const zonePartiel = /** @type {HTMLElement | null} */ (fond.querySelector('[data-ep-partiel-z]')); if (zonePartiel) zonePartiel.hidden = facon === 'ecrit';
         mot.classList.remove('msg-manque');
       }
       chercher.oninput = montrerListe;
@@ -2195,7 +2200,11 @@
         if (facon === 'ecrit' && !mot.value.trim()) { refus.textContent = 'Écris ce que ton cabinet demande : c\'est ta réponse.'; mot.classList.add('msg-manque'); mot.focus(); return; }
         envoyer.disabled = true;
         try {
-          const texte = mot.value.trim();
+          const coche = /** @type {HTMLInputElement | null} */ (fond.querySelector('[data-ep-partiel]'));
+          const partiel = !!coche && coche.checked && facon !== 'ecrit';
+          // Une partie seulement : le message nomme la demande sans y répondre (c'est la réponse qui la ferme).
+          const repondA = partiel ? null : m && m.id;
+          const texte = partiel ? `Pour « ${demandeTexte} », une première partie. ${mot.value.trim() || 'Le reste suit.'}`.slice(0, 4000) : mot.value.trim();
           if (q) {
             // (1.388.86, 0237) La réponse à une question : un seul appel, le fichier ou la pièce avec elle.
             const corps = /** @type {Record<string, unknown>} */ ({ texte });
@@ -2210,13 +2219,13 @@
             await o.appel('POST', '/messages', { cote: o.cote, texte, repondA: m.id, ecrite: true });
           } else if (facon === 'fichier' && choisi) {
             const depot = await o.appel('POST', '/messages/fichiers', { cote: o.cote, nom: choisi.name, contenu: await enBase64(choisi) });
-            await o.appel('POST', '/messages', { cote: o.cote, texte, fichier: depot.id, repondA: m.id });
+            await o.appel('POST', '/messages', { cote: o.cote, texte, fichier: depot.id, repondA });
           } else {
-            await o.appel('POST', '/messages', { cote: o.cote, texte, piece: dejaLa, repondA: m.id });
+            await o.appel('POST', '/messages', { cote: o.cote, texte, piece: dejaLa, repondA });
           }
           const nom = facon === 'fichier' && choisi ? `« ${choisi.name} »` : facon === 'ecrit' ? 'Ta réponse' : 'La pièce';
           fermer();
-          if (o.toast) o.toast(`${nom} est envoyée à ton cabinet.`);
+          if (o.toast) o.toast(`${nom} est envoyée à ton cabinet${partiel ? ' ; sa demande reste ouverte' : ''}.`);
           await relire();
         } catch (x) { refus.textContent = motif(x); } finally { if (envoyer.isConnected) envoyer.disabled = false; }
       };
@@ -2439,7 +2448,9 @@
       liste.innerHTML = carteCalme + (vus.length ? vus.map((x) => {
         // La ligne parle du mois du client (« sept. prête », « 1 mois en retard ») et de qui suit le dossier.
         const L = o.ligne ? o.ligne(x.entreprise) : null;
-        const puces = [L && L.mois ? `<span class="msg-mois ${esc(L.mois.ton || '')}">${esc(L.mois.texte)}</span>` : '',
+        // (1.390.385) L'état passe sous le nom : à côté, il ne laissait que « M… » de « Maison Salma ».
+        const puces = [x.nonLus || x.etat !== 'attend_client' || (x.promesse && !x.promesse.echue) ? '' : `<span class="msg-etat-pastille ${etatDit(x.etat)[1]}">${esc(etatDit(x.etat)[0])}</span>`,
+          L && L.mois ? `<span class="msg-mois ${esc(L.mois.ton || '')}">${esc(L.mois.texte)}</span>` : '',
           ...(L && L.puces ? L.puces.map((/** @type {any} */ p) => `<span class="msg-puce ${esc(p.ton || '')}">${esc(p.texte)}</span>`) : []),
           x.retards ? `<span class="msg-puce rouge" title="${esc(pl(x.retards, 'pièce demandée passée sa date', 'pièces demandées passées leur date'))}">${esc(pl(x.retards, 'pièce en retard', 'pièces en retard'))}</span>` : '',
           // (1.178.0) La promesse du client et mon rappel.
@@ -2455,8 +2466,7 @@
           <span class="msg-avatar petit${L && L.couleur ? ' carre' : ''}"${L && L.couleur ? ` style="background:linear-gradient(145deg, ${esc(L.couleur[0])}, ${esc(L.couleur[1])})"` : ''} aria-hidden="true">${esc(initiales(x.nom))}</span>
           <span class="msg-dossier-txt"><span class="msg-dossier-l1"><b>${esc(x.nom)}</b>${x.dernier ? `<span class="msg-quand">${esc(quandCourt(x.dernier.quand))}</span>` : ''}</span>
             <span class="msg-extrait">${esc(extrait(x))}</span>${puces ? `<span class="msg-dossier-l3">${puces}</span>` : ''}</span>
-          <span class="msg-dossier-pastilles">${x.nonLus ? `<span class="msg-non-lus" title="${esc(pl(x.nonLus, 'nouveau message', 'nouveaux messages'))}">${x.nonLus}<span class="msg-cache"> ${x.nonLus > 1 ? 'nouveaux messages' : 'nouveau message'}</span></span>` : ''}
-          ${x.nonLus || x.etat !== 'attend_client' || (x.promesse && !x.promesse.echue) ? '' : `<span class="msg-etat-pastille ${etatDit(x.etat)[1]}">${esc(etatDit(x.etat)[0])}</span>`}</span></button>${gestes ? `${gestes}</div>` : ''}`;
+          <span class="msg-dossier-pastilles">${x.nonLus ? `<span class="msg-non-lus" title="${esc(pl(x.nonLus, 'nouveau message', 'nouveaux messages'))}">${x.nonLus}<span class="msg-cache"> ${x.nonLus > 1 ? 'nouveaux messages' : 'nouveau message'}</span></span>` : ''}</span></button>${gestes ? `${gestes}</div>` : ''}`;
       }).join('')
         : cherche ? `<div class="msg-vide"><b>Aucun client ne s'appelle « ${esc(cherche)} ».</b><span>La recherche lit le nom de chaque client en ligne, quel que soit le filtre.</span></div>`
         : filtre === 'a_traiter' ? ''

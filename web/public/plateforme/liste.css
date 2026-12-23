@@ -390,6 +390,10 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 #cf .cf-aide:empty { display: none; }
 #cf .cf-aide.ko { color: var(--sb-rouge-texte); }
 #cf .cf-aide a { color: inherit; text-decoration: underline; }
+/* (1.390.388) La ville puis le pays, à côté de l'adresse, qui prend leur hauteur. */
+#cf .cf-ville { display: grid; gap: 14px; align-content: start; }
+#cf .field:has(> textarea[name=address]) { display: flex; flex-direction: column; }
+#cf .field > textarea[name=address] { flex: 1; }
 
 
 /* ---------- la liste des achats et dépenses (maquette achats-fournisseurs.html, passe 3 ; 1.202.0) ----------

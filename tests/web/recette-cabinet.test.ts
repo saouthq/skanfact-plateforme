@@ -94,6 +94,11 @@ describe('la recette du Cabinet, à la souris', () => {
     await bandeau.getByRole('button', { name: 'Accepter le dossier', exact: true }).click();
     await expect.poll(() => p.locator('.cd-prop').filter({ hasText: 'Droguerie Bou Hamed' }).count(), { timeout: 15_000 }).toBe(0);
     expect(((await api('GET', `/entreprises/${ent}/mandat`, client)).corps.mandat as { id: string; statut: string }).statut).toBe('actif');
+    // (1.390.385) Même avec des livres pleins, la question du début de mission vient ; Échap la remet à plus tard, et la liste
+    // derrière se dessine.
+    await p.locator('#modal-root .modal').filter({ hasText: 'À partir de quand tiens-tu Droguerie Bou Hamed ?' }).waitFor({ timeout: 15_000 });
+    await p.keyboard.press('Escape');
+    await expect.poll(() => p.locator('#modal-root .modal').count(), { timeout: 5_000 }).toBe(0);
     // Son seul mois est le mois en cours, avec des écritures au brouillard : rien n'est en retard, la phrase parle du
     // client et dit ce qui attend (1.123.0 : « tout est à jour » s'affichait à côté d'une ligne « à valider »).
     // (1.169.0, la liste de la maquette) Sa ligne dit son mois en cours « à réviser », sans retard.

@@ -10,7 +10,7 @@ import { appeler, ErreurReseau, session } from '../api.ts';
 import { Bouton } from '../composants/Bouton.tsx';
 import { Carte } from '../composants/Carte.tsx';
 import { Champ } from '../composants/Champ.tsx';
-import { Dessin, estInvite, LienAide, PageDouble, VitrineDe, type Venue } from '../composants/Entree.tsx';
+import { Dessin, estInvite, LienAide, PageDouble, VitrinePremiereFois, type Venue } from '../composants/Entree.tsx';
 import { toast } from '../composants/Toast.tsx';
 import { refusDe, useGeste } from '../geste.ts';
 import { phrase, titre } from '../langue.ts';
@@ -112,7 +112,7 @@ export function CodeCourriel({ defi, connecte, retour, corrige, venue = {} }: { 
   }
 
   return (
-    <PageDouble vitrine={<VitrineDe venue={venue} code />}
+    <PageDouble vitrine={<VitrinePremiereFois {...venue} code />}
       haut={<>
         <span className="etape">{titre(estInvite(venue) ? 'ecran.invitation.etape' : 'ecran.inscription.etape')}</span>
         <span className="ent-droite">{corriger ? null : <span>{titre('ecran.courriel.pas_ton_adresse')} <button type="button" className="ent-lien" onClick={() => { setCorriger(true); setNouvelle(adresse); }}>{titre('ecran.courriel.corriger')}</button></span>}<LienAide /></span>

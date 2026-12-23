@@ -158,7 +158,7 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
     // Point 15 de la revue du mois d'un client : un client neuf s'écrit en quelques cases, le reste plié. La ville s'y ajoute
     // (1.199.0, maquette clients.html : elle sert à chercher et à lire la liste).
     const visibles = () => cf.locator('input, textarea, select').filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute('name')));
-    expect(await visibles()).toEqual(['name', 'matricule', 'phone', 'address', 'city']);
+    expect(await visibles()).toEqual(['name', 'matricule', 'phone', 'address', 'city', 'country']);
     await cf.locator('#cf-plus > summary').click();
     expect(await visibles()).toContain('contact');
     await p.keyboard.press('Escape');
@@ -243,8 +243,9 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
     const restes = p.locator('#pp-restes');
     await restes.waitFor({ timeout: 15_000 });
     expect(net(await restes.locator('h2').innerText())).toBe('Tes premiers pas sont faits');
+    // (1.390.386, S10) Un commerce qui a la caisse : y inviter ceux qui vendent, facultatif aussi.
     expect(await restes.locator('.pp-txt strong').evaluateAll((l) => l.map((x) => (x.firstChild?.textContent ?? '').trim())))
-      .toEqual(['Ta facture à ton image', 'Invite ton comptable']);
+      .toEqual(['Invite ceux qui vendent avec toi', 'Ta facture à ton image', 'Invite ton comptable']);
     // Sans bouton vert : l'en-tête reprend le sien.
     expect(await restes.locator('.btn-primary').count()).toBe(0);
     // (1.156.0, maquette « Accueil ») L'en-tête n'a plus « Nouvelle facture » : un seul bouton principal sur la page.

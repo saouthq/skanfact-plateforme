@@ -132,7 +132,7 @@ describe('une vente en euros à l\'export, réglée à un autre taux (1.360.1)',
     expect(avant).toContain('Vente à l\'exportation : aucune TVA');
     expect(avant).not.toContain('Aucune ligne ne porte de TVA');
     expect(avant).not.toContain('obligatoire pour une entreprise');
-    expect(net(await p.locator('#view').innerText())).toContain('à l\'étranger · 12 rue Mercière');
+    expect(net(await p.locator('#view').innerText())).toContain('à l\'étranger · Lyon');
     // La facture d'échantillons, émise par le serveur : 1 000,00 € comme il l'a scellée, et la dette du client en suit.
     expect(net(await p.locator('#view').innerText())).toMatch(/FAC-2026-001 · 02\/11 · 1 000,00 EUR/);
     expect(net(await p.locator('#view').innerText())).toContain('doit 3 412,000 DT');

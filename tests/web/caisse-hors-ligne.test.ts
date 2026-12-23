@@ -58,7 +58,8 @@ describe('la caisse sans réseau, à la souris', () => {
 
     // « Mon ordinateur » : la session gardée dans le navigateur, et le navigateur qui promet de garder.
     const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
-    await cx.addInitScript(() => { if (navigator.storage) Object.assign(navigator.storage, { persist: async () => true, persisted: async () => true }); });
+    // (1.390.384) Un navigateur ordinaire, qui ne promet rien : la caisse encaisse quand même sans réseau.
+    await cx.addInitScript(() => { if (navigator.storage) Object.assign(navigator.storage, { persist: async () => false, persisted: async () => false }); });
     await cx.addInitScript((j) => {
       if (!location.protocol.startsWith('http') || localStorage.getItem('test.pose')) return;
       localStorage.setItem('test.pose', '1');

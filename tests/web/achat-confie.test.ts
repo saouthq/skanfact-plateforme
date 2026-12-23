@@ -120,7 +120,7 @@ describe('une facture confiée au cabinet, à la souris', () => {
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'achat-confie-0-envoyees.png') });
     await p.evaluate(() => { location.hash = '#/comptable'; });
     const pied = p.locator('.msg-ligne.moi', { hasText: 'facture-garage-pneus.png' }).locator('.msg-ranger-cite');
-    await expect.poll(() => pied.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('Ton cabinet la saisit : elle arrivera dans tes achats. La saisir moi-même');
+    await expect.poll(() => pied.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('Ton cabinet s\'en occupe : si c\'est un achat, il arrivera dans tes achats. La saisir moi-même');
     expect(await p.locator('button', { hasText: 'Ranger dans mes achats' }).count()).toBe(0);
 
     // Le cabinet ouvre le fil : la page le dit (relue en y revenant).

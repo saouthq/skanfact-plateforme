@@ -293,7 +293,7 @@ describe('(1.375.0) la revue « saisie et banque »', () => {
     await c0.fill('minot');
     await p.locator('.sugg-pop .sugg-it', { hasText: 'Minoterie du Cap Bon' }).click();
     await expect.poll(() => c0.inputValue()).toBe('401');
-    expect(await p.locator('#sa-lignes [data-nom="0"]').innerText()).toMatch(/Minoterie du Cap Bon/);
+    expect(await p.locator('#sa-lignes [data-nom="0"] input[data-k="tiers"]').inputValue()).toBe('Minoterie du Cap Bon');
     await p.locator('#sa-lignes tr[data-i="0"] input[data-k="credit"]').fill('50');
     if (!(await p.locator('#sa-lignes tr[data-i="1"]').count())) await p.locator('#sa-ajouter').click();
     await p.locator('#sa-lignes tr[data-i="1"] input[data-k="compte"]').fill('606');

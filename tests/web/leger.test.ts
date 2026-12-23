@@ -320,6 +320,8 @@ describe('léger sur une connexion lente', () => {
       expect(avantDessin.filter((c) => /\/plateforme\/abonnement-page\.js$/.test(c))).toEqual([]);
       // (1.390.369, L20) L'écran de la caisse (modules/caisse) non plus : il attend qu'on l'ouvre.
       expect(avantDessin.filter((c) => /\/v10\/caisse\.js$/.test(c))).toEqual([]);
+      // (1.390.387, L21) L'écran de la lecture d'une pièce et son calcul non plus : ils attendent la première lecture.
+      expect(avantDessin.filter((c) => /\/v10\/lecture(-piece)?\.js$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);
       expect(s1complet).toBeLessThanOrEqual(1_300);
       expect(s1.ms).toBeLessThan(15_000);

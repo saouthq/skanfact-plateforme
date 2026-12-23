@@ -334,7 +334,7 @@
     /** @type {Record<string, unknown>} */ const settings = {};
     for (const k of REGLAGES_V10) if (c[k] !== undefined && c[k] !== null) settings[k] = c[k];
     const etat = K.migrate({ cabinet: { name: cab.nom, email: String(c.email || ''), phone: String(c.phone || '') }, dossiers: liste, settings });
-    etat.collaborateurs = equipeLue.membres.map((/** @type {any} */ m) => ({ id: m.utilisateur, nom: m.nom, role: VERS_V10[m.roles[0]] || 'saisie', actif: true, poste: m.email, creeLe: null }));
+    etat.collaborateurs = equipeLue.membres.map((/** @type {any} */ m) => ({ id: m.utilisateur, nom: m.nom, role: VERS_V10[m.roles[0]] || 'saisie', paie: m.paie === true, actif: true, poste: m.email, creeLe: null }));
     etat.anciens = (equipeLue.anciens || []).map((/** @type {any} */ m) => ({ id: m.utilisateur, nom: m.nom }));
     // Ce que la banque apprend pour tous les clients du cabinet (0023) : la v10 le gardait dans son état.
     etat.banques = reglages.contenu.banques || {};
@@ -857,7 +857,7 @@
     livre.bulletinsDecembreAvant = objets.filter((/** @type {any} */ o) => o.collection === 'payslips' && Number(o.contenu.year) === Number(annee) - 1 && Number(o.contenu.month) === 12)
       .map((/** @type {any} */ o) => bulletinDe(o.contenu, null));
     // 1.390.237 — le matricule CNSS employeur de la fiche du client : celui du dossier vide, c'est lui qui sert.
-    livre.cnssDuClient = String((modesPaie.get(ent) || {}).cnss || '').trim();
+    livre.cnssDuClient = String((modesPaie.get(ent) || {}).cnss || '').trim(); livre.moisPayes = /** @type {any} */ (window).SkanCompta.moisPayesDe(objets); // (1.390.385, compta-paie.js)
     // 1.67.0 — les réglages de paie du client qui tient sa paie dans SkanFact : l'écran calcule ses bulletins avec eux.
     livre.reglagesPaie = reglagesDuClient(ent);
     livre.modePaie = modesPaie.get(ent) || null;
@@ -1151,7 +1151,7 @@
       case 'cabinet.equipe.annuler': return `${x.qui} a annulé l'invitation de ${ap.email}.`;
       case 'cabinet.equipe.accepter': return `${x.qui} a rejoint le cabinet (${role((ap.roles || [])[0])}).`;
       case 'cabinet.equipe.changer_role': return `${x.qui} a changé le rôle de ${membre} : ${role((av.roles || [])[0])} → ${role((ap.roles || [])[0])}.`;
-      case 'cabinet.equipe.retirer': return `${x.qui} a retiré ${membre} du cabinet.`;
+      case 'cabinet.equipe.retirer': return `${x.qui} a retiré ${membre} du cabinet.`; case 'cabinet.equipe.paie': return ap.paie ? `${x.qui} a donné la paie à ${ap.email || membre}, en plus de son rôle.` : `${x.qui} a retiré la paie à ${ap.email || membre}.`;
       case 'cabinet.renommer': return `${x.qui} a renommé le cabinet : « ${av.nom} » → « ${ap.nom} ».`; case 'cabinet.equipe.code_exige': return ap.exige ? `${x.qui} a demandé un code de connexion à chaque comptable du cabinet.` : `${x.qui} ne demande plus de code de connexion aux comptables du cabinet.`;
       default: return `${x.qui} : ${x.geste}.`;
     }
@@ -1951,7 +1951,7 @@
     declaration: async (/** @type {any} */ o) => {
       const { KC, livre, d } = await declarationDuLivre(o.dossierId, o.annee, o.periode);
       const posee = (livre.declarations || []).find((/** @type {any} */ x) => x.periode === d.periode) || null;
-      return { ...d, posee, formulaire: KC.formulaireMensuel(livre, d) };
+      return { ...d, posee, formulaire: KC.formulaireMensuel(livre, d), uneFoisValide: KC.formulaireUneFoisValide(livre, d) };
     },
     poserDeclaration: async (/** @type {any} */ o) => {
       const { KC, livre, d } = await declarationDuLivre(o.dossierId, o.annee, o.periode);
@@ -2141,13 +2141,13 @@
 
     // ── La paie (brique 43) : les salariés et les bulletins du dossier du client ──
     saveSalarie: async (/** @type {any} */ o) => {
-      /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
-      const livre = await livreEtPaie(o.dossierId, o.annee);
-      const r = KC.ajouterSalarie(livre, o.salarie, '', Date.now());
-      if (!r.ok) throw new Error(r.motif);
+      const r = /** @type {any} */ (window).SkanCompta.ajouterSalarie(await livreEtPaie(o.dossierId, o.annee), o.salarie, '', Date.now()); if (!r.ok) throw new Error(r.motif);
       await ecrirePaieDuDossier(o.dossierId, 'employees', r.salarie.id, employeDe(r.salarie, paieAvant(o.dossierId, 'employees', r.salarie.id)));
       return { ok: true, salarie: r.salarie, livre: await livreEtPaie(o.dossierId, o.annee) };
-    },
+    }, // (1.390.385, N12) Un tableau collé part en UN envoi : six salariés faisaient 102 demandes. Refusé en bloc, il repart un par un, pour nommer le fautif.
+    saveSalaries: async (/** @type {any} */ o) => { const r = /** @type {any} */ (window).SkanCompta.ajouterSalaries(await livreEtPaie(o.dossierId, o.annee), o.salaries, Date.now()), envoyer = (/** @type {any[]} */ l) => appel('POST', `/entreprises/${o.dossierId}/paie/dossier`, { changements: l.map((s) => ({ collection: 'employees', cle: s.id, rang: null, revision: null, contenu: encoder(employeDe(s, null)) })) });
+      if (r.faits.length) await envoyer(r.faits).catch(async (/** @type {any} */ e) => { if (!(e && e.statut >= 400 && e.statut < 500)) throw e; for (const s of r.faits.splice(0)) await envoyer([s]).then(() => r.faits.push(s), (/** @type {any} */ x) => r.refuses.push({ nom: s.nom, motif: String((x && x.message) || x) })); });
+      return { ok: true, faits: r.faits.length, refuses: r.refuses, livre: await livreEtPaie(o.dossierId, o.annee) }; },
     // 1.69.0 — le pointage d'un salarié pour un mois (`timesheets`, la forme de l'entreprise : ses jours pointés, ses
     // heures supplémentaires). Seul cet objet s'écrit, dans la révision lue ; la paie relue tient les révisions à jour
     // pour le geste suivant (une case pointée juste après l'autre). Le livre ne se relit pas : l'écran l'a déjà.
@@ -2262,7 +2262,7 @@
     // remis, une correction proposée (ou retirée : `null`). Les montants ne bougent pas : seules ces marques s'écrivent, en
     // un seul envoi, dans la révision lue. Un bulletin validé ne se marque plus que pour être remis.
     // 1.244.0 — la paie d'un mois de tous les dossiers dont la personne fait la paie (une lecture du serveur, en lot).
-    paieDeTousMesDossiers: (/** @type {string} */ mois) => appel('GET', `/cabinets/${cabinetId}/paie?mois=${encodeURIComponent(mois)}`),
+    paieDeTousMesDossiers: (/** @type {string} */ mois) => appel('GET', `/cabinets/${cabinetId}/paie?mois=${encodeURIComponent(mois)}`), chercherEcritures: (/** @type {string} */ q, /** @type {number | null} */ millimes, /** @type {boolean} */ entier) => appel('GET', `/cabinets/${cabinetId}/recherche?q=${encodeURIComponent(q)}${millimes ? `&montant=${millimes}${entier ? '&entier=1' : ''}` : ''}`),
     marquerBulletins: async (/** @type {any} */ o) => {
       const PERMIS = ['pourAccordLe', 'verifieLe', 'valideLe', 'remisLe', 'paidDate', 'correction'];
       const lus = paieLue.get(o.dossierId) || new Map();
@@ -2523,16 +2523,16 @@
     },
     // Inviter : le lien, à transmettre à la personne ; elle l'ouvre et se connecte avec cette adresse.
     inviterCollaborateur: async (/** @type {any} */ o) => {
-      const r = await appel('POST', `/cabinets/${cabinetId}/invitations`, { email: String(o.email || '').trim(), role: VERS_SERVEUR[o.role] || 'saisie' });
+      const r = await appel('POST', `/cabinets/${cabinetId}/invitations`, { email: String(o.email || '').trim(), role: VERS_SERVEUR[o.role] || 'saisie', ...(o.paie ? { paie: true } : {}) });
       return { lien: `${location.origin}/?invitation=${encodeURIComponent(r.jeton)}`, expire: r.expire, courriel: r.courriel === true };
     },
     exigerCode: async (/** @type {boolean} */ exige) => (await appel('PUT', `/cabinets/${cabinetId}/code-exige`, { exige: !!exige })).exige === true,
     annulerInvitation: async (/** @type {string} */ id) => { await appel('DELETE', `/cabinets/${cabinetId}/invitations/${id}`); return true; },
-    // Changer le rôle d'un membre (son nom est celui de son compte : il ne se change pas ici).
+    // Changer le rôle d'un membre, ou la paie en plus (0281) : seul ce qui change part. Son nom est celui de son compte.
     saveCollaborateur: async (/** @type {any} */ o = {}) => {
       const membre = membreDe(String(o.id || ''));
       if (!membre) throw new Error('Une personne rejoint le cabinet par une invitation : « Inviter un collaborateur… ».');
-      await appel('PUT', `/cabinets/${cabinetId}/membres/${membre}`, { role: VERS_SERVEUR[o.role] || 'saisie' });
+      await appel('PUT', `/cabinets/${cabinetId}/membres/${membre}`, { ...(o.role ? { role: VERS_SERVEUR[o.role] || 'saisie' } : {}), ...(typeof o.paie === 'boolean' ? { paie: o.paie } : {}) });
       return construireEtat();
     },
     retirerCollaborateur: async (/** @type {string} */ id) => {
@@ -2549,7 +2549,7 @@
         const choisi = droits ? droits[m.utilisateur] : undefined;
         const voulu = choisi ? VERS_SERVEUR[choisi] || '' : '';
         const pose = (equipeLue.affectations.find((a) => a.entreprise === dossierId && a.membre === m.membre) || {}).role || '';
-        if (voulu && voulu !== pose) await appel('PUT', `/cabinets/${cabinetId}/mandats/${mandat}/affectations/${m.membre}`, { role: voulu });
+        if (voulu && voulu !== (pose === 'paie' ? 'saisie' : pose)) await appel('PUT', `/cabinets/${cabinetId}/mandats/${mandat}/affectations/${m.membre}`, { role: voulu });
         else if (!voulu && pose) await appel('DELETE', `/cabinets/${cabinetId}/mandats/${mandat}/affectations/${m.membre}`);
       }
       return construireEtat();

@@ -325,6 +325,23 @@ et le tiroir de l'application de bureau quittent `pont.js` pour `modules/caisse/
 change : le service des écrans garde les deux fichiers dès la première ouverture de la Caisse. `tests/web/leger.test.ts` refuse
 que `caisse.js` revienne avant le premier dessin (V18E).
 
+## L21 : l'écran de la lecture d'une pièce à la demande (23/12/2026, 1.390.387)
+
+La lecture vérifiée (docs/achats.md, « Le modèle lit, le code calcule ») portait S1 à **1 298 Ko** (1 299 avec la copie gardée),
+au ras du seuil. Le levier : ce qui ne sert qu'après une lecture par l'IA quitte la première ouverture.
+
+- **`modules/socle/ecrans/entreprise/lecture.js`** (« Vérifier en série », « Vérifier case par case », les cases à revoir) est servi
+  en `v10/lecture.js` au lieu d'être assemblé dans `app.js` ; l'application lui passe ses outils (`chargerLecture`). Depuis la
+  1.390.390, « Ce que SkanFact a compris » et « Ce que dit le fichier El Fatoora » y vivent aussi : la page de l'achat leur prête
+  ses gestes (`pageLue`).
+- **`modules/socle/moteur/lecture-piece.js`** (le calcul) est servi en `v10/lecture-piece.js` au lieu d'être assemblé dans
+  `core.js` ; il s'ajoute au moteur en se chargeant (`C.brancherLecture`). Le serveur le charge d'emblée.
+- Ce qui les attend : la photo (avant de partir : sans l'écran qui la montre, elle n'est pas envoyée), le fichier El Fatoora, la pile
+  « Vérifier en série », et un achat lu gardé sur l'appareil. Hors ligne, rien ne change après la première lecture : le service des
+  écrans garde les deux fichiers.
+- Mesuré : 1 290 Ko (S1) au lieu de 1 298 ; la caisse et les ventes réunies le ramenaient à 1 299, les deux pages d'une pièce lue
+  à **1 292 Ko** (1.390.390), 1 293 Ko avec la copie gardée. `tests/web/leger.test.ts` refuse qu'ils reviennent avant le premier dessin (preuve « L21 a »).
+
 ## Ce qui reste (et pourquoi)
 
 - **S4 sur l'ordinateur d'un autre** : sans copie gardée (la session ne vit que dans l'onglet), tout le dossier repart à

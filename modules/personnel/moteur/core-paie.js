@@ -523,7 +523,7 @@
       ${c.foprolos ? row('FOPROLOS', c.cnssBase, c.rates.foprolosRate, null, c.foprolos) : ''}
       ${row('Salaire imposable', null, null, c.afterCnss ?? c.cnssBase - c.cnssEmployee, null, 'sec')}
       ${row('Impôt sur le revenu (IRPP)', round3(c.annualTaxable / 12), null, -c.irpp, null)}
-      ${c.css ? row('Contribution sociale de solidarité', round3(c.annualTaxable / 12), c.rates.solidarity, -c.css, null) : c.cssFinie ? row(`Contribution sociale de solidarité : non retenue, sa règle s'arrête le ${fmtDate(c.cssFinie)}`, null, null, 0, null) : ''}
+      ${c.css ? row('Contribution sociale de solidarité', round3(c.annualTaxable / 12), c.rates.solidarity, -c.css, null) : Compta.phraseCss(c, slip.year, slip.month) ? row(`Contribution sociale de solidarité : ${Compta.phraseCss(c, slip.year, slip.month)}`, null, null, 0, null) : ''}
       ${c.deductions.map(d => row(d.label, null, null, -d.amount, null)).join('')}
       <tr class="tot"><td>Total des retenues</td><td class="n"></td><td class="n"></td>
         <td class="n">${fmt(round3(c.cnssEmployee + c.irpp + c.css + c.otherDeductions))}</td>
@@ -637,8 +637,12 @@
   // (issue 16, GEST-10) Avec `mois` ({ data, year, month }) : le mois d'une entrée ou d'une sortie se proratise comme le
   // bulletin le fera (`payslipInputForSansPointage`, la même règle) — la prévision de trésorerie projetait un mois plein pour
   // six jours. Les avances n'y sont pas : la prévision les retient à part. Sans `mois`, un mois plein.
+  // (1.390.388) Toujours avec son MOIS, celui qu'on lui donne, sinon celui d'aujourd'hui : la contribution de solidarité est
+  // datée, et une estimation sans mois la retenait encore quand le bulletin ne la retenait plus (« Net estimé » 2 081,722 sur
+  // la fiche, 2 093,551 au bulletin, et la prévision de trésorerie avec elle). Une seule règle, celle de `computePayslip`.
   const saisieDeLaFiche = (employee, settings, mois) => {
     const t = Number((settings || {}).workedDays) || 26;
+    const [an, m] = mois && mois.year && mois.month ? [Number(mois.year), Number(mois.month)] : today().split('-').map(Number);
     if (mois && mois.data && employee) {
       const first = `${mois.year}-${String(mois.month).padStart(2, '0')}-01`, last = addDays(first, daysInMonth(mois.year, mois.month) - 1);
       const entre = employee.hireDate && employee.hireDate > first && employee.hireDate <= last;
@@ -650,7 +654,7 @@
         return { gross: i.gross, workedDays: i.workedDays, bonuses: i.bonuses, prorata: i.prorata, year: mois.year, month: mois.month };
       }
     }
-    return { bonuses: primesDuMois(employee, t, t) };
+    return Compta.moisPleinDeLaFiche(employee, t, an, m);
   };
   // Les taux livrés AVANT la 1.59.0, encore gardés dans les barèmes de l'entreprise : « Enregistrer les
   // barèmes » écrit chaque taux, et une entreprise qui l'a fait garde les anciens. On le lui dit (l'onglet

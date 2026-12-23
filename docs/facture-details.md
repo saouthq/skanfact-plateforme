@@ -52,7 +52,11 @@ sa fiche et refait une facture.
 - **D4. Un matricule mal formé manque autant qu'un matricule absent**, à l'écran comme au serveur, avec **la même
   forme** : sept chiffres, la lettre-clé, le code TVA, la catégorie et l'établissement (1234567A/A/M/000) ; les
   séparateurs ne comptent pas (« 1234567 a / b / m / 000 » est bien formé). La fiche le nomme (accueil, Paramètres,
-  avant l'émission : « un matricule fiscal valide »).
+  avant l'émission : « un matricule fiscal valide »). **Seule la forme se vérifie, jamais la lettre** (1.390.386, S17) :
+  aucun calcul de la lettre-clé n'existe dans SkanFact, quoi qu'en dise un commentaire de la première migration ; la porte
+  dit donc « matricule complet : relis-le sur ta carte ». Le calcul couramment cité (les sept chiffres multipliés par 7, 6,
+  5, 4, 3, 2, 1, la somme modulo 23, l'alphabet sans I, O ni U) est **À VÉRIFIER** sur de vraies cartes ; confirmé, il
+  donnera un avertissement, jamais un refus.
 - **D5. Un refus du serveur à l'émission se lit dans une fenêtre qui reste** : « La facture n'est pas émise », le
   motif du serveur en entier, puis « Rien n'a été émis : elle reste en brouillon, sans numéro » (sans le répéter quand
   le motif le dit déjà).
@@ -173,6 +177,94 @@ la règle ; un matricule déjà pris, écrit autrement, sur sa case ; la ligne n
 fiche » : la case marquée, pas d'autre fenêtre ; Paramètres : la fenêtre, la case qui montre ce que la fiche garde, le
 téléphone enregistré, le serveur qui garde le bon matricule, « Corriger mon matricule », puis un client qui
 s'enregistre). Les preuves de `tests/preuves.sh`, section « E5 ».
+
+## 1.390.388 : les mêmes chiffres partout (une agence web qui facture à Tunis, à Lyon et à Berlin)
+
+- **Les règles du jour vivent dans le calcul, pas dans l'éditeur.** Le seuil de la retenue (`retenue.seuil`) et le taux de la
+  FODEC (`fodec.taux`) n'étaient posés que par l'éditeur, sur sa copie : le brouillon d'un contrat, une facture de bons, une
+  commande transformée, une proforma annonçaient 485,806 dans la liste, à l'accueil, au PDF et dans la prévision, pour
+  500,800 à l'émission. La page donne au moteur les règles qu'elle a lues (`poserReglesDuJour`), et `computeTotals` les prend
+  pour ce qui n'est **pas encore émis** et n'en porte pas ; une pièce émise garde ce qu'elle a scellé, un avoir suit sa
+  facture. Le serveur n'appelle jamais cette porte : il lit la règle à la date de la pièce. Arrivées après le premier
+  dessin, ou au retour du réseau, elles redessinent les pages qui en dépendent. À VÉRIFIER : le seuil lui-même.
+- **La facture d'un contrat émis seul garde le taux de FODEC** que le serveur vient d'appliquer (la migration 0288 le rend à
+  celles d'avant), et le brouillon d'un contrat se calcule à la même règle d'arrondi (`calcul: 2`). La prévision de trésorerie
+  l'attend à l'échéance de la fiche du client, et s'arrête avec le contrat.
+- **Le coût d'une prestation reste en dinars** (`coutBase` sur la ligne d'une pièce en devise, posé avec l'article, figé à
+  l'émission) : passé par l'euro, 1 900,000 DT devenaient 1 903,930. Les marges, les affaires et les contrats lisent
+  `lineCostBase` ; une ligne d'avant, qui n'a que son coût en devise, se convertit comme avant.
+- **Le total de la fiche client** ne compte que les factures et avoirs émis, comme « Facturé » en haut de la fiche.
+- **Un seul résultat à ce jour** : l'amortissement de l'année en cours s'arrête à aujourd'hui (`simpleResult`), et le seuil de
+  rentabilité par mois se compte sur les mois terminés et leurs charges (1.390.390 : rapporté aux mois commencés, il
+  annonçait la moitié du salaire à couvrir un 1er février). En janvier, il ne se dit pas.
+- **La phrase du 411** (Comptabilité › Ventes) se recompte avec la balance : la retenue à venir en plus, les trop-perçus et
+  les avoirs libres en moins (`compteClients`).
+
+Preuves : `V27A` à `V27P` ; essais `tests/moteur/*-1390-388.test.ts` et `tests/web/ventes-1390-388.test.ts`.
+
+## 1.390.388 : une pièce pour un client à l'étranger
+
+- **La ville et le pays s'impriment.** « Ville », sur la fiche d'un client, ne servait qu'à la liste ; aucune pièce ne la disait.
+  `adresseImprimee` (`core-2.js`) écrit l'adresse, puis la ville et le pays de leurs cases, sans les redire s'ils y sont déjà, et
+  met la ville à côté d'un code postal laissé au bout de l'adresse (ce que fait l'import d'un tableur). La pièce, le bon de
+  commande, le relevé, l'attestation de retenue, la fiche du client, le fichier El Fatoora et la fiche scellée du serveur la
+  lisent tous. « Pays » est une case neuve, facultative (vide : la Tunisie, qui ne s'écrit pas), que l'import remplit aussi ;
+  elle fait dire « N° fiscal » au numéro d'un client étranger facturé en dinars. **À VÉRIFIER** avec la TTN : le code de pays
+  d'un client étranger dans le fichier El Fatoora ; il reste « TN », et la fenêtre le dit.
+- **Une pièce en anglais parle anglais** : ses unités (`uniteAnglaise` : « 1 flat fee », « 2 days » ; une unité inconnue
+  s'imprime telle qu'écrite, et le dossier garde la française), le dinar « TND » (au cours, au total, au capital, au relevé),
+  la « Invoice » qu'un avoir corrige. Le slogan et le pied ont leur version anglaise dans Réglages › Modèle de facture, sous
+  « J'ai des clients étrangers » ; vide, la française s'imprime.
+- **Un devis en devise passe en vente à l'exportation**, comme une facture : « Avant d'envoyer » pose la question, et la case
+  est dans la puce « Devise » (la proforma aussi). La facture, l'acompte, le solde, l'avoir et le contrat qu'on en tire le
+  restent. Elle ne se propose pas quand un acompte est déjà facturé avec sa TVA : le solde à 0 % ne rendrait pas cette TVA au
+  client (2 152,00 € payés pour un devis de 2 000) ; l'écran dit de l'annuler d'abord par un avoir. Un client d'ici, le retour
+  au dinar ou la case décochée rendent la TVA (`quitterExport` : celle de l'article, sinon celle de l'entreprise), et l'écran
+  le dit. **À VÉRIFIER** avec un comptable : un site web fait pour un client de Berlin est-il une exportation, et avec quelle
+  mention exacte ? Rien ne se coche tout seul.
+
+Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglais-1390-388`, `tests/web/ventes-export-1390-388`.
+
+## 1.390.388 : une facture émise toute seule reste à envoyer
+
+- **L'accueil le dit** : un contrat « Émise seule » numérote sa facture à sa date et ne l'envoie à personne. « À faire
+  maintenant » nomme ces factures (`facturesSeulesAEnvoyer`, `core-2.js`) et mène à la plus ancienne, dont le geste
+  principal est « L'envoyer au client… ». Un envoi noté, un paiement, un avoir ou « Je l'ai déjà remise » (`remiseLe`) la
+  retirent ; après 60 jours, c'est une relance. L'envoi sans personne reste à décider (`docs/a-decider.md`).
+- **Un avoir n'annonce plus « part à El Fatoora »** : il prend son numéro, et ne se modifie plus.
+
+- **L'aperçu du modèle** (Réglages › Modèle de facture) suit la langue et la devise choisies avant d'enregistrer ; « Voir en
+  grand » est plus large que l'aperçu de la page. Il ne promet que la mise en page : le PDF du serveur n'a pas les polices
+  du poste (la police commune reste à décider, `docs/a-decider.md`).
+
+- **Une ligne posée avant le taux de change prend son prix quand il arrive** (`prixApresTaux`) : à la fermeture de la bulle
+  « Devise », ou quand on quitte la case du taux (achat, commande fournisseur, contrat). Un prix tapé, recopié ou déjà posé ne
+  bouge pas. La bulle propose le taux de la dernière pièce de vente dans cette devise, avec sa pièce et son jour ; elle ne le
+  pose jamais seule. SkanFact ne va chercher aucun cours. Une commande fournisseur en euros recopiait le coût en dinars : elle
+  le convertit.
+- **Un contrat récurrent propose le catalogue** sous la désignation, au prix de son client et au palier de la quantité ; la
+  ligne garde son article (sa nature, son coût, sa FODEC, son stock) quand on complète son nom (« — {mois} »). Un article à
+  numéros de série se dit avant « Émise seule ». L'export décoché rend la TVA des lignes.
+
+Essais : `tests/web/catalogue-et-taux-1390-388`, `tests/moteur/factures-seules-1390-388`, `tests/web/contrat-a-envoyer-1390-388`, `tests/web/phrases-justes-1390-388`.
+
+## 1.390.390 : la relecture du lot des ventes
+
+- **Un avoir fournisseur suit la retenue de sa facture**, quel que soit son montant (`poserSeuilAchat`, une seule règle pour
+  tout achat qui naît : l'éditeur, la série lue, la copie). Le seuil du jour l'effaçait : 595,000 TTC sur une facture de
+  5 950,000 ne rendait pas ses 5,950, et 59,500 restaient à verser au lieu de 53,550. Un avoir libre garde le seuil du jour, et
+  le perd quand on le rattache. Un avoir déjà enregistré ne change pas tout seul.
+- **Le coût en dinars d'un article s'en va avec lui** quand on en choisit un autre sur la même ligne (`coutBase`).
+- **La phrase du 411 se lit dans les écritures** (`compteClients`) : en euros, elles convertissent la facture et chaque
+  règlement à part, et le reste converti d'un coup tombait un millime à côté.
+- **La page des immobilisations** dit, l'année en cours, la part de la dotation déjà comptée dans le résultat.
+- **La retenue d'un achat en euros** ne se convertit qu'une fois (l'accueil, la fiche du fournisseur) et se dit en euros sur la
+  pièce (`retenueAOperer` rend des dinars).
+- **La migration 0290** réaligne le taux de FODEC d'une pièce émise sur celui que l'émission a scellé ; la 0288 relisait la
+  règle du jour.
+
+Essais : `tests/web/relecture-1390-390`, `tests/moteur/compte-clients-1390-388`, `tests/v10/contrats-seuls`,
+`tests/web/lecture-verifiee-1390-387`. Preuves : `V28ZO` à `V28ZY`.
 
 ## Ce qui reste (À FAIRE)
 

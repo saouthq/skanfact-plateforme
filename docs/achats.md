@@ -402,8 +402,8 @@ La pièce remplie : la pastille « Lue par l'IA · à vérifier », les cases do
 bandeau qui nomme chaque doute avec ses valeurs (« 6 ou 8 ? »), « N cases lues sur la photo à vérifier » dans « Avant
 d'enregistrer », et le justificatif montré à droite (la photo, ses zones, ou la première page du PDF). Le toast compte ce que
 le bandeau compte, et nomme le fournisseur à choisir. **Écarts assumés** : la maquette dit « Tu peux quitter cet écran : la
-lecture continue, et la pièce t'attend dans tes brouillons » ; SkanFact ne garde pas encore d'achat en brouillon, la page dit
-seulement que rien n'entre avant ta décision. Le bouton « Annuler la dernière modification » (↶) de la maquette n'est pas
+lecture continue, et la pièce t'attend dans tes brouillons » ; quitter arrête la lecture, et garde la photo dans le brouillon de
+l'appareil (1.390.387, « Le modèle lit, le code calcule »). Le bouton « Annuler la dernière modification » (↶) de la maquette n'est pas
 encore sur l'achat.
 
 **Avant la production.** La clé ne se pose sur `app.skanfact.tn` qu'après l'autorisation de transfert de l'INPDP ;
@@ -445,6 +445,65 @@ et le poids, les droits) ; `tests/web/lecture-ia.test.ts` (« Créer » d'un cli
 réglage et revient « facultatif » une fois rallumée) ; les parcours J2 et téléphone lisent la facture d'essai de la
 quincaillerie par l'IA jouée (`tests/donnees/lecture/ia-quincaillerie.ts`). Preuves : les cinq de la route (début du bloc
 « Brique 84 »), « ia 1 », « ia 2 », « ia 8 » retournées, et « ia 26 » à « ia 31 ».
+
+## Le modèle lit, le code calcule (1.390.387, 23/12/2026)
+
+Deux essais comptables ont trouvé des chiffres faux que rien ne redemandait : un ticket de quincaillerie dont les prix sont
+TTC enregistré 19 % trop cher (93,000 DT devenus 110,670), une facture allemande et une facture au forfait, sans TVA, remplies
+à « 19 % · lue », coche verte. L'écart se voyait à la lecture, puis se perdait : le bandeau disait « aucune case douteuse ».
+
+**La règle.** L'IA rend les faits tels qu'ils sont écrits ; `modules/socle/moteur/lecture-piece.js` calcule et vérifie, le
+même code à l'écran et au serveur. Ce qui est lu ne se corrige jamais en silence.
+
+- **Hors taxes ou TTC.** Les deux se calculent ; les prix sont TTC quand c'est ainsi qu'ils retombent sur TOUS les totaux
+  imprimés (hors taxes, TVA, TVA de chaque taux, total). Ce que l'IA croit (`prixLignes`) ne sert qu'à départager. La remise en
+  pied, le timbre et la FODEC s'essaient de même. L'écart admis pour choisir est celui d'un arrondi **qui a pu se faire**
+  (1.390.390) : un demi-millime (un demi-centime en devise) par ligne dont quantité × prix ne tombe pas juste, rien pour une ligne
+  exacte ; plus, pour une quantité à deux décimales ou plus (22,68 L), le demi-pas de sa dernière décimale fois le prix, vingt
+  millimes au plus ; la TVA, comptée par taux ou ligne par ligne, à un pas près. Un prix mal lu de cinq centimes n'est pas un
+  arrondi : il ne s'étale pas sur les autres lignes.
+- **Des montants négatifs font un avoir**, à confirmer, quoi que l'IA en dise (1.390.390) ; dite « facture », la pièce garde sa
+  case ouverte. Un avoir aux lignes négatives se compte en positif, que ses totaux le soient ou non.
+- **Le timbre se compte une fois** (1.390.390) : lu aussi comme une ligne, la ligne s'écarte ; écrit à part du « Total TTC », il ne
+  s'y ajoute que si la pièce le prouve (son net à payer, ou son hors taxes et sa TVA qui font ce total). Sinon le total imprimé
+  reste, l'écart se dit, et vider « Timbre et frais » l'éteint.
+- **Un seul taux au pied qui ne couvre pas toute la pièce** (une ligne exonérée qui ne le dit pas ; 1.390.390) : la base imprimée
+  désigne les lignes taxées, proposées ; chacune se tranche. Une FODEC avec plusieurs taux entre dans la base que la pièce imprime.
+- **Le total de l'achat se compare au millime**, au total TTC ET au net à payer ; le hors taxes et la TVA de chaque taux, à
+  l'arrondi près des lignes qui s'arrondissent. Quand le total ne PEUT pas tomber au millime (un prix unitaire tenu à six décimales sur plus de 1 600
+  unités, une TVA au centime en devise), le bandeau dit de combien, sans question.
+- **Un taux que la pièce n'écrit pas** se propose, et se tranche ; il ne se dit jamais « lu ». Une pièce sans aucune TVA
+  propose 0 %.
+- **Une ligne dont le TTC fait foi** (`ttcTicket`, `ttcLu`) garde le total payé quand on change son taux.
+- **Un avoir** en photo se lit avoir, en montants positifs, rattaché à la facture qu'il nomme, et se confirme.
+
+**Le doute reste jusqu'à l'enregistrement.** Une seule liste de cases à revoir (`resteDeLecture`,
+`modules/socle/ecrans/entreprise/lecture.js`) sert le titre, le bouton, le bandeau, « Avant d'enregistrer », « Vérifier case par
+case » et « Vérifier en série ». Ce qui ne retombe pas se recompare à chaque frappe, et l'enregistrement le redemande : « Corriger »
+d'abord, « L'enregistrer quand même » reste possible (la pièce peut se tromper). « Tout a été vérifié » ne se lit que quand les
+totaux tombent juste, net à payer compris. La même facture déjà saisie (même fournisseur, même numéro) se dit dès la lecture.
+
+**Un achat lu ne se perd pas.** La photo choisie, l'écran « Ce que SkanFact a compris » et la pièce remplie se gardent comme un
+achat tapé : sur « mon ordinateur », dans le brouillon de l'appareil, avec sa photo et ses doutes ; sur un poste partagé, la
+question se pose avant de quitter. Une facture de la pile saisie à la main aussi (1.390.390) ; enregistrée, elle garde sa photo.
+
+**Ce qui part ne change pas** : la même image, la même demande, à la même IA. La consigne demande de lire plus de choses sur
+cette pièce : la nature (facture, ticket, avoir), la facture qu'un avoir corrige, si les prix des lignes sont écrits TTC, la TVA de
+chaque taux au pied, la remise en pied, et le montant de chaque ligne tel qu'écrit.
+
+**L'import avec l'IA.** Un classeur sans colonne de TVA n'est pas une facture sans TVA : le TTC écrit dans le fichier donne la TVA
+(TTC moins hors taxes moins timbre) ; sans lui (`ttcEcrit` faux : le serveur l'a refait du hors taxes), la ligne dit « choisis le
+taux » et ne se coche pas. **Sauf chez qui ne récupère pas la TVA** (au forfait, exonéré) : son registre n'a que des montants payés,
+rien n'est à choisir, la ligne se coche. L'achat qu'une ligne ferait se compare au TTC du fichier.
+
+**À VÉRIFIER avec un comptable** : la TVA d'un simple ticket se récupère-t-elle ? la FODEC entre-t-elle dans la base de la TVA
+d'un achat (les deux façons de l'écrire se rencontrent, SkanFact suit celle qui retombe sur la pièce) ? la colonne d'un classeur vraiment
+intitulée « hors taxes », chez une entreprise au forfait, donne-t-elle le montant payé ? **Une lecture faite avant
+la 1.390.387** et déjà dans la pile se recalcule comme une neuve ; un achat déjà enregistré ne change pas tout seul.
+
+**Ce qui le prouve** : `tests/achats/lecture-calcul-1390-387.test.ts` (le calcul, six mille pièces au hasard, les deux moteurs
+comparés), `tests/web/lecture-verifiee-1390-387.test.ts` (à la souris et au téléphone), `tests/moteur/import-achats-ia-1390-295` ;
+preuves V26A à V26K, et V26ZA à V26ZR (la relecture du 23/12/2026, 1.390.390).
 
 ## La revue des écarts de la maquette (1.161.0, 27/10/2026)
 
@@ -495,3 +554,29 @@ la demande du cabinet ; ↶ et « Rétablir », Ctrl Z ; le brouillon repris sur
 (la dépense payée à la caisse, vue au serveur), `tests/web/complements.test.ts` (le XML joint, vu au serveur sous son type),
 `tests/socle/pieces-jointes.test.ts` (un TEIF se joint ; un SVG, un autre XML, un script, une entité, non),
 `tests/web/achats-lot.test.ts` (la retenue en titre de la fenêtre du règlement) ; leurs preuves dans `tests/preuves.sh`.
+
+## 1.390.388 : le seuil dès la naissance, la devise du ticket
+
+- Un achat **neuf** porte le seuil de la retenue dès qu'il naît (`newPurchase`, `duplicatePurchase`), et plus seulement quand
+  l'éditeur s'ouvre : une facture rangée depuis la pile, depuis des réceptions, ou copiée d'une pièce ancienne retenait 1 %
+  sous 1 000 DT. Un achat déjà enregistré ne change pas.
+- « Montant payé (TTC) » d'une dépense dit **sa** devise et se compte au centime en euros ; la note dit combien cela fait en
+  dinars au taux tapé (89,40 EUR, soit 304,854 DT).
+
+## La douchette dans les achats (1.390.386, 23/12/2026)
+
+La liste « Ajouter un article du catalogue » cherchait le nom et la description : un code scanné ne trouvait rien, et « + Nouvel
+article » en faisait la désignation. La facture de vente et la caisse, elles, connaissaient le code.
+
+- **Le code et la famille se cherchent** dans la facture d'achat, la commande fournisseur, les modèles, le transfert, le mouvement de
+  stock, les numéros de série, l'état du stock, l'inventaire et la recherche générale (`choixArticles`, un seul fabricant). Le code
+  exact passe en tête.
+- **On scanne à la suite.** Après un code, la liste se rouvre, le curseur dedans (achat et commande). Le même code relu ajoute 1 à sa
+  ligne.
+- **Un code inconnu** (8 à 14 chiffres) n'ajoute rien : la liste le dit, et le suivant l'efface. « + Nouvel article » le met dans la
+  case du code, le nom reste à donner ; l'article créé, la liste le connaît et se rouvre.
+- **Un article archivé ne se propose plus sur une pièce** ; ce qu'il en reste se sort, se transfère et se compte encore, dit « archivé ».
+- Reste à faire : recevoir une COMMANDE en scannant (le code monte la quantité reçue de sa ligne). Sur un achat déjà enregistré, seule
+  la case Désignation trouve le code.
+
+Test : `tests/web/achat-douchette-1390-386.test.ts`.

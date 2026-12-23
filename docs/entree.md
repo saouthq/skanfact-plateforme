@@ -206,6 +206,18 @@ panneau, les gestes, la bulle tue, la visite des premiers pas), `web/public/plat
 `tests/web/premiers-pas.test.ts` (le panneau à la souris, le retour sur l'accueil, le téléphone),
 `tests/socle/compte.test.ts`, `tests/web/compte.test.ts`.
 
+**Une boutique qui a la caisse** (1.390.386, 23/12/2026, par délégation). L'assistant allumait la caisse d'un commerce, et ses
+premiers pas le menaient à un client et à un devis ; un ticket ne faisait jamais partir le panneau. Pour un commerce, une
+alimentation, une boulangerie, un restaurant ou un salon qui ouvre la Caisse : « Ton premier article » (avec l'import d'un tableur),
+« Ta première vente à la caisse », puis « Ton premier achat » (sauf le salon). La vente compte par un ticket, une facture ou un
+devis. « Ton premier client » et « Invite ceux qui vendent avec toi » deviennent facultatifs ; la phrase de l'accueil et la visite
+le disent. Le grossiste, qui livre et vend à crédit, garde son client et son devis. L'épicier, le boulanger et le grossiste ont
+aussi leur premier article, caisse ou non (la règle du moteur, `natureProposee`).
+
+**Un article rangé au Catalogue naît suivi en stock** (1.390.386) chez qui revend et a le module Stock : la case était sous dix champs,
+et rien ne se comptait. Jamais pour un article créé en pleine vente, que personne n'a compté, ni pour ce qu'on fabrique. Choisir « Une
+prestation », ou en faire un kit, décoche la case tant qu'on n'y a pas touché. « Stock de départ » se demande en premier.
+
 ## L'exemple, puis ta vraie entreprise (lot onboarding, 09/10/2026)
 
 Maquettes « On prépare l'exemple » et « Ta vraie entreprise » validées par Skander le 09/10/2026. Vu sur le serveur

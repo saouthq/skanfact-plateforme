@@ -59,6 +59,9 @@ describe('1.390.110 — les bloquants des issues #20 à #28', () => {
     expect(app).toContain("window.addEventListener('hashchange', () => { if (ailleursVu) setTimeout(poserAilleurs, 60); });");
     expect(app).toContain('if (d.n > 0) ailleursVu = d;');
     expect(app).toContain("d.clients > 0 ? `${pl(d.clients, 'fiche client', 'fiches clients')}` : ''");
-    expect(lireEcran('plateforme/pont.js')).toContain("clients: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'clients' && autreRev(o)).length");
+    // (1.390.386) Ce qu'une caisse ouverte suit déjà ne se redit pas : le compte part des mêmes fiches, sans elles.
+    const pont = lireEcran('plateforme/pont.js');
+    expect(pont).toContain('neufs = (r.objets || []).filter((/** @type {any} */ o) => autreRev(o) && !suivi(o))');
+    expect(pont).toContain("clients: de('clients')");
   });
 });

@@ -1762,6 +1762,7 @@
 /* (1.292.0) La fiche d'une liste de prix : les outils sous les prix (ajouter, tout le catalogue à −x %), la liste des
    clients choisis qui défile, un seul geste à côté. */
 .lp-fiche .ed-deux { grid-template-columns: 1fr; }
+.lp-fiche .lp-prix-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lp-fiche .lp-outils { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
 .lp-fiche .lp-gestes { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .lp-fiche .lp-remise { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--sb-gris); }
@@ -1769,6 +1770,7 @@
 .lp-fiche .lp-clients-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; max-height: 240px; overflow: auto; }
 .lp-fiche .lp-ecart { color: var(--sb-gris); width: 170px; white-space: nowrap; }
 .lp-fiche .lp-ecart .small { white-space: normal; line-height: 1.3; }
+.lp-fiche .lp-caisse { text-align: end; line-height: 1.3; }
 .lp-fiche .lp-noms { margin: 6px 0 0; }
 .lp-fiche #lp-lignes td { vertical-align: middle; }
 

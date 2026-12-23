@@ -6,6 +6,7 @@
 //   - une émission refusée n'émet rien : son motif est noté sur le contrat, qui se retente le lendemain ;
 //   - seuls le propriétaire et l'administrateur font d'un contrat un contrat émis seul.
 
+import fs from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
@@ -197,5 +198,53 @@ describe('les factures périodiques émises seules', () => {
     await admin.query(`update socle.dossier_v10 set contenu = jsonb_set(contenu, '{endDate}', '"2027-06-30"') where entreprise = $1 and collection = 'recurring' and cle = 'f1'`, [ent]);
     expect(await dus('2026-11-06')).toHaveLength(1);
   });
-});
 
+  // (1.390.388, Y9-b) Une entreprise qui fabrique : la pièce du dossier garde le taux de FODEC que le serveur vient d'appliquer.
+  it('la facture d\'un contrat qui porte la FODEC dit la même somme partout ; la migration 0288 répare celles d\'avant', async () => {
+    const walid = await personne('walid');
+    const ent = String((await appeler('POST', '/entreprises-essai', walid.jeton)).corps.id);
+    entreprises.push(ent);
+    await appeler('POST', '/moi/code', walid.jeton, { methode: 'application' });
+    const proprio = String((await admin.query('select utilisateur from socle.membre where entreprise = $1', [ent])).rows[0].utilisateur);
+    await admin.query(`insert into socle.regle_entreprise (entreprise, code, valeur, debut, motif, cree_par) values ($1, 'fodec.taux', '10000', '2000-01-01', 'Taux de l''essai', $2)`, [ent, proprio]);
+    const objets = (await appeler('GET', `/entreprises/${ent}/dossier-v10`, walid.jeton)).corps.objets as Objet[];
+    const client = objets.find((o) => o.collection === 'clients' && String(o.contenu.name).startsWith('Menuiserie'));
+    if (!client) throw new Error('client d\'exemple absent');
+    const porte = { label: 'Porte sur mesure', description: '', qty: 1, unit: '', unitPrice: 1000, vatRate: 19 };
+    expect((await appeler('POST', `/entreprises/${ent}/dossier-v10`, walid.jeton, { changements: [
+      { collection: 'recurring', cle: 'p1', rang: 0, revision: null, contenu: contrat('p1', client.cle, { emettreSeul: true, nextDate: '2026-10-05', lines: [{ ...porte, fodec: true }] }) },
+      { collection: 'recurring', cle: 'p2', rang: 1, revision: null, contenu: contrat('p2', client.cle, { emettreSeul: true, nextDate: '2026-10-05', lines: [porte] }) },
+    ] })).statut).toBe(200);
+    await emettreLesContrats(ctx, le('2026-10-05'));
+    const lire = async () => Object.fromEntries((await admin.query(`select d.cle, d.revision::int, d.contenu ->> 'fodecRate' as taux, v.net_a_payer::text as net from socle.dossier_v10 d
+      join ventes.piece v on v.entreprise = d.entreprise and v.ref_v10 = d.cle where d.entreprise = $1 and d.collection = 'documents' and d.cle like 'contrat-p%'`, [ent])).rows
+      .map((x: { cle: string; revision: number; taux: string | null; net: string }) => [x.cle.slice(8, 10), { revision: x.revision, taux: x.taux, net: x.net }])) as Record<string, { revision: number; taux: string | null; net: string }>;
+    // 1 000 HT, 10 de FODEC, 191,900 de TVA (sur 1 010), 1 de timbre ; sans la FODEC, 1 191,000.
+    const emises = await lire();
+    expect(emises).toMatchObject({ p1: { taux: '1', net: '1202900' }, p2: { taux: null, net: '1191000' } });
+    // Une pièce d'avant la 1.390.388, sans son taux : la migration le lui rend, une seule fois, et ne touche pas l'autre.
+    await admin.query(`update socle.dossier_v10 set contenu = contenu - 'fodecRate' where entreprise = $1 and cle = 'contrat-p1-2026-10-05'`, [ent]);
+    const avant = await lire();
+    expect(avant.p1?.taux).toBeNull();
+    const migration = fs.readFileSync(path.join(import.meta.dirname, '../../base/migrations/0288_fodec_factures_des_contrats.sql'), 'utf8');
+    await admin.query(migration);
+    const apres = await lire();
+    expect(apres).toEqual({ p1: { ...avant.p1, revision: (avant.p1?.revision ?? 0) + 1, taux: '1' }, p2: avant.p2 });
+    await admin.query(migration);
+    expect(await lire()).toEqual(apres);
+    // (1.390.390) Une règle à 2 % posée après coup, à une date d'avant la facture : la 0288 relisait la règle du jour. La 0290
+    // rend le taux que l'émission a scellé, une seule fois, et ne touche pas la pièce sans FODEC.
+    await admin.query(`update socle.regle_entreprise set fin = '2026-09-30' where entreprise = $1 and code = 'fodec.taux'`, [ent]);
+    await admin.query(`insert into socle.regle_entreprise (entreprise, code, valeur, debut, motif, cree_par) values ($1, 'fodec.taux', '20000', '2026-10-01', 'Taux posé après coup', $2)`, [ent, proprio]);
+    await admin.query(`update socle.dossier_v10 set contenu = contenu - 'fodecRate' where entreprise = $1 and cle = 'contrat-p1-2026-10-05'`, [ent]);
+    await admin.query(migration);
+    expect((await lire()).p1?.taux).toBe('2');
+    const realigner = fs.readFileSync(path.join(import.meta.dirname, '../../base/migrations/0290_fodec_taux_scelle.sql'), 'utf8');
+    const faux = await lire();
+    await admin.query(realigner);
+    const justes = await lire();
+    expect(justes).toEqual({ p1: { ...faux.p1, revision: (faux.p1?.revision ?? 0) + 1, taux: '1' }, p2: faux.p2 });
+    await admin.query(realigner);
+    expect(await lire()).toEqual(justes);
+  });
+});

@@ -70,7 +70,7 @@ describe('la déclaration du cabinet : marquer déposée avec une pièce au brou
     // Le bouton s'éteint, et la ligne grise dit pourquoi AVANT le clic.
     await expect.poll(() => p.locator('#dc-deposee').isDisabled(), { timeout: 15_000 }).toBe(true);
     const net = (t: string) => t.replace(/\s+/g, ' ').trim();
-    expect(net(await p.locator('.dc-motif').innerText())).toContain('« Marquer déposée » attend l\'écriture de mars 2026 au brouillard : un mois déposé ne bouge plus, elle ne pourrait plus être validée. Valide d\'abord, puis marque le mois déposé.');
+    expect(net(await p.locator('.dc-motif').innerText())).toContain('« Marquer déposée » attend l\'écriture de mars 2026 au brouillard : après le dépôt, elle n\'entrerait plus dans ce qui est déclaré. Valide d\'abord, puis marque le mois déposé.');
     expect(await p.locator('#dc-deposee').getAttribute('title')).toContain('« Marquer déposée » attend l\'écriture de mars 2026 au brouillard');
     await p.screenshot({ path: path.join(RACINE, 'dist/photos/declaration-brouillard-1390-246.png'), fullPage: true });
     // Validée, le bouton se rallume et le dépôt se pointe.

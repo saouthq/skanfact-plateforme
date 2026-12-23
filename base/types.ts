@@ -1756,6 +1756,7 @@ export interface BaseDeDonnees {
     organisation: string | null;
     courriel: string | null;
     courriel_le: Date | null;
+    paie: Generated<boolean>;
   };
   'socle.invitation_client_tenu': {
     id: Generated<string>;
@@ -1851,6 +1852,7 @@ export interface BaseDeDonnees {
     actif: Generated<boolean>;
     invite_par: string | null;
     depuis: Generated<Date>;
+    paie: Generated<boolean>;
   };
   'socle.migration': {
     numero: number;

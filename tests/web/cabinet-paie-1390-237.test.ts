@@ -134,4 +134,71 @@ describe('la paie au cabinet : janvier comparé à décembre, l\'écriture d\'un
     expect(espace(await p.locator('#pa-fichier-bloc').innerText())).not.toContain('Le matricule CNSS de l\'employeur');
     expect(erreurs).toEqual([]);
   }, 240_000);
+
+  // (1.390.385, essai du cabinet « Nejla ») N8 : après la dernière loi de finances relue, la contribution de solidarité se dit
+  // « non retenue » et pourquoi, jamais « 0 % ». N6 : une embauche de 2025 dont on fait le premier bulletin n'est pas « nouveau
+  // ce mois ». N7 : ce que SkanFact ne sait pas contrôler ne se compte pas « juste ». N11 : tous les bulletins faits, le
+  // pointage mène au mois.
+  it('janvier 2027 au cabinet : la solidarité dit pourquoi elle n\'est pas retenue, chaque premier bulletin sa raison, et ce qui reste à vérifier n\'est pas « juste »', async () => {
+    const associe = await personne('associe');
+    const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps.id);
+    const ent = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Boutique Ennour' })).corps.entreprise);
+    for (const an of [2026, 2027]) expect((await api('POST', `/entreprises/${ent}/compta/exercices`, associe, { annee: an, ouverture: [] })).statut).toBe(201);
+    const ecran = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: unknown, i: unknown, s: unknown) => Record<string, unknown>; baremesPaie: (r: unknown) => unknown };
+    const sal = (id: string, name: string, brut: number, embauche: string, contrat = 'cdi') => ({ id, name, grossSalary: brut, hireDate: embauche, contract: contrat, headOfFamily: false, children: 0, active: true, method: 'especes', iban: '', cnss: '', primes: [] });
+    const latifa = sal('s1', 'Latifa Ayari', 540, '2025-02-01', 'cdd'), mouna = sal('s2', 'Mouna Jaziri', 987.25, '2022-03-01'), bilel = sal('s3', 'Bilel Gharbi', 1234.5, '2027-01-11');
+    const bul = (x: ReturnType<typeof sal>, y: number, m: number) => {
+      const saisie = { gross: x.grossSalary, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
+      return { id: `b-${x.id}-${y}-${m}`, employeeId: x.id, year: y, month: m, ...saisie, computed: ecran.computePayslip(x, { ...saisie, year: y, month: m }, ecran.baremesPaie({})), accountId: '', method: 'especes', reference: '', issuedAt: `${y}-${String(m).padStart(2, '0')}-28` };
+    };
+    const ecrire = async (l: { collection: string; cle: string; contenu: unknown }[]) => {
+      const r = await api('POST', `/entreprises/${ent}/paie/dossier`, associe, { changements: l.map((c) => ({ ...c, rang: null, revision: null, contenu: encoder(c.contenu) })) });
+      expect(r.statut, JSON.stringify(r.corps)).toBe(200);
+    };
+    await ecrire([latifa, mouna, bilel].map((x) => ({ collection: 'employees', cle: x.id, contenu: x })));
+    // Mouna a été payée ici en novembre, pas en décembre ; Latifa jamais ; Bilel entre le 11 janvier.
+    await ecrire([bul(mouna, 2026, 11), bul(latifa, 2027, 1), bul(mouna, 2027, 1)].map((b) => ({ collection: 'payslips', cle: b.id, contenu: b })));
+
+    const erreurs: string[] = [];
+    const p = await page(associe, erreurs);
+    await p.context().clock.setFixedTime(new Date('2027-02-10T10:00:00+01:00'));
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/paie/2027`);
+    await p.locator('#pa-mois').waitFor({ timeout: 25_000 });
+    await plusTard(p);
+    await p.locator('#pa-mois').selectOption('1');
+    const lire = async (sel: string) => espace(await p.locator(sel).first().innerText({ timeout: 2_000 }).catch(() => ''));
+    await expect.poll(() => lire('#pa-relus'), { timeout: 20_000 }).toMatch(/^Barèmes de 2027 pas encore relus\. .* ne retiennent aucune contribution sociale de solidarité \(sa règle s'arrête le 31\/12\/2026\) et gardent les autres taux du dossier\. À VÉRIFIER/);
+
+    // N11 et N8 : depuis le pointage, le bulletin de Bilel, le dernier du mois. L'aperçu dit pourquoi rien n'est retenu.
+    await p.locator('#pa-frise li[data-pa-vue="pointage"]').click();
+    await p.locator('#pa-pt-preparer').click({ timeout: 15_000 });
+    const fenetre = p.locator('#modal-root .modal').last();
+    await expect.poll(() => lire('#bf-css-finie'), { timeout: 10_000 }).toBe('Contribution sociale de solidarité : non retenue, sa règle s\'arrête le 31/12/2026. À VÉRIFIER.');
+    await fenetre.locator('#ok').click();
+    await expect.poll(() => lire('#toast'), { timeout: 15_000 }).toMatch(/^Les 3 bulletins de janvier sont faits\. Ensuite : /);
+    await expect.poll(() => p.locator('#pa-bulletins').count(), { timeout: 10_000 }).toBe(1);
+
+    // N6 : chacun sa raison, et « nouveau » pour personne.
+    const tableau = async () => lire('#pa-bulletins');
+    await expect.poll(tableau).toContain('premier bulletin fait ici');
+    expect((await tableau()).match(/premier bulletin fait ici/g)).toHaveLength(1);
+    expect(await tableau()).toMatch(/Bilel Gharbi entrée le 11\/01\/2027 · 18 jours sur 26 854,654 DT 730,213 DT entrée /);
+    expect(await tableau()).toContain('pas de bulletin en décembre');
+    expect(await tableau()).not.toContain('nouveau');
+    // N7 : le SMIG, que SkanFact ne connaît pas, se compte à part, sans coche.
+    expect(await lire('#pa-controles')).toMatch(/\d+ contrôles · \d+ justes?.* · \d+ à vérifier toi-même/);
+    const smig = p.locator('#pa-controles [data-ctl="pasfait"]').filter({ hasText: 'SMIG' });
+    expect(espace(await smig.innerText())).toMatch(/^\? Le SMIG · SkanFact ne connaît pas le SMIG de 2027 : compare-le toi-même au plus bas, Latifa Ayari, 540,000/);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-paie-385-mois.png') });
+    // N8, sur le bulletin : la ligne de la contribution porte sa raison, pas un taux.
+    await p.locator('#pa-bulletins tr[data-bul]').filter({ hasText: 'Latifa Ayari' }).first().click();
+    await expect.poll(() => lire('#view'), { timeout: 10_000 }).toMatch(/Contribution sociale de solidarité\s*non retenue, sa règle s'arrête le 31\/12\/2026/);
+    expect(await lire('#view')).not.toMatch(/0 % de l'imposable/);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-paie-385-bulletin.png') });
+    // N11 : revenu au pointage, tous les bulletins faits, la page a sa suite.
+    await p.locator('#pa-frise li[data-pa-vue="pointage"]').click();
+    await p.locator('#pa-pt-suite').click({ timeout: 15_000 });
+    await expect.poll(() => p.locator('#pa-bulletins').count(), { timeout: 10_000 }).toBe(1);
+    expect(erreurs).toEqual([]);
+  }, 240_000);
 });

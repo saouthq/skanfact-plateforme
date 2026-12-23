@@ -143,6 +143,8 @@ describe('1.388.42 (FISC-1) : la FODEC d\'un produit fabriqué suit le devis jus
     await p.locator('#cat-ttc').fill('300,475');
     await p.locator('#cat-ttc').dispatchEvent('input');
     await expect.poll(async () => net(await p.locator('#kf input[name=unitPrice]').inputValue())).toBe('250,000');
+    // (1.390.386) Un ticket ne porte pas la FODEC : la fiche dit les deux prix, jamais « exactement ».
+    expect(net(await p.locator('#cat-ttc-ecart').innerText())).toBe('Sur une facture : 300,475 DT, FODEC comprise. À la caisse : 297,500 DT, sans FODEC.');
     await p.keyboard.press('Escape');
     await p.locator('#modal-root .modal').last().getByRole('button', { name: /Abandonner|Fermer/ }).click({ timeout: 3_000 }).catch(() => undefined);
     await aller('#/doc/new/facture');

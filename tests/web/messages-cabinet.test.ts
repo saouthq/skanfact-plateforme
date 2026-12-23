@@ -141,6 +141,10 @@ describe('les Messages du Cabinet, à la souris', () => {
     // « À traiter » ne montre que Hela : « Tout » montre aussi Karim.
     expect(await ligne('Menuiserie Ben Ali').count()).toBe(0);
     await p.getByRole('tab', { name: /^Tout/ }).click();
+    // (1.390.385, essai du cabinet) « Attend le client » se lit SOUS le nom : à côté, la ligne disait « M… ».
+    expect(net(await ligne('Menuiserie Ben Ali').locator('.msg-dossier-l3 .msg-etat-pastille').innerText())).toBe('Attend le client');
+    expect(await p.locator('.msg-dossier-l1 b').evaluateAll((l) => l.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent))).toEqual([]);
+    await p.screenshot({ path: path.join(RACINE, 'dist/photos/messages-cabinet-385-noms.png') });
     await ligne('Menuiserie Ben Ali').click();
     await expect.poll(async () => net(await cote.locator('[data-msg-attente]').innerText().catch(() => ''))).toBe(`ON ATTEND DE KARIM 1 Le relevé BIAT de septembre pièce demandée · pour le ${pourFr}`);
     expect(net(await p.locator('.msg-tete-etat').innerText())).toBe('Attend le client');

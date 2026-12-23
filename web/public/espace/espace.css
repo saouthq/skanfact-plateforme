@@ -126,8 +126,23 @@ footer { color: var(--doux-2); font-size: 12.5px; margin: 24px 24px 0; }
   table.pieces td { min-width: 0; overflow-wrap: anywhere; }
   table.pieces tr:last-child { border-bottom: 0; }
   table.pieces td { border: 0; padding: 0; width: auto; }
-  table.pieces td.m { text-align: left; }
-  table.pieces td.s, table.pieces td.g { text-align: right; }
+  /* (1.390.388, Y24) Le numéro et l'état, puis les dates, puis le montant et le geste. La cellule du geste gardait la largeur
+     d'un écran large (1 %) : le bouton s'écrivait une lettre par ligne. */
+  table.pieces td.s, table.pieces td.g { width: auto; padding: 0; text-align: right; overflow-wrap: normal; }
+  table.pieces td:nth-child(1) { grid-area: 1 / 1; }
+  table.pieces td.s { grid-area: 1 / 2; }
+  table.pieces td:nth-child(2) { grid-area: 2 / 1 / auto / -1; }
+  table.pieces td:nth-child(3) { grid-area: 3 / 1 / auto / -1; }
+  table.pieces td.m { grid-area: 4 / 1; align-self: center; text-align: left; }
+  table.pieces td.g { grid-area: 4 / 2; }
+  table.pieces td.g button { min-height: 40px; white-space: nowrap; }
+  table.pieces td:first-child { padding: 0; }
+  /* L'état d'un devis est une phrase (« En attente de votre réponse ») : sous le numéro, pas contre lui. */
+  table.devis td.s { grid-area: 2 / 1 / auto / -1; text-align: left; }
+  table.devis td:nth-child(2) { grid-row: 3; }
+  table.devis td:nth-child(3) { grid-row: 4; }
+  table.devis td.m { grid-row: 5; }
+  table.devis td.g { grid-row: 5; }
   table.pieces tr.ouverte { background: var(--accent-doux); border-radius: 8px; }
   table.pieces tr.ouverte td { background: none; }
   .etiquette { display: inline; color: var(--doux); font-weight: 400; }

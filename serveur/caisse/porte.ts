@@ -10,3 +10,5 @@ export { creditAuDela } from './compte.ts';
 export { payerParBon, verifierLesBons } from './bon.ts';
 // (1.390.378) Les points de fidélité d'un ticket.
 export { noterLesPoints, verifierLaRecompense } from './fidelite.ts';
+// (1.390.386) Qui a vendu, et à quelle caisse.
+export { venduPar } from './caisses.ts';

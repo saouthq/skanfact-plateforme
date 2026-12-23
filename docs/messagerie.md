@@ -36,7 +36,9 @@ attend, et leur réponse à sa date. L'entreprise y répond sur place (le même 
 - **demander une pièce** (le cabinet) : la demande attend jusqu'à ce que le client l'envoie, ou que le cabinet la dise
   « Reçue autrement ». (1.115.0) « Envoyer la pièce… » ouvre une fenêtre : **une photo ou un PDF** (vu avant de partir,
   « Changer », « Annuler »), **ou la pièce déjà dans le dossier** (une facture, un avoir, un devis ou un achat, à
-  chercher, avec sa date), et un mot facultatif ; rien ne part avant « Envoyer à mon cabinet » ;
+  chercher, avec sa date), et un mot facultatif ; rien ne part avant « Envoyer à mon cabinet ». (1.390.388) « Il en manque
+  une partie : la demande reste ouverte » : la pièce part, le message nomme la demande sans y répondre, et la demande
+  garde sa date et ses rappels (« la facture, et la preuve de son paiement ») ;
 - **porter une photo (JPEG, PNG, WebP) ou un PDF**, 10 Mo au plus, reconnu à ses premiers octets par le serveur (jamais à
   son nom), gardé sur nos serveurs avec l'entreprise, joint à un seul message ; déposé mais pas encore joint, seul celui
   qui l'a déposé le lit ;

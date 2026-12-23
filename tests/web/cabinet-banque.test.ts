@@ -313,4 +313,55 @@ describe('la banque, à la souris', () => {
     expect(L1).toBeTruthy();
     expect(erreurs).toEqual([]);
   }, 180_000);
+
+  // (1.390.385, essai du cabinet) N22 : « Créer le brouillard » enchaîne l'écriture puis le rapprochement ; le second clic,
+  // pendant que la suite partait, écrivait les frais une seconde fois. N21 : un compte à découvert se lit avec son signe.
+  it('des clics répétés n\'écrivent les frais qu\'une fois ; un rapprochement qui échoue le dit sans réécrire ; le découvert a son signe', async () => {
+    const associe = await personne('associe');
+    const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps.id);
+    const ent = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Garage du Lac' })).corps.entreprise);
+    expect((await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date: '2026-03-02', journal: 'OD', piece: 'OD-1', libelle: 'Honoraires', lignes: [{ compte: '6226', debit: '100,000' }, { compte: '401', credit: '100,000' }] })).statut).toBe(201);
+    expect((await api('POST', `/entreprises/${ent}/compta/releves`, associe, { annee: 2026, compte: '532', banque: 'BIAT', fichier: 'mars.csv', empreinte: 'd'.repeat(64), soldeDebut: '-12000,000', soldeFin: '-12832,680', lignes: [
+      { date: '2026-03-05', libelle: 'FRAIS TENUE DE COMPTE', reference: '', montant: '-32,680' },
+      { date: '2026-03-28', libelle: 'PRLV CNSS T1', reference: '', montant: '-800,000' }] })).statut).toBe(201);
+    const banque = async () => ((await api('GET', `/entreprises/${ent}/compta/ecritures?limite=500`, associe)).corps.ecritures as { journal: string; libelle: string }[]).filter((e) => e.journal === 'BQ').length;
+    const erreurs: string[] = [];
+    const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/banque/2026`);
+    await p.locator('table.bq-t [data-bq-ligne]').first().waitFor({ timeout: 20_000 });
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
+    // N21 : le relevé finit à découvert ; les deux bouts de l'équation portent leur signe.
+    await expect.poll(async () => (await p.locator('.bqp-eq').innerText().catch(() => '')).replace(/\s+/g, ' ')).toMatch(/^Relevé au \d\d\/03 [-−]12 832,680 /);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-banque-385-decouvert.png') });
+
+    const fenetre = p.locator('#modal-root .modal').first();
+    const ecrire = async (libelle: string, compte: string) => {
+      await p.locator('table.bq-t [data-bq-ligne]').filter({ hasText: libelle }).locator('td').nth(1).click();
+      await expect.poll(() => p.locator('.bq-lh').innerText()).toContain(libelle);
+      await p.keyboard.press('e');
+      await fenetre.locator('[name=compte]').fill(compte);
+      await fenetre.locator('[name=compte]').press('Tab');
+    };
+    // N22 : l'écriture met 0,7 seconde, le rapprochement deux ; on clique tant que la fenêtre est là.
+    await p.route('**/compta/ecritures', async (r) => { if (r.request().method() === 'POST') await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
+    await p.route('**/rapprochements', async (r) => { await new Promise((ok) => setTimeout(ok, 2_000)); await r.continue(); });
+    await ecrire('FRAIS TENUE', '6275');
+    const creer = fenetre.getByRole('button', { name: 'Créer le brouillard' });
+    for (let i = 0; i < 12 && await creer.isVisible().catch(() => false); i++) { await creer.click({ force: true, timeout: 500 }).catch(() => undefined); await p.waitForTimeout(200); }
+    await expect.poll(async () => (await releves(ent, associe))[0]?.lignes[0]?.rapprochement?.niveau ?? '', { timeout: 15_000 }).toBe('certain');
+    await expect.poll(() => fenetre.isVisible().catch(() => false)).toBe(false);
+    expect(await banque()).toBe(1);
+
+    // Le rapprochement échoue après l'écriture : la fenêtre se ferme et dit ce qui reste, au lieu d'inviter à recommencer.
+    await p.unroute('**/rapprochements');
+    await p.route('**/rapprochements', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"erreur":"indisponible","message":"Le serveur est occupé."}' }));
+    await ecrire('PRLV CNSS', '4531');
+    await creer.click();
+    await expect.poll(() => p.locator('#toast').innerText(), { timeout: 15_000 }).toMatch(/^Le brouillard est créé, mais pas rapproché : [\s\S]*Choisis-le en face de la ligne\./);
+    expect(await fenetre.isVisible().catch(() => false)).toBe(false);
+    expect(await banque()).toBe(2);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
 });

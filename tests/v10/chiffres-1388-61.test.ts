@@ -27,9 +27,11 @@ describe('le rapport #23', () => {
 
   // CHIFFRE-5 : la retenue que les clients garderont, et celle que tu garderas, se disent à côté des totaux.
   it('« Reste à encaisser » et « Tu dois » disent l\'écart avec les comptes 411 et 401', () => {
-    expect(app2).toMatch(/const rsOpen = C\.round3\(open\.reduce\(\(s, d\) => s \+ \(C\.retenueASubir\(d, data, company\(\)\) \|\| 0\), 0\)\);/);
-    expect(app2).toMatch(/\$\{rsOpen > 0\.0005 \? ` · le compte 411 porte \$\{C\.money\(rsOpen, cur\)\} de plus : la retenue que tes clients garderont en payant` : ''\}/);
-    expect(app1).toMatch(/const rsAGarderTout = C\.round3\(\(data\.purchases \|\| \[\]\)\.reduce\(\(t, p\) => t \+ C\.toBase\(p, C\.retenueAOperer\(p, company\(\), data\) \|\| 0, company\(\)\), 0\)\);/);
+    // (1.390.388) Le chiffre lui-même (retenue à venir, moins ce qu'on doit aux clients) se recompte avec la balance :
+    // tests/moteur/compte-clients-1390-388.test.ts ; la phrase se lit à l'écran, tests/web/ventes-1390-388.test.ts.
+    expect(app2).toMatch(/const c411 = C\.compteClients\(data, company\(\)\);/);
+    expect(app2).toMatch(/'facture ouverte', 'factures ouvertes'\)\}\$\{dit411\}<\/div>/);
+    // (1.390.390) Le montant de « Tu dois » se compte à l'écran : tests/web/relecture-1390-390.test.ts.
     expect(app1).toMatch(/Tu garderas \$\{nb\(rsAGarderTout\)\} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus/);
   });
 

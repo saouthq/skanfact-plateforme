@@ -24,12 +24,21 @@ export const CHAMPS_SOCIETE = [
   'activity', 'taxRegime',
   // Les conditions d'un devis (« Pour accepter ce devis… ») : il les imprime (le devis par son lien, 06/10/2026).
   'quoteTerms', 'quoteTermsEn',
+  // (1.390.388, Y6-b) L'allure choisie dans « Factures et devis » : le modèle, l'écriture, la place du logo, la colonne des
+  // remises. Sans elles, le client lisait la même pièce dans une autre mise en page que celle reçue en PDF.
+  'modeleFacture', 'policeFacture', 'logoPosition', 'logoPorteNom', 'masquerColonneRemise',
+  // Le slogan et le pied d'une pièce en anglais (Y8).
+  'taglineEn', 'footerEn',
 ] as const;
-export const CHAMPS_CLIENT = ['name', 'matricule', 'address', 'email', 'phone', 'contact'] as const;
+// La devise du client ne s'imprime pas : elle choisit le mot devant son numéro (« N° fiscal » d'un client étranger).
+export const CHAMPS_CLIENT = ['name', 'matricule', 'address', 'city', 'country', 'email', 'phone', 'contact', 'currency'] as const;
 export const CHAMPS_PIECE = [
   'type', 'number', 'date', 'dueDate', 'status', 'lang', 'currency', 'exchangeRate', 'subject', 'reference', 'notes',
   'deposit', 'settles', 'fromQuoteNumber', 'creditOfNumber', 'creditReason', 'regimeTva', 'exonerationRS',
   'discountRate', 'applyStamp', 'stampFee', 'withholdingRate', 'lines', 'ttn',
+  // (1.390.388, Y9-c) La règle d'arrondi de la pièce (`calcul`), sans quoi l'espace retrouvait un autre total au millime ; et
+  // les bons de livraison qu'elle regroupe (leurs numéros).
+  'calcul', 'bonsLivraison',
   // (1.273.0, audit du 04/11/2026, G03) Ce qui sert au calcul depuis le lot facture (1.155.0) : sans eux, l'espace
   // recalculait la pièce sans sa FODEC, ses prix TTC, son export ni son seuil de retenue, et imprimait un autre total.
   // Un champ que `computeTotals` ou le gabarit apprend à lire s'ajoute ici : tests/v10/espace-client.test.ts le vérifie.
@@ -55,6 +64,7 @@ export function nettoyerPiece(document: unknown): Objet {
   const d = garder(document, CHAMPS_PIECE);
   for (const [cle, champs] of Object.entries(SOUS_CHAMPS)) if (objet(d[cle])) d[cle] = garder(d[cle], champs);
   if (Array.isArray(d.lines)) d.lines = d.lines.map((l) => garder(l, CHAMPS_LIGNE));
+  if (Array.isArray(d.bonsLivraison)) d.bonsLivraison = d.bonsLivraison.map((b) => garder(b, ['number']));
   return d;
 }
 

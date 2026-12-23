@@ -650,7 +650,7 @@
         const net = sens() === 'net', champ = $('#se [name=gross]', root);
         $('#se-lbl', root).innerHTML = lbl(net ? `Net voulu par mois (${h(C.normCurrency(cur))})` : `Salaire brut par mois (${h(C.normCurrency(cur))})`, 'pay.gross');
         // On garde la même somme d'un sens à l'autre : le net trouvé devient le brut de départ, et l'inverse.
-        const c0 = C.computePayslip({ grossSalary: brutTrouve, contract: formValues($('#se', root)).contract || 'cdi', headOfFamily: !!formValues($('#se', root)).headOfFamily, children: Number(formValues($('#se', root)).children) || 0 }, {}, st);
+        const c0 = C.computePayslip({ grossSalary: brutTrouve, contract: formValues($('#se', root)).contract || 'cdi', headOfFamily: !!formValues($('#se', root)).headOfFamily, children: Number(formValues($('#se', root)).children) || 0 }, C.saisieDeLaFiche({}, st), st);
         champ.value = C.money(net ? c0.net : brutTrouve, null, 3);
         calc(); champ.focus(); champ.select();
       });
@@ -901,7 +901,7 @@
       <section class="bf-s"><div class="bf-s-t"><b>Retenues</b> ${info('pay.deduction')}<button type="button" class="btn btn-sm btn-ghost" id="add-ded">${lfIc('croix', 13, 2.4)} Retenue</button></div><div id="bf-ded"></div></section>
       <fieldset class="bf-s"><legend>Le paiement</legend><div class="bf-3" id="bf-pay">
         ${dateFieldHtml(lbl('Payé le', 'pay.paid'), 'paidDate', p.paidDate || '', { clearable: true })}
-        <label class="field">${lbl('Compte', 'pay.account')}<select name="accountId"><option value="">${data.accounts.length ? '— le compte par défaut —' : 'Aucun compte créé : la banque'}</option>${data.accounts.map(a => `<option value="${a.id}" ${p.accountId === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
+        <label class="field">${lbl('Compte', 'pay.account')}<select name="accountId"><option value="">${data.accounts.length ? '— le compte par défaut —' : sansCompte()}</option>${data.accounts.map(a => `<option value="${a.id}" ${p.accountId === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
         <label class="field">${lbl('Mode', 'pay.slipMethod')}<select name="method">${modesSalaire(p.method).map(([v, l]) => `<option value="${v}" ${p.method === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       </fieldset>
       </div><aside class="bf-d"><div class="bf-resume" id="bf-resume" role="status" aria-live="polite"></div><div id="bf-calc"></div></aside></div>
@@ -1103,6 +1103,10 @@
   // La lecture seule d'un abonnement retient toujours.
   const tenueCeMois = () => { const t = C.today(); return bapExige(Number(t.slice(0, 4)), Number(t.slice(5, 7))); };
   const faitBloque = what => licenceBlock(what, tenueCeMois() ? null : 'paie');
+  // (1.390.388, Y16) Un rôle qui ne lit pas les comptes n'en voit aucun : ils existent, et l'argent sort du compte par défaut.
+  // « Aucun compte de banque n'est créé » était faux, et « Créer le compte de ta banque… » finissait sur un refus.
+  function comptesCaches() { return (bridge.droitsDossier().cachees || []).includes('accounts'); }
+  function sansCompte() { return comptesCaches() ? 'Le compte par défaut de l\'entreprise' : 'Aucun compte créé : la banque'; }
   function payerSalairesFenetre(year, month, done, garde) {
     const tous = C.salairesAPayer(data, year, month);
     const lignes = bapExige(year, month) ? tous.filter(l => (payslipById(l.id) || {}).bonAPayerLe) : tous;
@@ -1126,7 +1130,7 @@
     modal(`<h2>Payer les salaires ${h(window.SkanCompta.deMois(periode))} ${info('pay.payerMois')}</h2>
       <form id="ps" class="grid-2">
         ${dateFieldHtml(lbl('Payés le', 'pay.paid'), 'date', g.date || C.today(), {})}
-        <label class="field">${lbl('Depuis le compte', 'pay.account')}<select name="accountId">${comptes.length ? '' : '<option value="">Aucun compte créé : la banque</option>'}${comptes.map(a => `<option value="${h(a.id)}" ${compteVu === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
+        <label class="field">${lbl('Depuis le compte', 'pay.account')}<select name="accountId">${comptes.length ? '' : `<option value="">${sansCompte()}</option>`}${comptes.map(a => `<option value="${h(a.id)}" ${compteVu === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
       </form>
       ${/* (plateforme) 1.234.0 — la fenêtre comme sa maquette : « Comment » (le mode, le RIB masqué et contrôlé), le détail
            des virements et des espèces au pied, le montant sur le bouton. */''}
@@ -1176,7 +1180,8 @@
         lignes.filter(l => l.mode === 'virement' && l.rib && !l.manque).forEach(l => { const r = String(l.rib).replace(/\s/g, ''); (parRib[r] = parRib[r] || []).push(l); });
         Object.values(parRib).filter(l => l.length > 1).forEach(l => motifs.push(`<div class="ctrl-geste" data-ps-double><span>${l.map(x => `<b>${h(x.name)}</b>`).join(', ')} ont le même RIB (··· ${h(String(l[0].rib).replace(/\s/g, '').slice(-4))}) : vérifie leurs fiches avant de remettre l'ordre.</span></div>`));
         // (1.248.0) Sans compte de trésorerie, « — compte par défaut — » ne disait rien : on dit ce qui manque, et le bouton.
-        if (!comptes.length) motifs.push(`<div class="ctrl-geste" id="ps-sans-compte"><span>Aucun compte de banque n'est créé : l'ordre ne dira pas quel compte débiter, et la trésorerie ne saura pas d'où sort l'argent.</span><button type="button" class="btn btn-sm" id="ps-creer-compte">Créer le compte de ta banque…</button></div>`);
+        if (!comptes.length && comptesCaches()) motifs.push('<div class="ctrl-geste" id="ps-comptes-caches"><span>L\'argent sortira du compte par défaut de l\'entreprise : ton rôle ne montre pas ses comptes. L\'ordre de virement ne dira pas quel compte débiter : complète-le à la main.</span></div>');
+        else if (!comptes.length) motifs.push(`<div class="ctrl-geste" id="ps-sans-compte"><span>Aucun compte de banque n'est créé : l'ordre ne dira pas quel compte débiter, et la trésorerie ne saura pas d'où sort l'argent.</span><button type="button" class="btn btn-sm" id="ps-creer-compte">Créer le compte de ta banque…</button></div>`);
         if (compte && compte.kind === 'caisse') motifs.push(`<div class="ctrl-geste" id="ps-caisse"><span>« ${h(compte.name)} » est une caisse : un ordre de virement se donne à une banque.</span></div>`);
         else if (compte && !String(compte.rib || '').trim()) motifs.push(`<div class="ctrl-geste" id="ps-compte-rib"><span>Le compte « ${h(compte.name)} » n'a pas de RIB : l'ordre ne dira pas quel compte débiter.</span><button type="button" class="btn btn-sm" id="ps-compte-go">Renseigner le RIB du compte…</button></div>`);
         $('#ps-avert', root).innerHTML = motifs.length ? `<div class="warn-box">${motifs.join('')}</div>` : '';
@@ -2642,7 +2647,7 @@
           : `<div class="pa-kv"><span>Montant</span><b id="pd-montant">${h(C.money(m.montant, cur))}</b></div>`}
         <p class="small muted">Le montant de la déclaration, calculé sur les bulletins : il ne se retape pas. Une pénalité de retard se note à part, en mouvement de trésorerie.</p>
         <form id="pd">${dateFieldHtml(lbl('Payée le', 'soc.payeLe'), 'paidDate', C.today(), { obligatoire: true })}
-          <label class="field">${lbl('Depuis le compte', 'soc.compte')}<select name="accountId">${comptes.map(a => `<option value="${h(a.id)}" ${parDefaut && a.id === parDefaut.id ? 'selected' : ''}>${h(a.name)}</option>`).join('') || '<option value="">Compte principal</option>'}</select></label>
+          <label class="field">${lbl('Depuis le compte', 'soc.compte')}<select name="accountId">${comptes.map(a => `<option value="${h(a.id)}" ${parDefaut && a.id === parDefaut.id ? 'selected' : ''}>${h(a.name)}</option>`).join('') || `<option value="">${sansCompte()}</option>`}</select></label>
           <label class="field">${lbl('Mode', 'soc.mode')}<select name="method"><option value="virement">Virement</option><option value="cheque">Chèque</option><option value="especes">Espèces</option></select></label>
           <label class="field">${lbl('Référence', 'soc.ref')}<input name="reference" maxlength="80" placeholder="n° de quittance, de virement"></label></form>
         ${avertValideHtml('pd-valide')}
@@ -2699,7 +2704,7 @@
     }
     // (plateforme) 1.266.3 — un mois après la dernière loi de finances relue (cadrage 16 § 3.7, § 10.1 point 1) : la page et
     // la fenêtre « Établir » le disent avant le geste, sans bloquer. Une seule phrase pour les deux.
-    const relusDit = (r, m) => `<b>Barèmes de ${r.annee} pas encore relus.</b> SkanFact n'a pas encore lu la loi de finances ${r.annee} : les bulletins ${/^[aeiouyéèh]/i.test(MONTHS_LONG[m - 1]) ? 'd’' : 'de '}${h(MONTHS_LONG[m - 1])} ne retiennent aucune contribution sociale de solidarité (sa règle s'arrête le ${C.fmtDate(C.CSS_JUSQU_AU)}) et gardent les autres taux de tes réglages. <em>À VÉRIFIER avec ton comptable avant de payer.</em>`;
+    const relusDit = (r, m) => { const x = C.phraseBaremes(r.annee, m, 'de tes réglages'); return `<b>${h(x.titre)}.</b> ${h(x.dit)} <em>À VÉRIFIER avec ton comptable avant de payer.</em>`; };
     function drawSlips() {
       const y = Number(s.year), m = Number(s.month);
       const nonRelus = C.baremesNonRelus(y, m);
@@ -5262,7 +5267,7 @@
           </div>
           <div class="panel"><h2>Impôt sur le revenu</h2>
             <div class="grid-3">
-              ${num('solidarity', 'Contribution de solidarité (%)', 'pay.solidarity')}
+              ${num('solidarity', 'Contribution de solidarité (%)', 'pay.solidarity')}${C.cssPoseePour(...C.today().slice(0, 7).split('-')) ? '' : `<div class="small muted" id="rf-css-finie" style="grid-column:auto;margin-top:-8px">Sa règle s'arrête le ${C.fmtDate(C.CSS_JUSQU_AU)} : les bulletins d'après n'en retiennent aucune, quel que soit ce taux. <em>À VÉRIFIER</em></div>`}
               ${num('proRate', 'Frais professionnels (%)', 'pay.pro')}
               ${num('proCap', `Plafond annuel des frais (${h(cur)})`, 'pay.proCap', true)}
               ${num('headOfFamily', `Déduction chef de famille (${h(cur)} par an)`, 'pay.family', true)}
@@ -5345,7 +5350,7 @@
       // Un exemple vaut mieux qu'un barème : on montre ce que ça donne sur un salaire courant.
       const drawDemo = () => {
         const demo = [1000, 1500, 2500, 4000].map(g => {
-          const c = C.computePayslip({ grossSalary: g, children: 0, headOfFamily: false }, {}, { ...readRates(), brackets });
+          const c = C.computePayslip({ grossSalary: g, children: 0, headOfFamily: false }, C.saisieDeLaFiche({}, {}), { ...readRates(), brackets });   // au mois du jour, comme un bulletin
           return `<tr><td>${C.money(g, cur)}</td><td class="r">${C.money(c.cnssEmployee, cur)}</td><td class="r">${C.money(C.round3(c.irpp + c.css), cur)}</td><td class="r"><strong>${C.money(c.net, cur)}</strong></td><td class="r">${C.money(c.employerCost, cur)}</td></tr>`;
         }).join('');
         $('#rf-demo').innerHTML = `<h3 class="sub-h">Ce que ça donne, pour un célibataire sans enfant</h3>
