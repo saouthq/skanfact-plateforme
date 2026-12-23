@@ -3850,7 +3850,7 @@
   // Qui suit un dossier (la tenue, la saisie, la paie, dans cet ordre), qui le valide (la direction qui n'est pas le suiveur).
   function equipeDe(d) {
     const droits = d.droits || {};
-    const rang = r => ({ revision: 0, saisie: 1, paie: 2, supervision: 3 }[r] ?? 4);
+    const rang = r => ({ revision: 0, validation: 0, saisie: 1, paie: 2, supervision: 3 }[r] ?? 4); // les deux noms du même rôle (1.342.0)
     const ids = Object.keys(droits).filter(id => collabDe(id)).sort((a, b) => rang(droits[a]) - rang(droits[b]));
     const suit = ids[0] ? collabDe(ids[0]) : null;
     const val = ids.slice(1).map(collabDe).find(c => c && droits[c.id] === 'supervision') || null;

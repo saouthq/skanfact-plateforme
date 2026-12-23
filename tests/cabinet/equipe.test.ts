@@ -179,6 +179,60 @@ describe('l\'équipe du cabinet', () => {
     expect((await equipe(cabinet, nour)).invitations).toEqual([]);
   });
 
+  it('le rôle changé au cabinet vaut tout de suite sur les dossiers déjà confiés : baissé, il baisse partout ; monté, il monte où il était le même (1.390.383)', async () => {
+    const associe = await personneA(`sami-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`, 'Sami');
+    const cabinet = String((await appeler('POST', '/cabinets', associe.jeton, { nom: 'Cabinet Sami' })).corps.id);
+    const adresse = `anis-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
+    // Invité deux fois : le premier lien ne vaut plus, il ne rendra pas un ancien rôle un jour.
+    const premier = await appeler('POST', `/cabinets/${cabinet}/invitations`, associe.jeton, { email: adresse, role: 'supervision' });
+    const inv = await appeler('POST', `/cabinets/${cabinet}/invitations`, associe.jeton, { email: adresse, role: 'revision' });
+    expect((await equipe(cabinet, associe)).invitations.map((i) => i.role)).toEqual(['revision']);
+    const anis = await personneA(adresse, 'Anis');
+    expect((await appeler('POST', '/invitations/accepter', anis.jeton, { jeton: premier.corps.jeton })).corps.motif).toBe('Cette invitation n\'est plus valable : demande-en une nouvelle.');
+    expect((await appeler('POST', '/invitations/accepter', anis.jeton, { jeton: inv.corps.jeton })).statut).toBe(200);
+    const membre = String((await equipe(cabinet, associe)).membres.find((m) => m.nom === 'Anis')?.membre);
+    const dossiers: Record<string, string> = {};
+    // Quatre dossiers : son rôle, un rôle plus large donné exprès, un plus étroit, et la paie, qui n'est pas dans l'échelle.
+    for (const [nom, role] of [['Tenue', 'revision'], ['Associé', 'supervision'], ['Saisie', 'saisie'], ['Paie', 'paie']] as const) {
+      const e = String((await appeler('POST', `/cabinets/${cabinet}/dossiers`, associe.jeton, { raisonSociale: nom })).corps.entreprise);
+      const mandat = String((await admin.query('select id from socle.mandat where entreprise = $1', [e])).rows[0].id);
+      expect((await appeler('PUT', `/cabinets/${cabinet}/mandats/${mandat}/affectations/${membre}`, associe.jeton, { role })).statut).toBe(200);
+      dossiers[nom] = e;
+    }
+    const roles = async () => { const l = (await equipe(cabinet, associe)).affectations; return Object.entries(dossiers).map(([nom, e]) => `${nom} ${l.find((a) => a.entreprise === e)?.role}`); };
+    const valider = (nom: string) => appeler('POST', `/entreprises/${dossiers[nom]}/compta/valider`, anis.jeton, { jusqua: '2026-01-31' });
+    expect((await valider('Tenue')).statut).toBe(200);
+    // « Saisie et validation » → « Saisie » : le droit de valider cesse sur chaque dossier, sans rien reconfier.
+    expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${membre}`, associe.jeton, { role: 'saisie' })).statut).toBe(200);
+    expect(await roles()).toEqual(['Tenue saisie', 'Associé saisie', 'Saisie saisie', 'Paie paie']);
+    expect([(await valider('Tenue')).statut, (await valider('Associé')).statut]).toEqual([403, 403]);
+    const trace = (await appeler('GET', `/cabinets/${cabinet}/equipe/trace`, associe.jeton)).corps.trace as { geste: string; apres: Record<string, unknown> }[];
+    expect(trace[0]).toMatchObject({ geste: 'cabinet.equipe.changer_role', apres: { roles: ['saisie'], dossiers: 2 } });
+    // Un rôle étroit donné exprès sur un dossier y reste quand la personne monte.
+    const mandat = String((await admin.query('select id from socle.mandat where entreprise = $1', [dossiers.Tenue])).rows[0].id);
+    expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${membre}`, associe.jeton, { role: 'revision' })).statut).toBe(200);
+    expect(await roles()).toEqual(['Tenue revision', 'Associé revision', 'Saisie revision', 'Paie paie']);
+    expect((await valider('Associé')).statut).toBe(200);
+    await appeler('PUT', `/cabinets/${cabinet}/mandats/${mandat}/affectations/${membre}`, associe.jeton, { role: 'saisie' });
+    expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${membre}`, associe.jeton, { role: 'saisie' })).statut).toBe(200);
+    expect(await roles()).toEqual(['Tenue saisie', 'Associé saisie', 'Saisie saisie', 'Paie paie']);
+    // Un dossier ouvert plus largement exprès ne perd rien quand la personne monte.
+    const large = String((await admin.query('select id from socle.mandat where entreprise = $1', [dossiers['Associé']])).rows[0].id);
+    await appeler('PUT', `/cabinets/${cabinet}/mandats/${large}/affectations/${membre}`, associe.jeton, { role: 'supervision' });
+    expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${membre}`, associe.jeton, { role: 'revision' })).statut).toBe(200);
+    expect(await roles()).toEqual(['Tenue revision', 'Associé supervision', 'Saisie revision', 'Paie paie']);
+    await appeler('PUT', `/cabinets/${cabinet}/mandats/${mandat}/affectations/${membre}`, associe.jeton, { role: 'saisie' });
+    expect((await appeler('PUT', `/cabinets/${cabinet}/membres/${membre}`, associe.jeton, { role: 'supervision' })).statut).toBe(200);
+    expect(await roles()).toEqual(['Tenue saisie', 'Associé supervision', 'Saisie supervision', 'Paie paie']);
+    // Retirée du cabinet, la personne rend ses dossiers ; réinvitée, elle entre avec le rôle de l'invitation et rien d'autre.
+    expect((await appeler('DELETE', `/cabinets/${cabinet}/membres/${membre}`, associe.jeton)).statut).toBe(200);
+    expect((await admin.query('select count(*)::int n from socle.mandat_affectation where membre = $1', [membre])).rows[0].n).toBe(0);
+    const retour = await appeler('POST', `/cabinets/${cabinet}/invitations`, associe.jeton, { email: adresse, role: 'saisie' });
+    expect((await appeler('POST', '/invitations/accepter', anis.jeton, { jeton: retour.corps.jeton })).statut).toBe(200);
+    expect((await appeler('GET', `/cabinets/${cabinet}/portefeuille`, anis.jeton)).corps.dossiers).toEqual([]);
+    expect((await valider('Associé')).statut).toBe(404);
+  });
+
   it('un associé demande un code à chaque comptable, et ne le demande plus ; un collaborateur ne le peut pas ; le geste se lit dans la trace (1.390.1)', async () => {
     const associe = await personneA(`hana-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`, 'Hana');
     const cabinet = String((await appeler('POST', '/cabinets', associe.jeton, { nom: 'Cabinet Hana' })).corps.id);

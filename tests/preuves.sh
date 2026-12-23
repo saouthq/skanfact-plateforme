@@ -37788,6 +37788,19 @@ prouver $'V20V presser un bouton près de la barre fait bouger la page' modules/
 prouver $'V20W un second bouton vert sur l\'accueil d\'une entreprise qui n\'a qu\'un brouillon' modules/socle/ecrans/entreprise/app-1.js \
   $'        ${todoPanel(pasEnCours)}' $'        ${todoPanel(metierCommence() && !commercial && pasEnCours)}' $'l\'accueil d\'une entreprise neuve n\'a qu\'un vert'
 
+# 1.390.383 : les vingt-quatre heures d'une journée tiennent dans l'écran du téléphone.
+prouver $'V20X — au téléphone, une vente à 0 h et une à 23 h poussent la dernière barre hors de l\'écran' web/public/plateforme/caisse.css $'.cs-heures.longue > div:nth-child(even) > span { width: 0; overflow: hidden; }' $'' $'Nadia lit les ventes par heure'
+
+# 1.390.383 : le rôle changé au cabinet suit sur les dossiers confiés.
+prouver $'V20Y — un rôle qui change au cabinet ne change rien sur ses dossiers' base/migrations/0280_role_suivi_par_les_dossiers.sql $'if v_avant is distinct from p_role then' $'if false then' $'vaut tout de suite sur les dossiers déjà confiés'
+prouver $'V20Z — un rôle plus large donné sur un dossier survit à une baisse' base/migrations/0280_role_suivi_par_les_dossiers.sql $' or (socle.rang_de_role(p_role) < socle.rang_de_role(v_avant) and socle.rang_de_role(a.role) > socle.rang_de_role(p_role))' $'' $'vaut tout de suite sur les dossiers déjà confiés'
+
+prouver $'V21A — retirée puis réinvitée, une personne retrouve ses anciens dossiers' base/migrations/0280_role_suivi_par_les_dossiers.sql $'delete from socle.mandat_affectation where membre = new.id;' $'' $'vaut tout de suite sur les dossiers déjà confiés'
+prouver $'V21B — qui valide un dossier passe derrière son associé dans « suivi par »' modules/socle/ecrans/cabinet/app-1.js $'const rang = r => ({ revision: 0, validation: 0, saisie: 1' $'const rang = r => ({ revision: 0, saisie: 1' $'inviter par l\'adresse, rejoindre par le lien'
+
+prouver $'V21C — une hausse de rôle abaisse un dossier ouvert plus largement' base/migrations/0280_role_suivi_par_les_dossiers.sql $'socle.rang_de_role(p_role) < socle.rang_de_role(v_avant) and ' $'' $'vaut tout de suite sur les dossiers déjà confiés'
+prouver $'V21D — deux invitations attendent ensemble à la même adresse' base/migrations/0280_role_suivi_par_les_dossiers.sql $'create trigger une_seule_invitation after insert on socle.invitation\n  for each row when (new.organisation is not null)' $'create trigger une_seule_invitation after insert on socle.invitation\n  for each row when (false)' $'vaut tout de suite sur les dossiers déjà confiés'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

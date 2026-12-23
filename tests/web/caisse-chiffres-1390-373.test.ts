@@ -107,6 +107,17 @@ describe('les chiffres du comptoir, à l\'écran', () => {
     await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - innerWidth), { timeout: 5_000 }).toBeLessThanOrEqual(0);
     // Toutes les heures tiennent dans l'écran du téléphone : la plus forte n'est pas cachée à droite.
     expect(await p.locator('.cs-heures').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    // (1.390.383) Une vente à 0 h et une à 23 h : vingt-quatre barres, et la dernière reste dans l'écran.
+    await p.evaluate(() => { type T = { issuedTs?: number; date: string }; const w = window as unknown as { __data: { documents: T[] } };
+      w.__data.documents.filter((d) => d.issuedTs).slice(0, 2).forEach((d, i) => { d.issuedTs = new Date(Number(d.issuedTs)).setHours(i ? 23 : 0, 10, 0, 0); }); });
+    await p.locator('[data-periode=hier]').click();
+    await p.locator('[data-periode=jour]').click();
+    await expect.poll(() => p.locator('.cs-heures > div').count(), { timeout: 5_000 }).toBe(24);
+    expect(await p.locator('.cs-heures').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    const bords = await p.locator('.cs-heures').evaluate((e) => ({ droite: e.getBoundingClientRect().right, ecran: innerWidth,
+      ecrites: [...e.querySelectorAll('span')].filter((s) => s.getBoundingClientRect().width > 0).length }));
+    expect(bords.droite).toBeLessThanOrEqual(bords.ecran);
+    expect(bords.ecrites).toBe(12);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'chiffres-2-telephone.png') });
     await cx.close();
     expect(erreurs).toEqual([]);

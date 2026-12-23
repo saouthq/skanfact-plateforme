@@ -153,6 +153,21 @@ describe('l\'équipe du cabinet, à la souris', () => {
     await expect.poll(async () => (await equipe()).affectations.map((x) => [x.entreprise, x.role])).toEqual([[cafe, 'revision']]);
     expect(((await api('GET', `/cabinets/${cabinet}/portefeuille`, amine)).corps.dossiers as { entreprise: string }[]).map((d) => d.entreprise)).toEqual([cafe]);
 
+    // ── (1.390.383) Le suiveur d'un dossier est qui le tient, même quand l'associé y a aussi un rôle : avant, « validation »
+    // passait derrière lui, et le dossier se disait suivi par l'associé.
+    const utilAssocie = String((await equipe()).membres.find((m) => m.nom === 'associe')?.utilisateur);
+    const poser = async (role: string) => {
+      await p.locator(`#d-droits .dr-role[data-collab="${utilAssocie}"]`).selectOption(role);
+      await p.locator('#dr-save').click();
+      await expect.poll(async () => (await equipe()).affectations.length).toBe(role ? 2 : 1);
+    };
+    await poser('supervision');
+    await aller('#/dossiers');
+    await expect.poll(() => p.locator('#page-tb tr[data-id] .cd-p').first().getAttribute('title'), { timeout: 15_000 }).toBe('Amine');
+    await aller(`#/dossier/${cafe}/suivi`);
+    await p.locator(`#d-droits .dr-role[data-collab="${utilAssocie}"]`).waitFor({ timeout: 15_000 });
+    await poser('');
+
     // ── Elle n'est pas associée : la page des dossiers ne lui propose pas d'en ajouter (1.169.0 : la maquette ; avant, le
     // bouton s'y trouvait et le refus venait avant la saisie, 1.87.5). Ses dossiers, eux, s'y lisent.
     await a.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossiers`);
@@ -168,9 +183,12 @@ describe('l\'équipe du cabinet, à la souris', () => {
     await aller('#/reglages');
     await ouvrir('#set-tabs [data-tab="cabinet"], #set-tabs button:has-text("Mon cabinet")', '#eq-add');
     await menu(`EQ:${utilAmine}`, 'Changer son rôle');
+    // (1.390.383) La fenêtre dit avant que le rôle vaut aussi sur le dossier confié ; le message le redit, et le dossier suit.
+    expect((await fenetre.locator('#eq-suit').innerText()).trim()).toBe('Le nouveau rôle vaut tout de suite, sur son dossier confié aussi.');
     await fenetre.locator('#eq-role').selectOption('saisie');
     await fenetre.locator('#eq-ok').click();
-    await expect.poll(toast).toBe('Rôle enregistré.');
+    await expect.poll(toast).toBe('Rôle enregistré, au cabinet et sur son dossier confié.');
+    expect((await equipe() as unknown as { affectations: { role: string }[] }).affectations.map((a) => a.role)).toEqual(['saisie']);
     await expect.poll(async () => (await equipe()).membres.find((m) => m.nom === 'Amine')?.roles).toEqual(['saisie']);
     await menu(`EQ:${utilAmine}`, 'Retirer du cabinet');
     // (1.390.28, issue 6 CAB-19) La question et le message disent la personne par son nom, sans lui choisir un genre.

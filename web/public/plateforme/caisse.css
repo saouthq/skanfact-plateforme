@@ -470,7 +470,11 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 /* (1.390.373) Les chiffres du comptoir : une seule couleur, la hauteur dit les ventes, le nombre de tickets est écrit au-dessus. */
 .cs-heures { display: flex; align-items: flex-end; gap: 6px; height: 176px; margin: 14px 0 6px; }
 .cs-heures em { font-style: normal; }
-@media (max-width: 720px) { .cs-heures { gap: 3px; } .cs-heures em { display: none; } }
+/* (1.390.383) Une vente de nuit étire la journée jusqu'à 24 barres : au téléphone, une heure sur deux est écrite. */
+@media (max-width: 720px) {
+  .cs-heures { gap: 3px; padding-inline: 4px; } .cs-heures em { display: none; }
+  .cs-heures.longue { gap: 2px; } .cs-heures.longue > div:nth-child(even) > span { width: 0; overflow: hidden; }
+}
 .cs-heures > div { flex: 1 1 16px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; font-size: 12.5px; color: var(--sb-gris-2); }
 .cs-heures b { font-size: 12.5px; font-weight: 600; color: var(--sb-encre); min-height: 16px; }
 .cs-heures i { width: 100%; max-width: 44px; border-radius: 4px 4px 0 0; background: var(--sb-sarcelle); }

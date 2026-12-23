@@ -1292,7 +1292,9 @@ déclarée par poste : « Je suis » disparaît, l'écran dit sous quel nom on e
 change le rôle d'un membre ou le **retire** (il n'est pas effacé : son nom reste sur ce qu'il a fait ;
 il n'ouvre plus le cabinet ni ses dossiers) ; **personne ne change son propre rôle ni ne se retire** —
 un autre associé le fait, et le cabinet garde donc toujours un associé. Une invitation qui attend
-s'annule. **Confier un dossier** : dans sa fiche (onglet Suivi), un rôle posé sur une personne le lui
+s'annule. **Le rôle changé au cabinet vaut tout de suite sur les dossiers déjà confiés** (1.390.383, migration `0280`) : le
+dossier qui portait l'ancien rôle prend le nouveau, un rôle qui baisse baisse partout, un rôle étroit posé exprès sur un
+dossier y reste quand la personne monte ; la fenêtre le dit avant, avec le nombre de dossiers. **Confier un dossier** : dans sa fiche (onglet Suivi), un rôle posé sur une personne le lui
 confie (`confier_dossier`, brique 36) ; sans rôle posé, le dossier ne lui est pas ouvert — seuls les
 associés voient tous les dossiers (la v10 : « son rôle général » s'appliquait partout). Chaque geste
 se trace au nom du cabinet.

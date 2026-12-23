@@ -7095,7 +7095,7 @@
   const suiviPar = d => {
     const droits = d.droits || {};
     // Qui tient le dossier : le premier nommé dans ses droits (la tenue des dossiers ou la saisie), soi compris.
-    const rang = r => ({ revision: 0, saisie: 1, paie: 2, supervision: 3 }[r] ?? 4);
+    const rang = r => ({ revision: 0, validation: 0, saisie: 1, paie: 2, supervision: 3 }[r] ?? 4); // les deux noms du même rôle (1.342.0)
     const ids = Object.keys(droits).sort((a, b) => rang(droits[a]) - rang(droits[b]));
     const noms = ids.map(id => ((S.collaborateurs || []).find(c => c.id === id) || {}).nom).filter(Boolean);
     return noms.length ? noms[0].split(' ')[0] : '';
@@ -7774,6 +7774,8 @@
   // se change.
   function formCollaborateur(c) {
     const role = c ? c.role : 'saisie';
+    // (1.390.383) Le rôle est recopié sur chaque dossier confié : il y suit (0280), et la fenêtre le dit avant.
+    const confies = c ? ((S && S.dossiers) || []).filter(d => d.droits && d.droits[c.id]).length : 0;
     modal(`<h2>${c ? 'Le rôle de ' + esc(c.nom) : 'Inviter un collaborateur'}</h2>
       ${c ? '' : `<label class="field obligatoire">${lbl('Son adresse e-mail', 'eq.email')}
         <input type="email" id="eq-email" autocomplete="off"></label>`}
@@ -7783,6 +7785,7 @@
       <p class="muted small" id="eq-detail"></p>
       ${/* (1.390.130, revue du 30/11, C9) Les rôles se nomment comme dans la liste au-dessus : « associé » et « collaborateur »
             n'y figuraient pas. */''}<p class="muted small">La supervision voit tous les dossiers ; la saisie et la validation, ceux qu'on leur confie dans la fiche du dossier (« Confier à… »).</p>
+      ${confies ? `<p class="small" id="eq-suit">Le nouveau rôle vaut tout de suite, ${confies > 1 ? `sur ses ${confies} dossiers confiés aussi` : 'sur son dossier confié aussi'}.</p>` : ''}
       <div class="modal-actions"><button class="btn" data-close>Annuler</button>
         <button class="btn btn-primary" id="eq-ok">${c ? 'Enregistrer' : 'Inviter'}</button></div>`,
     (couche, close) => {
@@ -7795,7 +7798,7 @@
             S = await api.saveCollaborateur({ id: c.id, role: r.value });
             equipe = await api.collaborateurs();
             close(); dessinerEquipe(document, true);
-            toast('Rôle enregistré.');
+            toast(confies ? `Rôle enregistré, au cabinet et sur ${confies > 1 ? `ses ${confies} dossiers confiés` : 'son dossier confié'}.` : 'Rôle enregistré.');
           } catch (e) { toast(plainError(e), 'error'); }
           return;
         }

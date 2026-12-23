@@ -48,7 +48,7 @@ jobs:
       # La coque de bureau (brique 137, tests/bureau/coque.test.ts) : le programme Electron, et un écran virtuel (Xvfb)
       # qu'elle démarre elle-même ; sans écran, Electron ne dessine pas le ticket.
       - name: Electron (la coque de bureau)
-        run: node node_modules/electron/install.js
+        run: bash .github/reessayer.sh node node_modules/electron/install.js
       # xmllint relit chaque fichier El Fatoora contre le schéma de la TTN (tests/v10/efacture.test.ts) ;
       # sans lui, le test tombe (il ne saute jamais le schéma). Poppler relit les PDF que le serveur fait
       # (tests/socle/pdf.test.ts) ; les factures d'achat ne se lisent plus que par l'IA (27/10/2026). age
@@ -115,7 +115,7 @@ jobs:
       - name: Le navigateur des tests des écrans
         run: bash .github/reessayer.sh npx playwright-core install --with-deps chromium
       - name: Electron (la coque de bureau)
-        run: node node_modules/electron/install.js
+        run: bash .github/reessayer.sh node node_modules/electron/install.js
       # Sans xmllint (ou sans Poppler), les tests de la facture électronique (ou des PDF du serveur)
       # tomberaient pour une autre raison que le défaut remis : la preuve ne prouverait rien.
       - name: xmllint, Poppler, Xvfb et age
