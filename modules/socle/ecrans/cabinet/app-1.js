@@ -9360,7 +9360,7 @@
   // les comptes enregistrés.
   const FAMILLES_COMPTES = [['tiers', 'Clients et fournisseurs'], ['tresorerie', 'Banque, caisse et attente'], ['tva', 'La déclaration du mois'], ['paie', 'La paie'], ['biens', 'Les biens et les stocks'], ['cloture', 'La clôture']];
   const origineDuCompte = r => (r.source === 'absent' && !r.aDemander ? `le compte de SkanFact : ton plan n'en a pas sous ${esc(r.defaut)}` : ({ choisi: 'retenu pour ce dossier', plan: 'le compte de ton plan', defaut: 'le compte de SkanFact' })[r.source])
-    || (!r.aDemander ? 'celui de chaque pièce' : `<b class="warn-text">à choisir</b> · dans ton plan : ${esc(r.candidats.slice(0, 4).join(', '))}${r.candidats.length > 4 ? '…' : ''}`);
+    || (!r.aDemander ? 'celui de chaque pièce' : !r.candidats.length ? `<b class="warn-text">à choisir</b>${r.pris ? ` · le ${esc(r.compte)} sert déjà à « ${esc((KC.ROLES_DU_DOSSIER.find(x => x[0] === r.pris) || [])[2] || r.pris)} »` : ''}` : `<b class="warn-text">à choisir</b> · dans ton plan : ${esc(r.candidats.slice(0, 4).join(', '))}${r.candidats.length > 4 ? '…' : ''}`);
   function fenComptes(root, dossier, o) {
     const L = livresState.livre, roles = dossier.rolesCabinet || {}, R = o.roles.map(([role, nom]) => { const r = KC.compteDuDossier(L, role); return { ...r, nom: nom || r.nom, aDemander: r.aDemander || !!o.requis }; });
     const proche = new Set(R.map(r => r.defaut.slice(0, 2))), nommes = new Set(R.flatMap(r => r.candidats));
@@ -9381,18 +9381,20 @@
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${esc(o.ok || 'Enregistrer')}</button></div>`, (layer, close) => {
       const ok = $('#ok', layer);
       ok.onclick = async () => {
-        const neuf = { ...roles };
+        const dits = {};
         for (const i of $$('[data-role]', layer)) {
           const v = i.value.replace(/\s+/g, '');
           if (v && !/^[0-9]{2,20}$/.test(v)) return refus(i, `« ${i.value} » n'est pas un numéro de compte.`);
           if (!v && o.requis) return refus(i, 'Dis quel compte de ton plan tient ce rôle : sans lui, l\'écriture ne sait pas où aller.');
-          if (v) neuf[i.dataset.role] = v; else delete neuf[i.dataset.role];
+          dits[i.dataset.role] = v;
         }
+        // Les cases montrées, et elles seules : ce que la fiche retient d'autre reste.
+        const poser = avant => Object.fromEntries(Object.entries({ ...avant, ...dits }).filter(([, v]) => v));
         // (1.390.391) Ce que ce choix ne peut pas dire se refuse sur sa case ; pour un crédit resté à la collectée, le geste qui
-        // le range est là, sous le tableau.
-        const non = KC.refusComptesDeclaration(L, neuf), geste = $('#dcc-ranger', layer);
+        // le range est là, sous le tableau. Un mélange que ces cases-ci ne montrent pas ne retient pas la réponse.
+        const non = KC.refusComptesDeclaration(L, poser(roles)), geste = $('#dcc-ranger', layer);
         geste.innerHTML = '';
-        if (non) {
+        if (non && non.role in dits) {
           const c = non.credit && creditsReprisDecl(livresState.decl).find(x => x.compte === non.credit && creditARanger(x));
           if (c) {
             geste.innerHTML = `<div class="warn-box mt">Le ${esc(c.compte)} porte ${esc(money(c.montant))} au débit depuis l'ouverture. <button type="button" class="btn btn-sm" id="dcc-range">Les ranger au ${esc(c.cible)}…</button></div>`;
@@ -9402,16 +9404,26 @@
         }
         ok.disabled = true; ok.setAttribute('aria-busy', 'true');
         try {
-          await retenirLesComptes(dossier, neuf);
+          await retenirLesComptes(dossier, poser);
           close(); toast(o.fait || 'Les comptes du dossier sont enregistrés.'); resolve(true);
         } catch (e) { toast(plainError(e), 'error'); ok.disabled = false; ok.removeAttribute('aria-busy'); }
       };
     }, () => resolve(false)));
   }
-  async function retenirLesComptes(dossier, roles) {
-    const s = livresState;
-    S = (await api.saveDossier(dossier.id, { rolesCabinet: roles })).state;
-    dossier.rolesCabinet = roles;
+  // `poser` : ce que les comptes deviennent, depuis ceux que la fiche retient. La fiche a changé entre-temps (une autre page, un
+  // collègue) : on la relit, et la réponse se pose sur elle, une fois.
+  async function retenirLesComptes(dossier, poser) {
+    const s = livresState, enregistrer = async () => {
+      const roles = poser(dossier.rolesCabinet || {});
+      S = (await api.saveDossier(dossier.id, { rolesCabinet: roles })).state;
+      dossier.rolesCabinet = roles;
+    };
+    try { await enregistrer(); } catch (e) {
+      if (!e || e.statut !== 409) throw e;
+      S = await api.state();
+      dossier.rolesCabinet = ((S.dossiers || []).find(d => d.id === dossier.id) || {}).rolesCabinet || {};
+      await enregistrer();
+    }
     // Le livre ouvert les lit tout de suite : ses écritures au brouillard viennent de les prendre au serveur.
     if (s.livre && s.livreEtat === 'ouvert') { const r = await api.livre(dossier.id, s.annee); if (r && r.livre) s.livre = r.livre; }
   }
@@ -9429,7 +9441,7 @@
     const s = livresState;
     if (!s.livre || s.dossierId && s.dossierId !== dossier.id) return true;
     const R = roles.map(role => KC.compteDuDossier(s.livre, role)), aDemander = R.filter(r => r.source === 'plusieurs' || r.aDemander), dits = R.filter(r => !aDemander.includes(r) && r.source !== 'choisi' && r.compte !== r.defaut);
-    try { if (dits.length) await retenirLesComptes(dossier, { ...(dossier.rolesCabinet || {}), ...Object.fromEntries(dits.map(r => [r.role, r.compte])) }); }
+    try { if (dits.length) await retenirLesComptes(dossier, avant => ({ ...Object.fromEntries(dits.map(r => [r.role, r.compte])), ...avant })); }
     catch (e) { toast(plainError(e), 'error'); return false; }
     if (!aDemander.length) return true;
     return fenComptes(root, dossier, { titre: aDemander.length > 1 ? 'Quels comptes, dans ce dossier ?' : 'Quel compte, dans ce dossier ?', roles: aDemander.map(r => [r.role]), requis: true, ok: 'Retenir et continuer',

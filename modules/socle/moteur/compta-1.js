@@ -2267,7 +2267,8 @@
   //                 pour 4321 ; entre 436600 et 436610, c'est 436600) ;
   //   `plusieurs` — SkanFact ne devine pas : il le demande une fois, et le retient (`aDemander`). D'ici là, le premier ;
   //   `absent`    — aucun : la racine, au format du plan (433500), ou telle qu'elle est déjà au livre (4335). Elle ne se demande
-  //                 que si le plan nomme ailleurs un compte de ce rôle : 437100 « TFP et FOPROLOS à payer » n'est pas sous 4335 ;
+  //                 que si le plan nomme ailleurs un compte de ce rôle (437100 « TFP et FOPROLOS à payer » n'est pas sous 4335), ou
+  //                 si ce compte sert déjà à un autre rôle (`pris`) ;
   //   `defaut`    — le dossier tient le plan de SkanFact.
   function compteDuDossier(livre, role) {
     const [, defaut, nom, famille, mots] = ROLES_DU_DOSSIER.find(r => r[0] === role) || [role, COMPTES_FISCAUX[role] || '', role, ''];
@@ -2280,7 +2281,9 @@
     if (seul) return { ...base, compte: seul, source: 'plan', candidats: C, aDemander: false };
     const candidats = C.length || !mots ? C : plan.filter(c => aLui(c) && txt(c.compte)[0] === defaut[0] && mots.test(sansAccents(c.libelle))).map(c => txt(c.compte)).sort();
     const racine = plan.some(c => txt(c.compte) === defaut) ? defaut : general;
-    return { ...base, compte: C[0] || racine, source: C.length ? 'plusieurs' : 'absent', candidats, aDemander: candidats.length > 0 && !ROLES_SANS_QUESTION.has(role) };
+    // Le compte de la racine tient déjà un autre rôle (les retenues des fournisseurs au 432100) : écrire là ferait perdre l'autre.
+    const pris = C.length ? null : plan.find(c => txt(c.compte) === racine && c.role);
+    return { ...base, compte: C[0] || racine, source: C.length ? 'plusieurs' : 'absent', candidats, ...(pris ? { pris: pris.role } : {}), aDemander: (candidats.length > 0 || !!pris) && !ROLES_SANS_QUESTION.has(role) };
   }
   // Ce qui se LIT d'un rôle : le début de ses comptes (`debut`), et `lit(compte)`, qui prend aussi le compte de SkanFact lui-même :
   // le 425 et le 425000 d'un dossier sont le même personnel.
@@ -2378,7 +2381,8 @@
       if (autre) return { role, motif: `Le ${txt(R[role])} sert déjà à « ${autre[1]} » : un compte ne nourrit qu'une case.` };
     }
     const { lit } = comptesDeLaDeclaration({ plan: Object.keys(R).map(role => ({ role, compte: txt(R[role]) })) });
-    const porte = (role, tiers) => ((livre && livre.ecritures) || []).find(e => (e.lignes || []).some(l => num(l.credit) > 0 && lit(role)(l.compte)) && (e.lignes || []).some(l => tiers.test(txt(l.compte))));
+    // Une ouverture porte tous les comptes à la fois : elle ne mêle rien (1.390.396).
+    const porte = (role, tiers) => ((livre && livre.ecritures) || []).find(e => e.journal !== 'AN' && (e.lignes || []).some(l => num(l.credit) > 0 && lit(role)(l.compte)) && (e.lignes || []).some(l => tiers.test(txt(l.compte))));
     for (const [role, quoi, tiers] of [['rsOperee', 'l\'IRPP des salaires', /^(42|64)/], ['irpp', 'la retenue d\'un fournisseur', /^40/]]) {
       const e = txt(R[role]) ? porte(role, tiers) : null;
       if (e) return { role, motif: `Le ${txt(R[role])} porte aussi ${quoi} (${txt(e.piece) || txt(e.libelle)}, le ${fmtJour(e.date)}) : la part de chacun ne se devine pas. Donne un compte à part à l'un des deux.` };

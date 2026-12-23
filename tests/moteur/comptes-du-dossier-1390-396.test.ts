@@ -16,7 +16,7 @@ type Ligne = { compte: string; debit: number; credit: number; tiers?: string };
 type Ecriture = { id: string; date: string; journal: string; statut: string; piece?: string; lignes: Ligne[] };
 type Compte = { compte: string; libelle?: string; role?: string };
 type Livre = { ecritures: Ecriture[]; plan: Compte[]; exercice: { annee: number } };
-type Role = { role: string; compte: string; source: string; candidats: string[]; aDemander: boolean; defaut: string };
+type Role = { role: string; compte: string; source: string; candidats: string[]; aDemander: boolean; defaut: string; pris?: string };
 type Paire = Role & { de: string; vers: string; solde: number; soldeVers: number; pose: boolean; deTrop: number; dernier: string };
 type Decl = { cases: Record<string, { montant: number | null; ensemble?: { montant: number } }>; complement: Ligne[]; rienAEcrire: boolean; ecritureExistante: string; controles: { id: string; ok: boolean; detail: string }[] };
 const KC = ecranDeLaPlateforme('compta.js') as {
@@ -25,7 +25,7 @@ const KC = ecranDeLaPlateforme('compta.js') as {
   ROLES_DU_DOSSIER: [string, string, string, string][];
   rolesDepuisPlan: (comptes: Compte[]) => Record<string, string>;
   compteDuDossier: (livre: Livre, role: string) => Role;
-  compteAEcrire: (livre: Livre, role: string) => string;
+  refusComptesDeclaration: (livre: Livre, roles: Record<string, string>) => { role: string; motif: string } | null;
   comptesFaceAFace: (livre: Livre) => Paire[];
   ecritureDeReclassement: (livre: Livre, paires: Paire[], date: string) => { date: string; piece: string; lignes: Ligne[] } | null;
   controlesCloture: (livre: Livre, opts?: { aujourdhui: string }) => { id: string; ok: boolean; detail: string }[];
@@ -73,6 +73,12 @@ describe('1.390.396 — le compte de chaque rôle, dans ce dossier', () => {
     // Le plan nomme un compte de ce rôle ailleurs : lui seul se propose, et rien ne s'écrit à côté sans réponse.
     const tfp = KC.compteDuDossier(livre(REPRIS), 'tfpFoprolos');
     expect([tfp.source, tfp.aDemander, tfp.candidats]).toEqual(['absent', true, ['437100']]);
+    // Le 432100 choisi pour les retenues des fournisseurs : l'IRPP des salaires ne s'y écrit pas sans réponse.
+    const irpp = KC.compteDuDossier(livre(REPRIS, [], { rsOperee: '432100' }), 'irpp');
+    expect([irpp.compte, irpp.aDemander, irpp.pris]).toEqual(['432100', true, 'rsOperee']);
+    // Une ouverture porte tous les comptes à la fois : elle ne « mêle » pas la paie et les fournisseurs ; un loyer, si.
+    const an = e('2029-01-01', 'AN', [['532000', 900, 0], ['401000', 0, 500], ['432100', 0, 400]]), loyer = e('2029-02-03', 'OD', [['401000', 100, 0], ['432100', 0, 100]]);
+    expect([KC.refusComptesDeclaration(livre(REPRIS, [an]), { irpp: '432100' }), KC.refusComptesDeclaration(livre(REPRIS, [an, loyer]), { irpp: '432100' })?.role]).toEqual([null, 'irpp']);
     // Le plan de SkanFact ne change rien : ses propres comptes.
     expect(['personnel', 'irpp', 'tfpFoprolos', 'cnss', 'caisse'].map((r) => KC.compteDuDossier(livre({ 101: 'Capital', 411: 'Clients', 4366: 'TVA', 532: 'Banque' }), r).compte)).toEqual(['425', '4321', '4335', '4531', '54']);
   });
