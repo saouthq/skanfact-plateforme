@@ -329,9 +329,11 @@ ce qui est écrit autour des lignes.
   d'émettre » dit ce qui manque, avant le numéro ; le PDF d'une pièce émise ne propose pas de compléter la fiche, ce qui n'y
   changerait rien.
 - **Un brouillon, un devis, une proforma, un bon** lisent les fiches du jour. Une pièce tirée d'une autre naît sans identité.
-  Un ticket de caisse n'en a pas : il s'imprime à la caisse.
+  Un ticket de caisse n'en a pas : il s'imprime à la caisse. La facture tirée d'un ticket a la sienne, et l'avoir d'un ticket
+  facturé porte le client de la facture qu'il cite (1.390.396).
 - **Les pièces émises avant** (migration 0296) reprennent ce que leur copie scellée sait : le nom, l'identifiant et l'adresse du
-  client, le nom et le matricule de l'entreprise. Le reste n'a été gardé nulle part et suit la fiche du jour. Pour une entreprise
+  client, le nom et le matricule de l'entreprise. Le reste n'a été gardé nulle part et suit la fiche du jour. Avant la 1.390.388,
+  une pièce n'imprimait que la case « adresse » : partie sans la ville ni le pays de leurs cases, elle se réimprime sans eux. Pour une entreprise
   d'essai, dont le nom scellé est celui de son ouverture, seul le client est repris. Ni la pièce scellée ni son empreinte ne
   bougent.
 - **Le fichier El Fatoora** s'écrit à l'émission, avec ces mêmes fiches, et ne se réécrit jamais. Celui d'une pièce qui n'en

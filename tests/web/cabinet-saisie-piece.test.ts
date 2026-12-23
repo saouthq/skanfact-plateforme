@@ -382,6 +382,36 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
   }, 240_000);
 
   // (1.221.0, l'épreuve d'un mois) Ce que le mois complet, joué au clavier, a trouvé dans la Saisie.
+  it('(1.390.396) au kilomètre, le total d\'une pièce enregistrée ne passe pas à la suivante : Entrée avant le total le demande, rien ne s\'enregistre', async () => {
+    const { associe, cab, ent } = await laBoulangerie();
+    const { p, erreurs } = await ouvrir(associe, cab.id, ent);
+    await p.locator('[data-sx-mode="km"]').click();
+    await p.locator('#sx-jm').waitFor();
+    const toast = () => p.locator('#toast').innerText().then(net).catch(() => '');
+    const lignes = async (montant: RegExp) => (net(await p.locator('#sx-jm').innerText()).match(montant) || []).length;
+    await p.locator('#sx-jm-jour').fill('12');
+    await p.locator('#sx-jm-four').fill('Levures du Sahel');
+    await p.locator('#sx-jm-ttc').click();
+    await p.keyboard.type('107');
+    await p.keyboard.press('Enter');
+    await expect.poll(toast, { timeout: 15_000 }).toBe('Levures du Sahel · 107,000 DT : au brouillard.');
+    await expect.poll(() => p.evaluate(() => document.activeElement?.id)).toBe('sx-jm-four');
+    // La suivante, Entrée tapée trop tôt : la case du total est vide, elle se demande. La Minoterie s'enregistrait à 107,000.
+    await p.keyboard.type('Minoterie du Cap Bon');
+    await p.keyboard.press('Enter');
+    await expect.poll(() => p.locator('#sx-jm-refus').innerText().then(net).catch(() => '')).toBe('Le total TTC manque : celui de la pièce, en dinars.');
+    expect(await p.locator('#sx-jm-ttc').inputValue()).toBe('');
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe('sx-jm-ttc');
+    expect(await lignes(/107,000/g)).toBe(1);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-km-total-suivant.png') });
+    // Son total tapé, elle s'enregistre au sien.
+    await p.keyboard.type('250,5');
+    await p.keyboard.press('Enter');
+    await expect.poll(toast, { timeout: 15_000 }).toBe('Minoterie du Cap Bon · 250,500 DT : au brouillard.');
+    expect([await lignes(/107,000/g), await lignes(/250,500/g)]).toEqual([1, 1]);
+    expect(erreurs).toEqual([]);
+  }, 60_000);
+
   it('(1.390.264) saisie depuis « Pièces reçues » : la date proposée est celle lue sur la pièce, pas le jour de son arrivée', async () => {
     const { associe, cab, ent } = await laBoulangerie();
     const { p, erreurs } = await ouvrir(associe, cab.id, ent);

@@ -1187,7 +1187,7 @@
     (moves || []).forEach(m => {
       if (m.source === 'libre') {
         const mv = (data.movements || []).find(x => x.id === m.movementId) || {};
-        out.push(mv.kind === 'salaire' ? { ...m, label: m.party, party: '' } : m);
+        out.push(mv.kind === 'salaire' ? { ...m, label: m.party, party: '', reference: '' } : m);
         return;
       }
       if (!['paie', 'avance', 'saisie'].includes(m.source)) { out.push(m); return; }
@@ -1347,7 +1347,7 @@
   // la personne de dire laquelle, et quatre suffisent à le lui demander (`SOMMES_MAX`). `seul` : un mouvement du même montant
   // compte aussi (la question posée avant de créer, qui regarde plus loin que cinq jours).
   const SOMMES_MAX = 4;
-  function sommesDuReleve(l, libres, groupes, avant, apres, seul) {
+  function sommesDuReleve(l, libres, groupes, avant, apres, seul, cartes) {
     const cible = enMillimes(l.montant), jl = jourEnNombre(l.date), out = [], vues = new Set();
     if (!cible || Number.isNaN(jl)) return out;
     const dedans = x => !x.pris && x.j >= jl - avant && x.j <= jl + apres;
@@ -1358,8 +1358,9 @@
       vues.add(cle); out.push({ xs, mouvements: parDate(xs), quoi });
     };
     (groupes.get(cible) || []).forEach(g => { if (g.xs.every(dedans)) ajouter(g.xs, g.quoi); });
-    // Une vente par carte n'entre pas dans une somme quelconque : la banque verse des jours entiers (`remisesCarte`).
-    const cands = libres.filter(x => dedans(x) && x.v * cible > 0 && (x.v < 0 || x.m.method !== 'carte'));
+    // Une vente par carte n'entre pas dans une somme quelconque : la banque verse des jours entiers (`remisesCarte`). `cartes` :
+    // « seules » (un lot fermé en cours de journée, cherché après les jours entiers), ou « aussi » (la question avant de créer).
+    const cands = libres.filter(x => dedans(x) && x.v * cible > 0 && (cartes === 'aussi' || (x.v > 0 && x.m.method === 'carte') === (cartes === 'seules')));
     const cheques = cible > 0 ? cands.filter(x => x.m.method === 'cheque').sort((a, b) => a.j - b.j) : [];
     cheques.forEach((c, i) => {
       if (i && cheques[i - 1].j === c.j) return;
@@ -1375,7 +1376,7 @@
     const vingt = proches.slice(0, 20);
     const essayer = (debut, choisis, somme) => {
       if (assez()) return;
-      if (choisis.length >= 2 && somme === cible) { ajouter(choisis.slice(), `${choisis.length} ${choisis.every(x => x.m.method === 'cheque') ? 'chèques' : 'mouvements'}`); return; }
+      if (choisis.length >= 2 && somme === cible) { ajouter(choisis.slice(), `${choisis.length} ${choisis.every(x => x.m.method === 'cheque') ? 'chèques' : choisis.every(x => x.m.method === 'carte') ? 'ventes par carte' : 'mouvements'}`); return; }
       if (choisis.length === 4 || Math.abs(somme) >= Math.abs(cible)) return;
       for (let i = debut; i < vingt.length; i++) { choisis.push(vingt[i]); essayer(i + 1, choisis, somme + vingt[i].v); choisis.pop(); }
     };
@@ -1388,7 +1389,7 @@
   // (`deja` : la ligne a peut-être été lue avec un relevé d'avant ; moins d'un mois, pour que le loyer du mois passé ne pose pas
   // la question à celui-ci). Rien : on crée sans rien demander.
   function sommesPourLigne(ligne, mouvements) {
-    const lire = (l, avant, apres) => { const p = pourChercher(l); return sommesDuReleve(ligne, p, groupesDuReleve(p), avant, apres, true); };
+    const lire = (l, avant, apres) => { const p = pourChercher(l); return sommesDuReleve(ligne, p, groupesDuReleve(p), avant, apres, true, 'aussi'); };
     const libres = lire((mouvements || []).filter(m => !m.reconciled), 60, 15);
     const sommes = libres.length ? libres : lire((mouvements || []).filter(m => m.reconciled), 27, 5);
     return { choix: sommes.slice(0, SOMMES_MAX).map(s => ({ mouvements: s.mouvements, quoi: s.quoi })), autres: sommes.length > SOMMES_MAX, deja: !libres.length && sommes.length > 0 };
@@ -1466,9 +1467,18 @@
         ventes: t.somme / 1000, commission: (t.somme - cible) / 1000 });
       return false;
     });
+    // (1.390.396) Un lot fermé en cours de journée : une partie des ventes par carte, à l'égalité exacte (la commission prélevée
+    // à part). Après les jours entiers, et à plusieurs réponses la personne choisit.
+    const parCartes = l => sommesDuReleve(l, libres, new Map(), 7, 0, false, 'seules'), lots = new Set();
+    const sansLot = restantes.filter(l => {
+      const s = Number(l.montant) > 0 ? parCartes(l) : [];
+      if (s.length === 1) prendre(l, s[0]);
+      else if (s.length) { ambigues.push(l); lots.add(l); }
+      return !s.length;
+    });
     // Une somme déjà pointée avec un relevé d'avant : la ligne n'est pas absente, elle a été lue.
     const groupesPointes = groupesDuReleve(pointes);
-    const absentesVraies = restantes.filter(l => {
+    const absentesVraies = sansLot.filter(l => {
       const s = sommesDuReleve(l, pointes, groupesPointes, 20, max);
       if (s.length !== 1) return true;
       s[0].xs.forEach(x => { x.pris = true; }); dejaPointees.push({ ligne: l, mouvements: s[0].mouvements });
@@ -1476,7 +1486,7 @@
     });
     const aChoisir = [];
     ambigues.forEach(l => {
-      const s = sommesDuReleve(l, libres, groupes, 20, max);
+      const s = lots.has(l) ? parCartes(l) : sommesDuReleve(l, libres, groupes, 20, max);
       if (s.length === 1) prendre(l, s[0]);
       else if (s.length) aChoisir.push({ ligne: l, choix: s.slice(0, SOMMES_MAX).map(x => ({ mouvements: x.mouvements, quoi: x.quoi })), autres: s.length > SOMMES_MAX });
       else absentesVraies.push(l);
@@ -1642,10 +1652,13 @@
       }, 0));
       // (1.390.396) Un salaire noté par un mouvement « Salaires et charges », sans bulletin, est déjà sorti du compte (ou déjà
       // prévu, s'il est daté plus loin) : il ne sort pas une seconde fois. Il paie le mois où il tombe, du 16 au 15 du suivant
-      // (un salaire se verse à la fin du mois ou dans les premiers jours d'après), et jamais plus que ce que ce mois doit.
+      // (un salaire se verse à la fin du mois ou dans les premiers jours d'après), et jamais plus que ce que ce mois doit. La CNSS
+      // ou l'IRPP notés sous cette nature ne paient aucun salarié : leur contrepartie le dit, sinon leur libellé.
+      const paieUnSalarie = x => (String(x.compte || '').trim() ? /^(42|64[0-6])/.test(String(x.compte).trim())
+        : !/\b(cnss|irpp|css|tfp|foprolos|impots?|retenues?|cotisations?)\b/.test(String(x.label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
       const verseALaMain = (y, m) => {
         const du = `${y}-${pad2(m)}-16`, au = addMonths(`${y}-${pad2(m)}-15`, 1, 15);
-        return round3((data.movements || []).filter(x => x.kind === 'salaire' && !x.repete && x.date >= du && x.date <= au).reduce((a, x) => a + Math.abs(Number(x.amount) || 0), 0));
+        return round3((data.movements || []).filter(x => x.kind === 'salaire' && !x.repete && x.date >= du && x.date <= au && paieUnSalarie(x)).reduce((a, x) => a + Math.abs(Number(x.amount) || 0), 0));
       };
       for (let k = -1; k < 8; k++) {
         const y0 = Number(t.slice(0, 4)), m0 = Number(t.slice(5, 7)) - 1 + k;
@@ -2691,7 +2704,7 @@
     // (plateforme, lot achats) Sans pièces jointes en ligne, « n achats sans justificatif » ne se règle pas : le contrôle se tait.
     const noProof = opts && opts.sansPiecesJointes ? [] : (data.purchases || []).filter(p => inRange(p.date) && sansJustificatif(p));
     add('justificatifs', 'warn', `${plFr(noProof.length, 'achat')} sans justificatif`,
-      'Sans la pièce jointe, ton comptable ne peut pas récupérer la TVA de ces achats.', noProof.length, { du: from, au: to });
+      'Leur TVA est comptée comme déductible : vérifie que tu as une facture à ton nom pour chacun (À VÉRIFIER avec ton comptable), et joins-la, il la demandera.', noProof.length, { du: from, au: to });
 
     // (1.357.6) Une CAISSE se compte, elle ne se pointe pas contre un relevé (`seCompte`) : ses mouvements n'attendent rien.
     const caisses = new Set((data.accounts || []).filter(seCompte).map(a => a.id));
@@ -2853,6 +2866,14 @@
   // (plateforme 1.173.0) Un achat dont le cabinet a joint la pièce dans son classeur (Skander, 29/10/2026 : « oui, tout ») est
   // justifié aussi chez le client : `justifCabinet`, posé à la lecture (non énumérable : il ne s'écrit jamais dans le dossier).
   function sansJustificatif(p) { return !((p && p.attachments) || []).length && !(p && p.justifCabinet); }
+  // (1.390.396, Skander le 23/12/2026) La part de la TVA déductible d'une période qui vient d'achats sans pièce jointe : elle est
+  // comptée, et la page le dit, avec combien d'achats. Un avoir en retire : il n'y entre pas. À VÉRIFIER : la loi demande une
+  // facture au nom de l'entreprise, qu'un ticket n'est pas.
+  function tvaSansPiece(data, company, period) {
+    const sans = new Set((data.purchases || []).filter(p => p.kind !== 'avoir' && sansJustificatif(p)).map(p => p.id));
+    const lignes = purchaseJournal(data, company, period).filter(r => sans.has(r.id) && r.deductible > 0.0005);
+    return { nb: lignes.length, tva: round3(lignes.reduce((s, r) => s + r.deductible, 0)) };
+  }
   function nomsJustificatifs(x) {
     return ((x && x.attachments) || []).map(a => (a && a.name) || '').filter(Boolean).join(' ');
   }
@@ -3441,7 +3462,7 @@
         const contrepartie = jVers ? jVers.compte
           : duTiers ? (choisi === acc.clients ? cptClient(m.tiersId) : cptFourn(m.tiersId))
             : choisi || acc[compteDuMouvement(data, m, bulletins)];
-        const e = entrySet({ date: m.date, journal: j.journal, piece: m.reference || nature, tiers: duTiers ? m.tiers || '' : '', tiersId: duTiers ? m.tiersId : '', source: 'mouvement', docId: m.id, currency: cur });
+        const e = entrySet({ date: m.date, journal: j.journal, piece: (opts.paieEnTotaux && m.kind === 'salaire' ? '' : m.reference) || nature, tiers: duTiers ? m.tiers || '' : '', tiersId: duTiers ? m.tiersId : '', source: 'mouvement', docId: m.id, currency: cur });
         const label = (opts.paieEnTotaux && m.kind === 'salaire' ? '' : m.label) || (vers ? `Virement vers ${nomDe(vers)}` : nature);
         const interets = vers ? 0 : interetsDeLEcheance(m);
         if (moveSign(m.kind) > 0) { e.debit(j.compte, label, montant); e.credit(contrepartie, label, montant); }
@@ -5558,7 +5579,7 @@
   // (1.293.0) Le message d'une relance groupée : une ligne par facture (numéro, date, échéance, reste, retard), le total
   // quand elles sont dans la même devise, au ton du plus grand retard. Jamais de taux ni de pénalité inventés : le texte
   // rappelle ce qui est dû, rien de plus.
-  function relanceGroupee(factures, client, company, level) {
+  function relanceGroupee(factures, client, company, level, data) {
     const en = ((client || {}).lang || (company || {}).defaultLang) === 'en';
     const nom = (company || {}).name || '';
     const lang = en ? 'en' : 'fr';
@@ -5568,8 +5589,8 @@
     const somme = (x, v) => money(v, x.doc.currency || (company || {}).currency, null, lang);
     const m = x => enPartie(x) ? (en ? `${somme(x, x.remaining)} left of ${somme(x, vaut(x))}` : `il reste ${somme(x, x.remaining)} sur ${somme(x, vaut(x))}`) : somme(x, x.remaining);
     const lignes = factures.map(x => en
-      ? `- ${x.doc.number} of ${fmtDate(x.doc.date)}, due ${fmtDate(x.doc.dueDate)}: ${m(x)} (${x.daysLate} day${x.daysLate > 1 ? 's' : ''} overdue)`
-      : `- ${x.doc.number} du ${fmtDate(x.doc.date)}, échue le ${fmtDate(x.doc.dueDate)} : ${m(x)} (${x.daysLate} jour${x.daysLate > 1 ? 's' : ''} de retard)`).join('\n');
+      ? `- ${numeroPourLeClient(x.doc, data)} of ${fmtDate(x.doc.date)}, due ${fmtDate(x.doc.dueDate)}: ${m(x)} (${x.daysLate} day${x.daysLate > 1 ? 's' : ''} overdue)`
+      : `- ${numeroPourLeClient(x.doc, data)} du ${fmtDate(x.doc.date)}, échue le ${fmtDate(x.doc.dueDate)} : ${m(x)} (${x.daysLate} jour${x.daysLate > 1 ? 's' : ''} de retard)`).join('\n');
     const total = devises.length === 1 ? money(round3(factures.reduce((s, x) => s + x.remaining, 0)), devises[0], null, lang) : '';
     const n = factures.length;
     // « Malgré nos précédentes relances » ne se dit que s'il y en a eu : le ton ferme vient du retard, pas d'un historique
@@ -6496,7 +6517,7 @@
     const du = solde ? solde.remaining : (doc.type === 'devis' ? t.totalTTC : t.netToPay);
     const honoraires = modelesParDefaut(company || {}, en).facture !== (en ? DEFAULT_EMAIL_TEMPLATES_EN : DEFAULT_EMAIL_TEMPLATES).facture;
     const vars = {
-      numero: doc.number || 'brouillon', objet: doc.subject || '', client: (client || {}).name || '', societe: company.name,
+      numero: (relance ? numeroPourLeClient(doc, data) : doc.number) || 'brouillon', objet: doc.subject || '', client: (client || {}).name || '', societe: company.name,
       montant: money(du, cur, undefined, en ? 'en' : 'fr'), echeance: fmtDate(doc.dueDate), reference: doc.creditOfNumber || doc.reference || '',
       total: money(t.netToPay, cur, undefined, en ? 'en' : 'fr'), deduction, piece: en ? (honoraires ? 'fee note' : 'invoice') : (honoraires ? 'note d\'honoraires' : 'facture'),
       ...(extra || {})
@@ -9180,7 +9201,7 @@
     CLOSURE_ACTIONS, closedUntil, isClosedDate, closedPeriodLabel, datesDesPieces, closableMonths, rienACloturer, closureChecks, closePeriod, reopenPeriod, closureLog,
     packPeriod, dossierDuPaquet, nomDansPaquet,
     // Les justificatifs (10.14.1, S-04)
-    nomsJustificatifs, justificatifsDe, sansJustificatif, referenceAchat,
+    nomsJustificatifs, justificatifsDe, sansJustificatif, tvaSansPiece, referenceAchat,
     DEFAULT_ACCOUNTS, ACCOUNT_LABELS, ENTRY_JOURNALS, journalLabel, chartAccounts, DEFAULT_COMPTES_CHARGES, compteDeCharge, journalEntries,
     entriesBalance, entriesByAccount, entryCsvColumns, fecEntreprise, MOVE_ACCOUNTS, COMPTES_CONTREPARTIE, journalDeCompte, clotureValide,
     // Les questions du cabinet (9.10.0)
