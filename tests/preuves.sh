@@ -28819,8 +28819,8 @@ prouver $'paiement groupé 1.360.0 d : un montant au-dessus des factures cochée
   $'if (false) return refus(mE,|||const trop = false;' \
   $'le virement de l\'hôtel règle deux factures : la plus ancienne d\'abord, un règlement par facture, et le lettrage du Cabinet'
 prouver $'paiement groupé 1.360.0 e : la note ne nomme pas les factures réglées' modules/socle/ecrans/entreprise/app-1.js \
-  $'pour ${pl(parts.length, \'facture\')} : ${parts.map(([d]) => d.number).join(\', \')}`;' \
-  $'pour ${pl(parts.length, \'facture\')}`;' \
+  $'pour ${pl(payees.length, \'facture\')} : ${payees.map(x => x.d.number).join(\', \')}`;' \
+  $'pour ${pl(payees.length, \'facture\')}`;' \
   $'le virement de l\'hôtel règle deux factures : la plus ancienne d\'abord, un règlement par facture, et le lettrage du Cabinet'
 prouver $'paiement groupé 1.360.0 f : la fiche du client ne propose pas le geste groupé' modules/socle/ecrans/entreprise/app-1.js \
   $'aEncaisserC.length > 1 && !enLecture(\'documents\') ?' \
@@ -29125,7 +29125,7 @@ prouver $'rouge 1.362.1 g : la première ouverture emporte la feuille du fil (la
 # d'argent à rendre.
 W=$'le doublon, l\'avoir total qui reprend le timbre, le second avoir proposé plutôt que créé, et le Cabinet'
 prouver $'avoir 1.362.2 a : un avoir de trop sur une facture impayée se dit « à rendre au client »' modules/socle/moteur/core-1.js \
-  $'      aRendre: round3(Math.max(0, b.paid - Math.max(0, portee - n))),' \
+  $'      aRendre: round3(Math.max(0, b.paid - ecart - Math.max(0, portee - n))),' \
   $'      aRendre: round3(Math.max(0, n - Math.max(0, b.remaining))),' \
   $'le second avoir d\'une facture impayée déjà annulée par AVO-2026-002 : rien à rendre, 1 429 de trop'
 prouver $'avoir 1.362.2 b : l\'avoir déjà émis ne compte pas dans ce que la facture porte encore' modules/socle/moteur/core-1.js \
@@ -39526,8 +39526,8 @@ prouver $'V39M — la case de l\'écart pousse la date' modules/socle/ecrans/ent
   $'\'\' : \'\'}" id="pf-ecart"' \
   $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
 prouver $'V39N — le millime d\'un paiement pour deux factures reste dû' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (solde && d === parts[parts.length - 1][0])' \
-  $'if (false)' \
+  $'ecart ? [C.reglementEcart(paye, ecart, echE || v.date)] : []' \
+  $'[]' \
   $'au téléphone, et un paiement pour deux factures : le millime se solde sur la dernière'
 prouver $'V39O — 650 tapé au-dessus de 649,999 sans un mot' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (rond) r.push(`<span class="dit">${rond}</span>`);\n' \
@@ -39556,7 +39556,7 @@ prouver $'V40C — un forfait facturé mensuellement' modules/socle/moteur/core-
   $'? \'an\' : \'mois\';' \
   $'au mois, à l\'année, ou au prix des lignes'
 prouver $'V40D — la clause réécrite redevient celle de SkanFact' modules/socle/moteur/core-2.js \
-  $'if (ecrites[k] != null && !estClauseProposee(k, ecrites[k])) out[k] = ecrites[k];' \
+  $'if (ecrites[k] != null && (tapees.includes(k) || !estClauseProposee(k, ecrites[k]))) out[k] = ecrites[k];' \
   $'' \
   $'un texte proposé suit ; une clause réécrite ou vidée reste, et se dit restée en français'
 prouver $'V40E — un contrat signé change de clauses' modules/socle/moteur/core-2.js \
@@ -39618,8 +39618,8 @@ prouver $'V39S — « Retirer » déborde sur le montant de l\'écart' web/publi
   $'' \
   $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
 prouver $'V39T — la facture qui reçoit l\'arrondi ne le dit pas' modules/socle/ecrans/entreprise/app-1.js \
-  $'${solde && d === parts[parts.length - 1][0] ? `<div' \
-  $'${false ? `<div' \
+  $'${ecart ? `<div class="small muted">${ecart > 0' \
+  $'${false ? `<div class="small muted">${ecart > 0' \
   $'au téléphone, et un paiement pour deux factures : le millime se solde sur la dernière'
 prouver $'V40Q — « Avant d\'envoyer » tait la clause restée en français' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (clausesFr.length) points.push(' \
@@ -40361,6 +40361,70 @@ prouver $'V48P — un mois déposé en crédit se dit aussi « à payer »' modu
   $'tva: ou(d.net, x.toPay),' $'tva: ou(null, x.toPay),' $'un mois déposé en crédit n\'est pas « à payer »'
 prouver $'V48Q — la ligne du mois mélange nos pièces et le dépôt' modules/socle/ecrans/entreprise/app-2.js \
   $'${selon(m).tva ? `<strong>${montantCompta(selon(m).tva)}</strong>`' $'${m.toPay ? `<strong>${montantCompta(m.toPay)}</strong>`' $'la page TVA de janvier part du crédit déposé en décembre'
+
+# Un total convenu, le même partout (1.390.399 ; docs/facture-electronique.md)
+prouver $'V49A — le pour cent d\'une remise s\'écrit en six signes dans le fichier El Fatoora' web/public/v10/teif.js \
+  $'k = n >= 10 ? 100 : 1000;' \
+  $'k = 1000;' \
+  $'le pour cent d\'une remise tient dans les cinq signes du schéma, d\'où qu\'il vienne'
+prouver $'V49B — un total convenu fait refuser le fichier El Fatoora (vu par le tirage au hasard)' web/public/v10/teif.js \
+  $'k = n >= 10 ? 100 : 1000; return' \
+  $'k = 1000; return' \
+  $'écran, serveur, avoir et fichier El Fatoora : 400 factures tirées au hasard'
+prouver $'V49C — une ligne à FODEC porte deux taxes dans le fichier El Fatoora' web/public/v10/teif.js \
+  $'        alc,\n        el(\'LinMoa\'' \
+  $'        l.fodec === true && t.fodec > 0 ? el(\'LinTax\', {}, [el(\'TaxTypeName\', { code: \'I-1603\' }, \'FODEC\'), el(\'TaxDetails\', {}, [el(\'TaxRate\', {}, tauxTeif(t.fodecRate))])]) : null,\n        alc,\n        el(\'LinMoa\'' \
+  $'une ligne qui porte la FODEC : une seule taxe sur la ligne (sa TVA), la FODEC dite en texte et comptée au pied'
+prouver $'V49D — le fichier El Fatoora répartit la remise à sa façon : la base d\'un taux n\'est plus la somme de ses lignes' modules/socle/moteur/core-1.js \
+  $'        l.net = remisee;   //' \
+  $'        //' \
+  $'écran, serveur, avoir et fichier El Fatoora : 400 factures tirées au hasard'
+
+# Ce qui suit un total convenu, un arrondi soldé, un contrat retouché (1.390.399 ; docs/facture-details.md)
+prouver $'V49E — l\'avoir d\'une facture en euros à total convenu repasse sa remise en pour cent' modules/socle/ecrans/entreprise/app-1.js \
+  $'C.remiseEnMontant(doc) && !deSaFacture)' \
+  $'C.remiseEnMontant(doc))' \
+  $'un avoir neuf qui choisit une facture en euros à total convenu fait le même total qu\'elle'
+prouver $'V49F — le client qui a donné 86 se fait rendre 86,001' modules/socle/moteur/core-1.js \
+  $'    const e = brut ? sommeEcarts(inv) : 0;\n' \
+  $'    const e = 0;\n' \
+  $'on ne rend que ce que le client a donné : 86,000 partout, puis la facture et son compte à zéro'
+prouver $'V49G — un avoir sans le timbre laisse un millime à rendre' modules/socle/moteur/core-1.js \
+  $' || (millimes(brut) && !millimes(sans))) ? e : 0;' \
+  $') ? e : 0;' \
+  $'un avoir sans le timbre laisse 85,000 à rendre ; un avoir partiel, son montant ; un millime gardé se rend avec le reste'
+prouver $'V49H — l\'argent rendu laisse un millime au compte du client' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (rend && apresP.ecartDefait && !apresP.remaining) inv.payments.push(' \
+  $'if (false) inv.payments.push(' \
+  $'il a donné 86 pour 86,001 et rapporte tout : on lui rend 86, l\'arrondi se défait, son compte est à zéro'
+prouver $'V49I — deux écarts d\'un dinar passent en se compensant' serveur/v10/lecture.ts \
+  $'    if (abs(r.montant) > limite) return false;\n' \
+  $'' \
+  $'soldé, il paie la facture sans argent ; hors limite, sans son paiement ou sur un achat, il est refusé en entier'
+prouver $'V49J — la clause tapée redevient la phrase de SkanFact' modules/socle/moteur/core-2.js \
+  $'(tapees.includes(k) || !estClauseProposee(k, ecrites[k]))' \
+  $'!estClauseProposee(k, ecrites[k])' \
+  $'reste la sienne, même quand elle redit mot pour mot une variante de SkanFact ; sans la marque, le texte proposé suit'
+prouver $'V49K — l\'éditeur ne retient pas la clause tapée' modules/socle/ecrans/entreprise/app-1.js \
+  $'=== C.clausesProposees(doc, company())[k] ? autres : [...autres, k];' \
+  $'=== C.clausesProposees(doc, company())[k] ? autres : autres;' \
+  $'la clause de paiement qu\'on corrige reste corrigée, après une ligne changée et une page rouverte ; « Revenir aux textes proposés » la rend'
+prouver $'V49L — « Total voulu » sur une proforma tait le timbre de la facture' modules/socle/ecrans/entreprise/app-1.js \
+  $' : isProforma ? C.convertDoc(p, \'facture\', company(), C.today(), clientById(doc.clientId)) : p, company());' \
+  $' : p, company());' \
+  $'sur une proforma sans timbre, « Total voulu » dit ce que la facture fera ; avec le timbre, il n\'y a rien à dire'
+prouver $'V49M — l\'arrondi de deux factures tout entier sur une seule' modules/socle/moteur/core-1.js \
+  $'courtes.forEach(p => { p.ecart = p.manque;' \
+  $'[derniere].forEach(p => { p.ecart = round3(courtes.reduce((s, c) => s + c.manque, 0));' \
+  $'un paiement pour plusieurs factures : à chacune son arrondi, sur un vrai paiement, ou rien'
+prouver $'V49N — la facture qui ne reçoit rien reçoit deux fois son paiement d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'.concat(porteur ? [] : [paye],' \
+  $'.concat([paye],' \
+  $'un paiement de 86 pour une facture entière et une autre restée due d\'un millime : chacune a le sien, les deux sont payées'
+prouver $'V49O — l\'avoir qui vient de reprendre sa facture en euros demande de vérifier ses montants' modules/socle/ecrans/entreprise/app-1.js \
+  $' && JSON.stringify(doc.lines) !== lignesReprises && doc.lines.some(' \
+  $' && doc.lines.some(' \
+  $'un avoir neuf qui choisit une facture en euros à total convenu fait le même total qu\'elle'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

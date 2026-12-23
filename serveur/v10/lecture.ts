@@ -84,15 +84,17 @@ function verifierEcarts(liste: unknown[], lus: ReglementSaisi[], numero: string,
   if (!lus.some((r) => r.compte === ECART)) return;
   const { LIMITE_ECART } = codeDeLEcran<{ LIMITE_ECART: number }>('core.js');
   const abs = (x: bigint) => (x < 0n ? -x : x), pris = new Set<string>();
-  const total = lus.reduce((t, r) => t + (r.compte === ECART ? abs(r.montant) : 0n), 0n);
-  const bon = lus.every((r, i) => {
+  // (1.390.399) Chacun dans la limite, et leur somme avec les signes : celui d'un remboursement défait celui de l'encaissement.
+  const limite = depuisTexte(String(LIMITE_ECART), decimales), total = lus.reduce((t, r) => t + (r.compte === ECART ? r.montant : 0n), 0n);
+  const bon = abs(total) <= limite && lus.every((r, i) => {
     if (r.compte !== ECART) return true;
+    if (abs(r.montant) > limite) return false;
     const p = liste[i], de = estObjet(p) ? String(p.ecartDe ?? '') : '';
     if (pris.has(de) || r.rejetDe || !lus.some((x) => x.ref === de && x.compte !== ECART && !x.rejetDe)) return false;
     pris.add(de);
     return true;
   });
-  if (!bon || refus !== 'v10.reglement' || devise !== 'TND' || total > depuisTexte(String(LIMITE_ECART), decimales)) throw new Refus('v10.reglement_ecart', { valeurs: { numero } });
+  if (!bon || refus !== 'v10.reglement' || devise !== 'TND') throw new Refus('v10.reglement_ecart', { valeurs: { numero } });
 }
 export function lirePaiements(paiements: unknown, numero: string, decimales: number, devise: string, refus: RefusPaiement = 'v10.reglement'): ReglementSaisi[] {
   const liste = Array.isArray(paiements) ? paiements : [];

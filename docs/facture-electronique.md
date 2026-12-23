@@ -21,6 +21,12 @@ l'ajouter, **jamais le changer ni l'effacer**. C'est lui qui sera signé et envo
 suivantes), et gardé dix ans (`05` § 3.8). Un ticket de caisse n'a pas de fichier (**À VÉRIFIER** avec la
 TTN : les tickets sont-ils concernés ?).
 
+*(1.390.399)* Le schéma ne prend que **cinq signes** pour un pour cent : passé dix, il s'écrit à deux décimales (« 11.37 »). Un
+« Total voulu », un pour cent tapé à trois décimales ou deux remises cumulées en faisaient six, et le fichier aurait été refusé.
+Il n'accepte aussi **qu'une taxe par ligne**, sa TVA : la ligne qui porte la FODEC le dit en texte libre (`LinFtx`, « FODEC 1 % »),
+et la taxe se compte au pied (I-1603). Le montant net de chaque ligne (I-171) est la part que le calcul de la pièce a comptée
+(`net` de `computeTotals`) : la base d'un taux est la somme de ses lignes, au millime.
+
 **F3. Soumise, le contrôle passe avant le numéro** (`01` § 6). Une pièce dont le fichier serait refusé
 (le matricule de l'entreprise ou l'identifiant du client incomplet, une devise sans code ISO, une pièce
 sans ligne) ne s'émet pas. L'écran le dit **avant la confirmation**, dans la fenêtre de la v10 (« Avant
@@ -236,6 +242,9 @@ repropose pour les suivantes.
   qui n'est pas soumise. Trois écrans, regardés le 05/10/2026.
 - `tests/v10/espace-client.test.ts` : une pièce réduite à ce qu'elle imprime (la référence et le QR
   compris) s'imprime exactement comme la pièce entière.
+- `tests/moteur/total-convenu-partout-1390-399.test.ts` (1.390.399) : 400 factures à total convenu tirées au hasard (la graine est
+  fixe ; plusieurs taux, remise par ligne, FODEC, timbre, devise) et l'avoir qui annule chacune : le même total au millime à
+  l'écran, au serveur et dans le fichier, et le schéma officiel accepte tous les fichiers.
 
 ## Reste à faire (`05` § 3.1 et 3.2 ; vision § 5)
 
@@ -243,6 +252,9 @@ repropose pour les suivantes.
   DigiGo quand l'adhésion est là (S7).
 - Brancher la vraie TTN quand l'accès de test est là (T7) ; l'archivage dix ans de la facture validée (`05`
   § 3.8 : elle est gardée ; la durée et l'effacement au bout, à écrire).
+- **Les fichiers gardés avant la 1.390.399** que le schéma refuserait (une ligne à FODEC ; un pour cent de remise de six signes) :
+  un fichier gardé ne se réécrit jamais. La facture électronique est « à venir » en production (son réglage par défaut,
+  `serveur/a-venir.ts`). Avant de l'ouvrir, compter ces fichiers et décider s'ils se refont tant qu'ils ne sont pas signés.
 - « Tes premiers pas » : l'adhésion à El Fatoora expliquée pas à pas, avec le lien.
 - **À VÉRIFIER** avec la TTN (`05` § 3.1) : la version du schéma en vigueur, les tickets de caisse,
   l'acompte, la note d'honoraires (I-13), ce que devient une facture refusée ; le code de pays d'un client à l'étranger
