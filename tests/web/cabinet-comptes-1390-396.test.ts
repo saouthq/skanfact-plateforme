@@ -137,7 +137,7 @@ describe('1.390.396 — les comptes d\'un dossier au plan repris', () => {
     await expect.poll(titre, { timeout: 15_000 }).toBe('Réunir ces comptes ?');
     expect((await fenetre.locator('#rc-t tbody tr').allInnerTexts()).map((x) => net(x).replace(/ \d.*$/, ''))).toEqual(['Personnel, rémunérations dues', 'CNSS à payer', 'IRPP retenu sur les salaires', 'TFP et FOPROLOS à payer']);
     // Rien n'est déposé : le premier jour ouvert est en janvier ; l'écriture attend pourtant la dernière du 425, fin août.
-    expect(await fenetre.locator('#rc-jour').inputValue()).toBe('2025-08-31');
+    expect(await fenetre.locator('#rc-jour').inputValue()).toBe('31/08/2025');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-comptes-3-reunir.png') });
     await fenetre.getByRole('button', { name: 'Écrire au brouillard', exact: true }).click();
     await expect.poll(toast, { timeout: 15_000 }).toMatch(/^L'écriture qui réunit ces comptes est au brouillard : relis-la, puis valide-la\.$/);
