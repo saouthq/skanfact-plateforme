@@ -19,6 +19,8 @@ describe('1.390.392 : la mention du timbre, à l\'écran', () => {
     const { ent, emettre } = await a.entreprise(jeton, { societe: { name: 'Studio Kairos', formeJuridique: 'physique', efacture: true }, objets: [['clients', olive], ['documents', piece('f1', {})],
       ['documents', piece('d1', { type: 'devis', number: 'DEV-2026-001', status: 'envoyé' })]] });
     await emettre('f1', '1191.000');
+    // (Y28) Émise avant cette version : elle n'a pas l'identité du jour de son émission, et lit la forme juridique du jour.
+    await a.admin.query(`update socle.dossier_v10 set contenu = contenu - 'identite' where entreprise = $1 and cle = 'f1'`, [ent]);
     const scelle = async () => ({
       piece: (await a.admin.query('select to_jsonb(p) p from ventes.piece p where entreprise = $1 and ref_v10 = $2', [ent, 'f1'])).rows[0]?.p,
       teif: (await a.api('GET', `/entreprises/${ent}/dossier-v10/f1/teif`, jeton)).corps,

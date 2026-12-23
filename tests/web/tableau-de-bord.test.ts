@@ -362,7 +362,8 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     const erreurs: string[] = [];
     p.on('pageerror', (e) => erreurs.push(e.message));
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/production`);
-    await expect.poll(() => p.locator('#page-bord .a-phrase').innerText().catch(() => ''), { timeout: 20_000 }).toBe('Ton portefeuille est vide. Pour le remplir :');
+    // L'écran pose l'espace insécable avant « : » juste après le dessin : l'essai lit la phrase, pas son espace.
+    await expect.poll(() => p.locator('#page-bord .a-phrase').innerText().then((t) => t.replace(/[\u00a0\u202f]/g, ' ')).catch(() => ''), { timeout: 20_000 }).toBe('Ton portefeuille est vide. Pour le remplir :');
     await p.waitForTimeout(1500);
     const vues = await p.evaluate(() => (window as unknown as { phrasesVues: string[] }).phrasesVues);
     expect(vues.length).toBeGreaterThan(0);

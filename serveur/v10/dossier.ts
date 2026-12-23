@@ -26,7 +26,7 @@ import { controlerCommandes, controlerEncours, controlerReceptions, controlerRem
 import { archiveVisible, coutsGardes, marqueEcrivable, mesRoles, permet, verifierEcriture, voitLesCouts } from './droits.ts';
 import { suivreAchats } from './achats.ts';
 import { suivreIdentite } from './identite.ts';
-import { garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
+import { ecrireLesComptesDeLaPaie, garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
 import { garderLaNumerotation, reprendreAvantEmission, SERIE_V10 } from './numerotation.ts';
 import { archiveSansIdentite, ribGarde } from '../paie/identite.ts';
 import { planChange } from '../compta/suivre.ts';
@@ -36,7 +36,7 @@ import { garderLaComptaConfiee, reecrireToutLeBrouillard, suivreFacturesDeTicket
 import { ecrireFamilleDeVente } from '../compta/ventes.ts';
 import { verifierDejaAuLivre } from '../ventes/porte.ts';
 import { canonique, deviseV10 as devise, enNombreV10, estJour, estObjet, lirePaiements, nombreEnTexte, PLAFOND_UNITES, type Json } from './lecture.ts';
-import { adresseImprimee, commeLaV10, ecartAvecLeServeur, fichierTeif, manquesAvantNumero } from './teif.ts';
+import { adresseImprimee, commeLaV10, ecartAvecLeServeur, fichierTeif, identiteALEmission, manquesAvantNumero } from './teif.ts';
 import './textes.ts';
 
 export { enNombreV10, nombreEnTexte };
@@ -111,6 +111,15 @@ function verifierPiece(avant: Json | null, apres: Json | null, serveur: boolean)
   }
   // Un brouillon ne devient émis QUE par le serveur (la numérotation légale, 01 R9).
   if (emise(apres) || (apres && typeof apres.number === 'string' && apres.number !== '')) throw new Refus('v10.emission_par_le_serveur');
+}
+
+// (1.390.392, Y28) L'identité figée d'une pièce émise appartient au serveur : ce qu'un écran envoie ne la pose, ne la change ni ne
+// la retire (une page ouverte avant elle renvoie la pièce sans elle : elle reste, et l'envoi passe).
+function identiteTenue(avant: unknown, apres: unknown): unknown {
+  if (!estObjet(apres)) return apres;
+  const tenue = estObjet(avant) && emise(avant) && PIECES_LEGALES.includes(String(avant.type)) ? avant.identite : undefined;
+  if (tenue === undefined && apres.identite === undefined) return apres;
+  return { ...apres, identite: tenue };
 }
 
 // (1.390.392) La facture d'un ticket (`facturesDeTickets`, serveur/caisse/facturer.ts) : le serveur l'écrit, seul. D'un écran, elle
@@ -333,6 +342,8 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
     }
     // (1.390.222) Qui ne voit pas les coûts ne les écrit pas : il les a reçus sans (droits.ts, `sansCouts`), et ce qu'il
     // renvoie garde ceux du serveur.
+    // (1.390.394) Le compte d'un salaire payé, de même : qui ne lit pas les comptes, le serveur l'écrit pour lui.
+    if (!permet(roles, 'tresorerie.comptes.voir', false)) await ecrireLesComptesDeLaPaie(tx, entreprise, changements, actuels);
     if (!voitLesCouts(roles)) for (const c of changements) c.contenu = coutsGardes(c.collection, c.cle, actuels.get(`${c.collection}/${c.cle}`)?.contenu, c.contenu);
   }
   // (1.266.7 ; 16 § 10.1, point 13) Le RIB qu'un cabinet n'a pas lu (il le reçoit masqué), il ne l'écrit pas : la fiche
@@ -368,6 +379,7 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   for (const c of changements) {
     const a = actuels.get(`${c.collection}/${c.cle}`);
     if (c.collection === 'documents') {
+      c.contenu = identiteTenue(a?.contenu, c.contenu);
       verifierPiece(estObjet(a?.contenu) ? a.contenu : null, estObjet(c.contenu) ? c.contenu : null, options.serveur === true);
       await suivreReglements(tx, entreprise, utilisateur, c.cle, estObjet(c.contenu) ? c.contenu : null);
     }
@@ -704,7 +716,10 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
     ...(seuilLu ? { seuilRetenue: Number(seuilLu.valeur) / 1000 } : {}),
     ...(fodecLu ? { fodecRate: enNombreV10(versTexte(BigInt(fodecLu.valeur as string | number), 4)) } : {}),
     // La pièce émise avec un accord porte les deux noms (03 D11).
-    ...(accord ? { accordEncours: accord } : {}), ...(accordRemise ? { accordRemise } : {}) };
+    ...(accord ? { accordEncours: accord } : {}), ...(accordRemise ? { accordRemise } : {}),
+    // (1.390.392, Y28) L'identité du client et de l'entreprise, telle qu'à cet instant dans les fiches du serveur, jamais telle que
+    // l'écran l'envoie : la pièce se réimprime avec elle. Un ticket s'imprime à la caisse, sans elle.
+    identite: ticket ? undefined : identiteALEmission(comptoir ? null : client, societe) };
   // 6. Le fichier de la facture électronique, écrit maintenant et gardé (jamais réécrit) ; ses montants
   //    sont ceux que le serveur vient de sceller, sinon rien n'est émis. Une entreprise non soumise dont
   //    la fiche ne permet pas le fichier émet quand même : il s'écrira à la main, comme dans la v10.

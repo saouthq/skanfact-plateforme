@@ -36,6 +36,11 @@ describe('1.390.388 : la ville et le pays s\'impriment', () => {
       [{ address: '12 rue X\n1000', city: 'Tunis' }, '12 rue X\n1000 Tunis'],
       [{ address: '12 rue X\nF-69003', city: 'Lyon', country: 'France' }, '12 rue X\nF-69003 Lyon\nFrance'],
       [{ address: '12 rue Mercière, 69002', city: 'Lyon' }, '12 rue Mercière, 69002 Lyon'],
+      // (1.390.392) La case « Ville » qui porte aussi le pays : chaque morceau se cherche à part, seul le nouveau s'ajoute.
+      [{ address: 'Torstraße 1\n10119 Berlin\nGermany', city: '10119 Berlin, Germany' }, 'Torstraße 1\n10119 Berlin\nGermany'],
+      [{ address: 'Torstraße 1, 10119 Berlin', city: 'Berlin, Germany' }, 'Torstraße 1, 10119 Berlin\nGermany'],
+      [{ address: 'Torstraße 1', city: '10119 Berlin, Germany' }, 'Torstraße 1\n10119 Berlin, Germany'],
+      [{ address: '12 rue X\nF-69003', city: 'Lyon, France', country: 'France' }, '12 rue X\nF-69003 Lyon, France'],
       // Le code postal que seule la case « Ville » connaît ne se perd pas.
       [{ address: 'Oranienstraße 12, Berlin', city: '10969 Berlin' }, 'Oranienstraße 12, Berlin\n10969 Berlin'],
       [{ address: '', city: 'Sfax' }, 'Sfax'], [{ address: '3 rue Y\nFrance', city: '', country: 'France' }, '3 rue Y\nFrance'],

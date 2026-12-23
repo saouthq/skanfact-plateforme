@@ -10,7 +10,7 @@ export { reecrireLesVentesAvant, suivreVentesAvant } from './avant.ts';
 export { suivreFacturesDeTickets } from './facture-ticket.ts';
 // (1.357.6) Le compte de trésorerie d'un règlement, tel que les livres le choisissent : la Caisse s'en sert pour savoir ce
 // qui passe par son tiroir (`suivreLeTiroir`) — deux chemins, un compte.
-export { compteDeTresorerie, lirePlan, type PlanDuDossier } from './plan.ts';
+export { compteAEcrire, compteDeTresorerie, lirePlan, type PlanDuDossier } from './plan.ts';
 // (1.390.354) Le plan changé (celui de l'entreprise, ou les comptes de son cabinet quand elle lui confie sa comptabilité) :
 // tout le brouillard le suit.
 export { reecrireToutLeBrouillard } from './reecrire.ts';

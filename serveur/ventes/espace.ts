@@ -45,6 +45,8 @@ export const CHAMPS_PIECE = [
   // recalculait la pièce sans sa FODEC, ses prix TTC, son export ni son seuil de retenue, et imprimait un autre total.
   // Un champ que `computeTotals` ou le gabarit apprend à lire s'ajoute ici : tests/v10/espace-client.test.ts le vérifie.
   'fodecRate', 'prixTtc', 'export', 'seuilRetenue',
+  // (1.390.392, Y28) L'identité figée à l'émission : les mêmes champs que les deux fiches, réduits par les mêmes listes.
+  'identite',
 ] as const;
 // La remise d'une ligne (`discount`), sa FODEC (`fodec`), et les titres de section (`kind`) : au calcul aussi.
 export const CHAMPS_LIGNE = ['label', 'description', 'qty', 'unit', 'unitPrice', 'vatRate', 'noDiscount', 'discount', 'fodec', 'kind'] as const;
@@ -65,6 +67,10 @@ export const nettoyerClient = (client: unknown) => garder(client, CHAMPS_CLIENT)
 export function nettoyerPiece(document: unknown): Objet {
   const d = garder(document, CHAMPS_PIECE);
   for (const [cle, champs] of Object.entries(SOUS_CHAMPS)) if (objet(d[cle])) d[cle] = garder(d[cle], champs);
+  if (objet(d.identite)) {
+    const { entiere, societe, client } = d.identite;
+    d.identite = { ...(entiere === true ? { entiere } : {}), ...(objet(societe) ? { societe: nettoyerSociete(societe) } : {}), ...(objet(client) ? { client: garder(client, [...CHAMPS_CLIENT, 'adresseFigee']) } : {}) };
+  }
   if (Array.isArray(d.lines)) d.lines = d.lines.map((l) => garder(l, CHAMPS_LIGNE));
   if (Array.isArray(d.bonsLivraison)) d.bonsLivraison = d.bonsLivraison.map((b) => garder(b, ['number']));
   return d;

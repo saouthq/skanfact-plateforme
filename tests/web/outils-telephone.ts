@@ -85,15 +85,15 @@ export async function monterTelephone(nom: string, dependances?: Options, reglag
     if (r.motif) throw new Error(String(r.motif));
   };
 
-  // Un cabinet neuf ; `relie` : le dossier de l'artisan lui est confié, et il l'a accepté.
-  const comptable = async (a: Artisan, relie = true) => {
+  // Un cabinet neuf ; `relie` : le dossier de l'artisan lui est confié, et il l'a accepté (sans la paie, sauf `perimetre`).
+  const comptable = async (a: Artisan, relie = true, perimetre?: string[]) => {
     const email = `cabinet-${++n}-${Date.now()}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email, nom: 'Sonia Ennour', motDePasse: 'Un-bon-mot-de-passe' });
     const jeton = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).jeton);
     await api('POST', '/moi/code', jeton, { methode: 'application' });
     const cab = await api('POST', '/cabinets', jeton, { nom: 'Cabinet Ennour' });
     if (relie) {
-      const { mandat, motif } = await api('POST', `/entreprises/${a.ent}/mandat`, a.jeton, { codeCabinet: String(cab.code) });
+      const { mandat, motif } = await api('POST', `/entreprises/${a.ent}/mandat`, a.jeton, { codeCabinet: String(cab.code), ...(perimetre ? { perimetre } : {}) });
       if (!mandat) throw new Error(`le mandat est refusé : ${String(motif)}`);
       await api('POST', `/cabinets/${String(cab.id)}/mandats/${String(mandat)}/accepter`, jeton);
     }

@@ -48,6 +48,13 @@ mêmes données que son client.
   faire l'export complet. Il corrige un **compte** avant validation, jamais un montant d'une pièce.
 - **C7. Le périmètre du mandat décide** (`03` § 3.4) : comptabilité, déclarations, saisie des
   achats, paie (décochée par défaut).
+  (1.390.394) **Il vaut aussi pour ce que l'entreprise envoie.** Sans la paie, tout ce qui part vers un comptable la porte
+  en totaux, sans le nom ni le net d'un salarié : l'état de rapprochement (le message et le fichier : « 5 salaires d'avril
+  2029 : − 6 302,996 DT », `mouvementsSansNoms`), les écritures en CSV, le FEC et le grand livre (`paieEnTotaux` : les
+  mêmes pièces, les mêmes numéros, les mêmes soldes que les livres nominatifs), les messages « Le dire à mon comptable » de
+  la Paie. L'e-mail des écritures et le lien du mois vont à quelqu'un hors du mandat : toujours en totaux. L'écran de
+  l'entreprise garde ses noms, et dit ce que portent ses fichiers ; le détail nominatif reste un geste voulu, dans la Paie
+  (journal de paie, fichier CNSS). Un nouvel export vers le comptable passe par `pourLeComptable()`.
 - **C8. Avec un mandat de comptabilité, c'est le cabinet qui valide le mois** (`03` § 2) ; le client
   voit l'état et peut le demander.
 
