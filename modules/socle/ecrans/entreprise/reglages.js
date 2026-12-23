@@ -1105,8 +1105,10 @@
       if (!raison || !carte || carte.classList.contains('courante') || carte.querySelector('.rg-conseil')) return;
       const tete = carte.querySelector('.abo-offre-tete');
       if (tete) tete.insertAdjacentHTML('beforeend', `<span class="abo-badge rg-conseil" title="${h(raison)}">Conseillée pour toi</span>`);
+      // (1.390.391) À la suite de « pour qui », jamais une ligne de plus : les cartes partagent leurs lignes (abonnement.css), et
+      // la liste de ce que l'offre comprend passait par-dessus « Choisir Complet à l'année ».
       const pour = carte.querySelector('.abo-pour');
-      if (pour) pour.insertAdjacentHTML('afterend', `<p class="abo-pour rg-conseil-raison">${h(raison)}</p>`);
+      if (pour) pour.insertAdjacentHTML('beforeend', ` <span class="rg-conseil-raison">${h(raison)}</span>`);
     };
     poser();
     try { new MutationObserver(poser).observe(el, { childList: true, subtree: true }); } catch (_) { /* sans observateur : posée une fois */ }

@@ -18,7 +18,7 @@ import { peut } from '../porte/porte.ts';
 import { tracer } from '../trace.ts';
 import { demanderPaiementAbonnement } from '../v10/paiement.ts';
 import { nettoyerClient, nettoyerSociete, vueDePiece, type PieceLue } from '../ventes/espace.ts';
-import { echeanceDe, estJour, etatAbonnement, graceDe, joursEntre, relancesDu, type Etat, type Faits } from './etat.ts';
+import { echeanceDe, estJour, etatAbonnement, graceDe, joursEntre, relancesDu, type Etat, type Faits, type Offre, type Periodicite } from './etat.ts';
 import { faitsDe } from './condition.ts';
 import { ceQueLOffreCompte, modulesFermes, modulesFermesPourMoi } from './offre.ts';
 import { htDeLaPeriode, lireLignesEnPlus, netDUneOffre, periodeDeLaFacture } from './factures.ts';
@@ -44,6 +44,28 @@ type ContenuPourAbonne = {
 const prixDesAjouts = async (tx: Transaction, jour: string) =>
   ((await tx.query('select plateforme.prix_options_du_jour($1::date) p', [jour])).rows[0].p as { option: string; periodicite: string; montantHt: string }[])
     .map((p) => ({ ...p, montantHt: versTexte(BigInt(p.montantHt), 3) }));
+
+// (1.390.391) La facture entière d'une offre : son prix au premier jour de la période, ce qui s'ajoute (un module acheté seul,
+// ce qui dépasse l'offre), la remise, et le net, par le calcul de la préparation. Rien quand un prix manque (la base le refuse)
+// ou pour qui ne gère pas l'abonnement : l'onglet s'ouvre quand même, et l'écran dit « précisé sur la facture ».
+async function factureDUneOffre(tx: Transaction, ent: string, societe: Json | null, offre: Offre, periodicite: Periodicite, jour: string, debut: string) {
+  let brut: { prixHt?: unknown; enPlus?: unknown; remise?: unknown } | null = null;
+  await tx.query('savepoint facture_offre');
+  try {
+    brut = (await tx.query('select plateforme.ma_prochaine_facture($1, $2, $3, $4::date, $5::date) v', [ent, offre, periodicite, jour, debut])).rows[0]?.v;
+    await tx.query('release savepoint facture_offre');
+  } catch (e) {
+    await tx.query('rollback to savepoint facture_offre');
+    if ((e as { code?: unknown }).code !== '42501') throw e;
+  }
+  if (typeof brut?.prixHt !== 'string' || !/^\d+$/.test(brut.prixHt)) return null;
+  const prixHt = BigInt(brut.prixHt), enPlus = lireLignesEnPlus(brut.enPlus), remise = lireRemise(brut.remise);
+  return {
+    prixHt: versTexte(prixHt, 3), montantHt: versTexte(htDeLaPeriode(prixHt, enPlus, remise), 3), remise: remise?.taux ?? null,
+    enPlus: enPlus.map((l) => ({ option: l.option, quantite: l.quantite, montantHt: versTexte(BigInt(l.quantite) * l.prixHt, 3) })),
+    net: netDUneOffre(societe ?? {}, offre, periodicite, prixHt, jour, remise, enPlus).net,
+  };
+}
 
 // Les règles de l'abonnement telles qu'elles valent pour CETTE entreprise (0104) : les relances du jour, la grâce de son
 // échéance, et la durée de son essai (du jour où il a commencé à celui où il finissait alors). Aucune : rien (l'écran ne
@@ -99,22 +121,22 @@ export function routesAbonnement(ctx: Contexte): Route<never>[] {
       const f = await faitsDe(tx, ent);
       const etat: Etat = f ? etatAbonnement(f, jour) : { etat: 'hors', raison: 'inconnu' };
       // Les prix hors taxes, en texte décimal (l'argent ne sort jamais en millimes bruts).
-      // `net` (1.119.0) : ce que sa facture coûtera, TVA et timbre compris, par le moteur de l'entreprise SkanFact (sa
+      // `net` (1.119.0) : ce que l'offre seule coûtera, TVA et timbre compris, par le moteur de l'entreprise SkanFact (sa
       // fiche ne sort pas d'ici : seuls les montants partent). (1.390.388, Y23) Tant qu'elle n'est pas désignée, aux taux
-      // ordinaires d'une entreprise, et l'écran le dit (`netEstime`) : on ne s'engage pas sans lire un total. `netRemise` : la
-      // même facture, sa remise déduite.
+      // ordinaires d'une entreprise, et l'écran le dit (`netEstime`) : on ne s'engage pas sans lire un total. `facture`
+      // (1.390.391) : celle qu'il paierait en choisissant cette offre, ajouts et remise compris.
       const societe = (await tx.query('select plateforme.fiche_editeur_pour_prix() f')).rows[0]?.f as Json | null;
       // `remise` : celle de sa prochaine période (0106 : son groupe, ou son cabinet la première année), la plus forte, que
       // l'onglet dit avec sa raison ; rien pour qui ne gère pas l'abonnement (la base ne rend rien).
       const debutProchaine = f ? periodeDeLaFacture(f, f.periodicite ?? 'annuel', jour).debut : null;
       const remise = debutProchaine ? lireRemise((await tx.query('select plateforme.ma_remise($1, $2::date) r', [ent, debutProchaine])).rows[0]?.r) : null;
-      const prix = ((await tx.query('select plateforme.prix_du_jour($1::date) p', [jour])).rows[0].p as { offre: string; periodicite: string; montantHt: string }[])
-        .map((p) => {
-          const { offre, periodicite } = p, ht = BigInt(p.montantHt), lu = { ...p, montantHt: versTexte(ht, 3) };
-          if ((offre !== 'essentiel' && offre !== 'complet') || (periodicite !== 'annuel' && periodicite !== 'mensuel')) return lu;
-          const net = (r: typeof remise) => netDUneOffre(societe ?? {}, offre, periodicite, ht, jour, r).net;
-          return { ...lu, net: net(null), ...(remise ? { netRemise: net(remise) } : {}), ...(societe ? {} : { netEstime: true }) };
-        });
+      const prix = [];
+      for (const p of (await tx.query('select plateforme.prix_du_jour($1::date) p', [jour])).rows[0].p as { offre: string; periodicite: string; montantHt: string }[]) {
+        const { offre, periodicite } = p, ht = BigInt(p.montantHt), lu = { ...p, montantHt: versTexte(ht, 3) };
+        if ((offre !== 'essentiel' && offre !== 'complet') || (periodicite !== 'annuel' && periodicite !== 'mensuel')) { prix.push(lu); continue; }
+        prix.push({ ...lu, net: netDUneOffre(societe ?? {}, offre, periodicite, ht, jour).net, ...(societe ? {} : { netEstime: true }),
+          facture: f ? await factureDUneOffre(tx, ent, societe, offre, periodicite, jour, periodeDeLaFacture(f, periodicite, jour).debut) : null });
+      }
       const options = await prixDesAjouts(tx, jour);
       // Les prix à venir (0103), des offres et de ce qui s'ajoute : l'abonné les lit dès qu'ils sont préparés.
       const aVenir = ((await tx.query('select plateforme.prix_a_venir($1::date) p', [jour])).rows[0].p as { quoi: string; periodicite: string; aPartirDu: string; montantHt: string }[])
@@ -143,12 +165,8 @@ export function routesAbonnement(ctx: Contexte): Route<never>[] {
       // `prochaine` (1.118.0, 0170) : ce que dira la prochaine facture d'un abonnement qui se renouvelle, par la règle de
       // la facture et de la console (aRenouveler, htDeLaPeriode) ; rien quand un prix manque (rien ne s'invente).
       const r = f ? aRenouveler({ id: ent, etat, faits: f }, jour) : null;
-      const brutProchaine = r ? (await tx.query('select plateforme.ma_prochaine_facture($1, $2, $3, $4::date, $5::date) v', [ent, r.offre, r.periodicite, jour, r.debut])).rows[0]?.v as
-        { prixHt?: unknown; enPlus?: unknown; remise?: unknown } | null : null;
-      const prixProchaine = typeof brutProchaine?.prixHt === 'string' && /^\d+$/.test(brutProchaine.prixHt) ? BigInt(brutProchaine.prixHt) : null;
-      const remiseProchaine = r ? lireRemise(brutProchaine?.remise) : null;
-      const prochaineFacture = r && prixProchaine !== null ? { debut: r.debut, offre: r.offre, periodicite: r.periodicite,
-        montantHt: versTexte(htDeLaPeriode(prixProchaine, lireLignesEnPlus(brutProchaine?.enPlus), remiseProchaine), 3), remise: remiseProchaine?.taux ?? null } : null;
+      const sienne = r ? await factureDUneOffre(tx, ent, societe, r.offre, r.periodicite, jour, r.debut) : null;
+      const prochaineFacture = r && sienne ? { debut: r.debut, offre: r.offre, periodicite: r.periodicite, montantHt: sienne.montantHt, net: sienne.net, remise: sienne.remise } : null;
       // `rappels` (1.118.0, 0170) : les rappels déjà partis pour l'échéance qui vient, avec leur jour.
       const echeance = f ? echeanceDe(f) : null;
       const rappels = echeance ? ((await tx.query('select plateforme.mes_rappels($1, $2::date) v', [ent, echeance])).rows[0]?.v as { rang: string; le: string }[] ?? [])

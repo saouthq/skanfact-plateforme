@@ -666,8 +666,11 @@ cabinet s'applique ». Le détail par délégation, À VÉRIFIER aux entretiens 
 - **Le Cabinet** : les trois premiers dossiers tenus disent, avant la saisie, qu'ils ne coûtent rien.
 - **(1.390.388) Avant de s'engager** : la carte dit « à venir » pour ce que l'offre comprend et que l'écran n'ouvre pas encore
   (la facture électronique, le paiement en ligne : la même liste que le menu, `__aVenir`), sans changer ni l'offre ni son
-  prix. Le récapitulatif donne toujours le total TVA et timbre compris : la remise déduite quand il y en a une
-  (`netRemise`), et « aux taux ordinaires » tant que l'entreprise SkanFact n'est pas désignée (`netEstime`).
+  prix. Le récapitulatif donne le total TVA et timbre compris, « aux taux ordinaires » tant que l'entreprise SkanFact n'est
+  pas désignée (`netEstime`). (1.390.391) C'est celui de la facture entière (`facture`) : l'offre au prix du premier jour de
+  sa période, « Ce qui s'ajoute » (la paie, cinq salariés en plus) sur sa ligne, et la remise déduite ; « Prochaine facture »
+  suit le même calcul. Un prix qui manque se dit « précisé sur la facture », et l'onglet s'ouvre quand même. Le total de la
+  carte, lui, reste celui de l'offre seule.
 
 ## Revu à la souris (14/10/2026, C17 : les remises)
 

@@ -8270,6 +8270,7 @@ prouver "l'espace qui montre le devis d'un autre client" base/migrations/0292_de
   "$DV1"
 prouver "l'espace qui montre un devis en brouillon" base/migrations/0292_devis_tel_qu_envoye.sql \
   "       or (l.piece_v10 = d.cle and l.canal is not null
+         and l.devis_empreinte = ventes.empreinte_devis(d.contenu)
 " "       or (true
 " \
   "$DV1"
@@ -19602,7 +19603,7 @@ T121J="créer son compte : la jauge dit pendant la frappe ce qui manque, « Affi
 T121E="créer son compte : « Vérifie ton e-mail » tient au rechargement ; une adresse mal tapée se corrige, et le code part à la bonne"
 W121="Walid : en lecture seule, « Nouveau dossier client » refuse en le disant et mène à « Ton abonnement » d'un bouton"
 prouver 'abo 121 : le récapitulatif qui tait le total à régler' web/public/plateforme/abonnement-page.js \
-  "ttc = apresRemise || infos.netDe(offre, periodicite);" "ttc = undefined;" \
+  "ttc = facture ? facture.net : undefined, plus" "ttc = undefined, plus" \
   "$T121N"
 prouver 'abo 121 : l'\''essai qui ne dit pas ce qui vient ensuite' $AJ121 \
   "\${suite.aFaire === 'payer' && suite.periode" "\${false && suite.periode" \
@@ -19681,7 +19682,7 @@ prouver 'abo 122 : le renouvellement confirmé comme un choix d'\''offre' web/pu
   "          titre: renouvelle ? \`Renouveler \${esc(nom)}, \${dit}\` : \`\${esc(nom)}, \${dit}\`," "          titre: \`\${esc(nom)}, \${dit}\`," \
   "$T122R"
 prouver 'abo 122 : la prochaine facture sans son total TTC' web/public/plateforme/abonnement-page.js \
-  "\${netDeLaProchaine ? \`, soit" "\${false ? \`, soit" \
+  "\${p.net ? \`, soit" "\${false ? \`, soit" \
   "$T122R"
 prouver 'abo 122 : la prochaine facture qui tait le module acheté' web/public/plateforme/abonnement-page.js \
   '${modulesEnPlus.length && p.offre !== '"'"'complet'"'"' ? `, avec' '${false ? `, avec' \
@@ -38143,12 +38144,12 @@ prouver $'V28X — l\'offre coche une fonction à venir' web/public/plateforme/a
   $'      ...(false ? ' \
   $'« à venir » sur la facture électronique et le paiement en ligne tant qu\'ils ne sont pas ouverts, et le total avant le bouton'
 prouver $'V28Y — le total d\'une offre se tait tant que SkanFact n\'est pas désignée' serveur/abonnement/routes.ts \
-  $'          return { ...lu, net: net(null),' \
-  $'          return { ...lu, ...(societe ? { net: net(null) } : {}),' \
+  $'          facture: f ? await factureDUneOffre(' \
+  $'          facture: f && societe ? await factureDUneOffre(' \
   $'« à venir » sur la facture électronique et le paiement en ligne tant qu\'ils ne sont pas ouverts, et le total avant le bouton'
 prouver $'V28Z — la remise reste hors du total' serveur/abonnement/factures.ts \
-  $'jour, jour, prixHt, societe, remise });' \
-  $'jour, jour, prixHt, societe });' \
+  $'jour, jour, prixHt, societe, remise, enPlus });' \
+  $'jour, jour, prixHt, societe, enPlus });' \
   $'(Y23) sans l\'entreprise SkanFact désignée, le total se compte aux taux ordinaires d\'une entreprise'
 
 # 1.390.388 — des phrases qui disent vrai : l'aperçu du modèle (Y2 à Y5), payer sans lire les comptes (Y16), la pièce en partie (Y25).
@@ -38646,6 +38647,18 @@ prouver $'V32B — le lien d\'un devis part avant la dernière frappe' web/publi
   $'      await /** @type {any} */ (window).__enregistrerMaintenant?.();   // (1.390.391) le lien garde' \
   $'      // le lien garde' \
   $'le lien d\'un devis part avec la dernière frappe : il attend l\'enregistrement en cours'
+prouver $'V32C — « Total à régler » oublie la paie et les salariés en plus' serveur/abonnement/factures.ts \
+  $'jour, jour, prixHt, societe, remise, enPlus });' \
+  $'jour, jour, prixHt, societe, remise });' \
+  $'« Total à régler » compte ce qui s\'ajoute à l\'offre, comme la facture'
+prouver $'V32D — un prix qui manque ferme l\'onglet de l\'abonnement' serveur/abonnement/routes.ts \
+  $'    if ((e as { code?: unknown }).code !== \'42501\') throw e;' \
+  $'    throw e;' \
+  $'« Total à régler » compte ce qui s\'ajoute à l\'offre, comme la facture'
+prouver $'V32E — « Conseillée pour toi » pousse la liste par-dessus le bouton de l\'offre' modules/socle/ecrans/entreprise/reglages.js \
+  $'pour.insertAdjacentHTML(\'beforeend\', ` <span class="rg-conseil-raison">${h(raison)}</span>`);' \
+  $'pour.insertAdjacentHTML(\'afterend\', `<p class="abo-pour rg-conseil-raison">${h(raison)}</p>`);' \
+  $'« Total à régler » compte ce qui s\'ajoute à l\'offre, comme la facture'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -185,7 +185,21 @@
   // récapitulatif (1.121.0 : le prix, la remise, le total à régler, ce qui se passe ensuite) avec « Annuler » et la
   // confirmation : rien ne part au premier clic. Envoyé, l'onglet se redessine et dit ce qui a été choisi. Un refus se dit
   // dans le récapitulatif.
-  /** @typedef {{ prixDe: (offre: string, periodicite: string) => string | undefined, netDe: (offre: string, periodicite: string) => string | undefined, netRemiseDe: (offre: string, periodicite: string) => string | undefined, estime: boolean, remise: Remise | null, etat: Etat, enLigne: boolean, auto: boolean }} InfosChoix */
+  /** @typedef {{ prixHt: string, enPlus: { option: string, quantite: number, montantHt: string }[], net: string }} FactureDeLOffre */
+  // (1.390.391) Ce qui s'ajoute à l'offre sur cette facture, en toutes lettres : « la paie, 5 salariés en plus » ; et sa somme.
+  /** @param {FactureDeLOffre['enPlus']} lignes */
+  function ceQuiSAjoute(lignes) {
+    const noms = lignes.map((l) => {
+      const [genre = '', module = ''] = l.option.split('_'), dit = MODULES[module];
+      if (genre === 'module') return dit || module;
+      if (genre === 'rattrapage') return `${dit || module}, ouverte pendant la période en cours`;
+      const mot = (EN_PLUS.find((/** @type {any} */ x) => x.option === l.option) || {}).mot || [l.option];
+      return `${pl(l.quantite, mot[0], mot[1])} en plus`;
+    });
+    const somme = lignes.reduce((s, l) => { const [e = '0', d = ''] = l.montantHt.split('.'); return s + BigInt(e) * 1000n + BigInt((d + '000').slice(0, 3)); }, 0n);
+    return { noms: majuscule(noms.join(' ; ')), ht: `${somme / 1000n}.${String(somme % 1000n).padStart(3, '0')}`, uneFois: lignes.some((l) => l.option.startsWith('rattrapage_')) };
+  }
+  /** @typedef {{ prixDe: (offre: string, periodicite: string) => string | undefined, factureDe: (offre: string, periodicite: string) => FactureDeLOffre | null, estime: boolean, remise: Remise | null, etat: Etat, enLigne: boolean, auto: boolean }} InfosChoix */
   /** @param {HTMLElement} el @param {Outils} o @param {InfosChoix} infos */
   function brancherChoix(el, o, infos) {
     const offres = /** @type {HTMLElement | null} */ (el.querySelector('.abo-offres'));
@@ -208,25 +222,26 @@
       const b = /** @type {HTMLButtonElement} */ (x);
       b.onclick = () => {
         const [offre = '', periodicite = ''] = String(b.dataset.choisir).split(':');
-        const ht = infos.prixDe(offre, periodicite);
+        const facture = infos.factureDe(offre, periodicite), ht = facture ? facture.prixHt : infos.prixDe(offre, periodicite);
         if (!ht) return;
         fermer();
         b.setAttribute('aria-pressed', 'true');
         if (tete) tete.classList.remove('btn-primary');
         const nom = (OFFRES[offre] || { nom: offre }).nom, dit = periodicite === 'annuel' ? 'à l\'année' : 'au mois';
-        const par = periodicite === 'annuel' ? 'par an' : 'par mois';
         const actif = infos.etat.etat === 'actif';
-        // (1.390.388, Y23) Le total que la facture demandera : la remise déduite quand il y en a une (« avant la remise »
-        // laissait le calcul à faire), et aux taux ordinaires tant que l'entreprise SkanFact n'est pas désignée.
-        const apresRemise = infos.netRemiseDe(offre, periodicite), ttc = apresRemise || infos.netDe(offre, periodicite);
+        // (1.390.388, Y23) Le total que la facture demandera : (1.390.391) la pièce entière, avec ce qui s'ajoute et la remise,
+        // aux taux ordinaires tant que l'entreprise SkanFact n'est pas désignée. Inconnu (un prix manque) : la facture le précise.
+        const ttc = facture ? facture.net : undefined, plus = facture && facture.enPlus.length ? ceQuiSAjoute(facture.enPlus) : null;
+        const par = periodicite === 'annuel' ? 'par an' : 'par mois', parTotal = plus && plus.uneFois ? 'pour cette facture' : par;
         // (1.122.0) Le renouvellement de l'état (« Renouveler maintenant ») se dit comme tel, dans le même récapitulatif.
         const renouvelle = b.dataset.verbe === 'renouveler';
         const d = dialogue(el, {
           titre: renouvelle ? `Renouveler ${esc(nom)}, ${dit}` : `${esc(nom)}, ${dit}`,
           corps: `<dl class="abo-recap">
               <div><dt>Abonnement ${esc(nom)}</dt><dd>${esc(montant(ht))} HT ${par}</dd></div>
-              ${infos.remise ? `<div><dt>Remise de ${esc(String(infos.remise.taux))} %</dt><dd>${apresRemise ? 'déduite du total' : 'déduite sur la facture'}</dd></div>` : ''}
-              ${ttc ? `<div class="abo-recap-total"><dt>Total à régler${infos.remise && !apresRemise ? ', avant la remise' : ''}<span>TVA et timbre fiscal compris${infos.estime ? ', aux taux ordinaires' : ''}</span></dt><dd>${esc(montant(ttc, true))} ${par}</dd></div>`
+              ${plus ? `<div class="abo-recap-plus"><dt>Ce qui s'ajoute<span>${esc(plus.noms)}</span></dt><dd>${esc(montant(plus.ht))} HT ${parTotal}</dd></div>` : ''}
+              ${infos.remise ? `<div><dt>Remise de ${esc(String(infos.remise.taux))} %</dt><dd>${ttc ? 'déduite du total' : 'déduite sur la facture'}</dd></div>` : ''}
+              ${ttc ? `<div class="abo-recap-total"><dt>Total à régler<span>TVA et timbre fiscal compris${infos.estime ? ', aux taux ordinaires' : ''}</span></dt><dd>${esc(montant(ttc, true))} ${parTotal}</dd></div>`
                 // (1.390.34, issue 4 ENTREE-25) Sans le total connu, la ligne le dit au lieu de disparaître : on ne paie pas un HT.
                 : '<div class="abo-recap-total"><dt>Total à régler<span>TVA et timbre fiscal compris</span></dt><dd>précisé sur la facture</dd></div>'}
             </dl>
@@ -357,7 +372,7 @@
 
   /** @param {HTMLElement} el @param {Outils} o */
   async function dessiner(el, o) {
-    /** @type {{ aujourdhui: string, etat: Etat, prix: { offre: string, periodicite: string, montantHt: string, net?: string | null, netRemise?: string, netEstime?: boolean }[], options?: { option: string, periodicite: string, montantHt: string }[], aVenir?: { quoi: string, periodicite: string, aPartirDu: string, montantHt: string }[], compte?: { offre: string, comptes: Record<string, number>, inclus: Record<string, number | null> } | null, historique: { le: string, nature: string, apres: any }[], factures: FacturesAbo | null, enLigne?: boolean, modules?: string[], regles?: { essai?: number | null, grace?: number | null, relances?: number[] }, contenu?: { duJour?: Contenus, aVenir?: { offre: string, quoi: string, nombre: number, aPartirDu: string }[] }, fermes?: string[], remise?: Remise | null, choix?: { offre: string, periodicite: string, le: string, par: string | null, refuse?: boolean } | null, peutChoisir?: boolean, auto?: boolean, prochaine?: { debut: string, offre: string, periodicite: string, montantHt: string, remise: number | null } | null, rappels?: { rang: string, le: string }[] }} */
+    /** @type {{ aujourdhui: string, etat: Etat, prix: { offre: string, periodicite: string, montantHt: string, net?: string | null, facture?: FactureDeLOffre | null, netEstime?: boolean }[], options?: { option: string, periodicite: string, montantHt: string }[], aVenir?: { quoi: string, periodicite: string, aPartirDu: string, montantHt: string }[], compte?: { offre: string, comptes: Record<string, number>, inclus: Record<string, number | null> } | null, historique: { le: string, nature: string, apres: any }[], factures: FacturesAbo | null, enLigne?: boolean, modules?: string[], regles?: { essai?: number | null, grace?: number | null, relances?: number[] }, contenu?: { duJour?: Contenus, aVenir?: { offre: string, quoi: string, nombre: number, aPartirDu: string }[] }, fermes?: string[], remise?: Remise | null, choix?: { offre: string, periodicite: string, le: string, par: string | null, refuse?: boolean } | null, peutChoisir?: boolean, auto?: boolean, prochaine?: { debut: string, offre: string, periodicite: string, montantHt: string, net?: string, remise: number | null } | null, rappels?: { rang: string, le: string }[] }} */
     let a;
     try { a = await o.appel('GET', '/abonnement'); } catch (x) {
       el.innerHTML = `<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p><button type="button" class="btn btn-sm" id="abo-relire">Réessayer</button>`;
@@ -515,12 +530,11 @@
     // et sa période. Elle arrive ici, et un e-mail le dit.
     const p = a.prochaine;
     // (1.122.0) Ce qu'elle compte, en entier (« 540 DT HT … (Essentiel à l'année) » quand la carte dit 390 : la paie, en
-    // plus, ne se disait pas), et TVA et timbre compris quand l'offre seule la fait (sans module ni remise : le même calcul
-    // que la carte). Recette du 23/10/2026.
+    // plus, ne se disait pas). Recette du 23/10/2026. (1.390.391) TVA et timbre compris : la pièce entière, avec ce qui
+    // s'ajoute et la remise ; le total de la carte, l'offre seule, ne tombait pas juste avec cinq salariés de plus.
     const modulesEnPlus = (a.modules || []).filter((m) => m === 'paie' || m === 'compta');
-    const netDeLaProchaine = p && !modulesEnPlus.length && !p.remise ? (a.prix.find((x) => x.offre === p.offre && x.periodicite === p.periodicite) || {}).net : null;
     const prochaine = p && a.etat.etat === 'actif' && !a.etat.resilie && !aFaire && !a.choix
-      ? `Prochaine facture : ${montant(p.montantHt, true)} HT${netDeLaProchaine ? `, soit ${montant(netDeLaProchaine, true)} TVA et timbre compris` : ''}, pour la période qui commence le ${jour(p.debut)} (${nomOffre(p.offre)} ${p.periodicite === 'annuel' ? 'à l\'année' : 'au mois'}${modulesEnPlus.length && p.offre !== 'complet' ? `, avec ${enListe(modulesEnPlus)}` : ''}${p.remise ? `, remise de ${p.remise} % déduite` : ''}). Elle arrivera ici, et un e-mail te préviendra.` : '';
+      ? `Prochaine facture : ${montant(p.montantHt, true)} HT${p.net ? `, soit ${montant(p.net, true)} TVA et timbre compris` : ''}, pour la période qui commence le ${jour(p.debut)} (${nomOffre(p.offre)} ${p.periodicite === 'annuel' ? 'à l\'année' : 'au mois'}${modulesEnPlus.length && p.offre !== 'complet' ? `, avec ${enListe(modulesEnPlus)}` : ''}${p.remise ? `, remise de ${p.remise} % déduite` : ''}). Elle arrivera ici, et un e-mail te préviendra.` : '';
     el.innerHTML = `<div class="abo">
       <section class="abo-tete ${c.ton}" id="abo-etat">
         <div class="abo-tete-txt">
@@ -559,8 +573,8 @@
       ${histoire ? `<div class="abo-section"><div class="abo-section-tete"><h3>L'histoire de l'abonnement</h3></div><ul class="abo-histoire">${histoire}</ul></div>` : ''}
       ${arret}
     </div>`;
-    brancherChoix(el, o, { prixDe, netDe: (/** @type {string} */ k, /** @type {string} */ p) => (a.prix.find((x) => x.offre === k && x.periodicite === p) || {}).net || undefined,
-      netRemiseDe: (/** @type {string} */ k, /** @type {string} */ p) => (a.prix.find((x) => x.offre === k && x.periodicite === p) || {}).netRemise || undefined, estime: a.prix.some((x) => x.netEstime === true), remise: a.remise || null, etat: a.etat, enLigne: !!a.enLigne, auto: !!a.auto });
+    brancherChoix(el, o, { prixDe, factureDe: (/** @type {string} */ k, /** @type {string} */ p) => (a.prix.find((x) => x.offre === k && x.periodicite === p) || {}).facture || null,
+      estime: a.prix.some((x) => x.netEstime === true), remise: a.remise || null, etat: a.etat, enLigne: !!a.enLigne, auto: !!a.auto });
     brancherRenouvellement(el, o, a.etat);
     brancherModules(el, o);
     const ecrire = /** @type {HTMLElement | null} */ (el.querySelector('#abo-ecrire'));
