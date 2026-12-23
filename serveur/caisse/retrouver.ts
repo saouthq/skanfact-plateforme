@@ -7,6 +7,7 @@
 import type { Route } from '../app.ts';
 import { Refus } from '../erreurs.ts';
 import { caissesActives } from './caisses.ts';
+import { factureDuTicket } from './facture-liee.ts';
 import './textes.ts';
 
 type Ligne = { cle: string; rang: number | null; revision: string; contenu: Record<string, unknown> };
@@ -25,7 +26,9 @@ export function routeRetrouver(): Route<never> {
       if (!t) throw new Refus('caisse.ticket_introuvable', { valeurs: { numero } });
       const avoirs = (await tx.query(`select cle, rang, revision, contenu from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and contenu->>'type' = 'avoir' and contenu->>'creditOf' = $2`, [ent, t.cle])).rows as Ligne[];
       const piece = (l: Ligne) => ({ cle: l.cle, rang: l.rang, revision: Number(l.revision), contenu: l.contenu });
-      return { corps: { ticket: piece(t), avoirs: avoirs.map(piece), qui: t.qui ?? '', caisse: (await caissesActives(tx, ent)).length > 1 ? t.caisse : '' } };
+      // (1.390.392) Sa facture, s'il en a une : elle se relit et se réimprime, un ticket n'en a pas deux.
+      const facture = await factureDuTicket(tx, ent, t.cle);
+      return { corps: { ticket: piece(t), avoirs: avoirs.map(piece), ...(facture ? { facture: piece(facture) } : {}), qui: t.qui ?? '', caisse: (await caissesActives(tx, ent)).length > 1 ? t.caisse : '' } };
     },
   };
   return route as unknown as Route<never>;

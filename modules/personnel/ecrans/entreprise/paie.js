@@ -14,7 +14,7 @@
     navigate, nombreFr, ouvrirJustificatif, pagerBar, paginate, paieConfieeAuCabinet, paieState, panneauJustificatifs, pct,
     periodeValideeLue, peutEcrireAuCabinet, phraseAnnulationValidee, phrasePeriodeValidee, pl, plainError, poserDateField, poserGuideMoi,
     premierJourOuvert, refus, refusLecture, render, reportDirty, retirerJustificatif, routeOf, rowMenuCell, sansCabinetRelie, save,
-    setGuard, sPl, toast, toastUndo
+    setGuard, sPl, toast, toastUndo, tvaChezCabinet = () => false
   } = o;
   let data = o.donnees();
   const relire = () => { data = o.donnees(); };
@@ -26,6 +26,8 @@
   const MONTHS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   // (1.305.0) « d'Amel », « d'octobre 2026 », « de Karim » : ce qu'on écrit au comptable s'élide comme on le dirait.
   const deDit = x => window.SkanCompta.deMois(String(x || ''));
+  // (1.390.394) Ce qu'un message prêt pour le cabinet dit d'UN salarié (son nom, son net) : seulement si le mandat a la paie.
+  const siMandat = texte => (paieConfieeAuCabinet() ? texte : '');
   // (1.390.56, issue 16, GEST-22) « le bulletin d'Ahmed », pas « de Ahmed » : un prénom qui commence par une voyelle s'élide.
   const deNomP = n => (/^[aeiouyàâäéèêëîïôöùûü]/i.test(String(n || '').trim()) ? `d'${n}` : `de ${n}`);
   // (1.257.0) Le minimum d'une équipe (« le fournil tient la nuit à deux ») : les jours d'un congé où, ce salarié parti,
@@ -586,7 +588,7 @@
     modal(`<h2>Verser au créancier</h2><p class="small muted">${h(String(etat.creancier || ''))} reçoit ce que les bulletins ont retenu à ${h(emp.name)}. L'argent sort de la trésorerie ce jour-là.</p>
       <form id="vs" class="grid-2">
         ${dateFieldHtml(lbl('Versé le', 'pay.saisieVerseLe'), 'date', C.today(), { obligatoire: true })}
-        <label class="field">${lbl('Compte', 'soc.compte')}<select name="accountId"><option value="">— compte par défaut —</option>${data.accounts.map(a => `<option value="${a.id}">${h(a.name)}</option>`).join('')}</select></label>
+        ${accountFieldHtml('')}
         <label class="field">${lbl('Mode', 'soc.mode')}<select name="method">${C.PAYMENT_METHODS.map(([v2, l]) => `<option value="${v2}">${l}</option>`).join('')}</select></label>
         <div class="field"><span class="fl">Montant</span><b class="num">${h(C.money(etat.aVerser, cur))}</b></div>
       </form>
@@ -597,12 +599,13 @@
       $('#vs', root).addEventListener('input', majValideVs);
       $('#vs', root).addEventListener('change', majValideVs);
       majValideVs();
+      { const fV = $('#vs', root), mV = $('[name=method]', fV), suivreV = compteSuitLeMode(fV, false); mV.addEventListener('change', () => suivreV(mV.value)); suivreV(mV.value); }
       $('#vs-ok', root).onclick = () => {
         const v = formValues($('#vs', root));
         if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v.date || ''))) return;
         if (closedBlock(v.date, 'Ce versement')) return;
         const e2 = employeeById(emp.id), s2 = e2 && (e2.saisies || []).find(z => z.id === saisie.id); if (!s2) return;
-        const vt = { id: C.uid(), date: v.date, amount: etat.aVerser, accountId: v.accountId || '', method: v.method || 'virement' };
+        const vt = { id: C.uid(), date: v.date, amount: etat.aVerser, accountId: C.compteAEcrire(data, v.accountId, v.method || 'virement'), method: v.method || 'virement' };
         const dvVs = dateDansLaPeriodeValidee([v.date]);
         s2.versements = [...(s2.versements || []), vt];
         save(true); fermer(); if (done) done();
@@ -916,7 +919,7 @@
       <section class="bf-s"><div class="bf-s-t"><b>Retenues</b> ${info('pay.deduction')}<button type="button" class="btn btn-sm btn-ghost" id="add-ded">${lfIc('croix', 13, 2.4)} Retenue</button></div><div id="bf-ded"></div></section>
       <fieldset class="bf-s"><legend>Le paiement</legend><div class="bf-3" id="bf-pay">
         ${dateFieldHtml(lbl('Payé le', 'pay.paid'), 'paidDate', p.paidDate || '', { clearable: true })}
-        <label class="field">${lbl('Compte', 'pay.account')}<select name="accountId"><option value="">${data.accounts.length ? '— le compte par défaut —' : sansCompte()}</option>${data.accounts.map(a => `<option value="${a.id}" ${p.accountId === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
+        <label class="field">${lbl('Compte', 'pay.account')}<select name="accountId"><option value="">${data.accounts.length ? '— selon le mode —' : sansCompte()}</option>${data.accounts.map(a => `<option value="${a.id}" ${(p.paidDate ? C.compteTombe(data, p) : p.accountId) === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
         <label class="field">${lbl('Mode', 'pay.slipMethod')}<select name="method">${modesSalaire(p.method).map(([v, l]) => `<option value="${v}" ${p.method === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       </fieldset>
       </div><aside class="bf-d"><div class="bf-resume" id="bf-resume" role="status" aria-live="polite"></div><div id="bf-calc"></div></aside></div>
@@ -1034,6 +1037,8 @@
           // Lu AVANT de ranger : `p` est le bulletin rangé lui-même quand on le modifie.
           const dvB = valideDuBulletin();
           Object.assign(p, v, i, { gross: i.gross, computed: C.computePayslip(emp, i, s), issuedAt: p.issuedAt || C.today() });
+          // (1.390.394) Payé, il écrit le compte d'où l'argent est sorti ; changer le compte par défaut ne le déplacera pas.
+          if (p.paidDate) p.accountId = C.compteAEcrire(data, p.accountId, p.method || 'virement');
           // (plateforme) 1.227.0 — un bulletin changé après ton bon à payer se réapprouve : l'accord portait sur l'ancien.
           if (slip && p.bonAPayerLe) delete p.bonAPayerLe;
           // Un brut retouché à la main n'est plus « proratisé » : le bulletin ne doit pas le prétendre.
@@ -1041,7 +1046,7 @@
           if (!slip) data.payslips.push(p);
           save(true); close();
           if (dvB) direAuComptableApres(dvB.sujet === 'Ce bulletin' ? (slip ? 'Bulletin modifié' : 'Bulletin enregistré') : 'Salaire marqué payé', { fait: slip && dvB.sujet === 'Ce bulletin' ? 'de modifier' : 'd\'enregistrer', fem: false,
-            quoi: dvB.sujet === 'Ce bulletin' ? `le bulletin ${deDit(emp.name)} ${deDit(nomDuMois)}, daté du ${C.fmtDate(dvB.d)} (net ${C.money(p.computed.net, cur)})` : `le paiement du salaire ${deDit(emp.name)} ${deDit(nomDuMois)}, daté du ${C.fmtDate(dvB.d)} (${C.money(p.computed.net, cur)})` });
+            quoi: dvB.sujet === 'Ce bulletin' ? `le bulletin ${siMandat(`${deDit(emp.name)} `)}${deDit(nomDuMois)}, daté du ${C.fmtDate(dvB.d)}${siMandat(` (net ${C.money(p.computed.net, cur)})`)}` : `le paiement du salaire ${siMandat(`${deDit(emp.name)} `)}${deDit(nomDuMois)}, daté du ${C.fmtDate(dvB.d)}${siMandat(` (${C.money(p.computed.net, cur)})`)}` });
           if (done) done(p);
         };
         if ($('#del-slip', root)) $('#del-slip', root).onclick = async () => {
@@ -1053,7 +1058,7 @@
           forget('payslips', p.id, `${emp.name} ${p.month}/${p.year}`);
           data.payslips = data.payslips.filter(x => x.id !== p.id);
           save(true); close();
-          if (dvSup) direAuComptableApres('Bulletin supprimé', { fait: 'de supprimer', fem: false, annule: true, quoi: `le bulletin ${deDit(emp.name)} ${deDit(nomDuMois)}, daté du ${C.fmtDate(dvSup)}` });
+          if (dvSup) direAuComptableApres('Bulletin supprimé', { fait: 'de supprimer', fem: false, annule: true, quoi: `le bulletin ${siMandat(`${deDit(emp.name)} `)}${deDit(nomDuMois)}, daté du ${C.fmtDate(dvSup)}` });
           if (done) done(null);
         };
       }, null, { classe: 'pa-bf' });
@@ -1121,6 +1126,9 @@
   // (1.390.388, Y16) Un rôle qui ne lit pas les comptes n'en voit aucun : ils existent, et l'argent sort du compte par défaut.
   // « Aucun compte de banque n'est créé » était faux, et « Créer le compte de ta banque… » finissait sur un refus.
   function comptesCaches() { return (bridge.droitsDossier().cachees || []).includes('accounts'); }
+  // (1.390.396, essai de l'agence, Y46) « Aucune retenue sur un fournisseur » se lisait chez qui n'a que la paie : ses achats lui
+  // sont cachés, l'état est incomplet, et l'écran l'affirmait complet.
+  function achatsCaches() { return (bridge.droitsDossier().cachees || []).includes('purchases'); }
   function sansCompte() { return comptesCaches() ? 'Le compte par défaut de l\'entreprise' : 'Aucun compte créé : la banque'; }
   function payerSalairesFenetre(year, month, done, garde) {
     const tous = C.salairesAPayer(data, year, month);
@@ -1131,8 +1139,11 @@
     const coches = new Set(g.coches || lignes.map(l => l.id));
     const cur = company().currency;
     const comptes = data.accounts || [];
-    const parDefaut = comptes.find(a => a.isDefault) || comptes[0] || null;
-    const compteVu = g.accountId || (parDefaut && parDefaut.id) || '';
+    // (1.390.394) Le compte proposé est une banque (l'ordre de virement en part), même quand la caisse est le compte par défaut ;
+    // un salaire en espèces sort de la caisse, s'il y en a une, et la règle du bas le dit.
+    const compteVu = g.accountId || C.compteAEcrire(data, '', 'virement') || (comptes[0] || {}).id || '';
+    const caisseId = C.comptesDeCaisse(data).especes, laCaisse = comptes.find(a => a.id === caisseId) || null;
+    const compteDuSalaire = (l, choisi) => (l.mode === 'especes' && laCaisse && (comptes.find(a => a.id === choisi) || {}).kind !== 'caisse' ? laCaisse.id : C.compteAEcrire(data, choisi, l.mode));
     const periode = `${MONTHS_LONG[month - 1]} ${year}`;
     const modeDe = v => (C.PAYMENT_METHODS.find(x => x[0] === v) || [, v])[1];
     const ribNu = l => String(l.rib || '').replace(/\s/g, '');
@@ -1161,7 +1172,7 @@
         return nv ? `<div class="bandeau ambre pa-bandeau" id="ps-pas-verifie" role="status">${lfIc('comptable', 18)}<span class="txt"><b>Ton cabinet n'a pas encore vérifié ${nv > 1 ? `${nv} de ces bulletins` : 'un de ces bulletins'}</b><span>Tu peux payer quand même. S'il trouve une erreur, elle se corrige sur le bulletin suivant.</span></span></div>` : ''; })()}
       <div id="ps-avert"></div>
       ${avertValideHtml('ps-valide')}
-      <p class="regle">${lfIc('aide', 13, 2)} SkanFact ne fait aucun virement : l'ordre de virement se remet à ta banque (ou se téléverse sur son site). « Marquer payés » sort l'argent de la trésorerie au jour choisi ; la Banque le reconnaîtra sur ton relevé. Ne saisis pas en plus un mouvement « Salaires » : il compterait deux fois.${especesL.length ? ` Payé en espèces, chacun signe son reçu : ta caisse se justifie par lui.` : ''}</p>
+      <p class="regle">${lfIc('aide', 13, 2)} SkanFact ne fait aucun virement : l'ordre de virement se remet à ta banque (ou se téléverse sur son site). « Marquer payés » sort l'argent de la trésorerie au jour choisi ; la Banque le reconnaîtra sur ton relevé. Ne saisis pas en plus un mouvement « Salaires » : il compterait deux fois.${especesL.length ? ` Payé en espèces, chacun signe son reçu : ta caisse se justifie par lui.${laCaisse && comptes.length > 1 ? ` Ces espèces sortent de « ${h(laCaisse.name)} », pas de la banque.` : ''}` : ''}</p>
       <div class="modal-actions"><button type="button" class="btn" data-close style="margin-inline-end:auto">Annuler</button><button type="button" class="btn" id="ps-ordre">${lfIc('oeil', 15)} Ordre de virement</button>${especesL.length ? `<button type="button" class="btn" id="ps-recu">${lfIc('oeil', 15)} ${especesL.length > 1 ? 'Reçus des espèces' : `Reçu ${deNomP(h(prenom(especesL[0].name)))}`}</button>` : ''}<button type="button" class="btn btn-primary" id="ps-payer"></button></div>`,
     (root, close) => {
       const choisies = () => lignes.filter(l => $(`[data-ps-c="${l.id}"]`, root).checked);
@@ -1263,7 +1274,7 @@
         if (!ids.length) return;
         const avant = ids.map(id => { const x = data.payslips.find(p => p.id === id); return { id, paidDate: x.paidDate || '', accountId: x.accountId || '' }; });
         const dvPs = dateDansLaPeriodeValidee([v.date]);
-        ids.forEach(id => { const x = data.payslips.find(p => p.id === id); x.paidDate = v.date; x.accountId = v.accountId || ''; });
+        ids.forEach(id => { const x = data.payslips.find(p => p.id === id); x.paidDate = v.date; x.accountId = compteDuSalaire(lignes.find(l => l.id === id) || {}, v.accountId); });
         save(true); close(); if (done) done();
         // (1.390.285, essai B n° 106) Tous les salaires du mois payés : la demande du cabinet qui les attendait est répondue.
         const tousPayes = (data.payslips || []).filter(x => Number(x.year) === Number(year) && Number(x.month) === Number(month)).every(x => x.paidDate);
@@ -1648,7 +1659,7 @@
         ${field(lbl(`Montant avancé (${h(C.normCurrency(company().currency))})`, 'hr.advanceAmount'), 'amount', a.amount ? C.money(a.amount, null, 3) : '', 'text', 'inputmode="decimal" data-montant autocomplete="off" class="num" placeholder="Ce que tu lui prêtes"').replace('class="field"', 'class="field obligatoire"')}
         ${field(lbl(`Retenue mensuelle (${h(C.normCurrency(company().currency))})`, 'hr.monthly'), 'monthly', a.monthly ? C.money(a.monthly, null, 3) : '', 'text', 'inputmode="decimal" data-montant autocomplete="off" class="num" placeholder="Vide : tout, en une fois"')}
         <label class="field">${lbl('Mode', 'hr.advanceMethod')}<select name="method">${modesSalaire(a.method).map(m => `<option value="${m[0]}" ${mode0 === m[0] ? 'selected' : ''}>${m[1]}</option>`).join('')}</select></label>
-        ${accountFieldHtml(a.accountId)}
+        ${accountFieldHtml(advance ? C.compteTombe(data, a) : a.accountId)}
         <label class="field">${lbl('Note', 'hr.advanceNote')}<input type="text" name="note" value="${h(a.note || '')}" placeholder="Pourquoi, et ce qui a été convenu"></label>
         ${/* (plateforme) 1.226.0 — un prêt (la maquette) : plus long qu'une avance, son échéancier commence au mois convenu. */''}
         <input type="hidden" name="kind" value="${a.kind === 'pret' ? 'pret' : 'avance'}">
@@ -1689,7 +1700,7 @@
         $('#af2', root).oninput = $('#af2', root).onchange = hint; hint();
         // (1.305.0) Versée à une date de la période que le cabinet a validée : la phrase pendant la saisie. Rouverte sans rien
         // changer de ce qui s'écrit chez lui (la date, le montant, le compte, le mode), rien : la retenue ne touche que les bulletins.
-        const empreinteAv = x => JSON.stringify([x.date, C.round3(Number(x.amount) || 0), x.accountId || '', x.method || 'virement']);
+        const empreinteAv = x => JSON.stringify([x.date, C.round3(Number(x.amount) || 0), C.compteTombe(data, x), x.method || 'virement']);
         // Une case que la fenêtre ne montre pas (le compte, quand il n'y en a qu'un) garde la valeur de l'avance, comme à l'enregistrement.
         const valideDeLAvance = (v, quandLu) => (!advance || empreinteAv({ ...advance, ...v }) !== empreinteAv(advance) ? dateDansLaPeriodeValidee([v.date, advance && advance.date], quandLu) : '');
         const majValideAv = () => { const v = formValues($('#af2', root)); majAvertValide($('#af2-valide', root), valideDeLAvance(v, majValideAv), v.date, { sujet: v.kind === 'pret' ? 'Ce prêt' : 'Cette avance', fem: v.kind !== 'pret', neuve: !advance, geste: 'En l\'enregistrant' }); };
@@ -1732,13 +1743,13 @@
           if (!advance && faitBloque('Créer une avance sur salaire')) return;
           // Lu AVANT de ranger : `a` est l'avance rangée elle-même quand on la modifie.
           const dvAv = valideDeLAvance(v);
-          Object.assign(a, v, { amount: Number(v.amount), monthly: Number(v.monthly) });
+          Object.assign(a, v, { amount: Number(v.amount), monthly: Number(v.monthly), accountId: C.compteAEcrire(data, v.accountId || a.accountId, v.method || a.method || 'virement') });
           if (!a.debut) delete a.debut;
           if (a.kind !== 'pret') delete a.kind;
           if (!advance) data.advances.push(a);
           save(true); close();
           if (dvAv) { const pret = a.kind === 'pret'; direAuComptableApres(`${pret ? 'Prêt' : 'Avance'} ${advance ? (pret ? 'modifié' : 'modifiée') : (pret ? 'enregistré' : 'enregistrée')}`, { fait: advance ? 'de modifier' : 'd\'enregistrer', fem: !pret,
-            quoi: `${pret ? 'un prêt' : 'une avance sur salaire'} versé${pret ? '' : 'e'} le ${C.fmtDate(dvAv)} à ${(employeeById(a.employeeId) || {}).name || 'un salarié'} (${C.money(a.amount, cur)})` }); }
+            quoi: `${pret ? 'un prêt' : 'une avance sur salaire'} versé${pret ? '' : 'e'} le ${C.fmtDate(dvAv)} à ${siMandat((employeeById(a.employeeId) || {}).name) || 'un salarié'} (${C.money(a.amount, cur)})` }); }
           if (done) done();
         };
         if ($('#del-av', root)) $('#del-av', root).onclick = async () => {
@@ -1751,7 +1762,7 @@
           forget('advances', a.id, C.money(a.amount, cur));
           data.advances = data.advances.filter(x => x.id !== a.id);
           save(true); close();
-          if (dvSup) direAuComptableApres('Avance supprimée', { fait: 'de supprimer', fem: true, annule: true, quoi: `une avance sur salaire versée le ${C.fmtDate(dvSup)} à ${(employeeById(a.employeeId) || {}).name || 'un salarié'} (${C.money(a.amount, cur)})` });
+          if (dvSup) direAuComptableApres('Avance supprimée', { fait: 'de supprimer', fem: true, annule: true, quoi: `une avance sur salaire versée le ${C.fmtDate(dvSup)} à ${siMandat((employeeById(a.employeeId) || {}).name) || 'un salarié'} (${C.money(a.amount, cur)})` });
           if (done) done();
         };
       });
@@ -2399,6 +2410,19 @@
     // est en novembre » — il suivait le mois de paie, octobre tant qu'octobre n'est pas fini). On y passe d'un mois à
     // l'autre par ‹ ›, et « Ce mois-ci » y revient ; la largeur ne bouge pas (le bouton reste, grisé sur le mois du jour).
     const ptYm = () => `${s.ptY}-${String(s.ptM).padStart(2, '0')}`;
+    // (1.390.393, essai de l'agence, Y45) La déclaration des salaires d'un mois, telle qu'elle reste à faire. UNE règle pour la frise,
+    // la pastille du mois et « Ce que tu verses, et quand » : la frise disait « mars : non déclarée » et la liste passait mars.
+    // La déclaration mensuelle est UNE (employeur et TVA, 1.390.337) : marquée déposée au calendrier fiscal (`tva@` du mois
+    // suivant), elle l'est aussi ici ; déposée ET payée par le cabinet (1.390.235), elle est faite.
+    const declarationDuMois = (y, m) => {
+      const ym = `${y}-${String(m).padStart(2, '0')}`, suivant = C.addMonths(`${ym}-01`, 1, 1).slice(0, 7);
+      if ((data.socialFilings || []).some(f => f.id === `dm-${ym}`)) return { etat: 'notee' };
+      if ((data.fiscalFilings || []).some(f => String(f.id || '').startsWith(`tva@${suivant}`))) return { etat: 'calendrier' };
+      const dE = C.declarationMensuelleSalaires(data, y, m);
+      if (!dE.salaries) return { etat: 'sans-salaire', dE };
+      const depot = depotDeLaDeclaration(`dm-${ym}`, relireDepotPaie);
+      return depot && depot.payeeLe ? { etat: 'payee-cabinet', dE, depot } : { etat: 'a-faire', dE, depot, passee: dE.dueDate < C.today() };
+    };
     // (1.251.0) L'état d'un mois de paie, lu des mêmes fonctions que « À traiter » et « Ce que tu verses » : fait (tout
     // payé, la retenue déclarée), à faire (un bulletin manque, un salaire reste à payer, la déclaration attend), en retard
     // (sa date de déclaration est passée), en cours (le mois du jour), à venir, ou rien (personne en poste).
@@ -2414,22 +2438,12 @@
       if (ym === mc) return ['', 'en cours'];
       if (C.missingPayslips(data, y, m).length) return ['ambre', 'à faire'];
       if (C.payslipsOf(data, y, m).some(b => !b.paidDate)) return ['ambre', 'à payer'];
-      // (1.390.337, essai comptable T33) La déclaration mensuelle est UNE (employeur et TVA) : marquée déposée au calendrier
-      // fiscal (`tva@` du mois suivant), elle l'est aussi ici. Janvier à mai restaient « non déclarée » dans la Paie.
-      const suivant = C.addMonths(`${ym}-01`, 1, 1).slice(0, 7);
-      const parCalendrier = (data.fiscalFilings || []).some(f => String(f.id || '').startsWith(`tva@${suivant}`));
-      if (!parCalendrier && !(data.socialFilings || []).some(f => f.id === `dm-${ym}`)) {
-        const dE = C.declarationMensuelleSalaires(data, y, m);
-        if (!dE.salaries) return ['ok', 'payée'];
-        // (1.355.7) Le cabinet l'a déposée : il reste à la verser. La pastille disait « à déclarer » au-dessus de la ligne
-        // « déposée le … par ton cabinet ».
-        // (1.390.48) Déposée par le cabinet, elle reste « à verser » (« en retard » après sa date limite) : passé le 28, la
-        // pastille disait « non déclarée » au-dessus de la ligne « déposée le … par ton cabinet ».
-        const deposee = depotDeLaDeclaration(`dm-${ym}`, relireDepotPaie), passee = dE.dueDate < C.today();
-        // (1.390.235) Déposée ET payée par le cabinet : le mois est déclaré.
-        return deposee && deposee.payeeLe ? ['ok', 'déclarée'] : deposee ? (passee ? ['rouge', 'en retard'] : ['ambre', 'à verser']) : passee ? ['rouge', 'non déclarée'] : ['ambre', 'à déclarer'];
-      }
-      return ['ok', 'déclarée'];
+      const d = declarationDuMois(y, m);
+      if (d.etat === 'sans-salaire') return ['ok', 'payée'];
+      if (d.etat !== 'a-faire') return ['ok', 'déclarée'];
+      // (1.355.7, 1.390.48) Déposée par le cabinet, elle reste « à verser » (« en retard » après sa date limite), jamais « à
+      // déclarer » ni « non déclarée ».
+      return d.depot ? (d.passee ? ['rouge', 'en retard'] : ['ambre', 'à verser']) : d.passee ? ['rouge', 'non déclarée'] : ['ambre', 'à déclarer'];
     };
     const premierMoisPaie = (data.payslips || []).map(b => `${b.year}-${String(b.month).padStart(2, '0')}`).sort()[0] || C.today().slice(0, 7);
     const MOIS_CD = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -2523,7 +2537,8 @@
       }
       const acc = month.filter(x => x.correction && x.correction.reponse === 'acceptee').sort((a, b) => String(b.correction.reponduLe || '').localeCompare(String(a.correction.reponduLe || '')))[0];
       const aApprouver = aApprouverDe(month, y, m), enPrep = enPreparationDe(month, y, m);
-      const demander = peutEcrireAuCabinet() ? '<button type="button" class="btn" id="p-dem-corr">Demander une correction…</button>' : '';
+      // (1.390.394) La demande porte le nom et le net du bulletin : elle ne se propose qu'à un cabinet qui a la paie.
+      const demander = paieConfieeAuCabinet() && peutEcrireAuCabinet() ? '<button type="button" class="btn" id="p-dem-corr">Demander une correction…</button>' : '';
       if (enPrep.length && !aApprouver.length && !C.missingPayslips(data, y, m).length) return `<div class="bandeau info pa-bandeau" id="p-prep-b" role="status">${lfIc('comptable', 18)}<span class="txt"><b>${enPrep.length > 1 ? `Ton cabinet prépare tes ${enPrep.length} bulletins de ${h(mo)}` : `Ton cabinet prépare le bulletin de ${h(enPrep[0].employeeName)}`}</b><span>Il te les envoie quand ils sont prêts : tu les approuves alors (ton « bon à payer »), puis tu paies. Rien à faire d'ici là.</span></span>${demander}</div>`;
       if (aApprouver.length && !C.missingPayslips(data, y, m).length) return `<div class="bandeau info pa-bandeau" id="p-bap-b" role="status">${lfIc('comptable', 18)}<span class="txt"><b>${aApprouver.length > 1 ? `Tes ${aApprouver.length} bulletins de ${h(mo)} sont prêts : approuve-les avant de payer` : `Le bulletin de ${h(aApprouver[0].employeeName)} est prêt : approuve-le avant de payer`}</b><span>C'est ton « bon à payer » : tu regardes ce que chacun touchera et ce que la paie te coûte. Un bulletin changé après ton accord se réapprouve.${demander ? ' Un doute : demande une correction à ton comptable, il te répond dans votre conversation.' : ''}</span></span>${demander}</div>`;
       // (1.256.0) Un virement de salaire revenu (la maquette, « Un virement de salaire rejeté ») : qui, combien, pourquoi, et les
@@ -2632,7 +2647,7 @@
       if (enLecture('socialFilings')) { toast(refusLecture('socialFilings'), true); return; }
       if (!(m.montant > 0)) { toast('Cette déclaration ne fait rien payer : aucun bulletin n’y entre.', true); return; }
       const comptes = data.accounts || [];
-      const parDefaut = comptes.find(a => a.isDefault) || comptes[0] || null;
+      const propose = C.compteAEcrire(data, '', 'virement') || (comptes[0] || {}).id;
       // (1.258.0, la maquette O17) La déclaration du mois montre ce qu'elle reporte, ligne par ligne (les montants des
       // bulletins, la base de chacun), et son tableur ; le geste reste « Noter déposée et payée ».
       const dmYm = /^dm-(\d{4})-(\d{2})$/.exec(id), dmD = dmYm ? C.declarationMensuelleSalaires(data, Number(dmYm[1]), Number(dmYm[2])) : null;
@@ -2647,7 +2662,7 @@
           : `<div class="pa-kv"><span>Montant</span><b id="pd-montant">${h(C.money(m.montant, cur))}</b></div>`}
         <p class="small muted">Le montant de la déclaration, calculé sur les bulletins : il ne se retape pas. Une pénalité de retard se note à part, en mouvement de trésorerie.</p>
         <form id="pd">${dateFieldHtml(lbl('Payée le', 'soc.payeLe'), 'paidDate', C.today(), { obligatoire: true })}
-          <label class="field">${lbl('Depuis le compte', 'soc.compte')}<select name="accountId">${comptes.map(a => `<option value="${h(a.id)}" ${parDefaut && a.id === parDefaut.id ? 'selected' : ''}>${h(a.name)}</option>`).join('') || `<option value="">${sansCompte()}</option>`}</select></label>
+          <label class="field">${lbl('Depuis le compte', 'soc.compte')}<select name="accountId">${comptes.map(a => `<option value="${h(a.id)}" ${a.id === propose ? 'selected' : ''}>${h(a.name)}</option>`).join('') || `<option value="">${sansCompte()}</option>`}</select></label>
           <label class="field">${lbl('Mode', 'soc.mode')}<select name="method"><option value="virement">Virement</option><option value="cheque">Chèque</option><option value="especes">Espèces</option></select></label>
           <label class="field">${lbl('Référence', 'soc.ref')}<input name="reference" maxlength="80" placeholder="n° de quittance, de virement"></label></form>
         ${avertValideHtml('pd-valide')}
@@ -2670,7 +2685,7 @@
           const dvPd = dateDansLaPeriodeValidee([v.paidDate]);
           if (!Array.isArray(data.socialFilings)) data.socialFilings = [];
           data.socialFilings = data.socialFilings.filter(x => x.id !== id);
-          data.socialFilings.push({ id, filedAt: dep ? dep.le : C.today(), ...(dep ? { parCabinet: true } : {}), label, paidDate: v.paidDate, amount: m.montant, parts: m.parts, accountId: v.accountId || '', method: v.method || 'virement', reference: String(v.reference || '').trim() });
+          data.socialFilings.push({ id, filedAt: dep ? dep.le : C.today(), ...(dep ? { parCabinet: true } : {}), label, paidDate: v.paidDate, amount: m.montant, parts: m.parts, accountId: C.compteAEcrire(data, v.accountId, v.method || 'virement'), method: v.method || 'virement', reference: String(v.reference || '').trim() });
           save(true); fermer(); draw();
           if (dvPd) { direAuComptableApres('Déclaration notée payée', { fait: 'de noter', fem: false, quoi: `un paiement daté du ${C.fmtDate(dvPd)} (${label}, ${C.money(m.montant, cur)})` }); return; }
           toastUndo(`Noté : ${label} ${dep ? 'payée' : 'déposée et payée'} · ${C.money(m.montant, cur)} sortis de la trésorerie`, () => { data.socialFilings = (data.socialFilings || []).filter(x => x.id !== id); save(true); draw(); });
@@ -2697,7 +2712,7 @@
           q.paiementsAnnules = [...(Array.isArray(q.paiementsAnnules) ? q.paiementsAnnules : []), { paidDate: q.paidDate, accountId: q.accountId || '', le: C.today(), raison: String(formValues($('#ap', root)).raison || '') }];
           q.paidDate = ''; q.accountId = '';
           save(true); fermer(); draw();
-          if (dvAp) { direAuComptableApres(`Paiement ${deDit(x.employeeName)} annulé`, { fait: 'd\'annuler', fem: false, annule: true, quoi: `le paiement du salaire ${deDit(x.employeeName)} ${deDit(`${MONTHS_LONG[Number(q.month) - 1]} ${q.year}`)}, daté du ${C.fmtDate(dvAp)} (${C.money(x.c.net, cur)})` }); return; }
+          if (dvAp) { direAuComptableApres(`Paiement ${deDit(x.employeeName)} annulé`, { fait: 'd\'annuler', fem: false, annule: true, quoi: `le paiement du salaire ${siMandat(`${deDit(x.employeeName)} `)}${deDit(`${MONTHS_LONG[Number(q.month) - 1]} ${q.year}`)}, daté du ${C.fmtDate(dvAp)}${siMandat(` (${C.money(x.c.net, cur)})`)}` }); return; }
           toastUndo(`Paiement de ${x.employeeName} annulé : son salaire est de nouveau à payer`, () => { const r = payslipById(x.id); if (r) { Object.assign(r, avant); if (!avant.paiementsAnnules) delete r.paiementsAnnules; save(true); draw(); } });
         };
       });
@@ -2818,10 +2833,11 @@
         const x = payslipById(id); if (!x) return;
         const jour = C.today();
         if (closedBlock(jour, 'Ce paiement de salaire')) return;
-        x.paidDate = jour;
+        const compteAvant = x.accountId || '';
+        x.paidDate = jour; x.accountId = C.compteAEcrire(data, compteAvant, x.method || 'virement');
         save(true); draw();
         const emp = employeeById(x.employeeId) || {};
-        toastUndo(`Salaire ${deNomP(emp.name || 'ce salarié')} marqué payé aujourd'hui`, () => { const y2 = payslipById(x.id); if (y2) { y2.paidDate = ''; save(true); draw(); } });
+        toastUndo(`Salaire ${deNomP(emp.name || 'ce salarié')} marqué payé aujourd'hui`, () => { const y2 = payslipById(x.id); if (y2) { y2.paidDate = ''; y2.accountId = compteAvant; save(true); draw(); } });
       };
       // (plateforme) 1.232.0 — en lecture, les gestes d'écriture du mois ne s'offrent pas ; sans réseau, ils attendent.
       const lectureP = enLecture('payslips'), horsLigneP = navigator.onLine === false;
@@ -2856,7 +2872,7 @@
                 if (closedBlock(C.payslipDate(x), 'Ce bulletin')) return;
                 const garde = deepCopy(payslipById(x.id));
                 data.payslips = data.payslips.filter(z => z.id !== x.id); save(true); draw();
-                if (dvSupB) direAuComptableApres(`Bulletin ${deDit(nomB)} supprimé`, { fait: 'de supprimer', fem: false, annule: true, quoi: `le bulletin ${deDit(nomB)} ${deDit(`${MONTHS_LONG[Number(x.month) - 1]} ${x.year}`)}, daté du ${C.fmtDate(dvSupB)}` });
+                if (dvSupB) direAuComptableApres(`Bulletin ${deDit(nomB)} supprimé`, { fait: 'de supprimer', fem: false, annule: true, quoi: `le bulletin ${siMandat(`${deDit(nomB)} `)}${deDit(`${MONTHS_LONG[Number(x.month) - 1]} ${x.year}`)}, daté du ${C.fmtDate(dvSupB)}` });
                 else toastUndo(`Bulletin ${deDit(nomB)} supprimé`, () => { if (garde && !payslipById(garde.id)) { data.payslips.push(garde); save(true); draw(); } });
               } }])]),
           ...(x.paidDate ? [{ icon: 'annuler', label: 'Annuler le paiement…', hint: 'un virement rejeté par la banque : le salaire redevient à payer', run: () => annulerPaiementSalaire(C.payslipsOf(data, x.year, x.month).find(b => b.id === x.id) || x) }] : [])
@@ -3003,7 +3019,7 @@
       const L = C.payslipsOf(data, y, m).filter(x => (x.method || (x.employee || {}).method || 'virement') === 'virement');
       const lignes = L.map(x => ({ name: x.employeeName, rib: String((x.employee || {}).iban || '').trim(), net: C.round3(Number((x.c || {}).net) || 0) })).filter(l => l.rib && C.verifRib(l.rib).ok);
       if (!lignes.length) { toast('Aucun salaire de ce mois ne part par virement à un RIB valable.', true); return; }
-      const compte = (data.accounts || []).find(a => a.isDefault) || (data.accounts || [])[0] || {};
+      const compte = (data.accounts || []).find(a => a.id === C.compteAEcrire(data, '', 'virement')) || {};
       const html = C.ordreDeVirementHtml(company(), { year: y, month: m, date: C.today(), compte: { bank: compte.bank || company().bank || '', rib: compte.rib || company().rib || '' }, lignes });
       apercuDocument({ titre: `Ordre de virement · salaires ${deNomP(MONTHS_LONG[m - 1])} ${y}`, html, fichier: `Ordre_de_virement_salaires_${y}-${String(m).padStart(2, '0')}.pdf`,
         cote: `<div class="pa-doc-i"><b>${pl(lignes.length, 'bénéficiaire')}</b><span>les salariés payés par virement à un RIB valable</span></div><div class="pa-doc-i"><b>À VÉRIFIER</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
@@ -3080,8 +3096,8 @@
         // Le message dit la devise (l'aperçu de la fenêtre, en colonnes, la tait).
         const net = C.round3(apercu.reduce((a, x) => a + (Number(x.c.net) || 0), 0)), dev = company().currency;
         direAuComptableApres(`${pl(missing.length, 'bulletin')} établi${sPl(missing.length)}`, { fait: 'd\'établir', fem: false, plur: missing.length > 1,
-          quoi: missing.length > 1 ? `les ${missing.length} bulletins ${deDit(`${MONTHS_LONG[m - 1]} ${y}`)} (${missing.map(e => e.name).join(', ')}), datés du ${C.fmtDate(dvEtab)} (net ${C.money(net, dev)})`
-            : `le bulletin ${deDit(missing[0].name)} ${deDit(`${MONTHS_LONG[m - 1]} ${y}`)}, daté du ${C.fmtDate(dvEtab)} (net ${C.money(net, dev)})` });
+          quoi: missing.length > 1 ? `les ${missing.length} bulletins ${deDit(`${MONTHS_LONG[m - 1]} ${y}`)}${siMandat(` (${missing.map(e => e.name).join(', ')})`)}, datés du ${C.fmtDate(dvEtab)} (net ${C.money(net, dev)})`
+            : `le bulletin ${siMandat(`${deDit(missing[0].name)} `)}${deDit(`${MONTHS_LONG[m - 1]} ${y}`)}, daté du ${C.fmtDate(dvEtab)}${siMandat(` (net ${C.money(net, dev)})`)}` });
       } else toast(`${pl(missing.length, 'bulletin')} établi${sPl(missing.length)}`);
     }
     // Remettre les bulletins payés : chacun en PDF, à donner ou envoyer ; la remise se garde sur le bulletin (un fait, avec
@@ -4990,16 +5006,29 @@
         // (1.390.349, essai comptable T42) La déclaration annuelle annonce « un salarié par ligne » : « Voir l'état » le montre,
         // l'année de la déclaration choisie et son panneau à l'écran. Seul « Marquer déposée » y menait.
         const voirEtat = an2 => `<button type="button" class="btn btn-sm btn-ghost" data-an-voir="${h(an2)}">Voir l'état</button>`;
+        const deMois = m => `${/^[aeiouyéè]/i.test(MONTHS_LONG[m - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[m - 1]}`;
+        // (1.390.393, Y45) Les déclarations des mois d'avant, échues et pas faites, douze mois en arrière : la liste sautait mars, en
+        // retard depuis le 28 avril. Qui la dépose se dit comme à la Comptabilité : le cabinet, quand les déclarations lui sont confiées.
+        const auCabinet = tvaChezCabinet();
+        const moisDus = [];
+        for (let k = 13; k >= 2; k--) {
+          const ym = C.addMonths(`${ty}-${String(tm).padStart(2, '0')}-01`, -k, 1).slice(0, 7), yy = Number(ym.slice(0, 4)), mm = Number(ym.slice(5, 7));
+          if (ym < premierMoisPaie) continue;
+          const d = declarationDuMois(yy, mm);
+          if (d.etat !== 'a-faire' || !d.passee) continue;
+          moisDus.push(['echeance', `Déclaration ${deMois(mm)}${yy === ty ? '' : ` ${yy}`} : retenues et taxes sur les salaires`, d.depot ? `déposée le ${C.fmtDate(d.depot.le)} par ton cabinet · il te reste à la verser` : auCabinet ? 'pas encore déposée par ton cabinet · tu verses le montant' : 'pas encore notée déposée',
+            `avant le ${C.fmtDate(d.dE.dueDate)}`, d.dE.total, true, geste(`dm-${ym}`, `les retenues et taxes sur les salaires ${deMois(mm)} ${yy}`, !!d.depot || auCabinet).replace(/ data-file=/, ' data-file-v=')]);
+        }
         const avant = due.filter(x => x.id !== idP && x.id !== idE).map(x => ['echeance', x.label, x.kind === 'employeur' ? 'un salarié par ligne, ses salaires et ses retenues' : 'pas encore notée déposée', `avant le ${C.fmtDate(x.dueDate)}`, x.amount || null, !!x.late, (x.kind === 'employeur' ? voirEtat(x.year) : '') + geste(x.id, x.label)]);
         // (1.355.6) Personne n'était encore embauché (ou tous étaient partis) sur ce trimestre : il n'y a rien à verser, et
         // « la paie était tenue ailleurs ? » serait une fausse question — la boulangerie qui embauche Hédi le 1er octobre lisait
         // la CNSS du 3e trimestre sous ce doute. Le Cabinet dit déjà « il n'y a rien à déclarer » ; la ligne disparaît.
         const presentsDu = (y, q) => { const d = `${y}-${String(q * 3 - 2).padStart(2, '0')}-01`, f = `${y}-${String(q * 3).padStart(2, '0')}-31`; return (data.employees || []).some(e => (!e.hireDate || e.hireDate <= f) && (!e.endDate || e.endDate >= d)); };
-        const L = avant.concat([
+        const L = avant.concat(moisDus).concat([
           // (1.248.0) Un trimestre sans aucun bulletin dans SkanFact n'est pas « 0,000 DT en retard » : la paie était tenue
           // ailleurs (ou pas encore saisie) ; on le dit, sans montant ni retard (recette du 02/11).
           ...(!fP && !cP.slips ? (!presentsDu(py, pq) ? [] : [['echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, 'aucun bulletin dans SkanFact pour ce trimestre : la paie était tenue ailleurs ?', `avant le ${C.fmtDate(cP.dueDate)}`, null, false, '']]) : [[fP ? 'coche' : 'echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, refDe(fP, `${pl(cP.employees, 'salarié')} · ${pl(cP.slips, 'bulletin')}`), fP ? dit(fP) : `avant le ${C.fmtDate(cP.dueDate)}`, cP.total, !fP && cP.dueDate < auj, fP ? retirer(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : due.some(x => x.id === idP) ? geste(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : '']]),
-          [fE || payeE ? 'coche' : 'echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} : retenues et taxes sur les salaires`, refDe(fE, fE && fE.parCabinet ? `déposée le ${C.fmtDate(fE.filedAt)} par ton cabinet` : payeE ? `déposée le ${C.fmtDate(depE.le)} et payée par ton cabinet` : depE ? `déposée le ${C.fmtDate(depE.le)} par ton cabinet · il te reste à la verser` : modeD === 'sans' ? 'tu la déposes avec la TVA du mois' : 'ton cabinet la prépare · tu verses le montant'), fE ? dit(fE) : payeE ? `payée le ${C.fmtDate(depE.payeeLe)}` : `avant le ${C.fmtDate(dE.dueDate)}`, dE.total, !fE && !payeE && dE.dueDate < auj, payeE && !fE ? '' : fE ? retirer(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`) : dE.salaries ? geste(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`, !!depE).replace(/ data-file=/, ' data-file-v=') : ''],
+          [fE || payeE ? 'coche' : 'echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} : retenues et taxes sur les salaires`, refDe(fE, fE && fE.parCabinet ? `déposée le ${C.fmtDate(fE.filedAt)} par ton cabinet` : payeE ? `déposée le ${C.fmtDate(depE.le)} et payée par ton cabinet` : depE ? `déposée le ${C.fmtDate(depE.le)} par ton cabinet · il te reste à la verser` : auCabinet && modeD === 'sans' ? 'ton cabinet la dépose avec la TVA du mois · tu verses le montant' : modeD === 'sans' ? 'tu la déposes avec la TVA du mois' : 'ton cabinet la prépare · tu verses le montant'), fE ? dit(fE) : payeE ? `payée le ${C.fmtDate(depE.payeeLe)}` : `avant le ${C.fmtDate(dE.dueDate)}`, dE.total, !fE && !payeE && dE.dueDate < auj, payeE && !fE ? '' : fE ? retirer(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`) : dE.salaries ? geste(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`, !!depE || auCabinet).replace(/ data-file=/, ' data-file-v=') : ''],
           // (1.251.0) Le mois en cours, comme le trimestre en cours : ce que ses bulletins déjà établis ajouteront.
           ['echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[tm - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[tm - 1]} : retenues et taxes sur les salaires`, `en cours : ${pl(dC.salaries, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(dC.dueDate)}`, dC.salaries ? dC.total : null, false, ''],
           ['echeance', `CNSS du ${C.quarterLabel(cq)} ${ty}`, `en cours : ${pl(cC.slips, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(cC.dueDate)}`, cC.total, false, ''],
@@ -5008,7 +5037,7 @@
           <ul class="pa-ctl">${L.map(([ic, t2, d, q2, mt, tard, g]) => `<li class="${ic === 'coche' ? 'ok' : ''}${g ? ' pa-ctl-g' : ''}">${lfIc(ic, 16, 2)}<span><b>${h(t2)}</b><small>${h(d)}</small></span><span class="pa-q${tard ? ' ambre' : ''}">${h(q2)}</span><b class="pa-mt">${mt == null ? '—' : montantU(mt, cur)}</b>${g}</li>`).join('')}</ul>
           <p class="small muted pa-note-c">SkanFact ne dépose rien et ne se connecte à aucune administration : il prépare les chiffres et te rappelle la date. <em>À VÉRIFIER avec ton comptable, pour tout cet écran : les dates, les taux et le barème des réglages, la base et le mois où se déclare une paie, la forme des formulaires et les modalités de dépôt.</em></p></section>`;
       })();
-      $('#p-body').innerHTML = `${modeD === 'sans' ? `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('pages', 18)}<span class="txt"><b>Tu déclares toi-même : SkanFact prépare, tu déposes</b><span>Les montants, la déclaration du mois et l'état CNSS du trimestre se préparent ici. Tu les déposes sur les sites officiels et tu marques chaque dépôt : SkanFact ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`
+      $('#p-body').innerHTML = `${modeD === 'sans' ? `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('pages', 18)}<span class="txt"><b>${tvaChezCabinet() ? 'Ton cabinet dépose la déclaration du mois ; la CNSS reste à toi' : 'Tu déclares toi-même : SkanFact prépare, tu déposes'}</b><span>${tvaChezCabinet() ? 'Tu fais la paie. Les retenues sur les salaires partent avec la TVA, dans la déclaration que ton cabinet dépose : tu verses le montant. L\'état CNSS du trimestre se prépare ici, et c\'est toi qui le déposes.' : 'Les montants, la déclaration du mois et l\'état CNSS du trimestre se préparent ici. Tu les déposes sur les sites officiels et tu marques chaque dépôt :'} SkanFact ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`
         : `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('comptable', 18)}<span class="txt"><b>Tes déclarations de paie sont faites par ton cabinet</b><span>Ici, tu vois ce que tu dois verser et quand ; le cabinet les dépose. SkanFact ne dépose rien et ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`}
         ${verses}
         <section class="pa-carte" id="dm-panneau"><div class="pa-carte-t"><b>La déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[dmMois - 1])}, sa part paie ${info('soc.mensuelle')}</b><span class="mu">${dmRepli ? `${h(MONTHS_LONG[dmChoisi - 1])} n'a pas encore de bulletin : voici celle à faire maintenant · ` : ''}${dm.salaries ? `ce que ${dm.salaries > 1 ? `les ${dm.salaries} bulletins y ajoutent` : 'le bulletin y ajoute'} · ` : ''}taux et barème des réglages de ta paie</span>
@@ -5110,6 +5139,7 @@
               <td class="r"><strong>${C.money(an.heldTotal, cur)}</strong></td><td></td></tr>
           </tbody></table></div>
           ${an.heldMissing ? `<p class="small warn-text mt">${pl(an.heldMissing, 'attestation')} de retenue ${an.heldMissing > 1 ? 'ne sont pas encore remises' : "n'est pas encore remise"} à tes fournisseurs. Sans elles, ils ne peuvent pas déduire ce que tu leur as retenu.</p>` : ''}`
+            : achatsCaches() ? '<p class="small warn-text" id="an-achats-caches">Ton rôle ne montre pas les achats : les retenues opérées sur les fournisseurs ne sont pas dans cet état. Ne le dépose pas tel quel ; qui voit les achats l\'a en entier.</p>'
             : '<p class="small muted">Aucune retenue à la source opérée sur un fournisseur cette année.</p>'}
           ${enCoursAnnee && !filed('employeur-' + y) ? `<p class="small muted mt" id="an-en-cours">${h(enCoursAnnee)}</p>` : ''}
           <div class="inline mt">

@@ -132,6 +132,15 @@ describe('les commandes d\'une boutique en ligne', () => {
     expect(c4.corps.client).not.toBe(amelId);
     const doc4 = (await admin.query(`select contenu from socle.dossier_v10 where entreprise = $1 and cle = $2`, [ent, cleDeCommande('SK-1004')])).rows[0].contenu;
     expect(doc4.lines[0]).toMatchObject({ label: 'Collier argent', itemId: 'art-collier', qty: 2, unitPrice: 25 });
+    // (1.390.394) Le paiement que le serveur écrit porte le compte où il tombe : la carte à la banque, les espèces du livreur à
+    // la caisse, quel que soit le compte par défaut.
+    const compte = (id: string, kind: string, isDefault: boolean) => ({ collection: 'accounts', cle: id, rang: 0, revision: null, contenu: { id, name: id, kind, isDefault, opening: 0, openingDate: '2026-01-01' } });
+    expect((await appeler('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [compte('caisse', 'caisse', true), compte('biat', 'banque', false)] })).statut).toBe(200);
+    for (const [id, mode, montant] of [['p-1', 'en_ligne', '20.500'], ['p-2', 'especes', '40.000']]) {
+      expect((await appeler('POST', `/entreprises/${ent}/commandes-en-ligne/SK-1004/paiements`, cle, { id, mode, montant, date: '2026-10-05' })).statut).toBe(200);
+    }
+    expect((await admin.query(`select p->>'method' mode, p->>'accountId' compte from socle.dossier_v10, jsonb_array_elements(contenu->'payments') p where entreprise = $1 and cle = $2`, [ent, cleDeCommande('SK-1004')])).rows)
+      .toEqual([{ mode: 'en_ligne', compte: 'biat' }, { mode: 'especes', compte: 'caisse' }]);
     // Le même client sans référence : son e-mail, quelle que soit la casse.
     const c6 = await commander({ reference: 'SK-1006', date: '2026-10-05', client: { nom: 'Karim Jaziri', email: 'KARIM@exemple.tn' }, timbre: false,
       lignes: [{ designation: 'Bague', quantite: '1', prixUnitaireTTC: '8.000', tauxTva: '19' }] });

@@ -6,3 +6,5 @@
 export { verifierDejaAuLivre } from './au-livre.ts';
 // (1.390.371) Ce qu'une facture (ou un ticket) doit encore : le retour à la caisse ne rend que ce qui a été payé.
 export { resteAvant } from './annonces.ts';
+// (1.390.392) La facture d'un ticket (serveur/caisse/facturer.ts) : son brouillon refait des lignes scellées du ticket, puis son émission.
+export { creerBrouillon, DECIMALES, emettre, lirePieceBrute, timbreDeFactureSurLeTicket } from './pieces.ts';

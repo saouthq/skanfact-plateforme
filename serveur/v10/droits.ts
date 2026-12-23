@@ -82,6 +82,8 @@ export const LISTES: Record<string, Regle> = {
   projectTime: VENTES,
   // (1.390.298) Les factures de vente d'avant SkanFact : une partie des ventes, lue et écrite comme elles.
   ventesAvant: VENTES,
+  // (1.390.392) Les factures tirées d'un ticket : une liste à part, que ce qui additionne les ventes ne lit pas.
+  facturesDeTickets: VENTES,
   clients: R('ventes.pieces.voir', 'ventes.client.modifier'),
   catalog: R('stock.voir', 'ventes.prix.modifier'),
   // (1.390.372) Le caissier lit les listes de prix : sans elles, sa caisse vendait au prix du catalogue pendant une promotion.
@@ -316,7 +318,11 @@ export async function avecSesTickets<O extends { collection: string; cle: string
     union select cle from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and contenu ? 'retourCaisse'
       and contenu ->> 'creditOf' in (select cle from tickets)`, [entreprise, utilisateur])).rows.map((r) => String(r.cle)));
   // (1.390.241) Ses tickets en entier remplacent leur copie « pour le stock » (pourLeStock), jamais en double.
-  return [...visibles.filter((o) => !(o.collection === 'documents' && siens.has(o.cle))), ...tous.filter((o) => o.collection === 'documents' && siens.has(o.cle))];
+  // (1.390.392) Les factures de ses tickets, et celles qu'il a faites : elles se relisent et se réimpriment à sa caisse.
+  const factures = new Set((await tx.query(`select cle from socle.dossier_v10 where entreprise = $1 and collection = 'facturesDeTickets'
+      and (cree_par = $2 or contenu -> 'duTicket' ->> 'id' = any($3))`, [entreprise, utilisateur, [...siens]])).rows.map((r) => String(r.cle)));
+  const lisible = (o: O) => (o.collection === 'documents' && siens.has(o.cle)) || (o.collection === 'facturesDeTickets' && factures.has(o.cle));
+  return [...visibles.filter((o) => !lisible(o)), ...tous.filter(lisible)];
 }
 
 // (1.390.375) Des pièces que la caisse vient de changer, dans sa réponse : leur contenu ne va qu'à qui les lit (un caissier

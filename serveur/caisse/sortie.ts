@@ -63,7 +63,7 @@ export async function autresFluxDeLaSession(tx: Transaction, session: string): P
 // compte déjà ou qu'ils précèdent la session : les tickets et leurs retours, l'ajustement du fond noté à l'ouverture (fond.ts),
 // l'écart d'un Z. Un fait n'est jamais refusé (04 § 5.1) : sans session ouverte, rien n'est noté.
 type Flux = { nature: 'mouvement' | 'achat' | 'vente'; cle: string; montant: bigint; jour: string | null };
-const COLLECTIONS_DU_TIROIR = ['movements', 'purchases', 'documents'];
+const COLLECTIONS_DU_TIROIR = ['movements', 'purchases', 'documents', 'facturesDeTickets'];
 const ENTREES = ['apport', 'pret', 'autre-entree'];
 const texte = (v: unknown) => (typeof v === 'string' ? v : '');
 

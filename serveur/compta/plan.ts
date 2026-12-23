@@ -8,7 +8,8 @@ import { requetes, type Transaction } from '../base.ts';
 import { estJour, estObjet } from '../v10/lecture.ts';
 
 // `depart` : le jour du solde de départ du compte (`openingDate`), s'il en a un (1.357.7).
-type CompteDeTresorerie = { id: string; caisse: boolean; parDefaut: boolean; depart: string | null };
+// `sansNom` : il garde les flux sans compte écrit depuis qu'un autre a pris la place « par défaut » (`sansCompte`, 1.390.394).
+type CompteDeTresorerie = { id: string; caisse: boolean; parDefaut: boolean; depart: string | null; sansNom?: boolean };
 export type PlanDuDossier = {
   plan: Plan;
   auxiliaires: boolean;
@@ -64,7 +65,7 @@ export async function lirePlan(tx: Transaction, entreprise: string): Promise<Pla
   }
   const tresorerie = (await objetsDe(tx, entreprise, 'accounts')).filter((o) => estObjet(o.contenu)).map((o) => {
     const a = o.contenu as Record<string, unknown>;
-    return { id: o.cle, caisse: a.kind === 'caisse', parDefaut: a.isDefault === true, depart: estJour(a.openingDate) ? a.openingDate : null };
+    return { id: o.cle, caisse: a.kind === 'caisse', parDefaut: a.isDefault === true, depart: estJour(a.openingDate) ? a.openingDate : null, sansNom: a.sansCompte === true };
   });
   const parCategorie = racine.get('comptesCharges');
   const comptesCharges = new Map<string, string>();
@@ -117,12 +118,22 @@ const ESPECES = ['espèces', 'especes', 'Espèces'];
 // (1.353.0) Sans compte nommé, un règlement qui n'est pas en espèces ne tombe jamais dans une caisse par défaut
 // (`compteSansNom`, core.js) : il va au premier compte qui n'est pas une caisse, et sans un tel compte il reste sans
 // compte (le mode décide : la banque). Sans mode connu, rien ne change.
+// (1.390.394) Le compte des flux sans compte écrit (`compteDesSansNom`, core.js) : changer le compte par défaut ne les déplace pas.
+export const compteDesSansNom = (p: Pick<PlanDuDossier, 'tresorerie'>) => p.tresorerie.find((a) => a.sansNom) ?? p.tresorerie.find((a) => a.parDefaut) ?? p.tresorerie[0];
 export const compteDeTresorerie = (p: PlanDuDossier, compte: string | null, mode = '') => {
   const nomme = compte ? p.tresorerie.find((a) => a.id === compte) : undefined;
   if (nomme) return nomme;
-  const defaut = p.tresorerie.find((a) => a.parDefaut) ?? p.tresorerie[0];
+  const defaut = compteDesSansNom(p);
   if (!defaut || !defaut.caisse || !mode || ESPECES.includes(mode)) return defaut;
   return p.tresorerie.find((a) => !a.caisse);
+};
+// (1.390.394) Le compte qu'un règlement écrit PAR LE SERVEUR porte (`compteAEcrire`, core.js) : des espèces dans la caisse quand
+// il y en a une, le reste à la banque (celle par défaut d'abord) ; '' quand aucun compte ne peut le recevoir.
+export const compteAEcrire = (p: Pick<PlanDuDossier, 'tresorerie'>, mode: string) => {
+  const defaut = p.tresorerie.find((a) => a.parDefaut) ?? p.tresorerie[0];
+  if (!mode) return defaut?.id ?? '';
+  if (ESPECES.includes(mode)) return (p.tresorerie.find((a) => a.caisse) ?? defaut)?.id ?? '';
+  return (p.tresorerie.find((a) => a.parDefaut && !a.caisse) ?? p.tresorerie.find((a) => !a.caisse))?.id ?? '';
 };
 // (1.357.7, bout en bout 16) Un flux daté AVANT le solde de départ de son compte est déjà compris dans ce solde : la
 // Trésorerie de la v10 ne le compte pas (`accountBalance`). L'écrire à la banque la comptait deux fois — le prêt du four du
