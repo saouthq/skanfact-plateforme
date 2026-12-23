@@ -2781,6 +2781,25 @@
     return lignesBancaires(livre, compte).filter(c => txt(c.journal) !== 'AN');
   }
 
+  // (1.390.399) Celles qui se PROPOSENT à une ligne du relevé. Une écriture contre-passée, comme son miroir, n'est passée en
+  // banque que si le relevé porte les deux lignes : le chèque déposé, puis revenu impayé. Contre-passée par erreur, elle
+  // répondait « certain » à la ligne qu'on voulait réécrire. L'inverse se cherche près du jour de l'autre écriture, libre ou
+  // déjà en face d'elle (au milieu d'une remise de chèques). `annulee` : elle se confirme, elle ne se pose jamais d'office.
+  function lignesProposables(livre, compte, jours) {
+    const parId = new Map(), miroirDe = new Map();
+    (livre.ecritures || []).forEach(e => { parId.set(e.id, e); if (e.contrepasseDe) miroirDe.set(e.contrepasseDe, e); });
+    const releve = (livre.releves || []).filter(x => txt(x.compte) === txt(compte)).flatMap(x => x.lignes || []);
+    const inverseAuReleve = (c, autre) => releve.some(y => {
+      const faces = facesDuRapprochement(y.rapprochement);
+      return faces.length ? faces.some(f => f.ecritureId === autre.id) : round3(num(y.montant) + c.montant) === 0 && ecartJours(y.date, autre.date) <= jours;
+    });
+    return lignesARapprocher(livre, compte).flatMap(c => {
+      const e = parId.get(c.ecritureId), annulee = e.statut === 'contrepassee', autre = annulee ? miroirDe.get(e.id) : parId.get(e.contrepasseDe);
+      if (!annulee && !autre) return [c];
+      return !autre || inverseAuReleve(c, autre) ? [{ ...c, annulee: true }] : [];
+    });
+  }
+
   const motsDe = s => sansAccents(String(s || '').toLowerCase()).split(/[^a-z0-9]+/).filter(m => m.length >= 4);
   // On COMPTE les mots communs au lieu de répondre oui/non. « REMISE CHEQUE DUPONT » ressemble aux
   // deux écritures « CHEQUE DUPONT » et « CHEQUE MARTIN » si l'on se contente d'un mot partagé —
@@ -2822,7 +2841,7 @@
     const jours = o.jours == null ? RELEVE_JOURS : Math.max(0, Number(o.jours) || 0);
     const R = (livre.releves || []).find(x => x.id === releveId);
     if (!R) return { ok: false, motif: 'Ce relevé n\'existe pas.' };
-    const dispo = lignesARapprocher(livre, R.compte);
+    const dispo = lignesProposables(livre, R.compte, jours);
     // Ce qui est déjà rapproché ailleurs ne se propose plus : sinon la même écriture répondrait de
     // deux lignes du relevé, et le compte tomberait juste deux fois pour un seul mouvement.
     const prises = new Set();
@@ -2864,7 +2883,7 @@
       .filter(c => !prises.has(c.ecritureId + '#' + c.ligne))
       .filter(c => round3(c.montant - num(l.montant)) === 0)
       .filter(c => ecartJours(c.date, l.date) <= jours);
-    if (candidats.length === 1) return { candidats, niveau: 'certain', meilleur: candidats[0] };
+    if (candidats.length === 1) return { candidats, niveau: candidats[0].annulee ? 'probable' : 'certain', meilleur: candidats[0] };
     if (!candidats.length) return { candidats, niveau: 'aucun', meilleur: null };
     const ref = parReference(candidats, l.libelle, c => c.piece);
     if (ref) return { candidats, niveau: 'probable', meilleur: ref, parRef: true };
@@ -2888,10 +2907,9 @@
     (livre.releves || []).forEach(x => x.lignes.forEach(y => {
       if (y.id !== l.id) facesDuRapprochement(y.rapprochement).forEach(f => prises.add(f.ecritureId + '#' + f.ligne));
     }));
-    const dispo = lignesARapprocher(livre, R.compte);
     // `libres` : tout le compte encore disponible, quel qu'en soit le montant — la fenêtre montre
     // aussi « les autres écritures du compte », et elle ne refait pas le tri des déjà-prises.
-    return { ...jugerLigne(l, dispo, prises, jours), libres: dispo.filter(c => !prises.has(c.ecritureId + '#' + c.ligne)) };
+    return { ...jugerLigne(l, lignesProposables(livre, R.compte, jours), prises, jours), libres: lignesARapprocher(livre, R.compte).filter(c => !prises.has(c.ecritureId + '#' + c.ligne)) };
   }
 
   // (1.299.0) La REMISE de chèques : la banque crédite en une ligne trois chèques que le livre porte un par un (l'entreprise
@@ -2914,7 +2932,7 @@
     }));
     const t = Date.parse(l.date + 'T00:00:00Z');
     const avant = c => (t - Date.parse(String(c.date) + 'T00:00:00Z')) / 86400000;
-    const C = lignesARapprocher(livre, R.compte)
+    const C = lignesProposables(livre, R.compte, jours)
       .filter(c => !prises.has(c.ecritureId + '#' + c.ligne) && Math.sign(c.montant) === Math.sign(m) && round3(c.montant)
         && /^\d{4}-\d{2}-\d{2}$/.test(String(c.date)) && avant(c) <= 20 && avant(c) >= -jours)
       .sort((a, b) => Math.abs(avant(a)) - Math.abs(avant(b)))
@@ -2939,7 +2957,7 @@
     // défaut, une à quatre écritures — qui font la ligne. Une seule réponse se propose ; à deux, rien (9.5.0). Sans
     // l'écriture de frais, rien ne se propose ici : le livre ne dit pas quel encaissement vient d'une carte.
     if (!trouvees.length && m > 0) {
-      const libres = lignesARapprocher(livre, R.compte).filter(c => !prises.has(c.ecritureId + '#' + c.ligne) && round3(c.montant)
+      const libres = lignesProposables(livre, R.compte, jours).filter(c => !prises.has(c.ecritureId + '#' + c.ligne) && round3(c.montant)
         && /^\d{4}-\d{2}-\d{2}$/.test(String(c.date)) && avant(c) <= 7 && avant(c) >= -jours);
       const deFrais = c => c.montant < 0 && ((livre.ecritures || []).find(e => e.id === c.ecritureId) || { lignes: [] }).lignes.some(x => txt(x.compte).startsWith('627'));
       const entrees = libres.filter(c => c.montant > 0 && avant(c) >= 0).map(c => ({ c, v: Math.round(c.montant * 1000) }));

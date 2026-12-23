@@ -867,6 +867,11 @@ sans cette règle, une facture payée le mois dernier et pas encore lettrée se 
 **contre-passée** et son miroir ne sont pas des pièces (1.390.399) : un règlement contre-passé rouvre la facture qu'il
 payait, et une facture annulée ne se propose plus. Seul compte encore le miroir dont l'original est dans l'exercice d'avant.
 
+En face d'une ligne du relevé, une écriture contre-passée (ou son miroir) ne se propose que si le compte porte **aussi la
+ligne inverse**, sur ce relevé ou un autre : le chèque déposé, puis revenu impayé. Elle se confirme, elle ne se pose jamais
+d'office. Contre-passée par erreur, elle laisse la place à la facture qu'elle payait. L'état de rapprochement et le choix
+à la main la montrent toujours. Un chèque revenu d'une remise se propose une fois la remise rapprochée.
+
 - **Ce qui se propose**, seulement quand la réponse est UNIQUE (la règle du rapprochement : une ambiguïté n'est jamais
   sûre) : la facture du même montant (le tiers que la banque nomme départage deux factures égales ; « la seule non
   réglée » quand c'est la seule du tiers) ; la facture payée **au net de sa retenue à la source**, au millime, à l'un des

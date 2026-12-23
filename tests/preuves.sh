@@ -29397,8 +29397,8 @@ prouver $'carte 1.363.0 p : au Cabinet, n\'importe quelle sortie passe pour la c
   $'.lignes.length > 0;' \
   $'sans écriture de frais bancaires, rien ne se propose : une sortie au 613 du même montant n\'est pas une commission'
 prouver $'carte 1.363.0 q : au Cabinet, une commission déjà rapprochée sert deux fois' modules/socle/moteur/compta-1.js \
-  $'      const libres = lignesARapprocher(livre, R.compte).filter(c => !prises.has(c.ecritureId + \'#\' + c.ligne) && round3(c.montant)' \
-  $'      const libres = lignesARapprocher(livre, R.compte).filter(c => round3(c.montant)' \
+  $'      const libres = lignesProposables(livre, R.compte, jours).filter(c => !prises.has(c.ecritureId + \'#\' + c.ligne) && round3(c.montant)' \
+  $'      const libres = lignesProposables(livre, R.compte, jours).filter(c => round3(c.montant)' \
   $'la somme doit faire la ligne au millime ; une commission déjà rapprochée ailleurs ne sert pas deux fois'
 prouver $'carte 1.363.0 r : au Cabinet, deux réponses et la première est prise' modules/socle/moteur/compta-1.js \
   $'      if (reponses.size === 1) {' \
@@ -40182,6 +40182,24 @@ prouver $'V46B — de deux factures égales, la Banque propose de payer l\'annul
 prouver $'V46C — le miroir d\'une facture de l\'exercice d\'avant ne la solde plus à l\'ouverture' "$V46" \
   $'!annulees.has(e.contrepasseDe));' $'!e.contrepasseDe);' \
   $'un miroir dont l\'original est dans l\'exercice d\'avant compte toujours'
+prouver $'V46D — contre-passée par erreur, l\'écriture répond encore à la ligne du relevé' "$V46" \
+  $'return !autre || inverseAuReleve(c, autre) ?' $'return !autre || c ?' \
+  $'contre-passée par erreur, elle ne répond plus à la ligne'
+prouver $'V46E — le chèque revenu impayé se rapproche d\'office d\'une écriture contre-passée' "$V46" \
+  $'niveau: candidats[0].annulee ? \'probable\' : \'certain\'' $'niveau: \'certain\'' \
+  $'le chèque revenu impayé : chaque ligne trouve la sienne'
+prouver $'V46F — le retour du chèque est au relevé suivant, et le dépôt ne trouve plus son écriture' "$V46" \
+  $'filter(x => txt(x.compte) === txt(compte)).flatMap(x => x.lignes || [])' $'filter(x => txt(x.compte) === txt(compte)).slice(0, 1).flatMap(x => x.lignes || [])' \
+  $'représenté le mois suivant : le nouveau dépôt se pose'
+prouver $'V46G — un chèque contre-passé par erreur compte dans une remise' "$V46" \
+  $'const C = lignesProposables(livre, R.compte, jours)' $'const C = lignesARapprocher(livre, R.compte)' \
+  $'dans une remise de chèques : l\'annulé par erreur n\'y compte pas'
+prouver $'V46H — le retour d\'un chèque déjà rapproché dans une remise ne trouve rien' "$V46" \
+  $'return faces.length ? faces.some(f => f.ecritureId === autre.id) :' $'return faces.length ? false :' \
+  $'dans une remise de chèques : l\'annulé par erreur n\'y compte pas'
+prouver $'V46I — la Banque propose une écriture contre-passée sans dire pourquoi' modules/socle/ecrans/cabinet/app-2.js \
+  $'c.annulee ? \'contre-passée, et le relevé porte aussi la ligne inverse\' : niveau' $'niveau' \
+  $'le chèque impayé se confirme ligne par ligne'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -666,7 +666,8 @@
     const sansAcc = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const mots = sansAcc(l.libelle).split(/[^a-z0-9]+/).filter(m => m.length >= 4 && !MOTS_BANQUE_BQ.includes(m) && sansAcc(c.libelle).includes(m));
     const ref = c.piece && KC.refDans(l.libelle, c.piece) ? `réf. ${c.piece} au libellé` : '';
-    return [niveau === 'probable' ? 'même montant, la plus probable' : 'même montant', j ? pl(j, 'jour') + ' d\'écart' : 'même jour', ref || (mots.length ? `« ${mots[0]} »` : '')].filter(Boolean).join(' · ');
+    // (1.390.399) Le chèque revenu impayé : l'écriture est contre-passée, et le relevé porte aussi la ligne qui la reprend.
+    return [c.annulee ? 'contre-passée, et le relevé porte aussi la ligne inverse' : niveau === 'probable' ? 'même montant, la plus probable' : 'même montant', j ? pl(j, 'jour') + ' d\'écart' : 'même jour', ref || (mots.length ? `« ${mots[0]} »` : '')].filter(Boolean).join(' · ');
   }
   const MOTS_BANQUE_BQ = ['virement', 'recu', 'recue', 'emis', 'emise', 'cheque', 'cheques', 'remise', 'prelevement', 'prlv', 'paiement', 'reglement', 'carte', 'facture', 'compte', 'versement', 'banque', 'agence', 'tunis', 'mois'];
   const GROUPES_BQ = [['prop', 'Proposées · à confirmer'], ['dec', 'À traiter'], ['att', 'En attente du client']];
