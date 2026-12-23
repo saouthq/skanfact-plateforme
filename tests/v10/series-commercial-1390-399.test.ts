@@ -133,6 +133,11 @@ describe('un commercial choisit les numéros de série de ses ventes', () => {
     expect((await ecrire(k, ['documents', 'f2', piece('f2', { clientId: 'c2' }), null], ['serials', 'PC-1', unite('PC-1', { status: 'vendu', outDocId: 'f2' }), 1])).statut).toBe(200);
     expect((await ecrire(ines, ['serials', 'PC-1', unite('PC-1', { status: 'vendu', outDocId: 'f1' }), 1])).statut).toBe(409);
     expect((await auServeur('PC-1'))?.contenu).toMatchObject({ outDocId: 'f2', clientId: 'c2' });
+    // Supprimer la pièce et lui donner une unité dans le même envoi : elle n'existe plus, rien ne s'écrit.
+    const perdue = await ecrire(k, ['documents', 'f2', null, 1], ['serials', 'PC-2', unite('PC-2', { status: 'vendu', outDocId: 'f2' }), 1]);
+    expect(perdue.statut, dit(perdue)).toBe(403);
+    expect(dit(perdue)).toContain('celle-ci n\'existe plus');
+    expect(await auServeur('f2', 'documents')).toBeDefined();
     expect((await ecrire(k, ['documents', 'f2', null, 1], ['serials', 'PC-1', unite('PC-1', { warrantyMonths: 12 }), 2])).statut).toBe(200);
     expect((await auServeur('PC-1'))?.contenu).toMatchObject({ status: 'stock', outDocId: '' });
     expect(await auServeur('f2', 'documents')).toBeUndefined();

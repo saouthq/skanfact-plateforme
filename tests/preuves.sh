@@ -5155,7 +5155,7 @@ prouver "une liste vide sans la règle de sa liste" serveur/v10/droits.ts \
   "RACINE[cle] ?? LISTES[cle] : LISTES[collection]" "RACINE[cle] : LISTES[collection]" \
   "$DDW"
 prouver "l'écran qui renvoie ce qu'il ne peut pas écrire" web/public/plateforme/pont.js \
-  "      if (!repart(champ)) continue;" "      if (false) continue;" \
+  "      if (!repart(champ)) { if (champ === 'serials'" "      if (false) { if (champ === 'serials'" \
   "$DDW"
 prouver "une partie non renvoyée prise pour une partie supprimée" web/public/plateforme/pont.js \
   "        if (!repart(collection === '_racine' ? cle : collection)) continue;" "        if (false) continue;" \
@@ -23245,7 +23245,7 @@ prouver 'paie 10.1-4 k : la copie du poste oublie « sans la paie »' web/public
   'paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' 'validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' \
   "$SPP1"
 prouver 'paie 10.1-4 l : la page ne reçoit pas « sans la paie »' web/public/plateforme/pont.js \
-  'caisse: tientCaisse, facturerTicket: factureTicket, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, facturerTicket: factureTicket, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
+  'caisse: tientCaisse, facturerTicket: factureTicket, choisirSeries: choisitSeries, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, facturerTicket: factureTicket, choisirSeries: choisitSeries, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
   "$SPP1"
 prouver 'paie 10.1-4 m : la trésorerie se tait sur la paie' modules/socle/ecrans/entreprise/app-2.js \
   '${bandeauSansPaie('"'"'ces soldes et cette prévision'"'"', true)}' '' \
@@ -40038,7 +40038,7 @@ prouver $'V50G — une unité part avec un devis, ou une pièce qui n\'existe pa
   $'    if (vers && (!piece || ![\'facture\', \'livraison\'].includes(String(piece.type)) || piece.status === \'annulée\')) throw new Refus(\'v10.serie_sans_piece\');\n' $'' $'une unité ne part qu\'avec une facture ou un bon'
 prouver $'V50H — une facture émise rend son numéro de série à qui vend' serveur/v10/dossier.ts \
   $'if (quittee && PIECES_LEGALES.includes(String(quittee.type)) && emise(quittee)) throw' $'if (false && quittee) throw' $'une unité ne part qu\'avec une facture ou un bon'
-prouver $'V50I — un brouillon supprimé dans l\'envoi se cherche encore en base' serveur/v10/dossier.ts \
+prouver $'V50I — une unité part avec une pièce supprimée dans le même envoi' serveur/v10/dossier.ts \
   $'const o = envoye ? envoye.contenu : (await' $'const o = envoye && envoye.contenu ? envoye.contenu : (await' $'deux vendeurs prennent la même unité'
 prouver $'V50J — l\'écran du vendeur n\'envoie pas le numéro choisi' web/public/plateforme/pont.js \
   $'if (champ === \'serials\' && choisitSeries && listeAIdentifiants(brut))' $'if (false)' $'un commercial choisit le numéro de ce qu'
