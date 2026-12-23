@@ -62,6 +62,12 @@ export async function monterTelephone(nom: string, dependances?: Options, reglag
     const r = await api('POST', `/entreprises/${a.ent}/dossier-v10`, a.jeton, { changements });
     if (r.motif) throw new Error(String(r.motif));
   };
+  // La fiche de l'entreprise, complétée (son matricule, la facture électronique…).
+  const societe = async (a: Artisan, plus: Record<string, unknown>) => {
+    const o = ((await api('GET', `/entreprises/${a.ent}/dossier-v10`, a.jeton)).objets as Array<{ collection: string; cle: string; revision: number; contenu: Record<string, unknown> }>).find((x) => x.collection === '_racine' && x.cle === 'company');
+    const r = await api('POST', `/entreprises/${a.ent}/dossier-v10`, a.jeton, { changements: [{ collection: '_racine', cle: 'company', rang: null, revision: o?.revision ?? null, contenu: { ...o?.contenu, ...plus } }] });
+    if (r.motif) throw new Error(String(r.motif));
+  };
   // Une facture (ou un avoir) émise par le serveur : elle prend son vrai numéro.
   const emettre = async (a: Artisan, document: Record<string, unknown>, client: Record<string, unknown> | null, netAPayer: string) => {
     const e = await api('POST', `/entreprises/${a.ent}/dossier-v10/${document.type === 'avoir' ? 'emettre-avoir' : 'emettre'}`, a.jeton, { document: exact({ number: '', status: 'brouillon', createdAt: 100 + ++n, discountRate: 0, withholdingRate: 0, applyStamp: false, currency: 'DT', payments: [], ...document }), client, revision: null, rang: 50 + n, netAPayer });
@@ -103,7 +109,7 @@ export async function monterTelephone(nom: string, dependances?: Options, reglag
   const fermer = async () => {
     await navigateur.close(); await serveur.arreter(); await admin.end(); fs.rmSync(dossier, { recursive: true, force: true });
   };
-  return { serveur, navigateur, admin, api, artisan, ecrire, emettre, regler, ouvrir, aller, plusTard, fermer };
+  return { serveur, navigateur, admin, api, artisan, ecrire, societe, emettre, regler, ouvrir, aller, plusTard, fermer };
 }
 
 export const photo = (p: Page, nom: string) => p.screenshot({ path: path.join(PHOTOS, `essai4-${nom}.png`) });

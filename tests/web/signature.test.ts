@@ -136,6 +136,19 @@ describe('la signature DigiGo, à la souris', () => {
     expect(JSON.stringify(societeApres?.contenu)).not.toContain('09876543');
     await nadia.screenshot({ path: path.join(PHOTOS, 'signature-3-signataire.png') });
 
+    // (1.390.389) L'envoi par e-mail depuis la LISTE propose de signer d'abord : il ouvre la vraie fenêtre de signature. Il
+    // cherchait le bouton « Signer » de la pièce, absent d'ici, et la fenêtre se fermait sans rien faire.
+    await nadia.goto(`${serveur.adresse}/v10/?e=${ent}#/factures`);
+    await nadia.locator('table.list tbody tr').filter({ hasText: 'FAC-2026-001' }).first().waitFor({ timeout: 20_000 });
+    await plusTard(nadia);
+    await nadia.locator('table.list tbody tr').filter({ hasText: 'FAC-2026-001' }).first().locator('.row-menu-btn').click();
+    await nadia.getByRole('menuitem', { name: /e-mail/ }).first().click();
+    await nadia.locator('#env-signer').click({ timeout: 10_000 });
+    await expect.poll(() => nadia.locator('#modal-root .modal h2').last().innerText().catch(() => ''), { timeout: 5_000 }).toBe('Signer FAC-2026-001 avec DigiGo');
+    expect(await nadia.locator('#modal-root .modal').count()).toBe(1);
+    await nadia.keyboard.press('Escape');
+    await expect.poll(() => nadia.locator('#modal-root .modal').count()).toBe(0);
+
     // Le code part sur le téléphone de Nadia Ben Salah ; un code faux se retape.
     fenetre = await ouvrirFacture();
     await fenetre.getByRole('button', { name: 'Envoyer le code au signataire', exact: true }).click();

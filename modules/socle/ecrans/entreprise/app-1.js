@@ -521,8 +521,12 @@
   const MOTIFS_AVOIR = ['Prestation non faite', 'Remise accordée', 'Retour de marchandise', 'Erreur de prix', 'Annulation totale'];
   // Le nom du client d'une pièce ; une facture « de passage » n'a pas de fiche : le nom tapé sur la pièce.
   // (1.313.0) Un ticket, ou le retour d'un article de caisse, sans client : « Vente au comptoir », jamais « — ».
-  const nomClientPiece = d => d && !d.clientId && d.passage ? (d.passage.nom || 'Client de passage')
-    : d && !d.clientId && (C.estTicket(d) || C.estRetourDeTicket(d, data)) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);
+  // (1.390.389) La règle vit dans le moteur (`nomClientDe`) : les journaux et les statistiques la lisent aussi.
+  const nomClientPiece = d => C.nomClientDe(d, data) || '—';
+  // Où mène un nom d'un classement : sa fiche ; le comptoir n'en a pas (la caisse), un client de passage non plus (les factures).
+  const lienDuRang = x => (x.clientId ? '#/client/' + h(x.clientId) : x.name === C.CLIENT_COMPTOIR ? '#/caisse' : '#/factures');
+  // Une pièce sans fiche de client ne s'envoie pas d'ici : le dire, au lieu de « Choisis un client » sur une facture émise.
+  const refusSansFiche = d => (d && d.passage ? `${nomClientPiece(d)} est un client de passage : sa facture n'a ni adresse ni téléphone. Ouvre « PDF » pour la lui donner ou la partager.` : 'Choisis un client.');
   const effStatus = doc => C.effectiveStatus(doc, data, data.company);
   const balance = doc => C.invoiceBalance(doc, data, data.company);
   // (1.390.389) Le chiffre du pied d'une pièce, au téléphone : ce qui RESTE à payer dès qu'un règlement ou un avoir y a
@@ -1327,6 +1331,9 @@
     return `<details class="panel ed-malgre" id="ed-malgre"><summary><b>Émise malgré ${n > 1 ? `${n} avertissements` : 'un avertissement'}</b>${m.par ? ` par ${h(m.par)}` : ''}${m.le ? ` le ${h(C.fmtDate(m.le))}` : ''}</summary>
       <ul>${m.avertissements.map(x => `<li>${h(x)}</li>`).join('')}</ul></details>`;
   }
+  // (1.390.389) « Signer » ne se propose que si le geste peut aboutir : la facture électronique ouverte, un signataire
+  // désigné, et quelqu'un qui a le droit de signer. La fenêtre d'émission et celle de l'envoi lisent la même règle.
+  const signatureOuverte = () => !aVenir('efacture') && !C.estDemo(data) && bridge.signaturePrete() !== false && estResponsable();
   function confirmerEmission(doc, numero, avertissements, opts) {
     if (montantNonEmettable(doc)) return Promise.resolve(false);
     const exporter = !!(opts && opts.exporter);
@@ -1376,7 +1383,7 @@
       // (1.353.0) « Si la signature est branchée » : la fenêtre ne le vérifiait pas. Sur un serveur où DigiGo n'est pas
       // branché, ou tant que personne n'est désigné pour signer, la case cochée d'avance ouvrait une fenêtre qui répondait
       // « rien n'a été signé ». On ne propose pas un geste qui sera refusé ; il reste dans le menu de la pièce.
-      !aVenir('efacture') && !C.estDemo(data) && bridge.signaturePrete() !== false ? ['signer', 'Signer par DigiGo', 'puis elle part à El Fatoora', true] : null,
+      signatureOuverte() ? ['signer', 'Signer par DigiGo', 'puis elle part à El Fatoora', true] : null,
       // (1.379.10, issue 15 V-14) Une adresse qui n'en a pas la forme n'est pas proposée à l'envoi (même contrôle que la fenêtre d'envoi).
       ccl && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(ccl.email || '').trim()) ? ['envoyer', 'L\'envoyer par e-mail', h(ccl.email), true] : null,
       isInvE ? ['payer', 'Ouvrir l\'enregistrement d\'un paiement', 's\'il a déjà payé', false] : null,
@@ -2094,13 +2101,20 @@
   // l'application » quand elle vaut la date plus le délai : une pièce rouverte dont l'échéance a été
   // recopiée de la facture du fournisseur, ou négociée avec le client, ne bouge donc jamais — avant,
   // toute échéance enregistrée se recalculait au premier changement de date.
+  // (1.390.389) `jours` est un nombre, ou un DÉLAI ({ paymentTermsDays, paymentTermsEom }, la forme de la fiche d'un client) :
+  // « 30 jours fin de mois » se calcule alors par la règle du moteur (`C.echeancePour`), jamais par une addition.
+  const dateAuDelai = (date, jours) => (jours && typeof jours === 'object' ? C.echeancePour(date, jours, company()) : C.addDays(date, jours));
+  // Les délais que la case propose : [code, mot, jours, fin de mois]. Un devis a une durée de validité, pas un délai de paiement.
+  const DELAIS_PAIEMENT = [['reception', 'À réception', 0, false], ['15', '15 jours', 15, false], ['30', '30 jours', 30, false], ['30fm', '30 jours fin de mois', 30, true], ['45fm', '45 jours fin de mois', 45, true], ['60', '60 jours', 60, false]];
+  const VALIDITES_DEVIS = [['v15', '15 jours', 15, false], ['v30', '30 jours', 30, false], ['v60', '60 jours', 60, false], ['v90', '90 jours', 90, false]];
+  const delaiChoisiDe = x => ({ paymentTermsDays: x[2], paymentTermsEom: !!x[3] });
   function echeanceAuto(date, echeance, jours) {
-    return date && echeance && echeance === C.addDays(date, jours) ? echeance : '';
+    return date && echeance && echeance === dateAuDelai(date, jours) ? echeance : '';
   }
   // La nouvelle échéance quand la date vient de changer, ou '' quand elle ne doit pas bouger.
   function echeanceSuivie(date, echeance, auto, jours) {
     if (!date || !auto || echeance !== auto) return '';
-    const neuf = C.addDays(date, jours);
+    const neuf = dateAuDelai(date, jours);
     return neuf !== echeance ? neuf : '';
   }
   // Et on le DIT par un message passager qui porte « Annuler » (10.14.1). La note de la 7.19.0
@@ -2109,7 +2123,8 @@
   // « Annuler » ne touche qu'une pièce encore à l'écran : cliqué après avoir quitté l'éditeur, il
   // marquerait « modifiée » une page qui n'existe plus, et la fenêtre poserait sa question en se fermant.
   function annoncerEcheance(nom, neuf, jours, racine, annuler) {
-    const ecart = Number(jours) ? `${pl(jours, 'jour')} après la date` : 'le jour même de la date';
+    const fm = !!(jours && jours.paymentTermsEom), j = Number(jours && typeof jours === 'object' ? jours.paymentTermsDays : jours) || 0;
+    const ecart = fm ? `${j ? `${pl(j, 'jour')} ` : ''}fin de mois` : j ? `${pl(j, 'jour')} après la date` : 'à réception, le jour même de la date';
     toastUndo(`${nom} recalculée au ${C.fmtDate(neuf)} : ${ecart}.`, () => {
       if (racine && racine.isConnected) annuler();
       else toast('La pièce n\'est plus ouverte : son échéance n\'a pas été changée.');
@@ -4577,7 +4592,7 @@
         </div>`}
       </div><aside class="a-d">
         ${commercial ? '' : `<div class="panel a-top"><div class="a-bloc-t"><h2>Meilleurs clients ${year} ${info('dash.top')}</h2><span class="small muted">HT facturé</span></div>
-          ${top.length ? `<ul class="rank">${top.map(x => `<li><a class="top-l" href="${x.clientId ? '#/client/' + h(x.clientId) : '#/caisse'}" title="${x.clientId ? 'Ouvrir la fiche de ' + h(x.name) : 'Ouvrir la caisse'}">${pastilleClient(x.clientId || x.name, x.name)}<span class="top-n"><b class="name">${h(x.name)}</b><i style="width:${largeurRang(x.ht, topMax)}%"></i></span><span class="amt">${nb(x.ht)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Aucune facture émise cette année. Ton premier devis accepté la remplira.</p>'}
+          ${top.length ? `<ul class="rank">${top.map(x => `<li><a class="top-l" href="${lienDuRang(x)}" title="${x.clientId ? 'Ouvrir la fiche de ' + h(x.name) : x.name === C.CLIENT_COMPTOIR ? 'Ouvrir la caisse' : 'Client de passage : voir les factures'}">${pastilleClient(x.clientId || x.name, x.name)}<span class="top-n"><b class="name">${h(x.name)}</b><i style="width:${largeurRang(x.ht, topMax)}%"></i></span><span class="amt">${nb(x.ht)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Aucune facture émise cette année. Ton premier devis accepté la remplira.</p>'}
         </div>`}
         ${!derniers.length ? '' : `<div class="panel a-der"><div class="a-bloc-t"><h2>Dernières pièces</h2><span class="small muted">ventes</span></div>${derniers.map(ligneDerniere).join('')}
           <div class="der-g"><a class="btn btn-sm" href="#/factures">Toutes les ${h(lesFactures().toLowerCase())}</a><a class="btn btn-sm" href="#/devis">Tous les devis</a></div></div>`}
@@ -6664,15 +6679,28 @@
       if (isQ || doc.type !== 'facture' || doc.number) return sociale;
       if (doc.passage && !doc.clientId) return 0;
       const cl = doc.clientId ? clientById(doc.clientId) : null;
-      return cl && cl.paymentTermsDays !== '' && cl.paymentTermsDays != null && Number(cl.paymentTermsDays) >= 0 && !cl.paymentTermsEom
-        ? Math.round(Number(cl.paymentTermsDays)) : sociale;
+      if (!cl || cl.paymentTermsDays === '' || cl.paymentTermsDays == null || !(Number(cl.paymentTermsDays) >= 0)) return sociale;
+      const j = Math.round(Number(cl.paymentTermsDays));
+      return cl.paymentTermsEom ? { paymentTermsDays: j, paymentTermsEom: true } : j;
     };
-    let joursEcheance = joursDeLaPiece();
-    let dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
+    // (1.390.389) Le délai CHOISI dans la liste (« À réception », « 60 jours ») se retient comme celui de la fiche : la pièce
+    // n'en gardait que la date, et l'échéance d'une facture « à réception » restait en arrière quand on changeait sa date. Il
+    // se relit aussi à l'ouverture d'un brouillon : c'est le mot que la case affiche. Une date précise ne bouge jamais.
+    let joursEcheance, dueAuto, delaiChoisi;
+    const relireDelai = () => {
+      joursEcheance = joursDeLaPiece(); delaiChoisi = false;
+      dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
+      const d = !dueAuto && doc.date && doc.dueDate && !doc.number ? (isQ ? VALIDITES_DEVIS : DELAIS_PAIEMENT).find(x => dateAuDelai(doc.date, delaiChoisiDe(x)) === doc.dueDate) : null;
+      if (d) { joursEcheance = delaiChoisiDe(d); dueAuto = doc.dueDate; delaiChoisi = true; }
+    };
+    relireDelai();
     // Le client change (ou devient « de passage ») : une échéance que l'application avait posée suit son délai, dans les
     // données ET dans le champ (sinon le prochain `formValues` relit l'ancienne et l'écrase sans un mot).
     const echeanceDuClient = (etaitAuto) => {
       if (isQ || doc.type !== 'facture' || doc.number) return;
+      // Un délai choisi avec le client reste, même si la fiche du suivant en a un ; seul le client de passage paie sur place.
+      if (delaiChoisi && !(doc.passage && !doc.clientId)) return;
+      delaiChoisi = false;
       joursEcheance = joursDeLaPiece();
       if (etaitAuto) doc.dueDate = doc.passage && !doc.clientId ? (doc.date || C.today()) : C.echeancePour(doc.date || C.today(), clientById(doc.clientId), company());
       dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
@@ -8600,7 +8628,10 @@
         // nouveau client : on reprend son taux de retenue à la source, sa langue et sa devise
         if (!isQ) { doc.withholdingRate = clientWithholding(doc.clientId); const sel = $('select[name=withholdingRate]', head); if (sel) sel.innerHTML = withholdingOptions(doc.withholdingRate); }
         const dueEtaitAuto = !!dueAuto && dueAuto === doc.dueDate;
+        // (1.390.389) La fiche du client pose SON délai : pas sur une échéance que la personne a choisie, ou tapée.
+        const dueTenue = !isQ && doc.type === 'facture' && !doc.number && doc.dueDate && (delaiChoisi || !dueEtaitAuto) ? doc.dueDate : '';
         applyClientDefaults(doc, doc.clientId);
+        if (dueTenue) doc.dueDate = dueTenue;
         echeanceDuClient(dueEtaitAuto);
         // (1.317.0, la droguerie jouée) Les lignes du catalogue posées au prix de l'ancien client prennent celui du nouveau
         // (sa liste de prix, le palier de leur quantité) : le brouillon commencé pour un particulier puis passé à l'hôtel
@@ -10502,18 +10533,21 @@
         touch(); drawLines(); majEtiquettes();
       }
       // ── L'échéance : « à 30 jours · 23/11/2026 » ; son clic propose les délais d'usage, leurs dates calculées ─────
-      const finDeMois = iso => { const d = new Date(iso + 'T00:00:00Z'); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10); };
-      const DELAIS = [['reception', 'À réception', 0, false], ['15', '15 jours', 15, false], ['30', '30 jours', 30, false], ['30fm', '30 jours fin de mois', 30, true], ['45fm', '45 jours fin de mois', 45, true], ['60', '60 jours', 60, false]];
-      const dateDuDelai = ([, , j, fm]) => { const d = C.addDays(doc.date || C.today(), j); return fm ? finDeMois(d) : d; };
+      const dateDuDelai = x => dateAuDelai(doc.date || C.today(), delaiChoisiDe(x));
       // (issue 15 V-7) Un devis a une durée de VALIDITÉ, pas un délai de paiement : ni « à réception » ni « fin de mois », et
       // la fiche du client (son délai de paiement) n'a rien à en dire.
-      const VALIDITES = [['v15', '15 jours', 15, false], ['v30', '30 jours', 30, false], ['v60', '60 jours', 60, false], ['v90', '90 jours', 90, false]];
-      const LISTE_DL = isQ ? VALIDITES : DELAIS;
+      const LISTE_DL = isQ ? VALIDITES_DEVIS : DELAIS_PAIEMENT;
+      // (1.390.389) Le délai que la case nomme : celui que la pièce SUIT d'abord. Du 10 janvier, « 30 » et « 45 jours fin de
+      // mois » tombent tous deux le 28 février : la case disait 30 pour un client réglé à 45.
+      const delaiAffiche = () => {
+        const s = !dueAuto || dueAuto !== doc.dueDate ? null : typeof joursEcheance === 'object' ? joursEcheance : { paymentTermsDays: joursEcheance };
+        return (s && LISTE_DL.find(x => x[2] === s.paymentTermsDays && !!x[3] === !!s.paymentTermsEom)) || LISTE_DL.find(x => dateDuDelai(x) === doc.dueDate);
+      };
       function majEcheance() {
         const b = $('#ed-ech', head); if (!b) return;
         const due = doc.dueDate;
         if (!due) { b.innerHTML = '<span class="vide">à choisir</span>'; return; }
-        const d = LISTE_DL.find(x => dateDuDelai(x) === due);
+        const d = delaiAffiche();
         const j = doc.date ? C.daysBetween(doc.date, due) : null;
         const mot = d ? (d[0] === 'reception' ? 'à réception' : isQ ? d[1] : `à ${d[1]}`) : j != null && j >= 0 ? (isQ ? `${pl(j, 'jour')}` : `à ${pl(j, 'jour')}`) : '';
         const avant = doc.date && due < doc.date;
@@ -10525,7 +10559,7 @@
         const b = e.currentTarget;
         const cl = clientById(doc.clientId);
         ouvrirBulle(b, `<div class="pop-t">${isQ ? 'Validité' : 'Échéance'}</div>${!isQ && cl && cl.paymentTermsDays != null && cl.paymentTermsDays !== '' ? `<p class="pop-s">La fiche ${h(deNom(cl.name))} dit « à ${pl(cl.paymentTermsDays, 'jour')}${cl.paymentTermsEom ? ' fin de mois' : ''} » ; la facture le reprend.</p>` : ''}
-            ${LISTE_DL.map(x => choix('data-dl', x[0], x[1], C.fmtDate(dateDuDelai(x)), dateDuDelai(x) === doc.dueDate)).join('')}
+            ${LISTE_DL.map(x => choix('data-dl', x[0], x[1], C.fmtDate(dateDuDelai(x)), x === delaiAffiche())).join('')}
             <label class="pop-champ"><span>Une date précise…</span><input type="date" id="pop-date" value="${h(doc.dueDate || '')}" min="${h(doc.date || '')}"></label>
             ${cl && !isQ ? '<label class="pop-case"><input type="checkbox" id="pop-garder-dl"> Garder ce délai pour ce client</label>' : ''}
             ${isQ ? '' : `<p class="pop-n">Si l'échéance contredit tes conditions de paiement, SkanFact le dit avant d'émettre. Aucun plafond légal trouvé en Tunisie pour un délai entre entreprises : À VÉRIFIER avec un juriste.</p>`}`,
@@ -10534,6 +10568,8 @@
               const garder = $('#pop-garder-dl', pop) && $('#pop-garder-dl', pop).checked;
               fermer();
               const hid = $('input[name=dueDate]', head); hid.value = iso; hid.dispatchEvent(new Event('change', { bubbles: true }));
+              // (1.390.389) Le délai choisi suit la date de la pièce ; une date précise ne bouge plus.
+              delaiChoisi = !!delai; dueAuto = delai ? iso : ''; if (delai) joursEcheance = delaiChoisiDe(delai);
               if (garder && cl && delai) { cl.paymentTermsDays = delai[2]; cl.paymentTermsEom = !!delai[3]; save(true); toast(`${cl.name} : « ${delai[1]} » est gardé dans sa fiche.`); }
             };
             $$('[data-dl]', pop).forEach(x => x.onclick = () => { const d = LISTE_DL.find(y => y[0] === x.dataset.dl); poser(dateDuDelai(d), d); });
@@ -10837,6 +10873,7 @@
         Object.keys(doc).forEach(k => { delete doc[k]; });
         Object.assign(doc, o);
         cur = docCur(doc);
+        relireDelai();
         $$('[name]', head).forEach(el => {
           const v = doc[el.name];
           if (el.type === 'checkbox') el.checked = el.name === 'applyStamp' ? (isInv ? v !== false : v === true) : !!v;
@@ -14658,7 +14695,7 @@
   async function sendByEmail(doc, kind, extra, afterSend, o) {
     if (!(o && o.exempleAccepte) && await demoBlock('Envoyer un e-mail')) return;
     const client = clientById(doc.clientId);
-    if (!client) return toast('Choisis un client.', true);
+    if (!client) return toast(refusSansFiche(doc), true);
     // La messagerie AVANT la fenêtre : sa dernière phrase dit ce qui va se passer (« s'ouvre dans
     // Mail avec le PDF joint »), et elle doit dire vrai dès le premier envoi.
     kind = kind || doc.type;
@@ -14682,7 +14719,10 @@
     const adresses = [...new Set([client.email, ...(String(client.email2 || '').split(/[,;\s]+/))].map(x => String(x || '').trim()).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))];
     const moi = String((company() || {}).email || '').trim();
     const etatTtn = factureM ? ((await bridge.etatsTtnDe([doc.id]).catch(() => ({})))[doc.id] || null) : null;
-    const pasSignee = factureM && C.isLocked(doc) && !C.estDemo(data) && etatTtn && etatTtn.etat === 'a_signer';
+    // (1.390.389) Tant que la facture électronique est « à venir », rien ne manque : ni bandeau, ni fichier à attendre.
+    const ttnDit = etatTtn && !aVenir('efacture');
+    const pasSignee = factureM && C.isLocked(doc) && !C.estDemo(data) && ttnDit && etatTtn.etat === 'a_signer';
+    const aRegler = pasSignee && estResponsable() && bridge.signaturePrete() === false;
     // (1.155.0, maquette « Relancer ») La relance : le canal avec l'adresse, le modèle choisi parmi les trois niveaux, le
     // message prêt (qu'on peut retoucher), la case du PDF et du lien, et ce qui s'est passé jusqu'ici. Sans « À » ni objet.
     const envoisD = (doc.emails || []).filter(x => !/^relance/.test(x.kind || '')), relancesD = (doc.emails || []).filter(x => /^relance/.test(x.kind || ''));
@@ -14702,12 +14742,14 @@
         <label class="field"${relanceM ? ' hidden' : ''}>${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(m.subject)}"></label>
         <label class="field env-msg"><span class="vh">Message</span><textarea name="body" rows="8">${h(m.body)}</textarea></label>
         ${lien ? (relanceM ? `<label class="pop-case"><input type="checkbox" name="lien" checked> Joindre le lien de la ${doc.type === 'avoir' ? 'pièce' : 'facture'} <small class="muted">· le client la lit, et la règle en ligne si le paiement est branché</small></label>` : '<input type="checkbox" name="lien" checked hidden>') : ''}
-        <div class="env-pj"${relanceM ? ' hidden' : ''}>${lien ? '' : `<span class="env-chip attire">${lfIc('piece', 13)}PDF à joindre toi-même</span>`}${lien ? `<span class="env-chip">${lfIc('entree', 13)}lien de la pièce</span>` : ''}${charteM && etatTtn ? `<span class="env-chip${etatTtn.etat === 'acceptee' ? '' : ' attire'}">${lfIc('cadenas', 13)}fichier El Fatoora : ${etatTtn.etat === 'acceptee' ? 'accepté' : 'après la signature'}</span>` : ''}</div>
+        <div class="env-pj"${relanceM ? ' hidden' : ''}>${lien ? '' : `<span class="env-chip attire">${lfIc('piece', 13)}PDF à joindre toi-même</span>`}${lien ? `<span class="env-chip">${lfIc('entree', 13)}lien de la pièce</span>` : ''}${charteM && ttnDit ? `<span class="env-chip${etatTtn.etat === 'acceptee' ? '' : ' attire'}">${lfIc('cadenas', 13)}fichier El Fatoora : ${etatTtn.etat === 'acceptee' ? 'accepté' : 'après la signature'}</span>` : ''}</div>
         ${relanceM ? `<p class="note-v">${lfIc('horloge', 13)}${histoRelance()}</p>` : ''}
-        ${pasSignee && !relanceM ? `<div class="bandeau ambre">${lfIc('aide', 18)}<span class="txt"><b>Pas encore signée</b><span>Elle part sans le fichier El Fatoora. Signe d'abord, ou envoie quand même.</span></span><button type="button" class="btn btn-sm" id="env-signer">Signer d'abord</button></div>` : ''}
+        ${pasSignee && !relanceM ? `<div class="bandeau ambre">${lfIc('aide', 18)}<span class="txt"><b>Pas encore signée</b><span>Elle part sans le fichier El Fatoora.${signatureOuverte() ? ' Signe d\'abord, ou envoie quand même.' : aRegler ? ' La signature n\'est pas encore prête : personne n\'est désigné pour signer, ou le service n\'est pas branché.' : ''}</span></span>${signatureOuverte() ? '<button type="button" class="btn btn-sm" id="env-signer">Signer d\'abord</button>' : aRegler ? '<button type="button" class="btn btn-sm" id="env-regler">Voir le réglage</button>' : ''}</div>` : ''}
       </form>
       <p class="small muted" id="mf-envoi">${lien ? 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. Le lien de la pièce s\'ajoute avant la formule de politesse.' : 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer.'}</p>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : 'Envoyer à 1 contact'}</button></div>`;
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : 'Envoyer'}</button></div>`;
+    // Le bouton après un envoi qui a échoué : il redit ce qu'il fait (l'ancienne fenêtre ouvre la messagerie).
+    let remettreOk = b => { b.textContent = 'Ouvrir dans la messagerie'; };
     modal(charteM ? formeCharteM() : `<h2>${mtitle}</h2>
       <form id="mf" class="grid-2">
         ${field(lbl('Destinataire', 'mail.to'), 'to', m.to, 'email', 'placeholder="email@client.tn"')}
@@ -14721,7 +14763,7 @@
         if (charteM) {
           const f = $('#mf', root), to = $('[name=to]', f), ok = $('#ok', root), autre = $('#env-autre-v', root);
           const choisies = () => [...$$('[data-adresse]', root).filter(x => x.checked).map(x => x.dataset.adresse), ...(autre && !autre.hidden && /@/.test(autre.value) ? [autre.value.trim()] : [])];
-          const majA = () => { const l = choisies(); to.value = l.join(','); $$('.env-c', root).forEach(c => c.classList.toggle('on', $('input', c).checked)); ok.innerHTML = `${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : `Envoyer à ${pl(Math.max(1, l.length), 'contact')}`}`; };
+          const majA = () => { const l = choisies(); to.value = l.join(','); $$('.env-c', root).forEach(c => c.classList.toggle('on', $('input', c).checked)); ok.innerHTML = `${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : l.length ? `Envoyer à ${pl(l.length, 'contact')}` : 'Envoyer'}`; };
           $$('[data-adresse]', root).forEach(x => x.onchange = majA);
           $('#env-autre', root).onclick = () => { autre.hidden = false; autre.focus(); };
           autre.oninput = majA;
@@ -14738,7 +14780,11 @@
             $('[name=subject]', f).value = n.subject;
             $('[name=body]', f).value = lien ? bridge.sansPieceJointe(n.body) : n.body;
           };
-          const sg = $('#env-signer', root); if (sg) sg.onclick = () => { close(); const x = $('[data-frise=signer]'); if (x) x.click(); };
+          // (1.390.389) Le même geste que « Signer » sur la pièce, d'où qu'on envoie : la fenêtre cherchait le bouton de la frise
+          // pour cliquer dessus, et se fermait sans rien faire quand il n'y était pas (la liste, les relances).
+          const sg = $('#env-signer', root); if (sg) sg.onclick = () => { close(); const x = docById(doc.id) || doc; bridge.signerPiece(x, modal, () => exporterTeif(docById(doc.id) || doc)); };
+          const rg = $('#env-regler', root); if (rg) rg.onclick = () => { close(); allerParametres('efacture', 'p-efacture'); };
+          remettreOk = majA;
           majA();
         }
         $('#ok', root).onclick = async () => {
@@ -14782,7 +14828,7 @@
             toast(`Envoi noté sur ${stored.number || 'la pièce'}.`);
             render();
           };
-        } catch (e) { b.disabled = false; b.textContent = 'Ouvrir dans la messagerie'; toast(plainError(e), true); }
+        } catch (e) { b.disabled = false; remettreOk(b); toast(plainError(e), true); }
       }; });
   }
   function sendReminder(item, canal) {
@@ -14799,7 +14845,7 @@
   async function sendByWhatsApp(doc, kind, extra, afterSend, o) {
     if (!(o && o.exempleAccepte) && await demoBlock('Envoyer par WhatsApp')) return;
     const client = clientById(doc.clientId);
-    if (!client) return toast('Choisis un client.', true);
+    if (!client) return toast(refusSansFiche(doc), true);
     kind = kind || doc.type;
     const m = C.emailFor(kind, doc, client, company(), extra, data);
     // (plateforme) Le lien de la pièce au lieu du PDF à glisser (brique 79) ; d'un devis aussi (le devis par son lien).
@@ -15670,7 +15716,7 @@
       const auLivreDe = x => { const a = auLivreRel[x.doc.number]; return a && a.montant > 0.0005 && docCur(x.doc) === cur ? a : null; };
       const row = x => `<tr class="${x.snoozed ? 'snoozed' : ''}">
         <td><strong><a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a></strong><div class="small muted">${h(x.doc.subject || '')}</div>${auLivreDe(x) ? `<div class="small ok-text" data-au-livre>${C.money(auLivreDe(x).montant, cur)} déjà réglés au livre de ton cabinet le ${C.fmtDate(auLivreDe(x).le)}</div>` : ''}</td>
-        <td><a href="#/client/${x.doc.clientId}">${h(clientName(x.doc.clientId))}</a></td>
+        <td>${x.doc.clientId ? `<a href="#/client/${x.doc.clientId}">${h(clientName(x.doc.clientId))}</a>` : h(nomClientPiece(x.doc))}</td>
         <td>${C.fmtDate(x.doc.dueDate)}</td>
         <td class="r">${x.daysLate} j <span class="level l${x.level}" title="La relance à envoyer maintenant, d'après le retard">${h(C.REMINDER_LABELS[x.level])} à envoyer</span></td>
         <td class="r">${C.money(x.remaining, docCur(x.doc))}</td>
@@ -15695,17 +15741,17 @@
         <td class="actions nw">${g.clientId ? `<button type="button" class="btn btn-sm" data-rel-avant="${h(g.clientId)}">${g.factures.length > 1 ? `Relancer les ${g.factures.length}` : 'Relancer'}</button>` : ''}</td></tr>`;
       const vue = relState.vue === 'client' ? 'client' : 'facture';
       const ligneClient = g => `<tr data-groupe="${h(g.clientId)}">
-        <td><a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a><div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `<a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a>`).join(', ')}</div></td>
+        <td>${g.clientId ? `<a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a>` : `<strong>${h(nomClientPiece(g.factures[0].doc))}</strong>`}<div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `<a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a>`).join(', ')}</div></td>
         <td class="r nw">${g.retard} j <span class="level l${g.level}" title="La relance à envoyer maintenant, d'après le retard">${h(C.REMINDER_LABELS[g.level])} à envoyer</span></td>
         <td class="r nw">${C.money(g.reste, cur)}${g.devises.length > 1 || g.devises[0] !== cur ? '<div class="small muted">converti en ' + h(cur) + '</div>' : ''}</td>
         <td>${g.derniere ? derniereRelance({ lastReminder: g.derniere, reminders: [g.derniere] }, true) : '<span class="muted">jamais</span>'}</td>
-        <td class="actions nw"><button type="button" class="btn btn-sm" data-rel-client="${h(g.clientId)}">${g.factures.length > 1 ? `Relancer les ${g.factures.length}` : 'Relancer'}</button>
-          <button type="button" class="btn btn-sm btn-lien" data-releve="${h(g.clientId)}">Relevé</button></td></tr>`;
+        <td class="actions nw">${g.clientId ? `<button type="button" class="btn btn-sm" data-rel-client="${h(g.clientId)}">${g.factures.length > 1 ? `Relancer les ${g.factures.length}` : 'Relancer'}</button>
+          <button type="button" class="btn btn-sm btn-lien" data-releve="${h(g.clientId)}">Relevé</button>` : `<a class="btn btn-sm" href="#/doc/${h(g.factures[0].doc.id)}">Ouvrir la facture</a>`}</td></tr>`;
       // (1.390.118, revue du 30/11, V-15) La pastille du retard dit la relance À ENVOYER : « 1396 j · Dernière relance » se lisait
       // comme une relance déjà faite, à côté de la colonne « Dernière relance : jamais ».
       const relCols = [
         { key: 'number', label: 'Facture', asc: true, val: x => x.doc.number || '' },
-        { key: 'client', label: 'Client', asc: true, val: x => clientName(x.doc.clientId).toLowerCase() },
+        { key: 'client', label: 'Client', asc: true, val: x => nomClientPiece(x.doc).toLowerCase() },
         { key: 'due', label: 'Échéance', asc: true, val: x => x.doc.dueDate || '' },
         { key: 'late', label: 'Retard', r: true, val: x => x.daysLate },
         { key: 'rest', label: 'Reste à payer', r: true, val: x => C.toBase(x.doc, x.remaining, company()) },
@@ -15731,13 +15777,20 @@
       // sans réponse. Ceux qui nomment une section y mènent.
       const enCours = all.filter(C.aRelancer).concat(avAll.filter(C.aRelancer));
       const nAttente = all.filter(x => x.attente).length + avAll.filter(x => x.attente).length;
+      // (1.390.389) Ce qui est mis de côté se dit : une facture reportée a 25 jours de retard, et la tuile répondait « aucune
+      // facture en retard » au-dessus de « Reportées · Retard 25 j ». Une facture contestée ET reportée ne se compte qu'une fois.
+      const nReport = all.filter(x => x.snoozed && !x.litige).length, nLitige = all.filter(x => x.litige).length;
+      const deCote = [nReport ? pl(nReport, 'reportée') : '', nLitige ? pl(nLitige, 'contestée') : ''].filter(Boolean);
+      const rienARelancer = nAttente || deCote.length ? 'rien à relancer aujourd\'hui' : 'aucune facture en retard';
+      const versDeCote = nAttente ? 'r-attente' : nReport ? 'r-reportees' : nLitige ? 'r-litiges' : '';
       const aRecuperer = C.round3(enCours.reduce((s2, x) => s2 + C.toBase(x.doc, x.remaining, company()), 0));
       // « Plus de 45 jours » dit un retard, pas un geste à faire : une facture relancée qui attend sa réponse y reste.
       const vieux = all.concat(avAll).filter(x => !x.snoozed && x.level === 3);
       const vieuxAttente = vieux.filter(x => x.attente).length;
       // (1.321.0) Une facture contestée reste un retard ancien, mais ne se relance pas : la tuile le dit au lieu d'un ton.
       const vieuxLitige = vieux.filter(x => x.litige).length;
-      const vieuxSous = !vieux.length ? 'aucun retard ancien' : vieuxLitige === vieux.length ? (vieux.length > 1 ? 'contestées par le client' : 'contestée par le client')
+      const vieuxReport = all.filter(x => x.snoozed && x.level === 3).length;
+      const vieuxSous = !vieux.length ? (vieuxReport ? pl(vieuxReport, 'reportée') : 'aucun retard ancien') : vieuxLitige === vieux.length ? (vieux.length > 1 ? 'contestées par le client' : 'contestée par le client')
         : vieuxAttente === vieux.length ? (vieux.length > 1 ? 'relancées, elles attendent leur réponse' : 'relancée, elle attend sa réponse')
           : `au ton « ${h(C.REMINDER_LABELS[3])} »${vieuxLitige ? ` · dont ${pl(vieuxLitige, 'contestée')}` : ''}`;
       const soonAll = q ? data.documents.filter(d => d.type === 'facture' && ['envoyée', 'partielle'].includes(effStatus(d)) && d.dueDate >= C.today() && C.daysBetween(C.today(), d.dueDate) <= 7) : soon;
@@ -15746,7 +15799,7 @@
       const chiffreRl = (lbl2, val, sous, ton, aller) => `<div class="mg-chiffre"${aller ? ` data-aller="${aller}" role="button" tabindex="0"` : ''}><span class="mu">${lbl2}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
       const resumeEl = $('#rel-resume');
       resumeEl.hidden = rienDuTout;
-      resumeEl.innerHTML = rienDuTout ? '' : chiffreRl('À relancer', String(enCours.length), (enCours.length ? `${montantU(aRecuperer, cur)} à récupérer` : nAttente ? 'rien à relancer aujourd\'hui' : 'aucune facture en retard') + (nAttente ? ` · ${nAttente > 1 ? `${nAttente} attendent leur réponse` : '1 attend sa réponse'}` : ''), enCours.length ? 'rouge' : 'vert', nAttente && !enCours.length ? 'r-attente' : '')
+      resumeEl.innerHTML = rienDuTout ? '' : chiffreRl('À relancer', String(enCours.length), (enCours.length ? `${montantU(aRecuperer, cur)} à récupérer` : rienARelancer) + (nAttente ? ` · ${nAttente > 1 ? `${nAttente} attendent leur réponse` : '1 attend sa réponse'}` : '') + (enCours.length ? '' : deCote.map(x => ` · ${x}`).join('')), enCours.length ? 'rouge' : 'vert', enCours.length ? '' : versDeCote)
         + chiffreRl('Plus de 45 jours', String(vieux.length), vieuxSous, vieux.length ? (vieuxAttente + vieuxLitige >= vieux.length ? 'ambre' : 'rouge') : '')
         + chiffreRl('Échéances sous 7 jours', String(soonAll.length), soonAll.length ? `${montantU(bientotDT, cur)} attendus — voir lesquelles` : 'rien n\'arrive à échéance', soonAll.length ? 'ambre' : '', soonAll.length ? 'r-bientot' : '')
         + chiffreRl('Devis sans réponse', String(quotesAll.length), quotesAll.length ? 'envoyés il y a plus de 10 jours — voir lesquels' : 'aucun devis en attente', quotesAll.length ? 'ambre' : '', quotesAll.length ? 'r-devis' : '');
@@ -15764,7 +15817,7 @@
           <input type="search" id="rel-q" placeholder="Rechercher : n°, client, objet…" value="${h(relState.q)}">
           ${q ? `<span class="small muted">${od.length} sur ${nAll}</span>${filterReset(true)}` : ''}`, all.length, !!q)}
         ${od.length ? `<div class="banner">${pl(od.length, 'facture')} à relancer${vue === 'client' ? ` chez ${pl(groupes.length, 'client')}` : ''} — ${C.money(total, cur)} à récupérer</div>`
-          : avOd.length ? '' : `<div class="banner info">${q ? 'Aucune facture ne correspond à cette recherche.' : `Aucune facture à relancer aujourd'hui${attente.length ? ` : ${attente.length > 1 ? `${attente.length} relancées attendent leur réponse` : '1 relancée attend sa réponse'}` : ''}${later.length ? `${attente.length ? ', ' : ' ('}${pl(later.length, 'reportée')}${attente.length ? '' : ')'}` : ''}.`}</div>`}
+          : avOd.length ? '' : `<div class="banner info">${q ? 'Aucune facture ne correspond à cette recherche.' : `Aucune facture à relancer aujourd'hui${attente.length ? ` : ${attente.length > 1 ? `${attente.length} relancées attendent leur réponse` : '1 relancée attend sa réponse'}` : ''}${later.length || litiges.length ? `${attente.length ? ', ' : ' ('}${[later.length ? pl(later.length, 'reportée') : '', litiges.length ? pl(litiges.length, 'contestée') : ''].filter(Boolean).join(', ')}${attente.length ? '' : ')'}` : ''}.`}</div>`}
         ${!q && all.length && peutEcrireAuCabinet() ? carteImpayesPourLeComptable() : ''}
         ${od.length && plusieurs ? `<div class="choix-t rl-vue" role="tablist" aria-label="Ranger par"><button type="button" data-rl-vue="facture"${vue === 'facture' ? ' class="on"' : ''}>Par facture</button><button type="button" data-rl-vue="client"${vue === 'client' ? ' class="on"' : ''}>Par client</button></div>` : ''}
         ${od.length && vue === 'client' && plusieurs ? `<table class="list rl-t rl-clients"><colgroup><col class="c-cl"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup><thead><tr><th>Client</th><th class="r">Plus grand retard</th><th class="r">Reste à payer</th><th>Dernière relance</th><th></th></tr></thead><tbody>${groupes.map(ligneClient).join('')}</tbody></table>`

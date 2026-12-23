@@ -108,5 +108,17 @@ lui-même le « change », ce qui cachait les deux premiers défauts.
   seconde et demie, donc PENDANT la question, et « Quitter sans enregistrer » la laissait dans les brouillons. Partir la
   garde tout de suite ; « Ne pas la garder », dans le message, la retire.
 
-Tests : `tests/web/telephone-saisie.test.ts`, `telephone-pied.test.ts`, `tests/v10/case-chiffree-1390-389.test.ts`. **À VÉRIFIER** sur un vrai
+- **Le délai choisi se retient** (« À réception », « 30 jours fin de mois ») : l'échéance suit la date de la pièce, à la
+  frappe comme après réouverture d'un brouillon, et ne cède pas à la fiche d'un autre client (seul le client de passage
+  paie sur place). Une date précise ne bouge jamais. La case nomme le délai que la pièce suit, pas le premier qui tombe
+  le même jour.
+- **« Signer d'abord »** n'est proposé que si le geste peut aboutir (`signatureOuverte` : facture électronique ouverte,
+  signataire désigné, personne qui a le droit), et l'ouvre d'où qu'on envoie. Le bouton d'envoi compte les adresses.
+- **Une facture reportée ou contestée a du retard** : les tuiles des relances le disent au lieu de « aucune ».
+- **Le client de passage garde son nom** dans les journaux, la trésorerie, les statistiques et les relances : une seule
+  règle dans le moteur, `nomClientDe`.
+
+Tests : `tests/web/telephone-saisie.test.ts`, `telephone-pied.test.ts`, `echeance-choisie-1390-389.test.ts`,
+`envoi-relances-1390-389.test.ts`, `signature.test.ts`, `tests/moteur/client-de-passage-1390-389.test.ts`,
+`tests/v10/case-chiffree-1390-389.test.ts`. **À VÉRIFIER** sur un vrai
 iPhone : la sélection au toucher (Safari pose son curseur après coup ; on resélectionne au « click »).

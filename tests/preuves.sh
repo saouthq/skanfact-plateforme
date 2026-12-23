@@ -25666,10 +25666,10 @@ prouver 'les espèces prises par le gérant sortent comme un manque' modules/cai
   "else if (o === 'retrait') Object.assign(m, { kind: 'retrait', accountId: idCaisse" "else if (false) Object.assign(m, { kind: 'retrait', accountId: idCaisse" \
   "$T313"
 prouver 'le retour d'\''un article de caisse se nomme « — » à l'\''écran' "$APP1" \
-  ": d && !d.clientId && (C.estTicket(d) || C.estRetourDeTicket(d, data)) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);" ": d && !d.clientId && C.estTicket(d) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);" \
+  "const nomClientPiece = d => C.nomClientDe(d, data) || '—';" "const nomClientPiece = d => clientName(d && d.clientId);" \
   "$T313"
-prouver 'le journal des ventes nomme le retour de caisse « — »' "$CORE1" \
-  "client: clientName(d.clientId) || (estTicket(d) || estRetourDeTicket(d, data) ? CLIENT_COMPTOIR : '')," "client: clientName(d.clientId) || (estTicket(d) ? CLIENT_COMPTOIR : '')," \
+prouver 'le journal des ventes nomme le retour de caisse « — »' modules/socle/moteur/core-2.js \
+  "return d.caisse || estTicket(d) || estTicket(f) ? CLIENT_COMPTOIR : '';" "return d.caisse || estTicket(d) ? CLIENT_COMPTOIR : '';" \
   "$T313"
 
 # (1.314.0) Les Immobilisations jouées (l'épicerie de Sfax et sa comptable) : un seul registre des biens pour une entreprise
@@ -26323,9 +26323,9 @@ prouver 'statistiques 1.323 h : la revente du bien passe aux ventes chez le comp
   'const cptVente = cession ? acc.produitsCession : acc.ventes;' 'const cptVente = acc.ventes;' \
   "$STA2"
 prouver 'statistiques 1.323 i : le meilleur client est celui qui rachète le four' modules/socle/moteur/core-1.js \
-  '    ventesDuMetier(data, fromIso, toIso)
-      .forEach(d => { totals[d.clientId]' '    issuedIn(data, fromIso, toIso)
-      .forEach(d => { totals[d.clientId]' \
+  '    ventesDuMetier(data, fromIso, toIso).forEach(d => {
+      const name = nomClientDe(' '    issuedIn(data, fromIso, toIso).forEach(d => {
+      const name = nomClientDe(' \
   "$STA3"
 prouver 'statistiques 1.323 j : le four est « ce qui se vend le mieux »' modules/socle/moteur/core-2.js \
   '    const totals = {};
@@ -27637,7 +27637,7 @@ BB1353W='l'\''émission ne propose pas une signature qui sera refusée, ouvre l'
 BB1353M1='une caisse pour seul compte : le virement reste sans compte, à la banque dans les écritures et sur le serveur'
 BB1353M3='dès qu'\''un compte bancaire existe, le virement sans compte y va, même si la caisse est restée le compte par défaut'
 prouver 'bout en bout 1.353.0 a : « Signer par DigiGo » proposé sans signature prête' modules/socle/ecrans/entreprise/app-1.js \
-  '!aVenir('\''efacture'\'') && !C.estDemo(data) && bridge.signaturePrete() !== false ? ['\''signer'\''' '!aVenir('\''efacture'\'') && !C.estDemo(data) ? ['\''signer'\''' \
+  '!C.estDemo(data) && bridge.signaturePrete() !== false && estResponsable();' '!C.estDemo(data) && estResponsable();' \
   "$BB1353W"
 prouver 'bout en bout 1.353.0 b : seul le premier geste coché s'\''ouvre' modules/socle/ecrans/entreprise/app-1.js \
   '              if (b) b.click();
@@ -29369,7 +29369,7 @@ prouver $'carte 1.363.0 h : la ligne reste « absente », à créer une seconde 
   $'remisesCarte, absentes: seules,' \
   $'la ligne nette retrouve les ventes par carte du jour, et la différence est la commission'
 prouver $'carte 1.363.0 i : le ticket sans client porte un tiret' modules/socle/moteur/core-2.js \
-  $'party: !d.clientId && d.caisse ? \'Vente au comptoir\' : clientName(d.clientId),' \
+  $'party: nomClientDe(d, data) || \'—\',' \
   $'party: clientName(d.clientId),' \
   $'un ticket sans client se dit « Vente au comptoir », et porte son mode'
 prouver $'carte 1.363.0 j : la commission ne s\'enregistre pas' modules/socle/ecrans/entreprise/app-2.js \
@@ -36081,8 +36081,8 @@ prouver $'V10ZH la famille importée se perd' modules/socle/moteur/core-2.js \
   $'' \
   $'le code-barres seul fait le code'
 prouver $'V10ZI la facture du client à 60 jours repart à 30 à la frappe' modules/socle/ecrans/entreprise/app-1.js \
-  $'        applyClientDefaults(doc, doc.clientId);\n        echeanceDuClient(dueEtaitAuto);\n' \
-  $'        applyClientDefaults(doc, doc.clientId);\n' \
+  $'        if (dueTenue) doc.dueDate = dueTenue;\n        echeanceDuClient(dueEtaitAuto);\n' \
+  $'        if (dueTenue) doc.dueDate = dueTenue;\n' \
   $'reste à 60 jours après la frappe'
 prouver $'V10ZJ le client de passage reste à 30 jours' modules/socle/ecrans/entreprise/app-1.js \
   $'        echeanceDuClient(dueEtaitAuto);\n        if (pq) pq.hidden = true;' \
@@ -37820,6 +37820,18 @@ prouver $'V29O — « Quitter sans enregistrer » se demande pendant que la fact
 prouver $'V29P — « Ne pas la garder » laisse le brouillon dans la liste' modules/socle/ecrans/entreprise/app-1.js $'forget(\'documents\', id, docLabel(d)); data.documents = data.documents.filter(x => x.id !== id); save(true); render();\n          toast(`Brouillon retiré' $'toast(`Brouillon retiré' $'une facture qu\'on quitte se garde sans question'
 prouver $'V29Q — la fin d\'une pièce reste sous le pied fixe du téléphone' web/public/plateforme/piece.css $'#view:has(.ed-geste), body.avec-barre #view:has(.ed-geste) { padding-bottom: calc(300px' $'#view:has(.ed-geste) { padding-bottom: calc(300px' $'un avoir dit en tête ce qu\'on y écrit'
 prouver $'V29R — l\'émission d\'un avoir ne dit pas ce qui reste à payer' modules/socle/ecrans/entreprise/app-1.js $'${a && a.reste > 0.0005 ? ligne(`Reste à payer sur' $'${a && a.reste > 1e9 ? ligne(`Reste à payer sur' $'un avoir dit en tête ce qu\'on y écrit'
+prouver $'V29S — « À réception » n\'est pas retenu : l\'échéance reste à l\'ancienne date' modules/socle/ecrans/entreprise/app-1.js $'delaiChoisi = !!delai; dueAuto = delai ? iso : \'\'; if (delai) joursEcheance = delaiChoisiDe(delai);' $'' $'« À réception » et « fin de mois » suivent la date'
+prouver $'V29T — un client « fin de mois » : l\'échéance ne suit plus la date' modules/socle/ecrans/entreprise/app-1.js $'return cl.paymentTermsEom ? { paymentTermsDays: j, paymentTermsEom: true } : j;' $'return cl.paymentTermsEom ? sociale : j;' $'un brouillon rouvert suit le délai qu\'il affiche'
+prouver $'V29U — un brouillon à 15 jours rouvert ne suit plus sa date' modules/socle/ecrans/entreprise/app-1.js $'if (d) { joursEcheance = delaiChoisiDe(d); dueAuto = doc.dueDate; delaiChoisi = true; }' $'' $'un brouillon rouvert suit le délai qu\'il affiche'
+prouver $'V29V — la fiche du client remplace en silence le délai qu\'on a choisi' modules/socle/ecrans/entreprise/app-1.js $'        if (dueTenue) doc.dueDate = dueTenue;\n' $'' $'un délai choisi reste quand on change de client'
+prouver $'V29W — « Signer d\'abord » cherche un bouton absent, et ferme tout sans rien faire' modules/socle/ecrans/entreprise/app-1.js $'close(); const x = docById(doc.id) || doc; bridge.signerPiece(x, modal, () => exporterTeif(docById(doc.id) || doc)); };' $'close(); const x = $(\'[data-frise=signer]\'); if (x) x.click(); };' $'Nadia désigne le signataire depuis le refus'
+prouver $'V29X — la facture électronique « à venir » réclame déjà une signature' modules/socle/ecrans/entreprise/app-1.js $'const ttnDit = etatTtn && !aVenir(\'efacture\');' $'const ttnDit = etatTtn;' $'la facture électronique « à venir » : l\'envoi n\'attend ni signature'
+prouver $'V29Y — « Envoyer à 1 contact » sans aucune adresse' modules/socle/ecrans/entreprise/app-1.js $'l.length ? `Envoyer à ${pl(l.length, \'contact\')}` : \'Envoyer\'' $'`Envoyer à ${pl(Math.max(1, l.length), \'contact\')}`' $'le bouton d\'envoi compte les adresses choisies'
+prouver $'V29Z — « aucune facture en retard » au-dessus d\'une facture reportée' modules/socle/ecrans/entreprise/app-1.js $'const deCote = [nReport ? pl(nReport, \'reportée\') : \'\', nLitige' $'const deCote = [\'\', nLitige' $'une facture reportée ou contestée a du retard'
+prouver $'V30A — « aucun retard ancien » au-dessus d\'une facture reportée depuis 50 jours' modules/socle/ecrans/entreprise/app-1.js $'(vieuxReport ? pl(vieuxReport, \'reportée\') : \'aucun retard ancien\')' $'\'aucun retard ancien\'' $'une facture reportée ou contestée a du retard'
+prouver $'V30B — le client de passage perd son nom dans les journaux' modules/socle/moteur/core-2.js $'    if (passage) return String(passage.nom || \'\').trim() || \'Client de passage\';\n' $'' $'le journal des ventes, les encaissements et la trésorerie le nomment'
+prouver $'V30C — le client de passage est rangé au comptoir par les statistiques' modules/socle/moteur/core-1.js $'k = d.clientId || \'nom:\' + name.toLowerCase();' $'k = d.clientId || \'\';' $'les statistiques le classent sous son nom'
+prouver $'V30D — deux clients de passage se relancent ensemble' modules/socle/moteur/core-2.js $'(x.doc.passage ? \'passage:\' + String(x.doc.passage.nom || \'\').trim().toLowerCase() : \'\')' $'\'\'' $'les relances par client ne mêlent pas deux clients de passage'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
