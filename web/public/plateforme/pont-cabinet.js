@@ -1316,7 +1316,7 @@
     fichiersLus.set(cle, p);
     return p;
   };
-  const exempleCabinet = () => /** @type {Promise<any>} */ (new Promise((ok, ko) => { const w = /** @type {any} */ (window); if (w.SkanExempleCabinet) { ok(w.SkanExempleCabinet); return; } const s = document.createElement('script'); s.src = '../../plateforme/exemple-cabinet.js'; s.onload = () => ok(w.SkanExempleCabinet); s.onerror = () => ko(new Error('L\'exemple ne s\'est pas chargé : vérifie ta connexion, puis réessaie.')); document.head.appendChild(s); }));
+  const exempleCabinet = async () => { const w = /** @type {any} */ (window); if (w.SkanExempleCabinet || await w.SkanEcrans.charger('../../plateforme/exemple-cabinet.js')) return w.SkanExempleCabinet; throw new Error(w.SkanEcrans.pourquoi('L\'exemple ne s\'est pas chargé : vérifie ta connexion, puis réessaie.')); };
   /** @type {Record<string, any>} */ const pont = {
     commentUnClientArrive,
     dessinerRejoindre,

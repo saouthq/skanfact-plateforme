@@ -1184,14 +1184,11 @@
   // qu'on en imprime un : le Cabinet n'en a pas besoin pour le reste, et sa page reste légère. La fenêtre s'ouvre tout de
   // suite, dans le geste : un navigateur bloque celle qu'on ouvre après une attente.
   let moteurDesDocuments = null;
-  const chargerMoteurDesDocuments = () => moteurDesDocuments || (moteurDesDocuments = new Promise((ok, ko) => {
-    if (window.SkanCore) return ok(window.SkanCore);
-    const sc = document.createElement('script');
-    sc.src = '../core.js';
-    sc.onload = () => (window.SkanCore ? ok(window.SkanCore) : ko(new Error('Le moteur des documents ne s\'est pas chargé : recharge la page, puis réessaie.')));
-    sc.onerror = () => { moteurDesDocuments = null; ko(new Error('Le moteur des documents ne se charge pas : vérifie ta connexion, puis réessaie.')); };
-    document.head.appendChild(sc);
-  }));
+  const chargerMoteurDesDocuments = () => moteurDesDocuments || (moteurDesDocuments = (async () => {
+    if (window.SkanCore || await window.SkanEcrans.charger('../core.js')) return window.SkanCore;
+    moteurDesDocuments = null;
+    throw new Error(window.SkanEcrans.pourquoi('Le moteur des documents ne se charge pas : vérifie ta connexion, puis réessaie.'));
+  })());
   // (plateforme) 1.92.0 — le PDF fait par le serveur (pont-cabinet.js, `exportPdf`) : le document se télécharge sous son
   // nom, celui que l'entreprise lui donne (`nommer` le dit, de la paie du dossier). Sans l'outil sur ce serveur, ou sans
   // réseau, le pont ouvre lui-même la fenêtre d'impression. Le nom d'un fichier ne garde que des lettres, des chiffres et des tirets.

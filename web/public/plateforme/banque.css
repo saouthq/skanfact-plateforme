@@ -16,8 +16,8 @@
 /* Le livre en face (`.cp-t.bq2-ec` de la maquette) : 12,5 px, la pièce et le compte en chasse fixe de 12,5 px aussi. */
 .bq-ecran table.list.bq-ec, .bq-ecran table.bq-ec td.mono, .bq-ecran table.list.bq-t td.mono, .bq-ecran table.list.bq-pc td.mono { font-size: 12.5px; }
 .bq-ecran .mu { color: var(--sb-gris); font-size: 12.5px; }
-.bq-ecran .cp-plus { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--sb-sarcelle-texte); cursor: pointer; }
-.bq-ecran .cp-plus:hover { text-decoration: underline; }
+.bq-ecran .cp-plus, #bf .cp-plus { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--sb-sarcelle-texte); cursor: pointer; }
+.bq-ecran .cp-plus:hover, #bf .cp-plus:hover { text-decoration: underline; }
 .bq-ecran .cp-gestes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 /* (1.343.0) Les gestes du livre restent au bas de l'écran quand le panneau est plus haut que lui (un règlement à retenue, trois
    pièces lettrées) : « Entrée » fait le geste en vert, et il ne se fait jamais hors de la vue. */
@@ -291,6 +291,15 @@
 .bqr-pied { margin: 12px 0 0; font-size: 12.5px; color: var(--sb-gris); line-height: 1.5; max-width: 72ch; }
 @media (max-width: 1100px) { .bqr-g { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .bqr-g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .bqr-ch input, .bqr-ch select { min-height: 44px; } }
+
+/* (1.390.394) « Écrire l'écriture » : les autres contreparties, une rangée chacune (son compte, son montant, la retirer). */
+.bf-parts:empty { display: none; }
+.bf-part { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.bf-part .field { margin: 0; }
+.bf-part .bf-px { margin-top: 26px; }
+.bf-part .bf-pt { grid-column: 1 / -1; }
+.bf-seule[hidden], .bf-t[hidden], .bf-pt[hidden] { display: none !important; }
+@media (max-width: 760px) { .bf-part { grid-template-columns: minmax(0, 1fr); } .bf-part .bf-px { margin-top: 0; justify-self: start; } }
 
 /* (1.209.0, maquette « importer le relevé ») La page d'import : ce qui est vérifié avant d'importer, et le mois qui manque. */
 .bqi-page .bqi-f { max-width: 760px; }

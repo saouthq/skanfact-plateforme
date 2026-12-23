@@ -91,12 +91,21 @@ describe('la recette du Cabinet, à la souris', () => {
     await p.evaluate(() => { location.hash = '#/dossiers'; });
     const bandeau = p.locator('.cd-prop').filter({ hasText: 'Droguerie Bou Hamed' });
     await bandeau.waitFor({ timeout: 15_000 });
+    // (1.390.397) Une connexion lente : le résumé des dossiers n'arrive qu'une fois la question du début de mission à l'écran.
+    let laisserPasser = () => {};
+    const questionALEcran = new Promise<void>((fait) => { laisserPasser = fait; });
+    await p.route(/\/cabinets\/[^/]+\/questions$/, async (r) => { await questionALEcran; await r.continue(); });
     await bandeau.getByRole('button', { name: 'Accepter le dossier', exact: true }).click();
     await expect.poll(() => p.locator('.cd-prop').filter({ hasText: 'Droguerie Bou Hamed' }).count(), { timeout: 15_000 }).toBe(0);
     expect(((await api('GET', `/entreprises/${ent}/mandat`, client)).corps.mandat as { id: string; statut: string }).statut).toBe('actif');
     // (1.390.385) Même avec des livres pleins, la question du début de mission vient ; Échap la remet à plus tard, et la liste
     // derrière se dessine.
     await p.locator('#modal-root .modal').filter({ hasText: 'À partir de quand tiens-tu Droguerie Bou Hamed ?' }).waitFor({ timeout: 15_000 });
+    const resume = p.waitForResponse((r) => /\/cabinets\/[^/]+\/questions$/.test(r.url()), { timeout: 15_000 });
+    laisserPasser();
+    await (await resume).finished();
+    await p.waitForTimeout(1_000);
+    expect(await p.locator('#view tr[data-id]').filter({ hasText: 'Droguerie Bou Hamed' }).locator('.cd-mo-c').innerText()).toBe('…');
     await p.keyboard.press('Escape');
     await expect.poll(() => p.locator('#modal-root .modal').count(), { timeout: 5_000 }).toBe(0);
     // Son seul mois est le mois en cours, avec des écritures au brouillard : rien n'est en retard, la phrase parle du

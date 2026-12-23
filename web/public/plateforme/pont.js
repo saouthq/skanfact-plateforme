@@ -2125,7 +2125,7 @@
   /** @param {HTMLElement} el @param {{ modal: any, toast: (t: string, erreur?: boolean) => void, confirmDialog: any, nom?: string }} v10 */
   async function dessinerEquipe(el, v10) {
     const w = /** @type {any} */ (window); // (1.390.331, L16) equipe.js se charge à l'ouverture de l'onglet
-    return (await w.SkanChargerCompte(el)) && ((await w.SkanChargerEquipe()) || (el.innerHTML = '<p class="small" role="alert">« L\'équipe » ne s\'est pas chargée : vérifie la connexion, puis réessaie.</p>', false)) && w.SkanEquipe.dessiner(el, { appel, modal: v10.modal, toast: v10.toast, confirmDialog: v10.confirmDialog, nom: v10.nom || '' });
+    return (await w.SkanChargerCompte(el)) && ((await w.SkanChargerEquipe()) || (el.innerHTML = `<p class="small" role="alert">${w.SkanEcrans.pourquoi('« L\'équipe » ne s\'est pas chargée : vérifie la connexion, puis réessaie.')}</p>`, false)) && w.SkanEquipe.dessiner(el, { appel, modal: v10.modal, toast: v10.toast, confirmDialog: v10.confirmDialog, nom: v10.nom || '' });
   }
   // ── Toutes les données de l'entreprise (« Télécharger toutes mes données », 0080 ; docs/export-complet.md) : le
   // fichier complet, que le serveur fabrique au nom de la personne (le propriétaire, un administrateur). Il demande le
@@ -2426,9 +2426,9 @@
   const ENTREE_MAX = 300 * 1048576, ACCEPTE = 'image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf';
   const tropGros = (/** @type {File} */ f) => { if (f.size > ENTREE_MAX) throw new Error(`« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : au-delà de 300 Mo, il ne se lit pas.`); return f; };
   /** @type {Promise<any> | null} */ let convertisseur = null;
-  const outilsConvertir = () => (convertisseur ??= new Promise((ok, ko) => document.head.appendChild(Object.assign(document.createElement('script'), {
-    src: new URL('../plateforme/convertir.js', document.baseURI).href, onload: () => ok(/** @type {any} */ (window).SkanConvertir),
-    onerror: () => { convertisseur = null; ko(new Error('La conversion du fichier n\'a pas pu se charger : vérifie ta connexion, puis réessaie.')); } }))));
+  const outilsConvertir = () => /** @type {Promise<any>} */ (convertisseur ??= /** @type {any} */ (window).SkanEcrans.charger('../plateforme/convertir.js').then((/** @type {boolean} */ ok) => {
+    if (ok) return /** @type {any} */ (window).SkanConvertir;
+    convertisseur = null; throw new Error(/** @type {any} */ (window).SkanEcrans.pourquoi('La conversion du fichier n\'a pas pu se charger : vérifie ta connexion, puis réessaie.')); }));
   /** @param {File} f @returns {Promise<File>} */
   const enStandard = async (f) => (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type || '') && f.size <= LECTURE_MAX ? f : (await outilsConvertir()).convertir(f, LECTURE_MAX));
   // La copie convertie remplace l'originale pour la suite : l'aperçu pendant qu'on vérifie, la pièce jointe.

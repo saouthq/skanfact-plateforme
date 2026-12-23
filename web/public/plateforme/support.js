@@ -62,22 +62,20 @@
   // pastille, eux, restent ici : ils se posent dès l'ouverture. Sans réseau, la page le dit et la suivante réessaie.
   const ICI = document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : location.href;
   /** @type {Promise<boolean> | null} */ let chargement = null;
-  // Le script et sa feuille, posée juste après support.css (sa place dans la cascade) : la page attend les deux.
-  /** @param {'script' | 'link'} quoi @param {string} nom @returns {Promise<boolean>} */
-  const poserFichier = (quoi, nom) => new Promise((ok) => {
-    const e = document.createElement(quoi);
-    const adresse = new URL(nom, ICI).href;
-    if (e instanceof HTMLScriptElement) { e.src = adresse; document.head.appendChild(e); } else if (e instanceof HTMLLinkElement) {
-      e.rel = 'stylesheet';
-      e.href = adresse;
-      const voisine = [...document.querySelectorAll('link[rel="stylesheet"]')].find((x) => x instanceof HTMLLinkElement && /\/plateforme\/support\.css$/.test(new URL(x.href).pathname));
-      if (voisine) voisine.after(e); else document.head.appendChild(e);
-    }
+  // Le script (par la porte commune, version-ecrans.js) et sa feuille, posée juste après support.css (sa place dans la
+  // cascade) : la page attend les deux.
+  /** @returns {Promise<boolean>} */
+  const poserFeuille = () => new Promise((ok) => {
+    const e = document.createElement('link');
+    e.rel = 'stylesheet';
+    e.href = new URL('support-page.css', ICI).href;
     e.onload = () => ok(true);
     e.onerror = () => { e.remove(); ok(false); };
+    const voisine = [...document.querySelectorAll('link[rel="stylesheet"]')].find((x) => x instanceof HTMLLinkElement && /\/plateforme\/support\.css$/.test(new URL(x.href).pathname));
+    if (voisine) voisine.after(e); else document.head.appendChild(e);
   });
   const charger = () => (w.SkanSupportPage ? Promise.resolve(true) : (chargement = chargement
-    || Promise.all([poserFichier('script', 'support-page.js'), poserFichier('link', 'support-page.css')]).then(([s, f]) => {
+    || Promise.all([w.SkanEcrans.charger(new URL('support-page.js', ICI).href), poserFeuille()]).then(([s, f]) => {
       if (s && f && w.SkanSupportPage) return true;
       chargement = null;
       return false;
@@ -92,7 +90,7 @@
       if (arretee || !el.isConnected) return;
       if (ok) { ouverte = w.SkanSupportPage(el, o); return; }
       el.innerHTML = '<div class="sup-page"><div class="panel sup-vide"><b>Tes demandes ne se sont pas ouvertes.</b>'
-        + '<p>Vérifie la connexion, puis rouvre cette page.</p></div></div>';
+        + `<p>${w.SkanEcrans.pourquoi('Vérifie la connexion, puis rouvre cette page.')}</p></div></div>`;
     });
     return { arreter: () => { arretee = true; if (ouverte) ouverte.arreter(); } };
   }

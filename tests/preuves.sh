@@ -5562,7 +5562,7 @@ prouver "un Z qui compte les tickets des autres sessions" serveur/caisse/routes.
 prouver "un écart compté à l'envers" serveur/caisse/routes.ts \
   "ecart: texte(compte - attendu)," "ecart: texte(attendu - compte)," \
   "$CS"
-prouver "un Z réécrit en base" base/migrations/0057_caisse.sql \
+prouver "un Z réécrit en base" base/migrations/0294_fond_mal_tape.sql \
   "  if old.fermee_le is not null then" "  if false then" \
   "$CS"
 prouver "une caisse fermée par un caissier sur un autre appareil" serveur/caisse/routes.ts \
@@ -5995,8 +5995,8 @@ prouver "le ticket remisé sans réseau, sans code, qui ne se dit pas" serveur/v
   "        if (remiseSansAccord && remise) await alerter('remise', remise);
 " "" \
   "$CM"
-prouver "le plafond de la caisse changé par un caissier en base" base/migrations/0064_remise_caisse.sql \
-  "  if apres is distinct from avant and socle.moi() is not null" "  if false and apres is distinct from avant and socle.moi() is not null" \
+prouver "le plafond de la caisse changé par un caissier en base" base/migrations/0295_recompter_un_gros_ecart.sql \
+  "  if apres is distinct from avant then" "  if false then" \
   "$CM"
 prouver "le panier qui ne compte pas sa remise" modules/socle/moteur/core-2.js \
   "discountRate: tauxRemise(o.remise)," "discountRate: 0," \
@@ -21788,7 +21788,7 @@ prouver 'règlements 9 : un règlement écrit au brouillard ne s'"'"'annule pas'
   "rg.lettrable ? null : () => defaireEcriteBq(dossier, R, l.id, fait && fait.id));" "null);" \
   "$WB2"
 prouver 'règlements 10 : « Valider les proposées » laisse de côté celles qui paient une facture' modules/socle/ecrans/cabinet/app-2.js \
-  "const factures = choisies.filter(x => !x.c && !x.remise && x.fact);" "const factures = [];" \
+  "const factures = choisies.filter(x => !x.c && !x.remise && (x.fact || x.dettes)), piecesDuLot = [];" "const factures = [], piecesDuLot = [];" \
   "$WB2"
 prouver 'règlements 11 : la même facture se propose à deux lignes' modules/socle/ecrans/cabinet/app-2.js \
   "if (rep.proposees.length && !rep.proposees.some(p => proposees.has(cleP(p)))) {" "if (rep.proposees.length) {" \
@@ -33862,7 +33862,7 @@ prouver 'v10 1.390.106 g : l échéance à venir tait le dépôt' modules/socle/
   '      const decl = e.id === '\''tva-m'\'' ? declarationConnue(d.id, e.mois[e.mois.length - 1]) : null;' '      const decl = null;' \
   "$V10AE7"
 prouver 'v10 1.390.106 h : whatsapp de le client' modules/socle/ecrans/cabinet/app-1.js \
-  '    const deQui = prenomCl(d.contact) ? `de ${prenomCl(d.contact)}` : '\''du client'\'';' '    const deQui = `de ${prenom}`;' \
+  '    const deQui = prenomCl(d.contact) ? K.de(prenomCl(d.contact)) : '\''du client'\'';' '    const deQui = `de ${prenom}`;' \
   "$V10AE8"
 prouver 'v10 1.390.106 i : l exercice court ne se dit pas' modules/socle/ecrans/cabinet/app-1.js \
   '          const court = ex.ok && String(ex.du).slice(5) !== '\''01-01'\'';' '          const court = false;' \
@@ -35202,7 +35202,7 @@ prouver $'V16Y : la page de l abonnement repart avec la première ouverture' web
   $'  <script src="../plateforme/abonnement.js"></script>' $'  <script src="../plateforme/abonnement.js"></script>\n  <script src="../plateforme/abonnement-page.js"></script>' \
   $'S1 et S2 : la première ouverture et la suivante'
 prouver $'V16Z : la page de l abonnement ne se charge plus' web/public/plateforme/abonnement.js \
-  $"    s.src = new URL('abonnement-page.js', ICI).href;" $"    s.src = new URL('abonnement-page-absente.js', ICI).href;" \
+  $"w.SkanEcrans.charger(new URL('abonnement-page.js', ICI).href)" $"w.SkanEcrans.charger(new URL('abonnement-page-absente.js', ICI).href)" \
   $'Walid voit la facture de son abonnement'
 
 # 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
@@ -35966,8 +35966,8 @@ prouver $'V10FQ le règlement qui nomme sa pièce ne la paie pas' modules/socle/
   $'if (m) { x.nomme = true; [].push(' \
   "$V10FQ"
 prouver $'V10FQ le règlement nommé couvre aussi les autres pièces du tiers' modules/socle/moteur/compta-1.js \
-  $'x => Math.sign(x.montant) !== sens && !x.nomme).reduce(' \
-  $'x => Math.sign(x.montant) !== sens).reduce(' \
+  $'x => Math.sign(x.montant) !== sens && !x.nomme && !x.avoir).reduce(' \
+  $'x => Math.sign(x.montant) !== sens && !x.avoir).reduce(' \
   "$V10FQ"
 
 # 1.390.255 — l'état du stock envoyé depuis la page Stock répond aussi à la demande du cabinet (essai A du 08/01/2029).
@@ -37466,7 +37466,7 @@ prouver $'V15N la feuille de l équipe jamais chargée avec l onglet' modules/so
   $"chargerFeuille('../plateforme/equipe.css', '../plateforme/compte.css')" $'true' \
   $'inviter, rejoindre par le lien sans compte, changer les rôles'
 prouver $'V15O la feuille de la page du support jamais chargée' web/public/plateforme/support.js \
-  $"poserFichier('link', 'support-page.css')" $'Promise.resolve(true)' \
+  $", poserFeuille()])" $', true])' \
   $'la personne écrit depuis l\'Aide, et arrive sur sa demande'
 prouver $'V15P le stock pas redessiné quand le cabinet s apprend après lui' modules/socle/ecrans/entreprise/app-1.js \
   $'else if (/^#\\/stock(\\/|$)/.test(location.hash)' $'else if (false' \
@@ -38723,13 +38723,58 @@ prouver $'V34I — une fenêtre de la paie écrit dans les données d\'avant la 
   $'' \
   $'l\'écran de la paie se charge au premier geste'
 prouver $'V34J — « Nouveau salarié », depuis l\'accueil, n\'attend pas l\'écran de la paie' modules/personnel/ecrans/entreprise/arrivee.js \
-  $'chargerPaie().then(ok => (ok ? geste(ecranPaie) : toast(SANS_RESEAU_PAIE, true)))' \
+  $'chargerPaie().then(ok => (ok ? geste(ecranPaie) : direPasCharge(SANS_RESEAU_PAIE)))' \
   $'geste(ecranPaie)' \
   $'l\'écran de la paie se charge au premier geste'
 prouver $'V34K — sans réseau, un geste de la paie ne dit rien' modules/personnel/ecrans/entreprise/arrivee.js \
-  $'(ok ? geste(ecranPaie) : toast(SANS_RESEAU_PAIE, true))' \
+  $'(ok ? geste(ecranPaie) : direPasCharge(SANS_RESEAU_PAIE))' \
   $'(ok ? geste(ecranPaie) : null)' \
   $'l\'écran de la paie se charge au premier geste'
+# 1.390.393 — une page ouverte avant une mise en ligne ne joue pas un écran d'après (docs/leger.md).
+prouver $'V34L — un écran d\'une autre version se joue dans la page d\'avant' web/public/plateforme/version-ecrans.js \
+  $'    if (attendue) s.integrity = `sha256-${attendue}`;\n' \
+  $'' \
+  $'sans saisie, la page se recharge d\'elle-même une fois'
+prouver $'V34M — la page dit de recharger au lieu de le faire, alors que rien n\'est en saisie' web/public/plateforme/version-ecrans.js \
+  $'(!deSuite && await libre() && ' \
+  $'(false && ' \
+  $'sans saisie, la page se recharge d\'elle-même une fois'
+prouver $'V34N — un geste qui recharge la page ne dit pas de le refaire' web/public/plateforme/version-ecrans.js \
+  $'document.addEventListener(\'DOMContentLoaded\', redire); else redire();' \
+  $'void 0; else void redire;' \
+  $'sans saisie, la page se recharge d\'elle-même une fois'
+prouver $'V34O — la page se recharge sur une pièce en cours de saisie' modules/socle/ecrans/entreprise/app-1.js \
+  $'  const enSaisie = () => !!(guard && guard.dirty()) || !!lotEnCours' \
+  $'  const enSaisie = () => !!lotEnCours' \
+  $'avec une saisie en cours, elle le dit avec le bouton'
+prouver $'V34P — « Recharger » part sans la question de toute sortie' web/public/plateforme/version-ecrans.js \
+  $'      if (typeof w.__avantDeRecharger === \'function\' && !(await w.__avantDeRecharger())) return;\n' \
+  $'' \
+  $'avec une saisie en cours, elle le dit avec le bouton'
+prouver $'V34Q — la mise à jour accuse le réseau' web/public/plateforme/version-ecrans.js \
+  $'  const pourquoi = (phrase) => (autre ? ' \
+  $'  const pourquoi = (phrase) => (false ? ' \
+  $'avec une saisie en cours, elle le dit avec le bouton'
+prouver $'V34R — deux rechargements de suite, sans fin' web/public/plateforme/version-ecrans.js \
+  $'(!deSuite && await libre() && ' \
+  $'(await libre() && ' \
+  $'jamais deux rechargements de suite'
+prouver $'V34S — sans réseau, l\'écran gardé d\'avant ne sert plus' web/public/plateforme/version-ecrans.js \
+  $'    if (!servie) return (await garde(chemin)) && poser(url);' \
+  $'    if (!servie) return false;' \
+  $'sans réseau, l\'écran gardé sert'
+prouver $'V34T — le serveur ne dit pas à la page les écrans qu\'elle attend' serveur/ecrans.ts \
+  $'Buffer.from(aLaDemande(fichier, versionner(fichier, fs.readFileSync(fichier, \'utf8\'))))' \
+  $'Buffer.from(versionner(fichier, fs.readFileSync(fichier, \'utf8\')))' \
+  $'chaque page porte l\'empreinte de tous les écrans qu\'elle peut demander'
+prouver $'V34U — un écran à la demande se charge par une autre porte' web/public/plateforme/abonnement.js \
+  $'    || w.SkanEcrans.charger(' \
+  $'    || (() => document.createElement(\'script\'))() && w.SkanEcrans.charger(' \
+  $'tous les écrans à la demande passent par la même porte'
+prouver $'V34V — la page se recharge sur un enregistrement encore en route' modules/socle/ecrans/entreprise/app-1.js \
+  $'    for (let i = 0; i < 40 && occupe(); i++) await new Promise(r => setTimeout(r, 250));\n    return !occupe();' \
+  $'    return true;' \
+  $'avec une saisie en cours, elle le dit avec le bouton'
 
 # 1.390.391 — la relecture des ventes : le devis tel qu'envoyé, le total à régler, le prix d'un contrat, le taux d'une ligne, le refus en anglais, la ville.
 prouver $'V32A — un devis en brouillon, retouché après le départ du lien, se lit chez le client' base/migrations/0292_devis_tel_qu_envoye.sql \
@@ -39170,6 +39215,7 @@ prouver $'N43J — ce que SkanFact avait écrit au 4335 ne se lit plus une fois 
 prouver $'N43K — déplacer le solde de l\'IRPP se compte comme une retenue de l\'année' modules/socle/moteur/compta-1.js $'      return round3(L.filter(l => Math.abs(parE.get(l.ecritureId)) >= 0.0005).reduce(' $'      return round3(L.reduce(' $'un tirage : rôle par rôle, au millime'
 prouver $'N43Q — l\'IRPP s\'écrit au compte que les retenues des fournisseurs tiennent déjà' modules/socle/moteur/compta-1.js $'aDemander: (candidats.length > 0 || !!pris) &&' $'aDemander: candidats.length > 0 &&' $'un seul sous la racine : lui ; plusieurs : on demande ; aucun : la racine'
 prouver $'N43R — l\'ouverture fait refuser le compte de l\'IRPP' modules/socle/moteur/compta-1.js $'.find(e => e.journal !== \'AN\' && (e.lignes || []).some(l => num(l.credit) > 0' $'.find(e => (e.lignes || []).some(l => num(l.credit) > 0' $'un seul sous la racine : lui ; plusieurs : on demande ; aucun : la racine'
+prouver $'N43T — la Banque paie au 425 des salaires dus au 425000' modules/socle/moteur/compta-1.js $'const c = auDossier.get(txt(l.compte)) || txt(l.compte);' $'const c = txt(l.compte);' $'la Banque paie ce que le livre doit au compte du dossier'
 prouver $'N43S — une page restée ouverte ne sait plus retenir un compte' modules/socle/ecrans/cabinet/app-1.js $'      if (!e || e.statut !== 409) throw e;\n' $'      if (e) throw e;\n' $'le crédit rangé après le dépôt de janvier se date de février'
 prouver $'N43P — la TVA collectée réunie redemande son complément' modules/socle/moteur/compta-1.js $'if (!reuni(K)) K.forEach' $'K.forEach' $'un tirage : rôle par rôle, au millime'
 prouver $'N43L — la paie s\'écrit sans demander le compte qui manque' modules/socle/ecrans/cabinet/app-1.js $'    if (!aDemander.length) return true;\n    return fenComptes(' $'    if (aDemander.length >= 0) return true;\n    return fenComptes(' $'la paie demande le compte qui manque, une fois'
@@ -39183,7 +39229,7 @@ prouver $'N59B — le résultat fiscal annoncé dans les fichiers de la liasse n
 prouver $'N54A — des déclarations en retard annoncées avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-2.js $'const echeancesConnues = () => (questionsAttenteLues ? ' $'const echeancesConnues = () => (questionsAttenteLues !== null ? ' $'rien n\'est en retard avant la lecture'
 prouver $'N54B — « Rien d\'urgent » avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-1.js $'if (!u.length && !v.length && !questionsAttenteLues) return' $'if (!u && !v.length) return' $'rien n\'est en retard avant la lecture'
 prouver $'N54C — « À faire » annonce une date avant la lecture' web/public/v10/cabinet/cabcore.js $'(opts && opts.sansEcheances ? [] : echeances(' $'(opts && opts.sansEcheances === 0 ? [] : echeances(' $'tant que les livres ne sont pas lus, « À faire »'
-prouver $'N54D — des livres lus sous une fenêtre laissent la page en attente' modules/socle/ecrans/cabinet/app-2.js $'if (location.hash === page && /^#' $'if (false && /^#' $'rien n\'est en retard avant la lecture'
+prouver $'N54D — des livres lus sous une fenêtre laissent la page en attente' modules/socle/ecrans/cabinet/app-2.js $'if (dessinSousFenetre || !PAGE_QUI_LIT_LE_RESUME.test(location.hash)) return;' $'return;' $'rien n\'est en retard avant la lecture'
 prouver $'N58A — le tableau de bord attend la révision, les Échéances disent le mois prêt' web/public/v10/cabinet/cabcore.js $'Number(p.brouillards) > 0 ? \'revise\' : \'declare\'' $'p.revise ? \'declare\' : \'revise\'' $'le tableau de bord et les Échéances disent le même'
 prouver $'N60A — au téléphone, une page s\'ouvre au milieu' modules/socle/ecrans/cabinet/app-1.js $'for (const e of [$(\'#view\'), $(\'main\'), document.scrollingElement]) if (e) e.scrollTop = 0;' $'for (const e of [$(\'#view\')]) if (e) e.scrollTop = 0;' $'rien n\'est en retard avant la lecture'
 prouver $'N60B — au téléphone, un dossier s\'ouvre sur son livre-journal' modules/socle/ecrans/cabinet/app-1.js $': telTb() ? \'\' : \'/comptabilite\'}`;' $': \'/comptabilite\'}`;' $'rien n\'est en retard avant la lecture'
@@ -39196,6 +39242,86 @@ prouver $'N53B — la demande au client ne nomme pas les achats' modules/socle/e
 # 1.390.396 : établir un bulletin (N12 ; docs/cabinet.md).
 prouver $'N12A — chaque bulletin relit les écritures de l\'année avant de s\'écrire' web/public/plateforme/pont-cabinet.js $'poserLaPaie(versLeLivre(ent, Number(annee), []), await paieDe(ent), annee, ent);' $'livreEtPaie(ent, annee);' $'la paie demande le compte qui manque, une fois'
 prouver $'N12B — le livre d\'une année se relit par 500, l\'un après l\'autre' serveur/compta/routes.ts $'const n = limite(query, LIMITE_LIVRE);' $'const n = limite(query);' $'l\'année d\'un dossier se lit d\'une page'
+
+# (1.390.394, N44) La Banque du Cabinet reconnaît le paiement de ce que le livre doit.
+N44W=$'le télépaiement paie la déclaration et la note payée, le virement de masse note les salaires payés, et le prêt se partage'
+prouver $'V35AA — la CNSS d\'un trimestre se cherche mois par mois' modules/socle/moteur/compta-1.js \
+  $'    trimestres.forEach((r, periode) => { if (r.n > 1)' $'    trimestres.forEach((r, periode) => { if (r.n > 9)' \
+  $'la CNSS du trimestre et le net des salaires d\'un mois'
+prouver $'V35AB — une dette payée se propose encore' modules/socle/moteur/compta-1.js \
+  $'p.reste -= pris; d.reste.set(p.compte, d.reste.get(p.compte) - pris); });' $'p.reste -= pris; });' \
+  $'ce qui est payé ne se propose plus ; un paiement solde le mois de son montant, pas le plus ancien'
+prouver $'V35AC — un paiement solde le mois le plus ancien, pas celui de son montant' modules/socle/moteur/compta-1.js \
+  $'(juste ? [juste] : dues).forEach(d => {' $'dues.forEach(d => {' \
+  $'ce qui est payé ne se propose plus ; un paiement solde le mois de son montant, pas le plus ancien'
+prouver $'V35AD — le libellé ne départage pas deux mois au même montant' modules/socle/moteur/compta-1.js \
+  $'    return nommees.length === 1 ? nommees : out;' $'    return out;' \
+  $'deux mois au même montant : les deux réponses se rendent, le libellé départage, et ce qu\'une autre ligne paie ne revient pas'
+prouver $'V35AE — une avance versée plus tôt cache les salaires du mois' modules/socle/moteur/compta-1.js \
+  $'[somme(d.lignes), somme(d.brut)].includes(cible)' $'somme(d.lignes) === cible' \
+  $'une avance versée plus tôt ne cache pas les salaires du mois ; la paie tenue ici se lit sur ses bulletins pas encore payés'
+prouver $'V35AF — la TVA du mois et l\'impôt sur les bénéfices passent pour des dettes de la déclaration' modules/socle/moteur/compta-1.js \
+  $': /^43/.test(c) && !/^431/.test(c) && !horsDette.some(f => f(c)) ?' $': /^43/.test(c) ?' \
+  $'l\'ouverture : ce que l\'exercice d\'avant devait reste ensemble ; ni la TVA du mois, ni l\'impôt sur les bénéfices, ni une créance n\'est une dette du mois'
+prouver $'V35AG — une dette se paie avant d\'être née' modules/socle/moteur/compta-1.js \
+  $' || (mois !== \'ouverture\' && `${mois}-01` > txt(l.date))) return;' $') return;' \
+  $'un seul de ses comptes, versé à part, se reconnaît aussi ; un montant qui ne tombe pas juste, jamais'
+prouver $'V35AH — la déclaration payée à la banque reste « à payer »' modules/socle/ecrans/cabinet/app-2.js \
+  $'const payee = dt.declaration ? await noterDeclarationPayeeBq(dossier, dt.declaration, l.date) : \'\';' $'const payee = \'\';' "$N44W"
+prouver $'V35AI — les salaires reconnus s\'écrivent à la main, et la Paie dit « 0 sur 2 payés »' modules/socle/ecrans/cabinet/app-2.js \
+  $'const mode = !tenue ? \'ecrire\'' $'const mode = tenue || !tenue ? \'ecrire\'' "$N44W"
+prouver $'V35AJ — la première contrepartie garde tout le montant du prêt' modules/socle/ecrans/cabinet/app-2.js \
+  $'{ ...ec.lignes[1], ...cote(reste()) }' $'ec.lignes[1]' "$N44W"
+prouver $'V35AK — la Banque écrit les salaires d\'un client qui tient sa paie dans SkanFact' modules/socle/ecrans/cabinet/app-2.js \
+  $'!dossier.manual ? \'demander\' : bulletins.length &&' $'!dossier.manual ? \'ecrire\' : bulletins.length &&' \
+  $'le client tient sa paie dans SkanFact : la Banque dit que ce sont ses salaires et le lui demande, sans rien écrire'
+
+# (1.390.394, N45) Un acompte se règle en partie, une facture se paie moins son avoir, le 401 demande lequel.
+N45A=$'l\'avoir se lit à part, ne diminue pas la plus ancienne facture, et la bonne se propose avec lui'
+N45W=$'un acompte se règle en partie, une facture se paie moins son avoir, et le 401 demande quel fournisseur'
+prouver $'V35AL — un avoir se retranche d\'office de la facture la plus ancienne' modules/socle/moteur/compta-1.js \
+  $'const avoir = !regle && txt(e.journal) !== \'AN\'' $'const avoir = false && txt(e.journal) !== \'AN\'' "$N45A"
+prouver $'V35AM — un avoir compté dans un règlement revient comme une facture' modules/socle/moteur/compta-1.js \
+  $'if (av) { av.pris = true; x.rendu = true; return; }' $'if (av) { av.pris = true; }' "$N45A"
+prouver $'V35AN — l\'écriture met l\'avoir du côté de la facture' modules/socle/moteur/compta-1.js \
+  $'const v = round3(Math.abs(num(p.reste))), auDebit = num(p.reste) < 0;' $'const v = round3(Math.abs(num(p.reste))), auDebit = m < 0;' "$N45A"
+prouver $'V35AO — l\'avoir d\'un autre fournisseur se mêle à la facture' modules/socle/moteur/compta-1.js \
+  $'const siennes = factures.filter(p => nu(p) === nu(a))' $'const siennes = factures.filter(p => nu(p))' \
+  $'l\'avoir d\'un autre fournisseur ne se mêle pas ; un avoir du même montant annule sa facture ; un règlement net sans nom solde les deux'
+prouver $'V35AP — une facture annulée par son avoir reste à payer' modules/socle/moteur/compta-1.js \
+  $'if (av) { av.pris = true; return; }\n        out.push({ ...f, reste' $'out.push({ ...f, reste' \
+  $'l\'avoir d\'un autre fournisseur ne se mêle pas ; un avoir du même montant annule sa facture ; un règlement net sans nom solde les deux'
+prouver $'V35AQ — la retenue se compte sur l\'avoir comme sur une facture' modules/socle/moteur/compta-1.js \
+  $'s + Math.sign(num(p.reste)) * Math.round(' $'s + Math.round(' \
+  $'la retenue à la source se compte sur le net de l\'avoir'
+prouver $'V35AR — une facture de trop cochée passe pour un acompte' modules/socle/moteur/compta-1.js \
+  $'manque <= 0 || manque >= Math.abs(ms(last.reste))) return null;' $'manque <= 0) return null;' \
+  $'deux factures cochées : la plus ancienne est payée, la récente en partie ; une de trop, ou une ligne plus grande, rien'
+prouver $'V35AS — l\'acompte se refuse, « écart 4 093,000 »' modules/socle/ecrans/cabinet/app-2.js \
+  $'const partiel = retenue ? null : KC.reglementPartiel(pieces, m);' $'const partiel = null;' "$N45W"
+prouver $'V35AT — l\'acompte que le libellé nomme reste « Rien dans le livre en face »' modules/socle/ecrans/cabinet/app-2.js \
+  $'      if (nommees.length === 1) {' $'      if (nommees.length === 99) {' "$N45W"
+prouver $'V35AU — « Écrire l\'écriture » au 401 ne demande pas quel fournisseur' modules/socle/ecrans/cabinet/app-2.js \
+  $'          if (sansTiers) return refus(' $'          if (false) return refus(' "$N45W"
+
+# (1.390.394, N46 et N47) Le mois montré est le mois affiché ; trois phrases de la Banque disent ce qui est.
+N46W=$'la Banque s\'ouvre sur un mois arrivé, même quand une pièce est rangée plus loin, et la liste du Lettrage suit le relevé choisi'
+N47W=$'quatre loyers possibles se disent, et la phrase de la fenêtre ne promet que ce que la case fait'
+prouver $'V35AV — une pièce rangée en juillet mène la Banque en juillet, en mai' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (arrive <= K.today().slice(0, 7)) s.mois = arrive;' $'void arrive;' "$N46W"
+prouver $'V35BA — le mois choisi au ruban de la Banque ne se montre pas' modules/socle/ecrans/cabinet/app-1.js \
+  $'{ s.moisBanque = m; const r' $'{ const r' "$N46W"
+prouver $'V35BB — un mois à venir choisi une fois au ruban de la Banque y revient de lui-même' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (change) { s.page = 1; s.moisBanque = \'\'; }' $'if (change) s.page = 1;' "$N46W"
+prouver $'V35AW — la liste du Lettrage garde le mois d\'avant' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (!mo.hidden) mo.value = livresState.mois; }' $'}' "$N46W"
+prouver $'V35AX — quatre loyers au net de leur retenue se lisent « Rien dans le livre en face »' modules/socle/ecrans/cabinet/app-2.js \
+  $'      if (nets.length > 1) {' $'      if (nets.length > 99) {' "$N47W"
+prouver $'V35AY — les factures ouvertes du fournisseur nommé se lisent « Rien »' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (siennes.length && leurTiers.size === 1 && siennes[0].tiers) {' $'if (siennes.length > 99) {' "$N47W"
+prouver $'V35AZ — « en attente de Olfa »' modules/socle/ecrans/cabinet/app-2.js \
+  $'(contactBq(dossier) ? K.de(contactBq(dossier)) : \'du client\')' $'(contactBq(dossier) ? `de ${contactBq(dossier)}` : \'du client\')' \
+  $'le client tient sa paie dans SkanFact : la Banque dit que ce sont ses salaires et le lui demande, sans rien écrire'
 
 # 1.390.392 — une pièce émise garde l'identité du jour de son émission, et la ville ne s'écrit qu'une fois (docs/facture-details.md).
 prouver $'V38A — une facture émise se réimprime avec la fiche du jour' modules/socle/moteur/core-2.js \
@@ -39373,6 +39499,10 @@ prouver $'V43J — la carte du lien du mois reste muette dans une page d\'avant'
   $'if (!C.pieceParId) return {' $'if (false) return {' $'la carte du lien du mois, dans une page d\'avant la mise en ligne'
 prouver $'V43K — la copie du poste oublie la mission du cabinet' web/public/plateforme/pont.js \
   $'roles: [...mesRoles], mission: [...mission] } });' $'roles: [...mesRoles] } });' $'le pont transmet les rôles et les arrivées'
+prouver $'V43L — la liste des dossiers reste sur « … » après la question du début de mission' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (dessinSousFenetre || !PAGE_QUI_LIT_LE_RESUME.test(location.hash)) return;' $'return;' $'Dossiers relu au retour, le client dit'
+prouver $'V43M — la garde de version de la caisse recharge une saisie en cours' modules/caisse/ecrans/entreprise/caisse.js \
+  $'let deja = !!window.onbeforeunload;' $'let deja = false;' $'le nouvel écran de la caisse sur un moteur d\'avant'
 
 # 1.390.396 — le Z ne se défait pas : Entrée ne ferme jamais la caisse (docs/caisse.md, « Compter le tiroir »).
 prouver $'V38A : après « Annuler », le curseur reste sur le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \

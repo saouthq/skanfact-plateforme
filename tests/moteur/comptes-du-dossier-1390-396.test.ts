@@ -28,6 +28,7 @@ const KC = ecranDeLaPlateforme('compta.js') as {
   refusComptesDeclaration: (livre: Livre, roles: Record<string, string>) => { role: string; motif: string } | null;
   comptesFaceAFace: (livre: Livre) => Paire[];
   ecritureDeReclassement: (livre: Livre, paires: Paire[], date: string) => { date: string; piece: string; lignes: Ligne[] } | null;
+  dettesDuLivre: (livre: Livre) => { sorte: string; periode: string; lignes: { compte: string; montant: number }[] }[];
   controlesCloture: (livre: Livre, opts?: { aujourdhui: string }) => { id: string; ok: boolean; detail: string }[];
   etatsDepuisLignes: (lignes: unknown[], ouverture: Record<string, number>) => { totalActif: number; totalPassif: number; resultat: number };
   lignesDuLivre: (livre: Livre, opts: { du: string; au: string }) => unknown[];
@@ -96,6 +97,21 @@ describe('1.390.396 — le compte de chaque rôle, dans ce dossier', () => {
     const r = depuis(REPRIS), l = livre(REPRIS);
     for (const [role, compte] of Object.entries(r)) expect([role, KC.compteDuDossier(l, role).compte]).toEqual([role, compte]);
     expect(r.tfpFoprolos).toBeUndefined();
+  });
+
+  it('(1.390.397) la Banque paie ce que le livre doit au compte du dossier, même écrit au 425 ; réunir ne fait pas une dette', () => {
+    // La paie d'août écrite aux comptes de SkanFact ; celle de septembre au compte du dossier.
+    const paie = (m: string, personnel: string, cnss: string) => e(`2029-${m}-28`, 'PAIE', [['640000', 1_234_567, 0], [personnel, 0, 1_000_123], [cnss, 0, 234_444]], `PAIE-2029-${m}`);
+    const l = livre(REPRIS, [paie('08', '425', '4531'), paie('09', '425000', '453100')]);
+    const dues = () => KC.dettesDuLivre(l).map((d) => `${d.sorte} ${d.periode} ${d.lignes.map((x) => `${x.compte} ${mille(x.montant)}`).join(' + ')}`);
+    const attendu = ['cnss 2029-08 453100 234444', 'salaires 2029-08 425000 1000123', 'cnss 2029-09 453100 234444', 'salaires 2029-09 425000 1000123', 'cnss 2029-T3 453100 468888'];
+    expect(dues()).toEqual(attendu);
+    const od = KC.ecritureDeReclassement(l, KC.comptesFaceAFace(l), '2029-09-30');
+    l.ecritures.push({ id: 'od', date: '2029-09-30', journal: 'OD', piece: od?.piece ?? '', statut: 'validee', lignes: od?.lignes ?? [] });
+    expect(dues().filter((x) => !/ $/.test(x))).toEqual(attendu);
+    // La banque paie août : une seule fois, et le 425 qu'on vient de solder le reste.
+    l.ecritures.push(e('2029-10-01', 'BQ', [['425000', 1_000_123, 0], ['532000', 0, 1_000_123]]));
+    expect(dues().filter((x) => x.startsWith('salaires') && !/ $/.test(x))).toEqual(['salaires 2029-09 425000 1000123']);
   });
 });
 

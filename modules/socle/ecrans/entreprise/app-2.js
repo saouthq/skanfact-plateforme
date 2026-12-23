@@ -282,7 +282,7 @@
   let fenetreFactureTicket = null;
   async function factureDeTicket(geste, piece, opts) {
     const [script, feuille] = await Promise.all([window.SkanFactureTicket ? true : chargerScript('facture-ticket.js'), chargerFeuille('../plateforme/facture-ticket.css', '../plateforme/telephone.css')]);
-    if (!script || !window.SkanFactureTicket || !feuille) { toast('Le réseau manque, et cette fenêtre n\'est pas encore sur ce poste : réessaie dès qu\'il revient.', true); return null; }
+    if (!script || !window.SkanFactureTicket || !feuille) { direPasCharge('Le réseau manque, et cette fenêtre n\'est pas encore sur ce poste : réessaie dès qu\'il revient.'); return null; }
     fenetreFactureTicket = fenetreFactureTicket || window.SkanFactureTicket({ C, company, bridge, toast, plainError, modal, h, $, $$, refus, info, navigate, combo, bindCombo, clientItems, donnees: () => data, rafraichir: () => render(true) });
     return fenetreFactureTicket[geste](piece, opts);
   }
@@ -4722,7 +4722,7 @@
       // personne ») : les pièces seules — factures et avoirs en PDF, justificatifs des achats, et la liste des pièces à
       // cocher —, aucune écriture. Toute la période, quelle que soit la recherche : c'est le mois qu'on remet, pas un extrait.
       const dossierPiecesSeules = async () => {
-        if (!window.SkanDossierDuMois && !await chargerScript('../plateforme/dossier-du-mois.js')) return toast('Le dossier du mois ne s\'est pas chargé : vérifie la connexion et réessaie.', true);
+        if (!window.SkanDossierDuMois && !await chargerScript('../plateforme/dossier-du-mois.js')) return direPasCharge('Le dossier du mois ne s\'est pas chargé : vérifie la connexion et réessaie.');
         const dm = window.SkanDossierDuMois(C, data, company(), p, { label: periodLabel() });
         if (!dm.ventes.length && !dm.achats.length) return toast('Aucune facture ni aucun achat sur cette période : il n\'y a pas de pièce à remettre.', true);
         const joints = dossier => dm.fichiers.filter(f => f.piece && f.name.startsWith(dossier + '/')).length;
@@ -6350,11 +6350,13 @@
   const visiteEnCours = () => typeof Visite !== 'undefined' && Visite.enCours();
   let visitesInstallees = false;
   async function chargerVisites(silencieux) {
-    const ok = (typeof Visite !== 'undefined' || await chargerScript('visite.js'))
-      && (typeof SkanVisites !== 'undefined' || await chargerScript('visites.js'))
-      && await chargerTextes();
+    // `true` : l'invitation d'une page, la palette (personne n'attend) ; `'page'` : la page « Me guider », qui le dit elle-même.
+    const fond = silencieux === true;
+    const ok = (typeof Visite !== 'undefined' || await chargerScript('visite.js', fond))
+      && (typeof SkanVisites !== 'undefined' || await chargerScript('visites.js', fond))
+      && await chargerTextes(fond);
     if (!ok) {
-      if (!silencieux) toast(SANS_RESEAU_VISITES, true);
+      if (!silencieux) direPasCharge(SANS_RESEAU_VISITES);
       return false;
     }
     if (!visitesInstallees) { visitesInstallees = true; installerVisites(); }
@@ -6790,11 +6792,11 @@
       if (pret()) return dessiner(parts);
       const hash = location.hash;
       $('#view').innerHTML = `<div class="page-head"><h1>${h(titre)}</h1></div><p class="muted" data-attente-page>Un instant…</p>`;
-      return charger(true).then(ok => {
+      return charger('page').then(ok => {
         if (location.hash !== hash) return;
         if (ok) { render(true); return; }
         const p = $('[data-attente-page]');
-        if (p) p.textContent = sansReseau;
+        if (p) p.textContent = pasCharge(sansReseau);
         window.addEventListener('online', () => { if (location.hash === hash) render(true); }, { once: true });
       });
     };
