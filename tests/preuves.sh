@@ -39574,6 +39574,10 @@ prouver $'V39L — « Au kilomètre » : l\'achat suivant s\'enregistre au total
   $'c.addEventListener(\'input\', () => { ligneJm[k] = c.value; if (!c.isConnected) return;' \
   $'c.addEventListener(\'input\', () => { jmSx()[k] = c.value;' \
   $'au kilomètre, le total d\'une pièce enregistrée ne passe pas à la suivante'
+prouver $'V40R — l\'espace du client laisse en français le mois d\'une facture de contrat en anglais' serveur/ventes/espace.ts \
+  $'  if (objet(document) && document.recurringId) d.contrat = true;\n' \
+  $'' \
+  $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

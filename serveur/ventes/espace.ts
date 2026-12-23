@@ -77,6 +77,9 @@ export function nettoyerPiece(document: unknown): Objet {
     d.identite = { ...(entiere === true ? { entiere } : {}), ...(objet(societe) ? { societe: nettoyerSociete(societe) } : {}), ...(objet(client) ? { client: garder(client, [...CHAMPS_CLIENT, 'adresseFigee']) } : {}) };
   }
   if (objet(d.factureDuTicket)) d.factureDuTicket = { ...garder(d.factureDuTicket, ['number', 'date']), ...(objet(d.factureDuTicket.client) ? { client: nettoyerClient(d.factureDuTicket.client) } : {}) };
+  // (1.390.397) Une facture qui vient d'un contrat le dit, sans dire lequel : en anglais, le mois qu'il y écrit se traduit ici
+  // comme sur le PDF (« Maintenance — January 2026 »).
+  if (objet(document) && document.recurringId) d.contrat = true;
   if (Array.isArray(d.lines)) d.lines = d.lines.map((l) => garder(l, CHAMPS_LIGNE));
   if (Array.isArray(d.bonsLivraison)) d.bonsLivraison = d.bonsLivraison.map((b) => garder(b, ['number']));
   return d;

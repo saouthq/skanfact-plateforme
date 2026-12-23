@@ -410,7 +410,8 @@ tout nom accentué par « download », sans numéro ni « .pdf » : reproduit, p
 fichiers que SkanFact nomme passent par `nomDeFichier` (`compta-1.js`) : `FAC-2026-001_Patisserie_Nesrine.pdf`. Une pièce jointe
 garde le nom que son auteur lui a donné.
 
-Essais : `tests/moteur/papiers-en-anglais-1390-395`, `tests/web/papiers-1390-395`. Preuves : `V40A` à `V40Q`.
+Essais : `tests/moteur/papiers-en-anglais-1390-395`, `tests/web/papiers-1390-395`. Preuves : `V40A` à `V40R` (la dernière,
+1.390.397 : dans l'espace du client, le mois d'une facture de contrat s'écrit en anglais comme sur le PDF).
 
 ## 1.390.397 : « Total voulu », ou « fais-moi 600 tout rond » (M58)
 

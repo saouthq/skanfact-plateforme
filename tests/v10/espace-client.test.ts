@@ -153,7 +153,7 @@ describe('l\'espace client', () => {
     // Ne part que ce que la pièce imprime (le prix de revient, l'article, les paiements, l'affaire, les
     // pièces jointes, les relances, les e-mails et l'abonnement restent dans l'entreprise).
     const f = compte.pieces.find((p) => p.type === 'facture')?.document ?? {};
-    expect(Object.keys(f).sort()).toEqual(['applyStamp', 'currency', 'date', 'discountRate', 'dueDate', 'exchangeRate', 'identite', 'lines', 'number', 'reference', 'stampFee', 'status', 'subject', 'type', 'withholdingRate']);
+    expect(Object.keys(f).sort()).toEqual(['applyStamp', 'contrat', 'currency', 'date', 'discountRate', 'dueDate', 'exchangeRate', 'identite', 'lines', 'number', 'reference', 'stampFee', 'status', 'subject', 'type', 'withholdingRate']);
     // (1.390.392) L'identité du jour de l'émission : rien que ce que les deux fiches montrent déjà ici.
     const identite = f.identite as { societe: Record<string, unknown>; client: Record<string, unknown> };
     expect(identite).toMatchObject({ entiere: true, societe: { name: compte.entreprise.name, rib: '08 000 0001234567890 12' }, client: { name: menuiserie.contenu.name } });
@@ -386,6 +386,9 @@ describe('l\'espace client', () => {
         { ...lignes[1], discount: 5 },
       ] },
       { ...facture, prixTtc: true, discountRate: 5, lines: [{ ...lignes[0], discount: 10 }, lignes[1]] },
+      // (1.390.397) La remise en montant d'un « Total voulu » ; et la facture d'un contrat, en anglais : son mois se traduit.
+      { ...facture, discountRate: 0, discountAmount: 26.639, discountOn: 1161.25 },
+      { ...facture, lang: 'en', subject: 'Maintenance — janvier 2026' },
       { ...facture, export: true, applyStamp: false, lines: lignes.map((l) => ({ ...l, vatRate: 0 })) },
       // (1.390.388, Y9-c) La règle d'arrondi « 2 » (par taux) et une facture qui regroupe deux bons de livraison.
       { ...facture, discountRate: 0, calcul: 2, deposit: undefined, bonsLivraison: [{ id: 'b1', number: 'BL-2026-031', date: '2026-09-12' }, { id: 'b2', number: 'BL-2026-034', date: '2026-09-20' }],
@@ -441,7 +444,12 @@ describe('l\'espace client', () => {
     expect(absents(lus.ligne, CHAMPS_LIGNE, ['itemId', 'unitCost', 'coutBase'])).toEqual([]);
     // « ticket » : un ticket de caisse ne porte pas la mention du timbre ; il ne passe jamais par l'espace (0046).
     // « duTicket » : la facture tirée d'un ticket (type à part, 0293), remise à la caisse, n'y passe pas non plus.
-    expect(absents(lus.piece, CHAMPS_PIECE, ['ticket', 'duTicket'])).toEqual([]);
+    // « recurringId » : le contrat d'une facture reste dans l'entreprise ; l'espace reçoit seulement « contrat », oui ou non.
+    expect(absents(lus.piece, CHAMPS_PIECE, ['ticket', 'duTicket', 'recurringId', 'contrat'])).toEqual([]);
+    const abonnement = pieces.find((p) => 'subject' in p && String(p.subject).startsWith('Maintenance'));
+    expect(nettoyerPiece(abonnement)).toMatchObject({ contrat: true });
+    expect(JSON.stringify(nettoyerPiece(abonnement))).not.toContain('recurringId');
+    expect(C.documentHtml(nettoyerPiece(abonnement), nettoyerClient(client), nettoyerSociete(societe), {})).toContain('Maintenance — January 2026');
     // « adresseFigee » : celle de l'identité d'une pièce émise, jamais une case de la fiche.
     expect(absents(lus.client, CHAMPS_CLIENT, ['adresseFigee'])).toEqual([]);
     // La fiche société se copie entière dans le gabarit (`{ ...societe }`) : ses secrets y passent sans être lus. Et son seuil

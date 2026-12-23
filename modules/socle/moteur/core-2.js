@@ -6790,7 +6790,8 @@
     const clauses = isContract ? clausesDuContrat(doc, company) : null;
     // Un contrat parti avec ses clauses en français garde aussi leurs titres : il se réimprime tel qu'il a été signé.
     const titreClause = (k, label) => (lang === 'en' && !(doc.status && doc.status !== 'brouillon' && resteEnFrancais(clauses[k])) ? CLAUSE_LABELS_EN[k] : label);
-    const dit = texte => dansSaLangue(texte, lang, !!doc.recurringId);
+    // (1.390.397) « contrat » : ce que l'espace du client reçoit à la place du numéro du contrat (serveur/ventes/espace.ts).
+    const dit = texte => dansSaLangue(texte, lang, !!(doc.recurringId || doc.contrat));
     // Le titre imprimé. Pour une profession libérale, « Facture » devient « Note d'honoraires » —
     // même pièce, même numéro, même valeur comptable, le nom que le client attend.
     // (1.390.392) Un ticket enregistré en PDF depuis le bureau s'intitulait « Facture TIC-2026-003 » : une fausse facture.
