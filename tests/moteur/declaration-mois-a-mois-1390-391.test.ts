@@ -197,7 +197,7 @@ describe('1.390.391 — plusieurs mois déclarés, chaque compte de TVA finit à
       }
       juste();
     }
-  });
+  }, 90_000);   // trois cents dossiers : quinze secondes seul, plus de vingt sur une machine chargée
 });
 
 describe('1.390.391 — un compte ne nourrit qu\'une case, et l\'à-payer reste au compte de l\'année', () => {
