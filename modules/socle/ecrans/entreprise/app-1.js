@@ -12292,9 +12292,15 @@
     if (await demoBlock('Fabriquer un fichier El Fatoora')) return;
     const chemin = await bridge.saveText(r.nom, r.xml);
     if (!chemin) return;
+    // (1.390.394, Skander) Tant que la facture électronique est « à venir », la fenêtre dit la même chose que la frise de la
+    // facture : ni la signature ni le dépôt ne sont ouverts. Elle promettait « SkanFact le dépose lui-même à la TTN ».
+    const pasOuvert = '<span class="pastille-avenir">À venir</span>';
     modal(`<h2>Le fichier El Fatoora est prêt</h2>
       <p><b>${h(r.nom)}</b> est dans tes Téléchargements. ${duServeur && duServeur.signe ? `Il est signé${duServeur.titulaire ? ` par ${h(duServeur.titulaire)}` : ''} (DigiGo).` : 'Il reste deux gestes :'}</p>
-      ${duServeur && duServeur.signe ? '<div id="teif-ttn"></div>' : `<ol class="teif-suite">
+      ${duServeur && duServeur.signe ? '<div id="teif-ttn"></div>' : aVenir('efacture') ? `<ol class="teif-suite" id="teif-avenir">
+        <li><b>Le signer</b> ${pasOuvert}<br>SkanFact ne signe pas encore les factures.</li>
+        <li><b>Le déposer à la TTN</b> ${pasOuvert}<br>SkanFact ne les dépose pas encore non plus. Si tu es déjà tenu à la facture électronique, ces deux gestes se font pour l'instant hors de SkanFact : vois avec ton comptable.</li>
+      </ol>` : `<ol class="teif-suite">
         <li><b>Le signer</b> avec « Signer (DigiGo)… », dans le menu « Plus » de la pièce (ou avec ta clé TunTrust).</li>
         <li><b>Le déposer</b> : une fois signé, SkanFact le dépose lui-même à la TTN, et te dit ce qu'elle en fait.</li>
       </ol>`}

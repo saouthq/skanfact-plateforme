@@ -146,6 +146,25 @@ describe('la facture électronique, à la souris', () => {
     expect(net(await pret.locator('.teif-suite').innerText())).toMatch(/^Le signer avec « Signer \(DigiGo\)… », dans le menu « Plus » de la pièce \(ou avec ta clé TunTrust\)\. Le déposer : une fois signé, SkanFact le dépose lui-même à la TTN/);
     expect(await pret.getByRole('button', { name: 'Montrer le fichier' }).count()).toBe(0);
     await nadia.screenshot({ path: path.join(PHOTOS, 'efacture-3-fichier.png') });
+    // (1.390.394, Skander) Tant que la facture électronique est « à venir », la fenêtre le dit pour les deux étapes, comme la
+    // frise de la facture : elle promettait un dépôt que SkanFact ne fait pas encore.
+    process.env.SKANFACT_A_VENIR = 'efacture';
+    try {
+      await nadia.reload();
+      await expect.poll(() => nadia.locator('#view h1').first().innerText(), { timeout: 20_000 }).toMatch(/^FAC-2026-001/);
+      await plusTard(nadia);
+      await nadia.locator('#more-btn').click();
+      const encore = nadia.waitForEvent('download');
+      await nadia.getByRole('menuitem', { name: /^Fichier El Fatoora \(TEIF\)/ }).or(nadia.getByRole('button', { name: 'Fichier pour El Fatoora (TEIF)…', exact: true })).first().click();
+      expect((await encore).suggestedFilename()).toBe(duServeur.nom);
+      await expect.poll(() => pret.locator('h2').innerText()).toBe('Le fichier El Fatoora est prêt');
+      const etapes = (await pret.locator('.teif-suite li').allInnerTexts()).map(net);
+      expect(etapes).toHaveLength(2);
+      expect(etapes[0]).toMatch(/^Le signer À venir SkanFact ne signe pas encore/);
+      expect(etapes[1]).toMatch(/^Le déposer à la TTN À venir SkanFact ne les dépose pas encore/);
+      expect(net(await pret.innerText())).not.toMatch(/le dépose lui-même|Signer \(DigiGo\)/);
+      await nadia.screenshot({ path: path.join(PHOTOS, 'efacture-4-a-venir.png') });
+    } finally { process.env.SKANFACT_A_VENIR = ''; }
     expect(erreurs).toEqual([]);
     await cn.close();
   }, 180_000);
