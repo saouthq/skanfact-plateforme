@@ -293,14 +293,54 @@ Ce que SkanFact imprime (`mentionTimbre`, `core-2.js`), sous la ligne du timbre,
 - en anglais, « Stamp duty paid on declaration », et la phrase française dessous ;
 - **l'autorisation**, seulement si elle est remplie (Réglages › Règles de facturation, un champ que seule une société voit) ;
 - la feuille ne bouge pas : la mention prend sa hauteur sur les marges du total ;
-- **une pièce déjà émise la porte aussi** : c'est une mention, lue dans la fiche à l'impression. Ni la pièce, ni son empreinte, ni
-  son fichier El Fatoora n'en gardent rien. La même feuille sert l'aperçu, le PDF du serveur, l'espace du client et l'impression.
+- **une pièce émise avant cette version la porte aussi** : elle lit la forme juridique de la fiche à l'impression. Celle émise
+  depuis lit la forme et l'autorisation du jour de son émission (plus bas). Ni l'empreinte ni le fichier El Fatoora n'en gardent
+  rien. La même feuille sert l'aperçu, le PDF du serveur, l'espace du client et l'impression.
 
 « Avant d'émettre » n'a pas de liste de mentions : rien ne s'y ajoute. **À VÉRIFIER** avec un comptable : la mention exacte sur
 un avoir, et le cas d'une personne en nom propre autorisée (`docs/a-decider.md`).
 
 Essais : `tests/moteur/timbre-declare-1390-392`, `tests/web/timbre-declare-1390-392`, `tests/v10/espace-client`. Preuves : `V37A` à
 `V37J`.
+
+## 1.390.392 : une pièce émise garde l'identité du jour de son émission (Y28)
+
+Une facture émise se réimprimait avec la fiche du client et les réglages du jour : le client changeait de nom, ou l'entreprise de
+banque, et FAC-2026-001 disait autre chose que la feuille partie. « Un numéro ne désigne jamais deux contenus » vaut aussi pour
+ce qui est écrit autour des lignes.
+
+- **Ce qui est figé** (`IDENTITE_SOCIETE`, `IDENTITE_CLIENT`, `core-2.js`) : tout ce qui s'écrit. De l'entreprise : nom, forme
+  juridique, matricule, RC, capital, adresse, téléphone, e-mail, site, banque, RIB et BIC, slogan, pied de page et conditions de
+  paiement (français et anglais), métier, régime de TVA, devise, langue, autorisation du timbre. Du client : nom, identifiant,
+  contact, e-mail, téléphone, devise, pays, et l'adresse telle qu'elle se lit (l'adresse, la ville, le pays).
+- **Ce qui suit le jour** : l'allure (logo, cachet, couleurs, modèle, écriture, colonne des remises ; le logo ne se recopie pas
+  dans chaque pièce), le tampon « Payée », les règlements et le reste dû, l'en-tête « Espace de… » de l'espace du client.
+- **Qui l'écrit** : le serveur, en émettant (`identiteALEmission`, `serveur/v10/dossier.ts`), d'après les fiches qu'il garde,
+  jamais d'après l'écran ; une pièce préparée sans réseau la reçoit à son émission, au retour. Ensuite personne ne la change : ce
+  qu'un écran enregistre ne la pose, ne la modifie ni ne la retire. Elle vit dans la pièce du dossier (`identite`), pas dans la
+  copie scellée, qui sort par l'API des partenaires : rien de plus n'y part.
+- **Qui la lit** : `documentHtml`, en un seul endroit (`identiteDeLaPiece`). Le PDF, l'aperçu, l'e-mail, l'espace du client, le
+  lien du comptable et le dossier du mois impriment donc la même pièce, et une fiche client effacée ne la vide pas.
+- **Une case vide à l'émission reste vide** : le téléphone ajouté en mars ne paraît pas sur la facture de janvier. « Avant
+  d'émettre » dit ce qui manque, avant le numéro ; le PDF d'une pièce émise ne propose plus de compléter la fiche, ce qui n'y
+  changerait rien.
+- **Un brouillon, un devis, une proforma, un bon** lisent les fiches du jour. Une pièce tirée d'une autre naît sans identité.
+  Un ticket de caisse n'en a pas : il s'imprime à la caisse.
+- **Les pièces émises avant** (migration 0296) reprennent ce que leur copie scellée sait : le nom, l'identifiant et l'adresse du
+  client, le nom et le matricule de l'entreprise. Le reste n'a été gardé nulle part et suit la fiche du jour. Pour une entreprise
+  d'essai, dont le nom scellé est celui de son ouverture, seul le client est repris. Ni la pièce scellée ni son empreinte ne
+  bougent.
+- **Le fichier El Fatoora** s'écrit à l'émission, avec ces mêmes fiches, et ne se réécrit jamais. Celui d'une pièce qui n'en
+  avait pas, fait après coup, lit l'identité figée, complétée de la fiche du jour pour ce qui manquait (un matricule absent, ou
+  mal écrit et corrigé depuis).
+
+**La ville en double** (suite de Y1) : une case « Ville » qui portait aussi le code postal et le pays (« 10119 Berlin, Germany »)
+s'imprimait sous une adresse qui les disait déjà. Chaque morceau se cherche à part, et seul celui que l'adresse ne dit pas
+s'ajoute.
+
+Essais : `tests/moteur/identite-figee-1390-392` (dont un garde : un champ imprimé demain est figé, ou dit pourquoi),
+`tests/v10/identite-figee-1390-392`, `tests/web/identite-figee-1390-392` (les quatre chemins, avant et après),
+`tests/v10/espace-client`, `tests/moteur/adresse-imprimee-1390-388`. Preuves : `V38A` à `V38Q`.
 
 ## Ce qui reste (À FAIRE)
 
@@ -313,9 +353,9 @@ Essais : `tests/moteur/timbre-declare-1390-392`, `tests/web/timbre-declare-1390-
   avoirs émis en ont). À faire avec la brique « les devis dans l'espace client » (déjà proposée à Skander).
 - **Les PDF faits par le serveur** : un navigateur ne joint pas de PDF à un e-mail ; le serveur devra fabriquer le PDF
   d'une pièce pour l'envoyer lui-même.
-- **Une facture émise avant la fiche complétée** garde, dans sa copie figée, l'identité du jour de son émission (sans
-  matricule) ; la réimpression lit la fiche du jour. **À VÉRIFIER avec un comptable** : faut-il annuler une facture
-  émise sans matricule par un avoir et la refaire ?
+- **Une facture émise avant la fiche complétée** garde l'identité du jour de son émission (sans matricule), et se réimprime
+  ainsi depuis la 1.390.392. **À VÉRIFIER avec un comptable** : faut-il annuler une facture émise sans matricule par un
+  avoir et la refaire ?
 - **Un refus du serveur sur un autre objet du dossier emporte encore tout l'envoi** (il est d'un seul tenant) : l'écran
   prévient chacun de ces refus avant d'écrire (les droits, une pièce émise, l'accord d'un responsable), et le matricule
   déjà pris était le seul qu'il ne pouvait pas prévoir (E5). Un autre qui apparaîtrait bloquerait les enregistrements

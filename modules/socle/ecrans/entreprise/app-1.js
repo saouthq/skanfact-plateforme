@@ -5516,6 +5516,7 @@
     const copy = { ...deepCopy(doc), id: C.uid(), number: '', status: 'brouillon', date: C.today(), createdAt: Date.now(), issuedTs: undefined, regimeTva: undefined, exonerationRS: undefined, payments: [], emails: [], reminders: [], attachments: [], withholdingCertificate: false, ticket: undefined, caisse: undefined, fromQuoteId: undefined, fromQuoteNumber: undefined, fromDocId: undefined, fromDocType: undefined, fromDocNumber: undefined, deposit: undefined, settles: undefined, recurringId: undefined, periode: undefined, bonsLivraison: undefined, assetId: undefined };
     // (1.306.0) Le refus (ou l'acceptation) d'un devis et sa marque « modifié après l'envoi » restent au devis d'origine.
     delete copy.reponse; delete copy.modifieApresEnvoi; delete copy.delai;
+    delete copy.identite;   // (1.390.392) celle du jour où l'AUTRE a été émise
     delete copy.remiseLe;   // (1.390.391) « Remise au client, notée le 03/04 » : c'est l'autre facture qui l'a été
     copy.lines = C.sansTauxAvantExport(copy.lines);
     (copy.lines || []).forEach(l => { if (l) delete l.fromBon; });   // (1.316.0) une copie est une autre vente : elle sort le stock
@@ -9884,7 +9885,8 @@
     // Une seule fois : c'est un rattrapage du premier jour, pas un rappel de tous les matins.
     async function premierEnvoiOk() {
       const co = company();
-      if (co.premierExportAverti) return true;
+      // (1.390.392) Une pièce émise garde la fiche du jour de son émission : la compléter maintenant n'y changerait rien.
+      if (co.premierExportAverti || doc.identite) return true;
       const gaps = C.companyGaps(co);
       if (!gaps.length) return true;
       if (data.documents.some(d => d.number && d.id !== doc.id)) return true;   // plus le premier jour
@@ -12255,13 +12257,14 @@
   async function exporterTeif(doc) {
     if (!await chargerTeif()) return toast('La facture électronique ne s\'est pas chargée : vérifie la connexion, puis réessaie.', true);
     const T = window.SkanTeif;
-    const cl = clientById(doc.clientId);
+    // (1.390.392) La même identité que la pièce imprimée : celle de l'émission, complétée de la fiche du jour pour ce qui manquait.
+    const { client: cl, company: co } = C.identiteDeLaPiece(doc, clientById(doc.clientId), company(), true);
     const orig = doc.type === 'avoir' && doc.creditOf ? docById(doc.creditOf) : null;
     // (plateforme) Le fichier du serveur, écrit à l'émission : c'est lui qui sera signé et envoyé (brique 80).
     // Une pièce qui n'en a pas (émise avant, ou d'une entreprise non soumise à la fiche incomplète) : celui de l'écran.
     const duServeur = await bridge.teifDuServeur(doc).catch(() => null);
-    const r = duServeur ? { ok: true, xml: duServeur.xml, nom: duServeur.nom, bloquants: [], remarques: T.controleTeif(doc, cl, company()).remarques } : T.teifXml(doc, cl, company(), { facture: orig });
-    if (!r.ok) { manquesTeif(r.bloquants, cl, false); return; }
+    const r = duServeur ? { ok: true, xml: duServeur.xml, nom: duServeur.nom, bloquants: [], remarques: T.controleTeif(doc, cl, co).remarques } : T.teifXml(doc, cl, co, { facture: orig });
+    if (!r.ok) { manquesTeif(r.bloquants, clientById(doc.clientId), false); return; }
     // Un fichier fait pour être signé et déposé à la TTN part de l'ordinateur : depuis l'exemple, il
     // porterait une société, des clients et des montants inventés (règle 7.6.0). Le refus passe avant.
     if (await demoBlock('Fabriquer un fichier El Fatoora')) return;
