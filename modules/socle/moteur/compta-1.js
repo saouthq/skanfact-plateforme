@@ -1981,7 +1981,8 @@
         if (!mots.length) return true;
         const foin = sansAccents([
           e.piece, e.libelle, e.journal, e.date, e.numero == null ? '' : e.numero,
-          (e.lignes || []).map(l => `${l.compte} ${l.libelle}`).join(' ')
+          // (1.390.385, N40) Le tiers aussi : la case l'annonçait (« Pièce, tiers, libellé… ») et il ne se trouvait pas.
+          (e.lignes || []).map(l => `${l.compte} ${l.libelle} ${l.tiers || ''}`).join(' ')
         ].join(' '));
         if (mots.every(m => foin.includes(m))) return true;
         return montant != null && (e.lignes || []).some(l => vaut(l.debit) || vaut(l.credit));

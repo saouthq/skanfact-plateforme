@@ -21,10 +21,10 @@ describe('1.390.139 — la palette et les écritures', () => {
   it('propose « Chercher … dans les écritures » du dossier ouvert, juste après les clients, et tait l\'aide', () => {
     expect(cab).toMatch(/kind: 'écritures', main: `Chercher « \$\{brut\} » dans les écritures`, sub: `\$\{dOuvert\.name\} · Consulter › Recherche`/);
     expect(cab).toMatch(/go: \(\) => \{ rechState\.q = brut; location\.hash = adresseCompta\(dOuvert, 'recherche'\); \}/);
-    expect(cab).toMatch(/items = ecrans\.concat\(rows, pieces, autresEspaces, acts, qa && !commePiece \? aidesPour\(brut\) : \[\]\);\n\s*items\.splice\(ecrans\.length \+ rows\.length, 0, \.\.\.dansEcritures\);/);
+    expect(cab).toMatch(/items = ecrans\.concat\(rows, pieces, autresEspaces, acts, qa && !commePiece \? aidesPour\(brut\) : \[\], partout\);\n\s*items\.splice\(ecrans\.length \+ rows\.length, 0, \.\.\.dansEcritures\);/);
   });
 
   it('la phrase de l\'état vide se lit en entier', () => {
-    expect(cab).toMatch(/<div class="res" id="pal-rien"><span class="main muted" style="white-space:normal">Rien ne correspond\./);
+    expect(cab).toMatch(/<div class="res" id="pal-rien"><span class="main muted" style="white-space:normal">\$\{seCherche\(brut\) && trouvees\.q !== brut \? 'Je cherche dans les livres de tes dossiers…'/);
   });
 });

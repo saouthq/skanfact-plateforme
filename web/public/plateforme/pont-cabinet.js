@@ -2262,7 +2262,7 @@
     // remis, une correction proposée (ou retirée : `null`). Les montants ne bougent pas : seules ces marques s'écrivent, en
     // un seul envoi, dans la révision lue. Un bulletin validé ne se marque plus que pour être remis.
     // 1.244.0 — la paie d'un mois de tous les dossiers dont la personne fait la paie (une lecture du serveur, en lot).
-    paieDeTousMesDossiers: (/** @type {string} */ mois) => appel('GET', `/cabinets/${cabinetId}/paie?mois=${encodeURIComponent(mois)}`),
+    paieDeTousMesDossiers: (/** @type {string} */ mois) => appel('GET', `/cabinets/${cabinetId}/paie?mois=${encodeURIComponent(mois)}`), chercherEcritures: (/** @type {string} */ q, /** @type {number | null} */ millimes, /** @type {boolean} */ entier) => appel('GET', `/cabinets/${cabinetId}/recherche?q=${encodeURIComponent(q)}${millimes ? `&montant=${millimes}${entier ? '&entier=1' : ''}` : ''}`),
     marquerBulletins: async (/** @type {any} */ o) => {
       const PERMIS = ['pourAccordLe', 'verifieLe', 'valideLe', 'remisLe', 'paidDate', 'correction'];
       const lus = paieLue.get(o.dossierId) || new Map();

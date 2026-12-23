@@ -9660,6 +9660,24 @@
     const aidesPour = brut => (window.AideRecherche && window.AideRecherche.mots(brut).length ? aideTrouves(brut).slice(0, 4) : [])
       .map(a => ({ kind: 'aide', main: a.t, sub: a.s, go: () => { aideQ = ''; location.hash = '#/aide/' + a.id; } }));
 
+    // (1.390.385, N40) « J'ai reçu un chèque de 10 408,264, c'est qui ? » : la palette ne cherchait que dans le dossier ouvert,
+    // souvent pas le bon. Un montant, un numéro de pièce ou le nom d'un tiers se cherche dans les livres de tous les dossiers,
+    // une fois la frappe posée. Un montant sans décimales vaut pour sa partie entière, comme dans la recherche d'un livre.
+    let trouvees = { q: '', liste: [], plus: false }, minuterie = 0;
+    const seCherche = brut => brut.length >= (/\d/.test(brut) ? 3 : 4);
+    const chercherPartout = () => {
+      clearTimeout(minuterie);
+      minuterie = setTimeout(async () => {
+        const brut = root.isConnected ? $('#pal-q', root).value.trim() : '';
+        if (!seCherche(brut) || brut === trouvees.q || brut.length > 80) return;
+        const n = KC.nombreStrict(brut.replace(/\s*(dt|tnd)\.?$/i, '')), m = Number.isFinite(n) && n ? Math.round(Math.abs(n) * 1000) : null;
+        const r = await api.chercherEcritures(brut, m, !/[.,]\d/.test(brut)).catch(() => null);
+        if (!root.isConnected || $('#pal-q', root).value.trim() !== brut) return;
+        trouvees = { q: brut, liste: (r && r.ecritures) || [], plus: !!(r && r.plus), panne: !r };
+        draw();
+      }, 300);
+    };
+
     function draw() {
       const brut = $('#pal-q', root).value.trim();
       const q = brut.toLowerCase();
@@ -9705,7 +9723,12 @@
       const dOuvert = courantId ? (S.dossiers || []).find(x => x.id === courantId) : null;
       const dansEcritures = commePiece && dOuvert ? [{ kind: 'écritures', main: `Chercher « ${brut} » dans les écritures`, sub: `${dOuvert.name} · Consulter › Recherche`,
         go: () => { rechState.q = brut; location.hash = adresseCompta(dOuvert, 'recherche'); } }] : [];
-      items = ecrans.concat(rows, pieces, autresEspaces, acts, qa && !commePiece ? aidesPour(brut) : []);
+      // (1.390.385, N40) Les écritures de TOUS les dossiers, lues au serveur (`chercherPartout`) : au bout de la liste, elles
+      // arrivent après la frappe et ne poussent rien sous la ligne choisie.
+      const partout = trouvees.q === brut ? trouvees.liste.map(x => ({ kind: 'écriture', main: [x.piece, x.tiers || x.libelle, `${montant(Number(x.total) / 1000)} DT`].filter(Boolean).join(' · '),
+        sub: `${x.dossier} · ${fmtJour(x.date)}${x.statut === 'brouillard' ? ' · au brouillard' : ''}`,
+        go: () => { rechState.q = brut; rechState.journal = ''; rechState.statut = ''; location.hash = `#/dossier/${encodeURIComponent(x.entreprise)}/comptabilite/recherche/${String(x.date).slice(0, 4)}`; } })) : [];
+      items = ecrans.concat(rows, pieces, autresEspaces, acts, qa && !commePiece ? aidesPour(brut) : [], partout);
       items.splice(ecrans.length + rows.length, 0, ...dansEcritures);
       if (sel >= items.length) sel = Math.max(0, items.length - 1);
       $('#pal-res', root).innerHTML = items.length
@@ -9714,7 +9737,9 @@
             ${x.sub ? `<span class="sub">${esc(x.sub)}</span>` : ''}</div>`).join('')
         // (1.379.0 ; 1.387.97, issue 6, CAB-5) La palette cherche les clients, les gestes et les pièces à classer ; une écriture
         // ou une pièce déjà classée se cherche dans son dossier : l'état vide le dit, au lieu de laisser croire qu'elle n'existe pas.
-        : '<div class="res" id="pal-rien"><span class="main muted" style="white-space:normal">Rien ne correspond. Une écriture se cherche dans son dossier : Consulter › Recherche ; une pièce déjà classée, dans le classeur du dossier.</span></div>';
+        : `<div class="res" id="pal-rien"><span class="main muted" style="white-space:normal">${seCherche(brut) && trouvees.q !== brut ? 'Je cherche dans les livres de tes dossiers…'
+          : `Rien ne correspond${seCherche(brut) && !trouvees.panne ? ', dans tes dossiers ni dans leurs livres' : ''}. Un mot d'un libellé se cherche dans son dossier : Consulter › Recherche ; une pièce déjà classée, dans le classeur du dossier.`}</span></div>`;
+      if (partout.length && trouvees.plus) $('#pal-res', root).insertAdjacentHTML('beforeend', '<div class="res"><span class="main muted">D\'autres écritures correspondent : précise le montant ou le numéro.</span></div>');
       $$('.res[data-i]', root).forEach(el => {
         el.onclick = () => { const x = items[Number(el.dataset.i)]; close(); if (x) x.go(); };
       });
@@ -9733,7 +9758,7 @@
     document.addEventListener('keydown', onKey, true);
     fermerPalette = close;                // la seule prise depuis l'extérieur : `modal()` s'en sert
     root.addEventListener('mousedown', e => { if (e.target === root) close(); });
-    $('#pal-q', root).oninput = () => { sel = 0; draw(); };
+    $('#pal-q', root).oninput = () => { sel = 0; draw(); chercherPartout(); };
     draw();
     $('#pal-q', root).focus();
     void api.entrees().then(x => {
