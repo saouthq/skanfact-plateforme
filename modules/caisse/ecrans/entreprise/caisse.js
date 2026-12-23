@@ -24,7 +24,7 @@ window.SkanCaisse = function (o) {
   // l'ouverture de la page : la ceinture passée à 27 DT se vendait encore 29,900, l'article créé au bureau était inconnu, la carte
   // restait bloquée après la création du compte bancaire. Elle relit ce qui a changé toutes les vingt secondes, à chaque nouvelle
   // vente et devant un code inconnu, et l'adopte sans se recharger. Une ligne déjà posée garde le prix que le client a vu
-  // (`gele` : le client de la vente ce jour-là ; un autre client choisi reprend ses prix à lui), dans la vente en cours comme dans
+  // (`gele`, `C.figerLArticle` : ce qui a fait ce prix ; un autre client choisi reprend ses prix à lui), dans la vente en cours comme dans
   // celles qui attendent. Une fenêtre ouverte (une fiche en cours) attend sa fin.
   let caisseRafraichir = null, etatPerdu = false;
   async function suivreLeCatalogue(neuve) {
@@ -39,10 +39,6 @@ window.SkanCaisse = function (o) {
     for (let i = 0; neuve && n < 0 && i < 10; i++) { await new Promise(ok => { setTimeout(ok, 300); }); n = r.adopter(); }
     if (r.clients && clientsLus) await lireClients(true);
     if (!(n > 0) && !r.clients) return r;
-    [caisseState, ...(caisseState.attente || [])].forEach(v => {
-      const neuf = C.prixDuPanier(avecClients(), (v.panier || []).map(l => ({ ...l })), v.clientId || '', C.today());
-      (v.panier || []).forEach((l, i) => { if (neuf[i].unitPrice !== l.unitPrice) l.gele = v.clientId || ''; });
-    });
     if (caisseRafraichir) caisseRafraichir();
     return r;
   }
@@ -80,8 +76,9 @@ window.SkanCaisse = function (o) {
   }
   // Ce qui fait UNE vente en cours : mise en attente, annulée ou reprise, elle bouge d'un bloc.
   const laVente = () => { const s = caisseState; return { panier: s.panier, remise: s.remise, clientId: s.clientId, verses: s.verses, echange: s.echange || null, recompenses: s.recompenses || 0 }; };
-  const viderLaVente = () => { accordRemise = null; return poserVide(); };
-  const poserVide = () => Object.assign(caisseState, { panier: [], remise: '', clientId: '', verses: [], echange: null, recompenses: 0 });
+  // (1.390.390) Tout ce qui change de vente passe ici : une vente reprise, annulée ou neuve n'hérite jamais de l'accord d'une autre.
+  const poserLaVente = v => { accordRemise = null; return Object.assign(caisseState, { panier: v.panier || [], remise: v.remise || '', clientId: v.clientId || '', verses: v.verses || [], echange: v.echange || null, recompenses: v.recompenses || 0 }); };
+  const viderLaVente = () => poserLaVente({});
   // ── La fidélité (1.390.378) ── Les points du client de la vente, lus au serveur ; et la remise de la vente, récompenses
   // comprises : c'est ELLE que tous les calculs du ticket prennent.
   function lireFidelite(apres) {
@@ -106,7 +103,7 @@ window.SkanCaisse = function (o) {
     try {
       const v = JSON.parse(sessionStorage.getItem(cleVente()) || 'null');
       if (!v || v.jour !== C.today() || s.panier.length) return;
-      Object.assign(s, { panier: v.panier || [], remise: v.remise || '', clientId: v.clientId || '', verses: v.verses || [], echange: v.echange || null, recompenses: v.recompenses || 0, attente: v.attente || [] });
+      poserLaVente(v); s.attente = v.attente || [];
     } catch (_) { /* illisible : on repart d'un ticket vide */ }
   }
   function imprimerTicketDe(doc) {
@@ -187,7 +184,8 @@ window.SkanCaisse = function (o) {
   }
   // (plateforme, brique 125) Demander le code d'un responsable présent avant un geste ; `ok` reçoit { utilisateur, code, nom }.
   // (1.390.386, S25) Le serveur vérifie le code ici : faux, la fenêtre reste et le dit (elle se fermait, et il fallait revalider).
-  // L'accord d'une remise se garde le temps de la vente, en mémoire seulement ; le ticket l'envoie, et le serveur le revérifie.
+  // L'accord d'une remise se garde le temps d'UNE vente (`poserLaVente`), en mémoire seulement, jamais dans une vente en attente ; le
+  // ticket l'envoie, et le serveur le revérifie.
   let accordRemise = null;
   function demanderResponsable(titre, texte, ok) {
     modal(`<h2>${h(titre)}</h2><p>${h(texte)}</p><div class="grid-2 mt" id="rd-responsable"></div>
@@ -528,7 +526,7 @@ window.SkanCaisse = function (o) {
       // Sans réseau, le poste qui tient la caisse : sa session est ouverte.
       if (!caisseEtat || caisseEtat.session) return 'Le tiroir se compte à la fermeture (Z), sans voir ce qu\'il devrait contenir.';
       const z = caisseEtat.dernierZ;
-      if (z && jourTunis(z.fermeeLe) === b.jour) return `Au Z, le tiroir devait contenir <b>${h(argentCaisse(z.attendu))}</b> ; compté : ${h(argentCaisse(z.compte))}.`;
+      if (z && jourTunis(z.fermeeLe) === b.jour) return z.attendu == null ? `Au Z, le tiroir comptait <b>${h(argentCaisse(z.compte))}</b>.` : `Au Z, le tiroir devait contenir <b>${h(argentCaisse(z.attendu))}</b> ; compté : ${h(argentCaisse(z.compte))}.`;
     }
     // (1.390.40, issue 7 COLLAB-29) « Le tiroir doit contenir 0,000 DT ce soir, fond de caisse compris » : il doit être vide.
     if (b.tiroir != null && Math.abs(Number(b.tiroir) || 0) < 0.0005) return 'Le tiroir doit être vide ce soir';
@@ -1201,6 +1199,8 @@ window.SkanCaisse = function (o) {
       const changerQte = (i, q) => {
         if (!s.panier[i]) return;
         if (!(q > 0)) s.panier.splice(i, 1); else { s.panier[i].qty = C.round3(q); s.vise = i; }
+        // (1.390.390) Le dernier article retiré, cette vente est finie : l'accord part avec elle, et la remise qu'il portait.
+        if (!s.panier.length && accordRemise) { accordRemise = null; s.remise = ''; }
         drawTicket(); drawArticles();
       };
       // Ce qui empêche d'aller au paiement : la session, puis le panier. Sans compte de caisse, la carte et le chèque
@@ -1227,6 +1227,9 @@ window.SkanCaisse = function (o) {
       const drawTicket = () => {
         // (1.317.0) Chaque ligne prend le prix d'une facture au même client : sa liste de prix, le palier de sa quantité.
         C.prixDuPanier(avecClients(), s.panier, s.clientId, C.today());
+        // (1.390.390) Chaque ligne se souvient, dès qu'elle est posée, de ce qui a fait son prix : quel que soit le chemin par lequel un
+        // prix neuf arrive (la relecture, un enregistrement fusionné, la page rouverte), le client garde celui qu'il a vu.
+        s.panier.forEach(l => { if (l.itemId && !l.gele) l.gele = C.figerLArticle(avecClients(), l.itemId, s.clientId); });
         const p = partsIci();
         const t = C.totauxDuPanier(s.panier, company(), { recu: '', remise: remiseIci(), verses: p.verses });
         const motif = motifDuPanier();
@@ -1238,6 +1241,8 @@ window.SkanCaisse = function (o) {
         const tSans = rec ? C.totauxDuPanier(s.panier, company(), { recu: '', remise: s.remise }) : t;
         const encore = fid ? C.recompensesPossibles(s.panier, company(), s.remise, fid) > (s.recompenses || 0) : false;
         const attente = s.attente || [];
+        // Ce que la ligne dirait au prix d'aujourd'hui : différent, elle garde le sien, et le dit.
+        const prixGarde = l => !!l.gele && C.prixDuPanier(avecClients(), [{ ...l, gele: null }], s.clientId, C.today())[0].unitPrice !== l.unitPrice;
         const client = s.clientId ? nomDuClient(s.clientId) : '';
         // Au téléphone (caisse.css), le ticket se tient replié en bas de l'écran, sous les tuiles ; « Tout voir » le déplie.
         $('#cs-ticket').classList.toggle('ouvert', !!s.ticketOuvert);
@@ -1252,7 +1257,7 @@ window.SkanCaisse = function (o) {
             const tl = t.lines[i] || { ttc: 0 };
             const unite = C.prixUnitaireTtc(l, tl.ttc), mesure = ['kg', 'g'].includes(l.unit) ? `le ${l.unit}` : 'l\'unité';
             return `<div class="ct-ligne" data-ligne="${i}">
-              <button type="button" class="ct-ligne-nom" data-nom="${i}" aria-label="${h(l.label)} : remise sur cette ligne"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} ${mesure}${Number(l.discount) ? ` · <em>remise ${pct(l.discount)} %</em>` : ''}${l.prixSource === 'promo' ? ` · <em>${h(l.prixListe || 'promotion')}</em>, au lieu de ${C.money(C.prixUnitaireTtc(l, C.computeTotals({ type: 'facture', applyStamp: false, prixTtc: true, lines: [{ ...l, unitPrice: l.prixAvant }] }, company()).lines[0].ttc), cur)}` : l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}${l.gele == null ? '' : ' · prix gardé, il vient de changer'}</small></button>
+              <button type="button" class="ct-ligne-nom" data-nom="${i}" aria-label="${h(l.label)} : remise sur cette ligne"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} ${mesure}${Number(l.discount) ? ` · <em>remise ${pct(l.discount)} %</em>` : ''}${l.prixSource === 'promo' ? ` · <em>${h(l.prixListe || 'promotion')}</em>, au lieu de ${C.money(C.prixUnitaireTtc(l, C.computeTotals({ type: 'facture', applyStamp: false, prixTtc: true, lines: [{ ...l, unitPrice: l.prixAvant }] }, company()).lines[0].ttc), cur)}` : l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}${prixGarde(l) ? ' · prix gardé, il vient de changer' : ''}</small></button>
               <div class="ct-pas"><button type="button" data-moins="${i}" aria-label="Un ${h(l.label)} de moins">−</button><button type="button" class="ct-qte${pct(l.qty).length > 3 ? ' long' : ''}" data-qte="${i}" aria-label="Quantité de ${h(l.label)} : ${pct(l.qty)}, à toucher pour la taper">${pct(l.qty)}</button><button type="button" data-plus="${i}" aria-label="Un ${h(l.label)} de plus">+</button></div>
               <b class="ct-ligne-total">${C.money(tl.ttc, cur)}</b></div>`;
           }).join('') : `<div class="ct-vide">${ICONES.scan}${s.echange ? `<b>Que prend-il à la place ? ${info('cs.echange')}</b><span>L'article repris lui donne ${C.money(s.echange.montant, cur)} : scanne ou touche ce qu'il choisit.</span>` : '<b>Le ticket est vide</b><span>Scanne un article, ou touche-le à gauche : il s\'ajoute ici.</span>'}</div>`}</div>
@@ -1313,7 +1318,7 @@ window.SkanCaisse = function (o) {
           viderLaVente();
           drawTicket(); drawArticles(); scan();
           // Un client qui avait déjà donné une part la reprend : on le dit, avec ce qu'il faut rendre et comment.
-          toastUndo(avant.verses.length ? `Ticket annulé : rends au client ${aRendreEnClair(avant.verses)}.` : 'Ticket annulé.', () => { Object.assign(s, avant); drawTicket(); drawArticles(); }, 'Reprendre le ticket');
+          toastUndo(avant.verses.length ? `Ticket annulé : rends au client ${aRendreEnClair(avant.verses)}.` : 'Ticket annulé.', () => { poserLaVente(avant); drawTicket(); drawArticles(); }, 'Reprendre le ticket');
         };
         $('#cs-encaisser').onclick = versPaiement;
         if ($('#cs-creer-caisse')) $('#cs-creer-caisse').onclick = () => creerCaisse(() => drawTicket());
@@ -1361,7 +1366,7 @@ window.SkanCaisse = function (o) {
             const l = (s.attente || []).slice(); const [a] = l.splice(Number(b.dataset.reprendre), 1);
             if (s.panier.length || s.echange) l.push(Object.assign(laVente(), { le: Date.now() }));
             s.attente = l;
-            s.panier = a.panier || []; s.remise = a.remise || ''; s.clientId = a.clientId || ''; s.verses = a.verses || []; s.echange = a.echange || null; s.recompenses = a.recompenses || 0;
+            poserLaVente(a);
             close(); drawTicket(); drawArticles();
           }; });
           $$('[data-oublier]', root).forEach(b => { b.onclick = () => {
@@ -1740,13 +1745,17 @@ window.SkanCaisse = function (o) {
       const livresVus = !(dd.cachees || []).includes('movements');
       const zDernier = caisseEtat.dernierZ;
       const zCompte = zDernier && zDernier.compte != null && isFinite(Number(zDernier.compte)) ? C.round3(Number(zDernier.compte)) : null;
-      const fondPropose = repere > 0 ? repere.toFixed(caisseEtat.decimales ?? 3).replace('.', ',') : '';
+      // (1.390.390) Le dernier comptage et ce que SkanFact garde ne disent pas la même chose : pour qui ne lit pas la Trésorerie, aucun
+      // des deux n'est sûr (un versement tapé depuis, ou un livre faux). Rien n'est proposé : le tiroir se compte. Accepté sans regarder,
+      // un solde faux de cent dinars en faisait cent de « trop » au Z du soir.
+      const aCompter = !livresVus && zCompte != null && Math.abs(zCompte - repere) >= 0.0005;
+      const fondPropose = repere > 0 && !aCompter ? repere.toFixed(caisseEtat.decimales ?? 3).replace('.', ',') : '';
       const leTiroir = plusieurs() && moi ? `« ${moi.nom} »` : 'la caisse';
       const choixCaisse = !plusieurs() ? '' : `<div class="ct-choix-caisses" role="radiogroup" aria-label="Quelle caisse ?">${lesCaisses().map(k => `<div class="ct-choix-caisse"><button type="button" role="radio" aria-checked="${k === moi}" data-caisse="${h(k.id)}" ${k.session ? 'disabled' : ''}><b>${h(k.nom)}</b><small>${k.session ? `Ouverte sur « ${h(k.session.appareil)} », par ${h(k.session.qui)}` : k.dernierZ ? `${h(argentCaisse(k.dernierZ.compte))} au dernier Z` : 'Jamais ouverte'}</small></button>${k.session && fermerDIci() ? `<button type="button" class="ct-bouton" data-fermer-caisse="${h(k.id)}">Fermer d'ici</button>` : ''}</div>`).join('')}</div>`;
       $('#cs-body').innerHTML = `<div class="ct-fermee"><div class="ct-fermee-carte" id="cs-fermee"><h2>${plusieurs() ? 'Quelle caisse ouvrir ici ?' : 'La caisse est fermée.'}</h2>${choixCaisse}
         <p>Ouvre-la sur cet appareil avec le fond de caisse (les espèces déjà dans le tiroir) : elle encaisse ensuite ici, et seulement ici, jusqu'à sa fermeture. ${info('cs.session')}</p>
         ${o.licence().locked ? `<p class="ct-abo" id="cs-abo"><b>${h(o.licence().label)} :</b> la caisse ne s'ouvre plus tant que l'abonnement n'est pas réglé. ${h(o.licence().detail)} Les tickets déjà faits se lisent toujours.</p>` : ''}
-        <label class="field">Fond de caisse (${h(caisseEtat.devise === 'TND' ? 'DT' : caisseEtat.devise)})<input type="text" inputmode="decimal" class="num" id="cs-fond" placeholder="0" value="${h(fondPropose)}"></label>
+        <label class="field">Fond de caisse (${h(caisseEtat.devise === 'TND' ? 'DT' : caisseEtat.devise)})<input type="text" inputmode="decimal" class="num" id="cs-fond" placeholder="${aCompter ? '' : '0'}" value="${h(fondPropose)}"></label>
         ${zCompte != null ? `<p class="muted" id="cs-fond-z">Compté au dernier Z (${h(heureCaisse(zDernier.fermeeLe))}) : ${h(argentCaisse(zCompte))}.${Math.abs(zCompte - repere) < 0.0005 ? '' : ` SkanFact y garde aujourd'hui ${h(argentCaisse(repere))}.`}</p>` : ''}
         <div class="ct-fond-ecart" id="cs-fond-ecart" aria-live="polite"></div>
         ${comptes.banque ? '' : `<p class="small muted" id="cs-sans-banque">Aucun compte bancaire : cette caisse n'encaissera qu'en espèces, la carte et le chèque vont à la banque. ${peutComptes() ? '<button type="button" class="btn btn-sm" id="cs-banque-avant">Créer mon compte bancaire</button>' : `${h(quiCreeLesComptes())} le crée dans la Trésorerie.`}</p>`}
@@ -1762,11 +1771,13 @@ window.SkanCaisse = function (o) {
       // l'écrit, pour tous les rôles : une caissière n'écrit pas dans la Trésorerie, et les 100 DT de monnaie de la deuxième
       // caisse n'y entraient jamais. Elle ne dit pas d'où ils viennent : le responsable le dira.
       const fondTape = () => { const v = Number(String($('#cs-fond').value || '0').replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? C.round3(v) : NaN; };
-      const ecartFond = () => { const v = fondTape(); return isFinite(v) && idCaisse ? C.round3(v - repere) : 0; };
+      const pasCompte = () => aCompter && !$('#cs-fond').value.trim();
+      const ecartFond = () => { const v = fondTape(); return isFinite(v) && idCaisse && !pasCompte() ? C.round3(v - repere) : 0; };
       const auZ = zCompte != null && Math.abs(zCompte - repere) < 0.0005;
       const quiLeDira = company().managerName || 'la direction';
       const dessinerEcart = () => {
         const d = ecartFond(), boite = $('#cs-fond-ecart');
+        if (pasCompte()) { boite.innerHTML = '<p>Ces deux chiffres ne sont pas les mêmes : compte le tiroir, et tape ce qu\'il contient.</p>'; return; }
         if (Math.abs(d) < 0.0005) { boite.innerHTML = ''; return; }
         if (!livresVus) {
           boite.innerHTML = `<p>C'est ${argentCaisse(Math.abs(d))} de ${d > 0 ? 'plus' : 'moins'} ${auZ ? 'qu\'au dernier Z' : `que ce que SkanFact garde pour ${h(leTiroir)} (${argentCaisse(repere)})`}. L'ouverture les note, et ${h(quiLeDira)} dira ${d > 0 ? 'd\'où ils viennent' : 'où ils sont allés'}.</p>`;
@@ -1789,6 +1800,7 @@ window.SkanCaisse = function (o) {
       $('#cs-fond').addEventListener('input', dessinerEcart);
       $('#cs-ouvrir').onclick = async () => {
         if (licenceBlock('Ouvrir la caisse', 'caisse')) return;
+        if (pasCompte()) { refus($('#cs-fond'), 'Compte le tiroir, puis tape ce qu\'il contient.'); return; }
         const b = $('#cs-ouvrir'); b.disabled = true;
         const d = ecartFond();
         // Une caisse jamais fermée reçoit son premier fond : rien à confirmer, la phrase sous le champ le dit.

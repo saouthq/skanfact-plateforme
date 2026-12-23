@@ -83,14 +83,19 @@ export async function suivreLeTiroir(tx: Transaction, ent: string, changements: 
       await suivreUnTicket(tx, ent, s, c, prefixe, plan, tiroir, dev.devise, Number(dev.decimales), auj);
       continue;
     }
-    await tx.query('delete from caisse.sortie where session = $1 and left(origine, length($2)) = $2', [s.id, prefixe]);
+    const comptes = new Set((await tx.query('delete from caisse.sortie where session = $1 and left(origine, length($2)) = $2 returning origine', [s.id, prefixe])).rows.map((r) => String(r.origine)));
     // (1.390.386) L'argent passé d'une caisse à l'autre à une ouverture : la caisse d'où il vient l'a donné si elle était déjà
     // ouverte. Ouverte après, elle a compté son fond sans lui, même précisé dans la journée.
     if (c.collection === 'movements' && c.cle.startsWith('fond-')
       && !(await tx.query(`select 1 from caisse.session s, caisse.session x where s.id = $1 and 'fond-' || x.id = $2 and s.ouverte_le <= x.ouverte_le`, [s.id, c.cle])).rowCount) continue;
     const flux = fluxDuTiroir(c, plan, tiroir, dev.devise, Number(dev.decimales));
+    // (1.390.390) Noté AVANT l'ouverture, et seulement retouché ou pointé depuis (même somme, même jour) : le fond a été compté avec. Le Z
+    // du soir le recomptait, et annonçait un manque qui n'existait pas.
+    const avant = new Map(fluxDuTiroir({ ...c, apres: c.avant }, plan, tiroir, dev.devise, Number(dev.decimales)).map((f) => [f.cle, f]));
     for (const f of flux) {
       if (f.montant === 0n || !f.jour || f.jour < s.jour || f.jour > auj) continue;
+      const a = avant.get(f.cle);
+      if (a && a.montant === f.montant && a.jour === f.jour && !comptes.has(prefixe + f.cle)) continue;
       await tx.query(`insert into caisse.sortie (entreprise, session, nature, origine, montant, cree_par) values ($1, $2, $3, $4, $5, socle.moi())`,
         [ent, s.id, f.nature, prefixe + f.cle, f.montant.toString()]);
     }

@@ -127,6 +127,39 @@ describe('le fond d\'une ouverture, dans la Trésorerie', () => {
     expect((await etat(salma)).caisses.map((k) => k.garde)).toEqual(['100.000']);
   });
 
+  it('un apport noté AVANT l\'ouverture est déjà compté : il n\'explique pas l\'écart, et ne se propose pas ; noté après, si', async () => {
+    const { salma, ines, envoyer, etat, ouvrir, fermer, dire, mouvements } = await boutique();
+    const apport = (id: string, rang: number) => ({ collection: 'movements', cle: id, rang, revision: null, contenu: { id, date: aujourdhui, kind: 'apport', amount: 100, accountId: 'k-caisse', method: 'especes', label: 'Monnaie' } });
+    // Lundi, caisse fermée, Salma note les cent dinars de monnaie ; Ines ouvre avec : aucun écart.
+    await envoyer([apport('lundi', 5)]);
+    expect(await ouvrir(ines, '100', 'a_preciser')).not.toHaveProperty('aPreciser');
+    expect((await fermer(ines, '100')).ecart).toBe('0.000');
+    // Mardi, elle redonne cent dinars sans les noter : ceux de lundi ne sont pas ceux-là, même si leur ligne a été retouchée depuis.
+    const s = await ouvrir(ines, '200', 'a_preciser');
+    const lundi = (await mouvements()).find((m) => m.cle === 'lundi') as unknown as { revision: number; contenu: Json };
+    await envoyer([{ ...apport('lundi', 5), revision: lundi.revision, contenu: { ...lundi.contenu, label: 'Monnaie de lundi' } }]);
+    expect((await etat(salma)).fonds).toMatchObject([{ entree: true, montant: '100.000', deja: [] }]);
+    expect((await dire(salma, String(s.id), 'deja:lundi')).statut).toBeGreaterThanOrEqual(400);
+    // Elle les note maintenant : c'est cet argent-là, et lui seul se propose. La Trésorerie est le tiroir.
+    await envoyer([apport('mardi', 9)]);
+    expect((await etat(salma)).fonds?.[0]?.deja.map((d) => d.cle)).toEqual(['mardi']);
+    expect((await dire(salma, String(s.id), 'deja:mardi')).statut).toBe(200);
+    expect((await mouvements()).map((m) => m.cle).sort()).toEqual(['lundi', 'mardi']);
+    expect((await fermer(ines, '200')).ecart).toBe('0.000');
+    expect((await etat(salma)).caisses.map((k) => k.garde)).toEqual(['200.000']);
+  });
+
+  it('un tiroir se compte pareil quel que soit l\'ordre des comptes dans la base', async () => {
+    const { ent, salma, envoyer, etat } = await boutique();
+    // Aucun compte par défaut, et un achat payé en espèces sans compte nommé : le moteur le range sur le PREMIER compte de la liste, dans
+    // l'ordre de l'écran (la caisse, rang 0). Dans la base, la banque passe devant : par sa clé, et la caisse vient d'être réécrite.
+    const comptes = ((await appeler('GET', `/entreprises/${ent}/dossier-v10`, salma)).corps.objets as { collection: string; cle: string; revision: number; contenu: Json }[]).filter((o) => o.collection === 'accounts');
+    const changer = (cle: string, rang: number) => { const o = comptes.find((x) => x.cle === cle); return { collection: 'accounts', cle, rang, revision: o?.revision ?? null, contenu: { ...o?.contenu, isDefault: false } }; };
+    await envoyer([changer('k-biat', 1), { collection: 'purchases', cle: 'a1', rang: 0, revision: null, contenu: { id: 'a1', kind: 'depense', number: 'F-1', date: aujourdhui, supplierId: '', lines: [{ label: 'Sacs', qty: 1, unitPrice: 30, vatRate: 0 }], payments: [{ id: 'p1', date: aujourdhui, amount: 30, method: 'especes' }] } }]);
+    await envoyer([changer('k-caisse', 0)]);
+    expect((await etat(salma)).garde).toBe('-30.000');
+  });
+
   it('quarante dinars passés de l\'étage au rez-de-chaussée, deux ouvertures : un seul virement, et chaque fond compté une fois', async () => {
     const { ent, salma, ines, rania, etat, ouvrir, fermer, dire, mouvements } = await boutique();
     const etage = String((await appeler('POST', `/entreprises/${ent}/caisse/caisses`, salma, { nom: 'Étage' })).corps.id);

@@ -112,6 +112,12 @@ describe('plusieurs caisses, au serveur', () => {
     const attendus = async (jeton: string) => (await etat(jeton)).caisses.map((k) => (k as unknown as { dernierZ: { compte: string; attendu?: string } }).dernierZ).map((d) => [d.compte, d.attendu ?? null]);
     expect(await attendus(nadia.jeton)).toEqual([['50.000', '50.000'], ['20.000', '22.000']]);
     expect(await attendus(sami.jeton)).toEqual([['50.000', '50.000'], ['20.000', null]]);
+    // (1.390.390) Le dernier Z de l'entreprise, au pied de la même réponse, suit la même règle : Sami n'y lit que le compté de Mouna ;
+    // Mouna, qui avait ouvert cette session, et Nadia y lisent tout.
+    const dernier = async (jeton: string) => (await etat(jeton) as unknown as { dernierZ: Record<string, unknown> }).dernierZ;
+    expect(Object.keys(await dernier(sami.jeton)).sort()).toEqual(['compte', 'fermeeLe']);
+    expect(await dernier(sami.jeton)).toMatchObject({ compte: '20.000' });
+    for (const x of [nadia.jeton, mouna.jeton]) expect(await dernier(x)).toMatchObject({ compte: '20.000', attendu: '22.000', ecart: '-2.000', caisse: 'Terrasse' });
   });
 
   it('une caisse se renomme et se retire : jamais ouverte, jamais la dernière ; une facture ne prend pas sa série', async () => {

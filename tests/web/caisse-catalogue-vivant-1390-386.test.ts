@@ -60,7 +60,7 @@ describe('une caisse ouverte suit le catalogue', () => {
     await lire();
     const compte = (id: string, name: string, kind: string) => ({ id, name, kind, bank: '', rib: '', opening: 0, openingDate: '2026-01-01', isDefault: kind === 'banque', statementBalance: '', notes: '' });
     await ecrire('accounts', compte('k-caisse', 'Caisse', 'caisse'));
-    await ecrire('catalog', { id: 'ceinture', label: 'Ceinture', code: '619000', unit: 'u', unitPrice: { '~n': '29.9' }, vatRate: 0 });
+    await ecrire('catalog', { id: 'ceinture', label: 'Ceinture', code: '619000', unit: 'u', unitPrice: { '~n': '29.9' }, vatRate: 0, paliers: [{ min: 3, prix: 25 }] });
     await ecrire('clients', { id: 'hedi', name: 'Hédi' });
     const i = await inscrire('Ines', 'Caisse du comptoir');
     const inv = String((await api('POST', `/entreprises/${ent}/invitations`, salma, { email: i.email, roles: ['caissier'] })).corps.jeton);
@@ -110,7 +110,7 @@ describe('une caisse ouverte suit le catalogue', () => {
     await expect.poll(() => texte('#cs-zone'), { timeout: 5_000 }).toContain('29,900 DT l\'unité');
     await p.locator('#cs-attente').click();
     await scanner('619000');
-    await ecrire('catalog', { id: 'ceinture', label: 'Ceinture', code: '619000', unit: 'u', unitPrice: 27, vatRate: 0 });
+    await ecrire('catalog', { id: 'ceinture', label: 'Ceinture', code: '619000', unit: 'u', unitPrice: 27, vatRate: 0, paliers: [{ min: 3, prix: 25 }] });
     await ecrire('catalog', { id: 'sac', label: 'Sac cabas', code: '619001', unit: 'u', unitPrice: 60, vatRate: 0 });
     // Deux scans d'affilée : le sac inconnu, puis la ceinture. Les deux entrent, sans se mélanger dans le champ.
     await scanner('619001'); await scanner('619000');
@@ -119,6 +119,11 @@ describe('une caisse ouverte suit le catalogue', () => {
     expect(zone).toMatch(/Ceinture 29,900 DT l'unité · prix gardé, il vient de changer − 2 \+ 59,800 DT/);
     expect(zone).toMatch(/Sac cabas 60,000 DT l'unité − 1 \+ 60,000 DT/);
     expect(await texte('#cs-encaisser')).toContain('119,800');
+    // (1.390.390) La troisième ceinture a le prix par quantité de tout le monde ; reprise, la ligne retrouve le prix qu'elle a montré.
+    await p.locator('#cs-zone [data-plus="0"]').click();
+    await expect.poll(() => texte('#cs-zone'), { timeout: 5_000 }).toMatch(/Ceinture 25,000 DT l'unité · prix par quantité − 3 \+ 75,000 DT/);
+    await p.locator('#cs-zone [data-moins="0"]').click();
+    await expect.poll(() => texte('#cs-zone'), { timeout: 5_000 }).toMatch(/Ceinture 29,900 DT l'unité · prix gardé, il vient de changer − 2 \+ 59,800 DT/);
     // La tuile, elle, dit le prix d'aujourd'hui.
     await p.locator('#cs-familles [data-famille=tout]').click();
     expect(net(await p.locator('#cs-articles .cs-art', { hasText: 'Ceinture' }).innerText())).toContain('27,000');

@@ -7238,12 +7238,14 @@
   // une ligne sans article (« Article divers ») garde le sien. Rend le panier, ses prix à jour.
   function prixDuPanier(data, panier, clientId, jour) {
     (panier || []).forEach(l => {
-      const it = l && l.itemId ? ((data && data.catalog) || []).find(x => x.id === l.itemId) : null;
-      if (!it) return;
+      if (!l || !l.itemId) return;
       // (1.390.386) Un prix changé ailleurs pendant la vente : la ligne garde celui qu'elle a montré, tant que le client est le même.
-      if (l.gele === (clientId || '')) return;
-      delete l.gele;
-      const p = prixArticlePour(data, it, clientId || '', jour || today(), l.qty);
+      // (1.390.390) Elle garde ce qui a fait ce prix (`figerLArticle`) : sa quantité compte toujours.
+      const fige = l.gele && l.gele.article && l.gele.client === (clientId || '') ? l.gele : null;
+      if (!fige) delete l.gele;
+      const it = fige ? fige.article : ((data && data.catalog) || []).find(x => x.id === l.itemId);
+      if (!it) return;
+      const p = prixArticlePour(fige ? { ...data, clients: fige.clients, priceLists: fige.listes } : data, it, clientId || '', jour || today(), l.qty);
       // (1.390.386) Un prix TTC tapé se vend à ce prix : la ligne porte le HT à six décimales qui y retombe, pour toute quantité.
       // Au taux de la fiche seulement : un régime sans TVA vend au prix HT, comme avant.
       const auTaux = (Number(l.vatRate) || 0) === (Number(it.vatRate) || 0);
@@ -7252,6 +7254,17 @@
       if (p.source === 'promo') l.prixAvant = p.avantEtiquette && auTaux ? htDeTtc(p.avantEtiquette, l.vatRate) : p.avant; else delete l.prixAvant;
     });
     return panier;
+  }
+  // (1.390.390) Ce qui fait le prix d'un article pour ce client, photographié avant qu'un autre poste ne le change : sa fiche, les
+  // listes qui en parlent, la catégorie du client. Garder le prix seul oubliait le prix par quantité : douze boîtes de vis restaient
+  // à 4,900 quand leur palier les met à 4,200. Rien d'autre n'y entre : la ligne le porte le temps de la vente, sur ce poste.
+  function figerLArticle(data, itemId, clientId) {
+    const garder = (o, champs) => Object.fromEntries(champs.filter(k => o[k] !== undefined).map(k => [k, o[k]])), d = data || {}, client = clientId || '';
+    const it = (d.catalog || []).find(x => x.id === itemId);
+    return it ? { client, article: garder(it, ['id', 'unitPrice', 'prixEtiquette', 'vatRate', 'fodec', 'paliers']),
+      clients: (d.clients || []).filter(c => c.id === client).map(c => garder(c, ['id', 'categorieTarif'])),
+      listes: (d.priceLists || []).filter(l => (l.lignes || []).some(x => x.itemId === itemId)).map(l => ({ ...garder(l, ['nom', 'pourTous', 'categorie', 'depuis', 'jusquau']),
+        clientIds: (l.clientIds || []).filter(id => id === client), lignes: l.lignes.filter(x => x.itemId === itemId) })) } : null;
   }
   // (1.390.386) Ce qu'une unité de cet article coûte au comptoir, TVA comprise, pour ce client : la tuile et la ligne du ticket
   // disent le même prix. `avant` : le prix sans la promotion en cours.
@@ -8401,7 +8414,10 @@
       let etiquette = 0;
       if (ttc > 0) {
         const exact = htDeTtc(ttc, vat), brut = lire(r, 'unitPrice').replace(/[^\d.,]/g, ''), dec = Math.min(6, (/[.,](\d+)$/.exec(brut) || ['', ''])[1].length);
-        if (prix == null || Math.abs(exact - prix) <= 0.5 / Math.pow(10, dec) + 1e-6) {
+        // (1.390.390) Un tableur perd ses zéros : 4,000 arrive « 4 », et l'arrondi « à ses décimales » laissait passer un demi-dinar (le
+        // lait à 4,280 sans sa colonne TVA entrait à 3,597). Écrit à moins de trois décimales, le HT doit aussi tomber à 1 % près.
+        const proche = Math.abs(exact - prix) <= 0.5 / Math.pow(10, dec) + 1e-6 && (dec >= 3 || Math.abs(exact - prix) <= 0.01 * exact);
+        if (prix == null || proche) {
           etiquette = round3(ttc);
           if (prix != null && round3(exact) !== round3(prix)) ligne.avert.push(`prix HT ${money(prix, co.currency)} arrondi dans ton fichier : ${money(round3(exact), co.currency)} retenu, celui de ${money(ttc, co.currency)} TTC.`);
           prix = round3(exact);
@@ -8563,7 +8579,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

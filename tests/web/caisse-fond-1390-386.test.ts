@@ -137,6 +137,25 @@ describe('le fond d\'une ouverture, à l\'écran', () => {
     await expect.poll(async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, salma)).corps.objets as { collection: string; contenu: { kind: string } }[]).filter((o) => o.collection === 'movements').map((o) => o.contenu.kind), { timeout: 10_000 }).toEqual(['virement', 'virement']);
     expect(((await api('POST', `/entreprises/${ent}/caisse/fermer`, ines, { compte: '20' })).corps.z as { ecart: string }).ecart).toBe('0.000');
     await b.cx.close();
+
+    // (1.390.390) Une sortie tapée de travers : la Trésorerie dit 15, le tiroir comptait 20. Ines ne se voit proposer ni l'un ni
+    // l'autre (accepter 15 en aurait fait cinq de trop au Z du soir) : elle compte, et l'écart se note.
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, salma, { changements: [{ collection: 'movements', cle: 'faux', rang: 50, revision: null, contenu: { id: 'faux', date: jour, kind: 'retrait', amount: 5, accountId: 'k-bas', method: 'especes', label: 'Retrait' } }] })).statut).toBe(200);
+    const i = await ouvrir(ines, '#/caisse');
+    await expect.poll(() => i.texte('#cs-fond-z'), { timeout: 20_000 }).toMatch(/^Compté au dernier Z \(.+\) : 20,000 DT\. SkanFact y garde aujourd'hui 15,000 DT\.$/);
+    await plusTard(i.p);
+    expect(await i.p.locator('#cs-fond').inputValue()).toBe('');
+    expect(await i.texte('#cs-fond-ecart')).toBe('Ces deux chiffres ne sont pas les mêmes : compte le tiroir, et tape ce qu\'il contient.');
+    await i.p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'fond-5-a-compter.png') });
+    await i.p.locator('#cs-ouvrir').click();
+    await i.p.waitForTimeout(800);
+    expect(await i.p.locator('#cs-ouverte').count()).toBe(0);
+    await i.p.locator('#cs-fond').fill('20');
+    await expect.poll(() => i.texte('#cs-fond-ecart')).toBe('C\'est 5,000 DT de plus que ce que SkanFact garde pour « Rez-de-chaussée » (15,000 DT). L\'ouverture les note, et Salma dira d\'où ils viennent.');
+    await i.p.locator('#cs-ouvrir').click();
+    await i.p.locator('#modal-root #ok').click();
+    await expect.poll(() => i.texte('#toast'), { timeout: 10_000 }).toContain('« Rez-de-chaussée » ouverte, fond de caisse 20,000 DT ; 5,000 DT de plus, notés');
+    await i.cx.close();
     expect(erreurs).toEqual([]);
   }, 180_000);
 });
