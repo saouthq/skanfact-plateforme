@@ -417,7 +417,7 @@ describe('l\'espace client', () => {
         }
       }
     }
-    expect(compares).toBe(180);
+    expect(compares).toBe(204);
     const avoirFacture = pieces.find((p) => p.number === 'AVO-2026-005');
     expect(C.documentHtml(nettoyerPiece(avoirFacture), nettoyerClient(client), nettoyerSociete(societe), {})).toMatch(/FAC-2026-032[^]*Menuiserie du Lac \(siège\)|Menuiserie du Lac \(siège\)[^]*FAC-2026-032/);
     expect(JSON.stringify(nettoyerPiece(avoirFacture))).not.toMatch(/paie toujours en retard|creditLimit|f32/);
