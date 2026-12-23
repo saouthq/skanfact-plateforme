@@ -2583,6 +2583,8 @@
     if (saisieSxEnCours()) ids.push(sxState.dossier);
     return [...new Set(ids)].map(id => ((S.dossiers || []).find(d => d.id === id) || {}).name).filter(Boolean);
   }
+  // (1.390.393) Une mise à jour ne recharge la page d'elle-même que si rien n'est en cours ici (plateforme/version-ecrans.js).
+  window.__rechargeable = async () => !nomsDesSaisies().length && !$('[aria-busy="true"]');
   // `null` et pas '' : une interface qui (re)démarre DIT qu'elle n'a rien en cours, même si c'est
   // aussi ce qu'elle disait avant. Sinon, après un rechargement, le processus principal garde la
   // liste de l'interface précédente et demande pour une pièce qui n'existe plus (7.28.0 : un
