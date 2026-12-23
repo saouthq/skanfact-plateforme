@@ -24,7 +24,6 @@ describe('1.390.391 : la relecture des ventes', () => {
       if (route.request().method() === 'POST') await retenu;
       await route.continue();
     });
-    const enregistre = p.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/dossier-v10'), { timeout: 60_000 });
     await p.locator('#lines input[data-k=unitPrice]').first().fill('250');
     await p.locator('#save').click();
     await expect.poll(toast, { timeout: 15_000 }).toMatch(/enregistré/i);
@@ -33,7 +32,8 @@ describe('1.390.391 : la relecture des ventes', () => {
       .ajouterLien({ id: 'd1', type: 'devis', clientId: 'c-olive' }, 'email', '', false, false));
     await tropTot;
     laisserPartir();
-    await enregistre;
+    // Enregistré : lu dans la base. L'envoi survit à la page (`keepalive`), et le Chromium de GitHub n'en annonce pas toujours la réponse.
+    await expect.poll(async () => JSON.stringify((await a.admin.query("select contenu -> 'lines' -> 0 -> 'unitPrice' p from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and cle = 'd1'", [ent])).rows[0]?.p), { timeout: 30_000 }).toContain('250');
     const lien = await demande;
     const vu = (await a.api('POST', '/espace', undefined, { jeton: lien.split('#')[1] })).corps;
     expect((vu.devis as Obj[]).map((d) => [d.numero, Number(d.document.lines[0].unitPrice?.['~n'] ?? d.document.lines[0].unitPrice)])).toEqual([['DEV-2026-001', 250]]);
