@@ -74,10 +74,18 @@ describe('les promotions, à la caisse', () => {
 
     const { cx, p, erreurs } = await ouvrir(nadia, ent);
     const toast = async () => net(await p.locator('#toast').innerText().catch(() => ''));
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/listeprix/new`);
+    // (1.390.386, S34) « promotion », tapé dans la recherche, y mène ; la page des listes a son bouton, et la liste neuve naît pour
+    // tout le monde, au prix TTC.
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/listesprix`);
+    await p.locator('#lp-promo').waitFor({ timeout: 20_000 });
     await plusTard(p);
+    await p.keyboard.press('Control+k');
+    await p.locator('#palette-root #pal-q').fill('promotion');
+    await expect.poll(async () => net(await p.locator('#palette-root').innerText()), { timeout: 5_000 }).toMatch(/Nouvelle promotion.*Listes de prix et promotions/);
+    await p.keyboard.press('Escape');
+    await p.locator('#lp-promo').click();
     await p.locator('#lp-head [name=nom]').fill('Semaine du pain');
-    await p.locator('#lp-head [name=mode]').selectOption('tous');
+    expect(await p.locator('#lp-head [name=mode]').inputValue()).toBe('tous');
     expect(await p.locator('#lp-cat').isVisible()).toBe(false);
     expect(await p.locator('#lp-fin-opt').isVisible()).toBe(false);
     await p.locator('#lp-lignes [data-lk=itemId]').first().selectOption('pain');

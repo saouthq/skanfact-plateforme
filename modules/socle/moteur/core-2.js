@@ -933,7 +933,10 @@
       const rend = Number(p.amount) < 0;
       out.push({
         id: p.id, kind: rend ? 'decaissement' : 'encaissement', date: p.date, accountId: compteDe(p.accountId, p.method),
-        label: `${estRejet(p) ? libelleImpaye(p.method) : rend ? 'Remboursement' : 'Encaissement'} ${d.number || ''}`.trim(),
+        // (1.390.386, S35) Un bon d'achat dépensé en deux fois se lisait « Remboursement TIC-… » deux fois : rien ne se rembourse, le bon
+        // se dépense, une ligne sur le ticket qui l'a donné et une sur celui qu'il paie. Le tiroir ne bouge pas.
+        label: p.method === 'bon' ? (rend ? `Bon d'achat ${p.reference || ''} dépensé`.replace('  ', ' ') : `Bon d'achat reçu pour ${d.number || ''}`.trim())
+          : `${estRejet(p) ? libelleImpaye(p.method) : rend ? 'Remboursement' : 'Encaissement'} ${d.number || ''}`.trim(),
           // (1.363.0) Un ticket de caisse sans client : « Vente au comptoir », pas un tiret sous chaque ligne du pointage.
           party: !d.clientId && d.caisse ? 'Vente au comptoir' : clientName(d.clientId),
         amount: montantRegle(d, p, company), method: p.method || '',
@@ -7233,14 +7236,14 @@
       articles += (d.lines || []).reduce((s, l) => s + (Number(l.qty) || 0), 0);
     });
     // L'argent réellement encaissé ce jour, mode par mode — remboursements compris (montant négatif).
-    let rembourse = 0, bons = 0;
+    let rembourse = 0, bons = 0, renduEspeces = 0;
     docs.filter(estTicket).forEach(d => (d.payments || []).forEach(p => {
       if (p.date !== j) return;
       // Un bon d'achat n'est pas de l'argent du jour : il dit seulement comment un ticket a été payé.
       if (p.method === 'bon') { bons = round3(bons + Math.max(0, Number(p.amount) || 0)); return; }
       const k = parMode[p.method] !== undefined ? p.method : 'especes';
       parMode[k] = round3(parMode[k] + (Number(p.amount) || 0));
-      if (Number(p.amount) < 0) rembourse = round3(rembourse - Number(p.amount));
+      if (Number(p.amount) < 0) { rembourse = round3(rembourse - Number(p.amount)); if (k === 'especes') renduEspeces = round3(renduEspeces - Number(p.amount)); }
     }));
     // Ce que le tiroir doit contenir CE SOIR : le solde du compte de caisse au jour dit, par la même
     // fonction que la Trésorerie — fond de caisse, jours précédents, dépôts en banque compris. Les
@@ -7254,7 +7257,7 @@
     let retoursTtc = 0, retoursTva = 0;
     avoirs.forEach(a => { const t = computeTotals(a, company); retoursTtc += t.netToPay; retoursTva += t.totalVAT; });
     return { jour: j, nombre: tickets.length, total: round3(total), tva: round3(tva), articles: round3(articles), surCompte: round3(surCompte),
-      parMode, bons, rembourse, especes: parMode.especes, tiroir, tickets,
+      parMode, bons, rembourse, renduEspeces, especes: parMode.especes, tiroir, tickets,
       retours: avoirs.length, retoursTtc: round3(retoursTtc), avoirs: avoirs.map(a => a.number || ''),
       net: round3(round3(total) - round3(retoursTtc)), tvaNette: round3(round3(tva) - round3(retoursTva)) };
   }
@@ -7411,6 +7414,9 @@
     const largeur = Number(co.caisseLargeur) === 58 ? 58 : 80;
     const cl = (o.clientName || '').trim();
     const ca = d.caisse || {};
+    // (1.390.386, S26) Qui a vendu, à quelle caisse s'il y en a plusieurs, et qui a accordé la remise ou le crédit : la fenêtre le
+    // promettait (« le ticket portera son nom »), le ticket ne disait rien. Le prénom suffit au client ; un ticket d'avant n'en dit rien.
+    const vendu = d.vendu || o.vendu || {}, prenom = nom => String(nom || '').trim().split(/\s+/)[0], accord = a => (a && a.approuvePar ? escapeHtml(prenom(a.approuvePar)) : '');
     // Chaque paiement sur sa ligne ; en espèces, ce que le client a donné, puis la monnaie rendue.
     const parts = paiementsDuTicket(d), dernier = parts.length - 1;
     const payes = parts.map((p, i) => [!i && ca.echange ? `Article repris (avoir ${ca.echange.avoir})` : nomDuMode(p.mode) || 'Payé', i === dernier && p.mode === 'especes' && ca.recu != null ? ca.recu : p.montant == null ? t.netToPay : p.montant]);
@@ -7437,12 +7443,14 @@
       <div class="c muted">${escapeHtml(co.address || '').replace(/\n/g, '<br>')}${co.phone ? '<br>Tél. ' + escapeHtml(co.phone) : ''}${co.matricule ? '<br>MF ' + escapeHtml(matriculeLisible(co.matricule)) : ''}</div>
       <hr>
       <table><tr><td><b>Ticket ${escapeHtml(d.number || '')}</b></td><td class="r">${escapeHtml(fmtDate(d.date))}${heureDuTicket(d) ? ' ' + heureDuTicket(d) : ''}</td></tr></table>
+      ${vendu.par ? `<div>Servi par ${escapeHtml(prenom(vendu.par))}${vendu.caisse ? `, ${escapeHtml(vendu.caisse)}` : ''}</div>` : ''}
       ${cl ? `<div>Client : ${escapeHtml(cl)}</div>` : ''}
       <hr>
       <table>${t.lines.map(l => `<tr><td>${escapeHtml(l.label)}<div class="q">${escapeHtml(String(l.qty).replace('.', ','))}${uniteImport(l.unit) === 'kg' || uniteImport(l.unit) === 'g' ? ' ' + uniteImport(l.unit) : ''} × ${m(prixUnitaireTtc(l, l.ttc))}${Number(l.discount) ? ` (remise ${escapeHtml(String(l.discount).replace('.', ','))} %)` : ''}</div></td><td class="r">${m(l.ttc)}</td></tr>`).join('')}</table>
       <hr>
       <table>
         ${remisesDuTicket(d, co).map(([nom, montant]) => `<tr><td>${escapeHtml(nom)}</td><td class="r">− ${m(montant)}</td></tr>`).join('')}
+        ${accord(d.remiseCaisse) ? `<tr><td colspan="2" class="q">Remise de ${escapeHtml(String(d.remiseCaisse.taux).replace('.', ','))} % accordée par ${accord(d.remiseCaisse)}</td></tr>` : ''}
         <tr><td>Total HT</td><td class="r">${m(t.netHT)}</td></tr>
         ${tva.map(r => `<tr><td>TVA ${r} % sur ${m(t.vatByRate[r].base)}</td><td class="r">${m(t.vatByRate[r].vat)}</td></tr>`).join('')}
         ${t.stamp ? `<tr><td>Timbre fiscal</td><td class="r">${m(t.stamp)}</td></tr>` : ''}
@@ -7452,6 +7460,7 @@
       <table>
         ${payes.map(([nom, montant]) => `<tr><td>${escapeHtml(nom)}</td><td class="r">${m(montant)}</td></tr>`).join('')}
         ${ca.rendu ? `<tr><td>Rendu</td><td class="r">${m(ca.rendu)}</td></tr>` : ''}
+        ${accord(d.creditCaisse) ? `<tr><td colspan="2" class="q">Crédit accordé par ${accord(d.creditCaisse)}</td></tr>` : ''}
       </table>
       <hr>
       ${(ca.fidelite || {}).solde != null ? `<div class="c">Fidélité : ${ca.fidelite.gagnes ? `+${ca.fidelite.gagnes} points, ` : ''}<b>${ca.fidelite.solde} points</b> au total</div><hr>` : ''}
@@ -7500,9 +7509,9 @@
       <hr>
       <table>
         ${ligne('Tickets', z.nombre ? `${z.nombre} (${escapeHtml(z.premier || '')} à ${escapeHtml(z.dernier || '')})` : '0')}
-        ${ligne('Dont TVA', m(z.tva))}
-        ${ligne('Ventes TTC', m(z.total), 'tot')}
-        ${(z.avoirs || []).length ? ligne(`Retours : ${z.avoirs.map(a => escapeHtml(a.numero)).join(', ')}`, `− ${m(z.retoursTtc)}`) + ligne('Net des ventes', m(z.net), 'tot') : ''}
+        ${/* (1.390.386, S6) Le relevé d'un caissier, pendant sa session, ne porte aucun total : il compte son tiroir sans le voir. */''}${z.total == null ? '' : ligne('Dont TVA', m(z.tva)) + ligne('Ventes TTC', m(z.total), 'tot')}
+        ${(z.avoirs || []).length ? ligne(`Retours : ${z.avoirs.map(a => escapeHtml(a.numero)).join(', ')}`, `− ${m(z.retoursTtc)}`) + ligne('Net des ventes', m(z.net), 'tot')
+          + (z.tvaNette == null ? '' : ligne('TVA des retours', `− ${m(round3(z.tva - z.tvaNette))}`) + ligne('TVA nette, retours déduits', m(z.tvaNette))) : ''}
       </table>
       <hr>
       <table>
@@ -7551,7 +7560,7 @@
         <tr><td>Articles vendus</td><td class="r">${String(bilan.articles).replace('.', ',')}</td></tr>
         <tr><td>Dont TVA</td><td class="r">${m(bilan.tva)}</td></tr>
         <tr class="tot"><td>Ventes TTC</td><td class="r">${m(bilan.total)}</td></tr>
-        ${bilan.retours ? `<tr><td>Retours (${escapeHtml(bilan.avoirs.join(', '))})</td><td class="r">− ${m(bilan.retoursTtc)}</td></tr><tr class="tot"><td>Net du jour</td><td class="r">${m(bilan.net)}</td></tr>` : ''}
+        ${bilan.retours ? `<tr><td>Retours (${escapeHtml(bilan.avoirs.join(', '))})</td><td class="r">− ${m(bilan.retoursTtc)}</td></tr><tr class="tot"><td>Net du jour</td><td class="r">${m(bilan.net)}</td></tr><tr><td>TVA des retours</td><td class="r">− ${m(round3(bilan.tva - bilan.tvaNette))}</td></tr><tr><td>TVA nette, retours déduits</td><td class="r">${m(bilan.tvaNette)}</td></tr>` : ''}
       </table>
       <hr>
       <table>${MODES_CAISSE.map(([k, l]) => `<tr><td>${l}</td><td class="r">${m(bilan.parMode[k] || 0)}</td></tr>`).join('')}
@@ -7601,6 +7610,10 @@
       // (essai « stock », 14/12/2026) Ce que la fiche d'un article a, l'import le prend aussi : sa famille, son seuil d'alerte
       // et son emplacement. Cent cinq articles arrivaient sans classement ni seuil, à reprendre fiche par fiche.
       { k: 'famille', label: 'Famille', joint: ' ', noms: ['famille', 'famille d article', 'famille article', 'categorie', 'categorie article', 'categorie produit', 'rayon', 'gamme', 'category', 'product category'] },
+      // (1.390.386, S4) Une robe a quatre tailles et trois couleurs : leurs colonnes tombaient sur « Ignorer » sans un mot, et douze
+      // articles portaient le même nom. Reconnues à leur titre exact, elles s'ajoutent au nom (`nomDecline`) et se gardent à part.
+      { k: 'taille', label: 'Taille (s\'ajoute au nom)', joint: ' ', noms: ['taille', 'tailles', 'pointure', 'pointures', 'size'] },
+      { k: 'couleur', label: 'Couleur (s\'ajoute au nom)', joint: ' ', noms: ['couleur', 'couleurs', 'coloris', 'teinte', 'color', 'colour'] },
       { k: 'minStock', label: 'Seuil d\'alerte', nombre: true, noms: ['seuil', 'seuil d alerte', 'seuil alerte', 'stock minimum', 'stock mini', 'stock min', 'minimum', 'mini', 'stock d alerte', 'stock de securite', 'reorder point', 'min stock'] },
       { k: 'location', label: 'Emplacement', joint: ' ', noms: ['emplacement', 'emplacement stock', 'casier', 'etagere', 'allee', 'localisation', 'location', 'bin', 'bin location'] }
     ]
@@ -7794,6 +7807,15 @@
   // référence de l'article, sinon par son nom (sans accents ni majuscules) ; la quantité est celle de la colonne
   // « Compté » (ou « Quantité », « Qté »… ; « Stock » seulement s'il n'y a rien d'autre). Le même article sur deux lignes
   // (deux rayons) s'additionne. Rien n'est écrit ici : ce qui revient remplit le comptage à l'écran, qu'on relit.
+  // (1.390.386, S4) Le nom d'une déclinaison : la désignation, sa taille, sa couleur, sans redire ce qui la termine déjà
+  // (« Robe M Noir » reste « Robe M Noir » ; « Ceinture noir et blanc », en noir, devient « Ceinture noir et blanc Noir »).
+  // L'import, le comptage et la liste de prix l'écrivent par ici : un même fichier retrouve les articles qu'il a créés.
+  function nomDecline(nom, taille, couleur) {
+    const base = String(nom || '').trim(), axes = [taille, couleur].map(x => String(x || '').trim()).filter(cleNom);
+    const finit = (n, x) => ` ${cleNom(n)}`.endsWith(` ${cleNom(x)}`);
+    if (!base || !axes.length || finit(base, axes.join(' ')) || finit(base, axes.slice().reverse().join(' '))) return base;
+    return axes.reduce((n, x) => (finit(n, x) ? n : `${n} ${x}`), base);
+  }
   function comptageDepuisTableau(data, texte) {
     const quantite = v => { const t = String(v || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
     const quantiteRang = t => /(compte|reel|physique|inventaire)/.test(t) ? 3 : /(quantite|qte|qty|nombre|^nb\b)/.test(t) ? 2 : /stock/.test(t) && !/(theorique|selon|livre)/.test(t) ? 1 : 0;
@@ -7801,10 +7823,11 @@
     const cQte = lu.titres ? lu.notes.indexOf(Math.max(...lu.notes)) : -1;
     const comptes = {}, lus = [], nonReconnus = [], refus = [];
     const n = new Map();
-    lu.lignes.forEach(({ ligne, r, nomLu, article }) => {
+    lu.lignes.forEach(({ ligne, r, nomLu, article, homonymes }) => {
       // Sans titres, la quantité est dans la dernière colonne qui est un nombre.
       const qte = lu.titres ? quantite(r[cQte]) : dernierNombre(r, quantite);
       if (!nomLu && qte == null) return;
+      if (homonymes) { refus.push({ ligne, texte: nomLu, motif: motifHomonymes(homonymes) }); return; }
       if (!article) { nonReconnus.push({ ligne, texte: nomLu || r.filter(Boolean).slice(0, 2).join(', ') }); return; }
       if (qte == null) { refus.push({ ligne, texte: article.label, motif: `la quantité « ${r[cQte] != null && lu.titres ? r[cQte] : r[r.length - 1]} » n'est pas un nombre` }); return; }
       comptes[article.id] = round3((comptes[article.id] || 0) + qte);
@@ -7814,6 +7837,7 @@
     const additionnes = [...n].filter(([, k]) => k > 1).map(([id]) => (articles.find(c => c.id === id) || {}).label || id);
     return { comptes, articles: Object.keys(comptes).length, lignes: lus.length, nonReconnus, refus, additionnes, titres: lu.titres };
   }
+  const motifHomonymes = n => `${n} articles portent ce nom : ajoute leur référence à la ligne`;
   const dernierNombre = (r, lire) => { for (let j = r.length - 1; j > 0; j--) { const v = lire(r[j]); if (v != null) return v; } return null; };
   // Un tableau qui parle d'articles, ligne par ligne (le comptage d'un inventaire, les prix d'une liste) : les titres sont
   // la première ligne où l'on reconnaît une colonne d'article (référence ou nom) et une que `noter` retient (sa note, > 0).
@@ -7824,7 +7848,11 @@
     const marque = String(texte || '').replace(/\r\n?/g, '\n').replace(/^[ \t;,]*$/gm, '\u0000');
     const rangs = decouperTableau(marque, separateurTableau(texte)).map((r, k) => Object.assign(r.map(c => (c === '\u0000' ? '' : String(c == null ? '' : c)).trim()), { k })).filter(r => r.some(Boolean));
     const parCode = new Map(articles.filter(c => plier(c.code)).map(c => [plier(c.code), c]));
-    const parNom = new Map(articles.map(c => [plier(c.label), c]));
+    // (1.390.386, S4) Trois robes du même nom comptées 3, 4 et 5 donnaient 12 sur une seule, et rien sur les autres : un nom que
+    // plusieurs articles portent n'en désigne aucun, il faut sa référence.
+    const parNom = new Map();
+    articles.forEach(c => { const k = plier(c.label); parNom.set(k, (parNom.get(k) || []).concat(c)); });
+    const axe = (rang, k) => rang.findIndex(x => IMPORT_CHAMPS.catalogue.find(c => c.k === k).noms.includes(cleEntete(x)));
     const estRef = t => /^(ref|reference|code|sku|code ?barre|ean)\b/.test(t);
     const estNom = t => /(article|designation|libelle|produit|nom|intitule)/.test(t);
     let titre = -1, cRef = -1, cNom = -1, notes = [];
@@ -7834,14 +7862,17 @@
       const nom = seul >= 0 ? seul : t.findIndex((x, j) => j !== ref && estNom(x));
       if (Math.max(0, ...q) && (ref >= 0 || nom >= 0)) { titre = i; cRef = ref; cNom = nom; notes = q; }
     }
+    const cTaille = titre >= 0 ? axe(rangs[titre], 'taille') : -1, cCouleur = titre >= 0 ? axe(rangs[titre], 'couleur') : -1;
     const lignes = rangs.slice(titre + 1).map(r => {
-      let article = null, nomLu = r[0];
+      let article = null, nomLu = r[0], homonymes = 0;
+      const nomme = n => { const tous = parNom.get(plier(n)) || [], vifs = tous.filter(c => !c.archived), l = vifs.length ? vifs : tous; if (l.length > 1) homonymes = l.length; return l.length === 1 ? l[0] : null; };
       if (titre >= 0) {
-        const ref = cRef >= 0 ? r[cRef] : '', nom = cNom >= 0 ? r[cNom] : '';
-        nomLu = nom || ref || '';
-        article = (ref && parCode.get(plier(ref))) || (nom && (parNom.get(plier(nom)) || parCode.get(plier(nom)))) || null;
-      } else article = parCode.get(plier(r[0])) || parNom.get(plier(r[0])) || null;
-      return { ligne: r.k + 1, r, nomLu, article };
+        const ref = cRef >= 0 ? r[cRef] : '', nom = cNom >= 0 ? r[cNom] : '', entier = nomDecline(nom, r[cTaille], r[cCouleur]);
+        nomLu = entier || ref || '';
+        // Un article qui porte la taille dans son nom d'abord ; sinon celui que la désignation seule désigne.
+        article = (ref && parCode.get(plier(ref))) || (nom && (nomme(entier) || (entier !== nom && !homonymes && nomme(nom)) || parCode.get(plier(nom)))) || null;
+      } else article = parCode.get(plier(r[0])) || nomme(r[0]) || null;
+      return { ligne: r.k + 1, r, nomLu, article, homonymes: article ? 0 : homonymes };
     });
     return { lignes, notes, entetes: titre >= 0 ? rangs[titre].slice() : [], titres: titre >= 0 };
   }
@@ -7858,9 +7889,10 @@
     const lire = v => { const x = nombreImport(v); return x === null || Number.isNaN(x) ? null : x; };
     const prix = {}, etiquettes = {}, ligneDe = {}, nonReconnus = [], refus = [];
     let sansPrix = 0;
-    lu.lignes.forEach(({ ligne, r, nomLu, article }) => {
+    lu.lignes.forEach(({ ligne, r, nomLu, article, homonymes }) => {
       const brut = colonne ? r[colonne.i] : null, v = colonne ? nombreImport(brut) : dernierNombre(r, lire);
       if (!nomLu && !v) return;
+      if (homonymes) { refus.push({ ligne, texte: nomLu, motif: motifHomonymes(homonymes) }); return; }
       if (!article) { nonReconnus.push({ ligne, texte: nomLu || r.filter(Boolean).slice(0, 2).join(', ') }); return; }
       if (Number.isNaN(v) || v < 0) { refus.push({ ligne, texte: article.label, motif: `« ${brut} » n'est pas un prix` }); return; }
       if (!v) { sansPrix++; return; }
@@ -7989,12 +8021,15 @@
     let brutes = decouperTableau(texte, sep).map(r => r.map(c => String(c == null ? '' : c)));
     // Une ligne de TITRES : plus de la moitié de ses cases désignent une colonne connue. Un seul mot
     // reconnu dans une ligne de données (« Client Dupont », « Contact Pro SARL ») ne suffit pas à
-    // la faire disparaître dans l'en-tête ; la case à cocher de l'écran tranche sinon.
+    // la faire disparaître dans l'en-tête ; la case à cocher de l'écran tranche sinon. (1.390.386, S4) Ou deux titres exacts et
+    // aucun nombre : « Désignation ; Marque ; Saison ; Prix TTC » créait un article nommé « Désignation » et perdait le prix.
     const lireTitres = r => {
       const reco = r.map(c => champDeEntete(type, c));
       const pleinesR = r.filter(c => String(c || '').trim()).length;
       const connus = reco.filter(Boolean).length;
-      return { reco, pleinesR, connus, titres: connus > 0 && connus * 2 > pleinesR };
+      const exacts = r.filter(c => champs.some(x => x.noms.includes(cleEntete(c)))).length;
+      const sansNombre = r.every(c => { const v = nombreImport(c); return v === null || Number.isNaN(v); });
+      return { reco, pleinesR, connus, titres: connus > 0 && (connus * 2 > pleinesR || (exacts >= 2 && sansNombre)) };
     };
     // (1.390.219, l'essai du grossiste de Sfax) Les lignes AU-DESSUS des titres — « EXPORT GESTCOM 2019 - Quincaillerie
     // - le 08/12/2026 », une ligne vide, le nom de la société — ne sont ni des titres ni des données : quand la première
@@ -8155,8 +8190,10 @@
         if (v < 0) { refus(`${negatif} (« ${brut} ») n'existe pas.`); return null; }
         return v;
       };
-      const label = lire(r, 'label');
-      if (!label) refus('la désignation manque — c\'est elle qui s\'écrit sur la ligne du devis.');
+      // (1.390.386, S4) La désignation SEULE manque : une taille et une couleur ne nomment pas un article (« S Noir »).
+      const designation = lire(r, 'label'), taille = lire(r, 'taille'), couleur = lire(r, 'couleur');
+      if (!designation) refus('la désignation manque — c\'est elle qui s\'écrit sur la ligne du devis.');
+      const label = nomDecline(designation, taille, couleur);
       let vat = null;
       const vBrut = lire(r, 'vatRate');
       if (vBrut) {
@@ -8194,6 +8231,8 @@
       const famille = lire(r, 'famille'), emplacement = lire(r, 'location');
       if (famille) obj.famille = famille;
       if (emplacement) obj.location = emplacement;
+      if (taille) obj.taille = taille;
+      if (couleur) obj.couleur = couleur;
       if (seuil) obj.minStock = seuil;
       // (essai « stock », 14/12/2026) Un stock ÉCRIT à 0 est un article suivi, à zéro aujourd'hui : il devenait « non suivi »
       // (102 suivis sur 105). Seule une case vide laisse l'article hors du stock (une prestation).
@@ -8215,6 +8254,7 @@
         ligne.statut = 'existe'; ligne.existant = ex.id;
         ligne.complete = [['code', !String(ex.code || '').trim() && obj.code], ['description', !String(ex.description || '').trim() && obj.description], ['unit', !String(ex.unit || '').trim() && obj.unit],
           ['unitCost', !(Number(ex.unitCost) > 0) && obj.unitCost > 0], ['famille', !String(ex.famille || '').trim() && obj.famille],
+          ['taille', !ex.taille && obj.taille], ['couleur', !ex.couleur && obj.couleur],
           ['location', !String(ex.location || '').trim() && obj.location], ['minStock', !(Number(ex.minStock) > 0) && obj.minStock > 0],
           // (1.390.386) Un article importé avant que le TTC ne se garde le retrouve, quand son HT en est l'arrondi et ne le redonne pas.
           ['prixEtiquette', etiquette > 0 && !(Number(ex.prixEtiquette) > 0) && etiquetteDe({ ...ex, prix: ex.unitPrice, prixEtiquette: etiquette }, ex, co) > 0 && Number(ex.vatRate) === vat && round3(Number(ex.unitPrice) * (1 + vat / 100)) !== etiquette]].filter(([, oui]) => oui).map(([k]) => k);
@@ -8241,8 +8281,14 @@
     const exemples = type === 'catalogue' && lignes.some(l => ['nouveau', 'remplace'].includes(l.statut))
       ? (d.catalog || []).filter(c => c.fromSetup && !repris.has(c.id) && !servi(c)).map(c => ({ id: c.id, label: c.label }))
       : [];
+    // (1.390.386, S4) Ce que l'écran dit avant d'importer : les colonnes titrées qu'on laisse de côté, et les articles que rien ne
+    // distinguera (deux codes, un seul nom, entre eux ou avec le catalogue).
+    const ignorees = titres.filter((t, i) => t && !colonnes[i] && donnees.some(r => String(r[i] || '').trim()));
+    const parNom = new Map(), entrants = type === 'catalogue' ? lignes.filter(l => l.statut === 'nouveau') : [];
+    (entrants.length ? existants.filter(c => !c.archived).map(c => c.label) : []).concat(entrants.map(l => l.objet.label)).forEach(x => parNom.set(cleNom(x), (parNom.get(cleNom(x)) || 0) + 1));
+    const memesNoms = entrants.filter(l => parNom.get(cleNom(l.objet.label)) > 1).map(l => l.objet.label);
     return {
-      type, sep, entete, sautees, titres, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe ? titresAutre : [],
+      type, sep, entete, sautees, titres, ignorees, memesNoms, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe ? titresAutre : [],
       nouveaux: compte('nouveau'), remplaces: compte('remplace'), doublons: compte('doublon'), refus: compte('refus'),
       autres: compte('autre'), autreGenre: (lignes.find(l => l.statut === 'autre') || {}).genre || '',
       completes: lignes.filter(l => l.statut === 'existe' && l.complete.length).length,
@@ -8278,7 +8324,7 @@
         if (x) {
           ['label', 'unitPrice', 'vatRate'].forEach(k => { x[k] = l.objet[k]; });
           if (l.objet.prixEtiquette) x.prixEtiquette = l.objet.prixEtiquette; else delete x.prixEtiquette;
-          ['code', 'description', 'unit', 'famille', 'location', 'minStock'].forEach(k => { if (l.objet[k]) x[k] = l.objet[k]; });
+          ['code', 'description', 'unit', 'famille', 'location', 'minStock', 'taille', 'couleur'].forEach(k => { if (l.objet[k]) x[k] = l.objet[k]; });
           if (l.objet.unitCost) x.unitCost = l.objet.unitCost;
           // Un exemple de l'assistant n'a jamais été suivi en stock (l'enregistrer lui retire son
           // repère d'exemple) : son stock de départ n'a pas d'histoire à réécrire.

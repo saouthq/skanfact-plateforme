@@ -86,7 +86,7 @@ describe('les Listes de prix dans la nouvelle DA', () => {
 
     expect(net(await p.locator('#view .page-head.lf-tete .chemin').innerText())).toBe('Accueil Listes de prix');
     expect(net(await p.locator('#view .page-head h1').innerText())).toBe('Listes de prix i');
-    expect(net(await p.locator('#view .page-head .sous').innerText())).toBe('Des prix à part pour une catégorie de clients ou des clients choisis, à partir d\'une date : leurs devis et factures les reprennent');
+    expect(net(await p.locator('#view .page-head .sous').innerText())).toBe('Des prix à part pour une catégorie de clients ou des clients choisis, ou une promotion pour tout le monde : devis, factures et caisse les reprennent');
     expect((await p.locator('#lp-resume .mg-chiffre').allInnerTexts()).map(net)).toEqual([
       'Listes en vigueur 2 1 à venir · 1 terminée',
       'Clients concernés 3 sur 4 clients, aujourd\'hui',

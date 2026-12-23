@@ -495,3 +495,21 @@ la demande du cabinet ; ↶ et « Rétablir », Ctrl Z ; le brouillon repris sur
 (la dépense payée à la caisse, vue au serveur), `tests/web/complements.test.ts` (le XML joint, vu au serveur sous son type),
 `tests/socle/pieces-jointes.test.ts` (un TEIF se joint ; un SVG, un autre XML, un script, une entité, non),
 `tests/web/achats-lot.test.ts` (la retenue en titre de la fenêtre du règlement) ; leurs preuves dans `tests/preuves.sh`.
+
+## La douchette dans les achats (1.390.386, 23/12/2026)
+
+La liste « Ajouter un article du catalogue » cherchait le nom et la description : un code scanné ne trouvait rien, et « + Nouvel
+article » en faisait la désignation. La facture de vente et la caisse, elles, connaissaient le code.
+
+- **Le code et la famille se cherchent** dans la facture d'achat, la commande fournisseur, les modèles, le transfert, le mouvement de
+  stock, les numéros de série, l'état du stock, l'inventaire et la recherche générale (`choixArticles`, un seul fabricant). Le code
+  exact passe en tête.
+- **On scanne à la suite.** Après un code, la liste se rouvre, le curseur dedans (achat et commande). Le même code relu ajoute 1 à sa
+  ligne.
+- **Un code inconnu** (8 à 14 chiffres) n'ajoute rien : la liste le dit, et le suivant l'efface. « + Nouvel article » le met dans la
+  case du code, le nom reste à donner ; l'article créé, la liste le connaît et se rouvre.
+- **Un article archivé ne se propose plus sur une pièce** ; ce qu'il en reste se sort, se transfère et se compte encore, dit « archivé ».
+- Reste à faire : recevoir une COMMANDE en scannant (le code monte la quantité reçue de sa ligne). Sur un achat déjà enregistré, seule
+  la case Désignation trouve le code.
+
+Test : `tests/web/achat-douchette-1390-386.test.ts`.

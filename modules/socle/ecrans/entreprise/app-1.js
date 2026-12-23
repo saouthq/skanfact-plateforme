@@ -1782,8 +1782,20 @@
         ${o.add ? `<button type="button" class="combo-add">${h(o.add)}</button>` : ''}
       </div></div>`;
   }
-  // `items` : [{ v, label, sub, right, text }]. `onPick(v, item)` est appelé après le choix.
-  // `reset: true` pour une liste d'action (catalogue, modèles) qui ne garde pas la valeur choisie.
+  // (1.390.386, S5) Les articles d'une liste à choisir, fabriqués au même endroit : un code scanné dans une facture d'achat ne
+  // trouvait rien, sa liste ne cherchait que le nom et la description. Un article archivé ne se propose plus sur une pièce
+  // (1.318.0) ; ce qu'il en reste se sort, se transfère et se compte encore : `archives` le garde, dit comme tel.
+  const choixArticles = (liste, o = {}) => (liste || []).filter(c => o.archives || !c.archived)
+    .sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'fr'))
+    .map(c => ({ v: c.id, label: c.label, code: c.code || '', right: o.droite ? o.droite(c) : '',
+      sub: [o.sous ? o.sous(c) : c.description || '', c.archived ? 'archivé' : ''].filter(Boolean).join(' · '),
+      text: `${c.label || ''} ${c.description || ''} ${c.code || ''} ${c.famille || ''}` }));
+  const articlesDuStock = liste => choixArticles(liste, { archives: true, sous: c => c.unit || '' });
+  // Les listes du Stock cherchent aussi par le code et la famille : l'état d'un article ne les porte pas, sa fiche oui.
+  const codesEtFamilles = () => new Map(data.catalog.map(c => [c.id, `${c.code || ''} ${c.famille || ''}`]));
+  // `items` : [{ v, label, sub, right, text, code }]. `onPick(v, item, parCode)` est appelé après le choix ; `parCode` : la frappe
+  // était exactement son code. `reset: true` pour une liste d'action (catalogue, modèles) qui ne garde pas la valeur choisie.
+  // `douchette: true` : après un code, la liste se rouvre pour le suivant ; un code inconnu se dit et se retape.
   function bindCombo(el, o) {
     if (!el || el._bound) return el;
     el._bound = true;
@@ -1797,6 +1809,8 @@
     el._items = o.items || [];
     el._value = hidden ? hidden.value : '';
     let sel = 0, shown = [];
+    const leCode = () => { const k = C.normCode(q.value); return k ? el._items.find(x => x.code && C.normCode(x.code) === k) : null; };
+    const codeInconnu = () => !!o.douchette && !shown.length && /^\d{8,14}$/.test(C.normCode(q.value));
 
     const paint = () => {
       const it = el._items.find(x => x.v === el._value);
@@ -1816,6 +1830,9 @@
         const frappe = C.plier(q.value).trim();
         const entier = x => C.plier(x.label || '').split(/[^\p{L}\p{N}]+/u).includes(frappe) ? 0.5 : 0;
         shown = shown.map((x, k) => ({ x, k, r: C.rangRecherche(x.label || '', q.value) + entier(x) })).sort((a, b) => b.r - a.r || a.k - b.k).map(a => a.x);
+        // (1.390.386, S5) Un code désigne UN article : le sien passe devant (« A1 » avant « A10 »).
+        const lu = leCode();
+        if (lu) shown = [lu, ...shown.filter(x => x !== lu)];
       }
       sel = Math.max(0, Math.min(sel, shown.length - 1));
       list.innerHTML = shown.length ? shown.map((x, i) => `<div class="combo-it${i === sel ? ' sel' : ''}${x.v === el._value ? ' cur' : ''}" data-i="${i}" role="option" aria-selected="${i === sel}">
@@ -1823,7 +1840,7 @@
           ${x.right ? `<span class="ci-right">${h(x.right)}</span>` : ''}</div>`).join('')
         // Une liste VIDE n'est pas une recherche qui échoue : « Aucun résultat » sous un champ où
         // l'on n'a rien tapé faisait chercher ce qu'on avait mal écrit (10.12.0, H-E22).
-        : `<div class="combo-empty">${el._items.length ? 'Aucun résultat' : h(o.vide || 'Rien à choisir pour l\'instant')}</div>`;
+        : `<div class="combo-empty">${codeInconnu() ? `Aucun article ne porte le code ${h(q.value.trim())}.` : el._items.length ? 'Aucun résultat' : h(o.vide || 'Rien à choisir pour l\'instant')}</div>`;
       $$('.combo-it', list).forEach(d => d.onmousedown = e => { e.preventDefault(); pick(shown[Number(d.dataset.i)]); });
       // Le bouton de création NOMME ce qu'il va créer : « + Nouveau fournisseur » sous « Felder
       // Tunisie » introuvable ne disait pas que la fiche arriverait déjà nommée (10.12.0).
@@ -1851,9 +1868,12 @@
     };
     const pick = (x) => {
       if (!x) return;
+      const parCode = x === leCode();
       el._value = o.reset ? '' : x.v;
       paint(); close(); btn.focus();
-      if (o.onPick) o.onPick(x.v, x);
+      if (o.onPick) o.onPick(x.v, x, parCode);
+      // La douchette lit les codes à la suite : le curseur restait sur le bouton, et le suivant se tapait dans le vide.
+      if (o.douchette && parCode) open();
       if (hidden && !o.reset) hidden.dispatchEvent(new Event('change', { bubbles: true }));
     };
     btn.onclick = () => (pop.hidden ? open() : close());
@@ -1867,7 +1887,7 @@
       if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, shown.length - 1); draw(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); draw(); }
       // stopPropagation : sinon Entrée validerait aussi le bouton principal de la fenêtre modale
-      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); pick(shown[sel]); }
+      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (codeInconnu()) q.select(); else pick(shown[sel]); }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); btn.focus(); }
       else if (e.key === 'Tab') close();
     };
@@ -1876,6 +1896,7 @@
     // une menuiserie). Une information donnée une fois se réutilise là où elle sert.
     if (add) add.onclick = () => { const saisi = (q && q.value || '').trim(); close(); if (o.onAdd) o.onAdd(saisi); };
     el.setItems = (items, value) => { el._items = items; if (value !== undefined) el._value = value; paint(); if (!pop.hidden) draw(); };
+    el.rouvrir = open;
     el.setValue = (v, silent) => { el._value = v; paint(); if (hidden && !silent) hidden.dispatchEvent(new Event('change', { bubbles: true })); };
     paint();
     return el;
@@ -4135,6 +4156,8 @@
     // (1.388.29, ENTACHATS-13) Les deux étapes d'un métier de marchandise (plateforme/premiers-pas.js).
     article: ['+ Créer un article', () => catalogForm(null, () => render(true), { titre: 'Nouvel article' })],
     achat: ['Saisir un achat', () => navigate('#/achat/new')],
+    caisse: ['Ouvrir la caisse', () => navigate('#/caisse')],
+    equipe: ['Inviter mon équipe', () => allerParametres('equipe', 'p-equipe')],
     // « L'envoyer » ne se fait pas depuis l'accueil : le geste vit sur le devis lui-même. Le bouton
     // mène donc à la liste. Il portait le même libellé que l'étape précédente — deux boutons voisins
     // marqués « + Créer un devis » pour deux gestes différents.
@@ -4171,7 +4194,9 @@
     }).catch(() => {}).then(() => { lectureDemarrage = null; });
   }
   relireDemarrage();
-  const lesPas = () => SkanPremiersPas.etapes(C, data, company(), etatDemarrage || {});
+  // (1.390.386, S10) Une boutique qui ouvre la Caisse commence par ses articles et une vente au comptoir (premiers-pas.js).
+  const lesPas = () => SkanPremiersPas.etapes(C, data, company(), { ...(etatDemarrage || {}), caisse: C.moduleOn(data, 'caisse') && !pageCachee('caisse') });
+  const premierePasEstUneVente = () => lesPas().etapes.some(e => e.id === 'vente');
   // Le panneau est-il à l'écran ? `todoPanel` a besoin de le savoir pour ne pas répéter l'étape 1.
   // Le panneau ne s'affiche que pendant le démarrage : une fois une facture partie, il proposerait
   // « crée ton premier client » à quelqu'un qui a deux ans d'activité — et reprendrait tout l'écran,
@@ -4179,8 +4204,8 @@
   const premiersPasVisibles = () => lesPas().demarrage;
   // La visite guidée de chaque étape (10.14.0) : le bouton de l'étape mène au bon endroit, « Me
   // guider » y mène EN MONTRANT où cliquer, clic par clic.
-  const PAS_IMPORT = { client: ['clients', 'Ta liste est dans un tableur ? Importe-la d\'un coup'], catalogue: ['catalogue', 'Tes prix sont dans un tableur ? Importe-les d\'un coup'] };
-  const PAS_VISITES = { societe: 'societe', marque: 'marque', client: 'premier-client', catalogue: 'article', devis: 'premier-devis',
+  const PAS_IMPORT = { client: ['clients', 'Ta liste est dans un tableur ? Importe-la d\'un coup'], catalogue: ['catalogue', 'Tes prix sont dans un tableur ? Importe-les d\'un coup'], article: ['catalogue', 'Tes prix sont dans un tableur ? Importe-les d\'un coup'] };
+  const PAS_VISITES = { societe: 'societe', marque: 'marque', client: 'premier-client', catalogue: 'article', article: 'article', devis: 'premier-devis',
     envoiDevis: 'envoyer', factures: 'devis-facture', decouverte: 'decouvrir', comptable: 'relier-comptable', mandat: 'relier-comptable' };
   // L'accueil de la toute première fois (10.14.0). Skander : « appliquer la visite guidée au début,
   // sur un exemple de données ; et quand il passe à sa vraie entreprise, la visite pour le guider
@@ -4272,7 +4297,7 @@
             <button type="button" class="btn btn-primary" id="pp-decouvrir">Commencer la découverte</button></article>
           <article class="pp-choix"><span class="pp-choix-ico">${ICONE_DEMARRER}</span>
             <h3>Démarrer dans mon entreprise</h3>
-            <p>Je te guide pour chaque premier geste, un clic après l'autre : ta fiche, ton premier client, ton premier devis.</p>
+            <p>Je te guide pour chaque premier geste, un clic après l'autre : ta fiche, ${premierePasEstUneVente() ? 'ton premier article, ta première vente à la caisse' : 'ton premier client, ton premier devis'}.</p>
             <ul class="pp-choix-meta">${pre ? `<li>${h(pre.duree)} pour commencer</li>` : ''}<li>${pl(p.total, 'étape')}</li></ul>
             <button type="button" class="btn" id="pp-guider">Me guider pas à pas</button></article>
         </div>
@@ -4493,7 +4518,9 @@
     const bienvenue = !urgentDabord && !duGrain && !!pas && premiersPasVisibles() && estResponsable() && bridge.droitsDossier().proprietaire !== false;
     // (1.390.198, issue 4 ENTREE-8) « Commence par l'un de ces chemins » au-dessus d'un panneau « Dans l'ordre où ils
     // servent » : deux façons de lire la même liste. La phrase désigne le panneau.
-    const phrase = bienvenue ? `${h(company().name || 'Ton entreprise')} est prête. Tes premiers pas, juste en dessous, te mènent à ta première facture.`
+    // (1.390.386, S10) Une boutique qui a la caisse n'y est pas menée à une facture.
+    const premierBut = bienvenue && premierePasEstUneVente() ? 'ta première vente' : 'ta première facture';
+    const phrase = bienvenue ? `${h(company().name || 'Ton entreprise')} est prête. Tes premiers pas, juste en dessous, te mènent à ${premierBut}.`
       // (S14) « Tout ce qui est échu est payé » ne se dit qu'à qui lit les ventes et les achats.
       : !quandItems.length ? `Rien ne t'attend aujourd'hui.${voitFactures && voitAchats ? ' Tout ce qui devait partir est parti, tout ce qui est échu est payé.' : ''}`
       // (1.390.33, issue 4 ENTREE-19) La liste d'abord, le repli quand elle est vide : « '' + '.' » n'était jamais vide, et
@@ -8043,7 +8070,7 @@
         onPick: c => poserArticle(Number(el.closest('tr').dataset.i), c),
         onCreate: q => {
           const i = Number(el.closest('tr').dataset.i);
-          catalogForm(articleNeuf({ label: q }), it => { if (it) poserArticle(i, it); }, { creation: true, titre: motsCatalogue().nouveau });
+          catalogForm(articleNeuf(nomOuCode(q)), it => { if (it) poserArticle(i, it); }, { creation: true, titre: motsCatalogue().nouveau });
         }
       }));
       $$('select[data-k=unit]', linesBody).forEach(sel => {
@@ -8358,7 +8385,7 @@
         onPick: c => poserArticle(Number(el.closest('tr').dataset.i), c),
         onCreate: q => {
           const i = Number(el.closest('tr').dataset.i);
-          catalogForm(articleNeuf({ label: q }), it => { if (it) poserArticle(i, it); }, { creation: true, titre: motsCatalogue().nouveau });
+          catalogForm(articleNeuf(nomOuCode(q)), it => { if (it) poserArticle(i, it); }, { creation: true, titre: motsCatalogue().nouveau });
         }
       }));
       $$('select[data-k=unit]', linesBody).forEach(sel => {
@@ -8430,10 +8457,7 @@
     };
     // Catalogue, modèles et textes : listes de choix qui ne gardent pas de valeur (reset), avec recherche.
     // La liste affiche les prix dans la devise de la pièce : elle se redessine quand la devise change.
-    const itemsCatalogue = () => data.catalog.slice().sort((a, b) => a.label.localeCompare(b.label, 'fr')).map(c => ({
-      v: c.id, label: c.label, sub: c.description || '', right: prixAffiche(c) + ' HT',
-      text: `${c.label} ${c.description || ''} ${c.unit || ''}`
-    }));
+    const itemsCatalogue = () => choixArticles(data.catalog, { droite: c => prixAffiche(c) + ' HT' });
     catCombo = $('#cat-pick') ? bindCombo($('.combo', $('#cat-pick')), {
       reset: true, placeholder: 'Ajouter depuis le catalogue…',
       items: itemsCatalogue(),
@@ -10569,7 +10593,7 @@
         let popA = null, selA = 0, montres = [], creerA = false, selBouge = false;
         const idxLibre = () => montres.length + (creerA ? 1 : 0);
         const dernierA = idxLibre;
-        const creerDepuisBarre = t => { ajout.value = ''; fermerA(); catalogForm(articleNeuf({ label: t }), it => { if (it) ajouterArticle(it); }, { creation: true, titre: motsCatalogue().nouveau }); };
+        const creerDepuisBarre = t => { ajout.value = ''; fermerA(); catalogForm(articleNeuf(nomOuCode(t)), it => { if (it) ajouterArticle(it); }, { creation: true, titre: motsCatalogue().nouveau }); };
         const fermerA = () => { if (popA) popA.fermer(); popA = null; };
         const dessinerA = () => {
           const brut = ajout.value.trim();
@@ -12113,6 +12137,8 @@
         p.lignes.forEach(l => l.avert.forEach(a => notes.push(`Ligne ${l.n} (${h(nomDe(l))}) : ${h(a)}`)));
         const refus = p.lignes.filter(l => l.statut === 'refus');
         const cols = Array.from({ length: p.largeur }, (_, i) => i);
+        // (1.390.386, S4) Le nom obtenu se montre : l'aperçu garde les cases telles qu'elles sont écrites.
+        const decline = p.lignes.find(l => l.objet && (l.objet.taille || l.objet.couleur) && l.statut !== 'refus');
         // Une liste collée dans la MAUVAISE fenêtre (vu à la souris : un tarif dans l'import des
         // clients annonçait « 7 nouveaux clients », dont un nommé « Désignation »). Le bilan cède la
         // place à l'avertissement, et le seul vert est le geste qui emmène la liste là où elle va.
@@ -12125,6 +12151,8 @@
             <div class="imp-autre-geste"><button type="button" class="btn btn-primary btn-sm" id="imp-autre">${h(A.vers)}</button><span class="small">Ce sont bien ${T.chez} ? Coche « La première ligne donne les titres des colonnes » et choisis ce que contient chaque colonne.</span></div></div>`
           : `<p class="imp-bilan">${morceaux.length ? morceaux.join(' · ') : 'Aucune ligne à lire.'}</p>`}
           ${p.sautees && p.sautees.length ? `<p class="small muted imp-sautees">${p.sautees.length > 1 ? `Les ${p.sautees.length} premières lignes` : 'La première ligne'} (${h(C.liste(p.sautees.filter(Boolean).slice(0, 2).map(x => '« ' + (x.length > 60 ? x.slice(0, 60) + '…' : x) + ' »')))}) ${p.sautees.length > 1 ? 'sont' : 'est'} au-dessus des titres : ${p.sautees.length > 1 ? 'laissées' : 'laissée'} de côté.</p>` : ''}
+          ${!A && p.ignorees.length ? `<p class="small" id="imp-ignorees"><b>${p.ignorees.length > 1 ? 'Colonnes laissées' : 'Colonne laissée'} de côté</b> : ${h(C.liste(p.ignorees.slice(0, 6).map(x => `« ${x} »`)))}${p.ignorees.length > 6 ? '…' : ''}. Choisis ce qu'${p.ignorees.length > 1 ? 'elles contiennent' : 'elle contient'} si tu en as besoin.</p>` : ''}
+          ${!A && decline ? `<p class="small" id="imp-declines">La taille et la couleur s'ajoutent au nom de l'article : « ${h(decline.objet.label)} ».</p>` : ''}
           <label class="check"><input type="checkbox" id="imp-entete" ${p.entete ? 'checked' : ''}> La première ligne donne les titres des colonnes ${info('imp.entete')}</label>
           ${/* Tant que la liste paraît collée dans la mauvaise fenêtre, l'aperçu ligne par ligne se tait :
                des badges « entre » sous un avertissement disaient le contraire de lui. Cocher la case
@@ -12144,6 +12172,7 @@
                 ${cols.map(i => `<td class="${p.colonnes[i] ? '' : 'imp-ignore'}" title="${h(l.cellules[i] || '')}">${h(l.cellules[i] || '')}</td>`).join('')}</tr>`;
             }).join('')}</tbody></table></div>
           ${p.lignes.length > APERCU_IMPORT ? `<p class="small muted">… et ${pl(p.lignes.length - APERCU_IMPORT, 'autre ligne', 'autres lignes')}, lues de la même façon.</p>` : ''}
+          ${p.memesNoms.length ? `<div class="warn-box" id="imp-memes-noms"><b>${pl(p.memesNoms.length, 'article portera', 'articles porteront')} un nom déjà pris</b> (« ${h(p.memesNoms[0])} ») : à la caisse et sur une facture, rien ne ${p.memesNoms.length > 1 ? 'les' : 'le'} distinguera. Ajoute une colonne titrée « Taille » ou « Couleur », ou complète la désignation.</div>` : ''}
           ${refus.length ? `<div class="warn-box imp-refus"><b>${pl(refus.length, 'ligne refusée', 'lignes refusées')} : ${refus.length > 1 ? 'elles n\'entrent' : 'elle n\'entre'} pas.</b>
             <ul>${refus.map(l => `<li>${h(l.motifs[0])}</li>`).join('')}</ul>
             <span class="small">Corrige ${refus.length > 1 ? 'ces lignes' : 'cette ligne'} dans ton tableur et colle à nouveau : ce qui sera déjà importé sera reconnu, jamais doublé.</span></div>` : ''}
@@ -12536,10 +12565,10 @@
         + '</div>';
     }
     $('#view').innerHTML = `
-      <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Listes de prix</span></div><h1>Listes de prix ${info('lp.page')}</h1><p class="sous">Des prix à part pour une catégorie de clients ou des clients choisis, à partir d'une date : leurs devis et factures les reprennent</p></div>
-        <div class="actions"><button class="btn btn-primary" id="lp-new">+ Nouvelle liste</button></div></div>
+      <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Listes de prix</span></div><h1>Listes de prix ${info('lp.page')}</h1><p class="sous">Des prix à part pour une catégorie de clients ou des clients choisis, ou une promotion pour tout le monde : devis, factures et caisse les reprennent</p></div>
+        <div class="actions"><button class="btn" id="lp-promo">+ Promotion</button><button class="btn btn-primary" id="lp-new">+ Nouvelle liste</button></div></div>
       <div class="lf mg ca lpx">${resume}<div class="cf-carte"><div class="cf-onglet">
-      ${!ls.length ? etatVide('Des prix à part pour certains clients', ['Un revendeur paie moins qu\'un particulier, un grand chantier a son prix négocié : une liste de prix vaut pour une catégorie de clients ou pour des clients choisis, à partir d\'une date. Sur leurs devis et leurs factures, ses prix remplacent ceux du catalogue.'], [])
+      ${!ls.length ? etatVide('Des prix à part pour certains clients', ['Un revendeur paie moins qu\'un particulier, un grand chantier a son prix négocié : une liste de prix vaut pour une catégorie de clients ou pour des clients choisis, à partir d\'une date. Sur leurs devis et leurs factures, ses prix remplacent ceux du catalogue.', 'Une <b>promotion</b> vaut pour tout le monde, à la caisse aussi, jusqu\'à la date que tu dis : le client voit l\'ancien prix barré.'], [])
         : `<div class="scroll-x"><table class="list" id="lp-list"><thead><tr><th>Nom</th><th>S'applique à</th><th>Du</th><th>Au</th><th class="r">Articles</th><th>État</th></tr></thead><tbody>
           ${paginate(ls, etatLp).rows.map(l => `<tr><td><a href="#/listeprix/${h(l.id)}"><b>${h(l.nom || '(sans nom)')}</b></a></td><td>${h(aQuiListe(l))}</td>
             <td class="nw">${l.depuis ? h(C.fmtDate(l.depuis)) : '—'}</td><td class="nw">${l.jusquau ? h(C.fmtDate(l.jusquau)) : '—'}</td><td class="r num">${(l.lignes || []).length}</td><td>${ETATS_LP[etatListe(l)]}</td></tr>`).join('')}
@@ -12548,6 +12577,8 @@
     // 1.352.0 — la liste des listes de prix se feuillette comme les autres (une par saison et par catégorie, elles s'accumulent).
     bindPager($('#view'), etatLp, () => render(true), '#lp-list');
     $('#lp-new').onclick = () => navigate('#/listeprix/new');
+    // (1.390.386, S34) La promotion existait dans « S'applique à » d'une liste neuve : rien, sur la page ni dans la recherche, ne la nommait.
+    $('#lp-promo').onclick = () => navigate('#/listeprix/new/promotion');
   };
 
   // (1.292.0) Une liste préparée depuis une autre (« Dupliquer », « Préparer la liste suivante ») arrive ici, pas encore
@@ -12557,7 +12588,7 @@
     const isNew = parts[0] === 'new';
     const stored = isNew ? null : listesPrix().find(l => l.id === parts[0]);
     if (!isNew && !stored) return navigate('#/listesprix');
-    const l = stored ? deepCopy(stored) : listeAPreparer || { id: C.uid(), nom: '', categorie: '', clientIds: [], depuis: C.today(), jusquau: '', lignes: [{ itemId: '', prix: '' }] };
+    const l = stored ? deepCopy(stored) : listeAPreparer || { id: C.uid(), nom: '', categorie: '', clientIds: [], ...(parts[1] === 'promotion' ? { pourTous: true } : {}), depuis: C.today(), jusquau: '', lignes: [{ itemId: '', prix: '' }] };
     const preparee = !stored && !!listeAPreparer;
     listeAPreparer = null;
     if (!(l.lignes || []).length) l.lignes = [{ itemId: '', prix: '' }];
@@ -13148,6 +13179,12 @@
   function articleNeuf(extra) {
     return C.articleVierge(company(), extra);
   }
+  // (1.390.386, S5) Ce qu'on a tapé avant « + Créer » : un nom, ou un code scanné. Un code devenait la DÉSIGNATION de l'article ; il
+  // va dans sa case, et le nom reste à donner.
+  function nomOuCode(saisi) {
+    const k = C.normCode(saisi);
+    return /^\d{8,14}$/.test(k) ? { code: k } : { label: saisi };
+  }
   // « Choisir une prestation à suivre… » menait au Catalogue, et rien n'y disait quelle case cocher,
   // dans quelle fiche (10.12.0 — un bouton qui change de page mène au GESTE, H-E29). On choisit
   // l'article ICI ; sa fiche s'ouvre suivie par numéro, à enregistrer. Stock et Garanties l'appellent.
@@ -13424,7 +13461,11 @@
   function catalogForm(item, done, opts) {
     opts = opts || {};
     const neuf = !item || !!opts.creation;
-    const it = item || articleNeuf();
+    // (1.390.386, S11) Une boutique qui compte son stock range un article au Catalogue : il naît suivi, la case était à trouver sous dix
+    // champs. Seulement ici, et pour ce qui se revend tel quel : ce qu'on crée en pleine vente n'a pas été compté (la tuile dirait
+    // « Rupture » tout de suite), et ce qu'on fabrique sort d'une recette.
+    const suiviPropose = !item && !opts.comptoir && C.moduleOn(data, 'stock') && !pageCachee('stock') && C.natureProposee(company(), false) === 'marchandises';
+    const it = item || articleNeuf(suiviPropose ? { tracked: true } : undefined);
     // (1.356.0) La nature d'une fiche NEUVE se propose (le métier, puis le comptoir : `natureProposee`) ; une fiche existante
     // sans nature montre ce qu'elle est — une prestation, vendue au 706 — tant qu'on ne l'a pas choisie.
     const natureParDefaut = neuf ? C.natureProposee(company(), !!opts.comptoir) : 'services';
@@ -13476,17 +13517,17 @@
         </div>
         <div class="field span-2" id="stock-block" ${suit.tracked ? '' : 'hidden'}>
           <div class="grid-2">
+            ${field(lbl('Stock de départ', 'stk.initial'), 'initialQty', it.initialQty || 0, 'number', 'step="0.01" class="num"' + (already && already.moves.length > 1 ? ' disabled' : ''))}
+            ${voitCouts() ? field(lbl(`Coût unitaire du départ (${h(C.normCurrency(company().currency))})`, 'stk.initialCost'), 'initialCost', it.initialCost || 0, 'number', 'step="0.001" min="0" class="num"' + (already && already.moves.length > 1 ? ' disabled' : '')) : '<input type="hidden" name="initialCost" value="">'}
             ${field(lbl('Seuil d\'alerte', 'stk.min'), 'minStock', it.minStock || 0, 'number', 'step="0.01" min="0" class="num"')}
             ${field(lbl('Stock à atteindre (facultatif)', 'stk.cible'), 'stockCible', it.stockCible || '', 'number', 'step="0.01" min="0" class="num" placeholder="le seuil"')}
             ${field(lbl('Emplacement', 'stk.location'), 'location', it.location || '', 'text', 'placeholder="Étagère A, réserve…"')}
-            ${field(lbl('Stock de départ', 'stk.initial'), 'initialQty', it.initialQty || 0, 'number', 'step="0.01" class="num"' + (already && already.moves.length > 1 ? ' disabled' : ''))}
-            ${voitCouts() ? field(lbl(`Coût unitaire du départ (${h(C.normCurrency(company().currency))})`, 'stk.initialCost'), 'initialCost', it.initialCost || 0, 'number', 'step="0.001" min="0" class="num"' + (already && already.moves.length > 1 ? ' disabled' : '')) : '<input type="hidden" name="initialCost" value="">'}
             ${field(lbl('Lot du départ (si suivi par lot)', 'lot.initial'), 'initialLot', it.initialLot || '', 'text', already && already.moves.length > 1 ? 'disabled' : '')}
             ${field(lbl('Péremption du départ', 'lot.peremption'), 'initialPeremption', it.initialPeremption || '', 'date', already && already.moves.length > 1 ? 'disabled' : '')}
           </div>
           ${already && already.moves.length > 1
             ? `<p class="small muted mt">Stock actuel : <b>${pct(already.qty)}${already.unit ? ' ' + h(C.uniteAccordee(already.qty, already.unit)) : ''}</b> au coût moyen de ${C.money(already.cmp, company().currency)}. Le stock de départ n'est plus modifiable ici — des mouvements s'y appuient. Passe par un ajustement sur la page Stock.</p>`
-            : '<p class="small muted mt">Ce que tu as en rayon aujourd\'hui, avant que SkanFact ne commence à compter. Les achats et les ventes s\'y ajoutent tout seuls ensuite.</p>'}
+            : '<p class="small muted mt">Ce que tu as en rayon aujourd\'hui, avant que SkanFact ne commence à compter. Les achats et les ventes s\'y ajoutent tout seuls ensuite. Laissé à 0, l\'article se lit en rupture jusqu\'à son premier achat ou ton inventaire.</p>'}
         </div>
       </form>
       <div class="modal-actions">
@@ -13532,6 +13573,7 @@
           $('#cat-photo-rm', root).onclick = () => { photo = ''; void montrerPhoto(); };
           void montrerPhoto();
         }
+        let plusSuivi = () => {};
         // Les composants d'un kit (brique 96) : des articles suivis en stock, chacun avec sa quantité par kit.
         const composants = (it.composants || []).map(k => ({ itemId: k.itemId, qty: k.qty }));
         const suivis = data.catalog.filter(c => c.tracked && c.id !== it.id).sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'fr'));
@@ -13559,7 +13601,7 @@
             $('[data-kit-rm]', r).onclick = () => { composants.splice(i, 1); drawKit(); };
           });
         };
-        $('#kit-add', root).onclick = () => { composants.push({ itemId: '', qty: 1 }); drawKit(); };
+        $('#kit-add', root).onclick = () => { composants.push({ itemId: '', qty: 1 }); drawKit(); plusSuivi(); };
         drawKit();
         // Une douchette tape le code PUIS Entrée : dans une fenêtre, Entrée enregistrerait une fiche à
         // moitié remplie. Ici Entrée passe au champ suivant, comme on l'attend d'un scan.
@@ -13683,11 +13725,17 @@
         // stock » propose la marchandise ; une fois choisi, il ne bouge plus.
         const choixNature = $('#cat-nature', root);
         let natureChoisie = !!it.nature;
+        // (1.390.386, S11) La case cochée d'office se retire seule devant une prestation ou un kit, tant qu'on n'y a pas touché : un
+        // coffret aurait été refusé à « Enregistrer ».
+        let suiviDOffice = suiviPropose;
+        caseStock.addEventListener('click', () => { suiviDOffice = false; });
+        plusSuivi = () => { if (suiviDOffice && caseStock.checked) { caseStock.checked = false; caseStock.onchange({ target: caseStock }); } };
         // (1.390.83, revue indépendante CALCV-3) Choisir « Un produit que je fabrique » coche la FODEC de l'article chez une entreprise
         // qui fabrique — l'inverse le faisait déjà. Sans elle, l'industrielle facturait sans la FODEC qu'elle doit, la case
         // restée décochée juste sous la nature. Une autre nature la décoche : la FODEC ne porte que sur ce qu'on fabrique.
         choixNature.onchange = () => {
           natureChoisie = true;
+          if (choixNature.value === 'services') plusSuivi();
           const caseFodec = $('input[name=fodec]', root);
           const fabrique = choixNature.value === 'produits';
           if (caseFodec && caseFodec.checked !== fabrique) { caseFodec.checked = fabrique; caseFodec.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -14169,8 +14217,7 @@
         drawLines();
         bindCombo($('.combo', $('#tf-cat', root)), {
           reset: true, placeholder: 'Ajouter depuis le catalogue…',
-          items: data.catalog.slice().sort((a, b) => a.label.localeCompare(b.label, 'fr'))
-            .map(c => ({ v: c.id, label: c.label, sub: c.description || '', right: C.money(c.unitPrice, cur) + ' HT', text: `${c.label} ${c.description || ''}` })),
+          items: choixArticles(data.catalog, { droite: c => C.money(c.unitPrice, cur) + ' HT' }),
           onPick: id => {
             const it = data.catalog.find(c => c.id === id); if (!it) return;
             t.lines.push({ label: it.label, description: it.description || '', qty: 1, unit: it.unit || '',
@@ -14205,6 +14252,8 @@
     // Le stock ne se duplique pas : la quantité d'origine appartient à l'article d'origine, et la
     // recopier inventerait de la marchandise que personne n'a achetée.
     delete copie.initialQty; delete copie.initialCost;
+    // (1.390.386, S4) Ni son code-barres : deux articles qui le portent, et la douchette n'en trouve qu'un.
+    delete copie.code;
     catalogForm(copie, done, { creation: true, titre: 'Dupliquer la prestation' });
   }
 
@@ -16446,6 +16495,8 @@
     'Immobilisations → À immobiliser': 'lignes à immobiliser',
     'Marges → Seuil de rentabilité': 'point mort',
     'Tous les modules': 'menu cacher afficher page manquante',
+    'Nouvelle promotion': 'promo soldes remise réduction prix barré',
+    'Listes de prix et promotions': 'tarif revendeur grossiste catégorie de prix soldes promo',
     'Attestations de retenue à remettre': 'attestation retenue à la source rs remettre imprimer fournisseurs certificat',
     'Plan de comptes : les comptes de mes charges': 'plan comptable compte de charge catégorie dépense loyer téléphone publicité carburant 606 613 626 état de résultat',
     'Reprendre mon bilan d\'ouverture': 'bilan d\'ouverture reprise reprendre à-nouveaux a nouveaux à nouveau solde de départ soldes d\'ouverture démarrage créances dettes',
@@ -16474,6 +16525,7 @@
       ['Nouveau devis', () => navigate('#/doc/new/devis')], ['Nouvelle facture', () => navigate('#/doc/new/facture')], ['Nouvel avoir', () => navigate('#/doc/new/avoir')],
       ['Accueil', () => navigate('#/dashboard')], ['Devis', () => navigate('#/devis')], ['Factures', () => navigate('#/factures')], ['Relances', () => navigate('#/relances')],
       ['Facturation récurrente (contrats qui refacturent)', () => navigate('#/contrats')], ['Achats et dépenses', () => navigate('#/achats')], ['Nouvelle facture d\'achat', () => navigate('#/achat/new')], ['Nouvelle dépense', () => navigate('#/achat/new/-/depense')], ['Fournisseurs', () => navigate('#/fournisseurs')], ['Trésorerie', () => navigate('#/tresorerie')], ['Marges et rentabilité', () => navigate('#/marges')], ['Paie', () => navigate('#/paie')], [aVenir('caisse') ? 'Caisse (à venir)' : 'Caisse', () => navigate('#/caisse')], ['Stock', () => navigate('#/stock')], ['Garanties', () => navigate('#/garanties')], ['Entrée de numéros de série', () => serialIntakeForm(null, () => render())], ['Mouvement de stock', () => adjustForm(null, () => render())], ['Immobilisations', () => navigate('#/immos')], ['Nouvelle immobilisation', () => assetForm(null, a => navigate('#/immo/' + a.id))], ['Nouvelle affaire', () => projectForm(null, p => navigate('#/affaire/' + p.id))], ['Nouveau fournisseur', () => supplierForm(null, () => render())], ['Proformas', () => navigate('#/autres/proforma')], ['Bons de commande', () => navigate('#/autres/commande')], ['Bons de livraison', () => navigate('#/autres/livraison')], ['Contrats à signer', () => navigate('#/autres/contrat')], ['Clients', () => navigate('#/clients')], ['Catalogue', () => navigate('#/catalogue')], ['Statistiques', () => navigate('#/stats')], ['Comptabilité', () => navigate('#/compta')], ['Réglages', () => navigate('#/parametres')],
+      ...(pageCachee('listesprix') ? [] : [['Nouvelle promotion', () => navigate('#/listeprix/new/promotion')], ['Listes de prix et promotions', () => navigate('#/listesprix')]]),
       ['Aide et guide', () => navigate('#/aide')], ['Me guider (visites guidées)', () => navigate('#/guide')], ['Nouveau client', () => clientForm(null, () => render())],
       ['Importer mes clients depuis un tableur', () => importerTableau('clients', () => render(true))], ['Importer mon catalogue depuis un tableur', () => importerTableau('catalogue', () => render(true))], ['Importer mes fournisseurs depuis un tableur', () => importerTableau('fournisseurs', () => render(true))],
       ['Ta facture à ton image (logo, cachet, couleurs)', () => allerParametres('modele', 'p-marque')],
@@ -16564,7 +16616,7 @@
     const ventesLues = pageCachee('factures') ? [] : data.documents, achatsLus = pageCachee('achats') ? [] : data.purchases || [];
     const docs = ventesLues.map(d => { const cn = nomClientPiece(d); return { kind: KIND_PIECE[d.type] || C.TITLES[d.type], main: d.number || 'Brouillon', sub: `${cn}${d.subject ? ' — ' + d.subject : ''}`, amt: montantTexte(montantDeListe(d), docCur(d)), text: `${d.number} ${cn} ${d.subject || ''} ${d.type} ${C.docLabel(d.type, company())} ${montantCherche(montantDeListe(d), docCur(d))} ${lfReste(d) > 0.0005 ? montantCherche(lfReste(d), docCur(d)) : ''}`.toLowerCase(), run: () => navigate('#/doc/' + d.id), ts: d.createdAt || 0, piece: true }; });
     const clients = data.clients.map(c => ({ kind: 'Client', main: c.name, sub: [c.contact, c.email, c.phone].filter(Boolean).join(' · '), text: `${c.name} ${c.contact || ''} ${c.email || ''} ${c.phone || ''} ${c.matricule || ''}`.toLowerCase(), run: () => navigate('#/client/' + c.id) }));
-    const items = data.catalog.map(c => ({ kind: 'Prestation', main: c.label, sub: C.money(c.unitPrice, cur) + ' HT', text: `${c.label} ${c.description || ''}`.toLowerCase(), run: () => navigate('#/catalogue') }));
+    const items = data.catalog.map(c => ({ kind: 'Prestation', main: c.label, sub: `${C.money(c.unitPrice, cur)} HT${c.archived ? ' · archivé' : ''}`, text: `${c.label} ${c.description || ''} ${c.code || ''} ${c.famille || ''}`.toLowerCase(), run: () => navigate('#/catalogue') }));
     // Les ACHATS et les FOURNISSEURS (10.14.1, S-04). La palette ne connaissait que les pièces de
     // vente : une facture d'achat — la moitié des pièces d'une entreprise, et celles que le comptable
     // réclame — ne se trouvait pas par Ctrl K. Une catégorie en un mot, comme les pièces de vente.
@@ -17937,13 +17989,23 @@
     };
     // (1.357.2) Créer l'article d'une commande sur place : il naît suivi en stock (une commande fournisseur fait entrer de la
     // marchandise), et la ligne le prend. « Farine » tapée répondait « Aucun résultat », sans rien proposer.
-    const creerArticleCF = (q, i) => catalogForm(articleNeuf({ label: q, tracked: true }), it => {
+    const creerArticleCF = (q, i) => catalogForm(articleNeuf({ ...nomOuCode(q), tracked: true }), it => {
       if (!it) return;
+      if (cfCat) cfCat.setItems(choixCF());
       if (i != null && o.lines[i]) { poserArticleCF(i, it); return; }
-      const vierge = o.lines.length === 1 && !o.lines[0].label && !Number(o.lines[0].unitPrice);
-      if (vierge) o.lines[0] = ligneArticle(it); else o.lines.push(ligneArticle(it));
-      touch(); dessinerLignes();
+      ajouterArticleCF(it);
+      if (cfCat && !nomOuCode(q).label && q) cfCat.rouvrir();
     }, { creation: true, titre: 'Nouvel article' });
+    // (1.390.386, S5) Le même code relu à la suite ajoute 1 à sa ligne, comme sur une facture de vente.
+    const ajouterArticleCF = (it, parCode) => {
+      const d = o.lines[o.lines.length - 1];
+      if (parCode && d && d.itemId === it.id && Number.isFinite(Number(d.qty))) d.qty = C.round3(Number(d.qty) + 1);
+      else if (o.lines.length === 1 && !d.label && !Number(d.unitPrice)) o.lines[0] = ligneArticle(it);
+      else o.lines.push(ligneArticle(it));
+      touch(); dessinerLignes();
+    };
+    const choixCF = () => choixArticles(data.catalog, { sous: c => (c.tracked ? 'suivi en stock' : c.description || '') });
+    let cfCat = null;
     const dessinerLignes = () => {
       $('#cf-lines').innerHTML = o.lines.map((l, i) => `<tr>
         <td><input type="text" data-k="label" data-i="${i}" value="${h(l.label || '')}" placeholder="Désignation" ${ro}></td>
@@ -17985,17 +18047,10 @@
     const cfFournisseur = bindCombo($('[data-combo=supplierId]'), { items: fournisseursCF(o.supplierId), placeholder: '— Choisir un fournisseur —', onPick: v => { o.supplierId = v; touch(); avantCF(); },
       // (plateforme) 1.80.0 — la fiche naît nommée de ce qu'on a tapé, et la commande la prend.
       onAdd: saisi => supplierForm(null, sup => { cfFournisseur.setItems(fournisseursCF(), sup.id); o.supplierId = sup.id; touch(); avantCF(); }, { name: saisi }) });
-    if ($('#cf-cat')) bindCombo($('.combo', $('#cf-cat')), {
-      reset: true, placeholder: 'Ajouter depuis le catalogue…',
-      items: data.catalog.slice().sort((a, b) => (a.label || '').localeCompare(b.label || '', 'fr'))
-        .map(c => ({ v: c.id, label: c.label, sub: c.tracked ? 'suivi en stock' : (c.description || ''), text: `${c.label} ${c.description || ''}` })),
-      onPick: id => {
-        const it = data.catalog.find(c => c.id === id); if (!it) return;
-        const vierge = o.lines.length === 1 && !o.lines[0].label && !Number(o.lines[0].unitPrice);
-        const ligne = ligneArticle(it);
-        if (vierge) o.lines[0] = ligne; else o.lines.push(ligne);
-        touch(); dessinerLignes();
-      },
+    if ($('#cf-cat')) cfCat = bindCombo($('.combo', $('#cf-cat')), {
+      reset: true, douchette: true, placeholder: 'Ajouter depuis le catalogue…',
+      items: choixCF(),
+      onPick: (id, _x, parCode) => { const it = data.catalog.find(c => c.id === id); if (it) ajouterArticleCF(it, parCode); },
       onAdd: saisi => creerArticleCF(saisi, null),
     });
     if ($('#cf-add')) $('#cf-add').onclick = () => { o.lines.push({ label: '', description: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(o.supplierId)) }); touch(); dessinerLignes(); };
@@ -20240,7 +20295,7 @@
         ceRetard ? `<span class="ed-chip rouge" id="ac-sup-doit">tu lui dois ${C.money(sumSup.remaining, base)} · dont ${autresEnRetard ? `${C.money(sumSup.late, base)} en retard, celle-ci de ${pl(joursRetard, 'jour')}` : `${C.money(solde.remaining, cur)} en retard de ${pl(joursRetard, 'jour')}`}</span>` : autres.length ? `<span class="ed-chip${enRetard ? ' rouge' : ''}">${pl(autres.length, 'autre facture', 'autres factures')} à payer · ${enRetard ? `${enRetard} en retard` : 'rien en retard'}</span>` : solde && solde.remaining > 0.0005 ? '<span class="ed-chip">rien d\'autre à lui payer</span>'
           // (1.356.8) Un fournisseur qui te doit de l'argent (un avoir sur une facture déjà payée) : « ne lui dois rien » était vrai
           // et taisait l'essentiel. Le net de son compte (`C.supplierSummary`, comme sa fiche et la liste des fournisseurs).
-          : s.remaining < -0.0005 ? `<span class="ed-chip ambre" id="ac-sup-faveur">${C.money(-s.remaining, base)} en ta faveur</span>` : '<span class="ed-chip ok">ne lui dois rien</span>',
+          : s.remaining < -0.0005 ? `<span class="ed-chip ambre" id="ac-sup-faveur">${C.money(-s.remaining, base)} en ta faveur</span>` : '<span class="ed-chip ok">tu ne lui dois rien</span>',
         sup.paymentTermsDays !== '' && sup.paymentTermsDays != null ? `<span class="ed-chip">${Number(sup.paymentTermsDays) > 0 ? `paie à ${pl(Number(sup.paymentTermsDays), 'jour')}` : 'paie à réception'}</span>` : '',
         exo ? `<span class="ed-chip ok" id="ac-sup-exo">exonéré de retenue jusqu'au ${C.fmtDate(exo.au)}${exo.numero ? ` (attestation n° ${h(exo.numero)})` : ''}</span>` : '',
         efacture ? '<span class="ed-chip">factures électroniques : oui (El Fatoora)</span>' : '',
@@ -20751,7 +20806,7 @@
         onCreate: q => {
           const i = Number(el.closest('tr').dataset.i);
           const l = p.lines[i] || {};
-          catalogForm(articleNeuf({ label: q, tracked: l.destination === 'stock', unitCost: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0 }),
+          catalogForm(articleNeuf({ ...nomOuCode(q), tracked: l.destination === 'stock', unitCost: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0 }),
             it => { if (it) poserArticle(i, it); }, { creation: true, titre: 'Nouvel article' });
         }
       }));
@@ -20821,23 +20876,30 @@
       if (!$('#b-cat') || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'l') return false;
       e.preventDefault(); const b = $('#b-cat .combo-btn'); if (b) b.click(); return true;
     };
-    if ($('#b-cat')) bindCombo($('.combo', $('#b-cat')), {
-      reset: true, placeholder: 'Ajouter un article du catalogue, au coût d\'achat',
-      // Dans un lot : le dernier prix d'achat de chaque article lit les mouvements, calculés une fois pour tout le catalogue.
-      items: C.enLot(() => data.catalog.slice().sort((a2, b2) => (a2.label || '').localeCompare(b2.label || '', 'fr'))
-        .map(c => ({ v: c.id, label: c.label, sub: c.tracked ? (dernierPrixAchat(c) != null ? 'suivi en stock · prix du dernier achat' : 'suivi en stock') : (c.description || ''),
-          right: coutAffiche(c),
-          text: `${c.label} ${c.description || ''}` }))),
+    // Dans un lot : le dernier prix d'achat de chaque article lit les mouvements, calculés une fois pour tout le catalogue.
+    const choixAchat = () => C.enLot(() => choixArticles(data.catalog, { droite: c => coutAffiche(c),
+      sous: c => (c.tracked ? (dernierPrixAchat(c) != null ? 'suivi en stock · prix du dernier achat' : 'suivi en stock') : c.description || '') }));
+    const catAchat = $('#b-cat') ? bindCombo($('.combo', $('#b-cat')), {
+      reset: true, douchette: true, placeholder: 'Ajouter un article du catalogue, au coût d\'achat',
+      items: choixAchat(),
       // (1.387.54, issue 13, ENTACHATS-12) Le premier achat de marchandise, catalogue vide : « Rien à choisir », et il
       // fallait quitter la facture pour créer l'article. La commande fournisseur offrait « + Nouvel article » ; l'achat aussi,
       // le nom tapé dans la recherche prérempli, suivi en stock, et la ligne posée à la fermeture de sa fiche.
-      onAdd: saisi => catalogForm(articleNeuf({ label: saisi, tracked: true }), it => { if (it) ajouterArticleAchat(it); }, { creation: true, titre: 'Nouvel article' }),
-      onPick: id => {
-        const it = data.catalog.find(c => c.id === id); if (it) ajouterArticleAchat(it);
+      // (1.390.386, S5) Un code inconnu, scanné, va dans la case du code ; la liste connaît ensuite l'article, et se rouvre.
+      onAdd: saisi => catalogForm(articleNeuf({ ...nomOuCode(saisi), tracked: true }), it => {
+        if (!it) return;
+        catAchat.setItems(choixAchat()); ajouterArticleAchat(it);
+        if (saisi && !nomOuCode(saisi).label) catAchat.rouvrir();
+      }, { creation: true, titre: 'Nouvel article' }),
+      onPick: (id, _x, parCode) => {
+        const it = data.catalog.find(c => c.id === id); if (it) ajouterArticleAchat(it, parCode);
       },
-    });
-    function ajouterArticleAchat(it) {
-      {
+    }) : null;
+    function ajouterArticleAchat(it, parCode) {
+      const d = p.lines[p.lines.length - 1];
+      // Le même code relu à la suite ajoute 1 à sa ligne, comme sur une facture de vente.
+      if (parCode && d && d.itemId === it.id && Number.isFinite(Number(d.qty))) { d.qty = C.round3(Number(d.qty) + 1); delete d.ttcTicket; touch(); drawLines(); }
+      else {
         // (plateforme) 1.80.0 — la ligne vide du départ cède sa place, comme dans la facture de vente.
         if (p.lines.length === 1 && !String(p.lines[0].label || '').trim() && !Number(p.lines[0].unitPrice) && !p.lines[0].itemId) p.lines = [];
         p.lines.push({ label: it.label, qty: 1, unit: it.unit || '',
@@ -22975,7 +23037,7 @@
     }, null, { classe: 'mg-etat-f' });
   }
 
-  const margeState = { tab: 'affaires', year: C.today().slice(0, 4), dim: 'client', page: 1 };
+  const margeState = { tab: '', year: C.today().slice(0, 4), dim: 'client', page: 1 };
   const MARGE_TABS = [['affaires', 'Affaires'], ['analyse', 'Où est la marge'], ['contrats', 'Contrats'], ['seuil', 'Seuil de rentabilité']];
   // Les onglets qui ne lisent pas l'année : le sélecteur y disparaît au lieu d'y être inerte.
   const MG_SANS_ANNEE = ['affaires', 'contrats'];
@@ -22991,9 +23053,13 @@
     // phrase), les onglets des fiches, des tableaux comme ceux des factures ; plus de tuiles, les chiffres vont au pied.
     const nbAffaires = C.projectList(data, company()).length;
     const nbContrats = (data.recurring || []).length;
+    // (1.390.386, S36) Une boutique n'a pas de chantiers : la page s'ouvrait sur « Aucune affaire », et la marge de ses articles
+    // attendait dans l'onglet d'à côté, caché au téléphone. Tant qu'elle n'a pas d'affaire, elle s'ouvre sur ses articles.
+    const boutique = !nbAffaires && C.natureProposee(company(), false) !== 'services' && data.documents.some(d => d.type === 'facture' && d.status && d.status !== 'brouillon');
+    if (!s.tab) { s.tab = boutique ? 'analyse' : 'affaires'; if (boutique) s.dim = 'item'; }
     const compteOnglet = { affaires: nbAffaires, contrats: nbContrats };
     $('#view').innerHTML = `
-      <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Marges</span></div><h1>Marges</h1><p class="sous">Ce que te rapporte chaque chantier, chaque client, chaque contrat</p></div>
+      <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Marges</span></div><h1>Marges</h1><p class="sous">${boutique ? 'Ce que te rapporte chaque article, chaque client' : 'Ce que te rapporte chaque chantier, chaque client, chaque contrat'}</p></div>
         <div class="actions mg-act">
           ${nbAffaires ? '<button class="btn" id="mg-etat">État des chantiers</button>' : ''}
           <button class="btn btn-primary" id="new-proj">${lfIc('croix', 15, 2.4)} Nouvelle affaire</button>
@@ -23089,21 +23155,21 @@
       const parClient = s.dim === 'client';
       $('#mg-body').innerHTML = `
         <div class="filters mg-f">
-          <div class="pa-seg filtre" id="mg-dim" role="group" aria-label="Regarder la marge">${[['client', 'Par client'], ['item', 'Par prestation']].map(([k, n]) => `<button type="button" data-dim="${k}" aria-pressed="${s.dim === k}" class="${s.dim === k ? 'active' : ''}">${n}</button>`).join('')}</div>
+          <div class="pa-seg filtre" id="mg-dim" role="group" aria-label="Regarder la marge">${[['client', 'Par client'], ['item', `Par ${motsCatalogue().un}`]].map(([k, n]) => `<button type="button" data-dim="${k}" aria-pressed="${s.dim === k}" class="${s.dim === k ? 'active' : ''}">${n}</button>`).join('')}</div>
           ${info('mg.analysis')}
-          <span class="small mu mg-estime">Estimée avec le coût de chaque prestation au catalogue. La marge exacte d'un chantier, achats, stock et heures compris, est dans Affaires.</span>
+          <span class="small mu mg-estime">Estimée avec le coût de chaque ${motsCatalogue().un} au catalogue.${boutique ? '' : ' La marge exacte d\'un chantier, achats, stock et heures compris, est dans Affaires.'}</span>
           ${incomplete ? `<span class="small ambre">${pl(incomplete, 'ligne')} sans coût connu : ${incomplete > 1 ? 'leur marge est surestimée' : 'sa marge est surestimée'} (≈)</span>` : '<span class="small mu">Tous les coûts sont connus.</span>'}
         </div>
-        ${rows.length ? `<div class="lf-tab scroll-x"><table class="list lf-table mg-table" data-sans-cartes><thead><tr><th>${parClient ? 'Client' : 'Prestation'}</th><th class="r">Vendu HT</th><th class="r">Coût</th><th class="r">Marge</th><th class="r">Taux</th><th class="mg-barre-h"><span class="vh">Part de la marge</span></th></tr></thead><tbody>
+        ${rows.length ? `<div class="lf-tab scroll-x"><table class="list lf-table mg-table" data-sans-cartes><thead><tr><th>${parClient ? 'Client' : enTete(motsCatalogue().un)}</th><th class="r">Vendu HT</th><th class="r">Coût</th><th class="r">Marge</th><th class="r">Taux</th><th class="mg-barre-h"><span class="vh">Part de la marge</span></th></tr></thead><tbody>
             ${vue.rows.map(r => `<tr${parClient && clientById(r.key) ? ` class="clickable" data-cl="${h(r.key)}"` : ''}>
               <td class="cl">${parClient && r.key ? `<span class="cl-i">${pastilleClient(r.key, r.label)}<span><b>${h(r.label)}</b></span></span>` : `<b>${h(r.label)}</b>`}</td><td class="r" data-l="Vendu HT">${lfMontant(r.revenue, cur)}</td><td class="r" data-l="Coût">${lfMontant(r.cost, cur)}</td>
               <td class="r m${r.margin < 0 ? ' rouge' : ''}" data-l="Marge">${lfMontant(r.margin, cur)}</td>
               <td class="r" data-l="Taux">${rateCell(r.rate, r.complete)}</td>
               <td class="mg-barre"><span class="bar"><i class="${r.margin < 0 ? 'f-bad' : 'f-ok'}" style="width:${Math.max(3, Math.round(Math.abs(r.margin) / max * 100))}%"></i></span></td></tr>`).join('')}
           </tbody>
-          <tfoot><tr><td><span class="pied-t"><b>Année ${h(s.year)}</b><span>${pl(rows.length, parClient ? 'client' : 'prestation')} · coût des ventes ${C.money(C.round3(totalRev - totalMar), cur)}${info('mg.total')}</span></span></td>
+          <tfoot><tr><td><span class="pied-t"><b>Année ${h(s.year)}</b><span>${pl(rows.length, parClient ? 'client' : motsCatalogue().un)} · coût des ventes ${C.money(C.round3(totalRev - totalMar), cur)}${info('mg.total')}</span></span></td>
             <td class="r m">${lfMontant(totalRev, cur)}</td><td></td><td class="r m${totalMar < 0 ? ' rouge' : ''}">${lfMontant(totalMar, cur)}</td><td class="r">${totalRev ? `${pct(Math.round(totalMar / totalRev * 1000) / 10)} %` : ''}</td><td></td></tr></tfoot></table>
-          ${pagerBar(vue.pg, { noun: parClient ? 'client' : 'prestation' })}</div>
+          ${pagerBar(vue.pg, { noun: parClient ? 'client' : motsCatalogue().un })}</div>
           ${incomplete ? '<p class="small mu mg-note">Le repère « ≈ » signale les lignes dont toutes les prestations n\'ont pas de coût de revient : leur marge est optimiste. Renseigne le coût dans le catalogue pour la rendre juste.</p>' : ''}`
           : `<div class="mg-vide">${lfIc('recherche', 24, 1.6)}<b>Aucune vente en ${h(s.year)}</b><span>La marge se lit dès la première facture émise de l'année.</span></div>`}`;
       $$('#mg-dim [data-dim]').forEach(b => b.onclick = () => { s.dim = b.dataset.dim; s.page = 1; draw(); });

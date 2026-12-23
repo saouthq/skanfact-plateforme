@@ -3338,8 +3338,9 @@
     if (line.unitCost !== '' && line.unitCost != null && Number.isFinite(Number(line.unitCost))) {
       return round3((Number(line.unitCost) || 0) * (Number(line.qty) || 0));
     }
-    const label = (line.label || '').trim().toLowerCase();
-    const item = (data.catalog || []).find(c => (c.label || '').trim().toLowerCase() === label);
+    // (1.390.386, S4) L'article de la ligne, par son identifiant d'abord : cherché par son seul nom, une robe à 60 DT de coût
+    // recevait les 52,300 DT de la première du même nom.
+    const item = itemOfLine(line, data);
     const coutItem = item ? coutDeLArticle(data, item).cout : 0;
     if (item && coutItem > 0) {
       const cu = doc && company ? prixDuCatalogue(coutItem, doc, company) : coutItem;

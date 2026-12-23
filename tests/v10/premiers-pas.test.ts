@@ -17,7 +17,7 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 type Etape = { id: string; titre: string; fait: boolean; action: string | null; quoi: string; badge?: string; facultatif?: boolean; attente?: string };
 type Pas = { etapes: Etape[]; faits: number; total: number; fini: boolean; demarrage: boolean; suivante: Etape | null };
-type Etat = { compte?: { adresseVerifiee: boolean; courriel: boolean; codeActif: boolean; codeCourriel?: boolean } | null; mandat?: string | null; essai?: boolean };
+type Etat = { compte?: { adresseVerifiee: boolean; courriel: boolean; codeActif: boolean; codeCourriel?: boolean } | null; mandat?: string | null; essai?: boolean; caisse?: boolean; equipe?: number };
 
 const module = { exports: {} as unknown };
 const core = lireEcran('v10/core.js');
@@ -57,6 +57,29 @@ describe('les premiers pas de la plateforme', () => {
     expect(pas({ company: { ...conseil, activity: 'commerce' }, clients: [], documents: [] }, { compte }).suivante?.id).toBe('code');
     // Sans e-mails, le code vient d'abord.
     expect(pas({ company: { ...conseil, activity: 'commerce' }, clients: [], documents: [] }, { compte: sansCourriel }).suivante?.id).toBe('code');
+  });
+
+  it('une boutique qui a la caisse commence par ses articles et une vente au comptoir ; le grossiste garde son client et son devis (1.390.386, S10)', () => {
+    const choisi = { compte: { ...compte, codeCourriel: true }, caisse: true };
+    const debut = (activity: string, autre: Partial<Record<string, unknown>> = {}, etat: Etat = choisi) => pas({ company: { ...conseil, activity }, clients: [], catalog: [], purchases: [], documents: [], ...autre }, etat);
+    const suite = (p: Pas) => p.etapes.slice(3).map((e) => (e.facultatif ? `(${e.id})` : e.id));
+    expect(suite(debut('commerce'))).toEqual(['code', 'article', 'vente', 'achat', '(client)', '(marque)', '(comptable)']);
+    expect(debut('commerce').suivante).toMatchObject({ id: 'article', action: 'article' });
+    // Un article, un ticket, un achat : le panneau s'en va, sans client ni devis. Un ticket sans la caisse ne l'a jamais fait partir.
+    const ticket = { id: 't1', type: 'facture', ticket: true, caisse: { mode: 'especes' }, lines: [] };
+    const fait = { catalog: [{ id: 'a' }], purchases: [{ id: 'p' }], documents: [ticket] };
+    expect([debut('commerce', fait).demarrage, debut('commerce', fait, { ...choisi, caisse: false }).demarrage]).toEqual([false, true]);
+    // La vente compte aussi par une facture : on n'est pas tenu d'ouvrir la caisse.
+    expect(debut('boulangerie', { documents: [{ id: 'f', type: 'facture' }] }).etapes.find((e) => e.id === 'vente')?.fait).toBe(true);
+    // Sans la caisse, rien n'a changé ; l'épicier, le boulanger et le grossiste ont aussi leur premier article.
+    for (const m of ['commerce', 'alimentation', 'boulangerie']) expect(suite(debut(m, {}, { ...choisi, caisse: false })), m).toEqual(['code', 'client', 'article', 'achat', 'devis', '(marque)', '(comptable)']);
+    // Le grossiste a la caisse allumée d'office, et vend à crédit : un client et une facture font partir le panneau.
+    expect(suite(debut('gros')).filter((x) => x !== 'rib')).toEqual(['code', 'client', 'article', 'achat', 'devis', '(marque)', '(comptable)']);
+    // Un salon vend au comptoir ce qu'il a rangé : son article vient avant sa vente, sans achat réclamé.
+    expect(suite(debut('beaute')).slice(1, 4)).toEqual(['article', 'vente', '(client)']);
+    // Ceux qui vendent avec toi : dès que le serveur a dit qui est là.
+    expect(debut('commerce', {}, { ...choisi, equipe: 0 }).etapes.find((e) => e.id === 'equipe')).toMatchObject({ fait: false, facultatif: true });
+    expect(debut('commerce', {}, { ...choisi, equipe: 2 }).etapes.find((e) => e.id === 'equipe')?.fait).toBe(true);
   });
 
   it('le compte se dit tel qu\'il est : l\'adresse à vérifier seulement quand le serveur sait envoyer le code ; le code fait seulement s\'il est actif', () => {

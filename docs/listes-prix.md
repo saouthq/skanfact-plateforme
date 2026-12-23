@@ -55,6 +55,9 @@ une promotion pour tout le monde s'ouvre en TTC, une liste de revendeurs en hors
 la ligne (`prixEtiquette`), et la caisse vend exactement ce prix ; un devis ou une facture en prend le hors taxe au millime. « Tout
 le catalogue à … % de remise » baisse le prix qu'on voit. Une colonne TTC d'un fichier se garde aussi.
 
+**« + Promotion »** (1.390.386, S34) ouvre une liste pour tout le monde, prix TTC ; la page en parle, et « promotion » tapé dans la
+recherche générale y mène. Elle vivait dans « S'applique à » d'une liste neuve, et la recherche n'ouvrait que « Le vocabulaire ».
+
 ## Reste connu
 
 - Une liste ne porte que des prix fixes : pas encore de **remise en pourcentage** sur tout le catalogue pour une

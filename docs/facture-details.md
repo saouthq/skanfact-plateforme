@@ -52,7 +52,11 @@ sa fiche et refait une facture.
 - **D4. Un matricule mal formé manque autant qu'un matricule absent**, à l'écran comme au serveur, avec **la même
   forme** : sept chiffres, la lettre-clé, le code TVA, la catégorie et l'établissement (1234567A/A/M/000) ; les
   séparateurs ne comptent pas (« 1234567 a / b / m / 000 » est bien formé). La fiche le nomme (accueil, Paramètres,
-  avant l'émission : « un matricule fiscal valide »).
+  avant l'émission : « un matricule fiscal valide »). **Seule la forme se vérifie, jamais la lettre** (1.390.386, S17) :
+  aucun calcul de la lettre-clé n'existe dans SkanFact, quoi qu'en dise un commentaire de la première migration ; la porte
+  dit donc « matricule complet : relis-le sur ta carte ». Le calcul couramment cité (les sept chiffres multipliés par 7, 6,
+  5, 4, 3, 2, 1, la somme modulo 23, l'alphabet sans I, O ni U) est **À VÉRIFIER** sur de vraies cartes ; confirmé, il
+  donnera un avertissement, jamais un refus.
 - **D5. Un refus du serveur à l'émission se lit dans une fenêtre qui reste** : « La facture n'est pas émise », le
   motif du serveur en entier, puis « Rien n'a été émis : elle reste en brouillon, sans numéro » (sans le répéter quand
   le motif le dit déjà).

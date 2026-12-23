@@ -59,7 +59,7 @@
     const opts = sel => deps.map(d => `<option value="${h(d.id)}" ${d.id === sel ? 'selected' : ''}>${h(d.nom)}</option>`).join('');
     // (1.390.356, essai C) Depuis Stock, un transfert porte PLUSIEURS articles (le réassort d'un magasin) : une ligne par
     // article, chacune avec ce que le dépôt de départ en a. Depuis la fiche d'un article ou une alerte, il reste sur lui.
-    const choix = items.map(c => ({ v: c.id, label: c.label, sub: c.unit || '', text: c.label }));
+    const choix = articlesDuStock(items);
     const ligneHtml = i => `<div class="tr-ligne" data-ligne="${i}"><div class="field obligatoire">${i ? '' : lbl('Article', 'stk.adjustItem')}${combo({ name: `item${i}`, value: '', items: choix, placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}</div>
         <label class="field">${i ? '' : 'Quantité'}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="qty${i}" class="num" aria-label="Quantité, ligne ${i + 1}"></label>
         <small class="muted trf-dispo" data-dispo="${i}"></small>${i ? `<button type="button" class="btn btn-sm btn-ghost" data-retirer="${i}" aria-label="Retirer la ligne ${i + 1}" title="Retirer cette ligne">×</button>` : ''}</div>`;
@@ -76,7 +76,7 @@
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="tr-ok">Transférer</button></div>`,
     (root, fermer) => {
-      const lier = i => bindCombo($(`[data-combo=item${i}]`, root), { items: choix.map(c => ({ v: c.v, label: c.label, text: c.text })), placeholder: '— Choisir un article —' });
+      const lier = i => bindCombo($(`[data-combo=item${i}]`, root), { items: choix, placeholder: '— Choisir un article —' });
       if (!fixe) lier(0);
       // Ce que le dépôt de départ a, lu avant de taper (essai « stock », 14/12/2026) : on ne découvrait le manque qu'au refus.
       const qteDe = (art, v) => (C.stockParDepot(data, art.id, v.date || C.today()).find(x => x.depotId === v.de) || { qty: 0 }).qty;
@@ -148,7 +148,7 @@
       <form id="adf" class="grid-2">
         ${dateFieldHtml(lbl('Date', 'stk.adjustDate'), 'date', a.date, { obligatoire: true })}
         <div class="field obligatoire">${lbl('Article', 'stk.adjustItem')}
-          ${combo({ name: 'itemId', value: a.itemId, items: items.map(c => ({ v: c.id, label: c.label, sub: c.unit || '', text: c.label })), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}
+          ${combo({ name: 'itemId', value: a.itemId, items: articlesDuStock(items), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}
         </div>
         <label class="field">${lbl('Nature', 'stk.moveKind')}<select name="source">${C.MOVE_SOURCES.filter(([k]) => naturesPermises.includes(k)).map(([v, l]) => `<option value="${v}" ${a.source === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${field(`<span class="fl"><span id="adj-qlbl">Quantité sortie</span> ${info('stk.adjustQty')}</span>`, 'qty', '', 'number', 'step="0.01" class="num" placeholder="ex. 10"')}
@@ -161,7 +161,7 @@
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
       (root, close) => {
-        bindCombo($('[data-combo=itemId]', root), { items: items.map(c => ({ v: c.id, label: c.label, text: c.label })), placeholder: '— Choisir un article —' });
+        bindCombo($('[data-combo=itemId]', root), { items: articlesDuStock(items), placeholder: '— Choisir un article —' });
         // Le libellé et l'invite suivent la nature : une casse ou de la matière utilisée se saisit en
         // quantité SORTIE, positive, et `C.qteMouvement` la signe ; seuls l'inventaire et l'ajustement
         // restent signés. Le libellé change EN PLACE (même ligne, même largeur) : rien ne descend.
@@ -251,7 +251,8 @@
         refusComptes, $, formValues, refus, save, vers, pct, $$, closedBlock, licenceBlock, motifDuRole,
         info, render, pl, sPl, etatVide, catalogForm, peutEcrireDossier, articleNeuf, toastUndo,
         clientItems, accountForm, modeleCompte, quiCreeLesComptes, confirmDialog, dateFieldHtml,
-        bindDateFields, nomClientPiece, caisseState, CAISSE_TABS,
+        bindDateFields, nomClientPiece, caisseState, CAISSE_TABS, importerTableau,
+        inviter: () => appelGuide('caisse', false, true), taireLInvitation: fermerAppelGuide,
         donnees: () => data, licence: () => licence });
       return !!(ecranCaisse && feuille);
     });
@@ -358,7 +359,8 @@
       // (essai « stock », 14/12/2026) Filtrée sur un dépôt, la valeur est celle du dépôt (sa quantité au coût moyen de
       // l'article), pas celle du total : l'Entrepôt affichait 888,801 DT, la valeur de tous les dépôts.
       const valeur = r => dep ? Math.max(0, C.round3((qDep.get(r.itemId) || 0) * r.cmp)) : Math.max(0, r.value);
-      const rows = t.rows.filter(r => (!q || C.correspondRecherche(`${r.label || ''} ${r.location || ''}`, q))
+      const codes = q ? codesEtFamilles() : null;
+      const rows = t.rows.filter(r => (!q || C.correspondRecherche(`${r.label || ''} ${r.location || ''} ${codes.get(r.itemId)}`, q))
         && (!s.only || (s.only === 'alerte' ? (r.low || r.negative || r.negatifDepots.length) : (dep ? qDep.get(r.itemId) : r.qty) > 0)));
       // Paginé comme toute liste (2.2.0) : cent vingt articles faisaient six mille pixels. Le total,
       // lui, porte la sélection entière, jamais la page (2.2.0, 7.16.0).
@@ -617,7 +619,8 @@
       // Paginé : le comptage d'un article d'une autre page reste dans `s.counts`, et les écarts se
       // calculent sur TOUS les articles (`etatInventaire`), pas sur la page affichée.
       const qInv = String(s.invQ || '').trim();
-      const invPage = paginate(qInv ? rows.filter(r => C.correspondRecherche(r.label || '', qInv)) : rows, s.inv);
+      const codes = qInv ? codesEtFamilles() : null;
+      const invPage = paginate(qInv ? rows.filter(r => C.correspondRecherche(`${r.label || ''} ${codes.get(r.itemId)}`, qInv)) : rows, s.inv);
       $('#st-body').innerHTML = `
         ${s.dernierInventaire ? `<div class="cf-carte" id="inv-fait"><p><b>Inventaire du ${C.fmtDate(s.dernierInventaire.date)} enregistré</b> : ${pl(s.dernierInventaire.comptes, 'article compté', 'articles comptés')}, ${pl(s.dernierInventaire.ecarts, 'écart')}${voitCouts() ? ` pour ${C.money(s.dernierInventaire.valeur, company().currency)} au coût moyen` : ''}.
           ${s.dernierInventaire.attend ? 'Il attend la validation du propriétaire, d\'un administrateur ou de la comptabilité interne : le stock ne bouge pas avant.' : peutEcrireAuCabinet() ? 'La valeur du stock a changé : c\'est ce que ton cabinet passe en variation de stock à la clôture.' : ''}</p>
@@ -1295,7 +1298,7 @@
       <p class="small muted">Un numéro par ligne. Tu peux les coller depuis un bon de livraison fournisseur ou un fichier : SkanFact ignore les lignes vides et refuse les doublons.</p>
       <form id="sif" class="grid-2">
         <div class="field obligatoire">${lbl('Article', 'ser.item')}
-          ${combo({ name: 'itemId', value: first, items: items.map(c => ({ v: c.id, label: c.label, sub: c.unit || '', text: c.label })), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}
+          ${combo({ name: 'itemId', value: first, items: articlesDuStock(items), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}
         </div>
         ${dateFieldHtml(lbl('Date d\'entrée', 'ser.inDate'), 'inDate', C.today(), {})}
         <div class="field span-2">${lbl('Facture d\'achat (optionnel)', 'ser.purchase')}
@@ -1306,7 +1309,7 @@
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
       (root, close) => {
-        bindCombo($('[data-combo=itemId]', root), { items: items.map(c => ({ v: c.id, label: c.label, text: c.label })), placeholder: '— Choisir un article —' });
+        bindCombo($('[data-combo=itemId]', root), { items: articlesDuStock(items), placeholder: '— Choisir un article —' });
         bindCombo($('[data-combo=inPurchaseId]', root), { items: achatsChoix, placeholder: '— Aucune —' });
         const parse = () => (formValues($('#sif', root)).list || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
         const hint = () => {
@@ -6572,7 +6575,7 @@
     const a = document.getElementById('guide-appel');
     if (a) { if (typeof a._fermer === 'function') a._fermer(); else a.remove(); }
   }
-  function appelGuide(route, reprise) {
+  function appelGuide(route, reprise, auComptoir) {
     // Sur « Me guider » et sur l'Aide, la page EST déjà l'invitation : la proposer encore serait du bruit.
     if (!data || visiteEnCours() || route === 'guide' || route === 'aide') return;
     // (plateforme, Support S2) En lecture pour le support, la page n'est pas celle de qui la lit : aucune invitation (vue le
@@ -6581,6 +6584,9 @@
     // (DIR-16, issue 8) Au téléphone, l'invitation couvrait le tiers de l'écran à chaque page neuve : la visite reste à un toucher,
     // dans « Guide-moi ». Elle ne compte pas non plus comme vue.
     if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) return;
+    // (1.390.386, S16) La caisse la demande elle-même, sur l'écran de vente et le ticket vide : la visite lit ce qui est à l'écran, et
+    // caisse fermée elle n'aurait montré que la carte d'ouverture. Sur une tablette, « Guide-moi » suffit.
+    if (route === 'caisse' && (!auComptoir || window.innerWidth < 1100)) return;
     const et = visitesEtat();
     // (1.273.0, L9) Ce qui la tait sans lire les visites passe d'abord : elles ne se chargent que pour une invitation
     // qui peut encore se montrer, puis l'invitation reprend, si l'on est toujours sur la page.
@@ -6592,7 +6598,7 @@
     // posait par-dessus, et couvrait le tiers de l'écran d'un téléphone (vu sur app.skanfact.tn le 09/10/2026).
     if ($('#view .pp-accueil, #view .premiers-pas')) return;
     if (!visitesChargees()) {
-      chargerVisites(true).then(ok => { if (ok && cleDePage(location.hash) === route) appelGuide(route, reprise); });
+      chargerVisites(true).then(ok => { if (ok && cleDePage(location.hash) === route) appelGuide(route, reprise, auComptoir); });
       return;
     }
     const p = visitePage(route);
@@ -6630,18 +6636,15 @@
       // (plateforme, lot achats du 05/10/2026) Dans le coin bas droit de l'écran, plus sous le bouton : posée sous
       // « Guide-moi », elle couvrait le premier champ de la page (le fournisseur d'un achat, le texte d'une page vide), et le
       // clic donné pour écrire tombait sur elle. Le bouton s'allume tant qu'elle est là : elle dit toujours où se trouve la
-      // visite. La caisse tactile garde la place d'avant (ses tuiles et son ticket remplissent l'écran).
-      if (!document.body.classList.contains('mode-caisse')) { el.classList.add('ga-coin'); bouton.classList.add('guide-moi-signale'); return; }
-      const w = el.offsetWidth;
-      const gauche = Math.max(12, Math.min(window.innerWidth - w - 12, r.right - w));
-      el.style.top = Math.round(r.bottom + 10) + 'px';
-      el.style.left = Math.round(gauche) + 'px';
-      el.style.setProperty('--ga-fleche', Math.round(Math.min(w - 22, Math.max(14, r.left + r.width / 2 - gauche))) + 'px');
+      // visite. (1.390.386, S16) À la caisse, à gauche, sur le bas des tuiles : sous le bouton, elle couvrait le client et la
+      // première ligne du ticket ; à droite, elle couvrirait « Encaisser ».
+      el.classList.add(auComptoir ? 'ga-gauche' : 'ga-coin'); bouton.classList.add('guide-moi-signale');
     };
     // Le premier geste ailleurs la referme : on s'est mis au travail. Un clic sur « Guide-moi » ouvre
     // le menu (qui la referme aussi) ; un défilement de la page aussi — elle flotterait loin du bouton.
     const dehors = e => { if (!el.contains(e.target)) fermer(); };
-    const clavier = e => { if (e.key === 'Escape' && el.contains(document.activeElement)) { e.stopPropagation(); fermer(); bouton.focus(); } };
+    // Au comptoir, la douchette tape comme un clavier : l'article scanné est ce geste-là, et elle restait sur son ticket.
+    const clavier = e => { if (e.key === 'Escape' && el.contains(document.activeElement)) { e.stopPropagation(); fermer(); bouton.focus(); } else if (auComptoir && !el.contains(e.target)) fermer(); };
     const defile = () => { if (!scroller || Math.abs(scroller.scrollTop - depart) > 4 || Math.abs(window.scrollY - departFenetre) > 4) fermer(); };
     function fermer() {
       el.remove();

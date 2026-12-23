@@ -151,8 +151,23 @@ describe('les premiers pas de la plateforme, à la souris', () => {
     await article.waitFor({ timeout: 15_000 });
     expect(await article.getAttribute('class')).not.toContain('fait');
     expect(await ligne(p, 'Ton premier achat').count()).toBe(1);
+    // (1.390.386, S10) Un commerce a la caisse : sa première vente s'y fait, le client est facultatif, l'accueil le dit, et ses
+    // prix s'importent d'un tableur dès cette étape.
+    expect(net(await p.locator('#view .a-phrase').innerText())).toBe('Épicerie Gharbi est prête. Tes premiers pas, juste en dessous, te mènent à ta première vente.');
+    expect(await panneau(p).locator('.pp-list li').count()).toBeGreaterThan(8);
+    expect(net(await ligne(p, 'Ta première vente à la caisse').innerText())).toContain('Ouvre la caisse avec le fond de ton tiroir');
+    expect(await ligne(p, 'Ton premier client').locator('.pp-badge').innerText()).toBe('Facultatif');
+    await expect.poll(() => ligne(p, 'Invite ceux qui vendent avec toi').count(), { timeout: 15_000 }).toBe(1);
+    expect(await ligne(p, 'Ton premier devis').count()).toBe(0);
+    await p.screenshot({ path: path.join(PHOTOS, 'premiers-pas-2-commerce.png'), fullPage: true });
+    await article.getByRole('button', { name: /^Tes prix sont dans un tableur/ }).click();
+    await expect.poll(() => p.locator('#modal-root h2').first().innerText(), { timeout: 10_000 }).toContain('Importer mon catalogue');
+    await p.locator('#modal-root [data-close]').first().click();
     await article.getByRole('button', { name: '+ Créer un article', exact: true }).click();
     const f = p.locator('#modal-root .modal').last();
+    // (1.390.386, S11) Une marchandise, avec le module Stock : elle naît suivie, et son stock de départ se demande tout de suite.
+    expect(await f.locator('input[name=tracked]').isChecked()).toBe(true);
+    expect(await f.locator('input[name=initialQty]').isVisible()).toBe(true);
     await f.locator('input[name=label]').fill('Vis 4×40');
     await f.locator('input[name=unitPrice]').fill('0,350');
     await f.locator('.modal-actions .btn-primary').click();

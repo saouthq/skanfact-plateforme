@@ -104,7 +104,7 @@ describe('les écarts de la maquette de l\'achat, à la souris', () => {
     await p.reload(); await plusTard(p);
     await p.evaluate(() => { location.hash = '#/achat/a0/modifier'; });
     await p.locator('#ac-sup .ed-cl-puces').waitFor({ timeout: 20_000 });
-    await expect.poll(async () => net(await p.locator('#ac-sup .ed-cl-puces').innerText())).toBe(`ne lui dois rien paie à réception exonéré de retenue jusqu'au 31/12/${auj.slice(0, 4)} (attestation n° 2026-0318) factures électroniques : oui (El Fatoora)`);
+    await expect.poll(async () => net(await p.locator('#ac-sup .ed-cl-puces').innerText())).toBe(`tu ne lui dois rien paie à réception exonéré de retenue jusqu'au 31/12/${auj.slice(0, 4)} (attestation n° 2026-0318) factures électroniques : oui (El Fatoora)`);
     expect(net(await p.locator('#ac-puce-rs').innerText())).toMatch(/Retenue opérée .*· exonéré$/);
     expect(net(await p.locator('#b-totals').innerText())).toContain('Retenue · fournisseur exonéré aucune');
     expect(net(await p.locator('#ac-ech-note').innerText())).toBe('à réception');

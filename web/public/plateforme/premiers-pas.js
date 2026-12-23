@@ -2,7 +2,8 @@
 // « Tes premiers pas » de la plateforme (lot onboarding ; maquette « Tes premiers pas » validée par Skander le
 // 09/10/2026 ; docs/entree.md). Dans l'ordre où ils servent : ton compte, ton entreprise, ton activité (les trois que la
 // porte et l'assistant viennent de faire), ton RIB quand on te paie par virement, la protection de ton compte, ton
-// premier client, ton premier devis ; puis, facultatifs, ta facture à ton image et ton comptable.
+// premier client, ton premier devis ; puis, facultatifs, ta facture à ton image et ton comptable. Une boutique qui a la
+// caisse : son premier article, sa première vente au comptoir, son premier achat (1.390.386).
 //
 // La v10 les lit partout de la même façon (l'accueil, la jauge de fin de visite, « Me guider »), et un compteur se
 // calcule avec la liste qu'il annonce. Ce qui vit sur le serveur (l'adresse vérifiée, le code du téléphone, le mandat confié à un cabinet) arrive
@@ -13,6 +14,8 @@
 
   /** @param {unknown} v */
   const txt = (v) => String(v == null ? '' : v).trim();
+  // Les métiers qui vendent d'abord au comptoir ; le grossiste a une caisse, mais il livre et vend à crédit.
+  const COMPTOIRS = ['commerce', 'alimentation', 'boulangerie', 'restauration', 'beaute'];
 
   /**
    * Une étape, sous la forme que la v10 lit ; `badge`, `reco`, `recommande` et `attente` sont de la
@@ -27,7 +30,8 @@
    * @param {any} C le moteur de la v10
    * @param {any} data le dossier
    * @param {any} co la fiche de l'entreprise
-   * @param {{ compte?: { adresseVerifiee: boolean, courriel: boolean, codeActif: boolean, codeCourriel?: boolean, sms?: boolean } | null, mandat?: string | null, essai?: boolean }} [etat]
+   * @param {{ compte?: { adresseVerifiee: boolean, courriel: boolean, codeActif: boolean, codeCourriel?: boolean, sms?: boolean } | null, mandat?: string | null, essai?: boolean, caisse?: boolean, equipe?: number }} [etat]
+   *   `caisse` : cette personne ouvre la Caisse ; `equipe` : les autres membres et les invitations qui attendent
    */
   function etapes(C, data, co, etat) {
     const d = data || {};
@@ -87,23 +91,45 @@
       quoi: code ? '' : `Ton code de connexion, ${parVoies}, en plus du mot de passe : même avec ton mot de passe, personne n'entre sans lui. Deux minutes.` });
 
     // 6. et 7. Ton premier client, ton premier devis (ou ta première facture : qui facture sans devis a commencé aussi).
-    lesEtapes.push({ id: 'client', titre: 'Ton premier client', fait: (d.clients || []).length > 0, action: 'client',
-      quoi: 'Son adresse et son matricule se reporteront tout seuls sur tes devis et tes factures.' });
-    // (1.388.29, ENTACHATS-13) Un commerce, un restaurant ou un atelier commencent souvent par acheter et ranger leur
-    // marchandise : pour eux, leur premier article (un article à eux, pas un exemple posé par l'assistant) et leur premier
-    // achat. La liste des métiers est celle qui fait dire « article » au catalogue (METIERS_ARTICLES, app-1.js).
-    if (['commerce', 'restauration', 'artisanat'].includes(txt(c.activity))) {
-      lesEtapes.push({ id: 'article', titre: 'Ton premier article', action: 'article',
-        fait: (d.catalog || []).some((/** @type {any} */ x) => x && !x.fromSetup && !x.archived),
-        quoi: 'Ce que tu vends, avec son prix : il se reporte tout seul sur tes factures, et suivi en stock il se compte à chaque achat et chaque vente.' });
-      lesEtapes.push({ id: 'achat', titre: 'Ton premier achat', action: 'achat', fait: (d.purchases || []).length > 0,
-        quoi: 'La facture de ton fournisseur ou une dépense du comptoir : la TVA payée dessus se déduit de celle que tu dois.' });
-    }
+    // (1.390.386, S10 ; docs/entree.md) Une boutique qui a la caisse commence autrement : ses articles, puis sa première vente
+    // au comptoir, où l'acheteur ne se nomme pas. Le client y devient facultatif, et la vente compte quel que soit le chemin
+    // (un ticket, une facture, un devis). Le grossiste, qui vend à crédit, garde son client et son devis.
+    const comptoir = !!e.caisse && COMPTOIRS.includes(txt(c.activity));
+    /** @type {Etape} */
+    const client = { id: 'client', titre: 'Ton premier client', fait: (d.clients || []).length > 0, action: 'client',
+      quoi: 'Son adresse et son matricule se reporteront tout seuls sur tes devis et tes factures.' };
+    if (!comptoir) lesEtapes.push(client);
     const unDevis = docs.some((/** @type {any} */ x) => x.type === 'devis');
     // (1.388.84, CE2-09) Un ticket de caisse est rangé en « facture » : il ne coche pas « Ta première facture ».
     const uneFacture = docs.some((/** @type {any} */ x) => x.type === 'facture' && !C.estTicket(x));
-    lesEtapes.push({ id: 'devis', titre: !unDevis && uneFacture ? 'Ta première facture' : 'Ton premier devis', fait: unDevis || uneFacture, action: 'devis',
-      quoi: 'Un devis annonce un prix avant de travailler. Il se transforme en facture en un clic.' });
+    // (1.388.29, ENTACHATS-13) Un commerce, un restaurant ou un atelier commencent souvent par acheter et ranger leur
+    // marchandise : pour eux, leur premier article (un article à eux, pas un exemple posé par l'assistant) et leur premier
+    // achat. Les métiers sont ceux que le moteur connaît (`natureProposee`) : l'épicier, le boulanger et le grossiste manquaient.
+    const metierDArticles = C.natureProposee(c, false) !== 'services';
+    if (metierDArticles || comptoir) {
+      lesEtapes.push({ id: 'article', titre: 'Ton premier article', action: 'article',
+        fait: (d.catalog || []).some((/** @type {any} */ x) => x && !x.fromSetup && !x.archived),
+        quoi: `Ce que tu vends, avec son prix : il ${comptoir ? 'arrive tout de suite dans la caisse' : 'se reporte tout seul sur tes factures'}, et suivi en stock il se compte à chaque achat et chaque vente.` });
+    }
+    if (comptoir) {
+      lesEtapes.push({ id: 'vente', titre: 'Ta première vente à la caisse', action: 'caisse', fait: docs.some((/** @type {any} */ x) => C.estTicket(x)) || unDevis || uneFacture,
+        quoi: 'Ouvre la caisse avec le fond de ton tiroir, touche un article, encaisse : la monnaie à rendre se calcule, et le ticket sort.' });
+    }
+    if (metierDArticles) {
+      lesEtapes.push({ id: 'achat', titre: 'Ton premier achat', action: 'achat', fait: (d.purchases || []).length > 0,
+        quoi: 'La facture de ton fournisseur ou une dépense du comptoir : la TVA payée dessus se déduit de celle que tu dois.' });
+    }
+    if (!comptoir) {
+      lesEtapes.push({ id: 'devis', titre: !unDevis && uneFacture ? 'Ta première facture' : 'Ton premier devis', fait: unDevis || uneFacture, action: 'devis',
+        quoi: 'Un devis annonce un prix avant de travailler. Il se transforme en facture en un clic.' });
+    } else {
+      // Ceux qui vendent avec toi : seulement quand le serveur a dit qui est là, sinon l'étape resterait à faire pour toujours.
+      if (e.equipe != null) {
+        lesEtapes.push({ id: 'equipe', titre: 'Invite ceux qui vendent avec toi', fait: e.equipe > 0, action: 'equipe', facultatif: true, badge: 'Facultatif',
+          quoi: 'Un caissier ouvre la caisse et encaisse sous son nom ; il ne voit ni tes achats, ni ta banque.' });
+      }
+      lesEtapes.push({ ...client, facultatif: true, badge: 'Facultatif', quoi: 'Pour celui qui veut une facture, qui paie plus tard ou qui gagne des points. Au comptoir, personne n\'a besoin de donner son nom.' });
+    }
 
     // 8. et 9. Facultatifs : ta facture à ton image, ton comptable (son cabinet, par le mandat ; proposé, ta part est faite,
     // et ce qui reste se dit : une étape faite cache son explication, pas ce qu'elle attend encore).
