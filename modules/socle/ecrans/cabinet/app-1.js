@@ -5619,7 +5619,9 @@
     modal(`<div class="tb-rel-t"><span class="cd-ic cl-ia-fond">${CL_IC.ia}</span><span><h2 id="lu-t">Lire ${esc(nomFichierCl(x))} avec l'IA</h2><small>${esc(d.name)} · le fournisseur, le numéro, la date et le total</small></span><button type="button" class="tb-mc-x" data-close aria-label="Fermer">${CL_IC.croix}</button></div>
       <ul class="cl-dep-l"><li>${CL_IC.ok}<span><b>Ce qui part :</b> le fichier, rien d'autre, chez l'IA de Claude (Anthropic), <b>hors de Tunisie</b>. Ni le nom ${esc(deFr(d.name))}, ni celui du cabinet.</span></li>
         <li>${CL_IC.ok}<span><b>Ce qui revient :</b> le fournisseur, le numéro, la date et le total, gardés pour le cabinet. Rien ne se saisit sans toi : tu vérifies sur la pièce.</span></li>
-        <li>${CL_IC.ok}<span>${esc(qui)} a laissé la lecture de ses pièces ouverte dans ses réglages, et peut la couper à tout moment.</span></li></ul>
+        ${/* (1.390.385, N18) Un dossier tenu n'a ni compte ni réglages : personne n'y a « laissé la lecture ouverte ». L'accord
+              de ce client n'est connu que du cabinet (À VÉRIFIER avec un juriste : INPDP, lettre de mission). */''}<li>${CL_IC.ok}<span id="lu-accord">${d.manual ? 'Ce client n\'est pas sur SkanFact : c\'est ton cabinet qui décide d\'envoyer cette pièce, et qui recueille son accord (la lettre de mission, par exemple ; À VÉRIFIER).'
+          : `${esc(qui)} a laissé la lecture de ses pièces ouverte dans ses réglages, et peut la couper à tout moment.`}</span></li></ul>
       <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary cl-ia-btn" id="ok">${CL_IC.ia}Lire la pièce</button></div>`,
     (layer, close) => {
       $('.modal', layer).classList.add('tb-fen', 'cd-fen');
@@ -7248,7 +7250,8 @@
       if (sxState.mode === 'km' && !sxState.grille) { sxState.grille = true; if (livresState.onglet === 'saisie') drawLivres(view, dossier); } if (livresState.onglet !== 'saisie') allerSousOnglet(view, dossier, 'saisie');
       // (1.390.89, revue du 30/11, CALCC-4) Sur un mois « tout est saisi », la carte remplace la grille : le bouton ne
       // trouvait pas de date où poser le curseur, et rien ne bougeait. Il ouvre la grille sur le mois regardé.
-      if (!$('#sa-date')) { montrerLaGrille(); drawLivres(view, dossier); }
+      // (1.390.385, N23) La grille y est encore, CACHÉE sous la carte : le curseur s'y posait sans que rien ne se voie.
+      if (!$('#sa-date') || $('#sa-date').closest('[hidden]')) { montrerLaGrille(); drawLivres(view, dossier); }
       const champ = $('#sa-date'); if (champ) { champ.scrollIntoView({ block: 'center' }); champ.focus(); } };
     $$('[data-ident]', view).forEach(b3 => { b3.onclick = () => dossierForm(dossier); });
     const rel = $('#rel'); if (rel) rel.onclick = () => writeRelance(row);

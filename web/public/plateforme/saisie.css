@@ -329,7 +329,7 @@ table.list.compact.sx-bl td.mono, .sx-jm-l td.mono { font-family: ui-monospace, 
 .sx-attend svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--sb-doux-texte); }
 .sx-fini { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--sb-doux); color: var(--sb-encre); }
 .sx-fini > svg { flex: none; width: 18px; height: 18px; color: var(--sb-doux-texte); }
-.sx-fini > span { flex: 1; min-width: 240px; display: grid; gap: 2px; font-size: 13.5px; } .sx-fini small { color: var(--sb-gris); font-size: 12.5px; }
+.sx-fini > span:not(.sx-vide-ic, .cp-gestes) { flex: 1; min-width: 240px; display: grid; gap: 2px; font-size: 13.5px; } .sx-fini small { color: var(--sb-gris); font-size: 12.5px; }
 
 /* (1.325.0) La facture électronique reçue (le fichier El Fatoora), montrée comme la feuille qu'elle est : dans la Saisie,
    le classeur, Pièces reçues et « En grand ». Une feuille blanche, comme une photo ou un PDF dans la visionneuse (le papier

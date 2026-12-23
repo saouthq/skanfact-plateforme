@@ -3763,6 +3763,18 @@
 
   // ---------- les gestes ----------
   // Après un geste : le livre et les pièces se relisent, la pièce suivante s'ouvre.
+  // (1.390.385, N19) La grille ouverte POUR une pièce (« Saisie de … ») l'oublie quand elle est traitée autrement : face à la
+  // pièce, au classeur, aux Pièces reçues, par un collègue. Après la dernière pièce, la grille revenait avec le bandeau, la date
+  // et le libellé de la PREMIÈRE, déjà saisie : l'enregistrer l'aurait saisie deux fois. Rien de tapé, la grille repart vide
+  // (même journal, même jour) ; des lignes tapées restent, sans la pièce.
+  function oublierPieceFaiteSx(dossier, P) {
+    const p = saisieState.dossierId === dossier.id ? saisieState.piece : null, dc = p && p.depuisClasseur;
+    if (!dc || saisieState.enregistrement === dossier.id) return false;
+    const y = ((P || piecesSx(dossier)).items || []).find(z => (z.p && dc.message === z.p.id) || (z.doc && dc.doc === z.doc.id));
+    if (!y || y.etat[2] !== 'ordre') return false;
+    if (pieceEnCours(p)) { delete p.depuisClasseur; toast(`« ${dc.nom} » vient d'être traitée : ce que tu tapes reste, la pièce ne s'y joindra pas.`); } else saisieState.piece = pieceVide(p.journal, p.date);
+    return true;
+  }
   async function apresSx(root, dossier, x, quoi = {}) {
     const P = sxState.dernier || { liste: [] };
     const i = P.liste.findIndex(y => y.k === x.k);
@@ -3818,7 +3830,7 @@
       const res = await api.saisir(dossier.id, s.annee, { date: f.date, journal: f.journal, piece: String(f.piece || '').trim(), libelle: E.lib, source: 'saisie', pieceJointe: null, lignes: versLeLivreSx(E.lignes) });
       s.livre = res.livre;
       if (f.devise && f.taux) prefs.set(`sxTaux:${f.devise}`, String(f.taux));
-      if (res.attente) { toast(`Gardée sur ce poste, au brouillard${valider ? ' (elle se validera au retour, d\'ici)' : ''} : elle partira au retour du réseau. La pièce s'y joindra alors, depuis le classeur.`); drawLivres(root, dossier); return; }
+      if (res.attente) { toast(`Gardée sur ce poste, au brouillard${valider ? ' (elle se validera au retour, d\'ici)' : ''} : elle partira au retour du réseau. La pièce s'y joindra alors, depuis le classeur.`); oublierPieceFaiteSx(dossier, { items: [{ ...x, etat: ['', '', 'ordre'] }] }); drawLivres(root, dossier); return; }
       let dit = `${f.four} · ${dtSx(E.ttc)} DT : au brouillard`;
       const aValider = [res.id];
       try { await joindreSx(dossier, x, res.id); dit += ', la pièce jointe'; } catch (err) { dit += `, mais la pièce n'a pas pu s'y joindre (${plainError(err)})`; }
@@ -4155,6 +4167,7 @@
     // Les pièces sont arrivées : la Saisie passe face à la première, si rien n'est commencé dans la grille.
     if (!sxState.mode && P.pret && P.liste.length && !pieceEnCours(saisieState.piece) && !(saisieState.piece && saisieState.piece.depuisClasseur)) sxState.mode = 'face';
     if (P.pret && avant !== sxState.mode) { drawLivres(document, dossier); return; }
+    if (oublierPieceFaiteSx(dossier, P)) { const b = $('.sa-depuis'); if (pieceEnCours(saisieState.piece)) { if (b) b.remove(); } else { drawLivres(document, dossier); return; } }
     // (1.336.0) Ouverte avant que les pièces soient lues (depuis la conversation ou « Pièces reçues »), la grille n'avait
     // pas de place à côté, et la pièce n'y venait jamais. Sa place se pose à leur arrivée, sans redessiner la grille où
     // l'on tape déjà.
@@ -4210,13 +4223,14 @@
     if (!pieceEnCours(saisieState.piece) && saisieState.piece.date && String(saisieState.piece.date).slice(0, 4) !== String(s.annee)) {
       saisieState.piece.date = dateProposee(s.annee);
     }
-    const p = saisieState.piece;
+    let p = saisieState.piece;
     if (p.journalDe) {
       const re = { achats: /^(AC|HA)|achat/i, banque: /^(BQ|BAN)|banque/i, ventes: /^(VT|VE)|vente/i }[p.journalDe];
       const j = re && s.livre.journaux.find(x => re.test(`${x.code} ${x.libelle || ''}`));
       p.journal = j ? j.code : (r.journalParDefaut || dossier.dernierJournal || (s.livre.journaux[0] || {}).code || '');
       delete p.journalDe;
     }
+    if (oublierPieceFaiteSx(dossier)) p = saisieState.piece;
     const brouillards = (s.livre.ecritures || []).filter(e => e.statut === 'brouillard')
       .slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const guides = K.guidesDuDossier(S, dossier);
@@ -4286,7 +4300,7 @@
           <td colspan="3" class="sa-tl">Total de la pièce</td>
           <td class="r nw" id="sa-td">0,000</td><td class="r nw" id="sa-tc">0,000</td><td></td></tr>
           <tr id="sa-ecart-l"><td colspan="3" class="sa-tl">Écart</td>
-          <td class="r nw" id="sa-te" colspan="2">0,000</td><td></td></tr></tfoot></table></div>
+          <td class="r nw" id="sa-te" colspan="2">0,000</td><td></td></tr></tfoot></table>${(noms => ['40', '41'].map(c => `<datalist id="sa-tiers-${c}">${noms.filter(t => t.compte.startsWith(c)).map(t => `<option value="${esc(t.nom)}">`).join('')}</datalist>`).join(''))(tiersDuLivreSa())}</div>
       <div class="sa-ajout"><button type="button" class="btn btn-sm btn-ghost" id="sa-ajouter">+ Ajouter une ligne</button></div>
       <div class="sa-pied">
         <div>
@@ -4368,23 +4382,26 @@
   }
 
   const TITRE_COMPTE_NEUF = 'Compte neuf pour ce dossier : il entrera au plan sous ce nom à l\'enregistrement.';
+  // La case Intitulé d'une ligne, la même au dessin et pendant la frappe du compte.
+  // 10.14.0 — un compte que le dossier n'a pas encore montre le nom qu'il PRENDRA (le plan de référence, comme
+  // `assurerCompte`), en italique : on voit ce qu'on vient de taper avant de l'enregistrer.
+  // (1.390.385, N30) Un compte de fournisseurs ou de clients demande LEQUEL : 401000 tapé dans la grille laissait l'écriture
+  // sans nom, et la balance auxiliaire comme le lettrage ne savaient pas à qui elle était. Facultative ; les noms du livre
+  // se proposent.
+  function caseNomSa(l, i) {
+    const n = String(l.compte || '').trim(), nom = ((((livresState.livre || {}).plan) || []).find(x => x.compte === n) || {}).libelle || '';
+    const ref = !nom && n ? KC.libelleDuPlan(n) || '' : '', sorte = { 40: 'Fournisseur', 41: 'Client' }[n.slice(0, 2)];
+    return { neuf: !!ref, html: !sorte ? esc(nom || ref) : `<input data-k="tiers" class="sa-tiers" list="sa-tiers-${n.slice(0, 2)}" aria-label="${sorte} — ligne ${i + 1}" title="${esc(nom || ref || sorte)}" autocomplete="off" value="${esc(l.tiers || '')}" placeholder="${sorte} : lequel ?">` };
+  }
   function lignesSaisieHtml() {
     const p = saisieState.piece || pieceVide();
-    const plan = ((livresState.livre || {}).plan) || [];
-    const nom = c => (plan.find(x => x.compte === String(c || '').trim()) || {}).libelle || '';
-    // 10.14.0 — un compte que le dossier n'a pas encore montre le nom qu'il PRENDRA (le plan de
-    // référence, comme `assurerCompte`), en italique : on voit ce qu'on vient de taper avant de
-    // l'enregistrer, et on le distingue d'un compte déjà au plan.
-    const neuf = c => { const n = String(c || '').trim(); return !!n && !nom(n) && !!KC.libelleDuPlan(n); };
-    const intitule = c => nom(c) || (neuf(c) ? KC.libelleDuPlan(String(c).trim()) : '');
-    const tiersVu = l => (/^4[01]/.test(String(l.compte || '').trim()) && String(l.tiers || '').trim()) || '';
     // Chaque case porte son `aria-label` : le rapport entre une case et son en-tête de colonne est
     // évident à l'œil et invisible au clavier comme à la voix. Le numéro de ligne y est, sinon cinq
     // cases annoncent toutes « Compte » et on ne sait plus laquelle on remplit.
     const lab = (quoi, i) => `aria-label="${quoi} — ligne ${i + 1}"`;
-    return (p.lignes || []).map((l, i) => `<tr data-i="${i}">
+    return (p.lignes || []).map((l, i) => [l, i, caseNomSa(l, i)]).map(([l, i, nom]) => `<tr data-i="${i}">
       <td><input data-k="compte" class="sa-compte" ${lab('Compte', i)} autocomplete="off" value="${esc(l.compte)}"></td>
-      <td class="sa-nom muted small${neuf(l.compte) ? ' sa-nom-neuf' : ''}" data-nom="${i}"${neuf(l.compte) ? ` title="${esc(TITRE_COMPTE_NEUF)}"` : tiersVu(l) ? ` title="${esc(intitule(l.compte) + ' · ' + tiersVu(l))}"` : ''}>${esc(intitule(l.compte))}${tiersVu(l) ? ` · ${esc(tiersVu(l))}` : ''}</td>
+      <td class="sa-nom muted small${nom.neuf ? ' sa-nom-neuf' : ''}" data-nom="${i}"${nom.neuf ? ` title="${esc(TITRE_COMPTE_NEUF)}"` : ''}>${nom.html}</td>
       <td><input data-k="libelle" ${lab('Libellé', i)} autocomplete="off" value="${esc(l.libelle)}" placeholder="${esc(p.libelle || '')}"></td>
       <td><input data-k="debit" class="r sa-montant${montantRefuse(l.debit) ? ' sa-ko' : ''}" ${lab('Débit', i)}${montantRefuse(l.debit) ? ' aria-invalid="true"' : ''} inputmode="decimal" autocomplete="off" value="${esc(l.debit)}"></td>
       <td><input data-k="credit" class="r sa-montant${montantRefuse(l.credit) ? ' sa-ko' : ''}" ${lab('Crédit', i)}${montantRefuse(l.credit) ? ' aria-invalid="true"' : ''} inputmode="decimal" autocomplete="off" value="${esc(l.credit)}"></td>
@@ -4553,22 +4570,25 @@
     };
 
     function brancherLignes() {
-      $$('input[data-k]', corps).forEach(inp => {
+      // Le fournisseur (40) ou le client (41) que le livre connaît déjà sous ce nom, écrit autrement ou pas.
+      const tiersConnuSa = (compte, nom) => normSx(nom) ? tiersDuLivreSa().find(x => x.compte.slice(0, 2) === String(compte || '').trim().slice(0, 2) && normSx(x.nom) === normSx(nom)) : null;
+      const brancherCase = inp => {
         const i = ligneDe(inp), k = inp.dataset.k;
         inp.oninput = () => {
           p.lignes[i][k] = inp.value;
           p.touchee = true;
+          if (k === 'tiers') Object.assign(p.lignes[i], { tiersId: (tiersConnuSa(p.lignes[i].compte, inp.value) || {}).tiersId || null, lettre: '', tiersPose: String(p.lignes[i].compte || '').trim() });
           if (k === 'compte') {
             const n = inp.value.trim();
             if (p.lignes[i].tiersPose && n !== p.lignes[i].tiersPose) { delete p.lignes[i].tiers; delete p.lignes[i].tiersId; delete p.lignes[i].lettre; delete p.lignes[i].tiersPose; }
-            const c = (s.livre.plan || []).find(x => x.compte === n);
-            // Le même intitulé qu'au dessin : le nom du plan du dossier, sinon celui qu'il PRENDRA.
-            const ref = !c && n ? KC.libelleDuPlan(n) : '';
+            // La même case qu'au dessin : l'intitulé du compte, ou « Fournisseur : lequel ? ».
             const cell = $(`[data-nom="${i}"]`, corps);
             if (cell) {
-              cell.textContent = c ? (c.libelle || '') : ref;
-              cell.classList.toggle('sa-nom-neuf', !!ref);
-              if (ref) cell.title = TITRE_COMPTE_NEUF; else cell.removeAttribute('title');
+              const nom = caseNomSa(p.lignes[i], i);
+              cell.innerHTML = nom.html;
+              cell.classList.toggle('sa-nom-neuf', nom.neuf);
+              if (nom.neuf) cell.title = TITRE_COMPTE_NEUF; else cell.removeAttribute('title');
+              $$('input[data-k]', cell).forEach(brancherCase);
             }
           }
           // Débit et crédit s'excluent : une ligne va d'un côté OU de l'autre, jamais des deux
@@ -4594,7 +4614,7 @@
           const touche = toucheDe(ev);
           if (touche === t.recopier) {
             ev.preventDefault();
-            if (i > 0) { p.lignes[i][k] = p.lignes[i - 1][k]; inp.value = p.lignes[i][k]; inp.dispatchEvent(new Event('input')); }
+            if (i > 0) { p.lignes[i][k] = p.lignes[i - 1][k] || ''; inp.value = p.lignes[i][k]; inp.dispatchEvent(new Event('input')); }
             return;
           }
           if (touche === t.dupliquer) { ev.preventDefault(); dupliquerPiece(); return; }
@@ -4634,10 +4654,13 @@
             // ligne reprise d'une écriture rangée ; un compte choisi ensuite le détache.
             if (c.estTiers) Object.assign(p.lignes[i], { tiers: c.tiers, tiersId: c.tiersId || null, lettre: '', tiersPose: c.compte });
             else if (p.lignes[i].tiersPose) { delete p.lignes[i].tiers; delete p.lignes[i].tiersId; delete p.lignes[i].lettre; delete p.lignes[i].tiersPose; }
-            redessinerLignes({ i, k: 'libelle' });
+            redessinerLignes({ i, k: /^4[01]/.test(c.compte) && !p.lignes[i].tiers ? 'tiers' : 'libelle' });
           }, () => (p.lignes[i] && p.lignes[i].libelle) || p.libelle || '', tiersDuLivreSa);
         }
-      });
+        // Le nom que le livre porte déjà, tel qu'il l'écrit : « steg » ne fait pas un second fournisseur à côté de « STEG ».
+        if (k === 'tiers') inp.onchange = () => { const c = tiersConnuSa(p.lignes[i].compte, inp.value); if (c) { p.lignes[i].tiers = c.nom; inp.value = c.nom; } };
+      };
+      $$('input[data-k]', corps).forEach(brancherCase);
       $$('[data-sup]', corps).forEach(b => {
         b.onclick = () => {
           const i = Number(b.dataset.sup);
