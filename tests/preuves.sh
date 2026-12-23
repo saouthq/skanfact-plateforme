@@ -23245,7 +23245,7 @@ prouver 'paie 10.1-4 j : le point de contact oublie « sans la paie »' web/publ
   'paieCachee = !!(d && d.paieCachee === true);' 'paieCachee = false;' \
   "$SPP1"
 prouver 'paie 10.1-4 k : la copie du poste oublie « sans la paie »' web/public/plateforme/pont.js \
-  'paieCachee, validerInventaire, couts, roles: [...mesRoles] } });' 'validerInventaire, couts, roles: [...mesRoles] } });' \
+  'paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' 'validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' \
   "$SPP1"
 prouver 'paie 10.1-4 l : la page ne reçoit pas « sans la paie »' web/public/plateforme/pont.js \
   'caisse: tientCaisse, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
