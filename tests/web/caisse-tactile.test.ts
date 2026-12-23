@@ -130,6 +130,51 @@ describe('la caisse tactile, à l\'écran', () => {
     await cx.close();
   }, 120_000);
 
+  // (1.390.391) Au doigt, rien n'a le curseur au paiement : la douchette tapait dans le montant reçu, et son Entrée encaissait.
+  it('un code scanné au paiement ne vend rien : l\'article revient au ticket ; un billet touché puis un montant tapé se remplacent', async () => {
+    const { jeton, ent } = await epicerie();
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'catalog', cle: 'sac', rang: 3, revision: null,
+      contenu: { id: 'sac', label: 'Sac cabas', code: 'REF-204', famille: 'Épicerie', unit: 'u', unitPrice: 5, vatRate: 0 } }] })).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, jeton, { fond: '50' })).statut).toBe(200);
+    const { cx, p, erreurs } = await ouvrirPage(jeton, ent, { largeur: 1180, hauteur: 820, doigt: true });
+    const lignes = async () => (await p.locator('#cs-zone .ct-ligne').allInnerTexts()).map((t) => net(t).split(' DT')[0]);
+    // La douchette : toutes ses touches d'un coup, puis Entrée.
+    const scanner = async (code: string) => { await p.keyboard.type(code); await p.keyboard.press('Enter'); };
+    const tickets = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string }[]).filter((o) => o.collection === 'documents').length;
+    await p.locator('#cs-articles .cs-art', { hasText: 'Pain' }).click();
+    await p.locator('#cs-encaisser').click();
+    await expect.poll(() => p.locator('#cs-recu').count(), { timeout: 5_000 }).toBe(1);
+    expect(await p.evaluate(() => document.activeElement?.id)).not.toBe('cs-recu');
+    await scanner('6191234567890');
+    await expect.poll(lignes, { timeout: 5_000 }).toEqual(['Pain de mie 1,284', 'Lait demi-écrémé 1 L 2,797']);
+    expect(await texte(p, '#toast')).toBe('« Lait demi-écrémé 1 L » est ajouté au ticket : rien n\'est encaissé, touche « Encaisser » quand il est complet.');
+    // Une référence avec des lettres : seuls ses chiffres arrivaient dans la case.
+    await p.locator('#cs-encaisser').click();
+    await scanner('REF-204');
+    await expect.poll(lignes, { timeout: 5_000 }).toEqual(['Pain de mie 1,284', 'Lait demi-écrémé 1 L 2,797', 'Sac cabas 5,000']);
+    // Un code que personne ne porte : ni un montant, ni une vente.
+    await p.locator('#cs-encaisser').click();
+    await scanner('6199999999999');
+    await expect.poll(() => texte(p, '#toast'), { timeout: 5_000 }).toBe('« 6199999999999 » n\'est ni un montant, ni un article, ni un bon d\'achat : rien n\'est encaissé.');
+    expect(await p.locator('#cs-recu').inputValue()).toBe('');
+    // Un billet touché, puis 100 tapé au clavier : 100, pas 10100.
+    await p.locator('#cs-billets [data-billet="10"]').click();
+    await p.keyboard.type('100');
+    expect(await p.locator('#cs-recu').inputValue()).toBe('100');
+    expect(await texte(p, '#cs-rendu')).toBe('90,919 DT');
+    // Un montant qui n'est pas un billet : le bouton s'éteint, et la caisse dit pourquoi.
+    await p.locator('#cs-recu').fill('5000');
+    await expect.poll(() => texte(p, '#cs-motif'), { timeout: 5_000 }).toBe('Reçu 5 000,000 DT pour 9,081 DT : relis le montant, il ferait rendre 4 990,919 DT.');
+    expect(await p.locator('#cs-valider').isDisabled()).toBe(true);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-scan-paiement.png') });
+    expect(await tickets()).toBe(0);
+    await p.locator('#cs-recu').fill('10'); await p.keyboard.press('Enter');
+    await expect.poll(() => texte(p, '#cs-rendu-ecran'), { timeout: 15_000 }).toContain('0,919 DT');
+    await expect.poll(tickets, { timeout: 10_000 }).toBe(1);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
+
   // (1.390.367) La cliente paie 5 DT en espèces et le reste par carte, puis se ravise ; le Z range chaque part dans son mode.
   it('payer en plusieurs fois : une part en espèces, le reste par carte ; une part se retire ; le ticket, l\'écran du client et le Z disent les deux', async () => {
     const { jeton, ent } = await epicerie();

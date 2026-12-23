@@ -722,13 +722,24 @@ COLLAB-1, « rien n'est écrit à sa place ») : l'ouverture l'écrit pour tous 
   la tapant, l'écran demande si c'est le même argent ; déjà tapée, elle se propose dans la réponse. Jamais ce qui était noté AVANT
   l'ouverture (1.390.390, `compris`) : SkanFact l'avait déjà compté, cela n'explique pas l'écart. Une somme passée d'une caisse à
   l'autre, notée aux deux ouvertures, devient un seul virement.
-- **Le Z de l'autre caisse compte ce qu'elle a donné**, si elle était ouverte à ce moment-là. Celui de la caisse qui s'ouvre, jamais.
+- **D'une caisse à l'autre, un virement ne touche jamais un tiroir recompté depuis** (1.390.391, `serveur/caisse/entre-caisses.ts`). L'autre
+  tiroir a pu voir partir l'argent de deux façons. À son ouverture : son mouvement à préciser est le même argent, le virement le
+  remplace (compté à moins d'un dinar près, il en garde la différence, à préciser). À son Z : l'écart est passé au 658 ou au 758 ; le
+  mouvement de l'ouverture prend la même contrepartie, dans l'autre sens, et la fausse perte s'annule. Encore ouverte, son Z comptera ce
+  qu'elle a donné. Celui de la caisse qui s'ouvre, jamais. Un seul chemin : le même virement tapé dans la Trésorerie (« Oui, le même
+  argent ») passe par là, et garde la date de l'ouverture ; à qui n'est ni propriétaire ni administrateur, la fenêtre dit qui répond.
+- **Une période clôturée ne bouge plus** (1.390.391) : la question ouvre « Période clôturée », et le serveur refuse. Avant de clôturer,
+  « Ouvertures de caisse à préciser » se lit parmi ce qui manque. Seuls le propriétaire et l'administrateur ont la question à l'accueil.
+- **Deux chemins, un chiffre** : un essai joue trente ordres (ouvrir et fermer deux caisses, l'argent qui passe avant, pendant, après),
+  dits tout de suite, le soir ou déjà tapés, et compare chaque tiroir compté au serveur et à l'écran.
+- **Ce solde ne se calcule que pour la carte d'ouverture** (`GET /caisse/garde`), et les tickets s'additionnent dans la base.
 - Un écran d'avant (sans origine) n'écrit rien au serveur : il notait son mouvement lui-même. Un dossier déjà faux se répare à
   l'ouverture suivante : l'écart se note, à préciser.
 - **À VÉRIFIER** avec un comptable : l'attente au 471, l'apport du gérant au 4421, le manque au 658, et un compte 54 par tiroir ou un
   seul.
 
-Tests : `tests/v10/caisse-fond-ouverture-1390-386.test.ts`, `tests/web/caisse-fond-1390-386.test.ts` ; preuves V25A à V25K.
+Tests : `tests/v10/caisse-fond-ouverture-1390-386.test.ts`, `tests/v10/deux-caisses-un-chiffre-1390-391.test.ts`,
+`tests/web/caisse-fond-1390-386.test.ts`, `tests/web/caisse-deux-tiroirs-1390-391.test.ts` ; preuves V25A à V25K, V33E à V33M.
 
 ## Le comptoir, après une journée de deux caisses (1.390.386, 23/12/2026)
 
@@ -758,6 +769,9 @@ Une boutique d'essai tenue par quatre personnes, sur deux niveaux. Ce que chacun
 - **Changer de caissier** prévient qui n'a pas posé son code (il ne reprendrait pas la main), et le pose d'ici.
 - **Sans réseau**, le bouton « Bon d'achat » s'éteint et la demande d'un code dit ce qui attend. Au paiement, un chiffre tapé va
   toujours au montant reçu : après un bouton touché, il se perdait et la vente passait sans dire la monnaie à rendre.
+- **Un code scanné au paiement ne vend rien** (1.390.391) : un article revient au ticket et s'y ajoute, un bon d'achat se prend, le reste se
+  dit et s'efface. La douchette tapait dans le montant reçu et son Entrée encaissait, avec six mille milliards de dinars. Un reçu en espèces
+  de plus de mille au-dessus de la vente demande de le relire. Un billet touché puis un montant tapé : la frappe remplace le billet.
 - **La première caisse porte le nom qu'on lui a donné**, celui de son compte ; elle s'appelait « Caisse 1 ». La renommer renomme son
   compte, s'ils portaient le même nom. Avant sa première ouverture, « Les caisses… » la montre et annonce le prix de la suivante. La
   carte d'ouverture suit tout de suite une caisse ajoutée ou renommée, sans effacer le fond tapé.

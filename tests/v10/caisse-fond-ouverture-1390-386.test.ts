@@ -59,7 +59,11 @@ async function boutique() {
     expect((await appeler('POST', '/invitations/accepter', p.jeton, { jeton: inv })).statut).toBe(200);
     return p.jeton;
   };
-  const etat = async (jeton: string) => (await appeler('GET', `/entreprises/${ent}/caisse`, jeton)).corps as unknown as Etat;
+  // L'état de la caisse, et ce que SkanFact garde pour les tiroirs fermés (une demande à part depuis la 1.390.391), comme l'écran.
+  const etat = async (jeton: string) => {
+    const e = (await appeler('GET', `/entreprises/${ent}/caisse`, jeton)).corps as unknown as Etat, g = (await appeler('GET', `/entreprises/${ent}/caisse/garde`, jeton)).corps as unknown as Etat;
+    return { ...e, ...(g.garde === undefined ? {} : { garde: g.garde }), caisses: e.caisses.map((k) => ({ ...k, ...g.caisses.find((x) => x.id === k.id) })) };
+  };
   const ouvrir = async (jeton: string, fond: string, origine?: string, caisse?: string) => {
     const r = await appeler('POST', `/entreprises/${ent}/caisse/ouvrir`, jeton, { fond, ...(origine ? { origine } : {}), ...(caisse ? { caisse } : {}) });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
@@ -186,6 +190,16 @@ describe('le fond d\'une ouverture, dans la Trésorerie', () => {
     await ouvrir(ines, '50');
     expect((await dire(salma, String(haut.id), 'compte:k-caisse')).statut).toBe(200);
     expect(await fermer(ines, '50')).toMatchObject({ attendu: '50.000', ecart: '0.000' });
+    // (1.390.391) Dits avant que le rez-de-chaussée n'ouvre : un virement, que Salma corrige ensuite (90, pas 100). Ce tiroir-là a compté
+    // son fond après : son Z ne les retire toujours pas.
+    const deux = await boutique();
+    const second = String((await appeler('POST', `/entreprises/${deux.ent}/caisse/caisses`, deux.salma, { nom: 'Étage' })).corps.id);
+    const h = await deux.ouvrir(deux.rania, '100', 'a_preciser', second);
+    expect((await deux.dire(deux.salma, String(h.id), 'compte:k-caisse')).statut).toBe(200);
+    await deux.ouvrir(deux.ines, '50');
+    const v = (await deux.mouvements()).find((m) => m.cle === `fond-${String(h.id)}`) as unknown as { cle: string; revision: number; contenu: Json };
+    await deux.envoyer([{ collection: 'movements', cle: v.cle, rang: 0, revision: v.revision, contenu: { ...v.contenu, amount: 90 } }]);
+    expect(await deux.fermer(deux.ines, '50')).toMatchObject({ attendu: '50.000', ecart: '0.000' });
   });
 
   it('un écran d\'avant n\'envoie pas d\'origine : rien ne s\'écrit deux fois ; un manque dit à l\'ouverture sort contre le 658', async () => {

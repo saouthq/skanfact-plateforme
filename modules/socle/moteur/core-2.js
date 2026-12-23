@@ -2422,6 +2422,11 @@
     add('pointage', 'warn', `${plFr(unticked.length, 'mouvement')} non pointé${sAccord(unticked.length)}`,
       'Pointer les mouvements contre le relevé bancaire, c\'est ce qui prouve que la trésorerie est juste.', unticked.length);
 
+    // (1.390.391) L'argent d'une ouverture de caisse, encore sans contrepartie : clôturé, il ne se précise plus sans rouvrir le mois.
+    const aDire = fondsADire(data).filter(m => inRange(m.date));
+    add('fonds-caisse', 'warn', `${plFr(aDire.length, 'ouverture')} de caisse à préciser`,
+      'Un tiroir s\'est ouvert avec plus ou moins d\'argent que prévu, et personne n\'a dit d\'où il vient ou où il est allé. Après la clôture, il faudra rouvrir la période pour le dire.', aDire.length);
+
     // Bulletins manquants : un salarié actif sans bulletin sur un mois travaillé.
     // 10.14.1 — TOUS les mois de la période. La boucle s'arrêtait à 24 : « Clôturer jusqu'à… » propose
     // jusqu'à dix ans d'un coup, et annonçait « 24 bulletins de paie à établir » pour quatre-vingts
@@ -7391,6 +7396,9 @@
       const t = totauxDuPanier(ls, company, { recu: o.recu, remise: o.remise, verses });
       if (!isFinite(t.recu)) return `Le montant ${mode === 'especes' ? 'reçu' : 'tapé'} n'est pas un nombre : tape-le comme 50 ou 50,500.`;
       if (t.manque > 0) return `Il manque ${money(t.manque, (company || {}).currency)} : le montant ${mode === 'especes' ? 'reçu' : 'tapé'} est plus petit que ${verses.length ? 'le reste à payer' : 'le total'}.`;
+      // (1.390.391) Mille de plus que la vente, en espèces : ce n'est pas un billet, c'est un code scanné dans la case du montant, ou un
+      // chiffre de trop. (Un article repris paie parfois bien plus que ce qu'on prend à la place : l'échange a sa propre règle.)
+      if (mode === 'especes' && !o.echange && t.rendu > 1000) return `Reçu ${money(t.recu, (company || {}).currency)} pour ${money(t.reste, (company || {}).currency)} : relis le montant, il ferait rendre ${money(t.rendu, (company || {}).currency)}.`;
       // Une carte ou un chèque ne rend pas de monnaie : le montant tapé ne dépasse pas ce qui reste à payer.
       if (mode !== 'especes' && t.rendu > 0) return `${money(t.recu, (company || {}).currency)}, c'est plus que ce qui reste à payer (${money(t.reste, (company || {}).currency)}) : une carte ou un chèque ne rend pas de monnaie.`;
     }

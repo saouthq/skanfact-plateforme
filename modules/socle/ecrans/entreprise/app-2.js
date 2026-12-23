@@ -2526,6 +2526,16 @@
           if (fond) {
             const caisse = (data.accounts.find(x => x.id === fond.accountId) || {}).name || 'la caisse', somme = C.money(Math.abs(Number(fond.amount)), company().currency), sort = fond.kind === 'autre-sortie';
             if (await confirmDialog(`À son ouverture du ${C.fmtDate(fond.date)}, « ${caisse} » avait ${somme} de ${sort ? 'moins' : 'plus'} que prévu : ils ${sort ? 'en sont déjà sortis' : 'y sont déjà entrés'} dans la Trésorerie, sans qu'on sache ${sort ? 'où ils sont allés' : 'd\'où ils viennent'}. Est-ce le même argent ?`, 'Oui, le même argent', false, { titre: `Ces ${somme} sont déjà notés`, annuler: 'Non, une autre somme' })) {
+              // (1.390.391) Ce qui est clôturé ne bouge plus : le mouvement de l'ouverture quitterait son mois sans un mot.
+              if (closedBlock(fond.date, 'Le mouvement de cette ouverture')) return;
+              // (1.390.391) D'une caisse à l'autre : l'autre tiroir a pu voir partir cet argent, à son ouverture ou à son Z, et ce virement
+              // le sortirait deux fois. Le serveur le sait : c'est le geste de « Dire d'où ils viennent », un seul chemin pour les deux.
+              const autre = !vir ? '' : v.accountId === fond.accountId ? v.versAccountId : v.accountId;
+              if ((data.accounts.find(x => x.id === autre) || {}).kind === 'caisse') {
+                if (!(bridge.droitsDossier() || {}).responsable) { await infoDialog('Le propriétaire le dit depuis la Caisse', `Cet argent est passé d'une caisse à l'autre, et chaque tiroir a pu le compter à son ouverture ou à son Z. ${h(company().managerName || 'Le propriétaire')} répond sur la page Caisse, d'un geste, et les deux tiroirs tombent juste. Rien n'est enregistré ici.`); return; }
+                try { await bridge.direLeFond(String(fond.id).replace(/^fond-/, ''), `compte:${autre}`); } catch (e) { toast(plainError(e), true); return; }
+                close(); toast(`Noté à la date de l'ouverture, ${C.fmtDate(fond.date)} : les deux tiroirs tombent juste.`); if (done) done(null); return;
+              }
               memeArgent = fond;
             }
           }

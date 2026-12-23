@@ -174,18 +174,30 @@ export function routesCaisse(): Route<never>[] {
       // Changer de caissier (brique 123) : cet appareil est-il celui de la caisse (même fermée), et qui est au poste.
       const posteDeCaisse = qui.appareil ? Boolean((await tx.query('select 1 from caisse.caisse where entreprise = $1 and active and appareil = $2', [ent, qui.appareil])).rowCount) : false;
       const moi = String((await tx.query('select nom from socle.utilisateur where id = socle.moi()')).rows[0]?.nom ?? '');
-      // (1.390.386, S2) Ce que SkanFact garde pour chaque tiroir FERMÉ : l'ouverture le propose et s'y compare, quel que soit le rôle
-      // (un caissier ne lit pas les mouvements). Une caisse ouverte ne le dit pas : elle se compte sans le voir. `garde`, à la racine :
-      // la première caisse, qui ne naît qu'à son ouverture.
-      const premier = caisses.length ? null : await compteDuTiroir(tx, ent);
-      const soldes = await soldesDesTiroirs(tx, ent, [...caisses.filter((k) => !k.session).map((k) => k.compte), premier].filter((c) => typeof c === 'string'), decimales);
-      const garde = (c: string | null | undefined) => { const g = c ? soldes.get(c) : undefined; return g === undefined ? {} : { garde: versTexte(g, decimales) }; };
       const fonds = responsable ? await fondsAPreciser(tx, ent, decimales) : [];
-      return { corps: { devise, decimales, posteDeCaisse, moi, caisses: caisses.map((k) => ({ ...k, ...(k.session ? {} : garde(k.compte)) })), ...garde(premier), ...(fonds.length ? { fonds } : {}),
+      return { corps: { devise, decimales, posteDeCaisse, moi, caisses, ...(fonds.length ? { fonds } : {}),
         session: s ? { id: s.id, caisse: s.caisse, fond: versTexte(BigInt(s.fond), decimales), ouverteLe: s.ouverte_le, qui: s.qui, appareil: s.appareil_nom, ici: s.appareil === qui.appareil } : null,
         // (1.390.390) Le Z entier à qui le lit (`GET /caisse/z`) : le sien, ou un responsable. Aux autres, ce qui a été compté, et quand.
         dernierZ: dernier ? { ...(responsable || dernier.a_moi ? dernier.z : { compte: dernier.z.compte ?? null }), fermeeLe: dernier.fermee_le } : null,
         numerotation: s && s.appareil === qui.appareil ? await etatDeNumerotation(tx, ent, qui.appareil) : null, alertes } };
+    },
+  });
+
+  // (1.390.386, S2) Ce que SkanFact garde pour chaque tiroir FERMÉ : l'ouverture le propose et s'y compare, quel que soit le rôle
+  // (un caissier ne lit pas les mouvements). Une caisse ouverte ne le dit pas : elle se compte sans le voir. `garde`, à la racine :
+  // la première caisse, qui ne naît qu'à son ouverture. (1.390.391) À part : la page Caisse relit son état à chaque geste, et ce
+  // solde ne sert qu'à la carte d'ouverture.
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/caisse/garde', geste: 'caisse.voir',
+    traiter: async ({ params, qui }, tx) => {
+      if (!tx || !qui) throw new Error('transaction attendue');
+      const ent = params.entreprise ?? '';
+      const { decimales } = await deviseDe(tx, ent);
+      const caisses = await lesCaisses(tx, ent, qui.appareil, decimales), premier = caisses.length ? null : await compteDuTiroir(tx, ent);
+      const fermees = caisses.filter((k) => !k.session);
+      const soldes = await soldesDesTiroirs(tx, ent, [...fermees.map((k) => k.compte), premier].filter((c) => typeof c === 'string'), decimales);
+      const garde = (c: string | null | undefined) => { const g = c ? soldes.get(c) : undefined; return g === undefined ? {} : { garde: versTexte(g, decimales) }; };
+      return { corps: { caisses: fermees.map((k) => ({ id: k.id, ...garde(k.compte) })), ...garde(premier) } };
     },
   });
 
