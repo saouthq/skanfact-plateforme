@@ -1272,6 +1272,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); }
   background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
   box-shadow: 0 16px 44px rgba(20,40,60,.18); padding: 7px;
 }
+.sugg-haut > .sugg-pop { top: auto; bottom: calc(100% + 4px); }
 .sugg-it { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; }
 .sugg-it.sel, .sugg-it:hover { background: var(--primary-soft); }
 .sugg-add {

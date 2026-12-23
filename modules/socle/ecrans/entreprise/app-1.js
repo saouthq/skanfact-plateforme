@@ -1989,14 +1989,20 @@
       $$('.sugg-it', pop).forEach(d => d.onmousedown = e => { e.preventDefault(); pick(shown[Number(d.dataset.i)]); });
       const add = $('.sugg-add', pop);
       if (add) add.onmousedown = e => { e.preventDefault(); close(); o.onCreate(query); };
+      const mo = input.closest('.modal');
       if (pop.hidden) {
         if (closeOverlay) closeOverlay();
         // (1.390.388, Y11) Dans une fenêtre, la même règle que la liste déroulante : mesurée avant d'ouvrir ; elle déborde d'une
         // fenêtre basse, et dans une fenêtre qui défile elle s'amène à l'œil (son pied la couvrait).
-        const mo = input.closest('.modal');
         if (mo) mo.classList.toggle('defile', mo.scrollHeight > mo.clientHeight + 1);
         pop.hidden = false; closeOverlay = close;
-        if (mo && mo.classList.contains('defile')) pop.scrollIntoView({ block: 'nearest' });
+      }
+      // Une longue liste sortait par le bas de l'écran : faute de place dessous, elle s'ouvre au-dessus de sa case.
+      if (mo) {
+        host.classList.remove('sugg-haut');
+        const r = input.getBoundingClientRect();
+        host.classList.toggle('sugg-haut', pop.getBoundingClientRect().bottom > window.innerHeight - 8 && r.top - pop.offsetHeight > 8);
+        if (mo.classList.contains('defile')) pop.scrollIntoView({ block: 'nearest' });
       }
     });
     const pick = c => { if (!c) return; close(); o.onPick(c); };
