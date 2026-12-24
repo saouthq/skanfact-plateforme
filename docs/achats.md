@@ -626,8 +626,9 @@ contredisent, le schéma gagne. **À VÉRIFIER** au premier dépôt réel.*
   tombe juste comme le cahier le demande. Certificats + « hors du fichier » = la retenue du mois.
 - **Rien ne se tait** : un fournisseur étranger, une facture en devise, un remboursement, une régularisation d'avoir se déposent à la main sur
   TEJ ; ils sortent à part, avec leur montant.
-- **La nature** de ce qu'on paie (honoraires, loyer, achat…) donne le code de TEJ : la règle `retenue.natures` (neuf natures, codes et taux du
-  cahier). L'achat porte la sienne (`natureRS`, colonne `nature_rs`). Un taux différent de celui de sa nature se signale, il ne bloque pas.
+- **La nature** de ce qu'on paie (honoraires, loyer, achat…) donne le code de TEJ : la règle `retenue.natures` (douze natures, codes et taux du
+  cahier ; commissions, courtages et autres activités non commerciales y ont chacun la leur depuis la 1.390.417, que la déclaration de l'employeur
+  range ailleurs). L'achat porte la sienne (`natureRS`, colonne `nature_rs`). Un taux différent de celui de sa nature se signale, il ne bloque pas.
 - **Ce qui manque retient le fichier** et se nomme à son certificat : la nature, l'adresse, l'e-mail, le téléphone, le matricule ou la carte
   d'identité avec la date de naissance. La fiche du fournisseur les garde (`cin`, `naissance`, `resident` ; `serveur/v10/fiche-tiers.ts`).
 - **Un premier dépôt, puis des rectificatifs** (`serveur/achats/tej.ts`, table `achats.tej_depot`, 0305) : un fichier se prépare, puis se note

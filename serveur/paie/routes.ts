@@ -13,6 +13,7 @@ import type { Route } from '../app.ts';
 import { requetes } from '../base.ts';
 import type { Contexte } from '../connexion.ts';
 import { appliquer, type Changement } from '../v10/dossier.ts';
+import { preparerFichiers, vueEmployeur } from './employeur.ts';
 import { ribMasque } from './identite.ts';
 import { motif, t } from '../../textes/index.ts';
 import './textes.ts';
@@ -179,6 +180,25 @@ export function routesPaie(ctx: Contexte): Route<never>[] {
           totaux: { assiette: m(d.assiette), partSalarie: m(d.partSalarie), partEmployeur: m(d.partEmployeur), accident: m(d.accident), total: m(d.total) },
         },
       };
+    },
+  });
+
+  // (1.390.417) La déclaration annuelle de l'employeur : ses lignes et ce qui leur manque ; puis ses fichiers.
+  const anneeDe = (v: string | undefined) => (/^\d{4}$/.test(v ?? '') && Number(v) >= 2000 && Number(v) <= 2200 ? Number(v) : null);
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/paie/employeur/:annee', geste: 'paie.employeur.voir', instantane: true,
+    traiter: async ({ params }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const annee = anneeDe(params.annee);
+      return annee === null ? champInvalide('annee', t('paie.champ.annee')) : { corps: await vueEmployeur(tx, params.entreprise ?? '', annee) };
+    },
+  });
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/paie/employeur/:annee/fichiers', geste: 'paie.employeur.fichiers', instantane: true,
+    traiter: async ({ params }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const annee = anneeDe(params.annee);
+      return annee === null ? champInvalide('annee', t('paie.champ.annee')) : { corps: await preparerFichiers(tx, params.entreprise ?? '', annee) };
     },
   });
 

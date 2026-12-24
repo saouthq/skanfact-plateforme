@@ -23,6 +23,12 @@ export const GESTES_PAIE: Geste[] = [
     roles: { proprietaire: 'oui', administrateur: 'oui', paie: 'oui', supervision: 'oui' } },
   { code: 'paie.dossier.modifier', module: 'paie', ecrit: true, horsCle: true,
     roles: { proprietaire: 'oui', administrateur: 'oui', paie: 'oui', supervision: 'oui' } },
+  // (1.390.417) La déclaration annuelle de l'employeur (serveur/paie/employeur.ts) : chacun y lit la moitié qu'il voit déjà, les
+  // salaires avec la paie, les fournisseurs avec les livres. Les fichiers disent les deux : il faut les deux.
+  { code: 'paie.employeur.voir', module: 'paie', ecrit: false, sensible: true, horsCle: true, perimetre: ['paie', 'comptabilite'],
+    roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui', paie: 'oui', supervision: 'oui', revision: 'voir', saisie: 'voir', lecture: 'voir' } },
+  { code: 'paie.employeur.fichiers', module: 'paie', ecrit: false, sensible: true, horsCle: true, perimetre: ['paie', 'comptabilite'],
+    roles: { proprietaire: 'oui', administrateur: 'oui', supervision: 'oui' } },
   { code: 'paie.masse.voir', module: 'paie', ecrit: false,
     roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui', paie: 'oui', lecture: 'voir', supervision: 'oui' } },
 ];

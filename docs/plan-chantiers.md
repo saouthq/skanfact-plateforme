@@ -40,7 +40,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | Le relevé en PDF ou en photo | utile | moyen |
 | | Un compte en dollars ou en euros | utile | gros |
 | La paie | Payé à l'heure ou à la journée | bloquant | gros |
-| | Le fichier annuel de l'employeur | bloquant | moyen |
+| | Le fichier annuel de l'employeur (le calcul et les fichiers : 1.390.417 ; reste l'écran, à dessiner d'abord) | bloquant | moyen |
 | | L'impôt juste sur l'année | utile | moyen |
 | | ~~L'avance de quinzaine pour tous~~ (1.390.414) | utile | petit |
 | | L'espace du salarié et le planning | utile | gros |
@@ -68,5 +68,6 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 
 ## À VÉRIFIER avec un comptable
 
-Les comptes des droits de douane (608 ou 606) et de l'avance d'impôt, ceux des effets (413, 403) et de l'escompte ; la table des natures de revenu du fichier TEJ et son seuil ;
+Les comptes des droits de douane (608 ou 606) et de l'avance d'impôt, ceux des effets (413, 403) et de l'escompte ; la table des natures de revenu du fichier TEJ et son seuil ; la liste de la déclaration
+annuelle de l'employeur (`docs/paie.md`) ;
 la méthode d'imposition d'une prime annuelle ; la commission des titres-restaurant.

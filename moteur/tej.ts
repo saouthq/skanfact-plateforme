@@ -121,7 +121,7 @@ const plus = (a: ParTaux, b: ParTaux): ParTaux => new Map([...new Set([...a.keys
 // Ce que chaque règlement d'une pièce porte dans le mois : sa retenue (celle du livre) et son hors taxes. Un avoir posé
 // après un règlement du MÊME mois corrige le certificat de ce règlement, qui n'est pas encore parti ; posé un autre mois, il
 // laisse le certificat tel qu'il a été déposé, et sa régularisation sort à part (elle demande un fichier rectificatif).
-function partsDuMois(tete: PieceRetenue, rattachees: PieceRetenue[], mois: string): { parts: Part[]; regularisations: { cle: string; date: string; retenue: bigint }[] } {
+function partsDuMois(tete: PieceRetenue, rattachees: PieceRetenue[], mois: string): { parts: Part[]; regularisations: { cle: string; date: string; retenue: bigint }[]; reste: ParTaux } {
   const couvertes = new Map<string, { piece: PieceRetenue; brut: bigint }>();
   const liees: PieceLiee[] = rattachees.map((p) => {
     const im = imputationAchat(p.totaux, p.nature, p.reglements);
@@ -153,7 +153,15 @@ function partsDuMois(tete: PieceRetenue, rattachees: PieceRetenue[], mois: strin
     }
     if (retenue !== 0n) regularisations.push({ cle: e.cle, date: liee.piece.date, retenue });
   }
-  return { parts, regularisations };
+  return { parts, regularisations, reste: plus(restante, new Map([...reconnu].map(([taux, ht]) => [taux, -ht]))) };
+}
+
+// Ce qu'une facture à retenue porte encore à payer un jour donné, toutes taxes et hors timbre : l'assiette qu'aucun règlement ni
+// avoir de ce jour-là n'a encore couverte. La déclaration annuelle de l'employeur la demande (moteur/employeur.ts).
+export function resteAPayer({ tete, rattachees }: Pick<FamilleRetenue, 'tete' | 'rattachees'>, jusquau: string): bigint {
+  const aCeJour = (p: PieceRetenue): PieceRetenue => ({ ...p, reglements: p.reglements.filter((r) => r.date <= jusquau) });
+  const { reste } = partsDuMois(aCeJour(tete), rattachees.filter((p) => p.date <= jusquau).map(aCeJour), jusquau);
+  return [...reste].reduce((s, [taux, ht]) => s + (ht > 0n ? ht + auTaux(ht, taux) : 0n), 0n);
 }
 
 // ---------- les textes ----------
@@ -201,8 +209,8 @@ function manquesDuBeneficiaire(b: Beneficiaire): Manque[] {
 // Les taux de TVA que le cahier énumère.
 const TAUX_TVA = [0n, 70_000n, 130_000n, 190_000n];
 
-// Tout ce que le mois a retenu (`mois` : « 2026-11 »). `familles` : une par facture et par pièce libre, jamais deux fois la
-// même pièce ; les acomptes et les avoirs rattachés y ont aussi leurs propres règlements.
+// Tout ce que le mois a retenu (`mois` : « 2026-11 » ; « 2026 » donne l'année entière). `familles` : une par facture et par
+// pièce libre, jamais deux fois la même pièce ; les acomptes et les avoirs rattachés y ont aussi leurs propres règlements.
 export function moisTej(mois: string, familles: FamilleRetenue[], natures: NatureRetenue[]): MoisTej {
   const certificats: Certificat[] = [], manques: MoisTej['manques'] = [], hors: MoisTej['hors'] = [], ecartsDeTaux: MoisTej['ecartsDeTaux'] = [];
   for (const { tete, rattachees, beneficiaire } of familles) {

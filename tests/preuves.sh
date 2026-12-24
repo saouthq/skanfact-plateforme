@@ -42091,6 +42091,157 @@ prouver $'V71Y — un fournisseur en euros est toujours étranger' serveur/v10/f
 prouver $'V71Z — les fichiers TEJ manquent à l\'export' base/entreprise.ts \
   $'  \'achats.tej_depot\': { classe: \'entreprise\' },\n' $'' $'les fichiers partent avec l\'export'
 
+# (1.390.417) La déclaration annuelle de l'employeur : le moteur (moteur/employeur.ts), puis le serveur (serveur/paie/employeur.ts) ;
+# docs/paie.md, « La déclaration annuelle de l'employeur et ses fichiers ».
+prouver $'V71ZA — le timbre entre dans le montant déclaré d\'une charge' moteur/employeur.ts \
+  $'reduce((s, x) => s + x.base + x.tva, 0n);' $'reduce((s, x) => s + x.base + x.tva, p.totaux.netAPayer - [...p.totaux.tvaParTaux.values()].reduce((s, x) => s + x.base + x.tva, 0n));' $'payé sans retenue, il se déclare aussi'
+prouver $'V71ZB — un loyer versé à une société va à la ligne des personnes' moteur/employeur.ts \
+  $'loyer: { annexe: 2, type: 4, PM: [213, \'022\']' $'loyer: { annexe: 2, type: 4, PM: [213, \'021\']' $'une ligne par personne et par genre de paiement'
+prouver $'V71ZC — les honoraires au forfait vont dans la colonne du régime réel' moteur/employeur.ts \
+  $'PP: [213, \'027\'] },' $'PP: [214, \'027\'] },' $'chaque nature a sa colonne et sa ligne'
+prouver $'V71ZD — un achat à une société au taux de 10 % va avec ceux des personnes' moteur/employeur.ts \
+  $'PM: [512, \'133\'], PP: [514, \'134\']' $'PM: [514, \'134\'], PP: [514, \'134\']' $'chaque nature a sa colonne et sa ligne'
+prouver $'V71ZE — un honoraire impayé ne se déclare plus' moteur/employeur.ts \
+  $'honoraires: { annexe: 2, type: 1, due: true,' $'honoraires: { annexe: 2, type: 1,' $'un honoraire de décembre pas encore payé se déclare'
+prouver $'V71ZF — un honoraire impayé garde le type d\'un honoraire payé' moteur/employeur.ts \
+  $'const type = sansRetenue ? 0 : place.type' $'const type = place.type' $'un honoraire de décembre pas encore payé se déclare'
+prouver $'V71ZG — ce que personne n\'a retenu entre au récapitulatif' moteur/employeur.ts \
+  $'if (!sansRetenue) plus(recap,' $'plus(recap,' $'un honoraire de décembre pas encore payé se déclare'
+prouver $'V71ZH — payé en janvier, l\'honoraire de décembre n\'est plus dû au 31 décembre' moteur/employeur.ts \
+  $'const brut = resteAPayer(f, fin); return' $'const brut = resteAPayer(f, `${Number(annee) + 1}-12-31`); return' $'un honoraire de décembre pas encore payé se déclare'
+prouver $'V71ZI — un honoraire de l\'an dernier se déclare encore impayé cette année' moteur/employeur.ts \
+  $'|| !tete.date.startsWith(annee)) return null;' $') return null;' $'un honoraire de décembre pas encore payé se déclare'
+prouver $'V71ZJ — la part payée et le reste se confondent en une ligne' moteur/employeur.ts \
+  $'cle = [place.annexe, type, sansRetenue, id ?' $'cle = [place.annexe, 0, id ?' $'payé en partie : la part payée'
+prouver $'V71ZK — un avoir de janvier réduit ce qui restait dû en décembre' moteur/tej.ts \
+  $'rattachees.filter((p) => p.date <= jusquau).map(aCeJour)' $'rattachees.map(aCeJour)' $'payé en partie : la part payée'
+prouver $'V71ZL — le reste à payer oublie sa TVA' moteur/tej.ts \
+  $'(ht > 0n ? ht + auTaux(ht, taux) : 0n)' $'(ht > 0n ? ht : 0n)' $'payé en partie : la part payée'
+prouver $'V71ZM — un règlement de l\'année d\'après solde déjà l\'année' moteur/tej.ts \
+  $'reglements: p.reglements.filter((r) => r.date <= jusquau) });\n  const { reste }' $'reglements: p.reglements });\n  const { reste }' $'un honoraire de décembre pas encore payé se déclare'
+prouver $'V71ZN — payé sans retenue, un honoraire se tait' moteur/employeur.ts \
+  $'if (tete.totaux.retenue !== 0n) { const brut = resteAPayer(f, fin); return brut > 0n ? { brut, net: 0n } : null; }' $'if (tete.totaux.retenue === 0n) return null;\n  { const brut = resteAPayer(f, fin); if (brut >= 0n) return brut > 0n ? { brut, net: 0n } : null; }' $'payé sans retenue, il se déclare aussi'
+prouver $'V71ZO — ce qui a été versé sans retenue ne se dit pas' moteur/employeur.ts \
+  $'net: reste <= 0n ? brut : reste >= brut ? 0n : brut - reste }' $'net: 0n }' $'payé sans retenue, il se déclare aussi'
+prouver $'V71ZP — versé en février, l\'honoraire de décembre passe pour réglé' moteur/employeur.ts \
+  $'tete.reglements.filter((r) => r.date <= fin).reduce' $'tete.reglements.reduce' $'payé sans retenue, il se déclare aussi'
+prouver $'V71ZQ — une nature qu\'on n\'a pas dite disparaît' moteur/employeur.ts \
+  $'if (!place || !ou) { aClasser.push({ piece, beneficiaire: b.cle, objet, motif: place ? \'personne\' : \'nature\', brut: m.brut, retenue: m.retenue }); return; }' $'if (!place || !ou) return;' $'ce qui n\'a pas de place se dit'
+prouver $'V71ZR — une nature qui ne va pas à une société se dit inconnue' moteur/employeur.ts \
+  $'motif: place ? \'personne\' : \'nature\'' $'motif: \'nature\'' $'ce qui n\'a pas de place se dit'
+prouver $'V71ZS — un matricule à la mauvaise lettre-clé passe' moteur/employeur.ts \
+  $'else if (par && !cleJuste(par)) m.push(\'cle\');' $'' $'ce qui manque à une fiche se nomme ; ni e-mail'
+prouver $'V71ZT — une carte d\'identité trop courte passe' moteur/employeur.ts \
+  $'return cin.length === 8 ? { type: 2, numero: cin } : null;' $'return cin.length ? { type: 2, numero: cin } : null;' $'ce qui manque à une fiche se nomme ; ni e-mail'
+prouver $'V71ZU — une personne connue par sa carte part sans adresse' moteur/employeur.ts \
+  $'if (!par && b.cin.trim() && !lisible(b.adresse)) m.push(\'adresse\');' $'' $'ce qui manque à une fiche se nomme ; ni e-mail'
+prouver $'V71ZV — un nom écrit en arabe partirait en blanc' moteur/employeur.ts \
+  $'  if (!lisible(b.nom)) m.push(\'nom\');\n  if (!par &&' $'  if (!b.nom) m.push(\'nom\');\n  if (!par &&' $'ce qui manque à une fiche se nomme ; ni e-mail'
+prouver $'V71ZW — la lettre-clé se calcule sur le mauvais alphabet' commun/matricule.ts \
+  $'const CLES = \'ABCDEFGHJKLMNPQRSTVWXYZ\';' $'const CLES = \'ABCDEFGHIJKLMNOPQRSTVWXYZ\';' $'ce qui manque à une fiche se nomme ; ni e-mail'
+prouver $'V71ZX — l\'impôt d\'un salarié manque au récapitulatif' moteur/employeur.ts \
+  $'salaries.reduce((t, s) => t + s.irpp, 0n));' $'0n);' $'l\'année de ses bulletins'
+prouver $'V71ZY — la contribution sociale manque au récapitulatif' moteur/employeur.ts \
+  $'    plus(recap, \'300\', 0n, salaries.reduce((t, s) => t + s.css, 0n));\n' $'' $'l\'année de ses bulletins'
+prouver $'V71ZZ — ses enfants sont ceux de janvier' moteur/employeur.ts \
+  $'enfants: bulletins.at(-1)?.enfants ?? 0,' $'enfants: bulletins[0]?.enfants ?? 0,' $'l\'année de ses bulletins'
+prouver $'V72A — le net servi oublie la contribution sociale' moteur/employeur.ts \
+  $'const net = imposable - irpp - css, manques' $'const net = imposable - irpp, manques' $'l\'année de ses bulletins'
+prouver $'V72B — embauché en mars, il paraît là depuis janvier' moteur/employeur.ts \
+  $'const du = entre > debut ? entre : debut;' $'const du = debut;' $'sa période : son entrée'
+prouver $'V72C — sorti en juin, il paraît là jusqu\'en décembre' moteur/employeur.ts \
+  $'const au = s.sortie && s.sortie <= fin ? (s.sortie >= debut ? s.sortie : finDuMois(annee, dernier)) : fin;' $'const au = s.sortie && s.sortie < debut ? finDuMois(annee, dernier) : fin;' $'sa période : son entrée'
+prouver $'V72D — un mois à venir se dit sans bulletin' moteur/employeur.ts \
+  $'if (finDuMois(annee, m) <= jusquau && !bulletins' $'if (!bulletins' $'sa période : son entrée'
+prouver $'V72E — un mois sans bulletin se tait' moteur/employeur.ts \
+  $'!bulletins.some((b) => b.mois === m)) sansBulletin.push(m);' $'!bulletins.some((b) => b.mois === m) && m === 0) sansBulletin.push(m);' $'sa période : son entrée'
+prouver $'V72F — une durée sans son dernier jour' moteur/employeur.ts \
+  $'/ JOUR + 1, mois: bulletins.length,' $'/ JOUR, mois: bulletins.length,' $'sa période : son entrée'
+prouver $'V72G — sans situation de famille, le fichier part quand même' moteur/employeur.ts \
+  $'  if (!s.situation) manques.push(\'situation\');\n' $'' $'ce qui manque retient le fichier'
+prouver $'V72H — un étranger sans emploi écrit partirait' moteur/employeur.ts \
+  $'(s.sejour ? manques : vides).push(champ);' $'vides.push(champ);' $'ce qui manque retient le fichier'
+prouver $'V72I — une retenue négative partirait' moteur/employeur.ts \
+  $'if ([imposable, irpp, css, net].some((v) => v < 0n)) manques.push(\'montant\');' $'' $'ce qui manque retient le fichier'
+prouver $'V72J — ce que les mois ont retenu hors des lignes se perd' moteur/employeur.ts \
+  $'hors: annuel.hors.map(' $'hors: annuel.hors.slice(1).map(' $'lignes + à classer + hors = ce que les mois'
+prouver $'V72K — l\'assiette d\'une ligne s\'écrit après son taux' moteur/employeur.ts \
+  $'`${nombre(l.assiette, 15)}${taux}`' $'`${taux}${nombre(l.assiette, 15)}`' $'le récapitulatif : 51 lignes'
+prouver $'V72L — la contribution sociale porte une assiette' moteur/employeur.ts \
+  $'taux === \'-\' ? vide(20) :' $'taux === \'-\' ? nombre(l.assiette, 20) :' $'le récapitulatif : 51 lignes'
+prouver $'V72M — une annexe déposée se dit absente' moteur/employeur.ts \
+  $'some(([a]) => a === n) ? \'0\' : \'1\')' $'some(([a]) => a === n) ? \'1\' : \'0\')' $'le récapitulatif : 51 lignes'
+prouver $'V72N — la troisième ligne du récapitulatif saute' moteur/employeur.ts \
+  $'\'010 00000\', \'170 02000\', \'300 -\',' $'\'010 00000\', \'300 -\',' $'le récapitulatif : 51 lignes'
+prouver $'V72O — le matricule du déclarant garde son code TVA' moteur/employeur.ts \
+  $'const qui = `${m.slice(0, 8)}${m.charAt(9)}000${etat.annee}`;' $'const qui = `${m.slice(0, 8)}${m.charAt(8)}000${etat.annee}`;' $'le récapitulatif : 51 lignes'
+prouver $'V72P — la carte de séjour s\'écrit comme une carte d\'identité' moteur/employeur.ts \
+  $'`${s.sejour ? 3 : 2}${pieceEcrite(s).padEnd(13)}`' $'`2${pieceEcrite(s).padEnd(13)}`' $'l\'annexe des salariés, aux positions'
+prouver $'V72Q — la situation de famille commence à zéro' moteur/employeur.ts \
+  $'nombre(SITUATIONS.indexOf(s.situation as Situation) + 1, 1)' $'nombre(SITUATIONS.indexOf(s.situation as Situation), 1)' $'l\'annexe des salariés, aux positions'
+prouver $'V72R — l\'impôt et la contribution échangent leurs places' moteur/employeur.ts \
+  $'s.reinvesti, s.irpp, 0n, s.css, s.net]' $'s.reinvesti, s.css, 0n, s.irpp, s.net]' $'l\'annexe des salariés, aux positions'
+prouver $'V72S — la rue et la ville échangent leurs places' moteur/employeur.ts \
+  $'texte(ville, 40), texte(rue, 72)' $'texte(rue, 40), texte(ville, 72)' $'l\'annexe des salariés, aux positions'
+prouver $'V72T — un fichier finit ses lignes sans retour chariot' moteur/employeur.ts \
+  $'contenu.map((l) => `${l}\\r\\n`).join(\'\')' $'contenu.map((l) => `${l}\\n`).join(\'\')' $'l\'annexe des salariés, aux positions'
+prouver $'V72U — le total de l\'annexe ne compte que sa première ligne' moteur/employeur.ts \
+  $'listes.reduce((s, l) => s + (l[i] ?? 0n), 0n))' $'(listes[0]?.[i] ?? 0n))' $'l\'annexe des honoraires et des loyers'
+prouver $'V72V — le type de montant manque à l\'annexe II' moteur/employeur.ts \
+  $'n === 2 ? nombre(l.type, 1) : \'\'' $'n === 2 ? \'1\' : \'\'' $'l\'annexe des honoraires et des loyers'
+prouver $'V72W — une carte d\'identité s\'annonce comme un matricule' moteur/employeur.ts \
+  $'return `${id.type}${id.numero.padEnd(13)}`;' $'return `1${id.numero.padEnd(13)}`;' $'l\'annexe des honoraires et des loyers'
+prouver $'V72X — les achats se rangent dans la colonne d\'à côté' moteur/employeur.ts \
+  $'COLONNES_5 = [512, 513, 514, 515, 516, 517]' $'COLONNES_5 = [513, 512, 515, 514, 516, 517]' $'l\'annexe des achats'
+prouver $'V72Y — le récapitulatif part avec un total faux' moteur/employeur.ts \
+  $'  if (etat.hors.length) return fichiers;\n' $'' $'des retenues à déclarer à la main : les annexes'
+prouver $'V72Z — une déclaration incomplète s\'écrit' moteur/employeur.ts \
+  $'|| etat.aClasser.length || [...etat.salaries, ...etat.beneficiaires].some((l) => l.manques.length)) throw' $'|| [...etat.salaries, ...etat.beneficiaires].some((l) => l.manques.length)) throw' $'une année sans cahier non plus'
+prouver $'V72ZA — les fichiers de 2026 s\'écrivent dans le format de 2025' moteur/employeur.ts \
+  $'CAHIERS.find((c) => c.annee === annee) ?? null;' $'CAHIERS.find((c) => c.annee <= annee) ?? null;' $'une année sans cahier non plus'
+prouver $'V72ZB — la date limite est celle de février' moteur/employeur.ts \
+  $'`${Number(annee) + 1}-04-30`' $'`${Number(annee) + 1}-02-28`' $'une année sans cahier non plus'
+prouver $'V72ZC — le numéro de la rue reste collé à la rue' moteur/employeur.ts \
+  $'rue: (numero ? numero[2] ?? \'\' : rue).trim()' $'rue: rue.trim()' $'une adresse écrite librement'
+prouver $'V72ZD — le code postal se cherche dans la rue' moteur/employeur.ts \
+  $'postale = i > 0 || lignes.length === 1 ? lignes[i] ?? \'\' : \'\';' $'postale = lignes[Math.max(i, 0)] ?? \'\';' $'une adresse écrite librement'
+prouver $'V72ZV — l\'année d\'un nom de rue passe pour un code postal' moteur/employeur.ts \
+  $'d[ée]cembre)\\s+)(?<!\\S)(\\d{4})' $'d[ée]cembre)XX)(?<!\\S)(\\d{4})' $'une adresse écrite librement'
+prouver $'V72ZE — les honoraires de décembre jamais payés ne sont pas lus' serveur/achats/employeur.ts \
+  $'`${annee + 1}-01-01`, naturesDues(String(annee)));' $'`${annee + 1}-01-01`);' $'aux mêmes sommes que l\'écran et que le livre'
+prouver $'V72ZF — la CNSS reste dans le revenu imposable' serveur/paie/employeur.ts \
+  $'imposable: l.assiette_cnss - l.cnss_salarie,' $'imposable: l.assiette_cnss,' $'aux mêmes sommes que l\'écran et que le livre'
+prouver $'V72ZG — l\'année s\'arrête au 30 novembre' serveur/achats/employeur.ts \
+  $'`${annee}-01-01`, `${annee + 1}-01-01`' $'`${annee}-01-01`, `${annee}-12-01`' $'aux mêmes sommes que l\'écran et que le livre'
+prouver $'V72ZH — les natures sont celles d\'un autre jour' serveur/achats/employeur.ts \
+  $'naturesDuMois(tx, entreprise, `${annee}-12`)' $'naturesDuMois(tx, entreprise, `1999-12`)' $'aux mêmes sommes que l\'écran et que le livre'
+prouver $'V72ZI — ce qui reste à la main ne s\'annonce pas' serveur/paie/employeur.ts \
+  $'aLaMain: etat.hors.length ?' $'aLaMain: !etat ?' $'les fichiers : ceux du cahier'
+prouver $'V72ZJ — les fichiers d\'une année en cours partent' serveur/paie/employeur.ts \
+  $'  if (an >= aujourdhuiATunis().slice(0, 4)) throw new Refus(\'paie.employeur.pas_finie\', { valeurs: { annee: an } });\n' $'' $'chaque refus dit quoi faire'
+prouver $'V72ZK — une facture sans nature ne retient pas les fichiers' serveur/paie/employeur.ts \
+  $'.filter((l) => l.manques.length).length + etat.aClasser.length;' $'.filter((l) => l.manques.length).length;' $'chaque refus dit quoi faire'
+prouver $'V72ZL — la situation de famille de la fiche n\'est pas lue' serveur/paie/employeur.ts \
+  $'SITUATIONS.find((x): x is Situation => x === situation) ?? null' $'null' $'aux mêmes sommes que l\'écran et que le livre'
+prouver $'V72ZM — un déclarant sans matricule laisse partir les fichiers' serveur/paie/employeur.ts \
+  $'  if (manquesDeLEmployeur(declarant).length) throw new Refus(\'paie.employeur.declarant\');\n' $'' $'chaque refus dit quoi faire'
+prouver $'V72ZN — une année écrite à deux chiffres se lit' serveur/paie/routes.ts \
+  $'/^\\d{4}$/.test(v ?? \'\') && Number(v) >= 2000 && Number(v) <= 2200 ? Number(v) : null' $'/^\\d+$/.test(v ?? \'\') ? Number(v) : null' $'chaque refus dit quoi faire'
+prouver $'V72ZO — les salaires sortent pour qui ne voit pas la paie' serveur/paie/employeur.ts \
+  $'const paie = droits.salaires ? await salariesDeLAnnee(tx, entreprise, annee) : null;' $'const paie = await salariesDeLAnnee(tx, entreprise, annee);' $'chacun lit sa moitié ; les fichiers'
+prouver $'V72ZP — les fournisseurs sortent vides pour qui ne lit pas les livres' serveur/paie/employeur.ts \
+  $'const achats = droits.fournisseurs ? await versementsDeLAnnee(tx, entreprise, annee) : null;' $'const achats = await versementsDeLAnnee(tx, entreprise, annee);' $'chacun lit sa moitié ; les fichiers'
+prouver $'V72ZQ — le récapitulatif sort avec une seule moitié' serveur/paie/employeur.ts \
+  $'recapitulatif: paie && achats && {' $'recapitulatif: (paie || achats) && {' $'chacun lit sa moitié ; les fichiers'
+prouver $'V72ZR — les fichiers partent avec une seule moitié' serveur/paie/employeur.ts \
+  $'  if (!droits.salaires || !droits.fournisseurs) throw new Refus(droits.salaires ? \'paie.employeur.sans_les_livres\' : \'paie.employeur.sans_la_paie\');\n' $'' $'le cabinet suit son mandat : la paie'
+prouver $'V72ZS — un cabinet à qui l\'on a confié les livres ne lit rien' serveur/paie/gestes.ts \
+  $'{ code: \'paie.employeur.voir\', module: \'paie\', ecrit: false, sensible: true, horsCle: true, perimetre: [\'paie\', \'comptabilite\'],' $'{ code: \'paie.employeur.voir\', module: \'paie\', ecrit: false, sensible: true, horsCle: true, perimetre: [\'paie\'],' $'le cabinet suit son mandat : la paie'
+prouver $'V72ZT — lire les salaires de l\'année ne laisse pas de trace' serveur/paie/gestes.ts \
+  $'{ code: \'paie.employeur.voir\', module: \'paie\', ecrit: false, sensible: true,' $'{ code: \'paie.employeur.voir\', module: \'paie\', ecrit: false,' $'le cabinet suit son mandat : la paie'
+prouver $'V72ZU — pour le cabinet, l\'entreprise n\'a pas de nom' serveur/paie/employeur.ts \
+  $'nom: mot(fiche, \'name\') || e?.raison_sociale || \'\'' $'nom: mot(fiche, \'name\')' $'le cabinet suit son mandat : la paie'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

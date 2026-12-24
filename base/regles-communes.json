@@ -27,7 +27,10 @@
     "code": "retenue.natures",
     "valeur": [
       { "code": "honoraires", "libelle": "Honoraires (régime réel)", "tej": "RS2_000002", "taux": 30000 },
-      { "code": "honoraires-forfait", "libelle": "Honoraires (régime du forfait d'assiette), commissions, courtages", "tej": "RS2_000001", "taux": 100000 },
+      { "code": "honoraires-forfait", "libelle": "Honoraires (régime du forfait d'assiette)", "tej": "RS2_000001", "taux": 100000 },
+      { "code": "commission", "libelle": "Commissions", "tej": "RS2_000001", "taux": 100000 },
+      { "code": "courtage", "libelle": "Courtages", "tej": "RS2_000001", "taux": 100000 },
+      { "code": "non-commercial", "libelle": "Autre activité non commerciale", "tej": "RS2_000001", "taux": 100000 },
       { "code": "loyer", "libelle": "Loyer", "tej": "RS1_000002", "taux": 100000 },
       { "code": "loyer-hotel", "libelle": "Loyer d'un hôtel", "tej": "RS1_000001", "taux": 50000 },
       { "code": "artiste", "libelle": "Artistes et droits d'auteur", "tej": "RS2_000004", "taux": 50000 },

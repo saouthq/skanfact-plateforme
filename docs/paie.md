@@ -2674,3 +2674,41 @@ par personne, avec **ce qu'elle a déjà gagné ce mois** en face de sa case. Un
   sur mon bulletin », jamais « salaire net ». Le RIB qui manque se renseigne sur la fiche, par-dessus : rien de tapé ne se perd.
 - **À VÉRIFIER** avec un comptable : la part du salaire qu'une avance peut prendre en une fois (rien n'est affirmé à l'écran).
 - Un module offre ses fonctions aux écrans par `offrirAuxEcrans` (core-1.js) : la liste du socle ne nomme pas celles de la paie.
+
+## La déclaration annuelle de l'employeur et ses fichiers (1.390.417)
+
+Chaque année, avant le 30 avril, l'employeur dit à l'administration ce qu'il a versé et retenu, à ses salariés et à ses fournisseurs. SkanFact
+écrit les fichiers qu'elle lit ; il ne dépose rien. Le calcul est au moteur (`moteur/employeur.ts`), la lecture au serveur
+(`serveur/paie/employeur.ts`, et `serveur/achats/employeur.ts` pour les fournisseurs).
+
+**La source** : le cahier des charges « Années 2025 » (EMPCCA_25V3, jibaya.tn), lu le 24/12/2026. Les positions imprimées pour l'en-tête du
+récapitulatif s'y chevauchent : on suit les longueurs du même tableau, que confirme l'outil de contrôle publié pour 2024. Le cahier de 2026
+n'est pas paru : les chiffres de 2026 se lisent, ses fichiers se refusent, en le disant.
+
+- **Les salariés** (annexe I) : une ligne par personne qui a un bulletin dans l'année. Son imposable après la CNSS, son impôt, sa contribution
+  sociale, son net ; sa période (son entrée, sa sortie) et ses enfants du dernier bulletin. Un mois passé sans bulletin se dit.
+- **Les fournisseurs** (annexes II et V) : les retenues sont **celles des certificats TEJ** (`moteur/tej.ts`), jamais refaites. L'année est la
+  somme de ses douze mois, au millime ; un essai de 2 000 factures tirées au hasard le tient. La nature de l'achat donne sa colonne et sa
+  ligne, selon que c'est une société ou une personne (`CAHIER_2025.places`).
+- **Un honoraire de décembre pas encore payé se déclare aussi**, comme les commissions, les courtages et le travail occasionnel : son montant,
+  rien de retenu, et rien au récapitulatif. Payé en janvier, il revient l'année d'après avec sa retenue.
+- **Rien ne se tait** : une facture sans nature, ou dont la nature ne va pas à cette personne, sort dans « à classer » ; un fournisseur
+  étranger, dans « hors », à déclarer à la main. Lignes + à classer + hors = la retenue de l'année au livre.
+- **Le récapitulatif ne s'écrit pas** tant que des retenues restent à déclarer à la main : il annoncerait un total faux. Les annexes, elles,
+  partent.
+- **Ce qui manque retient les fichiers** et se nomme à sa ligne : la situation de famille (`situationFamiliale` sur la fiche du salarié :
+  `celibataire`, `marie`, `divorce`, `veuf`), la carte d'identité ou de séjour (`pieceType` : `sejour`), le matricule d'un fournisseur ou sa
+  lettre-clé, que ses sept chiffres donnent (`cleDuMatricule`). Un emploi ou une adresse vides se signalent seulement.
+- **Qui** : deux moitiés, deux droits. Les salaires suivent la paie, les fournisseurs suivent les livres ; une moitié qu'on ne voit pas sort à
+  `null`, jamais vide. Le récapitulatif et les fichiers demandent les deux. Chaque lecture laisse sa trace.
+- **Les adresses** : `GET /entreprises/:entreprise/paie/employeur/:annee` (les lignes, ce qui manque, le récapitulatif) et
+  `…/:annee/fichiers` (les fichiers : `DECEMP_25`, `ANXEMP_1_25_1`, `ANXEMP_2_25_1`, `ANXEMP_5_25_1`, ceux qui portent une ligne).
+- **Reste à faire** : l'écran (« Déclaration annuelle d'employeur » de la Paie, les deux champs de la fiche du salarié), dessiné et montré avant
+  d'être construit.
+
+**À VÉRIFIER** avec un comptable : l'imposable avant les abattements ; le montant brut toutes taxes et hors timbre ; la durée en jours du
+calendrier ; le net servi d'un honoraire payé sans retenue ; les charges impayées hors du récapitulatif ; l'activité d'un bénéficiaire (le nom de
+la nature) ; le type 0 d'un impayé (l'outil de 2024 le refuse, le cahier de 2025 le demande) ; le libellé de la ligne 132 ; les fournisseurs
+étrangers (annexe IV, à la main) ; la date du 30 avril (art. 55) ; qui doit déposer par fichier.
+
+Tests : `tests/moteur/employeur-1390-417.test.ts`, `tests/achats/employeur-1390-417.test.ts`.

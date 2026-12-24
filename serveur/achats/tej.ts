@@ -34,22 +34,26 @@ const estNature = (n: unknown): n is Ligne => {
   return typeof x.code === 'string' && typeof x.libelle === 'string' && typeof x.tej === 'string' && Number.isInteger(x.taux);
 };
 // Les natures en vigueur le dernier jour du mois. `null` : la règle n'est pas posée (« non renseigné »), rien ne se prépare.
-async function naturesDuMois(tx: Transaction, entreprise: string, mois: string): Promise<Ligne[] | null> {
+export async function naturesDuMois(tx: Transaction, entreprise: string, mois: string): Promise<Ligne[] | null> {
   const dernier = new Date(Date.parse(`${leMoisSuivant(mois)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const r = await regle(tx, entreprise, 'retenue.natures', dernier);
   return r && Array.isArray(r.valeur) ? r.valeur.filter(estNature) : null;
 }
 
-async function famillesDuMois(tx: Transaction, entreprise: string, mois: string): Promise<{ familles: FamilleRetenue[]; refs: Map<string, string | null>; fournisseurs: Map<string, { id: string; ref: string | null; nom: string }> }> {
-  const db = requetes(tx), du = `${mois}-01`, au = leMoisSuivant(mois);
-  // Les factures réglées ce mois-là, elles ou ce qui s'y rattache, et celles qu'un avoir de ce mois diminue ; seulement si une
+export type FamillesLues = { familles: FamilleRetenue[]; refs: Map<string, string | null>; fournisseurs: Map<string, { id: string; ref: string | null; nom: string }> };
+// Du premier jour d'une période au lendemain de son dernier. `dues` : les natures qui se déclarent aussi sans avoir été payées
+// ni retenues (la déclaration annuelle de l'employeur) ; TEJ n'en demande aucune.
+export async function famillesDeLaPeriode(tx: Transaction, entreprise: string, du: string, au: string, dues: string[] = []): Promise<FamillesLues> {
+  const db = requetes(tx);
+  // Les factures réglées dans la période, elles ou ce qui s'y rattache, et celles qu'un avoir de ces jours-là diminue ; seulement si une
   // retenue y est née.
   const tetes = (await sql<{ tete: string }>`
     select distinct coalesce(p.lie, p.id) tete from achats.piece p
      where p.entreprise = ${entreprise}
-       and (exists (select 1 from achats.reglement r where r.piece = p.id and r.date_reglement >= ${du}::date and r.date_reglement < ${au}::date)
-            or (p.nature = 'avoir' and p.date_piece >= ${du}::date and p.date_piece < ${au}::date))
-       and exists (select 1 from achats.piece x where x.entreprise = p.entreprise and (x.id = coalesce(p.lie, p.id) or x.lie = coalesce(p.lie, p.id)) and x.retenue <> 0)`
+       and (((exists (select 1 from achats.reglement r where r.piece = p.id and r.date_reglement >= ${du}::date and r.date_reglement < ${au}::date)
+              or (p.nature = 'avoir' and p.date_piece >= ${du}::date and p.date_piece < ${au}::date))
+             and exists (select 1 from achats.piece x where x.entreprise = p.entreprise and (x.id = coalesce(p.lie, p.id) or x.lie = coalesce(p.lie, p.id)) and x.retenue <> 0))
+            or (p.lie is null and p.nature_rs = any(${dues}::text[]) and p.date_piece >= ${du}::date and p.date_piece < ${au}::date))`
     .execute(db)).rows.map((r) => r.tete);
   if (!tetes.length) return { familles: [], refs: new Map(), fournisseurs: new Map() };
   const pieces = await db.selectFrom('achats.piece as p').innerJoin('socle.devise as d', 'd.code', 'p.devise')
@@ -109,7 +113,7 @@ const contenuDe = (d: Depot) => d.certificats as unknown as ContenuTej;
 
 async function lireMois(tx: Transaction, entreprise: string, mois: string) {
   const natures = await naturesDuMois(tx, entreprise, mois);
-  const { familles, refs, fournisseurs } = await famillesDuMois(tx, entreprise, mois);
+  const { familles, refs, fournisseurs } = await famillesDeLaPeriode(tx, entreprise, `${mois}-01`, leMoisSuivant(mois));
   const m = moisTej(mois, familles, (natures ?? []).map((n): NatureRetenue => ({ code: n.code, tej: n.tej, taux: BigInt(n.taux) })));
   const declarant = await declarantDe(tx, entreprise);
   const depots = await depotsDuMois(tx, entreprise, mois);
