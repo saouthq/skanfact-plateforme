@@ -120,6 +120,19 @@ describe('plusieurs caisses, au serveur', () => {
     for (const x of [nadia.jeton, mouna.jeton]) expect(await dernier(x)).toMatchObject({ compte: '20.000', attendu: '22.000', ecart: '-2.000', caisse: 'Terrasse' });
   });
 
+  it('deux caisses ouvertes : l\'avance d\'un salarié prise dans le tiroir de la Terrasse ne sort que de son Z', async () => {
+    const { nadia, sami, mouna, ent, caisses, ouvrir, fermer } = await boutique();
+    expect((await ouvrir(sami.jeton, '20')).statut).toBe(200);
+    const t = (await appeler('POST', caisses, nadia.jeton, { nom: 'Terrasse' })).corps as { id: string; compte: { cle: string } };
+    expect((await ouvrir(mouna.jeton, '30', t.id)).statut).toBe(200);
+    expect((await appeler('POST', `/entreprises/${ent}/dossier-v10`, nadia.jeton, { changements: [
+      { collection: 'employees', cle: 'e1', rang: 0, revision: null, contenu: { id: 'e1', name: 'Karim Essai', grossSalary: 900, contract: 'cdi', hireDate: '2025-01-01', headOfFamily: false, children: 0, method: 'especes' } },
+      { collection: 'advances', cle: 'a1', rang: 1, revision: null, contenu: { id: 'a1', employeeId: 'e1', date: aujourdhui, amount: 12, monthly: 10, accountId: t.compte.cle, method: 'especes' } },
+    ] })).statut).toBe(200);
+    expect((await fermer(sami.jeton, '20')).z).toMatchObject({ caisse: 'Caisse', sorties: '0.000', attendu: '20.000', ecart: '0.000' });
+    expect((await fermer(mouna.jeton, '18')).z).toMatchObject({ caisse: 'Terrasse', sorties: '12.000', attendu: '18.000', ecart: '0.000' });
+  });
+
   it('une caisse se renomme et se retire : jamais ouverte, jamais la dernière ; une facture ne prend pas sa série', async () => {
     const { nadia, sami, caisses, etat, ouvrir, fermer, vendre } = await boutique();
     const id = String((await appeler('POST', caisses, nadia.jeton, { nom: 'Étage' })).corps.id);

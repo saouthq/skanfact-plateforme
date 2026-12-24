@@ -200,6 +200,16 @@ describe('le fond d\'une ouverture, dans la Trésorerie', () => {
     const v = (await deux.mouvements()).find((m) => m.cle === `fond-${String(h.id)}`) as unknown as { cle: string; revision: number; contenu: Json };
     await deux.envoyer([{ collection: 'movements', cle: v.cle, rang: 0, revision: v.revision, contenu: { ...v.contenu, amount: 90 } }]);
     expect(await deux.fermer(deux.ines, '50')).toMatchObject({ attendu: '50.000', ecart: '0.000' });
+    // Dits « apportés par le gérant », puis corrigés une fois le rez-de-chaussée ouvert : ils venaient de lui. Rien ne le marque, seule
+    // l'heure des deux ouvertures dit que ce tiroir s'est compté sans eux.
+    const trois = await boutique();
+    const troisieme = String((await appeler('POST', `/entreprises/${trois.ent}/caisse/caisses`, trois.salma, { nom: 'Étage' })).corps.id);
+    const g = await trois.ouvrir(trois.rania, '100', 'apport', troisieme);
+    await trois.ouvrir(trois.ines, '50');
+    const w = (await trois.mouvements()).find((m) => m.cle === `fond-${String(g.id)}`) as unknown as { cle: string; revision: number; contenu: Json };
+    expect(w.contenu).toMatchObject({ kind: 'apport', ouvertureDe: `caisse-${troisieme}` });
+    await trois.envoyer([{ collection: 'movements', cle: w.cle, rang: 0, revision: w.revision, contenu: { ...w.contenu, kind: 'virement', accountId: 'k-caisse', versAccountId: `caisse-${troisieme}` } }]);
+    expect(await trois.fermer(trois.ines, '50')).toMatchObject({ attendu: '50.000', ecart: '0.000' });
   });
 
   it('un écran d\'avant n\'envoie pas d\'origine : rien ne s\'écrit deux fois ; un manque dit à l\'ouverture sort contre le 658', async () => {

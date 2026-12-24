@@ -161,6 +161,8 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
     await p.locator('#modal-root').getByRole('button', { name: 'Supprimer', exact: true }).click();
     await expect.poll(adresse, { timeout: 10_000 }).not.toBe(facture);
     expect(await ecart()).toBe(false);
+    const auRayon = async () => (await admin.query<{ s: string }>(`select contenu->>'status' s from socle.dossier_v10 where entreprise = $1 and collection = 'serials' order by cle`, [ent])).rows.map((x) => x.s);
+    await expect.poll(auRayon, { timeout: 10_000 }).toEqual(['stock', 'stock']);
     await p.evaluate(() => { location.hash = '#/stock'; });
     await p.locator('#st-tabs button[data-tab="series"]').click({ timeout: 15_000 });
     await expect.poll(async () => (net(await p.locator('#st-body').innerText()).match(/En stock/g) ?? []).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);

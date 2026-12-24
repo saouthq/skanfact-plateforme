@@ -239,6 +239,8 @@ describe('les Messages du Cabinet, à la souris', () => {
     await expect.poll(async () => net(await p.locator('.msg-filtres').innerText()), { timeout: 15_000 }).toBe('À traiter 1 Attend le client 0 Tout 1');
 
     // ── « Me le remontrer demain » : elle quitte mon « À traiter » ; tout le monde a sa réponse ─────────────────────
+    // Le menu se compose à l'ouverture : la conversation relue d'abord (la liste, à gauche, peut l'être avant elle).
+    await expect.poll(async () => net(await p.locator('.msg-tete-etat').innerText()), { timeout: 15_000 }).toMatch(/^À traiter/);
     await p.getByRole('button', { name: 'Les autres gestes de cette conversation' }).click();
     await p.getByRole('menuitem', { name: /^Me le remontrer demain/ }).click();
     await expect.poll(async () => net(await p.locator('.msg-tete-etat').innerText()), { timeout: 15_000 }).toMatch(/^Plus tard · \S+ \d\d\/\d\d$/);

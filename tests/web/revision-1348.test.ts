@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { chromium, type Browser } from 'playwright-core';
+import { chromium, type Browser, type Route } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
@@ -292,6 +292,9 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
       const lire = () => { const t = ((document.querySelector('#view') as HTMLElement | null)?.innerText ?? '').replace(/\s+/g, ' '); if (t.includes('Pâtisserie Un') && t.includes('2 222,200')) w.melanges++; };
       new MutationObserver(lire).observe(document.body, { childList: true, subtree: true });
     });
+    // La liasse de l'autre met une seconde à arriver : sans cela, le mélange ne durait qu'un instant, vu une fois sur quatre de moins.
+    const traine = (r: Route) => new Promise((ok) => setTimeout(ok, 1_000)).then(() => r.continue()).catch(() => undefined);
+    await p.route((u) => u.pathname.includes(un) && u.pathname.includes('annuel'), traine);
     await p.goto(page(un, 'liasse'));
     await expect.poll(vue, { timeout: 15_000 }).toContain('1 111,100');
     expect(await vue()).not.toContain('2 222,200');

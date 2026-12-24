@@ -180,6 +180,9 @@ describe('une page d\'une version, un serveur de la suivante', () => {
     const v = await ouvrir(mien, ent, '#/doc/new/devis');
     if (!(await v.p.locator('[data-k=label]').count())) await v.p.locator('#ed-ajout').press('Enter');
     await designation(v.p).fill('Livraison du vendredi');
+    // Une ligne de plus redessine les autres : plus aucune case ne porte la trace de ce qu'on y a écrit, seul le devis le sait.
+    await v.p.locator('#ed-ajout').press('Enter');
+    await expect.poll(() => v.p.locator('[data-k=label]').count()).toBe(2);
     await v.p.locator('#ed-garde:not([hidden])').waitFor({ timeout: 15_000 });
     publier();
     await palette(v.p, 'Nouveau salarié');

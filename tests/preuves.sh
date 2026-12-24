@@ -37709,7 +37709,9 @@ prouver $'V19K les espèces de la deuxième caisse vont dans le tiroir de la pre
 prouver $'V19L la deuxième caisse numérote dans la série de la première' serveur/v10/routes.ts \
   $'serieTicket: session.prefixe' $'serieTicket: \'TIC\'' $'deux caisses ouvertes en même temps : chacune sa série'
 prouver $'V19M l\'argent d\'un tiroir compté dans le Z d\'un autre' serveur/caisse/sortie.ts \
-  $'tiroir: await compteDuTiroir(tx, ent, s.compte) });' $'tiroir: await compteDuTiroir(tx, ent) });' $'deux caisses ouvertes en même temps : chacune sa série'
+  $'const compte = await compteDuTiroir(tx, ent, k.compte);' $'const compte = await compteDuTiroir(tx, ent);' $'deux caisses ouvertes en même temps : chacune sa série'
+prouver $'V19Mb une avance prise dans un tiroir sort du Z d\'un autre' serveur/caisse/sortie.ts \
+  $'tiroir: await compteDuTiroir(tx, ent, s.compte) });' $'tiroir: await compteDuTiroir(tx, ent) });' $'l\'avance d\'un salarié prise dans le tiroir de la Terrasse'
 prouver $'V19N une caisse libre ne se propose pas quand une autre est tenue' serveur/caisse/routes.ts \
   $'return libre ? undefined : s;' $'return s;' $'deux caisses ouvertes en même temps : chacune sa série'
 prouver $'V19O une caisse ouverte se retire' serveur/caisse/caisses.ts \
