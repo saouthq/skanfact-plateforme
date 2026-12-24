@@ -14668,7 +14668,7 @@
             ${field(lbl('Seuil d\'alerte', 'stk.min'), 'minStock', it.minStock || 0, 'number', 'step="0.01" min="0" class="num"')}
             ${field(lbl('Stock à atteindre (facultatif)', 'stk.cible'), 'stockCible', it.stockCible || '', 'number', 'step="0.01" min="0" class="num" placeholder="le seuil"')}
             ${/* (1.390.408) Seulement avec deux dépôts : le minimum que chacun doit garder. */''}${C.depotsDe(data).length > 1 ? `<div class="field span-2" id="cat-depots">${lbl('Minimum par dépôt (facultatif)', 'stk.depots')}
-              <div class="grid-2">${C.depotsDe(data).map(d => `<label class="field">${h(d.nom)}<input type="number" step="0.01" min="0" class="num" data-seuil-depot="${h(d.id)}" value="${h((it.seuilsDepots || {})[d.id] || '')}" placeholder="aucun"></label>`).join('')}</div></div>` : ''}
+              <div class="grid-2">${C.depotsDe(data).map(d => `<label class="field">${h(d.nom)}<input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-seuil-depot="${h(d.id)}" value="${h(frChiffre((it.seuilsDepots || {})[d.id] || ''))}" placeholder="aucun"></label>`).join('')}</div></div>` : ''}
             ${field(lbl('Emplacement', 'stk.location'), 'location', it.location || '', 'text', 'placeholder="Étagère A, réserve…"')}
             ${field(lbl('Lot du départ (si suivi par lot)', 'lot.initial'), 'initialLot', it.initialLot || '', 'text', already && already.moves.length > 1 ? 'disabled' : '')}
             ${field(lbl('Péremption du départ', 'lot.peremption'), 'initialPeremption', it.initialPeremption || '', 'date', already && already.moves.length > 1 ? 'disabled' : '')}
@@ -14976,7 +14976,7 @@
             initialQty: Number(v.initialQty) || 0, initialCost: Number(v.initialCost) || 0,
             initialDate: it.initialDate || C.today() });
           if ($('#cat-depots', root)) {
-            const seuils = Object.fromEntries($$('[data-seuil-depot]', root).map(x => [x.dataset.seuilDepot, Number(x.value) || 0]).filter(([, n]) => n > 0));
+            const seuils = Object.fromEntries($$('[data-seuil-depot]', root).map(x => [x.dataset.seuilDepot, lireMontant(x.value)]).filter(([, n]) => n > 0));
             if (Object.keys(seuils).length) it.seuilsDepots = seuils; else delete it.seuilsDepots;
           }
           if (photo) it.photo = photo; else delete it.photo;

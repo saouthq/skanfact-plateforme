@@ -41376,6 +41376,8 @@ prouver $'V62ZC — le minimum tapé se perd' modules/socle/ecrans/entreprise/ap
   $'if (Object.keys(seuils).length) it.seuilsDepots = seuils; else' $'if (false) it.seuilsDepots = seuils; else' $'le minimum d\'un dépôt se tape sur la fiche'
 prouver $'V62ZD — le minimum vidé reste' modules/socle/ecrans/entreprise/app-1.js \
   $'it.seuilsDepots = seuils; else delete it.seuilsDepots;' $'it.seuilsDepots = seuils;' $'le minimum d\'un dépôt se tape sur la fiche'
+prouver $'V72ZW — un minimum à virgule se perd' modules/socle/ecrans/entreprise/app-1.js \
+  $'[x.dataset.seuilDepot, lireMontant(x.value)]' $'[x.dataset.seuilDepot, Number(x.value) || 0]' $'le minimum d\'un dépôt se tape sur la fiche'
 prouver $'V62ZE — un seul dépôt, et la question se pose' modules/socle/ecrans/entreprise/app-1.js \
   $'${C.depotsDe(data).length > 1 ? `<div class="field span-2" id="cat-depots">' $'${C.depotsDe(data).length > 0 ? `<div class="field span-2" id="cat-depots">' $'le minimum d\'un dépôt se tape sur la fiche'
 prouver $'V62ZF — un scan tait les jours qu\'il reste' modules/socle/ecrans/entreprise/scannette.js \

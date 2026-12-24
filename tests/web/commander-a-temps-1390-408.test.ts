@@ -121,6 +121,12 @@ describe('commander à temps, à l\'écran', () => {
     await expect.poll(() => texte(p, '#art-depot-bas')).toBe('Dépôt de Sfax : 0 pour un minimum de 25. Dépôt principal peut lui en donner 25.');
     await ouvrir();
     expect([await champ('principal').inputValue(), await champ('sfax').inputValue()]).toEqual(['', '25']);
+    // (1.390.418) Un minimum à virgule (des mètres, des kilos) s'écrit et se relit en français.
+    await champ('sfax').fill('2,5');
+    await garder();
+    await expect.poll(() => texte(p, '#art-depot-bas')).toContain('pour un minimum de 2,5');
+    await ouvrir();
+    expect(await champ('sfax').inputValue()).toBe('2,5');
     await champ('sfax').fill('');
     await garder();
     await expect.poll(() => p.locator('#art-depot-bas').count()).toBe(0);

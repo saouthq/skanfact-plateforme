@@ -17,24 +17,26 @@ describe('1.390.391 : la relecture des ventes', () => {
     const { p, erreurs, toast } = await a.ouvrir(jeton, ent, '#/doc/d1');
     // Une liaison lente : l'enregistrement est encore en route quand le lien se demande. (1.390.412) Tant qu'on le retient, la page
     // ne demande pas le lien : c'est elle qu'on regarde, pas la réponse du serveur, qu'une machine lente donnait trop tard.
-    let laisserPartir = () => {}, enRoute = () => {};
-    const retenu = new Promise<void>((ok) => { laisserPartir = ok; }), parti = new Promise<void>((ok) => { enRoute = ok; });
-    await p.route('**/dossier-v10', async (route) => {
-      if (route.request().method() === 'POST') { enRoute(); await retenu; }
-      await route.continue();
+    // (1.390.418) L'envoi se retient DANS la page. Retenu par `route`, un envoi qui survit à la page (`keepalive`) ne lui rendait pas
+    // toujours sa réponse sur GitHub : elle l'attendait sans fin.
+    type Porte = Window & { porte: { ouvrir: () => void; envois: number } };
+    await p.evaluate(() => {
+      const vrai = window.fetch.bind(window), porte = { ouvrir: () => {}, envois: 0 };
+      const ouverte = new Promise<void>((ok) => { porte.ouvrir = ok; });
+      (window as unknown as Porte).porte = porte;
+      window.fetch = async (u, o) => { if (o?.method === 'POST' && String(u).endsWith('/dossier-v10')) { porte.envois++; await ouverte; } return vrai(u, o); };
     });
     const liens: string[] = [];
     p.on('request', (r) => { if (r.url().endsWith('/espace/liens')) liens.push(r.method()); });
     await p.locator('#lines input[data-k=unitPrice]').first().fill('250');
     await p.locator('#save').click();
     await expect.poll(toast, { timeout: 15_000 }).toMatch(/enregistré/i);
-    await parti;
+    await expect.poll(() => p.evaluate(() => (window as unknown as Porte).porte.envois), { timeout: 15_000 }).toBeGreaterThan(0);
     const demande = p.evaluate(() => (window as unknown as { skanfact: { ajouterLien: (...x: unknown[]) => Promise<string> } }).skanfact
       .ajouterLien({ id: 'd1', type: 'devis', clientId: 'c-olive' }, 'email', '', false, false));
     await p.waitForTimeout(1_000);
     expect(liens).toEqual([]);
-    laisserPartir();
-    // Enregistré : lu dans la base. L'envoi survit à la page (`keepalive`), et le Chromium de GitHub n'en annonce pas toujours la réponse.
+    await p.evaluate(() => { (window as unknown as Porte).porte.ouvrir(); });
     await expect.poll(async () => JSON.stringify((await a.admin.query("select contenu -> 'lines' -> 0 -> 'unitPrice' p from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and cle = 'd1'", [ent])).rows[0]?.p), { timeout: 30_000 }).toContain('250');
     const lien = await demande;
     const vu = (await a.api('POST', '/espace', undefined, { jeton: lien.split('#')[1] })).corps;
