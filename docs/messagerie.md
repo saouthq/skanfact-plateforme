@@ -77,6 +77,27 @@ transaction). La boîte du cabinet a « Demander à plusieurs clients… » : le
 envoyés à chaque client coché, chacun dans son fil (jamais un fil commun : un client ne voit pas les autres) ; un client
 qui refuse (mandat arrêté entre-temps) est nommé, les autres partent et leur case se décoche.
 
+**M4 ter bis. La demande du mois** (1.390.415). Le cabinet refaisait chaque mois la même demande à tout le monde, et un
+client qui avait tout envoyé la recevait aussi. « La demande de novembre » lit les livres de chaque client et prépare un
+message par client, avec **seulement ce qui lui manque**, déjà coché ; le comptable relit, décoche, envoie. Rien ne part
+sans lui.
+- **D'où ça s'ouvre** : la ligne du tableau de bord (« À voir », tant qu'il reste un client à qui l'envoyer), le bouton
+  des Relances, le menu « ⋯ » des Messages. Le mois : le dernier fini, ou l'un des cinq d'avant.
+- **Ce qui manque** (`GET /cabinets/:cabinet/manques?mois=`, une lecture ; puis `demandeDuMois`, cabcore.js) : ses ventes
+  et ses achats quand son mois est vide (il les enregistre, il ne les envoie pas : c'est le message qui le dit) ; le
+  relevé de chaque banque dont ses livres ont déjà un relevé d'avant, et rien ce mois-là ; l'achat saisi sans
+  justificatif ; le paiement du relevé que rien n'explique (ni écriture, ni question), une fois le rapprochement commencé,
+  jamais des frais, un salaire ou un impôt, qui n'ont pas de facture.
+- **Ce qui ne se coche pas** : ce qui est déjà demandé (« déjà demandé, pour le 26/12 »), un relevé reçu et pas encore
+  importé, tout ce qui concerne un client qui vient d'envoyer des pièces (on les classe d'abord), qui a promis une date ou
+  qu'on a relancé aujourd'hui. Ce que le comptable décoche en envoyant reste « laissé de côté le … » (gardé sur ce poste)
+  et se recoche d'un geste.
+- **Qui n'y est pas** : un client tenu au cabinet (il n'a pas de conversation), un client confié pour sa seule paie, un mois
+  d'avant la mission. Un client à jour est nommé en bas, sans message.
+- **Ce qui part** : dans la conversation, le mot commun ({client} devient son prénom, {mois} le mois), puis une demande datée
+  par pièce, dix au plus ; elles se suivent et se relancent comme les autres (M4 bis). L'envoi se note comme une relance du
+  mois. Un envoi raté garde son client dans la fenêtre, avec son motif ; les autres ne repartent pas.
+
 **M4 quater. Le cabinet agit sur ce qu'il reçoit** (1.116.0). Une pièce citée par le client (« Achat F-8841 ») a
 « Ouvrir » chez le cabinet aussi : les livres du client, au livre-journal, son numéro cherché, brouillard compris (le
 Cabinet ne voit pas la facture elle-même, mais ses écritures ; un devis n'en a pas, une pièce sans numéro non plus : on

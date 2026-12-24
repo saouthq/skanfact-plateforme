@@ -68,6 +68,9 @@
     ecrire: (/** @type {{ sujet: string, texte: string, version?: string | null, page?: string | null }} */ d) => appel('POST', `${base}/support`, d),
     attente: () => appel('GET', `${base}/support/attente`),
   });
+  // (1.390.415) La demande du mois : ce qui manque à chaque dossier pour ce mois (serveur/cabinet/manques.ts). Une lecture ;
+  // la demande, elle, part par la conversation (`relancerDossier`).
+  w.cabinet.manques = (/** @type {string} */ mois) => appel('GET', `${base}/manques?mois=${mois}`);
   // (1.333.0) Réglages › Données et sécurité › Tes données : ce que la veille du serveur a vu des copies (base 0207), dit par
   // le module partagé avec l'entreprise (plateforme/sauvegardes.js). Une lecture refusée se dit à la place du panneau.
   w.cabinet.dessinerSauvegardes = async (/** @type {HTMLElement} */ el) => {

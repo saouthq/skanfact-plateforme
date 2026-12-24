@@ -81,6 +81,7 @@ import { routesAchats } from './achats/routes.ts';
 import { declarerGestesCompta } from './compta/gestes.ts';
 import { routesCabinet } from './cabinet/routes.ts';
 import { routesClasseur } from './cabinet/classeur.ts';
+import { routesManques } from './cabinet/porte.ts';
 import { routesCompta } from './compta/routes.ts';
 import { declarerGestesPaie } from './paie/gestes.ts';
 import { routesPaie } from './paie/routes.ts';
@@ -309,7 +310,7 @@ export function routesDuServeur(ctx: Contexte, options: { veille: string | null;
   declarerGestesMessagerie();
   declarerGestesSupport();
   return [...routesSocle(ctx), ...routesLienDuMois(ctx), ...routesGroupe(ctx), ...routesVentes(ctx), ...routesCaisse(), ...routesAchats(ctx), ...routesPaie(ctx), ...routesCompta(ctx),
-    ...routesCabinet(ctx), ...routesClasseur(ctx), ...routesV10(ctx), ...routesPiecesJointes(), ...routesPartenaires(ctx), ...routesMessagerie(ctx), ...routesSupport(ctx), ...routesSauvegardes(ctx), ...routesAbonnement(ctx), ...routesAbonnementCabinet(ctx), ...routesConsole(ctx, options),
+    ...routesCabinet(ctx), ...routesClasseur(ctx), ...routesManques(), ...routesV10(ctx), ...routesPiecesJointes(), ...routesPartenaires(ctx), ...routesMessagerie(ctx), ...routesSupport(ctx), ...routesSauvegardes(ctx), ...routesAbonnement(ctx), ...routesAbonnementCabinet(ctx), ...routesConsole(ctx, options),
     ...routesMessageClients(ctx.maintenant), ...routesLectureSeule(ctx), ...routesVersionMinimale(ctx), ...routesReglagesDistants(ctx), ...routesAdressesConsole(ctx), ...routesNouveautes(ctx), ...routesPdf(ctx)];
 }
 

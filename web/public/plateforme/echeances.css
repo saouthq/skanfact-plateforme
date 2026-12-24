@@ -241,6 +241,37 @@
 #modal-root .dm-carte small { color: var(--sb-gris-2); font-size: 12px; }
 #modal-root .dm-apercu.vide .dm-carte > span > span { color: var(--sb-gris-2); font-style: italic; }
 #modal-root .dm-ic { color: var(--sb-sarcelle-texte); }
+/* (1.390.415) La demande du mois : à gauche les clients et ce qui leur manque, à droite le mot et ce que recevra le premier. */
+#modal-root .dmo-corps { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+#modal-root .dmo-qui, #modal-root .dmo-mot { display: grid; gap: 10px; min-width: 0; align-content: start; }
+#modal-root .dmo-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#modal-root .dmo-champs .field, #modal-root .dmo-mot .field { margin: 0; }
+#modal-root .dmo-liste { display: grid; gap: 8px; align-content: start; min-height: 220px; max-height: 46vh; overflow: auto; padding-inline-end: 4px; }
+#modal-root .dmo-vide { padding: 26px 8px; text-align: center; font-size: 13px; }
+#modal-root .dmo-c { border: 1px solid var(--sb-trait); border-radius: 12px; }
+#modal-root .dmo-c.on { border-color: color-mix(in srgb, var(--sb-sarcelle) 45%, var(--sb-trait)); }
+#modal-root .dmo-c input { width: 16px; height: 16px; margin: 0; accent-color: var(--sb-sarcelle); flex: none; }
+#modal-root .dmo-ct { display: flex; gap: 10px; align-items: center; padding: 9px 12px; cursor: pointer; }
+#modal-root .dmo-ct .marque-s { width: 28px; height: 28px; flex: none; border-radius: 8px; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 11px; }
+#modal-root .dmo-ct > span:last-child { display: grid; min-width: 0; }
+#modal-root .dmo-ct b { font-size: 13.5px; }
+#modal-root .dmo-c small { font-size: 12px; color: var(--sb-gris); }
+#modal-root .dmo-is { display: grid; padding: 0 12px 8px 38px; }
+#modal-root .dmo-i { display: flex; gap: 9px; align-items: flex-start; padding: 5px 0; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+#modal-root .dmo-i input { margin-top: 2px; }
+#modal-root .dmo-i small { display: block; }
+#modal-root .dmo-i:not(:has(input:checked)) > span { color: var(--sb-gris); }
+#modal-root .dmo-mot .dm-apercu { margin-top: 2px; max-height: 38vh; overflow: auto; }
+#modal-root .dmo-msg { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--sb-doux); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  #modal-root .dmo-corps { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #modal-root .dmo-champs { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  #modal-root .dmo-liste, #modal-root .dmo-mot .dm-apercu { max-height: none; min-height: 0; overflow: visible; }
+  #modal-root .dmo-ct, #modal-root .dmo-i { min-height: 44px; }
+  #modal-root .dmo-i { align-items: center; }
+  #modal-root .dmo-i input { margin-top: 0; }
+  #modal-root .dmo-c input { width: 20px; height: 20px; }
+}
 /* (1.190.0) Le questionnaire demandé au client : le geste en tête du panneau, les questions qui partent à cocher, la réponse arrivée. */
 .rv-qq-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 10px; }
 .rv-qq-tete .btn svg { vertical-align: -2px; }

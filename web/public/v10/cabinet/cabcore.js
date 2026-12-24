@@ -2026,6 +2026,66 @@
     return i && i === mots.length - 1 ? `${mots[i - 1]} ${mots[i]}` : mots[i] || '';
   }
 
+  // ---------- la demande du mois (1.390.415 ; docs/messagerie.md, « La demande du mois ») ----------
+  // Un message par client, avec seulement ce qui lui manque. Le serveur a lu ses livres (serveur/cabinet/manques.ts) ; ici, ce
+  // que ça devient : des pièces nommées comme il les cherchera, cochées d'avance, sauf ce qu'on lui a déjà demandé et ce qu'il
+  // a déjà envoyé. `o` : { mois ; livres : son mois manque-t-il (la règle des Relances) ; relance : le jour où on le lui a déjà
+  // dit ; demandes : les siennes ; connue(libellé, montant) : une règle du cabinet sait déjà où va ce paiement ; laisses : ce
+  // que le comptable a décoché en envoyant ce mois-là, clé → jour : ça ne se repropose pas chaque matin, mais se recoche }.
+  const netDemande = s => sansAccents(s).replace(/\s+/g, ' ').trim();
+  const dinarsDe = millimes => { const n = Math.abs(Math.trunc(Number(millimes) || 0)); return `${String(Math.floor(n / 1000)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')},${String(n % 1000).padStart(3, '0')}`; };
+  const jourDuMois = iso => `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}`;
+  // Ce que la banque ou l'État prélève n'a pas de facture : le demander au client ferait chercher un papier qui n'existe pas.
+  const SANS_FACTURE = /\b(?:frais|commissions?|agios?|interets?|tenue de compte|retraits?|dab|gab|salaires?|paies?|cnss|impots?|recette des finances|tva|timbres?|(?:echeances?|remboursements?) (?:de |du |d')?(?:credit|pret|emprunt|leasing))\b/;
+  const PIECES_PAR_ENVOI = 10; // la limite du serveur pour un message (serveur/messagerie/routes.ts)
+  function demandeDuMois(lu, o) {
+    const mois = String(o.mois), nom = monthLabel(mois).split(' ')[0], deNom = de(nom), items = [];
+    const ouvertes = (o.demandes || []).filter(x => x && !x.recueLe && (!x.demandeeLe || String(x.demandeeLe).slice(0, 7) >= mois)).map(x => ({ t: netDemande(x.texte), pour: x.pour }));
+    const deja = test => { const x = ouvertes.find(y => test(y.t)); return x ? `déjà demandé${x.pour ? `, pour le ${jourDuMois(x.pour)}` : ''}` : ''; };
+    const laisses = o.laisses || {};
+    const poser = (cle, sorte, texte, dit) => { const pourquoi = dit || (laisses[cle] ? `laissé de côté le ${jourDuMois(laisses[cle])}` : ''); items.push({ cle, sorte, texte, coche: !pourquoi, pourquoi }); };
+    // Ses ventes et ses achats : il les enregistre, il ne les envoie pas (1.334.0) ; c'est le message qui le lui dit.
+    if (o.livres) poser('livres', 'livres', `Ses ventes et ses achats ${deNom}`, o.relance ? `déjà demandé ${o.relance}` : '');
+    // Ses relevés. Autant de relevés reçus que de banques sans relevé : ils sont là, c'est au cabinet de les importer.
+    const absents = lu.releves || [], recus = Number(lu.relevesRecus) || 0;
+    const leMois = new RegExp(`\\b${sansAccents(nom)}\\b`);
+    const releve = (cle, banque, compte) => {
+      const b = netDemande(banque), autres = absents.map(r => netDemande(r.banque)).filter(x => x && x !== b);
+      poser(cle, 'releve', `Le relevé ${banque || 'bancaire'} ${deNom}${compte ? ` (compte ${compte})` : ''}`,
+        deja(t => t.includes('relev') && leMois.test(t) && ((b && t.includes(b)) || !autres.some(x => t.includes(x)))) || (recus ? `${pl(recus, 'relevé reçu', 'relevés reçus')}, à importer` : ''));
+    };
+    if (absents.length > recus) absents.forEach(r => releve(`r:${r.compte}`, r.banque, absents.some(x => x !== r && netDemande(x.banque) === netDemande(r.banque)) ? r.compte : ''));
+    else if (!absents.length && !recus && !lu.banques && (lu.banqueSuivie || !lu.livre)) releve('releve', '', '');
+    // Ses achats sans justificatif : nommés par leur numéro, sinon par leur montant et leur jour, ce à quoi l'application du
+    // client reconnaît la dépense quand la photo arrive (elle s'y joint au lieu de se compter deux fois).
+    const tousLesAchats = netDemande(`Les factures d'achat ${de(monthLabel(mois))} qui manquent`);
+    for (const a of lu.achats || []) {
+      const num = String(a.piece || '').trim(), qui = a.tiers ? ` ${String(a.tiers).slice(0, 60)}` : '', argent = dinarsDe(a.montant), jour = jourDuMois(a.le);
+      poser(`a:${a.ecriture}`, 'achat', num ? `La facture${qui} n° ${num} (${argent} DT, du ${jour})` : `Le justificatif de la dépense${qui} de ${argent} DT du ${jour}`,
+        deja(t => t === tousLesAchats || (num.length > 2 && t.includes(netDemande(num))) || (t.includes(netDemande(argent)) && t.includes(jour))));
+    }
+    // Les paiements du relevé que rien n'explique.
+    for (const p of lu.paiements || []) {
+      const lib = String(p.libelle || '').replace(/\s+/g, ' ').trim(), net = netDemande(lib), argent = dinarsDe(p.montant), jour = jourDuMois(p.le);
+      if (SANS_FACTURE.test(net) || (o.connue && o.connue(p.libelle, -Number(p.montant) / 1000))) continue;
+      const cheque = /\b(?:chq|cheque)/.test(net), n = cheque ? (/\d{3,}/.exec(lib) || /\d{3,}/.exec(String(p.reference || '')) || [''])[0] : '';
+      poser(`p:${p.ligne}`, 'paiement', cheque ? `La facture payée par le chèque${n ? ` n° ${n}` : ''} de ${argent} DT du ${jour}` : `La facture du paiement de ${argent} DT du ${jour}${lib ? ` (${lib.slice(0, 80)})` : ''}`,
+        deja(t => /\b(?:paiement|cheque)/.test(t) && t.includes(jour) && (!/\d,\d{3}/.test(t) || t.includes(netDemande(argent)))));
+    }
+    items.filter(x => x.sorte !== 'livres' && x.coche).slice(PIECES_PAR_ENVOI).forEach(x => { x.coche = false; x.pourquoi = `${PIECES_PAR_ENVOI} pièces au plus par envoi`; });
+    return items;
+  }
+  // Le message que reçoit UN client : le mot commun, puis ce que ses pièces demandent. {client} devient son prénom ; sans
+  // contact, « Bonjour {client}, » se dit « Bonjour, ». `o` : { prenom, mois, livres, pieces : combien }.
+  function messageDuMois(mot, o) {
+    const nom = monthLabel(o.mois).split(' ')[0], deNom = de(nom);
+    const dit = String(mot || '').replace(o.prenom ? /\{client\}/g : /\s*\{client\}/g, () => o.prenom || '').replace(/\bde \{mois\}/g, () => deNom).replace(/\{mois\}/g, () => nom).trim();
+    return [dit,
+      o.livres ? `Vos ventes et vos achats ${deNom} ne sont pas encore dans SkanFact : enregistrez-les, je les vois dès qu'ils y sont, sans rien avoir à m'envoyer.` : '',
+      o.pieces ? `Pour ${o.pieces > 1 ? 'chaque pièce demandée' : 'la pièce demandée'} ci-dessous, une photo ou un PDF suffit.` : '',
+      'Merci.'].filter(Boolean).join(' ');
+  }
+
   // 10.12.0 (U-07) — la palette connaît la comptabilité. « balance » rendait « Rien ne correspond. » :
   // elle ne cherchait que des clients, six pages et les panneaux des Réglages, alors que le comptable
   // passe ses journées dans les quatorze écrans d'un dossier. Chaque mot de la recherche désigne soit
@@ -2070,7 +2130,7 @@
     parNom,
     mailtoUrl, MONTHS_FR, DEFAULT_SAISIE, TVA_PERIODS, REGIMES, RELANCE_WAYS, GESTES_DE_SAISIE, toucheEnDouble,
     sansAccents, paletteCompta, motsDuNom, memeFournisseur, memeAchat, prenomDuContact,
-    guidesDuDossier, dateTapee,
+    guidesDuDossier, dateTapee, demandeDuMois, messageDuMois, PIECES_PAR_ENVOI,
     monthLabel, moisTape, moisAffiche, monthListLabel, missingLabel, addMonth, monthsBetween, moisDeTravail, moisADeclarer, today, de, libelleLot,
     cleEcheance, echeanceDeposee,
     FORMATS_COPIE, montantPortail, PORTAILS, dateLimiteDeclaration,

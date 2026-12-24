@@ -1624,7 +1624,7 @@
       e.stopPropagation();
       const ouvert = bm.parentElement.querySelector('.row-menu');
       if (ouvert) { ouvert.remove(); bm.setAttribute('aria-expanded', 'false'); return; }
-      const ITEMS = [['modeles', 'Les modèles de messages…', 'les phrases de l\'équipe, prises d\'un geste', 'modele'], ['pieces', 'Pièces reçues', 'les photos et PDF des clients, à classer', 'piece']];
+      const ITEMS = [...(demandeMoisPossible() ? [['demande', `${nomDemandeMois(dernierMoisFini())}…`, 'à chaque client, seulement ce qui lui manque', 'envoi']] : []), ['modeles', 'Les modèles de messages…', 'les phrases de l\'équipe, prises d\'un geste', 'modele'], ['pieces', 'Pièces reçues', 'les photos et PDF des clients, à classer', 'piece']];
       // (1.182.0) Chaque entrée a son icône, comme le menu ⋯ d'une conversation.
       const dessinMsg = (/** @type {string} */ n) => (/** @type {any} */ (window).SkanMessagerie?.dessin ? /** @type {any} */ (window).SkanMessagerie.dessin(n) : '');
       bm.insertAdjacentHTML('afterend', `<div class="row-menu msg-page-m" role="menu">${ITEMS.map(([k, ti, so, ic]) => `<button type="button" role="menuitem" data-msg-pm="${k}"><span class="msg-page-m-ic">${dessinMsg(ic)}</span><span class="msg-page-m-t"><b>${esc(ti)}</b><span>${esc(so)}</span></span></button>`).join('')}</div>`);
@@ -1633,7 +1633,7 @@
       const fermerM = () => { m.remove(); bm.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', dehors, true); };
       const dehors = ev => { if (!m.contains(ev.target) && ev.target !== bm && !bm.contains(ev.target)) fermerM(); };
       document.addEventListener('click', dehors, true);
-      $$('[data-msg-pm]', m).forEach(b => { b.onclick = () => { fermerM(); if (b.dataset.msgPm === 'modeles') api.modeles(); else location.hash = '#/pieces'; }; });
+      $$('[data-msg-pm]', m).forEach(b => { b.onclick = () => { fermerM(); if (b.dataset.msgPm === 'demande') fenDemandeMois(); else if (b.dataset.msgPm === 'modeles') api.modeles(); else location.hash = '#/pieces'; }; });
       m.querySelector('button').focus();
     };
   }
@@ -1746,7 +1746,7 @@
     if (route !== routeLue && route === 'dossiers' && routeLue) relirePortefeuille();
     // (plateforme) Le tableau de production se relit quand on ENTRE sur sa page : lu une fois, un mois
     // saisi dans la journée y restait « à saisir » (même règle que le résumé ci-dessus).
-    if (route !== routeLue && route === 'production') { prodState.lignes = null; prodState.erreur = ''; revState = { donnees: null, annee: 0, erreur: '', lecture: false }; tbState.fiche = null; }
+    if (route !== routeLue && route === 'production') { prodState.lignes = null; prodState.erreur = ''; revState = { donnees: null, annee: 0, erreur: '', lecture: false }; tbState.fiche = null; oublierDemandeMois(); }
     routeLue = route;
     // (plateforme, lot messagerie) La conversation ouverte s'arrête quand on la quitte ; la pastille se lit une première fois.
     if (route !== 'messages' && messagerieOuverte) { messagerieOuverte.arreter(); messagerieOuverte = null; }
@@ -1960,6 +1960,9 @@
     // Tes premiers pas (10.14.0), tant que le cabinet démarre : l'étape suivante, guidée.
     const pas = lignePremiersPas();
     if (pas) avoir.push({ cle: 'premiers-pas', dossier: null, quoi: pas.label, sous: pas.detail, ton: 'attire', geste: 'Me guider pas à pas', faire: () => lancerPasSuivant() });
+    // (1.390.415) La demande du mois : prête dès que le mois est fini, tant qu'il reste un client à qui l'envoyer.
+    const dmo = lignePrioriteDemandeMois();
+    if (dmo) avoir.push(dmo);
     // Ce qui attend sans être en retard : les clients qui ont écrit, les pièces reçues à classer.
     // (1.371.0) Les clients tenus au cabinet dont le début de mission n'est pas dit : un par un jusqu'à trois, d'un seul
     // geste au-delà (une liste de trente clients collée le premier jour ne fait pas trente lignes).
@@ -3001,6 +3004,7 @@
     const rr = $('#tb-rev-relire', view); if (rr) rr.onclick = () => { revState = { donnees: null, annee: 0, erreur: '', lecture: false }; pageTableau(view, etat); void lireRevueTb(view, etat); };
     // (1.197.0) La lecture des livres se fait dès l'arrivée : « Quand les pièces arrivent » en a besoin aussi.
     if (!revState.donnees && !revState.erreur && $('#tb-dossiers', view)) void lireRevueTb(view, etat);
+    void lireDemandeMois(); // (1.390.415) une fois par passage sur la page
     const lsr = $('#tb-ls-regler', view); if (lsr) lsr.onclick = () => versReglages('pan-licence');
     const art = $('#tb-ar-tout', view); if (art) art.onclick = () => { tbState.arTout = !tbState.arTout; pageTableau(view, etat); };
     const arr = $('#tb-ar-relancer', view); if (arr) arr.onclick = () => { tbState.avoir = true; pageTableau(view, etat); const a = $('#tb-afaire', view); if (a) a.scrollIntoView({ block: 'start', behavior: 'smooth' }); };

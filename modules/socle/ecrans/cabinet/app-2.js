@@ -6958,9 +6958,9 @@
             permanent s'intercalait entre deux bandeaux, avant le premier nom. */''}
       <div class="cab-page" id="page-rel">${ctxCabinet()}
       <div class="page-head"><div><h1>Relances ${info('r.page')}</h1>${phraseRel ? `<p class="muted" id="rl-phrase">${esc(phraseRel)}</p>` : ''}</div>
-        ${groupeVisible ? `<div class="actions"><button class="btn btn-primary" id="group">${
+        ${groupeVisible || demandeMoisPossible() ? `<div class="actions">${demandeMoisPossible() ? `<button class="btn" id="rl-mois">${esc(nomDemandeMois(dernierMoisFini()))}…</button>` : ''}${groupeVisible ? `<button class="btn btn-primary" id="group">${
   coches.length ? `Relancer ${pl(coches.length, 'client')} coché${coches.length > 1 ? 's' : ''}`
-    : candidats.length === rows.length && !filtre ? 'Relancer tout le monde' : `Relancer ${pl(candidats.length, 'client')}`}</button>${info('r.group')}</div>` : ''}</div>
+    : candidats.length === rows.length && !filtre ? 'Relancer tout le monde' : `Relancer ${pl(candidats.length, 'client')}`}</button>${info('r.group')}` : ''}</div>` : ''}</div>
       ${filtre ? `<div class="banner"><span><strong>${pl(rows.length, 'client')}</strong> sur ${toutes.length}${
   relState.depuis ? ` — ceux qu'il te manque pour « ${esc(relState.depuis)} »` : ''}.</span>
         <button class="btn btn-sm" id="rl-tout">Voir tout le monde</button></div>` : ''}
@@ -7018,6 +7018,7 @@
     });
     // « Relancer tout le monde » porte sur ce que l'écran MONTRE : sous filtre, il ne peut pas
     // relancer soixante clients pendant que le bandeau en annonce onze (règle 7.16.0).
+    const dm = $('#rl-mois'); if (dm) dm.onclick = () => fenDemandeMois();
     const g = $('#group'); if (g) g.onclick = () => groupRelance((coches.length ? coches : candidats).slice());
     $$('[data-sel]', view).forEach(c => {
       c.onchange = () => {

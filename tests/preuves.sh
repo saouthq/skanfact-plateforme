@@ -23388,7 +23388,7 @@ prouver 'R0a g : un morceau vide servi' commun/assemblage.ts \
   '    if (!b.length) throw new AssemblageRefuse(' '    if (false) throw new AssemblageRefuse(' \
   "$RA2"
 prouver 'R0a h : un gros fichier qui ne passe plus par l'"'"'assemblage' modules/assemblage.json \
-  '    "v10/cabinet/app.js": ["modules/socle/ecrans/cabinet/app-1.js", "modules/personnel/ecrans/cabinet/paie.js", "modules/socle/ecrans/cabinet/lecture.js", "modules/socle/ecrans/cabinet/app-2.js"],
+  '    "v10/cabinet/app.js": ["modules/socle/ecrans/cabinet/app-1.js", "modules/personnel/ecrans/cabinet/paie.js", "modules/socle/ecrans/cabinet/lecture.js", "modules/socle/ecrans/cabinet/demande-mois.js", "modules/socle/ecrans/cabinet/app-2.js"],
 ' '' \
   "$RA3"
 # (1.302.0) Le rouge GitHub de 1.301.0 : ce test exigeait l'unique morceau d'un pont ; il dit maintenant la règle (le pont
@@ -41850,6 +41850,86 @@ prouver $'V68ZE — le refus élargit la colonne et cache les montants' web/publ
   $'td > .refus-sous { white-space: normal; text-align: left; }' $'' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
 prouver $'V68ZF — les papiers remontent dans le pied, qui se dédouble au téléphone' modules/personnel/ecrans/entreprise/paie.js \
   $'<div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ae-ok">' $'<div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn">Ordre de virement</button><button type="button" class="btn">Reçus des espèces</button><button type="button" class="btn btn-primary" id="ae-ok">' $'l\'avance de l\'équipe au téléphone : deux boutons en bas'
+
+# ── La demande du mois, au Cabinet (1.390.415 ; docs/messagerie.md) ──
+prouver $'V69A — un achat d\'un autre mois se demande' serveur/cabinet/manques.ts \
+  $' and ${dansLeMois(\'p.date_piece\')}' $' and $2::date is not null' $'les achats sans justificatif du mois, nommés'
+prouver $'V69B — un achat justifié se demande encore' serveur/cabinet/manques.ts \
+  $'j where not j.justifie)' $'j)' $'les achats sans justificatif du mois, nommés'
+prouver $'V69C — un achat corrigé par le client se demande à son ancien montant' serveur/cabinet/manques.ts \
+  $'              and not exists (select 1 from compta.ecriture c where c.entreprise = e.entreprise and c.origine_type in (\'contre_passation\', \'extourne\') and c.origine = e.id)\n' $'' $'les achats sans justificatif du mois, nommés'
+prouver $'V69ZM — la facture corrigée après la validation se demande pour le mois d\'après' serveur/cabinet/manques.ts \
+  $'dansLeMois(\'p.date_piece\')' $'dansLeMois(\'e.date_ecriture\')' $'les achats sans justificatif du mois, nommés'
+prouver $'V69D — une banque qui vient d\'arriver est due pour le mois d\'avant' serveur/cabinet/manques.ts \
+  $'having min(r.du) < $2::date and max(r.au)' $'having max(r.au)' $'le relevé d\'une banque suivie, absent du mois'
+prouver $'V69E — le relevé importé se redemande' serveur/cabinet/manques.ts \
+  $'bool_or(r.du < ($2::date + interval \'1 month\') and r.au >= $2::date) la' $'bool_or(false) la' $'le relevé d\'une banque suivie, absent du mois'
+prouver $'V69F — le relevé envoyé en réponse à la demande ne compte pas' serveur/cabinet/manques.ts \
+  $'(f.nom ~* \'relev\' or q.demande ~* \'relev\')' $'f.nom ~* \'relev\'' $'le relevé d\'une banque suivie, absent du mois'
+prouver $'V69G — tout le relevé se demande avant le rapprochement' serveur/cabinet/manques.ts \
+  $'            and exists (select 1 from compta.releve_ligne f join compta.rapprochement x on x.releve_ligne = f.id where f.releve = r.id)\n' $'' $'le paiement que rien n\'explique, une fois le rapprochement commencé'
+prouver $'V69H — une ligne rapprochée se demande encore' serveur/cabinet/manques.ts \
+  $'            and not exists (select 1 from compta.rapprochement x where x.releve_ligne = l.id)\n' $'' $'le paiement que rien n\'explique, une fois le rapprochement commencé'
+prouver $'V69I — un paiement qui a déjà son écriture se demande' serveur/cabinet/manques.ts \
+  $'and g.credit = -l.montant\n' $'and g.credit = -l.montant and false\n' $'le paiement que rien n\'explique, une fois le rapprochement commencé'
+prouver $'V69J — un paiement déjà en question se demande une seconde fois' serveur/cabinet/manques.ts \
+  $'and q.statut <> \'close\' and q.compte = r.compte' $'and false and q.compte = r.compte' $'le paiement que rien n\'explique, une fois le rapprochement commencé'
+prouver $'V69K — ses ventes et ses achats se redemandent chaque jour' web/public/v10/cabinet/cabcore.js \
+  $'o.relance ? `déjà demandé ${o.relance}` : \'\'' $'\'\'' $'un client à jour ne reçoit rien ; sans ventes ni achats'
+prouver $'V69L — deux comptes de la même banque ne se distinguent pas' web/public/v10/cabinet/cabcore.js \
+  $'absents.some(x => x !== r && netDemande(x.banque) === netDemande(r.banque)) ? r.compte : \'\'' $'\'\'' $'le relevé porte le nom de sa banque ; déjà reçu'
+prouver $'V69M — un relevé déjà reçu se redemande' web/public/v10/cabinet/cabcore.js \
+  $'if (absents.length > recus) absents.forEach' $'if (absents.length) absents.forEach' $'le relevé porte le nom de sa banque ; déjà reçu'
+prouver $'V69N — un relevé se demande à qui n\'a pas de banque' web/public/v10/cabinet/cabcore.js \
+  $'&& (lu.banqueSuivie || !lu.livre)) releve(' $'&& (lu.banqueSuivie || true)) releve(' $'le relevé porte le nom de sa banque ; déjà reçu'
+prouver $'V69O — la dépense sans numéro se demande sans son montant' web/public/v10/cabinet/cabcore.js \
+  $'`Le justificatif de la dépense${qui} de ${argent} DT du ${jour}`' $'`Le justificatif de la dépense${qui} du ${jour}`' $'un achat se nomme par son numéro, sinon par son montant'
+prouver $'V69P — une facture se cherche pour des frais de banque' web/public/v10/cabinet/cabcore.js \
+  $'if (SANS_FACTURE.test(net) || (o.connue' $'if ((o.connue' $'un paiement sans facture se demande ; un prélèvement'
+prouver $'V69Q — un fournisseur qui commence comme des frais ne se demande pas' web/public/v10/cabinet/cabcore.js \
+  $'(?:credit|pret|emprunt|leasing))\\b/;' $'(?:credit|pret|emprunt|leasing))/;' $'un paiement sans facture se demande ; un prélèvement'
+prouver $'V69R — un paiement que le cabinet sait déjà ranger se demande' web/public/v10/cabinet/cabcore.js \
+  $' || (o.connue && o.connue(p.libelle, -Number(p.montant) / 1000))' $'' $'un paiement sans facture se demande ; un prélèvement'
+prouver $'V69S — une demande déjà honorée bloque la suivante' web/public/v10/cabinet/cabcore.js \
+  $'filter(x => x && !x.recueLe && (' $'filter(x => x && (' $'ce qui est déjà demandé reste décoché, avec sa date'
+prouver $'V69T — la demande de l\'an dernier compte pour cette année' web/public/v10/cabinet/cabcore.js \
+  $' && (!x.demandeeLe || String(x.demandeeLe).slice(0, 7) >= mois))' $')' $'ce qui est déjà demandé reste décoché, avec sa date'
+prouver $'V69U — le relevé d\'une banque demandé, l\'autre banque est oubliée' web/public/v10/cabinet/cabcore.js \
+  $'((b && t.includes(b)) || !autres.some(x => t.includes(x)))' $'true' $'ce qui est déjà demandé reste décoché, avec sa date'
+prouver $'V69V — les factures d\'achat demandées en bloc se redemandent une à une' web/public/v10/cabinet/cabcore.js \
+  $'deja(t => t === tousLesAchats || (num.length' $'deja(t => (num.length' $'ce qui est déjà demandé reste décoché, avec sa date'
+prouver $'V69W — un autre paiement du même jour passe pour celui-ci' web/public/v10/cabinet/cabcore.js \
+  $' && (!/\\d,\\d{3}/.test(t) || t.includes(netDemande(argent)))' $'' $'ce qui est déjà demandé reste décoché, avec sa date'
+prouver $'V69X — ce que le comptable a décoché revient chaque matin' web/public/v10/cabinet/cabcore.js \
+  $'const pourquoi = dit || (laisses[cle] ? `laissé de côté le ${jourDuMois(laisses[cle])}` : \'\');' $'const pourquoi = dit || \'\';' $'ce que le comptable a décoché en envoyant'
+prouver $'V69Y — onze pièces partent dans un message qui en porte dix' web/public/v10/cabinet/cabcore.js \
+  $'.slice(PIECES_PAR_ENVOI).forEach(' $'.slice(99).forEach(' $'dix pièces au plus par message : les suivantes'
+prouver $'V69Z — sans prénom, le message dit « Bonjour , »' web/public/v10/cabinet/cabcore.js \
+  $'/\\s*\\{client\\}/g' $'/\\{client\\}/g' $'le message : son prénom, ce qui s\'enregistre'
+prouver $'V69ZA — le message dit « de octobre »' web/public/v10/cabinet/cabcore.js \
+  $'.replace(/\\bde \\{mois\\}/g, () => deNom)' $'' $'le message : son prénom, ce qui s\'enregistre'
+prouver $'V69ZB — on redemande à qui vient d\'envoyer ses pièces' modules/socle/ecrans/cabinet/demande-mois.js \
+  $'      if (attente) items.forEach(y => { y.coche = false; });\n' $'' $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour'
+prouver $'V69ZC — un client à jour a sa carte, vide' modules/socle/ecrans/cabinet/demande-mois.js \
+  $'if (!items.length) { ajour.push(d); continue; }' $'if (!items.length) ajour.push(d);' $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour'
+prouver $'V69ZD — un client confié pour sa seule paie reçoit la demande' modules/socle/ecrans/cabinet/demande-mois.js \
+  $' && !(Array.isArray(d.perimetre) && !d.perimetre.includes(\'comptabilite\'))' $'' $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour'
+prouver $'V69ZE — on réclame un mois d\'avant la mission' modules/socle/ecrans/cabinet/demande-mois.js \
+  $' && !avantMission(d, mois)' $'' $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour'
+prouver $'V69ZF — la demande part sans laisser de trace' modules/socle/ecrans/cabinet/demande-mois.js \
+  $'try { S = await api.noteRelance(l.d.id, [mois], \'conversation\', nomDemandeMois(mois)); } catch' $'try { /* */ } catch' $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour'
+prouver $'V69ZG — après un raté, renvoyer vise aussi ceux qui l\'ont reçue' modules/socle/ecrans/cabinet/demande-mois.js \
+  $'          lignes = lignes.filter(l => !partis.includes(l));\n' $'' $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour'
+prouver $'V69ZH — les pièces partent sans leur date' modules/socle/ecrans/cabinet/demande-mois.js \
+  $'pieces(l).map(y => y.texte), pour);' $'pieces(l).map(y => y.texte), null);' $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour'
+prouver $'V69ZI — ce qui est décoché s\'oublie à l\'envoi' modules/socle/ecrans/cabinet/demande-mois.js \
+  $'partis.push(l); laisserDeCote(l.d.id, mois, l);' $'partis.push(l);' $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour'
+prouver $'V69ZJ — le tableau de bord n\'en dit rien' modules/socle/ecrans/cabinet/app-1.js \
+  $'    if (dmo) avoir.push(dmo);\n' $'' $'chacun reçoit seulement ce qui lui manque ; celui qui est à jour'
+prouver $'V69ZK — cocher un client ne reprend pas ce qui lui manque' modules/socle/ecrans/cabinet/demande-mois.js \
+  $'l.items.forEach((y, i) => { y.coche = c.checked && (' $'l.items.forEach((y, i) => { y.coche = false && (' $'du menu des Messages, tout se lit et se touche'
+prouver $'V69ZL — au téléphone, les cases se ratent au doigt' web/public/plateforme/echeances.css \
+  $'  #modal-root .dmo-ct, #modal-root .dmo-i { min-height: 44px; }\n' $'' $'du menu des Messages, tout se lit et se touche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

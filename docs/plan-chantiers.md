@@ -46,7 +46,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | L'espace du salarié et le planning | utile | gros |
 | Le Cabinet | La liasse en fichiers à déposer | bloquant | gros |
 | | Le calendrier fiscal et les tâches de l'équipe | utile | moyen |
-| | La demande du mois qui sait ce qui manque | utile | petit |
+| | ~~La demande du mois qui sait ce qui manque~~ (1.390.415) | utile | petit |
 | | Les honoraires du cabinet | utile | gros |
 
 ## Réglé avant de construire

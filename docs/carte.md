@@ -44,6 +44,9 @@ vaut pour tout le dépôt.*
   lu, ses doutes, le total recompté. La lecture sur nos serveurs (Tesseract) est retirée le 27/10/2026 : elle se
   trompait trop. (1.390.387) Le modèle lit, le code calcule : `modules/socle/moteur/lecture-piece.js` (l'écran et le
   serveur), `ecrans/entreprise/lecture.js`, `ecrans/cabinet/lecture.js`, `serveur/cabinet/detail-lecture.ts`.
+- **La demande du mois** (1.390.415, `docs/messagerie.md`, M4 ter bis) : ce qui manque à chaque client, lu dans ses livres
+  (`serveur/cabinet/manques.ts`), devient une liste cochée (`demandeDuMois`, cabcore.js) et part client par client
+  (`ecrans/cabinet/demande-mois.js`).
 - **Les commandes livrées en plusieurs fois** (brique 86, `docs/livraisons.md`) : le bon tiré d'une commande
   reprend ce qui reste (lignes rattachées : `ligneCommande`) ; UNE fonction compte ce qui est livré
   (`suiviCommande`, core.js) ; « Facturer des bons… » fait une facture de plusieurs bons, chaque ligne de
