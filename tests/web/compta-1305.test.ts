@@ -107,12 +107,12 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
     expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, leila)).statut).toBe(200);
 
     // Septembre, tel que le cabinet l'a validé : Karim, au magasin depuis 2025, payé le 30/09 ; son avance du 15/09 notée deux
-    // fois. Amel (vendeuse) et Sami (livreur) sont entrés le 01/09 : leurs bulletins n'ont jamais été établis.
+    // fois. Amel (vendeuse) et Anis (livreur) sont entrés le 01/09 : leurs bulletins n'ont jamais été établis.
     const sal = (id: string, name: string, grossSalary: number, hireDate: string, x: Obj = {}) => ({ id, name, grossSalary, hireDate, contract: 'cdi', headOfFamily: false,
       children: 0, active: true, method: 'virement', iban: '', cnss: '', position: 'Magasinier', cin: '', gender: 'm', ...x });
     const karim = sal('k', 'Karim Mansouri', 1450, '2025-03-01', { iban: RIB_K, headOfFamily: true, children: 1 });
     const amel = sal('a', 'Amel Jaziri', 980.25, '2026-09-01', { position: 'Vendeuse', gender: 'f', iban: RIB_A });
-    const sami = sal('s', 'Sami Ferchichi', 905.5, '2026-09-01', { position: 'Livreur' });
+    const anis = sal('s', 'Anis Ferchichi', 905.5, '2026-09-01', { position: 'Livreur' });
     const saisieK = { gross: 1450, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
     const bulletinK = { id: 'p-k-2026-9', employeeId: 'k', year: 2026, month: 9, ...saisieK, computed: compta.computePayslip(karim, saisieK, compta.baremesPaie({})),
       paidDate: '2026-09-30', accountId: 'k-banque', method: 'virement', reference: '', issuedAt: '2026-09-28', remisLe: '2026-09-30' };
@@ -120,7 +120,7 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
     const poser = (collection: string, cle: string, contenu: unknown) => ({ collection, cle, rang: null, revision: null, contenu: enc(contenu) });
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, mourad, { changements: [
       poser('accounts', 'k-banque', { id: 'k-banque', name: 'BIAT Sousse', kind: 'banque', bank: 'BIAT', rib: '', opening: 0, openingDate: '2026-01-01', isDefault: true, statementBalance: '', notes: '' }),
-      poser('employees', 'k', karim), poser('employees', 'a', amel), poser('employees', 's', sami),
+      poser('employees', 'k', karim), poser('employees', 'a', amel), poser('employees', 's', anis),
       poser('payslips', bulletinK.id, bulletinK),
       poser('advances', 'av1', avance('av1', 'Avance de la rentrée')), poser('advances', 'av2', avance('av2', 'Avance de la rentrée (notée deux fois)')),
     ] })).statut).toBe(200);
@@ -230,7 +230,7 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
     noter('MESSAGE AMEL', texteAmel);
     // (1.390.394) Le mandat de la comptable ne comprend pas la paie : ni le nom du salarié, ni son net.
     expect(texteAmel).toBe(`Bonjour, je viens de modifier le bulletin de septembre 2026, daté du 30/09/2026 : il tombe dans la période que tu as validée jusqu'au 30/09/2026, il s'écrit donc chez toi au 01/10/2026. Peux-tu en tenir compte ?`);
-    // La paie réécrite au 1er octobre porte le brut des bulletins du mois (Karim, Amel avec sa prime, Sami).
+    // La paie réécrite au 1er octobre porte le brut des bulletins du mois (Karim, Amel avec sa prime, Anis).
     const brutDuMois = [bulletinK, bulletinA, ...(await bulletinsDe(['s']))].reduce((x, y) => x + nombre((y.computed as Obj).gross), 0).toFixed(3);
     await expect.poll(async () => JSON.stringify((await ecrituresDe(ent, leila, 'PAIE-2026-09')).filter((e) => e.type === 'paie' && e.statut === 'brouillard')), { timeout: 15_000 }).toContain(` ${brutDuMois} `);
 
@@ -271,7 +271,7 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
       .toEqual(['2026-10-01 brouillard contre_passation', '2026-10-01 brouillard contre_passation', '2026-10-01 brouillard paie', '2026-10-01 brouillard salaires']);
     septembreIntact(await ecrituresDe(ent, leila, 'PAIE-2026-09'), valideesPaie);
 
-    // ── E. Sami n'est jamais venu : son paiement s'annule, puis son bulletin se supprime ; la question le dit, le message après ──
+    // ── E. Anis n'est jamais venu : son paiement s'annule, puis son bulletin se supprime ; la question le dit, le message après ──
     await septembre();
     await menuDuBulletin('s', /Annuler le paiement/);
     await p.locator(`${fenetre} #ap`).waitFor({ timeout: 10_000 });
@@ -279,7 +279,7 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
     await p.locator(`${fenetre} #ap select[name=raison]`).selectOption('Payé par erreur');
     await photo(p, 'annuler-paiement');
     await p.locator(`${fenetre} #ap-ok`).click();
-    await expect.poll(() => toast(p), { timeout: 15_000 }).toBe(`Paiement de Sami Ferchichi annulé — ${PHRASE} Le dire à mon comptable`);
+    await expect.poll(() => toast(p), { timeout: 15_000 }).toBe(`Paiement d'Anis Ferchichi annulé — ${PHRASE} Le dire à mon comptable`);
     await p.locator('#toast-undo').click();
     const texteAnnule = await message(p);
     noter('MESSAGE ANNULÉ', texteAnnule);
@@ -290,11 +290,11 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
     await expect.poll(async () => net(await dessus(p).innerText()), { timeout: 10_000 }).toContain(annulation('30/09/2026', 'Il'));
     await photo(p, 'supprimer-bulletin');
     await dessus(p).locator('#ok').click();
-    await expect.poll(() => toast(p), { timeout: 15_000 }).toBe(`Bulletin de Sami Ferchichi supprimé — ${PHRASE} Le dire à mon comptable`);
+    await expect.poll(() => toast(p), { timeout: 15_000 }).toBe(`Bulletin d'Anis Ferchichi supprimé — ${PHRASE} Le dire à mon comptable`);
     await p.locator('#toast-undo').click();
-    const texteSami = await message(p);
-    noter('MESSAGE SAMI', texteSami);
-    expect(texteSami).toBe(dit('le bulletin de septembre 2026, daté du 30/09/2026'));
+    const texteAnis = await message(p);
+    noter('MESSAGE ANIS', texteAnis);
+    expect(texteAnis).toBe(dit('le bulletin de septembre 2026, daté du 30/09/2026'));
     await expect.poll(async () => (await bulletinsDe(['s'])).length, { timeout: 15_000 }).toBe(0);
     // Chez la comptable : la paie et les salaires de septembre restent à leur date ; au 1er octobre, ce qu'ils sont devenus.
     await expect.poll(async () => JSON.stringify((await ecrituresDe(ent, leila, 'PAIE-2026-09')).filter((e) => e.type === 'salaires' && e.statut === 'brouillard')), { timeout: 15_000 })

@@ -98,7 +98,7 @@ describe('la trésorerie : cartes, seuil, essai, relevé importé, effets', () =
       { collection: 'clients', cle: 'c-lac', rang: 21, revision: null, contenu: { id: 'c-lac', name: 'Hôtel du Lac' } },
       { collection: 'movements', cle: 'm-loyer', rang: 22, revision: null, contenu: { id: 'm-loyer', date: jour(-20), kind: 'autre-sortie', amount: { '~n': '150.25' }, accountId: 'a-biat', label: 'Loyer du dépôt', reference: '', method: 'virement', repete: 'mois' } },
     ] });
-    const e = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: { id: 'f1', type: 'facture', number: '', status: 'brouillon', date: jour(0), dueDate: jour(10), clientId: 'c-lac', createdAt: 10,
+    const e = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: { id: 'f1', type: 'facture', number: '', status: 'brouillon', date: jour(0), dueDate: jour(20), clientId: 'c-lac', createdAt: 10,
       subject: 'Câblage', lines: [{ label: 'Câblage', description: '', qty: 1, unit: '', unitPrice: { '~n': '283.517' }, vatRate: 19 }], discountRate: 0, withholdingRate: 0, applyStamp: false, currency: 'DT', payments: [] },
     client: { id: 'c-lac', name: 'Hôtel du Lac' }, revision: null, rang: 30, netAPayer: '337.385' });
     expect(String((e.contenu as Record<string, unknown> | undefined)?.number ?? e.motif)).toMatch(/^FAC-/);
@@ -132,12 +132,16 @@ describe('la trésorerie : cartes, seuil, essai, relevé importé, effets', () =
     expect(net(await loyers.first().innerText())).toMatch(/^\d\d\/\d\d\/\d{4} Dépense qui revient Loyer du dépôt − 150,250 DT /);
     expect(await loyers.count()).toBeGreaterThanOrEqual(2);
 
-    // 3. Le seuil réglé dans la page (2 000) : le solde est déjà dessous, le bandeau rouge le dit, le bouton principal change.
-    await p.locator('#t-seuil').click();
-    await p.locator('#modal-root [name=seuil]').fill('2000');
-    await p.locator('#modal-root #ok').click();
-    await expect.poll(async () => net(await p.locator('.bandeau.rouge.tr-trou').innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^Ton solde passe sous ton seuil \(2 000,000 DT\) le /);
-    expect(await p.locator('.lf-tete .btn-primary').innerText()).toBe('Voir ce qui arrive');
+    // 3. Le seuil réglé dans la page. À 2 000, le solde (850,187) est DÉJÀ dessous : aucune échéance n'est en cause, le bouton reste l'étape
+    //    suivante. À 800, c'est le loyer, avant la facture attendue, qui le fait passer dessous : le bandeau le date, et le bouton mène à lui.
+    const seuil = async (v: string) => { await p.locator('#t-seuil').click(); await p.locator('#modal-root [name=seuil]').fill(v); await p.locator('#modal-root #ok').click(); };
+    const bandeau = async () => net(await p.locator('.bandeau.rouge.tr-trou').innerText().catch(() => ''));
+    await seuil('2000');
+    await expect.poll(bandeau, { timeout: 10_000 }).toMatch(/^Ton solde est déjà sous ton seuil \(2 000,000 DT\)/);
+    expect(await p.locator('.lf-tete .btn-primary').innerText()).toBe('Pointer le relevé');
+    await seuil('800');
+    await expect.poll(bandeau, { timeout: 10_000 }).toMatch(/^Ton solde passe sous ton seuil \(800,000 DT\) le /);
+    expect(await p.locator('.lf-tete .btn-primary').innerText()).toBe('Voir l\'échéance en cause');
     await p.locator('#tr-voir-trou').click();
     await p.locator('#t-prev').waitFor({ timeout: 10_000 });
     expect(await p.locator('svg.tr-graphe .tr-seuil-l').count()).toBe(1);

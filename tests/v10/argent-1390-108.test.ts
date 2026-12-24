@@ -11,6 +11,7 @@ import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 type Objet = Record<string, unknown>;
 type Ligne = { compte?: string; account?: string; debit: number; credit: number };
 const C = ecranDeLaPlateforme('core.js') as {
+  aDeclarerDuMois: (v: Objet) => { total: number };
   indemniteConges: (data: Objet, id: string, jour: string) => { montant: number; journalier: number };
   computeTotals: (doc: Objet, company: Objet) => Record<string, unknown>;
   documentHtml: (doc: Objet, client: Objet, company: Objet) => string;
@@ -65,13 +66,15 @@ describe('1.390.108 — trois chiffres d\'argent', () => {
     expect(Number(compte('4369').toFixed(3))).toBe(10);
     expect(Number(compte('4365').toFixed(3))).toBe(-202.9);
     const app = lireEcran('v10/app.js');
-    expect(app).toContain('const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0) + (m.fodec || 0));');
+    // (1.390.399) Une seule règle pour ce qu'un mois fait payer, dépôt du cabinet compris : `aDeclarerDuMois`.
+    expect(C.aDeclarerDuMois(m).total).toBe(202.9);
+    expect(app).toContain('const selon = m => C.aDeclarerDuMois(m), aDeclarer = m => selon(m).total;');
     expect(app).toContain("['FODEC', vv.fodec]");
     const core = lireEcran('v10/core.js');
     // La prévision : ce que la déclaration d'octobre fera sortir le 28 novembre, au millime du versement du mois.
     const f = C.cashForecast({ ...data, accounts: [], purchases: [], movements: [], recurring: [], payslips: [], employees: [], advances: [], fiscalFilings: [], socialFilings: [] }, societe, 60, '2026-11-05');
     expect(f.events.filter((e) => e.kind === 'fiscal' && e.date === '2026-11-28').map((e) => e.amount)).toEqual([-202.9]);
-    expect(core).toContain('const aDeclarer = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);');
+    expect(core).toContain('const aDeclarer = round3(aDeclarerDuMois(v).total + sal);');
   });
 
   it('au Cabinet, la FODEC entre dans le total à décaisser et dans l\'écriture du mois (FISC-2)', () => {

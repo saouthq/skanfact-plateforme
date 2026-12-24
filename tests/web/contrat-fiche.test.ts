@@ -124,6 +124,10 @@ describe('la fiche d\'un contrat récurrent', () => {
     await p.locator('#st').selectOption('terminé');
     await expect.poll(async () => p.locator('#c-wrap tr[data-rid]').count(), { timeout: 10_000 }).toBe(1);
     expect(await p.locator('#c-wrap tr[data-rid]').getAttribute('data-rid')).toBe('fini');
+    // Et « À générer » ne le propose pas, alors que sa prochaine date est passée.
+    await p.locator('#st').selectOption('due');
+    await expect.poll(async () => p.locator('#st').inputValue(), { timeout: 10_000 }).toBe('due');
+    await expect.poll(async () => p.locator('#c-wrap tr[data-rid="fini"]').count(), { timeout: 10_000 }).toBe(0);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);

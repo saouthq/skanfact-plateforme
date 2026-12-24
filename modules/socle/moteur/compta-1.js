@@ -2567,7 +2567,8 @@
     montant: ['montant', 'mouvement', 'somme', 'amount'],
     debit: ['debit', 'dbit', 'retrait', 'sortie', 'depense', 'dpense', 'montantdebit', 'debittnd', 'debitdt'], // (1.390.385, N14)
     credit: ['credit', 'crdit', 'versement', 'entree', 'entre', 'recette', 'montantcredit', 'credittnd', 'creditdt'],
-    reference: ['reference', 'rfrence', 'ref', 'numero', 'numro', 'piece', 'pice', 'numoperation']
+    reference: ['reference', 'rfrence', 'ref', 'numero', 'numro', 'piece', 'pice', 'numoperation'],
+    solde: ['solde', 'soldedt', 'soldetnd', 'soldecourant', 'soldeprogressif', 'soldecumule', 'soldecumul', 'soldeapresoperation', 'soldeaprsopration', 'soldeapres', 'soldeaprs', 'nouveausolde', 'balance'] // (1.390.399)
   };
 
   // L'association devinée : ce que l'écran propose avant que le comptable la corrige. Elle rend
@@ -2634,6 +2635,25 @@
   // du tableau (la ligne des TITRES se cherche), et des lignes de solde et de total dedans ou autour.
   // Les soldes que la banque écrit sont RENDUS (`soldes`) : c'est exactement ce que la fenêtre
   // demandait de recopier du relevé papier. Les totaux ne sont ni des mouvements ni des soldes.
+  // (1.390.399, Skander) Le solde que la banque écrit à côté de chaque opération, dans une colonne : celui de la dernière est le
+  // solde final, et le départ se déduit de la première. Un relevé exporté du plus récent au plus ancien se lit dans l'autre sens ;
+  // d'un seul jour, c'est l'enchaînement qui dit le sens. Un solde qui ne suit pas ses mouvements, ou une dernière opération
+  // sans solde : on ne devine pas, la personne le recopie.
+  function soldesDeColonne(lignes, soldes) {
+    const lire = (L, S) => {
+      const k = L.map((l, i) => (S[i] == null ? -1 : i)).filter(i => i >= 0), n = k.length;
+      if (!n) return { suit: false, debut: null, fin: null };
+      const somme = (i, j) => L.slice(i, j).reduce((t, l) => round3(t + l.montant), 0);
+      const tient = j => n < 2 || Math.abs(round3(S[k[j - 1]] + somme(k[j - 1] + 1, k[j] + 1) - S[k[j]])) < 0.0015;
+      const fin = k[n - 1] === L.length - 1 && tient(n - 1) ? S[k[n - 1]] : null;
+      return { suit: tient(n - 1), debut: tient(1) ? round3(S[k[0]] - somme(0, k[0] + 1)) : null, fin, ...(fin == null ? {} : { finLe: L[L.length - 1].date }) };
+    };
+    const envers = () => lire(lignes.slice().reverse(), soldes.slice().reverse());
+    const a = (lignes[0] || {}).date, z = (lignes[lignes.length - 1] || {}).date;
+    if (a > z) return envers();
+    const r = lire(lignes, soldes), e = a === z && !r.suit ? envers() : r;
+    return e.suit ? e : r;
+  }
   function releveDepuisCsv(rows, assoc) {
     const r = (Array.isArray(rows) ? rows : []).filter(l => Array.isArray(l) && l.some(c => txt(c)));
     if (!r.length) return { lignes: [], ignorees: [], colonnes: {}, soldes: { debut: null, fin: null }, motif: 'Le fichier est vide.' };
@@ -2653,8 +2673,9 @@
         motif: 'Ce fichier n\'a pas les colonnes attendues : il faut une date, un libellé, et un montant (ou un débit et un crédit). Associe-les à la main, je retiendrai l\'association pour cette banque.'
       };
     }
-    const lignes = [], ignorees = [], soldesLus = [];
-    let totaux = 0;
+    const lignes = [], ignorees = [], soldesLus = [], aCote = [];
+    const iSolde = col.solde !== undefined ? col.solde : devine.colonnes.solde;
+    let totaux = 0, sansJour = 0;
     // Une rangée « Solde… » au-dessus des titres (le résumé de la banque) compte aussi.
     const estSolde = l => ligneDeSolde(l[col.libelle]) || l.some(c => ligneDeSolde(c));
     r.slice(0, h).forEach(l => {
@@ -2675,7 +2696,7 @@
         : round3(nombreDepuisCsv(l[col.credit]) - nombreDepuisCsv(l[col.debit]));
       // (1.384.3, issue 11, CABSAISIE-18) un jour qui n'existe pas — « 32/13/2026 » — n'est pas une date : la
       // ligne est illisible, elle ne donne pas un mouvement « du 32/13 ».
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !jourQuiExiste(date)) { ignorees.push({ ligne: no, motif: `date illisible (« ${txt(l[col.date]).slice(0, 20)} »)` }); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !jourQuiExiste(date)) { ignorees.push({ ligne: no, motif: `date illisible (« ${txt(l[col.date]).slice(0, 20)} »)` }); if (montant) sansJour++; return; }
       if (!montant) { ignorees.push({ ligne: no, motif: 'montant nul ou illisible' }); return; }
       lignes.push({
         id: '', date, libelle, montant,
@@ -2683,6 +2704,7 @@
         rapprochement: { niveau: 'aucun', ecritureId: '', ligne: -1, le: '', par: '' },
         ecritureId: ''
       });
+      aCote.push(iSolde === undefined ? null : celluleMontant(l[iSolde]));
     });
     // Début ou fin : le mot le dit (« initial », « nouveau »…) ; sinon la PLACE — avant le premier
     // mouvement c'est le départ, après le dernier c'est l'arrivée.
@@ -2695,6 +2717,11 @@
       if (s.rang <= 0 && soldes.debut == null) soldes.debut = s.montant;
       else if (s.rang >= lignes.length) soldes.fin = s.montant;
     });
+    // Une ligne « Solde final » écrite par la banque passe avant sa colonne ; une opération sans jour lisible, et la colonne ne dit
+    // plus rien : la dernière opération est peut-être celle-là.
+    const dits = soldesDeColonne(lignes, sansJour ? [] : aCote);
+    if (soldes.debut == null) soldes.debut = dits.debut;
+    if (soldes.fin == null && dits.fin != null) { soldes.fin = dits.fin; soldes.finLe = dits.finLe; }
     // Aucune ligne lisible : ce fichier n'est pas un relevé — le dire, plutôt qu'un aperçu vide sous des coches.
     const motif = !lignes.length && ignorees.length
       ? 'Ce fichier n\'est pas un relevé : aucune de ses lignes ne porte une date et un montant lisibles.' : '';

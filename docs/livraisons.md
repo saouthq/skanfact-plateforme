@@ -65,6 +65,11 @@ marchandise ; une facture que ses avoirs annulent ne couvre rien. L'index se con
 **B8. Le stock sort par les bons, jamais une seconde fois par la facture** (la règle de la v10 : une
 facture tirée d'un bon ne sort rien ; la facture de plusieurs bons est tirée du premier).
 
+**B-399. « À faire signer » s'imprime sans « BROUILLON »** (1.390.399, Skander en filmant). Un bon de livraison reste au statut
+« brouillon » jusqu'à ce qu'il soit signé ou émis, mais numéroté, il est « préparé » : c'est ce papier-là que le client signe. Le
+filigrane tient donc au numéro, pas au statut ; un bon sans numéro, une facture ou un devis en brouillon le gardent
+(`stampKey`, core-2.js). Preuves V53A et suivantes.
+
 ## Ce qui part au serveur
 
 Rien de nouveau : les bons, les commandes et les factures sont les objets du dossier, comme avant ;

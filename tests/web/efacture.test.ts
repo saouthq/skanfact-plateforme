@@ -131,13 +131,20 @@ describe('la facture électronique, à la souris', () => {
     await nadia.reload();
     await expect.poll(() => nadia.locator('#view h1').first().innerText(), { timeout: 20_000 }).toMatch(/^FAC-2026-001/);
     await plusTard(nadia);
-    // « Fichier pour El Fatoora » : le fichier du serveur, tel quel, dans les Téléchargements.
+    // « Fichier pour El Fatoora » : le fichier du serveur, tel quel, dans les Téléchargements. L'écran saurait refaire le même
+    // (l'identité de l'émission, 1.390.392) : celui que le serveur rend ici porte une marque que l'écran ne peut pas deviner.
+    const marque = '<!-- le fichier du serveur -->';
+    await nadia.route('**/dossier-v10/f1/teif', async (r) => {
+      const rep = await r.fetch();
+      const c = (await rep.json()) as { xml: string };
+      await r.fulfill({ response: rep, json: { ...c, xml: c.xml + marque } });
+    });
     await nadia.locator('#more-btn').click();
     const telechargement = nadia.waitForEvent('download');
     await nadia.getByRole('menuitem', { name: /^Fichier El Fatoora \(TEIF\)/ }).or(nadia.getByRole('button', { name: 'Fichier pour El Fatoora (TEIF)…', exact: true })).first().click();
     const recu = await telechargement;
     expect(recu.suggestedFilename()).toBe(duServeur.nom);
-    expect(fs.readFileSync(await recu.path(), 'utf8')).toBe(duServeur.xml);
+    expect(fs.readFileSync(await recu.path(), 'utf8')).toBe(duServeur.xml + marque);
     expect(duServeur.xml).not.toContain('Sfax');
     const pret = nadia.locator('#modal-root .modal').last();
     await expect.poll(() => pret.locator('h2').innerText()).toBe('Le fichier El Fatoora est prêt');

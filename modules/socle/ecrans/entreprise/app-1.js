@@ -12537,10 +12537,11 @@
       });
   }
 
-  // (1.390.395, Y41) Une proforma ou un bon en brouillon s'imprime « BROUILLON » en travers, et c'est ce PDF-là qu'on joignait au
-  // message prêt à partir. On demande d'abord s'il part ; son statut, lui, change avec l'envoi. Facturée, elle est partie.
+  // (1.390.395, Y41) Une proforma ou un bon de commande en brouillon s'imprime « BROUILLON » en travers, et c'est ce PDF-là qu'on
+  // joignait au message prêt à partir. On demande d'abord s'il part ; son statut, lui, change avec l'envoi. Facturée, elle est partie.
+  // (1.390.399) Un bon de livraison ne demande rien : « Imprimer le bon à faire signer » a déjà répondu (`documentHtml`).
   async function pieceAExporter(doc) {
-    if (doc.status !== 'brouillon' || !['proforma', 'commande', 'livraison'].includes(doc.type) || !doc.number || C.estDemo(data)) return doc;
+    if (doc.status !== 'brouillon' || !['proforma', 'commande'].includes(doc.type) || !doc.number || C.estDemo(data)) return doc;
     const partie = { ...doc, status: C.STATUT_ENVOI[doc.type] };
     if (etatAffichePiece(doc) === 'facturée') return partie;
     const f = doc.type === 'proforma', pret = f ? 'prête' : 'prêt';

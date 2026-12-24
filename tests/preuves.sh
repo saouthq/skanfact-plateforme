@@ -7322,7 +7322,7 @@ prouver "le fond proposé qui ne lit pas le compte de caisse" modules/caisse/ecr
 # Le premier article créé depuis une caisse vide (vu sur le vrai serveur le 05/10/2026 : « Nouvelle prestation »).
 CPA="« + Nouvel article » ouvre « Nouvel article » ; tapé « 12,500 » HT, il arrive dans la caisse à 14,875 DT"
 prouver "la caisse qui ouvre une « Nouvelle prestation »" modules/caisse/ecrans/entreprise/caisse.js \
-  "catalogForm(null, () => vers('#/caisse')(), { titre: 'Nouvel article', comptoir: true });" "catalogForm(null, () => vers('#/caisse')(), { comptoir: true });" \
+  "catalogForm(null, () => vers('#/caisse')(), { titre: 'Nouvel article', comptoir: true });" "catalogForm(null, () => vers('#/caisse')(), { titre: 'Nouvelle prestation', comptoir: true });" \
   "$CPA"
 # (1.362.3) Depuis la 1.356.9 le prix d'un article est une case de texte en français (field, `data-montant`) : retirer
 # virgule.js ne la touche plus, et la preuve restait verte. La virgule s'avale désormais à la relecture du formulaire.
@@ -9380,7 +9380,7 @@ KNV3="« Compléter ma fiche société » montre le régime fiscal, avant la ban
 KNV4="« Ajouter au catalogue » montre le prix TTC à côté du hors taxe, et l'unité avec la TVA"
 KNA="confier son dossier à son comptable : le code du cabinet, sans paquet ni fichier d'appairage"
 prouver "le catalogue d'une quincaillerie qui parle de prestations" modules/socle/ecrans/entreprise/app-1.js \
-  "const METIERS_ARTICLES = ['commerce', 'gros', 'alimentation', 'boulangerie', 'restauration', 'artisanat'];" "const METIERS_ARTICLES = [];" \
+  "? { un: 'article', des: 'Articles', nouveau: 'Nouvel article'," "? { un: 'prestation', des: 'Prestations', nouveau: 'Nouvelle prestation'," \
   "$KN1"
 prouver "le coût du stock de départ laissé à 0 à côté d'un coût de revient" modules/socle/ecrans/entreprise/app-1.js \
   "const suivre = () => { if (!departTouche && lireMontant(champRevient.value) > 0) champDepart.value = champRevient.value; };" "const suivre = () => {};" \
@@ -20755,8 +20755,8 @@ prouver 'émise 3 : l'"'"'historique sans l'"'"'heure' modules/socle/ecrans/entr
   '${e.ts && Number.isFinite(new Date(e.ts).getTime()) ? ` · ${new Date(e.ts).getHours()}' '${false ? ` · ${new Date(e.ts).getHours()}' "$T_EMISE"
 prouver 'émise 4 : l'"'"'encours dépassé sans dire qui décide' modules/socle/ecrans/entreprise/app-1.js \
   "'Fais-la régler avant, ou émets quand même : c\\'est toi qui décides.'" "'Fais-la régler avant, ou émets quand même.'" "$T_EMISE"
-prouver 'émise 5 : le stock qui manque sans son dépôt' modules/socle/ecrans/entreprise/app-1.js \
-  "dans le dépôt \${dn.replace(/^d[ée]p[ôo]t\\s+/i, '')}" 'dans ${dn}' "$T_EMISE"
+prouver 'émise 5 : le stock qui manque nomme le dépôt, alors qu'\''il est seul (1.390.398)' modules/socle/ecrans/entreprise/app-1.js \
+  '${C.depotsDe(data).length > 1 ? ` dans le dépôt' '${true ? ` dans le dépôt' "$T_EMISE"
 prouver 'émise 6 : la facture émise qui tait son affaire' modules/socle/ecrans/entreprise/app-1.js \
   '${charte ? `<div class="lp-ligne" id="lp-affaire">' '${false ? `<div class="lp-ligne" id="lp-affaire">' "$T_EMISE"
 prouver 'émise 7 : « Ranger dans une affaire » qui n'"'"'ouvre rien' modules/socle/ecrans/entreprise/app-1.js \
@@ -24377,7 +24377,7 @@ prouver 'stock 1.284 k : l'"'"'achat ouvert depuis le Stock ramène aux Achats' 
   ''"'"'contrat'"'"', '"'"'stock'"'"', '"'"'article'"'"']);' ''"'"'contrat'"'"']);' \
   'un article déjà commandé ne se recommande pas, le brouillon se complète, l'"'"'achat oublié propose le manque et ramène au Stock'
 prouver 'stock 1.284 l : un article suivi se modifie comme « la prestation »' modules/socle/ecrans/entreprise/app-1.js \
-  '`Modifier ${item && item.tracked ? '"'"'l\'"'"'article'"'"' : motsCatalogue().le}`' '`Modifier ${motsCatalogue().le}`' \
+  '`Modifier ${item && item.tracked ? '"'"'l\'"'"'article'"'"' : motsCatalogue().le}`' '`Modifier la prestation`' \
   'un article déjà commandé ne se recommande pas, le brouillon se complète, l'"'"'achat oublié propose le manque et ramène au Stock'
 prouver 'commandes 1.285 a : un bon en brouillon n'"'"'a pas « Envoyer au fournisseur » pour étape suivante' modules/socle/ecrans/entreprise/app-1.js \
   'const aEnvoyer = !!(stored && stored.number' 'const aEnvoyer = false && !!(stored && stored.number' \
@@ -25287,8 +25287,9 @@ prouver 'la suppression d'\''une avance de la période validée, sans un mot dan
 prouver 'la suppression d'\''une avance n'\''offre pas de le dire au comptable' "$PAIEE" \
   "if (dvSup) direAuComptableApres('Avance supprimée'" "if (false) direAuComptableApres('Avance supprimée'" \
   "$T305"
+# (1.390.399) Un compte que la fenêtre ne montre pas se retrouve aussi par `compteTombe` (1.390.394) : le défaut ôte les deux.
 prouver 'l'\''avance rouverte sans changement redit l'\''avertissement quand il n'\''y a qu'\''un compte' "$PAIEE" \
-  'empreinteAv({ ...advance, ...v }) !== empreinteAv(advance)' 'empreinteAv(v) !== empreinteAv(advance)' \
+  'empreinteAv({ ...advance, ...v }) !== empreinteAv(advance)|||C.compteTombe(data, x), x.method || '\''virement'\'']);' 'empreinteAv(v) !== empreinteAv(advance)|||x.accountId, x.method || '\''virement'\'']);' \
   "$T305"
 prouver 'l'\''avance datée dans la période validée, sans un mot pendant la saisie' "$PAIEE" \
   "majAvertValide(\$('#af2-valide', root), valideDeLAvance(v, majValideAv)," "majAvertValide(\$('#af2-valide', root), ''," \
@@ -28113,8 +28114,8 @@ prouver 'acompte 1.356.5 l : un devis facturé en entier propose encore un acomp
 prouver 'acompte 1.356.5 m : le numéro d'\''une facture du devis se coupe sur son tiret' 'modules/socle/ecrans/entreprise/app-1.js' \
   '(f.number ? numerosInsecables(h(f.number)) : h(sansNumero))' 'h(f.number || sansNumero)' \
   "$PS13565"
-prouver 'hotel 1.356.5 i : « Créer l'\''article » chez qui vend des prestations' 'modules/socle/ecrans/entreprise/app-1.js' \
-  '<b>Créer ${h(mc.le)} « ${h(brut)} »…</b>' '<b>Créer l'\''article « ${h(brut)} »…</b>' \
+prouver 'hotel 1.356.5 i : « Créer la prestation » chez qui a des articles au catalogue' 'modules/socle/ecrans/entreprise/app-1.js' \
+  '<b>Créer ${h(mc.le)} « ${h(brut)} »…</b>' '<b>Créer la prestation « ${h(brut)} »…</b>' \
   "$PS13564"
 
 # (1.356.6) Bout en bout 9 : l'avoir partiel sur une facture qui porte sa retenue.
@@ -36349,9 +36350,10 @@ prouver $'V10GM des espèces sans caisse vont à la banque sans un mot' modules/
   $'const especes = phraseEspecesSansCaisse(form);' \
   $'const especes = () => {};' \
   $'la phrase sous les modes, la caisse créée d\'un geste'
+# (1.390.399) Le compte s'écrit aussi à l'enregistrement (`compteAEcrire`, 1.390.394) : le défaut ôte les deux.
 prouver $'V10GN la caisse créée depuis un paiement sans champ « Compte » ne reçoit pas les espèces' modules/socle/ecrans/entreprise/app-1.js \
-  $'} else form.insertAdjacentHTML(\'beforeend\', `<input type="hidden" name="accountId" data-compte-caisse value="">`);' \
-  $'}' \
+  $'} else form.insertAdjacentHTML(\'beforeend\', `<input type="hidden" name="accountId" data-compte-caisse value="">`);|||accountId: C.compteAEcrire(data, v.accountId || (p0 ? p0.accountId || \'\' : \'\'), v.method)' \
+  $'}|||accountId: v.accountId || (p0 ? p0.accountId || \'\' : \'\')' \
   $'une seule banque (pas de champ « Compte »)'
 prouver $'V10GO le fichier d\'un export filtré porte le nom de tout le livre' modules/socle/ecrans/cabinet/app-2.js \
   $': `livre-journal${s.journal ? `-${s.journal}` : \'\'}${nomQ ? `-recherche-${nomQ}` : \'\'}`,' \
@@ -40551,6 +40553,48 @@ prouver $'V48ZF — les achats sans justificatif se redemandent, sans dire qu\'i
   $'    if (!x) return bouton(' $'    if (n) return bouton(' $'la TVA d\'un achat sans justificatif se dit dans la déclaration du cabinet'
 prouver $'V48ZG — le plan repris de l\'ancien logiciel pose deux rôles sur un même compte' "$AP1" \
   $'                return !non; } }))) return;' $'                return true; } }))) return;' $'le plan du cabinet : ses comptes et leurs noms entrent au plan du dossier'
+
+# 1.390.399 — la trésorerie et le bon de livraison, vus en vidéo (parties 6 et 7 de Skander)
+prouver $'V53A — un bon de livraison préparé s\'imprime « BROUILLON »' modules/socle/moteur/core-2.js \
+  $'const provisoire = doc.status === \'brouillon\' && !(doc.type === \'livraison\' && doc.number);' $'const provisoire = doc.status === \'brouillon\';' $'le bon de livraison à faire signer s\'imprime sans tampon'
+prouver $'V53B — le bon à faire signer redemande s\'il est prêt' modules/socle/ecrans/entreprise/app-1.js \
+  $'|| ![\'proforma\', \'commande\'].includes(doc.type) || !doc.number' $'|| ![\'proforma\', \'commande\', \'livraison\'].includes(doc.type) || !doc.number' $'le bon de livraison à faire signer s\'imprime sans tampon'
+prouver $'V53C — une caisse demande encore sa banque et son RIB' modules/socle/ecrans/entreprise/app-2.js \
+  $'.closest(\'.field\').hidden = tiroir; });' $'.closest(\'.field\').hidden = false; });' $'une caisse ne demande ni banque ni RIB'
+prouver $'V53D — la banque tapée avant de choisir « Caisse » reste sur la fiche' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (C.seCompte(v)) v.bank = v.rib = \'\';' $'' $'une caisse ne demande ni banque ni RIB'
+prouver $'V53E — compter le tiroir parle du Z à qui n\'a pas la caisse' modules/socle/ecrans/entreprise/app-2.js \
+  $'${!pageCachee(\'caisse\') && C.moduleOn(data, \'caisse\') && C.comptesDeCaisse(data)' $'${C.comptesDeCaisse(data)' $'une caisse ne demande ni banque ni RIB'
+prouver $'V53F — le solde de la dernière opération ne se propose plus' modules/socle/moteur/compta-1.js \
+  $'if (soldes.fin == null && dits.fin != null) {' $'if (soldes.fin != null && dits.fin != null) {' $'propose le solde de la dernière opération'
+prouver $'V53G — un relevé du plus récent au plus ancien se lit à l\'endroit' modules/socle/moteur/compta-1.js \
+  $'    if (a > z) return envers();\n' $'' $'se lit aussi du plus récent au plus ancien'
+prouver $'V53H — d\'un seul jour, l\'ordre du fichier décide seul' modules/socle/moteur/compta-1.js \
+  $'e = a === z && !r.suit ? envers() : r;' $'e = r;' $'d\'un seul jour, l\'enchaînement des soldes dit dans quel sens lire'
+prouver $'V53I — un solde qui ne suit pas ses mouvements se propose' modules/socle/moteur/compta-1.js \
+  $'const fin = k[n - 1] === L.length - 1 && tient(n - 1) ?' $'const fin = k[n - 1] === L.length - 1 ?' $'ne propose rien quand la colonne ne suit pas les mouvements'
+prouver $'V53J — une opération sans jour lisible laisse proposer le solde d\'avant elle' modules/socle/moteur/compta-1.js \
+  $'soldesDeColonne(lignes, sansJour ? [] : aCote);' $'soldesDeColonne(lignes, aCote);' $'ne propose rien quand la colonne ne suit pas les mouvements'
+prouver $'V53K — une dernière opération sans solde prend celui d\'avant' modules/socle/moteur/compta-1.js \
+  $'const fin = k[n - 1] === L.length - 1 && tient(n - 1) ?' $'const fin = tient(n - 1) ?' $'un solde écrit seulement en fin de journée'
+prouver $'V53L — les colonnes choisies à la main perdent celle du solde' modules/socle/moteur/compta-1.js \
+  $'const iSolde = col.solde !== undefined ? col.solde : devine.colonnes.solde;' $'const iSolde = col.solde;' $'sert aussi quand la personne a choisi ses colonnes'
+prouver $'V53M — « Voir ce qui arrive » ne mène nulle part sur « Ce qui arrive »' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (s.tab === \'prevision\') return allerAuTrou(); s.tab = \'prevision\'; render(true); };' $'s.tab = \'prevision\'; render(true); };' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
+prouver $'V53N — l\'échéance en cause reste sur sa page du détail' modules/socle/ecrans/entreprise/app-2.js \
+  $'s.prevision.page = prevPage.pg.size ? Math.floor(iTrou / prevPage.pg.size) + 1 : 1; draw();' $'draw();' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
+prouver $'V53O — d\'un onglet à l\'autre, le bouton du haut garde l\'ancien mot' modules/socle/ecrans/entreprise/app-2.js \
+  $'      if (trou) { render(true); const o =' $'      if (!trou) { render(true); const o =' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
+prouver $'V53P — au téléphone, la descente s\'arrête avant l\'échéance' modules/socle/ecrans/entreprise/app-2.js \
+  $'requestAnimationFrame(() => requestAnimationFrame(() => tr.scrollIntoView({ block: \'center\', behavior: \'smooth\' })));' $'tr.scrollIntoView({ block: \'center\', behavior: \'smooth\' });' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
+prouver $'V53Q — l\'essai fait disparaître le trou, et le bouton le cherche encore' modules/socle/ecrans/entreprise/app-2.js \
+  $'if ($(\'#tr-voir-trou\')) $(\'#tr-voir-trou\').hidden = iTrou < 0;' $'' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
+prouver $'V53R — l\'essai ne dit pas ce qu\'il change' modules/socle/ecrans/entreprise/app-2.js \
+  $'<span>${verdict}Sans l\'essai,' $'<span>Sans l\'essai,' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
+prouver $'V53S — un essai qui ne suffit pas se dit réussi' modules/socle/ecrans/entreprise/app-2.js \
+  $'const verdict = !sansEssai ? \'\' : f.shortfall ?' $'const verdict = !sansEssai ? \'\' : f.shortfall && !sansEssai.shortfall ?' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
+prouver $'V53T — l\'essai laisse la page en bas, loin de la courbe' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (b) b.scrollIntoView({ block: \'center\', behavior: \'smooth\' });\n      };' $'      };' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

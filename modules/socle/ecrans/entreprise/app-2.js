@@ -2348,7 +2348,7 @@
     // valeur proposée (0) sélectionnée — la première frappe la remplace (9.4.5).
     const depuisFiche = !acc && !!(modele && (modele.bank || modele.rib));
     modal(`<h2>${acc ? 'Modifier le compte' : 'Nouveau compte'}</h2>
-      <p class="small muted">${depuisFiche
+      <p class="small muted" id="af-intro">${depuisFiche
         ? '<b>Banque et RIB viennent de ta fiche société</b> : il ne te reste que le <b>solde de départ</b> — celui de ton relevé au jour où tu commences à suivre ce compte dans SkanFact. Tout ce qui est saisi après s\'y ajoute.'
         : 'Le <b>solde de départ</b> est celui de ton relevé au jour où tu commences à suivre ce compte dans SkanFact. Tout ce qui est saisi après s\'y ajoute.'}</p>
       <form id="af" class="grid-2">
@@ -2367,6 +2367,15 @@
         <button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
       (root, close) => {
         if (depuisFiche) { const o = $('[name=opening]', root); o.focus(); o.select(); }
+        // (1.390.399, Skander) Un tiroir n'a ni banque ni RIB : ces cases s'en vont, et la phrase parle de ce qu'on compte dedans.
+        const kind = $('[name=kind]', root), intro = $('#af-intro', root).innerHTML;
+        const selonLeType = () => {
+          const tiroir = C.seCompte({ kind: kind.value });
+          ['bank', 'rib'].forEach(n => { $(`[name=${n}]`, root).closest('.field').hidden = tiroir; });
+          $('[name=name]', root).placeholder = tiroir ? 'ex. Caisse du magasin' : 'ex. Attijari — compte courant';
+          $('#af-intro', root).innerHTML = tiroir ? 'Le <b>solde de départ</b> est ce qu\'il y a dans ce tiroir au jour où tu commences à le suivre dans SkanFact : compte-le. Tout ce qui est saisi après s\'y ajoute.' : intro;
+        };
+        kind.addEventListener('change', selonLeType); selonLeType();
         // (plateforme) 1.74.0 — ouverte pour UNE case (le RIB que l'ordre de virement réclame), elle y met le curseur.
         // La valeur de la case visée se sélectionne : la première frappe la remplace (9.4.5), comme depuis la fiche société.
         if (opts && opts.focus) { const c = $(`[name=${opts.focus}]`, root); if (c) { c.focus(); try { c.select(); } catch (_) { /* une case sans sélection */ } } }
@@ -2406,6 +2415,7 @@
           // la caisse, et les espèces déjà encaissées partaient avec elle. Un virement n'arrive pas dans le tiroir pour autant
           // (`compteAEcrire`). Coché à la main, le changement vaut pour la suite : ce qui est passé reste où il est tombé.
           const parDefaut = v.isDefault || !data.accounts.some(x => x.isDefault && x.id !== a.id);   // il en faut toujours un
+          if (C.seCompte(v)) v.bank = v.rib = '';
           Object.assign(a, v, { opening: Number(v.opening) || 0, isDefault: !!(acc && acc.isDefault) });
           if (!acc) data.accounts.push(a);
           if (parDefaut) C.poserCompteParDefaut(data.accounts, a.id);
@@ -2788,9 +2798,10 @@
     const compteTr = { mouvements: nbMouvAn, rapprochement: aPointer };
     const chiffreT = (lbl2, val, sous, ton, bulle) => `<div class="mg-chiffre"><span class="mu">${lbl2}${bulle ? ' ' + info(bulle) : ''}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
     const trou = f30.shortfall;
+    const dejaSous = !!trou && f30.start < f30.seuil - 0.0005;   // sous le seuil dès aujourd'hui : aucune échéance n'en est la cause
     const trouP = !trou && p30.shortfall && retards30 > 0 ? p30.shortfall : null;
     const bandeauT = trou
-      ? `<div class="bandeau rouge tr-trou" role="status">${lfIc('alerte', 18, 2)}<span class="txt"><b>Ton solde passe ${sousSeuil} le ${C.fmtDate(trou.date)}</b><span>Si tout se passe comme prévu, après « ${h(trou.label)} ». Au plus bas : ${C.money(trou.lowest.balance, cur)} le ${C.fmtDate(trou.lowest.date)}. Un trou anticipé se négocie avec la banque ; un trou constaté se subit.</span></span></div>`
+      ? `<div class="bandeau rouge tr-trou" role="status">${lfIc('alerte', 18, 2)}<span class="txt"><b>${dejaSous ? `Ton solde est déjà ${sousSeuil}` : `Ton solde passe ${sousSeuil} le ${C.fmtDate(trou.date)}`}</b><span>${dejaSous ? '' : `Si tout se passe comme prévu, après « ${h(trou.label)} ». `}Au plus bas : ${C.money(trou.lowest.balance, cur)} le ${C.fmtDate(trou.lowest.date)}. Un trou anticipé se négocie avec la banque ; un trou constaté se subit.</span></span></div>`
       : trouP
         ? `<div class="bandeau ambre tr-trou" role="status">${lfIc('alerte', 18, 2)}<span class="txt"><b>Sans les factures en retard, ton solde passe ${sousSeuil} le ${C.fmtDate(trouP.date)}</b><span>${C.money(retards30, cur)} sont déjà échus chez tes clients et la prévision compte dessus. S'ils ne rentrent pas, il descend jusqu'à ${C.money(trouP.lowest.balance, cur)}.</span></span></div>`
         : '';
@@ -2806,7 +2817,7 @@
     // (1.266.0) UN bouton principal : l'étape suivante, calculée. Voir le trou s'il y en a un ; sinon relancer ce qui est
     // déjà dû ; sinon pointer le relevé ; quand tout est en ordre, noter un mouvement.
     const premierAPointer = (recos.find(x => x.r.moves.some(m => !m.reconciled)) || {}).a;
-    const principalT = trou ? { id: 'tr-voir-trou', ic: 'echeance', l: 'Voir ce qui arrive' }
+    const principalT = trou && !(dejaSous && s.tab === 'prevision') ? { id: 'tr-voir-trou', ic: 'echeance', l: s.tab === 'prevision' ? 'Voir l\'échéance en cause' : 'Voir ce qui arrive' }
       : retards30 > 0 && nbRetards30 > 0 ? { id: 'tr-relancer', ic: 'cloche', l: nbRetards30 > 1 ? `Relancer ${nbRetards30} factures` : 'Relancer la facture en retard' }
         : aPointer > 0 ? { id: 'tr-pointer', ic: 'coche', l: 'Pointer le relevé' } : null;
     // (1.389.8) « Sans les salaires » se dit d'UNE décision, dans les deux phrases de « À décaisser » (estimée ou non).
@@ -2826,7 +2837,8 @@
         <div class="mg-barre"><div class="pa-seg" id="t-tabs" role="tablist" aria-label="La trésorerie">${TRESO_TABS.map(([id, label]) =>
           `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === s.tab}" class="${id === s.tab ? 'active' : ''}">${label}${compteTr[id] ? ` <small>${compteTr[id]}</small>` : ''}</button>`).join('')}</div></div>
         <div class="cf-carte"><div class="cf-onglet" id="t-body"></div></div></div>`;
-    if ($('#tr-voir-trou')) $('#tr-voir-trou').onclick = () => { s.tab = 'prevision'; render(true); };
+    // (1.390.399, Skander) « Voir ce qui arrive » alors qu'on y est ne faisait rien : là, le bouton mène à l'échéance qui crée le trou.
+    if ($('#tr-voir-trou')) $('#tr-voir-trou').onclick = () => { if (s.tab === 'prevision') return allerAuTrou(); s.tab = 'prevision'; render(true); };
     if ($('#tr-creer-caisse')) $('#tr-creer-caisse').onclick = () => accountForm(null, () => render(), CAISSE_NEUVE());
     if ($('#tr-especes-voir')) $('#tr-especes-voir').onclick = () => rangerLesEspeces(espBq, () => render(true));
     if ($('#tr-relancer')) $('#tr-relancer').onclick = () => navigate('#/relances');
@@ -3061,6 +3073,9 @@
       return out;
     }, []);
     const cleDecalage = e => `${e.kind}:${e.id}`;
+    // L'échéance après laquelle le solde passe sous le seuil, dans la prévision affichée (son horizon, sa façon d'attendre, son
+    // essai) : le détail s'ouvre à sa page, et la ligne porte son geste.
+    let allerAuTrou = () => {};
     // Ouvrir ce d'où vient une échéance : sa pièce, son bulletin, son mouvement, la paie, le calendrier fiscal.
     const ouvrirEcheance = e => {
       const src = e.source || '';
@@ -3084,6 +3099,8 @@
         if (!v.date) return refus($('[name=date]', root), 'Choisis la date à essayer.');
         s.decalages = { ...(s.decalages || {}), [cleDecalage(e)]: v.date };
         s.prevision.page = 1; close(); draw();
+        // (1.390.399, Skander) L'essai se lance depuis le bas de la page : on remonte à ce qu'il change, le bandeau et la courbe.
+        const b = $('#t-body .tr-essai'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' });
       };
     });
     // Le seuil sous lequel la trésorerie alerte : zéro, un minimum de sécurité, ou un découvert autorisé (en négatif).
@@ -3110,8 +3127,12 @@
       const nbDec = Object.keys(dec).length;
       const f = C.cashForecast(data, company(), s.days, t0, optsTreso({ encaissement: s.mode, decalages: dec }));
       const sansEssai = nbDec ? C.cashForecast(data, company(), s.days, t0, optsTreso({ encaissement: s.mode })) : null;
+      // (1.390.399, Skander) Ce que l'essai change, dit en une phrase : le trou a disparu, il reste, ou l'essai le crée.
+      const verdict = !sansEssai ? '' : f.shortfall ? `<b>Avec cet essai, ton solde passe ${sansEssai.shortfall ? 'encore ' : ''}${sousSeuil} le ${C.fmtDate(f.shortfall.date)}.</b> `
+        : sansEssai.shortfall ? `<b>Avec cet essai, ton solde ne passe plus ${sousSeuil}.</b> ` : '';
       const brutes = C.semainesTreso(f);
       const sem = semainesFusionnees(brutes);
+      const iTrou = f.shortfall ? f.points.findIndex(p => p.balance < f.seuil - 0.0005) - 1 : -1;   // −1 : aucune, ou déjà sous le seuil aujourd'hui
       const prevPage = paginate(f.events.map((_, i) => i), s.prevision);
       const nbHabitude = f.events.filter(e => e.habitude && !e.late).length;
       const nbRetards = f.late.clients.length;
@@ -3120,7 +3141,7 @@
         : s.mode === 'habitude' ? (nbHabitude ? ` <b>Comme ils paient d'habitude</b> : ${pl(nbHabitude, 'facture')} ${nbHabitude > 1 ? 'sont attendues' : 'est attendue'} au délai réel de ${nbHabitude > 1 ? 'leur' : 'son'} client, mesuré sur ses factures payées.` : ' <b>Comme ils paient d\'habitude</b> : aucun client n\'a encore assez de factures payées (deux au moins) pour mesurer son délai ; tout est attendu à l\'échéance.')
           : nbRetards ? ` ${pl(nbRetards, 'facture')} déjà échue${sPl(nbRetards)} y ${nbRetards > 1 ? 'sont attendues' : 'est attendue'} aujourd'hui.` : '';
       $('#t-body').innerHTML = `
-        ${nbDec ? `<div class="bandeau ambre tr-essai" role="status">${lfIc('horloge', 18, 2)}<span class="txt"><b>Essai : ${pl(nbDec, 'échéance décalée', 'échéances décalées')}, rien n'est enregistré</b><span>Sans l'essai, ton solde descend au plus bas à ${C.money(sansEssai.lowest.balance, cur)} ; avec, à ${C.money(f.lowest.balance, cur)}. Pour le faire vraiment, change la date sur la pièce ou demande-le au tiers.</span></span><button type="button" class="btn btn-sm" id="t-essai-fin">Annuler l'essai</button></div>` : ''}
+        ${nbDec ? `<div class="bandeau ambre tr-essai" role="status">${lfIc('horloge', 18, 2)}<span class="txt"><b>Essai : ${pl(nbDec, 'échéance décalée', 'échéances décalées')}, rien n'est enregistré</b><span>${verdict}Sans l'essai, ton solde descend au plus bas à ${C.money(sansEssai.lowest.balance, cur)} ; avec, à ${C.money(f.lowest.balance, cur)}. Pour le faire vraiment, change la date sur la pièce ou demande-le au tiers.</span></span><button type="button" class="btn btn-sm" id="t-essai-fin">Annuler l'essai</button></div>` : ''}
         <div class="tr-barre">
           <div class="pa-seg filtre" id="t-days" role="tablist" aria-label="Horizon">${[30, 60, 90, 180].map(d => `<button type="button" role="tab" data-days="${d}" aria-selected="${Number(s.days) === d}" class="${Number(s.days) === d ? 'active' : ''}">${d} jours</button>`).join('')}</div>
           <div class="pa-seg filtre" id="t-mode" role="tablist" aria-label="Comment attendre les clients">${MODES_TRESO.map(([k, l]) => `<button type="button" role="tab" data-mode="${k}" aria-selected="${s.mode === k}" class="${s.mode === k ? 'active' : ''}">${l}${k === 'prudent' && nbRetards && s.mode !== 'prudent' ? ` <small>${nbRetards}</small>` : ''}</button>`).join('')}</div>
@@ -3145,13 +3166,21 @@
           <p class="small muted tr-note">La déclaration du mois (TVA, retenues sur les achats et sur les salaires) et la CNSS du trimestre sont estimées sur ce qui est saisi à ce jour et comptées dans la courbe ; marquée déposée, une déclaration en sort.${f.depuisUnDepot ? ' La TVA part de la dernière déclaration déposée par ton cabinet : une pièce arrivée depuis sur un mois déjà déclaré n\'y est pas encore comptée.' : ''} Les autres n'ont que leur date : pense à les provisionner. Les montants : À VÉRIFIER avec ton comptable.</p>` : ''}
         <h3 class="tr-h">Le détail, dans l'ordre ${info('tre.events')}</h3>
         ${f.events.length ? `<div id="t-prev"><div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th><th>Origine</th><th>Pièce</th><th class="r">Mouvement</th><th class="r">Solde après</th><th class="row-actions-h"></th></tr></thead><tbody>
-          ${prevPage.rows.map(i => { const p = f.points[i + 1], e = f.events[i]; return `<tr class="clickable ${p.balance < f.seuil ? 'row-warn' : ''}" data-ev="${i}">
+          ${prevPage.rows.map(i => { const p = f.points[i + 1], e = f.events[i]; return `<tr class="clickable ${p.balance < f.seuil ? 'row-warn' : ''}${i === iTrou ? ' tr-cause' : ''}" data-ev="${i}">
             <td class="nw">${C.fmtDate(p.date)}${e.late ? `<div class="small warn-text">déjà échue${e.occurrence ? ` (le ${C.fmtDate(e.occurrence)})` : ''}</div>` : ''}${e.decale ? '<div class="small"><small class="mg-pas ambre">décalée (essai)</small></div>' : ''}</td>
             <td class="small">${ORIGINE_PREVISION[e.kind === 'saisi' ? 'saisi-' + e.source : e.kind] || 'Contrat récurrent'}${e.estime ? ' <small class="mg-pas ambre">estimé</small>' : ''}${e.habitude && !e.late ? `<div class="small muted">+${pl(e.habitude, 'jour')}, son habitude</div>` : ''}</td>
-            <td>${h(e.label)}</td>
+            <td>${h(e.label)}${i === iTrou ? `<div class="small tr-cause-l"><span class="warn-text">après elle, ton solde passe ${sousSeuil}</span> <button type="button" class="btn btn-sm" data-decaler>Décaler (essai)…</button></div>` : ''}</td>
             <td class="r nw m ${p.delta > 0 ? 'ok-text' : ''}">${moneySigne(p.delta, cur)}</td>
             <td class="r nw m ${p.balance < f.seuil ? 'warn-text' : ''}"><b>${C.money(p.balance, cur)}</b></td>${rowMenuCell(String(i))}</tr>`; }).join('')}
         </tbody></table></div>${pagerBar(prevPage.pg, { noun: 'échéance' })}</div>` : `<div class="mg-vide">${lfIc('echeance', 24, 1.6)}<b>Rien d'attendu sur ${s.days} jours</b><span>Aucune facture ouverte, aucun achat à régler, aucun salaire dû.</span></div>`}`;
+      if ($('#tr-voir-trou')) $('#tr-voir-trou').hidden = iTrou < 0;
+      allerAuTrou = () => {
+        s.prevision.page = prevPage.pg.size ? Math.floor(iTrou / prevPage.pg.size) + 1 : 1; draw();
+        const tr = $('#t-prev tr.tr-cause'); if (!tr) return;
+        const b = $('[data-decaler]', tr); if (b) b.focus({ preventScroll: true });
+        // Au téléphone, les tableaux deviennent des cartes juste après le dessin : on descend une fois la page à sa hauteur.
+        requestAnimationFrame(() => requestAnimationFrame(() => tr.scrollIntoView({ block: 'center', behavior: 'smooth' })));
+      };
       $$('#t-days [data-days]').forEach(b => b.onclick = () => { s.days = Number(b.dataset.days); s.prevision.page = 1; draw(); });
       $$('#t-mode [data-mode]').forEach(b => b.onclick = () => { s.mode = b.dataset.mode; s.prevision.page = 1; draw(); });
       $('#t-seuil').onclick = reglerSeuil;
@@ -3172,6 +3201,7 @@
       if ($('#t-prev')) {
         bindPager($('#t-prev'), s.prevision, () => draw(), '#t-prev');
         $$('#t-prev tr[data-ev]').forEach(tr => tr.onclick = ev => { if (ev.target.closest('button, a')) return; ouvrirEcheance(f.events[Number(tr.dataset.ev)]); });
+        if ($('#t-prev [data-decaler]')) $('#t-prev [data-decaler]').onclick = () => decalerEcheance(f.events[iTrou]);
         bindRowMenus($('#t-prev'), id => {
           const e = f.events[Number(id)]; if (!e) return [];
           const ouvrir = e.kind === 'salaire-prevu' ? 'Voir la paie' : e.kind === 'fiscal' ? 'Voir le calendrier fiscal' : e.kind === 'repete' ? 'Ouvrir le mouvement d\'origine' : e.kind === 'salaire' || e.source === 'paie' ? 'Ouvrir le bulletin' : e.aEmettre ? 'Ouvrir le brouillon' : e.kind === 'contrat' ? 'Ouvrir le contrat' : 'Ouvrir la pièce';
@@ -3333,11 +3363,11 @@
             <div class="fort"><span>Devrait être dans le tiroir</span><b>${C.money(b.balance, cur)}</b><small>aujourd'hui, tout compris</small></div>
           </div>
           <div class="tr-stmt">
-            <label class="field">${lbl(`Ce que tu as compté (${h(C.normCurrency(company().currency))})`, 'tre.compte')}<input type="text" inputmode="decimal" data-montant autocomplete="off" id="t-compte" value="${duJour ? h(frChiffre(compte)) : ''}" class="num montant" placeholder="Total compté"></label>
+            <label class="field">${lbl(`Ce que tu as compté (${h(C.normCurrency(company().currency))})`, 'tre.comptage')}<input type="text" inputmode="decimal" data-montant autocomplete="off" id="t-compte" value="${duJour ? h(frChiffre(compte)) : ''}" class="num montant" placeholder="Total compté"></label>
             <span id="t-compte-verdict">${verdictTiroir(ecart)}</span>
           </div>
           <div class="inline mt" id="tiroir-ecart"${ecart != null && Math.abs(ecart) >= 0.0005 ? '' : ' hidden'}><button class="btn" id="t-noter-ecart">Noter l'écart dans la caisse</button></div>
-          <p class="small muted mt">${compte != null && !duJour && acc.statementDate ? `Dernier comptage le ${C.fmtDate(acc.statementDate)} : ${h(C.money(compte, cur))}. ` : ''}${C.comptesDeCaisse(data).especes === accId ? 'La caisse du comptoir se compte aussi à chaque fermeture : le Z dit l\'écart et le note tout seul.' : 'Les espèces versées à la banque se notent par « Verser des espèces à la banque… », dans le menu de la caisse.'}</p>
+          <p class="small muted mt">${compte != null && !duJour && acc.statementDate ? `Dernier comptage le ${C.fmtDate(acc.statementDate)} : ${h(C.money(compte, cur))}. ` : ''}${!pageCachee('caisse') && C.moduleOn(data, 'caisse') && C.comptesDeCaisse(data).especes === accId ? 'La caisse du comptoir se compte aussi à chaque fermeture : le Z dit l\'écart et le note tout seul.' : 'Les espèces versées à la banque se notent par « Verser des espèces à la banque… », dans le menu de la caisse.'}</p>
         </section>`;
       $('#t-acc2').onchange = e => { s.account = e.target.value; s.pending.page = 1; s.pointes.page = 1; draw(); };
       $('#t-depart').onclick = () => accountForm(acc, () => render(true), null, { focus: 'opening' });
@@ -3559,7 +3589,7 @@
             <p class="small muted">Des frais, un prélèvement, un virement reçu sans facture : crée le mouvement, il naît pointé. Un paiement de client se note plutôt sur sa facture.${paieCachee() ? ' <b id="imp-sans-paie">Un salaire, une avance ou une déclaration sociale payés n\'apparaissent pas pour ton rôle : ne les crée pas ici, la paie les porte déjà.</b>' : ''}</p>
             <div class="scroll-x"><table class="list compact" id="imp-absentes"><tbody>
             ${ap.absentes.map((l, i) => `<tr><td class="nw">${C.fmtDate(l.date)}</td><td>${h(l.libelle)}</td><td class="r nw m ${l.montant > 0 ? 'ok-text' : ''}">${moneySigne(l.montant, cur)}</td><td class="r">${boutonCreer(i)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-          ${rel.soldes.fin != null ? `<p class="small">Solde final du relevé : <b>${C.money(rel.soldes.fin, cur)}</b>. Il sera recopié comme solde de ton relevé.</p>` : ''}
+          ${rel.soldes.fin != null ? `<p class="small">Solde final du relevé : <b>${C.money(rel.soldes.fin, cur)}</b>${rel.soldes.finLe ? `, celui de sa dernière opération (le ${C.fmtDate(rel.soldes.finLe)})` : ''}. Il sera recopié comme solde de ton relevé.</p>` : ''}
           <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="ok"></button></div>`,
         (root, close) => {
           const ok = $('#ok', root);
@@ -3637,6 +3667,8 @@
 
     $$('#t-tabs [data-tab]').forEach(b => b.onclick = () => {
       s.tab = b.dataset.tab;
+      // Avec un trou prévu, le bouton du haut dépend de l'onglet : la page se redessine, l'onglet garde le curseur du clavier.
+      if (trou) { render(true); const o = $('#t-tabs [data-tab].active'); if (o) o.focus({ preventScroll: true }); return; }
       $$('#t-tabs [data-tab]').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-selected', String(x === b)); });
       draw();
     });

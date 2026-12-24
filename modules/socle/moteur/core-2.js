@@ -6895,7 +6895,9 @@
     const ink = company.primaryColor || '#1b2430';
     const accent = company.accentColor || '#0f9d8f';
     const numberText = doc.number || L.draft;
-    const stampKey = opts.stamp || ({ 'Payée': 'paid', 'Annulée': 'cancelled', 'Brouillon': 'draft' })[opts.stampText] || (opts.stampText ? 'custom' : (!isQuote && !isContract && doc.status === 'brouillon' ? 'draft' : null));
+    // (1.390.399, Skander) Un bon de livraison numéroté est « préparé » : c'est lui que le client signe, « BROUILLON » n'a rien à y faire.
+    const provisoire = doc.status === 'brouillon' && !(doc.type === 'livraison' && doc.number);
+    const stampKey = opts.stamp || ({ 'Payée': 'paid', 'Annulée': 'cancelled', 'Brouillon': 'draft' })[opts.stampText] || (opts.stampText ? 'custom' : (!isQuote && !isContract && provisoire ? 'draft' : null));
     const stampText = stampKey === 'custom' ? opts.stampText : (stampKey ? L[stampKey] : '');
     const multiVat = Object.keys(t.vatByRate).length > 1;
     // La colonne TVA (7.22.0). Elle tombe quand l'entreprise n'est pas assujettie — mais JAMAIS
