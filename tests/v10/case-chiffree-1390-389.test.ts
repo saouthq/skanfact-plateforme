@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { lireEcran } from '../../commun/assemblage.ts';
 
-const cotes = { entreprise: lireEcran('v10/app.js') + lireEcran('v10/paie.js') + lireEcran('v10/lecture.js') + lireEcran('v10/caisse.js') + lireEcran('v10/facture-ticket.js') + lireEcran('v10/remise.js') + lireEcran('v10/scannette.js') + lireEcran('v10/scanner-photo.js'), cabinet: lireEcran('v10/cabinet/app.js') };
+const cotes = { entreprise: lireEcran('v10/app.js') + lireEcran('v10/paie.js') + lireEcran('v10/lecture.js') + lireEcran('v10/caisse.js') + lireEcran('v10/facture-ticket.js') + lireEcran('v10/remise.js') + lireEcran('v10/virement.js') + lireEcran('v10/scannette.js') + lireEcran('v10/scanner-photo.js'), cabinet: lireEcran('v10/cabinet/app.js') };
 
 const regle = (source: string) => {
   const m = /const estNombre = (el => !!el && el\.tagName === 'INPUT'[\s\S]*?\)\));/.exec(source);

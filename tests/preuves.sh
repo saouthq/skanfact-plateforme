@@ -17507,21 +17507,21 @@ prouver 'core.js sans les salaires à payer ni l'"'"'ordre de virement' modules/
   'COLONNES_SALAIRES_ANNEE, salairesAPayer, ordreDeVirementHtml, socialDue,' \
   'COLONNES_SALAIRES_ANNEE, socialDue,' \
   'les salaires à payer : les bulletins non payés du mois, le mode, le RIB et ce qui manque à un virement'
-prouver 'le total de l'"'"'ordre qui n'"'"'est pas la somme de ses lignes' modules/personnel/moteur/core-paie.js \
+prouver 'le total de l'"'"'ordre qui n'"'"'est pas la somme de ses lignes' modules/socle/moteur/core-tresorerie.js \
   '    const total = round3(lignes.reduce((s, l) => s + (Number(l.net) || 0), 0));
     const ink' \
   '    const total = round3(lignes.length ? Number(lignes[0].net) || 0 : 0);
     const ink' \
   'l'"'"'ordre de virement : une ligne par bénéficiaire, le compte à débiter, le total en chiffres et en lettres, la ville et le jour'
-prouver 'l'"'"'ordre qui ne dit pas le compte à débiter' modules/personnel/moteur/core-paie.js \
+prouver 'l'"'"'ordre qui ne dit pas le compte à débiter' modules/socle/moteur/core-tresorerie.js \
   '${compte.rib ? ` n° <b class="rib">${escapeHtml(compte.rib)}</b>` : '"'"''"'"'}' \
   '${'"'"''"'"'}' \
   'l'"'"'ordre de virement : une ligne par bénéficiaire, le compte à débiter, le total en chiffres et en lettres, la ville et le jour'
-prouver 'l'"'"'ordre sans son total en lettres' modules/personnel/moteur/core-paie.js \
+prouver 'l'"'"'ordre sans son total en lettres' modules/socle/moteur/core-tresorerie.js \
   '<em>${escapeHtml(amountToWords(total, cur))}</em>' \
   '<em></em>' \
   'l'"'"'ordre de virement : une ligne par bénéficiaire, le compte à débiter, le total en chiffres et en lettres, la ville et le jour'
-prouver 'l'"'"'ordre sans la ville de la société' modules/personnel/moteur/core-paie.js \
+prouver 'l'"'"'ordre sans la ville de la société' modules/socle/moteur/core-tresorerie.js \
   '${ville ? `${escapeHtml(ville)}, le` : '"'"'Le'"'"'} ${fmtDate((o && o.date) || today())}' \
   'Le ${fmtDate((o && o.date) || today())}' \
   'l'"'"'ordre de virement : une ligne par bénéficiaire, le compte à débiter, le total en chiffres et en lettres, la ville et le jour'
@@ -18374,8 +18374,8 @@ prouver 'au Cabinet, un document du personnel en PDF sans le nom du salarié' mo
 prouver 'le pied du bulletin qui dit « Bulletin de octobre »' modules/personnel/moteur/core-paie.js \
   $' · Bulletin ${escapeHtml(Compta.deMois(label))} · ' $' · Bulletin de ${escapeHtml(label)} · ' \
   'une entrée et une absence le même mois : l'\''absence se retire au taux du salaire du contrat'
-prouver 'l'\''ordre de virement qui dit « salaires de octobre »' modules/personnel/moteur/core-paie.js \
-  $'virement des salaires ${escapeHtml(Compta.deMois(periode))}</p>' $'virement des salaires de ${escapeHtml(periode)}</p>' \
+prouver 'l'\''ordre de virement qui dit « salaires de octobre »' modules/socle/moteur/core-tresorerie.js \
+  $'`salaires ${Compta.deMois(monthLabel(' $'`salaires de ${String(monthLabel(' \
   'l'\''ordre de virement : une ligne par bénéficiaire, le compte à débiter'
 
 prouver 'au téléphone, les bulles des titres de colonne d'\''une ligne perdues avec l'\''en-tête' web/public/plateforme/telephone.js \
@@ -21645,7 +21645,7 @@ prouver 'achats 13 : Entrée n'"'"'ouvre plus la pièce choisie au clavier' modu
   "if (e.key === 'Enter' && s.cur >= 0 && lignes[s.cur]) { e.preventDefault(); navigate('#/achat/' + lignes[s.cur].dataset.id); }" "" "$LA1"
 # (1.203.0) Les achats, lot 1 b : choisir plusieurs pièces et les régler d'un seul virement.
 prouver 'achats 14 : « Régler ensemble » s'"'"'offre pour deux fournisseurs' modules/socle/ecrans/entreprise/app-1.js \
-  "          : fs.size > 1 ? 'Un règlement va à un seul fournisseur : choisis des pièces du même'" "          : false ? ''" "$LA1"
+  "          : fs.size > 1 ? '« Régler ensemble » va à un seul fournisseur : pour plusieurs, « Payer par virement »'" "          : false ? ''" "$LA1"
 prouver 'achats 15 : le virement se répartit sans commencer par la plus ancienne' modules/socle/ecrans/entreprise/app-1.js \
   "const l = pieces.slice().sort((a, b) => quand(a).localeCompare(quand(b)) || String(a.date || '').localeCompare(String(b.date || '')));" "const l = pieces.slice().reverse();" "$LA1"
 prouver 'achats 16 : une pièce reçoit plus que ce qui lui reste' modules/socle/ecrans/entreprise/app-1.js \
@@ -41535,7 +41535,99 @@ prouver $'V64ZK — une traite « déjà déposée » perd son jour' modules/tre
 prouver $'V64ZL — « déjà déposés » ne retient rien' modules/tresorerie/ecrans/entreprise/remise.js \
   $'p => { p.remiseBanque = { deja: true }; }' $'() => {}' $'au téléphone : tout se touche'
 prouver $'V64ZM — au doigt, le lien de la banque se rate' web/public/plateforme/liste.css \
-  $'#rm-deja { min-height: 44px; }' $'#rm-deja { min-height: 20px; }' $'au téléphone : tout se touche'
+  $'.modal .vi-lien { min-height: 44px; }' $'.modal .vi-lien { min-height: 20px; }' $'au téléphone : tout se touche'
+
+# ── Payer par virement : l'ordre de virement des fournisseurs (1.390.411 ; docs/tresorerie.md) ──
+prouver $'V65A — une pièce qui tombe dans trois semaines est cochée d\'avance' modules/socle/moteur/core-tresorerie.js \
+  $'presse: !!x.dueDate && x.dueDate <= bientot' $'presse: !!x.dueDate' $'les pièces à payer, un fournisseur après l’autre'
+prouver $'V65B — une partie versée garde la retenue de toute la pièce' modules/socle/moteur/core-tresorerie.js \
+  $'concat([{ id: \'__essai\', date: iso, amount: montant }])' $'concat([{ id: \'__essai\', date: iso, amount: 1e9 }])' $'les pièces à payer, un fournisseur après l’autre'
+prouver $'V65C — un RIB à la clé fausse part à la banque' modules/socle/moteur/core-tresorerie.js \
+  $'if (!v.ok) return \'faux\';' $'if (!v.ok) return \'\';' $'un RIB vide, un RIB faux, un compte à l’étranger'
+prouver $'V65D — un compte à l\'étranger se met sur l\'ordre' modules/socle/moteur/core-tresorerie.js \
+  $'return RIB_TN.test(ribNu(fiche.rib)) ? \'\' : \'etranger\';' $'return \'\';' $'un RIB vide, un RIB faux, un compte à l’étranger'
+prouver $'V65E — une facture en euros se vire comme des dinars' modules/socle/moteur/core-tresorerie.js \
+  $'{ devises.push(x.id); return; }\n      pieces.push(' $'{ devises.push(x.id); }\n      pieces.push(' $'un RIB vide, un RIB faux, un compte à l’étranger'
+prouver $'V65F — une ligne par pièce au lieu d\'une par fournisseur' modules/socle/moteur/core-tresorerie.js \
+  $'const cle = `${x.supplierId || \'\'}|${ribNu(x.rib)}`, l = par.get(cle);' $'const cle = `${x.supplierId || \'\'}|${ribNu(x.rib)}|${x.piece}`, l = par.get(cle);' $'une ligne par fournisseur : la somme de ses pièces'
+prouver $'V65G — le motif ne dit que la première pièce' modules/socle/moteur/core-tresorerie.js \
+  $'if (x.piece && !l.pieces.includes(x.piece)) l.pieces.push(x.piece);' $'' $'une ligne par fournisseur : la somme de ses pièces'
+prouver $'V65H — la référence passe pour du code' modules/socle/moteur/core-tresorerie.js \
+  $'<b>Notre référence :</b> ${escapeHtml(o.reference)}' $'<b>Notre référence :</b> ${o.reference}' $'une ligne par fournisseur : la somme de ses pièces'
+prouver $'V65I — la lettre des fournisseurs parle de salaires' modules/socle/moteur/core-tresorerie.js \
+  $'const salaires = o && o.objet ? \'\' : `' $'const salaires = `' $'une ligne par fournisseur : la somme de ses pièces'
+prouver $'V65J — la lettre des salaires prend une colonne vide' modules/socle/moteur/core-tresorerie.js \
+  $'const motifs = lignes.some(l => l.motif);' $'const motifs = true;' $'la lettre des salaires ne change pas'
+prouver $'V65K — la fiche corrigée change une feuille déjà déposée' modules/socle/moteur/core-tresorerie.js \
+  $'r.choix.push({ supplierId: pu.supplierId || \'\', nom: o.nom || \'\',' $'r.choix.push({ supplierId: pu.supplierId || \'\', nom: ((data.suppliers || []).find(f => f.id === pu.supplierId) || {}).name || \'\',' $'l’ordre se refait de ses règlements'
+prouver $'V65L — un règlement corrigé depuis ne se dit pas' modules/socle/moteur/core-tresorerie.js \
+  $'change: Math.abs(montant - r.total) > 0.0005' $'change: false' $'l’ordre se refait de ses règlements'
+prouver $'V65M — deux ordres du même jour portent la même référence' modules/socle/moteur/core-tresorerie.js \
+  $'while (prises.has(n > 1 ? `${base}-${n}` : base)) n++;' $'' $'la référence prend un numéro'
+prouver $'V65N — l\'ordre le plus ancien vient d\'abord' modules/socle/moteur/core-tresorerie.js \
+  $'b.le.localeCompare(a.le) || b.reference.localeCompare(a.reference)' $'a.le.localeCompare(b.le) || a.reference.localeCompare(b.reference)' $'la référence prend un numéro'
+prouver $'V65O — la ligne unique de la banque hésite' modules/socle/moteur/core-2.js \
+  $'      if (m.ordre) dans(-1, `ordre|' $'      if (false) dans(-1, `ordre|' $'l’ordre entier se retrouve d’une ligne'
+prouver $'V65P — une case sans RIB se coche' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'${coche0(x) ? \'checked\' : \'\'}${x.sansRib ? \' disabled\' : \'\'}' $'${coche0(x) ? \'checked\' : \'\'}' $'la fin du mois : on coche'
+prouver $'V65Q — la fiche du fournisseur s\'ouvre au premier champ' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (opts && opts.focus) { const c = $(`[name=${opts.focus}]`, root); if (c) { c.focus(); c.select(); } }\n        $(\'#ok\', root).onclick = () => {\n          if (enLecture(\'suppliers\'))' $'$(\'#ok\', root).onclick = () => {\n          if (enLecture(\'suppliers\'))' $'la fin du mois : on coche'
+prouver $'V65R — le RIB complété, la fenêtre a tout oublié' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'const revenir = plus => { const x = tenu(plus); close(); ouvrir(ids, done, x); };' $'const revenir = () => { close(); ouvrir(ids, done); };' $'la fin du mois : on coche'
+prouver $'V65S — la pièce complétée ne se coche pas' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'...pieces.filter(x => plus && x.supplierId === plus).map(x => x.id)]' $']' $'la fin du mois : on coche'
+prouver $'V65T — le compte qui ne porte pas la somme ne se dit pas' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'if (apres < -0.0005) dits.push(' $'if (false) dits.push(' $'la fin du mois : on coche'
+prouver $'V65U — « Voir l\'ordre » dit la feuille enregistrée' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'\'rien n\\\'est encore enregistré : ferme, puis « Enregistrer »\'' $'\'\'' $'la fin du mois : on coche'
+prouver $'V65V — une partie part pour le tout' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'const montant = i => (enPartie(i) ? C.round3(lireMontant(caseMontant(i).value)) : pieces[i].reste);' $'const montant = i => pieces[i].reste;' $'la fin du mois : on coche'
+prouver $'V65W — l\'ordre ne se garde pas sur le règlement' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'reference: x.v.reference || \'\', note,\n              ordre: {' $'reference: x.v.reference || \'\', note,\n              perdu: {' $'la fin du mois : on coche'
+prouver $'V65X — l\'ordre ne s\'ouvre pas tout seul' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'          ordre(id, done);\n          if (valide)' $'          if (valide)' $'la fin du mois : on coche'
+prouver $'V65Y — défaire laisse les règlements' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'p.payments = p.payments.filter(y => !partis.has(y.id));' $'' $'la fin du mois : on coche'
+prouver $'V65Z — « Annuler » ne rend pas les règlements' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'p.payments.splice(Math.max(0, i), 0, y);' $'' $'la fin du mois : on coche'
+prouver $'V65ZA — payé par chèque, il reste sur l\'ordre' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (v.method !== \'virement\') delete cible.ordre;' $'' $'la fin du mois : on coche'
+prouver $'V65ZB — le règlement ne mène pas à son ordre' modules/socle/ecrans/entreprise/app-1.js \
+  $'...(x.ordre && x.ordre.id ? [' $'...(false ? [' $'la fin du mois : on coche'
+prouver $'V65ZC — la feuille changée ne le dit pas' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'${r.change ? `<div class="pa-doc-i" id="vi-change">' $'${false ? `<div class="pa-doc-i" id="vi-change">' $'la fin du mois : on coche'
+prouver $'V65ZD — depuis la barre, tout ce qui presse vient avec' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'voulues ? voulues.includes(x.id) : x.presse' $'x.presse' $'depuis la liste choisie : les pièces cochées'
+prouver $'V65ZE — « Tout cocher » prend ce qu\'on ne voit pas' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'rangees.map((x, i) => (x.hidden || cases[i].disabled ? -1 : i))' $'rangees.map((x, i) => (cases[i].disabled ? -1 : i))' $'depuis la liste choisie : les pièces cochées'
+prouver $'V65ZF — deux fournisseurs au même RIB passent sans un mot' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'if (noms.size > 1) dits.push(' $'if (false) dits.push(' $'depuis la liste choisie : les pièces cochées'
+prouver $'V65ZG — rien de coché, et un ordre vide s\'enregistre' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'if (!l.length) return non($(\'#vi-liste\', root), \'Coche au moins une pièce à payer.\');' $'' $'depuis la liste choisie : les pièces cochées'
+prouver $'V65ZH — un virement plus grand que le reste passe' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'if (m > x.reste + 0.0005) return non(' $'if (false) return non(' $'depuis la liste choisie : les pièces cochées'
+prouver $'V65ZI — un dixième de millime passe' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'if ((brut.split(\'.\')[1] || \'\').length > dec) return non(' $'if (false) return non(' $'depuis la liste choisie : les pièces cochées'
+prouver $'V65ZJ — réglée ailleurs, elle se paie deux fois' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'const parties2 = x.choix.filter(y => y.montant > (frais.get(y.id) || 0) + 0.0005);' $'const parties2 = [];' $'depuis la liste choisie : les pièces cochées'
+prouver $'V65ZK — le choix de la liste reste coché une fois payé' modules/socle/ecrans/entreprise/app-1.js \
+  $'payerParVirement(\'ouvrir\', aVirer.map(p => p.id), () => { s.sel.clear(); render(true); })' $'payerParVirement(\'ouvrir\', aVirer.map(p => p.id), () => { render(true); })' $'depuis la liste choisie : les pièces cochées'
+prouver $'V65ZL — un ordre pointé sur le relevé se défait' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'const pointe = r.reglements.find(x => x.pointe);' $'const pointe = null;' $'pointé, clôturé, sans réseau, en lecture'
+prouver $'V65ZM — un ordre d\'un mois clôturé se défait' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'if (closedBlock(r.reglements.map(x => x.date), \'Cet ordre de virement\')) return;' $'' $'pointé, clôturé, sans réseau, en lecture'
+prouver $'V65ZN — un règlement entre dans un mois clôturé' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'if (closedBlock(x.v.date, x.choix.length > 1' $'if (false && closedBlock(x.v.date, x.choix.length > 1' $'pointé, clôturé, sans réseau, en lecture'
+prouver $'V65ZO — sans réseau, le règlement part quand même' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'navigator.onLine === false ? HORS_LIGNE : \'\'' $'\'\'' $'pointé, clôturé, sans réseau, en lecture'
+prouver $'V65ZP — la référence reste au jour d\'avant' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'if (refSuit && v.date) ref.value = C.referenceDOrdre(D(), v.date);' $'' $'pointé, clôturé, sans réseau, en lecture'
+prouver $'V65ZQ — qui lit les achats peut défaire un ordre' modules/tresorerie/ecrans/entreprise/virement.js \
+  $'...(enLecture(\'purchases\') ? [] : [{ id: \'vi-defaire\'' $'...(false ? [] : [{ id: \'vi-defaire\'' $'pointé, clôturé, sans réseau, en lecture'
+prouver $'V65ZR — au téléphone, « Payer par virement » n\'a plus toute la largeur' web/public/plateforme/liste.css \
+  $'.la .la-ap-t > .btn { margin-left: 0; flex: 1 0 100%; }' $'' $'au téléphone : tout se touche, rien ne dépasse'
+prouver $'V65ZS — au doigt, « Compléter le RIB… » se rate' web/public/plateforme/liste.css \
+  $'.modal #rm-deja, .modal .vi-lien { min-height: 44px; }' $'.modal #rm-deja { min-height: 44px; }' $'au téléphone : tout se touche, rien ne dépasse'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

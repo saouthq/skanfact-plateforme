@@ -1128,7 +1128,7 @@
         // de la page et celle du grand livre se contredisaient — et c'est le test des états
         // financiers qui l'a dit, pas la relecture.
         amount: montant, method: p.method || '',
-        reference: p.reference || '', purchaseId: pu.id, reconciled: !!p.reconciled, source: 'achat'
+        reference: p.reference || '', purchaseId: pu.id, reconciled: !!p.reconciled, source: 'achat', ...(p.ordre && p.ordre.id ? { ordre: p.ordre.id } : null)
       });
     }));
     // Un bulletin réglé est une sortie d'argent : elle remonte toute seule, comme un paiement client.
@@ -1365,6 +1365,7 @@
       const le = `le ${fmtDate(m.date)}`, jour = `${m.date}|${m.method || ''}`, tiers = m.party && m.party !== '—' ? m.party : '';
       const reference = String(m.reference || '').trim();
       if (m.remise) dans(-1, `${m.remise}|${m.method}`, x, n => `remise à la banque du ${fmtDate(m.remisLe)}, ${n} règlements`, jourEnNombre(m.remisLe));
+      if (m.ordre) dans(-1, `ordre|${m.ordre}|${m.date}`, x, n => `ordre de virement du ${fmtDate(m.date)}, ${n} règlements`, x.j);
       if (m.source === 'paie') {
         dans(0, jour, x, n => `${n} salaires payés ${le}`);
         dans(2, m.label, x, n => `${n} salaires ${deLibelle(String(m.label).replace(/^Salaire /, ''))}`);
@@ -9798,7 +9799,7 @@
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
-    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,
+    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, piecesAVirer, ribPourVirement, retenueDUnReglement, lignesDOrdre, ordresDeVirement, referenceDOrdre, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,
     lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,

@@ -179,3 +179,137 @@
 <body>${feuilles.map(page).join('\n')}</body></html>`;
   }
 
+  // ---------- Trésorerie : l'ordre de virement des fournisseurs (1.390.411 ; docs/tresorerie.md) ----------
+  // Régler plusieurs fournisseurs d'un coup : un règlement par pièce, et UN papier pour la banque, une ligne par fournisseur.
+  // Ce que la banque a signé se garde sur chaque règlement (`ordre`) : le nom, le RIB, le compte débité, le total du papier. Une
+  // fiche corrigée ensuite ne change pas une feuille déjà déposée. SkanFact ne fait aucun virement : il prépare la lettre.
+  const RIB_TN = /^(TN\d{2})?\d{20}$/;
+  // Ce qui empêche un fournisseur d'être sur l'ordre : '' (rien), 'fournisseur' (pas de fiche), 'vide', 'faux', 'etranger' (un
+  // virement international se demande à part, avec sa devise et ses papiers).
+  function ribPourVirement(fiche) {
+    if (!fiche) return 'fournisseur';
+    const v = verifRib(fiche.rib);
+    if (v.vide) return paysEtranger(fiche) ? 'etranger' : 'vide';
+    if (!v.ok) return 'faux';
+    return RIB_TN.test(ribNu(fiche.rib)) ? '' : 'etranger';
+  }
+  const ribNu = rib => String(rib || '').replace(/[\s.\-]/g, '').toUpperCase();
+  // Un RIB se lit par groupes (banque, agence, compte, clé), et un tableur le garde alors en texte : collé, il l'arrondit.
+  function ribLisible(rib) {
+    const v = ribNu(rib), tete = /^TN\d{22}$/.test(v) ? v.slice(0, 4) + ' ' : '', n = tete ? v.slice(4) : v;
+    return /^\d{20}$/.test(n) ? `${tete}${n.slice(0, 2)} ${n.slice(2, 5)} ${n.slice(5, 18)} ${n.slice(18)}` : v.replace(/(.{4})(?=.)/g, '$1 ');
+  }
+  // Ce que ce règlement garde pour l'État (la retenue à la source naît au paiement, 10.14.0) : la même règle que la fenêtre d'une pièce.
+  function retenueDUnReglement(data, company, purchase, montant, iso) {
+    if (!(Number(purchase.withholdingRate) > 0) || !(montant > 0)) return 0;
+    const essai = { ...purchase, payments: (purchase.payments || []).concat([{ id: '__essai', date: iso, amount: montant }]) };
+    return round3(retenueDesReglements(essai, company, data).parts.__essai || 0);
+  }
+  // Les pièces à payer, telles qu'un ordre de virement peut les prendre, un fournisseur après l'autre. `sansRib` : pourquoi il ne
+  // peut pas. `presse` : en retard, ou à payer d'ici sept jours. `devises` : celles qui se règlent seules, au taux du jour.
+  function piecesAVirer(data, company, todayIso) {
+    const t = todayIso || today(), base = normCurrency((company || {}).currency), bientot = addDays(t, 7);
+    const fiches = new Map(((data && data.suppliers) || []).map(f => [f.id, f])), achats = new Map(((data && data.purchases) || []).map(p => [p.id, p]));
+    const pieces = [], devises = [];
+    payablesList(data, company, t).forEach(x => {
+      const p = achats.get(x.id), f = fiches.get(x.supplierId) || null;
+      if (normCurrency(p.currency || base) !== base) { devises.push(x.id); return; }
+      pieces.push({ id: p.id, supplierId: x.supplierId || '', nom: (f && f.name) || '', rib: f ? f.rib || '' : '', banque: f ? f.bank || '' : '', sansRib: ribPourVirement(f),
+        piece: referenceAchat(p, data), date: p.date || '', echeance: x.dueDate, retard: x.late, reste: x.remaining, presse: !!x.dueDate && x.dueDate <= bientot, taux: Number(p.withholdingRate) || 0 });
+    });
+    const rang = x => x.echeance || '9999';
+    pieces.sort((a, b) => (a.nom ? 0 : 1) - (b.nom ? 0 : 1) || a.nom.localeCompare(b.nom, 'fr') || a.supplierId.localeCompare(b.supplierId) || rang(a).localeCompare(rang(b)) || a.piece.localeCompare(b.piece));
+    return { pieces, devises };
+  }
+  // Une ligne par fournisseur : la banque fait un virement à chacun, le motif dit les pièces qu'il solde.
+  function lignesDOrdre(choix) {
+    const par = new Map();
+    (choix || []).forEach(x => {
+      const cle = `${x.supplierId || ''}|${ribNu(x.rib)}`, l = par.get(cle);
+      if (l) { l.net = round3(l.net + x.montant); if (x.piece && !l.pieces.includes(x.piece)) l.pieces.push(x.piece); }
+      else par.set(cle, { supplierId: x.supplierId || '', name: x.nom || '', rib: ribLisible(x.rib), banque: x.banque || '', net: round3(x.montant), pieces: x.piece ? [x.piece] : [] });
+    });
+    return [...par.values()].map(l => ({ ...l, motif: l.pieces.join(', ') }));
+  }
+  // Les ordres déjà faits, le dernier d'abord, refaits de leurs règlements. `total` : celui du papier ; `montant` : ce que les
+  // règlements disent aujourd'hui. Les deux diffèrent quand un règlement a été corrigé ou supprimé depuis (`change`).
+  function ordresDeVirement(data) {
+    const par = new Map();
+    ((data && data.purchases) || []).forEach(pu => (pu.payments || []).forEach(p => {
+      const o = p.ordre;
+      if (!o || !o.id) return;
+      let r = par.get(o.id);
+      if (!r) par.set(o.id, r = { id: o.id, le: o.le || p.date, reference: p.reference || '', compte: p.accountId || '', compteRib: o.compteRib || '', compteBanque: o.compteBanque || '', total: Number(o.total) || 0, choix: [], reglements: [] });
+      r.choix.push({ supplierId: pu.supplierId || '', nom: o.nom || '', rib: o.rib || '', banque: o.banque || '', piece: referenceAchat(pu, data), montant: Number(p.amount) || 0 });
+      r.reglements.push({ id: p.id, purchaseId: pu.id, date: p.date, montant: Number(p.amount) || 0, pointe: !!p.reconciled, piece: referenceAchat(pu, data) });
+    }));
+    return [...par.values()].map(({ choix, ...r }) => {
+      const montant = round3(choix.reduce((s, x) => s + x.montant, 0));
+      choix.sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.piece.localeCompare(b.piece));
+      return { ...r, lignes: lignesDOrdre(choix), montant, change: Math.abs(montant - r.total) > 0.0005 };
+    }).sort((a, b) => b.le.localeCompare(a.le) || b.reference.localeCompare(a.reference) || b.id.localeCompare(a.id));
+  }
+  // La référence proposée, celle que la banque reporte sur le relevé : le jour, et un numéro quand il y en a déjà un ce jour-là.
+  function referenceDOrdre(data, iso) {
+    const base = `VIR-${String(iso || today()).replace(/-/g, '')}`, prises = new Set(ordresDeVirement(data).map(o => o.reference));
+    let n = 1;
+    while (prises.has(n > 1 ? `${base}-${n}` : base)) n++;
+    return n > 1 ? `${base}-${n}` : base;
+  }
+  // La lettre à la banque : celle des salaires (`o.year`, `o.month`), ou celle des fournisseurs (`o.objet`, un motif par ligne).
+  function ordreDeVirementHtml(company, o) {
+    const co = company || {};
+    const lignes = (o && o.lignes) || [];
+    const compte = (o && o.compte) || {};
+    const cur = co.currency || 'DT';
+    const fmt = n => money(n, null, decimalsFor(cur), 'fr');
+    const total = round3(lignes.reduce((s, l) => s + (Number(l.net) || 0), 0));
+    const ink = co.primaryColor || '#1b2430';
+    const accent = co.accentColor || '#0f9d8f';
+    const salaires = o && o.objet ? '' : `salaires ${Compta.deMois(monthLabel(`${o.year}-${pad2(o.month)}-01`))}`;
+    const motifs = lignes.some(l => l.motif);
+    const ville = (co.address || '').split('\n').pop().replace(/^\d+\s*/, '').trim();
+    return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Ordre de virement — ${escapeHtml(salaires || o.titre || o.objet)}</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: ${ink}; font-size: 10pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; min-height: 297mm; padding: 16mm; background: #fff; }
+  .head { padding-bottom: 10px; border-bottom: 2px solid ${accent}; }
+  .co-name { font-size: 13pt; font-weight: 700; }
+  .co-sub { font-size: 8.5pt; color: #6a7480; line-height: 1.5; }
+  .dest { margin: 18px 0 0 auto; width: 75mm; }
+  h1 { margin: 22px 0 4px; font-size: 15pt; letter-spacing: .3px; color: ${accent}; }
+  .objet { margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; }
+  th { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .3px; color: ${accent}; border-bottom: 1px solid ${ink}; padding: 5px 4px; text-align: left; }
+  th.n, td.n { text-align: right; }
+  td { padding: 5px 4px; border-bottom: 1px solid #e6e9ee; }
+  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rib { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9pt; white-space: nowrap; }
+  tr.tot td { border-top: 1.5px solid ${ink}; border-bottom: none; font-weight: 700; }
+  .sign { margin: 28px 0 0 auto; width: 80mm; text-align: center; }
+  .cachet { height: 26mm; }
+  .pied { margin-top: 16px; font-size: 7.5pt; color: #6a7480; }
+</style></head>
+<body><div class="page">
+  <div class="head">
+    <div class="co-name">${escapeHtml(co.name || '')}</div>
+    <div class="co-sub">${escapeHtml(co.address || '').replace(/\n/g, '<br>')}${co.matricule ? `<br>MF : ${escapeHtml(matriculeLisible(co.matricule))}` : ''}</div>
+  </div>
+  <div class="dest">À l'attention de<br><b>${escapeHtml(compte.bank || 'notre banque')}</b></div>
+  <h1>Ordre de virement</h1>
+  <p class="objet"><b>Objet :</b> ${escapeHtml(salaires ? `virement des ${salaires}` : o.objet)}${o.reference ? `<br><b>Notre référence :</b> ${escapeHtml(o.reference)}` : ''}</p>
+  <p>Nous vous prions de bien vouloir virer, par le débit de notre compte${compte.rib ? ` n° <b class="rib">${escapeHtml(compte.rib)}</b>` : ''}, les sommes suivantes aux bénéficiaires désignés ci-dessous.</p>
+  <table><thead><tr><th>N°</th><th>Bénéficiaire</th><th>RIB / IBAN</th>${motifs ? '<th>Motif</th>' : ''}<th class="n">Montant (${escapeHtml(normCurrency(cur))})</th></tr></thead><tbody>
+    ${lignes.map((l, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(l.name || '')}</td><td class="rib">${escapeHtml(l.rib || '')}</td>${motifs ? `<td>${escapeHtml(l.motif || '')}</td>` : ''}<td class="n">${fmt(l.net)}</td></tr>`).join('')}
+    <tr class="tot"><td colspan="${motifs ? 4 : 3}">Total (${lignes.length} virement${lignes.length > 1 ? 's' : ''})</td><td class="n">${fmt(total)}</td></tr>
+  </tbody></table>
+  <p>Arrêté le présent ordre à la somme de : <em>${escapeHtml(amountToWords(total, cur))}</em>.</p>
+  <div class="sign">${ville ? `${escapeHtml(ville)}, le` : 'Le'} ${fmtDate((o && o.date) || today())}<br>Pour la société${co.managerName ? `<br>${escapeHtml(co.managerName)}` : ''}<div class="cachet"></div>Cachet et signature</div>
+  <div class="pied">Établi avec SkanFact le ${fmtDate(today())}.</div>
+</div></body></html>`;
+  }

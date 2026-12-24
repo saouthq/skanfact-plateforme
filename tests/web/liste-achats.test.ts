@@ -103,7 +103,7 @@ describe('la liste des achats et dépenses, à la souris et au téléphone', () 
     expect(await p.locator('#view .tuile').count()).toBe(0);
 
     // 2. « À payer » : trois pièces, la plus en retard d'abord, puis l'échéance ; l'avoir et la dépense payée n'y sont pas.
-    expect(net(await p.locator('#payables .la-ap-t').innerText())).toBe('À payer i 3 pièces · 773,755 DT · dont 414,625 DT en retard 1 pièce sans justificatif pour ton comptable');
+    expect(net(await p.locator('#payables .la-ap-t').innerText())).toBe('À payer i 3 pièces · 773,755 DT · dont 414,625 DT en retard 1 pièce sans justificatif pour ton comptable Payer par virement…');
     expect(await p.locator('#payables li').evaluateAll((lis) => lis.map((li) => (li as HTMLElement).innerText.replace(/\s+/g, ' ').trim()))).toEqual([
       'GM Les Grands Moulins de Tunis FA-2026/0812 · Farine T55 en retard de 12 jours 414,625 DT Régler',
       'ES Emballages du Sahel ES-4471 · Boîtes à gâteaux dans 3 jours 91,630 DT Régler',
@@ -181,7 +181,7 @@ describe('la liste des achats et dépenses, à la souris et au téléphone', () 
     await fen.waitFor();
     expect(net(await fen.innerText())).toContain('414,625');
     await fen.locator('#ok').click();
-    await expect.poll(async () => net(await p.locator('#payables .la-ap-t').innerText())).toBe('À payer i 2 pièces · 359,130 DT 1 pièce sans justificatif pour ton comptable');
+    await expect.poll(async () => net(await p.locator('#payables .la-ap-t').innerText())).toBe('À payer i 2 pièces · 359,130 DT 1 pièce sans justificatif pour ton comptable Payer par virement…');
     expect((await cellules('p-farine')).slice(4)).toEqual(['Payée', '414,625', '—']);
     const surLeServeur = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).objets as { collection: string; cle: string; contenu: Record<string, unknown> }[]);
     await expect.poll(async () => JSON.stringify(((await surLeServeur()).find((o) => o.cle === 'p-farine')?.contenu.payments as unknown[] ?? []).map((x) => (x as { amount: unknown }).amount))).toBe(JSON.stringify([n('414.625')]));
@@ -205,13 +205,13 @@ describe('la liste des achats et dépenses, à la souris et au téléphone', () 
     // 7 b. Choisir plusieurs pièces : la barre les compte ; « Régler ensemble » ne va qu'à un seul fournisseur.
     const choisir = (id: string) => p.locator(`#list-wrap tr[data-id="${id}"] input[data-x]`).click();
     await choisir('p-trans');
-    await expect.poll(async () => net(await p.locator('#la-choix .barre-choix').innerText().catch(() => ''))).toBe('1 pièce choisie reste 267,500 DT Régler ensemble 1 Exporter 1 Ne plus rien choisir');
+    await expect.poll(async () => net(await p.locator('#la-choix .barre-choix').innerText().catch(() => ''))).toBe('1 pièce choisie reste 267,500 DT Régler ensemble 1 Payer par virement 1 Exporter 1 Ne plus rien choisir');
     expect(await p.locator('#bc-regler').getAttribute('title')).toBe('Choisis au moins deux pièces qui restent à payer');
     await choisir('p-boites');
-    await expect.poll(() => p.locator('#bc-regler').getAttribute('title')).toBe('Un règlement va à un seul fournisseur : choisis des pièces du même');
+    await expect.poll(() => p.locator('#bc-regler').getAttribute('title')).toBe('« Régler ensemble » va à un seul fournisseur : pour plusieurs, « Payer par virement »');
     await choisir('p-boites');
     await choisir('p-plus1');
-    await expect.poll(async () => net(await p.locator('#la-choix .barre-choix').innerText())).toBe('2 pièces choisies reste 278,200 DT Régler ensemble 2 Exporter 2 Ne plus rien choisir');
+    await expect.poll(async () => net(await p.locator('#la-choix .barre-choix').innerText())).toBe('2 pièces choisies reste 278,200 DT Régler ensemble 2 Payer par virement 2 Exporter 2 Ne plus rien choisir');
     expect(await p.locator('#bc-regler').isDisabled()).toBe(false);
     // La barre tient sur une ligne, ses boutons à leur taille (la pastille du nombre les étirait de 340 px).
     expect(await p.locator('#bc-regler').evaluate((b) => b.getBoundingClientRect().width)).toBeLessThan(220);

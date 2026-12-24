@@ -36,7 +36,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | Relancer tout le monde en un clic | utile | moyen |
 | Banque et déclarations | Du relevé de banque à la facture | bloquant | moyen |
 | | Le fichier TEJ des retenues | bloquant | gros |
-| | Les papiers pour la banque : ~~le bordereau de remise de chèques~~ (1.390.410), puis l'ordre de virement des fournisseurs | utile | petit |
+| | Les papiers pour la banque : ~~le bordereau de remise de chèques~~ (1.390.410), ~~l'ordre de virement des fournisseurs~~ (1.390.411) | utile | petit |
 | | Le relevé en PDF ou en photo | utile | moyen |
 | | Un compte en dollars ou en euros | utile | gros |
 | La paie | Payé à l'heure ou à la journée | bloquant | gros |

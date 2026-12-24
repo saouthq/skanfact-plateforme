@@ -987,10 +987,8 @@
     }).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr'));
   }
 
-  // (plateforme) 1.74.0 — l'ordre de virement des salaires d'un mois, à remettre à la banque : la société, sa banque, le
-  // compte à débiter, une ligne par bénéficiaire (son RIB, son net), le total en chiffres et en lettres, la ville et le jour,
-  // la signature. Une lettre d'usage, pas un formulaire officiel : À VÉRIFIER, une banque peut demander le sien, ou un
-  // fichier. `o` : { year, month, date, compte: { bank, rib }, lignes: [{ name, rib, net }] }.
+  // L'ordre de virement des salaires (`ordreDeVirementHtml`, 1.74.0) vit avec les autres papiers de la banque, dans core-tresorerie.js : celui des
+  // fournisseurs en vient aussi (1.390.411).
   // (1.256.0) Le reçu d'un salaire payé en espèces (la maquette, « Payer les salaires » : « Reçu de Salma ») : le salarié signe
   // qu'il a reçu son net du mois ; la caisse se justifie par ce papier. Une ligne par salarié payé en espèces.
   function recuSalaireEspecesHtml(company, o) {
@@ -1031,62 +1029,6 @@
   <div class="pied">Établi avec SkanFact le ${fmtDate(today())}. À garder avec la caisse : il justifie la sortie d'argent (durée de conservation : À VÉRIFIER).</div>
 </div></body></html>`;
   }
-  function ordreDeVirementHtml(company, o) {
-    const co = company || {};
-    const lignes = (o && o.lignes) || [];
-    const compte = (o && o.compte) || {};
-    const cur = co.currency || 'DT';
-    const fmt = n => money(n, null, decimalsFor(cur), 'fr');
-    const total = round3(lignes.reduce((s, l) => s + (Number(l.net) || 0), 0));
-    const ink = co.primaryColor || '#1b2430';
-    const accent = co.accentColor || '#0f9d8f';
-    const periode = monthLabel(`${o.year}-${pad2(o.month)}-01`);
-    const ville = (co.address || '').split('\n').pop().replace(/^\d+\s*/, '').trim();
-    return `<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8">
-<title>Ordre de virement — salaires ${escapeHtml(Compta.deMois(periode))}</title>
-<style>
-  @page { size: A4; margin: 0; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: ${ink}; font-size: 10pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .page { width: 210mm; min-height: 297mm; padding: 16mm; background: #fff; }
-  .head { padding-bottom: 10px; border-bottom: 2px solid ${accent}; }
-  .co-name { font-size: 13pt; font-weight: 700; }
-  .co-sub { font-size: 8.5pt; color: #6a7480; line-height: 1.5; }
-  .dest { margin: 18px 0 0 auto; width: 75mm; }
-  h1 { margin: 22px 0 4px; font-size: 15pt; letter-spacing: .3px; color: ${accent}; }
-  .objet { margin: 0 0 14px; }
-  table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; }
-  th { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .3px; color: ${accent}; border-bottom: 1px solid ${ink}; padding: 5px 4px; text-align: left; }
-  th.n, td.n { text-align: right; }
-  td { padding: 5px 4px; border-bottom: 1px solid #e6e9ee; }
-  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .rib { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9pt; white-space: nowrap; }
-  tr.tot td { border-top: 1.5px solid ${ink}; border-bottom: none; font-weight: 700; }
-  .sign { margin: 28px 0 0 auto; width: 80mm; text-align: center; }
-  .cachet { height: 26mm; }
-  .pied { margin-top: 16px; font-size: 7.5pt; color: #6a7480; }
-</style></head>
-<body><div class="page">
-  <div class="head">
-    <div class="co-name">${escapeHtml(co.name || '')}</div>
-    <div class="co-sub">${escapeHtml(co.address || '').replace(/\n/g, '<br>')}${co.matricule ? `<br>MF : ${escapeHtml(matriculeLisible(co.matricule))}` : ''}</div>
-  </div>
-  <div class="dest">À l'attention de<br><b>${escapeHtml(compte.bank || 'notre banque')}</b></div>
-  <h1>Ordre de virement</h1>
-  <p class="objet"><b>Objet :</b> virement des salaires ${escapeHtml(Compta.deMois(periode))}</p>
-  <p>Nous vous prions de bien vouloir virer, par le débit de notre compte${compte.rib ? ` n° <b class="rib">${escapeHtml(compte.rib)}</b>` : ''}, les sommes suivantes aux bénéficiaires désignés ci-dessous.</p>
-  <table><thead><tr><th>N°</th><th>Bénéficiaire</th><th>RIB / IBAN</th><th class="n">Montant (${escapeHtml(normCurrency(cur))})</th></tr></thead><tbody>
-    ${lignes.map((l, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(l.name || '')}</td><td class="rib">${escapeHtml(l.rib || '')}</td><td class="n">${fmt(l.net)}</td></tr>`).join('')}
-    <tr class="tot"><td colspan="3">Total (${lignes.length} virement${lignes.length > 1 ? 's' : ''})</td><td class="n">${fmt(total)}</td></tr>
-  </tbody></table>
-  <p>Arrêté le présent ordre à la somme de : <em>${escapeHtml(amountToWords(total, cur))}</em>.</p>
-  <div class="sign">${ville ? `${escapeHtml(ville)}, le` : 'Le'} ${fmtDate((o && o.date) || today())}<br>Pour la société${co.managerName ? `<br>${escapeHtml(co.managerName)}` : ''}<div class="cachet"></div>Cachet et signature</div>
-  <div class="pied">Établi avec SkanFact le ${fmtDate(today())}.</div>
-</div></body></html>`;
-  }
-
   // Les colonnes du fichier CSV du journal : une ligne de total à la fin (jours vides).
   const colonnesCsvJournal = () => [{ key: 'n', label: 'N°' }, { key: 'name', label: 'Salarié' }, { key: 'matriculeCnss', label: 'N° CNSS' }]
     .concat(COLONNES_JOURNAL.map(([key, label]) => key === 'jours'

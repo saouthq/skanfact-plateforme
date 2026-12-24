@@ -1258,7 +1258,7 @@ banque ; le RIB d'un salarié ne se contrôlait pas (celui de la société, si).
   case) ; le nom de la société absent (« Renseigner ta fiche… » ouvre Paramètres › Mon entreprise sur la raison sociale :
   l'ordre ne dirait pas qui l'envoie, il est éteint). Les salariés que l'ordre ne portera pas sont nommés — payés en
   espèces, ou sans RIB valable —, cochés ou non : cocher ou décocher une ligne ne change rien à la hauteur de la fenêtre.
-- **L'ordre de virement** (`ordreDeVirementHtml`) : la société (nom, adresse, matricule fiscal), « À l'attention de » sa
+- **L'ordre de virement** (`ordreDeVirementHtml`, au moteur de la trésorerie depuis la 1.390.411 : celui des fournisseurs est la même lettre) : la société (nom, adresse, matricule fiscal), « À l'attention de » sa
   banque, l'objet (« virement des salaires de septembre 2026 »), le compte à débiter, une ligne par bénéficiaire (son RIB,
   son net), le total en chiffres et en lettres, la ville et le jour, « Pour la société » et le gérant, la place du cachet.
   Il porte les lignes cochées payées par virement à un RIB valable. *À VÉRIFIER avec la banque : certaines demandent leur

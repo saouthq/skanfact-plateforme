@@ -2680,7 +2680,7 @@
     // Le détail de la prévision et les deux listes du rapprochement sont paginés (10.14.0) : avec
     // huit mille pièces, « Pas encore pointés » faisait neuf mille lignes — quatre cent cinquante
     // mille pixels, et chaque case cochée redessinait le tout.
-    prevision: { page: 1 }, pending: { page: 1 }, pointes: { page: 1 }, remises: { page: 1 } };
+    prevision: { page: 1 }, pending: { page: 1 }, pointes: { page: 1 }, remises: { page: 1 }, ordres: { page: 1 } };
   const TRESO_TABS = [['position', 'Où j\'en suis'], ['prevision', 'Ce qui arrive'], ['mouvements', 'Mouvements'], ['rapprochement', 'Rapprochement']];
 
   // Le compte que la fiche société porte déjà, s'il n'existe pas encore (`C.compteDepuisFiche`).
@@ -2700,6 +2700,17 @@
       C, company, h, $, $$, modal, refus, toast, toastUndo, lbl, pl, formValues, dateFieldHtml, methodLabel, enLecture, refusLecture, peutComptes, accountForm,
       modeleCompte, save, avertValideHtml, majAvertValide, dateDansLaPeriodeValidee, direAuComptableApres, apercuDocument, donnees: () => data });
     ecranRemise[geste](...args);
+  }
+
+  // (1.390.411 ; docs/tresorerie.md) « Payer par virement » : `ouvrir` (les pièces choisies), `ordre` et `defaire` (un ordre déjà fait). Même porte.
+  let ecranVirement = null;
+  async function payerParVirement(geste, ...args) {
+    if (!(window.SkanVirement || await chargerScript('virement.js')) || !window.SkanVirement) { direPasCharge('Le réseau manque, et « Payer par virement » n\'est pas encore sur ce poste : réessaie dès qu\'il revient.'); return; }
+    ecranVirement = ecranVirement || window.SkanVirement({
+      C, company, h, $, $$, modal, refus, toast, toastUndo, confirmDialog, lbl, pl, formValues, lireMontant, dateFieldHtml, enLecture, refusLecture, peutComptes,
+      accountForm, modeleCompte, supplierById, supplierForm, purchaseById, allerParametres, save, closedBlock, avertValideHtml, majAvertValide, periodeValideeLue, dateDansLaPeriodeValidee,
+      phraseAnnulationValidee, direAuComptableApres, brancherAvantDepart, apercuDocument, bridge, donnees: () => data });
+    ecranVirement[geste](...args);
   }
 
   // (plateforme) 1.223.0 — (1.390.410 : venu de la paie, le bordereau de remise s'en sert aussi) l'aperçu d'un document : la feuille elle-même, telle que le PDF la sortira (la maquette de la
@@ -3371,6 +3382,7 @@
       s.echus = s.echus || { page: 1 };
       const echPage = paginate(eff.echus, s.echus);
       const remises = C.remisesDeBanque(data, company()), remPage = paginate(remises, s.remises), dansLaMain = enMain.cheques;
+      const ordres = C.ordresDeVirement(data), ordPage = paginate(ordres, s.ordres);
       const nomCompte = id => ((data.accounts || []).find(a => a.id === id) || {}).name || '';
       const etatEffet = x => x.sens === 'payer' ? '<span class="muted">Chez le fournisseur</span>'
         : x.remisLe ? `<span class="badge b-paid">Remis à la banque</span><div class="small muted">le ${C.fmtDate(x.remisLe)}${nomCompte(x.compte) ? `, ${h(nomCompte(x.compte))}` : ''}</div>`
@@ -3393,6 +3405,12 @@
               <td>${C.direLesCheques(r.cheques)}${r.impayes ? `<div class="small warn-text">${r.impayes} revenu${sPl(r.impayes)} impayé${sPl(r.impayes)}</div>` : ''}</td>
               <td class="r nw m">${C.money(r.total, cur)}</td><td class="col-act">${RowMenu.bouton(r.id, 'Actions', '')}</td></tr>`).join('')}
           </tbody></table></div>${pagerBar(remPage.pg, { noun: 'remise' })}</div>` : ''}</section>` : ''}
+        ${/* (1.390.411 ; docs/tresorerie.md) Les fournisseurs payés d'un coup : une ligne par feuille remise à la banque. */''}${ordres.length ? `<section class="tr-sec tr-effets"><h3 class="tr-h">Ordres de virement ${info('tre.ordres')}</h3>
+          <div id="tr-ord"><div class="scroll-x"><table class="list compact" id="tr-ordres"><thead><tr><th>Ordre du</th><th>Depuis</th><th>Payé à</th><th class="r">Total</th><th class="col-act"></th></tr></thead><tbody>
+            ${ordPage.rows.map(r => `<tr class="clickable" data-ordre="${h(r.id)}"><td class="nw">${C.fmtDate(r.le)}${r.reference ? `<div class="small muted">${h(r.reference)}</div>` : ''}</td><td>${h(nomCompte(r.compte) || '—')}</td>
+              <td>${h(r.lignes.slice(0, 2).map(l => l.name).join(', '))}${r.lignes.length > 2 ? ` et ${pl(r.lignes.length - 2, 'autre')}` : ''}${r.change ? '<div class="small warn-text">un règlement a changé depuis</div>' : ''}</td>
+              <td class="r nw m">${C.money(r.montant, cur)}</td><td class="col-act">${RowMenu.bouton(r.id, 'Actions', '')}</td></tr>`).join('')}
+          </tbody></table></div>${pagerBar(ordPage.pg, { noun: 'ordre' })}</div></section>` : ''}
         ${eff.effets.length ? `<section class="tr-sec tr-effets"><h3 class="tr-h">Effets en portefeuille ${info('tre.effets')}</h3>
           <div class="tr-eff-tot">${eff.aRecevoir ? `<span>À encaisser <b class="ok-text">${C.money(eff.aRecevoir, cur)}</b></span>` : ''}${eff.aPayer ? `<span>À payer <b>${C.money(eff.aPayer, cur)}</b></span>` : ''}</div>
           <div id="tr-eff"><div class="scroll-x"><table class="list compact" id="tr-effets"><thead><tr><th>Échéance</th><th>Effet</th><th>Tiers</th><th>Pièce</th><th>Où il en est</th><th class="r">Montant</th><th class="col-act"></th></tr></thead><tbody>
@@ -3456,6 +3474,15 @@
             { sep: true },
             { icon: 'annuler', label: 'Défaire la remise', hint: 'Ses chèques sont de nouveau en main', run: () => remiseEnBanque('defaire', id, () => render(true)) }]),
         ], id => { const r = remises.find(x => x.id === id); return r ? `remise du ${C.fmtDate(r.le)}` : ''; });
+      }
+      if ($('#tr-ord')) {
+        const redessine = () => render(true);
+        bindPager($('#tr-ord'), s.ordres, () => draw(), '#tr-ord');
+        $$('#tr-ordres tr[data-ordre]').forEach(tr => tr.onclick = e => { if (!e.target.closest('button')) payerParVirement('ordre', tr.dataset.ordre, redessine); });
+        bindRowMenus($('#tr-ord'), id => [
+          { icon: 'pdf', label: 'Voir l\'ordre', hint: 'À imprimer pour la banque, en PDF ou en fichier', run: () => payerParVirement('ordre', id, redessine) },
+          ...(enLecture('purchases') ? [] : [{ sep: true }, { icon: 'annuler', label: 'Défaire l\'ordre', hint: 'Ses pièces sont de nouveau à payer', run: () => payerParVirement('defaire', id, redessine) }]),
+        ], id => { const r = ordres.find(x => x.id === id); return r ? `ordre du ${C.fmtDate(r.le)}` : ''; });
       }
       if ($('#tr-ech')) {
         bindPager($('#tr-ech'), s.echus, () => draw(), '#tr-ech');

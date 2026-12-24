@@ -407,6 +407,8 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .la .la-ok { color: var(--sb-sarcelle-texte); display: inline-flex; }
 .la .la-j { margin-left: auto; border: 0; background: none; padding: 4px 0; cursor: pointer; font: inherit; display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--sb-ambre-texte); font-weight: 600; }
 .la .la-j:hover { text-decoration: underline; }
+.la .la-ap-t > .btn { margin-left: auto; }
+.la .la-j + .btn { margin-left: 0; }
 .la .la-ap-l { list-style: none; margin: 0; padding: 0; }
 .la .la-ap-l li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 150px 130px 76px; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--sb-trait); cursor: pointer; }
 .la .la-ap-l li:hover { background: var(--sb-survol); }
@@ -458,6 +460,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .la .la-ap-l, .la .la-plus { display: none; }
   .la .la-ap-t { padding: 12px 14px; }
   .la .la-j { margin-left: 0; flex-basis: 100%; min-height: 44px; }
+  .la .la-ap-t > .btn { margin-left: 0; flex: 1 0 100%; }
 }
 /* (1.388.65, #27 IFACE-1) La tablette debout (jusqu'à 1 023 px) prend les cartes du téléphone : les neuf colonnes ne tenaient
    pas dans 620 px, et les dates, les montants et les statuts y étaient coupés (« 19/11/20 », « 1 039,87 », « À imput »). */
@@ -879,10 +882,12 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .rm-effet > .rm-b, .rm-effet > .rm-banque { grid-column: 1 / -1; margin-inline-start: 31px; }
 .rm-effet > .rm-banque { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 12px; }
 .rm-pied { margin: 0 0 12px; }
-.modal .rm-b, .modal #rm-anciens, .modal #rm-deja { justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--sb-sarcelle-texte); text-align: start; cursor: pointer; }
-.modal .rm-b:hover, .modal #rm-anciens:hover, .modal #rm-deja:hover { text-decoration: underline; }
-@media (max-width: 760px), (pointer: coarse) { .modal .rm-b, .modal #rm-anciens, .modal #rm-deja { min-height: 44px; } .rm-effet { padding-bottom: 2px; } }
+.modal .rm-b:not(.vi-non), .modal #rm-anciens, .modal #rm-deja, .modal .vi-lien { justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--sb-sarcelle-texte); text-align: start; cursor: pointer; }
+.modal .rm-b:not(.vi-non):hover, .modal #rm-anciens:hover, .modal #rm-deja:hover, .modal .vi-lien:hover { text-decoration: underline; }
+@media (max-width: 760px), (pointer: coarse) { .modal .rm-b:not(.vi-non), .modal #rm-anciens, .modal #rm-deja, .modal .vi-lien { min-height: 44px; } .rm-effet { padding-bottom: 2px; } }
 @media (max-width: 760px) { .rm-effet > .rm-b, .rm-effet > .rm-banque { margin-inline-start: 28px; } }
+.vi-non { display: grid; justify-items: start; font-size: 12.5px; }
+#vi-avert:not(:empty) { margin-top: 12px; }
 .lf.tr .tr-seuil { margin-left: auto; }
 .lf.tr .rouge-t { color: var(--sb-rouge-texte); display: inline-flex; gap: 5px; align-items: center; font-weight: 600; }
 .lf.tr .tr-graphe-w { position: relative; }

@@ -48,6 +48,37 @@ jour du dépôt, et répond seule quand d'autres mouvements font la même somme.
 **Qui** : qui écrit les ventes remet et corrige ; qui les lit voit les remises et leur bordereau.
 
 **À VÉRIFIER.** Les mentions qu'exige chaque banque sur son bordereau ; et, avec un comptable, un compte à part pour les chèques reçus et pas encore
-déposés : SkanFact les compte à la banque dès leur réception, comme avant ce lot. **Reste connu** : l'ordre de virement des fournisseurs (lot suivant).
+déposés : SkanFact les compte à la banque dès leur réception, comme avant ce lot.
 
 Tests : `tests/moteur/remise-banque-1390-410.test.ts`, `tests/web/remise-banque-1390-410.test.ts`, `tests/web/effets-1390-224.test.ts`. Preuves V64.
+
+## Payer par virement : l'ordre de virement des fournisseurs (1.390.411)
+
+En fin de mois, on paie dix fournisseurs d'un coup, avec une seule lettre à la banque. « Régler ensemble » n'allait qu'à un fournisseur, et rien ne sortait
+pour la banque : le RIB des fiches ne servait à personne.
+
+- **Où** : Achats, « À payer » (« Payer par virement… » : ce qui est en retard ou tombe d'ici sept jours est coché d'avance) ; la barre des pièces
+  choisies ; ensuite Trésorerie › Où j'en suis, « Ordres de virement », et le menu du règlement sur sa pièce.
+- **Ce qui se coche** (`C.piecesAVirer`) : les pièces qui restent à payer, un fournisseur après l'autre. Sans RIB, avec un RIB dont la clé est fausse, à
+  l'étranger ou sans fournisseur : la case ne se coche pas et dit pourquoi ; le RIB se complète depuis la fenêtre, qui revient telle quelle. Une pièce en
+  devise se règle seule, au taux du jour. Une partie seulement peut partir : jamais plus que ce qui reste.
+- **Ce que la fenêtre dit avant** : la retenue gardée pour l'État (`C.retenueDUnReglement`, la règle de tous les règlements), deux fournisseurs au même
+  RIB, un compte sans RIB ou qui ne porte pas la somme, un fournisseur qui doit déjà quelque chose, un mois validé par le comptable.
+- **La feuille** (`C.ordreDeVirementHtml`, la même lettre que les salaires) : une ligne par fournisseur (la somme de ses pièces, leurs numéros en motif), le
+  compte débité, le total en chiffres et en lettres, la référence. Elle se regarde avant d'enregistrer, et sort en PDF ou en fichier (CSV).
+
+**La règle : un règlement par pièce, l'ordre à côté.** Chaque pièce reçoit son règlement, comme « Régler ensemble » ; ce que la banque a signé se garde sur
+ce règlement : `ordre: { id, le, nom, rib, banque, compteRib, compteBanque, total }`. Il n'y a pas de table des ordres : la liste se refait des règlements
+(`C.ordresDeVirement`). La fiche du fournisseur peut changer ensuite, la feuille garde le nom et le RIB du jour. Un règlement corrigé, supprimé ou passé en
+chèque depuis : la feuille dit la somme d'avant et celle d'aujourd'hui.
+
+« Défaire l'ordre » retire ses règlements, avec « Annuler ». Pas s'il est pointé sur un relevé (la banque l'a fait), ni dans un mois clôturé. Sans réseau,
+rien ne se paie, comme pour tout règlement. Une pièce réglée entre-temps se décoche, et le refus la nomme.
+
+**Le relevé.** La ligne unique d'un ordre se retrouve d'un coup, et répond seule quand d'autres mouvements font la même somme ; une banque qui débite
+fournisseur par fournisseur se rapproche aussi.
+
+**SkanFact ne vire rien** : il écrit la lettre et note les règlements. **À VÉRIFIER** : les mentions que chaque banque exige, son propre formulaire, ou le
+fichier qu'elle prend sur son site (le CSV est un tableau simple, pas un format bancaire) ; le taux et l'assiette de la retenue, comme partout.
+
+Tests : `tests/moteur/ordre-virement-1390-411.test.ts`, `tests/web/ordre-virement-1390-411.test.ts`. Preuves V65.

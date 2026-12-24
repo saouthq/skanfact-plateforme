@@ -18196,7 +18196,7 @@
     });
   }
 
-  function supplierForm(supplier, done, preset) {
+  function supplierForm(supplier, done, preset, opts) {
     // (plateforme) 1.134.0 — le refus arrive à l'ouverture : à « Enregistrer », la saisie était faite pour rien.
     if (!supplier && licenceBlock('Créer un fournisseur', 'achats')) { return; }
     const s = supplier || C.fournisseurVierge(preset);
@@ -18246,6 +18246,7 @@
         };
         $('#sf input[name=matricule]', root).addEventListener('input', aideMf);
         aideMf();
+        if (opts && opts.focus) { const c = $(`[name=${opts.focus}]`, root); if (c) { c.focus(); c.select(); } }
         $('#ok', root).onclick = () => {
           if (enLecture('suppliers')) return refus('#sf input[name=name]', refusLecture('suppliers'));
           const v = formValues($('#sf', root));
@@ -20023,7 +20024,7 @@
       const d = x.dueDate ? C.daysBetween(C.today(), x.dueDate) : null;
       return x.late ? [`en retard de ${pl(x.late, 'jour')}`, 'rouge'] : d === 0 ? ['aujourd\'hui', 'ambre'] : d != null && d <= 7 ? [`dans ${pl(d, 'jour')}`, 'ambre'] : x.dueDate ? [`le ${lfJm(x.dueDate)}`, ''] : ['sans échéance', ''];
     };
-    return `<div class="panel la-ap" id="payables"><div class="la-ap-t"><b>À payer</b> ${info('buy.payables')}<span class="mu">${pl(due.length, 'pièce')} · ${C.money(total, cur)}${ret.length ? ` · <span class="rouge">dont ${C.money(totRet, cur)} en retard</span>` : ''}</span>${justif}</div>
+    return `<div class="panel la-ap" id="payables"><div class="la-ap-t"><b>À payer</b> ${info('buy.payables')}<span class="mu">${pl(due.length, 'pièce')} · ${C.money(total, cur)}${ret.length ? ` · <span class="rouge">dont ${C.money(totRet, cur)} en retard</span>` : ''}</span>${justif}${peutRegler && due.some(x => x.currency === cur) ? '<button type="button" class="btn btn-sm" id="la-virer">Payer par virement…</button>' : ''}</div>
       <ul class="la-ap-l">${montre.map(x => { const [t, ton] = quand(x); const p = purchaseById(x.id); const nom = supplierName(x.supplierId);
         return `<li data-id="${h(x.id)}">${pastilleClient(x.supplierId || x.id, nom)}<span class="la-n"><b>${h(nom)}</b><small>${h(x.number || C.referenceAchat(p, data))}${x.subject ? ` · ${h(x.subject)}` : ''}</small></span><span class="la-e ${ton}">${t}</span><b class="la-m">${x.currency !== cur ? `${h(C.money(C.purchaseBalance(p, company(), data).remaining, x.currency))}` : C.money(x.remaining, cur)}</b>${peutRegler ? `<button type="button" class="btn btn-sm" data-payx="${h(x.id)}">Régler</button>` : '<span></span>'}</li>`; }).join('')}</ul>
       ${avoirs}
@@ -20181,13 +20182,17 @@
       const fs = new Set(aRegler.map(p => p.supplierId || '')), devs = new Set(aRegler.map(p => p.currency || cur));
       const pourquoi = !peutRegler ? (horsLigne ? 'Un règlement attend le réseau, pour ne jamais payer deux fois' : 'Ton rôle lit les achats sans les régler')
         : aRegler.length < 2 ? 'Choisis au moins deux pièces qui restent à payer'
-          : fs.size > 1 ? 'Un règlement va à un seul fournisseur : choisis des pièces du même'
+          : fs.size > 1 ? '« Régler ensemble » va à un seul fournisseur : pour plusieurs, « Payer par virement »'
             : devs.size > 1 || [...devs][0] !== cur ? 'Une pièce en devise se règle seule, au taux du jour' : '';
+      // (1.390.411 ; docs/tresorerie.md) « Payer par virement » : plusieurs fournisseurs d'un coup, un ordre pour la banque.
+      const aVirer = l.filter(p => C.purchaseBalance(p, company(), data).remaining > 0.0005 && (p.currency || cur) === cur);
+      const pourquoiV = !peutRegler ? pourquoi : aVirer.length ? '' : devs.size ? 'Une pièce en devise se règle seule, au taux du jour' : 'Ces pièces sont réglées : il ne reste rien à payer';
       const g = (id, ic, t, n, dit) => `<button type="button" class="btn" id="${id}"${dit ? ` disabled title="${h(dit)}"` : ''}>${lfIc(ic, 15)} ${t}${n !== null ? ` <span class="cpt">${n}</span>` : ''}</button>`;
       boite.innerHTML = `<div class="barre-choix" role="region" aria-label="Pièces choisies"><b>${pl(l.length, 'pièce choisie', 'pièces choisies')}</b><span class="mu">reste ${C.money(r, cur)}</span>
-        <span class="bc-g">${g('bc-regler', 'carte', 'Régler ensemble', aRegler.length, pourquoi)}${g('bc-export', 'exporter', 'Exporter', l.length, '')}</span>
+        <span class="bc-g">${g('bc-regler', 'carte', 'Régler ensemble', aRegler.length, pourquoi)}${g('bc-virer', 'envoi', 'Payer par virement', aVirer.length, pourquoiV)}${g('bc-export', 'exporter', 'Exporter', l.length, '')}</span>
         <button type="button" class="btn-lien" id="bc-rien">Ne plus rien choisir</button></div>`;
       $('#bc-rien').onclick = () => { s.sel.clear(); draw(); };
+      $('#bc-virer').onclick = () => payerParVirement('ouvrir', aVirer.map(p => p.id), () => { s.sel.clear(); render(true); });
       $('#bc-regler').onclick = () => reglerEnsemble(aRegler, () => { s.sel.clear(); render(true); });
       $('#bc-export').onclick = async () => {
         const colonnes = [{ key: 'date', label: 'Date' }, { key: 'numero', label: 'N° du fournisseur' }, { key: 'reference', label: 'Référence' }, { key: 'fournisseur', label: 'Fournisseur' },
@@ -20343,6 +20348,7 @@
     if ($('#la-tout')) $('#la-tout').onclick = () => { laApTout = !laApTout; render(true); };
     // L'avoir à rattacher s'ouvre (« Imputer sur une facture » y est) ; plusieurs : la liste de ceux qui ne déduisent rien.
     if ($('#la-rattacher')) $('#la-rattacher').onclick = e => { const id = e.currentTarget.dataset.id; if (id) navigate('#/achat/' + id); else { filtreAchats(A_RATTACHER); render(true); } };
+    if ($('#la-virer')) $('#la-virer').onclick = () => payerParVirement('ouvrir', null, () => render(true));
     if ($('#la-justif')) $('#la-justif').onclick = () => { filtreAchats(SANS_JUSTIF); render(true); };
     draw();
   };
@@ -21197,7 +21203,7 @@
         if ($('[name=exchangeRate]', root)) champs.exchangeRate = Number(v.exchangeRate);
         if (ech) champs.effet = { recuLe: v.date };
         const cible = r0 ? (stored.payments || []).find(x => x.id === r0.id) : null;
-        if (cible) { Object.assign(cible, champs); if (!ech) delete cible.effet; }
+        if (cible) { Object.assign(cible, champs); if (!ech) delete cible.effet; if (v.method !== 'virement') delete cible.ordre; }
         else stored.payments = (stored.payments || []).concat([{ id: C.uid(), ...champs }]);
         save(true); close();
         const ditS = rend ? (r0 ? 'Remboursement modifié' : 'Remboursement enregistré') : r0 ? 'Règlement modifié' : 'Règlement enregistré';
@@ -23621,6 +23627,7 @@
         const x = (s2.payments || []).find(y => y.id === id); if (!x) return [];
         return [
           { icon: 'modifier', label: C.estRemboursementAchat(s2, x) ? 'Modifier ce remboursement' : 'Modifier ce règlement', hint: cur === company().currency ? 'Date, montant, mode, compte' : 'Date, montant, taux du jour, mode, compte', run: enregistreDAbord(() => { const s3 = purchaseById(p.id); supplierPaymentForm(s3, () => render(), (s3.payments || []).find(y => y.id === id)); }) },
+          ...(x.ordre && x.ordre.id ? [{ icon: 'pdf', label: 'Voir l\'ordre de virement', hint: 'La feuille remise à la banque, avec ses autres fournisseurs', run: () => payerParVirement('ordre', x.ordre.id, () => render()) }] : []),
           { sep: true },
           { icon: 'supprimer', label: 'Supprimer ce règlement', hint: 'Il ne comptera plus dans ce que tu as réglé', danger: true, run: enregistreDAbord(async () => {
             // La clôture passe AVANT la question (7.6.0) : répondre « oui » pour s'entendre dire non.
