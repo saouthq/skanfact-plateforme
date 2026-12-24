@@ -36,11 +36,33 @@ principal ». Quand les autres dépôts en ont assez, l'avertissement le dit et 
 transférer d'abord, plutôt que de soupçonner un achat oublié. Comme avant, c'est un avertissement : on peut
 émettre quand même.
 
+**D8. Le bon de sortie d'un véhicule** (1.390.403, 24/12/2026). Un camion est un dépôt qui roule : « Dépôts… », case « C'est un
+véhicule », sa plaque et son chauffeur habituel. Transférer vers lui fait un **bon de sortie** en plus du transfert :
+
+- un **numéro** (`BS-2026-001`, la série repart à 001 chaque année), la plaque (obligatoire), le chauffeur (facultatif), et la
+  **copie** de ce qui part (code, désignation, unité, quantité), sans aucun prix. Réimprimé dans un an, il dit ce qui est parti
+  ce jour-là, même si l'article ou le camion ont changé de nom ;
+- il se retrouve dans Stock, onglet Mouvements : son numéro est la référence de ses mouvements (liste, fiche de l'article,
+  recherche, export), et la liste « Bons de sortie » le réimprime ou l'annule ;
+- il **ne se modifie pas et ne se supprime pas**. Il s'**annule** : la marchandise revient, le numéro reste, marqué « annulé ».
+  C'est possible tant que le véhicule n'est jamais descendu sous ce que le bon y a mis, depuis ce chargement ; sinon l'écran dit
+  ce qui reste et propose « Décharger… ». Un de ses mouvements ne se retire pas seul ;
+- le **numéro s'imprime une fois le bon au serveur**. Pendant une coupure, le camion part quand même : le papier dit « Numéro
+  donné au retour du réseau ». Deux postes qui chargent en même temps prennent le même numéro : la fusion donne le suivant au
+  bon que le serveur n'a pas encore, et le dit ;
+- le serveur tient tout cela (`serveur/v10/bons-sortie.ts`), pour tous les rôles. Le magasinier charge ; le commercial, non ;
+- vers un magasin, rien ne change : « Transfert enregistré », et le bon de transfert sans numéro.
+
+**À VÉRIFIER** (comptable, douane) : le texte en vigueur sur les mentions du bon de sortie et le contrôle sur la route, la série
+par année, le papier d'un transfert entre deux magasins, un papier au numéro donné plus tard.
+
 ## Ce qui part au serveur
 
 Dans le dossier : la liste des dépôts (`depots`, `depotPrincipalNom`), le dépôt d'une réception, d'une pièce de
 vente ou d'un achat (`depotId`), et
-les mouvements de transfert (`stockAdjustments`, `source: 'transfert'`, liés par `transfertId`).
+les mouvements de transfert (`stockAdjustments`, `source: 'transfert'`, liés par `transfertId`). Depuis la 1.390.403 : sur un
+dépôt, `vehicule`, `plaque`, `chauffeur` ; la liste `bonsSortie` (numéro, date, dépôts et leurs noms, plaque, chauffeur, note,
+état, lignes copiées) ; et `bonId` sur chacun de ses mouvements.
 
 ## Les tests
 
@@ -53,6 +75,8 @@ les mouvements de transfert (`stockAdjustments`, `source: 'transfert'`, liés pa
   à la souris, l'achat rangé à Sfax, l'avertissement du principal qui propose le transfert (écran regardé), la
   facture émise depuis Sfax, l'avoir qui reprend le dépôt de sa facture.
 - 11 preuves pour la brique 94, 7 pour la 95 (`tests/preuves.sh`).
+- 1.390.403 : le moteur (`tests/moteur/bon-sortie-1390-403.test.ts`), le serveur (`tests/v10/`), la souris, le téléphone et la
+  tablette (`tests/web/`), même nom de fichier ; 22 preuves V56.
 
 ## Reste connu
 

@@ -1886,6 +1886,12 @@
 /* (1.390.356, essai C) Le transfert à plusieurs articles : une rangée par article (l'article, la quantité, « × »), ce que
    le dépôt de départ en a juste dessous. */
 #tr-lignes { display: flex; flex-direction: column; gap: 10px; }
+/* (1.390.403) La fenêtre « Dépôts… » respire comme les autres : au téléphone, le nom d'un dépôt touchait la case du dessus. Et
+   les deux gestes d'un bon de sortie ont leur ligne au bas de sa carte. */
+#dep-lignes { display: grid; gap: 12px; }
+#dep-lignes > * { margin: 0; }
+table.list td.bon-gestes { text-align: end; }
+@media (max-width: 760px) { table.list[data-cartes] > tbody > tr > td.bon-gestes { grid-column: 1 / -1; } }
 .tr-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 9em 32px; gap: 4px 12px; align-items: end; }
 .tr-ligne > .field { margin: 0; min-width: 0; }
 .tr-ligne .trf-dispo { grid-column: 1 / -1; grid-row: 2; }

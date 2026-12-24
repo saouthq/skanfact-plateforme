@@ -23,6 +23,7 @@ import { creerBrouillon, DECIMALES, emettre, supprimerBrouillon, type BrouillonS
 import { TAUX_RETENUE_MAX, TAUX_TVA_ADMIS } from '../../moteur/piece.ts';
 import { regle, type RegleLue } from '../regles.ts';
 import { controlerCommandes, controlerEncours, controlerReceptions, controlerRemise } from './accords.ts';
+import { garderLesBonsDeSortie } from './bons-sortie.ts';
 import { archiveVisible, coutsGardes, LISTES, marqueEcrivable, mesRoles, permet, verifierEcriture, voitLesCouts } from './droits.ts';
 import { suivreAchats } from './achats.ts';
 import { suivreIdentite } from './identite.ts';
@@ -376,6 +377,8 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
     await garderLaCloture(tx, entreprise, lus);
     // Un bulletin payé ou validé ne change plus ; la validation ne vient que du cabinet (1.274.0, audit G05).
     await garderLesBulletins(tx, entreprise, lus);
+    // Un bon de sortie enregistré ne change plus, ni ses mouvements : il s'annule (1.390.403).
+    await garderLesBonsDeSortie(tx, entreprise, lus);
     // (1.329.0) La suite annoncée d'une facture ou d'un avoir (« Je facturais déjà ») : un réglage fiscal, jamais sur une année
     // où le serveur a déjà donné un numéro (numerotation.ts).
     await garderLaNumerotation(tx, entreprise, roles, lus);

@@ -1916,7 +1916,8 @@
   const LIST_LABELS = {
     clients: 'client', catalog: 'article du catalogue', documents: 'document', recurring: 'contrat récurrent',
     templates: 'modèle', snippets: 'texte', suppliers: 'fournisseur', purchases: 'achat',
-    accounts: 'compte', movements: 'mouvement', projects: 'affaire', assets: 'immobilisation', stockAdjustments: 'mouvement de stock', serials: 'numéro de série', employees: 'salarié', payslips: 'bulletin de paie', leaves: 'congé', advances: 'avance sur salaire', socialFilings: 'déclaration sociale', fiscalFilings: 'échéance fiscale déposée', packs: 'envoi au cabinet', ecrituresOD: 'opération diverse'
+    accounts: 'compte', movements: 'mouvement', projects: 'affaire', assets: 'immobilisation', stockAdjustments: 'mouvement de stock', serials: 'numéro de série', employees: 'salarié', payslips: 'bulletin de paie', leaves: 'congé', advances: 'avance sur salaire', socialFilings: 'déclaration sociale', fiscalFilings: 'échéance fiscale déposée', packs: 'envoi au cabinet', ecrituresOD: 'opération diverse',
+    supplierOrders: 'commande fournisseur', receptions: 'réception', depots: 'dépôt', bonsSortie: 'bon de sortie'
   };
   // Le pluriel de chaque étiquette, écrit EN ENTIER (E-13) : « 2 bulletins de paie », pas « 2 bulletin
   // de paie » ni « 2 bulletin de paies ». Ajouter un « s » au bout n'accorde que le dernier mot, et
@@ -1924,7 +1925,8 @@
   const LIST_PLURIELS = {
     clients: 'clients', catalog: 'articles du catalogue', documents: 'documents', recurring: 'contrats récurrents',
     templates: 'modèles', snippets: 'textes', suppliers: 'fournisseurs', purchases: 'achats',
-    accounts: 'comptes', movements: 'mouvements', projects: 'affaires', assets: 'immobilisations', stockAdjustments: 'mouvements de stock', serials: 'numéros de série', employees: 'salariés', payslips: 'bulletins de paie', leaves: 'congés', advances: 'avances sur salaire', socialFilings: 'déclarations sociales', fiscalFilings: 'échéances fiscales déposées', packs: 'envois au cabinet', ecrituresOD: 'opérations diverses'
+    accounts: 'comptes', movements: 'mouvements', projects: 'affaires', assets: 'immobilisations', stockAdjustments: 'mouvements de stock', serials: 'numéros de série', employees: 'salariés', payslips: 'bulletins de paie', leaves: 'congés', advances: 'avances sur salaire', socialFilings: 'déclarations sociales', fiscalFilings: 'échéances fiscales déposées', packs: 'envois au cabinet', ecrituresOD: 'opérations diverses',
+    supplierOrders: 'commandes fournisseurs', receptions: 'réceptions', depots: 'dépôts', bonsSortie: 'bons de sortie'
   };
   // « 5 prestations », « 1 bulletin de paie » : le compte d'une liste, accordé.
   const compteListe = (k, n) => plFr(n, LIST_LABELS[k] || k, LIST_PLURIELS[k]);
@@ -1941,6 +1943,7 @@
     if (kind === 'documents') return `${TITLES[rec.type] || 'Document'} ${rec.number || '(brouillon)'}`;
     if (kind === 'purchases') return `Achat ${rec.number || 'sans numéro'}`;
     if (kind === 'serials') return rec.serial || rec.id || '';
+    if (kind === 'bonsSortie') return `Bon de sortie ${rec.number || 'sans numéro'}`;
     return rec.name || rec.label || rec.subject || rec.id || '';
   }
 
@@ -2162,6 +2165,18 @@
       neuf.number = nextNumber(out, d.type, d.date);
       renumerotes.push({ type: d.type, id: d.id, avant, apres: neuf.number, label: `${TITLES[d.type] || 'Document'} ${avant}` });
     });
+    // (1.390.403) Un bon de sortie prend aussi son numéro sur le poste : deux camions chargés en même temps auraient le même.
+    // Celui que le serveur n'a pas encore prend le suivant ; un bon qu'il a déjà ne change jamais de numéro.
+    if (out.bonsSortie) {
+      const connus = new Set([...(b.bonsSortie || []), ...((A && A.bonsSortie) || [])].map(x => x.id));
+      out.bonsSortie.filter(x => x.number && !connus.has(x.id)).forEach(x => {
+        if (!out.bonsSortie.some(o => o.id !== x.id && o.number === x.number)) return;
+        const neuf = { ...x, number: '' };
+        out.bonsSortie = out.bonsSortie.map(o => (o.id === x.id ? neuf : o));
+        neuf.number = numeroSuivant(out, out.bonsSortie, 'BS', x.date);
+        renumerotes.push({ type: 'bonsSortie', id: x.id, avant: x.number, apres: neuf.number, label: `Bon de sortie ${x.number}` });
+      });
+    }
     const seen = {}, duplicates = [];
     (out.documents || []).forEach(d => {
       if (!d.number || d.status === 'brouillon') return;
@@ -9402,7 +9417,7 @@
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
     numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
-    CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
+    CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,

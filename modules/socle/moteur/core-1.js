@@ -4680,10 +4680,49 @@
     ] };
   }
 
+  // (1.390.403 ; docs/depots.md, D8) LE BON DE SORTIE : ce qu'un véhicule emporte, sous un numéro, avec sa plaque. Il COPIE les noms,
+  // les articles et la plaque : réimprimé dans un an, il dit ce qui est parti ce jour-là. Un bon ne change pas et ne se supprime
+  // pas : il s'annule, et garde son numéro. `ajustements` : ceux que `transfertStock` vient de rendre, tous acceptés ; chacun porte
+  // ensuite le `bonId` de son bon.
+  const bonsSortieDe = data => ((data && data.bonsSortie) || []).filter(b => b && b.id);
+  const estVehicule = (data, depotId) => !!(depotsDe(data).find(d => d.id === depotId) || {}).vehicule;
+  function bonDeSortie(data, o) {
+    o.ajustements.forEach(a => { a.bonId = o.id; });
+    const sorties = o.ajustements.filter(a => Number(a.qty) < 0), article = id => (data.catalog || []).find(c => c.id === id) || {};
+    return {
+      id: o.id, number: numeroSuivant(data, bonsSortieDe(data), 'BS', o.date), date: o.date, de: o.de, vers: o.vers, deNom: nomDepot(data, o.de), versNom: nomDepot(data, o.vers),
+      plaque: String(o.plaque || '').trim(), chauffeur: String(o.chauffeur || '').trim(), note: String(o.note || '').trim(), status: 'validé', createdAt: o.createdAt,
+      transferts: sorties.map(a => a.transfertId),
+      lines: sorties.map(a => { const c = article(a.itemId); return { itemId: a.itemId, code: c.code || '', label: c.label || 'Article supprimé', unit: c.unit || '', qty: round3(-Number(a.qty)) }; })
+    };
+  }
+  // Annuler un bon : la marchandise revient d'où elle était partie, donc le véhicule doit encore l'avoir. On regarde le plus bas
+  // qu'il a eu DEPUIS ce chargement : rechargé le lendemain, il aurait assez aujourd'hui, et rien la veille au soir.
+  function annulationDuBon(data, bonId) {
+    const bon = bonsSortieDe(data).find(b => b.id === bonId);
+    if (!bon) return { erreur: 'Ce bon n\'existe plus.' };
+    if (bon.status === 'annulé') return { erreur: `Le bon ${bon.number} est déjà annulé.` };
+    const parArticle = new Map();
+    (bon.lines || []).forEach(l => { const x = parArticle.get(l.itemId); if (x) x.qty = round3(x.qty + (Number(l.qty) || 0)); else parArticle.set(l.itemId, { ...l, qty: Number(l.qty) || 0 }); });
+    for (const l of parArticle.values()) {
+      const soir = new Map();
+      let q = 0;
+      stockMovements(data, l.itemId).forEach(m => { if (m.depotId === bon.vers) { q = round3(q + (Number(m.qty) || 0)); soir.set(m.date, q); } });
+      const reste = Math.max(0, Math.min(...[...soir].filter(([jour]) => jour >= bon.date).map(([, n]) => n)));
+      if (!(reste < l.qty - 0.0005)) continue;
+      const lu = n => String(n).replace('.', ','), nom = nomDepot(data, bon.vers);
+      return { bon, decharger: reste > 0 ? { itemId: l.itemId, qty: reste } : null,
+        erreur: `${nom} n'a plus ${reste > 0 ? `que ${lu(reste)}` : 'aucun'} des ${lu(l.qty)} ${uniteAccordee(l.qty, l.unit) || 'chargés'} de « ${l.label} » : le reste a été vendu ou déchargé. Ce bon a servi, il ne s'annule plus.` };
+    }
+    return { bon, retirer: (data.stockAdjustments || []).filter(a => a.bonId === bon.id).map(a => a.id) };
+  }
+
   // (1.390.363, essai C) Le bon d'un transfert : tout ce qui est parti ensemble d'un dépôt vers l'autre (la même fenêtre,
   // donc le même instant), lu dans ses mouvements de stock. `transfertId` nomme l'une de ses lignes.
   function bonDeTransfert(data, transfertId) {
     const mv = (data.stockAdjustments || []).filter(a => a.source === 'transfert' && a.transfertId);
+    const numerote = bonsSortieDe(data).find(b => (b.transferts || []).includes(transfertId));
+    if (numerote) return bonSortieImprime(numerote);
     const paire = id => ({ s: mv.find(a => a.transfertId === id && Number(a.qty) < 0), e: mv.find(a => a.transfertId === id && Number(a.qty) > 0) });
     const x = paire(transfertId);
     if (!x.s || !x.e) return null;
@@ -4693,12 +4732,15 @@
     const note = String(x.s.note || ''), coupe = note.indexOf(' · ');
     return { date: x.s.date, de: nomDepot(data, x.s.depotId), vers: nomDepot(data, x.e.depotId), note: coupe < 0 ? '' : note.slice(coupe + 3), lignes };
   }
+  // Le bon de sortie, tel qu'il s'imprime : sa copie, jamais la fiche du jour.
+  const bonSortieImprime = b => ({ sortie: true, id: b.id, number: b.number || '', annule: b.status === 'annulé', date: b.date, de: b.deNom, vers: b.versNom, plaque: b.plaque || '', chauffeur: b.chauffeur || '', note: b.note || '', lignes: b.lines || [] });
   // Sans coût ni prix : ce papier voyage avec la marchandise, et le rôle Magasinier ne les voit pas.
   function bonTransfertHtml(bon, company) {
+    const titre = bon.sortie ? 'Bon de sortie' : 'Bon de transfert';
     const co = company || {}, e = escapeHtml, ink = co.primaryColor || '#1b2430', accent = co.accentColor || '#0f9d8f';
     return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Bon de transfert</title>
+<title>${titre}</title>
 <style>
   @page { size: A4; margin: 14mm 13mm; }
   * { box-sizing: border-box; }
@@ -4708,6 +4750,8 @@
   .co-sub { font-size: 8.5pt; color: #6a7480; }
   h1 { margin: 0; font-size: 16pt; color: ${accent}; text-align: right; }
   .jour { text-align: right; font-weight: 600; }
+  .numero { text-align: right; font-size: 11pt; font-weight: 700; }
+  .annule { margin: 12px 0 0; padding: 6px 10px; border: 2px solid #b3261e; border-radius: 6px; color: #b3261e; font-weight: 700; text-align: center; letter-spacing: .12em; }
   .trajet { display: flex; gap: 12px; margin: 16px 0; }
   .trajet div { flex: 1; border: 1px solid #d9dee5; border-radius: 6px; padding: 8px 10px; font-weight: 600; font-size: 11pt; }
   .trajet span { display: block; font-size: 8pt; font-weight: 400; color: #6a7480; }
@@ -4724,9 +4768,11 @@
 <body>
   <div class="head">
     <div><div class="co-name">${e(co.name || '')}</div><div class="co-sub">${e(co.address || '').replace(/\n/g, '<br>')}${co.matricule ? `<br>MF ${e(matriculeLisible(co.matricule))}` : ''}</div></div>
-    <div><h1>Bon de transfert</h1><div class="jour">${e(fmtDate(bon.date))}</div></div>
+    <div><h1>${titre}</h1>${bon.sortie ? `<div class="numero">${bon.number ? `N° ${e(bon.number)}` : 'Numéro donné au retour du réseau'}</div>` : ''}<div class="jour">${e(fmtDate(bon.date))}</div></div>
   </div>
-  <div class="trajet"><div><span>Part de</span>${e(bon.de)}</div><div><span>Arrive à</span>${e(bon.vers)}</div></div>
+  ${bon.annule ? '<div class="annule">ANNULÉ</div>' : ''}
+  <div class="trajet"><div><span>Part de</span>${e(bon.de)}</div><div><span>${bon.sortie ? 'Chargé dans' : 'Arrive à'}</span>${e(bon.vers)}</div></div>
+  ${bon.sortie ? `<div class="trajet"><div><span>Véhicule (immatriculation)</span>${e(bon.plaque)}</div>${bon.chauffeur ? `<div><span>Chauffeur</span>${e(bon.chauffeur)}</div>` : ''}</div>` : ''}
   ${bon.note ? `<p>${e(bon.note)}</p>` : ''}
   <table><thead><tr><th>Référence</th><th>Article</th><th class="n">Quantité</th><th>Unité</th><th class="n recu">Reçu</th></tr></thead><tbody>
     ${bon.lignes.map(l => `<tr><td>${e(l.code)}</td><td>${e(l.label)}</td><td class="n">${String(l.qty).replace('.', ',')}</td><td>${e(uniteAccordee(l.qty, l.unit))}</td><td></td></tr>`).join('')}

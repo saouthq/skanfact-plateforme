@@ -26272,7 +26272,7 @@ prouver 'garanties 1.322 v : le serveur perd les articles du parc' serveur/compt
   '.filter(estObjet).slice(0, 2000).map((a) => ({' '.filter(estObjet).slice(0, 0).map((a) => ({' \
   "$GARW"
 prouver 'garanties 1.322 w : l'\''état du parc n'\''a pas de droits' serveur/v10/droits.ts \
-  'depots: STOCK, etatsGaranties: STOCK,' 'depots: STOCK,' \
+  'bonsSortie: STOCK, etatsGaranties: STOCK,' 'bonsSortie: STOCK,' \
   'chaque partie du dossier, chaque page du menu, chaque nom de geste et chaque schéma de la base a un seul propriétaire'
 prouver 'garanties 1.322 x : le pont du Cabinet ne garde pas le parc sous garantie' web/public/plateforme/pont-cabinet.js \
   '{ impayes: r.impayes || null, garanties: r.garanties || null, groupe: r.groupe || null }' '{ impayes: r.impayes || null, garanties: null, groupe: r.groupe || null }' \
@@ -36092,8 +36092,8 @@ prouver $'V10ZK la valeur filtrée sur un dépôt est celle du total' modules/so
   $'const valeur = r => Math.max(0, r.value);' \
   $'l\'entrepôt principal à −27'
 prouver $'V10ZL le transfert ne dit ni l\'article ni l\'unité' modules/socle/ecrans/entreprise/app-2.js \
-  $'toastUndo(`Transfert enregistré : ${quoi}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`,' \
-  $'toastUndo(`Transféré : de ${C.nomDepot(data, v.de)} vers ${C.nomDepot(data, v.vers)}.`,' \
+  $'\'Transfert enregistré\'} : ${quoi}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`,' \
+  $'\'Transféré\'} : de ${C.nomDepot(data, v.de)} vers ${C.nomDepot(data, v.vers)}.`,' \
   $'l\'entrepôt principal à −27'
 prouver $'V10ZM une traite garde « n° du virement, du chèque… »' modules/socle/ecrans/entreprise/app-1.js \
   $'    return mode => {\n      referenceSuitLeMode(form, mode);\n      especes(mode);\n      if (touche) return;' \
@@ -41054,13 +41054,59 @@ prouver $'V51J — la base ne donne pas les écarts à la page du client' base/m
 
 # ---- 1.390.402 : les corrections seules du plan (docs/plan-chantiers.md, l'étape 0) ----
 prouver $'V55A — renommer un dépôt efface le reste de sa fiche' modules/socle/ecrans/entreprise/app-2.js \
-  $'data.depots = lignes.slice(1).map((d, i) => ({ ...d, nom: noms[i + 1] }));' $'data.depots = lignes.slice(1).map((d, i) => ({ id: d.id, nom: noms[i + 1] }));' $'renommer un dépôt garde le reste de sa fiche'
+  $'map(({ vehicule, plaque, chauffeur, ...d }, i) => ({ ...d, nom: noms[i + 1],' $'map(({ vehicule, plaque, chauffeur, ...d }, i) => ({ id: d.id, nom: noms[i + 1],' $'renommer un dépôt garde le reste de sa fiche'
 prouver $'V55B — le détail de la retenue du cabinet se donne pour l\'attestation officielle' modules/socle/ecrans/cabinet/app-2.js \
   $' Il ne remplace pas l\'attestation officielle de retenue à la source.</p></body></html>`;' $'</p></body></html>`;' "$WSX5"
 prouver $'V55C — au cabinet, la déclaration annuelle d\'employeur attend le 28 février' modules/socle/ecrans/cabinet/app-2.js \
   $'date: `${an + 1}-04-30`' $'date: `${an + 1}-02-28`' $'la déclaration annuelle d\'employeur attend le 30 avril'
 prouver $'V55D — l\'échéance de l\'année écoulée disparaît le 1er mars' modules/socle/ecrans/cabinet/app-2.js \
   $'(Number(cur.slice(5, 7)) <= 4 ? 1 : 0)' $'(Number(cur.slice(5, 7)) <= 2 ? 1 : 0)' $'la déclaration annuelle d\'employeur attend le 30 avril'
+
+# ---- 1.390.403 : le bon de sortie du camion (docs/depots.md, D8) ----
+prouver $'V56A — un bon de sortie se relit sur la fiche du jour, pas sur sa copie' modules/socle/moteur/core-1.js \
+  $'if (numerote) return bonSortieImprime(numerote);' $'' $'s\'imprime de sa copie : ni l\'article renommé'
+prouver $'V56B — les mouvements d\'un bon ne disent pas duquel ils viennent' modules/socle/moteur/core-1.js \
+  $'    o.ajustements.forEach(a => { a.bonId = o.id; });\n' $'' $'prend son numéro, copie ce qui part'
+prouver $'V56C — rechargé le lendemain, un camion qui a vendu annule son bon de la veille' modules/socle/moteur/core-1.js \
+  $'.filter(([jour]) => jour >= bon.date).map(([, n]) => n)' $'.slice(-1).map(([, n]) => n)' $'ne s\'annule plus quand le camion a vendu'
+prouver $'V56D — deux camions chargés en même temps gardent le même numéro' modules/socle/moteur/core-2.js \
+  $'if (!out.bonsSortie.some(o => o.id !== x.id && o.number === x.number)) return;' $'return;' $'chargés en même temps sur deux postes'
+prouver $'V56E — la fusion change le numéro du bon que le serveur a déjà' modules/socle/moteur/core-2.js \
+  $'out.bonsSortie.filter(x => x.number && !connus.has(x.id))' $'out.bonsSortie.filter(x => x.number)' $'chargés en même temps sur deux postes'
+prouver $'V56F — le serveur accepte deux bons sous le même numéro' serveur/v10/bons-sortie.ts \
+  $'if (pris) throw' $'if (pris && !numero) throw' $'le magasinier charge le camion et prend le numéro'
+prouver $'V56G — le magasinier ne peut pas prendre le numéro du bon' serveur/v10/numerotation.ts \
+  $', [/^BS-(\\d{4})$/, \'stock.modifier\', \'BS\'],' $',' $'le magasinier charge le camion et prend le numéro'
+prouver $'V56H — un bon de sortie part sans plaque' serveur/v10/bons-sortie.ts \
+  $' || !texte(ap.plaque)' $'' $'un bon naît entier : numéro, plaque'
+prouver $'V56I — le papier dit 10 quand 12,5 partent' serveur/v10/bons-sortie.ts \
+  $' || dit !== part || dit !== arrive' $'' $'un bon naît entier : numéro, plaque'
+prouver $'V56J — la liste des bons s\'écrit d\'un bloc, sans contrôle' serveur/v10/bons-sortie.ts \
+  $'c.collection === \'_racine\' && c.cle === \'bonsSortie\'' $'c.collection === \'_rien\' && c.cle === \'bonsSortie\'' $'un bon naît entier : numéro, plaque'
+prouver $'V56K — un bon enregistré change de plaque' serveur/v10/bons-sortie.ts \
+  $'if (!ap || change || av.status' $'if (!ap || av.status' $'enregistré, il ne se modifie ni ne se supprime'
+prouver $'V56L — un bon s\'annule en laissant la marchandise au camion' serveur/v10/bons-sortie.ts \
+  $'if (siens.some((s) => ' $'if (!numero && siens.some((s) => ' $'enregistré, il ne se modifie ni ne se supprime'
+prouver $'V56M — un mouvement du bon change sans lui' serveur/v10/bons-sortie.ts \
+  $'throw new Refus(\'v10.bon_sortie_mouvement\', { valeurs: { numero } });' $'void numero;' $'enregistré, il ne se modifie ni ne se supprime'
+prouver $'V56N — la fenêtre « Dépôts… » oublie que le camion est un véhicule' modules/socle/ecrans/entreprise/app-2.js \
+  $'...(vehicule ? { vehicule: true, plaque:' $'...(vehicule && !noms[i + 1] ? { vehicule: true, plaque:' $'cocher « véhicule », charger, imprimer'
+prouver $'V56O — un camion se charge sans dire sa plaque' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (enCamion && !plaque) return refus(' $'if (enCamion && !date) return refus(' $'cocher « véhicule », charger, imprimer'
+prouver $'V56P — un mouvement du bon se retire seul depuis l\'écran' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (cible.bonId) return annulerLeBon(cible.bonId, true);\n' $'' $'cocher « véhicule », charger, imprimer'
+prouver $'V56Q — chercher le numéro d\'un bon ne trouve pas ses mouvements' modules/socle/ecrans/entreprise/app-2.js \
+  $'`${m.label} ${refMouvement(m)} ${m.note || \'\'}' $'`${m.label} ${m.ref || \'\'} ${m.note || \'\'}' $'cocher « véhicule », charger, imprimer'
+prouver $'V56R — le camion oublie son dernier chauffeur' modules/socle/ecrans/entreprise/app-2.js \
+  $'plaque: d.plaque || bon.plaque, chauffeur: bon.chauffeur }' $'plaque: d.plaque || bon.plaque }' $'cocher « véhicule », charger, imprimer'
+prouver $'V56S — un bon annulé se réimprime comme s\'il valait' modules/socle/moteur/core-1.js \
+  $'annule: b.status === \'annulé\', date: b.date' $'annule: false, date: b.date' $'cocher « véhicule », charger, imprimer'
+prouver $'V56T — sans réseau, le papier porte un numéro qui peut encore changer' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (bon.sortie && !await bonEnregistre(bon.id)) bon =' $'if (bon.sortie && !bon.id) bon =' $'sans réseau, le papier dit que le numéro viendra'
+prouver $'V56U — un transfert s\'écrit dans un mois clos' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (closedBlock(date, \'Ce transfert\',' $'if (!date && closedBlock(date, \'Ce transfert\',' $'sans réseau, le papier dit que le numéro viendra'
+prouver $'V56V — un bon qui a servi ne propose pas de décharger le reste' modules/socle/moteur/core-1.js \
+  $'decharger: reste > 0 ? { itemId: l.itemId, qty: reste } : null' $'decharger: null' $'déchargé en partie, il ne s\'annule plus'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

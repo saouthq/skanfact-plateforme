@@ -43,7 +43,7 @@ export const MODULES_PILOTES: readonly { id: string; ids: readonly string[] }[] 
 export const DONNEES_MODULE: Readonly<Record<string, readonly string[]>> = {
   paie: ['employees', 'payslips', 'leaves', 'advances', 'timesheets'],
   achats: ['purchases', 'suppliers', 'supplierOrders', 'receptions'],
-  stock: ['stockAdjustments', 'serials', 'depots'],
+  stock: ['stockAdjustments', 'serials', 'depots', 'bonsSortie'],
   immos: ['assets'],
   pieces: ['recurring'],
   pilotage: ['accounts', 'movements', 'projects'],

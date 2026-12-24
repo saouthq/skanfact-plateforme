@@ -271,7 +271,7 @@ describe('ce que chaque offre comprend, réglé dans la console', () => {
     // Le lendemain de la date, la période qui court commence à la date : le serveur refuse un mouvement de stock, une
     // affaire, un compte NEUFS, en disant ce qui reste ; ce qui existe se corrige et se supprime ; les achats restent ouverts.
     // (L'horloge du serveur ne se déplace pas : la porte se juge au lendemain de la date, par la fonction que l'écriture appelle.)
-    for (const [collection, module] of [['stockAdjustments', 'stock'], ['serials', 'stock'], ['depots', 'stock'], ['accounts', 'pilotage'], ['movements', 'pilotage'], ['projects', 'pilotage']]) {
+    for (const [collection, module] of [['stockAdjustments', 'stock'], ['serials', 'stock'], ['depots', 'stock'], ['bonsSortie', 'stock'], ['accounts', 'pilotage'], ['movements', 'pilotage'], ['projects', 'pilotage']]) {
       const refus = await enTantQue(pool, qui?.utilisateur ?? null, (tx) => refuserHorsOffre(tx, ent, [{ collection: collection ?? '' }], lendemain).then(() => null, (e: unknown) => e as { message?: string; bouton?: string | null }));
       expect(refus?.bouton, collection).toBe('socle.abonnement.voir');
       expect(String(refus?.message)).toMatch(module === 'stock' ? /^Le stock n'est pas dans ton offre/ : /^La trésorerie et les affaires ne sont pas dans ton offre/);

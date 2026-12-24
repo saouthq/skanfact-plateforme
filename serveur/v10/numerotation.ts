@@ -43,7 +43,7 @@ const SUITES: [RegExp, string, string][] = [
   [/^commande-(\d{4})$/, 'ventes.brouillon.modifier', 'BC'], [/^livraison-(\d{4})$/, 'ventes.brouillon.modifier', 'BL'],
   [/^contrat-(\d{4})$/, 'ventes.brouillon.modifier', 'CTR'], [/^ticket-(\d{4})$/, 'caisse.ticket.encaisser', 'TIC'],
   [/^od-(\d{4})$/, 'compta.ecritures.saisir', 'OD'], [/^BCF-(\d{4})$/, 'achats.pieces.modifier', 'BCF'],
-  [/^BR-(\d{4})$/, 'achats.pieces.modifier', 'BR'],
+  [/^BR-(\d{4})$/, 'achats.pieces.modifier', 'BR'], [/^BS-(\d{4})$/, 'stock.modifier', 'BS'],
 ];
 function garderUneSuite(roles: string[], cle: string) {
   const suite = SUITES.map(([re, geste, prefixe]) => ({ m: re.exec(cle), geste, prefixe })).find((x) => x.m);

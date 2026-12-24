@@ -24,6 +24,7 @@
     "stockAdjustments",
     "serials",
     "depots",
+    "bonsSortie",
     "etatsStock",
     "etatsGaranties"
   ],

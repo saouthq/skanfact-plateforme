@@ -70,7 +70,8 @@ vaut pour tout le dépôt.*
 - **Le stock par dépôt** (briques 94-95, `docs/depots.md`, ancienne fiche depots.txt) : le dépôt principal (`principal`)
   plus `depots` ; chaque mouvement porte le `depotId` de sa pièce (réception, facture, BL, avoir, achat : le champ
   « Dépôt » n'apparaît qu'à partir de deux dépôts) ; `stockImpact` lit le dépôt de la pièce ; un transfert = deux ajustements sans coût (`transfertId`),
-  supprimés ensemble. Une seule adaptation par texte : une adaptation ne s'ancre jamais au milieu du texte
+  supprimés ensemble. Vers un dépôt `vehicule`, il fait aussi un **bon de sortie** (`bonsSortie`, `BS-2026-001` ; D8) : `bonDeSortie`,
+  `annulationDuBon` (core-1.js), gardé par `serveur/v10/bons-sortie.ts` ; il ne change pas, il s'annule. Une seule adaptation par texte : une adaptation ne s'ancre jamais au milieu du texte
   posé par une autre ; elle s'ancre avant son début (règle d'avant la 1.151.0).
 - **Les kits** (brique 96, `docs/kits.md`, ancienne fiche kits.txt) : un article non suivi qui porte `composants`
   ([{ itemId, qty }], des articles suivis) ; `lignesDeStock` déplie la ligne d'un kit en ses composants (pour

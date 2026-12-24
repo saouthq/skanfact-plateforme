@@ -31,6 +31,7 @@
   async function retirerMouvementManuel(id, libelle) {
     const cible = (data.stockAdjustments || []).find(x => x.id === id);
     if (!cible) return;
+    if (cible.bonId) return annulerLeBon(cible.bonId, true);
     const paire = cible.transfertId ? (data.stockAdjustments || []).filter(x => x.transfertId === cible.transfertId) : [];
     if (!await confirmDialog(paire.length > 1 ? 'Supprimer ce transfert ? Ses deux mouvements (la sortie et l\'entrée) partent ensemble.' : 'Supprimer ce mouvement saisi à la main ?')) return;
     if (closedBlock(cible.date, 'Ce mouvement de stock')) return;
@@ -42,12 +43,43 @@
   // (1.390.363, essai C) Le bon du transfert, à faire voyager avec la marchandise et à faire signer à l'arrivée : après le
   // transfert, ou plus tard depuis ses mouvements. Tout ce qui est parti ensemble tient sur le même bon.
   async function bonDuTransfert(transfertId) {
-    const bon = C.bonDeTransfert(data, transfertId);
+    let bon = C.bonDeTransfert(data, transfertId);
     if (!bon) return toast('Ce transfert n\'existe plus : il n\'y a pas de bon à imprimer.', true);
-    try { const f = await bridge.exportPdf(C.bonTransfertHtml(bon, company()), `bon-de-transfert-${bon.date}.pdf`); if (f) toast('Bon de transfert enregistré : ' + f.split(/[\\/]/).pop()); }
+    // (1.390.403) Un bon de sortie ne s'imprime sous son numéro qu'une fois au serveur : d'ici là, un autre poste peut le prendre
+    // et celui-ci en changer. Sans réseau, le camion part quand même : le papier dit que le numéro viendra.
+    if (bon.sortie && !await bonEnregistre(bon.id)) bon = { ...bon, number: '' };
+    else if (bon.sortie) bon = C.bonDeTransfert(data, transfertId) || bon;
+    const nom = bon.sortie ? `bon-de-sortie-${bon.number || bon.date}.pdf` : `bon-de-transfert-${bon.date}.pdf`;
+    try { const f = await bridge.exportPdf(C.bonTransfertHtml(bon, company()), nom); if (f) toast(`${bon.sortie ? 'Bon de sortie' : 'Bon de transfert'} enregistré : ` + f.split(/[\\/]/).pop()); }
     catch (e) { toast(plainError(e), true); }
   }
-  const stockState = { tab: 'etat', q: '', only: '', counts: {}, countDate: C.today(), year: C.today().slice(0, 4), moves: { page: 1 }, etat: { page: 1 }, inv: { page: 1 }, alertes: { page: 1 },
+  const bonEnregistre = async id => {
+    const auServeur = () => !!window.Socle.porte('pont').dossier.vu('bonsSortie\u0000' + id);
+    if (!auServeur()) await toutEstParti(navigator.onLine === false ? 1 : 16);
+    return auServeur();
+  };
+  // Le numéro du bon d'où vient un mouvement, à la place de la référence qu'un transfert n'a pas.
+  const refMouvement = m => m.ref || (id => (id && ((data.bonsSortie || []).find(b => b.id === id) || {}).number) || '')((m.source === 'transfert' && (data.stockAdjustments || []).find(a => a.id === m.id) || {}).bonId);
+  // Annuler un bon (1.390.403) : la marchandise revient d'où elle était partie, le numéro reste. `parLigne` : demandé en voulant
+  // retirer un de ses mouvements, qui ne part pas seul.
+  async function annulerLeBon(id, parLigne) {
+    const x = C.annulationDuBon(data, id), titre = x.bon && `Annuler le bon ${x.bon.number}`;
+    if (!x.bon) return toast(x.erreur, true);
+    if (x.erreur) {
+      if (!x.decharger) return confirmDialog(x.erreur, 'J\'ai compris', false, { titre, annuler: 'Fermer' });
+      if (await confirmDialog(x.erreur, 'Décharger…', false, { titre, annuler: 'Fermer' })) transfertForm(x.decharger.itemId, () => render(true), { de: x.bon.vers, vers: x.bon.de, qty: x.decharger.qty });
+      return;
+    }
+    if (closedBlock(x.bon.date, 'Ce bon de sortie')) return;
+    if (!await confirmDialog(`${parLigne ? `Ce mouvement vient du bon ${x.bon.number} : il ne se retire pas seul. ` : ''}Toute la marchandise du bon revient dans « ${C.nomDepot(data, x.bon.de)} ». Le numéro reste, marqué « annulé ».`, 'Annuler le bon', true, { titre: `${titre} ?`, annuler: 'Garder le bon' })) return;
+    const y = C.annulationDuBon(data, id); // la question a pu rester ouverte pendant qu'un autre poste vendait
+    if (y.erreur) return toast(y.erreur, true);
+    y.retirer.forEach(m => forget('stockAdjustments', m, `Bon de sortie ${y.bon.number}`));
+    data.stockAdjustments = data.stockAdjustments.filter(a => !y.retirer.includes(a.id));
+    data.bonsSortie = data.bonsSortie.map(b => (b.id === id ? { ...b, status: 'annulé', annuleLe: C.today() } : b));
+    save(true); render(true); toast(`Bon ${y.bon.number} annulé : la marchandise est revenue dans « ${C.nomDepot(data, y.bon.de)} ».`);
+  }
+  const stockState = { tab: 'etat', q: '', only: '', counts: {}, countDate: C.today(), year: C.today().slice(0, 4), moves: { page: 1 }, bons: { page: 1 }, etat: { page: 1 }, inv: { page: 1 }, alertes: { page: 1 },
     ser: { q: '', status: '', page: 1 } };
   let demandeEtatStock = null;
   const STOCK_TABS = [['etat', 'État du stock'], ['mouvements', 'Mouvements'], ['series', 'Numéros de série'], ['inventaire', 'Inventaire'], ['alertes', 'Alertes']];
@@ -78,6 +110,10 @@
         ${fixe ? '<p class="span-2 small muted" id="tr-dispo" style="margin:0"></p>' : `<div class="span-2" id="tr-lignes">${ligneHtml(0)}</div>
         <div class="span-2 inline"><button type="button" class="btn btn-sm" id="tr-plus">+ Un autre article</button>${boutonScanner('tr-scanner', 'btn-sm tel-seul')}</div>`}
         <label class="field span-2">Note (optionnel)<input type="text" name="note" placeholder="Réassort du magasin"></label>
+        <div class="span-2 grid-2" id="tr-camion" hidden>
+          <label class="field obligatoire">${lbl('Plaque du véhicule', 'dep.bon')}<input type="text" name="plaque" autocomplete="off" placeholder="123 TU 4567"></label>
+          <label class="field">Chauffeur (facultatif)<input type="text" name="chauffeur" autocomplete="off"></label>
+        </div>
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="tr-ok">Transférer</button></div>`,
     (root, fermer) => {
@@ -97,6 +133,15 @@
       };
       $('#tr-form', root).addEventListener('change', dispo);
       $('#tr-form', root).addEventListener('input', dispo);
+      // (1.390.403) Vers un véhicule, le transfert fait un bon de sortie : sa plaque, et qui conduit, proposés d'après son dépôt.
+      const camion = () => {
+        const versId = $('[name=vers]', root).value, dep = deps.find(d => d.id === versId) || {}, oui = C.estVehicule(data, versId);
+        $('#tr-camion', root).hidden = !oui;
+        $('[name=plaque]', root).value = oui ? dep.plaque || '' : '';
+        $('[name=chauffeur]', root).value = oui ? dep.chauffeur || '' : '';
+      };
+      $('[name=vers]', root).addEventListener('change', camion);
+      camion();
       // Une ligne ajoutée par erreur se retire (la première reste) ; les lignes se lisent d'après ce qui est à l'écran.
       $('#tr-form', root).addEventListener('click', e => {
         const b = e.target && e.target.closest && e.target.closest('[data-retirer]');
@@ -145,6 +190,8 @@
         if (double) return refus($(`[name=item${double.i}]`, root), `« ${((data.catalog || []).find(c => c.id === double.itemId) || {}).label || 'Cet article'} » est déjà sur une autre ligne : additionne les quantités sur une seule.`);
         // Tout se vérifie AVANT d'écrire : une ligne refusée n'en laisse passer aucune (pas de transfert à moitié fait).
         const note = String(v.note || '').trim(), date = v.date || C.today(), createdAt = Date.now();
+        if (closedBlock(date, 'Ce transfert', { changerDate: () => { const x = $('#tr-form .d-txt', root); if (x) { x.focus(); x.select(); } } })) return;
+        const enCamion = C.estVehicule(data, v.vers), plaque = String(v.plaque || '').trim();
         const faits = [];
         for (const l of lignes) {
           const r = C.transfertStock(data, { id: C.uid(), itemId: l.itemId, de: v.de, vers: v.vers, qty: l.qty, date, note, createdAt });
@@ -152,11 +199,19 @@
           if (r.erreur) return refus($(`[name=${fixe ? 'qty' : 'qty' + l.i}]`, root), lignes.length > 1 ? `${art.label || `Ligne ${l.i + 1}`} : ${r.erreur}` : r.erreur);
           faits.push({ r, art });
         }
+        if (enCamion && !plaque) return refus($('[name=plaque]', root), 'Écris la plaque du véhicule : elle s\'imprime sur le bon de sortie.');
         data.stockAdjustments = data.stockAdjustments || [];
         faits.forEach(f => f.r.ajustements.forEach(a => data.stockAdjustments.push(a)));
+        let bon = null;
+        if (enCamion) {
+          bon = C.bonDeSortie(data, { id: C.uid(), date, de: v.de, vers: v.vers, plaque, chauffeur: v.chauffeur, note, createdAt, ajustements: faits.flatMap(f => f.r.ajustements) });
+          data.bonsSortie = [...(data.bonsSortie || []), bon];
+          // Le véhicule se souvient de son dernier chauffeur, et de sa plaque si sa fiche n'en avait pas.
+          data.depots = data.depots.map(d => (d.id === v.vers ? { ...d, plaque: d.plaque || bon.plaque, chauffeur: bon.chauffeur } : d));
+        }
         // (essai « stock ») Le message nomme l'article et l'unité, et élide (« d'Entrepôt », pas « de Entrepôt »).
         const quoi = faits.length > 1 ? `${faits.length} articles` : (({ r, art }) => { const qte = r.ajustements[1].qty; return `${art.label || 'l\'article'}, ${pct(qte)}${art.unit ? ' ' + C.uniteAccordee(qte, art.unit) : ''}`; })(faits[0]);
-        save(true); fermer(); toastUndo(`Transfert enregistré : ${quoi}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`, () => bonDuTransfert(faits[0].r.ajustements[0].transfertId), 'Bon à imprimer');
+        save(true); fermer(); toastUndo(`${bon ? `Bon de sortie ${bon.number} enregistré` : 'Transfert enregistré'} : ${quoi}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`, () => bonDuTransfert(faits[0].r.ajustements[0].transfertId), 'Bon à imprimer');
         if (done) done();
       };
     });
@@ -588,7 +643,7 @@
       // Même défaut que sur la Trésorerie : l'année était écrite dans le code. Un inventaire se
       // justifie sur l'exercice écoulé, et la page n'offrait aucun moyen d'y retourner.
       const tout = C.stockJournal(data, { from: '', to: '9999-12-31' });
-      const annees = Array.from(new Set(tout.map(m => (m.date || '').slice(0, 4)).filter(Boolean)
+      const annees = Array.from(new Set(tout.concat(data.bonsSortie || []).map(m => (m.date || '').slice(0, 4)).filter(Boolean)
         .concat([C.today().slice(0, 4)]))).sort().reverse();
       if (!annees.includes(s.year)) s.year = annees[0];
       const year = s.year;
@@ -598,10 +653,10 @@
       const natures = [...new Set(dansLAnnee.map(m => m.source))];
       if (s.mvNature && !natures.includes(s.mvNature)) s.mvNature = '';
       const all = dansLAnnee.filter(m => (!s.mvNature || m.source === s.mvNature)
-        && C.correspondRecherche(`${m.label} ${m.ref || ''} ${m.note || ''} ${C.moveSourceLabel(m.source, m)}`, s.mvq || ''));
+        && C.correspondRecherche(`${m.label} ${refMouvement(m)} ${m.note || ''} ${C.moveSourceLabel(m.source, m)}`, s.mvq || ''));
       const paged = paginate(all, s.moves);
       $('#st-body').innerHTML = `
-        <div class="panel"><h2>Mouvements de ${h(year)} ${info('stk.moves')}</h2>
+        <div class="panel" id="st-mvts"><h2>Mouvements de ${h(year)} ${info('stk.moves')}</h2>
           <div class="filters"><select id="st-year" aria-label="Année">${annees.map(y => `<option ${y === s.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
             <input type="search" id="st-mvq" placeholder="Article, référence, note…" value="${h(s.mvq || '')}" aria-label="Chercher un mouvement">
             <select id="st-mvnat" aria-label="Nature du mouvement"><option value="">Toutes les natures</option>${natures.map(n => `<option value="${h(n)}" ${n === s.mvNature ? 'selected' : ''}>${h(C.moveSourceLabel(n))}</option>`).join('')}</select>
@@ -611,7 +666,7 @@
             ${paged.rows.map(m => `<tr class="clickable" data-go="${m.docId ? h(pageDuMouvement(m)) : `#/article/${h(m.itemId)}`}">
               <td class="nw">${C.fmtDate(m.date)}</td><td>${h(m.label)}</td>
               <td>${h(C.moveSourceLabel(m.source, m))}${m.note ? `<div class="small muted">${h(m.note)}</div>` : ''}</td>
-              <td class="nw">${m.docId ? `<a href="${h(pageDuMouvement(m))}">${h(m.ref) || 'voir'}</a>` : h(m.ref) || '<span class="muted">—</span>'}</td>
+              <td class="nw">${m.docId ? `<a href="${h(pageDuMouvement(m))}">${h(m.ref) || 'voir'}</a>` : h(refMouvement(m)) || '<span class="muted">—</span>'}</td>
               <td class="r nw ${m.qty < 0 ? 'warn-text' : 'ok-text'}"><strong>${qteSignee(m.qty)}</strong></td>
               ${voitCouts() ? `<td class="r nw">${C.money(m.unitApplied, cur)}</td>` : ''}
               <td class="r nw ${m.qtyAfter < 0 ? 'warn-text' : ''}">${pct(m.qtyAfter)}</td>
@@ -620,14 +675,33 @@
           ${paged.pg ? pagerBar(paged.pg, { noun: 'mouvement' }) : ''}
           <p class="small muted mt">Tout vient des pièces déjà saisies : une ligne d'achat en destination « stock » fait une entrée, une facture ou un bon de livraison fait une sortie. Seuls la matière utilisée, la casse, l'inventaire et l'ajustement se saisissent à la main.</p>`
             : `<div class="empty">${dansLAnnee.length ? 'Aucun mouvement ne correspond à cette recherche.' : `Aucun mouvement en ${h(year)}.`}</div>`}
-        </div>`;
-      $('#st-year').onchange = e => { s.year = e.target.value; s.moves.page = 1; drawMoves(); };
+        </div><div id="st-bons"></div>`;
+      dessinerLesBons(year);
+      $('#st-year').onchange = e => { s.year = e.target.value; s.moves.page = 1; s.bons.page = 1; drawMoves(); };
       $('#st-mvnat').onchange = e => { s.mvNature = e.target.value; s.moves.page = 1; drawMoves(); };
       $('#st-mvq').oninput = e => { s.mvq = e.target.value; s.moves.page = 1; sansPerdreLaFrappe(e.target, () => drawMoves()); };
       $$('#st-body tr[data-go]').forEach(tr => tr.onclick = e => { if (e.target.closest('button, a')) return; navigate(tr.dataset.go); });
       $$('#st-body [data-mv-bon]').forEach(b => b.onclick = () => bonDuTransfert(((data.stockAdjustments || []).find(a => a.id === b.dataset.mvBon) || {}).transfertId));
       $$('#st-body [data-mv-rm]').forEach(b => b.onclick = () => retirerMouvementManuel(b.dataset.mvRm, b.dataset.mvLabel));
-      bindPager($('#st-body'), s.moves, () => drawMoves(), '#st-body');
+      bindPager($('#st-mvts'), s.moves, () => drawMoves(), '#st-body');
+    }
+    // (1.390.403) Les bons de sortie des véhicules, sous les mouvements, dès le premier : réimprimer, annuler.
+    function dessinerLesBons(year) {
+      const zone = $('#st-bons');
+      if (!(data.bonsSortie || []).length) return;
+      const bons = data.bonsSortie.filter(b => (b.date || '').startsWith(year)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.number).localeCompare(String(a.number)));
+      const page = paginate(bons, s.bons), peut = peutEcrireDossier('bonsSortie');
+      const quoi = b => { const l = (b.lines || [])[0] || {}, n = (b.lines || []).length; return `${h(l.label)} · ${pct(l.qty)}${uniteHtml(l.qty, l.unit)}${n > 1 ? `<div class="small muted">et ${pl(n - 1, 'autre article', 'autres articles')}</div>` : ''}`; };
+      zone.innerHTML = `<div class="panel"><h2>Bons de sortie de ${h(year)} ${info('dep.bon')}</h2>
+        ${bons.length ? `<div class="scroll-x"><table class="list compact"><thead><tr><th>Numéro</th><th>Date</th><th>Véhicule</th><th>Articles</th><th>État</th><th></th></tr></thead><tbody>
+          ${page.rows.map(b => `<tr data-bon="${h(b.id)}"><td class="nw"><strong>${h(b.number)}</strong></td><td class="nw">${C.fmtDate(b.date)}</td>
+            <td>${h(b.versNom)}<div class="small muted">${h([b.plaque, b.chauffeur].filter(Boolean).join(' · '))}</div></td><td>${quoi(b)}</td>
+            <td>${b.status === 'annulé' ? `<span class="badge annulée">Annulé</span>` : '<span class="badge b-paid">Validé</span>'}</td>
+            <td class="nw bon-gestes"><button class="btn btn-sm" data-bon-pdf="${h((b.transferts || [])[0])}">Imprimer</button>${peut && b.status !== 'annulé' ? ` <button class="btn btn-sm" data-bon-annuler="${h(b.id)}">Annuler le bon…</button>` : ''}</td></tr>`).join('')}
+        </tbody></table></div>${pagerBar(page.pg, { noun: 'bon', grandTotal: bons.length })}` : `<div class="empty">Aucun bon de sortie en ${h(year)}.</div>`}</div>`;
+      $$('[data-bon-pdf]', zone).forEach(b => b.onclick = () => bonDuTransfert(b.dataset.bonPdf));
+      $$('[data-bon-annuler]', zone).forEach(b => b.onclick = () => annulerLeBon(b.dataset.bonAnnuler));
+      bindPager(zone, s.bons, () => dessinerLesBons(year), '#st-bons');
     }
 
     // Le comptage se TAPE, ligne après ligne : le tableau ne se redessine jamais pendant la frappe
@@ -1229,8 +1303,15 @@
           <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="dep-ok">Enregistrer</button></div>`,
         (root, fermer) => {
           const dessiner = () => {
-            $('#dep-lignes', root).innerHTML = lignes.map((d, i) => `<label class="field">${i === 0 ? 'Dépôt principal' : 'Dépôt'}<input type="text" data-dep="${i}" value="${h(d.nom)}" placeholder="Magasin de Sfax"></label>`).join('');
+            // (1.390.403) Un dépôt qui roule : cocher « véhicule » montre sa plaque ; ce qu'on y charge part avec un bon de sortie.
+            $('#dep-lignes', root).innerHTML = lignes.map((d, i) => `<label class="field">${i === 0 ? 'Dépôt principal' : 'Dépôt'}<input type="text" data-dep="${i}" value="${h(d.nom)}" placeholder="Magasin de Sfax"></label>${i === 0 ? '' : `
+              <label class="check"><input type="checkbox" data-dep-veh="${i}" ${d.vehicule ? 'checked' : ''}> C'est un véhicule (camion, fourgon) ${info('dep.bon')}</label>
+              <div class="grid-2" data-dep-camion="${i}" ${d.vehicule ? '' : 'hidden'}><label class="field">Plaque d'immatriculation<input type="text" data-dep-plaque="${i}" value="${h(d.plaque || '')}" autocomplete="off" placeholder="123 TU 4567"></label>
+                <label class="field">Chauffeur (facultatif)<input type="text" data-dep-chauffeur="${i}" value="${h(d.chauffeur || '')}" autocomplete="off"></label></div>`}`).join('');
             $$('[data-dep]', root).forEach(el => { el.oninput = () => { lignes[Number(el.dataset.dep)].nom = el.value; }; });
+            $$('[data-dep-plaque]', root).forEach(el => { el.oninput = () => { lignes[Number(el.dataset.depPlaque)].plaque = el.value; }; });
+            $$('[data-dep-chauffeur]', root).forEach(el => { el.oninput = () => { lignes[Number(el.dataset.depChauffeur)].chauffeur = el.value; }; });
+            $$('[data-dep-veh]', root).forEach(el => { el.onchange = () => { const i = Number(el.dataset.depVeh); lignes[i].vehicule = el.checked; $(`[data-dep-camion="${i}"]`, root).hidden = !el.checked; if (el.checked) $(`[data-dep-plaque="${i}"]`, root).focus(); }; });
           };
           dessiner();
           $('#dep-add', root).onclick = () => { lignes.push({ id: C.uid(), nom: '' }); dessiner(); $$('[data-dep]', root).pop().focus(); };
@@ -1240,7 +1321,8 @@
             if (new Set(noms.map(n => n.toLowerCase())).size !== noms.length) return toast('Deux dépôts portent le même nom : un nom désigne un seul dépôt.', true);
             data.depotPrincipalNom = noms[0] === 'Dépôt principal' ? '' : noms[0];
             // (1.390.402) Renommer un dépôt ne touche que son nom : le reste de sa fiche le suit (il se perdait à chaque « Enregistrer »).
-            data.depots = lignes.slice(1).map((d, i) => ({ ...d, nom: noms[i + 1] }));
+            data.depots = lignes.slice(1).map(({ vehicule, plaque, chauffeur, ...d }, i) => ({ ...d, nom: noms[i + 1],
+              ...(vehicule ? { vehicule: true, plaque: String(plaque || '').trim(), chauffeur: String(chauffeur || '').trim() } : {}) }));
             save(true); fermer(); toast('Dépôts enregistrés'); render(true);
           };
         });
@@ -1292,7 +1374,7 @@
         nom: `mouvements-stock-${s.year}.csv`,
         rows: C.stockJournal(data, { from: `${s.year}-01-01`, to: `${s.year}-12-31` }), cols: [
           { key: 'date', label: 'Date', type: 'date' }, { key: 'label', label: 'Article' },
-          { label: 'Origine', get: m => C.moveSourceLabel(m.source, m) }, { key: 'ref', label: 'Référence' },
+          { label: 'Origine', get: m => C.moveSourceLabel(m.source, m) }, { label: 'Référence', get: refMouvement },
           { key: 'note', label: 'Note' }, { key: 'qty', label: 'Quantité', type: 'qte' },
           ...(voitCouts() ? [{ key: 'unitApplied', label: 'Coût unitaire', type: 'money' }] : []), { key: 'qtyAfter', label: 'Stock après', type: 'qte' }]
       }),
@@ -1395,7 +1477,7 @@
           ${pg.rows.map(m => `<tr>
             <td class="nw">${C.fmtDate(m.date)}</td>
             <td>${h(C.moveSourceLabel(m.source, m))}${m.note ? `<div class="small muted">${h(m.note)}</div>` : ''}</td>
-            <td class="nw">${m.docId ? `<a href="${h(pageDuMouvement(m))}">${h(m.ref) || 'voir'}</a>` : (h(m.ref) || '<span class="muted">—</span>')}${C.depotsDe(data).length > 1 ? `<div class="small muted" data-depot>${h(C.nomDepot(data, m.depotId))}</div>` : ''}</td>
+            <td class="nw">${m.docId ? `<a href="${h(pageDuMouvement(m))}">${h(m.ref) || 'voir'}</a>` : (h(refMouvement(m)) || '<span class="muted">—</span>')}${C.depotsDe(data).length > 1 ? `<div class="small muted" data-depot>${h(C.nomDepot(data, m.depotId))}</div>` : ''}</td>
             <td class="r nw ${m.qty < 0 ? 'warn-text' : 'ok-text'}"><strong>${qteSignee(m.qty)}</strong></td>
             ${voitCouts() ? `<td class="r nw">${C.money(m.unitApplied, cur)}</td>` : ''}
             <td class="r nw ${m.qtyAfter < 0 ? 'warn-text' : ''}">${pct(m.qtyAfter)}</td>

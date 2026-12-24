@@ -96,7 +96,7 @@ export const LISTES: Record<string, Regle> = {
   // (1.390.304) La pile « À vérifier » : les factures d'achat lues d'avance par l'IA, pas encore des achats.
   aVerifier: ACHATS,
   accounts: R('tresorerie.comptes.voir', 'tresorerie.comptes.modifier'), movements: R('tresorerie.voir', 'tresorerie.modifier'),
-  stockAdjustments: STOCK, serials: STOCK, depots: STOCK, etatsGaranties: STOCK,
+  stockAdjustments: STOCK, serials: STOCK, depots: STOCK, bonsSortie: STOCK, etatsGaranties: STOCK,
   etatsStock: R('stock.couts.voir', 'stock.etat.envoyer'),
   employees: PAIE, payslips: PAIE, leaves: PAIE, advances: PAIE, socialFilings: PAIE, timesheets: PAIE,
   // Le pointage validé (1.257.0, 1.259.0 ; 16 § 10.1, point 8) : sans règle, la paie ne voyait aucun mois verrouillé et
