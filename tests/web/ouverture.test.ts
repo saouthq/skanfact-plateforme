@@ -131,7 +131,8 @@ describe('l\'ouverture d\'une page, le serveur lent ou en erreur', () => {
     const carte = p.locator('#d-ce-mois');
     await expect.poll(() => carte.locator('[data-ce-mois-refus]').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/^Ce mois-ci n'a pas pu se lire\. ./);
     expect(await carte.locator('[data-ce-mois-pieces]').count()).toBe(0);
-    expect(await carte.getByRole('button', { name: 'Réessayer', exact: true }).isVisible()).toBe(true);
+    // (1.390.400) La fiche se redessine quand les questions du client arrivent, et relit la carte : le bouton revient avec le refus, un instant après.
+    await expect.poll(() => carte.getByRole('button', { name: 'Réessayer', exact: true }).isVisible(), { timeout: 15_000 }).toBe(true);
     // Le refus levé, la fiche peut se redessiner et relire la carte d'elle-même : le bouton s'en va sous le doigt.
     await p.unrouteAll({ behavior: 'ignoreErrors' });
     await carte.evaluate((c) => c.querySelector<HTMLElement>('[data-ce-mois-relire]')?.click());

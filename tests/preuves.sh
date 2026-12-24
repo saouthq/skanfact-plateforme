@@ -36898,7 +36898,8 @@ prouver $'V10LU « à le client » dans le classeur' modules/socle/ecrans/cabine
   $'const aQui = q => (/^le client$/i.test(String(q)) ? \'au client\' : `à ${q}`);' $'const aQui = q => `à ${q}`;' \
   $'face à la pièce : 436600 et 401000'
 prouver $'V10LV la caisse proposée en « 54 » dans un plan à six chiffres' modules/socle/ecrans/cabinet/app-2.js \
-  $'return c ? String(c.compte) : compteAuPlan(livresState.livre, \'54\'); };' $'return c ? String(c.compte) : \'54\'; };' \
+  $'const compteCaisseSx = () => { const r = compteRoleCl(livresState.livre, \'caisse\'); if (r && r !== \'54\') return r;' \
+  $'const compteCaisseSx = () => { return \'54\';' \
   $'face à la pièce : 436600 et 401000'
 
 # (1.390.300) Une phrase de l'import écrite en dur dans le serveur se voit (tests/socle/textes.test.ts).
