@@ -4548,7 +4548,7 @@ prouver "la fenêtre qui annonce la somme des bons pour le montant de la facture
   "        const total = tInv ? tInv.netHT : 0;" "        const total = tInv ? bons.reduce((s, b) => s + C.computeTotals(b, company()).netHT, 0) : 0;" \
   "$LCW"
 prouver "la liste des commandes qui filtre sur le statut enregistré" modules/socle/ecrans/entreprise/app-1.js \
-  "        .filter(d => !s.st || etatDe(d) === s.st)" "        .filter(d => !s.st || d.status === s.st)" \
+  "enRetard.has(d.id) : etatDe(d) === s.st))" "enRetard.has(d.id) : d.status === s.st))" \
   "$LCW"
 prouver "le menu d'une commande livrée en partie sans « Livrer le reste »" modules/socle/ecrans/entreprise/app-1.js \
   "          if (suivi && suivi.bons.length && suivi.aProposer && d.status !== 'livrée') {" "          if (false) {" \
@@ -24521,7 +24521,7 @@ prouver "une proforma facturée en brouillon dont le vert ne mène pas à la fac
   "      if (fact && fact.status === 'brouillon' && !/^annul/.test(st)) return" "      if (false) return" \
   "$APF"
 prouver "un bon remis dont la signature ne se note pas" modules/socle/ecrans/entreprise/app-1.js \
-  "        const signer = isDelivery && doc.status === 'émis' ?" "        const signer = false ?" \
+  "        const signer = figee ? '' : isDelivery && doc.status === 'émis' ?" "        const signer = figee ? '' : false ?" \
   "$APF"
 prouver "le geste « Le client a signé » qui ne change pas le statut" modules/socle/ecrans/entreprise/app-1.js \
   "      sel.value = b.dataset.statut; sel.dispatchEvent" "      sel.dispatchEvent" \
@@ -41153,6 +41153,48 @@ prouver $'V57U — la fiche du client dit un total sans dire d\'où il vient' mo
   $'`<small>${partsEncours(encours, cur).join(\'<br>\')}</small>`' $'\'\'' $'au bureau : la carte du bon, ce qui se lit avant'
 prouver $'V57V — la caisse appelle « rien » les commandes en cours' modules/caisse/ecrans/entreprise/caisse.js \
   $'${cr.encours > cr.du + 0.0005 ?' $'${!cur ?' $'trois pains sur le compte de Hédi'
+
+# ── La date promise au client (1.390.405 ; docs/livraisons.md, B-405) ──
+prouver $'V58A — promise pour aujourd\'hui, une commande est déjà en retard' modules/socle/moteur/core-2.js \
+  $'d.dueDate && d.dueDate < t)\n      .sort((a, b) => a.dueDate' $'d.dueDate && d.dueDate <= t)\n      .sort((a, b) => a.dueDate' $'passée, une commande qui n\'est pas partie est en retard'
+prouver $'V58B — livrée en entier, une commande reste en retard' modules/socle/moteur/core-2.js \
+  $'return commandesOuvertes(data).map(x => x.piece).filter(d => d.type === \'commande\' && d.dueDate' $'return (data.documents || []).filter(d => d.type === \'commande\' && d.status === \'reçue\' && d.dueDate' $'livrée en partie elle l\'est encore'
+prouver $'V58C — la validité d\'un devis passe pour une promesse' modules/socle/moteur/core-2.js \
+  $'.map(x => x.piece).filter(d => d.type === \'commande\' && d.dueDate' $'.map(x => x.piece).filter(d => d.dueDate' $'en brouillon, livrée à la main ou annulée, elle n\'est pas suivie'
+prouver $'V58D — « À faire » nomme la dernière promesse, pas la plus ancienne' modules/socle/moteur/core-2.js \
+  $'const p0 = promises[0]' $'const p0 = promises[promises.length - 1]' $'« À faire » les compte, nomme la plus ancienne'
+prouver $'V58E — le bon de commande n\'imprime pas la date promise' modules/socle/moteur/core-2.js \
+  $'doc.dueDate ? [L.expectedOn, fmtDate(doc.dueDate)] : null,' $'null,' $'elle s\'imprime sur le bon de commande, dans sa langue'
+prouver $'V58F — « Voir les commandes » ouvre toute la liste' modules/socle/ecrans/entreprise/app-1.js \
+  $'{ q: \'\', st: \'retard\', year: \'\', page: 1 }' $'{ q: \'\', st: \'\', year: \'\', page: 1 }' $'« À faire » ouvre les retards, la tuile'
+prouver $'V58G — la tuile « À livrer » compte par le statut écrit' modules/socle/ecrans/entreprise/app-1.js \
+  $'const n = mine.filter(d => ouvertes.has(d.id)).length, r' $'const n = mine.length, r' $'« À faire » ouvre les retards, la tuile'
+prouver $'V58H — ce qui reste à livrer se lit dans l\'ordre des numéros' modules/socle/ecrans/entreprise/app-1.js \
+  $'.sort([\'a-livrer\', \'retard\'].includes(s.st) ?' $'.sort(!s ?' $'« À faire » ouvre les retards, la tuile'
+prouver $'V58I — une commande livrée reste marquée en retard dans la liste' modules/socle/ecrans/entreprise/app-1.js \
+  $'!opts.promesses.has(d.id) || j > 7 ? \'\'' $'j > 7 ? \'\'' $'« À faire » ouvre les retards, la tuile'
+prouver $'V58J — la fenêtre accepte une promesse avant la commande' modules/socle/ecrans/entreprise/app-1.js \
+  $'const non = refusPromesse({ ...x, dueDate: le }); if (non) return' $'const non = refusPromesse({ ...x, dueDate: le }); if (!x) return' $'« À faire » ouvre les retards, la tuile'
+prouver $'V58K — « Annuler » ne rend pas la date promise' modules/socle/ecrans/entreprise/app-1.js \
+  $': plus de date promise`, () => { const y = docById(d.id); if (y) { y.dueDate = avant; save(true);' $': plus de date promise`, () => { const y = docById(d.id); if (y) { save(true);' $'« À faire » ouvre les retards, la tuile'
+prouver $'V58L — la frise de la commande tait la promesse' modules/socle/ecrans/entreprise/app-1.js \
+  $': promesse ? `promise ${promesse}` : \'pas encore\' }' $': \'pas encore\' }' $'dans la commande : ce qui est promis'
+prouver $'V58M — rien ne dit qu\'une commande en brouillon attend la confirmation du client' modules/socle/ecrans/entreprise/app-1.js \
+  $': isCde && doc.status === \'brouillon\' ? \'<button' $': isCde && !doc ? \'<button' $'dans la commande : ce qui est promis'
+prouver $'V58N — une commande dupliquée promet à son tour' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (copy.type === \'commande\') copy.dueDate = \'\';\n' $'' $'dans la commande : ce qui est promis'
+prouver $'V58O — le mois clôturé, une commande ne se livre plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'const suiteExtra = !isExtra || isNew || locked ? \'\'' $'const suiteExtra = !isExtra || isNew || figee ? \'\'' $'le mois de la commande clôturé : elle se livre encore'
+prouver $'V58P — le bandeau du mois clôturé fait refaire une commande qui se livre encore' modules/socle/ecrans/entreprise/app-1.js \
+  $'<span>${suiteExtra === \'transform\' ? `Ses lignes' $'<span>${isAv ? `Ses lignes' $'le mois de la commande clôturé : elle se livre encore'
+prouver $'V58Q — la date promise suit la date de la commande' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (isCde) { dueAuto = \'\'; return; }   // (1.390.405) une promesse ne suit jamais la date de la commande\n' $'' $'une commande neuve : la promesse ne suit pas'
+prouver $'V58R — une commande s\'enregistre avec une promesse avant elle' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (isCde && refusPromesse(doc)) return refus(' $'      if (isCde && !doc) return refus(' $'une commande neuve : la promesse ne suit pas'
+prouver $'V58S — « Avant d\'enregistrer » parle de l\'échéance d\'une facture sur une commande' modules/socle/ecrans/entreprise/app-1.js \
+  $'points.push([false, isCde ? \'La livraison promise' $'points.push([false, isQ ? \'La livraison promise' $'une commande neuve : la promesse ne suit pas'
+prouver $'V58T — au téléphone, les gestes d\'une commande s\'empilent sur quatre rangées' web/public/plateforme/piece.css \
+  $'  .ed-geste .ed-deux:has(> .btn:nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }\n' $'' $'au téléphone : la carte dit la promesse'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

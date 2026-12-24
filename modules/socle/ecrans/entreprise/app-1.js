@@ -5390,6 +5390,14 @@
         ? { key: 'subject', label: 'Objet', asc: true, val: d => (d.subject || '').toLowerCase(), get: d => h(d.subject || '') || '<span class="muted">—</span>' }
         : { key: 'client', label: 'Client', asc: true, val: d => nomClientPiece(d).toLowerCase(), get: d => `${h(nomClientPiece(d))}${d.subject ? `<div class="small muted">${h(d.subject)}</div>` : ''}` },
       { key: 'date', label: 'Date', val: d => d.date || '', get: d => C.fmtDate(d.date) },
+      // (1.390.405) La livraison promise au client, sur les bons de commande dont un au moins en porte une. Une commande sans
+      // promesse se range après toutes les autres ; livrée ou annulée, la sienne n'est plus qu'une date.
+      ...(opts.promesses ? [{ key: 'promise', label: 'Livraison promise', asc: true, val: d => d.dueDate || '9999-12-31', get: d => {
+        if (!d.dueDate) return '<span class="muted">—</span>';
+        const j = C.daysBetween(C.today(), d.dueDate);
+        const quand = !opts.promesses.has(d.id) || j > 7 ? '' : j < 0 ? `<div class="small warn-text">en retard de ${pl(-j, 'jour')}</div>` : `<div class="small muted">${j === 0 ? 'aujourd\'hui' : j === 1 ? 'demain' : `dans ${pl(j, 'jour')}`}</div>`;
+        return C.fmtDate(d.dueDate) + quand;
+      } }] : []),
       // (1.390.181, DIR-22) L'échéance, la référence ou la validité vient APRÈS le client et la date, comme dans la liste des
       // factures : « Numéro, Échéance, Client, Date » d'un côté et « Numéro, Client, Date, Échéance » de l'autre faisaient
       // chercher la même colonne à deux places.
@@ -5593,6 +5601,8 @@
             : { icon: ICONE_CONVERSION[t], label: C.CONVERSION_LABELS[t], hint: 'En brouillon, avec ses lignes et son client', run: () => transformerPiece(d, t) });
         });
       }
+      // (1.390.405) La date promise d'une commande qui n'est pas partie en entier.
+      if (peutPromettre(d)) a.push({ icon: 'horloge', label: d.dueDate ? 'Changer la date promise…' : 'Promettre une date…', hint: d.dueDate ? `Promise le ${C.fmtDate(d.dueDate)}` : 'Tu es prévenu si rien n\'est parti ce jour-là', run: () => changerPromesse(d, refaire) });
       // Un bon de livraison qui attend sa facture, quand son client en a d'autres (brique 86) : une seule
       // facture pour tous.
       if (d.type === 'livraison' && C.BON_LIVRE.includes(d.status) && C.bonsAFacturer(data).some(b => b.id === d.id)
@@ -5659,6 +5669,8 @@
     copy.lines = C.sansTauxAvantExport(copy.lines);
     (copy.lines || []).forEach(l => { if (l) delete l.fromBon; });   // (1.316.0) une copie est une autre vente : elle sort le stock
     // (1.362.0) Une facture dupliquée suit le délai de la fiche du client, comme une facture neuve (`echeancePour`).
+    // (1.390.405) Une commande dupliquée ne promet rien : la date promise l'était pour l'autre.
+    if (copy.type === 'commande') copy.dueDate = '';
     if (copy.dueDate) copy.dueDate = isQ || copy.type !== 'facture' ? C.addDays(copy.date, C.delaiJours(isQ ? company().quoteValidityDays : company().paymentTermsDays, 30))
       : C.echeancePour(copy.date, clientById(copy.clientId), company());
     if (numbered) copy.number = C.nextNumber(data, doc.type, copy.date);
@@ -6667,6 +6679,31 @@
     });
   }
 
+  // (1.390.405) La livraison promise d'un bon de commande : la changer, la poser après coup, ou ne plus rien promettre. Elle se
+  // change même quand le mois de la commande est clôturé : c'est un engagement, aucun montant ne bouge. Une commande livrée en
+  // entier, close à la main ou annulée n'a plus rien à promettre.
+  const peutPromettre = d => !!d && d.type === 'commande' && !!d.number && !enLecture('documents') && ['brouillon', 'reçue', 'partielle'].includes(effStatus(d));
+  function changerPromesse(d, apres) {
+    if (!d || enLecture('documents')) { if (d) toast(refusLecture('documents'), true); return; }
+    modal(`<h2>${d.dueDate ? 'Changer la date promise' : 'Promettre une date de livraison'}</h2>
+      <p class="small muted">${h(d.number)} · ${h(nomClientPiece(d))}${d.dueDate ? ` · promise le ${C.fmtDate(d.dueDate)}` : ''}. Rien ne part tout seul : préviens ton client si la date change.</p>
+      ${dateFieldHtml(lbl('Livraison promise le', 'ed.promise'), 'cp-le', d.dueDate || '', { quick: true, clearable: true })}
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="cp-ok">Enregistrer</button></div>`, (root, close) => {
+      $('#cp-ok', root).onclick = () => {
+        const mauvaise = dateIllisibleDans(root); if (mauvaise) return refus(mauvaise, DATE_ILLISIBLE);
+        const x = docById(d.id); if (!x) return;
+        const le = $('[name=cp-le]', root).value, avant = x.dueDate || '';
+        if (le === avant) return close();
+        const non = refusPromesse({ ...x, dueDate: le }); if (non) return refus($('.d-txt', root), non);
+        x.dueDate = le; save(true); close(); if (apres) apres();
+        toastUndo(le ? `${x.number} promise le ${C.fmtDate(le)}` : `${x.number} : plus de date promise`, () => { const y = docById(d.id); if (y) { y.dueDate = avant; save(true); if (apres) apres(); } });
+      };
+      $('.d-txt', root).focus();
+    });
+  }
+  // Une livraison ne se promet pas avant la commande : la même phrase dans la pièce et dans la fenêtre.
+  const refusPromesse = d => (d.dueDate && d.date && d.dueDate < d.date ? `La livraison promise (${C.fmtDate(d.dueDate)}) est avant la commande (${C.fmtDate(d.date)}). Choisis une date à partir du ${C.fmtDate(d.date)}, ou vide la case.` : '');
+
   // Le menu ⋯ d'un devis de la liste : ouvrir, puis la réponse du client ou la facture qui suit, envoyer, la pièce. Un geste
   // qui ne concerne pas ce devis n'y paraît pas ; le geste passé ne revient jamais (on propose la suite : 7.16.0).
   function actionsDevis(d, refaire) {
@@ -6914,6 +6951,8 @@
     const isExtra = C.EXTRA_TYPES.includes(doc.type);
     const isProforma = doc.type === 'proforma', isDelivery = doc.type === 'livraison', isContract = doc.type === 'contrat';
     const hasDue = isQ || isInv || isProforma;
+    // (1.390.405) Le même champ (`dueDate`) d'un bon de commande dit la livraison promise : ni une échéance, ni un délai.
+    const isCde = doc.type === 'commande';
     const backTo = isQ ? '#/devis' : isExtra ? '#/autres/' + doc.type : '#/factures';
     let cur = docCur(doc);
     const locked = C.isLocked(doc);
@@ -7017,6 +7056,7 @@
     let joursEcheance, dueAuto, delaiChoisi;
     const relireDelai = () => {
       joursEcheance = joursDeLaPiece(); delaiChoisi = false;
+      if (isCde) { dueAuto = ''; return; }   // (1.390.405) une promesse ne suit jamais la date de la commande
       dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
       const memeDate = !doc.date || !doc.dueDate || doc.number ? [] : (isQ ? VALIDITES_DEVIS : DELAIS_PAIEMENT).filter(x => dateAuDelai(doc.date, delaiChoisiDe(x)) === doc.dueDate);
       const d = memeDate.find(x => x[0] === doc.delai) || (dueAuto ? null : memeDate[0]);
@@ -7162,8 +7202,11 @@
     // Une commande livrée en plusieurs fois (brique 86) : ce qui est livré, ce qui reste, et si livrer le reste
     // est l'étape suivante (jamais sur une commande close à la main, annulée ou figée).
     const suiviCde = doc.type === 'commande' && !isNew && stored ? C.suiviCommande(data, stored) : null;
-    const resteALivrer = !!(suiviCde && suiviCde.bons.length && suiviCde.aProposer && stored.status !== 'livrée' && !/^annul/.test(stored.status || '') && !figee);
-    const suiteExtra = !isExtra || isNew || figee ? ''
+    const resteALivrer = !!(suiviCde && suiviCde.bons.length && suiviCde.aProposer && stored.status !== 'livrée' && !/^annul/.test(stored.status || '') && !locked);
+    // (1.390.405) Le mois de la pièce clôturé, elle ne change plus, mais elle se livre et se facture toujours : la commande de
+    // novembre promise en décembre n'avait plus aucun bouton. La pièce qui en sort porte la date du jour.
+    const suiteExtra = !isExtra || isNew || locked ? ''
+      : clos && (!doc.number || (doc.status === 'brouillon' && doc.type !== 'commande')) ? ''
       : !doc.number ? 'save'
       : envoiSuivant ? ''
       : doc.type === 'livraison' && doc.status === 'brouillon' ? 'pdf'
@@ -7263,7 +7306,7 @@
     const MOTS_DEVIS = { brouillon: doc.number ? 'Brouillon · pas encore envoyé' : 'Brouillon · pas encore enregistré', 'envoyé': 'Envoyé · attend la réponse', 'accepté': 'Accepté · à facturer', 'refusé': 'Refusé', 'expiré': 'Expiré' };
     let pagesApercu = 1; // le nombre de pages de l'aperçu, tel que la mise en page l'a compté
     // (maquette « deux personnes écrivent ») Les valeurs que l'autre poste a changées sur cette pièce, en mots.
-    const NOMS_CHAMP = { date: 'la date', dueDate: 'l\'échéance', subject: 'l\'objet', clientId: 'le client', discountRate: 'la remise de la pièce', withholdingRate: 'la retenue', notes: 'les notes', qty: 'la quantité', unitPrice: 'le prix', discount: 'la remise', vatRate: 'la TVA', label: 'la désignation' };
+    const NOMS_CHAMP = { date: 'la date', dueDate: isCde ? 'la livraison promise' : 'l\'échéance', subject: 'l\'objet', clientId: 'le client', discountRate: 'la remise de la pièce', withholdingRate: 'la retenue', notes: 'les notes', qty: 'la quantité', unitPrice: 'le prix', discount: 'la remise', vatRate: 'la TVA', label: 'la désignation' };
     const ecartsConflit = () => {
       if (!conflitPiece) return [];
       const a = conflitPiece.mienne, b = conflitPiece.autre, o = conflitPiece.base, out = [];
@@ -7654,7 +7697,10 @@
         <div class="ed-deux"><button class="btn" data-statut="signé">Le client a signé</button></div></div>`;
       if (suiteExtra === 'transform' && convertibles.length) {
         // Un bon remis (émis) se facture ; sa signature, si le client l'a donnée, se note à côté.
-        const signer = isDelivery && doc.status === 'émis' ? '<button class="btn" data-statut="signé">Le client a signé</button>' : '';
+        // (1.390.405) Une commande enregistrée reste en brouillon tant qu'on ne la confirme pas : « À livrer », le retard et
+        // l'encours du client ne comptent que les commandes reçues.
+        const signer = figee ? '' : isDelivery && doc.status === 'émis' ? '<button class="btn" data-statut="signé">Le client a signé</button>'
+          : isCde && doc.status === 'brouillon' ? '<button class="btn" data-statut="reçue">Le client a confirmé</button>' : '';
         const [premier, ...autres] = resteALivrer ? ['livraison', ...convertibles.filter(x => x !== 'livraison')] : isDelivery ? ['facture'] : convertibles;
         // (1.357.3, bout en bout joué à la souris) Le client a d'AUTRES bons remis ou signés sans facture : la
         // facture du mois les reprend tous, c'est l'étape suivante (U-11). « Facturer » ne prenait que ce bon-ci, et le
@@ -7703,6 +7749,9 @@
     const friseAutre = () => {
       const st = stored.status || 'brouillon';
       const annule = /^annul/.test(st);
+      // (1.390.405) La livraison promise se lit à l'étape qu'elle attend ; en retard, elle dit de combien.
+      const cdeEnRetard = isCde && C.commandesClientsEnRetard(data).some(x => x.id === stored.id);
+      const promesse = !isCde || !stored.dueDate ? '' : `le ${lfJm(stored.dueDate)}${cdeEnRetard ? ` : en retard de ${pl(C.daysBetween(stored.dueDate, C.today()), 'jour')}` : ''}`;
       const envois = (stored.emails || []).filter(x => !/^relance/.test(x.kind || ''));
       const fact = factureAutre();
       const liv = enfantsAutre().filter(x => x.type === 'livraison');
@@ -7717,8 +7766,8 @@
         factureEtape,
       ] : doc.type === 'commande' ? [
         { t: 'Reçue', fait: true, d: lfJm(doc.date) },
-        { t: 'Livrée', fait: st === 'livrée' || !!(suiviCde && suiviCde.bons.length && !suiviCde.aProposer), partiel: !!(suiviCde && suiviCde.bons.length && suiviCde.aProposer), alerte: annule,
-          d: suiviCde && suiviCde.bons.length ? `${pl(suiviCde.bons.length, 'bon')}${suiviCde.aProposer ? ' · reste à livrer' : ''}` : st === 'livrée' ? 'livrée' : annule ? 'annulée' : 'pas encore' },
+        { t: 'Livrée', fait: st === 'livrée' || !!(suiviCde && suiviCde.bons.length && !suiviCde.aProposer), partiel: cdeEnRetard || !!(suiviCde && suiviCde.bons.length && suiviCde.aProposer), alerte: annule,
+          d: suiviCde && suiviCde.bons.length ? `${pl(suiviCde.bons.length, 'bon')}${!suiviCde.aProposer ? '' : promesse ? ` · le reste promis ${promesse}` : ' · reste à livrer'}` : st === 'livrée' ? 'livrée' : annule ? 'annulée' : promesse ? `promise ${promesse}` : 'pas encore' },
         factureEtape,
       ] : [
         { t: 'Créée', fait: true, d: lfJm(doc.date) },
@@ -7792,8 +7841,9 @@
               </div>
               ${isAv ? `<div class="ed-ligne-avoir"${doc.creditOf && !figee ? ' hidden' : ''}><div class="field">${lbl('Facture concernée', 'ed.creditOf')}${combo({ name: 'creditOf', value: doc.creditOf, items: invoiceItems(), placeholder: '— Facture concernée —', search: 'Rechercher : n°, client, objet…', ro: figee })}</div>
                 ${field(lbl('Motif de l\'avoir', 'ed.creditReason'), 'creditReason', doc.creditReason || '', 'text', ro + ' placeholder="Erreur de facturation, remise commerciale…"')}</div>` : ''}
-              <div class="ed-ligne3${hasDue ? '' : ' sans-echeance'}">
+              <div class="ed-ligne3${hasDue || isCde ? '' : ' sans-echeance'}">
                 ${dateFieldHtml(lbl('Date', 'ed.date'), 'date', doc.date, { ro: figee })}
+                ${isCde ? dateFieldHtml(lbl('Livraison promise le', 'ed.promise'), 'dueDate', doc.dueDate || '', { ro: figee, quick: true, clearable: true }) : ''}
                 ${hasDue ? `<div class="field">${isQ ? lbl('Valable jusqu\'au', 'ed.validUntil') : lbl('Échéance', 'ed.due')}<button type="button" class="ed-ech" id="ed-ech" data-pop aria-haspopup="dialog" aria-expanded="false" ${figee ? 'disabled' : ''}></button><input type="hidden" name="dueDate" value="${h(doc.dueDate || '')}"></div>` : ''}
                 <label class="field">${lbl('Objet', 'ed.subject')}<input type="text" name="subject" value="${h(doc.subject)}" placeholder="${h(exempleObjet())}" ${ro}></label>
               </div>
@@ -7890,8 +7940,9 @@
         const cette = !stored.number ? 'ce brouillon' : isAv ? 'cet avoir' : isInv ? laPiece().replace(/^la /, 'cette ') : isQ ? 'ce devis'
           : doc.type === 'proforma' ? 'cette proforma' : 'ce ' + (C.TITLES[doc.type] || 'document').toLowerCase();
         const fem = cette.startsWith('cette');
-        return `<div class="bandeau ambre" id="clos-banner" role="status">${lfIc('cadenas', 18)}<span class="txt"><b>${h(Mois)} est clôturé : ${h(cette)} daté${fem ? 'e' : ''} du ${lfJm(stored.date)} ne se modifie plus</b><span>Une saisie dans un mois clôturé changerait une TVA déjà déclarée. ${isAv ? 'Tu peux le lire, l\'imprimer et l\'envoyer.' : `Refais-${fem ? 'la' : 'le'} à la date d'aujourd'hui : rien n'est perdu.`}</span></span>
-          ${isAv || !stored.number ? '' : '<button class="btn btn-sm" id="clos-dup">Refaire à la date d\'aujourd\'hui</button>'}<button class="btn btn-sm" id="clos-go">Voir les clôtures</button></div>`;
+        return `<div class="bandeau ambre" id="clos-banner" role="status">${lfIc('cadenas', 18)}<span class="txt"><b>${h(Mois)} est clôturé : ${h(cette)} daté${fem ? 'e' : ''} du ${lfJm(stored.date)} ne se modifie plus</b><span>${suiteExtra === 'transform' ? `Ses lignes et ses prix restent ce qu'ils sont. ${doc.type === 'commande' ? 'Tu peux toujours le livrer et le facturer' : `Tu peux toujours ${fem ? 'la' : 'le'} facturer`} : la nouvelle pièce porte la date d'aujourd'hui.`
+            : `Une saisie dans un mois clôturé changerait une TVA déjà déclarée. ${isAv ? 'Tu peux le lire, l\'imprimer et l\'envoyer.' : `Refais-${fem ? 'la' : 'le'} à la date d'aujourd'hui : rien n'est perdu.`}`}</span></span>
+          ${isAv || !stored.number || suiteExtra === 'transform' ? '' : '<button class="btn btn-sm" id="clos-dup">Refaire à la date d\'aujourd\'hui</button>'}<button class="btn btn-sm" id="clos-go">Voir les clôtures</button></div>`;
       })() : `<div class="banner info lock-banner" id="clos-banner">
         <span><b>Cette pièce est datée de ${h(C.closedPeriodLabel(data, stored.date))}, un mois clôturé : elle ne se modifie plus.</b>
         Ce qu'un mois clôturé contient ne bouge plus. Tu peux la lire, l'imprimer, l'envoyer et l'exporter ;
@@ -9542,7 +9593,7 @@
           const avant = data.documents.concat(C.facturesDeTickets(data)).filter(d => d.type === 'facture' && d.number && !C.estTicket(d) && d.id !== doc.id && d.date > doc.date).sort((a, b) => b.date.localeCompare(a.date))[0];
           if (avant) points.push([false, `La date (${lfJm(doc.date)}) précède ${avant.number} du ${lfJm(avant.date)} : la numérotation ne suivrait plus l'ordre des dates`, '']);
         }
-        if (doc.dueDate && doc.date && doc.dueDate < doc.date) points.push([false, 'L\'échéance tombe avant la date de la facture', '']);
+        if (doc.dueDate && doc.date && doc.dueDate < doc.date) points.push([false, isCde ? 'La livraison promise est avant la date de la commande' : 'L\'échéance tombe avant la date de la facture', '']);
         // (1.362.2, bout en bout 26) Une facture qui ressemble à une facture déjà émise pour le même client (même montant, à
         // moins de soixante jours) : un doublon de bonne foi (la facture du contrat retapée à la main) se voit avant d'émettre,
         // au lieu de finir en avoir. Un point à vérifier, jamais un refus : un client peut commander deux fois la même chose.
@@ -10054,6 +10105,7 @@
       if (isAv && !doc.creditOf) return refus('[data-combo=creditOf] .combo-btn', 'Indique la facture concernée par l\'avoir.');
       if (!doc.lines.some(l => l.kind !== 'titre' && l.label && l.label.trim())) return refus(charte && $('#ed-ajout') ? '#ed-ajout' : '#lines input[data-k=label]', 'Ajoute au moins une ligne avec une désignation.');
       if (doc.lines.some(l => l.kind === 'titre' && !String(l.label || '').trim())) return refus('#lines tr.ed-titre-l input[data-k=label]', 'Un titre de section est vide : écris-le, ou supprime-le.');
+      if (isCde && refusPromesse(doc)) return refus($('[name=dueDate]', head).closest('.datefield').querySelector('.d-txt'), refusPromesse(doc));
       if (hasDue && doc.dueDate && doc.date && doc.dueDate < doc.date) return refus(charte && $('#ed-ech') ? '#ed-ech' : '[name=dueDate]', `${isQ ? 'La validité' : 'L\'échéance'} ne peut pas précéder la date du document.`);
       return true;
     }
@@ -10804,6 +10856,7 @@
       if ($('#dup')) a.push({ icon: 'copier', label: annulee ? 'Dupliquer en brouillon' : 'Dupliquer', hint: annulee ? 'pour refacturer, avec un nouveau numéro' : emise ? 'un brouillon, mêmes lignes' : 'un autre brouillon, mêmes lignes', run: parBouton('dup') });
       if ($('#as-template') && !annulee) a.push({ icon: 'etoile', label: 'Enregistrer comme modèle', hint: emise ? '' : 'pour les prochaines pièces', run: parBouton('as-template') });
       if (!emise && isInv && $('#make-recurring')) a.push({ icon: 'contrat', label: 'Rendre récurrente', hint: 'un contrat qui la refait chaque mois', run: parBouton('make-recurring') });
+      if (stored && peutPromettre(stored)) a.push({ icon: 'horloge', label: stored.dueDate ? 'Changer la date promise…' : 'Promettre une date…', hint: stored.dueDate ? `promise le ${C.fmtDate(stored.dueDate)}` : 'tu es prévenu si rien n\'est parti ce jour-là', run: () => { if (dirty && !persist()) return; changerPromesse(docById(doc.id), () => render()); } });
       if ($('#serials')) a.push({ icon: 'stock', label: 'Numéros de série livrés…', hint: 'ce qui est sorti du stock', run: parBouton('serials') });
       if (!isQ || !emise) a.push({ icon: 'horloge', label: 'Historique', hint: emise ? pl(nbGestes, 'geste') : 'qui a fait quoi', run: () => ouvrirHistorique() });
       a.push({ icon: 'texte', label: 'Raccourcis clavier', hint: 'tout se fait sans souris', run: () => ouvrirRaccourcis() });
@@ -11468,7 +11521,7 @@
             if (String(x[k] ?? '') !== String(y[k] ?? '')) return `${mot} de « ${x.label || y.label || 'la ligne ' + (i + 1)} » revient à ${k === 'unitPrice' ? C.money(y[k], null, C.decimalsFor(cur)) : k === 'discount' ? (Number(y[k]) ? pct(y[k]) + ' %' : 'aucune') : k === 'vatRate' ? pct(y[k]) + ' %' : h(String(y[k] ?? ''))}`;
           }
         }
-        for (const [k, mot] of [['clientId', 'le client'], ['date', 'la date'], ['dueDate', 'l\'échéance'], ['subject', 'l\'objet'], ['notes', 'les notes'], ['withholdingRate', 'la retenue'], ['currency', 'la devise'], ['discountRate', 'la remise de la pièce'], ['discountAmount', 'la remise de la pièce']]) {
+        for (const [k, mot] of [['clientId', 'le client'], ['date', 'la date'], ['dueDate', NOMS_CHAMP.dueDate], ['subject', 'l\'objet'], ['notes', 'les notes'], ['withholdingRate', 'la retenue'], ['currency', 'la devise'], ['discountRate', 'la remise de la pièce'], ['discountAmount', 'la remise de la pièce']]) {
           if (String(a[k] ?? '') !== String(b[k] ?? '')) return `${mot} revient comme avant`;
         }
         return 'la pièce revient comme avant';
@@ -17037,6 +17090,7 @@
     retards: { label: 'Voir les relances', run: vers('#/relances') },
     'bons-a-facturer': { label: 'Voir les bons', run: vers('#/autres/livraison') },
     'receptions-a-facturer': { label: 'Voir les réceptions', run: vers('#/commandesf/receptions') },
+    'commandes-a-livrer': { label: 'Voir les commandes', run: vers('#/autres/commande', () => { Object.assign(autresState.commande, { q: '', st: 'retard', year: '', page: 1 }); }) },
     'commandesf-retard': { label: 'Voir les commandes', run: vers('#/commandesf/commandes') },
     'lots-peremption': { label: 'Voir l\'article', run: () => { const x = C.lotsAPerimer(data, C.today(), 30)[0]; navigate(x ? '#/article/' + x.itemId : '#/stock'); } },
     societe: { label: 'Compléter', run: vers('#/parametres', () => { settingsTab = 'entreprise'; settingsFocus = 'p-identite'; }) },
@@ -23839,8 +23893,12 @@
     const type = autresTab;
     const s = autresState[type];
     const tab = AUTRES_TABS.find(x => x[0] === type);
-    const { cols } = docColumns({ quotes: true, extra: type, q: () => s.q });
     const mine = data.documents.filter(d => d.type === type);
+    // (1.390.405) Ce qui reste à livrer aux clients, et ce qui l'est en retard : la tuile, le filtre et la colonne lisent le même lot.
+    const ouvertes = new Set(type === 'commande' ? C.commandesOuvertes(data).map(x => x.piece.id) : []);
+    const enRetard = new Set(type === 'commande' ? C.commandesClientsEnRetard(data).map(d => d.id) : []);
+    const promesses = mine.some(d => type === 'commande' && d.dueDate) ? ouvertes : null;
+    const { cols } = docColumns({ quotes: true, extra: type, q: () => s.q, promesses });
     const years = Array.from(new Set(mine.map(d => (d.date || '').slice(0, 4)).filter(Boolean))).sort().reverse();
     const filtreActif = !!(s.q || s.st || s.year);
     const vide = !mine.length && !filtreActif;
@@ -23863,7 +23921,11 @@
     // Ce qui attend la suite, selon la pièce : le client (proforma), la livraison (commande), la facture (bon), la signature (contrat).
     const attente = {
       proforma: () => { const n = nStatut('envoyée'); return chiffreA('Envoyées', String(n), n ? 'en attente du client — voir lesquelles' : 'aucune en attente', '', n ? 'envoyée' : ''); },
-      commande: () => { const n = nStatut('reçue', 'partielle'); return chiffreA('À livrer', String(n), n ? 'reçues, pas encore livrées en entier' : 'tout est livré', n ? 'ambre' : ''); },
+      commande: () => {
+        const n = mine.filter(d => ouvertes.has(d.id)).length, r = enRetard.size;
+        if (!n && brouillons) return chiffreA('À livrer', '0', `${pl(brouillons, 'commande en brouillon, pas encore suivie', 'commandes en brouillon, pas encore suivies')} — voir ${brouillons > 1 ? 'lesquelles' : 'laquelle'}`, 'ambre', 'brouillon');
+        return chiffreA('À livrer', String(n), !n ? 'tout est livré' : r ? `dont ${r} en retard — voir lesquelles` : 'pas encore livrées en entier — voir lesquelles', n ? 'ambre' : '', n ? 'a-livrer' : '');
+      },
       // Un bon en BROUILLON est en préparation (il ne livre rien, B2) : tant qu'il en reste, la tuile ne dit jamais
       // « chaque bon a sa facture » — la boulangère qui saisit le soir lisait qu'elle n'avait rien à facturer (MET1-4).
       livraison: () => aFacturer.length || !brouillons
@@ -23885,7 +23947,7 @@
       <div class="cf-carte"><div class="cf-onglet">
       ${filtersBar(`
         <input type="text" id="q" placeholder="Rechercher : n°, client, objet…" value="${h(s.q)}">
-        <select id="st"><option value="">Tous les statuts</option>${(C.DISPLAY_STATUSES[type] || C.STATUSES[type]).map(x => `<option value="${x}" ${s.st === x ? 'selected' : ''}>${h(optionStatut(x, type))}</option>`).join('')}</select>
+        <select id="st"><option value="">Tous les statuts</option>${(C.DISPLAY_STATUSES[type] || C.STATUSES[type]).map(x => `<option value="${x}" ${s.st === x ? 'selected' : ''}>${h(optionStatut(x, type))}</option>`).join('')}${type === 'commande' ? [['a-livrer', 'À livrer'], ['retard', 'Livraison en retard']].map(([v, mot]) => `<option value="${v}" ${s.st === v ? 'selected' : ''}>${mot}</option>`).join('') : ''}</select>
         ${years.length > 1 ? `<select id="yr"><option value="">Toutes les années</option>${years.map(y => `<option value="${y}" ${s.year === y ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}
         ${info('list.filters')}
         <span class="f-note" id="f-note" hidden></span>
@@ -23898,12 +23960,13 @@
       if (typeof sortKey === 'string' && sortKey) { s.sort = toggleSort(s.sort, sortKey, cols); s.page = 1; }
       const list = mine
         .filter(d => !s.year || (d.date || '').startsWith(s.year))
-        .filter(d => !s.st || etatDe(d) === s.st)
+        .filter(d => !s.st || (type === 'commande' && s.st === 'a-livrer' ? ouvertes.has(d.id) : type === 'commande' && s.st === 'retard' ? enRetard.has(d.id) : etatDe(d) === s.st))
         .filter(d => !s.q || C.correspondRecherche([d.number, nomClientPiece(d), d.subject, d.reference, C.nomsJustificatifs(d)].join(' '), s.q))
-        .sort(byNumberDesc);
+        // Ce qui reste à livrer se lit dans l'ordre des promesses : la plus ancienne d'abord, les commandes sans date à la fin.
+        .sort(['a-livrer', 'retard'].includes(s.st) ? (a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || byNumberDesc(b, a) : byNumberDesc);
       const filtered = !!(s.q || s.st || s.year);
       $('#list-wrap').innerHTML = docTable(list, {
-        quotes: true, extra: type, sort: s.sort, onSort: true, page: s, grandTotal: mine.length,
+        quotes: true, extra: type, promesses, sort: s.sort, onSort: true, page: s, grandTotal: mine.length,
         // Une liste vide SANS filtre ne se dessine plus : c'est l'état vide utile qui la remplace.
         empty: 'Aucun document ne correspond à ces filtres.'
       });

@@ -421,10 +421,10 @@ body.scanner-ouvert #modal-root .b-scan-case { display: none; }   /* l'appareil 
   /* En tête du Stock : le mouvement, le scanner, et le reste sous « ⋯ ». */
   .page-head .actions > .btn:is(#st-csv, #st-war, #st-depots, #st-transfert) { display: none; }
   .page-head .actions:has(> #st-scanner) { flex-wrap: nowrap; gap: 8px; }
-  .page-head .actions:has(> #st-scanner) > :is(.btn, .colle-bouton):not(.guide-moi) { order: 0; flex: 1 1 auto; min-height: 48px; }
-  .page-head .actions:has(> #st-scanner) > .menu-tel { flex: 0 0 48px; }
+  .page-head .actions:has(> #st-scanner) > :is(.btn, .colle-bouton):not(.guide-moi) { order: 0; flex: 1 1 auto; min-height: 44px; }
+  .page-head .actions:has(> #st-scanner) > .menu-tel { flex: 0 0 44px; }
   @media (max-width: 370px) { .page-head .actions:has(> #st-scanner) { flex-wrap: wrap; } }
-  .menu-tel > .btn { width: 48px; min-height: 48px; padding: 0; justify-content: center; align-items: center; }
+  .menu-tel > .btn { width: 44px; min-height: 44px; padding: 0; justify-content: center; align-items: center; }
   .panel > h2 > .menu-tel { margin-inline-start: auto; }
   .panel > h2:has(> .menu-tel) { display: flex; align-items: center; gap: 6px; }
   .panel > h2 > .menu-tel > .btn { width: 44px; min-height: 44px; border-color: transparent; background: transparent; }

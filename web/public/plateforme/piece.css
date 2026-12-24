@@ -291,6 +291,11 @@
   /* (1.302.0) L'avertissement d'une pièce dans la période validée par le cabinet se lit AVANT le geste, au téléphone aussi. */
   .ed-geste .ed-phrase.ac-cab-valide:not([hidden]) { display: flex; }
   .ed-geste .ed-deux { grid-template-columns: minmax(0, 1fr); }
+  /* (1.390.405) Trois gestes à côté du bouton vert (une commande pas encore confirmée) : deux de front, le troisième dessous.
+     L'un sous l'autre, le pied montait d'une rangée de plus. */
+  .ed-geste .ed-deux:has(> .btn:nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ed-geste .ed-deux > .btn:nth-child(3):last-child { grid-column: 1 / -1; }
+  .ed-geste .ed-deux:has(> .btn:nth-child(3):last-child) > .btn { height: auto; min-height: 40px; padding-inline: 8px; white-space: normal; line-height: 1.2; }
   .ed-geste .btn-grand { height: 48px; }
   /* (1.390.389) Une pièce qu'on vient de changer n'a qu'une suite, « Enregistrer » : le pied ne montre qu'elle, au lieu de
      trois rangées qui couvraient la moitié de l'écran. « Envoyer » et « Facturer » reviennent aussitôt enregistrée. */

@@ -47,7 +47,8 @@ vaut pour tout le dépôt.*
 - **Les commandes livrées en plusieurs fois** (brique 86, `docs/livraisons.md`) : le bon tiré d'une commande
   reprend ce qui reste (lignes rattachées : `ligneCommande`) ; UNE fonction compte ce qui est livré
   (`suiviCommande`, core.js) ; « Facturer des bons… » fait une facture de plusieurs bons, chaque ligne de
-  commande en une ligne ; ses bons (`bonsLivraison`) sont scellés par le serveur à l'émission.
+  commande en une ligne ; ses bons (`bonsLivraison`) sont scellés par le serveur à l'émission. La livraison promise d'une
+  commande (1.390.405, `dueDate`) : `commandesClientsEnRetard`, une seule fonction pour « À faire », la tuile, les filtres et la frise.
 - **Les commandes fournisseurs et leurs réceptions** (brique 87, `docs/commandes-fournisseurs.md`) : dans le
   dossier (`supplierOrders`, `receptions`), jamais parmi les achats ; « Recevoir » reprend ce qui reste, UNE
   fonction compte ce qui est reçu (`suiviCommandeFournisseur`) ; une réception VALIDÉE fait entrer le stock

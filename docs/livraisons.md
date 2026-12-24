@@ -70,6 +70,21 @@ facture tirée d'un bon ne sort rien ; la facture de plusieurs bons est tirée d
 filigrane tient donc au numéro, pas au statut ; un bon sans numéro, une facture ou un devis en brouillon le gardent
 (`stampKey`, core-2.js). Preuves V53A et suivantes.
 
+**B-405. La date promise au client** (1.390.405, chantier « la date promise » du plan). Un bon de commande porte, s'il y a lieu,
+la livraison promise (`dueDate`, le champ de l'échéance, libre sur une commande). 100 sacs promis le 21/12 et rien de parti le
+24 : personne ne le voyait.
+
+- **En retard** : la promesse est passée (le jour même, pas encore) et il reste de quoi livrer. `commandesClientsEnRetard`
+  lit `commandesOuvertes`, comme l'encours : « À faire », la tuile « À livrer », ses filtres et la frise disent la même chose.
+  Une commande encore en brouillon n'est pas suivie : « Le client a confirmé » la passe « reçue ».
+- **Une promesse n'est pas une échéance** : elle ne suit pas la date de la commande, ne passe pas à la facture ni au bon, et une
+  commande dupliquée ne promet rien. Avant la date de la commande, elle est refusée, sur sa case.
+- Elle s'imprime sur le bon de commande : « Livraison prévue le ». Elle ne bloque rien et rien ne part tout seul au client.
+- **Le mois de la commande clôturé**, ses lignes et ses prix sont figés, mais elle se livre et se facture toujours (la commande de
+  novembre livrée en décembre n'avait plus de bouton), et sa promesse se change : aucun montant n'en dépend. Le nouveau bon porte
+  la date du jour. De même, un bon de livraison d'un mois clôturé se facture.
+- **À VÉRIFIER** avec un juriste : la date imprimée sur un bon de commande signé engage-t-elle à des pénalités de retard ?
+
 ## Ce qui part au serveur
 
 Rien de nouveau : les bons, les commandes et les factures sont les objets du dossier, comme avant ;
@@ -86,6 +101,8 @@ de chaque bon) sur une facture.
 - À la souris (`tests/web/livraisons.test.ts`) : la commande livrée en deux fois, le panneau, le menu, le
   filtre, « Facturer des bons… », la facture émise par le serveur au même net (9 267,381), ses bons
   scellés, une copie de la facture qui ne les reprend pas, puis le panneau au téléphone.
+- La date promise : le moteur (`tests/moteur/date-promise-1390-405.test.ts`) et les écrans, au bureau et au téléphone
+  (`tests/web/date-promise-1390-405.test.ts`) ; preuves V58.
 - Le scellé (`tests/v10/dossier.test.ts`) : une facture émise ne change plus ses bons.
 - 27 preuves (`tests/preuves.sh`, brique 86) : chaque défaut remis fait tomber son test.
 

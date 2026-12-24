@@ -4778,6 +4778,14 @@
         .filter(x => x && x.lignes.length);
     }));
   }
+  // Les commandes des clients en retard (1.390.405) : la livraison promise est passée et il reste de quoi livrer. UNE fonction
+  // pour la ligne de « À faire », la tuile et le filtre de la liste, et la frise de la commande. Une commande encore en brouillon
+  // ne compte pas (personne ne l'a confirmée), comme dans l'encours. La plus ancienne promesse d'abord.
+  function commandesClientsEnRetard(data, todayIso) {
+    const t = todayIso || today();
+    return commandesOuvertes(data).map(x => x.piece).filter(d => d.type === 'commande' && d.dueDate && d.dueDate < t)
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || String(a.number || '').localeCompare(String(b.number || '')));
+  }
   // Ce que valent ces commandes, toutes taxes comprises et en dinars, les acomptes déjà facturés de la même vente en moins
   // (ils sont dus, ou payés) ; jamais sous zéro pour une vente.
   function montantCommandesOuvertes(data, ouvertes, company) {
@@ -5967,6 +5975,14 @@
         detail: `${noms.join(', ')} : la marchandise est ${recAF.every(r => (r.lines || []).every(l => { const c = itemOfLine(l, data); return c && c.tracked; })) ? 'en stock' : 'arrivée'}, sa facture n'est pas saisie. Saisis-la depuis la réception.`,
         count: recAF.length, route: '#/commandesf/receptions', docs: [] });
     }
+    // (1.390.405) Ce qu'on a promis à un client et qui n'est pas parti : la marchandise attendue du fournisseur vient après.
+    const promises = commandesClientsEnRetard(data, t);
+    if (promises.length) {
+      const p0 = promises[0], qui = nomClientDe(p0, data);
+      out.push({ id: 'commandes-a-livrer', level: 'warn', label: `${plFr(promises.length, 'commande à livrer', 'commandes à livrer')} en retard`,
+        detail: `${promises.length > 1 ? 'La plus ancienne : ' : ''}${p0.number}${qui ? ` (${qui})` : ''}, promise le ${fmtDate(p0.dueDate)}. Livre-la, ou change la date promise.`,
+        count: promises.length, route: '#/autres/commande', docs: promises });
+    }
     const enRetard = commandesFournisseurEnRetard(data, t);
     if (enRetard.length) {
       const plusVieille = enRetard.slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
@@ -6921,7 +6937,7 @@
       approve: 'Bon pour accord', approveSub: 'Date, signature et cachet du client', stampSign: 'Cachet et signature', provider: 'Le prestataire', draft: 'Brouillon', paid: 'Payée', cancelled: 'Annulée', mf: 'MF', mfCin: 'MF / CIN', taxId: 'N° fiscal', rate: 'Taux',
       proforma: 'Facture proforma', commande: 'Bon de commande', livraison: 'Bon de livraison', contrat: 'Contrat de prestation',
       established: 'Établi le', orderedOn: 'Commandé le', deliveredOn: 'Livré le', signedOn: 'Signé le', from: 'Suite à', deliveryNotes: 'Bons de livraison', deliveryNote1: 'Bon de livraison',
-      commandeFournisseur: 'Bon de commande', supplier: 'Fournisseur', wantedBy: 'Livraison souhaitée le',
+      commandeFournisseur: 'Bon de commande', supplier: 'Fournisseur', wantedBy: 'Livraison souhaitée le', expectedOn: 'Livraison prévue le',
       demandePrix: 'Demande de prix', askedOn: 'Demandé le',
       demandePrixNote: 'Merci de nous indiquer vos prix unitaires hors taxes et votre délai de livraison pour ces articles.',
       supplierOrderNote: 'Merci de nous confirmer cette commande, ses prix et sa date de livraison. Toute livraison est accompagnée de son bon de livraison.',
@@ -6942,7 +6958,7 @@
       approve: 'Approved — signature', approveSub: 'Date, signature and stamp of the client', stampSign: 'Stamp and signature', provider: 'Provider', draft: 'Draft', paid: 'Paid', cancelled: 'Cancelled', mf: 'Tax ID', mfCin: 'Tax ID', taxId: 'Tax ID', rate: 'Rate',
       proforma: 'Proforma invoice', commande: 'Purchase order', livraison: 'Delivery note', contrat: 'Service agreement',
       established: 'Issued on', orderedOn: 'Ordered on', deliveredOn: 'Delivered on', signedOn: 'Signed on', from: 'Following', deliveryNotes: 'Delivery notes', deliveryNote1: 'Delivery note',
-      commandeFournisseur: 'Purchase order', supplier: 'Supplier', wantedBy: 'Delivery requested by',
+      commandeFournisseur: 'Purchase order', supplier: 'Supplier', wantedBy: 'Delivery requested by', expectedOn: 'Expected delivery',
       demandePrix: 'Request for quotation', askedOn: 'Requested on',
       demandePrixNote: 'Please send us your unit prices excluding tax and your delivery lead time for these items.',
       supplierOrderNote: 'Please confirm this order, its prices and its delivery date. Every delivery comes with its delivery note.',
@@ -7100,6 +7116,7 @@
       doc.reference ? [L.reference, doc.reference] : null
     ] : isOrder ? [
       [L.orderedOn, fmtDate(doc.date)],
+      doc.dueDate ? [L.expectedOn, fmtDate(doc.dueDate)] : null,
       doc.fromDocNumber ? [L.from, doc.fromDocNumber] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ] : isDelivery ? [
@@ -9523,7 +9540,7 @@
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
-    STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes,
+    STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,

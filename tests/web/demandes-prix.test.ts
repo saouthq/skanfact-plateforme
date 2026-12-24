@@ -113,7 +113,7 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
     expect(net(await p.locator('#view .ed-h1').innerText())).toContain('demande de prix');
     expect(net(await p.locator('#cf-sous').innerText())).toBe('Béton du Nord');
     expect(await p.locator('#cf-lines [data-k=unitPrice][data-i="0"]').inputValue()).toMatch(/^0(,000)?$/);
-    expect(net(await p.locator('#cf-comparer').innerText())).toMatch(/Ciment gris 50 kg 100 sac 17,250 DT sans réponse Total HT 1 725,000 DT incomplète/);
+    expect(net(await p.locator('#cf-comparer').innerText())).toMatch(/Ciment gris 50 kg 100 sacs 17,250 DT sans réponse Total HT 1 725,000 DT incomplète/);
 
     // 4. Commander sans son prix : refusé, et le refus dit quoi saisir.
     const ici = await p.evaluate(() => location.hash.split('/').pop() ?? '');
@@ -124,7 +124,7 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
     // 5. Sa réponse : 16,900 le sac. Le moins cher se lit en gras ; son bouton est le principal.
     await p.locator('#cf-lines [data-k=unitPrice][data-i="0"]').fill('16.9');
     await p.locator('#save').click();
-    await expect.poll(async () => net(await p.locator('#cf-comparer').innerText())).toMatch(/Ciment gris 50 kg 100 sac 17,250 DT 16,900 DT Total HT 1 725,000 DT 1 690,000 DT Commander chez Ciments de Bizerte Commander chez Béton du Nord/);
+    await expect.poll(async () => net(await p.locator('#cf-comparer').innerText())).toMatch(/Ciment gris 50 kg 100 sacs 17,250 DT 16,900 DT Total HT 1 725,000 DT 1 690,000 DT Commander chez Ciments de Bizerte Commander chez Béton du Nord/);
     expect((await p.locator('#cf-comparer b').allInnerTexts()).map(net)).toEqual(['16,900 DT', 'Total HT', '1 690,000 DT']);
     // (1.288.0) L'étape suivante est dans la colonne de droite : commander chez le moins cher ; le tableau n'a plus de vert.
     expect(await p.locator('#cf-comparer .btn-primary').count()).toBe(0);
