@@ -41705,7 +41705,7 @@ prouver $'V66ZH — un long nom élargit toute la pièce au téléphone' web/pub
 prouver $'V66ZI — au doigt, « Nouvelle adresse » se rate' web/public/plateforme/piece.css \
   $'@media (max-width: 760px) { .ed-pop button.pop-plus { min-height: 44px; } }' $'' $'même avec une très longue adresse'
 prouver $'V66ZJ — ajoutée, le bouton passe sous le pied de la fenêtre' modules/socle/ecrans/entreprise/app-1.js \
-  $'dessinerAdresses(); $(\'#cf-adr-plus\', root).scrollIntoView({ block: \'nearest\' }); });' $'dessinerAdresses(); });' $'même avec une très longue adresse'
+  $'if (trop > 0) b.closest(\'.modal\').scrollTop += trop;' $'' $'même avec une très longue adresse'
 
 # ── Les contacts d'un client, et qui reçoit quoi (1.390.413 ; docs/clients.md) ──
 prouver $'V67A — un relevé part à la fiche' modules/socle/moteur/core-2.js \

@@ -85,6 +85,14 @@ describe('MET1-1 (1.388.49) : la douchette lit les codes à la suite', () => {
     expect(lignes).toEqual([{ label: 'Farine 1 kg', qty: '2' }, { label: 'Huile d\'olive 1 L', qty: '1' }]);
     expect(await p.evaluate(() => document.activeElement?.id)).toBe('ed-ajout');
     expect(await p.locator('#ed-ajout').inputValue()).toBe('');
+    // Une douchette lente (sans fil) laisse plus de 50 ms entre deux touches : l'écoute de toute l'application ne la reconnaît pas, la barre si.
+    for (const code of ['6190000000200', '6190000000201']) {
+      await p.keyboard.type(code, { delay: 70 });
+      await p.keyboard.press('Enter');
+    }
+    await expect.poll(() => p.locator('#lines tr[data-i] input[data-k=qty]').evaluateAll((l) => l.map((q) => (q as HTMLInputElement).value)), { timeout: 10_000 }).toEqual(['3', '2']);
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe('ed-ajout');
+    expect(await p.locator('#ed-ajout').inputValue()).toBe('');
     await cx.close();
     expect(erreurs).toEqual([]);
   }, 90_000);

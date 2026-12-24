@@ -13059,6 +13059,13 @@
         // (1.390.412) Ses autres adresses se tiennent ici et s'écrivent avec la fiche, à « Enregistrer ». Le champ caché les dit à la
         // garde de saisie : quitter la fenêtre après en avoir ajouté une demande, comme après une frappe.
         let adresses = C.adressesDuClient(c).map(a => ({ ...a }));
+        // (1.390.419) Ajoutée, elle se voit, et le bouton pour la suivante aussi. Le pied collé de la fenêtre se mesure (deux rangées au téléphone) :
+        // une marge écrite dans le style ne comptait pas sur un Chrome un peu ancien, et le bouton restait dessous.
+        const auDessusDuPied = b => {
+          b.scrollIntoView({ block: 'nearest' });
+          const trop = b.getBoundingClientRect().bottom + 12 - $('.modal-actions', root).getBoundingClientRect().top;
+          if (trop > 0) b.closest('.modal').scrollTop += trop;
+        };
         const dessinerAdresses = () => {
           const champ = $('#cf-adr-suivi', root), ligne = a => { const x = C.livraisonLue(a) || { nom: '', adresse: '', contact: '' }; return [x.adresse.replace(/\s*\n\s*/g, ', '), x.contact].filter(Boolean).join(' · '); };
           $('#cf-adr-l', root).innerHTML = adresses.length ? `<ul class="cf-adr">${adresses.map(a => `<li><span><b>${h(a.nom)}</b><small>${h(ligne(a))}</small></span>
@@ -13072,7 +13079,7 @@
             toastUndo(`« ${a.nom} » est retirée${n ? ` ; elle reste écrite sur ${n > 1 ? `les ${n} pièces déjà faites` : 'la pièce déjà faite'}` : ''}`, () => { if (root.isConnected) { adresses = avant; dessinerAdresses(); } });
           });
         };
-        const ouvrirAdresse = a => adresseForm(a, adresses, $('#cf input[name=name]', root).value.trim() || c.name, n => { adresses = a ? adresses.map(x => (x.id === n.id ? n : x)) : [...adresses, n]; dessinerAdresses(); $('#cf-adr-plus', root).scrollIntoView({ block: 'nearest' }); });
+        const ouvrirAdresse = a => adresseForm(a, adresses, $('#cf input[name=name]', root).value.trim() || c.name, n => { adresses = a ? adresses.map(x => (x.id === n.id ? n : x)) : [...adresses, n]; dessinerAdresses(); auDessusDuPied($('#cf-adr-plus', root)); });
         $('#cf-adr-plus', root).onclick = () => ouvrirAdresse(null);
         dessinerAdresses();
         // (1.390.413) Ses autres contacts se tiennent de la même façon.
@@ -13090,7 +13097,7 @@
             toastUndo(`« ${x.nom} » n'est plus dans ses contacts`, () => { if (root.isConnected) { contacts = avant; dessinerContacts(); } });
           });
         };
-        const ouvrirContact = x => contactForm(x, $('#cf input[name=name]', root).value.trim() || c.name, n => { contacts = x ? contacts.map(y => (y.id === n.id ? n : y)) : [...contacts, n]; dessinerContacts(); $('#cf-ct-plus', root).scrollIntoView({ block: 'nearest' }); });
+        const ouvrirContact = x => contactForm(x, $('#cf input[name=name]', root).value.trim() || c.name, n => { contacts = x ? contacts.map(y => (y.id === n.id ? n : y)) : [...contacts, n]; dessinerContacts(); auDessusDuPied($('#cf-ct-plus', root)); });
         $('#cf-ct-plus', root).onclick = () => ouvrirContact(null);
         dessinerContacts();
         $('#ok', root).onclick = () => {

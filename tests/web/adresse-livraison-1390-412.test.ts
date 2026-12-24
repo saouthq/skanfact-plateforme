@@ -279,7 +279,15 @@ describe('livrer un client ailleurs qu\'à son adresse, à l\'écran', () => {
     await p.locator('#cf-adresses').scrollIntoViewIfNeeded();
     for (const x of [p.locator('[data-adr-mod]').first(), p.locator('[data-adr-x]').first(), p.locator('#cf-adr-plus')]) expect((await boite(x)).grand).toBeGreaterThanOrEqual(43.5);
     expect(await p.locator('#modal-root .modal').last().evaluate((e) => [...e.querySelectorAll<HTMLElement>('*')].filter((x) => x.offsetParent && x.getBoundingClientRect().right > innerWidth + 1).map((x) => x.className || x.tagName))).toEqual([]);
-    // Ajoutée, elle se voit : le bouton reste au-dessus du pied de la fenêtre.
+    // Ajoutée, elle se voit : le bouton reste au-dessus du pied de la fenêtre (deux rangées de boutons ici), même quand il en touchait le bord.
+    const auBord = await p.locator('#cf-adr-plus').evaluate((e) => {
+      const pied = e.closest('.modal')?.querySelector('.modal-actions') as HTMLElement;
+      let d = e.parentElement as HTMLElement;
+      while (d.parentElement && (d.scrollHeight <= d.clientHeight || getComputedStyle(d).overflowY === 'visible')) d = d.parentElement;
+      d.scrollTop -= pied.getBoundingClientRect().top - 8 - e.getBoundingClientRect().bottom;
+      return Math.round(pied.getBoundingClientRect().top - e.getBoundingClientRect().bottom);
+    });
+    expect(auBord).toBe(8);
     await p.locator('#cf-adr-plus').tap();
     await p.locator('#af [name=nom]').fill('Agence de Sfax');
     await p.locator('#af [name=ville]').fill('Sfax');

@@ -410,8 +410,6 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .ct-recoit { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 14px; margin-top: 4px; }
 .ct-recoit .check { margin: 0; }
 @media (max-width: 760px), (pointer: coarse) { .cf-dl .ct-mail { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; } }
-/* Ajoutée, elle reste au-dessus du pied collé de la fenêtre. */
-#cf :is(#cf-adr-plus, #cf-ct-plus) { scroll-margin-bottom: 96px; }
 #cf .field:has(> textarea[name=address]) { display: flex; flex-direction: column; }
 #cf .field > textarea[name=address] { flex: 1; }
 
