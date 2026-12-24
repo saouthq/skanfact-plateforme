@@ -143,6 +143,11 @@ toucher à l'endroit de la cible, jusqu'à leur fin, et mesurent à chaque étap
 (`tests/web/jouer-guides.ts`). `GUIDES=achat,regler` n'en joue que quelques-uns, `GUIDES_PHOTOS=1` photographie chaque étape.
 Un guide neuf s'ajoute à leurs listes.
 
+### Scanner avec l'appareil photo (1.390.400)
+
+Le bouton « Scanner » lit les codes-barres avec l'appareil photo, sur les pièces, à la réception, à l'inventaire, dans les fenêtres du stock et en haut
+de l'écran : `docs/scannette.md`, « Au téléphone ». Aucune image ne quitte le téléphone (`docs/lire-codes.md`).
+
 ### Ce qu'on voit et ce qu'on touche
 
 - **Un menu ouvert, une bulle de la pièce, la recherche** passent devant les onglets et le pied (z 85, contre 80 et 70).

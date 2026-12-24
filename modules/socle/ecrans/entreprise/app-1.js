@@ -585,7 +585,7 @@
   function panneauLivraisons(doc, s) {
     const close = doc.status === 'livrée' || /^annul/.test(doc.status || '');
     const lignes = s.lignes.filter(x => x.commandee > 0 || x.livree > 0).map(x => `<tr>
-      <td>${h(x.label || '—')}${x.unit ? ` <span class="small muted">(${h(x.unit)})</span>` : ''}</td>
+      <td>${h(x.label || '—')}${x.unit ? ` <span class="small muted">(${h(C.uniteDite(x.unit))})</span>` : ''}</td>
       <td class="r num">${pct(x.commandee)}</td>
       <td class="r num">${pct(x.livree)}${x.enPreparation ? `<div class="small muted">+ ${pct(x.enPreparation)} en préparation</div>` : ''}</td>
       <td class="r num">${x.enPlus ? `<span class="warn-text">${pct(x.enPlus)} de plus</span>` : pct(x.reste)}</td></tr>`).join('');
@@ -1045,7 +1045,11 @@
     annuler: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
   };
   // (1.388.75) `isError === 'info'` : ni réussite ni panne (la lecture seule) — le cercle d'information, sans le rouge.
+  // (1.390.400 ; docs/scannette.md) L'écran « Scanner » du téléphone couvre le bas de la page : pendant qu'il compte, il prend le message pour lui, sur sa
+  // ligne d'état. Il rend « vrai » quand il l'a pris.
+  let duScanner = null;
   function toast(msg, isError) {
+    if (duScanner && duScanner(String(msg), null, '', isError === true)) return;
     const t = $('#toast');
     // (plateforme) 1.81.0 — 2,6 s pour tout message : un refus de deux phrases disparaissait avant la fin de sa lecture.
     // Le temps de le lire (environ 60 ms par caractère), jamais moins de 6 s (la charte, 1.153.0) ni plus de 8 s.
@@ -1069,6 +1073,7 @@
   // le reste du temps, sans quoi le bouton serait parfaitement visible et parfaitement inerte).
   // `libelle` (1.155.0) : « Rétablir » quand le geste qu'on défait est lui-même une annulation (Ctrl Z sur une pièce).
   function toastUndo(msg, undo, libelle) {
+    if (duScanner && duScanner(String(msg), undo, libelle)) return;
     const t = $('#toast');
     const fermer = () => { clearTimeout(t._timer); t.className = ''; t.textContent = ''; };
     t.innerHTML = `${TOAST_IC.ok}<span class="toast-txt">${h(msg)}</span><button type="button" class="toast-undo" id="toast-undo">${libelle ? '' : TOAST_IC.annuler + ' '}${h(libelle || 'Annuler')}</button><span class="temps" style="--toast-duree:6000ms"></span>`;
@@ -1612,8 +1617,8 @@
       let settled = false;
       const finish = (close, v) => { settled = true; close(); resolve(v); };
       modal(`<h2${opts && opts.id ? ` id="${h(opts.id)}"` : ''}>${h(enTete(title))}</h2><p>${numerosInsecables(h(enTete(msg)))}</p>
-        <div class="modal-actions"><button class="btn" data-close>${h(fermer || 'Annuler')}</button>${labelB == null ? '' : `<button class="btn" id="b">${h(labelB)}</button>`}<button class="btn btn-primary" id="a">${h(labelA)}</button></div>`,
-        (root, close) => { $('#a', root).onclick = () => finish(close, 'a'); if ($('#b', root)) $('#b', root).onclick = () => finish(close, 'b'); $('[data-close]', root).onclick = () => finish(close, null); },
+        <div class="modal-actions">${fermer === null ? '' : `<button class="btn" data-close>${h(fermer || 'Annuler')}</button>`}${labelB == null ? '' : `<button class="btn" id="b">${h(labelB)}</button>`}<button class="btn btn-primary" id="a">${h(labelA)}</button></div>`,
+        (root, close) => { $('#a', root).onclick = () => finish(close, 'a'); if ($('#b', root)) $('#b', root).onclick = () => finish(close, 'b'); if ($('[data-close]', root)) $('[data-close]', root).onclick = () => finish(close, null); },
         () => { if (!settled) resolve(null); });
     });
   }
@@ -2337,6 +2342,8 @@
 
   // ---------- unité d'une ligne ----------
   const UNIT_OTHER = '__autre__';
+  // (1.390.400, Skander) L'unité derrière un nombre : le mot entier, en petit et en gris, pour que le chiffre se lise d'abord.
+  const uniteHtml = (n, unite) => { const u = C.uniteAccordee(Number(n) || 0, unite); return u ? ` <span class="u-dite">${h(u)}</span>` : ''; };
   function unitOptions(value, extras) {
     // (plateforme, lot achats) Une ligne enregistrée avec « __autre__ » (le défaut des commandes fournisseurs, corrigé) se
     // relit sans unité, plutôt qu'avec ce mot de machine. « Autre… » porte `data-libre` : la liste le garde pendant une
@@ -2349,7 +2356,7 @@
     const base = marchandise ? C.LINE_UNITS.slice().sort((a, b) => rangU(a) - rangU(b)) : C.LINE_UNITS;
     const list = base.concat((extras || []).map(u => [u, u]).filter(([u]) => u !== UNIT_OTHER));
     if (value && !list.some(x => x[0] === value)) list.push([value, value]);
-    return `<option value="">—</option>${list.map(([v, l]) => `<option value="${h(v)}" ${v === value ? 'selected' : ''}>${h(l)}</option>`).join('')}<option value="${UNIT_OTHER}" data-libre>Autre…</option>`;
+    return `<option value="">—</option>${list.map(([v, l]) => `<option value="${h(v)}" ${v === value ? 'selected' : ''}>${h(v === 'u' ? 'unité' : l)}</option>`).join('')}<option value="${UNIT_OTHER}" data-libre>Autre…</option>`;
   }
   // « Autre… » ouvre une saisie libre ; l'unité tapée rejoint la liste puisqu'elle est alors dans les données.
   function bindUnitSelect(sel, get, set) {
@@ -2718,7 +2725,7 @@
   const enSaisie = () => !!(guard && guard.dirty()) || !!lotEnCours;
   // (1.390.397) Ce qui se compte, se coche ou s'essaie ne passe par aucun garde-fou et ne vit que dans la page : elle ne se recharge
   // pas dessus d'elle-même, et le bouton demande. L'inventaire et le tiroir se recomptaient à zéro, sans un mot.
-  [['inventaire', () => [stockState.counts, ...Object.values(stockState.comptesParDepot || {})].some(c => Object.values(c).some(v => v !== '' && v != null)) && 'les quantités que tu as comptées à l\'inventaire'],
+  [['inventaire', () => !bridge.brouillon('inventaire').garde() && [stockState.counts, ...Object.values(stockState.comptesParDepot || {})].some(c => Object.values(c).some(v => v !== '' && v != null)) && 'les quantités que tu as comptées à l\'inventaire'],
     ['tiroir', () => { const c = caisseState.comptage; return !!c && (!!c.tape || Object.values(c.nombres).some(Number)) && 'le comptage de ton tiroir'; }],
     ['recu', () => caisseState.ecran === 'paiement' && !!caisseState.recu && 'le montant reçu de ton client'],
     ['cochees', () => [listState.devis, listState.facture, buyState].some(s => s.sel && s.sel.size) && 'les pièces que tu as cochées'],
@@ -4112,7 +4119,7 @@
     // L'invitation « Première fois sur cette page ? » appartient à la page qu'on quitte ; l'observateur
     // qui repose « Guide-moi » se branche une fois, au premier dessin.
     const appelOuvert = !!document.getElementById('guide-appel');
-    fermerAppelGuide();
+    fermerAppelGuide(); scannerDuHaut();
     const guideNeuf = name !== dernierePageGuide;
     dernierePageGuide = name;
     if (guideNeuf) appelEnAttente = '';
@@ -5706,6 +5713,7 @@
     ajout: '<path d="M12 5v14M5 12h14"/>',
     eclat: '<path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/>',
     loupe: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    scanner: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 8.5v7M11 8.5v7M13.5 8.5v7M16 8.5v7"/>',
     etiquette: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
     copier: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/>',
     prise: '<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>',
@@ -6802,8 +6810,9 @@
 
   routes.doc = (parts) => {
     let doc, isNew = false, reprisDoc = false;
+    let artAPoser = null; // (1.390.400) « Facturer », depuis la fiche de la scannette : l'article, et son unité, que la pièce prend en naissant
     if (parts[0] === 'new' && docReprise && docReprise.hash === location.hash) {
-      doc = docReprise.doc; isNew = true; reprisDoc = true; docReprise = null;
+      doc = docReprise.doc; artAPoser = docReprise.article || null; isNew = true; reprisDoc = true; docReprise = null;
     } else if (parts[0] === 'new') {
       const type = ['devis', 'facture', 'avoir'].concat(C.EXTRA_TYPES).includes(parts[1]) ? parts[1] : 'devis';
       doc = newDocument(type); isNew = true;
@@ -6852,8 +6861,11 @@
         applyClientDefaults(doc, doc.clientId);
         if (type !== 'devis') doc.withholdingRate = clientWithholding(doc.clientId);
       }
+      // « Facturer », « Facturer cet appareil » (`…/article/<id>/serie/<id>`) : la pièce naît avec, une fois. Recharger la page n'en remet pas un.
+      const iArt = parts.indexOf('article');
+      if (iArt > 1) { artAPoser = { article: parts[iArt + 1], unite: parts[iArt + 2] === 'serie' ? parts[iArt + 3] : '' }; history.replaceState(history.state, '', location.hash.replace(/\/article\/.*$/, '')); }
     } else {
-      doc = docById(parts[0]);
+      doc = docById(parts[0]); unitesScannees.delete(parts[0]); // (1.390.400) scannées puis abandonnées, elles ne reviennent pas
       const deTicket = !doc && C.pieceParId(data, parts[0]);
       if (deTicket) { pageFactureDeTicket(deTicket); return; }
       // (maquette « pièce introuvable ») Un lien vers une pièce qui n'est plus là : la page le dit, et ramène à la liste.
@@ -7798,7 +7810,7 @@
             <div class="lignes-cadre"><table class="lines-edit lignes-doc ed-grille${figee ? ' fige' : ''}"><thead><tr><th class="c-prise" aria-hidden="true"></th><th>Désignation</th><th class="r">Qté</th><th>Unité ${info('ed.unit')}</th><th class="r" id="th-pu">${sansTva ? 'P.U.' : 'P.U. HT'}</th><th class="r">Remise</th>${sansTva ? '' : `<th>TVA ${info('ed.vat')}</th>`}${fabrique ? '<th class="c-fodec">FODEC</th>' : ''}<th class="r">${sansTva ? 'Total' : 'Total HT'}</th><th aria-hidden="true"></th></tr></thead>
               <tbody id="lines"></tbody></table>
               <div class="ed-vide" id="ed-vide" hidden>${lfIc(aboBloque(isNew) ? 'cadenas' : 'etiquette', 24)}${aboBloque(isNew) ? '<b>La saisie reprend dès le renouvellement</b><span>Rien n\'est perdu : tes clients, tes articles et tes pièces sont là, en lecture.</span>' : '<b>Ajoute ta première ligne</b><span>Un article du catalogue (prix du client, à la bonne quantité), ou une désignation libre.</span>'}</div></div>
-            ${figee ? '' : `<div class="ed-pied-lignes"><p class="small muted"><kbd>Tab</kbd> case suivante · <kbd>↵</kbd> en fin de ligne : nouvelle ligne · la douchette tape dans la barre d'ajout · glisser pour ranger</p>
+            ${figee ? '' : `<div class="ed-pied-lignes"><p class="small muted"><kbd>Tab</kbd> case suivante · <kbd>↵</kbd> en fin de ligne : nouvelle ligne · la scannette ajoute l'article, où que soit le curseur · glisser pour ranger</p>
               <label class="ed-remise"><span>Remise sur toute la pièce ${info('ed.discount')}</span><span class="ed-remise-ch"><input type="text" inputmode="decimal" data-montant autocomplete="off" id="ed-remise" value="${h(frChiffre(doc.discountRate || 0))}" class="num" aria-label="Remise sur toute la pièce, en %"><span>%</span></span></label></div>`}
           </div>`;
     const apercuHtml = `<div class="preview${charte ? ' panel ed-apercu' : ''}">
@@ -8040,7 +8052,7 @@
       suivreLesSeries(clean, avantElle);
       save(true); untouch(); gardeLe = Date.now(); majEnreg();
       // Au serveur, elle n'a plus besoin de sa copie sur l'appareil : elle est dans la liste, en brouillon.
-      if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; const g = $('#ed-garde'); if (g) g.hidden = true; }
+      if (brouillonD && !repriseEnAttente) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; const g = $('#ed-garde'); if (g) g.hidden = true; }
       // Commencée ici : « Nouvelle facture » la proposera tant qu'elle reste un brouillon (pas les brouillons des autres).
       if (isNew && bridge.brouillon(doc.type).garde()) brouillonsCommences.noter(doc.id);
       return true;
@@ -8068,7 +8080,9 @@
     // L'onglet fermé ne perd rien ; « Nouveau devis » (ou « Nouvelle facture ») propose de la reprendre. `var` et fonctions :
     // `touch()` peut venir avant ces lignes pendant la mise en place de la page.
     var brouillonD = isNew && charte && !figee ? bridge.brouillon(doc.type) : null, brouillonDTimer = null, etatGardeLocal = '';
-    function gardeLocale() { return !!brouillonD && brouillonD.garde() && !data.documents.some(d => d.id === doc.id); }
+    // (1.390.400) « Facturer » pose un article tout de suite : la pièce commencée avant, gardée ici, ne se laisse pas remplacer avant d'avoir été proposée.
+    var repriseEnAttente = !!(artAPoser && !reprisDoc && brouillonD && brouillonD.garde());
+    function gardeLocale() { return !!brouillonD && !repriseEnAttente && brouillonD.garde() && !data.documents.some(d => d.id === doc.id); }
     function docADuContenu() { return !!doc.clientId || (doc.lines || []).some(l => String(l.label || '').trim() || Number(l.unitPrice)) || (doc.attachments || []).length > 0; }
     async function garderDocMaintenant() {
       if (!gardeLocale() || !docADuContenu()) return;
@@ -8125,7 +8139,8 @@
     // brouillon gardé sur cet appareil (onglet fermé avant d'enregistrer), sinon, pour une facture ou un avoir, un brouillon
     // déjà au serveur commencé ces deux derniers jours (« Plus tard » l'écarte jusqu'à la fin de la session).
     if (isNew && charte && !figee && !reprisDoc) {
-      const poser = el => { const g = $('#view .ed-gauche'); if (g && document.contains(head) && !dirty && !$('#ed-reprendre')) g.prepend(el); };
+      const poser = el => { const g = $('#view .ed-gauche'); if (g && document.contains(head) && (!dirty || repriseEnAttente) && !$('#ed-reprendre')) g.prepend(el); };
+      const reprisePassee = () => { if (!repriseEnAttente) return; repriseEnAttente = false; garderDocPlusTard(); };
       const nomDe = d => C.TITLES[d.type] || 'Pièce', fem = d => ['facture', 'proforma'].includes(d.type) ? 'e' : '';
       const resume = d => { const nl = (d.lines || []).filter(l => l.kind !== 'titre' && String(l.label || '').trim()).length; const t = C.computeTotals(d, company()); return [nl ? pl(nl, 'ligne') : '', t.totalTTC ? `${C.money(t.totalTTC, docCur(d))} TTC` : '', (d.attachments || []).length ? pl(d.attachments.length, 'pièce jointe', 'pièces jointes') : ''].filter(Boolean).join(' · '); };
       const serveur = () => {
@@ -8144,13 +8159,19 @@
       };
       if (brouillonD && brouillonD.garde()) brouillonD.relire().then(b => {
         const d = b && b.contenu && b.contenu.doc;
-        if (!d || Date.now() - (b.contenu.le || 0) > 7 * 86400000 || data.documents.some(x => x.id === d.id)) { if (d) brouillonD.effacer(); return serveur(); }
+        if (!d || Date.now() - (b.contenu.le || 0) > 7 * 86400000 || data.documents.some(x => x.id === d.id)) { if (d) brouillonD.effacer(); reprisePassee(); return serveur(); }
         const cl = clientById(d.clientId);
         poser(bandeauReprise({ id: 'ed-reprendre', titre: `${nomDe(d)}${cl ? ` pour ${cl.name}` : ''} commencé${fem(d)} ${quandCommence(b.contenu.le)}, pas encore enregistré${fem(d)}`,
           texte: `${resume(d) ? resume(d) + (cl ? '' : ', sans client encore') + '. ' : ''}Gardé${fem(d)} sur cet appareil seulement : ${d.type === 'facture' || d.type === 'avoir' ? (cl ? `rien n'est encore dans tes factures : reprends-l${fem(d) ? 'a' : 'e'} pour l'enregistrer.` : 'rien n\'est dans tes factures tant que tu n\'as pas choisi le client.') : `${fem(d) ? 'elle prend son' : 'il prend son'} numéro quand tu l'enregistres.`}`,
           ok: 'Reprendre', non: 'Le jeter',
-          surOk: () => { docReprise = { hash: location.hash, doc: d }; render(true); },
-          surNon: el => { (d.attachments || []).forEach(a => { try { bridge.removeAttachment(d.id, a.file); } catch (_) { /* déjà parti */ } }); brouillonD.effacer(); el.remove(); toast('Brouillon jeté : rien n\'avait été enregistré'); } }));
+          surOk: () => {
+            // Ce qu'on venait de facturer va sur la pièce reprise ; la pièce neuve, si elle s'est déjà gardée seule, s'en va.
+            unitesScannees.delete(doc.id);
+            const seule = docById(doc.id);
+            if (artAPoser && seule && !seule.number) { forget('documents', doc.id, docLabel(seule)); data.documents = data.documents.filter(x => x.id !== doc.id); rendreLesSeries(doc.id); save(true); }
+            docReprise = { hash: location.hash, doc: d, article: artAPoser }; render(true);
+          },
+          surNon: el => { (d.attachments || []).forEach(a => { try { bridge.removeAttachment(d.id, a.file); } catch (_) { /* déjà parti */ } }); brouillonD.effacer(); reprisePassee(); el.remove(); toast('Brouillon jeté : rien n\'avait été enregistré'); } }));
       }); else serveur();
     }
 
@@ -8352,10 +8373,12 @@
     // numéros, et le geste qui choisit ceux qui manquent (la même fenêtre que « Numéros de série livrés… »).
     // (1.390.398) Ceux que le bon de livraison a déjà pris comptent : la facture tirée du bon en réclamait un second. Et le compte est
     // celui de l'article, toutes ses lignes réunies.
-    const seriesDe = it => (data.serials || []).filter(x => x.itemId === it.id && (figee || x.status === 'vendu') && C.numeroDeLaVente(doc, x)); // (1.390.399) retournée ou hors service, l'unité ne part plus avec ce brouillon
+    // (1.390.399) retournée ou hors service, l'unité ne part plus avec ce brouillon ; (1.390.400) scannée, elle part avec lui au prochain enregistrement
+    const partDici = x => x.outDocId === doc.id || uniteScannee(doc.id, x);
+    const seriesDe = it => (data.serials || []).filter(x => (x.itemId === it.id && uniteScannee(doc.id, x)) || (x.itemId === it.id && (figee || x.status === 'vendu') && C.numeroDeLaVente(doc, x)));
     const unitesDe = it => Math.round((doc.lines || []).filter(l => !l.noDiscount && (C.itemOfLine(l, data) || {}).id === it.id).reduce((s, l) => s + (Number(l.qty) || 0), 0));
     const seriesLigne = it => {
-      const pris = seriesDe(it), siens = pris.filter(x => x.outDocId === doc.id).length, q = unitesDe(it);
+      const pris = seriesDe(it), siens = pris.filter(partDici).length, q = unitesDe(it);
       const n = siens + Math.min(pris.length - siens, Math.max(0, q - siens)), manque = Math.max(0, q - n);
       return `<span class="ed-series${manque ? ' manque' : ''}"><b>Numéros de série · ${n} choisi${sPl(n)} sur ${q}${pris.length > siens ? ', avec le bon de livraison' : ''}</b>
         ${pris.length ? `<span class="ed-series-l">${pris.slice(0, 12).map(x => `<span>${h(x.serial)}</span>`).join('')}${pris.length > 12 ? `<span>+${pris.length - 12}</span>` : ''}</span>` : ''}
@@ -8528,6 +8551,7 @@
     }
     // ── (1.155.0, maquette « téléphone : une ligne ») Au téléphone, chaque ligne se lit en une rangée (désignation, total,
     // « 2 heures × 150,000 ») ; on la touche, un panneau monte du bas : de grands boutons, jamais une case de 30 px. ──
+    let scannerLaPiece = null; // (1.390.400) posé avec la barre d'ajout : l'appareil photo fait ce que fait la douchette
     function dessinerLignesTel() {
       const tb = linesBody.closest('table'); if (!tb) return;
       let tl = $('#ed-tel-l');
@@ -8536,10 +8560,10 @@
       tl.innerHTML = doc.lines.map((l, i) => l.kind === 'titre' ? `<button type="button" class="t-titre" data-tel-l="${i}"${figee ? ' disabled' : ''}>${h(l.label || 'Section')}</button>`
         : `<button type="button" class="t-l" data-tel-l="${i}"${figee ? ' disabled' : ''}><b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${C.money((t.lines[i] || {}).ht || 0, null, dec)}</span>
           <small>${pct(Number(l.qty) || 0)} ${h(C.uniteAccordee ? C.uniteAccordee(Number(l.qty) || 0, l.unit || '') : (l.unit || ''))} × ${C.money(Number(l.unitPrice) || 0, null, dec)}${Number(l.discount) ? ` · remise ${pct(Number(l.discount))} %` : ''}</small></button>`).join('')
-        + (figee ? '' : `<div class="t-ajout"><button type="button" class="btn" id="ed-tel-ajout">${lfIc('ajout', 15)}Ajouter une ligne</button>${'BarcodeDetector' in window && navigator.mediaDevices ? `<button type="button" class="btn" id="ed-tel-scan">${lfIc('loupe', 15)}Scanner</button>` : ''}</div>`);
+        + (figee ? '' : `<div class="t-ajout"><button type="button" class="btn" id="ed-tel-ajout">${lfIc('ajout', 15)}Ajouter une ligne</button>${scannerLaPiece ? boutonScanner('ed-tel-scan') : ''}</div>`);
       $$('[data-tel-l]', tl).forEach(b => b.onclick = () => feuilleLigne(Number(b.dataset.telL)));
       const aj = $('#ed-tel-ajout', tl); if (aj) aj.onclick = () => feuilleAjoutTel();
-      const sc = $('#ed-tel-scan', tl); if (sc) sc.onclick = () => scannerCode();
+      const sc = $('#ed-tel-scan', tl); if (sc) sc.onclick = () => scannerLaPiece();
     }
     // (1.390.389) La feuille se dessine UNE fois ; ce qu'on tape met à jour le total, l'autre prix et les boutons EN PLACE.
     // Elle se redessinait au « change » d'une case : le doigt posé sur « Valider » le provoquait, le bouton disparaissait
@@ -8592,9 +8616,9 @@
           ${brouillon.description === undefined ? '' : `<label class="tf-ch col"><span>Description</span><textarea class="tf-nom" data-tf-desc rows="2">${h(brouillon.description)}</textarea></label>`}
           ${titre ? '' : `<div class="tf-ch"><span>${facturee ? 'Quantité à retirer' : 'Quantité'}</span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button>${caseMontant('data-tf="qty"', frChiffre(brouillon.qty), facturee ? 'Quantité à retirer' : 'Quantité')}<button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
           ${facturee ? '<p class="tf-note" id="tf-reste" aria-live="polite"></p>' : ''}
-          <div class="tf-ch"><span>Prix ${sansTaxe ? '' : 'HT '}· par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf="unitPrice"', frMontant(brouillon.unitPrice, cur), 'Prix', fige)}</div>
+          <div class="tf-ch"><span>Prix ${sansTaxe ? '' : 'HT '}· par ${h(C.uniteDite(l.unit) || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf="unitPrice"', frMontant(brouillon.unitPrice, cur), 'Prix', fige)}</div>
           ${doc.export ? '<p class="tf-note">Vente à l\'exportation : sans TVA.</p>' : ''}
-          ${sansTaxe ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf-ttc', ttcUnitaire(), 'Prix TTC', fige)}</div>`}
+          ${sansTaxe ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(C.uniteDite(l.unit) || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf-ttc', ttcUnitaire(), 'Prix TTC', fige)}</div>`}
           ${l.noDiscount ? '' : `<div class="tf-ch col"><span>Remise</span><div class="choix-t">${remises.map(r => `<button type="button" data-rem="${r}">${r ? r + ' %' : 'Aucune'}</button>`).join('')}<button type="button" data-rem="autre">Autre…</button>${caseMontant('class="tf-autre" data-tf-rem hidden', '', 'Remise en %')}</div></div>`}
           ${sansTaxe ? '' : `<div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>`}
           <div class="tf-tot"></div>`}
@@ -8692,16 +8716,6 @@
       document.body.appendChild(voile);
       rafraichir();
     }
-    // (maquette « téléphone : code-barres ») La caméra lit le code ; l'article du catalogue qui le porte s'ajoute, une
-    // quantité de plus s'il est déjà sur la pièce. Un code inconnu se dit, sans rien ajouter.
-    // L'article du catalogue posé en ligne (une quantité de plus s'il y est déjà, pour le scan).
-    const ajouterTel = (it, cumuler) => {
-      const deja = cumuler ? doc.lines.find(l => l.itemId === it.id) : null;
-      if (deja) { const avant = Number(deja.qty) || 0; deja.qty = C.round3(avant + 1); suivrePalier(deja, avant); }
-      else doc.lines.push({ qty: 1, ...depuisCatalogue(it) });
-      touch();
-      return deja;
-    };
     // (maquette « téléphone : ajouter ») Le panneau d'ajout : chercher, scanner, ou garder une ligne libre.
     function feuilleAjoutTel() {
       if (figee) return;
@@ -8709,7 +8723,7 @@
       voile.className = 't-voile';
       voile.innerHTML = `<div class="t-feuille haute" role="dialog" aria-modal="true" aria-label="Ajouter une ligne"><span class="poignee"></span>
         <label class="tf-q">${lfIc('loupe', 16)}<input type="search" placeholder="Article, référence ou code-barres" autocomplete="off" aria-label="Chercher un article"></label>
-        ${'BarcodeDetector' in window && navigator.mediaDevices ? `<button type="button" class="tf-art scan" data-tf-scan>${lfIc('etiquette', 18)}<span><b>Scanner un code-barres</b><small>avec l'appareil photo</small></span></button>` : ''}
+        ${scannerLaPiece ? `<button type="button" class="tf-art scan" data-tf-scan>${lfIc('scanner', 18)}<span><b>Scanner un code-barres</b><small>avec l'appareil photo</small></span></button>` : ''}
         <div class="tf-res"></div></div>`;
       const q = $('input', voile), res = $('.tf-res', voile);
       const fermer = () => { voile.remove(); document.removeEventListener('keydown', echap); };
@@ -8719,64 +8733,19 @@
         const montres = (brut ? propositionsCatalogue(data.catalog, brut, true, true).shown : data.catalog.filter(c => !c.archived).slice(0, 6));
         res.innerHTML = montres.map((c, k) => {
           const pr = C.prixArticlePour(data, c, doc.clientId, doc.date, 1);
-          const sous = [c.unit || '', pr.source === 'promo' ? 'promotion' : pr.source === 'liste' ? 'prix du client' : c.tracked ? 'catalogue' : 'prestation', c.tracked ? `en stock : ${pct(C.stockOf(data, c.id).qty)}` : ''].filter(Boolean).join(' · ');
+          const sous = [C.uniteDite(c.unit), pr.source === 'promo' ? 'promotion' : pr.source === 'liste' ? 'prix du client' : c.tracked ? 'catalogue' : 'prestation', c.tracked ? `en stock : ${pct(C.stockOf(data, c.id).qty)}` : ''].filter(Boolean).join(' · ');
           return `<button type="button" class="tf-art${k === 0 && brut ? ' on' : ''}" data-tf-art="${k}"><span><b>${h(c.label)}</b><small>${h(sous)}</small></span><b>${prixAffiche(c)}</b></button>`;
         }).join('') + `<button type="button" class="tf-art libre" data-tf-libre>${lfIc('ajout', 15)}<span><b>${brut ? `Ligne libre « ${h(brut)} »` : 'Ligne libre'}</b><small>sans article du catalogue</small></span></button>`;
-        $$('[data-tf-art]', res).forEach(b => b.onclick = () => { ajouterTel(montres[Number(b.dataset.tfArt)], false); fermer(); drawLines(); feuilleLigne(doc.lines.length - 1); });
+        $$('[data-tf-art]', res).forEach(b => b.onclick = () => { doc.lines.push({ qty: 1, ...depuisCatalogue(montres[Number(b.dataset.tfArt)]) }); touch(); fermer(); drawLines(); feuilleLigne(doc.lines.length - 1); });
         $('[data-tf-libre]', res).onclick = () => { doc.lines.push(C.newLine(company(), { label: brut })); touch(); fermer(); drawLines(); feuilleLigne(doc.lines.length - 1); };
       };
       q.oninput = dessiner;
       q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const b = $('.tf-art.on, [data-tf-libre]', res); if (b) b.click(); } };
-      const sc = $('[data-tf-scan]', voile); if (sc) sc.onclick = () => { fermer(); scannerCode(); };
+      const sc = $('[data-tf-scan]', voile); if (sc) sc.onclick = () => { fermer(); scannerLaPiece(); };
       voile.addEventListener('click', e => { if (e.target === voile) fermer(); });
       document.addEventListener('keydown', echap);
       document.body.appendChild(voile);
       dessiner(); q.focus();
-    }
-    // (maquette « téléphone : code-barres ») La caméra lit le code ; l'article du catalogue qui le porte s'ajoute, une
-    // quantité de plus s'il est déjà sur la pièce. Un code inconnu se dit, sans rien ajouter.
-    async function scannerCode() {
-      if (!('BarcodeDetector' in window) || !navigator.mediaDevices) return;
-      let flux = null;
-      try { flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
-      catch (e) { toast('La caméra est refusée : autorise-la dans le navigateur, ou tape le code dans la barre d\'ajout.', true); return; }
-      const lecteur = new window.BarcodeDetector();
-      let ajoutes = 0, dernier = '', fini = false;
-      const vue = document.createElement('div');
-      vue.className = 't-scan';
-      vue.setAttribute('role', 'dialog'); vue.setAttribute('aria-modal', 'true'); vue.setAttribute('aria-label', 'Scanner un code-barres');
-      vue.innerHTML = `<div class="ts-haut"><button type="button" data-ts-fermer aria-label="Fermer">${lfIc('croix', 16, 2.4)}</button><b>Scanner un code-barres</b></div>
-        <div class="ts-vue"><video playsinline muted></video><span class="ts-cadre"><span class="ts-ligne"></span></span><small>Place le code dans le cadre</small></div>
-        <div class="ts-bas" aria-live="polite"><span class="ts-lu"></span><b class="ts-art">Rien de lu pour l'instant</b><small class="ts-sous">scanne un article : il s'ajoute ; scanne-le encore, la quantité monte</small>
-          <button type="button" class="btn btn-primary" data-ts-ok>Terminer</button></div>`;
-      const video = $('video', vue);
-      const fermer = () => { fini = true; flux.getTracks().forEach(t => t.stop()); vue.remove(); document.removeEventListener('keydown', echap); if (ajoutes) drawLines(); };
-      const echap = e => { if (e.key === 'Escape') fermer(); };
-      $('[data-ts-ok]', vue).onclick = fermer; $('[data-ts-fermer]', vue).onclick = fermer;
-      document.addEventListener('keydown', echap);
-      document.body.appendChild(vue);
-      video.srcObject = flux; video.play().catch(() => {});
-      const lire = async () => {
-        if (fini) return;
-        try {
-          const vus = await lecteur.detect(video);
-          const code = vus[0] && String(vus[0].rawValue || '').replace(/\s+/g, '').toUpperCase();
-          if (code && code !== dernier) {
-            dernier = code; setTimeout(() => { if (dernier === code) dernier = ''; }, 1500);
-            const it = data.catalog.find(c => c.code && String(c.code).replace(/\s+/g, '').toUpperCase() === code);
-            $('.ts-lu', vue).innerHTML = `${lfIc('coche', 14, 2.6)}Lu : ${h(code)}`;
-            if (!it) { $('.ts-art', vue).textContent = 'Aucun article du catalogue ne porte ce code'; $('.ts-sous', vue).textContent = 'rien n\'est ajouté ; tape-le dans la barre d\'ajout pour créer l\'article'; }
-            else {
-              const deja = ajouterTel(it, true); ajoutes++;
-              $('.ts-art', vue).textContent = `${it.label} · ${deja ? `quantité ${pct(deja.qty)}` : 'ajouté'}`;
-              $('.ts-sous', vue).textContent = `${deja ? C.money(Number(deja.unitPrice) || 0, cur) : prixAffiche(it)} HT · scanne-le encore : la quantité monte`;
-              $('[data-ts-ok]', vue).textContent = `Terminer · ${pl(ajoutes, 'article ajouté', 'articles ajoutés')}`;
-            }
-          }
-        } catch (e) { /* une image illisible : on relit la suivante */ }
-        setTimeout(lire, 250);
-      };
-      lire();
     }
     const reindexC = map => { const next = new Set(); openDesc.forEach(i => next.add(map(i))); openDesc.clear(); next.forEach(i => openDesc.add(i)); };
     function deplacerLigneC(de, vers) {
@@ -9525,7 +9494,7 @@
         const rcT = doc.recurringId && cur !== co.currency && (data.recurring || []).find(x => x.id === doc.recurringId);
         if (rcT && Number(rcT.exchangeRate) > 0 && Number(rcT.exchangeRate) === Number(doc.exchangeRate)) points.push([false, `Le taux est celui du contrat (1 ${cur} = ${tauxLu(doc.exchangeRate)} ${co.currency}) : vérifie celui du jour`, '']);
         new Map((doc.lines || []).map(l => C.itemOfLine(l, data)).filter(it => it && it.serialized).map(it => [it.id, it])).forEach(it => {
-          const q = unitesDe(it), pris = seriesDe(it), n = pris.filter(x => x.outDocId === doc.id).length, duBon = pris.length - n;
+          const q = unitesDe(it), pris = seriesDe(it), n = pris.filter(partDici).length, duBon = pris.length - n;
           if (n + duBon < q) points.push([false, `« ${it.label} » : ${pl(q - n - duBon, 'numéro')} de série à choisir${peutChoisirSeries() ? '' : ', par le propriétaire, un administrateur ou un commercial'}`, '']);
           // (1.390.398) Un numéro de trop (une quantité baissée après le choix) sortait du stock avec la facture, sans un mot.
           else if (n > Math.max(0, q - duBon)) points.push([false, `« ${it.label} » : ${pl(n + Math.min(duBon, q), 'numéro')} de série choisis pour ${pl(q, 'unité')}, retire ce qui est de trop`, '']);
@@ -10379,6 +10348,7 @@
       if (!peutChoisirSeries()) { toast(refusLecture('serials', 'attribué'), true); return; }
       if (/^annul/.test(doc.status || '')) { toast('Cette pièce est annulée : aucun appareil ne part avec elle.', true); return; }
       if (!figee && !docById(doc.id) && !validate()) return;
+      if (unitesScannees.has(doc.id) && !persist()) return; // (1.390.400) ce qu'on vient de scanner est déjà coché
       serialAssignForm(figee ? docById(doc.id) || doc : doc, () => { if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); },
         () => figee || (!dirty && !!docById(doc.id)) || persist());
     };
@@ -10449,7 +10419,7 @@
     // (1.362.2) La même suppression sert au bandeau d'un avoir qui corrigerait une facture déjà couverte (dessinerAvoir).
     function supprimerCeBrouillon() {
       return supprimerPiece(doc, () => {
-        if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; }
+        if (brouillonD && !repriseEnAttente) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; }
         untouch(); navigate(backTo);
       });
     }
@@ -11201,24 +11171,68 @@
       }
       // ── La barre d'ajout (Ctrl L) : un article du catalogue au prix du client, un code-barres, ou une ligne libre ──
       const ajout = $('#ed-ajout');
-      // (audit #30, MET1-1) La douchette lit les codes à la suite : chaque lecture ajoute son article (+1 sur la dernière ligne
-      // s'il y est déjà, le palier suivant la quantité) et le curseur RESTE dans la barre — sinon le code suivant s'écrivait
-      // dans la quantité de la ligne d'avant (6 190 000 000 201 unités).
-      function ajouterParCode(it) {
-        const d = doc.lines[doc.lines.length - 1];
-        if (d && d.itemId === it.id && Number.isFinite(Number(d.qty))) {
+      // (audit #30, MET1-1) La douchette lit les codes à la suite : chaque lecture ajoute son article (+1 sur sa ligne s'il y est déjà, le palier
+      // suivant la quantité) et le curseur RESTE dans la barre — sinon le code suivant s'écrivait dans la quantité de la ligne d'avant
+      // (6 190 000 000 201 unités). (1.390.400) Sa ligne, où qu'elle soit : seule la dernière comptait, et deux articles scannés en alternance en
+      // faisaient autant que de scans. Une ligne partie avec un bon de livraison ne se touche pas. `combien` : le poids d'une étiquette de balance.
+      function ajouterParCode(it, combien = 1) {
+        const d = ligneDeLArticle(doc.lines, it, l => l.fromBon);
+        if (d) {
           const avant = Number(d.qty);
-          d.qty = avant + 1;
+          d.qty = C.round3(avant + combien);
           suivrePalier(d, avant);
-          touch(); drawLines();
         } else {
-          const prix = C.prixArticlePour(data, it, doc.clientId, doc.date, 1);
-          doc.lines.push({ qty: 1, ...depuisCatalogue(it) });
-          if (prix.source === 'palier') delete doc.lines[doc.lines.length - 1].prixManuel;
-          touch(); drawLines();
+          const l = { qty: combien, ...depuisCatalogue(it) };
+          doc.lines.push(l);
+          suivrePalier(l, 1); // une étiquette de balance : 12,5 kg prennent le prix par quantité
         }
-        if (ajout) ajout.focus();
+        montrerLaLigne(d || doc.lines[doc.lines.length - 1]);
       }
+      function montrerLaLigne(l) {
+        touch(); drawLines();
+        const tr = linesBody && $(`tr[data-i="${doc.lines.indexOf(l)}"]`, linesBody);
+        if (tr) tr.scrollIntoView({ block: 'nearest' });
+        // Le curseur reste où il était (une note qu'on écrivait) ; sa case redessinée, il va dans la barre.
+        if (ajout && (!document.activeElement || document.activeElement === document.body)) ajout.focus();
+      }
+      // (1.390.400, Skander ; docs/scannette.md) Une unité scannée sur une facture ou un bon : son article, et elle avec. Elle prend la place d'une
+      // unité dont le numéro n'est pas encore choisi, s'il y en a une ; sinon la ligne en compte un de plus. Elle sort à l'enregistrement de la pièce.
+      const scanneesIci = []; // depuis l'ouverture de la page, dans l'ordre : ce que « Annuler » et Ctrl Z rendent
+      function rendreLUnite(id) {
+        const x = serialById(id), siennes = unitesScannees.get(doc.id);
+        if (siennes) siennes.delete(id);
+        if (!x || x.status !== 'vendu' || x.outDocId !== doc.id) return false;
+        Object.assign(x, { status: 'stock', outDate: '', outDocId: '', clientId: '' });
+        return true;
+      }
+      function ajouterLUnite(x, it) {
+        if (!(isInv || doc.type === 'livraison') || !peutChoisirSeries()) return ajouterParCode(it);
+        if (seriesDe(it).some(y => y.id === x.id)) return toast(`Le numéro ${x.serial} est déjà sur cette pièce.`);
+        if (x.status !== 'stock') return toast(`Le numéro ${x.serial} ${ouEstLUnite(x)} : rien n'est ajouté.`, true);
+        const place = seriesDe(it).length < unitesDe(it);
+        unitesScannees.set(doc.id, (unitesScannees.get(doc.id) || new Set()).add(x.id)); scanneesIci.push(x.id);
+        if (place) montrerLaLigne(ligneDeLArticle(doc.lines, it)); else ajouterParCode(it);
+      }
+      // (1.390.400 ; docs/scannette.md) Où que soit le curseur sur la pièce.
+      let fermerLaListe = () => {}; // celle de la barre, que le code y a ouverte : elle cachait la ligne ajoutée
+      const scanSurElle = code => { fermerLaListe(); scanSurUnePiece(code, ajouterParCode, ajouterLUnite); };
+      if (ajout) ecouterLaDouchette(ajout, scanSurElle, null, true);
+      // (1.390.400 ; docs/scannette.md, « Au téléphone ») L'appareil photo lit, la pièce fait ce qu'elle fait d'une douchette. Une date dans une période
+      // clôturée se dit avant : la pièce ne s'enregistrerait pas.
+      if (ajout) scannerLaPiece = () => {
+        if (closedBlock(doc.date, 'Cette pièce')) return;
+        const sorties = (isInv || doc.type === 'livraison') && peutChoisirSeries(), parNumero = l => sorties && !!(C.itemOfLine(l, data) || {}).serialized;
+        scannerUnePiece({
+          titre: C.titreDePiece(doc, company()), sous: doc.clientId || doc.passage ? nomClientPiece(doc) : '', cur, lignes: () => doc.lines, lire: scanSurElle, prendre: it => ajouterParCode(it),
+          note: sorties ? 'Un numéro de série ajoute son article, et choisit ce numéro.' : '',
+          // Une ligne partie avec un bon de livraison, ou dont chaque unité a son numéro, ne se compte pas ici.
+          plus: l => ({ fige: parNumero(l) || !!l.fromBon, serie: parNumero(l), choisis: parNumero(l) ? seriesDe(C.itemOfLine(l, data)).filter(partDici).length : 0 }),
+          change: (l, avant) => { if (Number(l.qty) > 0) { suivrePalier(l, avant); montrerLaLigne(l); } else { touch(); drawLines(); } },
+          redessiner: () => { touch(); drawLines(); },
+          // Le brouillon s'est gardé seul entre-temps : l'unité est déjà sortie avec lui, elle revient en stock.
+          photo: () => { const n = scanneesIci.length; return () => { if (scanneesIci.splice(n).filter(rendreLUnite).length) save(true); }; },
+        });
+      };
       // (1.390.109, MET1-1) Une rafale de chiffres tapés en quelques millisecondes dans une QUANTITÉ, finie par Entrée, est une
       // lecture de douchette qui a trouvé le curseur dans la ligne (après un article choisi par son nom) : la quantité revient
       // à ce qu'elle était, et le code repart dans la barre d'ajout. Personne ne tape huit chiffres à moins de 60 ms d'écart.
@@ -11257,6 +11271,9 @@
         const i = doc.lines.length - 1;
         const f = $(`tr[data-i="${i}"] ${texte ? 'input[data-k=qty]' : 'input[data-k=label]'}`, linesBody); if (f) { f.focus(); if (f.select) f.select(); }
       }
+      const art = artAPoser && data.catalog.find(c => c.id === artAPoser.article && !c.archived), unite = art && serialById(artAPoser.unite);
+      if (art) drawLines(); // la ligne vide du départ cède sa place
+      if (unite && unite.itemId === art.id) ajouterLUnite(unite, art); else if (art) ajouterArticle(art);
       if (ajout) {
         // (1.357.1) `creerA` : « Créer l'article « … » » ne se propose pas quand un article porte déjà ce nom (Croissant tapé,
         // la prestation Croissant au-dessus : créer en ferait un double) — la règle de `propositionsCatalogue`, celle des lignes.
@@ -11267,7 +11284,7 @@
         const idxLibre = () => montres.length + (creerA ? 1 : 0);
         const dernierA = idxLibre;
         const creerDepuisBarre = t => { ajout.value = ''; fermerA(); catalogForm(articleNeuf(nomOuCode(t)), it => { if (it) ajouterArticle(it); }, { creation: true, titre: motsCatalogue().nouveau }); };
-        const fermerA = () => { if (popA) popA.fermer(); popA = null; };
+        const fermerA = fermerLaListe = () => { if (popA) popA.fermer(); popA = null; };
         const dessinerA = () => {
           const brut = ajout.value.trim();
           const p = propositionsCatalogue(data.catalog, brut, true, true);
@@ -11285,7 +11302,7 @@
             ${montres.map((c, i) => {
               const pr = C.prixArticlePour(data, c, doc.clientId, doc.date, 1);
               const v = ventes.get(c.id);
-              const sous = [c.code ? h(c.code) : '', c.unit ? h(c.unit) : '', pr.source === 'promo' ? `promotion${pr.liste ? ` (${h(pr.liste)})` : ''}` : pr.source === 'liste' ? `prix du client${pr.liste ? ` (${h(pr.liste)})` : ''}` : pr.source === 'palier' ? 'prix au palier' : c.tracked ? '' : ({ produits: 'produit fabriqué', marchandises: 'marchandise' })[C.natureDeLArticle(c)] || 'prestation', palierDuChoix(c), v ? `la dernière fois : ${C.money(v.pu, null, C.decimalsFor(v.cur))}` : ''].filter(Boolean).join(' · ');
+              const sous = [c.code ? h(c.code) : '', c.unit ? h(C.uniteDite(c.unit)) : '', pr.source === 'promo' ? `promotion${pr.liste ? ` (${h(pr.liste)})` : ''}` : pr.source === 'liste' ? `prix du client${pr.liste ? ` (${h(pr.liste)})` : ''}` : pr.source === 'palier' ? 'prix au palier' : c.tracked ? '' : ({ produits: 'produit fabriqué', marchandises: 'marchandise' })[C.natureDeLArticle(c)] || 'prestation', palierDuChoix(c), v ? `la dernière fois : ${C.money(v.pu, null, C.decimalsFor(v.cur))}` : ''].filter(Boolean).join(' · ');
               return `<button type="button" class="aj-o${i === selA ? ' sel' : ''}" data-aj="${i}"><span class="aj-n"><b>${h(c.label)}</b><small>${sous}</small></span>${c.tracked ? `<span class="aj-st ${C.stockOf(data, c.id).qty > 0 ? 'ok' : 'alerte'}">en stock : ${pct(C.stockOf(data, c.id).qty)}</span>` : '<span></span>'}<span class="aj-p">${prixAffiche(c)} <small>HT</small></span></button>`;
             }).join('')}
             ${brut ? `${creerA ? `<button type="button" class="aj-o aj-cr${selA === montres.length ? ' sel' : ''}" data-aj-cr>${lfIc('ajout', 15, 2.4)}<b>Créer ${h(mc.le)} « ${h(brut)} »…</b></button>` : ''}
@@ -11421,6 +11438,12 @@
         const o = JSON.parse(json);
         Object.keys(doc).forEach(k => { delete doc[k]; });
         Object.assign(doc, o);
+        // (1.390.400) La ligne d'une unité scannée s'en va : son numéro aussi, la dernière scannée d'abord.
+        const rendues = [...scanneesIci].reverse().filter(id => {
+          const x = serialById(id), it = x && partDici(x) && data.catalog.find(c => c.id === x.itemId);
+          return it && seriesDe(it).length > unitesDe(it) && scanneesIci.splice(scanneesIci.indexOf(id), 1) && rendreLUnite(id);
+        });
+        if (rendues.length) save(true);
         cur = docCur(doc);
         relireDelai();
         $$('[name]', head).forEach(el => {
@@ -14274,7 +14297,7 @@
     // champs. Seulement ici, et pour ce qui se revend tel quel : ce qu'on crée en pleine vente n'a pas été compté (la tuile dirait
     // « Rupture » tout de suite), et ce qu'on fabrique sort d'une recette.
     const suiviPropose = !item && !opts.comptoir && C.moduleOn(data, 'stock') && !pageCachee('stock') && C.natureProposee(company(), false) === 'marchandises';
-    const it = item || articleNeuf(suiviPropose ? { tracked: true } : undefined);
+    const it = item || articleNeuf({ ...(suiviPropose ? { tracked: true } : {}), ...(opts.code ? { code: opts.code } : {}) });
     // (1.356.0) La nature d'une fiche NEUVE se propose (le métier, puis le comptoir : `natureProposee`) ; une fiche existante
     // sans nature montre ce qu'elle est — une prestation, vendue au 706 — tant qu'on ne l'a pas choisie.
     const natureParDefaut = neuf ? C.natureProposee(company(), !!opts.comptoir) : 'services';
@@ -14286,7 +14309,7 @@
       <form id="kf" class="grid-2">
         <label class="field span-2 obligatoire">${lbl('Désignation', 'cat.catalog')}<input type="text" name="label" value="${h(it.label)}"></label>
         <label class="field span-2">${lbl('Description', 'cat.description')}<textarea name="description">${h(it.description || '')}</textarea></label>
-        <label class="field">${lbl('Code-barres ou référence', 'cat.code')}<input type="text" name="code" id="cat-code" data-attend-code value="${h(it.code || '')}" autocomplete="off" spellcheck="false" placeholder="Scanne ou tape la référence"></label>
+        <label class="field">${lbl('Code-barres ou référence', 'cat.code')}<span class="champ-scan"><input type="text" name="code" id="cat-code" data-attend-code value="${h(it.code || '')}" autocomplete="off" spellcheck="false" placeholder="Scanne ou tape la référence">${boutonScanCase('cat-scan')}</span></label>
         ${/* (plateforme, 05/10/2026) La famille : les onglets de la caisse tactile ; celles déjà données sont proposées. */''}
         <label class="field">${lbl('Famille', 'cat.famille')}<input type="text" name="famille" id="cat-famille" value="${h(it.famille || '')}" list="cat-familles" autocomplete="off" placeholder="${h(C.exempleFamilles(company().activity))}"><datalist id="cat-familles">${[...new Set((data.catalog || []).map(c => String(c.famille || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')).map(f => `<option value="${h(f)}">`).join('')}</datalist></label>
         ${/* (1.390.370) La photo de la tuile, à la caisse : seulement là où la caisse s'ouvre. */''}${bridge.choisirPhotoArticle && !pageCachee('caisse')
@@ -14417,6 +14440,7 @@
         drawKit();
         // Une douchette tape le code PUIS Entrée : dans une fenêtre, Entrée enregistrerait une fiche à
         // moitié remplie. Ici Entrée passe au champ suivant, comme on l'attend d'un scan.
+        $('#cat-scan', root).onclick = () => scannerUnCode('Code de l\'article', $('[name=label]', root).value, 'Le code lu se met dans la fiche de l\'article.', $('#cat-code', root), code => { const c = $('#cat-code', root); c.value = code; c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true })); });
         $('#cat-code', root).addEventListener('keydown', e => {
           if (e.key !== 'Enter') return;
           e.preventDefault(); e.stopPropagation();
@@ -15199,7 +15223,7 @@
       // (10.14.0) : la colonne dit ce qui s'IMPRIMERA, et le taux de l'article reste lisible au survol.
       { key: 'vat', label: 'TVA', r: true, val: c => Number(c.vatRate) || 0, get: c => C.assujettiTVA(company()) || !(Number(c.vatRate) > 0) ? c.vatRate + ' %'
         : `<span title="${h(`Taux de l'article : ${c.vatRate} %. Ton régime (${C.regimeOf(company()).court.toLowerCase()}) ne facture pas de TVA : tes pièces le portent à 0 %.`)}">0 %</span>` },
-      { key: 'unit', label: 'Unité', asc: true, val: c => (c.unit || '').toLowerCase(), get: c => h(c.unit || '') },
+      { key: 'unit', label: 'Unité', asc: true, val: c => (c.unit || '').toLowerCase(), get: c => h(C.uniteDite(c.unit)) },
       { key: 'stock', label: 'Stock', r: true, val: c => c.tracked ? C.stockOf(data, c.id).qty : -Infinity, get: c => {
         if (C.estKit(c)) {
           const n = C.kitsPossibles(data, c);
@@ -15208,7 +15232,7 @@
         if (!c.tracked) return '<span class="muted">—</span>';
         const st = C.stockOf(data, c.id);
         const cls = st.negative ? 'warn-text' : st.low ? 'warn-text' : '';
-        return `<span class="${cls}"><strong>${pct(st.qty)}</strong>${c.unit ? ' ' + h(C.uniteAccordee(st.qty, c.unit)) : ''}</span>${st.negative ? '<div class="small warn-text">négatif</div>' : st.low ? '<div class="small warn-text">sous le seuil</div>' : ''}`;
+        return `<span class="${cls}"><strong>${pct(st.qty)}</strong>${uniteHtml(st.qty, c.unit)}</span>${st.negative ? '<div class="small warn-text">négatif</div>' : st.low ? '<div class="small warn-text">sous le seuil</div>' : ''}`;
       } }
     ];
     // (1.318.0) Les articles archivés vivent à part (« Archivés », en haut) : ils ne se vendent plus, leur stock et leurs pièces restent.
@@ -16138,7 +16162,7 @@
           <div class="panel"><h2>${termine ? 'Ce qu\'il facturait' : 'Ce qui sera facturé'} ${info('contrat.lignes')}</h2>
             ${(r.lines || []).length ? `<div class="scroll-x"><table class="list compact" id="c-lignes"><thead><tr><th>Désignation</th><th class="r">Qté</th><th>Unité</th><th class="r">P.U. HT</th><th class="r">TVA</th><th class="r">Total HT</th></tr></thead><tbody>
               ${t.lines.map(l => `<tr><td><strong>${h(C.fillTemplate(l.label, { mois: C.monthLabel(r.nextDate) }))}</strong>${l.description ? `<div class="small muted">${h(l.description)}</div>` : ''}</td>
-                <td class="r nw">${h(String(l.qty))}</td><td>${h(l.unit || '')}</td><td class="r nw">${C.money(l.unitPrice, cur)}</td><td class="r nw">${l.vatRate} %</td><td class="r nw">${C.money(l.ht, cur)}</td></tr>`).join('')}
+                <td class="r nw">${h(String(l.qty))}</td><td>${h(C.uniteDite(l.unit))}</td><td class="r nw">${C.money(l.unitPrice, cur)}</td><td class="r nw">${l.vatRate} %</td><td class="r nw">${C.money(l.ht, cur)}</td></tr>`).join('')}
             </tbody></table></div>` : '<div class="empty">Aucune ligne. Clique sur « Modifier » pour en ajouter.</div>'}
           </div>
           <div class="panel"><h2>Factures de ce contrat ${info('contrat.factures')}</h2><div id="c-docs"></div></div>
@@ -17526,10 +17550,11 @@
     root.dataset.sur = location.hash;
     // (1.390.389) Au téléphone, pas de touche Échap : une croix ferme la recherche, et le pied ne parle pas de touches (le
     // Cabinet le disait déjà ainsi).
-    const palTel = matchMedia('(max-width: 760px)').matches;
+    const palTel = matchMedia('(max-width: 760px)').matches, palScan = palTel && scanneAuTelephone();
     // (maquette barre V3 « la recherche ») Le champ et sa loupe, les résultats rangés par groupe, l'aide du clavier au pied.
-    root.innerHTML = `<div class="palette pal-v3" role="dialog" aria-label="Rechercher"><div class="pal-champ">${lfIc('recherche', 18)}<input type="text" id="pal-q" placeholder="Une pièce, un client, un montant, un réglage…" autocomplete="off" spellcheck="false" aria-label="Rechercher">${palTel ? `<button type="button" class="pal-fermer" aria-label="Fermer la recherche">${lfIc('fermer', 20, 2)}</button>` : '<kbd>Échap</kbd>'}</div><div class="results" id="pal-res"></div><div class="hint">${palTel ? 'Touche un résultat pour l\'ouvrir' : '<kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ouvrir · <kbd>Échap</kbd> fermer'}</div></div>`;
+    root.innerHTML = `<div class="palette pal-v3" role="dialog" aria-label="Rechercher"><div class="pal-champ">${lfIc('recherche', 18)}<input type="text" id="pal-q" placeholder="${palScan ? 'Chercher, ou scanner…' : palTel ? 'Chercher…' : 'Une pièce, un client, un montant, un réglage…'}" autocomplete="off" spellcheck="false" aria-label="Rechercher">${palTel ? `${palScan ? `<button type="button" class="pal-scan" aria-label="Scanner un code-barres">${lfIc('scanner', 21)}</button>` : ''}<button type="button" class="pal-fermer" aria-label="Fermer la recherche">${lfIc('fermer', 20, 2)}</button>` : '<kbd>Échap</kbd>'}</div><div class="results" id="pal-res"></div><div class="hint">${palTel ? 'Touche un résultat pour l\'ouvrir' : '<kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ouvrir · <kbd>Échap</kbd> fermer'}</div></div>`;
     if (palTel) $('.pal-fermer', root).onclick = closePalette;
+    if (palScan) $('.pal-scan', root).onclick = () => { closePalette(); scannerPhoto(); };
     const cur = company().currency;
     const actions = aLeurRang([
       ['Nouveau devis', () => navigate('#/doc/new/devis')], ['Nouvelle facture', () => navigate('#/doc/new/facture')], ['Nouvel avoir', () => navigate('#/doc/new/avoir')],
@@ -17678,7 +17703,7 @@
     const groupeDe = x => x.kind === 'Me guider' || x.kind === 'Aide' ? x.kind
       : x.kind === 'Action' ? (/^(Nouve|Importer|Revoir|Ta facture|Entrée|Mouvement|Émettre|Payer|Établir|Remettre|Approuver|Combien)/.test(x.main) ? 'Actions' : 'Pages') : 'Clients et pièces';
     const iconeDe = x => ({ 'Me guider': 'guide', Aide: 'aide', Actions: 'ajout', Pages: 'pages' })[groupeDe(x)]
-      || (/^(Client|Fournisseur|Salarié)$/.test(x.kind) ? 'personne' : x.kind === 'Prestation' ? 'etiquette' : 'piece');
+      || (/^(Client|Fournisseur|Salarié)$/.test(x.kind) ? 'personne' : /^(Prestation|Numéro de série)$/.test(x.kind) ? 'etiquette' : 'piece');
     let sel = 0, shown = [];
     const input = $('#pal-q'), res = $('#pal-res');
     const draw = dansUnLot(() => {
@@ -17701,6 +17726,9 @@
       const aides = q ? aidesPour(words) : [];
       shown = q ? [...trouves.slice(0, 12 - guides.length), ...guides, ...aides].slice(0, 12)
         : [...recentes.slice(0, 6), ...actions.slice(0, 4)];
+      // (1.390.400 ; docs/scannette.md) Un code exact, tapé ou scanné : ce qu'il porte vient en premier, et s'ouvre dans la fiche de la scannette.
+      const exact = q ? trouveParCode(input.value) : null;
+      if (exact) shown = [exact, ...shown.filter(x => x.kind !== exact.kind || x.main !== exact.main)].slice(0, 12);
       // Un extrait se DIT (9.4.7) : douze lignes sur deux cents, sans un mot, se lisent comme tout
       // ce que l'application connaît.
       const total = q ? trouves.length + guides.length + aides.length : 0;
@@ -17718,7 +17746,7 @@
       res.innerHTML = shown.length ? shown.map((x, i) => {
         const g = groupeDe(x), titre = i === 0 || groupeDe(shown[i - 1]) !== g ? `<span class="menu-titre">${h(g)}</span>` : '';
         const d = [g === 'Clients et pièces' ? x.kind : '', x.amt].filter(Boolean).join(' · ');
-        return `${titre}<div class="res ${i === sel ? 'sel' : ''}" data-i="${i}"><span class="ic">${lfIc(iconeDe(x), 17)}</span><span class="main">${h(x.main)}${x.sub ? `<span class="sub">${h(x.sub)}</span>` : ''}</span>${d ? `<span class="amt">${h(d)}</span>` : ''}${i === sel && !palTel ? '<kbd>↵</kbd>' : ''}</div>`;
+        return `${titre}<div class="res ${i === sel ? 'sel' : ''}" data-i="${i}"><span class="ic">${lfIc(iconeDe(x), 17)}</span><span class="main">${h(x.main)}${x.sub ? ` <span class="sub">${h(x.sub)}</span>` : ''}</span>${d ? `<span class="amt">${h(d)}</span>` : ''}${i === sel && !palTel ? '<kbd>↵</kbd>' : ''}</div>`;
       }).join('') : `<div class="pal-vide"><b>Rien ne s'appelle « ${h(input.value.trim())} »</b><span>Ni page, ni client, ni pièce. Vérifie l'orthographe, ou cherche par numéro (FAC-2026-142) ou par matricule.</span></div>`;
       $$('.res[data-i]', res).forEach(el => el.onclick = () => { closePalette(); shown[Number(el.dataset.i)].run(); });
     });
@@ -18713,12 +18741,12 @@
   // Les écarts entre la facture et les réceptions (brique 88), en phrases : ce qui diffère, de combien.
   function ecartsReceptionsHtml(ecarts, cur) {
     if (!ecarts.length) return '';
-    const u = e => e.unit ? ' ' + h(e.unit) : '';
+    const u = (e, n) => e.unit ? ' ' + h(C.uniteAccordee(n, e.unit)) : '';
     const phrase = e => e.genre === 'absente'
-      ? `<b>${h(e.label)}</b> : ${pct(e.recu)}${u(e)} reçu${e.recu > 1 ? 's' : ''}, absent de la facture`
+      ? `<b>${h(e.label)}</b> : ${pct(e.recu)}${u(e, e.recu)} à la réception, rien sur la facture`
       : e.genre === 'quantite'
-        ? `<b>${h(e.label)}</b> : ${pct(e.facture)}${u(e)} facturé${e.facture > 1 ? 's' : ''}, ${pct(e.recu)} reçu${e.recu > 1 ? 's' : ''} (${pct(C.round3(Math.abs(e.facture - e.recu)))} ${e.facture > e.recu ? 'de plus' : 'de moins'})`
-        : `<b>${h(e.label)}</b> : facturé ${h(C.money(e.facture, cur))}${e.unit ? ' le ' + h(e.unit) : ' l\'unité'}, commandé à ${h(C.money(e.commande, cur))}`;
+        ? `<b>${h(e.label)}</b> : ${pct(e.facture)}${u(e, e.facture)} sur la facture, ${pct(e.recu)} à la réception (${pct(C.round3(Math.abs(e.facture - e.recu)))} ${e.facture > e.recu ? 'de plus' : 'de moins'})`
+        : `<b>${h(e.label)}</b> : facturé ${h(C.money(e.facture, cur))}${e.unit && e.unit !== 'u' ? ' le ' + h(e.unit) : ' l\'unité'}, commandé à ${h(C.money(e.commande, cur))}`;
     return `<div class="warn-box" id="b-ecarts-box"><b>${ecarts.length > 1 ? ecarts.length + ' écarts' : 'Un écart'} avec les réceptions</b> ${info('cf.ecarts')}<ul class="mt">${ecarts.map(e => `<li>${phrase(e)}</li>`).join('')}</ul>
       <div class="small">La facture s'enregistre telle que le fournisseur l'a émise : un écart se règle avec lui (un avoir, la livraison du reste).</div></div>`;
   }
@@ -18905,14 +18933,14 @@
       <div class="panel"><h2>Lignes ${info('cf.lignes')}</h2>
         ${figee ? `<p class="small muted mb" id="cf-figee">${recue ? 'Cette commande a déjà reçu de la marchandise : ses lignes ne changent plus (ses réceptions s\'y rattachent ligne par ligne).'
           : 'Cette commande a une réception en préparation : ses lignes ne changent plus tant qu\'elle existe (elle s\'y rattache ligne par ligne). Pour les modifier, supprime d\'abord cette réception.'}</p>` : `<div class="catalog-pick"><div id="cf-cat">${combo({ items: [], placeholder: 'Ajouter depuis le catalogue…', search: 'Rechercher un article…', add: '+ Nouvel article' })}</div>
-          <button class="btn btn-sm" id="cf-add">+ Ligne libre</button></div>`}
+          <button class="btn btn-sm" id="cf-add">+ Ligne libre</button>${boutonScanner('cf-scanner', 'tel-seul')}</div>`}
         <div class="lignes-cadre"><table class="lines-edit buy-lines"><thead><tr><th>Désignation</th><th class="r" style="width:70px">Qté</th><th style="width:96px">Unité</th><th class="r" style="width:104px">${quoi === 'demande' ? 'Prix répondu HT' : 'P.U. HT'}</th><th style="width:68px">TVA</th><th class="r" style="width:108px">Total HT</th><th style="width:36px"></th></tr></thead>
           <tbody id="cf-lines"></tbody></table></div>
         <div id="cf-accord"></div>
       </div>
       ${suivi && suivi.receptions.length ? `<div class="panel" id="receptions-panel"><h2>Réceptions ${info('cf.receptions')}</h2>
         <div class="scroll-x"><table class="list compact"><thead><tr><th>Désignation</th><th class="r">Commandé</th><th class="r">Reçu</th><th class="r">Reste</th></tr></thead><tbody>
-          ${suivi.lignes.filter(x => x.commandee > 0 || x.recue > 0).map(x => `<tr><td>${h(x.label || '—')}${x.unit ? ` <span class="small muted">(${h(x.unit)})</span>` : ''}</td>
+          ${suivi.lignes.filter(x => x.commandee > 0 || x.recue > 0).map(x => `<tr><td>${h(x.label || '—')}${x.unit ? ` <span class="small muted">(${h(C.uniteDite(x.unit))})</span>` : ''}</td>
             <td class="r num">${pct(x.commandee)}</td><td class="r num">${pct(x.recue)}${x.enPreparation ? `<div class="small muted">+ ${pct(x.enPreparation)} en préparation</div>` : ''}</td>
             <td class="r num">${x.enPlus ? `<span class="warn-text">${pct(x.enPlus)} de plus</span>` : pct(x.reste)}</td></tr>`).join('')}
         </tbody></table></div>
@@ -18922,7 +18950,7 @@
       </div>` : ''}
       ${groupe && groupe.demandes.length > 1 ? `<div class="panel" id="cf-comparer"><h2>Les réponses des fournisseurs ${info('cf.comparer')}</h2>
         <div class="scroll-x"><table class="list compact"><thead><tr><th>Désignation</th><th class="r">Qté</th>${groupe.demandes.map(d => `<th class="r">${d.id === o.id ? h(supplierName(d.supplierId)) : `<a href="#/commandef/${h(d.id)}">${h(supplierName(d.supplierId))}</a>`}</th>`).join('')}</tr></thead><tbody>
-          ${groupe.lignes.map(l => `<tr><td>${h(l.label || '—')}</td><td class="r num">${pct(l.qty)}${l.unit ? ` <span class="small muted">${h(l.unit)}</span>` : ''}</td>${l.prix.map((v, j) => `<td class="r num nw">${v === null ? '<span class="muted">sans réponse</span>' : j === l.meilleur ? `<b>${h(C.money(v, company().currency))}</b>` : h(C.money(v, company().currency))}</td>`).join('')}</tr>`).join('')}
+          ${groupe.lignes.map(l => `<tr><td>${h(l.label || '—')}</td><td class="r num">${pct(l.qty)}${uniteHtml(l.qty, l.unit)}</td>${l.prix.map((v, j) => `<td class="r num nw">${v === null ? '<span class="muted">sans réponse</span>' : j === l.meilleur ? `<b>${h(C.money(v, company().currency))}</b>` : h(C.money(v, company().currency))}</td>`).join('')}</tr>`).join('')}
           <tr><td colspan="2"><b>Total HT</b></td>${groupe.totaux.map(t => `<td class="r num nw">${!t.complete ? '<span class="muted">incomplète</span>' : t.id === groupe.moinsCher ? `<b>${h(C.money(t.totalHT, company().currency))}</b>` : h(C.money(t.totalHT, company().currency))}</td>`).join('')}</tr>
           <tr><td colspan="2"></td>${groupe.totaux.map(t => `<td class="r"><button class="btn btn-sm" data-commander="${h(t.id)}">Commander chez ${h(supplierName(t.supplierId))}</button></td>`).join('')}</tr>
         </tbody></table></div>
@@ -19021,11 +19049,12 @@
       if (cfCat && !nomOuCode(q).label && q) cfCat.rouvrir();
     }, { creation: true, titre: 'Nouvel article' });
     // (1.390.386, S5) Le même code relu à la suite ajoute 1 à sa ligne, comme sur une facture de vente.
-    const ajouterArticleCF = (it, parCode) => {
-      const d = o.lines[o.lines.length - 1];
-      if (parCode && d && d.itemId === it.id && Number.isFinite(Number(d.qty))) d.qty = C.round3(Number(d.qty) + 1);
-      else if (o.lines.length === 1 && !d.label && !Number(d.unitPrice)) o.lines[0] = ligneArticle(it);
-      else o.lines.push(ligneArticle(it));
+    // (1.390.400) Sa ligne, où qu'elle soit ; `combien` : le poids d'une étiquette de balance.
+    const ajouterArticleCF = (it, parCode, combien = 1) => {
+      const d = parCode && ligneDeLArticle(o.lines, it), seule = o.lines.length === 1 && !o.lines[0].label && !Number(o.lines[0].unitPrice);
+      if (d) d.qty = C.round3(Number(d.qty) + combien);
+      else if (seule) o.lines[0] = ligneArticle(it, combien);
+      else o.lines.push(ligneArticle(it, combien));
       touch(); dessinerLignes();
     };
     const choixCF = () => choixArticles(data.catalog, { sous: c => (c.tracked ? 'suivi en stock' : c.description || '') });
@@ -19072,6 +19101,11 @@
     const cfFournisseur = bindCombo($('[data-combo=supplierId]'), { items: fournisseursCF(o.supplierId), placeholder: '— Choisir un fournisseur —', onPick: v => { o.supplierId = v; touch(); avantCF(); },
       // (plateforme) 1.80.0 — la fiche naît nommée de ce qu'on a tapé, et la commande la prend.
       onAdd: saisi => supplierForm(null, sup => { cfFournisseur.setItems(fournisseursCF(), sup.id); o.supplierId = sup.id; touch(); avantCF(); }, { name: saisi }) });
+    // (1.390.400 ; docs/scannette.md) Où que soit le curseur sur la commande.
+    const scanSurCF = code => scanSurUnePiece(code, (it, combien) => ajouterArticleCF(it, true, combien));
+    if ($('#cf-cat')) { ecouterLaDouchette($('#cf-cat'), scanSurCF, null, true); preparerLeScanner(); }
+    if ($('#cf-scanner')) $('#cf-scanner').onclick = () => scannerUnePiece({ titre: titreCF, sous: (supplierById(o.supplierId) || {}).name || '', cur, lignes: () => o.lines, lire: scanSurCF, prendre: it => ajouterArticleCF(it, true),
+      change: () => { touch(); dessinerLignes(); }, redessiner: () => { touch(); dessinerLignes(); } });
     if ($('#cf-cat')) cfCat = bindCombo($('.combo', $('#cf-cat')), {
       reset: true, douchette: true, placeholder: 'Ajouter depuis le catalogue…',
       items: choixCF(),
@@ -19305,15 +19339,25 @@
   //     confirme jamais une question (une réception partait sans l'article qu'on venait de scanner) ;
   //   - la page attend des codes (`ecouterLaDouchette`) : elle les lit, où que soit le curseur, et la case où le code vient de s'écrire reprend
   //     ce qu'elle disait. L'écoute s'arrête quand `repere` quitte la page ; `actif` : cette partie-là se voit (l'onglet Inventaire du stock) ;
-  //   - une case qui attend un code (`data-attend-code`, une liste qui cherche) le garde.
+  //   - une case qui attend un code (`data-attend-code`, une liste qui cherche) le garde ;
+  //   - partout ailleurs (1.390.400 ; docs/scannette.md) : la fiche compacte dit ce que porte le code (`montrerLeCode`, app-2.js). Le scan suivant la
+  //     remplace : c'est la seule fenêtre qui attend un article.
+  //   - (1.390.400) une pièce qu'on écrit (`piece`) : l'article s'ajoute, ou un de plus sur sa ligne (`scanSurUnePiece`). Là, seule une rafale qui
+  //     ressemble à un code est prise : une désignation, un prix de huit chiffres se tapent.
   const quiAttend = [];
-  function ecouterLaDouchette(repere, lire, actif) { quiAttend.push({ repere, lire, actif }); }
+  function ecouterLaDouchette(repere, lire, actif, piece) { quiAttend.push({ repere, lire, actif, piece }); }
   const RIEN_LU = { a: -1e9, code: '', champ: null, avant: '' };
   let rafaleLue = RIEN_LU, caseTenue = null;
   const caseDuCurseur = () => { const c = document.activeElement; return c && c.matches('input, textarea, select') ? c : null; };
   const tenirLaCase = () => { const c = caseDuCurseur(); caseTenue = c && { champ: c, valeur: c.value }; };
-  // Ce qu'une main ne tape pas : le code d'un article connu, celui d'une étiquette (8 à 14 chiffres), une référence en capitales et en chiffres.
-  const ressembleAUnCode = t => { const k = C.normCode(t); return /^\d{8,14}$/.test(k) || /^(?=.*\d)[A-Z0-9][A-Z0-9_./-]{5,}$/.test(String(t).trim()) || !!C.articleParCode(data, k); };
+  // Ce qu'une main ne tape pas : ce qu'on connaît (un article, un numéro de série, un ticket), le code d'une étiquette (8 à 14 chiffres), une
+  // référence en capitales et en chiffres.
+  const ressembleAUnCode = t => { const k = C.normCode(t); return /^\d{8,14}$/.test(k) || /^(?=.*\d)[A-Z0-9][A-Z0-9_./-]{5,}$/.test(String(t).trim()) || !!C.lireUnCode(data, k); };
+  // La fiche compacte est la fenêtre du dessus.
+  const ficheScannee = () => { const l = $('#modal-root').lastElementChild; return !!(l && l.querySelector(':scope > .scan-fiche')); };
+  // Un code, et pas dans une case qui en attend un. Ailleurs qu'à la caisse : son écran a sa douchette.
+  const codeAPrendre = lu => !(lu.champ && lu.champ.matches('[data-attend-code], .combo-q')) && ressembleAUnCode(lu.code);
+  const scanLibre = lu => !document.body.classList.contains('mode-caisse') && codeAPrendre(lu);
   // La case reprend ce qu'elle disait. Une liste filtrée pendant la frappe se redessine : la case est une autre, sous le même nom.
   function rendreLaCase(champ, avant) {
     const ici = champ && (champ.isConnected ? champ : champ.id ? document.getElementById(champ.id) : null);
@@ -19351,23 +19395,113 @@
     if (k !== 'Enter') return;
     const lu = rafaleLue, rapide = e.timeStamp - lu.a < 200 && lu.code.trim().length >= 4;
     rafaleLue = RIEN_LU;
-    if ($('#modal-root').children.length) { codeDansUneFenetre(e, lu, rapide); return; }
-    if (!$('#palette-root').hidden) return;
     for (let i = quiAttend.length - 1; i >= 0; i--) if (!quiAttend[i].repere.isConnected) quiAttend.splice(i, 1);
-    const page = quiAttend.filter(x => !x.actif || x.actif()).pop();
-    if (!page) return;
+    // La fenêtre du dessus attend une réponse ; deux attendent un article : un mouvement de stock, un transfert.
+    const haut = $('#modal-root').lastElementChild, enFenetre = haut && quiAttend.filter(x => haut.contains(x.repere)).pop();
+    if (haut && !(rapide && (ficheScannee() || (enFenetre && codeAPrendre(lu))))) { codeDansUneFenetre(e, lu, rapide); return; }
+    if (!$('#palette-root').hidden) return;
+    const attendue = haut ? enFenetre : quiAttend.filter(x => !x.actif || x.actif()).pop(), page = attendue || (rapide && scanLibre(lu) ? { lire: montrerLeCode } : null);
+    if (!page || (page.piece && !(rapide && codeAPrendre(lu)))) return;
     // Une douchette lente, ou une case remplie à la main : huit chiffres dans une quantité sont encore un code.
     const c = document.activeElement, dansLaCase = !rapide && c && c.matches('[data-montant]') && /^\d{8,14}$/.test(C.normCode(c.value));
     if (!rapide && !dansLaCase) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    // Le curseur n'était nulle part : la barre a envoyé ce qui se tapait dans la recherche de la page. On en retire le code.
+    // Le curseur n'était nulle part : la barre a envoyé ce qui se tapait dans la recherche de la page. On en retire le code (sa première lettre
+    // a pu ouvrir « Créer » au lieu d'y aller).
     const recu = rapide && !lu.champ ? caseDuCurseur() : null;
-    rendreLaCase(recu || (rapide ? lu.champ : c), recu ? (recu.value.endsWith(lu.code) ? recu.value.slice(0, -lu.code.length) : recu.value) : rapide ? lu.avant : caseTenue && caseTenue.champ === c ? caseTenue.valeur : '');
+    const sansLeCode = v => { for (let i = 0; i < lu.code.length - 2; i++) if (v.endsWith(lu.code.slice(i))) return v.slice(0, i - lu.code.length); return v; };
+    rendreLaCase(recu || (rapide ? lu.champ : c), recu ? sansLeCode(recu.value) : rapide ? lu.avant : caseTenue && caseTenue.champ === c ? caseTenue.valeur : '');
     page.lire(rapide ? lu.code.trim() : C.normCode(c.value)); tenirLaCase();
   }, true);
   document.addEventListener('focusin', tenirLaCase);
   // L'article d'un code, et combien il en compte : un, ou le poids de l'étiquette d'une balance.
   const articleScanne = code => { const a = C.articleParCode(data, code); return a ? { article: a, qty: 1 } : C.etiquetteDeBalance(data, code); };
+  // (1.390.400 ; docs/scannette.md) Un code scanné sur une pièce qu'on écrit, où que soit le curseur. `poser(article, combien)` : la pièce ajoute sa
+  // ligne, ou grossit la sienne. `serie(numéro, article)` : ce qu'elle fait d'une unité (sortir celle-là) ; sinon l'article seul.
+  function scanSurUnePiece(code, poser, serie) {
+    const lu = C.lireUnCode(data, code), it = lu && (lu.article || data.catalog.find(c => c.id === (lu.serie || {}).itemId));
+    const ajouter = () => (lu.serie && serie ? serie(lu.serie, it) : poser(it, lu.qty || 1));
+    if (it && !it.archived) return ajouter();
+    if (it) {
+      const dit = `« ${it.label} » est archivé : il ne se propose plus sur une pièce.`;
+      return peutEcrireDossier('catalog') ? toastUndo(dit, () => { it.archived = ''; save(true); ajouter(); }, 'Le remettre et l\'ajouter') : toast(dit, true);
+    }
+    if (lu && lu.genre === 'ticket') return toast(`${lu.ticket.number} est un ticket, pas un article : rien n'est ajouté.`, true);
+    if (!peutEcrireDossier('catalog')) return toast(`Aucun article ne porte le code ${code} : rien n'est ajouté.`, true);
+    toastUndo(`Aucun article ne porte le code ${code} : rien n'est ajouté.`, () => catalogForm(null, it => { if (it) poser(it, 1); }, { code, titre: motsCatalogue().nouveau }), `Créer ${motsCatalogue().le}`);
+  }
+  // (1.390.400 ; docs/scannette.md, « Au téléphone ») Une pièce qu'on écrit (vente, achat, commande), l'appareil photo à la place de la douchette : `lire`
+  // est la même fonction. Ses lignes d'articles et leur nombre se lisent sous l'image, se corrigent, et « Annuler » remet tout comme avant la lecture.
+  function scannerUnePiece({ titre, sous, note, cur, lignes, lire, prendre, plus, change, redessiner, photo }) {
+    const cles = new WeakMap();
+    let n = 0;
+    const cleDe = l => { if (!cles.has(l)) cles.set(l, `l${n++}`); return cles.get(l); };
+    scannerPhoto({
+      titre, sous, lire, prendre, mots: { lu: 'Ajouté', rien: 'Rien n\'est ajouté' },
+      regle: () => `<p><b>Une lecture ajoute un.</b></p><p>L'article s'ajoute à la pièce ; s'il y est déjà, il en compte un de plus.</p>${note ? `<p class="gris">${note}</p>` : ''}`,
+      lignes: () => lignes().filter(l => l.itemId && l.kind !== 'titre').map(l => {
+        const x = plus ? plus(l) : {}, q = Number(l.qty) || 0;
+        return { cle: cleDe(l), nom: l.label || 'Sans désignation', q, unite: l.unit, ...x, sous: [h(x.fige ? '' : C.uniteAccordee(q, l.unit) || ''), `<span class="nw">${h(C.money(Number(l.unitPrice) || 0, cur))} HT</span>`].filter(Boolean).join('<br>') };
+      }),
+      poser: (cle, q) => {
+        const tout = lignes(), l = tout.find(x => cleDe(x) === cle); if (!l) return;
+        const avant = Number(l.qty) || 0; if (q === avant) return;
+        l.qty = q;
+        if (!(q > 0)) tout.splice(tout.indexOf(l), 1);
+        change(l, avant);
+      },
+      photo: () => {
+        const avant = lignes().map(l => [l, deepCopy(l)]), aussi = photo && photo();
+        return () => {
+          const tout = lignes();
+          tout.splice(0, tout.length, ...avant.map(([l, c]) => { Object.keys(l).forEach(k => delete l[k]); return Object.assign(l, deepCopy(c)); }));
+          if (aussi) aussi();
+          redessiner();
+        };
+      },
+    });
+  }
+  // Les fenêtres du stock (un mouvement, un transfert) : l'article suivi que porte ce code, archivé compris (ce qu'il en reste se sort encore), par
+  // son code ou par le numéro d'une de ses unités. Sinon, la phrase qui dit pourquoi.
+  function scanDuStock(code) {
+    const lu = C.lireUnCode(data, code), it = lu && (lu.article || (lu.serie && data.catalog.find(c => c.id === lu.serie.itemId)));
+    if (it && it.tracked) return { article: it, qty: lu.qty || 1 };
+    toast(it ? `« ${it.label} » n'est pas suivi en stock.` : `Aucun article ne porte le code « ${code} ».`, true);
+    return null;
+  }
+  // (1.390.400) Là où l'on compte (une réception, un inventaire), le numéro d'une unité ne dit pas combien il y en a : la boîte, si.
+  function codeSansCompte(code) {
+    const lu = C.lireUnCode(data, code), it = lu && lu.serie && data.catalog.find(c => c.id === lu.serie.itemId);
+    toast(it ? `${lu.serie.serial} est le numéro de série de « ${it.label} » : scanne le code de sa boîte, ou tape la quantité.` : lu && lu.genre === 'ticket' ? `${lu.ticket.number} est un ticket, pas un article : rien n'est compté.` : `Aucun article ne porte le code « ${code} ».`, true);
+  }
+  // (1.390.400 ; docs/scannette.md) Un comptage commencé (une réception, un inventaire) se garde sur ce poste à chaque lecture, chiffré comme le brouillon
+  // d'une pièce neuve, et jamais sur un poste partagé (`garde()`). `cle` : la réception, ou le dépôt compté. Deux mois après, il s'efface.
+  function compteGarde(sorte) {
+    const b = bridge.brouillon(sorte), aEcrire = new Map(), VIEUX = 60 * 86400000;
+    const toutRelire = async () => { const g = await b.relire(); return (g && g.contenu) || {}; };
+    let file = Promise.resolve();
+    const ecrire = (cle, contenu) => {
+      if (!b.garde()) return;
+      aEcrire.set(cle, contenu);
+      file = file.then(async () => {
+        if (!aEcrire.size) return;
+        const neufs = [...aEcrire]; aEcrire.clear();
+        const tout = await toutRelire(), avant = JSON.stringify(tout);
+        neufs.forEach(([k, v]) => { if (v) tout[k] = v; else delete tout[k]; });
+        Object.keys(tout).forEach(k => { if (!(Date.now() - Number((tout[k] || {}).debut) < VIEUX)) delete tout[k]; });
+        if (JSON.stringify(tout) !== avant) await (Object.keys(tout).length ? b.garder(tout) : b.effacer());
+      }).catch(() => {});
+    };
+    return { garde: () => b.garde(), garder: ecrire, oublier: cle => ecrire(cle, null), relire: async cle => (b.garde() ? (await toutRelire())[cle] || null : null) };
+  }
+  // « à 10 h 42 », ou « le 23/12 à 10 h 42 » : quand un comptage a commencé, et où il est gardé.
+  function phraseDuCompte(debut) {
+    const d = new Date(debut), jour = C.jourDeLInstant(d.toISOString());
+    return `Comptage commencé ${jour === C.today() ? '' : `le ${lfJm(jour)} `}à ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}, gardé sur ${auTelephone() ? 'ce téléphone' : 'cet ordinateur'}.`;
+  }
+  const unDePlus = (champ, combien) => { champ.value = frChiffre(C.round3((Number(lireChiffre(champ)) || 0) + combien)); };
+  // La ligne d'un article déjà sur la pièce, la dernière s'il y en a deux : c'est elle qui compte un de plus.
+  const ligneDeLArticle = (lignes, it, sauf) => [...lignes].reverse().find(l => l && l.itemId === it.id && Number.isFinite(Number(l.qty)) && !(sauf && sauf(l)));
   // Le premier champ dont la quantité n'en est pas une ; dit, et montré.
   function refuserQuantiteImpossible(champs) {
     const x = champs.find(el => C.quantiteImpossible(lireChiffre(el)));
@@ -19420,7 +19554,7 @@
     };
     const gesteR = () => {
       const sauver = !ro ? '<button class="btn" id="save" hidden>Enregistrer le brouillon</button>' : '';
-      if (!ro) return `<div class="panel ed-geste" id="ed-geste"><button class="btn btn-primary btn-grand" id="rec-valider">${lfIc('depot', 17)}Valider la réception</button>
+      if (!ro) return `<div class="panel ed-geste" id="ed-geste">${boutonScanner('rec-scanner', 'tel-seul')}<button class="btn btn-primary btn-grand" id="rec-valider">${lfIc('depot', 17)}Valider la réception</button>
         <p class="ed-phrase">Ce qui est reçu entre en stock à la validation${depotsR.length > 1 ? ', dans le dépôt choisi' : ''} ; elle prend alors son numéro.</p>${sauver}</div>`;
       if (valide && !facturee) return `<div class="panel ed-geste" id="ed-geste"><button class="btn btn-primary btn-grand" id="rec-facturer">${lfIc('carte', 17)}Saisir la facture du fournisseur</button>
         <p class="ed-phrase">La facture se pré-remplit depuis ${cmd && C.receptionsAFacturer(data).filter(x => x.orderId === r.orderId).length > 1 ? 'les réceptions de la commande' : 'cette réception'}.</p></div>`;
@@ -19428,6 +19562,8 @@
       return `<div class="panel ed-geste ed-geste-calme" id="ed-geste"><p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${etat}</span></p>
         ${facture ? `<div class="ed-deux"><a class="btn" href="#/achat/${h(facture.id)}">Voir la facture ${h(facture.number || '')}</a></div>` : ''}</div>`;
     };
+    const texteScan = () => (auTelephone() ? (r.auScan ? 'Tu comptes en scannant : chaque lecture ajoute un.' : 'Scanne chaque article : une lecture ajoute un. Au premier code lu, les quantités de la commande repartent de zéro ; celles que tu as tapées restent.')
+      : r.auScan ? 'Tu comptes à la douchette : chaque article scanné ajoute un.' : 'À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.');
     $('#view').innerHTML = `
       <div class="page-head ed-tete">
         ${retourListe('#/commandesf/receptions', 'réceptions')}<div class="ed-titre">
@@ -19437,7 +19573,7 @@
         </div>
         <div class="actions">
           ${annulee ? '' : `<div class="more"><button class="btn ico" id="more-btn" aria-label="Tous les gestes de la pièce" title="Tous les gestes de la pièce">${lfIc('plus', 18)}</button><div class="more-list" id="more-list" hidden>
-            ${valide ? '<button id="rec-annuler" class="danger">Annuler la réception…</button>' : '<button id="rec-del" class="danger">Supprimer</button>'}</div></div>`}
+            ${valide ? '<button id="rec-annuler" class="danger">Annuler la réception…</button>' : '<button id="rec-brouillon" class="tel-seul">Enregistrer le brouillon</button><button id="rec-del" class="danger">Supprimer</button>'}</div></div>`}
         </div></div>
       <div class="buy-editor editor charte" data-devise="${h(curR)}">
         <div class="ed-gauche">
@@ -19447,10 +19583,10 @@
           ${C.depotsDe(data).length > 1 ? `<label class="field">${lbl('Dépôt', 'dep.reception')}<select name="depotId" ${ro}>${C.depotsDe(data).map(d => `<option value="${h(d.id)}" ${d.id === (r.depotId || C.DEPOT_PRINCIPAL) ? 'selected' : ''}>${h(d.nom)}</option>`).join('')}</select></label>` : ''}</form>
         <div class="scroll-x mt"><table class="list compact rec-lines"><thead><tr><th>Désignation</th><th class="r">Commandé</th><th class="r">Déjà reçu</th><th class="r">Reçu ici</th><th>Unité</th></tr></thead>
           <tbody>${r.lines.map((l, i) => { const x = autres && Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null; return `<tr>
-            <td>${h(l.label || '—')}</td><td class="r num">${x ? pct(x.commandee) : '—'}</td><td class="r num">${x ? pct(x.recue) : '—'}</td>
+            <td>${h(l.label || '—')}</td><td class="r num">${x ? `${pct(x.commandee)}<span class="rec-u">${uniteHtml(x.commandee, l.unit)}</span>` : '—'}</td><td class="r num">${x ? `${pct(x.recue)}<span class="rec-u">${uniteHtml(x.recue, l.unit)}</span>` : '—'}</td>
             <td class="r"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-rq="${i}" value="${h(frChiffre(l.qty))}" style="max-width:110px" ${ro} aria-label="Quantité reçue : ${h(l.label || 'ligne ' + (i + 1))}"></td>
-            <td>${h(l.unit || '')}</td></tr>`; }).join('')}</tbody></table></div>
-        ${ro ? '' : `<p class="small muted mt" id="rec-scan" role="status">${r.auScan ? 'Tu comptes à la douchette : chaque article scanné ajoute un.' : 'À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.'}</p>`}
+            <td>${h(C.uniteDite(l.unit))}</td></tr>`; }).join('')}</tbody></table></div>
+        ${ro ? '' : `<p class="small muted mt" id="rec-scan" role="status">${texteScan()}</p><p class="small muted" id="rec-garde" hidden></p>`}
         <div id="rec-avis" class="mt"></div>
         <label class="field mt">Notes<textarea id="rec-notes" placeholder="État de la marchandise, numéro du bon de livraison du fournisseur…" ${ro}>${h(r.notes || '')}</textarea></label>
       </div>
@@ -19464,7 +19600,22 @@
     // (1.357.2, bout en bout joué à la souris) « Valider la réception » enregistre aussi (H-E19 : un bouton qui enregistre
     // reste vert) : une quantité corrigée faisait passer « Enregistrer le brouillon » en vert à sa place, et l'étape
     // suivante devenait un brouillon de plus. Le brouillon se montre, en secondaire.
+    // (1.390.400) Compter une livraison prend une demi-heure debout, un appel arrive : ce qui est compté se garde sur ce poste, et se retrouve en rouvrant
+    // la réception. Enregistrée, validée, supprimée ou quittée sans enregistrer, il s'efface.
+    const compte = compteGarde('reception');
+    let debutCompte = 0;
+    const direCompte = () => { const p = $('#rec-garde'); if (!p) return; p.hidden = !(debutCompte && compte.garde()); if (!p.hidden) p.textContent = phraseDuCompte(debutCompte); };
+    const cleLigne = l => String(l.itemId || l.label || '');
+    const enregistree = JSON.stringify(stored.lines.map(l => [cleLigne(l), Number(l.qty) || 0, !!l.aLaMain])); // ce dont le comptage est parti
+    const garderCompte = () => {
+      if (ro) return;
+      if (!r.auScan && !r.lines.some(l => l.aLaMain)) { debutCompte = 0; compte.oublier(r.id); direCompte(); return; }
+      debutCompte = debutCompte || Date.now();
+      compte.garder(r.id, { debut: debutCompte, base: enregistree, auScan: !!r.auScan, notes: r.notes || '', lignes: r.lines.map(l => [cleLigne(l), l.qty, !!l.aLaMain]) });
+      direCompte();
+    };
     const touch = () => {
+      garderCompte();
       if (dirty) return; dirty = true; $('#dirty-dot').hidden = false;
       if ($('#rec-valider')) { const sv = $('#save'); if (sv) sv.hidden = false; } else enregistrerDevientPrincipal();
     };
@@ -19499,10 +19650,14 @@
     // déballée), et se remettent. Une quantité tapée est un compte : elle reste, même tapée hier dans le brouillon.
     const resteACompter = l => { const x = autres && Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null; return !!C.normCode((C.itemOfLine(l, data) || {}).code) && !l.aLaMain && (!x || Math.abs((Number(l.qty) || 0) - Math.max(0, C.round3(x.commandee - x.recue))) < 0.0005); };
     const redireLignes = () => { $$('[data-rq]').forEach(el => { el.value = frChiffre(r.lines[Number(el.dataset.rq)].qty); if (el === document.activeElement) el.onfocus(); }); avis(); $('#rec-totaux').innerHTML = resumeR(); };
+    const lignesDe = it => r.lines.map((l, i) => i).filter(i => (C.itemOfLine(r.lines[i], data) || {}).id === it.id);
+    // Un article sur deux lignes de la commande : la première qui attend encore quelque chose.
+    const attend = i => { const x = autres && Number.isInteger(r.lines[i].ligneCommande) ? autres.lignes[r.lines[i].ligneCommande] : null; return !x || (Number(r.lines[i].qty) || 0) < x.commandee - x.recue; };
+    const laLigne = siennes => (siennes.find(attend) != null ? siennes.find(attend) : siennes[siennes.length - 1]);
     const compterScan = code => {
       const lu = articleScanne(code);
-      if (!lu) return toast(`Aucun article ne porte le code « ${code} ».`, true);
-      const siennes = r.lines.map((l, i) => i).filter(i => (C.itemOfLine(r.lines[i], data) || {}).id === lu.article.id);
+      if (!lu) return codeSansCompte(code);
+      const siennes = lignesDe(lu.article);
       if (!siennes.length) return toast(`« ${lu.article.label} » n'est pas sur cette réception : rien n'est compté.`, true);
       if (!r.auScan) {
         const avant = r.lines.map(l => l.qty), aCode = l => !!C.normCode((C.itemOfLine(l, data) || {}).code), sans = r.lines.filter(l => !aCode(l) && !l.aLaMain).length;
@@ -19510,15 +19665,37 @@
         r.auScan = true; zero.forEach(l => { l.qty = 0; });
         toastUndo(`Tu comptes à la douchette : ${zero.length ? 'les quantités de la commande repartent de zéro' : 'chaque article scanné ajoute un'}.${gardees ? ` ${pl(gardees, 'ligne')} déjà ${gardees > 1 ? 'comptées' : 'comptée'} à la main ${gardees > 1 ? 'gardent leur' : 'garde sa'} quantité.` : ''}${sans ? ` ${pl(sans, 'ligne')} sans code-barres : compte-${sans > 1 ? 'les' : 'la'} à la main.` : ''}`, () => { if (!$('#rec-scan')) return; r.auScan = false; r.lines.forEach((l, i) => { l.qty = avant[i]; }); redireLignes(); });
       }
-      // Un article sur deux lignes de la commande : la première qui attend encore quelque chose.
-      const attend = i => { const x = autres && Number.isInteger(r.lines[i].ligneCommande) ? autres.lignes[r.lines[i].ligneCommande] : null; return !x || (Number(r.lines[i].qty) || 0) < x.commandee - x.recue; };
-      const i = siennes.find(attend) != null ? siennes.find(attend) : siennes[siennes.length - 1], l = r.lines[i];
+      const i = laLigne(siennes), l = r.lines[i];
       l.qty = C.round3((Number(l.qty) || 0) + lu.qty);
       touch(); redireLignes();
       const el = $(`[data-rq="${i}"]`); if (el) el.closest('tr').scrollIntoView({ block: 'nearest' });
       $('#rec-scan').innerHTML = `<b>${h(lu.article.label)}</b> : ${pct(l.qty)} ${(Number(l.qty) || 0) > 1 ? 'reçus' : 'reçu'} ici.`;
+      return { cle: i, plus: lu.qty };
     };
     if (!ro) ecouterLaDouchette($('#rec-scan'), compterScan);
+    // (1.390.400 ; docs/scannette.md, « Au téléphone ») La même réception, l'appareil photo à la place de la douchette.
+    if ($('#rec-scanner')) $('#rec-scanner').onclick = () => {
+      const reste = l => { const x = autres && Number.isInteger(l.ligneCommande) ? autres.lignes[l.ligneCommande] : null; return x ? Math.max(0, C.round3(x.commandee - x.recue)) : null; };
+      const sansCode = r.lines.filter(l => !C.normCode((C.itemOfLine(l, data) || {}).code) && !l.aLaMain).length;
+      scannerPhoto({
+        titre: 'Réception', sous: [cmd && cmd.number, supplierName(r.supplierId)].filter(Boolean).join(' · '), mots: { lu: 'Compté', rien: 'Rien n\'est compté' },
+        regle: () => `<p><b>Une lecture ajoute un.</b></p>${r.auScan ? '' : '<p>Au premier code lu, les quantités de la commande repartent de zéro. Celles que tu as tapées restent.</p>'}${sansCode ? `<p>${pl(sansCode, 'ligne')} sans code-barres : touche « Taper le code » et cherche ${sansCode > 1 ? 'leur' : 'son'} nom.</p>` : ''}<p class="gris">Rien n'entre en stock avant « Valider la réception ».</p>`,
+        candidats: () => [...new Map(r.lines.map(l => C.itemOfLine(l, data)).filter(Boolean).map(it => [it.id, it])).values()],
+        lire: compterScan, prendre: it => { const s = lignesDe(it); return s.length ? { cle: laLigne(s), plus: 0 } : null; },
+        lignes: () => r.lines.map((l, i) => {
+          const q = Number(l.qty) || 0, m = reste(l), x = m === null ? null : autres.lignes[l.ligneCommande];
+          return { cle: i, nom: l.label || `Ligne ${i + 1}`, q, unite: l.unit, toujours: true, sous: m === null ? '' : `sur ${pct(m)}<br>à recevoir`, resume: m === null ? '' : `${pct(q)} sur ${pct(m)}`, fini: m !== null && q > 0 && q >= m,
+            trop: m !== null && q > m + 0.0005 ? `${pct(q)} sur ${pct(m)} : ${pct(C.round3(q - m))} de plus que ${x.recue ? 'ce qui restait à recevoir' : 'commandé'}` : '' };
+        }),
+        // Avant le premier code, les quantités sont celles de la commande : personne ne les a comptées.
+        compte: () => r.lines.filter(l => (Number(l.qty) || 0) > 0 && (l.aLaMain || (r.auScan && C.normCode((C.itemOfLine(l, data) || {}).code)))).length,
+        poser: (i, q) => { r.lines[i].qty = q; r.lines[i].aLaMain = true; touch(); redireLignes(); },
+        photo: () => { const lignes = r.lines.map(l => [l.qty, !!l.aLaMain]), auScan = r.auScan; return () => { r.lines.forEach((l, i) => { l.qty = lignes[i][0]; if (lignes[i][1]) l.aLaMain = true; else delete l.aLaMain; }); r.auScan = auScan; touch(); redireLignes(); }; },
+        garde: () => compte.garde(),
+      });
+    };
+    if ($('#rec-brouillon')) $('#rec-brouillon').onclick = () => { $('#more-list').hidden = true; $('#save').click(); };
+    if (!ro) preparerLeScanner();
     $('#rec-notes').oninput = e => { r.notes = e.target.value; touch(); };
     $('#rec-head').addEventListener('change', touch);
     avis();
@@ -19538,11 +19715,28 @@
       const i = receptionsF().findIndex(x => x.id === r.id);
       if (i >= 0) receptionsF()[i] = deepCopy(r); else receptionsF().push(deepCopy(r));
       save(true);
-      dirty = false; clearGuard(garde);
+      dirty = false; clearGuard(garde); compte.oublier(r.id); debutCompte = 0;
       return true;
     };
-    const garde = { dirty: () => dirty, save: () => enregistrer(false), what: 'cette réception' };
+    const garde = { dirty: () => dirty, save: () => enregistrer(false), what: 'cette réception', discard: () => compte.oublier(r.id) };
     setGuard(garde);
+    if (ro) compte.oublier(r.id);
+    else compte.relire(r.id).then(g => {
+      // La page a changé, on a déjà touché à la réception, ou ses lignes ne sont plus les mêmes : ce qu'on voit reste.
+      if (!g || dirty || !$('#rec-garde') || guard !== garde || !Array.isArray(g.lignes) || g.lignes.map(x => x[0]).join('\n') !== r.lines.map(cleLigne).join('\n')) return;
+      const reprendre = () => {
+        debutCompte = g.debut; r.auScan = !!g.auScan;
+        g.lignes.forEach(([, qty, main], i) => { r.lines[i].qty = qty; if (main) r.lines[i].aLaMain = true; else delete r.lines[i].aLaMain; });
+        if (g.notes && !r.notes) { r.notes = g.notes; $('#rec-notes').value = g.notes; }
+        touch(); redireLignes(); $('#rec-scan').textContent = texteScan();
+        toast('Ton comptage est repris là où tu l\'avais laissé.');
+      };
+      if (g.base === enregistree) return reprendre();
+      // Enregistrée depuis, d'un autre poste : ses quantités restent, et ce comptage-ci se reprend d'un geste. Il s'efface à la première modification.
+      const p = $('#rec-garde');
+      p.innerHTML = 'Cette réception a été enregistrée depuis ton comptage : ce sont ses quantités que tu vois. <button type="button" class="btn btn-sm" id="rec-reprendre">Reprendre mon comptage</button>';
+      p.hidden = false; $('#rec-reprendre').onclick = reprendre;
+    });
     if ($('#save')) $('#save').onclick = () => { if (enregistrer(false)) { toast('Réception enregistrée (brouillon) : rien n\'est reçu tant qu\'elle n\'est pas validée.'); render(true); } };
     if ($('#rec-valider')) $('#rec-valider').onclick = async () => {
       // (DIR-6) Plus que ce qui reste commandé : on demande avant de valider (la réception validée entre en stock, et ne se
@@ -19560,7 +19754,7 @@
       if (auteurAutre('receptions', r.id) !== null) return toast(refusAuteur(auteurAutre('receptions', r.id), 'Cette réception'), true);
       if (!await confirmDialog('Supprimer cette réception en brouillon ?', 'Supprimer', true)) return;
       data.receptions = receptionsF().filter(x => x.id !== r.id); save(true);
-      dirty = false; clearGuard(garde);
+      dirty = false; clearGuard(garde); compte.oublier(r.id);
       navigate(cmd ? '#/commandef/' + cmd.id : '#/commandesf/receptions');
     };
     if ($('#rec-annuler')) $('#rec-annuler').onclick = async () => {
@@ -21551,7 +21745,7 @@
             ${isDep && !clos && isNew ? `<div class="inline" id="b-ttc-zone"><label class="field" style="max-width:240px">Montant payé (TTC)<span class="ac-ttc-m"><input type="text" inputmode="decimal" data-montant id="b-ttc" class="num montant" placeholder="ce que dit le ticket" autocomplete="off"><span class="unite" id="b-ttc-dev">${h(cur)}</span></span></label>
               <span class="small muted" id="b-ttc-note">${h(noteTtcVide())}</span></div>` : ''}
             ${clos || !isNew ? '' : `<div class="catalog-pick"><div id="b-cat" class="ac-ajout">${lfIc('loupe', 16)}${combo({ items: [], placeholder: 'Ajouter un article du catalogue, au coût d\'achat', search: 'Rechercher dans le catalogue…', add: '+ Nouvel article' })}<kbd>Ctrl L</kbd></div>
-              <button class="btn btn-sm" id="add-line">+ Ligne libre</button>
+              <button class="btn btn-sm" id="add-line">+ Ligne libre</button>${boutonScanner('b-scanner-achat', 'tel-seul')}
               <span class="small muted" id="b-lignes-hint">${h(motsDePiece(p.kind).lignes)}</span></div>`}
             <table class="lines-edit buy-lines"><thead><tr><th>Désignation</th><th class="r" style="width:62px">Qté</th><th class="r" style="width:92px">P.U. HT</th><th style="width:76px">TVA</th>
               <th style="width:150px">Destination ${info('buy.destination')}</th><th class="nw" style="width:96px">Déduct. ${info('buy.deductible')}</th><th class="r" style="width:118px">Total HT</th><th></th></tr></thead>
@@ -21748,7 +21942,7 @@
           const tt = C.purchaseTotals(p, company()), dec = C.decimalsFor(cur);
           const dest = Object.fromEntries(C.LINE_DESTINATIONS.map(([v, l]) => [v, l]));
           tl.innerHTML = p.lines.map((l, i) => `<div class="t-l"><b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${C.money((tt.lines[i] || {}).ht || 0, null, dec)}</span>
-            <small>${[`${frChiffre(l.qty)}${l.unit ? ' ' + h(l.unit) : ''} × ${C.money(Number(l.unitPrice) || 0, null, dec)}`, `TVA ${pct(Number(l.vatRate) || 0)} %`,
+            <small>${[`${frChiffre(l.qty)}${l.unit ? ' ' + h(C.uniteAccordee(Number(l.qty) || 0, l.unit)) : ''} × ${C.money(Number(l.unitPrice) || 0, null, dec)}`, `TVA ${pct(Number(l.vatRate) || 0)} %`,
               p.kind !== 'acompte' && l.destination && l.destination !== 'charge' ? h(dest[l.destination] || l.destination) : '',
               l.deductible === false ? 'TVA non déductible' : ''].filter(Boolean).join(' · ')}</small></div>`).join('');
         }
@@ -21880,14 +22074,22 @@
         const it = data.catalog.find(c => c.id === id); if (it) ajouterArticleAchat(it, parCode);
       },
     }) : null;
-    function ajouterArticleAchat(it, parCode) {
-      const d = p.lines[p.lines.length - 1];
-      // Le même code relu à la suite ajoute 1 à sa ligne, comme sur une facture de vente.
-      if (parCode && d && d.itemId === it.id && Number.isFinite(Number(d.qty))) { d.qty = C.round3(Number(d.qty) + 1); delete d.ttcTicket; touch(); drawLines(); }
+    // (1.390.400 ; docs/scannette.md) Où que soit le curseur sur la pièce.
+    const scanSurAchat = code => scanSurUnePiece(code, (it, combien) => { if (attendChoix) sortirDuChoix(); ajouterArticleAchat(it, true, combien); });
+    if ($('#b-cat')) { ecouterLaDouchette($('#b-cat'), scanSurAchat, null, true); preparerLeScanner(); }
+    if ($('#b-scanner-achat')) $('#b-scanner-achat').onclick = () => {
+      if (closedBlock(p.date, 'Cet achat')) return;
+      scannerUnePiece({ titre: motsDePiece(p.kind).titre, sous: (supplierById(p.supplierId) || {}).name || '', cur, lignes: () => p.lines, lire: scanSurAchat, prendre: it => { if (attendChoix) sortirDuChoix(); ajouterArticleAchat(it, true); },
+        change: l => { delete l.ttcTicket; touch(); drawLines(); }, redessiner: () => { touch(); drawLines(); } });
+    };
+    function ajouterArticleAchat(it, parCode, combien = 1) {
+      const d = parCode && ligneDeLArticle(p.lines, it);
+      // Le même code relu ajoute 1 à sa ligne, comme sur une facture de vente.
+      if (d) { d.qty = C.round3(Number(d.qty) + combien); delete d.ttcTicket; touch(); drawLines(); }
       else {
         // (plateforme) 1.80.0 — la ligne vide du départ cède sa place, comme dans la facture de vente.
         if (p.lines.length === 1 && !String(p.lines[0].label || '').trim() && !Number(p.lines[0].unitPrice) && !p.lines[0].itemId) p.lines = [];
-        p.lines.push({ label: it.label, qty: 1, unit: it.unit || '',
+        p.lines.push({ label: it.label, qty: combien, unit: it.unit || '',
           unitPrice: coutCatalogue(it), vatRate: C.tauxAchatPropose(company(), it, supplierById(p.supplierId)),
           itemId: it.id, destination: it.tracked ? 'stock' : 'charge', deductible: true });
         touch(); drawLines();

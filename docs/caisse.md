@@ -748,7 +748,7 @@ est ce qu'il contient, ni perte ni gain), `tests/web/tiroir-compte-1390-399.test
 La douchette tape comme un clavier : là où est le curseur. À la réception d'une commande, elle écrivait « 6 194 100 002 034 paires » reçues ;
 à l'inventaire, elle trouvait l'article sans le compter. Un seul écouteur (app-1.js) la reconnaît à sa vitesse, partout, et se demande où il est :
 
-- **Une fenêtre est ouverte** : elle attend une réponse, pas un article. Un code scanné n'y est jamais une quantité ni un montant (la case
+- **Une fenêtre est ouverte** : elle attend une réponse, pas un article (sauf le mouvement et le transfert de stock, `docs/scannette.md`). Un code scanné n'y est jamais une quantité ni un montant (la case
   reprend ce qu'elle disait), et l'Entrée de la douchette ne répond jamais « oui » : une phrase dit de répondre, puis de rescanner. Une case qui
   attend un code le garde (`data-attend-code` : le code-barres d'un article, le numéro d'un bon ; une liste qui cherche ; une note).
 - **La page attend des codes** (`ecouterLaDouchette` : la réception, l'inventaire) : elle les lit, où que soit le curseur, et la case où le code

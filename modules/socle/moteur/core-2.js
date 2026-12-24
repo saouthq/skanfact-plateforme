@@ -5957,7 +5957,8 @@
     if (lowStock.length) out.push({
       id: 'stock-bas', level: 'warn',
       label: `${lowStock.length} article${lowStock.length > 1 ? 's' : ''} à recommander`,
-      detail: `${lowStock.map(x => `${x.label} (${x.qty} ${x.unit || ''})`.trim()).slice(0, 3).join(' · ')}${lowStock.length > 3 ? '…' : ''} — sous le seuil d'alerte.`,
+      // (1.390.400, Skander) « 14 paire » : l'unité s'accorde comme partout ailleurs, et la quantité s'écrit en français.
+      detail: `${lowStock.map(x => `${x.label} (${[String(x.qty).replace('.', ','), uniteAccordee(x.qty, x.unit)].filter(Boolean).join(' ')})`).slice(0, 3).join(' · ')}${lowStock.length > 3 ? '…' : ''} — sous le seuil d'alerte.`,
       count: lowStock.length, route: '#/stock', docs: []
     });
     // Déclarations sociales à déposer : la CNSS ne relance pas, elle pénalise.
@@ -6944,7 +6945,7 @@
           <div class="lbl">${escapeHtml(dit(l.label))}${fodecPartielle && l.fodec === true ? ' <span class="dim">· FODEC</span>' : ''}</div>
           ${l.description ? `<div class="desc">${nl2br(dit(l.description))}</div>` : ''}${remiseDesLignes && remiseCachee && Number(l.discount) > 0 ? `<div class="desc">${L.lineDiscount} ${pct(Number(l.discount))}${pc}</div>` : ''}
         </td>
-        <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(lang === 'en' ? uniteAnglaise(l.qty, l.unit) : uniteAccordee(l.qty, l.unit))}</span>` : ''}</td>
+        <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(lang === 'en' ? uniteAnglaise(l.qty, l.unit) : l.unit === 'u' ? 'u' : uniteAccordee(l.qty, l.unit))}</span>` : ''}</td>
         ${noPrices ? '' : `<td class="r num">${fmtPu(l.unitPrice)}</td>
         ${remiseLigne ? `<td class="r num dim">${Number(l.discount) > 0 ? pct(Number(l.discount)) + '%' : '—'}</td>` : ''}
         ${showVat ? `<td class="r num dim">${l.vatRate}${pc}</td>` : ''}
@@ -7609,8 +7610,11 @@
   // Une quantité et son unité, accordées : « 29 postes », « 1 poste », « 3 kg », « 2 mois ». Une
   // abréviation (u, h, j, kg, m², ml, L…) ne prend jamais de « s » ; un mot déjà terminé par s, x ou z
   // non plus. Seul le nombre qui dépasse 1 (en valeur absolue) met le mot au pluriel, comme en français.
+  // (1.390.400, Skander : « 24 u, j'aime pas ») « u » se lit mal : à l'écran, il s'écrit en toutes lettres. Le dossier garde « u »
+  // (les listes, l'import, le fichier El Fatoora), et une pièce imprimée aussi : une facture déjà émise se réimprime telle quelle.
+  const uniteDite = unite => { const u = String(unite == null ? '' : unite).trim(); return u === 'u' ? 'unité' : u; };
   function uniteAccordee(n, unite) {
-    const u = String(unite == null ? '' : unite).trim();
+    const u = uniteDite(unite);
     if (!u) return '';
     // Les abréviations de la liste sont celles dont le libellé porte la forme longue entre parenthèses.
     const abrev = LINE_UNITS.some(([code, lib]) => code === u && /\(/.test(lib));
@@ -7882,6 +7886,21 @@
     const lu = k.slice(2, 7), poids = Number(k.slice(7, 12));
     const it = ((data || {}).catalog || []).find(c => /^\d+$/.test(normCode(c.code)) && Number(normCode(c.code)) === Number(lu) && ['kg', 'g'].includes(uniteImport(c.unit)));
     return it && poids > 0 ? { article: it, qty: uniteImport(it.unit) === 'kg' ? round3(poids / 1000) : poids } : null;
+  }
+  // (1.390.400 ; docs/scannette.md) Ce que porte un code scanné, dans cet ordre : un article en vente, l'étiquette d'une balance, un numéro de série
+  // (celui d'une unité en stock d'abord), un ticket par son numéro, un article archivé ; sinon rien.
+  function lireUnCode(data, code) {
+    const k = normCode(code), d = data || {};
+    if (!k) return null;
+    const porteurs = (d.catalog || []).filter(c => normCode(c.code) === k), vif = porteurs.find(c => !c.archived);
+    if (vif) return { genre: 'article', article: vif, qty: 1 };
+    const pese = etiquetteDeBalance(d, code);
+    if (pese && !pese.article.archived) return { genre: 'article', article: pese.article, qty: pese.qty, pese: true };
+    const series = (d.serials || []).filter(x => normCode(x.serial) === k);
+    if (series.length) return { genre: 'serie', serie: series.find(x => x.status === 'stock') || series[0], autres: series.length - 1 };
+    const ticket = (d.documents || []).find(x => estTicket(x) && x.number && normCode(x.number) === k);
+    if (ticket) return { genre: 'ticket', ticket };
+    return porteurs.length ? { genre: 'archive', article: porteurs[0] } : null;
   }
   // Le prix d'une unité, TTC et remise de la ligne déduite, tel que le client le lit. Au poids, il se tire du prix (35,700 le
   // kilo) et jamais du total arrondi (12,317 pour 0,345 kg redonnait 35,701).
@@ -9337,11 +9356,11 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, natureDuKit, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, quantiteImpossible, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, etiquetteProbable, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, recompterDes, grosEcart, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, natureDuKit, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, lireUnCode, quantiteImpossible, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, etiquetteProbable, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, recompterDes, grosEcart, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,
-    pageInfo, compareValues, LINE_UNITS, UNITES_MARCHANDISE, usedUnits, uniteAccordee, uniteAnglaise, usedWithholdingRates, parseDateInput, fmtDateInput, monthMatrix,
+    pageInfo, compareValues, LINE_UNITS, UNITES_MARCHANDISE, usedUnits, uniteDite, uniteAccordee, uniteAnglaise, usedWithholdingRates, parseDateInput, fmtDateInput, monthMatrix,
     uid, round3, money, fmtDate, addDays, daysInMonth, today, jourDeLInstant, escapeHtml, nl2br, capitalAffiche, statusLabel,
     // (plateforme) 1.60.0 — le pointage.
     CODES_POINTAGE, CODES_REPOS, libellePointage, pointageEnregistre, pointageDuMois, poserPointage, poserHeuresSup, heuresSupDuJour: Compta.heuresSupDuJour, poserHeuresSupDuJour: Compta.poserHeuresSupDuJour, poserRetard: Compta.poserRetard, equipeDe: Compta.equipeDe, joursReposDe: Compta.joursReposDe, ferieDu: Compta.ferieDu, lireBadges: Compta.lireBadges, importerBadges: Compta.importerBadges, journeeBadges: Compta.journeeBadges, anomaliesPointage: Compta.anomaliesPointage, poserSortie: Compta.poserSortie, majorationsHs, heuresDuMoisDe: Compta.heuresDuMoisDe, ecartDeRappel: Compta.ecartDeRappel, heuresSupDuMois, retardsDuMois, heuresDeNuitDuMois, reprisePointage, pointageSurBulletin,

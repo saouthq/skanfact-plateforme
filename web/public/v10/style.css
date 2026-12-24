@@ -298,7 +298,7 @@ body.dark .lock-banner .btn:not(.btn-primary):not(.btn-danger) { background: rgb
 
 /* Le champ que la validation vient de refuser (7.0.0) : on l'amène à l'écran, on y met le curseur,
    et on le marque — le message seul obligeait à relire tout le formulaire pour trouver lequel. */
-.champ-faute > input, .champ-faute > textarea, .champ-faute > select, .champ-faute .combo-btn, input.champ-faute, .combo.champ-faute .combo-btn {
+.champ-faute > input, .champ-faute > textarea, .champ-faute > select, .champ-faute .combo-btn, .champ-faute .champ-scan > input, input.champ-faute, .combo.champ-faute .combo-btn {
   border-color: var(--danger) !important;
   box-shadow: 0 0 0 3px var(--danger-soft);
 }

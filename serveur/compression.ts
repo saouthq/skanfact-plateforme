@@ -8,7 +8,7 @@ export type Encodage = 'br' | 'gzip';
 export const SEUIL_COMPRESSION = 1024;
 
 // Les types qui se compressent (une image ou un PDF le sont déjà).
-export const compressible = (type: string) => /^(text\/|application\/(json|javascript|xml|manifest\+json)|image\/svg\+xml)/.test(type);
+export const compressible = (type: string) => /^(text\/|application\/(json|javascript|xml|wasm|manifest\+json)|image\/svg\+xml)/.test(type);
 
 // L'encodage que le navigateur accepte (« accept-encoding »), brotli d'abord ; un « q=0 » le refuse.
 export function choisirEncodage(accepte: string | string[] | undefined): Encodage | null {

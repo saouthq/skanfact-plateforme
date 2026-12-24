@@ -244,8 +244,8 @@ describe('le Cabinet au téléphone', () => {
       const bouton = page.locator('#tb-vers-dossiers');
       await bouton.waitFor({ timeout: 15_000 });
       await page.waitForTimeout(2500);
-      // Amené à l'écran comme le pouce le ferait (elementFromPoint ne voit que l'écran), il reçoit le doigt
-      await bouton.scrollIntoViewIfNeeded();
+      // Amené au milieu de l'écran comme le pouce le ferait (en bas, la barre d'onglets passe devant), il reçoit le doigt
+      await bouton.evaluate((b) => b.scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(300);
       // Le bouton reçoit le doigt : l'élément sous son centre est lui (ou ce qu'il contient).
       expect(await bouton.evaluate((b) => { const r = b.getBoundingClientRect(); const x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && b.contains(x); })).toBe(true);

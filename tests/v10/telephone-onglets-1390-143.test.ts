@@ -1,5 +1,5 @@
 // 1.390.143 — La revue indépendante du 30/11/2026 (ENTACHATS-15) : au téléphone, une rangée d'onglets qui déborde le dit
-// et suit le doigt ; « Enregistrer n écarts » de l'inventaire colle au-dessus de la barre du bas. Le parcours réel :
+// et suit le doigt ; « Enregistrer n écarts » de l'inventaire se tient au-dessus de la barre du bas. Le parcours réel :
 // tests/web/stock-telephone-1390-143.test.ts.
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -22,8 +22,8 @@ describe('1.390.143 — les onglets et l\'inventaire au téléphone', () => {
     expect(tel).toMatch(/const ouvert = r\.querySelector\(':scope > \[aria-selected="true"\], :scope > \.active'\);/);
   });
 
-  it('« Enregistrer n écarts » colle : la carte rogne sans devenir son cadre, et il passe au-dessus de la barre du bas', () => {
-    expect(telCss).toMatch(/\.cf-carte:has\(> #st-body\) \{ overflow: clip; \}/);
-    expect(telCss).toMatch(/body\.avec-barre:not\(\.sans-onglets\) #st-body \.inline:has\(> #inv-apply\) \{ bottom: calc\(84px \+ env\(safe-area-inset-bottom, 0px\)\); \}/);
+  // (1.390.400) « Scanner » l'a rejoint : la barre des deux gestes est posée sur l'écran, juste au-dessus des onglets.
+  it('« Enregistrer n écarts » reste à l\'écran, au-dessus de la barre du bas', () => {
+    expect(telCss).toMatch(/#st-body \.inv-barre \{ position: fixed; left: 0; right: 0; bottom: calc\(84px \+ env\(safe-area-inset-bottom, 0px\)\);/);
   });
 });

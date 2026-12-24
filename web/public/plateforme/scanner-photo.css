@@ -1,0 +1,152 @@
+/* L'écran « Scanner » du téléphone (1.390.400, dessin validé par Skander le 24/12/2026 ; docs/scannette.md, « Au téléphone »). L'image prend tout
+   l'écran ; le cadre, la phrase et le panneau ont chacun leur place, et ne bougent pas d'une lecture à l'autre : le pouce retrouve ses boutons. */
+.scanner-photo { position: fixed; inset: 0; z-index: 390; background: #0c1214; color: #fff; overflow: hidden; font: 400 15px/1.35 var(--sb-police); --panneau: clamp(270px, 36vh, 306px); --barre: 64px;
+  --haut: env(safe-area-inset-top, 0px); --pied: env(safe-area-inset-bottom, 0px); --cadre: 164px; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.scanner-photo *, .scanner-photo *::before { box-sizing: border-box; }
+.scanner-photo svg { flex: none; }
+body.scanner-ouvert { overflow: hidden; }
+/* Ouvert depuis une fenêtre (la fiche d'un article, un mouvement) : il passe devant elle, et la rend quand il se ferme. */
+.scanner-photo.par-dessus { z-index: 480; }
+/* Un message de SkanFact se lit en haut, hors du panneau. */
+body.scanner-ouvert #toast { top: calc(env(safe-area-inset-top, 0px) + 96px); bottom: auto; }
+.sp-dit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.scanner-photo .gris { color: var(--sb-gris); font-weight: 400; font-size: 13px; }
+
+/* ── L'image, le titre, le cadre ── */
+.scanner-photo video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scanner-photo.sans-photo video, .scanner-photo.au-clavier video { visibility: hidden; }
+.sp-haut { position: absolute; z-index: 3; inset: 0 0 auto; height: calc(var(--haut) + var(--barre) + 26px); padding: calc(var(--haut) + 10px) 14px 0; display: flex; align-items: flex-start; gap: 12px;
+  background: linear-gradient(rgba(6,12,14,.82), rgba(6,12,14,.6) 62%, transparent); pointer-events: none; }
+.sp-haut button { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.17); color: #fff; display: grid; place-items: center; cursor: pointer; pointer-events: auto; }
+.sp-haut button.allume { background: #ffd35c; color: #2a1f00; }
+.sp-haut b { flex: 1; min-width: 0; padding-top: 3px; font-size: 16px; line-height: 1.25; }
+.sp-haut small { display: block; font-size: 13px; font-weight: 400; color: rgba(255,255,255,.8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-cadre { position: absolute; z-index: 2; top: calc(var(--haut) + var(--barre) + 24px); left: 50%; width: min(306px, 100% - 48px); height: var(--cadre); transform: translateX(-50%); border-radius: 18px; box-shadow: 0 0 0 1999px rgba(6,12,14,.42); }
+.sp-cadre::before { content: ''; position: absolute; inset: 0; border: 4px solid #fff; border-radius: 18px; filter: drop-shadow(0 0 1.5px rgba(0,0,0,.9));
+  -webkit-mask: linear-gradient(#000 0 0) 0 0/40px 40px no-repeat, linear-gradient(#000 0 0) 100% 0/40px 40px no-repeat, linear-gradient(#000 0 0) 0 100%/40px 40px no-repeat, linear-gradient(#000 0 0) 100% 100%/40px 40px no-repeat;
+  mask: linear-gradient(#000 0 0) 0 0/40px 40px no-repeat, linear-gradient(#000 0 0) 100% 0/40px 40px no-repeat, linear-gradient(#000 0 0) 0 100%/40px 40px no-repeat, linear-gradient(#000 0 0) 100% 100%/40px 40px no-repeat; }
+.scanner-photo.lu .sp-cadre::before { border-color: #35d399; background: rgba(53,211,153,.12); -webkit-mask: none; mask: none; }
+.scanner-photo.non .sp-cadre::before { border-color: #ffb648; -webkit-mask: none; mask: none; }
+.sp-signe { position: absolute; left: 50%; top: 0; width: 46px; height: 46px; transform: translate(-50%, -50%); border-radius: 50%; display: none; place-items: center; background: #16a36f; color: #fff; font: 800 27px/1 var(--sb-police); box-shadow: 0 3px 14px rgba(0,0,0,.4); }
+.scanner-photo:is(.lu, .non) .sp-signe { display: grid; }
+.scanner-photo.non .sp-signe { background: #ffb648; color: #2b1a00; }
+.sp-gros { position: absolute; inset: 0; margin: auto; min-width: 118px; width: max-content; height: 118px; padding: 0 20px; border-radius: 60px; display: grid; place-items: center; background: #12805a; color: #fff;
+  font: 750 66px/1 var(--sb-police); font-variant-numeric: tabular-nums; box-shadow: 0 6px 26px rgba(0,0,0,.45); }
+.sp-gros:empty { display: none; }
+.scanner-photo.lu:has(.sp-gros:not(:empty)) .sp-signe { display: none; }
+.sp-mot { position: absolute; z-index: 2; left: 16px; right: 16px; top: calc(var(--haut) + var(--barre) + 24px + var(--cadre) + 10px); text-align: center; pointer-events: none; }
+.sp-mot span { display: inline-block; padding: 6px 14px; border-radius: 16px; background: rgba(6,12,14,.78); font-size: 14.5px; line-height: 1.35; font-weight: 550; }
+.sp-taper { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--panneau) + var(--pied) + 12px); height: 44px; padding: 0 20px 0 16px; transform: translateX(-50%); border: 1px solid rgba(255,255,255,.34); border-radius: 22px;
+  background: rgba(6,12,14,.74); color: #fff; font: 600 14.5px var(--sb-police); display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; cursor: pointer; }
+.scanner-photo.sans-photo :is(.sp-cadre, .sp-mot, .sp-taper), .scanner-photo.au-clavier :is(.sp-cadre, .sp-mot) { display: none; }
+.sp-plein { position: absolute; inset: calc(var(--haut) + var(--barre) + 10px) 0 calc(var(--panneau) + var(--pied)); display: grid; align-content: center; justify-items: center; gap: 13px; padding: 0 30px; text-align: center; overflow-y: auto; }
+.scanner-photo[data-etat="premiere"] .sp-plein { bottom: 90px; }
+/* On tape les codes, l'appareil photo reste à un geste (« Ouvrir l'appareil photo »), au-dessus de « Taper le code ». */
+.scanner-photo.au-clavier .sp-plein { bottom: calc(var(--panneau) + var(--pied) + 62px); }
+.sp-plein .btn, .sp-plein .btn:hover { height: 48px; padding: 0 18px; border: 1px solid rgba(255,255,255,.4); border-radius: 12px; background: rgba(255,255,255,.1); color: #fff; font-size: 15px; }
+.sp-plein i { width: 84px; height: 84px; border-radius: 50%; background: rgba(255,255,255,.1); display: grid; place-items: center; }
+.sp-plein h3 { margin: 6px 0 0; font-size: 21px; line-height: 1.3; color: #fff; text-wrap: balance; }
+.sp-plein p { margin: 0; max-width: 420px; font-size: 15px; line-height: 1.45; color: rgba(255,255,255,.84); text-wrap: pretty; }
+.scanner-photo .insecable { white-space: nowrap; }
+
+/* ── Le panneau ── */
+.sp-bas { position: absolute; z-index: 4; inset: auto 0 0; height: calc(var(--panneau) + var(--pied)); padding: 14px 16px calc(var(--pied) + 18px); border-radius: 20px 20px 0 0; background: var(--sb-papier); color: var(--sb-encre);
+  display: flex; flex-direction: column; box-shadow: 0 -8px 26px rgba(0,0,0,.28); max-width: 620px; margin-inline: auto; }
+.sp-bas.auto { height: auto; max-height: 62vh; overflow-y: auto; }
+.sp-bas button { font-family: inherit; }
+.sp-rangee { margin-top: auto; padding-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sp-rangee.n1 { grid-template-columns: 1fr; }
+.sp-rangee.n3 { grid-template-columns: 48px minmax(0, 1fr) minmax(max-content, 1.15fr); }
+.sp-bas.large .sp-rangee { grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1.5fr); }
+.sp-rangee .btn, .sp-rangee .btn:hover { height: 48px; min-width: 0; margin: 0; padding: 0 12px; border-radius: 12px; font-size: 15px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.sp-rangee .sp-points { padding: 0; }
+.sp-attend { margin: auto 0; display: grid; justify-items: center; gap: 12px; text-align: center; color: var(--sb-gris); }
+.sp-attend p { margin: 0; text-wrap: balance; }
+.sp-regle { margin-top: 8px; font-size: 15px; line-height: 1.45; min-height: 0; overflow-y: auto; }
+.sp-regle:first-child { margin-top: 0; }
+.sp-regle p { margin: 0 0 9px; text-wrap: pretty; }
+.sp-regle .gris { font-size: 14px; }
+.sp-etat { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--sb-sarcelle-texte); }
+.sp-etat span { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.sp-etat.non { align-items: baseline; color: #a4480a; }
+body.dark .sp-etat.non { color: #ffb648; }
+.sp-etat.non span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.sp-lien { flex: none; margin: -9px -8px; padding: 12px 8px; border: 0; background: none; color: var(--sb-encre); font: 600 14px/1.35 var(--sb-police); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
+.sp-nom { font-size: 18px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sp-code { margin-top: 3px; }
+/* Compter : − [ 12 ] +, à une main. */
+.sp-compte { display: flex; align-items: center; gap: 8px; margin: 8px 0 10px; }
+.sp-compte button { flex: none; width: 48px; height: 48px; padding: 0; border: 1px solid var(--sb-trait-fort); border-radius: 12px; background: var(--sb-papier); color: var(--sb-encre); font-size: 24px; line-height: 1; cursor: pointer; }
+#scanner-photo .sp-compte input { flex: 0 1 92px; width: 92px; min-width: 60px; height: 52px; min-height: 0; margin: 0; padding: 0 4px; border: 1.5px solid var(--sb-trait-fort); border-radius: 12px; background: var(--sb-papier); color: var(--sb-encre); text-align: center;
+  font: 700 28px/1 var(--sb-police); font-variant-numeric: tabular-nums; }
+#scanner-photo .sp-compte input:focus { outline: 0; border-color: var(--sb-sarcelle); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-sarcelle) 22%, transparent); }
+.sp-compte em { font-style: normal; font-size: 14px; line-height: 1.25; color: var(--sb-gris); padding-inline-start: 4px; min-width: 0; }
+.sp-compte.fige { min-height: 52px; justify-content: space-between; }
+.sp-compte.fige b { font-size: 22px; }
+.sp-liste { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--sb-trait); -webkit-overflow-scrolling: touch; }
+.sp-liste button { width: 100%; min-height: 44px; padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; border-bottom: 1px solid var(--sb-trait); background: none; color: inherit; font-size: 14px; text-align: start; cursor: pointer; }
+.sp-liste button span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-liste button span:last-child { flex: none; color: var(--sb-gris); font-variant-numeric: tabular-nums; }
+.sp-liste button span.ok { color: var(--sb-sarcelle-texte); font-weight: 600; }
+
+/* ── La fiche ── */
+.sp-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-content: start; align-items: start; min-height: 62px; }
+.sp-tete .sp-nom { padding: 0; border: 0; background: none; color: inherit; text-align: start; font-family: inherit; }
+.sp-tete button.sp-nom { min-height: 44px; align-self: start; align-content: start; cursor: pointer; }
+.sp-tete .sp-nom svg { display: inline; vertical-align: -3px; color: var(--sb-gris); }
+.sp-tete > .gris { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-px { text-align: end; white-space: nowrap; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sp-px small { display: block; font-size: 12.5px; font-weight: 400; color: var(--sb-gris); }
+.scanner-photo .or, .scanner-photo .sp-cases b.or { color: #b45309; }
+body.dark .scanner-photo .or, body.dark .scanner-photo .sp-cases b.or { color: #ffb648; }
+.sp-badge { justify-self: end; padding: 3px 9px; border-radius: 99px; background: #fdecd8; color: #8a3f06; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.sp-badge.bon { background: var(--sb-doux); color: var(--sb-doux-texte); }
+body.dark .sp-badge:not(.bon) { background: #4a2f10; color: #ffcf8a; }
+.sp-cases { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+.sp-cases.une { grid-template-columns: 1fr; }
+.sp-cases > span { min-width: 0; padding: 8px 12px; border: 1px solid var(--sb-trait); border-radius: 12px; font-size: 13px; color: var(--sb-gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-cases b { display: block; font-size: 21px; line-height: 1.3; color: var(--sb-encre); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.sp-cases.petit b { font-size: 16px; }
+.sp-plus { margin: 10px 0 0; }
+.sp-menu { position: absolute; z-index: 2; left: 16px; bottom: calc(var(--pied) + 74px); min-width: 230px; max-width: calc(100% - 32px); padding: 6px; border: 1px solid var(--sb-trait); border-radius: 14px; background: var(--sb-papier); box-shadow: 0 12px 34px rgba(6,20,30,.3); display: grid; }
+.sp-menu button { min-height: 46px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: inherit; display: flex; align-items: center; gap: 11px; font-size: 15px; text-align: start; cursor: pointer; }
+
+/* ── Les étapes d'un appareil photo bloqué ── */
+.sp-bas ol { margin: 0 0 8px; padding: 0; list-style: none; counter-reset: etape; display: grid; gap: 12px; }
+.sp-bas ol li { counter-increment: etape; display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; font-size: 15px; line-height: 1.4; }
+.sp-bas ol li::before { content: counter(etape); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--sb-doux); color: var(--sb-doux-texte); font-size: 14px; font-weight: 700; }
+
+/* ── Taper : le clavier du téléphone couvre le bas, ce qu'on tape se pose dessus ── */
+.sp-voile { position: absolute; inset: 0; z-index: 3; background: rgba(6,12,14,.62); display: none; }
+.scanner-photo:is(.saisit, .tape) .sp-voile { display: block; }
+.scanner-photo.saisit .sp-voile { z-index: 1; }
+.scanner-photo.saisit .sp-taper { display: none; }
+.scanner-photo.saisit .sp-bas { bottom: var(--clavier, 0px); height: auto; padding-bottom: 14px; }
+.scanner-photo.saisit .sp-liste { display: none; }
+.sp-saisie { position: absolute; z-index: 5; inset: auto 0 var(--clavier, 0px); min-height: var(--panneau); max-width: 620px; margin-inline: auto; max-height: calc(100% - var(--haut) - var(--clavier, 0px) - 12px); padding: 16px 16px calc(var(--pied) + 14px); display: flex; flex-direction: column; border-radius: 20px 20px 0 0; background: var(--sb-papier); color: var(--sb-encre); }
+.sp-saisie label { font-size: 14px; }
+.sp-champ { flex: none; height: 50px; margin: 7px 0 8px; padding: 0 13px; display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--sb-sarcelle); border-radius: 12px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-sarcelle) 20%, transparent); color: var(--sb-gris); }
+/* L'identifiant bat la règle des champs en sombre (body.dark input:not()…), qui y repeignait un rectangle plus foncé, comme dans barre.css. */
+#scanner-photo .sp-champ input, #scanner-photo .sp-champ input:focus { flex: 1; min-width: 0; height: 46px; min-height: 0; margin: 0; padding: 0; border: 0; outline: 0; box-shadow: none; background: none; color: var(--sb-encre); font: 400 17px var(--sb-police); }
+.sp-trouves { flex: 1 1 auto; min-height: 0; max-height: 206px; overflow-y: auto; }
+.sp-trouves p { margin: 6px 0; font-size: 14px; }
+.sp-trouves button { width: 100%; min-height: 52px; padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; border-bottom: 1px solid var(--sb-trait); background: none; color: inherit; font: 400 15px/1.35 var(--sb-police); text-align: start; cursor: pointer; }
+.sp-trouves button > span:last-child { flex: none; color: var(--sb-gris); font-variant-numeric: tabular-nums; }
+.sp-trouves small { display: block; font-size: 13px; color: var(--sb-gris); }
+.sp-trouves b { font-weight: 600; }
+
+/* Un petit téléphone, et un texte agrandi : le cadre cède avant le panneau. */
+@media (max-height: 700px) { .scanner-photo { --cadre: 132px; --barre: 58px; } .sp-gros { height: 96px; min-width: 96px; font-size: 52px; } }
+@media (max-height: 610px) { .scanner-photo { --cadre: 104px; --panneau: 262px; } .sp-gros { height: 80px; min-width: 80px; font-size: 42px; } }
+/* Couché : l'image à gauche, le panneau à droite. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .scanner-photo { --cadre: min(150px, 38vh); --volet: max(340px, 44vw); }
+  .sp-bas, .sp-bas.auto, .scanner-photo.saisit .sp-bas { inset: 0 0 0 auto; width: var(--volet); max-width: none; height: auto; max-height: none; margin: 0; border-radius: 20px 0 0 20px; overflow-y: auto; padding-top: calc(var(--haut) + 14px); padding-inline-end: calc(env(safe-area-inset-right, 0px) + 16px); }
+  .sp-haut { right: var(--volet); padding-inline-start: calc(env(safe-area-inset-left, 0px) + 14px); }
+  .sp-cadre { left: calc((100% - var(--volet)) / 2); width: min(306px, 100% - var(--volet) - 48px); }
+  .sp-mot { right: calc(var(--volet) + 16px); }
+  .sp-taper { left: calc((100% - var(--volet)) / 2); bottom: 12px; }
+  .sp-plein, .scanner-photo[data-etat="premiere"] .sp-plein { right: var(--volet); bottom: 0; }
+  .sp-saisie { inset: 0 0 0 auto; width: var(--volet); min-height: 0; max-height: none; border-radius: 20px 0 0 20px; }
+}
+@media (prefers-reduced-motion: no-preference) { .sp-signe, .sp-gros:not(:empty) { animation: sp-lu .16s ease-out; } @keyframes sp-lu { from { scale: .8; opacity: 0; } } }

@@ -87,6 +87,7 @@ describe('l\'inventaire au téléphone (1.390.143)', () => {
     // On compte le premier article (30 pour 31) : « Enregistrer 1 écart » est à l'écran, sans défiler.
     await p.locator('#st-body .inv-in').first().fill('30');
     await expect.poll(() => p.locator('#inv-apply').innerText()).toBe('Enregistrer 1 écart');
+    await p.locator('#st-body .inv-in').first().blur(); // (1.390.400) le temps de taper, la barre laisse sa place au clavier
     // À l'écran, et pas sous la barre d'onglets du bas (elle couvrait le bouton collé au bord) : c'est bien LUI qu'un doigt
     // touche en son milieu.
     const bouton = await p.locator('#inv-apply').evaluate((b) => {

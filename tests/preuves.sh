@@ -1201,7 +1201,7 @@ prouver "les écrans servis hors de leur dossier" serveur/principal.ts \
   "    if (!fichier.startsWith(racine + path.sep) && fichier !== racine) return reponse.code(404).send({});" "" \
   "il sert les écrans à côté de l'API"
 prouver "des écrans sans leurs en-têtes de sécurité" serveur/principal.ts \
-  "      .header('content-security-policy', path.basename(fichier) === 'heic-travailleur.js' ? POLITIQUE_WASM : POLITIQUE)" "" \
+  "      .header('content-security-policy', AVEC_WASM.includes(path.basename(fichier)) ? POLITIQUE_WASM : POLITIQUE)" "" \
   "il sert les écrans à côté de l'API"
 
 # ── Le dossier v10 tenu par le serveur (0011) ───────────────────────────────────────────────────
@@ -28737,7 +28737,7 @@ prouver $'tiers de janvier 1.358.2 k : « Supprimer Avoir (brouillon) ? »' modu
   $'if (!await confirmDialog(`Supprimer ${docLabel(doc)} ?${doc.number' \
   'Nour facture en décembre, l'"'"'hôtel règle en janvier : un seul tiers au lettrage de 2026, la grille dans son exercice, le brouillard compté en entier'
 prouver $'tiers de janvier 1.358.2 l : « Quitter sans enregistrer ? » juste après avoir supprimé la pièce' modules/socle/ecrans/entreprise/app-1.js \
-  $'      return supprimerPiece(doc, () => {\n        if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = \'\'; }\n        untouch(); navigate(backTo);\n      });\n' \
+  $'      return supprimerPiece(doc, () => {\n        if (brouillonD && !repriseEnAttente) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = \'\'; }\n        untouch(); navigate(backTo);\n      });\n' \
   $'      return supprimerPiece(doc, () => navigate(backTo));\n' \
   'Nour facture en décembre, l'"'"'hôtel règle en janvier : un seul tiers au lettrage de 2026, la grille dans son exercice, le brouillard compté en entier'
 prouver $'chèque impayé 1.359.0 a : un rejet compté comme un remboursement (son jour devient « le dernier règlement »)' modules/socle/moteur/core-1.js \
@@ -31725,8 +31725,8 @@ prouver $'l3-dir18-la-lettre-se-dit' modules/socle/ecrans/entreprise/app-1.js \
   $'      x.dataset.lettreDit = \'1\'; (() => {})(' \
   $'le seul client pris par la pièce neuve, le paiement qui dit ce qu\'il attend, ce qui reste des premiers pas, les envois'
 prouver $'l3-dir20-ligne-libre' modules/socle/ecrans/entreprise/app-1.js \
-  $'id="cf-add">+ Ligne libre</button></div>`}' \
-  $'id="cf-add">+ Ligne</button></div>`}' \
+  $'id="cf-add">+ Ligne libre</button>${boutonScanner(' \
+  $'id="cf-add">+ Ligne</button>${boutonScanner(' \
   $'Nadia commande à son fournisseur, reçoit en deux fois, puis saisit sa facture depuis les réceptions'
 
 
@@ -31953,7 +31953,7 @@ prouver "la douchette ecrit dans la quantite" modules/socle/ecrans/entreprise/ap
   "if (parCode) ajouterParCode(parCode); else if (c && selA < montres.length)" "if (c && (parCode || selA < montres.length))" \
   'Hichem lit trois codes à la suite : chaque lecture ajoute son article, la même deux fois fait +1, le curseur reste dans la barre'
 prouver "la douchette double la ligne" modules/socle/ecrans/entreprise/app-1.js \
-  "if (d && d.itemId === it.id && Number.isFinite(Number(d.qty))) {" "if (false) {" \
+  "const d = ligneDeLArticle(doc.lines, it, l => l.fromBon);" "const d = null;" \
   'Hichem lit trois codes à la suite : chaque lecture ajoute son article, la même deux fois fait +1, le curseur reste dans la barre'
 prouver "le choix du client tait ce qu'il coupe" modules/socle/ecrans/entreprise/app-1.js \
   "+ (pqTous.length > pqListe.length ?" "+ (false ?" \
@@ -34410,9 +34410,9 @@ V10BP2=$'l\'onglet touché vient au milieu'
 prouver 'v10 1.390.143 b : l onglet touche reste au bord' web/public/plateforme/telephone.js \
   $'    r.scrollTo({ left: Math.max(0, b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2), behavior: \'smooth\' });' $'' \
   "$V10BP2"
-V10BP3=$'« Enregistrer n écarts » colle'
-prouver 'v10 1.390.143 c : la carte reste le cadre du collant' web/public/plateforme/telephone.css \
-  $'  .cf-carte:has(> #st-body) { overflow: clip; }' $'' \
+V10BP3=$'« Enregistrer n écarts » reste à l\'écran'
+prouver 'v10 1.390.143 c : « Enregistrer » passe sous la barre du bas' web/public/plateforme/telephone.css \
+  $'  #st-body .inv-barre { position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom, 0px));' $'  #st-body .inv-barre { position: fixed; left: 0; right: 0; bottom: 0;' \
   "$V10BP3"
 # (1.390.144) ENTSOCLE-3 : ce qu'on tape hors d'un champ
 V10BQ1=$'« G A » attend 700 ms'
@@ -34945,7 +34945,7 @@ V10DV1=$'le bon de commande imprimé accorde ses unités, en français comme en 
 V10DV2=$'« Solder la commande ? » accorde l\'unité et cite la désignation'
 V10DV3=$'une pièce sans ligne remplie le dit, et un achat d\'une destination ne parle pas de « chaque »'
 prouver "v10 1.390.204 : « 12 paquet » sur la pièce imprimée" modules/socle/moteur/core-2.js \
-  "escapeHtml(lang === 'en' ? uniteAnglaise(l.qty, l.unit) : uniteAccordee(l.qty, l.unit))" "escapeHtml(l.unit)" \
+  "escapeHtml(lang === 'en' ? uniteAnglaise(l.qty, l.unit) : l.unit === 'u' ? 'u' : uniteAccordee(l.qty, l.unit))" "escapeHtml(l.unit)" \
   "$V10DV1"
 prouver "v10 1.390.204 : « 8 paquet » dans la question" modules/socle/ecrans/entreprise/app-1.js \
   "\${x.unit ? C.uniteAccordee(x.reste, x.unit) : ''} \${x.label ? \`« \${x.label} »\` : ''}" "\${x.unit || ''} \${x.label || ''}" \
@@ -37201,7 +37201,7 @@ prouver $'V12B l archive ZIP pas ouverte' web/public/plateforme/convertir.js \
   $'    return avecArchives(entrees ?' $'    return (entrees ?' \
   $'tout part en JPEG ou en PDF de 10 Mo au plus'
 prouver $'V12C le lecteur HEIC sans le droit de WebAssembly' serveur/principal.ts \
-  $'=== \'heic-travailleur.js\' ? POLITIQUE_WASM' $'=== \'aucun.js\' ? POLITIQUE_WASM' \
+  $'const AVEC_WASM = [\'heic-travailleur.js\', ' $'const AVEC_WASM = [' \
   $'un HEIC glissé sur un achat'
 prouver $'V12D le HEIC et le TIFF laissés de côté au tri du dossier' modules/socle/moteur/core-2.js \
   $'webp|hei[cf]|tiff?|bmp' $'webp|bmp' \
@@ -38800,7 +38800,7 @@ prouver $'V34V — la page se recharge sur un enregistrement encore en route' mo
   $'avec une saisie en cours, elle le dit avec le bouton'
 # 1.390.397 — ce qui ne vit que dans la page, une mise à jour ne se recharge pas dessus (docs/leger.md). (V34W à V34ZZC : le lot des noms.)
 prouver $'V34ZZD — la page se recharge sur un inventaire à moitié compté' modules/socle/ecrans/entreprise/app-1.js \
-  $'[[\'inventaire\', () => [' \
+  $'[[\'inventaire\', () => !bridge.brouillon(\'inventaire\').garde() && [' \
   $'[[\'inventaire\', () => false && [' \
   $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
 prouver $'V34ZZE — la page se recharge sur le tiroir qu\'on compte' modules/socle/ecrans/entreprise/app-1.js \
@@ -39003,7 +39003,7 @@ prouver $'V35A — la photo d\'une dépense commencée se jette au retour du ré
 prouver $'V35B — une photo qui attend ne compte pas : la dépense qui n\'a qu\'elle se quitte sans un mot' modules/socle/ecrans/entreprise/app-1.js $'(p.attachments || []).length + photosDe(p.id) > 0;' $'(p.attachments || []).length > 0;' $'sur un appareil qui ne garde rien, une photo qui attend'
 prouver $'V35C — sans réseau avant toute lecture, la photo se jette avec la fenêtre' modules/socle/ecrans/entreprise/app-1.js $'if (prete || annulee() || !document.contains(head)) return;' $'return;' $'sans réseau avant toute lecture : la photo se joint'
 prouver $'V35D — douze boîtes au téléphone partent au prix d\'une' modules/socle/ecrans/entreprise/app-1.js $'aLaFrappe(\'[data-tf="qty"]\', poserQte);' $'aLaFrappe(\'[data-tf="qty"]\', v => { brouillon.qty = v; });' $'la quantité tapée dans la feuille suit le prix par quantité'
-prouver $'V35E — au scan, la quantité monte sans prendre son prix' modules/socle/ecrans/entreprise/app-1.js $'deja.qty = C.round3(avant + 1); suivrePalier(deja, avant);' $'deja.qty = C.round3(avant + 1);' $'au scan, la quantité qui monte prend le prix par quantité'
+prouver $'V35E — au scan, la quantité monte sans prendre son prix' modules/socle/ecrans/entreprise/app-1.js $'d.qty = C.round3(avant + combien);\n          suivrePalier(d, avant);' $'d.qty = C.round3(avant + combien);' $'au scan, la quantité qui monte prend le prix par quantité'
 prouver $'V35F — l\'avoir de deux boîtes sur douze les rend plus cher que facturées' modules/socle/ecrans/entreprise/app-1.js $' && !(isAv && doc.creditOf) ? data.catalog' $' ? data.catalog' $'la quantité tapée dans la feuille suit le prix par quantité'
 prouver $'V35G — « 45 jours fin de mois » rouvert devient 30' modules/socle/ecrans/entreprise/app-1.js $'const d = memeDate.find(x => x[0] === doc.delai) || (dueAuto' $'const d = (dueAuto' $'« 45 jours fin de mois » reste 45'
 prouver $'V35H — le virement déjà écrit par le cabinet se range dans la caisse' modules/socle/ecrans/entreprise/app-1.js $'auLivreDispo > 0.0005 ? (auLivre.journal === \'CA\' ? \'especes\' : \'virement\') : modeDuClient' $'modeDuClient' $'un règlement que le cabinet a déjà écrit à la banque'
@@ -39091,7 +39091,7 @@ prouver $'V21ZB — le journal des achats dit « retard » avant l\'échéance' 
 prouver $'V21Y — « une version neuve ? » remplace la page gardée par une page sans ses fichiers' web/public/sw.js \
   $'if (r.ok && e.request.cache !== \'no-store\') {' $'if (r.ok) {' $'« une version neuve ? » ne remplace pas la page gardée'
 prouver $'V21Z — le second scan d\'une pièce en euros redivise le prix' modules/socle/ecrans/entreprise/app-1.js \
-  $'${deja ? C.money(Number(deja.unitPrice) || 0, cur) : prixAffiche(it)} HT' $'${deja ? enDevise(Number(deja.unitPrice) || 0) : prixAffiche(it)} HT' \
+  $'<span class="nw">${h(C.money(Number(l.unitPrice) || 0, cur))} HT</span>' $'<span class="nw">${h(C.money((Number(l.unitPrice) || 0) / (q > 1 && cur === \'EUR\' ? 3.4 : 1), cur))} HT</span>' \
   $'sur une pièce en euros, le second scan dit le même prix que le premier'
 prouver $'V21ZA — l\'écran des factures lues prend le nom de la lecture du support' \
   $'modules/socle/ecrans/entreprise/lecture.js|||modules/socle/ecrans/entreprise/app-1.js' \
@@ -40054,7 +40054,7 @@ prouver $'V45C : le premier scan s\'ajoute à la livraison attendue' modules/soc
 prouver $'V45D : le code scanné reste dans la case où est le curseur' modules/socle/ecrans/entreprise/app-1.js \
   $'if (!ici || ici.value === avant) return;' $'if (!ici || ici) return;' "$V45P2"
 prouver $'V45E : le scan d\'un inventaire compte sans montrer la ligne' modules/socle/ecrans/entreprise/app-2.js \
-  $'s.inv.page = Math.floor(i / (rowsPerPage() || rows.length)) + 1;' $'s.inv.page = 1;' "$V45P2"
+  $'s.inv.page = Math.floor(rows.findIndex(r => r.itemId === it.id) / (rowsPerPage() || rows.length)) + 1;' $'s.inv.page = 1;' "$V45P2"
 prouver $'V45F : un code-barres s\'enregistre en quantité reçue' modules/socle/ecrans/entreprise/app-1.js \
   $'if (refuserQuantiteImpossible($$(\'[data-rq]\'))) return false;' $'' "$V45P2"
 prouver $'V45G : un code-barres s\'enregistre en quantité comptée' modules/socle/ecrans/entreprise/app-2.js \
@@ -40378,7 +40378,7 @@ prouver $'V45ZY : le premier scan efface ce qu\'on a compté à la main' modules
 prouver $'V45ZZ : un code scanné dans une case préremplie passe pour un compte' modules/socle/ecrans/entreprise/app-1.js \
   $'(e.inputType || el.value !== entree.valeur || entree.marque)' $'(e || entree)' "$V45Q4"
 prouver $'V45ZZA : la quantité comptée hier, égale à celle de la commande, repart de zéro' modules/socle/ecrans/entreprise/app-1.js \
-  $'l.aLaMain = true; else delete l.aLaMain;' $'delete l.aLaMain;' "$V45Q4"
+  $'|| entree.marque)) l.aLaMain = true; else delete l.aLaMain;' $'|| entree.marque)) delete l.aLaMain;' "$V45Q4"
 prouver $'V45ZZB : la réception validée garde les marques du comptage' modules/socle/ecrans/entreprise/app-1.js \
   $' r.lines.forEach(l => { delete l.aLaMain; });' $'' "$V45Q4"
 prouver $'V45ZZC : le pavé d\'un bon d\'achat refuse son code' modules/caisse/ecrans/entreprise/caisse.js \
@@ -40522,6 +40522,161 @@ prouver $'V46I — la Banque propose une écriture contre-passée sans dire pour
   $'c.annulee ? \'contre-passée, et le relevé porte aussi la ligne inverse\' : niveau' $'niveau' \
   $'le chèque impayé se confirme ligne par ligne'
 
+# (1.390.400, V46) Deux détails du téléphone, vus en dessinant « Scanner ».
+prouver $'V46J — à l\'inventaire, la rangée de boutons collée en bas cache les articles' web/public/plateforme/telephone.css \
+  $'  #st-body .inv-barre > :is(#inv-clear, #inv-import), #st-body :is(#inv-intro, #inv-rien) { display: none; }' $'' \
+  $'à l\'inventaire, les articles se voient'
+prouver $'V46K — « Enregistrer » ne reste plus à l\'écran pendant qu\'on compte' web/public/plateforme/telephone.css \
+  $'  #st-body .inv-barre { position: fixed;' $'  #st-body .inv-barre { position: static;' \
+  $'à l\'inventaire, les articles se voient'
+prouver $'V54B — le clavier fermé par « retour » (Android), « Scanner » et « Enregistrer » ne reviennent pas' web/public/plateforme/telephone.js \
+  $'champ.matches(\'input, textarea\')) champ.blur();' $'champ.matches(\'input, textarea\')) void 0;' \
+  $'à l\'inventaire, les articles se voient'
+prouver $'V46L — en sombre, la case de la recherche est un rectangle plus foncé' web/public/plateforme/barre.css \
+  $'#palette-root .palette.pal-v3 .pal-champ input { background: transparent; }' $'' \
+  $'en sombre, la case de la recherche a la couleur de sa boîte'
+
+# (1.390.400, V46) Le lecteur de codes-barres de l'appareil photo (docs/lire-codes.md).
+LCT=web/public/plateforme/lire-codes-travailleur.js; LCP=web/public/plateforme/lire-codes.js
+prouver $'V46M — le lecteur va chercher son programme sur un serveur extérieur' "$LCT" \
+  $'setZXingModuleOverrides({ locateFile:' $'setZXingModuleOverrides({ ailleurs:' \
+  $'rien n\'arrive avant le premier scan ; ensuite tout vient de chez nous'
+prouver $'V46N — WebAssembly permis à tous les fichiers' serveur/principal.ts \
+  $'AVEC_WASM.includes(path.basename(fichier)) ? POLITIQUE_WASM' $'fichier ? POLITIQUE_WASM' \
+  $'WebAssembly n\'est permis qu\'aux deux travailleurs'
+prouver $'V46O — le programme du lecteur part sans son type' serveur/principal.ts \
+  $'  \'.wasm\': \'application/wasm\',\n' $'' \
+  $'WebAssembly n\'est permis qu\'aux deux travailleurs'
+prouver $'V46P — un code penché ne se lit plus' "$LCT" \
+  $'const PENCHE = 30 *' $'const PENCHE = 0 *' \
+  $'les vues du banc se lisent, et aucun code faux'
+prouver $'V46Q — un code à moitié dans l\'ombre ne se lit plus' "$LCT" \
+  $', ombre: sansOmbre }' $', ombre: (g) => g }' \
+  $'les vues du banc se lisent, et aucun code faux'
+prouver $'V46R — un code compte dès la première image' "$LCP" \
+  $'else if (vus.some((v) => v.code === r.code))' $'else if (r)' \
+  $'un code vu sur une seule image ne compte pas'
+prouver $'V46S — un article tenu devant l\'appareil se compte sans fin' "$LCP" \
+  $'const t = performance.now(), deja = r ? presents.get(r.code) : null;' $'const t = performance.now(), deja = null;' \
+  $'un code tenu devant l\'appareil compte une fois'
+prouver $'V46T — un lecteur tombé ne repart plus' "$LCP" \
+  $'    if (travailleur) travailleur.terminate();\n    travailleur = null;' $'    if (travailleur) travailleur.terminate();' \
+  $'un lecteur qui tombe le dit, et repart au geste suivant'
+prouver $'V46U — l\'application rouverte sans réseau n\'a plus son lecteur' web/public/sw.js \
+  $'  || u.pathname === \'/console\' ||' $'  || u.pathname.startsWith(\'/tiers/\') || u.pathname === \'/console\' ||' \
+  $'l\'application fermée, puis rouverte sans réseau, lit encore'
+prouver $'V46V — la bibliothèque du lecteur retouchée, ou changée de version sans le dire' web/public/tiers/zxing-wasm/zxing-wasm.js \
+  $'var ZXingWASM=' $'var  ZXingWASM=' \
+  $'le lecteur de codes-barres est zxing-wasm 3.1.8, octet pour octet'
+
+# 1.390.400, l'écran « Scanner » du téléphone et ce que sa relecture a trouvé (docs/scannette.md, « Au téléphone »).
+SPH=modules/socle/ecrans/entreprise/scanner-photo.js; SA1=modules/socle/ecrans/entreprise/app-1.js; SA2=modules/socle/ecrans/entreprise/app-2.js
+prouver $'V54C — la première fois, le téléphone demande l\'appareil photo sans un mot' "$SPH" \
+  $'    if (!connu) return premiere();\n' $'' \
+  $'la première fois, il dit ce qu\'il fait'
+prouver $'V54D — « Terminer » laisse l\'appareil photo allumé' "$SPH" \
+  $'t.onended = null; t.stop(); });\n    e.visee = null;' $'t.onended = null; });\n    e.visee = null;' \
+  $'un code que rien ne porte : l\'article se crée avec lui'
+prouver $'V54E — « Annuler », sous l\'image, ne remet rien' "$SPH" \
+  $'    remettre();\n    const l = e.mode.lignes();' $'    const l = e.mode.lignes();' \
+  $'une facture : une lecture ajoute un'
+prouver $'V54F — un refus de la page ne se lit pas sous l\'image' "$SPH" \
+  $'    if (e.dits) { e.dits.push(d); return true; }\n' $'' \
+  $'une facture : une lecture ajoute un'
+prouver $'V54G — un appel coupe l\'image sans que l\'écran le dise' "$SPH" \
+  $'      x.piste.onended = () => { if (e === x) mettreEnPause(\'ailleurs\'); };\n' $'' \
+  $'refusé, le chemin pour l\'autoriser'
+prouver $'V54H — la page change, l\'appareil photo reste ouvert' "$SPH" \
+  $'if (location.hash !== x.ici) fermer(true);' $'' \
+  $'refusé, le chemin pour l\'autoriser'
+prouver $'V54I — tenir la même boîte ne dit pas comment recompter' "$SPH" \
+  $'if (e === x) motDuCadre(\'Encore le même ? Éloigne-le, puis remontre-le\', 3500);' $'' \
+  $'refusé, le chemin pour l\'autoriser'
+prouver $'V54J — une boîte de trop à la réception ne se voit pas' "$SA1" \
+  $'trop: m !== null && q > m + 0.0005 ?' $'trop: false ?' \
+  $'une réception : les quantités repartent de zéro'
+prouver $'V54K — la page rouverte perd le comptage du rayon' "$SA2" \
+  $'s.counts = Object.fromEntries(lus); Object.assign(' $'Object.assign(' \
+  $'un inventaire : on compte le rayon'
+prouver $'V54L — un article sans code-barres se compte tout seul, un' "$SA2" \
+  $'prendre: it => { choisi = it.id; return { cle: it.id, plus: 0 }; }' $'prendre: it => { s.counts[it.id] = 1; return { cle: it.id, plus: 1 }; }' \
+  $'un inventaire : on compte le rayon'
+prouver $'V54M — un code refusé ferme l\'appareil photo d\'une fenêtre' "$SPH" \
+  $'    if (vaut) { fermer(); return f(code); }' $'    fermer(); if (vaut) f(code);\n    if (!e) return;' \
+  $'dans une fenêtre, une lecture suffit'
+prouver $'V54N — pendant qu\'on tape un nombre, le bouton dit encore « Terminer »' "$SPH" \
+  $'b.textContent = c.value.trim() ? `Garder ${c.value.trim()}` : \'Garder\'; ' $'' \
+  $'une facture : une lecture ajoute un'
+prouver $'V54O — une correction laisse le grand nombre de la lecture d\'avant' "$SPH|||$SPH" \
+  $'e.ligneEtat = { texte: \'Annulé\' }; oublierLeCadre();|||if (l) { oublierLeCadre(); motDuCadre();' $'e.ligneEtat = { texte: \'Annulé\' };|||if (l) { motDuCadre();' \
+  $'une facture : une lecture ajoute un'
+prouver $'V54P — le même numéro de série s\'écrit deux fois' "$SA2" \
+  $'if (l.some(x => x.toLowerCase() === num.toLowerCase())) return toast(' $'if (false) return toast(' \
+  $'des numéros de série : un par étiquette'
+prouver $'V54Q — deux boutons « Scanner » sur la même page' web/public/plateforme/telephone.css \
+  $'  body.avec-barre:has(#view .b-scanner):not(:has(#view .attend-choix)) #barre .scanner-haut { display: none; }\n' $'' \
+  $'un achat et une commande fournisseur comptent pareil'
+prouver $'V54R — un mouvement fait depuis la fiche, l\'écran dit encore le stock d\'avant' "$SPH" \
+  $'e.fiche = e.fiche.genre === \'article\' ? o.direArticle(e.fiche.it) : o.dire(e.code); dessinerFiche();' $'' \
+  $'un code que rien ne porte : l\'article se crée avec lui'
+prouver $'V54S — toucher deux fois « Reprendre » touche aussi ce qui paraît dessous' "$SPH" \
+  $'if (\'spOuvrir\' in d) { e.sourd = performance.now() + SOURD; demarrer();' $'if (\'spOuvrir\' in d) { demarrer();' \
+  $'refusé, le chemin pour l\'autoriser'
+prouver $'V54T — après une pause, la boîte restée devant compte une seconde fois' "$SPH" \
+  $'e.memoire = e.visee.memoire(); ' $'' \
+  $'refusé, le chemin pour l\'autoriser'
+prouver $'V54U — sans appareil photo, le code tapé ne se compte pas sous les yeux' "$SPH" \
+  $'    if (e.etat !== \'visee\') { e.vue.classList.remove(\'sans-photo\');' $'    if (false) { e.vue.classList.remove(\'sans-photo\');' \
+  $'sans appareil photo, les codes se tapent'
+prouver $'V54V — l\'appareil photo permis ensuite, rien ne l\'ouvre' "$SPH" \
+  $'e.raison === \'absent\' || e.raison === \'ailleurs\' ? \'\' : bouton(' $'true ? \'\' : bouton(' \
+  $'sans appareil photo, les codes se tapent'
+prouver $'V54W — un inventaire juste ne se termine pas' "$SA2" \
+  $'$(\'#inv-apply\').disabled = !counted.length;' $'$(\'#inv-apply\').disabled = !gaps.length;' \
+  $'un inventaire sans écart se termine'
+prouver $'V54X — terminé sans écart, le comptage reste là' "$SA2" \
+  $'          s.counts = {}; if (s.comptesParDepot) delete s.comptesParDepot[dep];\n' $'' \
+  $'un inventaire sans écart se termine'
+prouver $'V54Y — le comptage d\'hier se reprend sans rien demander' "$SA2" \
+  $'C.jourDeLInstant(new Date(g.debut).toISOString()) !== C.today()\n' $'false\n' \
+  $'un inventaire sans écart se termine'
+prouver $'V54Z — « Repartir de zéro » n\'efface pas le comptage gardé' "$SA2" \
+  $'if (zero && !autreChose()) return compteInv.oublier(cle);' $'if (zero && !autreChose()) return;' \
+  $'un inventaire sans écart se termine'
+prouver $'V54ZA — zéro en rayon ne compte pas' "$SPH" \
+  $'(n === l.q && !expres)) return;' $'n === l.q) return;' \
+  $'un inventaire sans écart se termine'
+prouver $'V54ZB — la question du comptage a un troisième bouton, qui reprend sans le dire' "$SA1" \
+  $'${fermer === null ? \'\' : `<button class="btn" data-close>' $'${fermer === undefined ? \'\' : `<button class="btn" data-close>' \
+  $'un inventaire sans écart se termine'
+prouver $'V54ZC — le comptage du téléphone remplace la réception enregistrée au bureau' "$SA1" \
+  $'if (g.base === enregistree) return reprendre();' $'return reprendre();' \
+  $'une réception enregistrée depuis, d\'un autre poste'
+prouver $'V54ZD — « Facturer » remplace la facture commencée avant' "$SA1" \
+  $'var repriseEnAttente = !!(artAPoser && !reprisDoc && brouillonD && brouillonD.garde());' $'var repriseEnAttente = false;' \
+  $'« Facturer » alors qu\'une facture attend'
+prouver $'V54ZE — la facture reprise perd l\'article qu\'on venait de facturer' "$SA1" \
+  $'doc: d, article: artAPoser };' $'doc: d };' \
+  $'« Facturer » alors qu\'une facture attend'
+prouver $'V54ZF — recharger la page remet l\'article une seconde fois' "$SA1" \
+  $' history.replaceState(history.state, \'\', location.hash.replace(/\\/article\\/.*$/, \'\'));' $'' \
+  $'« Facturer » alors qu\'une facture attend'
+prouver $'V54ZG — un numéro qui prend la place qui attend se dit « Rien n\'est ajouté »' "$SA1" \
+  $'choisis: parNumero(l) ? seriesDe(C.itemOfLine(l, data)).filter(partDici).length : 0' $'choisis: 0' \
+  $'un numéro de série : il prend la place qui attend'
+prouver $'V54ZH — « Annuler » garde le numéro de série sur la facture' "$SA1" \
+  $'if (scanneesIci.splice(n).filter(rendreLUnite).length) save(true);' $'' \
+  $'un numéro de série : il prend la place qui attend'
+prouver $'V54ZI — « Le remettre et l\'ajouter » reste là, et en ajoute un à chaque toucher' "$SPH" \
+  $'{ x.ligneEtat = null; relire(remettre); }' $'{ }' \
+  $'un numéro de série : il prend la place qui attend'
+prouver $'V54ZJ — un numéro déjà enregistré s\'entre une seconde fois' "$SA2" \
+  $'if (data.serials.some(x => x.itemId === itemId && (x.serial || \'\').toLowerCase() === num.toLowerCase())) return toast(' $'if (false) return toast(' \
+  $'un numéro de série : il prend la place qui attend'
+prouver $'V54ZK — sur un téléphone lent, une seule image suffit pour recompter la boîte' web/public/plateforme/lire-codes.js \
+  $'else if (!x.ailleurs) x.ailleurs = t;\n            else if (t - x.ailleurs > ABSENCE) presents.delete(c);' $'else presents.delete(c);' \
+  $'sur un téléphone lent, une seule image'
+
 # 1.390.399 : choisir un compte, réunir les deux, changer de dossier (relecture de N33 et N43 ; docs/cabinet.md).
 AP1=modules/socle/ecrans/cabinet/app-1.js
 CO1='le 436610 retenu, un achat au 436620 reste dans la déclaration'
@@ -40605,6 +40760,90 @@ prouver $'V53S — un essai qui ne suffit pas se dit réussi' modules/socle/ecra
   $'const verdict = !sansEssai ? \'\' : f.shortfall ?' $'const verdict = !sansEssai ? \'\' : f.shortfall && !sansEssai.shortfall ?' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
 prouver $'V53T — l\'essai laisse la page en bas, loin de la courbe' modules/socle/ecrans/entreprise/app-2.js \
   $'if (b) b.scrollIntoView({ block: \'center\', behavior: \'smooth\' });\n      };' $'      };' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
+# 1.390.400 — la scannette partout (docs/scannette.md) : tests/moteur/lire-un-code-1390-400, tests/web/scannette-1390-400, scan-sur-une-piece-1390-400,
+# scan-stock-et-recherche-1390-400.
+V47L=$'dans l\'ordre : l\'article en vente, la balance, le numéro de série, le ticket, l\'article archivé, rien'
+V47F=$'la fiche dit le prix et le stock, la suivante la remplace, Échap rend la recherche telle quelle'
+V47I=$'créer l\'article avec, ou le donner à un article qui n\'en a pas ; un article archivé revient'
+V47P=$'deux articles en alternance font deux lignes, la note qu\'on écrivait reste, et le palier suit'
+V47Q=$'la même règle, au prix d\'achat ; une pièce émise ouvre la fiche'
+V47S=$'le code choisit l\'article, le même en compte un de plus, un autre repart de un'
+prouver $'V47A : l\'article archivé cache celui qui a repris son code' modules/socle/moteur/core-2.js \
+  $'vif = porteurs.find(c => !c.archived);' $'vif = porteurs[0];' "$V47L"
+prouver $'V47B : l\'unité vendue cache celle qui est en stock' modules/socle/moteur/core-2.js \
+  $'serie: series.find(x => x.status === \'stock\') || series[0]' $'serie: series[0]' "$V47L"
+prouver $'V47C : un ticket ne se retrouve pas à son numéro' modules/socle/moteur/core-2.js \
+  $'if (ticket) return { genre: \'ticket\', ticket };' $'' "$V47L"
+prouver $'V47D : le premier chiffre d\'un EAN-13 ne se lit plus' modules/socle/ecrans/entreprise/scannette.js \
+  $'p = PARITES[c[0]];' $'p = PARITES[0];' $'un EAN-13, un EAN-8 : relus tels quels, tout premier chiffre compris'
+prouver $'V47E : la clé du Code 128 est fausse' modules/socle/ecrans/entreprise/scannette.js \
+  $'s + v * (i || 1), 0) % 103;' $'s + v, 0) % 103;' $'une clé fausse, une référence maison : en Code 128, et sa clé tombe juste'
+prouver $'V47F : la feuille A4 imprime une étiquette par page' modules/socle/ecrans/entreprise/scannette.js \
+  $'Math.ceil(nombre / f[4])' $'nombre' $'la planche : une étiquette par page de rouleau, vingt-quatre par feuille'
+prouver $'V47G : ailleurs, un code scanné ne dit rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'(rapide && scanLibre(lu) ? { lire: montrerLeCode } : null)' $'null' "$V47F"
+prouver $'V47H : le scan suivant se cogne à la fiche ouverte' modules/socle/ecrans/entreprise/app-1.js \
+  $'(ficheScannee() || (enFenetre' $'(false || (enFenetre' "$V47F"
+prouver $'V47I : un mot tapé vite ouvre la fiche' modules/socle/ecrans/entreprise/app-1.js \
+  $'.combo-q\')) && ressembleAUnCode(lu.code);' $'.combo-q\'));' "$V47F"
+prouver $'V47J : « Commander 14 » ne dit pas d\'où vient ce nombre' modules/socle/ecrans/entreprise/scannette.js \
+  $'aCommander ? ligne(\'À commander\'' $'false ? ligne(\'À commander\'' "$V47F"
+prouver $'V47K : l\'accueil écrit « 14 paire »' modules/socle/moteur/core-2.js \
+  $'.replace(\'.\', \',\'), uniteAccordee(x.qty, x.unit)].filter' $'.replace(\'.\', \',\'), x.unit].filter' "$V47I"
+prouver $'V47L : l\'article créé d\'un code inconnu n\'a pas le code' modules/socle/ecrans/entreprise/app-1.js \
+  $', ...(opts.code ? { code: opts.code } : {}) });' $' });' "$V47I"
+prouver $'V47M : deux articles en alternance font autant de lignes que de scans' modules/socle/ecrans/entreprise/app-1.js \
+  $'=> [...lignes].reverse().find(' $'=> [...lignes].slice(-1).find(' "$V47P"
+prouver $'V47N : sur une pièce, le code s\'écrit là où est le curseur' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (ajout) ecouterLaDouchette(ajout, ' $'if (false) ecouterLaDouchette(ajout, ' "$V47P"
+prouver $'V47O : le poids d\'une étiquette de balance se perd sur une facture' modules/socle/ecrans/entreprise/app-1.js \
+  $': poser(it, lu.qty || 1));' $': poser(it, 1));' "$V47P"
+prouver $'V47P : un article archivé s\'ajoute à la pièce sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (it && !it.archived) return ajouter();' $'if (it) return ajouter();' "$V47P"
+prouver $'V47Q : un achat ne lit pas les codes' modules/socle/ecrans/entreprise/app-1.js \
+  $'if ($(\'#b-cat\')) { ecouterLaDouchette(' $'if (false) { ecouterLaDouchette(' "$V47Q"
+prouver $'V47R : une commande ne lit pas les codes' modules/socle/ecrans/entreprise/app-1.js \
+  $'if ($(\'#cf-cat\')) { ecouterLaDouchette(' $'if (false) { ecouterLaDouchette(' "$V47Q"
+prouver $'V47S : « Facturer » ouvre une facture vide' modules/socle/ecrans/entreprise/app-1.js \
+  $'else if (art) ajouterArticle(art);' $'' "$V47Q"
+prouver $'V47T : un mouvement de stock refuse la scannette' modules/socle/ecrans/entreprise/app-1.js \
+  $'(ficheScannee() || (enFenetre && codeAPrendre(lu)))' $'ficheScannee()' "$V47S"
+prouver $'V47U : le transfert ouvre une ligne à chaque scan' modules/socle/ecrans/entreprise/app-2.js \
+  $'presentes().find(n => de(n) === lu.article.id), tapee' $'undefined, tapee' "$V47S"
+prouver $'V47V : l\'article scanné garde la quantité de celui d\'avant' modules/socle/ecrans/entreprise/app-2.js \
+  $'choisi.setValue(lu.article.id, true); if (!tapee) champ.value = \'\';' $'choisi.setValue(lu.article.id, true);' "$V47S"
+prouver $'V47W : un article pas suivi se met dans un mouvement de stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (it && it.tracked) return { article' $'if (it) return { article' "$V47S"
+prouver $'V47X : Ctrl K ne reconnaît pas un code exact' modules/socle/ecrans/entreprise/app-1.js \
+  $'const exact = q ? trouveParCode(input.value) : null;' $'const exact = null;' "$V47S"
+# Un numéro de série scanné : tests/web/scan-numero-de-serie-1390-400.
+V47N1=$'chacun part avec la facture, une fois'
+V47N2=$'l\'appareil part avec sa facture, et avec son bon de livraison'
+V47N3=$'le prix pour tous, jamais le coût'
+prouver $'V47Y : une unité scannée n\'ajoute que son article' modules/socle/ecrans/entreprise/app-1.js \
+  $'scanSurUnePiece(code, ajouterParCode, ajouterLUnite)' $'scanSurUnePiece(code, ajouterParCode)' "$V47N1"
+prouver $'V47Z : l\'appareil attendu compte un de plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'const place = seriesDe(it).length < unitesDe(it);' $'const place = false;' "$V47N1"
+prouver $'V47ZA : l\'unité scannée reste en stock' modules/socle/ecrans/entreprise/app-2.js \
+  $'scannees.filter(x => x.status === \'stock\').forEach(x => sortirLUnite(x, doc));' $'' "$V47N1"
+prouver $'V47ZB : une unité prise par une autre pièce s\'ajoute quand même' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (x.status !== \'stock\') return toast(`Le' $'if (false) return toast(`Le' "$V47N1"
+prouver $'V47ZC : la même unité compte deux fois' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (seriesDe(it).some(y => y.id === x.id)) return toast(' $'if (false) return toast(' "$V47N1"
+prouver $'V47ZD : « Facturer cet appareil » oublie lequel' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (unite && unite.itemId === art.id)' $'if (false)' "$V47N1"
+prouver $'V47ZE : un commercial ne facture pas l\'appareil qu\'il scanne' modules/socle/ecrans/entreprise/scannette.js \
+  $'&& o.peutChoisirSeries();' $'&& peutEcrireDossier(\'serials\');' "$V47N2"
+prouver $'V47ZF : une unité en stock se dit « sans garantie »' modules/socle/ecrans/entreprise/scannette.js \
+  $'const garantie = Number(x.warrantyMonths) || Number(' $'const garantie = Number(x.warrantyMonths) || 0 * Number(' "$V47N1"
+prouver $'V47ZH : « Facturer » garde la ligne vide du départ' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (art) drawLines(); //' $'//' "$V47Q"
+prouver $'V47ZJ : la liste de la barre reste ouverte sur la ligne scannée' modules/socle/ecrans/entreprise/app-1.js \
+  $'code => { fermerLaListe(); scanSurUnePiece(' $'code => { scanSurUnePiece(' "$V47N1"
+prouver $'V47ZI : le premier code d\'un achat s\'ajoute sur un formulaire caché' modules/socle/ecrans/entreprise/app-1.js \
+  $'(it, combien) => { if (attendChoix) sortirDuChoix(); ajouterArticleAchat(' $'(it, combien) => { ajouterArticleAchat(' "$V47Q"
+prouver $'V47ZG : un magasinier se voit proposer une facture' modules/socle/ecrans/entreprise/scannette.js \
+  $'const facturer = lisible(\'factures\') && peutEcrireDossier(\'documents\') && !it.archived;' $'const facturer = !it.archived;' "$V47N3"
 prouver $'V54A — un rôle choisi pendant que les questions arrivent revient à l\'ancien' modules/socle/ecrans/cabinet/app-2.js \
   $'if (choisi !== undefined && choisi !== sel.value) { sel.value = choisi; sale(sel); }' $'' $'inviter par l\'adresse, rejoindre par le lien, confier un dossier'
 

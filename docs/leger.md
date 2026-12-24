@@ -285,7 +285,8 @@ S1 mesurait **1 301 Ko**, puis **1 302 Ko** (les lots « tous les formats » et 
 - **`plateforme/convertir.js`** (1.390.329) porte tout ce qui convertit un fichier (HEIC, TIFF, PDF trop lourd, ZIP), la
   réduction de la copie lue par l'IA (`allegerPourIA`, venue de `pont.js`) et le choix ou le glisser d'un dossier : il ne se
   charge qu'au premier fichier qui en a besoin, ou à l'ouverture de « Un dossier entier ». Ses décodeurs (`tiers/libheif`,
-  `tiers/utif`, `tiers/pdfjs`) ne se chargent qu'à leur tour.
+  `tiers/utif`, `tiers/pdfjs`) ne se chargent qu'à leur tour. Le lecteur de codes-barres (`plateforme/lire-codes.js`, `tiers/zxing-wasm`)
+  ne part pas avec la page : 12 Ko en ouvrant une page où l'on scanne, au téléphone, et 322 au premier scan (1.390.400 ; `docs/lire-codes.md`).
 - **`plateforme/equipe.js`** (1.390.331) ne part plus avec la page : il ne sert qu'à l'onglet « L'équipe » des Réglages.
   `app-1.js` le charge par `SkanChargerEquipe()` (le contrat de L8) ; sans réseau, l'onglet le dit. Les noms des rôles,
   que la barre et l'accueil lisent dès l'ouverture, vivent désormais dans `plateforme/barre.js` (`SkanRoles`).

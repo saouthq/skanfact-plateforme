@@ -1,0 +1,71 @@
+# Le plan : 32 chantiers acceptés le 24/12/2026
+
+Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et ce qui a été réglé avant de construire. Un chantier fini se barre, avec sa version.
+
+## L'ordre retenu
+
+0. **Des corrections seules, sans dessin** : ce que la préparation a trouvé de faux dans l'application d'aujourd'hui (plus bas).
+1. **L'importateur** : la quittance de douane, puis le dossier d'importation, l'achat au carton, la fiche article. Un dessin se montre à Skander avant de construire.
+2. **Les petits, utiles à tous** : le vrai risque d'un client, le bon de sortie du camion, la date promise, les étiquettes d'un arrivage, les papiers pour la banque, les adresses
+   et contacts, l'avance de quinzaine, la demande du mois.
+3. **Ce que l'administration demande** : le fichier TEJ des retenues, le fichier annuel de l'employeur.
+4. **Les gros, un à la fois** : tailles et couleurs, la paie à l'heure ou à la journée, la liasse en fichiers à déposer.
+5. **Le reste**, dans l'ordre du tableau.
+
+## La liste
+
+| Groupe | Chantier | Poids | Taille |
+|---|---|---|---|
+| L'importateur | La quittance de douane | bloquant | moyen |
+| | Le dossier d'importation | bloquant | gros |
+| | Revoir les prix après l'arrivage | utile | petit |
+| | Une fiche article plus riche | utile | moyen |
+| | Acheter au carton, vendre à la pièce | bloquant | moyen |
+| | Le stock vraiment disponible | utile | moyen |
+| Boutiques et caisse | Tailles et couleurs | bloquant | gros |
+| | La caisse vend depuis son magasin | bloquant | moyen |
+| | Les étiquettes de tout un arrivage | utile | petit |
+| | Titres-restaurant | utile | moyen |
+| | Mise de côté et paiement en plusieurs fois | utile | gros |
+| | La vendeuse sur le ticket | utile | moyen |
+| Vendre et livrer | Le vrai risque d'un client | bloquant | petit |
+| | Le bon de sortie du camion | bloquant | petit |
+| | Le commercial et sa commission | bloquant | moyen |
+| | La date promise au client | utile | petit |
+| | Plusieurs adresses et contacts par client | utile | petit |
+| | Relancer tout le monde en un clic | utile | moyen |
+| Banque et déclarations | Du relevé de banque à la facture | bloquant | moyen |
+| | Le fichier TEJ des retenues | bloquant | gros |
+| | Les papiers pour la banque | utile | petit |
+| | Le relevé en PDF ou en photo | utile | moyen |
+| | Un compte en dollars ou en euros | utile | gros |
+| La paie | Payé à l'heure ou à la journée | bloquant | gros |
+| | Le fichier annuel de l'employeur | bloquant | moyen |
+| | L'impôt juste sur l'année | utile | moyen |
+| | L'avance de quinzaine pour tous | utile | petit |
+| | L'espace du salarié et le planning | utile | gros |
+| Le Cabinet | La liasse en fichiers à déposer | bloquant | gros |
+| | Le calendrier fiscal et les tâches de l'équipe | utile | moyen |
+| | La demande du mois qui sait ce qui manque | utile | petit |
+| | Les honoraires du cabinet | utile | gros |
+
+## Réglé avant de construire
+
+- **Une quittance qui couvre plusieurs achats passe par le dossier d'importation** : une seule fonction partage les frais, sinon les droits se comptent deux fois.
+- **Une seule règle dit à qui se montre l'importation**, et rien de neuf ne se pose au milieu d'un écran de saisie : les champs nouveaux viennent à la fin de leur bloc.
+- **Une seule date d'arrivée** par marchandise : celle du dossier d'importation gagne sur celle de la commande.
+- **Le risque d'un client ne se lit jamais au livre** : un effet reçu y est déjà sorti du compte client. Un bon livré compte tant que sa facture n'est pas *émise*.
+- **L'alerte de stock passera au disponible à un seul endroit** ; la rupture et le stock négatif restent sur le stock réel.
+- **Les prix, la remise et les plans commerciaux** se décident avec Skander avant toute ligne de code.
+
+## Les corrections seules (l'étape 0)
+
+- Le commercial et le caissier reçoivent un coût moyen sans les frais d'approche, et la pièce qu'ils émettent le garde.
+- Un achat qui porte les frais d'un autre se supprime : l'écran et le serveur doivent le refuser, avec le lien vers la facture de frais.
+- La fenêtre « Dépôts… » réécrit chaque dépôt avec son seul nom : à corriger avant d'y poser une plaque ou un chauffeur.
+- Au Cabinet, « Certificat de retenue à la source » nomme un détail, pas un certificat ; l'échéance annuelle de l'employeur est À VÉRIFIER, et l'année qu'elle vise bascule trop tôt.
+
+## À VÉRIFIER avec un comptable
+
+Les comptes des droits de douane (608 ou 606) et de l'avance d'impôt, ceux des effets (413, 403) et de l'escompte ; la table des natures de revenu du fichier TEJ et son seuil ;
+la méthode d'imposition d'une prime annuelle ; la commission des titres-restaurant.

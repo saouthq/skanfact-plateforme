@@ -246,7 +246,7 @@ body { --warning: var(--sb-ambre-texte); }
    la fin du menu se dessinait dessous, hors d'atteinte. Un menu ouvert dans une fenêtre garde la couche que rowmenu.js lui donne. */
 @media (max-width: 760px) { .row-menu, #palette-root { z-index: 85; } }
 /* (1.390.389) La recherche se ferme d'une croix au téléphone, et sa case s'écrit à 16 px (en dessous, l'iPhone zoome). */
-.palette .pal-fermer { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--sb-gris); font: inherit; font-size: 18px; display: grid; place-items: center; cursor: pointer; }
+.palette :is(.pal-fermer, .pal-scan) { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--sb-gris); font: inherit; font-size: 18px; display: grid; place-items: center; cursor: pointer; }
 .palette:not(.pal-v3) { position: relative; }
 .palette:not(.pal-v3) .pal-fermer { position: absolute; top: 5px; inset-inline-end: 4px; z-index: 1; }
 .palette:not(.pal-v3) .pal-fermer + input { padding-inline-end: 52px; }

@@ -130,7 +130,7 @@
   // pour le support. Effacé avec l'entreprise, à la déconnexion, et quand l'achat s'enregistre ou se jette.
   // (1.164.0, Skander le 27/10/2026 : « on va le mettre dans chaque parcours où on peut sortir ») Toute pièce neuve a le sien,
   // rangé par sa sorte (« achat », « devis », « facture »…) : un devis commencé ne remplace pas l'achat commencé.
-  const SORTES = ['achat', 'devis', 'facture', 'avoir', 'proforma', 'commande', 'livraison', 'contrat', 'commandeF', 'ecriture'];
+  const SORTES = ['achat', 'devis', 'facture', 'avoir', 'proforma', 'commande', 'livraison', 'contrat', 'commandeF', 'ecriture', 'reception', 'inventaire'];
   /** @param {string} sorte */
   const sorteSure = (sorte) => (SORTES.includes(sorte) ? sorte : 'achat');
   /** @param {string} ent @param {unknown} contenu @param {string} [sorte] */

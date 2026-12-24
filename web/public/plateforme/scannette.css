@@ -1,0 +1,34 @@
+/* La fiche compacte de la scannette (1.390.400 ; docs/scannette.md ; modules/socle/ecrans/entreprise/scannette.js) : chargée avec elle, au
+   premier scan. Les chiffres sont ceux des listes (`.lf.mg .mg-chiffre`), la fenêtre est celle de l'application (`modal`). */
+.modal.scan-fiche { width: 560px; }
+.sf-tete { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.sf-tete h2 { margin: 0; overflow-wrap: anywhere; }
+.sf-tete .sous { margin: 2px 0 0; font-size: 13px; color: var(--sb-gris); overflow-wrap: anywhere; }
+.sf-nom { flex: 1; min-width: 0; }
+.sf-etats { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-self: flex-start; padding-top: 4px; }
+.sf-photo { flex: none; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 14px; overflow: hidden; background: var(--sb-papier-2); color: var(--sb-gris-2); }
+.sf-photo img { width: 100%; height: 100%; object-fit: cover; }
+.sf-photo .av { display: grid; place-items: center; width: 100%; height: 100%; color: #fff; font-size: 20px; font-weight: 700; }
+.sf-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; letter-spacing: .02em; }
+.scan-fiche .lf.mg .sf-chiffres { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border: 1px solid var(--sb-trait); border-radius: 12px; }
+.sf-lignes { margin-top: 12px; }
+.sf-ligne { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 8px 2px; border-top: 1px solid var(--sb-trait); font-size: 13.5px; }
+.sf-ligne:first-child { border-top: 0; }
+.sf-ligne .mu { color: var(--sb-gris-2); }
+.sf-ligne b.rouge { color: var(--sb-rouge-texte); }
+.sf-series { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-gestes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 14px; }
+.sf-gestes .btn { justify-content: flex-start; gap: 8px; }
+/* L'étiquette à imprimer : une planche de papier, blanche dans les deux thèmes. */
+.sf-apercu { display: grid; place-items: center; margin: 14px 0 6px; padding: 18px; border-radius: 12px; background: var(--sb-papier-2); }
+.sf-une { display: grid; justify-items: center; gap: 4px; width: 230px; padding: 10px 14px; border-radius: 4px; background: #fff; color: #000; text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.sf-une b { font-size: 13px; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
+.sf-une strong { font-size: 18px; }
+.sf-une svg { width: 100%; height: 44px; }
+.sf-une .c { font-size: 11px; letter-spacing: 1px; }
+@media (max-width: 700px) {
+  .sf-tete { flex-wrap: wrap; }
+  .sf-etats { width: 100%; justify-content: flex-start; }
+  .sf-gestes { grid-template-columns: 1fr; }
+  .sf-gestes .btn { min-height: 44px; }
+}

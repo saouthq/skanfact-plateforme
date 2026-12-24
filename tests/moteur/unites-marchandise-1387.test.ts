@@ -27,3 +27,19 @@ describe('les unités de la marchandise (issue 13, ENTACHATS-20)', () => {
     expect(C.uniteAccordee(5, 'kg')).toBe('kg');
   });
 });
+
+// (1.390.400, Skander : « 24 u, j'aime pas ») Le mot entier à l'écran ; « u » reste dans le dossier et sur une pièce imprimée.
+describe('1.390.400 : « u » s\'écrit en toutes lettres à l\'écran', () => {
+  const K = ecranDeLaPlateforme('core.js') as Record<string, (...a: unknown[]) => unknown>;
+  it('24 unités, 1 unité ; les autres unités ne changent pas', () => {
+    expect([0, 1, 1.5, 2, 24, -3].map((n) => C.uniteAccordee(n, 'u'))).toEqual(['unité', 'unité', 'unité', 'unités', 'unités', 'unités']);
+    expect(['u', ' u ', 'kg', 'pièce', '', null].map((u) => K.uniteDite?.(u))).toEqual(['unité', 'unité', 'kg', 'pièce', '', '']);
+    expect([C.uniteAccordee(14, 'paire'), C.uniteAccordee(3, 'h')]).toEqual(['paires', 'h']);
+  });
+  it('une facture déjà émise se réimprime telle quelle : « 3 u » reste « 3 u »', () => {
+    const piece = { id: 'f', type: 'facture', number: 'FAC-2026-001', status: 'envoyée', date: '2026-12-01', currency: 'DT', lines: [{ label: 'Biscuit', qty: 3, unit: 'u', unitPrice: 1, vatRate: 19 }, { label: 'Sac', qty: 2, unit: 'sac', unitPrice: 1, vatRate: 19 }], payments: [] };
+    const lu = String(K.documentHtml?.(piece, null, { name: 'Épicerie', currency: 'DT' }, {})).replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/[\s\u00a0\u202f]+/g, ' ');
+    expect(lu).toContain('Biscuit 3 u ');
+    expect(lu).toContain('Sac 2 sacs ');
+  });
+});

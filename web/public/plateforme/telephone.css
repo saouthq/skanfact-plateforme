@@ -24,13 +24,6 @@
 @media (max-width: 760px) {
   #app { flex-direction: column; height: auto; min-height: 100%; }
   .sidebar { width: 100%; padding: 8px 12px; border-inline-end: none; border-block-end: 1px solid var(--border); position: sticky; top: 0; z-index: 60; }
-  /* (1.388.29, ENTACHATS-15) L'inventaire au téléphone : « Enregistrer n écarts » reste au bas de l'écran pendant qu'on compte. */
-  #st-body .inline:has(> #inv-apply) { position: sticky; bottom: 0; z-index: 5; background: var(--panel); border-top: 1px solid var(--border); padding-block: 10px; margin-block-start: 0; }
-  /* (1.390.143) …et il ne collait pas : la carte qui l'entoure rognait en `overflow: hidden`, ce qui fait d'elle le cadre du
-     collant (vu au téléphone : le bouton restait 2 000 px plus bas). `clip` rogne les coins sans devenir ce cadre. */
-  .cf-carte:has(> #st-body) { overflow: clip; }
-  /* La barre d'onglets du bas (84 px) couvrait le bouton : il colle au-dessus d'elle, comme le geste d'une pièce (piece.css). */
-  body.avec-barre:not(.sans-onglets) #st-body .inline:has(> #inv-apply) { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
   .sidebar .brand-wrap { padding-bottom: 0; display: flex; align-items: center; gap: 8px; }
   .sidebar .brand { flex: 1 1 auto; min-width: 0; min-height: 44px; }
   .sidebar > .nav-search, .sidebar > nav, .sidebar > .sidebar-foot { display: none; }
@@ -259,6 +252,11 @@
   .page-head .actions > .more { display: flex; }
   .page-head .actions > .more > .btn, .page-head .actions > .pv-cmd > .btn, .colle-bouton > .btn { flex: 1 1 auto; justify-content: center; }
   .page-head .actions > .btn { justify-content: center; }
+  /* (Revue du 23/12/2026, UE21) « Guide-moi » reste sur chaque page, en dessin seul, à droite du titre : sur l'accueil il prenait
+     toute la largeur, et sur une liste une rangée. Son nom reste lu (aria-label), comme sur une pièce (piece.css). */
+  .page-head:is(.a-tete, .lf-tete) .guide-moi { position: absolute; top: 0; right: 0; width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .page-head:is(.a-tete, .lf-tete) .guide-moi span { display: none; }
+  .page-head:is(.a-tete, .lf-tete):has(.guide-moi) > :first-child { padding-inline-end: 52px; }
   /* L'étape suivante (le bouton principal) passe en tête, sur toute la largeur, sous le pouce. */
   .page-head .actions > :is(.btn-primary, .colle-bouton:has(> .btn-primary)) { order: -1; flex-basis: 100%; }
   /* (1.145.0) Dans l'éditeur d'une pièce, « Enregistrer le brouillon » vient juste sous « Émettre » : c'est l'autre geste
@@ -370,4 +368,72 @@
 @media (min-width: 761px) and (max-width: 1023px) {
   #view .panel:has(> table), #view #list-wrap { overflow-x: auto; }
   #view .inline { flex-wrap: wrap; }
+}
+
+/* ── Le scanner dans les pages (1.390.400, dessin validé par Skander le 24/12/2026 ; docs/scannette.md, « Au téléphone ») ──
+   « Scanner » se trouve là où l'on tient la marchandise : à côté de l'étape suivante d'une réception, d'un inventaire, d'une pièce, en tête
+   du Stock, et en haut de tous les autres écrans. À l'ordinateur, la douchette lit partout : aucun de ces boutons ne s'y montre. */
+#barre .cloche.scanner-haut { display: none; }
+body.scanner-ouvert #modal-root .b-scan-case { display: none; }   /* l'appareil photo est déjà ouvert */
+.rec-u { display: none; }
+.champ-scan { display: block; }
+@media (max-width: 760px) {
+  .btn.b-scanner { gap: 8px; min-height: 44px; justify-content: center; color: var(--sb-sarcelle-texte); }
+  .b-scanner, .b-scan-case, .scanner-haut, .pal-scan { -webkit-tap-highlight-color: transparent; }   /* l'écran s'ouvre dessous : pas de carré bleu */
+  .btn.b-scan-case { flex: none; width: 48px; height: 44px; min-height: 44px; padding: 0; justify-content: center; align-items: center; color: var(--sb-sarcelle-texte); }
+  .champ-scan { display: flex; gap: 8px; align-items: stretch; }
+  .champ-scan > :first-child { flex: 1 1 auto; min-width: 0; }
+
+  /* En haut : l'icône à côté de la cloche. Une page qui porte déjà son bouton « Scanner » ne le montre pas deux fois. */
+  body.avec-barre #barre .scanner-haut:not([hidden]) { display: grid; color: var(--sb-sarcelle-texte); }
+  body.avec-barre #barre .scanner-haut:not([hidden]) + .cloche { margin-left: 6px; }
+  body.avec-barre:has(#view .b-scanner):not(:has(#view .attend-choix)) #barre .scanner-haut { display: none; }
+  body.avec-barre:has(#view .b-scanner):not(:has(#view .attend-choix)) #barre .scanner-haut + .cloche { margin-left: auto; }
+
+  /* Compter : trois cases côte à côte, l'unité dite à côté de chaque nombre au lieu d'une colonne de plus. */
+  .rec-u { display: inline; }
+  .rec-u .u-dite { font-size: 13px; font-weight: 400; color: var(--sb-gris); }
+  table.list.rec-lines[data-cartes] > tbody > tr, #st-body table.list[data-cartes]:has(.inv-in) > tbody > tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+  table.list.rec-lines[data-cartes] > tbody > tr > td:last-child { display: none; }
+  table.list.rec-lines[data-cartes] > tbody > tr > td.r:not([data-tel="titre"]) { order: 3; }
+  table.list.rec-lines[data-cartes] > tbody > tr > td.r:nth-child(2) { order: 1; }
+  table.list.rec-lines[data-cartes] > tbody > tr > td.r:nth-child(4) { order: 2; }
+  table.list.rec-lines[data-cartes] input.num, #st-body table.list[data-cartes] input.inv-in { width: 100% !important; max-width: 88px !important; min-height: 44px; font-size: 16px; }
+  #st-body table.list[data-cartes]:has(.inv-in) > tbody > tr > [data-tel="titre"] > .muted { display: none; }   /* l'unité se lit déjà à côté du stock */
+  #st-body table.list[data-cartes]:has(.inv-in) > tbody > tr > td[data-valeur] { display: none; }   /* ce que l'écart vaut se dit une fois, en bas, pour tout le comptage */
+
+  /* « Scanner » et l'étape suivante, côte à côte, au-dessus des onglets. */
+  .ed-geste:has(> #rec-scanner) { grid-template-columns: auto minmax(0, 1fr); }
+  .ed-geste:has(> #rec-scanner) > .btn { height: 48px; }
+  .ed-geste:has(> #rec-scanner) > :not(#rec-scanner, #rec-valider) { grid-column: 1 / -1; }
+  #st-body .inv-barre { position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 70; margin: 0; padding: 12px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px;
+    background: var(--sb-papier); border: 1px solid var(--sb-trait); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(20, 40, 60, .12); }
+  body:not(.avec-barre) #st-body .inv-barre, body.sans-onglets #st-body .inv-barre { bottom: env(safe-area-inset-bottom, 0px); }
+  #st-body .inv-barre > .btn { height: 48px; margin: 0; justify-content: center; }
+  #st-body .inv-barre > :is(#inv-clear, #inv-import), #st-body :is(#inv-intro, #inv-rien) { display: none; }
+  #st-body .inv-barre > #inv-impact[data-rien] { display: none; }
+  #st-body .inv-barre > #inv-impact { grid-column: 1 / -1; order: -1; font-size: 13px; }
+  body:has(> .sb-plus) #st-body .inv-barre { display: none; }
+  /* Un nombre se tape au clavier : la barre lui laisse la place, comme le pied d'une pièce. */
+  body:has(#st-body .inv-in:focus) #st-body .inv-barre { display: none; }
+  #view:has(.inv-barre), body.avec-barre #view:has(.inv-barre) { padding-bottom: calc(190px + env(safe-area-inset-bottom, 0px)); }
+
+  /* En tête du Stock : le mouvement, le scanner, et le reste sous « ⋯ ». */
+  .page-head .actions > .btn:is(#st-csv, #st-war, #st-depots, #st-transfert) { display: none; }
+  .page-head .actions:has(> #st-scanner) { flex-wrap: nowrap; gap: 8px; }
+  .page-head .actions:has(> #st-scanner) > :is(.btn, .colle-bouton):not(.guide-moi) { order: 0; flex: 1 1 auto; min-height: 48px; }
+  .page-head .actions:has(> #st-scanner) > .menu-tel { flex: 0 0 48px; }
+  @media (max-width: 370px) { .page-head .actions:has(> #st-scanner) { flex-wrap: wrap; } }
+  .menu-tel > .btn { width: 48px; min-height: 48px; padding: 0; justify-content: center; align-items: center; }
+  .panel > h2 > .menu-tel { margin-inline-start: auto; }
+  .panel > h2:has(> .menu-tel) { display: flex; align-items: center; gap: 6px; }
+  .panel > h2 > .menu-tel > .btn { width: 44px; min-height: 44px; border-color: transparent; background: transparent; }
+
+  .palette .pal-scan { color: var(--sb-sarcelle-texte); }
+}
+/* Le téléphone couché : le pied d'une réception tient sur sa rangée (piece.css), celui de l'inventaire aussi. */
+@media (min-width: 540px) and (max-width: 760px) and (max-height: 480px) {
+  .ed-geste:has(> #rec-scanner) > .btn { height: 44px; }
+  #st-body .inv-barre { bottom: calc(48px + env(safe-area-inset-bottom, 0px)); padding: 6px 16px; }
+  #st-body .inv-barre > .btn { height: 44px; min-height: 44px; }
 }

@@ -1,0 +1,7 @@
+zxing-wasm 3.1.8 (Ze-Zheng Wu, licence MIT : LICENSE), copié tel quel du paquet npm le 23/12/2026 : dist/iife/reader/index.js
+(ici zxing-wasm.js) et dist/reader/zxing_reader.wasm. Le second est ZXing-C++ (https://github.com/zxing-cpp/zxing-cpp, licence
+Apache 2.0 : LICENSE-zxing-cpp), construit par ce paquet ; sources : https://github.com/Sec-ant/zxing-wasm.
+Sert à lire un code-barres dans l'image de l'appareil photo (plateforme/lire-codes-travailleur.js, chargé au premier scan). Rien ne
+sort du téléphone. La bibliothèque irait chercher son .wasm sur un serveur extérieur : le travailleur lui donne toujours le nôtre.
+Les deux fichiers ne se retouchent pas : tests/socle/tiers.test.ts tient leur empreinte. Une mise à jour change la version ici, les
+empreintes là, et rejoue les vues de banc/codes-barres (tests/web/lire-codes-1390-400.test.ts).

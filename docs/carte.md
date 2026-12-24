@@ -225,6 +225,11 @@ vaut pour tout le dépôt.*
     ce qui se passera, `POST …/dossier-v10/facturer-ticket` la fait (geste `caisse.ticket.facturer`). Type à part au serveur
     (`facture_ticket`, `ventes.piece.reprend`), liste à part dans le dossier (`facturesDeTickets`) : la vente reste le ticket, seul le
     timbre s'écrit. Une pièce d'où qu'elle vienne : `C.pieceParId` ; la fenêtre : `modules/caisse/ecrans/entreprise/facture-ticket.js`.
+  - **La scannette partout** (1.390.400, `docs/scannette.md`) : un seul écouteur (`app-1.js`, « LA SCANNETTE ») et une seule question, « où
+    suis-je ? ». Une page qui attend des codes le dit par `ecouterLaDouchette` ; ailleurs, la fiche compacte s'ouvre (`scannette.js`). Ce qu'est un
+    code : `C.lireUnCode`, nulle part ailleurs.
+    **Au téléphone**, l'appareil photo la remplace : `scannerPhoto` (`app-2.js`) ouvre l'écran (`scanner-photo.js`) avec la fonction que la page a déjà
+    pour une douchette ; une pièce passe par `scannerUnePiece`, une fenêtre par `scannerUnCode`, un compte se garde par `compteGarde`.
   - **Supprimer un brouillon : les siens** (brique 117, `0058`, `docs/droits-dossier.md`) : chaque objet du dossier
     retient son auteur (`cree_par`) ; une pièce, une commande fournisseur ou une réception ne se supprime que par son
     auteur, P ou A (sans auteur connu : P ou A) ; le serveur, la base et l'écran (avant la question, par `autrui`) le
@@ -1004,7 +1009,7 @@ vaut pour tout le dépôt.*
   `friseCharte`, `dessinerAvant`, `dessinerBandeaux`, `bandeauEmise`, `choisirPassage`, `prixCalculCharte`,
   `coupureEmission`), `plateforme/piece.css` ; la FODEC (0177, `ventes.ligne.fodec`, `ventes.piece.fodec`, règle
   `fodec.taux`, `moteur/piece.ts` `tauxFodec`, compte `fodec` du plan, TEIF I-1603) ; au téléphone `dessinerLignesTel`,
-  `feuilleLigne`, `feuilleAjoutTel`, `scannerCode` ; l'affichage compact par défaut sous 1 600 px (`barre.js`) ;
+  `feuilleLigne`, `feuilleAjoutTel` ; l'affichage compact par défaut sous 1 600 px (`barre.js`) ;
   la remise par ligne (0176, `ventes.ligne.taux_remise`, `moteur/piece.ts`),
   le seuil de la retenue (règle `retenue.seuil`) et le client de passage (`doc.passage`, le tiers du comptoir au serveur,
   `serveur/v10/dossier.ts`).

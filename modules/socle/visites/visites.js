@@ -256,6 +256,7 @@
   const b = (cle, texte, o) => { B.push(Object.assign(/^#[\w-]+$/.test(cle) ? { id: cle.slice(1) } : { sel: cle }, { texte }, o || {})); };
 
   // ---------- partout ----------
+  b('#b-scanner', "Lit un code-barres avec l'appareil photo, et montre l'article : son prix, son stock, et quoi en faire.", { nom: 'Scanner' });
   b('#back', "Revient à la page d'où tu viens — elle est nommée sur le bouton.", { nom: 'Retour' });
   b('#guide-moi', "Liste tout ce qu'on peut faire sur cette page : sa visite, chaque geste montré pas à pas sur ton vrai écran, et l'article qui l'explique. Il est au même endroit sur chaque page.", { nom: 'Guide-moi' });
   b('#reset-f', "Efface la recherche et tous les filtres : toute la liste revient.");
@@ -338,6 +339,7 @@
   b('#buy-clos-go', "Ouvre les clôtures : c'est là qu'un mois clôturé se rouvre, avec un motif que lira ton comptable.");
   b('#del', "Supprime la pièce (seulement si elle n'est pas émise). SkanFact dit d'abord ce qui y est rattaché.", { route: 'doc' });
   b('#add-line', "Ajoute une ligne à remplir à la main.", { route: 'doc' });
+  b('#ed-tel-scan', "Ajoute des articles avec l'appareil photo : chaque code-barres lu en ajoute un.");
   b('#add-att', "Attache un fichier à la pièce (bon signé, photo). Il part avec ta copie de sécurité.", { route: 'doc' });
   b('#reset-clauses', "Remet les clauses du contrat telles que SkanFact les propose.");
   b('#notes', "Tes conditions particulières et mentions : elles s'impriment en bas du document.", { nom: 'Notes' });
@@ -387,6 +389,8 @@
   b('#recu', "Ce fournisseur te doit de l'argent — un avoir pas encore déduit, ou une facture payée en trop. Note ici le remboursement qu'il t'a fait : l'argent entre dans ta trésorerie.", { route: 'achat' });
   b('#recu2', "Note le remboursement reçu de ce fournisseur.", { route: 'achat' });
   b('#add-line', "Ajoute une ligne d'achat.", { route: 'achat' });
+  ['#b-scanner-achat', '#cf-scanner'].forEach(x => b(x, "Ajoute des articles avec l'appareil photo : chaque code-barres lu en ajoute un."));
+  b('#rec-scanner', "Compte ce qui est arrivé avec l'appareil photo : chaque code-barres lu ajoute un à sa ligne.");
   b('#add-att', "Joins le justificatif (photo, PDF).", { route: 'achat' });
   b('#more-btn', "Les gestes plus rares : dupliquer, supprimer.", { route: 'achat' });
   b('#dup', "Crée une copie de cet achat.", { route: 'achat' });
@@ -504,11 +508,13 @@
   b('#tk-pdf', "Enregistre ce ticket en PDF, pour l'envoyer au client.");
   b('#tk-rendre', "Le client rapporte un article : SkanFact fait l'avoir et sort l'argent rendu.");
   b('[data-rd]', "Combien d'exemplaires de cet article le client rapporte.", { route: 'caisse', nom: 'Quantité rendue', cle: 'rd' });
-  b('#cat-code', "Le code-barres de l'article (ou ta référence) : scanné à la caisse, il met l'article dans le ticket.", { nom: 'Code-barres' });
+  b('#cat-code', "Le code-barres de l'article (ou ta référence) : scanné, il met l'article dans le ticket ou sur la pièce, le compte à la réception, à l'inventaire et dans un transfert, et ouvre sa fiche ailleurs.", { nom: 'Code-barres' });
 
   // ---------- stock ----------
   b('#st-new', "Crée un article suivi en stock.");
   b('#st-pick', "Choisis dans ton catalogue une prestation à suivre en stock.");
+  b('#st-plus', "Le reste de cette page : transférer, garanties, dépôts, exporter.");
+  b('#st-scanner', "Lit un code-barres avec l'appareil photo, et montre l'article : son prix, son stock, et quoi en faire.");
   b('#st-adj', "Note un mouvement de stock : une casse, de la matière utilisée, un ajustement.");
   b('#adj-item', "Note un mouvement de stock pour cet article.");
   b('#edit-item', "Modifie l'article : prix, seuil d'alerte, emplacement.");
@@ -524,6 +530,8 @@
   b('[data-iid]', "Ce que tu as compté sur l'étagère pour cet article.", { nom: 'Compté', cle: 'compte' });
   b('#inv-apply', "Enregistre les écarts entre ce que tu as compté et ce que SkanFact attendait.");
   b('#inv-clear', "Efface le comptage en cours.");
+  b('#inv-scanner', "Compte avec l'appareil photo : chaque code-barres lu ajoute un à son article.");
+  b('#inv-plus', "Efface le comptage, ou en importe un depuis un tableau.");
   b('[data-achat]', "Prépare l'achat de cet article, avec la quantité qui manque.", { nom: 'Commander…' });
   b('#g-days', "Les garanties qui finissent dans combien de jours.", { nom: 'Horizon' });
   b('[data-quote]', "Prépare un devis de contrat pour ce client : une fin de garantie est une occasion.", { nom: 'Proposer un contrat' });

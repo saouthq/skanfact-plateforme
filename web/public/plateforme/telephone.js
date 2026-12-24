@@ -229,6 +229,18 @@
     r.scrollTo({ left: Math.max(0, b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2), behavior: 'smooth' });
   }, true);
   window.addEventListener('resize', rangees);
+  // (1.390.400) Sur Android, « retour » ferme le clavier SANS quitter le champ : ce qui s'efface pendant qu'on tape (le pied d'une pièce,
+  // « Scanner » et « Enregistrer » de l'inventaire) ne revenait pas. Le clavier refermé, on quitte le champ, comme un iPhone le fait de lui-même.
+  const vue = window.visualViewport;
+  let large = 0, plein = 0, ouvert = false;
+  if (vue && window.matchMedia('(pointer: coarse)').matches) vue.addEventListener('resize', () => {
+    const haut = vue.height * vue.scale;
+    if (window.innerWidth !== large) { large = window.innerWidth; plein = 0; ouvert = false; }
+    plein = Math.max(plein, haut, window.innerHeight);
+    const petit = haut < plein * 0.75, champ = document.activeElement;
+    if (ouvert && !petit && champ instanceof HTMLElement && champ.matches('input, textarea')) champ.blur();
+    ouvert = petit;
+  });
   let nomsPrevus = 0;
   function nommer() { nomsPrevus = 0; rangees(); for (const t of document.querySelectorAll('table.lines-edit')) nommerLignes(/** @type {HTMLTableElement} */ (t)); nommerFiltres(); lierVoisins(); bullesDesColonnes(); }
   function suivreLesLignes() {

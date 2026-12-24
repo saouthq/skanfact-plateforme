@@ -110,7 +110,7 @@ export function allegerLesEcrans(racine: string): { fichiers: number; avant: num
 // coûterait ces secondes), sauf celle qui mesure ce que la production envoie (tests/web/leger.test.ts).
 export const PRECOMPRESSER = 'SKANFACT_PRECOMPRESSER';
 export function precompresserLesEcrans(racine: string) {
-  const types = /\.(m?js|css|svg|json)$/;
+  const types = /\.(m?js|css|svg|json|wasm)$/;
   for (const dossier of [...DOSSIERS_ALLEGES, 'tiers']) {
     const base = path.join(racine, dossier);
     if (!fs.existsSync(base)) continue;

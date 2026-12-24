@@ -255,6 +255,8 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   // Les polices de l'entrée, et celles que l'assistant de démarrage charge depuis plateforme/polices : déjà compressées.
   '.woff2': 'font/woff2',
+  // (1.390.400) Le lecteur de codes-barres (tiers/zxing-wasm) : sans son type, le navigateur télécharge le programme deux fois.
+  '.wasm': 'application/wasm',
 };
 // L'aperçu d'un document de la v10 se dessine dans un cadre (`frame-src` : data: et blob:, comme sa
 // propre politique le permet).
@@ -262,7 +264,9 @@ const POLITIQUE = "default-src 'self'; script-src 'self'; style-src 'self' 'unsa
   + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
 // (1.390.329) Le lecteur des photos d'iPhone (plateforme/heic-travailleur.js) compile libheif en WebAssembly : lui seul en a
 // le droit ('wasm-unsafe-eval' n'autorise que WebAssembly, jamais eval), dans son travailleur ; la page garde la politique stricte.
+// (1.390.400) Le lecteur de codes-barres (ZXing-C++) de même, dans le sien. Ces deux travailleurs, et aucun autre fichier.
 const POLITIQUE_WASM = POLITIQUE.replace("script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';");
+const AVEC_WASM = ['heic-travailleur.js', 'lire-codes-travailleur.js'];
 export function servirLesEcrans(app: ReturnType<typeof creerApp>, dossier: string, version = 'dev') {
   const racine = path.resolve(dossier);
   if (!fs.existsSync(path.join(racine, 'index.html'))) return;
@@ -284,7 +288,7 @@ export function servirLesEcrans(app: ReturnType<typeof creerApp>, dossier: strin
     const etag = `"${f.empreinte}"`;
     const immuable = fichier.includes(`${path.sep}assets${path.sep}`) || new URL(requete.url, 'http://x').searchParams.get('v') === f.empreinte;
     reponse.header('content-type', type)
-      .header('content-security-policy', path.basename(fichier) === 'heic-travailleur.js' ? POLITIQUE_WASM : POLITIQUE).header('x-content-type-options', 'nosniff').header('referrer-policy', 'no-referrer')
+      .header('content-security-policy', AVEC_WASM.includes(path.basename(fichier)) ? POLITIQUE_WASM : POLITIQUE).header('x-content-type-options', 'nosniff').header('referrer-policy', 'no-referrer')
       .header('cache-control', immuable ? 'public, max-age=31536000, immutable' : 'no-cache')
       .header('etag', etag).header('vary', 'accept-encoding');
     if (dejaGarde(requete.headers['if-none-match'], etag)) return reponse.code(304).send();

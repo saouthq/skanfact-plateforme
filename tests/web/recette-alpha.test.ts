@@ -183,7 +183,7 @@ describe('la recette alpha, à la souris', () => {
     await p.keyboard.press('Control+A');
     await p.keyboard.type('12');
     await fiche.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await expect.poll(() => p.locator('#view tr').filter({ hasText: 'Colle à bois' }).innerText().then(net), { timeout: 15_000 }).toMatch(/Colle à bois .*12 u/);
+    await expect.poll(() => p.locator('#view tr').filter({ hasText: 'Colle à bois' }).innerText().then(net), { timeout: 15_000 }).toMatch(/Colle à bois .*12 unités/);
     // Un achat neuf : l'article pris au catalogue remplace la ligne vide du départ (elle s'enregistrait avec la pièce).
     await p.evaluate(() => { location.hash = '#/achat/new'; });
     await p.locator('#view h1').filter({ hasText: 'Nouvelle facture d\'achat' }).waitFor({ timeout: 15_000 });

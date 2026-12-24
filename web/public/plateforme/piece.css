@@ -953,19 +953,6 @@
 .t-feuille .tf-art.on { border-color: var(--sb-sarcelle); background: var(--sb-doux); }
 .t-feuille .tf-art.libre { justify-content: flex-start; border-style: dashed; }
 .t-feuille .tf-art.scan { justify-content: flex-start; border-color: var(--sb-sarcelle); color: var(--sb-sarcelle-texte); }
-.t-scan { position: fixed; inset: 0; z-index: 410; background: #0d1214; color: #fff; display: flex; flex-direction: column; font-family: var(--sb-police); }
-.t-scan .ts-haut { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 12px; }
-.t-scan .ts-haut button { width: 40px; height: 40px; border-radius: 99px; border: 0; background: rgba(255, 255, 255, .14); color: #fff; display: grid; place-items: center; cursor: pointer; }
-.t-scan .ts-haut button svg { transform: rotate(45deg); }
-.t-scan .ts-vue { flex: 1; position: relative; display: grid; place-items: center; align-content: center; gap: 14px; overflow: hidden; background: radial-gradient(circle at 50% 45%, #2b3438, #0d1214 70%); }
-.t-scan .ts-vue video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.t-scan .ts-vue small { position: relative; color: rgba(255, 255, 255, .8); font-size: 12.5px; }
-.t-scan .ts-cadre { position: relative; width: 230px; height: 140px; border: 3px solid #3fd6c4; border-radius: 16px; display: block; box-shadow: 0 0 0 999px rgba(0, 0, 0, .25); }
-.t-scan .ts-ligne { position: absolute; left: 12px; right: 12px; top: 50%; height: 2px; background: #ff5d52; box-shadow: 0 0 8px #ff5d52; }
-.t-scan .ts-bas { background: var(--sb-papier); color: var(--sb-encre); border-radius: 22px 22px 0 0; padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 6px; }
-.t-scan .ts-lu { display: inline-flex; gap: 6px; align-items: center; color: var(--sb-sarcelle-texte); font-size: 12.5px; font-weight: 600; min-height: 18px; }
-.t-scan .ts-bas small { color: var(--sb-gris); font-size: 12.5px; }
-.t-scan .ts-bas .btn { height: 48px; justify-content: center; border-radius: 13px; margin-top: 6px; }
 @media (max-width: 760px) { .editor.charte .ed-lignes .ed-outils, .editor.charte .ed-lignes .aide-colonnes { display: none; } }
 .t-feuille .tf-q input, .t-feuille .tf-q input:focus { -webkit-appearance: none; appearance: none; height: auto; padding: 0; border: 0 !important; box-shadow: none !important; outline: 0; }
 .t-feuille .tf-q input::-webkit-search-cancel-button { display: none; }

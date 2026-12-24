@@ -259,7 +259,7 @@ describe('une commande fournisseur reçue en deux fois, et sa facture saisie dep
     expect(await p.locator('#b-ecarts').innerText()).toBe('');
     const achatLigne = (i: number, k: string) => p.locator(`#b-lines tr[data-i="${i}"] input[data-k=${k}]`);
     await achatLigne(0, 'qty').fill('105');
-    await expect.poll(async () => net(await p.locator('#b-ecarts').innerText())).toMatch(/^Un écart avec les réceptions i Ciment gris 50 kg : 105 sac facturés, 100 reçus \(5 de plus\) La facture s'enregistre telle que le fournisseur l'a émise/);
+    await expect.poll(async () => net(await p.locator('#b-ecarts').innerText())).toMatch(/^Un écart avec les réceptions i Ciment gris 50 kg : 105 sacs sur la facture, 100 à la réception \(5 de plus\) La facture s'enregistre telle que le fournisseur l'a émise/);
     await achatLigne(0, 'qty').fill('100');
     await expect.poll(() => p.locator('#b-ecarts').innerText()).toBe('');
     await achatLigne(2, 'unitPrice').fill('65');

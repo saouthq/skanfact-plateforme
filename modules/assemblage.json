@@ -6,6 +6,8 @@
     "v10/paie.js": ["modules/personnel/ecrans/entreprise/paie.js"],
     "v10/caisse.js": ["modules/caisse/ecrans/entreprise/caisse.js"],
     "v10/facture-ticket.js": ["modules/caisse/ecrans/entreprise/facture-ticket.js"],
+    "v10/scannette.js": ["modules/socle/ecrans/entreprise/scannette.js"],
+    "v10/scanner-photo.js": ["modules/socle/ecrans/entreprise/scanner-photo.js"],
     "v10/core.js": ["modules/socle/moteur/core-1.js", "modules/personnel/moteur/core-paie.js", "modules/socle/moteur/core-2.js"],
     "v10/lecture-piece.js": ["modules/socle/moteur/lecture-piece.js"],
     "v10/compta.js": ["modules/socle/moteur/compta-1.js", "modules/personnel/moteur/compta-paie.js", "modules/socle/moteur/compta-2.js"],

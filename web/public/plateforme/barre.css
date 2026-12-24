@@ -488,6 +488,8 @@ body.mode-caisse .sb-rail, body.mode-caisse .sb-onglets { display: none !importa
 #palette-root .palette.pal-v3 { width: 600px; border-radius: 14px; border: 1px solid var(--sb-trait); background: var(--sb-papier); box-shadow: 0 24px 60px rgba(15, 23, 42, .22); }
 .palette.pal-v3 .pal-champ { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--sb-trait); color: var(--sb-gris-2); }
 .palette.pal-v3 .pal-champ input { flex: 1; min-width: 0; border: 0; padding: 15px 0; font-size: 15px; background: transparent; color: var(--sb-encre); }
+/* (1.390.400) En sombre, la règle des champs (body.dark input:not()…) y repeignait un rectangle plus foncé : l'identifiant la bat. */
+#palette-root .palette.pal-v3 .pal-champ input { background: transparent; }
 .palette.pal-v3 kbd { font: 600 11px/1 inherit; padding: 3px 6px; border: 1px solid var(--sb-trait); border-radius: 5px; background: var(--sb-papier-2); color: var(--sb-gris); }
 .palette.pal-v3 .results { padding: 6px 8px 8px; max-height: 56vh; }
 .palette.pal-v3 .menu-titre { display: block; padding: 10px 8px 4px; font-size: 11.5px; font-weight: 600; color: var(--sb-gris-2); }
@@ -510,7 +512,7 @@ body.mode-caisse .sb-rail, body.mode-caisse .sb-onglets { display: none !importa
   .sb-onglets .sb-onglet .ic-boite { width: 36px; }
   .sb-onglets .sb-plus-central { width: 56px; height: 44px; margin: 0; align-self: center; border-radius: 13px; }
   body.avec-barre #view { padding-bottom: 68px; }
-  body.avec-barre:not(.sans-onglets) #st-body .inline:has(> #inv-apply) { bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
+  body.avec-barre:not(.sans-onglets) #st-body #inv-apply { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
   .sb-plus { top: 0; padding-top: 12px; padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
   .sb-feuille { max-height: calc(100dvh - 8px); overflow-y: auto; padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); scroll-padding-bottom: 64px; }
   .sb-feuille .grille-creer { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -527,3 +529,6 @@ body.mode-caisse .sb-rail, body.mode-caisse .sb-onglets { display: none !importa
 .sb-panneau .pl-c { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 8px; border-radius: 9px; font-size: 13.5px; font-weight: 550; color: var(--sb-encre); text-decoration: none; }
 .sb-panneau .pl-c:hover, .sb-panneau .pl-c:focus-visible { background: var(--sb-papier-2); }
 .sb-panneau .pl-c .tuile-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; }
+
+/* (1.390.400) L'unité derrière un nombre (« 24 unités ») : le mot entier, en petit et en gris ; le chiffre se lit d'abord. */
+.u-dite { font-size: .8em; font-weight: 500; color: var(--sb-gris); white-space: nowrap; }

@@ -5,12 +5,13 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Page } from 'playwright-core';
-import { IPHONE, jour, monterTelephone, net, ORDINATEUR, photo, taper } from './outils-telephone.ts';
+import { attendreLaVisee, camera, dejaPermis, etatScan, montrer, ROBINET, VIS as CODE_VIS } from './outils-camera.ts';
+import { type Artisan, IPHONE, jour, monterTelephone, net, ORDINATEUR, photo, taper } from './outils-telephone.ts';
 
 type Outil = Awaited<ReturnType<typeof monterTelephone>>;
 const rafika = { id: 'c-rafika', name: 'Rafika Khelil', address: 'Ben Arous' };
 const VIS = { id: 'vis', label: 'Boîte de vis', unit: 'boîte', unitPrice: 4.9, vatRate: 19, code: 'VIS1', paliers: [{ min: 10, prix: 4.2 }] };
-const COLLIER = { id: 'collier', label: 'Collier', unit: 'u', unitPrice: 2, vatRate: 19, code: 'COL1', paliers: [{ min: 2, prix: 1.5 }] };
+const COLLIER = { id: 'collier', label: 'Collier', unit: 'u', unitPrice: 2, vatRate: 19, code: ROBINET, paliers: [{ min: 2, prix: 1.5 }] };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 describe('la relecture du téléphone', () => {
@@ -65,52 +66,38 @@ describe('la relecture du téléphone', () => {
     await m.cx.close();
   }, 150_000);
 
+  // Le vrai lecteur, un vrai code-barres devant un appareil photo de théâtre (outils-camera.ts), depuis la pièce ouverte.
+  const scannerSur = async (a: Artisan, hash: string) => {
+    const o = await t.ouvrir(a, '#/dashboard');
+    await camera(o.cx); await dejaPermis(o.cx); await o.p.reload(); await o.p.locator('#view h1').first().waitFor({ timeout: 30_000 }); await t.plusTard(o.p);
+    await o.p.evaluate((x) => { location.hash = x; }, hash);
+    await o.p.locator('[data-tf-scan], #ed-tel-scan').first().tap();
+    await attendreLaVisee(o.p);
+    return o;
+  };
+  const lu = async (p: Page) => [net(await p.locator('#scanner-photo .sp-nom').innerText()), await p.locator('.sp-compte input').inputValue(), net(await p.locator('.sp-compte .nw').innerText())];
+
   it('au scan, la quantité qui monte prend le prix par quantité', async () => {
     const a = await t.artisan([['clients', rafika], ['catalog', COLLIER]]);
-    const { cx, p, erreurs } = await t.ouvrir(a, '#/dashboard');
-    // La caméra est jouée : le lecteur lit deux fois le même code, comme on passe deux colliers.
-    await p.evaluate(() => {
-      const w = window as unknown as { BarcodeDetector: unknown; __codes: string[] };
-      w.__codes = [];
-      w.BarcodeDetector = class { async detect() { const c = w.__codes.shift(); return c ? [{ rawValue: c }] : []; } };
-      navigator.mediaDevices.getUserMedia = async () => new MediaStream();
-      location.hash = '#/doc/new/devis';
-    });
-    await p.locator('#ed-tel-ajout').tap();
-    await p.locator('.t-feuille [data-tf-scan]').tap();
-    const scanner = async (dit: string) => {
-      await p.evaluate(() => { (window as unknown as { __codes: string[] }).__codes.push('COL1'); });
-      await expect.poll(() => p.locator('.ts-art').innerText().then(net), { timeout: 5_000 }).toBe(dit);
-      return net(await p.locator('.ts-sous').innerText());
-    };
-    expect(await scanner('Collier · ajouté')).toContain('2,000');
-    await p.waitForTimeout(1_700); // le même code, relu tout de suite, ne compte pas
-    expect(await scanner('Collier · quantité 2')).toContain('1,500');
-    await p.locator('[data-ts-ok]').tap();
-    await expect.poll(() => p.locator('#ed-tel-l .t-l small').first().innerText().then(net), { timeout: 5_000 }).toBe('2 u × 1,500');
+    const { cx, p, erreurs } = await scannerSur(a, '#/doc/new/devis');
+    await montrer(p, ROBINET);
+    expect(await lu(p)).toEqual(['Collier', '1', '2,000 DT HT']);
+    await montrer(p, ROBINET); // le même, montré deux fois : deux colliers
+    expect([await lu(p), await etatScan(p)]).toEqual([['Collier', '2', '1,500 DT HT'], 'Lu : 1 de plus Annuler']);
+    await p.locator('.sp-rangee .btn-primary').tap();
+    await expect.poll(() => p.locator('#ed-tel-l .t-l small').first().innerText().then(net), { timeout: 5_000 }).toBe('2 unités × 1,500');
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);
 
   // (1.390.392, relecture) Au second passage, le prix de la ligne, déjà en euros, se divisait encore par le taux : 29,41 pour 100.
   it('sur une pièce en euros, le second scan dit le même prix que le premier', async () => {
-    const lampe = { id: 'lampe', label: 'Lampe', code: 'LAMP1', kind: 'produit', unit: 'u', unitPrice: 340, vatRate: 19 };
+    const lampe = { id: 'lampe', label: 'Lampe', code: CODE_VIS, kind: 'produit', unit: 'u', unitPrice: 340, vatRate: 19 };
     const a = await t.artisan([['clients', rafika], ['catalog', lampe], ['documents', { id: 'eu', type: 'devis', number: '', status: 'brouillon', date: jour(), dueDate: jour(30), clientId: rafika.id, createdAt: 1, discountRate: 0, withholdingRate: 0, applyStamp: false, currency: 'EUR', exchangeRate: 3.4, payments: [], lines: [] }]]);
-    const { cx, p, erreurs } = await t.ouvrir(a, '#/dashboard');
-    await p.evaluate(() => {
-      const w = window as unknown as { BarcodeDetector: unknown; __codes: string[] };
-      w.__codes = [];
-      w.BarcodeDetector = class { async detect() { const c = w.__codes.shift(); return c ? [{ rawValue: c }] : []; } };
-      navigator.mediaDevices.getUserMedia = async () => new MediaStream();
-      location.hash = '#/doc/eu';
-    });
-    await p.locator('#ed-tel-ajout').tap();
-    await p.locator('.t-feuille [data-tf-scan]').tap();
-    for (const dit of ['Lampe · ajouté', 'Lampe · quantité 2']) {
-      await p.evaluate(() => { (window as unknown as { __codes: string[] }).__codes.push('LAMP1'); });
-      await expect.poll(() => p.locator('.ts-art').innerText().then(net), { timeout: 5_000 }).toBe(dit);
-      expect(net(await p.locator('.ts-sous').innerText())).toMatch(/^100,00 EUR HT/);
-      await p.waitForTimeout(1_700);
+    const { cx, p, erreurs } = await scannerSur(a, '#/doc/eu');
+    for (const n of ['1', '2']) {
+      await montrer(p, CODE_VIS);
+      expect(await lu(p)).toEqual(['Lampe', n, '100,00 EUR HT']);
     }
     expect(erreurs).toEqual([]);
     await cx.close();
@@ -141,7 +128,7 @@ describe('la relecture du téléphone', () => {
     expect(await p.locator(feuille).count()).toBe(1);
     await taper(remise, '15');
     await valider(p);
-    expect(net(await p.locator('#ed-tel-l .t-l small').first().innerText())).toBe('1 u × 100,000 · remise 15 %');
+    expect(net(await p.locator('#ed-tel-l .t-l small').first().innerText())).toBe('1 unité × 100,000 · remise 15 %');
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);

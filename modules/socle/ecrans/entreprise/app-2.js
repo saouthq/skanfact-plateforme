@@ -68,15 +68,15 @@
       <form id="tr-form" class="grid-2" onsubmit="return false">
         <label class="field">De<select name="de">${opts((pre && pre.de) || deps[0].id)}</select></label>
         <label class="field">Vers<select name="vers">${opts((pre && pre.vers) || deps[1].id)}</select></label>
-        ${fixe ? `<label class="field">Quantité${fixe.unit ? ` (${h(fixe.unit)})` : ''}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="qty" class="num" value="${pre && pre.qty ? h(frChiffre(pre.qty)) : ''}"></label>` : ''}
+        ${fixe ? `<label class="field">Quantité${fixe.unit ? ` (${h(C.uniteDite(fixe.unit))})` : ''}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="qty" class="num" value="${pre && pre.qty ? h(frChiffre(pre.qty)) : ''}"></label>` : ''}
         ${dateFieldHtml('Date', 'date', C.today())}
         ${fixe ? '<p class="span-2 small muted" id="tr-dispo" style="margin:0"></p>' : `<div class="span-2" id="tr-lignes">${ligneHtml(0)}</div>
-        <div class="span-2"><button type="button" class="btn btn-sm" id="tr-plus">+ Un autre article</button></div>`}
+        <div class="span-2 inline"><button type="button" class="btn btn-sm" id="tr-plus">+ Un autre article</button>${boutonScanner('tr-scanner', 'btn-sm tel-seul')}</div>`}
         <label class="field span-2">Note (optionnel)<input type="text" name="note" placeholder="Réassort du magasin"></label>
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="tr-ok">Transférer</button></div>`,
     (root, fermer) => {
-      const lier = i => bindCombo($(`[data-combo=item${i}]`, root), { items: choix, placeholder: '— Choisir un article —' });
+      const listes = new Map(), lier = i => listes.set(i, bindCombo($(`[data-combo=item${i}]`, root), { items: choix, placeholder: '— Choisir un article —' }));
       if (!fixe) lier(0);
       // Ce que le dépôt de départ a, lu avant de taper (essai « stock », 14/12/2026) : on ne découvrait le manque qu'au refus.
       const qteDe = (art, v) => (C.stockParDepot(data, art.id, v.date || C.today()).find(x => x.depotId === v.de) || { qty: 0 }).qty;
@@ -105,6 +105,29 @@
         if (champ) champ.focus();
       };
       dispo();
+      // (1.390.400 ; docs/scannette.md) Scanner choisit l'article ; le rescanner en ajoute un sur sa ligne.
+      const pourLui = code => {
+        const lu = scanDuStock(code);
+        if (!lu || !fixe || lu.article.id === fixe.id) return lu;
+        return toast(`Ce transfert est celui de « ${fixe.label} » : « ${lu.article.label} » se transfère depuis Stock.`, true);
+      };
+      const de = n => $(`[name=item${n}]`, root).value;
+      const ligneSansArticle = () => { const i = presentes().find(n => !de(n)); if (i !== undefined) return i; $('#tr-plus', root).onclick(); return nLignes - 1; };
+      const parScan = code => {
+        const lu = pourLui(code);
+        if (!lu) return;
+        let i = fixe ? '' : presentes().find(n => de(n) === lu.article.id), tapee = false;
+        if (i === undefined) {
+          i = ligneSansArticle();
+          tapee = !!$(`[name=qty${i}]`, root).value.trim(); // la quantité tapée avant de scanner est la bonne
+          listes.get(i).setValue(lu.article.id, true);
+        }
+        if (!tapee) unDePlus($(`[name=qty${i}]`, root), lu.qty);
+        dispo();
+      };
+      ecouterLaDouchette($('#tr-form', root), parScan, null, true);
+      if ($('#tr-scanner', root)) $('#tr-scanner', root).onclick = () => scannerUnCode('Transfert', '', 'L\'article s\'ajoute au transfert, avec une unité.',
+        { focus: () => (fixe ? $('[name=qty]', root).focus() : $(`[data-combo=item${ligneSansArticle()}] .combo-btn`, root).click()) }, parScan, pourLui);
       $('#tr-ok', root).onclick = () => {
         const v = formValues($('#tr-form', root));
         const lignes = fixe ? [{ i: 0, itemId: fixe.id, qty: v.qty }]
@@ -148,7 +171,7 @@
       <form id="adf" class="grid-2">
         ${dateFieldHtml(lbl('Date', 'stk.adjustDate'), 'date', a.date, { obligatoire: true })}
         <div class="field obligatoire">${lbl('Article', 'stk.adjustItem')}
-          ${combo({ name: 'itemId', value: a.itemId, items: articlesDuStock(items), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}
+          <span class="champ-scan">${combo({ name: 'itemId', value: a.itemId, items: articlesDuStock(items), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}${boutonScanCase('adj-scan')}</span>
         </div>
         <label class="field">${lbl('Nature', 'stk.moveKind')}<select name="source">${C.MOVE_SOURCES.filter(([k]) => naturesPermises.includes(k)).map(([v, l]) => `<option value="${v}" ${a.source === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${field(`<span class="fl"><span id="adj-qlbl">Quantité sortie</span> ${info('stk.adjustQty')}</span>`, 'qty', '', 'number', 'step="0.01" class="num" placeholder="ex. 10"')}
@@ -161,7 +184,7 @@
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
       (root, close) => {
-        bindCombo($('[data-combo=itemId]', root), { items: articlesDuStock(items), placeholder: '— Choisir un article —' });
+        const choisi = bindCombo($('[data-combo=itemId]', root), { items: articlesDuStock(items), placeholder: '— Choisir un article —' });
         // Le libellé et l'invite suivent la nature : une casse ou de la matière utilisée se saisit en
         // quantité SORTIE, positive, et `C.qteMouvement` la signe ; seuls l'inventaire et l'ajustement
         // restent signés. Le libellé change EN PLACE (même ligne, même largeur) : rien ne descend.
@@ -183,6 +206,19 @@
             + (after < 0 ? ' Un stock négatif veut dire qu\'une entrée manque quelque part.' : '') + '</span>';
         };
         $('#adf', root).oninput = $('#adf', root).onchange = hint; hint();
+        // (1.390.400 ; docs/scannette.md) Scanner choisit l'article ; le rescanner en compte un de plus. Une quantité tapée avant de scanner reste :
+        // seule celle que les scans ont écrite repart de un quand l'article change.
+        let ecrite = '';
+        const parScan = code => {
+          const lu = scanDuStock(code), champ = $('[name=qty]', root);
+          if (!lu) return;
+          const autre = $('[name=itemId]', root).value !== lu.article.id, tapee = autre && !!champ.value.trim() && champ.value !== ecrite;
+          if (autre) { choisi.setValue(lu.article.id, true); if (!tapee) champ.value = ''; }
+          if (!tapee) { unDePlus(champ, lu.qty); ecrite = champ.value; }
+          hint();
+        };
+        ecouterLaDouchette($('#adf', root), parScan, null, true);
+        $('#adj-scan', root).onclick = () => scannerUnCode('Mouvement de stock', '', 'L\'article se choisit, avec une unité.', { focus: () => $('.combo-btn', root).click() }, parScan, scanDuStock);
         $('#ok', root).onclick = async () => {
           if (enLecture('stockAdjustments')) return refus($('[name=itemId]', root), refusLecture('stockAdjustments'));
           const v = formValues($('#adf', root));
@@ -291,6 +327,88 @@
     fenetreFactureTicket = fenetreFactureTicket || window.SkanFactureTicket({ C, company, bridge, toast, plainError, modal, h, $, $$, refus, info, navigate, combo, bindCombo, clientItems, donnees: () => data, rafraichir: () => render(true) });
     return fenetreFactureTicket[geste](piece, opts);
   }
+  // (1.390.400, Skander ; docs/scannette.md) La fiche compacte de la scannette : ce que porte un code scanné hors d'une pièce, d'un comptage et de la
+  // caisse. Chargée au premier scan, avec sa feuille ; les gestes qu'elle propose sont ceux des pages.
+  let scannette = null, scannerDuTelephone = null;
+  async function laScannette() {
+    const [script, feuille] = await Promise.all([window.SkanScannette ? true : chargerScript('scannette.js'), chargerFeuille('../plateforme/scannette.css', '../plateforme/telephone.css')]);
+    if (!script || !window.SkanScannette || !feuille) { direPasCharge('Le réseau manque, et la fiche de la scannette n\'est pas encore sur ce poste : réessaie dès qu\'il revient.'); return null; }
+    const redire = it => { render(true); if (it) scannette.article(it); };
+    // La page demandée est déjà celle qu'on voit : le scanner du téléphone se ferme, sinon toucher le bouton ne faisait rien.
+    const aller = (cible, redessiner) => { if (location.hash !== cible) return navigate(cible); if (scannerDuTelephone) scannerDuTelephone.fermer(); if (redessiner) render(true); };
+    scannette = scannette || window.SkanScannette({
+      C, company, bridge, toast, modal, lbl, h, $, refus, navigate: aller, combo, bindCombo, pct, uniteHtml, pl, lfIc, pastilleClient, peutEcrireDossier, peutChoisirSeries, motsCatalogue, etatGarantie, donnees: () => data,
+      lisible: page => { const m = (C.pageById(page) || {}).module; return !pageCachee(page) && (!m || C.moduleOn(data, m)); },
+      telephone: () => (scannerDuTelephone && scannerDuTelephone.surLaFiche() ? scannerDuTelephone : null),
+      fiche: it => catalogForm(it, () => render(true)),
+      creer: neuf => catalogForm(null, redire, { code: neuf, titre: motsCatalogue().nouveau }),
+      donner: (it, neuf) => { it.code = neuf; save(true); render(true); toastUndo(`« ${it.label} » porte maintenant le code ${neuf}.`, () => { it.code = ''; save(true); render(true); }); },
+      remettre: it => { desarchiverArticle(it); scannette.article(it); },
+      mouvement: id => adjustForm(id, () => render(true)),
+      numero: serie => serialForm(serie, () => render(true)),
+      commander: (it, combien) => { const f = C.fournisseurDeLArticle(data, it.id); ouvrirBon(bonDesArticles([{ itemId: it.id, label: it.label, aCommander: combien || 1 }], f && supplierById(f.supplierId) ? f.supplierId : '')); },
+      // Un caissier ne lit pas les pièces : son ticket s'ouvre au jour où il s'est fait, sur sa caisse.
+      ticket: t => { if (!pageCachee('doc')) return aller(`#/doc/${t.id}`); Object.assign(caisseState, { tab: 'tickets', jour: t.date }); aller('#/caisse', true); },
+    });
+    return scannette;
+  }
+  const montrerLeCode = code => laScannette().then(s => { if (s) s.lire(code); });
+  // (1.390.400, dessin validé par Skander le 24/12/2026 ; docs/scannette.md, « Au téléphone ») L'appareil photo à la place de la douchette. Sans `mode` :
+  // la fiche de ce qu'on montre. Avec : ce que la page ouverte fait d'un code (une pièce, une réception, un inventaire). L'écran arrive au premier geste.
+  // `preparer` : le programme de lecture arrive aussi. Venu à moitié, il s'en va, et le geste suivant le redemande.
+  const leLecteur = () => (window.SkanCodes ? Promise.resolve(true) : chargerScript('../plateforme/lire-codes.js')).then(ok => (ok && window.SkanCodes ? window.SkanCodes.preparer().then(() => true) : false));
+  async function scannerPhoto(mode) {
+    if (scannerDuTelephone && scannerDuTelephone.ouvert()) return;
+    const ici = location.hash;
+    const [s, script, feuille] = await Promise.all([laScannette(), window.SkanScannerPhoto ? true : chargerScript('scanner-photo.js'), chargerFeuille('../plateforme/scanner-photo.css')]);
+    if (!s) return;
+    if (!script || !window.SkanScannerPhoto || !feuille) return direPasCharge('Le réseau manque, et le scanner n\'est pas encore sur ce téléphone : réessaie dès qu\'il revient.');
+    if (location.hash !== ici) return; // la page a changé pendant qu'il arrivait
+    scannerDuTelephone = scannerDuTelephone || window.SkanScannerPhoto({
+      C, h, $, $$, pct, pl, uniteHtml, frChiffre, lireChiffre, lfIc, donnees: () => data, argent: v => C.money(Number(v) || 0, company().currency),
+      lecteur: leLecteur, dire: s.dire, direArticle: s.direArticle, detourner: f => { duScanner = f; }, misAJour: () => !!window.SkanEcrans.pourquoi(''), mettreAJour: () => window.SkanEcrans.recharger(),
+      // Un code inconnu : le catalogue a peut-être changé sur un autre poste. On le demande une fois, deux secondes au plus.
+      demanderAilleurs: async () => {
+        if (typeof window.__relireQuestions !== 'function' || navigator.onLine === false) return false;
+        const dit = new Promise(ok => { window.addEventListener('skanfact-ailleurs', () => ok(), { once: true }); setTimeout(ok, 2000); });
+        window.__relireQuestions().catch(() => {});
+        await dit;
+        return !!(ailleursVu && ailleursVu.articles > 0);
+      },
+    });
+    scannerDuTelephone.ouvrir(mode || { titre: 'Scanner', sous: 'Montre un code-barres', fiche: true });
+  }
+  // Au téléphone, la page où l'on scanne fait venir l'écran d'avance, sans rien dire : le premier geste ouvre l'appareil photo tout de suite. Le programme
+  // de lecture (322 Ko) attend ce geste ; le service des écrans le garde ensuite.
+  const auTelephone = () => !!(window.matchMedia && window.matchMedia('(max-width: 760px)').matches);
+  const preparerLeScanner = () => { if (auTelephone() && navigator.onLine !== false) void Promise.all([chargerScript('scannette.js', true), chargerScript('scanner-photo.js', true), chargerScript('../plateforme/lire-codes.js', true),
+    chargerFeuille('../plateforme/scannette.css', '../plateforme/telephone.css'), chargerFeuille('../plateforme/scanner-photo.css')]); };
+  const boutonScanner = (id, classe = '') => `<button type="button" class="btn b-scanner${classe ? ` ${classe}` : ''}" id="${id}">${lfIc('scanner', 19)}Scanner</button>`;
+  // Dans une fenêtre (le code d'un article, un mouvement de stock) : une lecture, l'appareil photo se coupe, et la fenêtre prend le code. `champ` : la case
+  // où il se tape, sinon.
+  const scannerUnCode = (titre, sous, attend, champ, prendre, vaut) => scannerPhoto({ titre, sous, attend, champ, unSeul: prendre, vaut });
+  const boutonScanCase = id => `<button type="button" class="btn ico tel-seul b-scan-case" id="${id}" aria-label="Scanner avec l'appareil photo">${lfIc('scanner', 20)}</button>`;
+  // Au téléphone, les gestes qu'on fait moins souvent se rangent sous « ⋯ ». Chacun appuie sur le bouton de l'ordinateur, que la feuille du téléphone cache.
+  const menuDuTelephone = (id, nom, gestes) => `<span class="more menu-tel tel-seul"><button type="button" class="btn ico" id="${id}" aria-label="${nom}">${lfIc('plus', 18)}</button><span class="more-list" hidden>${gestes.filter(Boolean).map(([de, texte]) => `<button type="button" data-geste-de="${de}">${texte}</button>`).join('')}</span></span>`;
+  function brancherMenuDuTelephone(id) {
+    const b = $('#' + id); if (!b) return;
+    const l = b.nextElementSibling;
+    b.onclick = e => { e.stopPropagation(); const oui = l.hidden; closeMenus(); $$('[data-geste-de]', l).forEach(x => { x.disabled = $('#' + x.dataset.gesteDe).disabled; }); l.hidden = !oui; };
+    $$('[data-geste-de]', l).forEach(x => { x.onclick = () => { l.hidden = true; $('#' + x.dataset.gesteDe).click(); }; });
+  }
+  // L'icône de la barre du haut et celle de la recherche (au téléphone) : pour qui lit le catalogue ou le stock. La page qui a son bouton « Scanner » cache
+  // celle du haut (barre.css).
+  const scanneAuTelephone = () => !(pageCachee('catalogue') && pageCachee('stock'));
+  const scannerDuHaut = () => { const b = $('#b-scanner'); if (b) b.hidden = !scanneAuTelephone(); };
+  if ($('#b-scanner')) $('#b-scanner').onclick = () => scannerPhoto();
+  // La recherche générale (Ctrl K) : un code entier, de quatre signes au moins. Un ticket s'y trouve déjà par son numéro.
+  function trouveParCode(saisi) {
+    const lu = C.normCode(saisi).length >= 4 ? C.lireUnCode(data, saisi) : null, it = lu && (lu.article || data.catalog.find(c => c.id === (lu.serie || {}).itemId));
+    if (!it) return null;
+    const run = () => montrerLeCode(saisi);
+    if (lu.serie) return { kind: 'Numéro de série', main: `N° ${lu.serie.serial}`, sub: `${it.label} · ${C.serialStatusLabel(lu.serie.status).toLowerCase()}`, run };
+    return { kind: 'Prestation', main: it.label, sub: `Ce code est le sien · ${C.money(it.unitPrice, company().currency)} HT${it.archived ? ' · archivé' : ''}`, run };
+  }
   // (1.357.9, L11 ; 1.390.369, L20 ; docs/leger.md) Ni la feuille de la caisse tactile (`plateforme/caisse.css`, toute sous
   // `body.mode-caisse`, `.ct-*` et `.cs-*`), ni son écran (`caisse.js`, 126 Ko) ne partent avec la première ouverture : la
   // caisse les attend (« Un instant… », puis la caisse), une fois. Sans réseau et jamais chargés, la caisse le dit et
@@ -361,6 +479,8 @@
           <button class="btn" id="st-depots">Dépôts…</button>
           ${items.length && C.depotsDe(data).length > 1 && peutEcrireDossier('stockAdjustments') ? '<button class="btn" id="st-transfert">Transférer…</button>' : ''}
           ${a ? `<button class="btn btn-primary" id="${a[0]}">${a[1]}</button>` : ''}
+          ${/* L'inventaire a le sien, qui compte : deux boutons du même nom feraient deux choses. */''}${items.length && s.tab !== 'inventaire' ? boutonScanner('st-scanner', 'tel-seul') : ''}
+          ${menuDuTelephone('st-plus', 'D\'autres gestes du stock', [items.length && ['st-csv', `Exporter ${h(ST_LABELS[s.tab] || ST_LABELS.etat)}`], ['st-war', 'Garanties'], ['st-depots', 'Dépôts…'], items.length && C.depotsDe(data).length > 1 && peutEcrireDossier('stockAdjustments') && ['st-transfert', 'Transférer…']])}
         </div>`;
     };
     $('#view').innerHTML = `
@@ -400,7 +520,7 @@
     }
     const marquerOnglet = () => $$('#st-tabs button').forEach(x => { x.classList.toggle('active', x.dataset.tab === s.tab); x.setAttribute('aria-selected', String(x.dataset.tab === s.tab)); });
 
-    const qtyCell = (st) => `<span class="${st.negative ? 'warn-text' : st.low ? 'warn-text' : ''}"><strong>${pct(st.qty)}</strong>${st.unit ? ' ' + h(C.uniteAccordee(st.qty, st.unit)) : ''}</span>`;
+    const qtyCell = (st) => `<span class="${st.negative ? 'warn-text' : st.low ? 'warn-text' : ''}"><strong>${pct(st.qty)}</strong>${uniteHtml(st.qty, st.unit)}</span>`;
 
     function drawState() {
       const t = C.stockTotals(data);
@@ -439,7 +559,7 @@
                 : r.negatifDepots.length ? `<div class="small warn-text">négatif dans ${r.negatifDepots.map(d => h(d.nom)).join(', ')}</div>`
                 : r.low ? '<div class="small warn-text">sous le seuil d\'alerte</div>' : ''}</td>
               <td>${h(r.location) || '<span class="muted">—</span>'}</td>
-              ${dep ? `<td class="r nw"><strong class="${(qDep.get(r.itemId) || 0) < 0 ? 'warn-text' : ''}">${pct(qDep.get(r.itemId) || 0)}</strong>${r.unit ? ' ' + h(C.uniteAccordee(qDep.get(r.itemId) || 0, r.unit)) : ''}</td>` : ''}
+              ${dep ? `<td class="r nw"><strong class="${(qDep.get(r.itemId) || 0) < 0 ? 'warn-text' : ''}">${pct(qDep.get(r.itemId) || 0)}</strong>${uniteHtml(qDep.get(r.itemId), r.unit)}</td>` : ''}
               <td class="r nw">${qtyCell(r)}</td>
               <td class="r nw">${r.minStock ? pct(r.minStock) : '<span class="muted">—</span>'}</td>
               ${voitCouts() ? `<td class="r nw">${C.money(r.cmp, cur)}</td>
@@ -528,12 +648,15 @@
         ec.innerHTML = r.gap == null ? '<span class="muted">—</span>' : `<strong>${qteSignee(r.gap)}</strong>`;
         if ($('[data-valeur]', tr)) $('[data-valeur]', tr).innerHTML = r.gap == null || r.gap === 0 ? '<span class="muted">—</span>' : C.money(r.value, cur);
       });
+      garderLeComptage();
       $('#inv-compte').textContent = `${pl(counted.length, 'article')} compté${sPl(counted.length)} sur ${rows.length}`;
-      $('#inv-apply').disabled = !gaps.length;
-      $('#inv-apply').textContent = gaps.length ? `Enregistrer ${pl(gaps.length, 'écart')}` : 'Enregistrer les écarts';
+      // (1.390.400) Tout compté, rien ne diffère : l'inventaire se termine aussi, sinon son comptage gardé revenait des semaines après.
+      $('#inv-apply').disabled = !counted.length;
+      $('#inv-apply').textContent = gaps.length ? `Enregistrer ${pl(gaps.length, 'écart')}` : counted.length ? 'Terminer : aucun écart' : 'Enregistrer les écarts';
       $('#inv-clear').disabled = !counted.length;
       const imp = $('#inv-impact');
       imp.className = `small ${value < 0 ? 'warn-text' : 'muted'}`;
+      imp.toggleAttribute('data-rien', !counted.length); // au téléphone, la barre du bas n'a rien à dire avant le premier compte
       imp.textContent = gaps.length && !voitCouts() ? `${pl(gaps.length, 'écart')} à enregistrer.` : gaps.length ? `Impact sur la valeur du stock : ${C.money(value, cur)}` : counted.length ? 'Aucun écart : ce que tu as compté est ce que dit l\'application.' : 'Aucun écart pour l\'instant.';
     }
 
@@ -671,21 +794,82 @@
     // (1.390.399, S43) Chaque article scanné en rayon ajoute un à son compte, et sa ligne se montre, sur sa page. La douchette trouvait
     // l'article sans le compter : il fallait taper sa quantité, puis vider la recherche, à chaque article.
     let invEcoute = false;
+    const estCompte = v => v !== '' && v != null;
     function compterAuRayon(code) {
       const lu = articleScanne(code);
-      if (!lu) return toast(`Aucun article ne porte le code « ${code} ».`, true);
-      const { rows } = etatInventaire(), i = rows.findIndex(r => r.itemId === lu.article.id);
-      if (i < 0) return toast(`« ${lu.article.label} » n'est pas suivi en stock : il ne se compte pas ici.`, true);
-      const deja = s.counts[lu.article.id];
-      s.counts[lu.article.id] = C.round3((deja === '' || deja == null ? 0 : Number(deja) || 0) + lu.qty);
-      let champ = $(`.inv-in[data-iid="${CSS.escape(lu.article.id)}"]`);
-      if (!champ) {
-        s.invQ = ''; s.inv.page = Math.floor(i / (rowsPerPage() || rows.length)) + 1;
-        drawInventory(); champ = $(`.inv-in[data-iid="${CSS.escape(lu.article.id)}"]`);
+      // Un code que rien ne porte : l'article se crée d'ici, avec ce code, et se compte.
+      if (!lu && !C.lireUnCode(data, code) && peutEcrireDossier('catalog')) return toastUndo(`Aucun article ne porte le code « ${code} ».`, () => catalogForm(null, it => { if (it && $('#inv-scan')) { drawInventory(); compterAuRayon(code); } }, { code, titre: motsCatalogue().nouveau }), `Créer ${motsCatalogue().le}`);
+      if (!lu) return codeSansCompte(code);
+      const id = lu.article.id;
+      if (!etatInventaire().rows.some(r => r.itemId === id)) return toast(`« ${lu.article.label} » n'est pas suivi en stock : il ne se compte pas ici.`, true);
+      s.counts[id] = C.round3((estCompte(s.counts[id]) ? Number(s.counts[id]) || 0 : 0) + lu.qty);
+      montrerLeCompte(lu.article);
+      return { cle: id, plus: lu.qty };
+    }
+    // La ligne d'un article qu'on vient de compter, sur sa page.
+    function montrerLeCompte(it) {
+      const laCase = () => $(`.inv-in[data-iid="${CSS.escape(it.id)}"]`), n = s.counts[it.id];
+      if (!laCase()) {
+        const { rows } = etatInventaire();
+        s.invQ = ''; s.inv.page = Math.floor(rows.findIndex(r => r.itemId === it.id) / (rowsPerPage() || rows.length)) + 1;
+        drawInventory();
       }
-      if (champ) { champ.value = frChiffre(s.counts[lu.article.id]); champ.closest('tr').scrollIntoView({ block: 'nearest' }); }
+      const champ = laCase();
+      if (champ) { champ.value = frChiffre(n); champ.closest('tr').scrollIntoView({ block: 'nearest' }); }
       majInventaire();
-      $('#inv-scan').innerHTML = `<b>${h(lu.article.label)}</b> : ${pct(s.counts[lu.article.id])} ${s.counts[lu.article.id] > 1 ? 'comptés' : 'compté'}.`;
+      $('#inv-scan').innerHTML = `<b>${h(it.label)}</b> : ${pct(n)} ${n > 1 ? 'comptés' : 'compté'}.`;
+    }
+    // (1.390.400 ; docs/scannette.md, « Au téléphone ») L'appareil photo à la place de la douchette. Une période clôturée se dit avant : le comptage ne
+    // s'enregistrerait pas. On ne montre pas ce que l'application croit avoir : compter, c'est regarder le rayon.
+    function scannerLeRayon() {
+      if (closedBlock(s.countDate, 'Cet inventaire')) return;
+      let choisi = '';
+      const suivis = () => C.trackedItems(data).filter(it => !it.archived);
+      scannerPhoto({
+        titre: 'Inventaire', sous: `au ${C.fmtDate(s.countDate)}${invDepot() ? ` · ${C.nomDepot(data, invDepot())}` : ''}`, mots: { lu: 'Compté', rien: 'Rien n\'est compté' },
+        regle: () => '<p><b>Une lecture ajoute un.</b></p><p>Compte tout ce qu\'il y a en rayon. Un article sans code-barres : touche « Taper le code », et cherche son nom.</p><p class="gris">Rien ne change avant « Enregistrer les écarts ».</p>',
+        candidats: suivis, sansStock: true, lire: compterAuRayon, prendre: it => { choisi = it.id; return { cle: it.id, plus: 0 }; },
+        lignes: () => (data.catalog || []).filter(it => estCompte(s.counts[it.id]) || it.id === choisi).map(it => ({ cle: it.id, nom: it.label, q: Number(s.counts[it.id]) || 0, unite: it.unit, toujours: estCompte(s.counts[it.id]) })),
+        compte: () => Object.values(s.counts).filter(estCompte).length,
+        poser: (id, q) => { const it = data.catalog.find(c => c.id === id); if (!it) return; s.counts[id] = q; montrerLeCompte(it); },
+        photo: () => { const avant = { ...s.counts }; return () => { s.counts = avant; drawInventory(); }; },
+        garde: () => compteInv.garde(),
+      });
+    }
+    // Le comptage se garde sur ce poste, un par dépôt : une demi-heure debout, et un appel, une batterie ou une page fermée perdaient tout.
+    const compteInv = compteGarde('inventaire'), etatGarde = s.invGarde = s.invGarde || { relus: new Set(), debuts: {}, ecrit: {} };
+    const cleInv = () => invDepot() || 'tout';
+    function garderLeComptage() {
+      const cle = cleInv(), n = Object.values(s.counts).filter(estCompte).length;
+      if (etatGarde.relus.has(cle)) {
+        const contenu = n ? JSON.stringify([s.countDate, s.counts, s.lotsInv]) : '';
+        if (contenu !== (etatGarde.ecrit[cle] || '')) {
+          etatGarde.ecrit[cle] = contenu;
+          if (n) { etatGarde.debuts[cle] = etatGarde.debuts[cle] || Date.now(); compteInv.garder(cle, { debut: etatGarde.debuts[cle], date: s.countDate, comptes: { ...s.counts }, lots: { ...s.lotsInv } }); }
+          else { delete etatGarde.debuts[cle]; compteInv.oublier(cle); }
+        }
+      }
+      const p = $('#inv-garde'); if (!p) return;
+      p.hidden = !(n && etatGarde.debuts[cle] && compteInv.garde());
+      if (!p.hidden) p.textContent = phraseDuCompte(etatGarde.debuts[cle]);
+    }
+    async function relireLeComptage() {
+      const cle = cleInv();
+      if (etatGarde.relus.has(cle)) return;
+      const g = await compteInv.relire(cle);
+      if (etatGarde.relus.has(cle)) return;
+      etatGarde.relus.add(cle);
+      const suivis = new Set(C.trackedItems(data).map(it => it.id)), lus = Object.entries((g && g.comptes) || {}).filter(([id, v]) => suivis.has(id) && estCompte(v));
+      const autreChose = () => cleInv() !== cle || Object.values(s.counts).some(estCompte);
+      // Commencé un autre jour : on demande, une lecture s'ajouterait à un comptage oublié. Il ne s'efface que par son bouton.
+      const zero = lus.length && !autreChose() && $('#inv-scan') && C.jourDeLInstant(new Date(g.debut).toISOString()) !== C.today()
+        && await choiceDialog('Reprendre ton comptage ?', `${phraseDuCompte(g.debut)} ${pl(lus.length, 'article compté', 'articles comptés')}, rien d'enregistré. Repartir de zéro l'efface.`, 'Le reprendre', 'Repartir de zéro', null) === 'b';
+      if (zero && !autreChose()) return compteInv.oublier(cle);
+      if (!lus.length || autreChose()) { if ($('#inv-scan') && cleInv() === cle) garderLeComptage(); return; }
+      s.counts = Object.fromEntries(lus); Object.assign(s.lotsInv, g.lots || {}); etatGarde.debuts[cle] = g.debut;
+      if (g.date) s.countDate = g.date;
+      if ($('#inv-scan')) drawInventory();
+      toast('Ton comptage est repris là où tu l\'avais laissé.');
     }
     function drawInventory() {
       const { rows } = etatInventaire();
@@ -699,30 +883,32 @@
           ${s.dernierInventaire.attend ? 'Il attend la validation du propriétaire, d\'un administrateur ou de la comptabilité interne : le stock ne bouge pas avant.' : peutEcrireAuCabinet() ? 'La valeur du stock a changé : c\'est ce que ton cabinet passe en variation de stock à la clôture.' : ''}</p>
           <div class="inline">${peutEcrireAuCabinet() ? '<button class="btn btn-primary btn-sm" id="inv-prevenir">Prévenir mon comptable</button>' : ''}<button class="btn btn-sm btn-ghost" id="inv-fait-ok">Fermer</button></div></div>` : ''}
         ${peutEcrireAuCabinet() ? carteEtatPourLeComptable() : ''}
-        <div class="panel"><h2>Inventaire physique ${info('stk.inventory')}</h2>
-          <p class="small muted mb">Une fois par an au minimum, on compte ce qu'il y a vraiment en rayon et on le compare à ce que dit l'application. Un écart n'est pas une faute : c'est de la casse non déclarée, une sortie oubliée, une erreur de saisie — ou la matière utilisée sans être notée, quand on compte chaque mois ce qui reste. L'important est de le voir.</p>
+        <div class="panel"><h2>Inventaire physique ${info('stk.inventory')}${menuDuTelephone('inv-plus', 'Effacer ou importer un comptage', [['inv-clear', 'Effacer le comptage'], ['inv-import', 'Importer un comptage…']])}</h2>
+          <p class="small muted mb" id="inv-intro">Une fois par an au minimum, on compte ce qu'il y a vraiment en rayon et on le compare à ce que dit l'application. Un écart n'est pas une faute : c'est de la casse non déclarée, une sortie oubliée, une erreur de saisie — ou la matière utilisée sans être notée, quand on compte chaque mois ce qui reste. L'important est de le voir.</p>
           <div class="filters" style="align-items:flex-end">
             <label class="small">${lbl('Date du comptage', 'stk.countDate')} ${dateFieldHtml('', 'countDate', s.countDate, {})}</label>
             ${invDepot() ? `<label class="small">${lbl('Dépôt compté', 'dep.depots')} <select id="inv-depot">${C.depotsDe(data).map(d => `<option value="${h(d.id)}" ${d.id === invDepot() ? 'selected' : ''}>${h(d.nom)}</option>`).join('')}</select></label>` : ''}
             <input type="search" id="inv-q" placeholder="Rechercher un article…" value="${h(s.invQ || '')}" aria-label="Rechercher un article à compter">
             <span class="small muted" id="inv-compte" style="margin-bottom:9px"></span>
           </div>
-          <p class="small muted" id="inv-scan" role="status">À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.</p>
+          <p class="small muted" id="inv-scan" role="status">${auTelephone() ? 'Scanne chaque article : une lecture ajoute un.' : 'À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.'}</p>
+          <p class="small muted" id="inv-garde" hidden></p>
           <div class="scroll-x"><table class="list compact"><thead><tr>
             <th>Article</th><th class="r">Stock théorique</th><th class="r">Compté</th><th class="r">Écart</th>${voitCouts() ? '<th class="r">Valeur de l\'écart</th>' : ''}</tr></thead><tbody>
             ${invPage.rows.map(r => `<tr data-ligne="${h(r.itemId)}">
-              <td><strong>${h(r.label)}</strong>${r.unit ? ` <span class="muted">(${h(r.unit)})</span>` : ''}${lotsInvHtml(r.itemId)}</td>
-              <td class="r nw">${pct(r.book)}</td>
+              <td><strong>${h(r.label)}</strong>${r.unit ? ` <span class="muted">(${h(C.uniteDite(r.unit))})</span>` : ''}${lotsInvHtml(r.itemId)}</td>
+              <td class="r nw">${pct(r.book)}<span class="rec-u">${uniteHtml(r.book, r.unit)}</span></td>
               <td class="r"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num inv-in" data-iid="${h(r.itemId)}" value="${r.counted == null ? '' : h(frChiffre(r.counted))}" placeholder="—" style="width:90px" aria-label="Compté : ${h(r.label)}"></td>
               <td class="r nw" data-ecart></td>${voitCouts() ? '<td class="r nw" data-valeur></td>' : ''}</tr>`).join('')}
           </tbody></table></div>${pagerBar(invPage.pg, { noun: 'article' })}
-          <div class="inline mt">
+          <div class="inline mt inv-barre">
+            ${boutonScanner('inv-scanner', 'tel-seul')}
             <button class="btn btn-primary" id="inv-apply" disabled></button>
             <button class="btn" id="inv-clear" disabled>Effacer le comptage</button>
             <button class="btn" id="inv-import">Importer un comptage…</button>
             <span class="small" id="inv-impact"></span>
           </div>
-          <p class="small muted mt">Rien n'est modifié tant que tu ne cliques pas : le comptage reste à l'écran, et c'est toi qui décides de le passer en mouvements d'inventaire.</p>
+          <p class="small muted mt" id="inv-rien">Rien n'est modifié tant que tu ne cliques pas : le comptage reste à l'écran, et c'est toi qui décides de le passer en mouvements d'inventaire.</p>
         </div>`;
       $('#st-body').insertAdjacentHTML('beforeend', inventairesPassesHtml());
       bindDateFields($('#st-body'));
@@ -736,10 +922,13 @@
         drawInventory();
       };
       majInventaire();
-      $$('#st-body .inv-in').forEach(el => el.oninput = () => { s.counts[el.dataset.iid] = chiffreLisible(el) ? lireMontant(el.value) : ''; majInventaire(); });
-      $$('#st-body .inv-lot').forEach(el => { el.onchange = () => { s.lotsInv[el.dataset.iid] = el.value; }; });
+      $$('#st-body .inv-in').forEach(el => el.oninput = () => { s.counts[el.dataset.iid] = chiffreLisible(el) ? lireMontant(el.value) : ''; majInventaire(); if (compteInv.garde()) el.defaultValue = el.value; });
+      $$('#st-body .inv-lot').forEach(el => { el.onchange = () => { s.lotsInv[el.dataset.iid] = el.value; garderLeComptage(); }; });
       if ($('#inv-q')) $('#inv-q').oninput = e => { s.invQ = e.target.value; s.inv.page = 1; sansPerdreLaFrappe(e.target, drawInventory); };
-      if (!invEcoute) { invEcoute = true; ecouterLaDouchette($('#st-body'), compterAuRayon, () => !!$('#inv-scan')); }
+      if (!invEcoute) { invEcoute = true; ecouterLaDouchette($('#st-body'), compterAuRayon, () => !!$('#inv-scan')); preparerLeScanner(); }
+      $('#inv-scanner').onclick = scannerLeRayon;
+      brancherMenuDuTelephone('inv-plus');
+      relireLeComptage();
       // (1.387.64, ENTACHATS-15) Effacer un comptage d'une centaine de lignes se faisait d'un toucher, sans retour : il laisse
       // désormais « Annuler » sous la main (ce qui se répare laisse un Annuler, 7.12.0) et dit combien de lignes il efface.
       // (1.390.358, essai C : « 53 pages à saisir à la main ») Le fichier de comptage rempli en rayon (ou la feuille
@@ -822,7 +1011,13 @@
       $('#inv-apply').onclick = async () => {
         // Le résumé se lit AVANT les mouvements : après eux, le stock compté et le stock théorique sont les mêmes.
         const { gaps, counted, value } = etatInventaire();
-        if (!gaps.length) return;
+        if (!gaps.length) {
+          if (!counted.length) return;
+          const avant = { ...s.counts }, dep = invDepot();
+          s.counts = {}; if (s.comptesParDepot) delete s.comptesParDepot[dep];
+          drawInventory();
+          return toastUndo(`${pl(counted.length, 'article compté', 'articles comptés')}, aucun écart : le stock est juste, rien n'avait à changer.`, () => { s.counts = avant; drawInventory(); });
+        }
         // (1.390.399, S38) Un code-barres dans la case du compte : montré ici, ou sur la page où il est.
         const faux = gaps.find(r => C.quantiteImpossible(r.counted));
         if (faux && !$(`.inv-in[data-iid="${CSS.escape(faux.itemId)}"]`)) { s.invQ = ''; s.inv.page = Math.floor(etatInventaire().rows.findIndex(r => r.itemId === faux.itemId) / (rowsPerPage() || 1e9)) + 1; drawInventory(); }
@@ -943,7 +1138,7 @@
           <div class="scroll-x"><table class="list compact"><thead><tr><th>Article</th><th>Lot</th><th>Périme le</th><th class="r">En stock</th></tr></thead><tbody>
           ${pePage.rows.map(x => `<tr class="clickable ${x.perime ? 'row-warn' : ''}" data-see="${h(x.itemId)}"><td><strong>${h(x.label)}</strong></td><td>${h(x.lot)}</td>
             <td class="nw">${x.perime ? `<span class="warn-text">périmé depuis le ${C.fmtDate(x.peremption)}</span>` : `${C.fmtDate(x.peremption)} · dans ${pl(Math.max(0, C.daysBetween(C.today(), x.peremption)), 'jour')}`}</td>
-            <td class="r nw">${pct(x.qty)} ${h(x.unit)}</td></tr>`).join('')}
+            <td class="r nw">${pct(x.qty)}${uniteHtml(x.qty, x.unit)}</td></tr>`).join('')}
           </tbody></table></div>${pagerBar(pePage.pg, { noun: 'lot' })}</div>` : ''}`;
       bindPager($('#st-body'), s.alertes, () => drawAlerts(), '#st-body');
       // Le second pager (les lots) se rebranche sur son panneau, après : ses boutons appartiennent à sa liste.
@@ -1043,6 +1238,8 @@
         });
       };
       if ($('#st-csv')) $('#st-csv').onclick = exportStock;
+      if ($('#st-scanner')) { $('#st-scanner').onclick = () => scannerPhoto(); preparerLeScanner(); }
+      brancherMenuDuTelephone('st-plus');
       if ($('#st-new')) $('#st-new').onclick = () => catalogForm(articleNeuf({ tracked: true }), it => { if (it) render(); }, { creation: true, titre: 'Nouvel article suivi' });
       if ($('#st-pick')) $('#st-pick').onclick = () => choisirArticleAStocker(it => { if (it) render(); });
     };
@@ -1147,7 +1344,7 @@
     const t = C.today();
     const ilYaUnAn = new Date(Date.parse(t) - 365 * 86_400_000).toISOString().slice(0, 10);
     const vendu = C.ventesDeLArticle(data, company(), item.id, ilYaUnAn, t);
-    const unite = q => st.unit ? ' ' + h(C.uniteAccordee(q, st.unit)) : '';
+    const unite = q => uniteHtml(q, st.unit);
     const principal = alerte && alerte.kind === 'negatif' ? ['art-achat', 'Saisir l\'achat oublié…'] : alerte && alerte.aCommander > 0 ? ['art-commander', 'Commander…'] : ['adj-item', '+ Mouvement'];
     const enCmd = alerte && alerte.enCommande ? alerte.enCommande.reduce((a, x) => a + x.reste, 0) : 0;
     const bouton = (id, txt) => `<button class="btn ${principal[0] === id ? 'btn-primary' : ''}" id="${id}">${txt}</button>`;
@@ -1156,7 +1353,7 @@
     $('#view').innerHTML = `
       <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<a href="#/stock">Stock</a>${ICONE_CHEVRON}<span>${h(item.label)}</span></div>
         <h1>${h(item.label)}</h1>
-        <p class="sous">${[item.code ? 'réf. ' + h(item.code) : '', item.location ? h(item.location) : '', item.unit ? 'unité : ' + h(item.unit) : '', item.tracked ? 'suivi en stock' : 'non suivi en stock'].filter(Boolean).join(' · ')}</p></div>
+        <p class="sous">${[item.code ? 'réf. ' + h(item.code) : '', item.location ? h(item.location) : '', item.unit === 'u' ? 'compté à l\'unité' : item.unit ? 'unité : ' + h(item.unit) : '', item.tracked ? 'suivi en stock' : 'non suivi en stock'].filter(Boolean).join(' · ')}</p></div>
         <div class="actions">${backButton('#/stock')}<button class="btn" id="edit-item">Modifier l'article</button>
           ${C.depotsDe(data).length > 1 ? '<button class="btn" id="transfert">Transférer…</button>' : ''}
           ${principal[0] !== 'adj-item' ? bouton(principal[0], principal[1]) : ''}${bouton('adj-item', '+ Mouvement')}</div></div>
@@ -1213,6 +1410,23 @@
 
   // ---------- Numéros de série et garanties (4.1.0) ----------
   const serialById = id => data.serials.find(x => x.id === id);
+  // Une unité part avec une pièce : à sa date, à son client, sous la garantie de son article.
+  function sortirLUnite(x, doc) {
+    x.status = 'vendu'; x.outDate = doc.date; x.outDocId = doc.id; x.clientId = doc.clientId || '';
+    const item = data.catalog.find(c => c.id === x.itemId);
+    if (item && !x.warrantyMonths) x.warrantyMonths = Number(item.warrantyMonths) || 0;
+  }
+  // (1.390.400 ; docs/scannette.md) Les unités scannées sur une pièce qu'on écrit, par pièce : elles sortent avec elle, quand elle s'enregistre
+  // (`suivreLesSeries`). Le serveur n'accepte la sortie d'une unité que par une pièce qui existe.
+  const unitesScannees = new Map();
+  const uniteScannee = (docId, x) => x.status === 'stock' && unitesScannees.has(docId) && unitesScannees.get(docId).has(x.id);
+  // Pourquoi une unité ne part pas : « est réservé sur un brouillon (Lycée Ibn Rachiq) », « est déjà parti avec 2026-0012 ».
+  function ouEstLUnite(x) {
+    const doc = x.outDocId ? C.pieceParId(data, x.outDocId) : null, client = (clientById(x.clientId) || {}).name;
+    if (x.status !== 'vendu') return x.status === 'hs' ? 'est hors service' : 'a été retourné, il n\'est pas en stock';
+    if (doc && doc.status === 'brouillon') return `est réservé sur un brouillon${client ? ` (${client})` : ''}`;
+    return doc && doc.number ? `est déjà parti avec ${doc.number}` : 'est déjà chez un client';
+  }
 
   // Entrée : on colle une liste de numéros, un par ligne. Coller vaut mieux que saisir vingt fois.
   function serialIntakeForm(itemId, done) {
@@ -1249,6 +1463,7 @@
           ${combo({ name: 'inPurchaseId', value: '', items: achatsChoix.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 200), placeholder: '— Aucune —', search: 'Rechercher une facture d\'achat…' })}
         </div>
         <label class="field span-2">${lbl('Numéros de série', 'ser.intake')}<textarea name="list" rows="8" placeholder="SN-2026-0001&#10;SN-2026-0002&#10;SN-2026-0003"></textarea></label>
+        <div class="span-2 tel-seul">${boutonScanner('sif-scanner')}</div>
         <div class="span-2 annonce-stable" id="sif-hint"></div>
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
@@ -1267,6 +1482,21 @@
             + (dbl.length ? ` ${pl(dbl.length, 'numéro')} déjà connu${sPl(dbl.length)} et ignoré${sPl(dbl.length)} : ${dbl.slice(0, 5).join(', ')}.` : '') + '</span>';
         };
         $('#sif', root).oninput = $('#sif', root).onchange = hint; hint();
+        // (1.390.400 ; docs/scannette.md, « Au téléphone ») Chaque étiquette montrée ajoute son numéro à la liste.
+        $('#sif-scanner', root).onclick = () => {
+          const champ = $('[name=list]', root), ecrire = l => { champ.value = l.join('\n'); hint(); };
+          scannerPhoto({
+            titre: 'Numéros de série', sous: (data.catalog.find(c => c.id === formValues($('#sif', root)).itemId) || {}).label || '',
+            mots: { lu: 'Ajouté', rien: 'Rien n\'est ajouté', nom: ['numéro'], taper: 'Le numéro écrit sous les barres' }, candidats: () => [],
+            regle: () => '<p><b>Montre l\'étiquette de chaque appareil.</b></p><p>Une lecture ajoute un numéro à la liste.</p><p class="gris">Rien n\'est enregistré avant « Enregistrer ».</p>',
+            lire: num => { const l = parse(); if (l.some(x => x.toLowerCase() === num.toLowerCase())) return toast(`${num} est déjà dans la liste.`, true);
+              const itemId = formValues($('#sif', root)).itemId;
+              if (data.serials.some(x => x.itemId === itemId && (x.serial || '').toLowerCase() === num.toLowerCase())) return toast(`Le numéro ${num} est déjà enregistré pour cet article.`, true);
+              ecrire([...l, num]); return { cle: num, plus: 1 }; },
+            lignes: () => parse().map(x => ({ cle: x, nom: x, q: 1, fige: true, nu: true })), poser: () => {},
+            photo: () => { const avant = parse(); return () => ecrire(avant); },
+          });
+        };
         $('#ok', root).onclick = () => {
           const v = formValues($('#sif', root));
           const nums = parse();
@@ -1310,6 +1540,11 @@
   function suivreLesSeries(doc, avant) {
     if (!peutChoisirSeries()) return;
     const articles = new Set((doc.lines || []).filter(l => !l.noDiscount).map(l => (C.itemOfLine(l, data) || {}).id)), rendus = [];
+    // (1.390.400) Les unités scannées sortent avec la pièce ; une autre facture en a pris une entre-temps : on le dit, la ligne la réclame.
+    const scannees = [...(unitesScannees.get(doc.id) || [])].map(serialById).filter(x => x && articles.has(x.itemId)), parties = scannees.filter(x => x.status !== 'stock' && x.outDocId !== doc.id);
+    unitesScannees.delete(doc.id);
+    scannees.filter(x => x.status === 'stock').forEach(x => sortirLUnite(x, doc));
+    if (parties.length) setTimeout(() => toast(parties.map(x => `Le numéro ${x.serial} ${ouEstLUnite(x)}.`).join(' '), true), 0);
     (data.serials || []).forEach(x => {
       if (x.outDocId !== doc.id || x.status !== 'vendu') return;
       if (!articles.has(x.itemId)) { x.status = 'stock'; x.outDate = ''; x.outDocId = ''; x.clientId = ''; rendus.push(x.serial); return; }
@@ -1382,10 +1617,7 @@
             }
           });
           keep.forEach(id => {
-            const x = serialById(id); if (!x) return;
-            x.status = 'vendu'; x.outDate = doc.date; x.outDocId = doc.id; x.clientId = doc.clientId || '';
-            const item = data.catalog.find(c => c.id === x.itemId);
-            if (item && !x.warrantyMonths) x.warrantyMonths = Number(item.warrantyMonths) || 0;
+            const x = serialById(id); if (x) sortirLUnite(x, doc);
           });
           save(true); close(); toast(`${pl(keep.size, 'numéro')} attribué${sPl(keep.size)}`);
           if (done) done();

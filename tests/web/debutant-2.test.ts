@@ -197,7 +197,7 @@ describe('le lot débutant (2), à la souris', () => {
     await suivant('Sa TVA et son unité');
     // La liste de l'unité, éclairée par l'étape : l'ouvrir et y choisir est le geste demandé, pas un essai.
     await p.locator('#modal-root .modal select[name=unit]').click();
-    await p.locator('.lm-pop .combo-it').filter({ hasText: 'unité (u)' }).click();
+    await p.locator('.lm-pop .combo-it').filter({ hasText: /^unité$/ }).click();
     expect(await p.locator('#modal-root .modal select[name=unit]').inputValue()).toBe('u');
     await p.waitForTimeout(300);
     expect(await etape()).toBe('Sa TVA et son unité');
