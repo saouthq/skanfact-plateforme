@@ -84,9 +84,11 @@ EOF
   # Le verdict : 0, le test visé est tombé ; 1, il a tourné et il est resté vert ; 2, il n'a pas tourné (pas de
   # résultat, ou un fichier qui a planté avant lui). Seul « resté vert » dit un trou du test ; « pas tourné » se
   # rejoue une fois, puis se dit tel quel (le 09/12/2026, une preuve comptée « reste vert » en CI tombait 5 fois
-  # sur 5 sur place : le fichier n'avait pas tourné).
-  local verdict essai
-  for essai in 1 2; do
+  # sur 5 sur place : le fichier n'avait pas tourné). (24/12/2026) « Resté vert » se rejoue aussi, deux fois au plus : sur dix
+  # mille preuves, deux essais d'écran gagnés de vitesse par la page retenaient une version entière. Tombé au second passage,
+  # le défaut est attrapé, et l'essai est nommé pour être raffermi.
+  local verdict essai vert=0
+  for essai in 1 2 3; do
     rm -f "$copie/resultat.json"
     (cd "$copie" && TMPDIR="$copie/.tmp" npx vitest run $cible --reporter=json --outputFile=resultat.json >/dev/null 2>&1)
     verdict=0
@@ -98,11 +100,16 @@ vus = [(t['title'], t['status']) for f in r['testResults'] for t in f['assertion
 if any(s == 'failed' for _, s in vus): sys.exit(0)
 sys.exit(1 if any(s == 'passed' for _, s in vus) else 2)
 EOF
-    [ "$verdict" -eq 2 ] || break
+    [ "$verdict" -eq 0 ] && break
+    [ "$verdict" -eq 1 ] && vert=1
+    [ "$verdict" -eq 2 ] && [ "$essai" -ge 2 ] && break
   done
   if [ "$verdict" -eq 0 ]; then echo "PROUVÉE       $nom → « $attendu » tombe"; ok=$((ok+1))
+    if [ "$vert" -eq 1 ]; then echo "À RAFFERMIR   $nom : l'essai est d'abord resté vert (passage $essai)"
+      if [ -n "${GITHUB_ACTIONS:-}" ]; then m="$nom → « $attendu » d'abord resté vert"; echo "::warning title=Essai à raffermir::${m//%/%25}"; fi
+    fi
   else
-    local dit="reste vert"; [ "$verdict" -eq 2 ] && dit="n'a pas tourné (deux essais)"
+    local dit="reste vert"; [ "$verdict" -eq 2 ] && dit="n'a pas tourné"
     echo "NON PROUVÉE   $nom → « $attendu » $dit"; ko=$((ko+1))
     # Sur GitHub, une annotation aussi : tests/verdict-github.sh la lit sans le journal complet.
     if [ -n "${GITHUB_ACTIONS:-}" ]; then m="$nom → « $attendu » $dit"; echo "::error title=Preuve non prouvée::${m//%/%25}"; fi

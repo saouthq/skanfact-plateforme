@@ -133,6 +133,19 @@ describe('l\'ouverture d\'une page, le serveur lent ou en erreur', () => {
     expect(await carte.locator('[data-ce-mois-pieces]').count()).toBe(0);
     // (1.390.400) La fiche se redessine quand les questions du client arrivent, et relit la carte : le bouton revient avec le refus, un instant après.
     await expect.poll(() => carte.getByRole('button', { name: 'Réessayer', exact: true }).isVisible(), { timeout: 15_000 }).toBe(true);
+    // (1.390.412) « Réessayer » relit, lui : la demande part du clic. Attendre la carte relue ne le prouvait pas, la fiche qui se
+    // redessine la relit aussi d'elle-même.
+    await p.waitForLoadState('networkidle');
+    expect(await p.evaluate(async () => {
+      const bouton = () => document.querySelector<HTMLElement>('#d-ce-mois [data-ce-mois-relire]'), vrai = window.fetch;
+      for (let i = 0; i < 100 && !bouton(); i++) await new Promise((ok) => setTimeout(ok, 100));
+      let lectures = 0;
+      window.fetch = (...x) => { if (/\/compta\/resume(\?|$)/.test(x[0] instanceof Request ? x[0].url : String(x[0]))) lectures++; return vrai(...x); };
+      bouton()?.click();
+      await new Promise((ok) => setTimeout(ok, 500));
+      window.fetch = vrai;
+      return lectures;
+    })).toBe(1);
     // Le refus levé, la fiche peut se redessiner et relire la carte d'elle-même : le bouton s'en va sous le doigt.
     await p.unrouteAll({ behavior: 'ignoreErrors' });
     await carte.evaluate((c) => c.querySelector<HTMLElement>('[data-ce-mois-relire]')?.click());

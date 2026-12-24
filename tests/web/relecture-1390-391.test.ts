@@ -15,22 +15,24 @@ describe('1.390.391 : la relecture des ventes', () => {
     const { jeton } = await a.personne('youssef');
     const { ent } = await a.entreprise(jeton, { objets: [['clients', olive], ['documents', devis('d1', { number: 'DEV-2026-001', lines: [{ label: 'Logo', description: '', qty: 1, unit: '', unitPrice: 300, vatRate: 19 }] })]] });
     const { p, erreurs, toast } = await a.ouvrir(jeton, ent, '#/doc/d1');
-    // Une liaison lente : l'enregistrement est encore en route quand le lien se demande. On le retient jusqu'à ce que le lien
-    // parti trop tôt ait sa réponse (cinq secondes au plus) : retenu une seconde et demie, il avait fini avant le lien sur une
-    // machine lente, et l'essai restait vert sur son défaut.
-    let laisserPartir = () => {};
-    const retenu = new Promise<void>((ok) => { laisserPartir = ok; });
+    // Une liaison lente : l'enregistrement est encore en route quand le lien se demande. (1.390.412) Tant qu'on le retient, la page
+    // ne demande pas le lien : c'est elle qu'on regarde, pas la réponse du serveur, qu'une machine lente donnait trop tard.
+    let laisserPartir = () => {}, enRoute = () => {};
+    const retenu = new Promise<void>((ok) => { laisserPartir = ok; }), parti = new Promise<void>((ok) => { enRoute = ok; });
     await p.route('**/dossier-v10', async (route) => {
-      if (route.request().method() === 'POST') await retenu;
+      if (route.request().method() === 'POST') { enRoute(); await retenu; }
       await route.continue();
     });
+    const liens: string[] = [];
+    p.on('request', (r) => { if (r.url().endsWith('/espace/liens')) liens.push(r.method()); });
     await p.locator('#lines input[data-k=unitPrice]').first().fill('250');
     await p.locator('#save').click();
     await expect.poll(toast, { timeout: 15_000 }).toMatch(/enregistré/i);
-    const tropTot = p.waitForResponse((r) => r.url().endsWith('/espace/liens'), { timeout: 5_000 }).catch(() => null);
+    await parti;
     const demande = p.evaluate(() => (window as unknown as { skanfact: { ajouterLien: (...x: unknown[]) => Promise<string> } }).skanfact
       .ajouterLien({ id: 'd1', type: 'devis', clientId: 'c-olive' }, 'email', '', false, false));
-    await tropTot;
+    await p.waitForTimeout(1_000);
+    expect(liens).toEqual([]);
     laisserPartir();
     // Enregistré : lu dans la base. L'envoi survit à la page (`keepalive`), et le Chromium de GitHub n'en annonce pas toujours la réponse.
     await expect.poll(async () => JSON.stringify((await a.admin.query("select contenu -> 'lines' -> 0 -> 'unitPrice' p from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and cle = 'd1'", [ent])).rows[0]?.p), { timeout: 30_000 }).toContain('250');
