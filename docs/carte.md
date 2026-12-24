@@ -284,6 +284,8 @@ vaut pour tout le dépôt.*
     (`serveur/achats/tej.ts`, `achats.tej_depot`, 0305), les natures de retenue en règle (`retenue.natures`). Les écrans suivent.
     La déclaration annuelle de l'employeur (1.390.417, `docs/paie.md`) : ses lignes et ses fichiers (`moteur/employeur.ts`), la part des
     fournisseurs (`serveur/achats/employeur.ts`), l'ensemble et ses droits (`serveur/paie/employeur.ts`). L'écran suit.
+    La liasse en fichiers (1.390.420, `docs/cabinet.md`) : les lignes de l'administration (`moteur/liasse-cadre.ts`), le calcul et les
+    fichiers (`moteur/liasse.ts`), les livres des deux années (`serveur/compta/liasse.ts`). L'écran suit.
   - **La paie** (brique 31, `docs/paie.md`) : chaque bulletin du dossier est RECALCULÉ par le
     serveur (`serveur/v10/paie.ts`) avec le barème et la situation du salarié qu'il a figés (une
     adaptation de `computePayslip`) et comparé montant par montant à l'écran ; tenu dans

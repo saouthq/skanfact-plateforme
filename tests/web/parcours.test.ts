@@ -25,6 +25,7 @@ import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import * as jsqr from 'jsqr';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { choisirLeMoisDePaie } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -1169,6 +1170,8 @@ describe('le parcours, à la souris', () => {
     const p = await qui.ouvrir(qui.essai, '#/paie');
     await pageV10(p, /Paie/);
     await p.locator('#p-tabs button[data-tab=bulletins]').click();
+    // Le mois de l'essai, choisi à l'écran : à partir du 25, la page d'une entreprise sans bulletin s'ouvre sur le mois en cours.
+    await choisirLeMoisDePaie(p, an, mo);
     await p.locator('#p-sous [data-sous="bulletins"]').click(); // (1.267.0) « Le mois » s'ouvre sur son étape en cours
     await reglerPuisEtablir(p);
     await p.locator('#modal-root #ok').click();

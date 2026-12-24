@@ -188,11 +188,18 @@ describe('le bon de sortie du camion, à la souris', () => {
     await expect.poll(() => feuille.locator('body').innerText().then(net), { timeout: 10_000 }).toContain('Numéro donné au retour du réseau');
     expect(net(await feuille.locator('body').innerText())).not.toContain(`BS-${an}-001`);
     await feuille.close();
-    // Le réseau revient : le bon part, et le papier porte son numéro.
+    // Le réseau revient, mais le premier envoi rate encore : imprimer renvoie le bon sans attendre la relance suivante (30 s),
+    // et le papier porte son numéro.
+    await p.evaluate(() => {
+      const vrai = window.fetch.bind(window), w = window as unknown as { rates: number };
+      w.rates = 0;
+      window.fetch = (u, o) => (w.rates < 1 && o?.method === 'POST' && String(u).includes('/dossier-v10')
+        ? (w.rates++, Promise.reject(new TypeError('Failed to fetch'))) : vrai(u, o));
+    });
     await cx.setOffline(false);
     await mouvements(p);
     const avec = await papier(p, () => p.locator('#st-bons').getByRole('button', { name: 'Imprimer' }).click(), 'papier-retour');
-    expect(avec.nom).toBe(`bon-de-sortie-BS-${an}-001.pdf`);
+    expect([avec.nom, await p.evaluate(() => (window as unknown as { rates: number }).rates)]).toEqual([`bon-de-sortie-BS-${an}-001.pdf`, 1]);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);

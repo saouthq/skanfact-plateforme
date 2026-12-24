@@ -15,6 +15,7 @@ import { lireEfacture } from '../cabinet/porte.ts';
 import type { Contexte } from '../connexion.ts';
 import { motif, t } from '../../textes/index.ts';
 import { routesAnnuel } from './annuel.ts';
+import { routesLiasse } from './liasse.ts';
 import { routesBanque } from './banque.ts';
 import { routesDeclaration } from './declaration.ts';
 import { routesImmobilisations } from './immobilisations.ts';
@@ -343,6 +344,7 @@ export function routesCompta(ctx: Contexte): Route<never>[] {
   routes.push(...routesBanque(ctx));
   routes.push(...routesDeclaration(ctx));
   routes.push(...routesAnnuel(ctx));
+  routes.push(...routesLiasse(ctx));
   routes.push(...routesImmobilisations(ctx));
   routes.push(...routesInventaire(ctx));
   routes.push(...routesQuestions(ctx));

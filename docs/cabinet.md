@@ -1092,6 +1092,43 @@ renommée, et la liasse qui la montre.
   Cabinet »).
 - Un exercice clos (la clôture : brique 45) verrouille sa liasse depuis la brique 59 (C49).
 
+### La liasse en fichiers (1.390.420, 24/12/2026)
+
+La liasse se dépose en fichiers XML, un par formulaire : l'actif (F6001), le passif (F6002), l'état de résultat (F6003), les flux de
+trésorerie (F6004, le modèle « autorisé », qui part du résultat) et le résultat fiscal (F6005). Source lue le 24/12/2026 : le cahier
+technique et les sept schémas publiés par jibaya.tn (décembre 2023, copiés dans `tests/donnees/liasse/`), et la nomenclature du système
+comptable des entreprises (NCT 01). SkanFact ne dépose rien. **Les notes aux états financiers (F6006, un PDF) et les faits marquants
+(F6007) n'y sont pas** : ce sont des textes, le cabinet les écrit. L'écran suit, à dessiner d'abord ; jusque-là, l'onglet Liasse et son
+modèle de rubriques ne changent pas.
+
+- **Le calcul** (`moteur/liasse.ts`, `moteur/liasse-cadre.ts`) range chaque compte dans UNE ligne de l'administration, par son numéro et le
+  sens de son solde. Notre plan et la nomenclature donnent deux sens à quelques numéros (46, 47, 48, 608, 645, 706, 675, 775, 17) : là,
+  le **nom** du compte tranche ; un compte sans nom est de notre plan. Un compte sans ligne se nomme, avec son montant ; il ne disparaît pas.
+- **Un amortissement écrit sur le compte 28 général** se partage entre les biens par leurs fiches d'immobilisation, sinon par le seul
+  bien que l'écriture touche. Ce que rien ne partage se demande.
+- **Les flux** suivent les formules imprimées dans le schéma. Une mise en service, un emprunt reclassé, un achat annulé dans l'année ne
+  sont ni reçus ni payés.
+- **L'année d'avant** vient des livres. Absente, ou si les à-nouveaux ne sont pas sa clôture, les fichiers se refusent : l'administration
+  compare les deux trésoreries. Une année reprise en une seule écriture (sa balance, charges et produits compris) suffit ; sa colonne
+  des flux se lit alors dans cette seule écriture.
+- **Le serveur** (`serveur/compta/liasse.ts`) ne lit que les écritures validées des deux exercices : `GET …/compta/liasse/:annee` (le
+  geste `compta.livres.voir`) montre les lignes, leurs comptes et tout ce qui manque ; `GET …/fichiers` (`compta.liasse.preparer`, donc
+  l'associé seul au cabinet) rend les cinq fichiers, ou un refus qui dit quoi faire : l'année pas finie, un brouillard, un compte sans
+  ligne, une case que le schéma refuse négative, l'activité, l'adresse ou la forme juridique qui manque.
+- **La forme juridique** (société de capitaux, société de personnes, personne physique) se lit dans la fiche, sinon dans la raison
+  sociale, comme pour le timbre des ventes ; sinon elle se demande (`?forme=`).
+- **Le nom que le cabinet a donné à un compte** se lit aussi chez son client (`socle.noms_du_cabinet`, 0307), pour que les deux aient la
+  même liasse : des numéros et des noms, par un mandat de comptabilité actif, et pour qui lit déjà ces livres.
+
+**Les tests** : `tests/moteur/liasse-1390-420.test.ts` (les totaux du schéma, des livres tirés au hasard, les cinq fichiers relus par
+`xmllint` et par les 556 règles de contrôle de l'administration, rejouées par `tests/moteur/regles-xsd.ts`) et
+`tests/compta/liasse-1390-420.test.ts` (deux années écrites par l'API, puis chaque refus).
+
+**À VÉRIFIER** au premier dépôt réel, ou avec une liasse déjà acceptée : l'unité (nous écrivons en **millimes**, comme les autres fichiers de
+l'administration ; le cahier ne la dit pas) ; `VersionDocument` (`1.0`, que rien ne définit). Avec un comptable : un tiers se range par le
+solde de son compte (la norme ne compense pas un client débiteur avec un client créditeur du même compte) ; les plus et moins-values de
+cession se compensent sur l'année ; la forme à donner pour une société civile ; les lignes réservées à certaines formes juridiques, laissées à zéro.
+
 ## Brique 42 : les immobilisations (fait le 29/09/2026)
 
 Le Cabinet v10 tenait, dans le livre de chaque exercice, les fiches des biens d'un dossier : leur plan

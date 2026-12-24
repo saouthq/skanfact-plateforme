@@ -55,7 +55,14 @@
   }
   const bonEnregistre = async id => {
     const auServeur = () => !!window.Socle.porte('pont').dossier.vu('bonsSortie\u0000' + id);
-    if (!auServeur()) await toutEstParti(navigator.onLine === false ? 1 : 16);
+    if (navigator.onLine === false) await toutEstParti(1);
+    // (1.390.420) Le réseau revenu, un premier envoi qui rate laissait le bon trente secondes sur le poste, et son papier sans
+    // numéro : imprimer renvoie ce qui attend, quelques secondes, puis imprime.
+    for (const fin = Date.now() + 5_000; !auServeur() && navigator.onLine !== false && Date.now() < fin;) {
+      save(true);
+      await toutEstParti(16);
+      if (!auServeur()) await new Promise(r => setTimeout(r, 400));
+    }
     return auServeur();
   };
   // Le numéro du bon d'où vient un mouvement, à la place de la référence qu'un transfert n'a pas.

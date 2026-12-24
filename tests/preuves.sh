@@ -42244,6 +42244,82 @@ prouver $'V72ZT — lire les salaires de l\'année ne laisse pas de trace' serve
 prouver $'V72ZU — pour le cabinet, l\'entreprise n\'a pas de nom' serveur/paie/employeur.ts \
   $'nom: mot(fiche, \'name\') || e?.raison_sociale || \'\'' $'nom: mot(fiche, \'name\')' $'le cabinet suit son mandat : la paie'
 
+# ---- 1.390.420 : la liasse en fichiers à déposer (docs/cabinet.md) ; le bon de sortie au retour du réseau ----
+prouver $'V72ZX — un compte sans nom ne va plus où notre plan l\'envoie' moteur/liasse.ts \
+  $'[\'46\', /divers|^$/i,' $'[\'46\', /divers/i,' $'sans nom, un compte va où notre plan'
+prouver $'V72ZY — le nom d\'un compte ne tranche plus entre deux sens' moteur/liasse.ts \
+  $'compte.startsWith(d) && mot.test(nom)' $'compte.startsWith(d) && !nom && mot.test(nom)' $'son nom, quand notre plan et la nomenclature'
+prouver $'V72ZZ — un découvert reste à l\'actif' moteur/liasse.ts \
+  $'p.split(\'|\')[solde > 0n ? 0 : 1]' $'p.split(\'|\')[0]' $'son numéro, puis son sens'
+prouver $'V73A — un compte sans ligne disparaît sans un mot' moteur/liasse.ts \
+  $'if (!place) { r.orphelins.push(c); continue; }' $'if (!place) continue;' $'un compte sans ligne sort avec son montant'
+prouver $'V73B — une perte sur cession se range en gain négatif' moteur/liasse.ts \
+  $'poser(\'R\', plusValue >= 0n ? 70 : 73, c, plusValue >= 0n ? -c.solde : c.solde)' $'poser(\'R\', 70, c, -c.solde)' $'une cession se lit en gain ou en perte'
+prouver $'V73C — un amortissement que rien ne partage se range d\'office' moteur/liasse.ts \
+  $'        r.aRepartir.push({ compte: c.compte, nom: c.nom, montant });\n' $'' $'entre plusieurs biens, les écritures le partagent'
+prouver $'V73D — la provision des clients douteux va aux autres' moteur/liasse.ts \
+  $'(douteux ? 47 : 45)' $'45' $'une provision de tiers va aux clients douteux'
+prouver $'V73E — une mise en service compte pour un second achat' moteur/liasse.ts \
+  $'nets.set(m.ecriture, (nets.get(m.ecriture) ?? 0n) + m.montant)' $'nets.set(m.ecriture + m.compte, (nets.get(m.ecriture + m.compte) ?? 0n) + m.montant)' $'une mise en service n’est pas un second achat'
+prouver $'V73F — le prix d\'un bien cédé oublie ses amortissements' moteur/liasse.ts \
+  $'biens.sorties - repris + res(70)' $'biens.sorties + res(70)' $'les flux retombent sur la trésorerie'
+prouver $'V73G — le stock qui grossit rapporte de la trésorerie' moteur/liasse.ts \
+  $'[4, -actif(37)]' $'[4, actif(37)]' $'les lignes 2 à 9 des flux sont les formules'
+prouver $'V73H — l\'impôt réintégré à la main compte deux fois' moteur/liasse.ts \
+  $' - (impotReintegre ? impot : 0n)]' $']' $'l’impôt réintégré à la main ne compte pas deux fois'
+prouver $'V73I — un vieux déficit rend le bénéfice négatif' moteur/liasse.ts \
+  $'imputes = plafonner(deficits, avant)' $'imputes = deficits' $'un déficit plus grand que le bénéfice'
+prouver $'V73J — une perte oublie les déficits d\'avant' moteur/liasse.ts \
+  $'.set(104, deficits)' $'.set(104, 0n)' $'une perte : les lignes 56 à 101 restent'
+prouver $'V73K — une case négative que le schéma refuse ne se dit pas' moteur/liasse.ts \
+  $'filter((x) => x.montant < 0n)' $'filter((x) => x.montant < 0n && !x.comptes)' $'une case que le schéma veut positive se nomme'
+prouver $'V73L — des à-nouveaux faux passent pour la clôture d\'avant' moteur/liasse.ts \
+  $'(reporte && repris ? \'livres\' : \'non-reporte\')' $'(reporte ? \'livres\' : \'non-reporte\')' $'des soldes d’ouverture qui ne sont pas ceux'
+prouver $'V73M — une année d\'avant absente passe pour un premier exercice' moteur/liasse.ts \
+  $'reporte ? \'manque\' : \'premier\'' $'\'premier\'' $'l’exercice d’avant : dans les livres, absent'
+prouver $'V73N — une perte s\'écrit en bénéfice' moteur/liasse.ts \
+  $'resultat="${v(n) < 0n ? \'P\' : \'B\'}"' $'resultat="B"' $'une règle enfreinte se nomme : un total faux'
+prouver $'V73O — l\'exercice précédent du passif prend les numéros de l\'actif' moteur/liasse.ts \
+  $'F6002: 53,' $'F6002: 1000,' $'chaque fichier passe son schéma, en bénéfice'
+prouver $'V73P — le siège dépose sous un numéro d\'établissement' moteur/liasse.ts \
+  $'${categorie}000`' $'${categorie}001`' $'chaque fichier passe son schéma, en bénéfice'
+prouver $'V73Q — la raison sociale ne dit plus une société de personnes' moteur/liasse.ts \
+  $'if (PERSONNES.test(ditePar) || PERSONNES.test(nom)) return \'SP\';' $'if (PERSONNES.test(ditePar)) return \'SP\';' $'se lit dans la fiche, sinon dans la raison sociale'
+prouver $'V73R — une personne physique dépose avec le matricule d\'une société' moteur/liasse.ts \
+  $'(!categorieDe(e) || (categorieDe(e) === \'M\') === (e.forme !== \'PP\'))' $'true' $'la fiche : l’activité, l’adresse, la forme'
+prouver $'V73S — un brouillard de l\'année n\'empêche pas les fichiers' serveur/compta/liasse.ts \
+  $'    if (e.brouillard) throw' $'    if (e.brouillard && a === an1) throw' $'deux années validées donnent les cinq fichiers'
+prouver $'V73T — un brouillard compte dans la liasse' serveur/compta/liasse.ts \
+  $'where l.entreprise = $1 and e.statut = \'validee\' and e.date_ecriture between $2::date and $3::date group by' $'where l.entreprise = $1 and e.date_ecriture between $2::date and $3::date group by' $'deux années validées donnent les cinq fichiers'
+prouver $'V73U — un achat annulé dans l\'année est un investissement' serveur/compta/liasse.ts \
+  $'where c.entreprise = e.entreprise and c.statut = \'validee\'' $'where c.entreprise <> e.entreprise and c.statut = \'validee\'' $'un achat contre-passé n’est pas un investissement'
+prouver $'V73V — un achat annulé l\'année d\'après disparaît de l\'année d\'avant' serveur/compta/liasse.ts \
+  $'c.statut = \'validee\' and c.date_ecriture between $2::date and $3::date\n' $'c.statut = \'validee\'\n' $'un achat contre-passé n’est pas un investissement'
+prouver $'V73W — la fiche d\'un bien ne dit plus son amortissement' serveur/compta/liasse.ts \
+  $'(select i.fiche ->> \'compte\' from' $'(select null::text from' $'un compte 28 pour tous les biens'
+prouver $'V73X — les noms du cabinet ne se lisent pas' serveur/compta/liasse.ts \
+  $'noms = estObjet(plan) ? plan : {};' $'noms = estObjet(plan) ? {} : {};' $'le nom que le cabinet donne à un compte'
+prouver $'V73Y — le client et son cabinet rangent un compte sur deux lignes' base/migrations/0307_noms_du_cabinet.sql \
+  $'p_entreprise in (select compta.mes_entreprises())' $'p_entreprise is null' $'le nom que le cabinet donne à un compte'
+prouver $'V73Z — la base donne les noms d\'un dossier à une voisine' base/migrations/0307_noms_du_cabinet.sql \
+  $'     and p_entreprise in (select compta.mes_entreprises())\n' $'' $'le nom que le cabinet donne à un compte'
+prouver $'V73ZA — qui lit la liasse prend aussi ses fichiers' serveur/compta/liasse.ts \
+  $'  if (!(await tx.query(\'select compta.peut_liasse($1) oui\', [entreprise])).rows[0]?.oui) throw new Refus(\'compta.liasse.pas_toi\');\n' $'' $'qui la prépare : le propriétaire et l’associé'
+prouver $'V73ZB — les fichiers d\'une année en cours partent' serveur/compta/liasse.ts \
+  $'  if (exercice.au >= aujourdhuiATunis()) throw new Refus(\'compta.liasse.pas_finie\', { valeurs: { annee: an } });\n' $'' $'une année qui court, une année vide'
+prouver $'V73ZC — une année sans écriture donne une liasse vide' serveur/compta/liasse.ts \
+  $'  if (!exercice.comptes.length) throw new Refus(\'compta.liasse.vide\', { valeurs: { annee: an } });\n' $'' $'une année qui court, une année vide'
+prouver $'V73ZD — une case négative n\'est pas nommée' serveur/compta/liasse.ts \
+  $'  if (negatif) throw new Refus(\'compta.liasse.negatif\', { valeurs: { ligne: negatif.nom, montant: dit(negatif.montant) } });\n' $'' $'une année qui court, une année vide'
+prouver $'V73ZE — l\'année d\'avant absente des livres ne se dit pas' serveur/compta/liasse.ts \
+  $'l.precedent === \'manque\' || l.precedent === \'non-reporte\'' $'l.precedent === \'non-reporte\'' $'l’année d’avant : absente des livres'
+prouver $'V73ZF — la forme choisie ne compte pas' serveur/compta/liasse.ts \
+  $'forme: forme ?? formeDe(' $'forme: formeDe(' $'la fiche : l’activité, l’adresse, la forme'
+prouver $'V73ZG — le cabinet dépose sans l\'activité qu\'il tient dans sa fiche' serveur/compta/liasse.ts \
+  $'mot(fiche, \'activity\') || mot(f, \'activite\')' $'mot(fiche, \'activity\')' $'la fiche : l’activité, l’adresse, la forme'
+prouver $'V73ZH — au retour du réseau, le bon attend trente secondes et s\'imprime sans numéro' modules/socle/ecrans/entreprise/app-2.js \
+  $'      save(true);\n      await toutEstParti(16);\n' $'      await toutEstParti(16);\n' $'sans réseau, le papier dit que le numéro viendra'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

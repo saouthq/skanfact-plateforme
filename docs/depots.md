@@ -48,7 +48,7 @@ véhicule », sa plaque et son chauffeur habituel. Transférer vers lui fait un 
   C'est possible tant que le véhicule n'est jamais descendu sous ce que le bon y a mis, depuis ce chargement ; sinon l'écran dit
   ce qui reste et propose « Décharger… ». Un de ses mouvements ne se retire pas seul ;
 - le **numéro s'imprime une fois le bon au serveur**. Pendant une coupure, le camion part quand même : le papier dit « Numéro
-  donné au retour du réseau ». Deux postes qui chargent en même temps prennent le même numéro : la fusion donne le suivant au
+  donné au retour du réseau ». Le réseau revenu, imprimer renvoie d'abord ce qui attend encore (1.390.420). Deux postes qui chargent en même temps prennent le même numéro : la fusion donne le suivant au
   bon que le serveur n'a pas encore, et le dit ;
 - le serveur tient tout cela (`serveur/v10/bons-sortie.ts`), pour tous les rôles. Le magasinier charge ; le commercial, non ;
 - vers un magasin, rien ne change : « Transfert enregistré », et le bon de transfert sans numéro.

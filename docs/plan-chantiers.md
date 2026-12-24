@@ -44,7 +44,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | L'impôt juste sur l'année | utile | moyen |
 | | ~~L'avance de quinzaine pour tous~~ (1.390.414) | utile | petit |
 | | L'espace du salarié et le planning | utile | gros |
-| Le Cabinet | La liasse en fichiers à déposer | bloquant | gros |
+| Le Cabinet | La liasse en fichiers à déposer (le calcul et les cinq fichiers : 1.390.420 ; reste l'écran, à dessiner d'abord) | bloquant | gros |
 | | Le calendrier fiscal et les tâches de l'équipe | utile | moyen |
 | | ~~La demande du mois qui sait ce qui manque~~ (1.390.415) | utile | petit |
 | | Les honoraires du cabinet | utile | gros |
