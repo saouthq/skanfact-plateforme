@@ -228,6 +228,11 @@ export async function suivreAchats(tx: Transaction, entreprise: string, utilisat
     const rattachee = await db.selectFrom('socle.dossier_v10').select('cle').where('entreprise', '=', entreprise).where('collection', '=', 'purchases')
       .where(sql<boolean>`contenu->>'achatLie' = ${c.cle}`).executeTakeFirst();
     if (rattachee) throw new Refus('v10.achat_rattache');
+    // (1.390.401) Pas non plus l'achat dont une facture de douane ou de transit augmente le coût : ses frais perdaient leur
+    // marchandise en silence et redevenaient une charge.
+    const frais = await db.selectFrom('socle.dossier_v10').select('contenu').where('entreprise', '=', entreprise).where('collection', '=', 'purchases')
+      .where(sql<boolean>`contenu->>'approchePour' = ${c.cle}`).executeTakeFirst();
+    if (frais) throw new Refus('v10.achat_porte_frais', { valeurs: { numero: nomDe(frais.contenu as Json) } });
     const piece = await db.selectFrom('achats.piece').select(['id', 'nature', 'numero_fournisseur', 'date_piece', 'net_a_payer']).where('entreprise', '=', entreprise).where('ref_v10', '=', c.cle).executeTakeFirst();
     if (!piece) continue;
     await tenirReglements(tx, REGLEMENTS_ACHATS, entreprise, utilisateur, piece.id, []);

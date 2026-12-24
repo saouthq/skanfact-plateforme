@@ -2635,23 +2635,6 @@
     return { mois: `${y}-${pad2(m)}`, moisLabel: `${MONTHS_FR[m - 1]} ${y}`, echeance, deposee: fiscalDone(data).has(fiscalFilingId('tva', echeance)) };
   }
 
-  // Le coût des lignes d'achat en destination « stock » saisies depuis une réception d'un article suivi (la réception les a
-  // fait entrer en stock) : valorisées comme `stockMovements` valoriserait la ligne, en devise de base, avec le sens de la pièce.
-  function recuesSuivies(data, company, period) {
-    let total = 0;
-    (data.purchases || []).filter(p => p.kind !== 'acompte' && inPeriod(p.date, period && period.from, period && period.to)).forEach(p => {
-      const sens = p.kind === 'avoir' ? -1 : 1;
-      (p.lines || []).forEach(l => {
-        if (l.destination !== 'stock' || !l.recue) return;
-        const c = itemOfLine(l, data);
-        if (!c || !c.tracked) return;
-        const unit = toBase(p, (Number(l.unitPrice) || 0) * (tvaNonDeductible(l, p, company) ? 1 + (Number(l.vatRate) || 0) / 100 : 1), company || {});
-        total += sens * (Number(l.qty) || 0) * unit;
-      });
-    });
-    return round3(total);
-  }
-
   // Résultat simple de la période : ce que tu as facturé moins ce que tu as dépensé, hors taxes.
   // Ce n'est PAS le résultat comptable : il manque les amortissements, les stocks, les salaires et
   // les provisions. À VÉRIFIER avec le comptable — c'est un ordre de grandeur, pas un bilan.
@@ -2675,13 +2658,15 @@
     // De la marchandise achetée pour le stock sans article SUIVI n'entre dans aucun stock : aucune
     // sortie ne la valorisera jamais. Elle ne peut être qu'une charge — c'est ce que fait l'écriture
     // (607, sans inventaire). Sans cette ligne, le résultat simplifié l'oubliait (10.14.0).
-    const entreesSuivies = round3(stockJournal(data, period).filter(m => m.source === 'achat')
-      .reduce((s2, m) => s2 + (Number(m.qty) || 0) * (Number(m.unitApplied) || 0), 0)
-      // (1.390.86, revue indépendante CALCA-1) Une ligne saisie depuis une RÉCEPTION (`recue`) d'un article suivi : la
-      // marchandise est entrée en stock par la réception, pas par la facture. Elle n'est pas « sans article suivi » : la
-      // compter là la passait en charge, et le résultat d'un mois de réassort annonçait une perte au lieu d'un bénéfice.
-      + recuesSuivies(data, company, period));
-    const horsSuivi = round3(stock - entreesSuivies);
+    // (1.390.86, revue indépendante CALCA-1) Une ligne saisie depuis une RÉCEPTION (`recue`) d'un article suivi : la
+    // marchandise est entrée en stock par la réception, pas par la facture. Elle n'est pas « sans article suivi » : la
+    // compter là la passait en charge, et le résultat d'un mois de réassort annonçait une perte au lieu d'un bénéfice.
+    // (1.390.401) Tout se lit en cumul, à la fin et à la veille de la période (voir `costOfGoodsSold`) : un mois passé ne bouge
+    // plus quand sa facture ou ses frais arrivent. Les frais d'approche passés dans le coût des articles se retranchent à part :
+    // ils comptaient en « Marchandises sans article suivi : −600,000 ».
+    const auStock = k => stockEnValeur(data, (period && period.to) || '9999-12-31')[k] - (period && period.from ? stockEnValeur(data, addDays(period.from, -1))[k] : 0);
+    const horsSuivi = round3(stock - auStock('facturees'));
+    const fraisAuStock = round3(auStock('frais'));
     // Ce qui passe au résultat SANS être un achat, une vente ni un bulletin : des frais bancaires
     // payés par un mouvement, une assurance passée en OD, la valeur d'un bien cédé et le prix de sa
     // cession. Le résultat simplifié se présente comme le « résultat avant impôt » : il ne peut pas
@@ -2701,9 +2686,9 @@
     // L'écart de change d'un avoir ou d'un acompte à un autre taux que sa pièce (10.14.0) : les
     // écritures le comptent, le résultat simplifié aussi.
     const change = ecartsDeChange(data, company, period);
-    const resultat = round3(produits - charges - horsSuivi - cogs - depreciation - payroll - autres + change);
+    const resultat = round3(produits - charges + fraisAuStock - horsSuivi - cogs - depreciation - payroll - autres + change);
     return {
-      produits, charges, stock, immo, cogs, horsSuivi, depreciation, payroll, autres, change, resultat,
+      produits, charges, stock, immo, cogs, horsSuivi, fraisAuStock, depreciation, payroll, autres, change, resultat,
       marge: produits > 0 ? Math.round(resultat / produits * 100) : null,
       salesCount: sales.length, buysCount: buys.length
     };
@@ -3809,6 +3794,10 @@
       (data.movements || []).forEach(m => noter(m.date)); (data.accounts || []).forEach(a => noter(a.openingDate));
       (data.assets || []).forEach(a => noter(entreeDuBien(a))); (data.payslips || []).forEach(s => noter(payslipDate(s)));
       (data.ecrituresOD || []).forEach(o => noter(o.date));
+      // (1.390.401) Le stock aussi : saisi au 31 décembre, ou reçu en décembre sans sa facture, avant la première pièce de janvier,
+      // il n'était pas repris au 1er janvier, et le bilan de l'année perdait sa valeur.
+      const inv = inventaireComptable(data, opts.todayIso);
+      inv.departs.concat(inv.variations).forEach(x => noter(x.date));
       if (dates.length) {
         const premiere = Number(dates.sort()[0].slice(0, 4));
         const derniere = Number(String((period && period.to) || (opts.todayIso || today())).slice(0, 4));
@@ -5958,7 +5947,7 @@
       id: 'stock-bas', level: 'warn',
       label: `${lowStock.length} article${lowStock.length > 1 ? 's' : ''} à recommander`,
       // (1.390.400, Skander) « 14 paire » : l'unité s'accorde comme partout ailleurs, et la quantité s'écrit en français.
-      detail: `${lowStock.map(x => `${x.label} (${[String(x.qty).replace('.', ','), uniteAccordee(x.qty, x.unit)].filter(Boolean).join(' ')})`).slice(0, 3).join(' · ')}${lowStock.length > 3 ? '…' : ''} — sous le seuil d'alerte.`,
+      detail: `${lowStock.map(x => `${x.label} (${[String(x.qty).replace('.', ','), uniteAccordee(x.qty, x.unit)].filter(Boolean).join(' ')})`).slice(0, 3).join(' · ')}${lowStock.length > 3 ? '…' : ''} — ${lowStock.every(x => x.minStock > 0) ? 'sous le seuil d\'alerte' : 'sous le seuil d\'alerte, ou épuisé'}.`,
       count: lowStock.length, route: '#/stock', docs: []
     });
     // Déclarations sociales à déposer : la CNSS ne relance pas, elle pénalise.
@@ -8591,6 +8580,7 @@
       { k: 'taille', label: 'Taille (s\'ajoute au nom)', joint: ' ', noms: ['taille', 'tailles', 'pointure', 'pointures', 'size'] },
       { k: 'couleur', label: 'Couleur (s\'ajoute au nom)', joint: ' ', noms: ['couleur', 'couleurs', 'coloris', 'teinte', 'color', 'colour'] },
       { k: 'minStock', label: 'Seuil d\'alerte', nombre: true, noms: ['seuil', 'seuil d alerte', 'seuil alerte', 'stock minimum', 'stock mini', 'stock min', 'minimum', 'mini', 'stock d alerte', 'stock de securite', 'reorder point', 'min stock'] },
+      { k: 'stockCible', label: 'Stock à atteindre', nombre: true, noms: ['stock max', 'stock maxi', 'stock maximum', 'maximum', 'maxi', 'stock a atteindre', 'stock cible', 'stock objectif', 'max stock'] },
       { k: 'location', label: 'Emplacement', joint: ' ', noms: ['emplacement', 'emplacement stock', 'casier', 'etagere', 'allee', 'localisation', 'location', 'bin', 'bin location'] }
     ]
   };
@@ -8655,9 +8645,11 @@
       ['matricule', /\b(matricule|mf|fiscal|cin)\b/], ['complement', /\b(ville|postal|pays|gouvernorat|localite|cp)\b/],
       ['address', /\b(adresse|address|rue)\b/], ['contact', /\b(contact|interlocuteur|responsable)\b/, true],
       ['notes', /\b(notes?|remarques?|commentaires?|observations?)\b/], ['name', /\b(nom|raison|societe|client|entreprise|denomination)\b/, true]],
-    catalogue: [['minStock', /\bseuil\b/], ['famille', /\b(famille|rayon|gamme)\b/], ['location', /\b(emplacement|casier|etagere)\b/],
-      ['unitPriceTTC', /\bttc\b/, true], ['unitCost', /\b(cout|achat|revient)\b/], ['vatRate', /\b(tva|vat|taxe)\b/, true],
-      ['unitPrice', /\b(prix|pu|tarif|price|montant)\b/, true], ['initialQty', /\b(stock|quantite|qte|qty)\b/], ['unit', /\bunites?\b/],
+    // (1.390.401) « Achat » seul ne dit pas un prix (« Compte achat », « Dernier achat »), « P.U.HT vente » en est un, et une unité
+    // se dit en tête (« Unité stock ») : ailleurs, elle accompagne une quantité (« Stock en unités »).
+    catalogue: [['famille', /\b(famille|rayon|gamme)\b/], ['location', /\b(emplacement|casier|etagere)\b/],
+      ['unitPriceTTC', /\bttc\b/, true], ['unitCost', /\b(cout|revient)\b|^(?=.*\bachats?\b)(?=.*\b(prix|pu|p u|tarif|valeur|unitaire|ht|dt|tnd)\b)/], ['vatRate', /\b(tva|vat|taxe)\b/, true],
+      ['unitPrice', /\b(prix|pu|p u|pv|p v|tarif|price|montant)\b/, true], ['unit', /^(type )?unites?\b/], ['initialQty', /\b(stock|quantite|qte|qty)\b/], ['unit', /\bunites?\b/],
       ['description', /\b(description|descriptif|details?)\b/], ['label', /\b(designation|libelle|produits?|articles?|prestations?|services?|nom|intitule)\b/, true]]
   };
   // (plateforme) Les fournisseurs : le RIB et la banque passent avant l'adresse (« Adresse de la banque » est une
@@ -8721,6 +8713,21 @@
   }
   const VETO_MOTS = /\b(code|ref|reference|id|identifiant|numero|num|no|n)\b/;
   const cleEntete = titre => plier(titre).replace(/[^a-z0-9%]+/g, ' ').trim();
+  // (1.390.401, le logiciel d'un importateur) Un seul mot du titre faisait prendre une colonne pour une autre : « Stock max » 40
+  // mettait 40 en stock, « Min achat » 500 donnait un coût de 500, « Prix après remise » devenait le prix, « Article parent » se
+  // collait au nom. Une borne de stock va à sa case ; ce que la fiche n'a pas (une remise, un minimum de commande, un prix en
+  // devise, la TVA d'achat, la valeur d'un stock, ce qui est réservé ou en commande) reste de côté, et l'aperçu le dit. Rend la
+  // case, '' (de côté), ou null : les mots décident.
+  function borneOuDeCote(t) {
+    const a = re => re.test(t), compte = a(/\b(stock|quantites?|qtes?|qty)\b/), achat = a(/\bachats?\b/), geste = achat || a(/\b(commandes?|ventes?)\b/);
+    const min = a(/\b(min|mini|minimum|minimale?)\b/), max = a(/\b(max|maxi|maximum|maximale?)\b/);
+    if (a(/\bseuil\b/) || (compte && !geste && (min || a(/\b(alerte|securite)\b/)))) return 'minStock';
+    if (compte && !geste && (max || a(/\b(cible|atteindre|objectif)\b/))) return 'stockCible';
+    const deCote = min || max || a(/\b(remisee?s?|rabais|ristournes?|devises?|parente?s?|usd|eur|euros?|dollars?|yuans?|rmb|cny)\b/)
+      || a(/\bprix\b.*\b(promos?|promotions?|solde)\b/) || (achat && a(/\b(tva|vat|taxes?|ttc|unites?)\b/))
+      || (compte && a(/\b(valeur|value|montant|prix|cout|par|colis|cartons?|reservee?s?|commandee?s?|transit|vendue?s?|achetee?s?|sortie?s?|livree?s?)\b/));
+    return deCote ? '' : null;
+  }
   function champDeEntete(type, titre) {
     const brut = String(titre == null ? '' : titre);
     // Une cellule qui porte un email ou un numéro n'est pas un titre de colonne : c'est une donnée.
@@ -8736,6 +8743,8 @@
     const sansHT = t.replace(/ (ht|hors taxes?)$/, '');
     const exactHT = sansHT !== t && (IMPORT_CHAMPS[type] || []).find(c => c.noms.includes(sansHT));
     if (exactHT) return exactHT.k;
+    const borne = type === 'catalogue' ? borneOuDeCote(t) : null;
+    if (borne !== null) return borne;
     const mot = (IMPORT_MOTS[type] || []).find(([, re, veto]) => re.test(t) && !(veto && VETO_MOTS.test(t)));
     return mot ? mot[0] : '';
   }
@@ -8796,7 +8805,8 @@
   }
   function comptageDepuisTableau(data, texte) {
     const quantite = v => { const t = String(v || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
-    const quantiteRang = t => /(compte|reel|physique|inventaire)/.test(t) ? 3 : /(quantite|qte|qty|nombre|^nb\b)/.test(t) ? 2 : /stock/.test(t) && !/(theorique|selon|livre)/.test(t) ? 1 : 0;
+    // (1.390.401) « Stock max » et « Seuil » ne sont pas ce qu'on a compté : la même règle que l'import du catalogue.
+    const quantiteRang = t => borneOuDeCote(cleEntete(t)) !== null ? 0 : /(compte|reel|physique|inventaire)/.test(t) ? 3 : /(quantite|qte|qty|nombre|^nb\b)/.test(t) ? 2 : /stock/.test(t) && !/(theorique|selon|livre)/.test(t) ? 1 : 0;
     const articles = trackedItems(data), lu = tableauDArticles(articles, texte, quantiteRang);
     const cQte = lu.titres ? lu.notes.indexOf(Math.max(...lu.notes)) : -1;
     const comptes = {}, lus = [], nonReconnus = [], refus = [];
@@ -9051,6 +9061,12 @@
       const garde = barres >= 0 ? barres : colonnes.indexOf('code');
       colonnes = colonnes.map((k, i) => (k === 'code' && i !== garde ? '' : k));
     }
+    // (1.390.401) Une seule unité aussi : « Unité » et « Unité stock » se collaient (« pièce carton »). Le titre exact d'abord.
+    if (type === 'catalogue' && colonnes.filter(k => k === 'unit').length > 1) {
+      const exacte = colonnes.findIndex((k, i) => k === 'unit' && champs.find(c => c.k === 'unit').noms.includes(cleEntete(titres[i] || '')));
+      const garde = exacte >= 0 ? exacte : colonnes.indexOf('unit');
+      colonnes = colonnes.map((k, i) => (k === 'unit' && i !== garde ? '' : k));
+    }
     // Un catalogue sans colonne « Désignation » mais avec une « Description » : c'est elle qui nomme
     // (« Description / Prix », l'usage anglais). Sans ça, chaque ligne serait refusée faute de nom.
     if (type === 'catalogue' && !colonnes.includes('label') && colonnes.includes('description')) colonnes[colonnes.indexOf('description')] = 'label';
@@ -9207,7 +9223,7 @@
       const qBrut = lire(r, 'initialQty'), qLu = nombreImport(qBrut);
       const negatif = qLu !== null && !Number.isNaN(qLu) && qLu < 0;
       const qte = negatif ? null : nombre('initialQty', 'une quantité', 'un stock de départ négatif');
-      const seuil = nombre('minStock', 'un seuil', 'un seuil négatif');
+      const seuil = nombre('minStock', 'un seuil', 'un seuil négatif'), cible = nombre('stockCible', 'un stock à atteindre', 'un stock à atteindre négatif');
       const obj = { label, code: lire(r, 'code'), description: lire(r, 'description'), unit: uniteImport(lire(r, 'unit')), unitPrice: prix || 0, unitCost: cout || 0, vatRate: vat };
       if (etiquette) obj.prixEtiquette = etiquette;
       const famille = lire(r, 'famille'), emplacement = lire(r, 'location');
@@ -9216,6 +9232,7 @@
       if (taille) obj.taille = taille;
       if (couleur) obj.couleur = couleur;
       if (seuil) obj.minStock = seuil;
+      if (cible) obj.stockCible = cible;
       // (essai « stock », 14/12/2026) Un stock ÉCRIT à 0 est un article suivi, à zéro aujourd'hui : il devenait « non suivi »
       // (102 suivis sur 105). Seule une case vide laisse l'article hors du stock (une prestation).
       if (qte != null) Object.assign(obj, { tracked: true, initialQty: qte, initialCost: cout || 0 });
@@ -9237,7 +9254,7 @@
         ligne.complete = [['code', !String(ex.code || '').trim() && obj.code], ['description', !String(ex.description || '').trim() && obj.description], ['unit', !String(ex.unit || '').trim() && obj.unit],
           ['unitCost', !(Number(ex.unitCost) > 0) && obj.unitCost > 0], ['famille', !String(ex.famille || '').trim() && obj.famille],
           ['taille', !ex.taille && obj.taille], ['couleur', !ex.couleur && obj.couleur],
-          ['location', !String(ex.location || '').trim() && obj.location], ['minStock', !(Number(ex.minStock) > 0) && obj.minStock > 0],
+          ['location', !String(ex.location || '').trim() && obj.location], ['minStock', !(Number(ex.minStock) > 0) && obj.minStock > 0], ['stockCible', !(Number(ex.stockCible) > 0) && obj.stockCible > 0],
           // (1.390.386) Un article importé avant que le TTC ne se garde le retrouve, quand son HT en est l'arrondi et ne le redonne pas.
           ['prixEtiquette', etiquette > 0 && !(Number(ex.prixEtiquette) > 0) && etiquetteDe({ ...ex, prix: ex.unitPrice, prixEtiquette: etiquette }, ex, co) > 0 && Number(ex.vatRate) === vat && round3(Number(ex.unitPrice) * (1 + vat / 100)) !== etiquette]].filter(([, oui]) => oui).map(([k]) => k);
         // Le stock d'une prestation qui existe déjà a peut-être déjà bougé : un stock de départ
@@ -9306,7 +9323,7 @@
         if (x) {
           ['label', 'unitPrice', 'vatRate'].forEach(k => { x[k] = l.objet[k]; });
           if (l.objet.prixEtiquette) x.prixEtiquette = l.objet.prixEtiquette; else delete x.prixEtiquette;
-          ['code', 'description', 'unit', 'famille', 'location', 'minStock', 'taille', 'couleur'].forEach(k => { if (l.objet[k]) x[k] = l.objet[k]; });
+          ['code', 'description', 'unit', 'famille', 'location', 'minStock', 'stockCible', 'taille', 'couleur'].forEach(k => { if (l.objet[k]) x[k] = l.objet[k]; });
           if (l.objet.unitCost) x.unitCost = l.objet.unitCost;
           // Un exemple de l'assistant n'a jamais été suivi en stock (l'enregistrer lui retire son
           // repère d'exemple) : son stock de départ n'a pas d'histoire à réécrire.
@@ -9392,13 +9409,13 @@
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,
-    lineCost, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
+    lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,
     assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, amortissementsAnterieurs, debutDansSkanFact, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
-    stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
+    stockList, stockTotals, etatDuStock, rattacherFrais, partDesFraisAuStock, coutsDeRevient, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, prixAchatPropose, articleDUneLigneAchat, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
     ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,

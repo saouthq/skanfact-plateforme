@@ -40,6 +40,25 @@ describe('la remise effective d\'une pièce', () => {
     expect(C.remiseEffective(data, horsRemise, societe)).toEqual({ taux: 0, ligne: '' });
   });
 
+  it('(1.390.401) la remise d\'une ligne compte, avec ou sans article du catalogue', () => {
+    const avec = (discount: number, extra: Record<string, unknown> = {}, rang = 0) => {
+      const p = piece('c1', 12, 25, extra);
+      (p.lines[rang] as Record<string, unknown>).discount = discount;
+      return p;
+    };
+    // 50 % dans la colonne « Remise » : le même effort que le prix baissé de 25 à 12,5.
+    expect(C.remiseEffective(data, avec(50), societe)).toEqual({ taux: 50, ligne: 'Ciment gris 50 kg' });
+    // Elle s'ajoute à la remise globale (0,95 × 0,9) et au prix baissé.
+    expect(C.remiseEffective(data, avec(10, { discountRate: 5 }), societe)).toEqual({ taux: 14.5, ligne: 'Ciment gris 50 kg' });
+    const baisse = avec(10);
+    (baisse.lines[0] as Record<string, unknown>).unitPrice = 20;
+    expect(C.remiseEffective(data, baisse, societe)).toEqual({ taux: 28, ligne: 'Ciment gris 50 kg' });
+    // Une ligne écrite à la main n'a pas de prix à comparer : sa remise parle seule.
+    expect(C.remiseEffective(data, avec(30, {}, 1), societe)).toEqual({ taux: 30, ligne: 'Transport' });
+    // Sans taux de change, le prix ne se compare pas, la remise de la ligne si.
+    expect(C.remiseEffective(data, avec(40, { currency: 'EUR' }), societe)).toEqual({ taux: 40, ligne: 'Ciment gris 50 kg' });
+  });
+
   it('une pièce en euros compare au prix du catalogue converti à son taux', () => {
     // 25 DT à 3,4 DT l'euro : 7,35 € ; 7 € en est 4,76 % dessous.
     expect(C.remiseEffective(data, piece('c1', 12, 7, { currency: 'EUR', exchangeRate: 3.4 }), societe)).toEqual({ taux: 4.76, ligne: 'Ciment gris 50 kg' });

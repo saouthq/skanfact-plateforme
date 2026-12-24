@@ -118,6 +118,27 @@ describe('1.390.241 — le stock de qui ne lit pas les pièces', () => {
     expect(ac).toMatchObject({ lines: [{ qty: 13, unitPrice: 14, vatRate: 19 }] });
     expect(ac).not.toHaveProperty('supplierName');
     expect(ac).not.toHaveProperty('payments');
+    // (1.390.401) La douane, le fret et la réception entrent dans ce coût : il lit celui de la gérante, sinon sa facture garderait le
+    // coût moyen sans la douane. Il n'en apprend ni le fournisseur, ni les numéros ; le magasinier, aucun montant.
+    const r1 = await e.envoyer(e.proprio.jeton, [
+      { collection: 'suppliers', cle: 's2', rang: 1, revision: null, contenu: { id: 's2', name: 'Transit de Radès' } },
+      { collection: 'supplierOrders', cle: 'o1', rang: 0, revision: null, contenu: { id: 'o1', number: 'BCF-2026-0007', status: 'envoyée', date: '2026-02-14', supplierId: 's1', lines: [{ itemId: 'ciment', label: 'Ciment gris 50 kg', qty: 20, unitPrice: 14, vatRate: 19 }] } },
+      { collection: 'receptions', cle: 'b1', rang: 0, revision: null, contenu: { id: 'b1', number: 'BR-2026-0003', status: 'validée', date: '2026-02-15', orderId: 'o1', supplierId: 's1', lines: [{ itemId: 'ciment', label: 'Ciment gris 50 kg', qty: 20, unitPrice: 14, ligneCommande: 0 }] } },
+      { collection: 'purchases', cle: 'a2', rang: 1, revision: null, contenu: { id: 'a2', kind: 'facture', supplierId: 's1', number: 'FF-0931', date: '2026-02-16', receptions: [{ id: 'b1', number: 'BR-2026-0003', date: '2026-02-15' }],
+        lines: [{ itemId: 'ciment', label: 'Ciment gris 50 kg', qty: 20, unitPrice: 15, vatRate: 19, destination: 'stock', recue: true, origine: { commande: 'o1', ligne: 0 } }], payments: [] } },
+      { collection: 'purchases', cle: 't1', rang: 2, revision: null, contenu: { id: 't1', kind: 'facture', supplierId: 's2', number: 'TR-7', date: '2026-02-17', approchePour: 'a2', fees: 1,
+        lines: [{ label: 'Transit et manutention', qty: 1, unitPrice: 59, vatRate: 19, destination: 'charge' }], payments: [] } },
+    ]);
+    expect(r1.statut).toBe(200);
+    const vrai = C.stockOf(dossierDe((await e.lire(e.proprio.jeton)).objets), 'ciment');
+    // 20 sacs à 15, plus 60 de transit et de timbre : 18 le sac.
+    expect(vrai.qty).toBe(56);
+    const vus = (await e.lire(com)).objets;
+    expect(C.stockOf(dossierDe(vus), 'ciment')).toMatchObject({ qty: 56, cmp: vrai.cmp });
+    expect(vus.find((o) => o.cle === 't1')?.contenu).toEqual({ id: 't1', kind: 'facture', date: '2026-02-17', approchePour: 'a2', fees: 1, lines: [{ label: 'Transit et manutention', qty: 1, unitPrice: 59, vatRate: 19, destination: 'charge' }] });
+    expect(vus.find((o) => o.cle === 'a2')?.contenu.receptions).toEqual([{ id: 'b1' }]);
+    const chezMag = (await e.lire(mag)).objets;
+    expect(chezMag.find((o) => o.cle === 't1')?.contenu).toEqual({ id: 't1', kind: 'facture', date: '2026-02-17', lines: [{ label: 'Transit et manutention', qty: 1, destination: 'charge' }] });
     // Ce qu'il renvoie d'une pièce qu'il ne lit pas est refusé, comme avant.
     expect((await e.envoyer(mag, [{ collection: 'documents', cle: 'f1', rang: 0, revision: m.objets.find((o) => o.cle === 'f1')?.revision ?? null, contenu: { ...facture, status: 'annulée' } }])).statut).not.toBe(200);
   });

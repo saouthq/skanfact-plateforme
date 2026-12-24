@@ -10909,3 +10909,46 @@ Ce que l'écran disait encore de l'application de bureau, et qu'aucun geste ne t
 Vérifié au passage : « hébergé en France (conforme au RGPD) » est juste (décision du 18/11/2026, 1.390.77) ;
 `docs/mise-en-ligne.md` disait encore les vraies données en Tunisie, il renvoie à la décision. Tests :
 `tests/v10/phrases-1390-218.test.ts`, preuves V10EG1 à V10EG4 ; un parcours d'écran attend la nouvelle phrase de chargement.
+
+## 1.390.401 — une importation jouée de bout en bout
+
+Un importateur de Chine et de France a joué ses achats, sa douane et ses ventes. Ce qui était faux :
+
+- **Le dernier prix d'achat** (`prixAchatPropose`, une seule règle pour la facture, la commande et les alertes) est celui de la
+  dernière ligne d'achat, **dans sa devise, sans les frais** : 10 dollars se reproposaient à 11,94 (le transit) ou 9,12 (un autre
+  cours). Même devise : repris tel quel, même sans cours ; autre devise : converti. La facture d'une réception passe avant le prix
+  de la commande. « Dernier achat », sur la fiche, dit ce prix et sa devise.
+- **Une commande** prend la devise de la fiche du fournisseur et 0 % de TVA s'il est à l'étranger, comme la facture d'achat, d'où
+  qu'elle parte (à la main, sa fiche, les alertes, « Demander aussi à… »). « Commander tout ce qui manque » écrit dans la devise du
+  brouillon qu'il complète. Sans taux de change, elle ne part ni ne se reçoit : « Avant d'enregistrer » le dit.
+- **Un article créé depuis une ligne d'achat** (`articleDUneLigneAchat`) a son coût en dinars ; le 0 % d'une importation n'est pas
+  sa TVA de vente, le taux ordinaire se propose. La ligne garde son prix.
+- **L'import du catalogue** : « Stock max » va à « Stock à atteindre » ; « Unité stock » est une unité ; « TVA achat », « Min
+  achat », « Remise achat », « Prix après remise », « Article parent », « Montant devise » restent de côté, et l'aperçu le dit
+  (`borneOuDeCote`, qui sert aussi à lire un inventaire compté).
+- **Un stock à atteindre sans seuil** propose l'article quand il n'en reste plus.
+- **La remise d'une ligne** compte pour l'accord au-delà du seuil (`docs/accords.md`, R5).
+- **Le coût d'une marchandise reçue** : une réception garde le prix et le cours de la commande jusqu'à la date de sa facture, puis
+  prend ceux de la facture, et sa part des frais d'approche à leur date, comme un achat saisi directement (`docs/achats.md`,
+  « Les frais d'approche »). Une ligne ajoutée à cette facture ne porte plus tous les frais.
+- **Un mois passé ne change plus** quand une pièce datée d'après arrive : le coût des ventes d'une période est la différence de deux
+  cumuls, chacun lu à sa date (`stockEnValeur`). Le transit de novembre réécrivait octobre (1 965,600 devenait 2 565,600).
+- **L'écriture d'inventaire du 31 décembre** et l'état du stock remis au comptable disent le même chiffre : la douane de janvier
+  n'entre dans aucun des deux. Un stock de départ (ou une réception) de décembre se reprend au 1er janvier même si la première
+  pièce est de l'année d'après.
+- **Une affaire** ne compte plus deux fois une facture de frais passée dans le coût de sa marchandise.
+- **Dupliquer** une facture de frais ne garde pas son rattachement ; son avoir le reprend. L'avoir d'une facture tirée d'une
+  réception fait ressortir la marchandise du stock.
+- **La marge d'une vente** part du coût moyen quand l'article a du stock : la ligne ne recopie plus le coût de la fiche
+  (`coutPourLigne`), un devis ou un brouillon qui porte cette copie se lit au coût moyen (`coutRecopie`), et l'émission fige le
+  coût moyen du jour. Une facture émise et un coût tapé ne bougent pas. La fiche de l'article dit « au coût moyen : 37,000 DT »
+  à côté de sa marge, et « Calculer le prix… » en part.
+
+Le filet (`tests/moteur/frais-reception-1390-401.test.ts`) tire des importations au hasard (réception ou achat direct, une ou deux
+réceptions, des manquants, trois devises, frais avant, pendant et après, mois clôturé ou non, avoirs, ventes entre les deux) : le
+résultat simplifié de l'année, le livre et l'état du stock disent le même chiffre, au millime ; et aucun mois passé ne change. Deux
+écarts connus entre le livre et le résultat simplifié, À VÉRIFIER avec un comptable : la marchandise reçue sans facture au
+31 décembre (l'état du stock la nomme), et la marchandise facturée encore en mer (le livre en fait une charge).
+
+Tests : `tests/moteur/importation-1390-401.test.ts`, `frais-reception-1390-401.test.ts`, `cout-ligne-1390-401.test.ts`,
+`tests/web/importation-1390-401.test.ts`, preuves V52.

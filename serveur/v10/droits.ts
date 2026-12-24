@@ -122,7 +122,7 @@ export const RACINE: Record<string, Regle> = {
 // de chaque objet (16 § 10.1, point 8 : la paie ne voyait toujours pas les mois validés avant).
 // (1.273.0, G02) Le numéro qui suit l'empreinte change quand une règle change hors de ces tables (les versions écartées lues
 // avec les droits de ce qu'elles copient) : une copie du poste lue avant repart en entier, sans ce qu'elle n'a plus à garder.
-export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1', 'stock-par-role-1'])).digest('hex').slice(0, 12);
+export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1', 'stock-par-role-2'])).digest('hex').slice(0, 12);
 // Une liste vide, l'écran l'écrit comme un champ de la racine (`_racine/recurring` = []) : c'est la même partie.
 export function regleDe(collection: string, cle: string): Regle {
   return (collection === '_racine' ? RACINE[cle] ?? LISTES[cle] : LISTES[collection]) ?? TOUT;
@@ -223,21 +223,25 @@ export function coutsGardes(collection: string, cle: string, avant: unknown, apr
 // retranchait pas les ventes : Chauffe-eau 5 chez le magasinier, 1 chez la gérante, et son inventaire « physique »
 // devenait un faux écart à valider. Il reçoit de ces pièces ce que le stock en lit, et rien d'autre : la date, l'état,
 // le dépôt, et par ligne l'article et sa quantité ; pas même le numéro (un caissier ne lit pas le ticket d'un collègue). Ni client, ni fournisseur, ni prix de vente, ni
-// total, ni règlement ; le prix d'achat (le coût) seulement à qui voit les coûts. La partie reste « cachée » : l'écran
+// total, ni règlement ; le prix d'achat (le coût) seulement à qui voit les coûts. (1.390.401) Avec ce qui en fait le vrai coût : les
+// frais d'une facture de douane ou de transit, l'achat qu'ils concernent, et la réception que chaque facture couvre. Sans eux, le
+// commercial lisait un coût moyen sans la douane, et la facture qu'il émettait le gardait. La partie reste « cachée » : l'écran
 // ne la montre pas et ne la renvoie jamais.
 const SOURCES_DU_STOCK: Record<string, { piece: readonly string[]; ligne: readonly string[]; pieceCout: readonly string[]; ligneCout: readonly string[] }> = {
   documents: { piece: ['id', 'type', 'status', 'date', 'issuedTs', 'createdAt', 'depotId', 'fromDocType'],
     ligne: ['itemId', 'label', 'qty', 'noDiscount', 'sansRetour', 'fromBon', 'lot', 'peremption'], pieceCout: [], ligneCout: [] },
   purchases: { piece: ['id', 'kind', 'date', 'createdAt', 'depotId'],
     ligne: ['itemId', 'label', 'qty', 'destination', 'recue', 'lot', 'peremption'],
-    pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable'], ligneCout: ['unitPrice', 'vatRate', 'deductible'] },
+    pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable', 'fees', 'approchePour', 'approcheDepuis', 'receptions'], ligneCout: ['unitPrice', 'vatRate', 'deductible', 'origine'] },
   receptions: { piece: ['id', 'status', 'date', 'validatedTs', 'createdAt', 'depotId'],
-    ligne: ['itemId', 'label', 'qty', 'lot', 'peremption'], pieceCout: ['currency', 'exchangeRate'], ligneCout: ['unitPrice'] },
+    ligne: ['itemId', 'label', 'qty', 'lot', 'peremption'], pieceCout: ['currency', 'exchangeRate', 'orderId'], ligneCout: ['unitPrice', 'ligneCommande'] },
 };
 const garderSeulement = (e: unknown, champs: readonly string[]): Obj => (estObj(e) ? Object.fromEntries(Object.entries(e).filter(([k]) => champs.includes(k))) : {});
 function pieceDuStock(e: unknown, def: (typeof SOURCES_DU_STOCK)[string], couts: boolean): unknown {
   if (!estObj(e)) return e;
   const piece = garderSeulement(e, couts ? [...def.piece, ...def.pieceCout] : def.piece);
+  // D'une réception couverte, l'écran n'a besoin que de savoir laquelle : ni son numéro, ni sa date.
+  if (Array.isArray(piece.receptions)) piece.receptions = piece.receptions.map((r) => garderSeulement(r, ['id']));
   if (Array.isArray(e.lines)) piece.lines = e.lines.map((l) => garderSeulement(l, couts ? [...def.ligne, ...def.ligneCout] : def.ligne));
   return piece;
 }

@@ -1,11 +1,16 @@
-  const bonDesArticles = (rows, supplierId) => ({ id: C.uid(), type: 'commandeFournisseur', number: '', status: 'brouillon', date: C.today(), dueDate: '',
-    supplierId: supplierId || '', reference: '', currency: company().currency, exchangeRate: '', discountRate: 0, notes: '', createdAt: Date.now(),
-    lines: rows.map(r => {
-      const it = data.catalog.find(c => c.id === r.itemId) || {};
-      const f = C.fournisseurDeLArticle(data, r.itemId);
-      return { label: it.label || r.label, description: '', qty: r.aCommander, unit: it.unit || '',
-        unitPrice: f && f.supplierId === supplierId ? f.unitCost : (Number(it.unitCost) || 0), vatRate: C.tauxAchatArticle(it, company()), itemId: r.itemId };
-    }) });
+  // Les articles à commander, en lignes du bon `o` : au dernier prix payé, dans la devise de CE bon, et au taux de son fournisseur
+  // (0 % à l'étranger). (1.390.401) Un bon à Shenzhen partait en dinars, transit compris, à 19 % ; et compléter son brouillon en
+  // dollars y ajoutait des dinars. Un prix qui demande un taux de change attend, la case vide.
+  const lignesDuBon = (rows, o) => rows.map(r => {
+    const it = data.catalog.find(c => c.id === r.itemId) || {}, prix = C.prixAchatPropose(data, it, o, company());
+    return { label: it.label || r.label, description: '', qty: r.aCommander, unit: it.unit || '',
+      unitPrice: prix === null ? '' : prix || 0, vatRate: C.tauxAchatPropose(company(), it, supplierById(o.supplierId)), itemId: r.itemId };
+  });
+  const bonDesArticles = (rows, supplierId) => {
+    const o = { id: C.uid(), type: 'commandeFournisseur', number: '', status: 'brouillon', date: C.today(), dueDate: '',
+      supplierId: supplierId || '', reference: '', currency: deviseFournisseur(supplierById(supplierId)), exchangeRate: '', discountRate: 0, notes: '', createdAt: Date.now() };
+    return { ...o, lines: lignesDuBon(rows, o) };
+  };
   const ouvrirBon = o => { cfReprise = { hash: '#/commandef/new', o }; navigate('#/commandef/new'); };
   // Un article : son bon, chez le fournisseur de son dernier achat (s'il existe encore), pour ce qui manque.
   const ouvrirBonArticle = itemId => {
@@ -508,7 +513,7 @@
       const prix = t.rows.filter(r => Number(r.unitPrice) > 0), sans = t.rows.length - prix.length;
       const vente = C.round3(prix.reduce((a, r) => a + Math.max(0, r.qty) * r.unitPrice, 0));
       el.innerHTML = (voitCouts() ? chiffreS('Valeur du stock', montantU(t.value, cur), `${pl(t.count, 'article')} suivi${sPl(t.count)}, au coût moyen`, '', 'stk.value') : '')
-        + chiffreS('Sous le seuil', String(t.low), t.low ? 'à recommander — voir lesquels' : 'rien à recommander', t.low ? 'rouge' : 'vert', 'stk.min', t.low ? 'low' : '')
+        + chiffreS('À recommander', String(t.low), t.low ? 'sous le seuil ou épuisé — voir lesquels' : 'rien à recommander', t.low ? 'rouge' : 'vert', 'stk.min', t.low ? 'low' : '')
         + chiffreS('Stocks négatifs', String(t.negative), t.negative ? 'une entrée manque quelque part — voir lesquels' : 'rien d\'impossible', t.negative ? 'rouge' : '', 'stk.negative', t.negative ? 'neg' : '')
         + chiffreS('Prix de vente du stock', prix.length ? montantU(vente, cur) : '—', !prix.length ? 'aucun prix de vente fixé' : sans ? `ce qu'il rapporterait vendu — ${pl(sans, 'article')} sans prix, non compté${sPl(sans)}` : 'ce qu\'il rapporterait vendu', '');
       // Un compteur rouge qui nomme un ensemble doit l'ouvrir (7.15.0).
@@ -557,7 +562,7 @@
             ${pageEtat.rows.map(r => `<tr class="clickable ${r.negative || r.negatifDepots.length ? 'row-warn' : ''}" data-iid="${h(r.itemId)}" title="Ouvrir la fiche de l'article">
               <td><strong>${h(r.label)}</strong>${r.negative ? '<div class="small warn-text">stock négatif : une entrée manque</div>'
                 : r.negatifDepots.length ? `<div class="small warn-text">négatif dans ${r.negatifDepots.map(d => h(d.nom)).join(', ')}</div>`
-                : r.low ? '<div class="small warn-text">sous le seuil d\'alerte</div>' : ''}</td>
+                : r.low ? `<div class="small warn-text">${r.minStock ? 'sous le seuil d\'alerte' : 'épuisé'}</div>` : ''}</td>
               <td>${h(r.location) || '<span class="muted">—</span>'}</td>
               ${dep ? `<td class="r nw"><strong class="${(qDep.get(r.itemId) || 0) < 0 ? 'warn-text' : ''}">${pct(qDep.get(r.itemId) || 0)}</strong>${uniteHtml(qDep.get(r.itemId), r.unit)}</td>` : ''}
               <td class="r nw">${qtyCell(r)}</td>
@@ -1065,7 +1070,7 @@
     const brouillonChez = cle => cle ? commandesF().find(x => x.supplierId === cle && x.status === 'brouillon' && C.statutCommandeFournisseur(data, x) === 'brouillon') : null;
     const completer = (ouvert, rows) => {
       ouvert.lines = ouvert.lines || [];
-      bonDesArticles(rows, ouvert.supplierId).lines.forEach(l => { const deja = ouvert.lines.find(x => x.itemId && x.itemId === l.itemId); if (deja) deja.qty = C.round3((Number(deja.qty) || 0) + l.qty); else ouvert.lines.push(l); });
+      lignesDuBon(rows, ouvert).forEach(l => { const deja = ouvert.lines.find(x => x.itemId && x.itemId === l.itemId); if (deja) deja.qty = C.round3((Number(deja.qty) || 0) + l.qty); else ouvert.lines.push(l); });
     };
     const commanderTout = () => {
       const groupes = aCommanderParFournisseur();
@@ -1087,17 +1092,19 @@
       // Un fournisseur qui a déjà un bon en brouillon (pas encore parti) le complète : un seul bon par fournisseur (1.284.2,
       // joué à la main : le gravier commandé d'un clic, puis « tout ce qui manque », faisaient deux bons chez le même).
       let n = 0, completes = 0;
+      const sansTaux = [];
       [...groupes].filter(([cle]) => cle).forEach(([cle, rows]) => {
         const ouvert = brouillonChez(cle);
         if (ouvert) { completer(ouvert, rows); completes++; return; }
         const nouveau = bonDesArticles(rows, cle);
         nouveau.number = C.numeroSuivant(data, commandesF(), 'BCF', nouveau.date);
         commandesF().push(nouveau); n++;
+        if (C.missingRate(nouveau, company())) sansTaux.push(supplierName(cle));
       });
       save(true);
       const sans = groupes.get('');
       const fait = [n ? `${pl(n, 'bon de commande', 'bons de commande')} préparé${sPl(n)} en brouillon` : '', completes ? `${pl(completes, 'brouillon')} déjà ouvert${sPl(completes)} complété${sPl(completes)}` : ''].filter(Boolean).join(', ');
-      toast(`${fait.replace(/^./, c => c.toUpperCase())}, un bon par fournisseur : relis-les, puis envoie-les.${sans ? ` Reste ${pl(sans.length, 'article')} sans fournisseur connu : choisis-le sur ce bon.` : ''}`);
+      toast(`${fait.replace(/^./, c => c.toUpperCase())}, un bon par fournisseur : relis-les, puis envoie-les.${sansTaux.length ? ` Le taux de change reste à saisir chez ${C.liste(sansTaux)}.` : ''}${sans ? ` Reste ${pl(sans.length, 'article')} sans fournisseur connu : choisis-le sur ce bon.` : ''}`);
       if (sans) ouvrirBon(bonDesArticles(sans, '')); else { etatCF.onglet = 'commandes'; navigate('#/commandesf'); }
     };
 
@@ -1364,14 +1371,14 @@
       ${st.negative ? `<div class="banner danger" id="art-negatif"><span><b>Stock négatif</b> — d'après les pièces saisies, il en reste <b>${pct(st.qty)}</b>, ce qui est impossible. Il manque une entrée : un achat non saisi, une quantité mal recopiée, ou un stock de départ oublié. Corrige la pièce en cause plutôt que d'ajuster, sinon l'erreur restera dans les chiffres.</span></div>` : ''}
       ${st.negatifDepots.length ? `<div class="banner danger" id="art-negatif-depot"><span><b>Négatif dans un dépôt</b> — ${direNegatifDepots(st, st.unit)}, ce qui est impossible, même si le total tient${st.depotsPourvus.length ? ` (${pct(st.depotsPourvus[0].qty)}${unite(st.depotsPourvus[0].qty)} dans ${h(st.depotsPourvus[0].nom)})` : ''}. Un transfert ou une entrée manque, ou une pièce a pris le mauvais dépôt : « Transférer… » ramène la marchandise.</span></div>` : ''}
       <div class="cf-carte mg-resume" id="art-resume">${chiffreA('En stock', `${pct(st.qty)}${unite(st.qty)}`,
-          alerte && alerte.kind !== 'negatif' ? `seuil ${pct(st.minStock)} — ${alerte.aCommander > 0 ? `${pct(alerte.aCommander)} à commander` : ''}${alerte.aCommander > 0 && enCmd ? ' · ' : ''}${enCmd ? `${pct(enCmd)} en commande` : ''}` : st.minStock ? `seuil d'alerte : ${pct(st.minStock)}` : 'aucun seuil défini',
+          alerte && alerte.kind !== 'negatif' ? `${st.minStock ? `seuil ${pct(st.minStock)}` : 'épuisé'} — ${alerte.aCommander > 0 ? `${pct(alerte.aCommander)} à commander` : ''}${alerte.aCommander > 0 && enCmd ? ' · ' : ''}${enCmd ? `${pct(enCmd)} en commande` : ''}` : st.minStock ? `seuil d'alerte : ${pct(st.minStock)}` : 'aucun seuil défini',
           st.negative || (alerte && alerte.kind === 'rupture') ? 'rouge' : alerte ? 'ambre' : '', 'stk.min')
         + (voitCouts() ? chiffreA('Coût moyen pondéré', montantU(st.cmp, cur), 'recalculé à chaque entrée', '', 'stk.cmp')
         + chiffreA('Valeur du stock', montantU(Math.max(0, st.value), cur), 'au coût moyen')
         + chiffreA('Marge unitaire', montantU(marge, cur), `vendu ${C.money(st.unitPrice, cur)} HT`, marge < 0 ? 'rouge' : 'vert') : '')}</div>
       <div class="cf-carte" id="art-decide" style="padding:14px 18px"><div class="grid-2">
         <div id="art-dernier-achat"><div class="mu small">Dernier achat ${info('stk.dernierAchat')}</div>
-          ${dernier ? `<p><b>${fourn ? `<a href="#/fournisseur/${h(fourn.id)}">${h(fourn.name)}</a>` : 'Fournisseur supprimé'}</b> · ${C.money(dernier.unitCost, cur)} HT l'unité · le ${C.fmtDate(dernier.date)}
+          ${dernier ? `<p><b>${fourn ? `<a href="#/fournisseur/${h(fourn.id)}">${h(fourn.name)}</a>` : 'Fournisseur supprimé'}</b> · ${dernier.prix > 0 ? `${C.money(dernier.prix, dernier.devise)} HT l'unité` : 'sans prix'} · le ${C.fmtDate(dernier.date)}
             · <a href="${dernier.source === 'achat' ? '#/achat/' : '#/reception/'}${h(dernier.docId)}">${h(dernier.ref) || 'voir la pièce'}</a></p>`
             : `<p class="muted">Aucun achat ni réception de cet article : le premier bon de commande demandera le fournisseur.</p>`}</div>
         <div id="art-vendu"><div class="mu small">Vendu sur 12 mois ${info('stk.vendu12')}</div>
@@ -5376,10 +5383,11 @@
             <div class="stat"><div class="lbl">Coût de la paie ${info('pay.employerCost')}</div><div class="val">${C.money(res.payroll, cur)}</div><div class="sub">${res.payroll ? 'brut + charges patronales' : 'aucun bulletin sur la période'}</div></div>
             <div class="stat"><div class="lbl">Dotation aux amortissements ${info('immo.annuity')}</div><div class="val">${C.money(res.depreciation, cur)}</div><div class="sub">${res.depreciation ? 'une charge qui ne sort pas d\'argent' : 'aucun bien amorti sur la période'}</div></div>
             ${res.horsSuivi ? `<div class="stat"><div class="lbl">Marchandises sans article suivi ${info('compta.horsSuivi')}</div><div class="val">${C.money(res.horsSuivi, cur)}</div><div class="sub">achetées pour le stock, jamais entrées dans un stock suivi</div></div>` : ''}
+            ${/* (1.390.401) Ces frais comptent dans « Charges » ; passés dans le coût des articles, ils comptent à la vente. */''}${res.fraisAuStock ? `<div class="stat"><div class="lbl">Frais d'approche passés au stock ${info('buy.approche')}</div><div class="val">${C.money(-res.fraisAuStock, cur)}</div><div class="sub">retirés des charges : ils comptent quand les articles se vendent</div></div>` : ''}
             ${res.autres ? `<div class="stat"><div class="lbl">${res.autres > 0 ? 'Autres charges' : 'Autres produits'} ${info('compta.autres')}</div><div class="val">${C.money(Math.abs(res.autres), cur)}</div><div class="sub">frais bancaires, écritures diverses, cessions</div></div>` : ''}
             ${res.change ? `<div class="stat"><div class="lbl">${res.change < 0 ? 'Perte de change' : 'Gain de change'} ${info('compta.change')}</div><div class="val">${C.money(Math.abs(res.change), cur)}</div><div class="sub">règlement, avoir ou acompte à un autre taux que sa pièce</div></div>` : ''}
             <div class="stat"><div class="lbl">Résultat avant impôt</div><div class="val ${res.resultat >= 0 ? 'ok' : 'due'}">${C.money(res.resultat, cur)}</div><div class="sub">${res.marge == null ? '' : `${pct(res.marge).replace('-', '−')} % du chiffre d'affaires`}</div></div>
-            <div class="stat"><div class="lbl">Non comptés en charges</div><div class="val">${C.money(C.round3(res.stock - res.horsSuivi + res.immo), cur)}</div><div class="sub">${C.money(C.round3(res.stock - res.horsSuivi), cur)} en stock · ${C.money(res.immo, cur)} en immobilisations</div></div>
+            <div class="stat"><div class="lbl">Non comptés en charges</div><div class="val">${C.money(C.round3(res.stock - res.horsSuivi + res.fraisAuStock + res.immo), cur)}</div><div class="sub">${C.money(C.round3(res.stock - res.horsSuivi + res.fraisAuStock), cur)} en stock · ${C.money(res.immo, cur)} en immobilisations</div></div>
           </div>
           <p class="small muted mt">Sur un exercice terminé, ce résultat est celui des écritures, au millime. En cours d'année, les amortissements y sont comptés jour par jour, jusqu'à aujourd'hui (<a href="#/immos">Immobilisations</a>) et le stock par ses sorties (<a href="#/stock">Stock</a>), alors que les écritures ne les passent qu'au 31 décembre. Il n'y manque que les provisions et l'impôt. <em>À VÉRIFIER avec ton comptable.</em></p>
         </div>`;

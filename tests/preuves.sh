@@ -1410,7 +1410,7 @@ prouver "la base qui laisse un règlement changer d'achat" $M13 \
     raise exception 'un règlement ne change pas de pièce'" \
   "$AB"
 prouver "l'écran qui laisse supprimer une facture sous son avoir" modules/socle/ecrans/entreprise/app-1.js \
-  "'la pièce entière'), danger: !raison, off: !!raison," "'la pièce entière'), danger: true, off: false," \
+  "'la pièce entière'), danger: !raison && !porteFrais, off: !!raison," "'la pièce entière'), danger: true, off: false," \
   "$AP"
 prouver "un règlement fournisseur trop précis découvert seulement à l'enregistrement" modules/socle/ecrans/entreprise/app-1.js \
   '        const v = formValues($('\''#spf'\'', root));
@@ -4602,7 +4602,7 @@ prouver "une réception validée qui ne fait rien entrer en stock" modules/socle
   "    (data.receptions || []).forEach(r => {" "    ([]).forEach(r => {" \
   "$CF3"
 prouver "une réception en devise entrée en stock au prix en devise" modules/socle/moteur/core-1.js \
-  "          unitCost: toBase(r, Number(l.unitPrice) || 0, data.company || {})," "          unitCost: Number(l.unitPrice) || 0," \
+  "unitCost: fa ? fa.unitCost : toBase(r, Number(l.unitPrice) || 0, data.company || {})," "unitCost: fa ? fa.unitCost : Number(l.unitPrice) || 0," \
   "$CF3"
 prouver "une réception comptée comme une charge du mois" modules/socle/moteur/core-1.js \
   "  const SOURCES_HORS_CHARGE = ['achat', 'reception', 'depart'];" "  const SOURCES_HORS_CHARGE = ['achat', 'depart'];" \
@@ -5298,16 +5298,16 @@ prouver "une demande de remise lue comme une demande d'encours" modules/socle/ec
 RE1="un prix baissé sous celui du client compte comme une remise ; sa liste et son palier sont sa référence"
 RE2="une pièce en euros compare au prix du catalogue converti à son taux"
 prouver "une ligne hors remise comptée comme remisée" modules/socle/moteur/core-1.js \
-  "      if (!item || l.noDiscount) continue;" "      if (!item) continue;" \
+  "      if (l.noDiscount || estTitre(l)) continue;" "      if (estTitre(l)) continue;" \
   "$RE1"
 prouver "le prix du catalogue pris pour celui du client" modules/socle/moteur/core-1.js \
-  "prixArticlePour(data, item, doc.clientId, doc.date, l.qty).prix, doc, company));" "item.unitPrice, doc, company));" \
+  "prixArticlePour(data, item, doc.clientId, doc.date, l.qty).prix, doc, company)) : 0;" "item.unitPrice, doc, company)) : 0;" \
   "$RE1"
 prouver "le prix en dinars comparé à un prix en euros" modules/socle/moteur/core-1.js \
-  "      const ref = Number(prixDuCatalogue(prixArticlePour(data, item, doc.clientId, doc.date, l.qty).prix, doc, company));" "      const ref = Number(prixArticlePour(data, item, doc.clientId, doc.date, l.qty).prix);" \
+  "      const ref = item ? Number(prixDuCatalogue(prixArticlePour(data, item, doc.clientId, doc.date, l.qty).prix, doc, company)) : 0;" "      const ref = item ? Number(prixArticlePour(data, item, doc.clientId, doc.date, l.qty).prix) : 0;" \
   "$RE2"
 prouver "la remise globale oubliée sur un prix baissé" modules/socle/moteur/core-1.js \
-  "      const net = (Number(l.unitPrice) || 0) * (1 - globale / 100);" "      const net = (Number(l.unitPrice) || 0);" \
+  "* (1 - propre / 100) * (1 - globale / 100);" "* (1 - propre / 100);" \
   "$RE1"
 prouver "le serveur qui ne voit que la remise globale" serveur/v10/accords.ts \
   "  const taux = Math.round(effective.taux * 100);" "  const taux = Math.round(Number(piece.discountRate) * 100);" \
@@ -17943,7 +17943,7 @@ prouver 'la commande fournisseur qui laisse « Aucun résultat » et rien d'"'"'
   "search: 'Rechercher : nom, contact, MF…', ro: figee })}</div>" \
   'une commande fournisseur crée son fournisseur sans quitter la pièce, et le prend'
 prouver 'le fournisseur créé depuis la commande qui n'"'"'y est pas choisi' modules/socle/ecrans/entreprise/app-1.js \
-  'cfFournisseur.setItems(fournisseursCF(), sup.id); o.supplierId = sup.id; touch();' \
+  'cfFournisseur.setItems(fournisseursCF(), sup.id); prendreFournisseur(sup.id);' \
   'cfFournisseur.setItems(fournisseursCF()); touch();' \
   'une commande fournisseur crée son fournisseur sans quitter la pièce, et le prend'
 prouver 'le seul bouton « Renseigner son RIB… » qui ouvre le compte sous le nom du salarié' modules/personnel/ecrans/entreprise/paie.js \
@@ -24347,10 +24347,10 @@ prouver 'stock 1.284 a : « À commander » oublie le stock à atteindre' module
   'const cible = Math.max(Number(it.stockCible) || 0, Math.max(Number(r.minStock) || 0, 1));' 'const cible = Math.max(Number(r.minStock) || 0, 1);' \
   'jusqu'"'"'au stock à atteindre ; sans lui, jusqu'"'"'au seuil (la règle inconnue ne fait rien)'
 prouver 'stock 1.284 b : le fournisseur du plus ancien achat' modules/socle/moteur/core-1.js \
-  'String(b.date || '"'"''"'"').localeCompare(String(a.date || '"'"''"'"'))' 'String(a.date || '"'"''"'"').localeCompare(String(b.date || '"'"''"'"'))' \
+  ': date < avant.date || (date === avant.date' ': date > avant.date || (date === avant.date' \
   'le fournisseur de l'"'"'entrée la plus récente, à son prix HT, pas le premier venu'
 prouver 'stock 1.284 c : le prix du bon compte la TVA non déductible' modules/socle/moteur/core-1.js \
-  'const prix = (!p.currency || p.currency === base) && l && Number(l.unitPrice) > 0 ? round3(Number(l.unitPrice)) : m.unitCost;' 'const prix = m.unitCost;' \
+  'missingRate(p, co) ? 0 : toBase(p, prix, co)' 'missingRate(p, co) ? 0 : toBase(p, prix * (l.deductible === false ? 1 + Number(l.vatRate) / 100 : 1), co)' \
   'la TVA non déductible n'"'"'entre pas dans le prix du bon suivant ; un achat en devise donne le coût en dinars'
 prouver 'stock 1.284 d : « Vendu sur 12 mois » oublie la remise globale' modules/socle/moteur/core-2.js \
   'ht = round3(ht + sign * toBase(d, round3(l.ht * factor), company));' 'ht = round3(ht + sign * toBase(d, l.ht, company));' \
@@ -30738,11 +30738,11 @@ prouver $'depart-dit-en-tete' modules/personnel/ecrans/entreprise/paie.js $'e.en
 prouver $'graphique-lettres-droites' modules/socle/ecrans/entreprise/app-1.js $'t.style.transform = Math.abs(k - 1) < 0.01 ? \'\' : `scaleX(${k.toFixed(4)})`;' $'t.style.transform = \'\';' $'la boulangerie revend son vieux four : « Vendu HT » est le chiffre d\'affaires du comptable, la revente est dite à part'
 prouver $'montants-verses-en-colonne' modules/personnel/styles/paie.css $'#dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr) 130px 120px 210px; }' $'#dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr) minmax(110px, auto) minmax(120px, auto) minmax(190px, auto); }' $'la fiche d\'une arrivée, ce que tu verses et quand, l\'année par poste'
 prouver $'conges-du-mois-du-bulletin' modules/personnel/ecrans/entreprise/paie.js $'C.leaveBalance(data, slip.employeeId, y, finM < C.today() ? finM : C.today())' $'C.leaveBalance(data, slip.employeeId, y)' $'le bulletin lit les congés acquis à la fin de SON mois, jamais au jour où on le relit'
-prouver $'cmp-apres-avoir' modules/socle/moteur/core-1.js $'else if (round3(unit) !== round3(cmp)) cmp = round3(value / qty);' $'else if (false) cmp = round3(value / qty);' $'la sortie au prix de l\'avoir recalcule le coût moyen, et l\'entrée suivante tombe juste'
+prouver $'cmp-apres-avoir' modules/socle/moteur/core-1.js $'else if (round3(unit) !== round3(cmp)) { value = Math.max(0, value); cmp = round3(value / qty); }' $'else if (false) cmp = round3(value / qty);' $'la sortie au prix de l\'avoir recalcule le coût moyen, et l\'entrée suivante tombe juste'
 prouver $'origine-avoir-fournisseur' modules/socle/moteur/core-1.js $'(mv && mv.avoirFournisseur ? \'Avoir fournisseur\' :' $'(mv && false ? \'Avoir fournisseur\' :' $'la ligne d\'un avoir fournisseur se nomme « Avoir fournisseur », un achat reste « Achat »'
 prouver $'achat-cree-son-article' modules/socle/ecrans/entreprise/app-1.js $'search: \'Rechercher dans le catalogue…\', add: \'+ Nouvel article\' })' $'search: \'Rechercher dans le catalogue…\' })' $'au Stock, « Choisir dans le Catalogue » ouvre le choix, puis la fiche suivie en stock, le curseur dans le stock de départ'
-prouver $'achat-dernier-prix' modules/socle/ecrans/entreprise/app-1.js $'const coutDeBase = it => dernierPrixAchat(it) ?? (' $'const coutDeBase = it => null ?? (' $'(1.387.55, ENTACHATS-19) un article suivi en stock se propose à l\'achat au prix du dernier achat, pas au coût de sa fiche'
-prouver $'commande-dernier-prix' modules/socle/ecrans/entreprise/app-1.js $'return d && Number(d.unitCost) > 0 ? Number(d.unitCost) : (Number(it.unitCost) || 0); };' $'return (Number(it.unitCost) || 0); };' $'(1.387.55, ENTACHATS-19) un article suivi en stock se propose à l\'achat au prix du dernier achat, pas au coût de sa fiche'
+prouver $'achat-dernier-prix' modules/socle/ecrans/entreprise/app-1.js $'const coutCatalogue = it => { const v = C.prixAchatPropose(data, it, p, company());' $'const coutCatalogue = it => { const v = C.prixDuCatalogue(it.unitCost || \'\', p, company());' $'(1.387.55, ENTACHATS-19) un article suivi en stock se propose à l\'achat au prix du dernier achat, pas au coût de sa fiche'
+prouver $'commande-dernier-prix' modules/socle/ecrans/entreprise/app-1.js $'const prixCommandeIci = it => { const v = C.prixAchatPropose(data, it, o, company());' $'const prixCommandeIci = it => { const v = C.prixDuCatalogue(it.unitCost || \'\', o, company());' $'(1.387.55, ENTACHATS-19) un article suivi en stock se propose à l\'achat au prix du dernier achat, pas au coût de sa fiche'
 prouver $'commande-recue-sans-annuler' modules/socle/ecrans/entreprise/app-1.js $"!['demande', 'brouillon', 'annulée'].includes(s)).map(s => { const mot = recue" $"!['demande', 'brouillon'].includes(s)).map(s => { const mot = recue" $'(1.387.56, ENTACHATS-11) une commande reçue en partie ne s\'« annule » plus : la solder demande, en nommant le reste ; la liste n\'engage que ce reste'
 prouver $'commande-solder-demande' modules/socle/ecrans/entreprise/app-1.js $"e.target.value === 'soldée' && o.status !== 'soldée' && suivi" $"e.target.value === 'soldée' && o.status !== 'soldée' && false" $'(1.387.56, ENTACHATS-11) une commande reçue en partie ne s\'« annule » plus : la solder demande, en nommant le reste ; la liste n\'engage que ce reste'
 prouver $'commande-engage-le-reste' modules/socle/moteur/core-2.js $'qty: s.lignes[i] ? s.lignes[i].reste : 0 }));\n    return toBase' $'qty: Number(l.qty) || 0 }));\n    return toBase' $'15 sacs de farine reçus sur 40, le sucre entier : restent 25 × 62,500'
@@ -31767,9 +31767,9 @@ prouver $'l5-es8-ce-que-ton-comptable-lit' modules/socle/ecrans/entreprise/app-1
   $'en Essentiel, la paie et la comptabilité complète se lisent sans se créer ; passée à Complet, tout s\'ouvre'
 
 # 1.388.29 — les achats (issue 17) : le prix d'achat, la date, le téléphone, la commande partie, le transfert, les lots et les inventaires.
-prouver $'l6-ea19-pas-le-prix-de-vente' modules/socle/ecrans/entreprise/app-1.js \
-  $'const coutDeBase = it => dernierPrixAchat(it) ?? (Number(it.unitCost) > 0 ? Number(it.unitCost) : \'\');' \
-  $'const coutDeBase = it => dernierPrixAchat(it) ?? (Number(it.unitCost) || Number(it.unitPrice) || 0);' \
+prouver $'l6-ea19-pas-le-prix-de-vente' modules/socle/moteur/core-1.js \
+  $'return base ? prixDuCatalogue(base, doc, co) : \'\';' \
+  $'return prixDuCatalogue(base || Number(it.unitPrice) || 0, doc, co);' \
   $'(1.387.55, ENTACHATS-19) un article suivi en stock se propose à l\'achat au prix du dernier achat, pas au coût de sa fiche'
 prouver $'l6-ea17-changer-la-date' modules/socle/ecrans/entreprise/app-1.js \
   $'if (changer) $(\'#chg-date\', root).onclick' \
@@ -33539,8 +33539,8 @@ V10I1="la marchandise reçue par une réception n'est pas « sans article suivi 
 V10I2="une marge sur coûts variables négative n'est pas « aucune vente »"
 V10I3="un achat daté d'un mois dont la TVA est échue le sait ; le mois en cours et le mois dont l'échéance vient, non"
 V10I4="l'attestation d'un règlement partiel dit le brut réglé, sur lequel la retenue a porté"
-prouver 'v10 1.390.86 a : la réception passe en charge' modules/socle/moteur/core-2.js \
-  "      + recuesSuivies(data, company, period));" "      );" \
+prouver 'v10 1.390.86 a : la réception passe en charge' modules/socle/moteur/core-1.js \
+  "facturees: receptionsFacturees(data, toIso, new Map()).enRoute, frais: 0 };" "facturees: 0, frais: 0 };" \
   "$V10I1"
 prouver 'v10 1.390.86 b : une marge négative se dit « aucune vente »' modules/socle/ecrans/entreprise/app-1.js \
   "      \$('#mg-body').innerHTML = b.breakEven == null && b.revenue > 0" "      \$('#mg-body').innerHTML = false" \
@@ -34620,7 +34620,7 @@ prouver $'v10 1.390.179 : le mandat dessine dans les Parametres' modules/socle/e
 # (1.390.180) DIR-20 : la commande fournisseur dit ce qui manque avant d'enregistrer
 V10CX1=$'une commande neuve porte « Avant d\'enregistrer », relu à chaque saisie et au choix du fournisseur'
 prouver 'v10 1.390.180 : avant d enregistrer une commande' modules/socle/ecrans/entreprise/app-1.js \
-  'onPick: v => { o.supplierId = v; touch(); avantCF(); }' 'onPick: v => { o.supplierId = v; touch(); }' \
+  'prendreDevise(d); else dessinerLignes();' 'prendreDevise(d);' \
   "$V10CX1"
 # (1.390.181) DIR-22 : une place pour chaque colonne, une forme pour le signe moins
 V10CY1=$'dans les listes de pièces, le client et la date viennent avant l\'échéance, la référence ou la validité'
@@ -35192,16 +35192,16 @@ prouver $'V16S : la feuille de comptage sans référence' modules/socle/ecrans/e
 
 # (1.390.360, essai C) Les frais d'approche (douane, FODEC, transit) dans le coût de revient de l'achat qu'ils concernent.
 prouver $'V16T : les frais d approche n entrent pas dans le coût du stock' modules/socle/moteur/core-1.js \
-  $'            + (approche.get(i) || 0) / Math.abs(qty)),' $'            + 0),' \
+  $'            + (approche.get(i) || 0) / Math.abs(qty))),' $'            + 0)),' \
   $'la quittance de douane et le transit montent le coût de revient'
 prouver $'V16U : la TVA récupérable du transitaire comptée dans le coût de revient' modules/socle/moteur/core-1.js \
-  $'montant: coutAchat(purchaseTotals(f, data.company || {})) }));' $'montant: purchaseTotals(f, data.company || {}).base.totalTTC }));' \
+  $'montant: montantDesFrais(f, data) }));' $'montant: purchaseTotals(f, data.company || {}).base.totalTTC }));' \
   $'la quittance de douane et le transit montent le coût de revient'
 prouver $'V16V : le reste de l arrondi des frais perdu' modules/socle/moteur/core-1.js \
   $'      const part = k === lignes.length - 1 ? round3(reste) : round3(' $'      const part = k === lignes.length - 1 && false ? round3(reste) : round3(' \
   $'trois lignes égales et 100,000 de frais'
 prouver $'V16W : la facture de frais ne se rattache pas depuis le résumé' modules/socle/ecrans/entreprise/app-1.js \
-  $'                p.approchePour = v;\n                if (!persist())' $'                if (!persist())' \
+  $'                C.rattacherFrais(data, p, v);' $'' \
   $'Walid rattache la quittance de douane'
 prouver $'V16X : l achat ne dit pas ses frais d approche' modules/socle/ecrans/entreprise/app-1.js \
   $'      </dl>${approcheRecueHtml()}`;' $'      </dl>`;' \
@@ -38198,9 +38198,9 @@ prouver $'V28ZH — le dernier taux se pose tout seul' modules/socle/ecrans/entr
   $'            if (reprendre) reprendre.onclick = () => {' \
   $'            if (reprendre) mettre(\'exchangeRate\', tx.value = tauxLu(vieuxTaux.exchangeRate)); if (reprendre) reprendre.onclick = () => {' \
   $'(Y12) le devis en euros : la ligne posée sans taux prend son prix quand la bulle se ferme, sans déranger le prix tapé ni le curseur'
-prouver $'V28ZI — une commande en euros recopie le coût en dinars' modules/socle/ecrans/entreprise/app-1.js \
-  $'return v ? C.prixDuCatalogue(v, o, company()) : 0; };' \
-  $'return v; };' \
+prouver $'V28ZI — une commande en euros recopie le coût en dinars' modules/socle/moteur/core-1.js \
+  $'return base ? prixDuCatalogue(base, doc, co) : \'\';' \
+  $'return base || \'\';' \
   $'(Y12) l\'achat et la commande fournisseur en euros : le coût en dinars se convertit, il ne se recopie pas'
 prouver $'V28ZJ — un contrat ne propose pas le catalogue' modules/socle/ecrans/entreprise/app-1.js \
   $'          $$(\'tr:not(.rl-titre) input[data-k=label]\', body).forEach(el => suggererCatalogue(el, {' \
@@ -40522,6 +40522,189 @@ prouver $'V46I — la Banque propose une écriture contre-passée sans dire pour
   $'c.annulee ? \'contre-passée, et le relevé porte aussi la ligne inverse\' : niveau' $'niveau' \
   $'le chèque impayé se confirme ligne par ligne'
 
+# 1.390.401 — une importation jouée de bout en bout : le dernier prix, l'article créé, les colonnes, la remise d'une ligne, le seuil
+prouver $'V52A — le dernier prix en dollars repasse par le dinar' modules/socle/moteur/core-1.js \
+  $'if (d && d.prix > 0 && d.devise === normCurrency((doc && doc.currency) || co.currency || \'DT\')) return d.prix;' \
+  $'' \
+  $'10 dollars payés se reproposent à 10 dollars, sans les frais d\'approche et quel que soit le cours'
+prouver $'V52B — la réception reprend la main sur sa facture' modules/socle/moteur/core-1.js \
+  $'else if (facturees.has(`${p.id}/${c.id}`)) return;' \
+  $'else if (false) return;' \
+  $'la dernière ligne d\'achat fait foi : la facture d\'une réception, pas le prix de la commande ; ni un avoir, ni un échantillon offert'
+prouver $'V52C — dix dollars écrits dix dinars sur la fiche' modules/socle/moteur/core-1.js \
+  $'unitCost: missingRate(p, co) ? 0 : toBase(p, Number(l.unitPrice) || 0, co),' \
+  $'unitCost: Number(l.unitPrice) || 0,' \
+  $'son coût est en dinars, et le 0 % d\'une importation n\'est pas sa TVA de vente'
+prouver $'V52D — le 0 % d\'une importation devient la TVA de vente' modules/socle/moteur/core-1.js \
+  $'vatRate: dehors && !(Number(l.vatRate) > 0) ? defaultVat(co) : Number(l.vatRate) || 0 };' \
+  $'vatRate: Number(l.vatRate) || 0 };' \
+  $'son coût est en dinars, et le 0 % d\'une importation n\'est pas sa TVA de vente'
+prouver $'V52E — « Stock max » entre en stock' modules/socle/moteur/core-2.js \
+  $'if (borne !== null) return borne;' \
+  $'' \
+  $'« Stock max » est le stock à atteindre, « Unité stock » une unité : la quantité reste la quantité'
+prouver $'V52F — un minimum de commande devient un coût' modules/socle/moteur/core-2.js \
+  $'return deCote ? \'\' : null;' \
+  $'return null;' \
+  $'ce que la fiche n\'a pas reste de côté, et se dit : ni coût, ni prix, ni nom'
+prouver $'V52G — la remise d\'une ligne passe sans accord' modules/socle/moteur/core-1.js \
+  $'propre = Number(l.discount) || 0;' \
+  $'propre = 0;' \
+  $'(1.390.401) la remise d\'une ligne compte, avec ou sans article du catalogue'
+prouver $'V52H — un stock à atteindre sans seuil ne propose rien' modules/socle/moteur/core-1.js \
+  $'low: r.qty >= 0 && (min > 0 || Number(item.stockCible) > 0) && r.qty <= min,' \
+  $'low: r.qty >= 0 && min > 0 && r.qty <= min,' \
+  $'un stock à atteindre sans seuil : l\'article se recommande quand il n\'en reste plus, pas avant'
+
+# 1.390.401 — le coût d'une marchandise importée : le prix de la facture, les frais à leur date, et le filet au hasard
+prouver $'V52I — la réception garde le prix et le cours de la commande' modules/socle/moteur/core-1.js \
+  $'unitCost: fa ? fa.unitCost : toBase(' \
+  $'unitCost: toBase(' \
+  $'reçue puis facturée : le prix et le cours de la facture, puis les frais, chacun à sa date'
+prouver $'V52J — les frais de novembre réécrivent le coût des ventes d\'octobre' modules/socle/moteur/core-1.js \
+  $'stockMovements(data, null, toIso).forEach(m => { if (!parArticle.has(m.itemId)) parArticle.set(m.itemId, []); parArticle.get(m.itemId).push(m); });' \
+  $'stockMovements(data, null).filter(m => !toIso || m.date <= toIso).forEach(m => { if (!parArticle.has(m.itemId)) parArticle.set(m.itemId, []); parArticle.get(m.itemId).push(m); });' \
+  $'le transit de novembre ne change pas octobre : novembre porte sa part des lampes déjà vendues'
+prouver $'V52K — la douane de janvier dans l\'écriture du 31 décembre' modules/socle/moteur/core-1.js \
+  $'const fin = stockEnValeur(data, `${y}-12-31`).valeur;' \
+  $'const fin = round3(rangees.reduce((s2, rows) => s2 + Math.max(0, (rows.filter(r => r.date <= `${y}-12-31`).pop() || { valueAfter: 0 }).valueAfter), 0));' \
+  $'l\'écriture d\'inventaire et l\'état du stock au 31/12 disent le même chiffre : la douane de janvier n\'entre dans aucun'
+prouver $'V52L — les 2 pièces manquantes emportent leur part des frais' modules/socle/moteur/core-1.js \
+  $'porte = attend ? Math.max(g.qty, g.recu) : g.recu;' \
+  $'porte = Math.max(g.qty, g.recu);' \
+  $'98 reçues pour 100 facturées : les 98 portent tous les frais, les 2 manquantes sont une charge'
+prouver $'V52M — la première réception porte les frais de la seconde' modules/socle/moteur/core-1.js \
+  $'porte = attend ? Math.max(g.qty, g.recu) : g.recu;' \
+  $'porte = g.recu;' \
+  $'deux réceptions pour une facture : la seconde attend sa part, la première ne porte pas tout'
+prouver $'V52N — la part d\'un article non suivi portée par les autres' modules/socle/moteur/core-1.js \
+  $'.filter(x => x.au === \'stock\' && x.qty > 0);' \
+  $'.filter(x => x.au === \'stock\' && x.qty > 0 && x.suivi);' \
+  $'une ligne ajoutée à la facture d\'une réception ne porte que sa part ; un article non suivi garde la sienne en charge'
+prouver $'V52O — des frais rattachés après coup changent un mois clôturé' modules/socle/moteur/core-1.js \
+  $'if (achatId && isClosedDate(data, f.date)) f.approcheDepuis' \
+  $'if (false) f.approcheDepuis' \
+  $'rattachés quand leur mois est déjà clôturé, les frais comptent au premier jour ouvert'
+prouver $'V52P — l\'affaire compte deux fois les frais d\'approche' modules/socle/moteur/core-1.js \
+  $'const auStock = round3(out.cout * partDesFraisAuStock(data, p));' \
+  $'const auStock = 0;' \
+  $'une affaire qui porte l\'achat, ses frais et ses ventes ne compte les frais qu\'une fois'
+prouver $'V52Q — le stock de décembre perdu au 1er janvier' modules/socle/moteur/core-2.js \
+  $'inv.departs.concat(inv.variations).forEach(x => noter(x.date));' \
+  $'void inv;' \
+  $'un stock de départ saisi au 31 décembre, avant la première pièce, est repris au 1er janvier'
+prouver $'V52R — un coût moyen sous zéro' modules/socle/moteur/core-1.js \
+  $'{ value = Math.max(0, value); cmp = round3(value / qty); }' \
+  $'cmp = round3(value / qty);' \
+  $'un stock ne vaut jamais moins que zéro : rendu plus cher que ce qui reste, ou après un avoir du transitaire'
+prouver $'V52S — la marchandise en mer passe en charge' modules/socle/moteur/core-1.js \
+  $'if (attend) enRoute +=' \
+  $'if (false) enRoute +=' \
+  $'sur 300 dossiers au hasard, le résultat simplifié de l\'année, le livre et l\'état du stock disent le même chiffre'
+prouver $'V52T — le résultat du mois lit la facture qui viendra' modules/socle/moteur/core-1.js \
+  $'if (p.kind === \'acompte\' || p.kind === \'avoir\' || (toIso && p.date > toIso) || !(p.lines' \
+  $'if (p.kind === \'acompte\' || p.kind === \'avoir\' || !(p.lines' \
+  $'sur 120 dossiers au hasard, aucun mois passé ne change quand une pièce datée d\'après arrive'
+prouver $'V52U — les frais n\'entrent pas dans une réception' modules/socle/moteur/core-1.js \
+  $'prix + g.frais / porte)), prix,' \
+  $'prix)), prix,' \
+  $'reçue et facturée le même jour, une marchandise coûte ce que coûte l\'achat saisi directement'
+
+# 1.390.401 — la marge d'une vente part du coût moyen
+prouver $'V52Z1 — la ligne de vente recopie le coût de la fiche' modules/socle/moteur/core-1.js \
+  $'(coutDeLArticle(data, item).source === \'moyen\' ? \'\' : (item && item.unitCost) || \'\');' \
+  $'((item && item.unitCost) || \'\');' \
+  $'l\'article qui a du stock ne reçoit plus la copie de sa fiche : la ligne lit le coût moyen'
+prouver $'V52Z2 — un devis déjà fait garde la copie de la fiche' modules/socle/moteur/core-1.js \
+  $'if (!doc || doc.type === \'avoir\' || (doc.type' \
+  $'if (true || doc.type === \'avoir\' || (doc.type' \
+  $'un devis ou un brouillon déjà fait se lit au coût moyen ; une facture émise ne bouge pas, ni un coût tapé'
+prouver $'V52Z3 — la marge d\'une facture émise change' modules/socle/moteur/core-1.js \
+  $'|| (doc.type === \'facture\' && doc.status !== \'brouillon\')) return false;' \
+  $') return false;' \
+  $'un devis ou un brouillon déjà fait se lit au coût moyen ; une facture émise ne bouge pas, ni un coût tapé'
+prouver $'V52Z4 — l\'émission fige la copie de la fiche' modules/socle/moteur/core-1.js \
+  $'const recopie = coutRecopie(l, data, doc, company);' \
+  $'const recopie = false;' \
+  $'à l\'émission, la ligne fige le coût moyen du jour, pas la copie de la fiche ; dans une autre devise aussi'
+
+# 1.390.401 — les mêmes gestes, à l'écran
+prouver $'V52W1 — la commande du fournisseur en dollars naît en dinars' modules/socle/ecrans/entreprise/app-1.js \
+  $'currency: deviseFournisseur(supplierById(parts[1])), exchangeRate: \'\', discountRate: 0,' \
+  $'currency: company().currency, exchangeRate: \'\', discountRate: 0,' \
+  $'la commande prend la devise du fournisseur, le dernier prix en dollars et 0 % de TVA ; sans taux, elle attend'
+prouver $'V52W2 — le fournisseur choisi ne change pas la devise' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (suivait && C.normCurrency(d) !== C.normCurrency(cur)) prendreDevise(d); else dessinerLignes();' \
+  $'void suivait; void d; dessinerLignes();' \
+  $'la commande prend la devise du fournisseur, le dernier prix en dollars et 0 % de TVA ; sans taux, elle attend'
+prouver $'V52W3 — la fiche dit le dernier achat en dinars' modules/socle/ecrans/entreprise/app-2.js \
+  $'C.money(dernier.prix, dernier.devise)' \
+  $'C.money(dernier.unitCost, cur)' \
+  $'la commande prend la devise du fournisseur, le dernier prix en dollars et 0 % de TVA ; sans taux, elle attend'
+prouver $'V52W4 — les alertes ajoutent des dinars au bon en dollars' modules/socle/ecrans/entreprise/app-2.js \
+  $'lignesDuBon(rows, ouvert).forEach(' \
+  $'lignesDuBon(rows, { ...ouvert, currency: company().currency }).forEach(' \
+  $'« Commander tout ce qui manque » complète le bon en dollars en dollars ; un stock à atteindre sans seuil se propose à zéro'
+prouver $'V52W5 — l\'article créé depuis la ligne prend 20 dinars de coût' modules/socle/ecrans/entreprise/app-1.js \
+  $'...C.articleDUneLigneAchat(l, p, company(), supplierById(p.supplierId))' \
+  $'tracked: l.destination === \'stock\', unitCost: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0' \
+  $'l\'article créé depuis une ligne en dollars : son coût en dinars, sa TVA de vente, et la ligne garde son prix'
+prouver $'V52W6 — les frais d\'un mois clôturé ne se rattachent plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (clos) { C.rattacherFrais(data, purchaseById(p.id), v); save(true); }\n                else if (!persist())' \
+  $'if (!persist())' \
+  $'la marchandise reçue porte ses frais ; ceux d\'un mois clôturé comptent au premier jour ouvert, et l\'écran le dit'
+prouver $'V52W7 — « ses articles la portent » quand rien ne se répartit' modules/socle/ecrans/entreprise/app-1.js \
+  $': !C.partDesFraisAuStock(data, p) ?' \
+  $': false ?' \
+  $'la marchandise reçue porte ses frais ; ceux d\'un mois clôturé comptent au premier jour ouvert, et l\'écran le dit'
+prouver $'V52W8 — l\'encadré promet une répartition qui n\'existe pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'${lignes.some(x => x.suivi)\n' \
+  $'${true\n' \
+  $'la marchandise reçue porte ses frais ; ceux d\'un mois clôturé comptent au premier jour ouvert, et l\'écran le dit'
+prouver $'V52W9 — la copie du transit recharge le conteneur' modules/socle/ecrans/entreprise/app-1.js \
+  $'    C.rattacherFrais(data, copy, \'\');\n' \
+  $'' \
+  $'dupliquer la facture du transitaire ne recharge pas le conteneur ; son avoir le suit ; rendre des lampes reçues les sort du stock'
+prouver $'V52WA — l\'avoir du transitaire oublie l\'achat' modules/socle/ecrans/entreprise/app-1.js \
+  $'          p.approchePour = vise.approchePour || \'\';\n' \
+  $'' \
+  $'dupliquer la facture du transitaire ne recharge pas le conteneur ; son avoir le suit ; rendre des lampes reçues les sort du stock'
+prouver $'V52WB — les lampes reçues puis rendues restent en stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'          p.lines = (vise.lines || []).map(C.copieLigneAchat);' \
+  $'          p.lines = deepCopy(vise.lines || []);' \
+  $'dupliquer la facture du transitaire ne recharge pas le conteneur ; son avoir le suit ; rendre des lampes reçues les sort du stock'
+prouver $'V52WC — la fiche compte sa marge sur le coût écrit' modules/socle/ecrans/entreprise/app-1.js \
+  $'pa = moyen || Number(v.unitCost) || 0;' \
+  $'pa = Number(v.unitCost) || 0;' \
+  $'la marge part du coût moyen : la fiche le dit, le calcul du prix aussi, et la ligne d\'une facture ne recopie plus la fiche'
+prouver $'V52WD — « Calculer le prix… » part du coût écrit' modules/socle/ecrans/entreprise/app-1.js \
+  $'prixCalculForm({ cout: moyen || Number(v.unitCost) || \'\',' \
+  $'prixCalculForm({ cout: Number(v.unitCost) || \'\',' \
+  $'la marge part du coût moyen : la fiche le dit, le calcul du prix aussi, et la ligne d\'une facture ne recopie plus la fiche'
+prouver $'V52WE — la ligne d\'une facture recopie le coût de la fiche' modules/socle/ecrans/entreprise/app-1.js \
+  $'cout = C.coutPourLigne(data, it), cu = C.prixDuCatalogue(cout, doc, company());' \
+  $'cout = it.unitCost || \'\', cu = C.prixDuCatalogue(cout, doc, company());' \
+  $'la marge part du coût moyen : la fiche le dit, le calcul du prix aussi, et la ligne d\'une facture ne recopie plus la fiche'
+
+# 1.390.401 — le vrai coût pour chaque rôle, et l'achat qui porte la douane
+prouver $'V52X1 — le commercial lit un coût moyen sans la douane' serveur/v10/droits.ts \
+  $'\'fees\', \'approchePour\', \'approcheDepuis\', \'receptions\']' $'\'receptions\']' \
+  $'le magasinier et le commercial lisent le même stock que la gérante'
+prouver $'V52X2 — la réception reste au prix de la commande chez le commercial' serveur/v10/droits.ts \
+  $'pieceCout: [\'currency\', \'exchangeRate\', \'orderId\'], ligneCout: [\'unitPrice\', \'ligneCommande\']' $'pieceCout: [\'currency\', \'exchangeRate\'], ligneCout: [\'unitPrice\']' \
+  $'le magasinier et le commercial lisent le même stock que la gérante'
+prouver $'V52X3 — le numéro du bon de réception part avec le coût' serveur/v10/droits.ts \
+  $'garderSeulement(r, [\'id\'])' $'r' \
+  $'le magasinier et le commercial lisent le même stock que la gérante'
+prouver $'V52X4 — le serveur supprime un achat qui porte la douane' serveur/v10/achats.ts \
+  $'if (frais) throw new Refus(\'v10.achat_porte_frais\'' $'if (false && frais) throw new Refus(\'v10.achat_porte_frais\'' \
+  $'un achat dont une facture de transit augmente le coût ne se supprime pas'
+prouver $'V52X5 — l\'écran envoie la suppression sans rien dire' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (frais.length) {\n' $'      if (false) {\n' \
+  $'l\'achat qui porte la douane ne se supprime pas'
+prouver $'V52X6 — « Ouvrir TR-7 » n\'ouvre rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (r === \'a\') navigate(\'#/achat/\' + f.id);' $'if (r === \'a\') return;' \
+  $'l\'achat qui porte la douane ne se supprime pas'
 # (1.390.400, V46) Deux détails du téléphone, vus en dessinant « Scanner ».
 prouver $'V46J — à l\'inventaire, la rangée de boutons collée en bas cache les articles' web/public/plateforme/telephone.css \
   $'  #st-body .inv-barre > :is(#inv-clear, #inv-import), #st-body :is(#inv-intro, #inv-rien) { display: none; }' $'' \

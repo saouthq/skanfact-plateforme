@@ -381,7 +381,7 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-11-frais-approche.png') });
     await p.evaluate(() => { location.hash = '#/achat/p1'; });
     const recu = p.locator('#ac-approche-recue');
-    await expect.poll(async () => net(await recu.innerText().catch(() => '')), { timeout: 15_000 }).toContain('Frais d\'approche : 412,600 DT, QD-88 (Transit Sfax).');
+    await expect.poll(async () => net(await recu.innerText().catch(() => '')), { timeout: 15_000 }).toContain('Frais d\'approche : 412,600 DT, QD-88 (Transit Sfax, 412,600 DT).');
     // 17,385 + 412,600 / 120 = 20,823 l'unité (une seule ligne en stock : elle prend tout).
     expect(net(await recu.innerText())).toContain('Disjoncteur 16 A : 17,385 DT → 20,823 DT l\'unité');
     // Lu, pas seulement écrit : le bloc se voit sous le résumé de l'achat (le résumé cachait tout ce qui le suivait).

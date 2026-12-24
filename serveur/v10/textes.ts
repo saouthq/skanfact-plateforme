@@ -90,6 +90,7 @@ declarerTextes({
   'v10.achat_lie_devise': 'l\'achat {numero} se rattache à une pièce en {devise} : un avoir ou un acompte se rattache à une pièce de SA devise. Rien n\'a été enregistré',
   'v10.achat_lie_nature': 'l\'achat {numero} se rattache à une pièce qui n\'est ni une facture ni une dépense : rien n\'a été enregistré',
   'v10.achat_rattache': 'un avoir ou un acompte est rattaché à cet achat : détache-le (ou supprime-le) d\'abord, puis supprime l\'achat. Rien n\'a été supprimé',
+  'v10.achat_porte_frais': 'la facture {numero} ajoute ses frais au coût de cet achat : détache-la d\'abord, puis supprime l\'achat. Rien n\'a été supprimé',
   'v10.emise_ne_se_modifie_plus': 'la facture {numero} est émise : elle ne se modifie plus, on la corrige par un avoir',
   'v10.exemple_reserve': 'ce réglage est posé par SkanFact pour l\'entreprise d\'essai seulement : rien n\'a été enregistré',
   'v10.pieces_a_la_racine': 'les pièces de vente s\'enregistrent une à une, pour que chacune soit contrôlée : rien n\'a été enregistré',

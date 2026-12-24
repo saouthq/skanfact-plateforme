@@ -75,7 +75,7 @@ describe('le Stock dans la nouvelle DA', () => {
     expect(chiffres).toHaveLength(4);
     // Au coût de départ : 4 × 9,250 + 60 × 6,375 + 12 × 9,600 = 37 + 382,5 + 115,2 = 534,700.
     expect(chiffres[0]).toBe('Valeur du stock i 534,700 DT 3 articles suivis, au coût moyen');
-    expect(chiffres[1]).toBe('Sous le seuil i 1 à recommander — voir lesquels');
+    expect(chiffres[1]).toBe('À recommander i 1 sous le seuil ou épuisé — voir lesquels');
     expect(chiffres[2]).toBe('Stocks négatifs i 0 rien d\'impossible');
     // 4 × 18,500 + 60 × 12,750 = 839,000 ; la planche, sans prix, est dite à part.
     expect(chiffres[3]).toBe('Prix de vente du stock 839,000 DT ce qu\'il rapporterait vendu — 1 article sans prix, non compté');

@@ -27,7 +27,7 @@ import { routesVentes } from '../../serveur/ventes/routes.ts';
 import { achatAuHasard, type AchatDonne } from '../moteur/v10-achats.ts';
 import { demo, entier, exiger, hasard, type Societe } from '../moteur/v10.ts';
 
-type Achat10 = AchatDonne & { payments?: { id: string; date?: string; amount: number | string }[] };
+type Achat10 = AchatDonne & { approchePour?: string; payments?: { id: string; date?: string; amount: number | string }[] };
 type Donnees = { company: Societe; suppliers: { id: string; name: string }[]; purchases: Achat10[] };
 type Totaux10 = { totalHT: number; totalVAT: number; deductibleVAT: number; fees: number; totalTTC: number; withholding: number; netToPay: number; base: { totalHT: number; deductibleVAT: number; netToPay: number } };
 const core = exiger('../../banc/v10/core.js') as {
@@ -300,6 +300,20 @@ describe('les achats du dossier v10, tenus par le serveur', () => {
     // Détachés puis supprimés avec elle, dans le même envoi : tout part.
     expect((await e.envoyer('purchases', [['av1', { ...avoir, achatLie: '' }], ['ac1', null], ['f1', null]])).statut).toBe(200);
     expect(await e.lire('av1')).toMatchObject({ rattacheA: null, suivi: { reste: '-57.881', statut: 'a_imputer' } });
+  });
+
+  it('un achat dont une facture de transit augmente le coût ne se supprime pas ; détachée, il part', async () => {
+    const e = await essai();
+    await e.envoyer('suppliers', [['s1', fournisseur('s1')]]);
+    const transit = facture('t1', 's1', { number: 'TR-7', approchePour: 'f1' });
+    expect((await e.envoyer('purchases', [['f1', facture('f1', 's1')], ['t1', transit]])).statut).toBe(200);
+    expect((await e.envoyer('purchases', [['f1', null]])).corps.motif)
+      .toBe('La facture TR-7 ajoute ses frais au coût de cet achat : détache-la d\'abord, puis supprime l\'achat. Rien n\'a été supprimé.');
+    expect(await e.idDe('f1')).not.toBe('');
+    // Détachée dans le même envoi : il part. Supprimés ensemble : ils partent aussi.
+    expect((await e.envoyer('purchases', [['t1', { ...transit, approchePour: '' }], ['f1', null]])).statut).toBe(200);
+    expect((await e.envoyer('purchases', [['f2', facture('f2', 's1')], ['t2', facture('t2', 's1', { approchePour: 'f2' })]])).statut).toBe(200);
+    expect((await e.envoyer('purchases', [['f2', null], ['t2', null]])).statut).toBe(200);
   });
 
   it('sans choix sur la pièce, récupérer la TVA suit le régime de l\'entreprise ce jour-là, et la pièce le garde', async () => {

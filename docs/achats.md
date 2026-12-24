@@ -587,3 +587,25 @@ article » en faisait la désignation. La facture de vente et la caisse, elles, 
   seule la case Désignation trouve le code.
 
 Test : `tests/web/achat-douchette-1390-386.test.ts`.
+
+## Les frais d'approche (1.390.360, repris en 1.390.401)
+
+Une facture de frais (transitaire, quittance de douane, transport) se rattache à l'achat de marchandises qu'elle concerne
+(`approchePour`). Son écriture ne change pas : elle va au compte de sa catégorie de dépense, sinon au 606.
+
+- **Ce qui se répartit** : ses charges et ses frais, hors TVA récupérable, au prorata de la valeur des lignes « stock » de l'achat,
+  saisies directement ou entrées par une réception. La part d'un article non suivi en stock reste une charge ; si aucun ne l'est,
+  rien ne se répartit et l'écran le dit.
+- **À partir de quand** : la date de la facture de frais. Le coût moyen monte ce jour-là ; la part des articles déjà vendus compte
+  au mois de la facture de frais, jamais au mois de la vente.
+- **Un mois clôturé ne bouge plus.** Une facture de frais d'un mois clôturé se rattache encore : elle compte au premier jour ouvert
+  (`approcheDepuis`, posé par `rattacherFrais`), et la phrase le dit. Une fois comptée dans un mois clôturé, elle ne se détache plus.
+- **Au résultat simplifié**, ces frais restent dans « Charges » ; ce qui est passé dans le coût des articles se retranche à part
+  (« Frais d'approche passés au stock »), et compte à la vente.
+- Exemple : 100 lampes à 10,40 dollars (3,15) et 600 DT de transit : 32,760 puis 38,760 l'unité.
+- **Le même coût pour tous ceux qui voient les coûts** : le commercial et le caissier ne lisent pas les achats, mais reçoivent ce qui fait ce
+  coût (les frais, l'achat qu'ils concernent, la réception que la facture couvre), sans fournisseur ni numéro (`SOURCES_DU_STOCK`,
+  `serveur/v10/droits.ts`). Le magasinier, aucun montant.
+- **Un achat qui porte des frais ne se supprime pas** : l'écran nomme la facture de frais et l'ouvre, le serveur refuse aussi. Détachée, il part.
+- **Reste ouvert** : la part d'une machine (immobilisation) n'est pas retirée, toute la douane va aux marchandises de l'achat ; la
+  répartition au poids ou au volume n'existe pas ; une seule case par facture de frais, donc un seul achat.

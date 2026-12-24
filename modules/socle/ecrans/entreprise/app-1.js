@@ -2089,6 +2089,31 @@
     if (servies.length) toast(servies.length > 1 ? `${servies.length} lignes sans prix prennent celui de leur article.` : 'La ligne sans prix prend celui de son article.');
     return servies;
   }
+  // (1.390.401) La devise d'un achat ou d'une commande change : les prix que SkanFact avait posés depuis le catalogue la suivent (31 DT
+  // restaient « 31 » en passant au dollar). Seuls ceux qui sont encore le prix proposé, ou qui attendaient le taux ; un prix tapé reste.
+  function prixSuiventDevise(lignes, avant, piece) {
+    (lignes || []).forEach(l => {
+      const it = l && l.itemId && !l.recue ? data.catalog.find(c => c.id === l.itemId) : null;
+      const pose = it ? C.prixAchatPropose(data, it, avant, company()) : '';
+      if (!it || (l.unitPrice !== '' && (pose === '' || pose === null || Number(l.unitPrice) !== Number(pose)))) return;
+      const v = C.prixAchatPropose(data, it, piece, company());
+      l.unitPrice = v === null ? '' : v;
+    });
+  }
+  // Le prix d'achat connu d'un article, dans la devise où il l'est : le dernier payé, sinon le coût de sa fiche (en dinars).
+  const prixConnu = it => { const d = it.tracked && it.id ? C.fournisseurDeLArticle(data, it.id) : null; return d && d.prix > 0 ? C.money(d.prix, d.devise) : C.money(Number(it.unitCost) || 0, company().currency); };
+  const phraseSansTaux = (it, ou) => `Saisis d'abord le taux de change ${ou} : le prix de « ${it.label} » (${prixConnu(it)}) se convertit avec lui.`;
+  // La devise des factures d'un fournisseur (sa fiche la dit), sinon celle de l'entreprise.
+  const deviseFournisseur = sup => (sup && sup.currency) || company().currency;
+  // Le taux de TVA d'une commande suit son fournisseur : 0 % à l'étranger. Une ligne du catalogue ou une ligne vide, tant qu'elle a le
+  // taux proposé chez l'ancien ; un taux choisi à la main reste.
+  function tauxSuiventFournisseur(lignes, avant, sup) {
+    (lignes || []).forEach(l => {
+      const it = l.itemId ? data.catalog.find(c => c.id === l.itemId) || null : null;
+      if (!it && (String(l.label || '').trim() || Number(l.unitPrice))) return;
+      if (Number(l.vatRate) === C.tauxAchatPropose(company(), it, avant)) l.vatRate = C.tauxAchatPropose(company(), it, sup);
+    });
+  }
   // Le taux de la dernière pièce de vente dans cette devise : il se PROPOSE, avec sa pièce et son jour. Posé tout seul, un vieux
   // taux fausserait la comptabilité sans se voir.
   const dernierTaux = (devise, sauf) => data.documents.filter(d => d.id !== sauf && d.number && Number(d.exchangeRate) > 0 && C.normCurrency(d.currency) === C.normCurrency(devise))
@@ -8212,12 +8237,12 @@
       return true;
     };
     const depuisCatalogue = it => {
-      const { pu, ttc } = prixCatalogue(it, 1), cu = C.prixDuCatalogue(it.unitCost || '', doc, company());
+      const { pu, ttc } = prixCatalogue(it, 1), cout = C.coutPourLigne(data, it), cu = C.prixDuCatalogue(cout, doc, company());
       if (pu === null) toast(`Saisis d'abord le taux de change de la pièce : les prix du catalogue sont en ${company().currency || 'DT'}.`, true);
       return { label: it.label, description: it.description || '', unit: it.unit || '',
         unitPrice: pu === null ? '' : pu, unitCost: cu === null ? '' : cu, vatRate: C.tauxPourRegime(company(), it.vatRate), itemId: it.id, ...(ttc ? { puTtc: ttc } : {}),
         // (1.390.388) Vendu dans une autre devise, son coût reste en dinars : il ne suit aucun taux (C.lineCostBase).
-        ...(C.normCurrency(cur) !== C.normCurrency(company().currency) ? { coutBase: Number(it.unitCost) > 0 ? Number(it.unitCost) : '' } : {}),
+        ...(C.normCurrency(cur) !== C.normCurrency(company().currency) ? { coutBase: Number(cout) > 0 ? Number(cout) : '' } : {}),
         // Un produit fabriqué (sa fiche : « Produit fabriqué : FODEC ») la porte d'office, chez une entreprise qui fabrique.
         ...(fabrique && it.fodec === true ? { fodec: true } : {}),
         // (1.387.58, issue 13, ENTACHATS-14) Un article suivi par lot sort d'office du lot conseillé (celui qui périme le plus
@@ -8254,7 +8279,7 @@
       const servies = prixApresTaux(doc.lines, (it, l) => prixCatalogue(it, l.qty).pu);
       if (!servies.length) return;
       servies.forEach(i => {
-        const l = doc.lines[i], it = data.catalog.find(c => c.id === l.itemId), cu = C.prixDuCatalogue(it.unitCost || '', doc, company());
+        const l = doc.lines[i], it = data.catalog.find(c => c.id === l.itemId), cu = C.prixDuCatalogue(C.coutPourLigne(data, it), doc, company());
         poserPrix(l, prixCatalogue(it, l.qty));
         if (cu !== null) l.unitCost = cu;
         const champ = $(`tr[data-i="${i}"] :is(input[data-k=unitPrice], input[data-k=puTtc])`, linesBody);
@@ -8899,12 +8924,9 @@
     // devise de la pièce (`lineCost`) — et une règle appliquée à une ligne ou à toutes celles qui ont un
     // coût. Le calculateur rend les prix ; la pièce n'est enregistrée qu'à « Enregistrer ».
     if ($('#calc-prix')) $('#calc-prix').onclick = () => {
-      const coutUnitaire = l => {
-        if (Number(l.coutBase) > 0) return Number(C.prixDuCatalogue(l.coutBase, doc, company())) || 0;
-        if (l.unitCost !== '' && l.unitCost != null && Number(l.unitCost) > 0) return Number(l.unitCost);
-        const q = Number(l.qty) || 0;
-        return q ? C.round3(C.lineCost(Object.assign({}, l, { unitCost: '' }), data, doc, company()) / q) : 0;
-      };
+      // (1.390.401) Le même coût que la marge de la pièce : un coût recopié de la fiche ne passe plus devant le coût moyen.
+      const sien = l => (Number(l.coutBase) > 0 || Number(l.unitCost) > 0 ? l : { ...l, unitCost: '', coutBase: '' });
+      const coutUnitaire = l => C.lineCost({ ...sien(l), qty: 1 }, data, doc, company());
       const lignes = doc.lines.map((l, i) => ({ i, label: l.label || '', cout: coutUnitaire(l), tva: Number(l.vatRate) || 0, prix: Number(l.unitPrice) || 0, titre: C.estTitre(l) }));
       const figee = !C.assujettiTVA(company());
       (charte ? prixCalculCharte : prixCalculForm)({ lignes: charte ? lignes.filter(l => !l.titre && (l.label || l.prix)) : lignes, devise: cur, tvaFigee: figee }, res => {
@@ -14083,7 +14105,7 @@
     const unite = mode => mode === 'coef' ? 'fois le coût' : mode === 'marge' ? '% du coût' : mode === 'marque' ? '% du prix' : h(dev) + ' TTC';
     const nombre = x => x === '' || x == null ? '' : pct(x);
     modal(`<h2>Calculer le prix de vente</h2>
-      ${o.sujet ? `<p class="small muted">Pour « ${h(o.sujet)} ». Le prix calculé remplace le prix HT ; rien n'est enregistré avant « Enregistrer ».</p>` : ''}
+      ${o.sujet ? `<p class="small muted">Pour « ${h(o.sujet)} »${o.auMoyen ? ', à son coût moyen en stock, frais d\'approche compris' : ''}. Le prix calculé remplace le prix HT ; rien n'est enregistré avant « Enregistrer ».</p>` : ''}
       <form id="pc" class="grid-2">
         ${lignes ? `<label class="field span-2">${lbl('Appliquer à', 'prix.cible')}<select name="cible">
           ${avecCout.length > 1 ? `<option value="toutes" ${choix0 === 'toutes' ? 'selected' : ''}>Toutes les lignes qui ont un coût (${avecCout.length})</option>` : ''}
@@ -14459,9 +14481,12 @@
         const hint = () => { hintMarge(); const e = ecartTtc || deuxPrix() || proche(); if (e) $('#marge-hint', root).insertAdjacentHTML('afterbegin', `<span class="small ${ecartTtc && !comptoir ? 'warn-text' : 'muted'}" id="cat-ttc-ecart">${e}</span><br>`); };
         // (1.390.386) Là où la caisse s'ouvre, le TTC tapé est le prix qu'elle vend : la case le garde, et la phrase dit les deux prix.
         const comptoir = aLaCaisse();
+        // (1.390.401) Un article qui a du stock a déjà un coût vrai, son coût moyen, douane et transit compris : la marge et le calcul du
+        // prix partent de lui, comme les factures. La case « Coût de revient » reste ce qu'on y a écrit ; elle sert sans stock.
+        const coutMoyen = suivi => { const c = !neuf && suivi && voitCouts() ? C.coutDeLArticle(data, it) : null; return c && c.source === 'moyen' ? c.cout : 0; };
         const hintMarge = () => {
           const v = formValues($('#kf', root));
-          const pv = Number(v.unitPrice) || 0, pa = Number(v.unitCost) || 0;
+          const moyen = coutMoyen(v.tracked), pv = Number(v.unitPrice) || 0, pa = moyen || Number(v.unitCost) || 0;
           const el = $('#marge-hint', root);
           if (!pa) { el.innerHTML = '<span class="small muted">Sans coût de revient, la marge ne pourra pas se calculer.</span>'; return; }
           // Un prix de vente à 0 n'est pas une vente à perte : c'est un prix pas encore fixé. Une
@@ -14470,7 +14495,7 @@
           // (10.12.0, une menuiserie). Du rouge sur une situation normale apprend à ignorer le rouge.
           if (!pv) { el.innerHTML = '<span class="small muted">Pas encore de prix de vente : la marge se calculera quand tu l\'auras fixé. Un article que tu ne revends pas tel quel peut rester à 0.</span>'; return; }
           const m = C.round3(pv - pa), r = pv ? Math.round(m / pv * 1000) / 10 : 0;
-          el.innerHTML = `<span class="small ${m <= 0 ? 'warn-text' : 'ok-text'}">Marge : <strong>${C.money(m, company().currency)}</strong> par unité, soit ${pct(r)} %${m <= 0 ? ' — tu vends à perte.' : ''}</span>`;
+          el.innerHTML = `<span class="small ${m <= 0 ? 'warn-text' : 'ok-text'}">Marge : <strong>${C.money(m, company().currency)}</strong> par unité, soit ${pct(r)} %${moyen ? `, au coût moyen : ${C.money(moyen, company().currency)}` : ''}${m <= 0 ? ' — tu vends à perte.' : ''}</span>`;
         };
         $('#kf', root).oninput = hint;
         // (plateforme, lot débutant 2) Le coût du stock de départ restait à 0 sous un coût de revient de 14 DT : dix marteaux
@@ -14558,11 +14583,11 @@
         // quand on y a ajouté des frais : un coût de revient COMPREND le transport et la douane.
         $('#cat-calc', root).onclick = () => {
           const v = formValues($('#kf', root));
-          const figee = !C.assujettiTVA(company());
-          prixCalculForm({ cout: Number(v.unitCost) || '', tva: Number(v.vatRate) || 0, tvaFigee: figee, sujet: v.label.trim(), auComptoir: comptoir && !tauxFabrique() }, ({ r }) => {
+          const figee = !C.assujettiTVA(company()), moyen = coutMoyen(v.tracked);
+          prixCalculForm({ cout: moyen || Number(v.unitCost) || '', auMoyen: !!moyen, tva: Number(v.vatRate) || 0, tvaFigee: figee, sujet: v.label.trim(), auComptoir: comptoir && !tauxFabrique() }, ({ r }) => {
             tapeTtc = relue = false; tapeHt = true; ecartTtc = '';
             $('input[name=unitPrice]', root).value = frMontant(r.ht);
-            $('input[name=unitCost]', root).value = frMontant(r.coutComplet);
+            if (!moyen) $('input[name=unitCost]', root).value = frMontant(r.coutComplet);
             if (!figee) {
               $('select[name=vatRate]', root).value = String(r.tva);
               $('select[name=vatRate]', root).dispatchEvent(new Event('change', { bubbles: true }));
@@ -15085,7 +15110,7 @@
           onPick: id => {
             const it = data.catalog.find(c => c.id === id); if (!it) return;
             t.lines.push({ label: it.label, description: it.description || '', qty: 1, unit: it.unit || '',
-              unitPrice: it.unitPrice, unitCost: it.unitCost || '', vatRate: C.tauxPourRegime(company(), it.vatRate), itemId: it.id });
+              unitPrice: it.unitPrice, unitCost: C.coutPourLigne(data, it), vatRate: C.tauxPourRegime(company(), it.vatRate), itemId: it.id });
             drawLines();
           }
         });
@@ -15232,7 +15257,7 @@
         if (!c.tracked) return '<span class="muted">—</span>';
         const st = C.stockOf(data, c.id);
         const cls = st.negative ? 'warn-text' : st.low ? 'warn-text' : '';
-        return `<span class="${cls}"><strong>${pct(st.qty)}</strong>${uniteHtml(st.qty, c.unit)}</span>${st.negative ? '<div class="small warn-text">négatif</div>' : st.low ? '<div class="small warn-text">sous le seuil</div>' : ''}`;
+        return `<span class="${cls}"><strong>${pct(st.qty)}</strong>${uniteHtml(st.qty, c.unit)}</span>${st.negative ? '<div class="small warn-text">négatif</div>' : st.low ? `<div class="small warn-text">${st.minStock ? 'sous le seuil' : 'épuisé'}</div>` : ''}`;
       } }
     ];
     // (1.318.0) Les articles archivés vivent à part (« Archivés », en haut) : ils ne se vendent plus, leur stock et leurs pièces restent.
@@ -15861,11 +15886,11 @@
         const attendTaux = () => enDevise() && !(lireChiffre(txTaux) > 0);
         const poserArticleRl = (i, it) => {
           const l = r.lines[i]; if (!l) return;
-          const pu = prixPour(it, l.qty), cu = C.prixDuCatalogue(it.unitCost || '', tauxDuContrat(), co0);
+          const pu = prixPour(it, l.qty), cout = C.coutPourLigne(data, it), cu = C.prixDuCatalogue(cout, tauxDuContrat(), co0);
           if (pu === null) toast(DIRE_TAUX, true);
           delete l.prixManuel; delete l.puTtc; delete l.vatAvantExport;
           Object.assign(l, { label: it.label, description: it.description || '', unit: it.unit || '', itemId: it.id, unitPrice: pu === null ? '' : pu, unitCost: cu === null ? '' : cu,
-            vatRate: C.tauxPourRegime(co0, it.vatRate), fodec: it.fodec === true && co0.fodec === true, coutBase: enDevise() && Number(it.unitCost) > 0 ? Number(it.unitCost) : '' });
+            vatRate: C.tauxPourRegime(co0, it.vatRate), fodec: it.fodec === true && co0.fodec === true, coutBase: enDevise() && Number(cout) > 0 ? Number(cout) : '' });
           if (!l.fodec) delete l.fodec;
           if (l.coutBase === '') delete l.coutBase;
           if (it.description) openRl.add(i); else openRl.delete(i);
@@ -18784,7 +18809,8 @@
     if (!isNew && !stored) return navigate('#/commandesf');
     const reprisCf = !!(isNew && cfReprise && cfReprise.hash === location.hash);
     const o = reprisCf ? cfReprise.o : stored ? deepCopy(stored) : { id: C.uid(), type: 'commandeFournisseur', number: '', status: parts[1] === 'demande' ? 'demande' : 'brouillon', date: C.today(), dueDate: '',
-      supplierId: parts[1] && supplierById(parts[1]) ? parts[1] : '', reference: '', currency: company().currency, exchangeRate: '', discountRate: 0,
+      // (1.390.401) Dans la devise des factures de ce fournisseur, comme la facture d'achat : le bon partait en dinars à Shenzhen.
+      supplierId: parts[1] && supplierById(parts[1]) ? parts[1] : '', reference: '', currency: deviseFournisseur(supplierById(parts[1])), exchangeRate: '', discountRate: 0,
       lines: [{ label: '', description: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, parts[1] ? supplierById(parts[1]) : null) }], notes: '', createdAt: Date.now() };
     o.type = 'commandeFournisseur';
     const suivi = stored ? C.suiviCommandeFournisseur(data, stored) : null;
@@ -18927,7 +18953,7 @@
           ${field(lbl('Référence (optionnel)', 'cf.reference'), 'reference', o.reference || '', 'text')}
           <label class="field">${lbl('Statut', 'cf.statut')}<select name="status">${C.STATUTS_COMMANDE_FOURNISSEUR.filter(s => !recue || s === o.status || !['demande', 'brouillon', 'annulée'].includes(s)).map(s => { const mot = recue && s === 'soldée' && o.status !== 'soldée' && suivi.lignes.some(x => x.reste > 0) ? 'soldée — ne plus attendre le reste' : MOTS_CF[motStatutCF(s)]; return `<option value="${h(s)}" ${s === o.status ? 'selected' : ''}>${h(mot.charAt(0).toUpperCase() + mot.slice(1))}</option>`; }).join('')}</select></label>
           <label class="field">${lbl('Devise', '')}<select name="currency" ${ro}>${C.CURRENCIES.map(c => `<option value="${c}" ${c === cur ? 'selected' : ''}>${h(C.libelleDevise(c))}</option>`).join('')}</select></label>
-          <label class="field obligatoire" id="cf-rate" ${cur === company().currency ? 'hidden' : ''}>${lbl(`1 <span id="cf-rate-dev">${h(cur)}</span> = ? ${h(company().currency)}`, '')}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="exchangeRate" value="${h(frChiffre(o.exchangeRate || ''))}" class="num" ${ro}></label>
+          <label class="field obligatoire" id="cf-rate" ${cur === company().currency ? 'hidden' : ''}>${/* (1.390.401) Sur une ligne : elle s'ouvre d'office chez un fournisseur en dollars, et « 1 / USD * / = ? DT » en faisait trois. */''}<span>1 <span id="cf-rate-dev">${h(cur)}</span> = ? ${h(company().currency)}</span><input type="text" inputmode="decimal" data-montant autocomplete="off" name="exchangeRate" value="${h(frChiffre(o.exchangeRate || ''))}" class="num" ${ro}></label>
         </form>
       </div>
       <div class="panel"><h2>Lignes ${info('cf.lignes')}</h2>
@@ -18995,6 +19021,8 @@
         ...(o.status === 'demande' ? [[true, 'La demande part sans prix : le fournisseur les donnera']]
           : lignes.length ? [[!sansPrix, sansPrix ? `${pl(sansPrix, 'ligne')} sans prix` : 'Chaque ligne a son prix']] : []),
         ...(sansQte ? [[false, `${pl(sansQte, 'ligne')} sans quantité`]] : []),
+        // (1.390.401) Une commande prend la devise du fournisseur : son taux reste à saisir, et se dit ici comme sur l'achat.
+        ...(cur !== company().currency ? [[!C.missingRate(o, company()), C.missingRate(o, company()) ? `Le taux de change manque : 1 ${h(cur)} = ? ${h(company().currency)}` : `Le taux de change est saisi : 1 ${h(cur)} = ${tauxLu(o.exchangeRate)} ${h(company().currency)}`]] : []),
       ];
       avant.innerHTML = `<h3>Avant d'enregistrer</h3><ul>${pts.map(([ok, txt]) => `<li class="${ok ? 'ok' : 'alerte'}">${lfIc(ok ? 'coche' : 'alerte', 15, 2.4)}<span>${txt}</span></li>`).join('')}</ul>`;
     };
@@ -19026,12 +19054,10 @@
     // (1.357.2) Une ligne d'article : son coût d'achat, sa TVA d'achat, et le lien qui fera entrer la marchandise en stock à la
     // réception. Le catalogue, la désignation et l'article créé sur place passent par elle.
     // (1.387.55, ENTACHATS-19) Un article suivi en stock déjà acheté se commande au prix HT de son dernier achat, pas au
-    // coût écrit sur sa fiche à sa création.
-    const prixCommande = it => { const d = it && it.tracked && it.id ? C.fournisseurDeLArticle(data, it.id) : null; return d && Number(d.unitCost) > 0 ? Number(d.unitCost) : (Number(it.unitCost) || 0); };
-    // (1.390.388, Y12) Le coût d'un article est en dinars : une commande en euros le convertit au taux de la pièce, et le laisse
-    // vide sans taux — 60 DT partaient commandés 60 €.
-    const prixCommandeIci = it => { const v = prixCommande(it); return v ? C.prixDuCatalogue(v, o, company()) : 0; };
-    const prixPose = it => { const v = prixCommandeIci(it); if (v === null) toast(`Saisis d'abord le taux de change de la commande : les coûts du catalogue sont en ${company().currency || 'DT'}.`, true); return v === null ? '' : v; };
+    // coût écrit sur sa fiche à sa création. (1.390.388, Y12) Une commande en euros convertit un coût en dinars au taux de la pièce,
+    // et le laisse vide sans taux — 60 DT partaient commandés 60 €. (1.390.401) Payé dans la même devise, il se reprend tel quel.
+    const prixCommandeIci = it => { const v = C.prixAchatPropose(data, it, o, company()); return v === '' ? 0 : v; };
+    const prixPose = it => { const v = prixCommandeIci(it); if (v === null) toast(phraseSansTaux(it, 'de la commande'), true); return v === null ? '' : v; };
     const ligneArticle = (it, qty) => ({ label: it.label, description: '', qty: Number(qty) || 1, unit: it.unit || '', unitPrice: prixPose(it), vatRate: C.tauxAchatPropose(company(), it, supplierById(o.supplierId)), itemId: it.id });
     const poserArticleCF = (i, it) => {
       if (!o.lines[i]) return;
@@ -19081,7 +19107,7 @@
       if (!figee) $$('#cf-lines input[data-k=label]').forEach(el => suggererCatalogue(el, {
         items: () => data.catalog,
         // Le prix montré est celui que la ligne prendra (le dernier prix payé, dans la devise de la commande).
-        right: c => { const v = prixCommandeIci(c); return `${v === null ? C.money(prixCommande(c), company().currency) : C.money(v, cur)} HT`; },
+        right: c => { const v = prixCommandeIci(c); return `${v === null ? prixConnu(c) : C.money(v, cur)} HT`; },
         onPick: c => poserArticleCF(Number(el.dataset.i), c),
         onCreate: q => creerArticleCF(q, Number(el.dataset.i)),
       }));
@@ -19098,9 +19124,30 @@
       totaux();
     };
     dessinerLignes();
-    const cfFournisseur = bindCombo($('[data-combo=supplierId]'), { items: fournisseursCF(o.supplierId), placeholder: '— Choisir un fournisseur —', onPick: v => { o.supplierId = v; touch(); avantCF(); },
+    // La devise de la commande change (choisie, ou celle du fournisseur) : son taux est à saisir, et les prix posés la suivent.
+    const prendreDevise = d => {
+      const avant = { currency: cur, exchangeRate: o.exchangeRate };
+      cur = o.currency = d;
+      if (C.normCurrency(avant.currency) !== C.normCurrency(d)) { o.exchangeRate = ''; $('#cf-head [name=exchangeRate]').value = ''; }
+      $('#cf-head [name=currency]').value = d;
+      $('#cf-rate').hidden = cur === company().currency; $('#cf-rate-dev').textContent = cur;
+      poserDevise($('#cf-head'), cur);
+      prixSuiventDevise(o.lines, avant, o);
+      dessinerLignes();
+    };
+    // (1.390.401) Le fournisseur choisi, la commande prend la devise de sa fiche et 0 % de TVA s'il est à l'étranger, comme la facture
+    // d'achat. Une devise choisie à la main reste : seule celle de l'ancien fournisseur (ou la nôtre) suit.
+    const prendreFournisseur = v => {
+      const avant = supplierById(o.supplierId), sup = supplierById(v);
+      o.supplierId = v; touch();
+      if (figee || !sup) return avantCF();
+      tauxSuiventFournisseur(o.lines, avant, sup);
+      const d = deviseFournisseur(sup), suivait = [deviseFournisseur(avant), company().currency].some(x => C.normCurrency(x) === C.normCurrency(cur));
+      if (suivait && C.normCurrency(d) !== C.normCurrency(cur)) prendreDevise(d); else dessinerLignes();
+    };
+    const cfFournisseur = bindCombo($('[data-combo=supplierId]'), { items: fournisseursCF(o.supplierId), placeholder: '— Choisir un fournisseur —', onPick: prendreFournisseur,
       // (plateforme) 1.80.0 — la fiche naît nommée de ce qu'on a tapé, et la commande la prend.
-      onAdd: saisi => supplierForm(null, sup => { cfFournisseur.setItems(fournisseursCF(), sup.id); o.supplierId = sup.id; touch(); avantCF(); }, { name: saisi }) });
+      onAdd: saisi => supplierForm(null, sup => { cfFournisseur.setItems(fournisseursCF(), sup.id); prendreFournisseur(sup.id); }, { name: saisi }) });
     // (1.390.400 ; docs/scannette.md) Où que soit le curseur sur la commande.
     const scanSurCF = code => scanSurUnePiece(code, (it, combien) => ajouterArticleCF(it, true, combien));
     if ($('#cf-cat')) { ecouterLaDouchette($('#cf-cat'), scanSurCF, null, true); preparerLeScanner(); }
@@ -19118,7 +19165,7 @@
     tete.addEventListener('input', touch);
     tete.addEventListener('change', e => {
       touch();
-      if (e.target.name === 'currency') { cur = e.target.value; $('#cf-rate').hidden = cur === company().currency; $('#cf-rate-dev').textContent = cur; o.currency = cur; totaux(); }
+      if (e.target.name === 'currency') prendreDevise(e.target.value);
       // (1.387.56, issue 13, ENTACHATS-11) Une commande reçue en partie ne s'« annule » plus (l'option disparaît : ce qui est
       // reçu et facturé reste) ; la solder abandonne le reste, et la page le demande en le nommant.
       if (e.target.name === 'status' && e.target.value === 'soldée' && o.status !== 'soldée' && suivi && suivi.lignes.some(x => x.reste > 0)) {
@@ -19195,8 +19242,11 @@
     };
     // Envoyer : le message s'ouvre, le bon se télécharge ; la commande passe « envoyée » quand on dit qu'elle est partie, par le même chemin que le statut
     // choisi à la main (l'accord, au-delà du montant permis, se demande avant).
+    // (1.390.401) Un bon en devise préparé depuis les alertes n'a pas encore son taux : ni l'envoyer, ni le recevoir (la marchandise
+    // entrerait à 10 DT pour 10 dollars) avant de l'avoir saisi. « Enregistrer » le refuse, et montre la case.
+    const aEnregistrer = () => dirty || C.missingRate(o, company());
     if ($('#cf-envoyer')) $('#cf-envoyer').onclick = async () => {
-      if (dirty && !enregistrer()) return;
+      if (aEnregistrer() && !enregistrer()) return;
       // (1.387.59, issue 13, ENTACHATS-10) Un fournisseur sans adresse e-mail : le message partait vers personne et la commande
       // passait « envoyée » d'un clic. On le dit d'abord, et on propose ce qui se fait vraiment : compléter sa fiche, ou noter
       // qu'elle est partie autrement (téléphone, WhatsApp, papier) — le bon se télécharge pour être joint ou imprimé.
@@ -19241,7 +19291,7 @@
       catch (e) { toast('Export PDF impossible : ' + plainError(e), true); }
     };
     if ($('#cf-recevoir')) $('#cf-recevoir').onclick = () => {
-      if (dirty && !enregistrer()) return;
+      if (aEnregistrer() && !enregistrer()) return;
       const cmdR = commandeFById(o.id);
       const r = C.receptionDeCommande(data, cmdR, C.today());
       if (!r) return toast(`Rien ne reste à recevoir sur ${o.number} : tout est reçu, ou dans une réception en préparation.`);
@@ -19296,6 +19346,10 @@
           src.groupe = src.groupe || src.id;
           const copie = { ...deepCopy(src), id: C.uid(), supplierId: f, number: C.numeroSuivant(data, commandesF(), 'BCF', C.today()), date: C.today(), reference: '',
             createdAt: Date.now(), groupe: src.groupe, lines: (src.lines || []).map(l => ({ ...deepCopy(l), unitPrice: 0 })) };
+          // (1.390.401) Il répondra dans SA devise, et sans TVA tunisienne s'il est à l'étranger.
+          const devF = deviseFournisseur(supplierById(f));
+          if (C.normCurrency(devF) !== C.normCurrency(copie.currency || company().currency)) Object.assign(copie, { currency: devF, exchangeRate: '' });
+          tauxSuiventFournisseur(copie.lines, supplierById(src.supplierId), supplierById(f));
           commandesF().push(copie); save(true); fermer();
           navigate('#/commandef/' + copie.id);
         };
@@ -20696,6 +20750,8 @@
     // Les réceptions qu'un achat couvre sont les siennes (brique 87) : sa copie n'en couvre aucune, et ses
     // lignes font entrer leur marchandise en stock comme n'importe quel achat.
     delete copy.receptions;
+    // (1.390.401) Ni ses frais d'approche : dupliquer le transit d'octobre chargeait une seconde fois le conteneur d'octobre.
+    C.rattacherFrais(data, copy, '');
     copy.lines = (copy.lines || []).map(C.copieLigneAchat);
     if (copy.dueDate) copy.dueDate = C.addDays(copy.date, delaiAchat(copy.supplierId));
     data.purchases.push(copy); save(true);
@@ -21180,8 +21236,11 @@
         // n'avait jamais été récupérée retirait alors une TVA qu'on n'avait pas déduite. On ajuste
         // ensuite la quantité ou le prix ; un acompte, lui, n'est qu'une part : il garde sa ligne vide.
         if (p.kind === 'avoir') {
-          p.lines = deepCopy(vise.lines || []).map(l => ({ ...l }));
+          // (1.390.401) Ses lignes ne sont plus « reçues » : la marchandise rendue ressort du stock, même entrée par une réception. Et
+          // l'avoir d'une facture de frais retire les siens du même achat.
+          p.lines = (vise.lines || []).map(C.copieLigneAchat);
           if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true }];
+          p.approchePour = vise.approchePour || '';
           p.projectId = vise.projectId || '';
           p.withholdingRate = vise.withholdingRate == null ? p.withholdingRate : vise.withholdingRate;
         }
@@ -21196,7 +21255,7 @@
       const iArt = parts.indexOf('article');
       const art = iArt > 0 ? data.catalog.find(c => c.id === parts[iArt + 1]) : null;
       if (art) p.lines = [{ label: art.label, itemId: art.id, qty: Number(parts[iArt + 2]) > 0 ? Number(parts[iArt + 2]) : 1, unit: art.unit || '',
-        unitPrice: Number(art.unitCost) || 0, vatRate: C.tauxAchatPropose(company(), art, supplierById(p.supplierId)), destination: 'stock', deductible: true }];
+        unitPrice: C.prixAchatPropose(data, art, p, company()) || 0, vatRate: C.tauxAchatPropose(company(), art, supplierById(p.supplierId)), destination: 'stock', deductible: true }];
       isNew = true;
     } else {
       const stored = purchaseById(parts[0]);
@@ -21244,12 +21303,14 @@
     const approcheRecueHtml = () => {
       const fa = C.fraisDApproche(data, p.id);
       if (!fa.total || p.kind === 'avoir') return '';
-      const parts = C.repartitionApproche(data, p, fa.total);
-      const cur = company().currency;
-      const lignes = (p.lines || []).map((l, i) => ({ l, i, part: parts.get(i) })).filter(x => x.part);
-      return `<div class="info-box ac-approche-recue" id="ac-approche-recue"><b>Frais d'approche : ${C.money(fa.total, cur)}</b>, ${fa.pieces.map(x => `<a href="#/achat/${h(x.id)}">${h(x.number || 'sans numéro')}</a>${x.supplierId ? ` (${h(supplierName(x.supplierId))})` : ''}`).join(', ')}. Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur :
-        <ul>${lignes.map(x => { const avant = C.toBase(p, Number(x.l.unitPrice) || 0, company()); return `<li>${h(x.l.label || 'Article')} : ${C.money(avant, cur)} → <b>${C.money(C.round3(avant + x.part / (Number(x.l.qty) || 1)), cur)}</b> l'unité</li>`; }).join('')}</ul>
-        ${lignes.length ? '' : '<span class="small">Aucune ligne de cet achat n\'est entrée en stock ici (ses articles sont entrés par une réception) : les frais ne s\'y répartissent pas.</span>'}</div>`;
+      const cur = company().currency, lignes = C.coutsDeRevient(data, p);
+      // (1.390.401) Ce que l'encadré dit est ce que le stock compte : les articles reçus d'abord portent leur part aussi, celle d'un
+      // article non suivi reste une charge, et sans aucun article suivi, les frais n'entrent nulle part.
+      const dire = x => (!x.suivi ? ` : non suivi en stock, sa part (${C.money(x.part, cur)}) reste une charge` : x.apres == null ? ` : pas encore reçu, sa part (${C.money(x.part, cur)}) l'attend`
+        : ` : ${C.money(x.avant, cur)} → <b>${C.money(x.apres, cur)}</b> l'unité`);
+      return `<div class="info-box ac-approche-recue" id="ac-approche-recue"><b>Frais d'approche : ${C.money(fa.total, cur)}</b>, ${fa.pieces.map(x => `<a href="#/achat/${h(x.id)}">${h(x.number || 'sans numéro')}</a> (${x.supplierId ? `${h(supplierName(x.supplierId))}, ` : ''}${C.money(x.montant, cur)}${x.depuis ? `, comptés au ${C.fmtDate(x.depuis)}` : ''})`).join(', ')}. ${lignes.some(x => x.suivi)
+        ? `Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur :<ul>${lignes.map(x => `<li>${h(x.label || 'Article')}${dire(x)}</li>`).join('')}</ul>`
+        : 'Aucun article de cet achat n\'est suivi en stock : ils restent une charge, sans entrer dans un coût de revient.'}</div>`;
     };
     const lieItems = supId => data.purchases
       .filter(x => x.id !== p.id && !C.PURCHASE_LIES.includes(x.kind) && (!supId || x.supplierId === supId))
@@ -21656,7 +21717,10 @@
     const approcheProposee = () => p.kind !== 'acompte' && (!!p.approchePour || (!(p.lines || []).some(l => l.destination === 'stock') && approcheItems().length > 0));
     const approcheLue = () => {
       const cible = p.approchePour ? purchaseById(p.approchePour) : null;
-      return `${cible ? `<a href="#/achat/${h(cible.id)}">${h(String(cible.number || '').trim() || C.referenceAchat(cible, data))}</a>` : '<span class="muted">Aucun achat</span>'}${clos ? ''
+      // (1.390.401) La facture d'un mois clôturé se rattache encore : ses frais comptent au premier jour ouvert. Une fois comptés dans
+      // un mois clôturé, ils n'en sortent plus.
+      const fige = cible && C.isClosedDate(data, p.approcheDepuis || p.date);
+      return `${cible ? `<a href="#/achat/${h(cible.id)}">${h(String(cible.number || '').trim() || C.referenceAchat(cible, data))}</a>${p.approcheDepuis ? ` <span class="muted">(compte au ${C.fmtDate(p.approcheDepuis)})</span>` : ''}` : '<span class="muted">Aucun achat</span>'}${fige ? ''
         : ` · <button type="button" class="lien-fl" id="lp-appr-b">${cible ? 'Changer' : 'Rattacher à un achat de marchandises'}</button>`}`;
     };
     // (1.357.8, demandé par Skander, capture à l'appui : « pourquoi la facture d'achat n'est pas comme la facture, avec le
@@ -21895,18 +21959,19 @@
     // « stock » — c'est ce qu'on venait chercher.
     // Le coût d'achat du catalogue est tenu dans la devise de la société : sur un achat en euros, il
     // se convertit au taux de la pièce (10.14.1) — jamais 60 DT recopiés en 60 €.
-    // (1.387.55, issue 13, ENTACHATS-19) Le prix proposé à l'achat est le DERNIER prix payé pour l'article (achat ou réception,
-    // en dinars), pas le coût saisi sur sa fiche le jour de sa création : la farine achetée 68,000 revenait à 62,500.
-    const dernierPrixAchat = it => { const d = it && it.tracked && it.id ? C.fournisseurDeLArticle(data, it.id) : null; return d && Number(d.unitCost) > 0 ? Number(d.unitCost) : null; };
+    // (1.387.55, issue 13, ENTACHATS-19) Le prix proposé à l'achat est le DERNIER prix payé pour l'article (achat ou réception),
+    // pas le coût saisi sur sa fiche le jour de sa création : la farine achetée 68,000 revenait à 62,500. (1.390.401) Dans la devise
+    // où il a été payé, tel qu'il est écrit : `prixAchatPropose`, la même règle que la commande.
+    const dejaAchete = it => { const d = it && it.tracked && it.id ? C.fournisseurDeLArticle(data, it.id) : null; return !!d && d.prix > 0; };
     // (1.388.29, ENTACHATS-19) Sans dernier achat ni coût sur la fiche, la ligne arrive SANS prix (« prix d'achat » en invite) :
     // jamais le prix de VENTE (une colle vendue 6,800 se proposait achetée 6,800), jamais 0 qu'on enregistre sans le voir.
-    const coutDeBase = it => dernierPrixAchat(it) ?? (Number(it.unitCost) > 0 ? Number(it.unitCost) : '');
-    const coutCatalogue = it => { const v = C.prixDuCatalogue(coutDeBase(it), p, company()); if (v === null) toast(`Saisis d'abord le taux de change de la pièce : les prix du catalogue sont en ${company().currency || 'DT'}.`, true); return v === null ? '' : v; };
-    const coutAffiche = c => { const b = coutDeBase(c); if (b === '') return 'prix à saisir'; const v = C.prixDuCatalogue(b, p, company()); return (v === null ? C.money(b, company().currency) : C.money(v, cur)) + ' HT'; };
-    const poserArticle = (i, it) => {
+    const coutCatalogue = it => { const v = C.prixAchatPropose(data, it, p, company()); if (v === null) toast(phraseSansTaux(it, 'de la pièce'), true); return v === null ? '' : v; };
+    const coutAffiche = c => { const v = C.prixAchatPropose(data, c, p, company()); return v === '' ? 'prix à saisir' : `${v === null ? prixConnu(c) : C.money(v, cur)} HT`; };
+    // `prix` : celui que la ligne porte déjà, quand on crée l'article depuis elle. C'est le prix de la facture, il ne se recalcule pas.
+    const poserArticle = (i, it, prix) => {
       const l = p.lines[i]; if (!l) return;
       Object.assign(l, { label: it.label, itemId: it.id, unit: it.unit || '',
-        unitPrice: coutCatalogue(it), vatRate: C.tauxAchatPropose(company(), it, supplierById(p.supplierId)) });
+        unitPrice: Number(prix) > 0 ? prix : coutCatalogue(it), vatRate: C.tauxAchatPropose(company(), it, supplierById(p.supplierId)) });
       if (it.tracked) l.destination = 'stock';
       touch(); drawLines();
       const q = $(`tr[data-i="${i}"] input[data-k=qty]`, body); if (q) { q.focus(); q.select(); }
@@ -21974,8 +22039,8 @@
         onCreate: q => {
           const i = Number(el.closest('tr').dataset.i);
           const l = p.lines[i] || {};
-          catalogForm(articleNeuf({ ...nomOuCode(q), tracked: l.destination === 'stock', unitCost: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0 }),
-            it => { if (it) poserArticle(i, it); }, { creation: true, titre: 'Nouvel article' });
+          catalogForm(articleNeuf({ ...nomOuCode(q), ...C.articleDUneLigneAchat(l, p, company(), supplierById(p.supplierId)) }),
+            it => { if (it) poserArticle(i, it, l.unitPrice); }, { creation: true, titre: 'Nouvel article' });
         }
       }));
       // Une ligne copiée n'a été reçue par aucune réception (brique 87) : sa marchandise entre en stock.
@@ -22056,7 +22121,7 @@
     };
     // Dans un lot : le dernier prix d'achat de chaque article lit les mouvements, calculés une fois pour tout le catalogue.
     const choixAchat = () => C.enLot(() => choixArticles(data.catalog, { droite: c => coutAffiche(c),
-      sous: c => (c.tracked ? (dernierPrixAchat(c) != null ? 'suivi en stock · prix du dernier achat' : 'suivi en stock') : c.description || '') }));
+      sous: c => (c.tracked ? (dejaAchete(c) ? 'suivi en stock · prix du dernier achat' : 'suivi en stock') : c.description || '') }));
     const catAchat = $('#b-cat') ? bindCombo($('.combo', $('#b-cat')), {
       reset: true, douchette: true, placeholder: 'Ajouter un article du catalogue, au coût d\'achat',
       items: choixAchat(),
@@ -22467,6 +22532,7 @@
       // libellé NOMME les deux monnaies — « 1 EUR = ? TND » se remplit sans réfléchir, « Taux de
       // change » tout court se remplit à l'envers une fois sur deux.
       if (e && e.target && e.target.name === 'currency') {
+        const deviseAvant = { currency: cur, exchangeRate: p.exchangeRate };
         cur = p.currency || company().currency;
         // (1.390.109, revue du 30/11, NEW-1 de #13) Un achat neuf naît au taux 1 (la devise de la société) : passé à l'euro,
         // ce 1 restait, la coche verte s'allumait, et 1 000 € comptaient 1 000 DT partout. Le taux se vide au passage à une
@@ -22479,12 +22545,14 @@
         // (1.358.1) Son nom aussi : il restait « combien de DT pour 1 DT » après le choix de l'euro.
         if (rf) { rf.hidden = cur === company().currency; $('.b-rate-lbl', rf).textContent = `· 1 ${symb(cur)} =`; const tx = $('[name=exchangeRate]', rf); if (tx) tx.setAttribute('aria-label', `Taux de change : combien de ${company().currency} pour 1 ${cur}`); }
         const pd = $('#ac-puce-dev', head); if (pd) pd.classList.toggle('on', cur !== company().currency);
+        // (1.390.401) Un achat enregistré EST le dernier achat de ses articles : on y corrige la devise, ses prix sont ceux de la facture.
+        if (isNew) prixSuiventDevise(p.lines, deviseAvant, p);
         drawLines();
       }
       if (e && e.target && (e.target.name === 'currency' || e.target.name === 'exchangeRate')) majTtcDevise();
       // (1.390.388, Y12) Le taux donné (la case quittée), les lignes posées sans prix prennent celui de leur article.
       if (e && e.type === 'change' && e.target && e.target.name === 'exchangeRate' && !clos) {
-        prixApresTaux(p.lines, it => C.prixDuCatalogue(coutDeBase(it), p, company())).forEach(i => {
+        prixApresTaux(p.lines, it => C.prixAchatPropose(data, it, p, company())).forEach(i => {
           const champ = $(`tr[data-i="${i}"] input[data-k=unitPrice]`, body); if (champ) champ.value = frMontant(p.lines[i].unitPrice, p.currency);
         });
       }
@@ -22521,7 +22589,7 @@
             tvaRecuperable: C.tvaRecuperable(vise, company()), projectId: p.projectId || vise.projectId || '',
             withholdingRate: vise.withholdingRate == null ? p.withholdingRate : vise.withholdingRate,
             subject: p.subject || 'Avoir sur ' + (vise.number || vise.subject || 'la facture'),
-            lines: deepCopy(vise.lines || []).map(l => ({ ...l })) });
+            approchePour: p.approchePour || vise.approchePour || '', lines: (vise.lines || []).map(C.copieLigneAchat) });
           if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true }];
           achatReprise = { hash: location.hash, p, isNew, rempli: etatRempli, ...(luParIA ? { lecture: luParIA } : {}) };
           render(true);
@@ -22711,21 +22779,25 @@
         ouvrirBulle(b, `<div class="pop-t">Frais d'approche de l'achat</div>
             <label class="pop-q">${lfIc('loupe', 15)}<input type="search" id="pop-appr-q" placeholder="Rechercher : n°, fournisseur…" autocomplete="off"></label>
             <div id="pop-appr-l" class="pop-liste"></div>
-            <p class="pop-n">Ce que coûte cette facture entre dans le coût de revient des articles de l'achat choisi. Ni un montant ni une écriture ne change.</p>`,
+            <p class="pop-n">Ce que coûte cette facture entre dans le coût de revient des articles suivis en stock de l'achat choisi. Elle ne change ni ses montants ni son écriture.${clos ? ` ${h(C.closedPeriodLabel(data, p.date).replace(/^./, c => c.toUpperCase()))} est clôturé : ses frais compteront au ${C.fmtDate(C.addDays(C.closedUntil(data), 1))}.` : ''}</p>`,
           (pop, fermer) => {
             const dessiner = q => {
               const l = achats.filter(x => !q || sansAccents(x.text || x.label).includes(sansAccents(q))).slice(0, 6);
               $('#pop-appr-l', pop).innerHTML = (p.approchePour ? choix('', 'Aucun achat', 'ne s\'ajoute à aucun coût de revient', false) : '')
                 + (l.length ? l.map(x => choix(x.v, h(x.label), h(x.sub || ''), x.v === p.approchePour)).join('') : '<p class="pop-n">Aucun achat de marchandises ne correspond.</p>');
               $$('[data-appr]', pop).forEach(o => o.onclick = () => {
-                const avant = p.approchePour || '', v = o.dataset.appr;
+                const avant = { approchePour: p.approchePour || '', approcheDepuis: p.approcheDepuis }, v = o.dataset.appr;
                 fermer();
-                if (v === avant) return;
-                p.approchePour = v;
-                if (!persist()) { p.approchePour = avant; return; }
+                if (v === avant.approchePour) return;
+                C.rattacherFrais(data, p, v);
+                // Dans un mois clôturé, la pièce ne se réenregistre pas : seul son rattachement change.
+                if (clos) { C.rattacherFrais(data, purchaseById(p.id), v); save(true); }
+                else if (!persist()) { Object.assign(p, avant); return; }
                 const dd = $('#lp-approche dd'); if (dd) { dd.innerHTML = approcheLue(); brancherApprocheLue(); }
-                const cible = v ? purchaseById(v) : null;
-                toast(cible ? `Rattachée à l'achat ${String(cible.number || '').trim() || C.referenceAchat(cible, data)} : ses articles la portent dans leur coût de revient.` : 'Détachée : elle ne compte plus dans aucun coût de revient.');
+                const cible = v ? purchaseById(v) : null, achat = cible ? String(cible.number || '').trim() || C.referenceAchat(cible, data) : '';
+                toast(!cible ? 'Détachée : elle ne compte plus dans aucun coût de revient.'
+                  : !C.partDesFraisAuStock(data, p) ? `Rattachée à l'achat ${achat}, mais aucun de ses articles n'est suivi en stock : elle reste une charge, sans entrer dans un coût de revient.`
+                    : `Rattachée à l'achat ${achat} : ses articles la portent dans leur coût de revient.${p.approcheDepuis ? ` ${C.closedPeriodLabel(data, p.date).replace(/^./, c => c.toUpperCase())} est clôturé : elle compte au ${C.fmtDate(p.approcheDepuis)}.` : ''}`);
               });
             };
             dessiner('');
@@ -23652,8 +23724,10 @@
       a.push({ icon: 'horloge', label: 'Historique', hint: isNew ? 'après l\'enregistrement' : 'qui a saisi, qui a réglé', off: isNew, run: () => historiqueAchat(s2) });
       if (!isNew) {
         const raison = clos ? 'mois clôturé : impossible' : (s2.payments || []).length ? 'elle porte un règlement : retire-le d\'abord' : data.purchases.some(x => x.achatLie === p.id) ? 'un avoir y est rattaché : détache-le d\'abord' : '';
+        // (1.390.401) Celui-là ne s'éteint pas : la question nomme la facture de frais, et l'ouvre.
+        const porteFrais = !raison && data.purchases.some(x => x.approchePour === p.id);
         a.push({ sep: true });
-        a.push({ icon: 'supprimer', label: 'Supprimer', hint: raison || ((s2.attachments || []).length ? (s2.attachments.length > 1 ? 'elle et ses justificatifs' : 'elle et son justificatif') : 'la pièce entière'), danger: !raison, off: !!raison, run: () => { const b = $('#del'); if (b) b.click(); } });
+        a.push({ icon: 'supprimer', label: 'Supprimer', hint: raison || (porteFrais ? 'une facture de frais s\'ajoute à son coût' : '') || ((s2.attachments || []).length ? (s2.attachments.length > 1 ? 'elle et ses justificatifs' : 'elle et son justificatif') : 'la pièce entière'), danger: !raison && !porteFrais, off: !!raison, run: () => { const b = $('#del'); if (b) b.click(); } });
       }
       RowMenu.ouvrir(bouton, a, { titre: isNew ? motsDePiece(p.kind).titre : String(p.number || '').trim() || `${natureLabel(p.kind)} du ${lfJm(p.date)}`, classe: 'gestes-menu', label: 'Tous les gestes de la pièce' });
     };
@@ -23682,6 +23756,15 @@
       if (enLecture('purchases')) { toast(refusLecture('purchases', 'supprimé'), true); return; }
       if (data.purchases.some(x => x.achatLie === p.id)) { toast('Un avoir ou un acompte est rattaché à cet achat : détache-le (ou supprime-le) d\'abord. Rien n\'a été supprimé.', true); return; }
       if (closedBlock(p.date, 'Cet achat')) return;
+      // (1.390.401) Une facture de douane ou de transit augmente le coût de ses articles : sans lui, ces frais perdaient leur marchandise.
+      const frais = data.purchases.filter(x => x.approchePour === p.id);
+      if (frais.length) {
+        const f = frais[0], num = String(f.number || '').trim(), autres = frais.length - 1;
+        const r = await choiceDialog('Cet achat n\'est pas supprimé', `${num ? `La facture ${num}` : 'Une facture de frais'}${autres ? ` et ${pl(autres, 'autre', 'autres')} ajoutent leurs` : ' ajoute ses'} frais (${C.money(C.fraisDApproche(data, p.id).total, company().currency || 'DT')}) au coût de ses articles. ${autres ? 'Détache-les' : 'Détache-la'} d'abord : « Frais d'approche », sur ${autres ? 'la page de chacune' : 'sa page'}.`,
+          num ? `Ouvrir ${num}` : 'Ouvrir cette facture', null, 'Fermer');
+        if (r === 'a') navigate('#/achat/' + f.id);
+        return;
+      }
       // (plateforme) 1.79.0 — un règlement est de l'argent sorti de la banque, et sa retenue un fait fiscal de son mois.
       if ((p.payments || []).length) { toast(`${p.number || 'Cette pièce'} porte ${(p.payments || []).length > 1 ? 'des règlements' : 'un règlement'} : retire-${(p.payments || []).length > 1 ? 'les' : 'le'} d'abord (« Actions » sur sa ligne, dans « Règlements »). Rien n'a été supprimé.`, true); return; }
       // (1.304.0) Datée dans la période que le cabinet a validée (telle qu'enregistrée), elle s'annule chez lui au premier jour

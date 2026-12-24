@@ -47,7 +47,8 @@ décalerait toutes. Le message dit comment débloquer : supprimer d'abord la ré
 commande qui a des réceptions ne se supprime pas : elle s'annule, ses réceptions restent.
 
 **C6. Une réception validée fait entrer la marchandise suivie en stock**, à sa date, au **prix de la
-commande ramené en dinars** (au millime, comme une ligne d'achat : 17,25 € × 3,3715 = 58,158). Elle prend
+commande ramené en dinars** (au millime, comme une ligne d'achat : 17,25 € × 3,3715 = 58,158), puis au prix
+de sa facture dès qu'elle est saisie (1.390.401, « Reste connu »). Elle prend
 son numéro (**BR-AAAA-NNN**) à la validation. C'est une **entrée**, comme un achat, pas une charge du mois :
 le coût des sorties ne la compte pas comme consommée. Annuler une réception validée fait ressortir sa
 marchandise et la commande attend de nouveau ce qu'elle avait reçu ; c'est refusé tant qu'une facture la
@@ -136,9 +137,10 @@ notes) ; et deux champs sur un achat, `receptions` (identifiant et numéro de ch
   saisi sur sa demande.
 - Une demande ne part pas d'elle-même chez le fournisseur : on l'imprime (PDF) et on la lui envoie.
 - Un écart ne se lit que sur la facture et sur sa commande : la liste des achats ne le montre pas encore.
-- **Le prix du stock** : la marchandise entre au prix de la commande ; si la facture porte un autre prix
-  (ou un autre cours de change), la valeur du stock n'est pas reprise. **À VÉRIFIER** avec un comptable :
-  valoriser au prix de la facture (et recalculer le coût moyen) ?
+- **Le prix du stock** (réglé en 1.390.401) : la marchandise entre au prix de la commande, puis prend celui
+  de sa facture (prix, cours de change, TVA non récupérable, frais d'approche rattachés) à partir de la date
+  de la facture ; le coût moyen se recalcule, et les mois d'avant ne bougent pas. 98 pièces reçues pour 100
+  facturées : les 98 portent tous les frais, les 2 autres sont une charge.
 - **Une réception non facturée à la clôture** : la marchandise est en stock (l'inventaire du 31 décembre
   la compte) alors que l'achat n'est pas au livre. **À VÉRIFIER** avec un comptable : une facture non
   parvenue (408) ? Rien ne s'écrit d'office aujourd'hui.

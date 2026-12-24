@@ -104,7 +104,8 @@ client (sa liste de prix, le palier de sa quantité, converti dans la devise de 
 (`remiseEffective` de `core.js`, le même code au serveur). Sinon le seuil se contournait en baissant le prix. Le refus
 nomme la ligne : « « Ciment gris 50 kg » est vendu 20 % sous son prix, au-delà des 10 % permis sans accord ». Tests :
 `tests/v10/remise-effective.test.ts` (palier, liste, euros, remise combinée, ligne hors remise), les deux tests
-d'accord. 8 preuves.
+d'accord. 8 preuves. Depuis la 1.390.401, la remise de la colonne « Remise » d'une **ligne** compte aussi (elle se cumule
+avec les deux autres), même sur une ligne écrite à la main : 50 % sur une ligne partaient sans accord.
 
 ## Ce que fait la brique 114 : l'accord au-delà d'une commande fournisseur (01/10/2026)
 
