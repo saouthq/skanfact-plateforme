@@ -95,7 +95,7 @@ declarerTextes({
   'v10.exemple_reserve': 'ce réglage est posé par SkanFact pour l\'entreprise d\'essai seulement : rien n\'a été enregistré',
   'v10.pieces_a_la_racine': 'les pièces de vente s\'enregistrent une à une, pour que chacune soit contrôlée : rien n\'a été enregistré',
   'v10.emise_ne_s_efface_pas': 'la facture {numero} est émise : elle ne s\'efface jamais, on la corrige par un avoir',
-  'ventes.encours_accord': '{client} dépasserait son encours autorisé de {depasse} ({encours} déjà dus, {piece} pour cette facture, {plafond} autorisés) : il faut l\'accord du propriétaire ou d\'un administrateur. Demande-le ; la facture s\'émettra une fois l\'accord donné',
+  'ventes.encours_accord': '{client} dépasserait son encours autorisé de {depasse} ({encours} déjà en cours, {piece} pour cette facture, {plafond} autorisés) : il faut l\'accord du propriétaire ou d\'un administrateur. Demande-le ; la facture s\'émettra une fois l\'accord donné',
   'ventes.remise_accord': '{client} : la remise de {taux} dépasse les {seuil} permis sans accord : il faut l\'accord du propriétaire ou d\'un administrateur. Demande-le ; la facture s\'émettra une fois l\'accord donné',
   'ventes.remise_ligne_accord': '{client} : « {ligne} » est vendu {taux} sous son prix, au-delà des {seuil} permis sans accord : il faut l\'accord du propriétaire ou d\'un administrateur. Demande-le ; la facture s\'émettra une fois l\'accord donné',
   'achats.commande_accord': 'la commande {numero} chez {fournisseur} fait {montant} hors taxes, au-delà des {seuil} permis sans accord : elle part avec l\'accord du propriétaire ou d\'un administrateur. Enregistre-la en brouillon et demande l\'accord ; elle partira une fois l\'accord donné',

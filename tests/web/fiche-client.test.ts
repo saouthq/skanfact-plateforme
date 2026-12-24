@@ -120,7 +120,7 @@ describe('la fiche d\'un client, telle que la maquette', () => {
     expect(await onglets()).toEqual(['Documents 2', 'Paiements 1', 'Relances 1', 'Affaires et contrats', 'Matériel installé']);
     const [coord, cond, notes] = await droite();
     expect(coord).toBe('Coordonnées Modifier Contact Karim Jlassi Téléphone 74 225 700 E-mail technique@hotel-lac.tn Adresse Route de Tunis km 4 Sfax MF / CIN 0934561H/A/M/000');
-    expect(cond).toBe('Ses conditions reprises sur chaque pièce Retenue i aucune Délai 45 jours après la facture Encours i 1 000,000 DT autorisés 1 249,541 DT pris : dépassé de 249,541 DT Prix ceux du catalogue Documents français · DT Timbre oui le montant vient de tes réglages');
+    expect(cond).toBe('Ses conditions reprises sur chaque pièce Retenue i aucune Délai 45 jours après la facture Encours i 1 000,000 DT autorisés 1 249,541 DT pris : 249,541 DT au-delà 1 249,541 DT à payer Prix ceux du catalogue Documents français · DT Timbre oui le montant vient de tes réglages');
     expect(notes).toContain('Notes internes jamais sur un document');
     expect(await p.locator('#cl-notes').inputValue()).toBe('Paie le vendredi, par chèque.');
     await enHaut();

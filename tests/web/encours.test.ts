@@ -85,14 +85,14 @@ describe('l\'encours autorisé d\'un client, à la souris', () => {
     await p.locator('#cf input[name=creditLimit]').fill('1000');
     await p.locator('#modal-root .btn-primary').last().click();
     await expect.poll(async () => net(await p.locator('#cl-encours').innerText().catch(() => '')), { timeout: 10_000 })
-      .toBe('1 000,000 DT autorisés 799,680 DT pris, dont 799,680 DT livrés à facturer');
+      .toBe('1 000,000 DT autorisés 799,680 DT pris 799,680 DT livrés pas encore facturés');
 
     // 2. La facture de 300 HT le ferait dépasser : la fenêtre d'émission le dit, avec ses chiffres.
     await p.evaluate(() => { location.hash = '#/doc/f1'; });
     await expect.poll(() => titre(p), { timeout: 10_000 }).toBe('Nouvelle facture');
     await p.locator('#issue').click();
     await expect.poll(async () => net(await p.locator('#modal-root .warn-box').innerText().catch(() => '')), { timeout: 10_000 })
-      .toMatch(/Chantier Ennasr dépasserait son encours autorisé de 157,680 DT : il doit déjà 799,680 DT \(factures non réglées et bons livrés à facturer\), cette pièce en ajoute 358,000 DT, pour 1 000,000 DT autorisés\. Fais-le régler avant, ou émets quand même\./);
+      .toMatch(/Chantier Ennasr dépasserait son encours autorisé de 157,680 DT : il en est déjà à 799,680 DT \(ce qu'il doit, ce qui lui est livré, ses chèques et traites à venir, ses commandes\), cette pièce en ajoute 358,000 DT, pour 1 000,000 DT autorisés\. Fais-le régler avant, ou émets quand même\./);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'encours-1-avertissement.png') });
 
     // 3. Nadia décide d'émettre quand même : le serveur émet ; la page du client dit « dépassé ».
@@ -100,7 +100,7 @@ describe('l\'encours autorisé d\'un client, à la souris', () => {
     await expect.poll(() => titre(p), { timeout: 20_000 }).toMatch(/^FAC-\d{4}-001/);
     await p.evaluate(() => { location.hash = '#/client/c1'; });
     await expect.poll(async () => net(await p.locator('#cl-encours').innerText().catch(() => '')), { timeout: 10_000 })
-      .toBe('1 000,000 DT autorisés 1 157,680 DT pris, dont 799,680 DT livrés à facturer : dépassé de 157,680 DT');
+      .toBe('1 000,000 DT autorisés 1 157,680 DT pris : 157,680 DT au-delà 358,000 DT à payer 799,680 DT livrés pas encore facturés');
     expect(net(await p.locator('#view #cf-depasse').innerText())).toMatch(/^Encours au-delà de son plafond : 1 157,680 DT pour 1 000,000 DT autorisés/);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'encours-2-client.png') });
     expect(erreurs).toEqual([]);

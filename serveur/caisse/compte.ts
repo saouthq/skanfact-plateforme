@@ -32,21 +32,24 @@ type Core = {
 const C = () => codeDeLEcran<Core>('core.js');
 export type PieceDue = { cle: string; numero: string; date: string; reste: bigint; revision: number; rang: number | null; contenu: Json };
 
-// Ce que le client doit : ses factures et ses tickets émis, dans la devise de l'entreprise, la plus ancienne d'abord.
+// Ce que le client doit : ses factures et ses tickets émis, dans la devise de l'entreprise, la plus ancienne d'abord. Son encours se
+// lit sur les mêmes pièces que l'écran : les siennes, celles d'avant SkanFact, et la facture d'un de ses bons faite à un autre nom.
 export async function compteDuClient(tx: Transaction, ent: string, client: string, decimales: number) {
   const lignes = (await tx.query(`select collection, cle, rang, revision, contenu from socle.dossier_v10 where entreprise = $1
-      and ((collection = 'documents' and contenu->>'clientId' = $2) or (collection = 'clients' and cle = $2) or (collection = '_racine' and cle = 'company'))
+      and ((collection in ('documents', 'ventesAvant') and contenu->>'clientId' = $2) or (collection = 'clients' and cle = $2) or (collection = '_racine' and cle = 'company')
+        or (collection = 'documents' and contenu->>'fromDocId' in (select cle from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and contenu->>'clientId' = $2)))
     order by rang, cle`, [ent, client])).rows as { collection: string; cle: string; rang: number | null; revision: string; contenu: Json }[];
   const fiche = lignes.find((l) => l.collection === 'clients');
   if (!fiche) throw new Refus('caisse.compte_client_inconnu');
   const docs = lignes.filter((l) => l.collection === 'documents');
-  const data = C().migrateData({ company: commeLaV10(lignes.find((l) => l.collection === '_racine')?.contenu ?? {}), clients: [commeLaV10(fiche.contenu)], documents: docs.map((d) => commeLaV10(d.contenu)) });
+  const data = C().migrateData({ company: commeLaV10(lignes.find((l) => l.collection === '_racine')?.contenu ?? {}), clients: [commeLaV10(fiche.contenu)], documents: docs.map((d) => commeLaV10(d.contenu)),
+    ventesAvant: lignes.filter((l) => l.collection === 'ventesAvant').map((d) => commeLaV10(d.contenu)) });
   const societe = (data.company ?? {}) as Json;
   const entier = (n: number) => BigInt(Math.round(n * 10 ** decimales));
   const devise = (d: Json) => !d.currency || d.currency === (societe.currency ?? 'DT');
   const pieces: PieceDue[] = [];
   for (const d of (data.documents as Json[]) ?? []) {
-    if (d.type !== 'facture' || d.status === 'brouillon' || d.status === 'annulée' || !d.number || !devise(d)) continue;
+    if (d.clientId !== client || d.type !== 'facture' || d.status === 'brouillon' || d.status === 'annulée' || !d.number || !devise(d)) continue;
     const reste = entier(C().invoiceBalance(d, data, societe).remaining);
     const l = docs.find((x) => x.cle === d.id);
     if (reste > 0n && l) pieces.push({ cle: l.cle, numero: String(d.number), date: String(d.date ?? ''), reste, revision: Number(l.revision), rang: l.rang, contenu: l.contenu });

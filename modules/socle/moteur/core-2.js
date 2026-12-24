@@ -1297,8 +1297,8 @@
 
   // (1.266.0) Le portefeuille des effets : les chèques et les traites reçus (ou remis) dont l'échéance n'est pas arrivée.
   // L'effet porte sa date de réception (`effet.recuLe`) ; le règlement, lui, est daté de son échéance — le jour où l'argent
-  // passe sur le compte : c'est cette date que la trésorerie et le journal de banque lisent (À VÉRIFIER avec le
-  // comptable : le compte d'effets à recevoir, 413 / 4131, n'est pas encore tenu à part).
+  // passe sur le compte : c'est cette date que la trésorerie et le journal de banque lisent. (Au livre, le serveur tient les effets
+  // à recevoir à part depuis la 1.361.0, `serveur/compta/ventes.ts` ; À VÉRIFIER avec le comptable : le compte, 413 ou 4131.)
   // (1.390.224, essai C) Chaque effet reçu dit s'il est encore en main ou déjà remis à la banque (`effet.remisLe`, le compte
   // où il est remis devient celui du règlement) ; et ceux dont l'échéance est passée depuis moins de trente jours, pas
   // revenus impayés, forment `echus` : c'est là qu'un impayé se dit. Un rejet ne se range dans aucune des deux listes.
@@ -4665,31 +4665,134 @@
     const t = todayIso || today();
     return (data.supplierOrders || []).filter(o => o.dueDate && o.dueDate < t && ['envoyée', 'partielle'].includes(statutCommandeFournisseur(data, o)));
   }
-  // L'encours d'un client (brique 91 ; 14 § 3.2) : ce qu'il doit (le reste à payer de ses factures émises) et ce
-  // qui lui est livré sans être facturé (ses bons à facturer, toutes taxes comprises), en dinars.
-  function encoursClient(data, clientId, company) {
-    const co = company || data.company || {};
-    const du = round3((data.documents || []).filter(d => d.clientId === clientId && d.type === 'facture' && d.status !== 'brouillon' && d.status !== 'annulée')
-      .reduce((s, d) => { const r = invoiceBalance(d, data, co).remaining; return s + (r > 0.0005 ? toBase(d, r, co) : 0); }, 0));
-    const bons = bonsAFacturer(data).filter(b => b.clientId === clientId);
-    const livre = round3(bons.reduce((s, b) => s + toBase(b, computeTotals(b, co).totalTTC, co), 0));
-    return { du, livre, total: round3(du + livre), bons };
+  // L'encours d'un client (brique 91 ; 14 § 3.2 ; docs/encours.md) : tout ce que l'entreprise risque chez lui, en dinars.
+  // (1.390.404) Quatre parts : ce qu'il doit (le reste de ses factures émises, et de celles d'avant SkanFact) ; ce qui est
+  // livré et pas encore facturé (`livre` : tant que la facture d'un bon n'est qu'un brouillon, le bon compte encore) ; ses
+  // chèques et ses traites pas encore à échéance (`effets` : la facture se lit « payée », l'argent n'est pas là) ; ce qu'il a
+  // commandé et qui n'est pas parti (`commande`, ses acomptes facturés en moins). Un client qui doit 4 200 pour 10 000 permis
+  // semblait loin du plafond ; avec une traite de 3 000 et une commande de 2 499, il est au-delà.
+  function encoursClient(data, clientId, company, todayIso) {
+    const co = company || data.company || {}, t = todayIso || today();
+    return enLot(() => {
+      const vue = venteDuClient(data, clientId);
+      const factures = vue.documents.filter(d => d.clientId === clientId && d.type === 'facture' && d.status !== 'brouillon' && d.status !== 'annulée');
+      const du = round3(factures.reduce((s, d) => { const r = invoiceBalance(d, vue, co).remaining; return s + (r > 0.0005 ? toBase(d, r, co) : 0); }, 0)
+        + ventesAvantDuClient(data, clientId).reste);
+      const aVenir = factures.flatMap(d => (d.payments || []).filter(p => p.effet && p.date > t && !estRejet(p) && Number(p.amount) > 0 && !rejetDuPaiement(d, p))
+        .map(p => ({ le: p.date, montant: montantRegle(d, p, co) }))).sort((a, b) => a.le.localeCompare(b.le));
+      const effets = round3(aVenir.reduce((s, x) => s + x.montant, 0));
+      const emises = { ...vue, documents: vue.documents.filter(d => d.type !== 'facture' || d.status !== 'brouillon') };
+      const bons = bonsAFacturer(emises).filter(b => b.clientId === clientId);
+      const livre = round3(bons.reduce((s, b) => s + toBase(b, computeTotals(b, co).totalTTC, co), 0));
+      const commande = montantCommandesOuvertes(vue, commandesOuvertes(vue).filter(x => x.client === clientId), co);
+      return { du, livre, effets, prochainEffet: aVenir.length ? aVenir[0].le : '', commande, total: round3(du + livre + effets + commande), bons };
+    });
   }
-  // Ce qu'une pièce à émettre ferait de l'encours de son client, s'il a un encours autorisé (`creditLimit`, en
-  // dinars) : null sous le plafond. Une facture de bons déjà comptés comme livrés ne les compte pas deux fois.
-  function depassementEncours(data, doc, company) {
+  // Ce qu'une pièce à émettre ferait de l'encours de son client, s'il a un encours autorisé (`creditLimit`, en dinars) : null
+  // sous le plafond. (1.390.404) `apres` est l'encours que SkanFact dirait la pièce émise, elle à la place de son brouillon :
+  // la facture d'un bon remplace le bon, le bon d'une commande remplace ce qu'il emporte, rien ne compte deux fois.
+  const EMISE = { facture: 'envoyée', livraison: 'émis', commande: 'reçue' };
+  function depassementEncours(data, doc, company, todayIso) {
     const co = company || data.company || {};
     const c = (data.clients || []).find(x => x.id === doc.clientId);
     const plafond = Number(c && c.creditLimit) || 0;
     // (1.309.0) Un avoir diminue l'encours : il ne le dépasse jamais. Compté comme une facture de plus, l'avoir de 5 m² de
-    // carrelage annonçait avant l'émission « 1 948,770 DT au-delà de ce qui est permis pour ce client ».
-    if (!plafond || !doc.clientId || doc.type === 'avoir') return null;
-    const e = encoursClient(data, doc.clientId, co);
-    const siens = new Set([...(Array.isArray(doc.bonsLivraison) ? doc.bonsLivraison.map(b => b.id) : []), doc.fromDocId].filter(Boolean));
-    const dejaComptes = round3(e.bons.filter(b => siens.has(b.id) || b.id === doc.id).reduce((s, b) => s + toBase(b, computeTotals(b, co).totalTTC, co), 0));
-    const piece = toBase(doc, doc.type === 'livraison' ? computeTotals(doc, co).totalTTC : computeTotals(doc, co).netToPay, co);
-    const apres = round3(e.total - dejaComptes + piece);
-    return apres > plafond + 0.0005 ? { plafond, encours: round3(e.total - dejaComptes), piece, apres, depasse: round3(apres - plafond) } : null;
+    // carrelage annonçait avant l'émission « 1 948,770 DT au-delà de ce qui est permis pour ce client ». Un devis et une
+    // proforma ne vendent rien encore.
+    if (!plafond || !doc.clientId || !EMISE[doc.type]) return null;
+    const emise = { ...doc, id: doc.id || 'piece-en-cours', status: !doc.status || doc.status === 'brouillon' ? EMISE[doc.type] : doc.status };
+    const vue = enLot(() => venteDuClient(data, doc.clientId));
+    const apres = encoursClient({ ...vue, documents: vue.documents.filter(d => d.id !== emise.id).concat(emise) }, doc.clientId, co, todayIso).total;
+    const t = computeTotals(doc, co);
+    const piece = toBase(doc, doc.type === 'facture' ? t.netToPay : t.totalTTC, co);
+    return apres > plafond + 0.0005 ? { plafond, encours: round3(apres - piece), piece, apres, depasse: round3(apres - plafond) } : null;
+  }
+
+  // ---------- ce que les clients attendent encore (1.390.404 ; docs/encours.md, E5) ----------
+  // Les pièces d'où une pièce est tirée : la précédente, le devis qu'elle solde ou dont elle est l'acompte, ses bons.
+  const sourcesDePiece = d => [d.fromDocId, d.fromQuoteId, d.deposit && d.deposit.quoteId, ...bonsDeFacture(d).map(b => b.id)].filter(Boolean);
+  // Le dossier réduit aux pièces d'un client et à celles qui leur tiennent (un bon à son nom, facturé à la société qui paie) :
+  // la page d'une facture recalcule l'encours à chaque frappe, et n'a pas à relire huit mille pièces.
+  function venteDuClient(data, clientId) {
+    return duLot(data, 'vente-du-client:' + clientId, () => {
+      const docs = data.documents || [];
+      const voisins = duLot(data, 'pieces-voisines', () => {
+        const m = new Map();
+        const dire = (a, b) => { if (!m.has(a)) m.set(a, []); m.get(a).push(b); };
+        docs.forEach(d => sourcesDePiece(d).concat(d.creditOf || []).forEach(p => { dire(p, d.id); dire(d.id, p); }));
+        return m;
+      });
+      const gardes = new Set(docs.filter(d => d.clientId === clientId).map(d => d.id));
+      const file = Array.from(gardes);
+      while (file.length) (voisins.get(file.pop()) || []).forEach(id => { if (!gardes.has(id)) { gardes.add(id); file.push(id); } });
+      return { ...data, documents: docs.filter(d => gardes.has(d.id)) };
+    });
+  }
+  // Les commandes ouvertes : ce que les clients ont commandé et qui n'est pas parti, ligne par ligne. Une commande « reçue »,
+  // moins ce que ses bons émis ont livré, moins ce qu'on a facturé d'elle sans bon (la marchandise part avec la facture) ;
+  // et un devis accepté dont rien n'est encore sorti (ni commande, ni bon, ni facture ; un acompte n'est pas une livraison).
+  // « Livrée » ou « annulée », choisi à la main, ferme la commande. Une facture entièrement rendue par ses avoirs, la
+  // marchandise revenue, ne retranche plus rien : le client attend de nouveau.
+  function commandesOuvertes(data) {
+    return enLot(() => duLot(data, 'commandes-ouvertes', () => {
+      const docs = data.documents || [], parId = new Map(docs.map(d => [d.id, d]));
+      const dOuVient = d => {
+        const vues = new Map(), file = sourcesDePiece(d);
+        while (file.length) { const p = parId.get(file.pop()); if (p && p.id !== d.id && !vues.has(p.id)) { vues.set(p.id, p); file.push(...sourcesDePiece(p)); } }
+        return Array.from(vues.values());
+      };
+      const rendue = f => effectiveStatus(f, data, data.company) === 'annulée' && !creditsFor(data, f.id).some(a => (a.lines || []).some(l => l.sansRetour));
+      const factures = docs.filter(f => f.type === 'facture' && !f.deposit && f.status !== 'brouillon' && !rendue(f));
+      const ouvertes = new Map(), filles = new Map();   // commande.id → ses restes ; pièce → les commandes ouvertes tirées d'elle
+      docs.filter(d => d.type === 'commande' && d.status === 'reçue').forEach(c => {
+        ouvertes.set(c.id, suiviCommande(data, c).lignes);
+        dOuVient(c).forEach(p => { if (!filles.has(p.id)) filles.set(p.id, []); filles.get(p.id).push(c); });
+      });
+      const factureesSansBon = f => (f.lines || []).map((l, j) => ({ l, j })).filter(({ l }) => l && !estTitre(l) && !l.noDiscount && !sortieAuBon(f, l) && Number(l.qty) > 0);
+      factures.forEach(f => {
+        const amont = dOuVient(f);
+        // Tirée d'une commande, elle facture celle-là ; tirée du devis, les commandes de ce devis.
+        const cibles = amont.some(p => p.type === 'commande') ? amont.filter(p => ouvertes.has(p.id)) : Array.from(new Set(amont.flatMap(p => filles.get(p.id) || [])));
+        if (!cibles.length) return;
+        const parties = factureesSansBon(f), cles = new Set(parties.map(x => cleLigneBon(x.l)));
+        parties.forEach(({ l, j }) => {
+          let q = Number(l.qty), connue = false;
+          cibles.forEach(c => ouvertes.get(c.id).forEach(x => {
+            if (cleLigneBon(c.lines[x.i]) !== cleLigneBon(l)) return;
+            connue = true;
+            const pris = Math.min(q, x.reste);
+            x.reste = round3(x.reste - pris); q = round3(q - pris);
+          }));
+          // Une désignation réécrite sur la facture : la ligne du même rang, si rien d'autre ne la facture.
+          const x = connue ? null : ouvertes.get(cibles[0].id)[j];
+          if (x && !cles.has(cleLigneBon(cibles[0].lines[j]))) x.reste = round3(Math.max(0, x.reste - q));
+        });
+      });
+      const sorties = new Set();
+      docs.filter(d => (d.type === 'commande' && d.status !== 'brouillon') || (d.type === 'livraison' && BON_LIVRE.includes(d.status))).concat(factures)
+        .forEach(d => dOuVient(d).forEach(p => sorties.add(p.id)));
+      const entree = (d, lignes) => ({ piece: d, client: d.clientId || '', lignes: lignes.filter(x => x.reste > 0)
+        .map(x => ({ i: x.i, itemId: d.lines[x.i].itemId || '', label: d.lines[x.i].label || '', unit: d.lines[x.i].unit || '', reste: x.reste })) });
+      return docs.map(d => ouvertes.has(d.id) ? entree(d, ouvertes.get(d.id))
+        : d.type === 'devis' && d.status === 'accepté' && !sorties.has(d.id) ? entree(d, (d.lines || []).map((l, i) => ({ i, reste: estTitre(l) ? 0 : round3(Number(l.qty) || 0) }))) : null)
+        .filter(x => x && x.lignes.length);
+    }));
+  }
+  // Ce que valent ces commandes, toutes taxes comprises et en dinars, les acomptes déjà facturés de la même vente en moins
+  // (ils sont dus, ou payés) ; jamais sous zéro pour une vente.
+  function montantCommandesOuvertes(data, ouvertes, company) {
+    if (!ouvertes.length) return 0;
+    const co = company || data.company || {}, { racine } = facturesDesBons(data);
+    const parVente = new Map();
+    ouvertes.forEach(({ piece, lignes }) => {
+      const reste = { ...piece, lines: lignes.map(x => ({ ...piece.lines[x.i], qty: x.reste })) }, r = racine(piece);
+      parVente.set(r, (parVente.get(r) || 0) + toBase(piece, computeTotals(reste, co).totalTTC, co));
+    });
+    (data.documents || []).filter(d => d.type === 'facture' && d.deposit && d.status !== 'brouillon' && !pieceDefaite(d, data, co)).forEach(d => {
+      const r = racine(d);
+      if (parVente.has(r)) parVente.set(r, Math.max(0, parVente.get(r) - toBase(d, acompteRestantTtc(d, data, co), co)));
+    });
+    return round3(Array.from(parVente.values()).reduce((s, x) => s + x, 0));
   }
   // Une demande de prix envoyée à plusieurs fournisseurs (brique 89) : ses copies partagent un groupe (l'identifiant
   // de la première). Seules les demandes encore ouvertes comptent : une demande commandée ou écartée n'en est plus une.
@@ -9420,7 +9523,7 @@
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
-    STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
+    STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,

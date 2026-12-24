@@ -67,6 +67,10 @@ describe('la vente sur le compte du client, à l\'écran', () => {
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, nadia, { changements: [
       { collection: 'accounts', cle: 'k-caisse', rang: 0, revision: null, contenu: { id: 'k-caisse', name: 'Caisse', kind: 'caisse', bank: '', rib: '', opening: 0, openingDate: '2026-01-01', isDefault: false, statementBalance: '', notes: '' } },
       { collection: 'clients', cle: 'hedi', rang: 0, revision: null, contenu: { id: 'hedi', name: 'Hédi Trabelsi', creditLimit: 5 } },
+      // (1.390.404) Un traiteur qui n'a rien à payer, mais 100 pains commandés (128,400 DT) et un bon de 10 à facturer (12,840) : 150 permis.
+      { collection: 'clients', cle: 'slim', rang: 1, revision: null, contenu: { id: 'slim', name: 'Slim Traiteur', creditLimit: 150 } },
+      ...[['commande', 'BC-1', 'reçue', 100], ['livraison', 'BL-1', 'émis', 10]].map(([type, number, status, qty], i) => ({ collection: 'documents', cle: `s${i}`, rang: i, revision: null, contenu: { id: `s${i}`, type, number, status, date: `${annee}-01-05`, clientId: 'slim', createdAt: 1,
+        lines: [{ label: 'Pain de mie', description: '', qty, unit: 'u', unitPrice: { '~n': '1.2' }, vatRate: 7 }], discountRate: 0, withholdingRate: 0, currency: 'DT', payments: [] } })),
       { collection: 'catalog', cle: 'pain', rang: 0, revision: null, contenu: { id: 'pain', label: 'Pain de mie', unit: 'u', unitPrice: { '~n': '1.2' }, vatRate: 7 } },
     ] })).statut).toBe(200);
     const emailSami = `sami-compte-${Date.now()}@exemple.tn`;
@@ -90,6 +94,10 @@ describe('la vente sur le compte du client, à l\'écran', () => {
     expect(net(await p.locator('#cs-compte-client').innerText())).toContain('Qui doit cette vente ?');
     expect(await p.locator('#cs-valider').isDisabled()).toBe(true);
     await p.locator('#cs-choisir-client').click();
+    await p.locator('#modal-root [data-client=slim]').click();
+    await expect.poll(async () => net(await p.locator('#cs-compte-client').innerText()), { timeout: 10_000 }).toContain('Il en est à 141,240 DT, sans facture ni ticket à payer, pour un encours autorisé de 150,000 DT. Avec cette vente : 145,092 DT.');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'compte-0-commande.png') });
+    await p.locator('#cs-choisir-client').click();
     await p.locator('#modal-root [data-client=hedi]').click();
     await expect.poll(async () => net(await p.locator('#cs-compte-client').innerText()), { timeout: 10_000 }).toContain('Rien sur son compte, pour un encours autorisé de 5,000 DT. Avec cette vente : 3,852 DT.');
     expect(net(await p.locator('#cs-valider').innerText())).toBe('Mettre 3,852 DT sur son compte');
@@ -111,7 +119,7 @@ describe('la vente sur le compte du client, à l\'écran', () => {
     await expect.poll(async () => net(await p.locator('#cs-compte-client').innerText()), { timeout: 10_000 }).toContain('Déjà 3,852 DT sur son compte, pour un encours autorisé de 5,000 DT. Avec cette vente : 6,704 DT. Un responsable présent');
     await p.locator('#cs-valider').click();
     await expect.poll(() => p.locator('#modal-root #rd-resp option').count(), { timeout: 10_000 }).toBe(1);
-    expect(net(await p.locator('#modal-root .modal').innerText())).toContain('Hédi Trabelsi devra 6,704 DT, au-delà de son encours autorisé.');
+    expect(net(await p.locator('#modal-root .modal').innerText())).toContain('Hédi Trabelsi en sera à 6,704 DT, au-delà de son encours autorisé.');
     await p.locator('#modal-root #rd-code').fill('1357');
     await p.locator('#modal-root #rs-ok').click();
     await expect.poll(toast, { timeout: 10_000 }).toBe(`Ticket TIC-${annee}-002 : 2,852 DT sur le compte de Hédi Trabelsi`);

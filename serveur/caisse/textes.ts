@@ -92,7 +92,7 @@ declarerTextes({
   'caisse.credit_faux': 'ce qui reste sur le compte du client ({credit}) n\'est pas le total moins ce qu\'il a payé ({reste}) : rien n\'a été vendu. Recharge la page',
   'caisse.credit_hors_ligne': 'sans réseau, une vente ne se met pas sur le compte d\'un client : ce qu\'il doit déjà ne se vérifie pas. Encaisse-la, ou attends le réseau',
   'caisse.credit_sans_encours': '{client} n\'a pas d\'encours autorisé sur sa fiche : laisser {montant} sur son compte demande le code d\'un responsable présent. Rien n\'a été vendu',
-  'caisse.credit_depasse': '{client} doit déjà {encours} ; avec {montant} de plus, il dépasse son encours autorisé ({plafond}) : il faut le code d\'un responsable présent. Rien n\'a été vendu',
+  'caisse.credit_depasse': '{client} en est déjà à {encours} (ce qu\'il doit, ses chèques et traites à venir, ses commandes) ; avec {montant} de plus, il dépasse son encours autorisé ({plafond}) : il faut le code d\'un responsable présent. Rien n\'a été vendu',
   'caisse.credit_responsable_inconnu': 'cette personne n\'approuve pas à la caisse : elle doit être propriétaire ou administrateur et avoir posé son code de responsable, et la vente se fait sur l\'appareil de la caisse. Rien n\'a été vendu',
   'geste.caisse.bon.voir': 'lire un bon d\'achat à la caisse',
   'caisse.bon_note': 'Bon d\'achat utilisé sur le ticket {numero}',

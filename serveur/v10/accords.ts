@@ -4,7 +4,7 @@
 // de son client (`creditLimit`) ne s'émet, par qui n'est ni propriétaire ni administrateur, qu'avec l'accord de
 // l'un d'eux. Le serveur ne croit pas l'écran sur parole : il calcule le dépassement lui-même, avec LE MÊME code
 // que l'écran (`depassementEncours` de core.js), sur le dossier qu'il lit en base — la fiche du client, ses
-// factures, ses bons ; seule la pièce à émettre vient de la demande (et son net à payer est ensuite vérifié à
+// factures (celles d'avant SkanFact comprises), ses bons, ses commandes ; seule la pièce à émettre vient de la demande (et son net à payer est ensuite vérifié à
 // l'émission). Deux chemins, une règle.
 
 import { Refus } from '../erreurs.ts';
@@ -33,16 +33,8 @@ export async function estResponsable(tx: Transaction, entreprise: string): Promi
 // Le dépassement que ferait cette pièce, en unités entières de la devise de l'entreprise (millimes pour le
 // dinar) ; null si l'entreprise ne demande pas d'accord, si le client n'a pas de plafond, ou s'il reste dessous.
 export async function depassementDuServeur(tx: Transaction, entreprise: string, doc: Json) {
-  const lignes = (await tx.query(`select collection, cle, contenu from socle.dossier_v10
-    where entreprise = $1 and (collection in ('clients', 'documents') or (collection = '_racine' and cle = 'company'))
-    order by collection, rang, cle`, [entreprise])).rows as { collection: string; cle: string; contenu: unknown }[];
-  const brut: Json = { clients: [], documents: [] };
-  for (const l of lignes) {
-    const c = commeLaV10(l.contenu);
-    if (l.collection === '_racine') brut[l.cle] = c;
-    else (brut[l.collection] as unknown[]).push(c);
-  }
-  const data = C().migrateData(brut);
+  // Les factures d'avant SkanFact (`ventesAvant`) sont dues elles aussi : sans elles, le serveur dirait un autre chiffre que l'écran.
+  const data = await lireDuDossier(tx, entreprise, ['clients', 'documents', 'ventesAvant']);
   const societe = (data.company ?? {}) as Json;
   if (societe.encoursAccord !== true) return null;
   const d = C().depassementEncours(data, commeLaV10(doc) as Json, societe);

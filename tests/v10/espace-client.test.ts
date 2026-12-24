@@ -108,10 +108,11 @@ describe('l\'espace client', () => {
     await e.envoyer([{ collection: 'documents', cle: 'f3', rang: 3, revision: null, contenu: brouillon('f3', menuiserie.cle) }]);
     // f4 s'encaisse à la caisse, ouverte sur l'appareil de Nadia (briques 115-116), payé en entier.
     expect((await appeler('POST', `/entreprises/${e.ent}/caisse/ouvrir`, e.jeton, { fond: '0' })).statut).toBe(200);
-    // (1.390.396) Sans le timbre d'une facture : un ticket a son tarif, éteint tant que l'entreprise ne l'allume pas.
+    // (1.390.396) Sans le timbre d'une facture : un ticket a son tarif, éteint tant que l'entreprise ne l'allume pas (et la
+    // pièce le dit, comme la page : un autre essai pose ce tarif dans la même base, et le net changeait selon l'ordre des essais).
     const paye = [{ id: 'p4', date: '2026-10-01', amount: { '~n': '1072.19' }, method: 'especes', accountId: '', reference: '', note: 'Encaissé en caisse' }];
     expect((await appeler('POST', `/entreprises/${e.ent}/dossier-v10/ticket`, e.jeton,
-      { document: { ...brouillon('f4', menuiserie.cle), ticket: true, status: 'envoyée', payments: paye }, rang: 4, netAPayer: '1072.190' })).statut).toBe(200);
+      { document: { ...brouillon('f4', menuiserie.cle), applyStamp: false, stampFee: 0, ticket: true, status: 'envoyée', payments: paye }, rang: 4, netAPayer: '1072.190' })).statut).toBe(200);
     // Le brouillon f3, s'il était aussi une pièce du serveur (pas encore émise) : il reste un brouillon.
     const tiers = String((await admin.query('select id from socle.tiers where entreprise = $1 and ref_v10 = $2', [e.ent, menuiserie.cle])).rows[0].id);
     const aEmettre = await appeler('POST', `/entreprises/${e.ent}/ventes`, e.jeton, { type: 'facture', tiers, datePiece: '2026-10-02',

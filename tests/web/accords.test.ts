@@ -148,11 +148,11 @@ describe('l\'accord d\'un responsable, à la souris', () => {
     await k.locator('#issue').click();
     await expect.poll(() => k.locator('#modal-root #accord-question').count(), { timeout: 10_000 }).toBe(1);
     expect(await k.locator('#modal-root #ok').count()).toBe(0);
-    expect(net(await k.locator('#modal-root').innerText())).toContain('Chantier Ennasr dépasserait son encours autorisé de 156,680 DT (799,680 DT déjà dus, 357,000 DT pour cette facture, 1 000,000 DT autorisés)');
+    expect(net(await k.locator('#modal-root').innerText())).toContain('Chantier Ennasr dépasserait son encours autorisé de 156,680 DT (799,680 DT déjà en cours, 357,000 DT pour cette facture, 1 000,000 DT autorisés)');
     await k.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'accords-2-demander.png') });
     await k.locator('#modal-root #a').click();
     await expect.poll(() => toast(k), { timeout: 10_000 }).toBe('Accord demandé à Nadia : la facture reste en brouillon, tu l\'émettras dès qu\'il sera donné.');
-    await expect.poll(() => bandeau(k), { timeout: 10_000 }).toMatch(/^Accord demandé le .* \(357,000 DT pour cette facture, 799,680 DT déjà dus, 1 000,000 DT autorisés\) : en attente du propriétaire ou d'un administrateur\./);
+    await expect.poll(() => bandeau(k), { timeout: 10_000 }).toMatch(/^Accord demandé le .* \(357,000 DT pour cette facture, 799,680 DT déjà en cours, 1 000,000 DT autorisés\) : en attente du propriétaire ou d'un administrateur\./);
     const pieceId = decodeURIComponent(k.url().split('#/doc/')[1] ?? '');
     expect(pieceId).not.toBe('');
     await k.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'accords-3-en-attente.png') });
@@ -190,7 +190,7 @@ describe('l\'accord d\'un responsable, à la souris', () => {
     await n.locator('#accords-decider').click();
     const fen = n.locator('.modal').filter({ hasText: 'Karim demande ton accord' });
     await expect.poll(async () => net(await fen.innerText().catch(() => '')), { timeout: 10_000 })
-      .toMatch(/Ce qu'il voudrait Émettre une facture de 357,000 DT Ce qu'il peut seul un encours de .+ ; ce client doit déjà .+ Plus tard Ouvrir la facture Refuser… Accorder$/);
+      .toMatch(/Ce qu'il voudrait Émettre une facture de 357,000 DT Ce qu'il peut seul un encours de .+ ; ce client en est déjà à .+ Plus tard Ouvrir la facture Refuser… Accorder$/);
     await n.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'accords-4b-fenetre.png') });
     await fen.getByRole('button', { name: 'Plus tard' }).click();
     expect(await n.locator('#accords-decider').count()).toBe(1);

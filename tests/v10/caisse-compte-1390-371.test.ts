@@ -91,7 +91,7 @@ describe('la vente sur le compte du client', () => {
     expect(await compte('hedi')).toEqual({ nom: 'Hédi', du: '15.000', encours: '15.000', plafond: '30.000', pieces: [{ numero: `TIC-${annee}-001`, date: aujourdhui, reste: '15.000' }] });
     // 20 de plus : 35, au-delà de 30. Le code de Nadia le permet.
     const trop = await vendre('t2', 'hedi', 2, 0);
-    expect([trop.statut, mots(trop)]).toEqual([403, expect.stringContaining('Hédi doit déjà 15,000 ; avec 20,000 de plus, il dépasse son encours autorisé (30,000)')]);
+    expect([trop.statut, mots(trop)]).toEqual([403, expect.stringContaining('Hédi en est déjà à 15,000 (ce qu\'il doit, ses chèques et traites à venir, ses commandes) ; avec 20,000 de plus, il dépasse son encours autorisé (30,000)')]);
     expect((await vendre('t2', 'hedi', 2, 0, { responsable: { ...accord, code: '2468' } })).statut).toBe(403);
     const v2 = await vendre('t2', 'hedi', 2, 0, { responsable: accord });
     expect(v2.statut, mots(v2)).toBe(200);
@@ -118,6 +118,30 @@ describe('la vente sur le compte du client', () => {
     expect(mots(await regler('hedi', '16'))).toContain('Hédi doit 15,000, pas 16,000');
     expect(await fermer('62')).toMatchObject({ total: '0.000', autresEntrees: '12.000', attendu: '62.000', ecart: '0.000' });
     expect(mots(await regler('hedi', '1'))).toContain('La caisse est fermée');
+  });
+
+  // (1.390.404) Ce qu'il doit et ce qui pèse chez lui sont deux chiffres : on ne règle à la caisse que le premier.
+  it('une facture d\'avant SkanFact et une commande pèsent sur son encours ; la caisse n\'encaisse que ses pièces', async () => {
+    const { nadia, ent, ouvrir, vendre, compte, regler } = await epicerie();
+    const ligne = (qty: number) => [{ label: 'Huile', description: '', qty, unit: '', unitPrice: 1, vatRate: 0 }];
+    const piece = (id: string, clientId: string, plus: Record<string, unknown>) => ({ id, clientId, date: aujourdhui, createdAt: 1, discountRate: 0, withholdingRate: 0, currency: 'DT', payments: [], ...plus });
+    const poser = async (collection: string, contenu: Record<string, unknown>) => expect((await appeler('POST', `/entreprises/${ent}/dossier-v10`, nadia.jeton, { changements: [{ collection, cle: contenu.id, rang: 3, revision: null, contenu }] })).statut).toBe(200);
+    await poser('ventesAvant', { id: 'a1', clientId: 'hedi', number: 'F-9', date: '2025-11-05', ttc: 20, reste: 12 });
+    await poser('documents', piece('bc1', 'hedi', { type: 'commande', status: 'reçue', number: 'BC-1', lines: ligne(9) }));
+    await poser('documents', piece('bc2', 'mouna', { type: 'commande', status: 'reçue', number: 'BC-2', lines: ligne(500) }));
+    await ouvrir('0');
+    expect(await compte('hedi')).toMatchObject({ du: '0.000', encours: '21.000', plafond: '30.000', pieces: [] });
+    const trop = await vendre('t1', 'hedi', 1, 0);
+    expect([trop.statut, mots(trop)]).toEqual([403, expect.stringContaining('Hédi en est déjà à 21,000')]);
+    expect(mots(await regler('hedi', '5'))).toContain('Hédi doit 0,000, pas 5,000');
+    // Un bon à son nom : livré, il pèse chez lui ; facturé à Mouna, c'est elle qui le doit, et la caisse ne le réclame pas à Hédi.
+    await poser('documents', piece('b1', 'hedi', { type: 'livraison', status: 'émis', number: 'BL-1', lines: ligne(4) }));
+    expect(await compte('hedi')).toMatchObject({ du: '0.000', encours: '25.000' });
+    const facture = piece('f1', 'mouna', { type: 'facture', status: 'brouillon', number: '', applyStamp: false, fromDocId: 'b1', fromDocType: 'livraison', bonsLivraison: [{ id: 'b1', number: 'BL-1' }], lines: ligne(4) });
+    const r = await appeler('POST', `/entreprises/${ent}/dossier-v10/emettre`, nadia.jeton, { document: facture, client: { id: 'mouna', name: 'Mouna' }, revision: null, rang: 4, netAPayer: '4.000' });
+    expect(r.statut, mots(r)).toBe(200);
+    expect(await compte('hedi')).toMatchObject({ du: '0.000', encours: '21.000', pieces: [] });
+    expect(await compte('mouna')).toMatchObject({ du: '4.000', encours: '504.000' });
   });
 
   it('un paiement oublié n\'est jamais pris pour un crédit ; sans client, sans réseau ou faux, rien n\'est vendu', async () => {

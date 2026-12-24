@@ -60,7 +60,8 @@ vaut pour tout le dépôt.*
   « À faire » (brique 90) : bons à facturer, réceptions sans facture, commandes en retard, comptés par les
   fonctions des listes qu'ils ouvrent.
 - **L'encours autorisé** (brique 91, `docs/encours.md`) : `creditLimit` sur la fiche du client ;
-  `encoursClient` (factures non réglées + bons livrés à facturer, en dinars) ; au-delà, la fenêtre d'émission
+  `encoursClient` (depuis la 1.390.404 : dû + livré + chèques et traites à venir + commandé, en dinars ;
+  `commandesOuvertes`, ce que les clients attendent encore) ; au-delà, la fenêtre d'émission
   le dit avant, avec les chiffres ; la personne décide.
 - **Le prix par quantité** (brique 92, `docs/prix-quantite.md`, ancienne fiche prix-quantite.txt) : `paliers`
   sur l'article ; la ligne suit le palier de sa quantité tant que son prix n'est pas tapé (`prixManuel`).

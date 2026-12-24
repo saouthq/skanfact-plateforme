@@ -4830,16 +4830,16 @@ prouver "une facture en brouillon comptée dans l'encours" modules/socle/moteur/
   "d.clientId === clientId && d.type === 'facture' && d.status !== 'brouillon' && d.status !== 'annulée')" "d.clientId === clientId && d.type === 'facture' && d.status !== 'annulée')" \
   "$EN1"
 prouver "l'encours d'une facture en devise compté sans cours" modules/socle/moteur/core-2.js \
-  "return s + (r > 0.0005 ? toBase(d, r, co) : 0); }, 0));" "return s + (r > 0.0005 ? r : 0); }, 0));" \
+  "return s + (r > 0.0005 ? toBase(d, r, co) : 0); }, 0)" "return s + (r > 0.0005 ? r : 0); }, 0)" \
   "$EN1"
 prouver "les bons livrés comptés hors taxes dans l'encours" modules/socle/moteur/core-2.js \
   "    const livre = round3(bons.reduce((s, b) => s + toBase(b, computeTotals(b, co).totalTTC, co), 0));" "    const livre = round3(bons.reduce((s, b) => s + toBase(b, computeTotals(b, co).netHT, co), 0));" \
   "$EN1"
 prouver "la facture d'un bon qui le compte deux fois" modules/socle/moteur/core-2.js \
-  ".filter(b => siens.has(b.id) || b.id === doc.id)" ".filter(b => false)" \
+  "encoursClient({ ...vue, documents: vue.documents.filter(d => d.id !== emise.id).concat(emise) }, doc.clientId, co, todayIso).total;" "encoursClient(vue, doc.clientId, co, todayIso).total + toBase(doc, computeTotals(doc, co).totalTTC, co);" \
   "$EN2"
 prouver "un client sans plafond averti" modules/socle/moteur/core-2.js \
-  "    if (!plafond || !doc.clientId || doc.type === 'avoir') return null;" "    if (!doc.clientId || doc.type === 'avoir') return null;" \
+  "    if (!plafond || !doc.clientId || !EMISE[doc.type]) return null;" "    if (!doc.clientId || !EMISE[doc.type]) return null;" \
   "$EN2"
 prouver "une pièce sous le plafond annoncée comme un dépassement" modules/socle/moteur/core-2.js \
   "    return apres > plafond + 0.0005 ? {" "    return true ? {" \
@@ -25454,7 +25454,7 @@ prouver 'la visite du mandat n'\''attend pas que le panneau soit dessiné' modul
 # l'échéance de chaque facture.
 T309="la quincaillerie de Sousse tient ses clients : Bâtir Plus en retard au-delà de son plafond, Karim sans matricule, le café qui paie trop, l'atelier de Marseille, l'hôtel archivé"
 prouver 'un avoir compté comme une facture de plus dans l'\''encours du client' modules/socle/moteur/core-2.js \
-  "if (!plafond || !doc.clientId || doc.type === 'avoir') return null;" "if (!plafond || !doc.clientId) return null;" \
+  "const EMISE = { facture: 'envoyée', livraison: 'émis', commande: 'reçue' };" "const EMISE = { facture: 'envoyée', livraison: 'émis', commande: 'reçue', avoir: 'émis' };" \
   "$T309"
 prouver 'la fiche du client tait la retenue qu'\''il gardera : son compte chez le comptable ne se retrouve pas' "$APP1" \
   'sum.rsASubir > 0.0005 && sum.net > 0.0005 ? `<p class="sous" id="cf-rs">' 'false ? `<p class="sous" id="cf-rs">' \
@@ -41107,6 +41107,52 @@ prouver $'V56U — un transfert s\'écrit dans un mois clos' modules/socle/ecran
   $'if (closedBlock(date, \'Ce transfert\',' $'if (!date && closedBlock(date, \'Ce transfert\',' $'sans réseau, le papier dit que le numéro viendra'
 prouver $'V56V — un bon qui a servi ne propose pas de décharger le reste' modules/socle/moteur/core-1.js \
   $'decharger: reste > 0 ? { itemId: l.itemId, qty: reste } : null' $'decharger: null' $'déchargé en partie, il ne s\'annule plus'
+
+# ── Le vrai risque d'un client (1.390.404 ; docs/encours.md, E5) : dû, livré, chèques et traites à venir, commandé ──
+prouver $'V57A — une facture d\'avant SkanFact encore due oubliée dans le risque' modules/socle/moteur/core-2.js \
+  $'\n        + ventesAvantDuClient(data, clientId).reste);' $');' $'ce qu\'il doit, ce qui est livré, sa traite à venir'
+prouver $'V57B — une traite pas encore à échéance passe pour de l\'argent reçu' modules/socle/moteur/core-2.js \
+  $'total: round3(du + livre + effets + commande)' $'total: round3(du + livre + commande)' $'ce qu\'il doit, ce qui est livré, sa traite à venir'
+prouver $'V57C — la traite pèse encore le jour où la banque l\'encaisse' modules/socle/moteur/core-2.js \
+  $'p.effet && p.date > t && !estRejet(p)' $'p.effet && p.date >= t && !estRejet(p)' $'la traite ne compte plus le jour de son échéance'
+prouver $'V57D — une traite revenue impayée compte deux fois' modules/socle/moteur/core-2.js \
+  $' && !rejetDuPaiement(d, p))\n' $'  )\n' $'la traite ne compte plus le jour de son échéance'
+prouver $'V57E — la facture en brouillon d\'un bon fait oublier la marchandise livrée' modules/socle/moteur/core-2.js \
+  $'bonsAFacturer(emises).filter(' $'bonsAFacturer(vue).filter(' $'livrer ce qui était commandé ne change pas le total'
+prouver $'V57F — livrer sa commande la laisse entière' modules/socle/moteur/core-2.js \
+  $'ouvertes.set(c.id, suiviCommande(data, c).lignes);' $'ouvertes.set(c.id, suiviCommande({ ...data, documents: [] }, c).lignes);' $'livrer ce qui était commandé ne change pas le total'
+prouver $'V57G — une commande facturée sans bon attend toujours' modules/socle/moteur/core-2.js \
+  $'if (!cibles.length) return;' $'return;' $'une commande facturée sans bon, en tout ou en partie'
+prouver $'V57H — une facture annulée par son avoir garde la commande fermée' modules/socle/moteur/core-2.js \
+  $'f.status !== \'brouillon\' && !rendue(f));' $'f.status !== \'brouillon\');' $'une facture annulée par son avoir rend la commande'
+prouver $'V57I — la marchandise jamais revenue rouvre la commande' modules/socle/moteur/core-2.js \
+  $' && !creditsFor(data, f.id).some(a => (a.lines || []).some(l => l.sansRetour));' $';' $'une facture annulée par son avoir rend la commande'
+prouver $'V57J — un devis accepté compte en plus de sa commande' modules/socle/moteur/core-2.js \
+  $'d.status === \'accepté\' && !sorties.has(d.id) ?' $'d.status === \'accepté\' ?' $'une commande close à la main, en brouillon ou annulée'
+prouver $'V57K — un acompte déjà facturé reste dans ce qui est commandé' modules/socle/moteur/core-2.js \
+  $'if (parVente.has(r)) parVente.set(r, Math.max(0,' $'if (!r) parVente.set(r, Math.max(0,' $'une commande close à la main, en brouillon ou annulée'
+prouver $'V57L — une commande annulée rouvre son devis' modules/socle/moteur/core-2.js \
+  $'(d.type === \'commande\' && d.status !== \'brouillon\')' $'(d.type === \'commande\' && d.status === \'reçue\')' $'une commande close à la main, en brouillon ou annulée'
+prouver $'V57M — un bon facturé à une autre société reste livré chez lui' modules/socle/moteur/core-2.js \
+  $'if (!gardes.has(id)) { gardes.add(id); file.push(id); }' $'void id;' $'un bon à son nom, facturé à la société qui paie'
+prouver $'V57N — un devis prévient comme une vente' modules/socle/moteur/core-2.js \
+  $'commande: \'reçue\' };' $'commande: \'reçue\', devis: \'accepté\' };' $'une commande de plus prévient aussi ; un avoir, un devis'
+prouver $'V57O — l\'accord demandé au serveur oublie les factures d\'avant SkanFact' serveur/v10/accords.ts \
+  $'[\'clients\', \'documents\', \'ventesAvant\']' $'[\'clients\', \'documents\']' $'une facture d\'avant SkanFact, une commande : chacune compte'
+prouver $'V57P — la caisse oublie les factures d\'avant SkanFact' serveur/caisse/compte.ts \
+  $'collection in (\'documents\', \'ventesAvant\') and' $'collection = \'documents\' and' $'une facture d\'avant SkanFact et une commande pèsent'
+prouver $'V57Q — la caisse garde chez lui un bon facturé à une autre' serveur/caisse/compte.ts \
+  $'or (collection = \'documents\' and contenu->>\'fromDocId\' in' $'or (collection = \'rien\' and contenu->>\'fromDocId\' in' $'une facture d\'avant SkanFact et une commande pèsent'
+prouver $'V57R — la caisse réclame à un client la facture d\'une autre' serveur/caisse/compte.ts \
+  $'if (d.clientId !== client || d.type !== \'facture\'' $'if (d.type !== \'facture\'' $'une facture d\'avant SkanFact et une commande pèsent'
+prouver $'V57S — la carte du client tait ce qui pèse chez lui' modules/socle/ecrans/entreprise/app-1.js \
+  $'const risque = !autres && !plafond ? \'\' :' $'const risque = plafond ? \'\' :' $'au bureau : la carte du bon, ce qui se lit avant'
+prouver $'V57T — la carte d\'un client sans rien de tout cela change' modules/socle/ecrans/entreprise/app-1.js \
+  $'const risque = !autres && !plafond ? \'\' :' $'const risque = !base ? \'\' :' $'au bureau : la carte du bon, ce qui se lit avant'
+prouver $'V57U — la fiche du client dit un total sans dire d\'où il vient' modules/socle/ecrans/entreprise/app-1.js \
+  $'`<small>${partsEncours(encours, cur).join(\'<br>\')}</small>`' $'\'\'' $'au bureau : la carte du bon, ce qui se lit avant'
+prouver $'V57V — la caisse appelle « rien » les commandes en cours' modules/caisse/ecrans/entreprise/caisse.js \
+  $'${cr.encours > cr.du + 0.0005 ?' $'${!cur ?' $'trois pains sur le compte de Hédi'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

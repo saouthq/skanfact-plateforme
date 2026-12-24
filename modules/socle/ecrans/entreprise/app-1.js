@@ -9237,9 +9237,15 @@
         s.delay != null ? `<span class="ed-chip">${Math.round(s.delay) < 1 ? 'paie le jour même, en moyenne' : `paie en ${pl(s.delay, 'jour')} en moyenne`}</span>` : '',
         derniere ? `<span class="ed-chip">dernière : <b>${h(derniere.number)}</b> · ${lfJmA(derniere.date)} · ${C.money(C.computeTotals(derniere, company()).netToPay, docCur(derniere))}${figee ? '' : ` · <button type="button" class="lien" id="cl-refaire" data-refaire="${h(derniere.id)}">la refaire</button>`}</span>` : '',
       ].filter(Boolean).join('');
+      // (1.390.404) Ce qui pèse encore chez lui et que « doit … » ne dit pas : le livré, les chèques et traites à venir, le commandé.
+      // Rien de tout cela et pas de plafond : la carte reste comme elle était.
+      const e = C.encoursClient(data, c.id, company()), plafond = Number(c.creditLimit) || 0, trop = C.round3(e.total - plafond);
+      const autres = partsEncours({ ...e, du: 0 }, base).join(' · ');
+      const risque = !autres && !plafond ? '' : `<div class="ed-cl-encours" id="cl-risque">${autres ? `<span>${autres}</span>` : ''}
+        <span${plafond && trop > 0.0005 ? ' class="ambre"' : ''}><b>En tout ${C.money(e.total, base)}${plafond ? ` pour ${C.money(plafond, base)} permis${trop > 0.0005 ? ` : ${C.money(trop, base)} au-delà` : ''}` : ''}</b> ${info('cl.encours')}</span></div>`;
       return `<div class="ed-cl-tete">${pastilleClient(c.id)}<div class="ed-cl-nom"><b><a class="ed-cl-page" id="cl-page" href="#/client/${h(c.id)}" title="Ouvrir la page de ${h(c.name)} : ses pièces, ses règlements">${h(c.name)}</a></b><span>${qui}</span></div>
         <div class="ed-cl-gestes">${figee ? '' : '<button type="button" class="btn btn-sm" id="cl-changer">Changer</button>'}<button type="button" class="btn btn-sm" id="cl-edit" title="Corriger l'adresse, le matricule, l'e-mail de ce client">Fiche</button></div></div>
-        <div class="ed-cl-puces">${puces}</div>`;
+        <div class="ed-cl-puces">${puces}</div>${risque}`;
     };
     const majFicheClient = () => {
       if (!charte) {
@@ -9612,7 +9618,7 @@
       const aE = enc && regleAccord ? accordDe(doc.id, 'encours') : null;
       const suiteEnc = !regleAccord ? (estResponsable() ? 'Fais-la régler avant, ou émets quand même : c\'est toi qui décides.' : 'Fais-la régler avant, ou émets quand même.')
         : aE ? '' : 'Fais-la régler avant, ou demande l\'accord.';
-      if (enc) poser('ambre', 'equipe', `${cl.name} dépasserait son encours autorisé de ${C.money(enc.depasse, base)}`, `${cl.name} doit déjà ${C.money(enc.encours, base)} (factures non réglées et bons livrés à facturer) ; avec celle-ci, ${C.money(enc.apres, base)} pour ${C.money(enc.plafond, base)} permis. ${suiteEnc}`, { id: 'fiche', lib: 'Voir ce qu\'il doit' });
+      if (enc) poser('ambre', 'equipe', `${cl.name} dépasserait son encours autorisé de ${C.money(enc.depasse, base)}`, `${cl.name} en est déjà à ${C.money(enc.encours, base)} (${CE_QUI_COMPTE}) ; avec celle-ci, ${C.money(enc.apres, base)} pour ${C.money(enc.plafond, base)} permis. ${suiteEnc}`, { id: 'fiche', lib: 'Voir ce qu\'il doit' });
       if (isInv) {
         // (1.390.116, NEW-3) Toutes les lignes d'un article réunies, au dépôt de la pièce : la même fonction que la fenêtre d'émission.
         const manque = C.stockImpact(doc, data).map(x => ({ it: { label: x.label }, st: x.have, q: x.need }))[0];
@@ -10079,7 +10085,7 @@
       // « Émettre quand même » sur une facture dont l'accord était donné. Le bandeau de la page dit qui l'a accordé.
       const accEnc = enc && isInv ? accordDe(doc.id, 'encours') : null;
       const encAccorde = !!(accEnc && accEnc.statut === 'accorde' && Number(accEnc.montant) >= Math.round(enc.piece * Math.pow(10, C.decimalsFor(co.currency))));
-      if (enc && !encAccorde) w.push(`${(clientById(doc.clientId) || {}).name || 'Ce client'} dépasserait son encours autorisé de ${C.money(enc.depasse, co.currency)} : il doit déjà ${C.money(enc.encours, co.currency)} (factures non réglées et bons livrés à facturer), cette pièce en ajoute ${C.money(enc.piece, co.currency)}, pour ${C.money(enc.plafond, co.currency)} autorisés. Fais-le régler avant, ou émets quand même.`);
+      if (enc && !encAccorde) w.push(`${(clientById(doc.clientId) || {}).name || 'Ce client'} dépasserait son encours autorisé de ${C.money(enc.depasse, co.currency)} : il en est déjà à ${C.money(enc.encours, co.currency)} (${CE_QUI_COMPTE}), cette pièce en ajoute ${C.money(enc.piece, co.currency)}, pour ${C.money(enc.plafond, co.currency)} autorisés. Fais-le régler avant, ou émets quand même.`);
       // (1.362.2, bout en bout 26) Le doublon de bonne foi se redit au dernier écran avant le numéro définitif : « Avant
       // d'émettre » le disait à côté, et le récapitulatif n'en parlait pas. Un avertissement, jamais un refus.
       const jum = isInv && !doc.number && doc.clientId && doc.date ? jumelleDe(doc, C.computeTotals(doc, co).netToPay) : null;
@@ -13916,7 +13922,7 @@
       <div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Ses conditions</b><span class="mu">reprises sur chaque pièce</span></div>
         <dl class="cf-dl"><dt>Retenue ${info('ed.withholding')}</dt><dd>${rsDit}</dd>
         <dt>Délai</dt><dd id="cf-delai">${delaiDit}</dd>
-        <dt>Encours ${info('cl.encours')}</dt><dd id="cl-encours">${encours ? `${mo(Number(c.creditLimit))} autorisés<small${depasse ? ' class="rouge"' : ''}>${mo(encours.total)} pris${encours.livre > 0.0005 ? `, dont ${mo(encours.livre)} livrés à facturer` : ''}${depasse ? ` : dépassé de ${mo(C.round3(encours.total - Number(c.creditLimit)))}` : ''}</small>` : 'sans plafond'}</dd>
+        <dt>Encours ${info('cl.encours')}</dt><dd id="cl-encours">${encours ? `${mo(Number(c.creditLimit))} autorisés<small${depasse ? ' class="rouge"' : ''}>${mo(encours.total)} pris${depasse ? ` : ${mo(C.round3(encours.total - Number(c.creditLimit)))} au-delà` : ''}</small>${encours.total > 0.0005 ? `<small>${partsEncours(encours, cur).join('<br>')}</small>` : ''}` : 'sans plafond'}</dd>
         <dt>Prix</dt><dd id="cf-prix">${prixDit}</dd>
         <dt>Documents</dt><dd>${c.lang === 'en' ? 'anglais' : 'français'} · ${h(symboleDevise(c.currency || cur))}</dd>
         <dt>Timbre</dt><dd>${c.stampExempt ? 'non<small>exonéré sur sa fiche (À VÉRIFIER avec ton comptable)</small>' : 'oui<small>le montant vient de tes réglages</small>'}</dd></dl></div>
@@ -14712,6 +14718,13 @@
   // Modifier un modèle : jusqu'ici seul son nom était changeable, alors que les deux autres onglets du
   // Catalogue ont « Modifier ». On édite ici l'objet, les notes et les lignes — le reste d'un modèle
   // (client, dates) n'existe pas : il se remplit au moment de créer le document.
+  // (1.390.404) L'encours d'un client en mots, une part par morceau, celles à zéro tues : la carte d'une pièce et sa fiche.
+  const partsEncours = (e, cur) => [
+    e.du > 0.0005 && `${C.money(e.du, cur)} à payer`,
+    e.livre > 0.0005 && `${C.money(e.livre, cur)} livrés pas encore facturés`,
+    e.effets > 0.0005 && `${C.money(e.effets, cur)} en chèques et traites à venir (le prochain le ${C.fmtDate(e.prochainEffet)})`,
+    e.commande > 0.0005 && `${C.money(e.commande, cur)} commandés`].filter(Boolean);
+  const CE_QUI_COMPTE = 'ce qu\'il doit, ce qui lui est livré, ses chèques et traites à venir, ses commandes';
   // ── L'accord d'un responsable au-delà de l'encours d'un client (plateforme, brique 100 ; docs/accords.md) ──
   // Les demandes, telles que le serveur les a dites la dernière fois : la facture et l'accueil les montrent sans
   // attendre, puis les relisent.
@@ -14745,7 +14758,7 @@
     ? `une remise de ${tauxAccord(a.taux)} (${tauxAccord(a.seuil)} permis sans accord)`
     : a.geste === 'commande'
       ? `${montantAccord(a.montant)} hors taxes, ${montantAccord(a.plafond)} permis sans accord`
-      : `${montantAccord(a.montant)} pour cette facture, ${montantAccord(a.encours)} déjà dus, ${montantAccord(a.plafond)} autorisés`;
+      : `${montantAccord(a.montant)} pour cette facture, ${montantAccord(a.encours)} déjà en cours, ${montantAccord(a.plafond)} autorisés`;
   // (1.328.0) Ce que l'émission de CE brouillon attend d'un responsable, calculé comme le serveur le refusera
   // (accords.ts : la remise d'abord, puis l'encours) : null s'il n'attend rien (pas de règle, un responsable, sous le
   // seuil, ou un accord DONNÉ qui couvre la pièce d'aujourd'hui). Sinon le geste et ses chiffres, avec `demande` (une
@@ -14795,7 +14808,7 @@
       : `elle demandait ${montantAccord(att.perimee.montant)}, elle en fait ${montantAccord(att.montant)}`}. L'accord demandé n'en couvrirait que l'ancien ${att.geste === 'remise' ? 'taux' : 'montant'}. ` : '';
     return depuis + (att.geste === 'remise'
       ? `${att.ligne ? `« ${att.ligne} » est vendu ${tauxAccord(att.taux)} sous son prix` : `La remise de ${tauxAccord(att.taux)}`}, au-delà des ${tauxAccord(att.seuil)} permis sans accord : il faut l'accord du propriétaire ou d'un administrateur.`
-      : `${nom} dépasserait son encours autorisé de ${C.money(att.enc.depasse, co.currency)} (${C.money(att.enc.encours, co.currency)} déjà dus, ${C.money(att.enc.piece, co.currency)} pour cette facture, ${C.money(att.enc.plafond, co.currency)} autorisés) : il faut l'accord du propriétaire ou d'un administrateur.`);
+      : `${nom} dépasserait son encours autorisé de ${C.money(att.enc.depasse, co.currency)} (${C.money(att.enc.encours, co.currency)} déjà en cours, ${C.money(att.enc.piece, co.currency)} pour cette facture, ${C.money(att.enc.plafond, co.currency)} autorisés) : il faut l'accord du propriétaire ou d'un administrateur.`);
   }
   // Une pièce qui attend encore sa décision : une facture en brouillon, une commande fournisseur pas encore partie.
   const pieceEncoreBrouillon = (id, geste) => {
@@ -14872,7 +14885,7 @@
         ${ligne(cmd ? 'Commande' : 'Facture', `<b>${h((d && d.number) || 'Brouillon')}</b>${nomTiers ? ` · ${h(nomTiers)}` : ''}`)}
         ${ligne('Ce qu\'il voudrait', remise ? `Une remise de <b>${tauxAccord(a.taux)}</b>` : cmd ? `Envoyer une commande de <b>${montantAccord(a.montant)}</b> hors taxes` : `Émettre une facture de <b>${montantAccord(a.montant)}</b>`)}
         ${perime ? ligne('Aujourd\'hui', `<b class="warn-text">${remise ? `une remise de ${tauxAccord(vu.taux)}` : montantAccord(vu.montant)}</b> : elle a changé depuis sa demande`) : ''}
-        ${ligne('Ce qu\'il peut seul', remise ? `${tauxAccord(a.seuil)} au plus` : cmd ? `${montantAccord(a.plafond)} hors taxes au plus` : `un encours de ${montantAccord(a.plafond)} ; ce client doit déjà ${montantAccord(a.encours)}`)}
+        ${ligne('Ce qu\'il peut seul', remise ? `${tauxAccord(a.seuil)} au plus` : cmd ? `${montantAccord(a.plafond)} hors taxes au plus` : `un encours de ${montantAccord(a.plafond)} ; ce client en est déjà à ${montantAccord(a.encours)}`)}
         ${ligne('Demandée le', h(instantAccord(a.demandeLe)))}
       </div>
       <p class="small muted">${inutile

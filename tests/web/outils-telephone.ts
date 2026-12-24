@@ -78,10 +78,10 @@ export async function monterTelephone(nom: string, dependances?: Options, reglag
   };
   // Un règlement noté sur une pièce que cet essai vient d'émettre.
   const emises = new Map<string, { contenu: Record<string, unknown>; revision: number; rang: number }>();
-  const regler = async (a: Artisan, id: string, amount: number) => {
+  const regler = async (a: Artisan, id: string, amount: number, plus: Record<string, unknown> = {}) => {
     const p = emises.get(a.ent + id);
     if (!p) throw new Error(`${id} n'est pas émise ici`);
-    const r = await api('POST', `/entreprises/${a.ent}/dossier-v10`, a.jeton, { changements: [{ collection: 'documents', cle: id, rang: p.rang, revision: p.revision, contenu: { ...p.contenu, payments: [exact({ id: `p-${id}`, date: jour(), amount, method: 'especes', reference: '' })] } }] });
+    const r = await api('POST', `/entreprises/${a.ent}/dossier-v10`, a.jeton, { changements: [{ collection: 'documents', cle: id, rang: p.rang, revision: p.revision, contenu: { ...p.contenu, payments: [exact({ id: `p-${id}`, date: jour(), amount, method: 'especes', reference: '', ...plus })] } }] });
     if (r.motif) throw new Error(String(r.motif));
   };
 

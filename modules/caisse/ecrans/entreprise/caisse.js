@@ -1723,7 +1723,7 @@ window.SkanCaisse = function (o) {
       const c = s.compte || {};
       if (c.du == null) return { accord: false };
       const plafond = c.plafond == null ? null : Number(c.plafond);
-      return { du: Number(c.du), plafond, apres: C.round3(Number(c.encours) + montant), accord: !bridge.droitsDossier().responsable && (plafond == null || C.round3(Number(c.encours) + montant) > plafond + 0.0005) };
+      return { du: Number(c.du), encours: Number(c.encours), plafond, apres: C.round3(Number(c.encours) + montant), accord: !bridge.droitsDossier().responsable && (plafond == null || C.round3(Number(c.encours) + montant) > plafond + 0.0005) };
     };
     const versesEnClair = l => C.liste(l.map(v => (v.echange ? `${C.money(v.montant, cur)} de l'article repris` : v.mode === 'bon' ? `${C.money(v.montant, cur)} par bon d'achat` : v.mode === 'compte' ? `${C.money(v.montant, cur)} sur son compte` : `${C.money(v.montant, cur)} ${v.mode === 'especes' ? 'en' : 'par'} ${NOMS_MODES[v.mode]}`)));
     // Un bon posé sur un ticket qui ne se fait pas n'a rien perdu : c'est le papier qu'on rend.
@@ -1767,7 +1767,7 @@ window.SkanCaisse = function (o) {
             <p>${!s.clientId ? 'Choisis le client : la vente part à son nom, et il la paiera plus tard.'
               : (s.compte || {}).refus ? h(s.compte.refus)
                 : cr.du == null ? 'Lecture de son compte…'
-                  : `${cr.du ? `Déjà <b>${C.money(cr.du, cur)}</b> sur son compte` : 'Rien sur son compte'}${cr.plafond == null ? ', et sa fiche ne dit pas jusqu\'où lui faire crédit' : `, pour un encours autorisé de ${C.money(cr.plafond, cur)}`}. Avec cette vente : ${C.money(cr.apres, cur)}.${cr.accord ? ' Un responsable présent l\'approuve avec son code.' : ''}`}</p>
+                  : `${/* (1.390.404) Ses chèques à venir, ses bons et ses commandes comptent aussi : le total d'abord, ce qu'il peut payer ici ensuite. */''}${cr.encours > cr.du + 0.0005 ? `Il en est à <b>${C.money(cr.encours, cur)}</b>, ${cr.du ? `dont ${C.money(cr.du, cur)} de factures et de tickets à payer` : 'sans facture ni ticket à payer'}` : cr.du ? `Déjà <b>${C.money(cr.du, cur)}</b> sur son compte` : 'Rien sur son compte'}${cr.plafond == null ? ', et sa fiche ne dit pas jusqu\'où lui faire crédit' : `, pour un encours autorisé de ${C.money(cr.plafond, cur)}`}. Avec cette vente : ${C.money(cr.apres, cur)}.${cr.accord ? ' Un responsable présent l\'approuve avec son code.' : ''}`}</p>
             <button type="button" class="ct-bouton" id="cs-choisir-client">${s.clientId ? 'Changer de client' : 'Choisir le client'}</button></div></div>` : `<div class="ct-especes">
             <div class="ct-especes-gauche">
               <div class="ct-montants">
@@ -1950,7 +1950,7 @@ window.SkanCaisse = function (o) {
       const accordee = accordRemise && remise <= accordRemise.taux ? accordRemise : null;
       if (((remise > plafond && !accordee) || cr.accord) && !responsable && !b.dataset.code) {
         const raisons = [remise > plafond ? `Au-delà de ${String(plafond).replace('.', ',')} %, une remise se fait avec l'accord d'un responsable présent.` : '',
-          cr.accord ? `${nomDuClient(s.clientId)} devra ${C.money(cr.apres, cur)}${cr.plafond == null ? ', sans encours autorisé sur sa fiche' : ', au-delà de son encours autorisé'}.` : ''].filter(Boolean).join(' ');
+          cr.accord ? `${nomDuClient(s.clientId)} en sera à ${C.money(cr.apres, cur)}${cr.plafond == null ? ', sans encours autorisé sur sa fiche' : ', au-delà de son encours autorisé'}.` : ''].filter(Boolean).join(' ');
         demanderResponsable(cr.accord ? 'Laisser sur son compte' : `Remise de ${String(remise).replace('.', ',')} %`, `${raisons} Le responsable tape son code sur ce poste. Le ticket portera son nom.`,
           code => { b.dataset.code = JSON.stringify(code); encaisser(); });
         return;

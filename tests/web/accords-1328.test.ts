@@ -138,7 +138,7 @@ describe('l\'accord qui suit la pièce (1.328.0)', () => {
     await k.locator('#issue').click();
     await expect.poll(() => k.locator('#modal-root #accord-question').count(), { timeout: 10_000 }).toBe(1);
     expect(await k.locator('#modal-root #ok').count()).toBe(0);
-    expect(net(await k.locator('#modal-root').innerText())).toContain('Chantier Ennasr dépasserait son encours autorisé de 156,680 DT (799,680 DT déjà dus, 357,000 DT pour cette facture, 1 000,000 DT autorisés)');
+    expect(net(await k.locator('#modal-root').innerText())).toContain('Chantier Ennasr dépasserait son encours autorisé de 156,680 DT (799,680 DT déjà en cours, 357,000 DT pour cette facture, 1 000,000 DT autorisés)');
     await k.locator('#modal-root #a').click();
     await expect.poll(() => bandeau(k), { timeout: 10_000 }).toMatch(/^Accord demandé le .* \(357,000 DT pour cette facture/);
     await expect.poll(geste, { timeout: 10_000 }).toBe('Accord demandé');

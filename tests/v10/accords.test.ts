@@ -92,7 +92,7 @@ describe('l\'accord d\'un responsable au-delà de l\'encours', () => {
     await m.brouillon(proprio.jeton, facture('f1'));
     const refus = await m.emettre(commercial.jeton, facture('f1'), '357.000');
     expect(refus.statut).toBe(403);
-    expect(String(refus.corps.motif).replace(/\s+/g, ' ')).toBe('Chantier Ennasr dépasserait son encours autorisé de 156,680 DT (799,680 DT déjà dus, 357,000 DT pour cette facture, 1 000,000 DT autorisés) : il faut l\'accord du propriétaire ou d\'un administrateur. Demande-le ; la facture s\'émettra une fois l\'accord donné.');
+    expect(String(refus.corps.motif).replace(/\s+/g, ' ')).toBe('Chantier Ennasr dépasserait son encours autorisé de 156,680 DT (799,680 DT déjà en cours, 357,000 DT pour cette facture, 1 000,000 DT autorisés) : il faut l\'accord du propriétaire ou d\'un administrateur. Demande-le ; la facture s\'émettra une fois l\'accord donné.');
     expect(refus.corps.bouton).toBe('ventes.accord.demander');
     // La demande : le serveur garde ses propres chiffres, et nomme qui peut accorder.
     const d1 = await appeler('POST', `/entreprises/${ent}/dossier-v10/accord`, commercial.jeton, { document: facture('f1') });
@@ -154,6 +154,26 @@ describe('l\'accord d\'un responsable au-delà de l\'encours', () => {
     await libre.brouillon(libre.proprio.jeton, facture('f3'));
     expect((await libre.emettre(libre.commercial.jeton, facture('f3'), '357.000')).statut).toBe(200);
     expect((await appeler('POST', `/entreprises/${libre.ent}/dossier-v10/accord`, libre.commercial.jeton, { document: facture('f4') })).statut).toBe(403);
+  });
+
+  // (1.390.404) Le serveur lit les mêmes parts que l'écran, celles d'avant SkanFact comprises : 4 sacs à 25 (119 TTC) passaient.
+  it('une facture d\'avant SkanFact, une commande : chacune compte dans l\'accord demandé', async () => {
+    const m = await magasin(), petite = facture('f4', 4);
+    await m.brouillon(m.proprio.jeton, petite);
+    const parts = [
+      ['ventesAvant', { id: 'a1', clientId: 'c1', number: 'F-118', date: '2025-11-05', ttc: 200, reste: 90 }, '889,680'],
+      ['documents', { ...facture('bc1', 10), type: 'commande', status: 'reçue', number: 'BC-2026-001' }, '1 097,180'],
+    ] as const;
+    for (const [collection, contenu, encours] of parts) {
+      if (collection === 'documents') expect((await m.envoyer(m.proprio.jeton, [{ collection: 'ventesAvant', cle: 'a1', rang: 0, revision: (await m.lire()).find((o) => o.cle === 'a1')?.revision, contenu: null }])).statut).toBe(200);
+      expect((await m.envoyer(m.proprio.jeton, [{ collection, cle: contenu.id, rang: 5, revision: null, contenu }])).statut).toBe(200);
+      const refus = await m.emettre(m.commercial.jeton, petite, '119.000');
+      expect([refus.statut, String(refus.corps.motif).replace(/\s+/g, ' ')]).toEqual([403, expect.stringContaining(`${encours} DT déjà en cours, 119,000 DT pour cette facture`)]);
+    }
+    // La commande annulée ne pèse plus : la petite facture passe sans accord.
+    const bc = (await m.lire()).find((o) => o.cle === 'bc1');
+    expect((await m.envoyer(m.proprio.jeton, [{ collection: 'documents', cle: 'bc1', rang: 5, revision: bc?.revision, contenu: { ...bc?.contenu, status: 'annulée' } }])).statut).toBe(200);
+    expect((await m.emettre(m.commercial.jeton, petite, '119.000')).statut).toBe(200);
   });
 
   // La remise au-delà d'un seuil (brique 103 ; 03 D11 : « une remise »).

@@ -15,7 +15,7 @@ base : la fiche du client, ses factures, ses bons. Seule la pièce à émettre v
 payer est de toute façon vérifié à l'émission. Deux chemins, une règle.
 
 **A3. Sans accord, pas d'émission au-delà** pour qui n'est ni propriétaire ni administrateur. Le refus dit ses
-chiffres (« Chantier Ennasr dépasserait son encours autorisé de 156,680 DT (799,680 DT déjà dus, 357,000 DT
+chiffres (« Chantier Ennasr dépasserait son encours autorisé de 156,680 DT (799,680 DT déjà en cours, 357,000 DT
 pour cette facture, 1 000,000 DT autorisés) ») et le geste qui débloque (`ventes.accord.demander`). Le
 propriétaire et l'administrateur émettent sans accord.
 
