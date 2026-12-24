@@ -89,7 +89,8 @@ describe('tout importer le premier jour au Cabinet (1.369.0)', () => {
     expect(lu).toContain('Les comptes lus dans le fichier 8 comptes');
     expect(lu).toContain('Les colonnes prises les soldes (débiteur et créditeur)');
     expect(lu).toContain('Les charges et les produits (classes 6 et 7), pas repris 3 comptes');
-    expect(lu).toContain('Leur résultat (un bénéfice), reporté au compte 13 3 700,000');
+    // (1.390.399) Au compte de résultat de CE fichier, dont les numéros ont huit chiffres : le 13 à côté du 13000000 ferait deux résultats.
+    expect(lu).toContain('Leur résultat (un bénéfice), reporté au compte 13000000 3 700,000');
     expect(lu).toContain('La balance d’ouverture 6 lignes');
     expect(lu).toContain('Son total au débit 28 950,500');
     expect(lu).toContain('Son total au crédit 28 950,500');
@@ -105,7 +106,7 @@ describe('tout importer le premier jour au Cabinet (1.369.0)', () => {
     await creer.click();
     await expect.poll(() => p.locator('#toast').innerText(), { timeout: 20_000 }).toMatch(/Livre de \d{4} créé/);
 
-    // Le livre garde le nom des sous-comptes ; le résultat est au 13 ; ni charge ni produit n'ouvre l'exercice.
+    // Le livre garde le nom des sous-comptes ; le résultat est au 13000000 ; ni charge ni produit n'ouvre l'exercice.
     await aller(`#/dossier/${ent}/comptabilite/balance`);
     const lignes = async () => (await p.locator('#view table.list tbody tr').allInnerTexts()).map(net);
     await expect.poll(async () => (await lignes()).length, { timeout: 20_000 }).toBeGreaterThan(4);
@@ -113,7 +114,7 @@ describe('tout importer le premier jour au Cabinet (1.369.0)', () => {
     expect(bal.find((l) => l.startsWith('41100001'))).toContain('41100001 Client CNAM');
     expect(bal.find((l) => l.startsWith('41100002'))).toContain('Client Clinique Les Oliviers');
     expect(bal.find((l) => l.startsWith('53200000'))).toContain('53200000 BIAT');
-    expect(bal.find((l) => l.startsWith('13 '))).toContain('Résultat de l\'exercice');
+    expect(bal.find((l) => l.startsWith('13000000 '))).toContain('Résultat de l\'exercice');
     expect(bal.some((l) => /^(6|7)\d/.test(l))).toBe(false);
     // Sur le serveur : la ligne d'un client porte son nom en tiers, pour le lettrage.
     const ecr = (await api('GET', `/entreprises/${ent}/compta/ecritures?limite=50`, associe)).corps.ecritures as { piece: string; lignes: { compte: string; tiers?: string; debit: string }[] }[];

@@ -111,7 +111,8 @@ describe('1.390.396 — le tableau de bord à l\'ouverture', () => {
     lireT();
     const ligne = t.locator(`#tb-grille tr[data-tb-id="${ids[7]}"]`);
     await ligne.waitFor({ timeout: 20_000 });
-    await ligne.scrollIntoViewIfNeeded();
+    // Les livres arrivent encore : la ligne se redessine sous le geste.
+    await expect.poll(() => ligne.scrollIntoViewIfNeeded({ timeout: 2_000 }).then(() => true, () => false), { timeout: 20_000 }).toBe(true);
     await t.evaluate(() => window.scrollBy(0, 300));
     const defile = () => t.evaluate(() => Math.round(Math.max(window.scrollY, document.querySelector('main')?.scrollTop ?? 0)));
     expect(await defile()).toBeGreaterThan(300);

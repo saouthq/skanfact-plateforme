@@ -357,7 +357,8 @@ describe('la caisse tactile, à l\'écran', () => {
     expect([await curseur(), await p.locator('[data-coupure="1"]').getAttribute('aria-label')]).toEqual(['1', 'Billets de 20 dinars : 3']);
     expect(fermetures).toBe(0);
     // Un refus du serveur : le curseur revient au comptage, et Entrée ne renvoie rien.
-    await p.locator('#cs-z').focus(); await p.keyboard.press('Space');
+    // Au rythme d'une main : une espace collée au chiffre d'avant (moins de 50 ms) est celle d'une scannette, et n'appuie sur rien.
+    await p.waitForTimeout(80); await p.locator('#cs-z').focus(); await p.keyboard.press('Space');
     await expect.poll(() => texte(p, '#cs-compte-refus'), { timeout: 10_000 }).not.toBe('');
     await expect.poll(curseur).toBe('1');
     const envois = fermetures;
@@ -427,7 +428,8 @@ describe('la caisse tactile, à l\'écran', () => {
     const tailles = () => p.evaluate(() => [...document.querySelectorAll('#cs-articles .cs-art, #cs-articles .cs-art-nom')].map((x) => { const r = x.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(' '); }));
     await expect.poll(() => p.locator('#cs-articles .cs-art').count()).toBe(8);
     expect(await defauts()).toEqual([]);
-    // Toucher une tuile pose sa pastille, sans changer une ligne : la suivante reste sous le doigt.
+    // Toucher une tuile pose sa pastille, sans changer une ligne : la suivante reste sous le doigt. (La page monte de quelques points à l'ouverture.)
+    await expect.poll(() => p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
     const avant = await tailles();
     for (const nom of ['Sauvegarde', 'Déplacement', 'Antivirus']) await p.locator('#cs-articles .cs-art', { hasText: nom }).click();
     await expect.poll(() => p.locator('#cs-articles .ct-badge').count()).toBe(3);
