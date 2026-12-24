@@ -34,7 +34,8 @@ describe('la date promise au client, à l\'écran', () => {
   // Le numéro et la livraison promise de chaque ligne, dans l'ordre de l'écran.
   const liste = (p: Page) => p.locator('#list-wrap table').first().evaluate((tb) => {
     const k = [...tb.querySelectorAll('thead th')].findIndex((e) => (e.textContent ?? '').includes('Livraison promise'));
-    return [...tb.querySelectorAll('tbody tr')].map((tr) => [0, k].map((i) => ((tr.children[i] as HTMLElement | undefined)?.innerText ?? '').replace(/\s+/g, ' ').trim()).join(' | '));
+    const n = tb.querySelector('thead th')?.classList.contains('cx') ? 1 : 0;   // la vue « À livrer » (1.390.406) commence par ses cases
+    return [...tb.querySelectorAll('tbody tr')].map((tr) => [n, k].map((i) => ((tr.children[i] as HTMLElement | undefined)?.innerText ?? '').replace(/\s+/g, ' ').trim()).join(' | '));
   });
   // Au rythme d'une personne : dix chiffres d'un coup, finis par une touche, seraient une lecture de douchette.
   const dater = async (p: Page, champ: ReturnType<Page['locator']>, texte: string) => { await champ.click(); await p.keyboard.press('Control+A'); await p.keyboard.type(texte, { delay: 70 }); await p.keyboard.press('Tab'); };
@@ -53,6 +54,7 @@ describe('la date promise au client, à l\'écran', () => {
     const tuile = p.locator('#a-resume [data-aller="a-livrer"]');
     expect(net(await tuile.innerText())).toBe('À livrer 4 dont 2 en retard — voir lesquelles');
     await tuile.click();
+    await p.locator('#al-ok').waitFor();
     expect(await liste(p)).toEqual([`${BC(1)} | ${fr(jour(-3))} en retard de 3 jours`, `${BC(6)} | ${fr(jour(-1))} en retard de 1 jour`, `${BC(2)} | ${fr(jour(5))} dans 5 jours`, `${BC(3)} | —`]);
     await photo(p, 'promise-3-a-livrer');
     await p.locator('#st').selectOption('');
@@ -159,8 +161,12 @@ describe('la date promise au client, à l\'écran', () => {
     await expect.poll(async () => net(await p.locator('#toast').innerText())).toContain(`La livraison promise (${fr(jour(-4))}) est avant la commande (${fr(jour(-2))}). Choisis une date à partir du ${fr(jour(-2))}, ou vide la case.`);
     expect(net(await p.locator('.champ-faute').innerText())).toContain('Livraison promise le');
     await photo(p, 'promise-8-refus');
-    // Trente jours après la commande, comme un délai de paiement : la date de la commande bouge, la promesse reste.
+    // Trente jours après la commande, comme un délai de paiement : rouverte, la date de la commande bouge, la promesse reste.
     await dater(p, caseDe('dueDate'), fr(jour(28)));
+    await p.locator('#save').click();
+    await expect.poll(async () => (await pieces()).filter((x) => x.dueDate === jour(28)).map((x) => x.date), { timeout: 15_000 }).toEqual([jour(-2)]);
+    await p.reload();
+    await p.locator('.ed-ligne3').waitFor();
     await dater(p, caseDe('date'), fr(jour(-1)));
     expect(await vaut('dueDate')).toBe(jour(28));
     await p.locator('#save').click();

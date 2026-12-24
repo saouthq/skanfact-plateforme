@@ -942,7 +942,7 @@
       const autreChose = () => cleInv() !== cle || Object.values(s.counts).some(estCompte);
       // Commencé un autre jour : on demande, une lecture s'ajouterait à un comptage oublié. Il ne s'efface que par son bouton.
       const zero = lus.length && !autreChose() && $('#inv-scan') && C.jourDeLInstant(new Date(g.debut).toISOString()) !== C.today()
-        && await choiceDialog('Reprendre ton comptage ?', `${phraseDuCompte(g.debut)} ${pl(lus.length, 'article compté', 'articles comptés')}, rien d'enregistré. Repartir de zéro l'efface.`, 'Le reprendre', 'Repartir de zéro', null) === 'b';
+        && await choiceDialog('Reprendre ton comptage ?', `${phraseDuCompte(g.debut)} ${pl(lus.length, 'article compté', 'articles comptés')}, rien d'enregistré. Repartir de zéro l'efface.`, 'Le reprendre', 'Repartir de zéro', false) === 'b';
       if (zero && !autreChose()) return compteInv.oublier(cle);
       if (!lus.length || autreChose()) { if ($('#inv-scan') && cleInv() === cle) garderLeComptage(); return; }
       s.counts = Object.fromEntries(lus); Object.assign(s.lotsInv, g.lots || {}); etatGarde.debuts[cle] = g.debut;

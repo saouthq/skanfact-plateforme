@@ -40830,7 +40830,7 @@ prouver $'V54ZA — zéro en rayon ne compte pas' "$SPH" \
   $'(n === l.q && !expres)) return;' $'n === l.q) return;' \
   $'un inventaire sans écart se termine'
 prouver $'V54ZB — la question du comptage a un troisième bouton, qui reprend sans le dire' "$SA1" \
-  $'${fermer === null ? \'\' : `<button class="btn" data-close>' $'${fermer === undefined ? \'\' : `<button class="btn" data-close>' \
+  $'${fermer === false ? \'\' : `<button class="btn" data-close>' $'${fermer === undefined ? \'\' : `<button class="btn" data-close>' \
   $'un inventaire sans écart se termine'
 prouver $'V54ZC — le comptage du téléphone remplace la réception enregistrée au bureau' "$SA1" \
   $'if (g.base === enregistree) return reprendre();' $'return reprendre();' \
@@ -41169,8 +41169,8 @@ prouver $'V58F — « Voir les commandes » ouvre toute la liste' modules/socle/
   $'{ q: \'\', st: \'retard\', year: \'\', page: 1 }' $'{ q: \'\', st: \'\', year: \'\', page: 1 }' $'« À faire » ouvre les retards, la tuile'
 prouver $'V58G — la tuile « À livrer » compte par le statut écrit' modules/socle/ecrans/entreprise/app-1.js \
   $'const n = mine.filter(d => ouvertes.has(d.id)).length, r' $'const n = mine.length, r' $'« À faire » ouvre les retards, la tuile'
-prouver $'V58H — ce qui reste à livrer se lit dans l\'ordre des numéros' modules/socle/ecrans/entreprise/app-1.js \
-  $'.sort([\'a-livrer\', \'retard\'].includes(s.st) ?' $'.sort(!s ?' $'« À faire » ouvre les retards, la tuile'
+prouver $'V58H — les livraisons en retard se lisent dans l\'ordre des numéros' modules/socle/ecrans/entreprise/app-1.js \
+  $'.sort(s.st === \'retard\' ?' $'.sort(!s ?' $'« À faire » ouvre les retards, la tuile'
 prouver $'V58I — une commande livrée reste marquée en retard dans la liste' modules/socle/ecrans/entreprise/app-1.js \
   $'!opts.promesses.has(d.id) || j > 7 ? \'\'' $'j > 7 ? \'\'' $'« À faire » ouvre les retards, la tuile'
 prouver $'V58J — la fenêtre accepte une promesse avant la commande' modules/socle/ecrans/entreprise/app-1.js \
@@ -41195,6 +41195,57 @@ prouver $'V58S — « Avant d\'enregistrer » parle de l\'échéance d\'une fact
   $'points.push([false, isCde ? \'La livraison promise' $'points.push([false, isQ ? \'La livraison promise' $'une commande neuve : la promesse ne suit pas'
 prouver $'V58T — au téléphone, les gestes d\'une commande s\'empilent sur quatre rangées' web/public/plateforme/piece.css \
   $'  .ed-geste .ed-deux:has(> .btn:nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }\n' $'' $'au téléphone : la carte dit la promesse'
+
+# ── « À livrer » : le stock partagé par date promise (1.390.406 ; docs/livraisons.md, B-406) ──
+prouver $'V59A — une commande ancienne passe avant une promesse plus proche' modules/socle/moteur/core-2.js \
+  $'(a.dueDate || \'9999\').localeCompare(b.dueDate || \'9999\') || (a.date || \'\')' $'(a.date || \'\')' $'dans l\'ordre des dates promises, pas des numéros'
+prouver $'V59B — sans date promise, une commande passe avant toutes les autres' modules/socle/moteur/core-2.js \
+  $'(a.dueDate || \'9999\').localeCompare(b.dueDate || \'9999\') || (a.date || \'\')' $'(a.dueDate || \'\').localeCompare(b.dueDate || \'\') || (a.date || \'\')' $'dans l\'ordre des dates promises, pas des numéros'
+prouver $'V59C — ce qui est facturé sans bon se livre une seconde fois' modules/socle/moteur/core-2.js \
+  $'demande = round3(Math.max(0, l.reste - x.suivi.lignes[l.i].enPreparation));' $'demande = x.suivi.lignes[l.i].aProposer;' $'ce qui est déjà parti, avec un bon ou avec une facture'
+prouver $'V59D — la marchandise d\'un bon en brouillon se promet à un autre' modules/socle/moteur/core-2.js \
+  $'const c = suivi(l); if (c) prendre(c, Number(l.qty) || 0);' $'const c = suivi(l); if (!c) prendre(c, 0);' $'un bon en brouillon garde sa marchandise'
+prouver $'V59E — le transport part seul, sans la marchandise' modules/socle/moteur/core-2.js \
+  $'aDonner.some(l => l.auStock && l.donne > 0)' $'aDonner.some(l => l.donne > 0)' $'une ligne libre est toujours prête'
+prouver $'V59F — un kit se livre en morceaux' modules/socle/moteur/core-2.js \
+  $'kit ? Math.floor(possible + 1e-9) : round3(possible)' $'round3(possible)' $'un kit prend ses composants'
+prouver $'V59G — un lot périmé se promet au client' modules/socle/moteur/core-2.js \
+  $'qty: round3(Math.max(0, qty - perimes)), perimes' $'qty: round3(Math.max(0, qty)), perimes' $'un lot périmé ne se promet pas'
+prouver $'V59H — le stock de tous les dépôts part du même' modules/socle/moteur/core-2.js \
+  $'stockMovements(data, item.id).filter(m => dIci(m.depotId)).forEach(m => {' $'stockMovements(data, item.id).forEach(m => {' $'avec deux dépôts, le stock est celui du dépôt'
+prouver $'V59I — un bon qui part d\'un autre dépôt vide celui-ci' modules/socle/moteur/core-2.js \
+  $'x.suivi.brouillons.filter(b => dIci(b.depotId)).forEach(' $'x.suivi.brouillons.forEach(' $'avec deux dépôts, le stock est celui du dépôt'
+prouver $'V59J — le bon préparé oublie la ligne qu\'il livre' modules/socle/moteur/core-2.js \
+  $'qty: l.donne, ligneCommande: l.i }));' $'qty: l.donne }));' $'le bon préparé : en brouillon, sans prix imprimé'
+prouver $'V59K — un devis accepté se livre sans commande' modules/socle/moteur/core-2.js \
+  $'commandesOuvertes(data).filter(x => x.piece.type === \'commande\')\n        .map(' $'commandesOuvertes(data)\n        .map(' $'en brouillon, annulée, livrée à la main'
+prouver $'V59L — les commandes prêtes ne sont pas cochées' modules/socle/ecrans/entreprise/app-1.js \
+  $'al.choix.get(x.piece.id) : x.etat === \'pret\');' $'al.choix.get(x.piece.id) : false);' $'le stock se partage par date promise, un clic'
+prouver $'V59M — la recherche prépare aussi les bons qu\'elle cache' modules/socle/ecrans/entreprise/app-1.js \
+  $'C.repartirStock(data, C.today(), depot).filter(x => garder(x.piece));' $'C.repartirStock(data, C.today(), depot);' $'le stock se partage par date promise, un clic'
+prouver $'V59N — rien de coché, SkanFact dit qu\'il a préparé' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (!l.length) return refus($(\'[data-al-x]\'), \'Coche' $'      if (!l) return refus($(\'[data-al-x]\'), \'Coche' $'le stock se partage par date promise, un clic'
+prouver $'V59O — « Annuler » laisse les bons préparés' modules/socle/ecrans/entreprise/app-1.js \
+  $'data.documents = data.documents.filter(d => !(ids.has(d.id) && d.status === \'brouillon\' && !d.number)); save(true);' $'save(true);' $'le stock se partage par date promise, un clic'
+prouver $'V59P — après « Annuler », on reste devant un bon qui n\'existe plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (ids.has(ouvert) && !docById(ouvert)) navigate(\'#/autres/commande\'); else render(true);' $'render(true);' $'le stock se partage par date promise, un clic'
+prouver $'V59Q — cocher une case ouvre la commande' modules/socle/ecrans/entreprise/app-1.js \
+  $'      $$(\'.al-c\', racine).forEach(c => { c.onclick = e => e.stopPropagation(); });\n' $'' $'le stock se partage par date promise, un clic'
+prouver $'V59R — deux boutons principaux sur « À livrer »' modules/socle/ecrans/entreprise/app-1.js \
+  $'!vide && !aFacturer.length && !(partage && partage.aPreparer)' $'!vide && !aFacturer.length' $'le stock se partage par date promise, un clic'
+prouver $'V59S — rien de coché, le bouton reste l\'étape suivante' modules/socle/ecrans/entreprise/app-1.js \
+  $'class="btn${nb ? \' btn-primary\' : \'\'}" id="al-ok"' $'class="btn btn-primary" id="al-ok"' $'le stock se partage par date promise, un clic'
+prouver $'V59T — le bon oublie le dépôt d\'où il part' modules/socle/ecrans/entreprise/app-1.js \
+  $'C.today(), clientById(x.client), depot)).filter(Boolean)' $'C.today(), clientById(x.client))).filter(Boolean)' $'deux dépôts : on choisit d\'où l\'on part'
+prouver $'V59U — au téléphone, le geste reste en haut de la liste' web/public/plateforme/telephone.css \
+  $'  .al-geste { position: fixed; left: 0;' $'  .al-geste { position: static; left: 0;' $'au téléphone : une carte par commande, le geste en bas'
+prouver $'V59V — au téléphone, la case à cocher flotte loin de son numéro' web/public/plateforme/telephone.css \
+  $'td.cx { position: absolute; top: 14px;' $'td.cx { position: static; top: 14px;' $'au téléphone : une carte par commande, le geste en bas'
+prouver $'V59W — au téléphone, rien de coché, le grand bouton reste' web/public/plateforme/telephone.css \
+  $'  .al-geste[data-rien] > .btn { display: none; }\n' $'' $'au téléphone : une carte par commande, le geste en bas'
+prouver $'V59X — une question à deux boutons perd son « Annuler »' modules/socle/ecrans/entreprise/app-1.js \
+  $'${fermer === false ? \'\' : `<button class="btn" data-close>' $'${fermer == null ? \'\' : `<button class="btn" data-close>' \
+  $'le PDF d\'une proforma demande'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

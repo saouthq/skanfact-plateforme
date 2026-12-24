@@ -1617,7 +1617,7 @@
       let settled = false;
       const finish = (close, v) => { settled = true; close(); resolve(v); };
       modal(`<h2${opts && opts.id ? ` id="${h(opts.id)}"` : ''}>${h(enTete(title))}</h2><p>${numerosInsecables(h(enTete(msg)))}</p>
-        <div class="modal-actions">${fermer === null ? '' : `<button class="btn" data-close>${h(fermer || 'Annuler')}</button>`}${labelB == null ? '' : `<button class="btn" id="b">${h(labelB)}</button>`}<button class="btn btn-primary" id="a">${h(labelA)}</button></div>`,
+        <div class="modal-actions">${fermer === false ? '' : `<button class="btn" data-close>${h(fermer || 'Annuler')}</button>`}${labelB == null ? '' : `<button class="btn" id="b">${h(labelB)}</button>`}<button class="btn btn-primary" id="a">${h(labelA)}</button></div>`,
         (root, close) => { $('#a', root).onclick = () => finish(close, 'a'); if ($('#b', root)) $('#b', root).onclick = () => finish(close, 'b'); if ($('[data-close]', root)) $('[data-close]', root).onclick = () => finish(close, null); },
         () => { if (!settled) resolve(null); });
     });
@@ -23884,6 +23884,78 @@
     ['livraison', 'Bons de livraison', 'Le bon de livraison accompagne la marchandise et se fait signer à la réception. Il prouve que tu as livré.'],
     ['contrat', 'Contrats à signer', 'Le contrat de prestation est la pièce que ton client signe : objet, durée, reconduction, préavis. À ne pas confondre avec les contrats récurrents, qui fabriquent des factures.']
   ];
+  // (1.390.406 ; docs/livraisons.md, B-406) CE QUI RESTE À LIVRER, rangé par ce que le stock permet : `repartirStock` donne le
+  // stock dans l'ordre des dates promises, et un geste prépare les bons de ce qui est coché (les commandes prêtes d'office). Un
+  // bon naît en brouillon : rien ne sort du stock avant qu'on l'émette. `s.al` : le dépôt d'où l'on part, et ce que la personne
+  // a coché ou décoché elle-même.
+  const AL_GROUPES = [
+    ['pret', 'Prêtes à partir', 'Tout ce qui reste à livrer est en stock.'],
+    ['partiel', 'En partie', 'Le stock ne suffit pas à tout : tu peux livrer ce qu\'il y a, et le reste plus tard.'],
+    ['attend', 'En attente de stock', 'Rien de ce qu\'elles attendent n\'est disponible.'],
+    ['prepare', 'Bons préparés, à émettre', 'Le bon est en brouillon : relis-le, puis émets-le.']
+  ];
+  function aLivrer(s, garder) {
+    const al = s.al || (s.al = { depot: '', choix: new Map(), pages: {} });
+    const depots = C.depotsDe(data), depot = depots.some(d => d.id === al.depot) ? al.depot : C.DEPOT_PRINCIPAL;
+    const parts = C.repartirStock(data, C.today(), depot).filter(x => garder(x.piece));
+    const ecrit = !enLecture('documents');
+    const peut = x => ecrit && (x.etat === 'pret' || x.etat === 'partiel');
+    const coche = x => peut(x) && (al.choix.has(x.piece.id) ? al.choix.get(x.piece.id) : x.etat === 'pret');
+    const choisies = () => parts.filter(coche);
+    const qte = (n, u) => `${pct(n)}${u ? ' ' + h(C.uniteAccordee(n, u)) : ''}`;
+    // Ce qui manque d'abord ; trois lignes suffisent à décider, la pièce dit le reste.
+    const detail = x => {
+      const l = x.lignes.filter(y => y.demande > 0).sort((a, b) => (b.manque > 0) - (a.manque > 0));
+      const une = y => `<div class="al-l"><span>${h(y.label || 'Ligne sans désignation')}</span> <b class="num">${y.manque > 0 && y.donne > 0 ? `${pct(y.donne)} sur ${qte(y.demande, y.unit)}` : qte(y.demande, y.unit)}</b>${
+        y.manque > 0 ? ` <span class="warn-text">${y.donne > 0 ? `il en manque ${pct(y.manque)}` : 'rien de disponible'}${y.perimes > 0 ? ` (${pct(y.perimes)} en stock, ${y.perimes > 1 ? 'périmés' : 'périmé'})` : ''}</span>` : ''}</div>`;
+      const bons = x.brouillons.map(b => `<a href="#/doc/${h(b.id)}">${x.brouillons.length > 1 ? `bon du ${h(C.fmtDate(b.date))}` : 'le bon en brouillon'}</a>`).join(', ');
+      return l.slice(0, 3).map(une).join('') + (l.length > 3 ? `<div class="small muted">et ${pl(l.length - 3, 'autre ligne', 'autres lignes')}</div>` : '')
+        + (bons ? `<div class="small muted">${x.etat === 'prepare' ? 'À relire et à émettre' : 'Déjà en préparation'} : ${bons}</div>` : '');
+    };
+    const { cols } = docColumns({ quotes: true, extra: 'commande', promesses: new Set(parts.map(x => x.piece.id)) });
+    const col = k => cols.find(c => c.key === k);
+    const montrees = ['number', 'client', 'promise'];
+    const groupes = AL_GROUPES.map(([etat, titre, sous]) => {
+      const l = parts.filter(x => x.etat === etat);
+      if (!l.length) return '';
+      const page = al.pages[etat] || (al.pages[etat] = { page: 1 }), paged = paginate(l, page), aCocher = l.filter(peut);
+      const toutes = aCocher.length > 0 && aCocher.every(coche);
+      return `<section class="al-g" data-al="${etat}"><div class="al-t"><h2>${titre} <span class="tab-n">${l.length}</span></h2>${aCocher.length > 1 ? `<button type="button" class="btn-lien" data-al-tout="${toutes ? '' : '1'}">${toutes ? 'Tout décocher' : 'Tout cocher'}</button>` : ''}<p class="small muted">${sous}</p></div>
+        <div class="scroll-x"><table class="list"><thead><tr>${ecrit ? '<th class="cx"></th>' : ''}${montrees.map(k => `<th>${col(k).label}</th>`).join('')}<th>${etat === 'prepare' ? 'Le bon' : 'À livrer'}</th><th class="row-actions-h"></th></tr></thead><tbody>
+        ${paged.rows.map(x => `<tr class="clickable" data-id="${h(x.piece.id)}">${ecrit ? `<td class="cx">${peut(x) ? `<label class="al-c"><input type="checkbox" data-al-x="${h(x.piece.id)}" ${coche(x) ? 'checked' : ''} aria-label="Préparer le bon de ${h(x.piece.number || 'cette commande')}"></label>` : ''}</td>` : ''}
+          ${montrees.map(k => `<td class="${k === 'client' ? '' : 'nw'}">${col(k).get(x.piece)}</td>`).join('')}<td class="al-d">${detail(x)}</td>${rowMenuCell(x.piece.id)}</tr>`).join('')}
+        </tbody></table></div>${pagerBar(paged.pg, { noun: 'commande' })}</section>`;
+    }).join('');
+    // Rien de coché : ce n'est plus l'étape suivante, le bouton rend sa couleur et la phrase dit quoi faire.
+    const nb = choisies().length, geste = nb > 1 ? `Préparer les ${nb} bons` : nb ? 'Préparer le bon' : 'Préparer les bons';
+    const html = !parts.length ? '' : `<div class="al">
+      <div class="al-tete"><p>Ton stock se partage dans l'ordre des dates promises : ce qui est donné à l'un n'est plus proposé à l'autre. ${info('liv.partage')}</p>
+        ${depots.length > 1 ? `<label class="al-depot">Partir de <select id="al-depot">${depots.map(d => `<option value="${h(d.id)}" ${d.id === depot ? 'selected' : ''}>${h(d.nom)}</option>`).join('')}</select></label>` : ''}</div>
+      ${groupes}
+      ${parts.some(peut) ? `<div class="al-geste"${nb ? '' : ' data-rien'}><button type="button" class="btn${nb ? ' btn-primary' : ''}" id="al-ok">${geste}</button><span class="small muted">${nb ? 'En brouillon : le stock ne bouge qu\'à leur émission.' : 'Coche les commandes dont tu veux préparer le bon.'}</span></div>` : ''}</div>`;
+    const preparer = () => {
+      if (licenceBlock('Créer une pièce')) return;
+      const l = choisies();
+      if (!l.length) return refus($('[data-al-x]'), 'Coche au moins une commande : SkanFact prépare le bon de chacune.');
+      const bons = l.map(x => C.bonDeLaPart(data, x, company(), C.today(), clientById(x.client), depot)).filter(Boolean), ids = new Set(bons.map(b => b.id));
+      data.documents.push(...bons); al.choix.clear(); save(true); render(true);
+      toastUndo(bons.length > 1 ? `${bons.length} bons préparés, en brouillon` : 'Bon préparé, en brouillon', () => {
+        // Un bon déjà enregistré a pris son numéro : il ne disparaît plus. Celui qu'on regardait, si : retour à la liste.
+        data.documents = data.documents.filter(d => !(ids.has(d.id) && d.status === 'brouillon' && !d.number)); save(true);
+        const ouvert = location.hash.split('/').pop();
+        if (ids.has(ouvert) && !docById(ouvert)) navigate('#/autres/commande'); else render(true);
+      });
+    };
+    const brancher = (racine, redessiner) => {
+      $$('.al-c', racine).forEach(c => { c.onclick = e => e.stopPropagation(); });
+      $$('[data-al-x]', racine).forEach(c => { c.onchange = () => { al.choix.set(c.dataset.alX, c.checked); redessiner(); const n = $(`[data-al-x="${CSS.escape(c.dataset.alX)}"]`, racine); if (n) n.focus({ preventScroll: true }); }; });
+      $$('[data-al-tout]', racine).forEach(b => { b.onclick = () => { const etat = b.closest('[data-al]').dataset.al; parts.filter(x => x.etat === etat && peut(x)).forEach(x => al.choix.set(x.piece.id, !!b.dataset.alTout)); redessiner(); }; });
+      $$('[data-al]', racine).forEach(g => bindPager(g, al.pages[g.dataset.al], redessiner));
+      if ($('#al-depot', racine)) $('#al-depot', racine).onchange = e => { al.depot = e.target.value; al.choix.clear(); redessiner(); };
+      if ($('#al-ok', racine)) $('#al-ok', racine).onclick = preparer;
+    };
+    return { html, brancher, n: parts.length, aPreparer: parts.some(peut) };
+  }
   const autresState = {};
   AUTRES_TABS.forEach(([t]) => { autresState[t] = { q: '', st: '', year: '', sort: null, page: 1 }; });
   let autresTab = 'proforma';
@@ -23962,14 +24034,18 @@
         .filter(d => !s.year || (d.date || '').startsWith(s.year))
         .filter(d => !s.st || (type === 'commande' && s.st === 'a-livrer' ? ouvertes.has(d.id) : type === 'commande' && s.st === 'retard' ? enRetard.has(d.id) : etatDe(d) === s.st))
         .filter(d => !s.q || C.correspondRecherche([d.number, nomClientPiece(d), d.subject, d.reference, C.nomsJustificatifs(d)].join(' '), s.q))
-        // Ce qui reste à livrer se lit dans l'ordre des promesses : la plus ancienne d'abord, les commandes sans date à la fin.
-        .sort(['a-livrer', 'retard'].includes(s.st) ? (a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || byNumberDesc(b, a) : byNumberDesc);
+        // Les retards se lisent dans l'ordre des promesses : la plus ancienne d'abord.
+        .sort(s.st === 'retard' ? (a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || byNumberDesc(b, a) : byNumberDesc);
       const filtered = !!(s.q || s.st || s.year);
-      $('#list-wrap').innerHTML = docTable(list, {
+      // « À livrer » n'est pas une liste de plus : c'est la même, rangée par ce que le stock permet (`list` a déjà les filtres).
+      const gardees = new Set(list.map(d => d.id)), partage = type === 'commande' && s.st === 'a-livrer' ? aLivrer(s, d => gardees.has(d.id)) : null;
+      $('#new').classList.toggle('btn-primary', !vide && !aFacturer.length && !(partage && partage.aPreparer));
+      $('#list-wrap').innerHTML = partage && partage.n ? partage.html : docTable(list, {
         quotes: true, extra: type, promesses, sort: s.sort, onSort: true, page: s, grandTotal: mine.length,
         // Une liste vide SANS filtre ne se dessine plus : c'est l'état vide utile qui la remplace.
-        empty: 'Aucun document ne correspond à ces filtres.'
+        empty: partage && !s.q && !s.year ? 'Aucune commande à livrer. Une commande reçue apparaît ici jusqu\'à ce qu\'elle soit livrée.' : 'Aucun document ne correspond à ces filtres.'
       });
+      if (partage) partage.brancher($('#list-wrap'), draw);
       const note = $('#f-note');
       note.hidden = !filtered;
       note.innerHTML = !filtered ? '' : `<span class="small muted">${list.length} sur ${mine.length}</span>${filterReset(true)}`;
@@ -23979,7 +24055,7 @@
     $$('#a-tabs button').forEach(b => b.onclick = () => { autresTab = b.dataset.tab; navigate('#/autres/' + b.dataset.tab); });
     // Un chiffre qui nomme un ensemble l'ouvre : le statut filtre la liste, « À facturer » ouvre la facturation des bons.
     $$('#a-resume [data-aller]').forEach(x => {
-      const aller = () => { if (x.dataset.aller === 'facturer') return facturerDesBons(); s.st = x.dataset.aller; s.page = 1; if ($('#st')) $('#st').value = s.st; draw(); };
+      const aller = () => { if (x.dataset.aller === 'facturer') return facturerDesBons(); s.st = x.dataset.aller; s.page = 1; if ($('#st')) $('#st').value = s.st; draw(); if (matchMedia('(max-width: 760px)').matches) $('#a-tabs').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
       x.onclick = aller; x.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aller(); } };
     });
     $('#new').onclick = () => navigate('#/doc/new/' + type);

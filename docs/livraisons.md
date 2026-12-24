@@ -85,6 +85,20 @@ la livraison promise (`dueDate`, le champ de l'échéance, libre sur une command
   la date du jour. De même, un bon de livraison d'un mois clôturé se facture.
 - **À VÉRIFIER** avec un juriste : la date imprimée sur un bon de commande signé engage-t-elle à des pénalités de retard ?
 
+**B-406. « À livrer » : ce qui peut partir, et les bons d'un coup** (1.390.406, même chantier). 40 sacs au rayon, promis 20 à l'un,
+15 à l'autre, 10 au dernier : chaque commande, lue seule, se disait livrable.
+
+- **Un seul partage** (`repartirStock`) : le stock se donne dans l'ordre des dates promises, et ce qui est donné à l'une n'est plus
+  proposé à la suivante. Sans date promise : après toutes les autres, la plus ancienne d'abord. Un bon en brouillon garde sa
+  marchandise pour sa commande : quelqu'un la prépare peut-être déjà.
+- **Quatre groupes** sous la tuile « À livrer » : prêtes à partir (cochées d'office), en partie, en attente de stock, bons préparés
+  à émettre. Une ligne libre est toujours prête, mais ne part pas seule quand la marchandise de la commande manque ; un kit se
+  donne entier ; un lot périmé ne se promet pas, et se dit.
+- **« Préparer les N bons »** fait un bon en brouillon par commande cochée, aux quantités données (`bonDeLaPart`). Rien ne sort du
+  stock avant l'émission de chacun ; « Annuler » retire ceux qui n'ont pas de numéro.
+- **Plusieurs dépôts** : « Partir de » choisit celui dont on lit le stock, et le bon le garde.
+- Un devis accepté sans bon de commande ne s'y trouve pas : rien n'y est promis. Il se livre depuis le devis, comme avant.
+
 ## Ce qui part au serveur
 
 Rien de nouveau : les bons, les commandes et les factures sont les objets du dossier, comme avant ;
@@ -103,11 +117,15 @@ de chaque bon) sur une facture.
   scellés, une copie de la facture qui ne les reprend pas, puis le panneau au téléphone.
 - La date promise : le moteur (`tests/moteur/date-promise-1390-405.test.ts`) et les écrans, au bureau et au téléphone
   (`tests/web/date-promise-1390-405.test.ts`) ; preuves V58.
+- « À livrer » : le partage du stock (`tests/moteur/a-livrer-1390-406.test.ts`) et la page, au bureau, avec deux dépôts et au
+  téléphone (`tests/web/a-livrer-1390-406.test.ts`) ; preuves V59.
 - Le scellé (`tests/v10/dossier.test.ts`) : une facture émise ne change plus ses bons.
 - 27 preuves (`tests/preuves.sh`, brique 86) : chaque défaut remis fait tomber son test.
 
 ## Reste connu
 
+- « Livrer le reste », sur la page d'une commande, compte ce que les bons ont livré ; « À livrer » retire aussi ce qui a été
+  facturé sans bon. Une commande facturée en partie sans bon peut donc dire deux restes différents.
 - Un bon qui livre plus que commandé se dit sur le panneau de la commande, mais rien n'avertit AVANT de
   l'enregistrer.
 - La facture de plusieurs bons ne dit pas, ligne par ligne, de quel bon vient chaque quantité (la liste

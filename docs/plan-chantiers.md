@@ -28,10 +28,10 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | Titres-restaurant | utile | moyen |
 | | Mise de côté et paiement en plusieurs fois | utile | gros |
 | | La vendeuse sur le ticket | utile | moyen |
-| Vendre et livrer | Le vrai risque d'un client | bloquant | petit |
-| | Le bon de sortie du camion | bloquant | petit |
+| Vendre et livrer | ~~Le vrai risque d'un client~~ (1.390.404) | bloquant | petit |
+| | ~~Le bon de sortie du camion~~ (1.390.403) | bloquant | petit |
 | | Le commercial et sa commission | bloquant | moyen |
-| | La date promise au client | utile | petit |
+| | ~~La date promise au client~~ (1.390.405, puis « À livrer » 1.390.406) | utile | petit |
 | | Plusieurs adresses et contacts par client | utile | petit |
 | | Relancer tout le monde en un clic | utile | moyen |
 | Banque et déclarations | Du relevé de banque à la facture | bloquant | moyen |

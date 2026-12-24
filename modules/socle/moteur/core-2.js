@@ -4786,6 +4786,68 @@
     return commandesOuvertes(data).map(x => x.piece).filter(d => d.type === 'commande' && d.dueDate && d.dueDate < t)
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || String(a.number || '').localeCompare(String(b.number || '')));
   }
+  // (1.390.406 ; docs/livraisons.md, B-406) LE STOCK PARTAGÉ entre les commandes des clients, dans l'ordre des dates promises :
+  // ce qui est donné à l'une n'est plus proposé à la suivante. Sans date promise : après toutes les autres, par date de commande.
+  // Un bon en brouillon garde sa marchandise pour sa commande, servie la première : quelqu'un la prépare peut-être déjà. Un kit
+  // prend ses composants, par kits entiers ; une ligne libre ou un article non suivi est toujours prêt. Un lot périmé ne se
+  // promet pas. Avec plusieurs dépôts, le stock est celui du dépôt d'où l'on part. Rend une entrée par commande ouverte, dans
+  // l'ordre du partage. `etat` : 'pret' (tout ce qui reste peut partir), 'partiel', 'attend' (rien de ce qui se compte en stock
+  // ne peut partir), 'prepare' (tout est déjà dans un bon en brouillon).
+  const promiseDabord = (a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (a.date || '').localeCompare(b.date || '')
+    || String(a.number || '').localeCompare(String(b.number || ''), undefined, { numeric: true });
+  function repartirStock(data, todayIso, depotId) {
+    const t = todayIso || today(), depot = depotId || DEPOT_PRINCIPAL;
+    return enLot(() => {
+      const plusieurs = depotsDe(data).length > 1, dIci = id => !plusieurs || (id || DEPOT_PRINCIPAL) === depot;
+      const rayon = new Map();
+      const auRayon = item => {
+        if (!rayon.has(item.id)) {
+          let qty = 0;
+          const lots = new Map();
+          stockMovements(data, item.id).filter(m => dIci(m.depotId)).forEach(m => {
+            qty = round3(qty + (Number(m.qty) || 0));
+            if (item.parLot && m.lot && m.peremption && m.peremption < t) lots.set(m.lot, round3((lots.get(m.lot) || 0) + (Number(m.qty) || 0)));
+          });
+          const perimes = round3(Array.from(lots.values()).reduce((s, q) => s + Math.max(0, q), 0));
+          rayon.set(item.id, { qty: round3(Math.max(0, qty - perimes)), perimes });
+        }
+        return rayon.get(item.id);
+      };
+      const prendre = (item, q) => { const r = auRayon(item); r.qty = round3(Math.max(0, r.qty - q)); };
+      const suivi = l => { const c = l && !l.noDiscount ? itemOfLine(l, data) : null; return c && c.tracked ? c : null; };
+      const ouvertes = commandesOuvertes(data).filter(x => x.piece.type === 'commande')
+        .map(x => ({ ...x, suivi: suiviCommande(data, x.piece) })).sort((a, b) => promiseDabord(a.piece, b.piece));
+      ouvertes.forEach(x => x.suivi.brouillons.filter(b => dIci(b.depotId)).forEach(b => lignesDeStock(b.lines, data).forEach(l => {
+        const c = suivi(l); if (c) prendre(c, Number(l.qty) || 0);
+      })));
+      return ouvertes.map(x => {
+        const lignes = x.lignes.map(l => {
+          const source = x.piece.lines[l.i], demande = round3(Math.max(0, l.reste - x.suivi.lignes[l.i].enPreparation));
+          const parArticle = new Map();   // ce qu'il faut de chaque article suivi pour UNE unité de la ligne
+          lignesDeStock([{ ...source, qty: 1 }], data).forEach(k => { const c = suivi(k); if (c) parArticle.set(c, round3((parArticle.get(c) || 0) + (Number(k.qty) || 0))); });
+          const besoins = Array.from(parArticle), kit = besoins.length > 0 && !suivi(source);
+          const possible = Math.min(demande, ...besoins.map(([c, par]) => auRayon(c).qty / par));
+          const donne = possible > demande - 0.0005 ? demande : kit ? Math.floor(possible + 1e-9) : round3(possible);
+          const perimes = donne < demande ? round3(besoins.reduce((s, [c]) => s + auRayon(c).perimes, 0)) : 0;
+          besoins.forEach(([c, par]) => prendre(c, round3(donne * par)));
+          return { ...l, demande, donne, manque: round3(demande - donne), auStock: besoins.length > 0, perimes };
+        });
+        const aDonner = lignes.filter(l => l.demande > 0);
+        const etat = !aDonner.length ? 'prepare' : aDonner.every(l => l.manque <= 0) ? 'pret' : aDonner.some(l => l.auStock && l.donne > 0) ? 'partiel' : 'attend';
+        return { piece: x.piece, client: x.client, etat, lignes, brouillons: x.suivi.brouillons };
+      });
+    });
+  }
+  // Le bon de ce que le partage donne à une commande : ses lignes aux quantités qui peuvent partir, en brouillon. Rien à
+  // donner : null. Avec plusieurs dépôts, il part de celui où le stock a été lu.
+  function bonDeLaPart(data, part, company, todayIso, client, depotId) {
+    const lignes = ((part && part.lignes) || []).filter(l => l.donne > 0);
+    if (!lignes.length || part.etat === 'attend') return null;
+    const out = convertDoc(part.piece, 'livraison', company, todayIso, client);
+    out.lines = lignes.map(l => ({ ...out.lines[l.i], qty: l.donne, ligneCommande: l.i }));
+    if (depotsDe(data).length > 1) out.depotId = depotId || DEPOT_PRINCIPAL;
+    return out;
+  }
   // Ce que valent ces commandes, toutes taxes comprises et en dinars, les acomptes déjà facturés de la même vente en moins
   // (ils sont dus, ou payés) ; jamais sous zéro pour une vente.
   function montantCommandesOuvertes(data, ouvertes, company) {
@@ -9539,7 +9601,7 @@
     numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
-    tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
+    tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,

@@ -1155,3 +1155,31 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .rb-l { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line, #e3e6ea); border-radius: 10px; }
 .rb-l > div { flex: 1 1 260px; min-width: 0; }
 .rb-l p { margin: 2px 0 0; }
+
+/* (1.390.406) « À livrer » : les commandes rangées par ce que le stock permet, et le geste qui prépare leurs bons. */
+.al { display: grid; gap: 18px; min-width: 0; }
+.al-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.al-tete p { margin: 0; flex: 1 1 340px; font-size: 13.5px; color: var(--sb-gris); }
+.al-depot { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.al-depot select { width: auto; max-width: 240px; }
+.al-g { min-width: 0; }
+.al-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-block-end: 6px; }
+.al-t h2 { margin: 0; font-size: 15px; }
+.al-t p { flex: 1 0 100%; margin: 0; }
+.al-t .btn-lien { font-size: 13px; }
+.al table.list th.cx, .al table.list td.cx { width: 38px; padding-inline-end: 0; }
+.al-c { display: inline-flex; vertical-align: middle; padding: 6px; margin: -6px; cursor: pointer; }
+.al-c input { width: 16px; height: 16px; margin: 0; accent-color: var(--sb-sarcelle); cursor: pointer; }
+.al-l { line-height: 1.5; }
+.al-l b { margin-inline-start: 4px; }
+.al-l .warn-text { display: inline-block; margin-inline-start: 6px; font-size: 13px; }
+.al-geste { order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.al-tete { order: -2; }
+/* Les groupes se lisent d'une traite : les mêmes colonnes, à la même place. */
+@media (min-width: 761px) {
+  .al table.list { table-layout: fixed; min-width: 760px; }
+  .al table.list th:nth-last-child(5) { width: 17%; }
+  .al table.list th:nth-last-child(4) { width: 23%; }
+  .al table.list th:nth-last-child(3) { width: 17%; }
+  .al table.list th.row-actions-h { width: 116px; }
+}
