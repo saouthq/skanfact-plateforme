@@ -122,7 +122,7 @@ export const RACINE: Record<string, Regle> = {
 // de chaque objet (16 § 10.1, point 8 : la paie ne voyait toujours pas les mois validés avant).
 // (1.273.0, G02) Le numéro qui suit l'empreinte change quand une règle change hors de ces tables (les versions écartées lues
 // avec les droits de ce qu'elles copient) : une copie du poste lue avant repart en entier, sans ce qu'elle n'a plus à garder.
-export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1', 'stock-par-role-3'])).digest('hex').slice(0, 12);
+export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1', 'stock-par-role-3', 'promotions-au-rayon-1'])).digest('hex').slice(0, 12);
 // Une liste vide, l'écran l'écrit comme un champ de la racine (`_racine/recurring` = []) : c'est la même partie.
 export function regleDe(collection: string, cle: string): Regle {
   return (collection === '_racine' ? RACINE[cle] ?? LISTES[cle] : LISTES[collection]) ?? TOUT;
@@ -252,6 +252,23 @@ function pieceDuStock(e: unknown, def: (typeof SOURCES_DU_STOCK)[string], couts:
   if (Array.isArray(e.lines)) piece.lines = e.lines.map((l) => garderSeulement(l, couts ? [...def.ligne, ...def.ligneCout] : def.ligne));
   return piece;
 }
+// (1.390.409) Une étiquette dit le prix de la caisse. Le magasinier qui l'imprime ne lit pas les listes de prix : il collait le prix plein pendant une
+// promotion. Il reçoit celles qui valent pour tout le monde, réduites à leurs dates et à leurs prix : ce que l'étiquette du rayon affiche. D'une liste
+// négociée, rien : ni son prix, ni le nom d'un client. Une liste retirée, elle, se retire de sa copie.
+const promotion = (e: unknown): Obj | null => (estObj(e) && e.pourTous === true
+  ? { ...garderSeulement(e, ['id', 'pourTous', 'depuis', 'jusquau']), lignes: (Array.isArray(e.lignes) ? e.lignes : []).map((l) => garderSeulement(l, ['itemId', 'prix', 'prixEtiquette'])) } : null);
+function pourLEtiquette<O extends { collection: string; cle: string }>(o: O): O | null {
+  if (listeDe(o.collection, o.cle) !== 'priceLists') return null;
+  if (!('contenu' in o)) return o;
+  const c = (o as { contenu: unknown }).contenu;
+  if (o.collection === '_racine') return { ...o, contenu: (Array.isArray(c) ? c : []).map(promotion).filter(Boolean) } as O;
+  const p = promotion(c);
+  return p && ({ ...o, contenu: p } as O);
+}
+// Une promotion devenue la liste d'un client ne le concerne plus : sa copie la retire.
+export const promotionsFinies = <O extends { collection: string; cle: string; contenu: unknown }>(roles: string[], objets: O[]) => (
+  permet(roles, LISTES.priceLists?.voir ?? '', false) || !permet(roles, 'stock.voir', false) ? []
+    : objets.filter((o) => o.collection === 'priceLists' && !promotion(o.contenu)).map(({ collection, cle }) => ({ collection, cle })));
 export function pourLeStock<O extends { collection: string; cle: string }>(o: O, couts: boolean): O | null {
   const def = SOURCES_DU_STOCK[listeDe(o.collection, o.cle)];
   if (!def) return null;
@@ -269,7 +286,7 @@ export function filtrer<O extends { collection: string; cle: string }>(roles: st
   const stock = permet(roles, 'stock.voir', false);
   const visibles = objets
     .flatMap((o) => {
-      if (!permet(roles, regleDe(o.collection, o.cle).voir, false)) { const p = stock ? pourLeStock(o, couts) : null; return p ? [p] : []; }
+      if (!permet(roles, regleDe(o.collection, o.cle).voir, false)) { const p = stock ? pourLeStock(o, couts) ?? pourLEtiquette(o) : null; return p ? [p] : []; }
       if (!('contenu' in o)) return [o];
       const a = archivesVisibles(roles, o.collection, o.cle, (o as { contenu: unknown }).contenu);
       const contenu = archiveSansIdentite(o.collection, o.cle, a.contenu);

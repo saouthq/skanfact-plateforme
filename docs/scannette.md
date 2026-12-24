@@ -110,6 +110,27 @@ Son nom, son prix TTC, son code-barres : EAN-13 ou EAN-8 quand la clé de contr�
 aussi. Deux papiers : le rouleau de 50 × 30 mm, une étiquette par page, et la feuille A4 de 24 (70 × 37 mm) ; le choix se garde sur le poste. À VÉRIFIER
 sur de vraies imprimantes d'étiquettes.
 
+Le prix est celui de la caisse ce jour-là, promotion comprise. Ce qui se vend à la mesure (`C.seMesure` : au kilo, au litre, au mètre…) porte le prix d'un
+kilo, d'un litre : « 28,000 DT / kg ». Sans prix de vente, l'étiquette sort sans prix, jamais avec 0,000.
+
+## Les étiquettes d'un arrivage (1.390.409)
+
+Vingt-quatre jus, douze biscuits, cinq kilos de café arrivent : trente-sept étiquettes en une fois, au lieu d'un article à la fois.
+
+- **D'où** : la réception, dès qu'elle est validée (le bouton du message, l'étape « En stock », le menu ⋯) ; un achat entré en stock sans réception (son
+  menu ⋯) ; Stock › Mouvements, « Étiqueter un arrivage… », pour qui n'ouvre ni l'une ni l'autre. Le bouton n'apparaît que s'il y a un prix ou un code.
+- **Combien** (`C.etiquettesDeLArrivage`) : une par pièce **entrée en stock**, lue dans les mouvements, jamais dans les lignes. Une facture tirée d'une
+  réception n'étiquette donc rien une seconde fois. Une pièce entamée compte pour une ; ce qui se vend à la mesure n'a qu'une étiquette, pour son bac.
+- **La fenêtre** : une ligne par article, décochée ou ajustée ; ce qui manquera sur l'étiquette (le prix, le code) et la promotion qui la fera refaire se
+  lisent avant d'imprimer. Une feuille A4 entamée se reprend à sa première étiquette libre : le poste retient où la dernière s'est arrêtée. Deux mille
+  étiquettes au plus d'un coup, chaque code n'étant dessiné qu'une fois.
+- **Le magasinier** imprime le même prix que la caisse. Il ne lit pas les listes de prix : le serveur lui envoie les seules promotions ouvertes à tous,
+  réduites à leurs dates et à leurs prix (`pourLEtiquette`, `serveur/v10/droits.ts`), sans leur nom ; des prix négociés, rien. Une promotion qui devient
+  la liste d'un client quitte la copie de son poste. Il reconnaît son arrivage au jour et aux articles, sans fournisseur ni numéro.
+
+**Reste connu.** Le numéro de série d'un appareil ne s'imprime pas sur son étiquette. SkanFact ne dit pas encore quelles étiquettes refaire quand un prix
+change. L'impression sur un rouleau depuis un iPhone est À VÉRIFIER, comme l'obligation d'afficher le prix au kilo ou au litre d'un produit emballé.
+
 ## La recherche générale (Ctrl K)
 
 Un code entier, de quatre signes au moins, tapé ou scanné : l'article ou le numéro de série qui le porte vient en premier, et s'ouvre dans la fiche
@@ -119,4 +140,5 @@ Tests : `tests/moteur/lire-un-code-1390-400.test.ts` (l'ordre, et les barres rel
 `scannette-1390-400` (la fiche), `scan-sur-une-piece-1390-400`, `scan-numero-de-serie-1390-400` (l'unité, et ce que chaque rôle lit),
 `scan-stock-et-recherche-1390-400` ; au téléphone, `scanner-photo-1390-400` (l'écran), `scanner-photo-pages-1390-400` (chaque page) et
 `telephone-relecture-1390-391`, avec un faux appareil photo qui montre de vrais codes (`outils-camera.ts`), et `scanner-photo-retours-1390-400` (ce que
-la relecture a trouvé). Preuves V47A et suivantes, V54B à V54ZK (`scanner-photo.js`, et ce que les écrans en font).
+la relecture a trouvé). Les étiquettes d'un arrivage : `etiquettes-arrivage-1390-409` (`tests/moteur/`, `tests/web/`) et
+`tests/v10/promotions-magasinier-1390-409`, preuves V63. Preuves V47A et suivantes, V54B à V54ZK (`scanner-photo.js`, et ce que les écrans en font).

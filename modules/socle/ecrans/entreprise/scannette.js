@@ -197,47 +197,125 @@ window.SkanScannette = function (o) {
     const largeurs = [...valeurs, cle].map(v => C128[v]).join('') + '2331112';
     return { bits: [...largeurs].map((n, i) => (i % 2 ? '0' : '1').repeat(Number(n))).join(''), texte: k };
   }
-  function barresSvg(code) {
+  // Le dessin d'un code : une barre par trait, d'un seul tenant (deux carrés côte à côte laissent parfois un filet blanc à l'impression).
+  const MARGE = 9, vueDe = b => `viewBox="0 0 ${b.bits.length + MARGE * 2} 30" preserveAspectRatio="none" shape-rendering="crispEdges"`;
+  const tracer = b => b.bits.match(/1+|0+/g).reduce(({ d, x }, r) => ({ d: r[0] === '1' ? `${d}M${x} 0h${r.length}v30h-${r.length}z` : d, x: x + r.length }), { d: '', x: MARGE }).d;
+  function barresSvg(code, dessin) {
     const b = barresDe(code);
-    if (!b) return '';
-    const marge = 9, traits = [...b.bits].map((x, i) => (x === '1' ? `<rect x="${i + marge}" y="0" width="1" height="30"/>` : '')).join('');
-    return `<svg viewBox="0 0 ${b.bits.length + marge * 2} 30" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="Code-barres ${h(code)}">${traits}</svg><span class="c">${h(b.texte)}</span>`;
+    return b ? `<svg ${vueDe(b)} role="img" aria-label="Code-barres ${h(code)}">${dessin || `<path d="${tracer(b)}"/>`}</svg><span class="c">${h(b.texte)}</span>` : '';
   }
-  const FORMATS = [['rouleau', 'Rouleau, 50 × 30 mm', 50, 30, 1], ['a4', 'Feuille A4, 24 étiquettes de 70 × 37 mm', 70, 37, 24]];
-  function etiquettesHtml(it, format, nombre) {
-    const f = FORMATS.find(x => x[0] === format) || FORMATS[0], prix = Number(it.unitPrice) > 0 ? argent(C.prixAuComptoir(D(), it, company(), '', C.today()).ttc) : '';
-    const une = `<div class="e"><b class="n">${h(it.label)}</b>${prix ? `<b class="p">${h(prix)}</b>` : ''}<div class="b">${barresSvg(it.code)}</div></div>`;
-    return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Étiquettes ${h(it.label)}</title><style>
-      @page { size: ${f[4] === 1 ? `${f[2]}mm ${f[3]}mm` : 'A4'}; margin: 0; } * { box-sizing: border-box; } html, body { margin: 0; background: #fff; color: #000; font: 11px/1.2 "Helvetica Neue", Arial, sans-serif; }
-      .page { display: grid; grid-template-columns: repeat(${f[4] === 1 ? 1 : 3}, ${f[2]}mm); grid-auto-rows: ${f[3]}mm; ${f[4] === 1 ? '' : 'width: 210mm; height: 296.5mm; '}break-after: page; } .page:last-child { break-after: auto; }
-      .e { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 2mm 3mm; overflow: hidden; text-align: center; }
-      .n { max-height: 2.4em; overflow: hidden; font-size: ${f[4] === 1 ? 11 : 13}px; } .p { font-size: ${f[4] === 1 ? 15 : 19}px; } .b { width: 100%; } .b svg { display: block; width: 100%; height: ${f[4] === 1 ? 9 : 12}mm; } .c { font-size: 10px; letter-spacing: 1px; }
-    </style></head><body>${Array.from({ length: Math.ceil(nombre / f[4]) }, (_, i) => `<div class="page">${une.repeat(Math.min(f[4], nombre - i * f[4]))}</div>`).join('')}</body></html>`;
+  // Le prix de la caisse, promotion du jour comprise ; au poids ou à la mesure, celui d'un kilo, d'un litre. Sans prix de vente : rien, jamais 0,000.
+  const prixAuRayon = it => (Number(it.unitPrice) > 0 ? C.prixAuComptoir(D(), it, company(), '', C.today()) : null);
+  const parMesure = it => (C.seMesure(it.unit) ? ` / ${C.uniteDite(it.unit)}` : '');
+  const prixImprime = it => { const p = prixAuRayon(it); return p ? argent(p.ttc) + parMesure(it) : ''; };
+  const FORMATS = [['rouleau', 'Rouleau, 50 × 30 mm', 50, 30, 1], ['a4', 'A4, 24 étiquettes 70 × 37 mm', 70, 37, 24]];
+  const formatDe = v => FORMATS.find(x => x[0] === v) || FORMATS[0];
+  // `lignes` : [{ article, combien }]. `debut` : la première étiquette libre d'une feuille entamée. Chaque code n'est dessiné qu'une fois, en tête : deux
+  // mille étiquettes le reprennent sans figer la page.
+  function etiquettesHtml(lignes, format, debut) {
+    const f = formatDe(format), feuille = f[4] > 1, vide = '<div class="e"></div>', codes = lignes.map(l => barresDe(l.article.code));
+    const cases = lignes.flatMap(({ article: it, combien }, i) => {
+      const prix = prixImprime(it);
+      return Array(Math.max(0, combien)).fill(`<div class="e"><b class="n">${h(it.label)}</b>${prix ? `<b class="p">${h(prix)}</b>` : ''}<div class="b">${barresSvg(it.code, `<use href="#b${i}"/>`)}</div></div>`);
+    });
+    if (feuille) cases.unshift(...Array(Math.max(1, Number(debut) || 1) - 1).fill(vide));
+    return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${lignes.length === 1 ? `Étiquettes ${h(lignes[0].article.label)}` : 'Étiquettes'}</title><style>
+      @page { size: ${feuille ? 'A4' : `${f[2]}mm ${f[3]}mm`}; margin: 0; } * { box-sizing: border-box; } html, body { margin: 0; background: #fff; color: #000; font: 11px/1.2 "Helvetica Neue", Arial, sans-serif; }
+      .page { display: grid; grid-template-columns: repeat(${feuille ? 3 : 1}, ${f[2]}mm); grid-auto-rows: ${f[3]}mm; ${feuille ? 'width: 210mm; height: 296.5mm; ' : ''}break-after: page; } .page:last-child { break-after: auto; }
+      .e { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 2mm 3mm; overflow: hidden; text-align: center; } .dessins { position: absolute; width: 0; height: 0; }
+      .n { max-height: 2.4em; overflow: hidden; font-size: ${feuille ? 13 : 11}px; } .p { font-size: ${feuille ? 19 : 15}px; } .b { width: 100%; } .b svg { display: block; width: 100%; height: ${feuille ? 12 : 9}mm; } .c { font-size: 10px; letter-spacing: 1px; }
+    </style></head><body><svg class="dessins" aria-hidden="true"><defs>${codes.map((b, i) => (b ? `<path id="b${i}" d="${tracer(b)}"/>` : '')).join('')}</defs></svg>${
+      Array.from({ length: Math.ceil(cases.length / f[4]) }, (_, i) => `<div class="page">${cases.slice(i * f[4], (i + 1) * f[4]).join('')}</div>`).join('')}</body></html>`;
   }
-  const CLE_FORMAT = 'skanfact.etiquettes';
-  function etiquettes(it) {
-    if (!barresDe(it.code)) return toast(`Le code « ${it.code} » ne s'écrit pas en code-barres : il n'accepte ni accent, ni plus de quarante signes. Change-le sur la fiche de l'article.`, true);
-    let format = 'rouleau';
-    try { format = localStorage.getItem(CLE_FORMAT) || format; } catch (_) { /* sans mémoire, le premier format */ }
-    modal(`<h2>Étiquettes de « ${h(it.label)} »</h2>
-      <div class="grid-2"><label class="field">Combien<input type="number" id="sf-combien" min="1" max="480" step="1" value="1"></label>
-        <label class="field">Le papier<select id="sf-format">${FORMATS.map(([v, l]) => `<option value="${v}"${v === format ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
-      <div class="sf-apercu" id="sf-apercu" aria-label="Aperçu"></div>
+  const CLE_FORMAT = 'skanfact.etiquettes', CLE_SUITE = 'skanfact.etiquettes.suite', AU_PLUS = 2000;
+  const retenu = cle => { try { return localStorage.getItem(cle) || ''; } catch (_) { return ''; } }; // sans mémoire, le premier papier, une feuille neuve
+  const retenir = (cle, v) => { try { localStorage.setItem(cle, v); } catch (_) { /* se rechoisira */ } };
+  // Ce qu'une ligne doit dire avant d'imprimer : ce qui manquera sur l'étiquette, et la promotion qui la fera refaire.
+  function remarqueDe(it) {
+    const p = prixAuRayon(it), dit = [], promo = p && p.source === 'promo' && p.avant != null ? `En promotion : ${argent(p.avant)}${parMesure(it)} ensuite.` : '';
+    if (!p) dit.push('Pas de prix de vente : l\'étiquette sort sans prix.');
+    if (!C.normCode(it.code)) dit.push('Sans code : elle ne se scannera pas.');
+    else if (!barresDe(it.code)) dit.push('Son code ne s\'écrit pas en code-barres : elle ne se scannera pas.');
+    return (promo ? `<small>${promo}</small>` : '') + (dit.length ? `<small class="warn-text">${dit.join(' ')}</small>` : '');
+  }
+  // La fenêtre, pour un article (depuis la scannette) ou tout un arrivage : `lignes` = [{ article, combien, qty, mesure }].
+  function imprimerEtiquettes(titre, lignes, sans) {
+    const seul = !sans && lignes.length === 1 && lignes[0].qty === undefined, suite = Number(retenu(CLE_SUITE)) || 1;
+    const nombre = (i, v, dit) => `<input type="number" data-et-n="${i}" min="0" max="${AU_PLUS}" step="1" value="${v}" inputmode="numeric" aria-label="Combien d'étiquettes : ${h(dit)}">`;
+    const uneLigne = ({ article: it, combien, qty, mesure }, i) => `<div class="et-ligne" data-et-ligne="${i}"><label class="check"><input type="checkbox" data-et="${i}" checked><span><b>${h(it.label)}</b>
+        <small>${[prixImprime(it), `reçu : ${pct(qty)} ${h(C.uniteAccordee(qty, it.unit))}`, mesure ? 'une étiquette pour le bac' : ''].filter(Boolean).join(' · ')}</small>${remarqueDe(it)}</span></label>${nombre(i, combien, it.label)}</div>`;
+    modal(`<h2>${h(titre)}</h2>
+      ${seul ? '' : `<div class="et-lignes">${lignes.map(uneLigne).join('')}</div>${sans ? `<p class="small muted">${sans > 1 ? `${sans} lignes ne sont pas des articles suivis` : '1 ligne n\'est pas un article suivi'} en stock : pas d'étiquette.</p>` : ''}`}
+      <div class="et-reglages">${seul ? `<label class="field">Combien${nombre(0, 1, lignes[0].article.label)}</label>` : ''}
+        <label class="field">Le papier<select id="et-format">${FORMATS.map(([v, l]) => `<option value="${v}"${v === formatDe(retenu(CLE_FORMAT))[0] ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field" id="et-debut-f">Commencer à l'étiquette n°<input type="number" id="et-debut" min="1" max="24" step="1" value="1" inputmode="numeric"></label></div>
+      <p class="small" id="et-bilan" role="status"></p>
+      <div class="sf-apercu" id="et-apercu" aria-label="Aperçu"></div>
       <p class="small muted">Dans la fenêtre d'impression, garde l'échelle à 100 % et aucune marge : le code se scanne à sa taille.</p>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="sf-imprimer">Imprimer</button></div>`,
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="et-imprimer"></button></div>`,
     (root, close) => {
-      const prix = Number(it.unitPrice) > 0 ? argent(C.prixAuComptoir(D(), it, company(), '', C.today()).ttc) : '';
-      $('#sf-apercu', root).innerHTML = `<div class="sf-une"><b>${h(it.label)}</b>${prix ? `<strong>${h(prix)}</strong>` : ''}${barresSvg(it.code)}</div>`;
-      $('#sf-combien', root).select();
-      $('#sf-imprimer', root).onclick = () => {
-        const n = Number($('#sf-combien', root).value);
-        if (!Number.isInteger(n) || n < 1 || n > 480) return refus($('#sf-combien', root), 'Dis combien d\'étiquettes imprimer, de 1 à 480.');
-        format = $('#sf-format', root).value;
-        try { localStorage.setItem(CLE_FORMAT, format); } catch (_) { /* le format se rechoisira */ }
+      const champ = i => $(`[data-et-n="${i}"]`, root), coche = i => $(`[data-et="${i}"]`, root), debut = $('#et-debut', root);
+      const combien = i => (coche(i) && !coche(i).checked ? 0 : Number(champ(i).value));
+      const format = () => formatDe($('#et-format', root).value);
+      const compte = () => {
+        const n = lignes.reduce((s, _, i) => s + (combien(i) || 0), 0), parPage = format()[4], fin = n + (parPage > 1 ? (Number(debut.value) || 1) - 1 : 0);
+        return { n, pages: Math.ceil(fin / parPage), suite: parPage > 1 ? fin % parPage + 1 : 0 };
+      };
+      let vu = 0;
+      const montrer = () => { const it = lignes[vu].article, prix = prixImprime(it); $('#et-apercu', root).innerHTML = `<div class="sf-une"><b>${h(it.label)}</b>${prix ? `<strong>${h(prix)}</strong>` : ''}${barresSvg(it.code)}</div>`; };
+      const dire = () => {
+        const x = compte(), a4 = format()[4] > 1;
+        $('#et-debut-f', root).hidden = !a4;
+        $('#et-imprimer', root).textContent = x.n > 0 ? `Imprimer ${x.n > 1 ? `${x.n} étiquettes` : '1 étiquette'}` : 'Imprimer';
+        const reprise = a4 && suite > 1 && Number(debut.value) === 1 ? ` Ta dernière feuille s'est arrêtée à la ${suite - 1} : <button type="button" class="lien-fl" id="et-reprendre">reprendre à la ${suite}</button>.` : '';
+        $('#et-bilan', root).innerHTML = `${!a4 || !(x.n > 0) ? '' : `${x.pages > 1 ? `${x.pages} feuilles` : '1 feuille'}. ${x.suite > 1 ? `La prochaine fois, commence à l'étiquette ${x.suite}.` : 'La dernière sera pleine.'}`}${reprise}`;
+        if (reprise) $('#et-reprendre', root).onclick = () => { debut.value = String(suite); dire(); };
+      };
+      lignes.forEach((_, i) => {
+        champ(i).oninput = () => { if (coche(i)) coche(i).checked = Number(champ(i).value) > 0; dire(); };
+        if (coche(i)) coche(i).onchange = () => { if (coche(i).checked && !(Number(champ(i).value) > 0)) champ(i).value = '1'; dire(); };
+        if (!seul) $(`[data-et-ligne="${i}"]`, root).addEventListener('focusin', () => { vu = i; montrer(); });
+      });
+      $('#et-format', root).onchange = dire; debut.oninput = dire;
+      montrer(); dire();
+      if (seul) champ(0).select(); else $('#et-imprimer', root).focus();
+      $('#et-imprimer', root).onclick = () => {
+        const faux = lignes.findIndex((_, i) => !Number.isInteger(combien(i)) || combien(i) < 0), { n, suite: ensuite } = compte();
+        if (faux >= 0) return refus(champ(faux), 'Le nombre d\'étiquettes est un nombre entier.');
+        if (!n) return refus(champ(0), 'Aucune étiquette à imprimer : dis combien.');
+        if (n > AU_PLUS) return refus(champ(lignes.findIndex((_, i) => combien(i) > 0)), `${pct(n)} étiquettes d'un coup, c'est trop : imprime-les en plusieurs fois, ${pct(AU_PLUS)} au plus.`);
+        if (format()[4] > 1 && !(Number.isInteger(Number(debut.value)) && Number(debut.value) >= 1 && Number(debut.value) <= 24)) return refus(debut, 'Une feuille porte 24 étiquettes : dis la première libre, de 1 à 24.');
         const w = window.open('', '_blank');
         if (!w) return toast('Ton navigateur a bloqué la fenêtre d\'impression : autorise les fenêtres de ce site, puis réessaie.', true);
-        w.document.write(etiquettesHtml(it, format, n)); w.document.close(); w.focus(); w.print(); close();
+        retenir(CLE_FORMAT, format()[0]);
+        if (ensuite) retenir(CLE_SUITE, String(ensuite));
+        w.document.write(etiquettesHtml(lignes.map((l, i) => ({ article: l.article, combien: combien(i) })), format()[0], debut.value)); w.document.close(); w.focus(); w.print(); close();
       };
+    }, null, { garde: false, classe: seul ? '' : 'et-fenetre' });
+  }
+  function etiquettes(it) {
+    if (!barresDe(it.code)) return toast(`Le code « ${it.code} » ne s'écrit pas en code-barres : il n'accepte ni accent, ni plus de quarante signes. Change-le sur la fiche de l'article.`, true);
+    imprimerEtiquettes(`Étiquettes de « ${it.label} »`, [{ article: it, combien: 1 }]);
+  }
+  // (1.390.409) Celles d'un arrivage : ce qu'une réception, ou un achat entré sans elle, a mis en stock.
+  function etiquettesDe(docId) {
+    const { lignes, sans } = C.etiquettesDeLArrivage(D(), docId), a = C.arrivagesDuStock(D()).find(x => x.docId === docId);
+    if (!lignes.length) return toast('Rien de cette pièce n\'est entré en stock : il n\'y a pas d\'étiquette à imprimer.', true);
+    imprimerEtiquettes(a.ref ? `Étiquettes de ${a.ref}` : `Étiquettes de l'arrivage du ${C.fmtDate(a.date)}`, lignes, sans);
+  }
+  // Depuis Stock, pour qui n'ouvre ni les réceptions ni les achats (le magasinier) : le jour et les articles suffisent à reconnaître son arrivage.
+  function choisirUnArrivage() {
+    const tous = C.arrivagesDuStock(D()), etat = { page: 1 }, depots = C.depotsDe(D()).length > 1;
+    if (!tous.length) return toast('Rien n\'est encore arrivé : une réception validée, ou un achat « en stock », apparaîtra ici.', true);
+    const quoi = a => `${a.articles.slice(0, 2).join(', ')}${a.articles.length > 2 ? ` et ${pl(a.articles.length - 2, 'autre')}` : ''}`;
+    modal('<h2>Étiqueter un arrivage</h2><p class="small muted">Choisis ce qui vient d\'arriver : une étiquette par pièce reçue, que tu ajustes avant d\'imprimer.</p><div id="et-arrivages"></div><div class="modal-actions"><button class="btn" data-close>Annuler</button></div>', (root, close) => {
+      const dessiner = () => {
+        const { rows, pg } = o.paginate(tous, etat);
+        $('#et-arrivages', root).innerHTML = `${rows.map(a => `<button type="button" class="et-arrivage" data-arrivage="${h(a.docId)}"><b>${h(C.fmtDate(a.date))}${a.ref ? ` · ${h(a.ref)}` : ''}</b><span>${h(quoi(a))}</span>${depots ? `<small>${h(C.nomDepot(D(), a.depotId))}</small>` : ''}</button>`).join('')}${o.pagerBar(pg, { noun: 'arrivage' })}`;
+        o.$$('[data-arrivage]', root).forEach(b => { b.onclick = () => { close(); etiquettesDe(b.dataset.arrivage); }; });
+        o.bindPager(root, etat, dessiner);
+      };
+      dessiner();
     }, null, { garde: false });
   }
 
@@ -259,5 +337,5 @@ window.SkanScannette = function (o) {
     if (lu.genre === 'serie') return ficheSerie(lu.serie, lu.autres);
     return ficheArticle(lu.article, peseDit(lu));
   }
-  return { lire, dire, direArticle: it => articleDit(it), article: ficheArticle, etiquettesHtml, barresDe, ouverte: () => !!ouverte };
+  return { lire, dire, direArticle: it => articleDit(it), article: ficheArticle, etiquettesDe, choisirUnArrivage, etiquettesHtml, barresDe, ouverte: () => !!ouverte };
 };

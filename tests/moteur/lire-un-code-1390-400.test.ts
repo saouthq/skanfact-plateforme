@@ -38,7 +38,7 @@ describe('ce que porte un code', () => {
 });
 
 describe('le code-barres d\'une étiquette', () => {
-  type Fiche = { barresDe(code: string): { bits: string; texte: string } | null; etiquettesHtml(it: Obj, format: string, n: number): string };
+  type Fiche = { barresDe(code: string): { bits: string; texte: string } | null; etiquettesHtml(lignes: { article: Obj; combien: number }[], format: string, debut?: number): string };
   const fenetre: { SkanScannette?: (o: Obj) => Fiche } = {};
   new Function('window', lireEcran('v10/scannette.js'))(fenetre);
   const h = (t: unknown) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -81,7 +81,7 @@ describe('le code-barres d\'une étiquette', () => {
   it('la planche : une étiquette par page de rouleau, vingt-quatre par feuille', () => {
     const it0 = { id: 'b', label: 'Babouche <Nour>', code: '5901234123457', unitPrice: 50 };
     const compte = (html: string, mot: RegExp) => (html.match(mot) ?? []).length;
-    const rouleau = fiche.etiquettesHtml(it0, 'rouleau', 3), a4 = fiche.etiquettesHtml(it0, 'a4', 30);
+    const rouleau = fiche.etiquettesHtml([{ article: it0, combien: 3 }], 'rouleau'), a4 = fiche.etiquettesHtml([{ article: it0, combien: 30 }], 'a4');
     expect([compte(rouleau, /class="page"/g), compte(rouleau, /class="e"/g), compte(a4, /class="page"/g), compte(a4, /class="e"/g)]).toEqual([3, 3, 2, 30]);
     expect(rouleau).toContain('@page { size: 50mm 30mm; margin: 0; }');
     expect(rouleau).toContain('Babouche &lt;Nour></b><b class="p">59.500 DT</b>');

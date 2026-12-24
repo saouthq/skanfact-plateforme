@@ -26,6 +26,24 @@
 .sf-une strong { font-size: 18px; }
 .sf-une svg { width: 100%; height: 44px; }
 .sf-une .c { font-size: 11px; letter-spacing: 1px; }
+/* (1.390.409) Les étiquettes d'un arrivage : une ligne par article, sa quantité à droite ; et le choix de l'arrivage, depuis Stock. */
+.modal.et-fenetre { width: 600px; }
+.et-lignes { max-height: 38vh; overflow: auto; margin: 0 -4px 14px; padding: 0 4px; border-block: 1px solid var(--sb-trait); }
+.et-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 14px; align-items: center; padding: 9px 0; }
+.et-ligne + .et-ligne { border-top: 1px solid var(--sb-trait); }
+.et-ligne .check { align-items: flex-start; min-width: 0; margin: 0; }
+.et-ligne .check span { min-width: 0; }
+.et-ligne .check input { flex: none; margin: 2px 0 0; }
+.et-ligne b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.et-ligne small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--sb-gris); }
+.et-ligne small.warn-text { color: var(--warning); }
+.et-ligne input[type=number] { text-align: right; }
+.et-reglages { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+#et-bilan { min-height: 1.5em; margin: 10px 0 0; }
+.et-arrivage { display: grid; gap: 2px; width: 100%; padding: 11px 12px; border: 1px solid var(--sb-trait); border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.et-arrivage + .et-arrivage { margin-top: 8px; }
+.et-arrivage:hover, .et-arrivage:focus-visible { background: var(--sb-papier-2); }
+.et-arrivage span, .et-arrivage small { font-size: 13px; color: var(--sb-gris); overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .sf-tete { flex-wrap: wrap; }
   .sf-etats { width: 100%; justify-content: flex-start; }

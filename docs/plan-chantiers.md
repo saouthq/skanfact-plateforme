@@ -24,7 +24,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | ~~Le stock vraiment disponible~~ (1.390.407), ~~commander à temps~~ (1.390.408) | utile | moyen |
 | Boutiques et caisse | Tailles et couleurs | bloquant | gros |
 | | La caisse vend depuis son magasin | bloquant | moyen |
-| | Les étiquettes de tout un arrivage | utile | petit |
+| | ~~Les étiquettes de tout un arrivage~~ (1.390.409) | utile | petit |
 | | Titres-restaurant | utile | moyen |
 | | Mise de côté et paiement en plusieurs fois | utile | gros |
 | | La vendeuse sur le ticket | utile | moyen |

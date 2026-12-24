@@ -5744,7 +5744,7 @@ prouver "la différence qui montre ce que le rôle ne voit pas" serveur/v10/rout
   "        const f = filtrer(roles, d.objets);" "        const f = { ...filtrer(roles, d.objets), objets: d.objets };" \
   "$RL"
 prouver "les retraits d'une partie cachée dits au rôle" serveur/v10/routes.ts \
-  "retires: filtrer(roles, d.retires).objets" "retires: d.retires" \
+  "[...filtrer(roles, d.retires).objets, " "[...d.retires, " \
   "$RL"
 prouver "un client retiré qui reste à l'écran" web/public/plateforme/pont.js \
   "      for (const x of r.retires || []) tous.delete(\`\${x.collection}\\u0000\${x.cle}\`);
@@ -7562,7 +7562,7 @@ prouver "« Achats de matières premières » absente des catégories" modules/s
   "'Achats de marchandises', 'Achats de matières premières', 'Sous-traitance'" "'Achats de marchandises', 'Sous-traitance'" \
   "$ACW1"
 prouver "la réception qui dit la marchandise entrée en stock quand rien n'est suivi" modules/socle/ecrans/entreprise/app-1.js \
-  "toast(\`Réception \${r.number} validée : \${phraseStockReception(r)}\`)" "toast(\`Réception \${r.number} validée : la marchandise suivie est entrée en stock.\`)" \
+  "const dit = \`Réception \${r.number} validée : \${phraseStockReception(r)}\`;" "const dit = \`Réception \${r.number} validée : la marchandise suivie est entrée en stock.\`;" \
   "$ACW1"
 prouver "le bandeau de la facture qui affirme la marchandise entrée sans la compter" modules/socle/ecrans/entreprise/app-1.js \
   "\${phraseReceptionsAchat(p.receptions)}." "sa marchandise est déjà entrée en stock par \${p.receptions.length > 1 ? 'elles' : 'elle'}, ces lignes ne l'y font pas entrer une seconde fois." \
@@ -24400,7 +24400,7 @@ prouver 'commandes 1.285 d : la commande reçue n'"'"'a plus « Recevoir » pour
   'un article déjà commandé ne se recommande pas, le brouillon se complète, l'"'"'achat oublié propose le manque et ramène au Stock'
 # 1.287.0 : la réception dans le squelette des pièces (frise, un seul bouton principal, résumé).
 prouver "la frise d'une réception sans son geste « Valider »" modules/socle/ecrans/entreprise/app-1.js \
-  "g: !ro ? '<button type=\"button\" class=\"btn btn-sm\" data-frise=\"rec-valider\">Valider</button>' : '' }," "g: '' }," \
+  "g: !ro ? '<button type=\"button\" class=\"btn btn-sm\" data-frise=\"rec-valider\">Valider</button>' : valide" "g: valide" \
   "$CFW"
 # (1.357.2) « Une modification de la réception qui laisse « Valider » principal » est retournée : « Valider la réception »
 # enregistre aussi (H-E19, comme « Émettre ») et reste vert ; la preuve de la règle est « commande fournisseur 1.357.2 c ».
@@ -35819,7 +35819,7 @@ prouver $'v10 1.390.240 : tout accuse du mois passe pour un accuse CNSS' serveur
   $'les accusés CNSS rangés du portefeuille'
 # V10FD (1.390.241, essai A du 26/10/2028) : le stock de qui ne lit pas les pièces (magasinier, caissier, commercial).
 prouver $'v10 1.390.241 : qui voit le stock ne recoit rien des pieces qu il ne lit pas' serveur/v10/droits.ts \
-  $'const p = stock ? pourLeStock(o, couts) : null;' \
+  $'const p = stock ? pourLeStock(o, couts) ?? pourLEtiquette(o) : null;' \
   $'const p = null as O | null;' \
   $'le magasinier et le commercial lisent le même stock'
 prouver $'v10 1.390.241 : la piece pour le stock garde tout' serveur/v10/droits.ts \
@@ -40962,7 +40962,7 @@ prouver $'V47D : le premier chiffre d\'un EAN-13 ne se lit plus' modules/socle/e
 prouver $'V47E : la clé du Code 128 est fausse' modules/socle/ecrans/entreprise/scannette.js \
   $'s + v * (i || 1), 0) % 103;' $'s + v, 0) % 103;' $'une clé fausse, une référence maison : en Code 128, et sa clé tombe juste'
 prouver $'V47F : la feuille A4 imprime une étiquette par page' modules/socle/ecrans/entreprise/scannette.js \
-  $'Math.ceil(nombre / f[4])' $'nombre' $'la planche : une étiquette par page de rouleau, vingt-quatre par feuille'
+  $'Math.ceil(cases.length / f[4])' $'cases.length' $'la planche : une étiquette par page de rouleau, vingt-quatre par feuille'
 prouver $'V47G : ailleurs, un code scanné ne dit rien' modules/socle/ecrans/entreprise/app-1.js \
   $'(rapide && scanLibre(lu) ? { lire: montrerLeCode } : null)' $'null' "$V47F"
 prouver $'V47H : le scan suivant se cogne à la fiche ouverte' modules/socle/ecrans/entreprise/app-1.js \
@@ -41382,6 +41382,80 @@ prouver $'V62ZG — un scan ne propose pas de commander' modules/socle/ecrans/en
   $'|| (s.temps && s.temps.aCommander) || 0 : 0;' $'|| 0 : 0;' $'le magasinier lit les jours et les dépôts'
 prouver $'V62ZH — au téléphone, la phrase tient dans une demi-carte' web/public/plateforme/telephone.css \
   $'td[data-tel-phrase] { grid-column: 1 / -1; }' $'td[data-tel-phrase] { grid-column: auto; }' $'au téléphone, rien ne dépasse'
+
+# ── Les étiquettes d'un arrivage (1.390.409 ; docs/scannette.md) ──
+prouver $'V63A — cinq étiquettes pour cinq kilos de café' modules/socle/moteur/core-2.js \
+  $'combien: mesure ? 1 : Math.ceil(qty)' $'combien: Math.ceil(qty)' $'une par pièce reçue, une seule pour ce qui se pèse'
+prouver $'V63B — deux étiquettes pour deux rouleaux et demi' modules/socle/moteur/core-2.js \
+  $'combien: mesure ? 1 : Math.ceil(qty)' $'combien: mesure ? 1 : Math.floor(qty)' $'une par pièce reçue, une seule pour ce qui se pèse'
+prouver $'V63C — la seconde ligne d\'un article efface la première' modules/socle/moteur/core-2.js \
+  $'recu.set(m.itemId, round3((recu.get(m.itemId) || 0) + m.qty))' $'recu.set(m.itemId, m.qty)' $'une par pièce reçue, une seule pour ce qui se pèse'
+prouver $'V63D — les lignes hors du stock ne se disent pas' modules/socle/moteur/core-2.js \
+  $'=== \'stock\' && !articleSuivi(l, data)).length };' $'=== \'stock\' && !l).length };' $'une par pièce reçue, une seule pour ce qui se pèse'
+prouver $'V63E — un avoir du fournisseur fait un arrivage' modules/socle/moteur/core-2.js \
+  $'const entreEnRayon = m => m.qty > 0 && (' $'const entreEnRayon = m => (' $'une facture tirée d\'une réception, un brouillon'
+prouver $'V63F — un achat entré sans réception n\'a pas d\'étiquettes' modules/socle/moteur/core-2.js \
+  $'(m.source === \'reception\' || m.source === \'achat\');' $'(m.source === \'reception\');' $'une facture tirée d\'une réception, un brouillon'
+prouver $'V63G — l\'arrivage le plus ancien vient d\'abord' modules/socle/moteur/core-2.js \
+  $'b.date.localeCompare(a.date) || b.ts - a.ts);\n  }\n  // Ce que valent' $'a.date.localeCompare(b.date) || b.ts - a.ts);\n  }\n  // Ce que valent' $'les arrivages, du plus récent au plus ancien'
+prouver $'V63H — un gant se pèse' modules/socle/moteur/core-2.js \
+  $'const MESURES = /^(kg|' $'const MESURES = /(kg|' $'ce qui se vend à la mesure : le poids'
+prouver $'V63I — le magasinier colle le prix plein pendant une promotion' serveur/v10/droits.ts \
+  $'pourLeStock(o, couts) ?? pourLEtiquette(o)' $'pourLeStock(o, couts)' $'celui de la caisse, promotion comprise'
+prouver $'V63J — le magasinier lit les prix négociés' serveur/v10/droits.ts \
+  $'estObj(e) && e.pourTous === true\n' $'estObj(e)\n' $'celui de la caisse, promotion comprise'
+prouver $'V63K — le magasinier lit le nom et les notes d\'une promotion' serveur/v10/droits.ts \
+  $'{ ...garderSeulement(e, [\'id\', \'pourTous\', \'depuis\', \'jusquau\']), lignes' $'{ ...(e as Obj), lignes' $'celui de la caisse, promotion comprise'
+prouver $'V63L — le vieux champ de la racine laisse tout passer' serveur/v10/droits.ts \
+  $'contenu: (Array.isArray(c) ? c : []).map(promotion).filter(Boolean) } as O' $'contenu: c } as O' $'celui de la caisse, promotion comprise'
+prouver $'V63M — une promotion devenue négociée reste sur son poste' serveur/v10/routes.ts \
+  $'[...filtrer(roles, d.retires).objets, ...promotionsFinies(roles, d.objets)]' $'filtrer(roles, d.retires).objets' $'il reçoit la promotion sans son nom'
+prouver $'V63N — une promotion supprimée reste sur son poste' serveur/v10/droits.ts \
+  $'  if (!(\'contenu\' in o)) return o;\n  const c = (o as { contenu: unknown }).contenu;\n  if (o.collection === \'_racine\') return' $'  if (!(\'contenu\' in o)) return null;\n  const c = (o as { contenu: unknown }).contenu;\n  if (o.collection === \'_racine\') return' $'il reçoit la promotion sans son nom'
+prouver $'V63O — la gérante perd une liste de client à la lecture suivante' serveur/v10/droits.ts \
+  $'permet(roles, LISTES.priceLists?.voir ?? \'\', false) || !permet' $'!permet' $'une promotion qui devient la liste d\'un client'
+prouver $'V63P — la feuille entamée se réimprime du début' modules/socle/ecrans/entreprise/scannette.js \
+  $'if (feuille) cases.unshift(' $'if (false) cases.unshift(' $'tout l\'arrivage à la suite'
+prouver $'V63Q — le rouleau gaspille des étiquettes blanches' modules/socle/ecrans/entreprise/scannette.js \
+  $'if (feuille) cases.unshift(' $'cases.unshift(' $'tout l\'arrivage à la suite'
+prouver $'V63R — le prix du kilo se lit comme celui du paquet' modules/socle/ecrans/entreprise/scannette.js \
+  $'argent(p.ttc) + parMesure(it) : \'\';' $'argent(p.ttc) : \'\';' $'au poids, le prix du kilo'
+prouver $'V63S — un article sans prix se vend 0,000 DT' modules/socle/ecrans/entreprise/scannette.js \
+  $'const prixAuRayon = it => (Number(it.unitPrice) > 0 ?' $'const prixAuRayon = it => (it ?' $'au poids, le prix du kilo'
+prouver $'V63T — chaque étiquette redessine son code' modules/socle/ecrans/entreprise/scannette.js \
+  $'barresSvg(it.code, `<use href="#b${i}"/>`)' $'barresSvg(it.code)' $'au poids, le prix du kilo'
+prouver $'V63U — la réception validée ne propose rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (aEtiqueter(r.id)) toastUndo(dit, ' $'if (false) toastUndo(dit, ' $'la réception validée propose ses étiquettes'
+prouver $'V63V — l\'étape « En stock » n\'a pas son bouton' modules/socle/ecrans/entreprise/app-1.js \
+  $'valide && aEtiqueter(r.id) ? \'<button type="button" class="btn btn-sm" data-frise="rec-etiquettes">' $'false ? \'<button type="button" class="btn btn-sm" data-frise="rec-etiquettes">' $'la réception validée propose ses étiquettes'
+prouver $'V63W — le poste oublie où la feuille s\'est arrêtée' modules/socle/ecrans/entreprise/scannette.js \
+  $'if (ensuite) retenir(CLE_SUITE, String(ensuite));' $'' $'la réception validée propose ses étiquettes'
+prouver $'V63X — zéro étiquette, et la ligne reste cochée' modules/socle/ecrans/entreprise/scannette.js \
+  $'if (coche(i)) coche(i).checked = Number(champ(i).value) > 0; dire();' $'dire();' $'la réception validée propose ses étiquettes'
+prouver $'V63Y — une ligne décochée s\'imprime quand même' modules/socle/ecrans/entreprise/scannette.js \
+  $'(coche(i) && !coche(i).checked ? 0 : Number(champ(i).value))' $'Number(champ(i).value)' $'la réception validée propose ses étiquettes'
+prouver $'V63Z — deux étiquettes et demie passent' modules/socle/ecrans/entreprise/scannette.js \
+  $'!Number.isInteger(combien(i)) || combien(i) < 0' $'combien(i) < 0' $'la réception validée propose ses étiquettes'
+prouver $'V63ZA — deux mille cinq cents étiquettes figent l\'écran' modules/socle/ecrans/entreprise/scannette.js \
+  $'if (n > AU_PLUS) return refus(' $'if (false) return refus(' $'la réception validée propose ses étiquettes'
+prouver $'V63ZB — la feuille commence à la vingt-cinquième' modules/socle/ecrans/entreprise/scannette.js \
+  $'if (format()[4] > 1 && !(Number.isInteger(Number(debut.value))' $'if (false && !(Number.isInteger(Number(debut.value))' $'la réception validée propose ses étiquettes'
+prouver $'V63ZC — la promotion ne se dit pas' modules/socle/ecrans/entreprise/scannette.js \
+  $'(promo ? `<small>${promo}</small>` : \'\')' $'\'\'' $'la réception validée propose ses étiquettes'
+prouver $'V63ZD — l\'aperçu reste sur le premier article' modules/socle/ecrans/entreprise/scannette.js \
+  $'addEventListener(\'focusin\', () => { vu = i; montrer(); });' $'addEventListener(\'focusin\', () => { montrer(); });' $'la réception validée propose ses étiquettes'
+prouver $'V63ZE — Entrée n\'imprime pas' modules/socle/ecrans/entreprise/scannette.js \
+  $' else $(\'#et-imprimer\', root).focus();' $'' $'la réception validée propose ses étiquettes'
+prouver $'V63ZF — un achat entré en stock n\'a pas le geste au menu' modules/socle/ecrans/entreprise/app-1.js \
+  $'if ($(\'#etiqueter\')) a.push({ icon: \'article\',' $'if (false) a.push({ icon: \'article\',' $'un achat entré en stock : ses étiquettes au menu'
+prouver $'V63ZG — l\'étiquette sans prix ne prévient pas' modules/socle/ecrans/entreprise/scannette.js \
+  $'if (!p) dit.push(\'Pas de prix de vente' $'if (false) dit.push(\'Pas de prix de vente' $'un achat entré en stock : ses étiquettes au menu'
+prouver $'V63ZH — l\'étiquette sans code ne prévient pas' modules/socle/ecrans/entreprise/scannette.js \
+  $'if (!C.normCode(it.code)) dit.push(' $'if (false) dit.push(' $'un achat entré en stock : ses étiquettes au menu'
+prouver $'V63ZI — le magasinier n\'a pas le bouton' modules/socle/ecrans/entreprise/app-2.js \
+  $'${C.arrivagesDuStock(data).length ? `<span class="inline">${info(\'stk.etiquettes\')}' $'${false ? `<span class="inline">${info(\'stk.etiquettes\')}' $'le magasinier, depuis Stock'
+prouver $'V63ZJ — au téléphone, la case se rate' web/public/plateforme/telephone.css \
+  $'  .check { min-height: 44px; }\n' $'' $'au téléphone, rien ne dépasse et chaque case'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

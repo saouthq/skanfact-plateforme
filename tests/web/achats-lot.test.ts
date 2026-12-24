@@ -181,7 +181,9 @@ describe('le lot achats, à l\'écran', () => {
     await p.locator('#cf-recevoir').click();
     await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Réception \(brouillon\)/);
     await p.locator('#rec-valider').click();
-    await expect.poll(() => toast(p), { timeout: 10_000 }).toMatch(/^Réception BR-\d{4}-002 validée : sa ligne est entrée en stock\.$/);
+    // (1.390.409) La marchandise est là : le message propose tout de suite ses étiquettes.
+    await expect.poll(() => p.locator('#toast .toast-txt').innerText().then(net).catch(() => ''), { timeout: 5_000 }).toMatch(/^Réception BR-\d{4}-002 validée : sa ligne est entrée en stock\.$/);
+    expect(net(await p.locator('#toast-undo').innerText())).toBe('Imprimer les étiquettes');
     // (1.287.0) La réception a la flèche « ‹ » des pièces : elle ramène à la liste des réceptions ; la commande s'ouvre
     // depuis la ligne sous le titre.
     const surReception = await p.evaluate(() => location.hash);

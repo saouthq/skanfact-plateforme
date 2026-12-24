@@ -4989,6 +4989,31 @@
         .sort((a, b) => a.temps.jours - b.temps.jours || (a.label || '').localeCompare(b.label || '', 'fr'));
     });
   }
+  // (1.390.409 ; docs/scannette.md, « Les étiquettes d'un arrivage ») Ce qui se vend à la mesure n'a pas d'étiquette par pièce : une seule, sur son bac.
+  const MESURES = /^(kg|kilos?|kilogrammes?|g|grammes?|tonnes?|quintal|quintaux|l|litres?|cl|dl|hl|ml|m|mètres?( linéaires?)?|cm|km|m²|m2|mètres? carrés?|m³|m3|mètres? cubes?)$/i;
+  const seMesure = unite => MESURES.test(String(unite || '').trim());
+  const entreEnRayon = m => m.qty > 0 && (m.source === 'reception' || m.source === 'achat');
+  // Combien d'étiquettes pour ce qu'une réception, ou un achat entré sans elle, a mis en stock : lu dans les entrées, jamais dans les lignes. Une facture
+  // tirée d'une réception n'étiquette donc rien deux fois, et le magasinier, qui n'a pas la pièce, compte pareil. `sans` : ses lignes hors du stock.
+  function etiquettesDeLArrivage(data, docId) {
+    const recu = new Map(), piece = (data.receptions || []).concat(data.purchases || []).find(x => x.id === docId) || {};
+    stockMovements(data).filter(m => m.docId === docId && entreEnRayon(m)).forEach(m => recu.set(m.itemId, round3((recu.get(m.itemId) || 0) + m.qty)));
+    const lignes = [...recu].map(([itemId, qty]) => {
+      const article = data.catalog.find(c => c.id === itemId), mesure = seMesure(article.unit);
+      return { article, qty, mesure, combien: mesure ? 1 : Math.ceil(qty) };
+    });
+    return { lignes, sans: (piece.lines || []).filter(l => Number(l.qty) > 0 && !l.recue && (l.destination || 'stock') === 'stock' && !articleSuivi(l, data)).length };
+  }
+  // Ce qui est arrivé, du plus récent au plus ancien : une ligne par réception ou par achat, avec ses articles.
+  function arrivagesDuStock(data) {
+    const parPiece = new Map();
+    stockMovements(data).filter(entreEnRayon).forEach(m => {
+      const a = parPiece.get(m.docId) || { docId: m.docId, date: m.date, ref: m.ref, depotId: m.depotId, ts: m.ts, articles: [] };
+      if (!a.articles.includes(m.label)) a.articles.push(m.label);
+      parPiece.set(m.docId, a);
+    });
+    return [...parPiece.values()].sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts);
+  }
   // Ce que valent ces commandes, toutes taxes comprises et en dinars, les acomptes déjà facturés de la même vente en moins
   // (ils sont dus, ou payés) ; jamais sous zéro pour une vente.
   function montantCommandesOuvertes(data, ouvertes, company) {
@@ -9769,7 +9794,7 @@
     assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, amortissementsAnterieurs, debutDansSkanFact, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
-    stockList, stockTotals, etatDuStock, rattacherFrais, partDesFraisAuStock, coutsDeRevient, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, rythmeDeSortie, delaiFournisseur, commandeATemps, vontManquer, fournisseurDeLArticle, prixAchatPropose, articleDUneLigneAchat, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, promessesEntamees, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
+    stockList, stockTotals, etatDuStock, rattacherFrais, partDesFraisAuStock, coutsDeRevient, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, rythmeDeSortie, delaiFournisseur, commandeATemps, seMesure, etiquettesDeLArrivage, arrivagesDuStock, vontManquer, fournisseurDeLArticle, prixAchatPropose, articleDUneLigneAchat, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, promessesEntamees, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
     ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,

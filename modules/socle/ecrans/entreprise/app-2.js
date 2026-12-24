@@ -397,7 +397,7 @@
     // La page demandée est déjà celle qu'on voit : le scanner du téléphone se ferme, sinon toucher le bouton ne faisait rien.
     const aller = (cible, redessiner) => { if (location.hash !== cible) return navigate(cible); if (scannerDuTelephone) scannerDuTelephone.fermer(); if (redessiner) render(true); };
     scannette = scannette || window.SkanScannette({
-      C, company, bridge, toast, modal, lbl, h, $, refus, navigate: aller, combo, bindCombo, pct, uniteHtml, pl, lfIc, pastilleClient, peutEcrireDossier, peutChoisirSeries, motsCatalogue, etatGarantie, donnees: () => data,
+      C, company, bridge, toast, modal, lbl, h, $, $$, refus, paginate, pagerBar, bindPager, navigate: aller, combo, bindCombo, pct, uniteHtml, pl, lfIc, pastilleClient, peutEcrireDossier, peutChoisirSeries, motsCatalogue, etatGarantie, donnees: () => data,
       lisible: pageLisible, stockDit, basDit, livreEn,
       telephone: () => (scannerDuTelephone && scannerDuTelephone.surLaFiche() ? scannerDuTelephone : null),
       fiche: it => catalogForm(it, () => render(true)),
@@ -413,6 +413,8 @@
     return scannette;
   }
   const montrerLeCode = code => laScannette().then(s => { if (s) s.lire(code); });
+  // (1.390.409) Les étiquettes d'un arrivage : depuis sa réception ou son achat ; sans pièce, depuis Stock, l'arrivage se choisit.
+  const etiqueterLArrivage = docId => laScannette().then(s => { if (s) { if (docId) s.etiquettesDe(docId); else s.choisirUnArrivage(); } });
   // (1.390.400, dessin validé par Skander le 24/12/2026 ; docs/scannette.md, « Au téléphone ») L'appareil photo à la place de la douchette. Sans `mode` :
   // la fiche de ce qu'on montre. Avec : ce que la page ouverte fait d'un code (une pièce, une réception, un inventaire). L'écran arrive au premier geste.
   // `preparer` : le programme de lecture arrive aussi. Venu à moitié, il s'en va, et le geste suivant le redemande.
@@ -674,7 +676,7 @@
         && C.correspondRecherche(`${m.label} ${refMouvement(m)} ${m.note || ''} ${C.moveSourceLabel(m.source, m)}`, s.mvq || ''));
       const paged = paginate(all, s.moves);
       $('#st-body').innerHTML = `
-        <div class="panel" id="st-mvts"><h2>Mouvements de ${h(year)} ${info('stk.moves')}</h2>
+        <div class="panel" id="st-mvts"><div class="section-head"><h2>Mouvements de ${h(year)} ${info('stk.moves')}</h2>${C.arrivagesDuStock(data).length ? `<span class="inline">${info('stk.etiquettes')}<button type="button" class="btn btn-sm" id="st-etiqueter">Étiqueter un arrivage…</button></span>` : ''}</div>
           <div class="filters"><select id="st-year" aria-label="Année">${annees.map(y => `<option ${y === s.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
             <input type="search" id="st-mvq" placeholder="Article, référence, note…" value="${h(s.mvq || '')}" aria-label="Chercher un mouvement">
             <select id="st-mvnat" aria-label="Nature du mouvement"><option value="">Toutes les natures</option>${natures.map(n => `<option value="${h(n)}" ${n === s.mvNature ? 'selected' : ''}>${h(C.moveSourceLabel(n))}</option>`).join('')}</select>
@@ -695,6 +697,7 @@
             : `<div class="empty">${dansLAnnee.length ? 'Aucun mouvement ne correspond à cette recherche.' : `Aucun mouvement en ${h(year)}.`}</div>`}
         </div><div id="st-bons"></div>`;
       dessinerLesBons(year);
+      if ($('#st-etiqueter')) $('#st-etiqueter').onclick = () => etiqueterLArrivage();
       $('#st-year').onchange = e => { s.year = e.target.value; s.moves.page = 1; s.bons.page = 1; drawMoves(); };
       $('#st-mvnat').onchange = e => { s.mvNature = e.target.value; s.moves.page = 1; drawMoves(); };
       $('#st-mvq').oninput = e => { s.mvq = e.target.value; s.moves.page = 1; sansPerdreLaFrappe(e.target, () => drawMoves()); };

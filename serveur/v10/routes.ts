@@ -15,7 +15,7 @@ import { aujourdhuiATunis } from '../reglements.ts';
 import { tracer } from '../trace.ts';
 import { accordRemiseDeLaPiece, commandeDuServeur, depassementDuServeur, estResponsable, remiseDuServeur } from './accords.ts';
 import { refuserSiLectureSeule } from '../abonnement/condition.ts';
-import { avecSesTickets, EMPREINTE_REGLES, filtrer, mesRoles, permet, regleDe, sansCeQuIlNeLitPas } from './droits.ts';
+import { avecSesTickets, EMPREINTE_REGLES, filtrer, mesRoles, permet, promotionsFinies, regleDe, sansCeQuIlNeLitPas } from './droits.ts';
 import { prochainNumeroV10 } from './numerotation.ts';
 import { appliquer, Conflit, emettreDepuisV10, lireDepuis, lireDossier, marqueDeLecture, PARTIES_A_AUTEUR, type Changement } from './dossier.ts';
 import { verserExemple } from './exemple.ts';
@@ -101,7 +101,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
         const f = filtrer(roles, d.objets);
         const objets = await avecSesTickets(tx, ent, qui.utilisateur, roles, d.objets, f.objets);
         await tracerIdentites(objets);
-        return { corps: { ...f, droits: { ...f.droits, ...plus }, objets, retires: filtrer(roles, d.retires).objets, partiel: true, marque, profil, autrui, saisiPar } };
+        return { corps: { ...f, droits: { ...f.droits, ...plus }, objets, retires: [...filtrer(roles, d.retires).objets, ...promotionsFinies(roles, d.objets)], partiel: true, marque, profil, autrui, saisiPar } };
       }
       const tous = await lireDossier(tx, ent, qui.utilisateur);
       const f = filtrer(roles, tous);

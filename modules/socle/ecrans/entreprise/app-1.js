@@ -19515,6 +19515,8 @@
   // (plateforme, lot achats du 05/10/2026) Ce qu'une réception validée a fait entrer en stock, compté sur les mouvements
   // eux-mêmes (`stockMovements`, la fonction de la page Stock) : « la marchandise suivie est entrée en stock » se disait
   // même quand aucune ligne n'était un article suivi. Une phrase que rien ne tient est un défaut.
+  // (1.390.409) Une étiquette se propose pour ce qui se vend ou se scanne : jamais pour une matière sans prix ni code.
+  const aEtiqueter = docId => C.etiquettesDeLArrivage(data, docId).lignes.some(({ article }) => Number(article.unitPrice) > 0 || C.normCode(article.code));
   function phraseStockReception(r) {
     const entres = C.stockMovements(data).filter(m => m.source === 'reception' && m.docId === r.id).length;
     const lignes = (r.lines || []).filter(l => Number(l.qty) > 0).length;
@@ -19730,7 +19732,7 @@
         { t: 'Commandée', fait: !!cmd, d: cmd ? `<a href="#/commandef/${h(cmd.id)}">${h(cmd.number || 'commande')}</a>` : 'sans commande' },
         { t: 'Arrivée', fait: true, d: `${h(C.fmtDate(r.date))}${depotsR.length > 1 ? ' · ' + h(C.nomDepot(data, r.depotId || C.DEPOT_PRINCIPAL)) : ''}` },
         { t: annulee ? 'Annulée' : 'En stock', fait: valide, alerte: annulee, d: valide ? 'entrée à la validation' : annulee ? 'ressortie du stock' : 'à la validation',
-          g: !ro ? '<button type="button" class="btn btn-sm" data-frise="rec-valider">Valider</button>' : '' },
+          g: !ro ? '<button type="button" class="btn btn-sm" data-frise="rec-valider">Valider</button>' : valide && aEtiqueter(r.id) ? '<button type="button" class="btn btn-sm" data-frise="rec-etiquettes">Étiquettes</button>' : '' },
         { t: 'Facturée', fait: facturee, d: facture ? `<a href="#/achat/${h(facture.id)}">${h(facture.number || 'sans numéro')}</a>` : valide ? 'la facture manque' : 'après la validation',
           g: valide && !facturee ? '<button type="button" class="btn btn-sm" data-frise="rec-facturer">Saisir la facture</button>' : '' },
       ];
@@ -19772,7 +19774,7 @@
         </div>
         <div class="actions">
           ${annulee ? '' : `<div class="more"><button class="btn ico" id="more-btn" aria-label="Tous les gestes de la pièce" title="Tous les gestes de la pièce">${lfIc('plus', 18)}</button><div class="more-list" id="more-list" hidden>
-            ${valide ? '<button id="rec-annuler" class="danger">Annuler la réception…</button>' : '<button id="rec-brouillon" class="tel-seul">Enregistrer le brouillon</button><button id="rec-del" class="danger">Supprimer</button>'}</div></div>`}
+            ${valide ? `${aEtiqueter(r.id) ? '<button id="rec-etiquettes">Imprimer les étiquettes…</button>' : ''}<button id="rec-annuler" class="danger">Annuler la réception…</button>` : '<button id="rec-brouillon" class="tel-seul">Enregistrer le brouillon</button><button id="rec-del" class="danger">Supprimer</button>'}</div></div>`}
         </div></div>
       <div class="buy-editor editor charte" data-devise="${h(curR)}">
         <div class="ed-gauche">
@@ -19943,9 +19945,13 @@
       if (refuserQuantiteImpossible($$('[data-rq]'))) return;
       const t = tropRecu();
       if (t.length && !await confirmDialog(`${t.join(' ; ')}. Le surplus entre en stock avec la réception. C'est bien ce que tu as reçu ?`, 'Valider quand même', undefined, { titre: 'Plus que ce qui reste commandé' })) return;
-      if (enregistrer(true)) { toast(`Réception ${r.number} validée : ${phraseStockReception(r)}`); render(true); }
+      if (!enregistrer(true)) return;
+      const dit = `Réception ${r.number} validée : ${phraseStockReception(r)}`;
+      if (aEtiqueter(r.id)) toastUndo(dit, () => etiqueterLArrivage(r.id), 'Imprimer les étiquettes'); else toast(dit);
+      render(true);
     };
     $$('#rec-frise [data-frise]').forEach(b => { b.onclick = () => { const x = $('#' + b.dataset.frise); if (x) x.click(); }; });
+    if ($('#rec-etiquettes')) $('#rec-etiquettes').onclick = () => { $('#more-list').hidden = true; etiqueterLArrivage(r.id); };
     if ($('#rec-facturer')) $('#rec-facturer').onclick = () => facturerReceptions(C.receptionsAFacturer(data).filter(x => x.orderId === r.orderId || x.id === r.id));
     if ($('#more-btn')) $('#more-btn').onclick = () => { $('#more-list').hidden = !$('#more-list').hidden; };
     if ($('#rec-del')) $('#rec-del').onclick = async () => {
@@ -21889,7 +21895,7 @@
           ${clos || lecture ? '' : `<button type="button" class="btn ico" id="ac-annuler" title="Annuler la dernière modification (Ctrl Z)" aria-label="Annuler la dernière modification"${attendChoix ? ' hidden' : ''} disabled>${lfIc('defaire', 17)}</button>`}
           ${bridge.piecesJointes === false ? '' : `<button class="btn" id="attach-top" title="Joindre la photo ou le PDF de la pièce"${attendChoix ? ' hidden' : ''}>${lfIc('oeil', 16)}Justificatif</button>`}
           <div class="more"${attendChoix ? ' hidden' : ''}><button class="btn ico" id="more-btn" aria-label="Tous les gestes de la pièce" title="Tous les gestes de la pièce">${lfIc('plus', 18)}</button><div class="more-list" id="more-list" hidden>
-            ${isNew ? '' : `<button id="dup">Dupliquer</button>
+            ${isNew ? '' : `<button id="dup">Dupliquer</button>${aEtiqueter(p.id) ? '<button id="etiqueter">Imprimer les étiquettes…</button>' : ''}
             ${clos ? '' : '<button id="del" class="danger">Supprimer</button>'}`}
           </div></div>
         </div></div>
@@ -23866,6 +23872,7 @@
       }
       a.push({ titre: 'La pièce' });
       a.push({ icon: 'copier', label: 'Dupliquer', hint: isNew ? 'après l\'enregistrement' : 'la même chaque mois : loyer, abonnement', off: isNew, run: () => { const b = $('#dup'); if (b) b.click(); } });
+      if ($('#etiqueter')) a.push({ icon: 'article', label: 'Imprimer les étiquettes', hint: 'de ce qui est entré en stock', run: () => { const b = $('#etiqueter'); if (b) b.click(); } });
       a.push({ icon: 'horloge', label: 'Historique', hint: isNew ? 'après l\'enregistrement' : 'qui a saisi, qui a réglé', off: isNew, run: () => historiqueAchat(s2) });
       if (!isNew) {
         const raison = clos ? 'mois clôturé : impossible' : (s2.payments || []).length ? 'elle porte un règlement : retire-le d\'abord' : data.purchases.some(x => x.achatLie === p.id) ? 'un avoir y est rattaché : détache-le d\'abord' : '';
@@ -23878,6 +23885,7 @@
     };
     if ($('#more-btn')) $('#more-btn').onclick = e => { e.stopPropagation(); ouvrirGestesAchat(e.currentTarget); };
     if ($('#dup')) $('#dup').onclick = () => { untouch(); duplicatePurchase(purchaseById(p.id)); };
+    if ($('#etiqueter')) $('#etiqueter').onclick = () => { $('#more-list').hidden = true; etiqueterLArrivage(p.id); };
     // (1.357.0) Le résumé et le formulaire sont la même pièce à deux adresses : passer de l'un à l'autre REMPLACE la page (le
     // retour mène à la liste, jamais d'un état à l'autre), et le garde-fou demande avant de jeter une modification.
     // (1.388.41, PONT-2) Une pièce dont le cabinet a VALIDÉ l'écriture se dit avant d'être rouverte : la changer contre-passe
