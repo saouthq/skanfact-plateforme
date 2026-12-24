@@ -102,6 +102,8 @@
   function dessiner() {
     if (!ouverte) ouverte = parDefaut();
     const du = vue.totaux.filter((/** @type {any} */ t) => Number(t.du) > 0);
+    // (1.390.400) Ce que l'entreprise lui doit : une facture payée, puis annulée ou réduite par un avoir.
+    const credit = vue.totaux.filter((/** @type {any} */ t) => Number(t.credit) > 0).map((/** @type {any} */ t) => montant(t.credit, t.devise)).join(' · ');
     const dues = vue.pieces.filter((/** @type {any} */ p) => Number(p.reste) > 0);
     const prochaine = dues.map((/** @type {any} */ p) => p.echeance).filter(Boolean).sort()[0];
     const seule = vue.lien === 'piece';
@@ -119,7 +121,8 @@
     };
     const tuile = du.length
       ? `<section class="carte du"><span>${esc(L.vousDevez)}</span> ${du.map((/** @type {any} */ t) => `<strong>${esc(montant(t.du, t.devise))}</strong>`).join(' ')}
-          <p class="aide">${dues.length ? esc(L.dues(dues.length, prochaine ? C.fmtDate(prochaine) : '')) : ''}</p></section>`
+          <p class="aide">${dues.length ? esc(L.dues(dues.length, prochaine ? C.fmtDate(prochaine) : '')) : ''}${credit ? ` · ${esc(L.dontCredit(credit))}` : ''}</p></section>`
+      : credit ? `<section class="carte du rien"><strong>${esc(L.rienAPayer)}</strong><span>${esc(L.dontCredit(credit))}</span></section>`
       : `<section class="carte du rien"><strong>${esc(L.rienAPayer)}</strong><span>${esc(L.merci)}</span></section>`;
     const liste = `<section class="carte liste"><div class="carte-t"><h2>${esc(seule ? L.votrePiece : L.vosPieces)}</h2>${seule ? '' : `<small>${esc(toutVoir ? L.toutes : L.douzeMois)}</small>`}</div>
         ${vue.pieces.length ? `<table class="pieces"><tbody>${montrees.map((/** @type {any[]} */ [p, i]) => ligne(p, i)).join('')}</tbody></table>` : `<p>${esc(L.aucune)}</p>`}
@@ -136,14 +139,14 @@
     const qui = vue.entreprise.name;
     if (sel) {
       const doc = sel.document, t = C.computeTotals(doc, vue.entreprise);
-      const doit = Number(sel.reste) > 0;
+      const doit = Number(sel.reste) > 0, rendre = Number(sel.reste) < 0;
       // (1.390.388) Le fichier d'El Fatoora se propose quand il existe. Un bouton éteint, « après signature », ne disait rien à
       // un client de Berlin, et personne ne sait encore ici si cette facture sera signée.
-      droite = `<section class="carte reste-carte"><span class="k">${esc(sel.reste === null ? (sel.type === 'avoir' ? L.avoir : L.montant) : L.reste)}</span>
-          <strong class="reste-mt">${esc(sel.reste === null ? montant(sel.net, sel.devise) : montant(sel.reste, sel.devise))}</strong>
+      droite = `<section class="carte reste-carte"><span class="k">${esc(sel.reste === null ? (sel.type === 'avoir' ? L.avoir : L.montant) : rendre ? L.aVousRendre : L.reste)}</span>
+          <strong class="reste-mt">${esc(sel.reste === null ? montant(sel.net, sel.devise) : montant(rendre ? String(sel.reste).replace('-', '') : sel.reste, sel.devise))}</strong>
           ${sel.payable ? `<button type="button" class="principal" id="payer">${carte}${esc(L.payer(montant(sel.reste, sel.devise)))}</button>
             <p class="aide">${esc(L.parCarte(qui))}</p>`
-          : `<p class="aide">${esc(doit ? L.regler(qui) : sel.type === 'avoir' ? L.avoirDit : L.rienSurPiece)}</p>`}
+          : `<p class="aide">${esc(doit ? L.regler(qui) : rendre ? L.rendreDit(qui) : sel.type === 'avoir' ? L.avoirDit : L.rienSurPiece)}</p>`}
           ${recu(sel) ? `<p class="recu">${recu(sel)}</p>` : ''}</section>
         <section class="carte gestes-carte">${Number(t.withholding) > 0 && doit ? `<p class="note">${esc(L.retenue(C.money(t.withholding, devise(sel.devise), null, langue), qui))}</p>` : ''}
           <button type="button" id="imprimer">${fleche}${esc(L.pdf)}</button>

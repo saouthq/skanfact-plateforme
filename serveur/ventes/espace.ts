@@ -87,7 +87,7 @@ export function nettoyerPiece(document: unknown): Objet {
 
 export type PieceLue = {
   id: string; type: 'facture' | 'avoir'; numero: string; date: string; echeance: string | null; devise: string; decimales: number;
-  net: string; avoirs: string[]; reglements: string[]; document: unknown;
+  net: string; avoirs: string[]; reglements: string[]; ecarts?: string[]; document: unknown;
 };
 type DevisLu = { id: string; numero: string | null; document: unknown };
 type Lu = { lien: 'piece' | 'compte'; entreprise: unknown; client: unknown; paiement: boolean; pieces: PieceLue[]; devis: DevisLu[] };
@@ -107,17 +107,20 @@ export function payableEnLigne(type: string, devise: string, reste: bigint | nul
   return type === 'facture' && reste !== null && reste > 0n && devise === 'TND' && paiement;
 }
 
+// Ce qu'une facture du lien doit encore : la règle des ventes au serveur, ses écarts d'arrondi compris (1.390.400).
+const soldeDuLien = (p: PieceLue) => soldeFacture(BigInt(p.net), p.avoirs.map(BigInt), p.reglements.map(BigInt), false, (p.ecarts ?? []).map(BigInt));
+
 // Une pièce telle que son client la lit : ce qu'elle doit encore (ses avoirs et ses règlements retranchés, la même
 // fonction que les ventes au serveur ; un avoir ne se paie pas, il se lit), son état, si elle se règle en ligne, et
 // la pièce réduite à ce qu'elle imprime. L'espace client et « Ton abonnement » (14b) la lisent ainsi.
 export function vueDePiece(p: PieceLue, paiement: boolean, aujourdhui: string) {
   const net = BigInt(p.net);
   const m = (v: bigint) => versTexte(v, p.decimales);
-  const solde = p.type === 'facture' ? soldeFacture(net, p.avoirs.map(BigInt), p.reglements.map(BigInt)) : null;
-  // Ce qu'il en a payé, et ce que ses avoirs en ont retiré : de quoi relire le reste (net − avoirs − payé).
+  const solde = p.type === 'facture' ? soldeDuLien(p) : null;
+  // Ce qu'il en a payé (son argent : un écart d'arrondi n'en est pas), et ce que ses avoirs en ont retiré.
   return {
     type: p.type, numero: p.numero, date: p.date, echeance: p.echeance, devise: p.devise, net: m(net),
-    paye: solde ? m(solde.paye) : null, credite: solde ? m(solde.credite) : null,
+    paye: solde ? m(solde.paye - (p.ecarts ?? []).reduce((a, x) => a + BigInt(x), 0n)) : null, credite: solde ? m(solde.credite) : null,
     reste: solde ? m(solde.reste) : null, statut: solde ? statutFacture(net, solde, p.echeance ?? undefined, aujourdhui) : null,
     payable: payableEnLigne(p.type, p.devise, solde ? solde.reste : null, paiement),
     document: nettoyerPiece(p.document),
@@ -134,15 +137,16 @@ export async function vueEspace(ctx: Contexte, jetonEmpreinte: string) {
   const pose = lu.paiement === true ? await enTantQue(ctx.pool, null, async (tx) => (await tx.query('select ventes.etat_paiement_espace($1) v', [jetonEmpreinte])).rows[0]?.v) : null;
   const paiement = lu.paiement === true && moduleUtilisable(typeof pose === 'string' && (ETATS_MODULE as readonly string[]).includes(pose) ? pose as EtatModule : etatServeur('paiement'));
   const pieces = lu.pieces.map((p) => vueDePiece(p, paiement, aujourdhui));
-  // Le total dû, par devise, en entiers (jamais additionné en nombre à virgule).
-  const dus = new Map<string, { du: bigint; decimales: number }>();
+  // Le total dû, par devise, en entiers (jamais additionné en nombre à virgule). (1.390.400) Ce qu'on lui doit se compte à part :
+  // retranché en silence, « Vous devez 14 » ne se retrouvait sur aucune de ses factures.
+  const dus = new Map<string, { du: bigint; credit: bigint; decimales: number }>();
   for (const p of lu.pieces) {
     if (p.type !== 'facture') continue;
-    const reste = soldeFacture(BigInt(p.net), p.avoirs.map(BigInt), p.reglements.map(BigInt)).reste;
-    const d = dus.get(p.devise) ?? { du: 0n, decimales: p.decimales };
-    dus.set(p.devise, { du: d.du + reste, decimales: d.decimales });
+    const reste = soldeDuLien(p).reste;
+    const d = dus.get(p.devise) ?? { du: 0n, credit: 0n, decimales: p.decimales };
+    dus.set(p.devise, { du: d.du + (reste > 0n ? reste : 0n), credit: d.credit + (reste < 0n ? -reste : 0n), decimales: d.decimales });
   }
-  const totaux = [...dus].map(([devise, d]) => ({ devise, du: versTexte(d.du, d.decimales) }));
+  const totaux = [...dus].map(([devise, d]) => ({ devise, du: versTexte(d.du, d.decimales), credit: versTexte(d.credit, d.decimales) }));
   // Les devis (le devis par son lien) : à part des factures, ils ne comptent jamais dans ce que le client doit.
   const devis = (lu.devis ?? []).map((d) => {
     const doc = objet(d.document) ? d.document : {};

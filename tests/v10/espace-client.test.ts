@@ -133,7 +133,7 @@ describe('l\'espace client', () => {
 
     const ouvrir = (jeton: unknown) => appeler('POST', '/espace', undefined, { jeton });
     type Vue = {
-      lien: string; entreprise: Record<string, unknown>; client: Record<string, unknown>; totaux: { devise: string; du: string }[];
+      lien: string; entreprise: Record<string, unknown>; client: Record<string, unknown>; totaux: { devise: string; du: string; credit: string }[];
       pieces: { type: string; numero: string; net: string; paye: string | null; credite: string | null; reste: string | null; statut: string | null; document: Record<string, unknown> }[];
     };
     // Le lien d'une pièce : elle seule, ce qu'elle doit encore (1 073,190 − 536,095 − 200 = 337,095).
@@ -145,7 +145,7 @@ describe('l\'espace client', () => {
     const compte = (await ouvrir(duCompte.corps.jeton)).corps as Vue;
     expect(compte.lien).toBe('compte');
     expect(compte.pieces.map((p) => [p.type, p.numero, p.reste])).toEqual([['avoir', 'AVO-2026-001', null], ['facture', 'FAC-2026-001', '337.095']]);
-    expect(compte.totaux).toEqual([{ devise: 'TND', du: '337.095' }]);
+    expect(compte.totaux).toEqual([{ devise: 'TND', du: '337.095', credit: '0.000' }]);
     // Le même chiffre que la liste des ventes de l'entreprise.
     const ventes = (await appeler('GET', `/entreprises/${e.ent}/ventes`, e.jeton)).corps.lignes as { numero: string; reste: string }[];
     expect(ventes.find((v) => v.numero === 'FAC-2026-001')?.reste).toBe('337.095');

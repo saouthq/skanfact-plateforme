@@ -3663,8 +3663,8 @@
         : ['att', 'Pas encore payée dans ses livres', 'aucune ligne du relevé ne la paie encore', '']);
     const rs = rsDe(e) || (reglt ? rsDe(reglt) : 0);
     if (rs) {
-      L.push(['att', 'Le certificat de retenue à remettre', `${prenomCl(dossier.contact) || 'Le client'} a retenu ${dtSx(rs)} DT : ${tiers || 'le fournisseur'} attend son certificat (À VÉRIFIER : le délai)`, '', 'certif']);
-      // (1.215.0, D2) Ce que le certificat porte, lu sur l'écriture et sur le relevé qui la paie : jamais un taux écrit dans le code.
+      L.push(['att', 'L\'attestation de retenue à remettre', `${prenomCl(dossier.contact) || 'Le client'} a retenu ${dtSx(rs)} DT : ${tiers || 'le fournisseur'} attend son attestation, qui s'établit sur TEJ (À VÉRIFIER : le délai)`, '', 'certif']);
+      // (1.215.0, D2) Ce que le détail porte, lu sur l'écriture et sur le relevé qui la paie : jamais un taux écrit dans le code.
       const paye = reglt ? reglt.date : rel ? rel.l.date : surReleve ? surReleve.l.date : '';
       L.certif = { rs, brut: reglt ? ttc : ttc + rs, tiers, piece: num || e.piece || '', date: e.date, paye };
     }
@@ -3690,15 +3690,16 @@
     return `<div class="sx-fi" id="sx-fiche"><div class="sx-fi-t"><div><b>${esc(tiers || e.libelle || 'Achat')}${x.lu && x.lu.numero ? ` · ${esc(x.lu.numero)}` : ''}</b><small>saisie par ${esc(qui)} le ${esc(jjmm(e.date))} dans SkanFact · ${esc(e.piece || '')}</small></div><span class="cl-st ${conf ? 'gris' : 'ambre'}">${esc(x.sx.mot)}</span></div>
       <div class="sx-qui"><span class="sx-pers" aria-hidden="true">${esc(qui.slice(0, 1).toUpperCase())}</span><span><b>${esc(qui)} l'a saisie elle-même</b><small>la pièce est rangée dans son achat · l'écriture est ${e.statut === 'validee' ? 'validée' : 'au brouillard'} : elle suit son achat, ${esc(qui)} la corrige dans SkanFact</small></span></div>
       ${conf ? `<p class="sx-aide">Tu as dit de ne plus vérifier les factures de ${esc(tiers)} : la marquer vérifiée suffit. <button type="button" class="cp-plus" id="sx-conf-non">Reprendre la vérification</button></p>` : ''}
-      <ul class="sx-ck">${L.map(([t, titre, sous, droite, geste]) => `<li class="${t}"><i>${ic[t]}</i><span><b>${esc(titre)}</b><small>${esc(sous)}</small></span>${geste === 'certif' ? '<button type="button" class="cp-plus" id="sx-certif">Le préparer</button>' : droite ? `<span class="mono">${esc(droite)}</span>` : ''}</li>`).join('')}</ul>
+      <ul class="sx-ck">${L.map(([t, titre, sous, droite, geste]) => `<li class="${t}"><i>${ic[t]}</i><span><b>${esc(titre)}</b><small>${esc(sous)}</small></span>${geste === 'certif' ? '<button type="button" class="cp-plus" id="sx-certif">Voir le détail</button>' : droite ? `<span class="mono">${esc(droite)}</span>` : ''}</li>`).join('')}</ul>
       ${ko ? `<p class="sx-refus" role="status">Un contrôle ne passe pas : « Corriger… » demande ${esc(aQui(qui))} de corriger son achat, l'écriture suit ; puis la pièce se vérifie.</p>` : ''}
       <div class="sx-gestes">${gestes}</div>
       ${!conf && tiers && !ko && !enSaisie ? `<p class="sx-conf">${CL_IC.ok}<span>${chiffre ? `${esc(chiffre)} ` : ''}Ses factures de ${esc(tiers)} passent toujours ?</span><button type="button" class="cp-plus" id="sx-conf-oui">Ne plus me faire vérifier ${esc(tiers)}</button></p>` : ''}
       ${enSaisie ? '' : `<p class="sx-touches">${SX_IC.clavier}<span>${ko ? `<kbd>↵</kbd> demande la correction` : `<kbd>↵</kbd> marque vérifiée et ouvre la pièce suivante${esc(suivanteSx(x))}`}${dossier.manual ? '' : ' · <kbd>C</kbd> corriger'} · <kbd>Alt</kbd>+<kbd>→</kbd> la passe</span></p>`}</div>`;
   }
-  // (1.215.0, D2) « Le préparer » : le certificat de retenue que le client remet à son fournisseur, fait au cabinet. Ce qu'il
-  // porte vient de l'écriture (la retenue, le montant de la pièce) et du relevé qui la paie ; le modèle officiel, ses mentions
-  // et sa numérotation restent À VÉRIFIER, et la fenêtre le dit avant le PDF.
+  // (1.215.0, D2) Le DÉTAIL de la retenue, fait au cabinet. Ce qu'il porte vient de l'écriture (la retenue, le montant de la
+  // pièce) et du relevé qui la paie. (1.390.402) Ce papier se disait « Certificat de retenue à la source » et le client devait
+  // « le signer et le remettre » : l'attestation officielle s'établit sur TEJ (docs/cadrage/05 § 3.3, À VÉRIFIER). Il dit
+  // maintenant ce qu'il est, avec les mots de l'entreprise (`attestationRetenue`), et ne porte plus une phrase écrite pour le cabinet.
   function certificatSx(dossier, x) {
     const c = controlesSx(dossier, x).certif;
     if (!c) return;
@@ -3707,22 +3708,22 @@
     const lignes = [['Payeur', `<b>${esc(dossier.name)}</b>${dossier.matricule ? ` · MF ${esc(dossier.matricule)}` : ''}`], ['Bénéficiaire', `<b>${esc(c.tiers || 'Le fournisseur')}</b>`],
       ['Pièce', `${esc(c.piece || '—')} du ${esc(jjmmaaCl(c.date))}`], ['Montant de la pièce', `${esc(dtSx(c.brut))} DT TTC`],
       ['Retenue', `<b>${esc(dtSx(c.rs))} DT</b> · ${esc(taux)} %`], ['Réglée le', esc(c.paye ? jjmmaaCl(c.paye) : 'pas encore vue au relevé')]];
-    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Certificat de retenue à la source</title><style>
+    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Détail de la retenue à la source</title><style>
       body{font:13px/1.5 Inter,Arial,sans-serif;color:#1b2430;margin:48px}h1{font-size:20px;margin:0 0 4px}p.s{color:#5b6675;margin:0 0 28px}
       .p{display:flex;justify-content:space-between;gap:24px;margin-bottom:24px}.p div{flex:1;border:1px solid #d3d9e2;border-radius:8px;padding:12px}
       .p b{display:block;font-size:14px}table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:8px 0;border-bottom:1px solid #e6eaf0}td:last-child{text-align:right;font-weight:600}
       .n{margin-top:32px;font-size:11px;color:#5b6675}</style></head><body>
-      <h1>Certificat de retenue à la source</h1><p class="s">Établi le ${esc(jjmmaaCl(K.today()))}, préparé par le cabinet</p>
+      <h1>Détail de la retenue à la source</h1><p class="s">Établi le ${esc(jjmmaaCl(K.today()))}, préparé par le cabinet</p>
       <div class="p"><div><small>Payeur</small><b>${esc(dossier.name)}</b>${dossier.matricule ? `MF ${esc(dossier.matricule)}` : ''}</div><div><small>Bénéficiaire</small><b>${esc(c.tiers || '')}</b></div></div>
       <table>${lignes.slice(2).map(([k, v]) => `<tr><td>${k}</td><td>${v.replace(/<\/?b>/g, '')}</td></tr>`).join('')}</table>
-      <p class="n">Le modèle officiel de ce certificat, ses mentions et sa numérotation sont À VÉRIFIER.</p></body></html>`;
-    modal(`<h2>Le certificat de retenue de ${esc(c.tiers || 'ce fournisseur')}</h2>
+      <p class="n">Ce détail explique la retenue opérée sur votre règlement. Il ne remplace pas l'attestation officielle de retenue à la source.</p></body></html>`;
+    modal(`<h2>La retenue à la source · ${esc(c.tiers || 'ce fournisseur')}</h2>
       <dl class="sx-certif-l" id="sx-certif-l">${lignes.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-      <p class="small muted">${esc(cap(qui))} le signe et le remet à ${esc(c.tiers || 'son fournisseur')} ; la retenue se déclare et se reverse le mois qui suit son règlement. Le modèle officiel : À VÉRIFIER.</p>
-      <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="sx-certif-pdf">Le PDF du certificat</button></div>`,
+      <p class="small muted">La retenue se déclare et se reverse le mois qui suit son règlement. L'attestation officielle que ${esc(c.tiers || 'le fournisseur')} attend s'établit sur TEJ, la plateforme du ministère des Finances, par ${esc(qui)} ou par le cabinet avec son mandat ; faite ailleurs, elle peut coûter une amende (À VÉRIFIER). Le PDF donne le détail du calcul : il l'accompagne, il ne la remplace pas.</p>
+      <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="sx-certif-pdf">Le PDF du détail</button></div>`,
     (root, close) => {
       $('#sx-certif-pdf', root).onclick = async () => {
-        try { const f = await api.exportPdf(html, `Certificat-retenue_${String(c.piece || 'achat').replace(/[^\w-]/g, '')}.pdf`); close(); toast(f ? `Certificat prêt : ${f}` : 'Certificat prêt'); }
+        try { const f = await api.exportPdf(html, `Detail-retenue_${String(c.piece || 'achat').replace(/[^\w-]/g, '')}.pdf`); close(); toast(f ? `Détail de la retenue prêt : ${f}` : 'Détail de la retenue prêt'); }
         catch (err) { toast(plainError(err), 'error'); }
       };
     });
@@ -7230,13 +7231,14 @@
       out.push({ id: 'tva-m', avenir: true, label: `TVA ${K.de(K.monthLabel(m))}`, mois: [m], date: K.dayOf(K.addMonth(m, 1), j.tvaDay), ...vide });
       if (physiques && jourPP !== j.tvaDay) out.push({ id: 'tva-m', avenir: true, physiques: true, label: `TVA ${K.de(K.monthLabel(m))} · personnes physiques`, mois: [m], date: K.dayOf(K.addMonth(m, 1), jourPP), ...vide });
     }
-    // (1.175.0) La déclaration annuelle d'employeur de l'année en cours : au plus tard le 28 février qui suit (À VÉRIFIER),
-    // pour les dossiers dont la paie ou les comptes disent qu'ils emploient. Un pense-bête « plus tard », jamais un retard.
-    // Janvier et février : celle de l'année écoulée est encore à venir.
-    const an = Number(cur.slice(0, 4)) - (Number(cur.slice(5, 7)) <= 2 ? 1 : 0);
+    // (1.175.0) La déclaration annuelle d'employeur de l'année en cours, pour les dossiers dont la paie ou les comptes disent
+    // qu'ils emploient. Un pense-bête « plus tard », jamais un retard. (1.390.402) Au plus tard le 30 avril qui suit (À VÉRIFIER),
+    // comme le calendrier de l'entreprise : le cabinet disait le 28 février. Jusqu'à fin avril, celle de l'année écoulée est
+    // encore à venir : la date et la bascule se changent ensemble, sinon l'échéance disparaît avant son jour.
+    const an = Number(cur.slice(0, 4)) - (Number(cur.slice(5, 7)) <= 4 ? 1 : 0);
     const emp = employeursConnus();
     const employeurs = mesDossiers().filter(d => !d.archived && Object.values(emp[d.id] || {}).some(v => v === true));
-    if (employeurs.length) out.push({ id: 'employeur', avenir: true, label: `Déclaration d'employeur ${an}`, mois: Array.from({ length: 12 }, (_, i) => `${an}-${String(i + 1).padStart(2, '0')}`), date: `${an + 1}-02-28`, employeurs: employeurs.map(d => d.id), ...vide });
+    if (employeurs.length) out.push({ id: 'employeur', avenir: true, label: `Déclaration d'employeur ${an}`, mois: Array.from({ length: 12 }, (_, i) => `${an}-${String(i + 1).padStart(2, '0')}`), date: `${an + 1}-04-30`, employeurs: employeurs.map(d => d.id), ...vide });
     const mm = Number(cur.slice(5, 7)), fin = `${cur.slice(0, 4)}-${String(Math.ceil(mm / 3) * 3).padStart(2, '0')}`;
     const trim = Math.ceil(mm / 3);
     out.push({ id: 'cnss', avenir: true, label: `CNSS du ${trim}${trim === 1 ? 'ᵉʳ' : 'ᵉ'} trimestre`, mois: [fin], date: K.dayOf(K.addMonth(fin, 1), j.cnssDay), restants: [], deposes: [], manquants: [], provisoires: [], aSaisir: [] });

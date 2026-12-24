@@ -154,6 +154,37 @@ describe('le stock par dépôt et les transferts, à la souris', () => {
     await cn.close();
   }, 120_000);
 
+  // (1.390.402) La fenêtre « Dépôts… » réécrivait chaque dépôt avec son numéro et son nom : ce que sa fiche portait d'autre
+  // (demain, la plaque d'un camion ou son chauffeur) disparaissait dès qu'un autre dépôt était renommé.
+  it('renommer un dépôt garde le reste de sa fiche', async () => {
+    const email = `nadia-depots-fiche-${Date.now()}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Nadia', motDePasse: 'Un-bon-mot-de-passe' });
+    const jeton = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
+    await api('POST', '/moi/code', jeton, { methode: 'application' });
+    const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Matériaux Ben Youssef' })).corps.id);
+    await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      { collection: 'depots', cle: 'sfax', rang: 0, revision: null, contenu: { id: 'sfax', nom: 'Magasin de Sfax', adresse: 'Route de Tunis, km 4' } },
+      { collection: 'catalog', cle: 'ciment', rang: 0, revision: null, contenu: { id: 'ciment', label: 'Ciment gris 50 kg', unit: 'sac', unitPrice: 21, tracked: true, initialQty: 100, initialCost: 17, initialDate: new Date().toISOString().slice(0, 10) } },
+    ] })).statut).toBe(200);
+    const cn = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+    await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    const p = await cn.newPage();
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/stock`);
+    await expect.poll(() => titre(p), { timeout: 20_000 }).toMatch(/^Stock/);
+    await plusTard(p);
+    await p.locator('#st-depots').click();
+    expect(await p.locator('[data-dep="1"]').inputValue()).toBe('Magasin de Sfax');
+    await p.locator('[data-dep="1"]').fill('Entrepôt de Sfax');
+    await p.locator('#dep-add').click();
+    await p.locator('[data-dep="2"]').fill('Dépôt de Gabès');
+    await p.locator('#dep-ok').click();
+    const depots = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: Record<string, unknown> }[])
+      .filter((o) => o.collection === 'depots').map((o) => [o.contenu.nom, o.contenu.adresse ?? null]);
+    await expect.poll(depots, { timeout: 15_000 }).toEqual([['Entrepôt de Sfax', 'Route de Tunis, km 4'], ['Dépôt de Gabès', null]]);
+    await cn.close();
+  }, 120_000);
+
   it('Nadia range un achat à Sfax, puis vend depuis le dépôt qui a la marchandise ; l\'avoir y rentre', async () => {
     const email = `nadia-depots-pieces-${Date.now()}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email, nom: 'Nadia', motDePasse: 'Un-bon-mot-de-passe' });

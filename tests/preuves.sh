@@ -809,7 +809,7 @@ prouver "une même devise convertie par le dinar" $ME \
   "  if (source.devise.code === cible.devise.code) return montant;" "" \
   "passe par le dinar et s'arrondit"
 prouver "une facture annulée doit encore quelque chose" $MR \
-  "reste: annulee ? 0n : netAPayer - credite - paye" "reste: netAPayer - credite - paye" \
+  "reste: annulee ? 0n : brut + " "reste: brut + " \
   "le statut s'en déduit"
 prouver "des avoirs qui couvrent la facture la disent payée" $MR \
   "netAPayer > 0n && solde.credite >= netAPayer ? 'annulee' : 'payee'" "false ? 'annulee' : 'payee'" \
@@ -3838,17 +3838,17 @@ prouver "« Continuer » qui ne mène nulle part" $POSTE \
 EC1="le lien d'une pièce et celui du compte : ses pièces émises seulement, ce qu'il en doit, rien de ce qui reste dans l'entreprise ; retiré, il ne s'ouvre plus"
 EC2="une pièce réduite à ce qu'elle imprime s'imprime exactement comme la pièce entière"
 EC3="le lien d'une facture, puis celui du compte : la pièce comme imprimée, ce qu'il doit, vu, puis retiré"
-prouver "le brouillon montré au client" base/migrations/0047_paiement_en_ligne.sql \
+prouver "le brouillon montré au client" base/migrations/0303_ecarts_de_l_espace.sql \
   "where l.id = p_lien and p.statut = 'emise' and p.type in ('facture', 'avoir')" "where l.id = p_lien and p.type in ('facture', 'avoir')" \
   "$EC1"
-prouver "les pièces du client d'à côté montrées" base/migrations/0047_paiement_en_ligne.sql \
+prouver "les pièces du client d'à côté montrées" base/migrations/0303_ecarts_de_l_espace.sql \
   "join socle.tiers t on t.id = p.tiers and t.ref_v10 = l.client_v10" "join socle.tiers t on t.id = p.tiers" \
   "$EC1"
-prouver "le lien d'une pièce qui montre tout le compte" base/migrations/0047_paiement_en_ligne.sql \
+prouver "le lien d'une pièce qui montre tout le compte" base/migrations/0303_ecarts_de_l_espace.sql \
   "
      and (l.piece_v10 is null or p.ref_v10 = l.piece_v10)" "" \
   "$EC1"
-prouver "le ticket de caisse montré au client" base/migrations/0047_paiement_en_ligne.sql \
+prouver "le ticket de caisse montré au client" base/migrations/0303_ecarts_de_l_espace.sql \
   "
      and (d.contenu -> 'ticket') is distinct from 'true'::jsonb" "" \
   "$EC1"
@@ -3861,11 +3861,11 @@ prouver "l'ouverture d'un lien jamais notée" base/migrations/0289_devis_par_un_
   "    update ventes.lien set vu_le = p_maintenant, vues = vues + 1 where id = l.id;
 " "" \
   "$EC1"
-prouver "les avoirs d'une facture oubliés par l'espace" base/migrations/0047_paiement_en_ligne.sql \
+prouver "les avoirs d'une facture oubliés par l'espace" base/migrations/0303_ecarts_de_l_espace.sql \
   "where a.entreprise = p.entreprise and a.corrige = p.id and a.statut = 'emise'" "where false" \
   "$EC1"
-prouver "les règlements d'une facture oubliés par l'espace" base/migrations/0047_paiement_en_ligne.sql \
-  "where r.entreprise = p.entreprise and r.piece = p.id" "where false" \
+prouver "les règlements d'une facture oubliés par l'espace" base/migrations/0303_ecarts_de_l_espace.sql \
+  "where r.entreprise = p.entreprise and r.piece = p.id)," "where false)," \
   "$EC1"
 prouver "le prix de revient d'une ligne envoyé au client" serveur/ventes/espace.ts \
   "'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket'] as const;" "'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket', 'unitCost'] as const;" \
@@ -3901,7 +3901,7 @@ prouver "un avoir compté dans ce que le client doit" serveur/ventes/espace.ts \
 " "" \
   "$EC1"
 prouver "le reste d'une facture sans ses avoirs" serveur/ventes/espace.ts \
-  "soldeFacture(net, p.avoirs.map(BigInt), p.reglements.map(BigInt)) : null;" "soldeFacture(net, [], p.reglements.map(BigInt)) : null;" \
+  "soldeFacture(BigInt(p.net), p.avoirs.map(BigInt), " "soldeFacture(BigInt(p.net), [], " \
   "$EC1"
 prouver "un lien donné pour un client inconnu" serveur/ventes/routes.ts \
   "      if (!client) return { statut: 404, corps: { motif: motif('commun.introuvable') } };
@@ -3962,7 +3962,7 @@ prouver "sur un téléphone, des chiffres sans ce qu'ils sont" web/public/espace
 " "" \
   "$EC3"
 prouver "ce qu'une facture a déjà reçu jamais envoyé au client" serveur/ventes/espace.ts \
-  "paye: solde ? m(solde.paye) : null, credite: solde ? m(solde.credite) : null," "paye: null, credite: null," \
+  "paye: solde ? m(solde.paye - (p.ecarts ?? []).reduce((a, x) => a + BigInt(x), 0n)) : null, credite: solde ? m(solde.credite) : null," "paye: null, credite: null," \
   "$EC1"
 prouver "ce qu'une facture a déjà reçu tu au client" web/public/espace/espace.js \
   "\${recu(p) ? \`<div class=\"recu\">\${recu(p)}</div>\` : ''}" "" \
@@ -21987,8 +21987,8 @@ prouver 'saisie 39 : le choix du mode reste à droite de la bande (la maquette :
   ".sx-barre .sx-esp { flex: 0 0 100%; height: 0; }" "" \
   "$WSX4"
 
-WSX5="la farine payée net de sa retenue : le certificat se prépare depuis la pièce"
-prouver 'saisie 41 : le certificat de retenue ne se prépare pas' modules/socle/ecrans/cabinet/app-2.js \
+WSX5="la farine payée net de sa retenue : le détail de la retenue se prépare depuis la pièce"
+prouver 'saisie 41 : le détail de la retenue ne se prépare pas' modules/socle/ecrans/cabinet/app-2.js \
   "    on('#sx-certif', () => certificatSx(dossier, x));" "" \
   "$WSX5"
 prouver 'saisie 42 : la retenue passée au règlement ne se voit pas' modules/socle/ecrans/cabinet/app-2.js \
@@ -41029,6 +41029,38 @@ prouver $'V47ZG : un magasinier se voit proposer une facture' modules/socle/ecra
   $'const facturer = lisible(\'factures\') && peutEcrireDossier(\'documents\') && !it.archived;' $'const facturer = !it.archived;' "$V47N3"
 prouver $'V54A — un rôle choisi pendant que les questions arrivent revient à l\'ancien' modules/socle/ecrans/cabinet/app-2.js \
   $'if (choisi !== undefined && choisi !== sel.value) { sel.value = choisi; sale(sel); }' $'' $'inviter par l\'adresse, rejoindre par le lien, confier un dossier'
+
+# ---- 1.390.400 : l'argent à rendre après un avoir (docs/facture-details.md) ----
+prouver $'V51A — payée puis annulée, la facture dit encore « plus rien n\'est dû »' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (bal.remaining < -0.0005) return `${annulee ?' $'      if (false) return `${annulee ?' $'la facture dit l\'argent à rendre avant'
+prouver $'V51B — la frise d\'une facture annulée tait l\'argent à rendre' modules/socle/ecrans/entreprise/app-1.js \
+  $'${b && b.remaining < -0.0005 ? ` · ${argentLu(-b.remaining, cur)} à rendre` : \'\'}`' $'`' $'la facture dit l\'argent à rendre avant'
+prouver $'V51C — l\'avoir qui prend sa facture demande encore « Pour qui ? »' modules/socle/ecrans/entreprise/app-1.js \
+  $'creditCombo.setItems(invoiceItems()); majFicheClient(); }' $'creditCombo.setItems(invoiceItems()); }' $'un avoir neuf qui prend sa facture prend son client'
+prouver $'V51D — l\'avoir de Lotfi propose encore les factures de Salma' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (clientDeLaFacture) { if (creditCombo && creditCombo.setItems) creditCombo.setItems(invoiceItems()); majFicheClient(); }' $'if (clientDeLaFacture) { majFicheClient(); }' $'un avoir neuf qui prend sa facture prend son client'
+prouver $'V51E — le serveur fait rendre l\'arrondi que personne n\'a donné' moteur/reglements.ts \
+  $'reste: annulee ? 0n : brut + ecartSansObjet(brut, ecart, paye - ecart)' $'reste: annulee ? 0n : brut' $'payée 86 pour 86,001 puis annulée'
+prouver $'V51F — un avoir sans le timbre laisse un millime à rendre, au serveur seulement' moteur/reglements.ts \
+  $' || (millimes(brut) !== 0n && millimes(sans) === 0n)' $'' $'sur quatre mille tirages, les deux moteurs disent le même reste'
+prouver $'V51G — la page du client compte l\'arrondi dans ce qu\'il a payé' serveur/ventes/espace.ts \
+  $'m(solde.paye - (p.ecarts ?? []).reduce((a, x) => a + BigInt(x), 0n))' $'m(solde.paye)' $'l\'espace dit au client son argent'
+prouver $'V51H — ce qu\'on doit au client se retranche en silence de ce qu\'il doit' serveur/ventes/espace.ts \
+  $'du: d.du + (reste > 0n ? reste : 0n)' $'du: d.du + reste' $'la facture dit l\'argent à rendre avant'
+prouver $'V51I — la page du client lui réclame une somme négative' web/public/espace/espace.js \
+  $'rendre = Number(sel.reste) < 0;' $'rendre = false;' $'la facture dit l\'argent à rendre avant'
+prouver $'V51J — la base ne donne pas les écarts à la page du client' base/migrations/0303_ecarts_de_l_espace.sql \
+  $'and r.compte = \'@ecart\')' $'and r.compte = \'@aucun\')' $'la facture dit l\'argent à rendre avant'
+
+# ---- 1.390.402 : les corrections seules du plan (docs/plan-chantiers.md, l'étape 0) ----
+prouver $'V55A — renommer un dépôt efface le reste de sa fiche' modules/socle/ecrans/entreprise/app-2.js \
+  $'data.depots = lignes.slice(1).map((d, i) => ({ ...d, nom: noms[i + 1] }));' $'data.depots = lignes.slice(1).map((d, i) => ({ id: d.id, nom: noms[i + 1] }));' $'renommer un dépôt garde le reste de sa fiche'
+prouver $'V55B — le détail de la retenue du cabinet se donne pour l\'attestation officielle' modules/socle/ecrans/cabinet/app-2.js \
+  $' Il ne remplace pas l\'attestation officielle de retenue à la source.</p></body></html>`;' $'</p></body></html>`;' "$WSX5"
+prouver $'V55C — au cabinet, la déclaration annuelle d\'employeur attend le 28 février' modules/socle/ecrans/cabinet/app-2.js \
+  $'date: `${an + 1}-04-30`' $'date: `${an + 1}-02-28`' $'la déclaration annuelle d\'employeur attend le 30 avril'
+prouver $'V55D — l\'échéance de l\'année écoulée disparaît le 1er mars' modules/socle/ecrans/cabinet/app-2.js \
+  $'(Number(cur.slice(5, 7)) <= 4 ? 1 : 0)' $'(Number(cur.slice(5, 7)) <= 2 ? 1 : 0)' $'la déclaration annuelle d\'employeur attend le 30 avril'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

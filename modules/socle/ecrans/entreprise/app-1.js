@@ -6940,6 +6940,15 @@
     // formulaire de saisie, douze cases grisées à déchiffrer. Le résumé dit le client, les dates, ce qui est dû et reçu, et
     // ce que le comptable en a fait ; seule l'affaire (qui ne s'imprime pas) reste à choisir, comme avant.
     const lecture = locked && (isInv || isAv) && !isNew;
+    // (1.390.400) Une facture annulée, ou payée en trop : ce qu'il reste à faire avec le client. L'argent à rendre passe avant « plus
+    // rien n'est dû » : payée puis annulée par son avoir, la facture disait que tout était fini, et le client attendait son argent.
+    const finieHtml = courte => {
+      if (!bal) return '';
+      const annulee = bal.annulee || doc.status === 'annulée' || (stored && effStatus(stored) === 'annulée');
+      const par = annulee && bal.credits.length ? ` par ${bal.credits.map(a => h(a.number)).join(', ')}` : '';
+      if (bal.remaining < -0.0005) return `${annulee ? `Annulée${par} après son paiement` : 'Payée en trop'} : ${C.money(-bal.remaining, cur)} à rendre au client${courte ? '' : ' (« Paiements et situation »)'}.`;
+      return annulee ? `Annulée${par} : plus rien n'est dû.` : '';
+    };
     const resumeLecture = () => {
       const t = (bal && bal.totals) || C.computeTotals(stored || doc, company());
       const fi = isAv && doc.creditOf ? docById(doc.creditOf) : null;
@@ -6952,8 +6961,7 @@
         t.stamp ? `timbre fiscal ${C.money(t.stamp, cur)}` : '',
         cur !== company().currency && doc.exchangeRate ? `1 ${h(cur)} = ${h(tauxLu(doc.exchangeRate))} ${h(company().currency)}` : ''].filter(Boolean);
       const recu = bal ? C.round3(bal.paid + bal.credited) : 0;
-      const situation = !bal ? '' : bal.annulee ? 'Annulée : plus rien n\'est dû.'
-        : bal.remaining < -0.0005 ? `Payée en trop : ${C.money(-bal.remaining, cur)} à rendre au client.`
+      const situation = !bal ? '' : finieHtml(true) ? finieHtml(true)
         : bal.remaining <= 0.0005 ? (effetEnAttente(doc) ? `Réglée ${parEffet(effetEnAttente(doc))} : la banque l'encaisse le ${C.fmtDate(effetEnAttente(doc).date)}.` : 'Réglée : plus rien n\'est dû.')
         : recu ? `Payée en partie : ${argentLu(recu, cur)} sur ${argentLu(t.netToPay, cur)}, reste <b>${argentLu(bal.remaining, cur)}</b>.`
         : `Rien de reçu : reste <b>${C.money(bal.remaining, cur)}</b>.`;
@@ -7512,11 +7520,10 @@
           <p class="ed-phrase ed-tous">Tous les gestes de la facture : ⋯ en haut à droite.</p>${tous}</div>`;
       }
       const etat = !bal ? (isAv ? `Avoir émis${doc.creditOfNumber ? ` sur ${h(doc.creditOfNumber)}` : ''} : il diminue ce que le client doit.` : '')
-        : bal.annulee || doc.status === 'annulée' || (stored && effStatus(stored) === 'annulée') ? `Annulée${bal.credits.length ? ` par ${bal.credits.map(a => h(a.number)).join(', ')}` : ''} : plus rien n'est dû.`
-        : bal.remaining < -0.0005 ? `Payée en trop : ${C.money(-bal.remaining, cur)} à rendre au client (« Paiements et situation »).`
+        : finieHtml() ? finieHtml()
         : effetEnAttente(doc) ? `Réglée ${parEffet(effetEnAttente(doc))} : la banque l'encaisse le <span class="nw">${C.fmtDate(effetEnAttente(doc).date)}</span>.`
         : 'Réglée : plus rien n\'est dû.';
-      return `<div class="panel ed-geste ed-geste-calme" id="ed-geste">${net}${etat ? `<p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${etat}</span></p>` : ''}${tous}</div>`;
+      return `<div class="panel ed-geste ed-geste-calme" id="ed-geste">${net}${etat ? `<p class="ed-phrase ed-etat${bal && bal.remaining < -0.0005 ? ' a-rendre' : ''}">${lfIc(bal && bal.remaining < -0.0005 ? 'alerte' : 'coche', 16, 2.4)}<span>${etat}</span></p>` : ''}${tous}</div>`;
     };
     // Où en est une facture émise : émise, signée, El Fatoora, envoyée, payée. La signature et El Fatoora se lisent au
     // serveur (`etatsTtnDe`), après le dessin ; un état inconnu laisse l'étape « à faire ».
@@ -7546,7 +7553,7 @@
         ]),
         { t: 'Envoyée', k: 'envoyee', fait: !!dernier, d: dernier ? `<span${dernier.to ? ` title="envoyée à ${h(dernier.to)}"` : ''}>${dernier.date ? lfJm(dernier.date) : ''}${dernier.canal === 'whatsapp' ? ' · par WhatsApp' : ''}</span>` : `<span class="ed-fr-adr" title="${h(cl.email || '')}">à ${h(cl.email || 'ton client')}</span>`,
           g: dernier ? '' : '<button type="button" class="btn btn-sm" data-frise="email">Envoyer</button>' },
-        { t: annuleeF ? 'Annulée' : !paye && recu > 0.0005 ? 'Payée en partie' : 'Payée', fait: !!paye && !annuleeF, alerte: annuleeF, partiel: !paye && recu > 0.0005, d: annuleeF ? (b && b.credits.length ? `par ${b.credits.map(a => h(a.number)).join(', ')}` : 'plus rien n\'est dû') : b && b.remaining < -0.0005 ? `${argentLu(-b.remaining, cur)} à son crédit` : paye && effetEnAttente(doc) ? `${parEffet(effetEnAttente(doc))} · à la banque <span class="nw">le ${lfJmA(effetEnAttente(doc).date)}</span>` : paye ? 'plus rien n\'est dû' : recu > 0.0005 ? `${C.money(recu, null, C.decimalsFor(cur))} sur ${argentLu(duApresAvoirs, cur)}` : b && b.credited > 0.0005 ? `rien de reçu · reste ${argentLu(b.remaining, cur)}` : `rien de reçu${doc.dueDate ? ` · échéance ${lfJm(doc.dueDate)}` : ''}` },
+        { t: annuleeF ? 'Annulée' : !paye && recu > 0.0005 ? 'Payée en partie' : 'Payée', fait: !!paye && !annuleeF, alerte: annuleeF, partiel: !paye && recu > 0.0005, d: annuleeF ? `${b && b.credits.length ? `par ${b.credits.map(a => h(a.number)).join(', ')}` : 'plus rien n\'est dû'}${b && b.remaining < -0.0005 ? ` · ${argentLu(-b.remaining, cur)} à rendre` : ''}` : b && b.remaining < -0.0005 ? `${argentLu(-b.remaining, cur)} à son crédit` : paye && effetEnAttente(doc) ? `${parEffet(effetEnAttente(doc))} · à la banque <span class="nw">le ${lfJmA(effetEnAttente(doc).date)}</span>` : paye ? 'plus rien n\'est dû' : recu > 0.0005 ? `${C.money(recu, null, C.decimalsFor(cur))} sur ${argentLu(duApresAvoirs, cur)}` : b && b.credited > 0.0005 ? `rien de reçu · reste ${argentLu(b.remaining, cur)}` : `rien de reçu${doc.dueDate ? ` · échéance ${lfJm(doc.dueDate)}` : ''}` },
       ];
       return friseHtml(etapes) + emiseMalgreHtml(doc);
     };
@@ -9126,9 +9133,13 @@
         drawLines();
       }
       if (e && e.target && e.target.name === 'creditOf') {
+        let clientDeLaFacture = false;
         // Défaire le rattachement défait aussi le numéro que la pièce IMPRIME (10.14.0) : sans ça, un
         // avoir détaché disait encore « vient en déduction de la facture FAC-… ».
-        const inv = docById(doc.creditOf); if (inv) { doc.creditOfNumber = inv.number; if (!doc.clientId) { doc.clientId = inv.clientId; clientCombo.setValue(inv.clientId, true); } } else doc.creditOfNumber = '';
+        const inv = docById(doc.creditOf); if (inv) { doc.creditOfNumber = inv.number; if (!doc.clientId) { doc.clientId = inv.clientId; clientCombo.setValue(inv.clientId, true); clientDeLaFacture = true; } } else doc.creditOfNumber = '';
+        // (1.390.400) Le client vient de la facture : sa carte se dessine, et la liste ne propose plus que SES factures. Avant, l'avoir
+        // avait son client et l'écran demandait toujours « Pour qui ? Chercher un client… ».
+        if (clientDeLaFacture) { if (creditCombo && creditCombo.setItems) creditCombo.setItems(invoiceItems()); majFicheClient(); }
         // L'avoir parle la langue de la facture qu'il corrige (10.14.0), comme celui qu'on tire de la
         // facture elle-même : un client anglophone recevait un avoir en français.
         if (inv && inv.lang && !figee) { doc.lang = inv.lang; $('select[name=lang]', head).value = inv.lang; }

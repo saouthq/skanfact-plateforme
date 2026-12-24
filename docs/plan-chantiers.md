@@ -60,10 +60,10 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 
 ## Les corrections seules (l'étape 0)
 
-- Le commercial et le caissier reçoivent un coût moyen sans les frais d'approche, et la pièce qu'ils émettent le garde.
-- Un achat qui porte les frais d'un autre se supprime : l'écran et le serveur doivent le refuser, avec le lien vers la facture de frais.
-- La fenêtre « Dépôts… » réécrit chaque dépôt avec son seul nom : à corriger avant d'y poser une plaque ou un chauffeur.
-- Au Cabinet, « Certificat de retenue à la source » nomme un détail, pas un certificat ; l'échéance annuelle de l'employeur est À VÉRIFIER, et l'année qu'elle vise bascule trop tôt.
+- ~~Le commercial et le caissier reçoivent un coût moyen sans les frais d'approche, et la pièce qu'ils émettent le garde.~~ Fait (1.390.401).
+- ~~Un achat qui porte les frais d'un autre se supprime : l'écran et le serveur doivent le refuser, avec le lien vers la facture de frais.~~ Fait (1.390.401).
+- ~~La fenêtre « Dépôts… » réécrit chaque dépôt avec son seul nom : à corriger avant d'y poser une plaque ou un chauffeur.~~ Fait (1.390.402).
+- ~~Au Cabinet, « Certificat de retenue à la source » nomme un détail, pas un certificat ; l'échéance annuelle de l'employeur bascule trop tôt.~~ Fait (1.390.402) : « Détail de la retenue », et le 30 avril (À VÉRIFIER) comme chez l'entreprise.
 
 ## À VÉRIFIER avec un comptable
 

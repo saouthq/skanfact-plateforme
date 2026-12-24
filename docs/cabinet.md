@@ -642,11 +642,13 @@ Saisie, quatorze de la Banque) repris à l'écran, face à l'application. Fait :
   « Par » en pastille d'initiales, les gestes groupés à droite du titre.
 - **La Banque** : « Modifier » sur chaque règle ; l'import d'un relevé en deux colonnes (le fichier et l'aperçu à gauche,
   « Avant d'importer » à droite), titré du mois attendu.
-- **Le certificat de retenue se prépare depuis la pièce** (D2, « Le préparer ») : ce qu'il porte vient de l'écriture
+- **Le détail de la retenue se prépare depuis la pièce** (D2, « Voir le détail ») : ce qu'il porte vient de l'écriture
   (la retenue, le montant de la pièce) et de l'écriture qui la paie ; la retenue née au règlement (le fournisseur débité du
   TTC, la retenue au crédit) se voit aussi, et la pièce se dit alors « Payée le 08/09 · net de sa retenue ». Une fenêtre
   dit le payeur, le bénéficiaire, la pièce, le montant, la retenue et son taux (calculé, jamais écrit en dur), la date du
-  règlement ; « Le PDF du certificat ». Le modèle officiel, ses mentions et sa numérotation : **À VÉRIFIER**.
+  règlement ; « Le PDF du détail ». (1.390.402) Ce papier se nommait « Certificat de retenue à la source » et le client devait
+  le signer et le remettre : l'attestation officielle s'établit sur **TEJ** (`docs/cadrage/05-obligations-legales.md` § 3.3,
+  À VÉRIFIER). Il dit maintenant ce qu'il est, avec les mots de l'entreprise.
 - Le brouillard a des lignes droites (plus d'italique sur fond bleu : tout y est au brouillard), un « ⋯ » par ligne qui
   ouvre le même menu que partout (U11, pour ce brouillard ; les autres listes gardent « Actions »).
 - Les essais ne dépendent plus de l'heure à laquelle ils tournent : les pièces de l'exemple arrivent le 27/10 (après minuit
@@ -763,7 +765,7 @@ montre, la pièce choisie à côté (« La saisir dans la grille »). Sur « Tou
 - **À vérifier** (S1) : une pièce que le client a rangée lui-même dans son achat. Les contrôles : le fournisseur et son
   compte, la charge comparée à ses factures d'avant, le total lu contre le total écrit, la TVA écrite, le numéro saisi une
   seule fois chez ce fournisseur, payée (lettrée, rapprochée, ou sur le relevé pas encore rapprochée, net d'une retenue ?),
-  le certificat de retenue à remettre (À VÉRIFIER). « Marquer vérifiée » (Annuler). « **Ne plus me faire vérifier** » un
+  l'attestation de retenue à remettre (À VÉRIFIER). « Marquer vérifiée » (Annuler). « **Ne plus me faire vérifier** » un
   fournisseur : un réglage de la fiche du dossier (`sansVerifier`), ses pièces passent « de confiance », en fin de bande, et
   « Marquer vérifiées les N de confiance » les classe d'un geste.
 - **À reclasser** (S2) : la date lue de la facture n'est pas dans le mois de son écriture. La TVA d'une facture se déduit

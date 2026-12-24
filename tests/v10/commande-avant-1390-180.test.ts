@@ -15,6 +15,9 @@ describe('1.390.180 — la commande fournisseur dit ce qui manque avant d\'enreg
   it('une commande neuve porte « Avant d\'enregistrer », relu à chaque saisie et au choix du fournisseur', () => {
     expect(app).toContain('${isNew ? \'<div class="panel ed-avant" id="cf-avant"></div>\' : \'\'}');
     expect(app).toMatch(/const totaux = \(\) => \{[\s\S]{0,400}avantCF\(\);/);
-    expect(app).toContain('onPick: v => { o.supplierId = v; touch(); avantCF(); }');
+    // (1.390.401) Le fournisseur apporte aussi sa devise et son taux : les lignes se redessinent, et le total (donc le bloc) avec elles.
+    expect(app).toContain('placeholder: \'— Choisir un fournisseur —\', onPick: prendreFournisseur,');
+    expect(app).toMatch(/const prendreFournisseur = v => \{[\s\S]{0,160}o\.supplierId = v; touch\(\);\s+if \(figee \|\| !sup\) return avantCF\(\);[\s\S]{0,480}else dessinerLignes\(\);/);
+    expect(app).toMatch(/const prendreDevise = [\s\S]{0,700}dessinerLignes\(\);/);
   });
 });

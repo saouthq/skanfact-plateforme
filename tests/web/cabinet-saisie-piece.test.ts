@@ -540,7 +540,7 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     expect(erreurs).toEqual([]);
   }, 180_000);
 
-  it('la farine payée net de sa retenue : le certificat se prépare depuis la pièce', async () => {
+  it('la farine payée net de sa retenue : le détail de la retenue se prépare depuis la pièce, et ne se donne pas pour l\'attestation officielle', async () => {
     const { associe, cab, ent } = await laBoulangerie();
     // Le règlement de la Minoterie : le TTC de la pièce au fournisseur, 27,693 de retenue opérée, le reste à la banque.
     const r = await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date: '2026-09-08', journal: 'BQ', piece: 'BQ-0908', libelle: 'VIR Minoterie du Cap Bon',
@@ -552,15 +552,18 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     expect(await bl.locator('.sx-bl-plus').innerText()).toBe('⋯');
     expect(await bl.locator('td').first().evaluate((td) => getComputedStyle(td).fontStyle)).toBe('normal');
     await puce(p, 'Minoterie').click();
-    await expect.poll(() => fiche(p).innerText().then(net)).toMatch(/Le certificat de retenue à remettre Sarra a retenu 27,693 DT : Minoterie du Cap Bon attend son certificat/);
+    await expect.poll(() => fiche(p).innerText().then(net)).toMatch(/L'attestation de retenue à remettre Sarra a retenu 27,693 DT : Minoterie du Cap Bon attend son attestation, qui s'établit sur TEJ/);
     expect(net(await fiche(p).innerText())).toMatch(/Payée le 08\/09 BQ-0908 · net de sa retenue 1 818,506/);
     await p.locator('#sx-certif').click();
     const f = p.locator('#modal-root .modal').last();
     expect(net(await f.locator('#sx-certif-l').innerText())).toMatch(/Payeur Boulangerie El Amal Bénéficiaire Minoterie du Cap Bon Pièce F-2026-0903 du 03\/09\/2026 Montant de la pièce 1 846,199 DT TTC Retenue 27,693 DT · 1,5 % Réglée le 08\/09\/2026/);
     await p.screenshot({ path: path.join(PHOTOS, 'saisie-certificat.png') });
     const pdf = await pdfTelecharge(p, () => f.locator('#sx-certif-pdf').click());
-    expect(pdf.nom).toBe('Certificat-retenue_F-2026-0903.pdf');
-    expect(pdf.texte).toContain('Certificat de retenue à la source');
+    expect(pdf.nom).toBe('Detail-retenue_F-2026-0903.pdf');
+    // (1.390.402) L'attestation officielle se fait sur TEJ : ce papier dit ce qu'il est, sans une phrase écrite pour le cabinet.
+    expect(pdf.texte).toContain('Détail de la retenue à la source');
+    expect(net(pdf.texte)).toContain('Il ne remplace pas l\'attestation officielle de retenue à la source.');
+    expect(pdf.texte).not.toMatch(/Certificat|À VÉRIFIER/i);
     expect(pdf.texte).toContain('Retenue 27,693');
     expect(erreurs).toEqual([]);
   }, 180_000);

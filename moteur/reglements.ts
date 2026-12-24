@@ -59,11 +59,24 @@ export function retenueAuFil(net: bigint, brut: bigint, liees: PieceLiee[], regl
 
 export type SoldeFacture = { credite: bigint; paye: bigint; reste: bigint };
 // Ce qui reste à payer : le net de la facture, moins ses avoirs (dans sa devise), moins ses
-// règlements. Une facture annulée ne doit plus rien.
-export function soldeFacture(netAPayer: bigint, avoirs: bigint[], reglements: bigint[], annulee = false): SoldeFacture {
+// règlements. Une facture annulée ne doit plus rien. `ecarts` : ceux des règlements qui sont des écarts
+// d'arrondi (compris dans `reglements`), que personne n'a donnés ni reçus.
+export function soldeFacture(netAPayer: bigint, avoirs: bigint[], reglements: bigint[], annulee = false, ecarts: bigint[] = []): SoldeFacture {
   const credite = avoirs.reduce((a, b) => a + b, 0n);
-  const paye = reglements.reduce((a, b) => a + b, 0n);
-  return { credite, paye, reste: annulee ? 0n : netAPayer - credite - paye };
+  const paye = reglements.reduce((a, b) => a + b, 0n), ecart = ecarts.reduce((a, b) => a + b, 0n);
+  const brut = netAPayer - credite - paye;
+  return { credite, paye, reste: annulee ? 0n : brut + ecartSansObjet(brut, ecart, paye - ecart) };
+}
+// L'écart d'arrondi qu'un avoir a rendu sans objet, 0 sinon (la règle de l'écran, `ecartSansObjet` de
+// core-1.js, 1.390.399) : payée 86 pour 86,001 puis annulée, on rend 86,000. Il tombe quand il ferait
+// rendre plus que l'argent reçu, quand il laisserait des millimes à rendre, ou quand il ne reste que lui.
+// Un écart ne se note qu'en dinars : l'unité est le millime.
+export function ecartSansObjet(brut: bigint, ecart: bigint, recu: bigint): bigint {
+  if (brut === 0n || ecart === 0n) return 0n;
+  const sans = brut + ecart;
+  if (sans === 0n) return ecart;
+  const millimes = (x: bigint) => (x < 0n ? -x : x) % 10n;
+  return brut < 0n && (-brut > recu || (ecart < 0n && -sans >= recu) || (millimes(brut) !== 0n && millimes(sans) === 0n)) ? ecart : 0n;
 }
 
 export type StatutFacture = 'payee' | 'annulee' | 'partielle' | 'en_retard' | 'a_payer';

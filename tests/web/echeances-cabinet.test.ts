@@ -303,6 +303,32 @@ describe('les Échéances du Cabinet, à la souris', () => {
     await cx.close();
   }, 120_000);
 
+  // (1.390.402) Le cabinet donnait la déclaration annuelle d'employeur pour le 28 février, l'entreprise pour le 30 avril. La date
+  // et l'année qu'elle vise se changent ensemble : sinon celle de 2026 disparaissait le 1er mars, deux mois avant son jour.
+  it('la déclaration annuelle d\'employeur attend le 30 avril, et ne disparaît pas avant', async () => {
+    const { associe, cab, librairie } = await unCabinet();
+    // La librairie a une paie de septembre : ses comptes disent qu'elle emploie.
+    expect((await api('POST', `/entreprises/${librairie.ent}/compta/ecritures`, associe, { date: '2026-09-30', journal: 'OD', piece: 'PAIE-09', libelle: 'Paie de septembre',
+      lignes: [{ compte: '6400', debit: '900,000' }, { compte: '425', credit: '900,000' }] })).statut).toBe(201);
+    const annuelle = async (jour: string) => {
+      const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+      await cx.clock.setFixedTime(new Date(`${jour}T10:00:00+01:00`));
+      const p = await cx.newPage();
+      await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+      await ouvrir(p, cab.id);
+      if (await p.locator('#ec-plus-tard').count()) await p.locator('#ec-plus-tard').click();
+      const l = p.locator('#page-ech .ec-i').filter({ hasText: /Déclaration d'employeur/ });
+      await expect.poll(() => l.count(), { timeout: 10_000 }).toBe(1);
+      const dit = (await l.innerText()).replace(/\s+/g, ' ');
+      await cx.close();
+      return dit;
+    };
+    expect(await annuelle('2026-11-10')).toMatch(/^30 avr\..*Déclaration d'employeur 2026/);
+    expect(await annuelle('2027-03-01')).toMatch(/^30 avr\..*Déclaration d'employeur 2026/);
+    expect(await annuelle('2027-04-30')).toMatch(/^30 avr\..*Déclaration d'employeur 2026.*aujourd'hui/);
+    expect(await annuelle('2027-05-01')).toMatch(/^30 avr\..*Déclaration d'employeur 2027/);
+  }, 180_000);
+
   it('des clients sans aucune écriture : la page quitte son squelette et dit pourquoi elle est vide', async () => {
     // La première lecture ne change rien à ce que la page savait (rien) : elle redessine quand même (1.168.0).
     const { associe, cab } = await unCabinet(false);

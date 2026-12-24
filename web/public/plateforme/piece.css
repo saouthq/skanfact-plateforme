@@ -175,6 +175,7 @@
 .cab-valide svg { flex: none; margin-top: 2px; }
 .ed-etat { display: flex; align-items: flex-start; gap: 8px; color: var(--sb-doux-texte); font-weight: 600; }
 .ed-etat svg { flex: none; margin-top: 1px; }
+.ed-etat.a-rendre { color: var(--sb-ambre-texte, #8a4b0f); }
 .ed-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ed-deux .btn { justify-content: center; display: inline-flex; align-items: center; gap: 7px; height: 40px; }
 .ed-net-tel { display: none; }

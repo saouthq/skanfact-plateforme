@@ -1239,7 +1239,8 @@
             if (noms.slice(1).some(n => !n)) return toast('Donne un nom à chaque dépôt (ou n\'ajoute pas celui qui reste vide).', true);
             if (new Set(noms.map(n => n.toLowerCase())).size !== noms.length) return toast('Deux dépôts portent le même nom : un nom désigne un seul dépôt.', true);
             data.depotPrincipalNom = noms[0] === 'Dépôt principal' ? '' : noms[0];
-            data.depots = lignes.slice(1).map((d, i) => ({ id: d.id, nom: noms[i + 1] }));
+            // (1.390.402) Renommer un dépôt ne touche que son nom : le reste de sa fiche le suit (il se perdait à chaque « Enregistrer »).
+            data.depots = lignes.slice(1).map((d, i) => ({ ...d, nom: noms[i + 1] }));
             save(true); fermer(); toast('Dépôts enregistrés'); render(true);
           };
         });

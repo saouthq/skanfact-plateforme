@@ -8,7 +8,7 @@
 import { versTexte } from '../../moteur/argent.ts';
 import { retenueAuFil, soldeFacture, statutFacture, type PieceLiee, type Reglement } from '../../moteur/reglements.ts';
 import { requetes, type Transaction } from '../base.ts';
-import { aujourdhuiATunis } from '../reglements.ts';
+import { aujourdhuiATunis, ECART } from '../reglements.ts';
 import type { PieceLue } from './pieces.ts';
 import './textes.ts';
 
@@ -46,12 +46,13 @@ export async function soldesDeFactures(tx: Transaction, entreprise: string, fact
   if (!factures.length) return soldes;
   const ids = factures.map((f) => f.id);
   const db = requetes(tx);
-  const reglements = await db.selectFrom('ventes.reglement').select(['piece', 'montant']).where('entreprise', '=', entreprise).where('piece', 'in', ids).execute();
+  const reglements = await db.selectFrom('ventes.reglement').select(['piece', 'montant', 'compte']).where('entreprise', '=', entreprise).where('piece', 'in', ids).execute();
   const avoirs = await db.selectFrom('ventes.piece').select(['corrige', 'net_a_payer'])
     .where('entreprise', '=', entreprise).where('corrige', 'in', ids).where('statut', '=', 'emise').execute();
   for (const f of factures) {
+    const siens = reglements.filter((r) => r.piece === f.id);
     soldes.set(f.id, soldeFacture(f.net, avoirs.filter((a) => a.corrige === f.id).map((a) => a.net_a_payer ?? 0n),
-      reglements.filter((r) => r.piece === f.id).map((r) => r.montant)));
+      siens.map((r) => r.montant), false, siens.filter((r) => r.compte === ECART).map((r) => r.montant)));
   }
   return soldes;
 }

@@ -452,7 +452,7 @@ Essais : `tests/moteur/total-voulu-1390-397`, `tests/v10/total-voulu-1390-397`, 
   85,000, pas 85,001), ou quand il ne reste plus que lui ; un avoir partiel de 10,000 rend 10,000. Le remboursement qui vide la
   facture porte l'**écart inverse** : le compte du client retombe à zéro, sans toucher au mois de l'encaissement ; retiré, il
   l'emporte. La limite de dix millimes se compte donc avec les signes, et chaque écart s'y tient, à l'écran comme au serveur.
-  L'espace du client, lui, relit les règlements tels quels : entre l'avoir et le remboursement, il dit encore 86,001.
+  L'espace du client, lui, relisait les règlements tels quels et disait 86,001 : corrigé en 1.390.400.
 - **Une clause de contrat tapée à la main reste** (`clausesTapees`), même quand elle redit mot pour mot une autre variante de SkanFact
   (« annuellement » sur un contrat au mois). Retapée comme le texte proposé, ou après « Revenir aux textes proposés », elle le suit
   de nouveau. Un brouillon enregistré avant n'a pas cette marque : son texte continue de décider.
@@ -537,3 +537,15 @@ Essais : `tests/moteur/total-convenu-partout-1390-399`, `tests/moteur/ecart-rend
 - (1.390.399) L'unité suit sa pièce au serveur, d'où que vienne le changement : une ligne retirée ou une pièce supprimée la rend au stock.
 - `tests/moteur/numeros-reserves-1390-397.test.ts`, `tests/web/series-facture-neuve-1390-397.test.ts`,
   `tests/web/stock-remarques-1390-398.test.ts` (les quatorze remarques de Skander sur le Stock) ; preuves V44A à V44ZC.
+
+## 1.390.400 : l'argent à rendre après un avoir
+
+- **La facture le dit avant tout le reste.** Payée puis annulée par son avoir, elle affichait « Annulée : plus rien n'est dû », coche
+  verte, pendant que le client attendait son argent. `finieHtml` (`app-1.js`) est la seule phrase d'une facture finie : « Annulée par
+  AVO-… après son paiement : 86,000 DT à rendre au client », la même dans le résumé, le panneau et la frise.
+- **La page du client** (`web/public/espace`) dit « À vous rendre 86,000 DT », jamais « Reste à payer −86,001 DT ». « Vous devez » ne
+  retranche plus en silence ce crédit : il se lit à côté (« 86,000 DT à votre crédit »). La base lui donne les écarts d'arrondi à part
+  (migration 0303) et le serveur applique la règle de l'écran (`ecartSansObjet`, `moteur/reglements.ts`) : deux moteurs, un chiffre.
+- **Un avoir neuf qui prend sa facture prend son client** : sa carte s'affiche, et la liste ne propose plus que ses factures.
+
+Essais : `tests/moteur/ecart-espace-1390-400`, `tests/web/avoir-a-rendre-1390-400`. Preuves : `V51A` à `V51J`.
