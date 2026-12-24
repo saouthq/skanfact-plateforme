@@ -7,7 +7,7 @@
   window.SkanPaie = function (o) {
   // (1.390.396) Cet écran est plus neuf que la page restée ouverte pendant une mise en ligne : ses gestes appelleraient un moteur qui
   // ne les connaît pas, et rien ne bougerait. La page se recharge une fois, là où l'on allait ; déjà fait, elle le dit.
-  if (typeof o.C.compteAEcrire !== 'function') {
+  if (typeof o.C.compteAEcrire !== 'function' || typeof o.apercuDocument !== 'function') {
     // Une saisie en cours (`onbeforeunload`, posé par le pont) ne se recharge pas dans le dos de la personne : la phrase, et on continue.
     let deja = !!window.onbeforeunload;
     try { deja = deja || sessionStorage.getItem('skanfact.version_paie') === '1'; if (!deja) sessionStorage.setItem('skanfact.version_paie', '1'); } catch (_) { deja = true; }
@@ -15,13 +15,13 @@
     o.toast('Une version neuve de SkanFact est en ligne : recharge la page avant de continuer.', true);
   }
   const {
-    $, $$, accountFieldHtml, accountForm, allerParametres, avertValideHtml, bindBack, bindCombo, bindPager, bindRowMenus, bridge, C,
+    $, $$, accountFieldHtml, accountForm, allerParametres, apercuDocument, avertValideHtml, bindBack, bindCombo, bindPager, bindRowMenus, bridge, C,
     chiffreLisible, clearGuard, closedBlock, combo, company, compteSuitLeMode, confirmDialog, dansUnLot, dateDansLaPeriodeValidee,
     dateFieldHtml, deepCopy, demoBlock, depotDuCabinet, direAuComptableApres, ecrireAuComptable, emailComptablePret, enLecture, enTete,
     etatVide, field, forget, formValues, frChiffre, h, ICONE_CHEVRON, importerTableau, info, infoDialog, joursDitCourt,
     justificatifsJoints, lbl, leaveOk, lfIc, licenceBlock, lireChiffre, lireMontant, majAvertValide, manqueDit, modal, montantU,
     navigate, nombreFr, ouvrirJustificatif, pagerBar, paginate, paieConfieeAuCabinet, paieState, panneauJustificatifs, pct,
-    periodeValideeLue, peutEcrireAuCabinet, phraseAnnulationValidee, phrasePeriodeValidee, pl, plainError, poserDateField, poserGuideMoi,
+    periodeValideeLue, peutEcrireAuCabinet, phraseAnnulationValidee, phrasePeriodeValidee, pl, plainError, poserApercu, poserDateField, poserGuideMoi,
     premierJourOuvert, refus, refusLecture, render, reportDirty, retirerJustificatif, routeOf, rowMenuCell, sansCabinetRelie, save,
     setGuard, sPl, toast, toastUndo, tvaChezCabinet = () => false
   } = o;
@@ -1301,60 +1301,6 @@
     });
   }
 
-  // (plateforme) 1.223.0 — l'aperçu d'un document : la feuille elle-même, telle que le PDF la sortira (la maquette de la
-  // paie, « l'aperçu est le document lui-même »). `poserApercu` met la page A4 à la largeur du cadre.
-  // (1.249.0) `o.zoom` : « page » montre la page A4 entière dans le cadre (largeur ET hauteur), « largeur » la pose à la
-  // largeur du cadre (on défile pour lire le bas).
-  function poserApercu(cadre, html, o = {}) {
-    if (!cadre) return;
-    let f = $('iframe', cadre);
-    if (!f) { f = document.createElement('iframe'); f.title = 'Aperçu du document'; f.setAttribute('tabindex', '-1'); cadre.appendChild(f); }
-    // (1.258.0) Un document en paysage (le journal de paie : `@page { size: A4 landscape }`) se pose en paysage : posé en
-    // portrait, son tableau débordait de la page.
-    const paysage = /size:\s*A4\s+landscape/i.test(String(html).slice(0, 4000));
-    const W = paysage ? 1123 : 794, H = paysage ? 794 : 1123;
-    f.style.width = `${W}px`; f.style.height = `${H}px`;
-    const kL = (cadre.clientWidth - 24) / W, kH = (cadre.clientHeight - 24) / H;
-    const k = Math.min(1, Math.max(0.3, o.zoom === 'page' && kH > 0.2 ? Math.min(kL, kH) : kL));
-    cadre.classList.toggle('pa-apercu-page', o.zoom === 'page');
-    f.style.transform = `scale(${k})`;
-    f.style.marginBottom = `${-Math.round(H * (1 - k))}px`;
-    f.style.marginRight = `${-Math.round(W * (1 - k))}px`;
-    f.srcdoc = html;
-  }
-  // (1.249.0) La vue d'un document : à gauche ce qu'il faut savoir et les gestes (`o.gestes` : [{ id, label, run }]), à droite la
-  // page A4 entière (ou à sa largeur).
-  // (1.258.0, la maquette O18/O19) À gauche aussi, quand on les donne : « Pour » (`o.pour` : { liste: [{ id, name }], id,
-  // choisir }), les autres documents du même endroit (`o.docs` : [{ label, sous, actif, run }]), « Prêt » (`o.pret`, du
-  // HTML) ; au pied, « Imprimer » (la fenêtre d'impression du navigateur) et les gestes du pied (`o.pied` : [{ id, label, run }]).
-  function apercuDocument(o) {
-    const pour = o.pour && o.pour.liste.length > 1 ? `<div class="hf-pour" role="group" aria-label="Pour quel salarié"><span class="small muted">Pour</span>${o.pour.liste.map(x => `<button type="button" class="pa-av hf-pour-b" data-ad-pour="${h(x.id)}" aria-pressed="${x.id === o.pour.id}" title="${h(x.name)}" style="--c:${h(C.couleurDe(x.name || ''))}">${h(C.initialesDe(x.name || ''))}</button>`).join('')}</div>` : '';
-    const docs = (o.docs || []).length ? `<div class="ad-docs" aria-label="Les documents">${o.docs.map((d, i) => `<button type="button" class="ad-doc${d.actif ? ' on' : ''}" data-ad-doc="${i}"${d.actif ? ' aria-current="true"' : ''}><b>${h(d.label)}</b>${d.sous ? `<small>${h(d.sous)}</small>` : ''}</button>`).join('')}</div>` : '';
-    modal(`<h2>${h(o.titre)}</h2><p class="small muted pa-doc-sous">l'aperçu est le document lui-même, au format A4 : ce que tu vois est ce qui sortira en PDF</p>
-      <div class="pa-doc-c hf-c"><div class="pa-doc-g">${pour}${docs}${o.pret ? `<div class="hf-pret" id="ad-pret">${o.pret}</div>` : ''}${o.cote || ''}${(o.gestes || []).length ? `<div class="ad-gestes">${o.gestes.map(g => `<button type="button" class="btn" id="${g.id}">${g.label}</button>`).join('')}</div>` : ''}</div>
-      <div class="hf-droite"><div class="hf-zoom" role="group" aria-label="Taille de l'aperçu"><span class="small muted">Aperçu A4</span><button type="button" class="btn btn-sm" data-ad-zoom="page" aria-pressed="true">Page entière</button><button type="button" class="btn btn-sm" data-ad-zoom="largeur" aria-pressed="false">Pleine largeur</button></div>
-      <div class="pa-apercu hf-apercu" id="ad-apercu"></div></div></div>
-      <div class="modal-actions"><button type="button" class="btn" data-close>Fermer</button>${(o.pied || []).map(g => `<button type="button" class="btn" id="${g.id}">${g.label}</button>`).join('')}${o.imprimer ? `<button type="button" class="btn" id="ad-imprimer">${lfIc('pages', 15)} Imprimer</button>` : ''}<button type="button" class="btn btn-primary" id="ad-pdf">${lfIc('exporter', 15)} Exporter en PDF</button></div>`, (root, close) => {
-      let zoom = 'page';
-      const poser = () => poserApercu($('#ad-apercu', root), o.html, { zoom });
-      requestAnimationFrame(poser);
-      $$('[data-ad-zoom]', root).forEach(b => b.onclick = () => { zoom = b.dataset.adZoom; $$('[data-ad-zoom]', root).forEach(x => x.setAttribute('aria-pressed', String(x === b))); poser(); });
-      (o.gestes || []).concat(o.pied || []).forEach(g => { $(`#${g.id}`, root).onclick = () => { close(); g.run(); }; });
-      $$('[data-ad-pour]', root).forEach(b => b.onclick = () => { if (b.dataset.adPour === o.pour.id) return; close(); o.pour.choisir(b.dataset.adPour); });
-      $$('[data-ad-doc]', root).forEach(b => b.onclick = () => { const d = o.docs[Number(b.dataset.adDoc)]; if (!d || d.actif) return; close(); d.run(); });
-      if ($('#ad-imprimer', root)) $('#ad-imprimer', root).onclick = () => {
-        const w = window.open('', '_blank');
-        if (!w) { toast('Ton navigateur a bloqué la fenêtre d\'impression : autorise les fenêtres de ce site, puis recommence.', true); return; }
-        w.document.write(o.html); w.document.close(); w.focus(); w.print();
-      };
-      $('#ad-pdf', root).onclick = async () => {
-        try {
-          const f = await bridge.exportPdf(o.html, o.fichier);
-          if (f) toast('PDF enregistré : ' + f.split(/[\\/]/).pop());
-        } catch (e) { toast(e.message || 'Export impossible', true); }
-      };
-    }, null, { classe: 'pa-doc' });
-  }
   // (1.249.0) Cliquer un bulletin l'ouvre ICI, en lecture (Skander, 02/11 : un clic ouvrait le formulaire, même payé) : ce qu'il
   // dit, la page elle-même, et les gestes qui lui vont — le modifier tant qu'il n'est pas payé, le régulariser sinon.
   // (1.256.0) Le bulletin « en grand » de la maquette : qui paie, qui est payé, la période, ce qu'il gagne, ce qui est retenu,

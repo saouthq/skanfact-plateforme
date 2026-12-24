@@ -232,6 +232,8 @@ vaut pour tout le dépôt.*
     ce qui se passera, `POST …/dossier-v10/facturer-ticket` la fait (geste `caisse.ticket.facturer`). Type à part au serveur
     (`facture_ticket`, `ventes.piece.reprend`), liste à part dans le dossier (`facturesDeTickets`) : la vente reste le ticket, seul le
     timbre s'écrit. Une pièce d'où qu'elle vienne : `C.pieceParId` ; la fenêtre : `modules/caisse/ecrans/entreprise/facture-ticket.js`.
+  - **La remise à la banque** (1.390.410, `docs/tresorerie.md`) : le moteur dans `modules/socle/moteur/core-tresorerie.js` (assemblé dans `v10/core.js`),
+    la fenêtre et le bordereau dans `modules/tresorerie/ecrans/entreprise/remise.js` ; rien au serveur : la remise se range sur le règlement (`remiseBanque`).
   - **La scannette partout** (1.390.400, `docs/scannette.md`) : un seul écouteur (`app-1.js`, « LA SCANNETTE ») et une seule question, « où
     suis-je ? ». Une page qui attend des codes le dit par `ecouterLaDouchette` ; ailleurs, la fiche compacte s'ouvre (`scannette.js`). Ce qu'est un
     code : `C.lireUnCode`, nulle part ailleurs.

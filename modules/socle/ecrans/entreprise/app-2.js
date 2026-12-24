@@ -2680,7 +2680,7 @@
     // Le détail de la prévision et les deux listes du rapprochement sont paginés (10.14.0) : avec
     // huit mille pièces, « Pas encore pointés » faisait neuf mille lignes — quatre cent cinquante
     // mille pixels, et chaque case cochée redessinait le tout.
-    prevision: { page: 1 }, pending: { page: 1 }, pointes: { page: 1 } };
+    prevision: { page: 1 }, pending: { page: 1 }, pointes: { page: 1 }, remises: { page: 1 } };
   const TRESO_TABS = [['position', 'Où j\'en suis'], ['prevision', 'Ce qui arrive'], ['mouvements', 'Mouvements'], ['rapprochement', 'Rapprochement']];
 
   // Le compte que la fiche société porte déjà, s'il n'existe pas encore (`C.compteDepuisFiche`).
@@ -2691,71 +2691,70 @@
   // naître, « Créer un compte » laisse deviner qu'il faudra tout retaper.
   const libelleCompteDepuisFiche = (avecBanque, sans) => { const m = modeleCompte(); return m && m.bank ? `${avecBanque} « ${h(m.bank)} »` : sans; };
 
-  // (1.390.224, essai C) La remise de chèques et de traites à la banque : le bordereau qu'on dépose au guichet. Les effets
-  // cochés gardent le jour de la remise (`effet.remisLe`) et prennent le compte où ils sont déposés : c'est là que l'argent
-  // arrive à leur échéance. Rien ne change dans la comptabilité : le règlement reste daté de l'échéance (À VÉRIFIER avec le
-  // comptable : le compte des effets à l'encaissement, 5113, n'est pas tenu à part).
-  const effetParId = id => {
-    for (const d of data.documents || []) {
-      if (d.type !== 'facture') continue;
-      const p = (d.payments || []).find(x => x.id === id && x.effet);
-      if (p) return { doc: d, pay: p };
-    }
-    return null;
-  };
-  function remiseForm(ids, done) {
-    const t = C.today(), cur = company().currency;
-    const tous = C.portefeuilleEffets(data, company(), t).effets.filter(x => x.sens === 'recevoir' && (!x.remisLe || ids.includes(x.id)));
-    if (!tous.length) return;
-    const banques = (data.accounts || []).filter(a => a.kind !== 'caisse');
-    const seul = ids.length === 1 ? tous.find(x => x.id === ids[0]) : null;
-    const compte0 = (seul && banques.find(a => a.id === seul.compte)) || banques.find(a => a.isDefault) || banques[0];
-    modal(`<h2>${seul && seul.remisLe ? 'Modifier la remise' : 'Remettre à la banque'}</h2>
-      <p class="small">Coche les chèques et les traites que tu déposes ensemble. La banque les crédite à leur échéance, sur le compte choisi ; un effet revenu impayé se dira ensuite dans « Effets échus ».</p>
-      <div class="rm-liste" id="rm-liste">${tous.map(x => `<label class="check rm-effet"><input type="checkbox" value="${h(x.id)}" ${ids.includes(x.id) ? 'checked' : ''}>
-        <span>${h(methodLabel(x.type))}${x.numero ? ` n° ${h(x.numero)}` : ''} · ${h(x.tiers)} · ${h(x.piece || '—')}<small class="muted"> · échéance ${C.fmtDate(x.echeance)}</small></span><b class="m nw">${C.money(x.montant, cur)}</b></label>`).join('')}</div>
-      <form id="rm" class="grid-2">
-        ${dateFieldHtml(lbl('Remis le', 'tre.remise'), 'date', (seul && seul.remisLe) || t, { obligatoire: true })}
-        ${banques.length ? `<label class="field">${lbl('Sur le compte', 'treso.compteDuPaiement')}<select name="accountId">${banques.map(a => `<option value="${h(a.id)}" ${compte0 && a.id === compte0.id ? 'selected' : ''}>${h(a.name || 'Compte')}</option>`).join('')}</select></label>`
-          : `<div class="field"><span class="small">Aucun compte bancaire : un effet se remet à une banque.</span>${peutComptes() ? ' <button type="button" class="btn btn-sm" id="rm-compte">Créer le compte bancaire…</button>' : ''}</div>`}
-      </form>
-      <p class="small annonce-stable" id="rm-tot" aria-live="polite"></p>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer la remise</button></div>`,
-      (root, close) => {
-        const coches = () => $$('#rm-liste input:checked', root).map(i => tous.find(x => x.id === i.value)).filter(Boolean);
-        const dire = () => {
-          const c = coches(), tot = C.round3(c.reduce((a, x) => a + x.montant, 0));
-          $('#rm-tot', root).textContent = c.length ? `${pl(c.length, 'effet')} · ${C.money(tot, cur)}` : 'Aucun effet coché.';
-        };
-        $('#rm-liste', root).addEventListener('change', dire);
-        dire();
-        if ($('#rm-compte', root)) $('#rm-compte', root).onclick = () => { close(); accountForm(null, () => remiseForm(ids, done), modeleCompte()); };
-        $('#ok', root).onclick = () => {
-          const v = formValues($('#rm', root)), c = coches();
-          if (enLecture('documents')) return refus($('[name=date]', root), refusLecture('documents'));
-          if (!c.length) return refus($('#rm-liste input', root), 'Coche au moins un chèque ou une traite à remettre.');
-          if (!banques.length) return refus($('#rm-compte', root) || $('[name=date]', root), 'Crée d\'abord le compte bancaire où tu déposes tes effets.');
-          if (!v.date) return refus($('[name=date]', root), 'Écris le jour où tu as déposé les effets à la banque.');
-          const avant = c.find(x => x.recuLe && v.date < x.recuLe);
-          if (avant) return refus($('[name=date]', root), `${methodLabel(avant.type)}${avant.numero ? ` n° ${avant.numero}` : ''} a été reçu le ${C.fmtDate(avant.recuLe)} : il ne se remet pas avant.`);
-          if (closedBlock(c.map(x => x.echeance), c.length > 1 ? 'Ces effets' : 'Cet effet')) return;
-          c.forEach(x => { const e = effetParId(x.id); if (!e) return; e.pay.effet = { ...e.pay.effet, remisLe: v.date }; e.pay.accountId = v.accountId; });
-          save(true); close();
-          const tot = C.round3(c.reduce((a, x) => a + x.montant, 0));
-          toast(`${pl(c.length, 'effet')} remis à la banque le ${C.fmtDate(v.date)} : ${C.money(tot, cur)} arriveront sur ${((banques.find(a => a.id === v.accountId)) || {}).name || 'ton compte'} à leur échéance`);
-          if (done) done();
-        };
-      });
+  // (1.390.224, essai C ; 1.390.410 ; docs/tresorerie.md) La remise de chèques et de traites à la banque, et son bordereau : `ouvrir` (ce qui est coché),
+  // `corriger` et `reprendre` (un règlement), `bordereau` et `defaire` (une remise). Chargée au premier geste.
+  let ecranRemise = null;
+  async function remiseEnBanque(geste, ...args) {
+    if (!(window.SkanRemise || await chargerScript('remise.js')) || !window.SkanRemise) { direPasCharge('Le réseau manque, et la remise à la banque n\'est pas encore sur ce poste : réessaie dès qu\'il revient.'); return; }
+    ecranRemise = ecranRemise || window.SkanRemise({
+      C, company, h, $, $$, modal, refus, toast, toastUndo, lbl, pl, formValues, dateFieldHtml, methodLabel, enLecture, refusLecture, peutComptes, accountForm,
+      modeleCompte, save, avertValideHtml, majAvertValide, dateDansLaPeriodeValidee, direAuComptableApres, apercuDocument, donnees: () => data });
+    ecranRemise[geste](...args);
   }
-  function annulerRemise(id, done) {
-    const e = effetParId(id);
-    if (!e || !e.pay.effet || !e.pay.effet.remisLe) return;
-    if (enLecture('documents')) return toast(refusLecture('documents'));
-    const { remisLe: _r, ...reste } = e.pay.effet;
-    e.pay.effet = reste;
-    save(true);
-    toast('Remise effacée : l\'effet est de nouveau en main');
-    if (done) done();
+
+  // (plateforme) 1.223.0 — (1.390.410 : venu de la paie, le bordereau de remise s'en sert aussi) l'aperçu d'un document : la feuille elle-même, telle que le PDF la sortira (la maquette de la
+  // paie, « l'aperçu est le document lui-même »). `poserApercu` met la page A4 à la largeur du cadre.
+  // (1.249.0) `o.zoom` : « page » montre la page A4 entière dans le cadre (largeur ET hauteur), « largeur » la pose à la
+  // largeur du cadre (on défile pour lire le bas).
+  function poserApercu(cadre, html, o = {}) {
+    if (!cadre) return;
+    let f = $('iframe', cadre);
+    if (!f) { f = document.createElement('iframe'); f.title = 'Aperçu du document'; f.setAttribute('tabindex', '-1'); cadre.appendChild(f); }
+    // (1.258.0) Un document en paysage (le journal de paie : `@page { size: A4 landscape }`) se pose en paysage : posé en
+    // portrait, son tableau débordait de la page.
+    const paysage = /size:\s*A4\s+landscape/i.test(String(html).slice(0, 4000));
+    const W = paysage ? 1123 : 794, H = paysage ? 794 : 1123;
+    f.style.width = `${W}px`; f.style.height = `${H}px`;
+    const kL = (cadre.clientWidth - 24) / W, kH = (cadre.clientHeight - 24) / H;
+    const k = Math.min(1, Math.max(0.3, o.zoom === 'page' && kH > 0.2 ? Math.min(kL, kH) : kL));
+    cadre.classList.toggle('pa-apercu-page', o.zoom === 'page');
+    f.style.transform = `scale(${k})`;
+    f.style.marginBottom = `${-Math.round(H * (1 - k))}px`;
+    f.style.marginRight = `${-Math.round(W * (1 - k))}px`;
+    f.srcdoc = html;
+  }
+  // (1.249.0) La vue d'un document : à gauche ce qu'il faut savoir et les gestes (`o.gestes` : [{ id, label, run }]), à droite la
+  // page A4 entière (ou à sa largeur).
+  // (1.258.0, la maquette O18/O19) À gauche aussi, quand on les donne : « Pour » (`o.pour` : { liste: [{ id, name }], id,
+  // choisir }), les autres documents du même endroit (`o.docs` : [{ label, sous, actif, run }]), « Prêt » (`o.pret`, du
+  // HTML) ; au pied, « Imprimer » (la fenêtre d'impression du navigateur) et les gestes du pied (`o.pied` : [{ id, label, run }]).
+  function apercuDocument(o) {
+    const pour = o.pour && o.pour.liste.length > 1 ? `<div class="hf-pour" role="group" aria-label="Pour quel salarié"><span class="small muted">Pour</span>${o.pour.liste.map(x => `<button type="button" class="pa-av hf-pour-b" data-ad-pour="${h(x.id)}" aria-pressed="${x.id === o.pour.id}" title="${h(x.name)}" style="--c:${h(C.couleurDe(x.name || ''))}">${h(C.initialesDe(x.name || ''))}</button>`).join('')}</div>` : '';
+    const docs = (o.docs || []).length ? `<div class="ad-docs" aria-label="Les documents">${o.docs.map((d, i) => `<button type="button" class="ad-doc${d.actif ? ' on' : ''}" data-ad-doc="${i}"${d.actif ? ' aria-current="true"' : ''}><b>${h(d.label)}</b>${d.sous ? `<small>${h(d.sous)}</small>` : ''}</button>`).join('')}</div>` : '';
+    modal(`<h2>${h(o.titre)}</h2><p class="small muted pa-doc-sous">l'aperçu est le document lui-même, au format A4 : ce que tu vois est ce qui sortira en PDF</p>
+      <div class="pa-doc-c hf-c"><div class="pa-doc-g">${pour}${docs}${o.pret ? `<div class="hf-pret" id="ad-pret">${o.pret}</div>` : ''}${o.cote || ''}${(o.gestes || []).length ? `<div class="ad-gestes">${o.gestes.map(g => `<button type="button" class="btn" id="${g.id}">${g.label}</button>`).join('')}</div>` : ''}</div>
+      <div class="hf-droite"><div class="hf-zoom" role="group" aria-label="Taille de l'aperçu"><span class="small muted">Aperçu A4</span><button type="button" class="btn btn-sm" data-ad-zoom="page" aria-pressed="true">Page entière</button><button type="button" class="btn btn-sm" data-ad-zoom="largeur" aria-pressed="false">Pleine largeur</button></div>
+      <div class="pa-apercu hf-apercu" id="ad-apercu"></div></div></div>
+      <div class="modal-actions"><button type="button" class="btn" data-close>Fermer</button>${(o.pied || []).map(g => `<button type="button" class="btn" id="${g.id}">${g.label}</button>`).join('')}${o.imprimer ? `<button type="button" class="btn" id="ad-imprimer">${lfIc('pages', 15)} Imprimer</button>` : ''}<button type="button" class="btn btn-primary" id="ad-pdf">${lfIc('exporter', 15)} Exporter en PDF</button></div>`, (root, close) => {
+      let zoom = 'page';
+      const poser = () => poserApercu($('#ad-apercu', root), o.html, { zoom });
+      requestAnimationFrame(poser);
+      $$('[data-ad-zoom]', root).forEach(b => b.onclick = () => { zoom = b.dataset.adZoom; $$('[data-ad-zoom]', root).forEach(x => x.setAttribute('aria-pressed', String(x === b))); poser(); });
+      (o.gestes || []).concat(o.pied || []).forEach(g => { $(`#${g.id}`, root).onclick = () => { close(); g.run(); }; });
+      $$('[data-ad-pour]', root).forEach(b => b.onclick = () => { if (b.dataset.adPour === o.pour.id) return; close(); o.pour.choisir(b.dataset.adPour); });
+      $$('[data-ad-doc]', root).forEach(b => b.onclick = () => { const d = o.docs[Number(b.dataset.adDoc)]; if (!d || d.actif) return; close(); d.run(); });
+      if ($('#ad-imprimer', root)) $('#ad-imprimer', root).onclick = () => {
+        const w = window.open('', '_blank');
+        if (!w) { toast('Ton navigateur a bloqué la fenêtre d\'impression : autorise les fenêtres de ce site, puis recommence.', true); return; }
+        w.document.write(o.html); w.document.close(); w.focus(); w.print();
+      };
+      $('#ad-pdf', root).onclick = async () => {
+        try {
+          const f = await bridge.exportPdf(o.html, o.fichier);
+          if (f) toast('PDF enregistré : ' + f.split(/[\\/]/).pop());
+        } catch (e) { toast(e.message || 'Export impossible', true); }
+      };
+    }, null, { classe: 'pa-doc' });
   }
 
   function accountForm(acc, done, modele, opts) {
@@ -3303,11 +3302,13 @@
       // une échéance attend sa date. Une caisse négative n'est pas un découvert : il lui manque une entrée d'espèces.
       const aDecouvert = pos.accounts.filter(a => a.balance < -0.0005);
       const renfortDe = a => pos.accounts.filter(x => x.id !== a.id && !C.seCompte(x) && x.balance > 0.0005).sort((x, y) => y.balance - x.balance)[0] || null;
-      // (1.390.224, essai C) Les chèques et traites dont l'échéance tombe dans les cinq jours, encore en main : à déposer.
-      const effARemettre = C.portefeuilleEffets(data, company(), t0).effets.filter(x => x.sens === 'recevoir' && !x.remisLe && x.echeance <= C.addDays(t0, 5));
-      const totARemettre = C.round3(effARemettre.reduce((x, e) => x + e.montant, 0));
+      // (1.390.224, essai C ; 1.390.410) Ce qui se dépose maintenant : les échéances des cinq jours qui viennent et, chez qui note ses remises, les chèques
+      // reçus. Le compte, le total et ce que la fenêtre coche viennent de la même liste.
+      const enMain = C.chequesARemettre(data, company(), t0), aRemettre = enMain.presses, echARemettre = aRemettre.filter(c => c.echeance).length;
       const surveiller = [
-        effARemettre.length ? `<li class="tr-s" id="tr-s-remettre-l"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${pl(effARemettre.length, 'effet')} à remettre à la banque : ${h(C.money(totARemettre, cur))}</b><small>leur échéance tombe d'ici le ${C.fmtDate(C.addDays(t0, 5))}, et ${effARemettre.length > 1 ? 'ils sont' : 'il est'} encore en main</small></span><button type="button" class="btn btn-sm" id="tr-s-remettre">Les remettre…</button></li>` : '',
+        aRemettre.length ? `<li class="tr-s" id="tr-s-remettre-l"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${C.direLesCheques(aRemettre)} à remettre à la banque : ${h(C.money(enMain.total, cur))}</b><small>${echARemettre === aRemettre.length
+          ? `l'échéance tombe d'ici le ${C.fmtDate(C.addDays(t0, 5))}, encore en main`
+          : `${aRemettre.length > 1 ? 'reçus, pas encore notés' : 'reçu, pas encore noté'} à la banque${echARemettre ? ` ; ${echARemettre > 1 ? `${echARemettre} échéances` : 'une échéance'} d'ici le ${C.fmtDate(C.addDays(t0, 5))}` : ''}`}</small></span><button type="button" class="btn btn-sm" id="tr-s-remettre">${aRemettre.length > 1 ? 'Les' : aRemettre[0].type === 'traite' ? 'La' : 'Le'} remettre…</button></li>` : '',
         ...aDecouvert.map(a => C.seCompte(a)
           ? `<li class="tr-s tr-s-decouvert"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(a.name)} est à ${h(C.money(a.balance, cur))}</b><small>un tiroir ne contient jamais moins que rien : une entrée d'espèces n'est pas notée</small></span><button type="button" class="btn btn-sm" data-decouvert-voir="${h(a.id)}">Voir ses mouvements</button></li>`
           : `<li class="tr-s tr-s-decouvert"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(a.name)} est à découvert de ${h(C.money(-a.balance, cur))}</b><small>${renfortDe(a) ? `${h(renfortDe(a).name)} porte ${h(C.money(renfortDe(a).balance, cur))} : un virement entre tes comptes le remet à flot` : 'tant qu\'il reste dans le rouge, ta banque peut te compter des agios'}</small></span>${renfortDe(a) ? `<button type="button" class="btn btn-sm" data-decouvert-vir="${h(a.id)}">Virer depuis ${h(renfortDe(a).name)}…</button>` : `<button type="button" class="btn btn-sm" data-decouvert-voir="${h(a.id)}">Voir ses mouvements</button>`}</li>`),
@@ -3369,8 +3370,8 @@
       // impayé. « À remettre » quand l'échéance tombe dans les cinq jours et qu'il est encore en main.
       s.echus = s.echus || { page: 1 };
       const echPage = paginate(eff.echus, s.echus);
+      const remises = C.remisesDeBanque(data, company()), remPage = paginate(remises, s.remises), dansLaMain = enMain.cheques;
       const nomCompte = id => ((data.accounts || []).find(a => a.id === id) || {}).name || '';
-      const aRemettre = eff.effets.filter(x => x.sens === 'recevoir' && !x.remisLe);
       const etatEffet = x => x.sens === 'payer' ? '<span class="muted">Chez le fournisseur</span>'
         : x.remisLe ? `<span class="badge b-paid">Remis à la banque</span><div class="small muted">le ${C.fmtDate(x.remisLe)}${nomCompte(x.compte) ? `, ${h(nomCompte(x.compte))}` : ''}</div>`
         : x.echeance <= C.addDays(t0, 5) ? '<span class="badge b-due">À remettre</span><div class="small muted">encore en main</div>'
@@ -3385,9 +3386,15 @@
           <button type="button" class="btn btn-sm" id="tr-creer-banque">Créer le compte bancaire…</button></div>` : ''}
         <div class="tr-dispo"><span><b>Disponible</b> <small class="muted">${pl(pos.accounts.length, 'compte')}${Math.abs(nonPointe) > 0.0005 ? ` · dont ${h(moneySigne(nonPointe, cur))} pas encore pointés ${info('tre.pending')}` : ''}</small></span><b class="${pos.total < 0 ? 'rouge' : ''}">${C.money(pos.total, cur)}</b></div>
         ${surveiller.length ? `<div class="tr-surv"><h3>À surveiller</h3><ul>${surveiller.join('')}</ul></div>` : `<p class="tr-calme">${lfIc('coche', 16, 2.4)} Rien d'échu ni chez tes clients ni chez tes fournisseurs.</p>`}
+        ${/* (1.390.410 ; docs/tresorerie.md) Ce qui est en main, et ce qui a été déposé ensemble : une ligne par bordereau. */''}${remises.length || dansLaMain.length || enMain.anciens.length ? `<section class="tr-sec tr-effets tr-remises"><h3 class="tr-h">Remises à la banque ${info('tre.remises')}</h3>
+          <div class="inline tr-eff-geste">${enLecture('documents') || !(dansLaMain.length || enMain.anciens.length) ? '' : '<button type="button" class="btn btn-sm" id="tr-remettre">Remettre à la banque…</button>'}<span class="small muted" id="tr-en-main">${dansLaMain.length ? `${C.direLesCheques(dansLaMain)} en main : ${h(C.money(C.round3(dansLaMain.reduce((x, c) => x + c.montant, 0)), cur))}` : enMain.anciens.length ? `${pl(enMain.anciens.length, 'chèque')} de plus de deux mois, pas noté${sPl(enMain.anciens.length)} à la banque` : 'Aucun chèque ni aucune traite en main.'}</span></div>
+          ${remises.length ? `<div id="tr-rem"><div class="scroll-x"><table class="list compact" id="tr-remises"><thead><tr><th>Remise du</th><th>Sur</th><th>Déposé</th><th class="r">Total</th><th class="col-act"></th></tr></thead><tbody>
+            ${remPage.rows.map(r => `<tr class="clickable" data-remise="${h(r.id)}"><td class="nw">${C.fmtDate(r.le)}</td><td>${h(nomCompte(r.compte) || '—')}</td>
+              <td>${C.direLesCheques(r.cheques)}${r.impayes ? `<div class="small warn-text">${r.impayes} revenu${sPl(r.impayes)} impayé${sPl(r.impayes)}</div>` : ''}</td>
+              <td class="r nw m">${C.money(r.total, cur)}</td><td class="col-act">${RowMenu.bouton(r.id, 'Actions', '')}</td></tr>`).join('')}
+          </tbody></table></div>${pagerBar(remPage.pg, { noun: 'remise' })}</div>` : ''}</section>` : ''}
         ${eff.effets.length ? `<section class="tr-sec tr-effets"><h3 class="tr-h">Effets en portefeuille ${info('tre.effets')}</h3>
           <div class="tr-eff-tot">${eff.aRecevoir ? `<span>À encaisser <b class="ok-text">${C.money(eff.aRecevoir, cur)}</b></span>` : ''}${eff.aPayer ? `<span>À payer <b>${C.money(eff.aPayer, cur)}</b></span>` : ''}</div>
-          ${aRemettre.length ? `<div class="inline tr-eff-geste"><button type="button" class="btn btn-sm" id="tr-remettre">Remettre à la banque…</button><span class="small muted">${pl(aRemettre.length, 'effet')} encore en main</span></div>` : ''}
           <div id="tr-eff"><div class="scroll-x"><table class="list compact" id="tr-effets"><thead><tr><th>Échéance</th><th>Effet</th><th>Tiers</th><th>Pièce</th><th>Où il en est</th><th class="r">Montant</th><th class="col-act"></th></tr></thead><tbody>
             ${effPage.rows.map(x => `<tr class="clickable" data-go="${h(x.docId ? '#/doc/' + x.docId : '#/achat/' + x.purchaseId)}" data-effet-id="${h(x.id)}"><td class="nw">${C.fmtDate(x.echeance)}<div class="small muted">dans ${pl(jours(x.echeance), 'jour')}</div></td>
               <td>${h(methodLabel(x.type))}${x.numero ? ` <span class="muted">n° ${h(x.numero)}</span>` : ''}${x.recuLe ? `<div class="small muted">${x.sens === 'recevoir' ? 'reçu' : 'remis'} le ${C.fmtDate(x.recuLe)}</div>` : ''}</td>
@@ -3433,13 +3440,23 @@
           const ouvrir = { icon: 'loupe', label: x.sens === 'recevoir' ? 'Ouvrir la facture' : 'Ouvrir l\'achat', run: () => navigate(x.docId ? '#/doc/' + x.docId : '#/achat/' + x.purchaseId) };
           if (x.sens !== 'recevoir') return [ouvrir];
           return [
-            { icon: 'oui', label: x.remisLe ? 'Modifier la remise…' : 'Remis à la banque…', hint: x.remisLe ? 'Le jour ou le compte' : 'Le jour et le compte où tu l\'as déposé', run: () => remiseForm([x.id], () => render(true)) },
-            ...(x.remisLe ? [{ icon: 'non', label: 'Il est encore en main', hint: 'La remise s\'efface ; l\'effet reste dû à son échéance', run: () => annulerRemise(x.id, () => render(true)) }] : []),
+            { icon: 'oui', label: x.remisLe ? 'Modifier la remise…' : 'Remis à la banque…', hint: x.remisLe ? 'Le jour, le compte, ce qui est déposé avec' : 'Le jour et le compte où tu l\'as déposé', run: () => remiseEnBanque(x.remisLe ? 'corriger' : 'ouvrir', x.remisLe ? x.id : [x.id], () => render(true)) },
+            ...(x.remisLe ? [{ icon: 'non', label: 'Il est encore en main', hint: 'Il sort de sa remise ; il reste dû à son échéance', run: () => remiseEnBanque('reprendre', x.id, () => render(true)) }] : []),
             { sep: true }, ouvrir];
         }, id => ((eff.effets.find(y => y.id === id)) || {}).piece || '');
       }
-      if ($('#tr-s-remettre')) $('#tr-s-remettre').onclick = () => remiseForm(effARemettre.map(x => x.id), () => render(true));
-      if ($('#tr-remettre')) $('#tr-remettre').onclick = () => remiseForm(aRemettre.filter(x => x.echeance <= C.addDays(t0, 5)).map(x => x.id), () => render(true));
+      ['#tr-s-remettre', '#tr-remettre'].forEach(sel => { if ($(sel)) $(sel).onclick = () => remiseEnBanque('ouvrir', aRemettre.map(c => c.id), () => render(true)); });
+      if ($('#tr-rem')) {
+        bindPager($('#tr-rem'), s.remises, () => draw(), '#tr-rem');
+        $$('#tr-remises tr[data-remise]').forEach(tr => tr.onclick = e => { if (!e.target.closest('button')) remiseEnBanque('bordereau', tr.dataset.remise, () => render(true)); });
+        bindRowMenus($('#tr-rem'), id => [
+          { icon: 'pdf', label: 'Voir le bordereau', hint: 'À imprimer pour la banque, ou en PDF', run: () => remiseEnBanque('bordereau', id, () => render(true)) },
+          ...(enLecture('documents') ? [] : [
+            { icon: 'modifier', label: 'Modifier la remise…', hint: 'Le jour, le compte, les chèques', run: () => remiseEnBanque('ouvrir', [], () => render(true), id) },
+            { sep: true },
+            { icon: 'annuler', label: 'Défaire la remise', hint: 'Ses chèques sont de nouveau en main', run: () => remiseEnBanque('defaire', id, () => render(true)) }]),
+        ], id => { const r = remises.find(x => x.id === id); return r ? `remise du ${C.fmtDate(r.le)}` : ''; });
+      }
       if ($('#tr-ech')) {
         bindPager($('#tr-ech'), s.echus, () => draw(), '#tr-ech');
         $$('#tr-echus tr[data-go]').forEach(tr => tr.onclick = e => { if (!e.target.closest('button')) navigate(tr.dataset.go); });

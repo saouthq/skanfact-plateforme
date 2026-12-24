@@ -33,13 +33,13 @@
   let ecranPaie = null;
   const chargerPaie = () => Promise.all([window.SkanPaie ? true : chargerScript('paie.js'), chargerFeuille(MAQUETTE_PAIE, '../plateforme/paie.css')]).then(([script, feuille]) => {
     if (script && window.SkanPaie && !ecranPaie) ecranPaie = window.SkanPaie({
-      $, $$, accountFieldHtml, accountForm, allerParametres, avertValideHtml, bindBack, bindCombo, bindPager, bindRowMenus, bridge, C,
+      $, $$, accountFieldHtml, accountForm, allerParametres, apercuDocument, avertValideHtml, bindBack, bindCombo, bindPager, bindRowMenus, bridge, C,
       chiffreLisible, clearGuard, closedBlock, combo, company, compteSuitLeMode, confirmDialog, dansUnLot, dateDansLaPeriodeValidee,
       dateFieldHtml, deepCopy, demoBlock, depotDuCabinet, direAuComptableApres, ecrireAuComptable, emailComptablePret, enLecture, enTete,
       etatVide, field, forget, formValues, frChiffre, h, ICONE_CHEVRON, importerTableau, info, infoDialog, joursDitCourt,
       justificatifsJoints, lbl, leaveOk, lfIc, licenceBlock, lireChiffre, lireMontant, majAvertValide, manqueDit, modal, montantU,
       navigate, nombreFr, ouvrirJustificatif, pagerBar, paginate, paieConfieeAuCabinet, paieState, panneauJustificatifs, pct,
-      periodeValideeLue, peutEcrireAuCabinet, phraseAnnulationValidee, phrasePeriodeValidee, pl, plainError, poserDateField, poserGuideMoi,
+      periodeValideeLue, peutEcrireAuCabinet, phraseAnnulationValidee, phrasePeriodeValidee, pl, plainError, poserApercu, poserDateField, poserGuideMoi,
       premierJourOuvert, refus, refusLecture, render, reportDirty, retirerJustificatif, routeOf, rowMenuCell, sansCabinetRelie, save,
       setGuard, sPl, toast, toastUndo, tvaChezCabinet,
       donnees: () => data, valide: () => valideCabinet });

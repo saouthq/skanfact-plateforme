@@ -864,12 +864,25 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.tr .tr-dispo > b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .lf.tr .tr-effets .tr-eff-tot { display: flex; gap: 22px; flex-wrap: wrap; margin: 0 16px 8px; font-size: 13.5px; color: var(--sb-gris); }
 .lf.tr .tr-effets .tr-eff-tot b { font-variant-numeric: tabular-nums; }
-/* (1.390.224) Le geste « Remettre à la banque » au-dessus du portefeuille, et le bordereau de remise. */
+/* (1.390.224, 1.390.410) Les remises à la banque, et la fenêtre où l'on coche ce qu'on dépose : le chèque et son montant sur une ligne, sa banque dessous. */
 .lf.tr .tr-effets .tr-eff-geste { margin: 0 16px 8px; gap: 10px; }
-.rm-liste { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; margin: 10px 0 12px; }
-.rm-liste .rm-effet { align-items: flex-start; }
-.rm-liste .rm-effet > span { flex: 1 1 auto; min-width: 0; }
-.rm-liste .rm-effet > b { font-variant-numeric: tabular-nums; }
+.rm-haut, .rm-pied { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; }
+.rm-haut { margin-top: 12px; }
+#modal-root .modal #rm-q { flex: 0 1 240px; }
+.rm-liste { max-height: 340px; overflow-y: auto; margin: 8px 0; border: 1px solid var(--sb-trait); border-radius: 10px; }
+.rm-effet { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 9px 12px; }
+.rm-effet + .rm-effet { border-top: 1px solid var(--sb-trait); }
+.rm-effet > .check { align-items: flex-start; min-width: 0; margin: 0; }
+.rm-effet > .check small { display: block; color: var(--sb-gris); }
+.rm-effet > b { font-variant-numeric: tabular-nums; }
+.rm-liste > .refus-sous { margin: 0; padding: 0 12px 9px; }
+.rm-effet > .rm-b, .rm-effet > .rm-banque { grid-column: 1 / -1; margin-inline-start: 31px; }
+.rm-effet > .rm-banque { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 12px; }
+.rm-pied { margin: 0 0 12px; }
+.modal .rm-b, .modal #rm-anciens, .modal #rm-deja { justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--sb-sarcelle-texte); text-align: start; cursor: pointer; }
+.modal .rm-b:hover, .modal #rm-anciens:hover, .modal #rm-deja:hover { text-decoration: underline; }
+@media (max-width: 760px), (pointer: coarse) { .modal .rm-b, .modal #rm-anciens, .modal #rm-deja { min-height: 44px; } .rm-effet { padding-bottom: 2px; } }
+@media (max-width: 760px) { .rm-effet > .rm-b, .rm-effet > .rm-banque { margin-inline-start: 28px; } }
 .lf.tr .tr-seuil { margin-left: auto; }
 .lf.tr .rouge-t { color: var(--sb-rouge-texte); display: inline-flex; gap: 5px; align-items: center; font-weight: 600; }
 .lf.tr .tr-graphe-w { position: relative; }

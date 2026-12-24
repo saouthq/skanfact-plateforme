@@ -10081,11 +10081,13 @@
         const rjDe = C.rejetDuPaiement(s, p);
         // (1.361.0) Un effet ne revient impayé qu'une fois présenté, à son échéance : avant, la banque ne l'a pas encore.
         const rejetable = !rjDe && Number(p.amount) > 0 && (p.method === 'cheque' || p.method === 'traite') && !(p.effet && p.date > C.today());
-        // (1.390.224, essai C) Un effet encore en main se remet à la banque d'ici aussi.
-        const remettable = !rjDe && Number(p.amount) > 0 && p.effet && p.date > C.today();
+        // (1.390.224, essai C ; 1.390.410) Un chèque ou une traite encore en main se remet à la banque d'ici aussi ; déposé, son bordereau se rouvre.
+        const depose = C.remiseEnBanqueDe(p), enMainP = !depose && (p.method === 'cheque' || p.method === 'traite') ? C.chequesARemettre(data, company(), C.today()) : null;
+        const remettable = !!enMainP && [...enMainP.cheques, ...enMainP.anciens].some(c => c.ids.includes(p.id));
         return [
           ...(rejetable ? [{ icon: 'non', label: p.method === 'traite' ? 'L\'effet est revenu impayé…' : 'Le chèque est revenu impayé…', hint: 'La facture redevient due ; ce paiement reste dans l\'historique', run: () => rejetForm(s, p, () => render()) }] : []),
-          ...(remettable ? [{ icon: 'oui', label: p.effet.remisLe ? 'Modifier la remise à la banque…' : 'Remis à la banque…', hint: p.effet.remisLe ? `Remis le ${C.fmtDate(p.effet.remisLe)}` : 'Le jour et le compte où tu l\'as déposé', run: () => remiseForm([p.id], () => render()) }] : []),
+          ...(remettable ? [{ icon: 'oui', label: 'Remis à la banque…', hint: 'Le jour, le compte, et le bordereau à imprimer', run: () => remiseEnBanque('ouvrir', [p.id], () => render()) }] : []),
+          ...(depose && depose.le && !C.estRejet(p) ? [{ icon: 'pdf', label: 'Voir le bordereau de remise', hint: `Remis à la banque le ${C.fmtDate(depose.le)}`, run: () => remiseEnBanque('bordereauDe', p.id, () => render()) }] : []),
           { icon: 'modifier', label: C.estRemboursement(p) ? 'Modifier ce remboursement' : 'Modifier ce paiement', hint: (s.currency || company().currency) === company().currency ? 'Date, montant, mode, compte' : 'Date, montant, taux du jour, mode, compte', run: () => paymentForm(s, () => render(), p) },
           { sep: true },
           { icon: 'supprimer', label: C.estRemboursement(p) ? 'Supprimer ce remboursement' : 'Supprimer ce paiement', hint: C.estRemboursement(p) ? 'Le trop-perçu redeviendra à rendre' : 'Il ne comptera plus dans ce que le client a réglé', danger: true, run: async () => {
@@ -12282,9 +12284,13 @@
   // La case « Échéance » d'une liste est étroite : « traite au 31/01 », la phrase entière au survol.
   const effetCourt = p => `<span class="mu" title="Réglée ${parEffet(p)} : à la banque le ${C.fmtDate(p.date)}">${p.method === 'traite' ? 'traite' : p.method === 'cheque' ? 'chèque' : 'effet'} au ${lfJm(p.date)}</span>`;
   // La date d'un règlement dans sa liste : le jour où l'effet a été reçu, et son échéance dessous.
-  const dateDuReglement = p => p.effet && p.effet.recuLe
-    ? `${C.fmtDate(p.effet.recuLe)}<div class="small muted">${p.date > C.today() ? (p.effet.remisLe ? `remis le ${C.fmtDate(p.effet.remisLe)}, encaissé le` : 'à la banque le') : 'échéance du'} <span class="nw">${C.fmtDate(p.date)}</span></div>`
-    : C.fmtDate(p.date);
+  const dateDuReglement = p => {
+    const le = (C.remiseEnBanqueDe(p) || {}).le;
+    return p.effet && p.effet.recuLe
+      ? `${C.fmtDate(p.effet.recuLe)}<div class="small muted">${p.date > C.today() ? (le ? `remis le ${C.fmtDate(le)}, encaissé le` : 'à la banque le') : 'échéance du'} <span class="nw">${C.fmtDate(p.date)}</span></div>`
+      // (1.390.410) Un chèque déposé avec d'autres dit le jour de sa remise : c'est ce jour-là que le relevé portera.
+      : `${C.fmtDate(p.date)}${le ? `<div class="small muted">à la banque le <span class="nw">${C.fmtDate(le)}</span></div>` : ''}`;
+  };
   const champEffetHtml = (p0, aide) => `<div class="pf-effet" data-effet>${dateFieldHtml(lbl('Échéance de l\'effet', aide || 'tre.effet'), 'echeance', p0 && p0.effet ? p0.date : '', {})}</div>`;
   // (1.361.0) `mot` : le nom de la date quand c'est un effet (« Reçue le », « Remise le »). Deux dates côte à côte, « Date » et
   // « Échéance de l'effet », ne disent pas laquelle est le jour où la traite change de main.
@@ -12529,8 +12535,12 @@
         // (1.390.224) Un effet déjà remis à la banque garde sa remise quand on corrige son paiement.
         if (ech) champs.effet = { ...((cible && cible.effet) || {}), recuLe: v.date };
         const noteP = cible || { id: C.uid(), ...champs };
-        if (cible) { Object.assign(cible, champs); if (!ech) delete cible.effet; }
-        else inv.payments.push(noteP);
+        if (cible) {
+          Object.assign(cible, champs);
+          if (!ech) delete cible.effet;
+          // (1.390.410) Ce n'est plus un chèque ni une traite : il sort de sa remise à la banque.
+          if (v.method !== 'cheque' && v.method !== 'traite') { delete cible.remiseBanque; delete cible.cheque; }
+        } else inv.payments.push(noteP);
         // (1.390.394, M52) Le millime d'arrondi, soldé avec le paiement ; celui d'avant s'en va quand le montant change.
         inv.payments = inv.payments.filter(x => !estSonEcart(x));
         if (ecartS) inv.payments.push(C.reglementEcart(noteP, ecartS, champs.date));

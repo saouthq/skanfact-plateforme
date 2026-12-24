@@ -97,7 +97,7 @@ describe('le suivi des chèques et des traites reçus (1.390.224)', () => {
     await p.locator('#tr-effets').waitFor({ timeout: 30_000 });
     await plusTard(p);
     // Le chèque du 16/11 tombe dans trois jours : « à remettre », annoncé dans « À surveiller » ; la traite de janvier est en main.
-    expect(net(await p.locator('#tr-s-remettre-l').innerText())).toContain('1 effet à remettre à la banque : 596,146 DT');
+    expect(net(await p.locator('#tr-s-remettre-l').innerText())).toContain('1 chèque à remettre à la banque : 596,146 DT');
     const rang = (ref: string) => p.locator('#tr-effets tbody tr').filter({ hasText: ref }).first();
     expect(net(await rang('0042137').innerText())).toContain('À remettre encore en main');
     expect(net(await rang('LCN 0091').innerText())).toContain('En main');
@@ -106,14 +106,16 @@ describe('le suivi des chèques et des traites reçus (1.390.224)', () => {
     // Le bordereau : le chèque déjà coché, la traite ajoutée, Attijari choisi.
     await p.locator('#tr-s-remettre').click();
     const fen = p.locator('#modal-root .modal').last();
-    await expect.poll(async () => net(await fen.locator('#rm-tot').innerText().catch(() => '')), { timeout: 10_000 }).toBe('1 effet · 596,146 DT');
-    expect(await fen.locator('#rm-liste input:checked').count()).toBe(1);
+    await expect.poll(async () => net(await fen.locator('#rm-tot').innerText().catch(() => '')), { timeout: 10_000 }).toBe('1 chèque · 596,146 DT');
+    expect(await fen.locator('#rm-liste input[type=checkbox]:checked').count()).toBe(1);
     await fen.locator('#rm-liste label').filter({ hasText: 'LCN 0091' }).locator('input').check();
-    expect(net(await fen.locator('#rm-tot').innerText())).toBe('2 effets · 979,679 DT');
+    expect(net(await fen.locator('#rm-tot').innerText())).toBe('1 chèque et 1 traite · 979,679 DT');
     await fen.locator('[name=accountId]').selectOption('att');
     await p.screenshot({ path: path.join(PHOTOS, 'effets-1390-224-bordereau.png') });
     await fen.getByRole('button', { name: 'Enregistrer la remise' }).click();
-    await expect.poll(async () => p.locator('#modal-root .modal').count(), { timeout: 5_000 }).toBe(0);
+    // (1.390.410) Le bordereau à imprimer s'ouvre tout de suite ; il se rouvre ensuite depuis « Remises à la banque ».
+    await expect.poll(async () => net(await p.locator('#modal-root .modal h2').last().innerText().catch(() => '')), { timeout: 5_000 }).toBe('Remise à la banque du 13/11/2026');
+    await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Fermer' }).click();
     const paiement = async (cle: string) => ((await objet(cle)).contenu.payments as Obj[])[0] ?? {};
     await expect.poll(async () => [(await paiement('f1')).effet, (await paiement('f1')).accountId, (await paiement('f2')).effet, (await paiement('f2')).accountId], { timeout: 10_000 })
       .toEqual([{ recuLe: '2026-11-10', remisLe: '2026-11-13' }, 'att', { recuLe: '2026-11-12', remisLe: '2026-11-13' }, 'att']);

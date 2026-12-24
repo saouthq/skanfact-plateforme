@@ -1074,6 +1074,8 @@
     const keep = (id, method) => !accountId || compteDe(id, method) === accountId;
     const clientName = id => ((data.clients || []).find(c => c.id === id) || {}).name || '—';
     const supplierName = id => ((data.suppliers || []).find(s => s.id === id) || {}).name || '—';
+    // (1.390.410) La remise d'un chèque ou d'une traite : la banque la crédite en une ligne, au jour où on l'a déposée.
+    const deRemise = p => { const cle = cleDeRemise(data, p); return cle ? { remise: cle, remisLe: remiseEnBanqueDe(p).le } : null; };
 
     (data.documents || []).filter(d => d.type === 'facture').forEach(d => (d.payments || []).forEach(p => {
       if (estEcart(p) || !inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
@@ -1087,7 +1089,7 @@
           // (1.363.0) Un ticket de caisse sans client : « Vente au comptoir », pas un tiret sous chaque ligne du pointage.
           party: nomClientDe(d, data) || '—',
         amount: montantRegle(d, p, company), method: p.method || '',
-        reference: p.reference || '', docId: d.id, reconciled: !!p.reconciled, source: 'vente'
+        reference: p.reference || '', docId: d.id, reconciled: !!p.reconciled, source: 'vente', ...deRemise(p)
       });
     }));
     // (1.390.392) Le timbre de la facture d'un ticket : la vente est déjà entrée avec son ticket.
@@ -1105,7 +1107,7 @@
         id: p.id, kind: 'encaissement', date: p.date, accountId: compteDe(p.accountId, p.method),
         label: `Encaissement ${v.number || 'd\'une facture d\'avant SkanFact'}`, party: clientName(v.clientId),
         amount: round3(Number(p.amount) || 0), method: p.method || '', reference: p.reference || '',
-        venteAvantId: v.id, clientId: v.clientId || '', reconciled: !!p.reconciled, source: 'venteAvant'
+        venteAvantId: v.id, clientId: v.clientId || '', reconciled: !!p.reconciled, source: 'venteAvant', ...deRemise(p)
       });
     }));
     (data.purchases || []).forEach(pu => (pu.payments || []).forEach(p => {
@@ -1310,7 +1312,7 @@
     const nomF = id => ((data.suppliers || []).find(c => c.id === id) || {}).name || '—';
     (data.documents || []).filter(d => d.type === 'facture').forEach(d => (d.payments || []).forEach(p => {
       if (!p.effet || !p.date || estRejet(p) || !((Number(p.amount) || 0) > 0)) return;
-      const x = { sens: 'recevoir', id: p.id, docId: d.id, piece: d.number || '', tiers: nomC(d.clientId), type: p.method, numero: p.reference || '', recuLe: p.effet.recuLe || '', remisLe: p.effet.remisLe || '', compte: p.accountId || '', echeance: p.date, montant: round3(montantRegle(d, p, company)) };
+      const x = { sens: 'recevoir', id: p.id, docId: d.id, piece: d.number || '', tiers: nomC(d.clientId), type: p.method, numero: p.reference || '', recuLe: p.effet.recuLe || '', remisLe: (remiseEnBanqueDe(p) || {}).le || '', compte: p.accountId || '', echeance: p.date, montant: round3(montantRegle(d, p, company)) };
       if (p.date > t) out.push(x);
       else if (p.date > depuis && !rejetDuPaiement(d, p)) echus.push(x);
     }));
@@ -1353,14 +1355,16 @@
   // les salaires d'un ordre de virement, ceux d'un mois, les factures d'un fournisseur payées le même jour, les règlements
   // d'un client. Ces groupes n'ont pas de limite de nombre : c'est le métier qui les fait, pas le hasard. Rangés par leur
   // somme, une fois pour tout le relevé : une ligne les retrouve sans rien parcourir. `rang` : l'ordre où ils se proposent.
+  // (1.390.410) Une remise à la banque notée passe devant tout : la personne a dit ce qu'elle a déposé, et quel jour (`le`).
   function groupesDuReleve(libres) {
     const par = new Map(), parSomme = new Map();
-    const dans = (rang, cle, x, quoi) => { const c = `${rang}|${cle}`, g = par.get(c); if (g) g.xs.push(x); else par.set(c, { rang, xs: [x], quoi }); };
+    const dans = (rang, cle, x, quoi, le) => { const c = `${rang}|${cle}`, g = par.get(c); if (g) g.xs.push(x); else par.set(c, { rang, xs: [x], quoi, le }); };
     libres.forEach(x => {
       const m = x.m;
       if (x.pris || !x.v || !m.date) return;
       const le = `le ${fmtDate(m.date)}`, jour = `${m.date}|${m.method || ''}`, tiers = m.party && m.party !== '—' ? m.party : '';
       const reference = String(m.reference || '').trim();
+      if (m.remise) dans(-1, `${m.remise}|${m.method}`, x, n => `remise à la banque du ${fmtDate(m.remisLe)}, ${n} règlements`, jourEnNombre(m.remisLe));
       if (m.source === 'paie') {
         dans(0, jour, x, n => `${n} salaires payés ${le}`);
         dans(2, m.label, x, n => `${n} salaires ${deLibelle(String(m.label).replace(/^Salaire /, ''))}`);
@@ -1376,7 +1380,7 @@
     par.forEach(g => {
       if (g.xs.length < 2) return;
       const somme = g.xs.reduce((s, x) => s + x.v, 0), l = parSomme.get(somme) || [];
-      l.push({ rang: g.rang, xs: g.xs, quoi: g.quoi(g.xs.length) }); parSomme.set(somme, l.sort((a, b) => a.rang - b.rang));
+      l.push({ rang: g.rang, xs: g.xs, quoi: g.quoi(g.xs.length), le: g.le }); parSomme.set(somme, l.sort((a, b) => a.rang - b.rang));
     });
     return parSomme;
   }
@@ -1396,7 +1400,13 @@
       if (assez() || vues.has(cle)) return;
       vues.add(cle); out.push({ xs, mouvements: parDate(xs), quoi });
     };
-    (groupes.get(cible) || []).forEach(g => { if (g.xs.every(dedans)) ajouter(g.xs, g.quoi); });
+    // (1.390.410) Une remise notée se cherche au jour où on l'a déposée (ses chèques peuvent dater d'un mois) ; elle répond seule :
+    // quatre autres mouvements qui feraient la même somme ne la font pas hésiter.
+    const notee = g => g.le != null && !g.xs.some(x => x.pris) && ((g.le >= jl - avant && g.le <= jl + apres) || g.xs.every(dedans));
+    const memes = groupes.get(cible) || [], notees = memes.filter(notee);
+    notees.forEach(g => ajouter(g.xs, g.quoi));
+    if (notees.length) return out;
+    memes.forEach(g => { if (g.le == null && g.xs.every(dedans)) ajouter(g.xs, g.quoi); });
     // Une vente par carte n'entre pas dans une somme quelconque : la banque verse des jours entiers (`remisesCarte`). `cartes` :
     // « seules », un lot fermé en cours de journée. Jamais les deux ensemble : dans une boutique, quatre ventes prises au hasard
     // font presque n'importe quelle somme.
@@ -1446,7 +1456,8 @@
       const cible = enMillimes(l.montant);
       l2.forEach(x => {
         if (x.pris || x.v !== cible) return;
-        const j = Math.abs(daysBetween(x.m.date, l.date));
+        // (1.390.410) Un chèque déposé seul : la banque le crédite autour de sa remise, pas du jour où il a été reçu.
+        const j = Math.min(Math.abs(daysBetween(x.m.date, l.date)), x.m.remisLe ? Math.abs(daysBetween(x.m.remisLe, l.date)) : Infinity);
         if (j <= max && j < ecart) { meilleur = x; ecart = j; }
       });
       if (meilleur) meilleur.pris = true;
@@ -9787,7 +9798,7 @@
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
-    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,
+    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,
     lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,

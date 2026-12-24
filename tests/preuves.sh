@@ -22657,7 +22657,7 @@ prouver 'paie 1.258 g : le rappel se porte sans se montrer' modules/personnel/ec
 prouver 'paie 1.258 h : un document fait n'\''a plus de numéro' modules/personnel/ecrans/entreprise/paie.js \
   'kind: v.kind, date: v.date || C.today(), le: C.today(), numero: numeroSuivant() }]' 'kind: v.kind, date: v.date || C.today(), le: C.today() }]' \
   'les documents (O08, O18, O19) : « Pour », la liste, « Prêt », le numéro qui naît au document fait ; le journal en paysage'
-prouver 'paie 1.258 i : le journal se pose en portrait' modules/personnel/ecrans/entreprise/paie.js \
+prouver 'paie 1.258 i : le journal se pose en portrait' modules/socle/ecrans/entreprise/app-2.js \
   '    const paysage = /size:\s*A4\s+landscape/i.test(String(html).slice(0, 4000));' '    const paysage = false;' \
   'les documents (O08, O18, O19) : « Pour », la liste, « Prêt », le numéro qui naît au document fait ; le journal en paysage'
 prouver 'paie 1.258 j : le bulletin en document perd « Pour »' modules/personnel/ecrans/entreprise/paie.js \
@@ -35418,10 +35418,10 @@ prouver 'v10 1.390.224 : un effet revenu impayé reste dans les échus' modules/
   "      else if (p.date > depuis && !rejetDuPaiement(d, p)) echus.push(x);" "      else if (p.date > depuis) echus.push(x);" \
   "$V10EN1"
 prouver 'v10 1.390.224 : le portefeuille oublie la remise' modules/socle/moteur/core-2.js \
-  "remisLe: p.effet.remisLe || '', compte: p.accountId || ''," "remisLe: '', compte: p.accountId || ''," \
+  "remisLe: (remiseEnBanqueDe(p) || {}).le || '', compte: p.accountId || ''," "remisLe: '', compte: p.accountId || ''," \
   "$V10EN1"
-prouver 'v10 1.390.224 : la remise ne prend pas le compte choisi' modules/socle/ecrans/entreprise/app-2.js \
-  " e.pay.effet = { ...e.pay.effet, remisLe: v.date }; e.pay.accountId = v.accountId; });" " e.pay.effet = { ...e.pay.effet, remisLe: v.date }; });" \
+prouver 'v10 1.390.224 : la remise ne prend pas le compte choisi' modules/tresorerie/ecrans/entreprise/remise.js \
+  "if (C.compteTombe(D(), p) !== v.accountId) p.accountId = v.accountId;" "if (false) p.accountId = v.accountId;" \
   "$V10EN2"
 prouver 'v10 1.390.224 : l impayé ne se dit pas depuis les échus' modules/socle/ecrans/entreprise/app-2.js \
   "            ...(doc && pay ? [{ icon: 'non', label: x.type === 'traite'" "            ...(false ? [{ icon: 'non', label: x.type === 'traite'" \
@@ -39184,7 +39184,7 @@ prouver $'V35ZP — une remise prend une partie des chèques d\'un jour' modules
   $'if (somme !== cible || k === i || (cheques[k + 1] && cheques[k + 1].j === cheques[k].j)) continue;' $'if (somme !== cible || k === i) continue;' \
   $'six chèques reçus de jours d\'affilée, déposés ensemble : proposés ; six virements du même ordre de grandeur, jamais'
 prouver $'V35ZQ — un groupe hors des vingt jours se propose' modules/socle/moteur/core-2.js \
-  $'if (g.xs.every(dedans)) ajouter(g.xs, g.quoi);' $'ajouter(g.xs, g.quoi);' \
+  $'if (g.le == null && g.xs.every(dedans)) ajouter(g.xs, g.quoi);' $'if (g.le == null) ajouter(g.xs, g.quoi);' \
   $'un salaire déjà pointé, ou payé hors des vingt jours, casse le groupe : la ligne ne se devine plus'
 prouver $'V35ZR — deux ordres du même total, et le premier se prend' modules/socle/moteur/core-2.js \
   $'if (s.length !== 1) { if (s.length) ambigues.push(l); return !s.length; }' $'if (!s.length) return true;' \
@@ -41456,6 +41456,86 @@ prouver $'V63ZI — le magasinier n\'a pas le bouton' modules/socle/ecrans/entre
   $'${C.arrivagesDuStock(data).length ? `<span class="inline">${info(\'stk.etiquettes\')}' $'${false ? `<span class="inline">${info(\'stk.etiquettes\')}' $'le magasinier, depuis Stock'
 prouver $'V63ZJ — au téléphone, la case se rate' web/public/plateforme/telephone.css \
   $'  .check { min-height: 44px; }\n' $'' $'au téléphone, rien ne dépasse et chaque case'
+
+# ── La remise de chèques à la banque (1.390.410 ; docs/tresorerie.md) ──
+prouver $'V64A — un chèque revenu impayé se propose encore' modules/socle/moteur/core-tresorerie.js \
+  $'if (c.pointe || c.rejete || (c.echeance' $'if (c.pointe || (c.echeance' $'les chèques et les traites pas encore remis'
+prouver $'V64B — un chèque déjà pointé sur le relevé se propose encore' modules/socle/moteur/core-tresorerie.js \
+  $'if (c.pointe || c.rejete || (c.echeance' $'if (c.rejete || (c.echeance' $'les chèques et les traites pas encore remis'
+prouver $'V64C — un ticket de caisse payé par chèque est oublié' modules/socle/moteur/core-tresorerie.js \
+  $'if (d.type === \'facture\') lire(d);' $'if (d.type === \'facture\' && !d.ticket) lire(d);' $'les chèques et les traites pas encore remis'
+prouver $'V64D — une facture d\'avant SkanFact est oubliée' modules/socle/moteur/core-tresorerie.js \
+  $'((data && data.ventesAvant) || []).forEach(v => lire(v, true));' $'' $'les chèques et les traites pas encore remis'
+prouver $'V64E — un vieux chèque se réclame' modules/socle/moteur/core-tresorerie.js \
+  $'{ c.presse = false; anciens.push(c); } else cheques.push(c);' $'{ anciens.push(c); } else cheques.push(c);\n      if (anciens.includes(c)) cheques.push(c);' $'un chèque de plus de soixante jours se montre à part'
+prouver $'V64F — qui n\'a jamais noté une remise est relancé' modules/socle/moteur/core-tresorerie.js \
+  $'c.echeance <= bientot : suivies;' $'c.echeance <= bientot : true;' $'un chèque de plus de soixante jours se montre à part'
+prouver $'V64G — une échéance passée hier disparaît' modules/socle/moteur/core-tresorerie.js \
+  $'c.echeance ? c.echeance <= passes' $'c.echeance ? c.echeance <= t' $'un chèque de plus de soixante jours se montre à part'
+prouver $'V64H — un chèque pour deux factures compte pour deux' modules/socle/moteur/core-tresorerie.js \
+  $'if (/\\d{3}/.test(no)) return `${commun}|n|${no}`;' $'' $'un chèque pour trois factures est UN papier'
+prouver $'V64I — deux clients au même numéro font un seul chèque' modules/socle/moteur/core-tresorerie.js \
+  $'x.clientId || (/\\d{3}/' $'(/\\d{3}/' $'un chèque pour trois factures est UN papier'
+prouver $'V64J — la note du paiement groupé ne réunit plus' modules/socle/moteur/core-tresorerie.js \
+  $'NOTE_UN_PAPIER.test(p.note || \'\')' $'false' $'un chèque pour trois factures est UN papier'
+prouver $'V64K — l\'impayé ne se compte pas sur son bordereau' modules/socle/moteur/core-tresorerie.js \
+  $'impayes: r.cheques.filter(c => c.rejete).length' $'impayes: 0' $'la dernière d’abord ; un impayé reste sur son bordereau'
+prouver $'V64L — deux dépôts du même jour sur deux banques se mêlent' modules/socle/moteur/core-tresorerie.js \
+  $'r.id || `jour:${r.le}|${compteTombe(data, p)}`' $'r.id || `jour:${r.le}`' $'la dernière d’abord ; un impayé reste sur son bordereau'
+prouver $'V64M — la remise la plus ancienne vient d\'abord' modules/socle/moteur/core-tresorerie.js \
+  $'b.le.localeCompare(a.le) || b.id' $'a.le.localeCompare(b.le) || b.id' $'la dernière d’abord ; un impayé reste sur son bordereau'
+prouver $'V64N — chèques et traites sur la même feuille' modules/socle/moteur/core-tresorerie.js \
+  $'const cle = `${c.type}|${c.devise}`, f' $'const cle = c.devise, f' $'une feuille par nature et par devise'
+prouver $'V64O — un chèque en euros s\'additionne aux dinars' modules/socle/moteur/core-tresorerie.js \
+  $'const cle = `${c.type}|${c.devise}`, f' $'const cle = c.type, f' $'une feuille par nature et par devise'
+prouver $'V64P — le nom du gérant passe pour du code' modules/socle/moteur/core-tresorerie.js \
+  $'Le déposant${co.managerName ? `<br>${escapeHtml(co.managerName)}`' $'Le déposant${co.managerName ? `<br>${co.managerName}`' $'une feuille par nature et par devise'
+prouver $'V64Q — la remise reçue un mois plus tôt reste introuvable' modules/socle/moteur/core-2.js \
+  $'&& ((g.le >= jl - avant && g.le <= jl + apres) || g.xs.every(dedans));' $'&& g.xs.every(dedans);' $'une remise notée se retrouve d’une ligne'
+prouver $'V64R — une remise notée hésite avec deux virements' modules/socle/moteur/core-2.js \
+  $'    if (notees.length) return out;\n' $'' $'une remise notée se retrouve d’une ligne'
+prouver $'V64S — un chèque seul se cherche au jour où il a été reçu' modules/socle/moteur/core-2.js \
+  $'x.m.remisLe ? Math.abs(daysBetween(x.m.remisLe, l.date)) : Infinity' $'Infinity' $'un chèque déposé seul se retrouve autour de sa remise'
+prouver $'V64T — « Tout cocher » prend ce qu\'on ne voit pas' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'rangees.map((x, i) => (x.hidden ? -1 : i))' $'rangees.map((x, i) => i)' $'le vendredi à la banque : on coche'
+prouver $'V64U — rien de coché, et une remise vide s\'enregistre' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'if (!c.length) return refus($(\'#rm-liste\', root), r ?' $'if (false) return refus($(\'#rm-liste\', root), r ?' $'le vendredi à la banque : on coche'
+prouver $'V64V — la banque du chèque ne s\'imprime pas' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'p.cheque = { ...(b.banque ? { banque: b.banque } : {}),' $'p.cheque = { ...{},' $'le vendredi à la banque : on coche'
+prouver $'V64W — le bordereau ne s\'ouvre pas tout seul' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'          bordereau(id, done);\n          if (valide)' $'          if (valide)' $'le vendredi à la banque : on coche'
+prouver $'V64X — l\'effet perd le jour de sa remise' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'if (p.effet) p.effet = { ...p.effet, remisLe: v.date };' $'' $'le vendredi à la banque : on coche'
+prouver $'V64Y — un chèque décoché reste sur la remise corrigée' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'if (!b) return enMain(p);' $'if (!b) return;' $'le vendredi à la banque : on coche'
+prouver $'V64Z — « Annuler » ne remet pas la remise' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'if (v === undefined) delete r.p[k]; else r.p[k] = v;' $'if (v === undefined) delete r.p[k];' $'le vendredi à la banque : on coche'
+prouver $'V64ZA — deux remises pour un seul dépôt' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'p.remiseBanque = { id, le: v.date };' $'p.remiseBanque = { id: C.uid(), le: v.date };' $'le vendredi à la banque : on coche'
+prouver $'V64ZB — les chèques ne se disent pas en main' modules/socle/ecrans/entreprise/app-2.js \
+  $'${dansLaMain.length ? `${C.direLesCheques(dansLaMain)} en main' $'${false ? `${C.direLesCheques(dansLaMain)} en main' $'le vendredi à la banque : on coche'
+prouver $'V64ZC — la ligne du paiement ne dit pas sa remise' modules/socle/ecrans/entreprise/app-1.js \
+  $'${le ? `<div class="small muted">à la banque le <span' $'${false ? `<div class="small muted">à la banque le <span' $'depuis la facture : le chèque se remet'
+prouver $'V64ZD — un virement reste sur le bordereau' modules/socle/ecrans/entreprise/app-1.js \
+  $'{ delete cible.remiseBanque; delete cible.cheque; }' $'{ }' $'depuis la facture : le chèque se remet'
+prouver $'V64ZE — la banque du dernier chèque ne se propose pas' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'C.banqueDuDernierCheque(D(), c.clientId)' $'\'\'' $'depuis la facture : le chèque se remet'
+prouver $'V64ZF — le RIB qui manque ne se dit pas' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'${compte.rib ? \'\' : \' : son RIB' $'${compte ? \'\' : \' : son RIB' $'depuis la facture : le chèque se remet'
+prouver $'V64ZG — le chèque reste sur l\'ancien compte' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'if (C.compteTombe(D(), p) !== v.accountId) p.accountId = v.accountId;' $'' $'depuis la facture : le chèque se remet'
+prouver $'V64ZH — un chèque d\'un mois clôturé change de compte' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'clos = bouge.find(x => C.isClosedDate(D(), x.date))' $'clos = null' $'un mois clôturé garde ses comptes'
+prouver $'V64ZI — un chèque pointé change de compte' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'const pointe = bouge.find(x => x.pointe);' $'const pointe = null;' $'un mois clôturé garde ses comptes'
+prouver $'V64ZJ — qui lit les ventes peut défaire une remise' modules/socle/ecrans/entreprise/app-2.js \
+  $'          ...(enLecture(\'documents\') ? [] : [\n            { icon: \'modifier\', label: \'Modifier la remise…\', hint: \'Le jour, le compte' $'          ...(false ? [] : [\n            { icon: \'modifier\', label: \'Modifier la remise…\', hint: \'Le jour, le compte' $'un mois clôturé garde ses comptes'
+prouver $'V64ZK — une traite « déjà déposée » perd son jour' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'const effet = c.find(x => x.echeance);' $'const effet = null;' $'au téléphone : tout se touche'
+prouver $'V64ZL — « déjà déposés » ne retient rien' modules/tresorerie/ecrans/entreprise/remise.js \
+  $'p => { p.remiseBanque = { deja: true }; }' $'() => {}' $'au téléphone : tout se touche'
+prouver $'V64ZM — au doigt, le lien de la banque se rate' web/public/plateforme/liste.css \
+  $'#rm-deja { min-height: 44px; }' $'#rm-deja { min-height: 20px; }' $'au téléphone : tout se touche'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
