@@ -280,6 +280,8 @@ vaut pour tout le dépôt.*
     chaque achat (reste, statut, retenue de chaque règlement : `serveur/achats/`, un seul calcul pour
     les deux). La tenue des règlements (`serveur/reglements.ts`) et la lecture des paiements de la
     v10 (`serveur/v10/lecture.ts`) sont partagées par les ventes et les achats.
+    Le fichier TEJ des retenues du mois (1.390.416, `docs/achats.md`) : un certificat par règlement (`moteur/tej.ts`), le fichier et son dépôt
+    (`serveur/achats/tej.ts`, `achats.tej_depot`, 0305), les natures de retenue en règle (`retenue.natures`). Les écrans suivent.
   - **La paie** (brique 31, `docs/paie.md`) : chaque bulletin du dossier est RECALCULÉ par le
     serveur (`serveur/v10/paie.ts`) avec le barème et la situation du salarié qu'il a figés (une
     adaptation de `computePayslip`) et comparé montant par montant à l'écran ; tenu dans

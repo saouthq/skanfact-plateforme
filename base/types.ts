@@ -66,6 +66,7 @@ export interface BaseDeDonnees {
     modifie_le: Generated<Date>;
     revision: Generated<bigint>;
     seuil_retenue: bigint | null;
+    nature_rs: string | null;
   };
   'achats.reglement': {
     id: Generated<string>;
@@ -88,6 +89,26 @@ export interface BaseDeDonnees {
     rejet_de: string | null;
     effet_recu_le: string | null;
     deja_au_livre: Generated<boolean>;
+  };
+  'achats.tej_depot': {
+    id: Generated<string>;
+    entreprise: string;
+    mois: string;
+    acte: number;
+    nom: string;
+    contenu: string;
+    empreinte: string;
+    certificats: ColumnType<Json, string, string>;
+    nombre: number;
+    retenue: bigint;
+    etat: Generated<string>;
+    prepare_par: string;
+    prepare_le: Generated<Date>;
+    depose_le: string | null;
+    depose_par: string | null;
+    refuse_le: string | null;
+    refuse_par: string | null;
+    motif: string | null;
   };
   'cabinet.document': {
     id: Generated<string>;
@@ -2043,6 +2064,7 @@ export interface BaseDeDonnees {
     cree_le: Generated<Date>;
     modifie_le: Generated<Date>;
     ref_v10: string | null;
+    naissance: string | null;
   };
   'socle.transfert_propriete': {
     id: Generated<string>;

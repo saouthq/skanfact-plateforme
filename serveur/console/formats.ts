@@ -19,7 +19,8 @@ export const FORMATS: readonly Declare[] = [
   { code: 'signature', etat: 'simule', aVerifier: true, doc: 'docs/facture-electronique.md' },
   // La TTN : contre une TTN simulée (tests/ttn-simule.ts) tant que l'accès de test El Fatoora n'est pas là.
   { code: 'ttn', etat: 'simule', aVerifier: true, doc: 'docs/facture-electronique.md' },
-  // TEJ : le cahier des charges officiel n'a pas été relu ; SkanFact dit où établir l'attestation.
+  // TEJ : le cahier de septembre 2026 et ses schémas sont lus ; le serveur prépare le fichier du mois (1.390.416,
+  // serveur/achats/tej.ts), qu'aucun écran ne propose encore.
   { code: 'tej', etat: 'pas_encore', aVerifier: true, doc: 'docs/achats.md' },
   // La CNSS du trimestre : calculée salarié par salarié (moteur/paie.ts), sans fichier de dépôt.
   { code: 'cnss', etat: 'calcule', aVerifier: true, doc: 'docs/paie.md' },

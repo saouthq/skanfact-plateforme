@@ -38,6 +38,7 @@ export function texteDuRefus(e: { message?: string; texte?: unknown }): Texte | 
 const CHAMPS_DES_REFUS: Record<string, string> = {
   'base.entreprise.matricule_pris': 'matriculeFiscal',
   'base.cabinet.matricule_pris': 'matriculeFiscal',
+  'achats.tej.jour_du_depot': 'le',
 };
 export function champDuRefus(texte: Texte | string): string | null {
   return texte instanceof Texte ? CHAMPS_DES_REFUS[texte.cle] ?? null : null;

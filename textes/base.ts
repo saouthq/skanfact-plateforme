@@ -89,6 +89,8 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'ton rôle ne permet pas de voir la masse salariale', cle: 'base.paie.masse_interdite', fr: 'ton rôle ne permet pas de voir la masse salariale' },
   { base: 'une écriture validée ne se modifie pas : elle se contre-passe', cle: 'base.compta.validee', fr: 'une écriture validée ne se modifie pas : elle se contre-passe' },
   { base: 'une ligne appartient à l\'entreprise de son écriture', cle: 'base.compta.ligne_entreprise', fr: 'une ligne appartient à l\'entreprise de son écriture' },
+  { base: 'un fichier TEJ préparé ne se modifie pas : on en prépare un autre', cle: 'base.achats.tej_fige', fr: 'un fichier TEJ préparé ne se modifie pas : on en prépare un autre' },
+  { base: 'un fichier TEJ passe de préparé à déposé, puis à refusé', cle: 'base.achats.tej_passage', fr: 'un fichier TEJ passe de préparé à déposé, puis à refusé' },
   { base: 'une écriture a au moins deux lignes', cle: 'base.compta.deux_lignes', fr: 'une écriture a au moins deux lignes' },
   { base: 'une écriture est équilibrée : ses débits égalent ses crédits', cle: 'base.compta.equilibre', fr: 'une écriture est équilibrée : ses débits égalent ses crédits' },
   { base: 'valider une période est réservé au propriétaire, à l\'administrateur et à la comptabilité interne', cle: 'base.compta.valider_interdit', fr: 'valider une période est réservé au propriétaire, à l\'administrateur et à la comptabilité interne' },

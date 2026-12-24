@@ -95,6 +95,9 @@ export const POLITIQUE_LECTURE_SEULE: Record<string, Politique> = {
   'caisse.code_responsable.poser': 'ouvert',
   // La lecture d'une facture d'achat en photo crée un achat.
   'achats.facture.lire': 'ferme',
+  // (1.390.416) Le fichier TEJ des retenues déjà opérées : la loi le demande pour ce qui est déjà payé.
+  'achats.tej.preparer': 'ouvert',
+  'achats.tej.deposer': 'ouvert',
   // La paie : comme le dossier, l'écran retient la création.
   'paie.dossier.modifier': 'ouvert',
   // La comptabilité et les déclarations : ce que la loi demande pour l'activité passée ne se ferme jamais (07 : aucune

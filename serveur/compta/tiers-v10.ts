@@ -5,9 +5,7 @@
 
 import { requetes, type Transaction } from '../base.ts';
 import { estObjet } from '../v10/lecture.ts';
-import { adresseImprimee } from '../v10/teif.ts';
-
-const texteOuNul = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
+import { ficheDuTiers } from '../v10/fiche-tiers.ts';
 
 export async function ficheDuTiersV10(tx: Transaction, entreprise: string, sorte: 'client' | 'fournisseur', ref: string): Promise<string | null> {
   if (!ref) return null;
@@ -21,14 +19,9 @@ export async function ficheDuTiersV10(tx: Transaction, entreprise: string, sorte
   const objet = await db.selectFrom('socle.dossier_v10').select('contenu').where('entreprise', '=', entreprise)
     .where('collection', '=', sorte === 'client' ? 'clients' : 'suppliers').where('cle', '=', ref).executeTakeFirst();
   if (!objet || !estObjet(objet.contenu)) return null;
-  const t = objet.contenu;
-  const identifiant = texteOuNul(t.matricule, 40);
-  const fiche = {
-    raison_sociale: texteOuNul(t.name, 300) ?? '—', identifiant, type_identifiant: identifiant ? 'matricule' : null,
-    adresse: texteOuNul(adresseImprimee(t), 1000), email: texteOuNul(t.email, 300), telephone: texteOuNul(t.phone, 40),
-  };
+  const fiche = ficheDuTiers(sorte, objet.contenu);
   // Deux envois simultanés pour le même tiers neuf : le second retrouve la fiche du premier (contrainte tiers_ref_v10).
-  await db.insertInto('socle.tiers').values({ entreprise, nature: 'societe', ...fiche, pays: 'TN', roles: [role], ref_v10: ref })
+  await db.insertInto('socle.tiers').values({ entreprise, ...fiche, pays: 'TN', roles: [role], ref_v10: ref })
     .onConflict((oc) => oc.columns(['entreprise', 'ref_v10']).where((eb) => eb.not(eb('ref_v10', 'is', null))).doNothing()).execute();
   return (await db.selectFrom('socle.tiers').select('id').where('entreprise', '=', entreprise).where('ref_v10', '=', ref).executeTakeFirst())?.id ?? null;
 }

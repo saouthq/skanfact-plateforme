@@ -35,7 +35,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | ~~Plusieurs adresses~~ (1.390.412) et ~~contacts par client~~ (1.390.413) | utile | petit |
 | | Relancer tout le monde en un clic | utile | moyen |
 | Banque et déclarations | Du relevé de banque à la facture | bloquant | moyen |
-| | Le fichier TEJ des retenues | bloquant | gros |
+| | Le fichier TEJ des retenues (le calcul et le fichier : 1.390.416 ; restent les écrans, à dessiner d'abord) | bloquant | gros |
 | | Les papiers pour la banque : ~~le bordereau de remise de chèques~~ (1.390.410), ~~l'ordre de virement des fournisseurs~~ (1.390.411) | utile | petit |
 | | Le relevé en PDF ou en photo | utile | moyen |
 | | Un compte en dollars ou en euros | utile | gros |

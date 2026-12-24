@@ -17,6 +17,7 @@ import { ClasseurIllisible, lireClasseur, type Classeur } from '../import/classe
 import { appliquerPlan, lignesDuDocument, planDuClasseur, propositionDuDocument, type Proposition } from './import-ia.ts';
 import { DELAI_IA_MS, echecDeLecture, issueDe, noterLectureIA, propositionDeLIA, type IssueIA, type ReponseIA } from './lecture-ia.ts';
 import { moduleOuvertPour } from '../modules-pilotes.ts';
+import { fichierPrepare, MOIS, noterDepot, preparerFichier, vueDuMois } from './tej.ts';
 import './textes.ts';
 
 const LIMITE_MAX = 200;
@@ -322,6 +323,50 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
     },
   });
 
+  // (1.390.416) Les retenues sur TEJ (serveur/achats/tej.ts) : le mois et ses fichiers, en préparer un, le reprendre, noter son dépôt.
+  const moisFaux = (m: string | undefined) => (MOIS.test(m ?? '') ? null : { statut: 400, corps: { motif: motif('commun.champ_invalide', { champ: 'mois', raison: 'AAAA-MM' }), champ: 'mois' } });
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/achats/tej/:mois', geste: 'achats.tej.voir', instantane: true,
+    traiter: async ({ params }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      return moisFaux(params.mois) ?? { corps: await vueDuMois(tx, params.entreprise ?? '', params.mois ?? '') };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/entreprises/:entreprise/achats/tej/:mois/preparer', geste: 'achats.tej.preparer',
+    traiter: async ({ params, qui }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const entreprise = params.entreprise ?? '', mois = params.mois ?? '', faux = moisFaux(mois);
+      if (faux) return faux;
+      if (!qui?.utilisateur) return { statut: 403, corps: { motif: motif('commun.connexion_requise'), bouton: null } };
+      const depot = await preparerFichier(tx, entreprise, qui.utilisateur, mois);
+      return { statut: 201, corps: { depot, ...await vueDuMois(tx, entreprise, mois) } };
+    },
+  });
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/achats/tej/depots/:depot', geste: 'achats.tej.voir',
+    traiter: async ({ params }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const f = uuid.safeParse(params.depot).success ? await fichierPrepare(tx, params.entreprise ?? '', params.depot ?? '') : null;
+      return f ? { corps: { nom: f.nom, mois: f.mois, contenu: f.contenu } } : { statut: 404, corps: { motif: motif('commun.introuvable') } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/entreprises/:entreprise/achats/tej/depots/:depot', geste: 'achats.tej.deposer',
+    corps: z.discriminatedUnion('etat', [
+      z.object({ etat: z.literal('depose'), le: z.iso.date() }),
+      z.object({ etat: z.literal('refuse'), motif: z.string().trim().max(500).optional() }),
+      z.object({ etat: z.literal('prepare') }),
+    ]),
+    traiter: async ({ params, corps, qui }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const entreprise = params.entreprise ?? '';
+      if (!qui?.utilisateur) return { statut: 403, corps: { motif: motif('commun.connexion_requise'), bouton: null } };
+      const mois = uuid.safeParse(params.depot).success
+        ? await noterDepot(tx, entreprise, qui.utilisateur, params.depot ?? '', corps.etat === 'refuse' ? { etat: 'refuse', motif: corps.motif || null } : corps) : null;
+      return mois ? { corps: await vueDuMois(tx, entreprise, mois) } : { statut: 404, corps: { motif: motif('commun.introuvable') } };
+    },
+  });
   return routes;
 }
 

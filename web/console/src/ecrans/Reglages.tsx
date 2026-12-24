@@ -151,7 +151,7 @@ const cleDeRegle = (r: Regle) => r.code.replace('.', '_');
 const nomDeRegle = (r: Regle) => (r.valeurLue.connue ? sansTomber(() => titre(`${K}.r.nom.${cleDeRegle(r)}`), r.code) : r.code);
 // Un taux se dit « 1 % », un montant « 1,000 DT » : le serveur rend le texte dans son unité, l'écran ne la devine pas.
 const valeurDeRegleDite = (r: Regle) => {
-  const v = r.valeurLue.texte.trim().endsWith('%') ? r.valeurLue.texte.replace('.', ',').replace(' %', '\u00a0%') : montant(r.valeurLue.texte);
+  const v = r.valeurLue.texte.trim().endsWith('%') ? r.valeurLue.texte.replace(/(\d)\.(\d)/g, '$1,$2').replaceAll(' %', '\u00a0%') : montant(r.valeurLue.texte);
   return sansTomber(() => dire(`${K}.r.valeur.${cleDeRegle(r)}`, { valeur: v }), v);
 };
 // Sous le titre d'une fenêtre : le nom de la règle ET son code (le code seul, pour une règle qu'on ne sait pas nommer).

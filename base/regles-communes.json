@@ -22,5 +22,21 @@
     "valeur": 10000,
     "debut": "2023-01-01",
     "source": "FODEC (Fonds de développement de la compétitivité industrielle) : 1 % (10 000 millionièmes) du chiffre d'affaires hors TVA des produits que l'entreprise fabrique, dû par les industriels. À VÉRIFIER avec un comptable : le texte, l'assiette (HT après remise), l'entrée dans la base de la TVA et la date d'effet."
+  },
+  {
+    "code": "retenue.natures",
+    "valeur": [
+      { "code": "honoraires", "libelle": "Honoraires (régime réel)", "tej": "RS2_000002", "taux": 30000 },
+      { "code": "honoraires-forfait", "libelle": "Honoraires (régime du forfait d'assiette), commissions, courtages", "tej": "RS2_000001", "taux": 100000 },
+      { "code": "loyer", "libelle": "Loyer", "tej": "RS1_000002", "taux": 100000 },
+      { "code": "loyer-hotel", "libelle": "Loyer d'un hôtel", "tej": "RS1_000001", "taux": 50000 },
+      { "code": "artiste", "libelle": "Artistes et droits d'auteur", "tej": "RS2_000004", "taux": 50000 },
+      { "code": "travail-occasionnel", "libelle": "Travail occasionnel", "tej": "RS10_000004", "taux": 150000 },
+      { "code": "achat", "libelle": "Achat de 1 000 DT ou plus", "tej": "RS7_000001", "taux": 15000 },
+      { "code": "achat-is15", "libelle": "Achat à une société imposée à 15 %", "tej": "RS7_000002", "taux": 10000 },
+      { "code": "achat-is10", "libelle": "Achat à une société imposée à 10 %, ou à une personne qui déduit les deux tiers", "tej": "RS7_000003", "taux": 5000 }
+    ],
+    "debut": "2026-01-01",
+    "source": "Natures de retenue à la source, leurs codes TEJ et leurs taux (millionièmes) : cahier des charges « Retenues à la source » de la plateforme TEJ, septembre 2026, table des opérations (jibaya.tn). À VÉRIFIER avec un comptable : le classement d'une dépense dans sa nature, et les natures absentes de cette liste."
   }
 ]

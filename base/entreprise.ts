@@ -77,6 +77,8 @@ export const CLASSEMENT: Record<string, Classe> = {
   'achats.piece': { classe: 'entreprise' },
   'achats.ligne': { classe: 'entreprise' },
   'achats.reglement': { classe: 'entreprise' },
+  // 1.390.416 — les fichiers TEJ préparés et déposés (0305) : ce que l'entreprise a déclaré, elle le garde.
+  'achats.tej_depot': { classe: 'entreprise' },
   // La paie (0014) : les salariés et leurs bulletins, chacun avec le barème qui l'a calculé.
   'paie.salarie': { classe: 'entreprise' },
   'paie.bulletin': { classe: 'entreprise' },

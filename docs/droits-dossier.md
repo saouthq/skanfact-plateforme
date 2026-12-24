@@ -115,8 +115,8 @@ Test : `tests/web/menu-role.test.ts` (Karim, commercial ; Leila, paie), 4 preuve
 - Faits ensuite (brique 102 bis) : supprimer une pièce de vente, une fiche client, fournisseur ou salarié, un achat ;
   enregistrer un achat. Restent les gestes plus rares (un contrat récurrent, un modèle, une affaire…) : même garde à
   poser (`enLecture`, `refusLecture`).
-- **TEJ** (attestations de retenue, `05` § 3.3) : le cahier des charges officiel (TEJ-CCT-RS-V2.0) est publié sur
-  jibaya.tn, inaccessible depuis la session de travail : le format reste **À VÉRIFIER** avant d'écrire le fichier.
+- **TEJ** (attestations de retenue, `05` § 3.3) : fait côté serveur (1.390.416). Le cahier des charges officiel et ses schémas ont été lus le
+  24/12/2026 ; le fichier du mois se prépare et se note déposé (`docs/achats.md`, « Les retenues sur TEJ »). Restent les écrans.
 - **Une page neuve de la v10** doit déclarer ses parties dans `PARTIES_DES_PAGES`, sinon elle s'ouvre pour tous.
 - L'accueil d'une personne qui ne voit pas les ventes : fait (brique 111, l'accueil selon le rôle).
 - **Les autres éditeurs** : l'écran refuse avant le geste pour le catalogue et les Paramètres ; pour les autres

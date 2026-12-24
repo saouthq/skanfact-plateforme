@@ -15,6 +15,14 @@ export const GESTES_ACHATS: Geste[] = [
   // lecture ne range rien, mais elle prépare un achat ; c'est une création (une licence expirée la bloque).
   { code: 'achats.facture.lire', module: 'achats', ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui' } },
+  // (1.390.416) Le fichier TEJ du mois : le lire comme les livres ; le préparer et noter son dépôt, à qui prépare les
+  // déclarations (le cabinet, si son mandat porte « déclarations » : la même règle que compta.peut_declarer dans la base).
+  { code: 'achats.tej.voir', module: 'achats', ecrit: false, perimetre: ['comptabilite'], horsCle: true,
+    roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui', supervision: 'voir', revision: 'voir', saisie: 'voir', lecture: 'voir' } },
+  { code: 'achats.tej.preparer', module: 'achats', ecrit: true, perimetre: ['declarations'], horsCle: true,
+    roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui', supervision: 'oui', revision: 'oui' } },
+  { code: 'achats.tej.deposer', module: 'achats', ecrit: true, perimetre: ['declarations'], horsCle: true,
+    roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui', supervision: 'oui', revision: 'oui' } },
 ];
 
 let declares = false;

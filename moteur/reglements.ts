@@ -25,6 +25,9 @@ export type RetenueAuFil = {
   ajustements: Map<string, bigint>;  // ce qu'une pièce liée posée après un règlement régularise, à SA date
   due: bigint;                       // la retenue que la facture porte encore, pièces liées déduites
   operee: bigint;                    // celle déjà née des règlements
+  // Où en était la pièce à chaque date, dans l'ordre : le versé cumulé et le net dû à ce moment-là. Le certificat de
+  // retenue en tire l'assiette de CE règlement (moteur/tej.ts), sans refaire l'ordre des dates de son côté.
+  etapes: { cle: string; lie: boolean; cumul: bigint; netDu: bigint; due: bigint }[];
 };
 
 // La retenue au fil des règlements. Chaque règlement opère la part qui porte la retenue reconnue au
@@ -41,7 +44,7 @@ export function retenueAuFil(net: bigint, brut: bigint, liees: PieceLiee[], regl
   // Par date ; le même jour, les pièces liées d'abord ; puis dans l'ordre donné.
   evenements.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || (a.lie === b.lie ? a.i - b.i : a.lie ? -1 : 1));
   let netDu = net, brutDu = brut, cumul = 0n, reconnu = 0n;
-  const parts = new Map<string, bigint>(), ajustements = new Map<string, bigint>();
+  const parts = new Map<string, bigint>(), ajustements = new Map<string, bigint>(), etapes: RetenueAuFil['etapes'] = [];
   const cible = () => {
     const due = brutDu - netDu;
     if (due === 0n || cumul <= 0n) return 0n;
@@ -51,10 +54,11 @@ export function retenueAuFil(net: bigint, brut: bigint, liees: PieceLiee[], regl
     if (x.lie) { netDu -= x.net ?? 0n; brutDu -= x.brut ?? 0n; } else cumul += x.montant ?? 0n;
     const c = cible(), d = c - reconnu;
     reconnu = c;
+    etapes.push({ cle: x.cle, lie: x.lie, cumul, netDu, due: brutDu - netDu });
     if (!x.lie) parts.set(x.cle, d);
     else if (d !== 0n) ajustements.set(x.cle, (ajustements.get(x.cle) ?? 0n) + d);
   }
-  return { parts, ajustements, due: brutDu - netDu, operee: reconnu };
+  return { parts, ajustements, due: brutDu - netDu, operee: reconnu, etapes };
 }
 
 export type SoldeFacture = { credite: bigint; paye: bigint; reste: bigint };

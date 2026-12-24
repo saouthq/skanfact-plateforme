@@ -18,7 +18,7 @@ import { regle } from '../regles.ts';
 import { REGLEMENTS_ACHATS, tenirReglements } from '../reglements.ts';
 import { tracer } from '../trace.ts';
 import { aVraimentChange, deviseV10, estJour, estObjet, exact, jourPlausible, lirePaiements, objetDuDossier, PLAFOND_UNITES, texteOuNul, type ChangementLu, type Json } from './lecture.ts';
-import { adresseImprimee } from './teif.ts';
+import { ficheDuTiers } from './fiche-tiers.ts';
 import './textes.ts';
 
 const NATURES: NatureAchat[] = ['facture', 'depense', 'avoir', 'acompte'];
@@ -37,18 +37,14 @@ const nomDe = (p: Json) => (typeof p.number === 'string' && p.number.trim() !== 
 // la v10 ne retire qu'un fournisseur sans achat, et la trace peut encore le nommer.
 async function ficheFournisseur(tx: Transaction, entreprise: string, ref: string, s: Json): Promise<string> {
   const db = requetes(tx);
-  const identifiant = String(s.matricule ?? '').trim().slice(0, 40) || null;
-  const fiche = {
-    raison_sociale: String(s.name ?? '').trim().slice(0, 300) || '—', identifiant, type_identifiant: identifiant ? 'matricule' : null,
-    adresse: texteOuNul(adresseImprimee(s), 1000), email: texteOuNul(s.email, 300), telephone: texteOuNul(s.phone, 40),
-  };
+  const fiche = ficheDuTiers('fournisseur', s);
   const deja = await db.selectFrom('socle.tiers').select(['id', 'roles']).where('entreprise', '=', entreprise).where('ref_v10', '=', ref).executeTakeFirst();
   if (deja) {
     const roles = deja.roles.includes('fournisseur') ? deja.roles : [...deja.roles, 'fournisseur'];
     await db.updateTable('socle.tiers').set({ ...fiche, roles, modifie_le: new Date() }).where('id', '=', deja.id).execute();
     return deja.id;
   }
-  return (await db.insertInto('socle.tiers').values({ entreprise, nature: 'societe', ...fiche, pays: 'TN', roles: ['fournisseur'], ref_v10: ref })
+  return (await db.insertInto('socle.tiers').values({ entreprise, ...fiche, pays: 'TN', roles: ['fournisseur'], ref_v10: ref })
     .returning('id').executeTakeFirstOrThrow()).id;
 }
 
@@ -56,7 +52,7 @@ async function ficheFournisseur(tx: Transaction, entreprise: string, ref: string
 type AchatLu = {
   nature: NatureAchat; fournisseur: string | null; numero: string | null; date: string; echeance: string | null;
   devise: string; decimales: number; cours: bigint | null; tauxRetenue: bigint; seuilRetenue: bigint | null; frais: bigint; tvaRecuperable: boolean;
-  objet: string | null; categorie: string | null; lie: string | null;
+  objet: string | null; categorie: string | null; lie: string | null; natureRetenue: string | null;
   lignes: { designation: string; quantite: bigint; prixUnitaire: bigint; tauxTva: bigint; destination: Destination; nonDeductible: boolean; ttcTicket: bigint | null }[];
 };
 
@@ -124,6 +120,8 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
     tvaRecuperable: typeof p.tvaRecuperable === 'boolean' ? p.tvaRecuperable : recuperableParDefaut,
     objet: texteOuNul(p.subject, 500), categorie: texteOuNul(p.category, 200),
     lie: typeof p.achatLie === 'string' && p.achatLie !== '' ? p.achatLie : null,
+    // (1.390.416) Ce qu'on a payé, pour le fichier TEJ : le code d'une nature de la règle `retenue.natures`.
+    natureRetenue: texteOuNul(p.natureRS, 40),
     lignes,
   };
 }
@@ -153,7 +151,7 @@ async function tenirAchat(tx: Transaction, entreprise: string, utilisateur: stri
   const champs = {
     nature: a.nature, fournisseur: a.fournisseur, numero_fournisseur: a.numero, date_piece: a.date, echeance: a.echeance,
     devise: a.devise, cours: a.cours, taux_retenue: a.tauxRetenue, seuil_retenue: a.seuilRetenue, frais: a.frais, tva_recuperable: a.tvaRecuperable,
-    objet: a.objet, categorie: a.categorie,
+    objet: a.objet, categorie: a.categorie, nature_rs: a.natureRetenue,
     // Le rattachement se pose ensuite, quand toutes les pièces de l'envoi existent.
     lie: null,
     total_ht: t.totalHT, total_tva: t.totalTVA, tva_deductible: t.tvaDeductible, total_ttc: t.totalTTC, retenue: t.retenue, net_a_payer: t.netAPayer,

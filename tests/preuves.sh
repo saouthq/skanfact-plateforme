@@ -41931,6 +41931,166 @@ prouver $'V69ZK — cocher un client ne reprend pas ce qui lui manque' modules/s
 prouver $'V69ZL — au téléphone, les cases se ratent au doigt' web/public/plateforme/echeances.css \
   $'  #modal-root .dmo-ct, #modal-root .dmo-i { min-height: 44px; }\n' $'' $'du menu des Messages, tout se lit et se touche'
 
+# ── Les certificats de retenue et le fichier TEJ, le moteur (1.390.416 ; docs/achats.md) ──
+prouver $'V70A — un paiement partiel déclare toute la facture' moteur/tej.ts \
+  $': diviserArrondi(ht * e.cumul, e.netDu)]' $': ht]' $'payée en deux fois, à cheval'
+prouver $'V70B — un certificat ne tombe pas juste au millime' moteur/tej.ts \
+  $'if (auTaux(ttc, tauxRetenue) === retenue) return' $'if (ttc > 0n) return' $'2 000 factures tirées au hasard'
+prouver $'V70C — les lignes d\'un certificat ne font pas sa retenue' moteur/tej.ts \
+  $'  grosse.retenue += retenue - parts' $'  grosse.retenue += 0n * retenue + 0n * parts' $'2 000 factures tirées au hasard'
+prouver $'V70D — l\'avoir d\'une ligne à 7 % rogne aussi la ligne à 19 %' moteur/tej.ts \
+  $'  if (simple) {' $'  if (simple && !tete) {' $'un avoir retire ses propres taux de TVA'
+prouver $'V70E — un acompte jamais retenu réduit quand même l\'assiette' moteur/tej.ts \
+  $'p.totaux.retenue > 0n && ' $'' $'un acompte trop petit pour être retenu'
+prouver $'V70F — un avoir sans retenue réduit l\'assiette, pas la retenue' moteur/tej.ts \
+  $' && p.tauxRetenue === tete.tauxRetenue' $'' $'un avoir retire ses propres taux de TVA'
+prouver $'V70G — un avoir du même mois laisse un certificat faux' moteur/tej.ts \
+  $'for (let i = parts.length - 1; i >= 0 && retenue !== 0n; i--)' $'for (let i = -1; i >= 0 && retenue !== 0n; i--)' $'un avoir avant le paiement réduit l\'assiette'
+prouver $'V70H — un avoir plus gros que le dernier règlement s\'arrête à lui' moteur/tej.ts \
+  $'      else if (p.retenue > 0n) {' $'      else if (p.retenue < 0n) {' $'un avoir avant le paiement réduit l\'assiette'
+prouver $'V70I — l\'avoir d\'un autre mois disparaît sans un mot' moteur/tej.ts \
+  $'    if (retenue !== 0n) regularisations.push(' $'    if (retenue === 1n) regularisations.push(' $'un avoir avant le paiement réduit l\'assiette'
+prouver $'V70J — un règlement compte dans tous les mois' moteur/tej.ts \
+  $'if (reglement?.date.startsWith(mois)) parts.push' $'if (reglement) parts.push' $'payée en deux fois, à cheval'
+prouver $'V70K — un acompte se range à sa date, pas à l\'origine' moteur/tej.ts \
+  $'date: p.nature === \'acompte\' ? \'\' : p.date' $'date: p.date' $'2 000 factures tirées au hasard'
+prouver $'V70L — un fournisseur étranger part comme un résident' moteur/tej.ts \
+  $'!beneficiaire.resident ? \'etranger\' : ' $'' $'ce qui ne peut pas entrer au fichier se dit'
+prouver $'V70M — une facture en euros part en millimes d\'euro' moteur/tej.ts \
+  $'piece.devise.code !== TND.code ? \'devise\' : null' $'null' $'ce qui ne peut pas entrer au fichier se dit'
+prouver $'V70N — un remboursement reçu augmente la retenue du mois' moteur/tej.ts \
+  $'const sens = piece.nature === \'avoir\' ? -1n : 1n;' $'const sens = 1n;' $'ce qui ne peut pas entrer au fichier se dit'
+prouver $'V70O — un taux de TVA que le cahier n\'a pas part quand même' moteur/tej.ts \
+  $' && [...p.ht].every(([taux, ht]) => ht === 0n || TAUX_TVA.includes(taux))' $'' $'ce qui ne peut pas entrer au fichier se dit'
+prouver $'V70P — un taux de retenue à trois décimales s\'arrondit' moteur/tej.ts \
+  $'const ecrivable = piece.tauxRetenue % 100n === 0n && ' $'const ecrivable = ' $'ce qui ne peut pas entrer au fichier se dit'
+prouver $'V70Q — un certificat impossible à écrire s\'efface' moteur/tej.ts \
+  $'motif: \'calcul\', retenue }); continue; }' $'motif: \'calcul\', retenue: 0n }); continue; }' $'ce qui ne peut pas entrer au fichier se dit'
+prouver $'V70R — l\'acompte réclame sa nature alors que la facture la dit' moteur/tej.ts \
+  $'piece.objet ?? tete.objet' $'piece.objet' $'un acompte a son certificat, au jour où il est versé'
+prouver $'V70S — la nature oubliée ne se réclame pas' moteur/tej.ts \
+  $'        if (!nature) quoi.unshift(\'nature\');\n' $'' $'ce qui manque à une fiche se nomme'
+prouver $'V70T — un nom sans lettre latine passe' moteur/tej.ts \
+  $'  if (!/[A-Za-z]/.test(texteTej(b.nom))) m.push(\'nom\');\n' $'  if (!b.nom.trim()) m.push(\'nom\');\n' $'ce qui manque à une fiche se nomme'
+prouver $'V70U — la personne ou la société ne se demande pas' moteur/tej.ts \
+  $'    else if (!b.personne) m.push(\'personne\');\n' $'' $'ce qui manque à une fiche se nomme'
+prouver $'V70V — une carte d\'identité de trois chiffres passe' moteur/tej.ts \
+  $'    if (chiffres(b.cin).length !== 8) m.push(\'cin\');\n' $'' $'ce qui manque à une fiche se nomme'
+prouver $'V70W — une adresse e-mail avec « -- » passe' moteur/tej.ts \
+  $' || b.courriel.includes(\'--\')' $'' $'ce qui manque à une fiche se nomme'
+prouver $'V70X — un taux qui n\'est pas celui de la nature ne se signale pas' moteur/tej.ts \
+  $'if (nature && nature.taux !== piece.tauxRetenue)' $'if (nature && nature.taux === piece.tauxRetenue)' $'ce qui manque à une fiche se nomme'
+prouver $'V70Y — l\'année du certificat est celle du paiement' moteur/tej.ts \
+  $'annee: piece.date.slice(0, 4)' $'annee: date.slice(0, 4)' $'une facture de décembre payée en janvier'
+prouver $'V70Z — la date limite tombe le 28 du mois qui suit' moteur/tej.ts \
+  $'Date.UTC(a, m + 1, 0)' $'Date.UTC(a, m, 28)' $'se dépose avant la fin du mois'
+prouver $'V70ZA — les certificats sortent dans le désordre' moteur/tej.ts \
+  $'  certificats.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.reference < b.reference ? -1 : 1));\n' $'' $'un par règlement, au millime'
+prouver $'V70ZB — la TVA à 7 % se déclare à 19 %' moteur/tej.ts \
+  $'[\'TauxTVA\', pourCent(o.tauxTva)]' $'[\'TauxTVA\', pourCent(190_000n)]' $'un premier dépôt passe le schéma officiel'
+prouver $'V70ZC — 1,5 % s\'écrit 1' moteur/tej.ts \
+  $'${reste ? `.${reste}` : \'\'}' $'' $'un premier dépôt passe le schéma officiel'
+prouver $'V70ZD — une personne sans matricule part comme une société' moteur/tej.ts \
+  $'[\'TypeIdentifiant\', \'2\']' $'[\'TypeIdentifiant\', \'1\']' $'un premier dépôt passe le schéma officiel'
+prouver $'V70ZE — la date de naissance s\'écrit à l\'envers' moteur/tej.ts \
+  $'[\'DateNaissance\', jourTej(b.naissance)]' $'[\'DateNaissance\', b.naissance]' $'un premier dépôt passe le schéma officiel'
+prouver $'V70ZF — un premier dépôt annule un certificat' moteur/tej.ts \
+  $'  if (acte === 0 && (modifier.length || annuler.length)) throw new Error(\'un premier dépôt ne modifie ni n\\\'annule rien\');\n' $'' $'un rectificatif ajoute, modifie et annule'
+prouver $'V70ZG — un certificat incomplet part quand même' moteur/tej.ts \
+  $'  if (!c.tej || !c.operations.length || manquesDuBeneficiaire(b).length) throw' $'  if (!c.operations.length) throw' $'un rectificatif ajoute, modifie et annule'
+prouver $'V70ZH — un fichier vide se prépare' moteur/tej.ts \
+  $'  if (!ajouter.length && !modifier.length && !annuler.length) throw new Error(\'un fichier sans certificat ne se dépose pas\');\n' $'' $'un rectificatif ajoute, modifie et annule'
+prouver $'V70ZI — les accents partent dans le fichier' moteur/tej.ts \
+  $'.replace(/\\p{M}/gu, \'\')' $'' $'un texte se nettoie, un matricule'
+prouver $'V70ZJ — deux tirets de suite partent dans le fichier' moteur/tej.ts \
+  $'.replace(/-{2,}/g, \'-\')' $'' $'un texte se nettoie, un matricule'
+prouver $'V70ZK — un matricule sans sa suite n\'est pas reconnu' moteur/tej.ts \
+  $'matriculeSansSuite(s) ? s.toUpperCase().replace(/[^0-9A-Z]/g, \'\') : \'\'' $'\'\'' $'un texte se nettoie, un matricule'
+prouver $'V70ZL — les étapes d\'une facture perdent le versé' moteur/reglements.ts \
+  $'etapes.push({ cle: x.cle, lie: x.lie, cumul, netDu,' $'etapes.push({ cle: x.cle, lie: x.lie, cumul: netDu, netDu,' $'payée en deux fois, à cheval'
+
+# (1.390.416) Le fichier TEJ du mois, au serveur (serveur/achats/tej.ts, base 0305), et ce qui a changé depuis son dépôt.
+prouver $'V70ZM — un téléphone changé ne demande pas de rectificatif' moteur/tej.ts \
+  $'c.adresse, c.courriel, c.telephone, c.personne' $'c.adresse, c.courriel, c.personne' $'un certificat a changé quand le fichier le dirait autrement'
+prouver $'V70ZN — une date de naissance changée ne demande pas de rectificatif' moteur/tej.ts \
+  $'c.matricule, c.cin, c.naissance,\n' $'c.matricule, c.cin,\n' $'un certificat a changé quand le fichier le dirait autrement'
+prouver $'V70ZO — un numéro de facture corrigé demande un rectificatif pour rien' moteur/tej.ts \
+  $'JSON.stringify([c.date, c.annee,' $'JSON.stringify([c.numero, c.date, c.annee,' $'un certificat a changé quand le fichier le dirait autrement'
+prouver $'V70ZP — un certificat annulé reste connu' moteur/tej.ts \
+  $'    for (const r of f.annuler) connus.delete(r);\n' $'' $'un règlement de plus s\'ajoute'
+prouver $'V70ZQ — un certificat modifié repart de sa première version' moteur/tej.ts \
+  $'[...f.ajouter, ...f.modifier]' $'f.ajouter' $'un règlement de plus s\'ajoute'
+prouver $'V70ZR — un règlement retiré ne s\'annule pas' moteur/tej.ts \
+  $'annuler: [...connus.values()].filter((c) => !actuels.has(c.reference)),' $'annuler: [],' $'un règlement de plus s\'ajoute'
+prouver $'V70ZS — une profession libérale passe pour une société' moteur/tej.ts \
+  $'/^[PC]$/.test(entier' $'/^C$/.test(entier' $'un matricule dit s\'il est celui'
+prouver $'V70ZT — un matricule absent demande aussi « société ou personne »' moteur/tej.ts \
+  $'[\'matricule\' as const] : d.personne' $'[\'matricule\' as const, \'personne\' as const] : d.personne' $'un mois à venir, une société sans matricule'
+prouver $'V70ZU — un mois à venir se prépare' serveur/achats/tej.ts \
+  $'  if (`${mois}-01` > aujourdhuiATunis()) throw new Refus(\'achats.tej.a_venir\', { valeurs: { mois: quand } });\n' $'' $'un mois à venir, une société sans matricule'
+prouver $'V70ZV — des natures absentes se taisent' serveur/achats/tej.ts \
+  $'  if (!natures?.length) throw new Refus(\'achats.tej.natures_absentes\');\n' $'' $'un mois à venir, une société sans matricule'
+prouver $'V70ZW — la fiche de la société ne sert pas' serveur/achats/tej.ts \
+  $'(typeof fiche?.matricule === \'string\' && fiche.matricule.trim()) || e?.matricule_fiscal' $'e?.matricule_fiscal' $'un mois à venir, une société sans matricule'
+prouver $'V70ZX — un certificat incomplet se prépare' serveur/achats/tej.ts \
+  $'  if (m.manques.length) {\n' $'  if (m.manques.length > 9) {\n' $'un renseignement qui manque se dit à son certificat'
+prouver $'V70ZY — la nature dite sur l\'achat se perd' serveur/v10/achats.ts \
+  $'natureRetenue: texteOuNul(p.natureRS, 40),' $'natureRetenue: null,' $'un renseignement qui manque se dit à son certificat'
+prouver $'V70ZZ — un fichier refait s\'ajoute à l\'autre' serveur/achats/tej.ts \
+  $'  if (attend) await db.deleteFrom(\'achats.tej_depot\').where(\'id\', \'=\', attend.id).execute();\n' $'' $'le fichier préparé passe le schéma officiel'
+prouver $'V71A — un fichier préparé ne laisse pas de trace' serveur/achats/tej.ts \
+  $'  await tracer(tx, entreprise, \'achats.tej.preparer\', { type: \'tej\', id }, attend ? enTrace(attend) : null, { nom, nombre, retenue: m.total.retenue });\n' $'' $'le fichier préparé passe le schéma officiel'
+prouver $'V71B — un règlement retiré puis remis demande un rectificatif' serveur/achats/tej.ts \
+  $'cle: r.ref_v10 ?? r.id,' $'cle: r.id,' $'déposé, il ne se prépare plus tant que rien'
+prouver $'V71C — un mois déjà déposé dit qu\'il n\'y a rien' serveur/achats/tej.ts \
+  $'  if (rien && dernier) throw' $'  if (rien && dernier && !dernier) throw' $'déposé, il ne se prépare plus tant que rien'
+prouver $'V71D — un rectificatif redit tout le mois' serveur/achats/tej.ts \
+  $'acte: dernier ? 1 : 0, ajouter: change.ajouter, modifier: change.modifier,' $'acte: dernier ? 1 : 0, ajouter: m.certificats, modifier: change.modifier,' $'déposé, il ne se prépare plus tant que rien'
+prouver $'V71E — un dépôt se note pour demain' serveur/achats/tej.ts \
+  $'note.le > aujourdhui || ' $'' $'déposé, il ne se prépare plus tant que rien'
+prouver $'V71F — un dépôt se note avant que le fichier existe' serveur/achats/tej.ts \
+  $' || note.le < aujourdhuiATunis(d.prepare_le)' $'' $'déposé, il ne se prépare plus tant que rien'
+prouver $'V71G — le jour refusé ne montre pas son champ' serveur/erreurs.ts \
+  $'  \'achats.tej.jour_du_depot\': \'le\',\n' $'' $'déposé, il ne se prépare plus tant que rien'
+prouver $'V71H — le premier dépôt se défait sous son rectificatif' serveur/achats/tej.ts \
+  $'    if (suivant) throw' $'    if (suivant && !suivant) throw' $'déposé, il ne se prépare plus tant que rien'
+prouver $'V71I — un rectificatif en attente survit à son premier' serveur/achats/tej.ts \
+  $'    for (const x of apres.filter((y) => y.etat === \'prepare\')) {' $'    for (const x of [] as Depot[]) {' $'déposé, il ne se prépare plus tant que rien'
+prouver $'V71J — un fichier refusé compte encore' serveur/achats/tej.ts \
+  $'depots.filter((d) => d.etat === \'depose\')' $'depots.filter((d) => d.etat !== \'prepare\')' $'refusé par TEJ, il ne compte plus'
+prouver $'V71K — un fichier préparé se note refusé' serveur/achats/tej.ts \
+  $'    if (d.etat !== \'depose\') throw new Refus(\'achats.tej.pas_depose\');\n' $'' $'refusé par TEJ, il ne compte plus'
+prouver $'V71L — un fichier préparé se retouche en base' base/migrations/0305_retenues_tej.sql \
+  $'    raise exception \'un fichier TEJ préparé ne se modifie pas : on en prépare un autre\' using errcode = \'42501\';\n' $'    null;\n' $'la base elle-même garde le fichier tel quel'
+prouver $'V71M — un fichier jamais déposé devient refusé' base/migrations/0305_retenues_tej.sql \
+  $'    raise exception \'un fichier TEJ passe de préparé à déposé, puis à refusé\' using errcode = \'42501\';\n' $'    null;\n' $'la base elle-même garde le fichier tel quel'
+prouver $'V71N — deux premiers dépôts pour un mois' base/migrations/0305_retenues_tej.sql \
+  $'create unique index tej_depot_premier' $'create index tej_depot_premier' $'la base elle-même garde le fichier tel quel'
+prouver $'V71O — deux fichiers attendent leur dépôt' base/migrations/0305_retenues_tej.sql \
+  $'create unique index tej_depot_en_attente' $'create index tej_depot_en_attente' $'la base elle-même garde le fichier tel quel'
+prouver $'V71P — un commercial lit les retenues' serveur/achats/gestes.ts \
+  $'\'achats.tej.voir\', module: \'achats\', ecrit: false, perimetre: [\'comptabilite\'], horsCle: true,\n    roles: { proprietaire: \'oui\',' $'\'achats.tej.voir\', module: \'achats\', ecrit: false, perimetre: [\'comptabilite\'], horsCle: true,\n    roles: { commercial: \'oui\', proprietaire: \'oui\',' $'dans l\'entreprise : on le lit avec les livres'
+prouver $'V71Q — la base montre les fichiers à tous' base/migrations/0305_retenues_tej.sql \
+  $'for select using (entreprise in (select compta.mes_entreprises()));' $'for select using (true);' $'la base tient ces droits toute seule'
+prouver $'V71R — la base laisse préparer qui ne déclare pas' base/migrations/0305_retenues_tej.sql \
+  $'with check (compta.peut_declarer(entreprise) and prepare_par = socle.moi());' $'with check (prepare_par = socle.moi());' $'la base tient ces droits toute seule'
+prouver $'V71S — un fichier se prépare au nom d\'un autre' base/migrations/0305_retenues_tej.sql \
+  $'with check (compta.peut_declarer(entreprise) and prepare_par = socle.moi());' $'with check (compta.peut_declarer(entreprise));' $'la base tient ces droits toute seule'
+prouver $'V71T — la base efface un fichier déposé' base/migrations/0305_retenues_tej.sql \
+  $'for delete using (compta.peut_declarer(entreprise) and etat = \'prepare\');' $'for delete using (compta.peut_declarer(entreprise));' $'la base tient ces droits toute seule'
+prouver $'V71U — le cabinet qui tient les livres ne lit pas les retenues' serveur/achats/gestes.ts \
+  $'\'achats.tej.voir\', module: \'achats\', ecrit: false, perimetre: [\'comptabilite\']' $'\'achats.tej.voir\', module: \'achats\', ecrit: false, perimetre: [\'declarations\']' $'le cabinet lit avec la comptabilité'
+prouver $'V71V — un dépôt fait par le cabinet se dit sans personne' serveur/achats/tej.ts \
+  $'dernier.depose_par ? \'achats.tej.deja_depose\' : \'achats.tej.deja_depose_cabinet\'' $'\'achats.tej.deja_depose\'' $'le cabinet lit avec la comptabilité'
+prouver $'V71W — une carte d\'identité ne va pas à la fiche' serveur/v10/fiche-tiers.ts \
+  $'texte(t.cin, 40) : null;' $'null : null;' $'sa carte d\'identité, sa naissance et son pays'
+prouver $'V71X — une date de naissance ne va pas à la fiche' serveur/v10/fiche-tiers.ts \
+  $'? t.naissance : null,' $'? null : null,' $'sa carte d\'identité, sa naissance et son pays'
+prouver $'V71Y — un fournisseur en euros est toujours étranger' serveur/v10/fiche-tiers.ts \
+  $'typeof t.resident === \'boolean\' ? !t.resident : ' $'' $'sa carte d\'identité, sa naissance et son pays'
+prouver $'V71Z — les fichiers TEJ manquent à l\'export' base/entreprise.ts \
+  $'  \'achats.tej_depot\': { classe: \'entreprise\' },\n' $'' $'les fichiers partent avec l\'export'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

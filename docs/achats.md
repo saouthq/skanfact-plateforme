@@ -299,7 +299,8 @@ de la réception).
   remplies.
 - **Le règlement** (A7, A9) : « la déclaration d'août » (l'élision), et la phrase dit où s'établit l'attestation de
   retenue qu'on remet au fournisseur : sur TEJ, la plateforme du ministère des Finances (**À VÉRIFIER** avec un
-  comptable). SkanFact ne l'établit pas : une phrase qui promettait sans dire où.
+  comptable). SkanFact ne l'établit pas : une phrase qui promettait sans dire où. (Depuis la 1.390.416, il prépare le fichier à déposer : « Les
+  retenues sur TEJ », plus bas.)
 - **« Joindre un justificatif »** (A26) : visible partout, il refusait toujours (« pas encore dans la version en ligne »).
   Il se cache, et avec lui ce qui réclamait un justificatif qu'on ne peut pas joindre : le contrôle de clôture
   « n achats sans justificatif », le filtre « Sans justificatif », l'étape de la visite « Saisir une facture d'achat »
@@ -609,3 +610,35 @@ Une facture de frais (transitaire, quittance de douane, transport) se rattache �
 - **Un achat qui porte des frais ne se supprime pas** : l'écran nomme la facture de frais et l'ouvre, le serveur refuse aussi. Détachée, il part.
 - **Reste ouvert** : la part d'une machine (immobilisation) n'est pas retirée, toute la douane va aux marchandises de l'achat ; la
   répartition au poids ou au volume n'existe pas ; une seule case par facture de frais, donc un seul achat.
+
+## Les retenues sur TEJ (1.390.416)
+
+TEJ est la plateforme de l'administration fiscale où toute entreprise dépose, avant la fin du mois qui suit, un certificat par retenue
+qu'elle a faite (obligatoire pour toutes depuis le 01/01/2026). Elle lit un fichier XML. SkanFact le prépare à partir des achats ; il ne dépose
+rien : la personne prend le fichier, le dépose elle-même, puis le note.
+
+*Sources, lues le 24/12/2026 : le cahier des charges « Retenues à la source » (septembre 2026, format V2.0) et ses schémas. Là où les deux se
+contredisent, le schéma gagne. **À VÉRIFIER** au premier dépôt réel.*
+
+- **Un certificat par règlement** (`moteur/tej.ts`) : la retenue naît quand on paie. Une facture réglée en deux fois a deux certificats, dans deux
+  fichiers si les mois diffèrent. Sa référence (`SF-…`) vient du règlement : elle ne bouge plus, même si on le retire puis le remet (« Annuler »).
+- **La retenue du livre, au millime** : elle n'est jamais recalculée (`retenueAuFil`) ; le hors taxes et la TVA la suivent, pour que chaque ligne
+  tombe juste comme le cahier le demande. Certificats + « hors du fichier » = la retenue du mois.
+- **Rien ne se tait** : un fournisseur étranger, une facture en devise, un remboursement, une régularisation d'avoir se déposent à la main sur
+  TEJ ; ils sortent à part, avec leur montant.
+- **La nature** de ce qu'on paie (honoraires, loyer, achat…) donne le code de TEJ : la règle `retenue.natures` (neuf natures, codes et taux du
+  cahier). L'achat porte la sienne (`natureRS`, colonne `nature_rs`). Un taux différent de celui de sa nature se signale, il ne bloque pas.
+- **Ce qui manque retient le fichier** et se nomme à son certificat : la nature, l'adresse, l'e-mail, le téléphone, le matricule ou la carte
+  d'identité avec la date de naissance. La fiche du fournisseur les garde (`cin`, `naissance`, `resident` ; `serveur/v10/fiche-tiers.ts`).
+- **Un premier dépôt, puis des rectificatifs** (`serveur/achats/tej.ts`, table `achats.tej_depot`, 0305) : un fichier se prépare, puis se note
+  « déposé » (avec son jour), « refusé » (avec son motif) ou « finalement pas déposé ». Une fois déposé, le suivant ne porte que ce qui a
+  changé : les certificats ajoutés, modifiés, annulés. Un fichier déposé ne se modifie ni ne s'efface, la base elle-même le refuse.
+- **Qui** : lire suit la comptabilité ; préparer et noter suivent les déclarations (propriétaire, administrateur, comptabilité interne, ou le
+  cabinet qui les a). L'entreprise ne voit pas le nom des personnes de son cabinet : « par le cabinet comptable ».
+- **Les adresses** : `GET /achats/tej/:mois` (le mois, ce qui manque, les fichiers, ce qui a changé depuis le dépôt),
+  `POST /achats/tej/:mois/preparer`, `GET` et `POST /achats/tej/depots/:depot` (le fichier ; ce qui lui est arrivé).
+- **Reste à faire** : les écrans (la nature sur l'achat, les champs de la fiche, la fenêtre « Retenues (TEJ) »), dessinés et montrés avant d'être
+  construits. **À VÉRIFIER** : le seuil de 1 000 DT selon la nature, société ou personne lue dans la lettre du matricule, l'arrondi que TEJ
+  tolère, les honoraires d'une société à 3 %.
+
+Tests : `tests/moteur/tej-1390-416.test.ts` (dont le fichier passé aux schémas officiels, `tests/donnees/tej/`), `tests/achats/tej-1390-416.test.ts`.

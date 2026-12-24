@@ -4729,6 +4729,8 @@ declarerTextes({
   'console.ecran.reglages.r.valeur.timbre_ticket': '{valeur} par ticket, pour les commerces qui y sont soumis',
   'console.ecran.reglages.r.nom.retenue_seuil': 'le seuil de la retenue à la source',
   'console.ecran.reglages.r.valeur.retenue_seuil': 'à partir de {valeur}, toutes taxes comprises',
+  'console.ecran.reglages.r.nom.retenue_natures': 'les natures de retenue à la source, et leurs taux',
+  'console.ecran.reglages.r.valeur.retenue_natures': '{valeur}',
   'console.ecran.reglages.r.nom.fodec_taux': 'le taux de la FODEC',
   'console.ecran.reglages.r.valeur.fodec_taux': '{valeur} du chiffre d\'affaires hors TVA',
   'console.ecran.reglages.r.etat.finie': 'finie le {jour}',
