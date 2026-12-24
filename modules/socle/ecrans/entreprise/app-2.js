@@ -398,7 +398,7 @@
     const aller = (cible, redessiner) => { if (location.hash !== cible) return navigate(cible); if (scannerDuTelephone) scannerDuTelephone.fermer(); if (redessiner) render(true); };
     scannette = scannette || window.SkanScannette({
       C, company, bridge, toast, modal, lbl, h, $, refus, navigate: aller, combo, bindCombo, pct, uniteHtml, pl, lfIc, pastilleClient, peutEcrireDossier, peutChoisirSeries, motsCatalogue, etatGarantie, donnees: () => data,
-      lisible: page => { const m = (C.pageById(page) || {}).module; return !pageCachee(page) && (!m || C.moduleOn(data, m)); },
+      lisible: pageLisible, stockDit, basDit,
       telephone: () => (scannerDuTelephone && scannerDuTelephone.surLaFiche() ? scannerDuTelephone : null),
       fiche: it => catalogForm(it, () => render(true)),
       creer: neuf => catalogForm(null, redire, { code: neuf, titre: motsCatalogue().nouveau }),
@@ -582,7 +582,20 @@
 
     const qtyCell = (st) => `<span class="${st.negative ? 'warn-text' : st.low ? 'warn-text' : ''}"><strong>${pct(st.qty)}</strong>${uniteHtml(st.qty, st.unit)}</span>`;
 
-    function drawState() {
+    // (1.390.407) Ce qu'il reste à vendre et ce qui arrive : deux colonnes, seulement quand elles ont quelque chose à dire.
+    const caseDispo = (x, unite) => `<strong class="${x.disponible > 0 ? '' : 'warn-text'}">${pct(x.disponible)}</strong>${uniteHtml(x.disponible, unite)}${x.moins ? `<div class="small ${x.manque ? 'warn-text' : 'muted'}">${x.moins}${x.manque ? `, il en manque ${pct(x.manque)}` : ''}</div>` : ''}`;
+    const caseArrive = (x, unite) => {
+      if (!(x.attendu > 0)) return '<span class="muted">—</span>';
+      const { n, quand } = arriveeDite(x);
+      return `${pct(x.attendu)}${uniteHtml(x.attendu, unite)}<div class="small muted">${quand ? `${n < x.attendu ? `dont ${pct(n)} ` : ''}${quand}` : 'sans date'}</div>`;
+    };
+    // Les mêmes colonnes à l'écran et dans l'export : la réserve d'un dépôt se lit dans ce dépôt.
+    const disponibles = (rows, dep) => {
+      const de = new Map(rows.map(r => [r.itemId, stockDit(r.itemId, dep ? { depotId: dep } : undefined)])), x = [...de.values()];
+      return { de, reserve: x.some(d => d.promis > 0 || d.perimes > 0), arrive: x.some(d => d.attendu > 0) };
+    };
+    function drawState() { C.enLot(dessinerEtat); }
+    function dessinerEtat() {
       const t = C.stockTotals(data);
       const q = s.q.trim().toLowerCase();
       // (1.388.29, ENTACHATS-9) Avec deux dépôts ou plus, l'état se lit dépôt par dépôt : la quantité du dépôt choisi (celle
@@ -594,6 +607,7 @@
       // l'article), pas celle du total : l'Entrepôt affichait 888,801 DT, la valeur de tous les dépôts.
       const valeur = r => dep ? Math.max(0, C.round3((qDep.get(r.itemId) || 0) * r.cmp)) : Math.max(0, r.value);
       const codes = q ? codesEtFamilles() : null;
+      const dispo = disponibles(t.rows, dep), dDe = r => dispo.de.get(r.itemId);
       const rows = t.rows.filter(r => (!q || C.correspondRecherche(`${r.label || ''} ${r.location || ''} ${codes.get(r.itemId)}`, q))
         && (!s.only || (s.only === 'alerte' ? (r.low || r.negative || r.negatifDepots.length) : (dep ? qDep.get(r.itemId) : r.qty) > 0)));
       // Paginé comme toute liste (2.2.0) : cent vingt articles faisaient six mille pixels. Le total,
@@ -601,7 +615,9 @@
       // (1.387.70, ENTACHATS-9) L'état du stock se trie comme la liste des achats : chaque en-tête porte son « ⇅ ».
       const colsEtat = [
         { key: 'label', label: 'Article', asc: true, val: r => r.label || '' }, { key: 'location', label: 'Emplacement', asc: true, val: r => r.location || '' },
-        ...(dep ? [{ key: 'dep', label: C.nomDepot(data, dep), r: true, val: r => qDep.get(r.itemId) || 0 }] : []), { key: 'qty', label: dep ? 'Tous dépôts' : 'En stock', r: true, val: r => r.qty }, { key: 'min', label: 'Seuil', r: true, val: r => Number(r.minStock) || 0 },
+        ...(dep ? [{ key: 'dep', label: C.nomDepot(data, dep), r: true, val: r => qDep.get(r.itemId) || 0 }] : []), { key: 'qty', label: dep ? 'Tous dépôts' : 'En stock', r: true, val: r => r.qty },
+        ...(dispo.reserve ? [{ key: 'dispo', label: 'Disponible', r: true, info: 'stk.dispo', val: r => dDe(r).disponible }] : []),
+        ...(dispo.arrive ? [{ key: 'arrive', label: 'Arrive', r: true, asc: true, val: r => (dDe(r).attendu > 0 ? (dDe(r).arrive.find(a => a.date) || {}).date || '9998' : '9999') }] : []), { key: 'min', label: 'Seuil', r: true, val: r => Number(r.minStock) || 0 },
         ...(voitCouts() ? [{ key: 'cmp', label: 'Coût moyen', r: true, info: 'stk.cmp', val: r => r.cmp }, { key: 'value', label: dep ? 'Valeur du dépôt' : 'Valeur', r: true, val: valeur }] : []),
         { key: 'price', label: 'Prix de vente', r: true, val: r => Number(r.unitPrice) || 0 }];
       const pageEtat = paginate(applySort(rows, colsEtat, s.etat.sort), s.etat);
@@ -617,15 +633,16 @@
             ${pageEtat.rows.map(r => `<tr class="clickable ${r.negative || r.negatifDepots.length ? 'row-warn' : ''}" data-iid="${h(r.itemId)}" title="Ouvrir la fiche de l'article">
               <td><strong>${h(r.label)}</strong>${r.negative ? '<div class="small warn-text">stock négatif : une entrée manque</div>'
                 : r.negatifDepots.length ? `<div class="small warn-text">négatif dans ${r.negatifDepots.map(d => h(d.nom)).join(', ')}</div>`
-                : r.low ? `<div class="small warn-text">${r.minStock ? 'sous le seuil d\'alerte' : 'épuisé'}</div>` : ''}</td>
+                : r.low ? `<div class="small warn-text">${basDit(r)}</div>` : ''}</td>
               <td>${h(r.location) || '<span class="muted">—</span>'}</td>
               ${dep ? `<td class="r nw"><strong class="${(qDep.get(r.itemId) || 0) < 0 ? 'warn-text' : ''}">${pct(qDep.get(r.itemId) || 0)}</strong>${uniteHtml(qDep.get(r.itemId), r.unit)}</td>` : ''}
               <td class="r nw">${qtyCell(r)}</td>
+              ${dispo.reserve ? `<td class="r nw" data-dispo>${caseDispo(dDe(r), r.unit)}</td>` : ''}${dispo.arrive ? `<td class="r nw" data-arrive>${caseArrive(dDe(r), r.unit)}</td>` : ''}
               <td class="r nw">${r.minStock ? pct(r.minStock) : '<span class="muted">—</span>'}</td>
               ${voitCouts() ? `<td class="r nw">${C.money(r.cmp, cur)}</td>
               <td class="r nw"><strong>${C.money(valeur(r), cur)}</strong></td>` : ''}
               <td class="r nw">${Number(r.unitPrice) > 0 ? C.money(r.unitPrice, cur) : '<span class="muted" title="Pas de prix de vente fixé">—</span>'}</td></tr>`).join('')}
-            ${voitCouts() ? `<tr class="total-row"><td colspan="${dep ? 6 : 5}"><strong>Total</strong></td>
+            ${voitCouts() ? `<tr class="total-row"><td colspan="${(dep ? 6 : 5) + (dispo.reserve ? 1 : 0) + (dispo.arrive ? 1 : 0)}"><strong>Total</strong></td>
               <td class="r"><strong>${C.money(C.round3(rows.reduce((a, r) => a + valeur(r), 0)), cur)}</strong></td><td></td></tr>` : ''}
           </tbody></table></div>${pagerBar(pageEtat.pg, { noun: 'article' })}
           ${voitCouts() ? '<p class="small muted mt">Valorisation au <b>coût moyen pondéré</b> : à chaque entrée, le coût unitaire moyen est recalculé sur tout le stock. <em>À VÉRIFIER avec ton comptable : la méthode retenue pour tes comptes annuels.</em></p>' : ''}`
@@ -1182,6 +1199,22 @@
       if (sans) ouvrirBon(bonDesArticles(sans, '')); else { etatCF.onglet = 'commandes'; navigate('#/commandesf'); }
     };
 
+    // (1.390.407) Pourquoi l'article est là : son seuil, ou ce qui est promis à des clients.
+    const pourquoiBas = r => {
+      const min = Number(r.minStock) || 0;
+      if (r.kind === 'rupture') return `<span class="warn-text">Rupture : il n'en reste plus${r.promis ? `, et ${pct(r.promis)} ${r.promis > 1 ? 'sont promis' : 'est promis'} à des clients` : ''}.</span>`;
+      if (r.promis > r.qty) return `<span class="warn-text">${promisDit(r.qty, r.promis)} à des clients : il en manque ${pct(C.round3(r.promis - r.qty))} pour les livrer.</span>`;
+      if (r.promis > 0 && r.qty > min) return `${promisDit(r.qty, r.promis)} à des clients : ${r.promis === r.qty ? 'il n\'en reste plus à vendre' : `il en reste ${pct(C.round3(r.qty - r.promis))} à vendre, ${C.round3(r.qty - r.promis) === min ? 'pile à ton seuil' : 'sous ton seuil'}`}.`;
+      return `${r.qty === min ? 'Pile au seuil d\'alerte' : 'Sous le seuil d\'alerte'}${r.promis > 0 ? `, et ${pct(r.promis)} ${r.promis > 1 ? 'sont promis' : 'est promis'} à des clients` : ''}.`;
+    };
+    // Ce qui est déjà commandé, avec sa date ; le lien et le numéro seulement pour qui lit les commandes fournisseurs.
+    const enCommandeDit = r => {
+      const l = r.enCommande || [];
+      if (!l.length) return '';
+      const lien = pageLisible('commandesf'), dit = l.map(x => { const quand = x.date && !x.brouillon ? `attendu${sPl(x.reste)} ${quandAttendu(x.date)}` : '';
+        return lien ? `${pct(x.reste)} — <a href="#/commandef/${h(x.id)}">${h(x.number || 'brouillon')}</a>${quand && `, ${quand}`}` : `${pct(x.reste)} ${quand || 'sans date'}`; }).join(', ');
+      return `<div class="small muted" data-en-commande>Déjà en commande : ${dit}</div>`;
+    };
     function drawAlerts() {
       // (1.387.58, issue 13, ENTACHATS-14) Les lots qui périment se lisent ici aussi (l'onglet disait « Rien à signaler » à neuf
       // jours de la péremption d'un lot de yaourts) ; « À faire » les annonçait déjà.
@@ -1193,15 +1226,14 @@
       const nbArt = [...groupes.values()].reduce((a, x) => a + x.length, 0);
       $('#st-body').innerHTML = `
         <div class="panel"><div class="st-alertes-tete" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2>Ce qui demande ton attention ${info('stk.alerts')}</h2>
-          ${nbArt > 1 ? `<button class="btn btn-primary btn-sm" id="st-cmd-tout">Commander tout ce qui manque (${pl(nbArt, 'article')}${groupes.size > 1 ? `, ${groupes.size} bons` : ''})</button>` : ''}</div>
+          ${nbArt > 1 && peutEcrireDossier('supplierOrders') ? `<button class="btn btn-primary btn-sm" id="st-cmd-tout">Commander tout ce qui manque (${pl(nbArt, 'article')}${groupes.size > 1 ? `, ${groupes.size} bons` : ''})</button>` : ''}</div>
           ${alerts.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
             <th>Article</th><th>Problème</th><th class="r">En stock</th><th class="r">Seuil</th><th class="r">À commander</th><th></th></tr></thead><tbody>
             ${alPage.rows.map(r => `<tr class="clickable ${estNegatif(r) ? 'row-warn' : ''}" data-see="${h(r.itemId)}">
               <td><strong>${h(r.label)}</strong>${r.location ? `<div class="small muted">${h(r.location)}</div>` : ''}</td>
               <td>${r.kind === 'negatif' ? '<span class="warn-text">Stock négatif — tu as vendu plus que tu n\'as acheté. Un achat manque, ou une quantité a été saisie de travers.</span>'
                 : r.kind === 'negatifDepot' ? `<span class="warn-text" data-negatif-depot>Négatif dans un dépôt : ${direNegatifDepots(r, r.unit)}. Ce dépôt a sorti ce qu'il n'avait pas${r.depotsPourvus.length ? ` ; ${pct(r.depotsPourvus[0].qty)} sont dans ${h(r.depotsPourvus[0].nom)}` : ''}. Un transfert ou une entrée manque, ou une pièce a pris le mauvais dépôt.</span>`
-                : r.kind === 'rupture' ? '<span class="warn-text">Rupture : il n\'en reste plus.</span>'
-                : 'Sous le seuil d\'alerte.'}${(r.enCommande || []).length ? `<div class="small muted" data-en-commande>Déjà en commande : ${r.enCommande.map(x => `${pct(x.reste)} — <a href="#/commandef/${h(x.id)}">${h(x.number || 'brouillon')}</a>`).join(', ')}</div>` : ''}</td>
+                : pourquoiBas(r)}${enCommandeDit(r)}</td>
               <td class="r nw">${qtyCell(r)}</td>
               <td class="r nw">${r.minStock ? pct(r.minStock) : '<span class="muted">—</span>'}</td>
               <td class="r nw">${estNegatif(r) ? '<span class="muted">—</span>' : `<strong>${pct(r.aCommander)}</strong>`}</td>
@@ -1210,8 +1242,10 @@
                 ? `<button class="btn btn-sm" data-achat="${h(r.itemId)}" data-qte="${C.round3(Math.abs(r.qty))}">Saisir l'achat oublié…</button>`
                 : r.kind === 'negatifDepot' ? (r.depotsPourvus.length && peutEcrireDossier('stockAdjustments')
                   ? `<button class="btn btn-sm" data-transferer="${h(r.itemId)}" data-de="${h(r.depotsPourvus[0].depotId)}" data-vers="${h(r.negatifDepots[0].depotId)}" data-qte="${C.round3(Math.min(r.depotsPourvus[0].qty, Math.abs(r.negatifDepots[0].qty)))}">Transférer…</button>` : '<span class="muted">—</span>')
-                : r.aCommander > 0 ? `<button class="btn btn-sm" data-commander="${h(r.itemId)}">Commander…</button>`
-                : `<button class="btn btn-sm" data-voir-commande="${h(r.enCommande[0].id)}">Voir la commande</button>`}</td></tr>`).join('')}
+                /* (1.390.407) Pile au seuil, sans commande en cours, il n'y a rien à commander ni à voir : le bouton cherchait une commande
+                   qui n'existe pas, et tout l'onglet restait vide. */
+                : r.aCommander > 0 && peutEcrireDossier('supplierOrders') ? `<button class="btn btn-sm" data-commander="${h(r.itemId)}">Commander…</button>`
+                : (r.enCommande || []).length && pageLisible('commandesf') ? `<button class="btn btn-sm" data-voir-commande="${h(r.enCommande[0].id)}">Voir la commande</button>` : '<span class="muted">—</span>'}</td></tr>`).join('')}
           </tbody></table></div>${pagerBar(alPage.pg, { noun: 'article' })}`
             : `<div class="empty">${perimes.length ? 'Aucun stock négatif, aucun article sous son seuil.' : 'Rien à signaler : aucun stock négatif, aucun article sous son seuil, aucun lot qui périme dans les 30 jours.'}</div>`}
         </div>
@@ -1351,6 +1385,9 @@
     });
     // Le bouton exportait l'état du stock quel que soit l'onglet ouvert : depuis « Mouvements », on
     // demandait le journal et on recevait l'inventaire, sans un mot. Un export suit ce qu'on regarde.
+    const colsDispo = (dispo, de) => [
+      ...(dispo.reserve ? [{ label: 'Promis', type: 'qte', get: r => de(r).promis }, { label: 'Disponible', type: 'qte', get: r => de(r).disponible }] : []),
+      ...(dispo.arrive ? [{ label: 'Arrive', type: 'qte', get: r => de(r).attendu }, { label: 'Attendu le', type: 'date', get: r => (de(r).arrive.find(a => a.date) || {}).date || '' }] : [])];
     const ST_EXPORTS = {
       // (1.390.356, essai C) L'export suit l'écran : avec deux dépôts ou plus, une colonne par dépôt ; filtré sur un dépôt,
       // sa quantité et sa valeur (celles de l'écran), le total de tous les dépôts à côté. Il n'en disait que le total.
@@ -1359,12 +1396,13 @@
         const dep = deps.length > 1 && deps.some(d => d.id === s.depot) ? s.depot : '';
         const qteDe = (r, id) => (C.stockParDepot(data, r.itemId).find(x => x.depotId === id) || { qty: 0 }).qty;
         const parDepot = !dep && deps.length > 1 ? deps.map(d => ({ label: d.nom, type: 'qte', get: r => qteDe(r, d.id) })) : [];
+        const lignes = C.stockTotals(data).rows, dispo = C.enLot(() => disponibles(lignes, dep));
         return {
           nom: `stock-${dep ? C.nomDepot(data, dep).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' : ''}${C.today()}.csv`,
-          rows: C.stockTotals(data).rows, cols: [
+          rows: lignes, cols: [
             { key: 'label', label: 'Article' }, { key: 'location', label: 'Emplacement' },
             ...(dep ? [{ label: C.nomDepot(data, dep), type: 'qte', get: r => qteDe(r, dep) }] : parDepot),
-            { key: 'qty', label: dep || parDepot.length ? 'Tous dépôts' : 'En stock', type: 'qte' }, { key: 'unit', label: 'Unité' },
+            { key: 'qty', label: dep || parDepot.length ? 'Tous dépôts' : 'En stock', type: 'qte' }, ...colsDispo(dispo, r => dispo.de.get(r.itemId)), { key: 'unit', label: 'Unité' },
             { key: 'minStock', label: 'Seuil', type: 'qte' }, ...(voitCouts() ? [{ key: 'cmp', label: 'Coût moyen', type: 'money' },
               { label: dep ? 'Valeur du dépôt' : 'Valeur', type: 'money', get: r => dep ? Math.max(0, C.round3(qteDe(r, dep) * r.cmp)) : Math.max(0, r.value) }] : []),
             { key: 'unitPrice', label: 'Prix de vente', type: 'money' }]
@@ -1397,13 +1435,13 @@
           { key: 'book', label: 'Selon SkanFact', type: 'qte' }, { key: 'counted', label: 'Compté', type: 'qte' },
           { key: 'gap', label: 'Écart', type: 'qte' }, { key: 'value', label: 'Valeur de l\'écart', type: 'money' }]
       }),
-      alertes: () => ({
-        nom: `a-recommander-${C.today()}.csv`, rows: C.stockAlerts(data), cols: [
+      alertes: () => { const lignes = C.stockAlerts(data), dispo = C.enLot(() => disponibles(lignes)); return {
+        nom: `a-recommander-${C.today()}.csv`, rows: lignes, cols: [
           { key: 'label', label: 'Article' }, { key: 'location', label: 'Emplacement' },
-          { key: 'kind', label: 'Problème' }, { key: 'qty', label: 'En stock' },
+          { key: 'kind', label: 'Problème' }, { key: 'qty', label: 'En stock' }, ...colsDispo(dispo, r => dispo.de.get(r.itemId)),
           { key: 'minStock', label: 'Seuil' },
           { label: 'À commander', get: r => estNegatif(r) ? '' : r.aCommander }]
-      })
+      }; }
     };
     async function exportStock() {
       const e = (ST_EXPORTS[s.tab] || ST_EXPORTS.etat)();
@@ -1423,7 +1461,7 @@
   routes.article = (parts) => {
     const item = data.catalog.find(c => c.id === parts[0]);
     if (!item) return navigate('#/stock');
-    if (ficheArticle.id !== item.id) Object.assign(ficheArticle, { id: item.id, page: 1 });
+    if (ficheArticle.id !== item.id) Object.assign(ficheArticle, { id: item.id, page: 1, promis: { page: 1 } });
     const cur = company().currency;
     const st = C.stockOf(data, item.id);
     const moves = st.moves.slice().reverse();
@@ -1437,6 +1475,9 @@
     const unite = q => uniteHtml(q, st.unit);
     const principal = alerte && alerte.kind === 'negatif' ? ['art-achat', 'Saisir l\'achat oublié…'] : alerte && alerte.aCommander > 0 ? ['art-commander', 'Commander…'] : ['adj-item', '+ Mouvement'];
     const enCmd = alerte && alerte.enCommande ? alerte.enCommande.reduce((a, x) => a + x.reste, 0) : 0;
+    // (1.390.407) Ce qu'il en reste à vendre, à qui le reste est promis, et ce qui arrive : la carte n'est là que si elle a quelque chose à dire.
+    const dispo = item.tracked ? stockDit(item.id) : null, lesPromesses = dispo ? dispo.promesses : [];
+    const lesCommandes = !pageCachee('doc'), lesBonsF = pageLisible('commandesf');
     const bouton = (id, txt) => `<button class="btn ${principal[0] === id ? 'btn-primary' : ''}" id="${id}">${txt}</button>`;
     const chiffreA = (lbl2, val, sous, ton, aide) => `<div class="mg-chiffre"><span class="mu">${lbl2}${aide ? ' ' + info(aide) : ''}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
     const marge = C.round3(st.unitPrice - st.cmp);
@@ -1454,11 +1495,19 @@
       ${st.negative ? `<div class="banner danger" id="art-negatif"><span><b>Stock négatif</b> — d'après les pièces saisies, il en reste <b>${pct(st.qty)}</b>, ce qui est impossible. Il manque une entrée : un achat non saisi, une quantité mal recopiée, ou un stock de départ oublié. Corrige la pièce en cause plutôt que d'ajuster, sinon l'erreur restera dans les chiffres.</span></div>` : ''}
       ${st.negatifDepots.length ? `<div class="banner danger" id="art-negatif-depot"><span><b>Négatif dans un dépôt</b> — ${direNegatifDepots(st, st.unit)}, ce qui est impossible, même si le total tient${st.depotsPourvus.length ? ` (${pct(st.depotsPourvus[0].qty)}${unite(st.depotsPourvus[0].qty)} dans ${h(st.depotsPourvus[0].nom)})` : ''}. Un transfert ou une entrée manque, ou une pièce a pris le mauvais dépôt : « Transférer… » ramène la marchandise.</span></div>` : ''}
       <div class="cf-carte mg-resume" id="art-resume">${chiffreA('En stock', `${pct(st.qty)}${unite(st.qty)}`,
-          alerte && alerte.kind !== 'negatif' ? `${st.minStock ? `seuil ${pct(st.minStock)}` : 'épuisé'} — ${alerte.aCommander > 0 ? `${pct(alerte.aCommander)} à commander` : ''}${alerte.aCommander > 0 && enCmd ? ' · ' : ''}${enCmd ? `${pct(enCmd)} en commande` : ''}` : st.minStock ? `seuil d'alerte : ${pct(st.minStock)}` : 'aucun seuil défini',
+          alerte && alerte.kind !== 'negatif' ? [`${st.minStock ? `seuil ${pct(st.minStock)}` : basDit(st)}`, [alerte.aCommander > 0 ? `${pct(alerte.aCommander)} à commander` : '', enCmd ? `${pct(enCmd)} en commande` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(' — ') : st.minStock ? `seuil d'alerte : ${pct(st.minStock)}` : 'aucun seuil défini',
           st.negative || (alerte && alerte.kind === 'rupture') ? 'rouge' : alerte ? 'ambre' : '', 'stk.min')
         + (voitCouts() ? chiffreA('Coût moyen pondéré', montantU(st.cmp, cur), 'recalculé à chaque entrée', '', 'stk.cmp')
         + chiffreA('Valeur du stock', montantU(Math.max(0, st.value), cur), 'au coût moyen')
         + chiffreA('Marge unitaire', montantU(marge, cur), `vendu ${C.money(st.unitPrice, cur)} HT`, marge < 0 ? 'rouge' : 'vert') : '')}</div>
+      ${dispo && (dispo.promis || dispo.perimes || dispo.attendu) ? `<div class="cf-carte" id="art-dispo" style="padding:14px 18px"><div class="grid-2">
+        <div id="art-libre"><div class="mu small">Disponible à la vente ${info('stk.dispo')}</div>
+          <p><b class="${dispo.ok ? '' : 'warn-text'}">${pct(dispo.disponible)}${unite(dispo.disponible)}</b>${dispo.moins ? ` · ${pct(dispo.stock)} en stock, moins ${dispo.moins.replace(', ', ' et ').replace(' promis', lesCommandes ? ' promis' : ` promis sur ${pl(lesPromesses.length, 'commande')}`)}` : ''}${dispo.manque ? `<br><span class="warn-text">Il en manque ${pct(dispo.manque)}${unite(dispo.manque)} pour livrer tout ce qui est promis.</span>` : ''}</p></div>
+        <div id="art-arrive"><div class="mu small">Ce qui arrive</div>
+          ${dispo.attendu ? dispo.arrive.slice(0, 5).map(x => `<p><b>${pct(x.reste)}${unite(x.reste)}</b> ${x.date ? `attendu${sPl(x.reste)} ${quandAttendu(x.date)}` : 'en commande, sans date'}${lesBonsF ? ` · <a href="#/commandef/${h(x.id)}">${h(x.number || 'voir la commande')}</a>` : ''}</p>`).join('')
+            + (dispo.arrive.length > 5 ? `<p class="muted">et ${pl(dispo.arrive.length - 5, 'autre commande', 'autres commandes')}, ${pct(dispo.attendu)}${unite(dispo.attendu)} en tout</p>` : '')
+            : '<p class="muted">Rien en commande chez un fournisseur.</p>'}</div>
+        </div><div id="art-promis"></div></div>` : ''}
       <div class="cf-carte" id="art-decide" style="padding:14px 18px"><div class="grid-2">
         <div id="art-dernier-achat"><div class="mu small">Dernier achat ${info('stk.dernierAchat')}</div>
           ${dernier ? `<p><b>${fourn ? `<a href="#/fournisseur/${h(fourn.id)}">${h(fourn.name)}</a>` : 'Fournisseur supprimé'}</b> · ${dernier.prix > 0 ? `${C.money(dernier.prix, dernier.devise)} HT l'unité` : 'sans prix'} · le ${C.fmtDate(dernier.date)}
@@ -1488,12 +1537,24 @@
       bindPager($('#art-hist'), ficheArticle, drawHist, '#art-hist');
       bindRm();
     };
+    // À qui il est promis : la commande (ou le devis accepté), le client, le jour promis. Qui ne lit pas les ventes lit combien, pas à qui.
+    const drawPromis = () => {
+      const z = $('#art-promis'); if (!z || !lesPromesses.length || !lesCommandes) return;
+      const pg = paginate(lesPromesses, ficheArticle.promis);
+      z.innerHTML = `<div class="mu small">Promis à des clients</div><div class="scroll-x"><table class="list compact"><thead><tr><th>Client</th><th>Pièce</th><th>Promis pour</th><th class="r">Quantité</th></tr></thead><tbody>
+          ${pg.rows.map(x => `<tr><td><strong>${h((clientById(x.client) || {}).name || 'Sans client')}</strong></td>
+            <td class="nw"><a href="#/doc/${h(x.piece.id)}">${h(x.piece.number || 'voir la pièce')}</a>${x.piece.type === 'devis' ? '<div class="small muted">devis accepté</div>' : ''}</td>
+            <td class="nw">${x.piece.type === 'commande' && x.piece.dueDate ? `<span class="${x.piece.dueDate < C.today() ? 'warn-text' : ''}">${C.fmtDate(x.piece.dueDate)}</span>` : '<span class="muted">—</span>'}</td>
+            <td class="r nw"><strong>${pct(x.qty)}</strong>${unite(x.qty)}${x.prepare ? `<div class="small muted">dont ${pct(x.prepare)} déjà sur un bon</div>` : ''}</td></tr>`).join('')}
+        </tbody></table></div>${pagerBar(pg.pg, { noun: 'commande' })}`;
+      bindPager(z, ficheArticle.promis, drawPromis, '#art-promis');
+    };
     bindBack('#/stock');
     $('#edit-item').onclick = () => catalogForm(item, () => render());
     $('#adj-item').onclick = () => adjustForm(item.id, () => render());
     if ($('#transfert')) $('#transfert').onclick = () => transfertForm(item.id, () => render(true));
     function bindRm() { $$('#art-hist [data-rm]').forEach(b => b.onclick = () => retirerMouvementManuel(b.dataset.rm, item.label)); }
-    drawHist();
+    drawHist(); drawPromis();
     if ($('#art-commander')) $('#art-commander').onclick = () => ouvrirBonArticle(item.id);
     if ($('#art-achat')) $('#art-achat').onclick = () => navigate(`#/achat/new/-/facture/-/article/${item.id}/${C.round3(Math.abs(st.qty))}`);
   };

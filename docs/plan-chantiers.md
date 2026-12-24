@@ -21,7 +21,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | Revoir les prix après l'arrivage | utile | petit |
 | | Une fiche article plus riche | utile | moyen |
 | | Acheter au carton, vendre à la pièce | bloquant | moyen |
-| | Le stock vraiment disponible | utile | moyen |
+| | ~~Le stock vraiment disponible~~ (1.390.407) | utile | moyen |
 | Boutiques et caisse | Tailles et couleurs | bloquant | gros |
 | | La caisse vend depuis son magasin | bloquant | moyen |
 | | Les étiquettes de tout un arrivage | utile | petit |
@@ -55,7 +55,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 - **Une seule règle dit à qui se montre l'importation**, et rien de neuf ne se pose au milieu d'un écran de saisie : les champs nouveaux viennent à la fin de leur bloc.
 - **Une seule date d'arrivée** par marchandise : celle du dossier d'importation gagne sur celle de la commande.
 - **Le risque d'un client ne se lit jamais au livre** : un effet reçu y est déjà sorti du compte client. Un bon livré compte tant que sa facture n'est pas *émise*.
-- **L'alerte de stock passera au disponible à un seul endroit** ; la rupture et le stock négatif restent sur le stock réel.
+- **L'alerte de stock passe au disponible à un seul endroit** (1.390.407) ; la rupture et le stock négatif restent sur le stock réel.
 - **Les prix, la remise et les plans commerciaux** se décident avec Skander avant toute ligne de code.
 
 ## Les corrections seules (l'étape 0)

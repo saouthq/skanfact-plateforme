@@ -147,7 +147,7 @@ describe('(1.390.70) au téléphone, « Nouveau… » d\'une liste ne se cache q
     expect(app).toMatch(/document\.documentElement\.dataset\.creer = [^;]*pris\.join\(' '\)/);
     for (const k of ['devis', 'facture', 'article']) expect(app).toContain(`data-nouveau="${k}"`);
     // Les « Autres pièces » n'en portent pas : le « + » ne crée ni proforma ni bon, leur bouton reste.
-    const autres = app.slice(app.indexOf('routes.autres = '), app.indexOf('routes.autres = ') + 5000);
+    const debut = app.indexOf('routes.autres = '), autres = app.slice(debut, app.indexOf('\n  routes.', debut));
     expect(autres).toContain('class="page-head lf-tete"');
     expect(autres).not.toContain('data-nouveau');
   });

@@ -50,6 +50,7 @@ vaut pour tout le dépôt.*
   commande en une ligne ; ses bons (`bonsLivraison`) sont scellés par le serveur à l'émission. La livraison promise d'une
   commande (1.390.405, `dueDate`) : `commandesClientsEnRetard`, une seule fonction pour « À faire », la tuile, les filtres et la frise.
   « À livrer » (1.390.406) : `repartirStock` partage le stock par date promise, `bonDeLaPart` en fait un bon en brouillon.
+  Le stock disponible (1.390.407) : `promessesDuStock` et `disponibilite` (core.js), `stockDit` (l'écran) ; une seule mesure partout.
 - **Les commandes fournisseurs et leurs réceptions** (brique 87, `docs/commandes-fournisseurs.md`) : dans le
   dossier (`supplierOrders`, `receptions`), jamais parmi les achats ; « Recevoir » reprend ce qui reste, UNE
   fonction compte ce qui est reçu (`suiviCommandeFournisseur`) ; une réception VALIDÉE fait entrer le stock

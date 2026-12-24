@@ -40552,8 +40552,8 @@ prouver $'V52G — la remise d\'une ligne passe sans accord' modules/socle/moteu
   $'propre = 0;' \
   $'(1.390.401) la remise d\'une ligne compte, avec ou sans article du catalogue'
 prouver $'V52H — un stock à atteindre sans seuil ne propose rien' modules/socle/moteur/core-1.js \
-  $'low: r.qty >= 0 && (min > 0 || Number(item.stockCible) > 0) && r.qty <= min,' \
-  $'low: r.qty >= 0 && min > 0 && r.qty <= min,' \
+  $'low: r.qty >= 0 && (min > 0 || Number(item.stockCible) > 0) && round3(r.qty - promis) <= min,' \
+  $'low: r.qty >= 0 && min > 0 && round3(r.qty - promis) <= min,' \
   $'un stock à atteindre sans seuil : l\'article se recommande quand il n\'en reste plus, pas avant'
 
 # 1.390.401 — le coût d'une marchandise importée : le prix de la facture, les frais à leur date, et le filet au hasard
@@ -40691,7 +40691,7 @@ prouver $'V52X1 — le commercial lit un coût moyen sans la douane' serveur/v10
   $'\'fees\', \'approchePour\', \'approcheDepuis\', \'receptions\']' $'\'receptions\']' \
   $'le magasinier et le commercial lisent le même stock que la gérante'
 prouver $'V52X2 — la réception reste au prix de la commande chez le commercial' serveur/v10/droits.ts \
-  $'pieceCout: [\'currency\', \'exchangeRate\', \'orderId\'], ligneCout: [\'unitPrice\', \'ligneCommande\']' $'pieceCout: [\'currency\', \'exchangeRate\'], ligneCout: [\'unitPrice\']' \
+  $'\'depotId\', \'orderId\'],|||\'peremption\', \'ligneCommande\'], pieceCout: [\'currency\', \'exchangeRate\'], ligneCout: [\'unitPrice\'] },' $'\'depotId\'],|||\'peremption\'], pieceCout: [\'currency\', \'exchangeRate\'], ligneCout: [\'unitPrice\'] },' \
   $'le magasinier et le commercial lisent le même stock que la gérante'
 prouver $'V52X3 — le numéro du bon de réception part avec le coût' serveur/v10/droits.ts \
   $'garderSeulement(r, [\'id\'])' $'r' \
@@ -41126,7 +41126,7 @@ prouver $'V57G — une commande facturée sans bon attend toujours' modules/socl
 prouver $'V57H — une facture annulée par son avoir garde la commande fermée' modules/socle/moteur/core-2.js \
   $'f.status !== \'brouillon\' && !rendue(f));' $'f.status !== \'brouillon\');' $'une facture annulée par son avoir rend la commande'
 prouver $'V57I — la marchandise jamais revenue rouvre la commande' modules/socle/moteur/core-2.js \
-  $' && !creditsFor(data, f.id).some(a => (a.lines || []).some(l => l.sansRetour));' $';' $'une facture annulée par son avoir rend la commande'
+  $'filter(l => vendue(l) && !l.sansRetour)' $'filter(l => vendue(l))' $'une facture annulée par son avoir rend la commande'
 prouver $'V57J — un devis accepté compte en plus de sa commande' modules/socle/moteur/core-2.js \
   $'d.status === \'accepté\' && !sorties.has(d.id) ?' $'d.status === \'accepté\' ?' $'une commande close à la main, en brouillon ou annulée'
 prouver $'V57K — un acompte déjà facturé reste dans ce qui est commandé' modules/socle/moteur/core-2.js \
@@ -41246,6 +41246,72 @@ prouver $'V59W — au téléphone, rien de coché, le grand bouton reste' web/pu
 prouver $'V59X — une question à deux boutons perd son « Annuler »' modules/socle/ecrans/entreprise/app-1.js \
   $'${fermer === false ? \'\' : `<button class="btn" data-close>' $'${fermer == null ? \'\' : `<button class="btn" data-close>' \
   $'le PDF d\'une proforma demande'
+
+# ── Le stock vraiment disponible (1.390.407 ; docs/livraisons.md, C-407) ──
+prouver $'V61A — le stock promis se revend' modules/socle/moteur/core-2.js \
+  $'Math.min(ici.qty, partout.qty - promis)' $'Math.min(ici.qty, partout.qty)' $'quarante au rayon, trente-cinq promis : cinq'
+prouver $'V61B — un kit commandé ne retient pas ses composants' modules/socle/moteur/core-2.js \
+  $'        lignesDeStock(lignes, data).forEach(l => {\n          const c = l && !l.noDiscount' $'        lignes.forEach(l => {\n          const c = l && !l.noDiscount' $'un kit promet ses composants'
+prouver $'V61C — un bon se voit opposer sa propre commande' modules/socle/moteur/core-2.js \
+  $'(sienne(x.piece) ? null : rang < 0 || i < rang ? x' $'(rang < 0 || i <= rang ? x' $'ne se voit pas opposer sa propre commande'
+prouver $'V61D — le bon préparé pour un autre se donne deux fois' modules/socle/moteur/core-2.js \
+  $': { ...x, qty: x.prepare }))' $': null))' $'dit la même chose que « À livrer »'
+prouver $'V61E — la facture d\'un devis se voit opposer la commande du même devis' modules/socle/moteur/core-2.js \
+  $' || (!viaCommande && p.type === \'commande\' && amontDe(data, p).some(q => deLaPiece.has(q.id)))' $'' $'une facture tirée du devis accepté'
+prouver $'V61F — un lot périmé se vend' modules/socle/moteur/core-2.js \
+  $'Math.min(ici.qty, partout.qty - promis)' $'Math.min(stock, total - promis)' $'un lot périmé ne se vend pas'
+prouver $'V61G — un dépôt refuse de vendre ce que l\'autre suffit à livrer' modules/socle/moteur/core-2.js \
+  $'Math.min(ici.qty, partout.qty - promis)' $'ici.qty - promis' $'avec deux dépôts, le stock du dépôt de la pièce'
+prouver $'V61H — une facture rendue en partie rouvre toute la commande' modules/socle/moteur/core-2.js \
+  $'          return reste >= 0;\n' $'          return true;\n' $'la marchandise rendue par un avoir se promet de nouveau'
+prouver $'V61I — l\'alerte ne regarde que le rayon' modules/socle/moteur/core-1.js \
+  $'round3(r.qty - promis) <= min,' $'r.qty <= min,' $'ce qui est promis ne compte plus'
+prouver $'V61J — les commandes d\'aujourd\'hui changent le stock d\'hier' modules/socle/moteur/core-1.js \
+  $'const promis = toIso || !item.tracked ? 0' $'const promis = !item.tracked ? 0' $'ce qui est promis ne compte plus'
+prouver $'V61K — on recommande sans compter ce qu\'il faut livrer' modules/socle/moteur/core-1.js \
+  $'cible + (Number(r.promis) || 0) - (Number(r.qty) || 0)' $'cible - (Number(r.qty) || 0)' $'on commande de quoi livrer et revenir'
+prouver $'V61L — une commande en brouillon s\'annonce comme en route' modules/socle/moteur/core-2.js \
+  $'commandesEnCoursDeLArticle(data, itemId).filter(x => !x.brouillon).sort(' $'commandesEnCoursDeLArticle(data, itemId).sort(' $'on commande de quoi livrer et revenir'
+prouver $'V61M — « À faire » tait ce qui est promis' modules/socle/moteur/core-2.js \
+  $'${x.promis ? `, ${x.promis <= x.qty ? \'dont \' : \'\'}${String(x.promis).replace(\'.\', \',\')} promis` : \'\'}' $'' $'ce qui est promis ne compte plus'
+prouver $'V61N — le magasinier ne sait pas quand la marchandise arrive' serveur/v10/droits.ts \
+  $'supplierOrders: { piece: [\'id\', \'status\', \'dueDate\']' $'supplierOrders: { piece: [\'id\', \'status\']' $'une commande livrée en partie'
+prouver $'V61O — le magasinier voit livrée une commande rendue' serveur/v10/droits.ts \
+  $'\'fromQuoteId\', \'creditOf\', \'dueDate\'' $'\'fromQuoteId\', \'dueDate\'' $'une facture rendue par un avoir'
+prouver $'V61P — le magasinier compte deux fois un devis et sa commande' serveur/v10/droits.ts \
+  $'\'fromDocType\', \'fromDocId\', \'fromQuoteId\'' $'\'fromDocType\', \'fromQuoteId\'' $'un devis devenu commande'
+prouver $'V61Q — le montant d\'un acompte part chez le magasinier' serveur/v10/droits.ts \
+  $'  if (piece.deposit) piece.deposit = garderSeulement(piece.deposit, [\'quoteId\']);\n' $'' $'un devis accepté, avec sa facture d\'acompte'
+prouver $'V61R — le numéro d\'un bon facturé part chez le magasinier' serveur/v10/droits.ts \
+  $'piece.bonsLivraison.map((b) => garderSeulement(b, [\'id\']))' $'piece.bonsLivraison' $'des bons réunis sur une facture'
+prouver $'V61S — pile au seuil sans commande, les alertes restent vides' modules/socle/ecrans/entreprise/app-2.js \
+  $'(r.enCommande || []).length && pageLisible(\'commandesf\') ?' $'pageLisible(\'commandesf\') ?' $'la page Stock et ses alertes'
+prouver $'V61T — le total du stock quitte sa colonne' modules/socle/ecrans/entreprise/app-2.js \
+  $'${(dep ? 6 : 5) + (dispo.reserve ? 1 : 0) + (dispo.arrive ? 1 : 0)}' $'${dep ? 6 : 5}' $'la page Stock et ses alertes'
+prouver $'V61U — la fiche nomme le client par son code' modules/socle/ecrans/entreprise/app-2.js \
+  $'h((clientById(x.client) || {}).name || \'Sans client\')}</strong></td>\n            <td class="nw"><a href="#/doc/' $'h(x.client || \'Sans client\')}</strong></td>\n            <td class="nw"><a href="#/doc/' $'la fiche de l\'article dit à qui il est promis'
+prouver $'V61V — le catalogue tait les lots périmés' modules/socle/ecrans/entreprise/app-1.js \
+  $'${st.promis || c.parLot ? (x =>' $'${st.promis ? (x =>' $'la fiche de l\'article dit à qui il est promis'
+prouver $'V61W — la facture prend à un autre client sans le dire en tête' modules/socle/ecrans/entreprise/app-1.js \
+  $'        if (pris) poser(' $'        if (false) poser(' $'la facture prévient avant de prendre'
+prouver $'V61X — « Avant d\'émettre » oublie ce qui est promis' modules/socle/ecrans/entreprise/app-1.js \
+  $'          else if (e.manqueAuxAutres) points.push(' $'          else if (false) points.push(' $'la facture prévient avant de prendre'
+prouver $'V61Y — la ligne oublie ce qui est promis' modules/socle/ecrans/entreprise/app-1.js \
+  $'          : ep && ep.manqueAuxAutres ?' $'          : false ?' $'la facture prévient avant de prendre'
+prouver $'V61Z — la fenêtre d\'émission oublie ce qui est promis' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (isInv || doc.type === \'livraison\') C.promessesEntamees(' $'if (doc.type === \'livraison\') C.promessesEntamees(' $'la facture prévient avant de prendre'
+prouver $'V61ZA — la recherche annonce tout le rayon' modules/socle/ecrans/entreprise/app-1.js \
+  $'\'alerte\'}">${x.court}</span>`)(stockDit(c.id, doc))' $'\'alerte\'}">en stock : ${pct(x.stock)}</span>`)(stockDit(c.id, doc))' $'la facture prévient avant de prendre'
+prouver $'V61ZB — « Voir à qui » ne mène nulle part' modules/socle/ecrans/entreprise/app-1.js \
+  $'lib: \'Voir à qui\', item: pris.itemId }' $'lib: \'Voir à qui\' }' $'la facture prévient avant de prendre'
+prouver $'V61ZC — le magasinier lit le numéro des commandes fournisseurs' modules/socle/ecrans/entreprise/app-2.js \
+  $'const lien = pageLisible(\'commandesf\'), dit' $'const lien = true, dit' $'le magasinier lit les mêmes chiffres'
+prouver $'V61ZD — « Commander… » proposé à qui ne commande pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'r.aCommander > 0 && peutEcrireDossier(\'supplierOrders\') ?' $'r.aCommander > 0 ?' $'le magasinier lit les mêmes chiffres'
+prouver $'V61ZE — un scan annonce tout le rayon' modules/socle/ecrans/entreprise/scannette.js \
+  $': dispo.reste ? `${pct(dispo.disponible)}' $': false ? `${pct(dispo.disponible)}' $'un scan le dit aussi'
+prouver $'V61ZF — un scan ne dit plus au magasinier ce qui arrive' modules/socle/ecrans/entreprise/scannette.js \
+  $': s && s.dispo && s.dispo.attenduDit ? ligne(' $': false ? ligne(' $'un scan le dit aussi'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

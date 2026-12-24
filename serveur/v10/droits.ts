@@ -122,7 +122,7 @@ export const RACINE: Record<string, Regle> = {
 // de chaque objet (16 § 10.1, point 8 : la paie ne voyait toujours pas les mois validés avant).
 // (1.273.0, G02) Le numéro qui suit l'empreinte change quand une règle change hors de ces tables (les versions écartées lues
 // avec les droits de ce qu'elles copient) : une copie du poste lue avant repart en entier, sans ce qu'elle n'a plus à garder.
-export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1', 'stock-par-role-2'])).digest('hex').slice(0, 12);
+export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1', 'stock-par-role-3'])).digest('hex').slice(0, 12);
 // Une liste vide, l'écran l'écrit comme un champ de la racine (`_racine/recurring` = []) : c'est la même partie.
 export function regleDe(collection: string, cle: string): Regle {
   return (collection === '_racine' ? RACINE[cle] ?? LISTES[cle] : LISTES[collection]) ?? TOUT;
@@ -227,14 +227,18 @@ export function coutsGardes(collection: string, cle: string, avant: unknown, apr
 // frais d'une facture de douane ou de transit, l'achat qu'ils concernent, et la réception que chaque facture couvre. Sans eux, le
 // commercial lisait un coût moyen sans la douane, et la facture qu'il émettait le gardait. La partie reste « cachée » : l'écran
 // ne la montre pas et ne la renvoie jamais.
+// (1.390.407) Et ce qui dit ce qui est PROMIS et ce qui ARRIVE : d'où vient chaque pièce (des identifiants, jamais un numéro), le
+// jour promis, et les commandes aux fournisseurs réduites à leurs quantités et à leur date. Sans eux, le magasinier lisait 40 sacs
+// disponibles quand la gérante en lisait 5.
 const SOURCES_DU_STOCK: Record<string, { piece: readonly string[]; ligne: readonly string[]; pieceCout: readonly string[]; ligneCout: readonly string[] }> = {
-  documents: { piece: ['id', 'type', 'status', 'date', 'issuedTs', 'createdAt', 'depotId', 'fromDocType'],
-    ligne: ['itemId', 'label', 'qty', 'noDiscount', 'sansRetour', 'fromBon', 'lot', 'peremption'], pieceCout: [], ligneCout: [] },
+  documents: { piece: ['id', 'type', 'status', 'date', 'issuedTs', 'createdAt', 'depotId', 'fromDocType', 'fromDocId', 'fromQuoteId', 'creditOf', 'dueDate', 'bonsLivraison', 'deposit'],
+    ligne: ['itemId', 'label', 'qty', 'noDiscount', 'sansRetour', 'fromBon', 'lot', 'peremption', 'kind', 'ligneCommande'], pieceCout: [], ligneCout: [] },
   purchases: { piece: ['id', 'kind', 'date', 'createdAt', 'depotId'],
     ligne: ['itemId', 'label', 'qty', 'destination', 'recue', 'lot', 'peremption'],
     pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable', 'fees', 'approchePour', 'approcheDepuis', 'receptions'], ligneCout: ['unitPrice', 'vatRate', 'deductible', 'origine'] },
-  receptions: { piece: ['id', 'status', 'date', 'validatedTs', 'createdAt', 'depotId'],
-    ligne: ['itemId', 'label', 'qty', 'lot', 'peremption'], pieceCout: ['currency', 'exchangeRate', 'orderId'], ligneCout: ['unitPrice', 'ligneCommande'] },
+  receptions: { piece: ['id', 'status', 'date', 'validatedTs', 'createdAt', 'depotId', 'orderId'],
+    ligne: ['itemId', 'label', 'qty', 'lot', 'peremption', 'ligneCommande'], pieceCout: ['currency', 'exchangeRate'], ligneCout: ['unitPrice'] },
+  supplierOrders: { piece: ['id', 'status', 'dueDate'], ligne: ['itemId', 'label', 'qty'], pieceCout: [], ligneCout: [] },
 };
 const garderSeulement = (e: unknown, champs: readonly string[]): Obj => (estObj(e) ? Object.fromEntries(Object.entries(e).filter(([k]) => champs.includes(k))) : {});
 function pieceDuStock(e: unknown, def: (typeof SOURCES_DU_STOCK)[string], couts: boolean): unknown {
@@ -242,6 +246,9 @@ function pieceDuStock(e: unknown, def: (typeof SOURCES_DU_STOCK)[string], couts:
   const piece = garderSeulement(e, couts ? [...def.piece, ...def.pieceCout] : def.piece);
   // D'une réception couverte, l'écran n'a besoin que de savoir laquelle : ni son numéro, ni sa date.
   if (Array.isArray(piece.receptions)) piece.receptions = piece.receptions.map((r) => garderSeulement(r, ['id']));
+  // D'un bon facturé, que son identifiant ; d'un acompte, que son devis : ni montant, ni pourcentage.
+  if (Array.isArray(piece.bonsLivraison)) piece.bonsLivraison = piece.bonsLivraison.map((b) => garderSeulement(b, ['id']));
+  if (piece.deposit) piece.deposit = garderSeulement(piece.deposit, ['quoteId']);
   if (Array.isArray(e.lines)) piece.lines = e.lines.map((l) => garderSeulement(l, couts ? [...def.ligne, ...def.ligneCout] : def.ligne));
   return piece;
 }

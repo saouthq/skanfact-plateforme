@@ -52,11 +52,12 @@ window.SkanScannette = function (o) {
     const st = C.stockOf(D(), it.id), min = Number(it.minStock) || 0;
     if (!lisible('stock')) return { qty: st.qty, ton: st.qty > 0 ? '' : 'rouge', sous: '' };
     const reserves = it.serialized ? C.numerosReserves(D()) : new Set(), pris = (D().serials || []).filter(x => x.itemId === it.id && reserves.has(x.id)).length;
-    const attendu = lisible('commandesf') ? C.commandesEnCoursDeLArticle(D(), it.id) : [];
+    // (1.390.407) Ce qu'il en reste à vendre, et ce qui arrive : les phrases de la pièce et de la page Stock.
+    const attendu = lisible('commandesf') ? C.commandesEnCoursDeLArticle(D(), it.id) : [], dispo = o.stockDit(it.id);
     const alerte = C.stockAlerts(D()).find(r => r.itemId === it.id) || null;
-    return { qty: st.qty, pris, attendu, alerte, depots: C.depotsDe(D()).length > 1 ? C.stockParDepot(D(), it.id) : [],
+    return { qty: st.qty, pris, attendu, alerte, dispo, depots: C.depotsDe(D()).length > 1 ? C.stockParDepot(D(), it.id) : [],
       ton: st.qty <= 0 ? 'rouge' : alerte ? 'ambre' : '',
-      sous: st.negative ? 'impossible : il manque une entrée' : min ? `seuil d'alerte : ${pct(min)}` : 'sans seuil d\'alerte' };
+      sous: st.negative ? 'impossible : il manque une entrée' : dispo.reste ? `${pct(dispo.disponible)} disponible${dispo.disponible > 1 ? 's' : ''} (${dispo.moins})` : min ? `seuil d'alerte : ${pct(min)}` : 'sans seuil d\'alerte' };
   }
   const badge = (texte, ton) => `<span class="badge${ton ? ` ${ton}` : ''}">${h(texte)}</span>`;
   const ligne = (l, v) => `<div class="sf-ligne"><span class="mu">${l}</span><span>${v}</span></div>`;
@@ -85,11 +86,13 @@ window.SkanScannette = function (o) {
     if (tel) return tel.montrer(articleDit(it, plus));
     const { s, prix, aPrix, attendu, aCommander, gestes: g } = articleDit(it);
     const series = it.serialized && lisible('stock') ? C.availableSerials(D(), it.id) : [];
-    const compte = aCommander ? `pour en avoir ${pct(C.round3(aCommander + s.qty + attendu))} (${pct(s.qty)} en stock${attendu ? `, ${pct(attendu)} déjà en commande` : ''})` : '';
+    const promis = s && s.dispo ? s.dispo.promis : 0;
+    const compte = aCommander ? `pour en avoir ${pct(C.round3(aCommander + s.qty + attendu - promis))}${promis ? ' une fois les clients livrés' : ''} (${pct(s.qty)} en stock${promis ? `, ${pct(promis)} promis` : ''}${attendu ? `, ${pct(attendu)} déjà en commande` : ''})` : '';
     const lignes = [
       s && s.depots && s.depots.length ? ligne('Par dépôt', s.depots.map(d => `<b class="${d.qty < 0 ? 'rouge' : ''}">${pct(d.qty)}</b> ${h(d.nom)}`).join(' · ')) : '',
       s && s.pris ? ligne('Réservé', `<b>${pct(s.pris)}</b> sur ${s.pris > 1 ? 'des brouillons' : 'un brouillon'}`) : '',
-      attendu ? ligne('Attendu', `<b>${qteHtml(attendu, it.unit)}</b> en commande (${s.attendu.slice(0, 2).map(x => `<a href="#/commandef/${h(x.id)}">${h(x.number || 'brouillon')}</a>`).join(', ')}${s.attendu.length > 2 ? '…' : ''})`) : '',
+      attendu ? ligne('Attendu', `<b>${qteHtml(attendu, it.unit)}</b> en commande (${s.attendu.slice(0, 2).map(x => `<a href="#/commandef/${h(x.id)}">${h(x.number || 'brouillon')}</a>`).join(', ')}${s.attendu.length > 2 ? '…' : ''})${s.dispo.attenduDit && s.dispo.arrive.some(a => a.date) ? `<span class="mu"> · ${s.dispo.attenduDit.replace(/^.* en commande, /, '')}</span>` : ''}`)
+        : s && s.dispo && s.dispo.attenduDit ? ligne('Attendu', s.dispo.attenduDit) : '',
       aCommander ? ligne('À commander', `<b>${qteHtml(aCommander, it.unit)}</b>, ${compte}`) : '',
       it.serialized && lisible('stock') ? ligne('Numéros', series.length ? `<span class="sf-series">${series.slice(0, 8).map(x => `<span class="badge">${h(x.serial)}</span>`).join('')}${series.length > 8 ? `<span class="mu">et ${pl(series.length - 8, 'autre')}</span>` : ''}</span>` : '<span class="mu">aucun disponible</span>') : '',
     ].filter(Boolean);

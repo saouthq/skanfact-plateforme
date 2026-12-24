@@ -4882,14 +4882,18 @@
     const plusieurs = depotsDe(data).length > 1 || [...parDepot.keys()].some(k => k !== DEPOT_PRINCIPAL);
     const depotsLus = plusieurs ? [...parDepot].map(([depotId, qty]) => ({ depotId, nom: nomDepot(data, depotId), qty })) : [];
     const negatifDepots = r.qty < 0 ? [] : depotsLus.filter(x => x.qty < 0).sort((a, b) => a.qty - b.qty);
+    // (1.390.407) Ce que les clients ont commandé et qui n'est pas parti : en rayon, mais déjà promis. Le stock d'un jour passé
+    // n'a pas de promesse : les commandes ouvertes sont celles d'aujourd'hui.
+    const promis = toIso || !item.tracked ? 0 : quantitePromise(data, itemId);
     return {
       itemId, label: item.label || '', unit: item.unit || '', location: item.location || '',
-      qty: r.qty, value: r.value, cmp: r.cmp, minStock: min, moves: r.rows,
+      qty: r.qty, value: r.value, cmp: r.cmp, minStock: min, moves: r.rows, promis,
       negative: r.qty < 0,                       // on a vendu ce qu'on n'avait pas : erreur de saisie ou oubli d'achat
       // Le total tient, mais un dépôt a sorti ce qu'il n'avait pas : les dépôts en cause, et ceux qui en ont (d'où transférer).
       negatifDepots, depotsPourvus: negatifDepots.length ? depotsLus.filter(x => x.qty > 0).sort((a, b) => b.qty - a.qty) : [],
       // (1.390.401) Un « stock à atteindre » sans seuil ne proposait jamais l'article : il se recommande quand il n'y en a plus.
-      low: r.qty >= 0 && (min > 0 || Number(item.stockCible) > 0) && r.qty <= min,
+      // (1.390.407) Et ce qui est promis ne se compte plus : 40 sacs dont 35 promis, il en reste 5, sous un seuil de 10.
+      low: r.qty >= 0 && (min > 0 || Number(item.stockCible) > 0) && round3(r.qty - promis) <= min,
       unitPrice: Number(item.unitPrice) || 0
     };
   }
@@ -5017,7 +5021,8 @@
     const cible = Math.max(Number(it.stockCible) || 0, Math.max(Number(r.minStock) || 0, 1));
     // Ce qui est déjà commandé et pas encore reçu viendra : on ne le recommande pas (1.284.2).
     const enCommande = commandesEnCoursDeLArticle(data, r.itemId).reduce((a, x) => a + x.reste, 0);
-    return round3(Math.max(0, cible - (Number(r.qty) || 0) - enCommande));
+    // Ce qui est promis partira : on commande pour le livrer ET revenir au niveau voulu (1.390.407).
+    return round3(Math.max(0, cible + (Number(r.promis) || 0) - (Number(r.qty) || 0) - enCommande));
   }
   // (1.284.0, revue du Stock S1) D'où vient un article : le fournisseur de son dernier achat (ou de sa dernière réception pas
   // encore facturée), sa date, et son prix. Rien d'acheté encore : null — l'écran demande le fournisseur.
@@ -5204,7 +5209,10 @@
   // dépôt de la pièce : deux lignes de café à 20 sur 31 au dépôt passaient chacune sans un mot (« en stock : 36 », tous
   // dépôts), et le bandeau disait « −1 » pour deux lignes d'huile à 1 sur un stock de 0. Le bandeau, la ligne et la fenêtre
   // d'émission lisent cette fonction : un compte et ce qu'il annonce se calculent d'une seule façon.
-  function stockDeLaPiece(doc, data) {
+  // (1.390.407) Elle dit aussi ce qui est promis aux AUTRES clients (`promis`), ce qu'il reste pour cette pièce (`dispo`) et
+  // ce qui leur manquerait si elle partait (`manqueAuxAutres`) : un avertissement, jamais un refus.
+  function stockDeLaPiece(doc, data) { return enLot(() => stockDeLaPieceLue(doc, data)); }
+  function stockDeLaPieceLue(doc, data) {
     const out = new Map();
     lignesDeStock((doc.lines || []).filter(l => !sortieAuBon(doc, l)), data).forEach(l => {
       if (l.noDiscount) return;
@@ -5220,15 +5228,23 @@
         // les autres en ont assez, pour proposer un transfert plutôt qu'un achat oublié.
         const depot = depotsDe(data).length > 1 ? (doc.depotId || DEPOT_PRINCIPAL) : '';
         const have = depot ? (stockParDepot(data, c.id).find(x => x.depotId === depot) || { qty: 0 }).qty : s.qty;
-        e = { itemId: c.id, label: c.label, unit: c.unit || '', have, need: 0, depot: depot ? nomDepot(data, depot) : '', total: s.qty };
+        const d = disponibilite(data, c.id, doc);
+        e = { itemId: c.id, label: c.label, unit: c.unit || '', have, need: 0, depot: depot ? nomDepot(data, depot) : '', total: s.qty, promis: d.promis, dispo: d.disponible };
         out.set(c.id, e);
       }
       e.need = round3(e.need + qty);
     });
-    out.forEach(e => { e.after = round3(e.have - e.need); });
+    out.forEach(e => {
+      e.after = round3(e.have - e.need);
+      e.manqueAuxAutres = e.promis > 0 && e.after >= 0 ? round3(Math.min(e.promis, Math.max(0, e.need - e.dispo))) : 0;
+    });
     return out;
   }
   function stockImpact(doc, data) {
     return [...stockDeLaPiece(doc, data).values()].filter(e => e.after < 0);
+  }
+  // Les articles que la pièce prendrait à un autre client : il y en a assez en rayon, mais ils sont promis (1.390.407).
+  function promessesEntamees(doc, data) {
+    return [...stockDeLaPiece(doc, data).values()].filter(e => e.manqueAuxAutres > 0);
   }
 

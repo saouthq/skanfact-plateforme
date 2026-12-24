@@ -2369,6 +2369,33 @@
   const UNIT_OTHER = '__autre__';
   // (1.390.400, Skander) L'unité derrière un nombre : le mot entier, en petit et en gris, pour que le chiffre se lise d'abord.
   const uniteHtml = (n, unite) => { const u = C.uniteAccordee(Number(n) || 0, unite); return u ? ` <span class="u-dite">${h(u)}</span>` : ''; };
+  // ── (1.390.407 ; docs/livraisons.md, C-407) Ce qu'un écran dit du stock : ce qu'il y a, ce qu'il en reste à vendre une fois retiré
+  // ce qui est promis à des clients (et périmé), et ce qui arrive. Sans promesse, la phrase d'avant, mot pour mot.
+  // « 60 attendus le 10/01 » : la date écrite sur la commande au fournisseur est celle qu'on SOUHAITE, on ne dit pas « arrivent ».
+  const quandAttendu = iso => (iso === C.today() ? 'aujourd\'hui' : `${iso < C.today() ? 'depuis le' : 'le'} ${lfJmA(iso)}`);
+  function arriveeDite(x) {
+    const p = x.arrive.find(a => a.date);
+    if (!p) return { n: 0, quand: '' };
+    return { n: C.round3(x.arrive.filter(a => a.date === p.date).reduce((s, a) => s + a.reste, 0)), quand: quandAttendu(p.date) };
+  }
+  function attenduDit(x) {
+    if (!(x.attendu > 0)) return '';
+    const { n, quand } = arriveeDite(x), dit = `${pct(n)} attendu${sPl(n)} ${quand}`;
+    return !quand ? `${pct(x.attendu)} en commande` : n < x.attendu ? `${pct(x.attendu)} en commande, dont ${dit}` : dit;
+  }
+  // « 40 en stock, dont 35 promis » ; plus de promis que de stock : « 40 en stock, 45 promis ».
+  const promisDit = (stock, promis) => `${pct(stock)} en stock, ${promis <= stock ? 'dont ' : ''}${pct(promis)} promis`;
+  function stockDit(itemId, piece) {
+    const x = C.disponibilite(data, itemId, piece), reste = x.disponible < x.stock, dispo = `${pct(x.disponible)} disponible${sPl(x.disponible)}`;
+    const moins = [x.promis ? `${pct(x.promis)} promis${x.total !== x.stock ? ', tous dépôts réunis' : ''}` : '', x.perimes ? `${pct(x.perimes)} périmé${sPl(x.perimes)}` : ''].filter(Boolean).join(', ');
+    return { ...x, reste, moins, ok: x.disponible > 0, attenduDit: attenduDit(x),
+      texte: `en stock : ${pct(x.stock)}${reste ? ` · ${dispo} (${moins})` : ''}`, court: reste ? `${dispo} sur ${pct(x.stock)}` : `en stock : ${pct(x.stock)}` };
+  }
+  // Pourquoi un article est « bas » : son seuil, ou ce qui est promis (il en reste au rayon, mais plus assez à vendre).
+  const basDit = (r, seuil = 'sous le seuil d\'alerte') => {
+    const min = Number(r.minStock) || 0;
+    return r.promis > 0 && r.qty > min ? (r.promis >= r.qty ? 'tout est promis' : `${seuil} avec ce qui est promis`) : min ? seuil : 'épuisé';
+  };
   function unitOptions(value, extras) {
     // (plateforme, lot achats) Une ligne enregistrée avec « __autre__ » (le défaut des commandes fournisseurs, corrigé) se
     // relit sans unité, plutôt qu'avec ce mot de machine. « Autre… » porte `data-libre` : la liste le garde pendant une
@@ -3427,6 +3454,8 @@
     if (d && id === 'caisse' && d.caisse) return false;
     return !!d && (PARTIES_DES_PAGES[id] || []).some(x => d.cachees.includes(x));
   }
+  // Un lien vers une page ne se pose que si elle s'ouvre : ni cachée à ce rôle, ni d'un module qu'on n'a pas.
+  function pageLisible(id) { const m = (C.pageById(id) || {}).module; return !pageCachee(id) && (!m || C.moduleOn(data, m)); }
   // L'adresse d'une page cachée, ouverte quand même : ce qui est refusé, pourquoi, et le geste qui ramène.
   function pageInterdite(name) {
     const nom = (C.pageDuMetier(C.pageById(name), company()) || {}).titre || PAGE_LABELS[name] || 'Cette page';
@@ -8405,7 +8434,8 @@
       const autre = t.bas === undefined ? 0 : t.fait === t.bas ? t.haut : t.bas;
       return `${m(t.voulu)} TTC ne tombe pas juste hors taxe : la ligne fait ${m(t.fait)}${autre ? ` <button type="button" class="lien" data-ttc-voisin="${autre}">Prendre ${m(autre)}</button>` : ''}`;
     };
-    const reperesCharte = (l, ventes, i) => {
+    const reperesCharte = (l, ventes, i) => C.enLot(() => reperesLus(l, ventes, i));
+    const reperesLus = (l, ventes, i) => {
       const r = [], rond = ditTtcNonTenu(l);
       if (rond) r.push(`<span class="dit">${rond}</span>`);
       // (DIR-12, issue 8) Une quantité négative sur une facture ou un devis se DIT sous la ligne, pendant la frappe : elle
@@ -8429,7 +8459,12 @@
         // (1.390.116, NEW-3) Le stock du dépôt de la pièce, face à ce que TOUTE la pièce sort de cet article.
         const ep = C.stockDeLaPiece(doc, data).get(it.id);
         const st = ep ? ep.have : C.stockOf(data, it.id).qty, q = ep ? ep.need : Number(l.qty) || 0;
-        r.push(q > st ? `<span class="alerte">stock : ${pct(st)}, il en manque ${pct(C.round3(q - st))}</span>` : `<span class="${st > 0 ? 'ok' : 'alerte'}">en stock : ${pct(st)}</span>`);
+        // (1.390.407) Assez au rayon, mais promis à d'autres : la ligne le dit, avec ce qui leur manquerait. Ce qui arrive se lit quand il en manque.
+        const dit = stockDit(it.id, doc);
+        r.push(q > st ? `<span class="alerte">stock : ${pct(st)}, il en manque ${pct(C.round3(q - st))}</span>`
+          : ep && ep.manqueAuxAutres ? `<span class="alerte" data-promis>${promisDit(ep.total, ep.promis)} : il en manquerait ${pct(ep.manqueAuxAutres)}</span>`
+          : `<span class="${dit.ok ? 'ok' : 'alerte'}">${dit.texte}</span>`);
+        if (dit.attenduDit && q > dit.disponible) r.push(`<span data-attendu>${dit.attenduDit}</span>`);
       }
       // (1.362.4, bout en bout 28) La marchandise d'un avoir revient-elle en rayon ? Le motif décide d'office (un retour, une
       // annulation : oui ; une remise, une erreur de prix, une prestation non faite : non) et chaque ligne se change ici. Rien
@@ -8655,7 +8690,7 @@
       const l = doc.lines[i]; if (!l || figee) return;
       const titre = l.kind === 'titre';
       const it = titre ? null : C.itemOfLine(l, data);
-      const st = it && it.tracked ? C.stockOf(data, it.id).qty : null;
+      const st = it && it.tracked ? stockDit(it.id, doc) : null;
       const brouillon = { label: String(l.label || ''), ...(String(l.description || '').trim() ? { description: l.description } : {}),
         qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, discount: Number(l.discount) || 0, vatRate: Number(l.vatRate) || 0 };
       const depart = JSON.stringify(brouillon);
@@ -8695,7 +8730,7 @@
       const remises = [0, 5, 10];
       const caseMontant = (attr, valeur, nom, plus) => `<input type="text" inputmode="decimal" data-montant autocomplete="off" ${attr} value="${h(valeur)}" aria-label="${nom}"${plus || ''}>`;
       voile.innerHTML = `<div class="t-feuille" role="dialog" aria-modal="true" aria-label="${titre ? 'Modifier le titre' : 'Modifier la ligne'}"><span class="poignee"></span>
-          <label class="tf-ch col"><span>${titre ? 'Titre de la section' : `Désignation${st !== null ? ` <small class="tf-st">en stock : ${pct(st)}</small>` : ''}`}</span><input type="text" class="tf-nom" data-tf-nom value="${h(brouillon.label)}" autocomplete="off" enterkeyhint="done" placeholder="${titre ? 'Le titre de la section' : 'Ce que tu factures'}"></label>
+          <label class="tf-ch col"><span>${titre ? 'Titre de la section' : `Désignation${st ? ` <small class="tf-st">${st.court}</small>` : ''}`}</span><input type="text" class="tf-nom" data-tf-nom value="${h(brouillon.label)}" autocomplete="off" enterkeyhint="done" placeholder="${titre ? 'Le titre de la section' : 'Ce que tu factures'}"></label>
           ${brouillon.description === undefined ? '' : `<label class="tf-ch col"><span>Description</span><textarea class="tf-nom" data-tf-desc rows="2">${h(brouillon.description)}</textarea></label>`}
           ${titre ? '' : `<div class="tf-ch"><span>${facturee ? 'Quantité à retirer' : 'Quantité'}</span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button>${caseMontant('data-tf="qty"', frChiffre(brouillon.qty), facturee ? 'Quantité à retirer' : 'Quantité')}<button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
           ${facturee ? '<p class="tf-note" id="tf-reste" aria-live="polite"></p>' : ''}
@@ -8814,11 +8849,11 @@
       const dessiner = () => {
         const brut = q.value.trim();
         const montres = (brut ? propositionsCatalogue(data.catalog, brut, true, true).shown : data.catalog.filter(c => !c.archived).slice(0, 6));
-        res.innerHTML = montres.map((c, k) => {
+        res.innerHTML = C.enLot(() => montres.map((c, k) => {
           const pr = C.prixArticlePour(data, c, doc.clientId, doc.date, 1);
-          const sous = [C.uniteDite(c.unit), pr.source === 'promo' ? 'promotion' : pr.source === 'liste' ? 'prix du client' : c.tracked ? 'catalogue' : 'prestation', c.tracked ? `en stock : ${pct(C.stockOf(data, c.id).qty)}` : ''].filter(Boolean).join(' · ');
+          const sous = [C.uniteDite(c.unit), pr.source === 'promo' ? 'promotion' : pr.source === 'liste' ? 'prix du client' : c.tracked ? 'catalogue' : 'prestation', c.tracked ? stockDit(c.id, doc).court : ''].filter(Boolean).join(' · ');
           return `<button type="button" class="tf-art${k === 0 && brut ? ' on' : ''}" data-tf-art="${k}"><span><b>${h(c.label)}</b><small>${h(sous)}</small></span><b>${prixAffiche(c)}</b></button>`;
-        }).join('') + `<button type="button" class="tf-art libre" data-tf-libre>${lfIc('ajout', 15)}<span><b>${brut ? `Ligne libre « ${h(brut)} »` : 'Ligne libre'}</b><small>sans article du catalogue</small></span></button>`;
+        }).join('')) + `<button type="button" class="tf-art libre" data-tf-libre>${lfIc('ajout', 15)}<span><b>${brut ? `Ligne libre « ${h(brut)} »` : 'Ligne libre'}</b><small>sans article du catalogue</small></span></button>`;
         $$('[data-tf-art]', res).forEach(b => b.onclick = () => { doc.lines.push({ qty: 1, ...depuisCatalogue(montres[Number(b.dataset.tfArt)]) }); touch(); fermer(); drawLines(); feuilleLigne(doc.lines.length - 1); });
         $('[data-tf-libre]', res).onclick = () => { doc.lines.push(C.newLine(company(), { label: brut })); touch(); fermer(); drawLines(); feuilleLigne(doc.lines.length - 1); };
       };
@@ -8873,7 +8908,7 @@
       // (1.360.1) Une ligne ajoutée après « Vente à l'exportation » prend le taux par défaut : la case grisée disait 19 %
       // d'une facture sans TVA. Le calcul l'ignore déjà ; la ligne le dit aussi.
       if (doc.export && !figee) passerEnExport(doc);
-      if (charte) { dessinerLignesCharte(); return; }
+      if (charte) { C.enLot(dessinerLignesCharte); return; }
       const n = doc.lines.length;
       // Unités déjà employées ailleurs dans les données, plus celles du document en cours :
       // une unité saisie une fois reste proposée.
@@ -9567,10 +9602,10 @@
         const accE = enc && isInv ? accordDe(doc.id, 'encours') : null;
         const encOk = !!(accE && accE.statut === 'accorde' && Number(accE.montant) >= Math.round(enc.piece * Math.pow(10, C.decimalsFor(co.currency))));
         if (enc) points.push([encOk, encOk ? `Encours : ${C.money(enc.depasse, co.currency)} au-delà, accordé par ${accE.decideur}` : `Encours : ${C.money(enc.depasse, co.currency)} au-delà de ce qui est permis pour ce client`, '']);
-        if (!isAv) doc.lines.forEach(l => {
-          if (C.estTitre(l) || l.fromBon) return;
-          const it = C.itemOfLine(l, data);
-          if (it && it.tracked) { const st = C.stockOf(data, it.id).qty, q = Number(l.qty) || 0; if (q > st) points.push([false, `Stock : il manque ${pct(C.round3(q - st))} « ${l.label} » (tu peux émettre quand même)`, '']); }
+        // (1.390.407) Par article, toutes ses lignes réunies, au dépôt de la pièce : la fonction de la ligne et de la fenêtre d'émission.
+        if (!isAv) C.stockDeLaPiece(doc, data).forEach(e => {
+          if (e.after < 0) points.push([false, `Stock : il manque ${pct(-e.after)} « ${e.label} » (tu peux émettre quand même)`, '']);
+          else if (e.manqueAuxAutres) points.push([false, `Stock : « ${e.label} » est promis à des clients, il en manquerait ${pct(e.manqueAuxAutres)} (tu peux émettre quand même)`, '']);
         });
         // (1.362.4, bout en bout 28) Un avoir ne vend rien : sa ligne réduit une vente. Une remise de 5 DT sur un coffret
         // qui coûte 25 n'est pas « vendue à perte : marge −400 % » — la marge de la vente se lit sur la facture.
@@ -9672,11 +9707,14 @@
       if (enc) poser('ambre', 'equipe', `${cl.name} dépasserait son encours autorisé de ${C.money(enc.depasse, base)}`, `${cl.name} en est déjà à ${C.money(enc.encours, base)} (${CE_QUI_COMPTE}) ; avec celle-ci, ${C.money(enc.apres, base)} pour ${C.money(enc.plafond, base)} permis. ${suiteEnc}`, { id: 'fiche', lib: 'Voir ce qu\'il doit' });
       if (isInv) {
         // (1.390.116, NEW-3) Toutes les lignes d'un article réunies, au dépôt de la pièce : la même fonction que la fenêtre d'émission.
-        const manque = C.stockImpact(doc, data).map(x => ({ it: { label: x.label }, st: x.have, q: x.need }))[0];
+        const manque = C.stockImpact(doc, data).map(x => ({ it: { id: x.itemId, label: x.label }, st: x.have, q: x.need }))[0];
         if (manque) {
           const dn = (C.depotsDe(data).find(d => d.id === (doc.depotId || C.DEPOT_PRINCIPAL)) || {}).nom || 'principal';
           poser('ambre', 'etiquette', `Stock insuffisant sur « ${manque.it.label} »${C.depotsDe(data).length > 1 ? ` dans le dépôt ${dn.replace(/^d[ée]p[ôo]t\s+/i, '')}` : ''}`, `Il en reste ${pct(manque.st)} et cette facture en sort ${pct(manque.q)} : le stock passerait à ${pct(C.round3(manque.st - manque.q)).replace('-', '−')}. Vérifie le stock, ou émets quand même.`, { id: 'stock', lib: 'Voir le stock', item: manque.it.id });
         }
+        // (1.390.407) Il y en a assez, mais il est promis : on le dit avant, et la fiche de l'article nomme les commandes.
+        const pris = manque ? null : C.promessesEntamees(doc, data)[0];
+        if (pris) poser('ambre', 'etiquette', `« ${pris.label} » est déjà promis à des clients`, `${promisDit(pris.total, pris.promis)}. Si cette facture en sort ${pct(pris.need)}, il en manquera ${pct(pris.manqueAuxAutres)} pour les livrer. Tu peux émettre quand même.`, { id: 'stock', lib: 'Voir à qui', item: pris.itemId });
       }
       if (isInv && doc.recurringId && doc.date) {
         const r = (data.recurring || []).find(x => x.id === doc.recurringId);
@@ -10204,6 +10242,8 @@
             ? `Stock insuffisant sur « ${x.label} » dans ${x.depot} : il en reste ${pct(x.have)}${x.unit ? ' ' + C.uniteAccordee(x.have, x.unit) : ''} et cette pièce en sort ${pct(x.need)}. ${x.total >= x.need ? `Les autres dépôts en ont assez (${pct(x.total)} en tout) : choisis le bon dépôt, ou transfère d'abord (page de l'article → « Transférer… »).` : `Le stock de ce dépôt passerait à ${pct(x.after)}. Vérifie qu'une facture d'achat n'a pas été oubliée.`}`
             : `Stock insuffisant sur « ${x.label} » : il en reste ${pct(x.have)}${x.unit ? ' ' + C.uniteAccordee(x.have, x.unit) : ''} et cette pièce en sort ${pct(x.need)}. Le stock passerait à ${pct(x.after)}. Vérifie qu'une facture d'achat n'a pas été oubliée.`));
       }
+      // (1.390.407) Assez en rayon, mais promis : un avertissement, jamais un refus. On peut servir le client qui est là.
+      if (isInv || doc.type === 'livraison') C.promessesEntamees(doc, data).forEach(x => w.push(`« ${x.label} » : ${promisDit(x.total, x.promis)} à des clients. Si ${pct(x.need)} ${x.need > 1 ? 'partent' : 'part'} ici, il en manquera ${pct(x.manqueAuxAutres)} pour les livrer.`));
       // (1.390.398, Skander) Un numéro de série pas choisi se disait sous la ligne et dans « Avant d'émettre », jamais au moment de confirmer.
       if (isInv || doc.type === 'livraison') new Map((doc.lines || []).map(l => C.itemOfLine(l, data)).filter(it => it && it.serialized).map(it => [it.id, it])).forEach(it => {
         const n = unitesDe(it) - seriesDe(it).length;
@@ -11391,12 +11431,12 @@
           // « Nouvelle prestation » chez un informaticien.
           const mc = motsCatalogue();
           const html = `<div class="aj-tete"><span>${brut ? (montres.length ? pl(montres.length, mc.un) : `${mc.un === 'prestation' ? 'Aucune' : 'Aucun'} ${mc.un} de ce nom`) : 'Tape un nom, une référence ou un code-barres'}</span>${cl ? `<small>prix pour ${h(cl.name)}</small>` : ''}</div>
-            ${montres.map((c, i) => {
+            ${C.enLot(() => montres.map((c, i) => {
               const pr = C.prixArticlePour(data, c, doc.clientId, doc.date, 1);
               const v = ventes.get(c.id);
               const sous = [c.code ? h(c.code) : '', c.unit ? h(C.uniteDite(c.unit)) : '', pr.source === 'promo' ? `promotion${pr.liste ? ` (${h(pr.liste)})` : ''}` : pr.source === 'liste' ? `prix du client${pr.liste ? ` (${h(pr.liste)})` : ''}` : pr.source === 'palier' ? 'prix au palier' : c.tracked ? '' : ({ produits: 'produit fabriqué', marchandises: 'marchandise' })[C.natureDeLArticle(c)] || 'prestation', palierDuChoix(c), v ? `la dernière fois : ${C.money(v.pu, null, C.decimalsFor(v.cur))}` : ''].filter(Boolean).join(' · ');
-              return `<button type="button" class="aj-o${i === selA ? ' sel' : ''}" data-aj="${i}"><span class="aj-n"><b>${h(c.label)}</b><small>${sous}</small></span>${c.tracked ? `<span class="aj-st ${C.stockOf(data, c.id).qty > 0 ? 'ok' : 'alerte'}">en stock : ${pct(C.stockOf(data, c.id).qty)}</span>` : '<span></span>'}<span class="aj-p">${prixAffiche(c)} <small>HT</small></span></button>`;
-            }).join('')}
+              return `<button type="button" class="aj-o${i === selA ? ' sel' : ''}" data-aj="${i}"><span class="aj-n"><b>${h(c.label)}</b><small>${sous}</small></span>${c.tracked ? (x => `<span class="aj-st ${x.ok ? 'ok' : 'alerte'}">${x.court}</span>`)(stockDit(c.id, doc)) : '<span></span>'}<span class="aj-p">${prixAffiche(c)} <small>HT</small></span></button>`;
+            }).join(''))}
             ${brut ? `${creerA ? `<button type="button" class="aj-o aj-cr${selA === montres.length ? ' sel' : ''}" data-aj-cr>${lfIc('ajout', 15, 2.4)}<b>Créer ${h(mc.le)} « ${h(brut)} »…</b></button>` : ''}
             <button type="button" class="aj-libre${selA === idxLibre() ? ' sel' : ''}" data-aj-libre>ou garder une ligne libre</button>` : ''}
             <div class="aj-pied"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ajouter · la quantité suit</div>`;
@@ -15334,7 +15374,7 @@
         if (!c.tracked) return '<span class="muted">—</span>';
         const st = C.stockOf(data, c.id);
         const cls = st.negative ? 'warn-text' : st.low ? 'warn-text' : '';
-        return `<span class="${cls}"><strong>${pct(st.qty)}</strong>${uniteHtml(st.qty, c.unit)}</span>${st.negative ? '<div class="small warn-text">négatif</div>' : st.low ? `<div class="small warn-text">${st.minStock ? 'sous le seuil' : 'épuisé'}</div>` : ''}`;
+        return `<span class="${cls}"><strong>${pct(st.qty)}</strong>${uniteHtml(st.qty, c.unit)}</span>${st.negative ? '<div class="small warn-text">négatif</div>' : `${st.promis || c.parLot ? (x => (x.reste ? `<div class="small muted" data-dispo>${pct(x.disponible)} disponible${sPl(x.disponible)}</div>` : ''))(stockDit(c.id)) : ''}${st.low ? `<div class="small warn-text">${basDit(st, 'sous le seuil')}</div>` : ''}`}`;
       } }
     ];
     // (1.318.0) Les articles archivés vivent à part (« Archivés », en haut) : ils ne se vendent plus, leur stock et leurs pièces restent.

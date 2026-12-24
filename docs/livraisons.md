@@ -99,6 +99,25 @@ la livraison promise (`dueDate`, le champ de l'échéance, libre sur une command
 - **Plusieurs dépôts** : « Partir de » choisit celui dont on lit le stock, et le bon le garde.
 - Un devis accepté sans bon de commande ne s'y trouve pas : rien n'y est promis. Il se livre depuis le devis, comme avant.
 
+**C-407. Le stock vraiment disponible** (1.390.407, chantier « Le stock vraiment disponible » du plan). 40 sacs au rayon, 35 promis à
+deux clients : tous les écrans disaient « 40 en stock », et on revendait la marchandise d'un autre.
+
+- **Disponible = au rayon, moins ce qui est promis, moins ce qui est périmé** (`disponibilite`). Promis : ce que chaque commande
+  ouverte attend encore, la même mesure qu'« À livrer », et les devis acceptés qui n'ont pas de commande. Un kit promet ses
+  composants. Un brouillon, une commande livrée ou annulée ne promettent rien.
+- **Une pièce ne se voit pas opposer sa propre commande.** Tirée d'une commande, elle ne voit que ce qu'« À livrer » sert avant
+  elle ; une vente au comptoir passe après tout le monde.
+- **On prévient, on ne refuse jamais** : sous la ligne, dans la recherche d'un article, en tête de la pièce, dans « Avant d'émettre »
+  et au moment d'émettre, avec le même chiffre. Quand le rayon lui-même ne suffit pas, l'avertissement d'avant parle seul.
+- **L'alerte de stock se lit sur ce qui reste une fois les clients livrés** (`stockOf().low`, un seul endroit), et la quantité à
+  commander couvre ce qui est promis. La rupture et le stock négatif restent sur le stock réel.
+- **Ce qui arrive** se lit avec sa date : les commandes parties chez un fournisseur, la plus proche d'abord. La date écrite sur la
+  commande est celle qu'on souhaite : l'écran dit « attendu », jamais « arrive le ».
+- **Plusieurs dépôts** : la pièce lit le stock du sien, et ne l'entame que si l'ensemble ne suffit plus à ce qui est promis.
+- **Chaque rôle lit le même chiffre** : qui voit le stock sans lire les ventes ni les commandes fournisseurs (le magasinier, le
+  caissier) reçoit de ces pièces leurs quantités, leurs dates et leurs identifiants, sans client, fournisseur, numéro ni prix. Il
+  lit combien est promis, pas à qui.
+
 ## Ce qui part au serveur
 
 Rien de nouveau : les bons, les commandes et les factures sont les objets du dossier, comme avant ;
@@ -119,11 +138,15 @@ de chaque bon) sur une facture.
   (`tests/web/date-promise-1390-405.test.ts`) ; preuves V58.
 - « À livrer » : le partage du stock (`tests/moteur/a-livrer-1390-406.test.ts`) et la page, au bureau, avec deux dépôts et au
   téléphone (`tests/web/a-livrer-1390-406.test.ts`) ; preuves V59.
+- Le stock disponible : le calcul et ce que chaque rôle en reçoit (`tests/moteur/stock-disponible-1390-407.test.ts`), les écrans
+  de la gérante et du magasinier, un scan et le téléphone (`tests/web/stock-disponible-1390-407.test.ts`) ; preuves V61.
 - Le scellé (`tests/v10/dossier.test.ts`) : une facture émise ne change plus ses bons.
 - 27 preuves (`tests/preuves.sh`, brique 86) : chaque défaut remis fait tomber son test.
 
 ## Reste connu
 
+- La caisse et la vente d'un kit montrent encore le stock du rayon : le ticket sert le client qui est là. Un article sans seuil
+  d'alerte ni stock à atteindre ne se recommande pas, même promis au-delà du rayon : sa fiche et la page Stock le disent.
 - « Livrer le reste », sur la page d'une commande, compte ce que les bons ont livré ; « À livrer » retire aussi ce qui a été
   facturé sans bon. Une commande facturée en partie sans bon peut donc dire deux restes différents.
 - Un bon qui livre plus que commandé se dit sur le panneau de la commande, mais rien n'avertit AVANT de
