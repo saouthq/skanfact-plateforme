@@ -169,6 +169,8 @@
     text-transform: none; color: var(--muted); overflow-wrap: anywhere; }
   table.list[data-cartes] > * > tr > [data-tel="titre"], table.list[data-cartes] > * > tr > td[colspan] { grid-column: 1 / -1; font-size: 15px; }
   table.list[data-cartes] > * > tr > [data-tel="vide"] { display: none; }
+  /* (1.390.408) Une phrase prend toute la carte : dans une demi-carte, une alerte de stock s'écrivait sur huit lignes. */
+  table.list[data-cartes] > * > tr > td[data-tel-phrase] { grid-column: 1 / -1; }
   /* (1.390.59) Le titre d'un mois (« Novembre 2026 ») est un intertitre, pas une carte : il s'affichait dans un cadre,
      avec sous lui les titres de trois cases vides (« Facturé par », « Total TTC », « Actions »). */
   table.list[data-cartes] > tbody > tr.mois { display: block; padding: 8px 2px 0; background: none; border: 0; border-radius: 0; box-shadow: none; }

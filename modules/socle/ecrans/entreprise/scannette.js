@@ -55,8 +55,10 @@ window.SkanScannette = function (o) {
     // (1.390.407) Ce qu'il en reste à vendre, et ce qui arrive : les phrases de la pièce et de la page Stock.
     const attendu = lisible('commandesf') ? C.commandesEnCoursDeLArticle(D(), it.id) : [], dispo = o.stockDit(it.id);
     const alerte = C.stockAlerts(D()).find(r => r.itemId === it.id) || null;
-    return { qty: st.qty, pris, attendu, alerte, dispo, depots: C.depotsDe(D()).length > 1 ? C.stockParDepot(D(), it.id) : [],
-      ton: st.qty <= 0 ? 'rouge' : alerte ? 'ambre' : '',
+    // (1.390.408) Pour combien de jours il en reste, et le dépôt qui manque : ce que dit la page des alertes.
+    const temps = it.archived ? null : C.commandeATemps(D(), it.id);
+    return { qty: st.qty, pris, attendu, alerte, dispo, temps, bas: st.depotsBas, depots: C.depotsDe(D()).length > 1 ? C.stockParDepot(D(), it.id) : [],
+      ton: st.qty <= 0 ? 'rouge' : alerte && alerte.kind !== 'depotBas' ? 'ambre' : '',
       sous: st.negative ? 'impossible : il manque une entrée' : dispo.reste ? `${pct(dispo.disponible)} disponible${dispo.disponible > 1 ? 's' : ''} (${dispo.moins})` : min ? `seuil d'alerte : ${pct(min)}` : 'sans seuil d\'alerte' };
   }
   const badge = (texte, ton) => `<span class="badge${ton ? ` ${ton}` : ''}">${h(texte)}</span>`;
@@ -68,7 +70,7 @@ window.SkanScannette = function (o) {
     const commander = lisible('commandesf') && peutEcrireDossier('supplierOrders') && it.tracked && !it.archived;
     // Ce qu'il faut commander, par la fonction de la page des alertes (`C.stockAlerts`), et d'où vient ce nombre : 14 à commander à côté de 14 en
     // stock se lisait comme le même.
-    const aCommander = commander && s && s.alerte && s.alerte.aCommander > 0 ? s.alerte.aCommander : 0;
+    const aCommander = commander && s ? (s.alerte && s.alerte.aCommander) || (s.temps && s.temps.aCommander) || 0 : 0;
     const facturer = lisible('factures') && peutEcrireDossier('documents') && !it.archived;
     return { genre: 'article', it, s, aPrix, prix, attendu, aCommander, plus, gestes: {
       remettre: it.archived && peutEcrireDossier('catalog') && ['sf-remettre', 'Le remettre au catalogue', 'annuler', () => o.remettre(it)],
@@ -89,10 +91,11 @@ window.SkanScannette = function (o) {
     const promis = s && s.dispo ? s.dispo.promis : 0;
     const compte = aCommander ? `pour en avoir ${pct(C.round3(aCommander + s.qty + attendu - promis))}${promis ? ' une fois les clients livrés' : ''} (${pct(s.qty)} en stock${promis ? `, ${pct(promis)} promis` : ''}${attendu ? `, ${pct(attendu)} déjà en commande` : ''})` : '';
     const lignes = [
-      s && s.depots && s.depots.length ? ligne('Par dépôt', s.depots.map(d => `<b class="${d.qty < 0 ? 'rouge' : ''}">${pct(d.qty)}</b> ${h(d.nom)}`).join(' · ')) : '',
+      s && s.depots && s.depots.length ? ligne('Par dépôt', s.depots.map(d => `<b class="${d.qty < 0 ? 'rouge' : ''}">${pct(d.qty)}</b> ${h(d.nom)}${(b => (b ? ` <span class="warn-text">(minimum ${pct(b.min)})</span>` : ''))(s.bas.find(b => b.depotId === d.depotId))}`).join(' · ')) : '',
       s && s.pris ? ligne('Réservé', `<b>${pct(s.pris)}</b> sur ${s.pris > 1 ? 'des brouillons' : 'un brouillon'}`) : '',
       attendu ? ligne('Attendu', `<b>${qteHtml(attendu, it.unit)}</b> en commande (${s.attendu.slice(0, 2).map(x => `<a href="#/commandef/${h(x.id)}">${h(x.number || 'brouillon')}</a>`).join(', ')}${s.attendu.length > 2 ? '…' : ''})${s.dispo.attenduDit && s.dispo.arrive.some(a => a.date) ? `<span class="mu"> · ${s.dispo.attenduDit.replace(/^.* en commande, /, '')}</span>` : ''}`)
         : s && s.dispo && s.dispo.attenduDit ? ligne('Attendu', s.dispo.attenduDit) : '',
+      s && s.temps && s.temps.disponible > 0 ? ligne('Reste pour', `<b>${s.temps.jours ? pl(s.temps.jours, 'jour') : 'moins d\'un jour'}</b>${s.temps.delai ? `<span class="mu"> · ton fournisseur ${o.livreEn(s.temps.delai)}</span>` : ''}`) : '',
       aCommander ? ligne('À commander', `<b>${qteHtml(aCommander, it.unit)}</b>, ${compte}`) : '',
       it.serialized && lisible('stock') ? ligne('Numéros', series.length ? `<span class="sf-series">${series.slice(0, 8).map(x => `<span class="badge">${h(x.serial)}</span>`).join('')}${series.length > 8 ? `<span class="mu">et ${pl(series.length - 8, 'autre')}</span>` : ''}</span>` : '<span class="mu">aucun disponible</span>') : '',
     ].filter(Boolean);

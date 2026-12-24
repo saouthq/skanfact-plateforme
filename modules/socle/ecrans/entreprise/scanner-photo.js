@@ -376,7 +376,7 @@ window.SkanScannerPhoto = function (o) {
     // La flèche tient au dernier mot : elle ne part jamais seule à la ligne.
     const nom = g.ouvrir ? h(it.label).replace(/\S*$/, m => `<span class="insecable">${m} ${ic('fleche', 17, 2.2)}</span>`) : h(it.label);
     const cases = [
-      s ? grand(s.kit ? 'On peut en composer' : 'En stock', `${pct(s.qty)}${uniteHtml(s.qty, it.unit)}`, h(s.sous || ''), s.ton ? 'or' : '') : grand('En stock', '—', 'pas suivi en stock'),
+      s ? grand(s.kit ? 'On peut en composer' : 'En stock', `${pct(s.qty)}${uniteHtml(s.qty, it.unit)}`, h(d.aCommander && s.temps && s.temps.maintenant && s.temps.disponible > 0 ? `reste pour ${s.temps.jours ? pl(s.temps.jours, 'jour') : 'moins d\'un jour'}, livré en ${s.temps.delai.jours}` : s.sous || ''), s.ton ? 'or' : '') : grand('En stock', '—', 'pas suivi en stock'),
       s && s.attendu ? grand('Attendu', `${pct(d.attendu)}${uniteHtml(d.attendu, it.unit)}`, s.attendu.length ? h(s.attendu.length > 1 ? pl(s.attendu.length, 'commande') : s.attendu[0].number || 'brouillon') : 'rien en commande') : '',
     ].filter(Boolean);
     bas(`<div class="sp-tete">${g.ouvrir ? `<button type="button" class="sp-nom" data-sp-g="${g.ouvrir[0]}">${nom}</button>` : `<span class="sp-nom">${nom}</span>`}<span class="sp-px">${d.aPrix ? `${h(argent(d.prix.ttc))}<small>TTC${d.prix.avant != null ? `, au lieu de ${h(argent(d.prix.avant))}` : ''}</small>` : '<span class="or">Prix à fixer</span>'}</span>

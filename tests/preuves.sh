@@ -40552,8 +40552,8 @@ prouver $'V52G — la remise d\'une ligne passe sans accord' modules/socle/moteu
   $'propre = 0;' \
   $'(1.390.401) la remise d\'une ligne compte, avec ou sans article du catalogue'
 prouver $'V52H — un stock à atteindre sans seuil ne propose rien' modules/socle/moteur/core-1.js \
-  $'low: r.qty >= 0 && (min > 0 || Number(item.stockCible) > 0) && round3(r.qty - promis) <= min,' \
-  $'low: r.qty >= 0 && min > 0 && round3(r.qty - promis) <= min,' \
+  $'&& r.qty >= 0 && (min > 0 || Number(item.stockCible) > 0) && round3(r.qty - promis) <= min,' \
+  $'&& r.qty >= 0 && min > 0 && round3(r.qty - promis) <= min,' \
   $'un stock à atteindre sans seuil : l\'article se recommande quand il n\'en reste plus, pas avant'
 
 # 1.390.401 — le coût d'une marchandise importée : le prix de la facture, les frais à leur date, et le filet au hasard
@@ -41307,11 +41307,81 @@ prouver $'V61ZB — « Voir à qui » ne mène nulle part' modules/socle/ecrans/
 prouver $'V61ZC — le magasinier lit le numéro des commandes fournisseurs' modules/socle/ecrans/entreprise/app-2.js \
   $'const lien = pageLisible(\'commandesf\'), dit' $'const lien = true, dit' $'le magasinier lit les mêmes chiffres'
 prouver $'V61ZD — « Commander… » proposé à qui ne commande pas' modules/socle/ecrans/entreprise/app-2.js \
-  $'r.aCommander > 0 && peutEcrireDossier(\'supplierOrders\') ?' $'r.aCommander > 0 ?' $'le magasinier lit les mêmes chiffres'
+  $'if (r.aCommander > 0 && peutEcrireDossier(\'supplierOrders\')) return' $'if (r.aCommander > 0) return' $'le magasinier lit les mêmes chiffres'
 prouver $'V61ZE — un scan annonce tout le rayon' modules/socle/ecrans/entreprise/scannette.js \
   $': dispo.reste ? `${pct(dispo.disponible)}' $': false ? `${pct(dispo.disponible)}' $'un scan le dit aussi'
 prouver $'V61ZF — un scan ne dit plus au magasinier ce qui arrive' modules/socle/ecrans/entreprise/scannette.js \
   $': s && s.dispo && s.dispo.attenduDit ? ligne(' $': false ? ligne(' $'un scan le dit aussi'
+
+# ── Commander à temps (1.390.408 ; docs/livraisons.md, D-408) ──
+prouver $'V62A — un inventaire compte comme une vente' modules/socle/moteur/core-2.js \
+  $'m.date < depuis || !SORTIES_DU_RYTHME.includes(m.source)' $'m.date < depuis' $'ni un inventaire, ni la casse, ni un transfert'
+prouver $'V62B — un rythme annoncé sur deux ventes' modules/socle/moteur/core-2.js \
+  $'sorties.size >= 3 && parti > 0' $'sorties.size >= 2 && parti > 0' $'moins de trois sorties, ou moins de trente jours'
+prouver $'V62C — un rythme annoncé au bout d\'une semaine' modules/socle/moteur/core-2.js \
+  $'return jours >= 30 && sorties' $'return jours >= 7 && sorties' $'moins de trois sorties, ou moins de trente jours'
+prouver $'V62D — les ventes de l\'an dernier font le rythme d\'aujourd\'hui' modules/socle/moteur/core-2.js \
+  $'if (m.date < depuis || !SORTIES' $'if (!SORTIES' $'ce qui est sorti sur quatre-vingt-dix jours'
+prouver $'V62E — un délai annoncé sur deux commandes' modules/socle/moteur/core-2.js \
+  $'if (n.length >= 3) out.set(id,' $'if (n.length >= 2) out.set(id,' $'deux commandes : rien ; trois'
+prouver $'V62F — un gros retard fait le délai' modules/socle/moteur/core-2.js \
+  $'jours: n.length % 2 ? n[m] :' $'jours: n.length % 2 ? n[n.length - 1] :' $'deux commandes : rien ; trois'
+prouver $'V62G — les vieilles commandes comptent encore' modules/socle/moteur/core-2.js \
+  $'b.date.localeCompare(a.date)).slice(0, 5).map(x => x.n)' $'b.date.localeCompare(a.date)).map(x => x.n)' $'les cinq dernières commandes seulement'
+prouver $'V62H — une réception en brouillon fait un délai' modules/socle/moteur/core-2.js \
+  $'filter(r => r.status === \'validée\' && r.orderId && r.date).forEach' $'filter(r => r.orderId && r.date).forEach' $'une réception en brouillon n\'a rien reçu'
+prouver $'V62I — la dernière livraison fait le délai' modules/socle/moteur/core-2.js \
+  $'if (!(arrivee.get(r.orderId) <= r.date)) arrivee.set' $'if (!(arrivee.get(r.orderId) >= r.date)) arrivee.set' $'une réception en brouillon n\'a rien reçu'
+prouver $'V62J — ce qui est en commande ne compte pas' modules/socle/moteur/core-2.js \
+  $'reste = round3(d.disponible - d.manque + enCommande);' $'reste = round3(d.disponible - d.manque);' $'ce qui est promis est déjà parti'
+prouver $'V62K — on commande moins qu\'une livraison' modules/socle/moteur/core-2.js \
+  $'aCommander: maintenant ? Math.max(uneLivraison, revenir) : 0 };' $'aCommander: maintenant ? (revenir > 0 ? revenir : uneLivraison) : 0 };' $'le stock à atteindre, quand il demande davantage'
+prouver $'V62L — l\'article sous son seuil se montre deux fois' modules/socle/moteur/core-2.js \
+  $'filter(c => !c.archived && !deja.has(c.id))' $'filter(c => !c.archived)' $'l\'article sans seuil qui va manquer'
+prouver $'V62M — un article archivé se recommande encore' modules/socle/moteur/core-2.js \
+  $'filter(c => !c.archived && !deja.has(c.id))' $'filter(c => !deja.has(c.id))' $'un article archivé ne se recommande plus'
+prouver $'V62N — « À faire » tait ce qui va manquer' modules/socle/moteur/core-2.js \
+  $'const bientot = vontManquer(data, t);' $'const bientot = [];' $'les annonce, avec le même compte'
+prouver $'V62O — pile à son minimum, un dépôt alerte' modules/socle/moteur/core-1.js \
+  $'x.qty >= 0 && x.qty < x.min)' $'x.qty >= 0 && x.qty <= x.min)' $'Sfax en a trois pour dix'
+prouver $'V62P — un dépôt se vide pour en remplir un autre' modules/socle/moteur/core-1.js \
+  $'surplus: round3(x.qty - x.min) }))' $'surplus: round3(x.qty) }))' $'un dépôt ne se vide pas'
+prouver $'V62Q — on commande ce que l\'autre dépôt peut donner' modules/socle/moteur/core-1.js \
+  $' - r.depotsQuiDonnent.reduce((a, x) => a + x.surplus, 0) - enCommande));' $' - enCommande));' $'Sfax en a trois pour dix'
+prouver $'V62R — le dépôt le plus vide passe après' modules/socle/moteur/core-1.js \
+  $'sort((a, b) => b.manque / b.min - a.manque / a.min),' $'sort((a, b) => a.manque / a.min - b.manque / b.min),' $'le plus loin de son compte d\'abord'
+prouver $'V62S — un article fait deux alertes' modules/socle/moteur/core-1.js \
+  $'r => !r.low && !r.negative && !r.negatifDepots.length && r.depotsBas.length > 0' $'r => r.depotsBas.length > 0' $'l\'article entier sous son seuil reste une seule alerte'
+prouver $'V62T — le dépôt à remplir cache l\'article qui manque partout' modules/socle/moteur/core-2.js \
+  $'filter(r => r.kind !== \'depotBas\' || r.aCommander > 0).map(r => r.itemId)' $'map(r => r.itemId)' $'le dépôt à remplir ne cache pas'
+prouver $'V62U — « À faire » ne nomme pas le dépôt' modules/socle/moteur/core-2.js \
+  $'${x.label} (${x.depotsBas[0].nom} : ' $'${x.label} (' $'nomme le dépôt'
+prouver $'V62V — la ligne sous le seuil tait les jours' modules/socle/ecrans/entreprise/app-2.js \
+  $'${pourquoiBas(r)}${tempsDeLaLigne(r)}' $'${pourquoiBas(r)}' $'les alertes disent les jours'
+prouver $'V62W — ce qui va manquer n\'a pas sa liste' modules/socle/ecrans/entreprise/app-2.js \
+  $'${bientot.length ? `<div class="panel" id="st-bientot">' $'${false ? `<div class="panel" id="st-bientot">' $'les alertes disent les jours'
+prouver $'V62X — « Commander… » ne fait rien pour un article sans seuil' modules/socle/ecrans/entreprise/app-2.js \
+  $'[...C.stockAlerts(data), ...C.vontManquer(data)].find(' $'[...C.stockAlerts(data)].find(' $'les alertes disent les jours'
+prouver $'V62Y — la page Stock tait le dépôt trop bas' modules/socle/ecrans/entreprise/app-2.js \
+  $': r.depotsBas.length ? `<div class="small warn-text">${depotBasDit(' $': false ? `<div class="small warn-text">${depotBasDit(' $'les alertes disent les jours'
+prouver $'V62Z — la fiche tait qu\'il est temps de commander' modules/socle/ecrans/entreprise/app-2.js \
+  $'${aCommanderMaintenant(temps) ? `<div class="banner warn" id="art-temps">' $'${false ? `<div class="banner warn" id="art-temps">' $'la fiche de l\'article le dit une fois'
+prouver $'V62ZA — la fiche le dit deux fois' modules/socle/ecrans/entreprise/app-2.js \
+  $'temps.disponible > 0 && !temps.maintenant ? `<p class="muted" id="art-jours">' $'temps.disponible > 0 ? `<p class="muted" id="art-jours">' $'la fiche de l\'article le dit une fois'
+prouver $'V62ZB — le transfert s\'ouvre vide' modules/socle/ecrans/entreprise/app-2.js \
+  $'transfertForm(item.id, () => render(true), versDepot || undefined)' $'transfertForm(item.id, () => render(true))' $'la fiche de l\'article le dit une fois'
+prouver $'V62ZC — le minimum tapé se perd' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (Object.keys(seuils).length) it.seuilsDepots = seuils; else' $'if (false) it.seuilsDepots = seuils; else' $'le minimum d\'un dépôt se tape sur la fiche'
+prouver $'V62ZD — le minimum vidé reste' modules/socle/ecrans/entreprise/app-1.js \
+  $'it.seuilsDepots = seuils; else delete it.seuilsDepots;' $'it.seuilsDepots = seuils;' $'le minimum d\'un dépôt se tape sur la fiche'
+prouver $'V62ZE — un seul dépôt, et la question se pose' modules/socle/ecrans/entreprise/app-1.js \
+  $'${C.depotsDe(data).length > 1 ? `<div class="field span-2" id="cat-depots">' $'${C.depotsDe(data).length > 0 ? `<div class="field span-2" id="cat-depots">' $'le minimum d\'un dépôt se tape sur la fiche'
+prouver $'V62ZF — un scan tait les jours qu\'il reste' modules/socle/ecrans/entreprise/scannette.js \
+  $'s && s.temps && s.temps.disponible > 0 ? ligne(\'Reste pour\'' $'false ? ligne(\'Reste pour\'' $'le magasinier lit les jours et les dépôts'
+prouver $'V62ZG — un scan ne propose pas de commander' modules/socle/ecrans/entreprise/scannette.js \
+  $'|| (s.temps && s.temps.aCommander) || 0 : 0;' $'|| 0 : 0;' $'le magasinier lit les jours et les dépôts'
+prouver $'V62ZH — au téléphone, la phrase tient dans une demi-carte' web/public/plateforme/telephone.css \
+  $'td[data-tel-phrase] { grid-column: 1 / -1; }' $'td[data-tel-phrase] { grid-column: auto; }' $'au téléphone, rien ne dépasse'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -4921,6 +4921,74 @@
         manque: round3(Math.max(0, promis - partout.qty)), promesses, arrive, attendu: round3(arrive.reduce((s, x) => s + x.reste, 0)) };
     });
   }
+  // ---------- commander à temps (1.390.408) ----------
+  // À quelle vitesse un article part : ce qui est sorti pour de bon (ventes, bons, matière utilisée, les retours en moins) sur les
+  // 90 derniers jours, par jour. Ni un inventaire, ni la casse, ni un transfert. Moins de 30 jours d'histoire, ou moins de 3 sorties
+  // différentes : null, on n'annonce pas un rythme qu'on n'a pas vu.
+  const SORTIES_DU_RYTHME = ['vente', 'livraison', 'avoir', 'consommation'];
+  function rythmeDeSortie(data, itemId, todayIso) {
+    const t = todayIso || today(), depuis = addDays(t, -89), sorties = new Set();
+    let debut = '', parti = 0;
+    stockMovements(data, itemId).forEach(m => {
+      if (!m.date || m.date > t || m.date <= '1970-01-01') return;
+      if (!debut || m.date < debut) debut = m.date;
+      if (m.date < depuis || !SORTIES_DU_RYTHME.includes(m.source)) return;
+      parti = round3(parti - (Number(m.qty) || 0));
+      if (m.qty < 0) sorties.add(m.docId || m.id);
+    });
+    const jours = debut ? Math.min(90, daysBetween(debut, t) + 1) : 0;
+    return jours >= 30 && sorties.size >= 3 && parti > 0 ? { parJour: parti / jours, jours, sorties: sorties.size } : null;
+  }
+  // En combien de jours chaque fournisseur livre : de la date de la commande à sa première réception validée, la valeur du milieu de
+  // ses cinq dernières commandes (un seul gros retard ne la change pas). Moins de trois : rien.
+  function delaisFournisseurs(data) {
+    const calc = () => {
+      const arrivee = new Map(), par = new Map(), out = new Map();
+      (data.receptions || []).filter(r => r.status === 'validée' && r.orderId && r.date).forEach(r => { if (!(arrivee.get(r.orderId) <= r.date)) arrivee.set(r.orderId, r.date); });
+      (data.supplierOrders || []).forEach(o => {
+        const recu = arrivee.get(o.id);
+        if (!o.supplierId || !o.date || !recu || recu < o.date) return;
+        if (!par.has(o.supplierId)) par.set(o.supplierId, []);
+        par.get(o.supplierId).push({ date: o.date, n: daysBetween(o.date, recu) });
+      });
+      par.forEach((l, id) => {
+        const n = l.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(x => x.n).sort((a, b) => a - b), m = n.length >> 1;
+        if (n.length >= 3) out.set(id, { jours: n.length % 2 ? n[m] : Math.ceil((n[m - 1] + n[m]) / 2), sur: n.length });
+      });
+      return out;
+    };
+    return lot ? duLot(data, 'delaisFournisseurs', calc) : calc();
+  }
+  const delaiFournisseur = (data, supplierId) => delaisFournisseurs(data).get(supplierId) || null;
+  // Pour combien de jours il en reste, à ce rythme ; et, quand le fournisseur est connu et son délai mesuré, s'il faut commander
+  // MAINTENANT : ce qui reste, avec ce qui est déjà en commande, part avant qu'une nouvelle livraison n'arrive. Il se commande alors ce
+  // qui part pendant une livraison (`pourLaLivraison`), ou de quoi revenir au stock à atteindre s'il en faut davantage : commander moins
+  // redirait « commande maintenant » le lendemain.
+  function commandeATemps(data, itemId, todayIso) {
+    return enLot(() => {
+      const t = todayIso || today(), rythme = rythmeDeSortie(data, itemId, t);
+      if (!rythme) return null;
+      const d = disponibilite(data, itemId, null, t), jours = q => Math.floor(Math.max(0, q) / rythme.parJour + 1e-9);
+      const f = fournisseurDeLArticle(data, itemId), delai = f ? delaiFournisseur(data, f.supplierId) : null;
+      const enCommande = round3(commandesEnCoursDeLArticle(data, itemId).reduce((s, x) => s + x.reste, 0)), reste = round3(d.disponible - d.manque + enCommande);
+      const maintenant = !!delai && jours(reste) <= delai.jours;
+      const cible = Number(((data.catalog || []).find(c => c.id === itemId) || {}).stockCible) || 0, revenir = round3(cible - reste);
+      const uneLivraison = maintenant ? Math.max(1, Math.ceil(rythme.parJour * delai.jours - enCommande - 1e-9)) : 0;
+      return { jours: jours(d.disponible), disponible: d.disponible, sur: rythme.jours, parJour: rythme.parJour, delai, maintenant, pourLaLivraison: maintenant && uneLivraison >= revenir,
+        aCommander: maintenant ? Math.max(uneLivraison, revenir) : 0 };
+    });
+  }
+  // Les articles qui manqueront avant la prochaine livraison alors qu'aucune alerte ne propose encore de les commander (un dépôt à
+  // remplir depuis un autre ne commande rien). Le plus pressé d'abord.
+  function vontManquer(data, todayIso) {
+    return enLot(() => {
+      if (!delaisFournisseurs(data).size) return [];
+      const deja = new Set(stockAlerts(data).filter(r => r.kind !== 'depotBas' || r.aCommander > 0).map(r => r.itemId));
+      return trackedItems(data).filter(c => !c.archived && !deja.has(c.id)).map(c => ({ c, x: commandeATemps(data, c.id, todayIso) })).filter(({ x }) => x && x.maintenant)
+        .map(({ c, x }) => ({ ...stockOf(data, c.id), kind: 'bientot', aCommander: x.aCommander, enCommande: commandesEnCoursDeLArticle(data, c.id), temps: x }))
+        .sort((a, b) => a.temps.jours - b.temps.jours || (a.label || '').localeCompare(b.label || '', 'fr'));
+    });
+  }
   // Ce que valent ces commandes, toutes taxes comprises et en dinars, les acomptes déjà facturés de la même vente en moins
   // (ils sont dus, ou payés) ; jamais sous zéro pour une vente.
   function montantCommandesOuvertes(data, ouvertes, company) {
@@ -6218,6 +6286,22 @@
       // (1.390.400, Skander) « 14 paire » : l'unité s'accorde comme partout ailleurs, et la quantité s'écrit en français.
       detail: `${lowStock.map(x => `${x.label} (${[String(x.qty).replace('.', ','), uniteAccordee(x.qty, x.unit)].filter(Boolean).join(' ')}${x.promis ? `, ${x.promis <= x.qty ? 'dont ' : ''}${String(x.promis).replace('.', ',')} promis` : ''})`).slice(0, 3).join(' · ')}${lowStock.length > 3 ? '…' : ''} — ${lowStock.every(x => x.minStock > 0) ? 'sous le seuil d\'alerte' : 'sous le seuil d\'alerte, ou épuisé'}.`,
       count: lowStock.length, route: '#/stock', docs: []
+    });
+    // (1.390.408) Un dépôt sous son minimum quand l'article ne manque pas : il se remplit, il ne se recommande pas toujours.
+    const depotsBas = stockAlerts(data).filter(x => x.kind === 'depotBas');
+    if (depotsBas.length) out.push({
+      id: 'stock-depot', level: 'warn',
+      label: `${plFr(depotsBas.length, 'article')} sous le minimum d'un dépôt`,
+      detail: `${depotsBas.slice(0, 3).map(x => `${x.label} (${x.depotsBas[0].nom} : ${String(x.depotsBas[0].qty).replace('.', ',')} pour un minimum de ${String(x.depotsBas[0].min).replace('.', ',')})`).join(' · ')}${depotsBas.length > 3 ? '…' : ''}. Un transfert ou une commande le remplit.`,
+      count: depotsBas.length, route: '#/stock', docs: []
+    });
+    // (1.390.408) Ce qu'aucun seuil n'annonce : l'article part plus vite que son fournisseur ne livre.
+    const bientot = vontManquer(data, t);
+    if (bientot.length) out.push({
+      id: 'stock-bientot', level: 'warn',
+      label: `${plFr(bientot.length, 'article')} à commander maintenant`,
+      detail: `${bientot.slice(0, 3).map(x => `${x.label} : ${x.temps.disponible > 0 ? `il en reste pour ${x.temps.jours ? plFr(x.temps.jours, 'jour') : 'moins d\'un jour'}` : 'il n\'en reste plus'}, et une livraison prend ${plFr(x.temps.delai.jours, 'jour')} environ`).join(' · ')}${bientot.length > 3 ? '…' : ''}.`,
+      count: bientot.length, route: '#/stock', docs: []
     });
     // Déclarations sociales à déposer : la CNSS ne relance pas, elle pénalise.
     const soc = socialDue(data, t);
@@ -9685,7 +9769,7 @@
     assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, amortissementsAnterieurs, debutDansSkanFact, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
-    stockList, stockTotals, etatDuStock, rattacherFrais, partDesFraisAuStock, coutsDeRevient, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, prixAchatPropose, articleDUneLigneAchat, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, promessesEntamees, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
+    stockList, stockTotals, etatDuStock, rattacherFrais, partDesFraisAuStock, coutsDeRevient, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, rythmeDeSortie, delaiFournisseur, commandeATemps, vontManquer, fournisseurDeLArticle, prixAchatPropose, articleDUneLigneAchat, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, promessesEntamees, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
     ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,

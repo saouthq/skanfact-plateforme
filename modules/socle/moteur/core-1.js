@@ -4891,12 +4891,29 @@
       negative: r.qty < 0,                       // on a vendu ce qu'on n'avait pas : erreur de saisie ou oubli d'achat
       // Le total tient, mais un dépôt a sorti ce qu'il n'avait pas : les dépôts en cause, et ceux qui en ont (d'où transférer).
       negatifDepots, depotsPourvus: negatifDepots.length ? depotsLus.filter(x => x.qty > 0).sort((a, b) => b.qty - a.qty) : [],
+      ...minimumsDesDepots(data, item, depotsLus),
       // (1.390.401) Un « stock à atteindre » sans seuil ne proposait jamais l'article : il se recommande quand il n'y en a plus.
       // (1.390.407) Et ce qui est promis ne se compte plus : 40 sacs dont 35 promis, il en reste 5, sous un seuil de 10.
-      low: r.qty >= 0 && (min > 0 || Number(item.stockCible) > 0) && round3(r.qty - promis) <= min,
+      // (1.390.408) Un article archivé ne se recommande plus.
+      low: !item.archived && r.qty >= 0 && (min > 0 || Number(item.stockCible) > 0) && round3(r.qty - promis) <= min,
       unitPrice: Number(item.unitPrice) || 0
     };
   }
+
+  // (1.390.408) Le minimum voulu dans chaque dépôt (`seuilsDepots` de l'article). `depotsBas` : ceux qui ont moins, le plus loin de
+  // son compte d'abord, avec ce qui leur manque. `depotsQuiDonnent` : ce que les autres ont AU-DESSUS du leur, donc ce qui se
+  // transfère sans les vider. Un dépôt en négatif n'est pas « bas » : son alerte à lui dit qu'une entrée manque.
+  function minimumsDesDepots(data, item, depotsLus) {
+    const seuils = item.seuilsDepots || {}, min = id => Math.max(0, Number(seuils[id]) || 0);
+    if (!item.tracked || item.archived || !depotsLus.length || !Object.keys(seuils).length) return { depotsBas: [], depotsQuiDonnent: [] };
+    const tous = depotsDe(data).map(d => ({ depotId: d.id, nom: d.nom, qty: (depotsLus.find(x => x.depotId === d.id) || { qty: 0 }).qty, min: min(d.id) }));
+    return {
+      depotsBas: tous.filter(x => x.min > 0 && x.qty >= 0 && x.qty < x.min).map(x => ({ ...x, manque: round3(x.min - x.qty) })).sort((a, b) => b.manque / b.min - a.manque / a.min),
+      depotsQuiDonnent: tous.filter(x => x.qty > x.min).map(x => ({ ...x, surplus: round3(x.qty - x.min) })).sort((a, b) => b.surplus - a.surplus)
+    };
+  }
+  // Un dépôt manque quand l'ensemble tient : c'est l'alerte du dépôt, jamais en plus de celle de l'article.
+  const seulementUnDepotBas = r => !r.low && !r.negative && !r.negatifDepots.length && r.depotsBas.length > 0;
 
   function stockList(data, toIso) {
     return trackedItems(data).map(c => stockOf(data, c.id, toIso))
@@ -4908,7 +4925,8 @@
     return {
       count: rows.length,
       value: round3(rows.reduce((s, r) => s + Math.max(0, r.value), 0)),
-      low: rows.filter(r => r.low).length,
+      low: rows.filter(r => r.low || seulementUnDepotBas(r)).length,
+      depotsBas: rows.filter(seulementUnDepotBas).length,
       // Le compteur et la liste des alertes se calculent avec la même règle : un total négatif OU un dépôt négatif.
       negative: rows.filter(r => r.negative || r.negatifDepots.length).length,
       rows
@@ -5012,7 +5030,14 @@
     const neg = rows.filter(r => r.negative).map(r => ({ ...r, kind: 'negatif' }))
       .concat(rows.filter(r => !r.negative && r.negatifDepots.length).map(r => ({ ...r, kind: 'negatifDepot' })));
     const low = rows.filter(r => r.low).map(r => ({ ...r, kind: r.qty === 0 ? 'rupture' : 'bas' }));
-    return neg.concat(low.sort((a, b) => a.qty - b.qty)).map(r => r.kind === 'negatif' || r.kind === 'negatifDepot' ? r : { ...r, aCommander: quantiteACommander(data, r), enCommande: commandesEnCoursDeLArticle(data, r.itemId) });
+    const depots = rows.filter(seulementUnDepotBas).map(r => ({ ...r, kind: 'depotBas' }));
+    return neg.concat(low.sort((a, b) => a.qty - b.qty), depots).map(r => {
+      if (r.kind === 'negatif' || r.kind === 'negatifDepot') return r;
+      // (1.390.408) Le rythme et le délai du fournisseur, quand ils se mesurent : on ne commande pas moins que ce qui partira d'ici
+      // là. Un dépôt que les autres remplissent ne commande rien.
+      const q = quantiteACommander(data, r), temps = toIso || (r.kind === 'depotBas' && !q) ? null : commandeATemps(data, r.itemId);
+      return { ...r, aCommander: Math.max(q, temps ? temps.aCommander : 0), enCommande: commandesEnCoursDeLArticle(data, r.itemId), temps };
+    });
   }
   // (1.284.0, revue du Stock S2) Ce qu'il faut commander pour un article sous son seuil : jusqu'au « stock à atteindre »
   // de l'article s'il en a un (au-dessus du seuil), sinon jusqu'au seuil — la règle d'avant, quand rien n'est réglé.
@@ -5021,6 +5046,8 @@
     const cible = Math.max(Number(it.stockCible) || 0, Math.max(Number(r.minStock) || 0, 1));
     // Ce qui est déjà commandé et pas encore reçu viendra : on ne le recommande pas (1.284.2).
     const enCommande = commandesEnCoursDeLArticle(data, r.itemId).reduce((a, x) => a + x.reste, 0);
+    // (1.390.408) Un dépôt sous son minimum se remplit d'abord avec ce que les autres ont en trop : on ne commande que le reste.
+    if (r.kind === 'depotBas') return round3(Math.max(0, r.depotsBas.reduce((a, x) => a + x.manque, 0) - r.depotsQuiDonnent.reduce((a, x) => a + x.surplus, 0) - enCommande));
     // Ce qui est promis partira : on commande pour le livrer ET revenir au niveau voulu (1.390.407).
     return round3(Math.max(0, cible + (Number(r.promis) || 0) - (Number(r.qty) || 0) - enCommande));
   }

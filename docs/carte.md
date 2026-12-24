@@ -51,6 +51,7 @@ vaut pour tout le dépôt.*
   commande (1.390.405, `dueDate`) : `commandesClientsEnRetard`, une seule fonction pour « À faire », la tuile, les filtres et la frise.
   « À livrer » (1.390.406) : `repartirStock` partage le stock par date promise, `bonDeLaPart` en fait un bon en brouillon.
   Le stock disponible (1.390.407) : `promessesDuStock` et `disponibilite` (core.js), `stockDit` (l'écran) ; une seule mesure partout.
+  Commander à temps (1.390.408) : `rythmeDeSortie`, `delaiFournisseur`, `commandeATemps`, `vontManquer` et `depotsBas` (core.js), `tempsDit` (l'écran).
 - **Les commandes fournisseurs et leurs réceptions** (brique 87, `docs/commandes-fournisseurs.md`) : dans le
   dossier (`supplierOrders`, `receptions`), jamais parmi les achats ; « Recevoir » reprend ce qui reste, UNE
   fonction compte ce qui est reçu (`suiviCommandeFournisseur`) ; une réception VALIDÉE fait entrer le stock

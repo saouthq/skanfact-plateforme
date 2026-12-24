@@ -2396,6 +2396,25 @@
     const min = Number(r.minStock) || 0;
     return r.promis > 0 && r.qty > min ? (r.promis >= r.qty ? 'tout est promis' : `${seuil} avec ce qui est promis`) : min ? seuil : 'épuisé';
   };
+  // (1.390.408) Pour combien de jours il en reste, et en combien son fournisseur livre. Plus rien à vendre : le délai seul, l'écran
+  // dit déjà la rupture. Rien de mesuré : rien.
+  const livreEn = d => (d.jours ? `livre en ${pl(d.jours, 'jour')} environ` : 'livre le jour même');
+  function tempsDit(x) {
+    if (!x) return '';
+    const reste = x.disponible > 0 ? `Il t'en reste pour ${x.jours ? `<b>${pl(x.jours, 'jour')}</b>` : '<b>moins d\'un jour</b>'} au rythme des ${x.sur < 90 ? `${x.sur} derniers jours` : 'trois derniers mois'}` : '';
+    const dit = [reste, x.delai ? `${reste ? 'ton' : 'Ton'} fournisseur ${livreEn(x.delai)}` : ''].filter(Boolean).join(' ; ');
+    return dit ? `${dit}.${x.maintenant ? ' <b>Commande maintenant.</b>' : ''}` : '';
+  }
+  // Le lien vers le bon à préparer, à côté de la phrase : seulement s'il est temps, et pour qui commande.
+  const aCommanderMaintenant = x => !!x && x.maintenant && x.aCommander > 0;
+  // Un dépôt sous son minimum, et ce qu'un autre peut lui donner sans se vider : le premier transfert à faire, ou rien.
+  const depotBasDit = x => `<b>${h(x.nom)}</b> : ${pct(x.qty)} pour un minimum de ${pct(x.min)}`;
+  const transfertVers = r => { const a = r.depotsBas[0], de = r.depotsQuiDonnent[0]; return a && de ? { de: de.depotId, deNom: de.nom, vers: a.depotId, qty: Math.min(a.manque, de.surplus) } : null; };
+  // Ce qu'un autre dépôt peut lui donner ; sinon il se commande.
+  const pourquoiDepot = r => {
+    const t = transfertVers(r), autres = r.depotsBas.slice(1);
+    return `${depotBasDit(r.depotsBas[0])}. ${t ? `<b>${h(t.deNom)}</b> peut lui en donner ${pct(t.qty)}.` : 'Aucun autre dépôt n\'en a en trop.'}${autres.length ? `<div class="small muted">${autres.map(depotBasDit).join(' · ')}</div>` : ''}`;
+  };
   function unitOptions(value, extras) {
     // (plateforme, lot achats) Une ligne enregistrée avec « __autre__ » (le défaut des commandes fournisseurs, corrigé) se
     // relit sans unité, plutôt qu'avec ce mot de machine. « Autre… » porte `data-libre` : la liste le garde pendant une
@@ -14486,6 +14505,8 @@
             ${voitCouts() ? field(lbl(`Coût unitaire du départ (${h(C.normCurrency(company().currency))})`, 'stk.initialCost'), 'initialCost', it.initialCost || 0, 'number', 'step="0.001" min="0" class="num"' + (already && already.moves.length > 1 ? ' disabled' : '')) : '<input type="hidden" name="initialCost" value="">'}
             ${field(lbl('Seuil d\'alerte', 'stk.min'), 'minStock', it.minStock || 0, 'number', 'step="0.01" min="0" class="num"')}
             ${field(lbl('Stock à atteindre (facultatif)', 'stk.cible'), 'stockCible', it.stockCible || '', 'number', 'step="0.01" min="0" class="num" placeholder="le seuil"')}
+            ${/* (1.390.408) Seulement avec deux dépôts : le minimum que chacun doit garder. */''}${C.depotsDe(data).length > 1 ? `<div class="field span-2" id="cat-depots">${lbl('Minimum par dépôt (facultatif)', 'stk.depots')}
+              <div class="grid-2">${C.depotsDe(data).map(d => `<label class="field">${h(d.nom)}<input type="number" step="0.01" min="0" class="num" data-seuil-depot="${h(d.id)}" value="${h((it.seuilsDepots || {})[d.id] || '')}" placeholder="aucun"></label>`).join('')}</div></div>` : ''}
             ${field(lbl('Emplacement', 'stk.location'), 'location', it.location || '', 'text', 'placeholder="Étagère A, réserve…"')}
             ${field(lbl('Lot du départ (si suivi par lot)', 'lot.initial'), 'initialLot', it.initialLot || '', 'text', already && already.moves.length > 1 ? 'disabled' : '')}
             ${field(lbl('Péremption du départ', 'lot.peremption'), 'initialPeremption', it.initialPeremption || '', 'date', already && already.moves.length > 1 ? 'disabled' : '')}
@@ -14792,6 +14813,10 @@
             serialized: !!v.tracked && !!v.serialized, warrantyMonths: Number(v.warrantyMonths) || 0,
             initialQty: Number(v.initialQty) || 0, initialCost: Number(v.initialCost) || 0,
             initialDate: it.initialDate || C.today() });
+          if ($('#cat-depots', root)) {
+            const seuils = Object.fromEntries($$('[data-seuil-depot]', root).map(x => [x.dataset.seuilDepot, Number(x.value) || 0]).filter(([, n]) => n > 0));
+            if (Object.keys(seuils).length) it.seuilsDepots = seuils; else delete it.seuilsDepots;
+          }
           if (photo) it.photo = photo; else delete it.photo;
           // Le prix TTC tapé en dernier reste sur l'article ; le HT retapé, ou une TVA qui ne va plus avec lui, l'enlève.
           if (tapeTtc && comptoir && !tauxFabrique() && lireMontant(champTtc.value) > 0) it.prixEtiquette = lireMontant(champTtc.value);
@@ -17165,6 +17190,8 @@
     } },
     'stock-negatif': { label: 'Voir les alertes', run: vers('#/stock', () => { stockState.tab = 'alertes'; }) },
     'stock-bas': { label: 'Voir les alertes', run: vers('#/stock', () => { stockState.tab = 'alertes'; }) },
+    'stock-depot': { label: 'Voir les alertes', run: vers('#/stock', () => { stockState.tab = 'alertes'; }) },
+    'stock-bientot': { label: 'Voir les articles', run: vers('#/stock', () => { stockState.tab = 'alertes'; }) },
     'series-ecart': { label: 'Voir les numéros', run: vers('#/stock', () => { stockState.tab = 'series'; }) },
     garanties: { label: 'Voir les garanties', run: vers('#/garanties') },
     immobilisations: { label: 'Voir les lignes', run: vers('#/immos', () => { immoState.tab = 'attente'; }) },

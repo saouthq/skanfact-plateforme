@@ -118,6 +118,22 @@ deux clients : tous les écrans disaient « 40 en stock », et on revendait la m
   caissier) reçoit de ces pièces leurs quantités, leurs dates et leurs identifiants, sans client, fournisseur, numéro ni prix. Il
   lit combien est promis, pas à qui.
 
+**D-408. Commander à temps** (1.390.408, suite du même chantier). Un seuil d'alerte ne sait ni à quelle vitesse un article part, ni en
+combien de temps son fournisseur livre : à 36 sacs qui partent par deux chaque jour, avec 45 jours pour être livré, il est déjà tard.
+
+- **Le rythme** (`rythmeDeSortie`) : ce qui est sorti pour de bon sur les 90 derniers jours (ventes, bons, matière utilisée, les
+  retours en moins), par jour. Ni un inventaire, ni la casse, ni un transfert. Moins de 30 jours d'histoire ou de 3 sorties : rien.
+- **Le délai** (`delaiFournisseur`) : du jour de la commande à sa première réception validée, la valeur du milieu des cinq dernières
+  commandes. Un gros retard ne la change pas. Moins de trois commandes reçues : rien. Personne ne le tape.
+- **« Commande maintenant »** (`commandeATemps`) : ce qui est disponible, avec ce qui est déjà en commande, part avant qu'une livraison
+  n'arrive. Il se commande ce qui part pendant une livraison, ou de quoi revenir au stock à atteindre s'il en faut davantage.
+- **Une alerte par article.** Ce qui est sous son seuil porte ses jours sur sa ligne ; ce qu'aucun seuil n'annonçait a sa liste, « Vont
+  manquer avant la prochaine livraison », et sa ligne dans « À faire ». Le compteur de l'onglet ne compte que les alertes.
+- **Le minimum d'un dépôt** (`seuilsDepots`, sur la fiche de l'article, dès deux dépôts) : un magasin qui se vide se voit même si le
+  total va bien. L'écran propose d'abord de transférer, sans jamais faire passer le donneur sous son propre minimum ; ce qui manque
+  encore se commande.
+- **Chaque rôle** : qui voit le stock lit les jours et les dépôts ; le délai du fournisseur, seulement qui lit les achats.
+
 ## Ce qui part au serveur
 
 Rien de nouveau : les bons, les commandes et les factures sont les objets du dossier, comme avant ;
@@ -140,11 +156,15 @@ de chaque bon) sur une facture.
   téléphone (`tests/web/a-livrer-1390-406.test.ts`) ; preuves V59.
 - Le stock disponible : le calcul et ce que chaque rôle en reçoit (`tests/moteur/stock-disponible-1390-407.test.ts`), les écrans
   de la gérante et du magasinier, un scan et le téléphone (`tests/web/stock-disponible-1390-407.test.ts`) ; preuves V61.
+- Commander à temps : le rythme, le délai, la quantité et les dépôts (`tests/moteur/commander-a-temps-1390-408.test.ts`), les
+  alertes, la fiche, le transfert, le magasinier, un scan et le téléphone (`tests/web/commander-a-temps-1390-408.test.ts`) ; preuves V62.
 - Le scellé (`tests/v10/dossier.test.ts`) : une facture émise ne change plus ses bons.
 - 27 preuves (`tests/preuves.sh`, brique 86) : chaque défaut remis fait tomber son test.
 
 ## Reste connu
 
+- Commander à temps ne connaît ni les saisons ni une promotion : trois mois calmes avant l'été annoncent trop de jours. Un achat saisi
+  sans bon de commande ne mesure aucun délai.
 - La caisse et la vente d'un kit montrent encore le stock du rayon : le ticket sert le client qui est là. Un article sans seuil
   d'alerte ni stock à atteindre ne se recommande pas, même promis au-delà du rayon : sa fiche et la page Stock le disent.
 - « Livrer le reste », sur la page d'une commande, compte ce que les bons ont livré ; « À livrer » retire aussi ce qui a été
