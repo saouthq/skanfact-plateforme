@@ -2653,3 +2653,24 @@ Le suivi : `docs/audit-global-suivi.md`. Chaque règle a sa recette et ses preuv
 Le mode d'une avance neuve est celui de la fiche du salarié (« Virement » se proposait à qui paie en espèces), et le compte le
 suit. Une retenue mensuelle laissée vide reprend l'avance **en une fois**, sur le prochain bulletin ; la case le dit. Un
 **prêt**, lui, demande toujours son échéancier. La même règle vaut au Cabinet, dont la fenêtre ne distingue pas les deux.
+
+## L'avance de quinzaine pour toute l'équipe (1.390.414)
+
+« Pour toute l'équipe… » (Paie › L'équipe › Avances et prêts, dès deux salariés en poste) ouvre une seule fenêtre : une ligne
+par personne, avec **ce qu'elle a déjà gagné ce mois** en face de sa case. Une case vide ne donne rien.
+
+- **« Déjà gagné »** (`gagneAuJour`, core-paie.js) : le net que ferait son bulletin du mois, sans aucune retenue, partagé sur
+  ses jours payés jusqu'à la date comprise. La grille du pointage dit ces jours : une entrée en cours de mois, une absence non
+  payée, une demi-journée comptent. C'est une **estimation**, dite au dinar du dessous ; la fenêtre l'écrit.
+- **« La moitié de ce qu'il a gagné »** (`partDeLAvance`) se propose à la dizaine du dessous, **moins ce qu'il a déjà eu ce
+  mois** : relancer la proposition ne donne pas deux fois la moitié. « Le même montant » donne la même somme à chacun. Ni l'une
+  ni l'autre ne touche une case tapée à la main, ni celui dont le bulletin est déjà fait.
+- Au-delà de ce que son bulletin peut retenir (`plafond` : le net, moins les avances, prêts et saisies déjà prévus),
+  l'avance se **refuse**, sur sa case. « Plus que gagné » n'est qu'un avertissement : c'est le choix du patron.
+- Chaque montant devient une avance ordinaire, retenue **en une fois** sur le bulletin du mois (le suivant, si celui-là est
+  fait), payée comme le salaire de la fiche ; en espèces, elle sort de la caisse (`compteSelonLeMode`, la règle de « Payer les
+  salaires »). Un seul « Annuler » les défait toutes.
+- L'**ordre de virement** ne porte que les RIB valables ; le **reçu d'espèces** dit « à titre d'avance […] : elle sera retenue
+  sur mon bulletin », jamais « salaire net ». Le RIB qui manque se renseigne sur la fiche, par-dessus : rien de tapé ne se perd.
+- **À VÉRIFIER** avec un comptable : la part du salaire qu'une avance peut prendre en une fois (rien n'est affirmé à l'écran).
+- Un module offre ses fonctions aux écrans par `offrirAuxEcrans` (core-1.js) : la liste du socle ne nomme pas celles de la paie.

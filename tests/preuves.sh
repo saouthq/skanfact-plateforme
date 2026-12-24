@@ -17500,8 +17500,8 @@ prouver 'un RIB à la clé fausse qui passe pour bon' modules/personnel/moteur/c
   '!rib ? '"'"'rib'"'"' : '"'"''"'"'' \
   'les salaires à payer : les bulletins non payés du mois, le mode, le RIB et ce qui manque à un virement'
 prouver 'un salarié payé en espèces à qui l'"'"'on réclame un RIB' modules/personnel/moteur/core-paie.js \
-  '      const manque = mode !== '"'"'virement'"'"' ? '"'"''"'"' :' \
-  '      const manque = false ? '"'"''"'"' :' \
+  'const manqueAuVirement = (mode, rib, v) => mode !== '"'"'virement'"'"' ? '"'"''"'"' :' \
+  'const manqueAuVirement = (mode, rib, v) => false ? '"'"''"'"' :' \
   'les salaires à payer : les bulletins non payés du mois, le mode, le RIB et ce qui manque à un virement'
 prouver 'core.js sans les salaires à payer ni l'"'"'ordre de virement' modules/socle/moteur/core-2.js \
   'COLONNES_SALAIRES_ANNEE, salairesAPayer, ordreDeVirementHtml, socialDue,' \
@@ -22567,7 +22567,7 @@ prouver "paie 1.256 e : une démission reçoit une indemnité de licenciement" m
   "if (e.sortieMotif !== 'licenciement') return null;" "if (false) return null;" \
   'l'\''indemnité de licenciement : rien hors licenciement, rien sans barème, sinon jours × années × un jour'
 prouver "paie 1.256 f : le reçu d'espèces ne dit plus ce qu'il est" modules/personnel/moteur/core-paie.js \
-  "<h1>Reçu de salaire payé en espèces</h1>" "<h1>Reçu</h1>" \
+  ": 'Reçu de salaire payé en espèces'}</h1>" ": 'Reçu'}</h1>" \
   'le reçu d'\''un salaire en espèces dit qui, combien (en chiffres et en lettres), pour quel mois'
 prouver "paie 1.256 g : le tableau des bulletins garde un second cadre dans sa carte" modules/personnel/styles/paie-maquette.css \
   ".pm .carte.tab table.list { border: 0; box-shadow: none; border-radius: 0; background: none; margin: 0; }" ".pm .carte.tab table.list { margin: 0; }" \
@@ -27728,7 +27728,9 @@ prouver 'premier salarié 1.355.0 h : « Voir ses écritures dans Saisie » ne m
 ' '' \
   "$PS1355C"
 prouver 'premier salarié 1.355.0 i : « Compte principal » sans aucun compte' modules/personnel/ecrans/entreprise/paie.js \
-  '${comptes.length ? '\'''\'' : `<option value="">${sansCompte()}</option>`}' '${comptes.length ? '\'''\'' : '\''<option value="">Compte principal</option>'\''}' \
+  'g.date || C.today(), {})}
+        <label class="field">${lbl('\''Depuis le compte'\'', '\''pay.account'\'')}<select name="accountId">${comptes.length ? '\'''\'' : `<option value="">${sansCompte()}</option>`}' 'g.date || C.today(), {})}
+        <label class="field">${lbl('\''Depuis le compte'\'', '\''pay.account'\'')}<select name="accountId">${comptes.length ? '\'''\'' : '\''<option value="">Compte principal</option>'\''}' \
   "$PS1355W"
 
 # 1.355.1 : l'absence d'un salarié — le bouton nommé, la fenêtre qui garde sa hauteur, le brut retenu dit avant ; la paie du mois pas finie.
@@ -41782,6 +41784,72 @@ prouver $'V67ZL — la liste dit « pas d\'e-mail » d\'un client joignable' mod
   $'const lcMail = c => String(c.email || \'\').trim() || (C.destinatairesPour(c, \'\').mails[0] || {}).valeur || \'\';' $'const lcMail = c => String(c.email || \'\').trim();' $'sans e-mail sur sa fiche, un contact que rien ne désigne'
 prouver $'V67ZM — l\'e-mail d\'un contact se rate au doigt' web/public/plateforme/liste.css \
   $'.cf-dl .ct-mail { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; }' $'.cf-dl .ct-mail { display: inline-flex; }' $'au téléphone, ajouter un contact et choisir à qui envoyer'
+
+# ── L'avance de quinzaine pour toute l'équipe (1.390.414 ; docs/paie.md) ──
+prouver $'V68A — le jour même ne compte pas' modules/personnel/moteur/core-paie.js \
+  $'(j.iso <= jourDit ? vaut(j) : 0)' $'(j.iso < jourDit ? vaut(j) : 0)' $'le net du mois se partage sur les jours de travail'
+prouver $'V68B — un salarié gagne son mois entier dès le premier jour' modules/personnel/moteur/core-paie.js \
+  $'Math.floor(net * jours / sur + 0.0005)' $'Math.floor(net + 0.0005)' $'le net du mois se partage sur les jours de travail'
+prouver $'V68C — une absence non payée compte comme un jour gagné' modules/personnel/moteur/core-paie.js \
+  $'(j.repos || j.code === \'-\' || j.code === \'A\' ? 0 :' $'(j.repos || j.code === \'-\' ? 0 :' $'entré en cours de mois, absent sans solde : ses jours à lui'
+prouver $'V68D — les jours d\'avant l\'entrée comptent' modules/personnel/moteur/core-paie.js \
+  $'(j.repos || j.code === \'-\' || j.code === \'A\' ? 0 :' $'(j.repos || j.code === \'A\' ? 0 :' $'entré en cours de mois, absent sans solde : ses jours à lui'
+prouver $'V68E — une avance déjà donnée ne se retire pas' modules/personnel/moteur/core-paie.js \
+  $'Math.max(0, Math.floor(gagne - retenues + 0.0005))' $'gagne' $'ce que son bulletin retiendra déjà se retire, et le plafond'
+prouver $'V68F — le plafond oublie les retenues' modules/personnel/moteur/core-paie.js \
+  $'plafond: bulletin ? net : round3(Math.max(0, net - retenues))' $'plafond: net' $'ce que son bulletin retiendra déjà se retire, et le plafond'
+prouver $'V68G — une vieille avance passe pour une avance du mois' modules/personnel/moteur/core-paie.js \
+  $'String(a.date || \'\').slice(0, 7) === jourDit.slice(0, 7));' $'true);' $'ce que son bulletin retiendra déjà se retire, et le plafond'
+prouver $'V68H — ce qui reste à retenir compte l\'avance du mois' modules/personnel/moteur/core-paie.js \
+  $'filter(d => !d.advanceId || !neuves.includes(d.advanceId))' $'filter(() => true)' $'ce que son bulletin retiendra déjà se retire, et le plafond'
+prouver $'V68I — un bulletin déjà fait laisse prendre dessus' modules/personnel/moteur/core-paie.js \
+  $'reste: bulletin ? 0 : Math.max' $'reste: Math.max' $'un bulletin déjà établi, ou déjà payé, se dit'
+prouver $'V68J — un bulletin payé ne se dit pas' modules/personnel/moteur/core-paie.js \
+  $'paye: !!(bulletin && bulletin.paidDate)' $'paye: false' $'un bulletin déjà établi, ou déjà payé, se dit'
+prouver $'V68K — la moitié se donne deux fois' modules/personnel/moteur/core-paie.js \
+  $' * pourCent / 100 - (Number(l.dejaCeMois) || 0), Number(l.reste))' $' * pourCent / 100, Number(l.reste))' $'« la moitié » se propose à la dizaine du dessous, moins ce qu\'il a déjà eu'
+prouver $'V68L — la proposition dépasse ce qui reste' modules/personnel/moteur/core-paie.js \
+  $'Math.min(Number(l.gagne) * pourCent / 100 - (Number(l.dejaCeMois) || 0), Number(l.reste))' $'(Number(l.gagne) * pourCent / 100 - (Number(l.dejaCeMois) || 0))' $'« la moitié » se propose à la dizaine du dessous, moins ce qu\'il a déjà eu'
+prouver $'V68M — la proposition se dit au dinar' modules/personnel/moteur/core-paie.js \
+  $'/ 10 + 0.00005) * 10);\n  offrirAuxEcrans({ gagneAuJour' $'+ 0.00005));\n  offrirAuxEcrans({ gagneAuJour' $'« la moitié » se propose à la dizaine du dessous, moins ce qu\'il a déjà eu'
+prouver $'V68N — un RIB douteux passe' modules/personnel/moteur/core-paie.js \
+  $'mode !== \'virement\' ? \'\' : !rib ? \'rib\' : v.ok ? \'\' : \'rib-douteux\'' $'mode !== \'virement\' ? \'\' : !rib ? \'rib\' : \'\'' $'un virement sans RIB, ou à un RIB douteux, se dit'
+prouver $'V68O — celui qui est payé en espèces se voit réclamer un RIB' modules/personnel/moteur/core-paie.js \
+  $'(mode, rib, v) => mode !== \'virement\' ? \'\' : !rib' $'(mode, rib, v) => !rib' $'un virement sans RIB, ou à un RIB douteux, se dit'
+prouver $'V68P — le reçu d\'une avance dit un salaire net' modules/personnel/moteur/core-paie.js \
+  $'const avance = !!(o && o.avance);' $'const avance = false;' $'le reçu d\'une avance en espèces dit une avance'
+prouver $'V68Q — la moitié écrase une somme tapée à la main' modules/personnel/ecrans/entreprise/paie.js \
+  $'if ((saisis.get(l.id) || {}).main || l.bulletin) return;' $'if (l.bulletin) return;' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68R — la moitié se propose à celui dont le bulletin est fait' modules/personnel/ecrans/entreprise/paie.js \
+  $'if ((saisis.get(l.id) || {}).main || l.bulletin) return;' $'if ((saisis.get(l.id) || {}).main) return;' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68S — la date change sans que les montants gagnés suivent' modules/personnel/ecrans/entreprise/paie.js \
+  $'$(\'#ae\', root).addEventListener(n, () => { relire(); majValide(); })' $'$(\'#ae\', root).addEventListener(n, () => { majValide(); })' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68T — changer la date perd ce qui est tapé' modules/personnel/ecrans/entreprise/paie.js \
+  $'value="${h((saisis.get(l.id) || {}).texte || \'\')}"></td></tr>`;\n    modal(`<h2>L\'avance de l\'équipe' $'value=""></td></tr>`;\n    modal(`<h2>L\'avance de l\'équipe' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68U — une avance trop forte s\'enregistre' modules/personnel/ecrans/entreprise/paie.js \
+  $'const trop = D.find(l => l.montant > l.plafond + 0.0005);' $'const trop = null;' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68V — une avance trop forte ne se dit pas en tapant' modules/personnel/ecrans/entreprise/paie.js \
+  $'trop ? \'plus que son net du mois\' :' $'false ? \'plus que son net du mois\' :' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68W — rien ne dit qu\'il a déjà eu une avance' modules/personnel/ecrans/entreprise/paie.js \
+  $'l.dejaCeMois ? `${rond(l.dejaCeMois)} déjà avancés` : \'\'' $'\'\'' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68X — Entrée enregistre au lieu de descendre' modules/personnel/ecrans/entreprise/paie.js \
+  $'if (e.key !== \'Enter\') return; e.preventDefault(); e.stopPropagation(); const s = cases[i + 1]' $'return; const s = cases[i + 1]' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68Y — une avance en espèces sort de la banque' modules/personnel/ecrans/entreprise/paie.js \
+  $'accountId: compteSelonLeMode(l.mode, v.accountId), note: \'\' }));\n        data.advances' $'accountId: v.accountId, note: \'\' }));\n        data.advances' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68Z — l\'avance se retient en dix fois' modules/personnel/ecrans/entreprise/paie.js \
+  $'date: v.date, amount: l.montant, monthly: l.montant,' $'date: v.date, amount: l.montant, monthly: l.montant / 10,' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68ZA — « Annuler » ne défait que l\'écran' modules/personnel/ecrans/entreprise/paie.js \
+  $'data.advances = data.advances.filter(x => !neuves.some(a => a.id === x.id));' $'' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68ZB — l\'ordre de virement porte les espèces' modules/personnel/ecrans/entreprise/paie.js \
+  $'donnees().filter(l => l.mode === \'virement\' && !l.manque)' $'donnees()' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68ZC — le reçu se prépare pour les virements' modules/personnel/ecrans/entreprise/paie.js \
+  $'const L = donnees().filter(l => l.mode === \'especes\');' $'const L = donnees().filter(l => l.mode !== \'especes\');' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68ZD — la fiche enregistrée réclame encore le RIB' modules/personnel/ecrans/entreprise/paie.js \
+  $'employeeForm(e, () => relire(true), { focus: \'iban\' })' $'employeeForm(e, () => {}, { focus: \'iban\' })' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68ZE — le refus élargit la colonne et cache les montants' web/public/v10/style.css \
+  $'td > .refus-sous { white-space: normal; text-align: left; }' $'' $'chacun avec ce qu\'il a gagné, « la moitié » proposée'
+prouver $'V68ZF — les papiers remontent dans le pied, qui se dédouble au téléphone' modules/personnel/ecrans/entreprise/paie.js \
+  $'<div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ae-ok">' $'<div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn">Ordre de virement</button><button type="button" class="btn">Reçus des espèces</button><button type="button" class="btn btn-primary" id="ae-ok">' $'l\'avance de l\'équipe au téléphone : deux boutons en bas'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

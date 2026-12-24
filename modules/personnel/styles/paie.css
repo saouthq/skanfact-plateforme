@@ -331,6 +331,30 @@ tr.pa-pied td .mu { margin-left: 10px; font-weight: 400; font-size: 13px; color:
 #ps-table .ps-comment small { display: block; font-size: 12px; color: var(--sb-gris); }
 #ps-table .ps-comment .ambre-t { color: var(--sb-ambre-texte); }
 #ps-table tfoot td { font-weight: 600; }
+/* « RIB à renseigner » ouvre la fiche : un lien dans la ligne, pas un bouton gris du navigateur (la règle n'était qu'au Cabinet). */
+#ps-table .montant-lien, #ae-table .montant-lien { font: inherit; background: none; border: 0; padding: 0; color: var(--sb-ambre-texte); text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* 1.390.414 — l'avance de l'équipe : ce que chacun a gagné en face de sa case ; la place de ce qu'une ligne dit est gardée. */
+.pa-carte-t .pa-carte-g { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.pa-carte-t .pa-carte-g .btn { margin-left: 0; }
+.ae-pour { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 10px; font-size: 13px; color: var(--sb-gris); }
+#modal-root .modal .ae-pour input.montant { width: 104px; min-height: 32px; padding: 4px 10px; text-align: right; }
+.ae-papiers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 10px 0 4px; }
+#ae-table { width: 100%; }
+#ae-table td small { display: block; font-size: 12px; color: var(--sb-gris); }
+#ae-table td small.ambre-t { color: var(--sb-ambre-texte); }
+#ae-table td small.warn-text { color: var(--sb-ambre-texte); }
+#ae-table td.ae-g, #ae-table .ae-rib { white-space: nowrap; }
+#ae-table td.ae-g small[data-ae-dit] { min-height: 16px; }
+#ae-table td:last-child { width: 128px; }
+#ae-table td input { text-align: right; }
+#ae-table tfoot td { font-weight: 600; }
+#ae-table tfoot td small { font-weight: 400; min-height: 16px; }
+@media (max-width: 760px) {
+  #ae-table th { white-space: normal; vertical-align: bottom; }
+  #ae-table td:last-child { width: 108px; }
+  #ae-table .montant-lien { min-height: 32px; }
+}
 
 /* (1.249.0) La fenêtre « Document » : les documents en cartes, ce qui manque, la page A4 entière. */
 .hf-c { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); }

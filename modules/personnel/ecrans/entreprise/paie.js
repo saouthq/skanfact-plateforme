@@ -1139,6 +1139,11 @@
   // sont cachés, l'état est incomplet, et l'écran l'affirmait complet.
   function achatsCaches() { return (bridge.droitsDossier().cachees || []).includes('purchases'); }
   function sansCompte() { return comptesCaches() ? 'Le compte par défaut de l\'entreprise' : 'Aucun compte créé : la banque'; }
+  // Le compte d'un salaire ou d'une avance : payé en espèces, il sort de la caisse, même quand la fenêtre propose la banque.
+  const compteSelonLeMode = (mode, choisi) => {
+    const comptes = data.accounts || [], caisse = comptes.find(a => a.id === C.comptesDeCaisse(data).especes);
+    return mode === 'especes' && caisse && (comptes.find(a => a.id === choisi) || {}).kind !== 'caisse' ? caisse.id : C.compteAEcrire(data, choisi, mode);
+  };
   function payerSalairesFenetre(year, month, done, garde) {
     const tous = C.salairesAPayer(data, year, month);
     const lignes = bapExige(year, month) ? tous.filter(l => (payslipById(l.id) || {}).bonAPayerLe) : tous;
@@ -1151,8 +1156,8 @@
     // (1.390.394) Le compte proposé est une banque (l'ordre de virement en part), même quand la caisse est le compte par défaut ;
     // un salaire en espèces sort de la caisse, s'il y en a une, et la règle du bas le dit.
     const compteVu = g.accountId || C.compteAEcrire(data, '', 'virement') || (comptes[0] || {}).id || '';
-    const caisseId = C.comptesDeCaisse(data).especes, laCaisse = comptes.find(a => a.id === caisseId) || null;
-    const compteDuSalaire = (l, choisi) => (l.mode === 'especes' && laCaisse && (comptes.find(a => a.id === choisi) || {}).kind !== 'caisse' ? laCaisse.id : C.compteAEcrire(data, choisi, l.mode));
+    const laCaisse = comptes.find(a => a.id === C.comptesDeCaisse(data).especes) || null;
+    const compteDuSalaire = (l, choisi) => compteSelonLeMode(l.mode, choisi);
     const periode = `${MONTHS_LONG[month - 1]} ${year}`;
     const modeDe = v => (C.PAYMENT_METHODS.find(x => x[0] === v) || [, v])[1];
     const ribNu = l => String(l.rib || '').replace(/\s/g, '');
@@ -1588,6 +1593,151 @@
           if (refaitsDel.length) toast(ditRefaits(refaitsDel).replace('avec cette absence', 'sans cette absence').trim());
         };
       });
+  }
+
+  // (1.390.414) L'avance de quinzaine : toute l'équipe dans une fenêtre. En face de chaque nom, ce qu'il a déjà gagné ce mois
+  // (`C.gagneAuJour`, une estimation) ; une case vide ne lui donne rien. Chaque montant devient une avance ordinaire, retenue
+  // en une fois sur son bulletin. Ce qu'une ligne a à dire (trop, déjà avancé, bulletin fait) tient dans une place réservée :
+  // taper un montant ne pousse rien sous le curseur.
+  function avanceEquipeFenetre(done) {
+    if (faitBloque('Créer une avance sur salaire')) return;
+    const cur = company().currency, comptes = data.accounts || [];
+    let lignes = C.gagneAuJour(data, C.today());
+    if (!lignes.length) { toast('Aucun salarié n\'est en poste aujourd\'hui.', true); return; }
+    const compteVu = C.compteAEcrire(data, '', 'virement') || (comptes[0] || {}).id || '';
+    const modeDe = v => (C.PAYMENT_METHODS.find(x => x[0] === v) || [, v])[1];
+    const rond = n => C.money(n, cur, 0);
+    const ecrit = n => frChiffre(n, C.decimalsFor(C.normCurrency(cur)));
+    // Ce qui est tapé, par salarié : le texte de la case, et si c'est à la main (« Proposer à chacun » n'y touche plus).
+    const saisis = new Map();
+    const enEspeces = lignes.some(l => l.mode === 'especes');
+    const comment = l => `<small class="${l.mode === 'virement' ? '' : 'ambre-t'}">${h(modeDe(l.mode).toLowerCase())}${l.mode === 'especes' ? ', contre reçu' : ''}${l.rib && !l.manque ? ` <span class="mono ae-rib">··· ${h(l.rib.replace(/\s/g, '').slice(-4))}</span>` : ''}</small>${l.manque ? `<small><button type="button" class="montant-lien warn-text small" data-ae-rib="${h(l.id)}">${l.manque === 'rib' ? 'RIB à renseigner' : 'RIB à corriger'}</button></small>` : ''}`;
+    const rangee = l => `<tr data-ae="${h(l.id)}"><td><b>${h(l.name)}</b>${comment(l)}</td>
+      <td class="r ae-g"><b data-ae-gagne></b><small data-ae-dit></small><small data-ae-deja></small></td>
+      <td class="r"><input class="num montant" inputmode="decimal" data-montant autocomplete="off" data-ae-m aria-label="Avance pour ${h(l.name)}" value="${h((saisis.get(l.id) || {}).texte || '')}"></td></tr>`;
+    modal(`<h2>L'avance de l'équipe ${info('hr.avanceEquipe')}</h2>
+      <form id="ae" class="grid-2" onsubmit="return false">
+        ${dateFieldHtml(lbl('Versée le', 'hr.advanceDate'), 'date', C.today(), { obligatoire: true })}
+        <label class="field">${lbl('Depuis le compte', 'pay.account')}<select name="accountId">${comptes.length ? '' : `<option value="">${sansCompte()}</option>`}${comptes.map(a => `<option value="${h(a.id)}" ${compteVu === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
+      </form>
+      <div class="ae-pour" role="group" aria-label="Proposer le même calcul à chacun"><span>Proposer à chacun</span>
+        <button type="button" class="btn btn-sm" id="ae-moitie">La moitié de ce qu'il a gagné</button><span>ou</span>
+        <input id="ae-meme" class="num montant" inputmode="decimal" data-montant autocomplete="off" aria-label="Le même montant pour chacun" placeholder="200"><button type="button" class="btn btn-sm" id="ae-meme-go">Le même montant</button></div>
+      <div class="scroll-x"><table class="mini lu" id="ae-table"><thead><tr><th>Salarié</th><th class="r" id="ae-au"></th><th class="r">Avance (${h(C.normCurrency(cur))})</th></tr></thead><tbody>${lignes.map(rangee).join('')}</tbody>
+        <tfoot><tr><td><span id="ae-compte"></span><small id="ae-detail"></small></td><td class="r" colspan="2"><span id="ae-total"></span></td></tr></tfoot></table></div>
+      <div class="ae-papiers"><button type="button" class="btn btn-sm" id="ae-ordre">${lfIc('oeil', 15)} Ordre de virement</button>${enEspeces ? `<button type="button" class="btn btn-sm" id="ae-recu">${lfIc('oeil', 15)} Reçus des espèces</button>` : ''}</div>
+      ${avertValideHtml('ae-valide')}
+      <p class="regle">${lfIc('aide', 13, 2)} <span id="ae-regle"></span>${enEspeces ? ' Une avance en espèces sort de ta caisse : fais signer le reçu.' : ''}</p>
+      <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ae-ok"></button></div>`,
+    (root, close) => {
+      const jour = () => formValues($('#ae', root)).date || C.today();
+      const compte = () => $('[name=accountId]', root).value;
+      const caseDe = id => $$('[data-ae]', root).find(tr => tr.dataset.ae === id);
+      const montant = id => { const t = (saisis.get(id) || {}).texte; return t && String(t).trim() ? C.round3(lireMontant(t) || 0) : 0; };
+      const donnees = () => lignes.map(l => ({ ...l, montant: montant(l.id) })).filter(l => l.montant > 0);
+      const somme = L => C.round3(L.reduce((a, l) => a + l.montant, 0));
+      const mois = (plus = 0) => { const [y, m] = jour().split('-').map(Number), t = m - 1 + plus; return `${MONTHS_LONG[t % 12]}${plus && t > 11 ? ` ${y + 1}` : ''}`; };
+      const maj = () => {
+        $('#ae-au', root).textContent = `Déjà gagné au ${C.fmtDate(jour()).slice(0, 5)}`;
+        lignes.forEach(l => {
+          const tr = caseDe(l.id), m = montant(l.id), dit = $('[data-ae-dit]', tr);
+          $('[data-ae-gagne]', tr).textContent = l.paye ? '—' : rond(l.gagne);
+          const trop = m > l.plafond + 0.0005, plus = !l.bulletin && m > l.reste + 0.0005;
+          dit.textContent = l.paye ? `${mois()} est payé` : trop ? 'plus que son net du mois' : l.bulletin ? 'son bulletin est fait' : plus ? 'plus que gagné' : `${pct(l.jours)} jour${sPl(l.jours)} sur ${pct(l.sur)}`;
+          dit.className = trop || plus || (l.bulletin && m) ? 'warn-text' : '';
+          $('[data-ae-deja]', tr).textContent = [l.dejaCeMois ? `${rond(l.dejaCeMois)} déjà avancés` : '', l.avant ? `${rond(l.avant)} à retenir` : ''].filter(Boolean).join(' · ');
+        });
+        const D = donnees(), vir = D.filter(l => l.mode === 'virement'), aut = D.filter(l => l.mode !== 'virement'), total = C.money(somme(D), cur);
+        $('#ae-compte', root).textContent = D.length ? pl(D.length, 'avance') : 'Aucune avance';
+        $('#ae-detail', root).textContent = [vir.length ? `${pl(vir.length, 'virement')} ${C.money(somme(vir), '')}` : '', aut.length ? `${aut.every(l => l.mode === 'especes') ? 'espèces' : 'autres'} ${C.money(somme(aut), '')}` : ''].filter(Boolean).join(' · ');
+        $('#ae-total', root).textContent = total;
+        const faits = D.filter(l => l.bulletin).length;
+        $('#ae-regle', root).textContent = `« Déjà gagné » est une estimation : son net du mois, partagé sur ses jours de travail. ${D.length && faits === D.length ? `Les bulletins ${window.SkanCompta.deMois(mois())} sont faits : l'avance se retient en ${mois(1)}.` : `Chaque avance se retient en une fois sur le bulletin ${window.SkanCompta.deMois(mois())}${faits ? `, ou en ${mois(1)} si ce bulletin est déjà fait` : ''}.`} Pour l'étaler, ou pour un prêt : « Une avance ou un prêt… ».`;
+        const ok = $('#ae-ok', root);
+        ok.disabled = !D.length;
+        ok.innerHTML = `${lfIc('coche', 15, 2.4)} ${D.length ? `Enregistrer · ${h(total)}` : 'Enregistrer'}`;
+      };
+      const brancher = () => {
+        const cases = $$('[data-ae-m]', root);
+        cases.forEach((x, i) => {
+          const id = x.closest('[data-ae]').dataset.ae;
+          x.oninput = () => { saisis.set(id, { texte: x.value, main: !!x.value.trim() }); maj(); };
+          // Entrée passe au suivant, comme on descend une liste ; à la dernière case, sur le bouton, sans l'appuyer.
+          x.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); const s = cases[i + 1] || $('#ae-ok', root); s.focus(); if (s.select) s.select(); };
+        });
+        // Le RIB d'un salarié se renseigne sur sa fiche, par-dessus : enregistrée ou refermée, les montants tapés sont toujours là.
+        $$('[data-ae-rib]', root).forEach(b => { b.onclick = () => { const e = employeeById(b.dataset.aeRib); if (e) employeeForm(e, () => relire(true), { focus: 'iban' }); }; });
+      };
+      const proposer = combien => {
+        lignes.forEach(l => {
+          if ((saisis.get(l.id) || {}).main || l.bulletin) return;
+          const m = combien(l), texte = m > 0 && m <= l.plafond + 0.0005 ? ecrit(m) : '';
+          saisis.set(l.id, { texte, main: false });
+          $('[data-ae-m]', caseDe(l.id)).value = texte;
+        });
+        maj();
+      };
+      $('#ae-moitie', root).onclick = () => proposer(l => C.partDeLAvance(l, 50));
+      const meme = () => {
+        const m = C.round3(lireMontant($('#ae-meme', root).value) || 0);
+        if (!(m > 0)) return refus($('#ae-meme', root), 'Écris le montant à donner à chacun.');
+        proposer(() => m);
+      };
+      $('#ae-meme-go', root).onclick = meme;
+      $('#ae-meme', root).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); meme(); } };
+      // La date change ce que chacun a gagné, et parfois qui est en poste : les cases tapées, elles, ne bougent pas.
+      const relire = tout => {
+        const avant = tout ? '' : lignes.map(l => l.id).join();
+        lignes = C.gagneAuJour(data, jour());
+        if (lignes.map(l => l.id).join() !== avant) { $('#ae-table tbody', root).innerHTML = lignes.map(rangee).join(''); brancher(); }
+        maj();
+      };
+      const majValide = () => { const d = jour(); majAvertValide($('#ae-valide', root), dateDansLaPeriodeValidee([d], majValide), d, { sujet: 'Ce versement', fem: false, neuve: true, geste: 'En l\'enregistrant' }); };
+      ['input', 'change'].forEach(n => $('#ae', root).addEventListener(n, () => { relire(); majValide(); }));
+      $('#ae-ordre', root).onclick = () => {
+        const L = donnees().filter(l => l.mode === 'virement' && !l.manque), c = comptes.find(a => a.id === compte()) || {};
+        if (!L.length) { toast('Aucune avance n\'est payée par virement à un RIB valable.', true); return; }
+        if (c.kind === 'caisse') return refus($('[name=accountId]', root), 'Un ordre de virement se donne à une banque : choisis-la ici.');
+        if (!String(company().name || '').trim()) { toast('Le nom de ta société manque sur ta fiche : l\'ordre ne dirait pas qui l\'envoie.', true); return; }
+        const [y, m] = jour().split('-');
+        const html = C.ordreDeVirementHtml(company(), { objet: `virement des avances sur salaire ${window.SkanCompta.deMois(`${mois()} ${y}`)}`, titre: `avances ${window.SkanCompta.deMois(`${mois()} ${y}`)}`, date: jour(),
+          compte: { bank: c.bank || company().bank || '', rib: c.rib || company().rib || '' }, lignes: L.map(l => ({ name: l.name, rib: l.rib, net: l.montant })) });
+        apercuDocument({ titre: `Ordre de virement · avances ${window.SkanCompta.deMois(`${mois()} ${y}`)}`, html, fichier: `Ordre_de_virement_avances_${y}-${m}.pdf`,
+          cote: `<div class="pa-doc-i"><b>${pl(L.length, 'bénéficiaire')}</b><span>les avances payées par virement à un RIB valable</span></div>
+            <div class="pa-doc-i"><b>À VÉRIFIER</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
+      };
+      if ($('#ae-recu', root)) $('#ae-recu', root).onclick = () => {
+        const L = donnees().filter(l => l.mode === 'especes');
+        if (!L.length) { toast('Écris le montant d\'au moins un salarié payé en espèces : son reçu se prépare pour lui.', true); return; }
+        const [y, m] = jour().split('-').map(Number);
+        const html = C.recuSalaireEspecesHtml(company(), { year: y, month: m, date: jour(), avance: true, lignes: L.map(l => { const e = employeeById(l.id) || {}; return { name: l.name, cin: e.cin || '', poste: e.position || '', net: l.montant }; }) });
+        apercuDocument({ titre: `${L.length > 1 ? 'Reçus' : 'Reçu'} d'avance en espèces · ${mois()} ${y}`, html, fichier: `Recu_avance_especes_${jour()}.pdf`,
+          cote: `<div class="pa-doc-i"><b>${pl(L.length, 'reçu')}</b><span>un par salarié payé en espèces, à faire signer le jour où tu lui donnes l'argent</span></div>
+            <div class="pa-doc-i"><b>À VÉRIFIER</b><span>la durée de conservation du reçu, avec ton comptable.</span></div>` });
+      };
+      $('#ae-ok', root).onclick = () => {
+        const v = formValues($('#ae', root));
+        if (!v.date) return refus($('[name=date]', root), 'Le jour où l\'argent est donné est obligatoire.');
+        const D = donnees();
+        if (!D.length) return;
+        const trop = D.find(l => l.montant > l.plafond + 0.0005);
+        if (trop) return refus($('[data-ae-m]', caseDe(trop.id)), `${trop.name} : ${C.money(trop.plafond, cur)} au plus, sinon son bulletin serait négatif.`);
+        if (closedBlock(v.date, 'Ces avances')) return;
+        if (faitBloque('Créer une avance sur salaire')) return;
+        const dv = dateDansLaPeriodeValidee([v.date]);
+        const neuves = D.map(l => ({ id: C.uid(), employeeId: l.id, date: v.date, amount: l.montant, monthly: l.montant, method: l.mode, accountId: compteSelonLeMode(l.mode, v.accountId), note: '' }));
+        data.advances.push(...neuves);
+        save(true); close(); if (done) done();
+        const total = C.money(somme(D), cur), dit = `${pl(D.length, 'avance enregistrée', 'avances enregistrées')} : ${total}`;
+        if (dv) { direAuComptableApres(dit, { fait: 'd\'enregistrer', fem: false, quoi: `le versement ${D.length > 1 ? `de ${pl(D.length, 'avance')}` : 'd\'une avance'} sur salaire, daté du ${C.fmtDate(dv)} (${total})` }); return; }
+        toastUndo(dit, () => {
+          neuves.forEach(a => forget('advances', a.id, C.money(a.amount, cur)));
+          data.advances = data.advances.filter(x => !neuves.some(a => a.id === x.id));
+          save(true); if (done) done();
+        });
+      };
+      brancher(); maj(); majValide();
+    });
   }
 
   function advanceForm(advance, employeeId, done) {
@@ -4727,7 +4877,7 @@
     function avancesEnCours() {
       const tout = C.advancesOf(data), open = tout.filter(a => !a.done);
       return `<section class="pa-carte" id="cg-avances"><div class="pa-carte-t"><b>Les avances et les prêts ${info('hr.advance')}</b><span class="mu">${open.length ? `${open.length} en cours · ${C.money(C.round3(open.reduce((x, a) => x + a.remaining, 0)), cur)} à récupérer` : 'aucune en cours'}</span>
-          <button type="button" class="btn btn-sm" id="cg-new-av">Une avance ou un prêt…</button></div>
+          <span class="pa-carte-g">${C.activeEmployees(data).length > 1 ? '<button type="button" class="btn btn-sm" id="cg-av-equipe">Pour toute l\'équipe…</button>' : ''}<button type="button" class="btn btn-sm" id="cg-new-av">Une avance ou un prêt…</button></span></div>
         ${open.length ? `<ul class="pa-av-l">${open.map(a => avanceLigneHtml(a, cur)).join('')}</ul>` : ''}
         <p class="small muted pa-note-c">Chaque retenue se pose toute seule sur son bulletin. Au départ, ce qui reste se règle avec le solde de tout compte (À VÉRIFIER avec ton comptable : ce qui peut se retenir).${tout.length > open.length ? ` <button type="button" class="lien" id="cg-av-tout">Toutes, avec les ${pl(tout.length - open.length, 'soldée')}…</button>` : tout.length ? ' <button type="button" class="lien" id="cg-av-tout">La liste…</button>' : ''}</p></section>`;
     }
@@ -4791,6 +4941,7 @@
         </div>`;
       $$('#p-body [data-av]').forEach(b => { b.onclick = () => advanceForm(data.advances.find(x => x.id === b.dataset.av), null, () => draw()); b.onkeydown = ev => { if (ev.key === 'Enter') b.click(); }; });
       if ($('#cg-new-av')) $('#cg-new-av').onclick = () => advanceForm(null, null, () => draw());
+      if ($('#cg-av-equipe')) $('#cg-av-equipe').onclick = () => avanceEquipeFenetre(() => draw());
       if ($('#cg-av-tout')) $('#cg-av-tout').hidden = true;
       bindPager($('#p-body'), s.av, () => drawAdvances(), '#p-body');
     }

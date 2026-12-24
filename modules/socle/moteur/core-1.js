@@ -30,6 +30,10 @@
   // paie remplit ces deux points (modules/personnel/moteur/core-paie.js) ; sans elle, il n'y a rien à compter.
   const dejaDu = { salaires: (_data, _annee, _mois) => [], cotisations: (_data, _jour) => [] };
   const poserDejaDu = points => { Object.assign(dejaDu, points); };
+  // (1.390.414 ; même règle) Ce qu'un module offre aux écrans : il le pose ici lui-même, et `SkanCore` le rend avec le reste,
+  // sans que le socle ait à nommer ses fonctions.
+  const offertsParUnModule = {};
+  const offrirAuxEcrans = fonctions => { Object.assign(offertsParUnModule, fonctions); };
 
   // Réglages d'une entreprise. Volontairement vides : SkanFact ne présuppose aucune société,
   // l'assistant de première utilisation les remplit. Voir onboarding dans app.js.

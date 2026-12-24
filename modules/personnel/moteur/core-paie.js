@@ -971,6 +971,8 @@
     COLONNES_JOURNAL.forEach(([k]) => { totaux[k] = round3(lignes.reduce((a, l) => a + (Number(l[k]) || 0), 0)); });
     return { year: Number(year), month: Number(month), lignes, totaux, nombre: lignes.length };
   }
+  // Ce qui empêche un virement : pas de RIB, ou un RIB dont la clé est fausse. En espèces ou par chèque, rien ne manque.
+  const manqueAuVirement = (mode, rib, v) => mode !== 'virement' ? '' : !rib ? 'rib' : v.ok ? '' : 'rib-douteux';
   // (plateforme) 1.74.0 — les salaires d'un mois qui restent à payer : un bulletin non payé par ligne, avec son mode (celui
   // du bulletin, sinon de la fiche), le RIB du salarié et son net. Ce qui manque à un virement se dit sur sa ligne : pas de
   // RIB, ou un RIB que sa clé refuse (`verifRib`, le contrôle du RIB de la société). Le total d'un ordre de virement est la
@@ -981,11 +983,47 @@
       const mode = x.method || e.method || 'virement';
       const rib = String(e.iban || '').trim();
       const v = verifRib(rib);
-      const manque = mode !== 'virement' ? '' : !rib ? 'rib' : v.ok ? '' : 'rib-douteux';
+      const manque = manqueAuVirement(mode, rib, v);
       return { id: x.id, employeeId: x.employeeId, name: x.employeeName, mode, rib, net: round3(Number((x.c || {}).net) || 0),
         manque, raison: manque === 'rib-douteux' ? v.raison : '' };
     }).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr'));
   }
+
+  // (1.390.414) L'avance de quinzaine : en face de chaque salarié en poste ce jour-là, ce qu'il a déjà gagné dans le mois.
+  // Le net du mois, sans aucune retenue, est celui que son bulletin ferait (`payslipInputFor`, la même saisie) ; il se
+  // partage sur les jours payés de sa grille (`pointageDuMois` : ses jours de travail, moins le repos, les jours hors contrat
+  // et les absences non payées), jusqu'à la date comprise. C'est une estimation, dite au dinar du dessous : « 742 » et non
+  // « 742,318 ». `retenues` : ce que son bulletin de ce mois retiendra déjà (avances d'avant, prêts, saisies). `reste` : ce
+  // qu'il a gagné et qui n'est pas déjà pris. `plafond` : au-delà, le bulletin qui la retient serait négatif. Son bulletin
+  // du mois déjà établi : l'avance ne s'y retiendra plus, mais sur le suivant ; il ne lui « reste » donc rien à prendre dessus.
+  function gagneAuJour(data, date) {
+    const [year, month] = String(date || today()).split('-').map(Number);
+    const jourDit = `${year}-${pad2(month)}-${String(date || today()).slice(8, 10)}`;
+    const reglages = payrollSettings(data);
+    const vaut = j => (j.repos || j.code === '-' || j.code === 'A' ? 0 : j.code === 'D' ? 0.5 : 1);
+    return activeEmployees(data, jourDit).map(e => {
+      const saisie = payslipInputFor(data, e, year, month);
+      const net = Math.max(0, computePayslip(Compta.employeAuMois(e, year, month), { ...saisie, deductions: [], year, month }, reglages).net);
+      const grille = pointageDuMois(data, e, year, month).jours;
+      const sur = round3(grille.reduce((a, j) => a + vaut(j), 0));
+      const jours = round3(grille.reduce((a, j) => a + (j.iso <= jourDit ? vaut(j) : 0), 0));
+      const retenues = round3((saisie.deductions || []).reduce((a, d) => a + (Number(d.amount) || 0), 0));
+      const gagne = sur > 0 ? Math.floor(net * jours / sur + 0.0005) : 0;
+      const duMois = (data.advances || []).filter(a => a.employeeId === e.id && String(a.date || '').slice(0, 7) === jourDit.slice(0, 7));
+      const bulletin = (data.payslips || []).find(p => p.employeeId === e.id && Number(p.year) === year && Number(p.month) === month) || null;
+      const mode = e.method || 'virement', rib = String(e.iban || '').trim(), v = verifRib(rib);
+      const manque = manqueAuVirement(mode, rib, v);
+      const somme = l => round3(l.reduce((a, x) => a + (Number(x.amount) || 0), 0)), neuves = duMois.map(a => a.id);
+      return { id: e.id, name: e.name || '', position: e.position || '', mode, rib, manque, jours, sur, net, gagne, retenues,
+        dejaCeMois: somme(duMois), avant: somme((saisie.deductions || []).filter(d => !d.advanceId || !neuves.includes(d.advanceId))),
+        reste: bulletin ? 0 : Math.max(0, Math.floor(gagne - retenues + 0.0005)), plafond: bulletin ? net : round3(Math.max(0, net - retenues)),
+        bulletin: !!bulletin, paye: !!(bulletin && bulletin.paidDate) };
+    }).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  }
+  // « La moitié de ce qu'il a gagné », moins ce qu'il a déjà eu ce mois (relancer la proposition ne donne pas deux fois la
+  // moitié), à la dizaine du dessous : une avance se donne en billets, pas au millime.
+  const partDeLAvance = (l, pourCent) => Math.max(0, Math.floor(Math.min(Number(l.gagne) * pourCent / 100 - (Number(l.dejaCeMois) || 0), Number(l.reste)) / 10 + 0.00005) * 10);
+  offrirAuxEcrans({ gagneAuJour, partDeLAvance });
 
   // L'ordre de virement des salaires (`ordreDeVirementHtml`, 1.74.0) vit avec les autres papiers de la banque, dans core-tresorerie.js : celui des
   // fournisseurs en vient aussi (1.390.411).
@@ -999,16 +1037,19 @@
     const ink = co.primaryColor || '#1b2430';
     const accent = co.accentColor || '#0f9d8f';
     const periode = monthLabel(`${o.year}-${pad2(o.month)}-01`);
+    // (1.390.414) Le reçu d'une avance donnée en espèces : le même papier, qui dit que la somme se retiendra sur le bulletin.
+    const avance = !!(o && o.avance);
+    const motif = avance ? `à titre d'avance sur mon salaire ${escapeHtml(Compta.deMois(periode))} : elle sera retenue sur mon bulletin` : `au titre de mon salaire net ${escapeHtml(Compta.deMois(periode))}`;
     const ville = (co.address || '').split('\n').pop().replace(/^\d+\s*/, '').trim();
     const recu = l => `<section class="recu">
     <div class="head"><div class="co-name">${escapeHtml(co.name || '')}</div><div class="co-sub">${escapeHtml(co.address || '').replace(/\n/g, '<br>')}${co.matricule ? `<br>MF : ${escapeHtml(matriculeLisible(co.matricule))}` : ''}</div></div>
-    <h1>Reçu de salaire payé en espèces</h1>
-    <p>Je soussigné(e) <b>${escapeHtml(l.name || '')}</b>${l.cin ? `, CIN n° ${escapeHtml(l.cin)}` : ''}${l.poste ? `, ${escapeHtml(l.poste)}` : ''}, reconnais avoir reçu de <b>${escapeHtml(co.name || 'mon employeur')}</b> la somme de <b>${fmt(l.net)} ${escapeHtml(normCurrency(cur))}</b> (<em>${escapeHtml(amountToWords(l.net, cur))}</em>), en espèces, au titre de mon salaire net ${escapeHtml(Compta.deMois(periode))}.</p>
+    <h1>${avance ? 'Reçu d\'une avance sur salaire en espèces' : 'Reçu de salaire payé en espèces'}</h1>
+    <p>Je soussigné(e) <b>${escapeHtml(l.name || '')}</b>${l.cin ? `, CIN n° ${escapeHtml(l.cin)}` : ''}${l.poste ? `, ${escapeHtml(l.poste)}` : ''}, reconnais avoir reçu de <b>${escapeHtml(co.name || 'mon employeur')}</b> la somme de <b>${fmt(l.net)} ${escapeHtml(normCurrency(cur))}</b> (<em>${escapeHtml(amountToWords(l.net, cur))}</em>), en espèces, ${motif}.</p>
     <div class="deux"><div>Fait${ville ? ` à ${escapeHtml(ville)}` : ''} le ${fmtDate((o && o.date) || today())}<br>Pour l'employeur${co.managerName ? `<br>${escapeHtml(co.managerName)}` : ''}<div class="sig"></div></div><div>Le salarié<br>« reçu la somme ci-dessus »<div class="sig"></div>Signature</div></div>
   </section>`;
     return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Reçu de salaire en espèces — ${escapeHtml(Compta.deMois(periode))}</title>
+<title>${avance ? 'Reçu d\'une avance sur salaire' : 'Reçu de salaire en espèces'} — ${escapeHtml(Compta.deMois(periode))}</title>
 <style>
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }

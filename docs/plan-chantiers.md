@@ -42,7 +42,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | La paie | Payé à l'heure ou à la journée | bloquant | gros |
 | | Le fichier annuel de l'employeur | bloquant | moyen |
 | | L'impôt juste sur l'année | utile | moyen |
-| | L'avance de quinzaine pour tous | utile | petit |
+| | ~~L'avance de quinzaine pour tous~~ (1.390.414) | utile | petit |
 | | L'espace du salarié et le planning | utile | gros |
 | Le Cabinet | La liasse en fichiers à déposer | bloquant | gros |
 | | Le calendrier fiscal et les tâches de l'équipe | utile | moyen |

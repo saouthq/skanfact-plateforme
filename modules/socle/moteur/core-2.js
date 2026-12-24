@@ -9915,7 +9915,8 @@
     clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, prixDepuisTableau, uniteImport,
     planImport, appliquerImport, lireFichierTexte,
     // (plateforme) Dessiner un code QR : `qrImage(texte)` rend un <svg>. Vide ici ; la page le branche (brique 83).
-    qrImage: null
+    qrImage: null,
+    ...offertsParUnModule
   };
   // Les calculs qui LISENT beaucoup ouvrent leur propre lot : appelés d'un test, de la palette ou du
   // processus principal, ils profitent des index sans que l'appelant y pense. Aucun ne modifie les
