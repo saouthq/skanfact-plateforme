@@ -1420,7 +1420,8 @@
       // « rien n'a été signé ». On ne propose pas un geste qui sera refusé ; il reste dans le menu de la pièce.
       signatureOuverte() ? ['signer', 'Signer par DigiGo', 'puis elle part à El Fatoora', true] : null,
       // (1.379.10, issue 15 V-14) Une adresse qui n'en a pas la forme n'est pas proposée à l'envoi (même contrôle que la fenêtre d'envoi).
-      ccl && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(ccl.email || '').trim()) ? ['envoyer', 'L\'envoyer par e-mail', h(ccl.email), true] : null,
+      // (1.390.413) …et c'est l'adresse où elle partira : celle du contact qui reçoit les factures, sinon celle de la fiche.
+      ccl && C.destinatairesPour(ccl, doc.type).to ? ['envoyer', 'L\'envoyer par e-mail', h(C.destinatairesPour(ccl, doc.type).to), true] : null,
       isInvE ? ['payer', 'Ouvrir l\'enregistrement d\'un paiement', 's\'il a déjà payé', false] : null,
     ].filter(Boolean) : [];
     return new Promise(resolve => {
@@ -5506,7 +5507,7 @@
   // (1.200.0, maquette Clients) Un client archivé sort des choix d'une pièce ; celui qu'elle porte déjà y reste.
   const clientItems = garder => data.clients.filter(c => !c.archived || c.id === garder).sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(c => ({
     v: c.id, label: c.name, sub: [c.contact, c.matricule ? 'MF ' + c.matricule : ''].filter(Boolean).join(' · '),
-    text: `${c.name} ${c.contact || ''} ${c.email || ''} ${c.phone || ''} ${c.matricule || ''}`
+    text: `${c.name} ${c.contact || ''} ${c.email || ''} ${c.phone || ''} ${c.matricule || ''} ${C.texteContacts(c)}`
   }));
 
   // ---------- le menu d'actions d'une ligne (7.28.0) ----------
@@ -10918,9 +10919,17 @@
           if ($('#make-recurring')) a.push({ icon: 'contrat', label: 'Rendre récurrente', hint: 'un contrat qui la refait chaque mois', run: parBouton('make-recurring') });
         }
       }
+      // (1.390.413) Un bon, une commande, une proforma ou un contrat s'envoie aussi depuis la pièce ouverte : seule la liste le proposait.
+      const rangee = isExtra && !isNew && !!doc.number;
+      if (rangee) {
+        const e = indicesEnvoi(st);
+        a.push({ titre: 'Envoyer' });
+        if ($('#email')) a.push({ icon: 'email', cle: 'email', label: 'Par e-mail', hint: envois.length ? (fem ? 'déjà envoyée : la renvoyer' : 'déjà envoyé : le renvoyer') : e.email, run: parBouton('email') });
+        if ($('#wa')) a.push({ icon: 'message', label: 'Par WhatsApp', hint: e.whatsapp, run: parBouton('wa') });
+      }
       a.push({ titre: 'La pièce' });
       if (!emise) a.push({ icon: 'loupe', label: 'Aperçu en grand', hint: 'tel que le client le recevra', note: 'Ctrl P', run: () => apercuPleinEcran() });
-      a.push({ icon: 'pdf', label: 'PDF', hint: annulee ? 'avec la mention « annulée »' : emise || (isQ && doc.status !== 'brouillon') ? 'tel que le client le reçoit' : isQ ? 'marqué « brouillon » tant qu\'il n\'est pas envoyé' : 'marqué « brouillon » tant qu\'elle n\'est pas émise', run: parBouton('pdf') });
+      a.push({ icon: 'pdf', label: 'PDF', hint: annulee ? 'avec la mention « annulée »' : emise || ((isQ || isExtra) && doc.status !== 'brouillon') || (rangee && (isDelivery || isContract)) ? 'tel que le client le reçoit' : isCde ? 'marqué « brouillon » tant que le client n\'a pas confirmé' : isProforma ? 'marqué « brouillon » tant qu\'elle n\'est pas envoyée' : isQ ? 'marqué « brouillon » tant qu\'il n\'est pas envoyé' : 'marqué « brouillon » tant qu\'elle n\'est pas émise', run: parBouton('pdf') });
       if ($('#dup')) a.push({ icon: 'copier', label: annulee ? 'Dupliquer en brouillon' : 'Dupliquer', hint: annulee ? 'pour refacturer, avec un nouveau numéro' : emise ? 'un brouillon, mêmes lignes' : 'un autre brouillon, mêmes lignes', run: parBouton('dup') });
       if ($('#as-template') && !annulee) a.push({ icon: 'etoile', label: 'Enregistrer comme modèle', hint: emise ? '' : 'pour les prochaines pièces', run: parBouton('as-template') });
       if (!emise && isInv && $('#make-recurring')) a.push({ icon: 'contrat', label: 'Rendre récurrente', hint: 'un contrat qui la refait chaque mois', run: parBouton('make-recurring') });
@@ -10944,7 +10953,7 @@
       if ($('#del')) { a.push({ sep: true });
         // (1.379.6, issue 15 V-8) Les phrases suivent l'état : un devis envoyé n'est pas « un brouillon sans numéro ».
         const parti = isQ && !isNew && doc.status !== 'brouillon';
-        a.push({ icon: 'supprimer', label: isNew ? 'Abandonner ce brouillon' : parti ? 'Supprimer ce devis envoyé' : 'Supprimer le brouillon',
+        a.push({ icon: 'supprimer', label: isNew ? 'Abandonner ce brouillon' : parti ? 'Supprimer ce devis envoyé' : rangee ? `Supprimer ${fem ? 'cette' : 'ce'} ${nomAutre}` : 'Supprimer le brouillon',
           hint: parti ? 'le client l\'a reçu ; son numéro ne sera pas réutilisé' : doc.number ? 'son numéro ne sera pas réutilisé' : 'il n\'a pas de numéro : rien ne manque à la série', danger: true, run: parBouton('del') }); }
       RowMenu.ouvrir(bouton, a, { titre: doc.number || (isNew ? title : `${title}${doc.clientId ? ' · ' + ((clientById(doc.clientId) || {}).name || '') : ''}`), classe: 'gestes-menu', label: 'Tous les gestes de la pièce' });
     }
@@ -11303,7 +11312,7 @@
         const dernier = id => (data.documents.filter(d => d.clientId === id && d.number).map(d => d.date || '').sort().pop() || '');
         // (audit #30, MET1-6) Six noms au plus, et ce qui est coupé se COMPTE : sans le dire, le commerçant qui cherche
         // « Karim Ferchichi » parmi quinze « Karim » croyait qu'il n'existait pas, et recréait un doublon.
-        const pqTous = q ? data.clients.filter(c => !c.archived && sansAccents([c.name, c.contact, c.matricule, c.email, c.phone].join(' ')).includes(q)) : [];
+        const pqTous = q ? data.clients.filter(c => !c.archived && sansAccents([c.name, c.contact, c.matricule, c.email, c.phone, C.texteContacts(c)].join(' ')).includes(q)) : [];
         pqListe = q ? pqTous.slice(0, 6)
           : data.clients.slice().sort((a, b) => dernier(b.id).localeCompare(dernier(a.id)) || a.name.localeCompare(b.name, 'fr')).slice(0, 4);
         pqSel = Math.max(0, Math.min(pqSel, pqListe.length));
@@ -12837,7 +12846,7 @@
         $('#rv-mail', root).onclick = async () => {
           const b = $('#rv-mail', root); b.disabled = true; b.textContent = 'Préparation…';
           try {
-            await bridge.composeMail({ to: c.email || '', ...C.mailReleve(releve(), company()) });
+            await bridge.composeMail({ to: C.destinatairesPour(c, 'releve').to, ...C.mailReleve(releve(), company()) });
             // (1.379.7, issue 15 V-5) La fenêtre reste ouverte après l'envoi : « Exporter en PDF », que le message conseille, y est.
             b.disabled = false; b.textContent = 'Envoyer au client…';
             toast('Message ouvert dans ta messagerie, sans le relevé : un navigateur ne sait pas le joindre. « Exporter en PDF » l\'enregistre ; joins-le ensuite au message.');
@@ -12995,7 +13004,7 @@
           ${field(lbl('Pays', 'cl.country'), 'country', c.country || '', 'text', 'placeholder="Tunisie"')}</div>
         ${/* (plateforme) 1.132.0 — un client neuf, créé depuis une pièce, n'a besoin que de son nom, de son matricule, de son
               téléphone et de son adresse ; le reste attend derrière « Plus de détails » (revue du mois d'un client, point 15). */''}
-        ${client ? '' : '<details class="span-2 plus-details" id="cf-plus"><summary>Plus de détails <span class="muted small">— contact, retenue, délai, timbre, encours, e-mail, langue, devise, code, notes, autres adresses</span></summary><div class="grid-2 mt">'}
+        ${client ? '' : '<details class="span-2 plus-details" id="cf-plus"><summary>Plus de détails <span class="muted small">— contact, retenue, délai, timbre, encours, e-mail, langue, devise, code, notes, autres adresses et contacts</span></summary><div class="grid-2 mt">'}
         ${field(lbl('Personne à contacter', 'cl.contact'), 'contact', c.contact || '', 'text', 'placeholder="Mme Leïla Mansour, directrice"')}
         <label class="field">${lbl('Sa retenue à la source', 'ed.withholding')}${withholdingSelect('withholdingRate', c.withholdingRate, { vide: `Par défaut (${pct(company().defaultWithholdingRate || 0)} %)` })}</label>
         ${field(lbl('Délai de paiement (jours)', 'cl.delai'), 'paymentTermsDays', c.paymentTermsDays == null ? '' : c.paymentTermsDays, 'number', `min="0" step="1" class="num" placeholder="Celui des réglages (${C.delaiJours(company().paymentTermsDays, 30)})"`)}
@@ -13009,6 +13018,8 @@
         <label class="field span-2">${lbl('Notes internes', 'cl.notesSaisie')}<textarea name="notes">${h(c.notes || '')}</textarea></label>
         <div class="field span-2" id="cf-adresses">${lbl('Autres adresses', 'cl.adresses')}<div id="cf-adr-l"></div>
           <div class="inline"><button type="button" class="btn btn-sm" id="cf-adr-plus">${lfIc('ajout', 14, 2.4)} Une adresse…</button></div><input type="text" id="cf-adr-suivi" hidden></div>
+        <div class="field span-2" id="cf-contacts-saisie">${lbl('Autres contacts', 'cl.contacts')}<div id="cf-ct-l"></div>
+          <div class="inline"><button type="button" class="btn btn-sm" id="cf-ct-plus">${lfIc('ajout', 14, 2.4)} Un contact…</button></div><input type="text" id="cf-ct-suivi" hidden></div>
         ${client ? '' : '</div></details>'}
       </form>
       <div class="modal-actions">
@@ -13064,6 +13075,24 @@
         const ouvrirAdresse = a => adresseForm(a, adresses, $('#cf input[name=name]', root).value.trim() || c.name, n => { adresses = a ? adresses.map(x => (x.id === n.id ? n : x)) : [...adresses, n]; dessinerAdresses(); $('#cf-adr-plus', root).scrollIntoView({ block: 'nearest' }); });
         $('#cf-adr-plus', root).onclick = () => ouvrirAdresse(null);
         dessinerAdresses();
+        // (1.390.413) Ses autres contacts se tiennent de la même façon.
+        let contacts = C.contactsDuClient(c).map(x => ({ ...x }));
+        const dessinerContacts = () => {
+          const champ = $('#cf-ct-suivi', root);
+          $('#cf-ct-l', root).innerHTML = contacts.length ? `<ul class="cf-adr">${contacts.map(x => `<li><span><b>${nomEtRole(x)}</b><small>${h([x.email, x.phone].filter(Boolean).join(' · '))}</small><small>${h(recoitDit(x))}</small></span>
+              <button type="button" class="btn btn-sm" data-ct-mod="${h(x.id)}" aria-label="Modifier « ${h(x.nom)} »">Modifier</button><button type="button" class="btn btn-sm btn-ghost" data-ct-x="${h(x.id)}" aria-label="Retirer « ${h(x.nom)} »">Retirer</button></li>`).join('')}</ul>`
+            : '<p class="small muted">Sa comptable pour les factures, son responsable des achats pour les devis.</p>';
+          if (champ.value !== JSON.stringify(contacts)) { champ.value = JSON.stringify(contacts); champ.dispatchEvent(new Event('change', { bubbles: true })); }
+          $$('[data-ct-mod]', root).forEach(b => b.onclick = () => ouvrirContact(contacts.find(x => x.id === b.dataset.ctMod)));
+          $$('[data-ct-x]', root).forEach(b => b.onclick = () => {
+            const avant = contacts, x = contacts.find(y => y.id === b.dataset.ctX);
+            contacts = contacts.filter(y => y !== x); dessinerContacts(); $('#cf-ct-plus', root).focus();
+            toastUndo(`« ${x.nom} » n'est plus dans ses contacts`, () => { if (root.isConnected) { contacts = avant; dessinerContacts(); } });
+          });
+        };
+        const ouvrirContact = x => contactForm(x, $('#cf input[name=name]', root).value.trim() || c.name, n => { contacts = x ? contacts.map(y => (y.id === n.id ? n : y)) : [...contacts, n]; dessinerContacts(); $('#cf-ct-plus', root).scrollIntoView({ block: 'nearest' }); });
+        $('#cf-ct-plus', root).onclick = () => ouvrirContact(null);
+        dessinerContacts();
         $('#ok', root).onclick = () => {
           if (enLecture('clients')) return refus('#cf input[name=name]', refusLecture('clients'));
           const v = formValues($('#cf', root));
@@ -13082,6 +13111,7 @@
           Object.assign(c, v, { withholdingRate: v.withholdingRate === '' ? '' : Number(v.withholdingRate), creditLimit: Number(v.creditLimit) > 0 ? Number(v.creditLimit) : 0,
             paymentTermsDays: v.paymentTermsDays === '' ? '' : Math.round(Number(v.paymentTermsDays)), code: String(v.code || '').trim() });
           if (adresses.length) c.adresses = adresses; else delete c.adresses;
+          if (contacts.length) c.contacts = contacts; else delete c.contacts;
           if (!client) data.clients.push(c);
           save(true); close(); if (done) done(c);
         };
@@ -13117,6 +13147,40 @@
         if (autres.some(x => x.id !== n.id && sansAccents(x.nom || '').trim() === sansAccents(n.nom))) return refus('#af input[name=nom]', `Ce client a déjà une adresse « ${n.nom} » : donne un autre nom à celle-ci.`);
         if (!n.adresse && !n.ville) return refus('#af textarea[name=adresse]', 'Écris au moins la rue ou la ville : c\'est ce que lira le livreur.');
         if (telephoneRefuse(n.telephone)) return refus('#af input[name=telephone]', telephoneRefuse(n.telephone));
+        close(); done(n);
+      };
+    });
+  }
+
+  // (1.390.413) Un autre contact de ce client, ouvert depuis sa fiche : `done` reçoit le contact, rien ne s'écrit ici.
+  const RECOIT_CASES = { factures: 'Les factures et les avoirs', relances: 'Les relances et le relevé de compte', devis: 'Les devis', bons: 'Les commandes et les bons de livraison' };
+  // « reçoit les factures et les relances » ; sans e-mail, un contact ne reçoit que par WhatsApp : c'est dit.
+  const recoitDit = x => {
+    const l = C.SORTES_ENVOI.filter(s => Array.isArray(x.recoit) && x.recoit.includes(s)).map(s => RECOIT[s]);
+    return l.length ? `reçoit ${l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}` : l[0]}${x.email ? '' : ', par WhatsApp seulement'}` : 'ne reçoit rien sans que tu le choisisses';
+  };
+  function contactForm(contact, nomClient, done) {
+    const x = contact || {}, coche = s => (Array.isArray(x.recoit) && x.recoit.includes(s) ? ' checked' : '');
+    modal(`<h2>${contact ? 'Modifier le contact' : 'Nouveau contact'}</h2><p class="small muted">Une personne de plus chez ${h(nomClient || 'ce client')}, à côté de son contact principal.</p>
+      <form id="ctf" class="grid-2">
+        <label class="field obligatoire">${lbl('Son nom', 'cl.ctNom')}<input type="text" name="nom" value="${h(x.nom || '')}" placeholder="Mme Leïla Mansour" maxlength="80" required></label>
+        ${field(lbl('Sa fonction', 'cl.ctNom'), 'role', x.role || '', 'text', 'placeholder="Comptable" maxlength="60"')}
+        ${field(lbl('E-mail', 'cl.ctJoindre'), 'email', x.email || '', 'email', 'placeholder="compta@client.tn"')}
+        ${field(lbl('Téléphone', 'cl.ctJoindre'), 'phone', x.phone || '', 'tel', 'placeholder="98 123 456"')}
+        <div class="field span-2" role="group" aria-label="Ce qui part à cette adresse">${lbl('Reçoit', 'cl.ctRecoit')}
+          <div class="ct-recoit">${C.SORTES_ENVOI.map(s => `<label class="check"><input type="checkbox" name="r_${s}"${coche(s)}> ${RECOIT_CASES[s]}</label>`).join('')}</div></div>
+      </form>
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${contact ? 'Enregistrer' : 'Ajouter'}</button></div>`,
+    (root, close) => {
+      $('#ok', root).onclick = () => {
+        const v = formValues($('#ctf', root)), n = { id: x.id || C.uid() };
+        ['nom', 'role', 'email', 'phone'].forEach(k => { const t = String(v[k] || '').trim(); if (t) n[k] = t; });
+        if (!n.nom) return refus('#ctf input[name=nom]', 'Écris son nom : c\'est lui que tu choisiras au moment d\'envoyer.');
+        if (!n.email && !n.phone) return refus('#ctf input[name=email]', 'Écris son e-mail ou son téléphone : sans l\'un des deux, rien ne peut lui être envoyé.');
+        if (n.email && !emailsBienFormes(n.email)) return refus('#ctf input[name=email]', `« ${n.email} » n'a pas la forme d'une adresse e-mail (nom@domaine.tn).`);
+        if (telephoneRefuse(n.phone)) return refus('#ctf input[name=phone]', telephoneRefuse(n.phone));
+        const recoit = C.SORTES_ENVOI.filter(s => v['r_' + s]);
+        if (recoit.length) n.recoit = recoit;
         close(); done(n);
       };
     });
@@ -13377,7 +13441,7 @@
       const sum = C.clientSummary(data, company(), c.id);
       const r = retard.get(c.id) || { m: 0, j: 0, items: [] };
       const etranger = !!C.paysEtranger(c) || !!(c.currency && c.currency !== base);
-      const manqueMf = !c.matricule && !etranger, manqueMail = !c.email;
+      const manqueMf = !c.matricule && !etranger, manqueMail = !lcMail(c);
       const der = sum.docs.filter(d => d.date).sort((a, b) => b.date.localeCompare(a.date) || String(b.number || '').localeCompare(String(a.number || ''), undefined, { numeric: true }))[0] || null;
       return { c, sum, retard: C.round3(r.m), jours: r.j, relances: r.items, etranger, manqueMf, manqueMail, aCompleter: manqueMf || manqueMail,
         an, factAn: sum.docs.filter(d => d.type === 'facture' && d.number && d.status !== 'brouillon' && (d.date || '').startsWith(an)).length,
@@ -13393,9 +13457,12 @@
   const lcTrouve = (r, q) => {
     if (!q) return true;
     const t = String(q).trim(), chiffres = t.replace(/[\s.()+-]/g, '');
-    if (/^[\d\s.()+-]+$/.test(t) && /[\s.()-]/.test(t) && chiffres.length >= 4) return String(r.c.phone || '').replace(/\D/g, '').includes(chiffres);
-    return C.correspondRecherche([r.c.name, r.c.contact, r.c.matricule, r.c.email, r.c.phone, String(r.c.phone || '').replace(/\s/g, ''), r.c.city, r.c.code].join(' '), q);
+    if (/^[\d\s.()+-]+$/.test(t) && /[\s.()-]/.test(t) && chiffres.length >= 4) return [r.c, ...C.contactsDuClient(r.c)].some(x => String(x.phone || '').replace(/\D/g, '').includes(chiffres));
+    return C.correspondRecherche([r.c.name, r.c.contact, r.c.matricule, r.c.email, r.c.phone, String(r.c.phone || '').replace(/\s/g, ''), r.c.city, r.c.code, C.texteContacts(r.c)].join(' '), q);
   };
+  // (1.390.413) L'e-mail d'un client : celui de sa fiche ; à défaut, celui du premier de ses contacts qui en a un.
+  const lcMail = c => String(c.email || '').trim() || (C.destinatairesPour(c, '').mails[0] || {}).valeur || '';
+  const lcTel = c => { const d = C.destinatairesPour(c, ''); return d.tel || (d.tels[0] || {}).valeur || ''; };
   // Relancer la facture en retard la plus ancienne d'un client : le même message que la page Relances, à son niveau.
   const lcRelancer = r => { const x = r.relances[0]; if (x) sendReminder(x, 'email'); };
   // (1.201.0, maquette Clients « Hors ligne ») Sans réseau, la liste et la fiche le disent, et ne proposent pas de relancer :
@@ -13438,7 +13505,7 @@
       const rs = c.withholdingRate === '' || c.withholdingRate == null ? Number(company().defaultWithholdingRate) || 0 : Number(c.withholdingRate) || 0;
       const mf = c.matricule ? `${mfCoupable(c.matricule)}<small>${r.etranger ? 'à l\'étranger' : rs ? `RS ${pct(rs)} %` : 'sans retenue'}</small>`
         : r.etranger ? '<span class="mu">à l\'étranger</span><small>sans matricule tunisien</small>' : '<span class="manque">à renseigner</span><small>El Fatoora le demandera</small>';
-      const ct = `${c.phone ? `<span>${telLisible(c.phone)}</span>` : '<span class="mu">—</span>'}${c.email ? `<span class="ellipse" title="${h(c.email)}">${h(c.email)}</span>` : '<span class="manque">pas d\'e-mail</span>'}`;
+      const ct = `${c.phone ? `<span>${telLisible(c.phone)}</span>` : '<span class="mu">—</span>'}${lcMail(c) ? `<span class="ellipse" title="${h(lcMail(c))}">${h(lcMail(c))}</span>` : '<span class="manque">pas d\'e-mail</span>'}`;
       const net = r.sum.net;
       const doit = net > 0.0005 ? `${m(net)}<small${r.retard > 0.0005 ? ' class="rouge"' : ''}>${r.retard > 0.0005 ? `dont ${m(r.retard)} en retard` : r.sum.aRendre > 0.0005 ? `−\u00a0${m(r.sum.aRendre)} payés en trop` : 'rien en retard'}</small>`
         : net < -0.0005 ? `<span class="trop" title="Payé en trop ou avoir libre : à lui rendre, ou à déduire de sa prochaine facture">${m(-net)} en sa faveur</span>` : '<span class="mu">—</span>';
@@ -14120,7 +14187,8 @@
     const droite = `<div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Coordonnées</b>${peutEcrire ? '<button type="button" class="btn btn-sm" data-modifier>Modifier</button>' : ''}</div>
         <dl class="cf-dl"><dt>Contact</dt><dd>${c.contact ? h(c.contact) : '<span class="mu">—</span>'}</dd>
         <dt>Téléphone</dt><dd>${c.phone ? telAppeler(c.phone) || h(c.phone) : '<span class="mu">—</span>'}</dd>
-        <dt>E-mail</dt><dd>${c.email ? h(c.email) : '<span class="manque">à renseigner</span><small>pour lui envoyer ses pièces et ses relances</small>'}</dd>
+        <dt>E-mail</dt><dd>${c.email ? h(c.email) : lcMail(c) ? '<span class="mu">celui de ses contacts</span>' : '<span class="manque">à renseigner</span><small>pour lui envoyer ses pièces et ses relances</small>'}</dd>
+        ${C.contactsDuClient(c).length ? `<dt>Contacts</dt><dd id="cf-contacts">${C.contactsDuClient(c).map(x => `<div><b>${nomEtRole(x)}</b>${x.phone ? `<small>${telAppeler(x.phone) || h(x.phone)}</small>` : ''}${x.email ? `<small><button type="button" class="ct-mail" data-ct-mail="${h(x.email)}" title="Lui écrire">${h(x.email)}</button></small>` : ''}<small>${h(recoitDit(x))}</small></div>`).join('')}</dd>` : ''}
         <dt>Adresse</dt><dd>${h(C.adresseImprimee(c)).replace(/\n/g, '<br>') || '<span class="mu">—</span>'}</dd>
         ${C.adressesDuClient(c).some(C.livraisonLue) ? `<dt>Livraison</dt><dd id="cf-livraison">${C.adressesDuClient(c).map(C.livraisonLue).filter(Boolean).map(x => `<b>${h(x.nom || x.adresse)}</b><small>${h([x.nom ? x.adresse.replace(/\s*\n\s*/g, ', ') : '', x.contact].filter(Boolean).join(' · '))}</small>`).join('')}</dd>` : ''}
         <dt>${C.numeroFiscalEtranger(c.matricule) ? 'N° fiscal' : 'MF / CIN'}</dt><dd>${c.matricule ? mfCoupable(c.matricule) : ailleurs ? '<span class="mu">sans matricule tunisien</span>' : '<span class="manque">à renseigner</span><small>ou son CIN pour un particulier</small>'}</dd></dl></div>
@@ -14174,6 +14242,7 @@
     $$('#view tr[data-pid]').forEach(tr => tr.onclick = () => navigate('#/affaire/' + tr.dataset.pid));
     $$('#view tr[data-rid]').forEach(tr => tr.onclick = () => navigate('#/contrat/' + tr.dataset.rid));
     $$('#view [data-modifier]').forEach(b => b.onclick = () => clientForm(c, refaire));
+    $$('#view [data-ct-mail]').forEach(b => b.onclick = () => bridge.composeMail({ to: b.dataset.ctMail, subject: '', body: '', mode: 'mailto' }));
     $$('#view [data-relancer]').forEach(b => b.onclick = () => { const x = late.find(y => y.doc.id === b.dataset.relancer); if (x) sendReminder(x, 'email'); });
     $$('#view [data-va-encaisser]').forEach(b => b.onclick = () => encaisserAvant(b.dataset.vaEncaisser, () => render(true)));
     if ($('#cf-avant-ajouter')) $('#cf-avant-ajouter').onclick = () => factureAvantForm(c, refaire);
@@ -14197,9 +14266,9 @@
       return [
         ...(peutEcrire ? [{ icon: 'modifier', label: 'Modifier la fiche', hint: 'Coordonnées, conditions, retenue', run: () => clientForm(c, refaire) }] : []),
         ...groupe('Lui écrire', [
-          c.email ? { icon: 'email', label: 'Par e-mail', hint: h(c.email), run: () => bridge.composeMail({ to: c.email, subject: '', body: '', mode: 'mailto' }) }
+          lcMail(c) ? { icon: 'email', label: 'Par e-mail', hint: h(lcMail(c)), run: () => bridge.composeMail({ to: lcMail(c), subject: '', body: '', mode: 'mailto' }) }
             : { icon: 'email', label: 'Par e-mail', hint: 'pas d\'e-mail sur sa fiche', off: true },
-          c.phone ? { icon: 'message', label: 'Par WhatsApp', hint: h(c.phone), run: () => { const n = C.numeroWhatsApp(c.phone); if (!n.ok) return toast(`${n.motif} : corrige-le sur sa fiche.`, true); bridge.ouvrirWhatsApp({ numero: n.numero, texte: '' }).catch(e => toast(plainError(e), true)); } }
+          lcTel(c) ? { icon: 'message', label: 'Par WhatsApp', hint: h(lcTel(c)), run: () => { const n = C.numeroWhatsApp(lcTel(c)); if (!n.ok) return toast(`${n.motif} : corrige-le sur sa fiche.`, true); bridge.ouvrirWhatsApp({ numero: n.numero, texte: '' }).catch(e => toast(plainError(e), true)); } }
             : { icon: 'message', label: 'Par WhatsApp', hint: 'pas de téléphone sur sa fiche', off: true }]),
         ...groupe('Créer pour lui', peutVendre ? [
           { icon: 'nouveau', label: 'Nouveau devis', hint: `Pour ${c.name}`, run: () => navigate('#/doc/new/devis/client/' + c.id) },
@@ -15790,6 +15859,36 @@
     if (c === 'a') { demoSortie(); return true; }
     return c !== 'b';                          // fermer la fenêtre vaut « ne rien faire »
   }
+  // (1.390.413) « À » : tous ceux qu'on peut joindre chez ce client, cochés pour qui reçoit cette sorte de pièce, et une autre adresse à
+  // taper. Une seule fonction pour l'envoi d'une pièce, sa relance et la relance groupée.
+  const RECOIT = { factures: 'les factures', relances: 'les relances', devis: 'les devis', bons: 'les bons' };
+  const nomEtRole = x => [x.nom, x.role].filter(Boolean).map(h).join(' · ');
+  const casesA = (dest, nomClient) => `<div class="env-a">${dest.mails.map(a => `<label class="env-c${a.coche ? ' on' : ''}"><input type="checkbox" data-adresse="${h(a.valeur)}"${a.coche ? ' checked' : ''}><span><b>${nomEtRole(a)}</b><small>${h(a.valeur)}${a.recoit ? ` · reçoit ${RECOIT[dest.sorte]}` : ''}</small></span></label>`).join('')}</div>
+          ${dest.mails.length ? '' : `<p class="muted">${h(nomClient || 'Ce client')} n'a pas d'adresse sur sa fiche : tape celle où l'envoyer.</p>`}
+          <button type="button" class="lien-plus" id="env-autre"${dest.mails.length ? '' : ' hidden'}>${lfIc('ajout', 13, 2.4)}Une autre adresse</button>
+          <input type="email" id="env-autre-v" placeholder="email@client.tn"${dest.mails.length ? ' hidden' : ''}>`;
+  // `changer` reçoit les adresses choisies, à chaque case et à chaque lettre tapée.
+  function brancherA(root, changer) {
+    const autre = $('#env-autre-v', root), to = $('[name=to]', root);
+    const maj = () => {
+      const l = [...$$('[data-adresse]', root).filter(x => x.checked).map(x => x.dataset.adresse), ...(!autre.hidden && /@/.test(autre.value) ? [autre.value.trim()] : [])];
+      to.value = l.join(', ');
+      $$('.env-c', root).forEach(c => c.classList.toggle('on', $('input', c).checked));
+      changer(l);
+    };
+    $$('[data-adresse]', root).forEach(x => x.onchange = maj);
+    $('#env-autre', root).onclick = () => { autre.hidden = false; autre.focus(); };
+    autre.oninput = maj;
+    return maj;
+  }
+  const refusA = (root, dest) => refus($('#env-autre-v', root).hidden ? $('#env-autre', root) : $('#env-autre-v', root), dest.mails.length ? 'Choisis au moins une adresse, ou tape-en une autre.' : 'Tape l\'adresse où l\'envoyer : sa fiche n\'en a pas.');
+  // WhatsApp ouvre UNE conversation : plusieurs numéros chez ce client, on choisit à qui.
+  const choixTel = dest => (dest.tels.length <= (dest.tel ? 1 : 0) ? '' : `<div class="field span-2" data-pour="wa"><span>À</span><div class="env-a">${dest.tels.map(t => `<label class="env-c${t.valeur === dest.tel ? ' on' : ''}"><input type="radio" name="quiTel" data-tel="${h(t.valeur)}"${t.valeur === dest.tel ? ' checked' : ''}><span><b>${nomEtRole(t)}</b><small>${h(t.valeur)}${t.recoit ? ` · reçoit ${RECOIT[dest.sorte]}` : ''}</small></span></label>`).join('')}</div></div>`);
+  function brancherTel(root, tel) {
+    const radios = $$('[data-tel]', root), dire = () => radios.forEach(r => { r.checked = r.dataset.tel === tel.value.trim(); r.closest('.env-c').classList.toggle('on', r.checked); });
+    radios.forEach(r => r.onchange = () => { tel.value = r.dataset.tel; dire(); tel.dispatchEvent(new Event('input', { bubbles: true })); });
+    tel.addEventListener('input', dire);
+  }
   // `o.exempleAccepte` : la question de l'exemple a déjà été posée par l'appelant (la porte de
   // l'éditeur la pose AVANT d'expliquer un brouillon sans numéro). La reposer ici faisait répondre
   // deux fois « Continuer quand même » pour un seul envoi.
@@ -15817,7 +15916,8 @@
     const charteM = doc.type === 'facture' || doc.type === 'avoir' || doc.type === 'devis';
     const factureM = doc.type === 'facture' || doc.type === 'avoir';
     const relanceM = /^relance\d$/.test(kind);
-    const adresses = [...new Set([client.email, ...(String(client.email2 || '').split(/[,;\s]+/))].map(x => String(x || '').trim()).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))];
+    // `unSeul` : une seule adresse, et c'est bien là que ça part ; sinon on montre à qui (un contact que rien ne désigne se choisit).
+    const dest = C.destinatairesPour(client, kind), adresses = dest.mails, unSeul = adresses.length === 1 && !!dest.to;
     const moi = String((company() || {}).email || '').trim();
     const etatTtn = factureM ? ((await bridge.etatsTtnDe([doc.id]).catch(() => ({})))[doc.id] || null) : null;
     // (1.390.389) Tant que la facture électronique est « à venir », rien ne manque : ni bandeau, ni fichier à attendre.
@@ -15831,14 +15931,12 @@
     // Le lien seul d'un devis en brouillon : l'espace ne montre jamais un devis en brouillon (le serveur le refuse).
     const lienSeul = lien && !(doc.type === 'devis' && (doc.status || 'brouillon') === 'brouillon');
     const formeCharteM = () => `<h2>${relanceM ? `Relancer ${h(client.name)}` : kind === 'relanceDevis' ? `Relancer le devis ${h(doc.number)}` : kind === 'devisModifie' ? `Renvoyer ${h(doc.number)}` : `Envoyer ${h(doc.number || docLabel(doc))}`}</h2>
-      <div class="choix-t env-canal" role="tablist" aria-label="Comment l'envoyer"><button type="button" class="on" data-canal="email">${lfIc('message', 15)}E-mail${relanceM && adresses[0] ? ` · ${h(adresses[0])}` : ''}</button><button type="button" data-canal="wa">WhatsApp</button>${lienSeul ? '<button type="button" data-canal="lien">Le lien seul</button>' : ''}</div>
+      <div class="choix-t env-canal" role="tablist" aria-label="Comment l'envoyer"><button type="button" class="on" data-canal="email">${lfIc('message', 15)}E-mail${relanceM && unSeul ? ` · ${h(adresses[0].valeur)}` : ''}</button><button type="button" data-canal="wa">WhatsApp</button>${lienSeul ? '<button type="button" data-canal="lien">Le lien seul</button>' : ''}</div>
       <form id="mf" class="env-charte">
         ${relanceM ? `<label class="field">${lbl('Modèle', 'mail.relanceModele')}<select id="env-modele">${Object.entries(C.REMINDER_LABELS).map(([n, l]) => `<option value="${n}"${'relance' + n === kind ? ' selected' : ''}>${h(l)}${n === '1' ? ' · courtois' : n === '3' ? ' · ferme' : ''}</option>`).join('')}</select></label>` : ''}
-        <div class="field"${relanceM && adresses.length ? ' hidden' : ''}><span>À</span><div class="env-a">${adresses.map((a, i) => `<label class="env-c${i === 0 ? ' on' : ''}"><input type="checkbox" data-adresse="${h(a)}" ${i === 0 ? 'checked' : ''}><span><b>${h(i === 0 ? (client.contact || client.name) : 'Autre adresse de la fiche')}</b><small>${h(a)}</small></span></label>`).join('')}</div>
-          ${adresses.length ? '' : `<p class="muted">${h(client.name || 'Ce client')} n'a pas d'adresse sur sa fiche : tape celle où l'envoyer.</p>`}
-          <button type="button" class="lien-plus" id="env-autre"${adresses.length ? '' : ' hidden'}>${lfIc('ajout', 13, 2.4)}Une autre adresse</button>
-          <input type="email" id="env-autre-v" placeholder="email@client.tn"${adresses.length ? ' hidden' : ''}></div>
-        <input type="hidden" name="to" value="${h(adresses[0] || m.to || '')}">
+        ${/* (1.390.413) Une relance à une seule adresse la dit sur « E-mail » ; à plusieurs, on voit à qui elle part, et on peut changer. */''}
+        <div class="field"${relanceM && unSeul ? ' hidden' : ''}><span>À</span>${casesA(dest, client.name)}</div>
+        <input type="hidden" name="to" value="${h(m.to)}">
         ${moi && !relanceM ? `<label class="pop-case env-moi"><input type="checkbox" id="env-copie"> M'en envoyer une copie <small>· ${h(moi)}</small></label>` : ''}
         <label class="field"${relanceM ? ' hidden' : ''}>${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(m.subject)}"></label>
         <label class="field env-msg"><span class="vh">Message</span><textarea name="body" rows="8">${h(m.body)}</textarea></label>
@@ -15853,7 +15951,7 @@
     let remettreOk = b => { b.textContent = 'Ouvrir dans la messagerie'; };
     modal(charteM ? formeCharteM() : `<h2>${mtitle}</h2>
       <form id="mf" class="grid-2">
-        ${field(lbl('Destinataire', 'mail.to'), 'to', m.to, 'email', 'placeholder="email@client.tn"')}
+        ${adresses.length && !unSeul ? `<div class="field span-2 env-dest"><span>À</span>${casesA(dest, client.name)}<input type="hidden" name="to" value="${h(m.to)}"></div>` : field(lbl('Destinataire', 'mail.to'), 'to', m.to, 'email', 'placeholder="email@client.tn"')}
         ${lien ? `<label class="check" style="align-self:end"><input type="checkbox" name="lien" checked> Ajouter le lien de la pièce ${info('mail.lien')}</label>` : ''}
         <label class="field span-2">${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(m.subject)}"></label>
         <label class="field span-2">${lbl('Message', 'mail.message')}<textarea name="body" rows="9">${h(m.body)}</textarea></label>
@@ -15862,12 +15960,8 @@
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ouvrir dans la messagerie</button></div>`,
       (root, close) => { if (lien && !charteM) bridge.lienBascule(root, m.body, corpsOrigine);
         if (charteM) {
-          const f = $('#mf', root), to = $('[name=to]', f), ok = $('#ok', root), autre = $('#env-autre-v', root);
-          const choisies = () => [...$$('[data-adresse]', root).filter(x => x.checked).map(x => x.dataset.adresse), ...(autre && !autre.hidden && /@/.test(autre.value) ? [autre.value.trim()] : [])];
-          const majA = () => { const l = choisies(); to.value = l.join(','); $$('.env-c', root).forEach(c => c.classList.toggle('on', $('input', c).checked)); ok.innerHTML = `${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : l.length ? `Envoyer à ${pl(l.length, 'contact')}` : 'Envoyer'}`; };
-          $$('[data-adresse]', root).forEach(x => x.onchange = majA);
-          $('#env-autre', root).onclick = () => { autre.hidden = false; autre.focus(); };
-          autre.oninput = majA;
+          const f = $('#mf', root), ok = $('#ok', root);
+          const majA = brancherA(root, l => { ok.innerHTML = `${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : l.length ? `Envoyer à ${pl(l.length, 'contact')}` : 'Envoyer'}`; });
           $$('[data-canal]', root).forEach(b => b.onclick = async () => {
             if (b.dataset.canal === 'wa') { close(); sendByWhatsApp(doc, kind, extra, afterSend, o); }
             else if (b.dataset.canal === 'lien') {
@@ -15887,11 +15981,11 @@
           const rg = $('#env-regler', root); if (rg) rg.onclick = () => { close(); allerParametres('efacture', 'p-efacture'); };
           remettreOk = majA;
           majA();
-        }
+        } else if (adresses.length && !unSeul) brancherA(root, () => {})();
         $('#ok', root).onclick = async () => {
         const v = formValues($('#mf', root));
         if (charteM && $('#env-copie', root) && $('#env-copie', root).checked) v.cc = moi;
-        if (!v.to || !emailsBienFormes(v.to)) return refus(charteM ? ($('#env-autre-v', root).hidden ? $('#env-autre', root) : $('#env-autre-v', root)) : $('[name=to]', root), charteM ? (adresses.length ? 'Choisis au moins une adresse, ou tape-en une autre.' : 'Tape l\'adresse où l\'envoyer : sa fiche n\'en a pas.') : REFUS_EMAIL);
+        if (!v.to || !emailsBienFormes(v.to)) return $('#env-autre-v', root) ? refusA(root, dest) : refus($('[name=to]', root), REFUS_EMAIL);
         const b = $('#ok', root); b.disabled = true; b.textContent = 'Préparation…';
         try {
           // Envoyer, c'est le geste qui fait passer la pièce de brouillon à envoyée — et le PDF joint
@@ -15918,7 +16012,8 @@
           $('#mf-copier', root).onclick = () => copierTexte(`${v.subject}\n\n${corps}`, 'Objet et message copiés : colle-les dans un nouvel e-mail');
           $('#mf-pas-envoye', root).onclick = () => { close(); toast('Rien n\'est noté : la pièce n\'est pas marquée envoyée.'); };
           $('#mf-envoye', root).onclick = () => {
-            if (!client.email) { client.email = v.to; }
+            // (1.390.413) Seulement quand la fiche n'en avait aucune : l'adresse d'un contact ne devient pas celle du client.
+            if (!client.email && !adresses.length) { client.email = v.to; }
             const stored = docById(doc.id) || doc;
             stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: v.to, subject: v.subject, kind, pdf: false, lien: !!(lien && v.lien) });
             // (1.306.0) Reparti : le client sait ce qui a changé.
@@ -15953,13 +16048,15 @@
     const lien = (C.isLocked(doc) || doc.type === 'devis') && doc.status !== 'annulée' && !C.estTicket(doc);
     const corpsOrigine = m.body;
     if (lien) m.body = bridge.sansPieceJointe(m.body);
+    const dest = C.destinatairesPour(client, kind);
     const titre = kind === 'relanceDevis' ? 'Relancer le devis ' + h(doc.number) + ' par WhatsApp'
       : kind === 'devisModifie' ? 'Renvoyer le devis ' + h(doc.number) + ' par WhatsApp'
       : /^relance\d$/.test(kind) ? C.REMINDER_LABELS[Number(kind.slice(-1))] + ' par WhatsApp — ' + h(doc.number)
       : 'Envoyer ' + h(docLabel(doc)) + ' par WhatsApp';
     modal(`<h2>${titre}</h2>
       <form id="wf" class="grid-2">
-        <label class="field obligatoire">${lbl('Numéro WhatsApp', 'wa.numero')}<input type="tel" name="tel" value="${h(client.phone || '')}" placeholder="98 123 456"></label>
+        ${choixTel(dest)}
+        <label class="field obligatoire">${lbl('Numéro WhatsApp', 'wa.numero')}<input type="tel" name="tel" value="${h(dest.tel)}" placeholder="98 123 456"></label>
         ${lien ? `<label class="check" style="align-self:end"><input type="checkbox" name="lien" checked> <span>Ajouter le lien de la pièce</span> ${info('mail.lien')}</label>` : ''}
         <p class="small muted span-2 annonce-stable" id="wf-num"></p>
         <label class="field span-2">${lbl('Message', 'wa.message')}<textarea name="body" rows="9">${h(m.body)}</textarea></label>
@@ -15972,9 +16069,9 @@
         const dire = () => {
           const r = C.numeroWhatsApp(tel.value), el = $('#wf-num', root);
           el.textContent = r.ok ? `Le message partira vers +${r.numero}.${r.fixe ? ' C\'est un numéro fixe : il n\'a en général pas WhatsApp — À VÉRIFIER.' : ''}`
-            : r.vide ? 'Le numéro du client n\'est pas sur sa fiche : tape-le, il y sera gardé.' : r.motif.charAt(0).toUpperCase() + r.motif.slice(1) + '.';
+            : r.vide ? (dest.tels.length ? 'Choisis à qui l\'envoyer, ou tape un autre numéro.' : 'Le numéro du client n\'est pas sur sa fiche : tape-le, il y sera gardé.') : r.motif.charAt(0).toUpperCase() + r.motif.slice(1) + '.';
         };
-        tel.addEventListener('input', dire); dire();
+        tel.addEventListener('input', dire); dire(); brancherTel(root, tel);
         $('#ok', root).onclick = async () => {
           const v = formValues($('#wf', root));
           const n = C.numeroWhatsApp(v.tel);
@@ -15988,7 +16085,7 @@
             const telle = passe ? { ...doc, status: envoi } : doc;
             const corps = lien && v.lien ? await bridge.ajouterLien(doc, 'whatsapp', v.body, (doc.lang || client.lang || company().defaultLang) === 'en', C.estLiberal(company())) : v.body;
             await bridge.ouvrirWhatsApp({ numero: n.numero, texte: corps });
-            if (!String(client.phone || '').trim()) client.phone = v.tel.trim();
+            if (!dest.tels.length) client.phone = v.tel.trim(); // sa fiche n'avait aucun numéro : celui-ci y est gardé
             const stored = docById(doc.id) || doc;
             stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: '+' + n.numero, kind, canal: 'whatsapp' });
             delete stored.modifieApresEnvoi; // reparti par WhatsApp
@@ -16796,6 +16893,7 @@
     const coches = new Set(g.factures.map(x => x.doc.id));
     const choisies = () => g.factures.filter(x => coches.has(x.doc.id));
     const message = () => C.relanceGroupee(choisies(), client, company(), level, data);
+    const dest = C.destinatairesPour(client, 'relance' + g.level), aChoisir = dest.mails.length > (dest.to ? 1 : 0);
     let genere = message();
     modal(`<h2>Relancer ${h(client.name)}</h2>
       <div class="choix-t env-canal" role="tablist" aria-label="Comment l'envoyer"><button type="button" class="on" data-canal="email">${lfIc('message', 15)}E-mail</button><button type="button" data-canal="wa">WhatsApp</button></div>
@@ -16803,8 +16901,10 @@
         <div class="field"><span>${g.factures.length > 1 ? 'Les factures du message' : 'La facture du message'}</span>
           <div class="rg-factures">${g.factures.map(x => `<label class="pop-case"><input type="checkbox" data-fac="${x.doc.id}" checked> <b>${h(x.doc.number)}</b> <small class="muted">· ${C.money(x.remaining, docCur(x.doc))} · ${pl(x.daysLate, 'jour')} de retard${x.lastReminder ? ` · relancée le ${C.fmtDate(x.lastReminder.date)}` : ''}</small></label>`).join('')}</div></div>
         <label class="field">${lbl('Ton', 'mail.relanceModele')}<select id="rg-ton">${Object.entries(C.REMINDER_LABELS).map(([n, l]) => `<option value="${n}"${Number(n) === level ? ' selected' : ''}>${h(l)}${n === '1' ? ' · courtois' : n === '3' ? ' · ferme' : ''}</option>`).join('')}</select></label>
-        <label class="field" data-pour="email">${lbl('À', 'mail.to')}<input type="email" name="to" value="${h(client.email || '')}" placeholder="email@client.tn"></label>
-        <label class="field" data-pour="wa" hidden>${lbl('Numéro WhatsApp', 'wa.numero')}<input type="tel" name="tel" value="${h(client.phone || '')}" placeholder="98 123 456"></label>
+        ${aChoisir ? `<div class="field" data-pour="email"><span>À</span>${casesA(dest, client.name)}<input type="hidden" name="to" value="${h(dest.to)}"></div>`
+          : `<label class="field" data-pour="email">${lbl('À', 'mail.to')}<input type="email" name="to" value="${h(dest.to)}" placeholder="email@client.tn"></label>`}
+        ${choixTel(dest)}
+        <label class="field" data-pour="wa" hidden>${lbl('Numéro WhatsApp', 'wa.numero')}<input type="tel" name="tel" value="${h(dest.tel)}" placeholder="98 123 456"></label>
         <label class="field" data-pour="email">${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(genere.subject)}"></label>
         <label class="field env-msg"><span class="vh">Message</span><textarea name="body" rows="11">${h(genere.body)}</textarea></label>
       </form>
@@ -16812,6 +16912,9 @@
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${lfIc('message', 15)}Envoyer la relance</button></div>`,
     (root, close) => {
       const f = $('#rgf', root), corps = $('[name=body]', f), objet = $('[name=subject]', f), ok = $('#ok', root);
+      if (aChoisir) brancherA(root, () => {})();
+      brancherTel(root, $('[name=tel]', f));
+      $$('[data-pour=wa]', root).forEach(x => { x.hidden = true; });
       // Le message se refait quand on change le ton ou les factures, sauf si on l'a retouché : on ne jette pas une phrase
       // écrite à la main.
       const refaire = () => {
@@ -16852,10 +16955,10 @@
           const n = C.numeroWhatsApp(v.tel);
           if (!n.ok) return refus($('[name=tel]', f), n.vide ? 'Le numéro WhatsApp du client manque.' : n.motif.charAt(0).toUpperCase() + n.motif.slice(1) + '.');
           try { await bridge.ouvrirWhatsApp({ numero: n.numero, texte: v.body, fichier: null }); } catch (e) { return toast(plainError(e), true); }
-          if (!String(client.phone || '').trim()) client.phone = v.tel.trim();
+          if (!dest.tels.length) client.phone = v.tel.trim();
           return noter('+' + n.numero, 'whatsapp');
         }
-        if (!v.to || !emailsBienFormes(v.to)) return refus($('[name=to]', f), REFUS_EMAIL);
+        if (!v.to || !emailsBienFormes(v.to)) return $('#env-autre-v', root) ? refusA(root, dest) : refus($('[name=to]', f), REFUS_EMAIL);
         ok.disabled = true; ok.textContent = 'Préparation…';
         try { await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body }); }
         catch (e) { ok.disabled = false; refaire(); return toast(plainError(e), true); }
@@ -16867,7 +16970,7 @@
         $('#rg-copier-adresse', root).onclick = () => copierTexte(v.to, 'Adresse copiée');
         $('#rg-copier', root).onclick = () => copierTexte(`${v.subject}\n\n${v.body}`, 'Objet et message copiés : colle-les dans un nouvel e-mail');
         $('#rg-pas-envoye', root).onclick = () => { close(); toast('Rien n\'est noté : aucune relance n\'est inscrite.'); };
-        $('#rg-envoye', root).onclick = () => { if (!client.email) client.email = v.to; noter(v.to, 'email'); };
+        $('#rg-envoye', root).onclick = () => { if (!client.email && !dest.mails.length) client.email = v.to; noter(v.to, 'email'); };
       };
     });
   }
@@ -17915,7 +18018,7 @@
     // la palette montrait d'office « Brouillon · Facture · 1,000 » et « Sans numéro · Achat ».
     const ventesLues = pageCachee('factures') ? [] : data.documents.concat(C.facturesDeTickets(data)), achatsLus = pageCachee('achats') ? [] : data.purchases || [];
     const docs = ventesLues.map(d => { const cn = nomClientPiece(d); return { kind: KIND_PIECE[d.type] || C.TITLES[d.type], main: d.number || 'Brouillon', sub: `${cn}${d.subject ? ' — ' + d.subject : ''}`, amt: montantTexte(montantDeListe(d), docCur(d)), text: `${d.number} ${cn} ${d.subject || ''} ${d.type} ${C.docLabel(d.type, company())} ${montantCherche(montantDeListe(d), docCur(d))} ${lfReste(d) > 0.0005 ? montantCherche(lfReste(d), docCur(d)) : ''}`.toLowerCase(), run: () => navigate('#/doc/' + d.id), ts: d.createdAt || 0, piece: true }; });
-    const clients = data.clients.map(c => ({ kind: 'Client', main: c.name, sub: [c.contact, c.email, c.phone].filter(Boolean).join(' · '), text: `${c.name} ${c.contact || ''} ${c.email || ''} ${c.phone || ''} ${c.matricule || ''}`.toLowerCase(), run: () => navigate('#/client/' + c.id) }));
+    const clients = data.clients.map(c => ({ kind: 'Client', main: c.name, sub: [c.contact, c.email, c.phone].filter(Boolean).join(' · '), text: `${c.name} ${c.contact || ''} ${c.email || ''} ${c.phone || ''} ${c.matricule || ''} ${C.texteContacts(c)}`.toLowerCase(), run: () => navigate('#/client/' + c.id) }));
     const items = data.catalog.map(c => ({ kind: 'Prestation', main: c.label, sub: `${C.money(c.unitPrice, cur)} HT${c.archived ? ' · archivé' : ''}`, text: `${c.label} ${c.description || ''} ${c.code || ''} ${c.famille || ''}`.toLowerCase(), run: () => navigate('#/catalogue') }));
     // Les ACHATS et les FOURNISSEURS (10.14.1, S-04). La palette ne connaissait que les pièces de
     // vente : une facture d'achat — la moitié des pièces d'une entreprise, et celles que le comptable

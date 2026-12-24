@@ -6694,6 +6694,46 @@
     const l = (pieces || []).map(p => livraisonCourte(p.livraisonA));
     return l.length && l[0] && l.every(x => x === l[0]) ? pieces[0].livraisonA : null;
   }
+  // ── (1.390.413) Les contacts d'un client : qui reçoit quoi ──────────────────────────────────────────────────────
+  // La fiche garde son contact principal (`contact`, `email`, `phone`) ; les autres sont dans `client.contacts`, chacun avec ce qu'il
+  // reçoit. Un envoi va à ceux qui reçoivent cette sorte de pièce ; s'il n'y en a pas, au contact principal, comme toujours.
+  const SORTES_ENVOI = ['factures', 'relances', 'devis', 'bons'];
+  function contactsDuClient(client) {
+    const l = (client || {}).contacts;
+    return (Array.isArray(l) ? l : []).filter(c => c && c.id);
+  }
+  function sorteDEnvoi(kind) {
+    const k = String(kind || '');
+    return /^relance\d$/.test(k) || k === 'releve' ? 'relances' : /^(devis|proforma|relanceDevis|devisModifie)$/.test(k) ? 'devis'
+      : /^(commande|livraison)$/.test(k) ? 'bons' : /^(facture|avoir)$/.test(k) ? 'factures' : '';
+  }
+  // La case d'une fiche porte parfois deux adresses (« a@x.tn, b@x.tn ») ou deux numéros (« 71 234 567 / 98 123 456 »).
+  const adressesDites = v => texteDe(v).split(/[,;\s]+/).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+  const numerosDits = v => texteDe(v).split('/').map(texteDe).filter(x => /\d/.test(x));
+  // Tous ceux qu'on peut joindre, ceux qui reçoivent cette sorte d'abord, puis le contact principal ; `coche` dit à qui ça part si l'on
+  // ne touche à rien. Un contact qui n'a rien demandé n'est jamais coché. `tel` : un numéro, un portable plutôt qu'un fixe (WhatsApp).
+  function destinatairesPour(client, kind) {
+    const cl = client || {}, sorte = sorteDEnvoi(kind);
+    const contacts = contactsDuClient(cl).map(c => ({ nom: texteDe(c.nom), role: texteDe(c.role), email: c.email, phone: c.phone, recoit: !!sorte && Array.isArray(c.recoit) && c.recoit.includes(sorte) }));
+    const principal = { nom: texteDe(cl.contact) || texteDe(cl.name), role: '', email: cl.email, phone: cl.phone, recoit: false, principal: true };
+    const rang = [...contacts.filter(c => c.recoit), principal, ...contacts.filter(c => !c.recoit)];
+    const ranger = (lire, champ) => {
+      const vus = new Set(), l = [];
+      rang.forEach(p => lire(p[champ]).forEach(valeur => {
+        const cle = champ === 'phone' ? valeur.replace(/\D/g, '') : valeur.toLowerCase();
+        if (vus.has(cle)) return;
+        vus.add(cle); l.push({ valeur, nom: p.nom, role: p.role, recoit: p.recoit, principal: !!p.principal });
+      }));
+      const demande = l.some(x => x.recoit);
+      return l.map(x => ({ ...x, coche: demande ? x.recoit : x.principal }));
+    };
+    const mails = ranger(adressesDites, 'email'), tels = ranger(numerosDits, 'phone');
+    const cochesT = tels.filter(x => x.coche), lu = x => numeroWhatsApp(x.valeur);
+    const tel = cochesT.find(x => lu(x).ok && !lu(x).fixe) || cochesT.find(x => lu(x).ok) || cochesT[0];
+    return { sorte, mails, tels, to: mails.filter(x => x.coche).map(x => x.valeur).join(', '), tel: tel ? tel.valeur : '' };
+  }
+  // Ce qu'une recherche lit de ses contacts : « leïla » ou « 98 123 456 » retrouve le client.
+  const texteContacts = client => contactsDuClient(client).map(c => [c.nom, c.role, c.email, c.phone, texteDe(c.phone).replace(/\s/g, '')].map(texteDe).filter(Boolean).join(' ')).join(' ');
   // (1.390.392, Y28) L'identité d'une facture ou d'un avoir est celle du jour de son émission : le client qui déménage, le téléphone
   // ou le slogan qu'on change ne réécrivent pas une pièce partie (« Un numéro ne désigne jamais deux contenus »). Le serveur la
   // range dans la pièce en l'émettant (`identiteALEmission`) ; tout ce qui imprime la lit par `identiteDeLaPiece`. Ce qui fait un
@@ -7052,7 +7092,7 @@
       const i = corps.indexOf('\n\n');
       corps = i < 0 ? `${phrase}\n\n${corps}` : `${corps.slice(0, i)}\n\n${phrase}${corps.slice(i)}`;
     }
-    return { to: (client || {}).email || '', subject: fillTemplate(modele(tpl.subject), vars), body: relance ? avecImpaye(corps, doc, cur, en) : corps };
+    return { to: destinatairesPour(client, kind).to, subject: fillTemplate(modele(tpl.subject), vars), body: relance ? avecImpaye(corps, doc, cur, en) : corps };
   }
   // (1.359.1) La relance d'une facture TRÈS en retard part au ton de la dernière relance, même la première fois : le ton
   // vient du retard. Mais « Malgré nos précédents rappels » (et « Second reminder ») racontent des rappels qui n'ont pas eu
@@ -9831,7 +9871,7 @@
     numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
-    tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
+    tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,

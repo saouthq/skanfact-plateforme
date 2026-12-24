@@ -21568,7 +21568,7 @@ prouver 'clients 1 : « En retard » compte ceux qui doivent' modules/socle/ecra
 prouver 'clients 2 : un client sans courriel n'"'"'est plus à compléter' modules/socle/ecrans/entreprise/app-1.js \
   "aCompleter: manqueMf || manqueMail," "aCompleter: manqueMf," "$LC1"
 prouver 'clients 3 : la ville ne se cherche plus' modules/socle/ecrans/entreprise/app-1.js \
-  "String(r.c.phone || '').replace(/\s/g, ''), r.c.city, r.c.code].join(' ')" "String(r.c.phone || '').replace(/\s/g, ''), r.c.code].join(' ')" "$LC1"
+  "String(r.c.phone || '').replace(/\s/g, ''), r.c.city, r.c.code, C.texteContacts(r.c)]" "String(r.c.phone || '').replace(/\s/g, ''), r.c.code, C.texteContacts(r.c)]" "$LC1"
 prouver 'clients 5 : la relance n'"'"'envoie rien' modules/socle/ecrans/entreprise/app-1.js \
   "const lcRelancer = r => { const x = r.relances[0]; if (x) sendReminder(x, 'email'); };" "const lcRelancer = () => {};" "$LC1"
 prouver 'clients 6 : Entrée n'"'"'ouvre plus la fiche' modules/socle/ecrans/entreprise/app-1.js \
@@ -28793,16 +28793,16 @@ prouver $'relance première 1.359.1 c : « Second reminder » sur une première 
   $'' \
   $'en anglais aussi, et « Second reminder » ne se dit pas d\'une première relance'
 prouver $'relance première 1.359.1 d : un « À » vide, sans dire que la fiche n\'a pas d\'adresse' modules/socle/ecrans/entreprise/app-1.js \
-  $'${adresses.length ? \'\' : `<p class="muted">' \
+  $'${dest.mails.length ? \'\' : `<p class="muted">' \
   $'${true ? \'\' : `<p class="muted">' \
   $'la relance ne parle pas de rappels qui n\'ont pas eu lieu ; sans adresse, la fenêtre le dit et montre la case'
 prouver $'relance première 1.359.1 e : la case de l\'adresse cachée derrière « Une autre adresse »' modules/socle/ecrans/entreprise/app-1.js \
-  $'placeholder="email@client.tn"${adresses.length ? \' hidden\' : \'\'}>' \
+  $'placeholder="email@client.tn"${dest.mails.length ? \' hidden\' : \'\'}>' \
   $'placeholder="email@client.tn" hidden>' \
   $'la relance ne parle pas de rappels qui n\'ont pas eu lieu ; sans adresse, la fenêtre le dit et montre la case'
 prouver $'relance première 1.359.1 f : « Choisis au moins une adresse » quand il n\'y en a aucune' modules/socle/ecrans/entreprise/app-1.js \
-  $'(adresses.length ? \'Choisis au moins une adresse, ou tape-en une autre.\' : \'Tape l\\\'adresse où l\\\'envoyer : sa fiche n\\\'en a pas.\')' \
-  $'\'Choisis au moins une adresse, ou tape-en une autre.\'' \
+  $'dest.mails.length ? \'Choisis au moins une adresse, ou tape-en une autre.\' : \'Tape l\\\'adresse où l\\\'envoyer : sa fiche n\\\'en a pas.\')' \
+  $'\'Choisis au moins une adresse, ou tape-en une autre.\')' \
   $'la relance ne parle pas de rappels qui n\'ont pas eu lieu ; sans adresse, la fenêtre le dit et montre la case'
 prouver $'relance première 1.359.1 g : retirer un rejet sans dire que ses frais restent en Trésorerie' modules/socle/ecrans/entreprise/app-1.js \
   $'${fraisR ? ` Les frais de rejet (' \
@@ -41702,6 +41702,86 @@ prouver $'V66ZI — au doigt, « Nouvelle adresse » se rate' web/public/platefo
   $'@media (max-width: 760px) { .ed-pop button.pop-plus { min-height: 44px; } }' $'' $'même avec une très longue adresse'
 prouver $'V66ZJ — ajoutée, le bouton passe sous le pied de la fenêtre' modules/socle/ecrans/entreprise/app-1.js \
   $'dessinerAdresses(); $(\'#cf-adr-plus\', root).scrollIntoView({ block: \'nearest\' }); });' $'dessinerAdresses(); });' $'même avec une très longue adresse'
+
+# ── Les contacts d'un client, et qui reçoit quoi (1.390.413 ; docs/clients.md) ──
+prouver $'V67A — un relevé part à la fiche' modules/socle/moteur/core-2.js \
+  $'|| k === \'releve\' ? \'relances\'' $'? \'relances\'' $'chaque sorte va à qui la reçoit ; personne de désigné'
+prouver $'V67B — l\'avoir ne va pas à la comptable' modules/socle/moteur/core-2.js \
+  $'/^(facture|avoir)$/.test(k)' $'/^(facture)$/.test(k)' $'chaque sorte va à qui la reçoit ; personne de désigné'
+prouver $'V67C — une relance de devis part au directeur' modules/socle/moteur/core-2.js \
+  $'/^(devis|proforma|relanceDevis|devisModifie)$/' $'/^(devis|proforma)$/' $'chaque sorte va à qui la reçoit ; personne de désigné'
+prouver $'V67D — un contact reçoit ce qu\'il n\'a pas demandé' modules/socle/moteur/core-2.js \
+  $'coche: demande ? x.recoit : x.principal' $'coche: demande ? x.recoit : true' $'chaque sorte va à qui la reçoit ; personne de désigné'
+prouver $'V67E — la fiche reçoit aussi ce qui part à la comptable' modules/socle/moteur/core-2.js \
+  $'coche: demande ? x.recoit : x.principal' $'coche: x.recoit || x.principal' $'chaque sorte va à qui la reçoit ; personne de désigné'
+prouver $'V67F — une fiche abîmée fait tomber l\'envoi' modules/socle/moteur/core-2.js \
+  $'return (Array.isArray(l) ? l : []).filter(c => c && c.id);' $'return l;' $'chaque sorte va à qui la reçoit ; personne de désigné'
+prouver $'V67G — qui reçoit ne vient plus d\'abord' modules/socle/moteur/core-2.js \
+  $'const rang = [...contacts.filter(c => c.recoit), principal, ...contacts.filter(c => !c.recoit)];' $'const rang = [principal, ...contacts];' $'tous restent proposés, ceux qui reçoivent d\'abord'
+prouver $'V67H — la même adresse paraît deux fois' modules/socle/moteur/core-2.js \
+  $'if (vus.has(cle)) return;' $'' $'tous restent proposés, ceux qui reçoivent d\'abord'
+prouver $'V67I — sans contact sur la fiche, une case sans nom' modules/socle/moteur/core-2.js \
+  $'nom: texteDe(cl.contact) || texteDe(cl.name)' $'nom: texteDe(cl.contact)' $'tous restent proposés, ceux qui reçoivent d\'abord'
+prouver $'V67J — WhatsApp prend le fixe de la comptable' modules/socle/moteur/core-2.js \
+  $'cochesT.find(x => lu(x).ok && !lu(x).fixe) || ' $'' $'WhatsApp prend un portable plutôt qu\'un fixe'
+prouver $'V67K — l\'e-mail préparé part toujours à la fiche' modules/socle/moteur/core-2.js \
+  $'return { to: destinatairesPour(client, kind).to,' $'return { to: (client || {}).email || \'\',' $'l\'e-mail préparé part à la bonne personne'
+prouver $'V67L — un numéro sans espaces ne trouve personne' modules/socle/moteur/core-2.js \
+  $', texteDe(c.phone).replace(/\\s/g, \'\')].map(texteDe)' $'].map(texteDe)' $'une recherche lit ses contacts ; aucun document'
+prouver $'V67M — un contact sans nom entre dans la fiche' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!n.nom) return refus(\'#ctf input[name=nom]\',' $'if (false) return refus(\'#ctf input[name=nom]\',' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67N — un contact qu\'on ne peut pas joindre entre dans la fiche' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!n.email && !n.phone) return refus(' $'if (false) return refus(' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67O — un nom passe pour une adresse e-mail' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (n.email && !emailsBienFormes(n.email)) return refus(\'#ctf' $'if (false) return refus(\'#ctf' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67P — un nom passe pour un téléphone' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (telephoneRefuse(n.phone)) return refus(\'#ctf' $'if (false) return refus(\'#ctf' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67Q — ce que le contact reçoit ne se garde pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (recoit.length) n.recoit = recoit;' $'' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67R — la fiche ne dit pas « par WhatsApp seulement »' modules/socle/ecrans/entreprise/app-1.js \
+  $'${x.email ? \'\' : \', par WhatsApp seulement\'}' $'' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67S — « Annuler » ne rend pas le contact retiré' modules/socle/ecrans/entreprise/app-1.js \
+  $'() => { if (root.isConnected) { contacts = avant; dessinerContacts(); } }' $'() => {}' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67T — modifier un contact en ajoute un autre' modules/socle/ecrans/entreprise/app-1.js \
+  $'contacts = x ? contacts.map(y => (y.id === n.id ? n : y)) : [...contacts, n];' $'contacts = [...contacts, n];' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67U — quitter la fiche perd le contact sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (champ.value !== JSON.stringify(contacts)) { champ.value = JSON.stringify(contacts); champ.dispatchEvent(new Event(\'change\', { bubbles: true })); }' $'' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67V — le contact ajouté ne s\'enregistre pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (contacts.length) c.contacts = contacts; else delete c.contacts;' $'' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67W — la liste ne retrouve pas le client par sa comptable' modules/socle/ecrans/entreprise/app-1.js \
+  $'r.c.city, r.c.code, C.texteContacts(r.c)]' $'r.c.city, r.c.code]' $'la fiche tient ses autres contacts et ce que chacun reçoit'
+prouver $'V67X — deux adresses n\'en font qu\'une pour la messagerie' web/public/plateforme/pont.js \
+  $'const adresses = (/** @type {any} */ v) => String(v || \'\').split(/[,;]/).map((x) => encodeURIComponent(x.trim())).filter(Boolean).join(\',\');' $'const adresses = (/** @type {any} */ v) => encodeURIComponent(v || \'\');' $'la facture part à la comptable, le devis aux achats'
+prouver $'V67Y — l\'adresse d\'un contact devient celle du client' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!client.email && !adresses.length) { client.email = v.to; }' $'client.email = v.to;' $'la facture part à la comptable, le devis aux achats'
+prouver $'V67Z — un bon ouvert ne s\'envoie plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'const rangee = isExtra && !isNew && !!doc.number;' $'const rangee = false;' $'la facture part à la comptable, le devis aux achats'
+prouver $'V67ZA — envoyer à personne ne dit pas quoi faire' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!v.to || !emailsBienFormes(v.to)) return $(\'#env-autre-v\', root) ? refusA(root, dest) : refus($(\'[name=to]\', root), REFUS_EMAIL);' $'if (!v.to || !emailsBienFormes(v.to)) return;' $'la facture part à la comptable, le devis aux achats'
+prouver $'V67ZB — choisir une personne garde l\'ancien numéro' modules/socle/ecrans/entreprise/app-1.js \
+  $'tel.value = r.dataset.tel; dire();' $'dire();' $'la facture part à la comptable, le devis aux achats'
+prouver $'V67ZC — un numéro tapé reste au nom d\'une autre' modules/socle/ecrans/entreprise/app-1.js \
+  $'    tel.addEventListener(\'input\', dire);\n  }' $'  }' $'la facture part à la comptable, le devis aux achats'
+prouver $'V67ZD — le numéro d\'un contact devient celui du client' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!dest.tels.length) client.phone = v.tel.trim(); // sa fiche' $'client.phone = v.tel.trim(); // sa fiche' $'la facture part à la comptable, le devis aux achats'
+prouver $'V67ZE — la relance d\'un client ne laisse pas choisir' modules/socle/ecrans/entreprise/app-1.js \
+  $'${aChoisir ? `<div class="field" data-pour="email">' $'${false ? `<div class="field" data-pour="email">' $'la relance d\'une facture, celle d\'un client et son relevé'
+prouver $'V67ZF — un bon parti s\'annonce « brouillon »' modules/socle/ecrans/entreprise/app-1.js \
+  $' || (rangee && (isDelivery || isContract)) ? \'tel que le client le reçoit\'' $' ? \'tel que le client le reçoit\'' $'la facture part à la comptable, le devis aux achats'
+prouver $'V67ZG — le relevé part au directeur' modules/socle/ecrans/entreprise/app-1.js \
+  $'to: C.destinatairesPour(c, \'releve\').to' $'to: c.email || \'\'' $'la relance d\'une facture, celle d\'un client et son relevé'
+prouver $'V67ZH — la relance ne montre pas à qui elle part' modules/socle/ecrans/entreprise/app-1.js \
+  $'<div class="field"${relanceM && unSeul ? \' hidden\' : \'\'}><span>À</span>${casesA' $'<div class="field"${relanceM ? \' hidden\' : \'\'}><span>À</span>${casesA' $'la relance d\'une facture, celle d\'un client et son relevé'
+prouver $'V67ZI — un contact non désigné ne se propose pas à la relance' modules/socle/ecrans/entreprise/app-1.js \
+  $'aChoisir = dest.mails.length > (dest.to ? 1 : 0);' $'aChoisir = dest.mails.length > 1;' $'sans e-mail sur sa fiche, un contact que rien ne désigne'
+prouver $'V67ZJ — le bon ne propose pas le seul contact joignable' modules/socle/ecrans/entreprise/app-1.js \
+  $'unSeul = adresses.length === 1 && !!dest.to;' $'unSeul = adresses.length === 1;' $'sans e-mail sur sa fiche, un contact que rien ne désigne'
+prouver $'V67ZK — WhatsApp ne propose pas le seul numéro connu' modules/socle/ecrans/entreprise/app-1.js \
+  $'dest.tels.length <= (dest.tel ? 1 : 0) ? \'\'' $'dest.tels.length <= 1 ? \'\'' $'sans e-mail sur sa fiche, un contact que rien ne désigne'
+prouver $'V67ZL — la liste dit « pas d\'e-mail » d\'un client joignable' modules/socle/ecrans/entreprise/app-1.js \
+  $'const lcMail = c => String(c.email || \'\').trim() || (C.destinatairesPour(c, \'\').mails[0] || {}).valeur || \'\';' $'const lcMail = c => String(c.email || \'\').trim();' $'sans e-mail sur sa fiche, un contact que rien ne désigne'
+prouver $'V67ZM — l\'e-mail d\'un contact se rate au doigt' web/public/plateforme/liste.css \
+  $'.cf-dl .ct-mail { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; }' $'.cf-dl .ct-mail { display: inline-flex; }' $'au téléphone, ajouter un contact et choisir à qui envoyer'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

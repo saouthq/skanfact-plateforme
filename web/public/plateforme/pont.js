@@ -1691,11 +1691,11 @@
         r.readAsDataURL(f);
       });
     },
-    // Le message s'ouvre dans la messagerie de l'appareil (un lien « mailto ») ; un navigateur ne sait
-    // pas y joindre un fichier.
+    // Le message s'ouvre dans la messagerie de l'appareil (« mailto »), sans fichier joint ; une virgule y sépare deux adresses (1.390.413).
     composeMail: async (/** @type {{ to?: string, cc?: string, subject?: string, body?: string }} */ o) => {
       const a = document.createElement('a');
-      a.href = `mailto:${encodeURIComponent((o && o.to) || '')}?subject=${encodeURIComponent((o && o.subject) || '')}${o && o.cc ? `&cc=${encodeURIComponent(o.cc)}` : ''}&body=${encodeURIComponent((o && o.body) || '')}`;
+      const adresses = (/** @type {any} */ v) => String(v || '').split(/[,;]/).map((x) => encodeURIComponent(x.trim())).filter(Boolean).join(',');
+      a.href = `mailto:${adresses(o && o.to)}?subject=${encodeURIComponent((o && o.subject) || '')}${o && o.cc ? `&cc=${adresses(o.cc)}` : ''}&body=${encodeURIComponent((o && o.body) || '')}`;
       a.hidden = true;
       document.body.appendChild(a); a.click(); a.remove();
       return { state: 'mailto' };

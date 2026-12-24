@@ -32,7 +32,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | ~~Le bon de sortie du camion~~ (1.390.403) | bloquant | petit |
 | | Le commercial et sa commission | bloquant | moyen |
 | | ~~La date promise au client~~ (1.390.405, puis « À livrer » 1.390.406) | utile | petit |
-| | ~~Plusieurs adresses~~ (1.390.412) et contacts par client | utile | petit |
+| | ~~Plusieurs adresses~~ (1.390.412) et ~~contacts par client~~ (1.390.413) | utile | petit |
 | | Relancer tout le monde en un clic | utile | moyen |
 | Banque et déclarations | Du relevé de banque à la facture | bloquant | moyen |
 | | Le fichier TEJ des retenues | bloquant | gros |

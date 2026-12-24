@@ -239,6 +239,8 @@ vaut pour tout le dépôt.*
   - **L'adresse de livraison** (1.390.412, `docs/livraisons.md`) : le moteur dans `modules/socle/moteur/core-2.js` (`adressesDuClient`, `copieDeLAdresse`,
     `livraisonLue`, `documentHtml`), la fiche et l'étiquette « Livrer à » dans `app-1.js` (`adresseForm`, `etq('livr')`) ; au serveur, `livraisonA` se scelle
     (`serveur/v10/dossier.ts`) et l'espace du client le reçoit (`serveur/ventes/espace.ts`).
+  - **Les contacts d'un client** (1.390.413, `docs/clients.md`) : à qui part un envoi se demande à `C.destinatairesPour(client, sorte)`
+    (`modules/socle/moteur/core-2.js`), nulle part ailleurs ; la fiche (`contactForm`) et les fenêtres d'envoi dans `app-1.js`. Rien au serveur.
   - **La scannette partout** (1.390.400, `docs/scannette.md`) : un seul écouteur (`app-1.js`, « LA SCANNETTE ») et une seule question, « où
     suis-je ? ». Une page qui attend des codes le dit par `ecouterLaDouchette` ; ailleurs, la fiche compacte s'ouvre (`scannette.js`). Ce qu'est un
     code : `C.lireUnCode`, nulle part ailleurs.

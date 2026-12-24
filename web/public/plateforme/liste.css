@@ -400,11 +400,18 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 #cf .cf-adr li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #cf .cf-adr b { font-size: 13.5px; font-weight: 600; color: var(--sb-encre); }
 #cf .cf-adr small { display: block; font-size: 12px; font-weight: 400; color: var(--sb-gris-2); }
-#cf #cf-adr-l > p { margin: 0 0 8px; }
+#cf :is(#cf-adr-l, #cf-ct-l) > p { margin: 0 0 8px; }
 .cf-dl #cf-livraison small + b { display: block; margin-top: 6px; }
 #cf-livraison b { font-weight: inherit; }
+/* (1.390.413) Ses autres contacts : le nom, le numéro qui s'appelle, l'e-mail qui s'écrit, ce qu'il reçoit. */
+#cf-contacts > div + div { margin-top: 10px; }
+#cf-contacts b { font-weight: inherit; }
+.cf-dl .ct-mail { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--sb-sarcelle-texte); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.ct-recoit { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 14px; margin-top: 4px; }
+.ct-recoit .check { margin: 0; }
+@media (max-width: 760px), (pointer: coarse) { .cf-dl .ct-mail { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; } }
 /* Ajoutée, elle reste au-dessus du pied collé de la fenêtre. */
-#cf #cf-adr-plus { scroll-margin-bottom: 96px; }
+#cf :is(#cf-adr-plus, #cf-ct-plus) { scroll-margin-bottom: 96px; }
 #cf .field:has(> textarea[name=address]) { display: flex; flex-direction: column; }
 #cf .field > textarea[name=address] { flex: 1; }
 
