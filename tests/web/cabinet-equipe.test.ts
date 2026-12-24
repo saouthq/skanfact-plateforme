@@ -145,6 +145,12 @@ describe('l\'équipe du cabinet, à la souris', () => {
     await a.screenshot({ path: path.join(PHOTOS, 'cabinet-equipe-reglages-lecture.png') });
 
     // ── Un rôle posé dans la fiche du dossier le lui confie (l'état du cabinet se relit à l'ouverture) ─
+    // (1.390.399) Les questions des clients sont retenues : la page se redessine quand elles arrivent, et le rôle choisi
+    // avant doit tenir (sur une machine lente, il revenait à « pas confié » entre le choix et « Enregistrer »).
+    let lire = () => {};
+    const vanne = new Promise<void>((r) => { lire = r; });
+    const lentes = /\/v1\/cabinets\/[^/]+\/questions/;
+    await p.route(lentes, async (r) => { await vanne; await r.continue(); });
     await aller(`#/dossier/${cafe}/suivi`);
     await p.reload();
     await p.locator('#view h1').first().waitFor({ timeout: 15_000 });
@@ -153,7 +159,14 @@ describe('l\'équipe du cabinet, à la souris', () => {
       return p.locator(`#d-droits .dr-role[data-collab="${utilAmine}"]`).count();
     }, { timeout: 30_000 }).toBe(1);
     expect(await p.locator('#d-droits').innerText()).toMatch(/Ce dossier n'est confié à personne\s:\sseuls les associés y travaillent\./);
-    await p.locator(`#d-droits .dr-role[data-collab="${utilAmine}"]`).selectOption('validation');
+    const roleAmine = p.locator(`#d-droits .dr-role[data-collab="${utilAmine}"]`);
+    await roleAmine.selectOption('validation');
+    await p.evaluate(() => { document.querySelector('#d-droits')?.setAttribute('data-avant-les-questions', 'oui'); });
+    lire();
+    await expect.poll(() => p.locator('#d-droits:not([data-avant-les-questions])').count(), { timeout: 15_000 }).toBe(1);
+    await expect.poll(() => roleAmine.inputValue()).toBe('validation');
+    expect(await p.locator('#dr-save').getAttribute('class')).toContain('btn-primary');
+    await p.unroute(lentes);
     await p.locator('#dr-save').click();
     await expect.poll(async () => (await equipe()).affectations.map((x) => [x.entreprise, x.role])).toEqual([[cafe, 'revision']]);
     expect(((await api('GET', `/cabinets/${cabinet}/portefeuille`, amine)).corps.dossiers as { entreprise: string }[]).map((d) => d.entreprise)).toEqual([cafe]);

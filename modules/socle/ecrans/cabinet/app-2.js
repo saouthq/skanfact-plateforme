@@ -8107,15 +8107,26 @@
         <button type="button" class="btn btn-sm" id="dr-save" data-enreg>Enregistrer les droits</button></div></section>`;
   }
 
+  // (1.390.399) La page se redessine quand les questions des clients arrivent : un rôle choisi juste avant revenait à
+  // l'ancien, et « Enregistrer les droits » gardait l'ancien. Le choix pas encore enregistré se repose, tant qu'on y reste.
+  let droitsChoisis = { dossier: '', roles: {} };
+  window.addEventListener('hashchange', () => { droitsChoisis = { dossier: '', roles: {} }; });
+
   function brancherDroits(view, dossier) {
     const b = $('#dr-save', view);
     if (!b) return;
-    $$('.dr-role', view).forEach(sel => sel.addEventListener('change', () => sale(sel)));
+    if (droitsChoisis.dossier !== dossier.id) droitsChoisis = { dossier: dossier.id, roles: {} };
+    $$('.dr-role', view).forEach(sel => {
+      const choisi = droitsChoisis.roles[sel.dataset.collab];
+      if (choisi !== undefined && choisi !== sel.value) { sel.value = choisi; sale(sel); }
+      sel.addEventListener('change', () => { droitsChoisis.roles[sel.dataset.collab] = sel.value; sale(sel); });
+    });
     b.onclick = async () => {
       const droits = {};
       $$('.dr-role', view).forEach(s => { if (s.value) droits[s.dataset.collab] = s.value; });
       try {
         S = await api.saveDroits(dossier.id, droits);
+        droitsChoisis.roles = {};
         // La page se redessine (la phrase « confié à … » change) : le « ✓ enregistré » se pose sur
         // le panneau NEUF — posé avant, il partait avec l'ancien, et on ne le voyait jamais.
         render();

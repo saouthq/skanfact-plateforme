@@ -40595,6 +40595,8 @@ prouver $'V53S — un essai qui ne suffit pas se dit réussi' modules/socle/ecra
   $'const verdict = !sansEssai ? \'\' : f.shortfall ?' $'const verdict = !sansEssai ? \'\' : f.shortfall && !sansEssai.shortfall ?' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
 prouver $'V53T — l\'essai laisse la page en bas, loin de la courbe' modules/socle/ecrans/entreprise/app-2.js \
   $'if (b) b.scrollIntoView({ block: \'center\', behavior: \'smooth\' });\n      };' $'      };' $'sur « Ce qui arrive », le bouton descend à l\'échéance en cause'
+prouver $'V54A — un rôle choisi pendant que les questions arrivent revient à l\'ancien' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (choisi !== undefined && choisi !== sel.value) { sel.value = choisi; sale(sel); }' $'' $'inviter par l\'adresse, rejoindre par le lien, confier un dossier'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
