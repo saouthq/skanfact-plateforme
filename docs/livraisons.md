@@ -134,6 +134,23 @@ combien de temps son fournisseur livre : à 36 sacs qui partent par deux chaque 
   encore se commande.
 - **Chaque rôle** : qui voit le stock lit les jours et les dépôts ; le délai du fournisseur, seulement qui lit les achats.
 
+## L'adresse de livraison (1.390.412)
+
+L'adresse de la fiche est celle du siège, et de la facture. Un hôtel a son siège à Tunis et un chantier à La Marsa : jusqu'ici, l'adresse
+du chantier se tapait dans les notes de chaque pièce, ou se disait au chauffeur.
+
+- **Sur la fiche du client**, « Autres adresses » : un nom (« Chantier La Marsa »), la rue, la ville, la personne sur place et son
+  téléphone (`client.adresses`). Il faut un nom, qui ne sert pas déjà, et au moins la rue ou la ville ; rien ne s'écrit avant « Enregistrer ».
+- **Sur la pièce**, l'étiquette « Livrer à » (devis, proforma, commande, bon, facture). Un client à une seule adresse ne voit rien de plus sur
+  son devis et sa facture ; une commande et un bon proposent « + Adresse de livraison », qui ajoute l'adresse à la fiche en même temps.
+- **La pièce en garde une copie** (`livraisonA`) : la fiche corrigée ne réécrit pas un bon déjà fait. La bulle montre alors les deux :
+  « telle qu'écrite sur cette pièce », et celle de la fiche, à choisir. L'adresse suit le devis jusqu'à la facture.
+- **Changer le client de la pièce** retire l'adresse de l'ancien, et le dit.
+- **Une facture pour plusieurs bons** ne garde l'adresse que si c'est la même sur tous ; sinon, les bons qu'elle cite disent chacun la leur.
+- **Imprimée** sous le client, « Adresse de livraison » avec qui appeler ; l'avoir et le contrat ne l'impriment pas. « À livrer » la dit sous le
+  client. Émise, la facture la montre dans son résumé, et le serveur la scelle avec le reste.
+- **L'espace du client** montre l'adresse de sa pièce ; jamais les autres adresses de sa fiche.
+
 ## Ce qui part au serveur
 
 Rien de nouveau : les bons, les commandes et les factures sont les objets du dossier, comme avant ;
@@ -158,11 +175,16 @@ de chaque bon) sur une facture.
   de la gérante et du magasinier, un scan et le téléphone (`tests/web/stock-disponible-1390-407.test.ts`) ; preuves V61.
 - Commander à temps : le rythme, le délai, la quantité et les dépôts (`tests/moteur/commander-a-temps-1390-408.test.ts`), les
   alertes, la fiche, le transfert, le magasinier, un scan et le téléphone (`tests/web/commander-a-temps-1390-408.test.ts`) ; preuves V62.
+- L'adresse de livraison : la copie, les conversions, l'impression et l'espace du client (`tests/moteur/adresse-livraison-1390-412.test.ts`),
+  le scellé (`tests/v10/adresse-livraison-1390-412.test.ts`), la fiche, la pièce, « À livrer », la lecture seule et le téléphone
+  (`tests/web/adresse-livraison-1390-412.test.ts`) ; preuves V66.
 - Le scellé (`tests/v10/dossier.test.ts`) : une facture émise ne change plus ses bons.
 - 27 preuves (`tests/preuves.sh`, brique 86) : chaque défaut remis fait tomber son test.
 
 ## Reste connu
 
+- L'adresse de livraison ne part pas dans le fichier TEIF. **À VÉRIFIER** : la TTN l'attend-elle quand elle n'est pas celle du client ? Les
+  commandes de la boutique en ligne ne la remplissent pas encore, et un import de clients ne lit que l'adresse principale.
 - Commander à temps ne connaît ni les saisons ni une promotion : trois mois calmes avant l'été annoncent trop de jours. Un achat saisi
   sans bon de commande ne mesure aucun délai.
 - La caisse et la vente d'un kit montrent encore le stock du rayon : le ticket sert le client qui est là. Un article sans seuil

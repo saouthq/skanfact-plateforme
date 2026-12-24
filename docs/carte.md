@@ -236,6 +236,9 @@ vaut pour tout le dépôt.*
     la fenêtre et le bordereau dans `modules/tresorerie/ecrans/entreprise/remise.js` ; rien au serveur : la remise se range sur le règlement (`remiseBanque`).
   - **Payer par virement** (1.390.411, `docs/tresorerie.md`) : le moteur au même endroit (`piecesAVirer`, `ordresDeVirement`, `ordreDeVirementHtml`),
     la fenêtre et l'ordre dans `modules/tresorerie/ecrans/entreprise/virement.js` ; rien au serveur : l'ordre se range sur le règlement de l'achat (`ordre`).
+  - **L'adresse de livraison** (1.390.412, `docs/livraisons.md`) : le moteur dans `modules/socle/moteur/core-2.js` (`adressesDuClient`, `copieDeLAdresse`,
+    `livraisonLue`, `documentHtml`), la fiche et l'étiquette « Livrer à » dans `app-1.js` (`adresseForm`, `etq('livr')`) ; au serveur, `livraisonA` se scelle
+    (`serveur/v10/dossier.ts`) et l'espace du client le reçoit (`serveur/ventes/espace.ts`).
   - **La scannette partout** (1.390.400, `docs/scannette.md`) : un seul écouteur (`app-1.js`, « LA SCANNETTE ») et une seule question, « où
     suis-je ? ». Une page qui attend des codes le dit par `ecouterLaDouchette` ; ailleurs, la fiche compacte s'ouvre (`scannette.js`). Ce qu'est un
     code : `C.lireUnCode`, nulle part ailleurs.

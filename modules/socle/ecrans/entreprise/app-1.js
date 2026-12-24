@@ -7061,6 +7061,7 @@
         ${ligne('Date', `${C.fmtDate(doc.date)}${isInv && doc.dueDate ? ` · échéance le ${C.fmtDate(doc.dueDate)}${retard ? ` <span class="lp-retard">en retard de ${pl(retard, 'jour')}</span>` : ''}` : ''}`)}
         ${doc.subject && !charte ? ligne('Objet', h(doc.subject)) : ''}
         ${doc.reference ? ligne('Référence', h(doc.reference)) : ''}
+        ${C.livraisonLue(doc.livraisonA) ? ligne('Livraison', `${h(C.livraisonCourte(doc.livraisonA))}${C.livraisonLue(doc.livraisonA).contact ? ` <span class="muted">· ${h(C.livraisonLue(doc.livraisonA).contact)}</span>` : ''}`) : ''}
         ${charte ? ligne(isAv ? 'Montant' : 'Net à payer', `<b class="lp-montant">${argentLu(t.netToPay, cur)}</b>${[t.withholding || t.stamp ? `TTC ${nuR(t.totalTTC)}` : '', t.withholding ? `retenue ${nuR(t.withholding)}` : '', t.stamp ? `timbre ${nuR(t.stamp)}` : doc.export ? 'sans timbre (export)' : '', Number(doc.discountRate) ? `remise ${pct(doc.discountRate)} %` : '', cur !== company().currency && doc.exchangeRate ? `1 ${h(symboleDevise(cur))} = ${h(tauxLu(doc.exchangeRate))} ${h(company().currency)}` : ''].filter(Boolean).map(x => ' · ' + x).join('')}`)
           : ligne(isAv ? 'Montant' : 'Net à payer', `<span class="lp-montant">${C.money(t.netToPay, cur)}</span>${conditions.length ? ` <span class="small muted">· ${conditions.join(' · ')}</span>` : ''}`)}
         ${bal && !charte ? ligne('Situation', `${statusBadge(stored)} <span id="lp-situation">${situation}</span>`) : ''}
@@ -9155,7 +9156,13 @@
     head.oninput = head.onchange = (e) => {
       // Un pour cent tapé remplace le montant.
       if (e && e.target && e.target.name === 'discountRate') { delete doc.discountAmount; delete doc.discountOn; }
+      const clientAvant = doc.clientId;
       Object.assign(doc, formValues(head));
+      // (1.390.412) L'adresse de livraison était celle de l'ancien client : elle part avec lui, quel que soit l'état de la pièce.
+      if (e && e.target && e.target.name === 'clientId' && doc.clientId !== clientAvant && doc.livraisonA) {
+        delete doc.livraisonA;
+        toast(`L'adresse de livraison était celle ${deNom(clientName(clientAvant))} : elle est retirée.${C.adressesDuClient(clientById(doc.clientId)).length ? ` Choisis celle ${deNom(clientName(doc.clientId))}.` : ''}`);
+      }
       touch();
       const setRateLabel = () => { const rf = $('#rate-field', head); rf.hidden = cur === company().currency; $('.rate-lbl', rf).textContent = `1 ${cur} = ? ${company().currency}`; };
       // M-10 (10.14.1) : les prix déjà tapés ne se convertissent pas tout seuls — le taux n'est pas
@@ -11076,6 +11083,7 @@
       const symb = c => ({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(c)] || c;
       const etq = (k, libelle, valeur, cls, opts) => `<button type="button" class="etq${cls ? ' ' + cls : ''}" data-etq="${k}" data-pop aria-haspopup="dialog" aria-expanded="false"${figee || (opts && opts.off) ? ' disabled' : ''}${opts && opts.titre ? ` title="${h(opts.titre)}"` : ''}>${valeur === null ? `${lfIc('ajout', 13, 2.4)}${h(libelle)}` : `${h(libelle)} <b>${h(valeur)}</b>`}</button>`;
       let renduEtq = null;
+      const LIVREE = C.LIVRABLES.includes(doc.type) && !C.estTicket(doc);
       function majEtiquettes() {
         const z = $('#ed-puces', head); if (!z) return;
         const t = C.computeTotals(doc, company());
@@ -11084,6 +11092,7 @@
         const liberal = C.estLiberal(company());
         const depots = C.depotsDe(data);
         const pr = doc.projectId ? projectById(doc.projectId) : null;
+        const ailleurs = C.adressesDuClient(clientById(doc.clientId));
         const tauxDevise = cur !== base ? (Number(doc.exchangeRate) > 0 ? `${nomDevise(cur)} · 1 ${symb(cur)} = ${tauxLu(doc.exchangeRate)} ${base}` : `${nomDevise(cur)} · taux à indiquer`) : nomDevise(cur);
         const html = [
           etq('lang', 'Langue', doc.lang === 'en' ? 'Anglais' : 'Français', doc.lang === 'en' ? 'chg' : ''),
@@ -11095,6 +11104,9 @@
             : etq('timbre', 'Timbre', t.stamp || (isInv && doc.applyStamp !== false) ? libelleTimbre() : 'sans', '')) : '',
           fabrique ? etq('fodec', 'FODEC', Number(doc.fodecRate) > 0 ? `${pct(Number(doc.fodecRate))} % · réglage` : 'taux inconnu', Number(doc.fodecRate) > 0 ? 'chg' : 'ko', { off: true, titre: 'Le taux de la FODEC est une règle datée (Réglages fiscaux du serveur) ; la case se coche ligne par ligne. À VÉRIFIER avec un comptable.' }) : '',
           depots.length > 1 && (isInv || isAv || isDelivery) && doc.fromDocType !== 'livraison' ? etq('depot', 'Dépôt', (depots.find(d => d.id === (doc.depotId || C.DEPOT_PRINCIPAL)) || {}).nom || 'principal', '') : '',
+          // (1.390.412) Une seule adresse, un devis ou une facture : rien de plus à l'écran. Une commande et un bon la proposent toujours.
+          LIVREE && (doc.livraisonA || (!figee && doc.clientId && (ailleurs.length || isDelivery || isCde)))
+            ? etq('livr', ailleurs.length || doc.livraisonA ? 'Livrer à' : 'Adresse de livraison', doc.livraisonA ? C.livraisonLue(doc.livraisonA).nom || C.livraisonCourte(doc.livraisonA) : ailleurs.length ? 'son adresse' : null, doc.livraisonA ? 'chg' : ailleurs.length ? '' : 'vide') : '',
           etq('affaire', 'Affaire', pr ? pr.name : null, pr ? 'chg' : 'vide'),
           etq('ref', isQ ? 'Référence du client' : 'Référence', doc.reference ? doc.reference : null, doc.reference ? '' : 'vide'),
         ].filter(Boolean).join('');
@@ -11177,6 +11189,27 @@
               <label class="pop-champ"><input type="text" id="pop-ref" aria-label="Référence du client" value="${h(doc.reference || '')}" placeholder="ex. bon de commande BC-2026-118" ${ro}></label>
               <p class="pop-n">Elle s'imprime sur ${isQ ? 'le devis' : isAv ? 'l\'avoir' : 'la facture'}.</p>`,
             (pop) => { const r = $('#pop-ref', pop); r.oninput = () => mettre('reference', r.value); r.focus(); }, { label: 'Référence du client' });
+        }
+        // (1.390.412) Où livrer : les adresses de la fiche. La pièce en garde une copie ; corrigée depuis sur la fiche, la sienne se dit à part.
+        if (k === 'livr') {
+          const l = doc.livraisonA, lue = x => JSON.stringify(C.livraisonLue(x)), toutes = C.adressesDuClient(cl);
+          const prise = l ? toutes.find(a => a.id === l.adresseId && lue(a) === lue(l)) : null;
+          const sous = a => { const x = C.livraisonLue(a); return h([x.nom ? x.adresse.replace(/\s*\n\s*/g, ', ') : '', x.contact].filter(Boolean).join(' · ')); };
+          const nom = a => { const x = C.livraisonLue(a); return h(x.nom || x.adresse.replace(/\s*\n\s*/g, ', ')); };
+          const poser = (a, fermer) => { if (a) doc.livraisonA = C.copieDeLAdresse(a); else delete doc.livraisonA; if (fermer) fermer(); touch(); majEtiquettes(); schedulePreview(); };
+          return ouvrirBulle(b, `<div class="pop-t">Adresse de livraison</div>
+              ${choix('data-lv', '', 'Son adresse', h(C.adresseImprimee(cl || {}).replace(/\s*\n\s*/g, ', ')) || 'celle de sa fiche', !l)}
+              ${l && !prise ? choix('data-lv', '=', nom(l), `${sous(l)}${sous(l) ? ' · ' : ''}telle qu'écrite sur cette pièce`, true) : ''}
+              ${toutes.filter(C.livraisonLue).map(a => choix('data-lv', a.id, nom(a), sous(a), a === prise)).join('')}
+              ${enLecture('clients') ? '' : `<button type="button" class="pop-plus" id="pop-lv-nv">${lfIc('ajout', 14, 2.4)}Nouvelle adresse</button>`}
+              <p class="pop-n">Elle s'imprime sous le nom du client, avec la personne à appeler. ${isInv ? 'La facture reste au nom et à l\'adresse de sa fiche.' : 'Elle suit la pièce, jusqu\'à la facture.'}</p>`,
+            (pop, fermer) => {
+              $$('[data-lv]', pop).forEach(x => x.onclick = () => (x.dataset.lv === '=' ? fermer() : poser(toutes.find(a => a.id === x.dataset.lv), fermer)));
+              if ($('#pop-lv-nv', pop)) $('#pop-lv-nv', pop).onclick = () => { fermer(); adresseForm(null, toutes, cl.name, a => {
+                cl.adresses = [...C.adressesDuClient(cl), a]; save(true); poser(a);
+                toast(`« ${a.nom} » est ajoutée à la fiche ${deNom(cl.name)}.`);
+              }); };
+            }, { label: 'Adresse de livraison' });
         }
         if (k === 'affaire') {
           const affaires = projectItems(doc.clientId).filter(x => !x.vide);
@@ -11585,6 +11618,7 @@
         for (const [k, mot] of [['clientId', 'le client'], ['date', 'la date'], ['dueDate', NOMS_CHAMP.dueDate], ['subject', 'l\'objet'], ['notes', 'les notes'], ['withholdingRate', 'la retenue'], ['currency', 'la devise'], ['discountRate', 'la remise de la pièce'], ['discountAmount', 'la remise de la pièce']]) {
           if (String(a[k] ?? '') !== String(b[k] ?? '')) return `${mot} revient comme avant`;
         }
+        if (JSON.stringify(a.livraisonA ?? null) !== JSON.stringify(b.livraisonA ?? null)) return 'l\'adresse de livraison revient comme avant';
         return 'la pièce revient comme avant';
       };
       function remettre(json) {
@@ -12012,6 +12046,7 @@
     { const sr = Number(bridge.seuilRetenue()) || 0; if (sr > 0) inv.seuilRetenue = sr; }
     // (1.388.42, FISC-1) La FODEC du devis passe à la facture : son taux, pour que l'annonce (acompte, solde) la compte.
     if (Number(quote.fodecRate) > 0) inv.fodecRate = Number(quote.fodecRate);
+    if (quote.livraisonA) inv.livraisonA = { ...quote.livraisonA };   // (1.390.412) l'adresse où l'on livre, comme `convertDoc`
     // (1.390.388, Y10) La vente à l'exportation passe à la facture, à l'acompte et au solde : sans elle, le timbre revenait et la mention partait.
     // Un solde qui déduit un acompte taxé rend cette TVA : il reste une facture ordinaire, ses lignes du devis à 0 %.
     if (quote.export === true && !lines.some(l => l.noDiscount && Number(l.vatRate) > 0)) inv.export = true;
@@ -12960,7 +12995,7 @@
           ${field(lbl('Pays', 'cl.country'), 'country', c.country || '', 'text', 'placeholder="Tunisie"')}</div>
         ${/* (plateforme) 1.132.0 — un client neuf, créé depuis une pièce, n'a besoin que de son nom, de son matricule, de son
               téléphone et de son adresse ; le reste attend derrière « Plus de détails » (revue du mois d'un client, point 15). */''}
-        ${client ? '' : '<details class="span-2 plus-details" id="cf-plus"><summary>Plus de détails <span class="muted small">— contact, retenue, délai, timbre, encours, e-mail, langue, devise, code, notes</span></summary><div class="grid-2 mt">'}
+        ${client ? '' : '<details class="span-2 plus-details" id="cf-plus"><summary>Plus de détails <span class="muted small">— contact, retenue, délai, timbre, encours, e-mail, langue, devise, code, notes, autres adresses</span></summary><div class="grid-2 mt">'}
         ${field(lbl('Personne à contacter', 'cl.contact'), 'contact', c.contact || '', 'text', 'placeholder="Mme Leïla Mansour, directrice"')}
         <label class="field">${lbl('Sa retenue à la source', 'ed.withholding')}${withholdingSelect('withholdingRate', c.withholdingRate, { vide: `Par défaut (${pct(company().defaultWithholdingRate || 0)} %)` })}</label>
         ${field(lbl('Délai de paiement (jours)', 'cl.delai'), 'paymentTermsDays', c.paymentTermsDays == null ? '' : c.paymentTermsDays, 'number', `min="0" step="1" class="num" placeholder="Celui des réglages (${C.delaiJours(company().paymentTermsDays, 30)})"`)}
@@ -12972,6 +13007,8 @@
         <label class="field">${lbl('Langue des documents', 'cl.lang')}<select name="lang"><option value="" ${!c.lang ? 'selected' : ''}>Par défaut</option><option value="fr" ${c.lang === 'fr' ? 'selected' : ''}>Français</option><option value="en" ${c.lang === 'en' ? 'selected' : ''}>English</option></select></label>
         <label class="field">${lbl('Devise', 'cl.currency')}<select name="currency"><option value="" ${!c.currency ? 'selected' : ''}>Par défaut (${h(company().currency)})</option>${C.CURRENCIES.map(x => `<option value="${x}" ${c.currency === x ? 'selected' : ''}>${h(C.libelleDevise(x))}</option>`).join('')}</select></label>
         <label class="field span-2">${lbl('Notes internes', 'cl.notesSaisie')}<textarea name="notes">${h(c.notes || '')}</textarea></label>
+        <div class="field span-2" id="cf-adresses">${lbl('Autres adresses', 'cl.adresses')}<div id="cf-adr-l"></div>
+          <div class="inline"><button type="button" class="btn btn-sm" id="cf-adr-plus">${lfIc('ajout', 14, 2.4)} Une adresse…</button></div><input type="text" id="cf-adr-suivi" hidden></div>
         ${client ? '' : '</div></details>'}
       </form>
       <div class="modal-actions">
@@ -13008,6 +13045,25 @@
         if ($('#cf select[name=currency]', root)) $('#cf select[name=currency]', root).addEventListener('change', aideMf);
         $('#cf input[name=country]', root).addEventListener('input', aideMf);
         aideMf();
+        // (1.390.412) Ses autres adresses se tiennent ici et s'écrivent avec la fiche, à « Enregistrer ». Le champ caché les dit à la
+        // garde de saisie : quitter la fenêtre après en avoir ajouté une demande, comme après une frappe.
+        let adresses = C.adressesDuClient(c).map(a => ({ ...a }));
+        const dessinerAdresses = () => {
+          const champ = $('#cf-adr-suivi', root), ligne = a => { const x = C.livraisonLue(a) || { nom: '', adresse: '', contact: '' }; return [x.adresse.replace(/\s*\n\s*/g, ', '), x.contact].filter(Boolean).join(' · '); };
+          $('#cf-adr-l', root).innerHTML = adresses.length ? `<ul class="cf-adr">${adresses.map(a => `<li><span><b>${h(a.nom)}</b><small>${h(ligne(a))}</small></span>
+              <button type="button" class="btn btn-sm" data-adr-mod="${h(a.id)}" aria-label="Modifier « ${h(a.nom)} »">Modifier</button><button type="button" class="btn btn-sm btn-ghost" data-adr-x="${h(a.id)}" aria-label="Retirer « ${h(a.nom)} »">Retirer</button></li>`).join('')}</ul>`
+            : '<p class="small muted">Un chantier, une agence, un dépôt où tu livres ce client.</p>';
+          if (champ.value !== JSON.stringify(adresses)) { champ.value = JSON.stringify(adresses); champ.dispatchEvent(new Event('change', { bubbles: true })); }
+          $$('[data-adr-mod]', root).forEach(b => b.onclick = () => ouvrirAdresse(adresses.find(a => a.id === b.dataset.adrMod)));
+          $$('[data-adr-x]', root).forEach(b => b.onclick = () => {
+            const avant = adresses, a = adresses.find(x => x.id === b.dataset.adrX), n = data.documents.filter(d => d.livraisonA && d.livraisonA.adresseId === a.id).length;
+            adresses = adresses.filter(x => x !== a); dessinerAdresses(); $('#cf-adr-plus', root).focus();
+            toastUndo(`« ${a.nom} » est retirée${n ? ` ; elle reste écrite sur ${n > 1 ? `les ${n} pièces déjà faites` : 'la pièce déjà faite'}` : ''}`, () => { if (root.isConnected) { adresses = avant; dessinerAdresses(); } });
+          });
+        };
+        const ouvrirAdresse = a => adresseForm(a, adresses, $('#cf input[name=name]', root).value.trim() || c.name, n => { adresses = a ? adresses.map(x => (x.id === n.id ? n : x)) : [...adresses, n]; dessinerAdresses(); $('#cf-adr-plus', root).scrollIntoView({ block: 'nearest' }); });
+        $('#cf-adr-plus', root).onclick = () => ouvrirAdresse(null);
+        dessinerAdresses();
         $('#ok', root).onclick = () => {
           if (enLecture('clients')) return refus('#cf input[name=name]', refusLecture('clients'));
           const v = formValues($('#cf', root));
@@ -13025,6 +13081,7 @@
           if (v.paymentTermsDays !== '' && !(Number(v.paymentTermsDays) >= 0)) return refus('#cf input[name=paymentTermsDays]', 'Le délai de paiement est un nombre de jours (0 : à réception), ou vide pour celui des réglages.');
           Object.assign(c, v, { withholdingRate: v.withholdingRate === '' ? '' : Number(v.withholdingRate), creditLimit: Number(v.creditLimit) > 0 ? Number(v.creditLimit) : 0,
             paymentTermsDays: v.paymentTermsDays === '' ? '' : Math.round(Number(v.paymentTermsDays)), code: String(v.code || '').trim() });
+          if (adresses.length) c.adresses = adresses; else delete c.adresses;
           if (!client) data.clients.push(c);
           save(true); close(); if (done) done(c);
         };
@@ -13038,6 +13095,31 @@
           data.clients = data.clients.filter(x => x.id !== c.id); save(true); close(); navigate('#/clients');
         };
       });
+  }
+
+  // (1.390.412) Une autre adresse de ce client, ouverte depuis sa fiche ou depuis une pièce : `done` reçoit l'adresse, rien ne s'écrit ici.
+  function adresseForm(adresse, autres, nomClient, done) {
+    const a = adresse || {};
+    modal(`<h2>${adresse ? 'Modifier l\'adresse' : 'Nouvelle adresse'}</h2><p class="small muted">Là où tu livres ${h(nomClient || 'ce client')}, quand ce n'est pas à son adresse.</p>
+      <form id="af" class="grid-2">
+        <label class="field span-2 obligatoire">${lbl('Son nom', 'cl.adrNom')}<input type="text" name="nom" value="${h(a.nom || '')}" placeholder="Chantier La Marsa, Agence de Sfax…" maxlength="80" required></label>
+        <label class="field span-2">${lbl('Adresse', 'cl.adrAdresse')}<textarea name="adresse" rows="2">${h(a.adresse || '')}</textarea></label>
+        ${field(lbl('Ville', 'cl.adrAdresse'), 'ville', a.ville || '', 'text', 'placeholder="La Marsa"')}
+        ${field(lbl('Personne sur place', 'cl.adrContact'), 'contact', a.contact || '', 'text', 'placeholder="Sami, chef de chantier"')}
+        ${field(lbl('Son téléphone', 'cl.adrContact'), 'telephone', a.telephone || '', 'tel')}
+      </form>
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${adresse ? 'Enregistrer' : 'Ajouter'}</button></div>`,
+    (root, close) => {
+      $('#ok', root).onclick = () => {
+        const v = formValues($('#af', root)), n = { id: a.id || C.uid() };
+        ['nom', 'adresse', 'ville', 'contact', 'telephone'].forEach(k => { const t = String(v[k] || '').trim(); if (t) n[k] = t; });
+        if (!n.nom) return refus('#af input[name=nom]', 'Donne-lui un nom : c\'est lui que tu choisiras sur tes pièces.');
+        if (autres.some(x => x.id !== n.id && sansAccents(x.nom || '').trim() === sansAccents(n.nom))) return refus('#af input[name=nom]', `Ce client a déjà une adresse « ${n.nom} » : donne un autre nom à celle-ci.`);
+        if (!n.adresse && !n.ville) return refus('#af textarea[name=adresse]', 'Écris au moins la rue ou la ville : c\'est ce que lira le livreur.');
+        if (telephoneRefuse(n.telephone)) return refus('#af input[name=telephone]', telephoneRefuse(n.telephone));
+        close(); done(n);
+      };
+    });
   }
 
   // ---------- importer depuis un tableur (10.14.0) ----------
@@ -14040,6 +14122,7 @@
         <dt>Téléphone</dt><dd>${c.phone ? telAppeler(c.phone) || h(c.phone) : '<span class="mu">—</span>'}</dd>
         <dt>E-mail</dt><dd>${c.email ? h(c.email) : '<span class="manque">à renseigner</span><small>pour lui envoyer ses pièces et ses relances</small>'}</dd>
         <dt>Adresse</dt><dd>${h(C.adresseImprimee(c)).replace(/\n/g, '<br>') || '<span class="mu">—</span>'}</dd>
+        ${C.adressesDuClient(c).some(C.livraisonLue) ? `<dt>Livraison</dt><dd id="cf-livraison">${C.adressesDuClient(c).map(C.livraisonLue).filter(Boolean).map(x => `<b>${h(x.nom || x.adresse)}</b><small>${h([x.nom ? x.adresse.replace(/\s*\n\s*/g, ', ') : '', x.contact].filter(Boolean).join(' · '))}</small>`).join('')}</dd>` : ''}
         <dt>${C.numeroFiscalEtranger(c.matricule) ? 'N° fiscal' : 'MF / CIN'}</dt><dd>${c.matricule ? mfCoupable(c.matricule) : ailleurs ? '<span class="mu">sans matricule tunisien</span>' : '<span class="manque">à renseigner</span><small>ou son CIN pour un particulier</small>'}</dd></dl></div>
       <div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Ses conditions</b><span class="mu">reprises sur chaque pièce</span></div>
         <dl class="cf-dl"><dt>Retenue ${info('ed.withholding')}</dt><dd>${rsDit}</dd>
@@ -24015,7 +24098,7 @@
       return `<section class="al-g" data-al="${etat}"><div class="al-t"><h2>${titre} <span class="tab-n">${l.length}</span></h2>${aCocher.length > 1 ? `<button type="button" class="btn-lien" data-al-tout="${toutes ? '' : '1'}">${toutes ? 'Tout décocher' : 'Tout cocher'}</button>` : ''}<p class="small muted">${sous}</p></div>
         <div class="scroll-x"><table class="list"><thead><tr>${ecrit ? '<th class="cx"></th>' : ''}${montrees.map(k => `<th>${col(k).label}</th>`).join('')}<th>${etat === 'prepare' ? 'Le bon' : 'À livrer'}</th><th class="row-actions-h"></th></tr></thead><tbody>
         ${paged.rows.map(x => `<tr class="clickable" data-id="${h(x.piece.id)}">${ecrit ? `<td class="cx">${peut(x) ? `<label class="al-c"><input type="checkbox" data-al-x="${h(x.piece.id)}" ${coche(x) ? 'checked' : ''} aria-label="Préparer le bon de ${h(x.piece.number || 'cette commande')}"></label>` : ''}</td>` : ''}
-          ${montrees.map(k => `<td class="${k === 'client' ? '' : 'nw'}">${col(k).get(x.piece)}</td>`).join('')}<td class="al-d">${detail(x)}</td>${rowMenuCell(x.piece.id)}</tr>`).join('')}
+          ${montrees.map(k => `<td class="${k === 'client' ? '' : 'nw'}">${col(k).get(x.piece)}${k === 'client' && C.livraisonLue(x.piece.livraisonA) ? `<div class="small muted al-ou">Livrer à ${h(C.livraisonCourte(x.piece.livraisonA))}</div>` : ''}</td>`).join('')}<td class="al-d">${detail(x)}</td>${rowMenuCell(x.piece.id)}</tr>`).join('')}
         </tbody></table></div>${pagerBar(paged.pg, { noun: 'commande' })}</section>`;
     }).join('');
     // Rien de coché : ce n'est plus l'étape suivante, le bouton rend sa couleur et la phrase dit quoi faire.

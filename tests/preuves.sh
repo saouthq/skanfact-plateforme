@@ -4421,7 +4421,7 @@ prouver "la référence de la TTN qui ne part pas dans l'espace client" serveur/
   "'withholdingRate', 'lines', 'ttn'," "'withholdingRate', 'lines'," \
   "$QRE"
 prouver "le contenu du code QR qui ne part pas dans l'espace client" serveur/ventes/espace.ts \
-  "ttn: ['reference', 'qr'] }" "ttn: ['reference'] }" \
+  "ttn: ['reference', 'qr'], " "ttn: ['reference'], " \
   "$QRE"
 prouver "le code du dessin des QR retouché à la main" web/public/tiers/qrcode.js \
   "var qrcode = function() {" "var qrcode = function() { // retouché" \
@@ -41628,6 +41628,80 @@ prouver $'V65ZR — au téléphone, « Payer par virement » n\'a plus toute la 
   $'.la .la-ap-t > .btn { margin-left: 0; flex: 1 0 100%; }' $'' $'au téléphone : tout se touche, rien ne dépasse'
 prouver $'V65ZS — au doigt, « Compléter le RIB… » se rate' web/public/plateforme/liste.css \
   $'.modal #rm-deja, .modal .vi-lien { min-height: 44px; }' $'.modal #rm-deja { min-height: 44px; }' $'au téléphone : tout se touche, rien ne dépasse'
+
+# ── L'adresse de livraison d'un client (1.390.412 ; docs/livraisons.md) ──
+prouver $'V66A — la pièce garde des cases vides' modules/socle/moteur/core-2.js \
+  $'if (texteDe(a[k])) r[k] = texteDe(a[k]);' $'r[k] = texteDe(a[k]);' $'la pièce prend une copie, sans ses cases vides'
+prouver $'V66B — une adresse abîmée fait tomber la pièce' modules/socle/moteur/core-2.js \
+  $'return (Array.isArray(l) ? l : []).filter(a => a && a.id);' $'return l || [];' $'la pièce prend une copie, sans ses cases vides'
+prouver $'V66C — un nom sur place sans adresse s\'imprime' modules/socle/moteur/core-2.js \
+  $'return nom || adresse ? { nom, adresse, contact:' $'return true ? { nom, adresse, contact:' $'la pièce prend une copie, sans ses cases vides'
+prouver $'V66D — la ville s\'écrit deux fois' modules/socle/moteur/core-2.js \
+  $'adresse = adresseImprimee({ address: texteDe(l.adresse), city: texteDe(l.ville) });' $'adresse = [texteDe(l.adresse), texteDe(l.ville)].filter(Boolean).join(\'\\n\');' $'en une ligne, la ville une seule fois'
+prouver $'V66E — un avoir imprime l\'adresse du chantier' modules/socle/moteur/core-2.js \
+  $'const livre = LIVRABLES.includes(doc.type) ? livraisonLue(doc.livraisonA) : null;' $'const livre = livraisonLue(doc.livraisonA);' $'elle suit la pièce ; un avoir et un contrat ne livrent rien'
+prouver $'V66F — la proforma n\'imprime pas où livrer' modules/socle/moteur/core-2.js \
+  $'const LIVRABLES = [\'devis\', \'proforma\', \'commande\',' $'const LIVRABLES = [\'devis\', \'commande\',' $'elle suit la pièce ; un avoir et un contrat ne livrent rien'
+prouver $'V66G — la pièce en anglais dit « Adresse de livraison »' modules/socle/moteur/core-2.js \
+  $'deliverTo: \'Delivery address\'' $'deliverTo: \'Adresse de livraison\'' $'elle suit la pièce ; un avoir et un contrat ne livrent rien'
+prouver $'V66H — l\'adresse de livraison passe pour du code' modules/socle/moteur/core-2.js \
+  $'<div class="addr">${nl2br(livre.adresse)}</div>' $'<div class="addr">${livre.adresse}</div>' $'imprime tel quel, jamais comme du code'
+prouver $'V66I — deux chantiers, et la facture n\'en dit qu\'un' modules/socle/moteur/core-2.js \
+  $'if (!livraisonCommune(bons)) delete out.livraisonA;' $'' $'la même adresse s\'imprime, deux chantiers non'
+prouver $'V66J — le client voit l\'identifiant de l\'adresse' serveur/ventes/espace.ts \
+  $'livraisonA: [\'nom\', \'adresse\',' $'livraisonA: [\'adresseId\', \'nom\', \'adresse\',' $'le lien du client montre l\'adresse de sa pièce'
+prouver $'V66K — le lien du client ne dit plus où livrer' serveur/ventes/espace.ts \
+  $'  \'livraisonA\',\n' $'' $'le lien du client montre l\'adresse de sa pièce'
+prouver $'V66L — l\'adresse d\'une facture émise se change' serveur/v10/dossier.ts \
+  $'\'livraisonA\'' $'\'livraisonB\'' $'elle part avec l\'émission et ne se change'
+prouver $'V66M — une adresse sans nom entre dans la fiche' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!n.nom) return refus(\'#af input[name=nom]\',' $'if (false) return refus(\'#af input[name=nom]\',' $'la fiche du client tient ses autres adresses, et refuse'
+prouver $'V66N — une adresse vide entre dans la fiche' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!n.adresse && !n.ville) return refus(' $'if (false) return refus(' $'la fiche du client tient ses autres adresses, et refuse'
+prouver $'V66O — deux adresses portent le même nom' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (autres.some(x => x.id !== n.id && sansAccents(x.nom || \'\').trim() === sansAccents(n.nom)))' $'if (false)' $'la fiche du client tient ses autres adresses, et refuse'
+prouver $'V66P — un nom passe pour un téléphone' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (telephoneRefuse(n.telephone)) return refus(\'#af input[name=telephone]\'' $'if (false) return refus(\'#af input[name=telephone]\'' $'la fiche du client tient ses autres adresses, et refuse'
+prouver $'V66Q — quitter la fiche perd l\'adresse sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (champ.value !== JSON.stringify(adresses)) { champ.value = JSON.stringify(adresses); champ.dispatchEvent(new Event(\'change\', { bubbles: true })); }' $'' $'la fiche du client tient ses autres adresses, et refuse'
+prouver $'V66R — l\'adresse ajoutée ne s\'enregistre pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (adresses.length) c.adresses = adresses; else delete c.adresses;' $'' $'la fiche du client tient ses autres adresses, et refuse'
+prouver $'V66S — la dernière adresse retirée laisse une liste vide' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (adresses.length) c.adresses = adresses; else delete c.adresses;' $'c.adresses = adresses;' $'la fiche du client tient ses autres adresses, et refuse'
+prouver $'V66T — « Annuler » ne rend pas l\'adresse retirée' modules/socle/ecrans/entreprise/app-1.js \
+  $'() => { if (root.isConnected) { adresses = avant; dessinerAdresses(); } }' $'() => {}' $'la fiche du client tient ses autres adresses, et refuse'
+prouver $'V66U — modifier une adresse en ajoute une autre' modules/socle/ecrans/entreprise/app-1.js \
+  $'adresses = a ? adresses.map(x => (x.id === n.id ? n : x)) : [...adresses, n];' $'adresses = [...adresses, n];' $'la fiche du client tient ses autres adresses, et refuse'
+prouver $'V66V — un autre client garde le chantier de l\'ancien' modules/socle/ecrans/entreprise/app-1.js \
+  $'        delete doc.livraisonA;\n        toast(`L\'adresse' $'        toast(`L\'adresse' $'le devis la propose, elle suit jusqu\'à la facture ; un autre client la retire'
+prouver $'V66W — l\'adresse retirée ne se dit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'toast(`L\'adresse de livraison était celle' $'void (`L\'adresse de livraison était celle' $'le devis la propose, elle suit jusqu\'à la facture ; un autre client la retire'
+prouver $'V66X — « Son adresse » ne retire rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'else delete doc.livraisonA; if (fermer) fermer();' $'if (fermer) fermer();' $'le devis la propose, elle suit jusqu\'à la facture ; un autre client la retire'
+prouver $'V66Y — la facture du devis oublie le chantier' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (quote.livraisonA) inv.livraisonA = { ...quote.livraisonA };' $'' $'le devis la propose, elle suit jusqu\'à la facture ; un autre client la retire'
+prouver $'V66Z — la bulle de la facture parle d\'une autre pièce' modules/socle/ecrans/entreprise/app-1.js \
+  $'${isInv ? \'La facture reste au nom et à l\\\'adresse de sa fiche.\' : ' $'${false ? \'\' : ' $'le devis la propose, elle suit jusqu\'à la facture ; un autre client la retire'
+prouver $'V66ZA — un client à une adresse voit une étiquette de plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'(ailleurs.length || isDelivery || isCde)' $'(true)' $'un client à une seule adresse ne voit rien de plus'
+prouver $'V66ZB — le bon d\'un client à une adresse ne propose rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'(ailleurs.length || isDelivery || isCde)' $'(ailleurs.length)' $'un client à une seule adresse ne voit rien de plus'
+prouver $'V66ZC — l\'adresse neuve ne va pas sur la fiche' modules/socle/ecrans/entreprise/app-1.js \
+  $'cl.adresses = [...C.adressesDuClient(cl), a]; save(true); poser(a);' $'poser(a);' $'un client à une seule adresse ne voit rien de plus'
+prouver $'V66ZD — la fiche corrigée passe pour ce qui est écrit' modules/socle/ecrans/entreprise/app-1.js \
+  $'const prise = l ? toutes.find(a => a.id === l.adresseId && lue(a) === lue(l)) : null;' $'const prise = l ? toutes.find(a => a.id === l.adresseId) : null;' $'un client à une seule adresse ne voit rien de plus'
+prouver $'V66ZE — « À livrer » ne dit plus où' modules/socle/ecrans/entreprise/app-1.js \
+  $'k === \'client\' && C.livraisonLue(x.piece.livraisonA)' $'false' $'une pièce émise ne change plus ; qui lit ne choisit rien'
+prouver $'V66ZF — la facture émise ne dit plus où livrer' modules/socle/ecrans/entreprise/app-1.js \
+  $'${C.livraisonLue(doc.livraisonA) ? ligne(\'Livraison\',' $'${false ? ligne(\'Livraison\',' $'une pièce émise ne change plus ; qui lit ne choisit rien'
+prouver $'V66ZG — qui lit se voit proposer une adresse neuve' modules/socle/ecrans/entreprise/app-1.js \
+  $'${enLecture(\'clients\') ? \'\' : `<button type="button" class="pop-plus" id="pop-lv-nv">' $'${false ? \'\' : `<button type="button" class="pop-plus" id="pop-lv-nv">' $'une pièce émise ne change plus ; qui lit ne choisit rien'
+prouver $'V66ZH — un long nom élargit toute la pièce au téléphone' web/public/plateforme/piece.css \
+  $'cursor: pointer; white-space: nowrap; max-width: 100%; }' $'cursor: pointer; white-space: nowrap; }' $'même avec une très longue adresse'
+prouver $'V66ZI — au doigt, « Nouvelle adresse » se rate' web/public/plateforme/piece.css \
+  $'@media (max-width: 760px) { .ed-pop button.pop-plus { min-height: 44px; } }' $'' $'même avec une très longue adresse'
+prouver $'V66ZJ — ajoutée, le bouton passe sous le pied de la fenêtre' modules/socle/ecrans/entreprise/app-1.js \
+  $'dessinerAdresses(); $(\'#cf-adr-plus\', root).scrollIntoView({ block: \'nearest\' }); });' $'dessinerAdresses(); });' $'même avec une très longue adresse'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

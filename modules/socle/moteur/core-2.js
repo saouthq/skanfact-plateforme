@@ -5293,6 +5293,7 @@
     out.subject = objets.join(' ; ');
     out.reference = refs.join(', ');
     out.bonsLivraison = bons.map(b => ({ id: b.id, number: b.number || '' }));
+    if (!livraisonCommune(bons)) delete out.livraisonA;
     delete out.hidePrices;
     return out;
   }
@@ -6663,6 +6664,36 @@
     if (pays && !y(pays)) adresse += (adresse ? '\n' : '') + pays;
     return adresse;
   }
+  // ── (1.390.412) L'adresse de livraison ──────────────────────────────────────────────────────────────────────────
+  // L'adresse de la fiche est celle du siège, et de la facture. Un client peut en avoir d'autres (un chantier, une agence, un
+  // dépôt) : `client.adresses`. La pièce garde une COPIE de celle qu'on choisit (`livraisonA`) : la fiche change, la pièce non.
+  const LIVRABLES = ['devis', 'proforma', 'commande', 'livraison', 'facture'];
+  const texteDe = v => String(v == null ? '' : v).trim();
+  function adressesDuClient(client) {
+    const l = (client || {}).adresses;
+    return (Array.isArray(l) ? l : []).filter(a => a && a.id);
+  }
+  function copieDeLAdresse(a) {
+    const r = { adresseId: a.id };
+    ['nom', 'adresse', 'ville', 'contact', 'telephone'].forEach(k => { if (texteDe(a[k])) r[k] = texteDe(a[k]); });
+    return r;
+  }
+  // Ce qui s'en lit : son nom, l'adresse et sa ville (écrite une seule fois, comme celle du siège), qui appeler sur place.
+  function livraisonLue(l) {
+    if (!l || typeof l !== 'object') return null;
+    const nom = texteDe(l.nom), adresse = adresseImprimee({ address: texteDe(l.adresse), city: texteDe(l.ville) });
+    return nom || adresse ? { nom, adresse, contact: [texteDe(l.contact), texteDe(l.telephone).replace(/ /g, '\u00a0')].filter(Boolean).join(' · ') } : null;
+  }
+  // En une ligne : « Chantier, route de La Marsa, La Marsa ».
+  function livraisonCourte(l) {
+    const x = livraisonLue(l);
+    return x ? [x.nom, ...x.adresse.split('\n').map(texteDe)].filter(Boolean).join(', ') : '';
+  }
+  // Plusieurs bons, une facture : la même adresse partout s'imprime sur elle ; deux chantiers, aucune (les bons qu'elle cite les disent).
+  function livraisonCommune(pieces) {
+    const l = (pieces || []).map(p => livraisonCourte(p.livraisonA));
+    return l.length && l[0] && l.every(x => x === l[0]) ? pieces[0].livraisonA : null;
+  }
   // (1.390.392, Y28) L'identité d'une facture ou d'un avoir est celle du jour de son émission : le client qui déménage, le téléphone
   // ou le slogan qu'on change ne réécrivent pas une pièce partie (« Un numéro ne désigne jamais deux contenus »). Le serveur la
   // range dans la pièce en l'émettant (`identiteALEmission`) ; tout ce qui imprime la lit par `identiteDeLaPiece`. Ce qui fait un
@@ -7186,7 +7217,7 @@
     fr: {
       devis: 'Devis', facture: 'Facture', avoir: 'Avoir', issuedF: 'Émise le', issued: 'Émis le', dueBy: 'À régler avant le', payOnReceipt: 'À régler à réception', validUntil: 'Valable jusqu\'au',
       deposit: 'Acompte', depositOf: '% du devis', depositAmountOf: 'TTC du devis', balance: 'Solde', balanceOf: 'du devis', afterQuote: 'Suite au devis', reference: 'Référence', cancels: 'Annule / rectifie',
-      billedTo: 'Facturé à', preparedFor: 'Préparé pour', client: 'Client', subject: 'Objet', designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unit. HT', vat: 'TVA', lineTotal: 'Total HT', lineDiscount: 'Remise', exportMention: 'Vente à l\'exportation : exonérée de TVA (art. 18 du code de la TVA), sans droit de timbre.',
+      billedTo: 'Facturé à', preparedFor: 'Préparé pour', client: 'Client', deliverTo: 'Adresse de livraison', subject: 'Objet', designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unit. HT', vat: 'TVA', lineTotal: 'Total HT', lineDiscount: 'Remise', exportMention: 'Vente à l\'exportation : exonérée de TVA (art. 18 du code de la TVA), sans droit de timbre.',
       payment: 'Règlement', bank: 'Banque', rib: 'RIB', motif: 'Motif', creditText: (n, nom) => `Cet avoir vient en déduction de ${nom || 'la facture'} ${n}`, creditFreeText: 'Cet avoir n\'est rattaché à aucune facture : il est à valoir sur une prochaine facture, ou remboursé', conditions: 'Conditions', validText: d => `Devis valable jusqu'au ${d}.`,
       subtotal: 'Total HT', discount: 'Remise', netHT: 'Net HT', on: 'sur', stamp: 'Timbre fiscal', totalTTC: 'Total TTC', withholding: 'Retenue à la source', exoRS: (n, d) => `Exonéré de la retenue à la source${n ? ` — attestation n°\u00a0${n}` : ''}, valable jusqu'au ${d}.`, netToPay: 'Net à payer', creditAmount: 'Montant de l\'avoir',
       wordsInvoice: 'Arrêtée la présente facture à la somme de', wordsFees: 'Arrêtée la présente note d\'honoraires à la somme de', wordsCredit: 'Arrêté le présent avoir à la somme de', wordsQuote: 'Arrêté le présent devis à la somme de', wordsDoc: 'Arrêté le présent document à la somme de',
@@ -7207,7 +7238,7 @@
     en: {
       devis: 'Quote', facture: 'Invoice', avoir: 'Credit note', issuedF: 'Issued on', issued: 'Issued on', dueBy: 'Due by', payOnReceipt: 'Payable on receipt', validUntil: 'Valid until',
       deposit: 'Deposit', depositOf: '% of quote', depositAmountOf: 'incl. VAT, of quote', balance: 'Balance', balanceOf: 'of quote', afterQuote: 'Following quote', reference: 'Reference', cancels: 'Cancels / corrects',
-      billedTo: 'Billed to', preparedFor: 'Prepared for', client: 'Client', subject: 'Subject', designation: 'Description', qty: 'Qty', unitPrice: 'Unit price', vat: 'VAT', lineTotal: 'Total excl. VAT', lineDiscount: 'Disc.', exportMention: 'Export sale: exempt from VAT (art. 18 of the Tunisian VAT code), no stamp duty.',
+      billedTo: 'Billed to', preparedFor: 'Prepared for', client: 'Client', deliverTo: 'Delivery address', subject: 'Subject', designation: 'Description', qty: 'Qty', unitPrice: 'Unit price', vat: 'VAT', lineTotal: 'Total excl. VAT', lineDiscount: 'Disc.', exportMention: 'Export sale: exempt from VAT (art. 18 of the Tunisian VAT code), no stamp duty.',
       payment: 'Payment', bank: 'Bank', rib: 'Account (RIB)', motif: 'Reference', creditText: (n, nom) => `This credit note is deducted from ${nom || 'invoice'} ${n}`, creditFreeText: 'This credit note is not attached to any invoice: it may be applied to a future invoice, or refunded', conditions: 'Terms', validText: d => `This quote is valid until ${d}.`,
       subtotal: 'Subtotal excl. VAT', discount: 'Discount', netHT: 'Net excl. VAT', on: 'on', stamp: 'Stamp duty', stampDeclared: 'paid on declaration', totalTTC: 'Total incl. VAT', withholding: 'Withholding tax', exoRS: (n, d) => `Exempt from withholding tax${n ? ` — certificate no.\u00a0${n}` : ''}, valid until ${d}.`, netToPay: 'Amount due', creditAmount: 'Credit amount',
       wordsInvoice: 'Total amount in words:', wordsFees: 'Total amount in words:', wordsCredit: 'Total amount in words:', wordsQuote: 'Total amount in words:', wordsDoc: 'Total amount in words:',
@@ -7410,6 +7441,7 @@
 
     const contact = [company.phone, company.email, company.website].filter(Boolean).map(escapeHtml).join('<br>');
     // (issue 15 V-10) Un client à l'étranger a un numéro fiscal, pas un « MF / CIN » : il s'écrit tel quel.
+    const livre = LIVRABLES.includes(doc.type) ? livraisonLue(doc.livraisonA) : null;
     const clientContact = [cl.contact ? escapeHtml(cl.contact) : '', cl.matricule ? (((paysEtranger(cl) || (cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || 'DT'))) && !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId : L.mfCin) + ' ' + escapeHtml(matriculeLisible(cl.matricule)) : '', cl.phone ? escapeHtml(cl.phone) : '', cl.email ? escapeHtml(cl.email) : ''].filter(Boolean).join('<br>');
     // Pied de page légal : le texte libre s'il est rempli, sinon composé du nom et du matricule
     // (1.390.388, Y8) Le slogan et le pied ont leur version anglaise ; vide, celle des pièces en français s'imprime.
@@ -7478,6 +7510,8 @@
   .party .pname { font-size: 11pt; font-weight: 700; margin-bottom: .8mm; }
   .party .addr { color: #4b5563; }
   .party .more { color: #8b95a3; font-size: 9pt; margin-top: 1mm; }
+  .party .livre { margin-top: 4mm; }
+  .party .livre .pname { font-size: 10pt; }
 
   table.lines { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 4mm; }
   table.lines thead th { font-size: 7pt; text-transform: uppercase; letter-spacing: 1.5px; color: #6b7684; font-weight: 700; text-align: left; padding: 2.4mm 3mm; background: ${tint(.09)}; }
@@ -7589,6 +7623,7 @@
   .page.dense .inner { padding-top: 3mm; }
   .page.dense .parties { gap: 8mm; }
   .page.dense .party .addr, .page.dense .party .more { line-height: 1.3; }
+  .page.compact .party .livre, .page.dense .party .livre { margin-top: 2.5mm; }
   .page.dense table.lines { margin-top: 2.5mm; }
   .page.dense table.lines thead th { padding: 1.8mm 3mm; }
   .page.dense table.lines tbody td { padding: 1.1mm 3mm; }
@@ -7670,6 +7705,7 @@
         <div class="pname">${escapeHtml(cl.name || (estTicket(doc) ? CLIENT_COMPTOIR : ''))}</div>
         ${adresseImprimee(cl) ? `<div class="addr">${nl2br(adresseImprimee(cl))}</div>` : ''}
         ${clientContact ? `<div class="more">${clientContact}</div>` : ''}
+        ${livre ? `<div class="livre"><span class="k">${L.deliverTo}</span>${livre.nom ? `<div class="pname">${escapeHtml(livre.nom)}</div>` : ''}${livre.adresse ? `<div class="addr">${nl2br(livre.adresse)}</div>` : ''}${livre.contact ? `<div class="more">${escapeHtml(livre.contact)}</div>` : ''}</div>` : ''}
       </div>
       ${doc.subject ? `<div class="party"><span class="k">${L.subject}</span><div class="pname" style="font-weight:600;font-size:10.5pt">${escapeHtml(dit(doc.subject))}</div></div>` : ''}
     </div>
@@ -9795,7 +9831,7 @@
     numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
-    tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
+    tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,

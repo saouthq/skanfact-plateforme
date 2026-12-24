@@ -57,9 +57,9 @@ export class Conflit extends Perimee {
 // son motif imprimé (le reste, ses règlements, ses relances, ses justificatifs, suit sa vie). Une
 // facture émise ne s'annule pas : un avoir total la solde, et « annulée » se déduit (01 § 7). Les bons
 // de livraison qu'une facture regroupe (brique 86) s'impriment sur elle et décident que le stock ne
-// sort pas une seconde fois : ils sont scellés avec elle.
+// sort pas une seconde fois : ils sont scellés avec elle. L'adresse de livraison aussi (1.390.412) : elle s'imprime.
 const PIECES_LEGALES = ['facture', 'avoir'];
-const SCELLE = ['type', 'number', 'date', 'clientId', 'currency', 'exchangeRate', 'lines', 'discountRate', 'discountAmount', 'discountOn', 'withholdingRate', 'applyStamp', 'bonsLivraison', 'stampFee', 'creditOf', 'creditReason', 'prixTtc', 'export', 'seuilRetenue', 'passage', 'fodecRate', 'calcul', 'factureDuTicket'];
+const SCELLE = ['type', 'number', 'date', 'clientId', 'currency', 'exchangeRate', 'lines', 'discountRate', 'discountAmount', 'discountOn', 'withholdingRate', 'applyStamp', 'bonsLivraison', 'stampFee', 'creditOf', 'creditReason', 'prixTtc', 'export', 'seuilRetenue', 'passage', 'fodecRate', 'calcul', 'factureDuTicket', 'livraisonA'];
 // Le statut d'une pièce émise, tel que la v10 l'écrit (STATUSES de core.js).
 const STATUT_EMISE: Record<string, string> = { facture: 'envoyée', avoir: 'émis' };
 const emise = (d: Json | null) => !!d && typeof d.number === 'string' && d.number !== '' && d.status !== 'brouillon';

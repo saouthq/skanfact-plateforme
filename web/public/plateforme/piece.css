@@ -460,8 +460,9 @@
 .ed-ech:disabled { cursor: default; background: transparent; }
 
 /* Les étiquettes (langue, devise, retenue, timbre, dépôt, affaire, référence) */
-.etq { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--sb-trait); background: var(--sb-papier); font: inherit; font-size: 12.5px; color: var(--sb-gris); cursor: pointer; white-space: nowrap; }
-.etq b { color: var(--sb-encre); font-weight: 600; }
+.etq { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--sb-trait); background: var(--sb-papier); font: inherit; font-size: 12.5px; color: var(--sb-gris); cursor: pointer; white-space: nowrap; max-width: 100%; }
+/* (1.390.412) Un nom trop long pour l'écran (un chantier, une affaire) se coupe dans son étiquette : il élargissait toute la pièce au téléphone. */
+.etq b { color: var(--sb-encre); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .etq:hover:not(:disabled) { border-color: var(--sb-trait-fort); color: var(--sb-encre); }
 .etq.vide { border-style: dashed; }
 .etq.chg { border-color: color-mix(in srgb, var(--sb-sarcelle) 50%, var(--sb-trait)); background: var(--sb-doux); color: var(--sb-doux-texte); }
@@ -470,7 +471,7 @@
 .etq.ko b { color: var(--sb-rouge-texte); }
 .etq:disabled { cursor: default; opacity: 1; }
 .etq[aria-expanded="true"] { border-color: var(--sb-sarcelle); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-sarcelle) 15%, transparent); }
-.ed-puces { gap: 6px; }
+.ed-puces { gap: 6px; min-width: 0; }
 
 /* Les bulles qui s'ouvrent sous une étiquette, l'échéance, Modèle, Texte prêt */
 .ed-pop { position: fixed; z-index: 60; width: 360px; max-width: calc(100vw - 16px); max-height: min(70vh, 560px); overflow: auto; background: var(--sb-papier); color: var(--sb-encre); border: 1px solid var(--sb-trait); border-radius: 14px; box-shadow: var(--sb-ombre-pop); padding: 14px; display: grid; gap: 10px; font-size: 13.5px; }
@@ -667,6 +668,7 @@
 .ed-pop .pop-choix-mode > span { flex-basis: 100%; font-size: 12.5px; color: var(--sb-gris); }
 .ed-pop button.pop-plus { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 2px 2px; border: 0; border-top: 1px solid var(--sb-trait); background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--sb-sarcelle-texte); cursor: pointer; text-align: start; }
 .ed-pop button.pop-plus:hover { color: var(--sb-encre); }
+@media (max-width: 760px) { .ed-pop button.pop-plus { min-height: 44px; } }
 
 /* Au téléphone (le lot 4f fera la feuille d'une ligne) : la désignation sur toute la largeur, les chiffres dessous, rien ne déborde */
 @media (max-width: 760px) {

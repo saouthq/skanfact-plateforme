@@ -51,13 +51,15 @@ export const CHAMPS_PIECE = [
   'identite',
   // (1.390.396) L'avoir d'un ticket facturé cite sa facture, et porte son client.
   'factureDuTicket',
+  // (1.390.412) L'adresse de livraison choisie sur la pièce ; les autres adresses de sa fiche ne partent pas.
+  'livraisonA',
 ] as const;
 // La remise d'une ligne (`discount`), sa FODEC (`fodec`), et les titres de section (`kind`) : au calcul aussi. `ligneTicket` :
 // l'avoir d'un ticket (un client en compte le reçoit) dit « ticket », et ne porte pas la mention du timbre.
 export const CHAMPS_LIGNE = ['label', 'description', 'qty', 'unit', 'unitPrice', 'vatRate', 'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket'] as const;
 // Ce qu'une pièce imprime de l'acompte, du solde d'un devis, de l'exonération de retenue figée, et de la
 // facture électronique acceptée par la TTN (sa référence et le contenu de son code QR, brique 83).
-export const SOUS_CHAMPS = { deposit: ['percent', 'montant', 'quoteNumber'], settles: ['quoteNumber'], exonerationRS: ['numero', 'au'], ttn: ['reference', 'qr'] } as const;
+export const SOUS_CHAMPS = { deposit: ['percent', 'montant', 'quoteNumber'], settles: ['quoteNumber'], exonerationRS: ['numero', 'au'], ttn: ['reference', 'qr'], livraisonA: ['nom', 'adresse', 'ville', 'contact', 'telephone'] } as const;
 
 type Objet = Record<string, unknown>;
 const objet = (o: unknown): o is Objet => !!o && typeof o === 'object' && !Array.isArray(o);
