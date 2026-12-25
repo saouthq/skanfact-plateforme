@@ -310,7 +310,14 @@
 .msg-menu-ancre { position: relative; flex: none; }
 .msg-menu {
   position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: 290px; padding: 6px; border: 1px solid var(--border); border-radius: 12px;
-  background: var(--panel); box-shadow: 0 10px 30px rgba(20, 40, 60, .16); display: flex; flex-direction: column;
+  background: var(--panel); box-shadow: 0 10px 30px rgba(20, 40, 60, .16); display: flex; flex-direction: column; overflow-y: auto;
+}
+.msg-menu > * { flex: none; }
+/* (1.390.432) Au doigt, une feuille au bas de l'écran, comme les autres menus : la boîte d'une tablette couchée coupait les derniers gestes. */
+@media (max-width: 760px), (pointer: coarse) {
+  .msg-menu { position: fixed; inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px)) 8px; width: auto; max-width: 560px; margin-inline: auto; max-height: 72vh; z-index: 450; padding: 8px; border-radius: 16px;
+    box-shadow: 0 -10px 40px rgba(20, 40, 60, .28); }
+  .msg-menu-e { min-height: 44px; }
 }
 .msg-menu-titre { padding: 6px 10px 4px; font-size: 12px; color: var(--muted); }
 .msg-menu-e { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }

@@ -1592,7 +1592,7 @@ window.SkanCaisse = function (o) {
         // La ligne qu'on vient de scanner reste sous les yeux, même au-delà de ce que la zone montre.
         const z = $('#cs-zone'), tr = s.vise != null && z ? $$('.ct-ligne', z)[s.vise] : null;
         if (tr) { const bas = tr.offsetTop + tr.offsetHeight; if (bas > z.scrollTop + z.clientHeight) z.scrollTop = bas - z.clientHeight; }
-        else if (z && z.clientHeight < 40) z.scrollTop = z.scrollHeight;   // (1.390.429) replié, une seule ligne se lit : la dernière
+        else if (z && !s.ticketOuvert && window.matchMedia('(max-width: 760px)').matches) z.scrollTop = z.scrollHeight;   // (1.390.429) replié, une ligne se lit (trois sur un écran haut) : les dernières
         s.vise = null;
         garderLaVente();
         ecranClient(s.panier.length ? 'vente' : 'repos');

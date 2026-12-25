@@ -5194,16 +5194,16 @@
       const rsSubies = C.round3(pays.reduce((s, r) => s + (r.rs || 0), 0) + (q ? 0 : C.retenuesDeLaPeriode(data, company(), p, 'ventes').regularisations));
       const avecRsSubie = pays.some(r => Math.abs(r.rs || 0) > 0.0005);
       const journalCols = [
-        { key: 'date', label: 'Date', asc: true, val: r => r.date || '', get: r => C.fmtDate(r.date) },
-        { key: 'number', label: 'Numéro', asc: true, val: r => r.number || '', get: r => `<strong>${h(r.number)}</strong>${marqueJustif(C.justificatifsDe(data, { source: 'vente', docId: r.id }))}${r.type === 'avoir' ? `<div class="small muted">avoir · ${h(r.creditOfNumber)}</div>` : ''}` },
-        { key: 'client', label: 'Client', asc: true, val: r => (r.client || '').toLowerCase(), get: r => `${h(r.client)}<div class="small muted">${h(r.subject)}</div>` },
+        { key: 'date', label: 'Date', serre: true, asc: true, val: r => r.date || '', get: r => C.fmtDate(r.date) },
+        { key: 'number', label: 'Numéro', cls: 'nw', deb: r => C.fmtDate(r.date), asc: true, val: r => r.number || '', get: r => `<strong>${h(r.number)}</strong>${marqueJustif(C.justificatifsDe(data, { source: 'vente', docId: r.id }))}${r.type === 'avoir' ? `<div class="small muted">avoir · ${h(r.creditOfNumber)}</div>` : ''}` },
+        { key: 'client', label: 'Client', deb: r => C.statusLabel(r.status, r.type) || '', asc: true, val: r => (r.client || '').toLowerCase(), get: r => `${h(r.client)}<div class="small muted">${h(r.subject)}</div>` },
         { key: 'ht', label: 'HT', r: true, val: r => r.ht, get: r => montantCompta(r.ht) },
         { key: 'tva', label: 'TVA', r: true, val: r => r.tva, get: r => montantCompta(r.tva) },
         ...(allRows.some(r => r.fodec) ? [{ key: 'fodec', label: 'FODEC', r: true, val: r => r.fodec || 0, get: r => r.fodec ? montantCompta(r.fodec) : '—' }] : []),
         { key: 'ttc', label: 'TTC', r: true, val: r => r.ttc, get: r => montantCompta(r.ttc) },
         { key: 'rs', label: 'Retenue', r: true, val: r => r.rs, get: r => r.rs ? montantCompta(r.rs) : '—' },
         { key: 'net', label: 'Net', r: true, val: r => r.net, get: r => montantCompta(r.net) },
-        { key: 'status', label: 'Statut', asc: true, val: r => r.status || '', get: r => badge(r.status) }
+        { key: 'status', label: 'Statut', serre: true, asc: true, val: r => r.status || '', get: r => badge(r.status) }
       ];
       const payCols = [
         { key: 'date', label: 'Date', asc: true, val: r => r.date || '', get: r => C.fmtDate(r.date) },
@@ -5245,7 +5245,7 @@
           <div class="inline mb"><button class="btn" id="exp-journal">Exporter en CSV</button><button class="btn" id="exp-pdfs">Exporter tous les PDF de la période</button><button class="btn" id="exp-dossier">Le dossier du mois (pièces seules)…</button><button class="btn${messagerieVue && messagerieVue.cabinet ? '' : ' btn-primary'}" id="exp-comptable">${messagerieVue && messagerieVue.cabinet ? 'Envoyer par e-mail…' : 'Envoyer au comptable…'}</button>${info('compta.comptable')}</div>
           ${messagerieVue && messagerieVue.cabinet ? '<p class="small muted mb" id="exp-cabinet-lit">Ton cabinet lit ces ventes en direct : il n\'y a rien à lui envoyer. Ce bouton sert à les envoyer à quelqu\'un d\'autre, par e-mail.</p>' : ''}
           ${rows.length ? `<div class="scroll-x" id="j-wrap"><table class="list compact sortable"><thead>${sortHead(journalCols, comptaState.journal.sort)}</thead><tbody>
-            ${jPage.rows.map(r => `<tr class="clickable" data-id="${r.id}">${journalCols.map(c => `<td class="${c.r ? 'r nw' : ''}">${c.get(r)}</td>`).join('')}</tr>`).join('')}
+            ${jPage.rows.map(r => `<tr class="clickable" data-id="${r.id}">${journalCols.map(c => caseListe(c, r)).join('')}</tr>`).join('')}
           </tbody></table></div>${pagerBar(jPage.pg, { noun: 'document' })}` : '<div class="empty">Aucune facture émise sur cette période.</div>'}
         </div>
         <div class="panel"><h2>Encaissements — ${h(periodLabel())}</h2>

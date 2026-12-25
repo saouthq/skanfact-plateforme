@@ -5000,10 +5000,15 @@
   }
   // En-têtes cliquables. Une colonne triable porte toujours un repère « ⇅ » : sans lui, personne ne devine
   // que l'en-tête est un bouton (remarque de Skander).
+  // (1.390.432) À la tablette debout (tablette.css), une colonne `serre` se replie et une autre la dit sous son texte (`deb`) : la colonne
+  // des montants, la dernière, sortait de l'écran. À la souris et à l'ordinateur, rien ne change.
+  const caseListe = (c, r) => `<td class="${c.r ? 'r nw' : ''}${c.cls ? ' ' + c.cls : ''}${c.serre ? ' deb-non' : ''}"${c.deb ? ` data-dit-deb="${h(c.deb(r))}"` : ''}>${c.get(r)}</td>`;
+  // Un montant dont le « DT » se tait à la tablette, dans ces mêmes tableaux.
+  const argentT = (n, cur) => C.money(n, cur).replace(/\u00a0DT$/, '<span class="u-dt">\u00a0DT</span>');
   function sortHead(cols, sort, extra) {
     return `<tr>${cols.map(c => {
       const on = sort && sort.key === c.key;
-      const cls = [c.r ? 'r' : '', c.th || '', c.val ? 'sortable-h' : '', on ? 'sorted' : ''].filter(Boolean).join(' ');
+      const cls = [c.r ? 'r' : '', c.th || '', c.serre ? 'deb-non' : '', c.val ? 'sortable-h' : '', on ? 'sorted' : ''].filter(Boolean).join(' ');
       const attrs = c.val ? ` data-sort="${h(c.key)}" title="Trier par ${h(c.label)}" role="button" tabindex="0"` : '';
       const mark = c.val ? `<span class="sort-ar">${on ? (sort.dir === 'asc' ? '↑' : '↓') : '⇅'}</span>` : '';
       // Un en-tête de colonne peut porter sa bulle (7.0.0). C'est là que vivent presque toutes les
@@ -5435,9 +5440,10 @@
     const amountOf = montantDeListe;
     const restOf = d => d.type === 'facture' && d.status !== 'brouillon' ? balance(d).remaining : null;
     const cols = [
-      { key: 'number', label: 'Numéro', cls: 'nw', val: d => (d.number ? '1' : '0') + (d.number || ''), get: d => `<strong>${d.number ? h(d.number) : '<span class="muted">Brouillon</span>'}</strong>${marqueJustif(d.attachments)}${justifTrouve(d.attachments, opts.q && opts.q())}` },
+      { key: 'number', label: 'Numéro', cls: 'nw', deb: d => [opts.extra || opts.quotes || opts.contrat ? '' : C.docLabel(d.type, company()), opts.hideClient && !opts.contrat ? d.subject : ''].filter(Boolean).join(' · '),
+        val: d => (d.number ? '1' : '0') + (d.number || ''), get: d => `<strong>${d.number ? h(d.number) : '<span class="muted">Brouillon</span>'}</strong>${marqueJustif(d.attachments)}${justifTrouve(d.attachments, opts.q && opts.q())}` },
       opts.hideClient
-        ? { key: 'subject', label: 'Objet', asc: true, val: d => (d.subject || '').toLowerCase(), get: d => h(d.subject || '') || '<span class="muted">—</span>' }
+        ? { key: 'subject', label: 'Objet', serre: true, asc: true, val: d => (d.subject || '').toLowerCase(), get: d => h(d.subject || '') || '<span class="muted">—</span>' }
         : { key: 'client', label: 'Client', asc: true, val: d => nomClientPiece(d).toLowerCase(), get: d => `${h(nomClientPiece(d))}${d.subject ? `<div class="small muted">${h(d.subject)}</div>` : ''}` },
       { key: 'date', label: 'Date', val: d => d.date || '', get: d => C.fmtDate(d.date) },
       // (1.390.405) La livraison promise au client, sur les bons de commande dont un au moins en porte une. Une commande sans
@@ -5457,7 +5463,7 @@
           : { key: 'reference', label: 'Référence', asc: true, val: d => (d.reference || '').toLowerCase(), get: d => h(d.reference || '') || '<span class="muted">—</span>' })
         : opts.quotes
           ? { key: 'due', label: 'Valable jusqu\'au', val: d => d.dueDate || '', get: d => C.fmtDate(d.dueDate) }
-          : { key: 'type', label: 'Type', asc: true, val: d => d.type, get: d => C.docLabel(d.type, company()) },
+          : { key: 'type', label: 'Type', serre: true, asc: true, val: d => d.type, get: d => C.docLabel(d.type, company()) },
       { key: 'status', label: 'Statut', val: d => effStatus(d), get: d => `${statusBadge(d)}${d.type === 'devis' ? dejaFacture(d) : ''}${company().efacture === true && (d.type === 'facture' || d.type === 'avoir') && d.number && !d.ticket ? `<span class="ttn-etat" data-ttn="${h(d.id)}"></span>` : ''}` },
       // Le tri compare des montants CONVERTIS (10.14.1, DEV-15) : trier 952,30 € après 2 000 DT
       // classait une facture de 3 190 DT derrière une de 2 000. L'affichage reste dans la devise de la pièce.
@@ -5565,7 +5571,7 @@
         ${sortHead(opts.onSort ? cols : cols.map(c => ({ ...c, val: null })), opts.sort, '<th class="row-actions-h"></th>')}
       </thead><tbody>
       ${paged.rows.map(d => `<tr class="clickable" data-id="${d.id}">
-        ${cols.map(c => `<td class="${c.r ? 'r nw' : ''}${c.cls ? ' ' + c.cls : ''}">${c.get(d)}</td>`).join('')}
+        ${cols.map(c => caseListe(c, d)).join('')}
         ${rowMenuCell(d.id)}</tr>`).join('')}
     </tbody>${opts.noFoot ? '' : `<tfoot><tr>
       <td colspan="${Math.max(1, cols.length - (opts.quotes ? 1 : 2))}">${pl(sorted.length, 'document')} · ${melange ? (emises.length ? 'factures et avoirs émis : ' : 'factures et avoirs : ') : ''}${C.money(totalHT, cur)} HT${mixed ? ` <span class="muted">(devises étrangères converties en ${h(cur)})</span>` : ''}</td>
@@ -15565,7 +15571,7 @@
         const foot = opts.foot ? opts.foot(kept, all) : '';
         $('.rows', wrap).innerHTML = kept.length
           ? `<table class="list sortable"><thead>${sortHead(cols, state.sort, '<th class="row-actions-h"></th>')}</thead><tbody>
-              ${page.map(r => `<tr${opts.ouvrir ? ` class="clickable" data-ouvrir="${h(r.id)}"` : ''}>${cols.map(c => `<td class="${c.r ? 'r nw' : ''}${c.cls ? ' ' + c.cls : ''}">${c.get(r)}</td>`).join('')}${rowMenuCell(r.id)}</tr>`).join('')}
+              ${page.map(r => `<tr${opts.ouvrir ? ` class="clickable" data-ouvrir="${h(r.id)}"` : ''}>${cols.map(c => caseListe(c, r)).join('')}${rowMenuCell(r.id)}</tr>`).join('')}
             </tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table>${pagerBar(pg, { noun: opts.noun, grandTotal: all.length })}`
           : `<div class="empty">${state.q ? 'Rien ne correspond à cette recherche.' : h(opts.empty)}</div>`;
         const note = $('.f-note', wrap);
@@ -15596,23 +15602,23 @@
       // 10.12.0 — une prestation que l'assistant a posée le DIT : « Ajuster les prix de ton
       // catalogue » envoyait ici, et rien ne distinguait les exemples des tarifs décidés. Le repère
       // part à l'enregistrement de la fiche (`catalogForm`).
-      { key: 'label', label: 'Désignation', asc: true, val: c => c.label.toLowerCase(), get: c => `<strong>${h(c.label)}</strong>${c.archived ? ` <span class="badge" title="Archivé le ${h(C.fmtDate(c.archived))} : il ne se vend plus">archivé</span>` : ''}${c.fromSetup ? ' <span class="badge" title="Proposée par l’assistant : mets ton prix et enregistre-la pour qu’elle devienne la tienne.">exemple</span>' : ''}<div class="small muted">${h(c.description || '')}</div>` },
-      { key: 'price', label: 'P.U. HT', r: true, val: c => Number(c.unitPrice) || 0, get: c => C.money(c.unitPrice, cur) },
+      { key: 'label', label: 'Désignation', deb: c => `${C.uniteDite(c.unit)} · TVA ${C.assujettiTVA(company()) ? c.vatRate : 0} %`, asc: true, val: c => c.label.toLowerCase(), get: c => `<strong>${h(c.label)}</strong>${c.archived ? ` <span class="badge" title="Archivé le ${h(C.fmtDate(c.archived))} : il ne se vend plus">archivé</span>` : ''}${c.fromSetup ? ' <span class="badge" title="Proposée par l’assistant : mets ton prix et enregistre-la pour qu’elle devienne la tienne.">exemple</span>' : ''}<div class="small muted">${h(c.description || '')}</div>` },
+      { key: 'price', label: 'P.U. HT', r: true, val: c => Number(c.unitPrice) || 0, get: c => argentT(c.unitPrice, cur) },
       // (1.387.66, ENTACHATS-5) Le coût d'un article suivi qui a du stock est son coût moyen (celui de sa fiche de stock) :
       // le catalogue montrait le coût saisi, et une autre marge que le stock. Le survol dit lequel on lit.
-      ...(!voitCouts() ? [] : [{ key: 'cost', label: 'Coût', r: true, val: c => coutCat(c).cout, get: c => { const k = coutCat(c); return k.cout ? `<span${k.source === 'moyen' ? ` title="Coût moyen de ce qui est en stock${k.fiche && Math.abs(k.fiche - k.cout) > 0.0005 ? ` (coût saisi sur la fiche : ${h(C.money(k.fiche, cur))})` : ''}"` : ''}>${C.money(k.cout, cur)}${k.source === 'moyen' ? ' <span class="muted small">moyen</span>' : ''}</span>` : '<span class="muted">—</span>'; } },
+      ...(!voitCouts() ? [] : [{ key: 'cost', label: 'Coût', r: true, val: c => coutCat(c).cout, get: c => { const k = coutCat(c); return k.cout ? `<span${k.source === 'moyen' ? ` title="Coût moyen de ce qui est en stock${k.fiche && Math.abs(k.fiche - k.cout) > 0.0005 ? ` (coût saisi sur la fiche : ${h(C.money(k.fiche, cur))})` : ''}"` : ''}>${argentT(k.cout, cur)}${k.source === 'moyen' ? ' <span class="muted small mg-pc">moyen</span>' : ''}</span>` : '<span class="muted">—</span>'; } },
       { key: 'margin', label: 'Marge', r: true, val: c => coutCat(c).cout ? (Number(c.unitPrice) || 0) - coutCat(c).cout : -Infinity, get: c => {
         const ku = coutCat(c).cout;
         if (!ku) return '<span class="muted">—</span>';
         const m = C.round3((Number(c.unitPrice) || 0) - ku);
         const r = Number(c.unitPrice) ? Math.round(m / Number(c.unitPrice) * 1000) / 10 : 0;
-        return `<span class="${m <= 0 ? 'warn-text' : ''}">${C.money(m, cur)} <span class="muted">(${pct(r)} %)</span></span>`;
+        return `<span class="${m <= 0 ? 'warn-text' : ''}">${argentT(m, cur)} <span class="muted mg-pc">(${pct(r)} %)</span></span>`;
       } }]),
       // Chez une entreprise qui ne facture pas de TVA, un article à 19 % sort à 0 % sur ses pièces
       // (10.14.0) : la colonne dit ce qui s'IMPRIMERA, et le taux de l'article reste lisible au survol.
-      { key: 'vat', label: 'TVA', r: true, val: c => Number(c.vatRate) || 0, get: c => C.assujettiTVA(company()) || !(Number(c.vatRate) > 0) ? c.vatRate + ' %'
+      { key: 'vat', label: 'TVA', serre: true, r: true, val: c => Number(c.vatRate) || 0, get: c => C.assujettiTVA(company()) || !(Number(c.vatRate) > 0) ? c.vatRate + ' %'
         : `<span title="${h(`Taux de l'article : ${c.vatRate} %. Ton régime (${C.regimeOf(company()).court.toLowerCase()}) ne facture pas de TVA : tes pièces le portent à 0 %.`)}">0 %</span>` },
-      { key: 'unit', label: 'Unité', asc: true, val: c => (c.unit || '').toLowerCase(), get: c => h(C.uniteDite(c.unit)) },
+      { key: 'unit', label: 'Unité', serre: true, asc: true, val: c => (c.unit || '').toLowerCase(), get: c => h(C.uniteDite(c.unit)) },
       { key: 'stock', label: 'Stock', r: true, val: c => c.tracked ? C.stockOf(data, c.id).qty : -Infinity, get: c => {
         if (C.estKit(c)) {
           const n = C.kitsPossibles(data, c);
@@ -18945,7 +18951,7 @@
         const list = applySort(mine.slice(), cols, supplierBuyState.sort || { key: 'date', dir: 'desc' });
         const { rows, pg } = paginate(list, supplierBuyState);
         $('#sup-docs').innerHTML = mine.length ? `<div class="scroll-x"><table class="list compact sortable"><thead>${sortHead(cols, supplierBuyState.sort)}</thead><tbody>
-            ${rows.map(p => `<tr class="clickable" data-id="${p.id}">${cols.map(c => `<td class="${c.r ? 'r nw' : ''}${c.cls ? ' ' + c.cls : ''}">${c.get(p)}</td>`).join('')}</tr>`).join('')}
+            ${rows.map(p => `<tr class="clickable" data-id="${p.id}">${cols.map(c => caseListe(c, p)).join('')}</tr>`).join('')}
           </tbody></table></div>${pagerBar(pg, { noun: 'achat' })}`
           : vide('Aucun achat chez ce fournisseur', 'Sa première facture reprendra sa fiche : délai, retenue, RIB.', peutAcheter ? `<span class="pr-b"><button type="button" class="btn" id="ff-premier">${lfIc('croix', 15, 2.4)} Enregistrer un achat</button><button type="button" class="btn" id="ff-commande-p">Lui passer commande</button></span>` : '');
         $$('#sup-docs tr.clickable').forEach(tr => tr.onclick = () => navigate('#/achat/' + tr.dataset.id));
@@ -19055,13 +19061,13 @@
         get: p => celluleNumeroAchat(p.number, C.referenceAchat(p, data), marqueJustif(p.attachments)) + justifTrouve(p.attachments, opts.q && opts.q()) }
     ];
     if (!opts.hideSupplier) cols.push({ key: 'supplier', label: 'Fournisseur', asc: true, val: p => supplierName(p.supplierId).toLowerCase(), get: p => `${h(supplierName(p.supplierId))}${contenuAchat(p) ? `<div class="small muted">${h(contenuAchat(p))}</div>` : ''}` });
-    else cols.push({ key: 'subject', label: 'Objet', asc: true, val: p => contenuAchat(p).toLowerCase(), get: p => h(contenuAchat(p)) || '<span class="muted">—</span>' });
+    else cols.push({ key: 'subject', label: 'Objet', deb: p => [p.category, p.kind === 'depense' ? 'dépense' : ''].filter(Boolean).join(' · '), asc: true, val: p => contenuAchat(p).toLowerCase(), get: p => h(contenuAchat(p)) || '<span class="muted">—</span>' });
     cols.push(
-      { key: 'category', label: 'Catégorie', asc: true, val: p => (p.category || '').toLowerCase(), get: p => `${h(p.category || '')}${p.kind === 'depense' ? '<div class="small muted">dépense</div>' : ''}` || '<span class="muted">—</span>' },
+      { key: 'category', label: 'Catégorie', serre: opts.hideSupplier, asc: true, val: p => (p.category || '').toLowerCase(), get: p => `${h(p.category || '')}${p.kind === 'depense' ? '<div class="small muted">dépense</div>' : ''}` || '<span class="muted">—</span>' },
       { key: 'due', label: 'Échéance', cls: 'nw', val: p => p.dueDate || '', get: p => p.dueDate ? C.fmtDate(p.dueDate) : '<span class="muted">—</span>' },
       { key: 'status', label: 'Statut', val: p => buyStatus(p), get: p => buyBadge(buyStatus(p)) },
-      { key: 'net', label: 'Net à payer', r: true, val: netOf, get: p => C.money(netOf(p), cur) + devise(p) },
-      { key: 'rest', label: 'Reste', r: true, val: restOf, get: p => { const x = restOf(p); return x > 0.0005 ? C.money(x, cur) : '<span class="muted">—</span>'; } }
+      { key: 'net', label: 'Net à payer', r: true, val: netOf, get: p => argentT(netOf(p), cur) + devise(p) },
+      { key: 'rest', label: 'Reste', r: true, val: restOf, get: p => { const x = restOf(p); return x > 0.0005 ? argentT(x, cur) : '<span class="muted">—</span>'; } }
     );
     return { cols, netOf, restOf };
   }

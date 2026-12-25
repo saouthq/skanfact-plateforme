@@ -87,6 +87,11 @@ describe('aucune page n\'est plus large que l\'écran', () => {
       await aller(p, h, e, 350);
       if (await p.locator('#view h1').count()) vues++;
       await mesurer(p, h.slice(2), tailles, mal);
+      // L'adresse où part la facture se lit en entier au téléphone : c'est elle qu'on vérifie avant d'envoyer.
+      if (h === '#/doc/f-1' && tailles === TELEPHONES) {
+        const x = await p.locator('.ed-fr-adr').first().evaluate((n) => ({ dit: n.textContent ?? '', coupe: n.scrollWidth > n.clientWidth + 1 }));
+        expect(x).toEqual({ dit: expect.stringContaining(CLIENT.email) as string, coupe: false });
+      }
     }
     expect(erreurs).toEqual([]);
     await cx.close();

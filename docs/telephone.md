@@ -197,7 +197,7 @@ Le moyen : à l'ouverture, l'historique reçoit un **cran** de plus, à la même
 
 `retour-android-1390-431.test.ts` ouvre et ferme, au téléphone, à la tablette et au Cabinet.
 
-## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.430)
+## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.432)
 
 Skander, 25/12/2026 : l'affichage doit être bon « sur un navigateur comme en application, car un jour ça va être publié en
 application mobile ». Le relevé (36 constats, dix qui bloquent) a ouvert les deux applications, la caisse, l'espace client et
@@ -228,5 +228,13 @@ la console à 320, 360, 390, 768, 820, 844 (un téléphone couché), 1024 et 118
   comme avant. « Valider » reste au bas de la feuille, clavier fermé ou ouvert ; sans rien changer, il n'annonce pas un achat
   modifié. Un refus d'enregistrer ouvre la feuille de la ligne sur la case qui manque. La visite guidée de l'achat a ses propres
   étapes au doigt. `pieces-au-doigt-1390-430.test.ts`.
+- **Les tableaux d'argent à la tablette** (1.390.432, `tablette.css`). Le Crédit du livre-journal, le solde d'un compte, la VNC d'un
+  bien, le Reste d'une facture sortaient de l'écran, ou passaient sous la colonne « Actions » collée à droite. Debout, une colonne
+  se replie (`.deb-non`) et une autre la dit sous son texte (`data-dit-deb`) ; débiteur et créditeur tiennent en une
+  (`data-dit-paire`) ; « DT » se tait dans ces tableaux, et « Actions » devient « ⋯ ». Une colonne repliée ne quitte pas sa
+  rangée : les `colspan` du pied restent justes. Au doigt seulement, et jamais sur le papier. Les repères ont leur propre nom :
+  `data-tab` est celui des onglets, et le premier essai leur faisait afficher leur nom deux fois. La fiche d'un salarié met ses
+  blocs sous le tableau des bulletins, plus dessus. `tablette-1390-432.test.ts` mesure chaque tableau à cinq tailles, comptes du
+  grand livre ouverts : replié, un tableau ne se mesure pas.
 
 Un `focus()` sur un bouton plus bas que l'écran fait glisser la page : `focus({ preventScroll: true })`.

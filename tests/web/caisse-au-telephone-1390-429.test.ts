@@ -29,6 +29,17 @@ const couverts = (cadre: string) => {
   }
   return mal;
 };
+// Sans défiler : rien ne flotte sur la page que le pied de « Valider ». Une touche du pavé qu'on voit répond ; ce qui la couvre n'est que lui.
+const flotte = () => {
+  const mal: string[] = [];
+  for (const b of document.querySelectorAll<HTMLElement>('#cs-paiement button, #cs-paiement input')) {
+    const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (!r.width || y < 0 || y > innerHeight || b.closest('.ct-pied-colle')) continue;
+    const t = document.elementFromPoint(x, y);
+    if (t && !b.contains(t) && !t.contains(b) && !t.closest('.ct-pied-colle, .ct-tete')) mal.push(`« ${(b.textContent || b.id).trim().slice(0, 24)} » couvert par « ${(t.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30)} »`);
+  }
+  return mal;
+};
 // Une chose se voit en entier sans défiler, et rien ne la couvre.
 const seVoit = (p: Page, sel: string) => p.locator(sel).first().evaluate((e) => {
   const r = e.getBoundingClientRect(), nu = [.12, .5, .88].every((y) => { const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height * y); return !!t && (e.contains(t) || t.contains(e)); });
@@ -73,6 +84,8 @@ describe('la caisse au téléphone', () => {
         const dit = net(await p.locator('#cs-ticket-tirer').innerText().catch(() => 'un autre écran'));
         if (!dit.includes('2 articles') || await p.locator('#modal-root .modal').count()) mal.push(`${nom} : deux touchers au même endroit donnent « ${dit} »`);
       }
+      // Trois articles différents : le ticket replié ne grandit pas d'une ligne à chacun.
+      for (const x of ['Beurre', 'Savon']) if (await p.locator('.cs-art').count()) await tuile(p, x).evaluate((b) => { (b as HTMLElement).click(); });
       const plein = await p.locator('#cs-ticket').count() ? await haut(p, '#cs-ticket') : 0;
       if (Math.abs(plein - vide) > 1) mal.push(`${nom} : le ticket replié passe de ${vide} à ${plein} points de haut`);
       expect(erreurs).toEqual([]);
@@ -101,6 +114,10 @@ describe('la caisse au téléphone', () => {
       }
       mal.push(...(await p.evaluate(couverts, '#cs-ticket')).map((y) => `${nom}, déplié : ${y}`));
       await photo(p, `429-ticket-${e.largeur}-${e.hauteur}`);
+      // Replié de nouveau, c'est encore la dernière ligne qui se lit, pas la première.
+      await p.locator('#cs-ticket-tirer').tap();
+      await p.locator('#cs-ticket:not(.ouvert)').waitFor();
+      if (!await seVoit(p, '#cs-zone .ct-ligne:last-child .ct-ligne-nom')) mal.push(`${nom}, replié de nouveau : la dernière ligne ne se lit pas`);
       expect(erreurs).toEqual([]);
       await cx.close();
     }
@@ -118,6 +135,7 @@ describe('la caisse au téléphone', () => {
       if (await p.evaluate(() => scrollY)) mal.push(`${nom} : l'encaissement s'ouvre à mi-hauteur`);
       for (const s of ['#cs-a-payer', '[data-mode="especes"]', '[data-mode="carte"]', '[data-mode="cheque"]', '[data-mode="compte"]', '#cs-bon', '#cs-valider']) if (await p.locator(s).count() && !await seVoit(p, s)) mal.push(`${nom} : ${s} ne se voit pas en arrivant`);
       await photo(p, `429-payer-${e.largeur}-${e.hauteur}`);
+      mal.push(...(await p.evaluate(flotte)).map((x) => `${nom}, en arrivant : ${x}`));
       mal.push(...(await p.evaluate(couverts, '#cs-paiement')).map((x) => `${nom} : ${x}`));
       await photo(p, `429-payer-bas-${e.largeur}-${e.hauteur}`);
       // Une part se prend, sans rien pousser sous le doigt.
@@ -145,6 +163,8 @@ describe('la caisse au téléphone', () => {
       // Une grosse vente, payée juste : 12 950,000 DT se lisent en entier, de la première étape à la dernière.
       for (let i = 0; i < 10; i++) await tuile(p, 'Climatiseur').evaluate((b) => { (b as HTMLElement).click(); });
       if (!await seVoit(p, '#cs-total')) mal.push(`${nom} : le total d'une grosse vente ne se lit pas en entier`);
+      const reste = await p.evaluate(() => (document.querySelector('#cs-encaisser')?.getBoundingClientRect().left ?? 0) - (document.querySelector('#cs-total')?.getBoundingClientRect().right ?? 0));
+      if (reste < 4) mal.push(`${nom} : le total d'une grosse vente passe sous « Encaisser » (${Math.round(reste)})`);
       await photo(p, `429-grosse-${e.largeur}-${e.hauteur}`);
       await p.locator('#cs-encaisser').tap();
       await p.locator('#cs-paiement').waitFor();

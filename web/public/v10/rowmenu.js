@@ -96,7 +96,7 @@
   // peuvent pas diverger — une seconde version recopiée aurait perdu le `aria-expanded` ou le
   // `data-rowmenu` au premier ajustement (règle 7.29.0).
   const bouton = (id, libelle, classe) => `<button type="button" class="row-menu-btn${classe ? ' ' + classe : ''}" data-rowmenu="${h(id)}" aria-haspopup="menu" aria-expanded="false" title="Ce qu'on peut faire ici">${h(libelle || 'Actions')}${CHEVRON}</button>`;
-  const cellule = (id, avant) => `<td class="actions row-actions">${avant || ''}${bouton(id, 'Actions')}</td>`;
+  const cellule = (id, avant) => `<td class="actions row-actions">${avant || ''}${bouton(id, 'Actions', 'rm-mot')}</td>`; // `rm-mot` : à la tablette, « ⋯ » (tablette.css, 1.390.432)
 
   // `actionsDe(id)` rend les actions de CETTE ligne : { icon, label, hint, danger, run } ou { sep: true }.
   //

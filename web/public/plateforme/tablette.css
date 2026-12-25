@@ -1,0 +1,71 @@
+/* La tablette qu'on touche (1.390.432, constats 8 et 9 de l'audit du téléphone, 25/12/2026).
+   ---------------------------------------------------------------------------------------------
+   Debout, la page a de 574 à 686 points de large ; couchée, la barre ouverte lui en laisse de 780 à 890. Les tableaux d'argent, dessinés
+   pour un ordinateur, en demandent 850 à 950 : le Crédit du livre-journal, les soldes de la balance, la VNC d'un bien, le Reste d'une
+   facture étaient hors de l'écran, sans que rien ne le dise. Ici, rien ne défile et rien ne disparaît sans être dit ailleurs :
+
+   - `.deb-non` (debout) et `.tab-non` (debout et couchée) : une colonne se replie, et une autre la dit sous son texte (`data-dit-deb`,
+     `data-dit-tab`). Sa largeur tombe à zéro, elle ne quitte pas la rangée : les `colspan` du pied restent justes.
+   - `data-dit-paire` (debout) : deux colonnes dont une seule est remplie (débiteur, créditeur) tiennent en une, le sens après le montant.
+   - `.u-dt` : le « DT » d'un montant se tait.
+   - `.rm-mot` : « Actions » devient « ⋯ », avec 44 points sous le doigt.
+
+   Rien de tout cela ne vaut à la souris (`pointer: coarse`), ni sur le papier (`screen`). Les repères se posent dans les gabarits :
+   `caseListe` (entreprise, app-1.js), `argent`, `amortiIm`, `data-dit-deb` (cabinet, app-1.js). */
+
+@media screen and (min-width: 761px) and (max-width: 1300px) and (pointer: coarse) {
+  .tab-non { width: 0 !important; min-width: 0 !important; max-width: 0 !important; padding-inline: 0 !important; font-size: 0 !important; overflow: hidden; visibility: hidden; }
+  [data-dit-tab]:not([data-dit-tab=""])::after { content: attr(data-dit-tab); display: block; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 1.35; color: var(--muted); white-space: normal; }
+  .u-dt { display: none; }
+
+  table.list.list :is(th, td), .lf table.lf-table:not(.cd-table, .tb-t) :is(th, td):not(.cx) { padding-inline: 6px; }
+
+  .row-menu-btn.rm-mot:not(.row-menu-solo) { justify-content: center; width: 44px; min-height: 44px; padding: 0; gap: 0; font-size: 0; }
+  .row-menu-btn.rm-mot:not(.row-menu-solo)::before { content: '⋯'; font-size: 20px; line-height: 1; }
+  .row-menu-btn.rm-mot:not(.row-menu-solo) .rm-chev { display: none; }
+
+  /* Un titre de colonne passe à la ligne : c'est le montant qui décide de la largeur, pas son titre. */
+  #c-livres table.list:not(.sa-grille) thead th, #li-salaires thead th { white-space: normal; }
+
+  /* « Écrire » et « Confier à… » d'un client sont dans son « ⋯ » : au doigt, les deux boutons du survol n'ont rien à annoncer, et ils
+     poussaient la rangée hors de sa carte. Le choix du collaborateur s'ouvre toujours d'ici. */
+  .cd-page .cd-vite > .btn, .cd-page .cd-vite > .cd-cf-w > .btn { display: none; }
+
+  /* La pastille aux initiales redit le nom d'à côté : sa place (30 points, 10 d'écart) revient au montant du bout. */
+  .lf table.lf-table td .av { display: none; }
+  .lf table.sortable.lf-table:not(.la-table, .lc-table) td.cl { min-width: 150px; }
+}
+
+@media screen and (min-width: 761px) and (max-width: 1023px) and (pointer: coarse) {
+  .deb-non { width: 0 !important; min-width: 0 !important; max-width: 0 !important; padding-inline: 0 !important; font-size: 0 !important; overflow: hidden; visibility: hidden; }
+  [data-dit-deb]:not([data-dit-deb=""])::after { content: attr(data-dit-deb); display: block; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 1.35; color: var(--muted); white-space: normal; }
+  [data-dit-paire] { font-size: 0 !important; }
+  [data-dit-paire]::before { content: attr(data-dit-paire); font-size: 13px; line-height: 1.5; white-space: pre-line; }
+  th[data-dit-paire]::before { font-size: 11px; }
+
+  table.list.list :is(th, td), .lf table.lf-table:not(.cd-table, .tb-t) :is(th, td):not(.cx) { padding-inline: 5px; }
+
+  /* Le livre se lit : son texte passe à la ligne au lieu de se couper à trois lettres. */
+  #c-livres table.list:not(.sa-grille) td.tronq { min-width: 72px; white-space: normal; overflow-wrap: anywhere; }
+  #c-livres table.list:not(.sa-grille) td.tronq.lg { min-width: 88px; }
+  #c-livres table.list:not(.sa-grille) :is(th, td) { padding-inline: 4px; }
+  /* Un numéro de pièce court reste d'un bloc ; seul un long passe à la ligne. */
+  #c-livres .gl-compte td:has(> .nw) { min-width: 78px; }
+  #c-livres .gl-compte td > .nw { white-space: normal; }
+  :is(td, th).r[data-dit-deb]::after { white-space: nowrap; }
+  .mg-pc { display: block; }
+  #li-salaires :is(th, td) { padding-inline: 4px; }
+  /* Un compte replié : ses quatre chiffres sur une ligne, en colonnes d'un compte à l'autre. */
+  .gl-m { min-width: 104px; }
+  .gl-m.gl-solde { min-width: 168px; }
+
+  .lf table.sortable.lf-table:not(.la-table, .lc-table) td.cl { min-width: 0; }
+
+  /* La saisie : la place perdue par la page se prenait sur le libellé seul, tombé à 18 points. */
+  .sa-grille col.sa-c-compte { width: 88px; }
+  .sa-grille col.sa-c-nom { width: 18%; }
+  .sa-grille col.sa-c-mt { width: 108px; }
+  .sa-grille col.sa-c-sup { width: 44px; }
+
+  .cd-page .cd-table td.cl, #page-bord .lf table.tb-t td.cl { min-width: 150px; }
+}

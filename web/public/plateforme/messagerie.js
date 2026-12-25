@@ -717,6 +717,9 @@
         menu.innerHTML = `<span class="msg-menu-titre">${esc(o.nom || '')}</span>${entrees.map((x, i) => `<button type="button" role="menuitem" class="msg-menu-e" data-msg-menu-i="${i}">${dessin(x.dessin in DESSINS ? x.dessin : 'piece')}<span><b>${esc(x.texte)}</b>${x.sous ? `<small>${esc(x.sous)}</small>` : ''}</span></button>`).join('')}`;
         /** @type {HTMLElement} */ (btn.parentElement).appendChild(menu);
         btn.setAttribute('aria-expanded', 'true');
+        // (1.390.432) La boîte coupe ce qui dépasse d'elle : dans une fenêtre basse, les derniers gestes ne se lisaient pas. Le menu défile.
+        const boite = menu.closest('.msg-boite-corps, .msg-integre');
+        if (boite && getComputedStyle(menu).position !== 'fixed') menu.style.maxHeight = `${Math.max(140, Math.floor(boite.getBoundingClientRect().bottom - menu.getBoundingClientRect().top - 8))}px`;
         menu.querySelectorAll('[data-msg-menu-i]').forEach((n) => {
           /** @type {HTMLElement} */ (n).onclick = async () => {
             const x = entrees[Number(/** @type {HTMLElement} */ (n).dataset.msgMenuI)]; fermerMenu();

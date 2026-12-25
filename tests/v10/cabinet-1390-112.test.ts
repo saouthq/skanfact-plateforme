@@ -28,7 +28,7 @@ describe('1.390.112 — le Cabinet, quatre constats', () => {
   });
 
   it('la ligne d\'un bien sorti lit sa VNC du jour de la sortie : la colonne s\'additionne (CABPAIE-16)', () => {
-    expect(lireEcran('v10/cabinet/app.js')).toContain('${esc(money(r.cession ? KC.round3((Number(r.valeur) || 0) - (Number(r.cumul) || 0)) : r.vnc))}');
+    expect(lireEcran('v10/cabinet/app.js')).toContain('${argent((r.cession ? KC.round3((Number(r.valeur) || 0) - (Number(r.cumul) || 0)) : r.vnc)');
   });
 
   it('un mois validé et pas déclaré, plus ancien que les échéances, compte en retard ; une seule lecture des retards (N2)', () => {

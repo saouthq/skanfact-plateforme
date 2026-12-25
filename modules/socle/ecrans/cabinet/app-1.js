@@ -775,6 +775,9 @@
     const corps = a.toFixed(dec).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
     return (v < 0 && a ? '−' : '') + corps + '\u00a0' + (cur || 'DT');
   };
+  // (1.390.432) Le montant d'un tableau large, tout prêt pour le HTML : à la tablette, où la page a perdu un tiers de sa largeur,
+  // « DT » se tait (`.u-dt`, tablette.css) et la dernière colonne revient à l'écran. À la souris, rien ne change.
+  const argent = (n, cur) => esc(money(n, cur)).replace(/\u00a0DT$/, '<span class="u-dt">\u00a0DT</span>');
   // (1.385.3, issue 11, CABSAISIE-24) Le total LU sur une pièce s'écrit comme tous les montants : « 1 190,500 DT », pas
   // « 1190,500 DT ». Ce qui ne se lit pas comme un nombre reste tel quel.
   const totalLu = lu => {
@@ -4003,7 +4006,9 @@
   }
   const MISSION_CD = { comptabilite: 'Livres', declarations: 'Décl.', saisie_achats: 'Achats', paie: 'Paie' };
   // La saisie des achats se lit sur la fiche (« Ce qui est confié ») : la liste dit la mission comme la maquette.
-  const missionCd = d => `<span class="cd-mi">${(d.manual ? ['comptabilite', 'declarations'] : (d.perimetre || ['comptabilite', 'declarations'])).filter(p => p !== 'saisie_achats').map(p => `<span${p === 'declarations' ? ' title="Déclarations"' : ''}>${MISSION_CD[p] || esc(p)}</span>`).join('')}</span>`;
+  const perimetreCd = d => (d.manual ? ['comptabilite', 'declarations'] : (d.perimetre || ['comptabilite', 'declarations'])).filter(p => p !== 'saisie_achats');
+  const missionsCd = d => perimetreCd(d).map(p => ({ declarations: 'Déclarations' }[p] || MISSION_CD[p] || p)); // en mots, sous le nom, à la tablette debout (1.390.432)
+  const missionCd = d => `<span class="cd-mi">${perimetreCd(d).map(p => `<span${p === 'declarations' ? ' title="Déclarations"' : ''}>${MISSION_CD[p] || esc(p)}</span>`).join('')}</span>`;
   const lienCd = d => d.manual ? '<span class="cd-li tenu">tenu au cabinet</span>' : `<span class="cd-li relie">${CD_IC.lien}relié</span>`;
   // (1.372.0) Le dossier d'exemple n'est pas un client : ses honoraires inventés ne s'ajoutent à aucun total du
   // cabinet, et il ne compte dans aucun « n clients » (il se lit sur sa ligne, marqué).
@@ -4188,12 +4193,12 @@
       // Ils sont toujours là (transparents) : leur apparition ne pousse rien sous le curseur.
       const vite = `<span class="cd-vite">${d.manual ? `<button type="button" class="btn ico" data-cd-geste="ecrire" data-cd-d="${esc(d.id)}" title="Écrire à ${esc(d.contact || d.name)} (WhatsApp, e-mail)" aria-label="Écrire à ${esc(d.contact || d.name)} par WhatsApp ou e-mail">${CD_IC.msg}</button>` : `<a class="btn ico" href="#/messages/${encodeURIComponent(d.id)}" title="Écrire à ${esc(d.contact || d.name)}" aria-label="Écrire à ${esc(d.contact || d.name)}">${CD_IC.msg}</a>`}${dir ? `<span class="cd-cf-w"><button type="button" class="btn ico" data-cd-geste="confier" data-cd-d="${esc(d.id)}" title="Confier à…" aria-label="Confier ${esc(d.name)} à…" aria-haspopup="menu" aria-expanded="${st.confier === d.id}"${hors ? ' disabled' : ''}>${CD_IC.confier}</button>${st.confier === d.id ? popConfier([d]) : ''}</span>` : ''}</span>`;
       return `<tr class="clickable${choisi ? ' choisie' : ''}${st.kb === d.id ? ' kb' : ''}" data-id="${esc(d.id)}"><td class="cx"><input type="checkbox" data-cd-choix="${esc(d.id)}"${choisi ? ' checked' : ''} aria-label="Choisir ${esc(d.name)}"></td>
-        <td class="cl"><span class="cl-i">${marqueD(d)}<span><b>${esc(d.name)}</b><small>${esc([d.forme, d.ville].filter(Boolean).join(' · ') || d.matricule || (d.manual ? 'tenu au cabinet' : 'sur SkanFact'))}</small></span></span></td>
+        <td class="cl"><span class="cl-i">${marqueD(d)}<span><b>${esc(d.name)}</b><small data-dit-deb="${esc([d.manual ? 'tenu au cabinet' : 'relié', ...missionsCd(d)].join(' · '))}">${esc([d.forme, d.ville].filter(Boolean).join(' · ') || d.matricule || (d.manual ? 'tenu au cabinet' : 'sur SkanFact'))}</small></span></span></td>
         <td class="cd-mo-c"><span class="ms-mo ${x.mo.cl}"><i></i>${esc(x.mo.mot)}</span>${x.mo.aPreciser ? `<button type="button" class="btn-lien cd-debut" data-cd-debut="${esc(d.id)}"${hors ? ' disabled' : ''}>Préciser…</button>` : ''}${x.pc ? `<a class="cd-pc" href="#/pieces/${encodeURIComponent(d.id)}" title="Les ouvrir dans « Pièces reçues »">${esc(pl(x.pc, 'pièce reçue', 'pièces reçues'))}, à classer</a>` : ''}${st.vue === 'manque' ? sousMoisCd(d, x) : ''}</td>
-        <td>${missionCd(d)}</td><td>${suivi}</td>
+        <td class="deb-non">${missionCd(d)}</td><td>${suivi}</td>
         <td class="cd-ct"><span class="cd-ct-i"><span><b>${esc(d.contact || '—')}</b><small>${esc(d.fonction || d.phone || d.email || '')}</small></span>${nl}</span></td>
         ${dir ? `<td class="r"><span class="num${d.demo && honFiche(d) ? ' muted" title="Dossier d\'exemple : hors des totaux du cabinet' : ''}">${honFiche(d) ? esc(dtCd(honFiche(d))) : '—'}</span></td>` : ''}
-        <td>${lienCd(d)}</td>
+        <td class="deb-non">${lienCd(d)}</td>
         <td class="lf-act">${relancer}${vite}<span class="tb-mw"><button type="button" class="btn ico" data-cd-menu="${esc(d.id)}" aria-label="Les gestes ${esc(deFr(d.name))}" aria-haspopup="menu" aria-expanded="${st.menu === d.id}">${CD_IC.trois}</button>${st.menu === d.id ? menuLigneCd(x) : ''}</span></td></tr>`;
     };
     // La carte d'un client au téléphone : son nom, ses messages non lus, son mois, son contact, qui le suit, ses honoraires.
@@ -4201,7 +4206,7 @@
       const d = x.d;
       return `<button type="button" class="cd-carte" data-cd-carte="${esc(d.id)}">${marqueD(d)}<span class="cd-c-t"><span class="cd-c-h"><b>${esc(d.name)}</b>${x.nl ? `<span class="cd-nl-t">${x.nl}</span>` : ''}</span><span class="cd-c-m"><span class="ms-mo ${x.mo.cl}"><i></i>${esc(x.mo.mot)}</span>${d.manual ? '<span class="cd-li tenu">tenu</span>' : ''}</span><span class="cd-c-s">${esc(d.contact || '—')}${x.eq.suit ? ` · ${persCd(x.eq.suit, 18)} ${esc(prenomDe(x.eq.suit))}` : ''}${dir && honCd(d) ? ` · ${esc(money(honCd(d)))}` : ''}</span>${st.vue === 'manque' ? sousMoisCd(d, x) : ''}</span>${CD_IC.fleche}</button>`;
     };
-    const teteTab = `<thead><tr><th class="cx"><input type="checkbox" id="cd-tout" aria-label="Tout choisir"${st.choix.size && st.choix.size === vis.length ? ' checked' : ''}></th><th>Client</th><th>Le mois ${info('cd.mois')}</th><th>Mission</th><th>Suivi</th><th>Contact</th>${dir ? '<th class="r">Honoraires</th>' : ''}<th>Lien ${info('cd.lien')}</th><th></th></tr></thead>`;
+    const teteTab = `<thead><tr><th class="cx"><input type="checkbox" id="cd-tout" aria-label="Tout choisir"${st.choix.size && st.choix.size === vis.length ? ' checked' : ''}></th><th>Client</th><th>Le mois ${info('cd.mois')}</th><th class="deb-non">Mission</th><th>Suivi</th><th>Contact</th>${dir ? '<th class="r">Honoraires</th>' : ''}<th class="deb-non">Lien ${info('cd.lien')}</th><th></th></tr></thead>`;
     const pied = `<tfoot><tr><td></td><td class="m">${pl(l.length, 'dossier')}</td><td colspan="4"><span class="pied-t">${st.vue === 'manque' ? `${l.filter(x => x.reclame).length} sans tous leurs mois` : (() => { const t = l.filter(x => x.d.manual).length, r = l.length - t; return `${t} ${t > 1 ? 'tenus' : 'tenu'} au cabinet · ${r} ${r > 1 ? 'reliés' : 'relié'}`; })()}</span></td>${dir ? (tot => `<td class="r m">${tot ? `${esc(dtCd(tot))}<small>DT par mois, HT</small>` : '—'}</td>`)(l.reduce((t, x) => t + honCd(x.d), 0)) : ''}<td colspan="2"></td></tr></tfoot>`;
     const pager = pages > 1 ? `<div class="pager cd-pager"><span>${(st.page - 1) * PAR_PAGE + 1} à ${Math.min(l.length, st.page * PAR_PAGE)} sur ${l.length}</span><span class="cd-pg"><button type="button" class="btn btn-sm" data-cd-pg="-1"${st.page <= 1 ? ' disabled' : ''}>Précédent</button><button type="button" class="btn btn-sm" data-cd-pg="1"${st.page >= pages ? ' disabled' : ''}>Suivant</button></span>${dir ? `<span class="mu">Les honoraires de la sélection entière : ${esc(money(l.reduce((t, x) => t + honCd(x.d), 0)))} par mois</span>` : ''}</div>` : '';
     // (1.340.0) Ceux qui ont envoyé : ni dans la vue, ni relancés ; la vue le dit, avec le chemin vers leurs pièces.
@@ -8919,20 +8924,22 @@
       <span class="champ-loupe"><input type="search" id="lv-q" placeholder="Pièce, tiers, libellé…" value="${esc(s.q)}"></span>`, 'Exporter le livre-journal', !!s.livre)}
       <div class="muted small mb">${pl(lj.pieces.length, 'pièce')} · ${pl(gardees.length, 'ligne')}${tout.numeros === 'recomptes' && tout.pieces.length ? ' · <span title="Les paquets lus ne portent pas le numéro de pièce du client (paquets d\'avant la 10.12.0), ou deux paquets donnent le même numéro à deux pièces : elles sont numérotées ici, dans l\'ordre des dates.">numérotées ici, pas chez le client</span>' : ''}${lj.off.length ? ` · <span class="err-inline">${pl(lj.off.length, 'pièce')} déséquilibrée${lj.off.length > 1 ? 's' : ''}</span>` : ''}</div>
       <div class="scroll-x"><table class="list compact"><thead><tr>
-        <th class="r nw">N°</th><th class="nw">Date</th><th>Journal</th><th class="nw">Pièce</th><th class="nw">Compte</th>
-        <th>Tiers</th><th>Libellé</th><th class="r nw">Débit</th><th class="r nw">Crédit</th><th></th></tr></thead>
+        <th class="r nw deb-non">N°</th><th class="nw">Date</th><th class="deb-non">Journal</th><th class="nw">Pièce</th><th class="nw">Compte</th>
+        <th class="deb-non">Tiers</th><th>Libellé</th><th class="r nw">Débit</th><th class="r nw">Crédit</th><th></th></tr></thead>
       ${/* Le MIROIR d'une contre-passation ou d'une extourne se reconnaît (T-34) : l'originale est
             barrée, mais la pièce jumelle — même numéro de pièce, mêmes libellés — ne portait aucun
             repère, et il fallait DÉDUIRE la correction au lieu de la lire. Le lien « ↩ n° 49 » est
             celui que le moteur enregistre depuis la 9.3.0 et que l'écran n'atteignait jamais. */''}
       <tbody>${plates.map(e => `<tr${e.ecritureId ? ` data-ecr="${esc(e.ecritureId)}"` : ''} class="${e.statut === 'brouillard' ? 'br-ligne' : e.statut === 'contrepassee' ? 'cp-ligne' : e.contrepasseDe || e.extourneDe ? 'cp-miroir' : ''}">
-        <td class="r muted">${e.premiere ? (e.statut === 'brouillard' ? '<span class="badge">brouillard</span>' : e.numero || '') : ''}</td>
-        <td class="nw">${e.premiere ? esc(fmtJour(e.date)) : ''}</td>
-        <td>${e.premiere ? esc(e.journal) : ''}</td>
+        ${/* (1.390.432) À la tablette debout, le numéro et le journal se disent sous la date, le tiers sous le libellé (tablette.css) :
+            le Débit et le Crédit étaient hors de l'écran. */''}
+        <td class="r muted deb-non">${e.premiere ? (e.statut === 'brouillard' ? '<span class="badge">brouillard</span>' : e.numero || '') : ''}</td>
+        <td class="nw"${e.premiere ? ` data-dit-deb="${esc([e.journal, e.statut === 'brouillard' ? 'brouillard' : e.numero ? `n° ${e.numero}` : ''].filter(Boolean).join(' · '))}"` : ''}>${e.premiere ? esc(fmtJour(e.date)) : ''}</td>
+        <td class="deb-non">${e.premiere ? esc(e.journal) : ''}</td>
         <td>${e.premiere ? `<span class="nw">${esc(e.piece)}</span>${marqueJustif(e, e.ecritureId && s.livre ? (ecritureDuLivre(s.livre, e.ecritureId) || {}).pieceJointe : '')}${miroirBadge(e)}` : ''}</td>
         <td class="nw" title="${esc(nomCj(e.account))}">${esc(e.account)}</td>
-        <td class="tronq" title="${esc(e.tiers)}">${esc(e.tiers)}</td>
-        <td class="tronq lg" title="${esc(e.label)}">${esc(e.label)}</td>
+        <td class="tronq deb-non" title="${esc(e.tiers)}">${esc(e.tiers)}</td>
+        <td class="tronq lg"${e.tiers && !String(e.label || '').includes(e.tiers) ? ` data-dit-deb="${esc(e.tiers)}"` : ''} title="${esc(e.label)}">${esc(e.label)}</td>
         ${/* (1.390.39, issue 10 CABDECLARER-32) Le journal écrit ses montants comme le grand livre et la Recherche : sans « DT » ;
             une pièce en devise garde la sienne. */''}
         <td class="r nw">${e.debit ? esc(e.currency && e.currency !== 'DT' ? money(e.debit, e.currency) : montant(e.debit)) : ''}</td>
@@ -8940,8 +8947,8 @@
         ${e.premiere ? rowMenuCell(e.ecritureId ? 'E:' + e.ecritureId : [e.piece, e.mois || '', e.journal || '', e.date || ''].join('|')) : '<td class="row-actions"></td>'}</tr>`).join('')
         || `<tr id="lv-rien"><td colspan="10" class="muted">Rien ne correspond${s.q ? ` à «\u00a0${esc(s.q)}\u00a0»` : ''}${s.journal ? ` dans le journal ${esc(s.journal)}` : ''} sur cette période. <button class="btn btn-sm btn-ghost" id="lv-q-vider">Tout montrer</button></td></tr>`}</tbody>
       <tfoot><tr><td colspan="7"><strong>Total de la sélection</strong> <span class="muted small">— toutes les pièces, pas seulement la page affichée</span></td>
-        <td class="r nw"><strong>${esc(money(lj.debit))}</strong></td>
-        <td class="r nw"><strong>${esc(money(lj.credit))}</strong></td><td></td></tr></tfoot></table></div>
+        <td class="r nw"><strong>${argent(lj.debit)}</strong></td>
+        <td class="r nw"><strong>${argent(lj.credit)}</strong></td><td></td></tr></tfoot></table></div>
       ${pagerBar(lj.pieces.length, s, 'pièce')}
       <details class="mt"><summary>Centralisateur : mois par mois, journal par journal</summary>
         <table class="list compact mt"><thead><tr><th class="nw">Mois</th><th>Journal</th><th class="r">Pièces</th><th class="r nw">Débit</th><th class="r nw">Crédit</th></tr></thead>
@@ -9009,17 +9016,17 @@
       ${paginate(gl.comptes, s).map(c => `<details class="panel mt gl-compte" data-gl="${esc(c.account)}" ${s.compte || gl.comptes.length === 1 || glOuverts().has(c.account) ? 'open' : ''}>
         <summary class="gl-tete"><span class="gl-nom">${esc(c.account)}${c.label ? ' — ' + esc(c.label) : ''}</span>
           <span class="gl-chiffres"><span class="muted gl-mv">${pl(c.lignes.length, 'mouvement')}${c.ouverture ? ` · ouverture ${soldeCarte(c.ouverture)}` : ''}</span>
-            <span class="gl-m">D ${esc(money(c.debit))}</span><span class="gl-m">C ${esc(money(c.credit))}</span>
-            <strong class="gl-m gl-solde">${esc(soldeTete(c.solde))}</strong></span></summary>
-        <div class="scroll-x"><table class="list compact"><thead><tr><th class="nw">Date</th><th class="nw">Jal</th><th class="nw">Pièce</th><th>Libellé</th>
-          <th class="r nw">Débit</th><th class="r nw">Crédit</th><th class="r nw">Solde</th><th class="nw" title="La lettre du lettrage, quand la ligne est lettrée">Let.</th></tr></thead>
-        <tbody>${lignesAffichees(c).map(e => `<tr${e.ecritureId ? ` data-ecr="${esc(e.ecritureId)}"` : ''} class="${e.statut === 'contrepassee' ? 'cp-ligne' : e.contrepasseDe || e.extourneDe ? 'cp-miroir' : ''}"><td class="nw">${esc(fmtJour(e.date))}</td><td class="nw muted">${esc(e.journal || '')}</td><td><span class="nw">${esc(e.piece)}</span>${marqueJustif(e, e.ecritureId && s.livre ? (ecritureDuLivre(s.livre, e.ecritureId) || {}).pieceJointe : '')}${miroirBadge(e)}</td>
+            <span class="gl-m">D ${argent(c.debit)}</span><span class="gl-m">C ${argent(c.credit)}</span>
+            <strong class="gl-m gl-solde">${esc(soldeTete(c.solde)).replace(/\u00a0DT$/, '<span class="u-dt">\u00a0DT</span>')}</strong></span></summary>
+        <div class="scroll-x"><table class="list compact"><thead><tr><th class="nw">Date</th><th class="nw deb-non">Jal</th><th class="nw">Pièce</th><th>Libellé</th>
+          <th class="r nw">Débit</th><th class="r nw">Crédit</th><th class="r nw">Solde</th><th class="nw deb-non" title="La lettre du lettrage, quand la ligne est lettrée">Let.</th></tr></thead>
+        <tbody>${lignesAffichees(c).map(e => `<tr${e.ecritureId ? ` data-ecr="${esc(e.ecritureId)}"` : ''} class="${e.statut === 'contrepassee' ? 'cp-ligne' : e.contrepasseDe || e.extourneDe ? 'cp-miroir' : ''}"><td class="nw" data-dit-deb="${esc([e.journal, e.lettre ? `lettre ${e.lettre}` : ''].filter(Boolean).join(' · '))}">${esc(fmtJour(e.date))}</td><td class="nw muted deb-non">${esc(e.journal || '')}</td><td><span class="nw">${esc(e.piece)}</span>${marqueJustif(e, e.ecritureId && s.livre ? (ecritureDuLivre(s.livre, e.ecritureId) || {}).pieceJointe : '')}${miroirBadge(e)}</td>
           <td class="tronq lg" title="${esc([e.tiers, e.label].filter(Boolean).join(' — '))}">${e.tiers && !String(e.label || '').includes(e.tiers) ? `<span class="muted">${esc(e.tiers)} · </span>` : ''}${esc(e.label)}</td>
-          <td class="r nw">${e.debit ? esc(money(e.debit)) : ''}</td><td class="r nw">${e.credit ? esc(money(e.credit)) : ''}</td>
-          <td class="r nw">${esc(soldeDC(e.solde))}</td><td class="nw muted">${esc(e.lettre || '')}</td></tr>`).join('')}</tbody>
+          <td class="r nw">${e.debit ? argent(e.debit) : ''}</td><td class="r nw">${e.credit ? argent(e.credit) : ''}</td>
+          <td class="r nw">${esc(soldeDC(e.solde))}</td><td class="nw muted deb-non">${esc(e.lettre || '')}</td></tr>`).join('')}</tbody>
         <tfoot><tr><td colspan="4"><strong>${pl(c.lignes.length, 'mouvement')}</strong></td>
-          <td class="r nw"><strong>${esc(money(c.debit))}</strong></td><td class="r nw"><strong>${esc(money(c.credit))}</strong></td>
-          <td class="r nw"><strong>${esc(soldeDC(c.solde))}</strong></td><td></td></tr></tfoot></table></div>${suiteDuCompte(c)}</details>`).join('')}`;
+          <td class="r nw"><strong>${argent(c.debit)}</strong></td><td class="r nw"><strong>${argent(c.credit)}</strong></td>
+          <td class="r nw"><strong>${esc(soldeDC(c.solde))}</strong></td><td class="deb-non"></td></tr></tfoot></table></div>${suiteDuCompte(c)}</details>`).join('')}`;
   }
 
   // Saturation (10.14.0) — un compte déplié affichait TOUTES ses lignes : le 411 d'un livre de
@@ -9089,7 +9096,11 @@
     // coupaient « Solde créditeur » au bord de l'écran (10.14.0). Ils passent alors sur deux lignes :
     // c'est la largeur des MONTANTS qui décide de la colonne, pas celle de son titre.
     const thN = avecOuv ? 'r' : 'r nw';
-    const colOuv = avecOuv ? `<th class="${thN}">Ouverture débit</th><th class="${thN}">Ouverture crédit</th>` : '';
+    // (1.390.432) À la tablette debout, une paire de colonnes dont une seule est remplie tient en une, le sens après le montant
+    // (« 30 000,000 D ») : les soldes étaient hors de l'écran, à droite.
+    const paire = (d, c) => ` data-dit-paire="${esc(d ? `${montant(d)}\u00a0D` : c ? `${montant(c)}\u00a0C` : '')}"`;
+    const paireT = (d, c) => ` data-dit-paire="${esc(`${montant(d)}\u00a0D\n${montant(c)}\u00a0C`)}"`;
+    const colOuv = avecOuv ? `<th class="${thN}" data-dit-paire="Ouverture">Ouverture débit</th><th class="${thN} deb-non">Ouverture crédit</th>` : '';
     return `${barreLivres(commandes, 'Exporter la balance')}
       ${s.aux ? '' : `<div class="muted small mb">${phraseOuverture(true)}</div>`}
       ${verdict}
@@ -9097,15 +9108,15 @@
       <div class="scroll-x"><table class="list compact"><thead><tr>
         <th class="nw">${s.aux ? 'Tiers' : 'Compte'}</th><th>${s.aux ? 'Comptes' : 'Intitulé'}</th>${colOuv}
         <th class="${thN}">Mouvements débit</th><th class="${thN}">Mouvements crédit</th>
-        <th class="${thN}">Solde débiteur</th><th class="${thN}">Solde créditeur</th></tr></thead>
+        <th class="${thN}" data-dit-paire="Solde">Solde débiteur</th><th class="${thN} deb-non">Solde créditeur</th></tr></thead>
       <tbody>${paginate(b.rows, s).map(r => `<tr${s.aux ? '' : ` data-gl-compte="${esc(r.account)}"`}><td class="nw"${s.aux || !r.label ? '' : ' data-tel-nomme="non"'}${s.aux ? '' : ` title="Ouvrir le grand livre du ${esc(r.account)} sur la même période"`}>${esc(s.aux ? r.tiers : r.account)}</td><td>${esc(s.aux ? r.account : (r.label || ''))}</td>${
-        avecOuv ? `<td class="r nw">${r.ouvertureD ? esc(money(r.ouvertureD)) : ''}</td><td class="r nw">${r.ouvertureC ? esc(money(r.ouvertureC)) : ''}</td>` : ''}
-        <td class="r nw">${esc(money(r.debit))}</td><td class="r nw">${esc(money(r.credit))}</td>
-        <td class="r nw">${r.soldeD ? esc(money(r.soldeD)) : ''}</td><td class="r nw">${r.soldeC ? esc(money(r.soldeC)) : ''}</td></tr>`).join('')}</tbody>
+        avecOuv ? `<td class="r nw"${paire(r.ouvertureD, r.ouvertureC)}>${r.ouvertureD ? argent(r.ouvertureD) : ''}</td><td class="r nw deb-non">${r.ouvertureC ? argent(r.ouvertureC) : ''}</td>` : ''}
+        <td class="r nw">${argent(r.debit)}</td><td class="r nw">${argent(r.credit)}</td>
+        <td class="r nw"${paire(r.soldeD, r.soldeC)}>${r.soldeD ? argent(r.soldeD) : ''}</td><td class="r nw deb-non">${r.soldeC ? argent(r.soldeC) : ''}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="2"><strong>${pl(b.rows.length, s.aux ? 'tiers' : 'compte', s.aux ? 'tiers' : 'comptes')}</strong> <span class="muted small">— la sélection entière</span></td>${
-        avecOuv ? `<td class="r nw"><strong>${esc(money(b.totaux.ouvertureD))}</strong></td><td class="r nw"><strong>${esc(money(b.totaux.ouvertureC))}</strong></td>` : ''}
-        <td class="r nw"><strong>${esc(money(b.totaux.debit))}</strong></td><td class="r nw"><strong>${esc(money(b.totaux.credit))}</strong></td>
-        <td class="r nw"><strong>${esc(money(b.totaux.soldeD))}</strong></td><td class="r nw"><strong>${esc(money(b.totaux.soldeC))}</strong></td></tr></tfoot></table></div>`;
+        avecOuv ? `<td class="r nw"${paireT(b.totaux.ouvertureD, b.totaux.ouvertureC)}><strong>${argent(b.totaux.ouvertureD)}</strong></td><td class="r nw deb-non"><strong>${argent(b.totaux.ouvertureC)}</strong></td>` : ''}
+        <td class="r nw"><strong>${argent(b.totaux.debit)}</strong></td><td class="r nw"><strong>${argent(b.totaux.credit)}</strong></td>
+        <td class="r nw"${paireT(b.totaux.soldeD, b.totaux.soldeC)}><strong>${argent(b.totaux.soldeD)}</strong></td><td class="r nw deb-non"><strong>${argent(b.totaux.soldeC)}</strong></td></tr></tfoot></table></div>`;
   }
 
   // La balance auxiliaire : le DÉTAIL D'UN COLLECTIF par tiers, calculé par le moteur
@@ -9162,7 +9173,7 @@
     // autre compte de tiers suit le sens de son solde. Un montant qui reste négatif après coup est
     // l'exception (une avance au fournisseur), et c'est elle qu'on veut voir signée.
     const sens = /^40/.test(prefixe) ? -1 : /^41/.test(prefixe) ? 1 : (l.soldeCompte < 0 ? -1 : 1);
-    const m = v => money(sens * (Number(v) || 0));
+    const m = v => money(sens * (Number(v) || 0)), mT = v => argent(sens * (Number(v) || 0)); // mT : dans un tableau (1.390.432)
     const motReste = sens < 0 ? 'Reste à payer' : 'Reste dû';
     const motSens = sens < 0 ? ' créditeur' : '';
     // **Le contrôle « reste ouvert = solde du compte » ne vaut que sur un livre COMPLET.** Ici on
@@ -9197,11 +9208,11 @@
         <div class="scroll-x"><table class="list compact"><thead><tr><th>Tiers</th>
           ${agee.tranches.map(t => `<th class="r nw">${esc(t.label)}</th>`).join('')}<th class="r nw">Total</th></tr></thead>
         <tbody>${agee.tiers.slice(0, 12).map(t => `<tr><td class="tronq" title="${esc(t.tiers)}">${esc(t.tiers)}</td>
-          ${t.parTranche.map(x => `<td class="r nw">${x.montant ? esc(m(x.montant)) : ''}</td>`).join('')}
-          <td class="r nw"><strong>${esc(m(t.total))}</strong></td></tr>`).join('')}</tbody>
+          ${t.parTranche.map(x => `<td class="r nw">${x.montant ? mT(x.montant) : ''}</td>`).join('')}
+          <td class="r nw"><strong>${mT(t.total)}</strong></td></tr>`).join('')}</tbody>
         <tfoot><tr><td>${esc(pl(agee.tiers.length, 'tiers', 'tiers'))}</td>
-          ${agee.tranches.map(t => `<td class="r nw">${t.montant ? esc(m(t.montant)) : ''}</td>`).join('')}
-          <td class="r nw"><strong>${esc(m(agee.total))}</strong></td></tr></tfoot></table></div>
+          ${agee.tranches.map(t => `<td class="r nw">${t.montant ? mT(t.montant) : ''}</td>`).join('')}
+          <td class="r nw"><strong>${mT(agee.total)}</strong></td></tr></tfoot></table></div>
         ${agee.impute ? `<p class="small muted mt" id="lv-agee-impute">Des règlements ou des avoirs ne sont pas encore lettrés : ils sont imputés ici aux pièces les plus anciennes de chaque tiers. Lettre le compte pour fixer quelle pièce est soldée.</p>` : ''}
         ${agee.tiers.length > 12 ? `<div class="small muted mt">Les douze plus gros ; le pied porte les ${agee.tiers.length}.</div>` : ''}</div>` : ''}
       ${l.lettragesFaux.length ? `<div class="warn-box mb">${l.lettragesFaux.map(f =>
@@ -9225,8 +9236,8 @@
           ${aLaMain ? `<td class="lt-c">${o.ecritureId ? `<input type="checkbox" class="lt-coche" data-lt="${esc(o.ecritureId)}" data-reste="${esc(String(o.reste))}" aria-label="Cocher ${esc(o.piece)} pour la lettrer">` : ''}</td>` : ''}
           <td class="nw">${esc(o.piece)}${o.retard ? ' <span class="badge b-late">en retard</span>' : ''}</td>
           <td class="nw">${esc(fmtJour(o.date))}</td>
-          <td class="r nw">${o.debit ? esc(money(o.debit)) : ''}</td><td class="r nw">${o.credit ? esc(money(o.credit)) : ''}</td>
-          <td class="r nw">${esc(m(o.reste))}</td>${rowMenuCell(o.ecritureId ? 'E:' + o.ecritureId : o.piece + '|' + (o.mois || ''))}</tr>`).join('')}</tbody></table></div>
+          <td class="r nw">${o.debit ? argent(o.debit) : ''}</td><td class="r nw">${o.credit ? argent(o.credit) : ''}</td>
+          <td class="r nw">${mT(o.reste)}</td>${rowMenuCell(o.ecritureId ? 'E:' + o.ecritureId : o.piece + '|' + (o.mois || ''))}</tr>`).join('')}</tbody></table></div>
         ${aLaMain && r.ouverts.length > 1 ? `<div class="modal-actions lt-barre" data-compte="${esc(r.account)}"${r.tiersId ? ` data-tiers-id="${esc(r.tiersId)}"` : ` data-tiers-nom="${esc(r.tiers === '(sans tiers)' ? '' : r.tiers)}"`}><span class="small muted lt-dit">Coche les pièces qui se soldent entre elles, puis lettre-les.</span><span class="grow"></span><button type="button" class="btn btn-sm" data-lt-go disabled>Lettrer la sélection</button></div>` : ''}</details>`).join(''))(paginate(ouverts, s))}
       ${lettresHtml(s, prefixe)}
       ${soldes.length ? `<details class="mt" id="lv-soldes"><summary>${pl(soldes.length, 'tiers entièrement lettré', 'tiers entièrement lettrés')} — ${pl(soldes.reduce((a, r) => a + r.lettrees, 0), 'pièce soldée', 'pièces soldées')}</summary>
@@ -10635,15 +10646,15 @@
       <h3 class="eyebrow mt">Les salaires, par salarié</h3>
       ${sal.rows.length
     ? `<div class="scroll-x"><table class="list compact" id="li-salaires"><thead><tr><th>Salarié</th><th class="nw">CIN</th>
-        <th class="r">Mois payés</th><th class="r">Brut annuel</th><th class="r">CNSS retenue</th><th class="r">IRPP retenu</th>
-        <th class="r">Solidarité</th><th class="r">Net des bulletins</th></tr></thead>
-        <tbody>${sal.rows.map(r => `<tr data-sal-an="${esc(r.employeeId)}"><td class="tronq" title="${esc(r.name)}">${esc(r.name)}${r.position ? `<div class="small muted">${esc(r.position)}</div>` : ''}</td>
-          <td class="nw">${r.cin ? esc(r.cin) : `<button type="button" class="montant-lien warn-text small" data-sal-cin="${esc(r.employeeId)}" title="Ouvrir sa fiche sur la case">à renseigner</button>`}</td><td class="r nw">${r.months}</td>
-          <td class="r nw">${money0(r.gross)}</td><td class="r nw">${money0(r.cnss_)}</td><td class="r nw">${money0(r.irpp)}</td>
-          <td class="r nw">${money0(r.css)}</td><td class="r nw"><b>${money0(r.net)}</b></td></tr>`).join('')}</tbody>
-        <tfoot><tr><th colspan="3">${esc(pl(sal.employees, 'salarié'))}</th><th class="r nw">${money0(sal.gross)}</th>
-          <th class="r nw">${money0(sal.cnss)}</th><th class="r nw">${money0(sal.irpp)}</th><th class="r nw">${money0(sal.css)}</th>
-          <th class="r nw">${money0(sal.net)}</th></tr></tfoot></table></div>
+        <th class="r deb-non">Mois payés</th><th class="r">Brut annuel</th><th class="r">CNSS retenue</th><th class="r">IRPP retenu</th>
+        <th class="r deb-non">Solidarité</th><th class="r">Net des bulletins</th></tr></thead>
+        <tbody>${sal.rows.map(r => `<tr data-sal-an="${esc(r.employeeId)}"><td class="tronq" data-dit-deb="${esc(pl(r.months, 'mois payé', 'mois payés'))}" title="${esc(r.name)}">${esc(r.name)}${r.position ? `<div class="small muted">${esc(r.position)}</div>` : ''}</td>
+          <td class="nw">${r.cin ? esc(r.cin) : `<button type="button" class="montant-lien warn-text small" data-sal-cin="${esc(r.employeeId)}" title="Ouvrir sa fiche sur la case">à renseigner</button>`}</td><td class="r nw deb-non">${r.months}</td>
+          <td class="r nw">${argent(r.gross)}</td><td class="r nw">${argent(r.cnss_)}</td><td class="r nw" data-dit-deb="solidarité ${esc(montant(r.css))}">${argent(r.irpp)}</td>
+          <td class="r nw deb-non">${argent(r.css)}</td><td class="r nw"><b>${argent(r.net)}</b></td></tr>`).join('')}</tbody>
+        <tfoot><tr><th colspan="3">${esc(pl(sal.employees, 'salarié'))}</th><th class="r nw">${argent(sal.gross)}</th>
+          <th class="r nw">${argent(sal.cnss)}</th><th class="r nw" data-dit-deb="solidarité ${esc(montant(sal.css))}">${argent(sal.irpp)}</th><th class="r nw deb-non">${argent(sal.css)}</th>
+          <th class="r nw">${argent(sal.net)}</th></tr></tfoot></table></div>
       <div class="ctrl-geste mt"><button type="button" class="btn btn-sm" id="li-sal-csv">Exporter l'état en CSV</button>
         <span class="small muted">Une ligne par salarié payé sur l'exercice ${esc(String(s.annee))}, et le total.</span></div>`
     : `<div class="empty mini" id="li-sal-vide">Aucun bulletin sur l'exercice ${esc(String(s.annee))} dans la paie de ce dossier : l'état par salarié se lit sur ses bulletins (onglet Paie). Une paie établie ailleurs se confronte aux masses du livre, ci-dessous.</div>`}
@@ -10807,14 +10818,14 @@
     const mois = [''].concat(Array.from({ length: 12 }, (_, i) => `${s.annee}-${String(i + 1).padStart(2, '0')}`));
     const ligneCompte = c => `<tr class="${c.revu ? '' : 'row-warn'}">
       <td class="nw">${esc(c.compte)}</td>
-      <td class="tronq" title="${esc(c.libelle)}">${esc(c.libelle)}</td>
+      <td class="tronq" data-dit-deb="${c.revu ? 'revu' : 'à revoir'}" title="${esc(c.libelle)}">${esc(c.libelle)}</td>
       <td class="r nw">${esc(soldeDC(c.ouverture))}</td>
       <td class="r nw">${esc(montant(c.debit))}</td>
       <td class="r nw">${esc(montant(c.credit))}</td>
-      <td class="r nw"><b>${esc(soldeDC(c.solde))}</b></td>
-      <td class="r nw">${esc(montant(c.variation))}</td>
+      <td class="r nw" data-dit-deb="variation ${esc(montant(c.variation))}"><b>${esc(soldeDC(c.solde))}</b></td>
+      <td class="r nw deb-non">${esc(montant(c.variation))}</td>
       ${/* (plateforme) 1.97.0 — la même largeur signée ou pas : le nom et la date ne s'écrivent plus dans la cellule. */''}
-      <td class="nw small rv-revu"${c.revu ? ` title="${esc(['Revu', c.revuPar ? 'par ' + c.revuPar : '', c.revuLe ? 'le ' + fmtJour(KC.jourDeLInstant(c.revuLe)) : ''].filter(Boolean).join(' '))}"` : ''}>${c.revu
+      <td class="nw small rv-revu deb-non"${c.revu ? ` title="${esc(['Revu', c.revuPar ? 'par ' + c.revuPar : '', c.revuLe ? 'le ' + fmtJour(KC.jourDeLInstant(c.revuLe)) : ''].filter(Boolean).join(' '))}"` : ''}>${c.revu
     ? '<span class="badge b-paid">revu</span>'
     : '<span class="muted">à revoir</span>'}</td>
       ${rowMenuCell('RV:' + c.compte, c.revu ? '' : `<button type="button" class="btn btn-sm" data-signer="${esc(c.compte)}" title="Je l'ai revu : il est juste.">Signer</button>`)}</tr>`;
@@ -10908,13 +10919,13 @@
         <span class="small muted">${f.total ? soldeCarte(f.totaux.solde) : 'aucun compte'}</span></button>`).join('')}</div>
       ${feuille
     ? (feuille.rows.length
-      ? `<div class="scroll-x mt"><table class="list compact"><thead><tr><th>Compte</th><th>Intitulé</th><th class="r">Ouverture</th><th class="r">Débit</th><th class="r">Crédit</th><th class="r">Solde</th><th class="r">Variation</th><th>Revu</th><th></th></tr></thead>
+      ? `<div class="scroll-x mt"><table class="list compact"><thead><tr><th>Compte</th><th>Intitulé</th><th class="r">Ouverture</th><th class="r">Débit</th><th class="r">Crédit</th><th class="r">Solde</th><th class="r deb-non">Variation</th><th class="deb-non">Revu</th><th></th></tr></thead>
           <tbody>${feuille.rows.map(ligneCompte).join('')}</tbody>
-          <tfoot><tr><th colspan="2">${esc(feuille.label)}</th><th class="r nw">${esc(soldeDC(feuille.totaux.ouverture))}</th><th class="r nw">${esc(montant(feuille.totaux.debit))}</th><th class="r nw">${esc(montant(feuille.totaux.credit))}</th><th class="r nw">${esc(soldeDC(feuille.totaux.solde))}</th><th class="r nw">${esc(montant(feuille.totaux.variation))}</th><th colspan="2"></th></tr></tfoot></table></div>`
+          <tfoot><tr><th colspan="2">${esc(feuille.label)}</th><th class="r nw">${esc(soldeDC(feuille.totaux.ouverture))}</th><th class="r nw">${esc(montant(feuille.totaux.debit))}</th><th class="r nw">${esc(montant(feuille.totaux.credit))}</th><th class="r nw" data-dit-deb="variation ${esc(montant(feuille.totaux.variation))}">${esc(soldeDC(feuille.totaux.solde))}</th><th class="r nw deb-non">${esc(montant(feuille.totaux.variation))}</th><th colspan="2"></th></tr></tfoot></table></div>`
       : `<div class="empty mini mt">Aucun compte de ce cycle n'est mouvementé sur la période.</div>`)
     : `<div class="empty mini mt">Choisis un cycle ci-dessus pour ouvrir sa feuille maîtresse.</div>`}
       ${d.hors.length ? `<details class="mt" id="rv-hors" ${s.revHors ? 'open' : ''}><summary>${esc(pl(d.hors.length, 'compte hors cycle', 'comptes hors cycle'))} ${info('rv.hors')}</summary>
-        <div class="scroll-x"><table class="list compact"><thead><tr><th>Compte</th><th>Intitulé</th><th class="r">Ouverture</th><th class="r">Débit</th><th class="r">Crédit</th><th class="r">Solde</th><th class="r">Variation</th><th>Revu</th><th></th></tr></thead>
+        <div class="scroll-x"><table class="list compact"><thead><tr><th>Compte</th><th>Intitulé</th><th class="r">Ouverture</th><th class="r">Débit</th><th class="r">Crédit</th><th class="r">Solde</th><th class="r deb-non">Variation</th><th class="deb-non">Revu</th><th></th></tr></thead>
           <tbody>${d.hors.map(ligneCompte).join('')}</tbody></table></div></details>` : ''}
     </div>
 
@@ -11462,6 +11473,9 @@
   const immoState = { ouverte: '' };
 
   const METHODE_LABEL = { lineaire: 'Linéaire', degressif: 'Dégressif' };
+  // (1.390.432) Ce que deux colonnes repliées à la tablette debout disent sous une autre : le cumul déjà amorti, celui d'avant l'exercice.
+  const amortiIm = v => (Math.abs(Number(v) || 0) < 0.0005 ? '' : ` data-dit-deb="amorti ${esc(montant(v))}"`);
+  const avantIm = v => (Math.abs(Number(v) || 0) < 0.0005 ? '' : ` data-dit-deb="au 01/01 : ${esc(montant(v))}"`);
 
   // (1.387.1, issue 10, CABPAIE-14 et 17) Ce qui va s'écrire se montre d'abord : la pièce, son jour, ses lignes. Et une
   // entrée datée dans la période validée s'écrit au premier jour ouvert (elle se proposait, puis se refusait).
@@ -11561,16 +11575,18 @@
               seule, « Mise en service », « Cumul au 01/01 » et « Dotation 2026 » réclamaient leur
               largeur et coupaient le nom du bien à « Serveur Dell R45… » sur un tableau qui avait
               la place de l'écrire. Les VALEURS, elles, ne se coupent jamais. */''}
-        <th>Bien</th><th>Mise en service</th><th class="nw">Durée et méthode ${info('im.verifier')}</th>
-        <th class="r nw">Valeur</th><th class="r">Cumul au 01/01</th><th class="r">Dotation ${esc(s.annee)}</th>
-        <th class="r nw">Cumul</th><th class="r nw">VNC</th><th></th></tr></thead>
+        <th>Bien</th><th class="tab-non">Mise en service</th><th class="nw tab-non">Durée et méthode ${info('im.verifier')}</th>
+        <th class="r nw">Valeur</th><th class="r deb-non">Cumul au 01/01</th><th class="r">Dotation ${esc(s.annee)}</th>
+        <th class="r nw deb-non">Cumul</th><th class="r nw">VNC</th><th></th></tr></thead>
       ${/* (1.352.0) Les biens se paginent (120 biens : 6 000 px d'un tenant) ; le pied garde les totaux de TOUS les biens.
             `pagerBar` d'abord, pour son effet : il ramène la page dans ses bornes. */''}
       <tbody>${(pagerBar(e.rows.length, s, 'bien'), paginate(e.rows, s)).map(r => `<tr>
         ${/* 10.14.0 (vu à la souris) — le NOM se coupe, jamais ses marques : écrites à la suite dans
               une cellule tronquée, « repris de 2025 » tombait derrière les points de suspension, et la
               découverte éclairait un « … » en disant « ce bien vient de l'exercice précédent ». */''}
-        <td class="tronq" title="${esc(r.libelle)}">${marquesDuNom(esc(r.libelle), [
+        ${/* (1.390.432) À la tablette, la mise en service et la durée se disent sous le nom ; debout, le cumul sous la VNC et celui du
+              01/01 sous la dotation (tablette.css) : la VNC était hors de l'écran à toutes les tailles de tablette. */''}
+        <td class="tronq" data-dit-tab="${esc([fmtJour(r.date), r.duree ? `${String(r.duree).replace('.', ',')} an${r.duree >= 2 ? 's' : ''}` : '', METHODE_LABEL[r.methode] || r.methode].filter(Boolean).join(' · '))}" title="${esc(r.libelle)}">${marquesDuNom(esc(r.libelle), [
     /* (1.390.206, issue 10, CABPAIE-34) « repris de 2025 » sur une surjeteuse de 2019 d'un dossier dont le premier livre
        s'ouvre au 01/04/2026 : aucun livre 2025 ne l'a portée. Le pont marque « reporté » tout bien mis en service avant
        l'exercice ; la pastille dit ce qui est vrai dans les deux cas — il vient d'avant cet exercice. */
@@ -11578,33 +11594,33 @@
     r.cession ? `<span class="badge b-part">${esc(r.cession.motif === 'rebut' ? 'rebut' : 'cédé')}</span>` : '',
     r.couverte ? `<span class="badge" data-couverte title="Ce bien est entré dans les livres le ${esc(fmtJour(r.couverte))} : son entrée porte déjà l'amortissement de ${esc(s.annee)}. Rien à écrire ici.">dans son entrée</span>` : '',
     r.ecrite ? '<span class="badge b-paid">écrite</span>' : ''])}</td>
-        <td class="nw">${esc(fmtJour(r.date))}</td>
-        <td class="nw">${r.duree ? `${esc(String(r.duree).replace('.', ','))} an${r.duree >= 2 ? 's' : ''} · ` : ''}${esc(METHODE_LABEL[r.methode] || r.methode)}</td>
+        <td class="nw tab-non">${esc(fmtJour(r.date))}</td>
+        <td class="nw tab-non">${r.duree ? `${esc(String(r.duree).replace('.', ','))} an${r.duree >= 2 ? 's' : ''} · ` : ''}${esc(METHODE_LABEL[r.methode] || r.methode)}</td>
         ${/* Un total sous une colonne est lu comme sa somme (9.8.8) : un bien sorti le DIT. */''}
-        <td class="r nw">${esc(money(r.valeur))}</td>
-        <td class="r nw">${esc(money(r.ouverture))}</td>
-        <td class="r nw">${esc(money(r.dotation))}</td>
-        <td class="r nw">${esc(money(r.cumul))}</td>
+        <td class="r nw">${argent(r.valeur)}</td>
+        <td class="r nw deb-non">${argent(r.ouverture)}</td>
+        <td class="r nw"${avantIm(r.ouverture)}>${argent(r.dotation)}</td>
+        <td class="r nw deb-non">${argent(r.cumul)}</td>
         ${/* (1.390.112, revue du 30/11, CABPAIE-16) Un bien sorti lit sa VNC le jour de la SORTIE, comme la ligne « tout » du
               pied : la colonne s'additionne (la ligne « dont sortis » la retire), au lieu d'un 0 qui ne tombait sur rien. */''}
-        <td class="r nw"${r.cession ? ` title="Valeur nette le jour de la sortie (${esc(fmtJour(r.cession.date))}) : elle sort de l'actif, la ligne « dont sortis » du pied la retire"` : ''}>${esc(money(r.cession ? KC.round3((Number(r.valeur) || 0) - (Number(r.cumul) || 0)) : r.vnc))}</td>
+        <td class="r nw"${amortiIm(r.cumul)}${r.cession ? ` title="Valeur nette le jour de la sortie (${esc(fmtJour(r.cession.date))}) : elle sort de l'actif, la ligne « dont sortis » du pied la retire"` : ''}>${argent((r.cession ? KC.round3((Number(r.valeur) || 0) - (Number(r.cumul) || 0)) : r.vnc))}</td>
         ${RowMenu.cellule('IM:' + r.id)}</tr>`).join('')}</tbody>
       ${/* (1.387.2, issue 10, CABPAIE-16) Un bien sorti gardait sa dotation dans le total, sa valeur et son cumul « hors
             total » : « cumul au 01/01 + dotation » ne retombait plus sur « cumul ». Le pied additionne TOUT, puis retire
             les sorties sur leur ligne, et finit sur ce qui reste à l'actif : chaque ligne tombe juste, de gauche à droite. */''}
       <tfoot>${(sortis => !sortis.length ? `<tr><th colspan="3">${esc(pl(e.rows.length, 'bien'))}</th>
-        <th class="r nw">${esc(money(e.valeur))}</th><th class="r nw">${esc(money(e.ouverture))}</th>
-        <th class="r nw">${esc(money(e.dotation))}</th><th class="r nw">${esc(money(e.cumul))}</th>
-        <th class="r nw">${esc(money(e.vnc))}</th><th></th></tr>` : ((vS, cS) => `<tr id="im-pied-tout"><th colspan="3">${esc(pl(e.rows.length, 'bien'))}</th>
-        <th class="r nw">${esc(money(KC.round3(e.valeur + vS)))}</th><th class="r nw">${esc(money(e.ouverture))}</th>
-        <th class="r nw">${esc(money(e.dotation))}</th><th class="r nw">${esc(money(KC.round3(e.cumul + cS)))}</th>
-        <th class="r nw">${esc(money(KC.round3(e.vnc + vS - cS)))}</th><th></th></tr>
+        <th class="r nw">${argent(e.valeur)}</th><th class="r nw deb-non">${argent(e.ouverture)}</th>
+        <th class="r nw"${avantIm(e.ouverture)}>${argent(e.dotation)}</th><th class="r nw deb-non">${argent(e.cumul)}</th>
+        <th class="r nw"${amortiIm(e.cumul)}>${argent(e.vnc)}</th><th></th></tr>` : ((vS, cS) => `<tr id="im-pied-tout"><th colspan="3">${esc(pl(e.rows.length, 'bien'))}</th>
+        <th class="r nw">${argent(KC.round3(e.valeur + vS))}</th><th class="r nw deb-non">${argent(e.ouverture)}</th>
+        <th class="r nw"${avantIm(e.ouverture)}>${argent(e.dotation)}</th><th class="r nw deb-non">${argent(KC.round3(e.cumul + cS))}</th>
+        <th class="r nw"${amortiIm(KC.round3(e.cumul + cS))}>${argent(KC.round3(e.vnc + vS - cS))}</th><th></th></tr>
         <tr id="im-pied-sorties" class="im-pied-sorties"><th colspan="3">dont ${esc(pl(sortis.length, `sorti en ${s.annee}`, `sortis en ${s.annee}`))}</th>
-        <th class="r nw">${esc(money(-vS))}</th><th></th><th></th><th class="r nw">${esc(money(-cS))}</th>
-        <th class="r nw">${esc(money(-KC.round3(vS - cS)))}</th><th></th></tr>
+        <th class="r nw">${argent(-vS)}</th><th class="deb-non"></th><th></th><th class="r nw deb-non">${argent(-cS)}</th>
+        <th class="r nw"${amortiIm(-cS)}>${argent(-KC.round3(vS - cS))}</th><th></th></tr>
         <tr id="im-pied-actif"><th colspan="3">À l'actif au ${esc(fmtJour(au))}</th>
-        <th class="r nw">${esc(money(e.valeur))}</th><th></th><th></th><th class="r nw">${esc(money(e.cumul))}</th>
-        <th class="r nw">${esc(money(e.vnc))}</th><th></th></tr>`)(KC.round3(sortis.reduce((t, r) => t + (Number(r.valeur) || 0), 0)), KC.round3(sortis.reduce((t, r) => t + (Number(r.cumul) || 0), 0))))(e.rows.filter(r => r.cession))}</tfoot></table></div>${pagerBar(e.rows.length, s, 'bien')}`}
+        <th class="r nw">${argent(e.valeur)}</th><th class="deb-non"></th><th></th><th class="r nw deb-non">${argent(e.cumul)}</th>
+        <th class="r nw"${amortiIm(e.cumul)}>${argent(e.vnc)}</th><th></th></tr>`)(KC.round3(sortis.reduce((t, r) => t + (Number(r.valeur) || 0), 0)), KC.round3(sortis.reduce((t, r) => t + (Number(r.cumul) || 0), 0))))(e.rows.filter(r => r.cession))}</tfoot></table></div>${pagerBar(e.rows.length, s, 'bien')}`}
     </div>
     ${immoState.ouverte ? panneauPlan(d, immoState.ouverte, y) : ''}`;
   }

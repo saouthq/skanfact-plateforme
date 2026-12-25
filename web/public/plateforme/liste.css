@@ -376,7 +376,9 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .cf-vide { padding: 18px; text-align: center; color: var(--sb-gris); font-size: 13.5px; display: grid; gap: 8px; justify-items: center; }
 .cf-vide b { color: var(--sb-encre); }
 .cf-vide .pr-b { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-@media (max-width: 1100px) {
+/* (1.390.432) À la tablette couchée aussi : la barre ouverte y laisse moins de place qu'un écran debout, et le Net et le Reste d'une pièce
+   passaient hors de la carte. À la souris, la page est réduite d'un dixième : elle garde ses deux colonnes. */
+@media (max-width: 1100px), (max-width: 1300px) and (pointer: coarse) {
   .cf-fiche { grid-template-columns: minmax(0, 1fr); }
   .cf-droite { position: static; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 }

@@ -29,6 +29,21 @@ const volets = () => {
   const neufs = [...la].filter(([k, v]) => v.length > (avant.get(k) ?? 0)).flatMap(([, v]) => v);
   const mal: string[] = [];
   let combien = 0;
+  // Avant tout défilement : un volet se voit entier. Un cadre qui défile (un tableau large) coupe ce qui s'ouvre dedans, et une feuille du bas
+  // prend sa hauteur, pas celle qui reste sous son bouton.
+  for (const v of neufs) {
+    const b = v.getBoundingClientRect();
+    let place = getComputedStyle(v).position;
+    if (place === 'fixed' && v.matches('.cd-menu, .msg-menu') && v.style.maxHeight) mal.push(`la feuille « ${(v.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 34)} » est rapetissée à ${v.style.maxHeight}`);
+    for (let x = v.parentElement; x && place !== 'fixed' && x.id !== 'view' && x !== document.body; x = x.parentElement) {
+      const s = getComputedStyle(x), c = x.getBoundingClientRect();
+      if (place === 'absolute' && s.position === 'static') continue;
+      if ((s.overflowX !== 'visible' || s.overflowY !== 'visible') && (b.left < c.left - 1 || b.right > c.right + 1 || b.top < c.top - 1 || b.bottom > c.bottom + 1)) {
+        mal.push(`le menu « ${(v.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 34)} » est coupé par son cadre (${Math.round(b.top)} à ${Math.round(b.bottom)}, le cadre de ${Math.round(c.top)} à ${Math.round(c.bottom)})`); break;
+      }
+      place = s.position;
+    }
+  }
   for (const e of new Set(neufs.flatMap((v) => [...v.querySelectorAll<HTMLElement>('button, a[href]')]))) {
     if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || !e.getBoundingClientRect().width) continue;
     combien++;
@@ -105,6 +120,9 @@ describe('un menu s\'ouvre dans l\'écran, à chaque taille', () => {
       const r = await ouvrirLesMenus(p, `caisse ${nom}`);
       mal.push(...r.mal);
       expect(r.ouverts, nom).toBeGreaterThan(0);
+      // Où que tombe le bouton (un long nom, un texte agrandi), son menu tient dans l'écran. Plus large, l'en-tête ne passe pas à la ligne.
+      if (e.largeur <= 1100) await p.addStyleTag({ content: '.ct-tete .ct-menu { order: -1 !important; }' });
+      mal.push(...(await ouvrirLesMenus(p, `caisse ${nom}, « ⋯ » à gauche`)).mal);
       expect(erreurs).toEqual([]);
       await cx.close();
     }
@@ -161,4 +179,24 @@ describe('un menu s\'ouvre dans l\'écran, à chaque taille', () => {
   };
   it('les menus du Cabinet, au téléphone', cabinet(TELEPHONES), 300_000);
   it('les menus du Cabinet, à la tablette', cabinet(TABLETTES), 300_000);
+
+  it('à la souris, dans une fenêtre basse, le menu d\'une conversation défile dans sa boîte : le dernier geste se lit et se touche', async () => {
+    const cx = await t.navigateur.newContext({ viewport: { width: 1366, height: 640 }, deviceScaleFactor: 1, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, cab.jeton);
+    // Une note de l'équipe ajoute son entrée : le menu ne tient plus entre l'en-tête et le bas de la boîte.
+    await t.api('POST', `/cabinets/${cab.cabinet}/notes/${a.ent}`, cab.jeton, { texte: 'Relancer plutôt le matin.' });
+    const p = await cx.newPage();
+    await p.goto(`${t.serveur.adresse}/v10/cabinet/?c=${cab.cabinet}#/messages`);
+    await p.locator('[data-msg-menu]').first().waitFor({ timeout: 30_000 });
+    await t.plusTard(p);
+    await p.locator('[data-msg-menu]').first().click();
+    const x = await p.locator('.msg-menu').evaluate((m) => {
+      const boite = m.closest('.msg-integre')?.getBoundingClientRect().bottom ?? 0, b = m.getBoundingClientRect(), dernier = [...m.querySelectorAll('button')].at(-1);
+      dernier?.scrollIntoView({ block: 'nearest' });
+      const r = dernier?.getBoundingClientRect(), la = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      return { sort: Math.round(b.bottom - boite) > 0, defile: m.scrollHeight > m.clientHeight, dernier: !!la && !!dernier?.contains(la), entier: !!r && r.bottom <= b.bottom + 1 };
+    });
+    expect(x).toEqual({ sort: false, defile: true, dernier: true, entier: true });
+    await cx.close();
+  }, 120_000);
 });
