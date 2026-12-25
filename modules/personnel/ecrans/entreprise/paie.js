@@ -1628,7 +1628,7 @@
     : `<span class="warn-text">${auTempsLe(employeeById(l.employeeId), String(l.from).slice(0, 4), String(l.from).slice(5, 7)) ? 'pas payée' : 'retirée du salaire'}</span>`);
   const libellePoser = k => (k === 'conges' ? 'Poser le congé' : k === 'maladie' ? 'Poser l\'arrêt maladie' : 'Poser l\'absence');
 
-  function leaveForm(leave, employeeId, done, jour) {
+  function leaveForm(leave, employeeId, done, jour, demande) {
     if (!leave && faitBloque('Créer une absence')) return;
     const emps = data.employees.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     if (!emps.length) return toast('Crée d\'abord la fiche d\'un salarié.', true);
@@ -1656,7 +1656,7 @@
           <p class="small muted">« Payée » : l'entreprise maintient son salaire. « Non payée » : ces jours se retirent du brut, et c'est la CNSS qui l'indemnise sur le certificat. <em>À VÉRIFIER avec ton comptable : ce que prévoit ta convention collective, les jours de carence, et le délai pour transmettre le certificat à la CNSS.</em></p>
         </fieldset>
         ${/* (plateforme) 1.226.0 — une demande du salarié : écrite, elle ne compte nulle part avant d'être acceptée. */''}
-        <label class="check span-2 lf-demande"><input type="checkbox" name="demande" ${l.statut === 'demande' ? 'checked' : ''}><span><b>C'est une demande du salarié, pas encore acceptée</b><small class="muted">Elle ne touche ni son solde ni son salaire avant ta réponse.</small></span></label>
+        <label class="check span-2 lf-demande"><input type="checkbox" name="demande" ${l.statut === 'demande' || demande ? 'checked' : ''}><span><b>C'est une demande du salarié, pas encore acceptée</b><small class="muted">Elle ne touche ni son solde ni son salaire avant ta réponse.</small></span></label>
         <div class="span-2 annonce-stable" id="lf-hint"></div>
       </form>
       <div class="modal-actions">
@@ -3216,7 +3216,7 @@
       if ($('#pj-document')) $('#pj-document').onclick = () => choisirSalarie('Un document pour qui ?', e => hrDocForm(e, apres));
       if ($('#pj-depart')) $('#pj-depart').onclick = () => choisirSalarie('Qui part ?', e => sortieFenetre(e, apres));
       // « Noter une demande » : la fenêtre du congé, la case « c'est une demande » déjà cochée.
-      if ($('#pj-demande')) $('#pj-demande').onclick = () => { leaveForm(null, null, apres, s.ptJourIso || C.today()); const c = document.querySelector('#modal-root #lf [name=demande]'); if (c) c.checked = true; };
+      if ($('#pj-demande')) $('#pj-demande').onclick = () => leaveForm(null, null, apres, s.ptJourIso || C.today(), true);   // (1.390.431) cochée après coup, la case faisait une saisie à abandonner d'une fenêtre intacte
       lierConges(apres);
       lierANePasOublier(traiter, apres);
     }

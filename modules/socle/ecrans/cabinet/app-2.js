@@ -4461,8 +4461,11 @@
     document.body.append(m);
     const r = ancre.getBoundingClientRect();
     m.style.position = 'fixed'; m.style.left = `${Math.max(8, Math.min(window.innerWidth - 330, r.left))}px`; m.style.top = `${r.bottom + 4}px`; m.style.zIndex = '60';
-    const fermer = () => { m.remove(); document.removeEventListener('mousedown', dehors, true); };
+    // (1.390.431) Échap (et « Retour » au téléphone) le ferme, comme tout autre menu : il restait par-dessus la page suivante.
+    const fermer = () => { m.remove(); document.removeEventListener('mousedown', dehors, true); document.removeEventListener('keydown', echap, true); };
     const dehors = e => { if (!m.contains(e.target)) fermer(); };
+    const echap = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); } };
+    document.addEventListener('keydown', echap, true);
     setTimeout(() => document.addEventListener('mousedown', dehors, true), 0);
     $$('[data-sx-r]', m).forEach(b => { b.onclick = async () => {
       fermer();

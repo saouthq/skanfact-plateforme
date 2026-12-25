@@ -507,7 +507,8 @@ vaut pour tout le dépôt.*
   - **La reprise du Cabinet v10** (briques 62 à 70, C52 à C60) : **retirée le 20/10/2026** (1.76.0, décision de
     Skander ; migration 0152). Son histoire reste dans `docs/cabinet.md` ; la reprise d'un FEC (C61) reste.
   - **Le téléphone** : la même page, une mise en page de plus (`web/public/plateforme/telephone.css`
-    et `telephone.js`, sous 760 points) ; sur un ordinateur, c'est la v10 au pixel près. Depuis la brique 105
+    et `telephone.js`, sous 760 points ; `retour.js` : le bouton « Retour » du téléphone ferme ce qui est ouvert, 1.390.431) ;
+    sur un ordinateur, c'est la v10 au pixel près. Depuis la brique 105
     les deux pages de la v10 disent leur largeur (`<meta name="viewport">`, ancienne fiche telephone.txt) : sans elle,
     un vrai téléphone les affichait comme un ordinateur réduit, et l'instrument de rendu (qui ne simulait
     qu'une fenêtre étroite) ne le voyait pas. Il simule maintenant un vrai téléphone (`isMobile`), et repère

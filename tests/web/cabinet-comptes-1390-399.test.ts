@@ -119,6 +119,12 @@ describe('1.390.399 — les comptes d\'un dossier : choisir, refuser, changer de
       await p.locator('#sx-especes').check();
     };
     await saisir();
+    // (1.390.431) « Autre… » se ferme d'Échap (donc de « Retour » au téléphone) sans rien toucher à la fiche : il restait par-dessus la suite.
+    await p.locator('#sx-autre').click();
+    await expect.poll(() => p.locator('.sx-menu').count()).toBe(1);
+    await p.keyboard.press('Escape');
+    await expect.poll(() => p.locator('.sx-menu').count()).toBe(0);
+    expect(await p.locator('#sx-four').inputValue()).toBe('Station Total Ennasr');
     let lacher = () => {}; const retenue = new Promise<void>((r) => { lacher = r; }); let vue = false;
     await p.route('**/fiches/**', async (r) => { if (r.request().method() === 'PUT') { vue = true; await retenue; } await r.continue(); });
     await p.locator('#sx-ok').click();

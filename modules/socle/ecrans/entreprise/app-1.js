@@ -2957,7 +2957,8 @@
   let pageRemplacee = null;
   // (DIR-11, issue 8) La page de création est REMPLACÉE aussi dans l'historique du NAVIGATEUR : `location.hash = …` y empilait
   // une entrée, et son bouton retour rouvrait la pièce vierge. Remplacer un fragment déclenche quand même `hashchange`.
-  function remplacerPage(hash) { pageRemplacee = currentHash; location.replace('#' + String(hash).replace(/^#/, '')); }
+  // (1.390.431) Au téléphone, une fenêtre refermée laisse un cran sous elle (plateforme/retour.js) : il se saute aussi.
+  function remplacerPage(hash) { pageRemplacee = currentHash; if (window.SkanRetour) window.SkanRetour.remplace(); location.replace('#' + String(hash).replace(/^#/, '')); }
   function pushHistory(previous) {
     if (goingBack) { goingBack = false; return; }
     const remplacee = pageRemplacee; pageRemplacee = null;

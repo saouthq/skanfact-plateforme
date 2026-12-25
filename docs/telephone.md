@@ -174,6 +174,29 @@ Tests : `tests/web/telephone-saisie.test.ts`, `telephone-pied.test.ts`, `echeanc
 sélection au toucher (Safari pose son curseur après coup ; on resélectionne au « click »), « Grand » (`text-size-adjust`),
 les marges de l'encoche en mode couché.
 
+## Le bouton « Retour » (1.390.431)
+
+Sur Android, « Retour » est le geste le plus courant : il ferme ce qui est ouvert. Il changeait la page SOUS la fenêtre restée
+ouverte : « Nouveau client » se retrouvait par-dessus la liste des factures. `web/public/plateforme/retour.js` (entreprise et
+Cabinet, au doigt seulement : à la souris, rien ne change) tient quatre règles :
+
+1. **Une pression ferme une chose** : la fenêtre, la feuille, le menu, la bulle, la liste d'une case, le ticket déplié ou le
+   paiement de la caisse. Ce qui est le plus haut d'abord. La page ne bouge pas, ni son défilement.
+2. **Ce qui est tapé se défend** : la fenêtre se ferme par le geste qu'elle connaît (Échap), avec sa question « Abandonner cette
+   saisie ? ». Une seconde pression ferme la question, jamais la fenêtre.
+3. **Aucune pression pour rien** : rien d'ouvert, « Retour » va à la page d'avant, même si une fenêtre a été fermée par son bouton.
+4. **Jamais une pièce vierge** : une facture enregistrée a remplacé « Nouvelle facture » ; « Retour » va à la liste.
+
+Le moyen : à l'ouverture, l'historique reçoit un **cran** de plus, à la même adresse (`history.state.skCran`), posé sur son
+**socle** (`skSocle`). « Retour » descend du cran, et `retour.js` ferme la couche du dessus (`dessus()`).
+
+- **Une nouvelle couche** qui ne vit pas dans `#modal-root` s'ajoute à la table `COUCHES`, et doit se fermer d'Échap.
+- Une page qui en remplace une autre passe par `remplacerPage` (app-1.js), qui le dit à `SkanRetour.remplace()`.
+- Chrome saute une entrée posée sans geste de la personne (deux « Retour » de suite) : on revient sur le socle.
+- **À VÉRIFIER** sur un vrai iPhone : le glissement depuis le bord y montre la page d'avant pendant le geste.
+
+`retour-android-1390-431.test.ts` ouvre et ferme, au téléphone, à la tablette et au Cabinet.
+
 ## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.430)
 
 Skander, 25/12/2026 : l'affichage doit être bon « sur un navigateur comme en application, car un jour ça va être publié en

@@ -1171,7 +1171,7 @@
       redessinerPrioritesSiOuvertes();
       // (1.169.0) La liste des dossiers porte la pastille de chaque client : elle se redessine (sauf pendant une saisie).
       const ici = document.activeElement;
-      if (/^#\/dossiers/.test(location.hash) && $('#page-tb') && !$('#modal-root').children.length && !(ici && /INPUT|SELECT|TEXTAREA/.test(ici.tagName))) drawDossiersCd($('#view'));
+      if (surDossiersCd() && $('#page-tb') && !$('#modal-root').children.length && !(ici && /INPUT|SELECT|TEXTAREA/.test(ici.tagName))) drawDossiersCd($('#view'));
     } catch (_) { /* les pastilles attendent la relecture suivante */ }
   }
   setInterval(rafraichirPastilleMessages, 30 * 1000);
@@ -1193,7 +1193,7 @@
     if (piecesChangees && libre && !frappe) {
       if (/^#\/relances(\/|$)/.test(location.hash)) drawRelances($('#view'));
       else if (/^#\/echeances(\/|$)/.test(location.hash)) drawEcheances($('#view'));
-      else if (/^#\/dossiers(\/|$)/.test(location.hash) && $('#page-tb')) drawDossiersCd($('#view'));
+      else if (surDossiersCd() && $('#page-tb')) drawDossiersCd($('#view'));
       // (1.342.0, rouge GitHub de la 1.341.0) L'export des écritures dit « des pièces reçues, à classer » : ouvert avant
       // qu'elles arrivent (une machine lente), il rangeait le client dans « Rien reçu » et ne se redessinait jamais.
       else if (/^#\/ecritures(\/|$)/.test(location.hash)) drawEcritures($('#view'));
@@ -4204,6 +4204,10 @@
     const teteTab = `<thead><tr><th class="cx"><input type="checkbox" id="cd-tout" aria-label="Tout choisir"${st.choix.size && st.choix.size === vis.length ? ' checked' : ''}></th><th>Client</th><th>Le mois ${info('cd.mois')}</th><th>Mission</th><th>Suivi</th><th>Contact</th>${dir ? '<th class="r">Honoraires</th>' : ''}<th>Lien ${info('cd.lien')}</th><th></th></tr></thead>`;
     const pied = `<tfoot><tr><td></td><td class="m">${pl(l.length, 'dossier')}</td><td colspan="4"><span class="pied-t">${st.vue === 'manque' ? `${l.filter(x => x.reclame).length} sans tous leurs mois` : (() => { const t = l.filter(x => x.d.manual).length, r = l.length - t; return `${t} ${t > 1 ? 'tenus' : 'tenu'} au cabinet · ${r} ${r > 1 ? 'reliés' : 'relié'}`; })()}</span></td>${dir ? (tot => `<td class="r m">${tot ? `${esc(dtCd(tot))}<small>DT par mois, HT</small>` : '—'}</td>`)(l.reduce((t, x) => t + honCd(x.d), 0)) : ''}<td colspan="2"></td></tr></tfoot>`;
     const pager = pages > 1 ? `<div class="pager cd-pager"><span>${(st.page - 1) * PAR_PAGE + 1} à ${Math.min(l.length, st.page * PAR_PAGE)} sur ${l.length}</span><span class="cd-pg"><button type="button" class="btn btn-sm" data-cd-pg="-1"${st.page <= 1 ? ' disabled' : ''}>Précédent</button><button type="button" class="btn btn-sm" data-cd-pg="1"${st.page >= pages ? ' disabled' : ''}>Suivant</button></span>${dir ? `<span class="mu">Les honoraires de la sélection entière : ${esc(money(l.reduce((t, x) => t + honCd(x.d), 0)))} par mois</span>` : ''}</div>` : '';
+    // (1.340.0) Ceux qui ont envoyé : ni dans la vue, ni relancés ; la vue le dit, avec le chemin vers leurs pièces.
+    // (1.390.431) Lu aussi par la liste vide, juste dessous : écrit après elle, « Pièces manquantes » sans aucun client arrêtait la page.
+    const envoye = L.filter(x => x.reclame && x.pc);
+    const envoyeTxt = envoye.length ? `${envoye.length > 1 ? `${envoye.length} autres clients ont` : `${envoye[0].d.name} a`} envoyé des pièces : elles attendent d'être classées.` : '';
     let corps;
     if (q && !l.length) corps = `<div class="panel lf-tab"><div class="vide-f">${CD_IC.loupe}<b>Aucun client ne correspond à « ${esc(st.q)} »</b><span>La recherche lit le nom, le matricule, le téléphone, l'e-mail et le contact de tous tes clients, archivés compris.</span><span class="pr-b"><button type="button" class="btn btn-sm" id="cd-effacer">Effacer la recherche</button>${dir ? `<button type="button" class="btn btn-sm" id="cd-ajouter-q">${CD_IC.plus} Ajouter un client…</button>` : ''}</span></div></div>`;
     else if (!l.length) corps = `<div class="panel lf-tab"><div class="vide-f">${CD_IC.dossiers}<b>${st.vue === 'mes' ? 'Aucun dossier ne t\'est confié' : st.vue === 'manque' ? 'Tous tes clients ont envoyé leurs mois' : st.vue === 'tenus' ? 'Aucun dossier tenu au cabinet' : st.vue === 'archives' ? 'Aucun dossier archivé' : 'Aucun dossier'}</b><span>${st.vue === 'mes' ? (dir ? 'Confie-toi des dossiers depuis « Tous » : choisis-les, puis « Confier à… ».' : 'La direction te les confie : ils arriveront ici, avec leurs mois et leur conversation.') : st.vue === 'manque' ? (envoyeTxt ? `${esc(envoyeTxt.replace(/^(\d+) autres clients/, '$1 clients'))} <a class="cd-pc" href="#/pieces">Les classer</a>` : 'Le mois dernier de chaque client relié a des écritures, ou sa déclaration est partie.') : st.vue === 'archives' ? 'Un dossier archivé quitte les listes ; il se lit et s\'exporte toujours.' : ''}</span></div></div>`;
@@ -4216,9 +4220,6 @@
     }
     else if (tel) corps = `<div class="cd-cartes">${vis.map(carte).join('')}</div>${pager}`;
     else corps = `<div class="panel lf-tab"><table class="lf-table cd-table">${teteTab}<tbody>${vis.map(ligne).join('')}</tbody>${pages > 1 ? '' : pied}</table>${pager}</div>`;
-    // (1.340.0) Ceux qui ont envoyé : ni dans la vue, ni relancés ; la vue le dit, avec le chemin vers leurs pièces.
-    const envoye = L.filter(x => x.reclame && x.pc);
-    const envoyeTxt = envoye.length ? `${envoye.length > 1 ? `${envoye.length} autres clients ont` : `${envoye[0].d.name} a`} envoyé des pièces : elles attendent d'être classées.` : '';
     // (1.340.0) « Relancer le premier » va au premier qui n'a pas été relancé aujourd'hui (la règle des Relances) ; quand tous
     // l'ont été, le bouton se tait et la phrase le dit.
     const aRelancerCd = l.filter(y => !y.d.manual && !relanceAujourdhui(y.d));
@@ -4326,7 +4327,7 @@
     $$('[data-cd-carte]', view).forEach(b => { b.onclick = () => ouvrirD(b.dataset.cdCarte); });
     // Le clavier : / chercher, ↑ ↓ d'un client à l'autre, Entrée ouvre le dossier, X choisir.
     st.clavier = e => {
-      if (!/^#\/dossiers/.test(location.hash) || $('#modal-root').children.length) return false;
+      if (!surDossiersCd() || $('#modal-root').children.length) return false;
       const ici = document.activeElement;
       if (ici && /INPUT|SELECT|TEXTAREA/.test(ici.tagName)) return false;
       if (e.key === '/') { $('#q', view).focus(); return true; }
@@ -4338,8 +4339,11 @@
     };
   }
   document.addEventListener('keydown', e => { if (dosState.clavier && !e.ctrlKey && !e.metaKey && !e.altKey && dosState.clavier(e)) e.preventDefault(); });
+  // (1.390.431) « Tous les dossiers » est aussi la page d'une adresse sans nom de page (« #/ ») : ses menus n'y fermaient ni d'un clic à
+  // côté, ni d'Échap, et son clavier ne répondait pas.
+  function surDossiersCd() { return (location.hash.replace(/^#\//, '') || 'dossiers').split('/')[0] === 'dossiers'; }
   function fermerMenusCd() {
-    if (!/^#\/dossiers/.test(location.hash) || (!dosState.menu && !dosState.menuPage && !dosState.confier)) return false;
+    if (!surDossiersCd() || (!dosState.menu && !dosState.menuPage && !dosState.confier)) return false;
     dosState.menu = ''; dosState.menuPage = false; dosState.confier = '';
     drawDossiersCd($('#view'));
     return true;
