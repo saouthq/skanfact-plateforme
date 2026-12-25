@@ -39,7 +39,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | Les papiers pour la banque : ~~le bordereau de remise de chèques~~ (1.390.410), ~~l'ordre de virement des fournisseurs~~ (1.390.411) | utile | petit |
 | | Le relevé en PDF ou en photo | utile | moyen |
 | | Un compte en dollars ou en euros | utile | gros |
-| La paie | Payé à l'heure ou à la journée | bloquant | gros |
+| La paie | ~~Payé à l'heure ou à la journée~~ (1.390.426) | bloquant | gros |
 | | Le fichier annuel de l'employeur (le calcul et les fichiers : 1.390.417 ; reste l'écran, à dessiner d'abord) | bloquant | moyen |
 | | L'impôt juste sur l'année | utile | moyen |
 | | ~~L'avance de quinzaine pour tous~~ (1.390.414) | utile | petit |

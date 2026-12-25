@@ -109,6 +109,9 @@
     // (1.257.0) Le pointage tel que la maquette : rien n'est écrit d'avance, une liste vide et 0 ne font rien.
     equipes: [],               // [{ id, nom, debut 'HH:MM', fin 'HH:MM', jours [1..6, 0], pointe 'main'|'pointeuse', minimum }]
     feries: [],                // [{ date 'AAAA-MM-JJ', nom }] : posés « Jour férié » dans la grille, payés (À VÉRIFIER chaque année)
+    // (1.390.426) À l'heure ou à la journée : un férié de la liste est payé, sauf celui marqué `paye: false` (le Code du travail et
+    // la convention du secteur le disent, À VÉRIFIER) ; un jour de maladie ne l'est que si ce réglage le dit.
+    maladieAuTemps: false,
     retenirRetards: false,     // un retard se note toujours ; il ne se retient du salaire que si ce réglage le dit (À VÉRIFIER)
     hsArrondi: 0,              // les heures sup lues à la pointeuse s'arrondissent à l'inférieur à ce pas (minutes) ; 0 : à la minute
     joursAValider: false,       // (1.258.0) le mois ne se valide que quand chaque journée passée l'est ; faux : d'un coup
@@ -403,6 +406,14 @@
     ['abandon', 'Absence injustifiée', false]
   ];
   const leaveIsPaid = k => { const f = LEAVE_KINDS.find(x => x[0] === k); return f ? f[2] : true; };
+  // (1.390.426) Cette absence se paie-t-elle ? Ce qu'on a choisi, sinon sa nature. Un arrêt maladie d'un salarié payé à la journée
+  // ou à l'heure ne se compte pas dans son mois, sauf si le réglage le dit : la fenêtre et les listes disent comme le bulletin.
+  function congePaye(data, l) {
+    if (l.paid != null) return l.paid;
+    if (l.kind !== 'maladie' || !l.from) return leaveIsPaid(l.kind);
+    const e = ((data && data.employees) || []).find(x => x.id === l.employeeId);
+    return !(e && payeAuTemps(employeAuMois(e, Number(l.from.slice(0, 4)), Number(l.from.slice(5, 7)))) && !baremesPaie(data.payrollSettings || {}).maladieAuTemps);
+  }
   // (plateforme) 1.70.0 — les congés et absences (5.1.0), déménagés de core.js dans le moteur commun : le Cabinet les
   // saisit pour un dossier tenu, et en montre le solde ; core.js les reprend tels quels. Comme le pointage, ils ne lisent
   // de `data` que la paie (les salariés, les congés, les réglages).
@@ -451,7 +462,7 @@
         // (1.274.0, audit du 04/11/2026, G10) Les jours qui tombent DANS l'année demandée : un congé du 30/12 au 02/01 en
         // compte une part à chaque année, jamais tous ses jours aux deux. Sans année, ce sont tous ses jours.
         joursAnnee: year ? workingDays(l.from > `${year}-01-01` ? l.from : `${year}-01-01`, l.to < `${year}-12-31` ? l.to : `${year}-12-31`, (data.payrollSettings || {}).offDays) : undefined,
-        paid: l.paid != null ? l.paid : leaveIsPaid(l.kind), kindLabel: leaveKindLabel(l.kind), retenu: congeRetenu(l) }))
+        paid: congePaye(data, l), kindLabel: leaveKindLabel(l.kind), retenu: congeRetenu(l) }))
       .sort((a, b) => (b.from || '').localeCompare(a.from || ''));
   }
 
@@ -792,6 +803,7 @@
     if (naturel.code !== code) t.jours[String(jour)] = code;
     // (1.271.0) Le « Pourquoi ? » d'une absence s'en va avec elle.
     if (code !== 'A' && code !== 'D' && t.motifs && t.motifs[String(jour)] !== undefined) { delete t.motifs[String(jour)]; if (!Object.keys(t.motifs).length) delete t.motifs; }
+    if (code !== 'P' && code !== 'D' && t.heures) delete t.heures[String(jour)];   // (1.390.426) absent, il n'a pas d'heures
     return true;
   }
   // Les heures supplémentaires du mois, par majoration (en %).
@@ -843,17 +855,176 @@
     const h = Number(employee && employee.weeklyHours) || 0;
     return h > 0 ? round3(h * 52 / 12) : (Number(s && s.heuresMois) || 0);
   }
+  // (1.390.426) PAYÉ À LA JOURNÉE OU À L'HEURE (docs/paie.md). La fiche porte `payeAu` (« jour », « heure » ; rien : au mois) et
+  // `taux`, le prix d'un jour ou d'une heure. `grossSalary` y garde l'ÉQUIVALENT d'un mois complet : une prévision, un coût, un
+  // salaire d'un jour de congé se calculent comme avant. Le brut du mois, lui, est le taux fois ce que le pointage compte.
+  const PAYES_AU = [['mois', 'Au mois'], ['jour', 'À la journée'], ['heure', 'À l\'heure']];
+  const payeAuTemps = e => !!e && (e.payeAu === 'jour' || e.payeAu === 'heure') && Number(e.taux) > 0;
+  // Un taux fois un nombre, en millièmes entiers : le serveur refait la même multiplication, au millime.
+  const fois3 = (a, b) => Math.floor((Math.round(Number(a) * 1000) * Math.round(Number(b) * 1000) + 500) / 1000) / 1000;
+  // Les heures d'une journée de ce salarié : sa semaine (son contrat, ou les heures d'un mois complet) sur ses jours de travail.
+  function heuresDUnJour(s, employee) {
+    const semaine = Number(employee && employee.weeklyHours) || (Number(s && s.heuresMois) || 0) * 12 / 52;
+    const jours = 7 - new Set(joursReposDe(s, employee)).size;
+    return jours > 0 ? Math.round(semaine / jours * 100) / 100 : 0;
+  }
+  // Ce qu'un mois complet donnerait à ce taux : les jours d'un mois complet, ou ses heures.
+  const equivalentMensuel = (s, employee) => (payeAuTemps(employee)
+    ? fois3(employee.taux, employee.payeAu === 'jour' ? Number(s && s.workedDays) || 26 : heuresDuMoisDe(s, employee)) : round3(Number(employee && employee.grossSalary) || 0));
+  // Ce mois est-il pointé pour ce salarié ? Oui s'il a sa grille, si le mois est validé, ou si une de ses journées l'est : un jour où
+  // tout le monde est là se valide sans rien poser dans la grille (sauf pour qui pointe par badge : sans badge, rien ne le dit là).
+  const moisValide = (d, ym) => (d.pointageVersions || []).some(v => v && v.ym === ym) && !(d.pointageOuverts || []).includes(ym);
+  function moisPointe(data, employee, year, month) {
+    const d = data || {}, ym = `${year}-${String(month).padStart(2, '0')}`, q = equipeDe(baremesPaie(d.payrollSettings || {}), employee);
+    return !!pointageEnregistre(d, employee.id, year, month) || moisValide(d, ym)
+      || (!(q && q.pointe === 'pointeuse') && (Array.isArray(d.joursValides) ? d.joursValides : []).some(x => x && !x.rouvertLe && String(x.iso).slice(0, 7) === ym));
+  }
+  // Ce que le pointage d'un mois fait payer : le nombre de jours, le nombre d'heures, et d'où ils viennent. Une demi-journée
+  // compte pour la moitié, une absence pour rien, un congé payé et un férié payé pour une journée. Un jour de repos travaillé
+  // compte, sauf si ses heures sont notées en heures supplémentaires (elles se paient là). À l'heure : les heures tapées sur le
+  // jour (`timesheet.heures`), sinon celles de sa journée moins le retard et le départ en avance lus à la pointeuse.
+  function tempsPaye(data, employee, year, month, p0) {
+    if (!payeAuTemps(employee)) return null;
+    const s = baremesPaie((data && data.payrollSettings) || {}), p = p0 || pointageDuMois(data, employee, year, month);
+    const t = pointageEnregistre(data, employee.id, year, month), hj = heuresDUnJour(s, employee), q = equipeDe(s, employee);
+    const tapees = (t && t.heures) || {}, sup = (t && t.hsJours) || {};
+    const d = { travailles: 0, repos: 0, conges: 0, feries: 0, maladie: 0, feriesNonPayes: 0, maladieNonPayee: 0, absences: 0, retards: 0 };
+    let jours = 0, heures = 0;
+    // Un congé de maladie que l'entreprise a dit payé l'est, quoi que dise le réglage.
+    const malade = iso => s.maladieAuTemps || (data.leaves || []).some(l => l.employeeId === employee.id && congeRetenu(l) && l.kind === 'maladie' && l.paid === true && l.from <= iso && iso <= l.to);
+    const compter = (part, h) => { jours += part; heures += h; };
+    p.jours.forEach(j => {
+      const k = String(j.jour);
+      if (!j.repos) d.absences += j.code === 'A' ? 1 : j.code === 'D' ? 0.5 : 0;
+      if (j.code === 'P' || j.code === 'D') {
+        if (j.repos && sup[k] && Number(sup[k].heures) > 0) return;
+        const part = j.code === 'D' ? 0.5 : 1;
+        let h = hj * part;
+        if (tapees[k] !== undefined) h = Number(tapees[k]) || 0;
+        else if (j.code === 'P') {
+          const b = j.badge ? journeeBadges(data, employee, j.iso) : null, fin = q ? minutesDe(q.fin) : null, sorti = b && b.depart ? minutesDe(b.depart) : null;
+          const tot = b && fin != null && sorti != null ? (fin - sorti + 1440) % 1440 : 0;   // parti avant la fin prévue (au-delà de douze heures : il a débordé)
+          if (b && !q && b.travaille != null) h = Math.min(h, b.travaille / 60);
+          h -= ((j.retard || 0) + (tot < 720 ? tot : 0)) / 60;
+          if (employee.payeAu === 'heure') d.retards += j.retard || 0;
+        }
+        d.travailles += part; if (j.repos) d.repos += part;
+        compter(part, Math.max(0, h));
+      } else if (j.code === 'C') { d.conges++; compter(1, hj); }
+      else if (j.code === 'F') { const f = ferieDu(s, j.iso); if (f && f.paye === false) d.feriesNonPayes++; else { d.feries++; compter(1, hj); } }
+      else if (j.code === 'M') { if (malade(j.iso)) { d.maladie++; compter(1, hj); } else d.maladieNonPayee++; }
+    });
+    const j3 = round3(jours), h3 = Math.round(heures * 100) / 100;
+    return { unite: employee.payeAu, taux: round3(Number(employee.taux)), nombre: employee.payeAu === 'jour' ? j3 : h3, jours: j3, heures: h3, heuresParJour: hj, detail: d, pointe: p.pointe || moisPointe(data, employee, year, month) };
+  }
+  // Les heures travaillées un jour, tapées à la main ('' les efface : la journée reprend celles de son horaire).
+  function poserHeures(data, employee, year, month, jour, heures) {
+    const naturel = pointageDuMois(data, employee, year, month).jours.find(j => j.jour === Number(jour));
+    if (!naturel || naturel.code === '-') return false;
+    const vide = heures === '' || heures == null, h = Math.round(Math.max(0, Math.min(24, Number(heures) || 0)) * 100) / 100;
+    let t = pointageEnregistre(data, employee.id, year, month);
+    if (!t) {
+      if (vide) return true;
+      if (!Array.isArray(data.timesheets)) data.timesheets = [];
+      t = { id: idPointage(employee.id, year, month), employeeId: employee.id, year: Number(year), month: Number(month), jours: {}, hs: {} };
+      data.timesheets.push(t);
+    }
+    t.heures = t.heures || {};
+    if (vide) delete t.heures[String(jour)]; else t.heures[String(jour)] = h;
+    return true;
+  }
+  // Le prix de `heures` à `pct` pour cent du taux horaire : le brut du mois sur les heures d'un mois complet, le taux à l'heure
+  // tel quel, le taux d'un jour sur les heures de sa journée.
+  function prixDesHeures(s, employee, heures, pct) {
+    if (payeAuTemps(employee)) {
+      const base = employee.payeAu === 'heure' ? 1 : heuresDUnJour(s, employee);
+      return base > 0 ? round3(round3(Number(employee.taux)) * heures * pct / 100 / base) : 0;
+    }
+    const heuresMois = heuresDuMoisDe(s, employee);
+    return heuresMois > 0 ? round3(round3(Number(employee && employee.grossSalary) || 0) * heures * pct / 100 / heuresMois) : 0;
+  }
+  // Ce que vaut une journée : le taux, ou les heures d'une journée au taux de l'heure ; au mois, le brut sur les jours d'un mois complet.
+  function prixDUneJournee(s, employee) {
+    if (payeAuTemps(employee)) return employee.payeAu === 'jour' ? round3(Number(employee.taux)) : fois3(employee.taux, heuresDUnJour(s, employee));
+    return round3((Number(employee && employee.grossSalary) || 0) / (Number(s && s.workedDays) || 26));
+  }
+  // Un changement de salaire daté : l'entrée de ce mois remplacée, ce qui valait avant gardé, et la fiche remise au dernier état
+  // connu. `neuf` : { grossSalary, payeAu, taux } ; `plus` : ce que l'écran ajoute (le jour où c'est noté, l'augmentation en lot).
+  function poserSalaire(employee, des, neuf, plus) {
+    const tous = (Array.isArray(employee.salaires) ? employee.salaires : []).filter(Boolean), H = tous.filter(x => x.des !== des), refait = tous.find(x => x.des === des);
+    // Refait pour le même mois : « avant » reste ce qu'il gagnait avant le premier des deux (sinon les mois d'avant prenaient
+    // le salaire corrigé).
+    const av = refait && !H.some(x => x.des < des) ? { grossSalary: refait.avant, payeAu: refait.payeAuAvant, taux: refait.tauxAvant }
+      : employeAuMois({ ...employee, salaires: H }, Number(des.slice(0, 4)), Number(des.slice(5, 7)));
+    H.push({ des, brut: round3(Number(neuf.grossSalary) || 0), avant: round3(Number(av.grossSalary) || 0) || round3(Number(employee.grossSalary) || 0),
+      ...(payeAuTemps(neuf) ? { payeAu: neuf.payeAu, taux: round3(Number(neuf.taux)) } : {}), ...(payeAuTemps(av) ? { payeAuAvant: av.payeAu, tauxAvant: av.taux } : {}), ...(plus || {}) });
+    employee.salaires = H.sort((a, b) => a.des.localeCompare(b.des));
+    const fin = employeAuMois(employee, 9999, 12);
+    employee.grossSalary = fin.grossSalary;
+    ['payeAu', 'taux'].forEach(k => { if (payeAuTemps(fin)) employee[k] = fin[k]; else delete employee[k]; });
+    return employee;
+  }
+  // La saisie d'un bulletin payé au temps, dans les termes du calcul : le brut est le taux fois le nombre, aucune absence ne s'en
+  // retire (un jour non travaillé n'est pas compté), et `workedDays` dit les jours payés, que la déclaration CNSS reprend. Un
+  // mois qui n'est pas pointé donne le calendrier et le dit (`aConfirmer`) : l'écran demande le nombre avant d'établir.
+  // `nombre` : celui tapé à la main sur le bulletin.
+  function saisieAuTemps(data, employee, year, month, nombre) {
+    const st = baremesPaie((data && data.payrollSettings) || {}), total = Number(st.workedDays) || 26, p = pointageDuMois(data, employee, year, month);
+    // Tapé, il se dit « à la main » quand le pointage en dit un autre, ou quand rien n'est pointé.
+    const tp = tempsPaye(data, employee, year, month, p), main = nombre != null && nombre !== '' && (!tp.pointe || round3(Number(nombre) || 0) !== tp.nombre);
+    const n = main ? round3(Math.max(0, Number(nombre) || 0)) : tp.nombre;
+    const jours = !main ? tp.jours : tp.unite === 'jour' ? n : round3(tp.heures > 0 ? tp.jours * n / tp.heures : tp.heuresParJour > 0 ? n / tp.heuresParJour : 0);
+    const gross = fois3(tp.taux, n), vars = variablesDuMois(employee, year, month);
+    const ans = primeAncienneteDuMois({ ...employee, grossSalary: gross }, st, year, month, total, total).map(b => ({ label: b.label, amount: b.amount, taxable: true, anciennete: b.anciennete }));
+    const auto = p.pointe ? [...heuresSupDuMois(data, employee, year, month), ...(tp.unite === 'jour' ? retardsDuMois(data, employee, year, month, p) : []), ...heuresDeNuitDuMois(data, employee, year, month, p).lignes] : [];
+    return { gross, workedDays: Math.min(31, jours), absentDays: 0, prorata: null,
+      temps: { unite: tp.unite, taux: tp.taux, nombre: n, jours, heuresParJour: tp.heuresParJour, ...(main ? { main: true } : { detail: tp.detail }), ...(tp.pointe || main ? {} : { aConfirmer: true }) },
+      bonuses: [...primesDuMois(employee, jours, total), ...ans, ...regulsDuMois(employee, year, month, data), ...vars.bonuses, ...auto],
+      deductions: [...echeancesDuMois(data, employee.id, year, month), ...saisiesDuMois(data, employee, year, month), ...vars.deductions] };
+  }
+  // Ce que dit un bulletin payé au temps (« 142,5 heures à 2,667 »), le même sur la pièce imprimée et dans les deux applications.
+  // `montant` : comment l'écran écrit un montant.
+  function direLeTemps(temps, montant) {
+    if (!temps) return '';
+    const n = Number(temps.nombre) || 0;
+    return `${String(n).replace('.', ',')} ${temps.unite === 'heure' ? 'heure' : 'journée'}${n >= 2 ? 's' : ''} à ${montant(Number(temps.taux) || 0)}`;
+  }
+  // Et d'où vient ce nombre : ce que le pointage a compté, puis ce qu'il n'a pas compté (une absence, un férié ou une maladie pas payés).
+  function direLeDetail(temps) {
+    const d = temps && temps.detail; if (!d) return '';
+    const n = x => String(x).replace('.', ','), s = x => (Number(x) >= 2 ? 's' : ''), oui = [], non = [];
+    if (d.travailles) oui.push(`${n(d.travailles)} journée${s(d.travailles)} travaillée${s(d.travailles)}`);
+    if (d.conges) oui.push(`${n(d.conges)} de congé payé`);
+    if (d.feries) oui.push(`${n(d.feries)} férié${s(d.feries)} payé${s(d.feries)}`);
+    if (d.maladie) oui.push(`${n(d.maladie)} de maladie`);
+    if (d.absences) non.push(`${n(d.absences)} jour${s(d.absences)} d'absence`);
+    if (d.maladieNonPayee) non.push(`${n(d.maladieNonPayee)} jour${s(d.maladieNonPayee)} de maladie`);
+    if (d.feriesNonPayes) non.push(`${n(d.feriesNonPayes)} férié${s(d.feriesNonPayes)}`);
+    if (d.retards) non.push(`${n(d.retards)} min de retard`);
+    return `${oui.join(', ') || 'aucune journée'}${non.length ? ` ; pas payé : ${non.join(', ')}` : ''}`;
+  }
+  // Le Cabinet change le prix sur la fiche, sans dire à partir de quel mois : c'est le DERNIER changement daté du client qui se
+  // corrige. Laissé à l'ancien prix, le bulletin suivant le reprenait, et la fiche en disait un autre.
+  function salairesCorriges(avant, neuf) {
+    const L = Array.isArray(avant && avant.salaires) ? avant.salaires.filter(Boolean) : [], a = avant || {}, prix = e => [round3(Number(e.grossSalary) || 0), ...(payeAuTemps(e) ? [e.payeAu, round3(Number(e.taux))] : [])].join('/');
+    if (!L.length || prix(a) === prix(neuf)) return L;
+    const d = L.reduce((x, y) => (String(y.des) > String(x.des) ? y : x));
+    return L.map(x => {
+      if (x !== d) return x;
+      const { payeAu, taux, ...reste } = x; void payeAu; void taux;
+      return { ...reste, brut: round3(Number(neuf.grossSalary) || 0), ...(payeAuTemps(neuf) ? { payeAu: neuf.payeAu, taux: round3(Number(neuf.taux)) } : {}) };
+    });
+  }
+  Object.assign(ajoutsDesModules, { direLeTemps, direLeDetail, salairesCorriges, PAYES_AU, payeAuTemps, heuresDUnJour, equivalentMensuel, tempsPaye, poserHeures, saisieAuTemps, prixDUneJournee, prixDesHeures, poserSalaire, brutAuTemps: fois3, congePaye });
   // Une prime imposable par majoration : le brut de la fiche divisé par les heures d'un mois complet, majoré.
   function heuresSupDuMois(data, employee, year, month) {
     const s = baremesPaie((data && data.payrollSettings) || {});
     const t = pointageEnregistre(data, employee.id, year, month);
-    const heuresMois = heuresDuMoisDe(s, employee);
-    if (!t || !t.hs || !(heuresMois > 0)) return [];
-    const brut = round3(Number(employee.grossSalary) || 0);
+    if (!t || !t.hs || !(heuresDuMoisDe(s, employee) > 0)) return [];
     const pct = n => String(n).replace('.', ',');
     return majorationsHs(s).filter(x => Number(t.hs[String(x)]) > 0).map(x => {
       const h = round3(Number(t.hs[String(x)]));
-      return { label: `Heures supplémentaires : ${pct(h)} h à +${pct(x)} %`, amount: round3(brut * h * (100 + x) / 100 / heuresMois), taxable: true, hs: x, heures: h };
+      return { label: `Heures supplémentaires : ${pct(h)} h à +${pct(x)} %`, amount: prixDesHeures(s, employee, h, 100 + x), taxable: true, hs: x, heures: h };
     }).filter(b => b.amount > 0);
   }
   // Ce que le pointage change à une saisie de bulletin : les absences non payées, les primes au jour (sur les jours
@@ -865,7 +1036,7 @@
     const s = baremesPaie((data && data.payrollSettings) || {});
     const heuresMois = heuresDuMoisDe(s, employee), mn = Math.round(Number((p || pointageDuMois(data, employee, year, month)).retards) || 0);
     if (!s.retenirRetards || !(heuresMois > 0) || !(mn > 0)) return [];
-    const montant = round3(round3(Number(employee.grossSalary) || 0) * mn / 60 / heuresMois);
+    const montant = payeAuTemps(employee) ? prixDesHeures(s, employee, mn / 60, 100) : round3(round3(Number(employee.grossSalary) || 0) * mn / 60 / heuresMois);
     return montant > 0 ? [{ label: `Retenue pour retards : ${mn} min`, amount: -montant, taxable: true, retard: true, minutes: mn }] : [];
   }
   // (1.258.0) Les heures de nuit du mois : chaque jour travaillé (présent), de l'arrivée au départ lus sur les badges, ou,
@@ -889,7 +1060,7 @@
     }
     const heuresMois = heuresDuMoisDe(s, employee), maj = Number(s.nuitMajoration) || 0, h = round3(minutes / 60);
     const pc = n => String(n).replace('.', ',');
-    const montant = maj > 0 && heuresMois > 0 ? round3(round3(Number(employee.grossSalary) || 0) * h * maj / 100 / heuresMois) : 0;
+    const montant = maj > 0 && heuresMois > 0 ? prixDesHeures(s, employee, h, maj) : 0;
     return { minutes, reglee: true, lignes: montant > 0 ? [{ label: `Heures de nuit : ${pc(h)} h à +${pc(maj)} %`, amount: montant, taxable: true, nuit: true, heures: h }] : [] };
   }
   function reprisePointage(i, p, hs, rt) {
@@ -904,8 +1075,15 @@
   }
   // Un bulletin établi qui ne suit plus le pointage de son mois : ce qu'il deviendrait. `null` sans pointage.
   function pointageSurBulletin(data, slip) {
-    const e = (data.employees || []).find(x => x.id === slip.employeeId);
-    if (!e || !pointageEnregistre(data, e.id, slip.year, slip.month)) return null;
+    const fiche = (data.employees || []).find(x => x.id === slip.employeeId);
+    if (!fiche) return null;
+    // Payé au temps, un mois validé suffit : un salarié présent à ses horaires n'a pas de grille, et une absence posée après en retire un jour.
+    if (slip.temps && moisValide(data, `${slip.year}-${String(slip.month).padStart(2, '0')}`)) return tempsSurBulletin(data, fiche, slip);
+    if (!pointageEnregistre(data, fiche.id, slip.year, slip.month)) return null;
+    if (slip.temps) return tempsSurBulletin(data, fiche, slip);
+    // Son salaire de CE mois-là : après une augmentation, les heures sup d'un mois d'avant se comparaient au nouveau prix, et le
+    // bulletin « ne suivait plus le pointage » sans que rien n'ait bougé.
+    const e = employeAuMois(fiche, slip.year, slip.month);
     const pm = pointageDuMois(data, e, slip.year, slip.month);
     const r = reprisePointage(slip, pm, heuresSupDuMois(data, e, slip.year, slip.month), retardsDuMois(data, e, slip.year, slip.month, pm).concat(heuresDeNuitDuMois(data, e, slip.year, slip.month, pm).lignes));
     const empreinte = l => JSON.stringify((l || []).map(b => [b.label, round3(Number(b.amount) || 0)]));
@@ -915,6 +1093,19 @@
     const heures = empreinte((slip.bonuses || []).filter(b => b.hs)) !== empreinte(r.bonuses.filter(b => b.hs));
     const change = absences || empreinte(slip.bonuses) !== empreinte(r.bonuses);
     return { ...r, change, avant, absences, heures };
+  }
+  // (1.390.426) Le même, pour un bulletin payé à l'heure ou à la journée : le nombre du pointage au taux DU BULLETIN (une
+  // augmentation d'après ne passe pas par là), les lignes que le pointage pose refaites, celles tapées à la main gardées.
+  function tempsSurBulletin(data, employee, slip) {
+    const e = { ...employeAuMois(employee, slip.year, slip.month), payeAu: slip.temps.unite, taux: slip.temps.taux };
+    const i = saisieAuTemps(data, e, slip.year, slip.month), total = Number(baremesPaie((data && data.payrollSettings) || {}).workedDays) || 26;
+    const posee = b => b.hs || b.retard || b.nuit || b.anciennete;
+    const bonuses = (slip.bonuses || []).filter(b => !posee(b))
+      .map(b => (b.parJour ? { ...b, amount: round3(Number(b.mensuel) * Math.min(total, i.workedDays) / total), jours: Math.min(total, i.workedDays), sur: total } : b)).concat(i.bonuses.filter(posee));
+    const empreinte = l => JSON.stringify((l || []).map(b => [b.label, round3(Number(b.amount) || 0)]).sort());
+    const avant = round3(Number(slip.temps.nombre) || 0), temps = i.temps, compte = avant !== temps.nombre;
+    const heures = empreinte((slip.bonuses || []).filter(b => b.hs)) !== empreinte(bonuses.filter(b => b.hs));
+    return { gross: i.gross, workedDays: i.workedDays, absentDays: 0, bonuses, temps, avant, absences: false, compte, heures, change: compte || empreinte(slip.bonuses) !== empreinte(bonuses) };
   }
 
   // (plateforme) 1.71.0 — les avances sur salaire (celles de l'entreprise, 5.1.0) : une somme prêtée au salarié, remboursée
@@ -977,7 +1168,11 @@
   // au lieu de 46,154). La façon d'imposer un rappel : À VÉRIFIER avec le comptable.
   function ecartDeRappel(employee, slip, settings) {
     const e = employee || {}, p = slip || {}, y = Number(p.year), m = Number(p.month);
-    const fiche = brutDuMois(e, y, m);
+    // (1.390.426) Payé au temps : le nombre du bulletin au taux qu'a la fiche ce mois-là. Passé depuis d'une façon d'être payé à
+    // l'autre, les deux mois ne se comparent pas : rien n'est rappelé tout seul.
+    const em = employeAuMois(e, y, m), auTemps = payeAuTemps(em);
+    if (!!p.temps !== auTemps || (auTemps && em.payeAu !== p.temps.unite)) return 0;
+    const fiche = auTemps ? fois3(em.taux, p.temps.nombre) : brutDuMois(e, y, m);
     const g = p.prorata ? round3(fiche * Number(p.prorata.jours) / Number(p.prorata.sur)) : fiche;
     const prorata = p.prorata ? { ...p.prorata, brutFiche: fiche, brut: g } : null;
     const c0 = p.computed || computePayslip(e, p, settings);
@@ -993,9 +1188,9 @@
   // après coup. Le bulletin validé, lui, ne bouge pas.
   function ecartDePointage(employee, slip, reprise, settings) {
     const e = employee || {}, p = slip || {};
-    const de = (abs, primes) => Number(computePayslip(e, { year: p.year, month: p.month, gross: p.gross, workedDays: p.workedDays, absentDays: abs, bonuses: primes || [], deductions: [], prorata: p.prorata || null }, settings).gross) || 0;
+    const de = (abs, primes, brut) => Number(computePayslip(e, { year: p.year, month: p.month, gross: brut === undefined ? p.gross : brut, workedDays: p.workedDays, absentDays: abs, bonuses: primes || [], deductions: [], prorata: p.prorata || null }, settings).gross) || 0;
     const deja = (Array.isArray(e.regularisations) ? e.regularisations : []).filter(r => r && p.id && r.deBulletin === p.id).reduce((a, r) => a + (Number(r.amount) || 0), 0);
-    return round3(de(reprise.absentDays, reprise.bonuses) - de(p.absentDays, p.bonuses) - round3(deja));
+    return round3(de(reprise.absentDays, reprise.bonuses, reprise.temps ? reprise.gross : undefined) - de(p.absentDays, p.bonuses) - round3(deja));
   }
   // Rendues par le moteur (1.276.1) sans que le socle les nomme.
   Object.assign(ajoutsDesModules, { heuresDuMoisDe, ecartDeRappel, ecartDePointage });
@@ -1095,10 +1290,18 @@
       .map(x => ({ label: `Saisie sur salaire — ${String(x.creancier || '').trim() || 'créancier'}`, amount: round3(Math.min(x.monthly || x.reste, x.reste)), saisieId: x.id }))
       .filter(d => d.amount > 0);
   }
-  const employeAuMois = (employee, year, month) => (employee && Array.isArray(employee.salaires) && employee.salaires.length
-    ? { ...employee, grossSalary: brutDuMois(employee, year, month) } : employee);
+  // (1.390.426) Avec la façon d'être payé de ce mois-là : chaque changement garde la sienne et celle d'avant (`payeAu`, `taux`,
+  // `payeAuAvant`, `tauxAvant`). Un changement d'avant la 1.390.426 n'en dit rien : le salarié était au mois.
+  const employeAuMois = (employee, year, month) => {
+    if (!employee || !Array.isArray(employee.salaires) || !employee.salaires.length) return employee;
+    const ym = `${year}-${String(month).padStart(2, '0')}`, L = employee.salaires.filter(x => x && /^\d{4}-\d{2}$/.test(x.des)).slice().sort((a, b) => a.des.localeCompare(b.des));
+    const vu = L.filter(x => x.des <= ym).pop(), x = vu ? { payeAu: vu.payeAu, taux: vu.taux } : L.length ? { payeAu: L[0].payeAuAvant, taux: L[0].tauxAvant } : employee;
+    const { payeAu, taux, ...reste } = employee;
+    return { ...reste, grossSalary: brutDuMois(employee, year, month), ...(payeAuTemps(x) ? { payeAu: x.payeAu, taux: x.taux } : {}) };
+  };
   function saisieDuMois(data, employee0, year, month) {
     const employee = employeAuMois(employee0, year, month);
+    if (payeAuTemps(employee)) return saisieAuTemps(data, employee, year, month);
     const p = pointageDuMois(data, employee, year, month);
     const total = p.total;
     const hors = Math.min(total, p.jours.filter(j => j.code === '-' && !j.repos).length);
@@ -1127,6 +1330,7 @@
     if (!String(e.nom || '').trim()) return { ok: false, motif: 'Le nom du salarié est obligatoire.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(e.embauche || ''))) return { ok: false, motif: 'La date d\'embauche est obligatoire.' };
     if (e.sortie && String(e.sortie) < String(e.embauche)) return { ok: false, motif: 'La date de sortie précède l\'embauche.' };
+    if ((e.payeAu === 'jour' || e.payeAu === 'heure') && !(Number(e.taux) > 0)) return { ok: false, motif: `Le salaire brut ${e.payeAu === 'jour' ? 'd\'une journée' : 'd\'une heure'} doit être supérieur à zéro.` };
     if (!(Number(e.brut) > 0)) return { ok: false, motif: 'Le salaire brut mensuel doit être supérieur à zéro.' };
     return { ok: true, motif: '' };
   }
@@ -1150,6 +1354,8 @@
       // (1.390.97, CALCP-6) Le motif d'une sortie (`MOTIFS_SORTIE`) ; sans sortie, aucun.
       sortieMotif: e.sortie && MOTIFS_SORTIE.some(m => m[0] === e.sortieMotif) ? e.sortieMotif : '',
       brut: round3(Number(e.brut) || 0),
+      // (1.390.426) Payé à la journée ou à l'heure : `brut` reste l'équivalent d'un mois complet.
+      ...(payeAuTemps(e) ? { payeAu: e.payeAu, taux: round3(Number(e.taux)) } : {}),
       chefDeFamille: !!e.chefDeFamille, enfants: Math.max(0, Number(e.enfants) || 0),
       actif: e.actif !== false, note: String(e.note || ''),
       // (plateforme) 1.68.0 — ses primes de chaque mois (celles de l'entreprise, 1.59.0) : un bulletin nouveau les
@@ -1214,8 +1420,9 @@
   // (1.377.0) `regulId` : la ligne d'une régularisation garde le lien vers elle (ce qui est repris se lit sur le bulletin).
   // (1.390.87, revue indépendante CALCP-1) `conges` : l'indemnité de congés posée par `congesDuDepart`. Perdue au rangement, le
   // solde de tout compte du Cabinet la reproposait une seconde fois (825 DT payés deux fois).
-  const MARQUES_DE_PRIME = ['hs', 'heures', 'parJour', 'mensuel', 'jours', 'sur', 'regulId', 'conges'];
-  const marquesDePrime = p => Object.fromEntries(MARQUES_DE_PRIME.filter(k => p && p[k] != null && p[k] !== '').map(k => [k, p[k]]));
+  // (1.390.426) `retard`, `nuit` et `anciennete` : les lignes que le pointage refait sur un bulletin payé au temps.
+  const MARQUES_DE_PRIME = ['hs', 'heures', 'parJour', 'mensuel', 'jours', 'sur', 'regulId', 'conges'], MARQUES_AU_TEMPS = [...MARQUES_DE_PRIME, 'retard', 'minutes', 'nuit', 'anciennete'];
+  const marquesDePrime = (p, auTemps) => Object.fromEntries((auTemps ? MARQUES_AU_TEMPS : MARQUES_DE_PRIME).filter(k => p && p[k] != null && p[k] !== '').map(k => [k, p[k]]));
   // Le prorata d'une entrée ou d'une sortie que porte le bulletin (1.62.0), tant que son brut est celui que le prorata
   // a calculé : retouché à la main, il n'est plus proratisé (la règle de l'entreprise).
   const prorataDuBulletin = x => (x && x.prorata && Number(x.prorata.brutFiche) > 0
@@ -1238,7 +1445,7 @@
       gross: x.brut, workedDays: x.joursTravailles, absentDays: x.joursAbsence,
       bonuses: (x.primes || []).map(p => ({ label: p.label, amount: p.amount, taxable: p.taxable !== false, ...(p.regulId ? { regulId: p.regulId } : {}) })),
       deductions: (x.retenues || []).map(d => ({ label: d.label, amount: d.amount })),
-      prorata: prorataDuBulletin(x)
+      prorata: prorataDuBulletin(x), ...(x.temps ? { temps: x.temps } : {})
     }, { grossSalary: s.brut, headOfFamily: s.chefDeFamille, children: s.enfants, contrat: s.contrat }, baremesPaie(baremes));
   }
 
@@ -1248,9 +1455,14 @@
   // l'est donc aussi, sinon l'une des deux laisserait passer ce que l'autre refuse (7.3.0).
   function saisiePaieValide(saisie, salarie, baremes) {
     const i = saisie || {};
+    // (1.390.426) Payé au temps : un nombre, et le brut qui est ce nombre au taux, au millime (le serveur refait la multiplication).
+    const tps = i.temps && typeof i.temps === 'object' ? i.temps : null, mot = tps && tps.unite === 'heure' ? 'heures' : 'jours';
+    if (tps && !(Number(tps.nombre) > 0)) return { ok: false, motif: `Combien ${mot === 'heures' ? 'd\'heures' : 'de jours'} ce mois-ci ? Sans ${mot === 'heures' ? 'heure' : 'jour'}, il n'y a pas de bulletin.` };
+    if (tps && Number(tps.nombre) > (mot === 'heures' ? 744 : 31)) return { ok: false, motif: `Un mois ne compte pas ${String(tps.nombre).replace('.', ',')} ${mot}.` };
+    if (tps && round3(Number(i.gross)) !== fois3(tps.taux, tps.nombre)) return { ok: false, motif: `Le brut (${fmtMontant(round3(Number(i.gross) || 0))}) n'est pas ${String(tps.nombre).replace('.', ',')} ${mot} à ${fmtMontant(round3(Number(tps.taux) || 0))}.` };
     if (!(Number(i.gross) > 0)) return { ok: false, motif: 'Le brut du mois doit être supérieur à zéro.' };
     const ouvrables = i.workedDays == null || i.workedDays === '' ? 26 : Number(i.workedDays);
-    if (!(ouvrables >= 1 && ouvrables <= 31)) {
+    if (!((tps ? ouvrables > 0 : ouvrables >= 1) && ouvrables <= 31)) {
       return { ok: false, motif: 'Les jours ouvrables du mois se comptent entre 1 et 31.' };
     }
     const absence = i.absentDays == null || i.absentDays === '' ? 0 : Number(i.absentDays);
@@ -1308,7 +1520,7 @@
       workedDays: Number(bulletin.joursTravailles) || 26,
       absentDays: Math.max(0, Number(bulletin.joursAbsence) || 0),
       // (plateforme) 1.63.0 — chaque prime garde ses marques (heures supplémentaires, au jour), et le bulletin son prorata.
-      bonuses: (bulletin.primes || []).map(p => ({ label: String(p.label || 'Prime'), amount: round3(Number(p.amount) || 0), taxable: p.taxable !== false, ...marquesDePrime(p) })),
+      bonuses: (bulletin.primes || []).map(p => ({ label: String(p.label || 'Prime'), amount: round3(Number(p.amount) || 0), taxable: p.taxable !== false, ...marquesDePrime(p, !!bulletin.temps) })),
       // (plateforme) 1.71.0 — et chaque retenue le numéro de l'avance qu'elle rembourse (`advanceId`, que le bulletin de
       // l'entreprise y met) : il était jeté, et un bulletin établi ou MODIFIÉ au Cabinet ne remboursait rien — l'avance
       // restait ouverte chez le client, et le bulletin suivant en proposait de nouveau l'échéance.
@@ -1321,7 +1533,7 @@
       id: String(bulletin.id || ('bul-' + (Number(quand) || 0) + '-' + livre.bulletins.length)),
       salarieId: s.id, annee: Number(bulletin.annee), mois: Number(bulletin.mois),
       brut: saisie.gross, joursTravailles: saisie.workedDays, joursAbsence: saisie.absentDays,
-      primes: saisie.bonuses, retenues: saisie.deductions, prorata: saisie.prorata,
+      primes: saisie.bonuses, retenues: saisie.deductions, prorata: saisie.prorata, ...(bulletin.temps ? { temps: { ...bulletin.temps } } : {}),
       calcul: computePayslip(emp, saisie, baremesPaie(baremes)),
       payeLe: String(bulletin.payeLe || ''), ecritureId: null,
       creeLe: Number(quand) || 0, auteur: String(qui || '')

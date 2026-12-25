@@ -176,3 +176,11 @@
 .scroll-x:has(> #pt-grille)::-webkit-scrollbar { height: 9px; }
 .scroll-x:has(> #pt-grille)::-webkit-scrollbar-thumb { background: var(--sb-gris-3, #b6bfcb); border-radius: 99px; }
 #pt-grille thead th:first-child, #pt-grille tbody td:first-child, #pt-grille tfoot > tr > :first-child { position: sticky; left: 0; z-index: 2; background: var(--sb-papier, var(--panel)); }
+
+/* (1.390.426) Payé par mois, par jour ou par heure : le montant et son unité sur une ligne ; ce qui se calcule se lit, ce qui se
+   tape a sa case ; la phrase du pointage garde ses deux lignes. */
+.cp-ef-sal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+#modal-root .cp-ef-sal select { width: auto; }
+#sf .cp-sf-sal { margin: 0; min-height: 2lh; }
+#bf input[readonly] { background: var(--sb-survol); border-color: transparent; color: var(--sb-encre); cursor: default; }
+#bf-mois-note.cp-bf-temps { min-height: 2lh; }

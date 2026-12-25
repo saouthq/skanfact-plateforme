@@ -290,7 +290,9 @@
       if ((Number(x.absentDays) || 0) !== (Number(a.absentDays) || 0)) pq.push(`${Number(x.absentDays) || 0} j d'absence`);
       // (1.248.0) Le brut d'un mois d'entrée ou de sortie change par le prorata : on dit pourquoi, pas « brut changé ».
       const sortie = x.employee.endDate && x.employee.endDate >= debut && x.employee.endDate < fin, entree = x.employee.hireDate && x.employee.hireDate > debut && x.employee.hireDate <= fin;
-      if (round3(x.gross) !== round3(a.gross)) pq.push(sortie ? `sortie le ${fmtDate(x.employee.endDate)}` : entree ? `entrée le ${fmtDate(x.employee.hireDate)}` : 'brut changé');
+      // (1.390.426) Payé au temps d'un mois à l'autre : c'est le nombre de jours (ou d'heures) qui a changé, on dit lequel.
+      const n = x.temps && a.temps && x.temps.unite === a.temps.unite && x.temps.nombre !== a.temps.nombre ? [x, a].map(z => String(z.temps.nombre).replace('.', ',')) : null;
+      if (round3(x.gross) !== round3(a.gross)) pq.push(n ? `${n[0]} ${x.temps.unite === 'heure' ? 'h' : 'j'} au lieu de ${n[1]}` : sortie ? `sortie le ${fmtDate(x.employee.endDate)}` : entree ? `entrée le ${fmtDate(x.employee.hireDate)}` : 'brut changé');
       const prime = l => round3((l || []).reduce((s, b) => s + (Number(b.amount) || 0), 0));
       if (prime(x.bonuses) !== prime(a.bonuses)) pq.push('primes');
       if (prime(x.deductions) !== prime(a.deductions)) pq.push('retenues');
@@ -305,7 +307,7 @@
     const doubles = Object.values(parRib).filter(l => l.length > 1);
     add('rib-double', !doubles.length, 'Pas deux salariés sur le même RIB', doubles.length ? doubles.map(l => `${noms(l)} : le même RIB`).join(' · ') + ' ; à vérifier avant de payer' : '');
     if ((data.timesheets || []).some(ts => Number(ts.year) === y && Number(ts.month) === m)) {
-      const ecart = L.filter(x => { const r = pointageSurBulletin(data, x); return r && (Number(r.absentDays) || 0) !== (Number(x.absentDays) || 0); });
+      const ecart = L.filter(x => { const r = pointageSurBulletin(data, x); return r && (r.compte || (Number(r.absentDays) || 0) !== (Number(x.absentDays) || 0)); });
       add('pointage', !ecart.length, 'Le pointage repris sur chaque bulletin', ecart.length ? `${noms(ecart.map(x => x.employeeName))} : le bulletin ne suit pas le pointage` : '');
     }
     const avOublie = [], avRetenu = [];
@@ -316,11 +318,11 @@
     if (avOublie.length || avRetenu.length) add('avances', !avOublie.length, avOublie.length ? 'Une avance pas retenue' : 'Les avances retenues', avOublie.length ? `${noms(avOublie)} : rien retenu ce mois alors qu'il reste à rendre` : noms(avRetenu));
     // (1.248.0) Une sortie dans le mois se proratise aussi : un mois plein payé à qui part le 20 se voit ici.
     const sortis = L.filter(x => x.employee.endDate && x.employee.endDate >= debut && x.employee.endDate < fin);
-    const sortiPlein = sortis.filter(x => !x.prorata && round3(x.gross) >= round3(Number(x.employee.grossSalary) || 0));
+    const sortiPlein = sortis.filter(x => !x.prorata && !x.temps && round3(x.gross) >= round3(Number(x.employee.grossSalary) || 0));
     if (sortis.length) add('prorata-sortie', !sortiPlein.length, sortis.length > 1 ? 'Les sorties du mois au prorata' : `La sortie de ${sortis[0].employeeName.split(/\s+/)[0]} au prorata`, sortiPlein.length ? `${noms(sortiPlein.map(x => x.employeeName))} : payé au mois plein, sorti le ${fmtDate(sortiPlein[0].employee.endDate)}` : `jusqu'au ${fmtDate(sortis[0].employee.endDate)}${sortis.length > 1 ? ' …' : ''}`);
     const entres = L.filter(x => x.employee.hireDate && x.employee.hireDate > debut && x.employee.hireDate <= fin);
     if (entres.length) {
-      const plein = entres.filter(x => !x.prorata && round3(x.gross) >= round3(Number(x.employee.grossSalary) || 0));
+      const plein = entres.filter(x => !x.prorata && !x.temps && round3(x.gross) >= round3(Number(x.employee.grossSalary) || 0));
       add('prorata', !plein.length, entres.length > 1 ? 'Les entrées du mois au prorata' : `L'entrée de ${entres[0].employeeName.split(/\s+/)[0]} au prorata`, plein.length ? `${noms(plein.map(x => x.employeeName))} : payé au mois plein, entré le ${fmtDate(plein[0].employee.hireDate)}` : '');
     }
     const vieux = tauxAvant2026(data);
@@ -401,6 +403,10 @@
   // Le bulletin imprimé. Même langage visuel que les factures (accent de la société, cases claires),
   // mais un contenu réglementé : identité complète, période, détail des cotisations, cumuls de l'année.
   // La mention d'avertissement s'imprime tant que l'utilisateur ne l'a pas retirée (voir `payrollSettings`).
+  // (1.390.426) Ce que dit un bulletin payé au temps, et d'où vient son nombre : les mots du moteur commun (compta-paie.js), que le
+  // Cabinet dit aussi.
+  const direLeTemps = (temps, montant) => Compta.direLeTemps(temps, montant || (x => money(x, null, 3, 'fr')));
+  const direLeDetail = temps => Compta.direLeDetail(temps);
   function payslipHtml(slip, data, company) {
     const emp = (data.employees || []).find(e => e.id === slip.employeeId) || {};
     const s = payrollSettings(data);
@@ -510,7 +516,8 @@
     </div>
     <div class="box"><h2>Période</h2>
       <div class="kv"><span>Mois</span><span><b>${escapeHtml(label)}</b></span></div>
-      <div class="kv"><span>Jours ouvrables</span><span>${pct(c.workedDays)}</span></div>
+      ${/* (1.390.426) Payé au temps : le nombre et le taux, d'où vient le brut. */''}
+      ${slip.temps ? `<div class="kv"><span>${slip.temps.unite === 'heure' ? 'Payé à l\'heure' : 'Payé à la journée'}</span><span>${escapeHtml(direLeTemps(slip.temps, fmt))}</span></div>` : `<div class="kv"><span>Jours ouvrables</span><span>${pct(c.workedDays)}</span></div>`}
       ${/* (plateforme) 1.59.0 — les jours payés, la colonne « J. » du journal de paie (le même calcul que le journal, 1.61.0). */''}
       <div class="kv"><span>Jours payés</span><span>${pct(joursPayesDuBulletin(slip))}</span></div>
       ${c.absentDays ? `<div class="kv"><span>Jours d'absence</span><span>${pct(c.absentDays)}</span></div>` : ''}
@@ -524,7 +531,7 @@
   <table class="pay">
     <thead><tr><th>Désignation</th><th class="n">Base</th><th class="n">Taux</th><th class="n">Part salarié</th><th class="n">Part employeur</th></tr></thead>
     <tbody>
-      ${row('Salaire de base', null, null, c.baseGross, null)}
+      ${row(slip.temps ? `Salaire : ${direLeTemps(slip.temps, fmt)}` : 'Salaire de base', null, null, c.baseGross, null)}
       ${/* (plateforme) 1.62.0 — le mois d'une entrée, l'absence se retire du salaire du contrat : la ligne le dit. */''}
       ${c.absenceCut ? row(`Absence (${pct(c.absentDays)} jour${sAccord(c.absentDays)})`, c.brutDuMois && c.brutDuMois !== c.baseGross ? c.brutDuMois : null, null, -c.absenceCut, null) : ''}
       ${c.bonuses.map((b, i) => {
@@ -594,6 +601,8 @@
   function payslipInputFor(data, employee0, year, month) {
     // (plateforme) 1.229.0 — le brut du MOIS (un salaire qui change à une date), pas celui d'aujourd'hui.
     const employee = Compta.employeAuMois(employee0, year, month);
+    // (1.390.426) Payé à la journée ou à l'heure : le brut vient du pointage, par le moteur commun.
+    if (Compta.payeAuTemps(employee)) return Compta.saisieAuTemps(data, employee, year, month);
     const i = payslipInputForSansPointage(data, employee, year, month);
     if (!pointageEnregistre(data, employee.id, year, month)) return i;
     const pm = pointageDuMois(data, employee, year, month);
@@ -601,6 +610,7 @@
   }
   function payslipInputForSansPointage(data, employee, year, month) {
     const s = payrollSettings(data);
+    if (Compta.payeAuTemps(employee)) return Compta.saisieAuTemps(data, employee, year, month);
     const off = s.offDays;
     const absentDays = round3((data.leaves || [])
       .filter(l => l.employeeId === employee.id && Compta.congeRetenu(l) && !(l.paid != null ? l.paid : leaveIsPaid(l.kind)))
@@ -713,12 +723,14 @@
     // (plateforme) 1.72.0 — sa civilité devant son nom ; non précisée, rien (et l'accord reste au masculin).
     const civ = e.gender === 'f' ? 'Madame ' : e.gender === 'm' ? 'Monsieur ' : '';
 
+    // (1.390.426) Payé à la journée ou à l'heure : la pièce dit le prix d'une journée ou d'une heure, pas un salaire de mois.
+    const unite = Compta.payeAuTemps(e) ? (e.payeAu === 'heure' ? 'par heure travaillée' : 'par journée travaillée') : '', somme = `<b>${fmt(unite ? e.taux : e.grossSalary)} ${escapeHtml(cur)}</b>`;
     const body = {
       attestation: `
         <p>Je soussigné${company.managerName ? `, <b>${escapeHtml(company.managerName)}</b>,` : ''} agissant en qualité de représentant légal de la société <b>${escapeHtml(company.name || '')}</b>${company.matricule ? `, matricule fiscal ${escapeHtml(matriculeLisible(company.matricule))}` : ''}, atteste par la présente que :</p>
         <p class="who"><b>${civ}${escapeHtml(e.name || '')}</b>${e.cin ? `, titulaire de la carte d'identité nationale n° ${escapeHtml(e.cin)}` : ''}${e.cnss ? `, immatriculé${e.gender === 'f' ? 'e' : ''} à la CNSS sous le n° ${escapeHtml(e.cnss)}` : ''},</p>
         <p>fait partie du personnel de notre société depuis le <b>${fmtDate(e.hireDate)}</b>, en qualité de <b>${escapeHtml(e.position || '—')}</b>, dans le cadre d'un <b>${escapeHtml(contractLabel(e.contract || 'cdi').split(' —')[0])}</b>.</p>
-        ${opts.withSalary ? `<p>Son salaire brut mensuel s'élève à <b>${fmt(e.grossSalary)} ${escapeHtml(cur)}</b>.</p>` : ''}
+        ${opts.withSalary ? `<p>Son salaire brut${unite ? '' : ' mensuel'} s'élève à ${somme}${unite && ' ' + unite}.</p>` : ''}
         <p>Cette attestation lui est délivrée pour servir et valoir ce que de droit.</p>`,
       certificat: `
         <p>Je soussigné${company.managerName ? `, <b>${escapeHtml(company.managerName)}</b>,` : ''} agissant en qualité de représentant légal de la société <b>${escapeHtml(company.name || '')}</b>${company.matricule ? `, matricule fiscal ${escapeHtml(matriculeLisible(company.matricule))}` : ''}, certifie que :</p>
@@ -766,7 +778,7 @@
         <p>et <b>${civ}${escapeHtml(e.name || '')}</b>${e.cin ? `, CIN n° ${escapeHtml(e.cin)}` : ''}, d'autre part, il est convenu ce qui suit :</p>
         <p><b>Article 1 · Engagement.</b> ${civ}${escapeHtml(e.name || '')} est engagé${e.gender === 'f' ? 'e' : ''} en qualité de <b>${escapeHtml(e.position || '—')}</b>.</p>
         <p><b>Article 2 · Durée.</b> ${e.contract === 'cdd' ? `Contrat à durée déterminée, du <b>${fmtDate(e.hireDate)}</b> au <b>${e.endDate ? fmtDate(e.endDate) : '……'}</b>.` : `${escapeHtml(contractLabel(e.contract || 'cdi').split(' —')[0])}, à compter du <b>${fmtDate(e.hireDate)}</b>.`}</p>
-        <p><b>Article 3 · Rémunération.</b> Un salaire brut mensuel de <b>${fmt(e.grossSalary)} ${escapeHtml(cur)}</b>, payé ${e.method === 'especes' ? 'en espèces, contre reçu' : 'par virement'}.</p>
+        <p><b>Article 3 · Rémunération.</b> Un salaire brut${unite ? '' : ' mensuel'} de ${somme}${unite && ' ' + unite}, payé ${e.method === 'especes' ? 'en espèces, contre reçu' : 'par virement'}.</p>
         <p><b>Article 4 · Période d'essai, horaires, congés.</b> Selon la convention collective applicable et le code du travail.</p>
         <p class="small"><em>À VÉRIFIER avec ton comptable : la catégorie, la convention collective, la période d'essai et les mentions obligatoires.</em></p>`,
       avenant: `
@@ -779,7 +791,7 @@
           const ren = (e.renouvellements || []).slice(-1)[0];
           const recent = ren && ren.le && ren.le >= addDays(t, -31) && ren.le <= t;
           const effet = recent ? addDays(ren.ancienneFin, 1) : t;
-          const art = [`À compter du <b>${fmtDate(effet)}</b>, ${civ}${escapeHtml(e.name || '')} occupe le poste de <b>${escapeHtml(e.position || '—')}</b>, pour un salaire brut mensuel de <b>${fmt(e.grossSalary)} ${escapeHtml(cur)}</b>.`];
+          const art = [`À compter du <b>${fmtDate(effet)}</b>, ${civ}${escapeHtml(e.name || '')} occupe le poste de <b>${escapeHtml(e.position || '—')}</b>, pour un salaire brut${unite ? '' : ' mensuel'} de ${somme}${unite && ' ' + unite}.`];
           if (recent && ren.cdi) art.push(`Le contrat à durée déterminée, qui prenait fin le <b>${fmtDate(ren.ancienneFin)}</b>, se poursuit à compter du <b>${fmtDate(effet)}</b> en <b>contrat à durée indéterminée</b>.`);
           else if (e.contract === 'cdd') art.push(`Le contrat à durée déterminée${recent ? `, qui prenait fin le <b>${fmtDate(ren.ancienneFin)}</b>,` : ''} est prolongé jusqu'au <b>${e.endDate ? fmtDate(e.endDate) : '……'}</b>.`);
           art.push('Les autres clauses du contrat restent inchangées.');
@@ -857,7 +869,7 @@
         position: e.position || '', contract: contractLabel(e.contract || 'cdi').split(' —')[0],
         hireDate: e.hireDate || '', endDate: e.endDate || '',
         active: (!e.hireDate || e.hireDate <= t) && (!e.endDate || e.endDate >= t),
-        grossSalary: Number(e.grossSalary) || 0
+        grossSalary: Number(e.grossSalary) || 0, ...(Compta.payeAuTemps(e) ? { payeAu: e.payeAu, taux: Number(e.taux) } : {})
       }));
   }
 
@@ -1002,13 +1014,15 @@
     const reglages = payrollSettings(data);
     const vaut = j => (j.repos || j.code === '-' || j.code === 'A' ? 0 : j.code === 'D' ? 0.5 : 1);
     return activeEmployees(data, jourDit).map(e => {
-      const saisie = payslipInputFor(data, e, year, month);
-      const net = Math.max(0, computePayslip(Compta.employeAuMois(e, year, month), { ...saisie, deductions: [], year, month }, reglages).net);
-      const grille = pointageDuMois(data, e, year, month).jours;
-      const sur = round3(grille.reduce((a, j) => a + vaut(j), 0));
-      const jours = round3(grille.reduce((a, j) => a + (j.iso <= jourDit ? vaut(j) : 0), 0));
+      const saisie = payslipInputFor(data, e, year, month), em = Compta.employeAuMois(e, year, month);
+      const net = Math.max(0, computePayslip(em, { ...saisie, deductions: [], year, month }, reglages).net);
+      const pm = pointageDuMois(data, e, year, month), grille = pm.jours;
+      // (1.390.426) Payé au temps : ce que ses jours (ou ses heures) jusqu'à la date font payer, sur ceux du mois entier.
+      const tp = Compta.payeAuTemps(em) ? [grille.filter(j => j.iso <= jourDit), grille].map(l => Compta.tempsPaye(data, em, year, month, { ...pm, jours: l })) : null;
+      const sur = tp ? tp[1].jours : round3(grille.reduce((a, j) => a + vaut(j), 0));
+      const jours = tp ? tp[0].jours : round3(grille.reduce((a, j) => a + (j.iso <= jourDit ? vaut(j) : 0), 0));
       const retenues = round3((saisie.deductions || []).reduce((a, d) => a + (Number(d.amount) || 0), 0));
-      const gagne = sur > 0 ? Math.floor(net * jours / sur + 0.0005) : 0;
+      const gagne = tp ? (tp[1].nombre > 0 ? Math.floor(net * tp[0].nombre / tp[1].nombre + 0.0005) : 0) : sur > 0 ? Math.floor(net * jours / sur + 0.0005) : 0;
       const duMois = (data.advances || []).filter(a => a.employeeId === e.id && String(a.date || '').slice(0, 7) === jourDit.slice(0, 7));
       const bulletin = (data.payslips || []).find(p => p.employeeId === e.id && Number(p.year) === year && Number(p.month) === month) || null;
       const mode = e.method || 'virement', rib = String(e.iban || '').trim(), v = verifRib(rib);
@@ -1024,6 +1038,10 @@
   // moitié), à la dizaine du dessous : une avance se donne en billets, pas au millime.
   const partDeLAvance = (l, pourCent) => Math.max(0, Math.floor(Math.min(Number(l.gagne) * pourCent / 100 - (Number(l.dejaCeMois) || 0), Number(l.reste)) / 10 + 0.00005) * 10);
   offrirAuxEcrans({ gagneAuJour, partDeLAvance });
+  // (1.390.426) Payé à la journée ou à l'heure : le moteur commun, tel que les écrans l'appellent. `direLeTemps` : ce que dit un
+  // bulletin payé au temps (« 142,5 heures à 2,667 »), le même sur la pièce imprimée et à l'écran.
+  offrirAuxEcrans(Object.fromEntries(['PAYES_AU', 'payeAuTemps', 'heuresDUnJour', 'equivalentMensuel', 'tempsPaye', 'poserHeures', 'saisieAuTemps', 'prixDUneJournee', 'prixDesHeures', 'poserSalaire', 'brutAuTemps', 'employeAuMois', 'congePaye'].map(k => [k, Compta[k]])));
+  offrirAuxEcrans({ direLeTemps, direLeDetail });
 
   // L'ordre de virement des salaires (`ordreDeVirementHtml`, 1.74.0) vit avec les autres papiers de la banque, dans core-tresorerie.js : celui des
   // fournisseurs en vient aussi (1.390.411).

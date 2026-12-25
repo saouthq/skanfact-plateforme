@@ -387,6 +387,8 @@ describe('la paie du dossier v10, tenue par le serveur', () => {
     await tombe('advances', 'a08', null, 'Les avances sur salaire', '20/08/2026');
     await tombe('timesheets', 't09', { ...t09, jours: { 10: 'P', 11: 'A' } }, 'Le pointage des salariés', '10/09/2026');
     await tombe('timesheets', 't09', { ...t09, hs: { 25: 4.5 } }, 'Le pointage des salariés', '30/09/2026');
+    // (1.390.426) Les heures tapées sur un jour (un salarié payé à l'heure) sont à leur jour.
+    await tombe('timesheets', 't09', { ...t09, heures: { 12: 7.5 } }, 'Le pointage des salariés', '12/09/2026');
     expect(await net()).toEqual(avant);
 
     // 2. Les faits d'argent (04 § 5.1) : le salaire de septembre payé après la fermeture, daté du 29 (un poste sans réseau),
@@ -452,6 +454,37 @@ describe('la paie du dossier v10, tenue par le serveur', () => {
     const r = await e.envoyer('payslips', [['b3', faux]], 2);
     expect(r.statut).toBe(403);
     expect(r.corps.motif).toMatch(/la retenue pour absence vaut 47\.077 à l'écran, 36\.213 au serveur/);
+  });
+
+  // (1.390.426) Payé à la journée ou à l'heure : le brut est le nombre au taux, au millime. 24,5 journées à 45,123 font
+  // 1 105,513 5, arrondis à 1 105,514 ; la déclaration CNSS dit les jours payés.
+  it('payé à la journée : le serveur refait la multiplication, refuse un brut qui n\'est pas le nombre au taux, et la CNSS compte les jours payés', async () => {
+    const e = await essai();
+    const s = salarie('s1', { payeAu: 'jour', taux: 45.123, grossSalary: 1173.198 });
+    await e.envoyer('employees', [['s1', s]]);
+    const temps = { unite: 'jour', taux: 45.123, nombre: 24.5, jours: 24.5, heuresParJour: 8 };
+    const b = bulletin('b1', s, 2026, 9, { gross: 1105.514, workedDays: 24.5 }, REGLAGES, { temps });
+    const envoi = await e.envoyer('payslips', [['b1', b]]);
+    expect(envoi.statut, JSON.stringify(envoi.corps)).toBe(200);
+    expect((await e.lire('b1')).saisie).toMatchObject({ brutDeBase: '1105.514', joursAbsence: '0.000' });
+    const cnss = (await appeler('GET', `/entreprises/${e.ent}/paie/cnss?annee=2026&trimestre=3`, e.jeton)).corps as { lignes: { jours: string; assiette: string }[] };
+    expect(cnss.lignes.map((l) => [entier(l.jours, 3), l.assiette])).toEqual([[24500n, '1105.514']]);
+    const motif = async (x: Partial<Bulletin10>, saisie: Saisie10 = { gross: 1105.514, workedDays: 24.5 }) => {
+      const r = await e.envoyer('payslips', [['b2', bulletin('b2', s, 2026, 10, saisie, REGLAGES, x)]], 1);
+      expect(r.statut).toBe(403);
+      return String(r.corps.motif);
+    };
+    const attendu = /^Le bulletin de Sonia Trabelsi \(10\/2026\), payé à la journée ou à l'heure, a un brut qui n'est pas son nombre/;
+    // Un millime de moins, un autre taux, une unité inconnue, un nombre nul : refusés, rien d'écrit.
+    expect(await motif({ temps }, { gross: 1105.513, workedDays: 24.5 })).toMatch(attendu);
+    expect(await motif({ temps: { ...temps, taux: 45.124 } })).toMatch(attendu);
+    expect(await motif({ temps: { ...temps, unite: 'semaine' } })).toMatch(attendu);
+    expect(await motif({ temps: { ...temps, nombre: 0 } })).toMatch(attendu);
+    expect(await e.idDe('b2')).toBe('');
+    // À l'heure : 142,75 heures à 2,667 font 380,714 25, arrondis à 380,714.
+    const h = { unite: 'heure', taux: 2.667, nombre: 142.75, jours: 18, heuresParJour: 8 };
+    const r = await e.envoyer('payslips', [['b2', bulletin('b2', s, 2026, 10, { gross: 380.714, workedDays: 18 }, REGLAGES, { temps: h })]], 1);
+    expect(r.statut, JSON.stringify(r.corps)).toBe(200);
   });
 
   it('modifier, supprimer, chacun avec sa trace ; un bulletin seulement déplacé ne se recalcule pas ; le salarié garde sa fiche', async () => {

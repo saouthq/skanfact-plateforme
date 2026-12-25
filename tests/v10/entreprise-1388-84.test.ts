@@ -51,7 +51,8 @@ describe('le lot Entreprise de la vérification complète (1.388.84)', () => {
   it('CE2-05 : une absence à cheval sur deux mois ne retire que SES jours du premier bulletin', () => {
     const code = sansCommentaires(paie);
     expect(code).toMatch(/const ici = v\.to \? C\.leaveDaysInMonth\(\{ from: v\.from, to: v\.to \}, y, m, C\.payrollSettings\(data\)\.offDays\) : jours, reste = Math\.max\(0, jours - ici\);/);
-    expect(code).toMatch(/brut \/ \(Number\(C\.payrollSettings\(data\)\.workedDays\) \|\| 26\) \* ici\)/);
+    // (1.390.426) Payé à l'heure ou à la journée : le prix du jour vient de son taux. Dans les deux cas, c'est « ici » qui compte.
+    expect(code).toMatch(/\(auT \? prixDuJour\(emp, y, m\) : brut \/ \(Number\(C\.payrollSettings\(data\)\.workedDays\) \|\| 26\)\) \* ici\)/);
     // Le reste se dit dans la ligne du tableau, pas dans une phrase qui pousserait le bouton.
     // (1.390.113) Le mois dont le bulletin est déjà établi le dit aussi : les DEUX lignes portent le reste.
     expect(code.match(/non payé\$\{sPl\(ici\)\}\$\{reste \? ` · \$\{j\(reste\)\} le mois suivant` : ''\}/g)?.length).toBe(2);

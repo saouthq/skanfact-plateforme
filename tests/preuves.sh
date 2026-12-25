@@ -16358,8 +16358,8 @@ prouver 'le curseur loin de la prime nouvelle' modules/personnel/ecrans/entrepri
   '' \
   'les primes de chaque mois à la souris : posées sur la fiche, reprises au jour par le bulletin, et des barèmes d'"'"'avant 2026 se disent'
 prouver 'l'"'"'aide de la fiche sans ses primes' modules/personnel/ecrans/entreprise/paie.js \
-  'C.computePayslip({ ...e, ...v, children: Number(v.children) || 0 }, C.saisieDeLaFiche({ primes }, st), st);' \
-  'C.computePayslip({ ...e, ...v, children: Number(v.children) || 0 }, {}, st);' \
+  'C.computePayslip(avecSalaire(v), C.saisieDeLaFiche({ primes }, st), st);' \
+  'C.computePayslip(avecSalaire(v), {}, st);' \
   'les primes de chaque mois à la souris : posées sur la fiche, reprises au jour par le bulletin, et des barèmes d'"'"'avant 2026 se disent'
 prouver 'la liste des salariés estimée sans les primes' modules/personnel/ecrans/entreprise/paie.js \
   '      const estime = e => C.computePayslip(e, C.saisieDeLaFiche(e, st), st);' \
@@ -16404,8 +16404,8 @@ prouver 'une majoration d'"'"'heures supplémentaires écrite d'"'"'avance' modu
   '    hsMaj1: 25, hsMaj2: 0, hsMaj3: 0,' \
   'aucune majoration d'"'"'heures supplémentaires n'"'"'est écrite d'"'"'avance ; un mois complet fait 208 heures'
 prouver 'une demi-journée comptée entière' modules/personnel/moteur/compta-paie.js \
-  'j.code === '"'"'D'"'"' ? 0.5 : 0' \
-  'j.code === '"'"'D'"'"' ? 1 : 0' \
+  'j.code === '"'"'D'"'"' ? 0.5 : 0), 0)' \
+  'j.code === '"'"'D'"'"' ? 1 : 0), 0)' \
   'pointer un jour ne garde que ce qui diffère ; une demi-journée retire une moitié ; revenir au calendrier efface'
 prouver 'tout le pointage gardé, même ce que le calendrier donne' modules/personnel/moteur/compta-paie.js \
   '    if (naturel.code !== code) t.jours[String(jour)] = code;' \
@@ -16433,8 +16433,8 @@ prouver 'les jours hors contrat payés' modules/personnel/moteur/compta-paie.js 
   '    const hors = 0;' \
   'hors contrat, un jour ne se pointe pas ; les jours payés du pointage sont ceux du bulletin proratisé'
 prouver 'des heures supplémentaires sans majoration' modules/personnel/moteur/compta-paie.js \
-  'amount: round3(brut * h * (100 + x) / 100 / heuresMois)' \
-  'amount: round3(brut * h / heuresMois)' \
+  'amount: prixDesHeures(s, employee, h, 100 + x)' \
+  'amount: prixDesHeures(s, employee, h, 100)' \
   'les heures supplémentaires : rien sans majoration réglée ; sinon le taux horaire de la fiche, majoré, au millime'
 prouver 'une majoration non réglée payée' modules/personnel/moteur/compta-paie.js \
   'return majorationsHs(s).filter(x => Number(t.hs[String(x)]) > 0)' \
@@ -16622,7 +16622,7 @@ prouver 'le bulletin trop long tronqué à une page' modules/personnel/moteur/co
 
 # 1.63.0 : le Cabinet ne perd rien d'un bulletin (docs/paie.md, « Le Cabinet ne perd rien d'un bulletin »).
 prouver 'le Cabinet qui réécrit une prime sans ses marques' modules/personnel/moteur/compta-paie.js \
-  ', taxable: p.taxable !== false, ...marquesDePrime(p) })),' \
+  ', taxable: p.taxable !== false, ...marquesDePrime(p, !!bulletin.temps) })),' \
   ', taxable: p.taxable !== false })),' \
   'garde chaque prime avec ses marques, chaque retenue et le prorata du mois, et se calcule comme dans l'"'"'entreprise'
 prouver 'le Cabinet qui calcule sans le prorata du mois' modules/personnel/moteur/compta-paie.js \
@@ -16653,7 +16653,7 @@ prouver 'la fenêtre du bulletin muette sur l'"'"'écriture validée du mois' mo
   'est validée.</p>` : '"'"''"'"'}' \
   'un bulletin du client à trois primes et deux retenues, modifié au Cabinet : aucune ligne ne se perd, ni ses marques, ni son prorata, et il se calcule comme dans l'"'"'entreprise'
 prouver 'le pont du Cabinet qui perd le prorata du bulletin' 'web/public/plateforme/pont-cabinet.js' \
-  '      prorata: p.prorata || null,
+  '      prorata: p.prorata || null, ...(p.temps ? { temps: p.temps } : {}),
 ' \
   '      prorata: null,
 ' \
@@ -16899,8 +16899,8 @@ prouver 'les congés du client jamais posés dans le livre' 'web/public/platefor
   'livre.conges = [];' \
   'un client sur SkanFact : sa grille, son pointage gardé, et un bulletin nouveau qui part du mois du salarié'
 prouver 'le pointage enregistré sans ses heures supplémentaires' 'web/public/plateforme/pont-cabinet.js' \
-  'jours: { ...(t.jours || {}) }, hs: { ...(t.hs || {}) } };' \
-  'jours: { ...(t.jours || {}) }, hs: {} };' \
+  'jours: { ...(t.jours || {}) }, hs: { ...(t.hs || {}) }, ...(t.heures' \
+  'jours: { ...(t.jours || {}) }, hs: {}, ...(t.heures' \
   'un client sur SkanFact : sa grille, son pointage gardé, et un bulletin nouveau qui part du mois du salarié'
 prouver 'les heures supplémentaires d'"'"'un dossier tenu jamais gardées dans sa fiche' 'web/public/plateforme/pont-cabinet.js' \
   'const TAUX_DU_DOSSIER = ['"'"'accidentRate'"'"', '"'"'tfpRate'"'"', '"'"'foprolosRate'"'"', '"'"'heuresMois'"'"', '"'"'hsMaj1'"'"', '"'"'hsMaj2'"'"', '"'"'hsMaj3'"'"', '"'"'leaveDaysPerYear'"'"', '"'"'preavisJours'"'"', '"'"'indemniteJoursParAn'"'"'];' \
@@ -17118,8 +17118,10 @@ prouver 'la veille qui mesure tous les disques quand aucun chemin réglé n'"'"'
 
 # 1.71.0 : les avances sur salaire au Cabinet.
 prouver 'la saisie du mois du Cabinet sans les échéances des avances' modules/personnel/moteur/compta-paie.js \
-  '      deductions: [...echeancesDuMois(data, employee.id, year, month), ...saisiesDuMois(data, employee, year, month), ...vars.deductions] };' \
-  '      deductions: [...saisiesDuMois(data, employee, year, month), ...vars.deductions] };' \
+  '      deductions: [...echeancesDuMois(data, employee.id, year, month), ...saisiesDuMois(data, employee, year, month), ...vars.deductions] };
+    return p.pointe ?' \
+  '      deductions: [...saisiesDuMois(data, employee, year, month), ...vars.deductions] };
+    return p.pointe ?' \
   'deux chemins, un chiffre : le bulletin nouveau du Cabinet retient ce que celui de l'"'"'entreprise retient'
 prouver 'l'"'"'échéance qui prend la retenue convenue même quand il reste moins' modules/personnel/moteur/compta-paie.js \
   'amount: round3(Math.min(a.monthly || a.remaining, a.remaining)), advanceId: a.id }))' \
@@ -22413,7 +22415,7 @@ prouver "paie 1.248 d : le même n° CNSS écrit avec un tiret passe" modules/pe
   "const c = String(x.employee.cnss || '').replace(/[\s-]/g, '');" "const c = String(x.employee.cnss || '').replace(/\s/g, '');" \
   "deux salariés sur le même RIB (virement) ou le même n° CNSS : le contrôle le dit ; les espèces ne comptent pas"
 prouver "paie 1.248 e : l'écart d'une sortie se dit « brut changé »" modules/personnel/moteur/core-paie.js \
-  "pq.push(sortie ? " "pq.push(false ? " \
+  $' : sortie ? ' $' : false ? ' \
   "l'écart avec le mois d'avant d'une sortie se dit « sortie le … »"
 
 prouver "paie 1.248.1 a : deux fiches sur le même n° CNSS ne sont pas « à traiter »" modules/personnel/moteur/core-paie.js \
@@ -22515,7 +22517,7 @@ prouver "paie 1.253 e : le tableau des congés ne suit pas l'ordre du calendrier
 # absences du pointage ; « Où va la paie » de l'année entière ; les taux des réglages à la française.
 WP254F='la fiche : le salaire de base qui change, au 1er du mois ; les absences du pointage sous les congés'
 prouver "paie 1.254 a : l'historique compare le brut du mois, absences comprises" modules/personnel/ecrans/entreprise/paie.js \
-  "const baseDe = x => C.round3(Number(x.prorata ? x.prorata.brutFiche : x.gross) || 0);" "const baseDe = x => x.c.gross;" \
+  'C.money(C.round3(Number(x.prorata ? x.prorata.brutFiche : x.gross) || 0), cur));' 'C.money(x.c.gross, cur));' \
   "$WP254F"
 prouver "paie 1.254 b : l'onglet Congés tait les absences du pointage" modules/personnel/ecrans/entreprise/paie.js \
   "const pointesAn = og !== 'conges' ? [] :" "const pointesAn = true ? [] :" \
@@ -22896,7 +22898,7 @@ prouver $'paie 10.1-1 g : le Cabinet calcule un bulletin sans son mois' modules/
 prouver $'paie 10.1-1 h : l\'exemple recalcule ses bulletins sans leur mois' web/public/v10/demo.js $'C.computePayslip(e, { ...merged, year: sl.year, month: sl.month }, payCfg)' $'C.computePayslip(e, merged, payCfg)' $'l\'exemple construit en 2027 : ses bulletins de 2027 à 1 %'
 prouver $'paie 10.1-1 i : le serveur accepte un bulletin de 2027 sans solidarité' serveur/v10/paie.ts $'if (calcule?.cssFinie && canonique(calcule)' $'if (false && canonique(calcule)' $'la solidarité de son mois, au même millime'
 prouver $'paie 10.1-1 j : un ancien bulletin sans solidarité ne peut plus être marqué payé' serveur/v10/paie.ts $'if (calcule?.cssFinie && canonique(calcule) !== canonique(calculDe(avant))) {' $'if (calcule?.cssFinie) {' $'la solidarité de son mois, au même millime'
-prouver $'paie 10.1-1 k : Établir les bulletins du mois oublie le mois' $'modules/personnel/ecrans/entreprise/paie.js|||modules/personnel/ecrans/entreprise/paie.js' $'const input = { ...C.payslipInputFor(data, e, y, m), year: y, month: m };|||data.payslips.push({ id: C.uid(), employeeId: e.id, ...input,' $'const input = C.payslipInputFor(data, e, y, m);|||data.payslips.push({ id: C.uid(), employeeId: e.id, year: y, month: m, ...input,' $'janvier 2027 à la souris : la solidarité passe à 1 %'
+prouver $'paie 10.1-1 k : Établir les bulletins du mois oublie le mois' $'modules/personnel/ecrans/entreprise/paie.js|||modules/personnel/ecrans/entreprise/paie.js' $'const input = { ...(t ? saisieTapee(e, n) : C.payslipInputFor(data, e, y, m)), year: y, month: m };|||data.payslips.push({ id: C.uid(), employeeId: e.id, ...input,' $'const input = t ? saisieTapee(e, n) : C.payslipInputFor(data, e, y, m);|||data.payslips.push({ id: C.uid(), employeeId: e.id, year: y, month: m, ...input,' $'janvier 2027 à la souris : la solidarité passe à 1 %'
 prouver $'paie 10.1-1 l : la fenêtre Établir sans l\'avertissement des barèmes' modules/personnel/ecrans/entreprise/paie.js $'${C.baremesNonRelus(y, m) ? `<div class="warn-box mt" id="p-etab-relus">' $'${false ? `<div class="warn-box mt" id="p-etab-relus">' $'janvier 2028 à la souris'
 prouver $'paie 10.1-1 m : la page sans l\'avertissement des barèmes' modules/personnel/ecrans/entreprise/paie.js $'${nonRelus ? `<div class="warn-box mb" id="p-relus">' $'${false ? `<div class="warn-box mb" id="p-relus">' $'janvier 2028 à la souris'
 
@@ -23800,13 +23802,13 @@ prouver 'paie 1.267 e : un choix de la journée rouvre la fenêtre de la case' $
   '      if (!C.poserPointage(data, e, y, m, d, c)) return;' '      if (c !== '\''P'\'') return caseFenetre(e, y, m, d, apres, { code: c }); if (!C.poserPointage(data, e, y, m, d, c)) return;' \
   "$WB1"
 prouver 'paie 1.267 f : la demi-journée retient un jour entier sous la ligne' $F267 \
-  'C.round3(x.unJour / 2) : x.unJour, cur)} sur son brut' 'x.unJour : x.unJour, cur)} sur son brut' \
+  $'absenceCoute(e, x.y, x.m, c === \'D\' ? 0.5 : 1)}</span>' $'absenceCoute(e, x.y, x.m, 1)}</span>' \
   "$WB1"
 prouver 'paie 1.267 g : « + Retard » écrit avant qu'\''un nombre soit tapé' $F267 \
   '      s.ptjOuvre = { id: e.id, iso, quoi }; apres();' '      if (quoi === '\''retard'\'') C.poserRetard(data, e, x.y, x.m, x.d, 15); s.ptjOuvre = { id: e.id, iso, quoi }; apres();' \
   "$WB1"
 prouver 'paie 1.267 h : les heures sup d'\''un jour sans leur majoration' $F267 \
-  'C.round3(brut * hh * (100 + maj) / 100 / hm) : 0;' 'C.round3(brut * hh / hm) : 0;' \
+  'C.prixDesHeures(st, em, hh, 100 + maj) : 0;' 'C.prixDesHeures(st, em, hh, 100) : 0;' \
   "$WB1"
 prouver 'paie 1.267 i : le congé saisi d'\''avance ne se dit pas' $F267 \
   'if (l) L.push(`<span>Prévu : congé ${du(l)}' 'if (false) L.push(`<span>Prévu : congé ${du(l)}' \
@@ -23968,7 +23970,7 @@ prouver 'paie 1.271 e : au téléphone, la note de l'\''absence ne s'\''écrit p
   '        const mo = $('\''#ptjc-motif'\'', root);' '        const mo = null;' \
   'au téléphone : la feuille à gros boutons, chacun avec ce qu'\''il fait ; « Valider la journée » sous le pouce'
 prouver 'paie 1.271 f : le cabinet ne voit pas le « Pourquoi ? » du client' modules/personnel/ecrans/cabinet/paie.js \
-  'pq = (tm && tm.motifs && tm.motifs[String(j.jour)]) || '\'''\'', dit' 'pq = '\'''\'', dit' \
+  $'pq = (tm && tm.motifs && tm.motifs[String(j.jour)]) || \'\', tapees' $'pq = \'\', tapees' \
   'un client sur SkanFact : sa grille, son pointage gardé, et un bulletin nouveau qui part du mois du salarié'
 prouver 'paie 1.271 g : le jour choisi du « payé le » ignoré' modules/personnel/ecrans/cabinet/paie.js \
   '(prete ? poser(le) : null)' '(prete ? poser(aujourdhui()) : null)' \
@@ -24093,8 +24095,8 @@ prouver 'audit G09 : le temps partiel au taux d un temps plein' modules/personne
   'G09 : l'
 prouver 'audit G09 : l heure sup sur les heures de l entreprise' modules/personnel/moteur/compta-paie.js \
   '    const heuresMois = heuresDuMoisDe(s, employee);
-    if (!t || !t.hs' '    const heuresMois = Number(s.heuresMois) || 0;
-    if (!t || !t.hs' \
+    return heuresMois > 0 ?' '    const heuresMois = Number(s.heuresMois) || 0;
+    return heuresMois > 0 ?' \
   'G09 : l'
 prouver 'audit G09 : le retard sur les heures de l entreprise' modules/personnel/moteur/compta-paie.js \
   '    const heuresMois = heuresDuMoisDe(s, employee), mn = Math.round(' '    const heuresMois = Number(s.heuresMois) || 0, mn = Math.round(' \
@@ -25205,7 +25207,7 @@ prouver 'les bulletins établis n'\''offrent pas de le dire au comptable' "$PAIE
   'if (dvEtab) {' 'if (false) {' \
   "$T305"
 prouver 'le message des bulletins établis parle d'\''un seul' "$PAIEE" \
-  'plur: missing.length > 1,' 'plur: false,' \
+  'plur: faits.length > 1,' 'plur: false,' \
   "$T305"
 prouver 'le message des bulletins établis tait la devise' "$PAIEE" \
   ', dev = company().currency;' ', dev = cur;' \
@@ -29949,8 +29951,8 @@ prouver $'revue 1.377.0 c : la ligne d\'une régularisation refusée parce qu\'e
   $' && true' \
   $'une absence sans solde posée après la validation'
 prouver $'revue 1.377.0 d : l\'absence d\'un mois validé annoncée « réduite au prorata »' modules/personnel/ecrans/cabinet/paie.js \
-  $': dejaValide(v) ? \'\' : \'Non payée : le brut' \
-  $': false ? \'\' : \'Non payée : le brut' \
+  $': dejaValide(v) ? \'\' : auT ? \'Non payée' \
+  $': false ? \'\' : auT ? \'Non payée' \
   $'une absence sans solde posée après la validation'
 prouver $'revue 1.377.0 e : « retirée du salaire » dite d\'une absence jamais retenue' modules/personnel/ecrans/cabinet/paie.js \
   $'if (A && A.reste < 0) return \'<span class="warn-text" data-cg-regul>' \
@@ -30628,7 +30630,7 @@ prouver $'la paie de tous mes dossiers perd son retour' modules/personnel/ecrans
 prouver $'Échap ne ferme plus le panneau de la paie' modules/personnel/ecrans/cabinet/paie.js $'if (croix) { e.preventDefault(); croix.click(); }' $'if (croix) { e.preventDefault(); }' $'1.237.0 — l\'inventaire de la maquette : l\'avance oubliée trouvée et proposée, les contrôles, le volet, les écarts, le paramétrage, l\'année, les salariés, les absences à venir'
 
 # (1.387.12, issue 10, CABPAIE-29) Le détail d'un bulletin proratisé dit ses jours.
-prouver $'le détail du calcul tait le prorata' modules/personnel/ecrans/cabinet/paie.js $'ligne(\'Salaire de base\', c.baseGross, b.prorata ?' $'ligne(\'Salaire de base\', c.baseGross, false ?' $'un client sur SkanFact : sa grille, son pointage gardé, et un bulletin nouveau qui part du mois du salarié'
+prouver $'le détail du calcul tait le prorata' modules/personnel/ecrans/cabinet/paie.js $'c.baseGross, b.temps ? `${KC.direLeTemps(b.temps, money)} · ${dOuVientLeTemps(b.temps)}` : b.prorata ?' $'c.baseGross, b.temps ? `${KC.direLeTemps(b.temps, money)} · ${dOuVientLeTemps(b.temps)}` : false ?' $'un client sur SkanFact : sa grille, son pointage gardé, et un bulletin nouveau qui part du mois du salarié'
 
 # (1.387.13, issue 10, CABPAIE-29) Au pointage, le nom du salarié reste à gauche quand la grille défile.
 prouver $'le nom du salarié part avec la grille' modules/personnel/styles/paie-cabinet.css $'#pt-grille tfoot > tr > :first-child { position: sticky;' $'#pt-grille tfoot > tr > :first-child { position: static;' $'un dossier tenu : la grille dit où régler les heures supplémentaires, la fenêtre des taux les garde, la colonne paraît'
@@ -30681,7 +30683,7 @@ prouver $'annuler-ce-depart' modules/personnel/ecrans/entreprise/paie.js $'14)} 
 prouver $'hs-mene-au-reglage' modules/personnel/ecrans/entreprise/paie.js $'.then(async ok => { if (!ok) return; await allerVue(\'pt-horaires\');' $'.then(async ok => { if (!ok) return;' $'la journée : quatre choix d\'un clic, « + Retard » et « + H. sup » sur la ligne, l\'effet en dinars, le congé prévu'
 prouver $'etablir-vide-avant-25' modules/personnel/ecrans/entreprise/paie.js $"              : miss.length && avant25(y, m) ? ''" $"              : false ? ''" $'le mois : ce qui change un montant retient les bulletins, « Régler d\'abord » mène au pointage ; « Plus tard » remet un rappel à lundi'
 prouver $'cin-sans-chiffre' modules/personnel/ecrans/entreprise/paie.js $'if (cc && ci && !/\\d/.test(ci))' $'if (false && cc && ci && !/\\d/.test(ci))' $'les primes de chaque mois à la souris : posées sur la fiche, reprises au jour par le bulletin, et des barèmes d\'avant 2026 se disent'
-prouver $'brut-enorme-demande' modules/personnel/ecrans/entreprise/paie.js $'if (Number(v.grossSalary) > 50000 &&' $'if (false && Number(v.grossSalary) > 50000 &&' $'les primes de chaque mois à la souris : posées sur la fiche, reprises au jour par le bulletin, et des barèmes d\'avant 2026 se disent'
+prouver $'brut-enorme-demande' modules/personnel/ecrans/entreprise/paie.js $'if (!sal.payeAu && Number(v.grossSalary) > 50000 &&' $'if (false && Number(v.grossSalary) > 50000 &&' $'les primes de chaque mois à la souris : posées sur la fiche, reprises au jour par le bulletin, et des barèmes d\'avant 2026 se disent'
 prouver $'cin-sans-chiffre-cabinet' modules/personnel/ecrans/cabinet/paie.js $'if (cinTxt && !/\\d/.test(cinTxt))' $'if (false && cinTxt && !/\\d/.test(cinTxt))' $'(1.344.0) l\'écriture validée depuis la Paie, la paie passée au journal comptée dans l\'année, le fichier CNSS une ligne par salarié'
 prouver $'salaire-pas-en-tete' modules/socle/ecrans/entreprise/app-2.js $".sort((x, y) => paieIci ? (x[0] === 'salaire'" $".sort((x, y) => false ? (x[0] === 'salaire'" $'« Salaires et charges » ne passe plus en tête, une phrase dit le double compte, l\'invite n\'est plus « Salaires de septembre »'
 prouver $'cnss-arretee-salaires' modules/personnel/ecrans/entreprise/paie.js $'<p class="small mt" id="cn-arrete">Déclaration arrêtée au montant des salaires déclarés' $'<p class="small mt" id="cn-arrete">Arrêtée à la somme de' $'le journal de paie et les états à la souris : le journal du mois, la déclaration mensuelle, l\'état récapitulatif CNSS'
@@ -30935,7 +30937,7 @@ prouver $'session-finie-le-dit-au-retour' web/public/plateforme/pont.js $'poste.
 prouver $'session-finie-dit-le-perdu' web/src/ecrans/Connexion.tsx $'{sortie === \'perdu\' ? <> {phrase(\'ecran.connexion.session_perdu\')}</> : null}' $'' $'« Besoin d\'aide ? » montre l\'adresse de SkanFact sans quitter la page ; une session fermée dit pourquoi on est dehors'
 prouver $'caissier-part-du-dernier-z' modules/caisse/ecrans/entreprise/caisse.js $'const garde = moi ? moi.garde : caisseEtat.garde;' $'const garde = null;' $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
 prouver $'caissier-ne-lit-pas-le-mouvement-du-fond' serveur/caisse/routes.ts $'...(note && lit ? { mouvement' $'...(note ? { mouvement' $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
-prouver $'cabpaie1-absences-a-venir' modules/personnel/ecrans/cabinet/paie.js $'effetAbsenceNonPayee(dossier, L, l, \'retirée du salaire, au prorata\')' $'\'retirée du salaire, au prorata\'' $'une absence sans solde posée après la validation : dite avant, à régulariser, retenue sur le bulletin du mois suivant'
+prouver $'cabpaie1-absences-a-venir' modules/personnel/ecrans/cabinet/paie.js $'effetAbsenceNonPayee(dossier, L, l, auTempsLe(data, l.employeeId, l.from) ? \'pas comptée : ces jours ne se paient pas\' : \'retirée du salaire, au prorata\')' $'\'retirée du salaire, au prorata\'' $'une absence sans solde posée après la validation : dite avant, à régulariser, retenue sur le bulletin du mois suivant'
 prouver $'cabpaie2-annuler-le-paiement' modules/personnel/ecrans/cabinet/paie.js $'if (dossier.manual && b.valideLe && b.payeLe && !(s.livre.exercice || {}).clos) a.push(' $'if (false) a.push(' $'le mois d\'un dossier tenu : établir, valider, remettre, sans accord ni envoi au client'
 prouver $'cabdecl4-index-dit-son-format' modules/socle/ecrans/cabinet/app-1.js $'indexFait = pdf ? \'pdf\' : \'html\';' $'void 0;' $'(1.350.0) marquer déposé le mois proposé ne fait pas sauter l\'écran au suivant : il reste à le marquer payé'
 prouver $'cabdecl4-compte-le-fec' modules/socle/ecrans/cabinet/app-1.js $'${prends.fec ? `${pl(e, \'écriture\')} dans le FEC` : \'sans le FEC\'}' $'${pl(e, \'écriture\')}' $'(1.350.0) marquer déposé le mois proposé ne fait pas sauter l\'écran au suivant : il reste à le marquer payé'
@@ -32488,7 +32490,7 @@ prouver "« vue le » prend le jour UTC" modules/socle/ecrans/entreprise/app-1.j
   "const quand = lfJm(new Date(v.vuLe).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }));" "const quand = lfJm(v.vuLe.slice(0, 10));" \
   "CE2-04 : « vue le » et « envoyée le » disent le jour de Tunis"
 prouver "une absence à cheval retire tous ses jours du premier mois" modules/personnel/ecrans/entreprise/paie.js \
-  "|| 26) * ici);" "|| 26) * jours);" \
+  "|| 26)) * ici);" "|| 26)) * jours);" \
   "CE2-05 : une absence à cheval sur deux mois ne retire que SES jours du premier bulletin"
 prouver "le reste d'une absence à cheval se dit sous le tableau" modules/personnel/ecrans/entreprise/paie.js \
   "\${reste ? \` · \${j(reste)} le mois suivant\` : ''}\`, \`− \${C.money(retenu, cur)}\`], ['Son brut après'" "\`, \`− \${C.money(retenu, cur)}\`], ['Son brut après'" \
@@ -33521,10 +33523,10 @@ V10J3="« Un bulletin » saute les mois qui ont déjà le leur, et un refus « r
 V10J4="l'indemnité de licenciement compte l'ancienneté en fraction exacte (3 ans et 8 mois), arrondie une fois"
 V10J5="dans une fenêtre, « -500 » reste écrit dans une case de montant, et le bouton principal refuse sur la case"
 prouver 'v10 1.390.87 a : le Cabinet perd la marque des congés' modules/personnel/moteur/compta-paie.js \
-  "  const MARQUES_DE_PRIME = ['hs', 'heures', 'parJour', 'mensuel', 'jours', 'sur', 'regulId', 'conges'];" "  const MARQUES_DE_PRIME = ['hs', 'heures', 'parJour', 'mensuel', 'jours', 'sur', 'regulId'];" \
+  "'sur', 'regulId', 'conges'], MARQUES_AU_TEMPS" "'sur', 'regulId'], MARQUES_AU_TEMPS" \
   "$V10J1"
 prouver 'v10 1.390.87 b : le Cabinet oublie les primes du mois du client' modules/personnel/ecrans/cabinet/paie.js \
-  "        variables: x.variables || autres(x.id).variables || [], saisies: x.saisies || autres(x.id).saisies || [] })),"  "        })),"  \
+  "        variables: x.variables || autres(x.id).variables || [], saisies: x.saisies || autres(x.id).saisies || []," ""  \
   "$V10J2"
 prouver 'v10 1.390.87 c : un bulletin refait un mois payé' modules/personnel/ecrans/entreprise/paie.js \
   "      while (aSonBulletin(ym) && ym < fin) ym = C.addMonths(ym + '-01', 1, 1).slice(0, 7);" "" \
@@ -42472,6 +42474,46 @@ prouver $'V78T — la Paie du Cabinet demande encore si la CNSS est déposée' m
 prouver $'V78U — « Le mois » de la Paie réclame la CNSS que le client a déposée' modules/personnel/ecrans/cabinet/paie.js $'(e && e.lu ? accuseCnssDe(dossier, annee, q) : null) || cnssDite(dossier.id, `${annee}-${String(q * 3).padStart(2, \'0\')}`);' $'(e && e.lu ? accuseCnssDe(dossier, annee, q) : null);' $'l\'écriture validée depuis la Paie, la paie passée au journal comptée dans l\'année'
 prouver $'V78V — la date limite crie au-dessus d\'une CNSS déposée à temps' modules/personnel/ecrans/cabinet/paie.js $'dossier, per, (dite && dite.le) || null, \'cnss\'' $'dossier, per, null, \'cnss\'' $'l\'écriture validée depuis la Paie, la paie passée au journal comptée dans l\'année'
 prouver $'V78W — l\'accusé au classeur, la date limite crie encore' modules/socle/ecrans/cabinet/app-1.js $'!payeeAuLivre && !sansJour && limite' $'!payeeAuLivre && limite' $'l\'écriture validée depuis la Paie, la paie passée au journal comptée dans l\'année'
+# (1.390.426) Payé à l'heure ou à la journée (docs/paie.md, « Payé à l'heure ou à la journée »).
+prouver $'V80B — une demi-journée payée entière' modules/personnel/moteur/compta-paie.js $'const part = j.code === \'D\' ? 0.5 : 1;' $'const part = 1;' $'le brut est le taux fois les jours pointés'
+prouver $'V80C — un férié marqué non payé se paie' modules/personnel/moteur/compta-paie.js $'if (f && f.paye === false) d.feriesNonPayes++;' $'if (false) d.feriesNonPayes++;' $'un congé payé et un férié se paient'
+prouver $'V80D — la maladie se paie sans qu\'on le règle' modules/personnel/moteur/compta-paie.js $'const malade = iso => s.maladieAuTemps ||' $'const malade = iso => true ||' $'un congé payé et un férié se paient'
+prouver $'V80E — un arrêt marqué payé ne se paie pas' modules/personnel/moteur/compta-paie.js $'&& l.kind === \'maladie\' && l.paid === true &&' $'&& l.kind === \'maladie\' && l.paid === \'non\' &&' $'un congé payé et un férié se paient'
+prouver $'V80F — un dimanche travaillé payé deux fois' modules/personnel/moteur/compta-paie.js $'if (j.repos && sup[k] && Number(sup[k].heures) > 0) return;' $'' $'un dimanche travaillé compte pour une journée'
+prouver $'V80G — les heures tapées sur un jour ignorées' modules/personnel/moteur/compta-paie.js $'if (tapees[k] !== undefined) h = Number(tapees[k]) || 0;' $'if (false) h = 0;' $'les heures de l\'horaire, celles tapées sur un jour'
+prouver $'V80H — un retard payé à l\'heure' modules/personnel/moteur/compta-paie.js $'h -= ((j.retard || 0) + (tot < 720 ? tot : 0)) / 60;' $'' $'un retard ne se paie pas'
+prouver $'V80I — absent, il garde ses heures tapées' modules/personnel/moteur/compta-paie.js $'if (code !== \'P\' && code !== \'D\' && t.heures) delete t.heures[String(jour)];' $'' $'les heures de l\'horaire, celles tapées sur un jour'
+prouver $'V80J — l\'heure sup d\'un payé à l\'heure au prix du mois' modules/personnel/moteur/compta-paie.js $'const base = employee.payeAu === \'heure\' ? 1 : heuresDUnJour(s, employee);' $'const base = heuresDUnJour(s, employee);' $'un retard ne se paie pas'
+prouver $'V80K — les heures tapées d\'un mois clos ne disent plus leur jour' serveur/v10/paie.ts $'const PAR_JOUR = [\'jours\', \'retards\', \'badges\', \'motifs\', \'heures\'];' $'const PAR_JOUR = [\'jours\', \'retards\', \'badges\', \'motifs\'];' $'la période close tient au serveur'
+prouver $'V80L — un mois pas pointé passe pour pointé' modules/personnel/moteur/compta-paie.js $'...(tp.pointe || main ? {} : { aConfirmer: true })' $'' $'un mois sans pointage le dit'
+prouver $'V80M — un mois validé sans rien poser reste à pointer' modules/personnel/moteur/compta-paie.js $'|| moisValide(d, ym)\n      ||' $'\n      ||' $'un mois où tout le monde était là est pointé'
+prouver $'V80N — une journée validée ne dit pas que le mois est pointé' modules/personnel/moteur/compta-paie.js $'(Array.isArray(d.joursValides) ? d.joursValides : []).some(x => x && !x.rouvertLe' $'[].some(x => x && !x.rouvertLe' $'un mois où tout le monde était là est pointé'
+prouver $'V80O — les contrôles se taisent sur un nombre qui ne suit plus' modules/personnel/moteur/core-paie.js $'return r && (r.compte || (Number(r.absentDays) || 0) !== (Number(x.absentDays) || 0)); });' $'return r && ((Number(r.absentDays) || 0) !== (Number(x.absentDays) || 0)); });' $'les contrôles du mois voient un nombre'
+prouver $'V80P — un férié non payé gagné au jour' modules/personnel/moteur/core-paie.js $'const tp = Compta.payeAuTemps(em) ? [' $'const tp = false ? [' $'ce qu\'il a gagné à une date'
+prouver $'V80Q — le moteur laisse un brut qui n\'est pas le nombre au taux' modules/personnel/moteur/compta-paie.js $'if (tps && round3(Number(i.gross)) !== fois3(tps.taux, tps.nombre))' $'if (false)' $'le brut qui n\'est pas le nombre au taux se refuse'
+prouver $'V80R — le serveur laisse un brut qui n\'est pas le nombre au taux' serveur/v10/paie.ts $'|| diviserArrondi(taux * nombre, 1000n) !== brutDeBase)' $')' $'payé à la journée : le serveur refait la multiplication'
+prouver $'V80S — le serveur prend une unité inconnue' serveur/v10/paie.ts $'|| ![\'jour\', \'heure\'].includes(String(x.unite)) ||' $'||' $'payé à la journée : le serveur refait la multiplication'
+prouver $'V80T — un pointage corrigé ne se voit pas sur le bulletin' modules/personnel/moteur/compta-paie.js $'if (slip.temps) return tempsSurBulletin(data, fiche, slip);\n' $'if (slip.temps) return null;\n' $'un pointage corrigé après coup se voit sur le bulletin'
+prouver $'V80U — passé du mois au jour, un rappel s\'invente' modules/personnel/moteur/compta-paie.js $'if (!!p.temps !== auTemps || (auTemps && em.payeAu !== p.temps.unite)) return 0;' $'' $'une augmentation d\'après se rappelle au nombre du bulletin'
+prouver $'V80V — la pièce imprimée dit « Jours ouvrables »' modules/personnel/moteur/core-paie.js $'${slip.temps ? `<div class="kv"><span>${slip.temps.unite' $'${false ? `<div class="kv"><span>${slip.temps.unite' $'la pièce imprimée dit le nombre et le taux'
+prouver $'V80W — une augmentation refaite prend le salaire corrigé pour « avant »' modules/personnel/moteur/compta-paie.js $'const av = refait && !H.some(x => x.des < des) ?' $'const av = false ?' $'un changement daté garde ce qui valait avant'
+prouver $'V80X — un mois d\'avant prend la façon d\'être payé d\'aujourd\'hui' modules/personnel/moteur/compta-paie.js $'const { payeAu, taux, ...reste } = employee;\n    return { ...reste,' $'const { payeAu, taux, ...reste } = employee;\n    return { ...employee,' $'chaque mois garde la façon d\'être payé'
+prouver $'V80Y — après une augmentation, un vieux bulletin ne suit plus son pointage' modules/personnel/moteur/compta-paie.js $'const e = employeAuMois(fiche, slip.year, slip.month);' $'const e = fiche;' $'après une augmentation, le bulletin d\'un mois d\'avant'
+prouver $'V80Z — le contrat dit un salaire de mois' modules/personnel/moteur/core-paie.js $'const unite = Compta.payeAuTemps(e) ? (e.payeAu === \'heure\' ? \'par heure travaillée\' : \'par journée travaillée\') : \'\',' $'const unite = \'\',' $'l\'attestation, le contrat et l\'avenant'
+prouver $'V82A — la maladie d\'un payé au jour s\'annonce payée' modules/personnel/moteur/compta-paie.js $'&& !baremesPaie(data.payrollSettings || {}).maladieAuTemps);' $'&& false);' $'un arrêt maladie se dit payé comme le bulletin le paie'
+prouver $'V82B — au Cabinet, le bulletin perd sa façon d\'être payé' web/public/plateforme/pont-cabinet.js $'prorata: b.prorata || null, temps: b.temps || null,' $'prorata: b.prorata || null,' $'un client sur SkanFact : la grille compte'
+prouver $'V82C — la fiche ne convertit pas le salaire du mois' modules/personnel/ecrans/entreprise/paie.js $'C.payeAuTemps(e) && v.payeAu === e.payeAu ? Number(e.taux) : sur > 0 ? C.round3(mois / sur) : 0, null, 3);' $'mois, null, 3);' $'la fiche : « par jour »'
+prouver $'V82D — sans pointage, le bulletin propose le calendrier' modules/personnel/ecrans/entreprise/paie.js $'value="${tps0.aConfirmer ? \'\' : h(frChiffre(tps0.nombre))}"' $'value="${h(frChiffre(tps0.nombre))}"' $'sans pointage, « Établir » demande'
+prouver $'V82E — « Le reprendre » perd le premier clic' modules/personnel/ecrans/entreprise/paie.js $'          if (note.dataset.dit === dit) return;\n          note.dataset.dit = dit; note.innerHTML = dit;\n          const b =' $'          note.dataset.dit = dit; note.innerHTML = dit;\n          const b =' $'le mois pointé et ses journées validées'
+prouver $'V82F — un net de 0,000 sans rien de tapé' modules/personnel/ecrans/entreprise/paie.js $'          if (tps0 && nombreT() == null) {' $'          if (false) {' $'le mois pointé et ses journées validées'
+prouver $'V82G — le bulletin montré ne dit pas ses jours payés' modules/personnel/ecrans/entreprise/paie.js $'${v.temps ? l(\'Salaire\', f(base), h(' $'${false ? l(\'Salaire\', f(base), h(' $'le mois pointé et ses journées validées'
+prouver $'V82H — une correction acceptée perd le prorata' modules/personnel/ecrans/entreprise/paie.js $'prorata: p.prorata || null, ...(p.temps ? { temps: p.temps } : {}), ...champs };' $'...(p.temps ? { temps: p.temps } : {}), ...champs };' $'une correction acceptée sur le bulletin d\'une entrée'
+prouver $'V82I — au Cabinet, « Préparer » établit un mois pas pointé' modules/personnel/ecrans/cabinet/paie.js $'return !!(i && i.temps && i.temps.aConfirmer); });' $'return false; });' $'un client sur SkanFact : la grille compte'
+prouver $'V82J — au Cabinet, « Le reprendre » perd le premier clic' modules/personnel/ecrans/cabinet/paie.js $'        if (note.dataset.dit === dit) return;\n        note.dataset.dit = dit; note.innerHTML = dit;\n        const g =' $'        note.dataset.dit = dit; note.innerHTML = dit;\n        const g =' $'un client sur SkanFact : la grille compte'
+prouver $'V82K — au Cabinet, la grille compte 26 jours pour tous' modules/personnel/ecrans/cabinet/paie.js $'esc(joursFr(t ? t.nombre : p.payes))' $'esc(joursFr(p.payes))' $'un client sur SkanFact : la grille compte'
+prouver $'V82L — au Cabinet, un net sans rien de tapé' modules/personnel/ecrans/cabinet/paie.js $': tps && nombreT() == null ? `<b>Net à payer —</b>' $': false ? `<b>Net à payer —</b>' $'un client sur SkanFact : la grille compte'
+prouver $'V82M — un dossier tenu ne dit pas ce que fait un mois complet' modules/personnel/ecrans/cabinet/paie.js $'`${v.brut > 0 ? `Un mois complet (' $'`${false ? `Un mois complet (' $'un dossier tenu : la fiche'
+prouver $'V82N — ce que fait un mois complet sous le bord de la fenêtre' modules/personnel/styles/paie-maquette.css $'.pm #ef > #ef-hint.au-temps { margin-top: -34px; margin-bottom: 34px; }' $'' $'la fiche : « par jour »'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

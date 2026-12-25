@@ -62,10 +62,11 @@ describe('la paie : le bon à payer et la correction proposée', () => {
     const ceMois = enPoste.map((e) => {
       // 1.235.0 — les bulletins d'une paie tenue arrivent chez l'entreprise quand le cabinet les envoie (`pourAccordLe`) ;
       // la variante « prepa » les garde au cabinet.
-      const b0 = bul(e, an, mo, e.grossSalary);
+      // (1.390.426) « signal-entree » : son bulletin est celui d'une entrée au milieu du mois, avec un jour d'absence.
+      const b0 = variante === 'signal-entree' && e.id === 'hm' ? bul(e, an, mo, 410, { saisie: { absentDays: 1, prorata: { jours: 13, sur: 26, motif: 'une entrée dans le mois', brutFiche: 820, brut: 410 } } }) : bul(e, an, mo, e.grossSalary);
       const b = variante === 'prepa' || variante === 'sans' ? b0 : { ...b0, pourAccordLe: `${an}-${mm(mo)}-27` };
       if (variante === 'payer') return { ...b, bonAPayerLe: `${an}-${mm(mo)}-28` };
-      if (variante === 'signal' && e.id === 'hm') return { ...b, correction: { par: 'Anis', le: `${an}-${mm(mo)}-28T10:05:00Z`, titre: 'l\'avance d\'Hamza n\'est pas retenue', motif: 'Tu lui as versé 300,000 le 05, à rendre en 3 fois ; le mois dernier a retenu 100,000, ce mois rien.',
+      if (variante.startsWith('signal') && e.id === 'hm') return { ...b, correction: { par: 'Anis', le: `${an}-${mm(mo)}-28T10:05:00Z`, titre: 'l\'avance d\'Hamza n\'est pas retenue', motif: 'Tu lui as versé 300,000 le 05, à rendre en 3 fois ; le mois dernier a retenu 100,000, ce mois rien.',
         lignes: [{ libelle: 'Avance, 2e retenue sur 3', avant: 0, apres: -100 }, { libelle: 'Reste de l\'avance', avant: 200, apres: 100 }], net: Math.round((Number(b.computed.net) - 100) * 1000) / 1000,
         champs: { deductions: [{ label: 'Avance, 2e retenue sur 3', amount: 100 }] } } };
       if (variante === 'accepte' && e.id === 'hm') return { ...b, correction: { par: 'Anis', le: `${an}-${mm(mo)}-28T10:05:00Z`, reponse: 'acceptee', reponduLe: `${an}-${mm(mo)}-28T11:20:00Z` } };
@@ -206,6 +207,20 @@ describe('la paie : le bon à payer et la correction proposée', () => {
     await expect.poll(() => p.locator('#p-corr').count()).toBe(0);
     expect(erreurs).toEqual([]);
   }, 180_000);
+
+  it('une correction acceptée sur le bulletin d\'une entrée : l\'absence garde le tarif du contrat', async () => {
+    const B = await monter('signal-entree');
+    const hm = B.ceMois.find((b) => b.employeeId === 'hm');
+    if (!hm) throw new Error('pas de bulletin d\'Hamza');
+    expect(Number(hm.computed.absenceCut)).toBe(31.538);   // 820 ÷ 26 ; au brut du mois (410), ce serait 15,769
+    const p = await ouvrir(B);
+    await p.locator('#p-corr-ok').click();
+    await expect.poll(async () => { const b = (await bulletins(B)).find((x) => x.id === hm.id); return b && (b.correction as Record<string, unknown>).reponse; }).toBe('acceptee');
+    const c = (await bulletins(B)).find((x) => x.id === hm.id)?.computed as Record<string, unknown>;
+    expect([nombre(c.absenceCut), Math.round(nombre(c.net) * 1000)]).toEqual([31.538, Math.round(Number(hm.computed.net) * 1000) - 100_000]);
+    expect(erreurs).toEqual([]);
+    await p.close();
+  }, 120_000);
 
   it('la retenue du mois déposée et payée ; un virement de salaire rejeté redevient à payer', async () => {
     const A = await monter('payer');

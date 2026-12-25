@@ -771,7 +771,7 @@
     id: e.id, nom: e.name || '', cin: e.cin || '', cnss: e.cnss || '', identiteCnss: e.cnssName || e.identiteCnss || '', poste: e.position || '', categorie: e.categorie || '',
     // 1.72.0 — sa civilité (l'accord des documents du personnel).
     genre: e.gender === 'f' || e.gender === 'm' ? e.gender : '',
-    contrat: e.contract || 'cdi', embauche: e.hireDate || '', sortie: e.endDate || '', sortieMotif: e.endDate ? e.sortieMotif || '' : '', brut: Number(e.grossSalary) || 0,
+    contrat: e.contract || 'cdi', embauche: e.hireDate || '', sortie: e.endDate || '', sortieMotif: e.endDate ? e.sortieMotif || '' : '', brut: Number(e.grossSalary) || 0, ...(e.payeAu && Number(e.taux) > 0 ? { payeAu: e.payeAu, taux: Number(e.taux) } : {}),
     chefDeFamille: !!e.headOfFamily, enfants: Number(e.children) || 0, actif: e.active !== false, note: e.notes || '',
     // 1.237.0 — son RIB, que l'écran ne montre que masqué (« ··· 0918 »), et le mode de paiement de sa fiche.
     rib: e.iban || '', methode: e.method || '',
@@ -782,12 +782,12 @@
   const employeDe = (s, avant) => {
     // 1.72.0 — l'identité CNSS sous le nom de l'entreprise (`cnssName`) : l'ancien nom du Cabinet ne se garde pas.
     /** @type {Record<string, unknown>} */ const garde = { ...(avant || {}) };
-    delete garde.identiteCnss;
+    delete garde.identiteCnss; if (!s.payeAu) { delete garde.payeAu; delete garde.taux; } if (garde.salaires) garde.salaires = /** @type {any} */ (window).SkanCompta.salairesCorriges(avant, { grossSalary: s.brut, payeAu: s.payeAu, taux: s.taux }); // (1.390.426) repassé au mois : son taux d'une journée ou d'une heure s'en va ; et le dernier changement de salaire daté suit le nouveau prix
     return {
       method: 'virement', iban: '', ...garde, id: s.id, name: s.nom, cin: s.cin, cnss: s.cnss, cnssName: s.identiteCnss, position: s.poste, categorie: s.categorie || '',
       // 1.72.0 — sa civilité.
       gender: s.genre || '',
-      contract: s.contrat, hireDate: s.embauche, endDate: s.sortie, grossSalary: s.brut, headOfFamily: s.chefDeFamille, children: s.enfants,
+      contract: s.contrat, hireDate: s.embauche, endDate: s.sortie, grossSalary: s.brut, ...(s.payeAu ? { payeAu: s.payeAu, taux: s.taux } : {}), headOfFamily: s.chefDeFamille, children: s.enfants,
       // 1.390.97 (CALCP-6) — le motif de sa sortie, la même clé que l'entreprise ; une sortie annulée n'en garde aucun.
       sortieMotif: s.sortie ? s.sortieMotif || garde.sortieMotif || '' : '',
       active: s.actif !== false, notes: s.note,
@@ -803,7 +803,7 @@
       brut: Number(p.gross ?? c.baseGross) || 0, joursTravailles: Number(p.workedDays ?? c.workedDays) || 26, joursAbsence: Number(p.absentDays ?? c.absentDays) || 0,
       primes: p.bonuses || c.bonuses || [], retenues: p.deductions || c.deductions || [], calcul: c, payeLe: p.paidDate || '',
       // 1.63.0 — le prorata d'une entrée ou d'une sortie (1.62.0) : le Cabinet calcule avec lui, comme l'entreprise.
-      prorata: p.prorata || null,
+      prorata: p.prorata || null, ...(p.temps ? { temps: p.temps } : {}),
       ecritureId, creeLe: 0, auteur: '',
       // 1.235.0 — le parcours du bulletin entre les deux applications (docs/revue-paie-cabinet.md) : envoyé au client pour
       // son accord, son bon à payer, la correction proposée et sa réponse, vérifié et validé au cabinet, remis.
@@ -826,7 +826,7 @@
     accountId: '', method: 'virement', reference: '', ...sansAccordSiChange(b, avant), id: b.id, employeeId: b.salarieId, year: b.annee, month: b.mois,
     gross: b.brut, workedDays: b.joursTravailles, absentDays: b.joursAbsence, bonuses: b.primes, deductions: b.retenues, computed: b.calcul,
     // 1.63.0 — le prorata avec lequel le bulletin a été calculé : un brut retouché au Cabinet n'en a plus (le moteur l'a dit).
-    prorata: b.prorata || null,
+    prorata: b.prorata || null, temps: b.temps || null,
     paidDate: b.payeLe || '', issuedAt: (b.valideLe && jourDeTunis(b.valideLe)) || (avant && avant.issuedAt) || jourDeTunis(), // (1.387.21) validé = établi ce jour-là
   });
   // Les congés et absences du dossier, dans la forme de l'entreprise.
@@ -2154,7 +2154,7 @@
     savePointage: async (/** @type {any} */ o) => {
       const t = o && o.pointage;
       if (!t || typeof t.id !== 'string' || !t.id || typeof t.employeeId !== 'string' || !Number(t.year) || !Number(t.month)) throw new Error('Ce pointage ne se lit pas : recharge la page, puis réessaie.');
-      const garde = { id: t.id, employeeId: t.employeeId, year: Number(t.year), month: Number(t.month), jours: { ...(t.jours || {}) }, hs: { ...(t.hs || {}) } };
+      const garde = { id: t.id, employeeId: t.employeeId, year: Number(t.year), month: Number(t.month), jours: { ...(t.jours || {}) }, hs: { ...(t.hs || {}) }, ...(t.heures ? { heures: { ...t.heures } } : {}) };
       await ecrirePaieDuDossier(o.dossierId, 'timesheets', t.id, { ...(paieAvant(o.dossierId, 'timesheets', t.id) || {}), ...garde });
       await paieDe(o.dossierId);
       return { ok: true };
@@ -2301,7 +2301,7 @@
       if (!r.ok) throw new Error(r.motif);
       const c = r.bulletin.calcul || {};
       /** @type {Record<string, unknown>} */ const champs = {};
-      if (o.bulletin && 'joursAbsence' in o.bulletin) champs.absentDays = r.bulletin.joursAbsence;
+      if (o.bulletin && 'joursAbsence' in o.bulletin) champs.absentDays = r.bulletin.joursAbsence; if (o.bulletin && o.bulletin.temps) Object.assign(champs, { gross: r.bulletin.brut, workedDays: r.bulletin.joursTravailles, temps: r.bulletin.temps }); // (1.390.426) payé au temps : un autre nombre
       if (o.bulletin && 'primes' in o.bulletin) champs.bonuses = r.bulletin.primes;
       if (o.bulletin && 'retenues' in o.bulletin) champs.deductions = r.bulletin.retenues;
       if (Math.abs(Number(c.net) - Number((b.calcul || {}).net)) < 0.0005 && !Object.keys(champs).length) throw new Error('Cette correction ne change rien au bulletin.');

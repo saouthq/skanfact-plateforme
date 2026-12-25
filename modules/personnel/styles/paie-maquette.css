@@ -1204,6 +1204,22 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm #ef .pa-ef-sec small { text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 6px; }
 .pm #ef .pa-ef-sec1 { margin-top: 0; }
 .pm #ef > label.check { align-self: end; padding-bottom: 10px; }
+/* (1.390.426) Payé par mois, par jour ou par heure : le montant et son unité sur une ligne ; « À partir d'un net… » garde sa place
+   quand il ne sert pas (à la journée, à l'heure), pour que rien ne bouge sous le choix. */
+.pm .ef-sal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.pm .ef-sal select { width: auto; }
+.pm .ef-net-b.en-attente { visibility: hidden; }
+/* (1.390.426) Payé au temps, ce que ferait un mois complet prend la place laissée par « À partir d'un net… » : plus bas, un
+   écran de portable le coupait. Le reste de la fiche ne bouge pas. */
+@media (min-width: 761px) { .pm #ef > #ef-hint.au-temps { margin-top: -34px; margin-bottom: 34px; } }
+/* Le bulletin : ce qui se calcule se lit, ce qui se tape a sa case ; la phrase du pointage garde ses deux lignes. */
+.pm #bf input[readonly] { background: var(--papier-2); border-color: transparent; color: var(--encre); cursor: default; }
+.pm #bf-temps { min-height: 2lh; margin: 8px 0 0; }
+/* « Établir » : un mois pas pointé se tape sur la ligne du salarié. */
+.pm .etab-n { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; font-size: 12.5px; color: var(--gris); }
+.pm .etab-n input { width: 64px; height: 30px; padding: 0 8px; font-size: 13px; text-align: right; }
+.pm .etab-n small { flex: none; }
+.pm #p-etab-pointe { min-height: 2lh; }
 /* (1.257.0) « Choisir un salarié » : l'avatar, le nom en entier, le bouton (deux cases vides coupaient les noms). */
 .pm .fen .apy-l.fen-l li { grid-template-columns: auto minmax(0, 1fr) auto; }
 .pm .fen .apy-l.fen-l .apy-n b, .pm .fen .apy-l.fen-l .apy-n small { white-space: normal; overflow: visible; text-overflow: clip; }
@@ -1397,6 +1413,8 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm .ptj-mini button { border: 0; background: none; padding: 4px 9px; border-radius: 7px; font: inherit; font-size: 12px; color: var(--gris); cursor: pointer; }
 .pm .ptj-mini button[aria-pressed="true"] { background: var(--papier); color: var(--encre); box-shadow: var(--actif-ombre); font-weight: 600; }
 .pm .ptj-in { display: inline-flex; gap: 6px; align-items: center; }
+.pm .pt-sal-h { width: 100%; flex-wrap: wrap; font-size: 13px; }
+.pm .pt-sal-h .mu { font-size: 12.5px; }
 .pm .ptj-num { width: 64px; height: 30px; padding: 0 8px; border: 1px solid var(--trait-fort); border-radius: 8px; background: var(--papier); color: var(--encre); font: inherit; font-size: 13px; text-align: right; }
 /* (1.271.0) « Pourquoi ? » d'une absence : une note facultative, à la largeur d'une phrase courte. */
 .pm .ptj-txt { width: min(260px, 100%); height: 30px; padding: 0 8px; border: 1px solid var(--trait-fort); border-radius: 8px; background: var(--papier); color: var(--encre); font: inherit; font-size: 13px; }

@@ -2739,3 +2739,33 @@ loi de finances 2026, art. 87 ; loi de finances 2027 (loi n° 2026-22, JORT n° 
 - Tests : `tests/moteur/paie-css-2027.test.ts`, `tests/moteur/paie-journal-reel.test.ts`, `tests/v10/paie.test.ts`,
   `tests/web/paie-1256-gestes.test.ts` (janvier 2027 et janvier 2028 à la souris), `tests/web/cabinet-paie-1390-237.test.ts` ;
   preuves `paie 10.1-1 a` à `m`, V23A à V23C, V73ZZ et V74A à V74M.
+
+## Payé à l'heure ou à la journée (1.390.426)
+
+- **Ce que porte la fiche** : `payeAu` (« jour » ou « heure » ; absent, au mois) et `taux`, le prix d'une journée ou d'une heure.
+  `grossSalary` (`brut` au Cabinet) reste **l'équivalent d'un mois complet** : une prévision, un coût, une provision de congés se
+  calculent comme avant. L'augmentation datée (`salaires`) garde la façon d'être payé et le prix d'avant, et chaque mois reprend les siens.
+- **Le brut du mois est le prix fois ce que le pointage compte** (`tempsDuMois`, compta-paie.js). Une demi-journée compte la moitié, une
+  absence rien, un congé payé une journée, un férié une journée sauf s'il est décoché « payé » (`paye: false`), un jour de maladie rien
+  sauf si le réglage le dit (`maladieAuTemps`) ou si l'arrêt est marqué payé. Un jour de repos travaillé compte, sauf si ses heures sont
+  déjà notées en heures supplémentaires.
+- **À l'heure**, un jour vaut les heures tapées dessus (`timesheet.heures`), sinon celles de l'horaire de son équipe, moins ses retards et
+  ses départs en avance.
+- **Le bulletin garde son calcul** : `temps` = `{ unite, taux, nombre, jours, heuresParJour }`, avec `main: true` quand le nombre est tapé.
+  `absentDays` y vaut 0 (l'absence est déjà dans le nombre) et `workedDays` porte les jours payés, que lit la déclaration CNSS. Le serveur
+  refait la multiplication au millime et refuse un brut qui n'est pas le nombre au taux (`serveur/v10/paie.ts`).
+- **Un mois sans pointage ne s'invente pas** : « Établir » demande les jours ou les heures de chacun ; laissé vide, son bulletin reste à
+  établir. Une journée validée, ou le mois validé, dit que tout le monde était là.
+- **Au Cabinet** : la grille d'un client compte comme chez lui (ses équipes, ses heures, ses prix datés), « Préparer » établit ceux qui sont
+  pointés et nomme les autres, et une correction proposée au client porte sur le nombre, jamais sur le brut.
+- **Ce qui ne change pas** : un salarié au mois se calcule comme avant et ses bulletins ne portent rien de plus.
+- **Corrigé au passage** : une augmentation reprise une seconde fois pour le même mois ne changeait plus le bon « avant » ; un bulletin d'un
+  mois d'avant une augmentation se comparait au salaire d'aujourd'hui ; une correction acceptée sur le bulletin d'une entrée perdait son
+  prorata ; « Le reprendre » demandait parfois deux clics.
+- **Pas encore** : la colonne « à la journée / à l'heure » dans l'import des salariés et dans « Coller une liste » du Cabinet ; taper les
+  heures d'un jour dans la grille du Cabinet ; l'horaire hebdomadaire d'un dossier tenu.
+- **À VÉRIFIER avec un comptable** : les fériés payés selon le secteur, un férié travaillé, la maladie et le congé payé d'un payé à la
+  journée ou à l'heure, les heures supplémentaires. Le SMIG de 2026 (décret n° 2026-67, JORT n° 44) : 554,736 DT par mois à 48 heures
+  (2,667 l'heure), 470,251 à 40 heures (2,713) ; en 2027, 582,400 et 493,304.
+- Tests : `tests/moteur/paie-au-temps-1390-426.test.ts`, `tests/v10/paie.test.ts`, `tests/web/paie-au-temps-1390-426.test.ts`,
+  `tests/web/cabinet-paie-au-temps-1390-426.test.ts`, `tests/web/paie-bon-a-payer.test.ts` ; preuves V80B et suivantes.

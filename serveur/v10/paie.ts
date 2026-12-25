@@ -8,7 +8,7 @@
 //   - tient le bulletin au même état (paie.bulletin), chaque geste avec sa trace.
 // Un seul refus, et rien de l'envoi n'est écrit (la transaction de l'enregistrement).
 
-import { versTexte } from '../../moteur/argent.ts';
+import { diviserArrondi, versTexte } from '../../moteur/argent.ts';
 import { calculerBulletin, type BaremePaie, type Bulletin } from '../../moteur/paie.ts';
 import { t } from '../../textes/index.ts';
 import { noterSortieDeCaisse } from '../caisse/sortie.ts';
@@ -145,6 +145,13 @@ async function lireBulletin(tx: Transaction, entreprise: string, utilisateur: st
     || brutDuMois === null || brutDuMois < 0n || brutDuMois > MONTANT_MAX
     || [...primes, ...retenues].some((x) => x.montant === null)) {
     throw new Refus('v10.bulletin_saisie', { valeurs: { salarie: nom, periode } });
+  }
+  // (1.390.426) Payé à la journée ou à l'heure : le brut est le nombre au taux, au millime ; le serveur refait la multiplication.
+  if (p.temps !== undefined && p.temps !== null) {
+    const x = estObjet(p.temps) ? p.temps : {}, taux = exact(x.taux ?? 0, 3), nombre = exact(x.nombre ?? 0, 3);
+    if (taux === null || nombre === null || taux <= 0n || nombre <= 0n || taux > MONTANT_MAX || !['jour', 'heure'].includes(String(x.unite)) || diviserArrondi(taux * nombre, 1000n) !== brutDeBase) {
+      throw new Refus('v10.bulletin_temps', { valeurs: { salarie: nom, periode } });
+    }
   }
   const enfants = exact(sit.children ?? 0, 0);
   if (enfants === null || enfants < 0n || enfants > 99n) throw new Refus('v10.bulletin_situation', { valeurs: { salarie: nom, periode } });
@@ -311,7 +318,7 @@ const differe = (x: Json | null, y: Json | null, champs: string[]) => champs.som
 // Le pointage d'un mois : chaque case, retard ou badge changé à son jour ; le reste (les heures sup du mois) au dernier
 // jour du mois, comme l'écran (`closedBlock(dernier, 'Ce pointage')`).
 // (1.271.0) `motifs` : le « Pourquoi ? » facultatif d'une absence, une note à son jour.
-const PAR_JOUR = ['jours', 'retards', 'badges', 'motifs'];
+const PAR_JOUR = ['jours', 'retards', 'badges', 'motifs', 'heures'];
 const vide = (v: unknown) => v === undefined || v === null || (estObjet(v) && !Object.keys(v).length);
 function joursDuPointage(x: Json | null, y: Json | null): (string | null)[] {
   if (!x) return [];
