@@ -439,7 +439,9 @@ filtrent, puis la liste, C3) et ses collaborateurs.
 une seule, sur deux places, dit ce qui n'est pas encore mesuré et pourquoi (l'encaissé du mois, le support), et rend la
 place aux chiffres (sur deux colonnes, elle passe en dernier). « À décider » tient les deux tiers ; à côté, **les
 relances parties depuis hier** : celles que le serveur a envoyées tout seul (la même table que l'écran Abonnements),
-nommées, la plus récente d'abord — pour que personne ne relance une seconde fois à la main. La technique ne les reçoit
+nommées, la plus récente d'abord — pour que personne ne relance une seconde fois à la main. Les jours des rappels se
+règlent (« 15, 7, 1 » n'en est que la valeur de départ) : l'accueil et l'écran Abonnements disent un rappel par la même
+fonction (`rangLong`), quel que soit son jour (1.390.422). La technique ne les reçoit
 pas (elles nomment des clients). Un titre venu de la veille commence par sa majuscule.
 
 **C24. Les incidents du service et la page d'état** (10 § 2.8 ; 06 § 9 ; base 0089). `#/service/incidents`, la

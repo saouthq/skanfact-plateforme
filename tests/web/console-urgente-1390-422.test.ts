@@ -2,7 +2,9 @@
 //   - une demande du support marquée urgente entre dans « À décider » tout de suite, sur l'accueil et sur la fiche du
 //     client, sans attendre ses deux heures ;
 //   - « Travaux » lit la dernière nuit : la plus ancienne des trente jours faisait dire « ne passe plus » à une
-//     sauvegarde faite cette nuit.
+//     sauvegarde faite cette nuit ;
+//   - un rappel de fin d'essai parti à un autre jour que 15, 7 ou 1 (ils se règlent) se lit à l'accueil, qui tombait
+//     entier : « Cet écran n'a pas pu s'afficher ».
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -89,6 +91,7 @@ describe('une demande urgente se voit tout de suite, et la nuit montrée est la 
     await expect.poll(() => p.locator('.c-nav a').count()).toBeGreaterThan(1);
     // Vingt minutes, sans priorité : elle attend au Support, pas à l'accueil.
     const ligne = p.locator('.c-ligne-decision').filter({ hasText: `Superette Essai ${suffixe}` });
+    await p.locator('.c-decider').waitFor({ timeout: 20_000 });
     expect(await ligne.count()).toBe(0);
     expect((await api('POST', `/console/support/demandes/${id}/priorite`, jS, { priorite: 'urgente', motif: 'caisse arrêtée en plein service' })).statut).toBe(200);
     await p.reload();
@@ -109,6 +112,24 @@ describe('une demande urgente se voit tout de suite, et la nuit montrée est la 
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 90_000);
+
+  it('un rappel réglé à trois jours se lit à l\'accueil, et la page tient', async () => {
+    const c = await api('POST', '/connexion', undefined, { email: cliente.email, motDePasse: MDP, appareil: { nom: 'Poste', type: 'navigateur' } });
+    const ent = (await admin.query('select m.entreprise from socle.membre m join socle.utilisateur u on u.id = m.utilisateur where u.email = $1', [cliente.email])).rows[0].entreprise;
+    expect(c.statut).toBe(200);
+    const echeance = String((await admin.query('select essai_jusqu_au::text j from plateforme.abonnement where entreprise = $1', [ent])).rows[0].j);
+    await admin.query('insert into plateforme.relance_abonnement (entreprise, echeance, rang, partie_le) values ($1, $2::date, $3, now()), ($1, $2::date, $4, now()) on conflict do nothing', [ent, echeance, 'j3', 'j1']);
+    const p = await ouvrir(jS);
+    const relances = p.locator('.c-relances-liste li').filter({ hasText: `Superette Essai ${suffixe}` });
+    await expect.poll(() => relances.count(), { timeout: 20_000 }).toBe(2);
+    const dit = net((await relances.allInnerTexts()).join(' '));
+    expect(dit).toContain('La relance à 3 jours');
+    expect(dit).toContain('La relance de la veille');
+    expect(await p.locator('.c-decider').count()).toBe(1);
+    expect(erreurs).toEqual([]);
+    await admin.query('delete from plateforme.relance_abonnement where entreprise = $1', [ent]);
+    await fermer(p);
+  }, 60_000);
 
   it('Travaux dit la sauvegarde de cette nuit, pas celle d\'il y a trois semaines', async () => {
     const jour = (n: number) => new Date(Date.now() - n * 86_400_000);

@@ -15,7 +15,8 @@ import { Alerte, Bouton, Icone, Lien, maj, Vide, type NomIcone } from '../ui.tsx
 export type Vue = 'avenir' | Categorie;
 export const VUES: readonly Vue[] = ['avenir', ...CATEGORIES];
 type Evenement = { le: string; motif: string | null; jours: number | null; qui: { nom: string; role: Role } | null };
-type Rang = 'j15' | 'j7' | 'j1' | 'lecture_seule';
+// Les jours des rappels se règlent (Réglages) : « 15, 7, 1 » n'en est que la valeur de départ.
+export type Rang = `j${number}` | 'lecture_seule';
 type EtatRelance = 'partie' | 'prevue' | 'a_partir' | 'sautee' | 'manquee';
 type Relance = { rang: Rang; prevueLe: string; partieLe: string | null; etat: EtatRelance };
 type Ligne = {
@@ -117,7 +118,7 @@ function sansMontant(e: Etat): string {
 }
 
 const rangCourt = (r: Rang) => (r === 'j1' || r === 'lecture_seule' ? dire(`${K}.rang.${r}`) : dire(`${K}.rang.jours`, { n: Number(r.slice(1)) }));
-const rangLong = (r: Rang) => (r === 'j1' || r === 'lecture_seule' ? dire(`${K}.rang_long.${r}`) : dire(`${K}.rang_long.jours`, { n: Number(r.slice(1)) }));
+export const rangLong = (r: Rang) => (r === 'j1' || r === 'lecture_seule' ? dire(`${K}.rang_long.${r}`) : dire(`${K}.rang_long.jours`, { n: Number(r.slice(1)) }));
 const ICONE_RELANCE: Partial<Record<EtatRelance, NomIcone>> = { partie: 'ok', a_partir: 'sablier', manquee: 'alerte' };
 function relanceEnMots(r: Relance, aujourdhui: string): string {
   const rang = rangLong(r.rang);

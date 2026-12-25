@@ -8,6 +8,7 @@ import { useConsole, useLecture, type Role } from '../contexte.ts';
 import { dans, heureDe, jourCourt, jourDe, jourLong, quand } from '../temps.ts';
 import { montant } from '../argent.ts';
 import { Alerte, Bouton, Icone, Lien, maj, Puce, Vide, type NomIcone, type TonPuce } from '../ui.tsx';
+import { rangLong, type Rang } from './Abonnements.tsx';
 import type { Canal } from './Support.tsx';
 import { sortieAttendEnMots, type Etape } from './Sortie.tsx';
 
@@ -52,7 +53,7 @@ export type Ligne =
   // 0145 : un partenaire en pause ; des envois à la TTN qui ne partent plus depuis des heures.
   | { sorte: 'pause'; ouvre: 'service'; partenaire: 'ttn' | 'relances'; jusquAu: string; motif: string }
   | { sorte: 'envois_en_panne'; ouvre: 'service'; n: number; depuis: string; heures: number };
-type RelancePartie = { entreprise: Qui; rang: 'j15' | 'j7' | 'j1' | 'lecture_seule'; partieLe: string };
+type RelancePartie = { entreprise: Qui; rang: Rang; partieLe: string };
 // `calculeLe` : l'instant du calcul de la liste des clients que l'équipe partage (C65) ; aucun pour la technique.
 type Accueil = { aujourdhui: string; role: Role; tableau: Partial<Tableau> & { service: Service }; decider: Ligne[]; relances?: RelancePartie[]; calculeLe?: string | null };
 
@@ -302,9 +303,7 @@ function Relances({ liste, aujourdhui }: { liste: RelancePartie[]; aujourdhui: s
             <li key={`${r.entreprise.id}-${r.rang}`}>
               <div>
                 <a href={`#/clients/${r.entreprise.id}`}><b data-donnee>{r.entreprise.nom}</b></a>
-                <span className="c-sous">{maj(r.rang === 'j15' || r.rang === 'j7'
-                  ? dire('console.ecran.abonnements.rang_long.jours', { n: r.rang === 'j15' ? 15 : 7 })
-                  : dire(`console.ecran.abonnements.rang_long.${r.rang}`))}</span>
+                <span className="c-sous">{maj(rangLong(r.rang))}</span>
               </div>
               <span className="c-relances-quand">{titre('console.ecran.relances.partie')}<span className="c-sous">{maj(quand(r.partieLe, aujourdhui))}</span></span>
             </li>

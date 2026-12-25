@@ -42388,6 +42388,7 @@ prouver $'V76N — une réception d\'un mois clôturé s\'annule' modules/socle/
 prouver $'V76O — l\'écran dit de redater une réception déjà validée' modules/socle/ecrans/entreprise/app-1.js $'${opts && opts.autrement ? h(opts.autrement) : /facture' $'${/facture' $'validée avant la clôture, elle ne s\'annule plus : l\'écran dit le mouvement de stock qui corrige'
 prouver $'V76P — une demande urgente attend ses deux heures avant l\'accueil' serveur/console/decider.ts $'&& (urgente || e.sansReponse))' $'&& e.sansReponse)' $'urgente : sans réponse après deux heures, et en tête ; normale : vingt-quatre'
 prouver $'V76Q — « Travaux » lit la plus ancienne des nuits' serveur/console/routes.ts $'nuit: v.nuits[0] ?? null, exercice: v.exercice, version:' $'nuit: v.nuits.at(-1) ?? null, exercice: v.exercice, version:' $'la nuit montrée est la dernière, pas la plus ancienne que la console garde'
+prouver $'V80A — l\'accueil ne connaît que trois rappels, et tombe pour les autres' web/console/src/ecrans/Accueil.tsx $'{maj(rangLong(r.rang))}' $'{maj(dire(`console.ecran.abonnements.rang_long.${r.rang}`))}' $'un rappel réglé à trois jours se lit à l\'accueil, et la page tient'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
