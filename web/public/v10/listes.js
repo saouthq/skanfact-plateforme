@@ -71,15 +71,25 @@
 
   // La liste se pose sous le champ, ou au-dessus quand la place manque dessous — dans une fenêtre
   // modale, le bas de l'écran arrive vite. Elle ne sort jamais de la fenêtre de l'application.
+  // (1.390.433) Au doigt, le clavier couvre le bas de la page sans la rétrécir : la place qui compte est celle qu'il laisse, et la
+  // liste s'y raccourcit. Une page agrandie à deux doigts garde l'écran entier.
+  function place() {
+    const v = window.visualViewport;
+    if (!v || Math.abs(v.scale - 1) > 0.02) return { haut: 0, bas: window.innerHeight };
+    return { haut: v.offsetTop, bas: Math.min(window.innerHeight, v.offsetTop + v.height) };
+  }
   function placer(pop, cible) {
     const r = cible.getBoundingClientRect();
     const larg = Math.max(r.width, 180);
     pop.style.minWidth = larg + 'px';
     pop.style.maxWidth = Math.max(larg, 440) + 'px';
-    const haut = pop.offsetHeight;
-    const dessous = window.innerHeight - r.bottom - 8, dessus = r.top - 8;
-    const enHaut = haut > dessous && dessus > dessous;
-    pop.style.top = (enHaut ? Math.max(8, r.top - haut - 5) : r.bottom + 5) + 'px';
+    const vue = place(), list = pop.querySelector('.lm-list');
+    list.style.maxHeight = '';
+    const dessous = vue.bas - r.bottom - 8, dessus = r.top - vue.haut - 8;
+    const enHaut = pop.offsetHeight > dessous && dessus > dessous;
+    const toit = enHaut ? vue.haut + 8 : Math.max(vue.haut + 8, r.bottom + 5), sol = enHaut ? Math.min(r.top - 5, vue.bas - 8) : vue.bas - 8;
+    if (pop.offsetHeight > sol - toit) list.style.maxHeight = Math.max(96, sol - toit - (pop.offsetHeight - list.offsetHeight)) + 'px';
+    pop.style.top = (enHaut ? Math.max(toit, sol - pop.offsetHeight) : toit) + 'px';
     let x = r.left;
     if (x + pop.offsetWidth > window.innerWidth - 8) x = Math.max(8, window.innerWidth - 8 - pop.offsetWidth);
     pop.style.left = x + 'px';
@@ -235,14 +245,20 @@
       // le champ à l'écran arrive parfois juste après le clic (piège 7.29.0).
       if (!cible.isConnected || Math.abs(cible.getBoundingClientRect().top - departTop) > 4) close();
     };
-    const surTaille = () => close();
+    // (1.390.433) Dans l'application installée, le clavier rétrécit la fenêtre : toucher la recherche d'une liste la refermait aussitôt.
+    // Tant qu'on y écrit et que seule la hauteur change, la liste se replace.
+    const large = window.innerWidth;
+    const replacer = () => { departTop = placer(pop, cible); };
+    const surTaille = () => { const ici = document.activeElement; if (window.innerWidth === large && (pop.contains(ici) || (saisie && ici === cible))) replacer(); else close(); };
+    const vue = window.visualViewport;
     function close() {
       if (!pop.isConnected) return;
       pop.remove();
       clearInterval(veille);
       document.removeEventListener('scroll', surDefilement, true);
       window.removeEventListener('resize', surTaille);
-      window.removeEventListener('blur', surTaille);
+      window.removeEventListener('blur', close);
+      if (vue) { vue.removeEventListener('resize', replacer); vue.removeEventListener('scroll', replacer); }
       cible.removeAttribute('aria-expanded');
       if (ouverte && ouverte.pop === pop) ouverte = null;
     }
@@ -259,7 +275,8 @@
     cible.setAttribute('aria-expanded', 'true');
     document.addEventListener('scroll', surDefilement, true);
     window.addEventListener('resize', surTaille);
-    window.addEventListener('blur', surTaille);
+    window.addEventListener('blur', close);
+    if (vue) { vue.addEventListener('resize', replacer); vue.addEventListener('scroll', replacer); }
     // Un champ retiré de la page (la page s'est redessinée) n'a plus de liste.
     veille = setInterval(() => { if (!cible.isConnected || !cible.getClientRects().length) close(); }, 300);
     ouverte = { cible, pop, close, touche, dessiner: () => { dessiner(); placer(pop, cible); } };

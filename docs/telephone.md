@@ -197,7 +197,7 @@ Le moyen : à l'ouverture, l'historique reçoit un **cran** de plus, à la même
 
 `retour-android-1390-431.test.ts` ouvre et ferme, au téléphone, à la tablette et au Cabinet.
 
-## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.432)
+## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.433)
 
 Skander, 25/12/2026 : l'affichage doit être bon « sur un navigateur comme en application, car un jour ça va être publié en
 application mobile ». Le relevé (36 constats, dix qui bloquent) a ouvert les deux applications, la caisse, l'espace client et
@@ -236,5 +236,18 @@ la console à 320, 360, 390, 768, 820, 844 (un téléphone couché), 1024 et 118
   `data-tab` est celui des onglets, et le premier essai leur faisait afficher leur nom deux fois. La fiche d'un salarié met ses
   blocs sous le tableau des bulletins, plus dessus. `tablette-1390-432.test.ts` mesure chaque tableau à cinq tailles, comptes du
   grand livre ouverts : replié, un tableau ne se mesure pas.
+- **Le clavier et les cases** (1.390.433, `telephone.js` 8 et `telephone.css`). Le clavier couvre le bas de l'écran sans rétrécir la
+  page (iPhone, Android depuis 2022) : une fenêtre gardait sa hauteur, et « Enregistrer » passait dessous. Tant qu'il est là,
+  `html.clavier-dessus` donne à la page la place qui reste (`--vue-haut`, `--vue`, lues dans `visualViewport`) : une fenêtre, la
+  feuille d'une ligne, la recherche et la messagerie s'y resserrent, et leur bouton reste juste au-dessus. Une recherche monte
+  avec ses résultats (« Choisir un fournisseur », « Pour qui ? »). Dans l'application installée, c'est la page qui rétrécit
+  (`html.clavier` seul) : une liste qui a sa recherche se replace au lieu de se refermer (`listes.js`). On n'ajoute pas
+  `interactive-widget` à la page : elle rétrécirait partout, et les menus se referment quand la fenêtre change de taille.
+- **Seize points par case** (1.390.433). En dessous, l'iPhone agrandit la page à chaque case touchée. Une seule règle, dans
+  `telephone.css`, pour les deux applications ; la console a la sienne. Une zone de texte grandit avec ce qu'on y écrit.
+- **Quitter d'un geste** (1.390.433). Un appel, et le téléphone peut fermer la page sans rien demander : ce qui attendait son délai
+  part dès que la page se cache (`garderEnCachant` à l'entreprise, `garderSaisies` au Cabinet). Une facture en brouillon, une pièce,
+  un achat ou une commande neufs, une écriture du Cabinet se retrouvent. Un devis déjà enregistré qu'on modifie, lui, attend
+  toujours « Enregistrer ». `clavier-1390-433.test.ts` dit à la page ce que le téléphone lui dirait ; un vrai téléphone reste à essayer.
 
 Un `focus()` sur un bouton plus bas que l'écran fait glisser la page : `focus({ preventScroll: true })`.

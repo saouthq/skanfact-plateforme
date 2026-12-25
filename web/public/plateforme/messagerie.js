@@ -383,19 +383,26 @@
     const r = boite.getBoundingClientRect();
     const echelle = r.height / boite.offsetHeight || 1;
     const onglets = /** @type {HTMLElement | null} */ (document.querySelector('.sb-onglets'));
-    const bas = onglets && getComputedStyle(onglets).display !== 'none' && onglets.getBoundingClientRect().height ? onglets.getBoundingClientRect().top - 10 : window.innerHeight - 24;
-    const h = Math.max(plancher, Math.round((bas - r.top) / echelle));
+    // (1.390.433) Le clavier ouvert : la boîte s'arrête à lui, « Envoyer » reste à l'écran (telephone.js, 8).
+    const tape = document.documentElement.classList.contains('clavier'), vue = document.documentElement.classList.contains('clavier-dessus') ? window.visualViewport : null;
+    const bas = vue ? vue.offsetTop + vue.height - 8 : tape ? window.innerHeight - 8 : onglets && getComputedStyle(onglets).display !== 'none' && onglets.getBoundingClientRect().height ? onglets.getBoundingClientRect().top - 10 : window.innerHeight - 24;
+    const sol = tape ? 170 : plancher;
+    const h = Math.max(sol, Math.round((bas - r.top) / echelle));
     boite.style.height = `${h}px`;
     // La page ne défile pas pour autant : ce qui dépasse (la marge du bas de la page) se reprend sur la boîte.
     const page = /** @type {HTMLElement} */ (boite.closest('main') || document.scrollingElement || document.body);
     const trop = page.scrollHeight - page.clientHeight;
-    if (trop > 0) boite.style.height = `${Math.max(plancher, h - trop)}px`;
+    if (trop > 0 && !tape) boite.style.height = `${Math.max(sol, h - trop)}px`;
   }
   /** @type {WeakMap<HTMLElement, () => void>} */
   const CALAGES = new WeakMap();
   /** @param {HTMLElement} el @param {() => void} caler */
   function caler(el, caler) {
-    if (!CALAGES.has(el)) window.addEventListener('resize', () => { const c = CALAGES.get(el); if (c && el.isConnected) c(); });
+    if (!CALAGES.has(el)) {
+      const recaler = () => { const c = CALAGES.get(el); if (c && el.isConnected) c(); };
+      window.addEventListener('resize', recaler);
+      if (window.visualViewport) for (const quoi of ['resize', 'scroll']) window.visualViewport.addEventListener(quoi, () => { if (quoi === 'resize' || document.documentElement.classList.contains('clavier-dessus')) recaler(); });
+    }
     CALAGES.set(el, caler);
     requestAnimationFrame(caler);
   }

@@ -379,7 +379,6 @@ body.dark .rg .champ-c input:not([type=checkbox]):not([type=radio]):not([type=fi
   .rg .tel-tete .ret { display: flex; align-items: center; gap: 2px; border: 0; background: none; color: var(--sar-t); font-weight: 600; font-size: 15px; height: 44px; padding: 0 6px 0 0; white-space: nowrap; cursor: pointer; min-width: 92px; }
   .rg .tel-tete .ret[hidden] { display: flex !important; visibility: hidden; }
   .rg-page { padding: 18px 16px 110px; }
-  .rg :is(input, select, textarea) { font-size: 16px !important; }
   /* Au doigt, chaque cible a ses 44 points : les petits boutons (« Guide-moi », « Ajouter », les suggestions) aussi. */
   .rg .btn, .rg :is(.btn.s, .btn-sm), .rg .acompl .btn, .rg .sugg button { min-height: 44px; }
   #view .rg .save-bar { flex-wrap: nowrap; padding: 8px 8px 8px 14px; gap: 6px; bottom: 76px; }

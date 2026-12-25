@@ -108,7 +108,32 @@
 /* La taille du doigt : au téléphone, et sur tout écran qu'on touche (une tablette au comptoir). */
 @media (max-width: 760px), (pointer: coarse) {
   .btn, nav a, .sidebar-foot .foot-link, .dos-menu button, button.nav-group, .nav-search { min-height: 44px; }
-  input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { min-height: 44px; font-size: 16px; }
+  input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { min-height: 44px; }
+  /* (1.390.433) Toute case où l'on écrit, et toute liste, fait 16 points au doigt : en dessous, l'iPhone et l'iPad agrandissent la
+     page à chaque case touchée, et elle reste de travers. Cette règle est la seule à le dire, pour les deux applications : une
+     feuille qui écrit plus petit (une grille, une barre de filtres) ne la contredit pas. Celles qui écrivent plus GRAND restent. */
+  :is(input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=color], [type=hidden]), select, textarea):not(.ct-recu input, .ct-scan input, .ct-fermee-carte .field input, .cs-scan input, .in-u input.grand, .cpt-code-champ, .t-feuille .pas input) { font-size: 16px !important; }
+  /* (1.390.433) Une zone de texte montre tout ce qu'on y a écrit (les notes d'un devis, les clauses d'un contrat) : elle grandit avec
+     son texte, jusqu'à la moitié de l'écran, au lieu de le cacher derrière un défilement minuscule. */
+  textarea:not([data-k]) { field-sizing: content; min-height: 76px; max-height: 50dvh; }
+
+  /* (1.390.433) Le clavier ouvert couvre le bas de l'écran sans rétrécir la page : ce qui se pose par-dessus la page tient dans
+     la place qui reste, et « Enregistrer » ou « Valider » reste juste au-dessus du clavier (telephone.js, 8). */
+  html.clavier .sb-onglets { display: none !important; }
+  html.clavier-dessus :is(.modal-bg, .t-voile, .msg-fenetre-fond, #palette-root) { top: var(--vue-haut); bottom: auto; height: var(--vue); }
+  html.clavier-dessus :is(.modal-bg, .msg-fenetre-fond, #palette-root) { padding-block: 8px; }
+  html.clavier-dessus .modal.modal.modal { max-height: calc(var(--vue) - 16px); margin-block: 0 !important; overflow-y: auto; }
+  html.clavier-dessus .modal > .modal-actions:last-child > .oblig-note { display: none; }
+  /* Une recherche et ses résultats montent ensemble sous le haut de la page (telephone.js, `montrerLaCase`). */
+  html.clavier :is(.combo-pop, .ed-pq-champ) { scroll-margin-top: 84px; }
+  html.clavier .modal :is(.combo-pop, .ed-pq-champ) { scroll-margin-top: 0; }
+  html.clavier .combo-pop .combo-list { max-height: clamp(120px, calc(var(--vue, 100dvh) - 200px), 260px); }
+  html.clavier-dessus .palette.palette .results { max-height: calc(var(--vue) - 96px); }
+  html.clavier-dessus .t-feuille.t-feuille { min-height: 0; max-height: var(--vue); }
+  html.clavier-dessus :is(.lf .t-feuille, .sb-feuille, .tb-mc) { bottom: max(0px, calc(100% - var(--vue-haut) - var(--vue))); max-height: var(--vue); }
+  /* La case qu'on touche s'arrête au-dessus du pied, et sous son titre. */
+  .t-feuille { scroll-padding-block: 36px 96px; }
+  html.clavier .modal { scroll-padding-block-start: 36px; }
   .check { min-height: 44px; }
   button.i { width: 44px; height: 44px; flex-basis: 44px; margin: -14px -12px; background: radial-gradient(circle, var(--ink-soft) 7px, transparent 7.5px); }
   button.i:hover, button.i:focus-visible { background: radial-gradient(circle, var(--primary-soft-2) 7px, transparent 7.5px); }
@@ -328,6 +353,7 @@
     #cf-lines > tr + tr { border-top: 1px solid var(--ink-soft); padding-top: 8px; }
     #cf-lines > tr > td { display: block; width: auto !important; min-width: 0; border-top: 0; }
     #cf-lines > tr > td :is(input, select) { min-width: 0; width: 100%; }
+    #cf-lines > tr > td select { padding-inline: 8px 22px; }
     #cf-lines > tr > td:nth-child(1) { grid-area: lab; } #cf-lines > tr > td:nth-child(2) { grid-area: qte; }
     #cf-lines > tr > td:nth-child(3) { grid-area: unite; } #cf-lines > tr > td:nth-child(4) { grid-area: pu; }
     #cf-lines > tr > td:nth-child(5) { grid-area: tva; } #cf-lines > tr > td:nth-child(6) { grid-area: total; }

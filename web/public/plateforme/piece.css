@@ -674,6 +674,8 @@
 @media (max-width: 760px) {
   .ed-ligne3, .ed-ligne3.sans-echeance { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ed-ligne3 > :last-child { grid-column: 1 / -1; }
+  /* (1.390.433) Sur un petit téléphone, une demi-carte ne laissait à la date que 60 points : « 25/12/2026 » était coupée. */
+  @media (max-width: 360px) { .editor .ed-ligne3.ed-ligne3 { grid-template-columns: minmax(0, 1fr); } }
   .ed-outils { flex-wrap: wrap; }
   .ed-outils .ed-ajout { flex: 1 1 100%; }
   .ed-outils > .btn { flex: 1 1 auto; justify-content: center; }
@@ -948,7 +950,7 @@
 .t-feuille input[readonly] { background: var(--sb-survol); }
 .t-feuille .pas { display: flex; align-items: center; gap: 4px; }
 .t-feuille .pas button { width: 44px; height: 44px; border-radius: 11px; border: 1px solid var(--sb-trait-fort); background: var(--sb-papier); font-size: 20px; color: inherit; cursor: pointer; }
-.t-feuille .pas input { width: 84px; height: 44px; border: 0; background: none; text-align: center; font: inherit; font-size: 18px; font-weight: 700; color: inherit; -moz-appearance: textfield; }
+.t-feuille .pas input { width: 112px; height: 44px; border: 0; background: none; text-align: center; font: inherit; font-size: 18px; font-weight: 700; color: inherit; -moz-appearance: textfield; }
 .t-feuille .pas input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .t-feuille .choix-t { display: flex; flex-wrap: wrap; gap: 6px; }
 .t-feuille .choix-t button { flex: 1; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; border-radius: 9px;
@@ -1001,7 +1003,7 @@
   .editor.charte .ed-outils .ed-ajout { flex-basis: 300px; }
   .buy-editor.charte .ac-ligne4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Le chiffre écrit par-dessus sa case a la hauteur de la case au doigt (44) : il était posé plus haut que l'unité. */
-  .editor.charte .ed-lignes table.ed-grille .num-vue { height: 44px; }
+  .editor.charte .ed-lignes table.ed-grille .num-vue { height: 44px; font-size: 15px; }
   @container (max-width: 760px) {
     .editor.charte .ed-lignes table.ed-grille > thead > tr, .editor.charte .ed-lignes table.ed-grille > tbody > tr:not(.ed-titre-l) {
       grid-template-columns: 22px repeat(12, minmax(0, 1fr)) 30px; column-gap: 6px; row-gap: 6px; }

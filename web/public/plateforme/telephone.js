@@ -34,6 +34,11 @@
 //    du Stock s'arrêtaient à « Numéros de série », et rien ne disait qu'« Inventaire » existait. Une rangée qui déborde
 //    porte `deborde-fin` (ou `deborde-debut`) : un fondu au bord où il reste des onglets (charte.css) ; l'onglet touché
 //    vient au milieu, et l'onglet ouvert est amené à l'écran quand la rangée paraît. Les deux applications.
+// 8. (1.390.433) Le clavier ouvert. Il couvre le bas de l'écran SANS rétrécir la page (iPhone, et Android depuis 2022) : une
+//    fenêtre gardait sa hauteur, « Enregistrer » passait dessous, et il fallait fermer le clavier pour enregistrer. Tant qu'il
+//    est là, ce qui se pose par-dessus la page (une fenêtre, la feuille d'une ligne, la recherche) prend la place qui reste
+//    (`clavier-dessus`, `--vue-haut`, `--vue` ; telephone.css), et la case qu'on remplit revient à l'écran. Là où le clavier
+//    rétrécit la page de lui-même (une application installée), il n'y a rien à reprendre : `clavier` seul le dit.
 (function () {
   'use strict';
   // ── Les listes en cartes ──
@@ -231,16 +236,43 @@
   window.addEventListener('resize', rangees);
   // (1.390.400) Sur Android, « retour » ferme le clavier SANS quitter le champ : ce qui s'efface pendant qu'on tape (le pied d'une pièce,
   // « Scanner » et « Enregistrer » de l'inventaire) ne revenait pas. Le clavier refermé, on quitte le champ, comme un iPhone le fait de lui-même.
-  const vue = window.visualViewport;
+  const vue = window.visualViewport, racine = document.documentElement;
   let large = 0, plein = 0, ouvert = false;
-  if (vue && window.matchMedia('(pointer: coarse)').matches) vue.addEventListener('resize', () => {
-    const haut = vue.height * vue.scale;
-    if (window.innerWidth !== large) { large = window.innerWidth; plein = 0; ouvert = false; }
-    plein = Math.max(plein, haut, window.innerHeight);
-    const petit = haut < plein * 0.75, champ = document.activeElement;
-    if (ouvert && !petit && champ instanceof HTMLElement && champ.matches('input, textarea')) champ.blur();
-    ouvert = petit;
-  });
+  // Ce que le clavier laisse voir (8). Une page agrandie à deux doigts se regarde : on n'y touche pas.
+  function placeQuiReste() {
+    if (!vue) return;
+    const couvre = ouvert && Math.abs(vue.scale - 1) < 0.02 && Math.max(racine.clientHeight, window.innerHeight) - vue.height > 100;
+    racine.classList.toggle('clavier', ouvert);
+    racine.classList.toggle('clavier-dessus', couvre);
+    if (!couvre) { racine.style.removeProperty('--vue-haut'); racine.style.removeProperty('--vue'); return; }
+    racine.style.setProperty('--vue-haut', `${Math.round(vue.offsetTop)}px`);
+    racine.style.setProperty('--vue', `${Math.floor(vue.height)}px`);
+  }
+  // La case qu'on touche se voit, et une recherche amène ses résultats avec elle : posée tout en bas, « Chercher un client » ne
+  // montrait qu'elle, sa liste restait sous le clavier.
+  /** @param {Element | null} champ */
+  function montrerLaCase(champ) {
+    const cherche = champ && champ.closest('.combo-pop, .ed-pq-champ');
+    if (cherche) {
+      const combo = cherche.closest('.combo');
+      if (combo) combo.classList.remove('up');
+      cherche.scrollIntoView({ block: 'start' });
+    } else if (champ && champ.closest('.modal, .t-feuille, #setup')) champ.scrollIntoView({ block: 'nearest' });
+  }
+  if (vue && window.matchMedia('(pointer: coarse)').matches) {
+    vue.addEventListener('resize', () => {
+      const haut = vue.height * vue.scale;
+      if (window.innerWidth !== large) { large = window.innerWidth; plein = 0; ouvert = false; }
+      plein = Math.max(plein, haut, window.innerHeight);
+      const petit = haut < plein * 0.75, champ = document.activeElement;
+      if (ouvert && !petit && champ instanceof HTMLElement && champ.matches('input, textarea')) champ.blur();
+      ouvert = petit;
+      placeQuiReste();
+      if (petit) montrerLaCase(champ);
+    });
+    vue.addEventListener('scroll', () => { if (ouvert) placeQuiReste(); });
+    document.addEventListener('focusin', (e) => { if (ouvert && e.target instanceof Element && e.target.closest('.combo-pop, .ed-pq-champ')) montrerLaCase(e.target); });
+  }
   let nomsPrevus = 0;
   function nommer() { nomsPrevus = 0; rangees(); for (const t of document.querySelectorAll('table.lines-edit')) nommerLignes(/** @type {HTMLTableElement} */ (t)); nommerFiltres(); lierVoisins(); bullesDesColonnes(); }
   function suivreLesLignes() {

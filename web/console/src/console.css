@@ -584,6 +584,8 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-forme-note { padding: 14px 16px; border-radius: 14px; background: var(--c-doux); color: var(--c-doux-texte); font-size: 13.5px; }
 /* Les liens discrets gardent leur marge de survol, mais leur texte s'aligne sur le bord des champs. */
 .c-forme-liens { display: flex; gap: 8px 16px; flex-wrap: wrap; justify-content: space-between; margin-inline: -10px; }
+/* (1.390.433) Au doigt, une case de moins de 16 points fait zoomer l'iPhone à la première touche, et l'écran reste de travers. */
+@media (max-width: 860px), (pointer: coarse) { :is(input:not([type=checkbox], [type=radio]), select, textarea):not(.c-code input) { font-size: 16px !important; } }
 .c-code input { font-family: var(--c-chiffres); font-size: 22px; letter-spacing: .3em; text-align: center; }
 
 /* ── Le téléphone : une seule colonne, le menu en haut ────────────────────────────────────────────────────────── */

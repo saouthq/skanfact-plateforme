@@ -8284,6 +8284,7 @@
       estGarde: () => gardeLocale() && etatGardeLocal === JSON.stringify(doc),
       avantSortie: () => garderDocMaintenant(),
       garderEnPartant,
+      garderEnCachant: () => { if (!garderBrouillonSeul()) void garderDocMaintenant(); },
       gardeTexte: () => { const f = ['facture', 'proforma'].includes(doc.type); return `${C.TITLES[doc.type] || 'Pièce'} gardé${f ? 'e' : ''} sur cet appareil : « ${title} » te proposera de l${f ? 'a' : 'e'} reprendre`; },
       rouvrir: () => { const cible = `#/doc/new/${doc.type}`, copie = deepCopy(doc); docReprise = { hash: cible, doc: copie }; navigate(cible); },
       posteSansGarde: () => isNew && charte && !bridge.brouillon(doc.type).garde() && docADuContenu() && !data.documents.some(d => d.id === doc.id)
@@ -17891,6 +17892,16 @@
   }
   window.addEventListener('hashchange', () => { if (presenceSuivi && !location.hash.startsWith('#/doc/' + presenceSuivi.piece)) arreterPresence(); });
   window.addEventListener('pagehide', () => arreterPresence());
+  // (1.390.433) Au téléphone, on quitte SkanFact d'un geste (un appel, WhatsApp), et l'appareil peut fermer la page derrière sans
+  // rien demander. Ce qui attendait son délai (un enregistrement : 0,3 s ; le brouillon d'une pièce : 1,5 s) part donc dès que
+  // la page se cache : la dernière ligne tapée est gardée. Sans message : pour la personne, rien n'a changé.
+  function garderEnCachant() {
+    if (window.skanfactSortie) return;
+    if (guard && typeof guard.garderEnCachant === 'function') guard.garderEnCachant();
+    if (saveTimer) save(true);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) garderEnCachant(); });
+  window.addEventListener('pagehide', garderEnCachant);
   // (1.387.77, issue 14 ENTSOCLE-13) Recharger gardait la page et perdait l'endroit : « Toutes les années », page 2
   // revenait à « 2026 », page 1 ; l'onglet « L'application » des Paramètres revenait à « Mon entreprise ». L'endroit se
   // note en quittant (dans cet onglet du navigateur seulement) et se reprend une fois, pour la MÊME entreprise.
@@ -19682,6 +19693,7 @@
       peutGarder: () => !!brouillonCf && cfADuContenu() && !commandesF().some(x => x.id === o.id),
       estGarde: () => !!brouillonCf && cfEtatGarde === JSON.stringify(o),
       avantSortie: () => garderCfMaintenant(),
+      garderEnCachant: () => { void garderCfMaintenant(); },
       gardeTexte: () => `${o.status === 'demande' ? 'Demande de prix gardée' : 'Commande gardée'} sur cet appareil : la page neuve te proposera de la reprendre`,
       rouvrir: () => { const cible = o.status === 'demande' ? '#/commandef/new/demande' : '#/commandef/new'; cfReprise = { hash: cible, o: deepCopy(o) }; navigate(cible); },
       posteSansGarde: () => isNew && !brouillonCf && cfADuContenu() };
@@ -22514,6 +22526,7 @@
       // sur un poste qui ne garde rien, la question dit pourquoi elle se pose.
       peutGarder: () => !!brouillonA && isNew && (aDuContenu() || !!lectureOuverte),
       estGarde: () => !!brouillonA && isNew && !lectureOuverte && etatGardeAchat === JSON.stringify(p),
+      garderEnCachant: () => { void garderAchatMaintenant(); },
       avantSortie: async () => {
         if (lectureOuverte) {
           const [valeurs, file, , lu] = lectureOuverte();

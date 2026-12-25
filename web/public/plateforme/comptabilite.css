@@ -92,7 +92,7 @@
   #c-compta.cp-modele:has(.cp-an):not(:has(.lv-intervalle:not([hidden]))) .c-barre > :is(.f-lab, #lv-mode, #lv-mois, .grow) { display: none; }
   /* Au doigt, 44 points (rouge GitHub de 37ca3e7 : l'exercice faisait 34×16, « Toute l'année » 15 de haut). */
   .cp-per { height: 44px; }
-  .cp-per select { min-height: 44px; min-width: 44px; }
+  .cp-per select { min-height: 44px; min-width: 44px; background-color: transparent !important; }
   .cp-ex { min-height: 44px; }
 }
 

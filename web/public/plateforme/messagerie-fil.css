@@ -451,6 +451,10 @@
   .msg-gestes-g [data-msg-modeles] { flex: none; padding-inline: 12px; }
   .msg-gestes-g [data-msg-modeles] .msg-court { display: none; }
   .msg-trouves { padding: 12px 16px; }}
+/* (1.390.433) Le clavier ouvert, la boîte tient dans ce qu'il laisse : « Envoyer » reste juste au-dessus (messagerie.js, `jusquEnBas`). */
+html.clavier :is(.msg-corps > .msg-zone, .msg-boite .msg-boite-corps) { min-height: 0; }
+/* Au téléphone, le titre de la page laisse sa place à ce qu'on écrit : sans lui, un message de trois lignes poussait « Envoyer » dessous. */
+@media (max-width: 760px) { html.clavier .msg-page:has(.msg-corps :focus) > .msg-tete { display: none; } }
 /* (1.176.0) L'en-tête de la page Messages du Cabinet : « Écrire à plusieurs clients… » et le menu ⋯ de la page. */
 .msg-page-cab .page-head .actions { display: flex; align-items: center; gap: 8px; }
 .msg-page-cab .page-head .actions > .btn { display: inline-flex; align-items: center; gap: 6px; }

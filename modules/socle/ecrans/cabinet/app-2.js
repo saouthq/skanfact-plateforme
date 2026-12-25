@@ -2889,6 +2889,9 @@
   const brouillonE = api.brouillonEcriture.garde() ? api.brouillonEcriture : null;
   const gardeesE = new Map(); // dossier → la pièce telle qu'elle est gardée (JSON)
   let gardeETimer = null;
+  // (1.390.433) Quitter SkanFact d'un geste (un appel, une autre application) n'attend pas la seconde de garde : l'appareil peut
+  // fermer la page derrière. La même règle à l'entreprise (`garderEnCachant`).
+  document.addEventListener('visibilitychange', () => { if (document.hidden && brouillonE) { clearTimeout(gardeETimer); void garderSaisies(); } });
   const piecesAGarder = () => {
     const l = Object.entries(saisieState.enAttente).filter(([, x]) => pieceEnCours(x));
     if (saisieState.dossierId && pieceEnCours(saisieState.piece)) l.push([saisieState.dossierId, saisieState.piece]);
