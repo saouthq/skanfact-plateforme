@@ -22,7 +22,7 @@ gênait, et ce qui a changé :
 | La barre d'une page : des boutons seuls au bord d'une rangée ; l'étape suivante au milieu | Chaque rangée se remplit ; le bouton principal (l'étape suivante) passe en tête, sur toute la largeur |
 | WhatsApp caché dans « Plus ▾ », Email au premier plan | Au téléphone, « WhatsApp » se montre à côté d'« Email », et envoie de la même façon ; à l'ordinateur, rien ne change |
 | Des bulles « i » seules sur leur ligne (barre d'un achat, sous les filtres) ; celle de « Lire une photo… » visible quand le bouton est caché | Une bulle part avec son bouton ou sa case ; celle d'un bouton caché se cache avec lui (partout) |
-| Les lignes d'un achat et d'une photo relue : prix, TVA et total cachés à droite | Elles se rangent comme les lignes d'une pièce : la désignation sur toute la largeur, les chiffres dessous |
+| Les lignes d'un achat et d'une photo relue : prix, TVA et total cachés à droite | Un achat : chaque ligne se touche et s'écrit dans sa feuille depuis 1.390.430 (plus bas). Une photo relue : elles se rangent comme les lignes d'une pièce : la désignation sur toute la largeur, les chiffres dessous |
 | Le bandeau d'une pièce émise prenait la moitié de l'écran | Au téléphone : la phrase, sa bulle (qui dit le pourquoi) et « Corriger par un avoir… » |
 | À la première émission, « Je facturais déjà : continuer ma numérotation » sortait de la fenêtre | Un bouton d'une fenêtre passe à la ligne |
 | « les 1 dernières pièces sur 1 » (accueil) | « ta seule pièce », « tes 4 pièces », « la dernière pièce sur 12 » |
@@ -173,3 +173,37 @@ Tests : `tests/web/telephone-saisie.test.ts`, `telephone-pied.test.ts`, `echeanc
 `tests/v10/case-chiffree-1390-389.test.ts`, `bulle-au-doigt-1390-389.test.ts`. **À VÉRIFIER** sur un vrai iPhone : la
 sélection au toucher (Safari pose son curseur après coup ; on resélectionne au « click »), « Grand » (`text-size-adjust`),
 les marges de l'encoche en mode couché.
+
+## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.430)
+
+Skander, 25/12/2026 : l'affichage doit être bon « sur un navigateur comme en application, car un jour ça va être publié en
+application mobile ». Le relevé (36 constats, dix qui bloquent) a ouvert les deux applications, la caisse, l'espace client et
+la console à 320, 360, 390, 768, 820, 844 (un téléphone couché), 1024 et 1180 points. L'application installée montre les mêmes
+écrans que le navigateur, sur une hauteur plus grande : rien n'y dépend du mode d'affichage.
+
+- **Un menu s'ouvre dans l'écran** (1.390.427). « ⋯ » de la caisse s'accroche à la barre, plus à son bouton, et défile s'il est
+  plus haut que l'écran. Au Cabinet, « ⋯ » et « Confier » s'ouvrent en feuille au bas de l'écran, comme ceux d'une pièce ; ceux
+  d'une ligne de tableau dès la tablette, car le cadre du tableau les coupait. `menus-dans-l-ecran-1390-427.test.ts` n'a pas
+  de liste de menus : il ouvre tout ce qui s'annonce comme un menu et mesure ce qui vient d'apparaître.
+- **Rien n'est plus large que l'écran** (1.390.428). Une adresse un peu longue élargissait toute la facture : le téléphone la
+  dézoomait, et les onglets du bas, le bouton vert et le total sortaient avec elle. Vingt-huit pages corrigées. La cause la plus
+  courante : une grille sans colonne écrite grandit jusqu'au mot le plus long ; elle s'écrit `minmax(0, 1fr)`.
+  `rien-ne-depasse-1390-428.test.ts` ouvre 45 pages de l'entreprise et 31 du Cabinet aux huit tailles, et nomme ce qui dépasse.
+- **La caisse au téléphone** (1.390.429). Le ticket replié garde la même hauteur, vide ou plein : il grandissait au premier
+  article, et le second toucher de la même tuile tombait sur lui. Il montre la dernière ligne (trois sur un écran haut), le total
+  et « Encaisser » sur une rangée ; déplié, « Replier » reste sous la barre du haut. « Valider » et « Nouvelle vente » ont un pied
+  plein au bas de l'écran (`.ct-pied-colle`), qui ne couvre ni les billets ni le pavé. La taille d'un montant suit sa longueur
+  (`--n`, le nombre de caractères) : 12 950,000 DT se lit en entier sur 320 points. Sous 430 points de haut (le clavier ouvert),
+  le ticket attend au bas de la page. `caisse-au-telephone-1390-429.test.ts`.
+- **Une facture, un achat et une commande à la tablette** (1.390.430). Le nom de l'article tenait dans 69 points sur une facture et
+  97 sur un achat, la date se coupait à « 25/12/20 », et la dernière colonne sortait du cadre. Quand le CADRE des lignes est étroit
+  (`@container`, pas la largeur de l'écran : couché, les totaux se mettent à côté), une ligne prend deux rangées : le nom et le
+  total, puis les chiffres sous leurs titres. Au doigt seulement (`pointer: coarse`) : la saisie à la souris ne bouge pas.
+- **Une ligne d'achat au téléphone** (1.390.430). Huit petites cases empilées par ligne : elle se touche désormais, et sa feuille
+  monte du bas, comme celle d'une ligne de facture (l'article, la quantité, le prix, la TVA, « Où ça va », le lot, « TVA à
+  récupérer »). La grille reste dans la page, cachée : la feuille écrit dans la même ligne, et tout ce qui lit la grille marche
+  comme avant. « Valider » reste au bas de la feuille, clavier fermé ou ouvert ; sans rien changer, il n'annonce pas un achat
+  modifié. Un refus d'enregistrer ouvre la feuille de la ligne sur la case qui manque. La visite guidée de l'achat a ses propres
+  étapes au doigt. `pieces-au-doigt-1390-430.test.ts`.
+
+Un `focus()` sur un bouton plus bas que l'écran fait glisser la page : `focus({ preventScroll: true })`.

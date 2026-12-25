@@ -22403,9 +22403,9 @@
             ${clos || !isNew ? '' : `<div class="catalog-pick"><div id="b-cat" class="ac-ajout">${lfIc('loupe', 16)}${combo({ items: [], placeholder: 'Ajouter un article du catalogue, au coût d\'achat', search: 'Rechercher dans le catalogue…', add: '+ Nouvel article' })}<kbd>Ctrl L</kbd></div>
               <button class="btn btn-sm" id="add-line">+ Ligne libre</button>${boutonScanner('b-scanner-achat', 'tel-seul')}
               <span class="small muted" id="b-lignes-hint">${h(motsDePiece(p.kind).lignes)}</span></div>`}
-            <table class="lines-edit buy-lines"><thead><tr><th>Désignation</th><th class="r" style="width:62px">Qté</th><th class="r" style="width:92px">P.U. HT</th><th style="width:76px">TVA</th>
+            <div class="lignes-cadre"><table class="lines-edit buy-lines ac-grille"><thead><tr><th>Désignation</th><th class="r" style="width:62px">Qté</th><th class="r" style="width:92px">P.U. HT</th><th style="width:76px">TVA</th>
               <th style="width:150px">Destination ${info('buy.destination')}</th><th class="nw" style="width:96px">Déduct. ${info('buy.deductible')}</th><th class="r" style="width:118px">Total HT</th><th></th></tr></thead>
-              <tbody id="b-lines"></tbody></table>
+              <tbody id="b-lines"></tbody></table></div>
             <div id="b-ecarts" class="mt"></div>
             <div id="b-stock-hint" hidden></div>
             ${Array.isArray(p.receptions) && p.receptions.length ? `<p class="note-v ac-recep" id="b-receptions">${lfIc('info', 14, 2)}<span>Saisie depuis ${p.receptions.length > 1 ? 'les réceptions' : 'la réception'} ${p.receptions.map(x => `<a href="#/reception/${h(x.id)}">${h(x.number || 'sans numéro')}</a>`).join(', ')} : ${phraseReceptionsAchat(p.receptions)}. ${info('cf.facture')}</span>${p.receptions.length === 1 ? `<a class="btn btn-sm" href="#/reception/${h(p.receptions[0].id)}">Voir la réception</a>` : ''}</p>` : ''}
@@ -22560,19 +22560,26 @@
     const coutCatalogue = it => { const v = C.prixAchatPropose(data, it, p, company()); if (v === null) toast(phraseSansTaux(it, 'de la pièce'), true); return v === null ? '' : v; };
     const coutAffiche = c => { const v = C.prixAchatPropose(data, c, p, company()); return v === '' ? 'prix à saisir' : `${v === null ? prixConnu(c) : C.money(v, cur)} HT`; };
     // `prix` : celui que la ligne porte déjà, quand on crée l'article depuis elle. C'est le prix de la facture, il ne se recalcule pas.
+    const champsDeLArticle = (it, prix) => ({ label: it.label, itemId: it.id, unit: it.unit || '',
+      unitPrice: Number(prix) > 0 ? prix : coutCatalogue(it), vatRate: C.tauxAchatPropose(company(), it, supplierById(p.supplierId)), ...(it.tracked ? { destination: 'stock' } : {}) });
     const poserArticle = (i, it, prix) => {
       const l = p.lines[i]; if (!l) return;
-      Object.assign(l, { label: it.label, itemId: it.id, unit: it.unit || '',
-        unitPrice: Number(prix) > 0 ? prix : coutCatalogue(it), vatRate: C.tauxAchatPropose(company(), it, supplierById(p.supplierId)) });
-      if (it.tracked) l.destination = 'stock';
+      Object.assign(l, champsDeLArticle(it, prix));
       touch(); drawLines();
       const q = $(`tr[data-i="${i}"] input[data-k=qty]`, body); if (q) { q.focus(); q.select(); }
     };
     // Le lot d'une ligne d'achat (plateforme, brique 97) : un article suivi par lot, qui entre en stock, dit son
     // numéro et sa péremption.
+    const aLot = l => { const it = l.destination === 'stock' && !l.recue ? C.itemOfLine(l, data) : null; return !!it && !!it.parLot && !!it.tracked; };
+    const ligneVide = () => ({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true });
+    const retirerLigne = i => {
+      p.lines.splice(i, 1);
+      if (casesLues.length) ligneRetiree(casesLues, i);
+      if (!p.lines.length) p.lines.push(ligneVide());
+      touch(); drawLines();
+    };
     const lotSaisie = l => {
-      const it = l.destination === 'stock' && !l.recue ? C.itemOfLine(l, data) : null;
-      if (!it || !it.parLot || !it.tracked) return '';
+      if (!aLot(l)) return '';
       return `<div class="inline lot-saisie"><input type="text" data-k="lot" value="${h(l.lot || '')}" placeholder="N° de lot" aria-label="Numéro de lot" style="max-width:9rem"><input type="date" data-k="peremption" value="${h(l.peremption || '')}" aria-label="Date de péremption" title="Date de péremption" style="max-width:10rem"></div>`;
     };
     function drawLines() {
@@ -22589,21 +22596,6 @@
         <td class="line-tools">${clos || lecture ? '' : `<button type="button" class="row-menu-btn btn ico" data-rowmenu="${i}" aria-haspopup="menu" aria-expanded="false" aria-label="Gestes de la ligne ${i + 1}">${lfIc('plus', 16)}</button>`}</td></tr>`).join('');
       // Une pièce d'un mois clôturé se lit : chaque case de ses lignes est éteinte.
       if (clos || lecture) $$('input, select', body).forEach(el => { el.disabled = true; });
-      // (1.357.8) Au téléphone, une pièce enregistrée lit ses lignes comme une facture émise (`ed-tel-l`) : la désignation et
-      // son total, « 1 × 2 400,000 · TVA 19 % » dessous — la grille du formulaire, serrée à 390 px, coupait le prix.
-      if (lecture) {
-        const tb = body.closest('table');
-        let tl = $('#ac-tel-l');
-        if (!tl && tb) { tb.insertAdjacentHTML('afterend', '<div id="ac-tel-l" class="ed-tel-l"></div>'); tl = $('#ac-tel-l'); }
-        if (tl) {
-          const tt = C.purchaseTotals(p, company()), dec = C.decimalsFor(cur);
-          const dest = Object.fromEntries(C.LINE_DESTINATIONS.map(([v, l]) => [v, l]));
-          tl.innerHTML = p.lines.map((l, i) => `<div class="t-l"><b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${C.money((tt.lines[i] || {}).ht || 0, null, dec)}</span>
-            <small>${[`${frChiffre(l.qty)}${l.unit ? ' ' + h(C.uniteAccordee(Number(l.qty) || 0, l.unit)) : ''} × ${C.money(Number(l.unitPrice) || 0, null, dec)}`, `TVA ${pct(Number(l.vatRate) || 0)} %`,
-              p.kind !== 'acompte' && l.destination && l.destination !== 'charge' ? h(dest[l.destination] || l.destination) : '',
-              l.deductible === false ? 'TVA non déductible' : ''].filter(Boolean).join(' · ')}</small></div>`).join('');
-        }
-      }
       $$('[data-k]', body).forEach(el => {
         const ev = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'onchange' : 'oninput';
         el[ev] = () => {
@@ -22643,17 +22635,155 @@
         return [
           { icon: 'copier', label: 'Dupliquer la ligne', run: () => { p.lines.splice(i + 1, 0, C.copieLigneAchat(p.lines[i])); touch(); drawLines(); } },
           { sep: true },
-          { icon: 'annuler', label: 'Supprimer la ligne', danger: true, run: () => {
-            p.lines.splice(i, 1);
-            if (casesLues.length) ligneRetiree(casesLues, i);
-            if (!p.lines.length) p.lines.push({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true });
-            touch(); drawLines();
-          } },
+          { icon: 'annuler', label: 'Supprimer la ligne', danger: true, run: () => retirerLigne(i) },
         ];
       }, null, 'ligne-menu');
       refresh();
     }
-    if ($('#add-line')) $('#add-line').onclick = () => { p.lines.push({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true }); touch(); drawLines(); $$('input[data-k=label]', body).pop().focus(); };
+    // (1.357.8) Au téléphone, une pièce enregistrée lit ses lignes comme une facture émise (`ed-tel-l`) : la désignation et
+    // son total, « 1 × 2 400,000 · TVA 19 % » dessous — la grille du formulaire, serrée à 390 px, coupait le prix.
+    // (1.390.430) Et on les saisit comme celles d'une facture : on touche la ligne, sa feuille monte du bas. La grille empilait
+    // huit petites cases par ligne, et les gestes de la ligne derrière un « ⋯ ». Suit `refresh` : la liste dit le total et le
+    // stock que la grille vient de calculer. Récrite seulement si elle change (un doigt posé dessus ne la perd pas).
+    const auTelephone = () => window.matchMedia('(max-width: 760px)').matches;
+    let listeEcrite = '';
+    function dessinerLignesTel() {
+      const tb = body.closest('table'); if (!tb) return;
+      let tl = $('#ac-tel-l');
+      if (!tl) { tb.insertAdjacentHTML('afterend', '<div id="ac-tel-l" class="ed-tel-l"></div>'); tl = $('#ac-tel-l'); listeEcrite = ''; }
+      const fige = clos || lecture, tt = C.purchaseTotals(p, company()), dec = C.decimalsFor(cur);
+      const dest = Object.fromEntries(C.LINE_DESTINATIONS.map(([v, l]) => [v, l]));
+      const vide = l => !String(l.label || '').trim() && !Number(l.unitPrice);
+      const suivi = i => ['stk', 'ttclu'].map(k => ($(`[data-${k}="${i}"]`, body) || {}).textContent || '').filter(Boolean).join(' · ');
+      const liste = p.lines.map((l, i) => {
+        const dit = [`${frChiffre(l.qty)}${l.unit ? ' ' + h(C.uniteAccordee(Number(l.qty) || 0, l.unit)) : ''} × ${C.money(Number(l.unitPrice) || 0, null, dec)}`, `TVA ${pct(Number(l.vatRate) || 0)} %`,
+          p.kind !== 'acompte' && l.destination && l.destination !== 'charge' ? h(dest[l.destination] || l.destination) : '',
+          l.deductible === false ? 'TVA non déductible' : ''].filter(Boolean).join(' · ');
+        if (fige) return `<div class="t-l"><b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${C.money((tt.lines[i] || {}).ht || 0, null, dec)}</span>
+            <small>${dit}</small></div>`;
+        const doute = ['qty', 'unitPrice', 'vatRate'].some(k => estMarque(i, k)), sousLigne = suivi(i);
+        return `<button type="button" class="t-l" data-ac-l="${i}">${vide(l) ? '<b>Ce que tu as acheté</b><span class="m">à remplir</span><small>Touche pour écrire la ligne : la désignation, la quantité, le prix.</small>'
+          : `<b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${l.unitPrice === '' ? 'prix à saisir' : C.money((tt.lines[i] || {}).ht || 0, null, dec)}</span><small>${dit}</small>${sousLigne ? `<small class="ok">${h(sousLigne)}</small>` : ''}${doute ? '<small class="warn-text">lu sur la pièce, à vérifier</small>' : ''}`}</button>`;
+      }).join('') + (fige || $('#add-line') ? '' : `<div class="t-ajout"><button type="button" class="btn" id="ac-tel-ajout">${lfIc('ajout', 15)}Ajouter une ligne</button></div>`);
+      if (liste === listeEcrite) return;
+      tl.innerHTML = liste; listeEcrite = liste;
+      $$('[data-ac-l]', tl).forEach(b => { b.onclick = () => feuilleLigneAchat(Number(b.dataset.acL)); });
+      const aj = $('#ac-tel-ajout', tl); if (aj) aj.onclick = () => { p.lines.push(ligneVide()); drawLines(); feuilleLigneAchat(p.lines.length - 1); };
+    }
+    // La feuille d'une ligne d'achat, comme celle d'une facture (`feuilleLigne`) : elle travaille sur une COPIE, dessinée une
+    // fois ; ce qu'on tape met à jour le total en place, et « Valider » seul la pose. `montre` : la case qu'un refus désigne.
+    function feuilleLigneAchat(i, montre) {
+      if (!p.lines[i] || clos || lecture) return;
+      let b = { ...p.lines[i] };
+      const depart = JSON.stringify(b), dec = C.decimalsFor(cur), touches = new Set();
+      const recup = C.tvaRecuperable(p, company());
+      const voile = document.createElement('div');
+      voile.className = 't-voile'; voile.dataset.devise = cur;
+      const fermer = () => { voile.remove(); document.removeEventListener('keydown', echap); };
+      const echap = e => { if (e.key === 'Escape') fermer(); };
+      const doute = k => (estMarque(i, k) ? ' lu-douteux' : '');
+      voile.innerHTML = `<div class="t-feuille" role="dialog" aria-modal="true" aria-label="Modifier la ligne"><span class="poignee"></span>
+          <label class="tf-ch col"><span>Désignation</span><input type="text" class="tf-nom" data-tf-nom value="${h(b.label || '')}" autocomplete="off" enterkeyhint="done" placeholder="Ce que tu as acheté"></label>
+          <div class="tf-ch"><span>Quantité<span data-tf-unite></span></span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button><input type="text" inputmode="decimal" data-montant autocomplete="off" class="${doute('qty').trim()}" data-tf="qty" aria-label="Quantité"><button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
+          <div class="tf-ch"><span>Prix d'achat HT</span><input type="text" inputmode="decimal" data-montant autocomplete="off" class="montant${doute('unitPrice')}" data-tf="unitPrice" placeholder="prix d'achat" aria-label="Prix d'achat hors taxes"></div>
+          <div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>
+          ${p.kind === 'acompte' ? '' : `<div class="tf-ch col"><span>Où ça va ${info('buy.destination')}</span><div class="choix-t">${C.LINE_DESTINATIONS.map(([v, lab]) => `<button type="button" data-tf-dest="${v}">${lab}</button>`).join('')}</div></div>
+          <p class="tf-note" data-tf-dest-dit></p>`}
+          <div class="tf-ch" data-tf-lots hidden><input type="text" class="tf-autre" data-tf-lot placeholder="N° de lot" aria-label="Numéro de lot"><input type="date" class="tf-autre" data-tf-per aria-label="Date de péremption" title="Date de péremption"></div>
+          ${recup ? `<div class="tf-ch"><span>TVA à récupérer ${info('buy.deductible')}</span><div class="choix-t"><button type="button" data-tf-ded="1">Oui</button><button type="button" data-tf-ded="0">Non</button></div></div>`
+            : `<p class="tf-note">${h(`Ton régime (${C.regimeOf(company()).court.toLowerCase()}) ne récupère pas la TVA : elle fait partie du coût.`)}</p>`}
+          <div class="tf-tot"></div>
+          <div class="tf-pied"><button type="button" class="btn danger" data-tf-suppr>${lfIc('annuler', 15)}Supprimer</button><button type="button" class="btn btn-primary" data-tf-ok>Valider</button></div></div>`;
+      const ch = sel => $(sel, voile);
+      let totEcrit = '';
+      const rafraichir = tapee => {
+        const ecrire = (sel, v) => { const x = ch(sel); if (x && x !== tapee) { x.value = v; x.classList.remove('champ-faute'); } };
+        ecrire('[data-tf-nom]', b.label || ''); ecrire('[data-tf="qty"]', frChiffre(b.qty));
+        ecrire('[data-tf="unitPrice"]', b.unitPrice === '' ? '' : frMontant(b.unitPrice, cur));
+        ch('[data-tf-unite]').textContent = b.unit ? ` · ${C.uniteDite(b.unit)}` : '';
+        $$('[data-tva]', voile).forEach(x => x.classList.toggle('on', (Number(b.vatRate) || 0) === Number(x.dataset.tva)));
+        const dest = b.destination || 'charge';
+        $$('[data-tf-dest]', voile).forEach(x => x.classList.toggle('on', x.dataset.tfDest === dest));
+        if (ch('[data-tf-dest-dit]')) ch('[data-tf-dest-dit]').textContent = (C.LINE_DESTINATIONS.find(d => d[0] === dest) || [])[2] || '';
+        $$('[data-tf-ded]', voile).forEach(x => x.classList.toggle('on', (b.deductible !== false) === (x.dataset.tfDed === '1')));
+        ch('[data-tf-lots]').hidden = !aLot(b);
+        ecrire('[data-tf-lot]', b.lot || ''); ecrire('[data-tf-per]', b.peremption || '');
+        const tt = C.purchaseTotals({ ...p, lines: [b] }, company()).lines[0];
+        const tot = `<span>Total de la ligne</span><b>${C.money(tt.ht, null, dec)} HT</b><small>soit ${C.money(tt.ttc, null, dec)} TTC</small>`;
+        if (tot !== totEcrit) { ch('.tf-tot').innerHTML = tot; totEcrit = tot; }
+      };
+      // Une quantité, un prix ou un taux changé à la main : le montant du ticket ne dit plus vrai (la règle de la grille).
+      const change = (k, v) => {
+        if (k === 'vatRate' && b.ttcLu) poserTaux(b, v, cur);
+        else { b[k] = v; if (['qty', 'unitPrice', 'vatRate'].includes(k)) { delete b.ttcTicket; delete b.ttcLu; } }
+        touches.add(k);
+        const x = ch(`[data-tf="${k}"]`); if (x) x.classList.remove('lu-douteux');
+      };
+      $$('[data-tf]', voile).forEach(x => {
+        x.oninput = () => {
+          const lisible = x.value.trim() === '' || chiffreLisible(x);
+          x.title = lisible ? '' : 'Ce nombre ne se lit pas. Écris-le avec une seule virgule : 1 250,500.';
+          x.classList.toggle('champ-faute', !lisible);
+          if (lisible) change(x.dataset.tf, lireMontant(x.value));
+          rafraichir(x);
+        };
+        // La case quittée se relit bien écrite (« 1200 » devient « 1 200 »).
+        x.addEventListener('change', () => { if (!x.classList.contains('champ-faute')) rafraichir(); });
+      });
+      const nom = ch('[data-tf-nom]');
+      nom.oninput = () => { b.label = nom.value; if (b.label.trim()) nom.classList.remove('champ-faute'); };
+      ch('[data-tf-lot]').oninput = e => { b.lot = e.target.value; };
+      ch('[data-tf-per]').oninput = e => { b.peremption = e.target.value; };
+      $$('[data-pas]', voile).forEach(x => { x.onclick = () => { change('qty', Math.max(0, C.round3((Number(b.qty) || 0) + Number(x.dataset.pas)))); rafraichir(); }; });
+      $$('[data-tva]', voile).forEach(x => { x.onclick = () => { change('vatRate', Number(x.dataset.tva)); rafraichir(); }; });
+      $$('[data-tf-dest]', voile).forEach(x => { x.onclick = () => { change('destination', x.dataset.tfDest); rafraichir(); }; });
+      $$('[data-tf-ded]', voile).forEach(x => { x.onclick = () => { change('deductible', x.dataset.tfDed === '1'); rafraichir(); }; });
+      const poser = () => {
+        p.lines[i] = b;
+        ['qty', 'unitPrice', 'vatRate'].filter(k => touches.has(k)).forEach(k => oterMarque(i, k));
+        if (touches.has('unitPrice')) prixALaMain();
+        touch(); drawLines();
+        if (touches.has('vatRate')) appliquerTtc();
+      };
+      // Le catalogue se propose pendant la frappe, comme dans la grille ; l'article créé d'ici se pose sur sa ligne.
+      suggererCatalogue(nom, {
+        items: () => data.catalog, right: c => coutAffiche(c),
+        onPick: c => { Object.assign(b, champsDeLArticle(c)); ['unitPrice', 'vatRate'].forEach(k => touches.add(k)); delete b.ttcTicket; delete b.ttcLu; rafraichir(); },
+        onCreate: q => {
+          poser(); fermer();
+          catalogForm(articleNeuf({ ...nomOuCode(q), ...C.articleDUneLigneAchat(b, p, company(), supplierById(p.supplierId)) }),
+            it => { if (it) poserArticle(i, it, b.unitPrice); feuilleLigneAchat(i); }, { creation: true, titre: 'Nouvel article' });
+        }
+      });
+      const garder = () => {
+        const faute = ch('input.champ-faute[data-montant]');
+        if (!String(b.label || '').trim()) { nom.classList.add('champ-faute'); nom.focus(); toast('Écris ce que tu as acheté, tel que la facture le dit.', true); return; }
+        if (faute) { faute.focus(); toast(faute.title, true); return; }
+        // « Valider » sans avoir rien changé ne fait pas de la pièce une pièce modifiée.
+        if (JSON.stringify(b) !== depart) poser();
+        fermer();
+      };
+      ch('[data-tf-ok]').onclick = garder;
+      ch('[data-tf-suppr]').onclick = () => { fermer(); retirerLigne(i); toast('Ligne retirée'); };
+      // Toucher à côté range d'abord le clavier ; ensuite la feuille se ferme, et ce qui a été tapé est gardé.
+      let clavier = false;
+      voile.addEventListener('pointerdown', e => { clavier = e.target === voile && voile.contains(document.activeElement) && document.activeElement.matches('input'); });
+      voile.addEventListener('click', e => {
+        if (e.target !== voile) return;
+        if (clavier) { clavier = false; if (voile.contains(document.activeElement)) document.activeElement.blur(); return; }
+        if (JSON.stringify(b) === depart) fermer(); else garder();
+      });
+      document.addEventListener('keydown', echap);
+      document.body.appendChild(voile);
+      rafraichir();
+      if (montre) { const x = ch(montre); x.classList.add('champ-faute'); x.focus(); }
+    }
+    if ($('#add-line')) $('#add-line').onclick = () => {
+      // Au téléphone, la première ligne attend déjà, vide : le bouton l'ouvre au lieu d'en poser une seconde.
+      if (auTelephone() && p.lines.length === 1 && !String(p.lines[0].label || '').trim() && !Number(p.lines[0].unitPrice)) { feuilleLigneAchat(0); return; }
+      p.lines.push(ligneVide()); touch(); drawLines();
+      if (auTelephone()) feuilleLigneAchat(p.lines.length - 1); else $$('input[data-k=label]', body).pop().focus();
+    };
     // (plateforme, lot débutant) Le hors taxes d'une dépense à partir de ce qu'on a payé : celui dont le total, calculé par
     // le moteur des achats (la TVA arrondie au millime), tombe sur le montant payé ; à défaut, le plus proche, et la note le dit.
     const appliquerTtc = () => {
@@ -22685,7 +22815,8 @@
     };
     body.addEventListener('change', e => { if (e.target.matches('select[data-k=vatRate]')) appliquerTtc(); });
     // Un hors taxes tapé à la main reprend la main : le montant payé s'efface (il ne dirait plus vrai).
-    body.addEventListener('input', e => { if (e.target.matches('input[data-k=unitPrice]') && $('#b-ttc')) { $('#b-ttc').value = ''; $('#b-ttc-note').textContent = noteTtcVide(); } });
+    const prixALaMain = () => { if ($('#b-ttc')) { $('#b-ttc').value = ''; $('#b-ttc-note').textContent = noteTtcVide(); } };
+    body.addEventListener('input', e => { if (e.target.matches('input[data-k=unitPrice]')) prixALaMain(); });
     // Appliquer le régime du jour à une pièce saisie sous un autre : la phrase reste à sa place (elle
     // dit ce qui vient de changer) — une ligne qui disparaît sous le clic ferait remonter la page.
     if ($('#b-regle-ok')) $('#b-regle-ok').onclick = () => {
@@ -22750,6 +22881,7 @@
           unitPrice: coutCatalogue(it), vatRate: C.tauxAchatPropose(company(), it, supplierById(p.supplierId)),
           itemId: it.id, destination: it.tracked ? 'stock' : 'charge', deductible: true });
         touch(); drawLines();
+        if (!parCode && auTelephone()) feuilleLigneAchat(p.lines.length - 1);
       }
     }
 
@@ -22947,6 +23079,7 @@
         const avant = C.stockOf(data, it.id).qty - rangee;
         el.textContent = `en stock : ${pct(avant)} → ${pct(C.round3(avant + sens * (Number(l.qty) || 0)))}`;
       });
+      dessinerLignesTel();
       const avant = $('#ac-avant');
       if (avant) {
         const pj = (p.attachments || []).length;
@@ -24140,9 +24273,11 @@
         return refus('[name=exchangeRate]',
           `Indique le taux de change : combien vaut 1 ${p.currency} en ${company().currency} ? Sans lui, ta TVA déductible et tes charges compteraient 1 ${p.currency} = 1 ${company().currency}.`);
       }
-      if (!p.lines.some(l => (l.label || '').trim() || Number(l.unitPrice))) return refus('#b-lines input[data-k=label]', 'Saisis au moins une ligne avec un montant.');
+      // Au téléphone la grille est cachée : le refus ouvre la feuille de la ligne, sur la case qui manque.
+      const refusLigne = (i, k, tf, message) => { if (auTelephone()) { toast(message, true); feuilleLigneAchat(i, tf); return; } refus($$(`#b-lines input[data-k=${k}]`)[i], message); };
+      if (!p.lines.some(l => (l.label || '').trim() || Number(l.unitPrice))) return refusLigne(0, 'label', '[data-tf-nom]', 'Saisis au moins une ligne avec un montant.');
       const sansPrix = p.lines.findIndex(l => l.itemId && (l.unitPrice === '' || l.unitPrice == null));
-      if (sansPrix >= 0) return refus($$('#b-lines input[data-k=unitPrice]')[sansPrix], `Saisis le prix d'achat de « ${p.lines[sansPrix].label} » : ni sa fiche ni un achat précédent ne le connaissent.`);
+      if (sansPrix >= 0) return refusLigne(sansPrix, 'unitPrice', '[data-tf="unitPrice"]', `Saisis le prix d'achat de « ${p.lines[sansPrix].label} » : ni sa fiche ni un achat précédent ne le connaissent.`);
       // Un avoir et la facture qu'il diminue sont dans la MÊME devise (10.2.0) : un fournisseur
       // avoise dans la monnaie où il a facturé. Déduire 300 € de 1 000 DT donnerait un reste dû
       // faux, et personne ne le verrait — c'est exactement la faute de la 10.1.0, un cran plus loin.

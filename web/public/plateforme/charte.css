@@ -63,7 +63,7 @@ body.dark .btn-primary:hover { background: var(--sb-sarcelle-f); }
 
 /* ── Le menu ⋯ : le même partout ──
    Un titre (la pièce), puis des groupes nommés ; chaque geste dit ce qu'il fait en une petite phrase. */
-.row-menu { border: 0; border-radius: 14px; box-shadow: var(--sb-ombre-pop); padding: 6px; min-width: 240px; max-width: 320px; background: var(--sb-papier); gap: 0; }
+.row-menu { border: 0; border-radius: 14px; box-shadow: var(--sb-ombre-pop); padding: 6px; min-width: 240px; max-width: min(320px, calc(100vw - 16px)); background: var(--sb-papier); gap: 0; }
 .row-menu .rm-tete { font-size: 12px; font-weight: 600; color: var(--sb-gris-2); padding: 6px 9px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-menu .rm-titre { font-size: 11px; font-weight: 600; color: var(--sb-gris-2); padding: 6px 9px 2px; text-transform: uppercase; letter-spacing: .05em; }
 .row-menu hr { border-top-color: var(--sb-trait); margin: 4px 0; width: 100%; }

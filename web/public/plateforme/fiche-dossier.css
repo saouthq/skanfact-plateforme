@@ -173,7 +173,6 @@
   .fd-leg-r { margin-left: 0; }
   .fd-frise { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fd-cote { padding: 2px 14px 8px; }
-  .fd-menu { min-width: 280px; left: 0; right: auto; }
   .fd-cf { width: 100%; left: 0 !important; }
   .fd-sq-l, .tel .fd-sq-l + .fd-sq-l { width: 200px; }
   .fd-tete { padding: 12px; }

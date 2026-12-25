@@ -549,7 +549,8 @@ describe('les Messages du Cabinet, à la souris', () => {
     expect(await pop.locator('[data-msg-pp-quoi]').inputValue()).toBe('le relevé bancaire d\'octobre');
     // Le champ de date du Cabinet est un texte (sans calendrier) : invisible, il se montre au clic et la date s'y tape.
     const date = pop.locator('[data-msg-pp-date]');
-    expect(await date.evaluate((e) => getComputedStyle(e).opacity)).toBe('0');
+    // La conversation se redessine quand la fiche du dossier arrive : lu à cet instant, le champ n'est plus dans la page (GitHub, 25/12/2026).
+    await expect.poll(() => date.evaluate((e) => getComputedStyle(e).opacity)).toBe('0');
     await pop.locator('.msg-pp-autre').click();
     await expect.poll(() => date.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
     expect(erreurs).toEqual([]);

@@ -116,9 +116,12 @@
   /* Ce que la v10 dessinait pour la souris, à la taille du doigt. */
   .combo-btn, .tabs button, .somm-chip, .row-menu-btn, .pp-guide, .collapse-h { min-height: 44px; }
   .help-link, .link-add { display: inline-flex; align-items: center; min-height: 44px; }
+  /* (1.390.428) Un geste long (« Préparer les 2 bulletins sur des mois complets ») passe à la ligne plutôt que de sortir de l'écran. */
+  .ctrl-geste > .btn, .g-prochain > .btn { max-width: 100%; height: auto; white-space: normal; }
+  .g-prochain > .btn > svg { flex: none; }
   /* (1.357.9) Le lien d'une ligne du résumé (« Ranger dans une affaire », « Changer ») se touche au doigt : 15 points de haut
      au téléphone, la sonde des cibles l'a dit sur l'achat (rouge GitHub de la 1.357.8). */
-  .lp-ligne .lien-fl { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .lp-ligne .lien-fl { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; white-space: normal; text-align: start; }
   /* (1.390.51, DIR-29) La ligne Affaire du résumé : l'affaire et « Changer » côte à côte, la phrase dessous — trois liens
      de 44 px empilés laissaient trois lignes à trous. */
   #lp-affaire dd { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
@@ -286,42 +289,36 @@
   #view .puce-champ { font-size: 16px; }
   /* (1.390.51, DIR-29) L'échéance « à 30 jours · 23/12/2026 » se coupait à « 23/12/202 » : elle passe à la ligne. */
   #view .ed-ech { height: auto; min-height: 44px; padding-block: 8px; white-space: normal; flex-wrap: wrap; }
-  #b-lines select[data-k="destination"] { min-height: 44px; }
 
-  /* Les lignes d'un achat et celles d'une photo relue : la désignation sur toute la largeur, les chiffres en dessous,
-     comme les lignes d'une pièce. Le prix, la TVA et le total étaient cachés à droite du tableau. */
+  /* Les lignes d'une photo relue : la désignation sur toute la largeur, les chiffres en dessous, comme les lignes d'une
+     pièce. Le prix, la TVA et le total étaient cachés à droite du tableau. (1.390.430) Celles d'un achat sont une liste
+     qu'on touche (piece.css, `#ac-tel-l`). */
   /* Seulement là où le navigateur comprend « :has » : ailleurs, le tableau défile (la règle d'avant). */
   @supports selector(:has(*)) {
-    table.buy-lines:has(> #b-lines), table.buy-lines:has(> #orf-lines) { display: block; overflow: visible; }
-    table.buy-lines:has(> #b-lines) > :is(thead, tbody), table.buy-lines:has(> #orf-lines) > :is(thead, tbody) { display: block; }
-    table.buy-lines:has(> #b-lines) tr, table.buy-lines:has(> #orf-lines) tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 4px; align-items: start; }
-    table.buy-lines:has(> #b-lines) tr { grid-template-areas: "lab lab lab" "qte pu tva" "dest dest ded" "total total outils"; }
+    table.buy-lines:has(> #orf-lines) { display: block; overflow: visible; }
+    table.buy-lines:has(> #orf-lines) > :is(thead, tbody) { display: block; }
+    table.buy-lines:has(> #orf-lines) tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 4px; align-items: start; }
     table.buy-lines:has(> #orf-lines) tr { grid-template-areas: "lab lab lab" "qte pu tva" "total total outils"; }
-    table.buy-lines:has(> #b-lines) :is(th, td), table.buy-lines:has(> #orf-lines) :is(th, td) { display: block; width: auto !important; min-width: 0; }
-    table.buy-lines:has(> #b-lines) :is(th, td) :is(input, select), table.buy-lines:has(> #orf-lines) :is(th, td) :is(input, select) { min-width: 0; width: 100%; }
-    table.buy-lines:has(> #b-lines) tr > :nth-child(1), table.buy-lines:has(> #orf-lines) tr > :nth-child(1) { grid-area: lab; }
-    table.buy-lines:has(> #b-lines) tr > :nth-child(2), table.buy-lines:has(> #orf-lines) tr > :nth-child(2) { grid-area: qte; }
-    table.buy-lines:has(> #b-lines) tr > :nth-child(3), table.buy-lines:has(> #orf-lines) tr > :nth-child(3) { grid-area: pu; }
-    table.buy-lines:has(> #b-lines) tr > :nth-child(4), table.buy-lines:has(> #orf-lines) tr > :nth-child(4) { grid-area: tva; }
-    table.buy-lines:has(> #b-lines) tr > :nth-child(5) { grid-area: dest; }
-    table.buy-lines:has(> #b-lines) tr > :nth-child(6) { grid-area: ded; }
-    table.buy-lines:has(> #b-lines) tr > :nth-child(7), table.buy-lines:has(> #orf-lines) tr > :nth-child(5) { grid-area: total; }
-    table.buy-lines:has(> #b-lines) tr > :nth-child(8), table.buy-lines:has(> #orf-lines) tr > :nth-child(6) { grid-area: outils; text-align: end; }
-    table.buy-lines:has(> #b-lines) tbody tr + tr, table.buy-lines:has(> #orf-lines) tbody tr + tr { border-top: 1px solid var(--ink-soft); padding-top: 6px; }
-    table.buy-lines:has(> #b-lines) tr + tr td, table.buy-lines:has(> #orf-lines) tr + tr td { border-top: 0; }
+    table.buy-lines:has(> #orf-lines) :is(th, td) { display: block; width: auto !important; min-width: 0; }
+    table.buy-lines:has(> #orf-lines) :is(th, td) :is(input, select) { min-width: 0; width: 100%; }
+    table.buy-lines:has(> #orf-lines) tr > :nth-child(1) { grid-area: lab; }
+    table.buy-lines:has(> #orf-lines) tr > :nth-child(2) { grid-area: qte; }
+    table.buy-lines:has(> #orf-lines) tr > :nth-child(3) { grid-area: pu; }
+    table.buy-lines:has(> #orf-lines) tr > :nth-child(4) { grid-area: tva; }
+    table.buy-lines:has(> #orf-lines) tr > :nth-child(5) { grid-area: total; }
+    table.buy-lines:has(> #orf-lines) tr > :nth-child(6) { grid-area: outils; text-align: end; }
+    table.buy-lines:has(> #orf-lines) tbody tr + tr { border-top: 1px solid var(--ink-soft); padding-top: 6px; }
+    table.buy-lines:has(> #orf-lines) tr + tr td { border-top: 0; }
     /* (1.87.17) L'en-tête, calqué sur la grille, posait chaque titre loin de sa case (« Qté » trois rangs au-dessus du
        3, vu le 21/10/2026) : il se cache, et chaque case porte son titre, comme les cartes des listes. */
-    table.buy-lines:has(> #b-lines) > thead, table.buy-lines:has(> #orf-lines) > thead { display: none; }
-    :is(#b-lines, #orf-lines) > tr > td:nth-child(-n + 4)::before, #b-lines > tr > td:nth-child(5)::before, #b-lines > tr > td:nth-child(6)::before,
-    #b-lines > tr > td:nth-child(7)::before, #orf-lines > tr > td:nth-child(5)::before {
+    table.buy-lines:has(> #orf-lines) > thead { display: none; }
+    #orf-lines > tr > td:nth-child(-n + 5)::before {
       display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
-    :is(#b-lines, #orf-lines) > tr > td:nth-child(1)::before { content: 'Désignation'; }
-    :is(#b-lines, #orf-lines) > tr > td:nth-child(2)::before { content: 'Qté'; }
-    :is(#b-lines, #orf-lines) > tr > td:nth-child(3)::before { content: 'P.U. HT'; }
-    :is(#b-lines, #orf-lines) > tr > td:nth-child(4)::before { content: 'TVA'; }
-    #b-lines > tr > td:nth-child(5)::before { content: 'Destination'; }
-    #b-lines > tr > td:nth-child(6)::before { content: 'TVA déductible'; }
-    #b-lines > tr > td:nth-child(7)::before, #orf-lines > tr > td:nth-child(5)::before { content: 'Total HT'; }
+    #orf-lines > tr > td:nth-child(1)::before { content: 'Désignation'; }
+    #orf-lines > tr > td:nth-child(2)::before { content: 'Qté'; }
+    #orf-lines > tr > td:nth-child(3)::before { content: 'P.U. HT'; }
+    #orf-lines > tr > td:nth-child(4)::before { content: 'TVA'; }
+    #orf-lines > tr > td:nth-child(5)::before { content: 'Total HT'; }
     /* (1.288.0, joué au téléphone) Les lignes d'une commande et d'une demande de prix, rangées de même : le prix, la TVA
        et le total étaient cachés à droite du tableau qui défilait dans son cadre. */
     table.buy-lines:has(> #cf-lines) { display: block; overflow: visible; }
@@ -348,6 +345,8 @@
   .lock-banner > span:first-child:has(> .tel-detail) > b { flex: 1 1 auto; }
   .tel-seul { display: inline-flex; }
 }
+/* (1.390.428) Sur un tout petit écran, le client d'un devis prend la largeur de la carte : dans une demi-carte, son nom sortait par la droite. */
+@media (max-width: 360px) { table.list.ld-table[data-cartes] > tbody > tr:not(.mois) > td.cl { grid-column: 1 / -1; order: 0; } }
 
 /* Partout : une bulle « i » part avec son bouton (une barre qui passe à la ligne ne laisse plus une bulle seule), et la
    bulle d'un bouton caché se cache avec lui (« Lire une photo… » quand le serveur ne lit pas). */

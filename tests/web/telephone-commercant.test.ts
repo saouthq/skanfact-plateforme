@@ -461,23 +461,25 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     const c = await commercante({ pieces: true });
     // (1.357.0) Une pièce enregistrée s'ouvre en résumé : ses lignes se saisissent dans « Modifier la pièce ».
     const { cx, p, erreurs } = await ouvrir(c, '#/achat/p1/modifier', TELEPHONE);
-    await p.locator('#b-lines tr').first().waitFor();
+    // (1.390.430) Ses lignes se touchent, comme celles d'une facture : la grille du bureau est cachée, la liste dit la
+    // désignation et le total, et la feuille de la ligne porte chaque case.
+    const premiere = p.locator('#ac-tel-l [data-ac-l="0"]');
+    await premiere.waitFor();
     const dansLecran = async (sel: string) => { const r = await rect(p, sel); return r.left >= 0 && r.right <= 390.5 && r.width > 40; };
-    for (const sel of ['#b-lines tr:first-child [data-k=label]', '#b-lines tr:first-child [data-k=unitPrice]', '#b-lines tr:first-child [data-k=vatRate]', '#b-lines tr:first-child [data-total]', '#b-lines tr:first-child [data-k=destination]']) expect(await dansLecran(sel), sel).toBe(true);
-    expect(await p.locator('table.buy-lines:has(#b-lines)').evaluate((t) => t.scrollWidth <= t.clientWidth + 1)).toBe(true);
-    expect(net(await p.locator('#b-lines tr:first-child [data-total]').innerText())).toBe('216,000');
-    // (1.87.17) Chaque case porte son titre juste au-dessus d'elle ; l'en-tête calqué sur la grille posait « Qté » trois
-    // rangs plus haut que le 3.
-    expect(await p.locator('table.buy-lines:has(#b-lines) > thead').isVisible()).toBe(false);
-    expect(await p.locator('#b-lines tr:first-child').evaluate((tr) => [...tr.children].slice(0, 7).map((td) => getComputedStyle(td, '::before').content)))
-      .toEqual(['"Désignation"', '"Qté"', '"P.U. HT"', '"TVA"', '"Destination"', '"TVA déductible"', '"Total HT"']);
-    // (1.93.0) Leurs bulles « i », au-dessus des lignes, nommées par ce qu'elles expliquent (pas « Déduct. »).
-    await expect.poll(() => p.locator('table.buy-lines:has(#b-lines)').locator('xpath=preceding-sibling::p[contains(@class, "aide-colonnes")]').innerText()
-      // (la rangée se range en flex : le texte lu n'a pas d'espaces entre ses morceaux, on les compare sans eux)
-      .then((t) => t.replace(/\s+/g, '')).catch(() => '')).toBe('Lescolonnes:DestinationdelaligneiTVAdéductiblei');
-    // À l'ordinateur, l'en-tête du tableau porte ses bulles : la rangée au-dessus des lignes s'en va.
+    expect(await p.locator('table.buy-lines:has(#b-lines)').isVisible()).toBe(false);
+    expect(await dansLecran('#ac-tel-l [data-ac-l="0"]')).toBe(true);
+    expect(net(await premiere.locator('.m').innerText())).toBe('216,000');
+    await premiere.tap();
+    for (const sel of ['[data-tf-nom]', '[data-tf="unitPrice"]', '[data-tva="19"]', '[data-tf-dest="stock"]', '[data-tf-ok]']) expect(await dansLecran(`.t-feuille ${sel}`), sel).toBe(true);
+    // (1.93.0) Leurs bulles « i » : dans la feuille, à côté de la case qu'elles expliquent.
+    expect(await p.locator('.t-feuille .i[data-info]').evaluateAll((x) => x.map((e) => (e as HTMLElement).dataset.info))).toEqual(['buy.destination', 'buy.deductible']);
+    await p.locator('.t-feuille [data-tf-ok]').tap();
+    expect(await p.locator('.t-feuille').count()).toBe(0);
+    // À l'ordinateur, la grille revient, et la liste s'en va.
     await p.setViewportSize({ width: 1280, height: 800 });
-    await expect.poll(() => p.locator('.aide-colonnes').count()).toBe(0);
+    await p.locator('#b-lines tr:first-child [data-k=label]').waitFor();
+    expect(await premiere.isVisible()).toBe(false);
+    expect(await p.locator('.aide-colonnes').count()).toBe(0);
     await p.setViewportSize({ width: TELEPHONE.largeur, height: TELEPHONE.hauteur });
 
     // Une photo relue : ses lignes aussi, et « Remplir la pièce » au bas de l'écran.
@@ -497,6 +499,11 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
       await p.locator(sel).first().scrollIntoViewIfNeeded();
       expect(await dansLecran(sel), sel).toBe(true);
     }
+    // (1.87.17) Chaque case porte son titre juste au-dessus d'elle ; l'en-tête calqué sur la grille posait « Qté » trois
+    // rangs plus haut que le 3.
+    expect(await p.locator('table.buy-lines:has(#orf-lines) > thead').isVisible()).toBe(false);
+    expect(await p.locator('#orf-lines tr:first-child').evaluate((tr) => [...tr.children].slice(0, 5).map((td) => getComputedStyle(td, '::before').content)))
+      .toEqual(['"Désignation"', '"Qté"', '"P.U. HT"', '"TVA"', '"Total HT"']);
     const ok = await rect(p, '#modal-root #ok');
     expect(ok.bottom).toBeLessThanOrEqual(844);
     await p.screenshot({ path: path.join(PHOTOS, 'telephone-photo-relue.png') });

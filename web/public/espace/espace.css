@@ -133,7 +133,8 @@ footer { color: var(--doux-2); font-size: 12.5px; margin: 24px 24px 0; }
   table.pieces td.s { grid-area: 1 / 2; }
   table.pieces td:nth-child(2) { grid-area: 2 / 1 / auto / -1; }
   table.pieces td:nth-child(3) { grid-area: 3 / 1 / auto / -1; }
-  table.pieces td.m { grid-area: 4 / 1; align-self: center; text-align: left; }
+  /* (1.390.428) Sur un petit écran, « Montant : » passe au-dessus du chiffre : sur une ligne, le bouton couvrait la fin d'un montant à six chiffres. */
+  table.pieces td.m { grid-area: 4 / 1; align-self: center; text-align: left; white-space: normal; overflow-wrap: normal; }
   table.pieces td.g { grid-area: 4 / 2; }
   table.pieces td.g button { min-height: 40px; white-space: nowrap; }
   table.pieces td:first-child { padding: 0; }

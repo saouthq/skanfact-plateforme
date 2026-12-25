@@ -39,7 +39,7 @@
 .ed-frise .rond { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; color: var(--sb-gris-2); border: 1.5px dashed var(--sb-trait-fort); background: var(--sb-papier); }
 .ed-frise li.fait .rond { background: var(--sb-sarcelle); border: 0; color: #fff; }
 .ed-frise li.alerte .rond { border: 1.5px solid var(--sb-rouge); color: var(--sb-rouge-texte); }
-.ed-frise .ed-fr-txt { display: grid; gap: 3px; }
+.ed-frise .ed-fr-txt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
 .ed-frise .ed-fr-txt b { font-size: 14px; color: var(--sb-encre); }
 .ed-frise .ed-fr-txt span { font-size: 12.5px; color: var(--sb-gris-2); overflow-wrap: anywhere; }
 .ed-frise li.alerte .ed-fr-txt span { color: var(--sb-rouge-texte); }
@@ -755,7 +755,10 @@
 .ed-lignes table.ed-grille.fige td.c-des .ligne-lue { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 6px; font-size: 14px; }
 .ed-lignes table.ed-grille.fige td.c-des textarea { height: 20px !important; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; resize: none; pointer-events: none; }
 .ed-lignes table.ed-grille.fige td:not(.c-des) :is(input, select) { background: transparent !important; border-color: transparent !important; appearance: none; -webkit-appearance: none; padding-inline: 4px; }
-@media (max-width: 760px) { .ed-paie .pay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .ed-paie .pay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ed-paie > h2 { flex-wrap: wrap; }   /* (1.390.428) son bouton passe dessous quand il ne tient pas à côté */
+}
 .ed-frise li.partiel .rond { border: 1.5px solid var(--sb-ambre); color: var(--sb-ambre-texte); background: var(--sb-ambre-doux); }
 .ed-frise li.partiel .ed-fr-txt span { color: var(--sb-ambre-texte); }
 .ed-paie table.ed-paie-t { border: 0; box-shadow: none; background: none; border-radius: 0; }
@@ -842,6 +845,8 @@
 .editor.charte .ed-gauche > .banner.lock-banner, .editor.charte .ed-gauche > #accord-banner > .banner { margin: 0; }
 /* Une adresse longue dans la frise se coupe proprement (…) au lieu de se casser au milieu d'un mot ; elle se lit au survol. */
 .ed-frise .ed-fr-txt .ed-fr-adr { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+/* (1.390.428) Au téléphone l'adresse s'écrit entière, sur deux lignes : une seule ligne élargissait toute la facture (423 points pour 390). */
+@media (max-width: 760px) { .ed-frise .ed-fr-txt .ed-fr-adr { overflow: visible; white-space: normal; overflow-wrap: anywhere; } }
 /* Le bandeau d'une pièce émise garde son bouton au bout, même dans la colonne de gauche. */
 .editor.charte .ed-gauche > .banner.lock-banner > span:first-of-type { flex: 1 1 0; min-width: 0; }
 /* Le rôle de qui regarde une pièce émise (maquette « vue par un commercial ») */
@@ -903,14 +908,18 @@
 /* (1.357.8) La pièce d'achat enregistrée lit ses lignes comme la facture émise, au téléphone : la grille du formulaire cède sa
    place à la liste, et une rangée qu'on ne touche pas (rien à modifier dans un résumé) ne réagit pas au doigt. */
 /* (1.357.8) Au téléphone, la pièce en lecture montre ses lignes en liste (`#ac-tel-l`), comme une facture émise : le tableau
-   empilé se cache. Le sélecteur porte le même `:has(> #b-lines)` que celui de telephone.css qui l'empile (un id compte dans
-   la priorité d'un :has) : sans lui, le tableau restait affiché au-dessus de la liste. */
-@media (max-width: 760px) { .buy-editor.lecture table.buy-lines, .buy-editor.lecture table.buy-lines:has(> #b-lines) { display: none; } }
+   se cache. (1.390.430) Et à la saisie aussi : on touche la ligne, sa feuille monte du bas, comme sur une facture. */
+@media (max-width: 760px) { .buy-editor table.ac-grille { display: none; } }
+.ed-tel-l .t-l small.ok { color: var(--sb-sarcelle-texte); }
+.ed-tel-l .t-l small.warn-text { color: var(--sb-ambre-texte); font-weight: 600; }
+.t-feuille .tf-ch[hidden] { display: none; }
+.t-feuille .tf-ch .tf-autre[data-tf-lot], .t-feuille .tf-ch .tf-autre[data-tf-per] { text-align: start; font-weight: 500; }
+.t-feuille .lu-douteux { background: var(--sb-ambre-doux) !important; border-color: var(--sb-ambre) !important; }
 .ed-tel-l div.t-l { cursor: default; }
 .ed-tel-l div.t-l:active { background: none; }
 .ed-tel-l .t-l:active { background: var(--sb-doux); }
 .ed-tel-l .t-l b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-.ed-tel-l .t-l small { color: var(--sb-gris-2); font-size: 12px; grid-column: 1; }
+.ed-tel-l .t-l small { color: var(--sb-gris-2); font-size: 12px; grid-column: 1 / -1; }
 .ed-tel-l .t-l .m { text-align: right; font-weight: 700; white-space: nowrap; }
 .ed-tel-l .t-titre { display: block; width: 100%; min-height: 44px; padding: 9px 12px; background: var(--sb-survol); color: inherit; font: inherit; font-weight: 650; font-size: 13px; text-align: left;
   border: 0; border-top: 1px solid var(--sb-trait); cursor: pointer; }
@@ -939,7 +948,7 @@
 .t-feuille input[readonly] { background: var(--sb-survol); }
 .t-feuille .pas { display: flex; align-items: center; gap: 4px; }
 .t-feuille .pas button { width: 44px; height: 44px; border-radius: 11px; border: 1px solid var(--sb-trait-fort); background: var(--sb-papier); font-size: 20px; color: inherit; cursor: pointer; }
-.t-feuille .pas input { width: 60px; height: 44px; border: 0; background: none; text-align: center; font: inherit; font-size: 18px; font-weight: 700; color: inherit; -moz-appearance: textfield; }
+.t-feuille .pas input { width: 84px; height: 44px; border: 0; background: none; text-align: center; font: inherit; font-size: 18px; font-weight: 700; color: inherit; -moz-appearance: textfield; }
 .t-feuille .pas input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .t-feuille .choix-t { display: flex; flex-wrap: wrap; gap: 6px; }
 .t-feuille .choix-t button { flex: 1; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; border-radius: 9px;
@@ -952,6 +961,10 @@
 .t-feuille .tf-tot #tf-rond { grid-column: 1 / -1; text-align: start; }
 .t-feuille .tf-tot .lien { min-height: 32px; }
 .t-feuille .tf-pied { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+/* (1.390.430) Sur un petit téléphone, la feuille est plus haute que l'écran : « Valider » reste au bas pendant qu'on la parcourt. */
+.t-feuille > .tf-pied:last-child { --sous: calc(24px + env(safe-area-inset-bottom, 0px)); position: sticky; bottom: calc(-1 * var(--sous)); z-index: 2;
+  margin: 0 -16px calc(-1 * var(--sous)); padding: 8px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--sb-papier); box-shadow: 0 -10px 10px var(--sb-papier); }
+.t-feuille .sugg-pop { left: 0; right: 0; min-width: 0; max-width: none; z-index: 3; }   /* jamais plus large que sa case */
 .t-feuille .tf-pied .btn { height: 48px; justify-content: center; border-radius: 13px; }
 .t-feuille .tf-q { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border-radius: 11px; border: 1.5px solid var(--sb-sarcelle);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--sb-sarcelle) 14%, transparent); background: var(--sb-papier); color: var(--sb-gris-2); }
@@ -971,6 +984,76 @@
 /* (1.155.0, maquette « FODEC ») La colonne FODEC : une case par ligne, chez une entreprise qui fabrique. */
 .ed-lignes.fodec table.ed-grille > thead > tr, .ed-lignes.fodec table.ed-grille > tbody > tr { grid-template-columns: 22px minmax(140px, 1fr) 54px 84px 88px 58px 58px 44px 96px 30px; column-gap: 6px; }
 .ed-lignes.fodec.sans-tva table.ed-grille > thead > tr, .ed-lignes.fodec.sans-tva table.ed-grille > tbody > tr { grid-template-columns: 22px minmax(140px, 1fr) 54px 84px 88px 58px 44px 96px 30px; }
+/* (1.390.430) Couché, les totaux à côté : quatre cases de règlement n'avaient plus la place de « 14 672,103 ». */
+@media (min-width: 1121px) and (max-width: 1400px) and (pointer: coarse) { .editor.charte :is(.pay-grid:has(> :nth-child(4):last-child), #cf-head.grid-3) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 761px) and (max-width: 800px) and (pointer: coarse) { .editor.charte .pay-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* (1.390.430) À la tablette, la rangée unique ne laissait que 70 à 130 px au nom de l'article : la quantité le couvrait, et le
+   tableau sortait de sa carte. Quand le CADRE des lignes est étroit (l'écran tenu debout, ou couché avec les totaux à côté),
+   le nom prend toute la largeur avec le total au bout, et les chiffres passent dessous, sous des titres rangés de même.
+   Au doigt seulement : la saisie à la souris ne bouge pas. */
+@media (min-width: 761px) and (pointer: coarse) {
+  /* La date se lit en entier (« 25/12/2026 » était coupée), et l'objet passe dessous quand il n'aurait plus sa place ; la
+     recherche d'un article garde une vraie largeur, « Modèle » et « Calculer les prix… » passent dessous. */
+  .editor.charte .ed-ligne3 { display: flex; flex-wrap: wrap; }
+  .editor.charte .ed-ligne3 > * { flex: 1 1 168px; min-width: 0; }
+  .editor.charte .ed-ligne3 > :last-child { flex: 3 1 260px; }
+  .editor.charte .ed-outils { flex-wrap: wrap; }
+  .editor.charte .ed-outils .ed-ajout { flex-basis: 300px; }
+  .buy-editor.charte .ac-ligne4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Le chiffre écrit par-dessus sa case a la hauteur de la case au doigt (44) : il était posé plus haut que l'unité. */
+  .editor.charte .ed-lignes table.ed-grille .num-vue { height: 44px; }
+  @container (max-width: 760px) {
+    .editor.charte .ed-lignes table.ed-grille > thead > tr, .editor.charte .ed-lignes table.ed-grille > tbody > tr:not(.ed-titre-l) {
+      grid-template-columns: 22px repeat(12, minmax(0, 1fr)) 30px; column-gap: 6px; row-gap: 6px; }
+    .editor.charte .ed-lignes table.ed-grille tr:not(.ed-titre-l) > * { grid-row: 2; }
+    .editor.charte .ed-lignes table.ed-grille tr:not(.ed-titre-l) > .c-prise { grid-area: 1 / 1 / span 2; }
+    .editor.charte .ed-lignes table.ed-grille tr:not(.ed-titre-l) > :nth-child(2) { grid-area: 1 / 2 / auto / span 9; }
+    .editor.charte .ed-lignes table.ed-grille tr:not(.ed-titre-l) > :nth-child(3) { grid-column: 2 / span 2; }
+    .editor.charte .ed-lignes table.ed-grille tr:not(.ed-titre-l) > :nth-child(4) { grid-column: 4 / span 3; }
+    .editor.charte .ed-lignes table.ed-grille tr:not(.ed-titre-l) > :nth-child(5) { grid-column: 7 / span 3; }
+    .editor.charte .ed-lignes table.ed-grille tr:not(.ed-titre-l) > :nth-child(6) { grid-column: 10 / span 2; }
+    .editor.charte .ed-lignes table.ed-grille tr:not(.ed-titre-l) > :nth-child(7) { grid-column: 12 / span 2; }
+    .editor.charte .ed-lignes.sans-tva table.ed-grille tr:not(.ed-titre-l) > :nth-child(3) { grid-column: 2 / span 3; }
+    .editor.charte .ed-lignes.sans-tva table.ed-grille tr:not(.ed-titre-l) > :nth-child(4) { grid-column: 5 / span 3; }
+    .editor.charte .ed-lignes.sans-tva table.ed-grille tr:not(.ed-titre-l) > :nth-child(5) { grid-column: 8 / span 3; }
+    .editor.charte .ed-lignes.sans-tva table.ed-grille tr:not(.ed-titre-l) > :nth-child(6) { grid-column: 11 / span 3; }
+    .editor.charte .ed-lignes.fodec table.ed-grille tr:not(.ed-titre-l) > :nth-child(3) { grid-column: 2 / span 2; }
+    .editor.charte .ed-lignes.fodec table.ed-grille tr:not(.ed-titre-l) > :nth-child(4) { grid-column: 4 / span 2; }
+    .editor.charte .ed-lignes.fodec table.ed-grille tr:not(.ed-titre-l) > :nth-child(5) { grid-column: 6 / span 3; }
+    .editor.charte .ed-lignes.fodec table.ed-grille tr:not(.ed-titre-l) > :nth-child(6) { grid-column: 9 / span 2; }
+    .editor.charte .ed-lignes.fodec:not(.sans-tva) table.ed-grille tr:not(.ed-titre-l) > :nth-child(7) { grid-column: 11 / span 2; }
+    .editor.charte .ed-lignes.fodec table.ed-grille tr:not(.ed-titre-l) > .c-fodec { grid-column: 13 / span 1; }
+    .editor.charte .ed-lignes.fodec.sans-tva table.ed-grille tr:not(.ed-titre-l) > .c-fodec { grid-column: 11 / span 3; }
+    .editor.charte .ed-lignes table.ed-grille tr:not(.ed-titre-l) > :nth-last-child(2) { grid-area: 1 / 11 / auto / span 3; }
+    .editor.charte .ed-lignes table.ed-grille tr:not(.ed-titre-l) > :last-child { grid-area: 1 / 14; }
+    .editor.charte .ed-lignes table.ed-grille td.total small { white-space: normal; }
+    /* Un titre de chiffre se pose au début de sa case : au bout, « Qté » touchait « Unité ». */
+    .editor.charte .ed-lignes table.ed-grille > thead > tr > :not(:nth-last-child(2)) { text-align: start; }
+  }
+  /* Les lignes d'un achat, d'une commande et d'une demande de prix, rangées de même, et plus tôt : à 850 points, leur rangée unique
+     coupait « 1 200 » (la destination et la TVA à récupérer y ont leur colonne). */
+  @container (max-width: 900px) {
+    .buy-editor.charte .lignes-cadre > table.buy-lines > thead > tr > :not(:nth-last-child(2)) { text-align: start; }
+    .buy-editor .lignes-cadre > table.buy-lines, .buy-editor .lignes-cadre > table.buy-lines > * { display: block; }
+    .buy-editor .lignes-cadre > table.buy-lines > * > tr { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)) 44px; gap: 6px; align-items: center; padding: 8px 0; }
+    .buy-editor .lignes-cadre > table.buy-lines > tbody > tr + tr { border-top: 1px solid var(--sb-trait); }
+    .buy-editor.charte .lignes-cadre > table.buy-lines > * > tr > * { display: block; width: auto !important; min-width: 0; padding: 0; border: 0; grid-row: 2; }
+    .buy-editor .lignes-cadre > table.buy-lines > * > tr > * > :is(input, select):not([type=checkbox]) { width: 100%; min-width: 0; }
+    .buy-editor .lignes-cadre > table.buy-lines > tbody select[data-k=destination] { height: 34px; }
+    .buy-editor.charte .lignes-cadre > table.buy-lines > * > tr > :nth-child(1) { grid-area: 1 / 1 / auto / span 8; }
+    .buy-editor.charte .lignes-cadre > table.buy-lines > * > tr > :nth-last-child(2) { grid-area: 1 / 9 / auto / span 4; }
+    .buy-editor.charte .lignes-cadre > table.buy-lines > * > tr > :last-child { grid-area: 1 / 13; }
+    .buy-editor .lignes-cadre > table.buy-lines:has(> #b-lines) > * > tr > :nth-child(2) { grid-column: 1 / span 2; }
+    .buy-editor .lignes-cadre > table.buy-lines:has(> #b-lines) > * > tr > :nth-child(3) { grid-column: 3 / span 3; }
+    .buy-editor .lignes-cadre > table.buy-lines:has(> #b-lines) > * > tr > :nth-child(4) { grid-column: 6 / span 2; }
+    .buy-editor .lignes-cadre > table.buy-lines:has(> #b-lines) > * > tr > :nth-child(5) { grid-column: 8 / span 3; }
+    .buy-editor .lignes-cadre > table.buy-lines:has(> #b-lines) > * > tr > :nth-child(6) { grid-column: 11 / span 2; }
+    .buy-editor .lignes-cadre > table.buy-lines:has(> #cf-lines) > * > tr > :nth-child(2) { grid-column: 1 / span 3; }
+    .buy-editor .lignes-cadre > table.buy-lines:has(> #cf-lines) > * > tr > :nth-child(3) { grid-column: 4 / span 3; }
+    .buy-editor .lignes-cadre > table.buy-lines:has(> #cf-lines) > * > tr > :nth-child(4) { grid-column: 7 / span 3; }
+    .buy-editor .lignes-cadre > table.buy-lines:has(> #cf-lines) > * > tr > :nth-child(5) { grid-column: 10 / span 3; }
+  }
+}
 .ed-lignes table.ed-grille .c-fodec { text-align: center; }
 .ed-lignes table.ed-grille td.c-fodec { align-self: start; }
 .ed-lignes table.ed-grille .c-fodec .fodec-oui { font-size: 11px; font-weight: 600; color: var(--sb-encre); }
@@ -1703,6 +1786,7 @@
 /* (27/10/2026, maquette achat « Règlements ») Le titre et son geste sur une ligne ; quatre tuiles ; l'attestation qui s'imprime. */
 .buy-editor .ac-bloc-t { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .buy-editor .ac-bloc-t h2 { margin: 0; }
+@media (max-width: 760px) { .buy-editor .ac-bloc-t { flex-wrap: wrap; } }   /* (1.390.428) « Enregistrer un règlement » sous son titre, jamais hors de la carte */
 .buy-editor .ac-bloc-t .btn { display: inline-flex; align-items: center; gap: 6px; }
 .buy-editor .pay-grid.quatre { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .buy-editor .ac-paie-t { margin-top: 12px; }

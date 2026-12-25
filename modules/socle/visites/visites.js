@@ -932,6 +932,7 @@
   const T_AJOUT = '.t-feuille[aria-label="Ajouter une ligne"]';
   const T_LIGNE = '.t-feuille[aria-label="Modifier la ligne"]';
   const LIGNE_1 = '#lines tr:first-child input[data-k="label"]';
+  const ACHAT_1 = '#b-lines tr:first-child ';
   const montantTape = sel => Number(valeur(sel).replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')) || 0;
   // Les étapes de la fiche se comptent dès le départ (le total « Étape 6 sur 11 » devenait « 7 sur 15 » à l'ouverture
   // de la fiche) : elles s'appliquent dès que la pièce s'édite au doigt, et la TVA seulement si l'entreprise en facture.
@@ -1687,14 +1688,29 @@
         // (essai sur la production) « Les lignes » ne faisait que regarder : en suivant les bulles à la lettre, on arrivait à
         // « Enregistrer », qui répondait « Saisis au moins une ligne avec un montant ». Le guide fait écrire la ligne, puis
         // son prix, avant de montrer où elle va.
-        { cible: '#b-lines tr:first-child input[data-k="label"]', cote: 'dessus', faire: 'valeur',
-          titre: 'Ce que tu as acheté', texte: 'Une ligne par article ou par service, tel qu\'il est écrit sur la facture du fournisseur.',
+        // (1.390.430) Au téléphone, la première ligne attend déjà : on la touche, et sa feuille monte du bas.
+        { si: auDoigt, cible: '#ac-tel-l [data-ac-l="0"]', cote: 'dessus', faire: 'clic', titre: 'La première ligne',
+          texte: 'Une ligne par article ou par service. Touche-la : une feuille monte du bas de l\'écran pour l\'écrire.',
+          action: 'Touche la ligne <b>« Ce que tu as acheté »</b>.', fait: () => !!$(T_LIGNE) || !!valeur(ACHAT_1 + 'input[data-k="label"]'), essai: { clic: true } },
+        { si: auDoigt, cible: T_LIGNE + ' [data-tf-nom]', cote: 'dessous', faire: 'valeur',
+          titre: 'Ce que tu as acheté', texte: 'Tel qu\'il est écrit sur la facture du fournisseur. SkanFact te propose ce qui ressemble dans ton catalogue.',
           action: 'Tape ce que tu as acheté.', essai: { taper: 'Cartons de lait' } },
-        { cible: '#b-lines tr:first-child input[data-k="unitPrice"]', cote: 'dessus', faire: 'valeur',
+        { si: auDoigt, cible: T_LIGNE + ' [data-tf="unitPrice"]', cote: 'dessus', faire: 'valeur',
+          titre: 'Son prix', texte: 'Le prix unitaire <b>hors taxes</b>, tel qu\'il est écrit sur la facture ; la quantité est juste au-dessus. La TVA se calcule toute seule avec le taux de la ligne.',
+          action: 'Tape le prix hors taxes.', fait: () => montantTape(T_LIGNE + ' [data-tf="unitPrice"]') > 0, essai: { taper: '23,450' } },
+        { si: auDoigt, cible: T_LIGNE + ' [data-tf-dest]', zone: T_LIGNE + ' .tf-ch:has([data-tf-dest])', cote: 'dessus', titre: 'Où ça va',
+          texte: 'Une <b>charge</b> (ce que tu consommes), du <b>stock</b> (ce que tu revends) ou une <b>immobilisation</b> (ce que tu gardes plusieurs années). La TVA de la ligne est récupérable, sauf si tu réponds « Non » juste dessous.' },
+        { si: auDoigt, cible: T_LIGNE + ' [data-tf-ok]', cote: 'dessus', faire: 'clic', titre: 'Valider la ligne',
+          texte: 'La ligne rejoint l\'achat. Touche-la plus tard pour la changer, ou ajoute la suivante avec « + Ligne libre ».',
+          action: 'Touche <b>« Valider »</b>.', fait: () => !$(T_LIGNE) && !!valeur(ACHAT_1 + 'input[data-k="label"]'), essai: { clic: true } },
+        auBureau({ cible: ACHAT_1 + 'input[data-k="label"]', cote: 'dessus', faire: 'valeur',
+          titre: 'Ce que tu as acheté', texte: 'Une ligne par article ou par service, tel qu\'il est écrit sur la facture du fournisseur.',
+          action: 'Tape ce que tu as acheté.', essai: { taper: 'Cartons de lait' } }),
+        auBureau({ cible: ACHAT_1 + 'input[data-k="unitPrice"]', cote: 'dessus', faire: 'valeur',
           titre: 'Son prix', texte: 'Le prix unitaire <b>hors taxes</b>, tel qu\'il est écrit sur la facture ; la quantité est juste à côté. La TVA se calcule toute seule avec le taux de la ligne.',
-          action: 'Tape le prix hors taxes.', fait: () => montantTape('#b-lines tr:first-child input[data-k="unitPrice"]') > 0, essai: { taper: '23,450' } },
-        { cible: ['#b-lines tr:first-child select[data-k="destination"]', '#b-lines tr:first-child'], cote: 'dessus', titre: 'Où ça va',
-          texte: 'Une <b>charge</b> (ce que tu consommes), du <b>stock</b> (ce que tu revends) ou une <b>immobilisation</b> (ce que tu gardes plusieurs années). La TVA de chaque ligne est récupérable, sauf si tu décoches sa case.' },
+          action: 'Tape le prix hors taxes.', fait: () => montantTape(ACHAT_1 + 'input[data-k="unitPrice"]') > 0, essai: { taper: '23,450' } }),
+        auBureau({ cible: [ACHAT_1 + 'select[data-k="destination"]', '#b-lines tr:first-child'], cote: 'dessus', titre: 'Où ça va',
+          texte: 'Une <b>charge</b> (ce que tu consommes), du <b>stock</b> (ce que tu revends) ou une <b>immobilisation</b> (ce que tu gardes plusieurs années). La TVA de chaque ligne est récupérable, sauf si tu décoches sa case.' }),
         { cible: '#save', cote: 'dessous', faire: 'clic', titre: 'Enregistrer', texte: 'Tant qu\'elle n\'est pas enregistrée, elle ne compte nulle part.',
           action: 'Clique sur <b>« Enregistrer »</b>.', fait: () => /^#\/achat\/(?!new)/.test(hash()), essai: { clic: true } }
       ]

@@ -1527,7 +1527,7 @@ window.SkanCaisse = function (o) {
               <button type="button" class="ct-ligne-nom" data-nom="${i}" aria-label="${h(l.label)} : remise sur cette ligne"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} ${mesure}${Number(l.discount) ? ` · <em>remise ${pct(l.discount)} %</em>` : ''}${l.prixSource === 'promo' ? ` · <em>${h(l.prixListe || 'promotion')}</em>, au lieu de ${C.money(C.prixUnitaireTtc(l, C.computeTotals({ type: 'facture', applyStamp: false, prixTtc: true, lines: [{ ...l, unitPrice: l.prixAvant }] }, company()).lines[0].ttc), cur)}` : l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}${prixGarde(l) ? ' · prix gardé, il vient de changer' : ''}</small>${manqueIci(l)}</button>
               <div class="ct-pas"><button type="button" data-moins="${i}" aria-label="Un ${h(l.label)} de moins">−</button><button type="button" class="ct-qte${pct(l.qty).length > 3 ? ' long' : ''}" data-qte="${i}" aria-label="Quantité de ${h(l.label)} : ${pct(l.qty)}, à toucher pour la taper">${pct(l.qty)}</button><button type="button" data-plus="${i}" aria-label="Un ${h(l.label)} de plus">+</button></div>
               <b class="ct-ligne-total">${C.money(tl.ttc, cur)}</b></div>`;
-          }).join('') : `<div class="ct-vide">${ICONES.scan}${s.echange ? `<b>Que prend-il à la place ? ${info('cs.echange')}</b><span>L'article repris lui donne ${C.money(s.echange.montant, cur)} : scanne ou touche ce qu'il choisit.</span>` : '<b>Le ticket est vide</b><span>Scanne un article, ou touche-le à gauche : il s\'ajoute ici.</span>'}</div>`}${(s.cherchees || []).filter(x => x.ticket === s.panier).map(x => `<p class="ct-cherchee" role="status">Je cherche « ${h(x.q)} »…</p>`).join('')}</div>
+          }).join('') : `<div class="ct-vide">${ICONES.scan}${s.echange ? `<b>Que prend-il à la place ? ${info('cs.echange')}</b><span>L'article repris lui donne ${C.money(s.echange.montant, cur)} : scanne ou touche ce qu'il choisit.</span>` : '<b>Le ticket est vide</b><span>Scanne ou touche un article : il s\'ajoute ici.</span>'}</div>`}${(s.cherchees || []).filter(x => x.ticket === s.panier).map(x => `<p class="ct-cherchee" role="status">Je cherche « ${h(x.q)} »…</p>`).join('')}</div>
           <div class="ct-ticket-pied">
             <div class="ct-gestes-ticket">
               <button type="button" class="ct-bouton" id="cs-remise-bouton" ${s.panier.length ? '' : 'disabled'}>${s.remise ? `Remise ${h(String(s.remise).replace('.', ','))} %` : '% Remise'}</button>
@@ -1536,10 +1536,10 @@ window.SkanCaisse = function (o) {
             <div class="ct-sous" id="cs-ligne-remise"${tSans.discount ? '' : ' style="visibility:hidden" aria-hidden="true"'}><span>Remise ${h(String(s.remise || '0').replace('.', ','))} %</span><span>− ${C.money(tSans.remiseTtc, cur)}</span></div>
             ${fid ? `<div class="ct-sous ct-fidelite" id="cs-fidelite"><span>Fidélité ${info('cs.fidelite')} : ${h(pl(Math.max(0, fid.solde - (rec ? rec.points : 0)), 'point'))}${rec ? `, ${rec.points} utilisés` : ''}</span>${rec ? `<b>− ${C.money(C.round3(tSans.netToPay - t.netToPay), cur)}</b><button type="button" id="cs-fid-retirer" aria-label="Retirer la récompense">×</button>` : ''}${encore ? `<button type="button" class="ct-fid-prendre" id="cs-fid-prendre">− ${C.money(fid.valeur, cur)} pour ${fid.seuil} points</button>` : ''}</div>` : ''}
             <div class="ct-sous"><span>${h(pl(nbArticles(), 'article'))}</span><span>dont TVA ${C.money(t.totalVAT, cur)}${t.stamp ? ` · timbre ${C.money(t.stamp, cur)}` : ''}</span></div>
-            <div class="ct-total"><span>Total ${info('cs.ticket')}</span><b id="cs-total">${C.money(t.netToPay, cur)}</b></div>
+            <div class="ct-total"><span>Total ${info('cs.ticket')}</span><b id="cs-total" style="--n:${C.money(t.netToPay, cur).length}">${C.money(t.netToPay, cur)}</b></div>
             ${s.echange ? `<div class="ct-sous ct-echange" id="cs-echange"><span>Article repris, avoir ${h(s.echange.avoir)}</span><b>− ${C.money(s.echange.montant, cur)}</b></div>` : ''}
             <p class="cs-motif" id="cs-motif">${s.panier.length && motif ? h(motifDuRole(motif)) : ''}${s.panier.length && motif && sansCompte && peutComptes() ? ' <button type="button" class="btn btn-sm" id="cs-creer-caisse">Créer la caisse</button>' : ''}</p>
-            <button type="button" class="ct-principal cs-encaisser" id="cs-encaisser" ${motif ? 'disabled' : ''}>${p.couvre && s.panier.length ? (p.aRendre ? `Échanger · rendre ${C.money(p.aRendre, cur)}` : 'Échanger, rien à payer') : `${p.verses.length ? 'Encaisser le reste ·' : 'Encaisser'} ${s.panier.length ? C.money(Math.max(0, t.reste), cur) : ''}`}</button>
+            <button type="button" class="ct-principal cs-encaisser" id="cs-encaisser" ${motif ? 'disabled' : ''}>${p.couvre && s.panier.length ? (p.aRendre ? `Échanger · rendre ${C.money(p.aRendre, cur)}` : 'Échanger, rien à payer') : `Encaisser${p.verses.length ? ' le reste' : ''}${s.panier.length ? `<span class="ct-combien"> ${p.verses.length ? '· ' : ''}${C.money(Math.max(0, t.reste), cur)}</span>` : ''}`}</button>
           </div>`;
         $('#cs-ticket-tirer').onclick = () => { s.ticketOuvert = !s.ticketOuvert; drawTicket(); };
         $('#cs-client-bouton').onclick = choisirClient;
@@ -1592,6 +1592,7 @@ window.SkanCaisse = function (o) {
         // La ligne qu'on vient de scanner reste sous les yeux, même au-delà de ce que la zone montre.
         const z = $('#cs-zone'), tr = s.vise != null && z ? $$('.ct-ligne', z)[s.vise] : null;
         if (tr) { const bas = tr.offsetTop + tr.offsetHeight; if (bas > z.scrollTop + z.clientHeight) z.scrollTop = bas - z.clientHeight; }
+        else if (z && z.clientHeight < 40) z.scrollTop = z.scrollHeight;   // (1.390.429) replié, une seule ligne se lit : la dernière
         s.vise = null;
         garderLaVente();
         ecranClient(s.panier.length ? 'vente' : 'repos');
@@ -1819,7 +1820,7 @@ window.SkanCaisse = function (o) {
           </div>
           <div class="ct-valider-ligne">
             <button type="button" class="ct-bouton" id="cs-partie" disabled>Payer en plusieurs fois</button>
-            <button type="button" class="ct-principal" id="cs-valider">Valider</button>
+            <div class="ct-pied-colle"><button type="button" class="ct-principal" id="cs-valider">Valider</button></div>
           </div>
         </section>
       </div>`;
@@ -1946,7 +1947,7 @@ window.SkanCaisse = function (o) {
       $('#cs-body').innerHTML = `<div class="ct-rendu" id="cs-rendu-ecran"><div class="ct-rendu-contenu">
         <span class="ct-ok">${ICONES.ok}</span>
         <p class="ct-rendu-titre">${credit ? `Sur le compte de ${h(nomDuClient(d.clientId))}` : rendu ? 'Rendre au client' : monnaie ? 'Le compte est juste : rien à rendre' : especes ? 'Encaissé en espèces' : ca.echange ? 'Échange fait : rien à rendre' : plusieurs ? 'Payé en plusieurs fois : rien à rendre' : `Payé par ${h(modeNom.toLowerCase())} : rien à rendre`}</p>
-        ${credit ? `<b class="ct-rendu-montant" id="cs-credit">${C.money(credit, cur)}</b>` : monnaie ? `<b class="ct-rendu-montant" id="cs-a-rendre">${C.money(rendu, cur)}</b>` : `<b class="ct-rendu-montant" id="cs-paye">${C.money(tt.netToPay, cur)}</b>`}
+        ${/* (1.390.429) La taille du montant suit sa longueur : la monnaie à rendre se lit en entier, sur le plus petit écran aussi. */(([id, montant]) => `<b class="ct-rendu-montant" id="${id}" style="--n:${montant.length}">${montant}</b>`)(credit ? ['cs-credit', C.money(credit, cur)] : monnaie ? ['cs-a-rendre', C.money(rendu, cur)] : ['cs-paye', C.money(tt.netToPay, cur)])}
         <p class="ct-rendu-detail">Ticket ${h(d.number)}${d.caisseHorsLigne ? ' (sans réseau : il partira au serveur au retour du réseau)' : ''} · ${plusieurs ? h(versesEnClair(parts)) : especes && ca.recu != null ? `${C.money(ca.recu, cur)} ${ca.echange ? 'de l\'article repris' : 'reçus en espèces'} sur ${C.money(tt.netToPay, cur)}` : `${h(modeNom)} · ${C.money(tt.netToPay, cur)}`}</p>
         ${ca.fidelite && ca.fidelite.solde != null ? `<p class="ct-rendu-detail" id="cs-points">${ca.fidelite.gagnes ? `+${h(pl(ca.fidelite.gagnes, 'point'))} : ` : ''}${h(d.clientId ? nomDuClient(d.clientId) : '')} a maintenant <b>${h(pl(ca.fidelite.solde, 'point'))}</b></p>` : ''}
         <div class="ct-rendu-gestes">
@@ -1954,14 +1955,14 @@ window.SkanCaisse = function (o) {
           <button type="button" class="ct-bouton" id="cs-voir-ticket">Voir le ticket</button>
           <button type="button" class="ct-bouton" id="cs-facture">${factureDe(d) ? 'Voir la facture' : 'Faire la facture'}</button>
         </div>
-        <button type="button" class="ct-principal" id="cs-nouvelle">Nouvelle vente</button>
+        <div class="ct-pied-colle"><button type="button" class="ct-principal" id="cs-nouvelle">Nouvelle vente</button></div>
         <p class="ct-aide">Scanner l'article suivant commence aussi la vente suivante.</p>
       </div></div>`;
       $('#cs-print-last').onclick = () => imprimerTicketDe(d);
       $('#cs-voir-ticket').onclick = () => ticketApercu(d);
       $('#cs-facture').onclick = () => void facturer(d);
       $('#cs-nouvelle').onclick = () => { s.ecran = 'vente'; drawVendre(); scan(); suivre(); };
-      $('#cs-nouvelle').focus();
+      $('#cs-nouvelle').focus({ preventScroll: true });   // (1.390.429) au téléphone, le bouton visé faisait glisser la monnaie à rendre hors de l'écran
       ecranClient('merci', { total: C.money(tt.netToPay, cur), recu: especes && ca.recu != null ? C.money(ca.recu, cur) : '', rendu: rendu ? C.money(rendu, cur) : '', numero: d.number, mode: modeNom });
     };
     const scan = () => { const i = $('#cs-scan'); if (i) i.focus(); };

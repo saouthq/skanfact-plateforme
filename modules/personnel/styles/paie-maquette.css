@@ -1355,7 +1355,7 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 /* (1.267.0) Au téléphone, les sept jours tiennent sur une ligne (44 px chacun au moins) ; les flèches passent dessous, aux deux bouts
    (vu à 390 px : « sam. » et la flèche tombaient seuls à la ligne). Le toucher ne laisse pas de voile bleu sur la ligne. */
 @media (max-width: 760px) {
-  .pm .ptj-nav { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 4px; flex-wrap: nowrap; }
+  .pm .ptj-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; flex-wrap: nowrap; }   /* (1.390.428) 40 points par jour sur un écran de 320 */
   .pm .ptj-nav .ptj-d { width: auto; min-width: 0; }
   .pm .ptj-nav #ptj-prec { grid-row: 2; grid-column: 1; }
   .pm .ptj-nav #ptj-suiv { grid-row: 2; grid-column: 7; justify-self: end; }
@@ -1477,7 +1477,7 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm .ptj-eqc { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--trait); border-radius: 12px; background: var(--papier-2); }
 @media (max-width: 760px) {
   /* (1.259.0) La journée au téléphone : une carte par salarié ; un nom touché ouvre ses choix en grand. */
-  .pm .ptj-nav .ptj-d { width: 46px; }
+  .pm .ptj-nav .ptj-d { width: auto; padding-inline: 2px; }
   /* (1.267.0) « Aujourd'hui » s'ouvre sur la journée : au doigt, ses flèches et chaque ligne font 44 points. */
   .pm .ptj-nav .pt-nav-b { width: 44px; height: 44px; }
   .pm .ptj-nav .ptj-d i { font-size: 0; }
@@ -1535,7 +1535,7 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 /* (1.267.0) La paie refaite (maquette docs/maquettes/paie-v2.html) : « Aujourd'hui » en deux colonnes et ses quatre gestes,
    « Le mois » en quatre étapes qu'on clique, l'étape « Payer ». */
 .pm .pa-auj { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.pm .pa-auj-g, .pm .pa-auj-d { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.pm .pa-auj-g, .pm .pa-auj-d { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; align-content: start; }
 .pm .pa-auj-d > *, .pm .pa-auj-g > * { margin: 0; }
 .pm .pa-gestes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .pm .pa-geste { border: 1px solid var(--trait); background: var(--papier); border-radius: 12px; padding: 12px; text-align: left; display: grid; gap: 4px; box-shadow: var(--ombre); cursor: pointer; font: inherit; color: inherit; }

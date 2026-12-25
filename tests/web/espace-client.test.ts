@@ -177,6 +177,22 @@ describe('l\'espace client, à la souris', () => {
       .toBe(net(`Avoir AVO-2026-001 Date : 10/10/2026 Échéance : — Montant : 536,095 DT Voir
         FAC-2026-001 Payé : 200,000 DT · Avoirs : 536,095 DT Date : 01/10/2026 Échéance : 31/10/2026 Montant : 1 073,190 DT Payée en partie Ouverte`));
     await t.screenshot({ path: path.join(PHOTOS, 'espace-5-telephone.png') });
+    // (1.390.428) Sur le plus petit téléphone, avec un montant à six chiffres : le chiffre entier, à côté de son bouton, jamais dessous.
+    await t.setViewportSize({ width: 320, height: 568 });
+    const marges = await t.evaluate(() => [...document.querySelectorAll('table.pieces tr')].filter((l) => l.querySelector('td.m') && l.querySelector('td.g button')).map((l) => {
+      const m = l.querySelector('td.m') as HTMLElement, b = l.querySelector('td.g button') as HTMLElement, r = document.createRange();
+      const fin = document.createTreeWalker(m, NodeFilter.SHOW_TEXT); let n: Node | null = null; for (let x = fin.nextNode(); x; x = fin.nextNode()) if (/\d/.test(x.textContent ?? '')) n = x;
+      if (!n) return -999;
+      n.textContent = (n.textContent ?? '').replace(/[\d\u00a0\u202f ]+,\d{3}/, ' 126\u202f407,750');
+      r.selectNodeContents(m);
+      return Math.round(b.getBoundingClientRect().left - r.getBoundingClientRect().right);
+    }));
+    await t.locator('table.pieces').scrollIntoViewIfNeeded();
+    await t.screenshot({ path: path.join(PHOTOS, 'espace-5-petit.png') });
+    expect(marges.length).toBe(2);
+    expect(Math.min(...marges)).toBeGreaterThanOrEqual(6);
+    expect(await t.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await t.setViewportSize({ width: 390, height: 844 });
     // Ce qui est dû se lit en premier : son montant est le plus grand texte de la page, au-dessus du nom de l'entreprise
     // (1.86.0, l'espace dans la DA).
     const tailles = await t.evaluate(() => {

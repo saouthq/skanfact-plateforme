@@ -8406,8 +8406,9 @@ prouver "le montant payé d'une dépense sans effet" modules/socle/ecrans/entrep
 prouver "le hors taxes d'une dépense qui ne suit pas le taux choisi" modules/socle/ecrans/entreprise/app-1.js \
   "if (e.target.matches('select[data-k=vatRate]')) appliquerTtc();" "if (false) appliquerTtc();" \
   "$KD3"
-prouver "le montant payé qui reste affiché sous un hors taxes tapé à la main" modules/socle/ecrans/entreprise/app-1.js \
-  "if (e.target.matches('input[data-k=unitPrice]') && \$('#b-ttc')) { \$('#b-ttc').value = '';" "if (false) { \$('#b-ttc').value = '';" \
+prouver $'le montant payé qui reste affiché sous un hors taxes tapé à la main' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (e.target.matches(\'input[data-k=unitPrice]\')) prixALaMain();' \
+  $'if (false) prixALaMain();' \
   "$KD3"
 prouver "l'avoir d'une facture payée sans « Rembourser … au client »" modules/socle/ecrans/entreprise/app-1.js \
   "      if (bf && bf.remaining < -0.0005) {" "      if (false) {" \
@@ -18235,12 +18236,14 @@ prouver 'la monnaie à rendre coupée au téléphone (« 16,70… »)' web/publi
 # (1.289.0) « « Envoyer au comptable… » poussé hors de l'écran » retirée : la règle double celle de la ligne 59 du même
 # fichier (.inline { flex-wrap: wrap; }) ; l'une sans l'autre, rien ne change.
 
-prouver 'au téléphone, l'\''en-tête des lignes d'\''achat qui pose « Qté » trois rangs au-dessus du 3' web/public/plateforme/telephone.css \
-  '    table.buy-lines:has(> #b-lines) > thead, table.buy-lines:has(> #orf-lines) > thead { display: none; }' '    table.buy-lines:has(> #b-lines) > thead, table.buy-lines:has(> #orf-lines) > thead { }' \
-  'les lignes d'\''un achat et d'\''une photo relue au téléphone : la désignation, puis prix, TVA et total dans l'\''écran'
-prouver 'au téléphone, la quantité d'\''une ligne d'\''achat sans son titre' web/public/plateforme/telephone.css \
-  "    :is(#b-lines, #orf-lines) > tr > td:nth-child(2)::before { content: 'Qté'; }" "    :is(#b-lines, #orf-lines) > tr > td:nth-child(2)::before { }" \
-  'les lignes d'\''un achat et d'\''une photo relue au téléphone : la désignation, puis prix, TVA et total dans l'\''écran'
+prouver $'au téléphone, l\'en-tête des lignes d\'achat qui pose « Qté » trois rangs au-dessus du 3' web/public/plateforme/telephone.css \
+  $'    table.buy-lines:has(> #orf-lines) > thead { display: none; }' \
+  $'    table.buy-lines:has(> #orf-lines) > thead { }' \
+  $'les lignes d\'un achat et d\'une photo relue au téléphone : la désignation, puis prix, TVA et total dans l\'écran'
+prouver $'au téléphone, la quantité d\'une ligne d\'achat sans son titre' web/public/plateforme/telephone.css \
+  $'    #orf-lines > tr > td:nth-child(2)::before { content: \'Qté\'; }' \
+  $'    #orf-lines > tr > td:nth-child(2)::before { }' \
+  $'les lignes d\'un achat et d\'une photo relue au téléphone : la désignation, puis prix, TVA et total dans l\'écran'
 
 prouver 'au clavier, les cases d'\''une ligne qu'\''un lecteur d'\''écran ne nomme pas' web/public/plateforme/telephone.js \
   '  function demarrer() { suivre(); apercuEnGrand(); suivreLesLignes(); }' '  function demarrer() { suivre(); apercuEnGrand(); }' \
@@ -28512,10 +28515,10 @@ prouver 'resume-achat 1.357.8 c : « Nouvelle affaire » de la bulle du résumé
   '$('"'"'#pop-aff-nv'"'"', pop).onclick = () => { const nom = $('"'"'#pop-aff-q'"'"', pop).value.trim();' \
   '$('"'"'#pop-aff-nv'"'"', pop).onclick = () => { if (pop) return; const nom = $('"'"'#pop-aff-q'"'"', pop).value.trim();' \
   'Sarra relit PK-2611-07 : l'"'"'écriture au brouillard puis validée par Leila, la frise qui le suit, l'"'"'affaire rangée et retirée, et les lignes au téléphone'
-prouver 'resume-achat 1.357.8 d : au téléphone le tableau empilé des lignes reste au-dessus de la liste (le :has de telephone.css gagne)' web/public/plateforme/piece.css \
-  '.buy-editor.lecture table.buy-lines, .buy-editor.lecture table.buy-lines:has(> #b-lines) { display: none; }' \
-  '.buy-editor.lecture table.buy-lines { display: none; }' \
-  'Sarra relit PK-2611-07 : l'"'"'écriture au brouillard puis validée par Leila, la frise qui le suit, l'"'"'affaire rangée et retirée, et les lignes au téléphone'
+prouver $'resume-achat 1.357.8 d : au téléphone le tableau empilé des lignes reste au-dessus de la liste (le :has de telephone.css gagne)' web/public/plateforme/piece.css \
+  $'@media (max-width: 760px) { .buy-editor table.ac-grille { display: none; } }' \
+  $'' \
+  $'Sarra relit PK-2611-07 : l\'écriture au brouillard puis validée par Leila, la frise qui le suit, l\'affaire rangée et retirée, et les lignes au téléphone'
 prouver 'resume-achat 1.357.8 e : une affaire sans client se dit « — · en cours »' modules/socle/ecrans/entreprise/app-1.js \
   'const cl = p.clientId ? clientName(p.clientId) : '"'"''"'"';' \
   'const cl = clientName(p.clientId);' \
@@ -28545,7 +28548,7 @@ prouver 'tva-versee 1.357.9 e : l'"'"'onglet TVA s'"'"'ouvre sur le mois en cour
   'if (false && !comptaState.moisChoisi && year === C.today().slice(0, 4)' \
   'Sarra verse la TVA d'"'"'octobre déclarée par Leila : le montant, le geste, le mouvement, l'"'"'écriture du cabinet et son étape'
 prouver 'rouge 1.357.8 b : « Ranger dans une affaire » fait 15 points de haut au téléphone' web/public/plateforme/telephone.css \
-  '.lp-ligne .lien-fl { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }' \
+  '.lp-ligne .lien-fl { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; white-space: normal; text-align: start; }' \
   '.lp-ligne .lien-fl { }' \
   'les pages du quotidien de la v10, sur un téléphone et un ordinateur : aucune ne défile de côté, rien ne sort de l'"'"'écran, et au doigt tout se touche'
 prouver 'L11 1.357.9 a : le mode caisse posé avant sa feuille efface les barres de la page d'"'"'attente' modules/socle/ecrans/entreprise/app-1.js \
@@ -28614,9 +28617,9 @@ prouver $'achat en euros 1.358.1 c : la ligne vide garde 19 % au choix du fourni
   $'' \
   'Sarra achète des moules en France : la ligne part à 0 %, l'"'"'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
 prouver $'achat en euros 1.358.1 d : « + Ligne libre » repart à 19 %' modules/socle/ecrans/entreprise/app-1.js \
-  $'if ($(\'#add-line\')) $(\'#add-line\').onclick = () => { p.lines.push({ label: \'\', qty: 1, unit: \'\', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)),' \
-  $'if ($(\'#add-line\')) $(\'#add-line\').onclick = () => { p.lines.push({ label: \'\', qty: 1, unit: \'\', unitPrice: 0, vatRate: 19,' \
-  'Sarra achète des moules en France : la ligne part à 0 %, l'"'"'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
+  $'const ligneVide = () => ({ label: \'\', qty: 1, unit: \'\', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)),' \
+  $'const ligneVide = () => ({ label: \'\', qty: 1, unit: \'\', unitPrice: 0, vatRate: 19,' \
+  $'Sarra achète des moules en France : la ligne part à 0 %, l\'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
 prouver $'achat en euros 1.358.1 e : « Avant d\'enregistrer » tait la TVA d\'une facture étrangère' modules/socle/ecrans/entreprise/app-1.js \
   $'        const tvaEtrangere = supEtranger && p.kind !== \'avoir\' ? p.lines.filter(l => String(l.label || \'\').trim() && Number(l.vatRate) > 0).length : 0;\n' \
   $'        const tvaEtrangere = 0;\n' \
@@ -36196,8 +36199,8 @@ prouver $'V10YD « Établir les bulletins » s\'ouvre sans bulletin à établir'
 
 # 14/12/2026 — les guides de l'achat et du bien menaient à « Enregistrer » sur une fiche vide (essai guides).
 prouver $'V10YE la facture d\'achat montre ses lignes sans les faire écrire' modules/socle/visites/visites.js \
-  $'        { cible: \'#b-lines tr:first-child input[data-k="label"]\', cote: \'dessus\', faire: \'valeur\',\n          titre: \'Ce que tu as acheté\', texte: \'Une ligne par article ou par service, tel qu\\\'il est écrit sur la facture du fournisseur.\',\n          action: \'Tape ce que tu as acheté.\', essai: { taper: \'Cartons de lait\' } },\n        { cible: \'#b-lines tr:first-child input[data-k="unitPrice"]\', cote: \'dessus\', faire: \'valeur\',\n          titre: \'Son prix\', texte: \'Le prix unitaire <b>hors taxes</b>, tel qu\\\'il est écrit sur la facture ; la quantité est juste à côté. La TVA se calcule toute seule avec le taux de la ligne.\',\n          action: \'Tape le prix hors taxes.\', fait: () => montantTape(\'#b-lines tr:first-child input[data-k="unitPrice"]\') > 0, essai: { taper: \'23,450\' } },\n        { cible: [\'#b-lines tr:first-child select[data-k="destination"]\', \'#b-lines tr:first-child\'], cote: \'dessus\', titre: \'Où ça va\',\n          texte: \'Une <b>charge</b> (ce que tu consommes), du <b>stock</b> (ce que tu revends) ou une <b>immobilisation</b> (ce que tu gardes plusieurs années). La TVA de chaque ligne est récupérable, sauf si tu décoches sa case.\' },\n' \
-  $'        { cible: \'#b-lines tr:first-child, #view table\', cote: \'dessus\', titre: \'Les lignes\',\n          texte: \'Ce que tu as acheté, et <b>où ça va</b> : une charge, du stock ou une immobilisation. La TVA de chaque ligne est récupérable, sauf si tu décoches.\' },\n' \
+  $'        auBureau({ cible: ACHAT_1 + \'input[data-k="label"]\', cote: \'dessus\', faire: \'valeur\',' \
+  $'        auBureau({ si: () => false, cible: ACHAT_1 + \'input[data-k="label"]\', cote: \'dessus\', faire: \'valeur\',' \
   $'la facture d\'achat fait écrire sa ligne'
 
 prouver $'V10YF la fenêtre du règlement passe pour une question posée par-dessus' modules/socle/visites/visites.js \
@@ -38547,7 +38550,10 @@ prouver $'V28ZY — la pièce dit « EUR » d\'une retenue en dinars' modules/so
 # 1.390.389 : ce qu'un plombier tape au doigt, sur son iPhone (docs/telephone.md, « Le plombier »).
 prouver $'V29A — une case au clavier à chiffres se complète au toucher (500 donne 5 000), côté entreprise' modules/socle/ecrans/entreprise/app-1.js $' || el.hasAttribute(\'data-montant\') || el.inputMode === \'decimal\')));' $' || el.hasAttribute(\'data-montant\'))));' $'le clavier à chiffres suffit à la reconnaître'
 prouver $'V29B — une case au clavier à chiffres se complète au toucher, côté cabinet' modules/socle/ecrans/cabinet/app-1.js $'(el.classList.contains(\'num\') || el.inputMode === \'decimal\')' $'(el.classList.contains(\'num\') || false)' $'le clavier à chiffres suffit à la reconnaître'
-prouver $'V29C — la feuille d\'une ligne refait « Valider » sous le doigt : le premier toucher est perdu' modules/socle/ecrans/entreprise/app-1.js $'x.onchange = () => { if (!x.classList.contains(\'champ-faute\')) rafraichir(); };' $'x.onchange = () => { const f = ch(\'.tf-pied\'); f.replaceWith(f.cloneNode(true)); };' $'un prix tapé dans sa case la remplace'
+prouver $'V29C — la feuille d\'une ligne refait « Valider » sous le doigt : le premier toucher est perdu' modules/socle/ecrans/entreprise/app-1.js \
+  $'        x.oninput = () => lireCase(x, prendre, faute);\n        x.onchange = () => { if (!x.classList.contains(\'champ-faute\')) rafraichir(); };' \
+  $'        x.oninput = () => lireCase(x, prendre, faute);\n        x.onchange = () => { const f = ch(\'.tf-pied\'); f.replaceWith(f.cloneNode(true)); };' \
+  $'un prix tapé dans sa case la remplace'
 prouver $'V29D — les cases de la feuille ne disent plus qu\'elles portent un nombre' modules/socle/ecrans/entreprise/app-1.js $'<input type="text" inputmode="decimal" data-montant autocomplete="off" ${attr}' $'<input type="text" autocomplete="off" ${attr}' $'un prix tapé dans sa case la remplace'
 prouver $'V29E — une remise « 5a » s\'affiche 5 et se compte 0' modules/socle/ecrans/entreprise/app-1.js $'comptait 0 (illisible au moment de la lecture, et aucune autre frappe pour se corriger).\n  }, true);' $'comptait 0 (illisible au moment de la lecture, et aucune autre frappe pour se corriger).\n  });' $'une lettre ou un nombre illisible ne se compte pas'
 prouver $'V29F — le nom corrigé d\'une ligne ne se garde pas' modules/socle/ecrans/entreprise/app-1.js $'{ brouillon.label = e.target.value; if (brouillon.label.trim())' $'{ if (e.target.value.trim())' $'la désignation et un titre de section se corrigent au téléphone'
@@ -38664,8 +38670,8 @@ prouver $'V33Q : la base oublie des tickets dans le solde d\'un tiroir' serveur/
 
 # 1.390.391 — les croisements entre les cinq chantiers.
 prouver $'V21P — la feuille d\'une ligne, au téléphone, écrit trois décimales en euros' modules/socle/ecrans/entreprise/app-1.js \
-  $'voile.className = \'t-voile\'; voile.dataset.devise = cur;' \
-  $'voile.className = \'t-voile\';' \
+  $'voile.className = \'t-voile\'; voile.dataset.devise = cur; //' \
+  $'voile.className = \'t-voile\'; //' \
   $'au téléphone, une ligne en euros dit le même prix TTC que le bas de sa feuille'
 prouver $'V21Q — le numéro tapé sur une facture lue se perd quand on touche « Remplir la pièce »' modules/socle/ecrans/entreprise/lecture.js \
   $'numero = tete.number = num.value.trim(); };' \
@@ -39588,8 +39594,8 @@ prouver $'V40P — un nom accentué devient « download »' modules/socle/moteur
 
 # 1.390.395 — ce que les photos des deux lots ont montré (docs/facture-details.md).
 prouver $'V39R — « Prendre 650,001 » disparaît sous le doigt qui l\'appuie' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (tot !== totEcrit) { ch(\'.tf-tot\')' \
-  $'{ ch(\'.tf-tot\')' \
+  $'if (tot !== totEcrit) { ch(\'.tf-tot\').innerHTML = tot; totEcrit = tot; }\n        const voisin' \
+  $'{ ch(\'.tf-tot\').innerHTML = tot; totEcrit = tot; }\n        const voisin' \
   $'650 TTC tapés : la ligne dit qu\'elle fait 649,999 et propose 650,001 ; à l\'ordinateur et au téléphone'
 prouver $'V39S — « Retirer » déborde sur le montant de l\'écart' web/public/plateforme/piece.css \
   $'.ed-paie table.ed-paie-t .row-menu-btn.ico.row-menu-solo { width: auto; padding: 0 8px; }\n' \
@@ -42514,6 +42520,66 @@ prouver $'V82K — au Cabinet, la grille compte 26 jours pour tous' modules/pers
 prouver $'V82L — au Cabinet, un net sans rien de tapé' modules/personnel/ecrans/cabinet/paie.js $': tps && nombreT() == null ? `<b>Net à payer —</b>' $': false ? `<b>Net à payer —</b>' $'un client sur SkanFact : la grille compte'
 prouver $'V82M — un dossier tenu ne dit pas ce que fait un mois complet' modules/personnel/ecrans/cabinet/paie.js $'`${v.brut > 0 ? `Un mois complet (' $'`${false ? `Un mois complet (' $'un dossier tenu : la fiche'
 prouver $'V82N — ce que fait un mois complet sous le bord de la fenêtre' modules/personnel/styles/paie-maquette.css $'.pm #ef > #ef-hint.au-temps { margin-top: -34px; margin-bottom: 34px; }' $'' $'la fiche : « par jour »'
+
+# (1.390.427 à 1.390.429) L'affichage au téléphone et à la tablette : les menus dans l'écran, rien de plus large que lui, la caisse au téléphone.
+prouver $'V81A — « ⋯ » de la caisse s\'ouvre sous son bouton, hors de l\'écran' web/public/plateforme/caisse.css $'  .ct-menu { position: static; }\n' $'' $'la caisse : le menu « ⋯ » et tous ses gestes'
+prouver $'V81B — « ⋯ » de la caisse passe seul à la ligne' web/public/plateforme/caisse.css $'  .ct-tete #cs-moi { max-width: 84px; }' $'' $'la caisse : le menu « ⋯ » et tous ses gestes'
+prouver $'V81C — le menu de la caisse plus haut qu\'un téléphone couché' web/public/plateforme/caisse.css $'max-height: calc(100vh - 72px - var(--poste-bandeau-h, 0px)); max-height: calc(100dvh - 72px - var(--poste-bandeau-h, 0px)); overflow-y: auto; overscroll-behavior: contain; }' $'}' $'la caisse : le menu « ⋯ » et tous ses gestes'
+prouver $'V81D — le menu d\'une ligne plus large qu\'un petit écran' web/public/plateforme/charte.css $'max-width: min(320px, calc(100vw - 16px)); background' $'min-width: 330px; max-width: none; background' $'les menus de l\'entreprise, au téléphone'
+prouver $'V81E — au Cabinet, « ⋯ » de tous les dossiers sort de l\'écran' web/public/plateforme/dossiers.css $'  .cd-page .cd-menu.cd-menu-p, .fd-mw .fd-menu { position: fixed; inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px)) 8px; width: auto; min-width: 0;' $'  .cd-page .cd-menu.cd-menu-p, .fd-mw .fd-menu {' $'les menus du Cabinet, au téléphone'
+prouver $'V81F — au Cabinet, le menu d\'une ligne coupé par le tableau' web/public/plateforme/dossiers.css $'  .cd-page .cd-menu:not(.cd-menu-p), .cd-page .cd-vite .cd-cf { position: fixed; inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px)) 8px; width: auto;' $'  .cd-page .cd-menu:not(.cd-menu-p), .cd-page .cd-vite .cd-cf {' $'les menus du Cabinet, à la tablette'
+prouver $'V81G — au Cabinet, la feuille du bas replacée comme un menu' modules/socle/ecrans/cabinet/app-1.js $'if (mnu && mnu.parentElement && getComputedStyle(mnu).position !== \'fixed\') {' $'if (mnu && mnu.parentElement) {' $'les menus du Cabinet, à la tablette'
+prouver $'V81H — le bandeau de l\'exemple élargit la caisse' web/public/v10/style.css $'  .banner.demo-banner .db-actions .btn:not(.btn-danger) {' $'  .banner.demo-banner .db-actions .btn {' $'les pages de l\'entreprise d\'exemple'
+prouver $'V81I — une carte de l\'aide plus large qu\'un petit écran' web/public/v10/style.css $'minmax(min(300px, 100%), 1fr)); gap: 10px; }' $'minmax(300px, 1fr)); gap: 10px; }' $'les pages du Cabinet, au téléphone'
+prouver $'V81J — la recherche des Réglages plus large qu\'un petit écran' web/public/v10/style.css $'.set-search input[type=search] { min-width: min(320px, 100%);' $'.set-search input[type=search] { min-width: 320px;' $'les pages du Cabinet, au téléphone'
+prouver $'V81K — les comptes du guide sortent de leur carte' web/public/v10/style.css $'@media (max-width: 400px) { .g-hero .g-hero-mesure { gap: 14px; } .g-chiffres { min-width: 0; flex: 1 1 0; } }' $'' $'les pages du Cabinet, au téléphone'
+prouver $'V81L — une adresse longue élargit la facture' web/public/plateforme/piece.css $'@media (max-width: 760px) { .ed-frise .ed-fr-txt .ed-fr-adr { overflow: visible; white-space: normal; overflow-wrap: anywhere; } }' $'' $'les pages de l\'entreprise, au téléphone'
+prouver $'V81M — « Enregistrer un règlement » sort de la carte d\'un achat' web/public/plateforme/piece.css $'@media (max-width: 760px) { .buy-editor .ac-bloc-t { flex-wrap: wrap; } }' $'' $'les pages de l\'entreprise, au téléphone'
+prouver $'V81N — « Rattacher à un achat » élargit la dépense' web/public/plateforme/telephone.css $'min-height: 44px; min-width: 44px; white-space: normal; text-align: start; }' $'min-height: 44px; min-width: 44px; }' $'les pages de l\'entreprise, au téléphone'
+prouver $'V81O — le nom du client d\'un devis sort de sa demi-carte' web/public/plateforme/telephone.css $'@media (max-width: 360px) { table.list.ld-table[data-cartes] > tbody > tr:not(.mois) > td.cl { grid-column: 1 / -1; order: 0; } }' $'' $'les pages de l\'entreprise, au téléphone'
+prouver $'V81P — le titre d\'un client élargit sa fiche' web/public/plateforme/liste.css $'.lf-tete .titre { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px;' $'.lf-tete .titre { display: grid; gap: 1px;' $'les pages de l\'entreprise, au téléphone'
+prouver $'V81Q — les sept jours du pointage élargissent la Paie' modules/personnel/styles/paie-maquette.css $'  .pm .ptj-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));' $'  .pm .ptj-nav { display: grid; grid-template-columns: repeat(7, minmax(48px, 1fr));' $'les pages de l\'entreprise, au téléphone'
+prouver $'V81R — un geste long de la paie du Cabinet sort de l\'écran' web/public/plateforme/telephone.css $'  .ctrl-geste > .btn, .g-prochain > .btn { max-width: 100%; height: auto; white-space: normal; }' $'' $'les pages du Cabinet, au téléphone'
+prouver $'V81S — « 6 choix, par journal » élargit la Saisie' web/public/plateforme/saisie.css $'color: var(--sb-sarcelle-texte); width: max-content; max-width: 100%; }' $'color: var(--sb-sarcelle-texte); width: max-content; }' $'les pages du Cabinet, au téléphone'
+prouver $'V81T — « Tous les dossiers » plus large que la tablette' web/public/plateforme/dossiers.css $'  .cd-page .cd-table td.cl { min-width: 180px; }\n  .cd-page .cd-table .cd-mo-c { min-width: 124px; }\n  .cd-page .cd-table .cd-mi { flex-wrap: wrap; min-width: 98px; max-width: 104px; }\n' $'' $'les pages du Cabinet, à la tablette'
+prouver $'V81U — dans l\'espace client, un montant passe sous son bouton' web/public/espace/espace.css $'align-self: center; text-align: left; white-space: normal; overflow-wrap: normal; }' $'align-self: center; text-align: left; }' $'le lien d\'une facture'
+prouver $'V81V — le ticket replié grandit au premier article' web/public/plateforme/caisse.css $'  .ct-ticket:not(.ouvert) .ct-lignes { height: 28px; min-height: 28px; flex: none; }\n' $'  .ct-ticket:not(.ouvert) .ct-lignes { max-height: 96px; }\n' $'le ticket replié garde sa taille'
+prouver $'V81W — un écran haut ne montre qu\'une ligne de plus que rien' web/public/plateforme/caisse.css $'  .ct-ticket:not(.ouvert) .ct-lignes { height: 84px; }\n' $'  .ct-ticket:not(.ouvert) .ct-lignes { height: 250px; }\n' $'le ticket replié garde sa taille'
+prouver $'V81X — replié, le ticket montre la première ligne, pas la dernière' modules/caisse/ecrans/entreprise/caisse.js $'        else if (z && z.clientHeight < 40) z.scrollTop = z.scrollHeight;' $'' $'le ticket dit la dernière ligne'
+prouver $'V81Y — déplié, le ticket passe derrière la barre du haut' web/public/plateforme/caisse.css $'max-height: calc(100vh - var(--poste-bandeau-h, 0px) - 136px); max-height: calc(100dvh - var(--poste-bandeau-h, 0px) - 136px); }' $'max-height: 85vh; }' $'le ticket dit la dernière ligne'
+prouver $'V81Z — « Valider » ne reste pas au bas de l\'écran' web/public/plateforme/caisse.css $'  .ct-pied-colle { display: block; position: sticky; bottom: 0;' $'  .ct-pied-colle { display: block;' $'encaisser : tout se touche'
+prouver $'V82O — « Payer en plusieurs fois » flotte sur le pavé' web/public/plateforme/caisse.css $'  .ct-valider-ligne { display: contents; }\n' $'  .ct-valider-ligne { position: sticky; bottom: 8px; z-index: 5; grid-template-columns: minmax(0, 1fr); gap: 8px; }\n  .ct-valider-ligne .ct-pied-colle { display: contents; }\n' $'encaisser : tout se touche'
+prouver $'V82P — une façon de payer passe sous le pied' web/public/plateforme/caisse.css $'  .ct-modes { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }\n  .ct-corps .ct-mode { grid-column: span 2;' $'  .ct-corps .ct-mode {' $'encaisser : tout se touche'
+prouver $'V82Q — la monnaie à rendre s\'ouvre au milieu de la page' modules/caisse/ecrans/entreprise/caisse.js $'$(\'#cs-nouvelle\').focus({ preventScroll: true });' $'$(\'#cs-nouvelle\').focus();' $'encaisser : tout se touche'
+prouver $'V82R — la monnaie à rendre plus large que l\'écran' web/public/plateforme/caisse.css $'  .ct-rendu-montant { font-size: min(72px, calc((100vw - 32px) / var(--n, 1) / .56));' $'  .ct-rendu-montant { font-size: 72px;' $'encaisser : tout se touche'
+prouver $'V82S — le total d\'une grosse vente coupé' web/public/plateforme/caisse.css $'font-size: min(26px, calc((100vw - 176px) / var(--n, 1) / .56));' $'font-size: 34px;' $'encaisser : tout se touche'
+
+# 1.390.430 — les pièces au doigt : à la tablette sur deux rangées, un achat ligne par ligne au téléphone.
+prouver $'V82T — sur un petit téléphone, « Valider » d\'une ligne reste sous l\'écran' web/public/plateforme/piece.css $'position: sticky; bottom: calc(-1 * var(--sous)); z-index: 2;' $'z-index: 2;' $'au plus petit téléphone, un achat s\'écrit au doigt : la ligne, sa feuille, « Valider » toujours à l\'écran, et l\'achat est enregistré'
+prouver $'V82U — les articles proposés sortent d\'un petit écran' web/public/plateforme/piece.css $'.t-feuille .sugg-pop { left: 0; right: 0; min-width: 0; max-width: none; z-index: 3; }' $'' $'au plus petit téléphone, un achat s\'écrit au doigt : la ligne, sa feuille, « Valider » toujours à l\'écran, et l\'achat est enregistré'
+prouver $'V82V — une quantité à quatre chiffres coupée entre « − » et « + »' web/public/plateforme/piece.css $'.t-feuille .pas input { width: 84px;' $'.t-feuille .pas input { width: 60px;' $'une feuille ouverte puis validée sans rien changer ne fait pas une pièce modifiée, et un refus ouvre la ligne sur la case qui manque'
+prouver $'V82W — « Valider » sans rien changer fait une pièce modifiée' modules/socle/ecrans/entreprise/app-1.js $'if (JSON.stringify(b) !== depart) poser();' $'poser();' $'une feuille ouverte puis validée sans rien changer ne fait pas une pièce modifiée, et un refus ouvre la ligne sur la case qui manque'
+prouver $'V82X — au téléphone, un refus vise une case cachée' modules/socle/ecrans/entreprise/app-1.js $'const refusLigne = (i, k, tf, message) => { if (auTelephone()) {' $'const refusLigne = (i, k, tf, message) => { if (false) {' $'une feuille ouverte puis validée sans rien changer ne fait pas une pièce modifiée, et un refus ouvre la ligne sur la case qui manque'
+prouver $'V82Y — « + Ligne libre » laisse la première ligne vide et en ajoute une' modules/socle/ecrans/entreprise/app-1.js $'if (auTelephone() && p.lines.length === 1 && !String' $'if (false && !String' $'au plus petit téléphone, un achat s\'écrit au doigt : la ligne, sa feuille, « Valider » toujours à l\'écran, et l\'achat est enregistré'
+prouver $'V82Z — le lot d\'un article ne se tape pas au téléphone' modules/socle/ecrans/entreprise/app-1.js $'ch(\'[data-tf-lots]\').hidden = !aLot(b);' $'ch(\'[data-tf-lots]\').hidden = true;' $'au plus petit téléphone, un achat s\'écrit au doigt : la ligne, sa feuille, « Valider » toujours à l\'écran, et l\'achat est enregistré'
+prouver $'V83A — « TVA à récupérer : Non » ne s\'enregistre pas' modules/socle/ecrans/entreprise/app-1.js $'change(\'deductible\', x.dataset.tfDed === \'1\');' $'change(\'deductible\', true);' $'au plus petit téléphone, un achat s\'écrit au doigt : la ligne, sa feuille, « Valider » toujours à l\'écran, et l\'achat est enregistré'
+prouver $'V83B — une ligne sans désignation se valide' modules/socle/ecrans/entreprise/app-1.js $'if (!String(b.label || \'\').trim()) { nom.classList.add(\'champ-faute\'); nom.focus();' $'if (false) { nom.classList.add(\'champ-faute\'); nom.focus();' $'au plus petit téléphone, un achat s\'écrit au doigt : la ligne, sa feuille, « Valider » toujours à l\'écran, et l\'achat est enregistré'
+prouver $'V83C — « Supprimer » d\'une ligne d\'achat ne la retire pas' modules/socle/ecrans/entreprise/app-1.js $'ch(\'[data-tf-suppr]\').onclick = () => { fermer(); retirerLigne(i);' $'ch(\'[data-tf-suppr]\').onclick = () => { fermer();' $'au plus petit téléphone, un achat s\'écrit au doigt : la ligne, sa feuille, « Valider » toujours à l\'écran, et l\'achat est enregistré'
+prouver $'V83D — l\'article choisi au téléphone ne va pas au stock' modules/socle/ecrans/entreprise/app-1.js $'onPick: c => { Object.assign(b, champsDeLArticle(c));' $'onPick: c => { Object.assign(b, champsDeLArticle(c), { destination: \'charge\' });' $'au plus petit téléphone, un achat s\'écrit au doigt : la ligne, sa feuille, « Valider » toujours à l\'écran, et l\'achat est enregistré'
+prouver $'V83E — à la tablette, le nom d\'un article d\'une facture tient dans 69 points' web/public/plateforme/piece.css $'  @container (max-width: 760px) {\n    .editor.charte .ed-lignes table.ed-grille > thead > tr,' $'  @container (max-width: 1px) {\n    .editor.charte .ed-lignes table.ed-grille > thead > tr,' $'à la tablette, une facture, un achat et une commande : le nom de l\'article se lit, la date est entière, rien ne sort du cadre'
+prouver $'V83F — à la tablette couchée, la quantité d\'un achat coupée' web/public/plateforme/piece.css $'  @container (max-width: 900px) {\n    .buy-editor.charte .lignes-cadre' $'  @container (max-width: 760px) {\n    .buy-editor.charte .lignes-cadre' $'à la tablette, une facture, un achat et une commande : le nom de l\'article se lit, la date est entière, rien ne sort du cadre'
+prouver $'V83G — à la tablette, « ⋯ » d\'une ligne d\'achat sort du cadre' web/public/plateforme/piece.css $'grid-template-columns: repeat(12, minmax(0, 1fr)) 44px; gap: 6px;' $'grid-template-columns: repeat(12, minmax(0, 1fr)) 34px; gap: 6px;' $'à la tablette, une facture, un achat et une commande : le nom de l\'article se lit, la date est entière, rien ne sort du cadre'
+prouver $'V83H — à la tablette, le total d\'une commande passe sur sa croix' web/public/plateforme/piece.css $'> :nth-last-child(2) { grid-area: 1 / 9 / auto / span 4; }' $'> :nth-last-child(2) { grid-area: 1 / 11 / auto / span 2; }' $'à la tablette, une facture, un achat et une commande : le nom de l\'article se lit, la date est entière, rien ne sort du cadre'
+prouver $'V83I — à la tablette, la date d\'une facture coupée' web/public/plateforme/piece.css $'  .editor.charte .ed-ligne3 { display: flex; flex-wrap: wrap; }\n' $'' $'à la tablette, une facture, un achat et une commande : le nom de l\'article se lit, la date est entière, rien ne sort du cadre'
+prouver $'V83J — à la tablette, la date d\'un achat coupée' web/public/plateforme/piece.css $'  .buy-editor.charte .ac-ligne4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n' $'' $'à la tablette, une facture, un achat et une commande : le nom de l\'article se lit, la date est entière, rien ne sort du cadre'
+prouver $'V83K — à la tablette couchée, la date d\'une commande coupée' web/public/plateforme/piece.css $':is(.pay-grid:has(> :nth-child(4):last-child), #cf-head.grid-3)' $'.pay-grid:has(> :nth-child(4):last-child)' $'à la tablette, une facture, un achat et une commande : le nom de l\'article se lit, la date est entière, rien ne sort du cadre'
+prouver $'V83L — à la tablette couchée, un règlement coupé' web/public/plateforme/piece.css $':is(.pay-grid:has(> :nth-child(4):last-child), #cf-head.grid-3)' $'#cf-head.grid-3' $'à la tablette, une facture, un achat et une commande : le nom de l\'article se lit, la date est entière, rien ne sort du cadre'
+prouver $'V83M — à la souris, la saisie passe sur deux rangées' web/public/plateforme/piece.css $'   Au doigt seulement : la saisie à la souris ne bouge pas. */\n@media (min-width: 761px) and (pointer: coarse) {' $'   */\n@media (min-width: 761px) {' $'à la souris, l\'écran de saisie ne bouge pas : une ligne, une rangée, même dans une fenêtre étroite'
+prouver $'V83N — au doigt, le guide de l\'achat éclaire une grille cachée' modules/socle/visites/visites.js $'        { si: auDoigt, cible: \'#ac-tel-l [data-ac-l="0"]\'' $'        { si: () => false, cible: \'#ac-tel-l [data-ac-l="0"]\'' $'le guide « Saisir une facture d\'achat » se suit au doigt : la ligne, sa feuille, son prix, puis l\'enregistrement'
+
+prouver $'V83O — replié, le ticket coupe le nom d\'un article en rupture' web/public/plateforme/caisse.css \
+  $'.ct-ligne-nom:has(.ct-manque) b { font-size: 13px; line-height: 14px; }' $'.ct-ligne-nom:has(.ct-manque) b { }' \
+  $'MCW3 · au téléphone, la carte et les tuiles tiennent dans l\'écran'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

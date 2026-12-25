@@ -4286,7 +4286,7 @@
     // défile s'il n'a la place nulle part. Ouvert toujours vers le bas, il sortait de l'écran sur les dernières lignes, et
     // faire défiler la page pour atteindre « Archiver » le refermait.
     const mnu = $('.cd-menu:not(.cd-menu-p)', view);
-    if (mnu && mnu.parentElement) {
+    if (mnu && mnu.parentElement && getComputedStyle(mnu).position !== 'fixed') {   // en feuille du bas (tablette), rien à placer
       const r = mnu.getBoundingClientRect(), bt = mnu.parentElement.getBoundingClientRect();
       const bas = window.innerHeight - bt.bottom - 12, haut = bt.top - 12;
       if (r.height > bas && haut > bas) mnu.classList.add('haut');
@@ -5040,7 +5040,7 @@
     $$('[data-fd-voisin]', view).forEach(b => { b.onclick = () => { if (b.dataset.fdVoisin) { dosState.kb = b.dataset.fdVoisin; location.hash = '#/dossier/' + encodeURIComponent(b.dataset.fdVoisin); } }; });
     const eh = $('#fd-ecrire-hors', view); if (eh) eh.onclick = () => fenEcrire(d);
     $$('#fd-debut, [data-fd-debut]', view).forEach(b => { b.onclick = () => fenDebutMission(d); });
-    const mn = $('#fd-menu', view); if (mn) mn.onclick = e => { e.stopPropagation(); ficheFd.menu = !ficheFd.menu; redessiner(); };
+    const mn = $('#fd-menu', view); if (mn) mn.onclick = e => { e.stopPropagation(); ficheFd.menu = !ficheFd.menu; dosState.confier = ''; redessiner(); };
     const rl = $('#fd-relire', view); if (rl) rl.onclick = () => { for (const c of cles) ficheFd.refus.delete(c); redessiner(); };
     $$('[data-fd-geste]', view).forEach(b => {
       b.onclick = () => {
@@ -5100,7 +5100,7 @@
       b.onclick = e => {
         e.stopPropagation();
         const g = b.dataset.cdGeste;
-        if (g === 'confier') { dosState.confier = dosState.confier === d.id ? '' : d.id; redessiner(); return; }
+        if (g === 'confier') { ficheFd.menu = false; dosState.confier = dosState.confier === d.id ? '' : d.id; redessiner(); return; }
         if (g === 'archiver') fenArchiver([d], !d.archived);
       };
     });

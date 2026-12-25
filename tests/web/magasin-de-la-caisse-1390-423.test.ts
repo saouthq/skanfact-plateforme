@@ -142,6 +142,12 @@ describe('la caisse vend depuis son magasin, à l\'écran', () => {
     await tuile(p, 'Ceinture').tap();
     await expect.poll(() => p.locator('.ct-manque').isVisible(), { timeout: 10_000 }).toBe(true);
     expect(await lire(p, '.ct-manque')).toBe('Plus rien ici · Dépôt principal : 5');
+    // (1.390.430) Replié, le ticket n'a qu'une ligne de haut : le nom de l'article et ce qui manque s'y lisent tous les deux, en entier.
+    const coupes = await p.locator('#cs-zone').evaluate((z) => {
+      const c = z.getBoundingClientRect();
+      return [...z.querySelectorAll<HTMLElement>('.ct-ligne-nom b, .ct-manque')].filter((x) => { const r = x.getBoundingClientRect(); return r.top < c.top - 1 || r.bottom > c.bottom + 1 || x.scrollWidth > x.clientWidth + 1; }).map((x) => x.innerText);
+    });
+    expect(coupes).toEqual([]);
     await photo(p, 'magasin-8-tuiles-telephone');
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     expect(erreurs).toEqual([]);

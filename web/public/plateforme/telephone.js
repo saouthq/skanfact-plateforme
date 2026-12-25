@@ -177,10 +177,10 @@
     }
   }
   // ── Les bulles des titres de colonne d'une ligne ──
-  // Les tableaux de lignes dont l'en-tête se cache au téléphone (telephone.css) : ceux d'une pièce, d'un achat, d'une
-  // photo relue.
+  // Les tableaux de lignes dont l'en-tête se cache au téléphone (telephone.css) : ceux d'une pièce et d'une photo relue (les
+  // lignes d'un achat s'y touchent : la bulle de chaque case est dans leur feuille).
   /** @param {HTMLTableElement} t */
-  const sansEnTete = (t) => t.classList.contains('lignes-doc') || (t.classList.contains('buy-lines') && !!t.querySelector(':scope > #b-lines, :scope > #orf-lines'));
+  const sansEnTete = (t) => t.classList.contains('lignes-doc') || (t.classList.contains('buy-lines') && !!t.querySelector(':scope > #orf-lines'));
   function bullesDesColonnes() {
     for (const t of document.querySelectorAll('table.lines-edit')) {
       const table = /** @type {HTMLTableElement} */ (t);
