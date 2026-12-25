@@ -227,6 +227,10 @@
   #p-head .actions .btn-primary { position: fixed; left: 16px; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 70; min-height: 48px; justify-content: center; box-shadow: 0 8px 24px rgba(20, 40, 60, .22); }
   body:not(.avec-barre) #p-head .actions .btn-primary, body.sans-onglets #p-head .actions .btn-primary { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   #p-body { padding-bottom: 80px; }
+  /* (1.390.435, constat 20) Sous ce bouton qui flotte, la page s'efface : ses lignes passaient de chaque côté, et entre lui et les onglets. */
+  #view:is(:has(#p-head .actions .btn-primary), :has(.pm #ptj-valider.btn-primary))::after { content: ''; position: fixed; inset-inline: 0; bottom: 0; height: calc(172px + env(safe-area-inset-bottom, 0px)); z-index: 69; pointer-events: none;
+    background: linear-gradient(to top, var(--sb-fond) calc(100% - 44px), transparent); }
+  body:not(.avec-barre) #view:is(:has(#p-head .actions .btn-primary), :has(.pm #ptj-valider.btn-primary))::after, body.sans-onglets #view:is(:has(#p-head .actions .btn-primary), :has(.pm #ptj-valider.btn-primary))::after { height: calc(96px + env(safe-area-inset-bottom, 0px)); }
   .pa-tete .pa-plus { width: 44px; min-height: 44px; }
   #dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr); }
   #dc-verses .pa-q, #dc-verses .pa-mt { grid-column: 2; text-align: left; }
@@ -521,6 +525,18 @@ tr.pa-pied td .mu { margin-left: 10px; font-weight: 400; font-size: 13px; color:
 .cg-t td.cg-libre button { display: block; width: 100%; height: 26px; border: 0; background: none; cursor: pointer; border-radius: 5px; }
 .cg-t td.cg-libre button:hover { background: var(--sb-papier-2); box-shadow: inset 0 0 0 1px var(--sb-trait-fort); }
 .cg-t td.cg-libre button:focus-visible { outline: 2px solid var(--sb-sarcelle); }
+/* (1.390.435, constat 20) Sous le doigt : des cases de 44 points (elles en faisaient 24 sur 26), et les noms qui restent à gauche quand on
+   glisse le mois (au 25, on ne savait plus à qui était la ligne). Le fondu de gauche s'arrête : c'est là que sont les noms. */
+@media (max-width: 760px), (pointer: coarse) {
+  .cg-t { margin: 0 0 6px; width: 100%; border-collapse: separate; border-spacing: 0; }
+  .cg-t th { min-width: 44px; }
+  .cg-t td, .cg-t td.cg-n, .cg-t td.cg-libre button { height: 44px; }
+  .cg-t :is(thead th:first-child, td.cg-n) { position: sticky; left: 0; z-index: 2; background: var(--sb-papier); box-shadow: 1px 0 0 var(--sb-trait); }
+  .cg-t td.cg-n { display: table-cell; vertical-align: middle; min-width: 104px; max-width: 132px; padding: 0 8px 0 16px; font-size: 12.5px; line-height: 1.2; overflow-wrap: anywhere; white-space: normal; }
+  .cg-t td.cg-n .pa-av { display: none; }
+  #view #cg-cal .scroll-x.deborde-debut { -webkit-mask-image: none; mask-image: none; }
+  #view #cg-cal .scroll-x.deborde-fin { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+}
 
 /* (1.251.0) Un tableau dans une carte de la paie : la carte est son cadre. Il gardait le sien (bordure, coins, ombre),
    collé au bord de la carte : deux traits l'un sur l'autre (Skander, 02/11). Ses colonnes s'alignent sur le titre. */
@@ -571,6 +587,13 @@ tr.pa-pied td .mu { margin-left: 10px; font-weight: 400; font-size: 13px; color:
   .cp-an-t { flex: 0 0 auto; }
   .cp-mo { flex: 0 0 78px; min-height: 44px; scroll-snap-align: start; }
   .cp-ex { flex: 0 0 auto; min-height: 44px; }
+}
+/* (1.390.435, « gêne » 22) À la tablette debout, douze mois sur une ligne ne faisaient plus que 25 points chacun : « déc. » et
+   « en cours » sortaient de leur case. Deux rangées de six, l'année à gauche et « Toute l'année » à droite sur les deux. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  .pa-bande { grid-template-columns: auto repeat(6, minmax(0, 1fr)) auto; }
+  .pa-bande :is(.pa-bande-an, .cp-ex) { grid-row: 1 / span 2; align-self: center; }
+  .pa-bande .cp-ex { grid-column: 8; }
 }
 @media (max-width: 760px) {
   .pa-bande { position: relative; }

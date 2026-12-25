@@ -37,6 +37,9 @@ L'appareil photo remplace la douchette, et rien d'autre : **chaque page donne à
 (`mode.lire`). `modules/socle/ecrans/entreprise/scanner-photo.js` et `web/public/plateforme/scanner-photo.css` n'ont donc aucune règle de facture, de
 stock ou de droits. Le lecteur est `docs/lire-codes.md`. Aucune image ne quitte la page, ni ne se garde.
 
+**À la tablette aussi** (1.390.435) : le bouton se montre à qui touche son écran (`auDoigt`, `.doigt-seul`), dans la barre de gauche et sur les mêmes
+pages ; ses phrases disent « cette tablette » (`cetAppareil`). À la souris, la douchette suffit. Sur le téléphone couché, la barre n'a pas la place.
+
 **Où il s'ouvre**
 
 | Bouton | Ce que fait une lecture |

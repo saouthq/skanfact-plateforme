@@ -5348,7 +5348,7 @@
     else {
       const masque = etat.masque !== undefined ? etat.masque : apercuMasque();
       el.innerHTML = `<div class="pjp">
-        <button type="button" class="pjp-plus" id="add-att">${lfIc('ajout', 15, 2.2)}<b>Joindre un autre fichier</b><small>photo, PDF ou XML · ou glisse-le ici</small></button>
+        <button type="button" class="pjp-plus" id="add-att">${lfIc('ajout', 15, 2.2)}<b>Joindre un autre fichier</b><small>photo, PDF ou XML${auDoigt() ? '' : ' · ou glisse-le ici'}</small></button>
         <div class="pjp-liste" role="listbox" aria-label="Fichiers joints">${list.map(a => `<div class="pjp-r${a === choisi ? ' on' : ''}" role="option" aria-selected="${a === choisi}" data-pj-choisir="${h(a.file)}" tabindex="0">
           <span class="pjp-ic ${genre(a)}" aria-hidden="true">${icone(genre(a))}</span>
           <span class="pjp-n"><b title="${h(a.name || a.file)}">${h(a.name || a.file)}</b><small>${fileSize(a.size)} · ${quand(a)}</small>${o.ligne ? o.ligne(a) : ''}</span>
@@ -7954,7 +7954,7 @@
     const sansTva = !C.assujettiTVA(company()) && !doc.lines.some(l => Number(l.vatRate) > 0);
     const lignesCharte = () => `<div class="panel ed-lignes${sansTva ? ' sans-tva' : ''}${fabrique ? ' fodec' : ''}"><h2>Lignes ${info('ed.lines')}<span class="ed-compte" id="ed-compte"></span></h2>
             ${figee ? '' : `<div class="ed-outils">
-              <div class="ed-ajout" id="ed-ajout-z">${lfIc('loupe', 16)}<input type="text" id="ed-ajout" placeholder="Ajouter un article, une désignation ou un code-barres" autocomplete="off" spellcheck="false" aria-label="Ajouter un article, une désignation ou un code-barres (Ctrl L)" aria-haspopup="listbox" aria-expanded="false"><kbd>Ctrl L</kbd></div>
+              <div class="ed-ajout" id="ed-ajout-z">${lfIc('loupe', 16)}<input type="text" id="ed-ajout" placeholder="Ajouter un article, une désignation ou un code-barres" autocomplete="off" spellcheck="false" aria-label="Ajouter un article, une désignation ou un code-barres (Ctrl L)" aria-haspopup="listbox" aria-expanded="false"><kbd>Ctrl L</kbd></div>${boutonScanner('ed-scanner', 'doigt-seul')}
               ${doc.export ? '' : `<span class="ed-seg" role="group" aria-label="Prix saisis"><button type="button" data-prix="ht" aria-pressed="true" class="on">HT</button><button type="button" data-prix="ttc" aria-pressed="false">TTC</button></span>`}
               ${isAv ? '' : `<button type="button" class="btn" id="ed-modele" data-pop aria-haspopup="dialog" aria-expanded="false">${lfIc('copier', 16)}Modèle</button>`}
               ${isAv ? '' : '<button type="button" class="btn" id="calc-prix">Calculer les prix…</button>'}
@@ -11051,7 +11051,7 @@
         const dePiece = isAv ? 'de l\'avoir' : isQ ? 'du devis' : 'de ' + laPiece();
         panneauJustificatifs(el, {
           ownerId: doc.id, list, etat: etatJustifs, joindre, retirer, compteVide: 'gardées 10 ans',
-          vide: `<button type="button" class="ed-zone" id="add-att">${lfIc('depot', 20)}<span>Glisse le bon de commande du client, un devis signé, une photo… <b>ou clique</b></span><small>Une photo ou un PDF, 10 Mo au plus</small></button>`,
+          vide: `<button type="button" class="ed-zone" id="add-att">${lfIc('depot', 20)}<span>${auDoigt() ? 'Le bon de commande du client, un devis signé, une photo… <b>Touche pour joindre</b>' : 'Glisse le bon de commande du client, un devis signé, une photo… <b>ou clique</b>'}</span><small>Une photo ou un PDF, 10 Mo au plus</small></button>`,
           ligne: a => `<label class="pj-mail"><input type="checkbox" data-joindre="${h(a.file)}"${a.joindreMail ? ' checked' : ''}> Le joindre à l'e-mail ${h(dePiece)}</label>`,
         });
         $$('[data-joindre]', el).forEach(x => x.onchange = () => {
@@ -11455,6 +11455,7 @@
           photo: () => { const n = scanneesIci.length; return () => { if (scanneesIci.splice(n).filter(rendreLUnite).length) save(true); }; },
         });
       };
+      if (ajout && $('#ed-scanner')) $('#ed-scanner').onclick = () => scannerLaPiece();
       // (1.390.109, MET1-1) Une rafale de chiffres tapés en quelques millisecondes dans une QUANTITÉ, finie par Entrée, est une
       // lecture de douchette qui a trouvé le curseur dans la ligne (après un article choisi par son nom) : la quantité revient
       // à ce qu'elle était, et le code repart dans la barre d'ajout. Personne ne tape huit chiffres à moins de 60 ms d'écart.
@@ -18027,10 +18028,10 @@
     root.dataset.sur = location.hash;
     // (1.390.389) Au téléphone, pas de touche Échap : une croix ferme la recherche, et le pied ne parle pas de touches (le
     // Cabinet le disait déjà ainsi).
-    const palTel = matchMedia('(max-width: 760px)').matches, palScan = palTel && scanneAuTelephone();
+    const palTel = matchMedia('(max-width: 760px)').matches, palScan = auDoigt() && scanneAuTelephone();
     // (maquette barre V3 « la recherche ») Le champ et sa loupe, les résultats rangés par groupe, l'aide du clavier au pied.
-    root.innerHTML = `<div class="palette pal-v3" role="dialog" aria-label="Rechercher"><div class="pal-champ">${lfIc('recherche', 18)}<input type="text" id="pal-q" placeholder="${palScan ? 'Chercher, ou scanner…' : palTel ? 'Chercher…' : 'Une pièce, un client, un montant, un réglage…'}" autocomplete="off" spellcheck="false" aria-label="Rechercher">${palTel ? `${palScan ? `<button type="button" class="pal-scan" aria-label="Scanner un code-barres">${lfIc('scanner', 21)}</button>` : ''}<button type="button" class="pal-fermer" aria-label="Fermer la recherche">${lfIc('fermer', 20, 2)}</button>` : '<kbd>Échap</kbd>'}</div><div class="results" id="pal-res"></div><div class="hint">${palTel ? 'Touche un résultat pour l\'ouvrir' : '<kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ouvrir · <kbd>Échap</kbd> fermer'}</div></div>`;
-    if (palTel) $('.pal-fermer', root).onclick = closePalette;
+    root.innerHTML = `<div class="palette pal-v3" role="dialog" aria-label="Rechercher"><div class="pal-champ">${lfIc('recherche', 18)}<input type="text" id="pal-q" placeholder="${palScan ? 'Chercher, ou scanner…' : palTel ? 'Chercher…' : 'Une pièce, un client, un montant, un réglage…'}" autocomplete="off" spellcheck="false" aria-label="Rechercher">${palScan ? `<button type="button" class="pal-scan" aria-label="Scanner un code-barres">${lfIc('scanner', 21)}</button>` : ''}${auDoigt() ? `<button type="button" class="pal-fermer" aria-label="Fermer la recherche">${lfIc('fermer', 20, 2)}</button>` : '<kbd>Échap</kbd>'}</div><div class="results" id="pal-res"></div><div class="hint">${auDoigt() ? 'Touche un résultat pour l\'ouvrir' : '<kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ouvrir · <kbd>Échap</kbd> fermer'}</div></div>`;
+    if (auDoigt()) $('.pal-fermer', root).onclick = closePalette;
     if (palScan) $('.pal-scan', root).onclick = () => { closePalette(); scannerPhoto(); };
     const cur = company().currency;
     const actions = aLeurRang([
@@ -18217,7 +18218,7 @@
       const ordre = q ? [...new Set(shown.map(groupeDe))] : GROUPES;
       shown = shown.map((x, i) => [x, i]).sort((a, b) => ordre.indexOf(groupeDe(a[0])) - ordre.indexOf(groupeDe(b[0])) || a[1] - b[1]).map(([x]) => x);
       const pied = $('#palette-root .hint');
-      if (total > shown.length) pied.textContent = `${shown.length} résultats sur ${total} — ajoute un mot pour préciser${palTel ? '' : ' · Entrée pour ouvrir · Échap pour fermer'}`;
+      if (total > shown.length) pied.textContent = `${shown.length} résultats sur ${total} — ajoute un mot pour préciser${auDoigt() ? '' : ' · Entrée pour ouvrir · Échap pour fermer'}`;
       else pied.innerHTML = HINT;
       sel = Math.min(sel, Math.max(0, shown.length - 1));
       res.innerHTML = shown.length ? shown.map((x, i) => {
@@ -19434,7 +19435,7 @@
       <div class="panel"><h2>Lignes ${info('cf.lignes')}</h2>
         ${figee ? `<p class="small muted mb" id="cf-figee">${recue ? 'Cette commande a déjà reçu de la marchandise : ses lignes ne changent plus (ses réceptions s\'y rattachent ligne par ligne).'
           : 'Cette commande a une réception en préparation : ses lignes ne changent plus tant qu\'elle existe (elle s\'y rattache ligne par ligne). Pour les modifier, supprime d\'abord cette réception.'}</p>` : `<div class="catalog-pick"><div id="cf-cat">${combo({ items: [], placeholder: 'Ajouter depuis le catalogue…', search: 'Rechercher un article…', add: '+ Nouvel article' })}</div>
-          <button class="btn btn-sm" id="cf-add">+ Ligne libre</button>${boutonScanner('cf-scanner', 'tel-seul')}</div>`}
+          <button class="btn btn-sm" id="cf-add">+ Ligne libre</button>${boutonScanner('cf-scanner', 'doigt-seul')}</div>`}
         <div class="lignes-cadre"><table class="lines-edit buy-lines"><thead><tr><th>Désignation</th><th class="r" style="width:70px">Qté</th><th style="width:96px">Unité</th><th class="r" style="width:104px">${quoi === 'demande' ? 'Prix répondu HT' : 'P.U. HT'}</th><th style="width:68px">TVA</th><th class="r" style="width:108px">Total HT</th><th style="width:36px"></th></tr></thead>
           <tbody id="cf-lines"></tbody></table></div>
         <div id="cf-accord"></div>
@@ -20061,7 +20062,7 @@
   // « à 10 h 42 », ou « le 23/12 à 10 h 42 » : quand un comptage a commencé, et où il est gardé.
   function phraseDuCompte(debut) {
     const d = new Date(debut), jour = C.jourDeLInstant(d.toISOString());
-    return `Comptage commencé ${jour === C.today() ? '' : `le ${lfJm(jour)} `}à ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}, gardé sur ${auTelephone() ? 'ce téléphone' : 'cet ordinateur'}.`;
+    return `Comptage commencé ${jour === C.today() ? '' : `le ${lfJm(jour)} `}à ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}, gardé sur ${cetAppareil()}.`;
   }
   const unDePlus = (champ, combien) => { champ.value = frChiffre(C.round3((Number(lireChiffre(champ)) || 0) + combien)); };
   // La ligne d'un article déjà sur la pièce, la dernière s'il y en a deux : c'est elle qui compte un de plus.
@@ -20118,7 +20119,7 @@
     };
     const gesteR = () => {
       const sauver = !ro ? '<button class="btn" id="save" hidden>Enregistrer le brouillon</button>' : '';
-      if (!ro) return `<div class="panel ed-geste" id="ed-geste">${boutonScanner('rec-scanner', 'tel-seul')}<button class="btn btn-primary btn-grand" id="rec-valider">${lfIc('depot', 17)}Valider la réception</button>
+      if (!ro) return `<div class="panel ed-geste" id="ed-geste">${boutonScanner('rec-scanner', 'doigt-seul')}<button class="btn btn-primary btn-grand" id="rec-valider">${lfIc('depot', 17)}Valider la réception</button>
         <p class="ed-phrase">Ce qui est reçu entre en stock à la validation${depotsR.length > 1 ? ', dans le dépôt choisi' : ''} ; elle prend alors son numéro.</p>${sauver}</div>`;
       if (valide && !facturee) return `<div class="panel ed-geste" id="ed-geste"><button class="btn btn-primary btn-grand" id="rec-facturer">${lfIc('carte', 17)}Saisir la facture du fournisseur</button>
         <p class="ed-phrase">La facture se pré-remplit depuis ${cmd && C.receptionsAFacturer(data).filter(x => x.orderId === r.orderId).length > 1 ? 'les réceptions de la commande' : 'cette réception'}.</p></div>`;
@@ -20126,7 +20127,7 @@
       return `<div class="panel ed-geste ed-geste-calme" id="ed-geste"><p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${etat}</span></p>
         ${facture ? `<div class="ed-deux"><a class="btn" href="#/achat/${h(facture.id)}">Voir la facture ${h(facture.number || '')}</a></div>` : ''}</div>`;
     };
-    const texteScan = () => (auTelephone() ? (r.auScan ? 'Tu comptes en scannant : chaque lecture ajoute un.' : 'Scanne chaque article : une lecture ajoute un. Au premier code lu, les quantités de la commande repartent de zéro ; celles que tu as tapées restent.')
+    const texteScan = () => (auDoigt() ? (r.auScan ? 'Tu comptes en scannant : chaque lecture ajoute un.' : 'Scanne chaque article : une lecture ajoute un. Au premier code lu, les quantités de la commande repartent de zéro ; celles que tu as tapées restent.')
       : r.auScan ? 'Tu comptes à la douchette : chaque article scanné ajoute un.' : 'À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.');
     $('#view').innerHTML = `
       <div class="page-head ed-tete">
@@ -22420,7 +22421,7 @@
             ${isDep && !clos && isNew ? `<div class="inline" id="b-ttc-zone"><label class="field" style="max-width:240px">Montant payé (TTC)<span class="ac-ttc-m"><input type="text" inputmode="decimal" data-montant id="b-ttc" class="num montant" placeholder="ce que dit le ticket" autocomplete="off"><span class="unite" id="b-ttc-dev">${h(cur)}</span></span></label>
               <span class="small muted" id="b-ttc-note">${h(noteTtcVide())}</span></div>` : ''}
             ${clos || !isNew ? '' : `<div class="catalog-pick"><div id="b-cat" class="ac-ajout">${lfIc('loupe', 16)}${combo({ items: [], placeholder: 'Ajouter un article du catalogue, au coût d\'achat', search: 'Rechercher dans le catalogue…', add: '+ Nouvel article' })}<kbd>Ctrl L</kbd></div>
-              <button class="btn btn-sm" id="add-line">+ Ligne libre</button>${boutonScanner('b-scanner-achat', 'tel-seul')}
+              <button class="btn btn-sm" id="add-line">+ Ligne libre</button>${boutonScanner('b-scanner-achat', 'doigt-seul')}
               <span class="small muted" id="b-lignes-hint">${h(motsDePiece(p.kind).lignes)}</span></div>`}
             <div class="lignes-cadre"><table class="lines-edit buy-lines ac-grille"><thead><tr><th>Désignation</th><th class="r" style="width:62px">Qté</th><th class="r" style="width:92px">P.U. HT</th><th style="width:76px">TVA</th>
               <th style="width:150px">Destination ${info('buy.destination')}</th><th class="nw" style="width:96px">Déduct. ${info('buy.deductible')}</th><th class="r" style="width:118px">Total HT</th><th></th></tr></thead>
@@ -24263,7 +24264,7 @@
       const zonesLues = luParIA && Array.isArray(luParIA.zones) ? luParIA.zones : [];
       panneauJustificatifs(el, {
         ownerId: p.id, list, etat: etatJustifs, titres: ['Justificatif', 'Justificatifs'],
-        vide: `<button type="button" class="ac-vide-j" id="add-att">${lfIc('photo', 26, 1.6)}<b>Pas de justificatif</b><span>Photographie la pièce, ou glisse-la ici : en cas de contrôle, ni la charge ni la TVA ne tiennent sans elle.</span></button>`,
+        vide: `<button type="button" class="ac-vide-j" id="add-att">${lfIc('photo', 26, 1.6)}<b>Pas de justificatif</b><span>Photographie la pièce${auDoigt() ? '' : ', ou glisse-la ici'} : en cas de contrôle, ni la charge ni la TVA ne tiennent sans elle.</span></button>`,
         zones: a => (luParIA && a.name === luParIA.photo ? zonesLues : []),
         joindre: choisirEtJoindre,
         retirer: async a => {

@@ -385,7 +385,7 @@
     "champ": {
       "regle": [
         "arrondi 10, trait 1px rgb(230, 234, 240), texte 16px",
-        "arrondi 8, trait 1px , texte 13px"
+        "arrondi 8, trait 1px , texte 16px"
       ],
       "toleres": {}
     },

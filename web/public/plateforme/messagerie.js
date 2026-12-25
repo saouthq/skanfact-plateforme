@@ -393,8 +393,6 @@
     const page = /** @type {HTMLElement} */ (boite.closest('main') || document.scrollingElement || document.body);
     const trop = page.scrollHeight - page.clientHeight;
     if (trop > 0 && !tape) boite.style.height = `${Math.max(sol, h - trop)}px`;
-    // (1.390.434) Rapetissée pour rien (ce qui dépasse est à côté d'elle) : elle garde sa hauteur.
-    if (trop > 0 && !tape && page.scrollHeight - page.clientHeight >= trop) boite.style.height = `${h}px`;
   }
   /** @type {WeakMap<HTMLElement, () => void>} */
   const CALAGES = new WeakMap();

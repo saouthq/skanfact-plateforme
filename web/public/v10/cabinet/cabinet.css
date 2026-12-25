@@ -587,6 +587,7 @@ table.prod tbody tr { cursor: pointer; }
 /* ------------------------------------------------------------------ l'équipe (9.9.0) */
 /* La ligne de la personne qui travaille sur CE poste : un repère discret, pas une alarme. */
 tr.eq-moi > td { background: var(--primary-soft); }
+.eq-adresse { overflow-wrap: anywhere; }
 #eq-moi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 /* 10.14.0 — la phrase prend toute la rangée : le sélecteur passe dessous, comme le dit la règle
    ci-dessus, au lieu de se glisser à côté du nom. */

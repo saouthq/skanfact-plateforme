@@ -7843,7 +7843,7 @@
       <div class="field"><span class="ec-lab">Le paiement</span><div class="pc-chips" role="group" aria-label="Le paiement">${PAYE.map(([k, t]) => `<button type="button" data-ec-paye="${k}" aria-pressed="${k === paye}">${t}</button>`).join('')}</div></div>
       ${avant ? `<div class="pc-avert ambre">${EC_IC.alerte}<span><b>${esc(cap(avant.t.moisNom))} n'est pas encore déposée pour ${esc(D.name)}.</b> Un crédit de TVA ${esc(K.de(avant.t.moisNom))} se reporte sur ${esc(x.t.moisNom)} : vérifie le montant ${esc(K.de(x.t.moisNom))} une fois ${esc(avant.t.moisNom)} révisé.</span></div>` : ''}
       <label class="field"><span>N° de l'accusé (facultatif)</span><input type="text" id="ec-ref" maxlength="100" placeholder="recopié du portail"></label>
-      <label class="cl-zone ec-acc" id="ec-acc"><span class="cl-zone-i" aria-hidden="true">${CL_IC.deposer}</span><b id="ec-acc-t">L'accusé de dépôt</b><span id="ec-acc-s">Glisse le PDF que donne ${esc(K.PORTAILS.ejibaya.label)} (facultatif) : il reste avec la déclaration, dans le classeur du dossier.</span><input type="file" id="ec-acc-f" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></label>
+      <label class="cl-zone ec-acc" id="ec-acc"><span class="cl-zone-i" aria-hidden="true">${CL_IC.deposer}</span><b id="ec-acc-t">L'accusé de dépôt</b><span id="ec-acc-s">${auDoigtCab() ? 'Choisis' : 'Glisse'} le PDF que donne ${esc(K.PORTAILS.ejibaya.label)} (facultatif) : il reste avec la déclaration, dans le classeur du dossier.</span><input type="file" id="ec-acc-f" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></label>
       <p class="pc-note" id="ec-paye-note">${NOTE[paye]}</p>
       <div class="modal-actions"><button type="button" class="btn" id="ec-dep-non">Annuler</button><button type="button" class="btn btn-primary" id="ok">Marquer déposée</button></div>`,
     (layer, close) => {
@@ -8178,7 +8178,7 @@
         <tbody>${liste.map(c => `<tr${c.id === equipe.moi ? ' class="eq-moi"' : ''}>
           <td>${esc(c.nom)}${c.id === equipe.moi ? ' <span class="badge">toi</span>' : ''}</td>
           <td>${esc(K.LIBELLE_ROLE[c.role])}${c.paie && c.role !== 'supervision' ? ' <span class="badge" data-eq-paie>+ la paie</span>' : ''} <span class="muted small">— ${esc(K.DETAIL_ROLE[c.role])}${c.role === 'supervision' || c.paie ? '' : ' Ne voit pas la paie.'}</span></td>
-          <td class="muted">${esc(c.poste || '—')}</td>
+          <td class="muted eq-adresse">${esc(c.poste || '—')}</td>
           ${g.ok && c.id !== equipe.moi ? RowMenu.cellule('EQ:' + c.id) : '<td class="row-actions"></td>'}</tr>`).join('')}</tbody></table></div>` : ''}
       ${(equipe.invitations || []).length ? `<p class="small mt"><b>Invitations qui attendent :</b></p><div class="scroll-x"><table class="list compact" id="eq-invitations"><tbody>${equipe.invitations.map(i => `<tr>
           <td>${esc(i.email)}</td><td>${esc(K.LIBELLE_ROLE[i.role])}${i.paie ? ' <span class="badge" data-eq-paie>+ la paie</span>' : ''}</td><td class="muted small">jusqu'au ${esc(fmtJour(KC.jourDeLInstant(Date.parse(i.expire))))}${i.courriel === 'refuse' || i.courriel === 'sans_reponse' ? `<br><b>${i.courriel === 'refuse' ? 'e-mail refusé' : 'e-mail sans réponse du relais'}</b> : annule l'invitation et invite de nouveau (un nouveau lien)` : ''}</td>

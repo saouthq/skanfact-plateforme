@@ -96,6 +96,11 @@ describe('le téléphone couché', () => {
       // Au moins une ligne du ticket se lit entre son en-tête et son total, une rangée d'articles à gauche.
       const ligne = await place(p, '#cs-zone .ct-ligne'), total = await place(p, '#cs-total'), tuile = await place(p, '#cs-articles .cs-art');
       expect(ligne.bas, ou).toBeLessThanOrEqual(total.haut);
+      // Le total et « Encaisser » côte à côte : l'un sous l'autre, ils prendraient la place d'une ligne du ticket.
+      const encaisser = await place(p, '#cs-encaisser');
+      expect(total.droite, ou).toBeLessThanOrEqual(encaisser.gauche);
+      expect(total.haut, ou).toBeLessThan(encaisser.bas);
+      expect(encaisser.haut, ou).toBeLessThan(total.bas);
       expect(tuile.bas, ou).toBeLessThanOrEqual(e.hauteur);
       await photo(p, `couche-caisse-${e.largeur}x${e.hauteur}`);
       await p.locator('#cs-encaisser').tap();

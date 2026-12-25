@@ -5367,7 +5367,9 @@ prouver "la facture du mois qui déborde au téléphone" web/public/v10/index.ht
 
 # ── Brique 109 : la tablette au doigt, et les pages pensées pour un ordinateur qui le disent (web/v10/petit-ecran.txt) ──
 prouver "la taille du doigt réservée aux écrans étroits : la caisse sur tablette se mène à la souris" web/public/plateforme/telephone.css \
-  "@media (max-width: 760px), (pointer: coarse) {" "@media (max-width: 760px) {" \
+  "@media (max-width: 760px), (pointer: coarse) {
+  .btn, nav a," "@media (max-width: 760px) {
+  .btn, nav a," \
   "$TEL"
 prouver "une page pensée pour un ordinateur qui ne le dit pas au téléphone" modules/socle/ecrans/entreprise/app-1.js \
   "    if (!pageCachee(name)) Promise.resolve(dessine).then(() => bandeauOrdinateur(name), () => {});
@@ -18246,7 +18248,7 @@ prouver $'au téléphone, la quantité d\'une ligne d\'achat sans son titre' web
   $'les lignes d\'un achat et d\'une photo relue au téléphone : la désignation, puis prix, TVA et total dans l\'écran'
 
 prouver 'au clavier, les cases d'\''une ligne qu'\''un lecteur d'\''écran ne nomme pas' web/public/plateforme/telephone.js \
-  '  function demarrer() { suivre(); apercuEnGrand(); suivreLesLignes(); }' '  function demarrer() { suivre(); apercuEnGrand(); }' \
+  '  function demarrer() { suivre(); apercuEnGrand(); suivreLesLignes(); suivreLeMessage(); }' '  function demarrer() { suivre(); apercuEnGrand(); suivreLeMessage(); }' \
   'au clavier, chaque case d'\''une ligne se nomme : le titre de sa colonne et le numéro de sa ligne'
 
 # (1.309.0) La Comptabilité nomme ses listes Année et Mois elle-même : la liste qui dépend encore de `nommerFiltres` est
@@ -20792,7 +20794,7 @@ prouver 'justificatifs en grand 5 : l'"'"'aperçu masqué qui revient au recharg
   'const apercuMasque = () => { try { return localStorage.getItem(PJ_APERCU) === '"'"'masque'"'"'; } catch { return false; } };' 'const apercuMasque = () => false;' \
   '« Joindre » en tête ; en grand, tous les fichiers et « Joindre un fichier » ; l'"'"'aperçu se masque'
 prouver 'justificatifs en grand 6 : « Joindre un autre fichier » sous l'"'"'aperçu' modules/socle/ecrans/entreprise/app-1.js \
-  '<button type="button" class="pjp-plus" id="add-att">${lfIc('"'"'ajout'"'"', 15, 2.2)}<b>Joindre un autre fichier</b><small>photo, PDF ou XML · ou glisse-le ici</small></button>
+  '<button type="button" class="pjp-plus" id="add-att">${lfIc('"'"'ajout'"'"', 15, 2.2)}<b>Joindre un autre fichier</b><small>photo, PDF ou XML${auDoigt() ? '"'"''"'"' : '"'"' · ou glisse-le ici'"'"'}</small></button>
         <div class="pjp-liste"' '<div class="pjp-liste"' \
   '« Joindre » en tête ; en grand, tous les fichiers et « Joindre un fichier » ; l'"'"'aperçu se masque'
 prouver 'justificatifs en grand 7 : la colonne de droite qui défile seule' web/public/plateforme/piece.css \
@@ -21299,7 +21301,7 @@ prouver 'messages 23 : l'"'"'onglet de la note perd son nom entier' web/public/p
   'data-msg-onglet="note" aria-label="Note pour l'"'"'équipe"' 'data-msg-onglet="note"' \
   'la boîte à trois colonnes : la phrase, la portée, le mois de chaque client, le dossier à côté, E pour traiter'
 prouver 'messages 24 : la boîte d'"'"'écriture fait défiler la page' web/public/plateforme/messagerie.js \
-  "if (trop > 0) boite.style.height" "if (trop > 1e9) boite.style.height" \
+  "if (trop > 0 && !tape) boite.style.height" "if (trop > 1e9) boite.style.height" \
   'Amine et son comptable s'"'"'écrivent : la pastille, la question répondue sur place, la pièce demandée envoyée en photo, la boîte du cabinet'
 prouver 'messages 25 : la note choisie ne s'"'"'éclaire pas dans le fil' web/public/plateforme/messagerie.js \
   "ligne.classList.remove('msg-eclaire'); void ligne.offsetWidth; ligne.classList.add('msg-eclaire');" "ligne.classList.remove('msg-eclaire');" \
@@ -24413,6 +24415,7 @@ prouver "les lignes d'une commande en tableau qui défile au téléphone (prix c
     #cf-lines > tr + tr { border-top: 1px solid var(--ink-soft); padding-top: 8px; }
     #cf-lines > tr > td { display: block; width: auto !important; min-width: 0; border-top: 0; }
     #cf-lines > tr > td :is(input, select) { min-width: 0; width: 100%; }
+    #cf-lines > tr > td select { padding-inline: 8px 22px; }
     #cf-lines > tr > td:nth-child(1) { grid-area: lab; } #cf-lines > tr > td:nth-child(2) { grid-area: qte; }
     #cf-lines > tr > td:nth-child(3) { grid-area: unite; } #cf-lines > tr > td:nth-child(4) { grid-area: pu; }
     #cf-lines > tr > td:nth-child(5) { grid-area: tva; } #cf-lines > tr > td:nth-child(6) { grid-area: total; }
@@ -42528,7 +42531,7 @@ prouver $'V81C — le menu de la caisse plus haut qu\'un téléphone couché' we
 prouver $'V81D — le menu d\'une ligne plus large qu\'un petit écran' web/public/plateforme/charte.css $'max-width: min(320px, calc(100vw - 16px)); background' $'min-width: 330px; max-width: none; background' $'les menus de l\'entreprise, au téléphone'
 prouver $'V81E — au Cabinet, « ⋯ » de tous les dossiers sort de l\'écran' web/public/plateforme/dossiers.css $'  .cd-page .cd-menu.cd-menu-p, .fd-mw .fd-menu { position: fixed; inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px)) 8px; width: auto; min-width: 0;' $'  .cd-page .cd-menu.cd-menu-p, .fd-mw .fd-menu {' $'les menus du Cabinet, au téléphone'
 prouver $'V81F — au Cabinet, le menu d\'une ligne coupé par le tableau' web/public/plateforme/dossiers.css $'  .cd-page .cd-menu:not(.cd-menu-p), .cd-page .cd-vite .cd-cf { position: fixed; inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px)) 8px; width: auto;' $'  .cd-page .cd-menu:not(.cd-menu-p), .cd-page .cd-vite .cd-cf {' $'les menus du Cabinet, à la tablette'
-prouver $'V81G — au Cabinet, la feuille du bas replacée comme un menu' modules/socle/ecrans/cabinet/app-1.js $'if (mnu && mnu.parentElement && getComputedStyle(mnu).position !== \'fixed\') {' $'if (mnu && mnu.parentElement) {' $'les menus du Cabinet, au téléphone'
+prouver $'V81G — au Cabinet, la feuille du bas replacée comme un menu' modules/socle/ecrans/cabinet/app-1.js $'if (mnu && mnu.parentElement && getComputedStyle(mnu).position !== \'fixed\') {' $'if (mnu && mnu.parentElement) {' $'au Cabinet, sur une petite tablette, la feuille des gestes d\'un dossier garde sa hauteur, où que soit son bouton'
 prouver $'V81H — le bandeau de l\'exemple élargit la caisse' web/public/v10/style.css $'  .banner.demo-banner .db-actions .btn:not(.btn-danger) {' $'  .banner.demo-banner .db-actions .btn {' $'les pages de l\'entreprise d\'exemple'
 prouver $'V81I — une carte de l\'aide plus large qu\'un petit écran' web/public/v10/style.css $'minmax(min(300px, 100%), 1fr)); gap: 10px; }' $'minmax(300px, 1fr)); gap: 10px; }' $'les pages du Cabinet, au téléphone'
 prouver $'V81J — la recherche des Réglages plus large qu\'un petit écran' web/public/v10/style.css $'.set-search input[type=search] { min-width: min(320px, 100%);' $'.set-search input[type=search] { min-width: 320px;' $'les pages du Cabinet, au téléphone'
@@ -42651,10 +42654,34 @@ prouver $'V85X — la caisse, téléphone couché : les coupures et le compte l\
 prouver $'V85Y — une coupure touchée ouvre une fenêtre par-dessus le pavé qui se voit déjà' modules/caisse/ecrans/entreprise/caisse.js $'if ($(\'#cs-pave-compte\').offsetHeight) return;' $'if (!window.matchMedia(\'(max-width: 920px)\').matches) return;' $'à la caisse, « Encaisser », les façons de payer, le pavé, « Valider » et le compte du tiroir tiennent dans l\'écran'
 prouver $'V85Z — « Suivant » passe à une coupure qu\'on ne voit pas' modules/caisse/ecrans/entreprise/caisse.js $'          $(`[data-coupure="${c.actif}"]`).scrollIntoView({ block: \'nearest\' });   // (1.390.434) couché, la liste des coupures défile\n' $'' $'à la caisse, « Encaisser », les façons de payer, le pavé, « Valider » et le compte du tiroir tiennent dans l\'écran'
 prouver $'V86A — les messages, téléphone couché : la boîte garde 520 points, « Envoyer » est dessous' web/public/plateforme/messagerie.js $'const sol = tape ? 170 : window.innerHeight < 480 ? 240 : plancher;' $'const sol = tape ? 170 : plancher;' $'au Cabinet, la barre du dossier ouvert tient entière, et les messages gardent « Envoyer » à l\'écran'
-prouver $'V86B — les messages, téléphone couché : la boîte se rapetisse pour ce qui dépasse à côté d\'elle' web/public/plateforme/messagerie.js $'    if (trop > 0 && !tape && page.scrollHeight - page.clientHeight >= trop) boite.style.height = `${h}px`;\n' $'' $'au Cabinet, la barre du dossier ouvert tient entière, et les messages gardent « Envoyer » à l\'écran'
 prouver $'V86C — les filtres des conversations écrasés par la liste' web/public/plateforme/messagerie-fil.css $'.msg-boite-a-cote .msg-filtres { flex: none; gap: 4px;' $'.msg-boite-a-cote .msg-filtres { gap: 4px;' $'au Cabinet, la barre du dossier ouvert tient entière, et les messages gardent « Envoyer » à l\'écran'
 prouver $'V86D — à la tablette, la fiche du client s\'empile sous la liste des conversations' web/public/plateforme/messagerie-fil.css $'.msg-boite-a-cote .msg-boite-corps > .msg-dossier-cote { display: none; }}' $'.msg-dossier-cote { display: none; }}' $'à la tablette, la fiche du client ne s\'empile plus sous la liste des conversations'
 prouver $'V86E — la mise en page du téléphone couché s\'applique à la souris' web/public/plateforme/tablette.css $'n\'est pas un téléphone.) */\n@media screen and (min-width: 761px) and (max-width: 1023px) and (max-height: 480px) and (pointer: coarse) {' $'n\'est pas un téléphone.) */\n@media screen and (min-width: 761px) and (max-width: 1023px) and (max-height: 480px) {' $'à la souris, dans une fenêtre de la même taille, la page reste celle d\'un ordinateur'
+
+# 1.390.435 : sous le doigt (les tableaux, les messages, les absences, « Scanner » à la tablette, les petits boutons, les mots du clavier, l'entrée plus légère).
+prouver $'V86F — l\'entrée reprend tout le catalogue, avec les phrases de la base' web/src/textes.ts $'from \'../../textes/textes.ts\'' $'from \'../../textes/index.ts\'' $'S1 et S2 : la première ouverture et la suivante, sur une connexion lente'
+prouver $'V89X — la devise d\'un achat, au téléphone, trop basse pour un doigt' web/public/plateforme/tablette.css $'.ed-puces .puce-champ :is(select, input) { height: 44px; min-height: 44px; }' $'.ed-puces .puce-champ :is(select, input) { height: 42px; min-height: 42px; }' $'les pages du quotidien de la v10, sur un téléphone et un ordinateur : aucune ne défile de côté, rien ne sort de l\'écran, et au doigt tout se touche'
+prouver $'V86G — « Avant de clôturer » reste un tableau au téléphone' modules/socle/ecrans/cabinet/app-1.js $'<table class="list compact" data-tel-empiler><tbody>' $'<table class="list compact"><tbody>' $'au Cabinet, au téléphone, un contrôle « Avant de clôturer » s\'empile : sa phrase prend la largeur, son bouton se voit entier'
+prouver $'V86H — un message se place avant que la fenêtre ne soit remontée' web/public/plateforme/telephone.js $'window.clearTimeout(pose); pose = window.setTimeout(placerLeMessage, 120);' $'' $'un message ne couvre ni le titre de la fenêtre, ni la case qu\'on remplit ; long, il se lit en quatre lignes au plus'
+prouver $'V86I — les relances à la tablette : des colonnes à largeur fixe' web/public/plateforme/liste.css $'  .lf.rl table.rl-t:not(.rl-clients) { table-layout: auto; }\n  .lf.rl table.rl-t:not(.rl-clients) col { width: auto; }\n' $'' $'à la tablette debout, une relance se lit entière : le numéro à côté du client, la somme sur sa ligne, « ⋯ » dans la carte'
+prouver $'V86J — les relances à la tablette : la somme se coupe en deux' web/public/plateforme/liste.css $'td:nth-child(3), td:nth-child(5), td:last-child) { white-space: nowrap;' $'td:nth-child(3), td:last-child) { white-space: nowrap;' $'à la tablette debout, une relance se lit entière : le numéro à côté du client, la somme sur sa ligne, « ⋯ » dans la carte'
+prouver $'V86K — un message se pose sur le titre de la fenêtre' web/public/plateforme/telephone.js $'    dessous(titre);\n' $'' $'un message ne couvre ni le titre de la fenêtre, ni la case qu\'on remplit ; long, il se lit en quatre lignes au plus'
+prouver $'V86L — un message se pose sur la case qu\'on remplit' web/public/plateforme/telephone.js $'if (champ && champ.matches(\'input, select, textarea, .combo-btn\')) dessous(champ);' $'' $'un message ne couvre ni le titre de la fenêtre, ni la case qu\'on remplit ; long, il se lit en quatre lignes au plus'
+prouver $'V86M — la coche d\'un long message tombe seule au-dessus de sa phrase' web/public/plateforme/charte.css $'#toast[data-long] .toast-txt { flex: 1 1 0; min-width: calc(100% - 30px); }\n' $'' $'un message ne couvre ni le titre de la fenêtre, ni la case qu\'on remplit ; long, il se lit en quatre lignes au plus'
+prouver $'V86N — le calendrier des absences s\'ouvre au 1er du mois' modules/personnel/ecrans/entreprise/paie.js $'        else if (auj) cal.scrollLeft = auj.offsetLeft - cal.clientWidth / 2;\n' $'' $'le calendrier des absences s\'ouvre sur aujourd\'hui, ses noms restent, et une case a la taille d\'un doigt'
+prouver $'V86O — les noms des absences partent avec le mois' modules/personnel/styles/paie.css $'  .cg-t :is(thead th:first-child, td.cg-n) { position: sticky; left: 0; z-index: 2;' $'  .cg-t :is(thead th:first-child, td.cg-n) { z-index: 2;' $'le calendrier des absences s\'ouvre sur aujourd\'hui, ses noms restent, et une case a la taille d\'un doigt'
+prouver $'V86P — une case des absences de 24 points' modules/personnel/styles/paie.css $'  .cg-t td, .cg-t td.cg-n, .cg-t td.cg-libre button { height: 44px; }\n' $'' $'le calendrier des absences s\'ouvre sur aujourd\'hui, ses noms restent, et une case a la taille d\'un doigt'
+prouver $'V86Q — les douze mois de la paie sur une seule ligne à la tablette' modules/personnel/styles/paie.css $'  .pa-bande { grid-template-columns: auto repeat(6, minmax(0, 1fr)) auto; }\n' $'' $'à la tablette debout, les douze mois de la paie se lisent entiers, sur deux rangées, sans toucher le mois voisin'
+prouver $'V86R — « Scanner » manque dans la barre de la tablette' web/public/plateforme/barre.js $'+ (scanner && !scanner.hidden ? `<button' $'+ (false ? `<button' $'« Scanner » est aussi à la tablette, dans la barre et sur un devis ; à la souris, la douchette suffit'
+prouver $'V86S — « Scanner » se montre à la souris' web/public/plateforme/telephone.css $'(min-width: 761px) and (pointer: fine), (min-width: 761px) and (pointer: none)' $'(min-width: 99999px)' $'« Scanner » est aussi à la tablette, dans la barre et sur un devis ; à la souris, la douchette suffit'
+prouver $'V86T — « Scanner » d\'une pièce ne se montre qu\'au téléphone' modules/socle/ecrans/entreprise/app-1.js $'boutonScanner(\'ed-scanner\', \'doigt-seul\')' $'boutonScanner(\'ed-scanner\', \'tel-seul\')' $'« Scanner » est aussi à la tablette, dans la barre et sur un devis ; à la souris, la douchette suffit'
+prouver $'V86U — le scanner de la tablette parle d\'un téléphone' modules/socle/ecrans/entreprise/app-2.js $': auDoigt() ? \'cette tablette\' :' $': auDoigt() ? \'ce téléphone\' :' $'« Scanner » est aussi à la tablette, dans la barre et sur un devis ; à la souris, la douchette suffit'
+prouver $'V86V — un petit bouton ne répond que sur son dessin' web/public/plateforme/tablette.css $'  :where(.chemin a, .ed-retour)::after { content: \'\'; position: absolute; inset: -14px -4px; }\n' $'' $'chaque bouton répond sur la hauteur d\'un doigt, et la zone de l\'un ne couvre pas l\'autre'
+prouver $'V86W — la zone de « Toute l\'année » couvre les mois du Cabinet' web/public/plateforme/tablette.css $'  .cp-ex { min-height: 44px; padding-inline: 8px; }\n' $'  .cp-ex { position: relative; } .cp-ex::after { content: \'\'; position: absolute; inset: -14px -4px; }\n' $'chaque bouton répond sur la hauteur d\'un doigt, et la zone de l\'un ne couvre pas l\'autre'
+prouver $'V86X — les touches du clavier restent écrites sous le doigt' web/public/plateforme/tablette.css $'  body :is(button, a.btn, a.lien, label, .champ-barre, .ed-ajout, .pal-champ, .res) kbd,\n' $'' $'aucune touche du clavier ni « glisse ton fichier » sur un écran qu\'on touche ; à la souris, si'
+prouver $'V86Y — « glisse-la ici » sur un écran qu\'on touche' modules/socle/ecrans/entreprise/app-1.js $'Photographie la pièce${auDoigt() ? \'\' : \', ou glisse-la ici\'}' $'Photographie la pièce, ou glisse-la ici' $'aucune touche du clavier ni « glisse ton fichier » sur un écran qu\'on touche ; à la souris, si'
+prouver $'V86Z — la page ne s\'efface plus sous le grand bouton de la paie' modules/personnel/styles/paie.css $'height: calc(172px + env(safe-area-inset-bottom, 0px)); z-index: 69; pointer-events: none;' $'height: 0; z-index: 69; pointer-events: none;' $'au téléphone, la page s\'efface sous le grand bouton de la paie, et le guide met son bouton sous la phrase'
+prouver $'V87A — le guide serre sa phrase à côté de son bouton' web/public/plateforme/telephone.css $'  .g-ligne { flex-wrap: wrap; }\n' $'' $'au téléphone, la page s\'efface sous le grand bouton de la paie, et le guide met son bouton sous la phrase'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

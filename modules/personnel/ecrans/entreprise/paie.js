@@ -5035,8 +5035,16 @@
           <tbody>${rows.map(({ e, p }) => `<tr><td class="nw cg-n">${avPaie(e)}<b>${h(e.name)}</b></td>${p.jours.map(j => j.iso === C.today() ? cel(e, j).replace('<td', '<td data-auj="1"') : cel(e, j)).join('')}</tr>`).join('')}</tbody></table></div>
         <div class="cg-leg"><span><i class="cg-c">C</i>congé payé</span><span><i class="cg-m">M</i>maladie</span><span><i class="cg-a">A</i>absent, non payé</span><span><i class="cg-d">D</i>demandé</span><span class="muted">les jours fériés ne se posent pas d'eux-mêmes (À VÉRIFIER chaque année)</span></div></section>`;
     }
+    let calVu = null;
     function lierConges(apres) {
-
+      // (1.390.435, constat 20) Un mois plus large que l'écran s'ouvre sur aujourd'hui, et reste où il a été glissé quand la page se redessine.
+      const cal = $('#cg-cal .scroll-x'), auj = $('#cg-cal .cg-auj');
+      if (cal) {
+        const mois = $('#cg-cal .pa-carte-t > b').textContent;
+        if (calVu && calVu.mois === mois) cal.scrollLeft = calVu.x;
+        else if (auj) cal.scrollLeft = auj.offsetLeft - cal.clientWidth / 2;
+        cal.onscroll = () => { calVu = { mois, x: cal.scrollLeft }; };
+      }
       $$('#cg-cal [data-cg-j]').forEach(b => b.onclick = () => { const [id, iso] = b.dataset.cgJ.split('|'); leaveForm(null, id, apres, iso); });
       const lv = id => (data.leaves || []).find(x => x.id === id);
       $$('#p-body [data-dem-oui]').forEach(b => b.onclick = () => {
@@ -6231,7 +6239,7 @@
         const x = employeeById(e.id) || e;
         panneauJustificatifs($('#fs-pj'), {
           ownerId: e.id, list: x.attachments || [], etat: etatPj, compteVide: 'gardés 10 ans',
-          vide: `<button type="button" class="ed-zone" id="add-att">${lfIc('depot', 20)}<span>Glisse la copie de sa CIN, son contrat signé, un certificat… <b>ou clique</b></span><small>Une photo ou un PDF, 10 Mo au plus</small></button>`,
+          vide: `<button type="button" class="ed-zone" id="add-att">${lfIc('depot', 20)}<span>${matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 'La copie de sa CIN, son contrat signé, un certificat… <b>Touche pour joindre</b>' : 'Glisse la copie de sa CIN, son contrat signé, un certificat… <b>ou clique</b>'}</span><small>Une photo ou un PDF, 10 Mo au plus</small></button>`,
           joindre: async glisses => {
             try {
               const added = await bridge.addAttachments(e.id, glisses);

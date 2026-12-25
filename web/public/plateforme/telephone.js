@@ -39,6 +39,12 @@
 //    est là, ce qui se pose par-dessus la page (une fenêtre, la feuille d'une ligne, la recherche) prend la place qui reste
 //    (`clavier-dessus`, `--vue-haut`, `--vue` ; telephone.css), et la case qu'on remplit revient à l'écran. Là où le clavier
 //    rétrécit la page de lui-même (une application installée), il n'y a rien à reprendre : `clavier` seul le dit.
+// 9. (1.390.435) Un petit tableau trop large. À trois colonnes ou moins, il restait un tableau, et son dernier bouton était coupé
+//    à droite, sans rien qui le dise (« Avant de clôturer » du Cabinet : « Préparer la déclaration »). S'il dépasse de son
+//    cadre, il prend les mêmes cartes ; sans en-tête, chaque ligne s'empile (`data-tel-empile`), son bouton entier dessous.
+// 10. (1.390.435) Un message sous le titre. Au doigt, il se posait en haut, sur le titre de la fenêtre ouverte et sur l'en-tête de
+//    la caisse : on ne savait plus où l'on était. Il se pose dessous, à côté de la case qu'on remplit et jamais dessus ; un
+//    long message à bouton prend toute la largeur, le bouton dessous (sept lignes à l'étroit, trois ainsi).
 (function () {
   'use strict';
   // ── Les listes en cartes ──
@@ -61,10 +67,30 @@
   // le fournisseur venaient dessous (UX 3). La ligne prend le nom de la case suivante, la date reste une case.
   /** @param {HTMLTableCellElement} td */
   const dateSeule = (td) => /^\d{2}\/\d{2}\/\d{4}$/.test((td.textContent || '').trim()) && !td.querySelector('input, select, button, a');
+  // (`data-tel-empiler` : un tableau dont la dernière case est une phrase tiendrait, sur vingt lignes d'un mot ; il s'empile toujours.)
+  // Le tableau dépasse-t-il de son cadre ? Mesuré tel qu'il est dessiné, une fois par largeur d'écran : en cartes ou empilé, il tient
+  // toujours, et le mesurer là le rendrait à ses colonnes à chaque passage.
+  /** @param {HTMLTableElement} table */
+  function tropLarge(table) {
+    const ecran = String(window.innerWidth);
+    if (table.dataset.telLarge === ecran || table.dataset.telEmpiler !== undefined) return true;
+    if (table.dataset.telLarge) { delete table.dataset.telLarge; poser(table, 'data-cartes', ''); poser(table, 'data-tel-empile', ''); }
+    const cadre = table.parentElement;
+    if (!cadre || !table.offsetWidth) return false;
+    const c = getComputedStyle(cadre), dedans = cadre.clientWidth - Number(c.paddingLeft.replace('px', '')) - Number(c.paddingRight.replace('px', ''));
+    if (Math.max(table.offsetWidth, table.scrollWidth) <= dedans + 1) return false;
+    table.dataset.telLarge = ecran;
+    return true;
+  }
   /** @param {HTMLTableElement} table */
   function enCartes(table) {
     const tete = table.tHead && table.tHead.rows[table.tHead.rows.length - 1];
-    if (!tete || tete.cells.length < 4) { poser(table, 'data-cartes', ''); return; }
+    if (!tete || tete.cells.length < 4) {
+      const large = tropLarge(table);
+      poser(table, 'data-tel-empile', large && !tete ? 'oui' : '');
+      poser(table, 'data-cartes', large && tete ? 'oui' : '');
+      if (!large || !tete) return;
+    }
     poser(table, 'data-cartes', 'oui');
     /** @type {string[]} */ const titres = [];
     for (const th of tete.cells) { titres.push(titreDe(th)); for (let k = 1; k < th.colSpan; k++) titres.push(''); }
@@ -208,7 +234,7 @@
     }
   }
   // ── Les rangées d'onglets qui débordent (7) ──
-  const RANGEES = '#view :is([role="tablist"], .pa-seg, #set-tabs, #c-groupes, .onglets-cab, .cf-onglets, .onglets-f)';
+  const RANGEES = '#view :is([role="tablist"], .pa-seg, .pa-so, #cg-cal .scroll-x, #set-tabs, #c-groupes, .onglets-cab, .cf-onglets, .onglets-f)';
   /** @param {HTMLElement} r */
   function bords(r) {
     const plus = r.scrollWidth > r.clientWidth + 1;
@@ -273,6 +299,42 @@
     vue.addEventListener('scroll', () => { if (ouvert) placeQuiReste(); });
     document.addEventListener('focusin', (e) => { if (ouvert && e.target instanceof Element && e.target.closest('.combo-pop, .ed-pq-champ')) montrerLaCase(e.target); });
   }
+  // ── Un message sous le titre (10) ──
+  const AU_DOIGT = window.matchMedia('(max-width: 760px), (pointer: coarse)');
+  function placerLeMessage() {
+    const t = document.getElementById('toast');
+    if (!t || !t.classList.contains('show')) return;
+    t.style.removeProperty('top');
+    delete t.dataset.long;
+    if (!AU_DOIGT.matches || document.body.classList.contains('scanner-ouvert')) return;
+    const texte = /** @type {HTMLElement | null} */ (t.querySelector('.toast-txt'));
+    if (t.classList.contains('avec-bouton') && texte && texte.offsetHeight > 62) t.dataset.long = 'oui';
+    const fenetres = document.querySelectorAll('#modal-root > * > .modal'), fenetre = fenetres[fenetres.length - 1];
+    const titre = fenetre ? fenetre.querySelector('h1, h2, h3') : document.body.classList.contains('mode-caisse') ? document.querySelector('.ct-tete') : null;
+    const libre = vue ? vue.offsetTop + vue.height : window.innerHeight, haut = Math.max(t.offsetTop, vue ? vue.offsetTop + 10 : 0);
+    let ou = haut;
+    /** @param {Element | null} x */
+    const dessous = (x) => {
+      const r = x && x.getBoundingClientRect();
+      if (r && r.height && r.top < ou + t.offsetHeight && r.bottom > ou - 8 && r.bottom + 8 + t.offsetHeight < libre) ou = r.bottom + 8;
+    };
+    dessous(titre);
+    const champ = document.activeElement;
+    if (champ && champ.matches('input, select, textarea, .combo-btn')) dessous(champ);
+    if (ou !== t.offsetTop) t.style.top = `${Math.round(ou)}px`;
+  }
+  function suivreLeMessage() {
+    // Un refus amène sa case à l'écran en glissant : le titre arrive sous le message après lui. On le replace une fois la page posée,
+    // et seulement pendant la première seconde et demie (ensuite, c'est la personne qui fait défiler : le message ne sautille pas).
+    let montre = 0, pose = 0;
+    const suivi = new MutationObserver(() => { montre = performance.now(); placerLeMessage(); }), t = document.getElementById('toast'), f = document.getElementById('modal-root');
+    if (t) suivi.observe(t, { childList: true, attributes: true, attributeFilter: ['class'] });
+    if (f) suivi.observe(f, { childList: true });
+    document.addEventListener('scroll', () => {
+      if (!t || !t.classList.contains('show') || performance.now() - montre > 1500) return;
+      window.clearTimeout(pose); pose = window.setTimeout(placerLeMessage, 120);
+    }, { capture: true, passive: true });
+  }
   let nomsPrevus = 0;
   function nommer() { nomsPrevus = 0; rangees(); for (const t of document.querySelectorAll('table.lines-edit')) nommerLignes(/** @type {HTMLTableElement} */ (t)); nommerFiltres(); lierVoisins(); bullesDesColonnes(); }
   function suivreLesLignes() {
@@ -281,6 +343,6 @@
     nommer();
   }
 
-  function demarrer() { suivre(); apercuEnGrand(); suivreLesLignes(); }
+  function demarrer() { suivre(); apercuEnGrand(); suivreLesLignes(); suivreLeMessage(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
 })();

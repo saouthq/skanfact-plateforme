@@ -378,6 +378,17 @@ Le levier : le plus gros morceau que l'arrivée ne montre pas, l'écran de la pa
   `tests/web/leger.test.ts` refuse que `paie.js` revienne avant le premier dessin ; `tests/web/paie-maquette-1334.test.ts` joue
   la palette, la fusion et le hors-ligne (preuves V34H à V34K).
 
+## L24 : l'entrée sans les phrases du serveur (25/12/2026, 1.390.435)
+
+En deux jours, `app.js`, `core.js` et `compta.js` ont pris 88 Ko, et S1 a repassé les 1 300 Ko. Le poids en trop n'était pas là :
+la page d'entrée (se connecter, choisir son entreprise) importait le catalogue entier par `textes/index.ts`, avec les phrases que
+la base et le socle du serveur disent (`textes/base.ts`, `textes/socle.ts`), qu'elle ne lit jamais : le serveur les rend déjà écrites.
+
+- `web/src/api.ts`, `langue.ts` et `textes.ts` prennent leurs outils dans `textes/textes.ts` ; `index.ts` reste au serveur.
+- Mesuré : le script de l'entrée passe de 180 à 89 Ko. Il part à la première visite et se garde pour le hors-ligne : S1 le paie.
+- `tests/web/leger.test.ts` lit le script que la page d'entrée demande et refuse d'y trouver une phrase de la base (preuve V86F).
+- En réserve : les Réglages de l'entreprise à la demande (113 Ko de source dans `app.js`), et la console, qui porte le même poids en trop.
+
 ## Une page d'avant, un écran d'après (23/12/2026, 1.390.393)
 
 Une page ouverte avant une mise en ligne chargeait un écran à la demande d'après : le nouveau `caisse.js` appelait un outil que

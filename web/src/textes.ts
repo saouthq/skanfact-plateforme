@@ -1,7 +1,7 @@
 // Les textes de l'entrée (14 § 5) : se connecter, créer son compte, le code du téléphone, la porte de
 // la première fois. Chaque phrase qu'une personne lit vient du catalogue commun. Ceux de
 // l'application elle-même sont ceux de la v10, dans son code repris tel quel (public/v10).
-import { declarerTextes } from '../../textes/index.ts';
+import { declarerTextes } from '../../textes/textes.ts';
 
 declarerTextes({
   'ecran.explication': 'explication : {sujet}',

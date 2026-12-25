@@ -296,7 +296,7 @@ describe('la facture d\'un ticket, à l\'écran', () => {
     const partis = await papiers();
     expect(partis.map((x) => ['Hôtel Carthage', 'Rym Trabelsi', 'Garage Ben Ali'].filter((nom) => x.includes(nom)))).toEqual([['Hôtel Carthage'], ['Rym Trabelsi'], ['Garage Ben Ali'], ['Hôtel Carthage']]);
     const lu = await objets(), un = (cle: string) => lu.find((o) => o.cle === cle && ['clients', '_racine'].includes(o.collection)) as Objet;
-    const changes = await api('POST', `/entreprises/${ent}/dossier-v10`, nadia, { changements: ([['company', { name: 'Maison Essai et Fils', matricule: '2222222B/A/M/000', address: '9 avenue Neuve\nSousse', phone: '73 999 999', tagline: 'Un nouveau slogan', footer: 'Un nouveau pied' }],
+    const changes = await api('POST', `/entreprises/${ent}/dossier-v10`, nadia, { changements: ([['company', { name: 'Maison Essai et Fils', matricule: '2239417B/A/M/000', address: '9 avenue Neuve\nSousse', phone: '73 999 999', tagline: 'Un nouveau slogan', footer: 'Un nouveau pied' }],
       ['c-hotel', { name: 'Hôtel Hannibal', matricule: '5555555E/A/M/000', address: '1 rue Neuve\nSfax', phone: '20 000 000' }], ['c-vide', { name: 'Garage du Sud', address: 'Gabès' }]] as [string, Record<string, unknown>][])
       .map(([cle, plus]) => ({ collection: un(cle).collection, cle, rang: null, revision: un(cle).revision, contenu: { ...un(cle).contenu, ...plus } })) });
     expect(changes.statut, JSON.stringify(changes.corps)).toBe(200);

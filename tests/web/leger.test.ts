@@ -324,6 +324,13 @@ describe('léger sur une connexion lente', () => {
       expect(avantDessin.filter((c) => /\/v10\/lecture(-piece)?\.js$/.test(c))).toEqual([]);
       // (1.390.391, L23) L'écran de la paie, le plus gros morceau de la page, non plus : il attend la première page du Personnel.
       expect(avantDessin.filter((c) => /\/v10\/paie\.js$/.test(c))).toEqual([]);
+      // (1.390.435, L24) La page d'entrée ne porte plus les phrases que le serveur et la base disent : elle ne prend du catalogue que ses outils.
+      const entree = await p.evaluate(async () => {
+        const page = await (await fetch('/')).text(), src = /<script[^>]+src="([^"]+)"/.exec(page)?.[1] ?? '';
+        return (await fetch(src)).text();
+      });
+      expect(entree.length).toBeGreaterThan(50_000);
+      expect(entree).not.toContain('base.entreprise.sans_personne');
       // (1.390.391, L22) Le lecteur des tableurs et l'état des sauvegardes non plus : l'un attend un import, l'autre son panneau.
       expect(avantDessin.filter((c) => /\/plateforme\/(tableur|sauvegardes)\.js$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);

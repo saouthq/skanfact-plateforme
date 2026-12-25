@@ -926,7 +926,7 @@
 .ed-tel-l .t-titre { display: block; width: 100%; min-height: 44px; padding: 9px 12px; background: var(--sb-survol); color: inherit; font: inherit; font-weight: 650; font-size: 13px; text-align: left;
   border: 0; border-top: 1px solid var(--sb-trait); cursor: pointer; }
 .ed-tel-l .t-titre:first-child { border-top: 0; }
-.ed-tel-l .t-ajout { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--sb-trait); }
+.ed-tel-l .t-ajout { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--sb-trait); }
 .ed-tel-l .t-ajout:first-child { border-top: 0; }
 .ed-tel-l .t-ajout .btn { height: 44px; justify-content: center; }
 .t-voile { position: fixed; inset: 0; z-index: 400; background: rgba(17, 24, 33, .36); display: flex; align-items: flex-end; }

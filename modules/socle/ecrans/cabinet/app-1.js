@@ -1038,6 +1038,8 @@
   // une fenêtre blanche à côté de tout le reste sur un poste réglé en sombre. « auto » suit le
   // système et RÉAGIT quand il change : un réglage lu une fois au démarrage se périme (7.1.x), et
   // celui-là bascule à la tombée de la nuit sur un Mac réglé ainsi.
+  // (1.390.435, constat 27) Sous le doigt, on touche : rien ne se « glisse » depuis le bureau.
+  const auDoigtCab = () => !!(window.matchMedia && window.matchMedia('(max-width: 760px), (pointer: coarse)').matches);
   const mqSombre = window.matchMedia('(prefers-color-scheme: dark)');
   const themeCourant = () => ((S || {}).settings || {}).theme || 'auto';
   function appliquerTheme() {
@@ -5943,7 +5945,7 @@
       $('#ok', layer).textContent = rubrique === 'piece' ? (n > 1 ? `Déposer les ${n} pièces` : 'Déposer') : 'Ranger';
     };
     modal(`<div class="tb-rel-t"><span class="cd-ic">${CL_IC.deposer}</span><span><h2 id="dp-t">${esc(titreFen)}</h2><small>${esc(d.name)} · ${rubrique === 'piece' ? `ce que ${esc(prenom)} t'a donné en main propre, par e-mail ou par WhatsApp` : 'ce que le cabinet range lui-même dans le classeur'}</small></span><button type="button" class="tb-mc-x" data-close aria-label="Fermer">${CL_IC.croix}</button></div>
-      <label class="cl-zone" id="dp-zone"><span class="cl-zone-i" aria-hidden="true">${CL_IC.deposer}</span><b>Glisse les fichiers ici</b><span>photos, PDF, un fichier par pièce ou un PDF de plusieurs pages ; ou <u>choisis-les</u></span><input type="file" id="dp-f" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden></label>
+      <label class="cl-zone" id="dp-zone"><span class="cl-zone-i" aria-hidden="true">${CL_IC.deposer}</span><b>${auDoigtCab() ? 'Choisis les fichiers' : 'Glisse les fichiers ici'}</b><span>photos, PDF, un fichier par pièce ou un PDF de plusieurs pages${auDoigtCab() ? '' : ' ; ou <u>choisis-les</u>'}</span><input type="file" id="dp-f" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden></label>
       <ul class="cl-dp-l" id="dp-l"></ul>
       ${rubrique === 'piece' ? `<div class="cl-dp-g"><label class="field">Où les ranger<span class="sel cd-selw"><select id="dp-m">${mois.map(m => `<option value="${m}"${m === moisDefaut ? ' selected' : ''}>${esc(cap(moisLong(m)))} ${m.slice(0, 4)} · chaque pièce dans sa rubrique</option>`).join('')}</select></span></label>
         <label class="field">D'où elles viennent<span class="sel cd-selw"><select id="dp-o">${[`WhatsApp ${deQui}`, `E-mail ${deQui}`, `Remises en main propre par ${prenom}`, 'Scannées au cabinet'].map(o => `<option>${esc(o)}</option>`).join('')}</select></span></label></div>`
@@ -10270,7 +10272,7 @@
         ex.clos ? `<li>Clos${ex.closLe ? ' le ' + esc(fmtJour(KC.jourDeLInstant(ex.closLe))) : ''}${ex.closPar ? ' par ' + esc(ex.closPar) : ''} — en cours.</li>` : ''}</ul></details>` : ''}
     ${section('controles', 'cl-sec-controles', `<h2>Avant de clôturer</h2>${info('cl.controles')}`,
     echecs.length ? esc(pl(echecs.length, 'contrôle à voir', 'contrôles à voir')) : 'tous passent',
-    `<table class="list compact"><tbody>${controles.map(c => `<tr>
+    `<table class="list compact" data-tel-empiler><tbody>${controles.map(c => `<tr>
         <td class="nw">${c.ok ? '<span class="badge b-paid">ok</span>' : '<span class="badge b-late">à voir</span>'}</td>
         <td>${esc(LIBELLE_CONTROLE[c.id] || c.id)}</td>
         <td class="small muted">${!c.ok && GESTE_CONTROLE[c.id] ? `<div class="ctrl-geste"><span>${esc(c.detail || '')}</span><button type="button" class="btn btn-sm" data-ctrl="${esc(c.id)}">${esc(GESTE_CONTROLE[c.id][1])}</button></div>` : esc(c.detail || 'rien à signaler')}</td></tr>`).join('')}</tbody></table>`)}

@@ -99,6 +99,11 @@ body.dark .btn-primary:hover { background: var(--sb-sarcelle-f); }
   #toast { left: 12px; right: 12px; bottom: auto; top: calc(max(env(safe-area-inset-top, 0px), var(--poste-bandeau-h, 0px)) + 10px); max-width: none; transform: translateY(-6px); }
   #toast.show { transform: translateY(0); }
 }
+/* (1.390.435) Un long message avec son bouton : le bouton passe dessous, à droite. À côté, il ne laissait au texte que 150 points, et la
+   phrase tombait à un mot par ligne. (`data-long` : telephone.js, qui mesure.) */
+#toast.avec-bouton[data-long] { flex-wrap: wrap; gap: 6px 10px; }
+#toast[data-long] .toast-txt { flex: 1 1 0; min-width: calc(100% - 30px); }
+#toast[data-long] .toast-undo { margin-inline-start: auto; }
 
 /* ── Les bandeaux : en haut de la page ──
    Rouge : ça bloque. Ambre : un geste attend (le bandeau par défaut). Bleu : à savoir. Gris : rien à faire. Le titre

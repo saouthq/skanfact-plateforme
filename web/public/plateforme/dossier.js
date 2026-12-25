@@ -86,7 +86,7 @@
         modal(`<div class="dos-choisir"><h2>Importer un dossier entier</h2>
           <div class="dos-depot" id="dos-depot" tabindex="-1">
             <svg viewBox="0 0 96 72" aria-hidden="true"><path d="M6 14a6 6 0 0 1 6-6h22l8 8h42a6 6 0 0 1 6 6v40a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" fill="currentColor" opacity=".18"/><path d="M6 24h84v38a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" fill="currentColor" opacity=".55"/></svg>
-            <b>Glisse ton dossier ici</b><span class="small muted">Photos, PDF, Excel et CSV, avec tous ses sous-dossiers. Même 1 Go et plus.</span>
+            <b>${window.matchMedia('(pointer: coarse)').matches ? 'Choisis ton dossier' : 'Glisse ton dossier ici'}</b><span class="small muted">Photos, PDF, Excel et CSV, avec tous ses sous-dossiers. Même 1 Go et plus.</span>
             <button type="button" class="btn btn-primary" id="dos-choisir">Choisir un dossier…</button></div>
           <div class="bandeau info">${lfIc('cadenas', 18)}<span class="txt"><b>Rien ne part à cette étape</b><span>SkanFact regarde d'abord, sur ton ordinateur, les noms, les dossiers et les tailles. Il te montre son plan avant d'envoyer quoi que ce soit.</span></span></div>
           ${iaOk ? '' : `<p class="small warn-box">${o.company().lectureIA === false ? 'La lecture par l\'IA est coupée dans tes réglages (Réglages › Confidentialité) : les factures en photo ne pourront pas être lues ; les tableaux, si.' : 'Ce serveur n\'a pas la lecture par l\'IA : les factures en photo ne pourront pas être lues ; les tableaux, si.'}</p>`}

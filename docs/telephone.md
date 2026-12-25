@@ -197,7 +197,7 @@ Le moyen : à l'ouverture, l'historique reçoit un **cran** de plus, à la même
 
 `retour-android-1390-431.test.ts` ouvre et ferme, au téléphone, à la tablette et au Cabinet.
 
-## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.434)
+## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.435)
 
 Skander, 25/12/2026 : l'affichage doit être bon « sur un navigateur comme en application, car un jour ça va être publié en
 application mobile ». Le relevé (36 constats, dix qui bloquent) a ouvert les deux applications, la caisse, l'espace client et
@@ -256,5 +256,13 @@ la console à 320, 360, 390, 768, 820, 844 (un téléphone couché), 1024 et 118
   (`rowmenu.js`). À la caisse, le total et « Encaisser », le pavé et « Valider », les coupures et le compte du tiroir tiennent sans
   défiler. Les bornes sont les mêmes dans les deux fichiers (761 à 1 023 points de large, 480 de haut, au doigt) : une tablette dont le
   clavier réduit la fenêtre n'est pas un téléphone. `couche-1390-434.test.ts`, à trois tailles.
+- **Ce qui était dessiné pour une souris** (1.390.435, `tablette.css` et `telephone.js`). Un petit bouton garde son dessin et répond sur
+  40 points au moins : une zone invisible autour de lui, jamais plus large que l'écart avec son voisin (elle couvrirait un voisin non
+  positionné, même écrit après elle). Un tableau plus large que le téléphone, même de deux colonnes, s'empile (`tropLarge`) ;
+  `data-tel-empiler` le demande toujours (« Avant de clôturer »). Un message ne se pose ni sur le titre d'une fenêtre ni sur la case
+  qu'on remplit (`placerLeMessage`), et passe en colonne quand il est long (`data-long`). Le calendrier des absences s'ouvre sur
+  aujourd'hui, ses noms restent. « Scanner » est aussi à la tablette (`auDoigt`, `.doigt-seul`). Les touches du clavier et « glisse ton
+  fichier » ne s'écrivent que pour une souris. La bande des mois de la paie tient sur deux rangées de 761 à 1 000 points.
+  `au-doigt-1390-435.test.ts` joue chaque règle au téléphone et à la tablette, et vérifie que la souris garde les siennes.
 
 Un `focus()` sur un bouton plus bas que l'écran fait glisser la page : `focus({ preventScroll: true })`.

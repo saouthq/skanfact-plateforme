@@ -57,7 +57,7 @@ window.SkanScannerPhoto = function (o) {
     occupe: { titre: 'L\'appareil photo est déjà utilisé', phrase: 'Termine ton appel, ou ferme l\'application qui s\'en sert, puis réessaie.' },
     ailleurs: { titre: 'Ici, l\'appareil photo ne s\'ouvre pas', phrase: 'Ouvre SkanFact dans Safari ou dans Chrome.', taper: true },
     absent: { titre: 'Cet appareil n\'a pas d\'appareil photo', phrase: 'Tape le code écrit sous les barres : le résultat est le même.', taper: true },
-    lecteur: { titre: 'Le lecteur n\'est pas encore sur ce téléphone', phrase: 'Il arrive au premier scan, puis reste. Vérifie le réseau, puis touche « Réessayer ».' },
+    lecteur: { get titre() { return `Le lecteur n'est pas encore sur ${o.cetAppareil()}`; }, phrase: 'Il arrive au premier scan, puis reste. Vérifie le réseau, puis touche « Réessayer ».' },
     tombe: { titre: 'La lecture s\'est arrêtée', phrase: 'Touche « Réessayer ».' },
     maj: { titre: 'SkanFact a été mis à jour', phrase: 'Recharge la page, puis rouvre le scanner.', maj: true },
   };
@@ -180,7 +180,7 @@ window.SkanScannerPhoto = function (o) {
 
   function premiere() {
     etat('premiere');
-    plein(`<i>${ic('scan', 40)}</i><h3>Montre un <span class="insecable">code-barres</span>,<br>SkanFact le lit</h3><p>Ton téléphone va te demander l'accès à l'appareil photo : touche « Autoriser ».</p><p>SkanFact ne garde et n'envoie aucune image : il lit seulement le code.</p>`);
+    plein(`<i>${ic('scan', 40)}</i><h3>Montre un <span class="insecable">code-barres</span>,<br>SkanFact le lit</h3><p>${o.cetAppareil() === 'cette tablette' ? 'Ta tablette' : 'Ton téléphone'} va te demander l'accès à l'appareil photo : touche « Autoriser ».</p><p>SkanFact ne garde et n'envoie aucune image : il lit seulement le code.</p>`);
     bas(rangee(bouton('data-sp-taper', 'Taper le code'), bouton('data-sp-ouvrir', 'Ouvrir l\'appareil photo', true)), 'auto large');
     q('[data-sp-ouvrir]').focus();
   }
@@ -200,7 +200,7 @@ window.SkanScannerPhoto = function (o) {
     if (!e || e.etat !== 'visee' || e.vue.classList.contains('au-clavier')) return;
     garderLeNombre(); couper(); etat('pause');
     plein(`<i>${ic('scan', 40)}</i>`);
-    const garde = !e.touche ? '' : e.mode.garde && e.mode.garde() ? ' Ton comptage est gardé sur ce téléphone.' : ' Ce que tu as scanné t\'attend ici.';
+    const garde = !e.touche ? '' : e.mode.garde && e.mode.garde() ? ` Ton comptage est gardé sur ${o.cetAppareil()}.` : ' Ce que tu as scanné t\'attend ici.';
     bas(`<div class="sp-nom">En pause. Rien n'est perdu.</div><div class="sp-regle"><p class="gris">${pourquoi === 'batterie' ? 'Deux minutes sans lecture : l\'appareil photo s\'est coupé pour garder ta batterie.' : 'Tu étais ailleurs : l\'appareil photo s\'est coupé.'}${garde}</p></div>
       ${rangee(bouton('data-sp-fermer', 'Terminer'), bouton('data-sp-ouvrir', 'Reprendre', true))}`);
     dire('En pause. Rien n\'est perdu.');
@@ -357,7 +357,7 @@ window.SkanScannerPhoto = function (o) {
         : d.ecrit ? `Crée ${d.mots.le} avec ce code${g.donner ? `, ou donne-le à ${d.mots.unNom} qui n'en a pas encore` : ''}.` : 'Le catalogue se complète par le propriétaire ou un administrateur : montre-lui ce code.';
       const boutons = d.ailleurs ? rangee(bouton('data-sp-maj', 'Mettre à jour', true)) : g.creer ? rangee(g.donner && bouton('data-sp-g="sf-donner"', 'Donner ce code…'), bouton('data-sp-g="sf-creer"', h(`Créer ${d.mots.le}`), true)) : '';
       e.gestes = [g.creer, g.donner].filter(Boolean);
-      bas(`<div class="sp-nom">Aucun article ne porte ce code</div><div class="gris sp-code">${h(d.code)}</div><div class="sp-regle"><p>${h(texte)}</p>${navigator.onLine === false ? '<p class="gris">Sans réseau : ce téléphone connaît le catalogue de ta dernière connexion.</p>' : ''}</div>${boutons}`);
+      bas(`<div class="sp-nom">Aucun article ne porte ce code</div><div class="gris sp-code">${h(d.code)}</div><div class="sp-regle"><p>${h(texte)}</p>${navigator.onLine === false ? `<p class="gris">Sans réseau : ${o.cetAppareil()} connaît le catalogue de ta dernière connexion.</p>` : ''}</div>${boutons}`);
       return dire(`Aucun article ne porte le code ${d.code}`);
     }
     if (d.genre === 'ticket') {

@@ -1,6 +1,6 @@
 // La langue de l'écran : le français, ou la langue factice (?langue=factice) qui montre ce qui
 // déborde et ce qui a échappé au catalogue. Les réponses du serveur arrivent dans la même langue.
-import { majuscule, motif, rendre, t, typoFr, type Langue, type Valeurs } from '../../textes/index.ts';
+import { majuscule, motif, rendre, t, typoFr, type Langue, type Valeurs } from '../../textes/textes.ts';
 import './textes.ts';
 
 export const LANGUE: Langue = new URLSearchParams(location.search).get('langue') === 'factice' ? 'factice' : 'fr';

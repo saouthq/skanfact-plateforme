@@ -182,6 +182,30 @@ describe('un menu s\'ouvre dans l\'écran, à chaque taille', () => {
   it('les menus du Cabinet, au téléphone', cabinet(TELEPHONES), 300_000);
   it('les menus du Cabinet, à la tablette', cabinet(TABLETTES), 300_000);
 
+  // (Au téléphone tenu debout, « Tous les dossiers » est une liste de cartes : pas de « ⋯ » sur une ligne. Il est au tableau, dès 761 points.)
+  it('au Cabinet, sur une petite tablette, la feuille des gestes d\'un dossier garde sa hauteur, où que soit son bouton', async () => {
+    const cx = await t.navigateur.newContext({ viewport: { width: 800, height: 500 }, deviceScaleFactor: 1, locale: 'fr-FR', timezoneId: 'Africa/Tunis', isMobile: true, hasTouch: true });
+    await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, cab.jeton);
+    const p = await cx.newPage();
+    await p.goto(`${t.serveur.adresse}/v10/cabinet/?c=${cab.cabinet}#/dossiers`);
+    const bouton = p.locator('#view [data-cd-menu]').filter({ visible: true }).first();
+    await bouton.waitFor({ timeout: 30_000 });
+    await t.plusTard(p);
+    // Le bouton au milieu de l'écran : la feuille ne tiendrait ni dessous ni dessus, mais elle se pose au bas de l'écran.
+    await p.addStyleTag({ content: '#view { padding-bottom: 700px !important; }' });
+    await bouton.evaluate((e) => { e.scrollIntoView({ block: 'center' }); });
+    await bouton.tap();
+    const feuille = p.locator('#view .cd-menu:not(.cd-menu-p)').filter({ visible: true }).first();
+    await feuille.waitFor();
+    const f = await feuille.evaluate((e) => { const r = e.getBoundingClientRect(); return { place: getComputedStyle(e).position, max: e.style.maxHeight, cache: e.scrollHeight - e.clientHeight, haut: r.height, sous: window.innerHeight - r.bottom }; });
+    expect(f.place).toBe('fixed');
+    expect(f.haut).toBeGreaterThan(300);   // plus haute que la place qui reste d'un côté ou de l'autre du bouton : l'essai mesure bien ce cas
+    expect(f.max).toBe('');
+    expect(f.cache).toBeLessThanOrEqual(1);
+    expect(f.sous).toBeLessThanOrEqual(12);
+    await cx.close();
+  }, 120_000);
+
   it('à la souris, dans une fenêtre basse, le menu d\'une conversation défile dans sa boîte : le dernier geste se lit et se touche', async () => {
     const cx = await t.navigateur.newContext({ viewport: { width: 1366, height: 640 }, deviceScaleFactor: 1, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
     await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, cab.jeton);

@@ -70,6 +70,54 @@
   .cd-page .cd-table td.cl, #page-bord .lf table.tb-t td.cl { min-width: 150px; }
 }
 
+/* ── Sous le doigt (1.390.435, constat 24 de l'audit) ──
+   Un doigt couvre une dizaine de millimètres : 44 points. Ici, tout ce qui était dessiné pour la flèche d'une souris (de 15 à 38 points).
+   Deux façons, selon la place : le bouton grandit pour de bon ; ou, quand il est entouré de vide, son dessin reste et sa zone déborde
+   (`::after`), jamais plus loin que l'écart qui le sépare de son voisin, sinon elle lui volerait son toucher. Les liens au milieu d'une
+   phrase gardent la hauteur de leur ligne. */
+@media screen and (max-width: 760px), screen and (pointer: coarse) {
+  /* La barre de gauche : ses rangées, la recherche, « Créer », la cloche et les petits gestes du pied. */
+  #barre .lien { min-height: 44px; }
+  #barre .champ-barre, #barre .btn-creer { height: 44px; }
+  #barre .cloche, #barre .btn-icone { width: 40px; height: 44px; }
+  .sb-notifs .pop-tete button { min-height: 44px; padding: 0 8px; margin: -8px -8px -4px 0; }
+
+  /* Ce qu'on choisit : un écran du guide, une rubrique de l'aide, un filtre du classeur, l'exercice, une étiquette d'une pièce. */
+  .g-page, .help-chip, .rg .pal-btn, .rg .btn, .rg :is(.btn.s, .btn-sm), .rg .acompl .btn { min-height: 44px; }
+  .cl-fl button, .cl-suite-a { height: 44px; padding-inline: 14px; }
+  .cl-vue button { height: 40px; padding-inline: 14px; }
+  .cp-per { height: 44px; }
+  .cp-ex { min-height: 44px; padding-inline: 8px; }
+  .cp-per select { min-height: 44px; min-width: 44px; background-color: transparent !important; }
+  .etq { height: 36px; }
+  #view .buy-editor .ed-puces :is(.puce-champ, .puce-plus) { height: auto; min-height: 44px; }
+  #view .buy-editor .ed-puces .puce-champ :is(select, input) { height: 44px; min-height: 44px; }
+  .pm .ptj-nav .pt-nav-b, .pa-bande .pa-bande-an .pt-nav-b { width: 44px; height: 44px; }
+
+  /* Les fenêtres : leurs champs et leur croix. */
+  #modal-root .modal :is(input:where(:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):not([type=hidden])), select) { min-height: 44px; }
+  .pm .fen-x { top: 8px; right: 8px; width: 44px; height: 44px; }
+  #modal-root .tb-mc-x { width: 44px; height: 44px; margin: -8px -8px -8px 0; }
+  .btn-x, #info-pop .ip-close { min-width: 44px; min-height: 44px; }
+
+  /* Le dessin reste, la zone déborde. */
+  :where(.etq, .ptj-aj, .btn-lien, button.lien, a.lien-aide, .chemin a, .cl-ecr, .ed-retour, .ed-retour-btn, .ed-cl-page, .la-j, .tb-avoir-b, .tb-ar-lien, .tb-case, .msg-icone, .lf .btn.ico, button.i.i-b, #pc-dossiers, #barre .avatar, #barre .marque-s, .sb-rail > .marque-s) { position: relative; }
+  :where(.btn-lien, button.lien, a.lien-aide, .cl-ecr, .ed-cl-page, .la-j, .tb-avoir-b, .tb-ar-lien)::after { content: ''; position: absolute; inset: -12px -4px; }
+  :where(.chemin a, .ed-retour)::after { content: ''; position: absolute; inset: -14px -4px; }
+  :where(.ptj-aj, .tb-case, .msg-icone, .lf .btn.ico, button.i.i-b, #barre .avatar, #barre .marque-s, .sb-rail > .marque-s)::after { content: ''; position: absolute; inset: -6px; }
+  :where(.etq, .ed-retour-btn, #pc-dossiers)::after { content: ''; position: absolute; inset: -4px; }
+}
+
+/* ── Les mots du clavier (1.390.435, constat 27) ──
+   Sous le doigt, il n'y a ni touche « N », ni « Échap », ni flèches : les touches écrites sur un bouton ou dans une case, et les lignes
+   qui ne parlent que d'elles, ne se montrent pas. L'aide et la fenêtre des raccourcis les gardent (une tablette peut avoir un clavier). */
+@media screen and (pointer: coarse) {
+  body :is(button, a.btn, a.lien, label, .champ-barre, .ed-ajout, .pal-champ, .res) kbd,
+  body :is(.raccourcis, .ed-pied-lignes > p, .bq-aide, .aj-pied):has(kbd),
+  body :is(.ptj-kbd, .msg-clavier, .msg-conv-accueil-astuce, .sx-touches, .pc-clavier, .visite-bulle .vb-astuce) { display: none !important; }
+  body [data-moi="raccourcis"], .rg .lig:has(#set-raccourcis) { display: none !important; }
+}
+
 /* ── Le téléphone COUCHÉ (1.390.434, constat 10 de l'audit) ──
    Couché, un téléphone de 6 pouces a 800 à 1 000 points de large et 280 à 430 de haut : il prenait la mise en page d'une tablette, faite
    pour 700 points de haut. Le titre et les boutons mangeaient la moitié de l'écran, « Plus », la cloche et le compte étaient sous le bord du
@@ -82,6 +130,7 @@
   body.avec-barre .sb-rail:has(> a.rail-l:nth-of-type(6)) { --rangs: 9; }
   body.avec-barre .sb-rail:not(:has(> a.rail-l:nth-of-type(5))) { --rangs: 7; }
   .sb-rail .bas { display: contents; }
+  .sb-rail .rail-scan { display: none; }   /* couché, le rail n'a plus une rangée de libre : on scanne dans la page, dans la recherche, ou debout */
   .sb-rail > .marque-s { width: 34px; height: 34px; margin: calc((var(--rang) - 34px) / 2) 6px; }
   .sb-rail .fab { width: 38px; height: 34px; margin: calc((var(--rang) - 34px) / 2) 4px; border-radius: 11px; box-shadow: none; }
   .sb-rail .rail-l { width: 92px !important; height: var(--rang); min-height: 0; padding: 0; gap: 0; justify-content: center; border-radius: 0; line-height: 1.2; }

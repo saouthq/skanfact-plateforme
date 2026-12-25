@@ -3,7 +3,7 @@
 // aussi dans le navigateur (localStorage, brique 72) : l'application installée se rouvre, même sans
 // réseau ; jamais sur l'ordinateur d'un autre. L'appareil reconnu vit dans le navigateur, pour ne
 // pas redemander le code pendant 30 jours.
-import { typoFr } from '../../textes/index.ts';
+import { typoFr } from '../../textes/textes.ts';
 import { LANGUE } from './langue.ts';
 
 export type Reponse<T = Record<string, unknown>> = { statut: number; corps: T & { motif?: string; champ?: string | null; raison?: string; bouton?: string | null; effacer?: boolean } };

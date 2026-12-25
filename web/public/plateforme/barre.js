@@ -678,13 +678,15 @@
     const nomE = (($('brand-company') || $('brand-cab'))?.textContent || '').trim();
     const avatar = $('b-moi')?.querySelector('.avatar')?.textContent || '';
     const ferme = !!i.lectureSeule;
-    const jour = pagesDuJour().slice(0, 5);
+    const jour = pagesDuJour().slice(0, 5), scanner = $('b-scanner');
     const html = `<button type="button" class="marque-s${auCabinet() ? ' cab' : ''}" data-rail="marque" title="${esc(nomE)}" aria-label="${esc(`${nomE} : ${auCabinet() ? 'le menu du cabinet' : 'changer d\'entreprise'}`)}">${esc(initiales(nomE))}</button>`
       + (i.role === 'lecture' ? '' : `<button type="button" class="fab${ferme ? ' ferme' : ''}" data-rail="creer" aria-haspopup="menu" aria-label="${ferme ? 'Créer : fermé en lecture seule' : i.role === 'caissier' ? 'Vente au comptoir' : 'Créer'}">${ferme ? ic('cadenas', 20, 2) : ic(i.role === 'caissier' ? 'caisse' : 'croix', 22, 2.4)}</button>`)
       + (i.role === 'caissier' || auCabinet() ? '' : `<a class="rail-l" href="#/dashboard"${route === 'dashboard' ? ' aria-current="page"' : ''}><span class="ic-boite">${ic('accueil', 21)}</span>Accueil</a>`)
       + jour.map((a) => { const n = nomDuLien(a); const svg = a.querySelector('.ic')?.innerHTML || ''; return `<a class="rail-l" href="${esc(a.getAttribute('href'))}"${a.dataset.route === route ? ' aria-current="page"' : ''} title="${esc(a.dataset.tip || n)}"><span class="ic-boite">${svg}${nb(compteDuLien(a))}</span>${esc(n.length > 11 ? `${n.slice(0, 10)}…` : n)}</a>`; }).join('')
       + (auCabinet() && $('b-dossier') ? `<button type="button" class="rail-l rail-dossier" data-rail="dossier" aria-label="${esc(`Dossier ouvert : ${$('b-dossier')?.dataset.nom || ''}. Changer de dossier`)}"><span class="ic-boite">${$('b-dossier')?.querySelector('.marque-s')?.outerHTML || ic('dossier', 21)}</span>Dossier</button>` : '')
       + `<button type="button" class="rail-l" data-rail="plus" aria-label="Plus : toute la barre"><span class="ic-boite">${ic('plus', 21)}</span>Plus</button>`
+      // (1.390.435) « Scanner » à la tablette qu'on touche, comme en haut du téléphone : le même bouton, pour qui lit le catalogue ou le stock.
+      + (scanner && !scanner.hidden ? `<button type="button" class="rail-l rail-scan doigt-seul" data-rail="scanner" aria-label="Scanner un code-barres"><span class="ic-boite">${scanner.innerHTML}</span>Scanner</button>` : '')
       + `<div class="bas"><button type="button" class="rail-l" data-rail="cloche" style="width:auto" aria-label="Nouvelles"><span class="ic-boite">${ic('cloche', 21)}<span class="nb alerte" hidden></span></span></button><button type="button" class="avatar" data-rail="moi" aria-label="Mon compte">${esc(avatar)}</button></div>`;
     if (rail.dataset.html !== html) { rail.innerHTML = html; rail.dataset.html = html; }
     poserCloche();
@@ -961,6 +963,7 @@
       if (q === 'plus' || q === 'marque' || q === 'dossier') { fermer(); ouvrirTiroir(); if (q === 'marque') $('brand-btn')?.click(); if (q === 'dossier') $('b-dossier')?.click(); }
       else if (q === 'creer') ouvrirCreer(r);
       else if (q === 'cloche') ouvrirNouvelles(r);
+      else if (q === 'scanner') { fermer(); $('b-scanner')?.click(); }
       else if (q === 'moi') ouvrirMoi(r);
       return;
     }
@@ -970,7 +973,7 @@
     const puce = /** @type {HTMLElement | null} */ (t.closest('#barre [data-puce]'));
     if (puce) { if (puce.dataset.puce === 'maj') w.SkanEcrans.recharger(); else if (puce.dataset.puce === 'hors') direHors(puce); else $('lic-banner')?.click(); return; }
     if (ouverte && !t.closest('.sb') && !(ouvreur && ouvreur.contains(t))) fermer();
-    if (t.closest('#barre a[href], #barre [data-route]') && !t.closest('.nav-volet')) fermerTiroir();
+    if (t.closest('#barre a[href], #barre [data-route], #barre .scanner-haut') && !t.closest('.nav-volet')) fermerTiroir();
   }, true);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {

@@ -115,7 +115,7 @@
         ${fixe ? `<label class="field">Quantité${fixe.unit ? ` (${h(C.uniteDite(fixe.unit))})` : ''}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="qty" class="num" value="${pre && pre.qty ? h(frChiffre(pre.qty)) : ''}"></label>` : ''}
         ${dateFieldHtml('Date', 'date', C.today())}
         ${fixe ? '<p class="span-2 small muted" id="tr-dispo" style="margin:0"></p>' : `<div class="span-2" id="tr-lignes">${ligneHtml(0)}</div>
-        <div class="span-2 inline"><button type="button" class="btn btn-sm" id="tr-plus">+ Un autre article</button>${boutonScanner('tr-scanner', 'btn-sm tel-seul')}</div>`}
+        <div class="span-2 inline"><button type="button" class="btn btn-sm" id="tr-plus">+ Un autre article</button>${boutonScanner('tr-scanner', 'btn-sm doigt-seul')}</div>`}
         <label class="field span-2">Note (optionnel)<input type="text" name="note" placeholder="Réassort du magasin"></label>
         <div class="span-2 grid-2" id="tr-camion" hidden>
           <label class="field obligatoire">${lbl('Plaque du véhicule', 'dep.bon')}<input type="text" name="plaque" autocomplete="off" placeholder="123 TU 4567"></label>
@@ -431,11 +431,11 @@
     const ici = location.hash;
     const [s, script, feuille] = await Promise.all([laScannette(), window.SkanScannerPhoto ? true : chargerScript('scanner-photo.js'), chargerFeuille('../plateforme/scanner-photo.css')]);
     if (!s) return;
-    if (!script || !window.SkanScannerPhoto || !feuille) return direPasCharge('Le réseau manque, et le scanner n\'est pas encore sur ce téléphone : réessaie dès qu\'il revient.');
+    if (!script || !window.SkanScannerPhoto || !feuille) return direPasCharge(`Le réseau manque, et le scanner n'est pas encore sur ${cetAppareil()} : réessaie dès qu'il revient.`);
     if (location.hash !== ici) return; // la page a changé pendant qu'il arrivait
     scannerDuTelephone = scannerDuTelephone || window.SkanScannerPhoto({
       C, h, $, $$, pct, pl, uniteHtml, frChiffre, lireChiffre, lfIc, donnees: () => data, argent: v => C.money(Number(v) || 0, company().currency),
-      lecteur: leLecteur, dire: s.dire, direArticle: s.direArticle, detourner: f => { duScanner = f; }, misAJour: () => !!window.SkanEcrans.pourquoi(''), mettreAJour: () => window.SkanEcrans.recharger(),
+      lecteur: leLecteur, dire: s.dire, direArticle: s.direArticle, detourner: f => { duScanner = f; }, cetAppareil, misAJour: () => !!window.SkanEcrans.pourquoi(''), mettreAJour: () => window.SkanEcrans.recharger(),
       // Un code inconnu : le catalogue a peut-être changé sur un autre poste. On le demande une fois, deux secondes au plus.
       demanderAilleurs: async () => {
         if (typeof window.__relireQuestions !== 'function' || navigator.onLine === false) return false;
@@ -450,13 +450,17 @@
   // Au téléphone, la page où l'on scanne fait venir l'écran d'avance, sans rien dire : le premier geste ouvre l'appareil photo tout de suite. Le programme
   // de lecture (322 Ko) attend ce geste ; le service des écrans le garde ensuite.
   const auTelephone = () => !!(window.matchMedia && window.matchMedia('(max-width: 760px)').matches);
-  const preparerLeScanner = () => { if (auTelephone() && navigator.onLine !== false) void Promise.all([chargerScript('scannette.js', true), chargerScript('scanner-photo.js', true), chargerScript('../plateforme/lire-codes.js', true),
+  // (1.390.435) L'écran qu'on touche : un téléphone, ou une tablette. L'appareil photo y est dans la main : « Scanner » s'y propose, à toutes les largeurs.
+  const auDoigt = () => !!(window.matchMedia && window.matchMedia('(max-width: 760px), (pointer: coarse)').matches);
+  // Un téléphone couché dépasse 760 points : c'est sa hauteur qui le dit.
+  const cetAppareil = () => (window.matchMedia('(max-width: 760px), (max-height: 480px) and (pointer: coarse)').matches ? 'ce téléphone' : auDoigt() ? 'cette tablette' : 'cet ordinateur');
+  const preparerLeScanner = () => { if (auDoigt() && navigator.onLine !== false) void Promise.all([chargerScript('scannette.js', true), chargerScript('scanner-photo.js', true), chargerScript('../plateforme/lire-codes.js', true),
     chargerFeuille('../plateforme/scannette.css', '../plateforme/telephone.css'), chargerFeuille('../plateforme/scanner-photo.css')]); };
   const boutonScanner = (id, classe = '') => `<button type="button" class="btn b-scanner${classe ? ` ${classe}` : ''}" id="${id}">${lfIc('scanner', 19)}Scanner</button>`;
   // Dans une fenêtre (le code d'un article, un mouvement de stock) : une lecture, l'appareil photo se coupe, et la fenêtre prend le code. `champ` : la case
   // où il se tape, sinon.
   const scannerUnCode = (titre, sous, attend, champ, prendre, vaut) => scannerPhoto({ titre, sous, attend, champ, unSeul: prendre, vaut });
-  const boutonScanCase = id => `<button type="button" class="btn ico tel-seul b-scan-case" id="${id}" aria-label="Scanner avec l'appareil photo">${lfIc('scanner', 20)}</button>`;
+  const boutonScanCase = id => `<button type="button" class="btn ico doigt-seul b-scan-case" id="${id}" aria-label="Scanner avec l'appareil photo">${lfIc('scanner', 20)}</button>`;
   // Au téléphone, les gestes qu'on fait moins souvent se rangent sous « ⋯ ». Chacun appuie sur le bouton de l'ordinateur, que la feuille du téléphone cache.
   const menuDuTelephone = (id, nom, gestes) => `<span class="more menu-tel tel-seul"><button type="button" class="btn ico" id="${id}" aria-label="${nom}">${lfIc('plus', 18)}</button><span class="more-list" hidden>${gestes.filter(Boolean).map(([de, texte]) => `<button type="button" data-geste-de="${de}">${texte}</button>`).join('')}</span></span>`;
   function brancherMenuDuTelephone(id) {
@@ -548,7 +552,7 @@
           <button class="btn" id="st-depots">Dépôts…</button>
           ${items.length && C.depotsDe(data).length > 1 && peutEcrireDossier('stockAdjustments') ? '<button class="btn" id="st-transfert">Transférer…</button>' : ''}
           ${a ? `<button class="btn btn-primary" id="${a[0]}">${a[1]}</button>` : ''}
-          ${/* L'inventaire a le sien, qui compte : deux boutons du même nom feraient deux choses. */''}${items.length && s.tab !== 'inventaire' ? boutonScanner('st-scanner', 'tel-seul') : ''}
+          ${/* L'inventaire a le sien, qui compte : deux boutons du même nom feraient deux choses. */''}${items.length && s.tab !== 'inventaire' ? boutonScanner('st-scanner', 'doigt-seul') : ''}
           ${menuDuTelephone('st-plus', 'D\'autres gestes du stock', [items.length && ['st-csv', `Exporter ${h(ST_LABELS[s.tab] || ST_LABELS.etat)}`], ['st-war', 'Garanties'], ['st-depots', 'Dépôts…'], items.length && C.depotsDe(data).length > 1 && peutEcrireDossier('stockAdjustments') && ['st-transfert', 'Transférer…']])}
         </div>`;
     };
@@ -998,7 +1002,7 @@
             <input type="search" id="inv-q" placeholder="Rechercher un article…" value="${h(s.invQ || '')}" aria-label="Rechercher un article à compter">
             <span class="small muted" id="inv-compte" style="margin-bottom:9px"></span>
           </div>
-          <p class="small muted" id="inv-scan" role="status">${auTelephone() ? 'Scanne chaque article : une lecture ajoute un.' : 'À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.'}</p>
+          <p class="small muted" id="inv-scan" role="status">${auDoigt() ? 'Scanne chaque article : une lecture ajoute un.' : 'À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.'}</p>
           <p class="small muted" id="inv-garde" hidden></p>
           <div class="scroll-x"><table class="list compact"><thead><tr>
             <th>Article</th><th class="r">Stock théorique</th><th class="r">Compté</th><th class="r">Écart</th>${voitCouts() ? '<th class="r">Valeur de l\'écart</th>' : ''}</tr></thead><tbody>
@@ -1009,7 +1013,7 @@
               <td class="r nw" data-ecart></td>${voitCouts() ? '<td class="r nw" data-valeur></td>' : ''}</tr>`).join('')}
           </tbody></table></div>${pagerBar(invPage.pg, { noun: 'article' })}
           <div class="inline mt inv-barre">
-            ${boutonScanner('inv-scanner', 'tel-seul')}
+            ${boutonScanner('inv-scanner', 'doigt-seul')}
             <button class="btn btn-primary" id="inv-apply" disabled></button>
             <button class="btn" id="inv-clear" disabled>Effacer le comptage</button>
             <button class="btn" id="inv-import">Importer un comptage…</button>
@@ -1658,7 +1662,7 @@
           ${combo({ name: 'inPurchaseId', value: '', items: achatsChoix.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 200), placeholder: '— Aucune —', search: 'Rechercher une facture d\'achat…' })}
         </div>
         <label class="field span-2">${lbl('Numéros de série', 'ser.intake')}<textarea name="list" rows="8" placeholder="SN-2026-0001&#10;SN-2026-0002&#10;SN-2026-0003"></textarea></label>
-        <div class="span-2 tel-seul">${boutonScanner('sif-scanner')}</div>
+        <div class="span-2 doigt-seul">${boutonScanner('sif-scanner')}</div>
         <div class="span-2 annonce-stable" id="sif-hint"></div>
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
