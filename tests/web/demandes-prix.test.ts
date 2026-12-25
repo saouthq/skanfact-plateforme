@@ -129,7 +129,13 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
     expect(texte).toMatch(/Ciment gris 50 kg 100/);
     expect(texte).not.toMatch(/17,250|Total/i);
 
-    // 3. « Demander aussi à… » Béton du Nord : la même demande, sans prix ; les deux se comparent.
+    // 3. Bizerte répond au téléphone : 17,250 le sac. Puis « Demander aussi à… » Béton du Nord : la même demande, SANS ce prix
+    // (il vient d'un autre fournisseur) ; les deux se comparent. Sans une réponse déjà écrite, une copie « avec les prix » se
+    // lisait comme une copie sans.
+    await expect.poll(() => p.locator('#modal-root > *').count()).toBe(0);
+    await p.locator('#cf-lines [data-k=unitPrice][data-i="0"]').fill('17,25');
+    await p.locator('#save').click();
+    await expect.poll(() => p.locator('#toast').innerText().then(net)).toMatch(/nregistr/);
     await p.locator('#cf-aussi').click();
     // Personne n'est choisi d'avance : « Créer la demande » le demande au lieu de partir chez le premier de la liste.
     expect(net(await p.locator('[data-combo=aussi] .combo-val').innerText())).toBe('— Choisir un fournisseur —');
@@ -145,7 +151,7 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
     expect(net(await p.locator('#view .ed-h1').innerText())).toContain('demande de prix');
     expect(net(await p.locator('#cf-sous').innerText())).toBe('Béton du Nord');
     expect(await p.locator('#cf-lines [data-k=unitPrice][data-i="0"]').inputValue()).toMatch(/^0(,000)?$/);
-    expect(net(await p.locator('#cf-comparer').innerText())).toMatch(/Ciment gris 50 kg 100 sacs sans réponse sans réponse Total HT incomplète incomplète/);
+    expect(net(await p.locator('#cf-comparer').innerText())).toMatch(/Ciment gris 50 kg 100 sacs 17,250 DT sans réponse Total HT 1 725,000 DT incomplète/);
     // Son e-mail est connu : le PDF se télécharge et le message s'ouvre, à lui, avec ce qu'on attend en retour.
     const pdf2 = await pdfTelecharge(p, () => p.locator('#cf-envoyer').click());
     expect(pdf2.nom).toMatch(/^DP-\d{4}-002_Beton_du_Nord\.pdf$/);
@@ -163,11 +169,10 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
     await expect.poll(() => p.locator('#toast').innerText()).toContain('Saisis d\'abord le prix que Béton du Nord t\'a répondu pour Ciment gris 50 kg');
     expect(await titre(p)).toMatch(/^Demande de prix/);
 
-    // 5. Bizerte répond 17,250, le Nord 16,900. Le moins cher se lit en gras ; son bouton est le principal.
+    // 5. Bizerte a répondu 17,250, le Nord répond 16,900. Le moins cher se lit en gras ; son bouton est le principal.
     await p.locator('#cf-comparer thead a').click();
     await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix DP-\d{4}-001/);
-    await p.locator('#cf-lines [data-k=unitPrice][data-i="0"]').fill('17,25');
-    await p.locator('#save').click();
+    expect(await p.locator('#cf-lines [data-k=unitPrice][data-i="0"]').inputValue()).toBe('17,250');
     await expect.poll(async () => net(await p.locator('#cf-comparer').innerText())).toMatch(/17,250 DT sans réponse/);
     await p.locator('#cf-comparer thead a').click();
     await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix DP-\d{4}-002/);

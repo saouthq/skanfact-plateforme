@@ -288,7 +288,10 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
     expect(await vue()).not.toContain('1 111,100');
     expect(await p.locator('#rv-periode').inputValue()).toBe(an);
     // La liasse non plus : la fermer sur un client ne la laisse pas ouverte sur l'autre.
+    // (1.390.430) Sa liasse est là, pas seulement son montant : la révision d'avant le montrait déjà, et quitter la page avant
+    // que la liasse n'arrive ne prouvait plus rien (vu sur GitHub, une fois, machine chargée).
     await p.goto(page(deux, 'liasse'));
+    await p.locator('#li-csv').waitFor({ timeout: 15_000 });
     await expect.poll(vue, { timeout: 15_000 }).toContain('2 222,200');
     // Même un instant : chaque dessin de la page est relu, le nom de l'un ne s'y trouve jamais avec les chiffres de l'autre.
     await p.evaluate(() => {
