@@ -643,3 +643,22 @@ contredisent, le schéma gagne. **À VÉRIFIER** au premier dépôt réel.*
   tolère, les honoraires d'une société à 3 %.
 
 Tests : `tests/moteur/tej-1390-416.test.ts` (dont le fichier passé aux schémas officiels, `tests/donnees/tej/`), `tests/achats/tej-1390-416.test.ts`.
+
+## L'acompte oublié, et un seul « Reste à payer » (1.390.422 ; constats 105 et 106)
+
+On verse un acompte à un fournisseur, puis on saisit sa facture sans les rapprocher : la facture se payait en entier, une
+seconde fois pour la part déjà versée.
+
+- **L'acompte encore libre se dit** (`acomptesLibres`, le moteur) : du même fournisseur, dans la même devise, pas encore déduit
+  d'une facture. Une ligne dans « Avant d'enregistrer », un bandeau sur la facture enregistrée, et le même rappel dans la
+  fenêtre du paiement et dans le règlement groupé. « Le déduire » le rattache en un clic (« Annuler » le rend libre) ; plusieurs
+  acomptes se choisissent dans une petite fenêtre. **Rien ne se déduit tout seul** : l'acompte peut être pour une autre commande.
+- **Un seul chiffre** : la fiche d'un achat disait à la fois le net et le reste. La case verte dit « Reste à payer au
+  fournisseur », et dessous d'où elle vient (net, moins l'acompte, moins ce qui est réglé). Pareil sur une facture de vente :
+  « Reste à payer » avec les paiements et les avoirs en moins (`lignesDuReste`).
+- **Le même rappel à la vente** (`acomptesASolder`) : une facture neuve pour un client dont un devis a déjà sa facture d'acompte le
+  dit, et mène à la facture de solde. Sinon l'acompte se facture deux fois.
+- **Le brouillon d'un acompte dit « Avance »** dès qu'on en change la nature (constat 107), et non « Charge » jusqu'à l'enregistrement.
+
+Tests : `tests/moteur/acompte-libre-1390-422.test.ts`, `tests/web/acompte-oublie-1390-422.test.ts`, `tests/web/reste-facture-1390-422.test.ts`,
+`tests/web/constats-103-112-1390-422.test.ts`.

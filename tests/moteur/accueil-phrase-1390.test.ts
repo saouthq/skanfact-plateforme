@@ -11,7 +11,7 @@ const fin = source.indexOf(" + '.';\n", debut) + 8;
 const tranche = source.slice(debut, fin);
 const pl = (n: number, un: string, plusieurs?: string) => `${n} ${n > 1 ? (plusieurs ?? `${un}s`) : un}`;
 const dire = (ctx: Record<string, unknown>) => {
-  const c = { pl, h: (x: string) => x, company: () => ({ name: 'Boulangerie' }), bienvenue: false, quandItems: [], coute: 0, attend: 0, voitFactures: true, voitAchats: true, ...ctx } as Record<string, unknown>;
+  const c = { pl, h: (x: string) => x, company: () => ({ name: 'Boulangerie' }), bienvenue: false, quandItems: [], coute: 0, attend: 0, late: [], voitFactures: true, voitAchats: true, ...ctx } as Record<string, unknown>;
   vm.runInNewContext(`${tranche.replace('const phrase', 'this.phrase')}`, c);
   return c.phrase as string;
 };
@@ -27,6 +27,8 @@ describe('la phrase de l\'Accueil n\'est jamais réduite à « . » (1.390.33)',
     expect(dire({ quandItems: [1], attend: 1 })).toBe('1 geste t\'attend.');
     expect(dire({ quandItems: [1, 2, 3], coute: 2, attend: 1 })).toBe('2 choses coûtent maintenant, 1 geste t\'attend.');
     expect(dire({ quandItems: [] })).toBe('Rien ne t\'attend aujourd\'hui. Tout ce qui devait partir est parti, tout ce qui est échu est payé.');
+    // (1.390.422, constat 109) Une facture contestée ou reportée reste due : l'écran ne dit pas que tout ce qui est échu est payé.
+    expect(dire({ quandItems: [], late: [1] })).toBe('Rien ne t\'attend aujourd\'hui.');
     // (1.390.386, S14) Une caissière ne lit ni les ventes ni les achats : l'écran ne lui affirme pas que tout est payé.
     expect(dire({ quandItems: [], voitFactures: false, voitAchats: false })).toBe('Rien ne t\'attend aujourd\'hui.');
   });

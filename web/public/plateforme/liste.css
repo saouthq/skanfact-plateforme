@@ -168,6 +168,8 @@ body.dark .lf .tag { color: #b9a0f5; background: color-mix(in srgb, #8a5cf2 24%,
 /* ── les pièces choisies ── */
 .lf.avec-choix { padding-bottom: 72px; }
 .lf .barre-choix { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; border-radius: 14px; background: var(--sb-encre); color: var(--sb-papier); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .45); white-space: nowrap; font-size: 13.5px; }
+/* (1.390.422, constat 110) Le message se pose au-dessus de la barre, jamais sur ses boutons. Une fenêtre ouverte garde le sien en haut. */
+@media (min-width: 761px) { body:not(.mode-caisse):has(.barre-choix):not(:has(#modal-root .modal-bg)) #toast { bottom: 84px; } }
 .lf .barre-choix .mu { color: color-mix(in srgb, var(--sb-papier) 65%, transparent); font-variant-numeric: tabular-nums; }
 .lf .barre-choix .bc-g { display: flex; gap: 6px; }
 .lf .barre-choix .btn { display: inline-flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--sb-papier) 12%, transparent); border-color: transparent; color: var(--sb-papier); min-height: 32px; height: 32px; }

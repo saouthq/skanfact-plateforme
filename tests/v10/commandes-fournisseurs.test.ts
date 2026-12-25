@@ -28,6 +28,7 @@ type Core = {
   copieLigneAchat: (l: Ligne) => Ligne;
   ecartsAchatReceptions: (data: unknown, p: unknown) => Record<string, unknown>[];
   demandesDuGroupe: (data: unknown, d: Piece) => Piece[];
+  estDemandePrix: (o: unknown) => boolean;
   commandesFournisseurEnRetard: (data: unknown, today: string) => Piece[];
   todoList: (data: unknown, company: unknown, today: string, opts?: unknown) => { id: string; label: string; detail: string; count: number; route: string }[];
   comparerDemandes: (data: unknown, d: Piece) => { demandes: Piece[]; lignes: { label: string; prix: (number | null)[]; meilleur: number }[]; totaux: { id: string; complete: boolean; totalHT: number }[]; moinsCher: string | null };
@@ -200,6 +201,30 @@ describe('les commandes fournisseurs et leurs réceptions, dans la v10', () => {
     expect(texte).not.toMatch(/16,900|2 240,000|Total/);
     expect(texte).not.toContain('Bon de commande');
     expect(C.documentHtml(commandee, { name: 'Ciments de Bizerte' }, company).replace(/<[^>]+>/g, ' ')).toMatch(/17,250/);
+  });
+
+  it('(1.390.422) une demande de prix a sa propre suite DP-…, reste une demande quand elle est écartée, et le bon tiré d\'elle la cite', () => {
+    const lignes = [{ label: 'Ciment gris 50 kg', qty: 100, unit: 'sac', unitPrice: 17.25, vatRate: 19 }];
+    const base: Piece = { id: 'd1', type: 'commandeFournisseur', number: 'DP-2026-001', status: 'demande', date: '2026-10-01', supplierId: 's1', currency: 'DT', lines: lignes };
+    const data = { company, supplierOrders: [base, { ...base, id: 'c1', number: 'BCF-2026-004', status: 'envoyée' }] };
+    // Deux suites : la demande n'entame pas celle des commandes.
+    expect(C.numeroSuivant(data, data.supplierOrders, 'DP', '2026-10-09')).toBe('DP-2026-002');
+    expect(C.numeroSuivant(data, data.supplierOrders, 'BCF', '2026-10-09')).toBe('BCF-2026-005');
+    const cas: [Piece, boolean][] = [
+      [base, true], [{ ...base, status: 'annulée', nonRetenue: true }, true], [{ ...base, status: 'annulée' }, true],
+      // Numérotée BCF-… avant la 1.390.422 : écartée, elle reste une demande ; une commande annulée n'en est pas une.
+      [{ ...base, number: 'BCF-2026-003', status: 'annulée', nonRetenue: true }, true], [{ ...base, number: 'BCF-2026-003', status: 'annulée' }, false],
+      [{ ...base, number: 'BCF-2026-003', status: 'brouillon' }, false], [{ ...base, status: 'envoyée' }, false],
+    ];
+    expect(cas.map(([o]) => C.estDemandePrix(o))).toEqual(cas.map(([, v]) => v));
+    const texte = (o: Piece) => C.documentHtml(o, { name: 'Ciments de Bizerte' }, company).replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect(texte({ ...base, status: 'annulée', nonRetenue: true })).toMatch(/Demandé le 01\/10\/2026/);
+    expect(texte({ ...base, status: 'annulée', nonRetenue: true })).not.toMatch(/17,250|Commandé le/);
+    const bon = texte({ ...base, number: 'BCF-2026-005', demandeNumero: 'DP-2026-001', status: 'brouillon', date: '2026-10-09' });
+    expect(bon).toMatch(/Commandé le 09\/10\/2026 Suite à Demande de prix DP-2026-001/);
+    expect(bon).toMatch(/17,250/);
+    // Une demande ne cite pas une demande.
+    expect(texte({ ...base, demandeNumero: 'DP-2026-001' })).not.toContain('Suite à');
   });
 
   it('« À faire » annonce les bons à facturer, les réceptions sans facture et les commandes en retard, avec les fonctions de leurs listes', () => {

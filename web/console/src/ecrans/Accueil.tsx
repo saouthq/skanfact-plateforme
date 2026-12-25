@@ -31,7 +31,7 @@ export type Ligne =
   | { sorte: 'en_retard'; ouvre: 'fiche'; entreprise: Qui; echeance: string; lectureSeuleLe: string; jours: number; apresEssai: boolean }
   | { sorte: 'lecture_seule'; ouvre: 'fiche'; entreprise: Qui; depuis: string; raison: 'essai_termine' | 'non_renouvele' | 'resilie' | 'suspendu' }
   | { sorte: 'essai_sans_usage'; ouvre: 'fiche'; entreprise: Qui; jusquAu: string; jours: number; proprietaire: { nom: string; email: string } | null }
-  | { sorte: 'support'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: Canal }; entreprise: Qui; demandeur: string; heures: number; depuis: string }
+  | { sorte: 'support'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: Canal }; entreprise: Qui; demandeur: string; heures: number; depuis: string; urgente: boolean }
   // L'argent (0113), pour la direction : une facture payée puis défaite, une facture qui attend d'être émise, un trop-perçu.
   | { sorte: 'facture_defaite'; ouvre: 'fiche'; entreprise: Qui; numero: string | null; payeeLe: string; fin: string; ecran: string; cause: 'avoir' | 'reglement'; trop: string | null }
   | { sorte: 'a_emettre'; ouvre: 'facture'; entreprise: Qui; debut: string; fin: string; prepareLe: string; jours: number; ecran: string }
@@ -222,9 +222,9 @@ function voir(l: Ligne, aujourdhui: string): Vue {
         desc: phrase(l.etat === 'a_faire' ? 'console.ecran.decider.effacement_faire' : l.jours < 0 ? 'console.ecran.decider.effacement_retard' : 'console.ecran.decider.effacement', { le: jourCourt(l.echeance), n: Math.abs(l.jours) }),
         meta: null, urgence: l.etat === 'a_decider' && l.jours < 0 ? 'urgent' : l.jours <= 7 ? 'semaine' : 'a_regarder', href: `#/donnees?demande=${l.id}`, bouton: titre('console.ecran.decider.ouvrir_donnees') };
     case 'support':
-      return { icone: 'courriel', titre: titre('console.ecran.decider.support_titre', { nom: l.entreprise.nom, n: l.heures }),
+      return { icone: 'courriel', titre: titre(l.urgente ? 'console.ecran.decider.support_urgent_titre' : 'console.ecran.decider.support_titre', { nom: l.entreprise.nom, n: l.heures }),
         desc: phrase('console.ecran.decider.support', { sujet: l.demande.sujet, canal: dire(`console.ecran.support.canal.${l.demande.canal}`), qui: l.demandeur }),
-        meta: titre('console.ecran.decider.support_depuis', { quand: quand(l.depuis, aujourdhui) }), urgence: 'aujourdhui', href: `#/support?demande=${l.demande.id}`, bouton: titre('console.ecran.decider.repondre') };
+        meta: titre('console.ecran.decider.support_depuis', { quand: quand(l.depuis, aujourdhui) }), urgence: l.urgente ? 'urgent' : 'aujourdhui', href: `#/support?demande=${l.demande.id}`, bouton: titre('console.ecran.decider.repondre') };
     default:
       return { icone: 'sablier', titre: titre('console.ecran.decider.sans_usage_titre', { nom: l.entreprise.nom }),
         desc: phrase('console.ecran.decider.sans_usage', { le: jourCourt(l.jusquAu), dans: dans(l.jusquAu, aujourdhui) }),

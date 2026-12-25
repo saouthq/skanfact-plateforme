@@ -184,7 +184,7 @@ export type Ligne =
   | { sorte: 'en_retard'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; echeance: string; lectureSeuleLe: string; jours: number; apresEssai: boolean }
   | { sorte: 'lecture_seule'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; depuis: string; raison: string }
   | { sorte: 'essai_sans_usage'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; jusquAu: string; jours: number; proprietaire: { nom: string; email: string } | null }
-  | { sorte: 'support'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: LigneDemande['canal'] }; entreprise: { id: string; nom: string }; demandeur: string; heures: number; depuis: string }
+  | { sorte: 'support'; ouvre: 'support'; demande: { id: string; numero: number; sujet: string; canal: LigneDemande['canal'] }; entreprise: { id: string; nom: string }; demandeur: string; heures: number; depuis: string; urgente: boolean }
   // L'argent (0113), pour la direction : une de nos factures payée puis défaite (l'abonnement a couru sur elle), une
   // facture préparée qui attend d'être émise, un trop-perçu à rembourser ou à garder.
   // Une facture défaite par un avoir et payée quand même : une seule ligne, qui dit aussi ce qui est à rendre (`trop`).
@@ -393,9 +393,11 @@ export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role
   if (clients) {
     for (const d of demandes) {
       const e = etatDe(d, maintenant);
-      if ((e.etat === 'nouvelle' || e.etat === 'a_repondre') && e.sansReponse) {
-        lignes.push([0.5, -e.heures, { sorte: 'support', ouvre: 'support', demande: { id: d.id, numero: d.numero, sujet: d.sujet, canal: d.canal },
-          entreprise: { id: d.entreprise.id, nom: d.entreprise.nom }, demandeur: d.demandeur.nom, heures: e.heures, depuis: e.attendDepuis }]);
+      // Une demande urgente (une caisse arrêtée) se décide dès qu'elle arrive ; les autres, passé leur délai.
+      const urgente = d.priorite === 'urgente';
+      if ((e.etat === 'nouvelle' || e.etat === 'a_repondre') && (urgente || e.sansReponse)) {
+        lignes.push([urgente ? 0.4 : 0.5, -e.heures, { sorte: 'support', ouvre: 'support', demande: { id: d.id, numero: d.numero, sujet: d.sujet, canal: d.canal },
+          entreprise: { id: d.entreprise.id, nom: d.entreprise.nom }, demandeur: d.demandeur.nom, heures: e.heures, depuis: e.attendDepuis, urgente }]);
       }
     }
   }

@@ -2858,6 +2858,30 @@
     return (data.purchases || []).filter(p => p.achatLie === purchaseId && (!kind || p.kind === kind));
   }
 
+  // Ce qu'UNE pièce rattachée ôte à la facture `purchase`, dans la devise de la facture (1.390.422 : la même règle sert le reste
+  // dû et les lignes de l'encadré des totaux). Un avoir et un acompte se déduisent de la même façon ; un avoir déjà REMBOURSÉ (en
+  // tout ou en partie) ne déduit que ce qui n'a pas été rendu (10.14.0) : l'argent reçu est entré en trésorerie et au 401, le
+  // déduire en plus de la facture la faisait passer pour payée pendant que le compte du fournisseur la disait due.
+  function partImputee(x, purchase, company) {
+    const n = purchaseTotals(x, company).netToPay;
+    if (x.kind !== 'avoir') return montantDansDeviseDe(x, n, purchase, company);
+    const rendu = round3((x.payments || []).reduce((t, y) => t + (Number(y.amount) || 0), 0));
+    return montantDansDeviseDe(x, Math.max(0, round3(n - rendu)), purchase, company);
+  }
+
+  // LES ACOMPTES OUBLIÉS (1.390.422). Un acompte saisi chez ce fournisseur, dans la devise de la facture, et déduit d'aucune
+  // facture : tant qu'on ne le rattache pas, la facture demande le montant entier et on paie deux fois. Une facture seulement (une
+  // dépense se règle au comptoir). `verse` = ce qui est déjà parti ; un acompte pas encore payé se déduit aussi, il se règle seul.
+  function acomptesLibres(data, purchase, company) {
+    if (!purchase || purchase.kind !== 'facture' || !purchase.supplierId) return [];
+    const devise = x => normCurrency(x.currency || (company || {}).currency);
+    return ((data || {}).purchases || [])
+      .filter(x => x.kind === 'acompte' && !x.achatLie && x.supplierId === purchase.supplierId && x.id !== purchase.id && devise(x) === devise(purchase))
+      .map(x => ({ piece: x, montant: partImputee(x, purchase, company), verse: round3((x.payments || []).reduce((t, y) => t + (Number(y.amount) || 0), 0)) }))
+      .filter(a => a.montant > 0.0005)
+      .sort((a, b) => String(a.piece.date || '').localeCompare(String(b.piece.date || '')));
+  }
+
   // Situation d'un achat : payé, reste dû. Le symétrique exact d'invoiceBalance.
   // `data` est FACULTATIF : sans lui, les pièces rattachées ne sont pas déduites — c'est ce que
   // veut l'écran d'une pièce isolée, et c'est ce qui garde compatibles les appels d'avant la 10.2.0.
@@ -2874,19 +2898,9 @@
       return { totals, paid, liees: [], impute: 0, remaining: purchase.achatLie ? 0 : arrondiDevise(purchase.currency || (company || {}).currency)(paid - totals.netToPay) };
     }
     const liees = data ? piecesLieesAchat(data, purchase.id) : [];
-    // Un avoir et un acompte se déduisent de la même façon, et dans la MÊME devise : un fournisseur
-    // avoise et encaisse dans la devise où il a facturé. L'éditeur le refuse autrement.
-    // Un avoir déjà REMBOURSÉ (en tout ou en partie) ne déduit que ce qui n'a pas été rendu (10.14.0) :
-    // l'argent reçu est entré en trésorerie et au 401, le déduire en plus de la facture la faisait
-    // passer pour payée pendant que le compte du fournisseur la disait due.
-    // Dans la devise de la FACTURE (10.14.0) : l'éditeur refuse une autre devise depuis la 10.2.0,
-    // mais une pièce enregistrée avant ne se relit pas autrement.
-    const impute = round3(liees.reduce((s, x) => {
-      const n = purchaseTotals(x, company).netToPay;
-      if (x.kind !== 'avoir') return s + montantDansDeviseDe(x, n, purchase, company);
-      const rendu = round3((x.payments || []).reduce((t, y) => t + (Number(y.amount) || 0), 0));
-      return s + montantDansDeviseDe(x, Math.max(0, round3(n - rendu)), purchase, company);
-    }, 0));
+    // Dans la devise de la FACTURE (10.14.0) : l'éditeur refuse une autre devise depuis la 10.2.0 (un fournisseur avoise et
+    // encaisse dans la devise où il a facturé), mais une pièce enregistrée avant ne se relit pas autrement.
+    const impute = round3(liees.reduce((s, x) => s + partImputee(x, purchase, company), 0));
     return { totals, paid, liees, impute, remaining: arrondiDevise(purchase.currency || (company || {}).currency)(totals.netToPay - paid - impute) };
   }
 
@@ -4089,7 +4103,7 @@
       { k: 'devis', fait: devise, montant: m.planned ? m.planned.revenue : 0, nb: quotes.length },
       { k: 'facture', fait: facture, partiel: m.revenue > 0.0005 && !facture, montant: m.revenue, reste: m.pending, devisOuvert: ouverts[0] || null, nb: m.salesCount },
       { k: 'encaisse', fait: encaisse, partiel: m.collected > 0.0005 && !encaisse, montant: m.collected, sur: m.invoiced, reste: aEncaisser,
-        retards: retards.length, retardMax: retards.length ? retards[0].daysLate : 0, aRelancer: retards[0] ? retards[0].doc : null },
+        retards: retards.length, retardMax: retards.length ? retards[0].daysLate : 0, aRelancer: (retards.find(x => !x.litige) || {}).doc || null },
       { k: 'paye', fait: paye && m.buysCount > 0, rien: m.buysCount === 0, montant: m.paid, reste: aPayer, achatDu: dues[0] ? dues[0].achat : null, nbDus: dues.length }
     ];
     // L'étape en cours : la première qui n'est pas faite (un chantier sans achat n'a rien à payer).

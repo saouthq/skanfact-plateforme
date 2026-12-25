@@ -377,10 +377,10 @@ describe('le lot achats, à l\'écran', () => {
     expect(await p.locator('#cf-totals table').count()).toBe(0);
     expect(await p.locator('table:has(#cf-lines) thead').textContent()).toContain('Prix répondu HT');
     await p.locator('#save').click();
-    await expect.poll(() => toast(p), { timeout: 10_000 }).toMatch(/^Demande de prix BCF-\d{4}-001 enregistrée$/);
-    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix BCF-/);
-    // L'étape suivante est d'envoyer la demande (PDF) ; « Commander » le devient quand les prix sont là.
-    expect(await p.locator('#cf-pdf').getAttribute('class')).toContain('btn-primary');
+    await expect.poll(() => toast(p), { timeout: 10_000 }).toMatch(/^Demande de prix DP-\d{4}-001 enregistrée$/);
+    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix DP-/);
+    // L'étape suivante est d'envoyer la demande ; « Commander » le devient quand les prix sont là.
+    expect(await p.locator('#cf-envoyer').getAttribute('class')).toContain('btn-primary');
     expect(await p.locator('#cf-commander').getAttribute('class')).not.toContain('btn-primary');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'achats-lot-4-demande-de-prix.png') });
 

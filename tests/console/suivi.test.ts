@@ -116,7 +116,13 @@ describe('une demande suivie (0115, l\'audit F13)', () => {
     const { ent, proprio } = await entreprise('Caisse Arrêtée');
     const normale = await demande(ent, proprio.id, 'Une question sur un rapport', 3);
     const urgente = await demande(ent, proprio.id, 'La caisse ne démarre plus', 1);
+    type Decision = { sorte: string; entreprise?: { id: string }; demande?: { id: string }; urgente?: boolean; heures?: number };
+    const aDecider = async () => ((await appeler('GET', '/console/accueil', support.console)).corps.decider as Decision[]).filter((d) => d.sorte === 'support' && d.entreprise?.id === ent);
+    // Ni l'une ni l'autre n'a passé son délai : rien à l'accueil.
+    expect(await aDecider()).toEqual([]);
     expect((await appeler('POST', `/console/support/demandes/${urgente}/priorite`, support.console, { priorite: 'urgente', motif: 'caisse arrêtée en plein service' })).statut).toBe(200);
+    // Urgente : elle entre dans « À décider » tout de suite, sans attendre ses deux heures ; la normale attend les siennes.
+    expect(await aDecider()).toEqual([expect.objectContaining({ demande: expect.objectContaining({ id: urgente }), urgente: true, heures: 1 })]);
     let l = (await laListe(support.console, ent)).ouvertes;
     // Une heure : l'urgente n'est pas encore sans réponse, mais passe devant la normale (plus ancienne).
     expect(l.map((x) => x.id)).toEqual([urgente, normale]);

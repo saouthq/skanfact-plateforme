@@ -1620,7 +1620,8 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
           // il n'a pas de texte, et l'écran dit l'état de l'envoi (jamais une page en panne pour une ligne).
           aRegarder: lu.aRegarder.map(({ motif: m, ...r }) => ({ ...r, attente: attenteDe({ ...r, motif: m }), motifCle: m?.cle ?? null,
             motifTexte: m && roleDe(qui) === 'direction' ? texteDuMotif(m) : null })),
-          nuit: v.nuits.at(-1) ?? null, exercice: v.exercice, version: v.dernier?.version ?? null,
+          // La base rend les nuits de la plus récente à la plus ancienne : la dernière est la première.
+          nuit: v.nuits[0] ?? null, exercice: v.exercice, version: v.dernier?.version ?? null,
           // La TTN est branchée par son adresse (le contexte porte toujours son coffre) ; le relais d'e-mails, par sa présence ;
           // DigiGo, les SMS et le paiement en ligne, comme partout ailleurs (recette du 22/10/2026 : « Bon » sur des partenaires
           // qu'aucun réglage ne branchait, quand la TTN disait « pas branché »).

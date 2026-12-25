@@ -1,7 +1,10 @@
 // Une demande de prix à deux fournisseurs, leurs réponses comparées, puis la commande chez le moins cher, à la
 // souris (brique 89 ; 14 § 3.2 : « demande de prix, commande fournisseur… » ; web/v10/commandes-fournisseurs.txt).
 // Ce que le parcours vérifie :
-//   - la demande se crée, prend son numéro et s'imprime SANS prix, avec la demande de les donner ;
+//   - la demande se crée, prend son numéro (DP-…, 1.390.422) et s'imprime SANS prix, avec la demande de les donner ;
+//   - (constat 104) « Envoyer la demande… » ouvre la messagerie, comme la commande ; sans e-mail, il le dit d'abord ;
+//   - (constat 103) « Demander aussi à… » ne choisit personne, et ne propose pas « Dépenses diverses » ;
+//   - (constat 108) la demande écartée se dit « non retenue », et nomme la commande passée ailleurs ;
 //   - « Demander aussi à… » : la même demande chez un autre fournisseur, sans prix ; les deux se comparent ;
 //   - commander sans le prix du fournisseur est refusé, et le refus dit quoi saisir ;
 //   - le moins cher se lit (en gras), « Commander chez… » en fait la commande et écarte l'autre demande ;
@@ -68,13 +71,23 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
     await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
     const ecrit = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
       { collection: 'suppliers', cle: 's1', rang: 0, revision: null, contenu: { id: 's1', name: 'Ciments de Bizerte', matricule: '7654321B/A/M/000' } },
-      { collection: 'suppliers', cle: 's2', rang: 1, revision: null, contenu: { id: 's2', name: 'Béton du Nord', matricule: '1234567C/A/M/000' } },
+      { collection: 'suppliers', cle: 's2', rang: 1, revision: null, contenu: { id: 's2', name: 'Béton du Nord', matricule: '1234567C/A/M/000', email: 'devis@beton.example' } },
+      { collection: 'suppliers', cle: 's3', rang: 2, revision: null, contenu: { id: 's3', name: 'Dépenses diverses', divers: true } },
+      { collection: 'suppliers', cle: 's4', rang: 3, revision: null, contenu: { id: 's4', name: 'Agrégats du Cap' } },
       { collection: 'catalog', cle: 'ciment', rang: 0, revision: null, contenu: { id: 'ciment', label: 'Ciment gris 50 kg', unit: 'sac', unitPrice: 21, unitCost: { '~n': '17.25' }, vatRate: 19, tracked: true } },
     ] });
     expect(ecrit.statut).toBe(200);
 
     const cn = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
-    await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    await cn.addInitScript((j) => {
+      if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j);
+      // Le message ouvert dans la messagerie est un lien : on le garde au lieu de le suivre.
+      const clic = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+        if (this.href.startsWith('mailto:')) { (window as unknown as { __mailto: string }).__mailto = this.href; return; }
+        clic.call(this);
+      };
+    }, jeton);
     const p = await cn.newPage();
     const erreurs: string[] = [];
     p.on('pageerror', (e) => erreurs.push(e.message));
@@ -82,15 +95,19 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
     await expect.poll(() => titre(p), { timeout: 20_000 }).toBe('Commandes fournisseurs i');
     await plusTard(p);
 
-    // 1. La demande, chez Ciments de Bizerte : 100 sacs (le coût du catalogue, 17,250, en référence).
+    // 1. La demande, chez Ciments de Bizerte : 100 sacs. Le coût du catalogue ne se pose pas dans « Prix répondu ».
     await p.locator('#cf-new-demande').click();
     await expect.poll(() => titre(p)).toMatch(/^Nouvelle demande de prix/);
     await plusTard(p);
+    await p.locator('[data-combo=supplierId] .combo-btn').click();
+    expect((await p.locator('[data-combo=supplierId] [role=option] .ci-main').evaluateAll((xs) => xs.map((x) => x.firstChild?.textContent ?? '')))).toEqual(['Agrégats du Cap', 'Béton du Nord', 'Ciments de Bizerte']);
+    await p.locator('[data-combo=supplierId] .combo-btn').click();
     await choisir(p, '[data-combo=supplierId]', 'Bizerte');
     await choisir(p, '#cf-cat', 'Ciment');
+    expect(await p.locator('#cf-lines [data-k=unitPrice][data-i="0"]').inputValue()).toMatch(/^0?(,000)?$/);
     await p.locator('#cf-lines [data-k=qty][data-i="0"]').fill('100');
     await p.locator('#save').click();
-    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix BCF-\d{4}-001/);
+    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix DP-\d{4}-001/);
     expect(net(await p.locator('#view .ed-h1').innerText())).toContain('demande de prix');
     expect(net(await p.locator('#cf-sous').innerText())).toBe('Ciments de Bizerte');
     expect(await p.locator('#cf-recevoir').count()).toBe(0);
@@ -99,21 +116,46 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
 
     // 2. Elle s'imprime sans prix, avec la demande de les donner.
     // Le PDF fait par le serveur (1.88.0), relu tel que le fournisseur le reçoit.
-    const texte = net((await pdfTelecharge(p, () => p.locator('#cf-pdf').click())).texte);
+    // « Envoyer la demande… » est l'étape suivante ; sans e-mail, il le dit et propose de la télécharger.
+    expect((await p.locator('#view .btn-primary').allInnerTexts()).map(net)).toEqual(['Envoyer la demande…']);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'demandes-prix-1-demande.png') });
+    await p.locator('#cf-envoyer').click();
+    const sansMail = p.locator('#modal-root .modal').last();
+    await expect.poll(() => sansMail.innerText().then(net)).toContain('Ciments de Bizerte n\'a pas d\'adresse e-mail dans sa fiche');
+    const texte = net((await pdfTelecharge(p, () => sansMail.getByRole('button', { name: 'Télécharger la demande', exact: true }).click())).texte);
     expect(texte).toMatch(/Demande de prix/i);
+    expect(texte).toMatch(/DP-\d{4}-001/);
     expect(texte).toContain('Merci de nous indiquer vos prix unitaires hors taxes et votre délai de livraison pour ces articles.');
     expect(texte).toMatch(/Ciment gris 50 kg 100/);
     expect(texte).not.toMatch(/17,250|Total/i);
 
     // 3. « Demander aussi à… » Béton du Nord : la même demande, sans prix ; les deux se comparent.
     await p.locator('#cf-aussi').click();
-    await expect.poll(() => p.locator('#aussi-f option').allInnerTexts()).toEqual(['Béton du Nord']);
+    // Personne n'est choisi d'avance : « Créer la demande » le demande au lieu de partir chez le premier de la liste.
+    expect(net(await p.locator('[data-combo=aussi] .combo-val').innerText())).toBe('— Choisir un fournisseur —');
     await p.locator('#aussi-ok').click();
-    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix BCF-\d{4}-002/);
+    await expect.poll(() => p.locator('#toast').innerText().then(net)).toContain('Choisis le fournisseur à qui demander aussi ses prix.');
+    await p.locator('[data-combo=aussi] .combo-btn').click();
+    expect((await p.locator('[data-combo=aussi] [role=option] .ci-main').evaluateAll((xs) => xs.map((x) => x.firstChild?.textContent ?? '')))).toEqual(['Agrégats du Cap', 'Béton du Nord']);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'demandes-prix-1b-demander-aussi.png') });
+    await p.locator('[data-combo=aussi] .combo-q').fill('Béton');
+    await p.locator('[data-combo=aussi] [role=option]').first().click();
+    await p.locator('#aussi-ok').click();
+    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix DP-\d{4}-002/);
     expect(net(await p.locator('#view .ed-h1').innerText())).toContain('demande de prix');
     expect(net(await p.locator('#cf-sous').innerText())).toBe('Béton du Nord');
     expect(await p.locator('#cf-lines [data-k=unitPrice][data-i="0"]').inputValue()).toMatch(/^0(,000)?$/);
-    expect(net(await p.locator('#cf-comparer').innerText())).toMatch(/Ciment gris 50 kg 100 sacs 17,250 DT sans réponse Total HT 1 725,000 DT incomplète/);
+    expect(net(await p.locator('#cf-comparer').innerText())).toMatch(/Ciment gris 50 kg 100 sacs sans réponse sans réponse Total HT incomplète incomplète/);
+    // Son e-mail est connu : le PDF se télécharge et le message s'ouvre, à lui, avec ce qu'on attend en retour.
+    const pdf2 = await pdfTelecharge(p, () => p.locator('#cf-envoyer').click());
+    expect(pdf2.nom).toMatch(/^DP-\d{4}-002_Beton_du_Nord\.pdf$/);
+    await expect.poll(() => p.evaluate(() => (window as unknown as { __mailto?: string }).__mailto ?? ''), { timeout: 15_000 }).not.toBe('');
+    const mail = new URL(await p.evaluate(() => (window as unknown as { __mailto: string }).__mailto));
+    expect(decodeURIComponent(mail.pathname)).toBe('devis@beton.example');
+    expect(mail.searchParams.get('subject')).toMatch(/^Demande de prix DP-\d{4}-002 — Matériaux Ben Youssef$/);
+    expect(mail.searchParams.get('body')).toContain('Merci de nous indiquer vos prix unitaires hors taxes et votre délai de livraison pour ces articles.');
+    await expect.poll(() => p.locator('#toast').innerText().then(net)).toBe('Message ouvert dans ta messagerie — joins-y la demande de prix, téléchargée dans tes Téléchargements');
+    await expect.poll(() => p.locator('#cf-envoyer').innerText().then(net)).toBe('Envoyer la demande…');
 
     // 4. Commander sans son prix : refusé, et le refus dit quoi saisir.
     const ici = await p.evaluate(() => location.hash.split('/').pop() ?? '');
@@ -121,7 +163,14 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
     await expect.poll(() => p.locator('#toast').innerText()).toContain('Saisis d\'abord le prix que Béton du Nord t\'a répondu pour Ciment gris 50 kg');
     expect(await titre(p)).toMatch(/^Demande de prix/);
 
-    // 5. Sa réponse : 16,900 le sac. Le moins cher se lit en gras ; son bouton est le principal.
+    // 5. Bizerte répond 17,250, le Nord 16,900. Le moins cher se lit en gras ; son bouton est le principal.
+    await p.locator('#cf-comparer thead a').click();
+    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix DP-\d{4}-001/);
+    await p.locator('#cf-lines [data-k=unitPrice][data-i="0"]').fill('17,25');
+    await p.locator('#save').click();
+    await expect.poll(async () => net(await p.locator('#cf-comparer').innerText())).toMatch(/17,250 DT sans réponse/);
+    await p.locator('#cf-comparer thead a').click();
+    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix DP-\d{4}-002/);
     await p.locator('#cf-lines [data-k=unitPrice][data-i="0"]').fill('16.9');
     await p.locator('#save').click();
     await expect.poll(async () => net(await p.locator('#cf-comparer').innerText())).toMatch(/Ciment gris 50 kg 100 sacs 17,250 DT 16,900 DT Total HT 1 725,000 DT 1 690,000 DT Commander chez Ciments de Bizerte Commander chez Béton du Nord/);
@@ -135,16 +184,34 @@ describe('une demande de prix envoyée à deux fournisseurs, comparée, puis com
 
     // 6. Commander chez Béton du Nord : sa demande devient la commande, l'autre est écartée.
     await p.locator('#ed-geste .btn-primary').click();
-    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Commande BCF-\d{4}-002/);
+    // Elle prend son numéro de bon de commande : la suite des commandes n'a pas été entamée par les demandes.
+    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Commande BCF-\d{4}-001/);
+    expect(net(await p.locator('#toast').innerText())).toMatch(/^La demande DP-\d{4}-002 devient la commande BCF-\d{4}-001 chez Béton du Nord ; l'autre demande est écartée\./);
     // Elle devient la commande en brouillon : rien n'est encore parti, l'étape suivante est de l'envoyer.
     expect(net(await p.locator('#view .ed-h1').innerText())).toContain('brouillon');
     expect(net(await p.locator('#cf-sous').innerText())).toBe('Béton du Nord');
     expect(net(await p.locator('#ed-geste .btn-primary').innerText())).toBe('Envoyer au fournisseur…');
     expect(net(await p.locator('#toast').innerText())).toMatch(/Envoie-la-lui : « Envoyer au fournisseur… »\.$/);
+    // Le bon de commande cite la demande à laquelle le fournisseur a répondu, et porte ses prix.
+    const bon = net((await pdfTelecharge(p, () => p.locator('#cf-pdf').click())).texte);
+    expect(bon).toMatch(/Bon de commande/i);
+    expect(bon).toMatch(/Suite à .*Demande de prix DP-\d{4}-002/i);
+    expect(bon).toMatch(/16,900/);
     await p.evaluate(() => { location.hash = '#/commandesf'; });
     await expect.poll(async () => net(await p.locator('#cf-list').innerText()), { timeout: 10_000 })
-      .toMatch(/BCF-\d{4}-002 Béton du Nord .* brouillon 1 690,000 DT — BCF-\d{4}-001 Ciments de Bizerte .* annulée 1 725,000 DT —$/);
+      .toMatch(/DP-\d{4}-001 Ciments de Bizerte .* non retenue 1 725,000 DT — BCF-\d{4}-001 Béton du Nord .* brouillon 1 690,000 DT —$/);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'demandes-prix-3-liste.png') });
+
+    // 7. La demande écartée se relit comme une demande, et dit où la commande est partie.
+    await p.locator('#cf-list a').filter({ hasText: /^DP-/ }).click();
+    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Demande de prix DP-\d{4}-001/);
+    expect(net(await p.locator('#view .ed-h1').innerText())).toContain('non retenue');
+    expect(net(await p.locator('#ed-geste .ed-etat').innerText())).toMatch(/^Non retenue : tu as commandé chez Béton du Nord, BCF-\d{4}-001\.$/);
+    expect(await p.locator('#cf-head select[name=status]').evaluate((s) => (s as HTMLSelectElement).selectedOptions[0]?.textContent)).toBe('Non retenue');
+    expect(await p.locator('#cf-frise').count()).toBe(0);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'demandes-prix-5-non-retenue.png') });
+    await p.locator('#ed-geste .ed-etat a').click();
+    await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Commande BCF-\d{4}-001/);
     expect(erreurs).toEqual([]);
     await cn.close();
   }, 180_000);

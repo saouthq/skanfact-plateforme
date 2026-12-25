@@ -153,7 +153,8 @@ signer » (`dessinerASigner`), les états El Fatoora en colonne (`poserEtat`, `d
 | Au téléphone | La recherche, la synthèse « À encaisser », deux puces (À encaisser, En retard) et « Filtres » qui ouvre une feuille (type, statut, année, « Voir N pièces ») ; chaque pièce en carte ; « ‹ Accueil » ; la facture se crée par le « + » |
 
 **Ce qui s'écarte de la maquette, et pourquoi** :
-- « Relancer » sur plusieurs pièces mène à la page Relances : chaque relance y garde son niveau et son message ;
+- « Relancer » sur plusieurs pièces mène à la page Relances, sur les pièces choisies seules (« Tout montrer » rend le reste ; 1.390.422) :
+  chaque relance y garde son niveau et son message. Une pièce contestée ne se relance pas : la barre le dit, et ne la compte pas ;
 - à la tablette, le tableau défile dans son cadre (la colonne des gestes reste collée au bord) ;
 - l'aperçu à droite d'une pièce (la maquette v3) viendra avec le lot de la facture, qui en fait le contenu.
 

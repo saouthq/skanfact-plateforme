@@ -182,8 +182,8 @@ declarerTextes({
   'console.ecran.decider.tout': 'tout',
   'console.ecran.decider.filtre_service': 'service',
   'console.ecran.decider.filtre_clients': 'clients',
-  'console.ecran.decider.vide_direction': 'rien à décider : cette liste se remplit dès qu\'une échéance passe, qu\'un essai finit sans servir, qu\'un client attend notre réponse depuis 24 h ou que la veille du serveur signale un problème',
-  'console.ecran.decider.vide_support': 'rien à décider : cette liste se remplit dès qu\'une échéance passe, qu\'un essai finit sans servir ou qu\'un client attend notre réponse depuis 24 h',
+  'console.ecran.decider.vide_direction': 'rien à décider : cette liste se remplit dès qu\'une échéance passe, qu\'un essai finit sans servir, qu\'un client attend notre réponse depuis 24 h (tout de suite si c\'est urgent) ou que la veille du serveur signale un problème',
+  'console.ecran.decider.vide_support': 'rien à décider : cette liste se remplit dès qu\'une échéance passe, qu\'un essai finit sans servir ou qu\'un client attend notre réponse depuis 24 h (tout de suite si c\'est urgent)',
   'console.ecran.decider.vide_technique': 'rien à décider : cette liste se remplit dès que la veille du serveur signale un problème',
   'console.ecran.urgence.urgent': 'urgent',
   'console.ecran.urgence.aujourdhui': 'aujourd\'hui',
@@ -207,6 +207,7 @@ declarerTextes({
   'console.ecran.decider.ouvrir_service': 'ouvrir le service',
   'console.ecran.decider.ouvrir_alerte': 'voir l\'alerte',
   'console.ecran.decider.support_titre': '{nom} attend une réponse depuis {n} h',
+  'console.ecran.decider.support_urgent_titre': '{nom} a une demande urgente',
   'console.ecran.decider.support': '« {sujet} », de {qui}, arrivée {canal}',
   'console.ecran.decider.support_depuis': 'depuis {quand}',
   'console.ecran.decider.repondre': 'répondre',
@@ -5616,7 +5617,9 @@ declarerTextes({
   'console.ecran.support.fiche.noter': 'noter une demande…',
   'console.ecran.support.fiche.vide': 'aucune demande au support pour ce client',
   'console.ecran.support.fiche.attend': '« {sujet} », de {qui} : la promesse, c\'est une réponse dans la journée',
+  'console.ecran.support.fiche.attend_urgent': '« {sujet} », de {qui} : une urgence passe avant tout le reste',
   'console.ecran.fiche.attend.support': 'attend une réponse du support depuis {n} h',
+  'console.ecran.fiche.attend.support_urgent': 'a une demande urgente, sans réponse pour l\'instant',
   // Nos factures (docs/console.md C31 ; 0109 ; la maquette « Nos factures »).
   // Les données personnelles (0144 ; docs/console.md C68 ; docs/conservation.md).
   'console.ecran.donnees.titre': 'données personnelles',

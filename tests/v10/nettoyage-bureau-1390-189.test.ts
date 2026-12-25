@@ -26,8 +26,8 @@ describe('(1.390.189) le code de l\'application de bureau a quitté les écrans'
     expect(ecrans).toContain('function messageOuvert(joint)');
     expect(ecrans).not.toMatch(/messageOuvert\(\w+, /);
     // Le bon de commande envoyé par e-mail se télécharge vraiment : le message dit de le joindre depuis les Téléchargements.
-    // (celui de « Envoyer au fournisseur », qui nomme `sup` ; « PDF » a le sien.)
-    expect(ecrans).toMatch(/await bridge\.exportPdf\(html, `\$\{cmd\.number\}_\$\{String\(sup\.name/);
+    // (celui de « Envoyer au fournisseur », suivi de son message ; « PDF » a le sien.)
+    expect(ecrans).toMatch(/await bridge\.exportPdf\(html, nomPdfCF\(cmd\)\);\n\s*await bridge\.composeMail\(\{ to: sup\.email/);
   });
   it('le pont en ligne ne porte plus les gestes du partage de dossier', () => {
     const pont = lireEcran('plateforme/pont.js');

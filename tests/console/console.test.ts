@@ -1268,6 +1268,17 @@ describe('les travaux et les envois du service (0090, docs/console.md C25)', () 
     expect(d.sansTrace).toEqual(['tej', 'cnss']);
   });
 
+  it('la nuit montrée est la dernière, pas la plus ancienne que la console garde', async () => {
+    const jour = (n: number) => new Date(horloge.getTime() - n * 86_400_000);
+    const nuit = (n: number, ok: boolean) => ({ jour: jour(n).toISOString().slice(0, 10), sauvegarde: { le: jour(n).toISOString(), ok, lignes: 1200, migrations: 87, horsMachine: null } });
+    await admin.query('truncate plateforme.service_nuit');
+    await admin.query('insert into plateforme.service_nuit (jour, sauvegarde) select (x->>\'jour\')::date, x->\'sauvegarde\' from jsonb_array_elements($1::jsonb) x', [JSON.stringify([nuit(20, false), nuit(1, true)])]);
+    try {
+      const d = (await appeler('GET', '/console/service/travaux', jT)).corps as { nuit: { jour: string; sauvegarde: { ok: boolean } } };
+      expect(d.nuit).toMatchObject({ jour: nuit(1, true).jour, sauvegarde: { ok: true } });
+    } finally { await admin.query('truncate plateforme.service_nuit'); }
+  });
+
   it('seules la direction et la technique ; la base refuse hors d\'une session de la console ; le compte du serveur ne lit pas les tours', async () => {
     expect((await appeler('GET', '/console/service/travaux', jS)).statut).toBe(403);
     await expect(enTantQue(pool, direction.id, (tx) => tx.query('select plateforme.console_service_travaux(now())'))).rejects.toThrow(/session de la console/);

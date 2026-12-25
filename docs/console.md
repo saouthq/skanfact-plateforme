@@ -773,7 +773,7 @@ demande, l'alerte par e-mail sans contenu) sont dans `docs/support.md` ; ici, l'
   demandes » de la fiche du client, au nom d'un membre actif de son entreprise. Chaque geste entre au journal, sans le
   texte des messages.
 - **L'accueil et « À décider »** : une demande sans réponse depuis vingt-quatre heures est une décision (« Répondre »
-  ouvre la demande) ; la tuile du support, la barre, la fiche et la page comptent par la même fonction (`compter`).
+  ouvre la demande) ; une demande **urgente** l'est dès qu'elle arrive (1.390.422), juste après une panne grave ; la tuile du support, la barre, la fiche et la page comptent par la même fonction (`compter`).
 - **L'accès au dossier** (Support S2, version 1.4.0 ; base 0096 ; les règles dans `docs/support.md`) : sous l'en-tête
   de la conversation, une **bande d'une seule rangée** dit où en est l'accès au dossier de ce client — rien (« le
   support ne voit pas son dossier sans son accord », « Demander l'accès… »), une demande qui attend (« Retirer ma
@@ -1077,8 +1077,7 @@ F21 ; décidé par délégation le 15/10/2026 — Skander : « faut faire tout c
   possible : l'avertissement se lit au-dessus du champ, avant d'écrire. « À moi » filtre les ouvertes que je suis.
 - **Une priorité** : normale (une réponse dans les vingt-quatre heures) ou **urgente** (dans les **deux** heures ;
   `SANS_REPONSE_HEURES_URGENTE`, **À VÉRIFIER** avec Skander avant de l'écrire sur le site). Une urgente passe en tête des
-  demandes à répondre ; sans réponse au-delà de son délai, elle remonte à l'accueil comme les autres
-  (`support.priorite`). Le client ne voit pas la priorité.
+  demandes à répondre et entre à l'accueil tout de suite (`support.priorite`). Le client ne voit pas la priorité.
 - **L'attente de la technique**, avec son motif (ce que la technique doit faire) : la demande quitte les demandes à
   répondre (l'accueil ne la compte plus) ; si le client réécrit, elle revient à nous ; « la technique a répondu » la
   rend au support (`support.technique`, `support.technique_levee`). Le motif se garde sur la demande.

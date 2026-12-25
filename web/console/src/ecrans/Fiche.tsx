@@ -101,7 +101,7 @@ type Attente =
   | { sorte: 'en_retard'; echeance: string; lectureSeuleLe: string; jours: number; apresEssai: boolean }
   | { sorte: 'lecture_seule'; depuis: string; raison: 'essai_termine' | 'non_renouvele' | 'resilie' | 'suspendu' }
   | { sorte: 'essai_sans_usage'; jusquAu: string; jours: number; proprietaire: { nom: string; email: string } | null }
-  | { sorte: 'support'; demande: { id: string; numero: number; sujet: string }; demandeur: string; heures: number }
+  | { sorte: 'support'; demande: { id: string; numero: number; sujet: string }; demandeur: string; heures: number; urgente: boolean }
   // L'argent (0113), pour la direction.
   | { sorte: 'facture_defaite'; numero: string | null; payeeLe: string; fin: string; ecran: string; cause: 'avoir' | 'reglement'; trop: string | null }
   | { sorte: 'a_emettre'; debut: string; fin: string; prepareLe: string; jours: number; ecran: string }
@@ -1356,8 +1356,8 @@ function attenteEnMots(a: Attente, aujourdhui: string): { icone: NomIcone; titre
       return { icone: 'cadenas', titre: titre('console.ecran.fiche.attend.lecture_seule'), urgence: a.depuis === aujourdhui ? 'aujourdhui' : 'semaine',
         desc: phrase(`console.ecran.decider.lecture.${a.raison}`, { le: jourCourt(a.depuis) }) };
     case 'support':
-      return { icone: 'courriel', titre: titre('console.ecran.fiche.attend.support', { n: a.heures }), urgence: 'aujourdhui',
-        desc: phrase('console.ecran.support.fiche.attend', { sujet: a.demande.sujet, qui: a.demandeur }) };
+      return { icone: 'courriel', titre: titre(a.urgente ? 'console.ecran.fiche.attend.support_urgent' : 'console.ecran.fiche.attend.support', { n: a.heures }), urgence: a.urgente ? 'urgent' : 'aujourdhui',
+        desc: phrase(a.urgente ? 'console.ecran.support.fiche.attend_urgent' : 'console.ecran.support.fiche.attend', { sujet: a.demande.sujet, qui: a.demandeur }) };
     case 'facture_defaite':
       return { icone: 'alerte', titre: titre('console.ecran.fiche.attend.defaite_titre'), urgence: 'aujourdhui',
         desc: defaiteEnMots(a) };

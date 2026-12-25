@@ -1040,6 +1040,14 @@ describe('le parcours, à la souris', () => {
     ] });
     const p = await qui.ouvrir(qui.essai, '#/paie');
     await pageV10(p, /Paie/);
+    // Dès le 25, une entreprise sans aucun bulletin s'ouvre sur le mois en cours, et le mois d'après n'existe pas encore : la page ne
+    // peut plus sauter, et l'essai ne montrerait rien. On se place donc toujours avant le 25.
+    const jour = new Date();
+    if (jour.getDate() >= 25) {
+      await p.clock.setFixedTime(new Date(jour.getFullYear(), jour.getMonth(), 20, 10));
+      await p.reload();
+      await pageV10(p, /Paie/);
+    }
     await p.locator('#p-tabs button[data-tab=bulletins]').click();
     await p.locator('#p-sous [data-sous="bulletins"]').click(); // (1.267.0) « Le mois » s'ouvre sur son étape en cours
     // (1.256.0) Le journal est dans le menu ⋯ du mois, comme la maquette. Sans bulletin, pas de journal.

@@ -31,7 +31,9 @@ des quantités (2,5 t, jamais « 2,500 » comme un montant).
 dans une réception en préparation. Elle naît en brouillon ; on y saisit ce qui est vraiment arrivé, ligne
 par ligne. Chaque ligne garde le rang de SA ligne de commande (`ligneCommande`). Ce qui arrive en plus de
 la commande se dit **avant** de valider (« … de plus que ce qui reste à recevoir ») ; il entre quand même
-en stock. Rien ne reste : « Rien ne reste à recevoir sur BCF-… ».
+en stock. Rien ne reste : « Rien ne reste à recevoir sur BCF-… ». Une réception datée d'une **période clôturée** ne se
+valide pas et ne s'annule pas (1.390.422) : elle changerait le stock d'un mois remis au comptable. Valider rend le curseur
+à la date ; pour corriger une réception déjà clôturée, l'écran nomme le mouvement de stock daté d'aujourd'hui.
 
 **C4. Ce qui est reçu se compte par UNE fonction** (`suiviCommandeFournisseur`, dans le moteur de la
 v10) : une réception **validée** a reçu ; **en brouillon**, elle est « en préparation » (elle ne reçoit
@@ -80,15 +82,20 @@ s'enregistre telle que le fournisseur l'a émise, et l'écart se règle avec lui
 reste). Deux lignes de commande du même nom (le même ciment à deux prix) se comparent chacune à la sienne.
 
 **C10. La demande de prix** (brique 89, 30/09/2026). « + Demande de prix » : le même écran qu'une commande,
-au statut « Demande de prix » ; elle prend son numéro dans la même série (BCF-…, comme Odoo : la demande
-devient la commande sans changer de numéro) et s'imprime **« Demande de prix », sans aucun prix**, « Demandé
+au statut « Demande de prix » ; elle a **sa propre série** (DP-2026-001 ; depuis la 1.390.422 : dans la série des
+commandes, une demande sans suite faisait un trou dans les bons de commande) et s'imprime **« Demande de prix », sans aucun prix**, « Demandé
 le … », avec « Merci de nous indiquer vos prix unitaires hors taxes et votre délai de livraison ». Elle ne
 reçoit rien. « Demander aussi à… » crée la même demande chez un autre fournisseur (les mêmes lignes, **sans
-prix** ; un fournisseur déjà sollicité n'est pas proposé) ; elles partagent un groupe. On saisit sur chacune
+prix** ; ni un fournisseur déjà sollicité, ni « Dépenses diverses » ; aucun choisi d'avance) ; elles partagent un groupe.
+**« Envoyer la demande… »** télécharge le PDF et ouvre le message dans la messagerie, comme pour une commande ; sans adresse
+e-mail, elle propose de l'ajouter ou de télécharger seulement. Le prix du catalogue ne se pose pas dans « Prix répondu » :
+il se lirait comme la réponse du fournisseur. On saisit sur chacune
 les prix que son fournisseur a répondus ; le panneau « Les réponses des fournisseurs » les compare ligne par
 ligne, **ramenés en dinars** (le moins cher en gras ; une ligne sans prix est « sans réponse » et ne gagne pas),
 puis le total hors taxes des demandes **complètes** (le moins cher en gras, son bouton est le principal).
-« Commander chez … » fait de sa demande la commande (« envoyée ») et **écarte** les autres (« annulée ») ;
+« Commander chez … » fait de sa demande la commande : un numéro BCF-… à la date du jour, en brouillon (elle n'est pas encore
+partie), et le papier dit « Suite à : Demande de prix DP-… ». Les autres se lisent **« non retenue »**, avec le lien vers la commande
+passée ailleurs (jamais « annulée » : personne ne les a annulées) ;
 commander sans le prix du fournisseur est refusé, et le refus nomme les lignes à compléter. Une demande seule
 a son bouton « Commander ». Les titres de l'écran disent « la demande » tant qu'elle en est une.
 

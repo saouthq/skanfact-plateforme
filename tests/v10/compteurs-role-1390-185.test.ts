@@ -87,8 +87,12 @@ describe('1.390.185 — un compteur de numéros ne bouge que par qui écrit ses 
     // Le commercial : la suite de ses devis, oui ; celle des OD, non.
     expect((await poser(com, { 'devis-2026': 3 })).statut).toBe(200);
     expect((await poser(com, { 'devis-2026': 3, 'od-2026': 9 })).statut).toBe(403);
+    // (1.390.422) Qui saisit les achats numérote ses commandes ET ses demandes de prix (DP-…) ; le commercial, ni l'un ni l'autre.
+    const achats = e.membres.comptabilite_interne?.jeton ?? '';
+    expect((await poser(com, { 'devis-2026': 3, 'DP-2026': 1 })).statut).toBe(403);
+    expect((await poser(achats, { 'devis-2026': 3, 'BCF-2026': 1, 'DP-2026': 1 })).statut).toBe(200);
     // Un compteur inchangé ne gêne personne : le magasinier enregistre le dossier tel qu'il l'a lu.
-    expect((await poser(mag, { 'devis-2026': 3 })).statut).toBe(200);
-    expect((await compteurs())?.contenu).toEqual({ 'devis-2026': 3 });
+    expect((await poser(mag, { 'devis-2026': 3, 'BCF-2026': 1, 'DP-2026': 1 })).statut).toBe(200);
+    expect((await compteurs())?.contenu).toEqual({ 'devis-2026': 3, 'BCF-2026': 1, 'DP-2026': 1 });
   });
 });

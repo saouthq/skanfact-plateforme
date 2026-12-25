@@ -5042,6 +5042,12 @@
     });
     return round3(Array.from(parVente.values()).reduce((s, x) => s + x, 0));
   }
+  // (1.390.422, constat 108) Une demande de prix reste une demande toute sa vie : écartée parce qu'on a commandé chez un
+  // autre (`nonRetenue`), ou annulée, elle se relit, s'annonce et se réimprime comme telle, sans prix.
+  function estDemandePrix(o) {
+    if (!o) return false;
+    return o.status === 'demande' || (/^annul/.test(o.status || '') && (!!o.nonRetenue || /^DP-/.test(o.number || '')));
+  }
   // Une demande de prix envoyée à plusieurs fournisseurs (brique 89) : ses copies partagent un groupe (l'identifiant
   // de la première). Seules les demandes encore ouvertes comptent : une demande commandée ou écartée n'en est plus une.
   function demandesDuGroupe(data, d) {
@@ -6135,12 +6141,16 @@
     // (1.293.0) Même chose pour une facture relancée cette semaine : elle attend sa réponse, la page Relances la range à
     // part, et la ligne compte ce que la page compte (`aRelancer`).
     const overdue = tousRetards.filter(aRelancer);
-    const reportes = tousRetards.filter(x => x.snoozed).length;
-    const enAttente = tousRetards.filter(x => x.attente).length;
+    // (1.390.422, constat 109) Une facture que le client CONTESTE reste due et en retard sans se relancer : la carte de l'accueil
+    // la comptait, la ligne non, et rien ne disait pourquoi (« 7 en retard » au-dessus de « 6 factures en retard »). Contestée
+    // ET reportée, elle ne se compte qu'une fois, comme sur la page Relances.
+    const contestees = tousRetards.filter(x => x.litige).length;
+    const reportes = tousRetards.filter(x => x.snoozed && !x.litige).length;
+    const enAttente = tousRetards.filter(x => x.attente && !x.litige).length;
     const overdueAmount = round3(overdue.reduce((s, x) => s + toBase(x.doc, x.remaining, company), 0));
     if (overdue.length) out.push({
-      id: 'retards', level: 'danger', label: `${overdue.length} facture${overdue.length > 1 ? 's' : ''} en retard${reportes || enAttente ? ' à relancer' : ''}`,
-      detail: `${fmt(overdueAmount)} à récupérer · plus ancienne : ${plFr(overdue[0].daysLate, 'jour')} de retard${reportes ? ` · ${reportes > 1 ? `${reportes} autres` : '1 autre'} en retard, relance reportée` : ''}${enAttente ? ` · ${enAttente > 1 ? `${enAttente} relancées` : '1 relancée'} cette semaine, en attente de réponse` : ''}`,
+      id: 'retards', level: 'danger', label: `${overdue.length} facture${overdue.length > 1 ? 's' : ''} en retard${reportes || enAttente || contestees ? ' à relancer' : ''}`,
+      detail: `${fmt(overdueAmount)} à récupérer · plus ancienne : ${plFr(overdue[0].daysLate, 'jour')} de retard${reportes ? ` · ${reportes > 1 ? `${reportes} autres` : '1 autre'} en retard, relance reportée` : ''}${enAttente ? ` · ${enAttente > 1 ? `${enAttente} relancées` : '1 relancée'} cette semaine, en attente de réponse` : ''}${contestees ? ` · ${contestees > 1 ? `${contestees} autres contestées` : '1 autre contestée'} par le client, à régler avec lui` : ''}`,
       count: overdue.length, amount: overdueAmount, route: '#/relances', docs: overdue.map(x => x.doc)
     });
 
@@ -7093,7 +7103,7 @@
       total: money(t.netToPay, cur, undefined, en ? 'en' : 'fr'), deduction, piece: en ? (honoraires ? 'fee note' : 'invoice') : (honoraires ? 'note d\'honoraires' : 'facture'),
       ...(extra || {})
     };
-    const modele = sansObjetVide(vars);
+    const modele = s => sansEcheanceVide(doc, vars)(sansObjetVide(vars)(s));
     let corps = fillTemplate(modele(tpl.body), vars);
     if (deduction && sien) {
       const phrase = fillTemplate(en ? '{deduction}, {montant} remains due on {piece} {numero} of {total}.' : '{deduction}, il reste {montant} à régler sur la {piece} {numero} de {total}.', vars).replace(/^\p{L}/u, x => x.toUpperCase());
@@ -7143,6 +7153,19 @@
       .replace(/,?[ \t]*(?:reprenant votre demande[ \t]+)?concernant[ \t]*:[ \t]*\{objet\}/g, '')
       .replace(/[ \t]*for:[ \t]*\{objet\}/g, '')
       .replace(/[ \t]*—[ \t]*\{objet\}/g, '');
+  }
+  // (1.390.422) L'échéance aussi peut manquer : une facture sans date partait « à régler avant le . », un devis « valable jusqu'au . ».
+  // Datée du jour même, la facture dit « à réception », comme sa pièce imprimée.
+  function sansEcheanceVide(doc, vars) {
+    const vide = !String((vars && vars.echeance) || '').trim();
+    const aReception = !vide && doc.type === 'facture' && doc.dueDate === doc.date;
+    if (!vide && !aReception) return s => s;
+    const facture = s => String(s || '')
+      .replace(/,?[ \t]*à régler avant le[ \t]*\{echeance\}/g, aReception ? ', à régler à réception' : '')
+      .replace(/,?[ \t]*due by[ \t]*\{echeance\}/g, aReception ? ', payable on receipt' : '');
+    return s => aReception ? facture(s) : facture(s)
+      .replace(/[ \t]*\n?(?:Il|Elle) est valable jusqu['’]au[ \t]*\{echeance\}[ \t]*\./g, '')
+      .replace(/[ \t]*\n?It is valid until[ \t]*\{echeance\}[ \t]*\./g, '');
   }
 
   // ---------- WhatsApp (10.15.0, H2 de l'étude Hesabi) ----------
@@ -7335,7 +7358,7 @@
     // La commande qu'on passe à un fournisseur (brique 87) : elle s'imprime comme un bon de commande, pour lui.
     const isSupplierOrder = doc.type === 'commandeFournisseur';
     // Une demande de prix (brique 89) : les mêmes lignes, sans prix ; c'est au fournisseur de les donner.
-    const isDemandePrix = isSupplierOrder && doc.status === 'demande';
+    const isDemandePrix = isSupplierOrder && estDemandePrix(doc);
     const isDelivery = doc.type === 'livraison';
     const isContract = doc.type === 'contrat';
     // Le bon de livraison accompagne la marchandise : par défaut il ne porte aucun prix.
@@ -7427,7 +7450,7 @@
     // « Émise le 24/09 » et « À régler : à réception », disaient deux fois la même chose, et le
     // second faisait chercher une seconde date qui n'existait pas.
     const aReception = d => !!(d.dueDate && d.dueDate === d.date);
-    const dueCard = d => aReception(d) ? null : [L.dueBy, fmtDate(d.dueDate)];
+    const dueCard = d => aReception(d) || !d.dueDate ? null : [L.dueBy, fmtDate(d.dueDate)];
     const metaItems = dt ? [
       [L.issuedF, fmtDate(doc.date)],
       ['Vente du', fmtDate(dt.date), `ticket ${dt.number}${dt.numeroPoste ? ` (imprimé ${dt.numeroPoste})` : ''}`]
@@ -7461,6 +7484,8 @@
     ] : isSupplierOrder ? [
       [isDemandePrix ? L.askedOn : L.orderedOn, fmtDate(doc.date)],
       doc.dueDate ? [L.wantedBy, fmtDate(doc.dueDate)] : null,
+      // (1.390.422, constat 108) Le bon de commande cite la demande de prix à laquelle le fournisseur a répondu.
+      !isDemandePrix && doc.demandeNumero ? [L.from, `${L.demandePrix} ${doc.demandeNumero}`] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ] : isContract ? [
       [L.established, fmtDate(doc.date)],
@@ -7468,7 +7493,7 @@
       doc.reference ? [L.reference, doc.reference] : null
     ] : [
       [L.issued, fmtDate(doc.date)],
-      [L.validUntil, fmtDate(doc.dueDate)],
+      doc.dueDate ? [L.validUntil, fmtDate(doc.dueDate)] : null,
       doc.reference ? [L.reference, doc.reference] : null
     ];
     // 10.12.0 — le taux s'écrivait à la française (« 3,350 DT ») au milieu d'un document anglais qui
@@ -7791,9 +7816,9 @@
         <div class="info"><span class="k">${L.avoir}</span>
           ${citee ? L.creditText(`${escapeHtml(citee.number)} (ticket ${escapeHtml(doc.creditOfNumber || '')})`) : surTicket && doc.creditOfNumber ? L.creditText(escapeHtml(doc.creditOfNumber), lang === 'en' ? 'receipt' : 'la vente du ticket') : doc.creditOfNumber ? L.creditText(escapeHtml(doc.creditOfNumber), estLiberal(company) ? (lang === 'en' ? 'fee note' : 'la note d\'honoraires') : '') : L.creditFreeText}${doc.creditReason ? ' — ' + escapeHtml(dit(doc.creditReason)) : ''}.
         </div>` : ''}
-        ${isQuote ? `
+        ${isQuote && (doc.dueDate || String(quoteTerms || '').trim()) ? `
         <div class="info"><span class="k">${L.conditions}</span>
-          ${L.validText(fmtDate(doc.dueDate))} ${escapeHtml(quoteTerms || '')}
+          ${doc.dueDate ? L.validText(fmtDate(doc.dueDate)) : ''} ${escapeHtml(quoteTerms || '')}
         </div>` : ''}
         ${isProforma ? `
         <div class="info"><span class="k">${L.proforma}</span><div class="terms">${L.proformaNote}</div></div>
@@ -9880,8 +9905,8 @@
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
-    STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
-    PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
+    STATUTS_COMMANDE_FOURNISSEUR, estDemandePrix, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
+    PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, partImputee, acomptesLibres, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, piecesAVirer, ribPourVirement, retenueDUnReglement, lignesDOrdre, ordresDeVirement, referenceDOrdre, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,
     lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
