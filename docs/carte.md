@@ -239,6 +239,8 @@ vaut pour tout le dépôt.*
     la fenêtre et le bordereau dans `modules/tresorerie/ecrans/entreprise/remise.js` ; rien au serveur : la remise se range sur le règlement (`remiseBanque`).
   - **Payer par virement** (1.390.411, `docs/tresorerie.md`) : le moteur au même endroit (`piecesAVirer`, `ordresDeVirement`, `ordreDeVirementHtml`),
     la fenêtre et l'ordre dans `modules/tresorerie/ecrans/entreprise/virement.js` ; rien au serveur : l'ordre se range sur le règlement de l'achat (`ordre`).
+  - **Du relevé de banque à la facture** (1.390.424, `docs/tresorerie.md`) : le moteur au même endroit (`facturesDuReleve`, `noterPaiementsDuReleve`), la section
+    de la fenêtre du relevé dans `modules/tresorerie/ecrans/entreprise/releve.js` ; rien au serveur : un paiement noté est un règlement comme les autres.
   - **L'adresse de livraison** (1.390.412, `docs/livraisons.md`) : le moteur dans `modules/socle/moteur/core-2.js` (`adressesDuClient`, `copieDeLAdresse`,
     `livraisonLue`, `documentHtml`), la fiche et l'étiquette « Livrer à » dans `app-1.js` (`adresseForm`, `etq('livr')`) ; au serveur, `livraisonA` se scelle
     (`serveur/v10/dossier.ts`) et l'espace du client le reçoit (`serveur/ventes/espace.ts`).

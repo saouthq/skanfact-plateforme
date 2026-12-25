@@ -955,6 +955,9 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .tr-imp-choix > span { flex: 1; min-width: 0; }
 .tr-imp-choix > input { margin-top: 3px; flex: none; }
 .tr-imp-choix + .tr-imp-choix { border-top: 1px solid var(--sb-trait); }
+/* (1.390.424) Devant sa facture, la ligne se note : « Créer le mouvement » n'est plus que l'issue de secours, en retrait. */
+#imp-factures [data-absente] { background: none; border-color: transparent; box-shadow: none; padding-right: 0; font-weight: 500; color: var(--sb-gris); }
+#imp-factures [data-absente]:not(:disabled):hover { color: var(--sb-encre); text-decoration: underline; }
 /* (1.390.394) Les espèces à ranger : la liste défile dans la fenêtre, les deux soldes et les boutons restent à la vue. */
 .esp-liste { max-height: min(34vh, 280px); overflow: auto; margin-top: 8px; }
 .pf-effet-off { visibility: hidden; }
@@ -974,6 +977,25 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .lf.tr .tr-barre #exp-moves { margin-left: 0; }
   .lf.tr .tr-s { flex-wrap: wrap; }
   .lf.tr .tr-s .btn { width: 100%; justify-content: center; }
+  /* (1.390.424) La carte d'une ligne reçue : la case et ce que dit la banque, le montant en face ; dessous, sa facture sur
+     toute la largeur, puis l'issue de secours. En deux colonnes égales, la date de la facture se coupait. */
+  #imp-factures > tbody > tr { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: start; }
+  #imp-factures > tbody > tr > td[data-label]::before { content: none; }
+  #imp-factures > tbody > tr > td:nth-child(1) { grid-area: 1 / 1; }
+  #imp-factures > tbody > tr > td:nth-child(2) { grid-area: 1 / 2; }
+  #imp-factures > tbody > tr > td[data-tel="vide"] + td { grid-column: 1 / 3; }
+  #imp-factures > tbody > tr > td:nth-child(3) { grid-area: 2 / 1 / auto / -1; }
+  #imp-factures > tbody > tr > td:nth-child(4) { display: contents; }
+  #imp-factures > tbody > tr > td:nth-child(4) > .m { grid-area: 1 / 3; font-weight: 600; }
+  #imp-factures > tbody > tr > td:nth-child(4) > .mt { grid-area: 3 / 1 / auto / -1; margin: 0; }
+  #imp-factures [data-absente] { padding-left: 0; }
+  /* Les autres lignes : la date et le montant, le libellé dessous, puis le bouton, qui se coupait au bord de la fenêtre. */
+  #imp-absentes, #imp-absentes > tbody { display: block; }
+  #imp-absentes > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px; }
+  #imp-absentes > tbody > tr + tr { border-top: 1px solid var(--sb-trait); }
+  #imp-absentes > tbody > tr > td { display: block; padding: 0; border: 0; }
+  #imp-absentes > tbody > tr > td:nth-child(2) { grid-area: 2 / 1 / auto / -1; }
+  #imp-absentes > tbody > tr > td:nth-child(4) { grid-area: 3 / 1 / auto / -1; text-align: start; margin-top: 4px; }
 }
 
 /* (1.293.0) Relances : des colonnes à largeur fixe (la dernière relance qui apparaît ne pousse plus les autres), le choix

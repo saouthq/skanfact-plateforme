@@ -313,3 +313,216 @@
   <div class="pied">Établi avec SkanFact le ${fmtDate(today())}.</div>
 </div></body></html>`;
   }
+
+  // ---------- Le relevé de banque devant les factures ouvertes (1.390.424) ----------
+  // Un virement reçu que personne n'a encore noté : au lieu de « pas dans SkanFact », la ligne propose la facture qu'elle paie.
+  // Rien ne s'écrit ici : `facturesDuReleve` dit ce qui répond, `noterPaiementsDuReleve` écrit ce que la personne a coché.
+  // `sur` : la case se présente cochée. Il faut que la banque NOMME la facture ou le client, et que le montant tombe juste ; un
+  // montant seul ne prouve rien (deux clients au même forfait), il se propose, décoché, et la phrase dit pourquoi.
+  const SOMMES_FACTURES = 4;   // une somme de plus de quatre factures, ou plus de quatre réponses, ne prouve plus rien
+  const MOTS_SANS_NOM = new Set(('sarl suarl sa sas ste societe ets etablissement etablissements entreprise groupe group compagnie cie company tunisie tunisia '
+    + 'tunisienne client clients divers comptoir passage les des du de la le el al et and vir virement virements recu recus').split(' '));
+  const motsDuReleve = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  // Ce que la banque dit du nom d'un client : la part de ses mots qu'elle écrit (elle les coupe : « DISTRIB »). La moitié au
+  // moins, dont un vrai mot : un prénom courant ne suffit pas à reconnaître « Mohamed Ben Ali ». 0 : elle ne le nomme pas.
+  function nommeParLaBanque(nom, mots) {
+    const siens = motsDuReleve(nom).filter(m => m.length > 1 && !MOTS_SANS_NOM.has(m));
+    const dits = siens.filter(m => mots.some(x => x === m || (x.length >= 4 && m.startsWith(x))));
+    if (!dits.length || dits.length * 2 < siens.length || !(dits.some(m => m.length >= 4) || dits.length === siens.length)) return 0;
+    return dits.length + dits.length / (siens.length + 1);
+  }
+  // Les factures qui attendent de l'argent, la plus ancienne d'abord : émises, dans la devise de l'entreprise (le relevé d'un
+  // compte en dinars ne dit pas le taux d'une facture en euros), et celles d'avant SkanFact.
+  function piecesAEncaisser(data, company) {
+    const base = normCurrency((company || {}).currency), noms = new Map(((data && data.clients) || []).map(c => [c.id, c.name || '']));
+    const out = [];
+    ((data && data.documents) || []).forEach(d => {
+      if (d.type !== 'facture' || !d.number || !isLocked(d) || d.status === 'annulée' || normCurrency(d.currency || base) !== base) return;
+      const reste = invoiceBalance(d, data, company).remaining;
+      if (reste > 0.0005) out.push({ id: d.id, avant: false, numero: d.number, date: d.date || '', clientId: d.clientId || '', client: nomClientDe(d, data, id => noms.get(id)) || '', reste, retenue: retenueASubir(d, data, company), litige: !!d.litige });
+    });
+    ((data && data.ventesAvant) || []).forEach(v => {
+      const reste = round3(Number(v.reste) || 0);
+      if (reste > 0.0005 && !v.avoir) out.push({ id: v.id, avant: true, numero: v.number || '', date: v.date || '', clientId: v.clientId || '', client: noms.get(v.clientId) || '', reste, retenue: 0, litige: false });
+    });
+    out.forEach(p => { p.fin = (p.numero.match(/\d+(?=\D*$)/) || [''])[0]; });
+    return out.sort((a, b) => a.date.localeCompare(b.date) || a.numero.localeCompare(b.numero, 'fr', { numeric: true }));
+  }
+  // Le moyen que la ligne dit : un chèque remis, une traite encaissée ; sinon un virement.
+  const moyenDuReleve = libelle => { const t = motsDuReleve(libelle).join(' '); return /\b(cheques?|chqs?)\b/.test(t) ? 'cheque' : /\b(traites?|effets?|lcn)\b/.test(t) ? 'traite' : /\bespeces\b/.test(t) ? 'especes' : 'virement'; };
+  const enMl = n => Math.round(round3(n) * 1000);
+  // Deux à `max` pièces dont la somme fait `cible` (en millimes) ; on s'arrête à cinq réponses. Les vingt premières de la liste.
+  function sommesDeFactures(pieces, cible, max) {
+    const l = pieces.slice(0, 20).map(p => ({ p, v: enMl(p.reste) })).filter(x => x.v < cible), out = [];
+    const essayer = (debut, pris, somme) => {
+      if (out.length > SOMMES_FACTURES) return;
+      if (pris.length >= 2 && somme === cible) { out.push(pris.slice()); return; }
+      if (pris.length === max || somme >= cible) return;
+      for (let i = debut; i < l.length; i++) { pris.push(l[i].p); essayer(i + 1, pris, somme + l[i].v); pris.pop(); }
+    };
+    essayer(0, [], 0);
+    return out;
+  }
+  // Ce qu'une ligne paie de ces pièces, la plus ancienne d'abord : la dernière en partie quand la ligne ne va pas au bout.
+  function partsDeLigne(pieces, montant) {
+    let x = enMl(montant);
+    return pieces.map(p => { const r = enMl(p.reste), m = Math.min(r, Math.max(0, x)); x -= m; return { piece: p, montant: m / 1000, reste: (r - m) / 1000 }; }).filter(y => y.montant > 0);
+  }
+
+  // Ce qu'une ligne dit, lu une fois : les factures dont elle porte le numéro, et le ou les clients qu'elle nomme le mieux.
+  function motsDeLaLigne(l, pieces, clients) {
+    const mots = motsDuReleve(l.libelle), notes = clients.map(c => ({ id: c.id, n: nommeParLaBanque(c.nom, mots) })).filter(x => x.n > 0);
+    const haut = Math.max(0, ...notes.map(x => x.n)), chiffres = String(l.libelle || '').replace(/\D/g, '');
+    // Les derniers chiffres du numéro d'abord : ils manquent presque toujours, et la lecture entière est longue sur un gros relevé.
+    return { mots, cite: new Set(pieces.filter(p => p.fin && chiffres.includes(p.fin) && Compta.refDans(l.libelle, p.numero)).map(p => p.id)), nommes: notes.filter(x => x.n === haut).map(x => x.id) };
+  }
+  // Ce qu'une ligne trouve parmi les pièces ouvertes. `choix` : une ou plusieurs réponses (à plusieurs, la personne dit laquelle).
+  // `parce` : ce qui les relie, dans cet ordre : le numéro de la facture, le nom du client, un dépôt de chèques, le montant seul.
+  // `depasse` : la ligne porte plus que ce qui reste dû (le client n'a pas gardé sa retenue, ou il paie autre chose avec).
+  // `suite` : la banque nomme un client qui doit de l'argent, mais aucune de ses factures ne fait ce montant.
+  // `lu` : ce que la ligne dit une fois pour toutes, le numéro des factures qu'elle cite et les clients qu'elle nomme (`motsDeLaLigne`).
+  function reponseDuReleve(l, libres, lu) {
+    const m = round3(Number(l.montant) || 0), cible = enMl(m), dit = lu.mots.join(' ');
+    if (!(cible > 0)) return null;
+    const exact = (pieces, plus) => ({ parts: partsDeLigne(pieces, m), ecart: 0, ...(plus || {}) });
+    const aLArrondi = p => { const e = enMl(p.reste) - cible; return !p.avant && e && Math.abs(e) <= LIMITE_ECART * 1000; };
+    const arrondi = p => ({ parts: [{ piece: p, montant: m, reste: 0 }], ecart: (enMl(p.reste) - cible) / 1000 });
+    const de = p => ({ id: p.clientId, nom: p.client });
+    // 1. La banque écrit le numéro d'une facture ouverte, ou de plusieurs.
+    const citees = lu.cite.size ? libres.filter(p => lu.cite.has(p.id)) : [];
+    if (citees.length) {
+      const total = citees.reduce((s, p) => s + enMl(p.reste), 0), rep = { parce: 'numero', client: de(citees[0]), choix: [exact(citees)], sur: false };
+      if (total === cible) return { ...rep, sur: true };
+      if (citees.length === 1 && aLArrondi(citees[0])) return { ...rep, choix: [arrondi(citees[0])], sur: true };
+      if (total > cible) return { ...rep, enPartie: true };
+      // Elle paie plus que la facture citée : une autre du même client avec, si une seule somme tombe juste.
+      const ids = new Set(citees.map(p => p.id)), qui = citees[0].clientId;
+      const siennes = libres.filter(p => qui && p.clientId === qui && !ids.has(p.id));
+      const avec = siennes.filter(p => enMl(p.reste) === cible - total).map(p => [p]).concat(sommesDeFactures(siennes, cible - total, 3));
+      if (avec.length === 1) return { ...rep, avec: true, choix: [exact(citees.concat(avec[0]))] };
+      return { ...rep, depasse: (cible - total) / 1000, retenue: citees.reduce((s, p) => s + enMl(p.retenue), 0) / 1000 };
+    }
+    // 2. Elle nomme un client : lui seul, ou plusieurs qu'elle ne départage pas.
+    const nommes = lu.nommes;
+    if (nommes.length) {
+      const siennes = libres.filter(p => nommes.includes(p.clientId));
+      if (!siennes.length) return null;
+      const seul = nommes.length === 1, rep = { parce: 'client', client: seul ? de(siennes[0]) : null, sur: false };
+      const memes = siennes.filter(p => enMl(p.reste) === cible);
+      if (memes.length) return { ...rep, choix: memes.slice(0, SOMMES_FACTURES).map(p => exact([p])), autres: memes.length > SOMMES_FACTURES, sur: seul && memes.length === 1 };
+      const presque = siennes.filter(aLArrondi);
+      if (seul && presque.length === 1) return { ...rep, choix: [arrondi(presque[0])], sur: true };
+      if (seul) {
+        if (siennes.length > 1 && siennes.reduce((s, p) => s + enMl(p.reste), 0) === cible) return { ...rep, choix: [exact(siennes, { tout: true })], sur: true };
+        const sommes = sommesDeFactures(siennes, cible, 4);
+        if (sommes.length) return { ...rep, choix: sommes.slice(0, SOMMES_FACTURES).map(x => exact(x)), autres: sommes.length > SOMMES_FACTURES, sur: sommes.length === 1 };
+        if (siennes.length === 1 && enMl(siennes[0].reste) > cible) return { ...rep, choix: [exact(siennes)], enPartie: true };
+        return { ...rep, choix: [], suite: { factures: siennes.length, total: siennes.reduce((s, p) => s + enMl(p.reste), 0) / 1000, retenue: siennes.reduce((s, p) => s + enMl(p.retenue), 0) / 1000 } };
+      }
+      return null;
+    }
+    // Des ventes par carte, des espèces versées, un salaire rendu : personne n'est nommé, le montant ne dit rien d'une facture.
+    if (/\b(cartes?|tpe|cb|monetique|especes|versements?|interets?|agios?|salaires?|deblocage)\b/.test(dit)) return null;
+    const avantElle = libres.filter(p => !p.date || !l.date || p.date <= l.date);
+    // 3. Un dépôt de chèques : la somme de factures de plusieurs clients (les plus récentes), quand une seule tombe juste.
+    const depot = moyenDuReleve(l.libelle) === 'cheque', memes = avantElle.filter(p => enMl(p.reste) === cible);
+    if (memes.length) return memes.length > SOMMES_FACTURES ? null : { parce: 'montant', client: null, choix: memes.map(p => exact([p])), sur: false };
+    if (depot) {
+      const s = sommesDeFactures(avantElle.slice().reverse(), cible, 4);
+      return s.length === 1 ? { parce: 'cheques', client: null, choix: [exact(s[0].slice().reverse())], sur: false } : null;
+    }
+    // 4. Personne de nommé : deux ou trois factures d'un MÊME client, quand un seul client répond, et d'une seule façon.
+    const parClient = new Map(), trouve = [];
+    avantElle.forEach(p => { if (p.clientId) { const g = parClient.get(p.clientId); if (g) g.push(p); else parClient.set(p.clientId, [p]); } });
+    parClient.forEach(g => { if (g.length > 1 && trouve.length < 2) trouve.push(...sommesDeFactures(g, cible, 3)); });
+    return trouve.length === 1 ? { parce: 'montant', client: null, choix: [exact(trouve[0])], sur: false } : null;
+  }
+
+  // Le relevé entier : une facture ne répond qu'à UNE ligne parmi les réponses sûres, et celles-ci servent d'abord (la ligne qui
+  // cite FAC-012 la prend, même lue après une ligne du même montant). `mouvements` : ceux du compte que ce relevé n'a pas rapprochés ;
+  // l'argent est peut-être déjà là (noté en « Autre entrée »), et la case ne se coche alors pas d'office (`deja`).
+  // Rend, dans l'ordre reçu, une réponse par ligne qui en a une : { i, ligne, parce, client, choix, sur, … }.
+  function facturesDuReleve(data, company, lignes, mouvements) {
+    return enLot(() => {
+      const libres = piecesAEncaisser(data, company), prises = new Set(), trouvees = new Map();
+      if (!libres.length) return [];
+      const clients = ((data && data.clients) || []).map(c => ({ id: c.id, nom: c.name || '' }));
+      const aVoir = (lignes || []).map((ligne, i) => ({ ligne, i })).filter(x => Number(x.ligne.montant) > 0).map(x => ({ ...x, lu: motsDeLaLigne(x.ligne, libres, clients) }));
+      // Deux mois avant, deux semaines après (`sommesPourLigne`) : lue une fois par ligne, dans les seuls mouvements de ces jours.
+      const vus = new Map(), dejaLa = x => {
+        if (!vus.has(x.i)) { const du = addDays(x.ligne.date, -60), au = addDays(x.ligne.date, 15); vus.set(x.i, sommesPourLigne(x.ligne, (mouvements || []).filter(m => m.date >= du && m.date <= au && Number(m.amount) > 0))); }
+        return vus.get(x.i);
+      };
+      const lire = x => {
+        const r = reponseDuReleve(x.ligne, libres.filter(p => !prises.has(p.id)), x.lu);
+        if (!r) return null;
+        const pieces = r.choix.flatMap(c => c.parts.map(y => y.piece)), nom = r.client && r.client.nom;
+        // Une facture datée après le paiement : un acompte reçu avant elle, peut-être, mais ce n'est pas à SkanFact de le dire.
+        const plusTard = r.sur && pieces.some(p => p.date > x.ligne.date);
+        const deja = dejaLa(x);
+        // La banque nomme le client : le paiement d'un AUTRE client, noté sur sa facture, n'est pas cet argent.
+        const choix = deja.choix.filter(c => !nom || c.mouvements.every(m => (m.source !== 'vente' && m.source !== 'venteAvant') || m.party === nom));
+        return { ligne: x.ligne, i: x.i, ...r, plusTard, deja: choix.length ? { ...deja, choix } : null, sur: r.sur && !plusTard && !choix.length };
+      };
+      // Le numéro d'abord, puis le nom ; et l'on recommence tant qu'une réponse sûre en a rendu une autre sûre.
+      ['numero', 'client'].forEach(parce => {
+        for (let encore = true; encore;) {
+          encore = false;
+          aVoir.forEach(x => {
+            if (trouvees.has(x.i) || (parce === 'numero' ? !x.lu.cite.size : !x.lu.nommes.length)) return;
+            const r = lire(x);
+            if (!r || !r.sur || r.parce !== parce) return;
+            trouvees.set(x.i, r); encore = parce === 'client';
+            r.choix[0].parts.forEach(y => prises.add(y.piece.id));
+          });
+        }
+      });
+      aVoir.forEach(x => { if (!trouvees.has(x.i)) { const r = lire(x); if (r) trouvees.set(x.i, { ...r, sur: false }); } });
+      return aVoir.map(x => trouvees.get(x.i)).filter(Boolean);
+    });
+  }
+
+  // Ce que le livre du cabinet porte déjà d'une facture, moins ce qui en est déjà noté ici (`auLivre` : { numéro: { montant } }).
+  function dejaAuLivreDe(data, piece, auLivre) {
+    const a = !piece.avant && auLivre && auLivre[piece.numero], d = a && ((data && data.documents) || []).find(x => x.id === piece.id);
+    if (!d) return 0;
+    return Math.max(0, round3((Number(a.montant) || 0) - (d.payments || []).filter(p => p.dejaAuLivre).reduce((s, p) => s + (Number(p.amount) || 0), 0)));
+  }
+
+  // Écrire les paiements cochés : un par facture, au jour de la ligne, sur ce compte, pointé (la banque le montre). Le reste dû se
+  // relit au moment d'écrire (un autre poste a pu encaisser entre-temps) : la ligne qui ne tient plus n'écrit rien et se dit
+  // (`refus`). `choisies` : [{ ligne, choix }]. Rend ce qui est écrit et de quoi le défaire (`defaire(data)`).
+  function noterPaiementsDuReleve(data, company, choisies, o) {
+    const opts = o || {}, ecrits = [], refus = [];
+    const trouver = p => (p.avant ? (data.ventesAvant || []) : (data.documents || [])).find(x => x.id === p.id);
+    (choisies || []).forEach(({ ligne, choix }) => {
+      const method = moyenDuReleve(ligne.libelle), parts = choix.parts;
+      const tient = parts.every(({ piece, montant }) => {
+        const v = trouver(piece), reste = v && (piece.avant ? round3(Number(v.reste) || 0) : v.status === 'annulée' ? 0 : invoiceBalance(v, data, company).remaining);
+        return v && enMl(montant) <= enMl(reste) + (choix.ecart < 0 ? enMl(-choix.ecart) : 0) && (!piece.avant || !v.date || v.date <= ligne.date);
+      });
+      if (!tient) { refus.push(ligne); return; }
+      const cur = (company || {}).currency, nom = { cheque: 'Un chèque', traite: 'Une traite', virement: 'Un virement' }[method] || 'Un paiement';
+      const note = parts.length > 1 ? `${nom} de ${money(Number(ligne.montant), cur)} pour ${parts.length} factures : ${parts.map(x => x.piece.numero).join(', ')}` : '';
+      parts.forEach(({ piece, montant }) => {
+        const v = trouver(piece), reference = String(ligne.reference || '').trim();
+        if (piece.avant) {
+          const r = encaisserVenteAvant(data, piece.id, { date: ligne.date, amount: montant, method, reference, accountId: opts.accountId }, ligne.date);
+          if (r.refus) { refus.push(ligne); return; }
+          Object.assign(r.reglement, { accountId: opts.accountId, reconciled: true, ...(note ? { note } : {}) });
+          ecrits.push({ avant: true, porteur: piece.id, id: r.reglement.id, ligne }); return;
+        }
+        const auLivre = dejaAuLivreDe(data, piece, opts.auLivre);
+        const paye = { id: uid(), date: ligne.date, amount: round3(montant), method, accountId: opts.accountId, reference, note, reconciled: true, ...(auLivre >= montant - 0.0005 && auLivre > 0 ? { dejaAuLivre: true } : {}) };
+        const solde = choix.ecart && !paye.dejaAuLivre ? ecartASolder(v, choix.ecart, company) : 0;
+        v.payments = (v.payments || []).concat([paye], solde ? [reglementEcart(paye, solde, ligne.date)] : []);
+        ecrits.push({ avant: false, porteur: piece.id, id: paye.id, ligne });
+      });
+    });
+    const defaire = d2 => ecrits.forEach(e => {
+      if (e.avant) { annulerEncaissementVenteAvant(d2, e.porteur, e.id); return; }
+      const v = (d2.documents || []).find(x => x.id === e.porteur);
+      if (v) v.payments = (v.payments || []).filter(p => p.id !== e.id && p.ecartDe !== e.id);
+    });
+    return { ecrits, refus, defaire };
+  }

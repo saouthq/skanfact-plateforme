@@ -25,8 +25,8 @@ describe('1.390.79 — ce que les écrans appellent, le moteur l\'exporte', () =
     expect(Object.keys(C).length).toBeGreaterThan(200);
     // (1.390.387, L21) Le calcul d'une pièce lue se charge avec la première lecture. app.js n'en appelle qu'UNE fonction, une
     // fois la lecture chargée : une autre nommée ici partirait dans le vide pour qui n'a encore rien lu.
-    expect(absents(['v10/app.js', 'v10/paie.js', 'v10/caisse.js', 'v10/facture-ticket.js', 'v10/remise.js', 'v10/virement.js', 'v10/scannette.js', 'v10/scanner-photo.js'], 'C', C)).toEqual(['examenLecture']);
+    expect(absents(['v10/app.js', 'v10/paie.js', 'v10/caisse.js', 'v10/facture-ticket.js', 'v10/remise.js', 'v10/releve.js', 'v10/virement.js', 'v10/scannette.js', 'v10/scanner-photo.js'], 'C', C)).toEqual(['examenLecture']);
     const lue = ecranDeLaPlateforme('lecture-piece.js') as Record<string, unknown>;
-    expect(absents(['v10/app.js', 'v10/lecture.js', 'v10/paie.js', 'v10/caisse.js', 'v10/facture-ticket.js', 'v10/remise.js', 'v10/virement.js', 'v10/scannette.js', 'v10/scanner-photo.js'], 'C', lue)).toEqual([]);
+    expect(absents(['v10/app.js', 'v10/lecture.js', 'v10/paie.js', 'v10/caisse.js', 'v10/facture-ticket.js', 'v10/remise.js', 'v10/releve.js', 'v10/virement.js', 'v10/scannette.js', 'v10/scanner-photo.js'], 'C', lue)).toEqual([]);
   });
 });

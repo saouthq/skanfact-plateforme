@@ -2874,7 +2874,8 @@
   function refDans(libelle, piece) {
     const P = sansSep(piece);
     if (P.length < 3 || !/\d/.test(P)) return false;
-    if (sansSep(libelle).includes(P)) return true;
+    // (1.390.424) Le numéro ENTIER : « FAC-2026-04 » n'est pas cité par « FAC-2026-041 », ni « F-12 » par « REF-12 ».
+    if (sansSep(libelle).includes(P) && new RegExp(`${/^\d/.test(P) ? '(^|[^0-9])' : /^[A-Z]{1,2}\d/.test(P) ? '(^|[^A-Z])' : ''}${P.split('').join('[^A-Z0-9]*')}(?![0-9])`).test(sansAccents(String(libelle || '')).toUpperCase())) return true;
     const ch = P.replace(/\D/g, '');
     return ch.length >= 4 && (String(libelle || '').match(/\d[\d\-/.]*\d/g) || []).some(x => x.replace(/\D/g, '') === ch);
   }

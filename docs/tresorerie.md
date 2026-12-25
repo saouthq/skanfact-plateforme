@@ -82,3 +82,37 @@ fournisseur par fournisseur se rapproche aussi.
 fichier qu'elle prend sur son site (le CSV est un tableau simple, pas un format bancaire) ; le taux et l'assiette de la retenue, comme partout.
 
 Tests : `tests/moteur/ordre-virement-1390-411.test.ts`, `tests/web/ordre-virement-1390-411.test.ts`. Preuves V65.
+
+## Du relevé de banque à la facture (1.390.424)
+
+Un client a payé, l'argent est sur le relevé, et personne ne l'a noté dans SkanFact. Jusqu'ici, la ligne tombait dans « pas dans SkanFact », avec un seul
+geste : « Créer le mouvement ». La facture restait ouverte, et le client était relancé pour une somme déjà payée.
+
+- **Ce qui se propose** (`C.facturesDuReleve`) : parmi les lignes reçues que SkanFact ne connaît pas, celles qui répondent à une facture ouverte de la même
+  devise, ou à une facture d'avant SkanFact. Dans cet ordre : la banque écrit **le numéro** ; elle écrit **le nom du client** ; c'est **un dépôt de
+  chèques** dont une seule somme tombe juste ; **le montant seul**.
+- **Ce qui se présente coché** : la banque nomme la facture ou le client, **et** le montant tombe juste au millime (ou à l'arrondi que SkanFact sait
+  solder). Un montant seul ne prouve rien, deux clients peuvent avoir le même forfait : il se propose décoché, et la phrase dit pourquoi. Une facture datée
+  après le paiement, ou un même montant déjà dans SkanFact, ne se coche pas non plus d'office.
+- **Une facture ne répond qu'à une ligne.** Les réponses sûres servent d'abord, celles qui citent un numéro avant les autres, quel que soit leur rang dans
+  le relevé. À l'écran, une facture prise par une ligne ne se choisit plus sur une autre.
+- **Plusieurs réponses** : la personne choisit laquelle, ou « Aucune de celles-là ». Au-delà de quatre, SkanFact ne propose plus rien : tant de hasards ne
+  prouvent plus rien.
+- **Trop ou pas assez.** Un virement plus petit que la facture citée la laisse « payée en partie », et dit ce qui resterait. Plus grand, il ne se coche pas :
+  la phrase dit de combien, et rappelle la retenue à la source si c'est elle ; « Noter ce paiement… » ouvre la fenêtre habituelle, déjà remplie.
+- **Ce qui s'écrit** (`C.noterPaiementsDuReleve`) : un paiement par facture, au jour de la banque, sur le compte du relevé, déjà pointé. Une ligne qui paie
+  trois factures leur laisse la même note. Le reste dû se relit au moment d'écrire : si un autre poste a encaissé entre-temps, la ligne n'écrit rien et le
+  message le dit. « Annuler » retire tout ce que l'import a noté.
+
+**Le cabinet.** Un paiement qu'il a déjà à son livre se note sans se compter deux fois (`dejaAuLivre`). S'il n'en a écrit qu'une part, la case se ferme et la
+phrase envoie vers la note à la main. Un mois clôturé ferme la case ; un mois déjà validé prévient avant.
+
+**Qui.** Il faut écrire les ventes pour noter un paiement. La comptabilité interne, qui importe le relevé, voit la facture que la ligne paie sans pouvoir la
+cocher ; elle garde « Créer le mouvement ».
+
+**La vitesse.** Cinq cents lignes devant deux mille factures ouvertes : environ une seconde. Ce qu'une ligne dit (numéros, noms) se lit une seule fois.
+
+**Pas encore.** L'argent qui sort (l'achat ouvert que paie un prélèvement) ; la retenue que le client n'a pas annoncée ; un relevé en PDF.
+
+Où : `modules/tresorerie/ecrans/entreprise/releve.js` (chargée à l'import), le moteur dans `core-tresorerie.js`. Rien au serveur. Tests :
+`tests/moteur/releve-factures-1390-424.test.ts`, `tests/web/releve-factures-1390-424.test.ts`. Preuves V77T à V77Z et V79.

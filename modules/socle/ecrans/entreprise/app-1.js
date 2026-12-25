@@ -12423,13 +12423,15 @@
     toast(`${inv.number} payée intégralement, avec un écart d'arrondi de ${C.money(Math.abs(e.montant), docCur(inv))}`);
   }
 
-  function paymentForm(inv, done, pay, rembourser, auLivre) {
+  // (1.390.424) `prevu` : { amount, date, method, accountId, reference, reconciled } — le paiement qu'une ligne du relevé de la banque montre déjà. Il se
+  // propose tel qu'elle le dit, et naît pointé tant qu'il reste sur le compte du relevé.
+  function paymentForm(inv, done, pay, rembourser, auLivre, prevu) {
     // (1.390.250, essai A du 02/01/2029) Un paiement DÉJÀ noté se marque aussi : le doublon né avant la 1.390.232 (la
     // gérante a noté le virement, le cabinet l'a rapproché) restait au brouillard du cabinet sans issue, et son exercice ne
     // se clôturait plus. Elle rouvre son paiement, coche la case : il solde toujours la facture, sans second encaissement.
     const marquable = !pay || (!C.estRemboursement(pay) && !C.estRejet(pay) && !pay.dejaAuLivre);
     if (auLivre === undefined && marquable && !rembourser && inv.type === 'facture' && bridge.reglementsAuLivre) {
-      const ouvrir = m => paymentForm(inv, done, pay, rembourser, (m || {})[inv.number] || null);
+      const ouvrir = m => paymentForm(inv, done, pay, rembourser, (m || {})[inv.number] || null, prevu);
       bridge.reglementsAuLivre().then(ouvrir, () => ouvrir(null));
       return;
     }
@@ -12444,8 +12446,8 @@
     // Ce que le livre du cabinet porte encore, moins les paiements déjà marqués « déjà au livre » : en dinars seulement.
     const dejaMarques = (inv.payments || []).filter(x => x.dejaAuLivre).reduce((t, x) => t + (Number(x.amount) || 0), 0);
     const auLivreDispo = auLivre && (!p0 || (!p0.dejaAuLivre && !C.estRejet(p0))) && !rend && cur === company().currency ? C.round3(Math.min(reste, auLivre.montant - dejaMarques)) : 0;
-    const montantPropose = auLivreDispo > 0.0005 ? auLivreDispo : reste;
-    const jourPropose = auLivreDispo > 0.0005 && auLivre.le <= C.today() ? auLivre.le : C.today();
+    const montantPropose = prevu ? prevu.amount : auLivreDispo > 0.0005 ? auLivreDispo : reste;
+    const jourPropose = prevu ? prevu.date : auLivreDispo > 0.0005 && auLivre.le <= C.today() ? auLivre.le : C.today();
     // Ce qu'on peut rendre : le trop-perçu, en comptant le remboursement qu'on modifie.
     const aRendre = Math.max(0, -sansLui);
     const titre = rend ? (p0 ? 'Modifier le remboursement' : 'Rembourser le client') : (p0 ? 'Modifier le paiement' : 'Enregistrer un paiement');
@@ -12454,7 +12456,7 @@
     // compte, le mode en boutons, la référence ; la retenue gardée par le client dite avant ; le bouton dit ce qui suivra.
     // (1.390.391) Un règlement que le cabinet a déjà écrit au livre se propose comme il l'a écrit (à la banque, ou à la caisse),
     // jamais selon l'habitude du client : un virement se rangeait dans la caisse de qui paie d'ordinaire en espèces.
-    const modeur = p0 ? p0.method : auLivreDispo > 0.0005 ? (auLivre.journal === 'CA' ? 'especes' : 'virement') : modeDuClient(inv.clientId);
+    const modeur = p0 ? p0.method : prevu ? prevu.method : auLivreDispo > 0.0005 ? (auLivre.journal === 'CA' ? 'especes' : 'virement') : modeDuClient(inv.clientId);
     // (issue 15 V-13) On ne rend pas de l'argent par une traite : un remboursement propose les autres moyens.
     const modesP = rend ? C.PAYMENT_METHODS.filter(m => m[0] !== 'traite' || m[0] === modeur) : C.PAYMENT_METHODS;
     const charteP = inv.type === 'facture' || inv.type === 'avoir';
@@ -12473,10 +12475,10 @@
         <div class="pf-montant"><label class="field">${lbl(rend ? 'Montant rendu' : 'Montant reçu', 'ed.payAmount')}<span class="pf-m"><input type="text" inputmode="decimal" data-montant name="amount" value="${h(C.money(p0 ? Math.abs(Number(p0.amount) || 0) : (rend ? aRendre : montantPropose), null, C.decimalsFor(cur)))}" class="num" autocomplete="off"><span>${h(cur)}</span></span></label>
           ${!rend && !p0 ? '<span class="choix-t pf-vite"><button type="button" data-vite="tout" class="on">Tout le reste</button><button type="button" data-vite="partie">Une partie…</button></span>' : ''}</div>
         ${/* (1.390.394, M52) Sa place est gardée quand le reste finit par un millime : la case qui paraît en tapant ne pousse rien. */''}${rend ? '' : `<div class="pf-ecart${Math.round(reste * 1000) % 10 ? ' pf-ecart-place' : ''}" id="pf-ecart" aria-live="polite"></div>`}
-        ${rangeeDateCompteTaux(inv, p0, 'ed.payRate', dateFieldHtml(lbl('<span data-mot-date>Date</span>', 'ed.payDate'), 'date', p0 ? (p0.effet && p0.effet.recuLe) || p0.date : jourPropose, { obligatoire: true }), accountFieldHtml(p0 && C.compteTombe(data, p0)))}
+        ${rangeeDateCompteTaux(inv, p0, 'ed.payRate', dateFieldHtml(lbl('<span data-mot-date>Date</span>', 'ed.payDate'), 'date', p0 ? (p0.effet && p0.effet.recuLe) || p0.date : jourPropose, { obligatoire: true }), accountFieldHtml(p0 ? C.compteTombe(data, p0) : prevu && prevu.accountId))}
         <div class="choix-t pf-modes" role="group" aria-label="Mode de paiement">${modesP.map(m => `<button type="button" data-mode="${h(m[0])}" class="${m[0] === modeur ? 'on' : ''}">${h(m[1])}</button>`).join('')}</div>
         <input type="hidden" name="method" value="${h(modeur)}">
-        <div class="pf-deux"><label class="field">${lbl('Référence', 'ed.payReference')}<input type="text" name="reference" value="${h(p0 ? p0.reference || '' : '')}" placeholder="n° du virement, du chèque…"></label>${rend ? '' : champEffetHtml(p0)}</div>
+        <div class="pf-deux"><label class="field">${lbl('Référence', 'ed.payReference')}<input type="text" name="reference" value="${h((p0 || prevu || {}).reference || '')}" placeholder="n° du virement, du chèque…"></label>${rend ? '' : champEffetHtml(p0)}</div>
         <input type="hidden" name="note" value="${h(p0 ? p0.note || '' : '')}">
         ${!rend && Number(inv.withholdingRate) > 0 ? '<div class="pf-rs-boite annonce-stable" id="pf-rs" aria-live="polite"></div>' : ''}
       </form>`;
@@ -12494,7 +12496,7 @@
         ${!rend && Number(inv.withholdingRate) > 0 ? '<p class="small span-2 annonce-stable" id="pf-rs" aria-live="polite"></p>' : ''}
       </form>`}
       ${auLivreDispo > 0.0005 ? `<div class="warn-box" id="pf-au-livre"><p><b>Ton cabinet a déjà écrit ${p0 ? 'un règlement de cette facture' : 'ce règlement'} au livre</b> : ${C.money(auLivreDispo, cur)} le ${C.fmtDate(auLivre.le)}${auLivre.journal ? ` (journal ${h(auLivre.journal)})` : ''}. ${p0 ? 'Si ce paiement est le même argent, coche la case : il solde toujours la facture, et ton cabinet ne le compte plus une seconde fois.' : 'Noté ici, il solde la facture sans écrire un second encaissement chez ton cabinet.'}</p>
-        <label class="check"><input type="checkbox" name="dejaAuLivre"${p0 ? '' : ' checked'}> C'est ce règlement-là, déjà au livre</label></div>` : ''}
+        <label class="check"><input type="checkbox" name="dejaAuLivre"${p0 || (prevu && prevu.amount > auLivreDispo + 0.0005) ? '' : ' checked'}> C'est ce règlement-là, déjà au livre</label></div>` : ''}
       ${avertValideHtml('pf-valide')}
       ${avertValideHtml('pf-avant')}
       ${/* 10.12.0 — la fiche société porte déjà la banque et le RIB ; le paiement disait « aucun compte » et
@@ -12515,7 +12517,7 @@
         if (!$('.pf-charte', root) && $('select[name=method]', root)) { const suivreS = compteSuitLeMode($('#pf2', root), p0); $('select[name=method]', root).addEventListener('change', e => suivreS(e.target.value)); }
         if ($('.pf-charte', root)) {
           const f = $('#pf2', root), m = $('[name=amount]', root), ok = $('#ok', root);
-          const suivreP = compteSuitLeMode(f, p0);
+          const suivreP = compteSuitLeMode(f, p0 || prevu);
           $$('[data-mode]', root).forEach(b => b.onclick = () => { $('[name=method]', f).value = b.dataset.mode; $$('[data-mode]', root).forEach(x => x.classList.toggle('on', x === b)); suivreP(b.dataset.mode); });
           if (!p0) suivreP(modeur);
           $$('[data-vite]', root).forEach(b => b.onclick = () => {
@@ -12568,6 +12570,7 @@
           const d = $('#pf-sans-compte-dit', root);
           if (d) d.textContent = phraseSansCompte(rend, e.target.value);
         });
+        const surLeReleve = v => !!(prevu && prevu.reconciled) && (!v.accountId || v.accountId === prevu.accountId);
         $('#ok', root).onclick = async () => {
         const v = formValues($('#pf2', root));
         if (enLecture('documents')) return refus($('[name=amount]', root), refusLecture('documents'));
@@ -12591,7 +12594,7 @@
             const dues = C.round3(autresF.reduce((a, d) => a + balance(d).remaining, 0));
             const choix = await choiceDialog('Plus que le reste de cette facture', `Le montant (${C.money(v.amount, cur)}) dépasse le reste de ${inv.number} (${C.money(reste, cur)}). ${clientName(inv.clientId)} doit encore ${C.money(dues, cur)} sur ${pl(autresF.length, 'autre facture', 'autres factures')} : le surplus peut les régler, la plus ancienne d'abord.`, 'Répartir sur ses factures', 'Laisser un trop-perçu', 'Corriger le montant');
             if (!choix) return;
-            if (choix === 'a') { close(); encaisserEnsemble(inv.clientId, { amount: C.round3(Number(v.amount)), date: v.date, method: v.method, accountId: v.accountId || '', reference: v.reference || '', exige: inv.id }, done); return; }
+            if (choix === 'a') { close(); encaisserEnsemble(inv.clientId, { amount: C.round3(Number(v.amount)), date: v.date, method: v.method, accountId: v.accountId || '', reference: v.reference || '', exige: inv.id, ...(surLeReleve(v) ? { reconciled: true } : {}) }, done); return; }
           } else if (!await confirmDialog(`Le montant (${C.money(v.amount, cur)}) dépasse le reste à payer (${C.money(reste, cur)}). La facture apparaîtra avec un trop-perçu. Enregistrer quand même ?`, 'Enregistrer quand même', undefined, { titre: 'Plus que le reste à payer' })) return;
         }
         // Modifier la date d'un paiement le sort d'un mois peut-être déjà déclaré : l'ancienne date
@@ -12600,7 +12603,7 @@
         const dvP = valideDuPaiement(v).d;
         inv.payments = inv.payments || [];
         const cible = p0 ? inv.payments.find(x => x.id === p0.id) : null;
-        const champs = { date: ech || v.date, amount: C.round3(rend ? -v.amount : v.amount), method: v.method, accountId: C.compteAEcrire(data, v.accountId || (p0 ? p0.accountId || '' : ''), v.method), reference: v.reference || '', note: v.note || '' };
+        const champs = { date: ech || v.date, amount: C.round3(rend ? -v.amount : v.amount), method: v.method, accountId: C.compteAEcrire(data, v.accountId || (p0 || prevu || {}).accountId || '', v.method), reference: v.reference || '', note: v.note || '' };
         // 1.390.232 — « déjà au livre » : pas plus que ce que le livre du cabinet porte encore (le serveur le vérifie aussi).
         const caseAuLivre = $('[name=dejaAuLivre]', root);
         if (caseAuLivre && caseAuLivre.checked) {
@@ -12610,7 +12613,7 @@
         if ($('[name=exchangeRate]', root)) champs.exchangeRate = Number(v.exchangeRate);
         // (1.390.224) Un effet déjà remis à la banque garde sa remise quand on corrige son paiement.
         if (ech) champs.effet = { ...((cible && cible.effet) || {}), recuLe: v.date };
-        const noteP = cible || { id: C.uid(), ...champs };
+        const noteP = cible || { id: C.uid(), ...champs, ...(surLeReleve(v) ? { reconciled: true } : {}) };
         if (cible) {
           Object.assign(cible, champs);
           if (!ech) delete cible.effet;
@@ -12683,7 +12686,7 @@
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
     (root, close) => {
       const fE = $('#ee', root), mE = $('[name=amount]', root);
-      const suivreE = compteSuitLeMode(fE, false);
+      const suivreE = compteSuitLeMode(fE, !!o.reconciled);
       brancherEffet(root, 'Reçu le');
       if (o.exige) { const x = $(`[data-coche="${o.exige}"]`, root); if (x) { x.checked = true; x.disabled = true; x.title = 'La facture d\'où tu viens'; } }
       const cochees = () => l.filter(d => { const x = $(`[data-coche="${d.id}"]`, root); return x && x.checked; });
@@ -12736,7 +12739,9 @@
         const note = `${v.method === 'cheque' ? 'Un chèque' : v.method === 'traite' ? 'Une traite' : v.method === 'virement' ? 'Un virement' : 'Un paiement'} de ${C.money(montant, cur)} pour ${pl(payees.length, 'facture')} : ${payees.map(x => x.d.number).join(', ')}`;
         for (const { d, montant: m, ecart, porteur } of parts) {
           const stored = docById(d.id) || d;
-          const paye = porteur || { id: C.uid(), date: echE || v.date, amount: m, method: v.method, accountId: C.compteAEcrire(data, v.accountId, v.method), reference: v.reference || '', note, ...(echE ? { effet: { recuLe: v.date } } : {}) };
+          const paye = porteur || { id: C.uid(), date: echE || v.date, amount: m, method: v.method, accountId: C.compteAEcrire(data, v.accountId, v.method), reference: v.reference || '', note, ...(echE ? { effet: { recuLe: v.date } } : {}),
+            // (1.390.424) Venu d'une ligne du relevé (`o.reconciled`) : la banque le montre, il naît pointé sur ce compte-là.
+            ...(o.reconciled && (!v.accountId || v.accountId === o.accountId) ? { reconciled: true } : {}) };
           stored.payments = (stored.payments || []).concat(porteur ? [] : [paye], ecart ? [C.reglementEcart(paye, ecart, echE || v.date)] : []);
         }
         const dvE = dateDansLaPeriodeValidee([v.date]);
