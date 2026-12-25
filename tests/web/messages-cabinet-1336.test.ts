@@ -82,11 +82,14 @@ describe('les Messages du Cabinet, et le pont (1.336.0)', () => {
     // Le dossier à côté : le titre nomme chaque mois que la ligne dessous dit échu.
     const mois = p.locator('.msg-cote-mois');
     await mois.waitFor({ timeout: 15_000 });
-    const echus = [...net(await mois.locator('small').innerText()).matchAll(/([a-zéû]+) : échu/g)].map((m) => m[1]);
-    expect(echus.length).toBeGreaterThanOrEqual(2);
-    const attendu = echus.length > 3 ? `${echus.length} mois en retard`
-      : `${echus.slice(0, -1).join(', ')} et ${echus.at(-1)} en retard`.replace(/^./, (c) => c.toUpperCase());
-    expect(net(await mois.locator('b').innerText())).toBe(attendu);
+    // (1.390.421) Au-delà de trois, ils se comptent, et le titre dit depuis quand ; l'année se dit quand ce n'est pas celle du jour.
+    const dessous = net(await mois.locator('small').innerText()), titre = net(await mois.locator('b').innerText());
+    const echus = [...dessous.matchAll(/([a-zéû]+)(?: \d{4})? : échu/g)].map((m) => m[1]);
+    if (dessous === 'échus, pas encore déclarés') expect(titre).toMatch(/^[4-9] mois en retard, depuis [a-zéû]+(?: \d{4})?$/);
+    else {
+      expect(echus.length).toBeGreaterThanOrEqual(2);
+      expect(titre.replace(/ \d{4}/g, '')).toBe(`${echus.slice(0, -1).join(', ')} et ${echus.at(-1)} en retard`.replace(/^./, (c) => c.toUpperCase()));
+    }
     // « de Yasmine » : un Y devant une voyelle se prononce comme une consonne.
     await expect.poll(async () => net(await p.locator('#msg-pp-t').innerText().catch(() => '')), { timeout: 15_000 }).toBe('Noter la promesse de Yasmine');
     expect(net(await p.locator('[data-msg-attente] h3').textContent() ?? '')).toBe('On attend de Yasmine1');

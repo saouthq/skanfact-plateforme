@@ -1002,8 +1002,8 @@
               ${c.absenceCut ? `<div class="vat-line sub-line"><span class="muted">dont absence retirée</span><span class="num muted">− ${C.money(c.absenceCut, cur)}</span></div>` : ''}
               <div class="vat-line minus"><span>− CNSS salarié (${pct(c.rates.cnssEmployee)} %)</span><span class="num">${C.money(c.cnssEmployee, cur)}</span></div>
               <div class="vat-line minus"><span>− Impôt sur le revenu ${info('pay.irpp')}</span><span class="num">${C.money(c.irpp, cur)}</span></div>
-              ${c.css ? `<div class="vat-line minus"><span>− Contribution sociale de solidarité</span><span class="num">${C.money(c.css, cur)}</span></div>` : ''}
-              ${c.cssFinie ? `<div class="vat-line" id="bf-css-finie"><span>Contribution sociale de solidarité : non retenue</span><span class="small muted">sa règle s'arrête le ${C.fmtDate(c.cssFinie)}</span></div>` : ''}
+              ${c.css ? `<div class="vat-line minus"><span>− Contribution sociale de solidarité (${pct(c.rates.solidarity)} %)</span><span class="num">${C.money(c.css, cur)}</span></div>` : ''}
+              ${C.phraseCss(c) ? `<div class="vat-line" id="bf-css"><span>Contribution sociale de solidarité</span><span class="small muted">${h(C.phraseCss(c))}</span></div>` : ''}
               ${c.otherDeductions ? `<div class="vat-line minus"><span>− Autres retenues</span><span class="num">${C.money(c.otherDeductions, cur)}</span></div>` : ''}
               <div class="vat-line total ok"><span>Net à payer</span><span class="num">${C.money(c.net, cur)}</span></div>
               <div class="vat-line"><span>Charges patronales ${info('pay.employerCost')}</span><span class="num">${C.money(C.employerChargesOf(c), cur)}</span></div>
@@ -1332,7 +1332,7 @@
         <div><b>${h(emp.name || '')}</b><span>${h(emp.position || 'poste à saisir')}${emp.categorie ? ` · ${h(emp.categorie)}` : ''}</span><span>${emp.cin ? `CIN ${h(emp.cin)}` : 'CIN à saisir'} · n° CNSS ${emp.cnss ? h(emp.cnss) : '<b class="ambre">à demander</b>'}</span><span>${h(String(C.contractLabel(emp.contract || 'cdi')).split(' —')[0])}${emp.hireDate ? ` · depuis ${C.fmtDate(emp.hireDate)}` : ''} · ${h(sit)}</span></div>
         <div><span>Période</span><b>du 01/${String(m).padStart(2, '0')} au ${C.fmtDate(fin)} · ${pct(Number(v.workedDays) || Number(c.workedDays) || 0)} jours payés sur ${total}</b></div><div><span>${v.paidDate ? 'Payé le' : 'Paiement'}</span><b>${v.paidDate ? `${C.fmtDate(v.paidDate)} · ` : 'pas encore payé · '}${mode}</b></div></div>
       <div class="bul-2"><table class="mini lu"><thead><tr><th>Ce qu'il gagne</th><th class="r"></th></tr></thead><tbody>${l('Salaire de base', f(base))}${Number(c.absenceCut) ? l(`Absence (${nbJours(Number(c.absentDays) || 0)} sans solde)`, `− ${f(Math.abs(Number(c.absenceCut)))}`) : ''}${(c.bonuses || []).map(b => l(h(b.label || 'Prime'), f(b.amount), b.taxable === false ? 'non imposable' : '')).join('')}</tbody><tfoot><tr><td>Brut</td><td class="r">${f(c.gross)}</td></tr></tfoot></table>
-        <table class="mini lu"><thead><tr><th>Ce qui est retenu</th><th class="r"></th></tr></thead><tbody>${l('CNSS, sa part', `− ${f(c.cnssEmployee)}`, `${pc((c.rates || {}).cnssEmployee)} % de ${f(c.cnssBase)}, le brut cotisable`)}${l('<i>Salaire imposable</i>', `<i>${f(c.afterCnss)}</i>`, 'brut moins CNSS ; frais professionnels et déductions de famille appliqués par le barème')}${l('Impôt sur le revenu (IRPP)', `− ${f(c.irpp)}`, `barème de l'année · ${h(sit)}`)}${Number(c.css) ? l('Contribution sociale de solidarité', `− ${f(c.css)}`, `${pc((c.rates || {}).solidarity)} %`) : c.cssFinie ? l('Contribution sociale de solidarité', f(0), `non retenue : sa règle s'arrête le ${C.fmtDate(c.cssFinie)}`) : ''}${(c.deductions || []).map(d => l(h(d.label || 'Retenue'), `− ${f(d.amount)}`)).join('')}</tbody><tfoot><tr><td>Net à payer</td><td class="r">${montantU(Number(c.net) || 0, cur)}</td></tr></tfoot></table></div>
+        <table class="mini lu"><thead><tr><th>Ce qui est retenu</th><th class="r"></th></tr></thead><tbody>${l('CNSS, sa part', `− ${f(c.cnssEmployee)}`, `${pc((c.rates || {}).cnssEmployee)} % de ${f(c.cnssBase)}, le brut cotisable`)}${l('<i>Salaire imposable</i>', `<i>${f(c.afterCnss)}</i>`, 'brut moins CNSS ; frais professionnels et déductions de famille appliqués par le barème')}${l('Impôt sur le revenu (IRPP)', `− ${f(c.irpp)}`, `barème de l'année · ${h(sit)}`)}${Number(c.css) ? l('Contribution sociale de solidarité', `− ${f(c.css)}`, `${pc((c.rates || {}).solidarity)} %`) : C.phraseCss(c) ? l('Contribution sociale de solidarité', f(0), h(C.phraseCss(c))) : ''}${(c.deductions || []).map(d => l(h(d.label || 'Retenue'), `− ${f(d.amount)}`)).join('')}</tbody><tfoot><tr><td>Net à payer</td><td class="r">${montantU(Number(c.net) || 0, cur)}</td></tr></tfoot></table></div>
       <div class="bul-2"><table class="mini lu"><thead><tr><th>Ce que paie l'entreprise</th><th class="r"></th></tr></thead><tbody>${l('CNSS, sa part', f(c.cnssEmployer), `${pc((c.rates || {}).cnssEmployer)} % de ${f(c.cnssBase)}, le brut cotisable`)}${l('Accident du travail', f(c.accident), `${pc((c.rates || {}).accidentRate)} %`)}${l('TFP · FOPROLOS', f(C.round3((Number(c.tfp) || 0) + (Number(c.foprolos) || 0))), `${pc((c.rates || {}).tfpRate)} % · ${pc((c.rates || {}).foprolosRate)} %`)}</tbody><tfoot><tr><td>Coût total</td><td class="r">${montantU(Number(c.employerCost) || 0, cur)}</td></tr></tfoot></table>
         <table class="mini lu"><thead><tr><th>Depuis janvier</th><th class="r"></th></tr></thead><tbody>${l('Brut', f(ytd.gross), pl(ytd.n, 'mois', 'mois'))}${l('CNSS et impôt retenus', f(ytd.ret))}${l('Net des bulletins', f(ytd.net))}${cg ? l('Congés', `${pct(cg.remaining)} j restants`, `${pct(cg.acquired)} acquis, ${pct(cg.taken)} pris`) : ''}</tbody></table></div>
       <p class="regle">${lfIc('coche', 13, 2.4)} Calculé avec les taux de tes réglages et le pointage du mois. À garder sans limite de durée ; <em>À VÉRIFIER avec ton comptable : les taux de tes réglages (CNSS, impôt) et les mentions obligatoires du bulletin.</em></p>
@@ -1413,7 +1413,7 @@
     // (1.257.0) Le solde en petit tableau, comme la maquette : avant, ce congé, après.
     return `</span><table class="mini lu lf-solde" id="lf-solde" aria-label="Solde de congés"><tbody>
         <tr><td>Son solde avant</td><td class="r">${j(avant)}</td></tr><tr><td>Ce congé</td><td class="r">− ${j(jours)}</td></tr>
-        <tr><td><b>Son solde après</b></td><td class="r"><b class="${apres < 0 ? 'warn-text' : ''}">${j(apres)}</b></td></tr></tbody></table><span class="small">`
+        <tr><td><b>Son solde après</b></td><td class="r"><b class="${apres < 0 ? 'warn-text' : ''}">${j(apres)}</b></td></tr></tbody></table><span class="small lf-note">`
       + (apres < 0 ? `<span class="warn-text">Il prendrait ${j(-apres)} de plus qu'il n'en a acquis : ce n'est pas interdit, mais il faut le savoir.</span>` : '');
   }
 
@@ -1430,7 +1430,7 @@
     const j = n => `${pct(n)} jour${sPl(n)}`;
     const t = (a, b, c) => `</span><table class="mini lu lf-solde" id="lf-solde" aria-label="Ce que l'absence change"><tbody>
         <tr><td>${a[0]}</td><td class="r">${a[1]}</td></tr><tr><td>${b[0]}</td><td class="r">${b[1]}</td></tr>
-        <tr><td><b>${c[0]}</b></td><td class="r"><b>${c[1]}</b></td></tr></tbody></table><span class="small">`;
+        <tr><td><b>${c[0]}</b></td><td class="r"><b>${c[1]}</b></td></tr></tbody></table><span class="small lf-note">`;
     if (!paid && emp) {
       const y = Number((v.from || C.today()).slice(0, 4)), m = Number((v.from || C.today()).slice(5, 7)), cur = company().currency;
       // (1.390.113, revue du 30/11, SOCIAL-6) Le brut du mois est celui de SON bulletin quand il existe (2 250 sur le
@@ -3165,7 +3165,7 @@
       // chaque salarié, son brut et son net du mois, puis ce qui est repris, en une ligne.
       const stA = C.payrollSettings(data);
       const apercu = missing.map(e => { const c = C.computePayslip(e, { ...C.payslipInputFor(data, e, y, m), year: y, month: m }, stA); return { e, c }; });
-      const cur = data.settings && data.settings.currency;
+      const cur = data.settings && data.settings.currency, solidariteNeuve = C.solidariteQuiChange(y, m);
       // (1.305.0) Un mois que le cabinet a validé (des bulletins oubliés, établis après coup) : la question le dit avant, sans
       // rien bloquer ; chez lui, la paie du mois s'écrit au premier jour encore ouvert.
       await periodeValideeLue();
@@ -3180,6 +3180,8 @@
           ${apercu.map(({ e, c }) => `<tr><td>${h(e.name || '')}${e.endDate && e.endDate.slice(0, 7) === `${y}-${String(m).padStart(2, '0')}` ? ` <span class="small muted">· jusqu'au ${C.fmtDate(e.endDate)}</span>` : e.hireDate && e.hireDate.slice(0, 7) === `${y}-${String(m).padStart(2, '0')}` ? ` <span class="small muted">· depuis le ${C.fmtDate(e.hireDate)}</span>` : ''}</td><td class="r nw">${C.money(c.gross, '')}</td><td class="r nw"><b>${C.money(c.net, cur)}</b></td></tr>`).join('')}
           </tbody></table></div>
           ${`${y}-${String(m).padStart(2, '0')}` === C.today().slice(0, 7) ? `<div class="warn-box mt" id="p-etab-encours"><b>${h(MONTHS_LONG[m - 1].charAt(0).toUpperCase() + MONTHS_LONG[m - 1].slice(1))} n'est pas fini.</b> Les jours qui restent, jusqu'au ${C.daysInMonth(y, m)}, sont comptés présents ; ce qui changera d'ici la fin du mois se régularise sur le bulletin du mois suivant (le bulletin le signalera, avec le bouton qui le met à jour).</div>` : ''}
+          ${/* (1.390.421) Le mois où la loi change le taux : le net bouge sans que rien n'ait bougé chez le salarié. */''}
+          ${solidariteNeuve && apercu.some(({ c }) => c.css > 0 && c.rates.solidarity === solidariteNeuve.taux) ? `<p class="small mt" id="p-etab-solidarite"><b>La contribution de solidarité passe à ${pct(solidariteNeuve.taux)} %</b> en ${h(MONTHS_LONG[m - 1])} ${y} (${pct(solidariteNeuve.avant)} % avant, loi de finances ${y}) : le net ${solidariteNeuve.taux > solidariteNeuve.avant ? 'baisse' : 'monte'} un peu.</p>` : ''}
           ${C.baremesNonRelus(y, m) ? `<div class="warn-box mt" id="p-etab-relus">${relusDit(C.baremesNonRelus(y, m), m)}</div>` : ''}
           <p class="small muted mt">Repris de chaque fiche : le brut (au prorata d'une entrée ou d'une sortie dans le mois), les primes, les absences non payées et les heures du pointage, les avances. Rien n'est payé : tu pourras encore modifier chaque bulletin.</p>
           ${phraseEtab ? `<p class="cab-valide" id="p-etab-valide" role="status">${lfIc('aide', 15)}<span>${h(phraseEtab)}</span></p>` : ''}
@@ -5329,7 +5331,12 @@
     }
 
     function drawRates() {
-      const st = C.payrollSettings(data);
+      const st = { ...C.payrollSettings(data) };
+      // (1.390.421) La solidarité au taux de la loi du mois : la case, et les cases grises des contrats, disent celui que les
+      // bulletins de ce mois prennent. Un taux que l'entreprise a choisi autre que la loi se voit tel quel, et se dit.
+      const moisDuJour = C.today().slice(0, 7).split('-').map(Number), deLaLoi = C.tauxSolidarite(null, ...moisDuJour);
+      st.solidarity = C.tauxSolidarite(st.solidarity, ...moisDuJour);
+      const solidariteALui = st.solidarity !== deLaLoi;
       // La TFP proposée par le métier (9.1.1). La ligne n'apparaît QUE si le métier en porte une :
       // écrire « Proposé : — » à côté d'un champ serait un bruit permanent pour quatorze métiers
       // sur quinze. Aujourd'hui aucun n'en porte, tant que le comptable n'a pas tranché.
@@ -5395,7 +5402,7 @@
             <p class="small">Laisse une case <b>vide</b> pour appliquer le taux général ci-dessus ; mets <b>0</b> pour une exonération. Chaque bulletin d'un salarié sous ce contrat suivra la ligne. <em>À VÉRIFIER avec ton comptable : SkanFact ne connaît aucune de ces exonérations, elles changent d'un dispositif et d'une année à l'autre.</em></p>
             <div class="scroll-x"><table class="list compact" id="rf-rc"><thead><tr><th>Contrat</th>${C.REGIME_TAUX.map(([, lab]) => `<th class="r nw">${h(lab)} (%)</th>`).join('')}<th class="nw">Sans IRPP</th></tr></thead>
               <tbody>${C.CONTRACT_TYPES.filter(([k]) => k !== 'cdi').map(([k, lab]) => {
-                const r = C.regimeDuContrat(st, k);
+                const r = C.regimeDuContrat(st, k); if (r.solidarity !== undefined) r.solidarity = C.tauxSolidarite(r.solidarity, ...moisDuJour);
                 const nom = lab.split(' —')[0];
                 return `<tr><td class="nw" title="${h(lab)}">${h(nom)}</td>${C.REGIME_TAUX.map(([t, tl]) => `<td class="r"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-rc="${k}" data-k="${t}" value="${r[t] != null ? h(frChiffre(r[t])) : ''}" placeholder="${h(pct(st[t]))}" style="width:78px" aria-label="${h(nom)} : ${h(tl)} (%)"></td>`).join('')}
                   <td><input type="checkbox" data-rc-irpp="${k}" ${r.sansIrpp ? 'checked' : ''} aria-label="${h(nom)} : exonéré d'IRPP"></td></tr>`;
@@ -5403,13 +5410,15 @@
           </div>
           <div class="panel"><h2>Impôt sur le revenu</h2>
             <div class="grid-3">
-              ${num('solidarity', 'Contribution de solidarité (%)', 'pay.solidarity')}${C.cssPoseePour(...C.today().slice(0, 7).split('-')) ? '' : `<div class="small muted" id="rf-css-finie" style="grid-column:auto;margin-top:-8px">Sa règle s'arrête le ${C.fmtDate(C.CSS_JUSQU_AU)} : les bulletins d'après n'en retiennent aucune, quel que soit ce taux. <em>À VÉRIFIER</em></div>`}
+              ${num('solidarity', 'Contribution de solidarité (%)', 'pay.solidarity')}
+              ${num('solidariteSeuil', `Pas de solidarité jusqu'à (${h(cur)} imposables par an)`, 'pay.solidarity', true)}
               ${num('proRate', 'Frais professionnels (%)', 'pay.pro')}
               ${num('proCap', `Plafond annuel des frais (${h(cur)})`, 'pay.proCap', true)}
               ${num('headOfFamily', `Déduction chef de famille (${h(cur)} par an)`, 'pay.family', true)}
               ${num('perChild', `Déduction par enfant (${h(cur)} par an)`, 'pay.children', true)}
               ${num('maxChildren', 'Nombre maximum d\'enfants comptés', 'pay.children')}
             </div>
+            <p class="small muted mt" id="rf-solidarite">Contribution de solidarité, ce que dit la loi : ${C.phraseSolidarite(...moisDuJour)}. ${solidariteALui ? 'Tu en as réglé un autre taux : tes bulletins le gardent.' : 'Chaque bulletin prend le taux de son mois, tout seul.'}</p>
           </div>
           <div class="panel"><h2>Congés et jours ouvrables</h2>
             <div class="grid-3">
@@ -5495,7 +5504,7 @@
       const readRates = () => {
         const v = formValues($('#rf'));
         const out = {};
-        ['cnssEmployee', 'cnssEmployer', 'accidentRate', 'tfpRate', 'foprolosRate', 'solidarity', 'proRate', 'proCap', 'headOfFamily', 'perChild', 'maxChildren', 'leaveDaysPerYear', 'workedDays', 'heuresMois', 'hsMaj1', 'hsMaj2', 'hsMaj3', 'preavisJours', 'indemniteJoursParAn']
+        ['cnssEmployee', 'cnssEmployer', 'accidentRate', 'tfpRate', 'foprolosRate', 'solidarity', 'solidariteSeuil', 'proRate', 'proCap', 'headOfFamily', 'perChild', 'maxChildren', 'leaveDaysPerYear', 'workedDays', 'heuresMois', 'hsMaj1', 'hsMaj2', 'hsMaj3', 'preavisJours', 'indemniteJoursParAn']
           .forEach(k => { out[k] = Number(v[k]) || 0; });
         out.convention = String(v.convention || '').trim().slice(0, 120);
         out.anciennete = anciennete.map(t => ({ ans: Number(t.ans) || 0, taux: Number(t.taux) || 0 })).filter(t => t.ans > 0 && t.taux > 0).sort((a, b) => a.ans - b.ans);

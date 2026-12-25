@@ -2358,8 +2358,12 @@
   routes.immos = () => {
     const cur = company().currency;
     const s = immoState;
-    const years = Array.from(new Set(data.assets.map(a => (a.date || '').slice(0, 4)).filter(Boolean)
-      .concat([C.today().slice(0, 4)]))).sort().reverse();
+    // (1.390.421) Chaque année depuis le premier bien, pas les seules années d'achat : un bien s'amortit tous les ans. En janvier,
+    // l'année à clôturer n'avait plus ni son tableau d'amortissement ni ses sorties si rien n'y avait été acheté.
+    const cetteAnnee = Number(C.today().slice(0, 4));
+    const anneesBiens = data.assets.map(a => Number((/^(?:19|20)\d\d/.exec(a.date || '') || [])[0])).filter(Boolean);
+    const derniere = Math.max(cetteAnnee, ...anneesBiens);
+    const years = Array.from({ length: derniere - Math.min(cetteAnnee, ...anneesBiens) + 1 }, (_, k) => String(derniere - k));
     if (!years.includes(s.year)) s.year = years[0];
     const waiting = C.assetsToCreate(data);
 
@@ -4716,9 +4720,9 @@
     const vide = (titre, phrase) => `<div class="mg-vide">${lfIc('recherche', 24, 1.6)}<b>${titre}</b><span>${phrase}</span></div>`;
 
     const draw = dansUnLot(() => {
-      const p = C.periodBounds(s.kind, s.year, s.n);
-      const an = p.year - 1;
       const now = C.today();
+      const p = C.periodBounds(s.kind, s.year, s.n, now);
+      const an = p.year - 1;
       const cur1 = C.salesTotals(data, company(), p.from, p.to);
       const prev = C.salesTotals(data, company(), p.prev.from, p.prev.to);
       const canaux = C.ventesParCanal(data, company(), p.from, p.to);
@@ -5065,7 +5069,8 @@
     const cur = company().currency;
     // (1.390.335, essai comptable T14) Les années de TOUTES les pièces, pas des seules ventes : une entreprise reprise au
     // 31/12/2026 par une opération diverse (bilan d'ouverture, achats, banque) perdait 2026 dès janvier 2027.
-    const years = Array.from(new Set(C.datesDesPieces(data).map(d => String(d).slice(0, 4)).filter(y => /^\d{4}$/.test(y)).concat([C.today().slice(0, 4)]))).sort().reverse();
+    // (1.390.421) Les bulletins aussi : une entreprise qui n'a encore que ses salaires perdait de même l'année finie.
+    const years = Array.from(new Set(C.datesDesPieces(data).concat((data.payslips || []).map(b => String(b.year))).map(d => String(d).slice(0, 4)).filter(y => /^\d{4}$/.test(y)).concat([C.today().slice(0, 4)]))).sort().reverse();
     if (!years.includes(comptaState.year)) comptaState.year = years[0];
     // Un mois finit à son VRAI dernier jour (10.14.0) : « -31 » pour tous faisait arrêter les états
     // « au 31/09/2025 », et février comptait deux jours d'amortissement de trop (le 31 février vaut
@@ -6545,6 +6550,9 @@
       const luAvant = cabDecl ? depotsParAnnee.get(anAvant) : null;
       const lignesAvant = luAvant && !luAvant.illisible && !(luAvant.enCours && !luAvant.garde) ? C.declarationsDuCabinet(data, company(), String(anAvant), luAvant.declarations, C.today()) : [];
       const parPeriodeCab = new Map([...lignesAvant, ...lignesCab].map(x => [x.periode, x]));
+      // (1.390.421) En janvier, le tableau du cabinet lisait « Aucun mois terminé à déclarer en 2027 » quand décembre était à déposer.
+      // De l'an passé restent les mois où il y a encore quelque chose à faire, et décembre, dont la date limite tombe cette année.
+      const lignesVues = [...lignesCab, ...lignesAvant.filter(x => x.limite >= `${anneeCab}-01-01` || !x.deposee || x.ecarts.length || x.resteAVerser > 0.0005)];
       const periodeDeLEcheance = iso => { const [y, m] = String(iso).split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
       // (1.357.9, bout en bout 17) Ce que le dépôt fait verser, et s'il est versé : la ligne mène à la TVA du mois, où il se note.
       const versementCab = x => (!x.deposee || !x.aDecaisser ? ''
@@ -6556,9 +6564,9 @@
       const panneauCabinet = !cabDecl ? '' : `<div class="panel" id="p-decl-cabinet"><h2>Tes déclarations de TVA, chez ton cabinet ${info('compta.cabinetDecl')}</h2>
           ${!livresOk ? '<p class="small muted">Lecture des livres de ton cabinet…</p>'
             : livresCabinetLus.illisible ? '<p class="small muted">Les déclarations de ton cabinet ne se lisent pas d\'ici pour l\'instant (pas de réseau, ou pas le droit de lire les livres) : le calendrier ci-dessous reste le tien.</p>'
-            : !lignesCab.length ? `<p class="small muted">Aucun mois terminé à déclarer en ${h(anneeCab)} pour l'instant.</p>`
+            : !lignesVues.length ? `<p class="small muted">Aucun mois terminé à déclarer en ${h(anneeCab)} pour l'instant.</p>`
             : `<div class="scroll-x"><table class="list compact" id="decl-cabinet"><thead><tr><th>Mois</th><th>Date limite</th><th>Chez ton cabinet</th><th></th></tr></thead><tbody>
-              ${lignesCab.map(x => `<tr data-periode="${h(x.periode)}" class="${x.retard ? 'row-warn' : ''}"><td><strong>${h(x.label)}</strong></td><td class="nw">${h(C.fmtDate(x.limite))}</td><td>${etatCab(x)}</td>
+              ${lignesVues.map(x => `<tr data-periode="${h(x.periode)}" class="${x.retard ? 'row-warn' : ''}"><td><strong>${h(x.label)}</strong></td><td class="nw">${h(C.fmtDate(x.limite))}</td><td>${etatCab(x)}</td>
                 <td class="actions">${x.ecarts.length || x.resteAVerser > 0.0005 ? `<button class="btn btn-sm" data-decl-voir="${h(x.periode)}">Voir la TVA</button>` : !x.deposee ? `<button class="btn btn-sm" data-decl-ecrire="${h(x.periode)}">Lui écrire</button>` : ''}</td></tr>`).join('')}
             </tbody></table></div><p class="small muted mt">Ton cabinet dépose ces déclarations : son dépôt s'affiche ici de lui-même, tu n'as rien à pointer. <em>À VÉRIFIER avec ton comptable</em> pour les dates limites.</p>`}
         </div>`;
@@ -6635,6 +6643,7 @@
       $$('[data-decl-voir]').forEach(b => b.onclick = () => {
         const per = b.dataset.declVoir;
         comptaState.tab = 'tva'; comptaState.year = per.slice(0, 4); comptaState.month = per.slice(5, 7);
+        if ($('#c-year')) $('#c-year').value = comptaState.year;
         if ($('#c-month')) $('#c-month').value = comptaState.month;
         draw();
       });
@@ -8259,7 +8268,7 @@
     // administrateurs (ceux qui mettent l'entreprise en place) : un membre de l'équipe ne le voit jamais. La porte a été
     // vue (celle de l'entrée, qui a fait choisir entre l'essai et l'entreprise) : l'accueil ne la repropose pas, comme la
     // v10 après la sienne (`porteVue`).
-    if (bridge.assistantDemande()) {
+    if (bridge.assistantDemande(!!(data.company.setupDone || data.company.setupStarted))) {
       visitesPoser(e => { e.accueilVu = true; });
       // (1.390.309) Gardé aussi dans l'entreprise : sur un autre navigateur, la carte revenait (revue des captures, 16/12/2026).
       const aGarder = !data.company.accueilVu && !C.estDemo(data);

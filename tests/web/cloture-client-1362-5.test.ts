@@ -11,6 +11,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { jourVu } from './outils-annee.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -21,7 +22,6 @@ const nomMois = (m: string) => MOIS[Number(m.slice(5, 7)) - 1] ?? '';
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const ajouter = (m: string, k: number) => { const t = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + k; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
 const finDe = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).toISOString().slice(0, 10);
-const jjmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 describe('la clôture du client, de la fenêtre au Cabinet (1.362.5)', () => {
   let navigateur: Browser;
@@ -75,7 +75,9 @@ describe('la clôture du client, de la fenêtre au Cabinet (1.362.5)', () => {
     const M = auj.slice(0, 7), A = ajouter(M, ajouter(M, -4).endsWith('-01') ? -5 : -4), B = ajouter(M, -3), C = ajouter(M, -2), D = ajouter(M, -1);
     const vides = [ajouter(A, 1)];
     while (vides[vides.length - 1] !== C) vides.push(ajouter(vides[vides.length - 1] ?? C, 1));
-    const noms = vides.map(nomMois);
+    // Les mois d'une même année la disent une fois, à la fin, quand ce n'est pas la nôtre ; à cheval sur deux années, chacun la sienne.
+    const uneAnnee = new Set(vides.map((m) => m.slice(0, 4))).size === 1;
+    const noms = vides.map((m, i) => nomMois(m) + (m.slice(0, 4) === auj.slice(0, 4) || (uneAnnee && i < vides.length - 1) ? '' : ` ${m.slice(0, 4)}`));
     for (const annee of [...new Set([A, D].map((m) => Number(m.slice(0, 4))))]) {
       expect([201, 409]).toContain((await api('POST', `/entreprises/${ent}/compta/exercices`, leila, { annee, ouverture: [] })).statut);
     }
@@ -108,7 +110,7 @@ describe('la clôture du client, de la fenêtre au Cabinet (1.362.5)', () => {
       return net(await q.locator('#view').innerText());
     };
     // La phrase entière dit que ses livres sont lus : le titre, lui, se dessine avant (la fiche disait alors « Aucune écriture encore »).
-    const avant = await fiche(`Aucune écriture sur ces mois, alors que ses livres en ont après (la dernière le ${jjmm(`${D}-15`)}).`);
+    const avant = await fiche(`Aucune écriture sur ces mois, alors que ses livres en ont après (la dernière le ${jourVu(`${D}-15`)}).`);
     expect(avant).toContain(`${cap(`${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`)} · rien reçu`);
     // « Rien reçu depuis le 15/D » au-dessus de B et C : faux, la dernière écriture est après eux.
     expect(avant).not.toContain('Rien reçu depuis');
@@ -160,7 +162,8 @@ describe('la clôture du client, de la fenêtre au Cabinet (1.362.5)', () => {
       .find((d) => d.entreprise === ent) ?? {}).clotureClient?.jusqua, { timeout: 15_000 }).toBe(finDe(C));
 
     // ── 3. Le Cabinet, après : B et C sont « sans activité », plus rien n'est réclamé.
-    await fiche(`${cap(noms[0] ?? '')} · sans activité`);
+    const b = vides[0] ?? '';
+    await fiche(`${cap(nomMois(b))}${b.slice(0, 4) === auj.slice(0, 4) ? '' : ` ${b.slice(0, 4)}`} · sans activité`);
     // Seul le mois en cours dit encore « rien reçu » (rien n'y est écrit) ; janvier à A-1 sont « avant la mission ».
     // (1.387.65) La clôture du client s'affiche avant que les livres du dossier soient lus : on attend qu'ils le soient
     // (les écritures de A et de D retirent « rien reçu » de leurs mois), au lieu de lire la fiche à mi-chargement.

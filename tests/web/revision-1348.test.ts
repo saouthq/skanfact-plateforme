@@ -15,6 +15,7 @@ import { chromium, type Browser, type Route } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { AN, auPlusTard, jourA } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -56,7 +57,9 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
     const cabinet = String(cab.corps.id);
     const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, client, { codeCabinet: String(cab.corps.code) })).corps.mandat);
     expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
-    const an = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }).slice(0, 4);
+    // Les écritures vont jusqu'à la fin d'avril, et une écriture à venir ne se valide pas : d'ici là, on révise l'année passée.
+    const enCours = jourA() > `${AN}-04-30`;
+    const an = enCours ? AN : String(Number(AN) - 1);
     const saisir = async (date: string, journal: string, piece: string, libelle: string, lignes: [string, string, string, string?][]) => {
       const r = await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date, journal, piece, libelle, lignes: lignes.map(([compte, debit, credit, tiers]) => ({ compte, debit, credit, ...(tiers ? { tiers } : {}) })) });
       expect(r.statut, JSON.stringify(r.corps)).toBe(201);
@@ -200,7 +203,7 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
     expect(points).toEqual(['Écritures 2 écritures, toutes validées', 'Banque 2 mouvements sur la banque', 'Compte d\'attente vide', 'TVA la déclaration reste à préparer']);
     expect(net(await p.locator('#rv-mois h2').innerText())).toMatch(/^Avril en quatre points · 3 sur 4/);
     const aujourdhui = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
-    if (aujourdhui > `${an}-05-31`) { // avril doit être passé (et sa date limite) pour que la fiche le juge
+    if (enCours && aujourdhui > `${an}-05-31`) { // avril doit être passé (et sa date limite) pour que la fiche le juge
       const avril = () => p.locator(`[data-fd-mois="${an}-04"]`).getAttribute('aria-label');
       await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`);
       for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
@@ -234,7 +237,8 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
       return f.isVisible();
     }, { timeout: 15_000 }).toBe(true);
     expect(await p.locator('#modal-root .modal').count()).toBe(1);
-    expect(net(await f.innerText())).toContain(`L'exercice ${an} n'est pas terminé : il court jusqu'au 31/12/${an}`);
+    const courtEncore = `L'exercice ${an} n'est pas terminé : il court jusqu'au 31/12/${an}`;
+    if (enCours) expect(net(await f.innerText())).toContain(courtEncore); else expect(net(await f.innerText())).not.toContain(courtEncore);
     await f.getByRole('button', { name: 'Annuler', exact: true }).click();
 
     // ── Le questionnaire : la question neuve reçoit le curseur, on y tape sans la viser ─────────────
@@ -264,7 +268,7 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
       const ent = String((await api('POST', '/entreprises', client, { raisonSociale })).corps.id);
       const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, client, { codeCabinet: String(cab.corps.code) })).corps.mandat);
       expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
-      const e = await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date: `${an}-01-15`, journal: 'BQ', piece: 'CAP-1', libelle: 'Capital', lignes: [{ compte: '532', debit: solde, credit: '' }, { compte: '101', debit: '', credit: solde }] });
+      const e = await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date: auPlusTard(`${an}-01-15`), journal: 'BQ', piece: 'CAP-1', libelle: 'Capital', lignes: [{ compte: '532', debit: solde, credit: '' }, { compte: '101', debit: '', credit: solde }] });
       expect((await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, associe, { ids: [String(e.corps.id)] })).statut).toBe(200);
       return ent;
     };

@@ -7,6 +7,10 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { anneeDe, jourA } from './outils-annee.ts';
+
+// L'acompte est daté d'avant-hier : le 1ᵉʳ et le 2 janvier, il porte encore l'année qui finit.
+const AN = anneeDe(jourA(-2));
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -100,7 +104,7 @@ describe('1.388.44 (MET2-1) : les acomptes successifs d\'un devis se voient entr
       if (t) new MutationObserver(() => { const s = t.innerText.trim(); if (s) w.messagesVus.push(s); }).observe(t, { childList: true, characterData: true, subtree: true, attributes: true });
     });
     await p.locator('#modal-root #ok').click();
-    await expect.poll(async () => ((await objets()).find((o) => o.collection === 'documents' && o.cle === 'fa1')?.contenu.number) ?? '', { timeout: 20_000 }).toBe('FAC-2026-001');
+    await expect.poll(async () => ((await objets()).find((o) => o.collection === 'documents' && o.cle === 'fa1')?.contenu.number) ?? '', { timeout: 20_000 }).toBe(`FAC-${AN}-001`);
     await expect.poll(() => p.evaluate(() => (window as unknown as { messagesVus: string[] }).messagesVus.length), { timeout: 10_000 }).toBeGreaterThan(0);
 
     // 1. Le devis (1 190 TTC) a déjà un acompte de 30 % émis (FAC-2026-001, 357 hors timbre) : la fenêtre le dit, et part de ce qui reste.
@@ -108,7 +112,7 @@ describe('1.388.44 (MET2-1) : les acomptes successifs d\'un devis se voient entr
     if (await p.locator('#bill-btn').isVisible()) await p.locator('#bill-btn').click();
     await p.locator('#deposit:visible').first().click();
     await p.locator('#modal-root #dp-deja').waitFor({ timeout: 10_000 });
-    expect(net(await p.locator('#modal-root #dp-deja').innerText())).toBe('Déjà facturé en acompte : 30 % (357,000 DT, FAC-2026-001). Il reste 70 % du devis (833,000 DT) à facturer.');
+    expect(net(await p.locator('#modal-root #dp-deja').innerText())).toBe(`Déjà facturé en acompte : 30 % (357,000 DT, FAC-${AN}-001). Il reste 70 % du devis (833,000 DT) à facturer.`);
 
     // 2. 80 % de plus ferait 110 % du devis : refusé, avec ce qui reste ; rien n'est créé.
     await champ().fill('80');

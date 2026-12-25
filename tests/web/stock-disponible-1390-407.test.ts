@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Page } from 'playwright-core';
 import { scannette } from './atelier-ventes.ts';
 import { boite, IPHONE, jour, monterTelephone, net, ORDINATEUR, photo, type Artisan } from './outils-telephone.ts';
+import { jourVu } from './outils-annee.ts';
 
 const dejour = (iso: string) => iso.split('-').reverse().join('/');
 
@@ -41,7 +42,7 @@ describe('le stock vraiment disponible, à l\'écran', () => {
     await t.api('POST', '/invitations/accepter', jeton, { jeton: inv });
     return { jeton, ent: a.ent };
   };
-  const arrivee = `70 sacs dont 60 le ${dejour(jour(17))}`;
+  const arrivee = `70 sacs dont 60 le ${jourVu(jour(17))}`;
 
   it('la page Stock et ses alertes : cinq sacs à vendre, soixante qui arrivent', async () => {
     const { cx, p, erreurs } = await t.ouvrir(a, '#/stock', ORDINATEUR);
@@ -63,7 +64,7 @@ describe('le stock vraiment disponible, à l\'écran', () => {
     await expect.poll(async () => (await rangees(p, '#st-body tbody tr')).slice(0, 3)).toEqual([
       ['Colle carrelage', 'Sous le seuil d\'alerte.', '4 sacs', '10', '26', 'Commander…'],
       ['Fer à béton de 12', 'Pile au seuil d\'alerte.', '10 barres', '10', '0', '—'],
-      ['Ciment gris 50 kg', `40 en stock, dont 35 promis à des clients : il en reste 5 à vendre, sous ton seuil. Déjà en commande : 60 — BCF-${an}-001, attendus le ${dejour(jour(17))}, 10 — BCF-${an}-002`, '40 sacs', '10', '0', 'Voir la commande']]);
+      ['Ciment gris 50 kg', `40 en stock, dont 35 promis à des clients : il en reste 5 à vendre, sous ton seuil. Déjà en commande : 60 — BCF-${an}-001, attendus le ${jourVu(jour(17))}, 10 — BCF-${an}-002`, '40 sacs', '10', '0', 'Voir la commande']]);
     await photo(p, 'dispo-2-alertes');
     expect(erreurs).toEqual([]);
     await cx.close();
@@ -72,7 +73,7 @@ describe('le stock vraiment disponible, à l\'écran', () => {
   it('la fiche de l\'article dit à qui il est promis, et ce qui arrive', async () => {
     const { cx, p, erreurs } = await t.ouvrir(a, '#/article/sac', ORDINATEUR);
     expect(await texte(p, '#art-libre')).toBe('Disponible à la vente i 5 sacs · 40 en stock, moins 35 promis');
-    expect(await texte(p, '#art-arrive')).toBe(`Ce qui arrive 60 sacs attendus le ${dejour(jour(17))} · BCF-${an}-001 10 sacs en commande, sans date · BCF-${an}-002`);
+    expect(await texte(p, '#art-arrive')).toBe(`Ce qui arrive 60 sacs attendus le ${jourVu(jour(17))} · BCF-${an}-001 10 sacs en commande, sans date · BCF-${an}-002`);
     // Dans l'ordre où l'on sert : le jour promis le plus proche d'abord.
     expect(await rangees(p, '#art-promis tbody tr')).toEqual([
       ['Matériaux du Cap', `BC-${an}-002`, dejour(jour(4)), '20 sacs'], ['Quincaillerie Zarrouk', `BC-${an}-001`, dejour(jour(6)), '15 sacs']]);
@@ -107,7 +108,7 @@ describe('le stock vraiment disponible, à l\'écran', () => {
     const f2 = await ouvrir('f2', '40 en stock, dont 35 promis : il en manquerait 15');
     expect(f2.bandeaux).toContain('« Ciment gris 50 kg » est déjà promis à des clients 40 en stock, dont 35 promis. Si cette facture en sort 20, il en manquera 15 pour les livrer. Tu peux émettre quand même.');
     expect(f2.avant).toContain('Stock : « Ciment gris 50 kg » est promis à des clients, il en manquerait 15 (tu peux émettre quand même)');
-    expect(f2.attendu.map(net)).toEqual([`70 en commande, dont 60 attendus le ${dejour(jour(17))}`]);
+    expect(f2.attendu.map(net)).toEqual([`70 en commande, dont 60 attendus le ${jourVu(jour(17))}`]);
     // Au moment d'émettre, une dernière fois ; et l'on peut servir le client qui est là.
     await p.getByRole('button', { name: 'Émettre la facture' }).first().click();
     const demande = p.locator('#modal-root .modal').last();
@@ -139,14 +140,14 @@ describe('le stock vraiment disponible, à l\'écran', () => {
     await p.locator('#st-body table').waitFor();
     expect((await rangees(p, '#st-body tbody tr'))[0]?.slice(0, 6)).toEqual(['Ciment gris 50 kg sous le seuil d\'alerte avec ce qui est promis', '—', '40 sacs', '5 sacs 35 promis', arrivee, '10']);
     await p.locator('#st-tabs button[data-tab=alertes]').click();
-    await expect.poll(async () => (await rangees(p, '#st-body tbody tr'))[2]?.[1]).toBe('40 en stock, dont 35 promis à des clients : il en reste 5 à vendre, sous ton seuil. ' + `Déjà en commande : 60 attendus le ${dejour(jour(17))}, 10 sans date`);
+    await expect.poll(async () => (await rangees(p, '#st-body tbody tr'))[2]?.[1]).toBe('40 en stock, dont 35 promis à des clients : il en reste 5 à vendre, sous ton seuil. ' + `Déjà en commande : 60 attendus le ${jourVu(jour(17))}, 10 sans date`);
     // La quantité à commander se lit ; commander n'est pas son geste.
     expect((await rangees(p, '#st-body tbody tr'))[0]).toEqual(['Colle carrelage', 'Sous le seuil d\'alerte.', '4 sacs', '10', '26', '—']);
     expect(await p.locator('#st-body').getByRole('button', { name: /Commander|Voir la commande/ }).count()).toBe(0);
     await photo(p, 'dispo-10-magasinier');
     await t.aller(p, '#/article/sac', /Ciment/);
     expect(await texte(p, '#art-libre')).toBe('Disponible à la vente i 5 sacs · 40 en stock, moins 35 promis sur 2 commandes');
-    expect(await texte(p, '#art-arrive')).toBe(`Ce qui arrive 60 sacs attendus le ${dejour(jour(17))} 10 sacs en commande, sans date`);
+    expect(await texte(p, '#art-arrive')).toBe(`Ce qui arrive 60 sacs attendus le ${jourVu(jour(17))} 10 sacs en commande, sans date`);
     expect(await p.locator('#art-promis table').count()).toBe(0);
     expect(await p.locator('#art-dispo a').count()).toBe(0);
     await photo(p, 'dispo-11-magasinier-article');
@@ -163,7 +164,7 @@ describe('le stock vraiment disponible, à l\'écran', () => {
       await (await scannette(cx, p))('6194100001111');
       await expect.poll(() => fiche('h2'), { timeout: 10_000 }).toBe('Ciment gris 50 kg');
       expect(await fiche('.sf-chiffres')).toContain('En stock 40 sacs 5 disponibles (35 promis)');
-      expect(await fiche('.sf-lignes')).toContain(plus ? `Attendu 70 sacs en commande${plus} · dont 60 attendus le ${dejour(jour(17))}` : `Attendu 70 en commande, dont 60 attendus le ${dejour(jour(17))}`);
+      expect(await fiche('.sf-lignes')).toContain(plus ? `Attendu 70 sacs en commande${plus} · dont 60 attendus le ${jourVu(jour(17))}` : `Attendu 70 en commande, dont 60 attendus le ${jourVu(jour(17))}`);
       await photo(p, `dispo-12-scan${plus ? '' : '-magasinier'}`);
       expect(erreurs).toEqual([]);
       await cx.close();

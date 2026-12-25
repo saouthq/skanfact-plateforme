@@ -42,7 +42,7 @@ fois (chaque constat suivi, une relecture à froid, chaque défaut annoncé conf
   personnes enregistrent en même temps. Et la paie n'a pas de barème daté, alors que la contribution sociale de
   solidarité (CSS) de 0,5 % ne vaut que pour 2026 : le 1er janvier 2027 est dans huit semaines, et si la loi de finances
   2027 ne la reconduit pas, **les bulletins de janvier la retiendraient encore** (À VÉRIFIER). Ils se réparent **en
-  premier**.
+  premier**. *(24/12/2026 : loi de finances 2027 lue ; 1 % dès janvier 2027, `docs/paie.md`.)*
 - **Le prix ne change pas** dans ce document : il se discute avec toi d'abord (§ 9).
 - **Personnel est le premier module à sortir des gros fichiers**, dans son propre dossier (règle du 03/11/2026 ; le plan
   viendra dans le `17`, à écrire et à valider avant).
@@ -308,6 +308,8 @@ correction proposée et acceptée). Ce qui change :
   art. 87 ; Rapporté, À VÉRIFIER). Le moteur l'applique aujourd'hui à tous : question au comptable. Pour 2027, si aucune
   règle n'est posée, le moteur n'en retient aucune et le bulletin le dit ; avant le premier bulletin de janvier, le
   contrôle du mois affiche « Barèmes de 2027 pas encore relus » tant que la loi de finances 2027 n'a pas été lue (`05`).
+  *Lue le 24/12/2026 (1.390.421) : la règle permanente est de 1 %, le demi-point était une exception de 2023 à 2026 ; le
+  bulletin prend le taux de son mois, et rien n'est retenu jusqu'à 5 000 DT d'imposable par an (`docs/paie.md`).*
 - **Les mentions obligatoires** du bulletin (Code art. 143 : n° CNSS de l'employeur et du salarié, heures ou jours,
   heures majorées à part, date de paiement…) : un contrôle « mention manquante » avant d'établir, avec le champ à remplir
   (Lancement, après réponse).
@@ -576,7 +578,7 @@ aujourd'hui).*
 | Préavis | Un mois pour un CDI (Code art. 14 bis) | Lu (2010) | Vide par défaut |
 | Indemnité de licenciement | 1 jour de salaire par mois de service effectif, au plus 3 mois de salaire, CDI après l'essai, hors faute grave (Code art. 22) | Lu (2010) | **Jours × années**, sans plafond |
 | Retenue d'une avance | Au plus 1/10 du salaire dû (Code art. 150) | Lu (2010) | Avertit à 30 % du net |
-| CSS | 0,5 % en 2026 seulement, exonérée jusqu'à 5 000 DT de revenu net imposable (LF 2026 art. 87) | Rapporté | Appliquée à tous, sans date de fin |
+| CSS | 0,5 % de 2023 à 2026, 1 % dès janvier 2027 ; non due jusqu'à 5 000 DT d'imposable par an (loi 2017-66 art. 53, LF 2020 art. 39, LF 2026 art. 87) | Texte officiel lu le 24/12/2026 | Datée, avec son seuil (1.390.421) |
 | Bulletin | Neuf mentions obligatoires (Code art. 143) | Lu (2010) | Pas contrôlées |
 | Livre de paie | Signé par le salarié à chaque paie, sans blanc ni rature (Code art. 144) | Lu (2010) | Journal de paie, sans accusé |
 | Mineurs | 16 ans au moins ; sous 18 ans, examen d'aptitude, pas d'heures sup, nuit limitée (Code art. 53 à 67) | Lu (2010) | Rien |
@@ -865,7 +867,7 @@ dans un fichier qu'on va quitter (même règle).
 
 ## 11. À VÉRIFIER, et avec qui
 
-- **Le comptable** : la CSS en 2027 (reconduite ou non) et le seuil de 5 000 DT de 2026 ; le maintien du salaire en
+- **Le comptable** : la CSS d'un salaire de décembre 2026 payé en janvier 2027 (0,5 ou 1 %) ; le maintien du salaire en
   maladie et le complément de paternité ; le congé annuel (1 jour par mois, ou 18 jours ouvrables pour tous) ; les
   absences justifiées payées ; le diviseur d'une journée (26 ou les jours ouvrés du mois) ; les fériés payés par
   convention et le 13e mois ; les majorations d'heures sup à poser par défaut ; la date de la déclaration annuelle

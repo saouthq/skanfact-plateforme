@@ -7461,8 +7461,8 @@
     const GESTES = {
       relancer: id => fenRelancer(dossierDe(id), toutes),
       'marquer-sans-livre': id => fenPasPrete(dossierDe(id), x, () => chargerQuestionsAttente(false).then(() => { if (/^#\/echeances/.test(location.hash)) drawEcheances($('#view')); })),
-      saisie: id => aller(id, 'comptabilite/saisie'), revision: id => aller(id, 'comptabilite/revision'),
-      declaration: id => aller(id, `comptabilite/declaration/${annee}`), dossier: id => aller(id, 'fiche'), paie: id => aller(id, 'comptabilite/paie'),
+      saisie: id => aller(id, `comptabilite/saisie/${annee}`), revision: id => aller(id, `comptabilite/revision/${annee}`),
+      declaration: id => aller(id, `comptabilite/declaration/${annee}`), dossier: id => aller(id, 'fiche'), paie: id => aller(id, `comptabilite/paie/${annee}`),
       pieces: id => { location.hash = `#/pieces/${encodeURIComponent(id)}`; },
       deposer: id => fenDeposer(x.lignes.find(l => l.d.id === id), x, toutes, async (le, reference, paye, accuse) => {
         const periode = e.mois[e.mois.length - 1];
@@ -9262,6 +9262,7 @@
   const declarationConnue = (id, m) => (moisConnu(id, m) || {}).declaration || null;
   const brouillardsConnus = (id, m) => Number((moisConnu(id, m) || {}).brouillards || 0);
   const ecrituresConnues = (id, m) => Number((moisConnu(id, m) || {}).ecritures || 0);
+  const dejaEcritConnu = id => Object.values((questionsAttente.find(q => q.dossierId === id) || {}).mois || {}).some(x => Number(x.ecritures) > 0);
   // (plateforme) 1.138.0 — la lecture refusée se retient : les Échéances disaient « Aucune échéance à suivre » d'une
   // lecture qui avait échoué (UX 2). Ce qu'on savait avant reste, plutôt qu'une liste vide.
   let questionsAttenteRefus = null;
@@ -9299,7 +9300,7 @@
       questionsAttenteLues = true;
       questionsAttente = Array.isArray(r) ? r : [];
       if (redessiner && (premiere || JSON.stringify(questionsAttente) !== avant)) dessinerFenetreFermee();
-    }).catch(x => {
+    }, x => { // une lecture refusée, jamais une page qui se dessine mal : celle-là se dit
       const deja = questionsAttenteRefus;
       questionsAttenteRefus = x;
       if (redessiner && !deja && /^#\/(echeances|production)/.test(location.hash)) dessinerFenetreFermee();

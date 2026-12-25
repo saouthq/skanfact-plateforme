@@ -66,7 +66,7 @@ describe('« Pièces manquantes » se compte par une seule règle (1.388.82)', (
 describe('le compte d\'attente de la fiche dit son brouillard (1.388.82)', () => {
   it('le brouillard du 471 est compté et nommé sur la tuile', () => {
     expect(source).toMatch(/if \(br && \(e\.lignes \|\| \[\]\)\.some\(l => litAttente\(l\.compte\)\)\) brAttente\+\+;/);
-    expect(source).toMatch(/à expliquer\$\{brDit\(L\.brAttente\)\}/);
+    expect(source).toMatch(/à expliquer\$\{brDit\(La\.brAttente\)\}/);
     expect(source).toMatch(/brVente, brBanque, brAttente, comptesBq/);
   });
 });

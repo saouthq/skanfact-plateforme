@@ -51,13 +51,45 @@ const net = (t: string) => t.replace(/\s+/g, ' ').trim();
 /** « 1 234,567 DT » en millimes ; une case vide vaut 0. */
 export const millimesLus = (t: string | undefined) => Math.round(Number((t ?? '').replace(/DT$/, '').replace(/\s/g, '').replace('−', '-').replace(',', '.') || 0) * 1000);
 
+/** Le 2 janvier, l'année neuve n'a pas de livre, ou n'a encore aucune écriture : sa page le dit, sans case du brouillard. */
+async function livreVide(c: Page) {
+  await c.locator('#lv-brouillard, #lv-an-avant, button:has-text("Commencer le livre de")').first().waitFor({ timeout: 30_000 });
+  return await c.locator('#lv-brouillard').count() === 0;
+}
+
+/**
+ * La balance âgée du lettrage (au Cabinet), lue pour chaque année et additionnée : `rangee(tiers)` rend ses cases telles qu'à
+ * l'écran quand tout tient dans une année ; à cheval sur deux, seul le total se compare (chaque année déduit de son côté).
+ * Le compte : « 401 »…, ou vide pour celui des clients, que la page propose d'office.
+ */
+export async function ageeDuCabinet(c: Page, dossier: string, annees: string[], compte: string, titre: RegExp) {
+  const lues: string[][][] = [];
+  for (const an of annees) {
+    await c.goto('about:blank');
+    await c.goto(`${dossier}/comptabilite/lettrage/${an}`);
+    // Les pièces du brouillard comprises : sans elles, un livre pas encore validé n'a rien à lettrer.
+    if (await livreVide(c)) { lues.push([]); continue; }
+    await c.locator('#lv-brouillard').check();
+    await c.locator('#lv-compte').waitFor({ timeout: 30_000 });
+    await c.locator('#lv-compte').selectOption(compte);
+    const carte = c.locator('h2', { hasText: titre }).locator('xpath=..');
+    await carte.waitFor({ timeout: 15_000 });
+    lues.push(await carte.locator('tbody tr').evaluateAll((l) => l.map((tr) => [...tr.children].map((td) => (td.textContent || '').replace(/\s+/g, ' ').trim()))));
+  }
+  return {
+    uneAnnee: annees.length === 1,
+    rangee: (tiers: string) => lues[0]?.find((r) => r[0]?.includes(tiers)) ?? [],
+    total: (tiers: string) => lues.flat().filter((r) => r[0]?.includes(tiers)).reduce((s, r) => s + millimesLus(r.at(-1)), 0),
+  };
+}
+
 /** La balance auxiliaire du Cabinet, lue pour chaque année et additionnée : le compte d'un tiers à cheval sur deux années. */
 export async function auxiliaireDuCabinet(c: Page, dossier: string, annees: string[], qui: 'clients' | 'fournisseurs') {
   const lignes: string[][] = [];
   for (const an of annees) {
     await c.goto('about:blank');
     await c.goto(`${dossier}/comptabilite/balance/${an}`);
-    await c.locator('#lv-brouillard').waitFor({ timeout: 30_000 });
+    if (await livreVide(c)) continue;
     await c.locator('#lv-brouillard').check();
     await c.locator('button').filter({ hasText: /^Balance auxiliaire$/ }).first().click();
     await c.waitForTimeout(1500);

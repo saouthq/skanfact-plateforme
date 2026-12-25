@@ -222,7 +222,7 @@
     // Le cabinet à plusieurs (9.9.0)
     // La paie (10.3.0)
     CONTRACT_TYPES, contractLabel, REGIME_TAUX, regimeDuContrat, normaliserRegimes, libelleRegime, DEFAULT_PAYROLL, baremesPaie,
-    irppAnnual, computePayslip, employerChargesOf, CSS_JUSQU_AU, cssPoseePour, baremesNonRelus,
+    irppAnnual, computePayslip, employerChargesOf, baremesNonRelus,
     COMPTES_PAIE, MOIS_PAIE, moisPaie, TRIMESTRES_PAIE,
     salarieValide, normaliserSalarie, ajouterSalarie,
     bulletinsDuMois, bulletinValide, saisiePaieValide, ajouterBulletin, supprimerBulletin, masseSalariale, virementsRevenus,

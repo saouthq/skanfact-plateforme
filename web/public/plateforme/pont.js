@@ -1893,10 +1893,10 @@
       try { const v = sessionStorage.getItem(VISITE_APRES); sessionStorage.removeItem(VISITE_APRES); return v; } catch { return null; }
     },
     // L'assistant de démarrage, demandé par la porte (lot onboarding ; docs/entree.md) : l'entreprise qu'elle vient de créer
-    // (« Ton entreprise », 1 sur 2) l'ouvre à sa première ouverture (« Où te joindre ? », 2 sur 2). Lu une fois, et pour
-    // cette entreprise seulement ; l'écran le pose ensuite dans le dossier, d'où il se reprend sur n'importe quel poste.
-    assistantDemande: () => {
-      try { const v = sessionStorage.getItem(ASSISTANT_APRES); sessionStorage.removeItem(ASSISTANT_APRES); return v === ent; } catch { return false; }
+    // (« Ton entreprise », 1 sur 2) l'ouvre à sa première ouverture (« Où te joindre ? », 2 sur 2), et pour elle seulement.
+    // (1.390.421) `pose` : le dossier relu le porte déjà. La demande ne s'efface qu'alors : rechargée avant, la page la perdait.
+    assistantDemande: (/** @type {boolean} */ pose) => {
+      try { const v = sessionStorage.getItem(ASSISTANT_APRES); if (pose || v !== ent) sessionStorage.removeItem(ASSISTANT_APRES); return v === ent; } catch { return false; }
     },
     // Revenu d'un paiement en ligne d'une facture de l'abonnement (14b ; docs/abonnement.md B5) : « Ton abonnement »
     // s'ouvre. Posé par plateforme/abonnement.js avant de partir chez le prestataire, pour CETTE entreprise ; lu une fois.

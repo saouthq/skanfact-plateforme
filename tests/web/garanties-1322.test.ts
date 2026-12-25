@@ -12,6 +12,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { choisirLe31 } from './outils-annee.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -136,8 +137,9 @@ describe('les garanties 1.322.0 : le parc sous garantie part chez le comptable, 
 
     // A. Le 31 décembre passé est proposé : trois appareils garantis (le vieux climatiseur n'y est plus, celui en stock non plus).
     await ouvrirGaranties();
+    await choisirLe31(p.locator('#gar-comptable'), 2025);
     expect(await p.locator('#gar-comptable input[name=garDate]').inputValue()).toBe('2025-12-31');
-    expect(net(await p.locator('#gc-resume').innerText())).toBe('3 appareils sous garantie chez 2 clients, vendus 6 507,291 DT HT ; la plus longue garantie court jusqu\'au 09/06/2027. '
+    await expect.poll(async () => net(await p.locator('#gc-resume').innerText())).toBe('3 appareils sous garantie chez 2 clients, vendus 6 507,291 DT HT ; la plus longue garantie court jusqu\'au 09/06/2027. '
       + 'Vendus avec une garantie en 2025 : 2 appareils, 4 057,291 DT HT.');
     await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
     await p.screenshot({ path: path.join(PHOTOS, 'garanties-1322-a-carte.png'), fullPage: true });

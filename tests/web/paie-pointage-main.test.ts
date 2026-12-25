@@ -10,6 +10,7 @@ import { chromium, type Browser } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { choisirLeMoisDePaie } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -118,7 +119,7 @@ describe('la paie : le pointage à la main', () => {
     // ── Par salarié : son mois en calendrier (1.249.0), d'où vient chaque code ; un jour se corrige au clavier ──────────
     // (1.267.0) « Par salarié » est sous l'étape « Pointer » de « Le mois », au mois de la bande : celui du jour.
     await p.locator('#p-tabs [data-tab="bulletins"]').click();
-    await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
+    await choisirLeMoisDePaie(p, y, m);
     await p.locator('#p-sous [data-sous="pointage"]').click();
     // (1.276.0) La grille du mois : un clic sur la case du jour ouvre sa fenêtre ; « Absent » s'y note au serveur, et
     // « Annuler » du message le défait (la fenêtre que la journée n'ouvre plus que pour un jour de repos).
@@ -135,7 +136,7 @@ describe('la paie : le pointage à la main', () => {
     await p.locator('#p-tabs [data-tab="pointage"]').click();
     await p.locator('#ptj').waitFor({ timeout: 10_000 });
     await p.locator('#p-tabs [data-tab="bulletins"]').click();
-    await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
+    await choisirLeMoisDePaie(p, y, m);
     await p.locator('#p-sous [data-sous="pointage"]').click();
     await p.locator('#p-sous [data-sous="pt-salarie"]').click();
     await p.locator('#pt-sal').waitFor();

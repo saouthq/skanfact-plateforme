@@ -96,7 +96,7 @@ describe('(1.390.271) un dossier repris : ce que le comptable d\'avant a déjà 
     await expect.poll(async () => ((await api('GET', `/cabinets/${cabinet}/fiches`, associe)).corps.fiches as { contenu: Record<string, unknown> }[])
       .map((f) => f.contenu.declareAvant), { timeout: 10_000 }).toEqual(['2026-06']);
     // Juillet, août et septembre redeviennent dus : en retard le 15 novembre.
-    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 20_000 }).toMatch(/Juillet, août, septembre en retard/);
+    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 20_000 }).toMatch(/Juillet, août et septembre en retard/);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 240_000);

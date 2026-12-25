@@ -12,6 +12,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { choisirLeMoisDePaie } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const compta = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: unknown, i: unknown, s: unknown) => Record<string, number>; baremesPaie: (r: unknown) => unknown; round3: (n: number) => number };
@@ -153,7 +154,7 @@ describe('la paie 1.257.0 : la case, la pointeuse, ses anomalies, le pointage va
     await p.locator('#pt-vue-grille').click();
     await p.locator('#pt-grille').waitFor();
     // Le mois dernier : la bande des mois y mène.
-    await p.locator('#p-mois [data-ym="' + `${x.anA}-${String(x.moA).padStart(2, '0')}` + '"]').first().click().catch(async () => { await p.locator('#p-mois button').filter({ hasText: new RegExp(['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'][x.moA - 1] ?? '') }).first().click(); });
+    await choisirLeMoisDePaie(p, x.anA, x.moA);
     await expect.poll(() => p.locator('#pt-panneau .pa-carte-t b').innerText()).toMatch(new RegExp(['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][x.moA - 1] ?? ''));
     const { f, J, n } = fichier(x.anA, x.moA);
     await p.locator('#pt-import').click();

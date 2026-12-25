@@ -15,6 +15,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { choisirLeMoisDePaie } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -241,7 +242,7 @@ describe('la paie 1.267.0 : la journée de la maquette, le mois qui attend le po
     for (const [jour, attendu] of [[10, true], [26, false]] as const) {
       const q = await ouvrir(x, false, new Date(`${x.an}-${mm(x.mo)}-${jour}T10:00:00+01:00`));
       await q.locator('#p-tabs [data-tab="bulletins"]').click();
-      await q.locator(`#p-mois [data-p-mois="${x.mo}"]`).click();
+      await choisirLeMoisDePaie(q, x.an, x.mo);
       await q.locator('#p-sous [data-sous="bulletins"]').click();
       await expect.poll(() => q.locator('#p-25-b, #p-regler').count()).toBeGreaterThan(0);
       expect(await q.locator('#p-25-b').count()).toBe(attendu ? 1 : 0);

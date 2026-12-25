@@ -123,11 +123,15 @@ describe('les statistiques : vendu, encaissé, gagné, acheté', () => {
     const devis: [string, string, string][] = [['d1', 'refusé', 'Trop cher'], ['d2', 'refusé', ' trop cher'], ['d3', 'refusé', 'Un concurrent'], ['d4', 'accepté', ''], ['d5', 'envoyé', '']];
     // Les achats : le grossiste (une facture, un avoir dont la catégorie est écrite en minuscules), la STEG, une dépense sans
     // fournisseur ni catégorie, et un acompte versé à Fer de Tunisie, qui n'est pas un achat. L'an dernier, une facture du grossiste.
+    // (1.390.421) Et une autre fin décembre, l'an dernier : l'année en cours se compare aux mêmes jours, elle n'y est pas (sauf le
+    // 31 décembre, où ce sont les mêmes jours).
+    const plusTard = auj.slice(5) === '12-31' ? [] : ['a9'];
     const achat = (id: string, kind: string, date: string, supplierId: string, category: string, ht: number) => o('purchases', id, null, {
       kind, number: id.toUpperCase(), date, dueDate: '', supplierId, category, subject: category || 'Divers', lines: [{ label: category || 'Divers', qty: 1, unitPrice: n(ht), vatRate: 19, destination: 'charge' }], payments: [], currency: 'DT' });
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
       ...devis.map(([id, status, motif], i) => o('documents', id, rang + i, { type: 'devis', number: `DEV-${an}-00${i + 1}`, date: auj, dueDate: `${an + 1}-12-31`, clientId: 'sotub', subject: 'Proposition', status,
         lines: [ligne('fer', 20 + i)], ...base, createdAt: Date.now(), ...(status === 'refusé' ? { reponse: { statut: 'refusé', le: auj, motif } } : {}) })),
+      ...plusTard.map((id) => achat(id, 'facture', `${an - 1}-12-31`, 'sahel', 'Marchandises', 9000)),
       achat('a0', 'facture', avant, 'sahel', 'Marchandises', 2350.6), achat('a1', 'facture', auj, 'sahel', 'Marchandises', 4120.35), achat('a2', 'avoir', auj, 'sahel', 'marchandises', 212.4),
       achat('a3', 'facture', auj, 'steg', 'Électricité', 186.732), achat('a4', 'depense', auj, '', '', 38), achat('a5', 'acompte', auj, 'fer-tn', 'Marchandises', 1500),
     ] })).statut).toBe(200);

@@ -83,9 +83,10 @@
     accidentRate: 0.4,         // accident du travail : dépend de l'activité
     tfpRate: 2,                // taxe de formation professionnelle : 2 % (1 % pour les industries manufacturières) — 9.0.0
     foprolosRate: 1,           // FOPROLOS (logement social) : 1 % de la masse salariale — 9.0.0
-    // (plateforme) 1.59.0 — 0,5 % de la base imposable sur le journal réel de 2026 (la loi de finances 2023 l'a
-    // ramenée de 1 % à 0,5 % ; reconduite en 2026 : À VÉRIFIER). Elle s'y applique aussi sous 5 000 DT par an.
+    // (1.390.421) Le taux de la loi change avec le mois du bulletin (`SOLIDARITE_LOI`, plus bas) : 0,5 % ici se lit « celui de
+    // la loi ». Et rien n'est dû quand l'imposable de l'année ne dépasse pas ce seuil.
     solidarity: 0.5,           // contribution sociale de solidarité, en points sur la base imposable
+    solidariteSeuil: 5000,     // imposable annuel jusqu'auquel elle n'est pas due, en dinars (0 : pas de seuil)
     proRate: 10,               // frais professionnels : % du salaire imposable…
     proCap: 2000,              // …plafonnés à ce montant par an
     headOfFamily: 300,         // déduction annuelle chef de famille
@@ -131,34 +132,55 @@
     ]
   };
 
-  // (plateforme) 1.266.3 — les barèmes de la paie n'étaient pas datés (cadrage 16 § 10.1, point 1) : la CSS de 0,5 % ne
-  // vaut que pour 2026 (LF 2026 art. 87 ; Rapporté, À VÉRIFIER). Deux faits datés, lus par l'écran ET le serveur
-  // (serveur/v10/paie.ts). Après la fin d'une règle, sans règle suivante posée, le bulletin n'en retient AUCUNE et le dit.
-  // Une loi de finances relue AVANCE ces dates (nouvelle version, relue et prouvée) ; un bulletin établi garde son barème.
-  const CSS_JUSQU_AU = '2026-12-31';
-  const BAREMES_RELUS_JUSQU_AU = '2026-12-31';
+  // (1.390.421) La contribution sociale de solidarité, telle que la loi l'écrit (loi 2017-66 art. 53, texte consolidé par
+  // l'administration fiscale) : un point sur la base imposable, sans date de fin ; un demi-point de 2023 à 2025 (loi de
+  // finances 2023), prolongé pour 2026 (loi de finances 2026 art. 87) et pas au-delà (loi de finances 2027). Elle n'est pas
+  // due quand le revenu annuel, déductions familiales retirées, ne dépasse pas 5 000 DT (loi de finances 2020 art. 39) :
+  // `solidariteSeuil`. Une loi relue ajoute une ligne ici et AVANCE la date d'en dessous ; un bulletin établi garde son barème.
+  const SOLIDARITE_LOI = [{ depuis: '2018-01-01', taux: 1 }, { depuis: '2023-01-01', taux: 0.5 }, { depuis: '2027-01-01', taux: 1 }];
+  const BAREMES_RELUS_JUSQU_AU = '2027-12-31';
   const moisLu = (annee, mois) => { const a = Number(annee), m = Number(mois);
     return Number.isInteger(a) && a > 0 && Number.isInteger(m) && m >= 1 && m <= 12 ? `${String(a).padStart(4, '0')}-${String(m).padStart(2, '0')}-01` : null; };
-  // Sans mois (une estimation), rien ne se coupe : seul un bulletin a un mois.
-  function cssPoseePour(annee, mois) { const j = moisLu(annee, mois); return j === null || j <= CSS_JUSQU_AU; }
+  // Le taux de la loi ce mois-là, et celui qu'un bulletin de ce mois prend pour un taux réglé. Réglé au taux d'une loi (0,5 ou
+  // 1), il suit la loi : « Enregistrer les barèmes » écrit chaque taux, et le demi-point d'hier serait resté à vie. Un autre
+  // taux (0 : exonéré, ou celui d'une entreprise) est un choix : il ne bouge pas. Sans mois (une estimation), rien ne change.
+  const solidariteDeLaLoi = (annee, mois) => { const j = moisLu(annee, mois), l = j ? SOLIDARITE_LOI.filter(x => x.depuis <= j) : []; return l.length ? l[l.length - 1].taux : null; };
+  function tauxSolidarite(regle, annee, mois) {
+    const r = regle === undefined || regle === null || regle === '' ? DEFAULT_PAYROLL.solidarity : Number(regle) || 0, loi = solidariteDeLaLoi(annee, mois);
+    return loi !== null && SOLIDARITE_LOI.some(x => x.taux === r) ? loi : r;
+  }
+  // Le mois où la loi change de taux, pour le dire avant d'établir : { avant, taux } ou null.
+  function solidariteQuiChange(annee, mois) {
+    const i = SOLIDARITE_LOI.findIndex(x => x.depuis === moisLu(annee, mois));
+    return i > 0 ? { avant: SOLIDARITE_LOI[i - 1].taux, taux: SOLIDARITE_LOI[i].taux } : null;
+  }
   function baremesNonRelus(annee, mois) { const j = moisLu(annee, mois); return j === null || j <= BAREMES_RELUS_JUSQU_AU ? null : { annee: Number(annee), relusJusquAu: BAREMES_RELUS_JUSQU_AU }; }
 
-  // (1.390.385, N8) Ces deux phrases, une seule fois pour l'entreprise, le bulletin imprimé et le Cabinet : le Cabinet disait
-  // « 0 % de l'imposable, − 0,000 » sans dire que la règle avait pris fin. `calcul` peut dater d'avant : le mois suffit.
-  function phraseCss(calcul, annee, mois) {
-    const c = calcul || {}, fin = c.cssFinie || (cssPoseePour(annee, mois) ? '' : CSS_JUSQU_AU);
-    return fin && !(Number(c.css) > 0) ? `non retenue, sa règle s'arrête le ${fmtJour(fin)}` : '';
+  // (1.390.385, N8) Ces deux phrases, une seule fois pour l'entreprise, le bulletin imprimé et le Cabinet : pourquoi un bulletin
+  // n'en retient pas. `cssFinie` : un bulletin fait par une version qui n'avait pas encore lu la loi de finances 2027.
+  const dinarsRonds = n => fmtMontant(n).replace(/,000$/, '');
+  function phraseCss(calcul) {
+    const c = calcul || {};
+    if (Number(c.css) > 0) return '';
+    if (c.cssExoneree) return `non due, l'imposable de l'année ne dépasse pas ${dinarsRonds(c.cssExoneree)} DT`;
+    return c.cssFinie ? `non retenue, sa règle s'arrête le ${fmtJour(c.cssFinie)}` : '';
+  }
+  // « 0,5 % jusqu'en décembre 2026, 1 % à partir de janvier 2027 ; rien jusqu'à… » : ce que la loi dit autour d'un mois.
+  function phraseSolidarite(annee, mois) {
+    const j = moisLu(annee, mois), suite = j ? SOLIDARITE_LOI.findIndex(x => x.depuis > j) : -1, i = suite > 0 ? suite : SOLIDARITE_LOI.length - 1;
+    const depuis = SOLIDARITE_LOI[i].depuis, veille = new Date(Date.parse(depuis) - 864e5).toISOString(), de = x => `${String(x.taux).replace('.', ',')} %`;
+    return `${de(SOLIDARITE_LOI[i - 1])} jusqu'en ${fmtMois(veille.slice(0, 7))}, ${de(SOLIDARITE_LOI[i])} à partir ${deMois(fmtMois(depuis.slice(0, 7)))} ; rien jusqu'à ${dinarsRonds(DEFAULT_PAYROLL.solidariteSeuil)} DT d'imposable par an`;
   }
   function phraseBaremes(annee, mois, autres) {
     const r = baremesNonRelus(annee, mois);
     if (!r) return null;
     return { titre: `Barèmes de ${r.annee} pas encore relus`,
-      dit: `SkanFact n'a pas encore lu la loi de finances ${r.annee} : les bulletins ${deMois(MOIS_PAIE[Number(mois) - 1])} ne retiennent aucune contribution sociale de solidarité (sa règle s'arrête le ${fmtJour(CSS_JUSQU_AU)}) et gardent les autres taux ${autres || 'du dossier'}.` };
+      dit: `SkanFact n'a pas encore lu la loi de finances ${r.annee} : les bulletins ${deMois(MOIS_PAIE[Number(mois) - 1])} gardent l'impôt et la contribution de solidarité de ${r.relusJusquAu.slice(0, 4)}, et les autres taux ${autres || 'du dossier'}.` };
   }
-  // Le régime d'un contrat tel qu'il s'applique CE mois-là : la solidarité n'y est plus une fois sa règle finie.
+  // Le régime d'un contrat tel qu'il s'applique CE mois-là : sa solidarité au taux de la loi du mois.
   function regimeDuMois(baremes, contrat, annee, mois) {
     const r = regimeDuContrat(baremes, contrat);
-    if (!cssPoseePour(annee, mois)) delete r.solidarity;
+    if (r.solidarity !== undefined) r.solidarity = tauxSolidarite(r.solidarity, annee, mois);
     return r;
   }
   // (1.390.385, N6) Les mois payés de chaque salarié, tous exercices, lus dans les objets du dossier : « premier bulletin fait
@@ -177,7 +199,7 @@
     const x = mouvementCompte(livre, lecteur.debut, '', fin(t * 3 + 3), e => e.date <= au || !(net(e, lecteur.lit) * net(e, c => /^5/.test(c)) < 0), lecteur.lit);
     return round3(x.debit - x.credit);
   }
-  Object.assign(ajoutsDesModules, { phraseCss, phraseBaremes, regimeDuMois, moisPayesDe, cnssVersee }); // le socle ne nomme pas une fonction d'un module
+  Object.assign(ajoutsDesModules, { phraseCss, phraseBaremes, phraseSolidarite, tauxSolidarite, solidariteQuiChange, regimeDuMois, moisPayesDe, cnssVersee }); // le socle ne nomme pas une fonction d'un module
 
   // Impôt annuel sur un revenu imposable, barème progressif par tranches.
   function irppAnnual(base, brackets) {
@@ -208,14 +230,11 @@
     const contrat = String(emp.contract || emp.contrat || 'cdi');
     const regime = regimeDuContrat(settings, contrat);
     const s = { ...(settings || DEFAULT_PAYROLL), ...regime };
-    // (plateforme) 1.266.3 — la CSS s'arrête avec sa règle, quel que soit son taux (livré, réglé, régime) ; le mois vient
-    // de la saisie. `s` est un objet neuf : les taux et le barème figés disent 0, et le serveur recalcule la même chose.
-    // (1.390.385, N8) La raison se déduit du MOIS, pas du taux : un bulletin MODIFIÉ repart de son barème figé, où le taux est
-    // déjà à 0, et perdait la phrase, à l'écran comme sur l'imprimé. Et le régime rendu est celui qui s'est appliqué : « CDD :
-    // Solidarité 0,5 % — réglé » s'affichait au-dessus d'un net qui n'en retenait pas.
-    const cssFinie = !cssPoseePour(i.year, i.month);
-    if (cssFinie) s.solidarity = 0;
-    if (cssFinie) delete regime.solidarity;
+    // (1.390.421) La solidarité est au taux de la loi du mois, qui vient de la saisie. `s` et `regime` sont des objets neufs : le
+    // taux, le barème figé et le régime rendus disent celui qui s'est appliqué, et le serveur recalcule la même chose. Un barème
+    // déjà figé (`solidariteFigee`, posé par `baremesDuBulletin`) garde le sien : un bulletin remis ne change pas de taux.
+    if (Number(s.solidariteFigee) !== Number(s.solidarity)) s.solidarity = tauxSolidarite(s.solidarity, i.year, i.month);
+    if (regime.solidarity !== undefined) regime.solidarity = s.solidarity;
     const baseGross = round3(Number(i.gross != null ? i.gross : emp.grossSalary) || 0);
     const workedDays = Number(i.workedDays) || 26;      // jours ouvrables du mois, modifiable
     const absent = Math.max(0, Number(i.absentDays) || 0);
@@ -247,7 +266,9 @@
     const annualTaxable = round3(Math.max(0, annualAfterCnss - pro - family));
     const irppYear = regime.sansIrpp ? 0 : irppAnnual(annualTaxable, s.brackets || DEFAULT_PAYROLL.brackets);
     const irpp = round3(irppYear / 12);
-    const css = round3(annualTaxable * (Number(s.solidarity) || 0) / 100 / 12);
+    // Sous le seuil, rien n'est dû ; au-dessus, tout l'imposable la porte (ce n'est pas une tranche).
+    const seuil = Number(s.solidariteSeuil ?? DEFAULT_PAYROLL.solidariteSeuil) || 0, exonere = Number(s.solidarity) > 0 && seuil > 0 && annualTaxable <= seuil;
+    const css = exonere ? 0 : round3(annualTaxable * (Number(s.solidarity) || 0) / 100 / 12);
 
     const deductions = (i.deductions || []).map(d => ({ label: d.label || 'Retenue', amount: round3(Number(d.amount) || 0) }));
     const otherDeductions = round3(deductions.reduce((a, d) => a + d.amount, 0));
@@ -283,13 +304,13 @@
       // les garde, et le serveur le recalcule avec eux.
       bareme: {
         cnssEmployee: Number(s.cnssEmployee) || 0, cnssEmployer: Number(s.cnssEmployer) || 0, accidentRate: Number(s.accidentRate) || 0,
-        tfpRate: Number(s.tfpRate) || 0, foprolosRate: Number(s.foprolosRate) || 0, solidarity: Number(s.solidarity) || 0,
+        tfpRate: Number(s.tfpRate) || 0, foprolosRate: Number(s.foprolosRate) || 0, solidarity: Number(s.solidarity) || 0, solidariteSeuil: seuil,
         proRate: Number(s.proRate) || 0, proCap: Number(s.proCap) || 0, headOfFamily: Number(s.headOfFamily) || 0,
         perChild: Number(s.perChild) || 0, maxChildren: Number(s.maxChildren) || 0, sansIrpp: !!regime.sansIrpp,
         brackets: (s.brackets || DEFAULT_PAYROLL.brackets).map(b => ({ upTo: b.upTo == null ? null : Number(b.upTo), rate: Number(b.rate) || 0 }))
       },
       situation: { headOfFamily: !!emp.headOfFamily, children: Number(emp.children) || 0, enfantsDeduits: children },
-      ...(cssFinie ? { cssFinie: CSS_JUSQU_AU } : {})
+      ...(exonere ? { cssExoneree: seuil } : {})
     };
   }
   // Les charges patronales d'un bulletin, telles qu'il les a FIGÉES (5.0.0) : un bulletin d'avant la
@@ -1260,7 +1281,10 @@
     const avant = bulletin && bulletin.id ? ((livre && livre.bulletins) || []).find(x => x.id === bulletin.id) : null;
     const c = avant && avant.calcul;
     if (!c || !c.bareme || typeof c.bareme !== 'object') return r;
-    const taux = { ...c.bareme };
+    // (1.390.421) Un barème figé avant le seuil de la solidarité n'en avait pas : il se relit sans. Et un bulletin fait par une
+    // version qui n'avait pas lu la loi (`cssFinie`) n'a pas de taux figé : il prend celui de la loi de son mois.
+    const taux = { solidariteSeuil: 0, ...c.bareme, solidariteFigee: c.bareme.solidarity };
+    if (c.cssFinie) ['solidarity', 'solidariteSeuil', 'solidariteFigee'].forEach(k => { delete taux[k]; });
     delete taux.sansIrpp;
     const regime = c.regime && typeof c.regime === 'object' ? c.regime : null;
     if (regime) Object.keys(regime).forEach(k => { delete taux[k]; });

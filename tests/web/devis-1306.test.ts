@@ -13,6 +13,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { AN } from './outils-annee.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -83,11 +84,11 @@ describe('les devis 1.306.0 : le devis changé après l\'envoi, la réponse not�
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, hatem, { changements: [
       { collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: { id: 'c1', name: 'Ines Ben Ammar', email: 'ines.benammar@exemple.tn', phone: '+216 98 123 457', city: 'Sfax' } },
       { collection: 'clients', cle: 'c2', rang: 1, revision: null, contenu: { id: 'c2', name: 'Hôtel Thyna', email: 'achats@thyna.exemple.tn', phone: '+216 74 400 218', city: 'Sfax' } },
-      devis('q1', 'DEV-2026-021', 'c1', 'Dressing de la chambre', jourDe(-12), jourDe(18), { to: 'ines.benammar@exemple.tn' },
+      devis('q1', `DEV-${AN}-021`, 'c1', 'Dressing de la chambre', jourDe(-12), jourDe(18), { to: 'ines.benammar@exemple.tn' },
         [ligne('Panneaux de chêne massif', 6, 185.5, 'm²'), ligne('Quincaillerie et coulisses', 1, 96.75), ligne('Pose sur place', 1, 350)]),
-      devis('q2', 'DEV-2026-018', 'c2', 'Portes des chambres', jourDe(-45), jourDe(-15), { to: 'achats@thyna.exemple.tn' },
+      devis('q2', `DEV-${AN}-018`, 'c2', 'Portes des chambres', jourDe(-45), jourDe(-15), { to: 'achats@thyna.exemple.tn' },
         [ligne('Porte isoplane laquée', 12, 420.35), ligne('Pose et réglage', 12, 65.5)]),
-      devis('q3', 'DEV-2026-022', 'c2', 'Comptoir de la réception', jourDe(-5), jourDe(25), { to: '+21674400218', canal: 'whatsapp' },
+      devis('q3', `DEV-${AN}-022`, 'c2', 'Comptoir de la réception', jourDe(-5), jourDe(25), { to: '+21674400218', canal: 'whatsapp' },
         [ligne('Comptoir en chêne et laiton', 1, 2850.125)]),
     ] })).statut).toBe(200);
     const fiche = (await objets()).find((o) => o.collection === '_racine' && o.cle === 'company');
@@ -135,7 +136,7 @@ describe('les devis 1.306.0 : le devis changé après l\'envoi, la réponse not�
     await p.locator('.ed-recu').screenshot({ path: path.join(PHOTOS, 'devis-1306-a-pendant-recu.png') });
     await photo('a-pendant');
     await p.locator('#save').click();
-    await expect.poll(() => toast(p), { timeout: 5_000 }).toContain('Enregistré : DEV-2026-021 — personne ne l\'a dit à Ines Ben Ammar');
+    await expect.poll(() => toast(p), { timeout: 5_000 }).toContain(`Enregistré : DEV-${AN}-021 — personne ne l'a dit à Ines Ben Ammar`);
     expect(await p.locator('#toast').getByRole('button', { name: 'Le renvoyer' }).count()).toBe(1);
     const apres = `Modifié le ${jm(auj)}, après l'envoi du ${jm(jourDe(-12))} : personne ne l'a dit à Ines Ben Ammar.`;
     await expect.poll(async () => net(await change().innerText().catch(() => '')), { timeout: 10_000 }).toBe(apres);
@@ -154,14 +155,14 @@ describe('les devis 1.306.0 : le devis changé après l\'envoi, la réponse not�
     await p.locator('#ed-renvoyer').click();
     const envoi = p.locator('.modal').filter({ has: p.locator('#mf') });
     await envoi.waitFor({ timeout: 10_000 });
-    expect(net(await envoi.locator('h2').innerText())).toBe('Renvoyer DEV-2026-021');
+    expect(net(await envoi.locator('h2').innerText())).toBe(`Renvoyer DEV-${AN}-021`);
     expect(net(await envoi.locator('#ok').innerText())).toBe('Envoyer à 1 contact');
     expect(await envoi.locator('[data-canal="lien"]').count()).toBe(1);
     await envoi.locator('#ok').click();
     await expect.poll(() => p.evaluate(() => (window as unknown as { __mailto?: string }).__mailto ?? ''), { timeout: 15_000 }).not.toBe('');
     const mail = new URL(await p.evaluate(() => (window as unknown as { __mailto: string }).__mailto));
     expect(decodeURIComponent(mail.pathname)).toBe('ines.benammar@exemple.tn');
-    expect(mail.searchParams.get('body') ?? '').toMatch(/^Bonjour,\n\nVoici la nouvelle version de notre devis DEV-2026-021[\s\S]*\n\nPour voir le devis en ligne : /);
+    expect(mail.searchParams.get('body') ?? '').toMatch(new RegExp(`^Bonjour,\\n\\nVoici la nouvelle version de notre devis DEV-${AN}-021[\\s\\S]*\\n\\nPour voir le devis en ligne : `));
     await p.locator('#mf-envoye').click();
     await expect.poll(() => change().isVisible(), { timeout: 10_000 }).toBe(false);
     await expect.poll(async () => (await devisLu('q1')).modifieApresEnvoi ?? null, { timeout: 10_000 }).toBe(null);
@@ -181,7 +182,7 @@ describe('les devis 1.306.0 : le devis changé après l\'envoi, la réponse not�
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/client/c1`);
     await p.locator('#cl-docs').waitFor({ timeout: 20_000 });
     await plusTard(p);
-    let m = await menuDe('DEV-2026-021');
+    let m = await menuDe(`DEV-${AN}-021`);
     const gestes = await m.getByRole('menuitem').allInnerTexts();
     noter('menu du devis d\'Ines, de sa fiche', gestes.map(net));
     expect(gestes.map((x) => net(x).split(' ')[0])).toEqual(expect.arrayContaining(['Ouvrir']));
@@ -190,7 +191,7 @@ describe('les devis 1.306.0 : le devis changé après l\'envoi, la réponse not�
     await m.getByRole('menuitem').filter({ hasText: 'Le client a accepté…' }).click();
     const oui = p.locator('.modal').filter({ hasText: 'Le client a accepté ?' });
     await oui.waitFor();
-    expect(net(await oui.locator('.ed-recap').innerText())).toContain('DEV-2026-021 · Ines Ben Ammar');
+    expect(net(await oui.locator('.ed-recap').innerText())).toContain(`DEV-${AN}-021 · Ines Ben Ammar`);
     // Le champ de date à la française : un jour avant le devis se refuse, en montrant le champ.
     const leOui = oui.locator('.datefield').filter({ has: p.locator('input[name="rep-le"]') }).locator('.d-txt');
     await leOui.fill(fr(jourDe(-13)));
@@ -211,17 +212,17 @@ describe('les devis 1.306.0 : le devis changé après l\'envoi, la réponse not�
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/client/c2`);
     await p.locator('#cl-docs').waitFor({ timeout: 20_000 });
     await plusTard(p);
-    m = await menuDe('DEV-2026-018');
+    m = await menuDe(`DEV-${AN}-018`);
     expect((await m.getByRole('menuitem').allInnerTexts()).some((x) => net(x).startsWith('Prolonger sa validité…'))).toBe(true);
     await m.getByRole('menuitem').filter({ hasText: 'Prolonger sa validité…' }).click();
-    const pro = p.locator('.modal').filter({ hasText: 'Prolonger DEV-2026-018' });
+    const pro = p.locator('.modal').filter({ hasText: `Prolonger DEV-${AN}-018` });
     await pro.waitFor();
     const valable = pro.locator('.datefield').filter({ has: p.locator('input[name="pr-le"]') }).locator('.d-txt');
     await valable.fill(fr(jourDe(20)));
     await valable.press('Tab');
     await pro.locator('#pr-ok').click();
     await expect.poll(async () => (await devisLu('q2')).dueDate, { timeout: 10_000 }).toBe(jourDe(20));
-    m = await menuDe('DEV-2026-022');
+    m = await menuDe(`DEV-${AN}-022`);
     await m.getByRole('menuitem').filter({ hasText: 'Le client a refusé…' }).click();
     const non = p.locator('.modal').filter({ hasText: 'Le client a refusé ce devis ?' });
     await non.waitFor();
@@ -243,12 +244,12 @@ describe('les devis 1.306.0 : le devis changé après l\'envoi, la réponse not�
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/client/c2`);
     await p.locator('#cl-docs').waitFor({ timeout: 20_000 });
     await plusTard(p);
-    m = await menuDe('DEV-2026-022');
+    m = await menuDe(`DEV-${AN}-022`);
     await m.getByRole('menuitem').filter({ hasText: 'Dupliquer' }).click();
     await expect.poll(() => p.evaluate(() => location.hash), { timeout: 10_000 }).toMatch(/^#\/doc\/(?!q3)/);
     const numeros = async () => (await objets()).filter((o) => o.collection === 'documents').map((o) => String(o.contenu.number));
-    await expect.poll(numeros, { timeout: 10_000 }).toContain('DEV-2026-023');
-    const duplique = (await objets()).find((o) => o.collection === 'documents' && o.contenu.number === 'DEV-2026-023')?.contenu as Obj;
+    await expect.poll(numeros, { timeout: 10_000 }).toContain(`DEV-${AN}-023`);
+    const duplique = (await objets()).find((o) => o.collection === 'documents' && o.contenu.number === `DEV-${AN}-023`)?.contenu as Obj;
     expect([duplique.status, duplique.reponse ?? null, duplique.modifieApresEnvoi ?? null, duplique.emails]).toEqual(['brouillon', null, null, []]);
     const C = ecranDeLaPlateforme('core.js') as Obj;
     const commande = C.convertDoc({ ...(await devisLu('q1')), modifieApresEnvoi: auj }, 'commande', { quoteValidityDays: 30, paymentTermsDays: 30 }, auj, null) as Obj;

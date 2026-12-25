@@ -18,6 +18,7 @@ export type Tranche = { jusqua: bigint | null; taux: bigint };   // `jusqua` en 
 export type BaremePaie = {
   cnssSalarie: bigint; cnssEmployeur: bigint; accidentTravail: bigint; tfp: bigint; foprolos: bigint;
   solidarite: bigint;           // contribution sociale de solidarité, sur la base imposable annuelle
+  seuilSolidarite?: bigint;     // …et l'imposable annuel (millimes) jusqu'auquel elle n'est pas due ; absent : pas de seuil
   fraisPro: bigint;             // frais professionnels : un taux du salaire imposable annuel…
   plafondFraisPro: bigint;      // …plafonné à ce montant par an (millimes)
   chefDeFamille: bigint;        // déductions annuelles (millimes)
@@ -90,7 +91,8 @@ export function calculerBulletin(salarie: Salarie, saisie: SaisieMois, bareme: B
   const imposableAnnuel = reste > 0n ? reste : 0n;
   const irppAn = bareme.sansIrpp ? 0n : irppAnnuel(imposableAnnuel, bareme.tranches);
   const irpp = diviserArrondi(irppAn, 12n);
-  const css = diviserArrondi(imposableAnnuel * bareme.solidarite, 12n * MILLION);
+  // Sous le seuil, rien n'est dû ; au-dessus, tout l'imposable la porte (ce n'est pas une tranche).
+  const css = imposableAnnuel <= (bareme.seuilSolidarite ?? 0n) ? 0n : diviserArrondi(imposableAnnuel * bareme.solidarite, 12n * MILLION);
 
   const autresRetenues = somme(saisie.retenues ?? []);
   const net = brut - cnssSalarie - irpp - css - autresRetenues;

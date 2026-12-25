@@ -415,6 +415,8 @@
         "filtres : 44px de haut, arrondi plein, texte 13px gras 600"
       ],
       "toleres": {
+        "vues : 44px de haut, arrondi 0, texte 12.5px gras 600": "voulu — la même frise en janvier : aucun mois n'y porte un état sur deux lignes",
+        "vues : 44px de haut, arrondi 10, texte 14px gras 400": "voulu — la même frise en janvier : aucun mois n'y porte un état sur deux lignes",
         "vues : 58px de haut, arrondi 0, texte 12.5px gras 600": "voulu — une frise de calendrier (les mois d'un dossier, les jours de pointage) : elle montre un état par case, ce n'est ni un onglet ni un filtre",
         "vues : 58px de haut, arrondi 10, texte 14px gras 400": "voulu — une frise de calendrier (les mois d'un dossier, les jours de pointage) : elle montre un état par case, ce n'est ni un onglet ni un filtre"
       }

@@ -9,6 +9,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { AN } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'tests/web/photos');
@@ -183,6 +184,11 @@ describe('les Immobilisations dans la nouvelle DA', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'immos-da-3-fiche-vendue.png') });
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/immos`);
     await p.locator('#im-tabs button[data-tab=sorties]').click();
+    // (1.390.421) Chaque année depuis le premier bien (2019), même sans achat : la camionnette est sortie en 2026, où rien n'a
+    // été acheté. En janvier, c'est l'année à clôturer.
+    const anneesDites = await p.locator('#im-year option').allInnerTexts();
+    expect(anneesDites).toEqual(Array.from({ length: Number(AN) - 2019 + 1 }, (_, k) => String(Number(AN) - k)));
+    await p.locator('#im-year').selectOption('2026');
     expect(net(await p.locator('#im-body tr[data-aid=cam]').innerText())).toMatch(/Revendue à un artisan .* brouillon$/);
 
     // Au téléphone : la fiche ne déborde pas.

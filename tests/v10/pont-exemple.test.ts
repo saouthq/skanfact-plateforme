@@ -29,7 +29,7 @@ type Pont = {
   courrielDuCompte: () => Promise<string>;
   loadData: () => Promise<{ data: Record<string, unknown> }>;
   accords: () => Promise<unknown>;
-  assistantDemande: () => boolean;
+  assistantDemande: (pose: boolean) => boolean;
 };
 
 // Le point de contact chargé dans l'entreprise `ent` (le bac à sable : tests/v10/bac-pont.ts).
@@ -166,11 +166,15 @@ describe('l\'exemple et la vraie entreprise, au point de contact', () => {
   it('l\'assistant de démarrage s\'ouvre dans l\'entreprise qui l\'a demandé, une seule fois, et jamais dans une autre', () => {
     const neuve = charger(VRAIE, {});
     neuve.stockage.set('skanfact.assistant', VRAIE);
-    expect(neuve.pont.assistantDemande()).toBe(true);
-    expect(neuve.pont.assistantDemande()).toBe(false);
+    // (1.390.421) Tant que le dossier ne le porte pas, la demande reste : une page rechargée trop tôt la retrouve.
+    expect(neuve.pont.assistantDemande(false)).toBe(true);
+    expect(neuve.pont.assistantDemande(false)).toBe(true);
+    // Le dossier relu le porte : elle s'efface.
+    expect(neuve.pont.assistantDemande(true)).toBe(true);
+    expect(neuve.pont.assistantDemande(false)).toBe(false);
     const autre = charger(ESSAI, {});
     autre.stockage.set('skanfact.assistant', VRAIE);
-    expect(autre.pont.assistantDemande()).toBe(false);
+    expect(autre.pont.assistantDemande(false)).toBe(false);
     expect(autre.stockage.has('skanfact.assistant')).toBe(false);
   });
 });

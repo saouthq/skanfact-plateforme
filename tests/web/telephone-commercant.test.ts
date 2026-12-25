@@ -23,6 +23,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { iaQuincaillerie } from '../donnees/lecture/ia-quincaillerie.ts';
+import { AN } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -159,7 +160,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
         actions: actions && { left: actions.left, right: actions.right, top: actions.top, bottom: actions.bottom },
       };
     }));
-    expect(cartes.map((x) => x.titre)).toEqual(['FAC-2026-002', 'FAC-2026-001']);
+    expect(cartes.map((x) => x.titre)).toEqual([`FAC-${AN}-002`, `FAC-${AN}-001`]);
     for (const x of cartes) {
       expect(x.montants.map((m) => m.titre)).toEqual(['"Net à payer"', '"Reste"']);
       for (const m of x.montants) { expect(m.left).toBeGreaterThanOrEqual(x.carte.left); expect(m.right).toBeLessThanOrEqual(Math.min(x.carte.right, 390) + 0.5); }
@@ -186,9 +187,9 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     await p.screenshot({ path: path.join(PHOTOS, 'telephone-factures-cartes.png'), fullPage: true });
     // Les titres qui trient restent : « Client » trie, et la liste redessinée garde ses titres.
     await p.locator('table.list th.sortable-h[data-sort=client]').click();
-    await expect.poll(() => p.locator('table.list > tbody > tr:not(.mois) [data-tel=titre]').allInnerTexts()).toEqual(['FAC-2026-002', 'FAC-2026-001']);
+    await expect.poll(() => p.locator('table.list > tbody > tr:not(.mois) [data-tel=titre]').allInnerTexts()).toEqual([`FAC-${AN}-002`, `FAC-${AN}-001`]);
     await p.locator('table.list th.sortable-h[data-sort=client]').click();
-    await expect.poll(() => p.locator('table.list > tbody > tr:not(.mois) [data-tel=titre]').allInnerTexts()).toEqual(['FAC-2026-001', 'FAC-2026-002']);
+    await expect.poll(() => p.locator('table.list > tbody > tr:not(.mois) [data-tel=titre]').allInnerTexts()).toEqual([`FAC-${AN}-001`, `FAC-${AN}-002`]);
     expect(await p.locator('table.list > tbody > tr:not(.mois)').first().locator('td[data-label="Net à payer"]').innerText()).toMatch(/357,000/);
     // Une carte se touche : la facture s'ouvre.
     await p.locator('table.list > tbody > tr:not(.mois)').first().locator('[data-tel=titre]').click();
@@ -257,7 +258,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     await expect.poll(() => p.locator('.lc-carte .lc-c-n > b').allInnerTexts()).toContain('Café Bleu');
 
     // « Plus ▾ » d'une facture émise : une feuille au bas de l'écran, sur toute sa largeur ; ses gestes y sont.
-    await aller(p, '#/doc/f1', /^FAC-2026-001/);
+    await aller(p, '#/doc/f1', new RegExp(`^FAC-${AN}-001`));
     await p.getByRole('button', { name: 'Autres actions' }).click();
     // (1.155.0) « ⋯ » d'une pièce ouvre le menu de tous ses gestes (.gestes-menu).
     const l = await rect(p, '.gestes-menu');
@@ -268,7 +269,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(l.bottom).toBeLessThanOrEqual(844);
     await p.screenshot({ path: path.join(PHOTOS, 'telephone-plus.png') });
     await p.getByRole('menuitem', { name: /^Par WhatsApp/ }).click();
-    await expect.poll(() => p.locator('#modal-root h2').allInnerTexts()).toEqual(['Envoyer Facture FAC-2026-001 par WhatsApp']);
+    await expect.poll(() => p.locator('#modal-root h2').allInnerTexts()).toEqual([`Envoyer Facture FAC-${AN}-001 par WhatsApp`]);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);
@@ -305,7 +306,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(await p.locator('#view .ed-tete').getByRole('button', { name: 'WhatsApp', exact: true }).isVisible()).toBe(true);
     expect(net(await p.locator('#view .ed-tete #ed-grand').innerText())).toBe('Aperçu');
     await p.locator('#wa-tel').click();
-    await expect.poll(() => p.locator('#modal-root h2').allInnerTexts()).toEqual(['Envoyer Facture FAC-2026-001 par WhatsApp']);
+    await expect.poll(() => p.locator('#modal-root h2').allInnerTexts()).toEqual([`Envoyer Facture FAC-${AN}-001 par WhatsApp`]);
     await p.getByRole('button', { name: 'Annuler', exact: true }).click();
     // « Aperçu » ouvre la pièce en grand (1.87.12) : il masquait l'aperçu du bas de page, sans que rien ne bouge.
     await p.locator('#ed-grand').click();
@@ -523,7 +524,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(await p.locator('#modal-root #num-suite').evaluate((b) => b.scrollWidth <= b.clientWidth + 1)).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'telephone-emission.png') });
     await p.getByRole('button', { name: /^Émettre/ }).last().click();
-    await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 15_000 }).toMatch(/^FAC-2026-001/);
+    await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 15_000 }).toMatch(new RegExp(`^FAC-${AN}-001`));
     await aller(p, '#/dashboard', /./);
     // (1.156.0, maquette « Accueil ») Au téléphone, les chiffres d'abord : « 1 facture », pas « 1 factures ».
     expect(net(await p.locator('[data-stat=encaisser] .sub').innerText())).toBe('DT · 1 facture');

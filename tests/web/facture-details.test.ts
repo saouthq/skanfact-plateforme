@@ -26,6 +26,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { AN } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -183,11 +184,11 @@ describe('le lot facture, à l\'écran', () => {
     const emission = p.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/dossier-v10/emettre'));
     await p.locator('#modal-root #ok').click();
     expect(((await emission).postDataJSON() as { document: { withholdingRate: unknown } }).document.withholdingRate).toBe(1);
-    await expect.poll(() => p.locator('#view h1').first().innerText().catch(() => ''), { timeout: 15_000 }).toBe('FAC-2026-001');
+    await expect.poll(() => p.locator('#view h1').first().innerText().catch(() => ''), { timeout: 15_000 }).toBe(`FAC-${AN}-001`);
     await expect.poll(() => apercu.locator('.brand').innerText().then(net).catch(() => '')).toBe('Pâtisserie Les Délices de Sfax MF 1357913B/A/M/000');
     expect(net(await apercu.locator('.footer').innerText())).toContain('Matricule fiscal 1357913B/A/M/000');
     expect(net(await apercu.locator('.after').innerText())).toContain('08100012345678901269');
-    const f1 = (await surLeServeur()).find((o) => o.collection === 'documents' && o.contenu.number === 'FAC-2026-001');
+    const f1 = (await surLeServeur()).find((o) => o.collection === 'documents' && o.contenu.number === `FAC-${AN}-001`);
     expect(f1?.contenu.withholdingRate).toBe(1);
     // (1.390.356) La fiche complétée a retiré les avertissements : la facture n'a rien d'« émis malgré ».
     expect(f1?.contenu.emiseMalgre).toBeUndefined();
@@ -195,7 +196,7 @@ describe('le lot facture, à l\'écran', () => {
     // (1.275.0, audit G04) Créée à l'écran, la facture naît en règle de calcul 2 (la remise répartie exactement, la TVA d'un taux
     // sur sa base entière), et le serveur l'a scellée ainsi.
     expect(f1?.contenu.calcul).toBe(2);
-    expect((await admin.query(`select calcul from ventes.piece where entreprise = $1 and numero_texte = 'FAC-2026-001'`, [ent])).rows[0]?.calcul).toBe(2);
+    expect((await admin.query(`select calcul from ventes.piece where entreprise = $1 and numero_texte = 'FAC-${AN}-001'`, [ent])).rows[0]?.calcul).toBe(2);
 
     // 5. La page rechargée, un paiement de 100,000 s'enregistre ; sa fenêtre dit le mois de la retenue, élidé.
     await p.reload();
@@ -211,7 +212,7 @@ describe('le lot facture, à l\'écran', () => {
     await p.locator('#pf2 [name=amount]').fill('100');
     // (1.155.0) Le bouton dit ce qui suivra : « Enregistrer · reste … ».
     await p.locator('#modal-root #ok').click();
-    await expect.poll(async () => ((await surLeServeur()).find((o) => o.contenu.number === 'FAC-2026-001')?.contenu.payments as unknown[] | undefined)?.length ?? 0, { timeout: 10_000 }).toBe(1);
+    await expect.poll(async () => ((await surLeServeur()).find((o) => o.contenu.number === `FAC-${AN}-001`)?.contenu.payments as unknown[] | undefined)?.length ?? 0, { timeout: 10_000 }).toBe(1);
     expect(await p.getByRole('heading', { name: 'Rien n\'a été enregistré' }).count()).toBe(0);
 
     // 5 bis. (1.133.0) Émise, la pièce se lit (revue du mois d'un client, point 14) : un résumé à la place des cases grisées
@@ -221,24 +222,24 @@ describe('le lot facture, à l\'écran', () => {
     // (1.155.0) Ce qui est reçu et ce qui reste se lit dans la phrase de l'en-tête ; le résumé dit le client, les dates
     // et le net, avec ce qui le compose (l'objet est le titre de la pièce).
     await expect.poll(() => p.locator('.ed-phrase').first().innerText().then(net).catch(() => ''), { timeout: 10_000 }).toContain('100,000 DT reçus, reste 128,373 DT');
-    expect(await resume()).toMatch(/^Client Hôtel Les Oliviers Date \d\d\/\d\d\/2026 · échéance le \d\d\/\d\d\/20\d\d Net à payer 228,373 DT · TTC 230,670 · retenue 2,297 · timbre 1,000 /);
+    expect(await resume()).toMatch(new RegExp(`^Client Hôtel Les Oliviers Date \\d\\d/\\d\\d/${AN} · échéance le \\d\\d/\\d\\d/20\\d\\d Net à payer 228,373 DT · TTC 230,670 · retenue 2,297 · timbre 1,000 `));
     expect(await p.locator('#f-head [name=subject]').isVisible()).toBe(false);
     // (1.162.0) La maquette ne dessine pas l'affaire d'une pièce émise : elle ne se choisit qu'au brouillon (écart écrit
     // dans docs/maquettes-appliquees.md, à dessiner avant de revenir).
     expect(await p.locator('#ed-affaire').isVisible()).toBe(false);
     await expect.poll(() => p.locator('#lp-compta').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe('Comptabilité Rangée dans ta comptabilité : rien à faire de ton côté. · voir l\'écriture');
-    const vente = ((await api('GET', `/entreprises/${ent}/compta/ecritures?journal=VT&piece=FAC-2026-001`, jeton)).corps.ecritures as { id: string }[]);
+    const vente = ((await api('GET', `/entreprises/${ent}/compta/ecritures?journal=VT&piece=FAC-${AN}-001`, jeton)).corps.ecritures as { id: string }[]);
     expect(vente.length).toBe(1);
     const validee = await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, jeton, { ids: [vente[0]?.id] });
     expect(validee.statut, JSON.stringify(validee.corps)).toBe(200);
-    const numero = ((await api('GET', `/entreprises/${ent}/compta/ecritures?journal=VT&piece=FAC-2026-001`, jeton)).corps.ecritures as { numero: string }[])[0]?.numero;
+    const numero = ((await api('GET', `/entreprises/${ent}/compta/ecritures?journal=VT&piece=FAC-${AN}-001`, jeton)).corps.ecritures as { numero: string }[])[0]?.numero;
     const aujourdhui = new Date().toLocaleDateString('fr-FR', { timeZone: 'Africa/Tunis' });
     await p.reload();
     await expect.poll(() => p.locator('#lp-compta').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe(`Comptabilité Validée le ${aujourdhui}, écriture n° ${numero}. · voir l'écriture`);
 
     // 6. Le menu d'une pièce émise, dans la liste.
     await p.evaluate(() => { location.hash = '#/factures'; });
-    await p.locator('#view tr').filter({ hasText: 'FAC-2026-001' }).getByRole('button', { name: /Actions/ }).click();
+    await p.locator('#view tr').filter({ hasText: `FAC-${AN}-001` }).getByRole('button', { name: /Actions/ }).click();
     const menu = net(await p.locator('.row-menu').last().innerText());
     expect(menu).toContain('Voir la facture émise et ses paiements');
     expect(menu).toContain('Le message porte le lien de la pièce');

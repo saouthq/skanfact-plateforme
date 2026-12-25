@@ -6,8 +6,8 @@
 //     qui se refait ; le total de la colonne se lit avant d'enregistrer ;
 //   - « Augmenter les salaires » : + 10 % pour ceux qu'on coche, dès le mois ; la fiche garde l'ancien salaire, celui qu'on
 //     a décoché ne bouge pas.
-//   - (03/11/2026, 16 § 10.1 point 1) en février 2027, « Barèmes de 2027 pas encore relus » se lit sur la page et dans la
-//     fenêtre « Établir », avant le geste ; les bulletins de janvier partent sans CSS, et le serveur les accepte ;
+//   - (1.390.421, 16 § 10.1 point 1) en janvier 2027 la solidarité passe à 1 % : la fenêtre « Établir » le dit avant le geste,
+//     le bulletin et les réglages aussi ; en 2028, « Barèmes de 2028 pas encore relus » se lit sur la page et avant le geste ;
 //   - (03/11/2026, 16 § 10.1 point 11) « Un départ… » du menu ⋯ ouvre la sortie du salarié, et « Mettre sa sortie… » de la
 //     journée, son heure de sortie : chacun sa fenêtre.
 
@@ -19,15 +19,18 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { AN } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const compta = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: unknown, i: unknown, s: unknown) => Record<string, number>; baremesPaie: (r: unknown) => unknown; round3: (n: number) => number };
+const PHOTOS = path.join(RACINE, 'dist/photos');
 const RIB = '08100123456789012359';
 
 describe('la paie 1.256.0 : fin d\'essai, primes du mois, augmentation en lot', () => {
   let nav: Browser; let serveur: Awaited<ReturnType<typeof demarrer>>;
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-paie-1256-'));
   beforeAll(async () => {
+    fs.mkdirSync(PHOTOS, { recursive: true });
     await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
     serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
     nav = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8' } });
@@ -40,16 +43,16 @@ describe('la paie 1.256.0 : fin d\'essai, primes du mois, augmentation en lot', 
   const enc = (v: unknown): unknown => (typeof v === 'number' && !Number.isInteger(v) ? { '~n': String(v) } : Array.isArray(v) ? v.map(enc) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) : v);
   const nombre = (v: unknown) => (v && typeof v === 'object' ? Number((v as Record<string, unknown>)['~n']) : Number(v));
   const espace = (x: string) => x.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
-  const jourUTC = (decale: number) => new Date(Date.now() + decale * 86_400_000).toISOString().slice(0, 10);
-
-  const monter = async () => {
+  // Un essai qui pose la page à une date choisie donne aussi le jour de son histoire : ses bulletins sont du mois d'avant.
+  const auPlus = (iso: string) => new Date(Math.min(Date.now(), Date.parse(iso)));
+  const monter = async (auj = new Date()) => {
+    const jourUTC = (decale: number) => new Date(auj.getTime() + decale * 86_400_000).toISOString().slice(0, 10);
     const email = `g-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email, nom: 'Sarra', motDePasse: 'Un-bon-mot-de-passe' });
     const j = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
     await api('POST', '/moi/code', j, { methode: 'application' });
     const ent = String((await api('POST', '/entreprises', j, { raisonSociale: 'Boulangerie El Amal' })).corps.id);
     const poser = async (collection: string, cle: string, contenu: unknown) => api('POST', `/entreprises/${ent}/dossier-v10`, j, { changements: [{ collection, cle, rang: null, revision: null, contenu: enc(contenu) }] });
-    const auj = new Date();
     const an = auj.getUTCFullYear(), mo = auj.getUTCMonth() + 1;
     const anA = mo === 1 ? an - 1 : an, moA = mo === 1 ? 12 : mo - 1;
     const mm = (m: number) => String(m).padStart(2, '0');
@@ -188,7 +191,9 @@ describe('la paie 1.256.0 : fin d\'essai, primes du mois, augmentation en lot', 
     await p.locator('#af2 [name=amount]').fill('1000');
     await p.locator('#af2 [name=monthly]').fill('360');
     await p.locator('#af2 [name=monthly]').dispatchEvent('input');
-    await expect.poll(() => p.locator('#af2-hint').innerText().then(espace)).toBe('Remboursée en 3 mois à 360,000 DT par bulletin. Le net habituel de ce salarié est de 1 251,313 DT : la retenue en représente 28,8 %.');
+    // La solidarité est à 1 % depuis janvier 2027 (0,5 % avant) : le net du même salaire baisse.
+    const [habituel, part] = Number(AN) < 2027 ? ['1 251,313', '28,8'] : ['1 245,370', '28,9'];
+    await expect.poll(() => p.locator('#af2-hint').innerText().then(espace)).toBe(`Remboursée en 3 mois à 360,000 DT par bulletin. Le net habituel de ce salarié est de ${habituel} DT : la retenue en représente ${part} %.`);
     expect(await p.locator('#af2-hint .warn-text').count()).toBe(0);
     expect(erreurs).toEqual([]);
   }, 120_000);
@@ -246,16 +251,12 @@ describe('la paie 1.256.0 : fin d\'essai, primes du mois, augmentation en lot', 
     await expect.poll(async () => ((await auServeur(x, 'timesheets', 'ts-nb-badge'))?.badges as Record<string, { sortieMain?: string }> | undefined)?.[String(jj)]?.sortieMain).toBe('17:35');
     expect(erreurs).toEqual([]);
   }, 120_000);
-  // 16 § 10.1, point 1 (03/11/2026) : la CSS de 0,5 % ne vaut que pour 2026 (À VÉRIFIER) ; en 2027, sans loi de finances
-  // relue, la page le dit avant d'établir, et les bulletins n'en retiennent aucune (le serveur refuserait le contraire).
-  it('janvier 2027 à la souris : « Barèmes de 2027 pas encore relus » lu avant d\'établir, les bulletins sans CSS au serveur', async () => {
-    const x = await monter();
-    const p = await ouvrir(x, new Date('2027-02-10T10:00:00+01:00'));
+  // 16 § 10.1, point 1 (03/11/2026, puis 1.390.421) : la solidarité est datée, 1 % à partir de janvier 2027 (loi de finances
+  // 2027). La fenêtre « Établir » le dit le mois où le taux change, chaque bulletin le montre, les réglages disent la loi.
+  const auxBulletins = async (p: Page) => {
     // (1.267.0) « Le mois » s'ouvre sur l'étape en cours de janvier (le pointage) ; ses bulletins sont l'étape d'après.
     await p.locator('#p-tabs [data-tab="bulletins"]').click();
     await p.locator('#p-sous [data-sous="bulletins"]').click();
-    await expect.poll(() => p.locator('#p-relus').innerText().then(espace).catch(() => '')).toContain('Barèmes de 2027 pas encore relus.');
-    expect(espace(await p.locator('#p-relus').innerText())).toBe('Barèmes de 2027 pas encore relus. SkanFact n\'a pas encore lu la loi de finances 2027 : les bulletins de janvier ne retiennent aucune contribution sociale de solidarité (sa règle s\'arrête le 31/12/2026) et gardent les autres taux de tes réglages. À VÉRIFIER avec ton comptable avant de payer.');
     // (1.267.0) Janvier attend d'abord que ses journées soient validées (ce qui change un montant retient les bulletins) ;
     // (1.390.105, UXE-11) une entreprise qui ne pointe pas établit sur le contrat, sans valider de journées vides.
     await p.locator('#p-gen, #p-regler').first().waitFor({ timeout: 20_000 });
@@ -265,19 +266,50 @@ describe('la paie 1.256.0 : fin d\'essai, primes du mois, augmentation en lot', 
       await p.locator('#modal-root #jav-ok').click();
       await p.locator('#p-sous [data-sous="bulletins"]').click();
     }
+  };
+  it('janvier 2027 à la souris : la solidarité passe à 1 %, dit avant d\'établir, sur le bulletin et dans les réglages ; le serveur l\'accepte', async () => {
+    const x = await monter(auPlus('2026-12-20T09:00:00Z'));
+    const p = await ouvrir(x, new Date('2027-02-10T10:00:00+01:00'));
+    await auxBulletins(p);
+    expect(await p.locator('#p-relus').count()).toBe(0);   // la loi de finances 2027 est lue
     await p.locator('#p-gen').click();
-    await expect.poll(() => p.locator('#p-etab-relus').count()).toBe(1);
-    expect(espace(await p.locator('#p-etab-relus').innerText())).toContain('Barèmes de 2027 pas encore relus.');
-    await p.locator('.modal:has(#p-etab-relus) #ok').click();
+    await expect.poll(() => p.locator('#p-etab-solidarite').innerText({ timeout: 2_000 }).then(espace).catch(() => ''))
+      .toBe('La contribution de solidarité passe à 1 % en janvier 2027 (0,5 % avant, loi de finances 2027) : le net baisse un peu.');
+    expect(await p.locator('#p-etab-relus').count()).toBe(0);
+    await p.screenshot({ path: path.join(PHOTOS, 'paie-2027-etablir.png') });
+    await p.locator('.modal:has(#p-etab-solidarite) #ok').click();
     const deJanvier = async () => ((await api('GET', `/entreprises/${x.ent}/dossier-v10`, x.j)).corps.objets as { collection: string; contenu: Record<string, unknown> }[])
       .filter((o) => o.collection === 'payslips' && o.contenu.year === 2027 && o.contenu.month === 1).map((o) => o.contenu);
     await expect.poll(async () => (await deJanvier()).length, { timeout: 20_000 }).toBe(2);
     const mt = (await deJanvier()).find((b) => b.employeeId === 'mt') as { computed: Record<string, unknown> };
-    expect([nombre(mt.computed.css), mt.computed.cssFinie, nombre((mt.computed.bareme as Record<string, unknown>).solidarity)]).toEqual([0, '2026-12-31', 0]);
-    // Le même calcul que le moteur, au millime : sans CSS, le net de Mourad (1 450,375, chef de famille, deux enfants).
+    // Le même calcul que le moteur, au millime : Mourad (1 450,375, chef de famille, deux enfants), à 1 %.
     const attendu = compta.computePayslip({ ...{ grossSalary: 1450.375, headOfFamily: true, children: 2 } }, { gross: 1450.375, workedDays: 26, absentDays: 0, bonuses: [], deductions: [], year: 2027, month: 1 }, compta.baremesPaie({}));
-    expect(nombre(mt.computed.net)).toBe(attendu.net);
-    expect(attendu.css).toBe(0);
+    expect([nombre(mt.computed.css), nombre(mt.computed.net), nombre((mt.computed.bareme as Record<string, unknown>).solidarity)]).toEqual([attendu.css, attendu.net, 1]);
+    expect(Number(attendu.css)).toBeCloseTo(Number(attendu.annualTaxable) / 1200, 3);
+    // Son bulletin, ouvert : la ligne porte son taux.
+    await p.locator('#p-body tbody tr').filter({ hasText: 'Mourad Trabelsi' }).first().click();
+    await expect.poll(() => p.locator('#modal-root').innerText({ timeout: 2_000 }).then(espace).catch(() => '')).toMatch(/solidarité/i);
+    await p.screenshot({ path: path.join(PHOTOS, 'paie-2027-bulletin.png') });
+    await p.keyboard.press('Escape');
+    // Les réglages : le taux du mois dans sa case, ce que dit la loi dessous, et le seuil.
+    await p.locator('#p-tabs [data-tab="baremes"]').click();
+    await expect.poll(() => p.locator('#rf-solidarite').innerText({ timeout: 2_000 }).then(espace).catch(() => ''))
+      .toBe('Contribution de solidarité, ce que dit la loi : 0,5 % jusqu\'en décembre 2026, 1 % à partir de janvier 2027 ; rien jusqu\'à 5 000 DT d\'imposable par an. Chaque bulletin prend le taux de son mois, tout seul.');
+    expect([await p.locator('#rf [name=solidarity]').inputValue(), espace(await p.locator('#rf [name=solidariteSeuil]').inputValue())]).toEqual(['1', '5 000,000']);
+    await p.locator('#rf-solidarite').scrollIntoViewIfNeeded();
+    await p.screenshot({ path: path.join(PHOTOS, 'paie-2027-reglages.png') });
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+  // Une année dont SkanFact n'a pas encore lu la loi de finances : la page le dit avant d'établir.
+  it('janvier 2028 à la souris : « Barèmes de 2028 pas encore relus » lu sur la page et avant d\'établir', async () => {
+    const x = await monter(auPlus('2027-12-20T09:00:00Z'));
+    const p = await ouvrir(x, new Date('2028-02-10T10:00:00+01:00'));
+    await auxBulletins(p);
+    await expect.poll(() => p.locator('#p-relus').innerText({ timeout: 2_000 }).then(espace).catch(() => ''))
+      .toBe('Barèmes de 2028 pas encore relus. SkanFact n\'a pas encore lu la loi de finances 2028 : les bulletins de janvier gardent l\'impôt et la contribution de solidarité de 2027, et les autres taux de tes réglages. À VÉRIFIER avec ton comptable avant de payer.');
+    await p.locator('#p-gen').click();
+    await expect.poll(() => p.locator('#p-etab-relus').innerText({ timeout: 2_000 }).then(espace).catch(() => '')).toContain('Barèmes de 2028 pas encore relus.');
+    expect(await p.locator('#p-etab-solidarite').count()).toBe(0);
     expect(erreurs).toEqual([]);
   }, 120_000);
 });

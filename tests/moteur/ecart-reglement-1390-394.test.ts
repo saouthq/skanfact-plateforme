@@ -52,7 +52,8 @@ describe('1.390.394 : le millime d\'arrondi qui reste après un paiement', () =>
       const p = especes(recu), d = dossier(facture({ payments: [p, C.reglementEcart?.(p, ecart, p.date)] }));
       const e = C.journalEntries?.(d, societe, ANNEE) as Obj[];
       expect([solde(e, '411'), solde(e, '54'), solde(e, compte)], compte).toEqual([0, recu, ecart]);
-      expect(e.filter((l) => l.journal === 'OD').map((l) => [l.account, l.debit, l.credit, l.label])).toEqual(ecart > 0
+      // (Décembre fini, l'écriture de sa déclaration de TVA s'y ajoute : elle n'est pas l'affaire de l'écart.)
+      expect(e.filter((l) => l.journal === 'OD' && !/Déclaration mensuelle/.test(String(l.label))).map((l) => [l.account, l.debit, l.credit, l.label])).toEqual(ecart > 0
         ? [['63', 0.001, 0, 'Écart de règlement FAC-2026-001 — Lotfi'], ['411', 0, 0.001, 'Écart de règlement FAC-2026-001 — Lotfi']]
         : [['73', 0, 0.001, 'Écart de règlement FAC-2026-001 — Lotfi'], ['411', 0.001, 0, 'Écart de règlement FAC-2026-001 — Lotfi']]);
       // Deux chemins, un chiffre : le résultat simplifié est celui des écritures.

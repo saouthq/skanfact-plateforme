@@ -20,6 +20,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { choisirLeMoisDePaie } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -273,7 +274,7 @@ describe('la paie : le mois, tel que sa maquette', () => {
         return { carte: carte.id, cadre: c.borderLeftWidth !== '0px' || c.boxShadow !== 'none', ecart: titre && cel ? Math.round(r.getBoundingClientRect().left - titre.getBoundingClientRect().left) : 0 }; }));
     await expect.poll(async () => (await cadreDouble()).length).toBeGreaterThan(0);
     expect((await cadreDouble()).filter((x) => x.cadre || Math.abs(x.ecart) > 2)).toEqual([]);
-    await p.locator(`#p-mois [data-p-mois="${mois}"]`).click();
+    await choisirLeMoisDePaie(p, annee, mois);
     await p.locator('#p-sous [data-sous="bulletins"]').click();
     await expect.poll(async () => (await cadreDouble()).filter((x) => x.carte !== 'p-annee').length).toBeGreaterThan(0);
     expect((await cadreDouble()).filter((x) => x.cadre || Math.abs(x.ecart) > 2)).toEqual([]);
@@ -296,17 +297,18 @@ describe('la paie : le mois, tel que sa maquette', () => {
       q.on('pageerror', (e) => erreurs.push(e.message));
       await q.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, patron);
       const bande = q.locator(`#p-mois [data-p-mois="${mois}"] small`);
-      const ouvrirPaie = async () => { await q.goto(`${serveur.adresse}/v10/?e=${ent}#/paie`); await q.locator('#p-tabs').waitFor({ timeout: 20_000 }); };
-      await ouvrirPaie();
+      // La bande sur l'année du mois payé : en janvier, elle s'ouvre sur l'année neuve.
+      const surSonAnnee = async () => { await q.locator('#p-tabs').waitFor({ timeout: 20_000 }); await q.locator('#p-tabs [data-tab="bulletins"]').click(); await choisirLeMoisDePaie(q, annee, mois); };
+      await q.goto(`${serveur.adresse}/v10/?e=${ent}#/paie`); await surSonAnnee();
       await expect.poll(async () => espace(await bande.innerText()), { timeout: 15_000 }).toMatch(/^(à déclarer|non déclarée)$/);
       const suivant = mois === 12 ? `${annee + 1}-01` : `${annee}-${String(mois + 1).padStart(2, '0')}`;
       const depot = `tva@${suivant}-28`;
       expect(await poser('fiscalFilings', depot, { id: depot, at: 1 })).toBe(200);
-      await q.reload(); await q.locator('#p-tabs').waitFor({ timeout: 20_000 });
+      await q.reload(); await surSonAnnee();
       await expect.poll(async () => espace(await bande.innerText()), { timeout: 15_000 }).toBe('déclarée');
       const rev = (await objets()).find((o) => o.collection === 'fiscalFilings' && o.cle === depot)?.revision ?? null;
       expect((await api('POST', `/entreprises/${ent}/dossier-v10`, patron, { changements: [{ collection: 'fiscalFilings', cle: depot, rang: null, revision: rev, contenu: null }] })).statut).toBe(200);
-      await q.reload(); await q.locator('#p-tabs').waitFor({ timeout: 20_000 });
+      await q.reload(); await surSonAnnee();
       await expect.poll(async () => espace(await bande.innerText()), { timeout: 15_000 }).toMatch(/^(à déclarer|non déclarée)$/);
       await q.context().close();
     }

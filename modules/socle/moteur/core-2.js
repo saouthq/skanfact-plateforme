@@ -5363,7 +5363,10 @@
   // ---------- statistiques ----------
   // Bornes d'une période nommée. `kind` : 'annee' | 'trimestre' | 'mois'. `n` = numéro du trimestre (1-4)
   // ou du mois (1-12). Renvoie aussi la même période de l'année précédente, pour la comparaison.
-  function periodBounds(kind, year, n) {
+  // (1.390.421) `jour` (aujourd'hui) : une période en cours se compare aux MÊMES jours de l'an dernier, pas à la période entière.
+  // Les Statistiques disaient « ▼ 99 % sur la même période de 2026 » le 15 janvier : quinze jours contre douze mois. La fin d'un
+  // mois répond à la fin du même mois (le 28/02/2025 au 29/02/2024, le 29/02/2028 au 28/02/2027).
+  function periodBounds(kind, year, n, jour) {
     const y = Number(year);
     const last = (yy, mm) => new Date(Date.UTC(yy, mm, 0)).getUTCDate();
     const make = (yy, m1, m2) => ({ from: `${yy}-${pad2(m1)}-01`, to: `${yy}-${pad2(m2)}-${pad2(last(yy, m2))}` });
@@ -5374,7 +5377,12 @@
     const prev = kind === 'mois' ? make(y - 1, Number(n) || 1, Number(n) || 1)
       : kind === 'trimestre' ? make(y - 1, (Number(n) || 1) * 3 - 2, (Number(n) || 1) * 3)
         : make(y - 1, 1, 12);
-    return { ...cur, label, prev, kind, year: y, n: Number(n) || 0 };
+    const enCours = /^\d{4}-\d{2}-\d{2}$/.test(String(jour || '')) && jour >= cur.from && jour <= cur.to;
+    if (enCours) {
+      const m = Number(jour.slice(5, 7)), j = Number(jour.slice(8, 10));
+      prev.to = `${y - 1}-${pad2(m)}-${pad2(j === last(y, m) ? last(y - 1, m) : j)}`;
+    }
+    return { ...cur, label, prev, enCours, kind, year: y, n: Number(n) || 0 };
   }
 
   // Factures et avoirs émis d'une période, avoirs comptés en négatif. Base de tous les chiffres qui suivent.
@@ -6175,7 +6183,7 @@
         label: toClose.length === 1 ? `${last.label} est à clôturer` : `${toClose.length} mois à clôturer`,
         detail: toClose.length === 1
           ? 'Le mois est terminé et tout devrait être saisi. Clôturer, c\'est promettre à ton comptable que ce mois ne bougera plus.'
-          : `De ${toClose[0].label} à ${last.label}. Tant qu\'un mois n\'est pas clôturé, une saisie d\'aujourd\'hui peut en changer la TVA sans que personne ne le voie.`,
+          : `${Compta.deMois(toClose[0].label).replace(/^d/, 'D')} à ${last.label}. Tant qu\'un mois n\'est pas clôturé, une saisie d\'aujourd\'hui peut en changer la TVA sans que personne ne le voie.`,
         count: toClose.length, route: '#/compta', docs: []
       });
     }
@@ -9886,7 +9894,8 @@
     ocrNumber, ocrToPurchase, brancherLecture, lignePourTaux, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
-    cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, phraseBaremes: Compta.phraseBaremes, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,
+    baremesNonRelus: Compta.baremesNonRelus, phraseBaremes: Compta.phraseBaremes, phraseCss: Compta.phraseCss,
+    phraseSolidarite: Compta.phraseSolidarite, tauxSolidarite: Compta.tauxSolidarite, solidariteQuiChange: Compta.solidariteQuiChange,
     activeEmployees, payslipView, payslipsOf, payslipDate, payrollCost, payrollSummary, missingPayslips, bulletinsImpossibles, formeJuridique, timbreSurDeclaration, identiteALEmission, identiteDeLaPiece,
     payslipHtml,
     // (plateforme) 1.61.0 — le journal de paie et les états de la paie.

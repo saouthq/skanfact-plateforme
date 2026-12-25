@@ -12,6 +12,7 @@ import { chromium, type Browser } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { AN, auPlusTard } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -52,7 +53,7 @@ describe('l\'exercice suivant se demande, et la question d\'un dossier tenu dit 
     const cab = await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' });
     const cabinet = String(cab.corps.id);
     const ent = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Café des Arts' })).corps.entreprise);
-    const an = new Date().getFullYear();
+    const an = Number(AN);
     const saisir = async (date: string, journal: string, piece: string, libelle: string, lignes: [string, string, string][]) => {
       const r = await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date, journal, piece, libelle, lignes: lignes.map(([compte, debit, credit]) => ({ compte, debit, credit })) });
       expect(r.statut, JSON.stringify(r.corps)).toBe(201);
@@ -60,7 +61,8 @@ describe('l\'exercice suivant se demande, et la question d\'un dossier tenu dit 
     };
     const ids = [
       await saisir(`${an}-01-01`, 'AN', 'AN-1', 'Solde de la banque repris', [['532', '5000', ''], ['101', '', '5000']]),
-      await saisir(`${an}-02-10`, 'BQ', 'VIR-7', 'Virement reçu, sans pièce', [['532', '1200,500', ''], ['471', '', '1200,500']]),
+      // Une écriture à venir ne se valide pas : avant le 10 février, le virement est d'aujourd'hui.
+      await saisir(auPlusTard(`${an}-02-10`), 'BQ', 'VIR-7', 'Virement reçu, sans pièce', [['532', '1200,500', ''], ['471', '', '1200,500']]),
     ];
     expect((await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, associe, { ids })).statut).toBe(200);
 

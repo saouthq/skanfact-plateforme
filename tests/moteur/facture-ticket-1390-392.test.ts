@@ -84,7 +84,9 @@ describe('la facture d\'un ticket : deux dossiers jumeaux', () => {
     expect(journal(a).filter((l) => !neuves.includes(l) && !neuves.some((m) => m.number === l.number))).toEqual(journal(b));
     // Les écritures : le timbre et son encaissement ; le client est soldé, et porte la lettre de sa facture.
     const soldes = (d: Obj) => { const s: Record<string, number> = {}; for (const l of f('journalEntries')(d, co, DEC) as { account: string; debit: number; credit: number }[]) s[l.account] = r3((s[l.account] ?? 0) + l.debit - l.credit); return s; };
-    const [sa, sb] = [soldes(a), soldes(b)];
+    // Le timbre dû attend au 4368 ; décembre fini, l'écriture de sa déclaration l'a passé au 4365 : le même argent.
+    const du = (s: Record<string, number>) => { const { 4365: declare = 0, 4368: timbres = 0, ...reste } = s; return { ...reste, 4368: r3(declare + timbres) } as Record<string, number>; };
+    const [sa, sb] = [du(soldes(a)), du(soldes(b))];
     expect(Object.fromEntries(Object.keys(sa).map((k) => [k, r3((sa[k] ?? 0) - (sb[k] ?? 0))]).filter(([, v]) => v !== 0))).toEqual({ 4368: -3, 54: 3 });
     const lettres = (f('journalEntries')(a, co, DEC) as { account: string; piece: string; lettre?: string }[]).filter((l) => l.account === '411' && l.piece === 'FAC-2026-012');
     expect(lettres.map((l) => l.lettre)).toEqual(['FAC-2026-012', 'FAC-2026-012']);

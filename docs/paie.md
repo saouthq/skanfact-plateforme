@@ -185,9 +185,9 @@ d'un millime près expliqués plus bas. **Ce qui manquait**, en trois lots :
 - **P1.** Les taux de 2026 viennent des documents réels (un journal et un état CNSS sortis d'un logiciel de paie, tenus
   par un comptable) : la règle « un format réel s'apprend de vrais fichiers, jamais en devinant » vaut pour un taux.
   **À VÉRIFIER** : la date où 9,68 % et 17,07 % ont pris effet (une source la donne au 1er janvier 2025, avec
-  l'assurance chômage) ; la reconduction de la CSS à 0,5 % en 2026 (loi de finances 2026, article 87 selon la presse) ;
-  et la CSS sous 5 000 DT de revenu annuel : le journal réel l'applique à tous (des salariés à 0,179 DT), une source
-  dit qu'elle en exonère. SkanFact fait comme le journal, et le dit.
+  l'assurance chômage). **Revu le 24/12/2026 (1.390.421)**, texte officiel lu : la solidarité est bien de 0,5 % en 2026
+  (loi de finances 2026, art. 87), et elle n'est pas due jusqu'à 5 000 DT d'imposable par an. Le journal réel la retenait à
+  tous (des salariés à 0,179 DT) ; SkanFact suit la loi (« La solidarité de 2027 et son seuil », à la fin de ce document).
 - **P2.** Les barèmes ne sont pas datés : un barème par entreprise, que chaque bulletin fige. Un bulletin en retard de
   2024 se calculerait aux taux de 2026 ; il se corrige dans les barèmes avant de l'établir. Des barèmes datés
   viendront avec les règles du serveur (`socle.regle_entreprise`, « Ce qui reste hors de la brique »).
@@ -2305,7 +2305,8 @@ l'argent ou perdent des données. Ils se réparent dans les gros fichiers (excep
   fermait la fenêtre et rien ne s'ouvrait (« iso.slice is not a function »). Elle s'appelle désormais
   `heureSortieFenetre`. Test : `tests/web/paie-1256-gestes.test.ts` (les deux chemins, chacun sa fenêtre) ; preuves
   `paie 10.1-11 a` et `b`.
-- **1.266.3 — La CSS s'arrête avec sa règle** (point 1, en partie). La contribution sociale de solidarité de 0,5 % ne
+- **1.266.3 — La CSS s'arrête avec sa règle** (point 1, en partie ; **remplacé le 24/12/2026** par « La solidarité de 2027
+  et son seuil » : la loi de finances 2027 est lue, le taux de janvier est posé). La contribution sociale de solidarité de 0,5 % ne
   vaut que pour 2026 (loi de finances 2026 art. 87 ; Rapporté, **À VÉRIFIER** avec un comptable, comme sa reconduction en
   2027). Sa règle porte maintenant sa date de fin (`CSS_JUSQU_AU`, compta.js) ; après elle, sans règle suivante posée, le
   bulletin n'en retient aucune, quel que soit son taux (livré, réglé, régime d'un contrat), et le dit (« non retenue, sa
@@ -2636,10 +2637,9 @@ Le suivi : `docs/audit-global-suivi.md`. Chaque règle a sa recette et ses preuv
 
 ## La paie tenue au cabinet : ce que l'écran affirme (1.390.385)
 
-- **Après la dernière loi de finances relue**, la contribution sociale de solidarité se dit « non retenue, sa règle s'arrête
-  le 31/12/2026 » : au Cabinet, sur le bulletin imprimé et dans les Réglages, jamais « 0 % » ni « réglé ». Une seule phrase
-  (`Compta.phraseCss`, `phraseBaremes`), déduite du **mois** : un bulletin modifié la garde. **Aucun taux n'est posé pour les
-  années suivantes** : la règle est **À VÉRIFIER** dans leur loi de finances.
+- **Un bulletin sans solidarité dit pourquoi**, au Cabinet, sur l'imprimé et dans son formulaire, jamais « 0 % » : « non due,
+  l'imposable de l'année ne dépasse pas 5 000 DT » (`Compta.phraseCss`). Après la dernière loi de finances relue, la page dit
+  « Barèmes de 2028 pas encore relus » (`phraseBaremes`) : l'impôt et la solidarité de la dernière année lue continuent.
 - Un salarié sans bulletin le mois d'avant dit **pourquoi** : il est entré ce mois-ci (sa date d'embauche), c'est son premier
   bulletin fait ici (un dossier repris), ou il lui manque celui du mois d'avant.
 - Les contrôles du mois ont **trois états** : juste, à savoir, et « à vérifier toi-même » (ce que SkanFact ne connaît pas :
@@ -2712,3 +2712,30 @@ la nature) ; le type 0 d'un impayé (l'outil de 2024 le refuse, le cahier de 202
 étrangers (annexe IV, à la main) ; la date du 30 avril (art. 55) ; qui doit déposer par fichier.
 
 Tests : `tests/moteur/employeur-1390-417.test.ts`, `tests/achats/employeur-1390-417.test.ts`.
+
+## La solidarité de 2027 et son seuil (1.390.421)
+
+*Lue le 24/12/2026 dans les textes officiels : loi n° 2017-66, art. 53, dans le recueil 2025 de l'administration fiscale ;
+loi de finances 2026, art. 87 ; loi de finances 2027 (loi n° 2026-22, JORT n° 118 du 11/12/2026).*
+
+- **La règle** : un point sur l'imposable de l'année, sans date de fin ; un demi-point de 2023 à 2026, par exception. La loi de
+  finances 2027 ne prolonge pas l'exception : **1 % à partir de janvier 2027**. Et rien n'est dû quand l'imposable de l'année
+  (après la CNSS, les frais professionnels et les déductions familiales) ne dépasse pas **5 000 DT** ; au-dessus, tout
+  l'imposable la porte, ce n'est pas une tranche.
+- **Le bulletin prend le taux de son mois** (`SOLIDARITE_LOI`, `tauxSolidarite`, compta-paie.js). Un taux réglé à l'un des deux
+  taux de la loi (0,5 ou 1) suit la loi : « Enregistrer les barèmes » écrit chaque taux, et le demi-point d'hier serait resté.
+  Un autre taux (0, ou celui d'une entreprise) est un choix : il ne bouge pas. Le régime d'un contrat suit la même règle.
+- **Le seuil se règle** (`solidariteSeuil`, 5 000 d'office, 0 pour ne pas en avoir) et se fige avec le barème du bulletin.
+- **Un bulletin établi garde le sien** : corrigé au Cabinet, il ne prend ni un autre taux, ni un seuil qu'il n'avait pas. Sauf
+  celui de 2027 fait par une version d'avant (`cssFinie`, sans solidarité) : refait, il prend 1 %. Le serveur refuse qu'une page
+  restée ouverte en établisse un nouveau, et dit de la recharger ; celui déjà enregistré se paie sans changer.
+- **Ce que l'écran dit** : la fenêtre « Établir » de janvier 2027 annonce le changement de taux (le net baisse un peu) ; les
+  Réglages de la paie et « Taux de la paie… » du Cabinet disent ce que dit la loi ; la déclaration du mois compte dans la base de
+  la solidarité les seuls salariés qui la doivent.
+- **Chaque année** : lire la loi de finances, ajouter une ligne à `SOLIDARITE_LOI` si le taux change, avancer
+  `BAREMES_RELUS_JUSQU_AU`. Les autres taux de la paie (impôt, CNSS, TFP, FOPROLOS) ne bougent pas en 2027.
+- **À VÉRIFIER avec un comptable** : l'administration dit que le taux dépend des salaires **payés** dans la période. Un salaire de
+  décembre 2026 payé en janvier 2027 pourrait donc devoir 1 % ; SkanFact suit le mois du bulletin, et l'aide du champ le dit.
+- Tests : `tests/moteur/paie-css-2027.test.ts`, `tests/moteur/paie-journal-reel.test.ts`, `tests/v10/paie.test.ts`,
+  `tests/web/paie-1256-gestes.test.ts` (janvier 2027 et janvier 2028 à la souris), `tests/web/cabinet-paie-1390-237.test.ts` ;
+  preuves `paie 10.1-1 a` à `m`, V23A à V23C, V73ZZ et V74A à V74M.

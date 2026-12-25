@@ -134,6 +134,7 @@ export function routesPaie(ctx: Contexte): Route<never>[] {
             tfp: pct(bareme.tfp), foprolos: pct(bareme.foprolos), solidarite: pct(bareme.solidarite), fraisPro: pct(bareme.fraisPro),
             plafondFraisPro: m(Number(bareme.plafondFraisPro) || 0), chefDeFamille: m(Number(bareme.chefDeFamille) || 0), parEnfant: m(Number(bareme.parEnfant) || 0),
             enfantsMax: Number(bareme.enfantsMax) || 0, sansIrpp: bareme.sansIrpp === true,
+            ...(bareme.seuilSolidarite ? { seuilSolidarite: m(Number(bareme.seuilSolidarite)) } : {}),
             tranches: (bareme.tranches ?? []).map((x) => ({ jusqua: x.jusqua === null ? null : m(x.jusqua), taux: pct(x.taux) })),
           },
           montants: {

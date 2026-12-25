@@ -13,7 +13,10 @@
 //     chiffre), sauf des écarts d'UN millime, tous nommés ici : le logiciel du journal garde les fractions
 //     de millime jusqu'à l'affichage (30 × 10,5 / 26 + 50 × 10,5 / 26 = 32,3077, imprimé 32,308), SkanFact
 //     arrondit chaque prime au millime (12,115 + 20,192 = 32,307). Ses totaux ne sont d'ailleurs pas la
-//     somme de ses lignes ; ceux de SkanFact le sont.
+//     somme de ses lignes ; ceux de SkanFact le sont ;
+//   - le logiciel du journal retient la solidarité à tout le monde. La loi (2017-66, art. 53, exonération de la loi de
+//     finances 2020) n'en demande pas jusqu'à 5 000 DT d'imposable par an : le journal se compare donc sans ce seuil, et le
+//     seuil a son test (1.390.421).
 
 import { describe, expect, it } from 'vitest';
 import { calculerBulletin, type BaremePaie, type Bulletin } from '../../moteur/paie.ts';
@@ -36,8 +39,8 @@ const core = ecranDeLaPlateforme('core.js') as {
   tauxAvant2026: (d: unknown) => { cle: string; garde: number; livre: number }[];
 };
 
-// Le barème du journal : celui que SkanFact livre, et l'accident du travail de l'entreprise.
-const REGLAGES = compta.baremesPaie({ accidentRate: 0.5 });
+// Le barème du journal : celui que SkanFact livre, l'accident du travail de l'entreprise, et la solidarité pour tous.
+const REGLAGES = compta.baremesPaie({ accidentRate: 0.5, solidariteSeuil: 0 });
 const taux = (x: unknown) => BigInt(Math.round(Number(x) * 10_000));
 const millimes = (x: unknown) => BigInt(Math.round(Number(x) * 1000));
 const BAREME: BaremePaie = {
@@ -143,6 +146,24 @@ describe('la paie de 2026 contre un vrai logiciel : le journal de paie de septem
     expect([b.gross, b.absentDays, b.bonuses.map((p) => [p.amount, p.jours])]).toEqual([470.769, 0, [[23.077, 20], [38.462, 20], [100, undefined]]]);
   });
 
+  // (1.390.421) Avec le seuil de la loi, celui que SkanFact livre : l'écran et le serveur exonèrent les mêmes salariés, et leur
+  // net monte exactement de la solidarité que le journal retenait.
+  it('la solidarité n\'est pas due jusqu\'à 5 000 DT d\'imposable par an : les mêmes salariés à l\'écran et au serveur, le net monte d\'autant', () => {
+    const vus = bulletins().map(({ s, saisie, ecran, moteur }) => {
+      const e = compta.computePayslip({ grossSalary: s.brut, headOfFamily: s.chef, children: s.enfants, contract: 'cdi' }, saisie, compta.baremesPaie({ accidentRate: 0.5 }));
+      const m = calculerBulletin({ chefDeFamille: s.chef, enfants: s.enfants }, {
+        brut: millimes(s.brut), joursOuvrables: 26_000n, joursAbsence: millimes(saisie.absentDays),
+        primes: saisie.bonuses.map((p) => ({ montant: millimes(p.amount), imposable: p.taxable !== false })),
+      }, { ...BAREME, seuilSolidarite: 5_000_000n });
+      expect([millimes(e.css), millimes(e.net)]).toEqual([m.css, m.net]);
+      expect(m.net - moteur.net).toBe(moteur.css - m.css);
+      expect(m.css === 0n).toBe(m.imposableAnnuel <= 5_000_000n);
+      return m.css === 0n && moteur.css > 0n && ecran.css !== undefined;
+    });
+    expect(vus.filter(Boolean).length).toBeGreaterThan(0);
+    expect(vus.filter(Boolean).length).toBeLessThan(12);
+  });
+
   it('le bulletin imprimé dit les jours payés et les jours de chaque prime au jour', () => {
     const fiche = { id: 'e1', name: 'Salarié 4', grossSalary: 612, contract: 'cdi', primes: PRIMES };
     const saisie = { gross: 612, workedDays: 26, absentDays: 6.5, bonuses: core.primesDuMois(fiche, 19.5, 26), deductions: [] };
@@ -155,7 +176,7 @@ describe('la paie de 2026 contre un vrai logiciel : le journal de paie de septem
 
   it('des barèmes enregistrés avec les taux d\'avant 2026 se reconnaissent ; un taux choisi autrement ne se signale pas', () => {
     expect(core.tauxAvant2026({ payrollSettings: { cnssEmployee: 9.18, cnssEmployer: 16.57, solidarity: 1, accidentRate: 0.4 } }).map((x) => [x.cle, x.garde, x.livre]))
-      .toEqual([['cnssEmployee', 9.18, 9.68], ['cnssEmployer', 16.57, 17.07], ['solidarity', 1, 0.5]]);
+      .toEqual([['cnssEmployee', 9.18, 9.68], ['cnssEmployer', 16.57, 17.07]]);   // la solidarité suit la loi du mois, toute seule
     expect(core.tauxAvant2026({ payrollSettings: { cnssEmployee: 8.5, solidarity: 0.5 } })).toEqual([]);
     expect(core.tauxAvant2026({ payrollSettings: {} })).toEqual([]);
   });

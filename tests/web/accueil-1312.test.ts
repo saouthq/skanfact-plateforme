@@ -10,6 +10,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { anneesDe, auxiliaireDuCabinet, jourA } from './outils-annee.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -195,6 +196,15 @@ describe('l\'accueil 1.312.0 : les chiffres du jour, ceux de chaque page', () =>
     expect(afaire).toContain('1 facture fournisseur en retard 422,250 DT à régler · la plus ancienne : 30 jours de retard Voir les achats');
     const annee = /(\d{4}) : ([\d  ,]+) DT HT/.exec(net(await p.locator('.a-graph .a-bloc-t').innerText()));
     expect(annee?.[1]).toBe(an);
+    // Le facturé de chaque année, lu mois par mois sur le graphique : en janvier, le Cabinet montre encore l'année qui finit (H).
+    const parMois = (await p.evaluate(() => [...document.querySelectorAll('.a-graph svg .mois')].map((g) => {
+      g.dispatchEvent(new MouseEvent('mouseenter'));
+      return document.querySelector('#a-bulle')?.textContent ?? '';
+    }))).map((t) => /^\D*(\d{4})Facturé HT (.+?)Encaissé/.exec(net(t)));
+    const factureEn = (a: string) => parMois.reduce((s, x) => s + (x?.[1] === a ? Math.round(Number((x[2] ?? '').replace(/\s/g, '').replace('−', '-').replace(',', '.')) * 1000) : 0), 0);
+    const millimes = (t: string) => Math.round(Number(t.replace(/\s/g, '').replace(',', '.')) * 1000);
+    expect(parMois.every(Boolean), 'chaque mois du graphique se lit').toBe(true);
+    expect(factureEn(an)).toBe(millimes(annee?.[2] ?? ''));
     noter('à faire', afaire, 'année', annee?.[2]);
     await photo('a-accueil');
 
@@ -205,7 +215,7 @@ describe('l\'accueil 1.312.0 : les chiffres du jour, ceux de chaque page', () =>
     expect(net(await p.locator('#lf-tuiles [data-tuile="à encaisser"]').innerText())).toContain('À encaisser · 5 factures, toutes années 7 129,107 DT 5 328,191 à échoir 1 800,916 en retard');
     expect(net(await p.locator('#lf-tuiles [data-tuile="retard"]').innerText())).toBe('En retard · 2 factures 1 800,916 DT 1 à 30 j 736,056 31 à 60 j — plus de 60 j 1 064,860');
     await p.locator('#lf-tuiles [data-tuile="retard"]').click();
-    await expect.poll(async () => (await p.locator('#list-wrap tbody tr.clickable .num').allInnerTexts()).map(net)).toEqual([expect.stringMatching(/^FAC-\d{4}-001$/), expect.stringMatching(/^FAC-\d{4}-004$/)]);
+    await expect.poll(async () => p.locator('#list-wrap tbody tr.clickable').evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.id))).toEqual(['f1', 'f4']);   // (leur numéro dépend du jour : chaque année recommence à 001)
     expect(await p.locator('#st option:checked').innerText()).toBe('En retard · 2');
     await p.locator('#list-wrap tr[data-id="f1"] [data-rowmenu]').click();
     expect(net(await p.locator('.row-menu').last().innerText())).toContain('Relancer');
@@ -284,20 +294,17 @@ describe('l\'accueil 1.312.0 : les chiffres du jour, ceux de chaque page', () =>
     c.on('pageerror', (x) => erreurs.push(`cabinet : ${x.message}`));
     await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`);
     await c.locator('.fd-ch[role="group"]').waitFor({ timeout: 30_000 });
-    expect(net(await c.locator('.fd-ch').innerText())).toContain(`CHIFFRE D'AFFAIRES ${an} ${annee?.[2]} DT`);
-    expect(await c.locator('.fd-m-ca').evaluateAll((l) => l.map((x) => (x.getAttribute('title') || '').replace(/\s+/g, ' ')))).toContain(`Chiffre d'affaires HT ${/^[aeiouéèêh]/.test(mois) ? 'd\'' : 'de '}${mois} : 2 107,400 DT`);
+    const deMois = (m: string) => (/^[aeiouéèêh]/.test(m) ? 'd\'' : 'de ') + m;
+    const caCab = /CHIFFRE D'AFFAIRES (\d{4}) ([\d ]+,\d{3}) DT/.exec(net(await c.locator('.fd-ch').innerText()));
+    expect([an, ...(auj.slice(5, 7) === '01' ? [String(Number(an) - 1)] : [])]).toContain(caCab?.[1]);
+    expect(millimes(caCab?.[2] ?? '')).toBe(factureEn(caCab?.[1] ?? ''));
+    if (caCab?.[1] === an) expect(caCab[2]).toBe(annee?.[2]);
+    expect(await c.locator('.fd-m-ca').evaluateAll((l) => l.map((x) => (x.getAttribute('title') || '').replace(/\s+/g, ' ')))).toContain(caCab?.[1] === an ? `Chiffre d'affaires HT ${deMois(mois)} : 2 107,400 DT` : `Chiffre d'affaires HT ${deMois(avant)} : 2 847,500 DT`);
     await c.screenshot({ path: path.join(PHOTOS, 'accueil-1312-h-cabinet.png'), fullPage: true });
-    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/balance/${an}`);
-    await c.locator('#lv-brouillard').waitFor({ timeout: 30_000 });
-    await c.locator('#lv-brouillard').check();
-    await c.locator('button').filter({ hasText: /^Balance auxiliaire$/ }).first().click();
-    await c.waitForTimeout(1500);
-    await c.locator('select').filter({ has: c.locator('option[value="fournisseurs"]') }).first().selectOption('fournisseurs');
-    const cellules = (sel: string) => c.locator(sel).evaluateAll((l) => l.map((tr) => [...tr.children].map((td) => (td.textContent || '').replace(/\s+/g, ' ').trim())));
-    await expect.poll(async () => (await cellules('#c-livres tbody tr')).some((r) => r[0] === 'Céramique du Sahel SARL'), { timeout: 15_000 }).toBe(true);
-    const aux = await cellules('#c-livres tbody tr');
-    expect(aux.find((r) => r[0] === 'Céramique du Sahel SARL')).toEqual(['Céramique du Sahel SARL', '401', '277,270 DT', '2 495,430 DT', '', '2 218,160 DT']);
-    expect(aux.find((r) => r[0] === 'Transport Ben Salah')?.[5]).toBe('422,250 DT');
+    // Une balance est celle d'une année : au début de janvier, les achats sont encore dans celle qui finit, et les deux s'additionnent.
+    const aux = await auxiliaireDuCabinet(c, `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`, anneesDe(jourA(-60), jourA()), 'fournisseurs');
+    expect(aux.compte('Céramique du Sahel SARL')).toEqual({ compte: '401', debit: 277_270, credit: 2_495_430, solde: -2_218_160 });
+    expect(aux.compte('Transport Ben Salah').solde).toBe(-422_250);
     await c.screenshot({ path: path.join(PHOTOS, 'accueil-1312-h-auxiliaire.png'), fullPage: true });
     expect(erreurs).toEqual([]);
   }, 300_000);

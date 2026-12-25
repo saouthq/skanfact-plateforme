@@ -45,8 +45,9 @@ const core = ecranDeLaPlateforme('core.js') as {
   cnssDeclaration: (d: unknown, annee: number, trimestre: number) => { base: number; total: number };
 };
 
-// Le barème du journal : celui que SkanFact livre, et l'accident du travail de l'entreprise (0,5 %).
-const REGLAGES = compta.baremesPaie({ accidentRate: 0.5 });
+// Le barème du journal : celui que SkanFact livre, l'accident du travail de l'entreprise (0,5 %), et la solidarité retenue à
+// tout le monde, comme ce logiciel-là : le seuil de 5 000 DT de la loi a son test (paie-journal-reel, 1.390.421).
+const REGLAGES = compta.baremesPaie({ accidentRate: 0.5, solidariteSeuil: 0 });
 const millimes = (x: unknown) => BigInt(Math.round(Number(x) * 1000));
 const texte = (x: bigint) => (Number(x) / 1000).toFixed(3);
 const r3 = (x: number) => Math.round(x * 1000) / 1000;

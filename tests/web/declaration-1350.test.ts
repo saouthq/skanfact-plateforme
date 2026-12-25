@@ -203,7 +203,7 @@ describe('la déclaration d\'un dossier, jouée comme un comptable (1.350.0)', (
     const lignes = csv.split('\n').map((l) => l.replace(/\r$/, ''));
     expect(lignes[0]).toBe('Période;État;Déposée le;Payée le;TVA collectée;TVA déductible;Crédit du mois précédent;TVA à payer;Crédit à reporter;Retenues à la source;IRPP et CSS sur salaires;TFP;FOPROLOS;Droit de timbre;Total de la déclaration (DT)');
     expect(lignes.find((l) => l.startsWith('2026-01;'))).toMatch(/^2026-01;déposée, paiement non noté;20\/02\/2026;;190,000;/);
-    expect(lignes.find((l) => l.startsWith('2026-02;'))).toMatch(/^2026-02;déposée et payée;\d{2}\/\d{2}\/2026;\d{2}\/\d{2}\/2026;95,000;0,000;0,000;95,000;0,000;0,000;0,000;0,000;0,000;0,000;95,000/);
+    expect(lignes.find((l) => l.startsWith('2026-02;'))).toMatch(/^2026-02;déposée et payée;\d{2}\/\d{2}\/20\d\d;\d{2}\/\d{2}\/20\d\d;95,000;0,000;0,000;95,000;0,000;0,000;0,000;0,000;0,000;0,000;95,000/);
 
     // (1.390.3, issue 9 CABDECLARER-4, resté partiel) Le paiement de février annulé dans la Déclaration, SANS recharger
     // l'application : le classeur, déjà lu, exportait encore « déposée et payée ».
@@ -223,7 +223,7 @@ describe('la déclaration d\'un dossier, jouée comme un comptable (1.350.0)', (
     await p.locator('#modal-root #ok').click();
     const zip2 = Buffer.from(String(((await envoi2).postDataJSON() as { contenu: string }).contenu), 'base64').toString('utf8');
     const lignes2 = zip2.slice(zip2.indexOf('Période;État;Déposée le;Payée le;')).split('\n').map((l) => l.replace(/\r$/, ''));
-    expect(lignes2.find((l) => l.startsWith('2026-02;'))).toMatch(/^2026-02;déposée, paiement non noté;\d{2}\/\d{2}\/2026;;95,000;/);
+    expect(lignes2.find((l) => l.startsWith('2026-02;'))).toMatch(/^2026-02;déposée, paiement non noté;\d{2}\/\d{2}\/20\d\d;;95,000;/);
     expect(erreurs).toEqual([]);
   }, 300_000);
 

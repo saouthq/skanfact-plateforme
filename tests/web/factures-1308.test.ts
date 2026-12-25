@@ -9,6 +9,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { AN, anneesDe, jourA, numerosDe } from './outils-annee.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -59,7 +60,7 @@ describe('les factures 1.308.0 : encaisser, relancer, corriger', () => {
   const C = ecranDeLaPlateforme('core.js') as Obj;
   const toast = async (p: Page) => net(await p.locator('#toast').innerText().catch(() => ''));
   const enc = (v: unknown): unknown => (typeof v === 'number' && !Number.isInteger(v) ? { '~n': String(v) } : Array.isArray(v) ? v.map(enc) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) : v);
-  const jourDe = (decalage: number) => new Date(Date.now() + decalage * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
+  const jourDe = jourA;
   const jm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
   it('le menuisier de Sfax encaisse ses factures : l\'hôtel paie en deux fois avec sa retenue, Ines relancée, le café rend une chaise', async () => {
@@ -99,6 +100,9 @@ describe('les factures 1.308.0 : encaisser, relancer, corriger', () => {
       expect(e.statut, JSON.stringify(e.corps)).toBe(200);
       noter('émise', f.id, JSON.stringify(e.corps).slice(0, 200), nap);
     }
+
+    // Le numéro de chaque facture suit son année : les plus anciennes sont encore de l'année qui finit, au début de janvier.
+    const N = numerosDe('FAC', factures.map((f) => [f.id, f.date] as const));
 
     const cx = await contexte(hatem);
     await cx.addInitScript(() => {
@@ -161,7 +165,7 @@ describe('les factures 1.308.0 : encaisser, relancer, corriger', () => {
     await p.waitForTimeout(1500);
     if (await p.locator('#modal-root .modal').count()) noter('A après ok 2', net(await fen().innerText()));
     await expect.poll(pastille, { timeout: 10_000 }).toBe('Payée');
-    expect(await toast(p)).toBe('FAC-2026-001 payée intégralement');
+    expect(await toast(p)).toBe(`${N.f1} payée intégralement`);
     expect(net(await p.locator('label:has(#rs-cert)').innerText())).toMatch(/^Attestation de retenue à la source reçue \(89,277 DT\)/);
     await photo('a-payee');
     await expect.poll(async () => ((await piece('f1')).payments as Obj[]).map((x) => [x.method, String(x.amount && typeof x.amount === 'object' ? x.amount['~n'] : x.amount)]), { timeout: 10_000 })
@@ -179,7 +183,7 @@ describe('les factures 1.308.0 : encaisser, relancer, corriger', () => {
     await fen().locator('#ok').waitFor({ timeout: 10_000 });
     expect(net(await fen().locator('h2').innerText())).toBe('Relancer Ines Ben Ammar');
     // L'échéance est celle de la pièce (il y a 15 jours, à Tunis), jamais une date écrite le jour où le test l'a été.
-    expect(await fen().locator('textarea[name=body]').inputValue()).toMatch(new RegExp(`^Bonjour,\\n\\nSauf erreur de notre part, la facture FAC-2026-002 \\(1\\s940,403\\sDT\\) arrivée à échéance le ${jourDe(-15).split('-').reverse().join('/')} reste en attente de règlement\\.`));
+    expect(await fen().locator('textarea[name=body]').inputValue()).toMatch(new RegExp(`^Bonjour,\\n\\nSauf erreur de notre part, la facture ${N.f2} \\(1\\s940,403\\sDT\\) arrivée à échéance le ${jourDe(-15).split('-').reverse().join('/')} reste en attente de règlement\\.`));
     await photo('b-relance');
     await fen().locator('#ok').click();
     await p.locator('#mf-envoye').click().catch(() => undefined);
@@ -219,7 +223,7 @@ describe('les factures 1.308.0 : encaisser, relancer, corriger', () => {
     await fen().locator('#ok').click();
     await p.waitForTimeout(2500);
     await expect.poll(pastille, { timeout: 15_000 }).toBe('Avoir émis');
-    expect(await geste()).toBe('Avoir émis sur FAC-2026-003 : il diminue ce que le client doit.');
+    expect(await geste()).toBe(`Avoir émis sur ${N.f3} : il diminue ce que le client doit.`);
     await photo('c-avoir-emis');
     await ouvrir('f3');
     // Le café n'a rien payé : l'avoir diminue ce qu'il doit, il ne « paie » rien.
@@ -238,18 +242,23 @@ describe('les factures 1.308.0 : encaisser, relancer, corriger', () => {
     const cxC = await contexte(leila);
     const c = await cxC.newPage();
     c.on('pageerror', (x) => erreurs.push(`cabinet : ${x.message}`));
-    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/journal/2026`);
-    await c.locator('#view h1').first().waitFor({ timeout: 20_000 });
-    await plusTard(c);
-    await c.locator('#lv-brouillard').check().catch(() => undefined);
-    await c.waitForTimeout(3000);
-    const lignes = await c.evaluate(() => [...document.querySelectorAll('#c-livres tbody tr')].map((tr) => (tr.textContent ?? '').replace(/\s+/g, ' ').trim()));
+    // Un journal est celui d'une année : au début de janvier, les plus vieilles pièces sont dans celle qui finit.
+    const lignes: string[] = [];
+    for (const an of anneesDe(...factures.map((f) => f.date), jourA())) {
+      await c.goto('about:blank');
+      await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/journal/${an}`);
+      await c.locator('#view h1').first().waitFor({ timeout: 20_000 });
+      await plusTard(c);
+      await c.locator('#lv-brouillard').check().catch(() => undefined);
+      await c.waitForTimeout(3000);
+      lignes.push(...await c.evaluate(() => [...document.querySelectorAll('#c-livres tbody tr')].map((tr) => (tr.textContent ?? '').replace(/\s+/g, ' ').trim())));
+    }
     noter('D journal', lignes);
     // La retenue naît à chaque paiement (4358), l'avoir recrédite le client, les espèces vont en caisse.
-    expect(lignes).toContain('4358 Hôtel Thyna Retenue à la source subie FAC-2026-001 30,452');
-    expect(lignes).toContain('4358 Hôtel Thyna Retenue à la source subie FAC-2026-001 58,825');
-    expect(lignes.some((x) => x.startsWith(`brouillard ${jourDe(0).split('-').reverse().join('/')} VT AVO-2026-001 411 Café El Medina Avoir AVO-2026-001`) && x.includes('172,848'))).toBe(true);
-    expect(lignes).toContain('411 Café El Medina Règlement FAC-2026-003 — Café El Medina 1 317,437');
+    expect(lignes).toContain(`4358 Hôtel Thyna Retenue à la source subie ${N.f1} 30,452`);
+    expect(lignes).toContain(`4358 Hôtel Thyna Retenue à la source subie ${N.f1} 58,825`);
+    expect(lignes.some((x) => x.startsWith(`brouillard ${jourDe(0).split('-').reverse().join('/')} VT AVO-${AN}-001 411 Café El Medina Avoir AVO-${AN}-001`) && x.includes('172,848'))).toBe(true);
+    expect(lignes).toContain(`411 Café El Medina Règlement ${N.f3} — Café El Medina 1 317,437`);
     await c.screenshot({ path: path.join(PHOTOS, 'factures-1308-d-cabinet.png'), fullPage: true });
     noter('erreurs', erreurs);
     await cxC.close();

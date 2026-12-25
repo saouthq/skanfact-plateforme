@@ -414,6 +414,33 @@ describe('l\'assistant de démarrage, à la souris', () => {
     await n.p.context().close();
   }, 120_000);
 
+  // (1.390.421, rouge GitHub du 25/12/2026) La demande de la porte s'effaçait dès la première lecture, avant que le dossier la
+  // garde : la page rechargée à cet instant s'ouvrait sur l'accueil, et l'assistant ne revenait jamais.
+  it('la page rechargée avant que l\'assistant soit gardé le retrouve, et la demande s\'efface une fois qu\'il l\'est', async () => {
+    const { jeton } = await personne('mehdi');
+    const { p, erreurs } = await page(jeton);
+    // Le premier enregistrement du dossier n'arrive pas : la page se recharge avant (la fenêtre d'une machine lente).
+    await p.addInitScript(() => {
+      if (!location.protocol.startsWith('http') || sessionStorage.getItem('essai.recharge')) return;
+      const vrai = window.fetch.bind(window);
+      window.fetch = (u, o) => (/\/dossier-v10$/.test(String(u)) && o?.method === 'POST' ? new Promise(() => { document.documentElement.dataset.retenu = '1'; }) : vrai(u, o));
+    });
+    const ent = await parLaPorte(p, 'Mehdi Trabelsi', '');
+    await expect.poll(() => p.evaluate(() => document.documentElement.dataset.retenu ?? ''), { timeout: 30_000 }).toBe('1');
+    expect((await fiche(jeton, ent))?.contenu.setupStarted).toBeUndefined();
+    await p.evaluate(() => { sessionStorage.setItem('essai.recharge', '1'); });
+    await p.reload();
+    await assistant(p).waitFor({ timeout: 45_000 });
+    await ecran(p, 'Où te joindre ?');
+    // Gardé cette fois ; la page suivante l'ouvre depuis le dossier, et la demande de l'onglet s'efface.
+    await expect.poll(async () => (await fiche(jeton, ent))?.contenu.setupStarted, { timeout: 15_000 }).toBe(true);
+    await p.reload();
+    await ecran(p, 'Où te joindre ?');
+    expect(await p.evaluate(() => sessionStorage.getItem('skanfact.assistant'))).toBeNull();
+    expect(erreurs).toEqual([]);
+    await p.context().close();
+  }, 120_000);
+
   it('au téléphone : aucun écran de l\'assistant ne défile de côté, tout se touche du doigt, et « Plus tard » mène au bout', async () => {
     const { jeton } = await personne('rania');
     const { p, erreurs } = await page(jeton, 390, 844);

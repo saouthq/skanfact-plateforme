@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { problemes } from '../instrument-rendu.ts';
 import { compact, teifDe } from '../teif-recu.ts';
+import { AN } from './outils-annee.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -166,7 +167,7 @@ describe('la facture électronique reçue 1.325.0 : le fichier El Fatoora du fou
     noter(`B2 achat : ${net(await p.locator('#view').innerText())}`);
     // Sa référence TTN rejoint ses notes, sous ce qu'elles disaient déjà.
     await expect.poll(async () => String((await objets()).find((x) => x.collection === 'purchases' && x.cle === 'papier')?.contenu.notes), { timeout: 15_000 })
-      .toBe('Saisie d\'après la facture papier\nRéférence TTN : TTN-2026-FA-2026-1203');
+      .toBe('Saisie d\'après la facture papier\nRéférence TTN : TTN-' + AN + '-FA-2026-1203');
     await p.screenshot({ path: path.join(PHOTOS, 'efr-1325-b2-jointe.png'), fullPage: true });
 
     // C. L'avoir : une perceuse rendue.
@@ -306,7 +307,7 @@ describe('la facture électronique reçue 1.325.0 : le fichier El Fatoora du fou
     await p.screenshot({ path: path.join(PHOTOS, 'efr-1325-f-cabinet-fa.png'), fullPage: true });
     // La feuille : chaque montant du fichier, au millime.
     const f1 = net(await feuille.innerText());
-    for (const t of ['GROSSISTE EL WAFA SARL', 'Facture FA-2026-1187', 'remise 10 % sur 85,000', 'TVA 19 % sur 815,000', '154,850', 'TVA 7 % sur 30,000', '2,100', 'Timbre fiscal', 'rien n\'est passé par l\'IA', 'réf. TTN TTN-2026-FA-2026-1187']) expect(f1).toContain(t);
+    for (const t of ['GROSSISTE EL WAFA SARL', 'Facture FA-2026-1187', 'remise 10 % sur 85,000', 'TVA 19 % sur 815,000', '154,850', 'TVA 7 % sur 30,000', '2,100', 'Timbre fiscal', 'rien n\'est passé par l\'IA', `réf. TTN TTN-${AN}-FA-2026-1187`]) expect(f1).toContain(t);
     expect(f1.replace(/[\s\u202f\u00a0]/g, '')).toContain('TotalTTC1002,950DT');
     // La fiche : le total, le timbre et les taux du fichier.
     const sans = (v: string) => v.replace(/[\s\u202f\u00a0]/g, '');
@@ -314,7 +315,7 @@ describe('la facture électronique reçue 1.325.0 : le fichier El Fatoora du fou
     expect(await p.locator('#sx-timbre').inputValue()).toBe('1,000');
     expect(await p.locator('#sx-tva').inputValue()).toBe('fichier');
     expect(net(await p.locator('#sx-tva option[value="fichier"]').innerText())).toBe('Celles du fichier : 19 % et 7 %');
-    expect(net(await p.locator('#sx-ef-ck').innerText())).toContain('Fichier signé · réf. TTN TTN-2026-FA-2026-1187');
+    expect(net(await p.locator('#sx-ef-ck').innerText())).toContain(`Fichier signé · réf. TTN TTN-${AN}-FA-2026-1187`);
     // Le total changé n'est plus celui du fichier : la fiche le dit, et n'écrit rien.
     await p.locator('#sx-ttc').fill('1000,000');
     await expect.poll(() => p.locator('#sx-refus').innerText().then(net)).toBe('Le total n\'est plus celui du fichier (1 002,950) : remets-le, ou choisis un taux.');

@@ -8,6 +8,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ageeDuCabinet, anneesDe, auxiliaireDuCabinet, jourA, numerosDe } from './outils-annee.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -59,7 +60,7 @@ describe('les clients 1.309.0 : leurs fiches et leurs comptes', () => {
   const C = ecranDeLaPlateforme('core.js') as Obj;
   const toast = async (p: Page) => net(await p.locator('#toast').innerText().catch(() => ''));
   const enc = (v: unknown): unknown => (typeof v === 'number' && !Number.isInteger(v) ? { '~n': String(v) } : Array.isArray(v) ? v.map(enc) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) : v);
-  const jourDe = (decalage: number) => new Date(Date.now() + decalage * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
+  const jourDe = jourA;
 
   it('la quincaillerie de Sousse tient ses clients : Bâtir Plus en retard au-delà de son plafond, Karim sans matricule, le café qui paie trop, l\'atelier de Marseille, l\'hôtel archivé', async () => {
     const sonia = await personne('sonia');
@@ -102,6 +103,9 @@ describe('les clients 1.309.0 : leurs fiches et leurs comptes', () => {
       expect(e.statut, JSON.stringify(e.corps)).toBe(200);
       noter('émise', f.id, nap);
     }
+
+    // Le numéro de chaque facture suit son année : les plus anciennes sont encore de l'année qui finit, au début de janvier.
+    const N = numerosDe('FAC', factures.map((f) => [f.id, f.date] as const));
 
     const cx = await contexte(mourad);
     const p = await cx.newPage();
@@ -168,7 +172,7 @@ describe('les clients 1.309.0 : leurs fiches et leurs comptes', () => {
     await fen().locator('#ok').waitFor();
     await p.locator('#modal-root [data-apres]:checked').evaluateAll((l) => l.forEach((x) => { (x as HTMLInputElement).checked = false; x.dispatchEvent(new Event('change', { bubbles: true })); }));
     await fen().locator('#ok').click();
-    await expect.poll(async () => net(await p.locator('#ed-geste').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Avoir émis sur FAC-\d{4}-002 : il diminue ce que le client doit\.$/);
+    await expect.poll(async () => net(await p.locator('#ed-geste').innerText().catch(() => '')), { timeout: 15_000 }).toBe(`Avoir émis sur ${N.f2} : il diminue ce que le client doit.`);
     await aller('#/client/c1');
     expect(await tete()).toContain('te doit 7 567,822 DT dont 5 284,646 DT en retard');
     expect(await rs()).toBe('En payant, il gardera aussi 115,200 DT de retenue à la source pour l\'État : son compte chez ton comptable porte 7 683,022 DT.');
@@ -206,13 +210,13 @@ describe('les clients 1.309.0 : leurs fiches et leurs comptes', () => {
     await fen().locator('#ok').click();
     await expect.poll(async () => net(await fen().innerText().catch(() => ''))).toContain('Le montant (520,000 DT) dépasse le reste à payer (500,800 DT).');
     await fen().getByRole('button', { name: 'Enregistrer quand même' }).click();
-    await expect.poll(() => toast(p)).toMatch(/^FAC-\d{4}-004 payée intégralement/);
+    await expect.poll(() => toast(p)).toMatch(new RegExp(`^${N.f4} payée intégralement`));
     await aller('#/clients');
     await p.locator('#list-wrap tbody tr').first().waitFor();
     await expect.poll(() => ligneDe('Café Boujaafar')).toContain('19,200 en sa faveur');
     await aller('#/client/c3');
     expect(await tete()).toContain('19,200 DT en sa faveur');
-    expect(net(await p.locator('#cf-trop').innerText())).toMatch(/^19,200 DT payés en trop sur FAC-\d{4}-004 — /);
+    expect(net(await p.locator('#cf-trop').innerText())).toMatch(new RegExp(`^19,200 DT payés en trop sur ${N.f4} — `));
     await photo('e-fiche');
 
     // F. Atelier Provence, à Marseille : ce qu'il doit dans sa devise d'abord.
@@ -230,36 +234,30 @@ describe('les clients 1.309.0 : leurs fiches et leurs comptes', () => {
     await p.locator('#list-wrap tbody tr').first().waitFor();
     expect(await noms()).not.toContain('Hôtel Marhaba');
     await aller('#/relances');
-    expect(await vue()).toMatch(/FAC-\d{4}-006 Serrures des chambres Hôtel Marhaba/);
+    expect(await vue()).toContain(`${N.f6} Serrures des chambres Hôtel Marhaba`);
 
     // H. Au Cabinet, Sonia ouvre la balance auxiliaire des clients : le compte de Bâtir Plus est celui que la fiche annonce ;
     // la balance âgée range chaque facture selon son échéance (celle à 25 jours n'est pas échue, l'hôtel passe 90 jours).
     const cxC = await contexte(sonia);
     const c = await cxC.newPage();
     c.on('pageerror', (x) => erreurs.push(`cabinet : ${x.message}`));
-    const an = jourDe(0).slice(0, 4);
-    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/balance/${an}`);
-    await c.locator('#lv-brouillard').waitFor({ timeout: 30_000 });
-    await c.locator('#lv-brouillard').check();
-    await c.locator('button').filter({ hasText: /^Balance auxiliaire$/ }).first().click();
-    const cellules = (sel: string) => c.locator(sel).evaluateAll((l) => l.map((tr) => [...tr.children].map((td) => (td.textContent || '').replace(/\s+/g, ' ').trim())));
-    await expect.poll(() => c.locator('#c-livres tbody tr').count(), { timeout: 15_000 }).toBe(4);
-    const aux = await cellules('#c-livres tbody tr');
-    expect(aux.find((r) => r[0] === 'Bâtir Plus SARL')).toEqual(['Bâtir Plus SARL', '411', '7 876,397 DT', '193,375 DT', '7 683,022 DT', '']);
-    expect(aux.find((r) => r[0] === 'Café Boujaafar')).toEqual(['Café Boujaafar', '411', '500,800 DT', '520,000 DT', '', '19,200 DT']);
+    const aux = await auxiliaireDuCabinet(c, `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`, anneesDe(...factures.map((f) => f.date), jourA()), 'clients');
+    expect(aux.tiers.sort()).toEqual(['Atelier Provence SARL', 'Bâtir Plus SARL', 'Café Boujaafar', 'Hôtel Marhaba']);
+    expect(aux.compte('Bâtir Plus SARL')).toEqual({ compte: '411', debit: 7_876_397, credit: 193_375, solde: 7_683_022 });
+    expect(aux.compte('Café Boujaafar')).toEqual({ compte: '411', debit: 500_800, credit: 520_000, solde: -19_200 });
     await c.screenshot({ path: path.join(PHOTOS, 'clients-1309-h-auxiliaire.png') });
-    await c.evaluate((h) => { location.hash = h; }, `#/dossier/${ent}/comptabilite/lettrage/${an}`);
-    const agee = c.locator('h2', { hasText: /^Ce qui reste dû, par ancienneté/ }).locator('xpath=..');
-    await agee.waitFor({ timeout: 15_000 });
-    const rangee = async (tiers: string) => (await agee.locator('tbody tr').filter({ hasText: tiers }).first().evaluate((tr) => [...tr.children].map((td) => (td.textContent || '').replace(/\s+/g, ' ').trim())));
+    const agee = await ageeDuCabinet(c, `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`, anneesDe(...factures.map((f) => f.date), jourA()), '', /^Ce qui reste dû, par ancienneté/);
     // Pas encore échu · 1 à 30 · 31 à 60 · 61 à 90 · plus de 90 · total. L'avoir d'aujourd'hui se déduit du « pas encore échu ».
     // (1.379.6) L'avoir se déduit de la tranche de SA facture : selon le jour du mois où le test tourne, elle est « pas encore
     // échue » ou « 1 à 30 jours ». Les deux partages sont justes ; le total et les tranches vides ne bougent pas.
-    const batir = await rangee('Bâtir Plus SARL');
-    expect([['2 124,555 DT', '5 558,467 DT'], ['2 317,930 DT', '5 365,092 DT']]).toContainEqual(batir.slice(1, 3));
-    expect([batir[0], ...batir.slice(3)]).toEqual(['Bâtir Plus SARL', '', '', '', '7 683,022 DT']);
-    expect(await rangee('Atelier Provence SARL')).toEqual(['Atelier Provence SARL', '2 848,505 DT', '', '', '', '', '2 848,505 DT']);
-    expect(await rangee('Hôtel Marhaba')).toEqual(['Hôtel Marhaba', '', '', '', '', '1 064,860 DT', '1 064,860 DT']);
+    if (agee.uneAnnee) {
+      const batir = agee.rangee('Bâtir Plus SARL');
+      expect([['2 124,555 DT', '5 558,467 DT'], ['2 317,930 DT', '5 365,092 DT']]).toContainEqual(batir.slice(1, 3));
+      expect([batir[0], ...batir.slice(3)]).toEqual(['Bâtir Plus SARL', '', '', '', '7 683,022 DT']);
+      expect(agee.rangee('Atelier Provence SARL')).toEqual(['Atelier Provence SARL', '2 848,505 DT', '', '', '', '', '2 848,505 DT']);
+      expect(agee.rangee('Hôtel Marhaba')).toEqual(['Hôtel Marhaba', '', '', '', '', '1 064,860 DT', '1 064,860 DT']);
+    }
+    expect(['Bâtir Plus SARL', 'Atelier Provence SARL', 'Hôtel Marhaba'].map(agee.total)).toEqual([7_683_022, 2_848_505, 1_064_860]);
     await c.screenshot({ path: path.join(PHOTOS, 'clients-1309-h-agee.png') });
     expect(erreurs).toEqual([]);
   }, 300_000);

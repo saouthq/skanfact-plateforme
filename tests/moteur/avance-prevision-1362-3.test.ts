@@ -21,11 +21,13 @@ const salaires = (d: Obj) => C.cashForecast(d, d.company, 90, JOUR, { impots: fa
 
 describe('l\'avance sur salaire dans la prévision', () => {
   const netDe = (year: number, month: number) => C.round3(C.computePayslip(base().employees[0], C.saisieDeLaFiche(base().employees[0], C.payrollSettings(base()), { year, month }), C.payrollSettings(base())).net);
-  // (1.390.388, Y17) La solidarité s'arrête avec 2026, comme au bulletin : janvier 2027 sort un net plus haut que décembre.
+  // (1.390.388, Y17 ; 1.390.421) La solidarité repasse à 1 % avec 2027, comme au bulletin : janvier sort un net plus bas que
+  // décembre.
   const net = () => netDe(2026, 12), netJanvier = () => netDe(2027, 1);
   it('sans avance, chaque mois sort le net de la fiche', () => {
-    // 1 200 × 90,32 % = 1 083,840 ; × 12 = 13 006,080 ; moins 10 % de frais professionnels : 11 705,472 ; 0,5 % / 12 = 4,877.
-    expect(C.round3(netJanvier() - net())).toBe(4.877);
+    // 1 200 × 90,32 % = 1 083,840 ; × 12 = 13 006,080 ; moins 10 % de frais professionnels : 11 705,472 ;
+    // 0,5 % / 12 = 4,877 en décembre, 1 % / 12 = 9,755 en janvier.
+    expect(C.round3(net() - netJanvier())).toBe(4.878);
     expect(salaires(base())).toEqual([['y1@2026-11', -net(), 0], ['y1@2026-12', -net(), 0], ['y1@2027-01', -netJanvier(), 0]]);
   });
   it('300 DT à 150 par mois : 150 retenus en novembre et en décembre, rien en janvier', () => {

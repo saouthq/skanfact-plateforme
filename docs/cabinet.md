@@ -1092,6 +1092,22 @@ renommée, et la liasse qui la montre.
   Cabinet »).
 - Un exercice clos (la clôture : brique 45) verrouille sa liasse depuis la brique 59 (C49).
 
+### Janvier, et les mois en retard (1.390.421, 24/12/2026)
+
+- **L'année où l'on travaille est celle du mois qui se dépose** (`anneeDuTravail`, `app-1.js`) : tout janvier, l'année finie, dont
+  décembre attend sa déclaration ; dès février, l'année neuve. La fiche, le classeur, la Comptabilité sans année dans l'adresse et
+  « L'année … » des Messages passent par elle. Lue sur l'année neuve et vide, la fiche de chaque client disait « Tout est à jour »
+  et « Par où commencer » dès le 1er janvier, décembre à déposer.
+- **La Comptabilité** s'ouvre sur l'année finie tant que décembre n'est pas déposé (et l'exercice pas clôturé), sur l'année neuve
+  ensuite. Elle attend de savoir si décembre est déposé avant de choisir.
+- **Un mois se lit dans le livre de son année, sinon dans le résumé du serveur** (`moisLuFd`) : la fiche de janvier lit les deux
+  livres (`deuxLivresFd`), et décembre resté au brouillard garde son vrai état en février.
+- **Chaque bouton qui ouvre la Comptabilité porte l'année de son mois** dans l'adresse (« Réviser décembre » ouvre 2026).
+- **Les mois en retard se nomment jusqu'à trois, puis se comptent** (`moisEnClair`, `moisTard`) : « Novembre et décembre 2026 en
+  retard », « 24 mois en retard, depuis janvier 2025 ». Un mois ou une date d'une autre année dit son année.
+
+Preuves V73ZI à V73ZY (`tests/web/cabinet-janvier-1390-421.test.ts`, `cabinet-mois-en-retard-1390-421.test.ts`).
+
 ### La liasse en fichiers (1.390.420, 24/12/2026)
 
 La liasse se dépose en fichiers XML, un par formulaire : l'actif (F6001), le passif (F6002), l'état de résultat (F6003), les flux de

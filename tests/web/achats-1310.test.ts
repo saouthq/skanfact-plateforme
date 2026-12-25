@@ -8,6 +8,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ageeDuCabinet, anneesDe, auxiliaireDuCabinet, jourA } from './outils-annee.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -216,31 +217,18 @@ describe('les achats 1.310.0 : ce qu\'on doit, ce qu\'on garde, ce que lit la co
     const cxC = await contexte(sonia);
     const c = await cxC.newPage();
     c.on('pageerror', (x) => erreurs.push(`cabinet : ${x.message}`));
-    const an = jourDe(0).slice(0, 4);
-    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/balance/${an}`);
-    await c.locator('#lv-brouillard').waitFor({ timeout: 30_000 });
-    await c.locator('#lv-brouillard').check();
-    await c.locator('button').filter({ hasText: /^Balance auxiliaire$/ }).first().click();
-    await c.waitForTimeout(1500);
-    await c.locator('select').filter({ has: c.locator('option[value="fournisseurs"]') }).first().selectOption('fournisseurs');
-    const cellules = (sel: string) => c.locator(sel).evaluateAll((l) => l.map((tr) => [...tr.children].map((td) => (td.textContent || '').replace(/\s+/g, ' ').trim())));
-    await expect.poll(async () => (await cellules('#c-livres tbody tr')).some((r) => r[0] === 'Céramique du Sahel SARL'), { timeout: 15_000 }).toBe(true);
-    const aux = await cellules('#c-livres tbody tr');
+    const aux = await auxiliaireDuCabinet(c, `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`, anneesDe(jourA(-75), jourA()), 'fournisseurs');
     // Le compte de Céramique est celui que la fiche annonce (2 157,470 DT) ; Milan, en dinars au taux de sa facture.
-    expect(aux.find((r) => r[0] === 'Céramique du Sahel SARL')).toEqual(['Céramique du Sahel SARL', '401', '8 114,610 DT', '10 272,080 DT', '', '2 157,470 DT']);
-    expect(aux.find((r) => r[0] === 'Ferramenta Milano S.r.l.')).toEqual(['Ferramenta Milano S.r.l.', '401', '0,000 DT', '4 225,000 DT', '', '4 225,000 DT']);
+    expect(aux.compte('Céramique du Sahel SARL')).toEqual({ compte: '401', debit: 8_114_610, credit: 10_272_080, solde: -2_157_470 });
+    expect(aux.compte('Ferramenta Milano S.r.l.')).toEqual({ compte: '401', debit: 0, credit: 4_225_000, solde: -4_225_000 });
     await c.screenshot({ path: path.join(PHOTOS, 'achats-1310-f-auxiliaire.png') });
     // La balance âgée des fournisseurs range chaque reste selon son échéance : la faïence (à 60 jours, reçue il y a 20 jours)
     // n'est pas échue ; l'avoir de casse, daté d'il y a 10 jours, vient en moins dans « 1 à 30 jours ».
-    await c.evaluate((h) => { location.hash = h; }, `#/dossier/${ent}/comptabilite/lettrage/${an}`);
-    await c.locator('#lv-compte').waitFor({ timeout: 15_000 });
-    await c.locator('#lv-compte').selectOption('401');
     // (1.347.0) Le compte fournisseurs se lit dans son sens : ce qu'on doit est positif, l'avoir de casse vient en moins.
-    const agee = c.locator('h2', { hasText: /^Ce qui reste à payer, par ancienneté/ }).locator('xpath=..');
-    await agee.waitFor({ timeout: 15_000 });
-    const rangee = async (tiers: string) => (await agee.locator('tbody tr').filter({ hasText: tiers }).first().evaluate((tr) => [...tr.children].map((td) => (td.textContent || '').replace(/\s+/g, ' ').trim())));
+    const agee = await ageeDuCabinet(c, `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`, anneesDe(jourA(-75), jourA()), '401', /^Ce qui reste à payer, par ancienneté/);
     // (1.378.8) L'avoir se déduit de la plus ancienne dette : la tranche dit ce qui reste vraiment dû, sans ligne négative à côté.
-    expect(await rangee('Céramique du Sahel SARL')).toEqual(['Céramique du Sahel SARL', '2 157,470 DT', '', '', '', '', '2 157,470 DT']);
+    if (agee.uneAnnee) expect(agee.rangee('Céramique du Sahel SARL')).toEqual(['Céramique du Sahel SARL', '2 157,470 DT', '', '', '', '', '2 157,470 DT']);
+    expect(agee.total('Céramique du Sahel SARL')).toBe(2_157_470);
     await c.screenshot({ path: path.join(PHOTOS, 'achats-1310-g-agee.png') });
     expect(erreurs).toEqual([]);
   }, 300_000);

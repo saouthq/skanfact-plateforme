@@ -12,6 +12,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { choisirLe31 } from './outils-annee.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -118,6 +119,7 @@ describe('les commandes fournisseurs 1.320.0 : la droguerie reçoit sans facture
       await plusTard(p);
       await p.locator('#st-tabs button[data-tab="inventaire"]').click();
       await p.locator('#etat-comptable').waitFor({ timeout: 15_000 });
+      await choisirLe31(p.locator('#etat-comptable'), 2025);
     };
     const etatsEnvoyes = async () => (await objets()).filter((o) => o.collection === 'etatsStock').map((o) => o.contenu as Obj);
     const nombre = (v: unknown) => (v && typeof v === 'object' ? Number((v as Obj)['~n']) : Number(v));
@@ -126,7 +128,7 @@ describe('les commandes fournisseurs 1.320.0 : la droguerie reçoit sans facture
     // facture à cette date : les 30 pots du 28 (leur facture est du 8 janvier) et les 12 brosses du 30 ; pas les 10 pots du
     // 15, que la facture du 20 décembre couvre.
     await ouvrirInventaire();
-    expect(net(await p.locator('#etat-resume').innerText())).toBe('1 article en stock, 4 814,009 DT au coût moyen');
+    await expect.poll(async () => net(await p.locator('#etat-resume').innerText())).toBe('1 article en stock, 4 814,009 DT au coût moyen');
     expect(net(await p.locator('#etat-sans-facture').innerText())).toBe('Reçu sans facture à cette date : 2 réceptions, 1 949,850 DT HT (BR-2025-002 de Grossiste Sfax, '
       + 'BR-2025-003 de Quincaillerie du Nord). La marchandise est dans ton stock, sa facture n\'est pas encore arrivée : ton comptable la passe en facture non parvenue. Elle part avec l\'état.');
     await p.screenshot({ path: path.join(PHOTOS, 'commandes-1320-a-carte.png'), fullPage: true });
@@ -143,7 +145,7 @@ describe('les commandes fournisseurs 1.320.0 : la droguerie reçoit sans facture
       ch('purchases', 'p4', 3, facture('p4', 'QN-2025-77', '2025-12-31', 'f2', 'r3', brosses, false)),
     ] })).statut).toBe(200);
     await ouvrirInventaire();
-    expect(net(await p.locator('#etat-deja').innerText())).toBe(`Envoyé le ${auj} avec 1 949,850 DT HT reçus sans facture : ce qui est reçu sans facture à cette date a changé depuis. `
+    await expect.poll(async () => net(await p.locator('#etat-deja').innerText().catch(() => ''))).toBe(`Envoyé le ${auj} avec 1 949,850 DT HT reçus sans facture : ce qui est reçu sans facture à cette date a changé depuis. `
       + 'Renvoie-le pour que ton comptable ait le bon.');
     expect(net(await p.locator('#etat-sans-facture').innerText())).toContain('1 réception, 1 897,350 DT HT (BR-2025-002 de Grossiste Sfax)');
     expect(net(await p.locator('#etat-envoyer').innerText())).toBe('Renvoyer l\'état du 31/12/2025');
@@ -159,6 +161,7 @@ describe('les commandes fournisseurs 1.320.0 : la droguerie reçoit sans facture
     await t.locator('#st-tabs button[data-tab="inventaire"]').waitFor({ timeout: 20_000 });
     await plusTard(t);
     await t.locator('#st-tabs button[data-tab="inventaire"]').click();
+    await choisirLe31(t.locator('#etat-comptable'), 2025);
     await t.locator('#etat-sans-facture').waitFor({ timeout: 15_000 });
     expect(await t.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await t.screenshot({ path: path.join(PHOTOS, 'commandes-1320-b-telephone.png'), fullPage: true });

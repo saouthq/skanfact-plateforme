@@ -83,8 +83,11 @@ marché : tout ce qui n'a pas été lu à la source se reformule prudemment.
 **Ce qu'on sait** (Rapporté) :
 - l'article 53 de la loi de finances 2026 étend l'obligation à **tous les prestataires de
   services**, depuis le 1er janvier 2026 ; plus de 380 000 professionnels seraient concernés ;
-- l'amende serait de **100 à 500 DT par facture papier** émise en infraction, plafonnée à
-  **50 000 DT par an** ;
+- l'amende est de **100 à 500 DT par facture papier** émise en infraction, plafonnée à **50 000 DT**
+  pour l'ensemble des factures constatées (LF 2025, art. 71, § 1). **Lu le 24/12/2026** : la loi de
+  finances 2027 (loi n° 2026-22 du 10/12/2026, art. 69) ne l'applique qu'à partir du **1er janvier
+  2028**, comme celle du transport avec une facture papier (§ 3) ; elle devait l'être depuis le
+  1er juillet 2025. L'obligation, elle, ne bouge pas : seule l'amende est repoussée ;
 - le parcours : fichier XML **TEIF**, signé en **XAdES**, envoyé à la TTN par **service web (SOAP)**
   ou par SFTP ; la TTN rend un **accusé** (ou un refus motivé), un identifiant unique, sa propre
   signature et un **QR code**. **Sans cet accusé, la facture n'a pas de valeur fiscale** ;
@@ -276,6 +279,26 @@ motif d'exonération par ligne à 0 % (`e-facture-controle.md`).
 Les barèmes (IRPP, CNSS, TFP, FOPROLOS, SMIG) changent avec les lois de finances et les décrets. Ils
 vivent en **règles datées** (`01` R11) : une loi nouvelle ajoute des lignes, elle ne réécrit jamais
 une paie passée. **À VÉRIFIER** chaque année avec un comptable (§ 7).
+
+### 3.11 La loi de finances 2027, article par article
+
+Loi n° 2026-22 du 10/12/2026, JORT n° 118 du 11/12/2026, **lue le 24/12/2026** dans sa version officielle (en arabe). En
+vigueur le 1er janvier 2027. Ce qui touche nos clients, et ce que SkanFact en fait :
+
+| Article | Ce qu'il change | Dans SkanFact |
+|---|---|---|
+| (rien ne prolonge le 0,5 %) | La contribution sociale de solidarité revient à **1 %** sur les salaires, sauf sous 5 000 DT d'imposable par an | Fait (1.390.421) : le bulletin prend le taux de son mois, `docs/paie.md` |
+| 24 | Ce qu'on paie à un **auto-entrepreneur** pour son activité déclarée n'a plus de **retenue à la source** | Dit dans l'aide de la fiche fournisseur ; la retenue reste au choix de la personne |
+| 66 | **TVA à 7 %** pour les avocats, notaires, huissiers de justice et experts judiciaires | Dit dans l'aide de la TVA ; le taux d'une ligne se choisit déjà |
+| 69 | Les **amendes** de la facture papier (LF 2025, art. 71, § 1 et 3) attendent le **1er janvier 2028** | § 3.1 ; aucun écran n'en parle |
+| 70 | La formation se déduit de la TFP des mois suivants, dès **2028** | Rien avant 2028 (un décret doit en fixer les conditions) |
+| 77 | Les livreurs de ventes en ligne et les plateformes déclarent leurs vendeurs, chaque semestre | Rien : SkanFact n'est ni l'un ni l'autre ; un client livreur peut le demander |
+| 80 | Les terminaux de paiement par carte sont exonérés de TVA et de droits de douane | Rien : le taux d'un achat se lit sur sa facture |
+| 82 | Pénalités de contrôle et de retard **abandonnées** si l'impôt dû est payé, ou son échéancier commencé, avant le **30 juin 2027** | Utile au Cabinet : une idée à proposer à Skander |
+| 84 | Les pénalités de retard du **RNE** abandonnées pour qui se met à jour du 1er janvier au 30 juin 2027 | Pareil |
+
+Rien ne change dans le barème de l'impôt sur le revenu, l'impôt sur les sociétés, le timbre de facture, le seuil de la
+retenue, la FODEC ni la CNSS. **À VÉRIFIER** avec un comptable : le salaire de décembre 2026 **payé en janvier** (0,5 ou 1 %).
 
 ---
 

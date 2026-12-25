@@ -128,7 +128,7 @@ describe('le classeur du dossier au Cabinet, à la souris', () => {
     await expect.poll(() => ap.innerText().catch(() => '')).toMatch(/L'écriture FA-0914, au brouillard[\s\S]*601[\s\S]*1\s551,428[\s\S]*4366[\s\S]*294,772/i);
     expect(await ligne.getAttribute('class')).toMatch(/\bici\b/);
     expect(await ap.innerText()).toMatch(/Elle compte dans la déclaration de septembre/);
-    expect(await ap.getByRole('link', { name: 'Ouvrir dans les écritures' }).getAttribute('href')).toBe(`#/dossier/${boulangerie}/comptabilite/saisie`);
+    expect(await ap.getByRole('link', { name: 'Ouvrir dans les écritures' }).getAttribute('href')).toBe(`#/dossier/${boulangerie}/comptabilite/saisie/2026`);
     // La recherche : ce qui se trouve (un fournisseur), et ce qui ne se trouve pas ; aucun lien de l'arbre ne reste surligné.
     await p.locator('#cl-q').fill('minoterie');
     await expect.poll(() => p.locator('.cl-res-t').first().innerText()).toMatch(/« minoterie » dans tout le dossier\s+1 pièce, sur 2026/);

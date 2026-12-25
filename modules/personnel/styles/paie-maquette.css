@@ -1172,6 +1172,9 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 #modal-root .pm .modal table.mini.lu td { padding: 9px 8px; border-bottom: 1px solid var(--trait); vertical-align: top; }
 #modal-root .pm .modal table.mini.lu tbody tr:last-child td { border-bottom: 0; }
 #modal-root .pm .modal table.mini.lu tfoot td { border-top: 1px solid var(--trait-fort); border-bottom: 0; font-weight: 600; }
+/* (1.390.421) La ligne sous le solde d'un congé garde sa place : en janvier, « Il prendrait 1 jour de plus… » descendait le
+   bouton de 15 px quand on changeait la nature. */
+#lf-hint .lf-note { display: block; min-height: 1lh; }
 /* Le pied d'une fenêtre : « Annuler » (ou « Fermer ») à gauche, les gestes à droite, le principal au bout (la maquette). */
 .pm .modal.fen .modal-actions > [data-close]:first-child, .pm .modal.fen .modal-actions > .oblig-note + [data-close] { margin-inline-end: auto; }
 .pm .modal.fen .regle, .pm .modal.fen p.regle { font-size: 13px; color: var(--gris); margin: 12px 0 0; display: block; }

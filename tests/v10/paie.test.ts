@@ -34,7 +34,7 @@ type Calcul10 = Record<string, unknown>;
 type Bulletin10 = Saisie10 & { id: string; employeeId: string; year: number; month: number; computed: Calcul10; paidDate?: string; [k: string]: unknown };
 // L'écran de la PLATEFORME (la v10 et ses adaptations : un bulletin y fige son barème), et la v10 telle
 // qu'elle est (le banc), pour ce qu'elle dit d'un dossier entier.
-const ecran = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: Salarie10, i: Saisie10, s: Reglages) => Calcul10; baremesPaie: (r: Reglages) => Reglages };
+const ecran = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: Salarie10, i: Saisie10, s: Reglages) => Calcul10; baremesPaie: (r: Reglages) => Reglages; tauxSolidarite: (regle: unknown, a: number, m: number) => number };
 const banc = exiger('../../banc/v10/compta.js') as { computePayslip: (e: Salarie10, i: Saisie10, s: Reglages) => Calcul10 };
 const core = exiger('../../banc/v10/core.js') as {
   payrollSettings: (d: unknown) => Reglages;
@@ -129,14 +129,18 @@ describe('la paie du dossier v10, tenue par le serveur', () => {
     const d = demo.buildDemoData({ ...core.DEFAULT_COMPANY }, '2026-09-28') as unknown as { employees: Salarie10[]; payslips: Bulletin10[] };
     const reglages = core.payrollSettings(d);
     // L'écran de la plateforme calcule chaque bulletin comme la v10 (ses montants n'ont pas bougé d'un
-    // millime), et fige en plus le barème et la situation qui l'ont calculé.
+    // millime), et fige en plus le barème et la situation qui l'ont calculé. Une chose a changé, la solidarité (1.390.421) :
+    // la v10 prenait le même taux tous les mois, la plateforme prend celui de la loi, et rien jusqu'à 5 000 DT par an.
+    let exoneres = 0;
     for (const p of d.payslips) {
       const s = d.employees.find((x) => x.id === p.employeeId) as Salarie10;
-      const avant = banc.computePayslip(s, p, reglages);
+      const avant = banc.computePayslip(s, p, { ...reglages, solidarity: ecran.tauxSolidarite(reglages.solidarity, p.year, p.month) });
+      if (Number(avant.annualTaxable) <= 5000) { exoneres++; avant.net = Math.round((Number(avant.net) + Number(avant.css)) * 1000) / 1000; avant.css = 0; }
       p.computed = ecran.computePayslip(s, p, reglages);
       for (const [, a] of MONTANTS) expect(p.computed[a], `${p.id} ${a}`).toBe(avant[a]);
       expect(p.computed.bareme).toBeTruthy();
     }
+    expect(exoneres).toBeLessThan(d.payslips.length / 2);
     expect((await e.envoyer('employees', d.employees.map((s) => [s.id, s]))).statut).toBe(200);
     const envoi = await e.envoyer('payslips', d.payslips.map((p) => [p.id, p]));
     expect(envoi.statut, JSON.stringify(envoi.corps)).toBe(200);
@@ -305,26 +309,37 @@ describe('la paie du dossier v10, tenue par le serveur', () => {
     expect((await admin.query(`select count(*)::int n from socle.dossier_v10 where entreprise = $1 and collection = 'payslips'`, [e.ent])).rows[0].n).toBe(0);
   });
 
-  // 1.266.3 (cadrage 16 § 10.1, point 1 ; docs/paie.md, « Les corrections urgentes du Personnel ») : la CSS de 0,5 % ne vaut
-  // que pour 2026 (À VÉRIFIER). L'écran et le serveur lisent la même règle datée ; un poste resté sur l'ancien calcul (un
-  // bulletin de 2027 qui la retient) est refusé, avec le geste qui débloque.
-  it('la CSS s\'arrête avec sa règle : décembre 2026 la retient, janvier 2027 non, au même millime à l\'écran et au serveur ; un bulletin de 2027 qui la retient encore est refusé', async () => {
+  // 1.266.3, puis 1.390.421 (cadrage 16 § 10.1, point 1 ; docs/paie.md) : la solidarité est datée, 0,5 % jusqu'en décembre
+  // 2026, 1 % à partir de janvier 2027, et rien jusqu'à 5 000 DT d'imposable par an. L'écran et le serveur tombent au même
+  // millime. Une page ouverte avant cette version ne la retenait pas en 2027 : son bulletin est refusé, avec le geste qui
+  // débloque ; celui déjà enregistré ainsi se garde, et se paie, sans changer.
+  it('la solidarité de son mois, au même millime à l\'écran et au serveur ; un nouveau bulletin de 2027 qui ne la connaît pas encore est refusé, celui d\'avant se garde', async () => {
     const e = await essai();
-    const s = salarie('s1');
-    await e.envoyer('employees', [['s1', s]]);
+    const s = salarie('s1'), l = salarie('l1', { name: 'Latifa Ayari', headOfFamily: false, children: 0, grossSalary: 510 });
+    await e.envoyer('employees', [['s1', s], ['l1', l]]);
     const prime = { bonuses: [{ label: 'Rendement', amount: 150.555, taxable: true }] };
-    const b12 = bulletin('b12', s, 2026, 12, prime), b01 = bulletin('b01', s, 2027, 1, prime);
-    expect((await e.envoyer('payslips', [['b12', b12], ['b01', b01]])).statut).toBe(200);
+    const b12 = bulletin('b12', s, 2026, 12, prime), b01 = bulletin('b01', s, 2027, 1, prime), bl = bulletin('bl', l, 2027, 1);
+    expect((await e.envoyer('payslips', [['b12', b12], ['b01', b01], ['bl', bl]])).statut).toBe(200);
     expect(await e.lire('b12')).toMatchObject({ montants: { css: '5.421', net: '1120.386' }, bareme: { solidarite: '0.5000' } });
-    expect(await e.lire('b01')).toMatchObject({ montants: { css: '0.000', net: '1125.807', irpp: '125.235', coutEmployeur: '1668.655' }, bareme: { solidarite: '0.0000' } });
-    // Un poste resté sur l'ancien calcul : le bulletin de février 2027 calculé sans son mois retient la CSS.
-    const i = { gross: s.grossSalary ?? 0, workedDays: 26, absentDays: 0, bonuses: prime.bonuses, deductions: [] };
-    const ancien = { ...bulletin('b02', s, 2027, 2, prime), computed: ecran.computePayslip(s, i, REGLAGES) };
-    expect(ancien.computed.css).toBe(5.421);
+    expect(await e.lire('b01')).toMatchObject({ montants: { css: '10.843', net: '1114.964', irpp: '125.235', coutEmployeur: '1668.655' }, bareme: { solidarite: '1.0000', seuilSolidarite: '5000.000' } });
+    expect([bl.computed.annualTaxable, bl.computed.net]).toEqual([4974.826, 460.632]);
+    expect(await e.lire('bl')).toMatchObject({ montants: { css: '0.000', net: '460.632' } });
+    // Le calcul d'une page ouverte avant cette version : solidarité 0, et sa raison d'alors.
+    const sansElle = (b: Bulletin10): Bulletin10 => {
+      const bareme = Object.fromEntries(Object.entries(b.computed.bareme as Reglages).filter(([k]) => k !== 'solidariteSeuil'));
+      return { ...b, computed: { ...b.computed, css: 0, cssFinie: '2026-12-31', net: 1125.807, bareme: { ...bareme, solidarity: 0 } } };
+    };
+    const ancien = sansElle(bulletin('b02', s, 2027, 2, prime));
     const r = await e.envoyer('payslips', [['b02', ancien]]);
     expect(r.statut).toBe(403);
-    expect(r.corps.motif).toBe('Le bulletin de Sonia Trabelsi (02/2027) retient une contribution sociale de solidarité alors que sa règle s\'arrête le 31/12/2026 : recharge la page, puis ouvre ce bulletin et enregistre-le à nouveau (il se recalcule sans elle). Rien n\'a été enregistré.');
-    expect((await admin.query('select count(*)::int n from paie.bulletin where entreprise = $1', [e.ent])).rows[0].n).toBe(2);
+    expect(r.corps.motif).toBe('Le bulletin de Sonia Trabelsi (02/2027) est calculé sans la contribution sociale de solidarité de 2027, que cette page ne connaît pas encore : recharge la page, puis enregistre-le à nouveau (il se recalcule avec elle). Rien n\'a été enregistré.');
+    expect((await admin.query('select count(*)::int n from paie.bulletin where entreprise = $1', [e.ent])).rows[0].n).toBe(3);
+    // Celui que la version d'avant avait déjà enregistré ainsi se marque payé sans se recalculer.
+    const garde = sansElle(b01);
+    await admin.query(`update socle.dossier_v10 set contenu = $2 where entreprise = $1 and collection = 'payslips' and cle = 'b01'`, [e.ent, JSON.stringify(encoder(garde))]);
+    const paye = await e.envoyer('payslips', [['b01', { ...garde, paidDate: '2027-02-01' }]]);
+    expect(paye.statut, JSON.stringify(paye.corps)).toBe(200);
+    expect(await e.lire('b01')).toMatchObject({ montants: { css: '0.000', net: '1125.807' } });
   });
 
   // 1.266.4 (cadrage 16 § 10.1, point 7 ; 04 § 5.1 et § 6 ; docs/paie.md, « Les corrections urgentes du Personnel ») : la

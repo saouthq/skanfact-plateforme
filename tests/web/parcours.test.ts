@@ -25,7 +25,7 @@ import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import * as jsqr from 'jsqr';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
-import { choisirLeMoisDePaie } from './outils-annee.ts';
+import { AN, choisirLeMoisDePaie } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -181,20 +181,20 @@ describe('le parcours, à la souris', () => {
     // Émettre : la v10 demande d'abord ; le serveur numérote dans la série de l'entreprise.
     await p.locator('#issue').click();
     await p.locator('#modal-root #ok').click();
-    await pageV10(p, /FAC-2026-001/);
+    await pageV10(p, new RegExp(`FAC-${AN}-001`));
     const piece = (await admin.query(`select numero_texte, statut, net_a_payer::text net from ventes.piece where entreprise = $1`, [ent])).rows;
-    expect(piece).toEqual([{ numero_texte: 'FAC-2026-001', statut: 'emise', net: '8586' }]);
+    expect(piece).toEqual([{ numero_texte: `FAC-${AN}-001`, statut: 'emise', net: '8586' }]);
     await p.screenshot({ path: path.join(PHOTOS, 'parcours-3-emise.png') });
 
     // Recharger : la facture émise est toujours là, avec son numéro, dans la liste des factures.
     await p.waitForTimeout(600);
     await p.reload();
-    await pageV10(p, /FAC-2026-001/);
+    await pageV10(p, new RegExp(`FAC-${AN}-001`));
     await plusTard(p);
     await p.locator('#nav a[data-route="factures"]').click();
     await pageV10(p, /Factures/);
     await plusTard(p);
-    await expect.poll(() => p.locator('#view').innerText()).toMatch(/FAC-2026-001[\s\S]*Boulangerie Ennour/);
+    await expect.poll(() => p.locator('#view').innerText()).toMatch(new RegExp(`FAC-${AN}-001[\\s\\S]*Boulangerie Ennour`));
     await p.screenshot({ path: path.join(PHOTOS, 'parcours-4-liste.png') });
 
     // Paramètres → Ton compte : ce serveur n'envoie pas d'e-mails, le mot de passe suffit ; une application
@@ -325,7 +325,7 @@ describe('le parcours, à la souris', () => {
     await q.locator('.sb-onglets [data-tel="plus"]').click();
     await q.locator('.sb-plus a[href="#/factures"]').click();
     await pageV10(q, /Factures/);
-    await expect.poll(() => q.locator('#view').innerText()).toContain('FAC-2026-001');
+    await expect.poll(() => q.locator('#view').innerText()).toContain(`FAC-${AN}-001`);
     await q.screenshot({ path: path.join(PHOTOS, 'parcours-5-telephone.png') });
     expect(erreurs).toEqual([]);
   }, 180_000);
@@ -523,7 +523,7 @@ describe('le parcours, à la souris', () => {
     await expect.poll(async () => (await p.locator('#totals').innerText()).replace(/\s+/g, ' ')).toMatch(/1 073,190/);
     await p.locator('#issue').click();
     await p.locator('#modal-root #ok').click();
-    await pageV10(p, /FAC-2026-001/);
+    await pageV10(p, new RegExp(`FAC-${AN}-001`));
     await plusTard(p);
     // Plus de « Marquer annulée… » : une facture émise se corrige par un avoir.
     expect(await p.getByRole('button', { name: /Marquer annulée/ }).count()).toBe(0);
@@ -549,17 +549,17 @@ describe('le parcours, à la souris', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'avoir-editeur.png') });
     await p.locator('#issue').click();
     await p.locator('#modal-root #ok').click();
-    await pageV10(p, /AVO-2026-001/);
+    await pageV10(p, new RegExp(`AVO-${AN}-001`));
     const avoir = (await admin.query(`select a.numero_texte, a.net_a_payer, f.numero_texte facture from ventes.piece a join ventes.piece f on f.id = a.corrige where a.entreprise = $1 and a.type = 'avoir'`, [qui.essai])).rows;
-    expect(avoir).toEqual([{ numero_texte: 'AVO-2026-001', net_a_payer: 536095n, facture: 'FAC-2026-001' }]);
+    expect(avoir).toEqual([{ numero_texte: `AVO-${AN}-001`, net_a_payer: 536095n, facture: `FAC-${AN}-001` }]);
     await p.screenshot({ path: path.join(PHOTOS, 'avoir-emis.png') });
 
     // Deux chemins, un chiffre : ce que l'écran de la v10 dit rester dû est ce que le serveur calcule.
-    const ecran = await p.evaluate(() => {
+    const ecran = await p.evaluate((numero) => {
       const w = window as unknown as { __data: { documents: { type: string; number: string }[]; company: unknown }; SkanCore: { invoiceBalance: (d: unknown, data: unknown, c: unknown) => { remaining: number } } };
-      const f = w.__data.documents.find((d) => d.type === 'facture' && d.number === 'FAC-2026-001');
+      const f = w.__data.documents.find((d) => d.type === 'facture' && d.number === numero);
       return w.SkanCore.invoiceBalance(f, w.__data, w.__data.company).remaining.toFixed(3);
-    });
+    }, `FAC-${AN}-001`);
     const piece = String((await admin.query(`select id from ventes.piece where entreprise = $1 and type = 'facture'`, [qui.essai])).rows[0].id);
     const serveur = (await qui.api('GET', `/entreprises/${qui.essai}/ventes/${piece}`, qui.jeton)).suivi as { reste: string; statut: string };
     // 1 073,190 − 300,000 − 536,095 = 237,095.
@@ -808,8 +808,9 @@ describe('le parcours, à la souris', () => {
     await expect.poll(async () => (await fiche())?.primes?.map((x: { label: string; amount: number; parJour: boolean }) => [x.label, x.amount, x.parJour]))
       .toEqual([['Prime de présence', 30, true], ['Prime de transport', 50, true]]);
     // La liste des salariés estime le net avec les primes : 692 de brut, CNSS 66,986, IRPP 21,877, et 2,813 de solidarité
-    // jusqu'à la fin de 2026 (1.390.388 : l'estimation suit la règle du bulletin, au mois du jour).
-    const netEstime = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }) <= '2026-12-31' ? '600,324' : '603,137';
+    // jusqu'à la fin de 2026, 5,625 à partir de 2027 (1.390.388 : l'estimation suit la règle du bulletin, au mois du jour ;
+    // 1.390.421 : la contribution de solidarité passe à 1 %).
+    const netEstime = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }) <= '2026-12-31' ? '600,324' : '597,512';
     await expect.poll(() => p.locator('#p-body tr[data-eid]').first().innerText()).toContain(netEstime);
     // Et le brut dit ses primes, que le net estimé compte.
     expect(await p.locator('#p-body tr[data-eid]').first().innerText()).toMatch(/\+ 80,000 de primes/);
@@ -855,17 +856,15 @@ describe('le parcours, à la souris', () => {
     expect(await p.locator('#rf-2026').count()).toBe(0);
     await p.locator('#rf input[name=cnssEmployee]').fill('9.18');
     await p.locator('#rf input[name=cnssEmployer]').fill('16.57');
-    await p.locator('#rf input[name=solidarity]').fill('1');
     await p.locator('#rf-save').click();
     await p.locator('#p-tabs button[data-tab=bulletins]').click();
     await p.locator('#p-sous [data-sous="bulletins"]').click(); // (1.267.0) « Le mois » s'ouvre sur son étape en cours
-    await expect.poll(() => p.locator('#p-2026').innerText()).toMatch(/Tes barèmes gardent des taux d'avant 2026 \(CNSS salarié 9,18\s%, CNSS employeur 16,57\s%, solidarité 1\s%\)/);
+    await expect.poll(() => p.locator('#p-2026').innerText()).toMatch(/Tes barèmes gardent des taux d'avant 2026 \(CNSS salarié 9,18\s%, CNSS employeur 16,57\s%\)/);
     await p.locator('#p-2026-voir').click();
     await expect.poll(() => p.locator('#p-tabs button.active').getAttribute('data-tab')).toBe('baremes');
-    await expect.poll(() => p.locator('#rf-2026').innerText()).toMatch(/CNSS salarié 9,18\s% au lieu de 9,68\s%, CNSS employeur 16,57\s% au lieu de 17,07\s%, solidarité 1\s% au lieu de 0,5\s%/);
+    await expect.poll(() => p.locator('#rf-2026').innerText()).toMatch(/CNSS salarié 9,18\s% au lieu de 9,68\s%, CNSS employeur 16,57\s% au lieu de 17,07\s%/);
     await p.locator('#rf-2026-prendre').click();
     expect(await p.locator('#rf input[name=cnssEmployee]').inputValue()).toBe('9.68');
-    expect(await p.locator('#rf input[name=solidarity]').inputValue()).toBe('0.5');
     // Rien n'est gardé avant « Enregistrer les barèmes ».
     expect((await admin.query(`select contenu->'cnssEmployee'->>'~n' c from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'payrollSettings'`, [qui.essai])).rows[0]?.c).toBe('9.18');
     await p.locator('#rf-save').click();

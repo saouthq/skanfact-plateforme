@@ -22,9 +22,6 @@ import { aVraimentChange, canonique, estJour, estObjet, exact, nombreEnTexte, ob
 import { codeDeLEcran, commeLaV10 } from './teif.ts';
 import './textes.ts';
 
-// (1.266.3) Les règles datées de la paie, les MÊMES que l'écran (cadrage 16 § 10.1, point 1) : lues dans son moteur.
-const Regles = () => codeDeLEcran<{ cssPoseePour: (annee: number, mois: number) => boolean; CSS_JUSQU_AU: string }>('compta.js');
-
 const TAUX_MAX = 1_000_000n;          // un taux à quatre décimales : 100 % = 1 000 000
 // Un montant plus grand ne tiendrait plus exactement dans un nombre JSON (la base garde le barème en JSON).
 const MONTANT_MAX = 10n ** 15n;
@@ -78,17 +75,19 @@ function lireBareme(b: Json): BaremePaie | null {
   const tranches = Array.isArray(b.brackets)
     ? b.brackets.map((x) => (estObjet(x) ? { jusqua: x.upTo === null ? null : montant(x.upTo), taux: taux(x.rate), infinie: x.upTo === null } : null))
     : [];
-  const enfantsMax = exact(b.maxChildren ?? 0, 0);
+  const enfantsMax = exact(b.maxChildren ?? 0, 0), seuil = montant(b.solidariteSeuil);
   const lu = {
     cnssSalarie: taux(b.cnssEmployee), cnssEmployeur: taux(b.cnssEmployer), accidentTravail: taux(b.accidentRate),
     tfp: taux(b.tfpRate), foprolos: taux(b.foprolosRate), solidarite: taux(b.solidarity), fraisPro: taux(b.proRate),
     plafondFraisPro: montant(b.proCap), chefDeFamille: montant(b.headOfFamily), parEnfant: montant(b.perChild),
   };
-  if (Object.values(lu).some((x) => x === null) || enfantsMax === null || enfantsMax < 0n || enfantsMax > 99n) return null;
+  if (Object.values(lu).some((x) => x === null) || seuil === null || enfantsMax === null || enfantsMax < 0n || enfantsMax > 99n) return null;
   if (tranches.some((x) => x === null || x.taux === null || (!x.infinie && x.jusqua === null))) return null;
   return {
     ...(lu as { [k in keyof typeof lu]: bigint }), enfantsMax: Number(enfantsMax),
     tranches: tranches.map((x) => ({ jusqua: x?.jusqua ?? null, taux: x?.taux ?? 0n })),
+    // (1.390.421) Un barème figé avant le seuil de la solidarité n'en a pas : il reste lu tel qu'il a été gardé.
+    ...(seuil > 0n ? { seuilSolidarite: seuil } : {}),
     ...(b.sansIrpp === true ? { sansIrpp: true } : {}),
   };
 }
@@ -126,10 +125,6 @@ async function lireBulletin(tx: Transaction, entreprise: string, utilisateur: st
   if (!estObjet(fige) || !estObjet(sit)) throw new Refus('v10.bulletin_sans_bareme', { valeurs: { salarie: nom, periode } });
   const bareme = lireBareme(fige);
   if (!bareme) throw new Refus('v10.bulletin_bareme', { valeurs: { salarie: nom, periode } });
-  // (1.266.3) La CSS s'arrête avec sa règle : un poste resté sur l'ancien calcul enverrait un bulletin de 2027 qui la retient.
-  if (bareme.solidarite > 0n && !Regles().cssPoseePour(annee, mois)) {
-    throw new Refus('v10.bulletin_css_finie', { valeurs: { salarie: nom, periode, fin: Regles().CSS_JUSQU_AU.split('-').reverse().join('/') } });
-  }
 
   // La saisie telle que le calcul l'a prise (arrondie au millime par la v10).
   // (1.274.0, audit du 04/11/2026, G07) Une prime peut être négative : la régularisation d'un trop-perçu sur un mois
@@ -185,7 +180,7 @@ async function lireBulletin(tx: Transaction, entreprise: string, utilisateur: st
 }
 
 // (1.390.91, revue du 30/11, BACK-2) Le barème que l'entreprise applique aujourd'hui à CE salarié : ses réglages de paie
-// (`_racine/payrollSettings`), le régime de son contrat et la fin de la CSS — calculé par le moteur de l'écran lui-même.
+// (`_racine/payrollSettings`), le régime de son contrat et la solidarité du mois — calculé par le moteur de l'écran lui-même.
 // Le serveur croyait le barème que le poste lui envoyait : un bulletin sans CNSS ni impôt était gardé, et la déclaration
 // CNSS disait 0.
 type Coeur = { payrollSettings: (d: unknown) => unknown; computePayslip: (e: unknown, i: unknown, s: unknown) => { bareme?: unknown } };
@@ -218,6 +213,12 @@ const baremeFige = (q: unknown) => {
 async function tenirBulletin(tx: Transaction, entreprise: string, utilisateur: string, cle: string, p: Json, avant: unknown = null): Promise<void> {
   const db = requetes(tx);
   const b = await lireBulletin(tx, entreprise, utilisateur, p);
+  // (1.390.421) Un poste resté sur une version d'avant la loi de finances 2027 calcule janvier sans solidarité et le note
+  // (`cssFinie`) : son bulletin est refusé, avec le geste qui débloque. Un ancien bulletin qu'on paie seulement passe.
+  const calculDe = (x: unknown) => (estObjet(x) && estObjet(x.computed) ? x.computed : null), calcule = calculDe(p);
+  if (calcule?.cssFinie && canonique(calcule) !== canonique(calculDe(avant))) {
+    throw new Refus('v10.bulletin_css_finie', { valeurs: { salarie: b.salarie.nom, periode: `${String(b.mois).padStart(2, '0')}/${b.annee}` } });
+  }
   // Un barème qui change (un bulletin nouveau, ou recalculé) ne peut pas OUBLIER ce que l'entreprise applique : la CNSS
   // (salarié, employeur) et l'impôt. Les autres écarts passent — les taux d'un mois passé ont pu être autres, et le
   // serveur ne garde pas leur histoire. Un bulletin qui garde son barème figé (5.0.0) passe tel quel.

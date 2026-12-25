@@ -166,6 +166,8 @@ describe('les Marges 1.300.0 : l\'électricien et ses trois chantiers', () => {
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/marges`);
     await p.locator('#mg-body tr[data-pid]').first().waitFor({ timeout: 10_000 });
     await p.locator('#mg-tabs [data-tab="analyse"]').click();
+    // Ses chantiers sont de 2026 : l'année se choisit, l'analyse s'ouvre sur celle d'aujourd'hui.
+    await p.locator('#mg-year').selectOption('2026');
     await p.locator('#mg-body tr[data-cl="c3"]').waitFor({ timeout: 10_000 });
     expect(net(await p.locator('#mg-body tr[data-cl="c3"]').innerText())).toBe('LS Lac Services 7 890,000 0,000 7 890,000 —');
     // ── 4. Le seuil : sans charge fixe notée, il ne prétend pas être dépassé.

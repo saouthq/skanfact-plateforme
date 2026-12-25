@@ -10,6 +10,7 @@ import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 import { jour, monterTelephone, net, ORDINATEUR, photo } from './outils-telephone.ts';
+import { choisirLeMoisDePaie } from './outils-annee.ts';
 
 type Banc = Awaited<ReturnType<typeof monterTelephone>>;
 type Compta = { computePayslip: (e: unknown, i: unknown, s: unknown) => { net: number }; baremesPaie: (x: unknown) => unknown };
@@ -60,7 +61,7 @@ describe('1.390.394 : ce que le cabinet reçoit suit son mandat', () => {
   const annuler = async (p: Page) => {
     await p.evaluate(() => { location.hash = '#/paie'; });
     await p.locator('#p-tabs [data-tab="bulletins"]').click({ timeout: 20_000 });
-    await p.locator(`#p-mois [data-p-mois="${mois}"]`).click();
+    await choisirLeMoisDePaie(p, annee, mois);
     await p.locator('#p-sous [data-sous="bulletins"]').click();
     await p.locator('#p-body tr[data-bul="p-s1"] .row-menu-btn').click({ timeout: 15_000 });
     await p.getByRole('menuitem', { name: /Annuler le paiement/ }).click();
@@ -185,7 +186,7 @@ describe('1.390.394 : ce que le cabinet reçoit suit son mandat', () => {
       await b.comptable(a, true, perimetre);
       const { cx, p } = await b.ouvrir(a, '#/paie', ORDINATEUR);
       await p.locator('#p-tabs [data-tab="bulletins"]').click({ timeout: 20_000 });
-      await p.locator(`#p-mois [data-p-mois="${mois}"]`).click();
+      await choisirLeMoisDePaie(p, annee, mois);
       await p.locator('#p-sous [data-sous="bulletins"]').click();
       await p.locator('#p-prep-b').waitFor({ timeout: 20_000 });
       const n = await p.locator('#p-dem-corr').count();

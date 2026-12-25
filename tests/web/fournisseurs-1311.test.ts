@@ -8,6 +8,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { anneesDe, auxiliaireDuCabinet, jourA } from './outils-annee.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -55,7 +56,7 @@ describe('les fournisseurs 1.311.0 : un seul compte par fournisseur, sa devise, 
   };
   const toast = async (p: Page) => net(await p.locator('#toast').innerText().catch(() => ''));
   const enc = (v: unknown): unknown => (typeof v === 'number' && !Number.isInteger(v) ? { '~n': String(v) } : Array.isArray(v) ? v.map(enc) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) : v);
-  const jourDe = (decalage: number) => new Date(Date.now() + decalage * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
+  const jourDe = jourA;
 
   it('la quincaillerie de Sousse tient ses fournisseurs : le matricule déjà connu, le dépôt de Sfax, Milan en euros, le transporteur archivé', async () => {
     const sonia = await personne('sonia');
@@ -199,18 +200,9 @@ describe('les fournisseurs 1.311.0 : un seul compte par fournisseur, sa devise, 
     const cxC = await contexte(sonia);
     const c = await cxC.newPage();
     c.on('pageerror', (x) => erreurs.push(`cabinet : ${x.message}`));
-    const an = jourDe(0).slice(0, 4);
-    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/balance/${an}`);
-    await c.locator('#lv-brouillard').waitFor({ timeout: 30_000 });
-    await c.locator('#lv-brouillard').check();
-    await c.locator('button').filter({ hasText: /^Balance auxiliaire$/ }).first().click();
-    await c.waitForTimeout(1500);
-    await c.locator('select').filter({ has: c.locator('option[value="fournisseurs"]') }).first().selectOption('fournisseurs');
-    const cellules = (sel: string) => c.locator(sel).evaluateAll((l) => l.map((tr) => [...tr.children].map((td) => (td.textContent || '').replace(/\s+/g, ' ').trim())));
-    await expect.poll(async () => (await cellules('#c-livres tbody tr')).some((r) => r[0] === 'Céramique du Sahel SARL'), { timeout: 15_000 }).toBe(true);
-    const aux = await cellules('#c-livres tbody tr');
-    expect(aux.find((r) => r[0] === 'Ferramenta Milano S.r.l.')).toEqual(['Ferramenta Milano S.r.l.', '401', '0,000 DT', '4 225,000 DT', '', '4 225,000 DT']);
-    expect(aux.find((r) => r[0] === 'Transport Ben Salah')).toBeTruthy();
+    const aux = await auxiliaireDuCabinet(c, `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`, anneesDe(jourA(-130), jourA()), 'fournisseurs');
+    expect(aux.compte('Ferramenta Milano S.r.l.')).toEqual({ compte: '401', debit: 0, credit: 4_225_000, solde: -4_225_000 });
+    expect(aux.tiers).toEqual(expect.arrayContaining(['Céramique du Sahel SARL', 'Transport Ben Salah']));
     await c.screenshot({ path: path.join(PHOTOS, 'fournisseurs-1311-d-auxiliaire.png') });
     expect(erreurs).toEqual([]);
   }, 300_000);

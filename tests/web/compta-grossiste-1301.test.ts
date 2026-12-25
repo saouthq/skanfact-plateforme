@@ -150,7 +150,8 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     const photo = (nom: string, plein = true) => p.screenshot({ path: path.join(PHOTOS, `compta-1301-${nom}.png`), fullPage: plein });
     const lire = async (sel: string) => net(await p.locator(sel).innerText());
     const onglet = async (t: string) => { await p.locator(`#c-tabs [data-tab="${t}"]`).click(); await p.waitForTimeout(250); };
-    const mois = async (m: string) => { await onglet('ventes'); await p.locator('#c-month').selectOption(m); await p.waitForTimeout(250); };
+    // Les pièces de ce grossiste sont de 2026 : l'année se choisit, la page s'ouvre sur celle d'aujourd'hui.
+    const mois = async (m: string) => { await onglet('ventes'); await p.locator('#c-year').selectOption('2026'); await p.locator('#c-month').selectOption(m); await p.waitForTimeout(250); };
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
     await p.locator('#c-tabs').waitFor({ timeout: 20_000 });
     await plusTard(p);

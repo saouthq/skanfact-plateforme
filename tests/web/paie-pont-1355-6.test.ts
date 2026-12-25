@@ -11,6 +11,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { choisirLeMoisDePaie } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -123,7 +124,7 @@ describe('la paie confiée au cabinet, et sa déclaration du mois, des deux côt
     await plusTard(p);
     expect(espace(await p.locator('#view').innerText())).toContain('tenue par ton cabinet');
     await p.locator('#p-tabs [data-tab="bulletins"]').click();
-    await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
+    await choisirLeMoisDePaie(p, y, m);
     await p.locator('#p-sous .pa-etape[data-sous="declarations"]').click();
     await p.locator('#dc-verses').waitFor({ timeout: 15_000 });
     const corps = espace(await p.locator('#p-body').innerText());
@@ -135,7 +136,7 @@ describe('la paie confiée au cabinet, et sa déclaration du mois, des deux côt
     expect(espace(await p.locator('#dm-panneau .pa-carte-t').innerText())).toContain('ce que le bulletin y ajoute');
     expect(espace(await p.locator('#dm-panneau .pa-note-c').innerText())).toMatch(new RegExp(`^Le bulletin (d'|de )${MOIS[m - 1]} ${y}, à reporter`));
     // 2. La déclaration que le cabinet a déposée : « il te reste à la verser », et le geste est « Marquer payée… ».
-    const ligne = p.locator('#dc-verses li').first();
+    const ligne = p.locator('#dc-verses li').filter({ hasText: 'retenues et taxes sur les salaires' }).first(); // en janvier, l'année et le trimestre finis passent devant
     await expect.poll(async () => espace(await ligne.innerText()), { timeout: 15_000 }).toContain(`déposée le ${fr(deposeLe)} par ton cabinet · il te reste à la verser`);
     expect(espace(await ligne.locator('button').innerText())).toBe('Marquer payée…');
     // (1.355.7) La pastille du mois et l'étape « Déclarer » le disent aussi : « à verser » (« en retard » après le 28), jamais
@@ -187,7 +188,7 @@ describe('la paie confiée au cabinet, et sa déclaration du mois, des deux côt
 
     // 3. Le Cabinet : le paiement de Sarra est dit sur l'étape, et « Marquer payée » prend sa date.
     const q = await page(associe, erreurs);
-    await q.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/declaration`);
+    await q.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/declaration/${y}`); // l'année du mois écoulé : déposé, la page s'ouvrirait en janvier sur la neuve
     await q.locator('#dc-mois').waitFor({ timeout: 20_000 });
     await plusTard(q);
     await q.locator('#dc-mois').selectOption(ym);

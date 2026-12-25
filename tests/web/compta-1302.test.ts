@@ -151,6 +151,8 @@ describe('la Comptabilité 1.302.0 : la DA des onglets, la pièce dans une péri
     await p.locator('#c-tabs').waitFor({ timeout: 30_000 });
     await plusTard(p);
     await onglet(p, 'ventes');
+    // Les pièces sont de 2026 : l'année se choisit, la page s'ouvre sur celle d'aujourd'hui.
+    await p.locator('#c-year').selectOption('2026');
     await p.locator('#c-month').selectOption('09');
     await p.waitForTimeout(300);
     for (const t of ['ventes', 'achats', 'tva', 'ecritures', 'calendrier', 'clotures']) {
@@ -189,6 +191,7 @@ describe('la Comptabilité 1.302.0 : la DA des onglets, la pièce dans une péri
     await t.locator('#c-tabs').waitFor({ timeout: 30_000 });
     await plusTard(t);
     await onglet(t, 'tva');
+    await t.locator('#c-year').selectOption('2026');
     await expect.poll(async () => t.locator('#vat-mois-vides').isVisible(), { timeout: 10_000 }).toBe(true);
     expect(net(await t.locator('#vat-mois-vides').innerText())).toBe('Au téléphone, les mois sans rien ne s\'affichent pas : janvier à août.');
     expect(await t.locator('#c-body tr.cpt-rien:visible').count()).toBe(0);

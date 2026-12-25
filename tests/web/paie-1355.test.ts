@@ -16,6 +16,7 @@ import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import { poserMouchard, retirerMouchard } from '../cliquer.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { choisirLeMoisDePaie } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -112,7 +113,7 @@ describe('le premier salarié, du vide au bulletin à payer (1.355.0)', () => {
 
     // 3. Le mois écoulé : l'entrée le 1er est un mois entier ; validé, puis le bulletin établi, il reste « validé ».
     await p.locator('#p-tabs [data-tab="bulletins"]').click();
-    await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
+    await choisirLeMoisDePaie(p, y, m);
     await p.locator('#p-sous .pa-etape[data-sous="pointage"]').click();
     await expect.poll(() => p.locator('#view').innerText(), { timeout: 10_000 }).toMatch(/entrée le 01\//);
     expect(net(await p.locator('#view').innerText())).toMatch(/mois entier/);
@@ -226,7 +227,7 @@ describe('le premier salarié, du vide au bulletin à payer (1.355.0)', () => {
     // Payé, pas remis : le bandeau du jour parle d'un salaire.
     await expect.poll(() => p.locator('#pj-avant').innerText().then(net), { timeout: 10_000 }).toContain('Le salaire est payé ; 1 bulletin à remettre');
     await p.locator('#p-tabs [data-tab="bulletins"]').click();
-    await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
+    await choisirLeMoisDePaie(p, y, m);
     const etape = p.locator('#p-sous .pa-etape[data-sous="pointage"]');
     await expect.poll(() => etape.getAttribute('data-etat'), { timeout: 10_000 }).toBe('fait');
     await etape.click();
@@ -259,7 +260,7 @@ describe('le premier salarié, du vide au bulletin à payer (1.355.0)', () => {
     await p.locator('#p-tabs').waitFor({ timeout: 20_000 });
     await plusTard(p);
     await p.locator('#p-tabs [data-tab="bulletins"]').click();
-    await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
+    await choisirLeMoisDePaie(p, y, m);
     await p.locator('#p-sous .pa-etape[data-sous="pointage"]').click();
     await expect.poll(() => p.locator('#view').innerText().then(net), { timeout: 10_000 }).toMatch(/entrée le 10\/\d\d, départ le 20\/\d\d/);
     const t = net(await p.locator('#view').innerText());

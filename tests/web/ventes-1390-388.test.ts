@@ -120,12 +120,13 @@ describe('1.390.388 : les mêmes chiffres partout', () => {
     expect(erreurs).toEqual([]);
   }, 120_000);
 
-  it('(Y17) en 2029, le net estimé de la fiche est celui du bulletin : la solidarité ne se retient plus', async () => {
+  it('(Y17) en 2029, le net estimé de la fiche est celui du bulletin : la solidarité y est à 1 %', async () => {
     const { jeton } = await a.personne('dorra');
     const { ent } = await a.entreprise(jeton, { objets: [['employees', { id: 's1', name: 'Karim Zouari', grossSalary: 2850, contract: 'cdi', hireDate: '2025-01-06', active: true, headOfFamily: true, children: 2, method: 'virement', primes: [] }]] });
     const { vue, photo, erreurs } = await a.ouvrir(jeton, ent, '#/salarie/s1', { avant: (q) => q.clock.setFixedTime(new Date('2029-04-06T09:00:00Z')) });
-    // 2 850 − 275,880 de CNSS − 480,569 d'impôt = 2 093,551 ; avec la solidarité, 2 081,722.
-    await expect.poll(vue, { timeout: 20_000 }).toMatch(/Net estimé 2 093,551/i);
+    // 2 850 − 275,880 de CNSS − 480,569 d'impôt = 2 093,551, moins 23,658 de solidarité à 1 % (loi de finances 2027) ; à
+    // 0,5 %, comme en 2026, ce serait 2 081,722.
+    await expect.poll(vue, { timeout: 20_000 }).toMatch(/Net estimé 2 069,893/i);
     expect(await vue()).not.toContain('2 081,722');
     await photo('y17-fiche');
     expect(erreurs).toEqual([]);

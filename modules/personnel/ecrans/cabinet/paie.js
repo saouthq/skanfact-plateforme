@@ -991,7 +991,7 @@
     if (hs.length) pasFait('Le plafond des heures sup', 'SkanFact ne le connaît pas : compare-les toi-même (À VÉRIFIER)');
     const r = ((bulletins[0] || {}).calcul || {}).rates || {};
     const v = n => String(n).replace('.', ',');
-    if (r.cnssEmployee != null) (KC.baremesNonRelus(annee, m) ? pasFait : ok)('Taux du dossier', `CNSS ${v(r.cnssEmployee)} % et ${v(r.cnssEmployer)} %, accident ${v(r.accidentRate)} %, TFP ${v(r.tfpRate)} %, FOPROLOS ${v(r.foprolosRate)} % (À VÉRIFIER${KC.baremesNonRelus(annee, m) ? ` : la loi de finances ${annee} n'est pas encore relue` : ''})`);
+    if (r.cnssEmployee != null) (KC.baremesNonRelus(annee, m) ? pasFait : ok)('Taux du dossier', `CNSS ${v(r.cnssEmployee)} % et ${v(r.cnssEmployer)} %, accident ${v(r.accidentRate)} %, TFP ${v(r.tfpRate)} %, FOPROLOS ${v(r.foprolosRate)} %, solidarité ${v(r.solidarity)} % (À VÉRIFIER${KC.baremesNonRelus(annee, m) ? ` : la loi de finances ${annee} n'est pas encore relue` : ''})`);
     const bas = bulletins.map(b => ({ b, base: Number((b.calcul || {}).baseGross) || 0 })).sort((a, b) => a.base - b.base)[0];
     if (bas) pasFait('Le SMIG', `SkanFact ne connaît pas le SMIG de ${annee} : compare-le toi-même au plus bas, ${nom(bas.b.salarieId)}, ${money(bas.base)} de base (À VÉRIFIER)`);
     // Deux chemins, un chiffre : l'écriture de paie, lue du livre, contre les bulletins.
@@ -1059,7 +1059,7 @@
     const ret = [ligne('CNSS, part du salarié', `${String(r.cnssEmployee).replace('.', ',')} % du brut cotisable`, `− ${money(c.cnssEmployee)}`),
       ligne('IRPP', `barème annuel${x.chefFamille || (c.situation || {}).headOfFamily ? ' · chef de famille' : ''}${(c.situation || {}).children ? ` · ${c.situation.children} enfant${c.situation.children > 1 ? 's' : ''}${c.situation.enfantsDeduits === 0 ? ' non déduits (pas chef de famille ; À VÉRIFIER)' : ''}` : ''}`, `− ${money(c.irpp)}`),
       // (1.390.385, N8) Une contribution qu'on ne retient plus le DIT : « 0 % · − 0,000 » se lisait comme un taux mal réglé.
-      KC.phraseCss(c, b.annee, b.mois) ? ligne('Contribution sociale de solidarité', KC.phraseCss(c, b.annee, b.mois), '—')
+      KC.phraseCss(c) ? ligne('Contribution sociale de solidarité', KC.phraseCss(c), '—')
         : ligne('Contribution sociale de solidarité', `${String(r.solidarity).replace('.', ',')} % de l'imposable`, `− ${money(c.css)}`),
       ...(c.deductions || []).map(d => ligne(d.label, 'retenue', `− ${money(d.amount)}`)),
       ligne('Net à payer', [avant ? `${Number(c.net) - Number((avant.calcul || {}).net) >= 0 ? '+' : '−'} ${money(Math.abs(KC.round3(Number(c.net) - Number((avant.calcul || {}).net))))} sur le mois d'avant` : '', paiement].filter(Boolean).join(' · '), money(c.net), 'dc-total')].join('');
@@ -2330,7 +2330,7 @@
         const sal = salaries.find(x => x.id === v.employeeId) || {};
         // (plateforme, 03/11/2026 — 16 § 10.1, point 10) Le net habituel compte les primes de la fiche, un mois plein : sans elles,
         // une retenue raisonnable se disait « lourde » (le même défaut que la fenêtre de l'entreprise).
-        // (1.390.385) Au mois de l'avance, celui du premier bulletin qui la retient : la solidarité s'arrête avec sa règle.
+        // (1.390.385) Au mois de l'avance, celui du premier bulletin qui la retient : la solidarité suit la loi du mois.
         const taux = KC.baremesPaie(reglagesPaie(dossier, L)), [an, mo] = (v.date || a.date).split('-');
         const net = KC.computePayslip({ grossSalary: sal.brut, headOfFamily: sal.chefDeFamille, children: sal.enfants, contrat: sal.contrat },
           KC.moisPleinDeLaFiche({ primes: sal.primes }, taux.workedDays, an, mo), taux).net;
@@ -2535,7 +2535,7 @@
         ${/* (1.390.199, CABPAIE-27) Les mots du volet du mois : « CNSS, part du salarié », « CNSS, part de l'employeur ». */''}
         ${ligne('CNSS, part du salarié', -c.cnssEmployee, `${taux(r.cnssEmployee)}\u00a0% de ${money(c.cnssBase)}`)}
         ${ligne('IRPP', -c.irpp, `barème annuel sur ${money(c.annualTaxable)} imposables`)}
-        ${KC.phraseCss(c, b.annee, b.mois) ? `<tr><td>Contribution sociale de solidarité<div class="small muted">${esc(KC.phraseCss(c, b.annee, b.mois))}</div></td><td class="r nw">—</td></tr>`
+        ${KC.phraseCss(c) ? `<tr><td>Contribution sociale de solidarité<div class="small muted">${esc(KC.phraseCss(c))}</div></td><td class="r nw">—</td></tr>`
     : ligne('Contribution sociale de solidarité', -c.css, `${taux(r.solidarity)}\u00a0%`)}
         ${(c.deductions || []).map(d => ligne(d.label, -d.amount)).join('')}
         <tr class="dc-total"><td><b>Net à payer</b></td><td class="r nw"><b>${esc(money(c.net))}</b></td></tr>
@@ -2608,8 +2608,9 @@
   // (plateforme) 1.67.0 — les taux de la paie d'un client qui la tient dans son SkanFact, en lecture : les siens, ceux du
   // barème général, ses taux par contrat. Le Cabinet ne les change pas (il n'écrit jamais chez un client sans son accord,
   // et le mandat de paie ouvre ses salariés et ses bulletins, pas ses réglages) : la fenêtre dit où il les règle.
-  // (1.390.385, N8) La raison pour laquelle le mois regardé ne retient plus la contribution de solidarité, ou rien.
-  const cssFinie = () => KC.phraseCss(null, livresState.annee, livresState.paieMois);
+  // (1.390.421) La contribution de solidarité au mois regardé : le taux qu'un bulletin de ce mois prend, et ce qu'en dit la loi.
+  const solidariteDuMois = regle => KC.tauxSolidarite(regle, livresState.annee, livresState.paieMois);
+  const solidariteDite = () => KC.phraseSolidarite(livresState.annee, livresState.paieMois);
   function tauxDuSkanFactDuClient(reglages) {
     const bar = KC.baremesPaie(reglages || {});
     const pct = n => String(Number(n)).replace('.', ',');
@@ -2620,7 +2621,7 @@
       <p class="small">Ce client tient sa paie dans son SkanFact : ses taux sont ceux qu'il y règle (<b>Paie › Réglages</b>), et
       chaque bulletin que tu établis pour lui les prend. Le Cabinet les lit sans les changer : pour en corriger un, demande-le-lui.</p>
       <table class="list compact" id="rc-lu"><tbody>${KC.REGIME_TAUX.map(([k, lab]) => `<tr><td>${esc((TAUX_DU_CLIENT.find(t => t[0] === k) || [k, lab])[1])}</td>
-        <td class="r nw">${k === 'solidarity' && cssFinie() ? '—' : `${esc(pct(bar[k]))} %`}</td><td class="small muted">${k === 'solidarity' && cssFinie() ? esc(cssFinie()) : (reglages || {})[k] != null && (reglages || {})[k] !== '' ? 'le sien' : 'le barème général'}</td></tr>`).join('')}</tbody></table>
+        <td class="r nw">${esc(pct(k === 'solidarity' ? solidariteDuMois(bar[k]) : bar[k]))} %</td><td class="small muted">${k === 'solidarity' && solidariteDuMois(bar[k]) === solidariteDuMois(null) ? `la loi : ${esc(solidariteDite())}` : (reglages || {})[k] != null && (reglages || {})[k] !== '' ? 'le sien' : 'le barème général'}</td></tr>`).join('')}</tbody></table>
       <p class="small mt">${contrats.length ? `Ses taux par contrat : ${contrats.map(x => `<b>${esc(x.nom)}</b> : ${esc(KC.libelleRegime(x.r))}`).join(' · ')}.`
     : 'Tous ses contrats suivent ces taux.'}</p>
       ${/* (plateforme) 1.69.0 */''}
@@ -2677,13 +2678,13 @@
       <b>À VÉRIFIER</b> : SkanFact ne connaît aucune de ces exonérations — elles changent d'un dispositif et d'une année à l'autre.</p>
       <div class="scroll-x"><table class="list compact" id="rc-t"><thead><tr><th>Contrat</th>${KC.REGIME_TAUX.map(([, lab]) => `<th class="r nw">${esc(lab)} (%)</th>`).join('')}<th class="nw">Sans IRPP</th></tr></thead>
         <tbody>${contrats.map(([k, lab]) => {
-    const r = KC.regimeDuContrat(bar, k);
+    const r = KC.regimeDuMois(bar, k, livresState.annee, livresState.paieMois);
     const nom = lab.split(' —')[0];
-    return `<tr><td class="nw" title="${esc(lab)}">${esc(nom)}</td>${KC.REGIME_TAUX.map(([t, tl]) => `<td class="r"><input type="text" inputmode="decimal" class="num" data-rc="${k}" data-k="${t}" value="${r[t] != null ? esc(pct(r[t])) : ''}" placeholder="${t === 'solidarity' && cssFinie() ? '0' : esc(pct(bar[t]))}"${t === 'solidarity' && cssFinie() ? ` disabled title="Contribution de solidarité ${esc(cssFinie())}"` : ''} style="width:72px" aria-label="${esc(nom)} : ${esc(tl)} (%)"></td>`).join('')}
+    return `<tr><td class="nw" title="${esc(lab)}">${esc(nom)}</td>${KC.REGIME_TAUX.map(([t, tl]) => `<td class="r"><input type="text" inputmode="decimal" class="num" data-rc="${k}" data-k="${t}" value="${r[t] != null ? esc(pct(r[t])) : ''}" placeholder="${esc(pct(t === 'solidarity' ? solidariteDuMois(bar[t]) : bar[t]))}" style="width:72px" aria-label="${esc(nom)} : ${esc(tl)} (%)"></td>`).join('')}
           <td><input type="checkbox" data-rc-irpp="${k}" ${r.sansIrpp ? 'checked' : ''} aria-label="${esc(nom)} : sans IRPP"></td></tr>`;
   }).join('')}</tbody></table></div>
-      ${/* (1.390.385, N8) La colonne montre ce que le mois regardé applique : 0, et pourquoi. */''}
-      ${cssFinie() ? `<p class="small muted mt" id="rc-css-finie">Contribution de solidarité ${esc(KC.deMois(KC.moisPaie(livresState.paieMois)))} ${esc(livresState.annee)} : ${esc(cssFinie())}. Aucun contrat n'en retient, CDI compris ; la suite dépend de la loi de finances ${esc(livresState.annee)}, <b>À VÉRIFIER</b>.</p>` : ''}
+      ${/* (1.390.385, N8 ; 1.390.421) La colonne montre ce que le mois regardé applique, et la phrase ce que dit la loi. */''}
+      <p class="small muted mt" id="rc-solidarite">Contribution de solidarité, ce que dit la loi : ${esc(solidariteDite())}. Chaque bulletin prend le taux de son mois ; une case à l'un de ces deux taux aussi.</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button>
         <button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
     (layer, close) => {
@@ -3064,14 +3065,16 @@
       // (plateforme) 1.67.0 — ou d'un client sur SkanFact : les taux d'aujourd'hui sont ceux qu'il y règle.
       if (!(dossier.manual || L.reglagesPaie) || !b || !b.calcul || !b.calcul.bareme) return [];
       const sal = (L.salaries || []).find(x => x.id === b.salarieId) || {};
-      // (plateforme) 1.266.3 — les taux du jour du MOIS du bulletin (la CSS est datée) : sinon un bulletin de 2027 sans CSS
+      // (plateforme) 1.266.3 — les taux du jour du MOIS du bulletin (la solidarité est datée) : sinon un bulletin de l'an dernier
       // se dirait « à d'autres taux que ceux du dossier ».
       const jour = KC.computePayslip({ grossSalary: sal.brut, headOfFamily: sal.chefDeFamille, children: sal.enfants, contrat: sal.contrat }, { year: b.annee, month: b.mois },
         KC.baremesPaie(reglagesPaie(dossier, L))).bareme;
       const figes = b.calcul.bareme;
       const virgule = n => String(Number(n)).replace('.', ',');
       return KC.REGIME_TAUX.filter(([k]) => figes[k] != null && Number(figes[k]) !== Number(jour[k]))
-        .map(([k, lab]) => `${(TAUX_DU_CLIENT.find(t => t[0] === k) || [k, lab])[1]} ${virgule(jour[k])} % (${virgule(figes[k])} % sur ce bulletin)`);
+        .map(([k, lab]) => `${(TAUX_DU_CLIENT.find(t => t[0] === k) || [k, lab])[1]} ${virgule(jour[k])} % (${virgule(figes[k])} % sur ce bulletin)`)
+        // (1.390.421) Un bulletin d'avant le seuil la retient à qui n'en doit pas : la case la lui retire.
+        .concat(Number(b.calcul.css) > 0 && !Number(figes.solidariteSeuil) && Number(b.calcul.annualTaxable) <= jour.solidariteSeuil ? ['Solidarité : plus rien, son imposable de l\'année est sous le seuil'] : []);
     })();
     modal(`<h2>${b ? 'Modifier le bulletin' : 'Établir un bulletin'}</h2>
       <form id="bf" class="grid-2">
@@ -3209,7 +3212,7 @@
         // attend que la case se lise, et le refus dessous dit laquelle.
         apercu.innerHTML = illisible ? '<b>Net à payer —</b> <span class="small muted">— un montant ne se lit pas encore.</span>' : `<b>Net à payer ${esc(money(c.net))}</b>
           <span class="small muted">— brut ${esc(money(c.gross))}, retenues ${esc(money(KC.round3(c.cnssEmployee + c.irpp + c.css + c.otherDeductions)))},
-          coût employeur ${esc(money(c.employerCost))}</span>${c.regime ? `<div class="small mt" id="bf-regime"><b>${esc(KC.contractLabel(c.contrat).split(' —')[0])}</b> : ${esc(KC.libelleRegime(c.regime))} — ${L.reglagesPaie ? 'réglé dans son SkanFact' : 'réglé dans « Taux de la paie… »'}.</div>` : ''}${KC.phraseCss(c, v.annee, v.mois) ? `<div class="small mt" id="bf-css-finie">Contribution sociale de solidarité : ${esc(KC.phraseCss(c, v.annee, v.mois))}. À VÉRIFIER.</div>` : ''}`;
+          coût employeur ${esc(money(c.employerCost))}</span>${c.regime ? `<div class="small mt" id="bf-regime"><b>${esc(KC.contractLabel(c.contrat).split(' —')[0])}</b> : ${esc(KC.libelleRegime(c.regime))} — ${L.reglagesPaie ? 'réglé dans son SkanFact' : 'réglé dans « Taux de la paie… »'}.</div>` : ''}${KC.phraseCss(c) ? `<div class="small mt" id="bf-css">Contribution sociale de solidarité : ${esc(KC.phraseCss(c))}.</div>` : ''}`;
         direLeMois(v);
         const refus = $('#bf-refus', rootModal);
         refus.hidden = verdict.ok;

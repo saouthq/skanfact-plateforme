@@ -327,7 +327,7 @@
     // (plateforme) 1.266.3 — un mois après la dernière loi de finances relue (cadrage 16 § 3.7) : le contrôle ne se dit plus juste.
     const nonRelus = Compta.baremesNonRelus(y, m);
     add('taux', !vieux.length && !nonRelus, 'Les taux de l’année', nonRelus
-      ? `Barèmes de ${nonRelus.annee} pas encore relus : aucune contribution sociale de solidarité retenue, les autres taux sont ceux des réglages (À VÉRIFIER avec ton comptable)`
+      ? `Barèmes de ${nonRelus.annee} pas encore relus : l'impôt et la contribution de solidarité sont ceux de ${nonRelus.relusJusquAu.slice(0, 4)}, les autres taux ceux des réglages (À VÉRIFIER avec ton comptable)`
       : vieux.length ? `encore d'avant 2026 : ${vieux.map(v => v.libelle).join(', ')}` : 'CNSS, accident du travail, TFP, FOPROLOS des réglages');
     const cdd = L.filter(x => x.employee.contract === 'cdd' && x.employee.endDate && x.employee.endDate >= debut && x.employee.endDate <= addDays(fin, 62));
     add('contrats', true, 'Contrats en cours', cdd.length ? cdd.map(x => `le CDD de ${x.employeeName.split(/\s+/)[0]} finit le ${fmtDate(x.employee.endDate)}`).join(' · ') : 'aucun contrat ne finit dans les deux mois');
@@ -540,7 +540,7 @@
       ${c.foprolos ? row('FOPROLOS', c.cnssBase, c.rates.foprolosRate, null, c.foprolos) : ''}
       ${row('Salaire imposable', null, null, c.afterCnss ?? c.cnssBase - c.cnssEmployee, null, 'sec')}
       ${row('Impôt sur le revenu (IRPP)', round3(c.annualTaxable / 12), null, -c.irpp, null)}
-      ${c.css ? row('Contribution sociale de solidarité', round3(c.annualTaxable / 12), c.rates.solidarity, -c.css, null) : Compta.phraseCss(c, slip.year, slip.month) ? row(`Contribution sociale de solidarité : ${Compta.phraseCss(c, slip.year, slip.month)}`, null, null, 0, null) : ''}
+      ${c.css ? row('Contribution sociale de solidarité', round3(c.annualTaxable / 12), c.rates.solidarity, -c.css, null) : Compta.phraseCss(c) ? row(`Contribution sociale de solidarité : ${Compta.phraseCss(c)}`, null, null, 0, null) : ''}
       ${c.deductions.map(d => row(d.label, null, null, -d.amount, null)).join('')}
       <tr class="tot"><td>Total des retenues</td><td class="n"></td><td class="n"></td>
         <td class="n">${fmt(round3(c.cnssEmployee + c.irpp + c.css + c.otherDeductions))}</td>
@@ -676,7 +676,7 @@
   // Les taux livrés AVANT la 1.59.0, encore gardés dans les barèmes de l'entreprise : « Enregistrer les
   // barèmes » écrit chaque taux, et une entreprise qui l'a fait garde les anciens. On le lui dit (l'onglet
   // Bulletins, les Barèmes) au lieu de les changer à sa place.
-  const TAUX_AVANT_2026 = [['cnssEmployee', 'CNSS salarié', 9.18], ['cnssEmployer', 'CNSS employeur', 16.57], ['solidarity', 'solidarité', 1]];
+  const TAUX_AVANT_2026 = [['cnssEmployee', 'CNSS salarié', 9.18], ['cnssEmployer', 'CNSS employeur', 16.57]];
   function tauxAvant2026(data) {
     const r = (data && data.payrollSettings) || {};
     return TAUX_AVANT_2026.filter(([k, , ancien]) => r[k] !== undefined && Number(r[k]) === ancien && Number(DEFAULT_PAYROLL[k]) !== ancien)
@@ -1232,8 +1232,8 @@
     const slips = payslipsOf(data, y, m);
     const unique = f => { const v = [...new Set(slips.map(x => round3(Number(((x.c || {}).rates || {})[f]) || 0)))]; return v.length === 1 ? v[0] : null; };
     // La solidarité se calcule sur le revenu imposable après les déductions (celui du barème, ramené au mois), comme le
-    // bulletin l'imprime.
-    const apresDeductions = round3(slips.reduce((a, x) => a + round3((Number((x.c || {}).annualTaxable) || 0) / 12), 0));
+    // bulletin l'imprime. (1.390.421) Qui n'en doit pas (sous le seuil de l'année) ne compte pas dans sa base.
+    const apresDeductions = round3(slips.filter(x => !(x.c || {}).cssExoneree).reduce((a, x) => a + round3((Number((x.c || {}).annualTaxable) || 0) / 12), 0));
     const lignes = [
       { cle: 'irpp', libelle: 'Retenue à la source sur les salaires (IRPP)', base: j.totaux.imposable, taux: null, bareme: true, montant: j.totaux.irpp },
       { cle: 'css', libelle: 'Contribution sociale de solidarité', base: apresDeductions, taux: unique('solidarity'), montant: j.totaux.css },

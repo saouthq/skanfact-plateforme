@@ -11,6 +11,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { choisirLe31 } from './outils-annee.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -102,6 +103,7 @@ describe('le stock 1.319.0 : la droguerie envoie l\'état de son stock, sa compt
       await plusTard(p);
       await p.locator('#st-tabs button[data-tab="inventaire"]').click();
       await p.locator('#etat-comptable').waitFor({ timeout: 15_000 });
+      await choisirLe31(carte(), 2025);
     };
     const photo = (nom: string) => p.screenshot({ path: path.join(PHOTOS, `stock-1319-${nom}.png`), fullPage: true });
     const carte = () => p.locator('#etat-comptable');
@@ -128,7 +130,7 @@ describe('le stock 1.319.0 : la droguerie envoie l\'état de son stock, sa compt
     // A. Le 31/12/2025, proposé d'office (il y avait du stock) : deux articles (le vernis, à zéro, n'y est pas ; la sortie de
     // janvier 2026 non plus), 2 317,659 DT — la valeur de la page Stock, pas 37 × 61,667.
     await ouvrirInventaire();
-    expect(net(await p.locator('#etat-resume').innerText())).toBe('2 articles en stock, 2 317,659 DT au coût moyen');
+    await expect.poll(async () => net(await p.locator('#etat-resume').innerText())).toBe('2 articles en stock, 2 317,659 DT au coût moyen');
     expect(net(await envoyer().innerText())).toBe('Envoyer l\'état du 31/12/2025');
     await photo('a-carte');
     await envoyer().click();
@@ -152,7 +154,7 @@ describe('le stock 1.319.0 : la droguerie envoie l\'état de son stock, sa compt
     await ouvrirInventaire();
     await expect.poll(async () => net(await p.locator('#etat-deja').innerText().catch(() => '')))
       .toBe(`Envoyé le ${auj.split('-').reverse().join('/')} avec 2 317,659 DT : le stock de cette date a changé depuis. Renvoie-le pour que ton comptable ait le bon.`);
-    expect(net(await p.locator('#etat-resume').innerText())).toBe('2 articles en stock, 2 194,325 DT au coût moyen');
+    await expect.poll(async () => net(await p.locator('#etat-resume').innerText())).toBe('2 articles en stock, 2 194,325 DT au coût moyen');
     await photo('c-a-renvoyer');
     await envoyer().click();
     await expect.poll(async () => (await etatsEnvoyes()).map((e) => [e.date, nombre(e.total)])).toEqual([['2025-12-31', 2194.325]]);

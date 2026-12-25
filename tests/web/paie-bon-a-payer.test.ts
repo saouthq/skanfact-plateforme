@@ -15,6 +15,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { AN } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -265,8 +266,9 @@ describe('la paie : le bon à payer et la correction proposée', () => {
     p = await ouvrir(A);
     await p.locator('#p-sous [data-sous="declarations"]').click();
     // (1.251.0) Cinq lignes : le trimestre passé, le mois écoulé, le mois en cours, le trimestre en cours, l'année. (1.390.396)
-    // Au-dessus, celles des mois d'avant dont la date est passée et que personne n'a notées : elles y manquaient.
-    const lignesV = p.locator('#dc-verses li');
+    // Au-dessus, celles des mois d'avant dont la date est passée et que personne n'a notées : elles y manquaient. De janvier à
+    // avril, la déclaration annuelle de l'année finie attend aussi, avec sa date à venir : elle se lit à part.
+    const lignesV = p.locator('#dc-verses li').filter({ hasNotText: `Déclaration annuelle d'employeur ${Number(AN) - 1}` });
     await expect.poll(() => lignesV.count()).toBeGreaterThanOrEqual(5);
     const dues = await lignesV.count() - 5, usuelle = (k: number) => lignesV.nth(dues + k);
     const jour = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });

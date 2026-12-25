@@ -973,7 +973,7 @@ prouver "l'IRPP du mois tronqué au lieu d'arrondi" $MP \
   "  const irpp = diviserArrondi(irppAn, 12n);" "  const irpp = irppAn / 12n;" \
   "un bulletin complet, ligne par ligne"
 prouver "la solidarité calculée avant les déductions" $MP \
-  "  const css = diviserArrondi(imposableAnnuel * bareme.solidarite, 12n * MILLION);" "  const css = diviserArrondi(annuel * bareme.solidarite, 12n * MILLION);" \
+  "0n : diviserArrondi(imposableAnnuel * bareme.solidarite, 12n * MILLION);" "0n : diviserArrondi(annuel * bareme.solidarite, 12n * MILLION);" \
   "un bulletin complet, ligne par ligne"
 prouver "l'absence comptée sur trente jours au lieu des jours ouvrables" $MP \
   "diviserArrondi((saisie.brutDuMois ?? brutDeBase) * absence, saisie.joursOuvrables)" "diviserArrondi((saisie.brutDuMois ?? brutDeBase) * absence, 30_000n)" \
@@ -8818,10 +8818,10 @@ AS3="l'assistant est au propriétaire : un membre de l'équipe ne le voit jamais
 AS4="au téléphone : aucun écran de l'assistant ne défile de côté, tout se touche du doigt, et « Plus tard » mène au bout"
 AS5="ses polices sont celles de l'entrée, à l'octet près, servies comme des polices ; ses couleurs sont les mêmes"
 prouver "l'assistant demandé par la porte, jamais ouvert" modules/socle/ecrans/entreprise/app-2.js \
-  '    if (bridge.assistantDemande()) {' '    if (false) {' \
+  '    if (bridge.assistantDemande(!!(data.company.setupDone || data.company.setupStarted))) {' '    if (false) {' \
   "$AS1"
 prouver "l'assistant ouvert dans une entreprise créée sans la porte" modules/socle/ecrans/entreprise/app-2.js \
-  '    if (bridge.assistantDemande()) {' '    if (true) {' \
+  '    if (bridge.assistantDemande(!!(data.company.setupDone || data.company.setupStarted))) {' '    if (true) {' \
   "$AS3"
 prouver "l'assistant ouvert à un membre de l'équipe" modules/socle/ecrans/entreprise/app-2.js \
   "    if (premierLancement && estResponsable()) {" "    if (premierLancement) {" \
@@ -8837,7 +8837,7 @@ prouver "l'assistant demandé pour une autre entreprise" web/public/plateforme/p
   "sessionStorage.removeItem(ASSISTANT_APRES); return v === ent;" "sessionStorage.removeItem(ASSISTANT_APRES); return !!v;" \
   "l'assistant de démarrage s'ouvre dans l'entreprise qui l'a demandé, une seule fois, et jamais dans une autre"
 prouver "l'assistant demandé qui revient à chaque ouverture" web/public/plateforme/pont.js \
-  "sessionStorage.removeItem(ASSISTANT_APRES); " "" \
+  "if (pose || v !== ent) sessionStorage.removeItem(ASSISTANT_APRES); " "" \
   "l'assistant de démarrage s'ouvre dans l'entreprise qui l'a demandé, une seule fois, et jamais dans une autre"
 prouver "la page rechargée qui recommence l'assistant au début" $ASJS \
   "let i = reprise ? Math.min(Math.max(Number(c0.setupStep) || 0, 0), ETAPES.length - 1) : 0;" "let i = 0;" \
@@ -17969,7 +17969,7 @@ prouver 'l'"'"'échéance qui ne dit pas quel dossier est à réviser' modules/s
   "valider: ['ambre', '']," \
   'Consulter se relit en revenant sur la fenêtre, Déclarer dit le même chiffre que l'"'"'en-tête, la saisie ne bouge pas'
 prouver 'le bouton « Réviser » qui n'"'"'ouvre pas la révision' modules/socle/ecrans/cabinet/app-2.js \
-  "revision: id => aller(id, 'comptabilite/revision')," \
+  "revision: id => aller(id, \`comptabilite/revision/\${annee}\`)," \
   "revision: () => {}," \
   'Consulter se relit en revenant sur la fenêtre, Déclarer dit le même chiffre que l'"'"'en-tête, la saisie ne bouge pas'
 prouver 'l'"'"'avoir de −16,660 DT proposé à l'"'"'émission' modules/socle/ecrans/entreprise/app-1.js \
@@ -20944,7 +20944,7 @@ prouver 'fiche 6 : un mois en retard ne dit pas depuis quand' modules/socle/ecra
   "d.archived ? '' : t ? \`en retard depuis le" "d.archived ? '' : false ? \`en retard depuis le" \
   'au bureau : rien reçu depuis juillet'
 prouver 'fiche 7 : un client sans écriture n'\''a pas sa bienvenue' modules/socle/ecrans/cabinet/app-1.js \
-  'const nouveau = L && !Object.values(L.parMois).some(v => v.ecr) && !d.manual;' 'const nouveau = false;' \
+  'const nouveau = L && resumeLu && !dejaEcrit && !Object.values(L.parMois).some(v => v.ecr) && !d.manual;' 'const nouveau = false;' \
   'au bureau : rien reçu depuis juillet'
 prouver 'classeur 1 : « Tout le dossier » ne mène pas au classeur' modules/socle/ecrans/cabinet/app-1.js \
   "'Chaque pièce, mois par mois, et ce qui manque', { href: \`\${base}/classeur\` }" "'Chaque pièce, mois par mois, et ce qui manque', { href: \`\${base}/comptabilite/journal\` }" \
@@ -22884,60 +22884,21 @@ prouver "paie 10.1-11 b : « Mettre sa sortie… » ouvre la fenêtre du départ
   'if (e) heureSortieFenetre(e, iso, redessin); });' 'if (e) sortieFenetre(e, iso, redessin); });' \
   "$WPDEP"
 
-# 16 § 10.1, point 1 : la CSS de 0,5 % ne vaut que pour 2026 (À VÉRIFIER) ; sa règle porte sa date de fin, lue par l'écran,
-# le Cabinet, l'exemple et le serveur ; la page et la fenêtre « Établir » disent « Barèmes de 2027 pas encore relus ».
-prouver 'paie 10.1-1 a : la CSS retenue après sa règle' modules/personnel/moteur/compta-paie.js \
-  'if (cssFinie) s.solidarity = 0;' \
-  'if (false) s.solidarity = 0;' \
-  'la CSS de 2026 s'"'"'arrête le 31/12/2026 : décembre la retient, janvier 2027 n'"'"'en retient aucune, quel que soit son taux'
-prouver 'paie 10.1-1 b : la CSS sans date de fin' modules/personnel/moteur/compta-paie.js \
-  'const CSS_JUSQU_AU = '"'"'2026-12-31'"'"';' \
-  'const CSS_JUSQU_AU = '"'"'9999-12-31'"'"';' \
-  'la CSS de 2026 s'"'"'arrête le 31/12/2026 : décembre la retient, janvier 2027 n'"'"'en retient aucune, quel que soit son taux'
-prouver 'paie 10.1-1 c : la CSS coupée dès décembre 2026' modules/personnel/moteur/compta-paie.js \
-  'return j === null || j <= CSS_JUSQU_AU; }' \
-  'return j === null || j < CSS_JUSQU_AU.slice(0, 7); }' \
-  'la CSS de 2026 s'"'"'arrête le 31/12/2026 : décembre la retient, janvier 2027 n'"'"'en retient aucune, quel que soit son taux'
-prouver 'paie 10.1-1 d : la CSS d'"'"'un régime de contrat gardée en 2027' modules/personnel/moteur/compta-paie.js \
-  'if (cssFinie) s.solidarity = 0;' \
-  'if (cssFinie && !regime.solidarity) s.solidarity = 0;' \
-  'la CSS de 2026 s'"'"'arrête le 31/12/2026 : décembre la retient, janvier 2027 n'"'"'en retient aucune, quel que soit son taux'
-prouver 'paie 10.1-1 e : le bulletin imprimé tait la CSS non retenue' modules/personnel/moteur/core-paie.js \
-  ': Compta.phraseCss(c, slip.year, slip.month) ? row(' \
-  ': false ? row(' \
-  'le bulletin imprimé dit pourquoi janvier 2027 n'"'"'a pas de CSS ; décembre 2026 garde sa ligne à 5,421'
-prouver 'paie 10.1-1 f : le contrôle du mois tait les barèmes de 2027' modules/personnel/moteur/core-paie.js \
-  'const nonRelus = Compta.baremesNonRelus(y, m);' \
-  'const nonRelus = null;' \
-  'le contrôle du mois dit « Barèmes de 2027 pas encore relus », pas en décembre 2026'
-prouver 'paie 10.1-1 g : le Cabinet calcule un bulletin sans son mois' modules/personnel/moteur/compta-paie.js \
-  '      year: Number(bulletin.annee), month: Number(bulletin.mois),' \
-  '' \
-  'au Cabinet, le bulletin de janvier 2027 d'"'"'un dossier tenu n'"'"'a pas de CSS ; celui de décembre 2026 la garde'
-prouver 'paie 10.1-1 h : l'"'"'exemple recalcule ses bulletins sans leur mois' web/public/v10/demo.js \
-  'C.computePayslip(e, { ...merged, year: sl.year, month: sl.month }, payCfg)' \
-  'C.computePayslip(e, merged, payCfg)' \
-  'l'"'"'exemple construit en 2027 : ses bulletins de 2027 sans CSS, ceux de 2026 avec'
-prouver 'paie 10.1-1 i : le serveur accepte un bulletin de 2027 qui retient la CSS' serveur/v10/paie.ts \
-  'if (bareme.solidarite > 0n && !Regles().cssPoseePour(annee, mois)) {' \
-  'if (false) {' \
-  'la CSS s'"'"'arrête avec sa règle : décembre 2026 la retient, janvier 2027 non, au même millime à l'"'"'écran et au serveur ; un bulletin de 2027 qui la retient encore est refusé'
-prouver 'paie 10.1-1 j : le serveur refuse la CSS de décembre 2026' serveur/v10/paie.ts \
-  'if (bareme.solidarite > 0n && !Regles().cssPoseePour(annee, mois)) {' \
-  'if (bareme.solidarite > 0n && !Regles().cssPoseePour(annee + 1, mois)) {' \
-  'la CSS s'"'"'arrête avec sa règle : décembre 2026 la retient, janvier 2027 non, au même millime à l'"'"'écran et au serveur ; un bulletin de 2027 qui la retient encore est refusé'
-prouver 'paie 10.1-1 k : Établir les bulletins du mois oublie le mois' 'modules/personnel/ecrans/entreprise/paie.js|||modules/personnel/ecrans/entreprise/paie.js' \
-  'const input = { ...C.payslipInputFor(data, e, y, m), year: y, month: m };|||data.payslips.push({ id: C.uid(), employeeId: e.id, ...input,' \
-  'const input = C.payslipInputFor(data, e, y, m);|||data.payslips.push({ id: C.uid(), employeeId: e.id, year: y, month: m, ...input,' \
-  'janvier 2027 à la souris : « Barèmes de 2027 pas encore relus » lu avant d'"'"'établir, les bulletins sans CSS au serveur'
-prouver 'paie 10.1-1 l : la fenêtre Établir sans l'"'"'avertissement des barèmes' modules/personnel/ecrans/entreprise/paie.js \
-  '${C.baremesNonRelus(y, m) ? `<div class="warn-box mt" id="p-etab-relus">' \
-  '${false ? `<div class="warn-box mt" id="p-etab-relus">' \
-  'janvier 2027 à la souris : « Barèmes de 2027 pas encore relus » lu avant d'"'"'établir, les bulletins sans CSS au serveur'
-prouver 'paie 10.1-1 m : la page sans l'"'"'avertissement des barèmes' modules/personnel/ecrans/entreprise/paie.js \
-  '${nonRelus ? `<div class="warn-box mb" id="p-relus">' \
-  '${false ? `<div class="warn-box mb" id="p-relus">' \
-  'janvier 2027 à la souris : « Barèmes de 2027 pas encore relus » lu avant d'"'"'établir, les bulletins sans CSS au serveur'
+# 16 § 10.1, point 1 (1.266.3, puis 1.390.421) : la solidarité est datée, 0,5 % jusqu'en décembre 2026 et 1 % à partir de
+# janvier 2027, rien jusqu'à 5 000 DT d'imposable par an ; l'écran, le Cabinet, l'exemple et le serveur lisent la même règle.
+prouver $'paie 10.1-1 a : la solidarité de 2027 au taux d\'hier' modules/personnel/moteur/compta-paie.js $'if (Number(s.solidariteFigee) !== Number(s.solidarity))' $'if (false)' $'la solidarité : 0,5 % jusqu\'en décembre 2026, 1 % dès janvier 2027'
+prouver $'paie 10.1-1 b : la loi de 2027 oubliée' modules/personnel/moteur/compta-paie.js $', { depuis: \'2027-01-01\', taux: 1 }];' $'];' $'la solidarité : 0,5 % jusqu\'en décembre 2026, 1 % dès janvier 2027'
+prouver $'paie 10.1-1 c : la solidarité à 1 % dès décembre 2026' modules/personnel/moteur/compta-paie.js $'{ depuis: \'2027-01-01\', taux: 1 }' $'{ depuis: \'2026-12-01\', taux: 1 }' $'la solidarité : 0,5 % jusqu\'en décembre 2026, 1 % dès janvier 2027'
+prouver $'paie 10.1-1 d : la solidarité d\'un régime de contrat gardée à 0,5 % en 2027' modules/personnel/moteur/compta-paie.js $'if (Number(s.solidariteFigee) !== Number(s.solidarity))' $'if (regime.solidarity === undefined && Number(s.solidariteFigee) !== Number(s.solidarity))' $'la solidarité : 0,5 % jusqu\'en décembre 2026, 1 % dès janvier 2027'
+prouver $'paie 10.1-1 e : le bulletin imprimé tait pourquoi la solidarité n\'est pas due' modules/personnel/moteur/core-paie.js $': Compta.phraseCss(c) ? row(' $': false ? row(' $'le bulletin imprimé montre la solidarité de son mois'
+prouver $'paie 10.1-1 f : le contrôle du mois tait les barèmes de 2028' modules/personnel/moteur/core-paie.js $'const nonRelus = Compta.baremesNonRelus(y, m);' $'const nonRelus = null;' $'le contrôle du mois dit « Barèmes de 2028 pas encore relus »'
+prouver $'paie 10.1-1 g : le Cabinet calcule un bulletin sans son mois' modules/personnel/moteur/compta-paie.js $'      year: Number(bulletin.annee), month: Number(bulletin.mois),' $'' $'au Cabinet, un dossier tenu : 0,5 % en décembre 2026'
+prouver $'paie 10.1-1 h : l\'exemple recalcule ses bulletins sans leur mois' web/public/v10/demo.js $'C.computePayslip(e, { ...merged, year: sl.year, month: sl.month }, payCfg)' $'C.computePayslip(e, merged, payCfg)' $'l\'exemple construit en 2027 : ses bulletins de 2027 à 1 %'
+prouver $'paie 10.1-1 i : le serveur accepte un bulletin de 2027 sans solidarité' serveur/v10/paie.ts $'if (calcule?.cssFinie && canonique(calcule)' $'if (false && canonique(calcule)' $'la solidarité de son mois, au même millime'
+prouver $'paie 10.1-1 j : un ancien bulletin sans solidarité ne peut plus être marqué payé' serveur/v10/paie.ts $'if (calcule?.cssFinie && canonique(calcule) !== canonique(calculDe(avant))) {' $'if (calcule?.cssFinie) {' $'la solidarité de son mois, au même millime'
+prouver $'paie 10.1-1 k : Établir les bulletins du mois oublie le mois' $'modules/personnel/ecrans/entreprise/paie.js|||modules/personnel/ecrans/entreprise/paie.js' $'const input = { ...C.payslipInputFor(data, e, y, m), year: y, month: m };|||data.payslips.push({ id: C.uid(), employeeId: e.id, ...input,' $'const input = C.payslipInputFor(data, e, y, m);|||data.payslips.push({ id: C.uid(), employeeId: e.id, year: y, month: m, ...input,' $'janvier 2027 à la souris : la solidarité passe à 1 %'
+prouver $'paie 10.1-1 l : la fenêtre Établir sans l\'avertissement des barèmes' modules/personnel/ecrans/entreprise/paie.js $'${C.baremesNonRelus(y, m) ? `<div class="warn-box mt" id="p-etab-relus">' $'${false ? `<div class="warn-box mt" id="p-etab-relus">' $'janvier 2028 à la souris'
+prouver $'paie 10.1-1 m : la page sans l\'avertissement des barèmes' modules/personnel/ecrans/entreprise/paie.js $'${nonRelus ? `<div class="warn-box mb" id="p-relus">' $'${false ? `<div class="warn-box mb" id="p-relus">' $'janvier 2028 à la souris'
 
 # ── 16 § 10.1, urgence 2 : le pointage se fusionne case par case (core.js fusionnerPointage, compta.js idPointage, pont.js, app.js) ──
 PTF1='un poste note pendant qu'\''un autre change un client : la journée, les heures sup et la journée validée restent ; seul le client est en conflit'
@@ -27120,7 +27081,7 @@ prouver 'messages 1.336.0 g : « Retour aux pièces reçues » pour une saisie v
   'esc(dc.retourTexte || '\''Retour aux pièces reçues'\'')' ''\''Retour aux pièces reçues'\''' \
   "$WEB1336"
 prouver 'messages 1.336.0 h : le titre ne nomme que le dernier mois en retard' modules/socle/ecrans/cabinet/app-1.js \
-  '<b>${esc(tardTitre(tard))}</b>' '<b>${esc(cap(moisLong(tard[tard.length - 1])))} en retard</b>' \
+  '<b>${esc(cap(moisTard(tard)))}</b>' '<b>${esc(cap(moisLong(tard[tard.length - 1])))} en retard</b>' \
   "$WEB1336"
 prouver 'messages 1.336.0 i : « photos à saisir » pour des pièces à classer' modules/socle/ecrans/cabinet/app-1.js \
   'texte: pl(nPh, '\''pièce à classer'\'', '\''pièces à classer'\'')' 'texte: pl(nPh, '\''photo à saisir'\'', '\''photos à saisir'\'')' \
@@ -29238,8 +29199,8 @@ prouver $'paie 1.362.3 k : la comptabilité s\'ouvre sur l\'exercice d\'une écr
   $'const m = (brut.tousLesMois || []);' \
   "$W"
 prouver $'paie 1.362.3 l : le livre d\'un exercice quitté, arrivé en retard, s\'installe sous l\'exercice regardé' modules/socle/ecrans/cabinet/app-1.js \
-  $'      if (s.livreCle !== cle) return;\n' \
-  $'      if (false) return;\n' \
+  $'      const r = await api.livre(dossier.id, annee);\n      if (s.livreCle !== cle) return;\n' \
+  $'      const r = await api.livre(dossier.id, annee);\n' \
   "$W"
 prouver $'paie 1.362.3 m : la carte du dossier dit « janvier au brouillard » pour une écriture de l\'an prochain' web/public/v10/cabinet/cabcore.js \
   $'const last = parMois.find(p => String(p.month) <= moisDuJour) || parMois[parMois.length - 1] || null;' \
@@ -29708,8 +29669,8 @@ prouver $'jour1 1.371.0 d : la fiche d\'un client tenu ne porte plus la question
   $'${debutAPreciser(d) ? `<div class="bandeau a-band fd-band fd-debut">' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 e : « Par où commencer » ne se pose plus sur un client tenu' modules/socle/ecrans/cabinet/app-1.js \
-  $'    const debutTenu = L && d.manual && !d.demo && !d.archived && !Object.values(L.parMois).some(v => v.ecr || v.br)' \
-  $'    const debutTenu = L && !d.manual && !d.demo && !d.archived && !Object.values(L.parMois).some(v => v.ecr || v.br)' \
+  $'const debutTenu = L && d.manual && !d.demo && !d.archived && resumeLu' \
+  $'const debutTenu = L && !d.manual && !d.demo && !d.archived && resumeLu' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 f : sans livre, toutes les portes s\'offrent' modules/socle/ecrans/cabinet/app-1.js \
   $'${fait || !(dbt.existe || vert) ? \'\' : `<a class="btn btn-sm' \
@@ -29720,8 +29681,8 @@ prouver $'jour1 1.371.0 g : le titre du livre ne s\'élide plus' modules/socle/e
   $'const deNomLv = /^[_]/i.test(' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 h : la prochaine déclaration est celle d\'avant la mission' modules/socle/ecrans/cabinet/app-1.js \
-  $'mois[i] >= mp && ![\'fait\', \'hors\'].includes(e[0])' \
-  $'mois[i] >= mp && e[0] !== \'fait\'' \
+  $'![\'fait\', \'hors\'].includes(etatMoisFd(d, m, L, tard, mc)[0])' \
+  $'etatMoisFd(d, m, L, tard, mc)[0] !== \'fait\'' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 i : l\'écran Exercice n\'offre plus la reprise en tête' modules/socle/ecrans/cabinet/app-1.js \
   $'      ${!ex.clos && sansOuverture ? \'<button class="btn btn-sm" id="cl-reprise-haut">Reprendre les soldes d\\\'ouverture…</button>\' : \'\'}' \
@@ -30230,7 +30191,7 @@ prouver $'issue 9 1.378.6 d : la balance d\'ouverture d\'un client sans mouvemen
   $'(plan.packs || []).forEach(d => {' \
   $'la balance d\'ouverture d\'un client sans mouvement part dans le fichier'
 prouver $'issue 9 1.378.6 e : la fiche compte les brouillards sans le dire' modules/socle/ecrans/cabinet/app-1.js \
-  $'· lu dans ses livres${brDit(L.brVente)}`)' \
+  $'· lu dans ses livres${brDit(La.brVente)}`)' \
   $'· lu dans ses livres`)' \
   $'un clic charge un dossier d\'exemple complet'
 prouver $'issue 9 1.378.6 f : une année sans livre se lit comme un exercice' modules/socle/ecrans/cabinet/app-1.js \
@@ -30543,7 +30504,7 @@ prouver $'banque 1.385.5 a : le titre de l\'import garde le mois attendu' module
   $'l\'écran vide, puis un relevé s\'importe et se rapproche d\'office ; la proposée se rapproche à la touche Entrée et se défait ; l\'écriture manquante s\'écrit depuis la ligne ; l\'équation du relevé au millime, l\'état ; tout se défait et se repose ; au téléphone, des cartes'
 
 prouver $'fiche 1.385.6 : un solde par compte de banque' modules/socle/ecrans/cabinet/app-1.js \
-  $'const plusieursBq = ((L && L.comptesBq) || []).length > 1;' \
+  $'const plusieursBq = ((La && La.comptesBq) || []).length > 1;' \
   $'const plusieursBq = false;' \
   $'(1.343.0) la bande réservée, les pastilles et le filtre, la réponse du client qui nomme son fournisseur, Entrée qui choisit sans enregistrer, le geste annoncé dans la carte'
 
@@ -32430,7 +32391,7 @@ prouver "la puce « Pièces manquantes » du tableau de bord garde sa propre rè
   "    manque: x => !!x.reclame," "    manque: x => !x.d.manual && x.manque > 0," \
   "la puce du tableau de bord et la page Tous les dossiers la lisent"
 prouver "la fiche compte le compte d'attente au brouillard sans le dire" modules/socle/ecrans/cabinet/app-1.js \
-  'à expliquer${brDit(L.brAttente)}`' 'à expliquer`' \
+  'à expliquer${brDit(La.brAttente)}`' 'à expliquer`' \
   "le brouillard du 471 est compté et nommé sur la tuile"
 prouver "la frise coche le pointage sans salarié déclaré" modules/personnel/ecrans/cabinet/paie.js \
   "        !!P.actifs && (!P.duMois || P.pointe > 0 || P.n > 0)]," "        !P.duMois || P.pointe > 0 || P.n > 0]," \
@@ -37309,7 +37270,7 @@ prouver $'V13I la fin du mois ne compte pas : décembre jusqu au bout de janvier
   $'décembre payé ailleurs'
 
 prouver $'V13J les années de la Comptabilité lues dans les seules ventes (T14)' modules/socle/ecrans/entreprise/app-2.js \
-  $'const years = Array.from(new Set(C.datesDesPieces(data).map(d => String(d).slice(0, 4))' $'const years = Array.from(new Set(data.documents.map(d => String(d.date || \'\').slice(0, 4))' \
+  $'const years = Array.from(new Set(C.datesDesPieces(data).concat(' $'const years = Array.from(new Set(data.documents.map(d => String(d.date || \'\')).concat(' \
   $'T14 (1.390.335)'
 
 prouver $'V13K les contrôles de paie disent « juste » un RIB à la clé fausse (T21)' modules/personnel/moteur/core-paie.js \
@@ -37903,9 +37864,9 @@ prouver $'V22W — un mois tenu au brouillard se dit prêt à déclarer' web/pub
 prouver $'V22X — les déclarations en retard comptent des dates, pas des dossiers' modules/socle/ecrans/cabinet/app-1.js $'pl(declarationsRestantes(enRetard), ' $'pl(enRetard.length, ' $'trois dossiers, cinq dates passées'
 prouver $'V22Y — un client accepté avec ses livres n\'est jamais daté' modules/socle/ecrans/cabinet/app-2.js $'if (d && !d.from && !d.archived) fenDebutMission(d);' $'if (debutAPreciser(d)) fenDebutMission(d);' $'un client accepté avec ses livres'
 prouver $'V22Z — « Rien n\'attend » au-dessus des brouillards du mois' modules/socle/ecrans/cabinet/app-1.js $'filter(([m, v]) => v.br && !moisDits.has(m)' $'filter(([m, v]) => false && !moisDits.has(m)' $'un client accepté avec ses livres'
-prouver $'V23A — un bulletin modifié perd la raison de sa solidarité' modules/personnel/moteur/compta-paie.js $'const cssFinie = !cssPoseePour(i.year, i.month);' $'const cssFinie = Number(s.solidarity) > 0 && !cssPoseePour(i.year, i.month);' $'la solidarité d\'un contrat ne se dit plus réglée'
-prouver $'V23B — « Solidarité 0,5 % — réglé » au-dessus d\'un net qui n\'en retient pas' modules/personnel/moteur/compta-paie.js $'if (cssFinie) delete regime.solidarity;' $'' $'la solidarité d\'un contrat ne se dit plus réglée'
-prouver $'V23C — le bulletin du Cabinet dit « 0 % » au lieu de la raison' modules/personnel/ecrans/cabinet/paie.js $'KC.phraseCss(c, b.annee, b.mois) ? ligne(' $'false ? ligne(' $'janvier 2027 au cabinet'
+prouver $'V23A — un bulletin modifié au Cabinet prend un autre taux que le sien' modules/personnel/moteur/compta-paie.js $'solidariteFigee: c.bareme.solidarity };' $'};' $'un bulletin modifié au Cabinet garde le barème de son calcul'
+prouver $'V23B — le régime du contrat affiche un autre taux que celui du net' modules/personnel/moteur/compta-paie.js $'if (regime.solidarity !== undefined) regime.solidarity = s.solidarity;' $'' $'la solidarité : 0,5 % jusqu\'en décembre 2026, 1 % dès janvier 2027'
+prouver $'V23C — le bulletin du Cabinet dit « 0 % » au lieu de la raison' modules/personnel/ecrans/cabinet/paie.js $'KC.phraseCss(c) ? ligne(' $'false ? ligne(' $'janvier 2027 au cabinet'
 prouver $'V23D — l\'embauche du mois et le premier bulletin d\'un ancien se confondent' modules/personnel/ecrans/cabinet/paie.js $'if (String(x.embauche || \'\').slice(0, 7) === ym) return' $'if (false) return' $'janvier 2027 au cabinet'
 prouver $'V23E — le SMIG, que SkanFact ne connaît pas, se compte « juste »' modules/personnel/ecrans/cabinet/paie.js $'if (bas) pasFait(' $'if (bas) ok(' $'janvier 2027 au cabinet'
 prouver $'V23F — tous les bulletins faits, le pointage reste sans suite' modules/personnel/ecrans/cabinet/paie.js $'if (fini) { s.paieVue' $'if (false) { s.paieVue' $'janvier 2027 au cabinet'
@@ -38993,7 +38954,7 @@ prouver $'V31ZC — la facture n° 12 entre deux fois' web/public/v10/cabinet/ca
 prouver $'V31ZD — le serveur laisse la Saisie exporter' serveur/compta/gestes.ts $'  { code: \'compta.livres.exporter\', module: \'compta\', ecrit: false,\n    roles: { ' $'  { code: \'compta.livres.exporter\', module: \'compta\', ecrit: false,\n    roles: { saisie: \'oui\', ' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
 prouver $'V31ZE — la Saisie exporte les écritures de tous les clients' modules/socle/ecrans/cabinet/app-2.js $'if (aSaisir.length && !(S.dossiers || []).some(peutValiderCl)) {' $'if (false) {' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
 prouver $'V31ZF — le FEC sort d\'une page ouverte avant le changement de rôle' modules/socle/ecrans/cabinet/app-2.js $'const refuse = dossier ? await api.exportPermis(dossier.id) : \'\';' $'const refuse = \'\';' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
-prouver $'V31ZG — le lettrage s\'exporte en saisie' modules/socle/ecrans/cabinet/app-2.js $'[\'balance\', \'grand-livre\', \'lettrage\']' $'[\'balance\', \'grand-livre\']' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
+prouver $'V31ZG — le lettrage s\'exporte en saisie' modules/socle/ecrans/cabinet/app-2.js $'ONGLETS_DE_QUI_VALIDE = [\'balance\', \'grand-livre\', \'lettrage\']' $'ONGLETS_DE_QUI_VALIDE = [\'balance\', \'grand-livre\']' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
 prouver $'V31ZH — l\'associé au rôle étroit est renvoyé à une case déjà cochée' modules/personnel/ecrans/cabinet/paie.js $'${monRole() === \'supervision\' //' $'${false //' $'exporte la comptabilité d\'aucun client, au serveur comme à l\'écran'
 prouver $'V31ZI — un rôle retiré sans rapport jette le devis en cours' modules/socle/ecrans/entreprise/app-2.js $'if (sorti || refusee || !enCours || !droits || !travailPermis(droits)) {' $'if (true) {' $'un devis en cours de modification se finit et s\'enregistre'
 prouver $'V31ZJ — un rôle retiré qui n\'ouvrait rien recharge la page' modules/socle/pont/entreprise.js $'|| (d.tout === false && (!a.ecrivables' $'|| ((!a.ecrivables' $'ouvrait rien de plus ne change rien à la page'
@@ -42319,6 +42280,76 @@ prouver $'V73ZG — le cabinet dépose sans l\'activité qu\'il tient dans sa fi
   $'mot(fiche, \'activity\') || mot(f, \'activite\')' $'mot(fiche, \'activity\')' $'la fiche : l’activité, l’adresse, la forme'
 prouver $'V73ZH — au retour du réseau, le bon attend trente secondes et s\'imprime sans numéro' modules/socle/ecrans/entreprise/app-2.js \
   $'      save(true);\n      await toutEstParti(16);\n' $'      await toutEstParti(16);\n' $'sans réseau, le papier dit que le numéro viendra'
+
+# ---- 1.390.421 : janvier au Cabinet, décembre reste à déposer ; les mois en retard, nommés jusqu'à trois (docs/cabinet.md) ----
+prouver $'V73ZI — en janvier, la fiche passe à l\'année neuve' modules/socle/ecrans/cabinet/app-1.js \
+  $': mp).slice(0, 4);\n  }\n  function debutAPreciser' $': mc).slice(0, 4);\n  }\n  function debutAPreciser' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZJ — « Réviser décembre » s\'ouvre sans son année' modules/socle/ecrans/cabinet/app-1.js \
+  $'/comptabilite/${ecran}/${m.slice(0, 4)}`;' $'/comptabilite/${ecran}`;' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZK — un mois d\'une autre année se lit vide' modules/socle/ecrans/cabinet/app-1.js \
+  $'return { ...vide, ecr: ecrituresConnues(d.id, m), br: brouillardsConnus(d.id, m) };' $'return vide;' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZL — les livres des deux années ne se réunissent plus' modules/socle/ecrans/cabinet/app-1.js \
+  $'parMois: { ...fini.parMois, ...neuf.parMois }' $'parMois: { ...fini.parMois }' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZM — la Comptabilité s\'ouvre en janvier sur le livre neuf' modules/socle/ecrans/cabinet/app-1.js \
+  $'&& anneeDuTravail(dossier) !== an ? mp.slice(0, 4) : m.length' $'&& anneeDuTravail(dossier) !== an ? an : m.length' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZN — la Comptabilité choisit son année avant de savoir si décembre est déposé' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (mp.slice(0, 4) !== an && fini && !questionsAttenteLues) await chargerQuestionsAttente(true);' $'' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZO — le classeur s\'ouvre en janvier sur l\'année neuve' modules/socle/ecrans/cabinet/app-1.js \
+  $'const anneeD = anneeDuTravail(d);' $'const anneeD = K.today().slice(0, 4);' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZP — l\'année neuve d\'un dossier suivi se dit « un classeur qui commence »' modules/socle/ecrans/cabinet/app-1.js \
+  $'!passe && !exos.some(x => Number(x.ecritures) > 0);' $'!passe;' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZQ — « Les 1 mois de la mission »' modules/socle/ecrans/cabinet/app-1.js \
+  $'nMois > 1 ? `Les ${nMois} mois de la mission` : \'Le premier mois\'' $'`Les ${nMois} mois de la mission`' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZR — une année sans pièce se dit « à jour »' modules/socle/ecrans/cabinet/app-1.js \
+  $'tot.pieces ? `${CL_IC.ok}à jour` : \'rien encore\'' $'`${CL_IC.ok}à jour`' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZS — une année sans déclaration se dit « déposées »' modules/socle/ecrans/cabinet/app-1.js \
+  $': !nDep ? \'rien encore\' : `${CL_IC.ok}' $': `${CL_IC.ok}' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V73ZT — vingt-quatre mois en retard se récitent' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (l.length > 3) return `${l.length} mois`;' $'' $'le tableau de bord et les messages disent le même retard'
+prouver $'V73ZU — un long retard ne dit plus depuis quand' modules/socle/ecrans/cabinet/app-1.js \
+  $'mois.length > 3 ? `, depuis ${moisDate([...mois].sort()[0])}` : \'\'' $'\'\'' $'le tableau de bord et les messages disent le même retard'
+prouver $'V73ZV — un mois d\'une autre année se nomme sans son année' modules/socle/ecrans/cabinet/app-1.js \
+  $'nom(m) + (m.slice(0, 4) === K.today().slice(0, 4) ? \'\' : \' \' + m.slice(0, 4))' $'nom(m)' $'le tableau de bord et les messages disent le même retard'
+prouver $'V73ZW — une date d\'une autre année se dit sans son année' modules/socle/ecrans/cabinet/app-1.js \
+  $'jjmm(iso) + (String(iso).slice(0, 4) === K.today().slice(0, 4) ? \'\' : \'/\' + String(iso).slice(0, 4))' $'jjmm(iso)' $'le tableau de bord et les messages disent le même retard'
+prouver $'V73ZX — les messages détaillent chaque mois d\'un long retard' modules/socle/ecrans/cabinet/app-1.js \
+  $'tard.length > 3 ? \'échus, pas encore déclarés\' : tard.map(' $'tard.map(' $'le tableau de bord et les messages disent le même retard'
+prouver $'V73ZY — « est en retard » se répète à chaque mois' modules/socle/ecrans/cabinet/app-1.js \
+  $'${m === vieux[0] ? \'est en retard \' : \'\'}depuis le' $'est en retard depuis le' $'le tableau de bord et les messages disent le même retard'
+
+# ── 1.390.421 : la solidarité de la loi de finances 2027 et son seuil ; la même période à la même date ; « D'octobre » ──
+prouver $'V73ZZ — un taux choisi autrement est ramené à celui de la loi' modules/personnel/moteur/compta-paie.js $'return loi !== null && SOLIDARITE_LOI.some(x => x.taux === r) ? loi : r;' $'return loi !== null ? loi : r;' $'la solidarité : 0,5 % jusqu\'en décembre 2026, 1 % dès janvier 2027'
+prouver $'V74A — la solidarité retenue sous 5 000 DT par an' modules/personnel/moteur/compta-paie.js $'seuil > 0 && annualTaxable <= seuil;' $'false;' $'rien n\'est dû jusqu\'à 5 000 DT d\'imposable par an'
+prouver $'V74B — 5 000,000 tout juste paie la solidarité' modules/personnel/moteur/compta-paie.js $'annualTaxable <= seuil;' $'annualTaxable < seuil;' $'rien n\'est dû jusqu\'à 5 000 DT d\'imposable par an'
+prouver $'V74C — le serveur ne lit pas le seuil du barème' serveur/v10/paie.ts $'...(seuil > 0n ? { seuilSolidarite: seuil } : {}),' $'' $'la solidarité de son mois, au même millime'
+prouver $'V74D — le serveur retient la solidarité sous le seuil' moteur/paie.ts $'imposableAnnuel <= (bareme.seuilSolidarite ?? 0n) ? 0n : diviserArrondi(' $'false ? 0n : diviserArrondi(' $'la solidarité n\'est pas due jusqu\'à 5 000 DT d\'imposable par an : les mêmes salariés'
+prouver $'V74E — la fiche du bulletin tait son seuil' serveur/paie/routes.ts $'...(bareme.seuilSolidarite ? { seuilSolidarite: m(Number(bareme.seuilSolidarite)) } : {}),' $'' $'la solidarité de son mois, au même millime'
+prouver $'V74F — un barème figé avant le seuil prend celui d\'aujourd\'hui' modules/personnel/moteur/compta-paie.js $'{ solidariteSeuil: 0, ...c.bareme,' $'{ ...c.bareme,' $'un bulletin modifié au Cabinet garde le barème de son calcul'
+prouver $'V74G — un bulletin fait avant la loi de 2027 garde sa solidarité à zéro' modules/personnel/moteur/compta-paie.js $'if (c.cssFinie) [\'solidarity\',' $'if (false) [\'solidarity\',' $'un bulletin modifié au Cabinet garde le barème de son calcul'
+prouver $'V74H — la base de la solidarité compte ceux qui n\'en doivent pas' modules/personnel/moteur/core-paie.js $'slips.filter(x => !(x.c || {}).cssExoneree).reduce(' $'slips.reduce(' $'la déclaration du mois : la base de la solidarité'
+prouver $'V74I — la phrase de la loi annonce le changement d\'avant' modules/personnel/moteur/compta-paie.js $'SOLIDARITE_LOI.findIndex(x => x.depuis > j)' $'SOLIDARITE_LOI.findIndex(x => x.depuis <= j)' $'les phrases : ce que dit la loi autour d\'un mois'
+prouver $'V74J — « la solidarité passe à 1 % » dit tous les mois de 2027' modules/personnel/moteur/compta-paie.js $'SOLIDARITE_LOI.findIndex(x => x.depuis === moisLu(annee, mois));' $'SOLIDARITE_LOI.findIndex(x => x.depuis.slice(0, 4) === String(annee));' $'les phrases : ce que dit la loi autour d\'un mois'
+prouver $'V74K — « Établir » tait le changement de taux' modules/personnel/ecrans/entreprise/paie.js $'${solidariteNeuve && apercu.some(' $'${false && apercu.some(' $'janvier 2027 à la souris : la solidarité passe à 1 %'
+prouver $'V74L — les réglages montrent 0,5 % en 2027' modules/personnel/ecrans/entreprise/paie.js $'st.solidarity = C.tauxSolidarite(st.solidarity, ...moisDuJour);' $'' $'janvier 2027 à la souris : la solidarité passe à 1 %'
+prouver $'V74M — un taux de 1 % se signale encore « d\'avant 2026 »' modules/personnel/moteur/core-paie.js $'[\'cnssEmployer\', \'CNSS employeur\', 16.57]];' $'[\'cnssEmployer\', \'CNSS employeur\', 16.57], [\'solidarity\', \'solidarité\', 1]];' $'des barèmes enregistrés avec les taux d\'avant 2026 se reconnaissent'
+prouver $'V74N — le 15 janvier se compare à toute l\'année d\'avant' modules/socle/moteur/core-2.js $'if (enCours) {\n      const m = Number(jour.slice(5, 7))' $'if (false) {\n      const m = Number(jour.slice(5, 7))' $'l\'année, le trimestre et le mois en cours s\'arrêtent'
+prouver $'V74O — une période finie se compare coupée' modules/socle/moteur/core-2.js $'&& jour >= cur.from && jour <= cur.to;' $';' $'une période finie, à venir, ou sans date du jour'
+prouver $'V74P — le 28 février ne répond pas au 29' modules/socle/moteur/core-2.js $'pad2(j === last(y, m) ? last(y - 1, m) : j)' $'pad2(j)' $'le dernier jour d\'un mois répond au dernier jour'
+prouver $'V74Q — la page des statistiques ne dit pas le jour au moteur' modules/socle/ecrans/entreprise/app-2.js $'C.periodBounds(s.kind, s.year, s.n, now);' $'C.periodBounds(s.kind, s.year, s.n);' $'une quincaillerie : quatre chiffres'
+prouver $'V74R — « De octobre »' modules/socle/moteur/core-2.js $'${Compta.deMois(toClose[0].label).replace(/^d/, \'D\')} à ' $'De ${toClose[0].label} à ' $'les mois à clôturer se disent en français'
+prouver $'V74S — la demande de l\'assistant s\'efface avant d\'être gardée' web/public/plateforme/pont.js $'if (pose || v !== ent) sessionStorage' $'sessionStorage' $'la page rechargée avant que l\'assistant soit gardé le retrouve, et la demande s\'efface une fois qu\'il l\'est'
+prouver $'V74T — la demande de l\'assistant ne s\'efface jamais' modules/socle/ecrans/entreprise/app-2.js $'bridge.assistantDemande(!!(data.company.setupDone || data.company.setupStarted))' $'bridge.assistantDemande(false)' $'la page rechargée avant que l\'assistant soit gardé le retrouve, et la demande s\'efface une fois qu\'il l\'est'
+prouver $'V74U — le classeur garde l\'année neuve sans qu\'on l\'ait choisie' modules/socle/ecrans/cabinet/app-1.js $'Object.assign(clState, { id: d.id, annee: \'\', mois: \'\'' $'Object.assign(clState, { id: d.id, annee: anneeD, mois: \'\'' $'validé, au brouillard, ou rien reçu : décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V74V — le premier mois d\'un client n\'a pas son chiffre d\'affaires' modules/socle/ecrans/cabinet/app-1.js $'const anneeVue = years[0] || (packs[0] ? packs[0].month.slice(0, 4) : \'\');' $'const anneeVue = years[0];' $'validé, au brouillard, ou rien reçu : décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V74W — les soldes de l\'an passé manquent sans un mot' modules/socle/ecrans/cabinet/app-1.js $'return ex && !ex.clos && Number(ex.ecritures) > 0 ? avant : \'\';' $'return \'\';' $'validé, au brouillard, ou rien reçu : décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V74X — le journal aussi dit que des soldes manquent' modules/socle/ecrans/cabinet/app-1.js $'if (![\'balance\', \'grand-livre\', \'lettrage\'].includes(s.onglet) || !s.livre' $'if (!s.livre' $'validé, au brouillard, ou rien reçu : décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V74Y — décembre versé en janvier ne se voit pas' modules/socle/ecrans/cabinet/app-1.js $'...((livresState.decl || {}).suite || [])];' $'];' $'validé, au brouillard, ou rien reçu : décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V74Z — le livre d\'après n\'est jamais lu' modules/socle/ecrans/cabinet/app-1.js $'&& String(s.annee) < K.today().slice(0, 4)) {\n      lue.suite' $'&& false) {\n      lue.suite' $'validé, au brouillard, ou rien reçu : décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+prouver $'V75A — les immobilisations n\'offrent que les années d\'achat' modules/socle/ecrans/entreprise/app-2.js $'const years = Array.from({ length: derniere - Math.min(cetteAnnee, ...anneesBiens) + 1 }, (_, k) => String(derniere - k));' $'const years = [...new Set([...anneesBiens, cetteAnnee])].sort().reverse().map(String);' $'la fiche d\'un bien : en service, amorti, vendu puis facturé'
+prouver $'V75B — les années de salaires absentes de la Comptabilité' modules/socle/ecrans/entreprise/app-2.js $'.concat((data.payslips || []).map(b => String(b.year)))' $'' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
+prouver $'V75C — en janvier le calendrier oublie l\'an passé' modules/socle/ecrans/entreprise/app-2.js $'const lignesVues = [...lignesCab, ...lignesAvant.filter(' $'const lignesVues = [...lignesCab, ...[].filter(' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
+prouver $'V75D — un mois réglé de l\'an passé revient' modules/socle/ecrans/entreprise/app-2.js $'...lignesAvant.filter(x => x.limite >= `${anneeCab}-01-01` || !x.deposee || x.ecarts.length || x.resteAVerser > 0.0005)]' $'...lignesAvant]' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
+prouver $'V75E — décembre absent quand il est réglé ou à venir' modules/socle/ecrans/entreprise/app-2.js $'|| !x.deposee || x.ecarts.length || x.resteAVerser > 0.0005)];' $')];' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -1219,7 +1219,7 @@
   function retardsTva() { return retardsConnus(); }
   // L'année d'un client, mois par mois : déposé, prêt, en cours, en retard, à venir (ses déclarations connues).
   function anneeMsg(d, tard) {
-    const auj = K.today().slice(0, 7), an = auj.slice(0, 4);
+    const auj = K.today().slice(0, 7), an = anneeDuTravail(d);
     return Array.from({ length: 12 }, (_, i) => {
       const m = `${an}-${String(i + 1).padStart(2, '0')}`;
       if (m >= auj) return { m, st: m === auj ? 'cours' : 'venir' };
@@ -1250,7 +1250,7 @@
     const tard = retard.get(d.name) || [];
     if (dc && !dc.deposee) l.push({ titre: 'Votre déclaration est prête', sous: `${moisLong(mp)} · à déposer avant le ${jjmm(limiteDe(mp, d))}`, texte: `${bonjour}votre déclaration ${deFr(moisLong(mp))} est prête : je la dépose avant le ${jjmm(limiteDe(mp, d))}. Je vous redis le montant à payer dès qu'elle est déposée.` });
     else if (!d.manual && !ecrituresConnues(d.id, mp) && !nP && !tard.includes(mp) && questionsAttenteLues) l.push({ titre: `Les pièces ${deFr(moisLong(mp))}`, sous: 'rien reçu pour ce mois', texte: `${bonjour}je n'ai encore rien reçu pour ${moisLong(mp)} : pouvez-vous m'envoyer vos factures d'achat et de vente, et le relevé bancaire du mois ? Merci !` });
-    if (tard.length) l.push({ titre: `${cap(tard.map(moisLong).join(' et '))} en retard`, sous: 'la date limite est passée', texte: `${bonjour}${tard.length > 1 ? `les déclarations ${deMois(tard[0])}${tard.slice(1).map(m => ` et ${deMois(m)}`).join('')} sont` : `la déclaration ${deMois(tard[0])} est`} en retard. Pour la déposer, il me manque vos pièces : pouvez-vous me les envoyer aujourd'hui ? Merci.` });
+    if (tard.length) l.push({ titre: cap(moisTard(tard)), sous: 'la date limite est passée', texte: `${bonjour}${tard.length > 3 ? `${tard.length} déclarations sont en retard, depuis celle ${deFr(moisDate([...tard].sort()[0]))}` : tard.length > 1 ? `les déclarations ${deFr(moisEnClair(tard))} sont en retard` : `la déclaration ${deFr(moisEnClair(tard))} est en retard`}. Pour ${tard.length > 1 ? 'les' : 'la'} déposer, il me manque vos pièces : pouvez-vous me les envoyer aujourd'hui ? Merci.` });
     return l.slice(0, 2);
   }
   // (1.178.0) « vendredi 30/10 ».
@@ -1522,18 +1522,17 @@
       const mp = moisPrecedent(K.today().slice(0, 7));
       // (1.336.0) Le titre nomme TOUS les mois en retard : « Septembre en retard » coiffait août et septembre, à côté de
       // « 2 mois en retard » dans la liste et de la suggestion « Août et septembre en retard ».
-      const tardTitre = ms => { const n = ms.map(moisLong); return n.length > 3 ? pl(n.length, 'mois en retard', 'mois en retard') : `${cap(n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n[n.length - 1]}` : n[0])} en retard`; };
       const etatMois = tard.length
-        ? `<b>${esc(tardTitre(tard))}</b><small class="rouge">${esc(tard.map(m => `${moisLong(m)} : échu, pas encore déclaré`).join(' · '))}</small>`
+        ? `<b>${esc(cap(moisTard(tard)))}</b><small class="rouge">${esc(tard.length > 3 ? 'échus, pas encore déclarés' : tard.map(m => `${moisDate(m)} : échu, pas encore déclaré`).join(' · '))}</small>`
         : `<b>${esc(cap(mo.mot))}</b>${mo.cl === 'pret' ? `<small>tu le déposes avant le ${esc(jjmm(limiteDe(mp, d)))}</small>` : ''}`;
       const nP = (comptesBarre.piecesParDossier && comptesBarre.piecesParDossier.get(d.id)) || 0;
       const savoir = [
         nP ? `<li>${MSG_IC.photo}<span><b>${esc(pl(nP, 'pièce reçue', 'pièces reçues'))}</b><small>à saisir, ou à classer dans « Pièces reçues »</small></span></li>` : '',
-        tard.length ? `<li class="rouge">${MSG_IC.alerte}<span><b>${esc(tard.map(moisLong).join(', '))} sans déclaration</b><small>la date limite est passée</small></span></li>` : '',
+        tard.length ? `<li class="rouge">${MSG_IC.alerte}<span><b>${esc(moisEnClair(tard))} sans déclaration</b><small>la date limite est passée</small></span></li>` : '',
       ].filter(Boolean).join('');
       const cp = couleurDe(contact);
       return `<div class="msg-cote-qui"><span class="msg-avatar" style="background:linear-gradient(145deg, ${cp[0]}, ${cp[1]});color:#fff">${esc(initialesDe(contact).slice(0, 1))}</span><span><b>${esc(contact)}</b><small>${esc(role)}</small><small>${esc(suivi)}</small></span></div>
-        <section class="msg-cote-carte"><div class="msg-cote-an"><h3>L'année ${esc(K.today().slice(0, 4))}</h3><span>${dus.length ? `<b>${faits}</b>/${dus.length} déposés` : 'rien à déposer encore'}</span></div>
+        <section class="msg-cote-carte"><div class="msg-cote-an"><h3>L'année ${esc(anneeDuTravail(d))}</h3><span>${dus.length ? `<b>${faits}</b>/${dus.length} déposés` : 'rien à déposer encore'}</span></div>
           <div class="msg-segs" role="img" aria-label="${esc(dus.length ? `${faits} mois déposés sur ${dus.length}` : 'Aucun mois à déposer encore')}">${an.map(x => `<i class="${x.st}" title="${esc(cap(moisLong(x.m)))}"></i>`).join('')}</div>
           <div class="msg-segs-l" aria-hidden="true">${MOIS_INITIALES.map(l => `<span>${l}</span>`).join('')}</div>
           <p class="msg-cote-mois">${etatMois}</p>
@@ -3061,10 +3060,10 @@
       const eq = equipeDe(d);
       const a = [{ titre: `${d.name}${eq.suit ? ` · suivi par ${prenomDe(eq.suit)}` : ''}` },
         { icon: 'ouvrir', label: 'Ouvrir sa comptabilité', hint: 'le livre, mois par mois', run: () => { location.hash = `#/dossier/${encodeURIComponent(d.id)}/comptabilite`; } },
-        { icon: 'horloge', label: 'Ses échéances', hint: x && x.retard.length ? (x.retard.length > 2 ? `${pl(x.retard.length, 'mois', 'mois')} en retard, depuis ${moisLong(x.retard[0])}` : `${x.retard.map(moisLong).join(' et ')} en retard`) : 'ses déclarations, par date', run: () => { if (x && x.retard.length) versEcheanceDe(d, x.retard[0]); else location.hash = '#/echeances'; } }];
+        { icon: 'horloge', label: 'Ses échéances', hint: x && x.retard.length ? moisTard(x.retard) : 'ses déclarations, par date', run: () => { if (x && x.retard.length) versEcheanceDe(d, x.retard[0]); else location.hash = '#/echeances'; } }];
       if (!d.manual) {
         a.push({ titre: 'Écrire' });
-        if (manque.length) a.push({ icon: 'email', label: 'Relancer', hint: `${manque.length > 2 ? `${pl(manque.length, 'mois', 'mois')} sans pièces, depuis ${moisLong(manque[0])}` : `${manque.map(moisLong).join(' et ')} sans pièces`} · ${derniereRelanceCd(d)}`, run: () => fenEcrire(d, { mois: manque }) });
+        if (manque.length) a.push({ icon: 'email', label: 'Relancer', hint: `${moisEnClair(manque)} sans pièces${manque.length > 3 ? `, depuis ${moisDate(manque[0])}` : ''} · ${derniereRelanceCd(d)}`, run: () => fenEcrire(d, { mois: manque }) });
         a.push({ icon: 'message', label: `Écrire à ${prenomCl(d.contact) || 'son contact'}`, hint: 'dans votre conversation', run: () => { location.hash = `#/messages/${encodeURIComponent(d.id)}`; } });
       }
       a.push({ titre: 'Le dossier' });
@@ -3968,6 +3967,14 @@
   // même page disait « Mars à déposer d'ici le 28/04 », et que Messages comptait « 0/3 déposés ».
   function debutMissionDe(d) { return String((d && (d.from || (d.manual ? '' : K.debutDeMission(d)))) || '').slice(0, 7); }
   function avantMission(d, m) { const debut = debutMissionDe(d); return !!debut && m < debut; }
+  // (1.390.421) L'année où l'on travaille pour un dossier est celle du mois qui se dépose : tout janvier, l'année finie, dont
+  // décembre reste à déclarer. Au 1er janvier, la fiche passait à l'année neuve, vide : décembre n'y était plus, elle disait
+  // « Tout est à jour », et « Par où commencer » d'un client suivi depuis des mois. Une mission qui commence en janvier, ou un
+  // client sans rien d'avant, montre l'année neuve.
+  function anneeDuTravail(d) {
+    const mc = K.today().slice(0, 7), mp = moisPrecedent(mc);
+    return (avantMission(d, mp) || (!debutMissionDe(d) && !dejaEcritConnu(d.id)) ? mc : mp).slice(0, 4);
+  }
   function debutAPreciser(d) { return !!d && !d.manual && !d.archived && !d.from && !(d.packs || []).length; }
   // (1.371.0) Le jumeau pour un client TENU AU CABINET, qu'on vient d'ajouter : ni date sur la fiche, ni écriture dans ses
   // livres. Sans réponse, SkanFact compte toute l'année « à saisir » : le premier jour, dix mois en rouge pour un client
@@ -3976,7 +3983,7 @@
   const sansEcritureTb = d => { const l = (prodState.lignes || []).find(x => x.id === d.id); return !!l && !(l.mois || []).some(c => c.saisi); };
   function moisDuDossier(d, retard) {
     const tard = retard.get(d.name) || [];
-    if (tard.length) return { cl: 'tard', mot: `${tard.map(moisCourt).join(', ')} en retard`, tard: true, plusVieux: [...tard].sort()[0], nTard: tard.length, manqueTxt: d.manual ? '' : `${tard.map(moisCourt).join(', ')} sans déclaration` };
+    if (tard.length) return { cl: 'tard', mot: tard.length > 3 ? `${tard.length} mois en retard` : moisTard(tard, moisCourt), tard: true, plusVieux: [...tard].sort()[0], nTard: tard.length, manqueTxt: d.manual ? '' : `${moisEnClair(tard, moisCourt)} sans déclaration` };
     if (d.archived) return { cl: 'hors', mot: 'archivé' };
     if (debutAPreciser(d)) return { cl: 'hors', mot: 'début de mission à préciser', aPreciser: true };
     const m = moisPrecedent(K.today().slice(0, 7));
@@ -4074,7 +4081,7 @@
       let mo = moisDuDossier(d, retard);
       if (pc && mo.manque && mo.moisManque) mo = { cl: 'cours', mot: `${moisCourt(mo.moisManque)} à saisir` };
       const sp = d.manual || !mo.tard ? [] : (sansPieces.get(d.name) || []);
-      if (mo.tard) mo = { ...mo, manqueTxt: sp.length ? `${sp.map(moisCourt).join(', ')} sans pièces` : `${(retard.get(d.name) || []).map(moisCourt).join(', ')} à déclarer : ses écritures sont là` };
+      if (mo.tard) mo = { ...mo, manqueTxt: sp.length ? `${moisEnClair(sp, moisCourt)} sans pièces` : `${moisEnClair(retard.get(d.name) || [], moisCourt)} à déclarer : ses écritures sont là` };
       // `reclame` : ce qui se demande au client (un mois sans pièces), jamais un mois qui n'attend que le cabinet.
       return { mo, pc, sp, reclame: !d.manual && (!!mo.manque || sp.length > 0) };
     };
@@ -4580,8 +4587,20 @@
   const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const moisLong = m => MOIS_LONGS[Number(m.slice(5, 7)) - 1] || '';
   const deMois = m => (/^[aeiouo]/.test(moisLong(m)) ? 'd\'' : 'de ') + moisLong(m);
+  // (1.390.421) Des mois se nomment jusqu'à trois ; au-delà, ils se comptent, et un retard dit depuis quand. Un client repris avec
+  // deux ans à rattraper alignait vingt-quatre noms de mois en rouge, « janvier » deux fois. L'année se dit quand ce n'est pas la nôtre.
+  const moisDate = (m, nom = moisLong) => nom(m) + (m.slice(0, 4) === K.today().slice(0, 4) ? '' : ' ' + m.slice(0, 4));
+  function moisEnClair(mois, nom = moisLong) {
+    const l = [...mois].sort();
+    if (l.length > 3) return `${l.length} mois`;
+    const uneAnnee = l.every(m => m.slice(0, 4) === l[0].slice(0, 4));
+    const n = l.map((m, i) => (uneAnnee && i < l.length - 1 ? nom(m) : moisDate(m, nom)));
+    return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n[n.length - 1]}` : n[0] || '';
+  }
+  const moisTard = (mois, nom) => `${moisEnClair(mois, nom)} en retard${mois.length > 3 ? `, depuis ${moisDate([...mois].sort()[0])}` : ''}`;
   const moisSuivant = m => { const [a, n] = m.split('-').map(Number); return n === 12 ? `${a + 1}-01` : `${a}-${String(n + 1).padStart(2, '0')}`; };
   const jjmm = iso => `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}`;
+  const jjmmAn = iso => jjmm(iso) + (String(iso).slice(0, 4) === K.today().slice(0, 4) ? '' : '/' + String(iso).slice(0, 4));
   // La date limite de la TVA d'un mois pour un dossier : celle des Échéances, par la MÊME règle (`K.dateLimiteDeclaration` :
   // le jour réglé, celui des personnes physiques pour elles, le mois qui suit le trimestre pour un trimestriel). (audit #30,
   // CAB2-1) Elle était le 28 en dur : la fiche d'une kiné donnait le 28/11 pour une TVA que les Échéances disaient en retard
@@ -4643,7 +4662,8 @@
       const x = m0(String(e.date).slice(0, 7));
       if (!annulee && e.journal !== 'AN') x.ecr++;
       if (e.statut === 'brouillard') x.br++;
-      if (!annulee && String(e.date) > derniere) derniere = String(e.date);
+      // (1.390.421) Les à-nouveaux n'en sont pas une : au 1er janvier, ils faisaient dire « dernière écriture le 01/01 ».
+      if (!annulee && e.journal !== 'AN' && String(e.date) > derniere) derniere = String(e.date);
       const br = e.statut === 'brouillard';
       if (br && (e.lignes || []).some(l => /^70/.test(String(l.compte || '')))) brVente++;
       if (br && (e.lignes || []).some(l => /^532/.test(String(l.compte || '')))) brBanque++;
@@ -4688,14 +4708,27 @@
     // (CABDECLARER-14) « Révisé » se dit d'un mois dont la révision est ARRÊTÉE (comme le tableau de production) ; un mois aux
     // écritures toutes validées est « validé ».
     const revFaites = new Set(((livre && livre.revisions) || []).filter(r => r && r.faite).map(r => String(r.periode)));
-    return { parMois, banque, attente, attenteLignes, derniere, decl, rapproche, nomBanque, releves: releves.length, lignesVente, lignesBanque, debut, brVente, brBanque, brAttente, comptesBq, revFaites };
+    return { parMois, banque, attente, attenteLignes, derniere, decl, rapproche, nomBanque, releves: releves.length, lignesVente, lignesBanque, debut, brVente, brBanque, brAttente, comptesBq, revFaites,
+      annees: new Set(livre && livre.exercice ? [String(livre.exercice.annee)] : []) };
+  }
+  // (1.390.421) En janvier, le mois qui se dépose est dans le livre de l'année finie, et le mois en cours dans celui qui
+  // commence : la fiche lit les deux, mois par mois. Ses tuiles, elles, restent celles de l'année montrée.
+  const deuxLivresFd = (fini, neuf) => ({ ...fini, parMois: { ...fini.parMois, ...neuf.parMois }, decl: { ...fini.decl, ...neuf.decl }, annees: new Set([...fini.annees, ...neuf.annees]),
+    revFaites: new Set([...fini.revFaites, ...neuf.revFaites]), derniere: neuf.derniere || fini.derniere, rapproche: neuf.rapproche || fini.rapproche,
+    attente: fini.attente || neuf.attente, attenteLignes: fini.attente ? fini.attenteLignes : neuf.attenteLignes });
+  // Ce qu'un mois porte : lu dans le livre s'il est de son année, sinon dans le résumé que le serveur envoie pour chaque
+  // dossier. Un mois d'une autre année se lisait vide : décembre, saisi et validé, se disait « à saisir » dès le 1er janvier.
+  function moisLuFd(d, L, m) {
+    const vide = { ca: 0, ecr: 0, br: 0, banque: 0 };
+    if (L && (L.parMois[m] || L.annees.has(m.slice(0, 4)))) return L.parMois[m] || vide;
+    return { ...vide, ecr: ecrituresConnues(d.id, m), br: brouillardsConnus(d.id, m) };
   }
   // (CABDECLARER-14) Les quatre points de la révision d'un mois — écritures, banque, compte d'attente, TVA — lus dans le livre :
   // la fiche du dossier ET l'onglet Révision les montrent par cette MÊME fonction (la fiche disait « 3 sur 4 » pendant que la
   // Révision ne connaissait que ses feuilles maîtresses).
   function pointsRevisionMois(d, L, mr, mp, tenuEnCours) {
     if (!L || avantMission(d, mr)) return [];
-    const xm = L.parMois[mr] || { ecr: 0, br: 0, banque: 0 }, dm = tenuEnCours ? null : L.decl[mp] || declarationConnue(d.id, mp);
+    const xm = moisLuFd(d, L, mr), dm = tenuEnCours ? null : L.decl[mp] || declarationConnue(d.id, mp);
     return [
       xm.ecr ? (xm.br ? ['af', 'Écritures', `${pl(xm.ecr, 'écriture')}, dont ${xm.br} au brouillard à réviser`] : ['ok', 'Écritures', `${pl(xm.ecr, 'écriture')}, toutes validées`]) : ['att', 'Écritures', d.manual ? 'rien de saisi encore' : 'rien reçu du client'],
       xm.banque ? ['ok', 'Banque', `${pl(xm.banque, 'mouvement')} sur la banque${L.rapproche ? ` · rapprochée jusqu'au ${jjmm(L.rapproche)}` : ''}`] : ['att', 'Banque', 'aucun mouvement de banque pour ce mois'],
@@ -4720,7 +4753,7 @@
     // (1.362.5) Le début de mission est celui que la fiche affiche (« le premier mois de ses livres ») : la grille disait
     // « rien reçu » de janvier à juin pour des livres qui commencent en juillet, que rien ne réclame.
     if (avantMission(d, m)) return ['hors', 'avant la mission', false];
-    const x = (L && L.parMois[m]) || { ecr: 0, br: 0 };
+    const x = moisLuFd(d, L, m);
     const decl = (L && L.decl[m]) || declarationConnue(d.id, m);
     if (m === mc) return ['cours', 'en cours', false];
     if (decl && decl.deposee) return ['fait', 'déposé', false];
@@ -4732,7 +4765,6 @@
     if (!decl && x.ecr && d.declareAvant && m <= d.declareAvant) return ['fait', 'déclaré avant toi', false];
     if (decl) return ['pret', 'prêt', enRetard];
     if (x.ecr) return ['pret', L && L.revFaites && L.revFaites.has(m) ? 'révisé' : 'validé', enRetard];
-    if (!L && ecrituresConnues(d.id, m)) return brouillardsConnus(d.id, m) ? ['rev', 'à réviser', enRetard] : ['pret', 'validé', enRetard];
     // (1.362.5) Un mois que le client a clôturé chez lui sans une écriture : rien à lui réclamer, sa déclaration se dépose quand même.
     if (!x.ecr && (d.packs || []).some(p => p.month === m && p.vide)) return ['pret', 'sans activité', enRetard];
     return d.manual ? ['pc', 'à saisir', enRetard] : ['manque', 'rien reçu', enRetard];
@@ -4740,23 +4772,28 @@
 
   function drawFicheFd(view, d) {
     const dir = estAssocie() && !d.archived, tel = matchMedia('(max-width: 760px)').matches, hors = navigator.onLine === false;
-    const annee = K.today().slice(0, 4), aujourdhui = K.today(), mc = aujourdhui.slice(0, 7), mp = moisPrecedent(mc);
-    const cle = `${d.id}:${annee}`;
+    const aujourdhui = K.today(), mc = aujourdhui.slice(0, 7), mp = moisPrecedent(mc), anneeC = mc.slice(0, 4);
+    const q = (questionsAttente || []).find(x => x.dossierId === d.id) || {};
+    // Un dossier qu'on suit depuis des mois a des écritures, même quand l'année qui commence n'en a pas encore.
+    const dejaEcrit = dejaEcritConnu(d.id), resumeLu = questionsAttenteLues || !!questionsAttenteRefus;
+    const annee = anneeDuTravail(d);
     if (ficheFd.id !== d.id) { ficheFd.id = d.id; ficheFd.mois = ''; ficheFd.menu = false; }
     // (1.378.1, issue 9 CABDECLARER-3) Le livre que la comptabilité du dossier vient de modifier fait foi : la fiche gardait
     // sa première lecture jusqu'au rechargement de l'application (« 9 déclarations » après en avoir déposé une dixième).
-    const sv = livresState;
-    if (sv.livre && sv.dossierVu && sv.dossierVu.id === d.id && String(sv.annee) === annee && ficheFd.source.get(cle) !== sv.livre) {
-      ficheFd.livres.set(cle, lireLivreFd(sv.livre)); ficheFd.source.set(cle, sv.livre);
+    const sv = livresState, annees = [...new Set([annee, anneeC])], cles = annees.map(a => `${d.id}:${a}`);
+    if (sv.livre && sv.dossierVu && sv.dossierVu.id === d.id) {
+      const cle = `${d.id}:${sv.annee}`;
+      if (cles.includes(cle) && ficheFd.source.get(cle) !== sv.livre) { ficheFd.livres.set(cle, lireLivreFd(sv.livre)); ficheFd.source.set(cle, sv.livre); }
     }
-    const L = ficheFd.livres.get(cle) || null, refus = ficheFd.refus.get(cle) || '';
-    if (!L && !refus) void chargerLivreFd(d, annee);
+    const lus = cles.map(c => ficheFd.livres.get(c) || null), refus = cles.map(c => ficheFd.refus.get(c) || '').find(Boolean) || '';
+    annees.forEach((a, i) => { if (!lus[i] && !ficheFd.refus.get(cles[i])) void chargerLivreFd(d, a); });
+    // `La` : le livre de l'année montrée (ses tuiles) ; `L` : les mois, tous livres lus.
+    const L = lus.some(l => !l) ? null : lus.length > 1 ? deuxLivresFd(lus[0], lus[1]) : lus[0], La = L && lus[0];
     const retard = retardsConnus();
     const tard = retard.get(d.name) || [];
     const sansTva = sansTvaCd(d);
     const eq = equipeDe(d);
     const em = etatsMessages.get(d.id) || {};
-    const q = (questionsAttente || []).find(x => x.dossierId === d.id) || {};
     const nP = (comptesBarre.piecesParDossier && comptesBarre.piecesParDossier.get(d.id)) || 0;
     const prenom = K.prenomDuContact(d.contact);
 
@@ -4767,50 +4804,51 @@
 
     // Ce qui attend, dans l'ordre où ça se fait. Le premier geste qu'on peut faire est le seul vert de la page.
     const attend = [];
-    const versSaisie = `#/dossier/${encodeURIComponent(d.id)}/comptabilite/saisie`;
+    // (1.390.421) L'année du mois est dans l'adresse : sans elle, la Comptabilité garde l'année qu'on y regardait, ou prend la
+    // dernière qui a des écritures. « Réviser décembre » s'ouvrait en janvier sur le livre neuf.
+    const versCompta = (ecran, m) => `#/dossier/${encodeURIComponent(d.id)}/comptabilite/${ecran}/${m.slice(0, 4)}`;
     // Les mois où rien n'est arrivé du client (les retards, et le mois qui se dépose) : un seul geste, « Relancer ».
     const sansRien = d.manual ? [] : [...tard, ...(!tard.includes(mp) && !avantMission(d, mp) ? [mp] : [])].filter(m => etatMoisFd(d, m, L, tard, mc)[0] === 'manque');
     const relanceTxt = (d.relances || []).length ? `${derniereRelanceCd(d)}.` : (prenom ? `Aucune relance n'a encore été envoyée à ${prenom}.` : 'Aucune relance n\'a encore été envoyée pour ce dossier.');
     const quandMp = (() => { const lim = limiteDe(mp, d); return lim === aujourdhui ? 'se dépose aujourd\'hui' : lim > aujourdhui ? `se dépose d'ici le ${jjmm(lim)}` : 'reste à déposer'; })();
     if (sansRien.length) {
-      const noms = sansRien.map(moisLong), titre = `${cap(noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0])} · rien reçu`;
-      const dit = sansRien.map(m => (tard.includes(m) ? `${cap(moisLong(m))} est en retard depuis le ${jjmm(limiteDe(m, d))}` : `${cap(moisLong(m))} ${quandMp}`)).join(' ; ');
+      const titre = `${cap(moisEnClair(sansRien))} · rien reçu`, vieux = sansRien.filter(m => tard.includes(m));
+      const dit = sansRien.length > 3 && vieux.length > 1 ? `Le premier, ${moisDate(vieux[0])}, est en retard depuis le ${jjmmAn(limiteDe(vieux[0], d))}` : cap(sansRien.map(m => (tard.includes(m) ? `${moisLong(m)} ${m === vieux[0] ? 'est en retard ' : ''}depuis le ${jjmmAn(limiteDe(m, d))}` : `${moisLong(m)} ${quandMp}`)).join(', '));
       // (1.362.5) « Aucune écriture depuis le 30/11 » au-dessus de juillet à septembre : la dernière écriture est APRÈS les mois
       // qui manquent, le trou est au milieu des livres. « Depuis » ne se dit que d'une écriture d'avant le premier mois vide.
       const avant = L && L.derniere && L.derniere.slice(0, 7) < sansRien[0] ? L.derniere : '';
-      attend.push(['alerte', tard.some(m => sansRien.includes(m)) ? 'rouge' : 'ambre', titre, `${avant ? `Aucune écriture depuis le ${jjmm(avant)}. ` : L && L.derniere ? `Aucune écriture sur ${sansRien.length > 1 ? 'ces mois' : 'ce mois'}, alors que ses livres en ont après (la dernière le ${jjmm(L.derniere)}). ` : 'Aucune écriture encore. '}${dit}. ${relanceTxt}`, [`Relancer ${prenom || 'le client'}…`, 'relancer']]);
+      attend.push(['alerte', tard.some(m => sansRien.includes(m)) ? 'rouge' : 'ambre', titre, `${avant ? `Aucune écriture depuis le ${jjmmAn(avant)}. ` : L && L.derniere ? `Aucune écriture sur ${sansRien.length > 1 ? 'ces mois' : 'ce mois'}, alors que ses livres en ont après (la dernière le ${jjmmAn(L.derniere)}). ` : 'Aucune écriture encore. '}${dit}. ${relanceTxt}`, [`Relancer ${prenom || 'le client'}…`, 'relancer']]);
     }
     // (audit #30, CAB2-1) Un dossier tenu au cabinet : ses mois en retard « à saisir » n'entraient nulle part, et la carte
     // verte disait « Rien n'attend » sous un en-tête qui comptait quatre mois en retard. Ils attendent la saisie, en rouge.
     const aSaisirTard = tard.filter(m => etatMoisFd(d, m, L, tard, mc)[0] === 'pc');
     if (aSaisirTard.length) {
-      const noms = aSaisirTard.map(moisLong);
-      attend.push(['saisie', 'rouge', `${cap(noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0])} · à saisir, en retard`,
-        `${aSaisirTard.length > 1 ? `Le premier est en retard depuis le ${jjmm(limiteDe(aSaisirTard[0], d))}` : `En retard depuis le ${jjmm(limiteDe(aSaisirTard[0], d))}`} : rien n'est saisi ; les pièces du mois, puis la déclaration.`, ['Saisir', versSaisie]]);
+      attend.push(['saisie', 'rouge', `${cap(moisEnClair(aSaisirTard))} · à saisir, en retard`,
+        `${aSaisirTard.length > 1 ? `Le premier est en retard depuis le ${jjmmAn(limiteDe(aSaisirTard[0], d))}` : `En retard depuis le ${jjmmAn(limiteDe(aSaisirTard[0], d))}`} : rien n'est saisi ; les pièces du mois, puis la déclaration.`, ['Saisir', versCompta('saisie', aSaisirTard[0])]]);
     }
     for (const m of tard) {
-      const [cl, mot] = etatMoisFd(d, m, L, tard, mc), br = ((L && L.parMois[m]) || {}).br || brouillardsConnus(d.id, m);
+      const [cl, mot] = etatMoisFd(d, m, L, tard, mc), br = moisLuFd(d, L, m).br, depuis = jjmmAn(limiteDe(m, d)), nomM = cap(moisDate(m));
       if (cl === 'manque' || cl === 'pc') continue;
-      else if (cl === 'rev') attend.push(['alerte', 'rouge', `${cap(moisLong(m))} · en retard depuis le ${jjmm(limiteDe(m, d))}`, `${pl(br, 'écriture')} au brouillard à réviser, puis la déclaration.`, [`Réviser ${moisLong(m)}`, versSaisie, eq.suit && eq.suit.id !== S.moi && !dir ? `${prenomDe(eq.suit)} révise` : '']]);
+      else if (cl === 'rev') attend.push(['alerte', 'rouge', `${nomM} · en retard depuis le ${depuis}`, `${pl(br, 'écriture')} au brouillard à réviser, puis la déclaration.`, [`Réviser ${moisLong(m)}`, versCompta('saisie', m), eq.suit && eq.suit.id !== S.moi && !dir ? `${prenomDe(eq.suit)} révise` : '']]);
       // (1.390.48) Un mois révisé ou validé dont la déclaration n'est pas préparée : le geste est de la préparer, en retard
       // comme à l'heure. Passé la date limite, la ligne sautait à « se dépose sur e-jibaya » sur un mois sans déclaration.
-      else if (cl === 'pret' && (mot === 'révisé' || mot === 'validé')) attend.push(['rev', 'rouge', `${cap(moisLong(m))} · ${mot}, en retard depuis le ${jjmm(limiteDe(m, d))}`, 'La déclaration se prépare d\'après ses livres, puis se dépose et se marque déposée.', ['Préparer la déclaration', `#/dossier/${encodeURIComponent(d.id)}/comptabilite/declaration`]]);
-      else if (cl === 'pret') attend.push(['rev', 'rouge', `${cap(moisLong(m))} · ${mot === 'sans activité' ? mot : 'prêt'}, en retard depuis le ${jjmm(limiteDe(m, d))}`, mot === 'sans activité' ? 'Clôturé par le client sans une écriture : sa déclaration se dépose quand même, à zéro (À VÉRIFIER), sur e-jibaya, puis se marque déposée dans Échéances.' : 'Sa déclaration se dépose sur e-jibaya, puis se marque déposée dans Échéances.', ['Voir dans Échéances', `echeance:${m}`]]);
+      else if (cl === 'pret' && (mot === 'révisé' || mot === 'validé')) attend.push(['rev', 'rouge', `${nomM} · ${mot}, en retard depuis le ${depuis}`, 'La déclaration se prépare d\'après ses livres, puis se dépose et se marque déposée.', ['Préparer la déclaration', versCompta('declaration', m)]]);
+      else if (cl === 'pret') attend.push(['rev', 'rouge', `${nomM} · ${mot === 'sans activité' ? mot : 'prêt'}, en retard depuis le ${depuis}`, mot === 'sans activité' ? 'Clôturé par le client sans une écriture : sa déclaration se dépose quand même, à zéro (À VÉRIFIER), sur e-jibaya, puis se marque déposée dans Échéances.' : 'Sa déclaration se dépose sur e-jibaya, puis se marque déposée dans Échéances.', ['Voir dans Échéances', `echeance:${m}`]]);
     }
     if (!sansTva && !tard.includes(mp) && !avantMission(d, mp)) {
       const [cl, mot] = etatMoisFd(d, mp, L, tard, mc), lim = limiteDe(mp, d);
       const quand = lim === aujourdhui ? 'à déposer aujourd\'hui' : lim > aujourdhui ? `à déposer d'ici le ${jjmm(lim)}` : 'à déposer';
-      if (cl === 'rev') attend.push(['alerte', 'ambre', `${cap(moisLong(mp))} · ${quand}`, `${pl(((L && L.parMois[mp]) || {}).br || brouillardsConnus(d.id, mp), 'écriture')} au brouillard à réviser, puis la déclaration.`, [`Réviser ${moisLong(mp)}`, versSaisie]]);
-      else if (cl === 'pc') attend.push(['saisie', 'ambre', `${cap(moisLong(mp))} · ${quand}, à saisir`, 'Un dossier tenu au cabinet : ses pièces se saisissent ici.', ['Saisir ' + moisLong(mp), versSaisie]]);
-      else if (cl === 'pret' && mot === 'sans activité') attend.push(['rev', 'sarcelle', `${cap(moisLong(mp))} · sans activité, ${quand}`, 'Clôturé par le client sans une écriture : la déclaration se prépare quand même, à zéro (À VÉRIFIER), puis se dépose et se marque déposée.', ['Préparer la déclaration', `#/dossier/${encodeURIComponent(d.id)}/comptabilite/declaration`]]);
-      else if (cl === 'pret' && (mot === 'révisé' || mot === 'validé')) attend.push(['rev', 'sarcelle', `${cap(moisLong(mp))} · ${mot}, ${quand}`, 'La déclaration se prépare d\'après ses livres, puis se dépose et se marque déposée.', ['Préparer la déclaration', `#/dossier/${encodeURIComponent(d.id)}/comptabilite/declaration`]]);
+      if (cl === 'rev') attend.push(['alerte', 'ambre', `${cap(moisLong(mp))} · ${quand}`, `${pl(moisLuFd(d, L, mp).br, 'écriture')} au brouillard à réviser, puis la déclaration.`, [`Réviser ${moisLong(mp)}`, versCompta('saisie', mp)]]);
+      else if (cl === 'pc') attend.push(['saisie', 'ambre', `${cap(moisLong(mp))} · ${quand}, à saisir`, 'Un dossier tenu au cabinet : ses pièces se saisissent ici.', ['Saisir ' + moisLong(mp), versCompta('saisie', mp)]]);
+      else if (cl === 'pret' && mot === 'sans activité') attend.push(['rev', 'sarcelle', `${cap(moisLong(mp))} · sans activité, ${quand}`, 'Clôturé par le client sans une écriture : la déclaration se prépare quand même, à zéro (À VÉRIFIER), puis se dépose et se marque déposée.', ['Préparer la déclaration', versCompta('declaration', mp)]]);
+      else if (cl === 'pret' && (mot === 'révisé' || mot === 'validé')) attend.push(['rev', 'sarcelle', `${cap(moisLong(mp))} · ${mot}, ${quand}`, 'La déclaration se prépare d\'après ses livres, puis se dépose et se marque déposée.', ['Préparer la déclaration', versCompta('declaration', mp)]]);
       else if (cl === 'pret') attend.push(['rev', 'sarcelle', `${cap(moisLong(mp))} · prête, ${quand}`, 'Elle se dépose sur e-jibaya, puis se marque déposée dans Échéances.', ['Voir dans Échéances', `echeance:${mp}`]]);
     }
     // Un dossier tenu dont le mois passé est déposé : le mois en cours se saisit au cabinet.
     const tenuEnCours = d.manual && etatMoisFd(d, mp, L, tard, mc)[0] === 'fait' && !avantMission(d, mc);
     if (tenuEnCours) {
-      const xc = (L && L.parMois[mc]) || { ecr: 0 }, jusque = L && L.derniere && L.derniere.slice(0, 7) === mc ? ` jusqu'au ${jjmm(L.derniere)}` : '';
-      attend.push(['saisie', 'gris', `${cap(moisLong(mc))} · se saisit au cabinet`, `${xc.ecr ? `${pl(xc.ecr, 'écriture saisie', 'écritures saisies')}${jusque}.` : 'Rien de saisi encore.'} Le mois se déclare le ${jjmm(limiteDe(mc, d))} (À VÉRIFIER).`, [xc.ecr ? 'Continuer la saisie' : 'Commencer la saisie', versSaisie]]);
+      const xc = moisLuFd(d, L, mc), jusque = L && L.derniere && L.derniere.slice(0, 7) === mc ? ` jusqu'au ${jjmm(L.derniere)}` : '';
+      attend.push(['saisie', 'gris', `${cap(moisLong(mc))} · se saisit au cabinet`, `${xc.ecr ? `${pl(xc.ecr, 'écriture saisie', 'écritures saisies')}${jusque}.` : 'Rien de saisi encore.'} Le mois se déclare le ${jjmm(limiteDe(mc, d))} (À VÉRIFIER).`, [xc.ecr ? 'Continuer la saisie' : 'Commencer la saisie', versCompta('saisie', mc)]]);
     }
     // (1.390.385, N34) « Rien n'attend » sur un dossier dont 126 écritures du mois en cours attendaient au brouillard et trois
     // lignes au compte d'attente, comptées plus haut sur la même page : ce qui reste à réviser, et à expliquer, attend.
@@ -4820,9 +4858,9 @@
     const brReste = L ? Object.entries(L.parMois).filter(([m, v]) => v.br && !moisDits.has(m) && !avantMission(d, m)).sort(([a], [b]) => (a < b ? -1 : 1)) : [];
     if (brReste.length) {
       const noms = brReste.map(([m]) => moisLong(m)), n = brReste.reduce((x, [, v]) => x + v.br, 0);
-      attend.push(['rev', 'gris', `${cap(noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0])} · ${pl(n, 'écriture')} au brouillard`, `À réviser, puis à valider${brReste.length === 1 && brReste[0][0] === mc ? ' ; le mois est en cours, rien ne presse' : ''}.${brReste.some(([m]) => depose(m)) ? ` ${cap(brReste.filter(([m]) => depose(m)).map(([m]) => moisLong(m)).join(', '))} est déjà déposé : ce qui s'y valide n'entre plus dans ce qui a été déclaré.` : ''}`, ['Réviser', versSaisie]]);
+      attend.push(['rev', 'gris', `${cap(noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0])} · ${pl(n, 'écriture')} au brouillard`, `À réviser, puis à valider${brReste.length === 1 && brReste[0][0] === mc ? ' ; le mois est en cours, rien ne presse' : ''}.${brReste.some(([m]) => depose(m)) ? ` ${cap(brReste.filter(([m]) => depose(m)).map(([m]) => moisLong(m)).join(', '))} est déjà déposé : ce qui s'y valide n'entre plus dans ce qui a été déclaré.` : ''}`, ['Réviser', versCompta('saisie', brReste[0][0])]]);
     }
-    if (L && L.attente) attend.push(['question', 'gris', `${pl(L.attenteLignes, 'ligne')} à expliquer au compte d'attente`, `${esc(soldeEnClair(KC.round3(L.attente)))} : ${L.attenteLignes > 1 ? 'leur compte reste' : 'son compte reste'} à trouver, ou à demander au client.`, ['Voir la révision', `#/dossier/${encodeURIComponent(d.id)}/comptabilite/revision`]]);
+    if (L && L.attente) attend.push(['question', 'gris', `${pl(L.attenteLignes, 'ligne')} à expliquer au compte d'attente`, `${esc(soldeEnClair(KC.round3(L.attente)))} : ${L.attenteLignes > 1 ? 'leur compte reste' : 'son compte reste'} à trouver, ou à demander au client.`, ['Voir la révision', versCompta('revision', La.attente ? annee : anneeC)]]);
     if (nP) attend.push(['boite', 'ambre', `${pl(nP, 'pièce reçue', 'pièces reçues')} à classer`, 'Envoyées par le client : à saisir, ou à classer dans « Pièces reçues ».', [`Ouvrir ${nP > 1 ? `les ${nP} pièces` : 'la pièce'}`, '#/pieces']]);
     if (em.etat === 'a_traiter') attend.push(['msg', 'ambre', em.nonLus ? `${pl(em.nonLus, 'message', 'messages')} de ${esc(prenom || d.name)}` : `${esc(prenom || d.name)} t'a répondu`, em.dernier && em.dernier.cote === 'entreprise' && em.dernier.extrait ? `« ${esc(em.dernier.extrait.slice(0, 110))}${em.dernier.extrait.length > 110 ? '…' : ''} »` : 'dans votre conversation', ['Répondre', `#/messages/${encodeURIComponent(d.id)}`]]);
     // (1.388.86) Une question attend depuis des jours ; sa date « pour le » passée, elle se relance seule par e-mail.
@@ -4831,31 +4869,33 @@
     if (em.attentes) attend.push(['attente', 'gris', `Demandé à ${esc(prenom || 'ton client')} : ${pl(em.attentes, 'pièce', 'pièces')}`, em.retards ? `dont ${em.retards} en retard` : 'dans votre conversation : rien à faire avant', null]);
 
     // Les chiffres, lus dans ses livres de l'année.
-    const ca = L ? Object.values(L.parMois).reduce((t, v) => t + v.ca, 0) : 0;
+    const ca = La ? Object.values(La.parMois).reduce((t, v) => t + v.ca, 0) : 0;
     // (1.378.1) La carte dit ce qu'elle compte : le total des déclarations DÉPOSÉES — et combien sont notées payées.
-    const deposees = L ? Object.values(L.decl).filter(v => v.deposee) : [];
+    const deposees = La ? Object.values(La.decl).filter(v => v.deposee) : [];
     const paye = deposees.reduce((t, v) => t + v.total, 0);
     const nDecl = deposees.length, nPayees = deposees.filter(v => v.payee).length;
     const tile = (lab, val, sous, ton = '') => `<div class="fd-ch-t ${ton}"><span class="fd-ch-l">${lab}</span><b>${val}</b><small>${sous}</small></div>`;
     const dtFd = v => `${esc(dtCd(v))} <i>DT</i>`;
-    const plusieursBq = ((L && L.comptesBq) || []).length > 1;
+    const plusieursBq = ((La && La.comptesBq) || []).length > 1;
+    // La banque et le compte d'attente sont des soldes : l'année finie, ils se disent au 31 décembre.
+    const auSolde = annee === anneeC ? '' : 'au 31/12 · ';
     const brDit = n => (n ? ` · ${pl(n, 'brouillard compris', 'brouillards compris')}` : '');
     const chiffres = refus ? `<div class="panel fd-ch-err" role="status"><b>Ses livres n'ont pas pu se lire</b><span>${esc(refus)} Rien n'est perdu : la page se remplit dès que la lecture réussit.</span><button type="button" class="btn btn-sm" id="fd-relire"${hors ? ' disabled' : ''}>Réessayer</button></div>`
       : !L ? '<div class="fd-ch fd-ch-sq" aria-busy="true"><i></i><i></i><i></i><i></i></div>'
         : `<div class="fd-ch" role="group" aria-label="En un coup d'œil">
-          ${L.lignesVente ? tile(`Chiffre d'affaires ${annee}`, dtFd(ca), `HT${L.derniere ? `, au ${jjmm(L.derniere)}` : ''} · lu dans ses livres${brDit(L.brVente)}`) : tile(`Chiffre d'affaires ${annee}`, '—', 'aucune vente dans ses livres')}
+          ${La.lignesVente ? tile(`Chiffre d'affaires ${annee}`, dtFd(ca), `HT${La.derniere ? `, au ${jjmm(La.derniere)}` : ''} · lu dans ses livres${brDit(La.brVente)}`) : tile(`Chiffre d'affaires ${annee}`, '—', 'aucune vente dans ses livres')}
           ${tile(`Déclaré à l'État en ${annee}`, dtFd(paye), `${pl(nDecl, 'déclaration déposée', 'déclarations déposées')}${nDecl ? ` · ${nPayees === nDecl ? (nDecl > 1 ? 'toutes notées payées' : 'notée payée') : nPayees ? `${nPayees} ${nPayees > 1 ? 'notées payées' : 'notée payée'}` : 'aucune notée payée'}` : ''} · sans la CNSS`, 'ok')}
-          ${tile(`Banque${plusieursBq ? ` · ${L.comptesBq.length} comptes` : L.nomBanque ? ` · ${esc(L.nomBanque)}` : ''}`, L.releves || L.lignesBanque ? dtFd(L.banque) : '—', (plusieursBq ? `<span class="fd-ch-cb">${L.comptesBq.map(c => `<span>${esc(c.compte)}${c.nom && L.comptesBq.filter(x => x.nom === c.nom).length === 1 ? ` ${esc(c.nom)}` : ''} : <b>${esc(dtCd(c.solde))}</b></span>`).join('')}</span>` : '') + (L.rapproche ? `rapprochée jusqu'au ${jjmm(L.rapproche)}` : L.releves ? 'relevés pas encore rapprochés' : 'aucun relevé importé') + brDit(L.brBanque), L.rapproche && L.rapproche >= `${mp}-28` ? 'ok' : 'ambre')}
-          ${tile('Compte d\'attente', L.attente ? dtFd(L.attente) : 'vide', L.attente ? `${pl(L.attenteLignes, 'ligne')} à expliquer${brDit(L.brAttente)}` : 'rien en attente', L.attente ? 'ambre' : 'ok')}</div>`;
+          ${tile(`Banque${plusieursBq ? ` · ${La.comptesBq.length} comptes` : La.nomBanque ? ` · ${esc(La.nomBanque)}` : ''}`, La.releves || La.lignesBanque ? dtFd(La.banque) : '—', (plusieursBq ? `<span class="fd-ch-cb">${La.comptesBq.map(c => `<span>${esc(c.compte)}${c.nom && La.comptesBq.filter(x => x.nom === c.nom).length === 1 ? ` ${esc(c.nom)}` : ''} : <b>${esc(dtCd(c.solde))}</b></span>`).join('')}</span>` : '') + (La.releves || La.lignesBanque ? auSolde : '') + (La.rapproche ? `rapprochée jusqu'au ${jjmm(La.rapproche)}` : La.releves ? 'relevés pas encore rapprochés' : 'aucun relevé importé') + brDit(La.brBanque), La.rapproche && La.rapproche >= `${mp}-28` ? 'ok' : 'ambre')}
+          ${tile('Compte d\'attente', La.attente ? dtFd(La.attente) : 'vide', La.attente ? `${auSolde}${pl(La.attenteLignes, 'ligne')} à expliquer${brDit(La.brAttente)}` : 'rien en attente', La.attente ? 'ambre' : 'ok')}</div>`;
 
     // La révision du dernier mois, point par point.
     const mr = tenuEnCours ? mc : mp;
-    const xm = (L && L.parMois[mr]) || { ecr: 0, br: 0, banque: 0 }, dm = tenuEnCours ? null : (L && L.decl[mp]) || declarationConnue(d.id, mp);
+    const xm = moisLuFd(d, L, mr), dm = tenuEnCours ? null : (L && L.decl[mp]) || declarationConnue(d.id, mp);
     const rv = pointsRevisionMois(d, L, mr, mp, tenuEnCours);
     const faits = rv.filter(r => r[0] === 'ok').length;
     const icR = { ok: CD_IC.ok, af: FD_IC.alerte, att: FD_IC.attente };
     const rienArrive = rv.length && !xm.ecr && !d.manual;
-    const revision = !rv.length ? '' : rienArrive ? `<section class="panel fd-p" aria-labelledby="fd-rv"><div class="fd-ph"><h2 id="fd-rv">La révision ${deMois(mp)}</h2></div><p class="fd-rv-rien">Rien à réviser : ${L.derniere ? `aucune écriture depuis le ${jjmm(L.derniere)}` : 'aucune écriture encore'}. Elle commence dès que ${esc(prenom || 'le client')} enregistre ses pièces.</p></section>` : `<section class="panel fd-p" aria-labelledby="fd-rv"><div class="fd-ph"><h2 id="fd-rv">${tenuEnCours ? 'La saisie' : 'La révision'} ${deMois(mr)}</h2><span class="fd-ph-n">${faits === rv.length ? `${CD_IC.ok} tout est fait` : `${faits} sur ${rv.length} faits`}</span></div>
+    const revision = !rv.length ? '' : rienArrive ? `<section class="panel fd-p" aria-labelledby="fd-rv"><div class="fd-ph"><h2 id="fd-rv">La révision ${deMois(mp)}</h2></div><p class="fd-rv-rien">Rien à réviser : ${L.derniere ? `aucune écriture depuis le ${jjmmAn(L.derniere)}` : 'aucune écriture encore'}. Elle commence dès que ${esc(prenom || 'le client')} enregistre ses pièces.</p></section>` : `<section class="panel fd-p" aria-labelledby="fd-rv"><div class="fd-ph"><h2 id="fd-rv">${tenuEnCours ? 'La saisie' : 'La révision'} ${deMois(mr)}</h2><span class="fd-ph-n">${faits === rv.length ? `${CD_IC.ok} tout est fait` : `${faits} sur ${rv.length} faits`}</span></div>
       <div class="fd-rv-bar" aria-hidden="true">${rv.map(r => `<i class="${r[0]}"></i>`).join('')}</div><ul class="fd-rv">${rv.map(([e, t, s]) => `<li class="${e}"><span class="fd-rv-i">${icR[e]}</span><span><b>${t}</b><small>${s}</small></span></li>`).join('')}</ul></section>`;
 
     // Ce qui attend : la liste, ou « rien n'attend » avec ce qui le prouve.
@@ -4870,18 +4910,17 @@
       }
       return `<li class="fd-af ${ton}"><span class="fd-af-i">${FD_IC[ic] || (ic === 'msg' ? CD_IC.msg : FD_IC.attente)}</span><span class="fd-af-t"><b>${t}</b><small>${s}</small></span><span class="fd-af-g">${geste}</span></li>`;
     }).join('');
-    const nouveau = L && !Object.values(L.parMois).some(v => v.ecr) && !d.manual;
+    const nouveau = L && resumeLu && !dejaEcrit && !Object.values(L.parMois).some(v => v.ecr) && !d.manual;
     // (1.371.0) Un mois d'avant la mission n'est pas « la prochaine » : une mission qui commence ce mois-ci annonçait la
     // déclaration du mois dernier, celle du prédécesseur.
-    const prochaine = (() => { const m = etats.findIndex((e, i) => mois[i] >= mp && !['fait', 'hors'].includes(e[0])); return m >= 0 ? mois[m] : moisSuivant(mc); })();
+    const prochaine = [mp, mc].find(m => !['fait', 'hors'].includes(etatMoisFd(d, m, L, tard, mc)[0])) || moisSuivant(mc);
     // (1.371.0) Un client tenu au cabinet qu'on vient d'ajouter : ses livres sont vides, et rien ne disait par où les
     // remplir. Les cinq reprises du premier jour, chacune avec sa porte ; aucune n'est obligatoire.
-    const cpt = o => `#/dossier/${encodeURIComponent(d.id)}/comptabilite${o ? '/' + o : ''}`;
-    const dbt = (L && L.debut) || {};
+    const dbt = (La && La.debut) || {};
     // Sans livre, toutes les portes mènent au même écran (« Commencer le livre ») : une seule s'offre, les autres disent
     // qu'elles suivent. Une reprise déjà faite se coche, avec ce qu'elle a posé.
-    const pasDb = (fait, titre, sous, lib, vers, vert) => `<li class="${fait ? 'ok' : dbt.existe || vert ? 'af' : 'att'}"><span class="fd-rv-i">${fait ? CD_IC.ok : dbt.existe || vert ? '<i class="fd-pt"></i>' : FD_IC.attente}</span><span><b>${titre}</b><small>${sous}</small></span><span class="fd-af-g">${fait || !(dbt.existe || vert) ? '' : `<a class="btn btn-sm${vert ? ' btn-primary' : ''}" href="${cpt(vers)}">${lib}</a>`}</span></li>`;
-    const debutTenu = L && d.manual && !d.demo && !d.archived && !Object.values(L.parMois).some(v => v.ecr || v.br)
+    const pasDb = (fait, titre, sous, lib, vers, vert) => `<li class="${fait ? 'ok' : dbt.existe || vert ? 'af' : 'att'}"><span class="fd-rv-i">${fait ? CD_IC.ok : dbt.existe || vert ? '<i class="fd-pt"></i>' : FD_IC.attente}</span><span><b>${titre}</b><small>${sous}</small></span><span class="fd-af-g">${fait || !(dbt.existe || vert) ? '' : `<a class="btn btn-sm${vert ? ' btn-primary' : ''}" href="${versCompta(vers, annee)}">${lib}</a>`}</span></li>`;
+    const debutTenu = L && d.manual && !d.demo && !d.archived && resumeLu && !dejaEcrit && !Object.values(L.parMois).some(v => v.ecr || v.br)
       ? `<section class="panel fd-p fd-bv fd-debuter" aria-labelledby="fd-db"><div class="fd-bv-t"><span class="fd-bv-ic">${CD_IC.dossiers}</span><div><h2 id="fd-db">Par où commencer avec ${esc(d.name)}</h2><p>${dbt.soldes || dbt.salaries || dbt.biens || L.releves ? 'Ses livres attendent leur première pièce.' : 'Ses livres sont vides.'} Reprends ce qui existe déjà, dans l'ordre qui te va : après le livre, rien n'est obligatoire, et tout se fait aussi plus tard.</p></div></div>
         <ul class="fd-rv fd-bv-l">
           ${dbt.existe ? pasDb(dbt.soldes, dbt.soldes ? 'Ses soldes d\'ouverture sont repris' : 'Ce qui vient d\'avant', dbt.soldes ? `le livre de ${annee} s'ouvre sur eux` : 'ses soldes d\'ouverture : une balance Excel ou un fichier FEC de l\'ancien logiciel, lus tels quels', 'Reprendre ses soldes', 'exercice', !dbt.soldes)
@@ -4904,9 +4943,9 @@
           <ul class="fd-ok-l"><li>${CD_IC.ok}<span><b>${pl(nDecl, 'déclaration déposée', 'déclarations déposées')} en ${annee}</b>, aucune en retard</span></li>${sansTva ? `<li>${FD_IC.attente}<span><b>Pas de déclaration de TVA</b> : dossier non assujetti</span></li>` : `<li>${FD_IC.attente}<span><b>La prochaine : ${esc(moisLong(prochaine))}, le ${jjmm(limiteDe(prochaine, d))}</b></span></li>`}</ul></div></section>`;
 
     // L'année, en cases : son état, ce qui a été payé, la barre du chiffre d'affaires.
-    const caMax = L ? Math.max(1, ...Object.values(L.parMois).map(v => v.ca)) : 1;
+    const caMax = La ? Math.max(1, ...Object.values(La.parMois).map(v => v.ca)) : 1;
     const cases = mois.map((m, i) => {
-      const [cl, lib, t] = etats[i], v = (L && L.parMois[m]) || { ca: 0, ecr: 0, br: 0 }, dc = (L && L.decl[m]) || null;
+      const [cl, lib, t] = etats[i], v = moisLuFd(d, L, m), dc = (L && L.decl[m]) || null;
       const sous = dc && dc.deposee && dc.total ? `${esc(dtCd(dc.total))} DT ${dc.payee ? 'payés' : 'déclarés'}` : v.br ? `${pl(v.br, 'au brouillard', 'au brouillard')}` : v.ecr ? pl(v.ecr, 'écriture')
         : d.archived ? '' : t ? `en retard depuis le ${jjmm(limiteDe(m, d))}` : m === mp && cl !== 'fait' && limiteDe(m, d) === aujourdhui ? 'dépôt aujourd\'hui' : cl === 'cours' && !d.manual ? 'rien reçu' : '';
       const barre = v.ca > 0 ? `<i class="fd-m-ca" style="--w:${Math.round((v.ca / caMax) * 100)}" title="Chiffre d'affaires HT ${deMois(m)} : ${esc(dtCd(v.ca))} DT"></i>` : '';
@@ -4951,13 +4990,13 @@
       ${d.manual ? sec('SkanFact', `<small class="cd-fs-n">Tenu au cabinet : tu saisis tout ici ; ${esc(prenom || 'le client')} n'a pas de compte.</small>${dir ? `<button type="button" class="btn btn-sm btn-ghost fd-inv" id="fd-inviter">${CD_IC.inviter} Inviter ${esc(prenom || 'le client')} sur SkanFact…</button>` : ''}`)
         : sec('Ce qui est partagé', `<span class="cd-pa">${[['comptabilite', 'Livres'], ['declarations', 'Déclarations'], ['saisie_achats', 'Saisie des achats'], ['paie', 'Paie']].map(([p, t]) => { const on = !d.perimetre || d.perimetre.includes(p); return `<span class="${on ? 'on' : ''}">${on ? CD_IC.ok : ''}${t}</span>`; }).join('')}</span><small class="cd-fs-n">${esc(prenom || 'Le client')} choisit ce que le cabinet tient, dans sa Comptabilité › Cabinet.</small>`)}
       ${sec('La note de l\'équipe', `${d.note ? `<p class="fd-note">${esc(d.note)}</p>` : '<small class="cd-fs-n">Aucune note.</small>'}${!d.archived && (dir || eq.ids.includes(S.moi)) ? `<button type="button" class="btn-lien" id="fd-note">${FD_IC.note} ${d.note ? 'Modifier la note…' : 'Écrire une note…'}</button>` : ''}<small class="cd-fs-n">Seule l'équipe du cabinet la lit ; ${d.manual ? 'le client' : esc(prenom || 'le client')} ne la voit jamais.</small>`)}
-      ${sec('L\'historique', `${hist.length ? `<ul class="cd-hi">${hist.map(([dt, t, s]) => `<li><time>${esc(jjmm(dt))}${String(dt).slice(0, 4) !== annee ? '/' + String(dt).slice(0, 4) : ''}</time><span><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span></li>`).join('')}</ul>` : '<small class="cd-fs-n">Rien encore.</small>'}<div class="fd-hi-a"><a class="btn-lien" href="#fd-relances" data-fd-aller="fd-relances">Toutes les relances</a></div>`)}
+      ${sec('L\'historique', `${hist.length ? `<ul class="cd-hi">${hist.map(([dt, t, s]) => `<li><time>${esc(jjmmAn(dt))}</time><span><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span></li>`).join('')}</ul>` : '<small class="cd-fs-n">Rien encore.</small>'}<div class="fd-hi-a"><a class="btn-lien" href="#fd-relances" data-fd-aller="fd-relances">Toutes les relances</a></div>`)}
     </aside>`;
 
     // L'en-tête.
     const phrase = [
-      sansRien.length && L && L.derniere && L.derniere.slice(0, 7) < sansRien[0] ? `Rien reçu depuis le ${jjmm(L.derniere)}` : '',
-      tard.length ? `${cap(tard.map(moisLong).join(', '))} en retard` : '',
+      sansRien.length && L && L.derniere && L.derniere.slice(0, 7) < sansRien[0] ? `Rien reçu depuis le ${jjmmAn(L.derniere)}` : '',
+      tard.length ? cap(moisTard(tard)) : '',
       // (1.390.129, revue du 30/11, C2) Sans début de mission, la fiche ne réclame aucun mois (le tableau de bord le met « hors
       // mission ») ; une date limite passée se dit.
       !sansTva && !debutAPreciser(d) && !tard.includes(mp) && etats[mois.indexOf(mp)] && etats[mois.indexOf(mp)][0] !== 'fait' && !avantMission(d, mp) ? `${moisLong(mp)} ${limiteDe(mp, d) === aujourdhui ? 'à déposer aujourd\'hui' : limiteDe(mp, d) > aujourdhui ? `à déposer d'ici le ${jjmm(limiteDe(mp, d))}` : `à déposer, le ${jjmm(limiteDe(mp, d))} est passé`}` : '',
@@ -4974,7 +5013,7 @@
         <p class="fd-sous">${(() => { const qui = [d.forme, d.activite, d.ville].filter(Boolean).join(' · ') || d.matricule || (d.manual ? '' : 'sur SkanFact'); return qui ? `<span>${esc(qui)}</span>` : ''; })()}${lien}${d.from ? `<small>mission depuis ${esc(moisLong(d.from))} ${d.from.slice(0, 4)}</small>` : ''}${eq.suit ? `<span class="fd-eqs">${persCd(eq.suit, 20)} suivi par ${esc(prenomDe(eq.suit))}${eq.val ? ` · validé par ${esc(prenomDe(eq.val))}` : ''}</span>` : ''}</p>
         <p class="fd-phrase">${phrase}</p></div></div>
       <div class="actions">${tel ? '' : ecrire}<span class="fd-mw"><button type="button" class="btn btn-icone" id="fd-menu" aria-label="Les autres gestes du dossier" aria-haspopup="menu" aria-expanded="${ficheFd.menu}">${CD_IC.trois}</button>${ficheFd.menu ? menuFicheFd(d, dir, prenom) : ''}</span></div></div>`;
-    const tenirFd = debutATenir(d, !L || Object.values(L.parMois).some(v => v.ecr || v.br));
+    const tenirFd = debutATenir(d, !L || dejaEcrit || Object.values(L.parMois).some(v => v.ecr || v.br));
     const bandHors = hors ? '<div class="bandeau gris a-band fd-band"><span class="txt"><b>Pas de réseau : ce poste montre le dossier tel qu\'il le connaît.</b><span>La fiche et les mois se lisent ; relancer, répondre et réviser attendent le retour du réseau.</span></span></div>' : '';
     // (1.183.0) D'un dossier à l'autre sans revenir à la liste : la liste telle qu'elle était vue (sa vue, sa recherche, son
     // tri) ; ouvert d'ailleurs (Priorités, un lien), les dossiers suivis par nom.
@@ -5002,7 +5041,7 @@
     const eh = $('#fd-ecrire-hors', view); if (eh) eh.onclick = () => fenEcrire(d);
     $$('#fd-debut, [data-fd-debut]', view).forEach(b => { b.onclick = () => fenDebutMission(d); });
     const mn = $('#fd-menu', view); if (mn) mn.onclick = e => { e.stopPropagation(); ficheFd.menu = !ficheFd.menu; redessiner(); };
-    const rl = $('#fd-relire', view); if (rl) rl.onclick = () => { ficheFd.refus.delete(cle); redessiner(); };
+    const rl = $('#fd-relire', view); if (rl) rl.onclick = () => { for (const c of cles) ficheFd.refus.delete(c); redessiner(); };
     $$('[data-fd-geste]', view).forEach(b => {
       b.onclick = () => {
         const g = attend[Number(b.dataset.fdGeste)];
@@ -5084,7 +5123,7 @@
   }
   // Un mois ouvert : sa frise, des pièces au paiement, et le geste qui le fait avancer.
   function popMoisFd(d, m, [cl, lib, t], L, eq, dir, hors) {
-    const v = (L && L.parMois[m]) || { ecr: 0, br: 0 }, dc = (L && L.decl[m]) || declarationConnue(d.id, m) || null;
+    const v = moisLuFd(d, L, m), dc = (L && L.decl[m]) || declarationConnue(d.id, m) || null;
     const et = (titre, s, c) => `<li class="${c}"><span class="rond">${c === 'fait' ? CD_IC.ok : ''}</span><b>${titre}</b><small>${s}</small></li>`;
     const recu = v.ecr > 0;
     const frise = [
@@ -5283,7 +5322,7 @@
   }
   // Après un geste : relire ce qui a changé (les pièces, leur classement, les documents, le livre), puis redessiner.
   async function apresGesteCl(d, quoi = {}) {
-    const annee = clState.annee || K.today().slice(0, 4);
+    const annee = clState.annee || anneeDuTravail(d);
     // (1.173.2) Après un geste, les lignes gardent leur place (les relectures de ce geste comprises) : celle qu'on vient
     // de traiter ne file pas sous le curseur.
     clState.garderOrdre = true;
@@ -6187,11 +6226,13 @@
   function drawClasseur(view, d) {
     const tel = matchMedia('(max-width: 760px)').matches, hors = navigator.onLine === false;
     const aujourdhui = K.today(), anneeC = aujourdhui.slice(0, 4), mcC = aujourdhui.slice(0, 7);
+    const anneeD = anneeDuTravail(d); // (1.390.421) en janvier, l'année finie : décembre s'y range et s'y dépose encore
     if (clState.id !== d.id) {
       if (clState.presence) clState.presence.arreter();
-      Object.assign(clState, { id: d.id, annee: anneeC, mois: '', rub: '', filtre: 'rub', sel: '', q: '', plus: false, decl: '', vue: '', menu: '', hist: false, ouvrir: false });
+      // L'année n'est retenue que choisie : la page ouverte avant le résumé des livres prenait l'année neuve, et la gardait.
+      Object.assign(clState, { id: d.id, annee: '', mois: '', rub: '', filtre: 'rub', sel: '', q: '', plus: false, decl: '', vue: '', menu: '', hist: false, ouvrir: false });
     }
-    const annee = clState.annee || anneeC;
+    const annee = clState.annee || anneeD;
     const passe = annee !== anneeC;
     const mc = passe ? moisSuivant(`${annee}-12`) : mcC, mp = moisPrecedent(mc);
     const cle = `${d.id}:${annee}`;
@@ -6241,7 +6282,7 @@
     // ---------- le modèle de l'année ----------
     const items = modeleCl(d, annee, livre);
     const Lfd = lireLivreFd(livre);
-    const tard = passe ? [] : (retardsConnus().get(d.name) || []);
+    const tard = (retardsConnus().get(d.name) || []).filter(m => !passe || m.slice(0, 4) === annee);
     const nbMois = passe ? 12 : Number(mc.slice(5, 7));
     const mois = Array.from({ length: nbMois }, (_, i) => `${annee}-${String(i + 1).padStart(2, '0')}`);
     const relanceTxt = (d.relances || []).length ? derniereRelanceCd(d) : 'jamais relancé';
@@ -6265,7 +6306,9 @@
     const echus = permanentEchuCl(d, aujourdhui).map(x => ({ k: `pe:${x.id}`, sorte: 'trou', rub: 'manque', mois: mp, doc: x, titre: `Dossier permanent · ${String(x.titre).replace(/^./, c => c.toLowerCase())}`, sous: `échue le ${jjmmaaCl(x.echeance)}`, etat: ['rouge', 'manquante', 'manque'], geste: d.manual ? null : { lib: `Demander ${aQui(qui)}`, act: 'demander' } }));
     const tousTrous = [...parMois.flatMap(x => x.trous), ...(passe ? [] : echus)];
     const tot = { pieces: parMois.reduce((t, x) => t + x.lp.length, 0), traiter: parMois.reduce((t, x) => t + x.traiter, 0), manque: tousTrous.filter(t => !t.attend).length };
-    const nouveau = !items.length && !passe;
+    const exos = ((clState.exercices && clState.exercices.id === d.id && clState.exercices.liste) || []).filter(x => String(x.annee) !== anneeC);
+    // Un client dont l'année d'avant a ses pièces n'est pas « un classeur qui commence » au 1er janvier.
+    const nouveau = !items.length && !passe && !exos.some(x => Number(x.ecritures) > 0);
     const complets = parMois.filter(x => x.complet).length;
     const trouve = m => parMois.find(x => x.m === m);
     // (rouge GitHub de 1.281.1) Le mois choisi par la page sur ce qu'elle savait (les achats, avant que les pièces reçues du
@@ -6281,7 +6324,7 @@
       const dansMission = x => x && x.cl !== 'avant' ? x : null;
       clState.mois = (attend || dansMission(trouve(mp)) || dansMission(trouve(mc)) || [...parMois].reverse().find(x => x.cl !== 'avant') || parMois[parMois.length - 1] || { m: mc }).m;
       clState.moisAuto = clState.mois;
-      if (passe && !clState.vue) clState.vue = 'annee';
+      if (passe && annee !== anneeD && !clState.vue) clState.vue = 'annee';
     }
     const pm = trouve(clState.mois) || { m: clState.mois, l: [], lp: [], trous: [], traiter: 0, manque: 0, ordre: 0, cl: 'avenir', mot: '', etat: ['avenir'] };
     const nb = r => r === 'manque' ? pm.manque : r === 'declaration' ? 0 : r === 'retenues' ? pm.lp.filter(x => x.rs).length : pm.lp.filter(x => x.rub === r).length;
@@ -6300,13 +6343,12 @@
     }
 
     // ---------- l'en-tête ----------
-    const derniere = Lfd.derniere ? jjmm(Lfd.derniere) : '';
+    const derniere = Lfd.derniere ? jjmmAn(Lfd.derniere) : '';
     const rienDepuis = parMois.some(x => x.etat[0] === 'manque') && !d.manual && derniere;
-    const sousTete = nouveau ? 'un classeur qui commence' : [d.from ? `mission depuis ${moisLong(d.from)} ${d.from.slice(0, 4)}` : '', `${pl(tot.pieces, 'pièce')} en ${annee}`, rienDepuis ? `rien depuis le ${derniere}` : tot.traiter || tot.manque ? [tot.traiter ? `${tot.traiter} à traiter` : '', tot.manque ? `${tot.manque} qui manque${tot.manque > 1 ? 'nt' : ''}` : ''].filter(Boolean).join(', ') : 'les pièces sont en ordre', tard.length ? `${tard.map(moisLong).join(' et ')} à déclarer, en retard` : ''].filter(Boolean).join(' · ');
+    const sousTete = nouveau ? 'un classeur qui commence' : [d.from ? `mission depuis ${moisLong(d.from)} ${d.from.slice(0, 4)}` : '', `${pl(tot.pieces, 'pièce')} en ${annee}`, rienDepuis ? `rien depuis le ${derniere}` : tot.traiter || tot.manque ? [tot.traiter ? `${tot.traiter} à traiter` : '', tot.manque ? `${tot.manque} qui manque${tot.manque > 1 ? 'nt' : ''}` : ''].filter(Boolean).join(', ') : 'les pièces sont en ordre', tard.length ? `${moisEnClair(tard)} à déclarer, en retard` : ''].filter(Boolean).join(' · ');
     const recherche = `<label class="cl-ch">${CL_IC.chercher}<input type="search" id="cl-q" value="${esc(clState.q)}" placeholder="Chercher dans tout le dossier : un fournisseur, un montant, un numéro…" aria-label="Chercher dans tout le dossier" autocomplete="off"><kbd>/</kbd></label>`;
 
     // ---------- l'arbre ----------
-    const exos = ((clState.exercices && clState.exercices.id === d.id && clState.exercices.liste) || []).filter(x => String(x.annee) !== anneeC);
     const autresAnnees = [...new Set([...exos.map(x => String(x.annee)), ...(passe ? [annee] : [])])].sort().reverse();
     const nPerm = docs.filter(x => x.rubrique === 'permanent').length, nEchus = echus.length;
     const permanent = `<a href="#" class="cl-a-t${clState.vue === 'permanent' && !clState.q ? ' ici' : ''}" data-cl-vue="permanent">${CL_IC.permanent}<span><b>Dossier permanent</b><small${nEchus ? ' class="rouge"' : ''}>${nPerm ? `${nPerm}${nEchus ? ` · ${pl(nEchus, 'échue', 'échues')}` : ''}` : 'à réunir'}</small></span></a>`;
@@ -6327,10 +6369,10 @@
     const lignesMois = parMois.filter(x => x.cl !== 'avant').map(x => `<a href="#" class="cl-a-m ${x.cl}${x.m === mIci && ici ? ' ici' : ''}" data-cl-m="${x.m}" title="${esc(pourquoiMois(x))}"${x.m === mIci && ici ? ' aria-current="true"' : ''}><i aria-hidden="true">${x.cl === 'ok' ? CL_IC.ok : ''}</i><span>${cap(moisLong(x.m))}</span><small>${esc(x.mot)}</small></a>${x.m === pm.m && ici && !enBloc ? sousRubs : ''}`).join('');
     const declsAn = Object.entries(Lfd.decl).filter(([m]) => m.startsWith(annee)).sort(([a], [b]) => a.localeCompare(b));
     const nDep = declsAn.filter(([, v]) => v.deposee).length, nCnss = declsAn.filter(([, v]) => /cnss/i.test(v.type) && v.deposee).length;
-    const declSous = declsAn.length ? [`${pl(nDep - nCnss, 'déposée', 'déposées')}${nCnss ? `, ${nCnss} CNSS` : ''}`, tard.length ? `${moisLong(tard[0])} en retard` : ''].filter(Boolean).join(' · ') : 'aucune encore';
+    const declSous = declsAn.length ? [`${pl(nDep - nCnss, 'déposée', 'déposées')}${nCnss ? `, ${nCnss} CNSS` : ''}`, tard.length ? moisTard(tard) : ''].filter(Boolean).join(' · ') : 'aucune encore';
     const nCour = docs.filter(x => x.rubrique === 'courrier' && String(x.periode || jourTunisCl(x.deposeLe)).startsWith(annee)).length;
     const dus = parMois.filter(x => !['avant', 'cours', 'avenir'].includes(x.cl)).length;
-    const exoLien = `<a href="#" class="cl-a-t ouv${!passe && clState.vue === 'annee' && !clState.q ? ' ici' : ''}" data-cl-an="${anneeC}" title="L'année d'un coup d'œil : chaque mois, ses pièces et sa déclaration">${CL_IC.exercice}<span><b>Exercice ${anneeC}</b><small>${passe ? 'en cours' : nouveau ? `en cours · depuis ${esc(moisLong(d.from || mc))}` : `${complets} mois complet${complets > 1 ? 's' : ''} sur ${dus}`}</small>${passe || nouveau || !dus ? '' : `<em class="cl-a-bar" aria-hidden="true"><i style="--p:${Math.round(complets / dus * 100)}%"></i></em>`}</span>${passe ? CL_IC.chev : ''}</a>`;
+    const exoLien = `<a href="#" class="cl-a-t ouv${!passe && clState.vue === 'annee' && !clState.q ? ' ici' : ''}" data-cl-an="${anneeC}" title="L'année d'un coup d'œil : chaque mois, ses pièces et sa déclaration">${CL_IC.exercice}<span><b>Exercice ${anneeC}</b><small>${passe ? 'en cours' : nouveau ? `en cours · depuis ${esc(moisDate(d.from || mc))}` : !dus ? 'en cours' : `${complets} mois complet${complets > 1 ? 's' : ''} sur ${dus}`}</small>${passe || nouveau || !dus ? '' : `<em class="cl-a-bar" aria-hidden="true"><i style="--p:${Math.round(complets / dus * 100)}%"></i></em>`}</span>${passe ? CL_IC.chev : ''}</a>`;
     const arbreAnnee = `<div class="cl-a-ms">${avant.length ? `<a href="#" class="cl-a-m avant" tabindex="-1" aria-disabled="true" title="La mission commence en ${esc(moisLong(d.from || ''))} : ces mois ne se rangent pas ici"><i></i><span>${cap(moisLong(avant[0].m))}${avant.length > 1 ? ` à ${moisLong(avant[avant.length - 1].m)}` : ''}</span><small>avant la mission</small></a>` : ''}${lignesMois}</div>
         <span class="cl-a-l">À part, pour ${annee}</span>
         <a href="#" class="cl-a-m dc${clState.vue === 'decls' && !clState.q ? ' ici' : ''}${tard.length ? ' tard' : ''}" data-cl-decls="1" title="Chaque déclaration de l'année, son accusé et son paiement"><i aria-hidden="true">${CL_IC.decl}</i><span>Les déclarations</span><small>${esc(declSous)}</small></a>
@@ -6376,7 +6418,7 @@
         <span class="cl-l-i ${icone(x)}">${CL_IC[icone(x)] || ''}</span><span class="cl-l-t"><b>${esc(x.titre)}</b>${x.sous || x.em ? `<small>${esc(x.sous || '')}${x.sous && x.em ? ' · ' : ''}${x.em ? `<em${x.emOk ? ' class="ok"' : ''}>${esc(x.em)}</em>` : ''}</small>` : ''}</span>
         <span class="cl-l-d">${x.sorte === 'trou' ? '' : x.date ? esc(x.recue ? `reçue le ${jjmm(jourTunisCl(x.date))}` : jjmm(x.date)) : ''}</span>
         <span class="cl-l-m">${x.montant ? `${esc(dtCd(x.montant))} <i>DT</i>` : ''}</span>
-        <span class="cl-l-e"><span class="cl-st ${x.etat[0]}">${x.etat[0] === 'ok' ? CL_IC.ok : ''}${esc(x.etat[1])}</span>${x.num && x.numE ? `<a href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/saisie" class="cl-ecr" title="Ouvrir l'écriture">${esc(x.num)}</a>` : ''}${x.geste && (avecGeste || x.sorte === 'trou') && !(x.sorte === 'trou' && x.geste.act === 'relance' && x.premier === false) ? reserve(x.geste.act) ? parReviseur(x.geste.act) : `<button type="button" class="btn btn-sm${x.sorte === 'trou' && x.premier ? ' btn-primary' : ''}" data-cl-geste="${esc(x.k)}"${(hors || (bloque && x.geste.act !== 'rapprocher')) ? ` disabled title="${esc(bloque || 'Attend le retour du réseau')}"` : ''}>${esc(x.geste.lib)}</button>` : ''}</span>
+        <span class="cl-l-e"><span class="cl-st ${x.etat[0]}">${x.etat[0] === 'ok' ? CL_IC.ok : ''}${esc(x.etat[1])}</span>${x.num && x.numE ? `<a href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/saisie/${annee}" class="cl-ecr" title="Ouvrir l'écriture">${esc(x.num)}</a>` : ''}${x.geste && (avecGeste || x.sorte === 'trou') && !(x.sorte === 'trou' && x.geste.act === 'relance' && x.premier === false) ? reserve(x.geste.act) ? parReviseur(x.geste.act) : `<button type="button" class="btn btn-sm${x.sorte === 'trou' && x.premier ? ' btn-primary' : ''}" data-cl-geste="${esc(x.k)}"${(hors || (bloque && x.geste.act !== 'rapprocher')) ? ` disabled title="${esc(bloque || 'Attend le retour du réseau')}"` : ''}>${esc(x.geste.lib)}</button>` : ''}</span>
         ${aFichier(x) && x.k === clState.sel && !avecGeste ? `<span class="cl-mw"><button type="button" class="btn btn-sm btn-icone cl-trois" data-cl-trois="${esc(x.k)}" aria-label="Les gestes de cette pièce" title="Les gestes de cette pièce" aria-expanded="${clState.menu === x.k}">${CL_IC.trois}</button>${menuDe(x)}</span>` : ''}</li>`;
     const triAFaire = l => [...l].sort((a, b) => (a.etat[2] === 'traiter' ? 0 : a.etat[2] === 'manque' ? 1 : 2) - (b.etat[2] === 'traiter' ? 0 : b.etat[2] === 'manque' ? 1 : 2) || String(b.date || '').localeCompare(String(a.date || '')));
     const nomRub = r => (CL_RUBS.find(([k]) => k === r) || ['', 'ce mois'])[1].toLowerCase();
@@ -6462,7 +6504,7 @@
         milieu = `<div class="cl-res"><div class="cl-res-t"><b>« ${esc(clState.q.trim())} » dans tout le dossier</b><span>${pl(n, 'pièce')}, sur ${[...groupes.map(([a]) => a), ...(perm.length ? ['le dossier permanent'] : [])].join(' et ')} · les pièces, les relevés, les écritures et le dossier permanent</span></div></div>
           ${groupes.map(([a, its]) => `<section class="cl-sec"><h3>Exercice ${a}<span>${its.length}</span></h3>${(f => `<ul class="cl-ls">${f.v.map(x => ligne(x)).join('')}</ul>${f.nav}`)(feuilles('ex:' + a, triAFaire(its), 40))}</section>`).join('')}
           ${perm.length ? `<section class="cl-sec"><h3>Le dossier permanent<span>${perm.length}</span></h3><ul class="cl-ls">${perm.map(x => `<li class="cl-l" data-cl-k="ds:${esc(x.id)}" tabindex="0"><span class="cl-l-i contrat">${CL_IC.contrat}</span><span class="cl-l-t"><b>${esc(x.titre)}</b><small>${esc(x.detail || x.fichier.nom)}</small></span><span class="cl-l-d"></span><span class="cl-l-m"></span><span class="cl-l-e"><span class="cl-st ok">${CL_IC.ok}rangée</span></span>${troisDoc(x.id)}</li>`).join('')}</ul></section>` : ''}
-          ${releves.length ? `<p class="cl-note"><a href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/banque">Voir aussi ${pl(releves.length, `relevé ${releves[0].banque || ''}`.trim(), `relevés ${releves[0].banque || ''}`.trim())} où « ${esc(clState.q.trim())} » apparaît</a></p>` : ''}`;
+          ${releves.length ? `<p class="cl-note"><a href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/banque/${annee}">Voir aussi ${pl(releves.length, `relevé ${releves[0].banque || ''}`.trim(), `relevés ${releves[0].banque || ''}`.trim())} où « ${esc(clState.q.trim())} » apparaît</a></p>` : ''}`;
       }
     } else if (clState.vue === 'permanent') {
       const cats = CL_CATS.map(([k, n]) => [k, n, docs.filter(x => x.rubrique === 'permanent' && x.categorie === k)]);
@@ -6501,10 +6543,14 @@
       const dt = declsAn.filter(([, v]) => !/cnss/i.test(v.type)), dc = declsAn.filter(([, v]) => /cnss/i.test(v.type));
       const sommeD = l => l.reduce((t, [, v]) => t + (v.montant || 0), 0);
       const exo = exos.find(x => String(x.annee) === annee) || {};
-      milieu = `${resume(`Exercice ${annee}${exo.clos ? ' · clôturé' : ''}`,  `Un classeur ${exo.clos ? 'complet' : 'en cours'} : ${pl(tot.pieces, 'pièce')}, ${pl(dt.filter(([, v]) => v.deposee).length, 'déclaration déposée', 'déclarations déposées')}${tot.manque ? `, ${tot.manque} qui manque${tot.manque > 1 ? 'nt' : ''}` : ', rien qui manque'}.`, '')}
+      // (1.390.421) En janvier, l'année ne compte qu'un mois et rien n'y est déposé : ces lignes disaient « Les 1 mois de la
+      // mission » et « Les 0 déclaration mensuelle … ✓ déposées ». Rien n'est « déposé » ni « à jour » tant qu'il n'y a rien.
+      const nMois = parMois.filter(x => !['avant', 'avenir'].includes(x.cl)).length;
+      const nDep = dt.filter(([, v]) => v.deposee).length, toutPaye = dt.length > 0 && dt.every(([, v]) => v.payee);
+      milieu = `${resume(`Exercice ${annee}${exo.clos ? ' · clôturé' : ''}`,  `Un classeur ${exo.clos ? 'complet' : 'en cours'} : ${pl(tot.pieces, 'pièce')}, ${pl(nDep, 'déclaration déposée', 'déclarations déposées')}${tot.manque ? `, ${tot.manque} qui manque${tot.manque > 1 ? 'nt' : ''}` : ', rien qui manque'}.`, '')}
         <section class="cl-sec"><h3>L'exercice ${annee}<small>tout se lit et se télécharge ; ce qui s'y corrige se corrige dans ses livres</small></h3><ul class="cl-ls">
-          <li class="cl-l" data-cl-m="${annee}-01" tabindex="0"><span class="cl-l-i classeur">${CL_IC.classeur}</span><span class="cl-l-t"><b>${exo.clos ? 'Les 12 mois' : `Les ${pl(parMois.filter(x => !['avant', 'avenir'].includes(x.cl)).length, 'mois de la mission', 'mois de la mission')}`}</b><small>${pl(tot.pieces, 'pièce')}${tot.traiter ? `, ${tot.traiter} à traiter` : ', toutes en ordre'}</small></span><span class="cl-l-d"></span><span class="cl-l-m"></span><span class="cl-l-e"><span class="cl-st ${tot.traiter ? 'ambre' : 'ok'}">${tot.traiter ? '' : CL_IC.ok}${tot.traiter ? 'à traiter' : 'à jour'}</span></span></li>
-          <li class="cl-l" data-cl-decls="1" tabindex="0"><span class="cl-l-i decl">${CL_IC.decl}</span><span class="cl-l-t"><b>Les ${pl(dt.length, 'déclaration mensuelle', 'déclarations mensuelles').replace(/^\d+ /, `${dt.length} `)}</b><small>${tard.length ? `${dt.filter(([, v]) => v.deposee).length} déposées · <b class="rouge">${esc(tard.map(moisLong).join(' et '))} en retard</b>` : dt.every(([, v]) => v.payee) && dt.length ? 'déposées et payées' : `${dt.filter(([, v]) => v.deposee).length} déposées`} · ${esc(dtCd(sommeD(dt)))} DT</small></span><span class="cl-l-d"></span><span class="cl-l-m"></span><span class="cl-l-e"><span class="cl-st ${tard.length ? 'rouge' : 'ok'}">${tard.length ? `${pl(tard.length, 'en retard', 'en retard')}` : `${CL_IC.ok}${dt.every(([, v]) => v.payee) && dt.length ? 'déposées et payées' : 'déposées'}`}</span></span></li>
+          <li class="cl-l" data-cl-m="${annee}-01" tabindex="0"><span class="cl-l-i classeur">${CL_IC.classeur}</span><span class="cl-l-t"><b>${exo.clos ? 'Les 12 mois' : nMois > 1 ? `Les ${nMois} mois de la mission` : 'Le premier mois'}</b><small>${tot.pieces ? `${pl(tot.pieces, 'pièce')}${tot.traiter ? `, ${tot.traiter} à traiter` : tot.pieces > 1 ? ', toutes en ordre' : ', en ordre'}` : 'aucune pièce encore'}</small></span><span class="cl-l-d"></span><span class="cl-l-m"></span><span class="cl-l-e"><span class="cl-st ${tot.traiter ? 'ambre' : tot.pieces ? 'ok' : 'gris'}">${tot.traiter ? 'à traiter' : tot.pieces ? `${CL_IC.ok}à jour` : 'rien encore'}</span></span></li>
+          <li class="cl-l" data-cl-decls="1" tabindex="0"><span class="cl-l-i decl">${CL_IC.decl}</span><span class="cl-l-t"><b>${dt.length === 1 ? 'La déclaration mensuelle' : `Les ${dt.length || ''} déclarations mensuelles`.replace('  ', ' ')}</b><small>${tard.length ? `${pl(nDep, 'déposée')} · <b class="rouge">${esc(moisTard(tard))}</b>` : toutPaye ? (nDep > 1 ? 'déposées et payées' : 'déposée et payée') : nDep ? pl(nDep, 'déposée') : 'aucune déposée encore'}${dt.length ? ` · ${esc(dtCd(sommeD(dt)))} DT` : ''}</small></span><span class="cl-l-d"></span><span class="cl-l-m"></span><span class="cl-l-e"><span class="cl-st ${tard.length ? 'rouge' : nDep ? 'ok' : 'gris'}">${tard.length ? `${pl(tard.length, 'en retard', 'en retard')}` : !nDep ? 'rien encore' : `${CL_IC.ok}${toutPaye ? (nDep > 1 ? 'déposées et payées' : 'déposée et payée') : nDep > 1 ? 'déposées' : 'déposée'}`}</span></span></li>
           ${dc.length ? `<li class="cl-l"><span class="cl-l-i decl">${CL_IC.decl}</span><span class="cl-l-t"><b>Les ${dc.length} déclarations CNSS</b><small>${esc(dtCd(sommeD(dc)))} DT</small></span><span class="cl-l-d"></span><span class="cl-l-m"></span><span class="cl-l-e"><span class="cl-st ok">${CL_IC.ok}déposées</span></span></li>` : ''}
           <li class="cl-l"><span class="cl-l-i classeur">${CL_IC.classeur}</span><span class="cl-l-t"><b>La balance et le grand livre</b><small>${exo.clos ? 'arrêtés à la clôture de l\'exercice' : 'tels que ses livres les disent aujourd\'hui'}</small></span><span class="cl-l-d"></span><span class="cl-l-m"></span><span class="cl-l-e"><a class="cl-ecr" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/balance/${annee}">ouvrir</a></span></li>
           <li class="cl-l"><span class="cl-l-i classeur">${CL_IC.classeur}</span><span class="cl-l-t"><b>L'inventaire, la clôture et la liasse</b><small>${exo.clos ? `ce que la clôture de ${annee} a arrêté` : `${annee} n'est pas encore clôturé : l'inventaire et la clôture se préparent dans l'exercice`}</small></span><span class="cl-l-d"></span><span class="cl-l-m"></span><span class="cl-l-e"><a class="cl-ecr" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/exercice/${annee}">ouvrir</a></span></li></ul></section>`;
@@ -6529,7 +6575,7 @@
           ['retenues', 'Retenues à la source', `${dtCd(somme('', 'rsOperee', 'c'))} DT`], ['paie', `Salaires ${deMois(m)}`, '']].filter(([r]) => r === 'retenues' ? l.some(x => x.rs) : l.some(x => x.rub === r));
         milieu = `${resume(`Déclaration ${deMois(m)} ${m.slice(0, 4)}`, `${dc.deposee ? `déposée${dc.deposeeLe ? ` le ${jjmm(dc.deposeeLe)}` : ''}${dc.deposeePar ? ` par ${esc(prenomCl(dc.deposeePar))}` : ''}` : 'préparée, pas encore déposée'}${dc.montant ? ` · <b class="${dc.payee ? 'ok' : 'ambre'}">${dc.payee ? `payée${dc.payeeLe ? ` le ${jjmm(dc.payeeLe)}` : ''}` : 'à payer'} : ${esc(dtCd(dc.montant))} DT</b>` : ''}`, '')}
           <section class="cl-sec"><h3>La déclaration<small>le formulaire, l'accusé, le paiement : la preuve, ensemble</small></h3><ul class="cl-ls">
-            <li class="cl-l"><span class="cl-l-i decl">${CL_IC.decl}</span><span class="cl-l-t"><b>Le formulaire</b><small>les cases, telles qu'elles ont été préparées d'après ses livres</small></span><span class="cl-l-d">${dc.deposeeLe ? jjmm(dc.deposeeLe) : ''}</span><span class="cl-l-m">${dc.montant ? `${esc(dtCd(dc.montant))} <i>DT</i>` : ''}</span><span class="cl-l-e"><span class="cl-st ${dc.deposee ? 'ok' : 'ambre'}">${dc.deposee ? CL_IC.ok : ''}${esc(statut)}</span><a class="cl-ecr" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/declaration">ouvrir</a></span></li>
+            <li class="cl-l"><span class="cl-l-i decl">${CL_IC.decl}</span><span class="cl-l-t"><b>Le formulaire</b><small>les cases, telles qu'elles ont été préparées d'après ses livres</small></span><span class="cl-l-d">${dc.deposeeLe ? jjmm(dc.deposeeLe) : ''}</span><span class="cl-l-m">${dc.montant ? `${esc(dtCd(dc.montant))} <i>DT</i>` : ''}</span><span class="cl-l-e"><span class="cl-st ${dc.deposee ? 'ok' : 'ambre'}">${dc.deposee ? CL_IC.ok : ''}${esc(statut)}</span><a class="cl-ecr" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/declaration/${annee}">ouvrir</a></span></li>
             <li class="cl-l${accuse && clState.sel === `ds:${accuse.id}` ? ' ici' : ''}"${accuse ? ` data-cl-k="ds:${esc(accuse.id)}" tabindex="0"` : ''}><span class="cl-l-i pdf">${CL_IC.pdf}</span><span class="cl-l-t"><b>L'accusé de dépôt</b><small>${accuse ? `${esc(accuse.fichier.nom)} · joint par ${esc(prenomCl(accuse.deposeNom) || 'le cabinet')}` : dc.deposee ? 'pas encore joint : il se range ici, avec la déclaration' : 'il se joint une fois la déclaration déposée'}</small></span><span class="cl-l-d">${accuse ? jjmm(jourTunisCl(accuse.deposeLe)) : ''}</span><span class="cl-l-m"></span><span class="cl-l-e">${accuse ? `<span class="cl-st ok">${CL_IC.ok}joint</span>` : dc.deposee ? `<button type="button" class="btn btn-sm" data-cl-accuse="${m}"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Joindre l'accusé</button>` : '<span class="cl-st gris">à venir</span>'}</span>${accuse ? troisDoc(accuse.id) : ''}</li>
             <li class="cl-l"><span class="cl-l-i banque">${CL_IC.banque}</span><span class="cl-l-t"><b>Le paiement</b><small>${dc.payee ? `noté payé le ${jjmm(dc.payeeLe)}${dc.payeePar ? `` : ''}` : 'pas encore noté payé'}</small></span><span class="cl-l-d">${dc.payeeLe ? jjmm(dc.payeeLe) : ''}</span><span class="cl-l-m">${dc.payee && dc.montant ? `${esc(dtCd(dc.montant))} <i>DT</i>` : ''}</span><span class="cl-l-e"><span class="cl-st ${dc.payee ? 'ok' : 'gris'}">${dc.payee ? CL_IC.ok : ''}${dc.payee ? 'payée' : 'à payer'}</span></span></li>
             ${rel ? `<li class="cl-l"><span class="cl-l-i banque">${CL_IC.banque}</span><span class="cl-l-t"><b>Le relevé ${esc(rel.banque || '')} ${esc(deMois(m))}</b><small>${relOk ? 'rapproché : les montants déclarés sont ceux des livres, et les livres ceux de la banque' : 'pas encore rapproché en entier'}</small></span><span class="cl-l-d">${jjmm(rel.au)}</span><span class="cl-l-m"></span><span class="cl-l-e"><span class="cl-st ${relOk ? 'ok' : 'ambre'}">${relOk ? CL_IC.ok : ''}${relOk ? 'rapproché' : 'à rapprocher'}</span></span></li>` : ''}</ul></section>
@@ -6686,7 +6732,7 @@
         const ligneR = l => { const ok = l.rapprochement && l.rapprochement.niveau !== 'aucun'; const e2 = ok ? (livre.ecritures || []).find(y => y.id === l.rapprochement.ecritureId) : null; return `<tr class="${ok ? 'ok' : Number(l.montant) > 0 ? 'att' : 'pro'}"><td>${jjmm(l.date)}</td><td><b>${esc(l.libelle)}</b><small>${ok ? esc(e2 ? `${e2.piece || e2.libelle}` : 'rapproché') : Number(l.montant) > 0 ? 'pas encore expliqué' : 'à rapprocher'}</small></td><td>${Number(l.montant) < 0 ? '− ' : '+ '}${esc(dtCd(Math.abs(Number(l.montant))))}</td></tr>`; };
         bloc = `<div class="cl-rel"><div class="cl-rel-h"><b>${esc(r.banque || 'Banque')} · relevé ${esc(deMois(sel.mois))} ${sel.mois.slice(0, 4)}</b><small>solde au ${jjmm(r.au)} : ${esc(dtCd(r.soldeFin))} DT</small></div><table><tbody>${(r.lignes || []).slice(0, 6).map(ligneR).join('')}</tbody></table>${(r.lignes || []).length > 6 ? `<small class="cl-rel-n">et ${pl((r.lignes || []).length - 6, 'autre mouvement', 'autres mouvements')}</small>` : ''}</div>
           ${reste.length ? `<div class="cl-ap-b ambre"><b>${pl(reste.length, 'mouvement')} à rapprocher</b><span>Chaque mouvement trouve dans Banque l'écriture qui lui répond ; ce qui reste sans réponse se demande ${esc(aQui(qui))}.</span></div>` : `<div class="cl-ap-b ok"><b>Rapproché en entier</b><span>Chaque mouvement du relevé a son écriture.</span></div>`}`;
-        actions = `<button type="button" class="btn btn-sm" data-cl-ap="telecharger">Télécharger</button><a class="btn btn-sm${reste.length ? ' btn-primary' : ''}" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/banque">Rapprocher dans Banque</a>`;
+        actions = `<button type="button" class="btn btn-sm" data-cl-ap="telecharger">Télécharger</button><a class="btn btn-sm${reste.length ? ' btn-primary' : ''}" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/banque/${annee}">Rapprocher dans Banque</a>`;
       } else if (raison === 'jointe' && eJ) {
         bloc = `<div class="cl-ap-b ok"><b>Jointe à ${esc(eJ.piece || 'son écriture')}${jourTunisCl((p || x).classeeLe) === K.today() ? '' : ` le ${esc(jjmm(jourTunisCl((p || x).classeeLe)))}`} à ${esc(heureCl((p || x).classeeLe))}</b><span>L'achat ${esc(deQui(qui))} a son justificatif. Rien n'a été saisi deux fois.</span></div>`;
         apres = tableE(eJ, `L'écriture de ${esc(eJ.piece || '')}, avec son justificatif`);
@@ -6719,7 +6765,7 @@
         if (eA) apres = tableE(eA, `L'écriture ${esc(ach)}, ${eA.statut === 'brouillard' ? 'au brouillard' : 'validée'}`);
       } else if (g === 'releve') {
         bloc = `<div class="cl-ap-b ambre"><b>Le relevé n'est pas encore dans ses livres</b><span>Il s'importe dans Banque : chaque mouvement y trouve son écriture.</span></div>`;
-        actions = enSaisie ? parReviseur('rapprocher') : `<a class="btn btn-sm btn-primary" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/banque">L'importer dans Banque</a>`;
+        actions = enSaisie ? parReviseur('rapprocher') : `<a class="btn btn-sm btn-primary" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/banque/${annee}">L'importer dans Banque</a>`;
       } else if (g === 'doc' && p && !raison) {
         // (1.339.0) Une attestation, un contrat, une assurance : la ligne dit « à ranger » (geste « Ranger »), et ce panneau
         // disait « À saisir : c'est une dépense nouvelle » avec « La saisir dans Écritures ». Le même geste que la ligne ;
@@ -6767,7 +6813,7 @@
       ap = `<aside class="cl-ap" aria-label="Le relevé"><div class="cl-ap-t"><span class="cl-l-i banque">${CL_IC.banque}</span><span><b>${esc(sel.titre)}</b><small>${esc(pl((r.lignes || []).length, 'mouvement'))} · importé dans ses livres</small></span></div>
         <div class="cl-rel"><div class="cl-rel-h"><b>${esc(r.banque || 'Banque')} · relevé ${esc(deMois(sel.mois))} ${sel.mois.slice(0, 4)}</b><small>solde au ${jjmm(r.au)} : ${esc(dtCd(r.soldeFin))} DT</small></div><table><tbody>${(r.lignes || []).slice(0, 8).map(l => { const ok = l.rapprochement && l.rapprochement.niveau !== 'aucun'; const e2 = ok ? (livre.ecritures || []).find(y => y.id === l.rapprochement.ecritureId) : null; return `<tr class="${ok ? 'ok' : Number(l.montant) > 0 ? 'att' : 'pro'}"><td>${jjmm(l.date)}</td><td><b>${esc(l.libelle)}</b><small>${ok ? esc(e2 ? e2.piece || e2.libelle : 'rapproché') : 'à rapprocher'}</small></td><td>${Number(l.montant) < 0 ? '− ' : '+ '}${esc(dtCd(Math.abs(Number(l.montant))))}</td></tr>`; }).join('')}</tbody></table>${(r.lignes || []).length > 8 ? `<small class="cl-rel-n">et ${pl((r.lignes || []).length - 8, 'autre mouvement', 'autres mouvements')}</small>` : ''}</div>
         ${reste.length ? `<div class="cl-ap-b ambre"><b>${pl(reste.length, 'mouvement')} à rapprocher</b><span>Chaque mouvement trouve dans Banque l'écriture qui lui répond ; ce qui reste sans réponse se demande ${esc(aQui(qui))}.</span></div>` : '<div class="cl-ap-b ok"><b>Rapproché en entier</b><span>Chaque mouvement du relevé a son écriture.</span></div>'}
-        <div class="cl-ap-a">${enSaisie && reste.length ? parReviseur('rapprocher') : `<a class="btn btn-sm${reste.length ? ' btn-primary' : ''}" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/banque">${reste.length ? 'Rapprocher dans Banque' : 'Ouvrir dans Banque'}</a>`}</div></aside>`;
+        <div class="cl-ap-a">${enSaisie && reste.length ? parReviseur('rapprocher') : `<a class="btn btn-sm${reste.length ? ' btn-primary' : ''}" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/banque/${annee}">${reste.length ? 'Rapprocher dans Banque' : 'Ouvrir dans Banque'}</a>`}</div></aside>`;
     } else if (sel && sel.sorte === 'ecr') {
       const e = sel.e, j = clState.just.get(e.id);
       if (['achats', 'ventes'].includes(sel.rub) && j === undefined && !hors) {
@@ -6781,7 +6827,7 @@
         ${reg ? `<div class="cl-ap-r"><span class="cl-ap-l">Son règlement</span><small>${esc(reg)}</small></div>` : ''}
         ${['achats', 'ventes'].includes(sel.rub) ? `<div class="cl-ap-r"><span class="cl-ap-l">Son justificatif</span>${j === null || j === undefined ? '<small>Lecture…</small>' : j.length ? j.map((f, i) => `<button type="button" class="btn-lien" data-cl-just="${i}">${esc(f.nom)}</button>`).join('') : `<small>${e.justifClient === false ? `${esc(cap(qui))} l'a saisi sans justificatif : une pièce reçue se joint d'un geste.` : 'Aucun fichier joint.'}</small>`}</div>` : ''}
         ${clState.hist ? histoireCl(sel, d, livre, sel.lu ? sansJustif.find(y => memeMontant(y, sel)) : null) : ''}
-        <div class="cl-ap-a"><a class="btn btn-sm${sel.etat[1] === 'sans justificatif' ? '' : ' btn-primary'}" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/saisie">Ouvrir dans les écritures</a>${deplacable ? `<button type="button" class="btn btn-sm" data-cl-ap="deplacer"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Déplacer dans un autre mois</button>` : ''}${sel.etat[1] === 'sans justificatif' && !d.manual ? `<button type="button" class="btn btn-sm btn-primary" data-cl-ap="demander-j"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Demander le justificatif</button>` : ''}<button type="button" class="btn btn-sm btn-ghost" data-cl-ap="historique">${clState.hist ? 'Cacher l\'historique' : 'Son historique'}</button></div></aside>`;
+        <div class="cl-ap-a"><a class="btn btn-sm${sel.etat[1] === 'sans justificatif' ? '' : ' btn-primary'}" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/saisie/${annee}">Ouvrir dans les écritures</a>${deplacable ? `<button type="button" class="btn btn-sm" data-cl-ap="deplacer"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Déplacer dans un autre mois</button>` : ''}${sel.etat[1] === 'sans justificatif' && !d.manual ? `<button type="button" class="btn btn-sm btn-primary" data-cl-ap="demander-j"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Demander le justificatif</button>` : ''}<button type="button" class="btn btn-sm btn-ghost" data-cl-ap="historique">${clState.hist ? 'Cacher l\'historique' : 'Son historique'}</button></div></aside>`;
     }
     if (ap && tel) ap = `<button type="button" class="cl-retour" id="cl-retour">‹ ${esc(cap(moisLong(sel.mois)))} ${sel.mois.slice(0, 4)} · ${esc((CL_RUBS.find(([r]) => r === sel.rub) || ['', 'Le classeur'])[1])}</button>${ap}`;
 
@@ -6904,7 +6950,7 @@
         if (jum && x.etat[1] === 'en double ?') await marquer(jum); else fenDoubleCl(d, x, tousItems, marquer);
         return;
       }
-      if (act === 'rapprocher') { navigate(`#/dossier/${encodeURIComponent(d.id)}/comptabilite/banque`); return; }
+      if (act === 'rapprocher') { navigate(`#/dossier/${encodeURIComponent(d.id)}/comptabilite/banque/${annee}`); return; }
       if (act === 'saisir' || act === 'ranger') {
         if (x.p && act === 'ranger') { pieceState.sel = x.p.id; pieceState.onglet = 'aclasser'; navigate(`#/pieces/${encodeURIComponent(d.id)}`); return; }
         // (1.174.2) La saisie s'ouvre préparée pour cette pièce : son journal (achats, banque ou ventes), une date de son
@@ -7113,7 +7159,8 @@
     const years = [...new Set(months.map(m => m.month.slice(0, 4)))].sort().reverse();
     // L'exercice choisi ne suit pas d'un client à l'autre : sans ce garde-fou, passer d'un dossier
     // qui a 2025 à un dossier qui n'a que 2026 afficherait un graphique vide sans raison visible.
-    const anneeVue = years[0];
+    // (1.390.421) Un client qui commence n'a que le mois en cours : son chiffre d'affaires se lit quand même.
+    const anneeVue = years[0] || (packs[0] ? packs[0].month.slice(0, 4) : '');
     // Un chiffre venu d'un paquet peut être une chaîne : additionné tel quel, il se CONCATÈNE (6.8.1).
     // Et ce total ne s'appelle plus `totalCA` : une constante locale qui porte le nom d'une fonction
     // du module la MASQUE dans tout le corps (10.8.0).
@@ -7652,6 +7699,14 @@
     const ex = ((livresState.data || {}).exercices || []);
     return ex.length && !ex.some(x => String(x.annee) === String(y)) ? `${y} — à ouvrir` : String(y);
   }
+  // (1.390.421) Tant que l'année d'avant n'est pas clôturée, ses soldes ne sont pas dans la balance, le grand livre ni le lettrage de
+  // l'année qui commence : un client de décembre payé en janvier s'y lisait « reste dû » en négatif, sans un mot. Rend cette année.
+  function anneeSansSoldes() {
+    const s = livresState, avant = String(Number(s.annee) - 1);
+    if (!['balance', 'grand-livre', 'lettrage'].includes(s.onglet) || !s.livre || ((s.livre.ouverture || {}).lignes || []).length) return '';
+    const ex = ((s.data || {}).exercices || []).find(x => String(x.annee) === avant);
+    return ex && !ex.clos && Number(ex.ecritures) > 0 ? avant : '';
+  }
   function exerciceConnu(annee, du) {
     const d = livresState.data;
     if (!d || d.erreur) return;
@@ -7708,7 +7763,12 @@
         const m = (brut.tousLesMois || []).filter(x => String(x).slice(0, 7) <= auj.slice(0, 7));
         const ex = (brut.exercices || []).map(x => String(x.annee)).sort(), commences = ex.filter(a => a <= an);
         const avenir = [...(brut.tousLesMois || []).map(x => String(x).slice(0, 4)), ...ex].sort();
-        s.annee = m.length ? m[m.length - 1].slice(0, 4) : commences.length ? commences[commences.length - 1] : avenir.length ? avenir[0] : an;
+        // (1.390.421) En janvier, tant que décembre reste à déposer, l'exercice où l'on travaille est celui qui finit : chaque
+        // dossier s'ouvrait dès le 1er sur « 2027 n'a pas encore de livre ».
+        const mp = moisPrecedent(auj.slice(0, 7)), fini = (brut.exercices || []).find(x => String(x.annee) === mp.slice(0, 4) && (x.du || Number(x.ecritures) > 0));
+        if (mp.slice(0, 4) !== an && fini && !questionsAttenteLues) await chargerQuestionsAttente(true); // décembre est-il déposé ? la page peut s'ouvrir avant de le savoir
+        const deposee = (declarationConnue(dossier.id, mp) || {}).deposee;
+        s.annee = mp.slice(0, 4) !== an && fini && !fini.clos && !deposee && anneeDuTravail(dossier) !== an ? mp.slice(0, 4) : m.length ? m[m.length - 1].slice(0, 4) : commences.length ? commences[commences.length - 1] : avenir.length ? avenir[0] : an;
       }
       await chargerLeLivre(dossier);
     } catch (e) { s.data = { erreur: plainError(e) }; }
@@ -8370,7 +8430,7 @@
     const tard = retardsConnus().get(dossier.name) || [];
     const eqC = equipeDe(dossier);
     const parts = [];
-    if (tard.length) parts.push(`<span class="rouge">${esc(tard.map(moisLong).join(', '))} en retard</span>`);
+    if (tard.length) parts.push(`<span class="rouge">${esc(moisTard(tard))}</span>`);
     if (!tard.includes(mp) && (!dossier.from || dossier.from <= mp) && etatMoisFd(dossier, mp, null, tard, mc)[0] !== 'fait') {
       parts.push(`<span class="ambre">${esc(moisLong(mp))} à déposer${limiteDe(mp, dossier) === auj ? ' aujourd\'hui' : limiteDe(mp, dossier) > auj ? ` d'ici le ${esc(fmtJour(limiteDe(mp, dossier)).slice(0, 5))}` : ''}</span>`);
     }
@@ -8380,15 +8440,17 @@
 
   // (1.355.6) Le paiement de la part paie d'un mois fait par le client (sa Paie, « Marquer payée ») : l'écriture que le pont pose
   // au brouillard de la banque sous la pièce `DM-AAAA-MM`. Une contre-passée ne compte plus.
+  // (1.390.421) Décembre se verse en janvier : ce paiement-là vit dans l'exercice d'après (`decl.suite`, lu par `chargerDeclaration`).
+  const ecrituresDuPaiement = livre => [...((livre && livre.ecritures) || []), ...((livresState.decl || {}).suite || [])];
   function paiementClientDe(livre, periode) {
-    return ((livre && livre.ecritures) || []).find(e => String(e.piece || '') === `DM-${periode}` && e.statut !== 'contrepassee') || null;
+    return ecrituresDuPaiement(livre).find(e => String(e.piece || '') === `DM-${periode}` && e.statut !== 'contrepassee') || null;
   }
   // (1.357.9, bout en bout 17) Le versement de la TVA du mois noté par le client (Comptabilité → TVA, « Noter le paiement… ») :
   // un mouvement de trésorerie de référence `TVA-AAAA-MM`, qui arrive au brouillard de SA banque. Les écritures de déclaration
   // d'un client sur SkanFact portent la même pièce au journal OD : seule une écriture de banque ou de caisse est un versement.
   // Un versement fait en deux fois en fait deux ; une contre-passée ne compte plus.
   function versementsTvaClientDe(livre, periode) {
-    return ((livre && livre.ecritures) || []).filter(e => String(e.piece || '') === `TVA-${periode}` && e.statut !== 'contrepassee' && (e.journal === 'BQ' || e.journal === 'CA'));
+    return ecrituresDuPaiement(livre).filter(e => String(e.piece || '') === `TVA-${periode}` && e.statut !== 'contrepassee' && (e.journal === 'BQ' || e.journal === 'CA'));
   }
 
   // L'en-tête d'un dossier suit ses écritures (1.82.0) : « 1 mois à valider » y restait après
@@ -8651,6 +8713,9 @@
     // elle faisait SAUTER la barre de 89 px d'un groupe à l'autre — le bouton qu'on vient de cliquer
     // partait sous le pointeur. Une barre de navigation ne bouge pas quand on s'en sert.
     const alerteHtml = alerte.length ? `<div class="warn-box mb c-alerte">${alerte.map(a => `<div>${esc(a)}</div>`).join('')}${relancerManquants}</div>` : '';
+    const anAvant = anneeSansSoldes();
+    const sansSoldesHtml = !anAvant ? '' : `<div class="info-box mb c-alerte" id="lv-an-avant"><b>Les soldes de ${esc(anAvant)} n'y sont pas encore :</b> ils arrivent à la clôture de ${esc(anAvant)}. D'ici là, une facture de ${esc(anAvant)} réglée en ${esc(s.annee)} se lit dans les deux années.
+        <div class="c-alerte-geste"><button type="button" class="btn btn-sm" id="lv-voir-avant">Voir ${esc(anAvant)}</button></div></div>`;
     // (1.207.0) L'en-tête dit l'écran ouvert (« Banque ») et son groupe dans le fil ; la carte de la page suit le groupe.
     const titreEcran = $('#cp-titre'); if (titreEcran) titreEcran.textContent = ONGLETS_COMPTA[s.onglet] || 'La comptabilité';
     const fil = $('#cp-fil'); if (fil) fil.textContent = filCompta(s.onglet);
@@ -8670,8 +8735,9 @@
             g.id === 'saisir' ? pointSale(dossier.id) : ''}${n ? ` <span class="tab-n">${esc(K.nbFr(n))}</span>` : ''}</button>`;
         }).join('')}</div>` : ''}
         <div class="tabs" id="c-tabs" role="tablist" aria-label="${esc(gOuvert.label)}">${gOuvert.onglets.filter(ongletDispo).map(boutonOnglet).join('')}</div>
-      </div>${friseCompta(dossier)}<div class="cp-corps">${alerteHtml}${corps}</div>`;
+      </div>${friseCompta(dossier)}<div class="cp-corps">${alerteHtml}${sansSoldesHtml}${corps}</div>`;
 
+    if (anAvant) $('#lv-voir-avant', el).onclick = () => { const an = $('#lv-annee'); if (an) { an.value = anAvant; an.dispatchEvent(new Event('change', { bubbles: true })); } };
     // La barre des groupes COLLE en haut quand on descend (U-06). Tout ce qu'on amène à l'écran — un
     // raccourci vers un panneau, la zone d'une visite guidée — doit donc s'arrêter SOUS elle : amené
     // au bord du haut, l'en-tête d'un tableau finissait caché derrière (10.14.0, trouvé à la souris
@@ -10018,6 +10084,11 @@
     try { lue = await api.declaration({ dossierId: dossier.id, annee: s.annee, periode: moisDeLaDeclaration() }); }
     catch (e) { lue = { erreur: plainError(e), periode: moisDeLaDeclaration() }; }
     if (s.livreCle !== cle) return;
+    // Le mois d'une année passée que personne n'a noté payé : son versement se cherche aussi dans l'exercice d'après.
+    if (!lue.erreur && !(lue.posee && lue.posee.payee && lue.posee.payee.le) && String(s.annee) < K.today().slice(0, 4)) {
+      lue.suite = await api.livre(dossier.id, String(Number(s.annee) + 1)).then(r => ((r && r.livre) || {}).ecritures || [], () => []);
+      if (s.livreCle !== cle) return;
+    }
     s.decl = lue;
     s.declRev = revDuLivre(s.livre);
     drawLivres(root, dossier);

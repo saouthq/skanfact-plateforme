@@ -9,7 +9,8 @@ prises par délégation, le 30/09/2026.*
 **F1. Le réglage.** Paramètres → Documents → « Facture électronique (El Fatoora) » : « Mon entreprise est
 soumise à la facture électronique » (un champ de la fiche de l'entreprise, `efacture`). Une entreprise non
 soumise n'est pas forcée (règle produit, `05` § 3.1). Qui est soumis, et depuis quand : **À VÉRIFIER** avec
-un comptable (loi de finances 2026, art. 53).
+un comptable (loi de finances 2026, art. 53). Les amendes de la facture papier ne s'appliquent qu'à partir du
+1er janvier 2028 (loi de finances 2027, art. 69) : aucun écran n'en menace personne.
 
 **F2. Le fichier est écrit par le serveur, à l'émission.** Pour chaque facture et chaque avoir émis, le
 serveur écrit le fichier TEIF 1.8.8 avec le code de la v10 (`web/public/v10/teif.js`, validé contre le
