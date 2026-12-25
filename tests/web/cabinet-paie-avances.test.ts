@@ -254,7 +254,7 @@ describe('les avances au Cabinet, à la souris et au clavier', () => {
 
   // (1.390.385) La même fiche en 2027 : la solidarité s'est arrêtée le 31/12/2026 (À VÉRIFIER), le bulletin ne la retient plus.
   // L'annonce la retenait encore (net habituel 1 251,313) : elle dit maintenant le net du bulletin de son mois.
-  it('une avance de 2027 au Cabinet : le net habituel est celui du bulletin du mois, sans la solidarité', async () => {
+  it('une avance de 2027 au Cabinet : le net habituel est celui du bulletin du mois, à la solidarité de 2027', async () => {
     const associe = await personne('associe');
     const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps.id);
     const fournil = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Boulangerie du Port' })).corps.entreprise);
@@ -265,8 +265,9 @@ describe('les avances au Cabinet, à la souris et au clavier', () => {
       { collection: 'employees', cle: 's1', rang: null, revision: null, contenu: encoder(mourad) }] })).statut).toBe(200);
     const compta = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: object, i: object, s: object) => { net: number }; baremesPaie: (r: object) => object };
     const bulletin = (year: number, month: number) => compta.computePayslip(mourad, { year, month, gross: 1450.375, workedDays: 26, bonuses: primes }, compta.baremesPaie({})).net;
+    // La loi de finances 2027 porte la solidarité de 0,5 à 1 % : le net de février 2027 est plus bas que celui d'octobre 2025.
     expect(bulletin(2025, 10)).toBe(1251.313);
-    expect(bulletin(2027, 2)).toBeGreaterThan(1251.313);
+    expect(bulletin(2027, 2)).toBe(1245.37);
     const erreurs: string[] = [];
     const p = await page(associe, erreurs);
     await ouvrirLaPaie(p, `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${fournil}/comptabilite/paie/2027`);
