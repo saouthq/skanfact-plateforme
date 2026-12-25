@@ -111,6 +111,38 @@ describe('les guides d\'écritures, à la souris', () => {
     await ligneG(2).locator('[data-k="compte"]').fill('4366');
     await ligneG(2).locator('[data-k="taux"]').fill('19');
     await ligneG(2).locator('[data-k="taux"]').dispatchEvent('change');
+    // (1.390.425, constat 147) La case « Compte » ne montrait que trois chiffres sur six, celle du taux coupait les siens et la
+    // croix sortait de la fenêtre. On mesure avec six chiffres et un taux à deux décimales, puis on remet la ligne.
+    const tient = async (largeur: number) => {
+      await p.setViewportSize({ width: largeur, height: 900 });
+      await ligneG(2).locator('[data-k="compte"]').fill('436620');
+      await ligneG(2).locator('[data-k="taux"]').fill('19,25');
+      await ligneG(2).locator('[data-k="montant"]').fill('12 500,000');
+      const vu = await fenetre.evaluate((m) => {
+        const coupe = (x: Element) => x.scrollWidth > x.clientWidth + 1;
+        const cadre = m.getBoundingClientRect(); const croix = m.querySelector('#g-lignes tr[data-i="2"] [data-sup]')?.getBoundingClientRect();
+        const lib = m.querySelector('#g-lignes tr[data-i="2"] [data-k="libelle"]')?.getBoundingClientRect(); const cases = [...m.querySelectorAll('#g-lignes tr[data-i="2"] .check')];
+        return { libelle: Math.round(lib?.width ?? 0), casesPresDuMot: cases.length === 3 && cases.every((c) => { const i = c.querySelector('input')?.getBoundingClientRect(); return !!i && i.width < 30; }), coupes: [...m.querySelectorAll('#g-lignes tr[data-i="2"] input:not([type=checkbox])')].filter(coupe).map((x) => (x as HTMLElement).dataset.k),
+          croixDedans: !!croix && croix.right <= cadre.right && croix.left >= cadre.left, page: document.documentElement.scrollWidth <= window.innerWidth };
+      });
+      await p.screenshot({ path: path.join(PHOTOS, `cabinet-guides-largeur-${largeur}.png`) });
+      return vu;
+    };
+    const { libelle: grand, ...ecran } = await tient(1440);
+    expect(ecran).toEqual({ casesPresDuMot: true, coupes: [], croixDedans: true, page: true });
+    expect(grand).toBeGreaterThan(200);
+    const { libelle: moyen, ...petit } = await tient(1100);
+    expect(petit).toEqual({ casesPresDuMot: true, coupes: [], croixDedans: true, page: true });
+    expect(moyen).toBeGreaterThan(120);
+    // Au téléphone, une carte par ligne : le libellé y prend la largeur, chaque case reste contre son mot.
+    const { libelle: telephone, ...carte } = await tient(390);
+    expect(carte).toMatchObject({ casesPresDuMot: true, coupes: [], page: true });
+    expect(telephone).toBeGreaterThan(250);
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await ligneG(2).locator('[data-k="compte"]').fill('4366');
+    await ligneG(2).locator('[data-k="montant"]').fill('');
+    await ligneG(2).locator('[data-k="taux"]').fill('19');
+    await ligneG(2).locator('[data-k="taux"]').dispatchEvent('change');
     await fenetre.locator('#ok').click();
     await expect.poll(toast).toBe('Guide créé.');
     await expect.poll(async () => (await guides()).map((g) => [g.nom, g.journal, g.lignes.map((l) => [l.compte, l.sens, l.montant, l.taux, l.base, l.solde])])).toEqual([

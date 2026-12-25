@@ -9260,16 +9260,18 @@
       <select id="dc-format" aria-label="La forme d'un montant copié">${K.FORMATS_COPIE.map(f =>
         `<option value="${f.id}" ${f.id === formatCopie() ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}</select>${info('dc.format')}</div>`;
   }
-  function ligneEcheanceDeclaration(dossier, periode, deposeeLe, sorte, idLien, payeeAuLivre, premierLe) {
+  // (1.390.425) `sansJour` : déposée, à un jour qu'on ne sait pas (l'accusé est au classeur, le client l'a noté sans date).
+  function ligneEcheanceDeclaration(dossier, periode, deposeeLe, sorte, idLien, payeeAuLivre, premierLe, sansJour) {
     sorte = sorte || 'tva';
     // (1.390.285, essai B n° 108) Un dépôt annulé puis refait garde sa date d'origine : la date limite se juge sur elle.
     const juge = premierLe && deposeeLe && String(premierLe) < String(deposeeLe).slice(0, 10) ? premierLe : deposeeLe;
     const limite = K.dateLimiteDeclaration(S, periode, sorte, dossier);
     const portail = K.PORTAILS[sorte === 'cnss' ? 'cnss' : 'ejibaya'];
     const lien = `<a class="btn btn-sm btn-ghost" id="${esc(idLien || 'dc-portail')}" href="${esc(portail.url)}" target="_blank" rel="noopener">Ouvrir ${esc(portail.label)} ↗</a>`;
-    const retard = !deposeeLe && !payeeAuLivre && limite < K.today();
+    const retard = !deposeeLe && !payeeAuLivre && !sansJour && limite < K.today();
     const phrase = payeeAuLivre && !deposeeLe ? `<span class="ok-text">Payée</span> : le versement est au livre — la date limite était le ${esc(fmtJour(limite))}.`
       : deposeeLe ? `Déposée le ${esc(fmtJour(juge))}${juge !== deposeeLe ? `, redéposée le ${esc(fmtJour(deposeeLe))}` : ''} — ${String(juge).slice(0, 10) <= String(limite) ? 'avant la date limite du' : 'la date limite était le'} ${esc(fmtJour(limite))}.`
+      : sansJour ? `<span class="ok-text">Déposée</span> : la date limite ${limite < K.today() ? 'était' : 'est'} le ${esc(fmtJour(limite))}.`
       : retard ? `<b>Date limite dépassée</b> : c'était le ${esc(fmtJour(limite))}.`
         : `À déposer au plus tard le <b>${esc(fmtJour(limite))}</b>.`;
     return `<div class="dc-echeance${retard ? ' retard' : ''}"><span>${phrase}</span>${lien}${info('dc.portail')}</div>`;
@@ -10945,11 +10947,11 @@
           ${/* (plateforme) 1.388.86 — le jour où elle est partie, sa date « pour le », ses relances ; plus de compteur d'envois. */''}
           ${/* (1.390.14, CABDECLARER-22) Un dossier sans SkanFact n'envoie rien : la colonne disait « gardée » pour toujours. */''}${dossier.manual ? '' : `<td class="nw small">${celluleEnvoi(q)}</td>`}
           ${/* (plateforme) 1.97.0 — répondue puis fermée : « close », comme chez le client ; la réponse reste dessous. */''}
-          <td>${q.reponse ? `${q.statut === 'close' ? '<span class="badge">close</span>' : '<span class="badge b-paid">répondue</span>'}<div class="small">${esc(q.reponse.texte || '')}</div>${/* (plateforme) 1.388.86 — un fichier joint à la réponse vit dans la conversation : le lien y mène. */''}${q.reponse.message && !dossier.manual ? `<a class="rv-lien rv-lien-joint" href="#/messages/${encodeURIComponent(dossier.id)}">La pièce jointe, dans la conversation</a>` : ''}`
+          <td>${q.reponse ? `${q.statut === 'close' ? '<span class="badge">close</span>' : reponseSansPiece(dossier, q) ? '<span class="badge b-part">répondue, sans fichier</span>' : '<span class="badge b-paid">répondue</span>'}<div class="small">${esc(q.reponse.texte || '')}</div>${/* (plateforme) 1.388.86 — un fichier joint à la réponse vit dans la conversation : le lien y mène. */''}${q.reponse.message && !dossier.manual ? `<a class="rv-lien rv-lien-joint" href="#/messages/${encodeURIComponent(dossier.id)}">La pièce jointe, dans la conversation</a>` : ''}`
     : q.statut === 'close' ? '<span class="badge">close</span>' : '<span class="badge b-due">en attente</span>'}</td>
           ${rowMenuCell('QU:' + q.id)}</tr>`).join('')}</tbody></table></div>`
-    : `<div class="empty mini">Aucune question posée sur cet exercice. Une question naît d'une LIGNE :
-       ouvre un compte dans une feuille maîtresse et choisis « Poser une question au client ».</div>`}
+    : `<div class="empty mini">Aucune question posée sur cet exercice. « Poser une question… », plus haut, en écrit une tout de suite.
+       Depuis une ligne d'une feuille maîtresse (son « ⋯ »), elle part avec son compte et son montant.</div>`}
     </div>`;
   }
 
@@ -10957,6 +10959,9 @@
   // (plateforme) 1.388.86 — une question partie et sans réponse dont la date « pour le » est passée (jour de Tunis).
   const jourDeTunis = ms => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
   const questionEnRetard = q => q.statut === 'envoyee' && !q.reponse && !!q.pourLe && q.pourLe < jourDeTunis(Date.now());
+  // (1.390.425, constat 149) Une pièce demandée, une réponse arrivée sans fichier : la réponse n'est pas ce qu'on attendait,
+  // et la question ne se lit plus comme réglée. (Un dossier sans SkanFact ne reçoit rien par là : sa réponse s'écrit à la main.)
+  const reponseSansPiece = (dossier, q) => !dossier.manual && q.attendu === 'piece' && !!q.reponse && !q.reponse.message;
   const celluleEnvoi = q => !q.envoyeeLe ? '<span class="muted">gardée</span>'
     : `le ${esc(fmtJour(jourDeTunis(q.envoyeeLe)))}${q.pourLe && q.statut === 'envoyee' ? `<div class="${questionEnRetard(q) ? 'warn-text' : 'muted'}">pour le ${esc(fmtJour(q.pourLe))}</div>` : ''}${q.relances ? `<div class="muted">${esc(pl(q.relances, 'relance', 'relances'))}</div>` : ''}`;
   const libelleDuCycle = (r, id) => (KC.cyclesEnVigueur(r.cycles).find(c => c.id === id) || {}).label || id;
@@ -11051,6 +11056,15 @@
         relieQ && partie && attend ? (q.relances >= 3
           ? { icon: 'email', label: 'Relancer le client', off: true, hint: 'Trois relances sont déjà parties : écris-lui dans la conversation, ou appelle-le.', run: () => toast('Trois relances sont déjà parties pour cette question : écris-lui dans la conversation, ou appelle-le.') }
           : { icon: 'email', label: 'Relancer le client', hint: 'Il reçoit un e-mail dans la minute (s\'il a gardé ses alertes) qui l\'invite à ouvrir SkanFact ; la relance automatique suivante attend une semaine.', run: () => relancerQuestion(root, dossier, id) }) : null,
+        // (1.390.425, constat 149) Répondue sans la pièce : on la redemande d'un geste, avec le même compte et la même pièce ;
+        // la question d'avant se ferme quand la nouvelle est posée.
+        q.statut !== 'close' && reponseSansPiece(dossier, q) ? { icon: 'email', label: 'Redemander la pièce…', hint: 'Sa réponse est arrivée sans fichier : une nouvelle question part, et celle-ci se ferme.',
+          run: () => questionForm(root, dossier, {
+            compte: q.compte, piece: q.piece, cycle: q.cycle, ecritureId: q.ecritureId, montant: q.montant, objet: q.objet, periode: q.periode, attendu: 'piece',
+            titre: q.objet || q.piece || (q.compte ? `Compte ${q.compte}` : 'La pièce demandée'), sous: 'répondue sans fichier',
+            texte: `Ta réponse est bien arrivée, mais sans fichier. ${q.texte}`.slice(0, 2000),
+            apres: () => geste(id, 'fermer')
+          }) } : null,
         relieQ && partie ? { icon: 'email', label: 'Voir dans la conversation', hint: 'Sa carte, et la réponse du client.', run: () => { messagePrepare = { id: dossier.id, retour: { texte: 'Revenir à la révision', hash: location.hash } }; location.hash = `#/messages/${encodeURIComponent(dossier.id)}`; } } : null,
         relieQ && attend ? { sep: true } : null,
         q.statut === 'close'
@@ -11171,7 +11185,7 @@
     }; });
   }
 
-  // Une question naît d'une LIGNE : elle porte le compte, la pièce et l'écriture sur lesquels elle
+  // Née d'une ligne, une question porte le compte, la pièce et l'écriture sur lesquels elle
   // est née. C'est ce qui permet à SkanFact de l'afficher EN FACE de la pièce chez le client, au
   // lieu de la ranger dans une liste que personne n'ouvre — et c'est tout l'intérêt du mécanisme.
   //

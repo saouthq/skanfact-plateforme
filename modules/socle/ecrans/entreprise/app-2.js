@@ -4390,10 +4390,9 @@
       },
       // (1.388.86) La réponse est déjà partie au serveur (la messagerie l'envoie d'un geste, fichier compris) : on la range
       // ici pour l'écran, sans l'enregistrement d'une pièce — une réponse refusée ne bloque plus rien d'autre (CE2-03).
-      repondre: async (id, texte) => {
+      repondre: async (id, texte, jointe) => {
         if (!(data.questionsCabinet || []).some(q => q.id === id) && typeof window.__relireQuestions === 'function') await window.__relireQuestions().catch(() => {});
-        const r = C.repondreQuestion(data.questionsCabinet || [], id, { texte }, Date.now());
-        if (r.ok) data.questionsCabinet = r.liste;
+        rangerReponse(id, texte, jointe);
         updateNavCounts();
       },
       rangerAchat: m => { rangementDuMessage = { message: m.id, fichier: m, lu: false }; navigate('#/achat/new'); },

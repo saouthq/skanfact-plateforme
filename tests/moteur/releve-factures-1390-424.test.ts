@@ -33,6 +33,8 @@ describe('ce que la banque nomme', () => {
     // Deux numéros, leur somme exacte ; un seul cité, et l'autre facture du même client fait le reste : proposée, décochée.
     const deux = dossier([fac(44, 'cB', 1786.4, '2026-11-01'), fac(46, 'cB', 596.155, '2026-11-15'), fac(47, 'cA', 596.155, '2026-11-15')]);
     expect(lire(deux, [ligne('VIR FAC-2026-044 ET FAC-2026-046', 2382.555)])).toEqual([['numero', true, '044:1786.4+046:596.155']]);
+    // Les deux citées, l'argent s'arrête avant la fin : la plus ancienne en entier, la suivante de ce qui reste.
+    expect(lire(deux, [ligne('VIR FAC-2026-044 ET FAC-2026-046', 2000)])).toEqual([['numero', false, '044:1786.4+046:213.6']]);
     const autre = C.facturesDuReleve(deux, CO, [ligne('VIR FAC-2026-044 ET AUTRE', 2382.555)], []) as Obj[];
     expect([dire(autre[0] as Obj), autre[0]?.avec]).toEqual([['numero', false, '044:1786.4+046:596.155'], true]);
   });
@@ -40,6 +42,8 @@ describe('ce que la banque nomme', () => {
   it('RF2 — le client nommé, même coupé par la banque : sa facture, ses deux factures, tout ce qu\'il doit ; un prénom seul ne nomme personne', () => {
     const d = dossier([fac(44, 'cB', 1786.4, '2026-11-01'), fac(46, 'cB', 596.155, '2026-11-15'), fac(48, 'cB', 310.7, '2026-11-18'), fac(50, 'cA', 596.155, '2026-11-10'), fac(51, 'cC', 420.35, '2026-11-12')]);
     expect(lire(d, [ligne('VIR STE CARTHAGE DISTRIB', 596.155)])).toEqual([['client', true, '046:596.155']]);
+    // Les deux mots coupés : c'est leur début qui le nomme.
+    expect(lire(d, [ligne('VIR STE CARTHA DISTRIB', 596.155)])).toEqual([['client', true, '046:596.155']]);
     expect(lire(d, [ligne('VIR CARTHAGE DISTRIBUTION', 2382.555)])).toEqual([['client', true, '044:1786.4+046:596.155']]);
     expect(lire(d, [ligne('VIR CARTHAGE DISTRIBUTION', 2693.255)])).toEqual([['client', true, '044:1786.4+046:596.155+048:310.7']]);
     // « Mohamed » est un prénom courant : le montant seul propose, décoché. Le nom entier suffit.

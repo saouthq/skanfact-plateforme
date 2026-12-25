@@ -2437,8 +2437,8 @@
       const [r, index, acc] = await Promise.all([appel('GET', `/cabinets/${cabinetId}/questions`), indexDesLivres(),
         appel('GET', `/cabinets/${cabinetId}/accuses-cnss`).catch(() => ({ accuses: [] }))]);
       const questions = new Map((r.dossiers || []).map((/** @type {any} */ x) => [x.entreprise, x]));
-      /** @type {Map<string, string[]>} */ const accusesCnss = new Map();
-      for (const a of (acc && acc.accuses) || []) accusesCnss.set(a.dossier, [...(accusesCnss.get(a.dossier) || []), String(a.periode)]);
+      /** @type {Map<string, Record<string, { par: string, le: string }>>} */ const accusesCnss = new Map();
+      for (const a of (acc && acc.accuses) || []) accusesCnss.set(a.dossier, { ...accusesCnss.get(a.dossier), [String(a.periode)]: { par: String(a.par || ''), le: String(a.le || '') } });
       return [...dossiers.values()].map((d) => {
         const q = questions.get(d.id) || { ouvertes: 0, enRetard: 0, repondues: 0, attendDepuis: null };
         /** @type {any[]} */ const exercices = (index[d.id] || { exercices: [] }).exercices;
@@ -2447,7 +2447,7 @@
         // (1.168.0) Ses mois, pour les Échéances : les écritures, celles au brouillard, la déclaration posée.
         /** @type {Record<string, any>} */ const parMois = {};
         for (const e of exercices) for (const [m, x] of Object.entries(e.production)) parMois[m] = { ecritures: x.ecritures, brouillards: x.brouillards, declaration: x.declaration || null };
-        return { dossierId: d.id, name: d.name, accusesCnss: accusesCnss.get(d.id) || [], ouvertes: q.ouvertes, enRetard: q.enRetard, attendDepuis: q.attendDepuis ? Date.parse(q.attendDepuis) || null : null, repondues: q.repondues, employeur, tenu: d.manual ? { exercices } : null, declares, mois: parMois };
+        return { dossierId: d.id, name: d.name, accusesCnss: Object.keys(accusesCnss.get(d.id) || {}), cnssDits: accusesCnss.get(d.id) || {}, ouvertes: q.ouvertes, enRetard: q.enRetard, attendDepuis: q.attendDepuis ? Date.parse(q.attendDepuis) || null : null, repondues: q.repondues, employeur, tenu: d.manual ? { exercices } : null, declares, mois: parMois };
       }).filter((x) => x.ouvertes || x.repondues || Object.keys(x.employeur).length || (x.tenu && x.tenu.exercices.length) || x.declares.length || x.accusesCnss.length || Object.keys(x.mois).length);
     },
 

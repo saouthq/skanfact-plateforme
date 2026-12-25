@@ -34,7 +34,12 @@ beforeAll(async () => {
   app = creerApp(ctx, [...routesSocle(ctx), ...routesVentes(ctx), ...routesV10(ctx)]);
   await app.ready();
 });
-afterAll(async () => { await app.close(); await admin.end(); await pool.end(); });
+// La console de ce test n'existe pas : ses avis ne restent pas à livrer pour les tests qui suivent.
+const entreprises: string[] = [];
+afterAll(async () => {
+  await admin.query('update socle.avis set abandonne_le = now() where entreprise = any($1) and livre_le is null and abandonne_le is null', [entreprises]);
+  await app.close(); await admin.end(); await pool.end();
+});
 
 const dec = (n: number) => (Number.isInteger(n) ? n : { '~n': String(n) });
 const paiement = (id: string, amount: number, plus: Obj = {}): Obj => ({ id, date: '2026-10-05', amount: dec(amount), method: 'especes', accountId: '', reference: '', note: '', ...plus });
@@ -46,6 +51,7 @@ describe('1.390.394 : le millime d\'arrondi d\'une facture, au serveur', () => {
     await appeler('POST', '/inscription', undefined, { email, nom: 'Mongi', motDePasse: 'Un-bon-mot-de-passe' });
     const jeton = String((await appeler('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
     const ent = String((await appeler('POST', '/entreprises-essai', jeton)).corps.id);
+    entreprises.push(ent);
     await appeler('POST', '/moi/code', jeton, { methode: 'application' });
     const objet = async (cle: string) => ((await appeler('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Objet[]).find((o) => o.cle === cle);
     const ecrire = (changements: Obj[]) => appeler('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements });
@@ -78,7 +84,6 @@ describe('1.390.394 : le millime d\'arrondi d\'une facture, au serveur', () => {
     expect((await payer('f1', [paiement('p1', 86), ecart('e1', 0.001, 'p1')])).statut).toBe(200);
     expect(await reste('f1')).toBe('0.000');
     const avis = (await admin.query('select evenement from socle.avis where entreprise = $1', [ent])).rows as { evenement: string }[];
-    await admin.query('update socle.avis set abandonne_le = now() where entreprise = $1', [ent]);
     expect(avis.map((x) => x.evenement).sort()).toEqual(['facture.reglee', 'reglement.enregistre']);
     const ecritures = async () => (await admin.query(`select e.journal, e.libelle, json_agg(json_build_array(l.compte, l.debit::text, l.credit::text) order by l.rang) lignes from compta.ecriture e join compta.ligne l on l.ecriture = e.id
       where e.entreprise = $1 and e.origine_type = 'encaissement' group by e.id order by e.rang`, [ent])).rows as { journal: string; libelle: string; lignes: string[][] }[];

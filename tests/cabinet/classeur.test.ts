@@ -389,7 +389,7 @@ describe('le classeur d\'un dossier', () => {
     expect((await deposer({ rubrique: 'accuse', periode: '2026-06', titre: 'L\'accusé CNSS du 2e trimestre 2026' })).statut).toBe(201);
     expect((await deposer({ rubrique: 'accuse', periode: '2026-07', titre: 'L\'accusé de la déclaration de juillet' })).statut).toBe(201);
     expect((await deposer({ rubrique: 'piece', periode: '2026-09', titre: 'L\'accusé CNSS du 3e trimestre 2026' })).statut).toBe(201);
-    expect((await lire()).corps.accuses).toEqual([{ dossier: d.ent, periode: '2026-06' }]);
+    expect((await lire()).corps.accuses).toEqual([{ dossier: d.ent, periode: '2026-06', par: 'accuse', le: null }]);
     // Une personne d'un autre cabinet qui vise celui-ci : rien (la liste vide, comme le portefeuille qu'elle n'a pas).
     const etranger = await lire(d.autre.jeton, d.cab);
     expect(etranger.statut >= 403 || JSON.stringify(etranger.corps.accuses) === '[]').toBe(true);
@@ -402,10 +402,16 @@ describe('le classeur d\'un dossier', () => {
     // Essai A du 12/01/2029 : Amira déclare et paie la CNSS du 4e trimestre le 05/01 ; les Échéances du cabinet disaient « à faire ».
     expect((await d.envoyer('socialFilings', 'cnss-2028-T4', { id: 'cnss-2028-T4', filedAt: '2029-01-05', label: 'CNSS du 4e trimestre' })).statut).toBe(200);
     expect((await d.envoyer('socialFilings', 'employeur-2028', { id: 'employeur-2028', filedAt: '2029-01-20', label: 'Déclaration d\'employeur' })).statut).toBe(200);
-    expect((await lire()).corps.accuses).toEqual([{ dossier: d.ent, periode: '2028-12' }]);
+    // (1.390.425, constat 150) Par qui, et son jour : l'écran attribuait au cabinet ce que la cliente avait noté.
+    expect((await lire()).corps.accuses).toEqual([{ dossier: d.ent, periode: '2028-12', par: 'client', le: '2029-01-05' }]);
     expect((await lire(d.autre.jeton, d.cab2)).corps.accuses).toEqual([]);
+    // Un jour illisible ne s'invente pas ; l'accusé, rangé ensuite au classeur, passe devant ce que la cliente a noté, et garde son jour.
+    expect((await d.envoyer('socialFilings', 'cnss-2028-T3', { id: 'cnss-2028-T3', filedAt: 'hier', label: 'CNSS du 3e trimestre' })).statut).toBe(200);
+    expect((await lire()).corps.accuses).toEqual([{ dossier: d.ent, periode: '2028-09', par: 'client', le: null }, { dossier: d.ent, periode: '2028-12', par: 'client', le: '2029-01-05' }]);
+    expect((await appeler('POST', `/cabinets/${d.cab}/classeur/${d.ent}/documents`, d.associe.jeton, { nom: 'accuse.pdf', contenu: PDF, rubrique: 'accuse', periode: '2028-12', titre: 'L\'accusé CNSS du 4e trimestre 2028' })).statut).toBe(201);
+    expect((await lire()).corps.accuses).toEqual([{ dossier: d.ent, periode: '2028-09', par: 'client', le: null }, { dossier: d.ent, periode: '2028-12', par: 'accuse', le: '2029-01-05' }]);
     // Le cabinet ne lit que cela du dossier : ni ses pièces, ni ses réglages.
     const vus = await enTantQue(pool, d.associe.utilisateur, (tx) => tx.query(`select collection from socle.dossier_v10 where entreprise = $1 and collection in ('socialFilings', 'purchases') order by 1`, [d.ent]));
-    expect(vus.rows.map((r) => r.collection)).toEqual(['socialFilings', 'socialFilings']);
+    expect(vus.rows.map((r) => r.collection)).toEqual(['socialFilings', 'socialFilings', 'socialFilings']);
   });
 });

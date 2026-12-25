@@ -17,7 +17,8 @@ const CSS = lire('web/public/plateforme/messagerie-fil.css');
 
 describe('PONT-1 : une question arrivée page ouverte se répond', () => {
   it('le fichier ne part qu\'une fois la question retrouvée', () => {
-    const i = MSG.indexOf("surClic(fil, '[data-msg-q-envoyer]'");
+    expect(MSG).toContain("surClic(fil, '[data-msg-q-envoyer]', (b) => envoyerReponse(");
+    const i = MSG.indexOf('const envoyerReponse = async');
     const bloc = MSG.slice(i, MSG.indexOf('await relire();', i));
     const verif = bloc.indexOf('o.questionConnue && !(await o.questionConnue(id))');
     expect(verif).toBeGreaterThan(0);
@@ -29,8 +30,8 @@ describe('PONT-1 : une question arrivée page ouverte se répond', () => {
     expect(PONT).toMatch(/\(window\)\.__relireQuestions = relireLesQuestions/);
     const i = APP2.indexOf('questionConnue: async id =>');
     expect(APP2.slice(i, i + 600)).toContain('window.__relireQuestions');
-    const r = APP2.indexOf('repondre: async (id, texte) =>');
-    expect(APP2.slice(r, r + 400)).toMatch(/__relireQuestions[\s\S]*C\.repondreQuestion/);
+    const r = APP2.indexOf('repondre: async (id, texte, jointe) =>');
+    expect(APP2.slice(r, r + 400)).toMatch(/__relireQuestions[\s\S]*rangerReponse\(id, texte, jointe\)/);
   });
 });
 

@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import pg from 'pg';
 import { chromium, type Browser } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -161,6 +162,27 @@ describe('la paie d\'un dossier au Cabinet, jouée comme un comptable (1.344.0)'
     expect(await p.locator('#pa-fichier-bloc .pa-avert [data-pa-sal]').count()).toBe(0);
     expect(await p.locator('#pa-en-cours').count()).toBe(0);
     await expect.poll(() => p.locator('#pa-cnss-accuse-ranger').count(), { timeout: 15_000 }).toBe(1);
+    // (1.390.425, constat 150) Le client l'a déposée et l'a noté dans son application : la Paie le dit, avec le jour, et
+    // demande encore l'accusé, qui seul prouve le dépôt.
+    expect(espace(await p.locator('#pa-cnss-accuse').innerText())).toMatch(/^Déposée sur le portail de la CNSS \? Range son accusé/);
+    const limite = async () => [espace(await p.locator('.dc-echeance span').first().innerText()), await p.locator('.dc-echeance.retard').count()];
+    expect(await limite()).toEqual(['Date limite dépassée : c\'était le 15/04/2025.', 1]);
+    const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+    await admin.connect();
+    await admin.query(`insert into socle.dossier_v10 (entreprise, collection, cle, contenu) values ($1, 'socialFilings', 'cnss-2025-T1', $2)`, [ent, JSON.stringify({ id: 'cnss-2025-T1', filedAt: '2025-04-14', label: 'CNSS' })]);
+    await p.reload();
+    await p.locator('#view h1').first().waitFor({ timeout: 15_000 });
+    await expect.poll(async () => { if (!await p.locator('#pa-cnss-accuse').count()) await vue('cnss').catch(() => {}); return p.locator('#pa-cnss-accuse').innerText().then(espace).catch(() => ''); }, { timeout: 20_000 })
+      .toMatch(/^Déposée par le client le 14\/04\/2025\. Range son accusé : il prouve le dépôt/);
+    // La date limite ne crie plus : elle a été tenue.
+    expect(await limite()).toEqual(['Déposée le 14/04/2025 — avant la date limite du 15/04/2025.', 0]);
+    await p.screenshot({ path: path.join(PHOTOS, 'paie-1344-cnss-client.png'), fullPage: true });
+    // « Le mois » de mars le dit aussi, au lieu de réclamer un dépôt déjà fait.
+    await vue('mois');
+    await p.locator('#pa-mois').selectOption('3');
+    await expect.poll(() => p.locator('#pa-frise').innerText().then(espace).catch(() => ''), { timeout: 10_000 }).toMatch(/CNSS du 1\S+ trimestre déposée par le client/);
+    await vue('cnss');
+    await expect.poll(() => p.locator('#pa-cnss-accuse-ranger').count(), { timeout: 15_000 }).toBe(1);
     // (1.243.0) L'accusé rangé au classeur depuis la Paie y paraît aussitôt (l'écran se redessine) — sur un exercice passé,
     // dont le trimestre est toujours terminé : ce geste se vérifie quel que soit le mois où le test tourne.
     await p.locator('#pa-cnss-accuse-ranger').click();
@@ -168,6 +190,13 @@ describe('la paie d\'un dossier au Cabinet, jouée comme un comptable (1.344.0)'
     expect(await p.locator('#dp-titre').inputValue()).toMatch(/^L'accusé CNSS du (1er|\de) trimestre 2025$/);
     await p.locator('.modal #ok').click();
     await expect.poll(() => p.locator('#pa-cnss-accuse').innerText().then(espace).catch(() => ''), { timeout: 15_000 }).toMatch(/^Déposée · l'accusé est dans le classeur \(rangé le \d\d\/\d\d\/\d{4}\)\. Ouvrir l'accusé/);
+    expect(await limite()).toEqual(['Déposée le 14/04/2025 — avant la date limite du 15/04/2025.', 0]);
+    // L'accusé seul, sans que le client ait noté le jour : déposée quand même, la date limite ne crie pas.
+    await admin.query(`delete from socle.dossier_v10 where entreprise = $1 and collection = 'socialFilings'`, [ent]);
+    await admin.end();
+    await p.reload();
+    await p.locator('#view h1').first().waitFor({ timeout: 15_000 });
+    await expect.poll(async () => { if (!await p.locator('#pa-cnss-accuse-voir').count()) await vue('cnss').catch(() => {}); return limite().catch(() => []); }, { timeout: 20_000 }).toEqual(['Déposée : la date limite était le 15/04/2025.', 0]);
     await p.screenshot({ path: path.join(PHOTOS, 'paie-1344.png'), fullPage: true });
     expect(erreurs).toEqual([]);
   }, 240_000);

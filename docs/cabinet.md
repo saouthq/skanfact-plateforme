@@ -2533,3 +2533,15 @@ jour).
 
 **Les preuves** : V22A à V23Zc, V31A à V31ZW pour la relecture (1.390.391 et 392), et V35AA à V35CM pour la Banque (1.390.394,
 1.390.397 ; `tests/preuves.sh`).
+
+## Les constats 147 à 151 (1.390.425, le 25/12/2026)
+
+- **Le guide des comptes** s'ouvre dans la fenêtre large (`cab-large`) ; chaque colonne a la largeur de ce qu'elle contient :
+  six chiffres de compte, un taux à deux décimales, la croix dans le cadre. Au téléphone, une carte par ligne.
+- **La déclaration annuelle d'employeur** est au 30 avril des deux côtés depuis la 1.390.402.
+- **Une réponse sans la pièce attendue** ne se lit plus « répondue » : voir `docs/messagerie.md` (M7 ter).
+- **La CNSS qu'un client a déposée** (`socialFilings`, « Marquer déposée » dans sa Paie) se dit « déposée par le client le
+  12/10 » dans les Échéances et dans la Paie du Cabinet. `GET /cabinets/:cabinet/accuses-cnss` rend pour chaque trimestre
+  `par` (`accuse` ou `client`) et `le` ; l'accusé rangé au classeur passe devant ; un jour illisible ne s'invente pas. La Paie
+  demande encore l'accusé : lui seul prouve le dépôt.
+- **La Révision sans question** nomme le bouton qui est au-dessus, au lieu de renvoyer à une ligne qu'on n'a pas.

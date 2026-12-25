@@ -825,7 +825,7 @@
       id: q.id, periode: q.periode, piece: q.piece, compte: q.compte, libelleCompte: '', montant: Number(q.montant) || 0,
       objet: q.objet, texte: q.texte, attendu: q.attendu, cabinet: '', exercice: Number(String(q.periode).slice(0, 4)),
       recueLe: Date.parse(q.envoyeeLe) || 0, pourLe: q.pourLe || '', relances: Number(q.relances) || 0,
-      reponse: q.reponse ? { texte: q.reponse, le: Date.parse(q.reponduLe) || 0, piece: null } : null,
+      reponse: q.reponse ? { texte: q.reponse, le: Date.parse(q.reponduLe) || 0, piece: null, message: q.reponseMessage || null } : null,
     }));
     return qs;
   }

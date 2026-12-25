@@ -157,7 +157,10 @@
               écrivait « le 15 » à côté d'un calendrier réglable — deux écrans, deux dates pour la
               même déclaration (10.14.0, dateLimiteSociale). */''}
         ${(cnss.moisSansBulletin || []).length && !trimEnCours ? `<div class="warn-box mt" id="pa-cnss-mois-vides"><b>${esc((xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}` : xs[0])((cnss.moisSansBulletin || []).map(x => KC.moisPaie(x))).replace(/^./, c => c.toUpperCase()))} ${cnss.moisSansBulletin.length > 1 ? 'n\'ont' : 'n\'a'} aucun bulletin</b> : ce total ne compte que ${esc(pl(3 - cnss.moisSansBulletin.length, 'mois', 'mois'))} sur trois. Une paie oubliée se fait avant de déposer ; un mois sans salarié se laisse tel quel.</div>` : ''}
-        <div class="mt">${ligneEcheanceDeclaration(dossier, `${s.annee}-${String(t * 3).padStart(2, '0')}`, null, 'cnss', 'pa-portail', cnssPayeeAuLivre(s.livre, s.annee, t, cnss))}</div>
+        ${/* (1.390.425) Déposée par le client, ou son accusé au classeur : la date limite ne crie plus au-dessus de la ligne qui le dit. */(() => {
+    const per = `${s.annee}-${String(t * 3).padStart(2, '0')}`, dite = cnssDite(dossier.id, per);
+    return `<div class="mt">${ligneEcheanceDeclaration(dossier, per, (dite && dite.le) || null, 'cnss', 'pa-portail', cnssPayeeAuLivre(s.livre, s.annee, t, cnss), undefined, !!dite || !!accuseCnssDe(dossier, s.annee, t))}</div>`;
+  })()}
         ${paieCnssDuLivre(L, s.annee, t, cnss)}
         ${/* 1.344.0 — un trimestre EN COURS ne se dépose pas (la phrase du fichier le dit) : « Déposée ? Range son
               accusé » y proposait le contraire, dix lignes plus haut. */''}${trimEnCours ? '' : paieAccuseCnss(dossier, s.annee, t)}
@@ -355,13 +358,14 @@
     if (trimFini) {
       const e = clState.docs.get(dossier.id);
       if (!e || !e.lu) void chargerDocsCl(dossier).then(() => { if ($('#pa-frise')) drawLivres($('#view'), dossier); });
-      accuse = e && e.lu ? accuseCnssDe(dossier, annee, q) : null;
+      // (1.390.425) Ou notée déposée par le client dans son application, comme aux Échéances.
+      accuse = (e && e.lu ? accuseCnssDe(dossier, annee, q) : null) || cnssDite(dossier.id, `${annee}-${String(q * 3).padStart(2, '0')}`);
     }
     // (1.362.3, bout en bout 27) Un trimestre (ou un mois) où personne n'était en poste n'a rien à déposer : la frise de
     // janvier réclamait « CNSS du 1er trimestre à déposer » pour un salarié entré le 1er octobre.
     const personneAuTrim = !!(L.salaries || []).length && !bulletins.length && [q * 3 - 2, q * 3 - 1, q * 3].every(mm => !KC.salariesDuMois(L, annee, mm).length);
     // (1.388.82, CE-04) Sans salarié déclaré, « personne en poste » est faux : on ne sait pas, on le dit.
-    const cnss = !(L.salaries || []).length ? 'CNSS : aucun salarié déclaré ici' : personneAuTrim ? `pas de CNSS au ${qn} trimestre : personne en poste` : !trimFini ? 'CNSS au trimestre' : accuse ? `CNSS du ${qn} trimestre déposée` : `CNSS du ${qn} trimestre à déposer`;
+    const cnss = !(L.salaries || []).length ? 'CNSS : aucun salarié déclaré ici' : personneAuTrim ? `pas de CNSS au ${qn} trimestre : personne en poste` : !trimFini ? 'CNSS au trimestre' : accuse ? `CNSS du ${qn} trimestre déposée${accuse.par === 'client' ? ' par le client' : ''}` : `CNSS du ${qn} trimestre à déposer`;
     const retenue = dep ? `déposée le ${jourCourt(dep)}${pay ? `, payée le ${jourCourt(pay)}` : ''}` : !bulletins.length && !KC.salariesDuMois(L, annee, m).length ? 'aucune retenue sur salaire' : `IRPP et CSS avec ${KC.moisPaie(m)}`;
     return { fait: bulletins.length > 0 && !!dep && (!trimFini || !!accuse), dit: `${retenue} · ${cnss}` };
   }
@@ -1981,10 +1985,10 @@
     const e = clState.docs.get(dossier.id);
     if (!e || !e.lu) { void chargerDocsCl(dossier).then(() => { if ($('#pa-cnss-accuse')) drawLivres($('#view'), dossier); }); }
     if (!e || !e.lu) return '<p class="small muted mt" id="pa-cnss-accuse">L\'accusé de dépôt : lecture du classeur…</p>';
-    const a = accuseCnssDe(dossier, annee, t);
+    const a = accuseCnssDe(dossier, annee, t), dite = cnssDite(dossier.id, `${annee}-${String(t * 3).padStart(2, '0')}`);
     return a
       ? `<div class="ctrl-geste mt" id="pa-cnss-accuse"><span class="small"><b>Déposée</b> · l'accusé est dans le classeur (rangé le ${esc(fmtJour(jourTunisCl(a.deposeLe)))}).</span><button type="button" class="btn btn-sm" id="pa-cnss-accuse-voir">Ouvrir l'accusé</button></div>`
-      : `<div class="ctrl-geste mt" id="pa-cnss-accuse"><span class="small muted">Déposée sur le portail de la CNSS ? Range son accusé : il prouve le dépôt, et il se retrouve dans le classeur.</span>${e.lectureSeule ? '' : '<button type="button" class="btn btn-sm" id="pa-cnss-accuse-ranger">Ranger l\'accusé…</button>'}</div>`;
+      : `<div class="ctrl-geste mt" id="pa-cnss-accuse"><span class="small muted">${dite && dite.par === 'client' ? `<b>Déposée par le client</b>${dite.le ? ` le ${esc(fmtJour(dite.le))}` : ''}. Range` : 'Déposée sur le portail de la CNSS ? Range'} son accusé : il prouve le dépôt, et il se retrouve dans le classeur.</span>${e.lectureSeule ? '' : '<button type="button" class="btn btn-sm" id="pa-cnss-accuse-ranger">Ranger l\'accusé…</button>'}</div>`;
   }
 
   // (1.244.0, la maquette « paiedossiers ») La paie d'un mois de tous les dossiers dont je fais la paie : une ligne par

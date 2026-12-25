@@ -462,7 +462,7 @@
    *   saisirPiece?: (message: { id: string, ecritLe: string, fichier: { id: string, nom: string, type: string } }) => void,
    *   libelleClassee?: (classee: { raison: string | null, le: string }) => string,
    *   pieceDuNumero?: (numero: string) => { genre: string, id: string } | null,
-   *   repondre?: (question: string, texte: string) => Promise<void>,
+   *   repondre?: (question: string, texte: string, jointe?: boolean) => Promise<void>,
    *   questionConnue?: (question: string) => Promise<boolean>,
    *   rangerAchat?: (message: { id: string, nom: string, type: string, contenu: string }) => void,
    *   achatsConfies?: () => boolean,
@@ -1089,9 +1089,13 @@
           ${o.pieces && o.pieces().length ? `<button type="button" class="msg-lien" data-msg-q-dossier="${esc(q.id)}">Une pièce de mon dossier…</button>` : ''}
           ${cible ? `<button type="button" class="msg-lien" data-msg-ouvrir="${esc(cible.genre)}:${esc(cible.id)}">Ouvrir la pièce</button>` : ''}</span></div>` : '';
       // (1.115.0) Répondue, elle le dit : l'étiquette « Attend ta réponse » disparaissait sans rien à sa place.
+      // (1.390.425, constat 149) Le cabinet attendait une PIÈCE et la réponse est arrivée sans : « Répondue », en vert, la
+      // disait réglée. Elle le dit des deux côtés, et le cabinet la redemande depuis sa révision.
+      const sansPiece = q.attendu === 'piece' && !!q.reponse && !q.reponseMessage;
       const etat = q.statut === 'close' ? '<span class="msg-q-etat">Close par le cabinet</span>'
         : attend ? `<span class="msg-q-etat attend">${entreprise ? 'Attend ta réponse' : 'Attend le client'}</span>`
-          : q.reponse ? '<span class="msg-q-etat ok">Répondue</span>' : '';
+          : sansPiece ? '<span class="msg-q-etat attend" data-msg-q-sans-piece>Répondue, sans fichier</span>'
+            : q.reponse ? '<span class="msg-q-etat ok">Répondue</span>' : '';
       // Qui l'a posée : « Toi », un collègue par son nom, sinon le cabinet.
       const pose = q.poseePar === 'moi' ? 'Toi' : q.poseePar || (entreprise ? 'Ton cabinet' : 'Le cabinet');
       // (1.177.0, maquette « Messages ») Une carte à part, pleine largeur : qui l'a posée et quand, l'objet et son montant,
@@ -1651,8 +1655,7 @@
         const lib = b.querySelector('span');
         if (q && lib) lib.textContent = libelleJoindre(q);
       });
-      surClic(fil, '[data-msg-q-envoyer]', async (b) => {
-        const id = String(b.dataset.msgQEnvoyer);
+      const envoyerReponse = async (/** @type {string} */ id, /** @type {boolean} */ sansPiece) => {
         const t = /** @type {HTMLTextAreaElement | null} */ (fil.querySelector(`[data-msg-q-texte="${CSS.escape(id)}"]`));
         const refus = /** @type {HTMLElement | null} */ (fil.querySelector(`[data-msg-q-refus="${CSS.escape(id)}"]`));
         const f = fichiersQ.get(id) || null;
@@ -1660,6 +1663,19 @@
         if (!texte && !f) {
           if (refus) refus.textContent = 'Une réponse vide n\'apprend rien à ton cabinet : écris ta réponse, puis « Envoyer ma réponse ».';
           if (t) t.focus();
+          return;
+        }
+        // (1.390.425, constat 149) « Peux-tu m'envoyer la pièce ? » se répondait « oui, la voici » sans rien joindre : la
+        // question se fermait et le cabinet attendait encore. On le dit avant, et l'on peut répondre sans : une pièce perdue
+        // s'explique aussi.
+        const q = [...(lu ? lu.questions : []), ...anciennesQuestions].find((x) => x.id === id);
+        if (q && q.attendu === 'piece' && !f && !sansPiece) {
+          if (refus) {
+            refus.innerHTML = `Ton cabinet attend une pièce, et tu n'as joint aucun fichier. <button type="button" class="msg-lien" data-msg-q-sans="${esc(id)}">Envoyer sans fichier</button>`;
+            surClic(refus, '[data-msg-q-sans]', () => envoyerReponse(id, true));
+          }
+          const joindre = /** @type {HTMLElement | null} */ (fil.querySelector(`[data-msg-q-joindre="${CSS.escape(id)}"]`));
+          if (joindre) joindre.focus();
           return;
         }
         try {
@@ -1679,12 +1695,13 @@
           // Le texte que le serveur range quand on n'écrit rien : le même ici, sinon « Corriger ma réponse » préremplissait
           // un autre texte jusqu'au rechargement.
           if (!texte && f) texte = 'La réponse est dans le fichier joint.';
-          if (o.repondre) await o.repondre(id, texte);
+          if (o.repondre) await o.repondre(id, texte, !!f);
         } catch (x) { if (refus) refus.textContent = motif(x); if (t) t.focus(); return; }
         reponses.delete(id); fichiersQ.delete(id);
         if (o.toast) o.toast(f ? `Réponse envoyée, avec « ${f.name} » : ton cabinet la lit dans ce fil.` : 'Réponse envoyée : ton cabinet la lit dans ce fil.');
         await relire();
-      });
+      };
+      surClic(fil, '[data-msg-q-envoyer]', (b) => envoyerReponse(String(b.dataset.msgQEnvoyer), false));
     }
     /** @param {HTMLElement} cote */
     function brancherCote(cote) {
@@ -2216,7 +2233,7 @@
               if (cible) corps.piece = cible;
             } else if (facon === 'dossier' && dejaLa) corps.piece = dejaLa;
             await o.appel('POST', `/compta/questions/${encodeURIComponent(q.id)}/repondre`, corps);
-            if (o.repondre) await o.repondre(q.id, texte || (facon === 'fichier' && choisi ? 'La réponse est dans le fichier joint.' : dejaLa ? `La réponse est la pièce ${dejaLa.libelle}.` : ''));
+            if (o.repondre) await o.repondre(q.id, texte || (facon === 'fichier' && choisi ? 'La réponse est dans le fichier joint.' : dejaLa ? `La réponse est la pièce ${dejaLa.libelle}.` : ''), facon !== 'ecrit');
           } else if (facon === 'ecrit') {
             await o.appel('POST', '/messages', { cote: o.cote, texte, repondA: m.id, ecrite: true });
           } else if (facon === 'fichier' && choisi) {

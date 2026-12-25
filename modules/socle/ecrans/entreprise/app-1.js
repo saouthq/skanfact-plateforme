@@ -17356,6 +17356,15 @@
     navigate('#/comptable');
   }
 
+  // (1.390.425) La réponse, rangée ici pour l'écran, garde si un fichier est parti avec elle : corriger son texte ne fait
+  // pas redemander la pièce déjà envoyée.
+  function rangerReponse(id, texte, jointe) {
+    const avant = ((data.questionsCabinet || []).find(x => x.id === id) || {}).reponse;
+    const r = C.repondreQuestion(data.questionsCabinet || [], id, { texte }, Date.now());
+    if (!r.ok) return r;
+    data.questionsCabinet = r.liste.map(x => x.id === id ? { ...x, reponse: { ...x.reponse, message: jointe ? 'envoyé' : (avant && avant.message) || null } } : x);
+    return r;
+  }
   function repondreA(id) {
     const q = (data.questionsCabinet || []).find(x => x.id === id);
     if (!q) return;
@@ -17396,6 +17405,12 @@
           let t = $('textarea[name=texte]', root).value.trim();
           if (!t && fichier) t = 'La réponse est dans le fichier joint.';
           if (!t) return refus($('textarea[name=texte]', root), 'Une réponse vide n\'apprend rien à ton comptable.');
+          // (1.390.425, constat 149) Il attend une pièce, et aucune n'est partie, ni avant ni maintenant : on le dit d'abord.
+          if (champ && q.attendu === 'piece' && !fichier && !(q.reponse && q.reponse.message)) {
+            const c = await choiceDialog('Aucun fichier n\'est joint', 'Ton comptable attend une pièce. Joins-la maintenant, ou enregistre ta réponse sans elle si tu ne l\'as pas.', 'Joindre un fichier…', 'Enregistrer sans fichier');
+            if (c === 'a') { champ.click(); return; }
+            if (c !== 'b') return;
+          }
           // La pièce visée, si elle est dans le dossier : le cabinet ouvre le fichier en face d'elle.
           const doc = q.piece ? (data.documents || []).find(d => d.number === q.piece) : null;
           const achat = q.piece && !doc ? (data.purchases || []).find(a => a.number === q.piece) : null;
@@ -17409,9 +17424,8 @@
             try { await bridge.messagerie.repondreQuestion(id, t, fichier, fichier ? piece : null); }
             catch (e) { ok.disabled = false; return refus(champ || $('textarea[name=texte]', root), e && e.message ? e.message : String(e)); }
           }
-          const r = C.repondreQuestion(data.questionsCabinet || [], id, { texte: t }, Date.now());
-          if (r.ok) data.questionsCabinet = r.liste;
-          else if (!bridge.messagerie) { ok.disabled = false; return toast(r.motif, true); }
+          const r = rangerReponse(id, t, !!fichier);
+          if (!r.ok && !bridge.messagerie) { ok.disabled = false; return toast(r.motif, true); }
           if (!bridge.messagerie) save(true);
           close();
           toast(fichier ? `Réponse enregistrée, et ${fichier.name} envoyé à ton comptable` : 'Réponse enregistrée : ton comptable la lit dans SkanFact Cabinet');

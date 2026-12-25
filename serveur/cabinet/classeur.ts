@@ -120,19 +120,23 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
     methode: 'GET', chemin: '/cabinets/:cabinet/accuses-cnss', geste: 'compte.cabinets.voir',
     traiter: async ({ params }, tx) => {
       if (!tx || !uuid.safeParse(params.cabinet).success) return introuvable;
-      const lignes = (await tx.query(`select distinct d.entreprise, d.periode from cabinet.document d
+      const lignes = (await tx.query(`select x.entreprise, x.periode, min(x.par) par, max(x.le) le from (
+        select d.entreprise, d.periode, 'accuse' par, null::text le from cabinet.document d
           join socle.portefeuille($1) p on p.entreprise = d.entreprise and p.statut = 'actif'
          where d.cabinet = $1 and d.rubrique = 'accuse' and d.remplace_par is null and d.periode is not null
            and d.titre like 'L''accusé CNSS du %'
-         union
+         union all
         -- (1.390.319) Et les trimestres que l'entreprise a notés déposés elle-même (« cnss-2028-T4 ») : le dernier mois de chacun.
-        select distinct o.entreprise, format('%s-%s', substr(f.id, 6, 4), lpad((substr(f.id, 12, 1)::int * 3)::text, 2, '0'))
+        -- (1.390.425, constat 150) Par qui, et son jour : l'écran disait « pointée dans les Échéances » de ce que le client avait noté.
+        select o.entreprise, format('%s-%s', substr(f.id, 6, 4), lpad((substr(f.id, 12, 1)::int * 3)::text, 2, '0')), 'client',
+               substring(o.contenu->>'filedAt' from '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           from socle.dossier_v10 o
           join socle.portefeuille($1) p on p.entreprise = o.entreprise and p.statut = 'actif'
           cross join lateral (select coalesce(o.contenu->>'id', o.cle) id) f
-         where o.collection = 'socialFilings' and f.id ~ '^cnss-[0-9]{4}-T[1-4]$'
-         order by 1, 2`, [params.cabinet ?? ''])).rows as { entreprise: string; periode: string }[];
-      return { corps: { accuses: lignes.map((l) => ({ dossier: l.entreprise, periode: l.periode })) } };
+         where o.collection = 'socialFilings' and f.id ~ '^cnss-[0-9]{4}-T[1-4]$') x
+         -- L'accusé rangé passe devant ce que le client a noté, et garde son jour.
+         group by 1, 2 order by 1, 2`, [params.cabinet ?? ''])).rows as { entreprise: string; periode: string; par: string; le: string | null }[];
+      return { corps: { accuses: lignes.map((l) => ({ dossier: l.entreprise, periode: l.periode, par: l.par, le: l.le })) } };
     },
   });
 

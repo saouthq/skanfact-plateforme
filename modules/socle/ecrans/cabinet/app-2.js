@@ -7207,7 +7207,8 @@
       const brouillards = e.mois.reduce((s, m) => s + brouillardsConnus(d.id, m), 0);
       // (1.175.0) Ce que la ligne d'un dossier qui n'a rien envoyé dit encore : les autres mois qu'il doit, sa dernière relance.
       const autres = st === 'sans' ? (autresMoisSans.get(d.id) || []).filter(m => !e.mois.includes(m)) : [];
-      const prudence = e.id === 'cnss' && employeurInconnu(d, e);
+      const dite = e.id === 'cnss' ? cnssDite(d.id, p) : null;
+      const prudence = e.id === 'cnss' && !(dite && dite.par === 'client') && employeurInconnu(d, e); // il l'a déposée : il emploie
       const sous = {
         sans: [`rien reçu pour ${t.moisNom}`, autres.length ? `${autres.map(m => K.monthLabel(m).split(' ')[0]).join(', ')} attend${autres.length > 1 ? 'ent' : ''} aussi` : '', derniereRelanceCd(d)].filter(Boolean).join(' · '), saisir: `${t.moisNom} sans écriture : c'est au cabinet de le saisir`,
         pieces: `${pl(nPieces, 'pièce reçue', 'pièces reçues')}, à classer`, valider: brouillards ? `${pl(brouillards, 'écriture')}${t.sorte === 'mens' ? ` ${/^[aeiouo]/i.test(t.moisNom) ? 'd\'' : 'de '}${t.moisNom}` : t.sorte === 'cnss' ? ` du ${t.moisNom}` : ''} au brouillard` : `${t.moisNom} à réviser`,
@@ -7215,7 +7216,7 @@
         preparee: decl && decl.prepareeLe ? `préparée le ${jourMois(decl.prepareeLe)}${decl.preparePar ? ` par ${decl.preparePar}` : ''}` : '',
         deposee: decl && decl.deposeeLe ? `déposée le ${jourMois(decl.deposeeLe)}${decl.deposeePar ? ` par ${decl.deposeePar}` : ''}${d.paieDecl === 'client' ? ' · le client la paie lui-même' : ''}` : '',
         payee: decl && decl.payeeLe ? `déposée le ${jourMois(decl.deposeeLe)} et payée le ${jourMois(decl.payeeLe)}` : '',
-        pointee: `pointée déposée dans les Échéances${prudence ? ' · compté par prudence : son trimestre n\'est pas saisi ici' : ''}`,
+        pointee: dite && dite.par === 'client' ? `déposée par le client${dite.le ? ` le ${jourMois(dite.le)}` : ''}` : dite ? 'déposée : son accusé est au classeur' : `pointée déposée dans les Échéances${prudence ? ' · compté par prudence : son trimestre n\'est pas saisi ici' : ''}`,
       }[st];
       return { d, st, sous: prudence && st !== 'pointee' && sous ? `${sous} · compté par prudence` : sous, decl, prudence, montant: decl && decl.montant != null ? decl.montant : null };
     }).sort((a, b) => EC_ORDRE.indexOf(a.st) - EC_ORDRE.indexOf(b.st) || a.d.name.localeCompare(b.d.name, 'fr'));
@@ -8764,9 +8765,9 @@
          <label class="field obligatoire">${lbl('Journal', 'sa.gJournal')}<select id="g-journal"><option value="">Choisis le journal</option>${[...(g.journal && !KC.JOURNAUX_PAR_DEFAUT.some(j => j.code === g.journal) ? [{ code: g.journal, libelle: '' }] : []), ...KC.JOURNAUX_PAR_DEFAUT.filter(j => j.code !== 'AN')].map(j => `<option value="${esc(j.code)}"${j.code === g.journal ? ' selected' : ''}>${esc(j.code)}${j.libelle ? ` — ${esc(j.libelle)}` : ''}</option>`).join('')}</select></label>
        </div>
        <h3 class="mt">Les lignes ${info('sa.guideLigne')}</h3>
-       <div class="scroll-x"><table class="list compact sa-table"><thead><tr>
-         <th class="nw">Compte</th><th>Libellé</th><th class="nw">Sens</th><th class="r nw">Montant</th>
-         <th class="r nw">Taux</th><th class="nw"></th><th class="nw"></th><th class="nw"></th><th></th></tr></thead>
+       ${/* (1.390.425, constat 147) Chaque colonne a la place de ce qu'elle contient : six chiffres de compte, un taux. */''}<div class="scroll-x"><table class="list compact sa-table g-table"><thead><tr>
+         <th class="nw g-cpt">Compte</th><th class="g-lib">Libellé</th><th class="nw g-sens">Sens</th><th class="r nw g-mt">Montant</th>
+         <th class="r nw g-tx">Taux</th><th class="nw g-ca"></th><th class="nw g-ca2"></th><th class="nw g-ca"></th><th class="g-sup"></th></tr></thead>
        <tbody id="g-lignes">${lignesHtml()}</tbody></table></div>
        <div class="modal-actions" style="justify-content:flex-start"><button type="button" class="btn btn-sm" id="g-add">Ajouter une ligne</button></div>
        <p class="muted small">« base » = le montant que tu tapes. « taux » = un pourcentage de ce montant. « 2e montant » = un second montant tapé à la saisie, après le premier (la part payée par carte d'un Z de caisse, le reste allant en caisse par « solde »). « solde » = ce qu'il manque pour que la pièce tombe juste — une seule ligne peut le porter.</p>
@@ -8774,6 +8775,7 @@
          ${existe ? '<button class="btn btn-danger" id="g-sup">Supprimer ce guide</button>' : ''}
          <button class="btn" id="no" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
       (layer, close) => {
+        $('.modal', layer).classList.add('cab-large');
         const corps = $('#g-lignes', layer);
         const relire = () => {
           $$('tr[data-i]', corps).forEach(tr => {
@@ -9257,6 +9259,8 @@
   const declaresConnus = () => Object.fromEntries(questionsAttente.filter(q => (q.declares || []).length).map(q => [q.dossierId, q.declares]));
   // (1.390.240, essai B point 75) Les trimestres CNSS dont l'accusé est rangé au classeur (le dernier mois de chacun).
   const accusesCnssConnus = () => Object.fromEntries(questionsAttente.filter(q => (q.accusesCnss || []).length).map(q => [q.dossierId, q.accusesCnss]));
+  // (1.390.425, constat 150) Qui l'a dit déposé : l'accusé rangé au classeur, ou le client dans son application (et le jour).
+  const cnssDite = (id, finDuTrimestre) => ((questionsAttente.find(q => q.dossierId === id) || {}).cnssDits || {})[finDuTrimestre] || null;
   // (1.168.0) Ce que le serveur sait d'un mois d'un dossier : sa déclaration, ses écritures, celles au brouillard.
   const moisConnu = (id, m) => ((questionsAttente.find(q => q.dossierId === id) || {}).mois || {})[m] || null;
   const declarationConnue = (id, m) => (moisConnu(id, m) || {}).declaration || null;

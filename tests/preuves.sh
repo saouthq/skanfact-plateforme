@@ -18499,7 +18499,7 @@ prouver 'la page qui glisse de côté quand elle ne défile plus' web/public/v10
   $'overflow-y: auto; scrollbar-gutter: stable; padding: var(--main-haut)' $'overflow-y: auto; padding: var(--main-haut)' \
   'Amine et son comptable s'\''écrivent'
 prouver 'une question fermée qui se dit encore « répondue » au Cabinet' modules/socle/ecrans/cabinet/app-1.js \
-  $'${q.statut === \'close\' ? \'<span class="badge">close</span>\' : \'<span class="badge b-paid">répondue</span>\'}<div class="small">' $'<span class="badge b-paid">répondue</span><div class="small">' \
+  $'${q.statut === \'close\' ? \'<span class="badge">close</span>\' : reponseSansPiece(dossier, q) ? \'<span class="badge b-part">répondue, sans fichier</span>\' : \'<span class="badge b-paid">répondue</span>\'}<div class="small">' $'<span class="badge b-paid">répondue</span><div class="small">' \
   'la révision se tient à la souris'
 prouver 'la Production sans mois fini qui promet une grille vide' modules/socle/ecrans/cabinet/app-1.js \
   ': L.length && !P.cols.length ? `${aFaireTb(pri)}' ': false ? `${aFaireTb(pri)}' \
@@ -29353,8 +29353,8 @@ prouver $'carte 1.363.0 l : la commission naît à pointer' modules/socle/ecrans
   $'reference: x.ligne.reference || \'\', method: \'autre\', reconciled: false }));' \
   $'la ligne nette du relevé retrouve les ventes par carte, note la commission, se défait, et arrive au Cabinet'
 prouver $'carte 1.363.0 m : le bouton tait la commission' modules/socle/ecrans/entreprise/app-2.js \
-  $'${f ? (f > 1 ? \' et noter les commissions\' : \' et noter la commission\') : \'\'}' \
-  $'' \
+  $'noter = [f ? (f > 1 ? \'les commissions\' : \'la commission\') : \'\', p ?' \
+  $'noter = [\'\', p ?' \
   $'la ligne nette du relevé retrouve les ventes par carte, note la commission, se défait, et arrive au Cabinet'
 prouver $'carte 1.363.0 n : le compteur dit « 0 retrouvée » d\'une remise retrouvée' modules/socle/ecrans/entreprise/app-2.js \
   $'<span><b>${ap.paires.length + ap.remises.length + (ap.remisesCarte || []).length}</b>' \
@@ -29933,8 +29933,8 @@ prouver $'revue 1.376.0 d : une retenue mensuelle plus grosse que l\'avance' mod
   $'if (v.monthly < 0) return refus(champ(\'monthly\'),' \
   $'un dossier tenu : une avance saisie, son versement écrit, re'
 prouver $'revue 1.376.1 a : un trimestre de CNSS payé crie « Date limite dépassée »' modules/socle/ecrans/cabinet/app-1.js \
-  $'const retard = !deposeeLe && !payeeAuLivre && limite < K.today();' \
-  $'const retard = !deposeeLe && limite < K.today(); payeeAuLivre = false;' \
+  $'const retard = !deposeeLe && !payeeAuLivre && !sansJour && limite < K.today();' \
+  $'const retard = !deposeeLe && !sansJour && limite < K.today(); payeeAuLivre = false;' \
   $'un clic charge un dossier d\'exemple complet'
 prouver $'revue 1.377.0 a : le Cabinet jette les régularisations d\'un salarié en le lisant' web/public/plateforme/pont-cabinet.js \
   $'regularisations: Array.isArray(e.regularisations) ? e.regularisations : [],' \
@@ -35893,7 +35893,7 @@ prouver $'V10FM seul un paiement neuf se marque' modules/socle/ecrans/entreprise
   $'    const marquable = !pay;' \
   "$V10FM"
 prouver $'V10FM la case cochée d\'office sur un paiement qu\'on rouvre' modules/socle/ecrans/entreprise/app-1.js \
-  $'name="dejaAuLivre"${p0 ? \'\' : \' checked\'}>' \
+  $'name="dejaAuLivre"${p0 || (prevu && prevu.amount > auLivreDispo + 0.0005) ? \'\' : \' checked\'}>' \
   $'name="dejaAuLivre" checked>' \
   "$V10FM"
 prouver $'V10FM le cabinet sans geste devant le doublon de son client' modules/socle/ecrans/cabinet/app-2.js \
@@ -36322,8 +36322,8 @@ prouver $'V10GM des espèces sans caisse vont à la banque sans un mot' modules/
   $'la phrase sous les modes, la caisse créée d\'un geste'
 # (1.390.399) Le compte s'écrit aussi à l'enregistrement (`compteAEcrire`, 1.390.394) : le défaut ôte les deux.
 prouver $'V10GN la caisse créée depuis un paiement sans champ « Compte » ne reçoit pas les espèces' modules/socle/ecrans/entreprise/app-1.js \
-  $'} else form.insertAdjacentHTML(\'beforeend\', `<input type="hidden" name="accountId" data-compte-caisse value="">`);|||accountId: C.compteAEcrire(data, v.accountId || (p0 ? p0.accountId || \'\' : \'\'), v.method)' \
-  $'}|||accountId: v.accountId || (p0 ? p0.accountId || \'\' : \'\')' \
+  $'} else form.insertAdjacentHTML(\'beforeend\', `<input type="hidden" name="accountId" data-compte-caisse value="">`);|||accountId: C.compteAEcrire(data, v.accountId || (p0 || prevu || {}).accountId || \'\', v.method)' \
+  $'}|||accountId: v.accountId || (p0 || prevu || {}).accountId || \'\'' \
   $'une seule banque (pas de champ « Compte »)'
 prouver $'V10GO le fichier d\'un export filtré porte le nom de tout le livre' modules/socle/ecrans/cabinet/app-2.js \
   $': `livre-journal${s.journal ? `-${s.journal}` : \'\'}${nomQ ? `-recherche-${nomQ}` : \'\'}`,' \
@@ -39116,7 +39116,7 @@ prouver $'V35ZF — la banque créée depuis un paiement prend la place « par d
   $'if (parDefaut) C.poserCompteParDefaut(data.accounts, a.id);' $'if (parDefaut || !acc) data.accounts.forEach(x => { x.isDefault = x.id === a.id; });' \
   $'la banque créée depuis un paiement, puis le compte par défaut changé'
 prouver $'V35ZG — un paiement noté n\'écrit pas son compte' modules/socle/ecrans/entreprise/app-1.js \
-  $'accountId: C.compteAEcrire(data, v.accountId || (p0 ? p0.accountId || \'\' : \'\'), v.method)' $'accountId: v.accountId || (p0 ? p0.accountId || \'\' : \'\')' \
+  $'accountId: C.compteAEcrire(data, v.accountId || (p0 || prevu || {}).accountId || \'\', v.method)' $'accountId: v.accountId || (p0 || prevu || {}).accountId || \'\'' \
   $'la banque créée depuis un paiement, puis le compte par défaut changé'
 prouver $'V35ZH — les espèces comptées à la banque se rangent sans qu\'on décide' modules/socle/ecrans/entreprise/app-2.js \
   $'if ($(\'#tr-especes-voir\')) $(\'#tr-especes-voir\').onclick = () => rangerLesEspeces(espBq, () => render(true));' \
@@ -42437,7 +42437,7 @@ prouver $'V79H — une facture en euros répond à un relevé en dinars' modules
 prouver $'V79I — le paiement du relevé naît sans être pointé' modules/socle/moteur/core-tresorerie.js $'accountId: opts.accountId, reference, note, reconciled: true,' $'accountId: opts.accountId, reference, note,' $'un paiement par facture, au jour de la ligne'
 prouver $'V79J — payée ailleurs entre-temps, la ligne écrit quand même' modules/socle/moteur/core-tresorerie.js $'if (!tient) { refus.push(ligne); return; }' $'' $'un autre poste a encaissé entre-temps'
 prouver $'V79K — au livre pour moins, le paiement s\'y dit entier' modules/socle/moteur/core-tresorerie.js $'auLivre >= montant - 0.0005 && auLivre > 0' $'auLivre > 0' $'déjà au livre du cabinet'
-prouver $'V79L — la ligne entière sur chaque facture' modules/socle/moteur/core-tresorerie.js $'m = Math.min(r, Math.max(0, x)); x -= m;' $'m = Math.min(r, Math.max(0, x));' $'la banque reçoit la ligne une fois'
+prouver $'V79L — la ligne entière sur chaque facture' modules/socle/moteur/core-tresorerie.js $'m = Math.min(r, Math.max(0, x)); x -= m;' $'m = Math.min(r, Math.max(0, x));' $'le numéro d\'une facture dans le libellé'
 prouver $'V79M — ce que la banque nomme n\'est pas coché d\'avance' modules/tresorerie/ecrans/entreprise/releve.js $'value="0"${v.sur ? \' checked\' : \'\'}' $'value="0"' $'coché d\'avance quand la banque nomme'
 prouver $'V79N — une facture prise par une ligne se choisit encore' modules/tresorerie/ecrans/entreprise/releve.js $'|| !!(pris && !c.checked);' $';' $'coché d\'avance quand la banque nomme'
 prouver $'V79O — la ligne payée reste aussi « pas dans SkanFact »' modules/socle/ecrans/entreprise/app-2.js $'.filter(x => !(fac && fac.a(x.i)))' $'' $'coché d\'avance quand la banque nomme'
@@ -42447,7 +42447,31 @@ prouver $'V79R — le paiement ouvert depuis le relevé oublie son montant' modu
 prouver $'V79S — le paiement ouvert depuis le relevé naît sans être pointé' modules/socle/ecrans/entreprise/app-1.js $'const noteP = cible || { id: C.uid(), ...champs, ...(surLeReleve(v) ? { reconciled: true } : {}) };' $'const noteP = cible || { id: C.uid(), ...champs };' $'le paiement s\'ouvre rempli'
 prouver $'V79T — un mois clôturé se coche' modules/tresorerie/ecrans/entreprise/releve.js $'const cochable = !lecture && !clos && !r.depasse' $'const cochable = !lecture && !r.depasse' $'la même revue en cartes'
 prouver $'V79U — la comptabilité interne coche un paiement refusé' modules/tresorerie/ecrans/entreprise/releve.js $'const cochable = !lecture && !clos && !r.depasse' $'const cochable = !clos && !r.depasse' $'la comptabilité interne lit la facture'
-prouver $'V79V — au téléphone, le bouton des frais se coupe au bord' web/public/plateforme/liste.css $'  #imp-absentes, #imp-absentes > tbody { display: block; }|||  #imp-absentes > tbody > tr { display: grid;|||  #imp-absentes > tbody > tr > td { display: block;' $'  #x-a { display: block; }|||  #x-b { display: grid;|||  #x-c { display: block;' $'la même revue en cartes'
+prouver $'V79V — au téléphone, ce que dit la banque s\'écrase dans une colonne' web/public/plateforme/liste.css $'  #imp-absentes, #imp-absentes > tbody { display: block; }|||  #imp-absentes > tbody > tr { display: grid;|||  #imp-absentes > tbody > tr > td { display: block;' $'  #x-a { display: block; }|||  #x-b { display: grid;|||  #x-c { display: block;' $'la même revue en cartes'
+# (1.390.425) Les constats 147 à 151 sur le Cabinet (docs/cabinet.md, à la fin).
+prouver $'V78A — le guide des comptes dans la fenêtre étroite' modules/socle/ecrans/cabinet/app-2.js $'        $(\'.modal\', layer).classList.add(\'cab-large\');\n        const corps = $(\'#g-lignes\', layer);' $'        const corps = $(\'#g-lignes\', layer);' $'créer un guide, s\'en servir dans la saisie, retenir le journal'
+prouver $'V78B — le compte du guide à trois chiffres sur six' web/public/v10/cabinet/cabinet.css $'.g-table .g-cpt { width: 112px; }' $'.g-table .g-cpt { width: 62px; }' $'créer un guide, s\'en servir dans la saisie, retenir le journal'
+prouver $'V78C — la case à cocher du guide loin de son mot' web/public/v10/cabinet/cabinet.css $'.g-table input[type=checkbox] { width: auto; }' $'' $'créer un guide, s\'en servir dans la saisie, retenir le journal'
+prouver $'V78D — le libellé du guide écrasé au téléphone' web/public/v10/cabinet/cabinet.css $'@media (max-width: 760px) { .g-table td.g-lib { width: auto; min-width: 0; grid-column: 1 / -1; } }' $'' $'créer un guide, s\'en servir dans la saisie, retenir le journal'
+prouver $'V78E — une pièce attendue, la réponse part sans rien dire' web/public/plateforme/messagerie.js $'if (q && q.attendu === \'piece\' && !f && !sansPiece) {' $'if (false) {' $'le client est prévenu avant d\'envoyer sans fichier, répond sans s\'il ne l\'a pas'
+prouver $'V78F — la garde de la pièce vaut pour toutes les questions' web/public/plateforme/messagerie.js $'if (q && q.attendu === \'piece\' && !f && !sansPiece) {' $'if (q && !f && !sansPiece) {' $'le client est prévenu avant d\'envoyer sans fichier, répond sans s\'il ne l\'a pas'
+prouver $'V78G — « Joindre » n\'a pas le curseur après l\'avertissement' web/public/plateforme/messagerie.js $'          if (joindre) joindre.focus();\n' $'' $'le client est prévenu avant d\'envoyer sans fichier, répond sans s\'il ne l\'a pas'
+prouver $'V78H — « Répondue » en vert sans la pièce, dans la conversation' web/public/plateforme/messagerie.js $'const sansPiece = q.attendu === \'piece\' && !!q.reponse && !q.reponseMessage;' $'const sansPiece = false;' $'le client est prévenu avant d\'envoyer sans fichier, répond sans s\'il ne l\'a pas'
+prouver $'V78I — « répondue » en vert sans la pièce, dans la Révision' modules/socle/ecrans/cabinet/app-1.js $'!dossier.manual && q.attendu === \'piece\' && !!q.reponse && !q.reponse.message;' $'false;' $'le client est prévenu avant d\'envoyer sans fichier, répond sans s\'il ne l\'a pas'
+prouver $'V78J — la pièce redemandée laisse l\'ancienne question ouverte' modules/socle/ecrans/cabinet/app-1.js $'            apres: () => geste(id, \'fermer\')\n          }) } : null,\n' $'            apres: () => {}\n          }) } : null,\n' $'le client est prévenu avant d\'envoyer sans fichier, répond sans s\'il ne l\'a pas'
+prouver $'V78K — la pièce redemandée n\'attend plus une pièce' modules/socle/ecrans/cabinet/app-1.js $'objet: q.objet, periode: q.periode, attendu: \'piece\',' $'objet: q.objet, periode: q.periode, attendu: \'explication\',' $'le client est prévenu avant d\'envoyer sans fichier, répond sans s\'il ne l\'a pas'
+prouver $'V78L — Comptabilité › Cabinet enregistre sans fichier et sans rien dire' modules/socle/ecrans/entreprise/app-1.js $'if (champ && q.attendu === \'piece\' && !fichier && !(q.reponse && q.reponse.message)) {' $'if (false) {' $'le client est prévenu avant d\'envoyer sans fichier, répond sans s\'il ne l\'a pas'
+prouver $'V78M — corriger sa réponse redemande la pièce déjà partie' modules/socle/ecrans/entreprise/app-1.js $'message: jointe ? \'envoyé\' : (avant && avant.message) || null } } : x);' $'message: null } } : x);' $'avec le fichier, elle part du premier coup, et corriger son texte ensuite ne redemande rien'
+prouver $'V78N — la Révision vide renvoie à une ligne qu\'on n\'a pas' modules/socle/ecrans/cabinet/app-1.js $'« Poser une question… », plus haut, en écrit une tout de suite.' $'Une question naît d\'une LIGNE.' $'la Révision sans question dit le bouton qui est au-dessus'
+prouver $'V78O — la CNSS du client passe pour un pointage du cabinet' modules/socle/ecrans/cabinet/app-2.js $'pointee: dite && dite.par === \'client\' ? `déposée par le client' $'pointee: false ? `déposée par le client' $'la CNSS que la cliente a déposée se dit déposée par elle, à son jour'
+prouver $'V78P — le jour du dépôt noté par le client se perd' serveur/cabinet/classeur.ts $'\'client\',\n               substring(o.contenu->>\'filedAt\' from \'^[0-9]{4}-[0-9]{2}-[0-9]{2}$\')' $'\'client\', null::text' $'et les trimestres que la gérante a notés déposés elle-même'
+prouver $'V78Q — un jour illisible passe pour un jour' serveur/cabinet/classeur.ts $'substring(o.contenu->>\'filedAt\' from \'^[0-9]{4}-[0-9]{2}-[0-9]{2}$\')' $'o.contenu->>\'filedAt\'' $'et les trimestres que la gérante a notés déposés elle-même'
+prouver $'V78R — ce que le client a noté passe devant l\'accusé rangé' serveur/cabinet/classeur.ts $'min(x.par) par' $'max(x.par) par' $'et les trimestres que la gérante a notés déposés elle-même'
+prouver $'V78S — l\'accusé rangé perd le jour du dépôt' serveur/cabinet/classeur.ts $'max(x.le) le from' $'null::text le from' $'et les trimestres que la gérante a notés déposés elle-même'
+prouver $'V78T — la Paie du Cabinet demande encore si la CNSS est déposée' modules/personnel/ecrans/cabinet/paie.js $'${dite && dite.par === \'client\' ? `<b>Déposée par le client</b>' $'${false ? `<b>Déposée par le client</b>' $'l\'écriture validée depuis la Paie, la paie passée au journal comptée dans l\'année'
+prouver $'V78U — « Le mois » de la Paie réclame la CNSS que le client a déposée' modules/personnel/ecrans/cabinet/paie.js $'(e && e.lu ? accuseCnssDe(dossier, annee, q) : null) || cnssDite(dossier.id, `${annee}-${String(q * 3).padStart(2, \'0\')}`);' $'(e && e.lu ? accuseCnssDe(dossier, annee, q) : null);' $'l\'écriture validée depuis la Paie, la paie passée au journal comptée dans l\'année'
+prouver $'V78V — la date limite crie au-dessus d\'une CNSS déposée à temps' modules/personnel/ecrans/cabinet/paie.js $'dossier, per, (dite && dite.le) || null, \'cnss\'' $'dossier, per, null, \'cnss\'' $'l\'écriture validée depuis la Paie, la paie passée au journal comptée dans l\'année'
+prouver $'V78W — l\'accusé au classeur, la date limite crie encore' modules/socle/ecrans/cabinet/app-1.js $'!payeeAuLivre && !sansJour && limite' $'!payeeAuLivre && limite' $'l\'écriture validée depuis la Paie, la paie passée au journal comptée dans l\'année'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -164,6 +164,8 @@ describe('1.390.424 : du relevé de la banque à la facture', () => {
     // Les frais n'ont pas de facture : leur bouton tient en entier dans la fenêtre (il se coupait à droite).
     const frais = revue.locator('#imp-absentes');
     expect(await frais.evaluate((x) => [x.querySelectorAll('tr').length, (x.parentElement as HTMLElement).scrollWidth <= (x.parentElement as HTMLElement).clientWidth])).toEqual([1, true]);
+    // Et ce que dit la banque se lit sur la largeur de la carte, pas dans une colonne d'un quart d'écran.
+    expect(await frais.evaluate((x) => (x.querySelectorAll('td')[1] as HTMLElement).getBoundingClientRect().width > x.getBoundingClientRect().width * .8)).toBe(true);
     await frais.scrollIntoViewIfNeeded();
     await photo(p, 'releve-factures-tel-frais');
     await rang('CARTHAGE').scrollIntoViewIfNeeded();

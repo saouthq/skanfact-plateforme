@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
+const PHOTOS = path.join(RACINE, 'dist/photos');
 const LE_29 = new Date('2026-10-29T10:00:00+01:00');
 // Le navigateur vit au 29/10 (les déclarations s'y lisent), le serveur au vrai jour : une pièce demandée « pour le » se date
 // d'un jour à venir pour le serveur (il refuse une date passée), choisie dans le champ comme le ferait le comptable.
@@ -302,6 +303,39 @@ describe('les Échéances du Cabinet, à la souris', () => {
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);
+
+  // (1.390.425, constat 150) La cliente dépose sa CNSS et la note chez elle : les Échéances du cabinet disaient « pointée
+  // déposée dans les Échéances », comme si quelqu'un du cabinet l'avait cochée.
+  it('(1.390.425) la CNSS que la cliente a déposée se dit déposée par elle, à son jour ; celle du cabinet reste la sienne', async () => {
+    const { associe, cab, librairie } = await unCabinet();
+    expect((await api('GET', `/entreprises/${librairie.ent}/dossier-v10`, librairie.j)).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${librairie.ent}/dossier-v10`, librairie.j, { changements: [{ collection: 'socialFilings', cle: 'cnss-2026-T3', rang: 0, revision: null,
+      contenu: { id: 'cnss-2026-T3', filedAt: '2026-10-12', label: 'CNSS du 3e trimestre 2026' } }] })).statut).toBe(200);
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    await cx.clock.setFixedTime(LE_29);
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    await ouvrir(p, cab.id);
+    await p.locator('#page-ech .ec-i').filter({ hasText: /CNSS du 3/ }).first().click();
+    const det = p.locator('#page-ech .ec-det');
+    await expect.poll(() => det.locator('h2').first().innerText()).toMatch(/CNSS du 3/);
+    const ligne = async (nom: string) => (await det.locator('.ec-r').filter({ hasText: nom }).innerText()).replace(/\s+/g, ' ');
+    await expect.poll(() => ligne('Librairie Ennour'), { timeout: 10_000 }).toMatch(/déposée par le client le 12\/10/);
+    expect(await ligne('Librairie Ennour')).not.toMatch(/pointée|prudence/);
+    expect(await ligne('Menuiserie Ben Ali')).not.toMatch(/déposée par le client/);
+    fs.mkdirSync(PHOTOS, { recursive: true });
+    await p.screenshot({ path: path.join(PHOTOS, 'echeances-cnss-client.png') });
+    // Celle que le cabinet pointe lui-même garde son mot.
+    await det.locator('.ec-r').filter({ hasText: 'Menuiserie Ben Ali' }).getByRole('button', { name: /Les autres gestes/ }).click();
+    await p.getByRole('menuitem', { name: /^Marquer toute la CNSS du 3. trimestre déposée/ }).click();
+    await p.locator('#modal-root .modal').getByRole('button', { name: /^Marquer déposée/ }).click();
+    await expect.poll(() => ligne('Menuiserie Ben Ali'), { timeout: 10_000 }).toMatch(/pointée déposée dans les Échéances/);
+    expect(await ligne('Librairie Ennour')).toMatch(/déposée par le client le 12\/10/);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 180_000);
 
   // (1.390.402) Le cabinet donnait la déclaration annuelle d'employeur pour le 28 février, l'entreprise pour le 30 avril. La date
   // et l'année qu'elle vise se changent ensemble : sinon celle de 2026 disparaissait le 1er mars, deux mois avant son jour.

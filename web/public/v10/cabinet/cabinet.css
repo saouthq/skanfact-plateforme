@@ -453,6 +453,21 @@ input.touche-in:not([type="checkbox"]):not([type="radio"]):not([type="file"]):no
    prend la place que les cases de chiffres laissent. */
 .sa-table td.g-lib { min-width: 200px; width: 40%; }
 .sa-table td { padding-block: 4px; padding-inline: 6px; vertical-align: top; }
+/* (1.390.425, constat 147) Un guide se remplit dans une fenêtre large : le compte montre ses six chiffres, le taux ses
+   décimales, et la croix de la ligne reste dans la fenêtre. */
+.g-table input[type=checkbox] { width: auto; }
+@media (max-width: 760px) { .g-table td.g-lib { width: auto; min-width: 0; grid-column: 1 / -1; } }
+@media (min-width: 761px) {
+  .g-table { table-layout: fixed; width: 100%; min-width: 920px; }
+  .g-table .g-lib { width: auto; min-width: 0; }
+  .g-table .g-cpt { width: 112px; }
+  .g-table .g-sens { width: 112px; }
+  .g-table .g-mt { width: 138px; }
+  .g-table .g-tx { width: 92px; }
+  .g-table .g-ca { width: 82px; }
+  .g-table .g-ca2 { width: 116px; }
+  .g-table .g-sup { width: 54px; }
+}
 .sa-table .rg-an { display: flex; gap: 6px; align-items: center; margin-block-end: 6px; }
 .sa-table .rg-an [data-k="an-nom"] { flex: 1 1 12em; min-width: 0; }
 .sa-table .rg-an select { width: auto; flex: 0 0 auto; }
