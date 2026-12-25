@@ -69,3 +69,63 @@
 
   .cd-page .cd-table td.cl, #page-bord .lf table.tb-t td.cl { min-width: 150px; }
 }
+
+/* ── Le téléphone COUCHÉ (1.390.434, constat 10 de l'audit) ──
+   Couché, un téléphone de 6 pouces a 800 à 1 000 points de large et 280 à 430 de haut : il prenait la mise en page d'une tablette, faite
+   pour 700 points de haut. Le titre et les boutons mangeaient la moitié de l'écran, « Plus », la cloche et le compte étaient sous le bord du
+   rail. Il garde le rail à gauche (en bas, des onglets prendraient la hauteur qui manque) et la largeur de la tablette ; tout ce qui prend de
+   la hauteur se resserre. La caisse a sa part dans caisse.css. (La largeur s'arrête à 1 023 : une tablette couchée dont le clavier réduit la
+   fenêtre n'est pas un téléphone.) */
+@media screen and (min-width: 761px) and (max-width: 1023px) and (max-height: 480px) and (pointer: coarse) {
+  /* Le rail : ses rangées se partagent la hauteur, les petits gestes vont par deux ; rien ne se cherche plus en faisant défiler. */
+  body.avec-barre .sb-rail { --rangs: 8; --rang: clamp(33px, calc((100dvh - var(--poste-bandeau-h, 0px) - 6px) / var(--rangs)), 54px); width: 95px; flex-flow: row wrap; justify-content: center; align-content: flex-start; gap: 0; padding: 3px 0; scrollbar-width: none; }
+  body.avec-barre .sb-rail:has(> a.rail-l:nth-of-type(6)) { --rangs: 9; }
+  body.avec-barre .sb-rail:not(:has(> a.rail-l:nth-of-type(5))) { --rangs: 7; }
+  .sb-rail .bas { display: contents; }
+  .sb-rail > .marque-s { width: 34px; height: 34px; margin: calc((var(--rang) - 34px) / 2) 6px; }
+  .sb-rail .fab { width: 38px; height: 34px; margin: calc((var(--rang) - 34px) / 2) 4px; border-radius: 11px; box-shadow: none; }
+  .sb-rail .rail-l { width: 92px !important; height: var(--rang); min-height: 0; padding: 0; gap: 0; justify-content: center; border-radius: 0; line-height: 1.2; }
+  .sb-rail :is([data-rail="cloche"], .rail-dossier, .rail-dossier + .rail-l) { width: 46px !important; }
+  .sb-rail .ic-boite { width: 44px; height: 23px; }
+  .sb-rail .rail-l svg { width: 20px; height: 20px; }
+  .sb-rail .rail-dossier .marque-s { width: 22px; height: 22px; margin: 0; border-radius: 6px; font-size: 9.5px; }
+  .sb-rail .nb { right: 2px; }
+  .sb-rail .avatar { margin: calc((var(--rang) - 30px) / 2) 8px; }
+
+  /* La page : la bande du haut part avec ce qu'on lit et tient sur une rangée, les boutons à droite du titre. Le chemin et la phrase qui
+     présente une liste se taisent (le rail dit où l'on est) ; ce qui se compte (« 2 gestes t'attendent », le matricule d'une fiche) reste. */
+  :root { --haut-fenetre: 8px; }
+  main#view { --main-haut: 10px; --main-bas: 20px; --bande-h: 0px !important; padding-inline: 16px; }
+  #view .page-head:not(.ct-tete) { min-height: 44px; margin-bottom: 10px; gap: 6px 10px; flex-flow: row nowrap; align-items: center; justify-content: flex-start; }
+  #view > :is(.lf-tete, .ed-tete) { position: relative; margin: 0 -16px 10px; padding: 6px 16px; }
+  #view:has(> .lf-tete) > :not(.lf-tete):first-child { margin-top: 10px; }
+  #view .page-head:not(.ct-tete) > :is(h1, div:not(.actions, .guide-moi)) { flex: 1 1 0; min-width: 150px; }
+  #view .page-head:not(.ct-tete) > .actions { flex: 0 1 auto; width: auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding-top: 0; }
+  #view .page-head:has(.chemin a ~ a) > :is(h1, div:not(.actions, .guide-moi)) { min-width: 260px; }
+  #view .page-head h1, #view .msg-tete h1 { font-size: 20px; line-height: 1.25; }
+  #view .page-head > div:has(> h1 + :is(.a-phrase, .muted)) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+  #view .page-head :is(.sous, .a-phrase, .muted, .fd-sous) { margin: 0; font-size: 12.5px; line-height: 1.35; }
+  #view :is(.chemin, .msg-chemin, .ctx-cab, .a-date), #view .page-head .titre:has(> .chemin > a:only-of-type) > .sous { display: none; }
+  #view .page-head .actions .btn { height: 40px; min-height: 40px; padding-inline: 11px; }
+  #view .page-head .actions .btn kbd { display: none; }
+  #view :is(.page-head, .msg-tete) .guide-moi { width: 44px; height: 40px; min-height: 40px; padding: 0; justify-content: center; }
+  #view :is(.page-head, .msg-tete) .guide-moi span { display: none; }
+  .cab-page { gap: 10px; }
+
+  /* La messagerie prend toute la hauteur (messagerie.js) : la marque et le titre se resserrent, les raccourcis d'un clavier se taisent. */
+  .msg-page { gap: 8px; }
+  .msg-tete > .msg-logo { width: 34px; height: 34px; font-size: 14px; }
+  .msg-corps > .msg-zone, .msg-boite .msg-boite-corps { min-height: 0; }
+  .msg-clavier, html.clavier .msg-pretes { display: none; }
+  .msg-tete-integre { padding: 6px 14px; }
+  .msg-fil { padding: 10px 16px; }
+  .msg-ecrire { gap: 4px; padding: 8px 12px; }
+  html.clavier .msg-page:has(.msg-corps :focus) > .msg-tete { display: none; }
+
+  /* Les Réglages : leur tête sur une rangée, leur page plus près des bords. */
+  #view > .rg { margin-inline: -16px; }
+  .rg-page { padding: 12px 20px 60px; }
+  #view .rg .page-head.ptete { flex-direction: row; margin-bottom: 12px; }
+  #view .rg .ptete h1 { font-size: 22px; }
+  .rg .ptete .desc { display: none; }
+}

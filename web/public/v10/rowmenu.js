@@ -208,6 +208,13 @@
       m.style.overflowY = 'auto';
       m.style.maxHeight = Math.max(160, Math.max(dessous, dessus)) + 'px';
       pos.top = dessous >= dessus ? rb.bottom + 6 : Math.max(8, rb.top - 6 - m.offsetHeight);
+      // (1.390.434) Un téléphone couché n'a guère de place ni dessus ni dessous : le menu se pose à CÔTÉ du bouton, sur toute la hauteur.
+      const cote = rb.left - 14 >= m.offsetWidth ? rb.left - 6 - m.offsetWidth : window.innerWidth - rb.right - 14 >= m.offsetWidth ? rb.right + 6 : -1;
+      if (cote >= 0 && Math.max(dessous, dessus) < 260) {
+        m.style.maxHeight = (vh - 16) + 'px';
+        pos.left = cote;
+        pos.top = Math.max(8, Math.min(rb.top, vh - 8 - m.offsetHeight));
+      }
     }
     m.style.top = pos.top + 'px';
     m.style.left = pos.left + 'px';

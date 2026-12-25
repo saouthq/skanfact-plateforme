@@ -385,14 +385,16 @@
     const onglets = /** @type {HTMLElement | null} */ (document.querySelector('.sb-onglets'));
     // (1.390.433) Le clavier ouvert : la boîte s'arrête à lui, « Envoyer » reste à l'écran (telephone.js, 8).
     const tape = document.documentElement.classList.contains('clavier'), vue = document.documentElement.classList.contains('clavier-dessus') ? window.visualViewport : null;
-    const bas = vue ? vue.offsetTop + vue.height - 8 : tape ? window.innerHeight - 8 : onglets && getComputedStyle(onglets).display !== 'none' && onglets.getBoundingClientRect().height ? onglets.getBoundingClientRect().top - 10 : window.innerHeight - 24;
-    const sol = tape ? 170 : plancher;
+    const bas = vue ? vue.offsetTop + vue.height - 8 : tape ? window.innerHeight - 8 : onglets && getComputedStyle(onglets).display !== 'none' && onglets.getBoundingClientRect().height ? onglets.getBoundingClientRect().top - 10 : window.innerHeight - (window.innerHeight < 480 ? 10 : 24);
+    const sol = tape ? 170 : window.innerHeight < 480 ? 240 : plancher;   // (1.390.434) un téléphone couché a moins de 430 points de haut : la boîte tient dans ce qui reste
     const h = Math.max(sol, Math.round((bas - r.top) / echelle));
     boite.style.height = `${h}px`;
     // La page ne défile pas pour autant : ce qui dépasse (la marge du bas de la page) se reprend sur la boîte.
     const page = /** @type {HTMLElement} */ (boite.closest('main') || document.scrollingElement || document.body);
     const trop = page.scrollHeight - page.clientHeight;
     if (trop > 0 && !tape) boite.style.height = `${Math.max(sol, h - trop)}px`;
+    // (1.390.434) Rapetissée pour rien (ce qui dépasse est à côté d'elle) : elle garde sa hauteur.
+    if (trop > 0 && !tape && page.scrollHeight - page.clientHeight >= trop) boite.style.height = `${h}px`;
   }
   /** @type {WeakMap<HTMLElement, () => void>} */
   const CALAGES = new WeakMap();

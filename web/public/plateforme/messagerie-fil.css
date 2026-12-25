@@ -254,7 +254,7 @@
   height: calc(100dvh - var(--msg-haut-boite, 210px)); min-height: 520px;
   border: 1px solid var(--border); border-radius: 14px; background: var(--panel); overflow: hidden;
 }
-@media (max-width: 1180px) { .msg-boite-a-cote .msg-boite-corps { grid-template-columns: minmax(250px, 280px) minmax(0, 1fr); } .msg-dossier-cote { display: none; }}
+@media (max-width: 1180px) { .msg-boite-a-cote .msg-boite-corps { grid-template-columns: minmax(250px, 280px) minmax(0, 1fr); } .msg-boite-a-cote .msg-boite-corps > .msg-dossier-cote { display: none; }}
 .msg-boite-a-cote .msg-liste { border: 0; border-inline-end: 1px solid var(--border); border-radius: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .msg-liste-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 14px 6px; }
 .msg-portee { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
@@ -269,7 +269,7 @@
 .msg-resume-c.ambre { background: var(--warning-soft); color: var(--warning); }
 .msg-resume-c.vert { background: var(--primary-soft); color: var(--primary); }
 .msg-resume-c[aria-pressed="true"] { border-color: currentColor; }
-.msg-boite-a-cote .msg-filtres { gap: 4px; padding: 0 12px 10px; border-bottom: 1px solid var(--border); flex-wrap: nowrap; }
+.msg-boite-a-cote .msg-filtres { flex: none; gap: 4px; padding: 0 12px 10px; border-bottom: 1px solid var(--border); flex-wrap: nowrap; }
 .msg-boite-a-cote .msg-filtre { min-height: 32px; padding: 0 8px; border-color: transparent; background: transparent; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .msg-boite-a-cote .msg-filtre[aria-selected="true"] { background: var(--panel); border-color: var(--border); color: var(--text); box-shadow: 0 1px 2px rgba(20, 40, 60, .06); }
 .msg-filtre-n { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--ink-soft); color: var(--muted); font-size: 11.5px; font-weight: 700; line-height: 18px; text-align: center; }

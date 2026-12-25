@@ -197,7 +197,7 @@ Le moyen : à l'ouverture, l'historique reçoit un **cran** de plus, à la même
 
 `retour-android-1390-431.test.ts` ouvre et ferme, au téléphone, à la tablette et au Cabinet.
 
-## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.433)
+## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.434)
 
 Skander, 25/12/2026 : l'affichage doit être bon « sur un navigateur comme en application, car un jour ça va être publié en
 application mobile ». Le relevé (36 constats, dix qui bloquent) a ouvert les deux applications, la caisse, l'espace client et
@@ -249,5 +249,12 @@ la console à 320, 360, 390, 768, 820, 844 (un téléphone couché), 1024 et 118
   part dès que la page se cache (`garderEnCachant` à l'entreprise, `garderSaisies` au Cabinet). Une facture en brouillon, une pièce,
   un achat ou une commande neufs, une écriture du Cabinet se retrouvent. Un devis déjà enregistré qu'on modifie, lui, attend
   toujours « Enregistrer ». `clavier-1390-433.test.ts` dit à la page ce que le téléphone lui dirait ; un vrai téléphone reste à essayer.
+- **Le téléphone couché** (1.390.434, `tablette.css` et `caisse.css`). Tourné, un téléphone a la largeur d'une petite tablette et 280 à
+  430 points de haut : le titre et ses boutons mangeaient la moitié de l'écran, « Plus », la cloche et le compte se cherchaient au bas
+  de la barre, et « Encaisser » était dessous. La barre reste à gauche et ses rangées se partagent la hauteur (`--rangs`) ; le titre et
+  ses boutons tiennent sur une rangée, qui part avec la page ; un menu plus haut que la place qu'il trouve se pose à côté de son bouton
+  (`rowmenu.js`). À la caisse, le total et « Encaisser », le pavé et « Valider », les coupures et le compte du tiroir tiennent sans
+  défiler. Les bornes sont les mêmes dans les deux fichiers (761 à 1 023 points de large, 480 de haut, au doigt) : une tablette dont le
+  clavier réduit la fenêtre n'est pas un téléphone. `couche-1390-434.test.ts`, à trois tailles.
 
 Un `focus()` sur un bouton plus bas que l'écran fait glisser la page : `focus({ preventScroll: true })`.

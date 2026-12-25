@@ -2193,7 +2193,11 @@ window.SkanCaisse = function (o) {
       // Une coupure touchée : le premier chiffre tapé remplace son nombre, les suivants s'y ajoutent.
       const choisir = i => { c.actif = i; c.frais = true; maj(); };
       const taper = k => {
-        if (k === 'suivant') { choisir((c.actif + 1) % coupures.length); return; }
+        if (k === 'suivant') {
+          choisir((c.actif + 1) % coupures.length);
+          $(`[data-coupure="${c.actif}"]`).scrollIntoView({ block: 'nearest' });   // (1.390.434) couché, la liste des coupures défile
+          return;
+        }
         // Compter au détail efface le total tapé.
         if (champ.value) { champ.value = ''; c.tape = ''; }
         const n = Number(c.nombres[c.actif]) || 0;
@@ -2206,8 +2210,8 @@ window.SkanCaisse = function (o) {
         const i = Number(b.dataset.coupure);
         choisir(i);
         // Sur un écran étroit (tablette debout, téléphone), le pavé du comptage serait loin sous la liste : la coupure
-        // touchée demande son nombre dans une fenêtre (caisse.css cache alors le pavé de la colonne).
-        if (!window.matchMedia('(max-width: 920px)').matches) return;
+        // touchée demande son nombre dans une fenêtre (caisse.css cache alors le pavé de la colonne). Un téléphone couché garde le pavé.
+        if ($('#cs-pave-compte').offsetHeight) return;
         pave(libelle(i), String(Number(c.nombres[i]) || ''), { entier: true, aide: 'Combien y en a-t-il dans le tiroir ?', bouton: 'Compter' }, t => {
           if (champ.value) { champ.value = ''; c.tape = ''; }
           c.nombres[i] = Math.min(99999, Math.floor(Number(t.replace(/\s/g, '').replace(',', '.')) || 0));
@@ -2280,7 +2284,7 @@ window.SkanCaisse = function (o) {
       // 1.294.0 : le comptage s'ouvre depuis le menu, le focus n'est nulle part dans l'écran ; le premier chiffre tapé se
       // perdait. La coupure choisie reçoit le focus (sur grand écran : sur un téléphone, le clavier s'ouvrirait pour rien).
       const choisie = $(`#cs-fermeture [data-coupure="${c.actif}"]`) || $('#cs-fermeture [data-coupure]');
-      if (dinars && choisie && !window.matchMedia('(max-width: 920px)').matches) choisie.focus({ preventScroll: true });
+      if (dinars && choisie && $('#cs-pave-compte').offsetHeight) choisie.focus({ preventScroll: true });
     };
     // L'écran de vente suit la session lue au serveur (la page a pu se dessiner avant sa réponse) : il se redessine si elle
     // change ce qu'il montre (fermée, tenue ailleurs, la vente) ; sinon seul « Encaisser » suit.

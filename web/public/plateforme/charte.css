@@ -171,8 +171,8 @@ html.grand { -webkit-text-size-adjust: 120%; text-size-adjust: 120%; }
 :is(.row-menu.gestes-menu, .row-menu:has(.rm-titre)) .rm-l { font-size: 13px; }
 :is(.row-menu.gestes-menu, .row-menu:has(.rm-titre)) .rm-h { font-size: 11.5px; line-height: 1.3; }
 :is(.row-menu.gestes-menu, .row-menu:has(.rm-titre)) .rm-titre { padding-top: 5px; }
-.row-menu .rm-tete { position: sticky; top: -6px; z-index: 1; background: var(--sb-papier); margin-top: -6px; padding-top: 12px; }
-.row-menu .rm-tete { position: sticky; top: -6px; z-index: 1; background: var(--sb-papier); margin-top: -6px; padding-top: 12px; }
+/* (1.390.434) `flex: none` : dans un menu plus haut que l'écran, le nom de la ligne s'écrasait jusqu'à ne plus se lire. */
+.row-menu .rm-tete { flex: none; position: sticky; top: -6px; z-index: 1; background: var(--sb-papier); margin-top: -6px; padding-top: 12px; }
 
 /* ── Les champs des fenêtres : un seul dessin (Skander, 27/10/2026 : « les champs doivent être tous pareils, ça porte à
    confusion ») ── le montant, la date, le compte, la référence, une liste : même hauteur, même cadre, même fond, même

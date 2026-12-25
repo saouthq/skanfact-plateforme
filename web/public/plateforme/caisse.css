@@ -597,3 +597,132 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 .ct-fidelite { align-items: center; flex-wrap: wrap; color: var(--ct-vert-fonce); font-weight: 600; min-height: 44px; }
 .ct-fidelite > span { flex: 1 1 0; min-width: 120px; } .ct-fidelite > button { min-height: 44px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; font-size: 22px; min-width: 44px; }
 .ct-fidelite > .ct-fid-prendre { font-size: 14px; font-weight: 700; border-radius: 12px; padding: 0 14px; background: var(--ct-vert-doux); }
+
+/* ── Le téléphone COUCHÉ (1.390.434) ── La barre et le ticket mangeaient l'écran : « Encaisser » était dessous, « Valider » couvrait les
+   façons de payer. La barre tient sur une rangée de 48 points ; le ticket garde son total et « Encaisser » au bas, ses lignes défilent
+   entre les deux ; au paiement, « Revenir » passe à gauche et le pavé à droite. (Les mêmes bornes que tablette.css.) */
+@media screen and (min-width: 761px) and (max-width: 1023px) and (max-height: 480px) and (pointer: coarse) {
+  .ct-tete.page-head.page-head { min-height: 48px; height: 48px; flex-wrap: nowrap; padding: 2px 10px; margin: 0; gap: 8px; }
+  .ct-tete.page-head > * { flex: none; min-width: 0; }
+  .ct-tete > .ct-nom { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ct-tete > .ct-espace { flex: 1 1 0; }
+  .ct-tete > .ct-etat { order: 0; flex: 0 1 auto; }
+  .ct-puce { height: 28px; padding: 0 10px; font-size: 12.5px; }
+  .ct-puce-qui { display: none; }
+  .ct-tete .ct-onglets { padding: 2px; }
+  .ct-tete .ct-onglets button { height: 40px; padding: 0 12px; font-size: 14px; }
+  .ct-long { display: none; }
+  .ct-court { display: inline; }
+  .ct-gestes .ct-caissier > span:not(.ct-avatar) { display: none; }
+  .ct-gestes .ct-caissier { padding: 0 6px; }
+  .ct-menu-liste { top: 46px; }
+  #cs-session { padding: 0 10px; }
+
+  .ct-articles { gap: 6px; padding: 8px 10px 0; }
+  .ct-cherche { gap: 8px; }
+  .ct-scan, .ct-cherche > .ct-bouton { height: 44px; border-radius: 12px; }
+  .ct-scan { padding: 0 12px; }
+  .ct-familles { gap: 6px; padding: 0; }
+  .ct-familles button { height: 40px; padding: 0 14px; font-size: 14.5px; }
+  .ct-tuiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); grid-auto-rows: minmax(86px, auto); gap: 8px; padding: 8px 8px 10px 0; }
+  .ct-tuiles .cs-art { min-height: 86px; padding: 8px 10px; }
+  .ct-tuiles .cs-art-nom { -webkit-line-clamp: 2; }
+  .cs-art-tete .ct-pastille:not(.photo) { display: none; }
+
+  .ct-ticket-tete { padding: 6px 10px; gap: 6px; }
+  .ct-client, .ct-ticket-tete .ct-bouton { height: 44px; min-height: 44px; }
+  .ct-ticket-tete .ct-bouton.carre { width: 44px; }
+  .ct-lignes { padding: 0 10px; }
+  .ct-ligne { flex-wrap: nowrap; gap: 8px; padding: 3px 0; }
+  .ct-ligne-nom { flex: 1 1 0; }
+  .ct-ligne-nom b { font-size: 14px; line-height: 1.2; }
+  .ct-ligne-nom small { margin-top: 0; font-size: 12px; }
+  .ct-pas { margin: 0; gap: 0; }
+  .ct-pas button { width: 40px; height: 42px; }
+  .ct-pas .ct-qte { width: 34px; font-size: 16px; }
+  .ct-ligne-total { flex: 0 0 auto; min-width: 58px; font-size: 14px; }
+  .ct-vide { min-height: 0; gap: 4px; font-size: 13px; }
+  .ct-vide > svg { display: none; }
+  .ct-ticket-pied { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 6px 10px 8px; }
+  .ct-ticket-pied > * { grid-column: 1 / -1; }
+  .ct-gestes-ticket { gap: 6px; }
+  .ct-gestes-ticket .ct-bouton { height: 40px; min-height: 40px; padding: 0 8px; font-size: 14px; }
+  .ct-ticket-pied > .ct-sous:not([id]), .ct-ticket-pied > .cs-motif:empty, #cs-ligne-remise[aria-hidden="true"] { display: none; }
+  .ct-ticket-pied > .ct-total { order: 1; grid-column: 1; flex-direction: column; align-items: flex-start; gap: 0; }
+  .ct-total span { font-size: 12px; color: var(--ct-discret); }
+  .ct-total b { font-size: min(25px, calc(170px / var(--n, 1) / .56)); line-height: 1.15; }
+  .ct-ticket-pied > .ct-principal { order: 2; grid-column: 2; min-height: 48px; min-width: 132px; max-width: 170px; padding: 2px 14px; flex-direction: column; gap: 0; font-size: 17px; white-space: normal; line-height: 1.15; border-radius: 13px; }
+  .ct-combien { font-size: 14px; }
+
+  /* Encaisser : « Revenir au ticket » et le détail à gauche, l'étape à droite, le pavé au bout, « Valider » toujours au bas. */
+  .ct-paiement { grid-template-columns: 132px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .ct-recap { border: 0; border-inline-end: 1px solid var(--ct-trait); }
+  .ct-recap-tete, .ct-recap-lignes { display: none; }
+  .ct-recap-pied { flex: 1 1 auto; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 8px; padding: 8px 10px; border: 0; }
+  .ct-recap-pied .ct-bouton { order: -1; height: 48px; margin: 0; padding: 0 8px; font-size: 14px; line-height: 1.15; white-space: normal; }
+  .ct-recap-pied small { flex-direction: column; justify-content: flex-start; gap: 2px; font-size: 12.5px; }
+  .ct-payer { padding: 6px 12px 8px; gap: 6px; }
+  .ct-payer-defile { gap: 6px; }
+  .ct-payer-defile:has(> .ct-especes) { display: grid; grid-template: repeat(4, auto) 1fr / minmax(0, 1fr) 224px; gap: 6px 10px; }
+  .ct-payer-defile:has(> .ct-especes) > *, .ct-especes-gauche { grid-column: 1; }
+  .ct-payer-defile > .ct-especes { display: contents; }
+  .ct-especes > .ct-pave { grid-area: 1 / 2 / 6 / 3; }
+  .ct-apayer span { font-size: 15px; }
+  .ct-apayer b { font-size: 28px; line-height: 1.1; }
+  .ct-modes { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .ct-corps .ct-mode { height: 44px; min-height: 44px; gap: 6px; font-size: 13.5px; line-height: 1.1; }
+  .ct-corps .ct-mode::before { display: none; }
+  .ct-especes-gauche { gap: 6px; }
+  .ct-montants { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ct-recu, .ct-rendre { padding: 4px 10px; }
+  .ct-recu span, .ct-rendre span { font-size: 12.5px; }
+  .ct-recu input, body.dark .ct-recu input { height: 34px; min-height: 34px; font-size: 22px; }
+  .ct-rendre b { font-size: 22px; line-height: 34px; }
+  .ct-billets { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+  .ct-billets button { height: 44px; font-size: 14px; }
+  .ct-pave { gap: 5px; }
+  .ct-pave button { height: clamp(38px, calc((100dvh - var(--poste-bandeau-h, 0px) - 134px) / 4), 56px); font-size: 20px; }
+  .ct-valider-ligne { gap: 8px; }
+  .ct-valider-ligne .ct-bouton, .ct-valider-ligne .ct-principal { min-height: 48px; border-radius: 13px; font-size: 18px; }
+  .ct-valider-ligne .ct-bouton { font-size: 14px; }
+
+  .ct-rendu { padding: 8px 16px; }
+  .ct-rendu-contenu { gap: 8px; }
+  .ct-ok { display: none; }
+  .ct-rendu-titre { font-size: 16px; }
+  .ct-rendu-montant { font-size: min(64px, calc((100vw - 40px) / var(--n, 1) / .56)); }
+  .ct-rendu-detail { font-size: 14px; }
+  .ct-rendu-gestes { gap: 8px; margin: 0; }
+  .ct-rendu-gestes .ct-bouton { height: 44px; font-size: 14.5px; }
+  .ct-rendu .ct-principal { min-height: 52px; font-size: 19px; }
+
+  .ct-fermee { padding: 10px 16px; }
+  .ct-fermee-carte { padding: 16px 20px; gap: 10px; }
+  .ct-fermee-carte h2 { font-size: 20px; }
+  .ct-fermee-carte .ct-principal { min-height: 52px; font-size: 19px; }
+  /* Compter le tiroir : les coupures à gauche, le total, le pavé et « Fermer la caisse » à droite, toujours à l'écran. */
+  .ct-fermeture { display: grid; grid-template-columns: minmax(0, 1fr) 284px; overflow: hidden; }
+  .ct-coupures, .ct-compte { padding: 8px 12px; gap: 8px; }
+  .ct-coupures, .ct-compte-defile { overflow-y: auto; }
+  .ct-titre h2 { font-size: 18px; }
+  .ct-titre span { font-size: 13px; }
+  .ct-coupures-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ct-coupures-grille > div { gap: 6px; }
+  .ct-sur { font-size: 11.5px; }
+  .ct-coupure { height: 46px; gap: 8px; padding: 0 10px 0 6px; }
+  .ct-forme { width: 60px; height: 34px; }
+  .ct-forme b { font-size: 14px; }
+  .ct-forme small { font-size: 9px; }
+  .ct-coupure-nombre { min-width: 50px; height: 34px; margin-inline-start: auto; font-size: 18px; }
+  .ct-coupure-total { min-width: 72px; font-size: 14px; }
+  .ct-compte { overflow: hidden; border-top: 0; border-inline-start: 1px solid var(--ct-trait); }
+  .ct-compte > .ct-principal { position: static; min-height: 50px; padding: 0 8px; font-size: 16px; }
+  .ct-compte-defile { gap: 8px; }
+  .ct-compte-total { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 10px; }
+  .ct-compte-total span { font-size: 14px; }
+  .ct-compte-total b { font-size: 24px; letter-spacing: -.5px; }
+  .ct-compte-total small { grid-column: 1 / -1; font-size: 12.5px; }
+  #cs-active, .ct-compte-defile:not(:has(> .ct-tape[open])) .ct-compte-total small { display: none; }
+  #cs-pave-compte { display: grid; }
+  .ct-compte .ct-pave button { height: clamp(36px, calc((100dvh - var(--poste-bandeau-h, 0px) - 181px) / 4), 44px); }
+}

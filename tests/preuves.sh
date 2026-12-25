@@ -7487,7 +7487,7 @@ prouver "le refus du comptage qui écrit les montants à l'anglaise" serveur/cai
   "somme: versTexte(somme, decimales).replace('.', ',')" "somme: versTexte(somme, decimales)" \
   "$TACZ"
 prouver "le comptage au téléphone sans pavé à portée" modules/caisse/ecrans/entreprise/caisse.js \
-  "        if (!window.matchMedia('(max-width: 920px)').matches) return;" "        return;" \
+  "        if (\$('#cs-pave-compte').offsetHeight) return;" "        return;" \
   "$TACT"
 prouver "le nombre de billets qui accepte une virgule" modules/caisse/ecrans/entreprise/caisse.js \
   "PAVE.map(k => (o.entier && k === ',' ? '<span aria-hidden=\"true\"></span>' : touche(k)))" "PAVE.map(touche)" \
@@ -20137,7 +20137,7 @@ prouver 'barre 24 : G puis F ne mène nulle part' web/public/plateforme/barre.js
   'repliée et au clavier'
 prouver 'barre 25 : « Envoyer » sous les onglets du téléphone' 'web/public/plateforme/barre.css|||web/public/plateforme/messagerie.js' \
   '  body.avec-barre .msg-corps > .msg-zone { height: calc(100dvh - var(--msg-haut-tel, 172px) - (var(--sb-haut-tel, 62px) - 62px) - 84px); }
-|||    const bas = onglets && getComputedStyle(onglets).display !== '"'"'none'"'"' && onglets.getBoundingClientRect().height ? onglets.getBoundingClientRect().top - 10 : window.innerHeight - 24;' '|||    const bas = window.innerHeight - 24;' \
+|||: onglets && getComputedStyle(onglets).display !== '"'"'none'"'"' && onglets.getBoundingClientRect().height ? onglets.getBoundingClientRect().top - 10 : window' '|||: window' \
   'la pastille, la question répondue sur place'
 prouver 'barre cabinet 1 : le Cabinet s'"'"'ouvre sur le portefeuille, pas sur son tableau de bord' modules/socle/ecrans/cabinet/app-1.js \
   'if (!location.hash) location.hash = '"'"'#/production'"'"';' 'if (!location.hash) location.hash = '"'"'#/dossiers'"'"';' \
@@ -24584,7 +24584,7 @@ prouver 'relances 1.293 k : « Plus de 45 jours » oublie la facture qui attend 
   'relancer un client pour toutes ses factures d'"'"'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
 # 1.294.0 — la caisse jouée comme une épicière (docs/revue-modules.md, « La caisse »).
 prouver 'caisse 1.294 a : le premier chiffre du comptage se perd (rien n'"'"'a le focus)' modules/caisse/ecrans/entreprise/caisse.js \
-  "      if (dinars && choisie && !window.matchMedia('(max-width: 920px)').matches) choisie.focus({ preventScroll: true });" '' \
+  "      if (dinars && choisie && \$('#cs-pave-compte').offsetHeight) choisie.focus({ preventScroll: true });" '' \
   'compter le tiroir au clavier tout de suite ; 9 millimes d'"'"'écart ne sont pas un manque ; les tickets dans la DA'
 prouver 'caisse 1.294 b : le Z crie au manque pour 9 millimes' modules/caisse/ecrans/entreprise/caisse.js \
   'const ecartDArrondi = e => Math.abs(Number(e) || 0) > 0.0005 && Math.abs(Number(e)) < 0.0095;' 'const ecartDArrondi = () => false;' \
@@ -42637,6 +42637,24 @@ prouver $'V85L — une pièce neuve se perd quand le téléphone ferme la page' 
 prouver $'V85M — un achat neuf se perd quand le téléphone ferme la page' modules/socle/ecrans/entreprise/app-1.js $'garderEnCachant: () => { void garderAchatMaintenant(); },' $'' $'une pièce neuve commencée est gardée sur l\'appareil quand la page se cache, et proposée au retour'
 prouver $'V85N — une commande neuve se perd quand le téléphone ferme la page' modules/socle/ecrans/entreprise/app-1.js $'garderEnCachant: () => { void garderCfMaintenant(); },' $'' $'une pièce neuve commencée est gardée sur l\'appareil quand la page se cache, et proposée au retour'
 prouver $'V85O — au Cabinet, une écriture commencée se perd quand le téléphone ferme la page' modules/socle/ecrans/cabinet/app-2.js $'if (document.hidden && brouillonE) { clearTimeout(gardeETimer); void garderSaisies(); }' $'' $'au Cabinet aussi : les cases de la saisie à 16 points, et l\'écriture commencée gardée quand la page se cache'
+
+# 1.390.434 : le téléphone couché (la barre, les pages, la caisse, les messages, les menus).
+prouver $'V85P — le téléphone couché : les rangées de la barre gardent 44 points, « Plus » et le compte sortent' web/public/plateforme/tablette.css $'height: var(--rang); min-height: 0; padding: 0;' $'height: var(--rang); padding: 0;' $'à l\'entreprise, la barre entière se voit, une liste commence dans la première moitié de l\'écran, et un menu se pose à côté de son bouton'
+prouver $'V85Q — le téléphone couché : « Mon comptable » pousse le bas de la barre hors de l\'écran' web/public/plateforme/tablette.css $'  body.avec-barre .sb-rail:has(> a.rail-l:nth-of-type(6)) { --rangs: 9; }\n' $'' $'à l\'entreprise, la barre entière se voit, une liste commence dans la première moitié de l\'écran, et un menu se pose à côté de son bouton'
+prouver $'V85R — le téléphone couché : le titre et ses boutons sur deux rangées' web/public/plateforme/tablette.css $'gap: 6px 10px; flex-flow: row nowrap; align-items: center; justify-content: flex-start; }' $'gap: 6px 10px; flex-flow: column; }' $'à l\'entreprise, la barre entière se voit, une liste commence dans la première moitié de l\'écran, et un menu se pose à côté de son bouton'
+prouver $'V85S — le téléphone couché : le chemin et la phrase d\'une liste prennent la hauteur' web/public/plateforme/tablette.css $'  #view :is(.chemin, .msg-chemin, .ctx-cab, .a-date), #view .page-head .titre:has(> .chemin > a:only-of-type) > .sous { display: none; }\n' $'' $'à l\'entreprise, la barre entière se voit, une liste commence dans la première moitié de l\'écran, et un menu se pose à côté de son bouton'
+prouver $'V85T — le téléphone couché : un menu tient dans la bande qui reste sous son bouton' web/public/v10/rowmenu.js $'if (cote >= 0 && Math.max(dessous, dessus) < 260) {' $'if (false) {' $'à l\'entreprise, la barre entière se voit, une liste commence dans la première moitié de l\'écran, et un menu se pose à côté de son bouton'
+prouver $'V85U — dans un menu plus haut que l\'écran, le nom de la ligne s\'écrase' web/public/plateforme/charte.css $'.row-menu .rm-tete { flex: none; position: sticky;' $'.row-menu .rm-tete { position: sticky;' $'à l\'entreprise, la barre entière se voit, une liste commence dans la première moitié de l\'écran, et un menu se pose à côté de son bouton'
+prouver $'V85V — la caisse, téléphone couché : le pied du ticket pousse « Encaisser » sous l\'écran' web/public/plateforme/caisse.css $'  .ct-ticket-pied { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;' $'  .ct-ticket-pied { align-items: stretch;' $'à la caisse, « Encaisser », les façons de payer, le pavé, « Valider » et le compte du tiroir tiennent dans l\'écran'
+prouver $'V85W — la caisse, téléphone couché : le pavé du paiement passe sous les sommes' web/public/plateforme/caisse.css $'  .ct-payer-defile > .ct-especes { display: contents; }\n' $'' $'à la caisse, « Encaisser », les façons de payer, le pavé, « Valider » et le compte du tiroir tiennent dans l\'écran'
+prouver $'V85X — la caisse, téléphone couché : les coupures et le compte l\'un sous l\'autre' web/public/plateforme/caisse.css $'  .ct-fermeture { display: grid; grid-template-columns: minmax(0, 1fr) 284px; overflow: hidden; }\n' $'' $'à la caisse, « Encaisser », les façons de payer, le pavé, « Valider » et le compte du tiroir tiennent dans l\'écran'
+prouver $'V85Y — une coupure touchée ouvre une fenêtre par-dessus le pavé qui se voit déjà' modules/caisse/ecrans/entreprise/caisse.js $'if ($(\'#cs-pave-compte\').offsetHeight) return;' $'if (!window.matchMedia(\'(max-width: 920px)\').matches) return;' $'à la caisse, « Encaisser », les façons de payer, le pavé, « Valider » et le compte du tiroir tiennent dans l\'écran'
+prouver $'V85Z — « Suivant » passe à une coupure qu\'on ne voit pas' modules/caisse/ecrans/entreprise/caisse.js $'          $(`[data-coupure="${c.actif}"]`).scrollIntoView({ block: \'nearest\' });   // (1.390.434) couché, la liste des coupures défile\n' $'' $'à la caisse, « Encaisser », les façons de payer, le pavé, « Valider » et le compte du tiroir tiennent dans l\'écran'
+prouver $'V86A — les messages, téléphone couché : la boîte garde 520 points, « Envoyer » est dessous' web/public/plateforme/messagerie.js $'const sol = tape ? 170 : window.innerHeight < 480 ? 240 : plancher;' $'const sol = tape ? 170 : plancher;' $'au Cabinet, la barre du dossier ouvert tient entière, et les messages gardent « Envoyer » à l\'écran'
+prouver $'V86B — les messages, téléphone couché : la boîte se rapetisse pour ce qui dépasse à côté d\'elle' web/public/plateforme/messagerie.js $'    if (trop > 0 && !tape && page.scrollHeight - page.clientHeight >= trop) boite.style.height = `${h}px`;\n' $'' $'au Cabinet, la barre du dossier ouvert tient entière, et les messages gardent « Envoyer » à l\'écran'
+prouver $'V86C — les filtres des conversations écrasés par la liste' web/public/plateforme/messagerie-fil.css $'.msg-boite-a-cote .msg-filtres { flex: none; gap: 4px;' $'.msg-boite-a-cote .msg-filtres { gap: 4px;' $'au Cabinet, la barre du dossier ouvert tient entière, et les messages gardent « Envoyer » à l\'écran'
+prouver $'V86D — à la tablette, la fiche du client s\'empile sous la liste des conversations' web/public/plateforme/messagerie-fil.css $'.msg-boite-a-cote .msg-boite-corps > .msg-dossier-cote { display: none; }}' $'.msg-dossier-cote { display: none; }}' $'à la tablette, la fiche du client ne s\'empile plus sous la liste des conversations'
+prouver $'V86E — la mise en page du téléphone couché s\'applique à la souris' web/public/plateforme/tablette.css $'n\'est pas un téléphone.) */\n@media screen and (min-width: 761px) and (max-width: 1023px) and (max-height: 480px) and (pointer: coarse) {' $'n\'est pas un téléphone.) */\n@media screen and (min-width: 761px) and (max-width: 1023px) and (max-height: 480px) {' $'à la souris, dans une fenêtre de la même taille, la page reste celle d\'un ordinateur'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

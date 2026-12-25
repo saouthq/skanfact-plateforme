@@ -81,6 +81,8 @@ describe('le clavier du téléphone et de la tablette', () => {
         // La page poussée par le téléphone (un champ bas) : ce qu'on voit commence plus bas, et la fenêtre suit.
         await clavier(p, points, 90);
         await visibles(p, bouton, e.hauteur - points, 90);
+        // Son titre aussi : sans cela, la fenêtre commence derrière le haut de l'écran.
+        expect((await place(fenetre)).haut).toBeGreaterThanOrEqual(90);
       }
       await expect.poll(() => p.locator('.sb-onglets').isVisible()).toBe(false);
       // Le clavier refermé : la fenêtre reprend sa place, et les onglets du bas reviennent.

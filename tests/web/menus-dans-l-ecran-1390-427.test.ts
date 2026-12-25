@@ -34,6 +34,8 @@ const volets = () => {
   for (const v of neufs) {
     const b = v.getBoundingClientRect();
     let place = getComputedStyle(v).position;
+    // Au doigt, le menu d'une conversation est une feuille au bas de l'écran : attaché à son bouton, il se fait rapetisser par la boîte.
+    if (v.matches('.msg-menu') && matchMedia('(pointer: coarse)').matches && place !== 'fixed') mal.push(`le menu d'une conversation reste attaché à son bouton (${place})`);
     if (place === 'fixed' && v.matches('.cd-menu, .msg-menu') && v.style.maxHeight) mal.push(`la feuille « ${(v.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 34)} » est rapetissée à ${v.style.maxHeight}`);
     for (let x = v.parentElement; x && place !== 'fixed' && x.id !== 'view' && x !== document.body; x = x.parentElement) {
       const s = getComputedStyle(x), c = x.getBoundingClientRect();
