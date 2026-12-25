@@ -104,6 +104,7 @@ declarerTextes({
   'caisse.bon_rien': 'il n\'y a pas d\'argent à rendre sur ce retour : aucun bon d\'achat n\'est donné',
   'caisse.bons_responsable': 'les bons d\'achat encore à dépenser se lisent par le propriétaire ou un administrateur',
   'geste.caisse.caisses.gerer': 'ajouter, renommer ou retirer une caisse',
+  'caisse.depot_inconnu': 'ce dépôt n\'existe plus : recharge la page, puis choisis-le dans la liste',
   'caisse.nom_pris': 'une caisse s\'appelle déjà « {nom} » : donne-lui un autre nom',
   'caisse.caisse_inconnue': 'cette caisse n\'existe plus : recharge la page',
   'caisse.premiere_sans_compte': 'crée d\'abord le compte de caisse de ta première caisse (Trésorerie), puis ajoute la suivante',

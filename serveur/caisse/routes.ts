@@ -28,7 +28,7 @@ import { aCoteDesZ, aRecompter, grosEcart, jugeDesEcarts, routeMotifEcart } from
 import { routesCompte } from './compte.ts';
 import { routesBon } from './bon.ts';
 import { routesFidelite } from './fidelite.ts';
-import { caissesActives, lesCaisses, premiereCaisse, routesCaisses } from './caisses.ts';
+import { caissesActives, depotDeLaSession, lesCaisses, premiereCaisse, routesCaisses } from './caisses.ts';
 import { gestesDuTiroir, routeTiroir } from './tiroir.ts';
 import { appliquer } from '../v10/dossier.ts';
 import { filtrer, mesRoles } from '../v10/droits.ts';
@@ -150,7 +150,9 @@ export async function etatDeNumerotation(tx: Transaction, entreprise: string, ap
     order by cree_le desc, piece desc limit 1`, [s.id])).rows[0]?.empreinte_poste ?? PREMIERE);
   // (1.390.392) Le timbre d'un ticket, en dinars : sans réseau, le poste le calcule comme le serveur (l'entreprise l'allume ou non).
   const timbre = await regle(tx, entreprise, 'timbre.ticket', jour);
-  return { session: s.id, serie: { format: serie.format, prefixe: serie.prefixe, remise: serie.remise }, prochain: { numero: prochain.numero, periode: prochain.periode }, chaine,
+  // (1.390.423) Son magasin : sans réseau, le ticket et les tuiles gardent le dépôt de cette caisse.
+  const depot = await depotDeLaSession(tx, entreprise, s.id);
+  return { session: s.id, ...(depot ? { depot } : {}), serie: { format: serie.format, prefixe: serie.prefixe, remise: serie.remise }, prochain: { numero: prochain.numero, periode: prochain.periode }, chaine,
     ...(timbre ? { timbre: versTexte(BigInt(timbre.valeur as string | number), 3) } : {}) };
 }
 

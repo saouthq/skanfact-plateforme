@@ -88,7 +88,7 @@
   /** @type {Promise<any> | null} */ let lectureDuComptoir = null;
   async function lireNouveautes() {
     const dossier = w.Socle.porte('pont').dossier, depuis = marqueDuComptoir || dossier.etat().marque;
-    if (!depuis) return { adopter: () => 0, clients: false };
+    if (!depuis) return { adopter: () => 0, clients: false, magasin: undefined };
     const r = await appel('GET', `/caisse/nouveautes?depuis=${encodeURIComponent(depuis)}`);
     const adopter = () => {
       const data = w.__data;
@@ -121,7 +121,7 @@
       if (n) dossier.garder();
       return n;
     };
-    return { adopter, clients: r.clients };
+    return { adopter, clients: r.clients, magasin: r.magasin };
   }
   w.skanfact.nouveautesDeCaisse = async (/** @type {boolean | undefined} */ neuve) => {
     if (neuve && lectureDuComptoir) await lectureDuComptoir.catch(() => null);
@@ -231,8 +231,9 @@
   w.skanfact.creerClientCaisse = async (/** @type {{ id: string, nom: string, telephone?: string }} */ o) => { const r = await appel('POST', '/caisse/clients', o); if (r.client && !(w.skanfact.droitsDossier().cachees || []).includes('clients')) await w.skanfact.tenirMouvement(r.client, 'clients'); return r; };
   // (1.390.376) Les caisses de l'entreprise : en ajouter une (son compte rejoint la Trésorerie), la renommer, la retirer.
   w.skanfact.lesCaisses = async () => appel('GET', '/caisse/caisses');
-  w.skanfact.ajouterCaisse = async (/** @type {string} */ nom) => { const r = await appel('POST', '/caisse/caisses', { nom }); await w.skanfact.tenirMouvement(r.compte, 'accounts'); return r; };
-  w.skanfact.changerCaisse = async (/** @type {string} */ id, /** @type {{ nom?: string, retirer?: boolean }} */ o) => {
+  // (1.390.423) Son magasin : `depot`, un dépôt du dossier ; le principal quand rien n'est dit.
+  w.skanfact.ajouterCaisse = async (/** @type {string} */ nom, /** @type {string | undefined} */ depot) => { const r = await appel('POST', '/caisse/caisses', { nom, ...(depot ? { depot } : {}) }); await w.skanfact.tenirMouvement(r.compte, 'accounts'); return r; };
+  w.skanfact.changerCaisse = async (/** @type {string} */ id, /** @type {{ nom?: string, depot?: string, retirer?: boolean }} */ o) => {
     const r = await appel('PUT', `/caisse/caisses/${encodeURIComponent(id)}`, o), l = (w.__data || {}).accounts;
     // (1.390.386, S7) Son compte renommé avec elle : la page le tient à sa révision, sinon le Z suivant le disait « changé ailleurs ».
     if (r.compte && Array.isArray(l)) {

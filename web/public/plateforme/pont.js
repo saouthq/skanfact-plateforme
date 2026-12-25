@@ -1559,7 +1559,7 @@
       if (!numerotation || !poste.garde()) return null;
       const annee = Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }).slice(0, 4));
       const n = numerotation.serie.remise === 'annuelle' && numerotation.prochain.periode !== annee ? 1 : numerotation.prochain.numero;
-      return { prochain: formaterNumero(numerotation.serie.format, numerotation.serie.prefixe, annee, n) };
+      return { prochain: formaterNumero(numerotation.serie.format, numerotation.serie.prefixe, annee, n), depot: numerotation.depot || '' };
     },
     ouvrirCaisse: async (/** @type {string} */ fond, /** @type {string | undefined} */ caisse, /** @type {string | undefined} */ origine) => { if (enCours) await enCours; const r = await appel('POST', '/caisse/ouvrir', { fond, ...(caisse ? { caisse } : {}), ...(origine ? { origine } : {}) }); retenirNumerotation(r.numerotation); if (r.mouvement) await tenirMouvement(r.mouvement); return r; }, // (1.390.386) l'enregistrement en cours d'abord : le serveur compare le fond à ce qu'il garde
     // Le détail du comptage (la caisse tactile, 05/10/2026) : combien de chaque coupure, s'il a été compté au détail ; le Z le garde.

@@ -743,6 +743,32 @@ quel comptage a vu lequel de deux oublis, quand ils se ressemblent. La question 
 Tests : `tests/v10/tiroir-compte-1390-399.test.ts` (les histoires, puis des journées au hasard, tirage fixe : une fois tout dit, chaque tiroir
 est ce qu'il contient, ni perte ni gain), `tests/web/tiroir-compte-1390-399.test.ts` ; preuves V45ZK à V45ZU.
 
+## La caisse vend depuis son magasin (1.390.423, 25/12/2026 ; chantier du plan)
+
+Tous les tickets sortaient du dépôt principal : une sandale vendue à Sfax baissait le stock de Tunis, et la tuile de Sfax affichait ce
+qu'avait Tunis. Chaque caisse a maintenant son magasin, un des dépôts de la page Stock.
+
+- **Qui choisit** : le propriétaire ou l'administrateur, sur la carte d'ouverture (« Elle vend le stock de Magasin Sfax. Changer ») ou
+  dans « Les caisses… ». Personne n'a choisi : c'est le dépôt principal, comme avant. Avec un seul dépôt, l'écran n'en parle pas.
+- **C'est le serveur qui range** (`caisse.caisse.depot_v10`, `0308` ; `depotDeLaSession`) : le dépôt d'un ticket est celui de la caisse qui
+  l'a fait, quoi que l'écran envoie. Un article rapporté rentre dans le magasin de la caisse qui le reprend, même acheté dans l'autre.
+- **Un changement vaut au ticket suivant**, même caisse ouverte : elle l'apprend en vingt secondes, avec ses tuiles. Les ventes déjà faites
+  restent sorties de leur dépôt : la fenêtre le dit, et conseille de compter une fois les deux magasins.
+- **Un dépôt retiré du dossier** ne bloque rien : la caisse revient au dépôt principal.
+- **Les tuiles disent le stock d'ici**, et leur alerte suit le minimum de ce dépôt (`stockAuComptoir`). Plus rien ici mais ailleurs, oui :
+  « Rupture ici · Magasin Tunis : 5 », le mieux fourni d'abord. Un camion ne se propose pas : on n'y envoie pas un client.
+- **Le ticket qui prend plus que ce qui est ici** le dit sous la ligne (« Il en reste 4 ici · Magasin Tunis : 8 »), même replié au téléphone.
+  Rien n'est refusé : la marchandise est peut-être arrivée avant sa saisie.
+- **Sans réseau**, le poste garde le magasin de sa caisse. Un ticket fait pendant la coupure sort de ce magasin-là, même si le propriétaire
+  l'a changé avant le retour du réseau (`depotDuTicket`) : c'est le seul cas où le serveur suit ce que dit le poste, un dépôt du dossier.
+- **Une caisse ouverte suit aussi les arrivages** : réceptions, achats, transferts et dépôts rejoignent ce qu'elle lit toutes les vingt
+  secondes. Un caissier n'en reçoit que les quantités, jamais un prix d'achat ni un numéro de pièce.
+
+**Reste connu** : ce qu'une AUTRE caisse vend pendant que celle-ci est ouverte ne baisse ses tuiles qu'à la prochaine ouverture de la page ;
+« Demander à Sfax » (préparer un transfert depuis la caisse) attend l'avis de Skander sur les tailles, qui pose la même question.
+
+Tests : `tests/moteur/`, `tests/v10/` et `tests/web/magasin-de-la-caisse-1390-423.test.ts` ; preuves V76R et suivantes.
+
 ## La douchette hors de la vente (1.390.399, 23/12/2026 ; essais S38, S42, S43)
 
 La douchette tape comme un clavier : là où est le curseur. À la réception d'une commande, elle écrivait « 6 194 100 002 034 paires » reçues ;
@@ -775,7 +801,8 @@ Tests : `tests/web/douchette-1390-399.test.ts`, `tests/web/scan-dans-une-fenetre
 Une caisse vendait sur la copie lue à l'ouverture de sa page : la ceinture passée de 29,900 à 27 DT au bureau se vendait encore
 29,900 à l'étage, l'article créé à l'instant était « inconnu », la carte restait bloquée après la création du compte bancaire.
 
-- **Ce qu'elle suit** : le catalogue, les listes de prix et les promotions, les comptes, les clients. Rien d'autre du dossier : un
+- **Ce qu'elle suit** : le catalogue, les listes de prix et les promotions, les comptes, les clients, et depuis la 1.390.423 ce qui fait
+  entrer de la marchandise (dépôts, réceptions, achats, mouvements de stock). Rien d'autre du dossier : un
   ticket fait par une autre caisse ne dit plus « une pièce faite ailleurs » à une caissière, qui ne lit pas ces pièces.
 - **Quand** : toutes les vingt secondes, au retour sur la page, à chaque nouvelle vente. Le poste demande au serveur ce qui a changé
   depuis sa dernière lecture (`GET /caisse/nouveautes`, `serveur/caisse/nouveautes.ts`), et chacun n'en reçoit que ce que ses

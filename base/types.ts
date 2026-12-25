@@ -255,6 +255,7 @@ export interface BaseDeDonnees {
     cree_le: Generated<Date>;
     compte_v10: string | null;
     prefixe: Generated<string>;
+    depot_v10: string | null;
   };
   'caisse.code': {
     entreprise: string;

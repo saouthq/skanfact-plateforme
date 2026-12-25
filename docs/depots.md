@@ -53,6 +53,9 @@ véhicule », sa plaque et son chauffeur habituel. Transférer vers lui fait un 
 - le serveur tient tout cela (`serveur/v10/bons-sortie.ts`), pour tous les rôles. Le magasinier charge ; le commercial, non ;
 - vers un magasin, rien ne change : « Transfert enregistré », et le bon de transfert sans numéro.
 
+**D9. La caisse vend depuis son magasin** (1.390.423, 25/12/2026). Chaque caisse a son dépôt (`caisse.caisse.depot_v10`), le principal tant
+que personne n'a choisi. Le serveur l'écrit sur le ticket et sur le retour (`depotId`). Détail : `docs/caisse.md`, même titre.
+
 **À VÉRIFIER** (comptable, douane) : le texte en vigueur sur les mentions du bon de sortie et le contrôle sur la route, la série
 par année, le papier d'un transfert entre deux magasins, un papier au numéro donné plus tard.
 
@@ -80,9 +83,8 @@ dépôt, `vehicule`, `plaque`, `chauffeur` ; la liste `bonsSortie` (numéro, dat
 
 ## Reste connu
 
-- La **caisse** vend depuis le dépôt principal (pas de choix au ticket) ; un bon de commande client ne porte pas
-  encore de dépôt (le bon de livraison le choisit).
-- Le **seuil d'alerte** reste global, pas par dépôt.
+- Un bon de commande client ne porte pas encore de dépôt (le bon de livraison le choisit).
+- Le **seuil d'alerte** a son minimum par dépôt (`seuilsDepots`, `docs/livraisons.md`) ; le « seuil » de la fiche reste global.
 - La valeur du stock est au **coût moyen de l'entreprise**, pas un coût par dépôt. **À VÉRIFIER** avec un
   comptable : est-ce attendu pour l'inventaire du 31 décembre ?
 - Un transfert se fait en un geste : pas de marchandise « en route » entre deux dépôts.

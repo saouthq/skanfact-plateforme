@@ -71,8 +71,8 @@ describe('une caisse porte le nom qu\'on lui a donné (S7)', () => {
   it('avant sa première ouverture elle se montre, se compte et se renomme ; son compte suit', async () => {
     const { salma, caisses, etat, compte, ouvrir } = await boutique();
     // Rien n'a encore ouvert : la première se montre quand même, sous son nom, et la suivante a son prix.
-    const avant = (await appeler('GET', caisses, salma.jeton)).corps as { caisses: { id: string; nom: string; prefixe: string }[] };
-    expect(avant.caisses).toEqual([{ id: 'premiere', nom: 'Rez-de-chaussée', prefixe: 'TIC' }]);
+    const avant = (await appeler('GET', caisses, salma.jeton)).corps as { caisses: { id: string; nom: string; prefixe: string; depot: string | null }[] };
+    expect(avant.caisses).toEqual([{ id: 'premiere', nom: 'Rez-de-chaussée', prefixe: 'TIC', depot: null }]);
     // Renommée avant de naître : elle naît sous ce nom, et la Trésorerie le lit aussi.
     const r = await appeler('PUT', `${caisses}/premiere`, salma.jeton, { nom: 'Comptoir du bas' });
     expect(r.corps).toMatchObject({ ok: true, compte: { cle: 'k-caisse', contenu: { name: 'Comptoir du bas', kind: 'caisse' } } });

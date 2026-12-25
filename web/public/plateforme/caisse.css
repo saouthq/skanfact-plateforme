@@ -104,6 +104,9 @@ span.ct-caissier { padding-inline-end: 4px; }
   gap: 16px; box-shadow: 0 10px 30px rgba(14, 23, 38, .08); box-sizing: border-box; }
 .ct-fermee-carte h2 { margin: 0; font-size: 24px; }
 .ct-fermee-carte p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ct-texte2); }
+.ct-magasin { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 1.5; color: var(--ct-texte2); }
+.ct-magasin .btn { flex: none; }
+#cs-ajout { display: grid; gap: 12px; }
 .ct-fermee-carte .field input { font-size: 22px; height: 56px; text-align: end; }
 .ct-fermee-carte .ct-principal { width: 100%; }
 /* (1.313.0) Le fond qui n'est pas ce que la Trésorerie garde : la phrase et le choix, avant le geste. */
@@ -166,6 +169,8 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 .cs-art-avant { font-size: 13px; color: var(--ct-discret); white-space: nowrap; margin-inline-end: auto; }
 .ct-tuiles .cs-art-stock { font-size: 13px; color: var(--ct-discret); white-space: nowrap; }
 .ct-tuiles .cs-art-stock.bas { color: var(--ct-ambre); font-weight: 700; }
+/* (1.390.423) Plus rien ici : le magasin qui en a, sur sa ligne, coupé s'il est trop long (l'infobulle le dit en entier). */
+.cs-art-ailleurs { display: block; font-size: 13px; color: var(--ct-discret); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-tuiles .cs-art-stock.rupture { color: var(--ct-ambre); background: var(--ct-ambre-doux); font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
 .ct-badge { position: absolute; top: -9px; inset-inline-end: -9px; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 999px; background: var(--ct-vert); color: #fff;
   border: 3px solid var(--ct-fond); font-weight: 700; font-size: 15px; display: grid; place-items: center; box-sizing: border-box; }
@@ -196,6 +201,8 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 .ct-ligne-nom b { font-weight: 600; font-size: 16px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow-wrap: anywhere; }
 .ct-ligne-nom small { font-size: 13px; color: var(--ct-discret); margin-top: 2px; }
+/* (1.390.423) Le ticket prend plus que ce que ce magasin a : ce qui y reste, et qui en a. Se lit aussi dans le ticket replié du téléphone. */
+.ct-manque { font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--ct-ambre); margin-top: 2px; }
 /* La quantité devant le nom : seulement dans le ticket replié du téléphone (ailleurs, « − 2 + » la dit). */
 .ct-q { display: none; }
 .ct-pas { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }

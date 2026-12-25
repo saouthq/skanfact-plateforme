@@ -8598,6 +8598,16 @@
   }
   // Le ticket, émis et réglé. Il PREND un numéro : l'appelant ne l'appelle qu'après ses garde-fous
   // (licence, clôture), comme `issue()` avant `nextNumber` (règle 6.0.0).
+  // (1.390.423 ; docs/caisse.md, « La caisse vend depuis son magasin ») Ce que le comptoir peut vendre d'un article : le stock du dépôt de
+  // SA caisse (`ici`), le seuil sous lequel il s'annonce, et les autres magasins qui en ont, le mieux fourni d'abord. Un camion n'est pas un
+  // magasin où l'on envoie un client. Avec un seul dépôt, le stock de l'article, comme avant.
+  function stockAuComptoir(data, article, depotId) {
+    const deps = depotsDe(data), plusieurs = deps.length > 1, ici = deps.some(d => d.id === depotId) ? depotId : DEPOT_PRINCIPAL;
+    if (!plusieurs) return { qty: stockOf(data, article.id).qty, seuil: Number(article.minStock) || 3, plusieurs, ailleurs: [] };
+    const l = stockParDepot(data, article.id), magasins = new Set(deps.filter(d => !d.vehicule).map(d => d.id));
+    return { qty: (l.find(x => x.depotId === ici) || { qty: 0 }).qty, seuil: Number((article.seuilsDepots || {})[ici]) || 3, plusieurs,
+      ailleurs: l.filter(x => x.depotId !== ici && x.qty > 0 && magasins.has(x.depotId)).sort((a, b) => b.qty - a.qty) };
+  }
   function ticketDeCaisse(data, company, lignes, opts) {
     const o = opts || {};
     const co = company || {};
@@ -8620,6 +8630,7 @@
       id: uid(), type: 'facture', ticket: true, prixTtc: true, number: nextNumber(data, 'ticket', jour), date: jour,
       dueDate: surCompte ? echeancePour(jour, ((data || {}).clients || []).find(c => c.id === o.clientId), co) : jour,
       clientId: o.clientId || '', subject: '', reference: '', lines: ls, discountRate: tauxRemise(o.remise) || 0,
+      ...(o.depotId && o.depotId !== DEPOT_PRINCIPAL ? { depotId: o.depotId } : {}),
       applyStamp: !!co.caisseTimbre, stampFee: timbreDuTicket(co),
       regimeTva: regimeOf(co).id, status: 'envoyée', notes: '', withholdingRate: 0,
       lang: 'fr', currency: co.currency, exchangeRate: '', createdAt: maintenant, issuedTs: maintenant,
@@ -9873,7 +9884,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, natureDuKit, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, lireUnCode, quantiteImpossible, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, etiquetteProbable, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, recompterDes, grosEcart, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, natureDuKit, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, lireUnCode, quantiteImpossible, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, etiquetteProbable, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, stockAuComptoir, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, recompterDes, grosEcart, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

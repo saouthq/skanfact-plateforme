@@ -23,7 +23,7 @@ import { nombreEnTexte } from './lecture.ts';
 import { rendUneIdentite } from '../paie/identite.ts';
 import { etatDeNumerotation, sessionOuverte } from '../caisse/routes.ts';
 import { empreinteDuPoste, PREMIERE, ticketDuPoste } from '../caisse/chaine.ts';
-import { creditAuDela, noterLesPoints, payerParBon, venduPar, verifierLaRecompense, verifierLesBons, type MouvementEcrit } from '../caisse/porte.ts';
+import { creditAuDela, depotDuTicket, noterLesPoints, payerParBon, venduPar, verifierLaRecompense, verifierLesBons, type MouvementEcrit } from '../caisse/porte.ts';
 import { remiseAuDelaDuPlafond } from '../caisse/remise.ts';
 import { codeDuResponsable } from '../caisse/retour.ts';
 import { routesContrats } from './api-contrats.ts';
@@ -293,7 +293,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       // La dernière empreinte de la session (avant ce ticket) : la précédente attendue.
       const derniere = String((await tx.query(`select empreinte_poste from caisse.ticket where session = $1 and empreinte_poste is not null
         order by cree_le desc, piece desc limit 1`, [session.id])).rows[0]?.empreinte_poste ?? PREMIERE);
-      const r = await emettreDepuisV10(tx, ent, qui.utilisateur, { document: { ...doc, payments: [], vendu: await venduPar(tx, ent, session.id), ...(remiseCaisse ? { remiseCaisse } : {}), ...(creditCaisse ? { creditCaisse } : {}) }, client, revision: null, rang: corps.rang, netAPayer: corps.netAPayer }, 'facture', { ticket: true, horsLigne: p?.horsLigne === true, serieTicket: session.prefixe });
+      const r = await emettreDepuisV10(tx, ent, qui.utilisateur, { document: { ...doc, payments: [], depotId: await depotDuTicket(tx, ent, session.id, p?.horsLigne ? { dit: doc.depotId } : undefined), vendu: await venduPar(tx, ent, session.id), ...(remiseCaisse ? { remiseCaisse } : {}), ...(creditCaisse ? { creditCaisse } : {}) }, client, revision: null, rang: corps.rang, netAPayer: corps.netAPayer }, 'facture', { ticket: true, horsLigne: p?.horsLigne === true, serieTicket: session.prefixe });
       const cle = String(doc.id);
       const piece = String((await tx.query(`insert into caisse.ticket (piece, entreprise, session, numero_poste, precedente, empreinte_poste, encaisse_le, hors_ligne, sur_compte)
         select id, entreprise, $3, $4, $5, $6, $7, $8, $9 from ventes.piece where entreprise = $1 and ref_v10 = $2 returning piece`,

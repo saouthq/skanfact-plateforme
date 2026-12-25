@@ -23,7 +23,7 @@ Skander a dit oui aux 32 propositions. Ce document garde la liste, l'ordre, et c
 | | Acheter au carton, vendre à la pièce | bloquant | moyen |
 | | ~~Le stock vraiment disponible~~ (1.390.407), ~~commander à temps~~ (1.390.408) | utile | moyen |
 | Boutiques et caisse | Tailles et couleurs | bloquant | gros |
-| | La caisse vend depuis son magasin | bloquant | moyen |
+| | ~~La caisse vend depuis son magasin~~ (1.390.423) | bloquant | moyen |
 | | ~~Les étiquettes de tout un arrivage~~ (1.390.409) | utile | petit |
 | | Titres-restaurant | utile | moyen |
 | | Mise de côté et paiement en plusieurs fois | utile | gros |

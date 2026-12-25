@@ -48,7 +48,10 @@ window.SkanCaisse = function (o) {
     // Le ticket précédent s'enregistre encore : devant un code scanné, on l'attend (trois secondes au plus).
     for (let i = 0; neuve && n < 0 && i < 10; i++) { await new Promise(ok => { setTimeout(ok, 300); }); n = r.adopter(); }
     if (r.clients && clientsLus) await lireClients(true);
-    if (!(n > 0) && !r.clients) return r;
+    // (1.390.423) Le propriétaire a changé, d'ailleurs, le magasin de cette caisse : ses tuiles disent le stock du nouveau.
+    const k = r.magasin === undefined ? null : laCaisse(), autreMagasin = !!k && (k.depot || null) !== r.magasin;
+    if (autreMagasin) k.depot = r.magasin;
+    if (!(n > 0) && !r.clients && !autreMagasin) return r;
     if (caisseRafraichir) caisseRafraichir();
     return r;
   }
@@ -284,6 +287,27 @@ window.SkanCaisse = function (o) {
         $$('[data-bon]', root).forEach(b => { b.onclick = () => { close(); montrerLeBon(r.bons[Number(b.dataset.bon)], false); }; });
       }, null, { garde: false });
   }
+  // (1.390.423) D'où une caisse sort sa marchandise : un des dépôts de la page Stock, un camion compris.
+  const choixDuMagasin = depot => `<label class="field">${lbl('Elle vend le stock de', 'cs.magasin')}<select name="depot">${C.depotsDe(data).map(d => `<option value="${h(d.id)}" ${d.id === (depot || C.DEPOT_PRINCIPAL) ? 'selected' : ''}>${h(d.nom)}</option>`).join('')}</select></label>`;
+  // Son nom, et son magasin quand il y en a plusieurs.
+  function modifierLaCaisse(k, apres) {
+    const magasins = plusieursMagasins(), avant = k.depot || C.DEPOT_PRINCIPAL;
+    modal(`<h2>${magasins ? 'Modifier' : 'Renommer'} « ${h(k.nom)} »</h2><label class="field">Son nom<input type="text" id="cs-nouveau-nom" maxlength="60" value="${h(k.nom)}"></label>
+      ${magasins ? `${choixDuMagasin(k.depot)}<p class="small muted" id="cs-magasin-suite" aria-live="polite"></p>` : ''}<p class="small warn-text" role="alert" id="cs-nom-refus"></p>
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="cs-nom-ok">${magasins ? 'Enregistrer' : 'Renommer'}</button></div>`, (r2, fermer) => {
+      const choix = $('[name=depot]', r2);
+      $('[data-close]', r2).onclick = fermer;
+      if (choix) choix.onchange = () => { $('#cs-magasin-suite', r2).textContent = choix.value === avant ? '' : `À partir du prochain ticket. Ce qu'elle a déjà vendu reste sorti de « ${C.nomDepot(data, avant)} » : compte une fois les deux magasins (Stock, Inventaire) pour repartir juste.`; };
+      $('#cs-nom-ok', r2).onclick = async () => {
+        const nom = $('#cs-nouveau-nom', r2).value.trim(), change = { ...(nom !== k.nom ? { nom } : {}), ...(choix && choix.value !== avant ? { depot: choix.value } : {}) };
+        if (!Object.keys(change).length) { fermer(); return; }
+        try {
+          await bridge.changerCaisse(k.id, change);
+          fermer(); if (change.depot) toast(`« ${nom} » vend le stock de « ${C.nomDepot(data, choix.value)} ».`); await apres();
+        } catch (e) { $('#cs-nom-refus', r2).textContent = plainError(e); }
+      };
+    });
+  }
   // Les caisses de l'entreprise, pour le propriétaire et l'administrateur : ce que fait chacune, en ajouter, renommer, retirer.
   async function gererLesCaisses() {
     let r;
@@ -292,10 +316,11 @@ window.SkanCaisse = function (o) {
     const n = r.caisses.length, comprises = r.offre ? r.offre.comprises : null, enPlus = comprises != null && n >= comprises;
     const prix = r.prixParAn ? `${C.money(Number(r.prixParAn), 'DT').replace(/,000(?=\D|$)/, '')} hors taxes par an` : '';
     const offre = r.offre ? { essentiel: 'Essentiel', complet: 'Complet' }[r.offre.nom] || r.offre.nom : '';
+    const magasins = plusieursMagasins();
     modal(`<h2>Les caisses</h2><p class="small">Une par comptoir. Chacune a son tiroir, sa série de tickets et ses Z ; un seul appareil la tient à la fois.</p>
-      <div class="ct-attentes" id="cs-les-caisses">${r.caisses.map((k, i) => `<div class="ct-attente"><span><b>${h(k.nom)}</b><br><small>${etat(k)} · tickets ${h(k.prefixe)}-…</small></span>
-        <button type="button" class="btn" data-renommer="${i}">Renommer</button>${n > 1 && !(lesCaisses().find(y => y.id === k.id) || {}).session ? `<button type="button" class="btn" data-retirer="${i}">Retirer</button>` : ''}</div>`).join('')}</div>
-      <form id="cs-ajout" class="mt"><label class="field">${lbl('Ajouter une caisse', 'cs.caisses')}<input type="text" name="nom" maxlength="60" placeholder="Comptoir 2, Terrasse, Étage…" autocomplete="off"></label></form>
+      <div class="ct-attentes" id="cs-les-caisses">${r.caisses.map((k, i) => `<div class="ct-attente"><span><b>${h(k.nom)}</b><br><small>${etat(k)} · tickets ${h(k.prefixe)}-…${magasins ? ` · vend le stock de « ${h(C.nomDepot(data, k.depot))} »` : ''}</small></span>
+        <button type="button" class="btn" data-renommer="${i}">${magasins ? 'Modifier' : 'Renommer'}</button>${n > 1 && !(lesCaisses().find(y => y.id === k.id) || {}).session ? `<button type="button" class="btn" data-retirer="${i}">Retirer</button>` : ''}</div>`).join('')}</div>
+      <form id="cs-ajout" class="mt"><label class="field">${lbl('Ajouter une caisse', 'cs.caisses')}<input type="text" name="nom" maxlength="60" placeholder="Comptoir 2, Terrasse, Étage…" autocomplete="off"></label>${magasins ? choixDuMagasin('') : ''}</form>
       <p class="small ${enPlus ? 'warn-text' : 'muted'}" id="cs-caisse-prix">${comprises == null ? 'L\'offre Essentiel comprend une caisse, Complet en comprend deux ; chacune au-delà s\'ajoute à l\'abonnement' + (prix ? `, ${prix}.` : '.')
         : enPlus ? `Ton offre ${h(offre)} comprend ${h(pl(comprises, 'caisse'))} : la suivante s'ajoute à ton abonnement${prix ? `, ${prix}` : ''}, sur ta prochaine facture.`
           : `Ton offre ${h(offre)} comprend ${h(pl(comprises, 'caisse'))} ; la suivante ne coûte rien de plus.`}</p>
@@ -309,18 +334,11 @@ window.SkanCaisse = function (o) {
           const nom = $('[name=nom]', root).value.trim(), b = $('#cs-ajouter', root);
           if (!nom) { refuse('Donne un nom à la caisse : c\'est lui que le caissier choisira en ouvrant.'); $('[name=nom]', root).focus(); return; }
           b.disabled = true;
-          try { await bridge.ajouterCaisse(nom); toast(`Caisse « ${nom} » ajoutée : ouvre-la depuis l'appareil de son comptoir.`); await relire(); } catch (e) { b.disabled = false; refuse(e); }
+          try { await bridge.ajouterCaisse(nom, magasins ? $('[name=depot]', root).value : undefined); toast(`Caisse « ${nom} » ajoutée : ouvre-la depuis l'appareil de son comptoir.`); await relire(); } catch (e) { b.disabled = false; refuse(e); }
         };
         $('#cs-ajouter', root).onclick = ajouterUne;
         $('#cs-ajout', root).onsubmit = e => { e.preventDefault(); void ajouterUne(); };
-        $$('[data-renommer]', root).forEach(b => { b.onclick = () => {
-          const k = r.caisses[Number(b.dataset.renommer)];
-          modal(`<h2>Renommer « ${h(k.nom)} »</h2><label class="field">Son nom<input type="text" id="cs-nouveau-nom" maxlength="60" value="${h(k.nom)}"></label><p class="small warn-text" role="alert" id="cs-nom-refus"></p>
-            <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="cs-nom-ok">Renommer</button></div>`, (r2, fermer) => {
-            $('[data-close]', r2).onclick = fermer;
-            $('#cs-nom-ok', r2).onclick = async () => { try { await bridge.changerCaisse(k.id, { nom: $('#cs-nouveau-nom', r2).value.trim() }); fermer(); await relire(); } catch (e) { $('#cs-nom-refus', r2).textContent = plainError(e); } };
-          });
-        }; });
+        $$('[data-renommer]', root).forEach(b => { b.onclick = () => modifierLaCaisse(r.caisses[Number(b.dataset.renommer)], relire); });
         $$('[data-retirer]', root).forEach(b => { b.onclick = async () => {
           const k = r.caisses[Number(b.dataset.retirer)];
           if (!await confirmDialog(`« ${k.nom} » ne s'ouvrira plus. Ses tickets, ses Z et son compte dans la Trésorerie restent ; s'il lui reste de l'argent, verse-le dans une autre caisse ou à la banque.`, 'Retirer la caisse', true, { titre: `Retirer « ${k.nom} » ?` })) return;
@@ -520,6 +538,12 @@ window.SkanCaisse = function (o) {
     const l = lesCaisses(), ss = caisseEtat && caisseEtat.session;
     return (ss && l.find(k => k.id === ss.caisse)) || l.find(k => k.id === caisseState.caisseChoisie && !k.session) || l.find(k => k.mienne && !k.session) || l.find(k => !k.session) || l[0];
   };
+  // (1.390.423 ; docs/caisse.md, « La caisse vend depuis son magasin ») Le dépôt de la caisse de ce poste : ses tickets en sortent la
+  // marchandise, ses tuiles en disent le stock. Sans réseau, celui que le poste a gardé.
+  const magasinIci = () => (caisseEtat ? (laCaisse() || {}).depot : (bridge.caisseSansReseau && bridge.caisseSansReseau() || {}).depot) || C.DEPOT_PRINCIPAL;
+  const plusieursMagasins = () => C.depotsDe(data).length > 1;
+  const stockIci = a => C.stockAuComptoir(data, a, magasinIci());
+  const ailleursEnMots = st => st.ailleurs.map(x => `${x.nom} : ${pct(x.qty)}`).join(' · ');
   function choisirLaCaisse() {
     const k = laCaisse();
     C.tenirLaCaisse(k ? k.compte : '');
@@ -1378,21 +1402,23 @@ window.SkanCaisse = function (o) {
         const dansPanier = {};
         s.panier.forEach(l => { if (l.itemId) dansPanier[l.itemId] = C.round3((dansPanier[l.itemId] || 0) + (Number(l.qty) || 0)); });
         $('#cs-articles').innerHTML = vus.length
-          ? vus.map(a => {
-            const st = a.tracked ? C.stockOf(data, a.id) : null;
+          ? C.enLot(() => vus.map(a => {
+            const st = a.tracked ? stockIci(a) : null;
             const n = dansPanier[a.id] || 0;
             // (1.317.0) La tuile dit le prix du client choisi (sa liste de prix), comme la ligne qu'elle posera.
             const p = C.prixAuComptoir(avecClients(), a, company(), s.clientId, C.today());
             const prix = Number(a.unitPrice) > 0 ? C.money(p.ttc, cur) : '', barre = p.avant != null ? C.money(p.avant, cur) : '';
             // Le stock d'une tuile : « Rupture », « Reste 2 » sous le seuil d'alerte de l'article (3 sans seuil), sinon le stock.
-            const bas = st && st.qty > 0 && st.qty <= (Number(a.minStock) || 3);
-            const stock = !st ? '' : st.qty <= 0 ? '<span class="cs-art-stock rupture">Rupture</span>' : `<span class="cs-art-stock${bas ? ' bas' : ''}">${bas ? 'Reste' : 'Stock'} ${pct(st.qty)}</span>`;
+            const bas = st && st.qty > 0 && st.qty <= st.seuil;
+            // (1.390.423) Avec plusieurs magasins, c'est le stock de CELUI-CI ; plus rien ici, la tuile dit qui en a.
+            const chezLesAutres = st && st.qty <= 0 && st.ailleurs.length ? ailleursEnMots(st) : '';
+            const stock = !st ? '' : st.qty <= 0 ? `<span class="cs-art-stock rupture">${chezLesAutres ? 'Rupture ici' : 'Rupture'}</span>` : `<span class="cs-art-stock${bas ? ' bas' : ''}">${bas ? 'Reste' : 'Stock'} ${pct(st.qty)}</span>`;
             return `<button type="button" class="cs-art${n ? ' dans' : ''}" data-art="${h(a.id)}" role="listitem" aria-label="${h(a.label)}, ${prix ? h(prix) : 'prix à fixer'}${n ? `, ${pct(n)} dans le ticket` : ''}">
               <span class="cs-art-tete"><span class="ct-pastille${a.photo ? ' photo' : ''}"${a.photo ? ` data-photo="${h(a.photo)}"` : ''} style="--teinte:${teinte(a.famille || a.label)}" aria-hidden="true">${h(initiales(a.label))}</span><span class="cs-art-nom">${h(a.label)}</span></span>
-              <span class="cs-art-pied">${prix ? `<span class="cs-art-prix${barre ? ' promo' : ''}">${prix}</span>${barre ? `<s class="cs-art-avant">${barre}</s>` : ''}` : '<span class="cs-art-prix warn-text">prix à fixer</span>'}${stock}</span>
+              <span class="cs-art-pied">${prix ? `<span class="cs-art-prix${barre ? ' promo' : ''}">${prix}</span>${barre ? `<s class="cs-art-avant">${barre}</s>` : ''}` : '<span class="cs-art-prix warn-text">prix à fixer</span>'}${stock}</span>${chezLesAutres ? `<span class="cs-art-ailleurs" title="${h(chezLesAutres)}">${h(chezLesAutres)}</span>` : ''}
               ${n ? `<span class="ct-badge" aria-hidden="true">${pct(n)}</span>` : ''}
             </button>`;
-          }).join('') + (liste.length > vus.length ? `<p class="small muted cs-plus">${liste.length - vus.length} autres articles : précise la recherche.</p>` : '')
+          }).join('')) + (liste.length > vus.length ? `<p class="small muted cs-plus">${liste.length - vus.length} autres articles : précise la recherche.</p>` : '')
           : `<p class="small muted">Aucun article ne correspond à « ${h(q)} ».${peutEcrireDossier('catalog') ? ' <button type="button" class="btn btn-sm" id="cs-creer-art">+ Créer cet article</button>' : ' Le catalogue se complète par le propriétaire ou un administrateur.'}</p>`;
         // (1.390.370) Les photos arrivent après la tuile : ses initiales tiennent leur place, et restent si la photo ne vient pas.
         const photographies = vus.filter(a => a.photo);
@@ -1476,6 +1502,14 @@ window.SkanCaisse = function (o) {
         const attente = s.attente || [];
         // Ce que la ligne dirait au prix d'aujourd'hui : différent, elle garde le sien, et le dit.
         const prixGarde = l => !!l.gele && C.prixDuPanier(avecClients(), [{ ...l, gele: null }], s.clientId, C.today())[0].unitPrice !== l.unitPrice;
+        // (1.390.423) Plusieurs magasins : la ligne qui prend plus que ce qui est ici dit ce qui reste, et qui en a.
+        const manqueIci = l => {
+          const a = l.itemId && plusieursMagasins() && data.catalog.find(x => x.id === l.itemId);
+          if (!a || !a.tracked) return '';
+          const st = stockIci(a), reste = Math.max(0, st.qty);
+          return s.panier.reduce((n, x) => n + (x.itemId === l.itemId ? Number(x.qty) || 0 : 0), 0) <= reste ? ''
+            : `<span class="ct-manque">${reste ? `Il en reste ${h(pct(reste))} ici` : 'Plus rien ici'}${st.ailleurs.length ? ` · ${h(ailleursEnMots(st))}` : ''}</span>`;
+        };
         const client = s.clientId ? nomDuClient(s.clientId) : '';
         // Au téléphone (caisse.css), le ticket se tient replié en bas de l'écran, sous les tuiles ; « Tout voir » le déplie.
         $('#cs-ticket').classList.toggle('ouvert', !!s.ticketOuvert);
@@ -1490,7 +1524,7 @@ window.SkanCaisse = function (o) {
             const tl = t.lines[i] || { ttc: 0 };
             const unite = C.prixUnitaireTtc(l, tl.ttc), mesure = ['kg', 'g'].includes(l.unit) ? `le ${l.unit}` : 'l\'unité';
             return `<div class="ct-ligne" data-ligne="${i}">
-              <button type="button" class="ct-ligne-nom" data-nom="${i}" aria-label="${h(l.label)} : remise sur cette ligne"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} ${mesure}${Number(l.discount) ? ` · <em>remise ${pct(l.discount)} %</em>` : ''}${l.prixSource === 'promo' ? ` · <em>${h(l.prixListe || 'promotion')}</em>, au lieu de ${C.money(C.prixUnitaireTtc(l, C.computeTotals({ type: 'facture', applyStamp: false, prixTtc: true, lines: [{ ...l, unitPrice: l.prixAvant }] }, company()).lines[0].ttc), cur)}` : l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}${prixGarde(l) ? ' · prix gardé, il vient de changer' : ''}</small></button>
+              <button type="button" class="ct-ligne-nom" data-nom="${i}" aria-label="${h(l.label)} : remise sur cette ligne"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} ${mesure}${Number(l.discount) ? ` · <em>remise ${pct(l.discount)} %</em>` : ''}${l.prixSource === 'promo' ? ` · <em>${h(l.prixListe || 'promotion')}</em>, au lieu de ${C.money(C.prixUnitaireTtc(l, C.computeTotals({ type: 'facture', applyStamp: false, prixTtc: true, lines: [{ ...l, unitPrice: l.prixAvant }] }, company()).lines[0].ttc), cur)}` : l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}${prixGarde(l) ? ' · prix gardé, il vient de changer' : ''}</small>${manqueIci(l)}</button>
               <div class="ct-pas"><button type="button" data-moins="${i}" aria-label="Un ${h(l.label)} de moins">−</button><button type="button" class="ct-qte${pct(l.qty).length > 3 ? ' long' : ''}" data-qte="${i}" aria-label="Quantité de ${h(l.label)} : ${pct(l.qty)}, à toucher pour la taper">${pct(l.qty)}</button><button type="button" data-plus="${i}" aria-label="Un ${h(l.label)} de plus">+</button></div>
               <b class="ct-ligne-total">${C.money(tl.ttc, cur)}</b></div>`;
           }).join('') : `<div class="ct-vide">${ICONES.scan}${s.echange ? `<b>Que prend-il à la place ? ${info('cs.echange')}</b><span>L'article repris lui donne ${C.money(s.echange.montant, cur)} : scanne ou touche ce qu'il choisit.</span>` : '<b>Le ticket est vide</b><span>Scanne un article, ou touche-le à gauche : il s\'ajoute ici.</span>'}</div>`}${(s.cherchees || []).filter(x => x.ticket === s.panier).map(x => `<p class="ct-cherchee" role="status">Je cherche « ${h(x.q)} »…</p>`).join('')}</div>
@@ -1731,7 +1765,7 @@ window.SkanCaisse = function (o) {
     // (1.390.374) Ce que le client a déjà donné : l'article repris d'un échange d'abord, puis ses paiements.
     const partsIci = () => C.paiementDEchange(s.panier, company(), { remise: remiseIci(), verses: s.verses, echange: s.echange });
     const optionsPaiement = () => {
-      const p = partsIci(), commun = { remise: remiseIci(), verses: p.verses, clientId: s.clientId, echange: s.echange, fidelite: recompense() };
+      const p = partsIci(), commun = { depotId: magasinIci(), remise: remiseIci(), verses: p.verses, clientId: s.clientId, echange: s.echange, fidelite: recompense() };
       return p.couvre ? { ...commun, mode: 'especes', recu: p.recu } : { ...commun, mode: s.mode, recu: s.mode === 'compte' ? '' : s.recu };
     };
     const drawPaiement = () => {
@@ -2018,12 +2052,19 @@ window.SkanCaisse = function (o) {
       const choixCaisse = !plusieurs() ? '' : `<div class="ct-choix-caisses" role="radiogroup" aria-label="Quelle caisse ?">${lesCaisses().map(k => `<div class="ct-choix-caisse"><button type="button" role="radio" aria-checked="${k === moi}" data-caisse="${h(k.id)}" ${k.session ? 'disabled' : ''}><b>${h(k.nom)}</b><small>${k.session ? `Ouverte sur « ${h(k.session.appareil)} », par ${h(k.session.qui)}` : k.dernierZ ? `${h(argentCaisse(k.dernierZ.compte))} au dernier Z` : 'Jamais ouverte'}</small></button>${k.session && fermerDIci() ? `<button type="button" class="ct-bouton" data-fermer-caisse="${h(k.id)}">Fermer d'ici</button>` : ''}</div>`).join('')}</div>`;
       $('#cs-body').innerHTML = `<div class="ct-fermee"><div class="ct-fermee-carte" id="cs-fermee"><h2>${plusieurs() ? 'Quelle caisse ouvrir ici ?' : 'La caisse est fermée.'}</h2>${choixCaisse}
         <p>Ouvre-la sur cet appareil avec le fond de caisse (les espèces déjà dans le tiroir) : elle encaisse ensuite ici, et seulement ici, jusqu'à sa fermeture. ${info('cs.session')}</p>
+        ${plusieursMagasins() ? `<div class="ct-magasin" id="cs-magasin"><span>Elle vend le stock de <b>${h(C.nomDepot(data, magasinIci()))}</b>. ${info('cs.magasin')}</span>${dd.responsable && bridge.changerCaisse ? '<button type="button" class="btn btn-sm" id="cs-magasin-changer">Changer</button>' : ''}</div>` : ''}
         ${o.licence().locked ? `<p class="ct-abo" id="cs-abo"><b>${h(o.licence().label)} :</b> la caisse ne s'ouvre plus tant que l'abonnement n'est pas réglé. ${h(o.licence().detail)} Les tickets déjà faits se lisent toujours.</p>` : ''}
         <label class="field">Fond de caisse (${h(caisseEtat.devise === 'TND' ? 'DT' : caisseEtat.devise)})<input type="text" inputmode="decimal" class="num" id="cs-fond" placeholder="${aCompter ? '' : '0'}" value="${h(fondPropose)}"></label>
         ${zCompte != null ? `<p class="muted" id="cs-fond-z">Compté au dernier Z (${h(heureCaisse(zDernier.fermeeLe))}) : ${h(argentCaisse(zCompte))}.${Math.abs(zCompte - repere) < 0.0005 ? '' : ` SkanFact y garde aujourd'hui ${h(argentCaisse(repere))}.`}</p>` : ''}
         <div class="ct-fond-ecart" id="cs-fond-ecart" aria-live="polite"></div>
         ${comptes.banque ? '' : `<p class="small muted" id="cs-sans-banque">Aucun compte bancaire : cette caisse n'encaissera qu'en espèces, la carte et le chèque vont à la banque. ${peutComptes() ? '<button type="button" class="btn btn-sm" id="cs-banque-avant">Créer mon compte bancaire</button>' : `${h(quiCreeLesComptes())} le crée dans la Trésorerie.`}</p>`}
         <button type="button" class="ct-principal" id="cs-ouvrir">Ouvrir la caisse</button></div></div>`;
+      if ($('#cs-magasin-changer')) $('#cs-magasin-changer').onclick = async () => {
+        // Une caisse jamais ouverte n'est pas encore dans l'état lu : le serveur la nomme déjà.
+        let k = moi;
+        if (!k) { try { const l = (await bridge.lesCaisses()).caisses; k = l.length === 1 ? l[0] : null; } catch (e) { toast(plainError(e), true); return; } }
+        if (k) modifierLaCaisse(k, async () => { await dessinerSession(); if (caisseRafraichir) caisseRafraichir(); }); else void gererLesCaisses();
+      };
       if ($('#cs-banque-avant')) $('#cs-banque-avant').onclick = () => accountForm(null, () => { if (caisseRafraichir) caisseRafraichir(); }, modeleCompte());
       // (COLLAB-15) Qui lit la caisse sans la tenir (la comptabilité interne, la lecture) ne se voit pas proposer de l'ouvrir.
       if (dd && !dd.caisse) { $('#cs-fermee').innerHTML = '<h2>La caisse est fermée.</h2><p>Ton rôle lit la caisse, ses tickets et ses Z ; l\'ouvrir est le geste d\'un caissier, du propriétaire ou d\'un administrateur.</p>'; return; }
