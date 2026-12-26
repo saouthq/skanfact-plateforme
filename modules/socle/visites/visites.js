@@ -919,6 +919,8 @@
     // chacune), les lignes d'une pièce se lisent une par rangée, et l'aperçu est AU-DESSUS. Une étape qui dirait « à droite »
     // ou « au bout de chaque ligne » décrirait un écran que le visiteur n'a pas sous les yeux.
     const auDoigt = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
+    // Au téléphone, les deux boutons au bas d'une facture se lisent « Garder » et « Émettre » (côte à côte).
+    const GARDER = () => (auDoigt() ? 'Garder' : 'Garder le brouillon'), EMETTRE = () => (auDoigt() ? 'Émettre' : 'Émettre la facture');
   // (1.390.68) Au téléphone, le pied du menu n'existe pas : ce qu'il porte (Me guider, l'Aide, la version) vit
   // dans « Plus », en bas de l'écran. L'étape éclaire ce bouton, et sa phrase dit où chercher.
   const PLUS_TEL = '.sb-onglets [data-tel="plus"]';
@@ -1018,8 +1020,10 @@
           texte: 'Quand le client dit oui, <b>« Facturer ce devis »</b> fabrique la facture sans rien ressaisir. Tu peux aussi facturer un acompte, puis le solde.' },
         { page: '#/factures', cible: ['#list-wrap table.list', '#view table.list'], zone: ['#list-wrap table.list', '#view table.list'], cote: 'dessus', titre: 'Les factures',
           texte: 'Le statut — payée, partielle, en retard — <b>se déduit tout seul</b> des paiements que tu notes. Tu ne le changes jamais à la main.' },
-        { page: '#/factures', cible: ['#lf-barre', '#lf-filtres', '#view .filters', '#q'], cote: 'dessous', titre: 'Retrouver une facture',
-          texte: 'Cherche par numéro ou par client, filtre par statut (« À encaisser » montre d\'un coup tout ce qu\'on te doit) ou par année.' },
+        { page: '#/factures', cible: ['#lf-loupe', '#lf-barre', '#lf-filtres', '#view .filters', '#q'], cote: 'dessous', titre: 'Retrouver une facture',
+          get texte() { return auDoigt()
+            ? 'La loupe ouvre la recherche : un numéro, un client, un montant. Dessous, « À encaisser » montre d\'un coup tout ce qu\'on te doit, et « Filtres » trie et choisit un statut ou une année.'
+            : 'Cherche par numéro ou par client, filtre par statut (« À encaisser » montre d\'un coup tout ce qu\'on te doit) ou par année.'; } },
         { page: fiche('factureOuverte'), cible: ['#pay', '#pay2'], cote: 'dessous', titre: 'Encaisser',
           texte: 'Quand ton client paie, <b>« Enregistrer un paiement »</b> : le montant, le mode, la date. La facture passe à « payée » toute seule — ou « partielle » s\'il manque quelque chose.' },
         { page: fiche('factureOuverte'), cible: '.banner.lock, .lock-banner, #lock-credit', cote: 'dessous', facultatif: true, titre: 'Une facture émise est verrouillée',
@@ -1336,9 +1340,9 @@
       suite: ['emettre', 'envoyer'],
       // Une facture de plus dans tes pièces : sans « Garder le brouillon », elle n'existe nulle part.
       mesure: () => nbType('facture'), preuve: n0 => nbType('facture') > n0,
-      echec: 'La facture n\'a pas été enregistrée : sans « Garder le brouillon », elle n\'existe nulle part.',
+      get echec() { return `La facture n'a pas été enregistrée : sans « ${GARDER()} », elle n'existe nulle part.`; },
       bravo: 'Ta facture est prête',
-      conclusion: 'Elle est enregistrée en brouillon : tu peux encore tout y changer. Quand elle est juste, <b>« Émettre la facture »</b> lui donne son numéro définitif — la visite « Émettre une facture » te montre ce geste.',
+      get conclusion() { return `Elle est enregistrée en brouillon : tu peux encore tout y changer. Quand elle est juste, <b>« ${EMETTRE()} »</b> lui donne son numéro définitif — la visite « Émettre une facture » te montre ce geste.`; },
       etapes: [
         { page: '#/factures', cible: ['.vide-utile .btn-primary', '.page-head #new', '.sb-feuille button[data-titre="Facture"]', '.sb-feuille button[data-titre="Note d\'honoraires"]', PLUS_CREER], cote: 'dessous', faire: 'clic',
           si: () => !/^#\/doc\/new\/facture/.test(hash()),
@@ -1389,8 +1393,8 @@
         { cible: ['#view .preview', '#ed-grand', '#pv-toggle'], cote: 'gauche', titre: 'L\'aperçu',
           get texte() { return `${auDoigt() ? 'La' : 'À droite, la'} facture <b>telle que ton client la recevra</b>, mise à jour à chaque ${auDoigt() ? 'changement' : 'frappe'}. Le repère « 1 page » dit combien de feuilles elle fera une fois imprimée, et « Aperçu », en haut (ou un ${auDoigt() ? 'doigt' : 'clic'} sur l\'image), l\'ouvre en grand pour la relire.`; } },
         { cible: '#save', cote: 'dessous', faire: 'clic',
-          titre: 'Garder le brouillon', texte: 'La facture est gardée, sans numéro : tu peux encore tout y changer. « Émettre la facture », juste au-dessus, lui donnera son numéro définitif — ce n\'est pas le geste de cette visite.',
-          action: 'Clique sur <b>« Garder le brouillon »</b>.', fait: () => /^#\/doc\/(?!new)/.test(hash()), essai: { clic: true } }
+          titre: 'Garder le brouillon', get texte() { return `La facture est gardée, sans numéro : tu peux encore tout y changer. « ${EMETTRE()} », juste ${auDoigt() ? 'à côté' : 'au-dessus'}, lui donnera son numéro définitif — ce n'est pas le geste de cette visite.`; },
+          get action() { return `Clique sur <b>« ${GARDER()} »</b>.`; }, fait: () => /^#\/doc\/(?!new)/.test(hash()), essai: { clic: true } }
       ]
     });
 
@@ -1456,13 +1460,13 @@
       mesure: () => nbType('facture'), preuve: n0 => nbType('facture') > n0,
       echec: 'Aucune facture n\'a été créée : le devis n\'a pas été facturé.',
       bravo: 'Ta facture est prête',
-      conclusion: 'Elle est en brouillon : relis-la, puis <b>« Émettre la facture »</b> lui donne son numéro définitif.',
+      get conclusion() { return `Elle est en brouillon : relis-la, puis <b>« ${EMETTRE()} »</b> lui donne son numéro définitif.`; },
       etapes: [
         { page: () => ctx.premier('devisAFacturer'), cible: ['#convert', '#bill-btn'], cote: 'dessous', faire: 'clic',
           titre: 'Facturer ce devis', texte: 'Client, lignes, prix : tout est repris. Tu peux aussi facturer un acompte d\'abord : « Facture d\'acompte… », juste à côté.',
           action: 'Clique sur {bouton}.', fait: () => /^#\/doc\/(new|[^/]+)/.test(hash()) && !!$('#issue'), essai: { clic: true } },
         { cible: '#issue', cote: 'dessous', titre: 'Le brouillon de facture',
-          texte: 'Elle n\'a pas encore de numéro : tu peux tout corriger. Quand elle est juste, <b>« Émettre la facture »</b>.' }
+          get texte() { return `Elle n'a pas encore de numéro : tu peux tout corriger. Quand elle est juste, <b>« ${EMETTRE()} »</b>.`; } }
       ]
     });
 
@@ -1487,7 +1491,7 @@
       etapes: [
         { page: () => ctx.premier('factureBrouillon'), cible: '#issue', cote: 'dessous', faire: 'clic',
           titre: 'Émettre', texte: 'Un récapitulatif s\'affiche d\'abord : à qui, quand, combien. C\'est le dernier moment pour relire.',
-          action: 'Clique sur <b>« Émettre la facture »</b>.', fait: () => fenetre('mettre') || fenetre('Émettre'), essai: { clic: true } },
+          get action() { return `Clique sur <b>« ${EMETTRE()} »</b>.`; }, fait: () => fenetre('mettre') || fenetre('Émettre'), essai: { clic: true } },
         { cible: '#modal-root .modal', cote: 'gauche', titre: 'Le récapitulatif',
           texte: 'Relis-le ligne par ligne : <b>le client</b> (c\'est à lui qu\'elle est due), <b>la date</b> (celle qui compte pour ta TVA du mois), <b>l\'échéance</b> (le jour où elle passera « en retard ») et <b>le net à payer</b>. S\'il manque quelque chose sur ta fiche — un RIB, un matricule —, un avertissement orange le dit ici, avant qu\'il soit trop tard.' },
         { si: () => !!$('#modal-root #num-suite'), cible: '#modal-root #num-suite', cote: 'gauche', facultatif: true, titre: 'Ta toute première facture ici',
@@ -1573,7 +1577,7 @@
       // enregistré, et disait « L'avoir est prêt » (10.14.1). Elle s'arrête au BROUILLON : l'émettre est
       // un geste irréversible qui se décide en relisant, pas dans une visite.
       mesure: () => nbType('avoir'), preuve: n0 => nbType('avoir') > n0,
-      echec: 'L\'avoir n\'a pas été enregistré : sans « Garder le brouillon », il n\'existe nulle part et la facture n\'est pas corrigée.',
+      get echec() { return `L'avoir n'a pas été enregistré : sans « ${GARDER()} », il n'existe nulle part et la facture n'est pas corrigée.`; },
       bravo: 'Ton avoir est enregistré',
       conclusion: 'Il est en brouillon, sans numéro : relis-le, puis « Émettre l\'avoir » lui donne son numéro définitif. C\'est à ce moment-là qu\'il retire ce qu\'il faut de ton chiffre d\'affaires et de ta TVA — et, une fois émis, il ne se modifie plus.',
       etapes: [

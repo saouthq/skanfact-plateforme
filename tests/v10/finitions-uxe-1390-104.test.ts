@@ -35,10 +35,11 @@ describe('1.390.104 — les finitions de la revue (UXE)', () => {
     expect(css).toMatch(/@media \(min-width: 761px\) and \(max-width: 1000px\) \{\n {2}\.cp-an \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
   });
 
-  it('UXE-15 : au téléphone, « Facturé ce mois » reste, avant « Tu dois »', () => {
+  // Son rang (avant « Tu dois ») valait pour des cartes sur deux colonnes ; depuis le dessin du 23/12/2026, les trois se lisent l'une sous l'autre.
+  it('UXE-15 : au téléphone, « Facturé ce mois » reste', () => {
     const css = lire('web/public/plateforme/piece.css');
     expect(css).not.toContain('#view .stats.a-ch > .stat.ch-c:nth-child(n+3) { display: none; }');
     expect(css).toContain('#view .stats.a-ch > .stat.ch-c:not([data-stat="encaisser"], [data-stat="ca-mois"], [data-stat="dois"]) { display: none; }');
-    expect(css).toContain('#view .stats.a-ch > .stat.ch-c[data-stat="ca-mois"] { order: 1; }');
+    expect(css).not.toContain('#view .stats.a-ch > .stat.ch-c[data-stat="ca-mois"] { order');
   });
 });

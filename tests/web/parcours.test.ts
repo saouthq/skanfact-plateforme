@@ -325,7 +325,8 @@ describe('le parcours, à la souris', () => {
     await q.locator('.sb-onglets [data-tel="plus"]').click();
     await q.locator('.sb-plus a[href="#/factures"]').click();
     await pageV10(q, /Factures/);
-    await expect.poll(() => q.locator('#view').innerText()).toContain(`FAC-${AN}-001`);
+    // Une pièce par ligne (« Oui pour ce dessin », 23/12/2026) : le client, le montant, la fin de son numéro.
+    await expect.poll(async () => (await q.locator('#list-wrap tr[data-id]').first().innerText().catch(() => '')).replace(/\s+/g, ' ')).toMatch(/Boulangerie Ennour 8,586 001/);
     await q.screenshot({ path: path.join(PHOTOS, 'parcours-5-telephone.png') });
     expect(erreurs).toEqual([]);
   }, 180_000);

@@ -147,52 +147,31 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     const c = await commercante({ factures: 2, pieces: true });
     const { cx, p, erreurs } = await ouvrir(c, '#/factures', TELEPHONE);
     await p.locator('table.list tbody tr').first().waitFor();
-    // Chaque carte : le numéro qui la nomme, puis « Net à payer » et « Reste » sous leur titre, dans l'écran.
-    // (1.154.0) Les repères de mois de la liste des factures (`tr.mois`) ne sont pas des cartes.
-    const cartes = await p.locator('table.list > tbody > tr:not(.mois)').evaluateAll((trs) => trs.map((tr) => {
-      const r = tr.getBoundingClientRect();
-      const cases = [...tr.children].map((td) => ({ titre: getComputedStyle(td, '::before').content, texte: (td.textContent ?? '').replace(/\s+/g, ' ').trim(), r: td.getBoundingClientRect(), role: td.getAttribute('data-tel') }));
-      const actions = tr.querySelector('.row-menu-btn')?.getBoundingClientRect();
-      return {
-        carte: { left: r.left, right: r.right, top: r.top, bottom: r.bottom },
-        titre: cases.find((x) => x.role === 'titre')?.texte,
-        montants: cases.filter((x) => /Net à payer|Reste/.test(x.titre)).map((x) => ({ titre: x.titre, texte: x.texte, left: x.r.left, right: x.r.right, top: x.r.top })),
-        actions: actions && { left: actions.left, right: actions.right, top: actions.top, bottom: actions.bottom },
-      };
+    // (« Oui pour ce dessin », 23/12/2026) Une pièce par ligne : le client et le montant, le numéro et l'objet, où ça en est ; son menu
+    // dans la ligne, à droite, sur 44 points. Rien ne dépasse. Les repères de mois (`tr.mois`) ne sont pas des lignes.
+    const lignes = p.locator('table.list > tbody > tr:not(.mois)');
+    const lues = await lignes.evaluateAll((trs) => trs.map((tr) => {
+      const r = tr.getBoundingClientRect(), a = tr.querySelector('.row-menu-btn')?.getBoundingClientRect(), m = tr.querySelector('b.tl-d')?.getBoundingClientRect();
+      return { texte: (tr as HTMLElement).innerText.replace(/[\s\u202f\u00a0]+/g, ' ').trim(), haut: Math.round(r.height), menu: !!a && a.left >= r.left && a.right <= r.right + 0.5 && a.top >= r.top && a.width >= 44 && a.height >= 44, montant: !!m && m.left >= r.left && m.right <= 390 };
     }));
-    expect(cartes.map((x) => x.titre)).toEqual([`FAC-${AN}-002`, `FAC-${AN}-001`]);
-    for (const x of cartes) {
-      expect(x.montants.map((m) => m.titre)).toEqual(['"Net à payer"', '"Reste"']);
-      for (const m of x.montants) { expect(m.left).toBeGreaterThanOrEqual(x.carte.left); expect(m.right).toBeLessThanOrEqual(Math.min(x.carte.right, 390) + 0.5); }
-      // « Actions » dans sa carte, en haut à droite.
-      const a = x.actions;
-      if (!a) throw new Error('« Actions » absent de la carte');
-      expect(a.left).toBeGreaterThanOrEqual(x.carte.left);
-      expect(a.right).toBeLessThanOrEqual(x.carte.right + 0.5);
-      expect(a.top).toBeGreaterThanOrEqual(x.carte.top);
-    }
-    // (1.162.0, maquette liste) En dinars, le montant seul : son titre (« Net à payer », « Reste ») le dit.
-    expect(cartes[0]?.montants.map((m) => m.texte)).toEqual(['714,000', '714,000']);
-    // (1.388.26, DIR-15) La carte compacte, comme celle des achats : le client sur la rangée du net, le statut sur celle du
-    // reste, la date et la case à cocher repliées, sans titre en capitales sur les cases qui se lisent seules.
-    const rangs = await p.locator('table.list > tbody > tr:not(.mois)').first().evaluate((tr) => {
-      const top = (s: string) => Math.round(tr.querySelector(s)?.getBoundingClientRect().top ?? -1);
-      return [top('td.cl') === top('td.cm'), top('td.st') === top('td.r.m:not(.cm)'), (tr.querySelector('td.cd') as HTMLElement).offsetParent === null, getComputedStyle(tr.querySelector('td.cl') as Element, '::before').content];
-    });
-    expect(rangs).toEqual([true, true, true, 'none']);
-    // (1.143.0) Le doigt laisse la carte touchée « survolée » : son « Actions » ne s'allume pas seul.
-    await p.locator('table.list > tbody > tr:not(.mois)').nth(1).locator('td.cl').hover();
+    expect(lues.map((x) => [x.haut <= 63, x.menu, x.montant])).toEqual([[true, true, true], [true, true, true]]);
+    expect(lues[0]?.texte).toMatch(/ 714,000 002( |$).*(retard|jours?|aujourd'hui|à encaisser)$/);
+    // (1.143.0) Le doigt laisse la carte touchée « survolée » : son menu ne s'allume pas seul.
+    await lignes.nth(1).locator('td.cl').hover();
     expect(new Set(await p.locator('table.list > tbody > tr td.row-actions .row-menu-btn').evaluateAll((bs) => bs.map((b) => getComputedStyle(b).backgroundColor))).size).toBe(1);
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await p.screenshot({ path: path.join(PHOTOS, 'telephone-factures-cartes.png'), fullPage: true });
-    // Les titres qui trient restent : « Client » trie, et la liste redessinée garde ses titres.
-    await p.locator('table.list th.sortable-h[data-sort=client]').click();
-    await expect.poll(() => p.locator('table.list > tbody > tr:not(.mois) [data-tel=titre]').allInnerTexts()).toEqual([`FAC-${AN}-002`, `FAC-${AN}-001`]);
-    await p.locator('table.list th.sortable-h[data-sort=client]').click();
-    await expect.poll(() => p.locator('table.list > tbody > tr:not(.mois) [data-tel=titre]').allInnerTexts()).toEqual([`FAC-${AN}-001`, `FAC-${AN}-002`]);
-    expect(await p.locator('table.list > tbody > tr:not(.mois)').first().locator('td[data-label="Net à payer"]').innerText()).toMatch(/357,000/);
+    // Le tri est dans « Filtres » : « Client » trie, un second toucher inverse.
+    const ordre = () => lignes.evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.id));
+    await p.locator('#lf-tfil').click();
+    await p.locator('#lf-feuille [data-tri="client"]').click();
+    await expect.poll(ordre).toEqual(['f2', 'f1']);
+    await p.locator('#lf-feuille [data-tri="client"]').click();
+    await expect.poll(ordre).toEqual(['f1', 'f2']);
+    await p.locator('#lf-voir').click();
+    expect(net(await lignes.first().innerText())).toMatch(/357,000/);
     // Une carte se touche : la facture s'ouvre.
-    await p.locator('table.list > tbody > tr:not(.mois)').first().locator('[data-tel=titre]').click();
+    await lignes.first().locator('.tl-l').click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/doc/f1');
     // (1.149.0) La facture émise : sa désignation se lit en entier, en texte (le champ éteint coupait ce qui dépassait).
     // (1.155.0) Au téléphone, une ligne est une carte (#ed-tel-l) : sa désignation en tête, en entier.
@@ -533,8 +512,9 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     await p.getByRole('button', { name: /^Émettre/ }).last().click();
     await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 15_000 }).toMatch(new RegExp(`^FAC-${AN}-001`));
     await aller(p, '#/dashboard', /./);
-    // (1.156.0, maquette « Accueil ») Au téléphone, les chiffres d'abord : « 1 facture », pas « 1 factures ».
-    expect(net(await p.locator('[data-stat=encaisser] .sub').innerText())).toBe('DT · 1 facture');
+    // (1.156.0, maquette « Accueil ») Au téléphone, les chiffres d'abord : « 1 facture », pas « 1 factures » ; la devise suit le chiffre.
+    expect(net(await p.locator('[data-stat=encaisser] .sub').innerText())).toBe('1 facture');
+    expect(net(await p.locator('[data-stat=encaisser] .val').innerText())).toMatch(/,\d{3} DT$/);
     // Au doigt, la recherche (en tête de « Plus », maquette « Barre v3 ») ne montre pas de raccourci de clavier.
     await p.locator('.sb-onglets [data-tel="plus"]').click();
     const chercher = p.locator('.sb-plus [data-plus="chercher"]');
@@ -581,13 +561,13 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
         expect(await p.locator('.la-carte').allInnerTexts()).toEqual([expect.stringContaining('CB-2026-0457')]);
       }
       if (r === 'doc/new/facture') {
-        // (1.145.0, 1.155.0) « Émettre » puis « Garder le brouillon » juste dessous, dans la barre du bas, au-dessus des
-        // onglets : le geste suivant reste sous le pouce pendant qu'on remplit la pièce.
+        // (1.145.0, 1.155.0 ; « Oui pour ce dessin », 23/12/2026) « Garder » et « Émettre » côte à côte, dans la barre du bas, au-dessus
+        // des onglets : le geste suivant reste sous le pouce pendant qu'on remplit la pièce.
         const geste = await p.locator('#ed-geste').evaluate((g) => [...g.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().width > 0)
-          .map((b) => ({ id: b.id, prim: b.classList.contains('btn-primary'), top: Math.round(b.getBoundingClientRect().top), bas: Math.round(b.getBoundingClientRect().bottom) })));
+          .map((b) => ({ id: b.id, prim: b.classList.contains('btn-primary'), gauche: Math.round(b.getBoundingClientRect().left), top: Math.round(b.getBoundingClientRect().top), bas: Math.round(b.getBoundingClientRect().bottom) })));
         expect(geste.map((b) => b.id)).toEqual(['issue', 'save']);
         expect(geste[0]?.prim).toBe(true);
-        expect((geste[1]?.top ?? 0) > (geste[0]?.top ?? 0)).toBe(true);
+        expect([geste[0]?.top === geste[1]?.top, (geste[1]?.gauche ?? 999) < (geste[0]?.gauche ?? 0)]).toEqual([true, true]);
         expect(geste[1]?.bas ?? 999).toBeLessThanOrEqual(TELEPHONE.hauteur - 84);
       }
       if (r === 'fournisseurs') unSeul = await p.evaluate(() => [...document.querySelectorAll('table.list[data-cartes]')].some((tb) => tb.querySelectorAll(':scope > tbody > tr').length === 1 && tb.querySelector(':scope > tfoot')));

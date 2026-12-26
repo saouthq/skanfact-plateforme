@@ -3806,7 +3806,7 @@
     };
     // (plateforme, 17 § 3.3, lot P1b) Ce que les modules posent dans « Créer » (le pointage, pour le Personnel).
     for (const e of Socle.entrees('creer')) A[e.cle] = [e.vue, e.libelle, e.sous, e.lettre, e.faire];
-    const cles = role === 'commercial' ? ['devis', 'facture', 'client'] : role === 'caissier' ? ['vente'] : role === 'lecture' ? [] : METIERS[met].creer;
+    const cles = role === 'commercial' ? ['devis', 'facture', 'client'] : role === 'caissier' ? ['vente'] : role === 'lecture' ? [] : METIERS[met].creer.slice();
     // (COLLAB-2) Une entrée se propose si sa page se voit ET si le rôle peut FINIR le geste : « Article » au magasinier,
     // qui n'écrit pas le catalogue, se refusait après la saisie. La caisse vend par sa route (d.caisse). Une entrée posée
     // par un module, sans partie connue, reste jugée sur sa page.
@@ -3815,6 +3815,9 @@
     const finissable = k => { const a = A[k]; if (!a || !vues.has(a[0])) return false;
       if (['vente', 'ticket', 'encaissement'].includes(k)) return !d || !!d.caisse || peutEcrireDossier('documents');
       return !ECRIT[k] || peutEcrireDossier(ECRIT[k]); };
+    // (Revue du 23/12/2026, UE15) Au téléphone, « Photo d'un achat » est toujours dans « + » : le ticket est dans la main. Les
+    // métiers qui ne l'avaient pas y lisaient « Dépense » : la photo prend sa place, la dépense reste dans Achats.
+    if (matchMedia('(max-width: 760px)').matches && !cles.includes('photo') && cles.includes('depense') && finissable('photo')) cles[cles.indexOf('depense')] = 'photo';
     const pris = cles.filter(finissable);
     const actions = pris.map(k => A[k]);
     // (1.387.78, issue 14 ENTSOCLE-20) Une entrée dont la page est fermée (la caisse « Prochainement ») laissait « Créer » à
@@ -4821,7 +4824,9 @@
     const devisX = expiredQuotes.length ? `<a href="#/devis" id="go-expired">+ ${expiredQuotes.length} ${expiredQuotes.length > 1 ? 'expirés' : 'expiré'} sans réponse</a>`
       : plusVieuxDevis ? `${pendingQuotes.length > 1 ? 'le plus ancien daté' : 'daté'} ${ilYa(C.daysBetween(plusVieuxDevis, C.today()))}` : '';
     const jourLong = new Date(C.today() + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    const carte = (id, nom, v, sub, x, ton, titre) => `<div class="stat ch-c" data-stat="${id}" role="button" tabindex="0" title="${h(titre)}"><span class="lbl">${nom}</span><span class="val">${v}</span><span class="sub">${sub}</span>${x ? `<span class="x ${ton || ''}">${x}</span>` : ''}</div>`;
+    // (Skander, 23/12/2026, « Oui pour ce dessin ») Au téléphone, une carte est une ligne (piece.css) : son nom, sa phrase dessous, le
+    // chiffre et sa devise à droite. La devise, en tête de phrase à l'ordinateur, passe après le chiffre ; « dont » se tait.
+    const carte = (id, nom, v, sub, x, ton, titre) => { const [, u = '', suite = sub] = /^(.*?) · (.*)$/s.exec(sub) || []; return `<div class="stat ch-c" data-stat="${id}" role="button" tabindex="0" title="${h(titre)}"><span class="lbl">${nom}</span><span class="val">${v}<small class="ch-u"> ${u}</small></span><span class="ch-bas"><span class="sub"><i class="ch-ord">${u} · </i>${suite}</span> ${x ? `<span class="x ${ton || ''}">${x.replace(/^dont /, '<i class="ch-ord">dont </i>')}</span>` : ''}</span></div>`; };
     const carteDevis = () => carte('devis', 'Devis en attente', nb(sumQ(pendingQuotes)), pendingQuotes.length ? `${h(cur)} TTC · ${pl(pendingQuotes.length, 'devis', 'devis')}` : `${h(cur)} · aucun devis en attente de réponse`, devisX, expiredQuotes.length ? 'attire' : '', 'Voir les devis envoyés sans réponse');
     const derniers = recent.slice(0, 6);
     const ligneDerniere = d => {
@@ -4851,7 +4856,7 @@
         ${commercial ? carteDevis() : ''}
         ${!voitFactures ? '' : carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${C.estLiberal(company()) ? pl(open.length, 'note', 'notes') : pl(open.length, 'facture')}` : avantOuv.total > 0.0005 ? `${h(cur)} · aucune facture SkanFact à encaisser` : `${h(cur)} · rien à encaisser`, [open.length ? (dejaCabinet.length ? `${pl(dejaCabinet.length, 'facture')} déjà ${dejaCabinet.length > 1 ? 'encaissées' : 'encaissée'} par ton cabinet · ` : '') + (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', avantOuv.total > 0.0005 ? `<a href="#/" id="a-avant">et ${nb(avantOuv.total)} d'avant SkanFact</a>` : ''].filter(Boolean).join(' · '), late.length || avantOuv.enRetard > 0.0005 ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
         ${commercial || !voitAchats ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : salDus.total > 0.0005 ? `${h(cur)} · rien aux fournisseurs` : `${h(cur)} · rien à payer`, [dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', salDus.total > 0.0005 ? `<a href="#/paie" id="dois-salaires">et ${nb(salDus.total)} de salaires ${salairesDe(salDus)}</a>` : ''].filter(Boolean).join(' · '), doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
-        ${commercial || !voitFactures ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `${nomMois(moisAvant)} : ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
+        ${commercial || !voitFactures ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `<i class="ch-ord">${nomMois(moisAvant)} :</i><i class="ch-u">${C.MONTHS_SHORT[Number(moisAvant.slice(5, 7)) - 1]}</i> ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
         ${commercial || !voitFactures ? '' : carteDevis()}
       </div>
       ${metierCommence() && !commercial ? pas : ''}
@@ -5928,6 +5933,20 @@
     const j = C.daysBetween(C.today(), d.dueDate);
     return `${lfJm(d.dueDate)}<small class="${j < 0 ? 'rouge' : j <= 7 ? 'ambre' : ''}">${j < 0 ? `${-j} j de retard` : j === 0 ? 'aujourd\'hui' : `dans ${j} j`}</small>`;
   }
+  // (Skander, 23/12/2026) Où en est une pièce, en deux mots et sa couleur : la fin d'une ligne au téléphone. Les mêmes faits que
+  // la case « Échéance » et le statut.
+  function lfOuCaEnEst(d, st, r, note, etat) {
+    if (st === 'brouillon') return note && note.double ? ['en double', 'ambre'] : note && note.redater ? ['à redater', 'ambre'] : ['à émettre', 'ambre'];
+    if (d.type === 'avoir') return ['avoir émis', ''];
+    if (st === 'annulée') return ['annulée', ''];
+    if (r < -0.0005) return ['payée en trop', 'ambre'];
+    if (lfAuLivreDe(d)) return ['au livre du cabinet', 'ok-text'];
+    if (st === 'payée') return [effetEnAttente(d) ? effetCourt(effetEnAttente(d)) : 'payée', 'ok-text'];
+    if (etat && etat.etat === 'refusee') return ['refusée, à renvoyer', 'rouge'];
+    if (!d.dueDate) return ['à encaisser', ''];
+    const j = C.daysBetween(C.today(), d.dueDate);
+    return j < 0 ? [`${pl(-j, 'jour')} de retard`, 'rouge'] : j === 0 ? ['à payer aujourd\'hui', 'ambre'] : [`dans ${pl(j, 'jour')}`, j <= 7 ? 'ambre' : ''];
+  }
   function lfEtiquette(d, st) {
     if (st === 'payée' && lfReste(d) < -0.0005) return '<span class="badge partielle">Payée en trop</span>';
     return `<span class="badge ${h(st === 'émis' ? 'avoir-emis' : st)}">${h(LF_STATUTS[st] || C.statusLabel(st, d.type))}</span>`;
@@ -6062,7 +6081,7 @@
       const doublons = brl.filter((d, i) => notesBrl[i].double), brlVrais = brl.filter((d, i) => !notesBrl[i].double);
       const m = n => C.money(n, '', C.decimalsFor(base));
       return `<div class="tuiles${ttn ? '' : ' trois'}" id="lf-tuiles">
-        <button type="button" class="tuile large" data-tuile="à encaisser" aria-pressed="${on('à encaisser')}"><span class="tu-t">À encaisser <span class="mu">· ${C.estLiberal(company()) ? pl(enc.length, 'note', 'notes') : pl(enc.length, 'facture')}, toutes années</span></span><b class="tu-m">${m(tot)} <small>${h(base)}</small></b>
+        <button type="button" class="tuile large" data-tuile="à encaisser" aria-pressed="${on('à encaisser')}"><span class="tu-t">À encaisser <span class="mu">· ${C.estLiberal(company()) ? pl(enc.length, 'note', 'notes') : pl(enc.length, 'facture')}<span class="tu-ans">, toutes années</span></span></span><b class="tu-m">${m(tot)} <small>${h(base)}</small></b>
           <span class="barre-r" role="img" aria-label="${h(`${m(aEch)} ${base} à échoir, ${m(enRet)} ${base} en retard${enBloq ? `, ${m(enBloq)} ${base} bloqués par un refus d'El Fatoora` : ''}`)}">${tot > 0 ? `${aEch > 0 ? `<i style="flex:${aEch}"></i>` : ''}${enBloq ? `<i class="b" style="flex:${enBloq}"></i>` : ''}${enRet > 0 ? `<i class="r" style="flex:${enRet}"></i>` : ''}` : '<i class="vide"></i>'}</span>
           <span class="leg"><span><i></i>${m(aEch)} à échoir</span>${enBloq ? `<span><i class="b"></i>${m(enBloq)} bloqués : refus El Fatoora</span>` : ''}<span><i class="r"></i>${m(enRet)} en retard</span></span>${devises.length ? `<span class="tu-s">dont ${devises.map(d => argentLu(lfReste(d), cur(d))).join(', ')} comptés au taux de la facture ; l'écart de change se voit au paiement</span>` : ''}</button>
         <button type="button" class="tuile alerte" data-tuile="retard" aria-pressed="${on('retard')}"><span class="tu-t">En retard <span class="mu">· ${C.estLiberal(company()) ? pl(ret.length, 'note', 'notes') : pl(ret.length, 'facture')}</span></span><b class="tu-m">${m(enRet)} <small>${h(base)}</small></b>
@@ -6096,6 +6115,18 @@
         ${puces.length ? `<div class="puces-f">${puces.map(([k, n]) => `<button type="button" class="pf" data-ote="${k}" aria-label="Retirer le filtre ${h(n)}">${h(n)}${lfIc('croix', 12, 2.4)}</button>`).join('')}<button type="button" class="btn-lien" id="reset-f">Tout effacer</button></div>` : ''}`;
     }
 
+    // (Skander, 23/12/2026, « Oui pour ce dessin ») Au téléphone, une pièce tient sur une ligne : qui, quoi, combien, où ça en est.
+    // Sous son mois, le numéro se dit court (« 007 ») ; dans une recherche ou un autre tri, entier. Écrite dans la case du client
+    // (liste.css la montre au téléphone et cache les autres cases) : l'écran qui change de largeur garde ses lignes.
+    function ligneTel(d, st, r, note, etat) {
+      const m = montantDeListe(d), partie = st !== 'annulée' && r > 0.0005 && Math.abs(r - m) > 0.0005;
+      const court = String(d.number || '').replace(/^.*?(\d+)$/, '$1'), numero = d.number ? (s.sort || s.q ? d.number : court) : '';
+      const lie = d.type === 'avoir' && d.creditOf ? docById(d.creditOf) : null;
+      const quoi = [d.type === 'avoir' ? `Avoir ${numero}`.trim() : numero, note && (note.double || note.redater) ? note.texte : lie && lie.number ? `sur ${lie.number}` : d.subject || (note ? note.texte : '')].filter(Boolean).join(' · ');
+      const [mot, ton] = lfOuCaEnEst(d, st, r, note, etat);
+      return `<span class="tl-l">${pastilleClient(d.clientId)}<span class="tl-x"><b>${h(nomClientPiece(d) || '—')}</b><b class="tl-d${st === 'annulée' ? ' barre' : ''}">${lfMontant(partie ? r : m, cur(d))}</b></span><span class="tl-x tl-y"><span${note && (note.double || note.redater) ? ' class="ambre"' : ''}>${(d.attachments || []).filter(Boolean).length ? lfIc('epingle', 12) : ''}${h(quoi)}</span><span class="tl-d ${ton}">${partie ? 'reste, ' : ''}${mot}</span></span></span>`;
+    }
+
     // ── une ligne ──
     function ligne(d, dernieres) {
       const st = lfStatut(d), r = lfReste(d), num = d.number;
@@ -6112,7 +6143,7 @@
       return `<tr class="clickable${num ? '' : ' brl'}${choisie ? ' choisie' : ''}" data-id="${h(d.id)}">
         <td class="cx">${num ? `<input type="checkbox" data-x="${h(d.id)}" aria-label="Choisir ${h(num)}"${choisie ? ' checked' : ''}>` : ''}</td>
         <td class="cn"><span class="num">${num ? h(num) : 'Brouillon'}</span>${d.type === 'avoir' ? '<span class="tag">Avoir</span>' : ''}${pj.length ? `<span class="pj" role="img" aria-label="${h(pjDit)}" title="${h(pjDit)}">${lfIc('epingle', 13)}${pj.length}</span>` : ''}${note ? `<small class="${note.redater || note.double ? 'ambre' : 'mu'}">${h(note.texte)}${note.double && !enLecture('documents') ? ` · <button type="button" class="btn-lien" data-suppr-double="${h(d.id)}">Supprimer ce brouillon</button>` : ''}</small>` : ''}</td>
-        <td class="cl"><span class="cl-i">${pastilleClient(d.clientId)}<span><b>${h(nomClientPiece(d) || '—')}</b>${d.subject ? `<small>${h(d.subject)}</small>` : ''}${justifTrouve(d.attachments, s.q)}${parMontant ? `<small class="trouve">${lfIc('recherche', 12)} trouvée par son montant</small>` : ''}</span></span></td>
+        <td class="cl"><span class="cl-i">${pastilleClient(d.clientId)}<span><b>${h(nomClientPiece(d) || '—')}</b>${d.subject ? `<small>${h(d.subject)}</small>` : ''}${justifTrouve(d.attachments, s.q)}${parMontant ? `<small class="trouve">${lfIc('recherche', 12)} trouvée par son montant</small>` : ''}</span></span>${ligneTel(d, st, r, note, etat)}${ttn && num && !d.ticket && st !== 'brouillon' ? `<span class="tl-p"><span class="ttn-etat" data-forme="colonne" data-ttn="${h(d.id)}"></span></span>` : ''}${s.q ? `<span class="tl-p">${justifTrouve(d.attachments, s.q).replace('att-trouve', 'tl-trouve')}${parMontant ? `<small class="tl-trouve">${lfIc('recherche', 12)} trouvée par son montant</small>` : ''}</span>` : ''}</td>
         <td class="cd nw">${C.fmtDate(d.date)}</td>
         <td class="ech">${lfEcheance(d, st, etat)}</td>
         <td class="st">${lfEtiquette(d, st)}${lfAuLivreDe(d) ? `<small class="ok-text au-livre" data-au-livre>réglée au livre de ton cabinet le ${C.fmtDate(lfAuLivreDe(d).le)}</small>` : ''}</td>
@@ -6140,7 +6171,7 @@
       // (1.390.285, essai B n° 104) Un brouillon qui double une facture émise ne s'additionne pas à ce qui attend : il se compte à part.
       const enDouble = d => !d.number && d.type === 'facture' && d.clientId && d.date && jumelleDe(d, C.computeTotals(d, company()).netToPay);
       sorted.forEach(d => { const k = cle(d); const g = groupes[k] || (groupes[k] = { n: 0, m: 0, d: 0 }); g.n++; if (k === 'brouillons' && enDouble(d)) g.d++; else g.m += versBase(d, d.number ? montantDeListe(d) : C.computeTotals(d, company()).netToPay); });
-      const tete = k => { const g = groupes[k]; return `<tr class="mois"><td colspan="${nb - 2}"><b>${k === 'brouillons' ? 'Brouillons' : `${LF_MOIS[+k.slice(5) - 1] || ''} ${k.slice(0, 4)}`}</b> <span>${pl(g.n, 'pièce')} · ${C.money(g.m, base)}${k === 'brouillons' ? ` en attente${g.d ? ` · ${g.d} en double` : ''}` : ' nets'}</span></td><td class="cd"></td><td class="ech"></td></tr>`; };
+      const tete = k => { const g = groupes[k]; return `<tr class="mois"><td colspan="${nb - 2}"><b>${k === 'brouillons' ? 'Brouillons' : `${LF_MOIS[+k.slice(5) - 1] || ''} ${k.slice(0, 4)}`}</b> ${k === 'brouillons' ? '' : `<em class="tl-m">${lfMontant(g.m, base)}</em> `}<span>${pl(g.n, 'pièce')} · ${C.money(g.m, base)}${k === 'brouillons' ? ` en attente${g.d ? ` · ${g.d} en double` : ''}` : ' nets'}</span></td><td class="cd"></td><td class="ech"></td></tr>`; };
       const dernieres = lfDernieres();
       let dernier = null;
       const corps = paged.rows.map(d => { const k = cle(d); const t = !s.sort && k !== dernier ? tete(k) : ''; dernier = k; return t + ligne(d, dernieres); }).join('');
@@ -6171,7 +6202,7 @@
     function puces() {
       const enc = lfFiltrer(mine, s, { st: 'à encaisser', year: '', q: '' }).filter(d => d.type === 'facture');
       const ret = enc.filter(lfEchue);
-      const nb = (s.st ? 1 : 0) + (s.kind ? 1 : 0) + (s.year ? 1 : 0);
+      const nb = (s.st ? 1 : 0) + (s.kind ? 1 : 0) + (s.year ? 1 : 0) + (s.sort ? 1 : 0);
       const p = (st, n, ton, t) => `<button type="button" class="t-puce ${ton}" data-tuile="${h(st)}" aria-pressed="${s.st === st && !s.year && !s.q}">${t} <b>${n}</b></button>`;
       return `<div class="t-puces" id="lf-puces">${p('à encaisser', enc.length, 'calme', 'À encaisser')}${p('retard', ret.length, 'alerte', 'En retard')}<button type="button" class="t-puce" id="lf-tfil">${lfIc('reglages', 14)} Filtres${nb ? ` <b>${nb}</b>` : ''}</button></div>`;
     }
@@ -6182,6 +6213,7 @@
         <small>Type</small>${ch('kind', [['', 'Tout'], ['facture', lesFactures()], ['avoir', 'Avoirs']])}
         <small>Statut</small>${ch('st', Object.entries(LF_FILTRES))}
         ${years.length > 1 ? `<small>Année</small>${ch('year', [['', 'Toutes'], ...years.map(y => [y, y])])}` : ''}
+        <small>Trier par</small><div class="t-ch"><button type="button" data-tri="" aria-pressed="${!s.sort}">Mois</button>${cols.filter(c => c.val).map(c => `<button type="button" data-tri="${h(c.key)}" aria-pressed="${!!s.sort && s.sort.key === c.key}">${h(c.key === 'client' ? 'Client' : c.label)}${s.sort && s.sort.key === c.key ? (s.sort.dir === 'asc' ? ' ↑' : ' ↓') : ''}</button>`).join('')}</div>
         <button type="button" class="btn btn-primary" id="lf-voir">Voir ${pl(l.length, 'pièce')}</button></div>`;
     }
 
@@ -6193,9 +6225,9 @@
     const avoirPossible = !commercial && !lecture && data.documents.some(d => d.type === 'facture' && d.status !== 'brouillon' && d.number);
     $('#view').innerHTML = `
       <div class="page-head lf-tete" data-nouveau="facture"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>${h(NOM_LF.titre)}</span></div><h1>${h(NOM_LF.titre)}</h1><p class="sous">Ce qu'on te doit, ce qui est payé${ttn ? ', ce qui part à El Fatoora' : ''}</p></div>
-        <div class="actions">${mine.length ? `<button class="btn" id="lf-exporter" title="Le journal des ventes ou les PDF d'une période : un trimestre, l'année, ou du… au…">${lfIc('exporter', 15)} Exporter…</button>` : ''}${lecture ? `<button class="btn ${mine.length ? 'btn-primary' : ''}" id="list-abo">Voir l'abonnement</button>`
+        <div class="actions">${mine.length ? `<button class="btn" id="lf-exporter" title="Le journal des ventes ou les PDF d'une période : un trimestre, l'année, ou du… au…">${lfIc('exporter', 15)} Exporter…</button><button type="button" class="btn ico tel-seul" id="lf-plus" aria-haspopup="menu" aria-expanded="false" aria-label="Autres gestes" title="Autres gestes">${lfIc('plus', 18)}</button>` : ''}${lecture ? `<button class="btn ${mine.length ? 'btn-primary' : ''}" id="list-abo">Voir l'abonnement</button>`
           : `${avoirPossible ? `<button class="btn" id="new-avoir" title="Choisis la facture qu'il corrige">${lfIc('annuler', 15)} Nouvel avoir</button>` : ''}<button class="btn ${mine.length ? 'btn-primary' : ''}" id="new" aria-keyshortcuts="N F">${lfIc('croix', 15, 2.4)} ${h(NOM_LF.nouvelle)} <kbd aria-hidden="true">N</kbd><kbd aria-hidden="true">F</kbd></button>`}</div></div>
-      ${mine.length ? `<div class="lf" id="lf">${puces()}<div id="lf-haut"></div><div id="lf-barre"></div><div id="list-wrap"></div><div id="lf-tickets"></div>
+      ${mine.length ? `<div class="lf${s.chercher || s.q ? ' cherche-ouverte' : ''}" id="lf" data-liste="facture"><button type="button" class="btn ico" id="lf-loupe" aria-controls="lf-barre" aria-expanded="${!!(s.chercher || s.q)}" aria-label="Chercher une pièce">${lfIc('recherche', 20)}</button>${puces()}<div id="lf-haut"></div><div id="lf-barre"></div><div id="list-wrap"></div><div id="lf-tickets"></div>
         <p class="raccourcis">${lfIc('clavier', 14)} <kbd>/</kbd> chercher · <kbd>↑</kbd> <kbd>↓</kbd> passer d'une pièce à l'autre · <kbd>Entrée</kbd> l'ouvrir · <kbd>X</kbd> la choisir · <kbd>N</kbd> puis <kbd>F</kbd> ${h(NOM_LF.nouvelle.toLowerCase())}</p>
         <div id="lf-choix"></div><div id="lf-feuille" hidden></div></div>`
         : lecture ? etatVide('Réclamer l\'argent du travail fait', [`${NOM_LF.une} est la pièce officielle : elle prend son numéro au moment où tu l'émets, et ne se modifie plus ensuite. Pour corriger après coup, on fait un avoir.`,
@@ -6215,12 +6247,23 @@
     if ($('#new')) $('#new').onclick = () => navigate('#/doc/new/facture');
     if ($('#new-avoir')) $('#new-avoir').onclick = () => navigate('#/doc/new/avoir');
     if ($('#lf-exporter')) $('#lf-exporter').onclick = () => exporterFactures();
+    // (Revue du 23/12/2026, UE8) Au téléphone, l'en-tête tient sur le titre : « Exporter… » et « Nouvel avoir » dans « ⋯ ».
+    if ($('#lf-plus')) $('#lf-plus').onclick = e => { e.stopPropagation(); RowMenu.ouvrir($('#lf-plus'), [
+      { icon: 'exporter', label: 'Exporter…', hint: 'Le journal des ventes ou les PDF d\'une période', run: () => exporterFactures() },
+      ...(avoirPossible && peutEcrireDossier('documents') ? [{ icon: 'annuler', label: 'Nouvel avoir', hint: 'Choisis la facture qu\'il corrige', run: () => navigate('#/doc/new/avoir') }] : [])
+    ], { titre: NOM_LF.titre, classe: 'gestes-menu', label: 'Autres gestes' }); };
     // Une boutique qui ne vend qu'au comptoir n'a que celles-là : elles se montrent sous la page qui explique la première facture.
     if (!mine.length) {
       $('#view').insertAdjacentHTML('beforeend', '<div id="lf-tickets"></div>');
       dessinerFacturesDeTickets($('#lf-tickets'), C.facturesDeTickets(data), fdtState);
       return;
     }
+    // (Skander, 23/12/2026) Au téléphone, la recherche est derrière la loupe : elle s'ouvre prête à taper ; la refermer rend la liste entière.
+    $('#lf-loupe').onclick = () => {
+      s.chercher = !$('#lf').classList.contains('cherche-ouverte');
+      $('#lf').classList.toggle('cherche-ouverte', s.chercher); $('#lf-loupe').setAttribute('aria-expanded', String(s.chercher));
+      if (s.chercher) $('#q').focus(); else if (s.q) { s.q = ''; s.page = 1; draw(); }
+    };
 
     const resetFilters = () => { Object.assign(s, { q: '', st: '', kind: '', year: '', yearAuto: false, yearTouched: true, page: 1 }); draw(); };
     const redessiner = () => render(true);
@@ -6300,6 +6343,7 @@
         s[b.dataset.f] = b.dataset.v; if (b.dataset.f === 'year') { s.yearAuto = false; s.yearTouched = true; }
         s.page = 1; draw(); ouvrirFeuille();
       });
+      $$('[data-tri]', f).forEach(b => b.onclick = () => { s.sort = b.dataset.tri ? toggleSort(s.sort, b.dataset.tri, cols) : null; s.page = 1; draw(); ouvrirFeuille(); });
     };
 
     function brancher() {
@@ -7401,6 +7445,8 @@
       const att = accordAttendu(doc);
       return !att ? '' : att.demande ? 'Brouillon · accord demandé' : att.perimee ? 'Brouillon · accord à redemander' : 'Brouillon · accord à demander';
     };
+    // (Skander, 23/12/2026) Au téléphone, le titre d'un brouillon tient sur une ligne : la pastille ne garde que son premier mot.
+    const BROUILLON_NEUF = 'Brouillon<span class="ed-ordi"> · numéro à l\'émission</span>';
     const pastilleStatut = () => {
       if (isQ) {
         const st = stored ? effStatus(stored) : 'brouillon';
@@ -7417,7 +7463,7 @@
         return `<span class="badge ${h(st)} ed-pill">${h(C.statusLabel(st, doc.type).replace(/^./, c => c.toUpperCase()))}</span>`;
       }
       return !stored || doc.status === 'brouillon'
-        ? `<span class="badge ${charte && aboBloque(isNew) ? 'retard' : charte && ((isInv && !isNew && etatAccord()) || clos || (isInv && doc.recurringId)) ? 'partielle' : 'brouillon'} ed-pill">${charte && aboBloque(isNew) ? 'Lecture seule · abonnement' : charte && isInv && !isNew && etatAccord() ? h(etatAccord()) : charte && clos ? `Brouillon · ${h(C.closedPeriodLabel(data, stored.date).replace(/ \d{4}$/, ''))} clôturé` : charte && isInv && doc.recurringId ? 'Brouillon · préparé par le contrat' : 'Brouillon · numéro à l\'émission'}</span>`
+        ? `<span class="badge ${charte && aboBloque(isNew) ? 'retard' : charte && ((isInv && !isNew && etatAccord()) || clos || (isInv && doc.recurringId)) ? 'partielle' : 'brouillon'} ed-pill">${charte && aboBloque(isNew) ? 'Lecture seule · abonnement' : charte && isInv && !isNew && etatAccord() ? h(etatAccord()) : charte && clos ? `Brouillon · ${h(C.closedPeriodLabel(data, stored.date).replace(/ \d{4}$/, ''))} clôturé` : charte && isInv && doc.recurringId ? 'Brouillon · préparé par le contrat' : BROUILLON_NEUF}</span>`
         // (maquette « Entreprise d'essai ») La pastille d'une facture émise de l'exemple le dit.
         : charte && LF_STATUTS[effStatus(stored)] ? `<span class="badge ${h(effStatus(stored))} ed-pill">${h(LF_STATUTS[effStatus(stored)])}${effStatus(stored) === 'envoyée' && C.estDemo(data) ? ' · entreprise d\'essai' : ''}</span>`
         : statusBadge(stored).replace('class="badge ', 'class="badge ed-pill ');
@@ -7470,10 +7516,11 @@
           ${!figee && (isInv || isAv) ? `<button class="btn${aboBloque(isNew) ? '' : ' btn-primary'}" id="issue">${isInv ? 'Émettre ' + laPiece() : 'Émettre l\'avoir'}</button> ${info('ed.issue')}` : ''}
           ${menuPlus()}
         </div></div>`;
-    const teteCharte = () => `<div class="page-head ed-tete">
+    const aEmettre = !figee && (isInv || isAv); // une facture ou un avoir pas encore émis : au téléphone, son titre et son geste tiennent chacun sur une ligne
+    const teteCharte = () => `<div class="page-head ed-tete${aEmettre ? ' ed-tete-ligne' : ''}">
         ${retourListe(backTo, isQ ? 'devis' : isExtra ? 'autres pièces' : 'factures')}<div class="ed-titre">
           <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="${h(backTo)}" class="ed-retour">${isQ ? 'Devis' : isExtra ? 'Proforma, bons et contrats' : C.estLiberal(company()) ? 'Notes d\'honoraires' : 'Factures'}</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">${h(doc.number || title)}</span></div>
-          <div class="ed-h1"><h1>${h(title)}</h1>${pastilleStatut()}<span class="ed-enreg" id="ed-enreg"${isNew || figee || (conflitPiece && conflitPiece.id === doc.id) ? ' hidden' : ''}><span id="ed-enreg-i" style="display:contents">${lfIc('coche', 14, 2.6)}</span><span id="ed-enreg-t">enregistré</span></span>${isNew && !figee && bridge.brouillon(doc.type).garde() ? `<span class="ed-enreg ac-garde" id="ed-garde"${reprisDoc ? '' : ' hidden'} title="Gardé sur cet appareil : si l'onglet se ferme, la pièce se reprend.">${lfIc('nuage', 14, 2)}brouillon gardé à chaque frappe</span>` : ''}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
+          <div class="ed-h1"><h1>${h(title)}</h1>${pastilleStatut()}<span class="ed-enreg" id="ed-enreg"${isNew || figee || (conflitPiece && conflitPiece.id === doc.id) ? ' hidden' : ''}><span id="ed-enreg-i" style="display:contents">${lfIc('coche', 14, 2.6)}</span><span id="ed-enreg-t">enregistré</span></span>${isNew && !figee && bridge.brouillon(doc.type).garde() ? `<span class="ed-enreg ac-garde" id="ed-garde"${reprisDoc ? '' : ' hidden'} title="Gardé sur cet appareil : si l'onglet se ferme, la pièce se reprend.">${lfIc('nuage', 14, 2)}brouillon gardé à chaque frappe</span>` : ''}<span class="dirty-dot" id="dirty-dot" hidden>${aEmettre ? '<span class="ed-ordi">Modifications non enregistrées</span><span class="ed-tel">Brouillon non enregistré</span>' : 'Modifications non enregistrées'}</span></div>
           ${doc.recurringId && !charte ? `<div class="small muted">Générée par un contrat récurrent — <a href="#/contrat/${h(doc.recurringId)}">voir le contrat</a></div>` : ''}
         </div>
         <div class="actions">
@@ -7557,24 +7604,24 @@
       // grossi depuis. Une facture redescendue sous le plafond n'attend plus rien : elle s'émet.
       const att = !figee && isInv ? accordAttendu(doc) : null;
       if (att && att.demande) {
-        return `<div class="panel ed-geste" id="ed-geste">${net}
+        return `<div class="panel ed-geste ed-geste-ligne" id="ed-geste">${net}
           <button class="btn btn-grand" id="issue" disabled>${lfIc('cadenas', 17)}Accord demandé</button>
           <p class="ed-phrase">${att.demande.mienne ? 'Le propriétaire ou un administrateur a reçu ta demande' : `${h(att.demande.demandeur)} l'a demandé`}. Tant qu'il n'a pas répondu, ${laPiece()} reste un brouillon ; si elle grossit, l'accord sera à redemander.</p>
-          <div class="ed-deux"><button class="btn" id="save">Garder le brouillon</button></div>
+          <div class="ed-deux"><button class="btn" id="save">Garder<span class="ed-suite"> le brouillon</span></button></div>
         </div>`;
       }
       if (att) {
-        return `<div class="panel ed-geste" id="ed-geste">${net}
+        return `<div class="panel ed-geste ed-geste-ligne" id="ed-geste">${net}
           <button class="btn${aboBloque(isNew) ? '' : ' btn-primary'} btn-grand" id="issue" data-accord-a-demander="${att.geste}">${lfIc('envoi', 17)}${att.perimee ? 'Redemander l\'accord' : 'Demander l\'accord'}</button>
           <p class="ed-phrase">${att.perimee ? `Ta facture a changé depuis ta demande : ${att.geste === 'remise' ? `elle demandait une remise de ${tauxAccord(att.perimee.taux)}, elle en porte ${tauxAccord(att.taux)}` : `elle demandait ${montantAccord(att.perimee.montant)}, elle en fait ${montantAccord(att.montant)}`}.` : att.geste === 'remise' ? `Remise de ${tauxAccord(att.taux)} : au-delà de ${tauxAccord(att.seuil)}, le propriétaire ou un administrateur reçoit la demande avec la ligne en cause.` : `Au-delà de l'encours autorisé du client, le propriétaire ou un administrateur reçoit la demande avec ses chiffres.`} Tant qu'il n'a pas répondu, ${laPiece()} reste un brouillon.</p>
-          <div class="ed-deux"><button class="btn" id="save">Garder le brouillon</button></div>
+          <div class="ed-deux"><button class="btn" id="save">Garder<span class="ed-suite"> le brouillon</span></button></div>
         </div>`;
       }
       if (!figee) {
-        return `<div class="panel ed-geste" id="ed-geste">${net}
-          <button class="btn${aboBloque(isNew) ? '' : ' btn-primary'} btn-grand" id="issue">${lfIc('coche', 17, 2.4)}${isInv ? 'Émettre ' + laPiece() : 'Émettre l\'avoir'}</button> ${info('ed.issue')}
+        return `<div class="panel ed-geste ed-geste-ligne" id="ed-geste">${net}
+          <button class="btn${aboBloque(isNew) ? '' : ' btn-primary'} btn-grand" id="issue">${lfIc('coche', 17, 2.4)}Émettre<span class="ed-suite"> ${isInv ? laPiece() : 'l\'avoir'}</span></button> ${info('ed.issue')}
           <p class="ed-phrase" id="ed-phrase-geste">${isInv ? `SkanFact donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'SkanFact donne le numéro ; l\'avoir ne se modifie plus.'}</p>
-          <div class="ed-deux"><button class="btn" id="save">Garder le brouillon</button></div>
+          <div class="ed-deux"><button class="btn" id="save">Garder<span class="ed-suite"> le brouillon</span></button></div>
         </div>`;
       }
       // (maquette « mois clôturé ») Un brouillon d'un mois clôturé ne s'émet plus : on le refait à la date du jour.
@@ -9879,7 +9926,7 @@
       const pill = $('#view .ed-pill');
       if (pill && /^Brouillon( · (numéro à l'émission|pas émise|accord .+))?$/.test(pill.textContent)) {
         const e = etatAccord();
-        pill.textContent = e || 'Brouillon · numéro à l\'émission';
+        pill.innerHTML = e ? h(e) : BROUILLON_NEUF;
         pill.classList.toggle('partielle', !!e); pill.classList.toggle('brouillon', !e);
       }
     }
@@ -9992,7 +10039,7 @@
           const pill = $('#view .ed-pill');
           // (maquette « Neuve ») Tant qu'il n'y a ni client ni ligne, la pastille dit seulement « Brouillon ».
           if (pill && /^Brouillon( · (numéro à l'émission|pas émise))?$/.test(pill.textContent)) {
-            pill.textContent = bloque ? 'Brouillon · pas émise' : manque.length === 2 ? 'Brouillon' : 'Brouillon · numéro à l\'émission';
+            pill.innerHTML = bloque ? 'Brouillon · pas émise' : manque.length === 2 ? 'Brouillon' : BROUILLON_NEUF;
             pill.classList.toggle('retard', !!bloque); pill.classList.toggle('brouillon', !bloque);
           }
           ph.textContent = horsLigne ? 'Pas de réseau : l\'émission attend la connexion.' : manque.length ? `Il manque ${manque.join(' et ')}.` : bloque ? `Rien ne s'émet tant que ${bloque}.` : isInv ? `SkanFact donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'SkanFact donne le numéro ; l\'avoir ne se modifie plus.';

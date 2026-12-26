@@ -222,7 +222,18 @@ body.dark .lf .tag { color: #b9a0f5; background: color-mix(in srgb, #8a5cf2 24%,
   /* La synthèse : la tuile « À encaisser » seule ; les autres sont des puces ou des filtres. */
   .lf .tuiles, .lf .tuiles.trois { grid-template-columns: 1fr; }
   .lf .tuile:not(.large) { display: none; }
-  .lf .tuile.large { min-height: 0; }
+  /* (Revue du 23/12/2026, UE8) La première facture commençait à 685 points sur un écran de 664. La synthèse tient sur une ligne
+     (combien de factures, combien d'argent ; le retard est dans la puce), et l'en-tête sur la rangée du titre. */
+  .lf .tuile.large { min-height: 44px; padding: 8px 14px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .lf .tuile.large .tu-m { font-size: 18px; white-space: nowrap; }
+  .lf .tuile.large > :not(.tu-t, .tu-m), .lf .tuile.large .tu-ans { display: none; }
+  .lf-tete[data-nouveau="facture"] { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .lf-tete[data-nouveau="facture"] :is(.sous, .chemin), #view .lf-tete #lf-exporter { display: none; }
+  .lf-tete[data-nouveau="facture"] > .actions { display: contents; }
+  .lf-tete[data-nouveau="facture"] > .actions > .btn { grid-column: 1 / -1; }
+  #view .lf-tete > .actions > #lf-plus { grid-area: 1 / 3; }
+  .lf-tete[data-nouveau="facture"] > .actions > .guide-moi { grid-area: 1 / 2; position: static; }
+  .page-head.lf-tete[data-nouveau="facture"] > .titre { padding-inline-end: 0; }
   .lf .filtres .segment, .lf .filtres .sel, .lf .filtres .i, .lf .filtres .f-note, .lf .cherche kbd { display: none; }
   .lf .cherche { height: 44px; }
   /* Au doigt, tout se touche sur 44 points (la règle des cibles). */
@@ -237,6 +248,64 @@ body.dark .lf .tag { color: #b9a0f5; background: color-mix(in srgb, #8a5cf2 24%,
   .lf .lf-tab { background: none; border: 0; box-shadow: none; overflow: visible; }
   .lf .lf-tab:has(> table[data-sans-cartes]) { overflow-x: auto; }   /* (1.390.435) un tableau qui reste un tableau se glisse du doigt : sa dernière colonne était coupée */
   .panel.premiere { padding: 22px; }
+}
+
+/* (Skander, 23/12/2026, « Oui pour ce dessin » : la planche « Le téléphone, second dessin ») Factures au téléphone. La loupe sur la
+   rangée des vues, ce qu'on te doit sur une ligne, puis une pièce par ligne sous son mois : qui, quoi, combien, où ça en est, et
+   son menu. Les autres listes gardent leurs cartes. */
+#lf-loupe, .lf .tl-l, .lf .tl-m, .lf .tl-p { display: none; }
+@media (max-width: 760px) {
+  #lf[data-liste="facture"] { position: relative; gap: 8px; }
+  #view > .vues-page:has(~ #lf[data-liste="facture"]) { margin-bottom: 8px; }
+  #lf[data-liste="facture"] > #lf-loupe { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; align-self: flex-end; border: 1px solid var(--sb-trait); background: var(--sb-papier); color: var(--sb-encre); }
+  #lf[data-liste="facture"].cherche-ouverte > #lf-loupe { background: var(--sb-doux); color: var(--sb-doux-texte); border-color: var(--sb-sarcelle); }
+  .vues-page ~ #lf[data-liste="facture"] > #lf-loupe { position: absolute; right: 0; top: -56px; }
+  #lf[data-liste="facture"]:not(.cherche-ouverte) > #lf-barre { display: none; }
+  /* « À encaisser · 5 factures » : une phrase et son montant ; toujours un bouton de 44 points, sans prendre plus de place. */
+  #lf[data-liste="facture"] .tuile.large { min-height: 44px; margin-block: -7px; padding: 0 4px; border: 0; border-radius: 8px; background: none; box-shadow: none; }
+  #lf[data-liste="facture"] .tuile.large .tu-t { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 13.5px; }
+  #lf[data-liste="facture"] .tuile.large .tu-m { font-size: 17px; }
+  #lf[data-liste="facture"] .tuile.large[aria-pressed="true"] { box-shadow: none; }
+  #lf[data-liste="facture"] .t-puce { padding-inline: 14px; }
+  #lf[data-liste="facture"] .t-ch button { min-height: 44px; }
+  /* Le tri est dans « Filtres ». */
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > thead { display: none; }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody { gap: 0; }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr.mois { padding: 0; }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr.mois > td[colspan] { display: flex; justify-content: space-between; align-items: baseline; padding: 11px 6px 6px; font-size: 12.5px; font-weight: 600; color: var(--sb-gris); }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr.mois:first-child > td[colspan] { padding-top: 4px; }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr.mois b { font-size: 12.5px; font-weight: 600; color: inherit; }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr.mois b::first-letter { text-transform: uppercase; }
+  .lf .tl-m { display: inline; font-style: normal; font-variant-numeric: tabular-nums; }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr:not(.mois) { grid-template-columns: minmax(0, 1fr) 40px; grid-template-areas: none; gap: 0; align-items: center; min-height: 61px; padding: 0 0 0 13px;
+    border-radius: 0; border-block-width: 0 1px; border-bottom-color: var(--sb-trait); box-shadow: none; background: var(--sb-papier); }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr:not(.mois):is(:first-child, .mois + tr) { border-top-width: 1px; border-top-left-radius: 14px; border-top-right-radius: 14px; }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr:not(.mois):is(:last-child, :has(+ .mois)) { border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; box-shadow: var(--shadow); }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr:not(.mois) > td:not(.cl, .lf-act) { display: none; }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr:not(.mois) > td.cl { grid-area: 1 / 1; padding: 0; overflow: hidden; }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr:not(.mois) > td.cl::before, #lf[data-liste="facture"] td.cl > .cl-i { display: none; }
+  #lf[data-liste="facture"] table.lf-table[data-cartes] > tbody > tr:not(.mois) > td.lf-act { position: static; grid-area: 1 / 2; width: auto; padding: 0; }
+  #lf[data-liste="facture"] td.lf-act > .row-menu-btn.btn.ico { width: 48px; height: 60px; margin-inline-start: -8px; border: 0; background: none; box-shadow: none; color: var(--sb-gris-2); }
+  #lf[data-liste="facture"] td.lf-act > .row-menu-btn svg { transform: rotate(90deg); }
+  #lf[data-liste="facture"] td.lf-act > .row-menu-btn::after { content: none; }   /* il prend déjà toute la rangée : sa zone volerait le toucher des voisins */
+  .lf .tl-l { display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: 1fr 1fr; column-gap: 10px; min-height: 60px; }
+  .lf .tl-l > .av { grid-row: 1 / 3; align-self: center; width: 34px; height: 34px; border-radius: 9px; font-size: 11.5px; margin: 0; }
+  /* Chaque rangée partage sa largeur pour elle : un « à payer aujourd'hui » ne coupe pas le nom du client au-dessus de lui. */
+  .lf .tl-x { display: flex; gap: 10px; align-items: baseline; align-self: end; min-width: 0; line-height: 21px; }
+  .lf .tl-y { align-self: start; line-height: 19px; font-size: 12.5px; }
+  .lf .tl-x > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lf .tl-x > :first-child { flex: 1 1 auto; min-width: 0; }
+  .lf .tl-x > .tl-d { flex: none; max-width: 70%; }
+  .lf .tl-x > b { font-size: 14.5px; font-weight: 600; color: var(--sb-encre); }
+  .lf .tl-x > b.tl-d { font-variant-numeric: tabular-nums; }
+  .lf .tl-x > b.barre { text-decoration: line-through; color: var(--sb-gris-2); }
+  .lf .tl-y > span { color: var(--sb-gris); }
+  .lf .tl-y > :is(.rouge, .ambre, .ok-text) { font-weight: 500; }
+  .lf .tl-y > .ok-text { color: var(--success); }
+  .lf .tl-y svg { vertical-align: -2px; margin-inline-end: 4px; }
+  .lf .tl-p { display: block; padding: 0 0 8px 44px; font-size: 12.5px; }
+  .lf .tl-p:empty { display: none; }
+  .lf .tl-trouve { color: var(--sb-gris); }
 }
 
 /* (1.155.2) L'en-tête de la liste, comme celui de la pièce et de la maquette (« .haut ») : une bande sur toute la
@@ -1024,7 +1093,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .lf.rl table.rl-t:not(.rl-clients) { table-layout: auto; }
   .lf.rl table.rl-t:not(.rl-clients) col { width: auto; }
   .lf.rl table.rl-t:not(.rl-clients) tr > :is(td:nth-child(1) > strong, td:nth-child(3), td:nth-child(5), td:last-child) { white-space: nowrap; overflow-wrap: normal; }
-  .lf.rl table.rl-t:not(.rl-clients) tr > td:nth-child(2) { min-width: 96px; }
+  .lf.rl table.rl-t:not(.rl-clients) tr > td:nth-child(2) { min-width: 84px; }
   .lf.rl table.rl-t:not(.rl-clients) .level { overflow-wrap: normal; }
 }
 /* Tablette debout : le retard dit déjà l'échéance (« 30 j ») ; sa date reste sur la facture. */

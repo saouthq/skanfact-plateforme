@@ -150,7 +150,7 @@ signer » (`dessinerASigner`), les états El Fatoora en colonne (`poserEtat`, `d
 | Plusieurs pièces | La barre sombre en bas : combien, ce qui reste dû ; « Télécharger les PDF », « Relancer », « Signer », chacun avec le nombre de pièces qu'il touche ; « Ne plus rien choisir » (Échap) |
 | Le clavier | « / » cherche, ↑ ↓ passent d'une pièce à l'autre, Entrée l'ouvre, X la choisit, Échap ne choisit plus rien ; N puis F, la barre |
 | La première fois | « Réclamer l'argent du travail fait », ses deux boutons, et les étapes (écrire, émettre, signer, encaisser) |
-| Au téléphone | La recherche, la synthèse « À encaisser », deux puces (À encaisser, En retard) et « Filtres » qui ouvre une feuille (type, statut, année, « Voir N pièces ») ; chaque pièce en carte ; « ‹ Accueil » ; la facture se crée par le « + » |
+| Au téléphone | Le dessin validé le 23/12/2026 (`maquettes/telephone.html`, `telephone.md`) : la loupe, « À encaisser » sur une ligne, deux puces (À encaisser, En retard) et « Filtres » (type, statut, année, tri, « Voir N pièces ») ; une pièce par ligne ; la facture se crée par le « + » |
 
 **Ce qui s'écarte de la maquette, et pourquoi** :
 - « Relancer » sur plusieurs pièces mène à la page Relances, sur les pièces choisies seules (« Tout montrer » rend le reste ; 1.390.422) :

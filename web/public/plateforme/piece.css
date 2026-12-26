@@ -322,6 +322,44 @@
   .ed-cl-gestes { order: 3; width: 100%; }
   .ed-cl-gestes .btn { flex: 1; min-height: 44px; justify-content: center; }
 }
+/* (Skander, 23/12/2026, « Oui pour ce dessin » : docs/maquettes/telephone.html) Une facture ou un avoir pas encore émis, au téléphone :
+   « ‹ Nouvelle facture · Brouillon » sur une ligne, et au bas, toujours là, le montant, « Garder » et « Émettre » côte à côte. Un
+   montant qui prend la place des deux boutons pousse « Émettre » sous lui, à pleine largeur. Les devis et les achats gardent leur pied. */
+.ed-tel { display: none; }
+@media (max-width: 760px) {
+  .ed-ordi { display: none; }
+  .ed-tel { display: inline; }
+  .ed-tete-ligne .ed-titre { display: flex; align-items: center; min-width: 0; }
+  .ed-tete-ligne .ed-chemin { flex: none; }
+  .ed-tete-ligne .ed-chemin > a:last-of-type { width: 44px; justify-content: center; margin-inline: -14px -4px; font-size: 0; }
+  .ed-tete-ligne .ed-chemin > a:last-of-type::before { margin: 0; font-size: 26px; }
+  .ed-tete-ligne .ed-h1 { flex: 1; gap: 4px 8px; }
+  .ed-tete-ligne .ed-h1 h1 { font-size: 22px; }
+  .ed-tete-ligne .ed-h1 .ed-pill { margin-inline-start: 0; }
+  .ed-tete-ligne .ed-h1:has(> .dirty-dot:not([hidden])) > .ed-pill.brouillon { display: none; }
+  .ed-geste.ed-geste-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px 11px; }
+  .ed-geste-ligne .ed-net-tel { flex: 999 1 auto; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; font-size: 12.5px; line-height: 1.3; }
+  .ed-geste-ligne .ed-net-tel b { font-size: 20px; letter-spacing: -.02em; }
+  .ed-geste-ligne .ed-net-tel small { font-size: 12px; }
+  .ed-geste-ligne .ed-deux { flex: none; display: flex; }
+  .ed-geste.ed-geste-ligne .btn, .ed-geste.ed-geste-ligne .btn-grand { width: auto; height: 46px; padding-inline: 15px; }
+  .ed-geste-ligne .btn-grand { order: 1; flex: 1 0 auto; justify-content: center; font-size: 15px; }
+  /* « Garder » et « Émettre » : la fin de leur nom reste lue (« Garder le brouillon »), elle ne se montre plus. */
+  .ed-geste-ligne .ed-suite { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #view:has(.ed-geste-ligne), body.avec-barre #view:has(.ed-geste-ligne) { padding-bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 380px) {
+  .ed-tete-ligne .ed-h1 h1 { font-size: 19px; }
+  /* Un petit téléphone (360 et 375 points) : les gestes du haut sur une rangée, et la date entière dans sa case (« 23/12/202 »). */
+  #view .ed-tete-ligne .actions { gap: 6px; }
+  #view .ed-tete-ligne .actions .btn:not(.ico, .guide-moi) { padding-inline: 10px; }
+  #view .ed-tete-ligne .actions :is(#ed-grand, #pdf) > svg { display: none; }
+  #view .ed-entete { padding-inline: 14px; }
+  #view .ed-entete .datefield .d-txt { padding-inline: 10px 35px; }
+  .ed-tete-ligne .ed-h1 :is(.ed-pill, .dirty-dot) { font-size: 11px; padding-inline: 7px; }
+  .ed-geste-ligne .ed-net-tel b { font-size: 18px; }
+  .ed-geste.ed-geste-ligne .btn, .ed-geste.ed-geste-ligne .btn-grand { padding-inline: 12px; }
+}
 /* Au téléphone, l'en-tête garde une rangée : Aperçu, WhatsApp, PDF et ⋯, sans étirer (le geste vit au bas de l'écran). */
 @media (max-width: 760px) {
   #view .ed-tete .actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 0; }
@@ -1481,6 +1519,10 @@
 #view .ch-c .x.alerte { background: var(--sb-rouge-doux); color: var(--sb-rouge-texte); }
 #view .ch-c .x.attire { background: var(--sb-ambre-doux); color: var(--sb-ambre-texte); }
 #view .ch-c .x a { color: inherit; text-decoration: none; }
+/* L'enveloppe de la phrase et de la pastille ne compte pas à l'ordinateur (la carte les range comme avant) ; la devise y est devant la phrase. */
+#view .ch-c .ch-bas { display: contents; }
+#view .ch-c .ch-ord { font-style: normal; }
+#view .ch-c .ch-u { display: none; }
 #view .a-deux { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 #view .a-g, #view .a-d { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 #view .a-g > .panel, #view .a-d > .panel { margin: 0; }
@@ -1596,15 +1638,31 @@
   #view:has(> .a-deux) > .demo-banner { order: -1; }
   #view:has(> .a-deux) > .a-tete { order: 0; }
   #view:has(> .a-deux) > .a-deux { order: 2; display: block; }
-  #view:has(> .a-deux) > .stats.a-ch { order: 3; margin-top: 16px; }
+  #view:has(> .a-deux) > .stats.a-ch { order: 3; }
   /* (1.390.389) Le métier a commencé (une facture est partie) : « Tes premiers pas » est écrit APRÈS les chiffres, et y reste. */
   #view:has(> .a-deux) > .stats.a-ch ~ .premiers-pas { order: 4; }
   #view .a-deux .a-graph, #view .a-deux .a-d { display: none; }
-  /* (1.390.104, revue du 30/11, UXE-15) « Facturé en novembre » reste au téléphone, avant « Tu dois » : c'est ce qu'une
+  /* (1.390.104, revue du 30/11, UXE-15) « Facturé en novembre » reste au téléphone : c'est ce qu'une
      commerçante vient lire le lendemain de sa première vente. Les autres cartes restent à l'ordinateur. */
   #view .stats.a-ch > .stat.ch-c:not([data-stat="encaisser"], [data-stat="ca-mois"], [data-stat="dois"]) { display: none; }
-  #view .stats.a-ch > .stat.ch-c[data-stat="ca-mois"] { order: 1; }
-  #view .stats.a-ch > .stat.ch-c[data-stat="dois"] { order: 2; }
+  /* (Skander, 23/12/2026, « Oui pour ce dessin ») Les mêmes chiffres l'un sous l'autre, dans une carte, dans l'ordre de l'ordinateur (on te
+     doit, tu dois, facturé) : en trois cartes sur deux colonnes, la troisième passait sous les onglets. */
+  #view .stats.a-ch:has(> :is([data-stat="encaisser"], [data-stat="ca-mois"], [data-stat="dois"])) { display: block; margin-bottom: 12px; border: 1px solid var(--sb-trait); border-radius: 14px; background: var(--sb-papier); box-shadow: var(--shadow); overflow: hidden; }
+  #view:has(> .a-deux) > .stats.a-ch { margin-top: 12px; }
+  #view:has(> .a-deux) > .pp-accueil { margin-top: 0; }
+  #view .stats.a-ch > .stat.ch-c:is([data-stat="encaisser"], [data-stat="ca-mois"], [data-stat="dois"]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; min-height: 56px; padding: 9px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  #view .stats.a-ch > .stat.ch-c ~ .stat.ch-c { border-top: 1px solid var(--sb-trait); }
+  #view .ch-c .lbl { font-weight: 600; color: var(--sb-encre); }
+  #view .stats.a-ch > .stat.ch-c > .val { grid-area: 1 / 2 / 3 / 3; font-size: 18px; letter-spacing: -.02em; white-space: nowrap; }
+  #view .ch-c .ch-u { display: inline; font-style: normal; }
+  #view .ch-c .val > .ch-u { font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--sb-gris); }
+  #view .ch-c .ch-bas { display: block; font-size: 12.5px; line-height: 1.45; color: var(--sb-gris); }
+  #view .ch-c .ch-ord { display: none; }
+  #view .ch-c .sub { color: inherit; }
+  #view .ch-c .x, #view .ch-c .x:is(.alerte, .attire) { display: inline; margin: 0; padding: 0; background: none; font-size: inherit; font-weight: 500; }
+  #view .ch-c .x:not(.alerte, .attire) { color: inherit; font-weight: 400; }
+  #view .ch-c .x::before { content: '· '; color: var(--sb-gris); }
+  #view .ch-c .x a { display: inline-flex; align-items: center; min-height: 24px; }
 }
 
 /* (1.157.0) L'accueil : les bandeaux dans la charte, le commercial, le hors ligne, la bulle d'un mois, la fenêtre d'accord. */

@@ -33774,7 +33774,7 @@ V10AC1='UXE-3 : le pied du téléphone dit le montant de la carte, zéro pour un
 V10AC2='UXE-4 : la pièce rangée au journal se dit sans les mots du comptable, vente et achat'
 V10AC3='UXE-5 et UXE-8 : on crée son compte, et la vitrine ne promet pas El Fatoora'
 V10AC4='UXE-13 : sur une tablette, la frise des mois passe sur deux rangées de six'
-V10AC5='UXE-15 : au téléphone, « Facturé ce mois » reste, avant « Tu dois »'
+V10AC5='UXE-15 : au téléphone, « Facturé ce mois » reste'
 prouver 'v10 1.390.104 a : le pied du téléphone compte le timbre d une pièce vide' modules/socle/ecrans/entreprise/app-1.js \
   'C.money(sansLigne && !isQ ? 0 : isQ ||' 'C.money(isQ ||' \
   "$V10AC1"
@@ -42683,6 +42683,52 @@ prouver $'V86Y — « glisse-la ici » sur un écran qu\'on touche' modules/socl
 prouver $'V86Z — la page ne s\'efface plus sous le grand bouton de la paie' modules/personnel/styles/paie.css $'height: calc(172px + env(safe-area-inset-bottom, 0px)); z-index: 69; pointer-events: none;' $'height: 0; z-index: 69; pointer-events: none;' $'au téléphone, la page s\'efface sous le grand bouton de la paie, et le guide met son bouton sous la phrase'
 prouver $'V87A — le guide serre sa phrase à côté de son bouton' web/public/plateforme/telephone.css $'  .g-ligne { flex-wrap: wrap; }\n' $'' $'au téléphone, la page s\'efface sous le grand bouton de la paie, et le guide met son bouton sous la phrase'
 
+# Les trois écrans du téléphone que Skander a validés le 23/12/2026 (1.390.436).
+# Groupe 5 : le téléphone (UE8, UE9, UE15, UE21).
+prouver $'V89Y — Factures au téléphone : le « ⋯ » d\'une ligne vole le toucher de sa voisine' web/public/plateforme/liste.css $'  #lf[data-liste="facture"] td.lf-act > .row-menu-btn::after { content: none; }' $'' $'chaque bouton répond sur la hauteur d\'un doigt, et la zone de l\'un ne couvre pas l\'autre'
+prouver $'V87B — « Photo d\'un achat » absente de « + » au téléphone' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (matchMedia(\'(max-width: 760px)\').matches && !cles.includes(\'photo\')' $'if (false && !cles.includes(\'photo\')' $'« Photo d\'un achat » est toujours dans « + » au téléphone, en premier ; à l\'ordinateur la dépense reste'
+prouver $'V87C — la synthèse des factures prend une carte entière au téléphone' web/public/plateforme/liste.css \
+  $'  .lf .tuile.large > :not(.tu-t, .tu-m), .lf .tuile.large .tu-ans { display: none; }\n' $'' $'« Factures » : la première facture se voit sans défiler, les outils tiennent sur la rangée du titre'
+prouver $'V87D — « Exporter… » et « Guide-moi » prennent une rangée au-dessus des factures' web/public/plateforme/liste.css \
+  $'  .lf-tete[data-nouveau="facture"] { display: grid; grid-template-columns' $'  .lf-tete[data-nouveau="facture"] { display: block; grid-template-columns' $'« Factures » : la première facture se voit sans défiler, les outils tiennent sur la rangée du titre'
+prouver $'V87E — « Guide-moi » prend toute la largeur de l\'accueil au téléphone' web/public/plateforme/telephone.css \
+  $'  .page-head:is(.a-tete, .lf-tete) .guide-moi { position: absolute; top: 0; right: 0; width: 44px;' $'  .page-head:is(.zz-tete, .lf-tete) .guide-moi { position: absolute; top: 0; right: 0; width: 44px;' $'l\'accueil garde « Guide-moi » en dessin seul, à côté du bonjour'
+# Le téléphone tel que dessiné (« Oui pour ce dessin », 23/12/2026). Factures.
+prouver $'V87F — une facture payée en partie dit son net, pas son reste' modules/socle/ecrans/entreprise/app-1.js \
+  $'lfMontant(partie ? r : m, cur(d))' $'lfMontant(m, cur(d))' $'Factures : une pièce par ligne, qui, quoi, combien, où ça en est'
+prouver $'V87G — une facture en retard dit « dans -8 jours »' modules/socle/ecrans/entreprise/app-1.js \
+  $'return j < 0 ? [`${pl(-j, \'jour\')} de retard`, \'rouge\'] : j === 0' $'return j === 0' $'Factures : une pièce par ligne, qui, quoi, combien, où ça en est'
+prouver $'V87H — un nom de client trop long pousse le montant hors de l\'écran' web/public/plateforme/liste.css \
+  $'.lf .tl-x > :first-child { flex: 1 1 auto; min-width: 0; }' $'.lf .tl-x > :first-child { flex: none; }' $'Factures : une pièce par ligne, qui, quoi, combien, où ça en est'
+prouver $'V87I — la recherche refermée garde son filtre' modules/socle/ecrans/entreprise/app-1.js \
+  $'else if (s.q) { s.q = \'\'; s.page = 1; draw(); }' $'' $'Factures : la recherche derrière la loupe, le tri dans « Filtres », rien ne disparaît'
+prouver $'V87J — le tri a disparu du téléphone' modules/socle/ecrans/entreprise/app-1.js \
+  $'$$(\'[data-tri]\', f).forEach(b => b.onclick = () => { s.sort = b.dataset.tri ? toggleSort(s.sort, b.dataset.tri, cols) : null;' $'$$(\'[data-tri]\', f).forEach(b => b.onclick = () => { s.sort = null;' $'Factures : la recherche derrière la loupe, le tri dans « Filtres », rien ne disparaît'
+prouver $'V87K — la loupe du téléphone paraît à l\'ordinateur' web/public/plateforme/liste.css \
+  $'#lf-loupe, .lf .tl-l, .lf .tl-m, .lf .tl-p { display: none; }' $'.lf .tl-l, .lf .tl-m, .lf .tl-p { display: none; }' $'Factures : vide au téléphone, et l\'ordinateur ne bouge pas'
+# L'Accueil.
+prouver $'V87L — les chiffres de l\'accueil en trois cartes, la troisième sous les onglets' web/public/plateforme/piece.css \
+  $'[data-stat="dois"])) { display: block; margin-bottom: 12px;' $'[data-stat="dois"])) { display: grid; margin-bottom: 12px;' $'l\'Accueil : les mêmes chiffres, l\'un sous l\'autre, dans une carte'
+prouver $'V87M — la devise se lit deux fois à l\'ordinateur' web/public/plateforme/piece.css \
+  $'#view .ch-c .ch-u { display: none; }\n' $'' $'l\'Accueil à l\'ordinateur : les quatre cartes d\'avant, mot pour mot'
+prouver $'V87N — « DT · 5 factures dont » après le chiffre, au téléphone' web/public/plateforme/piece.css \
+  $'  #view .ch-c .ch-ord { display: none; }\n' $'' $'l\'Accueil : les mêmes chiffres, l\'un sous l\'autre, dans une carte'
+# Nouvelle facture.
+prouver $'V87O — le pied d\'une facture reprend trois rangées' web/public/plateforme/piece.css \
+  $'.ed-geste.ed-geste-ligne { display: flex; flex-wrap: wrap;' $'.ed-geste.ed-geste-ligne { display: grid;' $'Nouvelle facture : le titre sur une ligne, et au bas, toujours là, le montant, « Garder » et « Émettre »'
+prouver $'V87P — le pied d\'une facture neuve n\'est pas là' modules/socle/ecrans/entreprise/app-1.js \
+  $'ed-geste-ligne" id="ed-geste">${net}\n          <button class="btn${aboBloque(isNew) ? \'\' : \' btn-primary\'} btn-grand" id="issue">' $'ed-geste-ligne" id="ed-geste" style="${isNew ? \'display:none\' : \'\'}">${net}\n          <button class="btn${aboBloque(isNew) ? \'\' : \' btn-primary\'} btn-grand" id="issue">' $'Nouvelle facture : le titre sur une ligne, et au bas, toujours là, le montant, « Garder » et « Émettre »'
+prouver $'V87Q — « Garder » sans dire quoi à une oreille' web/public/plateforme/piece.css \
+  $'.ed-geste-ligne .ed-suite { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }' $'.ed-geste-ligne .ed-suite { display: none; }' $'Nouvelle facture : le titre sur une ligne, et au bas, toujours là, le montant, « Garder » et « Émettre »'
+prouver $'V87R — le retour prend une ligne au-dessus du titre' web/public/plateforme/piece.css \
+  $'.ed-tete-ligne .ed-titre { display: flex; align-items: center; min-width: 0; }' $'.ed-tete-ligne .ed-titre { min-width: 0; }' $'Nouvelle facture : le titre sur une ligne, et au bas, toujours là, le montant, « Garder » et « Émettre »'
+prouver $'V87S — un grand montant sort de l\'écran' web/public/plateforme/piece.css \
+  $'flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px 11px;' $'flex-wrap: nowrap; align-items: center; gap: 8px; padding: 10px 14px 11px;' $'Nouvelle facture : un montant à sept chiffres pousse « Émettre » dessous, rien ne se coupe ; l\'avoir et le brouillon rouvert suivent, le devis garde son pied'
+prouver $'V87T — à 375 points, l\'année de la date se coupe (« 23/12/202 »)' web/public/plateforme/piece.css \
+  $'  #view .ed-entete .datefield .d-txt { padding-inline: 10px 35px; }\n' $'' $'Nouvelle facture : le titre sur une ligne, et au bas, toujours là, le montant, « Garder » et « Émettre »'
+prouver $'V87U — « À encaisser · 5 factures » coupé en deux colonnes au plus petit téléphone' web/public/plateforme/liste.css \
+  $'.tu-t { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 13.5px; }' $'.tu-t { font-weight: 400; font-size: 13.5px; }' $'Factures : une pièce par ligne, qui, quoi, combien, où ça en est'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

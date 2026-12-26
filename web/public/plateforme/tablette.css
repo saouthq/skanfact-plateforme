@@ -160,6 +160,8 @@
   #view :is(.page-head, .msg-tete) .guide-moi { width: 44px; height: 40px; min-height: 40px; padding: 0; justify-content: center; }
   #view :is(.page-head, .msg-tete) .guide-moi span { display: none; }
   .cab-page { gap: 10px; }
+  /* La recherche et les vues d'une liste sur une rangée, même dans une police plus large. */
+  .lf .filtres .cherche { flex-basis: 150px; min-width: 150px; }
 
   /* La messagerie prend toute la hauteur (messagerie.js) : la marque et le titre se resserrent, les raccourcis d'un clavier se taisent. */
   .msg-page { gap: 8px; }

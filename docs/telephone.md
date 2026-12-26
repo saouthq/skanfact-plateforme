@@ -6,6 +6,27 @@ barre du haut et son « Menu », la taille du doigt, les lignes d'une pièce, le
 tactile (`pointer: coarse`). Ce que l'écran doit porter pour elles passe par les adaptations de la v10
 (`web/v10/telephone.txt`, `petit-ecran.txt`, `telephone-commercant.txt`).
 
+## Le dessin validé le 23/12/2026
+
+Skander a vu trois écrans dessinés à côté des vrais, mêmes chiffres, même taille : « Oui pour ce dessin »
+(`docs/maquettes/telephone.html`). Il fait foi pour ces trois écrans, au téléphone seulement (760 points et moins).
+
+- **Factures.** L'en-tête tient sur le titre : « Guide-moi » en dessin, « ⋯ » (« Exporter… », « Nouvel avoir »). La recherche est
+  derrière la loupe, sur la rangée des vues ; la refermer rend la liste entière. « À encaisser · 5 factures » est une phrase et son
+  montant. Puis une pièce par ligne de 61 points, sous son mois : le client, le numéro court et l'objet, le montant (ce qui reste
+  dû quand elle est payée en partie), où ça en est (« 8 jours de retard », « dans 19 jours », « payée », « à émettre »), et son menu
+  ⋮. Dans une recherche ou un autre tri, le numéro s'écrit en entier. Le tri est dans « Filtres ». Un brouillon en double ou à redater
+  le dit à la place de son objet. Les autres listes (devis, clients, achats, fournisseurs) gardent leurs cartes.
+  Au plus petit téléphone (320 points), « À encaisser · 5 factures » reste sur une ligne ; quand la place manque, c'est la phrase qui se coupe,
+  jamais le montant (1.390.436).
+- **L'Accueil.** « Guide-moi » en dessin à côté du bonjour ; les lignes « À faire » ; puis les mêmes trois chiffres (on te doit, tu dois,
+  facturé), l'un sous l'autre dans une carte : le nom, sa phrase dessous, le chiffre et sa devise à droite. Aucun chiffre nouveau.
+- **Nouvelle facture** (et tout brouillon de facture ou d'avoir, rouvert compris). « ‹ », le titre et la pastille sur une ligne ; les mêmes
+  gestes en haut (Guide-moi, annuler, Aperçu, PDF, ⋯) ; les mêmes champs, dans le même ordre ; au bas, toujours là, le montant,
+  « Garder » et « Émettre » côte à côte. Pendant qu'on tape, le pied s'efface, comme avant. Un montant qui prend toute la place pousse
+  « Émettre » sous lui, à pleine largeur. Une oreille entend toujours « Garder le brouillon » et « Émettre la facture ». Les devis, les
+  achats et les pièces émises gardent leur pied.
+
 ## Le lot téléphone (06/10/2026)
 
 Le parcours d'un commerçant tunisien, au téléphone (390 × 844, au doigt), sur le serveur d'essai, avec un compte
