@@ -4,6 +4,8 @@
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   const h = C.escapeHtml;
+  // Une adresse e-mail qui va à la ligne se coupe à son « @ », à un point ou à un tiret, jamais au milieu d'un mot.
+  const hAdr = s => h(s).replace(/[@._-](?=\w)/g, '$&<wbr>');
 
   // La touche de raccourci porte deux noms selon la machine. L'application écrivait tantôt « Cmd+K »,
   // tantôt « Cmd/Ctrl+K » : le premier est faux sur Windows, le second demande à l'utilisateur de
@@ -7123,7 +7125,7 @@
       // (1.165.0, revue des écarts 1.162.0, maquette « Affaire d'une facture émise ») Émise, la pièce ne change plus ;
       // l'affaire, si : elle ne s'imprime pas et ne touche ni un montant ni une écriture. Le résumé la dit, avec son lien.
       return `<dl class="lecture-piece" id="lecture-piece">
-        ${ligne('Client', doc.clientId ? `<a href="#/client/${h(doc.clientId)}">${h(clientName(doc.clientId))}</a>${charte && (clientById(doc.clientId) || {}).email ? ` · ${h(clientById(doc.clientId).email)}` : ''}` : doc.passage ? `${h(nomClientPiece(doc))} <span class="muted">· client de passage</span>` : '—')}
+        ${ligne('Client', doc.clientId ? `<a href="#/client/${h(doc.clientId)}">${h(clientName(doc.clientId))}</a>${charte && (clientById(doc.clientId) || {}).email ? ` · <span class="lp-adr">${hAdr(clientById(doc.clientId).email)}</span>` : ''}` : doc.passage ? `${h(nomClientPiece(doc))} <span class="muted">· client de passage</span>` : '—')}
         ${fi ? ligne('Facture corrigée', `<a href="#/doc/${h(fi.id)}">${h(fi.number)}</a>${doc.creditReason ? ` · ${h(doc.creditReason)}` : ''}`) : ''}
         ${isAv && stockDeLAvoir(doc, true) ? ligne('Stock', stockDeLAvoir(doc, true)) : ''}
         ${ligne('Date', `${C.fmtDate(doc.date)}${isInv && doc.dueDate ? ` · échéance le ${C.fmtDate(doc.dueDate)}${retard ? ` <span class="lp-retard">en retard de ${pl(retard, 'jour')}</span>` : ''}` : ''}`)}
@@ -7726,7 +7728,7 @@
         { t: 'El Fatoora', fait: e === 'acceptee', alerte: e === 'refusee' || e === 'retenue',
           d: C.estDemo(data) ? 'jamais : entreprise d\'essai' : e === 'acceptee' ? `acceptée${ttn.reference ? ` · ${h(ttn.reference)}` : ''}` : e === 'refusee' ? 'refusée : le motif est dans « Fichier pour El Fatoora »' : e === 'retenue' ? 'retenue : à reprendre' : e === 'deposee' ? 'déposée, en attente' : e === 'a_envoyer' || e === 'signee' ? 'en route' : 'partira après la signature' },
         ]),
-        { t: 'Envoyée', k: 'envoyee', fait: !!dernier, d: dernier ? `<span${dernier.to ? ` title="envoyée à ${h(dernier.to)}"` : ''}>${dernier.date ? lfJm(dernier.date) : ''}${dernier.canal === 'whatsapp' ? ' · par WhatsApp' : ''}</span>` : `<span class="ed-fr-adr" title="${h(cl.email || '')}">à ${h(cl.email || 'ton client')}</span>`,
+        { t: 'Envoyée', k: 'envoyee', fait: !!dernier, d: dernier ? `<span${dernier.to ? ` title="envoyée à ${h(dernier.to)}"` : ''}>${dernier.date ? lfJm(dernier.date) : ''}${dernier.canal === 'whatsapp' ? ' · par WhatsApp' : ''}</span>` : `<span class="ed-fr-adr" title="${h(cl.email || '')}">à ${cl.email ? hAdr(cl.email) : 'ton client'}</span>`,
           g: dernier ? '' : '<button type="button" class="btn btn-sm" data-frise="email">Envoyer</button>' },
         { t: annuleeF ? 'Annulée' : !paye && recu > 0.0005 ? 'Payée en partie' : 'Payée', fait: !!paye && !annuleeF, alerte: annuleeF, partiel: !paye && recu > 0.0005, d: annuleeF ? `${b && b.credits.length ? `par ${b.credits.map(a => h(a.number)).join(', ')}` : 'plus rien n\'est dû'}${b && b.remaining < -0.0005 ? ` · ${argentLu(-b.remaining, cur)} à rendre` : ''}` : b && b.remaining < -0.0005 ? `${argentLu(-b.remaining, cur)} à son crédit` : paye && effetEnAttente(doc) ? `${parEffet(effetEnAttente(doc))} · à la banque <span class="nw">le ${lfJmA(effetEnAttente(doc).date)}</span>` : paye ? 'plus rien n\'est dû' : recu > 0.0005 ? `${C.money(recu, null, C.decimalsFor(cur))} sur ${argentLu(duApresAvoirs, cur)}` : b && b.credited > 0.0005 ? `rien de reçu · reste ${argentLu(b.remaining, cur)}` : `rien de reçu${doc.dueDate ? ` · échéance ${lfJm(doc.dueDate)}` : ''}` },
       ];
@@ -9502,7 +9504,7 @@
     creditCombo = bindCombo($('[data-combo=creditOf]', head), { items: invoiceItems(), placeholder: '— Facture concernée —' });
     function affaireLue() {
       const pr = doc.projectId ? projectById(doc.projectId) : null;
-      return `<span id="lp-aff-v">${pr ? `<b>${h(pr.name)}</b>` : '<span class="muted">Aucune</span>'}</span> · <button type="button" class="lien-fl" id="lp-aff-b" data-etq="affaire" aria-haspopup="dialog" aria-expanded="false">${pr ? 'Changer' : 'Ranger dans une affaire'}</button><small class="muted"> · ne s'imprime pas</small>`;
+      return `<span id="lp-aff-v">${pr ? `<b>${h(pr.name)}</b>` : '<span class="muted">Aucune</span>'}</span><span class="lp-sep"> · </span><button type="button" class="lien-fl" id="lp-aff-b" data-etq="affaire" aria-haspopup="dialog" aria-expanded="false">${pr ? 'Changer' : 'Ranger dans une affaire'}</button><small class="muted"><span class="lp-sep"> · </span>ne s'imprime pas</small>`;
     }
     // Son lien ouvre la bulle de l'étiquette « Affaire » (la même qu'au brouillon) ; posé quand les étiquettes existent.
     let lierAffaireLue = () => {};
@@ -22451,7 +22453,7 @@
     const affaireAchatLue = () => {
       const pr = p.projectId ? projectById(p.projectId) : null;
       return `${pr ? `<a href="#/affaire/${h(pr.id)}">${h(pr.name)}</a>` : '<span class="muted">Aucune</span>'}${clos ? ''
-        : ` · <button type="button" class="lien-fl" id="lp-aff-b">${pr ? 'Changer' : 'Ranger dans une affaire'}</button>`}`;
+        : `<span class="lp-sep"> · </span><button type="button" class="lien-fl" id="lp-aff-b">${pr ? 'Changer' : 'Ranger dans une affaire'}</button>`}`;
     };
     $('#view').innerHTML = `
       <div class="page-head ed-tete">
@@ -22461,7 +22463,7 @@
           ${isNew || String(stored.number || '').trim() ? '' : `<div class="small muted"><span title="${h('Sa référence dans les écritures et chez ton comptable')}">réf. ${h(C.referenceAchat(stored, data))}</span></div>`}
         </div>
         <div class="actions">
-          ${lecture && !clos ? `<button class="btn" id="ac-modifier" title="Rouvrir le formulaire de la pièce">${lfIc('modifier', 16)}Modifier la pièce</button>` : enModif ? `<button class="btn" id="ac-resume" title="Revenir au résumé de la pièce">${lfIc('pages', 16)}Voir le résumé</button>` : ''}
+          ${lecture && !clos ? `<button class="btn" id="ac-modifier" title="Rouvrir le formulaire de la pièce" aria-label="Modifier la pièce">${lfIc('modifier', 16)}<span>Modifier<span class="large-seul"> la pièce</span></span></button>` : enModif ? `<button class="btn" id="ac-resume" title="Revenir au résumé de la pièce">${lfIc('pages', 16)}Voir le résumé</button>` : ''}
           ${clos || lecture ? '' : `<button type="button" class="btn ico" id="ac-annuler" title="Annuler la dernière modification (Ctrl Z)" aria-label="Annuler la dernière modification"${attendChoix ? ' hidden' : ''} disabled>${lfIc('defaire', 17)}</button>`}
           ${bridge.piecesJointes === false ? '' : `<button class="btn" id="attach-top" title="Joindre la photo ou le PDF de la pièce"${attendChoix ? ' hidden' : ''}>${lfIc('oeil', 16)}Justificatif</button>`}
           <div class="more"${attendChoix ? ' hidden' : ''}><button class="btn ico" id="more-btn" aria-label="Tous les gestes de la pièce" title="Tous les gestes de la pièce">${lfIc('plus', 18)}</button><div class="more-list" id="more-list" hidden>
@@ -25274,8 +25276,8 @@
           <div class="mg-legende"><span><i class="p"></i>mois gagnant</span><span><i class="n"></i>mois perdant</span><span><i class="l"></i>cumul depuis janvier</span></div>
           <div class="mg-graphe-b">${grapheMois(mm, cur)}</div>
           <div class="lf-tab scroll-x"><table class="list lf-table mg-table mg-mois-t" data-sans-cartes><thead><tr><th>Mois</th><th class="r">Chiffre d'affaires HT</th><th class="r">Marge sur coûts variables</th><th class="r">Charges fixes</th><th class="r">Résultat du mois</th><th class="r">Cumul</th></tr></thead><tbody>
-            ${mm.mois.map(x => x.commence || x.revenue || Math.abs(x.result) >= 0.0005 ? `<tr${mm.depuis && mm.depuis.mois === x.mois ? ' class="mg-depuis"' : ''}><th scope="row">${h(x.label)}</th><td class="r">${lfMontant(x.revenue, cur)}</td><td class="r">${lfMontant(x.marginOnVariable, cur)}</td><td class="r">${lfMontant(x.fixed, cur)}</td>
-              <td class="r m${x.result < 0 ? ' rouge' : ''}">${lfMontant(x.result, cur)}</td><td class="r${x.cumul < 0 ? ' rouge' : ' vert'}">${lfMontant(x.cumul, cur)}</td></tr>`
+            ${mm.mois.map(x => x.commence || x.revenue || Math.abs(x.result) >= 0.0005 ? `<tr${mm.depuis && mm.depuis.mois === x.mois ? ' class="mg-depuis"' : ''}><th scope="row">${h(x.label)}</th><td class="r" data-l="Chiffre d'affaires HT">${lfMontant(x.revenue, cur)}</td><td class="r" data-l="Marge sur coûts variables">${lfMontant(x.marginOnVariable, cur)}</td><td class="r" data-l="Charges fixes">${lfMontant(x.fixed, cur)}</td>
+              <td class="r m${x.result < 0 ? ' rouge' : ''}" data-l="Résultat du mois">${lfMontant(x.result, cur)}</td><td class="r${x.cumul < 0 ? ' rouge' : ' vert'}" data-l="Cumul">${lfMontant(x.cumul, cur)}</td></tr>`
               : `<tr class="mu"><th scope="row">${h(x.label)}</th><td class="r" colspan="5">pas encore commencé</td></tr>`).join('')}
           </tbody></table></div>
           ${Math.abs(mm.ecart) >= 0.0005 ? `<p class="small mu">Chaque mois s'arrondit au millime : la somme des mois fait ${h(C.money(Math.abs(mm.ecart), cur))} ${mm.ecart > 0 ? 'de plus' : 'de moins'} que le résultat de l'année.</p>` : ''}</div>`);
@@ -25493,7 +25495,9 @@
   function grapheMois(mm, cur) {
     const vus = mm.mois.filter(x => x.commence);
     if (!vus.length) return '';
-    const W = 940, H = 280, g = 64, d = 16, haut = 22, bas = 30;
+    // (1.390.439, constat 36) Au téléphone, le dessin se fait à la taille du téléphone : celui de l'ordinateur, réduit à 330 points, écrivait
+    // ses mois et ses montants en lettres de quatre points.
+    const petit = auTelephone(), [W, H, g, d] = petit ? [350, 230, 40, 6] : [940, 280, 64, 16], haut = 22, bas = 30;
     const vals = vus.flatMap(x => [x.result, x.cumul]).concat([0]);
     const pasGrille = v => { const p = Math.pow(10, Math.floor(Math.log10(v || 1))); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => v / k <= 5) || 10 * p; };
     const etendue = Math.max(...vals) - Math.min(...vals) || 1, pg = pasGrille(etendue);
@@ -25503,7 +25507,7 @@
     const court = v => { const a = Math.abs(v); const t = a >= 1000 ? `${String(Math.round(a / 100) / 10).replace('.', ',')} k` : String(Math.round(a)); return (v < 0 ? '−' : '') + t; };
     let s = `<svg class="mg-graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="${h(`Résultat de chaque mois et cumul de l'année ; cumul à ce jour ${C.money(vus[vus.length - 1].cumul, cur)}`)}">`;
     for (let v = min; v <= max + 0.0001; v += pg) s += `<line x1="${g}" x2="${W - d}" y1="${y(v)}" y2="${y(v)}" class="${Math.abs(v) < 0.0001 ? 'zero' : 'grille'}"/><text x="${g - 8}" y="${y(v) + 4}" text-anchor="end">${Math.abs(v) < 0.0001 ? '0' : court(v)}</text>`;
-    const ABR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    const ABR = petit ? [...'JFMAMJJASOND'] : ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     mm.mois.forEach((m, i) => { s += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle">${ABR[i]}</text>`; });
     mm.mois.forEach((m, i) => {
       if (!m.commence) { s += `<rect x="${x(i) - pas * .3}" y="${y(0) - 1}" width="${pas * .6}" height="2" class="vide"/>`; return; }
@@ -25513,9 +25517,10 @@
     const pts = vus.map(m => [x(m.mois - 1), y(m.cumul)]);
     s += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" class="courbe"/>`;
     pts.forEach((p, i) => { s += `<circle cx="${p[0]}" cy="${p[1]}" r="${i === pts.length - 1 ? 4.5 : 3.5}" class="pt${i === pts.length - 1 ? ' dernier' : ''}"/>`; });
-    if (mm.depuis) { const xd = x(mm.depuis.mois - 1); s += `<line x1="${xd}" x2="${xd}" y1="${haut - 6}" y2="${H - bas}" class="depuis"/><text x="${xd + 6}" y="${haut + 2}" class="etiq">rentable depuis ${h(mm.depuis.label)}</text>`; }
-    const der = pts[pts.length - 1], dm = vus[vus.length - 1];
-    s += `<text x="${der[0] - 8}" y="${der[1] + (dm.cumul < 0 ? 18 : -10)}" text-anchor="end" class="etiq">cumul ${h(C.money(dm.cumul, cur))}</text>`;
+    if (mm.depuis) { const xd = x(mm.depuis.mois - 1); s += `<line x1="${xd}" x2="${xd}" y1="${haut - 6}" y2="${H - bas}" class="depuis"/><text x="${xd + (xd > W * .6 ? -6 : 6)}" y="${haut - 8}"${xd > W * .6 ? ' text-anchor="end"' : ''} class="etiq">rentable depuis ${h(mm.depuis.label)}</text>`; }
+    // Le cumul s'écrit du côté où il tient : à gauche de son point, ou à droite tant que l'année commence.
+    const der = pts[pts.length - 1], dm = vus[vus.length - 1], droite = der[0] < W * .45;
+    s += `<text x="${der[0] + (droite ? 8 : -8)}" y="${der[1] + (dm.cumul < 0 ? 18 : -10)}"${droite ? '' : ' text-anchor="end"'} class="etiq">cumul ${h(C.money(dm.cumul, cur))}</text>`;
     mm.mois.forEach((m, i) => { s += `<rect x="${g + pas * i}" y="${haut}" width="${pas}" height="${H - haut - bas}" class="cible"><title>${h(m.commence ? `${m.label} : chiffre d'affaires ${C.money(m.revenue, cur)}, résultat du mois ${C.money(m.result, cur)}, cumul ${C.money(m.cumul, cur)}` : `${m.label} : pas encore commencé`)}</title></rect>`; });
     return `${s}</svg>`;
   }

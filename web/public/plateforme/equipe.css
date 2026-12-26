@@ -37,8 +37,11 @@
 .eqp-envois { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .eqp-envois > .btn { text-decoration: none; }
 
-@media (max-width: 720px) {
-  .eqp-ligne { grid-template-columns: 36px minmax(0, 1fr) 7rem; }
+/* (1.390.439, constat 34) La ligne se replie selon la place de son CADRE, pas de la fenêtre : à la tablette, le menu et les rubriques des
+   Réglages en prennent plus de la moitié, et le nom se cassait lettre à lettre à côté d'une grande place vide. */
+.eqp-liste { container-type: inline-size; }
+@container (max-width: 640px) {
+  .eqp-ligne { grid-template-columns: 36px minmax(0, 1fr) auto; }
   .eqp-roles, .eqp-roles:has(+ span:empty) { grid-column: 2 / -1; grid-row: 2; justify-content: flex-start; }
-  .eqp-lien { flex-direction: column; }
 }
+@media (max-width: 720px) { .eqp-lien { flex-direction: column; } }

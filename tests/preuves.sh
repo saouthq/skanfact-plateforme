@@ -42520,10 +42520,10 @@ prouver $'V81H — le bandeau de l\'exemple élargit la caisse' web/public/v10/s
 prouver $'V81I — une carte de l\'aide plus large qu\'un petit écran' web/public/v10/style.css $'minmax(min(300px, 100%), 1fr)); gap: 10px; }' $'minmax(300px, 1fr)); gap: 10px; }' $'les pages du Cabinet, au téléphone'
 prouver $'V81J — la recherche des Réglages plus large qu\'un petit écran' web/public/v10/style.css $'.set-search input[type=search] { min-width: min(320px, 100%);' $'.set-search input[type=search] { min-width: 320px;' $'les pages du Cabinet, au téléphone'
 prouver $'V81K — les comptes du guide sortent de leur carte' web/public/v10/style.css $'@media (max-width: 400px) { .g-hero .g-hero-mesure { gap: 14px; } .g-chiffres { min-width: 0; flex: 1 1 0; } }' $'' $'les pages du Cabinet, au téléphone'
-prouver $'V81L — l\'adresse où part la facture coupée au téléphone' web/public/plateforme/piece.css $'@media (max-width: 760px) { .ed-frise .ed-fr-txt .ed-fr-adr { overflow: visible; white-space: normal; overflow-wrap: anywhere; } }' $'' $'les pages de l\'entreprise, au téléphone'
+prouver $'V81L — l\'adresse où part la facture coupée au téléphone' web/public/plateforme/piece.css $'.ed-frise .ed-fr-txt .ed-fr-adr { overflow: visible; white-space: normal; overflow-wrap: break-word; }' $'' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81M — « Enregistrer un règlement » sort de la carte d\'un achat' web/public/plateforme/piece.css $'@media (max-width: 760px) { .buy-editor .ac-bloc-t { flex-wrap: wrap; } }' $'' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81N — « Rattacher à un achat » élargit la dépense' web/public/plateforme/telephone.css $'min-height: 44px; min-width: 44px; white-space: normal; text-align: start; }' $'min-height: 44px; min-width: 44px; }' $'les pages de l\'entreprise, au téléphone'
-prouver $'V81O — le nom du client d\'un devis sort de sa demi-carte' web/public/plateforme/telephone.css $'@media (max-width: 360px) { table.list.ld-table[data-cartes] > tbody > tr:not(.mois) > td.cl { grid-column: 1 / -1; order: 0; } }' $'' $'les pages de l\'entreprise, au téléphone'
+prouver $'V81O — le nom du client d\'un devis sort de sa demi-carte' web/public/plateforme/telephone.css $'grid-template-areas: "num num" "cl cl" "st net" "date ech" "suite suite"; gap: 6px 12px;' $'grid-template-areas: "num num" "cl net" "st st" "date ech" "suite suite"; gap: 6px 12px;' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81P — le titre d\'un client élargit sa fiche' web/public/plateforme/liste.css $'.lf-tete .titre { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px;' $'.lf-tete .titre { display: grid; gap: 1px;' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81Q — les sept jours du pointage élargissent la Paie' modules/personnel/styles/paie-maquette.css $'  .pm .ptj-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));' $'  .pm .ptj-nav { display: grid; grid-template-columns: repeat(7, minmax(48px, 1fr));' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81R — un geste long de la paie du Cabinet sort de l\'écran' web/public/plateforme/telephone.css $'  .ctrl-geste > .btn, .g-prochain > .btn { max-width: 100%; height: auto; white-space: normal; }' $'' $'les pages du Cabinet, au téléphone'
@@ -42976,6 +42976,86 @@ prouver $'V91U — un clic sur une ligne du brouillard ne montre rien' modules/s
   $'Consulter se relit en revenant sur la fenêtre'
 prouver $'V90B — une facture demande deux fois son état El Fatoora' web/public/plateforme/pont.js $'const manquent = [...new Set(ids)].filter(' $'const manquent = ids.filter(' $'chaque facture émise dit où en est son fichier El Fatoora, en un appel pour la page, sans rien pousser'
 prouver $'V90C — au téléphone, la liste de tri de la console sort de sa carte' web/console/src/console.css $'  .c-tri { max-width: 100%; }\n  .c-tri .c-select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }\n' $'  .c-tri .c-select { flex: none; min-width: 300px; }\n' $'en clair et en sombre, à l\'ordinateur et au téléphone : l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
+# (1.390.439) Les finitions du téléphone et de la tablette (constats 29 à 36).
+prouver $'V92A : le « ⋯ » de la Paie seul sur sa rangée, au téléphone' modules/personnel/styles/paie.css \
+  $'  .page-head.pa-tete .actions > .pa-plus { position: absolute;' $'  .page-head.pa-tete .actions > .pa-plus { position: static;' \
+  $'en tête de page, « ⋯ » ne prend jamais une rangée à lui seul'
+prouver $'V92B : la tête du Stock sur deux rangées à la tablette' web/public/plateforme/liste.css \
+  $'  #st-head .actions > .btn:is(#st-csv, #st-war, #st-depots, #st-transfert) { display: none; }\n' $'' \
+  $'en tête de page, « ⋯ » ne prend jamais une rangée à lui seul'
+prouver $'V92C : le « ⋯ » d\'un livre du Cabinet étiré sur toute la rangée' web/public/plateforme/comptabilite.css \
+  $'{ .page-head.cp-tete .actions > .btn.cp-menu { flex: 0 0 44px; } }' $'{ .page-head.cp-tete .actions > .btn.cp-menu { flex: 1 1 auto; } }' \
+  $'en tête de page, « ⋯ » ne prend jamais une rangée à lui seul'
+prouver $'V92D : le « ⋯ » d\'un achat seul sur sa rangée, au petit téléphone' web/public/plateforme/piece.css \
+  $'  @media (max-width: 360px) { .ed-tete .actions > :is(#ac-modifier, #attach-top) > svg { display: none; } }\n' $'' \
+  $'en tête de page, « ⋯ » ne prend jamais une rangée à lui seul'
+prouver $'V92E : la courbe d\'un compte sort de sa carte au téléphone et à la tablette' web/public/plateforme/liste.css \
+  $'.lf.tr .tr-spark { height: 34px; flex: 0 1 120px; min-width: 0; }' $'.lf.tr .tr-spark { width: 120px; height: 34px; flex: none; }' \
+  $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
+prouver $'V92F : les montants d\'un achat à deux par rangée au petit téléphone' web/public/plateforme/piece.css \
+  $'  #view .editor .pay-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }\n  #view .editor .pay-grid > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; padding: 9px 12px; }\n  #view .editor .pay-grid .v { margin: 0; font-size: 16px; }\n' $'' \
+  $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
+prouver $'V92G : au livre-journal, un total passe sur son voisin' web/public/plateforme/liste.css \
+  $'  .lf.mg.cpt .cf-onglet .pay-grid { grid-template-columns: minmax(0, 1fr); }\n' $'' \
+  $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
+prouver $'V92H : « Demander une opération diverse… » sort de sa carte' web/public/plateforme/telephone.css \
+  $'.g-prochain > .btn, #ecr-od-demander { max-width: 100%;' $'.g-prochain > .btn { max-width: 100%;' \
+  $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
+prouver $'V92I : à la tablette couchée, « 1 facture en 2026 » passe sur le montant' web/public/plateforme/liste.css \
+  $'@media (min-width: 1101px) and (max-width: 1240px) {\n  .lc table.lc-table thead' $'@media (min-width: 1101px) and (max-width: 1102px) {\n  .lc table.lc-table thead' \
+  $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
+prouver $'V92Z : « 148 250,000 » passe sur la colonne d\'à côté, dans la liste des clients' web/public/plateforme/liste.css \
+  $'.lc table.lc-table { table-layout: auto; } ' $'' \
+  $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
+prouver $'V92J : « dont 690,000 en retard » coupé dans sa colonne' web/public/plateforme/liste.css \
+  $':is(small, .pied-s):not(.dv) { display: block; white-space: normal; } }' $':is(small, .pied-s):not(.dv) { display: block; } }' \
+  $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
+prouver $'V92K : « DT » tombe sous son montant dans une petite case' web/public/plateforme/liste.css \
+  $'font-size: clamp(14px, 11.2cqi, 20px);' $'font-size: 20px;' \
+  $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
+prouver $'V92L : le client d\'un devis dans une demi-carte' web/public/plateforme/telephone.css \
+  $'  table.list.ld-table[data-cartes] > tbody > tr:not(.mois) > td.cl { grid-area: cl; }\n' $'  table.list.ld-table[data-cartes] > tbody > tr:not(.mois) > td.cl { grid-area: 2 / 1 / 3 / 2; }\n' \
+  $'la carte d\'un devis : le client sur toute la largeur, le montant en face du statut, le total sur sa ligne'
+prouver $'V92M : le total des devis, « DT » à l\'autre bout de la ligne' web/public/plateforme/telephone.css \
+  $'td.r { grid-column: 1 / -1; display: flex; gap: 6px; align-items: baseline; }\n  .lf table.list.ld-table[data-cartes] > tfoot > tr > td.r[data-label]::before { margin: 0; margin-inline-end: auto; }' $'td.r { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }' \
+  $'la carte d\'un devis : le client sur toute la largeur, le montant en face du statut, le total sur sa ligne'
+prouver $'V92N : « Annuler » repoussé au-dessus du bouton vert' web/public/plateforme/telephone.css \
+  $'> .btn ~ .btn-primary:last-child { flex: 3 1 0; }' $'> .btn ~ .btn-primary:last-child { flex: 3 1 auto; }' \
+  $'dans une fenêtre, « Annuler » reste à côté du bouton vert, et deux cases voisines s\'alignent'
+prouver $'V92O : « Article » et « Quantité » à deux hauteurs' web/public/plateforme/piece.css \
+  $'.tr-ligne > .field { display: grid; grid-row: 1 / span 2; grid-template-rows: subgrid; align-items: end; }\n' $'' \
+  $'dans une fenêtre, « Annuler » reste à côté du bouton vert, et deux cases voisines s\'alignent'
+prouver $'V92P : le graphique de l\'année écrit en lettres de quatre points' modules/socle/ecrans/entreprise/app-1.js \
+  $'const petit = auTelephone(), [W, H, g, d]' $'const petit = false, [W, H, g, d]' \
+  $'le graphique et le tableau de l\'année se lisent au téléphone ; le mois ouvert de la paie se voit entier'
+prouver $'V92Q : un montant du tableau de l\'année sans son nom' modules/socle/ecrans/entreprise/app-1.js \
+  $'<td class="r" data-l="Charges fixes">' $'<td class="r">' \
+  $'le graphique et le tableau de l\'année se lisent au téléphone ; le mois ouvert de la paie se voit entier'
+prouver $'V92R : au petit téléphone, aucun mois de la paie ne se voit entier' modules/personnel/styles/paie.css \
+  $'  .pa-bande .pa-bande-an .pt-nav-s:disabled { display: none; }\n' $'' \
+  $'le graphique et le tableau de l\'année se lisent au téléphone ; le mois ouvert de la paie se voit entier'
+prouver $'V92S : à la tablette, un membre de l\'équipe coupé lettre à lettre' web/public/plateforme/equipe.css \
+  $'.eqp-liste { container-type: inline-size; }\n@container (max-width: 640px) {' $'@media (max-width: 720px) {' \
+  $'à la tablette, le nom d\'un membre et la fiche d\'un client ont la place qu\'il leur faut ; la caisse dit quoi faire en entier'
+prouver $'V92T : « Scanne un code-barres, ou » coupé dans sa case' modules/caisse/ecrans/entreprise/caisse.js \
+  $'${window.matchMedia(\'(max-width: 1100px)\').matches ? \'Scanne ou cherche\' :' $'${window.matchMedia(\'(max-width: 1px)\').matches ? \'Scanne ou cherche\' :' \
+  $'à la tablette, le nom d\'un membre et la fiche d\'un client ont la place qu\'il leur faut ; la caisse dit quoi faire en entier'
+prouver $'V92U : à la tablette debout, la fiche d\'un dossier sur deux colonnes serrées' web/public/plateforme/fiche-dossier.css \
+  $'@media (min-width: 761px) and (max-width: 1023px) {\n  .fd-g { grid-template-columns: minmax(0, 1fr); }' $'@media (min-width: 761px) and (max-width: 1023px) {' \
+  $'à la tablette, le nom d\'un membre et la fiche d\'un client ont la place qu\'il leur faut ; la caisse dit quoi faire en entier'
+prouver $'V92V : à la tablette, le nom d\'un client à côté de ses boutons' web/public/v10/cabinet/cabinet.css \
+  $'  .fiche-dossier > .fiche-titre { flex: 1 1 100%; }\n' $'' \
+  $'à la tablette, le nom d\'un membre et la fiche d\'un client ont la place qu\'il leur faut ; la caisse dit quoi faire en entier'
+prouver $'V92W : au petit téléphone, « Modèles » passe sous « Envoyer »' web/public/plateforme/messagerie-fil.css \
+  $'  .msg-boite-ecrire .msg-gestes { flex-wrap: wrap; }\n' $'' \
+  $'au petit téléphone, « Modèles » et « Envoyer » ne se recouvrent pas'
+prouver $'V92X : une adresse e-mail coupée au milieu d\'un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'h(s).replace(/[@._-](?=\\w)/g, \'$&<wbr>\')' $'h(s)' \
+  $'une adresse e-mail va à la ligne à un point, à un tiret ou à son « @ », jamais au milieu d\'un mot'
+prouver $'V92Y : la bulle d\'un réglage tombe seule à la ligne' modules/socle/styles/reglages.css \
+  $'.rg .opt .ot { font-weight: 620; }' $'.rg .opt .ot { font-weight: 620; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }' \
+  $'à la tablette, le nom d\'un membre et la fiche d\'un client ont la place qu\'il leur faut ; la caisse dit quoi faire en entier'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

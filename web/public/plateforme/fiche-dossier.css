@@ -159,6 +159,14 @@
 .fd-bv-l li { grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; padding: 10px 0; border-top: 1px solid var(--sb-trait); }
 .fd-bv-l li:first-child { border-top: 0; }
 .fd-pt { width: 8px; height: 8px; border-radius: 99px; background: #e0a040; display: block; }
+/* (1.390.439) La tablette debout : l'identité du client passe sous son travail, sur deux colonnes. À côté, elle serrait la colonne de
+   gauche : « JANV avan la miss » sur les mois, un mot par ligne dans « Ce qui attend ». */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .fd-g { grid-template-columns: minmax(0, 1fr); }
+  .fd-cote { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .fd-cote > * { align-content: start; }
+  .fd-cote > :nth-child(2) { border-top: 0; }
+}
 @media (max-width: 760px) {
   .fd-id .av { border-radius: 12px; font-size: 15px; }
   .fd-tete { flex-direction: column; gap: 10px; }

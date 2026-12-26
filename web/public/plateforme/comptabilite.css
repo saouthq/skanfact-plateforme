@@ -23,6 +23,7 @@
 .cp-per svg { color: var(--sb-gris-2); pointer-events: none; }
 .btn.cp-menu { min-width: 34px; padding: 0 10px; font-size: 16px; line-height: 1; }
 .btn.cp-menu svg { display: none; }
+@media (max-width: 760px) { .page-head.cp-tete .actions > .btn.cp-menu { flex: 0 0 44px; } }
 
 /* La carte de la page : sans fond, l'écran a la sienne. */
 #c-compta.cp-modele { background: none; border: 0; box-shadow: none; padding: 0; }

@@ -149,6 +149,12 @@
 .page-head.fiche-dossier { row-gap: 4px; }
 .fiche-dossier > .fiche-titre { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; }
 .fiche-dossier > .fiche-titre h1 { min-width: 0; overflow-wrap: anywhere; }
+/* (1.390.439) Sur une tablette et un téléphone, le nom prend la rangée et les gestes passent dessous : à côté d'eux, il tombait sur
+   quatre lignes d'un mot. */
+@media (max-width: 1023px) {
+  .page-head.fiche-dossier { row-gap: 10px; }
+  .fiche-dossier > .fiche-titre { flex: 1 1 100%; }
+}
 .fiche-dossier > .d-meta { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 18px; }
 .fiche-dossier > .d-meta > .d-ident, .fiche-dossier > .d-meta > .d-etat { margin: 0; }
 

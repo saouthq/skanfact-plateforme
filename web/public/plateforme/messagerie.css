@@ -168,7 +168,7 @@
 @media (max-width: 760px) {
   /* Au téléphone, comme les listes : le chemin se réduit à « ‹ Accueil », au doigt ; « Guide-moi » à son dessin. */
   .msg-chemin .sep, .msg-chemin > span { display: none; }
-  .msg-chemin a::before { content: '‹ '; }
+  .msg-chemin a::before { content: '‹'; font-size: 20px; line-height: 1; margin-inline-end: 6px; }
   .msg-chemin a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
   .msg-tete > .guide-moi span { display: none; }
   .msg-tete > .guide-moi { min-width: 44px; min-height: 44px; justify-content: center; }

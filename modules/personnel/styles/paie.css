@@ -231,7 +231,9 @@
   #view:is(:has(#p-head .actions .btn-primary), :has(.pm #ptj-valider.btn-primary))::after { content: ''; position: fixed; inset-inline: 0; bottom: 0; height: calc(172px + env(safe-area-inset-bottom, 0px)); z-index: 69; pointer-events: none;
     background: linear-gradient(to top, var(--sb-fond) calc(100% - 44px), transparent); }
   body:not(.avec-barre) #view:is(:has(#p-head .actions .btn-primary), :has(.pm #ptj-valider.btn-primary))::after, body.sans-onglets #view:is(:has(#p-head .actions .btn-primary), :has(.pm #ptj-valider.btn-primary))::after { height: calc(96px + env(safe-area-inset-bottom, 0px)); }
-  .pa-tete .pa-plus { width: 44px; min-height: 44px; }
+  /* (1.390.439) « ⋯ » à côté de « Guide-moi », en haut à droite : il tombait seul sur une rangée. */
+  .page-head.pa-tete .actions > .pa-plus { position: absolute; top: 0; inset-inline-end: 52px; width: 44px; min-height: 44px; }
+  .page-head.pa-tete:has(.pa-plus) > :first-child { padding-inline-end: 104px; }
   #dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr); }
   #dc-verses .pa-q, #dc-verses .pa-mt { grid-column: 2; text-align: left; }
 }
@@ -601,6 +603,8 @@ tr.pa-pied td .mu { margin-left: 10px; font-weight: 400; font-size: 13px; color:
   .pa-bande .pa-bande-an { position: sticky; left: 0; z-index: 1; background: var(--sb-fond, var(--sb-papier)); padding-right: 6px; }
   /* Au doigt, 44 points (l'instrument de rendu : les flèches de l'année faisaient 30×30). */
   .pa-bande .pa-bande-an .pt-nav-b { width: 44px; height: 44px; }
+  /* (1.390.439) « Année suivante » n'existe pas encore : sa place revient aux mois (à 320 points, il n'en restait qu'un, à moitié caché). */
+  .pa-bande .pa-bande-an .pt-nav-s:disabled { display: none; }
 }
 
 /* (1.251.0) Aujourd'hui dans les grilles du pointage et des congés : « auj. » au-dessus du numéro cerclé, et une teinte sur

@@ -236,7 +236,8 @@ describe('le bon de sortie du camion, à la souris', () => {
 
     // Une tablette debout : la même fenêtre, et la liste en tableau, sans rien qui déborde.
     const tab = await t.ouvrir(a, '#/stock', TABLETTE), q = tab.p;
-    await q.locator('#st-transfert').tap();
+    await q.locator('#st-plus').tap();
+    await q.locator('[data-geste-de="st-transfert"]').filter({ visible: true }).tap();
     await immobile(fenetre(q));
     await photo(q, 'bon-sortie-tablette-charger');
     await fenetre(q).locator('[data-close]').first().tap();

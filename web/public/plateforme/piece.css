@@ -272,7 +272,11 @@
   .ed-h1 .ed-pill { margin-inline-start: auto; }
   .ed-enreg { display: none; }
   .ed-frise ol { grid-template-columns: minmax(0, 1fr); gap: 14px; overflow: visible; }
-  .ed-frise li { grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+  /* (1.390.439) Le numéro reste en face du titre de l'étape : au milieu de trois lignes, le trait de l'étape d'avant le traversait. */
+  .ed-frise li { grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; column-gap: 12px; }
+  .ed-frise .ed-fr-geste { align-self: center; }
+  /* Sur un petit téléphone, « ⋯ » tombait seul à la ligne : « Modifier » et « Justificatif » laissent leur dessin. */
+  @media (max-width: 360px) { .ed-tete .actions > :is(#ac-modifier, #attach-top) > svg { display: none; } }
   .ed-frise li:not(:last-child)::after { top: 30px; bottom: -12px; left: 11px; right: auto; width: 2px; height: auto; }
   .ed-ligne3, .ed-ligne-avoir, .ed-options { grid-template-columns: minmax(0, 1fr); }
   .ed-cl-tete { flex-wrap: wrap; }
@@ -887,7 +891,7 @@
 /* Une adresse longue dans la frise se coupe proprement (…) au lieu de se casser au milieu d'un mot ; elle se lit au survol. */
 .ed-frise .ed-fr-txt .ed-fr-adr { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 /* (1.390.428) Au téléphone l'adresse s'écrit entière, sur deux lignes : une seule ligne élargissait toute la facture (423 points pour 390). */
-@media (max-width: 760px) { .ed-frise .ed-fr-txt .ed-fr-adr { overflow: visible; white-space: normal; overflow-wrap: anywhere; } }
+@media (max-width: 760px) { .ed-frise .ed-fr-txt .ed-fr-adr { overflow: visible; white-space: normal; overflow-wrap: break-word; } .ed-paie-g { margin-inline-start: 0; } }
 /* Le bandeau d'une pièce émise garde son bouton au bout, même dans la colonne de gauche. */
 .editor.charte .ed-gauche > .banner.lock-banner > span:first-of-type { flex: 1 1 0; min-width: 0; }
 /* Le rôle de qui regarde une pièce émise (maquette « vue par un commercial ») */
@@ -1350,6 +1354,13 @@
 .buy-editor .pay-grid > .pg-attire .v { color: var(--sb-ambre-texte); }
 .buy-editor .pay-grid > .pg-alerte { background: var(--sb-rouge-doux); }
 .buy-editor .pay-grid > .pg-alerte .v { color: var(--sb-rouge-texte); }
+/* (1.390.439) Sur un petit téléphone, deux tuiles côte à côte ne laissaient plus de place à « 25 704,000 » : une ligne par chiffre. */
+@media (max-width: 360px) {
+  #view .editor .pay-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #view .editor .pay-grid > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; padding: 9px 12px; }
+  #view .editor .pay-grid .v { margin: 0; font-size: 16px; }
+  #view .editor .pay-grid > div > .small { flex: 1 1 100%; }
+}
 .buy-editor .ac-rien { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; }
 .buy-editor .note-v { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--sb-papier-2); font-size: 13px; color: var(--sb-gris); }
 .buy-editor .note-v[hidden] { display: none; }
@@ -2051,8 +2062,11 @@ table.list td.bon-gestes { text-align: end; }
 @media (max-width: 760px) { table.list[data-cartes] > tbody > tr > td.bon-gestes { grid-column: 1 / -1; } }
 .tr-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 9em 32px; gap: 4px 12px; align-items: end; }
 .tr-ligne > .field { margin: 0; min-width: 0; }
-.tr-ligne .trf-dispo { grid-column: 1 / -1; grid-row: 2; }
-.tr-ligne [data-retirer] { grid-column: 3; grid-row: 1; align-self: end; width: 32px; height: 38px; padding: 0; }
+/* (1.390.439, constat 30) « Article » et « Quantité » à la même hauteur : le « i » de l'une et la case plus haute de l'autre les décalaient de six points. */
+.tr-ligne > .field { display: grid; grid-row: 1 / span 2; grid-template-rows: subgrid; align-items: end; }
+.tr-ligne > .field > :is(input, .combo) { grid-row: 2; align-self: stretch; }
+.tr-ligne .trf-dispo { grid-column: 1 / -1; grid-row: 3; }
+.tr-ligne [data-retirer] { grid-column: 3; grid-row: 2; align-self: center; width: 32px; height: 38px; padding: 0; }
 @media (max-width: 560px) { .tr-ligne { grid-template-columns: minmax(0, 1fr) 6.5em 32px; } }
 
 /* (1.390.389) Le téléphone COUCHÉ (750 × 342) : le pied d'une pièce tient sur une rangée, le chiffre à gauche et le geste à

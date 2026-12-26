@@ -149,7 +149,7 @@ body.barre-repliee #barre .nav-dossier .dossier .lib, body.barre-repliee #barre 
   .chiffres-cab .chiffre:first-child { display: none; }
   /* Au téléphone, une ligne par chose qui attend : la marque, ce qui attend, le geste (le ton est dit par le titre du
      groupe, « Urgent » ou « À voir »). Le contexte (Mon cabinet · …) est celui du haut de la barre. */
-  .cab-page > .ctx-cab { display: none; }
+  .cab-page > .ctx-cab, .ctx-cab.cp-ctx { display: none; }
   .carte-cab.afaire { padding: 2px 14px; }
   .cab-page .afaire-ligne { gap: 12px; padding: 12px 0; }
   .cab-page .afaire-ligne .etat { display: none; }

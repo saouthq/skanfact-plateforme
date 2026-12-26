@@ -157,7 +157,12 @@ html.compact .rg { --t: 13.5px; --h: 38px; --pad: 16px; }
 .rg .sw[disabled] { opacity: .55; cursor: not-allowed; }
 .rg .opt { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid var(--trait); }
 .rg .opt:first-child { border-top: 0; padding-top: 2px; }
-.rg .opt .ot { font-weight: 620; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+/* (1.390.439) Le titre coule comme une phrase : dans une colonne étroite, la bulle suit son dernier mot (`collerBulles`, qui ne touche
+   jamais une boîte flex) au lieu de tomber seule à la ligne, même quand la tablette tourne page ouverte ; « À RÉGLER » garde la
+   taille de ses mots. */
+.rg .opt .ot { font-weight: 620; }
+.rg .opt .ot > .averif { margin-inline-start: 6px; }
+.rg label.field > .averif { align-self: flex-start; }
 .rg .opt .od { font-size: 13.5px; color: var(--gris); margin-top: 2px; }
 .rg .tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
 .rg .tuile { position: relative; text-align: left; border: 1px solid var(--trait-fort); background: var(--papier); border-radius: 14px; padding: 14px 14px 13px; display: flex; flex-direction: column; gap: 4px; min-height: 44px; cursor: pointer; color: var(--encre); font: inherit; }
@@ -406,6 +411,8 @@ body.dark .rg .champ-c input:not([type=checkbox]):not([type=radio]):not([type=fi
 .rg .rg-pont .btn-primary:hover { background: var(--papier); border-color: var(--gris-2); }
 /* Au doigt, la feuille du téléphone grossit chaque « i » à 44 px avec des marges négatives : ici la bulle garde sa
    taille et sa zone de toucher (::before), sans mordre sur le libellé. */
+/* (1.390.439) Une fenêtre étroite sur un ordinateur a la même feuille : sans cette règle, la bulle mordait sur le dernier mot. */
+@media (max-width: 760px) { .rg button.i { margin: 0 0 0 4px; background: none; } }
 @media (pointer: coarse) { .rg button.i { width: 22px; height: 22px; flex-basis: 22px; margin: 0 0 0 4px; background: none; } .rg .kbd { display: none; } }
 
 /* (1.390.320) Le lien du mois pour un comptable hors SkanFact : le mois et le bouton sur une ligne, alignés par le bas ;

@@ -75,7 +75,7 @@
     const ligneMembre = (/** @type {Membre} */ m) => `<li class="eqp-ligne">
         <span class="eqp-avatar" aria-hidden="true">${esc(nomDe(m).slice(0, 1).toUpperCase())}</span>
         <div class="eqp-qui"><span class="eqp-nom"><b>${esc(nomDe(m))}</b>${m.utilisateur === eq.moi ? ' <span class="badge">toi</span>' : ''}</span>
-          ${m.nom ? `<span class="small muted">${esc(m.email)}</span>` : ''}</div>
+          ${m.nom ? `<span class="small muted">${esc(m.email).replace(/[@._-](?=\w)/g, '$&<wbr>')}</span>` : ''}</div>
         <div class="eqp-roles">${pastilles(m.roles)}</div>
         ${modifiable(m) ? w.RowMenu.bouton(`M:${m.id}`, 'Actions') : '<span></span>'}
       </li>`;

@@ -213,7 +213,7 @@ body.dark .lf .tag { color: #b9a0f5; background: color-mix(in srgb, #8a5cf2 24%,
   html[data-creer~="article"] .lf-tete[data-nouveau="article"] #new { display: none; }
   /* Le chemin devient le retour de la maquette : « ‹ Accueil ». */
   .lf-tete .chemin svg, .lf-tete .chemin span { display: none; }
-  .lf-tete .chemin a::before { content: '‹ '; }
+  .lf-tete .chemin a::before { content: '‹'; font-size: 20px; line-height: 1; margin-inline-end: 6px; }
   .lf .t-puces { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; order: 2; }
   .lf #lf-haut { order: 1; }
   .lf #lf-barre { order: 0; }
@@ -340,6 +340,18 @@ body.dark .lf .tag { color: #b9a0f5; background: color-mix(in srgb, #8a5cf2 24%,
 .lc .trop { color: var(--sb-ambre-texte); font-weight: 600; }
 #view > .lc-bandeau { margin-bottom: 14px; }
 .lc .lc-cartes { display: none; }
+/* (1.390.439) Jusqu'à 1 240 points (la tablette couchée, un petit portable), le téléphone et l'e-mail cèdent la leur : « 1 facture en 2026 »
+   passait sur le montant facturé, et « dont 690,000 en retard » sur la date du dernier document. */
+@media (min-width: 1101px) and (max-width: 1240px) {
+  .lc table.lc-table thead th:nth-child(3), .lc table.lc-table td.ct { display: none; }
+  .lc table.lc-table thead th:nth-child(1) { width: 25% !important; }
+  .lc table.lc-table thead th:nth-child(2) { width: 14% !important; }
+  .lc table.lc-table thead th:nth-child(4) { width: 13% !important; }
+  .lc table.lc-table thead th:nth-child(5) { width: 13% !important; }
+  .lc table.lc-table thead th:nth-child(6) { width: 13% !important; }
+  .lc table.lc-table thead th:nth-child(7) { width: 14% !important; }
+  .lc table.lc-table td.cl b { white-space: normal; overflow-wrap: anywhere; }
+}
 /* À la tablette (761 à 1100 px), le téléphone et l'e-mail, puis le dernier document, cèdent leur place : le nom du client et
    ce qu'il doit se lisent en entier (vu à 768 px le 30/10/2026 : « Société de… », des titres coupés). Ils restent sur sa fiche. */
 @media (min-width: 761px) and (max-width: 1100px) {
@@ -357,11 +369,12 @@ body.dark .lf .tag { color: #b9a0f5; background: color-mix(in srgb, #8a5cf2 24%,
   /* (1.388.29, ENTACHATS-16) La tête des achats garde « Facture d'achat » à côté de « Dépense » : depuis la 1.390.70, c'est la
      règle qui cache (plus haut) qui l'épargne — elle ne cache « Nouveau… » que si le « + » propose le même geste. */
   .lc-tete #new { display: inline-flex; }
+  .lf-tete.lc-tete > .actions { width: 100%; }
   /* Les clients en cartes (la maquette) ; le tableau et son pied restent à l'ordinateur. */
   .lc table.lc-table { display: none; }
   .lc .lc-cartes { display: grid; gap: 8px; }
   .lc .lc-carte { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--sb-trait); border-radius: 14px; background: var(--sb-papier); color: var(--sb-encre); font: inherit; box-shadow: 0 1px 2px rgba(20, 40, 60, .04); min-height: 44px; }
-  .lc .lc-carte .av { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px; }
+  .lc .lc-carte .av { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px; }
   .lc .lc-c-h { display: flex; gap: 10px; align-items: center; min-width: 0; }
   .lc .lc-c-n { min-width: 0; display: grid; }
   .lc .lc-c-n b { color: var(--sb-encre); }
@@ -570,6 +583,12 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .la .la-c-b b, .la .la-c-b small:last-child { color: var(--sb-encre); font-variant-numeric: tabular-nums; white-space: nowrap; }
 }
 
+/* « dont 690,000 en retard » s'écrit sur deux lignes sous ce que le client doit, au lieu d'être coupé. */
+@media (min-width: 761px) and (max-width: 1400px) { .lc table.lc-table :is(tbody, tfoot) td.r :is(small, .pied-s):not(.dv) { display: block; white-space: normal; } }
+/* (1.390.439) Et les colonnes suivent leurs montants : « 148 250,000 » passait sur la colonne d'à côté dans une part fixe de la
+   largeur. C'est le nom, qui sait aller à la ligne, qui cède. */
+@media (min-width: 761px) { .lc table.lc-table { table-layout: auto; } .lc table.lc-table td.r.m { white-space: nowrap; } .lc table.lc-table :is(td.ct, td.cl) { max-width: 0; } }
+
 /* (1.388.65, #27 IFACE-1) Factures et devis à la tablette debout : la date de la pièce (le mois est déjà la rangée qui les
    groupe), l'échéance (le statut dit « En retard » ou « Expiré », la pièce dit la date) et « Facturé par » (sur la fiche du
    devis) cèdent leur place ; le montant et le statut se lisent en entier, et
@@ -580,9 +599,15 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
      montant sont insécables : il reste d'un bloc). */
   .lf table.sortable.lf-table:not(.la-table, .lc-table) td.r { white-space: normal; }
   .lf table.lf-table td small.conv { white-space: normal; }
+  /* (1.390.439) Le total reste sur une ligne, sans l'unité que ses lignes ne portent pas non plus : « DT » tombait dessous. */
+  .lf table.sortable.lf-table tfoot td.r.nw { white-space: nowrap; }
+  .lf table.sortable.lf-table tfoot td.r .dv { display: none; }
   .lf table.sortable.lf-table:not(.la-table, .lc-table) td.cl { min-width: 0; }
   .lf table.sortable.lf-table:not(.la-table, .lc-table) td.cn small { white-space: normal; }
   .lf table.sortable.lf-table:not(.la-table, .lc-table) :is(td.cn, td.st) { white-space: normal; }
+  /* (1.390.439) En tête du Stock, les gestes rares se rangent sous « ⋯ », comme au téléphone : sept boutons prenaient deux rangées. */
+  #st-head .actions > .btn:is(#st-csv, #st-war, #st-depots, #st-transfert) { display: none; }
+  #st-head .actions > .menu-tel { display: inline-flex; }
   /* La colonne d'actions ne colle plus à droite : la table tient dans son cadre, rien ne passe dessous. */
   .scroll-x table.sortable.lf-table:not(.la-table, .lc-table) :is(td.row-actions, thead th:last-child) { position: static; box-shadow: none; }
 }
@@ -677,10 +702,11 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.mg .mg-f .pa-seg { flex: none; }
 .lf.mg td.lf-act { width: 52px; }
 .lf.mg .mg-resume { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.lf.mg .mg-chiffre { display: grid; gap: 3px; padding: 14px 16px; min-width: 0; }
+.lf.mg .mg-chiffre { display: grid; gap: 3px; padding: 14px 16px; min-width: 0; container-type: inline-size; }
 .lf.mg .mg-chiffre + .mg-chiffre { border-left: 1px solid var(--sb-trait); }
 .lf.mg .mg-chiffre > span { font-size: 12.5px; display: flex; gap: 5px; align-items: center; }
-.lf.mg .mg-chiffre b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sb-encre); }
+/* (1.390.439) Le montant suit la largeur de sa case : « DT » tombait seul à la ligne sur une tablette et sur un petit téléphone. */
+.lf.mg .mg-chiffre b { font-size: clamp(14px, 11.2cqi, 20px); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sb-encre); }
 .lf.mg .mg-chiffre b.vert { color: var(--sb-doux-texte); }
 .lf.mg .mg-chiffre b.rouge { color: var(--sb-rouge-texte); }
 .lf.mg .mg-chiffre b .u { font-size: 12px; color: var(--sb-gris-2); font-weight: 600; }
@@ -799,6 +825,8 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
      (7 890,000 · 10 215,558 · − 2 325,558 · 9 389,100) ne se lisaient qu'en se souvenant de l'ordre des colonnes. */
   .lf.mg table.mg-table td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; font-weight: 600; color: var(--sb-gris-2); text-transform: none; }
   .lf.mg table.mg-table tfoot td[data-l]::before { content: none; }
+  /* (1.390.439, constat 36) L'année mois par mois : le mois et ses ventes sur la première rangée, puis deux montants par rangée. */
+  .lf.mg table.mg-mois-t th[scope=row] { flex: 1 1 40%; border: 0; padding: 0; align-self: center; font-weight: 600; }
 }
 /* (1.300.0) Le chantier en cours : sa marge attendue sous la marge à ce jour, et la ligne de l'avancement. */
 .lf.mg .mg-att { color: var(--sb-gris-2); }
@@ -861,7 +889,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.mg .mg-graphe .courbe { fill: none; stroke: var(--sb-encre); stroke-width: 2.25; stroke-linejoin: round; }
 .lf.mg .mg-graphe .pt { fill: var(--sb-papier); stroke: var(--sb-encre); stroke-width: 2; }
 .lf.mg .mg-graphe .pt.dernier { fill: var(--sb-encre); }
-.lf.mg .mg-graphe .etiq { fill: var(--sb-encre); font-weight: 600; }
+.lf.mg .mg-graphe .etiq { fill: var(--sb-encre); font-weight: 600; paint-order: stroke; stroke: var(--sb-papier); stroke-width: 3px; stroke-linejoin: round; }
 .lf.mg .mg-graphe .depuis { stroke: var(--sb-doux-texte); stroke-dasharray: 4 4; }
 .lf.mg .mg-graphe .cible { fill: transparent; }
 .lf.mg .mg-graphe .cible:hover { fill: var(--sb-survol); }
@@ -938,7 +966,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.tr .tr-pied b { color: var(--sb-encre); }
 /* (1.266.0, « go faire tout ») les comptes en cartes, la courbe qui se lit au curseur, le seuil, l'essai, le relevé importé */
 .lf.tr .tr-cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; padding: 16px; }
-.lf.tr .tr-compte { border: 1px solid var(--sb-trait); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; background: var(--sb-papier); cursor: pointer; min-width: 0; }
+.lf.tr .tr-compte { border: 1px solid var(--sb-trait); border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; background: var(--sb-papier); cursor: pointer; min-width: 0; }
 .lf.tr .tr-compte:hover { border-color: color-mix(in srgb, var(--sb-sarcelle) 45%, var(--sb-trait)); }
 .lf.tr .tr-c-tete { display: flex; gap: 10px; align-items: flex-start; }
 .lf.tr .tr-c-ic { width: 34px; height: 34px; flex: none; border-radius: 9px; display: grid; place-items: center; background: var(--sb-papier-2); color: var(--sb-gris); }
@@ -949,7 +977,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.tr .tr-c-menu { flex: none; }
 .lf.tr .tr-c-solde { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
 .lf.tr .tr-c-solde > b { font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.lf.tr .tr-spark { width: 120px; height: 34px; flex: none; }
+.lf.tr .tr-spark { height: 34px; flex: 0 1 120px; min-width: 0; }
 .lf.tr .tr-spark polyline { fill: none; stroke: var(--sb-sarcelle); stroke-width: 1.8; stroke-linejoin: round; }
 .lf.tr .tr-spark.baisse polyline { stroke: var(--sb-ambre-texte); }
 .lf.tr .tr-c-pied { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; font-size: 12.5px; color: var(--sb-gris); border-top: 1px solid var(--sb-trait); padding-top: 8px; }
@@ -1036,7 +1064,9 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .pf-effet-off { visibility: hidden; }
 .mf-jusqu > .field { margin: 0; }
 @media (max-width: 760px) {
-  .lf.tr .tr-cartes { grid-template-columns: 1fr; padding: 12px; }
+  .lf.tr .tr-cartes { grid-template-columns: minmax(0, 1fr); }
+  .lf.tr .tr-cartes { padding: 12px; }
+  .lf.tr .tr-c-solde > b { white-space: nowrap; }
   .lf.tr .tr-seuil, .lf.tr .tr-import { margin-left: 0; }
   .lf.tr .tr-reco .tr-op { display: none; }
   .lf.tr .tr-bulle { max-width: 240px; }
@@ -1274,6 +1304,12 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
      de zéros, faisaient la page longue de 4 500 px. La phrase qui le dit les nomme (`#vat-mois-vides`). */
   .lf.mg.cpt .cf-onglet tr.cpt-rien { display: none !important; }
   .lf.mg.cpt .cf-onglet .cpt-tel-seul { display: block; }
+}
+/* (1.390.439) Au téléphone, un chiffre du livre-journal par ligne, son nom à gauche : deux par rangée, « 27 495,150 DT » passait sur le voisin. */
+@media (max-width: 480px) {
+  .lf.mg.cpt .cf-onglet .pay-grid { grid-template-columns: minmax(0, 1fr); }
+  .lf.mg.cpt .cf-onglet .pay-grid > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; padding: 10px 16px; }
+  .lf.mg.cpt .cf-onglet .pay-grid .v { margin: 0; font-size: 18px; }
 }
 /* (1.324.0) La page Groupe : le tableau des sociétés et « Entre tes sociétés » dans des cartes ; ce qu'une société a avec
    ses sœurs, en retrait sous sa ligne ; le total des livres et ce qui reste entre les sociétés, plus discrets que le groupe. */

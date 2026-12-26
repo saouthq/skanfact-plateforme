@@ -1367,7 +1367,7 @@ window.SkanCaisse = function (o) {
       $('#cs-body').innerHTML = `<div class="ct-vente">
         <section class="ct-articles" aria-label="Les articles">
           <div class="ct-cherche">
-            <label class="ct-scan">${ICONES.scan}<input type="text" id="cs-scan" autocomplete="off" spellcheck="false" placeholder="Scanne un code-barres, ou cherche un article" value="${h(s.q)}" aria-label="Scanne un code-barres, ou cherche un article"><span class="ct-pret">Douchette prête</span></label>
+            <label class="ct-scan">${ICONES.scan}<input type="text" id="cs-scan" autocomplete="off" spellcheck="false" placeholder="${window.matchMedia('(max-width: 1100px)').matches ? 'Scanne ou cherche' : 'Scanne un code-barres, ou cherche un article'}" value="${h(s.q)}" aria-label="Scanne un code-barres, ou cherche un article"><span class="ct-pret">Douchette prête</span></label>
             <button type="button" class="ct-bouton" id="cs-libre">+ <span>Article libre</span></button>
           </div>
           <div class="ct-familles" id="cs-familles" role="tablist" aria-label="Familles d'articles"></div>

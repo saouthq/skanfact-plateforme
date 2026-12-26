@@ -827,6 +827,16 @@ html.clavier :is(.msg-corps > .msg-zone, .msg-boite .msg-boite-corps) { min-heig
   .msg-boite-ecrire .msg-envoyer [data-msg-envoyer-mot] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .msg-boite-ecrire .msg-onglets button { padding: 0 7px; }
   .msg-boite-ecrire .msg-gestes-g .btn.msg-g { padding-inline: 6px; }}
+/* (1.390.439) Sur un petit téléphone, « Modèles » passait sous « Envoyer » : le cadenas de « Note » cède sa place, et les gestes passent
+   sur leur rangée quand il en manque encore. */
+@container (max-width: 380px) {
+  .msg-boite-ecrire .msg-gestes { gap: 2px; padding-inline: 6px; }
+  .msg-boite-ecrire .msg-onglets button svg { display: none; }
+  .msg-boite-ecrire .msg-envoyer { padding-inline: 10px; }}
+@container (max-width: 310px) {
+  .msg-boite-ecrire .msg-gestes { flex-wrap: wrap; }
+  .msg-boite-ecrire .msg-gestes-g { order: 3; flex-basis: 100%; }
+  .msg-boite-ecrire .msg-envoyer { margin-inline-start: auto; }}
 /* (1.181.0) Les messages d'un même groupe se serrent (le fil espace ses lignes de 18 points). */
 .msg-fil > .msg-ligne.suite { margin-top: -13px; }
 /* (1.182.0) La fenêtre des modèles en deux colonnes : les modèles (ou les exemples) à gauche, celui qu'on écrit à droite,
