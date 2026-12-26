@@ -28,6 +28,12 @@ const malRange = (lignes: string) => {
   for (const x of document.querySelectorAll<HTMLElement>(`${lignes} td.total`)) if (x.scrollWidth > x.clientWidth + 1) dit.push(`le total « ${x.innerText} » déborde (${x.scrollWidth} pour ${x.clientWidth})`);
   for (const x of document.querySelectorAll<HTMLElement>('#view .editor .pay-grid > *')) if (x.scrollWidth > x.clientWidth + 1) dit.push(`le règlement « ${x.innerText.replace(/\s+/g, ' ')} » déborde (${x.scrollWidth} pour ${x.clientWidth})`);
   for (const x of document.querySelectorAll<HTMLInputElement>(`${lignes} input[data-montant], #view .editor .d-txt`)) if (x.offsetWidth && x.scrollWidth > x.clientWidth + 1) dit.push(`« ${x.value} » est coupé (${x.scrollWidth} pour ${x.clientWidth})`);
+  // Une date prend 95 points avec la police d'ici, et un peu plus avec une autre : sa case en garde cent. La place du texte se calcule,
+  // marges retirées : `clientWidth` les compte dans Chromium 141, et ne les compte plus dans le 158.
+  for (const x of document.querySelectorAll<HTMLInputElement>('#view .editor .d-txt')) {
+    const s = getComputedStyle(x), place = Math.round(x.offsetWidth - [s.paddingLeft, s.paddingRight, s.borderLeftWidth, s.borderRightWidth].reduce((n, v) => n + Number(v.replace('px', '')), 0));
+    if (x.offsetWidth && place < 100) dit.push(`la date « ${x.value} » n'a que ${place} points`);
+  }
   return [...new Set(dit)];
 };
 

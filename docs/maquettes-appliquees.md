@@ -910,6 +910,9 @@ Septième page de la refonte.
 
 ## Les Relances (1.283.0)
 
+*Depuis le 23/12/2026 (Skander, proposition 3 de la revue) : « Par client » d'office, le plus gros montant d'abord, « WhatsApp » et
+« E-mail » sur la ligne, et un ton qui suit les messages déjà envoyés (`C.tonRelance`), plus le retard seul.*
+
 Huitième et dernière page de ce plan de refonte.
 
 - **L'en-tête** : le chemin, le titre, une phrase (« les factures en retard, celles qui arrivent à échéance et les devis

@@ -22,6 +22,7 @@ describe('(1.390.198) la porte et l\'accueil tiennent leur promesse', () => {
     expect(app).not.toContain("Commence par l'un de ces chemins");
     // (1.390.386, S10) … et dit où il mène : une boutique qui a la caisse, à sa première vente.
     expect(app).toContain('est prête. Tes premiers pas, juste en dessous, te mènent à ${premierBut}.`');
-    expect(app).toContain("premierePasEstUneVente() ? 'ta première vente' : 'ta première facture'");
+    // (Revue du 23/12/2026, UE12) … et les autres à ce que la liste contient : un devis, qui devient la facture.
+    expect(app).toContain("premierePasEstUneVente() ? 'ta première vente' : 'ton premier devis, qui devient ta première facture'");
   });
 });

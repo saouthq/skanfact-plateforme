@@ -1580,7 +1580,7 @@
     const quoi = type === 'avoir' ? 'avoir' : type === 'devis' ? 'devis' : 'facture';
     const tonDernier = type === 'facture' ? `ta dernière facture de ${annee}` : `ton dernier ${quoi} de ${annee}`;
     modal(`<h2>Continuer ta numérotation</h2>
-      <p>Tu ${type === 'devis' ? 'faisais des devis' : 'facturais'} déjà avant SkanFact — dans un autre logiciel, sur un carnet ? Ta série de ${h(annee)} ne repart pas à 001 : la prochaine suivra ta dernière. <em>À VÉRIFIER avec ton comptable.</em></p>
+      <p>Tu ${type === 'devis' ? 'faisais des devis' : 'facturais'} déjà avant SkanFact — dans un autre logiciel, sur un carnet ? Ta série de ${h(annee)} ne repart pas à 001 : la prochaine suivra ta dernière. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>
       <form id="nf" class="grid-2">
         <label class="field obligatoire">${lbl(`Numéro de ${tonDernier}`, 'doc.numDerniere')}<span class="inline"><span class="mono muted num-prefixe">${h(e.prefix)}-${h(annee)}-</span><input type="number" name="derniere" class="num num-derniere" min="0" step="1" value="${e.derniere || ''}" placeholder="ex. 47" autofocus></span></label>
         <div class="field"><span>La prochaine portera</span><strong class="mono" id="nf-prochaine">${h(e.prochaine)}</strong></div>
@@ -2491,7 +2491,7 @@
         <label class="field span-2">${lbl('Référence')}<input id="va-ref" placeholder="N° du chèque, du virement…"></label>
       </div>
       <p class="small warn-text" id="va-refus" hidden></p>
-      <p class="small muted">L'argent entre dans ta trésorerie et dans tes écritures, au compte du client. La facture, elle, date d'avant SkanFact : ton comptable la reprend dans le solde d'ouverture (À VÉRIFIER avec lui).</p>
+      <p class="small muted">L'argent entre dans ta trésorerie et dans tes écritures, au compte du client. La facture, elle, date d'avant SkanFact : ton comptable la reprend dans le solde d'ouverture (À VÉRIFIER\u2060 avec lui).</p>
       <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="va-ok">Encaisser</button></div>`, (root, close) => {
       // Le compte suit le moyen : des espèces vont dans la caisse, le reste à la banque (la personne peut changer).
       const choixCompte = $('#va-compte', root);
@@ -2534,7 +2534,7 @@
         ${ligne('Ton matériel', 'Une fiche par immobilisation : elle s\'amortit ensuite toute seule.', 'rb-immos', 'Immobilisations')}
         ${ligne('Tout le reste', 'Capital, emprunts, ce que tu devais aux fournisseurs, impôts : une opération diverse au jour d\'ouverture. Sur une ligne 411 ou 401, tu choisis le client ou le fournisseur.', 'rb-od', lecture ? 'Écritures' : 'Écrire l\'opération')}
       </div>
-      <p class="small muted">Ce qui est payé ensuite : un mouvement de trésorerie dont la contrepartie est « Un client » ou « Un fournisseur ». Les comptes et les montants de ton bilan se vérifient avec ton comptable (À VÉRIFIER).</p>
+      <p class="small muted">Ce qui est payé ensuite : un mouvement de trésorerie dont la contrepartie est « Un client » ou « Un fournisseur ». Les comptes et les montants de ton bilan se vérifient avec ton comptable (À VÉRIFIER\u2060).</p>
       <div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`, (root, close) => {
       const aller = (fn) => () => { close(); fn(); };
       $('#rb-treso', root).onclick = aller(vers('#/tresorerie', () => { tresoState.tab = 'position'; }));
@@ -2568,7 +2568,7 @@
         <label class="field">${lbl('Objet')}<input id="fa-objet" placeholder="facultatif"></label>
       </div>
       <p class="small warn-text" id="fa-refus" hidden></p>
-      <p class="small muted">Elle ne compte ni dans ta TVA ni dans ton journal des ventes : elle a été déclarée avant SkanFact. Elle s'encaisse et se relance comme les autres. Au compte du client, ton comptable la reprend dans le solde d'ouverture (À VÉRIFIER avec lui).</p>
+      <p class="small muted">Elle ne compte ni dans ta TVA ni dans ton journal des ventes : elle a été déclarée avant SkanFact. Elle s'encaisse et se relance comme les autres. Au compte du client, ton comptable la reprend dans le solde d'ouverture (À VÉRIFIER\u2060 avec lui).</p>
       <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="fa-ok">Ajouter</button></div>`, (root, close) => {
       root.addEventListener('input', () => { $('#fa-refus', root).hidden = true; });
       const champ = { number: '#fa-num', date: '#fa-date', dueDate: '#fa-ech', ttc: '#fa-ttc', reste: '#fa-reste' };
@@ -2720,7 +2720,7 @@
     sel.addEventListener('change', () => {
       if (sel.value !== RS_AUTRE) { avant = sel.value; return; }
       sel.value = avant;                       // (1) — avant que l'événement ne remonte
-      promptDialog('Autre taux de retenue', 'Taux en pourcentage (ex : 1 ou 2,5). À VÉRIFIER avec ton comptable.',
+      promptDialog('Autre taux de retenue', 'Taux en pourcentage (ex : 1 ou 2,5). À VÉRIFIER\u2060 avec ton comptable.',
         '', v => {
           const n = Number(String(v).replace(',', '.'));
           if (!isFinite(n) || n < 0 || n > 100) return toast('Le taux doit être un nombre entre 0 et 100.', true);
@@ -4793,12 +4793,15 @@
     // « Bienvenue » et « est prête » tant que les premiers pas sont à l'écran ; ensuite, ce qui attend.
     // (1.221.0, l'épreuve d'un mois) Ce qui coûte maintenant (le cabinet qui attend une pièce en retard) passe AVANT la
     // porte de bienvenue : la cliente qui n'a pas encore de facture le lisait sous deux écrans de premiers pas.
-    const urgentDabord = !duGrain && coute > 0;
+    // (Revue du 23/12/2026, UE11) Avec des pièces aussi, et pour ce que le cabinet attend, en retard ou non : la boulangerie
+    // reliée le lisait à quatre écrans du haut de son téléphone, sous le mode d'emploi.
+    const urgentDabord = coute > 0 || quandItems.some(x => x.id === 'cabinet-attend');
     const bienvenue = !urgentDabord && !duGrain && !!pas && premiersPasVisibles() && estResponsable() && bridge.droitsDossier().proprietaire !== false;
     // (1.390.198, issue 4 ENTREE-8) « Commence par l'un de ces chemins » au-dessus d'un panneau « Dans l'ordre où ils
     // servent » : deux façons de lire la même liste. La phrase désigne le panneau.
     // (1.390.386, S10) Une boutique qui a la caisse n'y est pas menée à une facture.
-    const premierBut = bienvenue && premierePasEstUneVente() ? 'ta première vente' : 'ta première facture';
+    // (Revue du 23/12/2026, UE12) Et la phrase promet ce que la liste contient : un devis, qui devient la facture.
+    const premierBut = bienvenue && premierePasEstUneVente() ? 'ta première vente' : 'ton premier devis, qui devient ta première facture';
     const phrase = bienvenue ? `${h(company().name || 'Ton entreprise')} est prête. Tes premiers pas, juste en dessous, te mènent à ${premierBut}.`
       // (S14) « Tout ce qui est échu est payé » ne se dit qu'à qui lit les ventes et les achats.
       : !quandItems.length ? `Rien ne t'attend aujourd'hui.${voitFactures && voitAchats && !late.length ? ' Tout ce qui devait partir est parti, tout ce qui est échu est payé.' : ''}`
@@ -4850,7 +4853,7 @@
       ${bandeauHorsLigne}
       ${bandeauAbonnementAccueil()}
       ${bandeauAccordsAccueil()}
-      ${duGrain && metierCommence() && !commercial ? '' : urgentDabord ? todoPanel(pasEnCours) : pas}
+      ${duGrain && ((metierCommence() && !commercial) || urgentDabord) ? '' : urgentDabord ? todoPanel(pasEnCours) : pas}
       ${!duGrain ? (urgentDabord ? pas : todoPanel(pasEnCours)) : `
       <div class="stats a-ch${commercial ? ' a-ch2' : ''}${horsLigne ? ' a-gris' : ''}">
         ${commercial ? carteDevis() : ''}
@@ -4859,7 +4862,7 @@
         ${commercial || !voitFactures ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `<i class="ch-ord">${nomMois(moisAvant)} :</i><i class="ch-u">${C.MONTHS_SHORT[Number(moisAvant.slice(5, 7)) - 1]}</i> ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
         ${commercial || !voitFactures ? '' : carteDevis()}
       </div>
-      ${metierCommence() && !commercial ? pas : ''}
+      ${metierCommence() && !commercial && !urgentDabord ? pas : ''}
       <div${voitFactures ? ' class="a-deux"' : ''}><div class="a-g">
         ${todoPanel(pasEnCours)}
         ${commercial || !voitFactures ? '' : `<div class="panel a-graph"><div class="a-bloc-t"><h2>Facturé et encaissé, 12 mois ${info('dash.chart')}</h2><span class="small muted">${year} : ${nb(sumHT(ofYear))} ${h(cur)} HT · ${nb(sumTTC(ofYear))} TTC, avoirs déduits</span></div>
@@ -4876,7 +4879,8 @@
         </div>`}
         ${!derniers.length || !voitFactures ? '' : `<div class="panel a-der"><div class="a-bloc-t"><h2>Dernières pièces</h2><span class="small muted">ventes</span></div>${derniers.map(ligneDerniere).join('')}
           <div class="der-g"><a class="btn btn-sm" href="#/factures">Toutes les ${h(lesFactures().toLowerCase())}</a><a class="btn btn-sm" href="#/devis">Tous les devis</a></div></div>`}
-      </aside></div>`}
+      </aside></div>
+      ${urgentDabord ? pas : ''}`}
       ${duGrain || !data.clients.length || pas ? '' : `
       <div class="panel"><h2>Et maintenant</h2>
         <p>Tu as ${data.clients.length} client${data.clients.length > 1 ? 's' : ''} et aucun document. La suite tient en un geste :</p>
@@ -5697,10 +5701,21 @@
     if (closedBlock(doc.date, 'Ce document')) return;
     const titreP = C.titreDePiece(doc, company());
     const nomP = doc.number ? `la pièce ${doc.number}` : `ce brouillon ${deNom(titreP.charAt(0).toLowerCase() + titreP.slice(1))}`;
-    if (!await confirmDialog(`Supprimer ${nomP} ?${doc.number ? ' Le numéro ne sera pas réutilisé.' : ''}${doc.type === 'devis' && doc.number && doc.status !== 'brouillon' ? ' Le client l\'a déjà reçu.' : ''}${quoi}`, 'Supprimer', true)) return;
+    // (Revue du 23/12/2026, UE26) Et elle dit à qui et combien : un clic sur la mauvaise ligne jetait un travail sans dire lequel.
+    const tenue = docById(doc.id) || doc, montantP = Math.abs(montantDeListe(tenue)) > 0.0005 ? C.money(montantDeListe(tenue), docCur(tenue)) : '';
+    const quiP = nomClientPiece(tenue) === '—' ? '' : nomClientPiece(tenue), quiMontant = [quiP, montantP].filter(Boolean).join(' · ');
+    if (!await confirmDialog(`Supprimer ${nomP} ?${quiMontant ? `\n\n${quiMontant}.` : ''}${doc.number ? ' Le numéro ne sera pas réutilisé.' : ''}${doc.type === 'devis' && doc.number && doc.status !== 'brouillon' ? ' Le client l\'a déjà reçu.' : ''}${quoi}`, 'Supprimer', true)) return;
     forget('documents', doc.id, docLabel(doc));
     const suite = doc.type === 'livraison' ? C.factureDuBon(data, doc) : null;
+    const rang = data.documents.findIndex(d => d.id === doc.id), remettreSesNumeros = seriesARemettre(doc.id, suite);
     data.documents = data.documents.filter(d => d.id !== doc.id); rendreLesSeries(doc.id, suite); save(true); apres();
+    // « Annuler » remet la pièce à sa place, avec ses numéros de série, et retire sa marque de suppression, qui la ferait repartir à la première fusion.
+    if (rang < 0) return;
+    toastUndo(`${doc.number ? titreP + ' ' + doc.number : 'Brouillon'}${quiP ? ` ${deNom(quiP)}` : montantP ? ` de ${montantP}` : ''} supprimé${doc.number && /^(facture|note)/i.test(titreP) ? 'e' : ''}`, () => {
+      if (docById(doc.id)) return;
+      data.deleted = (data.deleted || []).filter(t => t.id !== doc.id);
+      data.documents.splice(Math.min(rang, data.documents.length), 0, tenue); remettreSesNumeros(); save(true); render(true);
+    });
   }
 
   // Duplication d'un document : nouveau brouillon aux dates du jour, sans paiement ni rattachement
@@ -6304,7 +6319,7 @@
       $('#bc-pdf').onclick = () => exporterPdfs(choisies());
       $('#bc-relancer').onclick = () => {
         const l = choisies().filter(lfEchue), aRel = l.filter(d => !C.litigeDe(d));
-        if (aRel.length === 1) { const j = C.daysBetween(aRel[0].dueDate, C.today()); sendReminder({ doc: aRel[0], daysLate: j, level: C.reminderLevel(j) }, 'email'); return; }
+        if (aRel.length === 1) { const j = C.daysBetween(aRel[0].dueDate, C.today()); sendReminder({ doc: aRel[0], daysLate: j, level: C.tonRelance(j, aRel[0].reminders) }, 'email'); return; }
         // Plusieurs relances : la page Relances les prépare une à une, chacune avec son niveau (le rappel courtois, puis le ferme).
         // (1.390.422, constat 111) Elle s'ouvre sur les factures choisies, et sur elles seules.
         relancesDe(l.map(d => d.id));
@@ -6419,7 +6434,7 @@
     if (lfEchue(d)) {
       const j = C.daysBetween(d.dueDate, C.today());
       const derniere = (d.reminders || []).map(x => x.date).filter(Boolean).sort().pop();
-      envoyer.push({ icon: 'cloche', label: 'Relancer', hint: C.litigeDe(d) ? 'le client la conteste : à régler avec lui d\'abord' : derniere ? `dernière relance le ${lfJm(derniere)}` : 'le rappel courtois, prêt à partir', run: () => sendReminder({ doc: d, daysLate: j, level: C.reminderLevel(j) }, 'email') });
+      envoyer.push({ icon: 'cloche', label: 'Relancer', hint: C.litigeDe(d) ? 'le client la conteste : à régler avec lui d\'abord' : derniere ? `dernière relance le ${lfJm(derniere)}` : 'le rappel courtois, prêt à partir', run: () => sendReminder({ doc: d, daysLate: j, level: C.tonRelance(j, d.reminders) }, 'email') });
     }
     const legal = [];
     if (lfASigner.has(d.id) && !commercial) legal.push({ icon: 'contrat', label: 'Signer par DigiGo', hint: 'à faire : elle part ensuite d\'elle-même à El Fatoora', run: () => bridge.signerPieces([{ id: d.id, number: d.number }], modal, null, refaire) });
@@ -6873,7 +6888,7 @@
       <table class="list compact ecr"><thead><tr><th>Journal</th><th>Date</th><th>Compte</th><th>Libellé</th><th class="r">Débit</th><th class="r">Crédit</th></tr></thead><tbody>
         ${x.lignes.map(l => `<tr><td>${h(code)}</td><td>${x.date ? lfJm(String(x.date).slice(0, 10)) : ''}</td><td class="mono"><b>${h(l.compte)}</b></td><td>${h(l.libelle || '')}</td><td class="r">${Number(l.debit) ? nu(l.debit) : ''}</td><td class="r">${Number(l.credit) ? nu(l.credit) : ''}</td></tr>`).join('')}
         <tr class="ecr-tot"><td colspan="3"></td><td><b>Total · ${Math.abs(td - tc) < 0.0005 ? 'équilibrée' : 'déséquilibrée'}</b></td><td class="r"><b>${nu(td)}</b></td><td class="r"><b>${nu(tc)}</b></td></tr></tbody></table>
-      <p class="note-v">${lfIc('info', 13)}${x.statut === 'validee' ? 'Validée, elle ne se modifie plus : une correction passe par une contre-passation.' : 'Au brouillard, ton cabinet la relit et la valide ; ensuite elle ne se modifie plus.'} Les comptes suivent le plan comptable des entreprises, À VÉRIFIER avec ton comptable.</p>
+      <p class="note-v">${lfIc('info', 13)}${x.statut === 'validee' ? 'Validée, elle ne se modifie plus : une correction passe par une contre-passation.' : 'Au brouillard, ton cabinet la relit et la valide ; ensuite elle ne se modifie plus.'} Les comptes suivent le plan comptable des entreprises, À VÉRIFIER\u2060 avec ton comptable.</p>
       <div class="modal-actions">${cab ? `<button class="btn" data-close id="ecr-ecrire">${lfIc('message', 15)}Écrire à ton comptable</button>` : ''}<button class="btn btn-primary" data-close>Fermer</button></div>`);
     const ecrire = $('#ecr-ecrire'); if (ecrire) ecrire.addEventListener('click', () => navigate('#/comptable'));
   }
@@ -6990,7 +7005,7 @@
         if (bien && sortie && sortie.price > 0) {
           Object.assign(doc.lines[0], { label: `Cession : ${bien.label}`, qty: 1, unitPrice: sortie.price });
           doc.assetId = bien.id;
-          setTimeout(() => toast(`Facture de la cession préparée : choisis l'acheteur. La TVA sur la vente d'un bien d'occasion se confirme avec ton comptable (À VÉRIFIER).`), 0);
+          setTimeout(() => toast(`Facture de la cession préparée : choisis l'acheteur. La TVA sur la vente d'un bien d'occasion se confirme avec ton comptable (À VÉRIFIER\u2060).`), 0);
         }
       }
       // Depuis la fiche client : le client est déjà choisi, avec sa langue, sa devise et sa retenue
@@ -8119,7 +8134,7 @@
           ${charte && isAv && !figee ? `<div class="bandeau info" id="ed-avoir-sur" hidden></div>
             <div class="panel ed-pourquoi" id="ed-pourquoi"><h2>Pourquoi cet avoir ?<small>imprimé sur l'avoir</small></h2><div class="choix-t" role="group" aria-label="Motif de l'avoir">${MOTIFS_AVOIR.map(m => `<button type="button" data-motif="${h(m)}">${h(m)}</button>`).join('')}<button type="button" data-motif="">Autre motif…</button></div><input type="text" id="ed-motif-autre" class="ed-motif-autre" placeholder="Le motif, en une phrase" hidden></div>` : ''}
           ${charte && bal ? `<div class="panel ed-paie" id="pay-panel"><h2>Paiements et situation ${info('ed.payments')}<span class="ed-paie-g" id="pay-tete"></span></h2><div id="pay-body"></div></div>` : ''}
-          ${charte && fabrique && !figee && !doc.lines.some(l => l.fodec === true) ? `<div class="bandeau info" id="ed-fodec">${lfIc('info', 18)}<span class="txt"><b>FODEC : due par les industriels, sur les produits qu'ils fabriquent</b><span>${Number(doc.fodecRate) > 0 ? `${pct(Number(doc.fodecRate))} %` : 'Son taux'} du hors taxe après remise, compris dans la base de la TVA (À VÉRIFIER avec un comptable). Elle ne vise ni les services ni une licence ; un revendeur ne la facture pas. Coche la case FODEC des lignes qui la portent.</span></span></div>` : ''}
+          ${charte && fabrique && !figee && !doc.lines.some(l => l.fodec === true) ? `<div class="bandeau info" id="ed-fodec">${lfIc('info', 18)}<span class="txt"><b>FODEC : due par les industriels, sur les produits qu'ils fabriquent</b><span>${Number(doc.fodecRate) > 0 ? `${pct(Number(doc.fodecRate))} %` : 'Son taux'} du hors taxe après remise, compris dans la base de la TVA (À VÉRIFIER\u2060 avec un comptable). Elle ne vise ni les services ni une licence ; un revendeur ne la facture pas. Coche la case FODEC des lignes qui la portent.</span></span></div>` : ''}
           ${charte ? lignesCharte() : lignesClassiques()}
           ${charte && isAv && !figee ? '<div class="bandeau gris" id="ed-apres" hidden></div>' : ''}
           ${bal && !charte ? `<div class="panel" id="pay-panel"><h2>Paiements et situation ${info('ed.payments')}</h2><div id="pay-body"></div></div>` : ''}
@@ -9753,7 +9768,7 @@
         // (1.358.2) Sous le seuil ne dit quelque chose que si le client a une retenue : sans elle (« Retenue aucune »), la phrase
         // donnait une fausse raison — un avoir de 595 DT sur une facture de 3 571 DT se disait « comme sur sa facture ».
         if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && isAv) points.push([true, `Sous ${C.money(t.seuil, co.currency)} TTC : pas de retenue sur l\'avoir${doc.creditOf ? ', comme sur sa facture' : ''}`, '']);
-        else if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && !isAv) points.push([true, `Sous ${C.money(t.seuil, co.currency)} TTC hors timbre (${C.money(C.round3((t.totalTTC || 0) - (t.stamp || 0)), doc.currency || co.currency)}) : pas de retenue sur la facture. Réglée avec d\'autres d\'un seul paiement de ce montant ou plus, la retenue peut s\'appliquer : À VÉRIFIER avec ton comptable, SkanFact ne la calcule pas sur un paiement groupé`, '']);
+        else if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && !isAv) points.push([true, `Sous ${C.money(t.seuil, co.currency)} TTC hors timbre (${C.money(C.round3((t.totalTTC || 0) - (t.stamp || 0)), doc.currency || co.currency)}) : pas de retenue sur la facture. Réglée avec d\'autres d\'un seul paiement de ce montant ou plus, la retenue peut s\'appliquer (À VÉRIFIER\u2060 avec ton comptable) ; SkanFact ne la calcule pas sur un paiement groupé`, '']);
       }
       const clausesFr = figee ? [] : C.clausesEnFrancais(doc, co);
       if (clausesFr.length) points.push([false, `Contrat en anglais : ${clausesFr.length > 1 ? 'des clauses restent' : 'une clause reste'} en français (${C.liste(clausesFr.map(([, l]) => l))})`, '<button type="button" class="lien" data-avant="clauses">Voir</button>']);
@@ -9822,7 +9837,7 @@
           `Elle attend toujours d'être émise.${avant ? ` Sa date (${lfJm(doc.date)}) précède la dernière facture émise, ${avant.number} du ${lfJm(avant.date)} : la numérotation ne serait plus chronologique. Mets la date d'aujourd'hui avant d'émettre.` : ''} Changer le prix ici ne change pas le contrat.`, { id: 'contrat', lib: 'Voir le contrat' });
       }
       if (isInv && doc.passage && !doc.clientId) poser('info', 'clients', 'Client de passage : une facture sans fiche', 'Pour un particulier qui paie sur place, à réception. Le matricule n\'est exigé que d\'un client qui en a un (art. 18 du code de la TVA). Les ventes aux particuliers restent hors d\'El Fatoora pour l\'instant selon plusieurs guides : à confirmer avec TTN.');
-      if (doc.export) poser('info', 'changer', 'Vente à l\'exportation : sans TVA, sans droit de timbre', 'La mention « vente à l\'exportation » (art. 18 du code de la TVA) s\'imprime d\'elle-même' + (isQ ? ', et la facture de ce devis la reprendra, sans timbre.' : '. Les factures d\'export ne paient pas le timbre (note commune du ministère des Finances).') + ' Pour une prestation de services rendue à l\'étranger : À VÉRIFIER avec ton comptable.');
+      if (doc.export) poser('info', 'changer', 'Vente à l\'exportation : sans TVA, sans droit de timbre', 'La mention « vente à l\'exportation » (art. 18 du code de la TVA) s\'imprime d\'elle-même' + (isQ ? ', et la facture de ce devis la reprendra, sans timbre.' : '. Les factures d\'export ne paient pas le timbre (note commune du ministère des Finances).') + ' Une prestation de services rendue à l\'étranger peut suivre une autre règle, À VÉRIFIER\u2060 avec ton comptable.');
       if (doc.deposit) poser('info', 'factures', `Acompte de ${C.acompteDit(doc.deposit, cur)} du devis ${doc.deposit.quoteNumber || ''}`, 'Le devis reste ouvert : le solde se facturera en déduisant cet acompte, jamais deux fois.', doc.deposit.quoteId ? { id: 'devis', lib: 'Voir le devis', doc: doc.deposit.quoteId } : null);
       if (doc.settles) {
         const ac = (doc.settles.depositIds || []).map(id => (docById(id) || {}).number).filter(Boolean);
@@ -9832,7 +9847,7 @@
         const n = doc.bonsLivraison.length;
         poser('info', 'factures', `Facture de ${pl(n, 'bon')} de livraison : ${doc.bonsLivraison.map(x => x.number).filter(Boolean).join(', ')}`, `Le stock est déjà sorti avec les bons : la facture ne le sort pas une seconde fois. Chaque bon sera marqué « facturé ».`, n === 1 ? { id: 'devis', lib: 'Voir le bon', doc: doc.bonsLivraison[0].id } : { id: 'bons', lib: 'Voir les bons' });
       }
-      if (isInv && C.estLiberal(co)) poser('info', 'aide', 'Activité libérale : la pièce s\'appelle « note d\'honoraires »', 'La loi l\'impose aux professions non commerciales (art. 18 II bis du code de la TVA), avec les mêmes mentions et ton matricule sur chaque note. Le client retient sur des honoraires, pas au taux des achats : 3 % au régime réel selon plusieurs guides, À VÉRIFIER.');
+      if (isInv && C.estLiberal(co)) poser('info', 'aide', 'Activité libérale : la pièce s\'appelle « note d\'honoraires »', 'La loi l\'impose aux professions non commerciales (art. 18 II bis du code de la TVA), avec les mêmes mentions et ton matricule sur chaque note. Le client retient sur des honoraires, pas au taux des achats : 3 % au régime réel selon plusieurs guides, À VÉRIFIER\u2060.');
       if (!C.assujettiTVA(co) && !doc.export) poser('info', 'aide', `Régime ${C.regimeOf(co).court.toLowerCase()} : pas de TVA sur tes factures`, `La colonne TVA disparaît, et la mention « ${C.mentionTVA(C.regimeOf(co), 'fr') || 'TVA non applicable'} » s'imprime d'elle-même. Le régime se change dans Réglages → Entreprise.`, { id: 'regime', lib: 'Réglages' });
       if (navigator.onLine === false) b.unshift({ ton: 'gris', ic: 'horsligne', titre: 'Pas de réseau : l\'émission attend la connexion', texte: posteGarde() ? 'Tu continues à écrire ; le brouillon est gardé sur cet appareil et le numéro viendra du serveur au retour du réseau.' : 'Tu continues à écrire, mais ce navigateur ne garde rien sur l\'appareil : garde la page ouverte jusqu\'au retour du réseau, le numéro viendra alors du serveur.' });
       const montres = b.slice(0, 2);
@@ -9964,7 +9979,7 @@
         } else $('#totals').innerHTML = `<table class="ed-tot">
           <tr><td>Total HT</td><td>${nu(t.totalHT)}</td></tr>
           ${t.discount ? `<tr><td>Remise${t.discountEnMontant ? `<span class="muted">, soit ${pct(t.discountRate)} %</span>` : ` ${pct(t.discountRate)} %`}</td><td>${t.discount < 0 ? '+\u00a0' : '−\u00a0'}${nu(Math.abs(t.discount))}</td></tr><tr><td>Net HT</td><td>${nu(t.netHT)}</td></tr>` : ''}
-          ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)} % <small class="muted">(À VÉRIFIER)</small></td><td>${nu(t.fodec)}</td></tr>` : ''}
+          ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)} % <small class="muted">(À VÉRIFIER\u2060)</small></td><td>${nu(t.fodec)}</td></tr>` : ''}
           ${lignesTva}
           ${doc.export && (isInv || isProforma) ? `<tr><td>Timbre fiscal · exonéré à l'export</td><td>—</td></tr>` : t.stamp ? `<tr><td>Timbre fiscal</td><td>${nu(t.stamp)}</td></tr>` : ''}
           <tr class="trait"><td>Total TTC</td><td>${nu(t.totalTTC)}</td></tr>
@@ -10756,7 +10771,7 @@
           const note = avant.length
             ? `${enLettres} factures, donc ${nFact} timbres : le client paiera ${C.money(C.round3(dejaNet + ta.netToPay + ts.netToPay), cur)} en tout, ${C.money(Math.abs(deDeux), cur)} de ${deDeux > 0 ? 'plus' : 'moins'} qu'en une seule facture.`
             : retenueEnMoins > 0.0005
-            ? `Deux factures${timbreEnPlus > 0.0005 ? ', deux timbres,' : ''} et ${sousSeuil > 1 ? 'aucune retenue sur elles : chacune est sous le seuil' : 'pas de retenue sur l\'une : elle est sous le seuil'} (${C.money(retenueEnMoins, cur)} ; réglées d\'un seul paiement, la retenue peut s\'appliquer : À VÉRIFIER avec ton comptable). Ensemble, elles font ${C.money(C.round3(ta.netToPay + ts.netToPay), cur)} à payer, ${C.money(Math.abs(deDeux), cur)} de ${deDeux > 0 ? 'plus' : 'moins'} qu'une seule facture.`
+            ? `Deux factures${timbreEnPlus > 0.0005 ? ', deux timbres,' : ''} et ${sousSeuil > 1 ? 'aucune retenue sur elles : chacune est sous le seuil' : 'pas de retenue sur l\'une : elle est sous le seuil'} (${C.money(retenueEnMoins, cur)} ; réglées d\'un seul paiement, la retenue peut s\'appliquer, À VÉRIFIER\u2060 avec ton comptable). Ensemble, elles font ${C.money(C.round3(ta.netToPay + ts.netToPay), cur)} à payer, ${C.money(Math.abs(deDeux), cur)} de ${deDeux > 0 ? 'plus' : 'moins'} qu'une seule facture.`
             : `Deux factures, donc deux timbres : le client paiera ${C.money(C.round3(ta.netToPay + ts.netToPay), cur)} en tout, ${C.money(Math.abs(deDeux), cur)} de ${deDeux > 0 ? 'plus' : 'moins'} qu'en une seule facture.`;
           el.innerHTML = `<div class="ac-2"><div><span>L'acompte · ${pct(q.pct)} %</span><b id="dp-acompte">${h(C.money(ta.netToPay, cur))}</b><small>à payer · ${h(detail(ta))}</small></div>
             <div><span>Le solde, plus tard</span><b id="dp-solde">${h(C.money(ts.netToPay, cur))}</b><small>à payer · ${h(detail(ts))}</small></div></div>
@@ -11185,7 +11200,7 @@
           !isQ && (!isExtra || isProforma) ? etq('rs', 'Retenue', t.sousLeSeuil && rs ? `${pct(rs)} % · sous le seuil` : rs ? `${pct(rs)} %${duClient ? ' · du client' : ''}${liberal ? ' · honoraires' : ''}` : 'aucune', rs ? 'chg' : '') : '',
           !isQ && (!isExtra || isProforma) ? (doc.export ? etq('timbre', 'Timbre', 'exonéré · export', '', { off: true, titre: 'Les factures d\'export ne paient pas le timbre.' })
             : etq('timbre', 'Timbre', t.stamp || (isInv && doc.applyStamp !== false) ? libelleTimbre() : 'sans', '')) : '',
-          fabrique ? etq('fodec', 'FODEC', Number(doc.fodecRate) > 0 ? `${pct(Number(doc.fodecRate))} % · réglage` : 'taux inconnu', Number(doc.fodecRate) > 0 ? 'chg' : 'ko', { off: true, titre: 'Le taux de la FODEC est une règle datée (Réglages fiscaux du serveur) ; la case se coche ligne par ligne. À VÉRIFIER avec un comptable.' }) : '',
+          fabrique ? etq('fodec', 'FODEC', Number(doc.fodecRate) > 0 ? `${pct(Number(doc.fodecRate))} % · réglage` : 'taux inconnu', Number(doc.fodecRate) > 0 ? 'chg' : 'ko', { off: true, titre: 'Le taux de la FODEC est une règle datée (Réglages fiscaux du serveur) ; la case se coche ligne par ligne. À VÉRIFIER\u2060 avec un comptable.' }) : '',
           depots.length > 1 && (isInv || isAv || isDelivery) && doc.fromDocType !== 'livraison' ? etq('depot', 'Dépôt', (depots.find(d => d.id === (doc.depotId || C.DEPOT_PRINCIPAL)) || {}).nom || 'principal', '') : '',
           // (1.390.412) Une seule adresse, un devis ou une facture : rien de plus à l'écran. Une commande et un bon la proposent toujours.
           LIVREE && (doc.livraisonA || (!figee && doc.clientId && (ailleurs.length || isDelivery || isCde)))
@@ -11239,7 +11254,7 @@
               ${cl ? `<p class="pop-s">${duFiche ? `${h(cl.name)} retient ${pct(duFiche)} % : c'est dans sa fiche, ${isAv ? 'l\'avoir' : 'la pièce'} le reprend.` : `${h(cl.name)} ne retient rien d'après sa fiche.`}</p>` : ''}
               <div class="pop-grille">${options.map(o => `<button type="button" data-rs="${h(o.value)}" class="${o.value === sel.value ? 'on' : ''}">${h(o.textContent)}</button>`).join('')}</div>
               ${cl ? `<label class="pop-case"><input type="checkbox" id="pop-garder-rs"> Garder ce taux pour ce client</label>` : ''}
-              <p class="pop-n">La liste des taux vient des réglages ; elle n'est jamais fermée. Elle se calcule sur le TTC sans le timbre, et seulement à partir de 1 000 DT TTC (règle des notes communes du ministère). Les taux restent À VÉRIFIER avec un comptable.</p>`,
+              <p class="pop-n">La liste des taux vient des réglages ; elle n'est jamais fermée. Elle se calcule sur le TTC sans le timbre, et seulement à partir de 1 000 DT TTC (règle des notes communes du ministère). Les taux restent À VÉRIFIER\u2060 avec un comptable.</p>`,
             (pop, fermer) => $$('[data-rs]', pop).forEach(x => x.onclick = () => {
               const garder = $('#pop-garder-rs', pop) && $('#pop-garder-rs', pop).checked;
               fermer();
@@ -11255,7 +11270,7 @@
           return ouvrirBulle(b, `<div class="pop-t">Droit de timbre</div>
               ${choix('data-tb', '1', `Avec le timbre (${h(libelleTimbre())})`, isInv ? 'le droit de timbre d\'une facture' : faTb ? `l'avoir reprend le timbre de ${h(faTb.number)} : elle ne le laisse plus à payer` : 'il se demande sur cette pièce', avec)}
               ${choix('data-tb', '0', 'Sans timbre', faTb ? `${h(faTb.number)} garde son timbre : il y reste à payer` : cl && cl.stampExempt ? `${h(cl.name)} en est exonéré` : 'un client exonéré, une pièce qui n\'en porte pas', !avec)}
-              <p class="pop-n">Le montant du timbre vient des règles fiscales du jour de la pièce ; il se fige à l'émission. À VÉRIFIER avec un comptable.</p>`,
+              <p class="pop-n">Le montant du timbre vient des règles fiscales du jour de la pièce ; il se fige à l'émission. À VÉRIFIER\u2060 avec un comptable.</p>`,
             (pop, fermer) => $$('[data-tb]', pop).forEach(x => x.onclick = () => { mettre('applyStamp', x.dataset.tb === '1'); fermer(); }), { label: 'Droit de timbre' });
         }
         if (k === 'depot') {
@@ -11352,7 +11367,7 @@
             ${LISTE_DL.map(x => choix('data-dl', x[0], x[1], C.fmtDate(dateDuDelai(x)), x === delaiAffiche())).join('')}
             <label class="pop-champ"><span>Une date précise…</span><input type="date" id="pop-date" value="${h(doc.dueDate || '')}" min="${h(doc.date || '')}"></label>
             ${cl && !isQ ? '<label class="pop-case"><input type="checkbox" id="pop-garder-dl"> Garder ce délai pour ce client</label>' : ''}
-            ${isQ ? '' : `<p class="pop-n">Si l'échéance contredit tes conditions de paiement, SkanFact le dit avant d'émettre. Aucun plafond légal trouvé en Tunisie pour un délai entre entreprises : À VÉRIFIER avec un juriste.</p>`}`,
+            ${isQ ? '' : `<p class="pop-n">Si l'échéance contredit tes conditions de paiement, SkanFact le dit avant d'émettre. Aucun plafond légal trouvé en Tunisie pour un délai entre entreprises : À VÉRIFIER\u2060 avec un juriste.</p>`}`,
           (pop, fermer) => {
             const poser = (iso, delai) => {
               const garder = $('#pop-garder-dl', pop) && $('#pop-garder-dl', pop).checked;
@@ -11816,7 +11831,7 @@
         if (!e) return;
         f.outerHTML = friseCharte(e); brancherFrise();
         if (e.etat === 'refusee' || e.etat === 'retenue') bandeauEmise('rouge', 'alerte', e.etat === 'refusee' ? 'El Fatoora a refusé la facture' : 'La facture est retenue avant El Fatoora',
-          `${e.motif ? `Message de la TTN : « ${e.motif} ». ` : ''}Corrige ce qui est en cause (souvent la fiche du client), puis renvoie-la. Ce que devient une facture refusée (son numéro, une nouvelle signature) : À VÉRIFIER avec la TTN.`,
+          `${e.motif ? `Message de la TTN : « ${e.motif} ». ` : ''}Corrige ce qui est en cause (souvent la fiche du client), puis renvoie-la. Ce que devient une facture refusée (son numéro, une nouvelle signature) : À VÉRIFIER\u2060 avec la TTN.`,
           doc.clientId ? 'Corriger la fiche du client' : '', ouvrirFicheClient);
       }).catch(() => {});
     }
@@ -12423,15 +12438,18 @@
       // (1.390.410) Un chèque déposé avec d'autres dit le jour de sa remise : c'est ce jour-là que le relevé portera.
       : `${C.fmtDate(p.date)}${le ? `<div class="small muted">à la banque le <span class="nw">${C.fmtDate(le)}</span></div>` : ''}`;
   };
-  const champEffetHtml = (p0, aide) => `<div class="pf-effet" data-effet>${dateFieldHtml(lbl('Échéance de l\'effet', aide || 'tre.effet'), 'echeance', p0 && p0.effet ? p0.date : '', {})}</div>`;
+  const champEffetHtml = (p0, aide) => `<div class="pf-effet" data-effet>${dateFieldHtml(lbl('<span data-mot-effet>Échéance de l\'effet</span>', aide || 'tre.effet'), 'echeance', p0 && p0.effet ? p0.date : '', {})}</div>`;
   // (1.361.0) `mot` : le nom de la date quand c'est un effet (« Reçue le », « Remise le »). Deux dates côte à côte, « Date » et
   // « Échéance de l'effet », ne disent pas laquelle est le jour où la traite change de main.
   function brancherEffet(root, mot) {
     const box = $('[data-effet]', root); if (!box) return;
-    const motDate = $('[data-mot-date]', root);
+    const motDate = $('[data-mot-date]', root), motEffet = $('[data-mot-effet]', box);
     const avant = motDate ? motDate.textContent : '';
     const maj = () => {
-      const on = estEffet(($('[name=method]', root) || {}).value);
+      const mode = ($('[name=method]', root) || {}).value, on = estEffet(mode);
+      // (Revue du 23/12/2026, UE24) « Échéance de l'effet » est un mot de banque : un chèque reçu se dépose un jour, un chèque remis
+      // s'encaisse un jour. Une traite garde le sien.
+      if (motEffet) motEffet.textContent = mode !== 'cheque' ? 'Échéance de l\'effet' : /^Remis/.test(mot || '') ? 'Encaissable le' : 'À déposer le';
       box.classList.toggle('pf-effet-off', !on);
       $$('input', box).forEach(i => { i.disabled = !on; });
       if (motDate && mot) motDate.textContent = on ? mot : avant;
@@ -13030,7 +13048,7 @@
       </ol>`}
       ${r.remarques.length ? `<p class="small">À relire : ${r.remarques.map(x => h(x.message)).join(' ')}</p>` : ''}
       <p class="small muted">Le fichier suit le format TEIF ${h(T.VERSION)} publié par la TTN. Qui est tenu à la
-      facture électronique, et depuis quand : À VÉRIFIER avec ton comptable.</p>
+      facture électronique, et depuis quand : À VÉRIFIER\u2060 avec ton comptable.</p>
       <div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`,
       (root, close) => {
         $('[data-close]', root).onclick = close;
@@ -14210,8 +14228,8 @@
       bandeaux.push(`<div class="banner danger" id="cf-retard"><span><b>${mo(retard)} en retard depuis ${pl(x.daysLate, 'jour')}</b> — ${h(x.doc.number)} échue le ${C.fmtDate(x.doc.dueDate)}${dr ? ` · dernière relance le ${C.fmtDate(dr.date)} (${dr.channel === 'tel' ? 'appel' : 'e-mail'}${dr.note ? ` : « ${h(dr.note)} »` : ''})` : ' · jamais relancée'}. La prochaine est au niveau « ${NIVEAU[x.level] || x.level} ».</span><button type="button" class="btn" data-onglet="relances">Voir ses relances</button></div>`);
     }
     if (depasse) bandeaux.push(`<div class="banner" id="cf-depasse"><span><b>Encours au-delà de son plafond : ${mo(encours.total)} pour ${mo(Number(c.creditLimit))} autorisés</b> — une nouvelle facture le dira avant l'émission ; tu émets quand même si tu veux : c'est toi qui décides.</span></div>`);
-    if (enTrop) bandeaux.push(`<div class="banner" id="cf-trop"><span><b>${C.money(-balance(enTrop).remaining, enTrop.currency || cur)} payés en trop sur ${h(enTrop.number)}</b> — son compte le déduit déjà de ce qu'il te doit. Rends-les-lui depuis la facture, ou laisse-les à déduire de sa prochaine (À VÉRIFIER avec ton comptable).</span><button type="button" class="btn" data-doc="${h(enTrop.id)}">Ouvrir ${h(enTrop.number)}</button></div>`);
-    if (etranger) bandeaux.push(`<div class="banner info"><span><b>Client à l'étranger : ses pièces sont en ${h(c.currency)}${c.lang === 'en' ? ' et en anglais' : ''}</b> — ce qu'il doit se lit ici converti en ${h(symboleDevise(cur))}. La mention qui justifie l'exonération et le timbre d'une facture à l'export : À VÉRIFIER avec ton comptable.</span></div>`);
+    if (enTrop) bandeaux.push(`<div class="banner" id="cf-trop"><span><b>${C.money(-balance(enTrop).remaining, enTrop.currency || cur)} payés en trop sur ${h(enTrop.number)}</b> — son compte le déduit déjà de ce qu'il te doit. Rends-les-lui depuis la facture, ou laisse-les à déduire de sa prochaine (À VÉRIFIER\u2060 avec ton comptable).</span><button type="button" class="btn" data-doc="${h(enTrop.id)}">Ouvrir ${h(enTrop.number)}</button></div>`);
+    if (etranger) bandeaux.push(`<div class="banner info"><span><b>Client à l'étranger : ses pièces sont en ${h(c.currency)}${c.lang === 'en' ? ' et en anglais' : ''}</b> — ce qu'il doit se lit ici converti en ${h(symboleDevise(cur))}. La mention qui justifie l'exonération et le timbre d'une facture à l'export : À VÉRIFIER\u2060 avec ton comptable.</span></div>`);
     if (!c.matricule && !ailleurs) bandeaux.push(`<div class="banner" id="cf-mf"><span><b>Son matricule fiscal manque</b> — le brouillon s'écrit sans lui ; à l'émission, El Fatoora le demandera. Pour un particulier, c'est son numéro de CIN.</span>${peutEcrire ? '<button type="button" class="btn" data-modifier>Compléter la fiche</button>' : ''}</div>`);
 
     // (1.390.298) Ses factures d'avant SkanFact (importées) : un onglet à elles, seulement s'il en a.
@@ -14313,7 +14331,7 @@
         <dt>Encours ${info('cl.encours')}</dt><dd id="cl-encours">${encours ? `${mo(Number(c.creditLimit))} autorisés<small${depasse ? ' class="rouge"' : ''}>${mo(encours.total)} pris${depasse ? ` : ${mo(C.round3(encours.total - Number(c.creditLimit)))} au-delà` : ''}</small>${encours.total > 0.0005 ? `<small>${partsEncours(encours, cur).join('<br>')}</small>` : ''}` : 'sans plafond'}</dd>
         <dt>Prix</dt><dd id="cf-prix">${prixDit}</dd>
         <dt>Documents</dt><dd>${c.lang === 'en' ? 'anglais' : 'français'} · ${h(symboleDevise(c.currency || cur))}</dd>
-        <dt>Timbre</dt><dd>${c.stampExempt ? 'non<small>exonéré sur sa fiche (À VÉRIFIER avec ton comptable)</small>' : 'oui<small>le montant vient de tes réglages</small>'}</dd></dl></div>
+        <dt>Timbre</dt><dd>${c.stampExempt ? 'non<small>exonéré sur sa fiche (À VÉRIFIER\u2060 avec ton comptable)</small>' : 'oui<small>le montant vient de tes réglages</small>'}</dd></dl></div>
       <div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Notes internes</b><span class="mu">jamais sur un document</span></div>
         <textarea id="cl-notes" rows="4" placeholder="Ce qu'il faut se rappeler : habitudes de paiement, interlocuteurs, historique…"${peutEcrire ? '' : ' readonly'}>${h(c.notes || '')}</textarea>
         <span class="cf-pied">S'enregistrent toutes seules, au fil de la frappe. <span class="ok-text" id="cl-notes-saved" hidden>✓ enregistré</span></span></div>`;
@@ -16007,6 +16025,26 @@
   // `o.exempleAccepte` : la question de l'exemple a déjà été posée par l'appelant (la porte de
   // l'éditeur la pose AVANT d'expliquer un brouillon sans numéro). La reposer ici faisait répondre
   // deux fois « Continuer quand même » pour un seul envoi.
+  // (Revue du 23/12/2026, UE25) La rangée des canaux, la même en tête des deux fenêtres : choisir WhatsApp ouvrait une fenêtre
+  // sans elle, et qui s'était trompé devait annuler et recommencer. Le lien seul d'un devis en brouillon n'existe pas : l'espace
+  // du client ne le montre jamais (le serveur le refuse).
+  const avecCanaux = doc => ['facture', 'avoir', 'devis'].includes(doc.type);
+  const rangeeCanaux = (doc, actif, adresse) => {
+    const lien = (C.isLocked(doc) || doc.type === 'devis') && doc.status !== 'annulée' && !C.estTicket(doc) && !(doc.type === 'devis' && (doc.status || 'brouillon') === 'brouillon');
+    return `<div class="choix-t env-canal" role="tablist" aria-label="Comment l'envoyer">${[['email', `${lfIc('message', 15)}E-mail${adresse ? ` · ${h(adresse)}` : ''}`], ['wa', 'WhatsApp'], ...(lien ? [['lien', 'Le lien seul']] : [])]
+      .map(([k, mot]) => `<button type="button" role="tab" aria-selected="${k === actif}" class="${k === actif ? 'on' : ''}" data-canal="${k}">${mot}</button>`).join('')}</div>`;
+  };
+  function brancherCanaux(root, close, actif, doc, kind, extra, afterSend) {
+    $$('[data-canal]', root).forEach(b => b.onclick = async () => {
+      const vers = b.dataset.canal;
+      if (vers === actif) return;
+      // La question de l'exemple a déjà sa réponse : elle ne se repose pas d'un canal à l'autre.
+      if (vers !== 'lien') { close(); return (vers === 'wa' ? sendByWhatsApp : sendByEmail)(doc, kind(), extra, afterSend, { exempleAccepte: true }); }
+      try { const adresse = await bridge.ajouterLien(doc, undefined, '', false, false); const url = (String(adresse).match(/https?:\/\/\S+/) || [adresse])[0]; copierTexte(url, 'Lien copié : colle-le où tu veux'); close(); } catch (e) { toast(plainError(e), true); }
+    });
+  }
+  // « la facture FAC-2026-033 », « le devis DEV-2026-004 » : la fenêtre disait « Envoyer Facture FAC-2026-033 ».
+  const pieceDite = doc => { const mot = { facture: laPiece(), avoir: 'l\'avoir', devis: 'le devis' }[doc.type]; return h(mot && doc.number ? `${mot} ${doc.number}` : docLabel(doc)); };
   async function sendByEmail(doc, kind, extra, afterSend, o) {
     if (!(o && o.exempleAccepte) && await demoBlock('Envoyer un e-mail')) return;
     const client = clientById(doc.clientId);
@@ -16028,7 +16066,7 @@
     // avant le geste, ce qui manque encore (la signature).
     // (1.306.0) Le devis aussi : il partait par l'ancienne fenêtre (une adresse à taper, une case du lien), hors de la DA de
     // la facture. Ce qui ne regarde que la facture (le fichier El Fatoora, la signature) n'y paraît pas.
-    const charteM = doc.type === 'facture' || doc.type === 'avoir' || doc.type === 'devis';
+    const charteM = avecCanaux(doc);
     const factureM = doc.type === 'facture' || doc.type === 'avoir';
     const relanceM = /^relance\d$/.test(kind);
     // `unSeul` : une seule adresse, et c'est bien là que ça part ; sinon on montre à qui (un contact que rien ne désigne se choisit).
@@ -16043,10 +16081,8 @@
     // message prêt (qu'on peut retoucher), la case du PDF et du lien, et ce qui s'est passé jusqu'ici. Sans « À » ni objet.
     const envoisD = (doc.emails || []).filter(x => !/^relance/.test(x.kind || '')), relancesD = (doc.emails || []).filter(x => /^relance/.test(x.kind || ''));
     const histoRelance = () => `${envoisD.length ? `Envoyée le ${h(C.fmtDate(envoisD[0].date))}` : 'Pas encore envoyée'} · ${relancesD.length ? `${pl(relancesD.length, 'relance')} jusqu'ici, la dernière le ${h(C.fmtDate(relancesD[relancesD.length - 1].date))}` : 'aucune relance pour l\'instant'}.`;
-    // Le lien seul d'un devis en brouillon : l'espace ne montre jamais un devis en brouillon (le serveur le refuse).
-    const lienSeul = lien && !(doc.type === 'devis' && (doc.status || 'brouillon') === 'brouillon');
-    const formeCharteM = () => `<h2>${relanceM ? `Relancer ${h(client.name)}` : kind === 'relanceDevis' ? `Relancer le devis ${h(doc.number)}` : kind === 'devisModifie' ? `Renvoyer ${h(doc.number)}` : `Envoyer ${h(doc.number || docLabel(doc))}`}</h2>
-      <div class="choix-t env-canal" role="tablist" aria-label="Comment l'envoyer"><button type="button" class="on" data-canal="email">${lfIc('message', 15)}E-mail${relanceM && unSeul ? ` · ${h(adresses[0].valeur)}` : ''}</button><button type="button" data-canal="wa">WhatsApp</button>${lienSeul ? '<button type="button" data-canal="lien">Le lien seul</button>' : ''}</div>
+    const formeCharteM = () => `<h2>${relanceM ? `Relancer ${h(client.name)}` : kind === 'relanceDevis' ? `Relancer le devis ${h(doc.number)}` : kind === 'devisModifie' ? `Renvoyer ${h(doc.number)}` : `Envoyer ${pieceDite(doc)}`}</h2>
+      ${rangeeCanaux(doc, 'email', relanceM && unSeul ? adresses[0].valeur : '')}
       <form id="mf" class="env-charte">
         ${relanceM ? `<label class="field">${lbl('Modèle', 'mail.relanceModele')}<select id="env-modele">${Object.entries(C.REMINDER_LABELS).map(([n, l]) => `<option value="${n}"${'relance' + n === kind ? ' selected' : ''}>${h(l)}${n === '1' ? ' · courtois' : n === '3' ? ' · ferme' : ''}</option>`).join('')}</select></label>` : ''}
         ${/* (1.390.413) Une relance à une seule adresse la dit sur « E-mail » ; à plusieurs, on voit à qui elle part, et on peut changer. */''}
@@ -16077,12 +16113,7 @@
         if (charteM) {
           const f = $('#mf', root), ok = $('#ok', root);
           const majA = brancherA(root, l => { ok.innerHTML = `${lfIc('message', 15)}${relanceM ? 'Envoyer la relance' : l.length ? `Envoyer à ${pl(l.length, 'contact')}` : 'Envoyer'}`; });
-          $$('[data-canal]', root).forEach(b => b.onclick = async () => {
-            if (b.dataset.canal === 'wa') { close(); sendByWhatsApp(doc, kind, extra, afterSend, o); }
-            else if (b.dataset.canal === 'lien') {
-              try { const adresse = await bridge.ajouterLien(doc, undefined, '', false, false); const url = (String(adresse).match(/https?:\/\/\S+/) || [adresse])[0]; copierTexte(url, 'Lien copié : colle-le où tu veux'); close(); } catch (e) { toast(plainError(e), true); }
-            }
-          });
+          brancherCanaux(root, close, 'email', doc, () => kind, extra, afterSend);
           const mo = $('#env-modele', root);
           if (mo) mo.onchange = () => {
             kind = 'relance' + mo.value;
@@ -16176,8 +16207,9 @@
     const titre = kind === 'relanceDevis' ? 'Relancer le devis ' + h(doc.number) + ' par WhatsApp'
       : kind === 'devisModifie' ? 'Renvoyer le devis ' + h(doc.number) + ' par WhatsApp'
       : /^relance\d$/.test(kind) ? C.REMINDER_LABELS[Number(kind.slice(-1))] + ' par WhatsApp — ' + h(doc.number)
-      : 'Envoyer ' + h(docLabel(doc)) + ' par WhatsApp';
+      : avecCanaux(doc) ? 'Envoyer ' + pieceDite(doc) : 'Envoyer ' + h(docLabel(doc)) + ' par WhatsApp';
     modal(`<h2>${titre}</h2>
+      ${avecCanaux(doc) ? rangeeCanaux(doc, 'wa') : ''}
       <form id="wf" class="grid-2">
         ${choixTel(dest)}
         <label class="field obligatoire">${lbl('Numéro WhatsApp', 'wa.numero')}<input type="tel" name="tel" value="${h(dest.tel)}" placeholder="98 123 456"></label>
@@ -16188,11 +16220,12 @@
       <p class="small muted">WhatsApp s'ouvre sur la conversation, le message déjà écrit. ${lien ? 'Un lien WhatsApp ne porte pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Un lien WhatsApp ne porte pas de fichier : pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite à la conversation.'} Le texte vient du modèle d'e-mail (Réglages → E-mails).</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ouvrir WhatsApp</button></div>`,
       (root, close) => {
+        brancherCanaux(root, close, 'wa', doc, () => kind, extra, afterSend);
         if (lien) bridge.lienBascule(root, m.body, corpsOrigine);
         const tel = $('[name=tel]', root);
         const dire = () => {
           const r = C.numeroWhatsApp(tel.value), el = $('#wf-num', root);
-          el.textContent = r.ok ? `Le message partira vers +${r.numero}.${r.fixe ? ' C\'est un numéro fixe : il n\'a en général pas WhatsApp — À VÉRIFIER.' : ''}`
+          el.textContent = r.ok ? `Le message partira vers +${r.numero}.${r.fixe ? ' C\'est un numéro fixe : il n\'a en général pas WhatsApp — À VÉRIFIER\u2060.' : ''}`
             : r.vide ? (dest.tels.length ? 'Choisis à qui l\'envoyer, ou tape un autre numéro.' : 'Le numéro du client n\'est pas sur sa fiche : tape-le, il y sera gardé.') : r.motif.charAt(0).toUpperCase() + r.motif.slice(1) + '.';
         };
         tel.addEventListener('input', dire); dire(); brancherTel(root, tel);
@@ -16993,7 +17026,8 @@
     return e;
   }
 
-  const relState = { sort: null, page: 1, q: '', vue: 'facture' };   // tri, page, recherche et vue (par facture, par client)
+  // (Skander, 23/12/2026) Un client par ligne, le plus gros montant d'abord : tri, page, recherche et vue (par client, par facture).
+  const relState = { sort: null, page: 1, q: '', vue: 'client' };
   // (1.390.316) Le chiffre des Relances (menu, bande des vues) : les factures de SkanFact ET celles d'avant SkanFact à
   // relancer aujourd'hui, les deux listes que la page montre.
   function nARelancer() { return C.overdueInvoices(data, company()).filter(C.aRelancer).length + C.relancesAvant(data).filter(C.aRelancer).length; }
@@ -17007,13 +17041,13 @@
   }
 
   // (1.293.0) Relancer un client pour TOUTES ses factures en retard, d'un seul message : la liste à cocher (toutes cochées),
-  // le ton (celui du plus grand retard, qu'on peut changer), le message prêt et retouchable. L'envoi se note sur chaque
+  // le ton (celui de `C.tonRelance`, qu'on peut changer), le message prêt et retouchable. L'envoi se note sur chaque
   // facture cochée, et seulement quand on dit qu'il est parti (une messagerie ne dit pas si elle s'est ouverte).
-  async function relanceClientForm(g, done) {
+  async function relanceClientForm(g, done, par) {
     if (await demoBlock('Envoyer une relance')) return;
     const client = clientById(g.clientId);
     if (!client) return toast('Ce client n\'existe plus.', true);
-    let level = g.level, canal = 'email';
+    let level = g.level, canal = 'email'; // `par` : le canal du bouton touché ; la fenêtre s'ouvre dessus
     const coches = new Set(g.factures.map(x => x.doc.id));
     const choisies = () => g.factures.filter(x => coches.has(x.doc.id));
     const message = () => C.relanceGroupee(choisies(), client, company(), level, data);
@@ -17059,6 +17093,7 @@
         $('#rg-note', root).textContent = canal === 'wa' ? 'WhatsApp s\'ouvre sur la conversation, le message déjà écrit. La relance se note sur chaque facture cochée.'
           : 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. La relance se note sur chaque facture cochée.';
       });
+      if (par === 'whatsapp') $('[data-canal=wa]', root).click();
       refaire();
       const noter = (to, canalNote) => {
         choisies().forEach(x => {
@@ -17135,18 +17170,27 @@
       const quotes = data.documents.filter(d => d.type === 'devis' && ['envoyé', 'expiré'].includes(effStatus(d)) && d.date && C.daysBetween(d.date, C.today()) > 10 && matchDoc(d))
         .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
       const total = od.reduce((s, x) => s + C.toBase(x.doc, x.remaining, company()), 0);
+      // (Skander, 23/12/2026) WhatsApp et e-mail sur la ligne, sans passer par un menu ; le premier de la page est le geste vert.
+      let vert = !document.querySelector('#view .page-head .btn-primary');
+      const parCanal = (cle, id, niveau, combien) => {
+        const dit = `${combien > 1 ? `Un seul message pour ses ${combien} factures, a` : 'A'}u ton « ${C.REMINDER_LABELS[niveau]} »`;
+        const b = ['whatsapp', 'email'].map(par => `<button type="button" class="btn btn-sm${vert && par === 'whatsapp' ? ' btn-primary' : ''}" data-${cle}="${h(id)}" data-par="${par}" title="${h(dit)}">${lfIc(par === 'whatsapp' ? 'whatsapp' : 'message', 15)} ${par === 'whatsapp' ? 'WhatsApp' : 'E-mail'}</button>`).join(' ');
+        vert = false;
+        return b + ' ';
+      };
+      const pourquoiCeTon = x => { const n = x.reminders ? x.reminders.length : (x.factures || []).reduce((m, f) => Math.max(m, f.reminders.length), 0); return n ? `Déjà relancé ${n} fois : le ton monte d'un cran à chaque message, sans dépasser ce que dit le retard` : 'Jamais relancé : on commence par un rappel courtois'; };
       const auLivreDe = x => { const a = auLivreRel[x.doc.number]; return a && a.montant > 0.0005 && docCur(x.doc) === cur ? a : null; };
       const row = x => `<tr class="${x.snoozed ? 'snoozed' : ''}">
         <td><strong><a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a></strong><div class="small muted">${h(x.doc.subject || '')}</div>${auLivreDe(x) ? `<div class="small ok-text" data-au-livre>${C.money(auLivreDe(x).montant, cur)} déjà réglés au livre de ton cabinet le ${C.fmtDate(auLivreDe(x).le)}</div>` : ''}</td>
         <td>${x.doc.clientId ? `<a href="#/client/${x.doc.clientId}">${h(clientName(x.doc.clientId))}</a>` : h(nomClientPiece(x.doc))}</td>
         <td>${C.fmtDate(x.doc.dueDate)}</td>
-        <td class="r">${x.daysLate} j <span class="level l${x.level}" title="La relance à envoyer maintenant, d'après le retard">${h(C.REMINDER_LABELS[x.level])} à envoyer</span></td>
+        <td class="r">${x.daysLate} j <span class="level l${x.level}" title="${h(pourquoiCeTon(x))}">${h(C.REMINDER_LABELS[x.level])} à envoyer</span></td>
         <td class="r">${C.money(x.remaining, docCur(x.doc))}</td>
         <td>${derniereRelance(x)}
           ${x.snoozed ? `<div class="small warn-link">reporté au ${C.fmtDate(x.remindAfter)}</div>` : ''}
           ${x.attente ? `<div class="small muted" data-remontre>on te la remontre le ${C.fmtDate(x.remontre)}</div>` : ''}</td>
         ${rowMenuCell(x.doc.id, auLivreDe(x) ? `<button type="button" class="btn btn-sm" data-noter-payee="${x.doc.id}" title="Le virement est déjà au livre de ton cabinet : la noter payée n'écrit pas un second encaissement">La noter payée</button> `
-          : x.attente ? '' : `<button type="button" class="btn btn-sm" data-relancer="${x.doc.id}" title="Par e-mail, au ton « ${h(C.REMINDER_LABELS[x.level])} »">Relancer</button> `)}</tr>`;
+          : x.attente || x.snoozed ? '' : parCanal('relancer', x.doc.id, x.level, 1))}</tr>`;
       // (1.293.0) La vue par client : une ligne par client, ses factures nommées, le reste dû, le plus grand retard et son
       // ton, la dernière relance faite sur l'une d'elles ; UN geste pour toutes.
       const groupes = C.relancesParClient(od, company());
@@ -17157,18 +17201,17 @@
       const avGroupes = C.relancesParClient(avOd, company());
       const ligneAvant = g => `<tr data-avant-groupe="${h(g.clientId)}">
         <td>${g.clientId ? `<a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a>` : '<strong class="muted">Client inconnu</strong>'}<div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `${h(x.doc.number)} du ${C.fmtDate(x.doc.date)}`).join(', ')}</div></td>
-        <td class="r nw">${g.retard} j <span class="level l${g.level}" title="Le ton de la relance à envoyer, d'après le plus grand retard">${h(C.REMINDER_LABELS[g.level])} à envoyer</span></td>
+        <td class="r nw">${g.retard} j <span class="level l${g.level}" title="${h(pourquoiCeTon(g))}">${h(C.REMINDER_LABELS[g.level])} à envoyer</span></td>
         <td class="r nw">${C.money(g.reste, cur)}</td>
         <td>${g.derniere ? derniereRelance({ lastReminder: g.derniere, reminders: [g.derniere] }, true) : '<span class="muted">jamais</span>'}</td>
-        <td class="actions nw">${g.clientId ? `<button type="button" class="btn btn-sm" data-rel-avant="${h(g.clientId)}">${g.factures.length > 1 ? `Relancer les ${g.factures.length}` : 'Relancer'}</button>` : ''}</td></tr>`;
+        <td class="actions nw">${g.clientId ? parCanal('rel-avant', g.clientId, g.level, g.factures.length) : ''}</td></tr>`;
       const vue = relState.vue === 'client' ? 'client' : 'facture';
       const ligneClient = g => `<tr data-groupe="${h(g.clientId)}">
-        <td>${g.clientId ? `<a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a>` : `<strong>${h(nomClientPiece(g.factures[0].doc))}</strong>`}<div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `<a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a>`).join(', ')}</div></td>
-        <td class="r nw">${g.retard} j <span class="level l${g.level}" title="La relance à envoyer maintenant, d'après le retard">${h(C.REMINDER_LABELS[g.level])} à envoyer</span></td>
+        <td>${g.clientId ? `<a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a>` : `<strong>${h(nomClientPiece(g.factures[0].doc))}</strong>`}<div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `<a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a>`).join(', ')}${g.factures.length === 1 && g.factures[0].doc.subject ? ` · ${h(g.factures[0].doc.subject)}` : ''}</div>${g.factures.filter(auLivreDe).map(x => `<div class="small ok-text" data-au-livre>${g.factures.length > 1 ? h(x.doc.number) + ' : ' : ''}${C.money(auLivreDe(x).montant, cur)} déjà réglés au livre de ton cabinet le ${C.fmtDate(auLivreDe(x).le)} <button type="button" class="btn-lien" data-noter-payee="${h(x.doc.id)}">La noter payée</button></div>`).join('')}</td>
+        <td class="r nw">${g.retard} j <span class="level l${g.level}" title="${h(pourquoiCeTon(g))}">${h(C.REMINDER_LABELS[g.level])} à envoyer</span></td>
         <td class="r nw">${C.money(g.reste, cur)}${g.devises.length > 1 || g.devises[0] !== cur ? '<div class="small muted">converti en ' + h(cur) + '</div>' : ''}</td>
         <td>${g.derniere ? derniereRelance({ lastReminder: g.derniere, reminders: [g.derniere] }, true) : '<span class="muted">jamais</span>'}</td>
-        <td class="actions nw">${g.clientId ? `<button type="button" class="btn btn-sm" data-rel-client="${h(g.clientId)}">${g.factures.length > 1 ? `Relancer les ${g.factures.length}` : 'Relancer'}</button>
-          <button type="button" class="btn btn-sm btn-lien" data-releve="${h(g.clientId)}">Relevé</button>` : `<a class="btn btn-sm" href="#/doc/${h(g.factures[0].doc.id)}">Ouvrir la facture</a>`}</td></tr>`;
+        ${rowMenuCell(g.factures.length > 1 ? 'client:' + g.clientId : g.factures[0].doc.id, !g.clientId ? '' : g.factures.length === 1 && auLivreDe(g.factures[0]) ? '' : parCanal('rel-client', g.clientId, g.level, g.factures.length))}</tr>`;
       // (1.390.118, revue du 30/11, V-15) La pastille du retard dit la relance À ENVOYER : « 1396 j · Dernière relance » se lisait
       // comme une relance déjà faite, à côté de la colonne « Dernière relance : jamais ».
       const relCols = [
@@ -17181,7 +17224,8 @@
       ];
       const head = `<thead>${sortHead(relCols, relState.sort, '<th class="row-actions-h"></th>')}</thead>`;
       const headFixed = `<thead>${sortHead(relCols.map(c => ({ ...c, val: null })), null, '<th class="row-actions-h"></th>')}</thead>`;
-      const odSorted = applySort(od, relCols, relState.sort);
+      // Le plus gros montant d'abord, tant qu'on n'a pas choisi un autre ordre dans l'en-tête.
+      const odSorted = applySort(relState.sort ? od : od.slice().sort((a, b) => relCols[4].val(b) - relCols[4].val(a) || b.daysLate - a.daysLate), relCols, relState.sort);
       const odPage = paginate(odSorted, relState);
       const attentePage = paginate(attente, relPages.attente), laterPage = paginate(later, relPages.reportees), soonPage = paginate(soon, relPages.bientot), quotesPage = paginate(quotes, relPages.devis);
       const nAll = all.filter(C.aRelancer).length;
@@ -17201,7 +17245,7 @@
       const aVenir = rienDuTout ? C.facturesAVenir(data, company()) : [];
       const prochaine = aVenir[0];
       // (1.283.0) Les quatre chiffres, sur TOUTES les factures (pas la recherche) : ce qu'il faut relancer et ce que ça
-      // représente, ce qui traîne au-delà de 45 jours (le ton « dernière relance »), ce qui arrive à échéance, les devis
+      // représente, ce qui traîne au-delà de 45 jours, ce qui arrive à échéance, les devis
       // sans réponse. Ceux qui nomment une section y mènent.
       const enCours = all.filter(C.aRelancer).concat(avAll.filter(C.aRelancer));
       const nAttente = all.filter(x => x.attente).length + avAll.filter(x => x.attente).length;
@@ -17213,14 +17257,14 @@
       const versDeCote = nAttente ? 'r-attente' : nReport ? 'r-reportees' : nLitige ? 'r-litiges' : '';
       const aRecuperer = C.round3(enCours.reduce((s2, x) => s2 + C.toBase(x.doc, x.remaining, company()), 0));
       // « Plus de 45 jours » dit un retard, pas un geste à faire : une facture relancée qui attend sa réponse y reste.
-      const vieux = all.concat(avAll).filter(x => !x.snoozed && x.level === 3);
+      const vieux = all.concat(avAll).filter(x => !x.snoozed && C.reminderLevel(x.daysLate) === 3);
       const vieuxAttente = vieux.filter(x => x.attente).length;
       // (1.321.0) Une facture contestée reste un retard ancien, mais ne se relance pas : la tuile le dit au lieu d'un ton.
       const vieuxLitige = vieux.filter(x => x.litige).length;
-      const vieuxReport = all.filter(x => x.snoozed && x.level === 3).length;
+      const vieuxReport = all.filter(x => x.snoozed && C.reminderLevel(x.daysLate) === 3).length;
       const vieuxSous = !vieux.length ? (vieuxReport ? pl(vieuxReport, 'reportée') : 'aucun retard ancien') : vieuxLitige === vieux.length ? (vieux.length > 1 ? 'contestées par le client' : 'contestée par le client')
         : vieuxAttente === vieux.length ? (vieux.length > 1 ? 'relancées, elles attendent leur réponse' : 'relancée, elle attend sa réponse')
-          : `au ton « ${h(C.REMINDER_LABELS[3])} »${vieuxLitige ? ` · dont ${pl(vieuxLitige, 'contestée')}` : ''}`;
+          : `${vieux.length > 1 ? 'les plus anciennes' : 'la plus ancienne'}, à appeler${vieuxLitige ? ` · dont ${pl(vieuxLitige, 'contestée')}` : ''}`;
       const soonAll = q ? data.documents.filter(d => d.type === 'facture' && ['envoyée', 'partielle'].includes(effStatus(d)) && d.dueDate >= C.today() && C.daysBetween(C.today(), d.dueDate) <= 7) : soon;
       const quotesAll = q ? data.documents.filter(d => d.type === 'devis' && ['envoyé', 'expiré'].includes(effStatus(d)) && d.date && C.daysBetween(d.date, C.today()) > 10) : quotes;
       const bientotDT = C.round3(soonAll.reduce((s2, d) => s2 + C.toBase(d, balance(d).remaining, company()), 0));
@@ -17238,7 +17282,7 @@
       $('#r-wrap').innerHTML = rienDuTout ? etatVide('Relancer tes impayés',
         [...(prochaine ? [`<b>Aucune facture n'est en retard aujourd'hui.</b> La prochaine échéance est celle de <a href="#/doc/${h(prochaine.doc.id)}">${h(prochaine.doc.number)}</a> (${h(clientName(prochaine.doc.clientId))}, ${C.money(prochaine.remaining, docCur(prochaine.doc))}) le <b>${C.fmtDate(prochaine.dueDate)}</b>${aVenir.length > 1 ? `, puis ${pl(aVenir.length - 1, 'autre facture', 'autres factures')} non échue${sPl(aVenir.length - 1)}` : ''} : si elle n'est pas réglée ce jour-là, elle apparaîtra ici.`] : []),
          'Dès qu\'une facture dépasse son échéance, elle apparaît ici toute seule : le nombre de jours de retard, ce qui reste à récupérer, et un e-mail prêt à partir. <b>Tu n\'as rien à saisir sur cette page.</b>',
-         'Trois tons, choisis pour toi selon le retard : rappel amical jusqu\'à 15 jours, relance jusqu\'à 45 jours, dernière relance au-delà. Les textes se modifient dans Réglages → E-mails.'],
+         'Le ton monte d\'un cran à chaque message : un rappel amical, puis une relance, puis la dernière relance, jamais plus vite que le retard (15 jours, puis 45). Les textes se modifient dans Réglages → E-mails.'],
         aDesFactures ? [['rel-vers-fac', 'Voir mes factures', true]] : [['rel-vers-new', '+ Créer ma première facture', true]])
         : `
         ${choix ? phraseDuChoix() : filtersBar(`
@@ -17247,7 +17291,7 @@
         ${choix ? '' : od.length ? `<div class="banner">${pl(od.length, 'facture')} à relancer${vue === 'client' ? ` chez ${pl(groupes.length, 'client')}` : ''} — ${C.money(total, cur)} à récupérer</div>`
           : avOd.length ? '' : `<div class="banner info">${q ? 'Aucune facture ne correspond à cette recherche.' : `Aucune facture à relancer aujourd'hui${attente.length ? ` : ${attente.length > 1 ? `${attente.length} relancées attendent leur réponse` : '1 relancée attend sa réponse'}` : ''}${later.length || litiges.length ? `${attente.length ? ', ' : ' ('}${[later.length ? pl(later.length, 'reportée') : '', litiges.length ? pl(litiges.length, 'contestée') : ''].filter(Boolean).join(', ')}${attente.length ? '' : ')'}` : ''}.`}</div>`}
         ${!q && !choix && all.length && peutEcrireAuCabinet() ? carteImpayesPourLeComptable() : ''}
-        ${od.length && plusieurs ? `<div class="choix-t rl-vue" role="tablist" aria-label="Ranger par"><button type="button" data-rl-vue="facture"${vue === 'facture' ? ' class="on"' : ''}>Par facture</button><button type="button" data-rl-vue="client"${vue === 'client' ? ' class="on"' : ''}>Par client</button></div>` : ''}
+        ${od.length && plusieurs ? `<div class="choix-t rl-vue" role="tablist" aria-label="Ranger par"><button type="button" data-rl-vue="client"${vue === 'client' ? ' class="on"' : ''}>Par client</button><button type="button" data-rl-vue="facture"${vue === 'facture' ? ' class="on"' : ''}>Par facture</button></div>` : ''}
         ${od.length && vue === 'client' && plusieurs ? `<table class="list rl-t rl-clients"><colgroup><col class="c-cl"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup><thead><tr><th>Client</th><th class="r">Plus grand retard</th><th class="r">Reste à payer</th><th>Dernière relance</th><th></th></tr></thead><tbody>${groupes.map(ligneClient).join('')}</tbody></table>`
           : od.length ? `<table class="list sortable rl-t"><colgroup><col class="c-fac"><col class="c-cli"><col class="c-ech"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup>${head}<tbody>${odPage.rows.map(row).join('')}</tbody></table>${pagerBar(odPage.pg, { noun: 'facture' })}` : ''}
         ${avOd.length || avAttente ? `<div id="r-avant"><div class="section-head"><h2>Factures d'avant SkanFact en retard</h2></div>
@@ -17267,7 +17311,7 @@
           ${quotesPage.rows.map(d => `<tr><td><strong><a href="#/doc/${d.id}">${h(d.number)}</a></strong><div class="small muted">${h(d.subject || '')}</div></td><td>${h(nomClientPiece(d))}</td><td>${pl(C.daysBetween(d.date, C.today()), 'jour')}</td><td>${effStatus(d) === 'expiré' ? '<span class="badge expiré">expiré</span>' : C.fmtDate(d.dueDate)}</td><td class="r">${C.money(C.computeTotals(d, company()).totalTTC, docCur(d))}</td>
             <td class="actions"><button class="btn btn-sm" data-qrem="${d.id}">Relancer par e-mail</button></td></tr>`).join('')}
         </tbody></table>${pagerBar(quotesPage.pg, { noun: 'devis', pluriel: 'devis' })}</div>` : ''}
-        <p class="small muted mt">Niveaux : rappel amical jusqu'à 15 jours, relance jusqu'à 45 jours, dernière relance au-delà. Textes modifiables dans Réglages → E-mails.</p>`;
+        <p class="small muted mt">Le ton monte d'un cran à chaque message : rappel amical, puis relance (après 15 jours de retard), puis dernière relance (après 45). Textes modifiables dans Réglages → E-mails.</p>`;
       const find = id => all.find(x => x.doc.id === id);
       if ($('#rel-vers-fac')) $('#rel-vers-fac').onclick = () => navigate('#/factures');
       if ($('#rel-vers-new')) $('#rel-vers-new').onclick = () => navigate('#/doc/new/facture');
@@ -17282,6 +17326,15 @@
       [['#r-attente', relPages.attente], ['#r-reportees', relPages.reportees], ['#r-bientot', relPages.bientot], ['#r-devis', relPages.devis]]
         .forEach(([sel, st]) => { if ($(sel)) bindPager($(sel), st, () => draw(), sel); });
       bindRowMenus(document, id => {
+        // (Skander, 23/12/2026) La ligne d'un client qui doit plusieurs factures : ce qui les regarde toutes, puis chacune.
+        const gm = String(id).startsWith('client:') ? groupes.find(g => g.clientId === String(id).slice(7)) : null;
+        if (gm) return [
+          { icon: 'cloche', cle: 'relancer-mail', label: 'Relancer par e-mail', hint: `Un seul message pour ses ${gm.factures.length} factures`, run: () => relanceClientForm(gm, draw, 'email') },
+          { icon: 'message', cle: 'relancer-whatsapp', label: 'Relancer par WhatsApp', hint: 'Le même message, dans la conversation du client', run: () => relanceClientForm(gm, draw, 'whatsapp') },
+          { icon: 'pdf', label: 'Relevé de compte du client…', hint: 'Toutes ses pièces ouvertes, et le total', run: () => releveForm(gm.clientId) },
+          { sep: true },
+          { icon: 'ouvrir', label: 'Voir facture par facture', hint: 'Noter un appel, un paiement, un désaccord sur l\'une d\'elles', run: () => { relState.vue = 'facture'; relState.q = clientName(gm.clientId); draw(); } }
+        ];
         const x = find(id); if (!x) return [];
         return [
           { icon: 'message', label: 'Le client conteste…', hint: 'Elle ne se relance plus ; ton comptable le saura à la clôture', run: () => litigeForm(x, draw) },
@@ -17315,16 +17368,15 @@
           () => ecrireAuComptable(`Bonjour, l'état de mes impayés est envoyé : ${pl(e.lignes.length, 'facture')} en retard, ${C.money(e.total, cur)}${e.contestees ? `, dont ${pl(e.contestees, 'contestée')} par le client` : ''}. Peux-tu en tenir compte à la clôture ?`), 'Le dire à mon comptable');
       };
       // (plateforme) 1.80.0 — le geste de la page, sur sa ligne.
-      $$('[data-relancer]').forEach(b => b.onclick = () => { const x = find(b.dataset.relancer); if (x) sendReminder(x); });
+      $$('[data-relancer]').forEach(b => b.onclick = () => { const x = find(b.dataset.relancer); if (x) sendReminder(x, b.dataset.par); });
       $$('[data-noter-payee]').forEach(b => b.onclick = () => { const x = find(b.dataset.noterPayee); if (x) paymentForm(x.doc, draw); });
       // (1.293.0) Par facture / par client ; dans la vue par client, un geste pour toutes ses factures, et son relevé.
       $$('[data-rl-vue]').forEach(b => b.onclick = () => { relState.vue = b.dataset.rlVue; draw(); });
       $$('[data-rel-client]').forEach(b => b.onclick = () => {
         const g = groupes.find(x => x.clientId === b.dataset.relClient); if (!g) return;
-        if (g.factures.length === 1) sendReminder(g.factures[0]); else relanceClientForm(g, draw);
+        if (g.factures.length === 1) sendReminder(g.factures[0], b.dataset.par); else relanceClientForm(g, draw, b.dataset.par);
       });
-      $$('[data-releve]').forEach(b => b.onclick = () => releveForm(b.dataset.releve));
-      $$('[data-rel-avant]').forEach(b => b.onclick = () => { const g = avGroupes.find(x => x.clientId === b.dataset.relAvant); if (g) relanceClientForm(g, draw); });
+      $$('[data-rel-avant]').forEach(b => b.onclick = () => { const g = avGroupes.find(x => x.clientId === b.dataset.relAvant); if (g) relanceClientForm(g, draw, b.dataset.par); });
       // `if (e.target.closest('button')) return` comme les sept autres liaisons de ligne : sans lui,
       // un bouton posé DANS la ligne agit ET fait quitter la page. « Attestation reçue » cochait la
       // case puis emmenait sur la facture — on ne voyait jamais que c'était noté.
@@ -18026,12 +18078,16 @@
   const ALIAS = {
     // (1.390.389) Les mots d'un artisan. « annuler » ne menait qu'à « Revenir en arrière », qui remet TOUTE l'entreprise à une
     // autre date : on annule une facture par un avoir.
-    'À encaisser : ce qu\'on te doit': 'me doit doivent devoir reste à payer impayé impayées argent client dû créances non payées',
-    'Factures en retard': 'impayé impayées échues dépassées me doit doivent',
+    // (Revue du 23/12/2026, UE19) « impôts », « impayés », « combien je dois » : les mots d'un gérant, au pluriel aussi.
+    'Relances': 'impayé impayés impayées relancer relance client',
+    'Trésorerie': 'banque solde compte argent caisse combien j\'ai',
+    'Achats et dépenses': 'loyer charges fournisseur factures à payer combien je dois',
+    'À encaisser : ce qu\'on te doit': 'me doit doivent devoir reste à payer impayé impayés impayées argent client dû créances non payées',
+    'Factures en retard': 'impayé impayés impayées échues dépassées me doit doivent',
     'Factures payées': 'payé réglées encaissées soldées',
     'Nouvel avoir': 'annuler annulation annulée corriger facture erreur trompé rembourser remboursement',
     'Comptabilité → TVA à payer': 'tva déclaration collectée déductible crédit',
-    'Comptabilité → Calendrier fiscal': 'échéance acompte déclaration date limite',
+    'Comptabilité → Calendrier fiscal': 'échéance acompte déclaration date limite impôt impôts fisc',
     'Comptabilité → Cabinet': 'envoyer comptable mensuel',
     'Comptabilité → Écritures': 'journal comptable débit crédit compte plan',
     'Comptabilité → Clôtures': 'clôturer fermer mois verrouiller période',
@@ -18058,6 +18114,10 @@
     'Revoir l\'assistant de démarrage': 'assistant onboarding recommencer premier démarrage bienvenue',
     'Ta facture à ton image (logo, cachet, couleurs)': 'modèle de facture mise en page personnaliser apparence marque'
   };
+  // (Revue du 23/12/2026, UE19) Un de ces mots tapé seul ouvre SA page en premier : le nom d'un résultat passant avant ses mots,
+  // « banque » menait à un réglage, « solde » aux factures payées et « loyer » au plan de comptes.
+  const PAGE_DU_MOT = { banque: 'Trésorerie', solde: 'Trésorerie', compte: 'Trésorerie', argent: 'Trésorerie', loyer: 'Achats et dépenses',
+    impot: 'Comptabilité → Calendrier fiscal', impots: 'Comptabilité → Calendrier fiscal', impaye: 'Relances', impayes: 'Relances', impayees: 'Relances' };
   function closePalette() { const r = $('#palette-root'); if (r && !r.hidden) { r.hidden = true; r.innerHTML = ''; } }
   function openPalette() {
     const root = $('#palette-root');
@@ -18247,6 +18307,8 @@
       const utiles = words.filter(w => !MOTS_LIEN.has(w.replace(/['’]$/, '')));
       const qCherche = utiles.length ? utiles.join(' ') : q;
       const trouves = q ? C.classerRecherche(all, qCherche, { texte: plie }) : [];
+      const page = trouves.find(x => x.main === PAGE_DU_MOT[qCherche]);
+      if (page) trouves.unshift(...trouves.splice(trouves.indexOf(page), 1));
       const guides = q ? visitesPour(words) : [];
       const aides = q ? aidesPour(words) : [];
       shown = q ? [...trouves.slice(0, 12 - guides.length), ...guides, ...aides].slice(0, 12)
@@ -18948,7 +19010,7 @@
       // la ligne à lire. Il s'affichait « pas encore payé · 5,355 DT à venir » — une retenue que personne n'opérera jamais.
       const l = mine.filter(p => Number(p.withholdingRate) > 0 && !(C.PURCHASE_LIES.includes(p.kind) && p.achatLie)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       const exoDit = attSup ? `<div class="cf-o-t"><b>Exonération</b><span class="mu">attestation${attSup.numero ? ` n° ${h(attSup.numero)}` : ''}, valable ${attSup.du ? `du ${C.fmtDate(attSup.du)} ` : ''}au ${C.fmtDate(attSup.au)} : aucune retenue sur ses pièces de cette période</span></div>` : '';
-      if (!l.length) return `${exoDit}${vide('Aucune retenue sur ses pièces', `${exo ? 'Il est exonéré : sa fiche porte l\'attestation.' : 'Une retenue s\'opère au règlement, au taux de sa fiche.'} Le taux et le seuil : À VÉRIFIER avec ton comptable.`)}`;
+      if (!l.length) return `${exoDit}${vide('Aucune retenue sur ses pièces', `${exo ? 'Il est exonéré : sa fiche porte l\'attestation.' : 'Une retenue s\'opère au règlement, au taux de sa fiche.'} Le taux et le seuil : À VÉRIFIER\u2060 avec ton comptable.`)}`;
       return `${exoDit}<div class="cf-o-t"><span class="mu">La retenue s'opère au règlement${Number(s.withholdingRate) ? `, au taux de sa fiche (${pct(s.withholdingRate)} %)` : ''} : tu la gardes, tu la verses à l'État avec ta déclaration du mois, et tu lui remets l'attestation qui la prouve.</span></div>
         <div class="scroll-x"><table class="cf-mini"><thead><tr><th>Pièce</th><th>Réglée le</th><th class="r">Base (TTC sans timbre)</th><th class="r">Retenue</th><th>Attestation</th></tr></thead><tbody>
         ${(fpRetenues = feuilletFiche(s.id, 'retenues', l)).rows.map(p => { const t = C.purchaseTotals(p, co), rs = C.retenueDesReglements(p, co, data), der = (p.payments || []).map(x => x.date).filter(Boolean).sort().pop(), dv = p.currency || cur;
@@ -18956,7 +19018,7 @@
             <td class="r">${rs.operee > 0.0005 ? C.money(rs.operee, dv) : `<span class="mu">${C.money(rs.due, dv)} à venir</span>`}${rs.operee > 0.0005 && rs.operee < rs.due - 0.0005 ? `<small>sur ${C.money(rs.due, dv)}</small>` : ''}</td>
             <td>${!(rs.operee > 0.0005) ? '<span class="mu">au règlement</span>' : p.withholdingCertificate && C.attestationCorrigee(p, rs.operee) != null ? (peutAcheter ? `<button type="button" class="btn btn-sm" data-attestation="${h(p.id)}">Imprimer la corrigée</button>` : '<span class="ambre">corrigée à remettre</span>') : p.withholdingCertificate ? '<span class="ok-text">remise</span>' : peutAcheter ? `<button type="button" class="btn btn-sm" data-attestation="${h(p.id)}">Imprimer l'attestation</button>` : '<span class="ambre">à remettre</span>'}</td></tr>`; }).join('')}
         </tbody></table></div>${fpRetenues.pied('pièce')}
-        <p class="cf-pied">${lfIc('aide', 13)} Le taux vient de sa fiche et de tes réglages : À VÉRIFIER avec ton comptable.</p>`;
+        <p class="cf-pied">${lfIc('aide', 13)} Le taux vient de sa fiche et de tes réglages, À VÉRIFIER\u2060 avec ton comptable.</p>`;
     }
     // Le fil de la relation : ses dernières pièces, tes règlements, tes commandes, du plus récent au plus ancien.
     // Chaque événement porte son icône et son ton : un avoir en rouge, un règlement en vert.
@@ -20712,7 +20774,7 @@
         const rangs = L.map(e => {
           const lignes = e.lignes || [], total = C.round3(lignes.reduce((a, l) => a + (Number(l.debit) || 0), 0));
           const four = lignes.find(l => /^40/.test(String(l.compte)) && Number(l.credit) > 0);
-          const etat = e.statut !== 'validee' ? 'au brouillard de ton cabinet' : e.journal === 'CA' || !four ? 'payé' : four.lettre ? 'réglée' : 'pas encore réglée au livre';
+          const etat = e.statut !== 'validee' ? 'ton cabinet la prépare' : e.journal === 'CA' || !four ? 'payé' : four.lettre ? 'réglée' : 'pas encore réglée au livre';
           return { e, total, qui: (four && (four.tiers || four.libelle)) || e.libelle || '', etat, reste: e.statut === 'validee' && four && !four.lettre ? total : 0 };
         }).sort((x, y) => String(y.e.date).localeCompare(String(x.e.date)) || String(y.e.piece).localeCompare(String(x.e.piece)));
         const reste = C.round3(rangs.reduce((a, r) => a + r.reste, 0)), montres = tout ? rangs : rangs.slice(0, 10);
@@ -21387,7 +21449,7 @@
     if (opts && opts.direct) return exporter(null);
     modal(`<h2>Attestation de retenue à la source</h2>
       <dl class="ac-recap">${lignes.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-      <p class="small muted">La retenue se déclare et se reverse le mois suivant. L'attestation officielle que ton fournisseur attend s'établit sur TEJ, la plateforme du ministère des Finances ; faite ailleurs, elle peut coûter une amende (À VÉRIFIER avec ton comptable). Le PDF ci-dessous donne le détail du calcul : il l'accompagne, il ne la remplace pas.</p>
+      <p class="small muted">La retenue se déclare et se reverse le mois suivant. L'attestation officielle que ton fournisseur attend s'établit sur TEJ, la plateforme du ministère des Finances ; faite ailleurs, elle peut coûter une amende (À VÉRIFIER\u2060 avec ton comptable). Le PDF ci-dessous donne le détail du calcul : il l'accompagne, il ne la remplace pas.</p>
       <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="ok">${lfIc('exporter', 15, 2)}PDF du détail</button></div>`,
     (root, close) => { $('#ok', root).onclick = () => exporter(close); });
   }
@@ -21411,7 +21473,7 @@
         const corps = $('#ar-corps', root);
         if (!corps) return;
         corps.innerHTML = !tout.length ? '<div class="todo-ok" id="ar-vide">Toutes les attestations de retenue sont remises.</div>'
-          : `<p class="small muted" id="ar-t">${pl(tout.length, 'attestation')} · ${C.money(total, cur)} retenus, ${pl(new Set(rangees.map(x => x.four.id || x.supplier)).size, 'fournisseur')}. Chacune s'établit sur TEJ, la plateforme du ministère des Finances (À VÉRIFIER avec ton comptable), et se remet au fournisseur ; « Détail » imprime le calcul qui l'accompagne. La retenue se déclare et se reverse le mois suivant.</p>
+          : `<p class="small muted" id="ar-t">${pl(tout.length, 'attestation')} · ${C.money(total, cur)} retenus, ${pl(new Set(rangees.map(x => x.four.id || x.supplier)).size, 'fournisseur')}. Chacune s'établit sur TEJ, la plateforme du ministère des Finances (À VÉRIFIER\u2060 avec ton comptable), et se remet au fournisseur ; « Détail » imprime le calcul qui l'accompagne. La retenue se déclare et se reverse le mois suivant.</p>
           <div class="scroll-x"><table class="list compact" id="ar-liste"><thead><tr><th>Fournisseur</th><th>Pièce</th><th class="r">Retenue</th><th></th></tr></thead><tbody>
           ${vues.map(x => { const tete = dernier !== (x.four.id || x.supplier); dernier = x.four.id || x.supplier;
             return `<tr data-ar="${h(x.id)}"><td>${tete ? (x.four.id ? `<a href="#/fournisseur/${h(x.four.id)}" data-ar-four="${h(x.four.id)}"><b>${h(x.supplier)}</b></a>` : `<b>${h(x.supplier)}</b>`) : ''}</td>
@@ -21624,7 +21686,7 @@
           // (27/10/2026, maquette achat « Enregistrer un règlement ») La retenue en titre, ce que le fournisseur reçoit dessous.
           const verse = C.round3(Number(v.amount) || 0), solde2 = verse >= reste - 0.0005;
           $('#spf-rs', root).innerHTML = (part > 0.0005
-            ? `<div class="bandeau gris">${lfIc('aide', 16, 2)}<span class="txt"><b>Ce règlement retient ${C.money(part, cur)} (${pct(p.withholdingRate)} %) : tu les reverses avec la déclaration ${C.deLibelle(C.MONTHS_FR[Number(d0.slice(5, 7)) - 1] + ' ' + d0.slice(0, 4))}</b><span>Le fournisseur reçoit ${C.money(verse, cur)} ; ${solde2 ? 'la facture est soldée avec la retenue' : `il restera ${C.money(C.round3(reste - verse), cur)} à régler`}. L'attestation à lui remettre se prépare d'elle-même (elle s'établit sur TEJ, la plateforme du ministère des Finances). Le taux et l'assiette : À VÉRIFIER avec ton comptable.</span></span></div>`
+            ? `<div class="bandeau gris">${lfIc('aide', 16, 2)}<span class="txt"><b>Ce règlement retient ${C.money(part, cur)} (${pct(p.withholdingRate)} %) : tu les reverses avec la déclaration ${C.deLibelle(C.MONTHS_FR[Number(d0.slice(5, 7)) - 1] + ' ' + d0.slice(0, 4))}</b><span>Le fournisseur reçoit ${C.money(verse, cur)} ; ${solde2 ? 'la facture est soldée avec la retenue' : `il restera ${C.money(C.round3(reste - verse), cur)} à régler`}. L'attestation à lui remettre se prépare d'elle-même (elle s'établit sur TEJ, la plateforme du ministère des Finances). Le taux et l'assiette : À VÉRIFIER\u2060 avec ton comptable.</span></span></div>`
             : '') + (note ? ` <span class="${note.ton === 'warn' ? 'warn-text' : 'muted'}">${h(note.texte)}</span>` : '');
         };
         $('#spf', root).addEventListener('input', annoncer);
@@ -21724,7 +21786,7 @@
           const essai = { ...p, payments: (p.payments || []).concat([{ id: '__essai', date: d0, amount: m }]) };
           return a + (C.retenueDesReglements(essai, company(), data).parts.__essai || 0);
         }, 0);
-        $('#rge-rs', root).innerHTML = rs > 0.0005 ? `<div class="bandeau gris">${lfIc('aide', 16, 2)}<span class="txt"><b>Ce virement retient ${C.money(rs, cur)} pour l'État : tu les reverses avec la déclaration ${C.deLibelle(C.MONTHS_FR[Number(d0.slice(5, 7)) - 1] + ' ' + d0.slice(0, 4))}</b><span>Chaque pièce garde sa retenue, calculée sur son règlement. Le taux et l'assiette : À VÉRIFIER avec ton comptable.</span></span></div>` : '';
+        $('#rge-rs', root).innerHTML = rs > 0.0005 ? `<div class="bandeau gris">${lfIc('aide', 16, 2)}<span class="txt"><b>Ce virement retient ${C.money(rs, cur)} pour l'État : tu les reverses avec la déclaration ${C.deLibelle(C.MONTHS_FR[Number(d0.slice(5, 7)) - 1] + ' ' + d0.slice(0, 4))}</b><span>Chaque pièce garde sa retenue, calculée sur son règlement. Le taux et l'assiette : À VÉRIFIER\u2060 avec ton comptable.</span></span></div>` : '';
         const v2 = C.round3(Number(v.amount) || 0);
         $('#ok', root).innerHTML = `${lfIc('coche', 15, 2.4)}Enregistrer${v2 > 0 ? ` le règlement de ${C.money(v2, cur)}` : ''}`;
         // (1.303.0) Le virement daté dans la période que le cabinet a validée : la même règle que le règlement d'une pièce.
@@ -22656,7 +22718,7 @@
         <td><input type="text" inputmode="decimal" data-montant class="num${estMarque(i, 'qty') ? ' lu-douteux' : ''}" data-k="qty" value="${h(frChiffre(l.qty))}" autocomplete="off"></td>
         <td><input type="text" inputmode="decimal" data-montant class="num montant${estMarque(i, 'unitPrice') ? ' lu-douteux' : ''}" data-k="unitPrice" value="${h(frMontant(l.unitPrice, p.currency))}" autocomplete="off" placeholder="prix d'achat"></td>
         <td><select data-k="vatRate"${estMarque(i, 'vatRate') ? ' class="lu-douteux"' : ''}>${C.VAT_RATES.map(r => `<option value="${r}" ${Number(l.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select></td>
-        <td>${p.kind === 'acompte' ? '<span class="ac-avance" title="Un acompte versé est une avance au fournisseur (compte 409, À VÉRIFIER) : ni une charge, ni du stock, ni un bien">Avance</span>' : ''}<select data-k="destination"${p.kind === 'acompte' ? ' hidden' : ''}>${C.LINE_DESTINATIONS.map(([v, lab, d]) => `<option value="${v}" ${(l.destination || 'charge') === v ? 'selected' : ''} title="${h(d)}">${lab}</option>`).join('')}</select>${l.recue ? `<div class="small muted nw" data-recue title="${h('Sa marchandise est entrée en stock par la réception : cette ligne ne l\'y fait pas entrer une seconde fois.')}">reçue par une réception</div>` : ''}</td>
+        <td>${p.kind === 'acompte' ? '<span class="ac-avance" title="Un acompte versé est une avance au fournisseur (compte 409, À VÉRIFIER\u2060) : ni une charge, ni du stock, ni un bien">Avance</span>' : ''}<select data-k="destination"${p.kind === 'acompte' ? ' hidden' : ''}>${C.LINE_DESTINATIONS.map(([v, lab, d]) => `<option value="${v}" ${(l.destination || 'charge') === v ? 'selected' : ''} title="${h(d)}">${lab}</option>`).join('')}</select>${l.recue ? `<div class="small muted nw" data-recue title="${h('Sa marchandise est entrée en stock par la réception : cette ligne ne l\'y fait pas entrer une seconde fois.')}">reçue par une réception</div>` : ''}</td>
         <td class="c">${C.tvaRecuperable(p, company())
           ? `<input type="checkbox" data-k="deductible" ${l.deductible !== false ? 'checked' : ''}>`
           : `<input type="checkbox" disabled title="${h(`Ton régime (${C.regimeOf(company()).court.toLowerCase()}) ne récupère pas la TVA : elle fait partie du coût.`)}">`}</td>
@@ -23006,7 +23068,7 @@
           <div><span class="k">Amortissement</span><span class="v">${an ? `${C.money(an, cur0)} par an` : '—'}</span>${rows.length ? `<small>· au prorata en ${rows[0].year}</small>` : ''}</div>
         </div>
         <div class="ac-fi-gestes"><button type="button" class="btn btn-sm" data-fiche-mod="${i}">${lfIc('ecriture', 14)}${f.category ? 'Modifier la fiche' : 'Choisir la famille'}</button><button type="button" class="btn btn-sm" data-fiche-charge="${i}">Ce n'est pas un bien durable : en charge</button>
-          <span class="ac-fi-note">La durée et la méthode : À VÉRIFIER avec ton comptable, qui peut les changer.</span></div>
+          <span class="ac-fi-note">La durée et la méthode : À VÉRIFIER\u2060 avec ton comptable, qui peut les changer.</span></div>
       </div>`;
     }
     function modifierFiche(i) {
@@ -23030,8 +23092,8 @@
           const v = formValues($('#fbf', root));
           const rows = C.assetSchedule({ amount: montant, residual: 0, years: Number(v.years) || 0, date: v.date });
           $('#fb-phrase', root).textContent = rows.length
-            ? `L'amortissement commence à la mise en service : ${C.money((rows[1] || rows[0]).annuity, cur0)} par an, au prorata la première année. La durée et la méthode : À VÉRIFIER avec ton comptable, qui peut les changer.`
-            : 'Choisis la famille : elle propose la durée d\'usage, que tu peux changer. La durée et la méthode : À VÉRIFIER avec ton comptable.';
+            ? `L'amortissement commence à la mise en service : ${C.money((rows[1] || rows[0]).annuity, cur0)} par an, au prorata la première année. La durée et la méthode : À VÉRIFIER\u2060 avec ton comptable, qui peut les changer.`
+            : 'Choisis la famille : elle propose la durée d\'usage, que tu peux changer. La durée et la méthode : À VÉRIFIER\u2060 avec ton comptable.';
         };
         $('input[name=years]', root).oninput = () => { anneesTouchees = true; $('#fb-prop', root).textContent = ''; phrase(); };
         $('select[name=category]', root).onchange = e => { if (!anneesTouchees && e.target.value) { $('input[name=years]', root).value = C.assetClassYears(e.target.value); $('#fb-prop', root).textContent = '· proposée pour la famille'; } phrase(); };
@@ -23101,7 +23163,7 @@
         : p.kind === 'acompte' ? (lie ? `une avance : elle se solde sur ${h(lie.number || 'sa facture')}` : 'une avance : elle se soldera sur sa facture')
         : !recup && t.totalVAT ? 'sa TVA est dans son coût : rien à récupérer'
         : t.withholding ? phraseReverse()
-        : t.deductibleVAT > 0.0005 ? (!sansPiece ? `TVA récupérable : ${C.money(t.deductibleVAT, cur)}` : p.kind === 'depense' ? `TVA déduite : ${C.money(t.deductibleVAT, cur)}. Il faut une facture à ton nom : avec un simple ticket, décoche «\u00a0Déduct.\u00a0» (À\u00a0VÉRIFIER)` : `TVA déduite : ${C.money(t.deductibleVAT, cur)}, à justifier`) : '';
+        : t.deductibleVAT > 0.0005 ? (!sansPiece ? `TVA récupérable : ${C.money(t.deductibleVAT, cur)}` : p.kind === 'depense' ? `TVA déduite : ${C.money(t.deductibleVAT, cur)}. Il faut une facture à ton nom : avec un simple ticket, décoche «\u00a0Déduct.\u00a0» (À VÉRIFIER\u2060)` : `TVA déduite : ${C.money(t.deductibleVAT, cur)}, à justifier`) : '';
       $('#b-totals').innerHTML = `<table>
         <tr><td>Total HT</td><td>${mt(t.totalHT)}</td></tr>
         <tr><td>TVA</td><td>${mt(t.totalVAT)}</td></tr>
@@ -23171,12 +23233,15 @@
           // (1.311.0) Un fournisseur à l'étranger n'a pas de matricule tunisien : la liste ne le lui reproche plus (sa fiche, 1.310.0).
           [!!(supR && String(supR.matricule || '').trim()) || (!supR && p.kind === 'depense') || supEtranger, !supR ? (p.kind === 'depense' ? `Sans fournisseur : rangée sous « ${h(NOM_DIVERS)} »` : 'Le fournisseur est à choisir') : String(supR.matricule || '').trim() ? 'Le fournisseur a son matricule' : supEtranger ? 'Fournisseur à l\'étranger : pas de matricule tunisien' : 'Le fournisseur n\'a pas de matricule', supR && !String(supR.matricule || '').trim() && !supEtranger ? '<button type="button" class="lien" data-avant="fiche">Sa fiche</button>' : ''],
           [pj > 0, pj ? `Justificatif joint : ${h((p.attachments[0] || {}).name || 'fichier')}${pj > 1 ? ` (+${pj - 1})` : ''}` : 'Aucun justificatif : joins la photo ou le PDF de la pièce', !pj && bridge.piecesJointes !== false ? '<button type="button" class="lien" data-avant="joindre">Joindre</button>' : ''],
-          // (1.390.398, Skander) Rien d'écrit, rien de coché : un numéro vide et aucune ligne se lisaient déjà en vert.
-          ...(!dejaSaisi && !String(p.number || '').trim() ? [] : [[!dejaSaisi, dejaSaisi ? `${h(p.number)} est déjà saisie, du ${lfJm(dejaSaisi.date)}` : 'Ce numéro n\'est pas déjà saisi', dejaSaisi ? `<a class="lien" href="#/achat/${h(dejaSaisi.id)}">Voir</a>` : '', 'aide']]),
+          // (1.390.398, Skander) Rien d'écrit, rien de coché : un numéro vide et aucune ligne se lisaient déjà en vert. (Revue du 23/12/2026,
+          // UE14) Le numéro qui manque à une facture se dit, avec son bouton ; un ticket n'en a pas toujours, on n'en parle pas.
+          ...(!dejaSaisi && !String(p.number || '').trim() ? (p.kind === 'depense' ? [] : [[false, 'Numéro à remplir', '<button type="button" class="lien" data-avant="numero">Remplir</button>', 'aide']]) : [[!dejaSaisi, dejaSaisi ? `${h(p.number)} est déjà saisie, du ${lfJm(dejaSaisi.date)}` : 'Ce numéro n\'est pas déjà saisi', dejaSaisi ? `<a class="lien" href="#/achat/${h(dejaSaisi.id)}">Voir</a>` : '', 'aide']]),
           // (1.390.422, constat 105) L'acompte déjà versé à ce fournisseur : la facture demanderait le montant entier.
           ...(libresAv.length ? [choisisAv.length ? [true, `${choisisAv.length > 1 ? `${choisisAv.length} acomptes déduits` : `Acompte ${h(refAcompte(choisisAv[0]))} déduit`} : ${C.money(C.round3(choisisAv.reduce((s, a) => s + a.montant, 0)), cur)} en moins`, '<button type="button" class="lien" data-avant="pas-acompte">Annuler</button>']
             : [false, `${h(phraseAcomptes(libresAv, cur).titre)} (${libresAv.map(a => `<span class="nw">${h(refAcompte(a))}</span>`).join(', ')}), pas encore déduit${libresAv.length > 1 ? 's' : ''}`, `<button type="button" class="lien" data-avant="acompte">${libresAv.length > 1 ? 'Les déduire…' : 'Le déduire'}</button>`]] : []),
           ...(p.lines.some(l => String(l.label || '').trim()) ? [[!sansTva, 'Chaque ligne a sa TVA et sa destination', '']] : []),
+          // La catégorie range la charge dans les livres : oubliée, elle ne se signalait nulle part. Elle ne bloque rien.
+          ...(['facture', 'depense'].includes(p.kind) && p.lines.some(l => (l.destination || 'charge') === 'charge') ? [[!!p.category, p.category ? 'La catégorie de charge est choisie' : 'Catégorie à choisir', p.category ? '' : '<button type="button" class="lien" data-avant="categorie">Choisir</button>', 'aide']] : []),
           ...(tvaEtrangere ? [[false, `TVA sur ${tvaEtrangere > 1 ? `${tvaEtrangere} lignes` : '1 ligne'} : un fournisseur à l'étranger n'en facture pas`, '<button type="button" class="lien" data-avant="tva0">Passer à 0 %</button>']] : []),
           // (1.160.0, maquette) Ce que l'IA n'a pas lu avec sûreté, compté comme les cases en ambre de la pièce.
           // (1.390.387) Et ce que le calcul ne peut pas affirmer : le total de la pièce, un taux qu'elle n'écrit pas, un avoir.
@@ -23201,6 +23266,8 @@
         const f = $('[data-avant=fiche]', avant); if (f) f.onclick = () => { const x = supplierById(p.supplierId); if (x) supplierForm(x, () => { supCombo.setItems(supplierItems()); majFournisseur(); refresh(); }); };
         const j = $('[data-avant=joindre]', avant); if (j) j.onclick = () => { const b = $('#attach-top'); if (b) b.click(); };
         const dt = $('[data-avant=date]', avant); if (dt) dt.onclick = () => { const x = $('#view [name=date]'); const v = x && x.closest('.datefield') ? x.closest('.datefield').querySelector('.d-txt') : null; if (v) { v.scrollIntoView({ block: 'center' }); v.focus(); v.select(); } };
+        const num = $('[data-avant=numero]', avant); if (num) num.onclick = () => { const x = $('#view [name=number]'); if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
+        const cat = $('[data-avant=categorie]', avant); if (cat) cat.onclick = () => { const x = $('#view [data-combo=category] .combo-btn'); if (x) { x.scrollIntoView({ block: 'center' }); x.click(); } };
         $$('[data-avant=fiche-bien]', avant).forEach(b => { b.onclick = () => modifierFiche(Number(b.dataset.i)); });
       }
       // Une ligne « stock » dont le libellé ne retrouve aucun article suivi n'entrera dans aucun stock :
@@ -23469,7 +23536,7 @@
         // (plateforme, lot achats) La liste reçoit la catégorie neuve et le champ la montre : relier une seconde fois une liste
         // déjà reliée ne faisait rien (`bindCombo` rend la main), et le champ restait sur « — Choisir une catégorie — ».
         $('[data-combo=category]', head).setItems(C.expenseCategories(data).map(c => ({ v: c, label: c })), v);
-        p.category = v; touch();
+        p.category = v; touch(); refresh();
       }, 'text', { info: 'buy.category' })
     });
     $('#b-notes').oninput = e => { p.notes = e.target.value; touch(); };
@@ -24933,7 +25000,7 @@
       return `Bonjour, voici l'état de mes chantiers au ${C.fmtDate(e.au)}.\n${l.length ? l.join('\n') : 'Aucun chantier en cours à cette date.'}${finis.length ? `\nTerminés à cette date : ${finis.join(', ')}.` : ''}\nL'état est dans SkanFact (Marges, État des chantiers).`;
     };
     modal(`<h2>L'état des chantiers ${info('mg.etat')}</h2>
-      <p class="small mu">Pour ton comptable, à la clôture : ce que chaque chantier pas fini a coûté jusqu'à la date, ce qui en est facturé, et où il en est. <em>À VÉRIFIER avec lui : la méthode et les comptes.</em></p>
+      <p class="small mu">Pour ton comptable, à la clôture : ce que chaque chantier pas fini a coûté jusqu'à la date, ce qui en est facturé, et où il en est. <em>À VÉRIFIER\u2060 avec lui : la méthode et les comptes.</em></p>
       <div class="mg-etat-date">${dateFieldHtml(lbl('Au', 'mg.etat'), 'au', au, {})}<span class="mg-etat-vite"><button type="button" class="btn btn-sm" data-au="${finAn}">Au 31/12/${finAn.slice(0, 4)}</button><button type="button" class="btn btn-sm" data-au="${auj}">Aujourd'hui</button></span></div>
       <div id="mg-etat-corps"></div>
       <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn" id="mg-etat-csv">Exporter (CSV)</button>${relie ? '<button class="btn btn-primary" id="mg-etat-envoi">Envoyer à mon comptable</button>' : ''}</div>`, (root, close) => {
@@ -25214,7 +25281,7 @@
           ${Math.abs(mm.ecart) >= 0.0005 ? `<p class="small mu">Chaque mois s'arrondit au millime : la somme des mois fait ${h(C.money(Math.abs(mm.ecart), cur))} ${mm.ecart > 0 ? 'de plus' : 'de moins'} que le résultat de l'année.</p>` : ''}</div>`);
       }
       $('#mg-body').insertAdjacentHTML('beforeend', `<div class="mg-fv"><div class="mg-st"><b>Fixe ou variable ?</b>${info('mg.classify')}</div>
-          <p class="small mu">Une charge <b>fixe</b> tombe que tu vendes ou non : loyer, assurance, abonnement, salaires. Une charge <b>variable</b> suit les ventes : marchandises, sous-traitance. Ce classement dépend de ton activité — <em>À VÉRIFIER avec ton comptable.</em></p>
+          <p class="small mu">Une charge <b>fixe</b> tombe que tu vendes ou non : loyer, assurance, abonnement, salaires. Une charge <b>variable</b> suit les ventes : marchandises, sous-traitance. Ce classement dépend de ton activité — <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>
           <div class="fv-liste">
             ${cats.map((c, i) => { const fixe = C.isFixedCategory(data, c); return `<div class="fv-ligne"><span>${h(c)}</span>
               <span class="pa-seg" role="radiogroup" aria-label="${h(c)}">

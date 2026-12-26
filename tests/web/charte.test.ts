@@ -123,6 +123,20 @@ describe('la charte des maquettes, à la souris', () => {
     // (1.388.65, #27 IFACE-5) Le bouton principal porte la sarcelle foncée de la charte, « lisible en blanc » (5,3 : 1).
     expect(boutons.principal).toBe(await jeton(p, '--sb-sarcelle-texte'));
     expect(boutons.haut).toBeGreaterThanOrEqual(36);
+    // (Revue du 23/12/2026, UE27) Un lien se lit sur le papier : 4,5 pour 1 au moins, en clair comme en sombre (3,4 avant).
+    const lisible = () => p.evaluate(() => {
+      const d = document.createElement('div');
+      d.innerHTML = '<div class="panel">Le détail est dans <a href="#/aide">l\'aide</a>.</div>';
+      (document.querySelector('#view') as HTMLElement).appendChild(d);
+      const clarte = (c: string) => { const [r = 0, v = 0, b = 0] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((x) => { const y = Number(x) / 255; return y <= 0.03928 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * v + 0.0722 * b; };
+      const l = clarte(getComputedStyle(d.querySelector('a') as HTMLElement).color), f = clarte(getComputedStyle(d.querySelector('.panel') as HTMLElement).backgroundColor);
+      d.remove();
+      return (Math.max(l, f) + 0.05) / (Math.min(l, f) + 0.05);
+    });
+    expect(await lisible()).toBeGreaterThanOrEqual(4.5);
+    await p.evaluate(() => document.body.classList.add('dark'));
+    expect(await lisible()).toBeGreaterThanOrEqual(4.5);
+    await p.evaluate(() => document.body.classList.remove('dark'));
     expect(erreurs).toEqual([]);
 
     // Le Cabinet charge la même charte : le même toast, le même bandeau.

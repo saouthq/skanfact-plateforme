@@ -27,7 +27,7 @@
   try {
     jeton = LECTURE ? sessionStorage.getItem('skanfact.console.jeton') : sessionStorage.getItem('skanfact.jeton') || localStorage.getItem('skanfact.jeton');
   } catch { /* stockage refusé : pas de session */ }
-  /** @type {any} */ const poste = /** @type {any} */ (window).SkanPoste;
+  /** @type {any} */ const poste = /** @type {any} */ (window).SkanPoste, SkanRangs = () => /** @type {any} */ (window).SkanRangs;
   // ── Le journal de cet écran (lot Fonctions 3, « Signaler un problème » ; docs/signaler.md) ────────────────────────────
   // La v10 joignait le journal de l'ordinateur ; dans un navigateur, l'écran garde lui-même ses dernières erreurs, en
   // mémoire, le temps de l'onglet : rien ne se garde sur le poste, rien ne part sans que la personne le coche. Ce qui
@@ -255,7 +255,8 @@
       // Les questions du cabinet vivent dans les livres, au serveur (brique 44 bis) : jamais dans le dossier.
       const v = champ === 'questionsCabinet' ? [] : brut;
       if (COLLECTION.test(champ) && listeAIdentifiants(v)) {
-        /** @type {any[]} */ (v).forEach((x, i) => m.set(`${champ}\u0000${x.id}`, { collection: champ, cle: x.id, rang: i, json: JSON.stringify(encoder(x)) }));
+        const rangs = SkanRangs().poser(/** @type {any[]} */ (v).map((x) => x.id), (/** @type {string} */ id) => vu.get(`${champ}\u0000${id}`)?.rang); // (UE10) rangs.js
+        /** @type {any[]} */ (v).forEach((x, i) => m.set(`${champ}\u0000${x.id}`, { collection: champ, cle: x.id, rang: rangs[i], json: JSON.stringify(encoder(x)) }));
       } else {
         m.set(`_racine\u0000${champ}`, { collection: '_racine', cle: champ, rang: null, json: JSON.stringify(encoder(v)) });
       }
@@ -656,7 +657,7 @@
   setInterval(() => { if (navigator.onLine) relancer(); }, 30_000);
   // (1.94.0) Les questions du cabinet, relues toutes les deux minutes et au retour sur l'onglet (`skanfact-questions`). (audit #30, ROB-3) Avec elles, ce qu'un
   // AUTRE poste a écrit depuis la lecture (révisions que `vu` ne connaît pas) : l'écran le dit (`skanfact-ailleurs`) ; nos propres envois sont déjà dans `vu`.
-  const autreRev = (/** @type {any} */ o) => o.revision !== (vu.get(`${o.collection}\u0000${o.cle}`) || {}).revision;
+  const autreRev = (/** @type {any} */ o) => { const k = `${o.collection}\u0000${o.cle}`, v = vu.get(k); if (!v || v.revision === o.revision || !SkanRangs().memeContenu(v.json, o.contenu)) return !v || v.revision !== o.revision; v.revision = o.revision; if (base.has(k)) base.set(k, o.revision); return false; };
   // (1.390.312) Les factures que le SERVEUR a lues (achats/lecture-fond.ts) entrent dans la pile « À vérifier » tout de suite : la page les
   // reçoit (`__adopterPile`), le pont les compte comme lues (jamais « changé sur un autre poste », ni réécrites comme neuves).
   const pileDuServeur = (/** @type {any} */ r) => { const w = /** @type {any} */ (window), l = r && r.partiel && w.__adopterPile ? (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'aVerifier' && !vu.has(`aVerifier\u0000${o.cle}`)) : []; for (const o of l) vu.set(`aVerifier\u0000${o.cle}`, { json: JSON.stringify(o.contenu), rang: o.rang, revision: o.revision }); if (l.length) w.__adopterPile(l.map((/** @type {any} */ o) => decoder(o.contenu))); };
@@ -1479,9 +1480,8 @@
       const k = `documents\u0000${doc.id}`;
       const avant = vu.get(k);
       const liste = /** @type {any} */ (window).__data && /** @type {any} */ (window).__data.documents;
-      const place = Array.isArray(liste) ? liste.findIndex((/** @type {any} */ d) => d.id === doc.id) : -1;
       // Une pièce neuve prendra la dernière place de la liste, comme la v10 l'y ajoute.
-      const rang = Array.isArray(liste) ? (place >= 0 ? place : liste.length) : null;
+      const rang = Array.isArray(liste) ? SkanRangs().pieceAuBout(liste, vu) : null;
       // Un avoir a sa route (et son geste : le commercial émet une facture, pas un avoir).
       // (1.390.251, production du 13/12/2026) La réponse peut se perdre en route : le serveur a émis, la page ne le sait pas.
       // On retient la pièce : si son brouillon repart avec le dossier, le conflit se dira « bien émise », pas « autre poste ».
@@ -1511,7 +1511,7 @@
       if (aCredit && !navigator.onLine) throw new Error(SANS_RESEAU_CREDIT);
       const k = `documents\u0000${doc.id}`;
       const liste = /** @type {any} */ (window).__data && /** @type {any} */ (window).__data.documents;
-      const rang = Array.isArray(liste) ? liste.length : null;
+      const rang = Array.isArray(liste) ? SkanRangs().pieceAuBout(liste, vu) : null;
       // Le document tel qu'il part (et tel que le serveur le lira) : c'est lui que la chaîne retient.
       const document = JSON.parse(JSON.stringify(encoder(doc)));
       // Des tickets attendent encore le réseau : celui-ci part après eux, jamais avant.
@@ -1586,7 +1586,7 @@
       if (enCours) await enCours;
       const decimales = !avoir.currency || avoir.currency === 'DT' || avoir.currency === 'TND' ? 3 : 2;
       const liste = /** @type {any} */ (window).__data && /** @type {any} */ (window).__data.documents;
-      const rang = Array.isArray(liste) ? liste.length : null;
+      const rang = Array.isArray(liste) ? SkanRangs().pieceAuBout(liste, vu) : null;
       const r = await appel('POST', '/dossier-v10/rendre', { ticket: ticket.id, avoir: encoder(avoir), rang,
         netAPayer: Number(montant).toFixed(decimales), ...(paiement ? { paiement: encoder(paiement) } : {}), ...(enBon ? { bon: true } : {}), ...(responsable ? { responsable } : {}) });
       tenir('documents', { cle: ticket.id, ...r.ticket, rang: vu.get(`documents\u0000${ticket.id}`)?.rang ?? null });
@@ -2749,7 +2749,7 @@
     }
     if (x.statut === 'refusee') {
       el.innerHTML = `<p id="ttn-piece"><strong>Refusée par la TTN.</strong> ${esc(phrase(x.motif || ''))}</p>
-        <p class="small muted">Corrige ce qu'elle reproche (ton compte, ta signature…), puis renvoie-la. Ce que devient une facture refusée : À VÉRIFIER avec ton comptable.</p>
+        <p class="small muted">Corrige ce qu'elle reproche (ton compte, ta signature…), puis renvoie-la. Ce que devient une facture refusée : À VÉRIFIER\u2060 avec ton comptable.</p>
         <div class="inline"><button type="button" class="btn btn-primary" id="ttn-renvoyer">Renvoyer à la TTN</button></div><p class="small" role="alert"></p>`;
       const b = /** @type {HTMLElement} */ (el.querySelector('#ttn-renvoyer'));
       b.onclick = async () => {
@@ -2821,7 +2821,7 @@
   const etatsEnVol = new Map();
   /** @param {string[]} ids */
   function demanderEtats(ids) {
-    const manquent = ids.filter((id) => { const c = etatsConnus.get(id); return !(c && Date.now() - c.le < 20_000) && !etatsEnVol.has(id); });
+    const manquent = [...new Set(ids)].filter((id) => { const c = etatsConnus.get(id); return !(c && Date.now() - c.le < 20_000) && !etatsEnVol.has(id); });
     for (let i = 0; i < manquent.length; i += 100) {
       const lot = manquent.slice(i, i + 100);
       const enVol = (async () => {

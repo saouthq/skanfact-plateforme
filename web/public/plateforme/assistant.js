@@ -215,7 +215,7 @@
               <button type="button" class="as-geste" id="as-mail-compte" hidden></button></div>
           </div>
           ${/* (1.390.105, revue du 30/11, UXE-14) La forme décide du jour limite de la déclaration mensuelle : le 15 en nom propre,
-               le 28 pour une société (À VÉRIFIER). Une question de deux réponses, ici où l'on parle déjà de registre et de capital. */''}
+               le 28 pour une société (À VÉRIFIER\u2060). Une question de deux réponses, ici où l'on parle déjà de registre et de capital. */''}
           <fieldset class="as-champ" id="ch-forme"><legend class="as-lib">Ton entreprise est</legend>
             <div class="as-rang"><label class="as-option"><input type="radio" name="formeJuridique" value="physique"${a.formeJuridique === 'physique' ? ' checked' : ''}> En nom propre (patente)</label>
             <label class="as-option"><input type="radio" name="formeJuridique" value="morale"${a.formeJuridique === 'morale' ? ' checked' : ''}> Une société (SARL, SUARL, SA…)</label></div></fieldset>
@@ -329,7 +329,7 @@
         const propose = C.regimeSuggere(act.id);
         if (propose && !a.regimeTouche) {
           const r = C.regimeOf({ taxRegime: propose });
-          notes.push(`À l'écran suivant, « ${r.court} » sera déjà choisi : c'est souvent le cas de ton métier (À VÉRIFIER avec ton comptable).`);
+          notes.push(`À l'écran suivant, « ${r.court} » sera déjà choisi : c'est souvent le cas de ton métier (À VÉRIFIER\u2060 avec ton comptable).`);
         }
         const infos = notes.map((n) => `<span class="as-info">${dessin('info')}<span>${dit(n)}</span></span>`).join('');
         if (deja) {

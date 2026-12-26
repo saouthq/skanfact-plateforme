@@ -198,6 +198,13 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(etages.montants.length && etages.tiers.length && etages.reste.length, JSON.stringify(etages)).toBeTruthy();
     expect(Math.max(...etages.montants), JSON.stringify(etages)).toBeLessThanOrEqual(Math.min(...etages.tiers));
     expect(Math.max(...etages.tiers), JSON.stringify(etages)).toBeLessThanOrEqual(Math.min(...etages.reste));
+    // (1.390.437) La carte de tous les autres tableaux (le catalogue) : chaque case sous le titre de sa colonne, « Actions » dans la carte.
+    await aller(p, '#/catalogue', /Catalogue/);
+    const article = p.locator('table.list[data-cartes="oui"] > tbody > tr', { hasText: 'Ciment gris 50 kg' });
+    await article.locator('td.row-actions button').waitFor();
+    expect(await article.evaluate((tr) => [...tr.querySelectorAll('td[data-label]')].map((td) => getComputedStyle(td, '::before').content)))
+      .toEqual(expect.arrayContaining(['"P.U. HT"', '"Coût"', '"Marge"', '"TVA"', '"Unité"', '"Stock"']));
+    expect(await article.evaluate((tr) => { const r = tr.getBoundingClientRect(), a = tr.querySelector('td.row-actions')?.getBoundingClientRect(); return !!a && a.width >= 44 && a.left >= r.left && a.right <= r.right && a.top >= r.top; })).toBe(true);
     expect(erreurs).toEqual([]);
     await cx.close();
 
@@ -248,7 +255,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(l.bottom).toBeLessThanOrEqual(844);
     await p.screenshot({ path: path.join(PHOTOS, 'telephone-plus.png') });
     await p.getByRole('menuitem', { name: /^Par WhatsApp/ }).click();
-    await expect.poll(() => p.locator('#modal-root h2').allInnerTexts()).toEqual([`Envoyer Facture FAC-${AN}-001 par WhatsApp`]);
+    await expect.poll(() => p.locator('#modal-root h2').allInnerTexts()).toEqual([`Envoyer la facture FAC-${AN}-001`]);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);
@@ -285,7 +292,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(await p.locator('#view .ed-tete').getByRole('button', { name: 'WhatsApp', exact: true }).isVisible()).toBe(true);
     expect(net(await p.locator('#view .ed-tete #ed-grand').innerText())).toBe('Aperçu');
     await p.locator('#wa-tel').click();
-    await expect.poll(() => p.locator('#modal-root h2').allInnerTexts()).toEqual([`Envoyer Facture FAC-${AN}-001 par WhatsApp`]);
+    await expect.poll(() => p.locator('#modal-root h2').allInnerTexts()).toEqual([`Envoyer la facture FAC-${AN}-001`]);
     await p.getByRole('button', { name: 'Annuler', exact: true }).click();
     // « Aperçu » ouvre la pièce en grand (1.87.12) : il masquait l'aperçu du bas de page, sans que rien ne bouge.
     await p.locator('#ed-grand').click();
@@ -431,7 +438,6 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(r.left).toBeGreaterThanOrEqual(0);
     expect(r.right).toBeLessThanOrEqual(390.5);
     expect(await p.locator('table.lignes-doc').isVisible()).toBe(false);
-    expect(await p.locator('.aide-colonnes').isVisible().catch(() => false)).toBe(false);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);
@@ -458,7 +464,6 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     await p.setViewportSize({ width: 1280, height: 800 });
     await p.locator('#b-lines tr:first-child [data-k=label]').waitFor();
     expect(await premiere.isVisible()).toBe(false);
-    expect(await p.locator('.aide-colonnes').count()).toBe(0);
     await p.setViewportSize({ width: TELEPHONE.largeur, height: TELEPHONE.hauteur });
 
     // Une photo relue : ses lignes aussi, et « Remplir la pièce » au bas de l'écran.
@@ -489,6 +494,21 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 240_000);
+
+  // (13/10/2026, reprise en 1.390.437) Un montant ne passe pas à la ligne : trop long pour sa carte, il se resserre.
+  it('un montant de dix chiffres tient dans sa carte au téléphone (Comptabilité, les achats)', async () => {
+    const c = await commercante({ pieces: true });
+    await api('POST', `/entreprises/${c.ent}/dossier-v10`, c.jeton, { changements: [
+      { collection: 'purchases', cle: 'p2', rang: 1, revision: null, contenu: { id: 'p2', kind: 'facture', number: 'CB-2026-0458', supplierId: 's1', date: aujourdhui, createdAt: 2, lines: [{ label: 'Rond à béton 12 mm — chantier du port', description: '', qty: 1, unit: '', unitPrice: 1234567, vatRate: 19 }], payments: [] } }] });
+    const { cx, p, erreurs } = await ouvrir(c, '#/compta', TELEPHONE);
+    await p.locator('#c-tabs [data-tab="achats"]').click();
+    const cartes = p.locator('#c-body .stats > .stat');
+    await cartes.filter({ hasText: 'Total réglé ou dû' }).waitFor();
+    await expect.poll(async () => net(await cartes.filter({ hasText: 'Total réglé ou dû' }).locator('.val').innerText())).toBe('1 469 391,770 DT');
+    await expect.poll(() => cartes.evaluateAll((x) => x.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => (s as HTMLElement).innerText))).toEqual([]);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
 
   it('la première émission au téléphone : « Je facturais déjà » tient dans sa fenêtre ; « Ctrl K » ne se montre qu\'à l\'ordinateur ; « ta seule pièce »', async () => {
     const c = await commercante();

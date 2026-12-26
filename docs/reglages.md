@@ -2,6 +2,9 @@
 
 La maquette validée le 14/12/2026 vit dans `docs/maquettes/reglages/`. Cette page garde les règles apprises depuis.
 
+**Le texte est en Inter** (Skander, 23/12/2026), la police de tout SkanFact, au lieu d'Instrument Sans : dans les Réglages, on
+changeait de logiciel. Le reste de la maquette ne bouge pas : titres, codes, couleurs, cartes.
+
 ## Les remarques du tournage (1.390.379, 22/12/2026)
 
 Douze remarques relevées en filmant le tutoriel des Réglages, à 1440 × 810.

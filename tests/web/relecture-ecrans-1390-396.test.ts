@@ -24,7 +24,9 @@ describe('1.390.396 : la relecture, à l\'écran', () => {
     ] });
     await emettre('f1', '120.000');
     const { p, erreurs, aller, photo } = await a.ouvrir(youssef.jeton, ent, '#/achat/d1');
-    await expect.poll(async () => net(await p.locator('#b-totals').innerText().catch(() => '')) + net(await p.locator('#view').innerText()), { timeout: 20_000 }).toContain('TVA déduite : 3,800 DT. Il faut une facture à ton nom : avec un simple ticket, décoche « Déduct. » (À VÉRIFIER)');
+    await expect.poll(async () => net(await p.locator('#b-totals').innerText().catch(() => '')) + net(await p.locator('#view').innerText()), { timeout: 20_000 }).toContain('TVA déduite : 3,800 DT. Il faut une facture à ton nom : avec un simple ticket, décoche « Déduct. »');
+    // (Skander, 23/12/2026) Ce qui est à vérifier se dit une fois, au bas de la page.
+    expect([net(await p.locator('#view').innerText()).includes('VÉRIFIER'), await p.locator('#montrer-comptable').count()]).toEqual([false, 1]);
     expect(net(await p.locator('#view').innerText())).not.toMatch(/une fois le ticket joint/);
     await photo('1-depense');
     await aller('#/achat/d2');
@@ -35,7 +37,7 @@ describe('1.390.396 : la relecture, à l\'écran', () => {
     const ligne = p.locator('#vat-sans-piece');
     await ligne.waitFor({ timeout: 15_000 });
     expect(net(await p.locator('.vat-box').innerText())).toContain('TVA déductible sur tes achats 9,785 DT');
-    expect(net(await ligne.innerText())).toBe('Dans la TVA déductible, 3,800 DT viennent de 1 achat sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. À VÉRIFIER avec ton comptable. Voir cet achat');
+    expect(net(await ligne.innerText())).toBe('Dans la TVA déductible, 3,800 DT viennent de 1 achat sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. Voir cet achat');
     await ligne.scrollIntoViewIfNeeded();
     await photo('2-tva');
     await p.locator('#vat-sans-piece-voir').click();

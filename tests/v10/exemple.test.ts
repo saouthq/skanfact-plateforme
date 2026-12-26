@@ -44,7 +44,12 @@ const v10 = (() => {
     return module.exports;
   };
   const compta = charger('compta.js', () => ({}));
-  return charger('core.js', (n) => (n.includes('compta') ? compta : {})) as { computeTotals: (d: unknown, c: unknown) => { netToPay: number } };
+  return charger('core.js', (n) => (n.includes('compta') ? compta : {})) as {
+    computeTotals: (d: unknown, c: unknown) => { netToPay: number; withholding: number };
+    invoiceBalance: (d: unknown, data: unknown, c: unknown) => { remaining: number };
+    overdueInvoices: (data: unknown, c: unknown) => { doc: { number: string }; remaining: number }[];
+    aRelancer: (x: unknown) => boolean;
+  };
 })();
 const decoder = (v: unknown): unknown => {
   if (Array.isArray(v)) return v.map(decoder);
@@ -147,6 +152,37 @@ describe('l\'exemple de la v10, versé par le serveur dans l\'entreprise d\'essa
     // Versé une seule fois : chaque facture émise a une pièce, et une seule.
     const docs = (await s.dossier(s.essai)).filter((o) => o.collection === 'documents').map((o) => decoder(o.contenu) as { type: string; status: string });
     expect(await compter('ventes.piece', s.essai)).toBe(docs.filter((x) => (x.type === 'facture' || x.type === 'avoir') && x.status !== 'brouillon').length);
+  }, 300_000);
+
+  // Revue de l'entreprise du 23/12/2026 (UE3) : l'exemple réglait chaque facture moins 1,5 %, puis le serveur émettait les
+  // petites sans retenue (`retenue.seuil`). Soixante-trois factures « payées » gardaient un reste de quelques dinars, et
+  // l'accueil, le menu et la Trésorerie en faisaient des relances.
+  it('une facture que l\'exemple règle en entier ne garde aucun reste, avant et après le seuil de la retenue ; il ne reste que les vrais retards', async () => {
+    const s = await personne('Rym');
+    const moi = (await admin.query('select utilisateur id from socle.membre where entreprise = $1', [s.essai])).rows[0] as { id: string };
+    const change = `${new Date().getUTCFullYear() - 2}-01-01`;
+    await admin.query(`insert into socle.regle_entreprise (entreprise, code, valeur, debut, motif, cree_par) values ($1, 'retenue.seuil', '1000000', $2, 'Seuil de l''essai', $3)`, [s.essai, change, moi.id]);
+    expect((await appeler('POST', `/entreprises/${s.essai}/exemple`, s.jeton)).statut).toBe(200);
+    const objets = await s.dossier(s.essai);
+    const liste = (c: string) => objets.filter((o) => o.collection === c).map((o) => decoder(o.contenu) as Record<string, unknown>);
+    const company = decoder(objets.find((o) => o.collection === '_racine' && o.cle === 'company')?.contenu);
+    const data = { company, documents: liste('documents'), clients: liste('clients'), movements: liste('movements') };
+    const reglees = data.documents.filter((x) => x.type === 'facture' && Array.isArray(x.payments) && x.payments.length > 0);
+    expect(reglees.length).toBeGreaterThan(200);
+    // Une seule est réglée à moitié, exprès (la mise en conformité du cabinet d'avocats).
+    const restes = reglees.map((x) => ({ n: x.number, sujet: x.subject, reste: v10.invoiceBalance(x, data, company).remaining })).filter((x) => x.reste !== 0);
+    expect(restes.map((x) => x.sujet)).toEqual(['Mise en conformité protection des données']);
+    // Les deux régimes y sont : une petite facture d'avant la règle porte sa retenue ; après, aucune, et pas d'attestation.
+    const petites = reglees.filter((x) => Number(x.withholdingRate) > 0 && v10.computeTotals({ ...x, seuilRetenue: 0, withholdingRate: 0 }, company).netToPay < 1000);
+    const [avant, apres] = [petites.filter((x) => String(x.date) < change), petites.filter((x) => String(x.date) >= change)];
+    expect([avant.length > 5, apres.length > 5]).toEqual([true, true]);
+    expect(avant.every((x) => v10.computeTotals(x, company).withholding > 0)).toBe(true);
+    expect(apres.filter((x) => v10.computeTotals(x, company).withholding !== 0 || x.withholdingCertificate)).toEqual([]);
+    // Les relances : l'hôtel et la pharmacie toujours, la clinique selon le jour du mois.
+    const relances = v10.overdueInvoices(data, company).filter(v10.aRelancer);
+    expect(relances.length).toBeGreaterThanOrEqual(2);
+    expect(relances.length).toBeLessThanOrEqual(4);
+    expect(Math.min(...relances.map((x) => x.remaining))).toBeGreaterThan(400);
   }, 300_000);
 
   it('jamais dans une vraie entreprise, ni dans une entreprise d\'essai qui a ses propres pièces, ni chez un autre ; un refus n\'écrit rien', async () => {

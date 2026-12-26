@@ -30,13 +30,14 @@ const dossier = () => ({
 });
 
 describe('relancer les factures d\'avant SkanFact', () => {
-  it('seules les échues et pas soldées ; le ton suit le retard ; relancée cette semaine, elle attend', () => {
+  it('seules les échues et pas soldées ; jamais relancée, elle commence par un rappel ; relancée cette semaine, elle attend', () => {
     const l = C.relancesAvant(dossier(), AUJ);
+    // (Skander, 23/12/2026) Le ton monte d'un cran à chaque message : 330 jours de retard, jamais relancée, c'est un rappel.
     // Les plus en retard d'abord ; F-2025-121 (sans échéance) et F-2025-118 (payée) n'y sont pas.
     expect(l.map((x) => [x.doc.number, x.daysLate, x.level, x.attente, x.remaining])).toEqual([
       ['F-2025-130', 351, 3, true, 2400],
-      ['F-2025-120', 330, 3, false, 1191],
-      ['F-2025-122', 25, 2, false, 342.375],
+      ['F-2025-120', 330, 1, false, 1191],
+      ['F-2025-122', 25, 1, false, 342.375],
       ['F-2025-131', 6, 1, false, 75.5],
     ]);
     expect(l.filter(C.aRelancer).map((x) => x.doc.number)).toEqual(['F-2025-120', 'F-2025-122', 'F-2025-131']);

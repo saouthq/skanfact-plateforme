@@ -182,10 +182,10 @@ describe('les guides, rejoués à l\'écran (essai sur la production, mission «
     await fermer();
   }, 180_000);
 
-  it('Paie : sans bulletin à établir aujourd\'hui, « Établir les bulletins » dit quand, au lieu de finir sur « établis »', async () => {
+  it('Paie : un bulletin du mois en cours s\'établit avant le 25, et le guide s\'ouvre', async () => {
     const { jeton, ent } = await personne();
     await commerce(jeton, ent);
-    // Embauché ce mois-ci, et l'on est le 14 : rien à établir avant le 25 (le mois d'avant ne le connaissait pas). L'horloge
+    // Embauché ce mois-ci, et l'on est le 14 : son bulletin se prépare déjà (Skander, 23/12/2026 ; avant, pas avant le 25). L'horloge
     // de la page est posée au 14, pour que le test dise la même chose quel que soit le jour où il tourne.
     const objets = (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Objet[];
     const e1 = objets.find((o) => o.collection === 'employees' && o.cle === 'e1');
@@ -194,9 +194,9 @@ describe('les guides, rejoués à l\'écran (essai sur la production, mission «
     await p.clock.setFixedTime(new Date(`${AUJOURDHUI.slice(0, 7)}-14T10:00:00+01:00`));
     expect(await p.evaluate(() => (window as unknown as { SkanCore: { today: () => string } }).SkanCore.today())).toBe(`${AUJOURDHUI.slice(0, 7)}-14`);
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/guide`);
-    const ligne = p.locator('#view li').filter({ hasText: 'Établir les bulletins du mois' });
-    await expect.poll(() => ligne.locator('button').last().isDisabled()).toBe(true);
-    expect(net(await ligne.innerText())).toContain('à partir du 25');
+    const ligne = p.locator('#view li[data-cherche^="etablir les bulletins du mois"]');
+    await expect.poll(() => ligne.locator('button').last().isDisabled()).toBe(false);
+    expect(net(await ligne.innerText())).not.toContain('25');
     expect(erreurs).toEqual([]);
     await fermer();
   }, 120_000);

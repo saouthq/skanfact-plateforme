@@ -131,7 +131,8 @@ describe('l\'état El Fatoora dans la liste des factures', () => {
       if (couper > 0) { couper--; await route.abort('internetdisconnected'); return; }
       await route.continue();
     });
-    const etatDe = (cle: string) => nadia.locator(`tr[data-id="${cle}"] .ttn-etat`);
+    // (1.390.436) L'état s'écrit deux fois dans la ligne : sa colonne, et sous le client au téléphone. Une seule des deux se voit.
+    const etatDe = (cle: string) => nadia.locator(`tr[data-id="${cle}"] .ttn-etat`).filter({ visible: true });
     await nadia.goto(`${serveur.adresse}/v10/?e=${ent}#/factures`);
     await expect.poll(() => nadia.locator(`tr[data-id="f3"]`).count(), { timeout: 20_000 }).toBe(1);
     await plusTard(nadia);
@@ -189,6 +190,8 @@ describe('l\'état El Fatoora dans la liste des factures', () => {
     expect(await etatDe('f3').locator('[title]').getAttribute('title')).toBe('La TTN a refusé la pièce au dépôt : « Signature du fournisseur invalide ».');
     expect(net(await etatDe('f1').innerText())).toBe('El Fatoora : à signer');
     await nadia.screenshot({ path: path.join(PHOTOS, 'ttn-liste-2.png') });
+    // (1.390.437) L'état a deux places dans la ligne : la liste redessinée redemande chaque pièce une fois, pas deux.
+    for (const u of demandes) { const cles = new URL(u).searchParams.get('cles')?.split(',') ?? []; expect(cles).toEqual([...new Set(cles)]); }
 
     // Signée depuis sa fenêtre, FAC-2026-001 n'est plus « à signer » quand Nadia revient à la liste (sans recharger).
     const versLaListe = async () => {
@@ -283,7 +286,7 @@ describe('l\'état El Fatoora dans la liste des factures', () => {
     // La liste redessinée : plus de bouton, et aucune n'est plus « à signer ».
     await expect.poll(() => nadia.locator('#sg-lot').count(), { timeout: 10_000 }).toBe(0);
     for (const cle of ['f1', 'f2', 'f3']) {
-      await expect.poll(async () => net(await nadia.locator(`tr[data-id="${cle}"] .ttn-etat`).innerText()), { timeout: 10_000 }).toMatch(/^El Fatoora : (en route|retenue)$/);
+      await expect.poll(async () => net(await nadia.locator(`tr[data-id="${cle}"] .ttn-etat`).filter({ visible: true }).innerText()), { timeout: 10_000 }).toMatch(/^El Fatoora : (en route|retenue)$/);
     }
     await nadia.screenshot({ path: path.join(PHOTOS, 'ttn-lot-3.png') });
 

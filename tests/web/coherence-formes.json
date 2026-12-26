@@ -100,7 +100,9 @@
         "filtres : 32px de haut, arrondi plein, texte 13px gras 600"
       ],
       "toleres": {
-        "vues : 72px de haut, arrondi 12, texte 15px gras 400": "voulu — une frise de calendrier (les mois d'un dossier, les jours de pointage) : elle montre un état par case, ce n'est ni un onglet ni un filtre"
+        "vues : 72px de haut, arrondi 12, texte 15px gras 400": "voulu — une frise de calendrier (les mois d'un dossier, les jours de pointage) : elle montre un état par case, ce n'est ni un onglet ni un filtre",
+        "vues : 48px de haut, arrondi 10, texte 15px gras 400": "voulu — la frise des mois de la paie : un état par mois, ce n'est ni un onglet ni un filtre",
+        "vues : 125px de haut, arrondi 0, texte 15px gras 400": "voulu — les quatre étapes du mois de paie : chacune dit où elle en est, ce n'est pas un groupe d'onglets"
       }
     }
   },
@@ -309,7 +311,8 @@
         "filtres : 44px de haut, arrondi plein, texte 13px gras 600"
       ],
       "toleres": {
-        "vues : 71px de haut, arrondi 12, texte 15px gras 400": "voulu — une frise de calendrier (les mois d'un dossier, les jours de pointage) : elle montre un état par case, ce n'est ni un onglet ni un filtre"
+        "vues : 71px de haut, arrondi 12, texte 15px gras 400": "voulu — une frise de calendrier (les mois d'un dossier, les jours de pointage) : elle montre un état par case, ce n'est ni un onglet ni un filtre",
+        "vues : 48px de haut, arrondi 10, texte 15px gras 400": "voulu — la frise des mois de la paie : un état par mois, ce n'est ni un onglet ni un filtre"
       }
     }
   },

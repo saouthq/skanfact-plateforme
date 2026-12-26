@@ -39,14 +39,15 @@ describe('ce qu\'un iPhone montre et laisse toucher', () => {
 
   it('un menu d\'actions et une bulle de la pièce passent devant les onglets et le pied', async () => {
     const a = await t.artisan([['clients', rafika], ['documents', { id: 'b1', type: 'facture', number: '', status: 'brouillon', date: jour(), clientId: rafika.id, lines: lignes, createdAt: 1, applyStamp: true, discountRate: 0, withholdingRate: 0 }]]);
-    await facture(a, 'f1', { date: jour(-40), dueDate: jour(-30) });
+    for (const id of ['f1', 'f2', 'f3']) await facture(a, id, { date: jour(-40), dueDate: jour(-30) });
     const { cx, p, erreurs } = await t.ouvrir(a, '#/relances');
+    await p.locator('[data-rl-vue="facture"]').tap({ timeout: 15_000 });
     const onglets = (await boite(p.locator('.sb-onglets'))).haut;
     // Relances → « Actions », le bouton vers le haut de l'écran : le menu descend plus bas que les onglets, et sa dernière
     // ligne (« Relevé de compte du client… ») se touche quand même.
     const actions = p.locator('#r-wrap').getByRole('button', { name: /^Actions/ }).first();
     await actions.waitFor({ timeout: 15_000 });
-    await actions.evaluate((e) => { window.scrollBy(0, e.getBoundingClientRect().top - 90); });
+    await actions.evaluate((e) => { window.scrollBy(0, e.getBoundingClientRect().top - 130); });
     await actions.tap();
     const menu = p.locator('.row-menu');
     await menu.waitFor();

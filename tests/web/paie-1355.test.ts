@@ -224,7 +224,8 @@ describe('le premier salarié, du vide au bulletin à payer (1.355.0)', () => {
     await p.reload();
     await p.locator('#p-tabs').waitFor({ timeout: 20_000 });
     await plusTard(p);
-    // Payé, pas remis : le bandeau du jour parle d'un salaire.
+    // Payé, pas remis : le bandeau du jour parle d'un salaire (un seul salarié, jamais pointé : la page s'ouvre sur « Le mois »).
+    await p.locator('#p-tabs [data-tab="pointage"]').click();
     await expect.poll(() => p.locator('#pj-avant').innerText().then(net), { timeout: 10_000 }).toContain('Le salaire est payé ; 1 bulletin à remettre');
     await p.locator('#p-tabs [data-tab="bulletins"]').click();
     await choisirLeMoisDePaie(p, y, m);

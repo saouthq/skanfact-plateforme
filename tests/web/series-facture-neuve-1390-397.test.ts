@@ -1,7 +1,8 @@
 // Les numéros de série choisis sur une facture jamais rouverte (1.390.397 ; signalé par Skander le 23/12/2026), à la souris :
 //   - « Attribuer » laisse sur la facture en cours, à son adresse, avec son numéro choisi ; avant, une facture neuve et vide ;
 //   - sans client, on le dit avant de choisir, et aucun numéro n'est pris ;
-//   - tant qu'elle est en brouillon, l'accueil ne parle pas d'écart avec le stock ; supprimée, elle rend son numéro.
+//   - tant qu'elle est en brouillon, l'accueil ne parle pas d'écart avec le stock ; supprimée, elle rend son numéro, et « Annuler »
+//     le lui remet.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -156,10 +157,19 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
     await p.evaluate((h) => { location.hash = h; }, facture);
     await expect.poll(series, { timeout: 10_000 }).toMatch(/2 choisis sur 2/);
     await plusTard(p);
-    await p.locator('#more-btn').click();
-    await p.getByRole('menuitem', { name: /^Supprimer le brouillon/ }).click();
-    await p.locator('#modal-root').getByRole('button', { name: 'Supprimer', exact: true }).click();
-    await expect.poll(adresse, { timeout: 10_000 }).not.toBe(facture);
+    const supprimer = async () => {
+      await p.locator('#more-btn').click();
+      await p.getByRole('menuitem', { name: /^Supprimer le brouillon/ }).click();
+      await p.locator('#modal-root').getByRole('button', { name: 'Supprimer', exact: true }).click();
+      await expect.poll(adresse, { timeout: 10_000 }).not.toBe(facture);
+    };
+    // Supprimé par erreur puis « Annuler » (UE26) : il revient avec ses deux numéros.
+    await supprimer();
+    await p.locator('#toast').getByRole('button', { name: 'Annuler', exact: true }).click();
+    await p.evaluate((h) => { location.hash = h; }, facture);
+    await expect.poll(series, { timeout: 10_000 }).toMatch(/2 choisis sur 2/);
+    await plusTard(p);
+    await supprimer();
     expect(await ecart()).toBe(false);
     const auRayon = async () => (await admin.query<{ s: string }>(`select contenu->>'status' s from socle.dossier_v10 where entreprise = $1 and collection = 'serials' order by cle`, [ent])).rows.map((x) => x.s);
     await expect.poll(auRayon, { timeout: 10_000 }).toEqual(['stock', 'stock']);
@@ -217,11 +227,24 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
     await aller('#/doc/b1');
     await expect.poll(() => titre(p), { timeout: 10_000 }).toContain('BL-2026-001');
     await plusTard(p);
-    if (await p.locator('#more-btn').count()) await p.locator('#more-btn').click();
-    await p.getByRole('menuitem', { name: /^Supprimer/ }).or(p.locator('#del:visible')).first().click();
-    await p.locator('#modal-root').getByRole('button', { name: 'Supprimer', exact: true }).click();
-    await expect.poll(adresse, { timeout: 10_000 }).not.toBe('#/doc/b1');
-    await expect.poll(async () => (await admin.query<{ d: string }>(`select contenu ->> 'outDocId' d from socle.dossier_v10 where entreprise = $1 and collection = 'serials' and cle = 'PC-7F31'`, [ent])).rows[0]?.d, { timeout: 10_000 }).toBe('f1');
+    const porteur = async () => (await admin.query<{ d: string }>(`select contenu ->> 'outDocId' d from socle.dossier_v10 where entreprise = $1 and collection = 'serials' and cle = 'PC-7F31'`, [ent])).rows[0]?.d;
+    const supprimer = async () => {
+      if (await p.locator('#more-btn').count()) await p.locator('#more-btn').click();
+      await p.getByRole('menuitem', { name: /^Supprimer/ }).or(p.locator('#del:visible')).first().click();
+      await p.locator('#modal-root').getByRole('button', { name: 'Supprimer', exact: true }).click();
+      await expect.poll(adresse, { timeout: 10_000 }).not.toBe('#/doc/b1');
+      await expect.poll(porteur, { timeout: 10_000 }).toBe('f1');
+    };
+    await supprimer();
+    // « Annuler » (UE26) : le bon revient avec son numéro, et la facture ne le tient plus que par lui.
+    await p.locator('#toast').getByRole('button', { name: 'Annuler', exact: true }).click();
+    await expect.poll(porteur, { timeout: 10_000 }).toBe('b1');
+    await aller('#/doc/f1');
+    await expect.poll(series, { timeout: 10_000 }).toBe('Numéros de série · 1 choisi sur 1, avec le bon de livraison PC-7F31');
+    await aller('#/doc/b1');
+    await expect.poll(() => titre(p), { timeout: 10_000 }).toContain('BL-2026-001');
+    await plusTard(p);
+    await supprimer();
     expect(typeof await ecart()).toBe('boolean');
     expect(erreurs).toEqual([]);
   }, 120_000);
@@ -236,7 +259,9 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
     await p.locator('[data-aj]').filter({ hasText: 'Ordinateur portable' }).first().click();
     await p.locator('#more-btn').click();
     await p.getByRole('menuitem', { name: /WhatsApp/ }).first().click();
-    await expect.poll(async () => net(await p.locator('#modal-root .modal h2').first().innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^Envoyer .*DEV-\d{4}-001 par WhatsApp$/);
+    await expect.poll(async () => net(await p.locator('#modal-root .modal h2').first().innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^Envoyer le devis DEV-\d{4}-001$/);
+    // Le même titre pour les trois envois (UE25) ; WhatsApp est choisi.
+    expect(net(await p.locator('#modal-root [data-canal].on').innerText())).toBe('WhatsApp');
     expect(await adresse()).toMatch(/^#\/doc\/(?!new)/);
     await p.locator('#modal-root').getByRole('button', { name: 'Annuler', exact: true }).click();
     expect(await vue()).toContain('Lycée Ibn Rachiq');
@@ -264,12 +289,41 @@ describe('les numéros de série d\'une facture neuve, à la souris', () => {
     await p.locator('#modal-root [data-pick="PC-7F32"]').check();
     await p.locator('#modal-root').getByRole('button', { name: 'Attribuer', exact: true }).click();
     await expect.poll(async () => [(await numero('PC-7F31'))?.status, (await numero('PC-7F32'))?.status], { timeout: 10_000 }).toEqual(['stock', 'vendu']);
-    await plusTard(p);
-    await p.locator('#more-btn').click();
-    await p.getByRole('menuitem', { name: /^Supprimer le brouillon/ }).click();
-    await p.locator('#modal-root').getByRole('button', { name: 'Supprimer', exact: true }).click();
+    const brouillon = await p.evaluate(() => location.hash);
+    const supprimer = async () => {
+      await plusTard(p);
+      await p.locator('#more-btn').click();
+      await p.getByRole('menuitem', { name: /^Supprimer le brouillon/ }).click();
+      await p.locator('#modal-root').getByRole('button', { name: 'Supprimer', exact: true }).click();
+    };
+    await supprimer();
     await expect.poll(async () => (await numero('PC-7F32'))?.status, { timeout: 10_000 }).toBe('stock');
     expect(await messages()).not.toContain('reste réservé');
+    // « Annuler » vaut pour lui aussi (UE26) : la facture et son numéro repartent ensemble au serveur, qui les accepte.
+    await p.locator('#toast').getByRole('button', { name: 'Annuler', exact: true }).click();
+    await expect.poll(async () => (await numero('PC-7F32'))?.outDocId, { timeout: 10_000 }).toBe(brouillon.slice('#/doc/'.length));
+    await aller(brouillon);
+    await expect.poll(series, { timeout: 10_000 }).toMatch(/1 choisi sur 1 PC-7F32/);
+    // L'autre appareil est mis sur cette facture depuis une page que celle-ci n'a pas relue. Supprimée, la pièce rend les deux au
+    // serveur, la page l'apprend (`remis`) sans que rien prenne la place d'« Annuler », et l'annulation repart de là, sans conflit.
+    await admin.query(`update socle.dossier_v10 set contenu = contenu || $3::jsonb, revision = revision + 1 where entreprise = $1 and collection = 'serials' and cle = $2`,
+      [ent, 'PC-7F31', JSON.stringify({ status: 'vendu', outDocId: brouillon.slice('#/doc/'.length), outDate: '2026-12-10', clientId: 'c1' })]);
+    const etats = async () => [(await numero('PC-7F31'))?.status, (await numero('PC-7F32'))?.status];
+    await supprimer();
+    await expect.poll(etats, { timeout: 10_000 }).toEqual(['stock', 'stock']);
+    await p.waitForTimeout(800);
+    expect(net(await p.locator('#toast').innerText())).toBe('Brouillon de Lycée Ibn Rachiq supprimé Annuler');
+    await p.locator('#toast').getByRole('button', { name: 'Annuler', exact: true }).click();
+    await expect.poll(etats, { timeout: 10_000 }).toEqual(['stock', 'vendu']);
+    await aller(brouillon);
+    await expect.poll(series, { timeout: 10_000 }).toMatch(/1 choisi sur 1 PC-7F32/);
+    await p.getByRole('button', { name: /^Changer…/ }).first().click();
+    await p.locator('#modal-root [data-pick="PC-7F32"]').uncheck();
+    await p.locator('#modal-root [data-pick="PC-7F31"]').check();
+    await p.locator('#modal-root').getByRole('button', { name: 'Attribuer', exact: true }).click();
+    await expect.poll(etats, { timeout: 10_000 }).toEqual(['vendu', 'stock']);
+    await supprimer();
+    await expect.poll(etats, { timeout: 10_000 }).toEqual(['stock', 'stock']);
 
     // Une facture émise avec un numéro sur deux : il ajoute celui qui manque, sans pouvoir retirer l'autre.
     const ligne = { label: 'Ordinateur portable', itemId: 'pc', unit: 'unité', qty: 2, unitPrice: 2150, vatRate: 19 };

@@ -1757,10 +1757,10 @@
       else vus.set(cn.texte, l.nom || '');
       const id = identiteCnss(l.identite || l.nom);
       if (!id.ok) refus.push({ ...qui, champ: 'identite', motif: motifIdentiteCnss(id) });
-      else if (!String(l.identite || '').trim()) avertissements.push({ ...qui, champ: 'identite', motif: 'Son identité reprend son nom tel qu\'il est saisi : la CNSS demande « prénom, prénom du père, nom », comme sur sa carte d\'assuré (le nom de jeune fille pour une femme mariée). À VÉRIFIER.' });
+      else if (!String(l.identite || '').trim()) avertissements.push({ ...qui, champ: 'identite', motif: 'Son identité reprend son nom tel qu\'il est saisi : la CNSS demande « prénom, prénom du père, nom », comme sur sa carte d\'assuré (le nom de jeune fille pour une femme mariée). À VÉRIFIER\u2060.' });
       const cinTxt = String(l.cin == null ? '' : l.cin).replace(/\s+/g, '');
       if (cinTxt && !/^\d{8}$/.test(cinTxt)) refus.push({ ...qui, champ: 'cin', motif: MOTIFS_CNSS.cin.forme });
-      if (!cinTxt) avertissements.push({ ...qui, champ: 'cin', motif: 'Son numéro de CIN manque : la case part vide. À VÉRIFIER — le portail peut la refuser.' });
+      if (!cinTxt) avertissements.push({ ...qui, champ: 'cin', motif: 'Son numéro de CIN manque : la case part vide. À VÉRIFIER\u2060 — le portail peut la refuser.' });
       const millimes = Math.round((Number(l.salaire) || 0) * 1000);
       if (millimes < 0) refus.push({ ...qui, champ: 'salaire', motif: MOTIFS_CNSS.salaire.negatif });
       else if (millimes > 9999999999) refus.push({ ...qui, champ: 'salaire', motif: MOTIFS_CNSS.salaire.trop });

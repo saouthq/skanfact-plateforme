@@ -127,7 +127,7 @@ describe('bout en bout 1.356.5 : le devis de l\'hôtel, son acompte et son solde
     expect(details.map(net)).toEqual(['à payer · 386,560 DT TTC, dont timbre 1,000 DT', 'à payer · 900,640 DT TTC, dont timbre 1,000 DT']);
     // Le mot et son montant ne se séparent pas (avant : « + timbre » en fin de ligne, « 1,000 DT » sur la suivante).
     expect(details.every((d) => d.includes('dont\u00a0timbre\u00a01,000\u00a0DT'))).toBe(true);
-    expect(net(await fen.locator('.note-v').innerText())).toBe('Deux factures, deux timbres, et aucune retenue sur elles : chacune est sous le seuil (12,852 DT ; réglées d\'un seul paiement, la retenue peut s\'appliquer : À VÉRIFIER avec ton comptable). Ensemble, elles font 1 287,200 DT à payer, 13,852 DT de plus qu\'une seule facture.');
+    expect(net(await fen.locator('.note-v').innerText())).toBe('Deux factures, deux timbres, et aucune retenue sur elles : chacune est sous le seuil (12,852 DT ; réglées d\'un seul paiement, la retenue peut s\'appliquer). Ensemble, elles font 1 287,200 DT à payer, 13,852 DT de plus qu\'une seule facture.');
     await p.screenshot({ path: path.join(PHOTOS, 'acompte-1356-1-fenetre.png') });
     // 4. Le brouillon : le message et la facture disent le même montant.
     await fen.locator('#ok').click();
@@ -135,7 +135,7 @@ describe('bout en bout 1.356.5 : le devis de l\'hôtel, son acompte et son solde
     await expect.poll(async () => net(await p.locator('#totals .ed-net').innerText().catch(() => '')), { timeout: 15_000 }).toContain('386,560');
     // « Avant d'émettre » ne promet plus un geste qui n'existe pas (« elle se fera au paiement ») : rien ne calcule une retenue
     // sur un paiement groupé, et l'écran le dit.
-    await expect.poll(async () => net(await p.locator('#ed-avant').innerText().catch(() => ''))).toContain('pas de retenue sur la facture. Réglée avec d\'autres d\'un seul paiement de ce montant ou plus, la retenue peut s\'appliquer : À VÉRIFIER avec ton comptable, SkanFact ne la calcule pas sur un paiement groupé');
+    await expect.poll(async () => net(await p.locator('#ed-avant').innerText().catch(() => ''))).toContain('pas de retenue sur la facture. Réglée avec d\'autres d\'un seul paiement de ce montant ou plus, la retenue peut s\'appliquer ; SkanFact ne la calcule pas sur un paiement groupé');
     // (FISC-7) Le seuil se lit hors timbre, et la phrase le dit avec le montant comparé, sous un net qui le contient.
     expect(net(await p.locator('#ed-avant').innerText())).toContain('TTC hors timbre (385,560 DT) : pas de retenue sur la facture');
     await p.screenshot({ path: path.join(PHOTOS, 'acompte-1356-2-facture.png') });

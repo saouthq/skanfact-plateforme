@@ -136,6 +136,8 @@ describe('la cohérence des écrans : une identité, les mêmes formes d\'une pa
         await page.waitForTimeout(250);
         await page.locator('#view h1').first().waitFor({ timeout: 15_000 });
         await plusTard(page);
+        // La souris au coin : une ligne survolée montre un état, pas sa couleur (la page d'avant l'avait laissée au milieu).
+        await page.mouse.move(1, 1);
         // La page a fini de se dessiner quand deux relevés de suite comptent les mêmes objets.
         let r: Releve = await lire();
         for (let i = 0; i < 12; i++) { await page.waitForTimeout(350); const s = await lire(); const pareil = s.lus === r.lus; r = s; if (pareil) break; }

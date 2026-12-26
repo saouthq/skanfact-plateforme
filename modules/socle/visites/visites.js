@@ -86,7 +86,7 @@
     factures: { titre: "Les factures et les avoirs", resume: "Ce que tu as facturé, et ce qui reste à encaisser.",
       texte: "<p>Tes factures et tes avoirs. Le statut d'une facture — payée, partielle, en retard — <b>se déduit tout seul</b> des paiements que tu notes : tu ne le changes jamais à la main.</p><p>Une facture émise ne se modifie plus : elle se corrige par un avoir.</p>" },
     relances: { titre: "Les relances", resume: "Les factures échues, et le bon message pour chacune.",
-      texte: "<p>Les factures dont l'échéance est passée, classées par ancienneté du retard. À chaque niveau son ton : un rappel poli, une relance, une dernière relance.</p><p>Tu notes aussi les appels et les promesses de paiement : rien ne se perd.</p>" },
+      texte: "<p>Tes clients en retard, le plus gros montant d'abord. À chaque message son ton : un rappel poli, une relance, puis une dernière relance.</p><p>Tu notes aussi les appels et les promesses de paiement : rien ne se perd.</p>" },
     contrats: { titre: "La facturation récurrente", resume: "Les clients que tu factures chaque mois du même montant.",
       texte: "<p>Un contrat récurrent prépare la même facture chaque mois (ou trimestre, ou année) : SkanFact fabrique le brouillon à la date prévue, tu n'as qu'à l'émettre.</p>" },
     autres: { titre: "Proforma, bons et contrats", resume: "Les pièces qui entourent une vente sans être des factures.",
@@ -114,7 +114,7 @@
     stats: { titre: "Les statistiques", resume: "Ton activité, comparée à l'an dernier.",
       texte: "<p>Ton chiffre d'affaires sur une année, un trimestre ou un mois, comparé à la même période de l'an dernier ; tes meilleurs clients, tes prestations qui marchent, et ceux qui paient en retard.</p>" },
     paie: { titre: "La paie", resume: "Tes salariés, leurs bulletins, ce que tu verses et quand.",
-      texte: "<p>Le mois : ce qui reste à traiter, les contrôles, puis un seul geste à la fois (établir, approuver, payer, remettre). Le pointage nourrit les bulletins ; les congés, les avances et les saisies sur salaire s'y retiennent seuls.</p><p>Un bulletin payé ne se réécrit pas : l'écart passe sur le mois suivant. La CNSS et la retenue payées sortent de ta trésorerie. Les taux sont des <b>barèmes réglables</b> : ton comptable les vérifie une fois (À VÉRIFIER).</p>" },
+      texte: "<p>Le mois : ce qui reste à traiter, les contrôles, puis un seul geste à la fois (établir, approuver, payer, remettre). Le pointage nourrit les bulletins ; les congés, les avances et les saisies sur salaire s'y retiennent seuls.</p><p>Un bulletin payé ne se réécrit pas : l'écart passe sur le mois suivant. La CNSS et la retenue payées sortent de ta trésorerie. Les taux sont des <b>barèmes réglables</b> : ton comptable les vérifie une fois (À VÉRIFIER\u2060).</p>" },
     compta: { titre: "La comptabilité", resume: "Ce que tu déclares, et ce que tu envoies à ton comptable.",
       texte: "<p>Tes journaux de ventes et d'achats, la <b>TVA du mois</b> à déclarer, le calendrier fiscal, les clôtures de mois, et ce que ton comptable voit de ta comptabilité.</p><p>Tout se <b>déduit</b> de tes pièces : il n'y a rien à ressaisir ici.</p>" },
     modules: { titre: "Les modules", resume: "Tout ce que SkanFact sait faire, même ce qui est masqué : Réglages › Modules.",
@@ -859,14 +859,13 @@
     const relancesNotees = () => (data().documents || []).reduce((n, d) => n + ((d && d.reminders) || []).length, 0);
     const reglements = () => (data().purchases || []).reduce((n, x) => n + ((x && x.payments) || []).length, 0);
     const bulletins = () => (data().payslips || []).length;
-    // Des bulletins à établir AUJOURD'HUI : il en manque au mois de paie, et ce n'est pas le mois en cours avant son 25 (la
-    // règle de la page de la paie, 16 § 3.7). Sans le moteur (un bac à sable de test), on ne retient rien.
+    // Des bulletins à établir : il en manque au mois de paie, le mois en cours compris (Skander, 23/12/2026 : ils se préparent
+    // avant le 25, avec un avertissement). Sans le moteur (un bac à sable de test), on ne retient rien.
     const bulletinsAEtablir = () => {
       const K = typeof window !== 'undefined' ? window.SkanCore : null, d = data();
       if (!K || typeof K.moisDePaie !== 'function') return true;
-      const t = K.today(), mp = K.moisDePaie(d, t);
-      const courant = `${mp.year}-${String(mp.month).padStart(2, '0')}` === t.slice(0, 7);
-      return K.missingPayslips(d, mp.year, mp.month).length > 0 && (!courant || Number(t.slice(8, 10)) >= 25);
+      const mp = K.moisDePaie(d, K.today());
+      return K.missingPayslips(d, mp.year, mp.month).length > 0;
     };
     // Les Paramètres sont enregistrés quand leur barre « Modifications non enregistrées » a disparu — cachée, ou AU REPOS :
     // depuis la 1.327.0, enregistrée, elle garde sa place sans rien dire (`save-bar-repos`, invisible) pour que le bas de la
@@ -955,7 +954,7 @@
       texte: 'Le prix d\'une unité, <b>hors TVA</b>. Si tu connais plutôt ton prix TTC, tape-le juste dessous : SkanFact retrouve le hors taxe.',
       action: 'Tape le prix unitaire HT.', fait: () => montantTape(T_LIGNE + ' [data-tf="unitPrice"]') > 0, essai: { taper: '350' } },
     ...(tva ? [{ si: () => lignesTel() && !sansTvaTel(), cible: T_LIGNE + ' [data-tva]', zone: T_LIGNE + ' .tf-ch:has([data-tva])', cote: 'dessus', titre: 'La TVA de la ligne',
-      texte: 'Elle vient de ton catalogue, sinon de tes Réglages, et chaque ligne a la sienne. Le total de la ligne, dessous, la suit. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }] : []),
+      texte: 'Elle vient de ton catalogue, sinon de tes Réglages, et chaque ligne a la sienne. Le total de la ligne, dessous, la suit. En cas de doute sur un taux, À VÉRIFIER\u2060 avec ton comptable.' }] : []),
     { si: () => lignesTel(), cible: T_LIGNE + ' [data-tf-ok]', cote: 'dessus', faire: 'clic', titre: 'Valider la ligne',
       texte: 'La ligne rejoint la pièce. Touche-la plus tard pour la changer, ou ajoute la suivante.',
       action: 'Touche <b>« Valider »</b>.', fait: () => !$(T_LIGNE) && !!$(LIGNE_1), essai: { clic: true } }
@@ -1029,7 +1028,7 @@
         { page: fiche('factureOuverte'), cible: '.banner.lock, .lock-banner, #lock-credit', cote: 'dessous', facultatif: true, titre: 'Une facture émise est verrouillée',
           texte: 'Elle a son numéro définitif : elle ne se modifie plus. Une erreur ? <b>Un avoir</b> la corrige — c\'est la règle, et SkanFact la tient pour toi.' },
         { page: '#/relances', cible: '#view .panel, #view table.list', cote: 'dessous', titre: 'Les relances',
-          texte: 'Les factures échues, classées par ancienneté. <b>À chaque niveau son ton</b> : un rappel poli, une relance, une dernière relance — le mail est prêt, tu relis et tu envoies.' },
+          texte: 'Tes clients en retard, le plus gros montant d\'abord. <b>À chaque message son ton</b> : un rappel poli, une relance, puis une dernière relance — le texte est prêt, tu relis et tu envoies.' },
         { page: '#/contrats', cible: '#view table.list, #view .panel', cote: 'dessous', titre: 'La facturation récurrente',
           texte: 'Un client que tu factures chaque mois du même montant ? Un contrat prépare la facture à la date prévue ; tu n\'as qu\'à l\'émettre.' },
         // — Clients et catalogue
@@ -1157,7 +1156,7 @@
         // (plateforme, lot débutant 2) La visite sautait le régime fiscal, juste sous l'adresse : c'est lui qui décide si tes
         // factures portent de la TVA (règle 7.22.0), et un débutant ne sait pas qu'il a à le choisir.
         { page: '#/parametres', cible: ['#view [data-rg-radios="taxRegime"]', '#view input[name="taxRegime"]'], cote: 'droite', titre: 'Ton régime fiscal',
-          texte: 'C\'est lui, et pas ton métier, qui décide si tes factures portent de la TVA. Au <b>réel</b>, tu factures la TVA, tu la déclares chaque mois et tu récupères celle de tes achats ; au <b>forfaitaire</b>, tes factures sortent sans TVA, avec la mention qui le dit. Si tu ne sais pas, ton comptable te le dit : <em>À VÉRIFIER avec lui.</em>' },
+          texte: 'C\'est lui, et pas ton métier, qui décide si tes factures portent de la TVA. Au <b>réel</b>, tu factures la TVA, tu la déclares chaque mois et tu récupères celle de tes achats ; au <b>forfaitaire</b>, tes factures sortent sans TVA, avec la mention qui le dit. Si tu ne sais pas, ton comptable te le dit : <em>À VÉRIFIER\u2060 avec lui.</em>' },
         // La banque et le RIB sont deux GESTES : une étape « à regarder » n'affiche pas sa consigne, et
         // l'accueil disait « il manque le RIB » pendant que la bulle ne disait pas de le taper — et
         // couvrait la case de la banque, à gauche (10.14.1). Facultatifs : qui encaisse sur place n'en
@@ -1233,9 +1232,9 @@
         { avant: ouvrirDetailsClient, cible: '#modal-root .modal input[name="contact"]', cote: 'droite', titre: 'La personne à contacter',
           texte: 'Les cases qui suivent sont rangées sous <b>« Plus de détails »</b> : je l\'ai ouvert pour toi. Ici, ton interlocuteur chez ce client, avec sa fonction si tu veux. Il s\'imprime sous la raison sociale : ta facture arrive sur le bon bureau.' },
         { avant: ouvrirDetailsClient, cible: ['#modal-root .modal select[name="withholdingRate"]', '#modal-root .modal [name="withholdingRate"]'], cote: 'droite', titre: 'La retenue à la source',
-          texte: 'Certains clients gardent une partie de ta facture et la versent au fisc à ta place : tu ne reçois que le net, et ils te remettent une <b>attestation</b> qui te rend cette somme sur ton impôt. Si ce client le fait, choisis son taux ; sinon, garde « Par défaut ». <b>À VÉRIFIER</b> avec ton comptable.' },
+          texte: 'Certains clients gardent une partie de ta facture et la versent au fisc à ta place : tu ne reçois que le net, et ils te remettent une <b>attestation</b> qui te rend cette somme sur ton impôt. Si ce client le fait, choisis son taux ; sinon, garde « Par défaut ». <b>À VÉRIFIER\u2060</b> avec ton comptable.' },
         { avant: ouvrirDetailsClient, cible: '#modal-root .modal input[name="stampExempt"]', cote: 'droite', titre: 'Le timbre fiscal',
-          texte: 'Chaque facture porte un timbre fiscal. Un client exonéré (exportateur total, secteur public…) le verra retiré d\'office de ses nouvelles factures. Dans le doute, laisse décoché : <b>À VÉRIFIER</b> avec ton comptable.' },
+          texte: 'Chaque facture porte un timbre fiscal. Un client exonéré (exportateur total, secteur public…) le verra retiré d\'office de ses nouvelles factures. Dans le doute, laisse décoché : <b>À VÉRIFIER\u2060</b> avec ton comptable.' },
         { avant: ouvrirDetailsClient, cible: ['#modal-root .modal input[name="email"]'], cote: 'droite', titre: 'Son adresse mail',
           texte: 'C\'est là que partiront tes devis, tes factures et tes relances, d\'un clic.' },
         { avant: ouvrirDetailsClient, cible: ['#modal-root .modal select[name="currency"]', '#modal-root .modal [name="currency"]'], cote: 'droite', titre: 'Un client à l\'étranger',
@@ -1311,7 +1310,7 @@
           titre: 'Le prix unitaire hors taxe', texte: 'Le prix d\'une unité, <b>hors TVA</b>. La TVA et le total se calculent tout seuls.',
           action: 'Tape le prix unitaire HT.', fait: () => Number(valeur('#lines tr:first-child input[data-k="unitPrice"]')) > 0, essai: { taper: '350' } }),
         auBureau({ cible: '#lines tr:first-child select[data-k="vatRate"]', cote: 'dessous', titre: 'L\'unité et la TVA de la ligne', eclairer: '#lines tr:first-child select[data-k="unit"]',
-          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Réglages, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }),
+          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Réglages, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER\u2060 avec ton comptable.' }),
         ...lignesAuDoigt(),
         { cible: '#totals', cote: 'gauche', titre: 'Les totaux', texte: 'Hors taxe, TVA, total : tout suit ce que tu tapes, ligne par ligne. Rien à calculer. Dessous, la <b>marge estimée</b> retire le coût de revient de chaque ligne (celui de ton catalogue) : c\'est pour toi, elle ne s\'imprime pas.' },
         // 10.14.1 — les deux panneaux sous les lignes, que la visite laissait seuls (vu au guide).
@@ -1364,9 +1363,9 @@
           si: () => { const e = $('#rate-field:not([hidden]) input[name="exchangeRate"]'); return !!e && e.getClientRects().length > 0 && !(Number(String(e.value || '').replace(',', '.')) > 0); }
         }),
         { cible: ['#view [data-etq="rs"]', '#view select[name="withholdingRate"]'], cote: 'dessous', titre: 'La retenue à la source',
-          texte: 'Certains clients — les sociétés, l\'État — gardent une part de ta facture et la versent au fisc à ta place : tu ne reçois que le net, et ils te remettent une attestation. Si ce client le fait, choisis son taux ; sinon, « Aucune ». <b>À VÉRIFIER</b> avec ton comptable.' },
+          texte: 'Certains clients — les sociétés, l\'État — gardent une part de ta facture et la versent au fisc à ta place : tu ne reçois que le net, et ils te remettent une attestation. Si ce client le fait, choisis son taux ; sinon, « Aucune ». <b>À VÉRIFIER\u2060</b> avec ton comptable.' },
         { cible: ['#view [data-etq="timbre"]', '#view label:has(> input[name="applyStamp"])'], cote: 'dessous', titre: 'Le timbre fiscal',
-          texte: 'Chaque facture porte un timbre fiscal, ajouté au total et compté à part dans ta déclaration. Un client exonéré (exportateur, secteur public…) le voit retiré d\'office. <b>À VÉRIFIER</b> avec ton comptable.' },
+          texte: 'Chaque facture porte un timbre fiscal, ajouté au total et compté à part dans ta déclaration. Un client exonéré (exportateur, secteur public…) le voit retiré d\'office. <b>À VÉRIFIER\u2060</b> avec ton comptable.' },
         // 1.166.2 — la facture de la charte n'a aucune ligne avant la barre d'ajout : la visite y fait
         // ajouter la première (Entrée), sinon « La désignation » visait une case qui n'existe pas (perdue).
         auBureau({ si: () => !!$('#ed-ajout'), cible: '#ed-ajout', cote: 'dessous', faire: 'valeur', titre: 'Ajouter une ligne',
@@ -1384,7 +1383,7 @@
           titre: 'Le prix unitaire hors taxe', texte: 'Le prix d\'une unité, <b>hors TVA</b>. La TVA, le timbre et le total se calculent tout seuls.',
           action: 'Tape le prix unitaire HT.', fait: () => Number(valeur('#lines tr:first-child input[data-k="unitPrice"]')) > 0, essai: { taper: '350' } }),
         auBureau({ cible: '#lines tr:first-child select[data-k="vatRate"]', cote: 'dessous', titre: 'L\'unité et la TVA de la ligne', eclairer: '#lines tr:first-child select[data-k="unit"]',
-          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Réglages, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }),
+          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Réglages, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER\u2060 avec ton comptable.' }),
         ...lignesAuDoigt({ vendre: 'ce que tu factures', essai: 'Pose de vitrage' }),
         { cible: '#totals', cote: 'gauche', titre: 'Les totaux',
           texte: 'Hors taxe, TVA, timbre, total, et le <b>net à payer</b> (la retenue déduite) : tout suit ce que tu tapes, ligne par ligne. Rien à calculer.' },
@@ -1540,7 +1539,7 @@
       bravo: 'Ta relance est notée',
       conclusion: 'Elle est notée sur la facture, avec son jour et son moyen : la prochaine passera au niveau suivant, avec un ton un peu plus ferme.',
       etapes: [
-        { page: '#/relances', titre: 'Les relances', texte: 'Les factures <b>en retard</b>, de la plus ancienne à la plus récente. Chaque ligne dit de combien de jours, et à quel <b>niveau</b> tu en es : 1 un rappel aimable, 2 une relance ferme, 3 la dernière relance avant d\'autres démarches.' },
+        { page: '#/relances', titre: 'Les relances', texte: 'Tes clients <b>en retard</b>, le plus gros montant d\'abord. Chaque ligne dit de combien de jours, et le <b>ton</b> du message à envoyer : un rappel aimable, puis une relance ferme, puis la dernière relance. Il monte d\'un cran à chaque message.' },
         { page: '#/relances', cible: '#view table.list [data-rowmenu]', cote: 'gauche', faire: 'clic',
           titre: 'Le menu de la ligne', texte: 'Tout ce qu\'on peut faire pour une facture en retard vit dans son menu : la relancer, noter un appel, un paiement reçu, ou la mettre en pause.',
           action: 'Clique sur <b>« Actions »</b> au bout d\'une ligne.', fait: () => !!$('.row-menu'), essai: { clic: true } },
@@ -1625,7 +1624,7 @@
           titre: 'Ce que ça te coûte', texte: 'Ce que tu paies toi-même pour une unité, hors taxe : le prix chez ton fournisseur, la matière, la sous-traitance. SkanFact en tire ta marge sur chaque devis. À zéro, la marge n\'est simplement pas calculée.',
           action: 'Tape ton coût — ou passe cette étape si tu ne le connais pas.', essai: { taper: '28' } },
         { cible: '#modal-root .modal select[name="vatRate"]', cote: 'droite', eclairer: '#modal-root .modal #cat-unit', titre: 'Sa TVA et son unité',
-          texte: 'La TVA est proposée d\'après ton régime ; la plupart des ventes sont à 19 %, certaines à 7 ou 13 % — À VÉRIFIER avec ton comptable. Si ton régime ne facture pas de TVA, tes pièces sortent à 0 % quoi qu\'il soit écrit ici. L\'unité, juste à côté, dit comment tu le comptes : la pièce, l\'heure, le kilo… Elle s\'imprime à côté de la quantité.' },
+          texte: 'La TVA est proposée d\'après ton régime ; la plupart des ventes sont à 19 %, certaines à 7 ou 13 % — À VÉRIFIER\u2060 avec ton comptable. Si ton régime ne facture pas de TVA, tes pièces sortent à 0 % quoi qu\'il soit écrit ici. L\'unité, juste à côté, dit comment tu le comptes : la pièce, l\'heure, le kilo… Elle s\'imprime à côté de la quantité.' },
         { cible: '#modal-root .modal input[name="tracked"]', cote: 'droite', titre: 'Suivi en stock',
           texte: 'Pour une marchandise que tu achètes et revends : SkanFact compte ce qui entre et ce qui sort, et te prévient quand il en manque. Un service ne se stocke pas : pour une heure de travail, la case reste décochée.' },
         { cible: '#modal-root .modal input[name="serialized"]', cote: 'droite', titre: 'Les numéros de série',
@@ -1932,12 +1931,10 @@
       titre: 'Établir les bulletins du mois',
       resume: 'Calculés à partir des fiches, des congés et des avances.',
       mots: ['bulletin', 'paie', 'salaire', 'mois'],
-      // (essai sur la production) Un salarié embauché ce mois-ci n'a aucun bulletin à établir avant le 25 : le guide s'ouvrait
-      // quand même, ne trouvait pas « Établir », et finissait sur « Les bulletins sont établis ». Il dit maintenant quand.
       si: () => nb('employees') > 0 && bulletinsAEtablir(),
       get manque() {
         return nb('employees') > 0
-          ? { texte: 'Aucun bulletin n\'est à établir aujourd\'hui — ceux du mois en cours se préparent à partir du 25, quand le mois est presque fini.' }
+          ? { texte: 'Aucun bulletin n\'est à établir : ceux du mois sont déjà prêts.' }
           : { texte: 'Il te faut d\'abord un salarié — ses bulletins se calculent à partir de sa fiche.', visite: 'salarie' };
       },
       // Établis quand le mois n'en réclame plus aucun — la visite ne faisait que MONTRER le bouton, et
@@ -1976,7 +1973,7 @@
           titre: 'Son nom', texte: 'Tel que tu l\'appelles : « Ordinateur portable du bureau », « Camionnette Isuzu ».',
           action: 'Tape le nom du bien.', essai: { taper: 'Ordinateur portable du bureau' } },
         { cible: '#modal-root .modal select[name="category"]', cote: 'droite', faire: 'valeur', bouton: 'C\'est fait',
-          titre: 'Sa famille', texte: 'Matériel informatique, véhicule, mobilier… Elle propose la durée d\'usage — change-la si ton comptable en décide une autre (<em>À VÉRIFIER avec lui</em>).',
+          titre: 'Sa famille', texte: 'Matériel informatique, véhicule, mobilier… Elle propose la durée d\'usage — change-la si ton comptable en décide une autre (<em>À VÉRIFIER\u2060 avec lui</em>).',
           action: 'Choisis sa famille.', fait: () => !!valeur('#modal-root .modal select[name="category"]'), essai: { choisir: 'premier' } },
         { cible: '#modal-root .modal input[name="amount"]', cote: 'droite', faire: 'valeur',
           titre: 'Son prix hors taxes', texte: 'Ce que tu l\'as payé, hors TVA, et plus bas sa date de mise en service. <b>Le plan d\'amortissement s\'affiche pendant que tu tapes</b> : chaque année, la part du prix qui entre dans tes charges.',
@@ -2126,7 +2123,7 @@
         { cible: '#pt-periode', cote: 'dessous', titre: 'Une période d\'un coup',
           texte: 'Une semaine de congé, un arrêt maladie : « Une absence sur plusieurs jours » les pose jour par jour, jours à venir compris. Les jours de repos restent du repos. Le geste du jour même (absent, malade, demi-journée) se note dans l\'onglet « Aujourd\'hui ».' },
         { cible: '#p-sous [data-sous="pt-horaires"]', cote: 'dessous', titre: 'Les horaires',
-          texte: 'Les jours de travail, le mois complet, les heures du mois et les majorations des heures sup se règlent ici. <em>À VÉRIFIER : le Code du travail et ta convention collective.</em>' },
+          texte: 'Les jours de travail, le mois complet, les heures du mois et les majorations des heures sup se règlent ici. <em>À VÉRIFIER\u2060 : le Code du travail et ta convention collective.</em>' },
         // (essai sur la production) Le pointage du mois s'ouvre sur ses écarts (« Ce qui change ») : la grille où l'on clique
         // une case n'existe qu'après « Vue grille ». Le guide fait ce geste d'abord.
         { si: () => !!$('#pt-vue-grille') && !$('#pt-grille'), cible: '#pt-vue-grille', cote: 'dessous', faire: 'clic',

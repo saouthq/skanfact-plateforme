@@ -144,7 +144,7 @@ describe('la paie 1.267.0 : la journée de la maquette, le mois qui attend le po
     await p.keyboard.type('2'); await p.keyboard.press('Enter');
     await expect.poll(async () => (await jourDe(x, 'mt')).hs, { timeout: 15_000 }).toBe(2);
     expect(await ligne('mt').locator('[data-ptj-plus="mt:hs"]').innerText()).toBe('2 h sup');
-    expect(await effet('mt')).toContain('heures sup + 17,432 DT sur son brut à +25 % (À VÉRIFIER selon ton secteur)');
+    expect(await effet('mt')).toContain('heures sup + 17,432 DT sur son brut à +25 %');
     // Le pied résume la journée ; le bouton dit ce qu'il fait.
     expect(espace(await p.locator('#ptj .ptj-resume').innerText())).toBe('1 là · Mourad : 2 h sup · Nadia : congé');
     expect(espace(await p.locator('#ptj-valider').innerText())).toBe('Valider la journée');
@@ -238,7 +238,8 @@ describe('la paie 1.267.0 : la journée de la maquette, le mois qui attend le po
     expect(await p.locator('#pt-valider').count() ? espace(await p.locator('#pt-valider').innerText()) : '').not.toContain('cabinet');
     expect(await p.locator('#p-tabs [data-af="bulletins"]').isHidden()).toBe(true);
     expect(await p.locator('#p-regler, #p-regler-b').count()).toBe(0);
-    // Le mois en cours, la page au 10 puis au 26 : ses bulletins se préparent à partir du 25, jamais avant.
+    // Le mois en cours, la page au 10 puis au 26 : avant le 25, ses bulletins se préparent aussi (Skander, 23/12/2026), d'un
+    // bouton ordinaire et en disant ce qui peut encore changer ; ce qui bloque un montant se règle d'abord, le 10 comme le 26.
     for (const [jour, attendu] of [[10, true], [26, false]] as const) {
       const q = await ouvrir(x, false, new Date(`${x.an}-${mm(x.mo)}-${jour}T10:00:00+01:00`));
       await q.locator('#p-tabs [data-tab="bulletins"]').click();
@@ -247,9 +248,10 @@ describe('la paie 1.267.0 : la journée de la maquette, le mois qui attend le po
       await expect.poll(() => q.locator('#p-25-b, #p-regler').count()).toBeGreaterThan(0);
       expect(await q.locator('#p-25-b').count()).toBe(attendu ? 1 : 0);
       if (attendu) {
-        expect(espace(await q.locator('#p-25-b b').innerText())).toMatch(/se préparent à partir du 25\/\d\d$/);
-        expect(await q.locator('#p-gen, #p-gen-vide, #p-regler').count()).toBe(0);
-      } else expect(await q.locator('#p-regler').count()).toBe(1);
+        expect(espace(await q.locator('#p-25-b').innerText())).toMatch(/^Tu peux déjà préparer les bulletins .*, mais ils peuvent encore changer D'ici le \d\d, une absence, des heures en plus/);
+      }
+      expect(await q.locator('#p-regler').count()).toBe(1);
+      expect((await q.locator('#p-regler').getAttribute('class'))?.includes('btn-primary')).toBe(!attendu);
       await q.context().close();
     }
     // En janvier, décembre encore à payer : les congés d'« Aujourd'hui » vivent dans l'année du jour, pas dans celle du

@@ -348,14 +348,15 @@
   .ed-geste-ligne .ed-suite { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #view:has(.ed-geste-ligne), body.avec-barre #view:has(.ed-geste-ligne) { padding-bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
 }
+/* La date entière dans sa case jusqu'à 400 points (à 390, il restait zéro point de marge : « 23/12/202 » avec une autre police). */
+@media (max-width: 400px) { #view .ed-entete .datefield .d-txt { padding-inline: 10px 35px; } }
 @media (max-width: 380px) {
   .ed-tete-ligne .ed-h1 h1 { font-size: 19px; }
-  /* Un petit téléphone (360 et 375 points) : les gestes du haut sur une rangée, et la date entière dans sa case (« 23/12/202 »). */
+  /* Un petit téléphone (360 et 375 points) : les gestes du haut sur une rangée. */
   #view .ed-tete-ligne .actions { gap: 6px; }
   #view .ed-tete-ligne .actions .btn:not(.ico, .guide-moi) { padding-inline: 10px; }
   #view .ed-tete-ligne .actions :is(#ed-grand, #pdf) > svg { display: none; }
   #view .ed-entete { padding-inline: 14px; }
-  #view .ed-entete .datefield .d-txt { padding-inline: 10px 35px; }
   .ed-tete-ligne .ed-h1 :is(.ed-pill, .dirty-dot) { font-size: 11px; padding-inline: 7px; }
   .ed-geste-ligne .ed-net-tel b { font-size: 18px; }
   .ed-geste.ed-geste-ligne .btn, .ed-geste.ed-geste-ligne .btn-grand { padding-inline: 12px; }
@@ -1018,7 +1019,7 @@
 .t-feuille .tf-art.on { border-color: var(--sb-sarcelle); background: var(--sb-doux); }
 .t-feuille .tf-art.libre { justify-content: flex-start; border-style: dashed; }
 .t-feuille .tf-art.scan { justify-content: flex-start; border-color: var(--sb-sarcelle); color: var(--sb-sarcelle-texte); }
-@media (max-width: 760px) { .editor.charte .ed-lignes .ed-outils, .editor.charte .ed-lignes .aide-colonnes { display: none; } }
+@media (max-width: 760px) { .editor.charte .ed-lignes .ed-outils { display: none; } }
 .t-feuille .tf-q input, .t-feuille .tf-q input:focus { -webkit-appearance: none; appearance: none; height: auto; padding: 0; border: 0 !important; box-shadow: none !important; outline: 0; }
 .t-feuille .tf-q input::-webkit-search-cancel-button { display: none; }
 /* (1.155.0, maquette « FODEC ») La colonne FODEC : une case par ligne, chez une entreprise qui fabrique. */
@@ -1524,6 +1525,7 @@
 #view .ch-c .ch-ord { font-style: normal; }
 #view .ch-c .ch-u { display: none; }
 #view .a-deux { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+@media (min-width: 701px) { #view .a-deux + :is(.pp-accueil, .premiers-pas) { margin-top: 16px; } }
 #view .a-g, #view .a-d { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 #view .a-g > .panel, #view .a-d > .panel { margin: 0; }
 #view .a-bloc-t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
@@ -1640,7 +1642,7 @@
   #view:has(> .a-deux) > .a-deux { order: 2; display: block; }
   #view:has(> .a-deux) > .stats.a-ch { order: 3; }
   /* (1.390.389) Le métier a commencé (une facture est partie) : « Tes premiers pas » est écrit APRÈS les chiffres, et y reste. */
-  #view:has(> .a-deux) > .stats.a-ch ~ .premiers-pas { order: 4; }
+  #view:has(> .a-deux) > .stats.a-ch ~ :is(.premiers-pas, .pp-accueil) { order: 4; } /* la bienvenue suit les premiers pas, sous ce qui presse (UE11) */
   #view .a-deux .a-graph, #view .a-deux .a-d { display: none; }
   /* (1.390.104, revue du 30/11, UXE-15) « Facturé en novembre » reste au téléphone : c'est ce qu'une
      commerçante vient lire le lendemain de sa première vente. Les autres cartes restent à l'ordinateur. */

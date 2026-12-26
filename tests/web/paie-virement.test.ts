@@ -137,6 +137,10 @@ describe('payer les salaires du mois, à la souris', () => {
     expect(await lire('#ps-hors')).toBe('L\'ordre de virement ne portera pas Salarié Numéro Deux (RIB à renseigner), Salarié Numéro Trois (espèces). Renseigner le RIB de Salarié Numéro Deux…');
     expect(await lire('#ps-compte-rib')).toBe('Le compte « Banque du Port — compte courant » n\'a pas de RIB : l\'ordre ne dira pas quel compte débiter. Renseigner le RIB du compte…');
     expect(await lire('#ps-compte')).toBe('3 salaires sur 3');
+    // (Revue du 23/12/2026, UE27) « RIB à renseigner » se lit comme un lien de l'application, pas comme un bouton brut du navigateur.
+    expect(await fenetre.locator('[data-ps-rib]').first().evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderTopWidth, c.textDecorationLine, c.fontFamily === getComputedStyle(document.body).fontFamily]; }))
+      .toEqual(['rgba(0, 0, 0, 0)', '0px', 'underline', true]);
+    await p.screenshot({ path: path.join(PHOTOS, 'gains-paie-rib.png') });
 
     // ── Le RIB du salarié : sa fiche s'ouvre sur la case ; une clé fausse se dit ; enregistrée, la fenêtre revient ─────
     // Décocher une ligne ne pousse rien sous le curseur : les boutons de la fenêtre restent où ils sont.

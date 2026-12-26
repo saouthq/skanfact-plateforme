@@ -1720,6 +1720,9 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
   .c-vues-5 .c-vue:first-child { grid-column: span 2; }
   .c-liste-resume { padding-inline: 18px; }
   .c-select { min-height: 44px; background-position: calc(100% - 18px) 19px, calc(100% - 13px) 19px; }
+  /* (1.390.437) « Le plus urgent d'abord », en lettres de 16 points, sortait de la carte de huit points : la liste rétrécit au lieu de pousser. */
+  .c-tri { max-width: 100%; }
+  .c-tri .c-select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }
 }
 
 /* ── Le journal, recalé sur sa maquette : qui en pilules, la famille d'un geste, l'avant barré au-dessus de l'après ── */

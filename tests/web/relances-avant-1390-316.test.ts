@@ -5,7 +5,7 @@
 //   - la page Relances les montre dans leur section, par client, avec le ton du plus grand retard ; la facture sans
 //     échéance n'est pas en retard (rien n'invente une date), la payée non plus, la relancée attend sa réponse ;
 //   - le menu et la tuile « À relancer » les comptent (un chiffre et la liste qu'il annonce) ;
-//   - « Relancer les 2 » : un message, les deux numéros, leurs dates, ce qui reste dû et le total, sans lien ni PDF ;
+//   - « E-mail » : un message, les deux numéros, leurs dates, ce qui reste dû et le total, sans lien ni PDF ;
 //   - « Je l'ai envoyé » note la relance SUR les factures d'avant ; elles attendent alors leur réponse.
 
 import fs from 'node:fs';
@@ -91,15 +91,15 @@ describe('relancer les factures d\'avant SkanFact, à la souris', () => {
     expect(net(await section.locator('p').first().innerText())).toMatch(/1 relancée attend sa réponse\.$/);
     const lignes = section.locator('tbody tr');
     expect(await lignes.count()).toBe(1);
-    expect(net(await lignes.first().innerText())).toMatch(/^Café du Port 2 factures : F-2025-120 du 20\/12\/2025, F-2025-122 du 29\/12\/2025 \d+ j Dernière relance à envoyer 1 533,375 (DT|TND) jamais Relancer les 2$/);
+    expect(net(await lignes.first().innerText())).toMatch(/^Café du Port 2 factures : F-2025-120 du 20\/12\/2025, F-2025-122 du 29\/12\/2025 \d+ j Rappel à envoyer 1 533,375 (DT|TND) jamais WhatsApp E-mail$/);
     const chiffre1 = async () => net(await p.locator('#rel-resume .mg-chiffre').first().innerText());
     expect(await chiffre1()).toMatch(/^À relancer 2 1 533,375 (DT|TND) à récupérer · 1 attend sa réponse$/);
     await expect.poll(async () => net(await p.locator('#nav-relances').innerText())).toBe('2');
     // Plus de 45 jours : les trois (deux à relancer, une qui attend sa réponse), comme les factures de SkanFact.
-    expect(net(await p.locator('#rel-resume .mg-chiffre').nth(1).innerText())).toBe('Plus de 45 jours 3 au ton « Dernière relance »');
+    expect(net(await p.locator('#rel-resume .mg-chiffre').nth(1).innerText())).toBe('Plus de 45 jours 3 les plus anciennes, à appeler');
     await p.screenshot({ path: path.join(PHOTOS, 'relances-avant-1.png') });
 
-    await section.locator('[data-rel-avant="port"]').click();
+    await section.locator('[data-rel-avant="port"][data-par="email"]').click();
     const fen = p.locator('#modal-root .modal').filter({ has: p.locator('#rgf') });
     await expect.poll(() => fen.isVisible(), { timeout: 10_000 }).toBe(true);
     expect(net(await fen.locator('h2').innerText())).toBe('Relancer Café du Port');
@@ -115,14 +115,14 @@ describe('relancer les factures d\'avant SkanFact, à la souris', () => {
     await fen.locator('#ok').click();
     await p.locator('#rg-envoye').click();
 
-    // Notée sur les deux factures d'avant, au ton du plus grand retard ; elles attendent leur réponse.
+    // Notée sur les deux factures d'avant, au ton du premier message (jamais relancées) ; elles attendent leur réponse.
     await expect.poll(async () => net(await p.locator('#toast').innerText())).toBe('Relance notée sur 2 factures de Café du Port.');
     await expect.poll(async () => net(await section.locator('p').first().innerText())).toMatch(/3 relancées attendent leur réponse\.$/);
     expect(await section.locator('tbody tr').count()).toBe(0);
     await expect.poll(() => p.locator('#nav-relances').isHidden()).toBe(true);
     const notes = await p.evaluate(() => (window as unknown as { __data: { ventesAvant: { id: string, reminders?: { level: number, channel: string, groupe?: boolean }[], emails?: unknown[] }[] } }).__data.ventesAvant
       .map((v) => [v.id, (v.reminders || []).map((x) => `${x.level}-${x.channel}-${x.groupe ? 'g' : ''}`).join(','), (v.emails || []).length]));
-    expect(notes.sort()).toEqual([['va118', '', 0], ['va120', '3-email-g', 1], ['va121', '', 0], ['va122', '3-email-g', 1], ['va130', '3-email-', 0]]);
+    expect(notes.sort()).toEqual([['va118', '', 0], ['va120', '1-email-g', 1], ['va121', '', 0], ['va122', '1-email-g', 1], ['va130', '3-email-', 0]]);
     await expect.poll(async () => {
       const v = (await objets()).find((o) => o.collection === 'ventesAvant' && o.cle === 'va122');
       return ((v?.contenu.reminders as unknown[]) || []).length;

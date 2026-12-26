@@ -292,6 +292,9 @@ Fait (1.222.0 à 1.259.0) : bulletins calculés au millime, contrôles du mois, 
 tableur), régularisations, avances retenues, saisies, trois modes avec le cabinet (seul, vérifiée, tenue : bon à payer,
 correction proposée et acceptée). Ce qui change :
 
+- *(Skander, 23/12/2026)* **Avant le 25, ils se préparent aussi**, d'un bouton ordinaire, en disant ce qui peut encore changer d'ici la
+  fin du mois ; le geste proposé reste celui du 25. Et la Paie s'ouvre sur « Le mois » jusqu'à cinq salariés quand l'entreprise
+  n'a jamais pointé (sinon « Aujourd'hui », § 2.2).
 - **Les bulletins dès le 25** : les jours qui restent sont comptés présents, **le bulletin le dit** (« comptés présents
   jusqu'au 30 »), ce qui change se régularise sur le mois suivant (Skander, 03/11/2026). **Proposé** : sauf pour un
   salarié qui part dans le mois (un CDD qui finit le 30, une démission le 28) ; son bulletin attend son dernier jour, il

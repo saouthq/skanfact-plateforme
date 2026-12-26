@@ -167,7 +167,7 @@
 /* (1.209.0) La page de l'état : ce qui s'est passé au classeur se lit sous l'en-tête, sans rien pousser sous le curseur. */
 .bqe-joint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--sb-sarcelle) 10%, var(--sb-papier)); color: var(--sb-encre); font-size: 13.5px; }
 .bqe-joint svg { color: var(--sb-sarcelle); flex: none; }
-.bqe-joint a { color: var(--sb-sarcelle); font-weight: 600; }
+.bqe-joint a { color: var(--sb-sarcelle-texte); font-weight: 600; }
 .bqe-joint.ko { background: color-mix(in srgb, var(--danger) 10%, var(--sb-papier)); color: var(--danger); }
 .bqe-fond { background: var(--sb-survol); border-radius: 16px; padding: 24px; display: grid; justify-items: center; }
 .bqe { position: relative; width: 100%; max-width: 760px; background: #fff; color: #1b2a2a; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 10px 30px -10px rgba(0,0,0,.25); padding: 36px 40px; display: grid; gap: 18px; font-size: 12.5px; overflow: hidden; }

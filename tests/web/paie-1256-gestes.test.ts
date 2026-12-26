@@ -94,6 +94,7 @@ describe('la paie 1.256.0 : fin d\'essai, primes du mois, augmentation en lot', 
   it('la fin d\'essai : « À traiter » la dit, « Le confirmer dans son poste » la note et ouvre le courrier', async () => {
     const x = await monter();
     const p = await ouvrir(x);
+    await p.locator('#p-tabs [data-tab="pointage"]').click(); // une petite équipe qui n'a jamais pointé s'ouvre sur « Le mois » (23/12/2026)
     const ligne = p.locator('#p-traiter li').filter({ hasText: 'La période d\'essai de Nadia Ben Salah finit le' }).locator('[data-traiter]');
     await expect.poll(() => ligne.count()).toBe(1);
     await ligne.click();
@@ -306,7 +307,7 @@ describe('la paie 1.256.0 : fin d\'essai, primes du mois, augmentation en lot', 
     const p = await ouvrir(x, new Date('2028-02-10T10:00:00+01:00'));
     await auxBulletins(p);
     await expect.poll(() => p.locator('#p-relus').innerText({ timeout: 2_000 }).then(espace).catch(() => ''))
-      .toBe('Barèmes de 2028 pas encore relus. SkanFact n\'a pas encore lu la loi de finances 2028 : les bulletins de janvier gardent l\'impôt et la contribution de solidarité de 2027, et les autres taux de tes réglages. À VÉRIFIER avec ton comptable avant de payer.');
+      .toBe('Barèmes de 2028 pas encore relus. SkanFact n\'a pas encore lu la loi de finances 2028 : les bulletins de janvier gardent l\'impôt et la contribution de solidarité de 2027, et les autres taux de tes réglages.');
     await p.locator('#p-gen').click();
     await expect.poll(() => p.locator('#p-etab-relus').innerText({ timeout: 2_000 }).then(espace).catch(() => '')).toContain('Barèmes de 2028 pas encore relus.');
     expect(await p.locator('#p-etab-solidarite').count()).toBe(0);

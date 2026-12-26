@@ -338,11 +338,15 @@
   window.addEventListener('skanfact-ailleurs', e => {
     const d = e.detail || {}, v = $('#view');
     if (d.n > 0) ailleursVu = d;
-    if (!v || $('#maj-ailleurs') || !(d.n > 0)) return;
+    if (!v || !(d.n > 0)) return;
     const morceaux = [d.documents > 0 ? `${pl(d.documents, 'pièce')} faite${sPl(d.documents)} ou changée${sPl(d.documents)}` : '', d.clients > 0 ? `${pl(d.clients, 'fiche client', 'fiches clients')}` : '',
       d.articles > 0 ? `${pl(d.articles, 'article')} du catalogue` : ''].filter(Boolean);
     const quoi = morceaux.length ? `${morceaux.length > 2 ? `${morceaux[0]}, ${morceaux[1]}` : morceaux[0]}${morceaux.length > 1 ? ` et ${morceaux[morceaux.length - 1]}` : ''} sur un autre poste` : `${d.n > 1 ? 'Des changements faits' : 'Un changement fait'} sur un autre poste`;
-    v.insertAdjacentHTML('afterbegin', `<div class="banner info" id="maj-ailleurs" role="status"><span><b>${h(quoi)} depuis ton ouverture.</b> Cette page ne ${d.n > 1 ? 'les' : 'le'} montre pas encore : ses listes et ses totaux datent de ton ouverture.</span><button type="button" class="btn" id="maj-ailleurs-ok">Mettre à jour</button></div>`);
+    const phrase = `<b>${h(quoi)} depuis ton ouverture.</b> Cette page ne ${d.n > 1 ? 'les' : 'le'} montre pas encore : ses listes et ses totaux datent de ton ouverture.`;
+    // (Revue du 23/12/2026, UE10) Posé, il se refait à chaque relecture : il gardait la phrase du premier changement (« 1 pièce »)
+    // pendant que l'autre poste en faisait dix.
+    if ($('#maj-ailleurs')) { const s = $('#maj-ailleurs > span'), neuf = document.createElement('span'); neuf.innerHTML = phrase; if (s.innerHTML !== neuf.innerHTML) s.innerHTML = phrase; return; }
+    v.insertAdjacentHTML('afterbegin', `<div class="banner info" id="maj-ailleurs" role="status"><span>${phrase}</span><button type="button" class="btn" id="maj-ailleurs-ok">Mettre à jour</button></div>`);
     $('#maj-ailleurs-ok').onclick = () => window.SkanEcrans.recharger();
   });
   // (1.390.388, Y18) Un rôle retiré pendant que la page est ouverte (modules/socle/pont/entreprise.js) : elle se vide tout de
@@ -659,7 +663,7 @@
             ${voitCouts() ? `<tr class="total-row"><td colspan="${(dep ? 6 : 5) + (dispo.reserve ? 1 : 0) + (dispo.arrive ? 1 : 0)}"><strong>Total</strong></td>
               <td class="r"><strong>${C.money(C.round3(rows.reduce((a, r) => a + valeur(r), 0)), cur)}</strong></td><td></td></tr>` : ''}
           </tbody></table></div>${pagerBar(pageEtat.pg, { noun: 'article' })}
-          ${voitCouts() ? '<p class="small muted mt">Valorisation au <b>coût moyen pondéré</b> : à chaque entrée, le coût unitaire moyen est recalculé sur tout le stock. <em>À VÉRIFIER avec ton comptable : la méthode retenue pour tes comptes annuels.</em></p>' : ''}`
+          ${voitCouts() ? '<p class="small muted mt">Valorisation au <b>coût moyen pondéré</b> : à chaque entrée, le coût unitaire moyen est recalculé sur tout le stock. <em>À VÉRIFIER\u2060 avec ton comptable : la méthode retenue pour tes comptes annuels.</em></p>' : ''}`
             : '<div class="empty">Aucun article ne correspond.</div>'}
         </div>`;
       $('#st-q').oninput = e => { s.q = e.target.value; s.etat.page = 1; sansPerdreLaFrappe(e.target, drawState); };
@@ -1755,6 +1759,13 @@
   // Ce que le serveur n'a pas pris (series.ts), avec sa raison : le reste est enregistré, la page a déjà repris le sien.
   window.addEventListener('skanfact-remis', e => { if (e.detail && e.detail.length) toast(`${e.detail.join(' ')} Le reste est enregistré.`, true); });
 
+  // (UE26) « Annuler » une suppression rend à la pièce les numéros qu'elle tenait, y compris ceux passés à sa facture (`suite`), sauf
+  // ceux qu'une autre a pris entre-temps.
+  function seriesARemettre(docId, suite) {
+    const siens = !peutChoisirSeries() ? [] : (data.serials || []).filter(x => x.outDocId === docId && x.status === 'vendu').map(x => ({ id: x.id, status: x.status, outDate: x.outDate, outDocId: x.outDocId, clientId: x.clientId }));
+    return () => siens.forEach(s => { const x = (data.serials || []).find(y => y.id === s.id); if (x && (x.status === 'stock' || (suite && x.outDocId === suite.id))) Object.assign(x, s); });
+  }
+
   // `avant` : ce que la page doit enregistrer d'abord ; faux, elle a dit ce qui manque, et rien n'est attribué.
   function serialAssignForm(doc, done, avant) {
     // Un article, une seule fois, toutes ses lignes réunies ; ce que le bon de livraison a déjà pris ne se redemande pas.
@@ -2158,7 +2169,7 @@
     const a = asset || Object.assign({ id: C.uid(), label: '', category: '', date: C.today(), amount: 0,
       residual: 0, years: '', supplierId: '', purchaseId: '', lineIndex: null, notes: '' }, preset || {});
     modal(`<h2>${asset ? 'Modifier l\'immobilisation' : 'Nouvelle immobilisation'}</h2>
-      <p class="small muted">Un bien qui reste dans l'entreprise ne se déduit pas d'un coup : il se déduit un peu chaque année, pendant sa durée d'usage. <em>À VÉRIFIER avec ton comptable : la durée dépend de la nature du bien.</em></p>
+      <p class="small muted">Un bien qui reste dans l'entreprise ne se déduit pas d'un coup : il se déduit un peu chaque année, pendant sa durée d'usage. <em>À VÉRIFIER\u2060 avec ton comptable : la durée dépend de la nature du bien.</em></p>
       <form id="imf" class="grid-2">
         <label class="field span-2 obligatoire">${lbl('Désignation', 'immo.label')}<input type="text" name="label" value="${h(a.label)}" placeholder="Le bien, tel que tu l'appelles"></label>
         <label class="field obligatoire">${lbl('Famille', 'immo.class')}<select name="category"><option value="" ${a.category ? '' : 'selected'}>— Choisis la famille —</option>${C.DEFAULT_ASSET_CLASSES.map(([v, l]) => `<option value="${v}" ${a.category === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -2275,7 +2286,7 @@
   const vatWarning = (asset, dateIso, { vente = true, passe = false } = {}) => {
     if (!asset.date || !dateIso || dateIso < asset.date) return '';
     if (C.days360(asset.date, dateIso) >= 5 * 360) return '';
-    return `Ce bien ${passe ? 'n\'a été détenu' : 'n\'aura été détenu'} que ${dureeDetenue(C.days360(asset.date, dateIso))}. Une sortie avant cinq ans peut imposer de reverser une partie de la TVA récupérée à l'achat — <em>À VÉRIFIER avec ton comptable${vente && !passe ? ' avant de conclure la vente' : ''}.</em>`;
+    return `Ce bien ${passe ? 'n\'a été détenu' : 'n\'aura été détenu'} que ${dureeDetenue(C.days360(asset.date, dateIso))}. Une sortie avant cinq ans peut imposer de reverser une partie de la TVA récupérée à l'achat — <em>À VÉRIFIER\u2060 avec ton comptable${vente && !passe ? ' avant de conclure la vente' : ''}.</em>`;
   };
   // 10.12.0 — « détenu que 1 mois » pour une sortie le jour même de la mise en service : le
   // `Math.max(1, …)` arrondissait le néant à un mois, et « 40 mois » se relit mal quand on pense en
@@ -2302,7 +2313,7 @@
         : `<span class="warn-text">moins-value de ${C.money(-r.result, cur)}</span>`)
       // E-11 : la seconde moitié de la phrase suit la première — « cette plus-value » écrit
       // sous une moins-value se lisait comme une faute sur un chiffre qu'on vient d'annoncer.
-      + `. <em>À VÉRIFIER avec ton comptable : le traitement fiscal de cette ${r.result >= 0 ? 'plus-value' : 'moins-value'}.</em></span>`;
+      + `. <em>À VÉRIFIER\u2060 avec ton comptable : le traitement fiscal de cette ${r.result >= 0 ? 'plus-value' : 'moins-value'}.</em></span>`;
   }
 
   function disposalForm(asset, done) {
@@ -2487,7 +2498,7 @@
               <td class="r"><strong>${C.money(t.nbv, cur)}</strong></td></tr>
           </tbody></table></div>${pagerBar(paginate(t.rows, pgI.t).pg, { noun: 'bien' })}
           ${t.rows.some(r => r.out) ? `<p class="small muted mt">${t.rows.filter(r => r.out).length > 1 ? 'Les biens sortis' : 'Le bien sorti'} en ${s.year} ${t.rows.filter(r => r.out).length > 1 ? 'comptent' : 'compte'} dans la dotation de l'année, jusqu'au jour de la sortie ; au 31/12, ${t.rows.filter(r => r.out).length > 1 ? 'ils ne sont' : 'il n\'est'} plus à l'actif : ${t.rows.filter(r => r.out).length > 1 ? 'ni leur valeur ni leur cumul n\'entrent' : 'ni sa valeur ni son cumul n\'entrent'} dans le total.</p>` : ''}
-          <p class="small muted mt">Amortissement linéaire, au prorata du nombre de jours d'utilisation la première année (base 360). La dotation de l'exercice est une <b>charge</b> : ${compteeAuResultat}. <em>À VÉRIFIER avec ton comptable : les durées retenues et la règle de prorata.</em></p>`
+          <p class="small muted mt">Amortissement linéaire, au prorata du nombre de jours d'utilisation la première année (base 360). La dotation de l'exercice est une <b>charge</b> : ${compteeAuResultat}. <em>À VÉRIFIER\u2060 avec ton comptable : les durées retenues et la règle de prorata.</em></p>`
             : '<div class="empty">Aucune immobilisation pour cet exercice. Un bien qui reste dans l\'entreprise — ordinateur, véhicule, mobilier — se saisit ici, ou se crée depuis l\'onglet « À immobiliser » à partir d\'une ligne d\'achat.</div>'}
         </div>`;
       $$('#im-body tr[data-aid]').forEach(tr => tr.onclick = () => navigate('#/immo/' + tr.dataset.aid));
@@ -2550,7 +2561,7 @@
           ${/* 10.12.0 — « Plus-values : 0,000 DT » en VERT quand il n'y en a aucune : un zéro dans la
                couleur d'une bonne nouvelle. Un total nul se dit « aucune », en gris. */''}
           <p class="small mt">Plus-values : ${gain ? `<b class="ok-text">${C.money(gain, cur)}</b>` : '<span class="muted">aucune</span>'} · Moins-values : ${loss ? `<b class="warn-text">${C.money(loss, cur)}</b>` : '<span class="muted">aucune</span>'}.
-          <em>À VÉRIFIER avec ton comptable : une plus-value de cession est en principe imposable, une moins-value déductible.</em></p>`
+          <em>À VÉRIFIER\u2060 avec ton comptable : une plus-value de cession est en principe imposable, une moins-value déductible.</em></p>`
             : '<div class="empty">Aucune sortie sur cet exercice. Un bien vendu, mis au rebut ou volé se sort depuis sa fiche.</div>'}
         </div>`;
       $$('#im-body tr[data-aid]').forEach(tr => tr.onclick = e => { if (!e.target.closest('a')) navigate('#/immo/' + tr.dataset.aid); });
@@ -2658,7 +2669,7 @@
         <p class="small">${dis.price > 0
           ? `Vendu ${C.money(dis.price, cur)} alors qu'il valait encore ${C.money(dis.nbv, cur)} dans les comptes : ${dis.result >= 0 ? `<b class="ok-text">plus-value de ${C.money(dis.result, cur)}</b>` : `<b class="warn-text">moins-value de ${C.money(-dis.result, cur)}</b>`}.`
           : `Sorti sans prix (mis au rebut, volé) alors qu'il valait encore ${C.money(dis.nbv, cur)} dans les comptes : <b>moins-value de ${C.money(dis.nbv, cur)}</b>.`}
-        <em>À VÉRIFIER avec ton comptable.</em></p>
+        <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>
         ${vatWarning(a, dis.date, { passe: true }) ? `<p class="small warn-text">${vatWarning(a, dis.date, { passe: true })}</p>` : ''}</div>` : ''}
       <div class="panel"><h2>Plan d'amortissement ${info('immo.plan')}</h2>
         ${rows.length ? `<div class="scroll-x"><table class="list compact" id="im-plan"><thead><tr><th>Exercice</th><th>Période</th><th class="r">Jours</th><th class="r">Dotation</th><th class="r">Cumul</th><th class="r">VNC au 31/12</th></tr></thead><tbody>
@@ -3653,7 +3664,7 @@
           <ul class="tr-fisc">${f.fiscal.map(x => {
             const e = f.events.find(ev => ev.kind === 'fiscal' && (ev.id === x.filingId || (x.socialId && ev.id === x.socialId)));
             return `<li><b>${C.fmtDate(x.date)}</b><span>${h(x.label)}</span>${e ? `<span class="m">${moneySigne(e.amount, cur)} <small class="mg-pas ambre">estimé</small></span>` : `<span class="muted">${x.rienAVerser ? 'rien à verser, d\'après ce qui est saisi' : 'montant inconnu'}</span>`}</li>`; }).join('')}</ul>
-          <p class="small muted tr-note">La déclaration du mois (TVA, retenues sur les achats et sur les salaires) et la CNSS du trimestre sont estimées sur ce qui est saisi à ce jour et comptées dans la courbe ; marquée déposée, une déclaration en sort.${f.depuisUnDepot ? ' La TVA part de la dernière déclaration déposée par ton cabinet : une pièce arrivée depuis sur un mois déjà déclaré n\'y est pas encore comptée.' : ''} Les autres n'ont que leur date : pense à les provisionner. Les montants : À VÉRIFIER avec ton comptable.</p>` : ''}
+          <p class="small muted tr-note">La déclaration du mois (TVA, retenues sur les achats et sur les salaires) et la CNSS du trimestre sont estimées sur ce qui est saisi à ce jour et comptées dans la courbe ; marquée déposée, une déclaration en sort.${f.depuisUnDepot ? ' La TVA part de la dernière déclaration déposée par ton cabinet : une pièce arrivée depuis sur un mois déjà déclaré n\'y est pas encore comptée.' : ''} Les autres n'ont que leur date : pense à les provisionner. Les montants : À VÉRIFIER\u2060 avec ton comptable.</p>` : ''}
         <h3 class="tr-h">Le détail, dans l'ordre ${info('tre.events')}</h3>
         ${f.events.length ? `<div id="t-prev"><div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th><th>Origine</th><th>Pièce</th><th class="r">Mouvement</th><th class="r">Solde après</th><th class="row-actions-h"></th></tr></thead><tbody>
           ${prevPage.rows.map(i => { const p = f.points[i + 1], e = f.events[i]; return `<tr class="clickable ${p.balance < f.seuil ? 'row-warn' : ''}${i === iTrou ? ' tr-cause' : ''}" data-ev="${i}">
@@ -5243,7 +5254,7 @@
             ${C.VAT_RATES.map(r => `<tr><td>TVA ${r} %</td><td class="r">${C.money(sum.byRate[r].base, cur)}</td>${sum.fodec ? `<td class="r">${C.money(sum.byRate[r].fodec, cur)}</td><td class="r">${C.money(C.round3(sum.byRate[r].base + sum.byRate[r].fodec), cur)}</td>` : ''}<td class="r">${C.money(sum.byRate[r].vat, cur)}</td></tr>`).join('')}
             <tr class="total-row"><td><strong>Total</strong></td><td class="r"><strong>${C.money(sum.ht, cur)}</strong></td>${sum.fodec ? `<td class="r"><strong>${C.money(sum.fodec, cur)}</strong></td><td class="r"><strong>${C.money(C.round3(sum.ht + sum.fodec), cur)}</strong></td>` : ''}<td class="r"><strong>${C.money(sum.tva, cur)}</strong></td></tr>
           </tbody></table>
-          <p class="small muted mt">Timbres fiscaux : ${C.money(sum.timbre, cur)}${sum.fodec ? ` · FODEC collectée : ${C.money(sum.fodec, cur)} (dans la base de la TVA)` : ''} · TTC facturé : ${C.money(sum.ttc, cur)} · Retenues à la source subies sur les encaissements de la période : ${C.money(rsSubies, cur)}${Math.abs(sum.rs - rsSubies) > 0.0005 ? ` (les factures de la période en portent ${C.money(sum.rs, cur)} : un client la retient en payant)` : ''}. <em>À VÉRIFIER avec le comptable</em> avant déclaration.</p>
+          <p class="small muted mt">Timbres fiscaux : ${C.money(sum.timbre, cur)}${sum.fodec ? ` · FODEC collectée : ${C.money(sum.fodec, cur)} (dans la base de la TVA)` : ''} · TTC facturé : ${C.money(sum.ttc, cur)} · Retenues à la source subies sur les encaissements de la période : ${C.money(rsSubies, cur)}${Math.abs(sum.rs - rsSubies) > 0.0005 ? ` (les factures de la période en portent ${C.money(sum.rs, cur)} : un client la retient en payant)` : ''}. <em>À VÉRIFIER\u2060 avec le comptable</em> avant déclaration.</p>
         </div>
         <div class="panel"><h2>Journal des ventes — ${h(periodLabel())} ${info('compta.journal')}</h2>
           <div class="inline mb"><button class="btn" id="exp-journal">Exporter en CSV</button><button class="btn" id="exp-pdfs">Exporter tous les PDF de la période</button><button class="btn" id="exp-dossier">Le dossier du mois (pièces seules)…</button><button class="btn${messagerieVue && messagerieVue.cabinet ? '' : ' btn-primary'}" id="exp-comptable">${messagerieVue && messagerieVue.cabinet ? 'Envoyer par e-mail…' : 'Envoyer au comptable…'}</button>${info('compta.comptable')}</div>
@@ -5563,7 +5574,7 @@
       const blocCabinet = !parCabinet ? '' : parCabinet.deposee
         ? `<p class="small cpt-cab" id="vat-cabinet">${lfIc('coche', 15, 2.4)}<span>Déposée par ton cabinet le ${h(C.fmtDate(parCabinet.deposee.le))}${parCabinet.deposee.reference ? ` (réf. ${h(parCabinet.deposee.reference)})` : ''}. ${info('compta.cabinetDecl')}</span></p>
           ${parCabinet.ecarts.length ? `<div class="warn-box cpt-ecart" id="vat-ecart"><p>${parCabinet.ecarts.map(e => `Tes pièces ${h(deMois(moisNom))} disent aujourd'hui une TVA ${e.nom} de <b class="nw">${h(C.money(e.maintenant, cur))}</b> ; ton cabinet en a déclaré <span class="nw">${h(C.money(e.declare, cur))}</span> (<span class="nw">${h(signe(e.ecart))}</span>).`).join(' ')}
-            Une pièce arrivée après le dépôt se reprend sur une déclaration suivante : dis-le à ton cabinet. <em>À VÉRIFIER avec ton comptable.</em></p>
+            Une pièce arrivée après le dépôt se reprend sur une déclaration suivante : dis-le à ton cabinet. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>
             <div class="inline"><button class="btn btn-sm btn-primary" id="vat-ecart-dire">Le dire à mon comptable</button></div></div>` : ''}
           ${ligneVersementTva(parCabinet)}`
         : messagerieVue.declarationsConfiees
@@ -5600,14 +5611,14 @@
             // branche « Rien à déclarer » était du CODE MORT : `vatChain` renvoie toujours douze
             // mois, donc `cur1` n'est jamais null — elle faisait croire que le cas était traité.
             ? `<p>Rien à déclarer pour ${h(MONTHS[upTo - 1])} ${year} : aucune vente, aucun achat sur ce mois.</p>
-               <p class="small muted">Cette page calculera <b>TVA collectée sur tes ventes − TVA déductible sur tes achats</b>. Si le résultat est négatif, le crédit se reporte sur le mois suivant tout seul. <em>À VÉRIFIER avec ton comptable : ta périodicité de dépôt et les taux qui s'appliquent à ton activité.</em></p>`
+               <p class="small muted">Cette page calculera <b>TVA collectée sur tes ventes − TVA déductible sur tes achats</b>. Si le résultat est négatif, le crédit se reporte sur le mois suivant tout seul. <em>À VÉRIFIER\u2060 avec ton comptable : ta périodicité de dépôt et les taux qui s'appliquent à ton activité.</em></p>`
             : cur1 ? `${(() => {
               // (1.390.103, revue du 30/11, UXE-6) Combien et pour quand, en une phrase en tête : la TVA, les timbres, les
               // retenues et la part paie font ce qu'on verse ; la date vient du calendrier fiscal (réglable).
               const vv = C.versementDuMois(data, company(), year, upTo, creditDepose);
               if (!(vv.total > 0.0005)) return '';
               const parts = [['TVA', vv.tva], ['timbres', vv.timbres], ['retenues opérées', vv.retenues], ['FODEC', vv.fodec], ['part paie', vv.paie]].filter(([, x]) => x > 0.0005);
-              return `<p class="vat-tete" id="vat-a-verser">Pour ${h(MONTHS[upTo - 1])}, tu verses <b>${C.money(vv.total, cur)}</b>${parts.length > 1 && Math.abs(parts.reduce((t, [, x]) => t + x, 0) - vv.total) < 0.0005 ?` (${parts.map(([l, x]) => `${l} ${C.money(x, cur)}`).join(' + ')})` : ''}${vv.date ? `, avant le <b>${C.fmtDate(vv.date)}</b>` : ''}. <em>À VÉRIFIER avec ton comptable.</em></p>`;
+              return `<p class="vat-tete" id="vat-a-verser">Pour ${h(MONTHS[upTo - 1])}, tu verses <b>${C.money(vv.total, cur)}</b>${parts.length > 1 && Math.abs(parts.reduce((t, [, x]) => t + x, 0) - vv.total) < 0.0005 ?` (${parts.map(([l, x]) => `${l} ${C.money(x, cur)}`).join(' + ')})` : ''}${vv.date ? `, avant le <b>${C.fmtDate(vv.date)}</b>` : ''}. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>`;
             })()}<div class="vat-box">
             <div class="vat-line"><span>TVA collectée sur tes ventes</span><span class="num">${C.money(cur1.collected, cur)}</span></div>
             <div class="vat-line minus"><span>− TVA déductible sur tes achats</span><span class="num">${C.money(cur1.deductible, cur)}</span></div>
@@ -5621,9 +5632,9 @@
           ${(() => {
             // (1.390.396) La page comptait cette TVA sans un mot, quand la fiche de l'achat la disait à prouver.
             const sp = bridge.piecesJointes === false ? null : C.tvaSansPiece(data, company(), C.packPeriod(year, upTo));
-            return sp && sp.nb ? `<p class="small mt" id="vat-sans-piece">Dans la TVA déductible, <b>${C.money(sp.tva, cur)}</b> viennent de ${pl(sp.nb, 'achat')} sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. <em>À VÉRIFIER avec ton comptable.</em> <button type="button" class="btn btn-sm" id="vat-sans-piece-voir">${sp.nb > 1 ? 'Voir les achats sans justificatif' : 'Voir cet achat'}</button></p>` : '';
+            return sp && sp.nb ? `<p class="small mt" id="vat-sans-piece">Dans la TVA déductible, <b>${C.money(sp.tva, cur)}</b> viennent de ${pl(sp.nb, 'achat')} sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. <em>À VÉRIFIER\u2060 avec ton comptable.</em> <button type="button" class="btn btn-sm" id="vat-sans-piece-voir">${sp.nb > 1 ? 'Voir les achats sans justificatif' : 'Voir cet achat'}</button></p>` : '';
           })()}
-          <p class="small muted mt" id="vat-autres">${/* (1.388.42, FISC-2 et FISC-10) La FODEC collectée se dit ; le timbre est celui des factures de la période ; la retenue subie n'est pas à verser. */''}Se déclarent aussi : timbres des factures de la période ${C.money(cur1.stamps, cur)}${cur1.fodec ? ` · <b>FODEC collectée ${C.money(cur1.fodec, cur)}</b>` : ''} · retenues que tu as opérées ${C.money(cur1.withheldOnBuys, cur)}, à reverser. Les retenues subies (${C.money(cur1.withheldBySale, cur)}) ne se versent pas : elles s'imputent sur ton impôt, avec leurs attestations. <em>À VÉRIFIER avec ton comptable.</em></p>` : ''}
+          <p class="small muted mt" id="vat-autres">${/* (1.388.42, FISC-2 et FISC-10) La FODEC collectée se dit ; le timbre est celui des factures de la période ; la retenue subie n'est pas à verser. */''}Se déclarent aussi : timbres des factures de la période ${C.money(cur1.stamps, cur)}${cur1.fodec ? ` · <b>FODEC collectée ${C.money(cur1.fodec, cur)}</b>` : ''} · retenues que tu as opérées ${C.money(cur1.withheldOnBuys, cur)}, à reverser. Les retenues subies (${C.money(cur1.withheldBySale, cur)}) ne se versent pas : elles s'imputent sur ton impôt, avec leurs attestations. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>` : ''}
           ${blocCabinet}
           ${partPaie}
           ${cur1 && (cur1.collected || cur1.deductible) ? `<div class="inline mt">
@@ -5662,7 +5673,7 @@
             <div class="stat"><div class="lbl">Résultat avant impôt</div><div class="val ${res.resultat >= 0 ? 'ok' : 'due'}">${C.money(res.resultat, cur)}</div><div class="sub">${res.marge == null ? '' : `${pct(res.marge).replace('-', '−')} % du chiffre d'affaires`}</div></div>
             <div class="stat"><div class="lbl">Non comptés en charges</div><div class="val">${C.money(C.round3(res.stock - res.horsSuivi + res.fraisAuStock + res.immo), cur)}</div><div class="sub">${C.money(C.round3(res.stock - res.horsSuivi + res.fraisAuStock), cur)} en stock · ${C.money(res.immo, cur)} en immobilisations</div></div>
           </div>
-          <p class="small muted mt">Sur un exercice terminé, ce résultat est celui des écritures, au millime. En cours d'année, les amortissements y sont comptés jour par jour, jusqu'à aujourd'hui (<a href="#/immos">Immobilisations</a>) et le stock par ses sorties (<a href="#/stock">Stock</a>), alors que les écritures ne les passent qu'au 31 décembre. Il n'y manque que les provisions et l'impôt. <em>À VÉRIFIER avec ton comptable.</em></p>
+          <p class="small muted mt">Sur un exercice terminé, ce résultat est celui des écritures, au millime. En cours d'année, les amortissements y sont comptés jour par jour, jusqu'à aujourd'hui (<a href="#/immos">Immobilisations</a>) et le stock par ses sorties (<a href="#/stock">Stock</a>), alors que les écritures ne les passent qu'au 31 décembre. Il n'y manque que les provisions et l'impôt. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>
         </div>`;
       // Cinq chiffres sur lesquels tout repose, et aucun ne menait à la pièce qui le fabrique : il
       // fallait retenir le mois, changer d'onglet, refaire le filtre. Les douze lignes du tableau
@@ -5748,7 +5759,7 @@
             : bal.balanced
             ? '<div class="todo-ok">Débit = crédit sur chaque pièce : le fichier passera à l\'import.</div>'
             : `<div class="banner"><span>${bal.off.length} pièce${bal.off.length > 1 ? 's' : ''} ne tombe${bal.off.length > 1 ? 'nt' : ''} pas juste — signale-le avant d'envoyer.</span></div>`}
-          <p class="small muted"><em>À VÉRIFIER avec ton comptable :</em> les numéros de compte ci-dessous sont ceux du plan comptable tunisien tel qu'il est couramment utilisé, mais chaque cabinet a ses habitudes. Ils se modifient dans « Plan de comptes », et l'export suit.</p>
+          <p class="small muted"><em>À VÉRIFIER\u2060 avec ton comptable :</em> les numéros de compte ci-dessous sont ceux du plan comptable tunisien tel qu'il est couramment utilisé, mais chaque cabinet a ses habitudes. Ils se modifient dans « Plan de comptes », et l'export suit.</p>
           <div class="inline mt">
             ${comptaTenueParCabinet() ? '<button class="btn btn-primary" id="ecr-od-demander">Demander une opération diverse à mon cabinet…</button>' : '<button class="btn btn-primary" id="ecr-od">Saisir une opération diverse…</button>'}
             <button class="btn" id="ecr-csv" ${bal.lines ? '' : 'disabled'}>Exporter en CSV</button>
@@ -5903,7 +5914,7 @@
         <td style="width:110px"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="od-credit num montant" value="${l.credit ? h(frChiffre(l.credit)) : ''}"></td>
         <td><button type="button" class="btn btn-ghost od-del" title="Retirer la ligne" aria-label="Retirer la ligne">✕</button></td></tr>`;
       modal(`<h2>${od ? 'Modifier l\'opération diverse' : 'Opération diverse'} ${info('ecr.od')}</h2>
-        <p class="small muted">Ce qui n'a ni facture, ni achat, ni règlement : un loyer sans facture, une charge avancée par le gérant, une régularisation. Autant au débit qu'au crédit, sinon rien ne s'enregistre. <em>À VÉRIFIER avec ton comptable</em> pour le choix des comptes.</p>
+        <p class="small muted">Ce qui n'a ni facture, ni achat, ni règlement : un loyer sans facture, une charge avancée par le gérant, une régularisation. Autant au débit qu'au crédit, sinon rien ne s'enregistre. <em>À VÉRIFIER\u2060 avec ton comptable</em> pour le choix des comptes.</p>
         <form id="odf" class="grid-2">
           ${dateFieldHtml(lbl('Date', 'ecr.odDate'), 'date', o.date, {})}
           <label class="field">${lbl('Pièce', 'ecr.odPiece')}<input type="text" name="piece" value="${h(o.piece || '')}" placeholder="${od ? '' : 'attribuée à l\'enregistrement'}" ${od ? '' : 'disabled'}></label>
@@ -6117,7 +6128,7 @@
       }
       $('#c-body').innerHTML = `
         <div class="panel"><h2>Balance — ${h(periodLabel())} ${info('bal.quoi')}</h2>
-          <p class="small">Tous les comptes sur une page : le solde à l'ouverture de la période, les mouvements, le solde à la fin. <em>À VÉRIFIER avec ton comptable :</em> les numéros de compte sont ceux du plan réglé dans SkanFact.</p>
+          <p class="small">Tous les comptes sur une page : le solde à l'ouverture de la période, les mouvements, le solde à la fin. <em>À VÉRIFIER\u2060 avec ton comptable :</em> les numéros de compte sont ceux du plan réglé dans SkanFact.</p>
           ${sel}
           <div class="inline mt">
             <button class="btn" id="bal-csv">Exporter en CSV</button>
@@ -6165,7 +6176,7 @@
         <tr class="total-row"><td colspan="2">${h(g.titre)}</td><td class="r nw"><strong>${montantCompta(g.total)}</strong></td></tr></tbody></table>` : `<p class="small muted">${h(g.titre)} : —</p>`;
       $('#c-body').innerHTML = `
         <div class="panel"><h2>États financiers — exercice ${h(y)}, arrêtés au ${C.fmtDate(to)} ${info('etats.quoi')}</h2>
-          <p class="small">Le bilan et l'état de résultat, déduits de la balance de l'exercice. Une présentation d'ensemble pour savoir où tu en es : <em>ce n'est pas la liasse fiscale, c'est ton comptable qui l'établit, à partir de ces chiffres.</em> <em>À VÉRIFIER avec lui.</em></p>
+          <p class="small">Le bilan et l'état de résultat, déduits de la balance de l'exercice. Une présentation d'ensemble pour savoir où tu en es : <em>ce n'est pas la liasse fiscale, c'est ton comptable qui l'établit, à partir de ces chiffres.</em> <em>À VÉRIFIER\u2060 avec lui.</em></p>
           <div class="pay-grid">
             <div><div class="k-label">Total actif</div><div class="v">${C.money(e.totalActif, cur)}</div></div>
             <div><div class="k-label">Total passif</div><div class="v ${e.equilibre ? 'ok' : 'due'}">${C.money(e.totalPassif, cur)}</div></div>
@@ -6203,7 +6214,7 @@
       const acc = C.chartAccounts(data);
       const keys = Object.keys(C.DEFAULT_ACCOUNTS);
       modal(`<h2>Plan de comptes</h2>
-        <p class="small muted">Demande ces numéros à ton comptable : ce sont les siens qui comptent, pas les nôtres. Les écritures exportées les reprendront tels quels. <em>À VÉRIFIER.</em></p>
+        <p class="small muted">Demande ces numéros à ton comptable : ce sont les siens qui comptent, pas les nôtres. Les écritures exportées les reprendront tels quels. <em>À VÉRIFIER\u2060.</em></p>
         <form id="chf"><table class="list compact"><tbody>
           ${keys.map(k => `<tr><td>${h(C.ACCOUNT_LABELS[k] || k)}</td>
             <td style="width:140px"><input type="text" name="${h(k)}" value="${h(acc[k])}" placeholder="${h(C.DEFAULT_ACCOUNTS[k])}"></td></tr>`).join('')}
@@ -6213,7 +6224,7 @@
           dépense a sa case ; vide, elle suit le compte des charges. La proposition ne remplit que les cases vides. */''}
         <details class="mt" id="ch-cat" ${Object.keys(data.comptesCharges || {}).length ? '' : 'open'}>
           <summary><strong>Les charges, par catégorie</strong> ${info('plan.categories')}</summary>
-          <p class="small muted">Chaque dépense va au compte de sa catégorie, pour que l'état de résultat sépare le loyer, le téléphone ou la publicité. Une case vide suit le compte des charges (${h(acc.charges)}). <em>À VÉRIFIER.</em></p>
+          <p class="small muted">Chaque dépense va au compte de sa catégorie, pour que l'état de résultat sépare le loyer, le téléphone ou la publicité. Une case vide suit le compte des charges (${h(acc.charges)}). <em>À VÉRIFIER\u2060.</em></p>
           <table class="list compact"><tbody>
             ${C.expenseCategories(data).map(cat => `<tr><td>${h(cat)}</td>
               <td style="width:140px"><input type="text" data-cat="${h(cat)}" aria-label="Compte de « ${h(cat)} »" value="${h((data.comptesCharges || {})[cat] || '')}" placeholder="${h(acc.charges)}"></td></tr>`).join('')}
@@ -6225,7 +6236,7 @@
           <div style="max-height:260px;overflow:auto"><table class="list compact"><tbody>
             ${C.PLAN_COMPTABLE.map(([n, l]) => `<tr><td class="nw ${n.length === 1 ? '' : 'muted'}" style="padding-inline-start:${4 + (n.length - 1) * 10}px"><strong>${h(n)}</strong></td><td>${h(l)}</td></tr>`).join('')}
           </tbody></table></div>
-          <p class="small muted">Nomenclature du Système comptable des entreprises (1996). Elle sert à écrire l'intitulé d'un compte à l'écran et dans les exports ; elle n'impose rien. <em>À VÉRIFIER.</em></p>
+          <p class="small muted">Nomenclature du Système comptable des entreprises (1996). Elle sert à écrire l'intitulé d'un compte à l'écran et dans les exports ; elle n'impose rien. <em>À VÉRIFIER\u2060.</em></p>
         </details>
         <div class="modal-actions"><button class="btn btn-ghost" id="ch-reset">Revenir aux comptes proposés</button>
           <button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ch-ok">Enregistrer</button></div>`,
@@ -6555,6 +6566,11 @@
       // En retard d'abord, puis ce qui arrive : une déclaration sociale jamais déposée ne sortait plus
       // du calendrier une fois sa date passée (10.14.0).
       const up = C.calendrierFiscal(data, C.today(), 120, { company: company(), tvaEchue: !tvaChezCabinet() });
+      const periodeDeLEcheance = iso => { const [y, m] = String(iso).split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
+      // (Revue du 23/12/2026, UE16) Quatre lignes portaient le même nom et la même note, et rien ne disait de quel mois : la
+      // déclaration du mois se nomme par son mois. Son montant compte aussi le timbre, les retenues et les impôts sur salaires :
+      // « à payer », pas « TVA ».
+      const nomEcheance = x => (x.id !== 'tva' ? x.label : `Déclaration ${C.deLibelle(C.monthLabel(x.mois || periodeDeLEcheance(x.date)).toLowerCase())}`);
       // Une échéance marquée déposée quitte « Ce qui arrive » sur-le-champ. Le « Annuler » du
       // bandeau dure huit secondes ; passé ce délai, l'occurrence pointée par erreur n'était plus
       // NULLE PART, et le seul recours restant était de désactiver la règle — donc de perdre aussi
@@ -6564,7 +6580,7 @@
       const deposees = (data.fiscalFilings || []).slice().sort((a2, b2) => (b2.at || 0) - (a2.at || 0)).map(f => {
         const [ruleId, date] = String(f.id).split('@');
         const r = rules.find(x => x.id === ruleId);
-        return { id: f.id, at: f.at, date, label: r ? r.label : ruleId, sociale: false };
+        return { id: f.id, at: f.at, date, label: r ? nomEcheance({ ...r, date }) : ruleId, sociale: false };
       }).concat((data.socialFilings || []).slice().sort((a2, b2) => String(b2.filedAt || '').localeCompare(String(a2.filedAt || ''))).map(f => ({
         // La CNSS et la déclaration d'employeur se pointent dans la Paie OU ici : c'est la même
         // mention (10.12.0), donc elle se relit et se retire des deux endroits.
@@ -6589,7 +6605,6 @@
       // (1.390.421) En janvier, le tableau du cabinet lisait « Aucun mois terminé à déclarer en 2027 » quand décembre était à déposer.
       // De l'an passé restent les mois où il y a encore quelque chose à faire, et décembre, dont la date limite tombe cette année.
       const lignesVues = [...lignesCab, ...lignesAvant.filter(x => x.limite >= `${anneeCab}-01-01` || !x.deposee || x.ecarts.length || x.resteAVerser > 0.0005)];
-      const periodeDeLEcheance = iso => { const [y, m] = String(iso).split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
       // (1.357.9, bout en bout 17) Ce que le dépôt fait verser, et s'il est versé : la ligne mène à la TVA du mois, où il se note.
       const versementCab = x => (!x.deposee || !x.aDecaisser ? ''
         : x.resteAVerser <= 0.0005 ? `<div class="small muted">${x.verse.montant ? `versée le ${h(C.fmtDate(x.verse.date))}` : `payée le ${h(C.fmtDate(x.payeeCabinet))}, d'après ton cabinet`}</div>`
@@ -6604,7 +6619,7 @@
             : `<div class="scroll-x"><table class="list compact" id="decl-cabinet"><thead><tr><th>Mois</th><th>Date limite</th><th>Chez ton cabinet</th><th></th></tr></thead><tbody>
               ${lignesVues.map(x => `<tr data-periode="${h(x.periode)}" class="${x.retard ? 'row-warn' : ''}"><td><strong>${h(x.label)}</strong></td><td class="nw">${h(C.fmtDate(x.limite))}</td><td>${etatCab(x)}</td>
                 <td class="actions">${x.ecarts.length || x.resteAVerser > 0.0005 ? `<button class="btn btn-sm" data-decl-voir="${h(x.periode)}">Voir la TVA</button>` : !x.deposee ? `<button class="btn btn-sm" data-decl-ecrire="${h(x.periode)}">Lui écrire</button>` : ''}</td></tr>`).join('')}
-            </tbody></table></div><p class="small muted mt">Ton cabinet dépose ces déclarations : son dépôt s'affiche ici de lui-même, tu n'as rien à pointer. <em>À VÉRIFIER avec ton comptable</em> pour les dates limites.</p>`}
+            </tbody></table></div><p class="small muted mt">Ton cabinet dépose ces déclarations : son dépôt s'affiche ici de lui-même, tu n'as rien à pointer. <em>À VÉRIFIER\u2060 avec ton comptable</em> pour les dates limites.</p>`}
         </div>`;
       // La ligne « tva » de « Ce qui arrive » quand le cabinet dépose : son dépôt s'il est fait, sinon « Ton cabinet la dépose » ;
       // le client garde la main (« Je l'ai déposée moi-même »).
@@ -6612,18 +6627,21 @@
         const cab = cabDecl && x.id === 'tva' ? parPeriodeCab.get(periodeDeLEcheance(x.date)) || null : null;
         if (cab && cab.deposee) return `<span class="ok-text small">Déposée par ton cabinet le ${h(C.fmtDate(cab.deposee.le))}</span>`;
         const prep = FISCAL_VERS[x.id] ? `<button class="btn btn-sm btn-ghost" data-fvers="${h(x.id)}" data-fdate="${h(x.date)}">Préparer</button>` : '';
-        if (cabDecl && x.id === 'tva') return `<span class="small muted">Ton cabinet la dépose</span> <button class="btn btn-sm btn-ghost" data-fdone="${h(x.filingId)}" data-fsoc="" data-flab="${h(x.label)}"${x.enCours ? ` disabled title="${h(attente(x))}"` : ''}>Je l'ai déposée moi-même</button>`;
-        return `${prep}<button class="btn btn-sm" data-fdone="${h(x.filingId)}" data-fsoc="${h(x.socialId || '')}" data-flab="${h(x.label)}"${x.enCours ? ` disabled title="${h(attente(x))}"` : ''}>Marquer déposée</button>`;
+        if (cabDecl && x.id === 'tva') return `<span class="small muted">Ton cabinet la dépose</span> <button class="btn btn-sm btn-ghost" data-fdone="${h(x.filingId)}" data-fsoc="" data-flab="${h(nomEcheance(x))}"${x.enCours ? ` disabled title="${h(attente(x))}"` : ''}>Je l'ai déposée moi-même</button>`;
+        return `${prep}<button class="btn btn-sm" data-fdone="${h(x.filingId)}" data-fsoc="${h(x.socialId || '')}" data-flab="${h(nomEcheance(x))}"${x.enCours ? ` disabled title="${h(attente(x))}"` : ''}>Marquer déposée</button>`;
       };
+      // Une note que plusieurs lignes partagent se lit une fois, sous le tableau (UE17) : « À VÉRIFIER » s'y répétait à chaque mois.
+      const communes = [...new Set(up.map(x => x.note).filter((n, i, l) => n && l.indexOf(n) !== i))];
+      const retardDit = x => (!x.retard ? '' : `<div class="small">${x.id === 'cnss' ? 'Cotisations du trimestre' : x.id === 'tva' ? 'À payer' : 'Retenues de l\'année'} : <b>${C.money(x.amount, company().currency)}</b>. Pas encore marquée déposée : si tu l'as déjà fait, marque-la ; sinon, dépose-la au plus vite.</div>`);
       $('#c-body').innerHTML = `
         ${panneauCabinet}
         <div class="panel"><h2>Ce qui arrive ${info('compta.fiscal')}</h2>
           ${up.length ? `<table class="list compact"><thead><tr><th>Échéance</th><th>Date</th><th class="r">Dans</th><th></th></tr></thead><tbody>
-            ${up.map(x => `<tr class="${x.retard || (x.days <= 7 && !x.enCours) ? 'row-warn' : ''}"><td><strong>${h(x.label)}</strong>${x.note ? `<div class="small muted">${h(x.note)}</div>` : ''}${x.enCours ? `<div class="small muted">Déposable après le ${C.fmtDate(x.fin)}, une fois la période terminée.</div>` : ''}${x.retard ? `<div class="small">${x.id === 'cnss' ? 'Cotisations du trimestre' : 'Retenues de l\'année'} : ${C.money(x.amount, company().currency)}. Pas encore marquée déposée : si tu l'as déjà fait, marque-la ; sinon, dépose-la au plus vite.</div>` : ''}</td>
+            ${up.map(x => `<tr class="${x.retard || (x.days <= 7 && !x.enCours) ? 'row-warn' : ''}"><td><strong>${h(nomEcheance(x))}</strong>${x.id === 'tva' ? `<div class="small muted">${h(x.label)}</div>` : ''}${x.note && !communes.includes(x.note) ? `<div class="small muted">${h(x.note)}</div>` : ''}${x.enCours ? `<div class="small muted">Déposable après le ${C.fmtDate(x.fin)}, une fois la période terminée.</div>` : ''}${retardDit(x)}</td>
               <td class="nw">${C.fmtDate(x.date)}</td><td class="r nw">${x.retard ? `<span class="badge retard">en retard de ${pl(-x.days, 'jour')}</span>` : x.days === 0 ? "aujourd'hui" : x.days + ' j'}</td>
               <td class="actions">${actionEcheance(x)}</td></tr>`).join('')}
-          </tbody></table>` : '<div class="empty">Aucune échéance activée. Active celles qui te concernent ci-dessous.</div>'}
-          <p class="small muted mt"><em>À VÉRIFIER avec ton comptable :</em> les dates limites, la périodicité et les déclarations qui te concernent dépendent de ta forme juridique, de ton régime fiscal et de la présence de salariés. Ce calendrier est un pense-bête que tu règles toi-même, pas une source officielle.</p>
+          </tbody></table>${communes.map(n => `<p class="small muted mt" data-note-commune>${h(n)}</p>`).join('')}` : '<div class="empty">Aucune échéance activée. Active celles qui te concernent ci-dessous.</div>'}
+          <p class="small muted mt"><em>À VÉRIFIER\u2060 avec ton comptable :</em> les dates limites, la périodicité et les déclarations qui te concernent dépendent de ta forme juridique, de ton régime fiscal et de la présence de salariés. Ce calendrier est un pense-bête que tu règles toi-même, pas une source officielle.</p>
         </div>
         ${deposees.length ? `<div class="panel"><h2>Déjà déposées</h2>
           <p class="small muted mb">Ce que tu as marqué comme déposé. Le « Annuler » du bandeau ne dure que quelques
@@ -8017,7 +8035,7 @@
         <label class="field mt span-2">${lbl('Régime fiscal', 'co.taxRegime')}
           <select id="sf-regime">${C.REGIMES.map(r => `<option value="${r.id}" ${reg.id === r.id ? 'selected' : ''}>${h(r.label)}</option>`).join('')}</select></label>
         <p class="small muted" id="sf-regime-aide">${h(reg.aide)}</p>
-        <p class="small muted"><em>À VÉRIFIER avec ton comptable :</em> le régime dépend de ton chiffre d'affaires et de ta forme juridique. Dans le doute, garde « Réel » — c'est le cas le plus courant, et ça se change ensuite dans Réglages → Entreprise.</p>`;
+        <p class="small muted"><em>À VÉRIFIER\u2060 avec ton comptable :</em> le régime dépend de ton chiffre d'affaires et de ta forme juridique. Dans le doute, garde « Réel » — c'est le cas le plus courant, et ça se change ensuite dans Réglages → Entreprise.</p>`;
         }
         // Tant que personne ne posait la question, `company.modules` restait à `null` et le menu
         // affichait ses dix-sept entrées dès le premier jour : Stock, Paie, Immobilisations et

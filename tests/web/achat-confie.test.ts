@@ -155,6 +155,11 @@ describe('une facture confiée au cabinet, à la souris', () => {
     const ecr = await api('POST', `/entreprises/${ent}/compta/ecritures`, sonia, { date: jour, journal: 'AC', piece: 'GP-117', libelle: 'Pneus, garage Ennasr',
       lignes: [{ compte: '6063', debit: '412,370', credit: '' }, { compte: '4456', debit: '78,350', credit: '' }, { compte: '401', debit: '', credit: '490,720' }] });
     expect(ecr.statut).toBeLessThan(300);
+    // (Revue du 23/12/2026, UE24) Pas encore validée : la commerçante lit « ton cabinet la prépare », pas « au brouillard ».
+    await p.evaluate(() => { location.hash = '#/achats'; });
+    await expect.poll(() => p.locator('#la-cabinet tbody tr').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe(`15/01/${jour.slice(0, 4)} GP-117 Pneus, garage Ennasr 490,720 DT ton cabinet la prépare`);
+    await p.evaluate(() => { location.hash = '#/clients'; });
+    await p.locator('#view h1').filter({ hasText: 'Clients' }).waitFor({ timeout: 15_000 });
     expect((await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, sonia, { ids: [String(ecr.corps.id)] })).statut).toBe(200);
     await p.evaluate(() => { location.hash = '#/achats'; });
     await expect.poll(() => envoyees.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Envoyées à ton cabinet toutes rangées ticket-peage\.png \d\d\/\d\d\/\d{4} rangée par ton cabinet, sans saisie /);

@@ -166,7 +166,7 @@ window.SkanRemise = function (o) {
         ${feuilles > 1 ? `<div class="pa-doc-i"><b>${feuilles} feuilles</b><span>une par nature et par devise : la banque les prend à part</span></div>` : ''}
         ${r.impayes ? `<div class="pa-doc-i"><b>${r.impayes > 1 ? `${r.impayes} sont revenus impayés` : 'Un est revenu impayé'}</b><span>${r.impayes > 1 ? 'ils restent' : 'il reste'} sur ce bordereau, qui dit ce que tu as déposé ce jour-là</span></div>` : ''}
         ${ailleurs.length ? `<div class="pa-doc-i"><b>${h(nomDe(ailleurs[0]))} est sur un autre compte</b><span>il est compté sur « ${h((compteDe(ailleurs[0].compte) || {}).name || '')} » : corrige-le avec « Modifier la remise… »</span></div>` : ''}
-        <div class="pa-doc-i"><b>À VÉRIFIER</b><span>certaines banques demandent leur propre bordereau : celui-ci garde ta liste, avec le total en lettres</span></div>`,
+        <div class="pa-doc-i"><b>À VÉRIFIER\u2060</b><span>certaines banques demandent leur propre bordereau : celui-ci garde ta liste, avec le total en lettres</span></div>`,
       gestes: enLecture('documents') ? [] : [{ id: 'rm-modifier', label: 'Modifier la remise…', run: () => ouvrir([], done, id) }] });
   }
 

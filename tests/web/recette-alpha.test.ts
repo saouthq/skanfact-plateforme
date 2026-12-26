@@ -552,7 +552,7 @@ describe('la recette alpha, à la souris', () => {
     // Le numéro tient sur une ligne, à côté de « Relancer » et d'« Actions ».
     expect(await ligne.locator('td').first().locator('a').evaluate((a) => a.getClientRects().length)).toBe(1);
     expect(await ligne.locator('.row-menu-btn').count()).toBe(1);
-    await ligne.getByRole('button', { name: 'Relancer', exact: true }).click();
+    await ligne.getByRole('button', { name: 'E-mail', exact: true }).click();
     const fenetre = p.locator('#modal-root .modal').last();
     // (1.155.0, maquette « Relancer ») La fenêtre nomme le client ; l'adresse est dans le bouton de l'e-mail.
     await expect.poll(() => fenetre.locator('h2').innerText()).toBe('Relancer Hôtel du Lac');

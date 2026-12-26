@@ -222,7 +222,7 @@ describe('l\'accueil 1.312.0 : les chiffres du jour, ceux de chaque page', () =>
     await photo('b-factures');
     await p.keyboard.press('Escape');
     await aller('#/relances');
-    expect(await vue()).toContain('2 factures à relancer — 1 800,916 DT à récupérer');
+    expect(await vue()).toMatch(/2 factures à relancer chez 2 clients — 1 800,916 DT à récupérer/);
     await aller('#/clients');
     await p.locator('#list-wrap tbody tr').first().waitFor();
     // (1.356.5, rouge GitHub de 1.356.4) Le total « Te doit » dit sa devise, comme « Facturé HT » à côté de lui.

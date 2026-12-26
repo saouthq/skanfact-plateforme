@@ -329,7 +329,7 @@
     // (plateforme) 1.266.3 — un mois après la dernière loi de finances relue (cadrage 16 § 3.7) : le contrôle ne se dit plus juste.
     const nonRelus = Compta.baremesNonRelus(y, m);
     add('taux', !vieux.length && !nonRelus, 'Les taux de l’année', nonRelus
-      ? `Barèmes de ${nonRelus.annee} pas encore relus : l'impôt et la contribution de solidarité sont ceux de ${nonRelus.relusJusquAu.slice(0, 4)}, les autres taux ceux des réglages (À VÉRIFIER avec ton comptable)`
+      ? `Barèmes de ${nonRelus.annee} pas encore relus : l'impôt et la contribution de solidarité sont ceux de ${nonRelus.relusJusquAu.slice(0, 4)}, les autres taux ceux des réglages (À VÉRIFIER\u2060 avec ton comptable)`
       : vieux.length ? `encore d'avant 2026 : ${vieux.map(v => v.libelle).join(', ')}` : 'CNSS, accident du travail, TFP, FOPROLOS des réglages');
     const cdd = L.filter(x => x.employee.contract === 'cdd' && x.employee.endDate && x.employee.endDate >= debut && x.employee.endDate <= addDays(fin, 62));
     add('contrats', true, 'Contrats en cours', cdd.length ? cdd.map(x => `le CDD de ${x.employeeName.split(/\s+/)[0]} finit le ${fmtDate(x.employee.endDate)}`).join(' · ') : 'aucun contrat ne finit dans les deux mois');
@@ -386,7 +386,7 @@
       // (plateforme) 1.231.0 — un arrêt maladie des trois derniers mois sans son certificat ; une saisie sur salaire dont la
       // retenue attend d'être versée au créancier.
       (data.leaves || []).filter(l => l.employeeId === e.id && l.kind === 'maladie' && l.statut !== 'demande' && l.statut !== 'refuse' && !l.certificatLe && l.to >= addDays(t, -92) && l.from <= t)
-        .forEach(l => L.push({ ...base, vue: 'conges', focus: '', conge: l.id, titre: `${e.name} : le certificat de son arrêt du ${fmtDate(l.from)}`, dit: 'à garder, et à transmettre à la CNSS (À VÉRIFIER : le délai)', geste: 'Noter' }));
+        .forEach(l => L.push({ ...base, vue: 'conges', focus: '', conge: l.id, titre: `${e.name} : le certificat de son arrêt du ${fmtDate(l.from)}`, dit: 'à garder, et à transmettre à la CNSS (À VÉRIFIER\u2060 : le délai)', geste: 'Noter' }));
       Compta.saisiesOf(data, e).filter(x => x.aVerser > 0).forEach(x => L.push({ ...base, focus: '', saisie: x.id, titre: `${e.name} : ${money(x.aVerser, data.company && data.company.currency)} à verser à ${x.creancier || 'son créancier'}`, dit: 'retenus sur ses bulletins pour une saisie sur salaire', geste: 'Verser' }));
     });
     // (plateforme) 1.355.2 — la fiche de l'ENTREPRISE, dès qu'elle emploie : sans son n° CNSS employeur, la déclaration du

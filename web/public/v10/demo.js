@@ -12,8 +12,8 @@
 // comptabilité soient toujours « vivants ». Fonctionne dans le navigateur (window.SkanDemo) et dans
 // Node (npm test), comme core.js.
 //
-// Ce que la démo montre : douze factures mensuelles d'un contrat (avec retenue à la source et
-// attestations reçues ou non), un contrat trimestriel, un contrat suspendu, un projet en acompte + solde,
+// Ce que la démo montre : douze factures mensuelles d'un contrat, des retenues à la source sur les grosses factures
+// (attestations reçues ou non), un contrat trimestriel, un contrat suspendu, un projet en acompte + solde,
 // une facture annulée par un avoir, un avoir partiel, une facture partiellement payée, trois factures en
 // retard aux trois niveaux de relance (avec relances déjà envoyées), un client étranger facturé en anglais
 // et en euros, des devis acceptés / refusés / en attente / expirés / brouillon, un brouillon de facture,
@@ -36,7 +36,8 @@
   // (1.390.201, issue 16 GEST-22) « de octobre », « de août », « de avril » s'élident, comme partout ailleurs.
   const deMoisFr = m => (/^[aeiouyéèêâ]/i.test(String(m || '')) ? 'd\'' : 'de ') + String(m || '');
 
-  function buildDemoData(currentCompany, todayIso) {
+  // `regles` : ce que le serveur sait de la loi à une date (`seuilRetenue(jour)`, en dinars). Sans lui, aucun seuil.
+  function buildDemoData(currentCompany, todayIso, regles) {
     const T = todayIso || C.today();
     const d = C.migrateData(null);
     d.company = { ...d.company, ...JSON.parse(JSON.stringify(currentCompany || {})) };
@@ -383,7 +384,14 @@
       if (s.type === 'contrat') doc.clauses = { ...C.DEFAULT_CLAUSES, ...(s.clauses || {}) };
       if (s.type === 'livraison') doc.hidePrices = s.hidePrices !== false;
       if (['commande', 'livraison', 'contrat'].includes(s.type)) { doc.withholdingRate = 0; doc.applyStamp = false; doc.dueDate = ''; }
-      if (s.certificate) doc.withholdingCertificate = true;
+      // Le seuil de la retenue au jour de la facture, celui que le serveur applique en l'émettant : sans lui, « tout payer »
+      // encaissait 1,5 % de moins qu'une petite facture ne demande, et l'exemple montrait 63 relances pour des miettes. Un
+      // avoir suit la facture qu'il corrige. Pas de retenue, pas d'attestation.
+      if (s.type === 'facture' || s.type === 'avoir') {
+        const seuil = s.type === 'avoir' && C.computeTotals(byKey[s.creditOf], co).withholding > 0 ? 0 : Number(regles && regles.seuilRetenue ? regles.seuilRetenue(s.date) : 0) || 0;
+        if (seuil > 0) doc.seuilRetenue = seuil;
+      }
+      if (s.certificate && C.computeTotals(doc, co).withholding > 0) doc.withholdingCertificate = true;
       if (!draft || s.type === 'devis' || C.EXTRA_TYPES.includes(s.type)) doc.number = C.nextNumber(d, s.type, s.date);
       if (s.emails && s.emails.length) {
         doc.emails = s.emails.map(e => ({ date: e.date, to: client.email, kind: e.kind, subject: C.emailFor(e.kind, doc, client, co, { jours: doc.dueDate ? Math.max(0, C.daysBetween(doc.dueDate, e.date)) : 0 }).subject }));

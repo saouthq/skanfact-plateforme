@@ -2494,9 +2494,9 @@
     const forme = formeJuridique(data && data.company);
     byId.tva.day = forme === 'physique' ? 15 : 28;
     byId.tva.forme = forme;
-    byId.tva.note = forme === 'morale' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Pour une société : le 28 du mois suivant. À VÉRIFIER avec ton comptable.'
-      : forme === 'physique' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. En nom propre (personne physique) : le 15 du mois suivant. À VÉRIFIER avec ton comptable.'
-      : 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Attention : le 15 en nom propre (personne physique), le 28 pour une société. Dis ta forme juridique dans Réglages → Entreprise, le calendrier suivra. À VÉRIFIER avec ton comptable.';
+    byId.tva.note = forme === 'morale' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Pour une société : le 28 du mois suivant. À VÉRIFIER\u2060 avec ton comptable.'
+      : forme === 'physique' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. En nom propre (personne physique) : le 15 du mois suivant. À VÉRIFIER\u2060 avec ton comptable.'
+      : 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Attention : le 15 en nom propre (personne physique), le 28 pour une société. Dis ta forme juridique dans Réglages → Entreprise, le calendrier suivra. À VÉRIFIER\u2060 avec ton comptable.';
     custom.forEach(d => { if (d && d.id) byId[d.id] = { ...(byId[d.id] || {}), ...d }; });
     return Object.values(byId);
   }
@@ -2516,6 +2516,56 @@
       else if (rule.every === 'year' && m === (Number(rule.month) || 1)) candidates.push(make(y, m));
     }
     return candidates.filter(d => d >= t).sort()[0] || '';
+  }
+
+  // (Skander, 23/12/2026) « À VÉRIFIER » reste dans nos textes, l'écran de l'entreprise la retire et le dit une fois au bas de la page
+  // (ecrans/entreprise/montrer-comptable.js). `MENTION_VERIFIER` porte un signe invisible après elle : une phrase écrite par une
+  // personne ne lui ressemble jamais. La règle, sur le texte d'un nœud : la parenthèse, le membre ou la phrase qui porte la mention
+  // s'en va avec elle ; `suite` dit quoi faire du texte qui suit quand la mention était seule dans son mot (<em>À VÉRIFIER</em>).
+  const MENTION_VERIFIER = 'À VÉRIFIER\u2060';
+  function sansMention(t) {
+    const M = MENTION_VERIFIER;
+    let s = String(t), suite = '';
+    if (!s.includes(M)) return { texte: s, suite };
+    s = s.replace(/\s*\(([^()]*)\)/g, (tout, d) => {
+      const i = d.indexOf(M); if (i < 0) return tout;
+      const m = /^(.*\S)\s*[,;·—]\s*$/s.exec(d.slice(0, i)) || /^(.*\S)\s*[;·—][^;·—]*$/s.exec(d.slice(0, i));
+      return m && m[1].trim() ? ` (${m[1].trim()})` : '';
+    });
+    while (s.includes(M)) {
+      const i = s.indexOf(M), av = s.slice(0, i), ap = s.slice(i);
+      const deb = Math.max(...[...av.matchAll(/[.!?»](?=\s)/g)].map(x => x.index + 1), 0), tete = av.slice(deb);
+      const point = /[.!?](?=\s|$)/.exec(ap.replace(/\bart\. /g, 'art· ')), reste = point ? ap.slice(point.index + 1) : '';
+      // « …, À VÉRIFIER », « … — À VÉRIFIER » : la phrase tient sans elle ; « … ; la liste des fériés : À VÉRIFIER » : sans ce membre.
+      const garde = /^(.*\S)\s*[,—·]\s*$/s.exec(tete) || /^(.*\S)\s*[;·](?![^(]*\))[^;·]*$/s.exec(tete);
+      if (garde) { s = av.slice(0, deb) + garde[1] + (point ? '.' : '') + reste; continue; }
+      if (!tete.trim() && /^[^:.]*:\s*$/.test(ap)) { s = av; suite = 'majuscule'; break; }
+      if (!tete.trim() && !point) suite = 'phrase';
+      s = av.slice(0, deb) + reste;
+    }
+    return { texte: s.replace(/[ \u00a0]{2,}/g, ' '), suite };
+  }
+  // Le texte qui suit une mention retirée : une nouvelle phrase, ou la fin de celle qui la portait, qui part avec elle.
+  function apresMention(t, suite) {
+    const maj = x => x.replace(/^(\s*)(\p{Ll})/u, (_, a, b) => a + b.toUpperCase());
+    if (suite === 'majuscule') return maj(t.replace(/^\s+/, ' '));
+    const d = /^\s*[:—–-]\s+/.exec(t);
+    if (d) return maj(' ' + t.slice(d[0].length));
+    const f = /[.!?;](?=\s|$)/.exec(t);
+    return f ? t.slice(f.index + 1) : '';
+  }
+
+  // (Revue du 23/12/2026, UE13) L'acompte provisionnel se calcule sur l'impôt de l'année d'avant, et « À faire » le réclamait à
+  // une entreprise née le mois même. Tant que rien ici ne date d'avant l'année (pièce, argent, bulletin, matériel, facture
+  // d'avant SkanFact) et qu'aucun bilan repris ne porte un passé (réserves ou résultats reportés, comptes 11 et 12), il reste
+  // au calendrier sans être réclamé. Qui a réglé ses échéances a tranché. Rien n'écrit « pas d'acompte » : À VÉRIFIER avec
+  // le comptable.
+  function acompteReclame(data, date) {
+    const an = Number(String(date || '').slice(0, 4)), veille = `${an - 1}-12-31`;
+    const avant = (l, champ) => (l || []).some(x => x && x[champ || 'date'] && String(x[champ || 'date']) <= veille);
+    return (data.fiscalDeadlines || []).some(x => x && x.id === 'acompte') || avant(data.documents) || avant(data.purchases) || avant(data.movements)
+      || avant(data.accounts, 'openingDate') || avant(data.ventesAvant) || avant(data.assets) || (data.payslips || []).some(b => b && Number(b.year) < an)
+      || (data.ecrituresOD || []).some(o => o && ((o.date && String(o.date) <= veille) || (o.lignes || []).some(x => /^1[12]/.test(String((x && x.compte) || '')))));
   }
 
   // Les échéances fiscales qui arrivent, pour le panneau « À faire » et la page Comptabilité.
@@ -2817,7 +2867,7 @@
     const noProof = opts && opts.sansPiecesJointes ? [] : (data.purchases || []).filter(p => inRange(p.date) && sansJustificatif(p));
     const tvaNoProof = noProof.length ? tvaSansPiece(data, company, { from, to }) : null;
     add('justificatifs', 'warn', `${plFr(noProof.length, 'achat')} sans justificatif`,
-      tvaNoProof && tvaNoProof.nb ? `${money(tvaNoProof.tva, company.currency || 'DT')} de TVA y sont comptés comme déductibles : vérifie que tu as une facture à ton nom pour chacun (À VÉRIFIER avec ton comptable), et joins-la, il la demandera.`
+      tvaNoProof && tvaNoProof.nb ? `${money(tvaNoProof.tva, company.currency || 'DT')} de TVA y sont comptés comme déductibles : vérifie que tu as une facture à ton nom pour chacun (À VÉRIFIER\u2060 avec ton comptable), et joins-la, il la demandera.`
         : 'Joins la pièce de chacun : ton comptable la demandera.', noProof.length, { du: from, au: to });
 
     // (1.357.6) Une CAISSE se compte, elle ne se pointe pas contre un relevé (`seCompte`) : ses mouvements n'attendent rien.
@@ -5941,6 +5991,13 @@
 
   function reminderLevel(daysLate) { return daysLate > 45 ? 3 : daysLate > 15 ? 2 : 1; }
   const REMINDER_LABELS = { 1: 'Rappel', 2: 'Relance', 3: 'Dernière relance' };
+  // (Skander, 23/12/2026 : l'inverse de la 1.359.1) Le ton de la relance à envoyer suit les messages DÉJÀ envoyés, un cran à la
+  // fois, sans dépasser ce que dit le retard : jamais « Dernière relance » à qui n'a jamais été relancé. Il ne redescend pas
+  // sous le ton déjà employé.
+  function tonRelance(daysLate, reminders) {
+    const faites = reminders || [];
+    return Math.min(reminderLevel(daysLate), Math.max(faites.length + 1, ...faites.map(r => Number(r && r.level) || 1)));
+  }
 
   function daysBetween(fromIso, toIso) { return Math.round((Date.parse(toIso + 'T00:00:00Z') - Date.parse(fromIso + 'T00:00:00Z')) / 86400000); }
 
@@ -5969,7 +6026,7 @@
         // semaine, c'est harceler un client qui a peut-être déjà payé. Un report (snoozed) l'emporte sur l'attente.
         const remontre = last && last.date ? addDays(last.date, RELANCE_ATTENTE) : '';
         const attente = !snoozed && !!remontre && remontre > t;
-        return { doc: x.doc, remaining: x.balance.remaining, daysLate, level: reminderLevel(daysLate), reminders, lastReminder: last, status: x.status, snoozed, remindAfter: x.doc.remindAfter || '', attente, remontre: attente ? remontre : '',
+        return { doc: x.doc, remaining: x.balance.remaining, daysLate, level: tonRelance(daysLate, reminders), reminders, lastReminder: last, status: x.status, snoozed, remindAfter: x.doc.remindAfter || '', attente, remontre: attente ? remontre : '',
           litige: litigeDe(x.doc) };
       })
       .sort((a, b) => (a.snoozed ? 1 : 0) - (b.snoozed ? 1 : 0) || b.daysLate - a.daysLate);
@@ -5988,7 +6045,7 @@
       const remontre = last && last.date ? addDays(last.date, RELANCE_ATTENTE) : '';
       const attente = !!remontre && remontre > t;
       return { doc: { id: v.id, number: v.number || 'sans numéro', date: v.date, dueDate: v.dueDate, clientId: v.clientId, currency: v.currency, subject: v.subject || '' }, avant: v,
-        remaining: round3(Number(v.reste)), daysLate, level: reminderLevel(daysLate), reminders, lastReminder: last, snoozed: false, attente, remontre: attente ? remontre : '', litige: null };
+        remaining: round3(Number(v.reste)), daysLate, level: tonRelance(daysLate, reminders), reminders, lastReminder: last, snoozed: false, attente, remontre: attente ? remontre : '', litige: null };
     }).sort((a, b) => b.daysLate - a.daysLate);
   }
   // Ce qu'il faut relancer AUJOURD'HUI : ni reporté, ni relancé il y a moins d'une semaine. Le chiffre du menu, celui de
@@ -6053,11 +6110,12 @@
         reste: round3(factures.reduce((s, x) => s + toBase(x.doc, x.remaining, company), 0)),
         retard: factures[0].daysLate, level: Math.max(...factures.map(x => x.level)), derniere
       };
-    }).sort((a, b) => b.retard - a.retard || b.reste - a.reste);
+    // (Skander, 23/12/2026) Le plus gros montant d'abord : c'est l'appel qui rapporte.
+    }).sort((a, b) => b.reste - a.reste || b.retard - a.retard);
   }
 
   // (1.293.0) Le message d'une relance groupée : une ligne par facture (numéro, date, échéance, reste, retard), le total
-  // quand elles sont dans la même devise, au ton du plus grand retard. Jamais de taux ni de pénalité inventés : le texte
+  // quand elles sont dans la même devise, au ton de `tonRelance`. Jamais de taux ni de pénalité inventés : le texte
   // rappelle ce qui est dû, rien de plus.
   function relanceGroupee(factures, client, company, level, data) {
     const en = ((client || {}).lang || (company || {}).defaultLang) === 'en';
@@ -6182,22 +6240,6 @@
       count: missing.length, route: '#/parametres', docs: []
     });
 
-    // Clôture : un mois terminé depuis plus de dix jours et jamais clôturé, c'est un mois qui peut
-    // encore bouger sans que personne ne le voie. Dix jours, parce qu'avant ça il manque toujours
-    // une facture d'achat qui arrive par la poste.
-    const toClose = closableMonths(data, t).filter(m => daysBetween(m.to, t) >= 10);
-    if (toClose.length) {
-      const last = toClose[toClose.length - 1];
-      out.push({
-        id: 'cloture', level: toClose.length > 2 ? 'warn' : 'info',
-        label: toClose.length === 1 ? `${last.label} est à clôturer` : `${toClose.length} mois à clôturer`,
-        detail: toClose.length === 1
-          ? 'Le mois est terminé et tout devrait être saisi. Clôturer, c\'est promettre à ton comptable que ce mois ne bougera plus.'
-          : `${Compta.deMois(toClose[0].label).replace(/^d/, 'D')} à ${last.label}. Tant qu\'un mois n\'est pas clôturé, une saisie d\'aujourd\'hui peut en changer la TVA sans que personne ne le voie.`,
-        count: toClose.length, route: '#/compta', docs: []
-      });
-    }
-
     const seules = facturesSeulesAEnvoyer(data, company, t);
     if (seules.length) {
       const nom = d => ((data.clients || []).find(c => c.id === d.clientId) || {}).name || 'le client';
@@ -6282,6 +6324,23 @@
         : `${fmt(acceptedAmount)} TTC vendus et pas encore facturés : le bouton « Facturer » est sur chaque ligne.`,
       count: accepted.length, amount: acceptedAmount, route: '#/devis', docs: accepted
     });
+
+    // Clôture : un mois terminé depuis plus de dix jours et jamais clôturé, c'est un mois qui peut
+    // encore bouger sans que personne ne le voie. Dix jours, parce qu'avant ça il manque toujours
+    // une facture d'achat qui arrive par la poste. Dite après ce qui est livré ou accepté et pas encore facturé (revue du
+    // 23/12/2026, UE6) : à urgence égale, l'ordre du code décide, et 10 320 DT à facturer passent avant un rangement.
+    const toClose = closableMonths(data, t).filter(m => daysBetween(m.to, t) >= 10);
+    if (toClose.length) {
+      const last = toClose[toClose.length - 1];
+      out.push({
+        id: 'cloture', level: toClose.length > 2 ? 'warn' : 'info',
+        label: toClose.length === 1 ? `${last.label} est à clôturer` : `${toClose.length} mois à clôturer`,
+        detail: toClose.length === 1
+          ? 'Le mois est terminé et tout devrait être saisi. Clôturer, c\'est promettre à ton comptable que ce mois ne bougera plus.'
+          : `${Compta.deMois(toClose[0].label).replace(/^d/, 'D')} à ${last.label}. Tant qu\'un mois n\'est pas clôturé, une saisie d\'aujourd\'hui peut en changer la TVA sans que personne ne le voie.`,
+        count: toClose.length, route: '#/compta', docs: []
+      });
+    }
 
     const expired = (data.documents || []).filter(d => d.type === 'devis' && effectiveStatus(d, data, company, t) === 'expiré');
     if (expired.length) out.push({
@@ -6547,7 +6606,7 @@
       if (salRetard.length) {
         const premier = salRetard[0], jours = daysBetween(`${premier.year}-${pad2(premier.month)}-${pad2(daysInMonth(premier.year, premier.month))}`, t);
         const montant = round3(salRetard.reduce((a, x) => a + x.total, 0));
-        out.push({ id: 'salaires-retard', level: 'warn',
+        out.push({ id: 'salaires-retard', level: 'danger',
           label: salRetard.length > 1 ? `Salaires de ${salRetard.length} mois pas encore payés` : `Salaires ${deLibelle(`${MONTHS_FR[premier.month - 1].toLowerCase()} ${premier.year}`)} pas encore payés`,
           detail: `${fmt(montant)} dus à ${plFr(salRetard.reduce((a, x) => a + x.n, 0), 'salarié', 'salariés')}, ${jours} jours après la fin du mois. Ils se paient dans la Paie.`,
           count: salRetard.length, amount: montant, route: '#/paie', docs: [] });
@@ -6555,13 +6614,13 @@
     }
     const tvaRetard = opts && opts.tvaEchue === false ? [] : tvaEchue(data, company, t);
     if (tvaRetard.length) out.push({
-      id: 'tva-retard', level: 'warn',
+      id: 'tva-retard', level: 'danger',
       label: `${plFr(tvaRetard.length, 'déclaration de TVA', 'déclarations de TVA')} en retard`,
       detail: tvaRetard.map(x => `${x.moisLabel} : ${fmt(x.amount)}, à déclarer avant le ${fmtDate(x.date)}`).join(' · ') + '. Déjà déposée ? « Marquer déposée » dans le calendrier.',
       count: tvaRetard.length, amount: round3(tvaRetard.reduce((a, x) => a + x.amount, 0)), route: '#/compta', docs: []
     });
     const annoncees = new Set(soc.map(x => x.id));
-    const fisc = upcomingFiscal(data, t, 14, opts && opts.deposeeAilleurs).filter(x => !(x.socialId && annoncees.has(x.socialId)));
+    const fisc = upcomingFiscal(data, t, 14, opts && opts.deposeeAilleurs).filter(x => !(x.socialId && annoncees.has(x.socialId)) && (x.id !== 'acompte' || acompteReclame(data, x.date)));
     if (fisc.length) out.push({
       id: 'fiscal', level: fisc[0].days <= 5 ? 'warn' : 'info',
       label: `${fisc.length} échéance${fisc.length > 1 ? 's' : ''} fiscale${fisc.length > 1 ? 's' : ''} sous 15 jours`,
@@ -7112,9 +7171,9 @@
     }
     return { to: destinatairesPour(client, kind).to, subject: fillTemplate(modele(tpl.subject), vars), body: relance ? avecImpaye(corps, doc, cur, en) : corps };
   }
-  // (1.359.1) La relance d'une facture TRÈS en retard part au ton de la dernière relance, même la première fois : le ton
-  // vient du retard. Mais « Malgré nos précédents rappels » (et « Second reminder ») racontent des rappels qui n'ont pas eu
-  // lieu quand la facture n'a encore jamais été relancée : le modèle d'origine les tait alors, comme la relance groupée.
+  // (1.359.1) « Malgré nos précédents rappels » (et « Second reminder ») racontent des rappels qui n'ont pas eu lieu quand la
+  // facture n'a encore jamais été relancée : le modèle d'origine les tait alors, comme la relance groupée. Depuis le 23/12/2026,
+  // le ton proposé suit les messages envoyés (`tonRelance`) ; ce filet reste pour qui choisit lui-même un ton plus ferme.
   // Un modèle réécrit par la personne reste le sien, mot pour mot.
   function sansRappelsInventes(tpl, origine) {
     if (!origine || tpl.body !== origine.body) return tpl;
@@ -9912,7 +9971,7 @@
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
-    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
+    numeroFiscalEtranger, MENTION_VERIFIER, sansMention, apresMention, reminderLevel, tonRelance, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, estVehicule, bonDeSortie, annulationDuBon, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,

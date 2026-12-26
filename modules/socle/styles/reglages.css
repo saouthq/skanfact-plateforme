@@ -7,10 +7,6 @@
   src: url(polices/bricolage-grotesque-latin-wght-normal.woff2) format('woff2-variations');
 }
 @font-face {
-  font-family: 'Instrument Sans Variable'; font-style: normal; font-display: swap; font-weight: 400 700;
-  src: url(polices/instrument-sans-latin-wght-normal.woff2) format('woff2-variations');
-}
-@font-face {
   font-family: 'IBM Plex Mono'; font-style: normal; font-display: swap; font-weight: 500;
   src: url(polices/ibm-plex-mono-latin-500-normal.woff2) format('woff2');
 }
@@ -24,7 +20,9 @@
   --g1: #0b7a70; --g2: #1d4ed8; --g3: #6d28d9; --g4: #b45309; --g5: #be185d; --surv: #f1f5f4; --voile: rgba(8, 30, 27, .5);
   --o1: 0 1px 2px rgba(17, 32, 30, .05), 0 1px 1px rgba(17, 32, 30, .03); --o2: 0 1px 2px rgba(17, 32, 30, .05), 0 12px 30px -14px rgba(17, 32, 30, .22); --o3: 0 18px 50px -12px rgba(8, 30, 27, .35), 0 2px 8px rgba(8, 30, 27, .08);
   --t: 15px; --h: 44px; --pad: 22px;
-  --titre: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif; --texte: 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  /* (Skander, 23/12/2026) Le texte est dans la police de tout SkanFact (Inter, `--sb-police`) : dans les Réglages, on changeait de
+     logiciel. Le reste de la maquette (titres, codes, couleurs, cartes) ne bouge pas. */
+  --titre: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif; --texte: var(--sb-police); --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
 }
 body.dark .rg {
   --fond: #0a1413; --papier: #11201e; --papier-2: #152623; --encre: #e5eeec; --gris: #a6b9b4; --gris-2: #8aa09a; --trait: #21332f; --trait-fort: #2f4843; --champ: #38524d;
@@ -219,6 +217,7 @@ html.compact .rg { --t: 13.5px; --h: 38px; --pad: 16px; }
 .rg .champ-c { display: flex; align-items: center; gap: 10px; height: 54px; border: 1px solid var(--champ); background: var(--papier); border-radius: 16px; padding: 0 14px; box-shadow: var(--o1); color: var(--gris-2); }
 .rg .champ-c:focus-within { border-color: var(--sar); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sar) 18%, transparent); }
 .rg .champ-c input { flex: 1; border: 0; outline: 0; background: none; font-size: 16px; height: 100%; color: var(--encre); min-width: 0; box-shadow: none; padding: 0; }
+.rg .champ-c #set-q::placeholder { font-size: 15px; } /* Inter est plus large qu'Instrument Sans : « mode sombre… » se coupait */
 /* En sombre, la règle des champs (body.dark input:not()…) posait son fond dans la boîte de recherche : la case est la boîte. */
 body.dark .rg .champ-c input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]) { background: none; border: 0; box-shadow: none; }
 .rg .res { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; background: var(--papier); border: 1px solid var(--trait-fort); border-radius: 16px; box-shadow: var(--o3); padding: 6px; max-height: 380px; overflow: auto; }

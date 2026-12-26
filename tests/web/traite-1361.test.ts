@@ -146,6 +146,13 @@ describe('la traite reçue d\'un client, et la traite remise à un fournisseur (
     const fen = p.locator('#modal-root .modal').last();
     await expect.poll(async () => net(await fen.innerText().catch(() => '')), { timeout: 10_000 }).toContain('Reçue le');
     expect(net(await fen.innerText())).toContain('Échéance de l\'effet');
+    // (Revue du 23/12/2026, UE24) Un chèque n'a pas d'« effet » : il se dépose un jour. La traite garde son mot, sans rien déplacer.
+    const haut = async () => Math.round((await fen.locator('[data-effet]').boundingBox())?.y ?? -1), avantCheque = await haut();
+    await fen.locator('[data-mode="cheque"]').click();
+    await expect.poll(async () => net(await fen.locator('[data-effet]').innerText())).toContain('À déposer le');
+    expect([net(await fen.innerText()).includes('Échéance de l\'effet'), await haut()]).toEqual([false, avantCheque]);
+    await fen.locator('[data-mode="traite"]').click();
+    await expect.poll(async () => net(await fen.locator('[data-effet]').innerText())).toContain('Échéance de l\'effet');
     await fen.getByRole('button', { name: 'Annuler' }).click();
     await expect.poll(async () => p.locator('#modal-root .modal').count(), { timeout: 5_000 }).toBe(0);
     await p.screenshot({ path: path.join(PHOTOS, 'traite-1361-facture.png') });
@@ -161,6 +168,9 @@ describe('la traite reçue d\'un client, et la traite remise à un fournisseur (
     const fenA = p.locator('#modal-root .modal').last();
     await expect.poll(async () => net(await fenA.innerText().catch(() => '')), { timeout: 10_000 }).toContain('Remise le');
     expect(net(await fenA.innerText())).toContain('déjà réglé 0,000 DT · reste 1 190,000 DT');
+    // Un chèque qu'on remet, c'est le fournisseur qui le dépose.
+    await fenA.locator('[data-mode="cheque"]').click();
+    await expect.poll(async () => net(await fenA.locator('[data-effet]').innerText())).toContain('Encaissable le');
     await fenA.getByRole('button', { name: 'Annuler' }).click();
     await expect.poll(async () => p.locator('#modal-root .modal').count(), { timeout: 5_000 }).toBe(0);
     // Les listes : « traite au 31/01 », et non « payée le 31/01 », une date à venir.

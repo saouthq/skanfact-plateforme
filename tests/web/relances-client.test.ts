@@ -90,16 +90,22 @@ describe('les relances par client et l\'attente d\'une réponse', () => {
     expect(net(await p.locator('#r-attente').innerText())).toContain(`on te la remontre le ${fr(jour(4))}`);
     expect(await p.locator('#r-attente [data-relancer]').count()).toBe(0);
     await expect.poll(async () => net(await p.locator('#nav-relances').innerText())).toBe('3');
-    // Par client : une ligne pour Ezzahra, qui nomme ses trois factures.
-    await p.locator('[data-rl-vue=client]').click();
+    // (Skander, 23/12/2026) Par client d'office : une ligne pour Ezzahra, qui nomme ses trois factures. Jamais relancé : un rappel.
+    expect(await p.locator('[data-rl-vue=client]').getAttribute('class')).toContain('on');
     await expect.poll(() => p.locator('#r-wrap table.rl-clients tbody tr').count()).toBe(1);
     expect(net(await p.locator('#r-wrap .banner').first().innerText())).toBe('3 factures à relancer chez 1 client — 6 486,095 DT à récupérer');
     const ligne = net(await p.locator('tr[data-groupe=c1]').innerText());
     expect(ligne).toContain('3 factures : FAC-');
-    expect(ligne).toContain('60 j Dernière relance à envoyer');
+    expect(ligne).toContain('60 j Rappel à envoyer');
     await p.screenshot({ path: path.join(PHOTOS, 'relances-client-1.png') });
     // Un message pour toutes ; on décoche la plus récente : le total suit, et la phrase n'invente pas de relance passée.
-    await p.locator('[data-rel-client=c1]').click();
+    // WhatsApp et e-mail sont sur la ligne, et le bouton touché ouvre la fenêtre sur son canal.
+    expect((await p.locator('tr[data-groupe=c1] [data-rel-client]').allInnerTexts()).map(net)).toEqual(['WhatsApp', 'E-mail']);
+    await p.locator('[data-rel-client=c1][data-par=whatsapp]').click();
+    await expect.poll(async () => net(await p.locator('.modal [data-canal].on').innerText().catch(() => ''))).toBe('WhatsApp');
+    await p.keyboard.press('Escape');
+    await expect.poll(() => p.locator('.modal').count()).toBe(0);
+    await p.locator('[data-rel-client=c1][data-par=email]').click();
     const fen = p.locator('.modal');
     await expect.poll(() => fen.locator('[data-fac]').count()).toBe(3);
     await fen.locator('[data-fac=f3]').uncheck();

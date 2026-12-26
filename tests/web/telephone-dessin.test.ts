@@ -45,7 +45,12 @@ describe('le téléphone, tel que dessiné et validé', () => {
   }, 240_000);
   afterAll(async () => { await t?.fermer(); });
 
-  const dateEntiere = (p: Page) => p.locator('#view .editor .datefield .d-txt').first().evaluate((e) => (e as HTMLInputElement).value.length === 10 && e.clientWidth > 0 && e.scrollWidth <= e.clientWidth);
+  // Cent points au moins : avec la police de cet ordinateur, la date en prend 95 ; une autre en prend un peu plus ou un peu moins.
+  // Marges retirées à la main : `clientWidth` les compte dans Chromium 141, et ne les compte plus dans le 158.
+  const dateEntiere = (p: Page) => p.locator('#view .editor .datefield .d-txt').first().evaluate((e) => {
+    const s = getComputedStyle(e), place = (e as HTMLElement).offsetWidth - [s.paddingLeft, s.paddingRight, s.borderLeftWidth, s.borderRightWidth].reduce((n, v) => n + Number(v.replace('px', '')), 0);
+    return (e as HTMLInputElement).value.length === 10 && place >= 100 && e.scrollWidth <= e.clientWidth;
+  });
   // Rien ne dépasse, aucun chiffre ne se coupe, et ce qui se touche fait 44 points.
   const tient = async (p: Page, cibles: string[]) => {
     const v = await p.evaluate(() => {

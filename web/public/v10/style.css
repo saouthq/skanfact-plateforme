@@ -271,11 +271,13 @@ body.dark .beta-tag { background: #35255a; color: #cdb0f5; border-color: #4c3878
    regardait que les boutons et les champs : elle regarde maintenant les liens, et le bleu brut est
    une faute à lui seul. Un lien qui porte une classe a déjà la sienne. Le Cabinet en profite : c'est
    la règle de son `a.lien-aide`, pour tous. */
-#view a[href]:not([class]), #modal-root a[href]:not([class]) { color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+/* (Revue du 23/12/2026, UE27) La sarcelle claire sur blanc fait 3,4 pour 4,5 demandés : un lien prend celle de la charte qui se
+   lit (`--sb-sarcelle-texte`, 5,3 en clair, et sa version sombre), comme les boutons depuis la 1.388.65. */
+#view a[href]:not([class]), #modal-root a[href]:not([class]) { color: var(--sb-sarcelle-texte, var(--primary)); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 #view a[href]:not([class]):hover, #modal-root a[href]:not([class]):hover { text-decoration-thickness: 2px; }
 
 /* Le lien vers l'article d'aide de la page où l'on est. */
-.help-link { color: var(--primary); text-decoration: none; font-weight: 600; }
+.help-link { color: var(--sb-sarcelle-texte, var(--primary)); text-decoration: none; font-weight: 600; }
 .help-link:hover { text-decoration: underline; }
 .todo-more { margin-top: 6px; }
 
@@ -342,7 +344,7 @@ input.champ-doute { border-color: var(--warning) !important; }
 
 /* Le lien d'une bulle vers l'article qui développe. */
 #info-pop .ip-more { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--border); }
-#info-pop .ip-more a { color: var(--primary); font-weight: 600; text-decoration: none; }
+#info-pop .ip-more a { color: var(--sb-sarcelle-texte, var(--primary)); font-weight: 600; text-decoration: none; }
 #info-pop .ip-more a:hover { text-decoration: underline; }
 
 /* ---------- main ---------- */
@@ -913,7 +915,7 @@ body.dark .collapse-h .count { background: #1f2731; }
 .timeline li.k-avoir::before, .timeline li.k-annule::before { background: var(--danger); }
 .timeline .tl-h { font-size: 13px; font-weight: 600; }
 .timeline .tl-d { font-size: 11.5px; color: var(--muted); }
-.timeline a { color: var(--primary); }
+.timeline a { color: var(--sb-sarcelle-texte, var(--primary)); }
 nav a.active .nav-count { background: #fff; }
 .banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--warning-soft); color: var(--warning); border-radius: var(--radius); padding: 12px 18px; margin-bottom: 16px; font-weight: 600; }
 .banner.info { background: var(--info-soft); color: var(--info); }

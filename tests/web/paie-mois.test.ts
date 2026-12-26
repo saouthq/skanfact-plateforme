@@ -111,7 +111,10 @@ describe('la paie : le mois, tel que sa maquette', () => {
 
     // ── (1.267.0) La page s'ouvre sur « Aujourd'hui » : le mois écoulé n'est pas fini (ses salaires attendent) ; son bandeau
     // le dit, avec LE bouton vert de la page ; la journée n'est pas verte ce jour-là ──────────────────────────────────────
-    expect(await p.locator('#p-tabs [data-tab="pointage"]').getAttribute('aria-selected')).toBe('true');
+    // (Skander, 23/12/2026) Trois salariés jamais pointés : la page s'ouvre sur « Le mois » ; « Aujourd'hui » est à un clic.
+    expect(await p.locator('#p-tabs [data-tab="bulletins"]').getAttribute('aria-selected')).toBe('true');
+    await p.locator('#p-tabs [data-tab="pointage"]').click();
+    await expect.poll(() => p.locator('#p-tabs [data-tab="pointage"]').getAttribute('aria-selected')).toBe('true');
     expect(await p.locator('#p-tabs [role=tab]').allInnerTexts()).toEqual([expect.stringMatching(/^Aujourd'hui/), expect.stringMatching(/^Le mois/), expect.stringMatching(/^L'équipe/), expect.stringMatching(/Réglages/)]);
     await expect.poll(() => p.locator('#pj-avant').count()).toBe(1);
     // (1.355.1) Le bandeau parle de la PAIE du mois : « Octobre n'est pas fini », lu le 11 novembre, disait le contraire du calendrier.
@@ -202,7 +205,7 @@ describe('la paie : le mois, tel que sa maquette', () => {
       expect((await api('POST', `/entreprises/${ent}/dossier-v10`, patron, { changements: [{ collection: 'payslips', cle: b.id, rang: null, revision: o?.revision ?? null, contenu: encoder({ ...b, paidDate: jour }) }] })).statut).toBe(200);
     }
     await p.reload();
-    await p.locator('#p-tabs').waitFor({ timeout: 20_000 });
+    await p.locator('#p-tabs [data-tab="pointage"]').click({ timeout: 20_000 });
     await expect.poll(() => p.locator('#pj-avant-go').count(), { timeout: 15_000 }).toBe(1);
     expect(await texte('#pj-avant-go')).toBe(`Remettre les 4 bulletins ${deMois}`);
     await p.locator('#pj-avant-go').click();

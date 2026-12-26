@@ -57,10 +57,10 @@
     if (/^[0-9]{7}[A-Z][A-Z][A-Z][0-9]{3}$/.test(v)) {
       const cle = v[7], tva = v[8], cat = v[9], etab = v.slice(10);
       if ('IOU'.includes(cle)) return { ok: false, motif: `la lettre-clé « ${cle} » n'existe pas dans un matricule tunisien (jamais I, O ni U) : vérifie la carte d'identification fiscale` };
-      if (tva === 'F') return { ok: false, motif: 'le code TVA F (forfaitaire) n\'est pas accepté par El Fatoora : la facture électronique vise les entreprises soumises à la TVA — À VÉRIFIER avec ton comptable' };
+      if (tva === 'F') return { ok: false, motif: 'le code TVA F (forfaitaire) n\'est pas accepté par El Fatoora : la facture électronique vise les entreprises soumises à la TVA — À VÉRIFIER\u2060 avec ton comptable' };
       if (!'ABDNP'.includes(tva)) return { ok: false, motif: `le code TVA « ${tva} » n'est pas reconnu (A, B, D, N ou P)` };
       if (!'CMNP'.includes(cat)) return { ok: false, motif: `la catégorie « ${cat} » n'est pas acceptée par El Fatoora (C, M, N ou P)` };
-      if (etab !== '000') return { ok: false, motif: `l'établissement « ${etab} » : El Fatoora n'accepte aujourd'hui que l'établissement principal 000 — À VÉRIFIER avec ton comptable` };
+      if (etab !== '000') return { ok: false, motif: `l'établissement « ${etab} » : El Fatoora n'accepte aujourd'hui que l'établissement principal 000 — À VÉRIFIER\u2060 avec ton comptable` };
     }
     return { ok: false, motif: `« ${String(s).trim()} » n'a pas la forme d'un matricule fiscal (sept chiffres, une lettre, puis code TVA, catégorie et établissement : 1234567A/A/M/000)` };
   }
@@ -539,7 +539,7 @@
     if (totalHT != null && totalTTC != null && Math.abs(rd(totalHT + totalTVA + timbre + autresTotal - totalTTC)) > 0.0015) {
       remarques.push(`Hors taxes, TVA et timbre font ${C.money(rd(totalHT + totalTVA + timbre + autresTotal), cur)}, et la facture annonce ${C.money(totalTTC, cur)} TTC.`);
     }
-    if (autres.length) remarques.push(`Autres taxes sur la facture (${autres.map(x => `${x.nom} ${C.money(x.montant, cur)}`).join(', ')}) : elles sont comptées avec le timbre, dans « Timbre et frais ». À VÉRIFIER avec ton comptable.`);
+    if (autres.length) remarques.push(`Autres taxes sur la facture (${autres.map(x => `${x.nom} ${C.money(x.montant, cur)}`).join(', ')}) : elles sont comptées avec le timbre, dans « Timbre et frais ». À VÉRIFIER\u2060 avec ton comptable.`);
     if (cur !== 'DT') remarques.push(`La facture est en ${cur} : saisis le taux de change sur l'achat avant de l'enregistrer.`);
     if (kind === 'avoir') remarques.push(`C'est une facture d'AVOIR${refFacture ? ` sur la facture ${refFacture}` : ''} : elle diminue ce que tu dois au fournisseur.`);
 

@@ -112,6 +112,11 @@ describe('aucune page n\'est plus large que l\'écran', () => {
         await aller(p, h, e, 350);
         expect(await p.locator('.demo-banner').first().isVisible(), `${h} à ${e.largeur}`).toBe(true);
         await mesurer(p, `exemple ${h.slice(2)}`, tailles, mal);
+        // Au téléphone, les deux boutons du bandeau se partagent la largeur, moitié-moitié, et leur texte tient dedans.
+        if (tailles === TELEPHONES) {
+          const l = await p.locator('.demo-banner .db-actions .btn').filter({ visible: true }).evaluateAll((x) => x.map((e) => Math.round(e.getBoundingClientRect().width)));
+          expect([h, l.length, Math.abs((l[0] ?? 0) - (l[1] ?? 99)) <= 1], `${h} : ${l.join(' et ')}`).toEqual([h, 2, true]);
+        }
       }
       expect(erreurs).toEqual([]);
       await cx.close();
@@ -136,6 +141,11 @@ describe('aucune page n\'est plus large que l\'écran', () => {
       await aller(p, h, e, 600);
       if (await p.locator('#view h1').count()) vues++;
       await mesurer(p, `cabinet ${h.slice(2).replace(a.ent, 'client')}`, tailles, mal);
+      // À la tablette, les missions d'un dossier passent sur deux rangées au lieu d'élargir le tableau.
+      if (h === '#/dossiers' && tailles === TABLETTES) {
+        const l = await p.locator('.cd-table td:has(.cd-mi)').first().evaluate((e) => e.getBoundingClientRect().width);
+        expect(l > 0 && l <= 125, `les missions prennent ${Math.round(l)} points`).toBe(true);
+      }
     }
     expect(erreurs).toEqual([]);
     await cx.close();

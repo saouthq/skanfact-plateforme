@@ -85,10 +85,14 @@ describe('la première relance d\'une facture très en retard, à un client sans
     await ligne.waitFor({ timeout: 30_000 });
     await plusTard(p);
     expect(net(await ligne.innerText())).toContain('jamais');
-    await ligne.getByRole('button', { name: 'Relancer', exact: true }).click();
+    await ligne.getByRole('button', { name: 'E-mail', exact: true }).click();
     const fen = p.locator('#modal-root .modal').last();
     await expect.poll(async () => net(await fen.innerText().catch(() => '')), { timeout: 10_000 }).toContain('n\'a pas d\'adresse sur sa fiche');
-    // 74 jours de retard : le ton de la dernière relance, sans rappels inventés.
+    // (Skander, 23/12/2026) 74 jours de retard, jamais relancé : un rappel courtois d'abord, pas la dernière relance.
+    expect(await fen.locator('#env-modele').inputValue()).toBe('1');
+    expect(await fen.locator('textarea').first().inputValue()).not.toMatch(/recouvrement/);
+    // Qui choisit lui-même la dernière relance ne lit pas de rappels inventés.
+    await fen.locator('#env-modele').selectOption('3');
     const corpsMail = (await fen.locator('textarea').first().inputValue()).replace(/\s/g, ' ');
     expect(corpsMail).toContain('La facture FAC-2026-001 (3 571,000 DT, échue le 31/08/2026) reste impayée après 74 jours.');
     expect(corpsMail).not.toContain('précédents rappels');

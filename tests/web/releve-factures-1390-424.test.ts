@@ -166,6 +166,8 @@ describe('1.390.424 : du relevé de la banque à la facture', () => {
     expect(await frais.evaluate((x) => [x.querySelectorAll('tr').length, (x.parentElement as HTMLElement).scrollWidth <= (x.parentElement as HTMLElement).clientWidth])).toEqual([1, true]);
     // Et ce que dit la banque se lit sur la largeur de la carte, pas dans une colonne d'un quart d'écran.
     expect(await frais.evaluate((x) => (x.querySelectorAll('td')[1] as HTMLElement).getBoundingClientRect().width > x.getBoundingClientRect().width * .8)).toBe(true);
+    // Le jour et la somme sur la même rangée : une case par rangée faisait une carte deux fois plus haute.
+    expect(await frais.evaluate((x) => { const [d, , m] = [...x.querySelectorAll('td')].map((c) => { const r = c.getBoundingClientRect(); return { haut: r.top, bas: r.bottom }; }); return !!d && !!m && d.haut < m.bas && m.haut < d.bas; })).toBe(true);
     await frais.scrollIntoViewIfNeeded();
     await photo(p, 'releve-factures-tel-frais');
     await rang('CARTHAGE').scrollIntoViewIfNeeded();

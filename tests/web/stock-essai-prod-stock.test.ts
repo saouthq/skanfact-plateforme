@@ -215,7 +215,7 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     const ligne = p.locator('#view tr').filter({ has: p.locator('[data-relancer]') }).first();
     await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/15 j (Rappel|Relance|Dernière relance) à envoyer/);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-8-pastille.png') });
-    await ligne.locator('[data-relancer]').click();
+    await ligne.locator('[data-relancer][data-par="email"]').click();
     await p.locator('#modal-root [data-canal=lien]').click({ timeout: 10_000 });
     const copie = p.locator('#modal-root #copie-main');
     await expect.poll(() => copie.inputValue().catch(() => ''), { timeout: 15_000 }).toMatch(/^https?:\/\/\S+$/);

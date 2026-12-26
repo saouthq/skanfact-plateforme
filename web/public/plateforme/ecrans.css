@@ -32,3 +32,13 @@
 .mandat-chemin h3 { margin: 0 0 4px; font-size: 14px; }
 .mandat-chemin .field { width: 100%; }
 .mandat-chemin .btn { margin-top: auto; }
+
+/* (Skander, 23/12/2026) « Montre cette page à ton comptable avant de déposer » : une phrase par page, tout en bas, et le bouton pour
+   la lui envoyer quand il est relié (montrer-comptable.js). */
+#montrer-comptable { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; font-size: 13px; color: var(--sb-gris); }
+#montrer-comptable svg { width: 15px; height: 15px; flex: none; }
+#montrer-comptable > span { min-width: 0; max-width: calc(100% - 23px); }
+#montrer-comptable .btn { margin-inline-start: 4px; }
+.modal .verif-fenetre { margin: 12px 0 0; }
+@media (max-width: 760px) { #montrer-comptable .btn { min-height: 44px; } }
+@media print { #montrer-comptable { display: none; } }

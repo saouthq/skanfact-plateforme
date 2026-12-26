@@ -194,6 +194,11 @@ describe('une caisse ouverte suit le catalogue', () => {
     // Le message se lit : le bandeau « Hors ligne », en haut du téléphone, le recouvrait.
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'vivant-2-sans-reseau.png') });
     expect(await p.evaluate(() => { const t = document.getElementById('toast')?.getBoundingClientRect(), b = document.getElementById('poste-bandeau')?.getBoundingClientRect(); return !!t && !!b && b.height > 20 && t.top >= b.bottom; })).toBe(true);
+    // Dans la caisse, le message se range sous le champ qu'on tape ; ailleurs, seule sa propre place le tient sous le bandeau.
+    await p.evaluate(() => { location.hash = '#/factures'; });
+    await p.locator('#view h1', { hasText: 'Factures' }).waitFor({ timeout: 10_000 });
+    await p.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); const m = document.getElementById('toast'); if (m) { m.textContent = 'Un message sans réseau'; m.className = 'show'; } });
+    await expect.poll(() => p.evaluate(() => { const m = document.getElementById('toast')?.getBoundingClientRect(), b = document.getElementById('poste-bandeau')?.getBoundingClientRect(); return !!m && m.height > 20 && !!b && b.height > 20 && m.top >= b.bottom; }), { timeout: 5_000 }).toBe(true);
     await cx.close();
   }, 120_000);
 });

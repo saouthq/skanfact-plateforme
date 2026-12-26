@@ -138,6 +138,16 @@ describe('la messagerie entre l\'entreprise et son cabinet, à la souris', () =>
     const aFaire = a.p.locator('#todo-list li', { hasText: 'Ton cabinet attend' });
     await expect.poll(async () => net(await aFaire.innerText().catch(() => '')), { timeout: 15_000 })
       .toMatch(/^Ton cabinet attend 1 pièce et 1 réponse Elle est attendue pour le \d\d\/\d\d\/\d{4}\. Réponds-lui dans « Mon comptable », avec le fichier qu'il attend\. Répondre$/);
+    // (Revue du 23/12/2026, UE11) Ce que le cabinet attend passe AVANT le mode d'emploi, à l'ordinateur comme au téléphone (la
+    // boulangerie reliée le lisait à quatre écrans du haut), dans le premier écran. Les premiers pas restent, dessous.
+    const hauts = () => a.p.evaluate(() => { const h = (s: string) => Math.round((document.querySelector(s)?.getBoundingClientRect().top ?? NaN) + scrollY); return [h('#todo-list li'), h('#view .premiers-pas')]; });
+    for (const largeur of [1440, 390]) {
+      await a.p.setViewportSize({ width: largeur, height: largeur < 700 ? 844 : 900 });
+      const [attend, pas] = await hauts();
+      expect(attend).toBeLessThan(largeur < 700 ? 844 : 900);
+      expect(pas).toBeGreaterThan(Number(attend));
+    }
+    await a.p.setViewportSize({ width: 1440, height: 900 });
     const encore = await api('POST', `/entreprises/${ent}/messages`, sonia, { cote: 'cabinet', texte: '', demande: 'Le contrat de location' });
     expect(encore.statut).toBe(201);
     await a.p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

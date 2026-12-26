@@ -124,7 +124,7 @@ describe('1.388.42 (FISC-1) : la FODEC d\'un produit fabriqué suit le devis jus
     await p.screenshot({ path: path.join(PHOTOS, 'fodec-devis-1388-ventes.png'), fullPage: true });
     await p.locator('#c-tabs [data-tab="tva"]').click();
     await expect.poll(async () => net(await p.locator('#vat-autres').innerText().catch(() => '')), { timeout: 15_000 })
-      .toBe('Se déclarent aussi : timbres des factures de la période 1,000 DT · FODEC collectée 25,000 DT · retenues que tu as opérées 0,000 DT, à reverser. Les retenues subies (0,000 DT) ne se versent pas : elles s\'imputent sur ton impôt, avec leurs attestations. À VÉRIFIER avec ton comptable.');
+      .toBe('Se déclarent aussi : timbres des factures de la période 1,000 DT · FODEC collectée 25,000 DT · retenues que tu as opérées 0,000 DT, à reverser. Les retenues subies (0,000 DT) ne se versent pas : elles s\'imputent sur ton impôt, avec leurs attestations.');
     await p.screenshot({ path: path.join(PHOTOS, 'fodec-devis-1388-tva.png'), fullPage: true });
 
     // (FISC-8) Émise, la facture dit « FODEC » sur la ligne qui la porte ; (1.390.210) la mention remplace la case cochée

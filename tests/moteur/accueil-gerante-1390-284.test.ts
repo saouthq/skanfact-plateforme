@@ -16,7 +16,7 @@ describe('l\'accueil de la gérante (1.390.284)', () => {
   it('des salaires d\'octobre pas payés le 28/11 : en tête, avec leur montant et leur retard ; payés, plus rien', () => {
     const d = dossier([bulletin('b1', 'e1', 10, 1165.536), bulletin('b2', 'e2', 10, 744.124), bulletin('b3', 'e1', 9, 1000, '2028-10-02')]);
     const x = C.todoList(d, d.company, '2028-11-28').find((i: Obj) => i.id === 'salaires-retard');
-    expect([x?.label, x?.level, x?.amount, x?.route]).toEqual(['Salaires d\'octobre 2028 pas encore payés', 'warn', 1909.66, '#/paie']);
+    expect([x?.label, x?.level, x?.amount, x?.route]).toEqual(['Salaires d\'octobre 2028 pas encore payés', 'danger', 1909.66, '#/paie']);
     expect(x?.detail).toMatch(/^1\s909,660\sTND dus à 2 salariés, 28 jours après la fin du mois\. Ils se paient dans la Paie\.$/);
     // Le 06/11 : le mois vient de finir (6 jours), ce n'est pas encore un retard.
     expect(C.todoList(d, d.company, '2028-11-06').some((i: Obj) => i.id === 'salaires-retard')).toBe(false);

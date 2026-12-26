@@ -67,7 +67,7 @@ describe('les Relances dans la nouvelle DA', () => {
     await p.waitForTimeout(1500);
     const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
     const jour = (n: number) => new Date(Date.parse(auj) + n * 86_400_000).toISOString().slice(0, 10);
-    // Trois factures émises : une échue depuis 50 jours (le ton « dernière relance »), une depuis 20 jours, une qui arrive
+    // Trois factures émises : une échue depuis 50 jours, une depuis 20 jours, une qui arrive
     // à échéance dans 3 jours. À relancer : 1 012,095 + 142,800 = 1 154,895 DT ; sous 7 jours : 238,000 DT.
     const client = { id: 'c1', name: 'Hôtel du Lac', email: 'compta@lac.exemple.tn' };
     const facture = (id: string, date: string, dueDate: string, prix: string) => ({ id, type: 'facture', number: '', date, dueDate, clientId: 'c1', subject: 'Location',
@@ -91,16 +91,26 @@ describe('les Relances dans la nouvelle DA', () => {
     expect(net(await p.locator('#view .page-head .sous').innerText())).toBe('Les factures en retard, celles qui arrivent à échéance et les devis sans réponse : chacun avec son message prêt à partir');
     const attendus = [
       'À relancer 2 1 154,895 DT à récupérer',
-      'Plus de 45 jours 1 au ton « Dernière relance »',
+      'Plus de 45 jours 1 la plus ancienne, à appeler',
       'Échéances sous 7 jours 1 238,000 DT attendus — voir lesquelles',
       'Devis sans réponse 0 aucun devis en attente',
     ];
     expect((await p.locator('#rel-resume .mg-chiffre').allInnerTexts()).map(net)).toEqual(attendus);
     expect(await p.locator('#rel-resume b.rouge').count()).toBe(2);
-    // La liste est dans sa carte.
+    // La liste est dans sa carte : par client d'office, facture par facture d'un clic, le plus gros montant d'abord.
+    expect(await p.locator('.lf.mg.rl .cf-carte #r-wrap table.rl-clients tbody tr').count()).toBe(1);
+    await p.locator('[data-rl-vue=facture]').click();
+    await expect.poll(async () => (await p.locator('#r-wrap table.list.sortable tbody tr').allInnerTexts()).map((x) => /(1 012,095|142,800)/.exec(net(x))?.[0])).toEqual(['1 012,095', '142,800']);
     expect(await p.locator('.lf.mg.rl .cf-carte #r-wrap table.list.sortable tbody tr').count()).toBe(2);
     await p.screenshot({ path: path.join(PHOTOS, 'relances-da-1.png') });
 
+    // (Skander, 23/12/2026) « WhatsApp », « E-mail » et « Actions » tiennent dans leur case, sur un grand écran comme sur un petit.
+    for (const largeur of [1440, 1180, 1024]) {
+      await p.setViewportSize({ width: largeur, height: 900 });
+      await p.waitForTimeout(250);
+      expect(await p.evaluate(() => [...document.querySelectorAll('#r-wrap table.rl-t td.row-actions')].flatMap((td) => { const c = td.getBoundingClientRect(); return [...td.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > c.right - 6 || r.left < c.left; }).map((b) => (b.textContent ?? '').trim()); }))).toEqual([]);
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
     // La recherche réduit la liste, pas les chiffres (ils disent l'état de l'entreprise).
     await p.locator('#rel-q').fill('zzz-aucune');
     await expect.poll(() => p.locator('#r-wrap table.list.sortable tbody tr').count()).toBe(0);
@@ -136,6 +146,8 @@ describe('les Relances dans la nouvelle DA', () => {
     }));
     expect(await p.locator('table.list[data-cartes] td.row-actions:has(button + button)').count()).toBeGreaterThan(0);
     expect(sousLesBoutons).toEqual([]);
+    // Les trois gestes d'une relance sur une seule rangée, au bas de la carte.
+    expect(await p.evaluate(() => [...document.querySelectorAll('table.rl-t[data-cartes] td.row-actions:has(button + button)')].map((td) => new Set([...td.querySelectorAll('button')].map((b) => Math.round((b.getBoundingClientRect().top + b.getBoundingClientRect().bottom) / 2))).size))).toEqual([1, 1]);
     await p.screenshot({ path: path.join(PHOTOS, 'relances-da-2-telephone.png'), fullPage: true });
     expect(erreurs).toEqual([]);
     await cx.close();

@@ -31,7 +31,7 @@ describe('1.390.165 — rien à faire valider sur le document remis au salarié'
   it('l\'étape « Déclarer » porte une seule mention « À VÉRIFIER »', () => {
     const d = sansCommentaires(tranche(ecran, '    function drawDeclarations('));
     expect(d.match(/À VÉRIFIER/g)?.length).toBe(1);
-    expect(d).toContain('À VÉRIFIER avec ton comptable, pour tout cet écran');
+    expect(d).toContain('À VÉRIFIER\\u2060 avec ton comptable, pour tout cet écran');
   });
 
   it('la feuille du bulletin porte une seule mention « À VÉRIFIER »', () => {

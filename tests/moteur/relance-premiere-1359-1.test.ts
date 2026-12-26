@@ -1,5 +1,5 @@
-// La première relance d'une facture très en retard (1.359.1). Le ton de la dernière relance vient du retard (plus de 45
-// jours), mais « Malgré nos précédents rappels » racontait des rappels qui n'avaient pas eu lieu : le modèle d'origine les
+// La première relance d'une facture très en retard (1.359.1). Depuis le 23/12/2026 le ton proposé suit les messages
+// déjà envoyés (tests/moteur/relances-1293) ; qui choisit lui-même la dernière relance au premier message garde ce filet : « Malgré nos précédents rappels » racontait des rappels qui n'avaient pas eu lieu : le modèle d'origine les
 // tait quand la facture n'a jamais été relancée, et les garde dès qu'elle l'a été. Un modèle réécrit reste celui de la
 // personne, mot pour mot.
 

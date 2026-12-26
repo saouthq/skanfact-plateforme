@@ -105,7 +105,7 @@ describe('sous le doigt', () => {
   }, 120_000);
 
   it('à la tablette debout, une relance se lit entière : le numéro à côté du client, la somme sur sa ligne, « ⋯ » dans la carte', async () => {
-    for (const largeur of [768, 820, 1000]) {
+    for (const largeur of [768, 820, 905, 1000]) {
       const { cx, p } = await t.ouvrir(a, '#/relances', { largeur, hauteur: 1180, doigt: true });
       await p.locator('table.rl-t tbody tr').first().waitFor();
       await t.plusTard(p);
@@ -226,8 +226,8 @@ describe('sous le doigt', () => {
         await p.goBack();
         await p.locator('#scanner-photo').waitFor({ state: 'detached', timeout: 10_000 });
       }
-      await p.evaluate(() => { location.hash = '#/doc/dv-1'; });
-      await p.locator('#ed-ajout').waitFor();
+      // (1.390.437) Une adresse posée dans l'instant qui suit « Retour » peut être défaite par lui (GitHub, machine chargée) : on la repose.
+      await expect.poll(async () => { await p.evaluate(() => { if (location.hash !== '#/doc/dv-1') location.hash = '#/doc/dv-1'; }); return p.locator('#ed-ajout').isVisible(); }, { timeout: 40_000, interval: 1000 }).toBe(true);
       expect(await p.locator('#ed-scanner').isVisible(), ou).toBe(voit);
       expect(erreurs, ou).toEqual([]);
       await cx.close();
@@ -292,8 +292,11 @@ describe('sous le doigt', () => {
 
   it('au téléphone, la page s\'efface sous le grand bouton de la paie, et le guide met son bouton sous la phrase', async () => {
     const { cx, p } = await t.ouvrir(a, '#/paie', PETIT);
-    await p.locator('#p-head .actions .btn-primary, .pm #ptj-valider.btn-primary').first().waitFor();
+    // Une petite équipe s'ouvre sur « Le mois » : le grand bouton est celui du jour.
+    await p.locator('#p-tabs [data-tab="pointage"]').waitFor();
     await t.plusTard(p);
+    await p.locator('#p-tabs [data-tab="pointage"]').tap();
+    await p.locator('.pm #ptj-valider.btn-primary').first().waitFor();
     const fondu = await p.evaluate(() => { const s = getComputedStyle(document.querySelector('#view') as Element, '::after'), b = [...document.querySelectorAll<HTMLElement>('#p-head .actions .btn-primary, .pm #ptj-valider.btn-primary')].find((x) => getComputedStyle(x).position === 'fixed'); return { place: s.position, haut: Number(s.height.replace('px', '')), fond: s.backgroundImage, sous: Number(s.zIndex) < Number(b ? getComputedStyle(b).zIndex : 0), bouton: b ? innerHeight - b.getBoundingClientRect().top : 0 }; });
     expect(fondu.place).toBe('fixed');
     expect(fondu.fond).toContain('linear-gradient');
@@ -307,5 +310,31 @@ describe('sous le doigt', () => {
     expect(b.haut).toBeGreaterThanOrEqual(txt.bas - 1);
     expect(b.droite).toBeLessThanOrEqual(l.droite + 1);
     await cx.close();
+  }, 120_000);
+
+  // Une facture de plus chez le premier client : la page se range par client (décision du 23/12/2026). En dernier : elle change la liste.
+  it('à la tablette, « Par client » garde ses trois gestes dans la carte, et la somme sur sa ligne', async () => {
+    const [id, name] = CLIENTS[0];
+    await t.emettre(a, { id: 'f-9', type: 'facture', date: jour(-50), dueDate: jour(-20), clientId: id, lines: [{ label: 'Ciment', qty: 1, unitPrice: 238, vatRate: 0 }] }, { id, name }, '238.000');
+    for (const largeur of [768, 820, 1000]) {
+      const { cx, p } = await t.ouvrir(a, '#/relances', { largeur, hauteur: 1180, doigt: true });
+      await p.locator('table.rl-clients tbody tr').first().waitFor();
+      await t.plusTard(p);
+      const l = await p.evaluate(() => [...document.querySelectorAll<HTMLTableRowElement>('table.rl-clients tbody tr')].map((tr) => {
+        const cadre = (tr.closest('table')?.parentElement as HTMLElement).getBoundingClientRect(), somme = tr.cells[2] as HTMLElement, r = document.createRange(); r.selectNodeContents(somme);
+        const g = [...tr.querySelectorAll<HTMLElement>('td:last-child button')].map((b) => b.getBoundingClientRect());
+        return { gestes: g.length, sort: Math.max(...g.map((x) => x.right)) - cadre.right, somme: new Set([...r.getClientRects()].map((y) => Math.round(y.top))).size, client: (tr.cells[0] as HTMLElement).getBoundingClientRect().width, couvre: (tr.querySelector('td strong') as HTMLElement).getBoundingClientRect().right - (tr.cells[1] as HTMLElement).getBoundingClientRect().left, grand: tr.getBoundingClientRect().height };
+      }));
+      await photo(p, `doigt-relances-clients-${largeur}`);
+      expect(l.length, `${largeur}`).toBe(2);
+      for (const x of l) {
+        expect([x.gestes, x.somme], `${largeur}`).toEqual([3, 1]);
+        expect(x.sort, `${largeur}`).toBeLessThanOrEqual(0);
+        expect(x.client, `${largeur}`).toBeGreaterThan(180);
+        expect(x.couvre, `${largeur}`).toBeLessThanOrEqual(1);
+        expect(x.grand, `${largeur}`).toBeLessThan(155);
+      }
+      await cx.close();
+    }
   }, 120_000);
 });

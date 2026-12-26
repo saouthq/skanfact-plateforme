@@ -150,7 +150,7 @@ describe('la fiche d\'un client, telle que la maquette', () => {
     expect(await titre()).toBe(`Accueil Clients École Les Pins ÉP École Les Pins En retard Tunis · client depuis ${MOIS[Number(jour(-49).slice(5, 7)) - 1]} ${jour(-49).slice(0, 4)} · te doit 1 012,155 DT dont 1 012,155 DT en retard`);
     expect(await principal()).toEqual(['Lui envoyer son relevé · 2 en retard']);
     expect(await bandeaux()).toEqual([
-      `1 012,155 DT en retard depuis 45 jours — ${numero('f2')} échue le ${jj(jour(-45))} · jamais relancée. La prochaine est au niveau « Relance ». Voir ses relances`,
+      `1 012,155 DT en retard depuis 45 jours — ${numero('f2')} échue le ${jj(jour(-45))} · jamais relancée. La prochaine est au niveau « Rappel ». Voir ses relances`,
       'Son matricule fiscal manque — le brouillon s\'écrit sans lui ; à l\'émission, El Fatoora le demandera. Pour un particulier, c\'est son numéro de CIN. Compléter la fiche']);
     expect(await onglets()).toEqual(['Documents 2', 'Paiements', 'Relances 2', 'Affaires et contrats', 'Matériel installé']);
     expect((await droite())[0]).toContain('E-mail à renseigner pour lui envoyer ses pièces et ses relances');
@@ -164,12 +164,12 @@ describe('la fiche d\'un client, telle que la maquette', () => {
     await ouvrir('c-mahdia');
     expect(await titre()).toContain('Pâtisserie Mahdia En sa faveur Mahdia');
     expect(await titre()).toContain('· 62,615 DT en sa faveur');
-    expect(await bandeaux()).toEqual([`62,615 DT payés en trop sur ${numero('f5')} — son compte le déduit déjà de ce qu'il te doit. Rends-les-lui depuis la facture, ou laisse-les à déduire de sa prochaine (À VÉRIFIER avec ton comptable). Ouvrir ${numero('f5')}`]);
+    expect(await bandeaux()).toEqual([`62,615 DT payés en trop sur ${numero('f5')} — son compte le déduit déjà de ce qu'il te doit. Rends-les-lui depuis la facture, ou laisse-les à déduire de sa prochaine. Ouvrir ${numero('f5')}`]);
     expect(await onglet('paiements')).toContain(`${numero('f5')} Maintenance 5 Virement VIR-9 400,000 DT`);
     await p.locator('#view .cf-bandeaux').getByRole('button', { name: `Ouvrir ${numero('f5')}` }).click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/doc/f5');
     await ouvrir('c-lyon');
-    expect(await bandeaux()).toEqual(['Client à l\'étranger : ses pièces sont en EUR et en anglais — ce qu\'il doit se lit ici converti en DT. La mention qui justifie l\'exonération et le timbre d\'une facture à l\'export : À VÉRIFIER avec ton comptable.']);
+    expect(await bandeaux()).toEqual(['Client à l\'étranger : ses pièces sont en EUR et en anglais — ce qu\'il doit se lit ici converti en DT.']);
     expect((await droite())[0]).toContain('MF / CIN sans matricule tunisien');
 
     // 4. L'huilerie n'a rien : « Nouveau », la prochaine pièce ; on l'archive, elle sort de la liste, puis revient.

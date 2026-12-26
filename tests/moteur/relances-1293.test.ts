@@ -1,6 +1,6 @@
 // 1.293.0 — Les relances jouées comme une gérante (Bâtiments Ezzahra doit trois factures, l'Hôtel Le Golfe une, Mme
 // Trabelsi promet un chèque) : une facture relancée attend sa réponse une semaine hors de « À relancer » et revient seule ;
-// un client qui doit plusieurs factures reçoit UN message qui les nomme toutes, au ton du plus grand retard, et ce message
+// un client qui doit plusieurs factures reçoit UN message qui les nomme toutes, et ce message
 // ne parle de « précédentes relances » que s'il y en a eu.
 import { describe, expect, it } from 'vitest';
 import { ecranDeLaPlateforme } from './v10.ts';
@@ -40,13 +40,28 @@ describe('relances 1.293.0', () => {
     expect(t.detail).toContain('1 relancée cette semaine, en attente de réponse');
   });
 
-  it('par client : un groupe par client, le plus grand retard et son ton, le reste dû total', () => {
-    const d = base([fac('a', 'c1', '2026-09-07', 720), fac('b', 'c1', '2026-10-07', 3480.5), fac('e', 'c1', '2026-10-27', 1250), fac('c', 'c2', '2026-10-17', 5584)]);
+  // (Skander, 23/12/2026) Le ton suit les messages DÉJÀ envoyés, plus le retard seul (1.359.1) ; le plus gros montant d'abord.
+  it('le ton monte d\'un cran à chaque message, sans dépasser le retard ; jamais « Dernière relance » à qui n\'a jamais été relancé', () => {
+    const r = (...niveaux: number[]) => niveaux.map((level) => ({ date: '2026-10-01', level }));
+    expect([C.tonRelance(200, []), C.tonRelance(200, undefined), C.tonRelance(200, r(1)), C.tonRelance(200, r(1, 2)), C.tonRelance(200, r(1, 2, 3, 3))]).toEqual([1, 1, 2, 3, 3]);
+    // Le retard reste le plafond : dix jours de retard, même après trois messages, c'est un rappel ; trente, une relance.
+    expect([C.tonRelance(10, r(1, 1, 1)), C.tonRelance(30, r(1, 1, 1)), C.tonRelance(46, r(1, 1, 1))]).toEqual([1, 2, 3]);
+    // Il ne redescend pas : une dernière relance déjà partie (l'ancienne règle, ou un choix) n'est pas suivie d'un message plus doux.
+    expect(C.tonRelance(200, r(3))).toBe(3);
+    const d = base([fac('a', 'c1', '2026-06-01', 720), fac('b', 'c2', '2026-06-01', 100, { reminders: r(1) })]);
+    expect(C.overdueInvoices(d, co, T).map((x: Obj) => [x.doc.id, x.level])).toEqual([['a', 1], ['b', 2]]);
+    const avant = C.relancesAvant({ ventesAvant: [{ id: 'v', number: 'F-1', clientId: 'c1', date: '2025-01-01', dueDate: '2025-02-01', reste: 50 }] }, T);
+    expect(avant.map((x: Obj) => x.level)).toEqual([1]);
+  });
+
+  it('par client : un groupe par client, le plus gros montant d\'abord, son plus grand retard et son ton', () => {
+    const d = base([fac('a', 'c1', '2026-09-07', 720, { reminders: [{ date: '2026-10-01', level: 1 }] }), fac('b', 'c1', '2026-10-07', 3480.5), fac('e', 'c1', '2026-10-27', 1250), fac('c', 'c2', '2026-10-17', 5584)]);
     const g = C.relancesParClient(C.overdueInvoices(d, co, T).filter(C.aRelancer), co);
     expect(g.map((x: Obj) => [x.clientId, x.factures.map((f: Obj) => f.doc.id), x.retard, x.level, x.reste])).toEqual([
       // 720 × 1,19 = 856,800 ; 3 480,500 × 1,19 = 4 141,795 ; 1 250 × 1,19 = 1 487,500 : 6 486,095 DT.
-      ['c1', ['a', 'b', 'e'], 60, 3, 6486.095],
-      ['c2', ['c'], 20, 2, 6644.96],
+      ['c2', ['c'], 20, 1, 6644.96],
+      // Un rappel est déjà parti pour la plus ancienne : le message commun passe au ton d'après, le plus avancé des trois.
+      ['c1', ['a', 'b', 'e'], 60, 2, 6486.095],
     ]);
   });
 

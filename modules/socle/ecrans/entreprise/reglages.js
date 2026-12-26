@@ -107,7 +107,7 @@
     switch (id) {
       case 'entreprise': return manque.length ? { t: `Il manque ${manque.length > 1 ? pl(manque.length, 'information') : manque[0]}`, att: true } : { t: [c.name, c.matricule ? 'MF ' + c.matricule : ''].filter(Boolean).join(' · ') };
       case 'modele': return { t: `${(REG_MODELES.find(m => m[0] === (c.modeleFacture || 'moderne')) || REG_MODELES[1])[1]} · ${regAccentNom(c.accentColor || C.DEFAULT_COMPANY.accentColor)} · ${c.logo ? 'logo ajouté' : 'sans logo'}`, att: !c.logo };
-      case 'regles': return { t: `Timbre ${C.money(Number(c.stampFee) || 0, cur)} · paiement à ${pl(C.delaiJours(c.paymentTermsDays, 30), 'jour')} · prochaine ${C.etatNumerotation(data, 'facture', C.today().slice(0, 4)).prochaine}` };
+      case 'regles': return { t: `Timbre ${C.money(Number(c.stampFee) || 0, cur)} · paiement à ${pl(C.delaiJours(c.paymentTermsDays, 30), 'jour')} · prochaine ${C.etatNumerotation(data, 'facture', C.today().slice(0, 4)).prochaine.replace(/-/g, '-\u2060')}` }; // un numéro ne se coupe pas en deux lignes
       case 'efacture': return c.efacture ? { t: 'Soumise : signature DigiGo, puis envoi à la TTN' } : { t: 'Pas soumise pour l\'instant' };
       case 'caisse': return { t: `Ticket ${Number(c.caisseLargeur) === 58 ? 58 : 80} mm${c.caisseTimbre ? ' · timbre sur le ticket' : ''}` };
       case 'emails': return { t: '9 modèles de messages · en français et en anglais' };
@@ -148,7 +148,7 @@
   const rgSuff = (input, suffixe) => suffixe ? `<div class="suff">${input}<span>${suffixe}</span></div>` : input;
   // Un interrupteur qui reste une case à cocher (le formulaire la lit comme avant) : le rôle « switch » le dit au lecteur
   // d'écran, la forme vient de la feuille.
-  const rgOpt = (o) => `<div class="opt"${o.id ? ` id="${o.id}"` : ''}><div><div class="ot">${o.t}${o.i ? ' ' + o.i : ''}${o.av ? ' <span class="averif">À VÉRIFIER</span>' : ''}</div>${o.d ? `<div class="od">${o.d}</div>` : ''}</div>
+  const rgOpt = (o) => `<div class="opt"${o.id ? ` id="${o.id}"` : ''}><div><div class="ot">${o.t}${o.i ? ' ' + o.i : ''}${o.av ? ' <span class="averif">À VÉRIFIER\u2060</span>' : ''}</div>${o.d ? `<div class="od">${o.d}</div>` : ''}</div>
     <input type="checkbox" class="sw" role="switch"${o.name ? ` name="${o.name}"` : ''}${o.data || ''} aria-label="${h(o.aria || o.t.replace(/<[^>]+>/g, ''))}"${o.on ? ' checked' : ''}${o.dis ? ' disabled' : ''}></div>`;
   // Des tuiles (un choix parmi quelques-uns) : de vrais boutons radio, que le formulaire lit comme avant.
   const rgTuiles = (name, choix, val, o) => `<div class="tuiles${(o && o.cl) ? ' ' + o.cl : ''}" role="radiogroup" data-rg-radios="${name}"${(o && o.min) ? ` style="grid-template-columns:repeat(auto-fit,minmax(min(${o.min}px,100%),1fr))"` : ''}>${choix.map(x => `<label class="tuile"><input type="radio" class="rg-radio" name="${name}" value="${h(x.v)}"${String(x.v) === String(val) ? ' checked' : ''}${(o && o.dis) ? ' disabled' : ''}>${x.ill ? `<div class="ill ${x.illc || ''}">${x.ill}</div>` : ''}<b>${x.t}</b>${x.s ? `<small>${x.s}</small>` : ''}</label>`).join('')}</div>`;
@@ -160,7 +160,7 @@
     const p = SETTINGS_PANNEAUX[id] || { titre: id, mots: '' };
     return `<div class="panel" id="${id}" data-mots="${h(p.mots)}"><div class="carte-tete"><div><h2>${h(p.titre)}${extra ? ' ' + extra : ''}</h2>${cd ? `<p class="cd">${cd}</p>` : ''}</div>${droite || ''}</div>`;
   };
-  const RG_AVERIF = '<span class="averif">À VÉRIFIER</span>';
+  const RG_AVERIF = '<span class="averif">À VÉRIFIER\u2060</span>';
   const FEUILLE_REGLAGES = '../plateforme/reglages.css';
 
   // L'aperçu d'une pièce pour le modèle : la prochaine facture (ou le prochain devis), avec ses vrais numéros, tes
@@ -321,7 +321,7 @@
               : `<input type="number" class="num num-derniere" data-num="${type}" data-nom="${nom}" data-avant="${e.derniere || ''}" value="${e.derniere || ''}" min="0" step="1" placeholder="aucune" aria-label="${({ facture: 'Dernière facture émise', avoir: 'Dernier avoir émis', devis: 'Dernier devis émis' })[type]} en ${e.annee}">`}</td>
               <td><span class="mono" data-num-prochaine="${type}">${h(e.prochaine)}</span>${e.verrouillee ? ' <span class="pas">tenue par SkanFact</span>' : ''}</td></tr>`;
           }).join('')}</tbody></table>
-          <p class="aide-l">Une facture et un avoir reçoivent leur numéro à l'émission ; leur série d'une année reste continue — <em>À VÉRIFIER avec ton comptable</em>. Une fois une facture de l'année numérotée ici, sa suite ne se change plus.</p></div>
+          <p class="aide-l">Une facture et un avoir reçoivent leur numéro à l'émission ; leur série d'une année reste continue — <em>À VÉRIFIER\u2060 avec ton comptable</em>. Une fois une facture de l'année numérotée ici, sa suite ne se change plus.</p></div>
       ${rgCarte('p-avance', '', 'Pour une équipe, ou des clients à l\'étranger. Rien à changer pour une petite boutique.')}
         ${rgRepli('rg-regles-av', 'Devise, seuil de retenue, accords du propriétaire', 'Ouvre si tu factures en devises, ou si une équipe vend pour toi', `<div class="grid-2">
           ${/* La devise : une liste fermée (decimalsFor ne reconnaît que les sept codes). */''}
@@ -354,7 +354,7 @@
   function regPageEfacture(c) {
     return `<div class="panel" id="rg-ef-etapes"><div class="carte-tete"><div><h2>Trois étapes, et tes factures partent seules</h2><div class="cd">À l'émission, SkanFact écrit le fichier TEIF ; tu signes avec DigiGo ; la pièce part à la TTN avec le compte El Fatoora de l'entreprise.</div></div></div><div id="rg-ef-liste">${regEtapesEf(c)}</div></div>
       ${rgCarte('p-efacture', `${info('set.efacture')} ${RG_AVERIF}`, 'Soumise, ton entreprise n\'émet pas une pièce dont le fichier serait refusé : SkanFact le dit avant de prendre le numéro, avec le bouton qui corrige.')}
-        ${rgOpt({ t: 'Mon entreprise est soumise à la facture électronique', d: 'SkanFact écrit le fichier TEIF de chaque facture et de chaque avoir à l\'émission. Chaque pièce émise se signe avec DigiGo (« Signer (DigiGo)… », dans son menu « Plus ») ; signée, elle part d\'elle-même à la TTN, avec le compte El Fatoora de l\'entreprise. Qui est soumis, et depuis quand : À VÉRIFIER avec ton comptable (loi de finances 2026, art. 53).', name: 'efacture', on: !!c.efacture })}
+        ${rgOpt({ t: 'Mon entreprise est soumise à la facture électronique', d: 'SkanFact écrit le fichier TEIF de chaque facture et de chaque avoir à l\'émission. Chaque pièce émise se signe avec DigiGo (« Signer (DigiGo)… », dans son menu « Plus ») ; signée, elle part d\'elle-même à la TTN, avec le compte El Fatoora de l\'entreprise. Qui est soumis, et depuis quand : À VÉRIFIER\u2060 avec ton comptable (loi de finances 2026, art. 53).', name: 'efacture', on: !!c.efacture })}
       </div>
       <div class="panel rg-pont" id="rg-ef-comptes"><div class="carte-tete"><div><h2>Le signataire et le compte El Fatoora</h2><div class="cd">Posés par le propriétaire ou un administrateur ; le mot de passe est scellé par le serveur.</div></div></div>
         <div id="signataire-panel"></div><div id="ttn-panel"></div></div>`;
@@ -948,7 +948,7 @@
       if (e.target.checked) { $('#rg-col-refus').innerHTML = ''; return; }
       // Un refus dit quoi, pourquoi, et le bouton qui débloque ; la case revient où elle était.
       e.target.checked = true;
-      $('#rg-col-refus').innerHTML = `<div class="refus" role="alert">${rgIc('refus', 20)}<div><b>Refusé : la colonne TVA reste sur tes factures.</b><p>Pourquoi : ton entreprise est au régime réel, chaque ligne doit dire son taux (<em>À VÉRIFIER avec ton comptable</em>).</p></div><div class="rg-act"><button type="button" class="btn btn-sm" data-vers-champ="p-regime">Voir mon régime fiscal</button><button type="button" class="btn btn-sm btn-ghost" id="rg-col-ok">Compris</button></div></div>`;
+      $('#rg-col-refus').innerHTML = `<div class="refus" role="alert">${rgIc('refus', 20)}<div><b>Refusé : la colonne TVA reste sur tes factures.</b><p>Pourquoi : ton entreprise est au régime réel, chaque ligne doit dire son taux (<em>À VÉRIFIER\u2060 avec ton comptable</em>).</p></div><div class="rg-act"><button type="button" class="btn btn-sm" data-vers-champ="p-regime">Voir mon régime fiscal</button><button type="button" class="btn btn-sm btn-ghost" id="rg-col-ok">Compris</button></div></div>`;
       $('#rg-col-refus [data-vers-champ]').onclick = () => { $('#rg-col-refus').innerHTML = ''; amenerChamp('p-regime'); };
       $('#rg-col-ok').onclick = () => { $('#rg-col-refus').innerHTML = ''; };
     };

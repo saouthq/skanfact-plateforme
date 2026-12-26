@@ -22,7 +22,7 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 // Le jeu d'exemple est le code de la v10 que servent les écrans (web/public/v10), chargé une fois : le même exemple
 // qu'à l'écran, au même jour, aux mêmes montants (un tirage fixe : demo.js).
-type Demo = { buildDemoData: (societe: unknown, jour: string) => Record<string, unknown> };
+type Demo = { buildDemoData: (societe: unknown, jour: string, regles: { seuilRetenue: (jour: string) => number }) => Record<string, unknown> };
 let demo: Demo | null = null;
 function jeuDExemple(): Demo {
   if (demo) return demo;
@@ -92,7 +92,13 @@ export async function verserExemple(tx: Transaction, entreprise: string, utilisa
   const rangSuivant = (collection: string) => { const r = (rangs.get(collection) ?? -1) + 1; rangs.set(collection, r); return r; };
   // L'exemple garde ce que l'entreprise a déjà (son nom) et emprunte le reste (demo.js) : la fiche lue ici.
   const societe = decoder(objets.find((o) => o.collection === '_racine' && o.cle === 'company')?.contenu ?? {});
-  const d = jeuDExemple().buildDemoData(societe, jour);
+  // Le seuil de la retenue, période par période (la règle de l'entreprise avant la commune, comme `socle.regle`) : l'exemple
+  // date ses factures sur cinq ans, et règle chacune du montant que le serveur lui demandera à SON jour.
+  const seuils = (await tx.query(`select valeur::text valeur, debut::text debut, fin::text fin from (
+      select valeur, debut, fin, 0 ordre from socle.regle_entreprise where entreprise = $1 and code = 'retenue.seuil'
+      union all select valeur, debut, fin, 1 from socle.regle_fiscale where code = 'retenue.seuil') r order by ordre, debut`, [entreprise])).rows as { valeur: string; debut: string; fin: string | null }[];
+  const seuilRetenue = (j: string) => Number(seuils.find((r) => j >= r.debut && (!r.fin || j <= r.fin))?.valeur ?? 0) / 1000;
+  const d = jeuDExemple().buildDemoData(societe, jour, { seuilRetenue });
 
   const parties: Record<'base' | 'ventes' | 'achats' | 'paie' | 'fin', Changement[]> = { base: [], ventes: [], achats: [], paie: [], fin: [] };
   const ecrire = (partie: keyof typeof parties, collection: string, cle: string, contenu: unknown) => {

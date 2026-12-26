@@ -140,14 +140,14 @@ describe('les relances 1.321.0 : une facture contestée ne se relance plus, et l
     // A. Deux factures en retard ; Nadia note que Bâtiments Ezzahra conteste la sienne : elle sort de « À relancer » et se
     // range dans « Contestées par le client », avec ce que dit le client.
     await ouvrirRelances();
-    expect(await p.locator('[data-relancer="f1"]').count()).toBe(1);
+    expect(await p.locator('[data-relancer="f1"][data-par="email"]').count()).toBe(1);
     await conteste('Il dit n\'avoir reçu que 8 cabines sur 10');
-    await expect.poll(() => p.locator('[data-relancer="f1"]').count()).toBe(0);
-    expect(await p.locator('[data-relancer="f2"]').count()).toBe(1);
+    await expect.poll(() => p.locator('[data-relancer="f1"][data-par="email"]').count()).toBe(0);
+    expect(await p.locator('[data-relancer="f2"][data-par="email"]').count()).toBe(1);
     expect((await p.locator('#litiges-t tbody tr').allInnerTexts()).map(net))
       .toEqual([`${n1} Bâtiments Ezzahra ${retardDe('2025-10-01')} jours 1 976,000 DT Il dit n'avoir reçu que 8 cabines sur 10 depuis le ${auj.split('-').reverse().join('/')} Le litige est réglé`]);
     // La tuile des retards anciens compte la contestée (c'est un retard) sans lui promettre une relance.
-    expect(net(await p.locator('#rel-resume').innerText())).toContain('Plus de 45 jours 2 au ton « Dernière relance » · dont 1 contestée');
+    expect(net(await p.locator('#rel-resume').innerText())).toContain('Plus de 45 jours 2 les plus anciennes, à appeler · dont 1 contestée');
     // L'état pour la comptable : les deux factures, la contestée dite.
     expect(net(await p.locator('#ei-resume').innerText())).toBe('2 factures en retard, 2 977,195 DT, dont 1 contestée par le client. À la clôture, ton comptable juge s\'il faut une '
       + 'provision pour ce qui risque de ne pas être payé : envoie-lui où tu en es (relances, litiges).');
@@ -162,7 +162,7 @@ describe('les relances 1.321.0 : une facture contestée ne se relance plus, et l
 
     // B. Le litige réglé, la facture revient aux relances et l'état envoyé n'est plus celui d'aujourd'hui ; renoté, il l'est.
     await p.locator('[data-litige-regle="f1"]').click();
-    await expect.poll(() => p.locator('[data-relancer="f1"]').count()).toBe(1);
+    await expect.poll(() => p.locator('[data-relancer="f1"][data-par="email"]').count()).toBe(1);
     expect(await p.locator('#r-litiges').count()).toBe(0);
     expect(net(await p.locator('#ei-deja').innerText())).toContain('depuis, un paiement, une relance ou un litige l\'a changé. Renvoie-le');
     await conteste('Il dit n\'avoir reçu que 8 cabines sur 10');

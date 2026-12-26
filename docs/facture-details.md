@@ -526,7 +526,8 @@ Essais : `tests/moteur/total-convenu-partout-1390-399`, `tests/moteur/ecart-rend
   Sans client ni ligne, elle dit ce qui manque avant d'ouvrir le choix.
 - Un numéro choisi sur un brouillon est **réservé** : il ne se propose plus ailleurs, mais rien n'a quitté l'entrepôt. L'accueil, la
   page Stock et le contrôle de clôture ne parlent d'écart qu'une fois la pièce émise (`numerosReserves`, `core-2.js`).
-- Un brouillon supprimé, ou « Ne pas la garder », rend ses numéros au stock (`rendreLesSeries`).
+- Un brouillon supprimé, ou « Ne pas la garder », rend ses numéros au stock (`rendreLesSeries`) ; « Annuler » la suppression
+  les lui remet, même passés à la facture d'un bon, sauf ceux qu'une autre pièce a pris entre-temps (`seriesARemettre`, V40DI, V40DJ).
 - (1.390.398) Le numéro suit sa pièce : le client et la date changés jusqu'à l'émission changent les siens. Réservé, il n'est ni au parc
   du client ni sous garantie. La facture tirée d'un bon tient les numéros du bon ; un bon facturé qu'on supprime les lui laisse.
 - (1.390.398) Trop de numéros pour les unités vendues, ou un numéro pas choisi, se disent avant d'émettre et dans la fenêtre d'émission.

@@ -248,7 +248,7 @@
         <table class="mini lu rp-t" id="rp-t"><thead><tr><th>Salarié</th><th class="r">+ par mois</th><th class="r">Mois</th><th class="r">Rappel brut</th></tr></thead><tbody>
           ${L.map(x => { const pm = parMois(x), n = note(x); return `<tr data-rp="${h(x.e.id)}"><td><b>${h(x.e.name)}</b>${n ? `<small>${h(n)}</small>` : ''}${cibles.length > 1 ? `<small>sur ${h(nomMois(ymDe(x.r.cible.year, x.r.cible.month)))}</small>` : ''}</td><td class="r">${pm != null ? h(pm) : '—'}</td><td class="r">${x.r.payes.length}</td><td class="r"><b>${h(C.money(x.r.total, cur))}</b></td></tr>`; }).join('')}
         </tbody><tfoot><tr><td colspan="3"><b>${une ? `Rappel ${/^[aeiouyéè]/i.test(une) ? 'd\'' : 'de '}${h(une)}, brut` : 'Les rappels, brut'}</b></td><td class="r"><b>${h(C.money(total, cur))}</b></td></tr></tfoot></table>
-        <p class="regle">${lfIc('aide', 14)} Le rappel est un salaire : il porte la CNSS et l'impôt du mois qui le reçoit. La façon d'imposer un rappel sur plusieurs mois : À VÉRIFIER avec ton comptable.</p>
+        <p class="regle">${lfIc('aide', 14)} Le rappel est un salaire : il porte la CNSS et l'impôt du mois qui le reçoit. La façon d'imposer un rappel sur plusieurs mois : À VÉRIFIER\u2060 avec ton comptable.</p>
         <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="rp-ok">${lfIc('coche', 15, 2.4)} ${une ? `Mettre le rappel sur ${h(une)}` : `Porter les ${L.length} rappels`}</button></div>`, (root, fermer) => {
         $('#rp-ok', root).onclick = () => { finir(true); fermer(); };
       }, () => finir(false));
@@ -332,7 +332,7 @@
       <div class="pv-actions"><button type="button" class="btn btn-sm" id="pv-rub">${lfIc('plus', 14)} Une autre rubrique…</button><button type="button" class="btn btn-sm" id="pv-coller">${lfIc('importer', 14)} Coller depuis un tableur…</button></div>
       <div id="pv-rub-f" class="pv-sous" hidden><input type="text" id="pv-rub-l" placeholder="Prime de rendement" aria-label="Le nom de la rubrique" maxlength="60"><select id="pv-rub-s" aria-label="Prime ou retenue"><option value="prime">s'ajoute au salaire</option><option value="retenue">se retient du net</option></select><label class="check small"><input type="checkbox" id="pv-rub-t" checked> porte la CNSS et l'impôt</label><button type="button" class="btn btn-sm btn-primary" id="pv-rub-ok">Ajouter la colonne</button></div>
       <div id="pv-coller-f" class="pv-sous" hidden><p class="small">Dans ton tableur, une ligne par salarié : son nom (ou son CIN) dans la première colonne, puis une colonne par rubrique, <b>avec la ligne des titres</b>. Copie, puis colle ici.</p><textarea id="pv-coller-t" rows="5" spellcheck="false" placeholder="Salarié&#9;Prime exceptionnelle&#9;Retenue diverse&#10;Mourad Trabelsi&#9;150,000&#9;&#10;Nadia Ben Salah&#9;&#9;20,000"></textarea><p class="small" id="pv-coller-r" role="status" aria-live="polite"></p><button type="button" class="btn btn-sm btn-primary" id="pv-coller-ok" disabled>Mettre dans la grille</button></div>
-      <p class="small muted mt"><em>À VÉRIFIER avec ton comptable : ce que chaque rubrique porte (CNSS, impôt), et ce qui peut se retenir sur un salaire.</em></p>
+      <p class="small muted mt"><em>À VÉRIFIER\u2060 avec ton comptable : ce que chaque rubrique porte (CNSS, impôt), et ce qui peut se retenir sur un salaire.</em></p>
       <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="pv-ok">Enregistrer</button></div></div>`, (root, fermer) => {
       const dessiner = () => {
         $('#pv-t', root).innerHTML = `<thead><tr><th>Salarié</th>${rub.map(r => `<th class="r pv-th"><b>${h(r.label)}</b><small>${r.sorte === 'retenue' ? 'se retient du net' : r.taxable !== false ? 'porte la CNSS et l\'impôt' : 'sans CNSS ni impôt'}</small></th>`).join('')}</tr></thead>
@@ -415,7 +415,7 @@
         ${emps.map(e => `<tr data-al="${h(e.id)}"><td><input type="checkbox" data-al-c="${h(e.id)}" checked aria-label="${h(e.name)}"></td><td><b>${h(e.name)}</b><small class="muted"> ${h(e.position || '')}</small></td><td class="r nw" data-al-av></td><td class="r nw" data-al-ap></td><td class="r nw" data-al-ec></td></tr>`).join('')}
       </tbody><tfoot><tr class="total-row"><td></td><td><b id="al-n"></b></td><td></td><td></td><td class="r nw"><b id="al-tot"></b></td></tr></tfoot></table></div>
       <p class="small warn-text" id="al-refus" role="status" aria-live="polite" hidden></p>
-      <p class="small muted"><em>À VÉRIFIER avec ton comptable : une augmentation de la convention collective peut fixer un minimum par catégorie.</em></p>
+      <p class="small muted"><em>À VÉRIFIER\u2060 avec ton comptable : une augmentation de la convention collective peut fixer un minimum par catégorie.</em></p>
       <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="al-ok" disabled>Augmenter</button></div>`, (root, fermer) => {
       const lire = () => { const v = formValues($('#al', root)); return { sorte: v.sorte || ($('[name=sorte]:checked', root) || {}).value || 'pct', val: Number(v.valeur) || 0, des: v.des || defaut }; };
       const nouveauDe = (e, o) => {
@@ -508,7 +508,7 @@
         $('#cs-des-d', root).textContent = o.des < defaut ? `déjà passé : les mois payés recevront un rappel` : `${mo} le prendra ; ${av} ne bouge pas`;
         const dc = o.brut > 0 ? C.round3(coutDe(o.brut) - coutDe(actuel)) : 0;
         $('#cs-t', root).innerHTML = `<tbody><tr><td>Son coût ${temps ? 'pour un mois complet' : 'par mois'}<small class="muted"> brut et charges</small></td><td class="r">${dc ? `${dc > 0 ? '+' : '−'} ${C.money(Math.abs(dc), cur)} environ` : '<span class="muted">inchangé</span>'}</td></tr>
-          <tr><td>Le minimum de sa catégorie</td><td class="r muted">${o.categorie ? 'à comparer à la grille de ta convention (À VÉRIFIER)' : 'à saisir dans les réglages'}</td></tr></tbody>`;
+          <tr><td>Le minimum de sa catégorie</td><td class="r muted">${o.categorie ? 'à comparer à la grille de ta convention (À VÉRIFIER\u2060)' : 'à saisir dans les réglages'}</td></tr></tbody>`;
       };
       $('#cs', root).oninput = $('#cs', root).onchange = maj; maj();
       const enregistrer = async avenant => {
@@ -552,7 +552,7 @@
     const sans = [manque.includes('iban') && 'payé' + (e0.civilite === 'f' ? 'e' : '') + ' en espèces', manque.includes('cnss') && 'absent' + (e0.civilite === 'f' ? 'e' : '') + ' du fichier CNSS du trimestre'].filter(Boolean);
     modal(`<h2>${h(e0.name || '')} · ce qui manque</h2>${sans.length ? `<p class="sous-f">sans eux : ${h(sans.join(', et '))}</p>` : ''}
       <form id="cf" class="grid-2">
-        ${manque.includes('cnss') ? `<label class="field">${lbl('N° CNSS', 'pay.cnss')}<small class="muted">sur sa carte ; sinon, son immatriculation se demande à la CNSS (À VÉRIFIER : le délai)</small><input type="text" name="cnss" placeholder="10 chiffres" autocomplete="off"></label>` : ''}
+        ${manque.includes('cnss') ? `<label class="field">${lbl('N° CNSS', 'pay.cnss')}<small class="muted">sur sa carte ; sinon, son immatriculation se demande à la CNSS (À VÉRIFIER\u2060 : le délai)</small><input type="text" name="cnss" placeholder="10 chiffres" autocomplete="off"></label>` : ''}
         ${manque.includes('iban') ? `<label class="field">${lbl('RIB', 'pay.iban')}<small class="muted">la clé est contrôlée à la saisie : un RIB faux est refusé</small><input type="text" name="iban" placeholder="20 chiffres" autocomplete="off" inputmode="numeric"><small id="cf-rib" aria-live="polite"></small></label>` : ''}
         ${manque.includes('cin') ? `<label class="field">${lbl('CIN', 'pay.cin')}<small class="muted">8 chiffres, sur sa carte d'identité</small><input type="text" name="cin" placeholder="8 chiffres" autocomplete="off" inputmode="numeric"></label>` : ''}
       </form>
@@ -614,7 +614,7 @@
       <p class="small muted" id="sz-fin" role="status" aria-live="polite"></p>
       ${etat ? `<div class="pa-kv" id="sz-etat"><span>Retenu sur les bulletins</span><b>${C.money(etat.retenu, cur)}</b><span>Versé au créancier</span><b>${C.money(etat.verse, cur)}</b><span>À lui verser</span><b class="${etat.aVerser ? 'warn-text' : ''}">${C.money(etat.aVerser, cur)}</b><span>Reste à retenir</span><b>${C.money(etat.reste, cur)}</b></div>` : ''}
       <p class="small warn-text" id="sz-refus" role="status" aria-live="polite" hidden></p>
-      <p class="regle small">${lfIc('aide', 13, 2)} La part du salaire qui peut être saisie, l'ordre entre une saisie et une avance, et le versement : À VÉRIFIER avec ton comptable. Le jugement se range dans ses documents (onglet « Documents » de sa fiche).</p>
+      <p class="regle small">${lfIc('aide', 13, 2)} La part du salaire qui peut être saisie, l'ordre entre une saisie et une avance, et le versement : À VÉRIFIER\u2060 avec ton comptable. Le jugement se range dans ses documents (onglet « Documents » de sa fiche).</p>
       <div class="modal-actions">${etat && etat.aVerser ? `<button type="button" class="btn" id="sz-verser" style="margin-inline-end:auto">Verser ${h(C.money(etat.aVerser, cur))} au créancier…</button>` : ''}<button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="sz-ok">${saisie ? 'Enregistrer' : `${lfIc('coche', 15, 2.4)} Poser la retenue`}</button></div>`, (root, fermer) => {
       // Combien de mois, et le dernier : dit pendant la saisie, d'après le total et le montant par mois.
       const fin = () => {
@@ -709,7 +709,7 @@
           <div class="vat-line"><span>Charges de l'entreprise ${info('pay.employerCost')}</span><span class="num">${C.money(C.employerChargesOf(c), cur)}</span></div>
           <div class="vat-line"><span><b>Coût par mois</b></span><span class="num"><b>${C.money(c.employerCost, cur)}</b></span></div>
           <div class="vat-line sub-line"><span class="muted">sur un an (12 mois, sans prime)</span><span class="num muted">${C.money(C.round3(c.employerCost * 12), cur)}</span></div></div>
-          <p class="small muted mt">${c.regime ? h(C.libelleRegime(c.regime)) + ' · ' : ''}<em>À VÉRIFIER avec ton comptable</em> : les taux viennent des réglages de la paie ; une prime, un 13e mois ou une convention collective changent ce coût.</p>`;
+          <p class="small muted mt">${c.regime ? h(C.libelleRegime(c.regime)) + ' · ' : ''}<em>À VÉRIFIER\u2060 avec ton comptable</em> : les taux viennent des réglages de la paie ; une prime, un 13e mois ou une convention collective changent ce coût.</p>`;
       };
       $$('#se input, #se select', root).forEach(el => { el.oninput = el.onchange = calc; });
       if ($('#se [name=comme]', root)) $('#se [name=comme]', root).onchange = () => {
@@ -774,7 +774,7 @@
         ${/* (plateforme) 1.74.0 — sa clé se contrôle à la saisie, comme le RIB de la société : il s'imprime sur l'ordre de virement. */''}
         <label class="field"><span class="fl">RIB / IBAN ${info('pay.iban')}<span class="rib-note" aria-live="polite"></span></span><input type="text" name="iban" value="${h(e.iban || '')}" autocomplete="off" spellcheck="false"></label>
         ${/* (plateforme) 1.229.0 — ce que la fiche affichait sans pouvoir l'écrire (l'e-mail des bulletins), et ce que le
-             registre, le contrat et la déclaration annuelle demandent (À VÉRIFIER : la liste exacte). */''}
+             registre, le contrat et la déclaration annuelle demandent (À VÉRIFIER\u2060 : la liste exacte). */''}
         ${/* (1.355.0) Le net s'annonce sous le brut qu'on tape : posé après les Notes, il était hors de la fenêtre pendant la frappe. */''}
         <div class="span-2 annonce-stable" id="ef-hint"></div>
         <div class="span-2 pa-ef-sec">Pour le joindre</div>
@@ -815,9 +815,9 @@
           $('#ef-hint', root).classList.toggle('au-temps', temps);
           { const b = $('#ef-net-b', root); if (b.classList.contains('en-attente') !== temps) { b.classList.toggle('en-attente', temps); b.disabled = temps; if (temps) { $('#ef-net', root).hidden = true; b.setAttribute('aria-expanded', 'false'); } } }
           $('#ef-hint', root).innerHTML = temps
-            ? `<span class="small muted">${sal.taux > 0 ? `Un mois complet (${v.payeAu === 'jour' ? pl(Number(st.workedDays) || 26, 'jour') : `${pct(C.heuresDuMoisDe(st, { ...e, weeklyHours: Number(v.weeklyHours) || 0 }))} heures`}) ferait <b>${C.money(sal.grossSalary, cur)}</b> brut${c.bonuses.length ? ' avant ses primes' : ''} : net d'environ <b>${C.money(c.net, cur)}</b>, coût de <b>${C.money(c.employerCost, cur)}</b>${c.regime ? ` (${h(C.contractLabel(c.contrat).split(' —')[0])} : ${h(C.libelleRegime(c.regime))})` : ''}. ` : ''}Chaque mois, son bulletin compte ses ${v.payeAu === 'jour' ? 'jours' : 'heures'} dans le pointage. Le SMIG n'est pas réglé dans SkanFact : vérifie que ce prix le respecte. <em>À VÉRIFIER avec ton comptable.</em></span>`
+            ? `<span class="small muted">${sal.taux > 0 ? `Un mois complet (${v.payeAu === 'jour' ? pl(Number(st.workedDays) || 26, 'jour') : `${pct(C.heuresDuMoisDe(st, { ...e, weeklyHours: Number(v.weeklyHours) || 0 }))} heures`}) ferait <b>${C.money(sal.grossSalary, cur)}</b> brut${c.bonuses.length ? ' avant ses primes' : ''} : net d'environ <b>${C.money(c.net, cur)}</b>, coût de <b>${C.money(c.employerCost, cur)}</b>${c.regime ? ` (${h(C.contractLabel(c.contrat).split(' —')[0])} : ${h(C.libelleRegime(c.regime))})` : ''}. ` : ''}Chaque mois, son bulletin compte ses ${v.payeAu === 'jour' ? 'jours' : 'heures'} dans le pointage. Le SMIG n'est pas réglé dans SkanFact : vérifie que ce prix le respecte. <em>À VÉRIFIER\u2060 avec ton comptable.</em></span>`
             : Number(v.grossSalary) > 0
-            ? `<span class="small muted">Sur ce brut${c.bonuses.length ? ' et ses primes' : ''} : net d'environ <b>${C.money(c.net, cur)}</b> pour le salarié, coût de <b>${C.money(c.employerCost, cur)}</b> pour l'entreprise${c.regime ? ` — ${h(C.contractLabel(c.contrat).split(' —')[0])} : ${h(C.libelleRegime(c.regime))} (Réglages de la paie)` : ''}. Le SMIG n'est pas réglé dans SkanFact : vérifie que ce brut le respecte. <em>À VÉRIFIER avec ton comptable.</em></span>`
+            ? `<span class="small muted">Sur ce brut${c.bonuses.length ? ' et ses primes' : ''} : net d'environ <b>${C.money(c.net, cur)}</b> pour le salarié, coût de <b>${C.money(c.employerCost, cur)}</b> pour l'entreprise${c.regime ? ` — ${h(C.contractLabel(c.contrat).split(' —')[0])} : ${h(C.libelleRegime(c.regime))} (Réglages de la paie)` : ''}. Le SMIG n'est pas réglé dans SkanFact : vérifie que ce brut le respecte. <em>À VÉRIFIER\u2060 avec ton comptable.</em></span>`
             : '<span class="small muted">Saisis le brut mensuel pour voir le net et le coût employeur.</span>';
         };
         // (plateforme) 1.59.0 — les primes de la fiche. Le tableau ne se redessine qu'à l'ajout ou au retrait
@@ -827,7 +827,7 @@
             ${primes.map((x, i) => `<tr data-i="${i}">
               <td><input type="text" data-p="label" value="${h(x.label || '')}" placeholder="Prime de présence" aria-label="Prime ${i + 1} : libellé"></td>
               <td style="width:110px"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num montant" data-p="amount" value="${h(frChiffre(x.amount || ''))}" placeholder="0,000" aria-label="Prime ${i + 1} : montant du mois (${h(C.normCurrency(company().currency))})"></td>
-              <td style="width:110px"><label class="check small" title="Décochée, la ligne sort de la CNSS, de l’impôt, de la TFP et du FOPROLOS. À VÉRIFIER avec le comptable : ces assiettes ne se recouvrent pas toujours."><input type="checkbox" data-p="taxable" ${x.taxable !== false ? 'checked' : ''}> imposable</label></td>
+              <td style="width:110px"><label class="check small" title="Décochée, la ligne sort de la CNSS, de l’impôt, de la TFP et du FOPROLOS. À VÉRIFIER\u2060 avec le comptable : ces assiettes ne se recouvrent pas toujours."><input type="checkbox" data-p="taxable" ${x.taxable !== false ? 'checked' : ''}> imposable</label></td>
               <td style="width:130px"><label class="check small" title="Au prorata des jours payés du mois : 19,5 jours sur 26 en donnent les 19,5 vingt-sixièmes"><input type="checkbox" data-p="parJour" ${x.parJour ? 'checked' : ''}> au jour</label></td>
               <td class="line-tools"><button type="button" class="btn btn-ghost btn-sm" data-px="${i}" aria-label="Retirer la prime ${i + 1}">✕</button></td></tr>`).join('')}
           </tbody></table>` : '<p class="small muted">Aucune prime chaque mois. Une prime de présence, de transport : pose-la ici une fois, chaque bulletin la reprendra.</p>';
@@ -1013,7 +1013,7 @@
         ${field(lbl('Jours ouvrables', 'pay.workedDays'), 'workedDays', p.workedDays || 26, 'number', 'step="0.5" min="1" max="31" class="num"')}
         ${field(lbl('Absences non payées', 'pay.absent'), 'absentDays', p.absentDays || 0, 'number', 'step="0.5" min="0" class="num"')}</div>
         ${C.pointageEnregistre(data, emp.id, Number(p.year), Number(p.month)) ? `<p class="small muted" id="bf-pointe">Les absences et les heures sup viennent du pointage de ${h(MONTHS_LONG[Number(p.month) - 1])} : corrige-les plutôt dans le pointage, le bulletin suivra.</p>` : ''}
-        ${p.prorata ? `<p class="small muted" id="bf-prorata">Brut proratisé — ${h(p.prorata.motif)} : ${pl(p.prorata.jours, 'jour')} sur ${pct(p.prorata.sur)}, pour un brut de ${C.money(p.prorata.brutFiche, cur)} sur la fiche. <em>À VÉRIFIER avec ton comptable.</em></p>` : ''}`}
+        ${p.prorata ? `<p class="small muted" id="bf-prorata">Brut proratisé — ${h(p.prorata.motif)} : ${pl(p.prorata.jours, 'jour')} sur ${pct(p.prorata.sur)}, pour un brut de ${C.money(p.prorata.brutFiche, cur)} sur la fiche. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>` : ''}`}
         </fieldset>
       </form>
       <section class="bf-s"><div class="bf-s-t"><b>Primes et indemnités</b> ${info('pay.bonus')}<button type="button" class="btn btn-sm btn-ghost" id="add-bon">${lfIc('croix', 13, 2.4)} Prime</button></div><div id="bf-bon"></div></section>
@@ -1055,7 +1055,7 @@
             ${list.map((x, i) => `<tr data-i="${i}">
               <td><input type="text" data-f="label" value="${h(x.label || '')}" placeholder="${kind === 'bon' ? 'Prime de rendement' : 'Avance sur salaire'}">${kind === 'bon' && x.parJour ? `<div class="small muted" data-pj="${i}">au jour : ${pct(x.jours)} j payé${sPl(x.jours)} sur ${pct(x.sur)} · ${C.money(x.mensuel, cur)} pour un mois plein</div>` : ''}</td>
               <td style="width:130px"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-f="amount" value="${h(C.money(Number(x.amount) || 0, null, 3))}" aria-label="Montant (${h(C.normCurrency(company().currency))})"></td>
-              ${kind === 'bon' ? `<td style="width:110px"><label class="check small" title="Décochée, la ligne sort de la CNSS, de l’impôt, de la TFP et du FOPROLOS. À VÉRIFIER avec le comptable : ces assiettes ne se recouvrent pas toujours."><input type="checkbox" data-f="taxable" ${x.taxable !== false ? 'checked' : ''}> imposable</label></td>` : ''}
+              ${kind === 'bon' ? `<td style="width:110px"><label class="check small" title="Décochée, la ligne sort de la CNSS, de l’impôt, de la TFP et du FOPROLOS. À VÉRIFIER\u2060 avec le comptable : ces assiettes ne se recouvrent pas toujours."><input type="checkbox" data-f="taxable" ${x.taxable !== false ? 'checked' : ''}> imposable</label></td>` : ''}
               <td class="line-tools"><button type="button" class="btn btn-ghost btn-sm" data-x="${i}">✕</button></td></tr>`).join('')}
           </tbody></table>` : `<p class="small muted bf-vide">${kind === 'bon' ? 'Aucune prime ce mois-ci.' : 'Aucune retenue ce mois-ci.'}</p>`;
           $$('[data-f]', $(sel, root)).forEach(el => el.oninput = el.onchange = () => {
@@ -1132,7 +1132,7 @@
               ${c.tfp || c.foprolos ? `<div class="vat-line sub-line"><span class="muted">dont TFP ${C.money(c.tfp, cur)} et FOPROLOS ${C.money(c.foprolos, cur)} ${info('pay.tfp')}</span><span class="num muted"></span></div>` : ''}
               <div class="vat-line"><span><b>Coût pour l'entreprise</b></span><span class="num"><b>${C.money(c.employerCost, cur)}</b></span></div>
             </div>
-            <p class="small muted mt">Barème appliqué : CNSS ${pct(c.rates.cnssEmployee)} % salarié / ${pct(c.rates.cnssEmployer)} % employeur, ${c.regime && c.regime.sansIrpp ? 'sans IRPP' : `IRPP progressif sur ${C.money(c.annualTaxable, cur)} imposables à l'année`}. <em>À VÉRIFIER avec ton comptable</em> — ces taux se règlent dans les Réglages de la paie.</p>
+            <p class="small muted mt">Barème appliqué : CNSS ${pct(c.rates.cnssEmployee)} % salarié / ${pct(c.rates.cnssEmployer)} % employeur, ${c.regime && c.regime.sansIrpp ? 'sans IRPP' : `IRPP progressif sur ${C.money(c.annualTaxable, cur)} imposables à l'année`}. <em>À VÉRIFIER\u2060 avec ton comptable</em> — ces taux se règlent dans les Réglages de la paie.</p>
             ${/* H4 — un taux qui s'écarte du barème sans explication se lit comme une erreur de calcul. */''}
             ${c.regime ? `<p class="small mt" id="bf-regime"><b>${h(C.contractLabel(c.contrat).split(' —')[0])}</b> : ${h(C.libelleRegime(c.regime))} — le régime réglé dans Réglages de la paie → Les contrats aux règles particulières.</p>` : ''}`;
         };
@@ -1388,7 +1388,7 @@
         apercuDocument({ titre: `Ordre de virement · salaires ${deNomP(MONTHS_LONG[month - 1])} ${year}`, html,
           fichier: `Ordre_de_virement_salaires_${year}-${String(month).padStart(2, '0')}.pdf`,
           cote: `<div class="pa-doc-i"><b>${pl(L.length, 'bénéficiaire')}</b><span>les salariés cochés, payés par virement à un RIB valable</span></div>
-            <div class="pa-doc-i"><b>À VÉRIFIER</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
+            <div class="pa-doc-i"><b>À VÉRIFIER\u2060</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
       };
       // Le reçu de chaque salarié payé en espèces (coché), à faire signer : l'aperçu, puis « Exporter en PDF ».
       if ($('#ps-recu', root)) $('#ps-recu', root).onclick = () => {
@@ -1399,7 +1399,7 @@
         apercuDocument({ titre: `${L.length > 1 ? 'Reçus' : 'Reçu'} de salaire en espèces · ${MONTHS_LONG[month - 1]} ${year}`, html,
           fichier: `Recu_salaire_especes_${year}-${String(month).padStart(2, '0')}.pdf`,
           cote: `<div class="pa-doc-i"><b>${pl(L.length, 'reçu')}</b><span>un par salarié payé en espèces, à faire signer le jour du paiement</span></div>
-            <div class="pa-doc-i"><b>À VÉRIFIER</b><span>la durée de conservation du reçu, avec ton comptable.</span></div>` });
+            <div class="pa-doc-i"><b>À VÉRIFIER\u2060</b><span>la durée de conservation du reçu, avec ton comptable.</span></div>` });
       };
       $('#ps-payer', root).onclick = async () => {
         const v = formValues($('#ps', root));
@@ -1461,7 +1461,7 @@
         <table class="mini lu"><thead><tr><th>Ce qui est retenu</th><th class="r"></th></tr></thead><tbody>${l('CNSS, sa part', `− ${f(c.cnssEmployee)}`, `${pc((c.rates || {}).cnssEmployee)} % de ${f(c.cnssBase)}, le brut cotisable`)}${l('<i>Salaire imposable</i>', `<i>${f(c.afterCnss)}</i>`, 'brut moins CNSS ; frais professionnels et déductions de famille appliqués par le barème')}${l('Impôt sur le revenu (IRPP)', `− ${f(c.irpp)}`, `barème de l'année · ${h(sit)}`)}${Number(c.css) ? l('Contribution sociale de solidarité', `− ${f(c.css)}`, `${pc((c.rates || {}).solidarity)} %`) : C.phraseCss(c) ? l('Contribution sociale de solidarité', f(0), h(C.phraseCss(c))) : ''}${(c.deductions || []).map(d => l(h(d.label || 'Retenue'), `− ${f(d.amount)}`)).join('')}</tbody><tfoot><tr><td>Net à payer</td><td class="r">${montantU(Number(c.net) || 0, cur)}</td></tr></tfoot></table></div>
       <div class="bul-2"><table class="mini lu"><thead><tr><th>Ce que paie l'entreprise</th><th class="r"></th></tr></thead><tbody>${l('CNSS, sa part', f(c.cnssEmployer), `${pc((c.rates || {}).cnssEmployer)} % de ${f(c.cnssBase)}, le brut cotisable`)}${l('Accident du travail', f(c.accident), `${pc((c.rates || {}).accidentRate)} %`)}${l('TFP · FOPROLOS', f(C.round3((Number(c.tfp) || 0) + (Number(c.foprolos) || 0))), `${pc((c.rates || {}).tfpRate)} % · ${pc((c.rates || {}).foprolosRate)} %`)}</tbody><tfoot><tr><td>Coût total</td><td class="r">${montantU(Number(c.employerCost) || 0, cur)}</td></tr></tfoot></table>
         <table class="mini lu"><thead><tr><th>Depuis janvier</th><th class="r"></th></tr></thead><tbody>${l('Brut', f(ytd.gross), pl(ytd.n, 'mois', 'mois'))}${l('CNSS et impôt retenus', f(ytd.ret))}${l('Net des bulletins', f(ytd.net))}${cg ? l('Congés', `${pct(cg.remaining)} j restants`, `${pct(cg.acquired)} acquis, ${pct(cg.taken)} pris`) : ''}</tbody></table></div>
-      <p class="regle">${lfIc('coche', 13, 2.4)} Calculé avec les taux de tes réglages et le pointage du mois. À garder sans limite de durée ; <em>À VÉRIFIER avec ton comptable : les taux de tes réglages (CNSS, impôt) et les mentions obligatoires du bulletin.</em></p>
+      <p class="regle">${lfIc('coche', 13, 2.4)} Calculé avec les taux de tes réglages et le pointage du mois. À garder sans limite de durée ; <em>À VÉRIFIER\u2060 avec ton comptable : les taux de tes réglages (CNSS, impôt) et les mentions obligatoires du bulletin.</em></p>
       <div class="modal-actions"><button type="button" class="btn" data-close>Fermer</button><button type="button" class="btn" id="bg-doc">${lfIc('oeil', 15)} Le document</button>${gestes.join('')}</div>`, (root, fermer) => {
       $('#bg-doc', root).onclick = () => documentBulletin(slip, done);
       if ($('#bg-mod', root)) $('#bg-mod', root).onclick = () => { fermer(); payslipForm(payslipById(slip.id) || slip, emp, slip.year, slip.month, done); };
@@ -1509,7 +1509,7 @@
       cote: `<div class="bf-resume ad-resume"><span class="bf-net"><small>Net ${v.paidDate ? 'versé' : 'à payer'}</small><b>${C.money(net, cur)}</b></span><span><small>Brut</small><b>${C.money(brut, cur)}</b></span><span><small>Coût pour l'entreprise</small><b>${C.money(Number(c.employerCost) || 0, cur)}</b></span></div>
         <div class="vat-box">${ligne('Salaire brut', brut)}${ligne('− CNSS salarié', c.cnssEmployee, 'minus')}${ligne('− Impôt sur le revenu', c.irpp, 'minus')}${c.css ? ligne('− Solidarité', c.css, 'minus') : ''}${c.otherDeductions ? ligne('− Autres retenues', c.otherDeductions, 'minus') : ''}${ligne('Net', net, 'total ok')}</div>
         <div class="pa-doc-i"><b>${v.paidDate ? 'Payé' : 'Établi'}</b><span>${v.paidDate ? `le ${C.fmtDate(v.paidDate)}` : 'pas encore payé'}${v.remisLe ? ` · remis le ${C.fmtDate(v.remisLe)}` : ''}${v.valideLe ? ` · validé par ton cabinet le ${C.fmtDate(v.valideLe)}` : ''}</span></div>
-        <div class="pa-doc-i"><b>À VÉRIFIER</b><span>les mentions obligatoires du bulletin, avec ton comptable. À garder sans limite de durée.</span></div>` });
+        <div class="pa-doc-i"><b>À VÉRIFIER\u2060</b><span>les mentions obligatoires du bulletin, avec ton comptable. À garder sans limite de durée.</span></div>` });
   }
 
   async function exportPayslip(slip) {
@@ -1653,7 +1653,7 @@
           ${/* (1.249.0) Le certificat lui-même se joint ici (Skander, 02/11 : « il manque pouvoir joindre le certificat médical ») : il
                 se garde dix ans, se retrouve dans les documents du salarié, et sa date de réception se pose seule. */''}
           <div class="lf-pj" id="lf-pj"></div>
-          <p class="small muted">« Payée » : l'entreprise maintient son salaire. « Non payée » : ces jours se retirent du brut, et c'est la CNSS qui l'indemnise sur le certificat. <em>À VÉRIFIER avec ton comptable : ce que prévoit ta convention collective, les jours de carence, et le délai pour transmettre le certificat à la CNSS.</em></p>
+          <p class="small muted">« Payée » : l'entreprise maintient son salaire. « Non payée » : ces jours se retirent du brut, et c'est la CNSS qui l'indemnise sur le certificat. <em>À VÉRIFIER\u2060 avec ton comptable : ce que prévoit ta convention collective, les jours de carence, et le délai pour transmettre le certificat à la CNSS.</em></p>
         </fieldset>
         ${/* (plateforme) 1.226.0 — une demande du salarié : écrite, elle ne compte nulle part avant d'être acceptée. */''}
         <label class="check span-2 lf-demande"><input type="checkbox" name="demande" ${l.statut === 'demande' || demande ? 'checked' : ''}><span><b>C'est une demande du salarié, pas encore acceptée</b><small class="muted">Elle ne touche ni son solde ni son salaire avant ta réponse.</small></span></label>
@@ -1846,7 +1846,7 @@
           compte: { bank: c.bank || company().bank || '', rib: c.rib || company().rib || '' }, lignes: L.map(l => ({ name: l.name, rib: l.rib, net: l.montant })) });
         apercuDocument({ titre: `Ordre de virement · avances ${window.SkanCompta.deMois(`${mois()} ${y}`)}`, html, fichier: `Ordre_de_virement_avances_${y}-${m}.pdf`,
           cote: `<div class="pa-doc-i"><b>${pl(L.length, 'bénéficiaire')}</b><span>les avances payées par virement à un RIB valable</span></div>
-            <div class="pa-doc-i"><b>À VÉRIFIER</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
+            <div class="pa-doc-i"><b>À VÉRIFIER\u2060</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
       };
       if ($('#ae-recu', root)) $('#ae-recu', root).onclick = () => {
         const L = donnees().filter(l => l.mode === 'especes');
@@ -1855,7 +1855,7 @@
         const html = C.recuSalaireEspecesHtml(company(), { year: y, month: m, date: jour(), avance: true, lignes: L.map(l => { const e = employeeById(l.id) || {}; return { name: l.name, cin: e.cin || '', poste: e.position || '', net: l.montant }; }) });
         apercuDocument({ titre: `${L.length > 1 ? 'Reçus' : 'Reçu'} d'avance en espèces · ${mois()} ${y}`, html, fichier: `Recu_avance_especes_${jour()}.pdf`,
           cote: `<div class="pa-doc-i"><b>${pl(L.length, 'reçu')}</b><span>un par salarié payé en espèces, à faire signer le jour où tu lui donnes l'argent</span></div>
-            <div class="pa-doc-i"><b>À VÉRIFIER</b><span>la durée de conservation du reçu, avec ton comptable.</span></div>` });
+            <div class="pa-doc-i"><b>À VÉRIFIER\u2060</b><span>la durée de conservation du reçu, avec ton comptable.</span></div>` });
       };
       $('#ae-ok', root).onclick = () => {
         const v = formValues($('#ae', root));
@@ -1921,7 +1921,7 @@
         <div class="span-2 annonce-stable" id="af2-hint"></div>
       </form>
       ${avertValideHtml('af2-valide')}
-      <p class="regle">${lfIc('aide', 13, 2)} La retenue se pose toute seule sur ses prochains bulletins, jusqu'à la dernière. Au-delà de 30 % de son net, la fenêtre le dit avant d'enregistrer (À VÉRIFIER : la limite légale). Versée par la banque ou la caisse, elle se rapproche ensuite comme un paiement.</p>
+      <p class="regle">${lfIc('aide', 13, 2)} La retenue se pose toute seule sur ses prochains bulletins, jusqu'à la dernière. Au-delà de 30 % de son net, la fenêtre le dit avant d'enregistrer (À VÉRIFIER\u2060 : la limite légale). Versée par la banque ou la caisse, elle se rapproche ensuite comme un paiement.</p>
       <div class="modal-actions">
         ${advance ? '<button class="btn btn-danger" id="del-av" style="margin-inline-end:auto">Supprimer</button>' : ''}
         <button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${lfIc('coche', 15, 2.4)} <span id="af2-ok">${a.kind === 'pret' ? 'Enregistrer le prêt' : 'Enregistrer l\'avance'}</span></button></div>`,
@@ -1942,7 +1942,7 @@
             ? '<span class="small muted">Saisis le montant et la retenue mensuelle pour voir la durée du remboursement.</span>'
             : `<span class="small ${m > net * 0.3 ? 'warn-text' : 'muted'}">Remboursée en <b>${Math.ceil(amt / m)} mois</b> à ${C.money(m, cur)} par bulletin.`
               + (net ? ` Le net habituel de ce salarié est de ${C.money(net, cur)} : la retenue en représente ${pct(Math.round(m / net * 1000) / 10)} %.` : '')
-              + (m > net * 0.3 ? ' C\'est beaucoup — une retenue trop lourde met le salarié en difficulté et se retourne contre toi. <em>À VÉRIFIER : la loi encadre la part du salaire qui peut être saisie.</em>' : '') + '</span>';
+              + (m > net * 0.3 ? ' C\'est beaucoup — une retenue trop lourde met le salarié en difficulté et se retourne contre toi. <em>À VÉRIFIER\u2060 : la loi encadre la part du salaire qui peut être saisie.</em>' : '') + '</span>';
         };
         $('#af2', root).oninput = $('#af2', root).onchange = hint; hint();
         // (1.305.0) Versée à une date de la période que le cabinet a validée : la phrase pendant la saisie. Rouverte sans rien
@@ -2024,8 +2024,8 @@
     ['essai', 'Fin de la période d\'essai'], ['retraite', 'Départ à la retraite'], ['autre', 'Autre motif']];
   const motifSortie = k => (MOTIFS_SORTIE.find(x => x[0] === k) || [])[1] || '';
   // (1.257.0) Ce que chaque motif demande, sous son nom (la maquette, « Un départ ») ; ce qui touche au droit : À VÉRIFIER.
-  const MOTIFS_AIDE = { demission: 'sa lettre, datée ; son préavis (À VÉRIFIER : ta convention)', 'fin-cdd': 'à sa date ; rien à envoyer', licenciement: 'motif, procédure, indemnité : à préparer avec ton comptable (À VÉRIFIER)',
-    commun: 'un accord écrit et signé des deux côtés (À VÉRIFIER)', essai: 'par écrit, avant la fin de l\'essai', retraite: 'la date, les démarches à la CNSS (À VÉRIFIER)', autre: 'écris-le dans la note' };
+  const MOTIFS_AIDE = { demission: 'sa lettre, datée ; son préavis (À VÉRIFIER\u2060 : ta convention)', 'fin-cdd': 'à sa date ; rien à envoyer', licenciement: 'motif, procédure, indemnité : à préparer avec ton comptable (À VÉRIFIER\u2060)',
+    commun: 'un accord écrit et signé des deux côtés (À VÉRIFIER\u2060)', essai: 'par écrit, avant la fin de l\'essai', retraite: 'la date, les démarches à la CNSS (À VÉRIFIER\u2060)', autre: 'écris-le dans la note' };
   // L'ancienneté d'un salarié à une date, en années et mois (un jour de calendrier, jamais un instant).
   const ancienneteDe = (e, iso) => {
     if (!e.hireDate || !iso || iso < e.hireDate) return '';
@@ -2040,7 +2040,7 @@
     if (!e || !e.trialEnd) return;
     const fini = e.trialEnd < C.today();
     modal(`<h2>La période d'essai ${deNomP(h(e.name || ''))}</h2>
-      <p class="small muted">Entré${e.civilite === 'f' ? 'e' : ''} le ${e.hireDate ? C.fmtDate(e.hireDate) : '—'} · ${h(e.position || '')} · l'essai ${fini ? 'a fini' : 'finit'} le <b>${C.fmtDate(e.trialEnd)}</b>. À la fin de l'essai, il reste dans son poste, ou il part sans préavis (À VÉRIFIER avec ton comptable : la durée, le renouvellement, ta convention).</p>
+      <p class="small muted">Entré${e.civilite === 'f' ? 'e' : ''} le ${e.hireDate ? C.fmtDate(e.hireDate) : '—'} · ${h(e.position || '')} · l'essai ${fini ? 'a fini' : 'finit'} le <b>${C.fmtDate(e.trialEnd)}</b>. À la fin de l'essai, il reste dans son poste, ou il part sans préavis (À VÉRIFIER\u2060 avec ton comptable : la durée, le renouvellement, ta convention).</p>
       <div class="pa-choix" id="fe">
         <button type="button" class="pa-choix-l" id="fe-ok"><span>${lfIc('coche', 18)}</span><span><b>Le confirmer dans son poste</b><small>la date se note sur sa fiche ; le courrier de confirmation s'ouvre, prêt à signer</small></span></button>
         <button type="button" class="pa-choix-l" id="fe-sortie"><span>${lfIc('retour', 18)}</span><span><b>Préparer sa sortie</b><small>fin de la période d'essai : son dernier jour, son dernier bulletin, ses documents</small></span></button>
@@ -2077,7 +2077,7 @@
         <p class="small span-2" id="so-anc"></p>
       </form>
       <div id="so-bul"></div>
-      <p class="small muted" id="so-regles">${preavis ? `Préavis de tes réglages : <b>${pct(preavis)} jours</b> ; la date de notification propose le dernier jour.` : 'Aucun préavis réglé : <button type="button" class="lien" id="so-reg">le régler</button>.'} ${Number(stS.indemniteJoursParAn) > 0 ? `Un licenciement compte ${pct(stS.indemniteJoursParAn)} jours de salaire par année d'ancienneté (tes réglages).` : 'L\'indemnité de licenciement n\'est pas réglée.'} <em>À VÉRIFIER avec ton comptable : le Code du travail et ta convention collective.</em></p>
+      <p class="small muted" id="so-regles">${preavis ? `Préavis de tes réglages : <b>${pct(preavis)} jours</b> ; la date de notification propose le dernier jour.` : 'Aucun préavis réglé : <button type="button" class="lien" id="so-reg">le régler</button>.'} ${Number(stS.indemniteJoursParAn) > 0 ? `Un licenciement compte ${pct(stS.indemniteJoursParAn)} jours de salaire par année d'ancienneté (tes réglages).` : 'L\'indemnité de licenciement n\'est pas réglée.'} <em>À VÉRIFIER\u2060 avec ton comptable : le Code du travail et ta convention collective.</em></p>
       <p class="small warn-text" id="so-refus" role="status" aria-live="polite" hidden></p>
       <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="so-ok">${lfIc('retour', 15)} Préparer son départ</button></div>`, (root, fermer) => {
       // (1.257.0) Ce que le départ ajoute à son dernier bulletin, par le moteur des bulletins (« Son départ » fait le reste).
@@ -2096,10 +2096,10 @@
           : `Ce que son départ ajoute à son bulletin ${deMo}, déjà établi : il est refait à l'enregistrement`;
         $('#so-bul', root).innerHTML = `<div class="sect" id="so-bul-titre">${titreBul}</div>
           <table class="mini lu" id="so-bul-t"><tbody>
-            <tr><td>Congés pas pris : ${pct(ic.jours)} jour${ic.jours > 1 ? 's' : ''}<small class="muted"> · ${C.money(ic.journalier, curS)} par jour (le calcul au jour ou au dixième : À VÉRIFIER)</small></td><td class="r">${C.money(ic.montant, curS)}</td></tr>
+            <tr><td>Congés pas pris : ${pct(ic.jours)} jour${ic.jours > 1 ? 's' : ''}<small class="muted"> · ${C.money(ic.journalier, curS)} par jour (le calcul au jour ou au dixième : À VÉRIFIER\u2060)</small></td><td class="r">${C.money(ic.montant, curS)}</td></tr>
           </tbody></table>
           ${il ? `<div class="sect">Dans son solde de tout compte</div><table class="mini lu" id="so-sol-t"><tbody><tr><td>${h(il.label)}</td><td class="r">${il.jpa > 0 ? C.money(il.montant, curS) : '<span class="muted">non réglée</span>'}</td></tr></tbody></table>` : ''}
-          ${fige && ic.montant > 0 ? `<p class="small warn-text" id="so-bul-fige">Elle part dans son solde de tout compte, sans la CNSS ni l'impôt qu'un bulletin lui aurait retenus : à régulariser avec ton comptable (À VÉRIFIER).</p>` : ''}
+          ${fige && ic.montant > 0 ? `<p class="small warn-text" id="so-bul-fige">Elle part dans son solde de tout compte, sans la CNSS ni l'impôt qu'un bulletin lui aurait retenus : à régulariser avec ton comptable (À VÉRIFIER\u2060).</p>` : ''}
           <p class="small muted">Son salaire du mois, au prorata de ses jours, vient du bulletin lui-même, avec ses primes et ses retenues.${il ? ' L\'indemnité de licenciement ne passe pas par le bulletin : elle se paie avec le solde de tout compte.' : ''}</p>`;
       };
       const anc = () => { const d = formValues($('#so', root)).endDate; $('#so-anc', root).textContent = d && e.hireDate ? `Ancienneté au dernier jour : ${ancienneteDe(e, d)}.` : ''; bulletinDe(); };
@@ -2171,12 +2171,12 @@
           <label class="field">Fin actuelle<input type="text" value="${C.fmtDate(fin)}" readonly tabindex="-1"></label>
           <div id="rc-date">${dateFieldHtml(lbl('Nouvelle fin', 'emp.end'), 'endDate', propose, {})}</div>
           <label class="field">${lbl(`${auT ? `Salaire brut d'une ${auT.payeAu === 'jour' ? 'journée' : 'heure'}` : 'Salaire de base'} (${h(C.normCurrency(cur))})`, 'pay.gross')}<small class="muted rc-aide">inchangé ; une hausse se met dans le même avenant</small><input type="text" inputmode="decimal" data-montant autocomplete="off" name="brut" value="${h(C.money(actuel, null, 3))}" class="num"></label>
-          <div>${dateFieldHtml(`Le lui dire avant le <small class="muted rc-aide">délai de prévenance : À VÉRIFIER</small>`, 'prevenir', C.addMonths(fin, -1) < C.today() ? C.today() : C.addMonths(fin, -1), {})}</div>
+          <div>${dateFieldHtml(`Le lui dire avant le <small class="muted rc-aide">délai de prévenance : À VÉRIFIER\u2060</small>`, 'prevenir', C.addMonths(fin, -1) < C.today() ? C.today() : C.addMonths(fin, -1), {})}</div>
         </div>
         <table class="mini lu rc-t">
           <tr><td>Ses CDD, bout à bout<small id="rc-bout-d"></small></td><td class="num"><b id="rc-bout"></b></td></tr>
-          <tr><td>La durée maximale, renouvellements compris<small>au-delà, le contrat peut devenir un CDI</small></td><td class="num muted">À VÉRIFIER</td></tr>
-          <tr><td>Le motif du CDD<small>les cas permis : À VÉRIFIER</small></td><td><input type="text" name="motif" maxlength="80" placeholder="surcroît d'activité, remplacement…" value="${h(e.cddMotif || '')}"></td></tr>
+          <tr><td>La durée maximale, renouvellements compris<small>au-delà, le contrat peut devenir un CDI</small></td><td class="num muted">À VÉRIFIER\u2060</td></tr>
+          <tr><td>Le motif du CDD<small>les cas permis : À VÉRIFIER\u2060</small></td><td><input type="text" name="motif" maxlength="80" placeholder="surcroît d'activité, remplacement…" value="${h(e.cddMotif || '')}"></td></tr>
         </table>
       </form>
       <p class="small warn-text mt" id="rc-long" role="status" aria-live="polite" hidden></p>
@@ -2196,7 +2196,7 @@
         // (1.248.1) Un CDD qui dépasserait quatre ans au total se dit avant le geste (la limite : À VÉRIFIER).
         const el = $('#rc-long', root), an = e.hireDate && d ? (Date.parse(d) - Date.parse(e.hireDate)) / (365.25 * 864e5) : 0;
         el.hidden = !(cdd && an > 4);
-        el.textContent = el.hidden ? '' : `Avec cette date, ${e.name} serait en CDD depuis ${String(Math.floor(an * 10) / 10).replace('.', ',')} ans : au-delà de quatre ans, le contrat pourrait devoir passer en CDI (À VÉRIFIER avec ton comptable).`;
+        el.textContent = el.hidden ? '' : `Avec cette date, ${e.name} serait en CDD depuis ${String(Math.floor(an * 10) / 10).replace('.', ',')} ans : au-delà de quatre ans, le contrat pourrait devoir passer en CDI (À VÉRIFIER\u2060 avec ton comptable).`;
       };
       $('#rc', root).oninput = $('#rc', root).onchange = maj; maj();
       $('#rc-ok', root).onclick = () => {
@@ -2280,9 +2280,9 @@
       <div class="hf-pret" id="hf-pret"></div>
       <div id="hf-manque"></div>
       <div class="panel" id="hf-solde" hidden><h2>Solde de tout compte (${h(C.normCurrency(company().currency))})</h2>
-        <p class="small muted mb">Ce que tu dois encore au salarié à son départ. Les montants sont à toi : SkanFact propose l'indemnité de congés non pris, calculée sur son dernier salaire, et l'indemnité de licenciement quand le départ en est un (le barème des Réglages). <em>À VÉRIFIER : les indemnités dépendent du motif de la rupture et de la convention collective.</em></p>
+        <p class="small muted mb">Ce que tu dois encore au salarié à son départ. Les montants sont à toi : SkanFact propose l'indemnité de congés non pris, calculée sur son dernier salaire, et l'indemnité de licenciement quand le départ en est un (le barème des Réglages). <em>À VÉRIFIER\u2060 : les indemnités dépendent du motif de la rupture et de la convention collective.</em></p>
         <div id="hf-lines"></div>
-        ${bal.remaining < 0 ? `<p class="small warn-text mt">Il a pris ${pct(-bal.remaining)} jour${sPl(-bal.remaining)} de congé de plus qu'il n'en a acquis : l'indemnité ci-dessus vaut donc zéro. <em>À VÉRIFIER avec ton comptable : ces jours peuvent se retenir sur le solde.</em></p>` : ''}
+        ${bal.remaining < 0 ? `<p class="small warn-text mt">Il a pris ${pct(-bal.remaining)} jour${sPl(-bal.remaining)} de congé de plus qu'il n'en a acquis : l'indemnité ci-dessus vaut donc zéro. <em>À VÉRIFIER\u2060 avec ton comptable : ces jours peuvent se retenir sur le solde.</em></p>` : ''}
         ${(() => {
           // (1.387.39, issue 16, constat 13) « Salaire du mois en cours 0,000 » pour un salarié encore là jusqu'au 16 : son
           // dernier mois se paie sur un BULLETIN (la CNSS et l'impôt s'y retiennent), pas dans le solde, qui est brut. On
@@ -2292,7 +2292,7 @@
           const fait = (data.payslips || []).some(b => b.employeeId === e.id && `${b.year}-${String(b.month).padStart(2, '0')}` === fin);
           return fait ? '' : `<p class="small warn-text mt" id="hf-dernier">Son bulletin de ${h(MONTHS_LONG[Number(fin.slice(5, 7)) - 1])} ${fin.slice(0, 4)} n'est pas encore fait : établis-le (au prorata, jusqu'au ${C.fmtDate(e.endDate)}) depuis la paie du mois. Le salaire de ce mois va sur ce bulletin, pas dans le solde, qui est en brut.</p>`;
         })()}
-        ${resteAvances > 0 ? `<p class="small mt" id="hf-avances">Il reste <b>${C.money(resteAvances, cur)}</b> à rembourser sur ses avances. Ce document ne les retient pas : un bulletin les rembourse, et ce qu'il ne peut pas retenir se règle avec lui. <em>À VÉRIFIER avec ton comptable : ce qui peut se retenir au départ.</em></p>` : ''}
+        ${resteAvances > 0 ? `<p class="small mt" id="hf-avances">Il reste <b>${C.money(resteAvances, cur)}</b> à rembourser sur ses avances. Ce document ne les retient pas : un bulletin les rembourse, et ce qu'il ne peut pas retenir se règle avec lui. <em>À VÉRIFIER\u2060 avec ton comptable : ce qui peut se retenir au départ.</em></p>` : ''}
       </div>
       </div><div class="hf-droite"><div class="hf-zoom" role="group" aria-label="Taille de l'aperçu"><span class="small muted">Aperçu A4</span><button type="button" class="btn btn-sm" data-hf-zoom="page" aria-pressed="true">Page entière</button><button type="button" class="btn btn-sm" data-hf-zoom="largeur" aria-pressed="false">Pleine largeur</button></div>
         <div class="pa-apercu hf-apercu" id="hf-apercu"></div></div></div>
@@ -2470,6 +2470,14 @@
   const pagePaie = () => {
     const cur = company().currency;
     const s = paieState;
+    // (Skander, 23/12/2026) Jusqu'à cinq salariés, quand l'entreprise n'a jamais pointé, la paie s'ouvre sur « Le mois » : qui veut
+    // noter une absence et payer deux personnes lisait « aucune journée validée sur 20 ». Dès qu'on pointe, « Aujourd'hui » revient.
+    const ongletDArrivee = () => {
+      const enPoste = data.employees.filter(e => e.active !== false && !(e.endDate && e.endDate < C.today())).length;
+      const pointe = !!C.payrollSettings(data).pointageRegle || (data.timesheets || []).some(t => t.jours && Object.keys(t.jours).length);
+      return enPoste > 0 && enPoste <= 5 && !pointe ? 'bulletins' : 'pt-jour';
+    };
+    if (!s.tab) s.tab = ongletDArrivee();
     // Le mois s'ouvre là où il y a quelque chose à faire (`C.moisDePaie`) tant qu'on ne l'a pas
     // choisi : figé sur le mois précédent, un premier salarié embauché ce mois-ci n'avait nulle part
     // où recevoir son bulletin (10.12.0).
@@ -2555,7 +2563,10 @@
     // dernier jour. Comme « À régler », l'en-tête les lit avant que les outils du pointage soient posés.
     function ptEnvoye(y, m) { try { return ptVerrouille(ymPt(y, m)); } catch (_) { return false; } }
     function moisFini(y, m) { return C.today() > C.addDays(`${y}-${String(m).padStart(2, '0')}-01`, C.daysInMonth(y, m) - 1); }
-    // Les bulletins du mois en cours se préparent à partir du 25 (16 § 3.7) ; un mois à venir, jamais.
+    // Les bulletins du mois en cours sont le geste proposé à partir du 25 (16 § 3.7). (Skander, 23/12/2026) Avant, ils se préparent
+    // quand même, d'un bouton ordinaire, en disant ce qui peut encore changer ; un mois à venir, jamais.
+    function ceQuiPeutChanger(y, m) { const fin = C.daysInMonth(y, m); return `D'ici le ${fin}, une absence, des heures en plus, une prime, une avance ou un départ change un montant. Les jours qui restent sont comptés présents ; ce qui change ensuite se corrige sur le bulletin tant qu'il n'est pas payé, sinon sur le mois suivant.`; }
+    function moisAVenir(y, m) { return `${y}-${String(m).padStart(2, '0')}` > C.today().slice(0, 7); }
     function avant25(y, m) {
       const auj = C.today(), ym = `${y}-${String(m).padStart(2, '0')}`;
       return ym > auj.slice(0, 7) || (ym === auj.slice(0, 7) && Number(auj.slice(8, 10)) < 25);
@@ -2624,9 +2635,9 @@
             : !miss.length && aApprouver.length ? `<button class="btn btn-primary" id="p-bap">${lfIc('coche', 15, 2.4)} ${aApprouver.length > 1 ? `J'approuve les ${aApprouver.length} bulletins` : 'J’approuve le bulletin'}</button>`
               : miss.length && modeDuMois(y, m) === 'tenue' ? (ptEnvoye(y, m) ? `<button class="btn btn-primary" id="p-prep" disabled title="Ton cabinet te les envoie quand ils sont prêts : tu les approuves alors">${lfIc('comptable', 15)} Ton cabinet prépare ${miss.length > 1 ? `les ${miss.length} bulletins` : 'le bulletin'}</button>`
                 : moisFini(y, m) ? `<button class="btn btn-primary" id="p-envoyer">${lfIc('envoi', 15)} Envoyer d'abord le pointage au cabinet</button>` : '')
-              : miss.length && avant25(y, m) ? ''
-              : miss.length && bloquantsDe(y, m).length ? `<button class="btn btn-primary" id="p-regler">${lfIc('alerte', 15)} Régler d'abord ${pl(bloquantsDe(y, m).length, 'chose')} du pointage</button>`
-              : miss.length ? `<button class="btn btn-primary" id="p-gen">${lfIc('croix', 15, 2.4)} ${miss.length > 1 ? `Établir les ${miss.length} bulletins` : 'Établir le bulletin'}</button>` : '';
+              : miss.length && moisAVenir(y, m) ? ''
+              : miss.length && bloquantsDe(y, m).length ? `<button class="btn${avant25(y, m) ? '' : ' btn-primary'}" id="p-regler">${lfIc('alerte', 15)} Régler d'abord ${pl(bloquantsDe(y, m).length, 'chose')} du pointage</button>`
+              : miss.length ? `<button class="btn${avant25(y, m) ? '' : ' btn-primary'}" id="p-gen">${lfIc('croix', 15, 2.4)} ${miss.length > 1 ? `Établir les ${miss.length} bulletins` : 'Établir le bulletin'}</button>` : '';
         prin = avantPaie ? (s.tab === 'bulletins' ? avantPaie : '')
           : aPayer.length ? `<button class="btn btn-primary" id="p-payer">${lfIc('carte', 15)} Payer les salaires · ${C.money(C.round3(aPayer.reduce((a, x) => a + x.c.net, 0)), cur)}</button>`
             : aRemettre.length ? `<button class="btn btn-primary" id="p-remettre">${lfIc('envoi', 15)} ${aRemettre.length > 1 ? `Remettre les ${aRemettre.length} bulletins` : 'Remettre le bulletin'}</button>` : '';
@@ -2729,7 +2740,7 @@
       const des = C.addMonths(C.today().slice(0, 7) + '-01', 1, 1).slice(0, 7);
       modal(`<h2>Qui fait ta paie ?</h2><p class="small muted">aujourd'hui : ${h((PAIE_MODES.find(x => x[0] === avant) || [])[1] || '')}</p>
         <form id="qf" class="pa-choix">${PAIE_MODES.map(([k, n, d]) => `<label class="pa-choix-l"><input type="radio" name="mode" value="${k}" ${k === avant ? 'checked' : ''}><span><b>${h(n)}</b><small>${h(d)}</small></span></label>`).join('')}</form>
-        <p class="small muted">Le changement vaut à partir de ${h(MONTHS_LONG[Number(des.slice(5, 7)) - 1])} : le mois en cours se finit comme il a commencé. Tes bulletins passés ne bougent pas, et tu peux revenir en arrière. Avec un cabinet, ce que dit ta lettre de mission compte (À VÉRIFIER avec lui).</p>
+        <p class="small muted">Le changement vaut à partir de ${h(MONTHS_LONG[Number(des.slice(5, 7)) - 1])} : le mois en cours se finit comme il a commencé. Tes bulletins passés ne bougent pas, et tu peux revenir en arrière. Avec un cabinet, ce que dit ta lettre de mission compte (À VÉRIFIER\u2060 avec lui).</p>
         <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="qf-ok">${lfIc('coche', 15, 2.4)} <span>Garder ainsi</span></button></div>`, (root, fermer) => {
         // (1.257.0) Le bouton dit ce qu'il fait (la maquette) : « Garder ainsi » tant que rien ne change, « Enregistrer » sinon.
         $('#qf', root).onchange = () => { const m = formValues($('#qf', root)).mode; $('#qf-ok span', root).textContent = m && m !== avant ? 'Enregistrer' : 'Garder ainsi'; };
@@ -2903,11 +2914,11 @@
       const pct = n => `${String(n).replace('.', ',')} %`;
       const dep = depotDeLaDeclaration(id), tenue = paieMode() !== 'sans';
       const sousLigne = r => r.bareme ? `base ${C.money(r.base, cur)}` : r.taux != null ? `${pct(r.taux)} de ${C.money(r.base, cur)}` : '';
-      modal(`<h2>${dmD ? `Ta déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[Number(dmYm[2]) - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[Number(dmYm[2]) - 1])}, la part paie` : 'Déposée et payée'}</h2><p class="small muted">${h(label.charAt(0).toUpperCase() + label.slice(1))} · à payer avant le ${h(C.fmtDate(m.echeance))} (À VÉRIFIER : l'échéance de ton dossier)</p>
+      modal(`<h2>${dmD ? `Ta déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[Number(dmYm[2]) - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[Number(dmYm[2]) - 1])}, la part paie` : 'Déposée et payée'}</h2><p class="small muted">${h(label.charAt(0).toUpperCase() + label.slice(1))} · à payer avant le ${h(C.fmtDate(m.echeance))} (À VÉRIFIER\u2060 : l'échéance de ton dossier)</p>
         ${dmD ? `<table class="mini lu pd-t" id="pd-t"><thead><tr><th>À reporter</th><th class="r">Montant</th></tr></thead><tbody>
           ${dmD.lignes.filter(r => Number(r.montant) > 0).map(r => `<tr><td>${h(r.libelle)}${sousLigne(r) ? `<small>${h(sousLigne(r))}</small>` : ''}</td><td class="r">${h(C.money(r.montant, cur))}</td></tr>`).join('')}
           </tbody><tfoot><tr><td><b>À verser avant le ${h(C.fmtDate(m.echeance))}</b></td><td class="r"><b id="pd-montant">${h(C.money(m.montant, cur))}</b></td></tr></tfoot></table>
-          <p class="regle">${lfIc('aide', 14)} Ces montants vont sur la même déclaration que ta TVA du mois. ${dep ? `Ton cabinet l'a déposée le ${h(C.fmtDate(dep.le))}${dep.reference ? ` (réf. ${h(dep.reference)})` : ''} : il te reste à la payer sur le site des impôts (À VÉRIFIER : la marche à suivre), puis à la marquer payée ici` : tenue ? 'Ton cabinet la dépose avec ta TVA ; tu la paies sur le site des impôts (À VÉRIFIER : la marche à suivre), puis tu la marques ici' : 'Tu la déposes et tu la paies sur le site des impôts (À VÉRIFIER : la marche à suivre), puis tu la marques ici'}, avec sa date et sa référence : la Banque reconnaîtra le paiement.</p>`
+          <p class="regle">${lfIc('aide', 14)} Ces montants vont sur la même déclaration que ta TVA du mois. ${dep ? `Ton cabinet l'a déposée le ${h(C.fmtDate(dep.le))}${dep.reference ? ` (réf. ${h(dep.reference)})` : ''} : il te reste à la payer sur le site des impôts (À VÉRIFIER\u2060 : la marche à suivre), puis à la marquer payée ici` : tenue ? 'Ton cabinet la dépose avec ta TVA ; tu la paies sur le site des impôts (À VÉRIFIER\u2060 : la marche à suivre), puis tu la marques ici' : 'Tu la déposes et tu la paies sur le site des impôts (À VÉRIFIER\u2060 : la marche à suivre), puis tu la marques ici'}, avec sa date et sa référence : la Banque reconnaîtra le paiement.</p>`
           : `<div class="pa-kv"><span>Montant</span><b id="pd-montant">${h(C.money(m.montant, cur))}</b></div>`}
         <p class="small muted">Le montant de la déclaration, calculé sur les bulletins : il ne se retape pas. Une pénalité de retard se note à part, en mouvement de trésorerie.</p>
         <form id="pd">${dateFieldHtml(lbl('Payée le', 'soc.payeLe'), 'paidDate', C.today(), { obligatoire: true })}
@@ -2968,7 +2979,7 @@
     }
     // (plateforme) 1.266.3 — un mois après la dernière loi de finances relue (cadrage 16 § 3.7, § 10.1 point 1) : la page et
     // la fenêtre « Établir » le disent avant le geste, sans bloquer. Une seule phrase pour les deux.
-    const relusDit = (r, m) => { const x = C.phraseBaremes(r.annee, m, 'de tes réglages'); return `<b>${h(x.titre)}.</b> ${h(x.dit)} <em>À VÉRIFIER avec ton comptable avant de payer.</em>`; };
+    const relusDit = (r, m) => { const x = C.phraseBaremes(r.annee, m, 'de tes réglages'); return `<b>${h(x.titre)}.</b> ${h(x.dit)} <em>À VÉRIFIER\u2060 avec ton comptable avant de payer.</em>`; };
     function drawSlips() {
       const y = Number(s.year), m = Number(s.month);
       const nonRelus = C.baremesNonRelus(y, m);
@@ -3038,7 +3049,9 @@
       $('#p-body').innerHTML = `
         ${vieuxTaux.length ? `<div class="warn-box mb" id="p-2026"><span>Tes barèmes gardent des taux d'avant 2026 (${vieuxTaux.map(x => `${h(x.libelle)} ${pct(x.garde)} %`).join(', ')}) : les bulletins que tu établis les appliquent.</span> <button type="button" class="btn btn-sm" id="p-2026-voir">Voir les réglages</button></div>` : ''}
         ${nonRelus ? `<div class="warn-box mb" id="p-relus"><span>${relusDit(nonRelus, m)}</span></div>` : ''}
-        ${missing.length && avant25(y, m) ? `<div class="bandeau info pa-bandeau" id="p-25-b" role="status">${lfIc('echeance', 18)}<span class="txt"><b>Les bulletins ${/^[aeiouyéè]/i.test(MONTHS_LONG[m - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[m - 1])} se préparent à partir du 25/${String(m).padStart(2, '0')}</b><span>D'ici là, le pointage continue chaque jour. Le 25, les jours qui restent sont comptés présents, et ce qui change ensuite se régularise sur le mois suivant.</span></span></div>`
+        ${missing.length && avant25(y, m) && modeDuMois(y, m) !== 'tenue' ? `<div class="bandeau info pa-bandeau" id="p-25-b" role="status">${lfIc('echeance', 18)}<span class="txt">${moisAVenir(y, m)
+          ? `<b>${h(MONTHS_LONG[m - 1].charAt(0).toUpperCase() + MONTHS_LONG[m - 1].slice(1))} n'a pas commencé</b><span>Ses bulletins se préparent quand le mois a commencé.</span>`
+          : `<b>Tu peux déjà préparer les bulletins ${/^[aeiouyéè]/i.test(MONTHS_LONG[m - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[m - 1])}, mais ils peuvent encore changer</b><span>${ceQuiPeutChanger(y, m)}</span>`}</span></div>`
           : missing.length && bloquantsDe(y, m).length ? `<div class="bandeau ambre pa-bandeau pa-ambre" id="p-regler-b" role="status">${lfIc('alerte', 18)}<span class="txt"><b>Les bulletins attendent : ${pl(bloquantsDe(y, m).length, 'chose')} à régler dans le pointage</b><span>${bloquantsDe(y, m).length > 1 ? 'Chacune change un montant' : 'Elle change un montant'} : une journée pas validée, une sortie que la pointeuse n'a pas reçue, une demande sans réponse. L'étape « Pointer » les montre, chacune avec son bouton.</span></span></div>` : ''}
         ${ban}${banSans}${controles}${tuiles}
         ${!month.length && missing.length ? `${moisPointageHtml(y, m)}${variablesCarte(y, m)}` : ''}
@@ -3271,7 +3284,7 @@
       const compte = (data.accounts || []).find(a => a.id === C.compteAEcrire(data, '', 'virement')) || {};
       const html = C.ordreDeVirementHtml(company(), { year: y, month: m, date: C.today(), compte: { bank: compte.bank || company().bank || '', rib: compte.rib || company().rib || '' }, lignes });
       apercuDocument({ titre: `Ordre de virement · salaires ${deNomP(MONTHS_LONG[m - 1])} ${y}`, html, fichier: `Ordre_de_virement_salaires_${y}-${String(m).padStart(2, '0')}.pdf`,
-        cote: `<div class="pa-doc-i"><b>${pl(lignes.length, 'bénéficiaire')}</b><span>les salariés payés par virement à un RIB valable</span></div><div class="pa-doc-i"><b>À VÉRIFIER</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
+        cote: `<div class="pa-doc-i"><b>${pl(lignes.length, 'bénéficiaire')}</b><span>les salariés payés par virement à un RIB valable</span></div><div class="pa-doc-i"><b>À VÉRIFIER\u2060</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
     }
     // (1.256.0) « Les contrôles des bulletins » (la maquette, O22) : tous, ceux qui demandent un geste en tête, chacun avec son
     // bouton quand il en a un (la fiche à compléter, la fiche du doublon).
@@ -3301,7 +3314,7 @@
       // Les contrôles AVANT la grande question (règle 7.6.0).
       // (1.267.0, morceau C) Le mois en cours à partir du 25, jamais un mois à venir ; ce qui change un montant d'abord.
       { const nom = MONTHS_LONG[m - 1], de = /^[aeiouyéè]/i.test(nom) ? `d'${nom}` : `de ${nom}`;
-        if (avant25(y, m)) { toast(`Les bulletins ${de} se préparent à partir du 25/${String(m).padStart(2, '0')} : d'ici là, le pointage continue chaque jour. Un salarié qui part avant ? Son dernier bulletin se fait depuis « Son départ », sur sa fiche.`, true); return; }
+        if (moisAVenir(y, m)) { toast(`Les bulletins ${de} se préparent quand le mois a commencé.`, true); return; }
         const bl = bloquantsDe(y, m);
         if (bl.length) { toast(`Les bulletins ${de} attendent : ${pl(bl.length, 'chose')} à régler dans le pointage, qui ${bl.length > 1 ? 'changent' : 'change'} un montant. « Pointer » les montre, chacune avec son bouton.`, true); allerVue('pointage'); return; } }
       if (licenceBlock('Créer les bulletins du mois', 'paie')) return;
@@ -3328,7 +3341,7 @@
           ${apercu.map(({ e, c, t }) => `<tr><td>${h(e.name || '')}${e.endDate && e.endDate.slice(0, 7) === `${y}-${String(m).padStart(2, '0')}` ? ` <span class="small muted">· jusqu'au ${C.fmtDate(e.endDate)}</span>` : e.hireDate && e.hireDate.slice(0, 7) === `${y}-${String(m).padStart(2, '0')}` ? ` <span class="small muted">· depuis le ${C.fmtDate(e.hireDate)}</span>` : ''}${t ? `<span class="etab-n"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-etab-n="${h(e.id)}" aria-label="${t.unite === 'heure' ? 'Heures payées' : 'Jours payés'} ${deNomP(h(e.name || ''))}"> ${motT(t)} payé${t.unite === 'heure' ? 'e' : ''}s <button type="button" class="lien" data-etab-cal="${h(e.id)}">Mettre ${pct(t.nombre)}</button><small class="muted">le mois du calendrier</small></span>` : ''}</td><td class="r nw"${t ? ` data-etab-b="${h(e.id)}"` : ''}>${t ? '<span class="muted">—</span>' : C.money(c.gross, '')}</td><td class="r nw"${t ? ` data-etab-net="${h(e.id)}"` : ''}>${t ? '<span class="muted">—</span>' : `<b>${C.money(c.net, cur)}</b>`}</td></tr>`).join('')}
           </tbody></table></div>
           ${pasPointes.length ? `<p class="small mt" id="p-etab-pointe" role="status" aria-live="polite"></p>` : ''}
-          ${`${y}-${String(m).padStart(2, '0')}` === C.today().slice(0, 7) ? `<div class="warn-box mt" id="p-etab-encours"><b>${h(MONTHS_LONG[m - 1].charAt(0).toUpperCase() + MONTHS_LONG[m - 1].slice(1))} n'est pas fini.</b> Les jours qui restent, jusqu'au ${C.daysInMonth(y, m)}, sont comptés présents ; ce qui changera d'ici la fin du mois se régularise sur le bulletin du mois suivant (le bulletin le signalera, avec le bouton qui le met à jour).</div>` : ''}
+          ${`${y}-${String(m).padStart(2, '0')}` === C.today().slice(0, 7) ? `<div class="warn-box mt" id="p-etab-encours"><b>${h(MONTHS_LONG[m - 1].charAt(0).toUpperCase() + MONTHS_LONG[m - 1].slice(1))} n'est pas fini.</b> ${ceQuiPeutChanger(y, m)} Le bulletin le signalera, avec le bouton qui le met à jour.</div>` : ''}
           ${/* (1.390.421) Le mois où la loi change le taux : le net bouge sans que rien n'ait bougé chez le salarié. */''}
           ${solidariteNeuve && apercu.some(({ c }) => c.css > 0 && c.rates.solidarity === solidariteNeuve.taux) ? `<p class="small mt" id="p-etab-solidarite"><b>La contribution de solidarité passe à ${pct(solidariteNeuve.taux)} %</b> en ${h(MONTHS_LONG[m - 1])} ${y} (${pct(solidariteNeuve.avant)} % avant, loi de finances ${y}) : le net ${solidariteNeuve.taux > solidariteNeuve.avant ? 'baisse' : 'monte'} un peu.</p>` : ''}
           ${C.baremesNonRelus(y, m) ? `<div class="warn-box mt" id="p-etab-relus">${relusDit(C.baremesNonRelus(y, m), m)}</div>` : ''}
@@ -3390,7 +3403,7 @@
       modal(`<h2>Remettre ${L.length > 1 ? `les ${L.length} bulletins` : 'le bulletin'} ${/^[aeiouh]/i.test(MONTHS_LONG[m - 1]) ? 'd’' : 'de '}${h(MONTHS_LONG[m - 1])}</h2>
         ${/* (1.257.0) La fenêtre de la maquette (O03) : une ligne par salarié, son moyen et le détail dessous, la règle en pied. */''}
         <div class="scroll-x"><table class="mini lu rm-t" id="rm-liste"><thead><tr><th class="nw"><input type="checkbox" id="rm-tous" checked aria-label="Tout cocher"></th><th>Salarié</th><th>Comment</th><th></th></tr></thead><tbody>${L.map(x => `<tr><td><input type="checkbox" data-rm="${h(x.id)}" checked aria-label="Remettre le bulletin de ${h(x.employeeName)}"></td><td><b>${h(x.employeeName)}</b></td><td>${emailDe(x) ? `par e-mail, par toi<small class="mono">${h(emailDe(x))}</small>` : 'imprimé, en main propre<small>pas d’e-mail sur sa fiche</small>'}</td><td class="r"><button type="button" class="btn btn-sm" data-rm-voir="${h(x.id)}">${lfIc('oeil', 14)} Voir</button></td></tr>`).join('')}</tbody></table></div>
-        <p class="regle small">${lfIc('aide', 13, 2)} SkanFact prépare le PDF de chaque bulletin coché, celui de son salarié seulement, et note qu'il est remis, avec la date. Il n'envoie rien : tu le donnes en main propre, ou tu l'envoies toi-même. À VÉRIFIER : la remise électronique, et la signature du salarié sur un registre.</p>
+        <p class="regle small">${lfIc('aide', 13, 2)} SkanFact prépare le PDF de chaque bulletin coché, celui de son salarié seulement, et note qu'il est remis, avec la date. Il n'envoie rien : tu le donnes en main propre, ou tu l'envoies toi-même. À VÉRIFIER\u2060 : la remise électronique, et la signature du salarié sur un registre.</p>
         <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="rm-ok"></button></div>`, (root, fermer) => {
         const choisis = () => L.filter(x => $(`[data-rm="${x.id}"]`, root).checked);
         const maj = () => { const n = choisis().length; $('#rm-ok', root).disabled = !n; $('#rm-ok', root).innerHTML = `${lfIc('exporter', 15)} ${n ? `Préparer ${n > 1 ? `les ${n} PDF` : 'le PDF'} et marquer remis` : 'Coche au moins un bulletin'}`; $('#rm-tous', root).checked = n === L.length; $('#rm-tous', root).indeterminate = n > 0 && n < L.length; };
@@ -3461,12 +3474,12 @@
       const departs = emps.filter(e => e.endDate && e.endDate >= auj && e.endDate <= fin).sort((a, b) => a.endDate.localeCompare(b.endDate));
       const reste = C.round3(emps.reduce((a, e) => a + Math.max(0, Number(C.leaveBalance(data, e.id, y).remaining) || 0), 0));
       const L = [
-        ['prime', 'Prime de fin d\'année', 'si ta convention en prévoit une : son montant et son mois (À VÉRIFIER) ; elle se pose dans les primes et retenues du mois', 'décembre', 'La poser…'],
+        ['prime', 'Prime de fin d\'année', 'si ta convention en prévoit une : son montant et son mois (À VÉRIFIER\u2060) ; elle se pose dans les primes et retenues du mois', 'décembre', 'La poser…'],
         ...departs.map(e => [`sal:${e.id}`, `Le départ ${deNomP(e.name)}`, 'son dernier bulletin, son solde de tout compte et son certificat de travail', `le ${C.fmtDate(e.endDate)}`, 'Sa fiche']),
-        ['conges', 'Les congés qui restent', reste > 0 ? `${pct(reste)} jours à prendre avant la fin de l'année, ou à reporter (À VÉRIFIER : ta convention)` : 'aucun jour ne reste à prendre', 'décembre', 'Les congés'],
+        ['conges', 'Les congés qui restent', reste > 0 ? `${pct(reste)} jours à prendre avant la fin de l'année, ou à reporter (À VÉRIFIER\u2060 : ta convention)` : 'aucun jour ne reste à prendre', 'décembre', 'Les congés'],
         ['', `Attestations de salaires ${y}`, `une par salarié (${pl(emps.length, 'salarié')}) : ce qu'il a gagné et ce qui a été retenu, pour sa déclaration d'impôt ; elles se préparent sur chaque fiche`, 'janvier', ''],
         ['decl', 'Déclaration annuelle d\'employeur', 'un salarié par ligne, ses salaires et ses retenues ; SkanFact la prépare depuis les bulletins', `avant le ${C.fmtDate(C.dateLimiteSociale(data, 'employeur', y))}`, 'Les déclarations'],
-        ['', 'Régularisation de l\'impôt', 'si le salaire a changé dans l\'année, l\'impôt retenu chaque mois peut s\'écarter du barème annuel : à voir avec ton comptable (À VÉRIFIER)', 'décembre', '']
+        ['', 'Régularisation de l\'impôt', 'si le salaire a changé dans l\'année, l\'impôt retenu chaque mois peut s\'écarter du barème annuel : à voir avec ton comptable (À VÉRIFIER\u2060)', 'décembre', '']
       ];
       return `<section class="pa-carte" id="p-fa"><div class="pa-carte-t"><b>La fin de l'année</b><span class="mu">ce que décembre et janvier demandent</span></div>
         <ul class="pa-fa">${L.map(([k, t, d, q, g]) => `<li><span class="pa-fa-q">${h(q)}</span><span class="pa-n"><b>${h(t)}</b><small>${h(d)}</small></span>${g ? `<button type="button" class="btn btn-sm" data-fa="${h(k)}">${h(g)}</button>` : '<span></span>'}</li>`).join('')}</ul></section>`;
@@ -3606,7 +3619,7 @@
       else if (k === 'A') { ton = 'alerte'; dit = absenceCoute(e, y, m, 1); }
       else if (k === 'D') { ton = 'alerte'; dit = `demi-journée : ${absenceCoute(e, y, m, 0.5)}`; }
       else if (k === 'C') { const r = reste(); dit = `congé payé : ${tj ? 'sa journée compte' : 'son salaire ne bouge pas'}${r != null ? ` · il lui reste ${pct(r)} j` : ''}`; }
-      else if (k === 'M') dit = `malade${tj ? `, ${tj.detail.maladie ? 'payé' : 'pas payé'}` : ''} : certificat à joindre (À VÉRIFIER : la CNAM)`;
+      else if (k === 'M') dit = `malade${tj ? `, ${tj.detail.maladie ? 'payé' : 'pas payé'}` : ''} : certificat à joindre (À VÉRIFIER\u2060 : la CNAM)`;
       else if (k === 'F') dit = `férié : ${tj && !tj.detail.feries ? 'pas payé' : 'payé'}${j.ferie ? ` (${j.ferie})` : ''}`;
       else if (k === 'hs') { ton = 'attire'; const mt = C.prixDesHeures(st, em, hsj.heures, 100 + hsj.majoration); dit = `+ ${pct(hsj.heures)} h à +${pct(hsj.majoration)} %${mt ? ` · + ${C.money(mt, cur)}` : ''}`; }
       else if (k === 'retard') { const mt = st.retenirRetards || heure ? C.prixDesHeures(st, em, j.retard / 60, 100) : 0; dit = `${j.retard} min · ${heure ? (tapees != null ? 'compris dans ses heures' : `pas payées : − ${C.money(mt, cur)}`) : st.retenirRetards ? (mt ? `retenu : − ${C.money(mt, cur)}` : 'retenu (ton réglage)') : 'noté, pas retenu (ton réglage)'}`; }
@@ -3658,10 +3671,10 @@
         }
       } else if (c === 'M') {
         const l = x.j.source === 'conge' ? congePrevu(e, iso) : null;
-        const paye = !tj ? 'payé ou non selon ta convention (À VÉRIFIER)' : tj.detail.maladie ? 'sa journée compte' : 'pas payé : le réglage est dans « Les horaires » (À VÉRIFIER)';
+        const paye = !tj ? 'payé ou non selon ta convention (À VÉRIFIER\u2060)' : tj.detail.maladie ? 'sa journée compte' : 'pas payé : le réglage est dans « Les horaires » (À VÉRIFIER\u2060)';
         if (l) L.push(`<span>Arrêt maladie ${du(l)}</span><span class="mu">${tj ? `${tj.detail.maladie ? 'sa journée compte' : 'pas payé'} · ` : ''}${l.certificatLe ? 'certificat reçu' : 'certificat pas encore joint : il ne retient pas les bulletins'}</span>`);
         else L.push(`<span>Malade</span><button type="button" class="btn btn-sm" data-ptj-arret="${id}"${dis}>${lfIc('depot', 14)} Noter l'arrêt et son certificat…</button><span class="mu">ou plus tard : il ne retient pas les bulletins · ${paye}</span>`);
-      } else if (c === 'F') L.push(`<span>Férié : ${tj && !tj.detail.feries ? 'pas payé' : 'payé'}${x.j.ferie ? ` (${h(x.j.ferie)})` : ''}</span><span class="mu">la liste des fériés : À VÉRIFIER</span>`);
+      } else if (c === 'F') L.push(`<span>Férié : ${tj && !tj.detail.feries ? 'pas payé' : 'payé'}${x.j.ferie ? ` (${h(x.j.ferie)})` : ''}</span><span class="mu">la liste des fériés : À VÉRIFIER\u2060</span>`);
       // (1.390.426) À l'heure : ses heures du jour se tapent sur sa ligne ; vide, la case montre celles de son horaire ou de ses badges.
       if (heure && (c === 'P' || c === 'D') && !(x.j.repos && x.hsj)) L.push(`<label class="ptj-in">Heures travaillées <input type="text" inputmode="decimal" data-montant autocomplete="off" class="num ptj-num" data-ptj-h="${id}" value="${x.tapees != null ? h(frChiffre(x.tapees)) : ''}" placeholder="${h(frChiffre(tj.heures))}" aria-label="Heures travaillées ${deNomP(h(e.name))}"${dis}></label><span class="ptj-ef">${C.money(C.brutAuTemps(em.taux, tj.heures), cur)}</span><span class="mu">${x.tapees != null ? 'tapées par toi' : x.b ? 'lues sur ses badges' : 'selon ses horaires'}${x.hsj ? ' ; ses heures sup se comptent à part' : ''}</span>`);
       if (c === 'P' && !x.j.repos && (x.j.retard || ouvre === 'retard')) {
@@ -3674,7 +3687,7 @@
       if (c === 'P' && !x.j.repos && (x.hsj || ouvre === 'hs')) {
         const majs = C.majorationsHs(st), maj = x.hsj ? x.hsj.majoration : majs[0], hh = x.hsj ? x.hsj.heures : 0;
         const mt = hh && maj != null ? C.prixDesHeures(st, em, hh, 100 + maj) : 0;
-        L.push(`<label class="ptj-in"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num ptj-num" data-ptj-hs="${id}" value="${hh ? h(frChiffre(hh)) : ''}" placeholder="2" aria-label="Heures sup ${deNomP(h(e.name))}"${dis}> heures sup</label><span class="ptj-ef attire">${mt ? `+ ${C.money(mt, cur)} sur son brut` : tj || C.heuresDuMoisDe(st, e) > 0 ? 'combien d\'heures ? elles s\'ajoutent à son brut' : 'le prix d\'une heure attend « Les horaires »'}</span>${maj != null ? `<span class="mu">à +${pct(maj)} % (À VÉRIFIER selon ton secteur)</span>` : ''}`);
+        L.push(`<label class="ptj-in"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num ptj-num" data-ptj-hs="${id}" value="${hh ? h(frChiffre(hh)) : ''}" placeholder="2" aria-label="Heures sup ${deNomP(h(e.name))}"${dis}> heures sup</label><span class="ptj-ef attire">${mt ? `+ ${C.money(mt, cur)} sur son brut` : tj || C.heuresDuMoisDe(st, e) > 0 ? 'combien d\'heures ? elles s\'ajoutent à son brut' : 'le prix d\'une heure attend « Les horaires »'}</span>${maj != null ? `<span class="mu">à +${pct(maj)} % (À VÉRIFIER\u2060 selon ton secteur)</span>` : ''}`);
       }
       if (c === 'P' && !x.j.repos && x.b && x.b.auDela && !x.hsj) L.push(`<span class="mu">${h(hDit(x.b.auDela))} au-delà de son horaire, sur ses badges : pas compté</span>`);
       return L.join('');
@@ -3905,7 +3918,7 @@
       // (1.387.36, issue 16, constats 6 et 7) Le refus mène au réglage qui le lève : une bulle sans bouton laissait chercher
       // « Les horaires », et les quatre questions du pointage ne parlent pas des majorations.
       if (quoi === 'hs' && !C.majorationsHs(C.payrollSettings(data)).length) {
-        confirmDialog('Pour noter des heures sup, règle d\'abord leur majoration (le pourcentage ajouté à l\'heure normale) dans « Les horaires ». À VÉRIFIER : le Code du travail et ta convention.', 'Régler les majorations', false, { titre: 'Les heures sup n\'ont pas encore de majoration' })
+        confirmDialog('Pour noter des heures sup, règle d\'abord leur majoration (le pourcentage ajouté à l\'heure normale) dans « Les horaires ». À VÉRIFIER\u2060 : le Code du travail et ta convention.', 'Régler les majorations', false, { titre: 'Les heures sup n\'ont pas encore de majoration' })
           .then(async ok => { if (!ok) return; await allerVue('pt-horaires'); const c = $('#pt-h input[name="hsMaj1"]'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus(); c.select(); } });
         return;
       }
@@ -3998,8 +4011,8 @@
       const corps = () => q === 0 ? R('pointe', [['main', 'À la main, le soir', 'tu notes ce qui change, chaque soir ; personne n\'a de badge'], ['pointeuse', 'À la pointeuse', 'tu importes son fichier ; tu règles ce qui manque'], ['deux', 'Les deux, selon l\'équipe', 'par exemple le fournil à la pointeuse, la boutique à la main : chaque équipe le dit dans « Les horaires »']])
         : q === 1 ? `<fieldset class="pt-h-jours"><legend>Les jours de travail de l'entreprise <span class="muted small">(les autres sont des jours de repos)</span></legend><div class="pt-h-js">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" class="pt-h-j" data-pqj="${i}" aria-pressed="${r.jours.includes(i)}">${capi(JOURS_SEM[i])}</button>`).join('')}</div></fieldset>
             <div class="ptj-eqs">${Q.map(x => `<div class="ptj-eqc"><b>${h(x.nom || 'Équipe')}</b><span class="mono">${x.debut && x.fin ? `${h(x.debut)} – ${h(x.fin)}` : '—'}</span><span class="mu">${h(joursDit(x.jours))} · ${x.pointe === 'pointeuse' ? 'la pointeuse' : 'à la main'}</span></div>`).join('') || '<p class="small muted">Une seule équipe pour l\'instant : tout le monde suit les jours de l\'entreprise. Des horaires différents (le fournil la nuit, la boutique le matin) ? Les équipes se créent dans « Les horaires », juste après.</p>'}</div>`
-          : q === 2 ? R('retards', [['noter', 'Ils se notent, rien ne se retient', 'le plus courant ; tu en parles avec le salarié'], ['retenir', 'Ils se retiennent sur le salaire', 'au prix d\'une heure de sa fiche · À VÉRIFIER : ce qui peut se retenir, avec ton comptable']])
-            : `${R('nuit', [['non', 'Personne ne travaille la nuit', 'rien ne se compte'], ['oui', 'Oui, la nuit se compte', 'sa plage ci-dessous ; sa majoration se règle ensuite dans « Les horaires » (À VÉRIFIER : la plage légale, la majoration)']])}
+          : q === 2 ? R('retards', [['noter', 'Ils se notent, rien ne se retient', 'le plus courant ; tu en parles avec le salarié'], ['retenir', 'Ils se retiennent sur le salaire', 'au prix d\'une heure de sa fiche · À VÉRIFIER\u2060 : ce qui peut se retenir, avec ton comptable']])
+            : `${R('nuit', [['non', 'Personne ne travaille la nuit', 'rien ne se compte'], ['oui', 'Oui, la nuit se compte', 'sa plage ci-dessous ; sa majoration se règle ensuite dans « Les horaires » (À VÉRIFIER\u2060 : la plage légale, la majoration)']])}
               <div class="grid-2" id="pq-nuit"${r.nuit === 'oui' ? '' : ' hidden'}><label class="field">${lbl('La nuit commence à')}<input type="time" name="nuitDebut" value="${h(r.nuitDebut)}"></label><label class="field">${lbl('Elle finit à')}<small class="muted">le lendemain matin si elle passe minuit</small><input type="time" name="nuitFin" value="${h(r.nuitFin)}"></label></div>`;
       modal(`<h2>Régler le pointage</h2><p class="sous-f">4 questions, une seule fois ; tout se change ensuite dans « Les horaires »</p>
         <ol class="ptj-et" id="pq-et"></ol><div class="ptj-qc" id="pq-c"></div>
@@ -4090,8 +4103,8 @@
             const L = joursDe(e, v), n = L.length; total += n;
             const y = Number(v.du.slice(0, 4)), m = Number(v.du.slice(5, 7)), auT = auTempsLe(e, y, m);
             const reste = (() => { try { return Number(C.leaveBalance(data, e.id, y).remaining) || 0; } catch (_) { return null; } })();
-            const effet = code === 'C' ? `${auT ? `sa journée compte${n >= 2 ? ' à chaque fois' : ''}` : 'son salaire ne bouge pas'}${reste != null ? ` · il lui reste ${pct(reste)} jour${reste > 1 ? 's' : ''} ; après, ${pct(Math.max(0, C.round3(reste - n)))}` : ''}${reste != null && reste < n ? ' — son solde ne couvre pas tout (À VÉRIFIER : le reste, sans solde)' : ''}`
-              : code === 'A' ? absenceCoute(e, y, m, n) : code === 'D' ? absenceCoute(e, y, m, n / 2) : auT && !C.payrollSettings(data).maladieAuTemps ? `${absenceCoute(e, y, m, n)} ; un certificat à joindre, la CNAM indemnise (À VÉRIFIER)` : 'un certificat à joindre ; la CNAM indemnise (À VÉRIFIER)';
+            const effet = code === 'C' ? `${auT ? `sa journée compte${n >= 2 ? ' à chaque fois' : ''}` : 'son salaire ne bouge pas'}${reste != null ? ` · il lui reste ${pct(reste)} jour${reste > 1 ? 's' : ''} ; après, ${pct(Math.max(0, C.round3(reste - n)))}` : ''}${reste != null && reste < n ? ' — son solde ne couvre pas tout (À VÉRIFIER\u2060 : le reste, sans solde)' : ''}`
+              : code === 'A' ? absenceCoute(e, y, m, n) : code === 'D' ? absenceCoute(e, y, m, n / 2) : auT && !C.payrollSettings(data).maladieAuTemps ? `${absenceCoute(e, y, m, n)} ; un certificat à joindre, la CNAM indemnise (À VÉRIFIER\u2060)` : 'un certificat à joindre ; la CNAM indemnise (À VÉRIFIER\u2060)';
             const mq = n ? manqueEquipe(e.id, L[0].iso, L[n - 1].iso) : null;
             return `<div><b>${h(String(e.name || '').split(' ')[0])} · ${h(C.libellePointage(code).toLowerCase())} ${v.du === v.au ? `le ${h(jjmm(v.du))}` : `du ${h(jjmm(v.du))} au ${h(jjmm(v.au))}`} : ${n ? pl(n, 'jour') : 'aucun jour de travail'}</b><span>${n ? h(effet) : 'que des jours de repos ou hors contrat'}${mq ? ` · <span class="warn-text">${h(manqueDit(mq))}</span>` : ''}</span></div>`;
           }).join('');
@@ -4200,9 +4213,9 @@
         </tbody></table></div></section>`}
         <section class="pa-carte" id="pt-compteurs"><div class="pa-carte-t"><b>Les compteurs</b><span class="mu">pour ne pas découvrir un dépassement en fin d'année</span></div>
           <div class="pt-cpt-c"><table class="mini pt-cpt"><tbody>
-            <tr><td>Heures sup de ${y}${topHs.length ? `, ${h(topHs[0][0])}` : ''}</td><td class="r">${topHs.length ? `${pct(topHs[0][1])} h` : '0'} <small>${plafond ? `plafond réglé : ${pct(plafond)} h par an${topHs.length && topHs[0][1] > plafond ? ' — dépassé' : ''}` : 'aucun plafond réglé (À VÉRIFIER : le Code du travail)'}</small></td></tr>
-            <tr><td>Retards du mois</td><td class="r">${nbRetards} <small>${st.retenirRetards ? 'retenus sur le salaire (ton réglage)' : 'aucun n\'est retenu sur le salaire (À VÉRIFIER : ce qui peut l\'être)'}</small></td></tr>
-            <tr><td>Heures de nuit du mois</td><td class="r">${nuit.reglee ? `${pct(C.round3(nuit.minutes / 60))} h <small>de ${h(st.nuitDebut)} à ${h(st.nuitFin)}${Number(st.nuitMajoration) > 0 ? `, majorées de ${pct(st.nuitMajoration)} % sur le bulletin` : ', comptées, sans majoration réglée'}</small>` : `— <small>leur plage n'est pas réglée (Les horaires) ; elle et la majoration : À VÉRIFIER</small>`}</td></tr>
+            <tr><td>Heures sup de ${y}${topHs.length ? `, ${h(topHs[0][0])}` : ''}</td><td class="r">${topHs.length ? `${pct(topHs[0][1])} h` : '0'} <small>${plafond ? `plafond réglé : ${pct(plafond)} h par an${topHs.length && topHs[0][1] > plafond ? ' — dépassé' : ''}` : 'aucun plafond réglé (À VÉRIFIER\u2060 : le Code du travail)'}</small></td></tr>
+            <tr><td>Retards du mois</td><td class="r">${nbRetards} <small>${st.retenirRetards ? 'retenus sur le salaire (ton réglage)' : 'aucun n\'est retenu sur le salaire (À VÉRIFIER\u2060 : ce qui peut l\'être)'}</small></td></tr>
+            <tr><td>Heures de nuit du mois</td><td class="r">${nuit.reglee ? `${pct(C.round3(nuit.minutes / 60))} h <small>de ${h(st.nuitDebut)} à ${h(st.nuitFin)}${Number(st.nuitMajoration) > 0 ? `, majorées de ${pct(st.nuitMajoration)} % sur le bulletin` : ', comptées, sans majoration réglée'}</small>` : `— <small>leur plage n'est pas réglée (Les horaires) ; elle et la majoration : À VÉRIFIER\u2060</small>`}</td></tr>
           </tbody></table></div></section>`;
     }
     // (1.257.0) LA POINTEUSE (maquette O06 et E17). Le fichier de badges se lit chez toi (rien ne part ailleurs) ; ce qu'il
@@ -4303,7 +4316,7 @@
         <form id="sb"><div class="pa-choix pc-choix">
           <label class="pa-choix-l"><input type="radio" name="code" value="A" checked> <span><b>Absence sans solde</b><small>${absenceCoute(e, y, m, n)} (${pl(n, 'jour')})</small></span></label>
           <label class="pa-choix-l"><input type="radio" name="code" value="C"> <span><b>Congé payé</b><small>${auT ? `sa journée compte${n >= 2 ? ' à chaque fois' : ''}` : 'son salaire ne bouge pas'}${reste != null ? ` · il lui reste ${pct(reste)} jour${reste > 1 ? 's' : ''}, ${pct(Math.max(0, reste - n))} après` : ''}</small></span></label>
-          <label class="pa-choix-l"><input type="radio" name="code" value="M"> <span><b>Malade</b><small>${auT && !stS.maladieAuTemps ? `pas payé${sPl(n)}, ` : ''}un certificat à joindre ; la CNAM indemnise (À VÉRIFIER)</small></span></label>
+          <label class="pa-choix-l"><input type="radio" name="code" value="M"> <span><b>Malade</b><small>${auT && !stS.maladieAuTemps ? `pas payé${sPl(n)}, ` : ''}un certificat à joindre ; la CNAM indemnise (À VÉRIFIER\u2060)</small></span></label>
           <label class="pa-choix-l"><input type="radio" name="code" value="P"> <span><b>Il était là</b><small>la pointeuse l'a manqué : présent, payé normalement</small></span></label>
         </div></form>
         ${reste != null && reste < n ? `<p class="small warn-text">Son solde ne couvre pas ${pl(n, 'jour')} de congé : le reste serait une absence sans solde.</p>` : ''}
@@ -4341,14 +4354,14 @@
           ['A', 'Absent, sans solde', absenceCoute(e, y, m, 1)],
           ['D', 'Demi-journée', absenceCoute(e, y, m, 0.5)],
           ['C', 'Congé payé', `${auT ? 'sa journée compte' : 'son salaire ne bouge pas'}${reste != null ? ` · il lui reste ${pct(reste)} jour${reste > 1 ? 's' : ''}` : ''}`],
-          ['M', 'Malade', `${auT && !st.maladieAuTemps ? 'pas payé, ' : ''}certificat à joindre ; la CNAM indemnise (À VÉRIFIER)`],
-          ['F', 'Jour férié', `${ferieNon ? 'pas payé' : 'payé'}${j.ferie ? ` · ${h(j.ferie)}` : ''} ; la liste des fériés : À VÉRIFIER`]];
+          ['M', 'Malade', `${auT && !st.maladieAuTemps ? 'pas payé, ' : ''}certificat à joindre ; la CNAM indemnise (À VÉRIFIER\u2060)`],
+          ['F', 'Jour férié', `${ferieNon ? 'pas payé' : 'payé'}${j.ferie ? ` · ${h(j.ferie)}` : ''} ; la liste des fériés : À VÉRIFIER\u2060`]];
       modal(`<h2>${h(e.name)} · ${h(jourDit)}</h2>
         <p class="sous-f">planning : ${planning} · ce que tu choisis se voit dans la grille et sur son bulletin</p>
         <form id="pc">
           <div class="pa-choix pc-choix">${choix.map(([c, t, d]) => `<label class="pa-choix-l"><input type="radio" name="code" value="${c}" ${(opt.code && choix.some(x => x[0] === opt.code) ? opt.code : j.code) === c ? 'checked' : ''}> <span><b>${t}</b><small>${d}</small></span></label>`).join('')}</div>
           <div class="grid-2 pc-g">
-            <label class="field" id="pc-retard-l">${lbl('Retard')}<small class="muted pc-aide">${heure ? 'en minutes ; elles ne sont pas payées' : st.retenirRetards ? 'en minutes ; retenu sur son salaire (ton réglage)' : 'en minutes ; noté, il ne se retient pas (réglage : À VÉRIFIER)'}</small><input type="number" class="num" name="retard" min="0" max="600" step="5" value="${j.retard || ''}" placeholder="0"></label>
+            <label class="field" id="pc-retard-l">${lbl('Retard')}<small class="muted pc-aide">${heure ? 'en minutes ; elles ne sont pas payées' : st.retenirRetards ? 'en minutes ; retenu sur son salaire (ton réglage)' : 'en minutes ; noté, il ne se retient pas (réglage : À VÉRIFIER\u2060)'}</small><input type="number" class="num" name="retard" min="0" max="600" step="5" value="${j.retard || ''}" placeholder="0"></label>
             <div>${dateFieldHtml(`Au <small class="muted pc-aide">pour une semaine de congé, d'un coup</small>`, 'au', '', { placeholder: 'un seul jour' })}</div>
             ${heure ? `<label class="field" id="pc-heures-l">${lbl('Heures travaillées')}<small class="muted pc-aide">vide : ${pct(hJour)} h, selon ses horaires ; les heures sup se notent à part</small><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" name="heures" value="${h(frChiffre(hTapees))}" placeholder="${h(frChiffre(hJour))}"></label>` : ''}
           </div>
@@ -4508,7 +4521,7 @@
         <div class="pt-sem-c"><table class="mini pt-sem-t"><thead><tr><th>Jour</th><th>Arrivée</th><th>Départ</th><th class="r">Travaillé</th><th>Au bulletin</th></tr></thead><tbody>
           ${L.map(x => `<tr><td>${jj(x.j)}</td><td class="mono">${x.b ? h(x.b.arrivee) : '—'}</td><td class="mono">${x.b && x.b.depart ? h(x.b.depart) : '—'}</td><td class="r">${x.b ? hDit(x.b.travaille) : x.j.repos ? 'repos' : '—'}</td><td>${auBul(x)}</td></tr>`).join('')}
         </tbody><tfoot><tr><td colspan="3">La semaine</td><td class="r">${hDit(tot)}</td><td>${hs ? `${hDit(hs)} au-delà du planning` : 'rien au-delà du planning'}</td></tr></tfoot></table></div>
-        <div class="pt-sem-pied"><span class="mu">Les heures sup se comptent après la fin du planning de son équipe, ${Number(st.hsArrondi) > 0 ? `arrondies à ${Number(st.hsArrondi)} min inférieures (ton réglage)` : 'à la minute (aucun arrondi n\'est réglé)'}  ; un retard se note${st.retenirRetards ? ' et se retient (ton réglage)' : ', il ne se retient pas'}. Ces règles : À VÉRIFIER avec ton comptable.</span>
+        <div class="pt-sem-pied"><span class="mu">Les heures sup se comptent après la fin du planning de son équipe, ${Number(st.hsArrondi) > 0 ? `arrondies à ${Number(st.hsArrondi)} min inférieures (ton réglage)` : 'à la minute (aucun arrondi n\'est réglé)'}  ; un retard se note${st.retenirRetards ? ' et se retient (ton réglage)' : ', il ne se retient pas'}. Ces règles : À VÉRIFIER\u2060 avec ton comptable.</span>
           ${mois ? (maj ? `<button type="button" class="btn btn-sm" id="pt-sem-hs" ${C.round3(dejaHs) === viseHs ? 'disabled' : ''}>${C.round3(dejaHs) === viseHs ? `${pct(viseHs)} h sup du mois déjà dans la grille` : `Mettre ses ${pct(viseHs)} h sup du mois dans la grille (+${pct(maj)} %)`}</button>` : '<span class="small warn-text">Ses badges donnent des heures sup : règle d\'abord leur majoration dans « Les horaires ».</span>') : ''}</div></section>`;
     }
     function lierSemaine(e, y, m, apres) {
@@ -4552,11 +4565,11 @@
         </section>
         <section class="pa-carte" id="pt-hor"><div class="pa-carte-t"><b>Comment chaque équipe pointe</b><span class="mu">une pointeuse n'est pas obligatoire : sans elle, tu notes seulement ce qui change</span></div>
           <div class="pj">${(Q.length ? Q : [{ nom: 'Toute l\'entreprise', pointe: 'main' }]).map(q => `<div class="pj-l"><span><b>${h(q.nom || 'Équipe')}</b> · ${q.pointe === 'pointeuse' ? 'la pointeuse' : 'à la main'}<small class="mu" style="display:block">${q.pointe === 'pointeuse' ? 'ses badges s\'importent (chaque salarié est reconnu par son n° de badge) ; tu règles les anomalies' : 'présent par défaut ; le soir, « La journée » note ce qui change et se valide ; « Une absence sur plusieurs jours » fait le reste'}</small></span></div>`).join('')}</div></section>
-        <section class="pa-carte" id="pt-fer"><div class="pa-carte-t"><b>Les jours fériés de ${an}</b><span class="mu">posés d'eux-mêmes dans la grille${payeAuTempsIci() ? '' : ', payés'} ; la liste des fériés chômés et payés : À VÉRIFIER chaque année</span>${manquent ? `<button type="button" class="btn btn-sm" id="pt-fer-fixes">Proposer les ${manquent} fériés à date fixe</button>` : ''}</div>
+        <section class="pa-carte" id="pt-fer"><div class="pa-carte-t"><b>Les jours fériés de ${an}</b><span class="mu">posés d'eux-mêmes dans la grille${payeAuTempsIci() ? '' : ', payés'} ; la liste des fériés chômés et payés : À VÉRIFIER\u2060 chaque année</span>${manquent ? `<button type="button" class="btn btn-sm" id="pt-fer-fixes">Proposer les ${manquent} fériés à date fixe</button>` : ''}</div>
           ${F.length ? `<table class="list compact pa-liste"><tbody>${F.map(f => `<tr><td class="nw">${h(JOURS_SEM[new Date(f.date + 'T00:00:00Z').getUTCDay()])} ${h(C.fmtDate(f.date))}</td><td>${h(f.nom || '')}</td>${payeAuTempsIci() ? `<td class="nw"><label class="check"><input type="checkbox" data-fer-p="${h(f.date)}" ${f.paye === false ? '' : 'checked'}> payé</label></td>` : ''}<td class="r"><button type="button" class="btn btn-sm btn-ghost" data-fer-x="${h(f.date)}" aria-label="Retirer le férié du ${h(C.fmtDate(f.date))}">Retirer</button></td></tr>`).join('')}</tbody></table>`
             : `<p class="small muted pa-note">Aucun férié n'est posé pour ${an} : rien ne s'invente. Propose ceux à date fixe, ou ajoute-les un par un ; les fêtes religieuses changent de date chaque année.</p>`}
           <form class="pt-fer-add" id="pt-fer-f">${dateFieldHtml(lbl('Un férié'), 'date', '', {})}<label class="field">${lbl('Son nom')}<input type="text" name="nom" maxlength="60" placeholder="Aïd el-Fitr"></label><button type="button" class="btn btn-sm" id="pt-fer-ok">Ajouter</button></form>
-          <p class="small muted pa-note">${payeAuTempsIci() ? '« Payé » vaut pour ceux que tu paies à la journée ou à l\'heure : décoché, ce jour-là ne leur est pas payé s\'ils ne travaillent pas. Au mois, un férié ne retire rien. ' : ''}Un férié travaillé se paie avec sa majoration, s'il y en a une : À VÉRIFIER (le Code du travail, ta convention).</p></section>`;
+          <p class="small muted pa-note">${payeAuTempsIci() ? '« Payé » vaut pour ceux que tu paies à la journée ou à l\'heure : décoché, ce jour-là ne leur est pas payé s\'ils ne travaillent pas. Au mois, un férié ne retire rien. ' : ''}Un férié travaillé se paie avec sa majoration, s'il y en a une (À VÉRIFIER\u2060 : le Code du travail, ta convention).</p></section>`;
     }
     function lierEquipes(redessin) {
       const reglages = () => (data.payrollSettings = data.payrollSettings || {});
@@ -4569,7 +4582,7 @@
         const av = instant(), L = (reglages().feries || []).slice();
         FERIES_FIXES.forEach(([md, nom]) => { if (!L.some(f => f.date === `${an}-${md}`)) L.push({ date: `${an}-${md}`, nom }); });
         reglages().feries = L.sort((x, y) => x.date.localeCompare(y.date)); save(true); redessin();
-        toastUndo(`Les fériés à date fixe de ${an} posés : relis la liste (À VÉRIFIER)`, () => remettre(av));
+        toastUndo(`Les fériés à date fixe de ${an} posés : relis la liste (À VÉRIFIER\u2060)`, () => remettre(av));
       };
       $$('[data-fer-x]').forEach(b => b.onclick = () => {
         const av = instant(); reglages().feries = (reglages().feries || []).filter(f => f.date !== b.dataset.ferX); save(true); redessin();
@@ -4658,12 +4671,12 @@
               ${champ('retardMinimum', 'Un retard compte dès', `vide : dès la première minute ; ${st.retenirRetards ? 'retenu sur le salaire (la case ci-dessous)' : 'il se note, il ne se retient pas du salaire'}`, 'min', 'min="0" max="120" step="1"')}
               ${champ('hsArrondi', 'Heures sup des badges, arrondies à', 'vide : à la minute ; sinon au pas inférieur (15 : au quart d\'heure)', 'min', 'min="0" max="60" step="1"')}
             </div>
-            <label class="pt-h-case" id="pt-h-ret"><input type="checkbox" name="retenirRetards" ${st.retenirRetards ? 'checked' : ''}><span><b>Retenir les retards sur le salaire</b><small class="muted">les minutes de retard du mois, au prix d'une heure de sa fiche (son brut divisé par les heures d'un mois complet), en une ligne du bulletin : le brut baisse, la CNSS et l'impôt suivent. Éteint : le retard se note, rien ne se retient. À VÉRIFIER : ce qui peut se retenir, avec ton comptable.</small></span></label>
-            ${payeAuTempsIci() ? `<label class="pt-h-case" id="pt-h-mal"><input type="checkbox" name="maladieAuTemps" ${st.maladieAuTemps ? 'checked' : ''}><span><b>Payer les jours de maladie à la journée et à l'heure</b><small class="muted">pour ceux que tu ne paies pas au mois. Éteint : un jour malade ne leur est pas payé, la CNAM les indemnise. Au mois, rien ne change. À VÉRIFIER : ta convention collective.</small></span></label>` : ''}
-            <fieldset class="pt-h-maj"><legend>Les majorations des heures sup <span class="muted small">À VÉRIFIER : le Code du travail et ta convention collective</span></legend>
+            <label class="pt-h-case" id="pt-h-ret"><input type="checkbox" name="retenirRetards" ${st.retenirRetards ? 'checked' : ''}><span><b>Retenir les retards sur le salaire</b><small class="muted">les minutes de retard du mois, au prix d'une heure de sa fiche (son brut divisé par les heures d'un mois complet), en une ligne du bulletin : le brut baisse, la CNSS et l'impôt suivent. Éteint : le retard se note, rien ne se retient. À VÉRIFIER\u2060 : ce qui peut se retenir, avec ton comptable.</small></span></label>
+            ${payeAuTempsIci() ? `<label class="pt-h-case" id="pt-h-mal"><input type="checkbox" name="maladieAuTemps" ${st.maladieAuTemps ? 'checked' : ''}><span><b>Payer les jours de maladie à la journée et à l'heure</b><small class="muted">pour ceux que tu ne paies pas au mois. Éteint : un jour malade ne leur est pas payé, la CNAM les indemnise. Au mois, rien ne change. À VÉRIFIER\u2060 : ta convention collective.</small></span></label>` : ''}
+            <fieldset class="pt-h-maj"><legend>Les majorations des heures sup <span class="muted small">À VÉRIFIER\u2060 : le Code du travail et ta convention collective</span></legend>
               <div class="pt-h-g pt-h-g3">${[1, 2, 3].map(n => champ(`hsMaj${n}`, `Majoration ${n}`, n === 1 ? 'vide : pas d\'heures sup' : 'facultative', '%', 'min="0" max="300" step="1"')).join('')}</div></fieldset>
             ${/* (1.258.0) Les heures de nuit : vides, rien ne se compte ; la majoration à 0, elles se comptent sans rien ajouter. */''}
-            <fieldset class="pt-h-maj" id="pt-h-nuit"><legend>Les heures de nuit <span class="muted small">À VÉRIFIER : la plage légale et la majoration (Code du travail, ta convention collective)</span></legend>
+            <fieldset class="pt-h-maj" id="pt-h-nuit"><legend>Les heures de nuit <span class="muted small">À VÉRIFIER\u2060 : la plage légale et la majoration (Code du travail, ta convention collective)</span></legend>
               <div class="pt-h-g pt-h-g3"><label class="field pt-h-f">${lbl('La nuit commence à')}<span class="pt-h-u"><input type="time" name="nuitDebut" data-t="La nuit commence à" value="${h(st.nuitDebut || '')}"></span><small class="muted">vide : les heures de nuit ne se comptent pas</small></label><label class="field pt-h-f">${lbl('Elle finit à')}<span class="pt-h-u"><input type="time" name="nuitFin" data-t="Elle finit à" value="${h(st.nuitFin || '')}"></span><small class="muted">le lendemain matin si elle passe minuit</small></label>
               ${champ('nuitMajoration', 'Leur majoration', 'vide : comptées, rien ne s\'ajoute au bulletin', '%', 'min="0" max="300" step="1"')}</div></fieldset>
             <div class="pt-h-pied"><span class="small muted" id="pt-h-etat">Les bulletins déjà établis ne changent pas ; ceux établis ensuite suivent ces horaires.</span><button type="button" class="btn" id="pt-h-annuler" disabled>Annuler</button><button type="button" class="btn btn-primary" id="pt-h-ok" disabled>${lfIc('coche', 15, 2.4)} Enregistrer les horaires</button></div>
@@ -4761,7 +4774,7 @@
         if (A.length) L.push(['', `absent ${pl(A.length, 'jour')}`, datesDites(A, m), `− ${C.money(C.round3(un * A.length), cur)}`]);
         if (D.length) L.push(['', pl(D.length, 'demi-journée', 'demi-journées'), datesDites(D, m), `− ${C.money(C.round3(un * D.length / 2), cur)}`]);
         if (Co.length) L.push(['', `congé ${pl(Co.length, 'jour')}`, datesDites(Co, m), 'payé']);
-        if (Ma.length) L.push(['', `malade ${pl(Ma.length, 'jour')}`, datesDites(Ma, m), cp.t && cp.t.detail.maladieNonPayee ? `− ${C.money(C.round3(un * cp.t.detail.maladieNonPayee), cur)}` : 'certificat (À VÉRIFIER : la CNAM)']);
+        if (Ma.length) L.push(['', `malade ${pl(Ma.length, 'jour')}`, datesDites(Ma, m), cp.t && cp.t.detail.maladieNonPayee ? `− ${C.money(C.round3(un * cp.t.detail.maladieNonPayee), cur)}` : 'certificat (À VÉRIFIER\u2060 : la CNAM)']);
         if (cp.t && cp.t.detail.feriesNonPayes) L.push(['', `férié ${pl(cp.t.detail.feriesNonPayes, 'jour')}`, datesDites(p.jours.filter(j => j.code === 'F' && (st.feries || []).some(f => f.date === j.iso && f.paye === false)).map(j => j.jour), m), `pas payé${sPl(cp.t.detail.feriesNonPayes)}`]);
         // (1.390.426) Les heures tapées d'un jour, et le jour de repos travaillé : joué, 6,5 h tapées le 10, et la ligne disait « rien ne change ».
         if (cp.t) {
@@ -4833,7 +4846,7 @@
           ${lignes.length ? `<ul class="pt-tel" id="pt-tel">${lignes.map(({ e, cp }) => `<li><span class="pa-av" style="--c:${h(C.couleurDe(e.name || ''))}" aria-hidden="true">${h(C.initialesDe(e.name || ''))}</span><span class="pt-tel-n"><b>${h(e.name)}</b><small>${pct(cp.n)} ${cp.u === 'h' ? 'h payées' : 'j payés'}${cp.non ? ` · ${pct(cp.non)} ${cp.u === 'h' ? 'j ' : ''}non payé${cp.non > 1 ? 's' : ''}` : ''}</small></span><button type="button" class="btn btn-sm" data-pt-tel="${h(e.id)}">Son mois</button></li>`).join('')}</ul>` : ''}
           <div class="pt-legende">${C.CODES_POINTAGE.filter(([c]) => c !== 'P').map(([c, l]) => `<span class="pt-cle"><span class="pt-c pt-${c}" aria-hidden="true">${affiche(c)}</span>${h(l)}</span>`).join('')}<span class="pt-cle"><span class="pt-c pt-P pt-vide" aria-hidden="true"></span>Présent (case vide)</span><span class="pt-cle"><span class="pt-c pt-hors" aria-hidden="true">·</span>Hors contrat</span><span class="pt-cle"><span class="pt-c pt-P pt-vide pt-retard" aria-hidden="true"></span>Un retard</span></div>
           ${/* Sous la grille : apparue au-dessus, l'alerte poussait toutes les cases sous la souris (vu à l'écran). */''}
-          ${majorations.length ? '' : `<p class="small muted mt" id="pt-sans-hs">Pour pointer des heures supplémentaires, règle d'abord leurs majorations dans les horaires. <em>À VÉRIFIER : le Code du travail et ta convention collective.</em> <button type="button" class="btn btn-sm" id="pt-baremes">Régler les heures sup</button></p>`}
+          ${majorations.length ? '' : `<p class="small muted mt" id="pt-sans-hs">Pour pointer des heures supplémentaires, règle d'abord leurs majorations dans les horaires. <em>À VÉRIFIER\u2060 : le Code du travail et ta convention collective.</em> <button type="button" class="btn btn-sm" id="pt-baremes">Régler les heures sup</button></p>`}
           <p class="small muted pa-note-c">Un bulletin établi après le pointage reprend ses absences non payées et ses heures supplémentaires ; les primes au jour suivent les jours payés.</p>
         </section>${ecartsBox}${ptTotauxHtml(y, m)}`;
       $('#p-body').innerHTML = `${versPaie}${ptValideHtml(y, m)}${verrou ? '' : ptPointeuseHtml(y, m)}${ptProgresHtml(y, m)}${verrou ? '' : ptAReglerHtml(y, m)}${s.ptGrille ? grilleHtml : `${ptEcartsHtml(y, m, lignes)}${ecartsBox}${ptTotauxHtml(y, m, true)}`}${variablesCarte(y, m)}`;
@@ -5033,7 +5046,7 @@
           </div>
         <div class="scroll-x"><table class="cg-t"><thead><tr><th></th>${rows[0].p.jours.map(j => j.iso === C.today() ? `<th class="cg-auj${j.repos ? ' cg-r' : ''}" aria-current="date" title="Aujourd'hui"><small>auj.</small><b>${j.jour}</b></th>` : `<th class="${j.repos ? 'cg-r' : ''}"><small>${L[j.wd]}</small>${j.jour}</th>`).join('')}</tr></thead>
           <tbody>${rows.map(({ e, p }) => `<tr><td class="nw cg-n">${avPaie(e)}<b>${h(e.name)}</b></td>${p.jours.map(j => j.iso === C.today() ? cel(e, j).replace('<td', '<td data-auj="1"') : cel(e, j)).join('')}</tr>`).join('')}</tbody></table></div>
-        <div class="cg-leg"><span><i class="cg-c">C</i>congé payé</span><span><i class="cg-m">M</i>maladie</span><span><i class="cg-a">A</i>absent, non payé</span><span><i class="cg-d">D</i>demandé</span><span class="muted">les jours fériés ne se posent pas d'eux-mêmes (À VÉRIFIER chaque année)</span></div></section>`;
+        <div class="cg-leg"><span><i class="cg-c">C</i>congé payé</span><span><i class="cg-m">M</i>maladie</span><span><i class="cg-a">A</i>absent, non payé</span><span><i class="cg-d">D</i>demandé</span><span class="muted">les jours fériés ne se posent pas d'eux-mêmes (À VÉRIFIER\u2060 chaque année)</span></div></section>`;
     }
     let calVu = null;
     function lierConges(apres) {
@@ -5104,7 +5117,7 @@
           <td class="r nw">${futur ? `<b>dès ${h(MONTHS_LONG[Number(e.hireDate.slice(5, 7)) - 1])}</b>` : `<b class="${b.remaining < 0 ? 'warn-text' : ''}">${jj(b.remaining)}</b>${b.remaining < 0 ? '<small>pris en avance</small>' : ''}`}</td>
           <td class="r nw">${ss ? `<span class="statut alerte">${jj(ss)}</span>` : vide}</td></tr>`;
       };
-      return `<section class="pa-carte" id="p-compteurs"><div class="pa-carte-t"><b>Les congés ${info('hr.balance')}</b><span class="mu">au ${C.fmtDate(auj)} · ${pct(dj)} ${dj > 1 ? 'jours ouvrables' : 'jour ouvrable'} par an, acquis chaque mois (À VÉRIFIER : ta convention collective) · le droit se règle dans les Réglages</span></div>
+      return `<section class="pa-carte" id="p-compteurs"><div class="pa-carte-t"><b>Les congés ${info('hr.balance')}</b><span class="mu">au ${C.fmtDate(auj)} · ${pct(dj)} ${dj > 1 ? 'jours ouvrables' : 'jour ouvrable'} par an, acquis chaque mois (À VÉRIFIER\u2060 : ta convention collective) · le droit se règle dans les Réglages</span></div>
         ${emps.length ? `<div class="scroll-x"><table class="list compact pa-liste"><thead><tr><th>Salarié</th><th class="r">Acquis en ${y}</th><th class="r">Pris</th><th class="r">Reste</th><th class="r">Sans solde</th></tr></thead>
           <tbody>${cptPage.rows.map(e => lig(B.find(x => x.e.id === e.id))).join('')}</tbody>
           <tfoot><tr class="total-row"><td><b>${pct(tot('remaining'))} jour${sPl(tot('remaining'))} restant${sPl(tot('remaining'))}</b><small>à prendre, ou à payer au départ</small></td><td class="r nw"><b>${jj(tot('acquired'))}</b></td><td class="r nw"><b>${jj(tot('taken'))}</b></td><td class="r nw"><b>${jj(tot('remaining'))}</b></td><td></td></tr></tfoot></table></div>${pagerBar(cptPage.pg, { noun: 'salarié' })}`
@@ -5114,12 +5127,12 @@
     // qui reste À VÉRIFIER. Une carte qu'on replie : on la lit une fois.
     function absencesRegles() {
       const R = [['maladie', 'Arrêt maladie', 'payé par défaut ; la CNAM indemnise selon ses règles (jours de carence, montant), le certificat se garde'],
-        ['maternite', 'Congé de maternité', 'payé par défaut ; indemnisé par la CNAM (sa durée : À VÉRIFIER)'],
-        ['accident', 'Accident du travail', 'à déclarer à la CNSS dans un délai court (À VÉRIFIER) ; se note en arrêt maladie, avec sa note'],
-        ['autorisation', 'Congés exceptionnels (mariage, naissance, décès)', 'payés ; leurs durées : celles du Code du travail et de ta convention (À VÉRIFIER)'],
+        ['maternite', 'Congé de maternité', 'payé par défaut ; indemnisé par la CNAM (sa durée : À VÉRIFIER\u2060)'],
+        ['accident', 'Accident du travail', 'à déclarer à la CNSS dans un délai court (À VÉRIFIER\u2060) ; se note en arrêt maladie, avec sa note'],
+        ['autorisation', 'Congés exceptionnels (mariage, naissance, décès)', 'payés ; leurs durées : celles du Code du travail et de ta convention (À VÉRIFIER\u2060)'],
         ['sans-solde', 'Absence sans solde', 'retirée du brut, au jour (brut ÷ jours ouvrables)'],
         ['abandon', 'Absence injustifiée', 'retirée du brut, comme une absence sans solde']];
-      return `<details class="pa-carte pa-replie" id="cg-regles"><summary class="pa-carte-t"><b>Les autres absences et ce qu'elles font</b><span class="mu">chacune a sa règle, À VÉRIFIER avec ton comptable</span></summary>
+      return `<details class="pa-carte pa-replie" id="cg-regles"><summary class="pa-carte-t"><b>Les autres absences et ce qu'elles font</b><span class="mu">chacune a sa règle, À VÉRIFIER\u2060 avec ton comptable</span></summary>
         <ul class="pa-regles">${R.map(([k, t, d]) => `<li><b>${h(t)}</b><span>${h(d)}</span></li>`).join('')}</ul></details>`;
     }
     // Les avances et les prêts en cours, sous les congés (la maquette) : une barre par retenue, la dernière dite.
@@ -5128,7 +5141,7 @@
       return `<section class="pa-carte" id="cg-avances"><div class="pa-carte-t"><b>Les avances et les prêts ${info('hr.advance')}</b><span class="mu">${open.length ? `${open.length} en cours · ${C.money(C.round3(open.reduce((x, a) => x + a.remaining, 0)), cur)} à récupérer` : 'aucune en cours'}</span>
           <span class="pa-carte-g">${C.activeEmployees(data).length > 1 ? '<button type="button" class="btn btn-sm" id="cg-av-equipe">Pour toute l\'équipe…</button>' : ''}<button type="button" class="btn btn-sm" id="cg-new-av">Une avance ou un prêt…</button></span></div>
         ${open.length ? `<ul class="pa-av-l">${open.map(a => avanceLigneHtml(a, cur)).join('')}</ul>` : ''}
-        <p class="small muted pa-note-c">Chaque retenue se pose toute seule sur son bulletin. Au départ, ce qui reste se règle avec le solde de tout compte (À VÉRIFIER avec ton comptable : ce qui peut se retenir).${tout.length > open.length ? ` <button type="button" class="lien" id="cg-av-tout">Toutes, avec les ${pl(tout.length - open.length, 'soldée')}…</button>` : tout.length ? ' <button type="button" class="lien" id="cg-av-tout">La liste…</button>' : ''}</p></section>`;
+        <p class="small muted pa-note-c">Chaque retenue se pose toute seule sur son bulletin. Au départ, ce qui reste se règle avec le solde de tout compte (À VÉRIFIER\u2060 avec ton comptable : ce qui peut se retenir).${tout.length > open.length ? ` <button type="button" class="lien" id="cg-av-tout">Toutes, avec les ${pl(tout.length - open.length, 'soldée')}…</button>` : tout.length ? ' <button type="button" class="lien" id="cg-av-tout">La liste…</button>' : ''}</p></section>`;
     }
     function drawLeaves() {
       const y = Number(s.year);
@@ -5200,7 +5213,7 @@
       const regPage = paginate(reg, s.reg), docsTous = data.employees.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr')), docsPage = paginate(docsTous, s.regDocs);
       $('#p-body').innerHTML = `
         <div class="panel"><h2>Registre du personnel ${info('hr.register')}</h2>
-          <p class="small muted mb">La liste que l'inspection du travail peut demander : qui a travaillé chez toi, à quel poste, sous quel contrat, et entre quelles dates. <em>À VÉRIFIER : la forme exacte du registre et son mode de tenue relèvent du code du travail.</em></p>
+          <p class="small muted mb">La liste que l'inspection du travail peut demander : qui a travaillé chez toi, à quel poste, sous quel contrat, et entre quelles dates. <em>À VÉRIFIER\u2060 : la forme exacte du registre et son mode de tenue relèvent du code du travail.</em></p>
           ${reg.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
             <th>N°</th><th>Nom</th><th>CIN</th><th>CNSS</th><th>Emploi</th><th>Contrat</th><th>Entrée</th><th>Sortie</th><th class="r">Brut</th></tr></thead><tbody>
             ${regPage.rows.map(r => `<tr class="clickable${r.active ? '' : ' muted'}" data-eid="${h(r.id)}" title="Ouvrir la fiche ${deNomP(h(r.name))}">
@@ -5263,12 +5276,12 @@
           return gs.length === 1 ? `<div class="ctrl-geste"><span><b>${h(gs[0].nom)}</b> — ${quoi}</span>${fiche(gs[0].id, gs[0].champs.includes('identite') ? 'cnssName' : 'cin', 'Compléter sa fiche…')}</div>`
             : `<div class="ctrl-geste cn-groupe"><span><b>${gs.length} fiches</b> — ${quoi} :</span>${gs.map(g => fiche(g.id, g.champs.includes('identite') ? 'cnssName' : 'cin', `${g.nom}…`)).join('')}</div>`;
         }).join('')}
-          <div class="muted">Le fichier sort quand même. <b>À VÉRIFIER</b> : la CNSS demande l'identité « prénom, prénom du père, nom » comme sur la carte d'assuré (le nom de jeune fille pour une femme mariée), et le portail peut refuser un CIN vide.</div></div>` : ''}
+          <div class="muted">Le fichier sort quand même. <b>À VÉRIFIER\u2060</b> : la CNSS demande l'identité « prénom, prénom du père, nom » comme sur la carte d'assuré (le nom de jeune fille pour une femme mariée), et le portail peut refuser un CIN vide.</div></div>` : ''}
         ${/* Un trimestre en cours n'a pas encore tous ses bulletins : le fichier se fabrique une fois le
               trimestre TERMINÉ, par la même règle que « Marquer déposée » (10.12.0) — la raison est dite
               juste au-dessus (#cn-en-cours). */''}
         <div class="ctrl-geste"><button type="button" class="btn btn-sm" id="cn-fichier" ${f.ok && !enCours ? '' : `disabled title="${h(enCours || 'Corrige d\'abord ce qui est signalé au-dessus.')}"`}>Fabriquer le fichier CNSS…</button>
-          <span class="small muted">Au format ${h(f.format)} de la télédéclaration des salaires. <b>À VÉRIFIER</b> : contrôle-le sur le portail CNSS avant de valider le dépôt — SkanFact ne dépose rien.</span>${info('soc.fichierCnss')}</div>
+          <span class="small muted">Au format ${h(f.format)} de la télédéclaration des salaires. <b>À VÉRIFIER\u2060</b> : contrôle-le sur le portail CNSS avant de valider le dépôt — SkanFact ne dépose rien.</span>${info('soc.fichierCnss')}</div>
       </div>`;
     }
 
@@ -5392,7 +5405,7 @@
           ['echeance', `Déclaration annuelle d'employeur ${ty}`, 'un salarié par ligne, ses salaires et ses retenues', `avant le ${C.fmtDate(C.dateLimiteSociale(data, 'employeur', ty))}`, null, false, C.employerAnnual(data, ty, company()).rows.length ? voirEtat(ty) : '']]);
         return `<section class="pa-carte" id="dc-verses"><div class="pa-carte-t"><b>Ce que tu verses, et quand ${info('soc.due')}</b><span class="mu">les dates : celles de tes réglages</span></div>
           <ul class="pa-ctl">${L.map(([ic, t2, d, q2, mt, tard, g]) => `<li class="${ic === 'coche' ? 'ok' : ''}${g ? ' pa-ctl-g' : ''}">${lfIc(ic, 16, 2)}<span><b>${h(t2)}</b><small>${h(d)}</small></span><span class="pa-q${tard ? ' ambre' : ''}">${h(q2)}</span><b class="pa-mt">${mt == null ? '—' : montantU(mt, cur)}</b>${/* (1.390.422, constat 112) Les gestes d'une ligne tiennent dans UNE case : la déclaration annuelle en porte deux, et le second, sixième enfant d'une grille à cinq colonnes, tombait à la ligne sous l'icône et sortait du cadre par la gauche. */''}${g ? `<div class="dc-gestes">${g}</div>` : ''}</li>`).join('')}</ul>
-          <p class="small muted pa-note-c">SkanFact ne dépose rien et ne se connecte à aucune administration : il prépare les chiffres et te rappelle la date. <em>À VÉRIFIER avec ton comptable, pour tout cet écran : les dates, les taux et le barème des réglages, la base et le mois où se déclare une paie, la forme des formulaires et les modalités de dépôt.</em></p></section>`;
+          <p class="small muted pa-note-c">SkanFact ne dépose rien et ne se connecte à aucune administration : il prépare les chiffres et te rappelle la date. <em>À VÉRIFIER\u2060 avec ton comptable, pour tout cet écran : les dates, les taux et le barème des réglages, la base et le mois où se déclare une paie, la forme des formulaires et les modalités de dépôt.</em></p></section>`;
       })();
       $('#p-body').innerHTML = `${modeD === 'sans' ? `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('pages', 18)}<span class="txt"><b>${tvaChezCabinet() ? 'Ton cabinet dépose la déclaration du mois ; la CNSS reste à toi' : 'Tu déclares toi-même : SkanFact prépare, tu déposes'}</b><span>${tvaChezCabinet() ? 'Tu fais la paie. Les retenues sur les salaires partent avec la TVA, dans la déclaration que ton cabinet dépose : tu verses le montant. L\'état CNSS du trimestre se prépare ici, et c\'est toi qui le déposes.' : 'Les montants, la déclaration du mois et l\'état CNSS du trimestre se préparent ici. Tu les déposes sur les sites officiels et tu marques chaque dépôt :'} SkanFact ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`
         : `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('comptable', 18)}<span class="txt"><b>Tes déclarations de paie sont faites par ton cabinet</b><span>Ici, tu vois ce que tu dois verser et quand ; le cabinet les dépose. SkanFact ne dépose rien et ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`}
@@ -5602,15 +5615,15 @@
       const majR = C.majorationsHs(st), offR = st.offDays || [0];
       const resumeR = `<section class="pa-carte" id="rf-etat"><div class="pa-carte-t"><b>Ta paie, réglage par réglage</b><span class="mu">ce qui sert au calcul ; ce qui n'est pas réglé le dit</span></div>
         <table class="list compact pa-liste"><thead><tr><th>Réglage</th><th>Dans ta paie</th><th>État</th><th></th></tr></thead><tbody>
-          ${etatR('CNSS', `${pct(st.cnssEmployee)} % salarié · ${pct(st.cnssEmployer)} % employeur`, Number(st.cnssEmployee) > 0, 'À VÉRIFIER chaque année', 'cnssEmployee')}
+          ${etatR('CNSS', `${pct(st.cnssEmployee)} % salarié · ${pct(st.cnssEmployer)} % employeur`, Number(st.cnssEmployee) > 0, 'À VÉRIFIER\u2060 chaque année', 'cnssEmployee')}
           ${etatR('Accident du travail', `${pct(st.accidentRate)} %`, Number(st.accidentRate) > 0, 'il dépend de ton activité', 'accidentRate')}
-          ${etatR('Impôt sur le revenu', 'barème annuel par tranches', true, 'À VÉRIFIER : la loi de finances', 'upTo')}
+          ${etatR('Impôt sur le revenu', 'barème annuel par tranches', true, 'À VÉRIFIER\u2060 : la loi de finances', 'upTo')}
           ${etatR('Congés', `${pct(st.leaveDaysPerYear)} jours ouvrables par an`, Number(st.leaveDaysPerYear) > 0, 'ta convention peut en donner plus', 'leaveDaysPerYear')}
           ${etatR('Jours de travail', `repos : ${h(offR.map(i2 => ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][i2]).join(', ') || 'aucun')} · un mois complet : ${pct(Number(st.workedDays) || 26)} jours`, true, '', 'workedDays')}
-          ${etatR('Heures sup', majR.length ? majR.map(x => `+${pct(x)} %`).join(', ') : '—', majR.length > 0, 'À VÉRIFIER : le Code du travail', 'hsMaj1')}
+          ${etatR('Heures sup', majR.length ? majR.map(x => `+${pct(x)} %`).join(', ') : '—', majR.length > 0, 'À VÉRIFIER\u2060 : le Code du travail', 'hsMaj1')}
           ${(() => { const anc = (st.anciennete || []).filter(t => Number(t.ans) > 0 && Number(t.taux) > 0); return etatR('Prime d\'ancienneté', anc.length ? anc.map(t => `${pct(t.ans)} ans : ${pct(t.taux)} %`).join(' · ') : '—', anc.length > 0, 'ta convention collective', 'anc-add'); })()}
-          ${etatR('Convention collective', st.convention ? h(st.convention) : '—', !!String(st.convention || '').trim(), 'elle peut fixer une prime d\'ancienneté, un minimum par catégorie, la nuit et le férié (À VÉRIFIER : son texte)', 'convention')}
-          ${etatR('Préavis et licenciement', `${Number(st.preavisJours) > 0 ? `préavis ${pct(st.preavisJours)} jours` : 'préavis —'} · ${Number(st.indemniteJoursParAn) > 0 ? `${pct(st.indemniteJoursParAn)} jours par année` : 'indemnité —'}`, Number(st.preavisJours) > 0 && Number(st.indemniteJoursParAn) > 0, 'À VÉRIFIER : le Code du travail', 'preavisJours')}
+          ${etatR('Convention collective', st.convention ? h(st.convention) : '—', !!String(st.convention || '').trim(), 'elle peut fixer une prime d\'ancienneté, un minimum par catégorie, la nuit et le férié (À VÉRIFIER\u2060 : son texte)', 'convention')}
+          ${etatR('Préavis et licenciement', `${Number(st.preavisJours) > 0 ? `préavis ${pct(st.preavisJours)} jours` : 'préavis —'} · ${Number(st.indemniteJoursParAn) > 0 ? `${pct(st.indemniteJoursParAn)} jours par année` : 'indemnité —'}`, Number(st.preavisJours) > 0 && Number(st.indemniteJoursParAn) > 0, 'À VÉRIFIER\u2060 : le Code du travail', 'preavisJours')}
         </tbody></table></section>`;
       // Les boutons du résumé : la case du réglage, à l'écran, le curseur dedans (posé une fois sur le conteneur).
       if (!$('#p-body').dataset.rfGo) { $('#p-body').dataset.rfGo = '1'; $('#p-body').addEventListener('click', ev => {
@@ -5620,16 +5633,16 @@
       }); }
       // (1.257.0) Tant que la convention n'est pas écrite, la page le dit en tête (la maquette, « Réglages et convention »).
       const cab = (company().accountantName || '').trim();
-      const convB = String(st.convention || '').trim() ? '' : `<div class="bandeau ambre pa-bandeau" id="rf-conv-b">${lfIc('aide', 18)}<span class="txt"><b>Ta convention collective n'est pas encore réglée dans ta paie</b>Elle peut demander une prime d'ancienneté, un minimum par catégorie, une majoration de nuit ou de férié. Tant qu'elle n'est pas saisie, tes bulletins appliquent seulement le Code du travail et tes réglages : vérifie-la${cab ? ` avec ${h(cab)}` : ' avec ton comptable'} (À VÉRIFIER : son nom et son texte).</span><button type="button" class="btn btn-sm" data-rf-go="convention">Écrire son nom</button></div>`;
+      const convB = String(st.convention || '').trim() ? '' : `<div class="bandeau ambre pa-bandeau" id="rf-conv-b">${lfIc('aide', 18)}<span class="txt"><b>Ta convention collective n'est pas encore réglée dans ta paie</b>Elle peut demander une prime d'ancienneté, un minimum par catégorie, une majoration de nuit ou de férié. Tant qu'elle n'est pas saisie, tes bulletins appliquent seulement le Code du travail et tes réglages : vérifie-la${cab ? ` avec ${h(cab)}` : ' avec ton comptable'} (À VÉRIFIER\u2060 : son nom et son texte).</span><button type="button" class="btn btn-sm" data-rf-go="convention">Écrire son nom</button></div>`;
       $('#p-body').innerHTML = `${convB}${resumeR}
         <div class="panel" style="border-inline-start:3px solid var(--warning)"><h2>Ces chiffres sont à toi ${info('pay.rates')}</h2>
           <p class="small">Aucun taux n'est écrit en dur dans SkanFact : tout ce que tu vois ici sert au calcul, et rien d'autre. Les valeurs livrées sont celles couramment appliquées en Tunisie <b>au moment où cette version a été écrite</b> — elles changent à chaque loi de finances.
-          <em>À VÉRIFIER avec ton comptable, et à corriger ici dès qu'un taux bouge.</em></p>
+          <em>À VÉRIFIER\u2060 avec ton comptable, et à corriger ici dès qu'un taux bouge.</em></p>
         </div>
         ${(() => {
           // (plateforme) 1.59.0 — des barèmes enregistrés avant les taux de 2026 les gardent : on le dit.
           const vieux = C.tauxAvant2026(data);
-          return vieux.length ? `<div class="warn-box mb" id="rf-2026"><div><b>Tes barèmes gardent des taux d'avant 2026</b> : ${vieux.map(x => `${h(x.libelle)} ${pct(x.garde)} % au lieu de ${pct(x.livre)} %`).join(', ')} (les taux des documents de paie de 2026). <em>À VÉRIFIER avec ton comptable.</em></div>
+          return vieux.length ? `<div class="warn-box mb" id="rf-2026"><div><b>Tes barèmes gardent des taux d'avant 2026</b> : ${vieux.map(x => `${h(x.libelle)} ${pct(x.garde)} % au lieu de ${pct(x.livre)} %`).join(', ')} (les taux des documents de paie de 2026). <em>À VÉRIFIER\u2060 avec ton comptable.</em></div>
             <div class="mt"><button type="button" class="btn btn-sm" id="rf-2026-prendre">Prendre les taux de 2026</button> <span class="small muted">Ils s'écrivent dans les cases ci-dessous ; rien n'est gardé avant « Enregistrer les barèmes ».</span></div></div>` : '';
         })()}
         <form id="rf">
@@ -5638,17 +5651,17 @@
               ${num('cnssEmployee', 'CNSS part salarié (%)', 'pay.cnssEmployee')}
               ${num('cnssEmployer', 'CNSS part employeur (%)', 'pay.cnssEmployerRate')}
               ${num('accidentRate', 'Accident du travail (%)', 'pay.accident')}
-              ${num('tfpRate', 'Taxe de formation professionnelle — TFP (%)', 'pay.tfp')}${tfpPropose !== null ? `<div class="small muted" style="grid-column:auto;margin-top:-8px">Proposé pour ton métier : ${pct(tfpPropose)} % <em>(À VÉRIFIER)</em></div>` : ''}
+              ${num('tfpRate', 'Taxe de formation professionnelle — TFP (%)', 'pay.tfp')}${tfpPropose !== null ? `<div class="small muted" style="grid-column:auto;margin-top:-8px">Proposé pour ton métier : ${pct(tfpPropose)} % <em>(À VÉRIFIER\u2060)</em></div>` : ''}
               ${num('foprolosRate', 'FOPROLOS (%)', 'pay.foprolos')}
             </div>
-            <p class="small muted mt">La TFP et le FOPROLOS sont des taxes patronales sur la masse salariale, déclarées chaque mois avec la TVA. <em>À VÉRIFIER avec ton comptable : 1 % de TFP pour les industries manufacturières, 2 % ailleurs.</em></p>
+            <p class="small muted mt">La TFP et le FOPROLOS sont des taxes patronales sur la masse salariale, déclarées chaque mois avec la TVA. <em>À VÉRIFIER\u2060 avec ton comptable : 1 % de TFP pour les industries manufacturières, 2 % ailleurs.</em></p>
           </div>
           ${/* H4 (10.15.0) — un CIVP, un contrat Karama, un saisonnier peuvent être exonérés d'une
                 partie des charges ou de l'impôt. Aucune de ces règles n'est écrite : la table part
                 vide, une case vide veut dire « le taux ci-dessus », et chaque bulletin du contrat
                 suit ce qui est réglé ici — figé avec son calcul. */''}
           <div class="panel"><h2>Les contrats aux règles particulières ${info('pay.regimes')}</h2>
-            <p class="small">Laisse une case <b>vide</b> pour appliquer le taux général ci-dessus ; mets <b>0</b> pour une exonération. Chaque bulletin d'un salarié sous ce contrat suivra la ligne. <em>À VÉRIFIER avec ton comptable : SkanFact ne connaît aucune de ces exonérations, elles changent d'un dispositif et d'une année à l'autre.</em></p>
+            <p class="small">Laisse une case <b>vide</b> pour appliquer le taux général ci-dessus ; mets <b>0</b> pour une exonération. Chaque bulletin d'un salarié sous ce contrat suivra la ligne. <em>À VÉRIFIER\u2060 avec ton comptable : SkanFact ne connaît aucune de ces exonérations, elles changent d'un dispositif et d'une année à l'autre.</em></p>
             <div class="scroll-x"><table class="list compact" id="rf-rc"><thead><tr><th>Contrat</th>${C.REGIME_TAUX.map(([, lab]) => `<th class="r nw">${h(lab)} (%)</th>`).join('')}<th class="nw">Sans IRPP</th></tr></thead>
               <tbody>${C.CONTRACT_TYPES.filter(([k]) => k !== 'cdi').map(([k, lab]) => {
                 const r = C.regimeDuContrat(st, k); if (r.solidarity !== undefined) r.solidarity = C.tauxSolidarite(r.solidarity, ...moisDuJour);
@@ -5674,7 +5687,7 @@
               ${num('leaveDaysPerYear', 'Congés payés par an (jours ouvrables)', 'hr.perYear')}
               ${num('workedDays', 'Jours ouvrables d\'un mois complet', 'pay.workedDays')}
             </div>
-            <p class="small muted mt">Ces deux chiffres servent au calcul des congés acquis et à la réduction d'une absence non payée. <em>À VÉRIFIER avec ton comptable : la convention collective de ton secteur peut prévoir davantage de congés.</em></p>
+            <p class="small muted mt">Ces deux chiffres servent au calcul des congés acquis et à la réduction d'une absence non payée. <em>À VÉRIFIER\u2060 avec ton comptable : la convention collective de ton secteur peut prévoir davantage de congés.</em></p>
           </div>
           ${/* (plateforme) 1.60.0 — les heures supplémentaires du pointage. Aucune majoration n'est écrite d'avance. */''}
           <div class="panel" id="rf-hs"><h2>Heures supplémentaires ${info('pay.hs')}</h2>
@@ -5684,7 +5697,7 @@
               ${num('hsMaj2', 'Majoration 2 (%)', 'pay.hs')}
               ${num('hsMaj3', 'Majoration 3 (%)', 'pay.hs')}
             </div>
-            <p class="small muted mt">Une heure supplémentaire vaut le brut de la fiche divisé par les heures d'un mois complet, majoré ; chaque majoration réglée a sa colonne dans le Pointage, une majoration à 0 n'y paraît pas. <em>À VÉRIFIER avec ton comptable : les majorations dépendent du régime horaire, du moment (nuit, repos, jour férié) et de ta convention collective.</em></p>
+            <p class="small muted mt">Une heure supplémentaire vaut le brut de la fiche divisé par les heures d'un mois complet, majoré ; chaque majoration réglée a sa colonne dans le Pointage, une majoration à 0 n'y paraît pas. <em>À VÉRIFIER\u2060 avec ton comptable : les majorations dépendent du régime horaire, du moment (nuit, repos, jour férié) et de ta convention collective.</em></p>
           </div>
           ${/* (1.256.0) La sortie et l'ancienneté : rien n'est écrit d'avance (0 et une liste vide ne font rien). */''}
           <div class="panel" id="rf-sortie"><h2>La convention, la sortie et l'ancienneté</h2>
@@ -5696,7 +5709,7 @@
             <h3 class="sub-h">Prime d'ancienneté ${info('pay.anciennete')}</h3>
             <table class="list compact rf-anc"><thead><tr><th class="r">Dès (années)</th><th class="r">Taux du salaire de base</th><th></th></tr></thead><tbody id="rf-anc"></tbody></table>
             <button type="button" class="btn btn-sm mt" id="anc-add" data-b="anc-add">+ Une tranche</button>
-            <p class="small muted mt">0 jour, ou aucune tranche : rien ne se calcule. La prime d'ancienneté s'ajoute aux bulletins (au jour, imposable) dès la tranche atteinte ; le préavis propose le dernier jour d'une sortie ; l'indemnité entre au solde de tout compte d'un licenciement. <em>À VÉRIFIER avec ton comptable : le Code du travail et ta convention collective (la base de la prime, les tranches, le barème).</em></p>
+            <p class="small muted mt">0 jour, ou aucune tranche : rien ne se calcule. La prime d'ancienneté s'ajoute aux bulletins (au jour, imposable) dès la tranche atteinte ; le préavis propose le dernier jour d'une sortie ; l'indemnité entre au solde de tout compte d'un licenciement. <em>À VÉRIFIER\u2060 avec ton comptable : le Code du travail et ta convention collective (la base de la prime, les tranches, le barème).</em></p>
           </div>
           <div class="panel"><h2>Barème progressif annuel ${info('pay.brackets')}</h2>
             <table class="list compact"><thead><tr><th class="r">De</th><th class="r">Jusqu'à (${h(cur)})</th><th class="r" style="width:140px">Taux</th><th></th></tr></thead>
@@ -6046,10 +6059,10 @@
         : finCdd ? `<button type="button" class="btn btn-primary" data-fs="renouveler">${lfIc('pages', 15)} Renouveler son contrat…</button>`
           : `<button type="button" class="btn btn-primary" data-fs="conge">${lfIc('croix', 15, 2.4)} Un congé…</button>`;
     const bandeaux = [];
-    if (!parti && !e.cnss) bandeaux.push(`<div class="bandeau ambre pa-bandeau pa-ambre">${lfIc('aide', 18)}<span class="txt"><b>Son n° CNSS manque</b><span>Son bulletin se fait sans lui ; la déclaration du trimestre l'attendra. L'affiliation se fait à la CNSS (À VÉRIFIER : le délai).</span></span><button type="button" class="btn btn-sm" data-fs="focus" data-focus="cnss">Le renseigner</button></div>`);
+    if (!parti && !e.cnss) bandeaux.push(`<div class="bandeau ambre pa-bandeau pa-ambre">${lfIc('aide', 18)}<span class="txt"><b>Son n° CNSS manque</b><span>Son bulletin se fait sans lui ; la déclaration du trimestre l'attendra. L'affiliation se fait à la CNSS (À VÉRIFIER\u2060 : le délai).</span></span><button type="button" class="btn btn-sm" data-fs="focus" data-focus="cnss">Le renseigner</button></div>`);
     if (!parti && virement && !e.iban) bandeaux.push(`<div class="bandeau ambre pa-bandeau pa-ambre">${lfIc('carte', 18)}<span class="txt"><b>Son RIB manque : son salaire ne peut pas partir par virement</b><span>Paie-le en espèces contre un reçu, ou ajoute son RIB : il passera dans l'ordre de virement.</span></span><button type="button" class="btn btn-sm" data-fs="focus" data-focus="iban">Ajouter son RIB</button></div>`);
     if (!parti && !virement && !e.iban) bandeaux.push(`<div class="bandeau info pa-bandeau" id="fs-especes">${lfIc('carte', 18)}<span class="txt"><b>Pas de RIB : son salaire se paie en espèces</b><span>Contre un reçu qu'il signe (il se prépare avec le paiement), pour que ta caisse se justifie. Avec son RIB, il passera dans l'ordre de virement.</span></span><button type="button" class="btn btn-sm" data-fs="focus" data-focus="iban">Ajouter son RIB</button></div>`);
-    if (finCdd) bandeaux.push(`<div class="bandeau ambre pa-bandeau pa-ambre">${lfIc('echeance', 18)}<span class="txt"><b>Son CDD finit le ${C.fmtDate(e.endDate)}</b><span>Le renouveler (un avenant, une nouvelle date de fin), ou le laisser finir : son solde de tout compte et son certificat de travail se préparent dans « Son départ ». À VÉRIFIER : le délai de prévenance.</span></span></div>`);
+    if (finCdd) bandeaux.push(`<div class="bandeau ambre pa-bandeau pa-ambre">${lfIc('echeance', 18)}<span class="txt"><b>Son CDD finit le ${C.fmtDate(e.endDate)}</b><span>Le renouveler (un avenant, une nouvelle date de fin), ou le laisser finir : son solde de tout compte et son certificat de travail se préparent dans « Son départ ». À VÉRIFIER\u2060 : le délai de prévenance.</span></span></div>`);
     const b = C.leaveBalance(data, e.id, Number(year));
     const avs = C.advancesOf(data, e.id), ouvertes = avs.filter(x => !x.done);
     const lvs = C.leavesOf(data, e.id, Number(year));
@@ -6084,10 +6097,10 @@
       [!!e.cin, 'CIN', e.cin ? e.cin : 'à saisir sur sa fiche'],
       [Number(e.grossSalary) > 0, 'Salaire et primes', `${salaireDit(e, cur)}${C.payeAuTemps(e) ? '' : ' de base'}${(e.primes || []).length ? ` · ${e.primes.map(x => x.label).join(', ')}` : ''}`],
       [!!(premier && (premier.prorata || e.hireDate.slice(8, 10) === '01')), 'Premier bulletin au prorata', premier ? (premier.prorata || e.hireDate.slice(8, 10) === '01' ? `${MONTHS_LONG[premier.month - 1]} ${premier.year}` : `${MONTHS_LONG[premier.month - 1]} est au mois plein : à reprendre au prorata de son entrée`) : 'pas encore établi'],
-      [!!e.cnss, 'N° CNSS', e.cnss ? e.cnss : 's\u2019il n\u2019en a pas, son immatriculation se demande à la CNSS (le délai : À VÉRIFIER)'],
+      [!!e.cnss, 'N° CNSS', e.cnss ? e.cnss : 's\u2019il n\u2019en a pas, son immatriculation se demande à la CNSS (le délai : À VÉRIFIER\u2060)'],
       [!!e.iban, 'RIB', e.iban ? 'virement' : 'sans lui, son salaire se paie en espèces, contre reçu'],
-      [e.trialEnd ? true : null, 'Période d\u2019essai', e.trialEnd ? `jusqu'au ${C.fmtDate(e.trialEnd)}` : 'sa durée et sa fin : celles du contrat, à noter sur sa fiche (À VÉRIFIER : le Code du travail)'],
-      [null, 'Visite médicale d\u2019embauche', 'À VÉRIFIER : l\u2019obligation pour ton activité']] : [];
+      [e.trialEnd ? true : null, 'Période d\u2019essai', e.trialEnd ? `jusqu'au ${C.fmtDate(e.trialEnd)}` : 'sa durée et sa fin : celles du contrat, à noter sur sa fiche (À VÉRIFIER\u2060 : le Code du travail)'],
+      [null, 'Visite médicale d\u2019embauche', 'À VÉRIFIER\u2060 : l\u2019obligation pour ton activité']] : [];
     const ONG = [...(arrive ? [['arrivee', 'Son arrivée', ARR.filter(x => x[0] === false).length]] : []), ['bulletins', 'Bulletins', slips.length], ['conges', 'Congés', lvs.length], ['avances', 'Avances', ouvertes.length], ['documents', 'Documents', ((e.documentsFaits || []).length + (e.attachments || []).length) || ''], ['depart', 'Son départ', ''], ['historique', 'Historique', '']];
     const og = ficheSal.onglet;
     const szs = C.saisiesOf(data, e);
@@ -6117,7 +6130,7 @@
             ${slips.length ? `<table class="list compact pa-liste" id="fs-docs-bul"><tbody>${P.rows.map(x => `<tr class="clickable" data-voir-l="${h(x.id)}"><td><b>Bulletin de ${h(MONTHS_LONG[x.month - 1])} ${x.year}</b><small>net ${C.money(x.c.net, cur)} · ${x.paidDate ? `payé le ${C.fmtDate(x.paidDate)}` : 'à payer'}${x.remisLe ? ` · remis le ${C.fmtDate(x.remisLe)}` : ''}</small></td><td class="r nw"><button type="button" class="btn btn-sm" data-voir="${h(x.id)}">${lfIc('oeil', 14)} Voir</button><button type="button" class="btn btn-sm btn-ghost" data-pdf-b="${h(x.id)}">${lfIc('exporter', 14)} PDF</button></td></tr>`).join('')}</tbody></table>${P.bar}` : '<div class="empty">Aucun bulletin encore.</div>'}</section>
           <section class="fs-doc-s" id="fs-faits-s"><div class="fs-doc-t"><b>Les documents faits</b><span class="mu">chaque PDF exporté depuis SkanFact, avec sa date</span></div>
             ${docsFaits.length ? `<table class="list compact pa-liste" id="fs-faits"><tbody>${docsFaits.slice(0, 20).map(x => `<tr><td><b>${h(C.hrDocLabel(x.kind))}</b><small>daté du ${C.fmtDate(x.date)} · exporté le ${C.fmtDate(x.le)}</small></td><td class="r"><button type="button" class="btn btn-sm" data-refaire="${h(x.id)}">${lfIc('oeil', 14)} Revoir…</button></td></tr>`).join('')}</tbody></table>${docsFaits.length > 20 ? `<p class="small muted">les 20 derniers sur ${docsFaits.length}</p>` : ''}` : '<p class="small muted fs-vide">Aucun document exporté encore : ceux que tu prépares ci-dessous s\'inscrivent ici.</p>'}</section>
-          <section class="fs-doc-s" id="fs-prep-s"><div class="fs-doc-t"><b>Préparer un document</b><span class="mu">il se voit tel qu'il sortira, avant l'export · modèles et mentions : À VÉRIFIER avec ton comptable</span></div>
+          <section class="fs-doc-s" id="fs-prep-s"><div class="fs-doc-t"><b>Préparer un document</b><span class="mu">il se voit tel qu'il sortira, avant l'export · modèles et mentions : À VÉRIFIER\u2060 avec ton comptable</span></div>
             <div class="fs-prep" id="fs-docs">${C.HR_DOCS.filter(([k]) => k !== 'essai' || (e.trialEnd && e.trialEnd >= C.addDays(auj, -31))).map(([k, n, d]) => `<button type="button" class="fs-prep-c" data-fs="doc" data-kind="${h(k)}"><b>${h(n)}</b><small>${h(d)}</small></button>`).join('')}</div></section>`;
         })()
       : og === 'depart' ? (e.endDate ? (() => {
@@ -6126,14 +6139,14 @@
             ${/* (1.387.47, issue 16 constat 12) Le dernier bulletin se voit et s'établit ici : le salaire de son dernier mois n'est pas dans le solde. */''}${(() => { const fy = e.endDate.slice(0, 7), der = slips.find(x => `${x.year}-${String(x.month).padStart(2, '0')}` === fy), moisD = `${MONTHS_LONG[Number(fy.slice(5, 7)) - 1]} ${fy.slice(0, 4)}`;
               return der ? `<p class="small pa-note" id="fs-dep-bul">Son dernier bulletin, ${h(deDit(moisD))} : net ${C.money(der.c.net, cur)} · ${der.paidDate ? `payé le ${C.fmtDate(der.paidDate)}` : 'à payer'}. <button type="button" class="btn btn-sm" data-voir="${h(der.id)}">${lfIc('oeil', 14)} Voir</button></p>`
                 : `<p class="small warn-text" id="fs-dep-bul">Son dernier bulletin, ${h(deDit(moisD))}, n'est pas encore fait : il paie ses jours jusqu'au ${C.fmtDate(e.endDate)}, au prorata. Le salaire de ce mois va sur ce bulletin, pas dans le solde. <button type="button" class="btn btn-sm" id="fs-dep-etablir">${lfIc('croix', 14, 2.4)} Établir son dernier bulletin…</button></p>`; })()}
-            ${ouvertes.length ? `<p class="small pa-note" id="fs-dep-avance">Le solde ne retient pas l'avance : ses bulletins la remboursent, et ce qu'ils ne peuvent pas retenir se règle avec lui. <em>À VÉRIFIER avec ton comptable : ce qui peut se retenir au départ.</em></p>` : ''}
+            ${ouvertes.length ? `<p class="small pa-note" id="fs-dep-avance">Le solde ne retient pas l'avance : ses bulletins la remboursent, et ce qu'ils ne peuvent pas retenir se règle avec lui. <em>À VÉRIFIER\u2060 avec ton comptable : ce qui peut se retenir au départ.</em></p>` : ''}
             <table class="list compact pa-liste"><thead><tr><th>Son solde de tout compte, proposé</th><th class="r"></th></tr></thead><tbody>${L.map(l => `<tr><td>${h(l.label)}</td><td class="r nw">${l.amount || l.cle ? C.money(l.amount, cur) : '<span class="muted">à compléter dans le solde</span>'}</td></tr>`).join('')}</tbody></table>
             <div class="pa-pied-o">${/* (1.257.0) Une sortie notée par erreur, ou une démission reprise : tant que son dernier bulletin n'est pas payé, elle se retire. */''}${e.sortieMotif && e.contract !== 'cdd' && !slips.some(x => x.paidDate && `${x.year}-${String(x.month).padStart(2, '0')}` >= e.endDate.slice(0, 7)) ? `<button type="button" class="btn btn-sm" data-fs="reste" id="fs-reste">${lfIc('retour', 14)} Annuler ce départ</button>` : ''}<button type="button" class="btn btn-sm" data-fs="sortie" id="fs-sortie-mod">${lfIc('modifier', 14)} ${e.sortieMotif ? 'Modifier sa sortie…' : 'Le motif de sa sortie…'}</button><button type="button" class="btn btn-sm" data-fs="doc" data-kind="solde">${lfIc('oeil', 14)} Le solde de tout compte</button><button type="button" class="btn btn-sm" data-fs="doc" data-kind="certificat">${lfIc('oeil', 14)} Le certificat de travail</button></div>
-            <p class="small muted pa-note">À VÉRIFIER avec ton comptable : les indemnités de fin de contrat dépendent du motif de la rupture et de la convention collective.</p>`;
+            <p class="small muted pa-note">À VÉRIFIER\u2060 avec ton comptable : les indemnités de fin de contrat dépendent du motif de la rupture et de la convention collective.</p>`;
         })() : `<div class="empty"><b>Aucun départ prévu</b><br>Une démission, une fin de contrat, un licenciement : pose sa date de sortie, et le solde de tout compte et le certificat se préparent ici.</div><div class="pa-pied-o"><button type="button" class="btn btn-sm" data-fs="sortie">${lfIc('echeance', 14)} Préparer sa sortie…</button></div>`)
       : og === 'arrivee' && arrive ? `<div class="pa-carte-t"><b>L'arrivée ${deNomP(h(e.name.split(/\s+/)[0]))}, le ${C.fmtDate(e.hireDate)}</b><span class="mu">${pl(ARR.filter(x => x[0]).length, 'fait')} · ${ARR.filter(x => x[0] === false).length} à demander · ${ARR.filter(x => x[0] === null).length} à vérifier</span></div>
           <ul class="pa-ctl" id="fs-arrivee">${ARR.map(([ok, t2, d]) => `<li class="${ok ? 'ok' : ok === false ? 'ko' : ''}">${lfIc(ok ? 'coche' : ok === false ? 'aide' : 'echeance', 16, 2.2)}<span><b>${h(t2)}</b><small>${h(d)}</small></span></li>`).join('')}</ul>
-          <p class="small muted pa-note">Un jeune diplômé en premier emploi peut entrer par un contrat aidé (le CIVP) : ses règles (montants, CNSS, durée) sont À VÉRIFIER avec ton comptable avant de le choisir.</p>`
+          <p class="small muted pa-note">Un jeune diplômé en premier emploi peut entrer par un contrat aidé (le CIVP). Ses règles (montants, CNSS, durée) sont À VÉRIFIER\u2060 avec ton comptable avant de le choisir.</p>`
       : og === 'historique' ? (() => { const H = histo(), P = pag(H, 'événement'); return H.length ? `<ul class="pa-histo">${P.rows.map(([d, t, x]) => `<li><span class="nw muted small">${C.fmtDate(d)}</span><b>${h(t)}</b>${x ? `<span class="small muted">${h(x)}</span>` : ''}</li>`).join('')}</ul>${P.bar}` : '<div class="empty">Rien encore.</div>'; })()
       : (slips.length ? (P => `<table class="list compact pa-liste"><thead><tr><th>Mois</th><th class="r">Brut</th><th class="r">Net</th><th>Payé</th><th></th></tr></thead><tbody>
           ${P.rows.map(x => `<tr class="clickable" data-ed="${h(x.id)}"><td><b>${h(MONTHS_LONG[x.month - 1])} ${x.year}</b></td><td class="r nw">${C.money(x.c.gross, cur)}</td><td class="r nw"><b>${C.money(x.c.net, cur)}</b></td>

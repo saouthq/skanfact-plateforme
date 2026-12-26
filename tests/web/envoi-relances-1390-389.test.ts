@@ -112,7 +112,7 @@ describe('l\'envoi et les relances disent vrai', () => {
     await t.aller(p, '#/relances', /Relances/);
     await expect.poll(async () => net(await p.locator('#r-wrap').innerText()), { timeout: 10_000 }).toContain('M. Slim Gargouri');
     // Il n'a pas de fiche : la relance le dit, au lieu de « Choisis un client » sur une facture émise.
-    await p.locator('[data-relancer="f1"]').click();
+    await p.locator('[data-relancer="f1"][data-par="email"]').click();
     await expect.poll(async () => net(await p.locator('#toast').innerText()), { timeout: 5_000 }).toContain('M. Slim Gargouri est un client de passage : sa facture n\'a ni adresse ni téléphone.');
     expect(erreurs).toEqual([]);
     await cx.close();

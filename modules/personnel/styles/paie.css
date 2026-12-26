@@ -341,6 +341,7 @@ tr.pa-pied td .mu { margin-left: 10px; font-weight: 400; font-size: 13px; color:
 
 /* 1.234.0 — Payer les salaires : « Comment » sur deux lignes, le mode puis le RIB masqué. */
 #ps-table .ps-comment small { display: block; font-size: 12px; color: var(--sb-gris); }
+#ps-table .montant-lien:focus-visible, #ae-table .montant-lien:focus-visible { outline: 2px solid var(--sb-sarcelle); outline-offset: 2px; border-radius: 2px; }
 #ps-table .ps-comment .ambre-t { color: var(--sb-ambre-texte); }
 #ps-table tfoot td { font-weight: 600; }
 /* « RIB à renseigner » ouvre la fiche : un lien dans la ligne, pas un bouton gris du navigateur (la règle n'était qu'au Cabinet). */

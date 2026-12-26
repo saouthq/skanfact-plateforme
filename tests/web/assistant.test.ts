@@ -204,7 +204,7 @@ describe('l\'assistant de démarrage, à la souris', () => {
     expect(net(await bloc.locator('.as-article').first().innerText())).toBe('Consultation 50,000 DT la séance');
     expect(await bloc.locator('.as-article').count()).toBe(3);
     expect(net(await bloc.locator('.as-info').allInnerTexts().then((x) => x.join(' | ')))).toBe(net(
-      'Tes factures s\'appelleront « notes d\'honoraires », comme le veut ta profession. | À l\'écran suivant, « Exonéré » sera déjà choisi : c\'est souvent le cas de ton métier (À VÉRIFIER avec ton comptable).'));
+      'Tes factures s\'appelleront « notes d\'honoraires », comme le veut ta profession. | À l\'écran suivant, « Exonéré » sera déjà choisi : c\'est souvent le cas de ton métier.'));
     expect(await assistant(p).getByRole('checkbox', { name: 'Ajouter ces 3 articles à mon catalogue' }).isChecked()).toBe(true);
     await continuerVisible(p);
     await p.screenshot({ path: path.join(PHOTOS, 'assistant-3-activite.png'), fullPage: true });

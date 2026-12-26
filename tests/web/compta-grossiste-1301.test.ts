@@ -167,7 +167,7 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     // ── 2. La TVA de septembre : déposée par le cabinet, et l'achat oublié qui en change la déductible depuis.
     await onglet('tva');
     await expect.poll(async () => lire('#vat-cabinet'), { timeout: 15_000 }).toBe('Déposée par ton cabinet le 27/10/2026 (réf. TEJ-2026-0927). i');
-    expect(await lire('#vat-ecart p')).toBe('Tes pièces de septembre 2026 disent aujourd\'hui une TVA déductible de 4 222,769 DT ; ton cabinet en a déclaré 4 126,439 DT (+ 96,330 DT). Une pièce arrivée après le dépôt se reprend sur une déclaration suivante : dis-le à ton cabinet. À VÉRIFIER avec ton comptable.');
+    expect(await lire('#vat-ecart p')).toBe('Tes pièces de septembre 2026 disent aujourd\'hui une TVA déductible de 4 222,769 DT ; ton cabinet en a déclaré 4 126,439 DT (+ 96,330 DT). Une pièce arrivée après le dépôt se reprend sur une déclaration suivante : dis-le à ton cabinet.');
     expect(await lire('#vat-achats')).toBe('Voir les achats de septembre');
     // Le tableau de l'année le dit à son mois ; le résultat d'un mois à perte porte un vrai signe moins.
     expect(net(await p.locator('tr[data-vm="09"] td').first().innerText())).toBe('septembre déposée');

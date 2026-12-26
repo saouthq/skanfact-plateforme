@@ -94,7 +94,7 @@ window.SkanVirement = function (o) {
           });
           const combien = new Set(l.map(({ x }) => x.supplierId)).size;
           $('#vi-tot', root).textContent = l.length ? `${pl(l.length, 'pièce')}, ${pl(combien, 'fournisseur')} · ${argent(total)}` : 'Rien de coché.';
-          $('#vi-rs', root).textContent = retenue > 0.0005 ? `Tu gardes ${argent(retenue)} pour l'État (retenue à la source), à reverser avec la déclaration ${C.deLibelle(`${C.MONTHS_FR[Number(jourV.slice(5, 7)) - 1]} ${jourV.slice(0, 4)}`)}. Taux et assiette : À VÉRIFIER avec ton comptable.` : '';
+          $('#vi-rs', root).textContent = retenue > 0.0005 ? `Tu gardes ${argent(retenue)} pour l'État (retenue à la source), à reverser avec la déclaration ${C.deLibelle(`${C.MONTHS_FR[Number(jourV.slice(5, 7)) - 1]} ${jourV.slice(0, 4)}`)}. Taux et assiette : À VÉRIFIER\u2060 avec ton comptable.` : '';
           const ok = $('#ok', root);
           ok.textContent = l.length > 1 ? `Enregistrer les ${l.length} règlements` : 'Enregistrer le règlement';
           const vis = visibles(), tout = $('#vi-tout', root);
@@ -201,7 +201,7 @@ window.SkanVirement = function (o) {
       cote: `<div class="pa-doc-i"><b>${pl(r.lignes.length, 'bénéficiaire')} · ${argent(r.montant)}</b><span>${essai ? h(essai) : 'signe-le, mets ton cachet, et remets-le à ta banque'}</span></div>
         ${r.compteRib ? '' : '<div class="pa-doc-i"><b>Le compte à débiter n\'a pas de RIB</b><span>la feuille ne le porte pas : écris-le à la main, ou complète la fiche du compte avant d\'enregistrer</span></div>'}
         ${r.change ? `<div class="pa-doc-i" id="vi-change"><b>Un règlement a changé depuis</b><span>la feuille du ${C.fmtDate(r.le)} portait ${argent(r.total)} ; celle-ci dit ${argent(r.montant)}</span></div>` : ''}
-        <div class="pa-doc-i"><b>À VÉRIFIER</b><span>certaines banques demandent leur propre formulaire, ou un fichier à déposer sur leur site</span></div>`,
+        <div class="pa-doc-i"><b>À VÉRIFIER\u2060</b><span>certaines banques demandent leur propre formulaire, ou un fichier à déposer sur leur site</span></div>`,
       gestes: gestes || [] });
   }
   const trouver = id => C.ordresDeVirement(D()).find(r => r.id === id);
