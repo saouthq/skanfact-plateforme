@@ -42,3 +42,19 @@ tr[data-ecr]:hover td, tr[data-gl-compte]:hover td { background: var(--accent-so
 .guide-appel.ga-coin .ga-fleche { display: none; }
 #guide-moi.guide-moi-signale { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent); }
 @media (max-width: 760px) { .guide-appel.ga-coin { left: 12px; right: 12px; width: auto; } }
+
+/* Le message de réussite se pose EN HAUT, au-dessus de la page (Skander, 23/12/2026 ; il tranche CABSAISIE-29). En bas, il
+   couvrait ce sur quoi on travaille (le pied du relevé, « Lui laisser la saisie » dans Pièces reçues), et avec « Annuler » il
+   prenait aussi le clic. En haut, il se pose au milieu de la page (la barre en prend une part), sur le fil. Seul son bouton
+   répond : ce que sa phrase recouvre quelques secondes (« Guide-moi » dans les Réglages) se clique à travers elle.
+   Au téléphone et devant une fenêtre ouverte, il y était déjà (charte.css, style.css). */
+@media (min-width: 701px) {
+  body:not(:has(#modal-root .modal-bg)) #toast { bottom: auto; top: calc(var(--poste-bandeau-h, 0px) + 8px); padding-block: 7px; transform: translateX(-50%) translateY(-6px); }
+  body:not(:has(#modal-root .modal-bg)) #toast.show { transform: translateX(-50%) translateY(0); }
+  #toast.avec-bouton { pointer-events: none; }
+  #toast.show .toast-undo { pointer-events: auto; }
+}
+@media (min-width: 1101px) {
+  body.avec-barre:not(:has(#modal-root .modal-bg)) #toast { left: calc(50% + 120px); }
+  body.avec-barre.barre-repliee:not(:has(#modal-root .modal-bg)) #toast { left: calc(50% + 34px); }
+}

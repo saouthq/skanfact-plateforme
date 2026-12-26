@@ -126,6 +126,7 @@
 .fd-m { position: relative; padding-bottom: 12px; overflow: hidden; }
 .fd-m-ca { position: absolute; left: 7px; bottom: 6px; height: 4px; width: calc((100% - 14px) * var(--w) / 100); border-radius: 3px; background: color-mix(in srgb, var(--sb-encre) 22%, transparent); }
 .fd-m.fait .fd-m-ca { background: color-mix(in srgb, var(--sb-sarcelle) 55%, transparent); }
+.fd-m.av { background: var(--sb-papier-2); } .fd-m.av b { color: var(--sb-gris); } .fd-leg i.av { background: var(--sb-papier-2); }
 .fd-m.hors { background: repeating-linear-gradient(135deg, var(--sb-survol) 0 4px, var(--sb-papier) 4px 8px); border-style: dashed; }
 .fd-m.hors b { color: var(--sb-gris-2); font-weight: 500; }
 .fd-leg i.hors { background: repeating-linear-gradient(135deg, var(--sb-survol) 0 2px, var(--sb-papier) 2px 4px); }
@@ -221,3 +222,7 @@
 .fd-rj .field { display: grid; gap: 4px; font-size: 12.5px; color: var(--sb-gris); max-width: 360px; }
 .fd-rj .field input { height: 36px; }
 .fd-rj #rejoindre-inviter, .fd-rj .inline { justify-self: start; }
+/* (revue du 23/12) Le numéro et l'adresse du contact : des liens, à la couleur des autres ; au doigt, ils se touchent sans viser. */
+#page-fd .fd-lien { color: var(--sb-sarcelle-texte); text-decoration: none; overflow-wrap: anywhere; }
+#page-fd .fd-lien:hover { text-decoration: underline; }
+@media (max-width: 760px) { #page-fd .fd-lien { display: inline-flex; align-items: center; min-height: 44px; } }

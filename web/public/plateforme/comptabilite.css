@@ -123,3 +123,6 @@
 /* (1.390.29, issue 6 CAB-18) Sous le titre de la comptabilité, le nom du dossier et sa pastille « tenu au cabinet » se
    lisaient d'un seul tenant (« …du Cap Bon tenu au cabinet ») : la pastille s'écarte du nom. */
 .cp-tete .fd-sous > .cd-li { margin-inline-start: 8px; }
+/* (revue du 23/12) La balance dit son unité une fois, au-dessus des montants. */
+table.lv-bal caption { caption-side: top; text-align: right; padding: 0 12px 6px; font-size: 12px; color: var(--sb-gris-2); }
+.badge.b-coche::before { content: '✓\00a0'; }

@@ -283,3 +283,5 @@
 #modal-root .qq-ligne span { min-width: 0; overflow-wrap: anywhere; }
 #rv-questionnaire tr.qq-arrivee td { background: var(--sb-doux, transparent); }
 @media (max-width: 760px) { #modal-root .qq-ligne { min-height: 44px; align-items: center; } }
+/* (revue du 23/12) Une tournée de relances : « 2 sur 4 », à côté du nom. */
+.ec-rang { font-size: 13px; font-weight: 600; color: var(--sb-gris); white-space: nowrap; }

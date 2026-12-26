@@ -1089,6 +1089,12 @@
     if (lire('barreRepliee', false)) replier(true);
     else replier(false);
     barreDesReglages();
+    // (revue du 23/12) Au clavier, le premier Tab propose « Aller au contenu » : il fallait passer tout le menu pour atteindre la page.
+    // Un bouton, pas un lien « #view » : ici, l'adresse choisit la page. Il ne se montre que lorsqu'il a le curseur.
+    const saut = document.createElement('button');
+    saut.type = 'button'; saut.id = 'aller-contenu'; saut.className = 'sb-saut'; saut.textContent = 'Aller au contenu';
+    saut.addEventListener('click', () => { const v = $('view'); if (v) { v.tabIndex = -1; v.focus({ preventScroll: true }); } });
+    document.body.prepend(saut);
     // La place des pastilles du téléphone, sous le haut de la barre.
     const pastilles = document.createElement('div');
     pastilles.className = 'sb-pastilles';

@@ -224,7 +224,7 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     await p.keyboard.press('Escape');
     await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
     await p.locator('#dc-sj-demander').click();
-    await expect.poll(async () => espace(await p.locator('#dm-texte').inputValue().catch(() => '')), { timeout: 10_000 }).toMatch(/^Bonjour, pour ta déclaration d[e'].+, il me manque la facture de cet achat : - FF-77 · Papeterie du Lac, 10\/\d\d\/\d{4}, 1 47\d,\d{3} DT Peux-tu me l'envoyer ici \? Une photo suffit\.$/);
+    await expect.poll(async () => espace(await p.locator('#dm-texte').inputValue().catch(() => '')), { timeout: 10_000 }).toMatch(/^Bonjour, pour votre déclaration d[e'].+, il me manque la facture de cet achat : - FF-77 · Papeterie du Lac, 10\/\d\d\/\d{4}, 1 47\d,\d{3} DT Pouvez-vous me l'envoyer ici \? Une photo suffit\.$/);
     await p.screenshot({ path: path.join(PHOTOS, 'declaration-sans-justif-1390-396.png') });
     // (1.390.399) Partie, la page le dit à la place du bouton ; et la demande porte le nom du mois, pas le nombre d'achats.
     await p.locator('#modal-root .modal #ok').last().click();

@@ -104,7 +104,8 @@ describe('(1.390.421) la fiche d\'un dossier en janvier lit décembre dans le li
     // Le geste proposé pour décembre, et l'année où il mène.
     const geste = async (nom: RegExp) => {
       await p.getByRole('button', { name: nom }).first().click();
-      await p.waitForFunction(() => /comptabilite/.test(location.hash));
+      // (1.390.438) Le bouton vise le mois ; l'adresse redevient celle de l'année une fois le mois ouvert.
+      await p.waitForFunction(() => /comptabilite\/[a-z-]+\/\d{4}$/.test(location.hash));
       const a = decodeURIComponent(await p.evaluate(() => location.hash)); // l'adresse, sans l'identifiant du dossier
       return a.replace(/^#\/dossier\/[^/]+/, '');
     };

@@ -79,7 +79,7 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     const membreRim = eq.membres.find((m) => m.nom === 'Rim Toumi')?.membre;
     expect(membreRim).toBeTruthy();
     expect((await api('PUT', `/cabinets/${cab.id}/mandats/${menuiserie.mandat}/affectations/${membreRim}`, associe, { role: 'saisie' })).statut).toBeLessThan(300);
-    return { associe, cab, librairie, menuiserie, garage };
+    return { associe, rim: rim.jeton, cab, librairie, menuiserie, garage };
   }
   const plusTard = async (p: Page) => {
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
@@ -138,7 +138,7 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     // Rim : la grille ne garde que la menuiserie ; « À faire » ne parle plus que d'elle ; la charge la surligne.
     await p.locator('.tb-qui [data-tb-qui]').filter({ hasText: 'Rim' }).click();
     await expect.poll(lignes).toEqual(['Menuiserie Ben Ali']);
-    // (Une ligne du cabinet entier, sans dossier, comme « On est le 30 : relancer », reste.)
+    // (Une ligne sans dossier, comme « On est le 30 : 1 dossier à relancer », reste : elle compte les dossiers de Rim.)
     expect(await p.locator('#tb-afaire .afaire-ligne').filter({ hasText: 'Librairie Ennour' }).count()).toBe(0);
     for (const t of await p.locator('#tb-afaire .afaire-ligne:not(:has(.marque-s.cab)) .afaire-txt').allInnerTexts()) expect(t).toMatch(/Menuiserie Ben Ali/);
     expect(await p.locator('.tb-qui [data-tb-qui]').filter({ hasText: 'Rim' }).getAttribute('aria-pressed')).toBe('true');
@@ -223,6 +223,69 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
   // (1.196.0, maquette « La révision », « La clôture », « La fiche d'un mois ») Les onglets Révision et Bilans lisent les livres ;
   // une case de la grille s'ouvre sur ses quatre étapes. L'exercice d'avant : la librairie a son inventaire et une échéance
   // annuelle passée (le régime « is » du cabinet), la menuiserie est close, le garage n'a pas de livre.
+  it('(revue du 23/12) le travail de Rim, vu par Leïla : les mêmes lignes, les mêmes nombres et les mêmes dates que l\'écran de Rim ; ses boutons ouvrent les pages sur ses dossiers', async () => {
+    const { associe, rim, cab } = await unCabinet();
+    // Le 11 du mois prochain : la déclaration du mois fini est en retard, celle du mois suivant est à venir, et le jour de
+    // relance est passé. Au cabinet, deux dossiers sont en retard et trois à relancer ; chez Rim, un seul de chaque.
+    const d = new Date(), le11 = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 11, 9));
+    const page = async (jeton: string) => {
+      const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+      await cx.clock.setFixedTime(le11);
+      await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+      const p = await cx.newPage();
+      const erreurs: string[] = [];
+      p.on('pageerror', (e) => erreurs.push(e.message));
+      await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/production`);
+      await p.locator('#page-bord #tb-grille').waitFor({ timeout: 20_000 });
+      await plusTard(p);
+      return { p, erreurs };
+    };
+    const net = (t: string) => t.replace(/\s+/g, ' ').trim();
+    const urgent = async (p: Page) => (await p.locator('#tb-afaire .afaire-ligne:has([data-priorite^="u:"]) .afaire-txt').allInnerTexts()).map(net);
+    const dates = async (p: Page) => (await p.locator('#tb-dates .der-l').allInnerTexts()).map(net);
+    const { p: pr, erreurs: er } = await page(rim);
+    const { p, erreurs } = await page(associe);
+    // Le cabinet entier, d'abord : les nombres des trois dossiers.
+    await expect.poll(async () => (await urgent(p)).join(' | '), { timeout: 15_000 }).toMatch(/On est le 11 : 3 dossiers à relancer/);
+    await expect.poll(async () => (await urgent(pr)).join(' | '), { timeout: 15_000 }).toMatch(/On est le 11 : 1 dossier à relancer/);
+    const cabinet = await urgent(p), datesCab = await dates(p);
+    expect(cabinet.join(' | ')).toMatch(/2 sur 3 dossiers à faire/);
+    // Rim, choisie par Leïla : mot pour mot ce que Rim lit chez elle.
+    await p.locator('.tb-qui [data-tb-qui]').filter({ hasText: 'Rim' }).click();
+    await expect.poll(() => urgent(p)).toEqual(await urgent(pr));
+    expect((await urgent(p)).join(' | ')).toMatch(/1 dossier à faire/);
+    expect(await dates(p)).toEqual(await dates(pr));
+    expect(await dates(p)).not.toEqual(datesCab);
+    await p.screenshot({ path: path.join(PHOTOS, 'tableau-de-bord-rim-396.png'), fullPage: true });
+    // La barre, elle, compte toujours le cabinet : on n'a choisi que ce que la page montre.
+    expect(await p.locator('#nav-production').innerText()).toBe(String(cabinet.length));
+
+    // « Voir l'échéance » : la déclaration, sur le dossier de Rim, et le cabinet entier à un clic.
+    await p.locator('#tb-afaire .afaire-ligne').filter({ hasText: 'en retard' }).getByRole('button', { name: 'Voir l\'échéance' }).first().click();
+    await p.locator('#page-ech .ec-det').waitFor({ timeout: 15_000 });
+    expect(net(await p.locator('.ctx-cab').innerText())).toBe('Mon cabinet · 1 dossier confié à Rim Tout le cabinet');
+    const tous = () => p.locator('#page-ech .ec-det .ec-t').innerText().then(net);
+    expect(await tous()).toMatch(/Menuiserie Ben Ali/);
+    expect(await tous()).not.toMatch(/Librairie Ennour|Garage Triki/);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-echeances-de-rim.png') });
+    await p.locator('[data-qui-tous]').click();
+    await expect.poll(tous).toMatch(/Librairie Ennour/);
+    expect(await p.locator('[data-qui-tous]').count()).toBe(0);
+
+    // « Relancer » : son client, pas les trois. Et la page rouverte par la barre rend le cabinet entier.
+    await p.goBack();
+    await p.locator('#tb-afaire .afaire-ligne').filter({ hasText: 'à relancer' }).getByRole('button', { name: 'Relancer' }).click();
+    await expect.poll(() => p.locator('#rl-phrase').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/^1 client à qui il manque un mois/);
+    expect(await p.locator('#page-rel tbody tr').count()).toBe(1);
+    expect(net(await p.locator('#page-rel tbody tr').innerText())).toMatch(/Menuiserie Ben Ali/);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-relances-de-rim.png') });
+    await p.locator('#nav [data-route="echeances"]').click();
+    await p.locator('#page-ech').waitFor();
+    expect(net(await p.locator('.ctx-cab').innerText())).toMatch(/les 3 dossiers du cabinet/);
+    expect(erreurs).toEqual([]);
+    expect(er).toEqual([]);
+  }, 90_000);
+
   it('Révision, Bilans et la fiche d\'un mois : tout est lu dans les livres', async () => {
     const { associe, cab, librairie, menuiserie, garage } = await unCabinet();
     const an = new Date().getUTCFullYear() - 1;
@@ -279,6 +342,8 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     await caseL.click();
     await fiche.locator('[data-tb-ouvrir="journal"]').click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe(`#/dossier/${librairie.ent}/comptabilite/journal/${moisFini.slice(0, 4)}`);
+    // (revue du 23/12) Le bouton nomme un mois : la frise s'ouvre sur lui, plus sur toute l'année.
+    await expect.poll(() => p.locator('.cp-mo.on').getAttribute('data-cp-mois').catch(() => ''), { timeout: 15_000 }).toBe(moisFini);
     await p.evaluate(() => { location.hash = '#/production'; });
     await p.locator('#tb-grille').waitFor({ timeout: 15_000 });
 

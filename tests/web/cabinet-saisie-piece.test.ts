@@ -200,7 +200,7 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'saisie-piece-verifier.png') });
     // (S7) « Corriger… » : l'achat de Sarra suit sa pièce ; la demande nomme ce qui reste à regarder, Sarra corrige, l'écriture suit.
     await p.locator('#sx-corriger').click();
-    await expect.poll(() => p.locator('#modal-root textarea').first().inputValue().then(net).catch(() => '')).toMatch(/^Bonjour Sarra, sur ton achat FA-0914 \(Minoterie du Cap Bon, 1 846,199 DT, du 03\/09\) : .+Peux-tu le corriger dans SkanFact \? L'écriture suivra\.$/);
+    await expect.poll(() => p.locator('#modal-root textarea').first().inputValue().then(net).catch(() => '')).toMatch(/^Bonjour Sarra, sur votre achat FA-0914 \(Minoterie du Cap Bon, 1 846,199 DT, du 03\/09\) : .+Pouvez-vous le corriger dans SkanFact \? L'écriture suivra\.$/);
     await p.keyboard.press('Escape');
     // « Ne plus me faire vérifier » : un réglage de la fiche du dossier, gardé au serveur.
     await p.locator('#sx-conf-oui').click();
@@ -264,7 +264,7 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     const fa0919 = ecritures.find((e) => e.piece === 'FA-0919');
     await expect.poll(async () => (await raison(steg)).j, { timeout: 10_000 }).toBe(fa0919?.id);
     // (S7) Le message dit la TVA que la pièce justifie (164,973 à 13 % : 21,446) et ce qui attend encore.
-    await expect.poll(() => p.locator('#toast').innerText().then(net)).toMatch(/^La photo est jointe à FA-0919 · 21,446 DT de TVA justifiée · 3 pièces attendent\./);
+    await expect.poll(() => p.locator('#toast').innerText().then(net), { timeout: 10_000 }).toMatch(/^La photo est jointe à FA-0919 · 21,446 DT de TVA justifiée · 3 pièces attendent\./);
 
     // S2 : la levure, facturée le 29/08 et saisie au 10/09. L'effet sur la TVA des deux mois, avant le geste.
     await puce(p, 'Levures').click();
@@ -285,7 +285,7 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     expect(net(await p.locator('#sx-mv-depot').innerText())).toBe('Août devait se déposer le 28/09');
     await p.screenshot({ path: path.join(PHOTOS, 'saisie-piece-mois.png') });
     await p.locator('#sx-demander-date').click();
-    await expect.poll(() => p.locator('#modal-root textarea').inputValue().catch(() => '')).toMatch(/^Bonjour Sarra, ton achat FA-0913 \(Levures du Sahel, 406,964 DT\) est daté du 10\/09, mais la facture est du 29\/08\./);
+    await expect.poll(() => p.locator('#modal-root textarea').inputValue().catch(() => '')).toMatch(/^Bonjour Sarra, votre achat FA-0913 \(Levures du Sahel, 406,964 DT\) est daté du 10\/09, mais la facture est du 29\/08\./);
     // (1.220.0, l'épreuve d'un mois) Envoyée, la demande passe à la pièce suivante ; revenue sur la pièce, elle dit qu'elle
     // attend Sarra et n'a plus de geste principal : un Entrée ne renvoie pas la même demande.
     // L'horloge de ce navigateur est au 28/10 ; celle du serveur, au jour du test : « sans date » ne dépend d'aucune des deux.
@@ -314,7 +314,7 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
 
     // (S8) Le brouillard de septembre : ce mois seul, qui l'a saisie, et la fenêtre de validation qui liste et vérifie avant.
     await expect.poll(() => p.locator('#sa-brouillard').innerText().then(net)).toMatch(/^Le brouillard de septembre/);
-    expect(await p.locator('.sx-bl-t + * th, table.list th').filter({ hasText: /^Par$/ }).count()).toBeGreaterThan(0);
+    expect(await p.locator('.sx-bl-t + * th, table.list th').filter({ hasText: /^Par\s*⇅$/ }).count()).toBeGreaterThan(0);
     // (1.342.0) « Par » nomme le collaborateur qui a saisi (le serveur rend saisiePar), plus « le cabinet » pour tous.
     expect(await p.locator('tr.br-ligne').filter({ hasText: 'Matfer' }).locator('.sx-par').getAttribute('title')).toBe('Leïla Jlassi');
     await p.locator('.sx-bl-t [data-lot-mois]').click();
@@ -484,6 +484,88 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     expect(await p.locator('.sa-depuis').innerText()).not.toMatch(/celle de son arrivée/);
     expect(erreurs).toEqual([]);
   });
+
+  it('(revue du 23/12) le mois demandé : « Voir les N au brouillard » arrive aux écritures du mois ; une pièce que personne n\'a lue ne se redemande pas au client', async () => {
+    const { associe, cab, ent } = await laBoulangerie();
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    await cx.clock.setFixedTime(LE_28);
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    // Du tableau de bord : la case de septembre, puis son bouton.
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/production`);
+    const casE = p.locator(`#tb-grille tr[data-tb-id="${ent}"] [data-tb-case="2026-09"]`);
+    await casE.waitFor({ timeout: 25_000 });
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
+    await casE.click();
+    const versBr = p.locator('#tb-fiche [data-tb-ouvrir="saisie"]');
+    await expect.poll(() => versBr.innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/^Voir les \d+ au brouillard$/);
+    await versBr.click();
+    // La frise est sur septembre, le brouillard est celui de septembre, et il est à l'écran une fois les pièces lues.
+    await expect.poll(() => p.locator('.cp-mo.on').getAttribute('data-cp-mois').catch(() => ''), { timeout: 20_000 }).toBe('2026-09');
+    await p.locator('#sx-rang').waitFor({ timeout: 20_000 });
+    await expect.poll(() => p.locator('#sa-brouillard').innerText().then(net)).toMatch(/^Le brouillard de septembre/);
+    // Ses trois écritures sont à l'écran, entières (la page est au plus bas, ou leur titre en haut).
+    await expect.poll(() => p.locator('.sx-bl tr[data-br]').evaluateAll((l) => l.filter((t) => { const r = t.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }).length), { timeout: 10_000 }).toBe(3);
+    expect(await p.evaluate(() => location.hash)).toBe(`#/dossier/${ent}/comptabilite/saisie/2026`);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-voir-brouillard-septembre.png') });
+    // La frise garde la main : un autre mois choisi tient, l'adresse ne ramène pas le premier.
+    await p.locator('[data-cp-mois="2026-08"]').click();
+    await expect.poll(() => p.locator('.cp-mo.on').getAttribute('data-cp-mois')).toBe('2026-08');
+    // Août n'a pas de pièce à lui, mais la photo d'électricité, arrivée depuis, n'est lue par personne : on la montre
+    // avant de rien redemander à Sarra.
+    const vide = p.locator('#sx-vide');
+    await expect.poll(() => vide.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/^Août : 1 pièce attend, son mois n'est pas encore connu .*Regarde-la avant de redemander quoi que ce soit à Sarra\./);
+    expect(await vide.locator('.btn-primary').allInnerTexts()).toEqual(['Voir la pièce']);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-mois-pieces-devinees.png') });
+    await p.locator('#sx-voir-devinees').click();
+    await expect.poll(() => p.locator('[data-sx-k][aria-pressed="true"], [data-sx-k].on').first().getAttribute('title').catch(() => ''), { timeout: 10_000 }).toMatch(/^facture-electricite-septembre\.png/);
+    expect(erreurs).toEqual([]);
+  }, 60_000);
+
+  it('(revue du 23/12) au kilomètre, sans souris : le curseur au jour, « levu » puis Tab écrit Levures du Sahel ; deux fournisseurs qui commencent pareil ne se devinent pas', async () => {
+    const { associe, cab, ent } = await laBoulangerie();
+    // Un second fournisseur en « lev » : le début ne suffit plus à en désigner un.
+    expect((await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date: '2026-08-05', journal: 'AC', piece: 'LV-1', libelle: 'Achat LV-1 — Levant Papier',
+      lignes: [{ compte: '606', debit: '40,000' }, { compte: '401', tiers: 'Levant Papier', credit: '40,000' }] })).statut).toBe(201);
+    const { p, erreurs } = await ouvrir(associe, cab.id, ent);
+    await p.locator('[data-sx-mode="km"]').click();
+    await p.locator('#sx-jm').waitFor();
+    // Le mode choisi, le curseur est dans la première case : on tape tout de suite.
+    const ici = () => p.evaluate(() => document.activeElement?.id);
+    await expect.poll(ici).toBe('sx-jm-jour');
+    await p.keyboard.type('12');
+    await p.keyboard.press('Tab');
+    await p.keyboard.type('L-9');
+    await p.keyboard.press('Tab');
+    await p.keyboard.type('lev');
+    await p.keyboard.press('Tab');
+    expect(await p.locator('#sx-jm-four').inputValue()).toBe('lev');
+    expect(await ici()).toBe('sx-jm-ttc');
+    await p.keyboard.press('Shift+Tab');
+    await p.keyboard.press('Control+A');
+    await p.keyboard.type('levu');
+    // Avant même Tab, la ligne dit qui elle propose.
+    await expect.poll(() => p.locator('#sx-jm-prop').innerText().then(net)).toMatch(/^Levures du Sahel : la charge 606\d* .* et la TVA à 7 % se proposent/);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-saisie-km-levures.png') });
+    await p.keyboard.press('Tab');
+    expect(await p.locator('#sx-jm-four').inputValue()).toBe('Levures du Sahel');
+    await p.keyboard.type('107');
+    await p.keyboard.press('Enter');
+    await expect.poll(() => p.locator('#toast').innerText().then(net), { timeout: 15_000 }).toBe('Levures du Sahel · 107,000 DT : au brouillard.');
+    // La suivante, Entrée dès le nom : le nom se complète, il manque le total, et rien n'ouvre la grille du dessous. Rien ne
+    // s'enregistre non plus : le total de Levures (107,000) passait à la ligne neuve, sous une case vide.
+    await expect.poll(ici).toBe('sx-jm-four');
+    await p.keyboard.type('minot');
+    await p.keyboard.press('Enter');
+    await expect.poll(() => p.locator('#sx-jm-four').inputValue()).toBe('Minoterie du Cap Bon');
+    await expect.poll(ici).toBe('sx-jm-ttc');
+    expect(net(await p.locator('#sx-jm-refus').innerText())).toBe('Le total TTC manque : celui de la pièce, en dinars.');
+    expect((net(await p.locator('#sx-jm').innerText()).match(/107,000/g) || []).length).toBe(1);
+    expect(await p.locator('.sx-km').isHidden()).toBe(true);
+    expect(erreurs).toEqual([]);
+  }, 60_000);
 
   it('(1.221.0) la photo renvoyée prend la place de l\'illisible ; la facture tapée : le fournisseur complété, la date, le timbre hors de la TVA ; l\'achat comparé à lui-même, pas à son règlement', async () => {
     const { associe, cab, ent, sarra, floue } = await laBoulangerie();

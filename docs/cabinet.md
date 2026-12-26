@@ -2545,3 +2545,45 @@ jour).
   `par` (`accuse` ou `client`) et `le` ; l'accusé rangé au classeur passe devant ; un jour illisible ne s'invente pas. La Paie
   demande encore l'accusé : lui seul prouve le dépôt.
 - **La Révision sans question** nomme le bouton qui est au-dessus, au lieu de renvoyer à une ligne qu'on n'a pas.
+
+## La revue du 23/12 (faite le 23/12/2026)
+
+Une revue des écrans du Cabinet, au clavier et à la souris, sur une journée de travail. Ce qu'elle a corrigé :
+
+- **Pièces reçues** : Entrée fait le geste du bouton vert (Joindre, sur une pièce « Peut-être déjà saisie »), et la rangée des
+  touches dit lequel.
+- **Changer de dossier** : Ctrl + chiffre se lit à la place de la touche (un clavier français répond aussi, **À VÉRIFIER** sur un
+  vrai clavier AZERTY) ; chaque dossier garde son chiffre, les favoris d'abord dans l'ordre où l'étoile a été posée, puis les
+  autres par nom.
+- **« Au kilomètre »** s'ouvre le curseur au jour ; « lev » puis Tab écrit le fournisseur quand un seul commence ainsi.
+- **« Voir les N au brouillard »** arrive aux écritures de ce mois : l'adresse porte le mois
+  (`…/comptabilite/saisie/2026-09/brouillard`). Un mois vide montre d'abord la pièce déjà arrivée avant de la redemander.
+- **Le travail d'une personne** (`chezQui`, `mesDossiers`) : au Tableau de bord, ses nombres, ses échéances et ses relances sont
+  les siens, plus ceux du cabinet.
+- **« Créer »** vise le client affiché (`clientDeCreer`) : la conversation qu'on lit, la pièce qu'on regarde.
+- **Un relevé reçu en PDF** se dit à la Banque, et la demande au client réclame l'Excel ou le CSV, par e-mail : la conversation
+  n'accepte que des photos et des PDF.
+- **Chaque alerte à sa place** : « Il manque octobre » se dit à l'écran qu'il concerne (`lignesDeLaPeriode`) ; un mois déclaré par
+  le comptable d'avant ne compte pas dans « 0/6 » (`avantTb`).
+- **Un clic sur une ligne du brouillard** montre l'écriture entière.
+- Le client du cabinet se vouvoie, partout.
+
+**Le message de réussite se pose en haut** (`#toast`, `web/public/plateforme/cabinet.css`) : au milieu de la page, sur le
+fil. Il ne prend aucun clic à la page : seul « Annuler » répond, le reste laisse passer (« Guide-moi », dans les Réglages, se
+trouve dessous quelques secondes).
+
+**Le tri par les titres de colonnes** (`titreTri`, `trierPar`, `brancherTri`) : Tous les dossiers et le brouillard, avec les règles
+de l'entreprise. Toute la liste se trie, puis elle se coupe en pages ; au clavier, Entrée sur un titre inverse. « Le mois »
+range comme « Par urgence ». Le livre-journal garde l'ordre de ses pièces.
+
+**La page Équipe** (`#/equipe`, `pageEquipe` ; l'associé seulement) : une colonne par personne, ses dossiers le plus pressé
+d'abord (la date limite passée depuis le plus longtemps), ses mois en retard, ses pièces à classer, et les écritures qui
+attendent sa validation. À droite, les dossiers que personne ne suit, et « Attend ta validation ». Un dossier se confie par
+« Confier à… » ou en le glissant ; ce que cela change pour chacun se lit avant (`effetEq`), par la fonction qui confie
+(`droitsConfies`). Les nombres sortent de `lignesTb`, la lecture du Tableau de bord. **« À valider » se compte chez qui valide**
+(`quiValideDe` : la direction posée sur le dossier, sinon qui le suit s'il en a le droit, sinon l'associé) ; « La charge de
+chacun » du Tableau de bord compte pareil. Aucune note, aucun temps, aucun classement par personne. Les personnes, leurs rôles
+et les invitations restent dans les Réglages, à un clic (« Les personnes et leurs rôles »).
+
+Essais : `tests/web/gains-cabinet.test.ts`, `tests/cabinet/gains-cabinet.test.ts`, `tests/cabinet/messages-au-client.test.ts`.
+Preuves : V91A à V91ZC.

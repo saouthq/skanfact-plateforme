@@ -72,6 +72,7 @@
 .tb-sous { flex-basis: 100%; }
 .tb-cnt { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 99px; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tb-cnt.alerte { background: var(--sb-rouge-doux, #fde4e1); color: var(--sb-rouge-texte, #b42318); }
+.tb-cnt.gris { background: var(--sb-papier-2); color: var(--sb-gris); }
 .tb-cnt.ok { background: var(--sb-doux); color: var(--sb-doux-texte); }
 #page-bord .lf table.tb-t th { padding: 0 4px; }
 #page-bord .lf table.tb-t th:first-child { padding-left: 10px; }
@@ -84,6 +85,8 @@
 #page-bord .lf table.tb-t td.cl small { font-size: 12px; color: var(--sb-gris-2); white-space: nowrap; }
 #page-bord .lf table.tb-t th.c, #page-bord .lf table.tb-t td.tb-c, #page-bord .lf table.tb-t tfoot td.c { width: 58px; text-align: center; }
 #page-bord .tb-th-av { color: var(--sb-gris-2); opacity: .7; }
+/* (revue du 23/12) Déclaré par le comptable d'avant : à saisir pour le bilan, rien à déclarer. Ni rouge ni « fait ». */
+.prod-p.prod-avant { background: var(--sb-papier-2); border-color: var(--sb-trait-fort); color: var(--sb-gris); }
 .prod-p.prod-avenir { border: 1px dashed var(--sb-trait-fort); background: transparent; }
 .prod-p.tb-tard { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sb-rouge, #d64545) 35%, transparent); }
 #page-bord td.tb-av { width: 150px; min-width: 150px; white-space: nowrap; text-align: right; }
@@ -340,3 +343,7 @@ small.tb-al { display: block; font-size: 11.5px; font-weight: 500; }
   #page-bord .tb-exp { min-height: 44px; }
   #page-bord .bandeau.tb-ls { flex-wrap: wrap; }
 }
+/* (revue du 23/12) Qui suit le dossier d'une ligne de « À faire maintenant », quand on regarde tout le cabinet. */
+.tb-suivi { position: relative; display: inline-flex; align-items: center; gap: 3px; flex: none; }
+.tb-suivi .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tb-suivi small { font-size: 11.5px; color: var(--sb-gris); }

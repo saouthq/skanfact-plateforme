@@ -149,7 +149,7 @@ describe('la saisie au Cabinet (1.388.82)', () => {
     expect(f.length).toBeLessThan(4000);
     expect(f).toMatch(/if \(!peutValiderCl\(dossier\)\) Object\.assign\(a\[a\.length - 1\], \{ hint: [\s\S]{0,120}, off: true,/);
     expect(app2).toMatch(/\$\{aideTouches\(peutValiderCl\(dossier\)\)\}/);
-    expect(source).toMatch(/valide \? paire\('Enregistrer et valider', t\.valider\) : ''/);
+    expect(source).toMatch(/paire\(valide \? 'Enregistrer et valider' : 'Enregistrer au brouillard', t\.valider\)/);
   });
   it('« Face à la pièce » choisi à la main n\'est pas repris par le redessin', () => {
     expect(app2).toMatch(/sxState\.modeVoulu = \{ mode: sxState\.mode, piece: saisieState\.piece \};/);

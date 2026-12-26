@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
+const PHOTOS = path.join(RACINE, 'dist/photos');
 
 describe('le livre d\'un dossier se relit quand il a bougé, à la souris', () => {
   let navigateur: Browser;
@@ -26,6 +27,7 @@ describe('le livre d\'un dossier se relit quand il a bougé, à la souris', () =
     await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
     serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
     navigateur = await chromium.launch();
+    fs.mkdirSync(PHOTOS, { recursive: true });
   }, 120_000);
   afterAll(async () => { await navigateur?.close(); await serveur?.arreter(); fs.rmSync(dossier, { recursive: true, force: true }); });
 
@@ -124,22 +126,36 @@ describe('le livre d\'un dossier se relit quand il a bougé, à la souris', () =
     await p.evaluate(() => window.dispatchEvent(new Event('focus')));
     await p.waitForTimeout(1500);
     expect(await p.evaluate(() => (document.querySelector('#c-livres')?.firstElementChild as (Element & { marque?: number }) | null)?.marque)).toBe(1);
-    // (1.100.0) Une pièce venue de SkanFact ne se reprend pas dans la grille : « Voir ses lignes », en tête de son menu,
-    // ouvre le livre-journal, le brouillard compté, cherché sur sa pièce (avant, rien ne montrait ses comptes).
+    // (1.100.0) Une pièce venue de SkanFact ne se reprend pas dans la grille : ses comptes se lisent avant de la valider.
+    // (revue du 23/12) D'un clic sur sa ligne, ou en tête de son menu : l'écriture entière, sans quitter la liste.
     const br = p.locator('tr.br-ligne').first();
     const piece = (await br.locator('td').nth(2).innerText()).trim();
     expect(piece).not.toBe('—');
+    const adresse = await p.evaluate(() => location.hash);
+    const lireFenetre = async () => {
+      await expect.poll(() => p.locator('#ve-tete').innerText().catch(() => ''), { timeout: 10_000 }).toMatch(/au brouillard, sans numéro/);
+      expect(await p.locator('#modal-root h2').innerText()).toContain(piece);
+      expect(await p.locator('#ve-lignes tbody tr').count()).toBeGreaterThanOrEqual(2);
+      expect((await p.locator('#ve-justif').innerText()).replace(/\s+/g, ' ')).toMatch(/le bouton « ⋯ » au bout de sa ligne\.$/);
+      await p.keyboard.press('Escape');
+      await expect.poll(() => p.locator('#ve-tete').count()).toBe(0);
+      expect(await p.evaluate(() => location.hash)).toBe(adresse);
+    };
+    await br.locator('td').nth(3).click();
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-brouillard-ecriture.png') });
+    await lireFenetre();
     await br.locator('[data-rowmenu]').click();
-    await expect.poll(() => p.locator('.row-menu').last().innerText()).toMatch(/^Voir ses lignes\s/);
-    await p.locator('.row-menu').last().getByText('Voir ses lignes', { exact: true }).click();
-    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 15_000 }).toMatch(/comptabilite\/journal\//);
-    await expect.poll(() => p.locator('#lv-q').inputValue()).toBe(piece);
-    expect(await p.locator('#lv-brouillard').isChecked()).toBe(true);
-    expect(await p.locator('#c-livres').innerText()).toContain(piece);
-    // Au livre-journal, ses lignes sont sous les yeux : le menu ne propose plus d'aller les voir.
+    await expect.poll(() => p.locator('.row-menu').last().innerText()).toMatch(/^Voir l'écriture entière\s[^\n]*\nValider cette écriture/);
+    await p.locator('.row-menu').last().getByText('Voir l\'écriture entière', { exact: true }).click();
+    await lireFenetre();
+    // Au livre-journal, le même geste, sous le même nom.
+    await p.evaluate((h) => { location.hash = h; }, `#/dossier/${ent}/comptabilite/journal/${annee}`);
+    await p.locator('#lv-brouillard').waitFor({ timeout: 15_000 });
+    if (!await p.locator('#lv-brouillard').isChecked()) await p.locator('#lv-brouillard').check();
+    await p.locator('#lv-q').fill(piece);
+    await expect.poll(() => p.locator('#c-livres').innerText()).toContain(piece);
     await p.locator('#c-livres').getByRole('button', { name: /Actions/ }).first().click();
     await expect.poll(() => p.locator('.row-menu').last().innerText()).toMatch(/^Voir l'écriture entière\s[^\n]*\nValider cette écriture/);
-    expect(await p.locator('.row-menu').last().innerText()).not.toContain('Voir ses lignes');
     await p.keyboard.press('Escape');
 
     // 3 bis. (1.102.0) À la Paie, le client déclare son premier salarié : en revenant sur la fenêtre, il paraît (Hatem lisait

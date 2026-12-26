@@ -1822,7 +1822,7 @@
           action: 'Clique sur <b>« Poser une question… »</b>.', essai: { clic: true } },
         { page: dans('livre', 'comptabilite/revision'), cible: '#modal-root #qf-texte', cote: 'droite', faire: 'valeur', bouton: 'Suivant', si: fenetreQuestion,
           titre: 'La question', texte: 'Choisis d\'une pastille ce que tu attends (la pièce, une explication, une confirmation) : la phrase se propose. Le compte la place chez le client, en face de sa pièce.',
-          action: 'Écris la question.', essai: { taper: 'Peux-tu m\'envoyer la facture de ce virement ?' } },
+          action: 'Écris la question.', essai: { taper: 'Pouvez-vous m\'envoyer la facture de ce virement ?' } },
         { page: dans('livre', 'comptabilite/revision'), cible: '#modal-root #qf-garder', cote: 'dessus', faire: 'clic', si: fenetreQuestion, fait: () => aucuneFenetre(),
           titre: 'La garder pour plus tard', texte: 'Elle attend, gardée, dans votre conversation : rien ne part chez le client avant ton prochain message, ou ton clic sur « Envoyer ». « Envoyer maintenant », à côté, la fait partir tout de suite.',
           action: 'Clique sur <b>« Garder pour plus tard »</b>.', essai: { clic: true } },

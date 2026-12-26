@@ -87,6 +87,8 @@
 
     // — échéances —
     // (1.169.0) Tous les dossiers, les bulles de la maquette.
+    'eq.page': { t: 'L\'équipe', d: 'Qui tient quel dossier, le plus pressé d\'abord. Pour en confier un : <b>Confier à…</b> sur sa ligne, ou glisse-le sur une personne ; ce que cela change pour chacun se lit avant. Les nombres sont ceux du <b>Tableau de bord</b>. <b>En retard</b> : les mois dont la date limite est passée et qui ne sont pas déclarés (dates À VÉRIFIER). Les personnes, leurs rôles et les invitations sont dans <b>Les personnes et leurs rôles</b>.' },
+    'eq.valider': { t: 'Attend ta validation', d: 'Les écritures au brouillard des mois finis, dans les dossiers que tu valides : ceux que tu suis, ceux où la direction est posée, et ceux d\'une personne qui saisit sans avoir le droit de valider. <b>À valider</b>, en haut de chaque colonne, compte de la même façon.' },
     'cd.page': { t: 'Tous les dossiers', d: 'Le portefeuille du cabinet : chaque client, ce qu\'il te confie, qui le suit, son contact, ses honoraires et où en est son mois. Le travail du jour et l\'avancement du cabinet sont dans le <b>Tableau de bord</b> : ici, on ajoute, on confie, on relance et on range.' },
     'cd.lien': { t: 'Relié, tenu au cabinet', d: '<b>Relié</b> : le client est sur SkanFact. Ses ventes, ses achats et ses pièces arrivent seuls, et vous avez une conversation. <b>Tenu au cabinet</b> : il n\'a pas SkanFact, tu saisis tout ici ; tu peux l\'inviter depuis sa fiche, sans perdre une écriture.' },
     'cd.mois': { t: 'Le mois', d: 'Le mois dernier du client, lu dans son livre et ses déclarations : la même lecture que les Échéances. « En retard » : une déclaration mensuelle dont la date est passée sans dépôt (le 28, À VÉRIFIER). « Pièces reçues, à classer » : le client a envoyé des pièces par « Mon comptable » ; il ne se relance pas, elles se classent d\'abord.' },
@@ -671,7 +673,10 @@
       rôle ou retire quelqu'un ; retirer quelqu'un ne l'efface pas : son nom reste sur ce qu'il a validé.</p>
       <h3>Les dossiers confiés</h3>
       <p class="small">Un dossier se confie à une personne, avec son rôle sur ce dossier. Tout le cabinet travaille sur les
-      mêmes livres, en même temps, chacun depuis son poste : ce qu'un collaborateur valide, les autres le voient.</p>` },
+      mêmes livres, en même temps, chacun depuis son poste : ce qu'un collaborateur valide, les autres le voient.</p>
+      <p class="small">La page <b>Équipe</b> (<b>Le cabinet → Équipe</b>, pour un associé) montre qui suit quoi, le plus pressé
+      d'abord : <b>Confier à…</b> sur un dossier, ou glisse-le sur une personne ; ce que cela change pour chacun se lit avant.
+      Ce qui attend ta validation est à côté.</p>` },
     {
       id: 'limites', t: 'Ce que cette application ne fait pas',
       s: 'Ce qu\'elle ne fera pas — et pourquoi c\'est volontaire', couleur: 'th-equipe', geste: null,
@@ -727,7 +732,7 @@
   // propose un lien mort.
   const PAR_PAGE = {
     dossiers: 'portefeuille', pieces: 'pieces', relances: 'definitif', echeances: 'travail', ecritures: 'travail',
-    production: 'tenue', reglages: 'demarrer', dossier: 'tenue',
+    production: 'tenue', equipe: 'equipe', reglages: 'demarrer', dossier: 'tenue',
     compta: 'tenue', 'compta-saisie': 'saisir', 'compta-journal': 'saisir', 'compta-grand-livre': 'tenue',
     'compta-recherche': 'saisir', 'compta-balance': 'tenue', 'compta-banque': 'banque', 'compta-lettrage': 'banque',
     'compta-paie': 'paie', 'compta-immobilisations': 'immobilisations', 'compta-inventaire': 'immobilisations',

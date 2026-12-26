@@ -63,6 +63,8 @@ describe('le Cabinet au téléphone', () => {
     expect((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Boulangerie Ennour' })).statut).toBe(201);
     expect((await api('POST', `/entreprises/${ent}/compta/valider`, associe, { jusqua: '2026-08-31' })).corps.validees).toBe(1);
 
+    expect((await api('PUT', `/cabinets/${cabinet}/fiches/${ent}`, associe, { contenu: { contact: 'Nour Hamdi', phone: '+216 22 333 444', email: 'nour@exemple.tn' }, revision: null })).statut).toBeLessThan(300);
+
     // `ordinateur` : un écran pensé pour un grand écran (14 § 2.6), qui le dit au téléphone.
     const PAGES: { nom: string; hash: string; ordinateur?: true }[] = [
       { nom: 'dossiers', hash: '#/dossiers' },
@@ -108,6 +110,15 @@ describe('le Cabinet au téléphone', () => {
         for (let i = 0; i < 3 && await page.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await page.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
         await page.waitForTimeout(300);
         faux.push(...(await page.evaluate(problemes, [doigt, largeur] as [boolean, number])).map((x) => `${nom} : ${x}`));
+        // (revue du 23/12) Le numéro s'appelle d'un toucher : la carte « Le contact » partout ; au téléphone, un bouton en tête, sorti du « ⋯ ».
+        if (pg2.nom === 'fiche') {
+          expect(await page.locator('#page-fd .cd-kvs a').evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute('href')]))).toEqual([['+216 22 333 444', 'tel:+21622333444'], ['nour@exemple.tn', 'mailto:nour@exemple.tn']]);
+          expect(await page.locator('#fd-appeler').count()).toBe(doigt ? 1 : 0);
+          if (doigt) expect([await page.locator('#fd-appeler').innerText(), await page.locator('#fd-appeler').getAttribute('href')]).toEqual(['Appeler Nour', 'tel:+21622333444']);
+          await page.locator('#fd-menu').click();
+          expect(await page.locator('[data-fd-m="appeler"]').count()).toBe(doigt ? 0 : 1);
+          await page.keyboard.press('Escape');
+        }
         // (1.139.0) La liste des dossiers : le nom de chaque client se lit (au téléphone, sa case s'écrasait à zéro). (1.169.0,
         // la liste de la maquette) Au téléphone, des cartes ; les vues tiennent sur une rangée, qui défile.
         if (pg2.nom === 'dossiers') {

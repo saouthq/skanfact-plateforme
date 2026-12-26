@@ -160,10 +160,10 @@ describe('la révision et les questions au client, à la souris', () => {
     await expect.poll(() => fenetre.locator('h2').innerText()).toBe('Une question à Menuiserie Ben Salah');
     expect(await fenetre.locator('.qf-sujet b').innerText()).toMatch(/^Compte 471/);
     expect(await fenetre.locator('[data-qf-attendu][aria-pressed="true"]').innerText()).toBe('Une pièce justificative');
-    expect(await fenetre.locator('#qf-texte').inputValue()).toMatch(/^Peux-tu m'envoyer la pièce justificative de ce montant de 1\s200,500\sDT, au compte 471/);
+    expect(await fenetre.locator('#qf-texte').inputValue()).toMatch(/^Pouvez-vous m'envoyer la pièce justificative de ce montant de 1\s200,500\sDT, au compte 471/);
     // La phrase suit la pastille tant qu'on ne l'a pas réécrite ; réécrite, elle reste.
     await fenetre.locator('[data-qf-attendu="explication"]').click();
-    expect(await fenetre.locator('#qf-texte').inputValue()).toMatch(/^Peux-tu m'expliquer ce montant de 1\s200,500\sDT, au compte 471/);
+    expect(await fenetre.locator('#qf-texte').inputValue()).toMatch(/^Pouvez-vous m'expliquer ce montant de 1\s200,500\sDT, au compte 471/);
     await fenetre.locator('#qf-texte').fill('Peux-tu m\'envoyer la facture de ce virement de 1 200,500 DT ?');
     await fenetre.locator('[data-qf-attendu="piece"]').click();
     expect(await fenetre.locator('#qf-texte').inputValue()).toBe('Peux-tu m\'envoyer la facture de ce virement de 1 200,500 DT ?');
@@ -293,7 +293,7 @@ describe('la révision et les questions au client, à la souris', () => {
     await aller('journal/2026');
     await menu('E:', 'Poser une question au client');
     expect(await fenetre.locator('.qf-sujet b').innerText()).toBe('OD OD-1');
-    expect(await fenetre.locator('#qf-texte').inputValue()).toMatch(/^Peux-tu m'envoyer la pièce justificative de l'écriture OD-1 du 18\/03\/2026 \(« Honoraires du mois »\), de 300,125\sDT \?$/);
+    expect(await fenetre.locator('#qf-texte').inputValue()).toMatch(/^Pouvez-vous m'envoyer la pièce justificative de l'écriture OD-1 du 18\/03\/2026 \(« Honoraires du mois »\), de 300,125\sDT \?$/);
     await fenetre.locator('#qf-garder').click();
     await expect.poll(async () => (await questions()).map((q) => [q.statut, q.piece, q.attendu]), { timeout: 15_000 }).toEqual([['ouverte', 'OD-1', 'piece']]);
     expect(p.url()).toContain('/comptabilite/journal');
@@ -304,7 +304,7 @@ describe('la révision et les questions au client, à la souris', () => {
     await menu('LIG:', /Demander (au client|à \S+) ce que c'est/);
     expect(await fenetre.locator('.qf-sujet b').innerText()).toBe('VIR SARL ATLAS');
     expect(await fenetre.locator('[data-qf-attendu][aria-pressed="true"]').innerText()).toBe('Une explication');
-    expect(await fenetre.locator('#qf-texte').inputValue()).toMatch(/^Peux-tu m'expliquer ce mouvement de 487,500\sDT sorti le 14\/03\/2026 sur ton relevé \(« VIR SARL ATLAS »\) \?$/);
+    expect(await fenetre.locator('#qf-texte').inputValue()).toMatch(/^Pouvez-vous m'expliquer ce mouvement de 487,500\sDT sorti le 14\/03\/2026 sur votre relevé \(« VIR SARL ATLAS »\) \?$/);
     expect(await fenetre.locator('#qf-envoyer').innerText()).toBe('Envoyer les 2 maintenant');
     await fenetre.locator('#qf-envoyer').click();
     await expect.poll(() => p.locator('#toast').innerText(), { timeout: 15_000 }).toMatch(/^2\squestions envoyées à Garage Triki/);

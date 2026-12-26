@@ -34,7 +34,9 @@ describe('ce qui change de sens après une date (1.390.48)', () => {
     const generique = cab.indexOf("else if (cl === 'pret') attend.push(['rev', 'rouge'");
     expect(prepare).toBeGreaterThan(0);
     expect(generique).toBeGreaterThan(prepare);
-    expect(cab.slice(prepare, generique)).toContain("['Préparer la déclaration', versCompta('declaration', m)]");   // (1.390.421) l'année du mois dans l'adresse
+    // (revue du 23/12) Et celle de CE mois : le lien l'emporte avec lui.
+    expect(cab.slice(prepare, generique)).toContain("['Préparer la déclaration', versDecl(m)]");
+    expect(cab).toContain('const versDecl = m => `#/dossier/${encodeURIComponent(d.id)}/comptabilite/declaration/${m}`;');
   });
 
   it('sans jour ouvrable, la fenêtre d\'une absence ne montre aucun tableau de solde', () => {

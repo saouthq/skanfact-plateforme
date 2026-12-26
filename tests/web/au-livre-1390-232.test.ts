@@ -191,7 +191,7 @@ describe('le règlement déjà au livre du cabinet (1.390.232, essai A)', () => 
     await expect.poll(async () => { if (!await doublon.count()) await pl.locator(`[data-rowmenu="B:${idEnc}"]`).first().click({ timeout: 2_000 }).catch(() => {}); return doublon.count(); }, { timeout: 20_000 }).toBe(1);
     await doublon.click();
     await expect.poll(async () => net(await pl.locator('#qf-texte').inputValue().catch(() => '')), { timeout: 10_000 })
-      .toBe(`Le règlement de ${numero} du 20/11/2026, de 100,960 DT, est déjà à mon livre : je l'ai rapproché au relevé de banque. Si c'est bien le même argent, ouvre la facture, « Modifier ce paiement », et coche « C'est ce règlement-là, déjà au livre ». Il soldera toujours ta facture, et je ne le compterai plus deux fois.`);
+      .toBe(`Le règlement de ${numero} du 20/11/2026, de 100,960 DT, est déjà à mon livre : je l'ai rapproché au relevé de banque. Si c'est bien le même argent, ouvrez la facture, « Modifier ce paiement », et cochez « C'est ce règlement-là, déjà au livre ». Il soldera toujours votre facture, et je ne le compterai plus deux fois.`);
     await cxL.close();
     const cx = await contexte(nour);
     await cx.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });

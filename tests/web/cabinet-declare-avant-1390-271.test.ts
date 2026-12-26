@@ -84,6 +84,23 @@ describe('(1.390.271) un dossier repris : ce que le comptable d\'avant a déjà 
     // La fiche du dossier : aucun mois « en retard », octobre se dépose d'ici le 28/11.
     expect(tb).toMatch(/mission depuis janvier 2026 Octobre à déposer d'ici le 28\/11/);
     expect(tb).not.toMatch(/en retard/);
+    // (revue du 23/12) Ces neuf mois ne crient plus « à saisir » : déclarés avant toi, à saisir pour le bilan, en gris.
+    expect((await p.locator('#page-fd .fd-m.av').allInnerTexts()).map((t) => net(t).toLowerCase())).toEqual(['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.'].map((m) => `${m} déclaré avant toi à saisir pour le bilan`));
+    expect(await p.locator('#page-fd .fd-m.pc').count()).toBe(1);
+    const fiche0 = await p.evaluate(() => location.hash);
+    // Au tableau de bord : leurs cases sont grises, et le dossier doit UN mois au cabinet, pas six.
+    await p.evaluate(() => { location.hash = '#/production'; });
+    await p.locator('#tb-grille').waitFor({ timeout: 20_000 });
+    expect(await p.locator('#tb-grille tbody .prod-avant').count()).toBe(5);
+    expect(await p.locator('#tb-grille tbody .prod-saisi').count()).toBe(1);
+    expect(net(await p.locator('#tb-grille tbody .tb-seg-n').innerText())).toBe('0/1');
+    expect(net(await p.locator('#tb-grille tfoot').innerText())).toMatch(/0 % 0 sur 1 mois/);
+    expect(net(await p.locator('.tb-leg').innerText())).toContain('déclaré avant toi, à saisir pour le bilan');
+    await p.locator('#tb-grille [data-tb-case="2026-09"]').click();
+    await expect.poll(() => p.locator('#tb-fiche .tb-cnt').innerText().catch(() => '')).toBe('déclaré avant toi, à saisir pour le bilan');
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-declare-avant-tableau.png') });
+    await p.evaluate((h) => { location.hash = h; }, fiche0);
+    await p.locator('#fd-hon').waitFor({ timeout: 20_000 });
     // La fiche du dossier garde la date, et se corrige : le comptable d'avant s'était arrêté en juin.
     await p.locator('#fd-hon').click();
     const fiche = p.locator('.modal').filter({ has: p.locator('#f-avant') });

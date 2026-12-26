@@ -142,7 +142,7 @@
   // La sélection posée par une échéance (9.4.6). Elle ne vit pas dans `prefs` : c'est un état de
   // parcours — « je viens de cliquer sur les onze clients de la TVA d'avril » — et le retrouver
   // lundi matin sans savoir d'où il vient serait un piège. Il se vide dès qu'on quitte les Relances.
-  const relState = { seulement: null, depuis: '', coches: new Set(), pg: { page: 1, size: 50 } };
+  const relState = { qui: '', seulement: null, depuis: '', coches: new Set(), pg: { page: 1, size: 50 } };
 
   const listState = {
     q: '', withArchived: false, onlySkanfact: false,
@@ -344,7 +344,8 @@
       paire('Solder depuis la case Crédit', t.solder),
       paire('Recopier la ligne du dessus', t.recopier),
       paire('Dupliquer la pièce', t.dupliquer),
-      valide ? paire('Enregistrer et valider', t.valider) : ''
+      // (revue du 23/12) Ces touches enregistrent aussi pour un rôle de saisie, au brouillard : rien ne le lui disait.
+      paire(valide ? 'Enregistrer et valider' : 'Enregistrer au brouillard', t.valider)
     ].join('')}</div>`;
   }
   // Un champ « touche » de la grille de saisie. Il se règle en APPUYANT sur la touche, pas en
@@ -893,6 +894,35 @@
   }
   const paginate = (rows, st = listState) => rows.slice((st.page - 1) * st.size, st.page * st.size);
 
+  // (23/12/2026, CAB-24) Le tri par les titres de colonnes, celui de l'application de l'entreprise (`toggleSort`, `applySort`,
+  // `sortHead`, `bindSort`, et `compareValues` du moteur) : le repère « ⇅ » sur chaque titre qui trie, recliquer inverse, un
+  // texte commence par A, une date et un montant par le plus grand, une case vide compte comme la dernière. Posé sur DEUX
+  // listes : Tous les dossiers et le brouillard de la Saisie. Le livre-journal garde l'ordre de ses pièces. La liste se trie
+  // avant de se couper en pages.
+  const TRI_FR = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
+  function comparerTri(x, y) {
+    const vx = x == null || x === '', vy = y == null || y === '';
+    if (vx || vy) return vx && vy ? 0 : (vx ? 1 : -1);
+    return typeof x === 'number' && typeof y === 'number' ? x - y : TRI_FR.compare(String(x), String(y));
+  }
+  const basculerTri = (tri, cle, cols) => ({ cle, sens: tri && tri.cle === cle ? (tri.sens === 'asc' ? 'desc' : 'asc') : cols[cle].asc ? 'asc' : 'desc' });
+  const trierPar = (liste, tri, cols) => {
+    const v = tri && cols[tri.cle] && cols[tri.cle].val;
+    return v ? liste.slice().sort((a, b) => { const c = comparerTri(v(a), v(b)); return tri.sens === 'asc' ? c : -c; }) : liste;
+  };
+  const titreTri = (cle, tri, cols, classe = '') => {
+    const c = cols[cle], on = !!tri && tri.cle === cle;
+    return `<th class="${[classe, 'sortable-h', on ? 'sorted' : ''].filter(Boolean).join(' ')}" data-sort="${cle}" title="Trier par ${esc(c.par || c.titre.toLowerCase())}" role="button" tabindex="0">${esc(c.titre)}${c.bulle ? ` ${info(c.bulle)}` : ''}<span class="sort-ar">${on ? (tri.sens === 'asc' ? '↑' : '↓') : '⇅'}</span></th>`;
+  };
+  // `choisir(cle)` change le tri et redessine ; le curseur du clavier reste sur le titre, pour inverser d'une deuxième touche.
+  function brancherTri(racine, choisir) {
+    $$('th[data-sort]', racine).forEach(th => {
+      const geste = () => { const cle = th.dataset.sort; choisir(cle); const t = $(`#view th[data-sort="${cle}"]`); if (t) t.focus({ preventScroll: true }); };
+      th.onclick = e => { if (!e.target.closest('.i[data-info]')) geste(); };
+      th.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('.i[data-info]')) { e.preventDefault(); e.stopPropagation(); geste(); } };
+    });
+  }
+
   // Une seule porte : `K.toCsvLine`. Cet écran avait sa propre version, qui n'échappait que
   // `" ; \n` — donc sans la parade à l'injection de formule (9.1.1), et sans qu'on puisse le voir
   // en relisant l'autre. Un export du portefeuille porte les noms et les matricules de soixante
@@ -1194,6 +1224,8 @@
     drawNav();
     const libre = !$('#modal-root').children.length && !$('#palette-root');
     if (/^#\/production/.test(location.hash) && libre) pageTableau($('#view'), prodState.erreur ? 'refus' : prodState.lignes ? '' : 'chargement');
+    // Un dossier qu'on glisse ou un « Confier à… » ouvert ne se redessine pas sous la main.
+    if (/^#\/equipe/.test(location.hash) && libre && $('#page-eq') && !eqState.glisse && !eqState.confier) pageEquipe($('#view'), prodState.erreur ? 'refus' : prodState.lignes ? '' : 'chargement');
     const frappe = document.activeElement && document.activeElement.closest && document.activeElement.closest('#view input, #view textarea, #view select');
     if (piecesChangees && libre && !frappe) {
       if (/^#\/relances(\/|$)/.test(location.hash)) drawRelances($('#view'));
@@ -1736,8 +1768,10 @@
     // revenant plus tard, sans savoir d'où elle vient, serait exactement le piège du filtre qui
     // cache ce qu'on est venu chercher (7.18.0).
     // La ligne visée depuis une fiche ne survit pas à la sortie des Échéances, pour la même raison.
-    if (route !== 'echeances') echState.viseD = '';
+    // Les dossiers d'une personne, choisis au tableau de bord, non plus.
+    if (route !== 'echeances') { echState.viseD = ''; echState.qui = ''; }
     if (route !== 'relances') {
+      relState.qui = '';
       if (relState.seulement) { relState.seulement = null; relState.depuis = ''; }
       relState.coches.clear();
     }
@@ -1750,7 +1784,7 @@
     if (route !== routeLue && route === 'dossiers' && routeLue) relirePortefeuille();
     // (plateforme) Le tableau de production se relit quand on ENTRE sur sa page : lu une fois, un mois
     // saisi dans la journée y restait « à saisir » (même règle que le résumé ci-dessus).
-    if (route !== routeLue && route === 'production') { prodState.lignes = null; prodState.erreur = ''; revState = { donnees: null, annee: 0, erreur: '', lecture: false }; tbState.fiche = null; oublierDemandeMois(); }
+    if (route !== routeLue && (route === 'production' || route === 'equipe')) { prodState.lignes = null; prodState.erreur = ''; revState = { donnees: null, annee: 0, erreur: '', lecture: false }; tbState.fiche = null; oublierDemandeMois(); }
     routeLue = route;
     // (plateforme, lot messagerie) La conversation ouverte s'arrête quand on la quitte ; la pastille se lit une première fois.
     if (route !== 'messages' && messagerieOuverte) { messagerieOuverte.arreter(); messagerieOuverte = null; }
@@ -1761,12 +1795,13 @@
     if (!PAGES_DU_SUPPORT_CAB.includes(route)) routeDeTravail = route;
     suivreSupportCab();
     const view = $('#view');
-    if (route === 'dossier') drawDossier(view, arg, hash.split('/')[2], hash.split('/')[3], hash.split('/')[4]);
+    if (route === 'dossier') drawDossier(view, arg, hash.split('/')[2], hash.split('/')[3], hash.split('/')[4], hash.split('/')[5]);
     // (plateforme) 1.194.0 — les Priorités vivent dans le Tableau de bord : l'ancien lien y mène.
     else if (route === 'priorites') location.replace('#/production');
     // (1.379.0, issue 6, CAB-11) « #/equipe » n'était pas une adresse : elle retombait sur « Tous les dossiers », sans un mot.
     // Elle mène à l'équipe, là où le menu « Le cabinet › Équipe » mène déjà.
-    else if (route === 'equipe') { versReglages('pan-equipe'); return; }
+    // (23/12/2026) L'associé y répartit les dossiers ; les personnes et leurs rôles restent dans les Réglages, à un clic.
+    else if (route === 'equipe') { if (!estAssocie()) { versReglages('pan-equipe'); return; } drawEquipe(view); }
     else if (route === 'pieces') drawPieces(view, arg);
     else if (route === 'production') drawTableau(view);
     else if (route === 'ecritures') drawEcritures(view);
@@ -1881,8 +1916,16 @@
   // campagne et des échéances du cabinet (« 2 dossiers » pour un seul client, revue du 16/11/2026). Seul, il reste : c'est
   // lui qui montre ce que ces écrans font.
   const sansExemple = l => (l.some(d => !d.demo) ? l.filter(d => !d.demo) : l);
+  // (revue du 23/12) Le travail d'UNE personne : le temps d'un calcul ou d'un dessin, « mes dossiers » sont ceux qu'elle suit, et
+  // chaque compte, chaque ligne et chaque date en sort. Trier après coup gardait les chiffres du cabinet entier : « 14
+  // déclarations en retard » chez Rim, qui n'en a que deux.
+  let quiSeul = '';
+  const TOUT_LE_CABINET = '*'; // la page Équipe : tous les dossiers, même quand la barre est sur « Les miens »
+  const chezQui = (qui, faire) => { const avant = quiSeul; quiSeul = qui || ''; try { return faire(); } finally { quiSeul = avant; } };
   function mesDossiers() {
     const tous = sansExemple(dossiersActifs());
+    if (quiSeul === TOUT_LE_CABINET) return tous;
+    if (quiSeul) return tous.filter(d => (equipeDe(d).suit || {}).id === quiSeul);
     if (!estAssocie() || portee() === 'tous') return tous;
     return tous.filter(d => d.droits && d.droits[S.moi]);
   }
@@ -1924,15 +1967,17 @@
     const todo = K.cabinetTodo({ ...S, dossiers: (S.dossiers || []).filter(d => ids.has(d.id)) }, null,
       { questions: questionsAttente, ...ceQueDisentLesLivres() });
     const urgent = [], avoir = [];
+    // Une ligne ouvre les Échéances ou les Relances sur les dossiers qu'elle a comptés : ceux de la personne, quand il y en a une.
+    const qui = quiSeul;
     const nomDe = id => ((S.dossiers || []).find(d => d.id === id) || {}).name || '';
     for (const t of todo) {
       const ton = t.level === 'danger' ? 'alerte' : 'attire';
       const dest = ton === 'alerte' ? urgent : avoir;
       const parDossier = { manquants: 1, provisoires: 1, questions: 1, pieces: 1 }[t.id] && (t.rows || []).length;
-      if (!parDossier) { dest.push({ cle: t.id, dossier: null, quoi: t.label, sous: t.detail, ton, geste: (TODO_ACTIONS[t.id] || {}).texte || 'Voir', faire: () => (TODO_ACTIONS[t.id] || { run: () => {} }).run() }); continue; }
+      if (!parDossier) { dest.push({ cle: t.id, dossier: null, quoi: t.label, sous: t.detail, ton, geste: (TODO_ACTIONS[t.id] || {}).texte || 'Voir', faire: () => { echState.qui = relState.qui = qui; (TODO_ACTIONS[t.id] || { run: () => {} }).run(); } }); continue; }
       for (const r of t.rows) {
         const d = (S.dossiers || []).find(x => x.id === r.id);
-        if (!d) continue;
+        if (!d || !ids.has(d.id)) continue; // les questions au client viennent du cabinet entier
         // (1.334.0) Ce que disent les Échéances et les Relances : un client qui a envoyé des pièces attend qu'on les classe,
         // pas qu'on les lui redemande ; un client relancé aujourd'hui n'est plus urgent (on attend sa réponse). Une ligne
         // par dossier : les pièces reçues ne se redisent pas plus bas.
@@ -1956,14 +2001,14 @@
     // du cabinet. C'est la MÊME liste que la pastille des Échéances : un seul calcul, un seul chiffre.
     let enRetard = []; try { enRetard = declarationsEnRetard().slice().sort((a, b) => (a.e.date < b.e.date ? -1 : 1)); } catch { enRetard = []; }
     const lignesRetard = enRetard.length > 3
-      ? [{ cle: 'ech-retard', dossier: null, dossiers: [...new Set(enRetard.flatMap(x => x.lignes.filter(l => !EC_FAIT(l.st)).map(l => l.d)))], quoi: pl(declarationsRestantes(enRetard), 'déclaration en retard', 'déclarations en retard'), sous: `${enRetard.length} dates passées : ${enRetard.slice(0, 3).map(nomCourtEch).join(', ')}…`, ton: 'alerte', retard: true, geste: 'Voir les échéances', faire: () => { echState.sel = ''; vers('#/echeances'); } }]
+      ? [{ cle: 'ech-retard', dossier: null, dossiers: [...new Set(enRetard.flatMap(x => x.lignes.filter(l => !EC_FAIT(l.st)).map(l => l.d)))], quoi: pl(declarationsRestantes(enRetard), 'déclaration en retard', 'déclarations en retard'), sous: `${enRetard.length} dates passées : ${enRetard.slice(0, 3).map(nomCourtEch).join(', ')}…`, ton: 'alerte', retard: true, geste: 'Voir les échéances', faire: () => { echState.sel = ''; echState.qui = qui; vers('#/echeances'); } }]
       : enRetard.map(x => ({ cle: `ech-${x.cle}`, dossier: null, dossiers: x.lignes.filter(l => !EC_FAIT(l.st)).map(l => l.d), quoi: x.t.titre,
         sous: `${quandEch(x.e, false)} · ${x.afaire === x.lignes.length ? `${pl(x.afaire, 'dossier')} à faire` : `${x.afaire} sur ${pl(x.lignes.length, 'dossier')} à faire`}`,
-        ton: 'alerte', retard: true, geste: 'Voir l\'échéance', faire: () => { echState.sel = x.cle; echState.filtre = 'tout'; echState.ouverte = true; vers('#/echeances'); } }));
+        ton: 'alerte', retard: true, geste: 'Voir l\'échéance', faire: () => { echState.sel = x.cle; echState.filtre = 'tout'; echState.ouverte = true; echState.qui = qui; vers('#/echeances'); } }));
     urgent.splice(urgent.filter(x => x.cle === 'licence').length, 0, ...lignesRetard);
     // Tes premiers pas (10.14.0), tant que le cabinet démarre : l'étape suivante, guidée.
     const pas = lignePremiersPas();
-    if (pas) avoir.push({ cle: 'premiers-pas', dossier: null, quoi: pas.label, sous: pas.detail, ton: 'attire', geste: 'Me guider pas à pas', faire: () => lancerPasSuivant() });
+    if (pas && !quiSeul) avoir.push({ cle: 'premiers-pas', dossier: null, quoi: pas.label, sous: pas.detail, ton: 'attire', geste: 'Me guider pas à pas', faire: () => lancerPasSuivant() });
     // (1.390.415) La demande du mois : prête dès que le mois est fini, tant qu'il reste un client à qui l'envoyer.
     const dmo = lignePrioriteDemandeMois();
     if (dmo) avoir.push(dmo);
@@ -2181,14 +2226,22 @@
   window.__choisirOngletTel = id => { const [a, b] = window.__ongletsTel(); if (id === a || id === b) return; prefs.set('ongletsTel', [b, id]); if (window.SkanBarre) window.SkanBarre.apresCompte(); };
   // « Créer » écrit dans le dossier ouvert : une écriture, un relevé, une pièce à demander (un client relié, 1.390.133 CP-32) ;
   // l'associé ajoute un dossier. L'assistant de saisie écrit au brouillard, qu'un collaborateur valide.
+  // (revue du 23/12) « Créer » vise le client qu'on a SOUS LES YEUX : celui de la pièce choisie, celui de la conversation ouverte.
+  // Il prenait toujours le dernier dossier où l'on était entré, et « Demander une pièce » partait chez un autre client. La
+  // carte « Dossier ouvert », elle, ne bouge pas : regarder une pièce n'est pas entrer dans un dossier.
+  function clientDeCreer() {
+    const conv = /^#\/messages(\/|$)/.test(location.hash) ? $('#msg-racine [data-conv]') : null;
+    const id = /^#\/pieces(\/|$)/.test(location.hash) ? pieceState.client : conv ? conv.dataset.client : '';
+    return (id && dossiersActifs().find(d => d.id === id)) || dossierOuvert();
+  }
   window.__creer = () => {
     if (!S) return { actions: [], bloque: null };
-    const D = dossierOuvert();
+    const D = clientDeCreer();
     const role = monRole();
     const base = D ? `#/dossier/${encodeURIComponent(D.id)}/comptabilite` : '';
     const a = [];
     if (D) {
-      a.push({ titre: role === 'saisie' ? 'Écriture au brouillard' : 'Écriture', sous: role === 'saisie' ? 'Un collaborateur la valide' : `Dans ${D.name}`, touche: 'E', icone: icB('ecritures'), faire: () => { location.hash = `${base}/saisie`; } });
+      a.push({ titre: role === 'saisie' ? 'Écriture au brouillard' : 'Écriture', sous: role === 'saisie' ? 'Un collaborateur la valide' : `Dans ${D.name}`, touche: 'E', icone: icB('ecritures'), faire: () => uneEcriture(D.id) });
       a.push({ titre: 'Importer un relevé', sous: 'Banque : un fichier ou un tableur', touche: 'R', icone: icB('importer'), faire: () => { location.hash = `${base}/banque`; } });
       if (!D.manual && role !== 'saisie') a.push({ titre: 'Demander une pièce', sous: 'Le client la reçoit dans SkanFact', touche: 'D', icone: icB('messages'), faire: () => fenDemanderCl(D, {}, { hors: true, apres: async () => {} }) });
     }
@@ -2252,7 +2305,7 @@
     if (window.SkanBarre) window.SkanBarre.fermer();
     if (a === 'dossiers') location.hash = '#/dossiers';
     else if (a === 'production') location.hash = '#/production';
-    else if (a === 'equipe') versReglages('pan-equipe');
+    else if (a === 'equipe') vers('#/equipe');
     else if (a === 'modeles') api.modeles();
     else if (a === 'abonnement') versReglages('pan-licence');
     else if (a === 'reglages') location.hash = '#/reglages';
@@ -2263,18 +2316,32 @@
   function listeDesDossiers() {
     const fav = prefs.get('favorisDossiers', []);
     const urgence = K.dossierList({ ...S, dossiers: mesDossiers() }, null, { sort: 'urgence' }).map(r => mesDossiers().find(d => d.id === r.id)).filter(Boolean);
-    return { favoris: urgence.filter(d => fav.includes(d.id)), autres: urgence.filter(d => !fav.includes(d.id)) };
+    const touches = ordreDesTouches(urgence, fav);
+    return { favoris: touches.filter(d => fav.includes(d.id)), autres: urgence.filter(d => !fav.includes(d.id)), touches };
+  }
+  // (revue du 23/12) L'ordre des numéros : les favoris dans l'ordre où on les a mis, puis les autres par leur nom. Il suivait
+  // l'urgence : un dossier déposé dans la journée, et Ctrl 3 ouvrait un autre client que le matin.
+  function ordreDesTouches(dossiers, fav) {
+    return [...fav.map(id => dossiers.find(d => d.id === id)).filter(Boolean),
+      ...dossiers.filter(d => !fav.includes(d.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr') || String(a.id).localeCompare(String(b.id)))];
+  }
+  // (revue du 23/12) Le chiffre de la rangée du haut se lit à sa PLACE : sur un clavier français, la touche 1 donne « & », et le
+  // raccourci annoncé ne répondait pas. Le pavé numérique se lit à son caractère (sans Verr. num, c'est une flèche). Ctrl et
+  // Alt ensemble, c'est AltGr : il sert à taper « # » ou « @ », jamais à changer de dossier.
+  function chiffreDeTouche(e) {
+    if (!(e.ctrlKey || e.altKey) || (e.ctrlKey && e.altKey) || e.metaKey || e.shiftKey) return 0;
+    const place = /^Digit([1-9])$/.exec(e.code || '');
+    return place ? Number(place[1]) : /^[1-9]$/.test(e.key) ? Number(e.key) : 0;
   }
   function ouvrirChoixDossier(b) {
     if (!window.SkanBarre) return;
-    const { favoris, autres } = listeDesDossiers();
+    const { favoris, autres, touches } = listeDesDossiers();
     const D = dossierOuvert();
     const fav = prefs.get('favorisDossiers', []);
-    let n = 0;
     const ligne = d => {
       const r = K.dossierRow(d, null, Number((S.settings || {}).relanceDay) || 0);
       const etat = r.level === 'danger' ? '<span class="etat alerte">en retard</span>' : r.level === 'warn' ? '<span class="etat attire">à valider</span>' : '';
-      const k = ++n;
+      const k = touches.indexOf(d) + 1;
       const surSa = r.missingCount ? `${pl(r.missingCount, 'mois', 'mois')} sans écriture` : r.provisionalCount ? `${pl(r.provisionalCount, 'mois', 'mois')} à valider` : r.lastMonth ? `${K.monthLabel(r.lastMonth)}${r.lastMonth >= K.today().slice(0, 7) ? ' en cours' : r.lastDefinitive ? ' validé' : ''}` : 'rien d\'écrit encore';
       return `<div class="ligne-d" data-nom-d="${esc(K.sansAccents ? K.sansAccents(d.name) : d.name.toLowerCase())}"><button type="button" role="menuitem" data-aller-dossier="${esc(d.id)}">${marqueD(d)}<span class="lib">${esc(d.name)}<small>${typeD(d)} · ${esc(surSa)}</small></span>`
         + `${D && d.id === D.id ? `<span class="coche">${icB('coche', 17, 2.2)}</span>` : etat}${k <= 9 ? `<kbd class="k-d">Ctrl ${k}</kbd>` : ''}</button>`
@@ -2285,7 +2352,7 @@
       + `<span class="menu-titre">${estAssocie() && portee() === 'tous' ? 'Tous les dossiers · ceux qui attendent d\'abord' : 'Tes dossiers · ceux qui attendent d\'abord'}</span>${autres.map(ligne).join('')}`
       + (favoris.length + autres.length ? '' : '<p class="note">Aucun dossier encore : « Créer », puis « Nouveau dossier ».</p>')
       + '<p class="note rien-d" hidden>Aucun dossier ne porte ce nom.</p>'
-      + `<div class="trait"></div><span class="menu-titre pied-d">Ctrl + chiffre ouvre un dossier · l'étoile le garde en haut</span><a href="#/dossiers" class="tous-d">${icB('dossiers', 16)}<span class="lib">Voir tous les dossiers</span></a>`;
+      + `<div class="trait"></div><span class="menu-titre pied-d">Ctrl + chiffre ouvre un dossier · l'étoile le garde en haut, au même chiffre</span><a href="#/dossiers" class="tous-d">${icB('dossiers', 16)}<span class="lib">Voir tous les dossiers</span></a>`;
     const el = window.SkanBarre.ouvrirPop('pop-dossier', html, b, 'Changer de dossier');
     if (!el) return;
     const r = b.getBoundingClientRect();
@@ -2330,14 +2397,14 @@
     const p = t.closest('#nav [data-portee]');
     // (1.388.2, issue 6, CAB-10) À l'ordinateur, c'est la seule bascule (la tête de page ne la répète qu'au téléphone) : elle
     // remet à zéro ce que remettaient les bascules des pages (les coches des Relances, « le travail de qui »).
-    if (p) { e.preventDefault(); prefs.set('portee', p.dataset.portee); relState.coches.clear(); tbState.qui = ''; render(); return; }
+    if (p) { e.preventDefault(); prefs.set('portee', p.dataset.portee); relState.coches.clear(); tbState.qui = echState.qui = relState.qui = ''; render(); return; }
     const a = t.closest('.sb [data-cab-action], #nav [data-cab-action]'); // (1.390.131) une entrée épinglée vit dans #nav
     if (a) { e.preventDefault(); actionCabinet(a.dataset.cabAction, a); return; }
     const etoile = t.closest('.pop-dossier [data-etoile]');
     if (etoile) {
       e.preventDefault();
       const id = etoile.dataset.etoile; const fav = prefs.get('favorisDossiers', []);
-      prefs.set('favorisDossiers', fav.includes(id) ? fav.filter(x => x !== id) : [id, ...fav].slice(0, 9));
+      prefs.set('favorisDossiers', fav.includes(id) ? fav.filter(x => x !== id) : [...fav, id]);
       const b = $('#b-dossier'); if (window.SkanBarre) window.SkanBarre.fermer(); if (b) ouvrirChoixDossier(b);
       const meme = $(`.pop-dossier [data-etoile="${CSS.escape(id)}"]`); if (meme) meme.focus();
       return;
@@ -2345,15 +2412,15 @@
     const aller = t.closest('.pop-dossier [data-aller-dossier]');
     if (aller) { e.preventDefault(); changerDeDossier(aller.dataset.allerDossier); }
   });
-  // Ctrl (ou Alt) + 1 à 9 : un de tes dossiers, dans l'ordre du choix (les favoris d'abord). Jamais dans un champ.
+  // Ctrl (ou Alt) + 1 à 9 : un de tes dossiers, celui dont la ligne porte ce chiffre. Jamais dans un champ.
   document.addEventListener('keydown', e => {
-    if (!S || !(e.ctrlKey || e.altKey) || e.metaKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return;
+    const chiffre = S ? chiffreDeTouche(e) : 0;
+    if (!chiffre) return;
     // (1.388.82, CE-11) Sauf la recherche du sélecteur de dossiers, encore vide : le curseur y est à l'ouverture, et ses lignes
     // annoncent « Ctrl 1…9 ». Ctrl + chiffre n'y écrit rien ; le raccourci était ignoré là où il est montré.
     const champ = e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]');
     if (champ && !(champ.matches('[data-chercher-d]') && !champ.value)) return;
-    const { favoris, autres } = listeDesDossiers();
-    const d = [...favoris, ...autres][Number(e.key) - 1];
+    const d = listeDesDossiers().touches[chiffre - 1];
     if (!d) return;
     e.preventDefault();
     changerDeDossier(d.id);
@@ -2367,14 +2434,25 @@
     const j = String(S.codeExigeLe).slice(0, 10), reste = Math.max(0, joursEntre(K.today(), j));
     return `<p class="info-box small" id="rappel-code"><b>Protège ton compte ${reste > 1 ? `d'ici ${reste} jours` : reste === 1 ? 'd\'ici demain' : 'aujourd\'hui'}.</b> Ton cabinet tient un vrai dossier : à partir du ${esc(fmtJourCourt(j))}, SkanFact demandera à chaque comptable un code sur son téléphone avant d'ouvrir le cabinet. Deux minutes, une seule fois. <a href="#/reglages" data-rappel-code>Mettre le code en place</a></p>`;
   }
+  const dossiersDeQui = (c, n) => (n ? `${n > 1 ? 'les ' : ''}${pl(n, 'dossier')} confié${n > 1 ? 's' : ''} à ${prenomDe(c)}` : `aucun dossier confié à ${prenomDe(c)}`);
   function ctxCabinet(o = {}) {
     const n = mesDossiers().filter(d => !d.demo).length, exSeul = !n && mesDossiers().some(d => d.demo);
+    // (revue du 23/12) Une page ouverte sur les dossiers d'une personne le dit, et rend le cabinet entier d'un clic.
+    const chez = quiSeul && collabDe(quiSeul);
+    if (chez) return `<div class="ctx-cab"><span class="ctx-ic">${icB('production', 16, 2)}</span><span><b>Mon cabinet</b> · ${esc(dossiersDeQui(chez, mesDossiers().length))}</span><button type="button" class="btn btn-sm" data-qui-tous>Tout le cabinet</button></div>`;
     const qui = o.texte || (exSeul ? 'ton dossier d\'exemple' : !n ? (!estAssocie() ? 'aucun dossier ne t\'est encore confié' : portee() === 'miens' ? 'aucun dossier ne t\'est confié' : 'aucun dossier encore')
       : estAssocie() && portee() === 'tous' ? `${n > 1 ? 'les ' : ''}${pl(n, 'dossier')} du cabinet` : estAssocie() ? `${n > 1 ? 'les ' : ''}${pl(n, 'dossier')} que tu tiens` : `${n > 1 ? 'tes ' : ''}${pl(n, 'dossier')} confié${n > 1 ? 's' : ''}`);
     return `<div class="ctx-cab"><span class="ctx-ic">${icB('production', 16, 2)}</span><span><b>Mon cabinet</b> · ${qui}</span>${estAssocie() && aPlusieurs() && !o.sansPortee
       ? `<span class="portee" role="group" aria-label="Quels dossiers"><button type="button" data-portee-page="miens" aria-pressed="${portee() === 'miens'}">Les miens</button><button type="button" data-portee-page="tous" aria-pressed="${portee() === 'tous'}">Tous</button></span>` : ''}</div>${rappelCode()}`;
   }
   const marqueCab = () => `<span class="marque-s cab" aria-hidden="true">${esc(initialesDe(S.cabinet.name))}</span>`;
+  // (revue du 23/12) Tout le cabinet sous les yeux, chaque ligne dit qui s'en occupe (qui suit le dossier) ; sur le travail d'une
+  // seule personne, ou dans un cabinet d'une personne, il n'y a rien à dire.
+  function quiSuitTb(x) {
+    if (!estAssocie() || !aPlusieurs() || portee() !== 'tous' || tbState.qui) return '';
+    const gens = [...new Map((x.dossiers || (x.dossier ? [x.dossier] : [])).map(d => equipeDe(d).suit).filter(Boolean).map(c => [c.id, c])).values()];
+    return gens.length ? `<span class="tb-suivi" title="Suivi par ${esc(gens.map(c => c.nom).join(', '))}"><span class="sr">Suivi par ${esc(gens.map(prenomDe).join(', '))}</span>${gens.slice(0, 3).map(c => persCd(c, 22)).join('')}${gens.length > 3 ? `<small>+${gens.length - 3}</small>` : ''}</span>` : '';
+  }
   function lignePriorite(x, i, groupe) {
     // (1.390.260, essai en production « Cabinet ») « 4 déclarations en retard » sous la marque du cabinet ne disait pas de
     // quels dossiers : leurs noms viennent en tête, et un seul dossier porte sa propre marque.
@@ -2383,7 +2461,7 @@
     return `<div class="afaire-ligne">${seul ? marqueD(seul) : marqueCab()}<span class="afaire-txt"><b>${esc(x.quoi)}</b><span>${seul ? `${esc(seul.name)} · ` : esc(noms)}${esc(x.sous || '')}</span></span>`
       // (CE-32) Le groupe dit déjà « Urgent » ou « À voir » : une étiquette par ligne ne trie plus rien. Seule une
       // déclaration dont la date est passée porte la sienne, « en retard » — c'est la seule qui le soit vraiment.
-      + `${x.retard ? '<span class="etat alerte">en retard</span>' : ''}<button type="button" class="btn btn-sm" data-priorite="${groupe}:${i}">${esc(x.geste)}</button></div>`;
+      + `${quiSuitTb(x)}${x.retard ? '<span class="etat alerte">en retard</span>' : ''}<button type="button" class="btn btn-sm" data-priorite="${groupe}:${i}">${esc(x.geste)}</button></div>`;
   }
   // ---------- Le tableau de bord (maquette docs/maquettes/cabinet/tableau-de-bord.html), Priorités comprises ----------
   // (plateforme) 1.194.0 — Skander, 30/10/2026 : « on va fusionner Priorités et Tableau de bord et on va appliquer la
@@ -2443,6 +2521,10 @@
       return { d, l, eq, mois, retard, sansTva, manque: n('recu'), reclame: R.aReclamer(d), aSaisir: n('saisi'), aReviser: n('revise'), aDeclarer: n('declare') };
     });
   }
+  // (revue du 23/12) Un mois déclaré par le comptable d'avant, et pas saisi : ni « à saisir » en rouge, ni compté parmi ce que le
+  // cabinet doit déclarer (« 0/6 » pour un dossier repris en octobre). Saisi, il est fait, comme avant.
+  const avantTb = c => !!(c && c.avant && !c.saisi);
+  const DIT_AVANT = 'déclaré avant toi, à saisir pour le bilan';
   const anneauTb = (fait, sur, t = 92) => {
     const r = (t - 12) / 2, C = 2 * Math.PI * r, p = sur ? fait / sur : 0;
     return `<svg class="tb-ring" width="${t}" height="${t}" viewBox="0 0 ${t} ${t}" aria-hidden="true"><circle cx="${t / 2}" cy="${t / 2}" r="${r}" class="tb-ring-f"/><circle cx="${t / 2}" cy="${t / 2}" r="${r}" class="tb-ring-v" stroke-dasharray="${(C * p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${t / 2} ${t / 2})"/></svg>`;
@@ -2454,7 +2536,7 @@
   // La campagne du mois : où en est chaque dossier pour la déclaration du dernier mois fini.
   function campagneTb(L, moisC) {
     if (!moisC) return '';
-    const mens = L.filter(x => !x.sansTva && x.mois.has(moisC) && x.mois.get(moisC).etape !== 'hors');
+    const mens = L.filter(x => !x.sansTva && x.mois.has(moisC) && x.mois.get(moisC).etape !== 'hors' && !avantTb(x.mois.get(moisC)));
     if (!mens.length) return '';
     const par = ETAPES_TB.map(([e, nom]) => [e, nom, mens.filter(x => x.mois.get(moisC).etape === e)]);
     const fait = par[0][2].length, reste = mens.length - fait, auj = K.today();
@@ -2648,8 +2730,8 @@
     const x = L.find(y => y.d.id === f.id), c = x && x.mois.get(f.mois);
     if (!x || !c) return '';
     const d = x.d, tard = x.retard.includes(f.mois), due = dueTb(d, f.mois);
-    const etat = (SIGNE_TB[c.etape] || [])[1] || '';
-    const ton = c.etape === 'fini' ? 'ok' : tard ? 'alerte' : 'attire';
+    const etat = avantTb(c) ? DIT_AVANT : (SIGNE_TB[c.etape] || [])[1] || '';
+    const ton = c.etape === 'fini' ? 'ok' : tard ? 'alerte' : avantTb(c) ? 'gris' : 'attire';
     const et = (fait, titre, sous, ici, rouge) => `<li class="${ici ? 'ici' : ''}${rouge ? ' retard' : ''}"><span class="prod-p ${fait ? 'prod-fini' : ici ? `prod-${c.etape}` : 'prod-avenir'}">${fait ? '✓' : ici ? esc(SIGNE_TB[c.etape][0]) : ''}</span><span><b>${esc(titre)}</b><small>${sous}</small></span></li>`;
     const recuF = c.recu === null || c.recu || !!c.aClasser, saisiF = c.saisi > 0, revF = c.revise === true, decF = c.declare === true;
     // (1.338.0) Les pièces que le client a envoyées pour ce mois, à classer : elles sont reçues, et le geste est de les classer.
@@ -2815,7 +2897,7 @@
       if (m > P.dernier) return '<td class="c tb-c"><span class="prod-p prod-avenir" aria-label="pas fini"></span></td>';
       const c = x.mois.get(m);
       if (!c) return `<td class="c tb-c"><span class="prod-p prod-hors" aria-label="${esc(moisLong(m))} : hors mission">–</span></td>`;
-      const tard = x.retard.includes(m);
+      const tard = x.retard.includes(m), av = avantTb(c), mot = av ? DIT_AVANT : (SIGNE_TB[c.etape] || [])[1] || '';
       // Le détail du mois au survol, lu (jamais coché) : « — » et non « non » tant que rien ne le dit (9.6.0).
       const detail = [c.recu === null ? 'tenu au cabinet' : c.recu ? 'écrit' : 'aucune écriture',
         c.aClasser ? `${pl(c.aClasser, 'pièce reçue', 'pièces reçues')}, à classer` : '',
@@ -2823,24 +2905,24 @@
         `révisé : ${c.revise === null ? '—' : c.revise ? 'oui' : 'non'}`, `déclaré : ${c.declare === null ? '—' : c.declare ? 'oui' : 'non'}`,
         c.qui ? `dernier geste : ${c.qui}` : ''].filter(Boolean).join(' · ');
       // (1.196.0) Une case est un bouton : elle ouvre la fiche de son mois (au doigt, sa cible fait 44 points).
-      return `<td class="c tb-c"><button type="button" class="tb-case" data-tb-case="${esc(m)}" aria-expanded="${!!(tbState.fiche && tbState.fiche.id === x.d.id && tbState.fiche.mois === m)}" aria-label="${esc(moisLong(m))} : ${esc((SIGNE_TB[c.etape] || [])[1] || '')}${tard ? ', en retard' : ''}" title="${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} : ${esc((SIGNE_TB[c.etape] || [])[1] || '')}${tard ? `, en retard depuis le ${jourMois(dueTb(x.d, m))}` : ''} — ${esc(detail)}"><span class="prod-p prod-${esc(c.etape)}${tard ? ' tb-tard' : ''}" data-mois="${esc(m)}" aria-hidden="true">${esc((SIGNE_TB[c.etape] || ['?'])[0])}</span></button></td>`;
+      return `<td class="c tb-c"><button type="button" class="tb-case" data-tb-case="${esc(m)}" aria-expanded="${!!(tbState.fiche && tbState.fiche.id === x.d.id && tbState.fiche.mois === m)}" aria-label="${esc(moisLong(m))} : ${esc(mot)}${tard ? ', en retard' : ''}" title="${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} : ${esc(mot)}${tard ? `, en retard depuis le ${jourMois(dueTb(x.d, m))}` : ''} — ${esc(detail)}"><span class="prod-p prod-${av ? 'avant' : esc(c.etape)}${tard ? ' tb-tard' : ''}" data-mois="${esc(m)}" aria-hidden="true">${av ? '◦' : esc((SIGNE_TB[c.etape] || ['?'])[0])}</span></button></td>`;
     };
     const avance = x => {
-      const vus = P.cols.filter(m => m > P.dernier || (x.mois.has(m) && x.mois.get(m).etape !== 'hors'));
+      const vus = P.cols.filter(m => m > P.dernier || (x.mois.has(m) && x.mois.get(m).etape !== 'hors' && !avantTb(x.mois.get(m))));
       const dus = vus.filter(m => m <= P.dernier), f = dus.filter(m => x.mois.get(m).etape === 'fini').length;
       const ton = m => (m > P.dernier ? 'avenir' : x.mois.get(m).etape === 'fini' ? 'fait' : x.retard.includes(m) ? 'tard' : x.mois.get(m).etape === 'declare' ? 'pret' : 'cours');
       const tard = dus.filter(m => x.retard.includes(m)).length;
-      if (!vus.some(m => m <= P.dernier)) return '<td class="tb-av"><small class="muted">hors mission</small></td>';
+      if (!vus.some(m => m <= P.dernier)) return `<td class="tb-av"><small class="muted">${P.cols.some(m => avantTb(x.mois.get(m))) ? 'déclarés avant toi' : 'hors mission'}</small></td>`;
       return `<td class="tb-av"><span class="tb-seg${vus.length > 7 ? ' long' : ''}" title="${f} mois déclarés sur ${dus.length}${tard ? ` · ${tard} en retard` : ''}">${vus.map(m => `<i class="${ton(m)}"></i>`).join('')}</span><b class="tb-seg-n${tard ? ' tard' : ''}">${f}<small>/${dus.length}</small></b></td>`;
     };
     const ligne = x => `<tr class="clickable" data-tb-id="${esc(x.d.id)}"><td class="cl"><span class="cl-i">${marqueD(x.d)}<span><b title="${esc(x.d.name)}">${esc(x.d.name)}</b><small>${x.d.manual ? 'Tenu au cabinet' : 'Sur SkanFact'}${tousCab && x.eq.suit ? ` · ${esc(prenomDe(x.eq.suit))}` : ''}</small></span></span></td>${P.cols.map(m => cell(x, m)).join('')}${tel ? '' : avance(x)}<td class="actions row-actions tb-m"><button type="button" class="row-menu-btn tb-trois" data-rowmenu="TB:${esc(x.d.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(`Ce qu'on peut faire pour ${x.d.name}`)}" title="Ce qu'on peut faire ici">${TB_IC.trois}</button></td></tr>`;
     const pied = `<tr class="tb-pied-l"><td><b>Déclarés</b><small>${pl(fl.length, 'dossier')}</small></td>${P.cols.map(m => {
       if (m > P.dernier) return '<td class="c"><small class="muted">à venir</small></td>';
-      const dus = fl.filter(x => x.mois.has(m) && x.mois.get(m).etape !== 'hors'), f = dus.filter(x => x.mois.get(m).etape === 'fini').length;
+      const dus = fl.filter(x => x.mois.has(m) && x.mois.get(m).etape !== 'hors' && !avantTb(x.mois.get(m))), f = dus.filter(x => x.mois.get(m).etape === 'fini').length;
       // (CABPORTEFEUILLE-15) Un mois où personne ne doit rien ne se compte pas « 0 sur 0 » : « — » (règle 9.6.0).
       if (!dus.length) return '<td class="c"><small class="muted">—</small></td>';
       return `<td class="c"><b class="${f < dus.length ? 'tb-pas' : ''}">${f}</b><small>sur ${dus.length}</small></td>`;
-    }).join('')}${tel ? '' : (() => { let dus = 0, f = 0; fl.forEach(x => P.cols.forEach(m => { const c = m <= P.dernier && x.mois.get(m); if (c && c.etape !== 'hors') { dus++; if (c.etape === 'fini') f++; } })); return dus ? `<td class="r"><b>${Math.round(f / dus * 100)} %</b><small>${f} sur ${dus} mois</small></td>` : '<td class="r"><small class="muted">—</small></td>'; })()}<td></td></tr>`;
+    }).join('')}${tel ? '' : (() => { let dus = 0, f = 0; fl.forEach(x => P.cols.forEach(m => { const c = m <= P.dernier && x.mois.get(m); if (c && c.etape !== 'hors' && !avantTb(c)) { dus++; if (c.etape === 'fini') f++; } })); return dus ? `<td class="r"><b>${Math.round(f / dus * 100)} %</b><small>${f} sur ${dus} mois</small></td>` : '<td class="r"><small class="muted">—</small></td>'; })()}<td></td></tr>`;
     const th = `<tr><th>Dossier</th>${P.cols.map(m => `<th class="c${m > P.dernier ? ' tb-th-av' : ''}">${esc(moisCourt(m))}</th>`).join('')}${tel ? '' : '<th class="r">Sur la période</th>'}<th class="cx"></th></tr>`;
     const corps = !fl.length
       ? (q ? (() => {
@@ -2861,12 +2943,19 @@
           return `<div class="tb-vide tb-vide-ok" id="tb-vide">${icB('coche', 18, 2.4)}<b>${esc(t + chez)}</b><span>${tbState.qui ? 'Les autres filtres, et « Tout le cabinet », sont au-dessus.' : 'Les autres filtres sont au-dessus.'}</span><button type="button" class="btn btn-sm" data-tb-filtre="tous">${lib ? `Retirer le filtre « ${esc(lib)} »` : 'Voir tous les dossiers'}</button></div>`;
         })())
       : `<div class="lf-tab"><table class="lf-table tb-t" id="tb-grille"><thead>${th}</thead><tbody>${montre.map(ligne).join('')}</tbody><tfoot>${pied}</tfoot></table></div>${tri.length > montre.length ? `<div class="tb-pager"><span class="mu">1–${montre.length} sur ${tri.length} dossiers</span><button type="button" class="btn btn-sm" id="tb-tout">Voir les ${tri.length - montre.length} autres</button></div>` : ''}`;
-    const leg = `<div class="leg tb-leg">${['recu', 'saisi', 'revise', 'declare', 'fini', 'hors'].map(e => `<span><span class="prod-p prod-${e}">${SIGNE_TB[e][0]}</span>${SIGNE_TB[e][1]}</span>`).join('')}${P.cols.some(m => m > P.dernier) ? '<span><span class="prod-p prod-avenir"></span>à venir</span>' : ''}</div>`;
+    const leg = `<div class="leg tb-leg">${['recu', 'saisi', 'revise', 'declare', 'fini', 'hors'].map(e => `<span><span class="prod-p prod-${e}">${SIGNE_TB[e][0]}</span>${SIGNE_TB[e][1]}</span>`).join('')}${L.some(x => P.cols.some(m => avantTb(x.mois.get(m)))) ? `<span><span class="prod-p prod-avant">◦</span>${DIT_AVANT}</span>` : ''}${P.cols.some(m => m > P.dernier) ? '<span><span class="prod-p prod-avenir"></span>à venir</span>' : ''}</div>`;
     return `<div class="panel tb-p tb-grille" id="tb-dossiers"><div class="lf">${tete}${filtres}${puces}${corps}${leg}</div>${ficheMoisTb(L)}</div>`;
   }
   // (CE-24) Un rôle porte UN nom, celui que les Réglages lui donnent (K.LIBELLE_ROLE) : « direction du cabinet » ici,
   // « Supervision » là-bas faisaient croire à deux rôles.
   const nomRoleCd = r => K.LIBELLE_ROLE[r] || r || '';
+  // (23/12/2026) Qui valide un dossier : la direction posée dessus, sinon qui le suit s'il en a le droit, sinon un autre de ses
+  // droits qui valide, sinon l'associé. Ses écritures au brouillard attendent CETTE personne : « à réviser » se comptait chez
+  // Rim, en Saisie, qui ne valide pas.
+  const quiValideDe = d => {
+    const dr = d.droits || {}, eq = equipeDe(d), peut = id => dr[id] === 'supervision' || VALIDE_CL.has(dr[id]);
+    return eq.val || (eq.suit && peut(eq.suit.id) ? eq.suit : null) || collabDe(eq.ids.find(peut)) || equipeRangee().find(c => c.actif !== false && c.role === 'supervision') || null;
+  };
   // La charge de chacun : ce qui attend chaque personne (saisir revient à qui suit ; réviser et déposer, à qui valide).
   function chargeTb(L) {
     if (!estAssocie() || portee() !== 'tous') return '';
@@ -2874,22 +2963,23 @@
     if (equipe.length < 2) return '';
     const PARTS = [['aSaisir', 'à saisir', 'saisi'], ['aReviser', 'à réviser', 'revise'], ['aDeclarer', 'à déposer', 'declare']];
     const rows = equipe.map(c => {
-      const n = PARTS.map(([k], i) => L.reduce((t, x) => t + (((i === 0 ? x.eq.suit : x.eq.val || x.eq.suit) || {}).id === c.id ? x[k] : 0), 0));
+      const n = PARTS.map(([k], i) => L.reduce((t, x) => t + (((i === 0 ? x.eq.suit : quiValideDe(x.d)) || {}).id === c.id ? x[k] : 0), 0));
       const attend = L.filter(x => (x.eq.suit || {}).id === c.id && !x.d.manual).reduce((t, x) => t + x.manque, 0);
       // (1.196.0) Les bilans en retard reviennent à qui valide (sinon à qui suit), une fois la revue lue.
-      const bil = revState.donnees ? L.filter(x => ((x.eq.val || x.eq.suit) || {}).id === c.id && bilanDe(x).retard).length : 0;
+      const bil = revState.donnees ? L.filter(x => (quiValideDe(x.d) || {}).id === c.id && bilanDe(x).retard).length : 0;
       return { c, n, tot: n.reduce((a, b) => a + b, 0) + bil, attend, bil };
     });
     const max = Math.max(1, ...rows.map(r => r.tot));
     return `<div class="panel a-top tb-charge" id="tb-charge"><div class="a-bloc-t"><h2>La charge de chacun</h2><span class="small muted">ce qui attend la personne</span></div><ul class="rank">${rows.map(r => `<li><button type="button" class="top-l${tbState.qui === r.c.id ? ' tb-on' : ''}" data-tb-qui="${esc(r.c.id)}" title="Ne voir que les dossiers de ${esc(r.c.nom)}">${persCd(r.c, 30)}<span class="top-n"><b class="name">${esc(r.c.nom)} <small class="mu">· ${esc(nomRoleCd(r.c.role))}</small></b>${r.tot ? `<span class="tb-pile" style="width:${Math.max(4, Math.round(r.tot / max * 100))}%">${r.n.map((v, i) => (v ? `<em class="tb-cb-${PARTS[i][2]}" style="flex:${v}" title="${v} ${PARTS[i][1]}"></em>` : '')).join('')}</span>` : ''}<small class="tb-ch-s">${[...r.n.map((v, i) => (v ? `${v} ${PARTS[i][1]}` : '')), r.bil ? `${r.bil} bilan ${revState.annee} en retard` : ''].filter(Boolean).join(' · ') || 'rien qui attende'}${r.attend ? ` · ${pl(r.attend, 'mois attend', 'mois attendent')} le client` : ''}</small></span><span class="amt${r.tot ? '' : ' tb-zero'}">${r.tot}</span></button></li>`).join('')}</ul>
       <p class="tb-note">Saisir revient à qui suit le dossier ; réviser et déposer, à qui valide${(() => {
         // (1.195.0) Qui valide pour qui, quand ce n'est pas la même personne (« Leïla pour les dossiers de Rim »).
-        const paires = [...new Set(L.filter(x => x.eq.val && x.eq.suit && x.eq.val.id !== x.eq.suit.id).map(x => `${prenomDe(x.eq.val)} pour les dossiers de ${prenomDe(x.eq.suit)}`))];
+        const paires = [...new Set(L.map(x => [quiValideDe(x.d), x.eq.suit]).filter(([v, s]) => v && s && v.id !== s.id).map(([v, s]) => `${prenomDe(v)} pour les dossiers de ${prenomDe(s)}`))];
         return paires.length ? ` (${esc(paires.join(', '))})` : '';
       })()}. Un clic ne garde que les dossiers d'une personne.</p></div>`;
   }
   // Les prochaines dates : les échéances à venir de mes dossiers, la plus proche d'abord.
   function prochainesTb() {
+    const qui = quiSeul;
     let l = [];
     try { l = itemsEcheances().filter(x => ['avenir', 'bientot', 'jour'].includes(x.groupe)).sort((a, b) => (a.e.date < b.e.date ? -1 : 1)).slice(0, 3); } catch { l = []; }
     if (!l.length) return '';
@@ -2899,21 +2989,24 @@
       // Combien de dossiers la date concerne : ceux de la déclaration, ou ceux qu'elle concernera (une date à venir).
       let n = x.lignes.length;
       if (!n && x.groupe === 'avenir') n = mesDossiers().filter(concerneAVenir(x.e)).length;
-      return `<a class="der-l" href="#/echeances"><span class="der-n"><b>${esc(x.t ? x.t.titre || x.e.label : x.e.label)}</b><small>${esc(jourSemaine(x.e.date))} ${esc(jourMois(x.e.date))}${j > 0 ? ` · dans ${pl(j, 'jour')}` : j === 0 ? ' · aujourd\'hui' : ''} (À VÉRIFIER)</small></span><span class="der-m">${n ? `<b>${esc(pl(n, 'dossier'))}</b>` : ''}<span class="badge">${j === 0 ? 'Aujourd\'hui' : 'À venir'}</span></span></a>`;
-    }).join('')}<div class="der-g"><a class="btn btn-sm" href="#/echeances">Toutes les échéances</a></div></div>`;
+      return `<a class="der-l" href="#/echeances" data-tb-ech="${esc(x.cle)}" data-tb-ech-qui="${esc(qui)}"><span class="der-n"><b>${esc(x.t ? x.t.titre || x.e.label : x.e.label)}</b><small>${esc(jourSemaine(x.e.date))} ${esc(jourMois(x.e.date))}${j > 0 ? ` · dans ${pl(j, 'jour')}` : j === 0 ? ' · aujourd\'hui' : ''} (À VÉRIFIER)</small></span><span class="der-m">${n ? `<b>${esc(pl(n, 'dossier'))}</b>` : ''}<span class="badge">${j === 0 ? 'Aujourd\'hui' : 'À venir'}</span></span></a>`;
+    }).join('')}<div class="der-g"><a class="btn btn-sm" href="#/echeances" data-tb-ech="" data-tb-ech-qui="${esc(qui)}">Toutes les échéances</a></div></div>`;
   }
   // Ce qui est à faire maintenant : les Priorités d'hier, le plus pressé d'abord ; « À voir » se déplie.
   function aFaireTb(pri) {
-    const garde = x => !tbState.qui || (x.dossiers ? x.dossiers.some(d => (equipeDe(d).suit || {}).id === tbState.qui) : !x.dossier || (equipeDe(x.dossier).suit || {}).id === tbState.qui);
-    const u = pri.urgent.map((x, i) => [x, i]).filter(([x]) => garde(x)), v = pri.avoir.map((x, i) => [x, i]).filter(([x]) => garde(x));
+    const u = pri.urgent.map((x, i) => [x, i]), v = pri.avoir.map((x, i) => [x, i]).filter(([x]) => x.cle !== 'premiers-pas');
+    // (revue du 23/12) L'étape suivante d'un cabinet qui démarre se lit sans rien déplier : elle se rangeait sous « À voir », replié,
+    // dès que le premier dossier existait.
+    const iPas = pri.avoir.findIndex(x => x.cle === 'premiers-pas'), pas = iPas < 0 ? '' : `<div class="carte-cab afaire" id="tb-pas">${lignePriorite(pri.avoir[iPas], iPas, 'v')}</div>`;
     // (1.390.396, N54) Rien n'est encore lu : ni « 8 déclarations en retard », ni « Rien d'urgent ».
-    if (!u.length && !v.length && !questionsAttenteLues) return `<div class="panel tb-p" id="tb-afaire"${questionsAttenteRefus ? '' : ' aria-busy="true"'}><span class="small muted">${questionsAttenteRefus ? `Les échéances n'ont pas pu se lire : ${esc(plainError(questionsAttenteRefus))}` : 'Lecture des livres : ce qui est à faire s\'affiche dès qu\'ils sont lus.'}</span></div>`;
-    if (!u.length && !v.length) {
-      const prochaine = echeancesConnues().find(e => !e.passee);
+    if (!u.length && !v.length && !pas && !questionsAttenteLues) return `<div class="panel tb-p" id="tb-afaire"${questionsAttenteRefus ? '' : ' aria-busy="true"'}><span class="small muted">${questionsAttenteRefus ? `Les échéances n'ont pas pu se lire : ${esc(plainError(questionsAttenteRefus))}` : 'Lecture des livres : ce qui est à faire s\'affiche dès qu\'ils sont lus.'}</span></div>`;
+    if (!u.length && !v.length && !pas) {
+      const noms = new Set(chezQui(tbState.qui, mesDossiers).map(d => d.name)), miens = e => [...(e.restants || []), ...(e.deposes || [])].some(n => noms.has(n));
+      const prochaine = echeancesConnues().find(e => !e.passee && miens(e));
       return `<div class="ajour" id="tb-afaire">${icB('coche', 22, 2.4)}<span class="txt"><b>Rien d'urgent ni à voir aujourd'hui</b><span>${prochaine ? `Prochaine échéance : ${esc(prochaine.label)}, le ${esc(fmtJourCourt(prochaine.date))}.` : 'Aucune échéance à venir dans le calendrier.'}</span></span></div>`;
     }
     return `<div class="panel tb-afaire" id="tb-afaire"><div class="a-bloc-t"><h2>À faire maintenant ${info('tb.afaire')}</h2><span class="small muted">le plus pressé d'abord</span></div>
-      ${u.length ? `<p class="groupe-cab">Urgent · ${u.length}</p><div class="carte-cab afaire">${u.map(([x, i]) => lignePriorite(x, i, 'u')).join('')}</div>` : ''}
+      ${u.length ? `<p class="groupe-cab">Urgent · ${u.length}</p><div class="carte-cab afaire">${u.map(([x, i]) => lignePriorite(x, i, 'u')).join('')}</div>` : ''}${pas}
       ${v.length ? `<button type="button" class="groupe-cab tb-avoir-b" id="tb-avoir" aria-expanded="${tbState.avoir || !u.length}">À voir · ${v.length} <span class="chev">${TB_IC.chev}</span></button>${tbState.avoir || !u.length ? `<div class="carte-cab afaire">${v.map(([x, i]) => lignePriorite(x, i, 'v')).join('')}</div>` : ''}` : ''}</div>`;
   }
   // (1.196.0) La fiche d'un mois se referme à Échap et d'un clic ailleurs (pas sur une autre case : elle s'y déplace).
@@ -2929,13 +3022,16 @@
     tbState.fiche = null; pageTableau($('#view'), '');
   });
   for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { if (/^#\/production/.test(location.hash) && $('#page-bord')) pageTableau($('#view'), prodState.erreur ? 'refus' : prodState.lignes ? '' : 'chargement'); });
+  async function lireProduction() {
+    try {
+      const r = await api.production({});
+      prodState = { ...prodState, lignes: r.lignes || [], collaborateurs: r.collaborateurs || [], erreur: '', luA: navigator.onLine === false ? prodState.luA || 0 : Date.now() };
+    } catch (e) { prodState = { ...prodState, erreur: plainError(e) }; }
+  }
   async function drawTableau(view) {
     if (!prodState.lignes && !prodState.erreur) {
       pageTableau(view, 'chargement');
-      try {
-        const r = await api.production({});
-        prodState = { ...prodState, lignes: r.lignes || [], collaborateurs: r.collaborateurs || [], erreur: '', luA: navigator.onLine === false ? prodState.luA || 0 : Date.now() };
-      } catch (e) { prodState = { ...prodState, erreur: plainError(e) }; }
+      await lireProduction();
       if (!/^#\/production/.test(location.hash)) return;
     }
     pageTableau(view, prodState.erreur ? 'refus' : '');
@@ -2954,7 +3050,8 @@
       <ol class="tb-dem-pas">${pas.map(([t, s, g], i) => `<li><span class="tb-dem-n">${i + 1}</span><b>${esc(t)}</b><span>${esc(s)}</span>${g}</li>`).join('')}</ol></div>`;
   }
   function pageTableau(view, etat) {
-    const pri = prioritesDuJour();
+    // (30/10/2026, tenue depuis la revue du 23/12) Le choix d'une personne vaut pour toute la page : ce qui est à faire et les dates aussi.
+    const pri = chezQui(tbState.qui, prioritesDuJour);
     const vide = !dossiersActifs().length;
     const L = etat ? [] : lignesTb().filter(x => !tbState.qui || (x.eq.suit || {}).id === tbState.qui);
     const P = colonnesTb(L);
@@ -2962,7 +3059,7 @@
     const moisC = P.dernier;
     const fait = moisC ? L.filter(x => x.mois.has(moisC) && x.mois.get(moisC).etape === 'fini').length : 0;
     // (1.390.109, CAB2-2) Un dossier sans TVA à déclarer (son régime ou sa fiche) n'entre pas dans « sur N » de la campagne du mois.
-    const sur = moisC ? L.filter(x => !x.sansTva && x.mois.has(moisC) && x.mois.get(moisC).etape !== 'hors').length : 0;
+    const sur = moisC ? L.filter(x => !x.sansTva && x.mois.has(moisC) && x.mois.get(moisC).etape !== 'hors' && !avantTb(x.mois.get(moisC))).length : 0;
     const nRetard = L.reduce((t, x) => t + x.retard.length, 0);
     // (1.388.62, issue 24, CAB2-3) Un collaborateur sans dossier confié n'a pas un cabinet neuf : il attend qu'un associé lui en
     // confie. On ne lui propose ni le code du cabinet ni une reprise de dossier, et on nomme qui confie.
@@ -2984,10 +3081,10 @@
           : L.length && !P.cols.length ? `${aFaireTb(pri)}<div class="panel tb-p" id="tb-dossiers"><div class="tb-vide" id="tb-sans-mois"><b>Aucun mois fini à suivre pour l'instant</b><span>${(() => { const debut = L.map(x => String(x.d.from || '').slice(0, 7)).filter(Boolean).sort()[0]; return debut ? `Le cabinet tient ces dossiers depuis ${esc(moisLong(debut))} : ${esc(moisLong(debut))} entrera dans la grille le 1er ${esc(moisLong(moisApres(debut)))}.` : 'Le début de mission de ces dossiers n\'est pas encore précisé : dis à partir de quand tu les tiens, et leurs mois entreront dans la grille.'; })()} Un mois entre dans la grille une fois terminé. Le mois en cours se suit dans la comptabilité de chaque client : ${esc(L.slice(0, 3).map(x => x.d.name).join(', '))}${L.length > 3 ? '…' : ''}.</span>${L.some(x => !x.d.from) ? '<button type="button" class="btn btn-sm" id="tb-debut">Préciser le début…</button>' : ''}<button type="button" class="btn btn-sm" id="tb-vers-dossiers">Voir mes dossiers</button></div></div>`
           : !L.length && tbState.qui ? `${aFaireTb(pri)}<div class="panel tb-p"><div class="tb-vide" id="tb-vide"><b>Aucun dossier n'est confié à cette personne</b><span>Un dossier se confie dans sa fiche, ou d'un clic dans son menu ⋯.</span><button type="button" class="btn btn-sm" id="tb-vers-dossiers">Tout le cabinet</button></div></div>`
           : !L.length ? `${aFaireTb(pri)}${remplirTb()}`
-            : `${aFaireTb(pri)}${campagneTb(L, moisC)}${grilleTb(L, P)}${(() => { const g = chargeTb(L), d = prochainesTb(), a = arriveeTb(L, P.dernier); return a ? `<div class="tb-bas">${a}<div class="tb-bas-d">${g}${d}</div></div>` : g || d ? `<div class="tb-bas${g && d ? '' : ' tb-seul'}">${g}${d}</div>` : ''; })()}`;
+            : `${aFaireTb(pri)}${campagneTb(L, moisC)}${grilleTb(L, P)}${(() => { const g = chargeTb(L), d = chezQui(tbState.qui, prochainesTb), a = arriveeTb(L, P.dernier); return a ? `<div class="tb-bas">${a}<div class="tb-bas-d">${g}${d}</div></div>` : g || d ? `<div class="tb-bas${g && d ? '' : ' tb-seul'}">${g}${d}</div>` : ''; })()}`;
     // (1.195.0) La ligne du haut suit la personne choisie (« les 5 dossiers confiés à Anis »).
     const quiC = tbState.qui && collabDe(tbState.qui), nQui = quiC ? mesDossiers().filter(d => !d.archived && (equipeDe(d).suit || {}).id === quiC.id).length : 0;
-    const ctx = ctxCabinet(quiC ? { texte: nQui ? `${nQui > 1 ? 'les ' : ''}${pl(nQui, 'dossier')} confié${nQui > 1 ? 's' : ''} à ${prenomDe(quiC)}` : `aucun dossier confié à ${prenomDe(quiC)}` } : {});
+    const ctx = ctxCabinet(quiC ? { texte: esc(dossiersDeQui(quiC, nQui)) } : {});
     view.innerHTML = `<div class="cab-page" id="page-bord">${ctx}
       <div class="page-head a-tete"><div><span class="a-date">${esc(jour)}</span><h1>Tableau de bord ${info('tb.page')}</h1>${phrase ? `<p class="a-phrase">${esc(phrase)}</p>` : ''}</div><div class="actions tb-act">${!etat && L.length && P.cols.length ? `<button type="button" class="btn tb-exp" id="tb-exporter" data-rowmenu="TBP" aria-haspopup="menu" aria-expanded="false">${TB_IC.exporter}Exporter</button>` : ''}</div></div>
       ${bandesTb()}${inboxBanner()}${qui}${corps}</div>`;
@@ -2995,6 +3092,7 @@
     $$('[data-priorite]', view).forEach(b => {
       b.onclick = () => { const [g, i] = b.dataset.priorite.split(':'); const x = (g === 'u' ? pri.urgent : pri.avoir)[Number(i)]; if (x) x.faire(); };
     });
+    $$('[data-tb-ech]', view).forEach(a => { a.onclick = () => { if (a.dataset.tbEch) Object.assign(echState, { sel: a.dataset.tbEch, filtre: 'tout', ouverte: true }); echState.qui = a.dataset.tbEchQui; }; });
     const av = $('#tb-avoir', view); if (av) av.onclick = () => { tbState.avoir = !tbState.avoir; pageTableau(view, etat); };
     $$('[data-tb-qui]', view).forEach(b => { b.onclick = () => { tbState.qui = tbState.qui === b.dataset.tbQui ? '' : b.dataset.tbQui; tbState.tout = false; tbState.pg.page = 1; pageTableau(view, etat); }; });
     $$('[data-tb-etape]', view).forEach(b => { b.onclick = () => { tbState.filtre = tbState.filtre === `et:${b.dataset.tbEtape}` ? 'tous' : `et:${b.dataset.tbEtape}`; tbState.tout = false; tbState.pg.page = 1; pageTableau(view, etat); const g = $('#tb-dossiers', view); if (g) g.scrollIntoView({ block: 'start', behavior: 'smooth' }); }; });
@@ -3025,7 +3123,7 @@
       const fermer = () => { tbState.fiche = null; pageTableau(view, etat); };
       $('#tb-fiche-x', view).onclick = fermer;
       const voile = $('#tb-fiche-voile', view); if (voile) voile.onclick = fermer;
-      $$('[data-tb-ouvrir]', fiche).forEach(b => { b.onclick = () => { const f = tbState.fiche; tbState.fiche = null; location.hash = b.dataset.tbOuvrir === 'pieces' ? `#/pieces/${encodeURIComponent(f.id)}` : `#/dossier/${encodeURIComponent(f.id)}/comptabilite/${b.dataset.tbOuvrir}/${f.mois.slice(0, 4)}`; }; });
+      $$('[data-tb-ouvrir]', fiche).forEach(b => { b.onclick = () => { const f = tbState.fiche; tbState.fiche = null; location.hash = b.dataset.tbOuvrir === 'pieces' ? `#/pieces/${encodeURIComponent(f.id)}` : `#/dossier/${encodeURIComponent(f.id)}/comptabilite/${b.dataset.tbOuvrir}/${f.mois}${b.dataset.tbOuvrir === 'saisie' ? '/brouillard' : ''}`; }; });
       if (!revState.donnees && !revState.erreur) void lireRevueTb(view, etat);
     }
     const pb = $('#tb-per', view); if (pb) pb.onclick = () => { tbState.choixP = !tbState.choixP; pageTableau(view, etat); };
@@ -3079,7 +3177,7 @@
     });
     const cp = $('[data-copier-code-cab]', view);
     if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(api.codeCabinet()); cp.textContent = 'Copié'; } catch { /* le code reste lisible */ } };
-    const nd = $('#pri-nouveau', view); if (nd) nd.onclick = () => newDossierForm();
+    for (const id of ['#pri-nouveau', '#pri-reprendre']) { const nd = $(id, view); if (nd) nd.onclick = () => newDossierForm(); }
     const eq = $('#pri-equipe', view); if (eq) eq.onclick = () => versReglages('pan-equipe');
     $$('[data-pas="decouverte"]', view).forEach(b => { b.onclick = () => { b.disabled = true; ouvrirExemple(); }; });
     $$('[data-portee-page]', view).forEach(b => { b.onclick = () => { prefs.set('portee', b.dataset.porteePage); tbState.qui = ''; render(); }; });
@@ -3098,7 +3196,7 @@
         `<span class="code-inline">${esc(code)}</span><button type="button" class="btn btn-sm" data-copier-code-cab>Copier</button>`]] : []),
       ...(estAssocie() ? [['Crée un dossier que tu tiens', 'Pour un client qui n\'est pas sur SkanFact : tu fais sa comptabilité, tu pourras l\'inviter plus tard.',
         `<button type="button" class="btn ${exemple ? '' : 'btn-primary '}btn-sm" id="pri-nouveau">Ajouter un client…</button>`]] : []),
-      ['Reprends un dossier existant', 'Dans la comptabilité d\'un dossier, « Importer une balance ou un FEC » reprend les écritures et les tiers de ton ancien logiciel.', ''],
+      ['Reprends un dossier existant', 'Dans la comptabilité d\'un dossier, « Importer une balance ou un FEC » reprend les écritures et les tiers de ton ancien logiciel.', estAssocie() ? '<button type="button" class="btn btn-sm" id="pri-reprendre">Ajouter un client…</button>' : ''],
       ...(estAssocie() ? [['Invite ton équipe', 'Chacun avec son rôle : supervision, saisie et validation, ou saisie.', '<button type="button" class="btn btn-sm" id="pri-equipe">Inviter</button>']] : []),
     ];
     return `<div class="carte-cab afaire cab-neuf">${etapes.map(([t, d, g], i) => `<div class="afaire-ligne"><span class="num-etape">${i + 1}</span><span class="afaire-txt"><b>${esc(t)}</b><span>${esc(d)}</span></span>${g ? `<span class="gestes-etape">${g}</span>` : ''}</div>`).join('')}</div>`;
@@ -3110,7 +3208,7 @@
   // droite la pièce ouverte, ce que le client en dit, son aperçu et SON geste ; « Classer sans saisir » pour le reste.
   // Chaque pièce a un genre lu de ce qu'on sait d'elle (rangée par le client dans ses achats, réponse à une demande de
   // relevé, ticket, document) : il dit le geste principal. Classer garde la raison (0179), défaire l'efface.
-  const pieceState = { onglet: 'aclasser', classees: null, filtre: 'tout', q: '', dossier: '', sel: '', zoom: 1, rot: 0, menu: false, menuDos: false, ouverte: false, replies: new Set(), ouverts: new Set(), choix: new Set() };
+  const pieceState = { client: '', onglet: 'aclasser', classees: null, filtre: 'tout', q: '', dossier: '', sel: '', zoom: 1, rot: 0, menu: false, menuDos: false, ouverte: false, replies: new Set(), ouverts: new Set(), choix: new Set() };
   const PC_IC = {
     chev: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
     g: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
@@ -3212,6 +3310,8 @@
     const parcours = groupes.flatMap(g => st.replies.has(g) ? [] : dansLeDossier(g));
     const sel = visibles.find(p => p.id === st.sel) || visibles[0] || null;
     st.sel = sel ? sel.id : '';
+    // Au téléphone, la première de la liste est choisie sans être ouverte : on ne la regarde pas encore.
+    st.client = sel && (st.ouverte || !matchMedia('(max-width: 760px)').matches) ? sel.entreprise : '';
     // Une autre pièce s'ouvre à sa taille, droite.
     if (st.sel !== st.vue) { st.vue = st.sel; st.zoom = 1; st.rot = 0; }
     const nbD = new Set(aClasserTout.map(p => p.entreprise)).size;
@@ -3266,7 +3366,7 @@
       const gestes = classees ? `<div class="pc-gestes"><button type="button" class="btn" id="pc-declasser">Remettre à classer</button>${p.jointe ? `<a class="btn" href="#/dossier/${encodeURIComponent(p.entreprise)}/comptabilite/saisie">Ouvrir l'écriture</a>` : ''}</div>`
         : `<div class="pc-gestes">${hors ? '<span class="pc-attend">Saisir et classer attendent le retour du réseau.</span>' : ''}<button type="button" class="btn${avant && avant.meme && !casse ? '' : ' btn-primary'}" id="pc-geste"${hors ? ' disabled' : ''}>${geste}</button>${p.genre === 'rangee' && !nc ? `<a class="btn" href="#/dossier/${encodeURIComponent(p.entreprise)}/comptabilite/saisie">Ouvrir l'achat</a>` : ''}${nc ? `<button type="button" class="btn" id="pc-saisir-moi"${hors ? ' disabled' : ''}>La saisir moi-même</button>` : ''}
           <span class="pc-menu-w"><button type="button" class="btn" id="pc-menu" aria-haspopup="menu" aria-expanded="${st.menu}"${hors ? ' disabled' : ''}>Classer sans saisir ${PC_IC.chev}</button>${st.menu ? menuClasserPc(p, avant) : ''}</span>
-          <span class="pc-clavier"><kbd>↑</kbd><kbd>↓</kbd> pièce suivante · <kbd>Entrée</kbd> ${esc(geste.toLowerCase())}</span></div>`;
+          <span class="pc-clavier"><kbd>↑</kbd><kbd>↓</kbd> pièce suivante<span id="pc-entree"></span></span></div>`;
       return `<div class="pc-voir" id="pc-voir"><div class="pc-vt"><div class="pc-vt-g">${vignettePc(p)}<span><b>${esc(p.fichier.nom)}</b><small>${photo ? 'Photo' : 'PDF'} · ${esc(tailleTxt(p.fichier.taille))} · ${esc(D.name)}${pr ? ` · <span class="pc-tva">${esc(pr.long)}</span>` : ''}</small></span></div>
         <div class="pc-nav"><button type="button" class="btn btn-sm btn-icone" data-pc-pas="-1" aria-label="Pièce précédente"${i <= 1 ? ' disabled' : ''}>${PC_IC.g}</button><span>${i} sur ${parcours.length}</span><button type="button" class="btn btn-sm btn-icone" data-pc-pas="1" aria-label="Pièce suivante"${i >= parcours.length ? ' disabled' : ''}>${PC_IC.d}</button></div></div>
         ${mot}${dl}${avNc}${!classees && p.genre === 'rangee' ? blocVerifPc(p, D) : ''}${avant ? avant.html : ''}${outils}${papier}${gestes}</div>`;
@@ -3435,7 +3535,14 @@
     const bGeste = $('#pc-geste', view);
     const faire = nonConfiee(sel, D) ? () => classer('client', `« ${sel.fichier.nom} » est classée : ${D.name} la saisit dans ses achats.`)
       : st.casse === sel.id && !sel.depot ? () => redemanderPiece(sel, D, note => classer('illisible', `La demande est partie à ${D.name} ; « ${sel.fichier.nom} » est classée « Illisible ».`, note, true)) : GESTES[sel.genre];
-    if (bGeste) { bGeste.onclick = () => faire(); st.geste = () => { if (!bGeste.disabled) faire(); }; }
+    if (bGeste) bGeste.onclick = () => faire();
+    // (revue du 23/12) Entrée, et la phrase qui l'annonce, suivent le bouton vert tel qu'il est dessiné : quand la page dit
+    // « Peut-être déjà saisie », c'est « joindre ». Avant, Entrée saisissait quand même l'achat une seconde fois.
+    const bVert = bGeste && !bGeste.disabled ? [bGeste, ...$$('[data-pc-joindre]', view)].find(b => b.classList.contains('btn-primary')) : null;
+    const motVert = !bVert ? '' : bVert === bGeste ? bGeste.textContent.trim() : `Joindre à ${bVert.dataset.pcJoindreN || 'cet achat'}`;
+    const zEntree = $('#pc-entree', view);
+    if (zEntree && motVert) zEntree.innerHTML = ` · <kbd>Entrée</kbd> ${esc(motVert.charAt(0).toLowerCase() + motVert.slice(1))}`;
+    if (bVert) st.geste = () => { if (bVert.isConnected && !bVert.disabled) bVert.click(); };
     const joindrePc = async (ecriture, num, b) => {
       if (b) b.disabled = true;
       const apres = suivante();
@@ -3669,7 +3776,7 @@
   function redemanderPiece(p, D, classer) {
     // (1.174.8) Une pièce que le cabinet a déposée : le message va au client, pas à celui qui l'a déposée.
     const prenom = p.depot ? '' : String(p.de || '').split(' ')[0];
-    const texte = `Bonjour${prenom ? ` ${prenom}` : ''}, la pièce « ${p.fichier.nom} » ${p.depot ? 'reçue' : 'envoyée'} ${quandPc(p.recueLe, true).replace(/^aujourd'hui, /, 'aujourd\'hui à ')} est difficile à lire. Peux-tu la reprendre en photo, bien à plat et avec toute la page, et me l'envoyer ici ? Merci.`;
+    const texte = `Bonjour${prenom ? ` ${prenom}` : ''}, la pièce « ${p.fichier.nom} » ${p.depot ? 'reçue' : 'envoyée'} ${quandPc(p.recueLe, true).replace(/^aujourd'hui, /, 'aujourd\'hui à ')} est difficile à lire. Pouvez-vous la reprendre en photo, bien à plat et avec toute la page, et me l'envoyer ici ? Merci.`;
     modal(`<h2>Redemander la pièce à ${esc(D.name)}</h2>
       <p class="muted small">Le message part dans sa conversation, avec la demande « Une photo lisible de ${esc(p.fichier.nom)} ». La pièce se classe « Illisible ».</p>
       <label class="field"><span>Le message</span><textarea class="pc-txt" id="pc-redem" maxlength="1000">${esc(texte)}</textarea></label>
@@ -3807,7 +3914,7 @@
       const d = r.length === 1 ? (S.dossiers || []).find(x => x.id === r[0].id) : null;
       if (!d) { listState.q = ''; listState.onlySkanfact = true; listState.sort = 'urgence'; listState.desc = false; render(); return; }
       const m = K.dossierMonths(d).filter(x => x.state === 'provisoire').map(x => x.month).pop() || K.today();
-      location.hash = '#/dossier/' + encodeURIComponent(d.id) + '/comptabilite/saisie/' + m.slice(0, 4);
+      location.hash = '#/dossier/' + encodeURIComponent(d.id) + '/comptabilite/saisie/' + m + '/brouillard';
     } },
     // Les questions restées sans réponse (9.10.0). On emmène sur le portefeuille : la ligne nomme
     // les clients, et c'est de là qu'on ouvre le dossier de révision de chacun.
@@ -3914,7 +4021,7 @@
   // de mission, la ville et la forme, l'import d'une liste) n'est pas montré.
   // (1.183.0) Plus de fiche à côté (Skander : « pas ergonomique ») : un clic ouvre le dossier. `ordre` garde la liste telle
   // qu'elle était vue (sa vue, sa recherche, son tri) : la fiche du dossier passe au précédent et au suivant de CETTE liste.
-  const dosState = { vue: '', q: '', tri: 'nom', suivi: '', choix: new Set(), menu: '', menuPage: false, confier: '', page: 1, kb: '', ordre: [] };
+  const dosState = { vue: '', q: '', tri: 'nom', col: null, suivi: '', choix: new Set(), menu: '', menuPage: false, confier: '', page: 1, kb: '', ordre: [] };
   const CD_IC = {
     chevG: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
     chevD: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>',
@@ -4096,6 +4203,16 @@
     return { retard, de, aReclamer: d => { const x = de(d); return x.reclame && !x.pc; } };
   }
 
+  // Les colonnes qui trient. « Le mois » range comme « Par urgence » : le plus en retard d'abord (`rang`, posé par la page).
+  const COLS_CD = {
+    client: { titre: 'Client', par: 'nom', asc: true, val: x => x.d.name },
+    mois: { titre: 'Le mois', par: 'urgence', bulle: 'cd.mois', asc: true, val: x => x.rang },
+    mission: { titre: 'Mission', asc: true, val: x => (x.d.manual ? ['comptabilite', 'declarations'] : x.d.perimetre || ['comptabilite', 'declarations']).filter(p => p !== 'saisie_achats').map(p => MISSION_CD[p] || p).join(' ') },
+    suivi: { titre: 'Suivi', par: 'personne qui suit', asc: true, val: x => (x.eq.suit ? x.eq.suit.nom : '') },
+    contact: { titre: 'Contact', asc: true, val: x => x.d.contact || '' },
+    honoraires: { titre: 'Honoraires', val: x => honFiche(x.d) },
+    lien: { titre: 'Lien', bulle: 'cd.lien', asc: true, val: x => (x.d.manual ? 'tenu au cabinet' : 'relié') }
+  };
   function drawDossiersCd(view) {
     const st = dosState;
     const dir = estAssocie();
@@ -4106,6 +4223,9 @@
     // (1.169.0) Au téléphone : des cartes, la fiche en plein écran, ni tuiles, ni tris, ni barre de choix (la maquette).
     const tel = matchMedia('(max-width: 760px)').matches;
     if (!st.vue) st.vue = dir ? 'tous' : 'mes';
+    // Le tri d'une colonne se quitte avec « Pièces manquantes », qui range par urgence, et avec les archivés (aucun titre n'y trie).
+    const vueTri = st.vue === 'manque' || st.vue === 'archives' ? st.vue : '';
+    if (st.vueTri !== vueTri) { st.col = null; st.vueTri = vueTri; }
     // (1.388.82, CE-02) Les retards, les mois sans pièces et ce qui se réclame au client : une seule règle, que le tableau de
     // bord lit aussi (sa puce « Pièces manquantes » comptait 5 dossiers quand cette page en comptait 2).
     const R = reclamesDuPortefeuille(), retard = R.retard;
@@ -4128,12 +4248,16 @@
     const base = st.vue === 'archives' ? archives.map(lignesDe) : L.filter(x => dansVue(st.vue, x));
     let l = (q ? (st.vue === 'archives' ? base : L.concat(archives.map(lignesDe))).filter(cherche) : base)
       .filter(x => !st.suivi || (st.suivi === '-' ? !(x.eq && x.eq.suit) : !!(x.d.droits && x.d.droits[st.suivi]))); // (1.390.142, CP-30) « personne »
-    l = st.tri === 'urgence' || st.vue === 'manque'
+    const parUrgence = st.col ? st.col.cle === 'mois' : st.tri === 'urgence' || st.vue === 'manque';
+    l = parUrgence
       // (1.390.136, CP-30) Parmi les retards, le plus ANCIEN d'abord, puis celui qui en a le plus : un trimestriel avec
       // septembre seul ne passe plus devant douze dossiers en retard depuis juillet.
       ? l.sort((a, b) => (b.mo.tard ? 1 : 0) - (a.mo.tard ? 1 : 0) || String(a.mo.plusVieux || '').localeCompare(String(b.mo.plusVieux || '')) || (b.mo.nTard || 0) - (a.mo.nTard || 0)
         || (b.mo.manque ? 1 : 0) - (a.mo.manque ? 1 : 0) || a.d.name.localeCompare(b.d.name, 'fr'))
       : l.sort((a, b) => a.d.name.localeCompare(b.d.name, 'fr'));
+    l.forEach((x, i) => { x.rang = i; });
+    const triCd = st.col || { cle: parUrgence ? 'mois' : 'client', sens: 'asc' };
+    l = trierPar(l, st.col, COLS_CD);
     for (const id of st.choix) if (!l.some(x => x.d.id === id)) st.choix.delete(id);
     const PAR_PAGE = 25;
     const pages = Math.max(1, Math.ceil(l.length / PAR_PAGE));
@@ -4182,8 +4306,8 @@
     // Un collaborateur ne lit que les dossiers qu'on lui confie (le serveur) : « Tous » y serait « Mes dossiers » répété.
     const vues = VUES.filter(([k]) => dir || k !== 'tous').map(([k, t]) => { const n = compte(k); return `<button type="button" role="tab" aria-selected="${!q && st.vue === k}" class="ms-f-b${k === 'manque' && n ? ' cd-chaud' : ''}" data-cd-vue="${k}">${t}<b>${n}</b></button>`; }).join('');
     const filtres = `<div class="filtres"><label class="cherche${q ? ' on' : ''}">${CD_IC.loupe}<input type="search" id="q" placeholder="Chercher un client, un matricule, un téléphone…" value="${esc(st.q)}" aria-label="Chercher un client"></label>
-      ${tel ? '' : `<span class="sel"><select id="cd-tri" aria-label="Trier"><option value="nom"${st.tri === 'nom' && st.vue !== 'manque' ? ' selected' : ''}>Par nom</option><option value="urgence"${st.tri === 'urgence' || st.vue === 'manque' ? ' selected' : ''}>Par urgence</option></select>${CD_IC.chev}</span>
-      ${dir ? `<span class="sel"><select id="cd-suivi" aria-label="Suivi par"><option value="">Suivi par : tout le monde</option><option value="-"${st.suivi === '-' ? ' selected' : ''}>Suivi par personne</option>${equipeRangee().map(c => `<option value="${esc(c.id)}"${st.suivi === c.id ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}</select>${CD_IC.chev}</span>` : ''}`}
+      ${tel ? '' : `<span class="sel"><select id="cd-tri" aria-label="Trier"><option value="nom"${triCd.cle === 'client' ? ' selected' : ''}>Par nom</option><option value="urgence"${triCd.cle === 'mois' ? ' selected' : ''}>Par urgence</option>${/client|mois/.test(triCd.cle) ? '' : `<option value="" selected>Par ${esc(COLS_CD[triCd.cle].par || COLS_CD[triCd.cle].titre.toLowerCase())}</option>`}</select>${CD_IC.chev}</span>
+      ${dir ? `<span class="sel"><select id="cd-suivi" aria-label="Suivi par"><option value="">Suivi par : tout le monde</option><option value="-"${st.suivi === '-' ? ' selected' : ''}>Pas encore confiés</option>${equipeRangee().map(c => `<option value="${esc(c.id)}"${st.suivi === c.id ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}</select>${CD_IC.chev}</span>` : ''}`}
       ${tel ? '' : `<span class="f-note"><span>${q ? `<b>${l.length}</b> sur ${tous.length}` : `<b>${l.length}</b> ${l.length > 1 ? 'dossiers' : 'dossier'}`}</span></span>`}</div>`;
 
     const ligne = x => {
@@ -4208,7 +4332,7 @@
       const d = x.d;
       return `<button type="button" class="cd-carte" data-cd-carte="${esc(d.id)}">${marqueD(d)}<span class="cd-c-t"><span class="cd-c-h"><b>${esc(d.name)}</b>${x.nl ? `<span class="cd-nl-t">${x.nl}</span>` : ''}</span><span class="cd-c-m"><span class="ms-mo ${x.mo.cl}"><i></i>${esc(x.mo.mot)}</span>${d.manual ? '<span class="cd-li tenu">tenu</span>' : ''}</span><span class="cd-c-s">${esc(d.contact || '—')}${x.eq.suit ? ` · ${persCd(x.eq.suit, 18)} ${esc(prenomDe(x.eq.suit))}` : ''}${dir && honCd(d) ? ` · ${esc(money(honCd(d)))}` : ''}</span>${st.vue === 'manque' ? sousMoisCd(d, x) : ''}</span>${CD_IC.fleche}</button>`;
     };
-    const teteTab = `<thead><tr><th class="cx"><input type="checkbox" id="cd-tout" aria-label="Tout choisir"${st.choix.size && st.choix.size === vis.length ? ' checked' : ''}></th><th>Client</th><th>Le mois ${info('cd.mois')}</th><th class="deb-non">Mission</th><th>Suivi</th><th>Contact</th>${dir ? '<th class="r">Honoraires</th>' : ''}<th class="deb-non">Lien ${info('cd.lien')}</th><th></th></tr></thead>`;
+    const teteTab = `<thead><tr><th class="cx"><input type="checkbox" id="cd-tout" aria-label="Tout choisir"${st.choix.size && st.choix.size === vis.length ? ' checked' : ''}></th>${['client', 'mois', 'mission', 'suivi', 'contact', dir ? 'honoraires' : '', 'lien'].filter(Boolean).map(k => titreTri(k, triCd, COLS_CD, { honoraires: 'r', mission: 'deb-non', lien: 'deb-non' }[k])).join('')}<th></th></tr></thead>`;
     const pied = `<tfoot><tr><td></td><td class="m">${pl(l.length, 'dossier')}</td><td colspan="4"><span class="pied-t">${st.vue === 'manque' ? `${l.filter(x => x.reclame).length} sans tous leurs mois` : (() => { const t = l.filter(x => x.d.manual).length, r = l.length - t; return `${t} ${t > 1 ? 'tenus' : 'tenu'} au cabinet · ${r} ${r > 1 ? 'reliés' : 'relié'}`; })()}</span></td>${dir ? (tot => `<td class="r m">${tot ? `${esc(dtCd(tot))}<small>DT par mois, HT</small>` : '—'}</td>`)(l.reduce((t, x) => t + honCd(x.d), 0)) : ''}<td colspan="2"></td></tr></tfoot>`;
     const pager = pages > 1 ? `<div class="pager cd-pager"><span>${(st.page - 1) * PAR_PAGE + 1} à ${Math.min(l.length, st.page * PAR_PAGE)} sur ${l.length}</span><span class="cd-pg"><button type="button" class="btn btn-sm" data-cd-pg="-1"${st.page <= 1 ? ' disabled' : ''}>Précédent</button><button type="button" class="btn btn-sm" data-cd-pg="1"${st.page >= pages ? ' disabled' : ''}>Suivant</button></span>${dir ? `<span class="mu">Les honoraires de la sélection entière : ${esc(money(l.reduce((t, x) => t + honCd(x.d), 0)))} par mois</span>` : ''}</div>` : '';
     // (1.340.0) Ceux qui ont envoyé : ni dans la vue, ni relancés ; la vue le dit, avec le chemin vers leurs pièces.
@@ -4217,7 +4341,7 @@
     const envoyeTxt = envoye.length ? `${envoye.length > 1 ? `${envoye.length} autres clients ont` : `${envoye[0].d.name} a`} envoyé des pièces : elles attendent d'être classées.` : '';
     let corps;
     if (q && !l.length) corps = `<div class="panel lf-tab"><div class="vide-f">${CD_IC.loupe}<b>Aucun client ne correspond à « ${esc(st.q)} »</b><span>La recherche lit le nom, le matricule, le téléphone, l'e-mail et le contact de tous tes clients, archivés compris.</span><span class="pr-b"><button type="button" class="btn btn-sm" id="cd-effacer">Effacer la recherche</button>${dir ? `<button type="button" class="btn btn-sm" id="cd-ajouter-q">${CD_IC.plus} Ajouter un client…</button>` : ''}</span></div></div>`;
-    else if (!l.length) corps = `<div class="panel lf-tab"><div class="vide-f">${CD_IC.dossiers}<b>${st.vue === 'mes' ? 'Aucun dossier ne t\'est confié' : st.vue === 'manque' ? 'Tous tes clients ont envoyé leurs mois' : st.vue === 'tenus' ? 'Aucun dossier tenu au cabinet' : st.vue === 'archives' ? 'Aucun dossier archivé' : 'Aucun dossier'}</b><span>${st.vue === 'mes' ? (dir ? 'Confie-toi des dossiers depuis « Tous » : choisis-les, puis « Confier à… ».' : 'La direction te les confie : ils arriveront ici, avec leurs mois et leur conversation.') : st.vue === 'manque' ? (envoyeTxt ? `${esc(envoyeTxt.replace(/^(\d+) autres clients/, '$1 clients'))} <a class="cd-pc" href="#/pieces">Les classer</a>` : 'Le mois dernier de chaque client relié a des écritures, ou sa déclaration est partie.') : st.vue === 'archives' ? 'Un dossier archivé quitte les listes ; il se lit et s\'exporte toujours.' : ''}</span></div></div>`;
+    else if (!l.length) corps = `<div class="panel lf-tab"><div class="vide-f">${CD_IC.dossiers}<b>${st.vue === 'mes' ? 'Aucun dossier ne t\'est confié' : st.vue === 'manque' ? 'Tous tes clients ont envoyé leurs mois' : st.vue === 'tenus' ? 'Aucun dossier tenu au cabinet' : st.vue === 'archives' ? 'Aucun dossier archivé' : st.vue === 'tous' && st.suivi === '-' ? 'Tous tes dossiers sont confiés' : 'Aucun dossier'}</b><span>${st.vue === 'mes' ? (dir ? 'Confie-toi des dossiers depuis « Tous » : choisis-les, puis « Confier à… ».' : 'La direction te les confie : ils arriveront ici, avec leurs mois et leur conversation.') : st.vue === 'manque' ? (envoyeTxt ? `${esc(envoyeTxt.replace(/^(\d+) autres clients/, '$1 clients'))} <a class="cd-pc" href="#/pieces">Les classer</a>` : 'Le mois dernier de chaque client relié a des écritures, ou sa déclaration est partie.') : st.vue === 'archives' ? 'Un dossier archivé quitte les listes ; il se lit et s\'exporte toujours.' : st.vue === 'tous' && st.suivi === '-' ? 'Chacun a quelqu\'un du cabinet qui le suit.' : ''}</span></div></div>`;
     else if (st.vue === 'archives' && !q && !tel) {
       // (1.169.0) Les archivés : qui les suivait, et ce qui se fait encore (les lire, les exporter, les désarchiver).
       const la = x => `<tr class="clickable" data-id="${esc(x.d.id)}"><td class="cl"><span class="cl-i">${marqueD(x.d)}<span><b>${esc(x.d.name)}</b><small>${x.d.manual ? 'tenu au cabinet' : 'relié'}${x.d.contact ? ` · ${esc(x.d.contact)}` : ''}</small></span></span></td>
@@ -4247,7 +4371,8 @@
     const champ = $('#q', view);
     champ.oninput = () => { st.q = champ.value; st.page = 1; st.choix.clear(); redessiner(); const c = $('#q', view); c.focus(); c.setSelectionRange(c.value.length, c.value.length); };
     const ef = $('#cd-effacer', view); if (ef) ef.onclick = () => { st.q = ''; redessiner(); };
-    const tri = $('#cd-tri', view); if (tri) tri.onchange = e => { st.tri = e.target.value; redessiner(); };
+    const tri = $('#cd-tri', view); if (tri) tri.onchange = e => { if (!e.target.value) return; st.tri = e.target.value; st.col = st.vue === 'manque' && st.tri === 'nom' ? { cle: 'client', sens: 'asc' } : null; redessiner(); };
+    brancherTri(view, cle => { st.col = basculerTri(triCd, cle, COLS_CD); st.page = 1; redessiner(); });
     const su = $('#cd-suivi', view); if (su) su.onchange = e => { st.suivi = e.target.value; st.page = 1; redessiner(); };
     $$('[data-cd-vue]', view).forEach(b => { b.onclick = () => { st.vue = b.dataset.cdVue; st.q = ''; st.page = 1; st.choix.clear(); redessiner(); }; });
     $$('[data-cd-pg]', view).forEach(b => { b.onclick = () => { st.page += Number(b.dataset.cdPg); redessiner(); }; });
@@ -4355,9 +4480,9 @@
     drawDossiersCd($('#view'));
     return true;
   }
-  document.addEventListener('click', ev => { if (!ev.target.closest('.tb-mw, .cd-cf-w')) fermerMenusCd(); });
+  document.addEventListener('click', ev => { if (!ev.target.closest('.tb-mw, .cd-cf-w')) { fermerMenusCd(); fermerMenuEq(); } });
   // (1.390.385) Échap ferme aussi « Confier à… » et les menus d'une ligne, ici et sur la fiche : seul un clic à côté le faisait.
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal-root').children.length && (fermerMenusCd() || fermerMenusFd())) e.preventDefault(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal-root').children.length && (fermerMenusCd() || fermerMenusFd() || fermerMenuEq())) e.preventDefault(); });
   function menuLigneCd(x) {
     const d = x.d, dir = estAssocie();
     const IC_G = { pieces: CD_IC.dossiers, ouvrir: CD_IC.dossiers, ecrire: CD_IC.msg, relancer: CD_IC.rel, noter: CD_IC.telephone, confier: CD_IC.confier, modifier: CD_IC.modifier, inviter: CD_IC.inviter, archiver: CD_IC.archive };
@@ -4395,14 +4520,23 @@
     });
   }
 
-  function popConfier(ds) {
+  // Les droits d'un dossier une fois confié à `c` : elle prend le suivi avec son rôle du cabinet, celle qui le suivait le quitte,
+  // la direction qui valide reste. La même fonction confie et dit d'avance ce que cela change (la page Équipe).
+  function droitsConfies(d, c) {
+    const droits = { ...(d.droits || {}) }, anc = equipeDe(d).suit;
+    if (anc && anc.id !== c.id && droits[anc.id] !== 'supervision') delete droits[anc.id];
+    droits[c.id] = c.role === 'supervision' ? 'supervision' : (c.role || 'saisie');
+    return droits;
+  }
+  // `effet` (la page Équipe) : ce que confier change pour chaque personne (`de`), et pour celle qui le quitte (`note`).
+  function popConfier(ds, effet) {
     const actifs = (S.dossiers || []).filter(d => !d.archived);
     const charge = c => actifs.filter(d => equipeDe(d).suit && equipeDe(d).suit.id === c.id).length;
     const suiveurs = new Set(ds.map(d => (equipeDe(d).suit || {}).id));
     return `<div class="row-menu cd-cf" role="menu" aria-label="Confier à"><p class="cd-cf-h">Confier ${ds.length > 1 ? `les ${ds.length} dossiers` : esc(ds[0] ? ds[0].name : '')} à</p>${equipeRangee().map(c => {
       const deja = suiveurs.size === 1 && suiveurs.has(c.id);
-      return `<button type="button" role="menuitemradio" aria-checked="${deja}" class="cd-cf-i" data-cd-a="${esc(c.id)}"${deja ? ' disabled' : ''}>${persCd(c, 28)}<span class="rm-t"><span class="rm-l">${esc(c.nom)}</span><span class="rm-h">${esc(nomRoleCd(c.role))} · ${c.role === 'supervision' && !charge(c) ? 'voit tous les dossiers, n\'en suit aucun' : `suit ${pl(charge(c), 'dossier')}`}</span></span>${deja ? '<span class="cd-cf-a">les suit</span>' : ''}</button>`;
-    }).join('')}<p class="cd-cf-n">Qui valide ne change pas. La conversation de chaque client suit le dossier.${(() => {
+      return `<button type="button" role="menuitemradio" aria-checked="${deja}" class="cd-cf-i" data-cd-a="${esc(c.id)}"${deja ? ' disabled' : ''}>${persCd(c, 28)}<span class="rm-t"><span class="rm-l">${esc(c.nom)}</span><span class="rm-h">${esc(nomRoleCd(c.role))} · ${c.role === 'supervision' && !charge(c) ? 'voit tous les dossiers, n\'en suit aucun' : `suit ${pl(charge(c), 'dossier')}`}${effet && !deja && effet.de(c) ? ` · ${esc(effet.de(c))}` : ''}</span></span>${deja ? '<span class="cd-cf-a">les suit</span>' : ''}</button>`;
+    }).join('')}<p class="cd-cf-n">${effet ? esc(effet.note) : 'Qui valide ne change pas. '}La conversation de chaque client suit le dossier.${(() => {
       // (1.390.110, revue du 30/11, CAB2-7) Qui suit le dossier aujourd'hui, et ce qui arrive à sa pièce en cours : dit avant le geste.
       const noms = [...new Set(ds.map(d => (equipeDe(d).suit || {}).nom).filter(Boolean))];
       return noms.length ? ` ${esc(noms.join(', '))} le suit aujourd'hui : une pièce en cours de frappe ne s'enregistrera pas (son écran la lui montre), ses brouillards restent au livre.` : '';
@@ -4422,11 +4556,7 @@
       ds = ds.map(d => (S.dossiers || []).find(x => x.id === d.id) || d);
       const avant = ds.map(d => [d.id, { ...(d.droits || {}) }]), roles = new Map((S.collaborateurs || []).map(x => [x.id, x.role]));
       for (const d of ds) {
-        const droits = { ...(d.droits || {}) };
-        const anc = equipeDe(d).suit;
-        if (anc && anc.id !== id && droits[anc.id] !== 'supervision') delete droits[anc.id];
-        droits[id] = c.role === 'supervision' ? 'supervision' : (c.role || 'saisie');
-        S = await api.saveDroits(d.id, droits);
+        S = await api.saveDroits(d.id, droitsConfies(d, c));
       }
       dosState.choix.clear();
       render();
@@ -4523,8 +4653,8 @@
     if (dj) dj.onclick = () => {
       const n = r.sansJustificatif;
       const prenom = prenomCl(dossier.contact);
-      const piece = n > 1 ? `Les justificatifs de tes ${n} achats ${K.de(nom)} enregistrés sans pièce dans SkanFact` : `Le justificatif de ton achat ${K.de(nom)} enregistré sans pièce dans SkanFact`;
-      fenDemanderCl(dossier, { piece, mois, texte: `Bonjour${prenom ? ` ${prenom}` : ''}, ${n > 1 ? `${n} de tes achats ${K.de(nom)} sont enregistrés` : `un de tes achats ${K.de(nom)} est enregistré`} sans pièce dans SkanFact. Peux-tu m'en envoyer ${n > 1 ? 'les photos' : 'une photo'} ici ? Merci.` },
+      const piece = n > 1 ? `Les justificatifs de vos ${n} achats ${K.de(nom)} enregistrés sans pièce dans SkanFact` : `Le justificatif de votre achat ${K.de(nom)} enregistré sans pièce dans SkanFact`;
+      fenDemanderCl(dossier, { piece, mois, texte: `Bonjour${prenom ? ` ${prenom}` : ''}, ${n > 1 ? `${n} de vos achats ${K.de(nom)} sont enregistrés` : `un de vos achats ${K.de(nom)} est enregistré`} sans pièce dans SkanFact. Pouvez-vous m'en envoyer ${n > 1 ? 'les photos' : 'une photo'} ici ? Merci.` },
         { hors: true, apres: async () => {} });
     };
   }
@@ -4778,6 +4908,8 @@
     if (x.ecr) return ['pret', L && L.revFaites && L.revFaites.has(m) ? 'révisé' : 'validé', enRetard];
     // (1.362.5) Un mois que le client a clôturé chez lui sans une écriture : rien à lui réclamer, sa déclaration se dépose quand même.
     if (!x.ecr && (d.packs || []).some(p => p.month === m && p.vide)) return ['pret', 'sans activité', enRetard];
+    // (revue du 23/12) Déclaré par le comptable d'avant et pas encore saisi : rien à déclarer ni à réclamer, il reste à saisir pour le bilan.
+    if (d.declareAvant && m <= d.declareAvant) return ['av', 'déclaré avant toi', false];
     return d.manual ? ['pc', 'à saisir', enRetard] : ['manque', 'rien reçu', enRetard];
   }
 
@@ -4817,7 +4949,8 @@
     const attend = [];
     // (1.390.421) L'année du mois est dans l'adresse : sans elle, la Comptabilité garde l'année qu'on y regardait, ou prend la
     // dernière qui a des écritures. « Réviser décembre » s'ouvrait en janvier sur le livre neuf.
-    const versCompta = (ecran, m) => `#/dossier/${encodeURIComponent(d.id)}/comptabilite/${ecran}/${m.slice(0, 4)}`;
+    const versCompta = (ecran, m, leMois) => `#/dossier/${encodeURIComponent(d.id)}/comptabilite/${ecran}/${leMois ? m : m.slice(0, 4)}`;
+    const versDecl = m => `#/dossier/${encodeURIComponent(d.id)}/comptabilite/declaration/${m}`;
     // Les mois où rien n'est arrivé du client (les retards, et le mois qui se dépose) : un seul geste, « Relancer ».
     const sansRien = d.manual ? [] : [...tard, ...(!tard.includes(mp) && !avantMission(d, mp) ? [mp] : [])].filter(m => etatMoisFd(d, m, L, tard, mc)[0] === 'manque');
     const relanceTxt = (d.relances || []).length ? `${derniereRelanceCd(d)}.` : (prenom ? `Aucune relance n'a encore été envoyée à ${prenom}.` : 'Aucune relance n\'a encore été envoyée pour ce dossier.');
@@ -4835,31 +4968,31 @@
     const aSaisirTard = tard.filter(m => etatMoisFd(d, m, L, tard, mc)[0] === 'pc');
     if (aSaisirTard.length) {
       attend.push(['saisie', 'rouge', `${cap(moisEnClair(aSaisirTard))} · à saisir, en retard`,
-        `${aSaisirTard.length > 1 ? `Le premier est en retard depuis le ${jjmmAn(limiteDe(aSaisirTard[0], d))}` : `En retard depuis le ${jjmmAn(limiteDe(aSaisirTard[0], d))}`} : rien n'est saisi ; les pièces du mois, puis la déclaration.`, ['Saisir', versCompta('saisie', aSaisirTard[0])]]);
+        `${aSaisirTard.length > 1 ? `Le premier est en retard depuis le ${jjmmAn(limiteDe(aSaisirTard[0], d))}` : `En retard depuis le ${jjmmAn(limiteDe(aSaisirTard[0], d))}`} : rien n'est saisi ; les pièces du mois, puis la déclaration.`, ['Saisir', aSaisirTard.length > 1 ? versCompta('saisie', aSaisirTard[0]) : `${versCompta('saisie', aSaisirTard[0], true)}/saisir`]]);
     }
     for (const m of tard) {
       const [cl, mot] = etatMoisFd(d, m, L, tard, mc), br = moisLuFd(d, L, m).br, depuis = jjmmAn(limiteDe(m, d)), nomM = cap(moisDate(m));
       if (cl === 'manque' || cl === 'pc') continue;
-      else if (cl === 'rev') attend.push(['alerte', 'rouge', `${nomM} · en retard depuis le ${depuis}`, `${pl(br, 'écriture')} au brouillard à réviser, puis la déclaration.`, [`Réviser ${moisLong(m)}`, versCompta('saisie', m), eq.suit && eq.suit.id !== S.moi && !dir ? `${prenomDe(eq.suit)} révise` : '']]);
+      else if (cl === 'rev') attend.push(['alerte', 'rouge', `${nomM} · en retard depuis le ${depuis}`, `${pl(br, 'écriture')} au brouillard à réviser, puis la déclaration.`, [`Réviser ${moisLong(m)}`, `${versCompta('saisie', m, true)}/brouillard`, eq.suit && eq.suit.id !== S.moi && !dir ? `${prenomDe(eq.suit)} révise` : '']]);
       // (1.390.48) Un mois révisé ou validé dont la déclaration n'est pas préparée : le geste est de la préparer, en retard
       // comme à l'heure. Passé la date limite, la ligne sautait à « se dépose sur e-jibaya » sur un mois sans déclaration.
-      else if (cl === 'pret' && (mot === 'révisé' || mot === 'validé')) attend.push(['rev', 'rouge', `${nomM} · ${mot}, en retard depuis le ${depuis}`, 'La déclaration se prépare d\'après ses livres, puis se dépose et se marque déposée.', ['Préparer la déclaration', versCompta('declaration', m)]]);
+      else if (cl === 'pret' && (mot === 'révisé' || mot === 'validé')) attend.push(['rev', 'rouge', `${nomM} · ${mot}, en retard depuis le ${depuis}`, 'La déclaration se prépare d\'après ses livres, puis se dépose et se marque déposée.', ['Préparer la déclaration', versDecl(m)]]);
       else if (cl === 'pret') attend.push(['rev', 'rouge', `${nomM} · ${mot === 'sans activité' ? mot : 'prêt'}, en retard depuis le ${depuis}`, mot === 'sans activité' ? 'Clôturé par le client sans une écriture : sa déclaration se dépose quand même, à zéro (À VÉRIFIER), sur e-jibaya, puis se marque déposée dans Échéances.' : 'Sa déclaration se dépose sur e-jibaya, puis se marque déposée dans Échéances.', ['Voir dans Échéances', `echeance:${m}`]]);
     }
     if (!sansTva && !tard.includes(mp) && !avantMission(d, mp)) {
       const [cl, mot] = etatMoisFd(d, mp, L, tard, mc), lim = limiteDe(mp, d);
       const quand = lim === aujourdhui ? 'à déposer aujourd\'hui' : lim > aujourdhui ? `à déposer d'ici le ${jjmm(lim)}` : 'à déposer';
-      if (cl === 'rev') attend.push(['alerte', 'ambre', `${cap(moisLong(mp))} · ${quand}`, `${pl(moisLuFd(d, L, mp).br, 'écriture')} au brouillard à réviser, puis la déclaration.`, [`Réviser ${moisLong(mp)}`, versCompta('saisie', mp)]]);
-      else if (cl === 'pc') attend.push(['saisie', 'ambre', `${cap(moisLong(mp))} · ${quand}, à saisir`, 'Un dossier tenu au cabinet : ses pièces se saisissent ici.', ['Saisir ' + moisLong(mp), versCompta('saisie', mp)]]);
-      else if (cl === 'pret' && mot === 'sans activité') attend.push(['rev', 'sarcelle', `${cap(moisLong(mp))} · sans activité, ${quand}`, 'Clôturé par le client sans une écriture : la déclaration se prépare quand même, à zéro (À VÉRIFIER), puis se dépose et se marque déposée.', ['Préparer la déclaration', versCompta('declaration', mp)]]);
-      else if (cl === 'pret' && (mot === 'révisé' || mot === 'validé')) attend.push(['rev', 'sarcelle', `${cap(moisLong(mp))} · ${mot}, ${quand}`, 'La déclaration se prépare d\'après ses livres, puis se dépose et se marque déposée.', ['Préparer la déclaration', versCompta('declaration', mp)]]);
+      if (cl === 'rev') attend.push(['alerte', 'ambre', `${cap(moisLong(mp))} · ${quand}`, `${pl(moisLuFd(d, L, mp).br, 'écriture')} au brouillard à réviser, puis la déclaration.`, [`Réviser ${moisLong(mp)}`, `${versCompta('saisie', mp, true)}/brouillard`]]);
+      else if (cl === 'pc') attend.push(['saisie', 'ambre', `${cap(moisLong(mp))} · ${quand}, à saisir`, 'Un dossier tenu au cabinet : ses pièces se saisissent ici.', ['Saisir ' + moisLong(mp), `${versCompta('saisie', mp, true)}/saisir`]]);
+      else if (cl === 'pret' && mot === 'sans activité') attend.push(['rev', 'sarcelle', `${cap(moisLong(mp))} · sans activité, ${quand}`, 'Clôturé par le client sans une écriture : la déclaration se prépare quand même, à zéro (À VÉRIFIER), puis se dépose et se marque déposée.', ['Préparer la déclaration', versDecl(mp)]]);
+      else if (cl === 'pret' && (mot === 'révisé' || mot === 'validé')) attend.push(['rev', 'sarcelle', `${cap(moisLong(mp))} · ${mot}, ${quand}`, 'La déclaration se prépare d\'après ses livres, puis se dépose et se marque déposée.', ['Préparer la déclaration', versDecl(mp)]]);
       else if (cl === 'pret') attend.push(['rev', 'sarcelle', `${cap(moisLong(mp))} · prête, ${quand}`, 'Elle se dépose sur e-jibaya, puis se marque déposée dans Échéances.', ['Voir dans Échéances', `echeance:${mp}`]]);
     }
     // Un dossier tenu dont le mois passé est déposé : le mois en cours se saisit au cabinet.
     const tenuEnCours = d.manual && etatMoisFd(d, mp, L, tard, mc)[0] === 'fait' && !avantMission(d, mc);
     if (tenuEnCours) {
       const xc = moisLuFd(d, L, mc), jusque = L && L.derniere && L.derniere.slice(0, 7) === mc ? ` jusqu'au ${jjmm(L.derniere)}` : '';
-      attend.push(['saisie', 'gris', `${cap(moisLong(mc))} · se saisit au cabinet`, `${xc.ecr ? `${pl(xc.ecr, 'écriture saisie', 'écritures saisies')}${jusque}.` : 'Rien de saisi encore.'} Le mois se déclare le ${jjmm(limiteDe(mc, d))} (À VÉRIFIER).`, [xc.ecr ? 'Continuer la saisie' : 'Commencer la saisie', versCompta('saisie', mc)]]);
+      attend.push(['saisie', 'gris', `${cap(moisLong(mc))} · se saisit au cabinet`, `${xc.ecr ? `${pl(xc.ecr, 'écriture saisie', 'écritures saisies')}${jusque}.` : 'Rien de saisi encore.'} Le mois se déclare le ${jjmm(limiteDe(mc, d))} (À VÉRIFIER).`, [xc.ecr ? 'Continuer la saisie' : 'Commencer la saisie', `${versCompta('saisie', mc, true)}/saisir`]]);
     }
     // (1.390.385, N34) « Rien n'attend » sur un dossier dont 126 écritures du mois en cours attendaient au brouillard et trois
     // lignes au compte d'attente, comptées plus haut sur la même page : ce qui reste à réviser, et à expliquer, attend.
@@ -4924,7 +5057,7 @@
     const nouveau = L && resumeLu && !dejaEcrit && !Object.values(L.parMois).some(v => v.ecr) && !d.manual;
     // (1.371.0) Un mois d'avant la mission n'est pas « la prochaine » : une mission qui commence ce mois-ci annonçait la
     // déclaration du mois dernier, celle du prédécesseur.
-    const prochaine = [mp, mc].find(m => !['fait', 'hors'].includes(etatMoisFd(d, m, L, tard, mc)[0])) || moisSuivant(mc);
+    const prochaine = [mp, mc].find(m => !['fait', 'hors', 'av'].includes(etatMoisFd(d, m, L, tard, mc)[0])) || moisSuivant(mc);
     // (1.371.0) Un client tenu au cabinet qu'on vient d'ajouter : ses livres sont vides, et rien ne disait par où les
     // remplir. Les cinq reprises du premier jour, chacune avec sa porte ; aucune n'est obligatoire.
     const dbt = (La && La.debut) || {};
@@ -4958,11 +5091,11 @@
     const cases = mois.map((m, i) => {
       const [cl, lib, t] = etats[i], v = moisLuFd(d, L, m), dc = (L && L.decl[m]) || null;
       const sous = dc && dc.deposee && dc.total ? `${esc(dtCd(dc.total))} DT ${dc.payee ? 'payés' : 'déclarés'}` : v.br ? `${pl(v.br, 'au brouillard', 'au brouillard')}` : v.ecr ? pl(v.ecr, 'écriture')
-        : d.archived ? '' : t ? `en retard depuis le ${jjmm(limiteDe(m, d))}` : m === mp && cl !== 'fait' && limiteDe(m, d) === aujourdhui ? 'dépôt aujourd\'hui' : cl === 'cours' && !d.manual ? 'rien reçu' : '';
+        : d.archived ? '' : t ? `en retard depuis le ${jjmm(limiteDe(m, d))}` : m === mp && cl !== 'fait' && limiteDe(m, d) === aujourdhui ? 'dépôt aujourd\'hui' : cl === 'cours' && !d.manual ? 'rien reçu' : cl === 'av' ? 'à saisir pour le bilan' : '';
       const barre = v.ca > 0 ? `<i class="fd-m-ca" style="--w:${Math.round((v.ca / caMax) * 100)}" title="Chiffre d'affaires HT ${deMois(m)} : ${esc(dtCd(v.ca))} DT"></i>` : '';
       return `<button type="button" class="fd-m ${cl}${t ? ' tard' : ''}${ficheFd.mois === m ? ' ici' : ''}" data-fd-mois="${m}"${['avenir', 'hors'].includes(cl) || (cl === 'arch' && !v.ecr && !v.br) ? ' disabled' : ''} aria-label="${MOIS_LONGS[i]} : ${lib}${t ? ', en retard' : ''}"><span class="fd-m-n">${MOIS_CD[i]}</span><b>${t ? 'en retard' : lib}</b><small>${sous}</small>${barre}</button>`;
     }).join('');
-    const legs = [['fait', 'déposé'], ['rev', 'à réviser'], ['pc', 'à saisir'], ['pret', 'prêt'], ['manque', 'rien reçu'], ['cours', 'en cours'], ['hors', 'avant la mission']].concat(d.archived ? [['arch', 'archivé : rien n\'est plus réclamé']] : []).filter(([c]) => etats.some(e => e[0] === c)).map(([c, l]) => `<span><i class="${c}"></i>${l}</span>`).join('');
+    const legs = [['fait', 'déposé'], ['rev', 'à réviser'], ['pc', 'à saisir'], ['pret', 'prêt'], ['manque', 'rien reçu'], ['cours', 'en cours'], ['av', 'déclaré avant toi, à saisir pour le bilan'], ['hors', 'avant la mission']].concat(d.archived ? [['arch', 'archivé : rien n\'est plus réclamé']] : []).filter(([c]) => etats.some(e => e[0] === c)).map(([c, l]) => `<span><i class="${c}"></i>${l}</span>`).join('');
     const pop = ficheFd.mois ? popMoisFd(d, ficheFd.mois, d.archived ? etats[mois.indexOf(ficheFd.mois)] : etatMoisFd(d, ficheFd.mois, L, tard, mc), L, eq, dir, hors) : '';
     const anneeP = `<section class="panel fd-p" aria-labelledby="fd-an"><div class="fd-ph"><h2 id="fd-an">L'année ${annee} ${info('fd.mois')}</h2><span class="fd-ph-n">${d.manual ? 'lue dans le livre que tu tiens' : 'lue dans ses livres sur SkanFact · la barre : le chiffre d\'affaires du mois'}</span></div>
       <div class="fd-ms">${cases}</div><div class="fd-leg">${legs}${d.archived ? '' : '<span class="fd-leg-r" title="Le jour de l\'usage. Si le tien diffère, change-le dans Réglages › Échéances : tous tes écrans suivent.">' + (sansTva ? 'Pas de déclaration de TVA : dossier non assujetti' : 'Date limite : le ' + K.jourTva(S, d) + (K.periodeTva(S, d) === 'trimestrielle' ? ' du mois qui suit le trimestre' : ' du mois suivant')) + ' (À VÉRIFIER pour ton cabinet)</span>'}</div>${pop}</section>`;
@@ -4997,7 +5130,7 @@
       ${sec('La mission', `${missionCd(d)}<div class="cd-kvs">${estAssocie() ? kv('Honoraires', honFiche(d) ? `${esc(dtCd(honFiche(d)))} DT HT par mois` : '<button type="button" class="lien-manque" id="fd-hon">à écrire sur la fiche</button>') : ''}${kv('Début de mission', d.from ? `${esc(moisLong(d.from))} ${d.from.slice(0, 4)} · les mois d'avant n'en font pas partie` : debutMissionDe(d) ? `${esc(moisLong(debutMissionDe(d)))} ${debutMissionDe(d).slice(0, 4)}, le premier mois de ses livres · <button type="button" class="lien-manque" data-fd-debut>préciser</button>` : 'le premier mois de ses livres')}</div>`)}
       ${sec('L\'équipe', `<div class="cd-eq">${eqL.length ? eqL.map(([c, t, s]) => `<span>${persCd(c, 30)}<span><b>${esc(t)}</b><small>${s}</small></span></span>`).join('') : (aPlusieurs() ? '<span class="muted small">Personne n\'en a encore la charge : la supervision le voit, « Confier à… » le donne à quelqu\'un.</span>' : '<span class="muted small">Tu tiens ce dossier.</span>')}${dir ? `<span class="cd-cf-w"><button type="button" class="btn btn-sm btn-ghost" data-cd-geste="confier" data-cd-d="${esc(d.id)}">${CD_IC.confier} Confier à…</button>${dosState.confier === d.id ? popConfier([d]) : ''}</span>` : ''}</div>`)}
       ${sec('Le client', `<div class="cd-kvs">${kv('Matricule fiscal', esc(d.matricule || '—'))}${d.regime ? kv('Régime', esc(labelOf(K.choixRegimes(S, d.regime), d.regime) || d.regime)) : ''}${d.forme || d.activite ? kv('Forme', esc([d.forme, d.activite].filter(Boolean).join(' · '))) : ''}${kv('TVA', (() => { /* (1.390.109, revue du 30/11, CAB2-2) la périodicité que dit le RÉGIME passe avant celle de la fiche (K.periodeTva, la règle des Échéances) : « Pas de TVA » au régime ne se lisait plus « mensuelle » ici */ const pr = K.periodeTva(S, d); const reg = d.regime && K.regimeDe && K.regimeDe(S, d); const t = reg && reg.tva ? ({ mensuelle: `mensuelle · déclarée le ${K.jourTva(S, d)}`, trimestrielle: 'trimestrielle', 'non-assujetti': 'non assujetti', aucune: 'pas de déclaration de TVA (son régime)' })[pr] : ({ mensuelle: `mensuelle · déclarée le ${K.jourTva(S, d)}`, trimestrielle: 'trimestrielle', 'non-assujetti': 'non assujetti' })[d.tvaPeriod]; return t ? esc(t) : `${esc(`non précisée · comptée mensuelle, déclarée le ${K.jourTva(S, d)}`)}${dir ? ' <button type="button" class="lien-manque" id="fd-tva">Préciser…</button>' : ''}`; })())}${employeur ? kv('Employeur', 'des salariés · CNSS chaque trimestre') : ''}</div>`)}
-      ${sec('Le contact', `<div class="cd-kvs">${kv('Nom', esc([d.contact, d.fonction].filter(Boolean).join(' · ') || '—'))}${kv('Téléphone', esc(d.phone || '—'))}${kv('E-mail', esc(d.email || '—'))}</div>`)}
+      ${sec('Le contact', `<div class="cd-kvs">${kv('Nom', esc([d.contact, d.fonction].filter(Boolean).join(' · ') || '—'))}${kv('Téléphone', d.phone ? `<a class="fd-lien" href="${esc(lienTel(d.phone))}">${esc(d.phone)}</a>` : '—')}${kv('E-mail', d.email ? `<a class="fd-lien" href="mailto:${esc(encodeURIComponent(d.email).replace(/%40/g, '@'))}">${esc(d.email)}</a>` : '—')}</div>`)}
       ${d.manual ? sec('SkanFact', `<small class="cd-fs-n">Tenu au cabinet : tu saisis tout ici ; ${esc(prenom || 'le client')} n'a pas de compte.</small>${dir ? `<button type="button" class="btn btn-sm btn-ghost fd-inv" id="fd-inviter">${CD_IC.inviter} Inviter ${esc(prenom || 'le client')} sur SkanFact…</button>` : ''}`)
         : sec('Ce qui est partagé', `<span class="cd-pa">${[['comptabilite', 'Livres'], ['declarations', 'Déclarations'], ['saisie_achats', 'Saisie des achats'], ['paie', 'Paie']].map(([p, t]) => { const on = !d.perimetre || d.perimetre.includes(p); return `<span class="${on ? 'on' : ''}">${on ? CD_IC.ok : ''}${t}</span>`; }).join('')}</span><small class="cd-fs-n">${esc(prenom || 'Le client')} choisit ce que le cabinet tient, dans sa Comptabilité › Cabinet.</small>`)}
       ${sec('La note de l\'équipe', `${d.note ? `<p class="fd-note">${esc(d.note)}</p>` : '<small class="cd-fs-n">Aucune note.</small>'}${!d.archived && (dir || eq.ids.includes(S.moi)) ? `<button type="button" class="btn-lien" id="fd-note">${FD_IC.note} ${d.note ? 'Modifier la note…' : 'Écrire une note…'}</button>` : ''}<small class="cd-fs-n">Seule l'équipe du cabinet la lit ; ${d.manual ? 'le client' : esc(prenom || 'le client')} ne la voit jamais.</small>`)}
@@ -5010,7 +5143,7 @@
       tard.length ? cap(moisTard(tard)) : '',
       // (1.390.129, revue du 30/11, C2) Sans début de mission, la fiche ne réclame aucun mois (le tableau de bord le met « hors
       // mission ») ; une date limite passée se dit.
-      !sansTva && !debutAPreciser(d) && !tard.includes(mp) && etats[mois.indexOf(mp)] && etats[mois.indexOf(mp)][0] !== 'fait' && !avantMission(d, mp) ? `${moisLong(mp)} ${limiteDe(mp, d) === aujourdhui ? 'à déposer aujourd\'hui' : limiteDe(mp, d) > aujourdhui ? `à déposer d'ici le ${jjmm(limiteDe(mp, d))}` : `à déposer, le ${jjmm(limiteDe(mp, d))} est passé`}` : '',
+      !sansTva && !debutAPreciser(d) && !tard.includes(mp) && etats[mois.indexOf(mp)] && !['fait', 'av'].includes(etats[mois.indexOf(mp)][0]) && !avantMission(d, mp) ? `${moisLong(mp)} ${limiteDe(mp, d) === aujourdhui ? 'à déposer aujourd\'hui' : limiteDe(mp, d) > aujourdhui ? `à déposer d'ici le ${jjmm(limiteDe(mp, d))}` : `à déposer, le ${jjmm(limiteDe(mp, d))} est passé`}` : '',
       em.nonLus ? `${pl(em.nonLus, 'non lu', 'non lus')} de ${esc(prenom || d.name)}` : '',
       sansRien.length && !(d.relances || []).length ? 'jamais relancé' : '',
       tenuEnCours ? `${cap(moisLong(mp))} déposé · ${moisLong(mc)} se saisit au cabinet` : '',
@@ -5023,7 +5156,7 @@
     const tete = `<div class="page-head fd-tete"><div class="fd-id">${marqueD(d, 'fd-mq')}<div><h1>${esc(d.name)} ${info('fd.page')}</h1>
         <p class="fd-sous">${(() => { const qui = [d.forme, d.activite, d.ville].filter(Boolean).join(' · ') || d.matricule || (d.manual ? '' : 'sur SkanFact'); return qui ? `<span>${esc(qui)}</span>` : ''; })()}${lien}${d.from ? `<small>mission depuis ${esc(moisLong(d.from))} ${d.from.slice(0, 4)}</small>` : ''}${eq.suit ? `<span class="fd-eqs">${persCd(eq.suit, 20)} suivi par ${esc(prenomDe(eq.suit))}${eq.val ? ` · validé par ${esc(prenomDe(eq.val))}` : ''}</span>` : ''}</p>
         <p class="fd-phrase">${phrase}</p></div></div>
-      <div class="actions">${tel ? '' : ecrire}<span class="fd-mw"><button type="button" class="btn btn-icone" id="fd-menu" aria-label="Les autres gestes du dossier" aria-haspopup="menu" aria-expanded="${ficheFd.menu}">${CD_IC.trois}</button>${ficheFd.menu ? menuFicheFd(d, dir, prenom) : ''}</span></div></div>`;
+      <div class="actions">${tel ? (d.phone ? `<a class="btn" id="fd-appeler" href="${esc(lienTel(d.phone))}" title="${esc(d.phone)}">${CD_IC.telephone} Appeler${prenom ? ` ${esc(prenom)}` : ''}</a>` : '') : ecrire}<span class="fd-mw"><button type="button" class="btn btn-icone" id="fd-menu" aria-label="Les autres gestes du dossier" aria-haspopup="menu" aria-expanded="${ficheFd.menu}">${CD_IC.trois}</button>${ficheFd.menu ? menuFicheFd(d, dir, prenom, tel) : ''}</span></div></div>`;
     const tenirFd = debutATenir(d, !L || dejaEcrit || Object.values(L.parMois).some(v => v.ecr || v.br));
     const bandHors = hors ? '<div class="bandeau gris a-band fd-band"><span class="txt"><b>Pas de réseau : ce poste montre le dossier tel qu\'il le connaît.</b><span>La fiche et les mois se lisent ; relancer, répondre et réviser attendent le retour du réseau.</span></span></div>' : '';
     // (1.183.0) D'un dossier à l'autre sans revenir à la liste : la liste telle qu'elle était vue (sa vue, sa recherche, son
@@ -5125,10 +5258,12 @@
     return true;
   }
   document.addEventListener('click', ev => { if (!ev.target.closest('.fd-mw, .cd-cf-w, .fd-pop, [data-fd-mois]')) fermerMenusFd(); });
-  function menuFicheFd(d, dir, prenom) {
+  // (revue du 23/12) Le numéro d'un client s'appelle d'un toucher : un lien sur sa fiche et, au téléphone, le bouton en tête.
+  const lienTel = n => `tel:${String(n || '').replace(/[^\d+]/g, '')}`;
+  function menuFicheFd(d, dir, prenom, tel) {
     const it = (g, ic, l, h, cl = '') => `<button type="button" role="menuitem"${cl ? ` class="${cl}"` : ''} data-fd-m="${g}"><span class="rm-i">${ic}</span><span class="rm-t"><span class="rm-l">${l}</span><span class="rm-h">${h}</span></span></button>`;
     return `<div class="row-menu fd-menu" role="menu">${dir ? it('modifier', CD_IC.modifier, 'Modifier la fiche', 'l\'identité, le contact, la mission, les honoraires') : ''}${dir ? it('confier', CD_IC.confier, 'Confier à…', 'qui suit, qui valide') : ''}
-      ${d.phone ? it('appeler', CD_IC.telephone, `Appeler ${esc(prenom || d.name)}`, esc(d.phone)) : ''}${it('noter', FD_IC.note, 'Noter une relance faite ailleurs…', 'un appel, une visite, un WhatsApp')}
+      ${d.phone && !tel ? it('appeler', CD_IC.telephone, `Appeler ${esc(prenom || d.name)}`, esc(d.phone)) : ''}${it('noter', FD_IC.note, 'Noter une relance faite ailleurs…', 'un appel, une visite, un WhatsApp')}
       <hr>${it('exporter', CD_IC.exporter, 'Exporter ses livres', peutValiderCl(d) ? 'depuis sa comptabilité : FEC, journal, balance' : 'depuis sa comptabilité : le livre-journal')}${it('imprimer', FD_IC.imprimer, 'Imprimer la fiche', 'une page, pour le classeur')}
       ${dir ? `<hr>${it('archiver', CD_IC.archive, d.archived ? 'Désarchiver le dossier…' : 'Archiver le dossier…', d.archived ? 'il revient dans les listes' : 'il reste lisible ; il quitte les listes', 'danger')}` : '<p class="fd-menu-n">Confier et archiver : la direction.</p>'}</div>`;
   }
@@ -5149,7 +5284,7 @@
     return `<div class="fd-pop" role="dialog" aria-label="${esc(cap(moisLong(m)))} ${m.slice(0, 4)}"><div class="fd-pop-t"><span><b>${esc(cap(moisLong(m)))} ${m.slice(0, 4)}</b><small>${esc(lib)}${t ? ` · en retard depuis le ${jjmm(limiteDe(m, d))}` : ''}</small></span><button type="button" class="tb-mc-x" id="fd-pop-x" aria-label="Fermer">${CD_IC.croix}</button></div>
       <ol class="fd-frise">${frise}</ol>
       ${t ? '<p class="fd-pop-n">Passé la date limite, des pénalités de retard sont possibles (À VÉRIFIER : rien n\'est calculé ici).</p>' : ''}
-      <div class="fd-pop-a"><button type="button" class="btn btn-sm" data-fd-vers="#/dossier/${encodeURIComponent(d.id)}/comptabilite/journal/${m.slice(0, 4)}">Ses écritures ${deMois(m)}</button>${d.archived ? '' : `<button type="button" class="btn btn-sm" data-fd-ech="${esc(m)}">Voir dans Échéances</button>`}${v.br ? (rev ? `<button type="button" class="btn btn-sm btn-primary" data-fd-vers="#/dossier/${encodeURIComponent(d.id)}/comptabilite/saisie/${m.slice(0, 4)}"${hors ? ' disabled title="Attend le retour du réseau"' : ''}>Réviser ${esc(moisLong(m))}</button>` : `<span class="fd-qui">${esc(prenomDe(eq.suit))} révise</span>`) : ''}</div></div>`;
+      <div class="fd-pop-a"><button type="button" class="btn btn-sm" data-fd-vers="#/dossier/${encodeURIComponent(d.id)}/comptabilite/journal/${m}">Ses écritures ${deMois(m)}</button>${d.archived ? '' : `<button type="button" class="btn btn-sm" data-fd-ech="${esc(m)}">Voir dans Échéances</button>`}${v.br ? (rev ? `<button type="button" class="btn btn-sm btn-primary" data-fd-vers="#/dossier/${encodeURIComponent(d.id)}/comptabilite/saisie/${m.slice(0, 4)}"${hors ? ' disabled title="Attend le retour du réseau"' : ''}>Réviser ${esc(moisLong(m))}</button>` : `<span class="fd-qui">${esc(prenomDe(eq.suit))} révise</span>`) : ''}</div></div>`;
   }
   // La note de l'équipe : la note interne de la fiche (le client ne la voit jamais).
   function fenNoteFd(d) {
@@ -5347,6 +5482,9 @@
   function redessinerCl(d) {
     // (1.210.0) La Saisie lit les mêmes pièces : elle redessine sa bande quand elles arrivent.
     if (/\/comptabilite\/saisie/.test(location.hash)) redessinerSx(d);
+    // (revue du 23/12) La Banque sans relevé dit s'il est arrivé en PDF : ouverte avant que les pièces soient lues, elle le redemandait.
+    const bqv = /\/comptabilite\/banque/.test(location.hash) && !$('#modal-root').children.length ? $('#bq-vide-t') : null;
+    if (bqv && /arrivé/.test(bqv.textContent) !== !!releveRecuCl(d.id)) drawLivres(document, d);
     const ici = () => location.hash.replace(/\/$/, '') === `#/dossier/${encodeURIComponent(d.id)}/classeur`;
     if (!ici()) return;
     // (1.276.1, rouge GitHub) Ce qui arrive sous une fenêtre (la proposition d'une visite, au premier passage) ne se perd
@@ -5498,7 +5636,9 @@
       const tiersA = deLAchat ? (((deLAchat.lignes || []).find(l => l.tiers) || {}).tiers || String(p.achat || '').split(' · ')[1] || '') : '';
       items.push(avecLecture({ k: `p:${p.id}`, sorte: 'piece', p, classee, rub: g === 'releve' ? 'banque' : 'achats', mois: m, date: deLAchat ? deLAchat.date : p.recueLe, recue: !deLAchat, titre: tiersA || p.fichier.nom,
         sous: [tiersA ? p.fichier.nom : '', p.texte ? `« ${String(p.texte).slice(0, 90)} »` : '', p.demande ? `répond à « ${p.demande} »` : ''].filter(Boolean).join(' · '), em, montant: deLAchat ? montantE(deLAchat) : null, etat, geste, num, numE, photo: /^image\//.test(p.fichier.type),
-        jumelle: p.double ? `${p.double.sorte === 'message' ? 'p' : 'd'}:${p.double.id}` : '' }));
+        jumelle: p.double ? `${p.double.sorte === 'message' ? 'p' : 'd'}:${p.double.id}` : '',
+        // (revue du 23/12) Son mois n'est que deviné de son arrivée : personne ne l'a rangée, ni lue, ni reliée à un achat.
+        moisDevine: !p.mois && !ill && !deLAchat && !(lus.get(`p:${p.id}`) || {}).date }));
     }
     // Les pièces déposées par le cabinet (« Déposer des pièces »).
     for (const x of docs.filter(y => y.rubrique === 'piece')) {
@@ -5577,6 +5717,15 @@
   // la conversation » y mène, la pièce déjà nommée. `hors` : ailleurs que dans le classeur (la demande ne s'y range pas
   // « à la place du trou », et l'écran d'où l'on vient se relit par `apres`). `piece` : la pièce, nommée d'avance ; sans
   // elle ni titre, la fenêtre la demande.
+  // (revue du 23/12) Le relevé que la Banque sait lire : l'Excel ou le CSV que donne la banque du client. La conversation ne prend
+  // que les photos et les PDF : la demande le dit, et le fichier vient par e-mail. `recu` : le PDF (ou la photo) est déjà là.
+  const releveRecuCl = id => (piecesLues.pieces || []).filter(p => p.entreprise === id && genrePiece(p) === 'releve').sort((a, b) => String(b.recueLe).localeCompare(String(a.recueLe)))[0] || null;
+  function fenFichierReleve(d, o = {}) {
+    const prenom = prenomCl(d.contact) || '', mail = String((S.cabinet || {}).email || '').trim(), recu = releveRecuCl(d.id), quoi = `le relevé de banque${o.mois ? ` ${deMois(o.mois)}` : ''} en Excel ou en CSV`;
+    fenDemanderCl(d, { piece: quoi, ...(o.mois ? { mois: o.mois } : {}),
+      texte: `Bonjour${prenom ? ` ${prenom}` : ''}, ${recu ? 'j\'ai bien reçu votre relevé, merci. Pour rapprocher chaque ligne, il me faut aussi le fichier Excel ou CSV' : `il me manque ${quoi} : le fichier`} que votre banque propose sur son site. Pouvez-vous me l'envoyer par e-mail${mail ? `, à ${mail}` : ''}\u00a0? Merci.` },
+    { hors: true, aide: `La demande arrive dans votre conversation. On n'y joint que des photos et des PDF : ${prenom || 'le client'} t'envoie ce fichier par e-mail, et tu l'importes dans la Banque.`, apres: o.apres || (async () => {}) });
+  }
   function fenDemanderCl(d, item, o = {}) {
     const prenom = prenomCl(d.contact) || '';
     const libre = !item.titre && !item.piece && !item.cible && !item.ligne;
@@ -5591,10 +5740,15 @@
     const dates = o.pour && o.pour > aujourdhui && o.pour !== d1 ? [o.pour, d1, ''] : [d1, d2, ''];
     const li = item.ligne;
     const objet = item.cible ? `la facture de ${item.cible.num || item.cible.titre} (${item.cible.titre}, ${dtCd(item.cible.montant)} DT)` : li ? `la pièce du ${/^CHQ/i.test(li.libelle || '') ? 'chèque' : 'paiement'} du ${jjmm(li.date)}` : item.piece ? String(item.piece) : String(item.titre || '').replace(/^[^·]*·\s*/, '');
-    const phraseDe = x => `Bonjour${prenom ? ` ${prenom}` : ''}, il me manque ${x} pour ton dossier. Peux-tu me l'envoyer ici\u00a0? Une photo suffit.`;
+    // (revue du 23/12) Le client du cabinet se vouvoie, dans tous les messages qu'on lui prépare (décidé le 23/12/2026) ; le « tu »
+    // reste entre SkanFact et son utilisateur. Et l'accord suit ce qui est demandé : « les pièces… me les envoyer ».
+    const phraseDe = x0 => {
+      const x = String(x0).replace(/^L(?=es? |a |')/, 'l'), plusieurs = /^(les|des|vos|\d+) /i.test(x);
+      return `Bonjour${prenom ? ` ${prenom}` : ''}, il me manque ${x} pour votre dossier. Pouvez-vous me ${plusieurs ? 'les envoyer' : 'l\'envoyer'} ici\u00a0? ${plusieurs ? 'Des photos suffisent' : 'Une photo suffit'}.`;
+    };
     const texte = li
-      ? `Bonjour${prenom ? ` ${prenom}` : ''}, sur le relevé ${item.rel.banque ? `${item.rel.banque} ` : ''}${deMois(item.mois)}, ${/^CHQ/i.test(li.libelle || '') ? `un chèque n° ${String(li.libelle).replace(/^CHQ\s*/i, '').trim() || li.reference}` : `« ${li.libelle} »`} de ${dtCd(Math.abs(Number(li.montant)))} DT a été débité le ${jjmm(li.date)}. À qui l'as-tu donné, et as-tu sa facture ? Une photo suffit.`
-      : item.cible ? `Bonjour${prenom ? ` ${prenom}` : ''}, l'achat ${item.cible.num || ''} (${item.cible.titre}, ${dtCd(item.cible.montant)} DT) est saisi sans sa facture. Peux-tu m'en envoyer une photo ici\u00a0? Merci.`
+      ? `Bonjour${prenom ? ` ${prenom}` : ''}, sur le relevé ${item.rel.banque ? `${item.rel.banque} ` : ''}${deMois(item.mois)}, ${/^CHQ/i.test(li.libelle || '') ? `un chèque n° ${String(li.libelle).replace(/^CHQ\s*/i, '').trim() || li.reference}` : `« ${li.libelle} »`} de ${dtCd(Math.abs(Number(li.montant)))} DT a été débité le ${jjmm(li.date)}. À qui l'avez-vous donné, et avez-vous sa facture ? Une photo suffit.`
+      : item.cible ? `Bonjour${prenom ? ` ${prenom}` : ''}, l'achat ${item.cible.num || ''} (${item.cible.titre}, ${dtCd(item.cible.montant)} DT) est saisi sans sa facture. Pouvez-vous m'en envoyer une photo ici\u00a0? Merci.`
         : item.texte ? String(item.texte) : libre ? '' : phraseDe(objet);
     const tel = String(d.phone || '').replace(/\D/g, ''), mail = String(d.email || '').trim();
     let pour = dates[0], par = 'conv';
@@ -6304,7 +6458,8 @@
       const l = items.filter(x => x.mois === m && x.etat[2] !== 'hors');
       // (1.239.1) Un mois sans écriture dont les pièces sont arrivées (photos à classer) n'est pas « rien reçu » : il est à
       // saisir. Il se disait vide (« aucune pièce », « Relancer ») et cachait les pièces qu'il a reçues.
-      const etatL = etatMoisFd(d, m, Lfd, tard, mc);
+      // Le classeur, lui, range les pièces : un mois déclaré avant toi en attend encore, comme les autres.
+      const etatM = etatMoisFd(d, m, Lfd, tard, mc), etatL = etatM[0] !== 'av' ? etatM : d.manual ? ['pc', 'à saisir', false] : ['manque', 'rien reçu', false];
       const etat = etatL[0] === 'manque' && l.some(x => x.etat[2] !== 'manque') ? ['pc', 'à saisir', etatL[2]] : etatL;
       const trous = trousCl(d, { m, etat, l, tard, aujourdhui, relanceTxt, prenom, livre, mp, demandes, vues, illisibles });
       const lp = l.filter(x => x.etat[2] !== 'manque');
@@ -6935,7 +7090,7 @@
       if (!choisies.length) { toast('Coche au moins une pièce à demander.', 'error'); return; }
       prop.disabled = true;
       try {
-        await api.classeur.demanderGroupe(d.id, `Bonjour${prenom ? ` ${prenom}` : ''}, pour ouvrir ton dossier au cabinet, il me faut ces pièces. Envoie-les ici, à mesure : chacune se coche quand elle arrive.`, choisies);
+        await api.classeur.demanderGroupe(d.id, `Bonjour${prenom ? ` ${prenom}` : ''}, pour ouvrir votre dossier au cabinet, il me faut ces pièces. Envoyez-les ici, à mesure : chacune se coche quand elle arrive.`, choisies);
         toast(`${pl(choisies.length, 'pièce demandée', 'pièces demandées')} ${aQui(qui)}, dans votre conversation.`);
         await apresGesteCl(d);
       } catch (x) { prop.disabled = false; toast(plainError(x), 'error'); }
@@ -7139,8 +7294,26 @@
     return `<div class="cl-hist"><span class="cl-ap-l">Son historique</span><ol>${ev.sort((a, b) => String(a[3]).localeCompare(String(b[3]))).map(([q2, t, s, w]) => `<li>${q2 === 'SF' ? `<span class="cl-hist-sf" aria-hidden="true">${CL_IC.permanent}</span>` : `<span class="cd-p" style="--c:#2f8f83" title="${esc(q2)}">${esc(initialesDe(q2))}</span>`}<span><b>${esc(t)}</b><small>${esc(s)}</small></span><time>${esc(quand(w))}</time></li>`).join('')}</ol><small class="cl-hist-n">Rien ne s'efface de l'historique : une pièce remplacée, déplacée ou marquée en double y garde sa trace.</small></div>`;
   }
 
-  function drawDossier(view, id, ongletDemande, sousOnglet, anneeDemandee) {
+  // (revue du 23/12) « …/comptabilite/saisie/2026-08 » : un bouton qui NOMME un mois l'emporte avec lui. « Ouvrir août » ouvrait
+  // le journal en janvier, « Voir les 10 au brouillard » une pièce de septembre, les dix sous le bas de l'écran. La suite dit
+  // où arriver : « brouillard », ses écritures à valider ; « saisir », la grille prête au bon mois si rien n'est à y prendre.
+  // L'adresse ne garde ensuite que l'exercice : c'est la frise qui choisit le mois, et un redessin ne doit pas la contredire.
+  // Une adresse SANS mois ouvre toujours l'année (docs/cabinet.md, 1.215.0).
+  function poserMoisDemande(dossier, ecran, demande, suite) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(demande || ''))) return demande;
+    const annee = demande.slice(0, 4), jusqua = Date.now() + 15_000;
+    changerDeDossierCompta(dossier.id);
+    Object.assign(livresState, { annee, mode: 'mois', mois: demande, page: 1 });
+    sxState.blTout = false;
+    if (ecran === 'declaration') declState.mois = demande;
+    if (suite === 'brouillard') saisieState.versBrouillard = { id: dossier.id, jusqua };
+    if (suite === 'saisir') saisieState.versGrille = { id: dossier.id, mois: demande, jusqua };
+    history.replaceState(null, '', `#/dossier/${encodeURIComponent(dossier.id)}/comptabilite/${ecran}/${annee}`);
+    return annee;
+  }
+  function drawDossier(view, id, ongletDemande, sousOnglet, anneeDemandee, suite) {
     const dossier = (S.dossiers || []).find(d => d.id === decodeURIComponent(id || ''));
+    if (dossier && ongletDemande === 'comptabilite') anneeDemandee = poserMoisDemande(dossier, sousOnglet, anneeDemandee, suite);
     // (1.170.0) « #/dossier/<id> » seul : la fiche du dossier de la maquette.
     if (!dossier) { introuvableFd(view); return; }
     if (dossier && !ongletDemande) { drawFicheFd(view, dossier); return; }
@@ -7841,11 +8014,17 @@
     // livre-là qu'on valide, qu'on déclare et qu'on clôture. Le mois en cours n'est jamais
     // réclamé (Cabinet 1.0.0), et un livre encore VIDE n'est pas incomplet, il est vide.
     // Le compte vit dans cabcore (`moisManquants`), le MÊME pour un dossier avec ou sans livre (T-47).
+    // (revue du 23/12) Chaque écran a SES mois : la déclaration d'août ne se plaint pas d'octobre, celle de novembre si (un trou
+    // d'avant change son crédit de TVA) ; la révision d'un mois ne parle que de lui ; la recherche ne montre aucune période.
+    const debutEx = String((s.livre.exercice || {}).du || '').slice(0, 7), perRev = String(s.revPeriode || '');
+    // L'Exercice, l'inventaire et la liasse arrêtent l'année entière, même venus d'un mois.
+    const annee = [`${s.annee}-01`, `${s.annee}-12`];
+    const [deM, aM] = s.onglet === 'declaration' ? [debutEx, moisDeLaDeclaration()] : /^(exercice|inventaire|liasse)$/.test(s.onglet) ? annee
+      : s.onglet !== 'revision' ? [du, au] : /^\d{4}-\d{2}$/.test(perRev) ? [perRev, perRev] : annee;
     let manquants = [];
     const ecrites = KC.lignesDuLivre(s.livre, { brouillard: true }).filter(l => l.journal !== 'AN');
-    if (ecrites.length && jour(du) && jour(au)) {
-      const debutEx = String((s.livre.exercice || {}).du || '').slice(0, 7);
-      manquants = K.moisManquants(ecrites.map(l => l.date), plusTard(plusTard(du, debutEx), mission), au);
+    if (ecrites.length && jour(deM) && jour(aM) && s.onglet !== 'recherche') {
+      manquants = K.moisManquants(ecrites.map(l => l.date), plusTard(plusTard(deM, debutEx), mission), aM);
     }
     return { lignes, avant, ouverture, du: duJ, au: auJ, manquants };
   }
@@ -8322,6 +8501,7 @@
       if (cl === 'fait') ton = 'ok';
       else if (enRetard) { ton = 'rouge'; dit = 'en retard'; }
       else if (cl === 'avenir' || cl === 'hors') ton = 'vide';
+      else if (cl === 'av') dit = 'à saisir';
       // (1.390.2, issue 6, CAB-1) Le mois d'avant encore au brouillard reste « à réviser » : « à déposer » contredisait l'état
       // du mois juste en dessous.
       else if (cl !== 'cours' && m <= moisPrecedent(mc)) { ton = 'ambre'; dit = m === moisPrecedent(mc) && cl !== 'rev' ? 'à déposer' : mot; }
@@ -8803,6 +8983,8 @@
     const cb = $('#lv-brouillard');
     if (cb) cb.onchange = () => { s.brouillard = cb.checked; drawLivres(root, dossier); };
     const rp = $('#lv-reprendre', el); if (rp) rp.onclick = () => repriseForm(root, dossier);
+    // (revue du 23/12) Un seul « Reprendre les soldes d'ouverture… » sur l'Exercice, celui de la page : il y en avait trois.
+    if ($('#cl-reprise-haut', el) && $('#lv-ouvrir')) $('#lv-ouvrir').remove();
     const ov = $('#lv-ouvrir'); if (ov) ov.onclick = () => repriseForm(root, dossier);
     const vs = $('#lv-vers-saisie', el); if (vs) vs.onclick = () => { if (/brouillard/.test(vs.textContent || '')) pageFocus = 'sa-brouillard'; allerSousOnglet(root, dossier, 'saisie'); };
     // Le manque NOMMÉ porte son geste (7.15.0) : la relance part préremplie sur CES mois-là.
@@ -9102,23 +9284,26 @@
     // (« 30 000,000 D ») : les soldes étaient hors de l'écran, à droite.
     const paire = (d, c) => ` data-dit-paire="${esc(d ? `${montant(d)}\u00a0D` : c ? `${montant(c)}\u00a0C` : '')}"`;
     const paireT = (d, c) => ` data-dit-paire="${esc(`${montant(d)}\u00a0D\n${montant(c)}\u00a0C`)}"`;
+    // (revue du 23/12) Comme sur un livre imprimé : l'unité se dit une fois, en tête, et un compte sans mouvement laisse sa case vide.
+    // « 0,000 DT » répété cent fois cachait les montants qu'on cherche.
+    const mt = n => (n ? esc(dtCd(n)) : '');
     const colOuv = avecOuv ? `<th class="${thN}" data-dit-paire="Ouverture">Ouverture débit</th><th class="${thN} deb-non">Ouverture crédit</th>` : '';
     return `${barreLivres(commandes, 'Exporter la balance')}
       ${s.aux ? '' : `<div class="muted small mb">${phraseOuverture(true)}</div>`}
       ${verdict}
       ${pager}
-      <div class="scroll-x"><table class="list compact"><thead><tr>
+      <div class="scroll-x"><table class="list compact lv-bal"><caption>Montants en DT</caption><thead><tr>
         <th class="nw">${s.aux ? 'Tiers' : 'Compte'}</th><th>${s.aux ? 'Comptes' : 'Intitulé'}</th>${colOuv}
         <th class="${thN}">Mouvements débit</th><th class="${thN}">Mouvements crédit</th>
         <th class="${thN}" data-dit-paire="Solde">Solde débiteur</th><th class="${thN} deb-non">Solde créditeur</th></tr></thead>
       <tbody>${paginate(b.rows, s).map(r => `<tr${s.aux ? '' : ` data-gl-compte="${esc(r.account)}"`}><td class="nw"${s.aux || !r.label ? '' : ' data-tel-nomme="non"'}${s.aux ? '' : ` title="Ouvrir le grand livre du ${esc(r.account)} sur la même période"`}>${esc(s.aux ? r.tiers : r.account)}</td><td>${esc(s.aux ? r.account : (r.label || ''))}</td>${
-        avecOuv ? `<td class="r nw"${paire(r.ouvertureD, r.ouvertureC)}>${r.ouvertureD ? argent(r.ouvertureD) : ''}</td><td class="r nw deb-non">${r.ouvertureC ? argent(r.ouvertureC) : ''}</td>` : ''}
-        <td class="r nw">${argent(r.debit)}</td><td class="r nw">${argent(r.credit)}</td>
-        <td class="r nw"${paire(r.soldeD, r.soldeC)}>${r.soldeD ? argent(r.soldeD) : ''}</td><td class="r nw deb-non">${r.soldeC ? argent(r.soldeC) : ''}</td></tr>`).join('')}</tbody>
+        avecOuv ? `<td class="r nw"${paire(r.ouvertureD, r.ouvertureC)}>${mt(r.ouvertureD)}</td><td class="r nw deb-non">${mt(r.ouvertureC)}</td>` : ''}
+        <td class="r nw">${mt(r.debit)}</td><td class="r nw">${mt(r.credit)}</td>
+        <td class="r nw"${paire(r.soldeD, r.soldeC)}>${mt(r.soldeD)}</td><td class="r nw deb-non">${mt(r.soldeC)}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="2"><strong>${pl(b.rows.length, s.aux ? 'tiers' : 'compte', s.aux ? 'tiers' : 'comptes')}</strong> <span class="muted small">— la sélection entière</span></td>${
-        avecOuv ? `<td class="r nw"${paireT(b.totaux.ouvertureD, b.totaux.ouvertureC)}><strong>${argent(b.totaux.ouvertureD)}</strong></td><td class="r nw deb-non"><strong>${argent(b.totaux.ouvertureC)}</strong></td>` : ''}
-        <td class="r nw"><strong>${argent(b.totaux.debit)}</strong></td><td class="r nw"><strong>${argent(b.totaux.credit)}</strong></td>
-        <td class="r nw"${paireT(b.totaux.soldeD, b.totaux.soldeC)}><strong>${argent(b.totaux.soldeD)}</strong></td><td class="r nw deb-non"><strong>${argent(b.totaux.soldeC)}</strong></td></tr></tfoot></table></div>`;
+        avecOuv ? `<td class="r nw"${paireT(b.totaux.ouvertureD, b.totaux.ouvertureC)}><strong>${esc(dtCd(b.totaux.ouvertureD))}</strong></td><td class="r nw deb-non"><strong>${esc(dtCd(b.totaux.ouvertureC))}</strong></td>` : ''}
+        <td class="r nw"><strong>${esc(dtCd(b.totaux.debit))}</strong></td><td class="r nw"><strong>${esc(dtCd(b.totaux.credit))}</strong></td>
+        <td class="r nw"${paireT(b.totaux.soldeD, b.totaux.soldeC)}><strong>${esc(dtCd(b.totaux.soldeD))}</strong></td><td class="r nw deb-non"><strong>${esc(dtCd(b.totaux.soldeC))}</strong></td></tr></tfoot></table></div>`;
   }
 
   // La balance auxiliaire : le DÉTAIL D'UN COLLECTIF par tiers, calculé par le moteur
@@ -9428,7 +9613,7 @@
     if (!n) return;
     const liste = L.slice(0, 12).map(x => `- ${nomAchat(x)}, ${fmtJour(x.e.date)}, ${money(x.ttc)}`).join('\n') + (n > 12 ? `\n- et ${pl(n - 12, 'autre')}` : '');
     fenDemanderCl(dossier, { titre: `${cap(mois)} · ${n > 1 ? `${n} factures d'achat` : `la facture ${nomAchat(L[0])}`}`, piece: nomDemandeSansJustif(p), mois: p,
-      texte: `Bonjour${prenom ? ` ${prenom}` : ''}, pour ta déclaration ${K.de(mois)}, il me manque ${n > 1 ? 'les factures de ces achats' : 'la facture de cet achat'} :\n${liste}\nPeux-tu ${n > 1 ? 'me les envoyer' : 'me l\'envoyer'} ici\u00a0? Une photo suffit.` },
+      texte: `Bonjour${prenom ? ` ${prenom}` : ''}, pour votre déclaration ${K.de(mois)}, il me manque ${n > 1 ? 'les factures de ces achats' : 'la facture de cet achat'} :\n${liste}\nPouvez-vous ${n > 1 ? 'me les envoyer' : 'me l\'envoyer'} ici\u00a0? Une photo suffit.` },
     { hors: true, apres: async () => { await relirePieces(); drawLivres(root, dossier); } });
   }
   // Un mois sans une seule écriture, au brouillard ou validée (l'ouverture n'est pas l'activité de janvier).
@@ -9793,8 +9978,9 @@
   // « prête à déposer » : ces pièces n'entrent dans aucune case. Le mois reste « à réviser » tant qu'elles y sont.
   function motEtatDecl(etat, periode, auBrouillard) {
     const mc = K.today().slice(0, 7);
-    if (etat.paye) return ['déposé et payé', 'b-paid'];
-    if (etat.declare) return ['déposé', 'b-part'];
+    // (revue du 23/12) Déposé, c'est fait : en vert (l'orange disait « il reste à faire ») ; payé aussi, avec sa coche.
+    if (etat.paye) return ['déposé et payé', 'b-paid b-coche'];
+    if (etat.declare) return ['déposé', 'b-paid'];
     if (periode > mc) return ['à venir', ''];
     if (periode < mc && auBrouillard > 0) return ['à réviser', 'b-due'];
     if (etat.declaration) return ['prêt à déposer', 'b-due'];
@@ -9906,7 +10092,9 @@
       s.paieMois = Number(String(s.decl && s.decl.periode || '').slice(5, 7)) || s.paieMois; s.paieMoisAnnee = String(s.annee);
       allerSousOnglet(root, dossier, 'paie');
     }; });
-    $$('[data-vers-saisie]', el).forEach(b => { b.onclick = () => { pageFocus = 'sa-brouillard'; allerSousOnglet(root, dossier, 'saisie'); }; });
+    // (revue du 23/12) « Voir le brouillard » d'une déclaration montre celui de SON mois, comme « Voir la banque ».
+    const versBrouillard = () => { s.mode = 'mois'; s.mois = s.decl.periode; sxState.blTout = false; pageFocus = 'sa-brouillard'; allerSousOnglet(root, dossier, 'saisie'); };
+    $$('[data-vers-saisie]', el).forEach(b => { b.onclick = versBrouillard; });
     $$('[data-vers-banque]', el).forEach(b => { b.onclick = () => { s.mode = 'mois'; s.mois = s.decl.periode; allerSousOnglet(root, dossier, 'banque'); }; });
     $$('[data-dc-comptes]', el).forEach(b => { b.onclick = () => fenComptesDeclaration(root, dossier); });
     $$('[data-dc-ranger]', el).forEach(b => { b.onclick = () => rangerCreditTva(root, dossier, b.dataset.dcRanger); });
@@ -9937,7 +10125,7 @@
             $('#dc-quand-meme', layer).onclick = () => { close(); resolve('preparer'); };
             $('#ok', layer).onclick = () => { close(); resolve('voir'); };
           }, () => resolve('')));
-        if (choix === 'voir') { pageFocus = 'sa-brouillard'; allerSousOnglet(root, dossier, 'saisie'); return; }
+        if (choix === 'voir') { versBrouillard(); return; }
         if (choix !== 'preparer') return;
       }
       prep.disabled = true;
@@ -9954,7 +10142,7 @@
       const attend = s.decl && s.decl.ecritureExistante && s.decl.ecritureAuBrouillard;
       if (attend) {
         const e = ((s.livre && s.livre.ecritures) || []).find(x => x.statut === 'brouillard' && (x.id === attend || x.piece === attend));
-        if (!e) { ec.disabled = false; pageFocus = 'sa-brouillard'; allerSousOnglet(root, dossier, 'saisie'); return; }
+        if (!e) { ec.disabled = false; versBrouillard(); return; }
         try {
           s.livre = (await api.valider(dossier.id, s.annee, e.id)).livre;
           toast(`${e.piece || 'L\'écriture du mois'} validée : elle solde la TVA du mois. Il reste à la déposer sur le portail.`);
@@ -10001,7 +10189,7 @@
           if (await confirmDialog(`${cap(K.monthLabel(s.decl.periode))} a encore ${pl(brM.length, 'écriture', 'écritures')} au brouillard`,
             `<p>${brM.slice(0, 5).map(e => `<b>${esc(e.piece || '—')}</b> ${esc(String(e.libelle || '').slice(0, 70))}`).join('<br>')}</p>
              <p>Après le dépôt, ${brM.length === 1 && decl ? 'l\'écriture du mois n\'entrerait plus' : `${brM.length > 1 ? 'elles n\'entreraient plus' : 'elle n\'entrerait plus'}${decl ? ', l\'écriture du mois comprise,' : ''}`} dans ce qui est déclaré. Valide d'abord le brouillard, puis marque le mois déposé.</p>`,
-            'Voir le brouillard')) { pageFocus = 'sa-brouillard'; allerSousOnglet(root, dossier, 'saisie'); }
+            'Voir le brouillard')) versBrouillard();
           return;
         }
         // (1.390.385, N28) Déposer un mois vide se confirme : une déclaration « néant » sur un mois oublié se dépose en silence.
@@ -10304,7 +10492,7 @@
       ? `<div class="warn-box mt" id="cl-sans-ouverture"><b>Ce bilan est la photo d'un livre sans à-nouveaux.</b> Aucune balance d'ouverture
            n'a été reprise et les capitaux propres sont à zéro : ce que les comptes portaient avant la première écriture n'y est pas.
            Actif et passif s'équilibrent — c'est la seule chose garantie — mais ce n'est pas encore un bilan qu'on montre à une banque.
-           <div class="mt"><button type="button" class="btn btn-sm" id="cl-reprise">Reprendre les soldes d'ouverture…</button></div></div>`
+           ${ex.clos ? '' : 'Le bouton « Reprendre les soldes d\'ouverture… » est en haut de cette page.'}</div>`
       : '<p class="small ligne-ok mt"><span aria-hidden="true">✓</span> Actif = passif, au millime.</p>'}
       <h3 class="sub-h">État de résultat</h3>
       <div class="scroll-x"><table class="list compact"><tbody>${groupe(e.produits)}${groupe(e.charges)}
@@ -10361,7 +10549,7 @@
       dt.open = true; plis[b.dataset.clSec] = true;
       pageFocus = dt.id; focaliser(el);
     }; });
-    [$('#cl-reprise', el), $('#cl-reprise-haut', el)].forEach(rep => { if (rep) rep.onclick = () => repriseForm(root, dossier); });
+    const rep = $('#cl-reprise-haut', el); if (rep) rep.onclick = () => repriseForm(root, dossier);
     // Le geste amène à l'écran, et au PANNEAU quand il en nomme un (7.18.0) : le brouillard vit sous
     // la grille de saisie, hors de l'écran à l'arrivée.
     $$('[data-ctrl]', el).forEach(b => { b.onclick = () => {
@@ -11233,9 +11421,9 @@
       return b.solde ? `ce montant de ${money(Math.abs(Number(b.solde)))}, ${au}` : `ce qui est passé ${au}`;
     };
     const PHRASES = {
-      piece: x => `Peux-tu m'envoyer la pièce justificative de ${x} ?`,
-      explication: x => `Peux-tu m'expliquer ${x} ?`,
-      confirmation: x => `Peux-tu me confirmer ${x} ?`
+      piece: x => `Pouvez-vous m'envoyer la pièce justificative de ${x} ?`,
+      explication: x => `Pouvez-vous m'expliquer ${x} ?`,
+      confirmation: x => `Pouvez-vous me confirmer ${x} ?`
     };
     const propose = () => (quoi() ? PHRASES[attendu](quoi()) : '');
     const pretes = questionsPretes(s).filter(x => x.id !== id);
@@ -11255,7 +11443,7 @@
       ${sujet}
       <div class="field"><span class="ec-lab">Ce que tu attends</span><div class="pc-chips qf-attendu" role="radiogroup" aria-label="Ce que tu attends">${KC.QUESTION_ATTENDUS.map(a => `<button type="button" role="radio" data-qf-attendu="${esc(a.id)}" aria-checked="${a.id === attendu}" aria-pressed="${a.id === attendu}">${esc(a.label)}</button>`).join('')}</div></div>
       <label class="field obligatoire">${lbl('La question', 'qf.texte')}
-        <textarea id="qf-texte" rows="3" placeholder="Peux-tu m'envoyer la facture correspondant à ce virement de 1 200 DT ?">${esc((q && q.texte) || b.texte || propose())}</textarea></label>
+        <textarea id="qf-texte" rows="3" placeholder="Pouvez-vous m'envoyer la facture correspondant à ce virement de 1 200 DT ?">${esc((q && q.texte) || b.texte || propose())}</textarea></label>
       ${champsLibres}
       ${relie && (!q || (!q.reponse && q.statut !== 'close')) ? `<label class="field">${lbl('Pour le', 'qf.pour')}
         <input type="date" id="qf-pour" value="${esc(q ? (q.pourLe || '') : jourDeTunis(Date.now() + 7 * 86400000))}" min="${esc(jourDeTunis(Date.now()))}">

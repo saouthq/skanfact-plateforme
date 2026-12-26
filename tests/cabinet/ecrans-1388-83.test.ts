@@ -75,7 +75,7 @@ describe('les écrans du Cabinet (1.388.83)', () => {
     const i = app1.indexOf('  function lignePriorite(');
     const j = app1.indexOf('\n  }', i) + 4;
     const ctx: { f?: (x: object, i: number, g: string) => string } = {};
-    vm.runInNewContext(`const esc = s => String(s); const marqueD = () => ''; const marqueCab = () => '';
+    vm.runInNewContext(`const esc = s => String(s); const marqueD = () => ''; const marqueCab = () => ''; const quiSuitTb = () => '';
       ${app1.slice(i, j)}; this.f = lignePriorite;`, ctx);
     const urgent = ctx.f?.({ dossier: null, quoi: '1 mois sans écriture', sous: 'octobre', ton: 'alerte', geste: 'Demander…' }, 0, 'u') || '';
     expect(urgent).not.toMatch(/urgent|à voir|class="etat/);

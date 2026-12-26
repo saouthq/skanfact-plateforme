@@ -107,9 +107,9 @@ describe('l\'inventaire d\'un dossier au Cabinet, et le pont (1.346.0)', () => {
     const dm = c.locator('#modal-root .modal').last();
     await dm.locator('#dm-texte').waitFor({ timeout: 10_000 });
     const texte = net(await dm.locator('#dm-texte').inputValue());
-    expect(texte).toContain(`peux-tu m'envoyer l'état de ton stock au 31/12/${annee}`);
+    expect(texte).toContain(`pouvez-vous m'envoyer l'état de votre stock au 31/12/${annee}`);
     expect(texte).toContain('Dans SkanFact : Stock, onglet Inventaire, « L\'état du stock pour ton comptable », puis « Envoyer »');
-    expect(texte).toContain('Si tu ne suis pas ton stock dans SkanFact, envoie-moi ta liste comptée');
+    expect(texte).toContain('Si vous ne suivez pas votre stock dans SkanFact, envoyez-moi votre liste comptée');
     expect(net(await dm.locator('#dm-aide').innerText())).toContain(`il arrive ici, dans l'Inventaire de ${annee}, prêt à reprendre.`);
     const ouvre = (() => { const x = new Date(`${Number(annee) + 1}-01-02T12:00:00Z`); while ([0, 6].includes(x.getUTCDay())) x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); })();
     if (`${annee}-12-31` >= auj) expect(await dm.locator('#dm-pour button[aria-pressed="true"]').getAttribute('data-j')).toBe(ouvre);
@@ -162,7 +162,7 @@ describe('l\'inventaire d\'un dossier au Cabinet, et le pont (1.346.0)', () => {
     await expect.poll(() => toast(p)).toBe(`L'état du stock au ${fr(auj)} est chez ton comptable : 1 article, 450,000 DT. Sa demande est marquée reçue.`);
     const msgs = (await api('GET', `/entreprises/${ent}/messages?cote=entreprise`, hela)).corps.messages as Obj[];
     const dems = msgs.filter((m) => m.demande).map((m) => [m.demande.texte, !!m.demande.recueLe]);
-    expect(dems).toEqual(expect.arrayContaining([[`ton état du stock au ${fr(auj)}`, true], [`ton état du stock au 31/12/${annee}`, false]]));
+    expect(dems).toEqual(expect.arrayContaining([[`ton état du stock au ${fr(auj)}`, true], [`votre état du stock au 31/12/${annee}`, false]]));
     // (1.390.255, essai A du 08/01/2029) Envoyé depuis la page Stock, SANS passer par le bouton de la demande : l'envoi répond
     // quand même à la demande qui l'attend (elle restait ouverte, et relançait une cliente qui avait répondu).
     const hier = new Date(Date.parse(`${auj}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -172,7 +172,7 @@ describe('l\'inventaire d\'un dossier au Cabinet, et le pont (1.346.0)', () => {
     await p.locator('#etat-envoyer').click();
     await expect.poll(() => toast(p), { timeout: 15_000 }).toMatch(new RegExp(`^L'état du stock au ${fr(hier)} est chez ton comptable : .* Sa demande est marquée reçue\\.$`));
     const apres = ((await api('GET', `/entreprises/${ent}/messages?cote=entreprise`, hela)).corps.messages as Obj[]).filter((m) => m.demande).map((m) => [m.demande.texte, !!m.demande.recueLe]);
-    expect(apres).toEqual(expect.arrayContaining([[`ton état du stock au ${fr(hier)}`, true], [`ton état du stock au 31/12/${annee}`, false]]));
+    expect(apres).toEqual(expect.arrayContaining([[`ton état du stock au ${fr(hier)}`, true], [`votre état du stock au 31/12/${annee}`, false]]));
     await cx.close();
 
     // E. Au Cabinet : l'état arrive ; la fenêtre annonce la variation avant d'enregistrer, par le moteur qui l'écrira ensuite.

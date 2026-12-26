@@ -278,13 +278,17 @@
 
 /* (1.215.0, U11) Le brouillard de la Saisie comme la maquette : tout y est au brouillard, la ligne n'a pas besoin d'être en
    italique sur fond bleu pour le dire ; son menu est un « ⋯ » (le même menu que partout, sans le mot). */
+.sx-bl tr.br-ligne { cursor: pointer; }
 .sx-bl tr.br-ligne td { font-style: normal; background: none; }
+.sx-bl tr.br-ligne:hover td { background: var(--accent-soft, var(--info-soft)); }
 .sx-bl .row-menu-btn.sx-bl-plus { min-width: 34px; justify-content: center; letter-spacing: 1px; }
 .sx-bl .row-menu-btn.sx-bl-plus .rm-chev { display: none; }
 
 /* (1.215.0) Le brouillard comme la maquette : « Par » en pastille d'initiales, la pièce en chasse fixe, les gestes groupés à
    droite du titre. */
 .sx-bl .sx-par { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; color: #5b4fc7; background: color-mix(in srgb, #5b4fc7 14%, var(--sb-papier)); border: 1px solid color-mix(in srgb, #5b4fc7 30%, transparent); }
+/* (revue du 23/12) En sombre, le violet foncé des initiales se lisait à 2,4 de contraste : le même, clair. */
+body.dark .sx-bl .sx-par { color: #c1baff; }
 /* (1.356.1) Le nom caché aux yeux se range dans sa pastille (`position: relative` ci-dessus) : rangé contre la page entière,
    chaque ligne du brouillard allongeait le DOCUMENT, et « Voir le brouillard » faisait défiler la fenêtre — une bande vide
    sous l'application. */

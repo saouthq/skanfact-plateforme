@@ -93,8 +93,11 @@ describe('la balance auxiliaire du Cabinet nomme les clients, à la souris', () 
     const lignes = p.locator('#c-livres tbody tr');
     await expect.poll(() => lignes.count(), { timeout: 15_000 }).toBe(2);
     const texte = async (nom: string) => (await lignes.filter({ hasText: nom }).first().innerText()).replace(/\s+/g, ' ').trim();
-    expect(await texte('Quincaillerie Ben Salah')).toMatch(/^Quincaillerie Ben Salah 411 1\s?072,190 DT 0,000 DT 1\s?072,190 DT$/);
-    expect(await texte('Kiosque du Marché')).toMatch(/^Kiosque du Marché 411 119,000 DT 119,000 DT$/);
+    expect(await texte('Quincaillerie Ben Salah')).toMatch(/^Quincaillerie Ben Salah 411 1\s?072,190 1\s?072,190$/);
+    expect(await texte('Kiosque du Marché')).toMatch(/^Kiosque du Marché 411 119,000 119,000$/);
+    // (revue du 23/12) L'unité se dit une fois, en tête ; un compte sans mouvement au crédit laisse sa case vide.
+    expect(await p.locator('#c-livres table.lv-bal caption').innerText()).toBe('Montants en DT');
+    expect(await lignes.filter({ hasText: 'Quincaillerie Ben Salah' }).first().locator('td.r').allInnerTexts().then((l) => l.map((t) => t.replace(/\s+/g, ' ')))).toEqual(['1 072,190', '', '1 072,190', '']);
     // (1.82.0) « Ce qui reste dû, par ancienneté » : le client soldé par son avoir n'y prend pas de ligne.
     await p.locator('#lv-brouillard').check().catch(() => undefined);
     await p.evaluate((h) => { location.hash = h; }, `#/dossier/${ent}/comptabilite/lettrage/${annee}`);

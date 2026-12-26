@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import pg from 'pg';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -22,6 +23,8 @@ import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+// Une page blanche qui s'ouvre : un PDF abîmé se redemande, il ne se traite pas.
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n').toString('base64');
 
 describe('la barre du Cabinet, à la souris', () => {
   let navigateur: Browser;
@@ -328,7 +331,7 @@ describe('la barre du Cabinet, à la souris', () => {
     expect(p.url()).not.toContain('#/messages/');
     await demande.locator('#dm-piece').fill('le relevé bancaire d\'octobre');
     // Nommée, la pièce compose le message (tant qu'on ne l'a pas réécrit).
-    expect(await demande.locator('#dm-texte').inputValue()).toMatch(/il me manque le relevé bancaire d'octobre pour ton dossier\. Peux-tu me l'envoyer ici\s\? Une photo suffit\.$/);
+    expect(await demande.locator('#dm-texte').inputValue()).toMatch(/il me manque le relevé bancaire d'octobre pour votre dossier\. Pouvez-vous me l'envoyer ici\s\? Une photo suffit\.$/);
     // (1.387.90, issue 6 CAB-8) La croix et « Annuler » posent la question avant de jeter ce qu'on a tapé : la fenêtre
     // fermait dessous pendant que « Abandonner cette saisie ? » s'ouvrait au-dessus de rien. « Annuler » la garde, texte compris.
     const question = p.locator('#modal-root .modal').filter({ hasText: 'Abandonner cette saisie ?' });
@@ -424,6 +427,104 @@ describe('la barre du Cabinet, à la souris', () => {
     await expect.poll(() => p.url()).toContain(`#/dossier/${cafe.ent}/comptabilite/saisie/${annee}`);
     expect(erreurs).toEqual([]);
   });
+
+  it('« Créer, Écriture » : la grille s\'ouvre, le curseur dans « Pièce », et les pièces du client qui arrivent ne prennent plus sa place', async () => {
+    const { associe, cab, boulangerie } = await unCabinet();
+    const annee = new Date().getFullYear();
+    expect((await api('POST', `/entreprises/${boulangerie.ent}/compta/ecritures`, associe, { date: `${annee}-01-15`, journal: 'OD', piece: 'OD-1', libelle: 'Ouverture',
+      lignes: [{ compte: '6226', debit: '100,000' }, { compte: '4286', credit: '100,000' }] })).statut).toBe(201);
+    const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' })).newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    await ouvrir(p, cab.id, `#/dossier/${boulangerie.ent}`);
+    await p.keyboard.press('n');
+    await p.locator('.sb-creer [data-touche="E"]').waitFor({ timeout: 10_000 });
+    await p.waitForTimeout(700); // dans la demi-seconde qui suit le N, une lettre est un mot qu'on tape (barre.js)
+    await p.keyboard.press('e');
+    const ici = () => p.evaluate(() => document.activeElement?.id);
+    await expect.poll(ici, { timeout: 15_000 }).toBe('sa-piece');
+    // Les pièces de Sarra arrivent après la page : « Face à la pièce » prenait la place de la grille, et la frappe se perdait.
+    await p.locator('#sx-rang, #sx-km-d').first().waitFor({ state: 'attached', timeout: 15_000 });
+    await p.waitForTimeout(1500);
+    expect(await ici()).toBe('sa-piece');
+    await p.keyboard.type('OD-2');
+    expect(await p.locator('#sa-piece').inputValue()).toBe('OD-2');
+    expect(await p.locator('#sa-piece').isVisible()).toBe(true);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-creer-ecriture.png') });
+    expect(erreurs).toEqual([]);
+  }, 60_000);
+
+  it('(revue du 23/12) « Créer » vise le client affiché : la conversation qu\'on lit, la pièce qu\'on regarde ; ailleurs, le dossier ouvert, qui n\'a pas bougé', async () => {
+    const { associe, cab, tenu } = await unCabinet();
+    const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' })).newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    // Le dossier ouvert est la menuiserie ; on lit ensuite la conversation d'un autre client, sans entrer chez lui.
+    await ouvrir(p, cab.id, `#/dossier/${tenu}`);
+    const creer = async () => { await p.keyboard.press('n'); const t = p.locator('.sb-creer .menu-titre'); await t.waitFor({ timeout: 10_000 }); return t.innerText(); };
+    const aller = (h: string) => p.evaluate((x) => { location.hash = x; }, h);
+    const ouvertDansLaBarre = () => p.locator('#b-dossier').innerText();
+    await aller('#/messages');
+    await p.locator('#msg-racine [data-dossier]').filter({ hasText: 'Café Dar Zitouna' }).click({ timeout: 15_000 });
+    await expect.poll(() => p.locator('#msg-racine [data-conv]').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/Je passe jeudi pour la TVA/);
+    expect(await creer()).toBe('Créer · Café Dar Zitouna');
+    expect(await p.locator('.sb-creer').innerText()).toMatch(/Dans Café Dar Zitouna/);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-creer-client-affiche.png') });
+    // « Demander une pièce » part chez lui.
+    await p.waitForTimeout(700);
+    await p.keyboard.press('d');
+    await expect.poll(() => p.locator('#modal-root').innerText(), { timeout: 10_000 }).toMatch(/Demander à (Café Dar Zitouna|Yassine)/);
+    expect(await p.locator('#modal-root').innerText()).not.toMatch(/Menuiserie|Boulangerie|Sarra/);
+    await p.locator('#modal-root').getByRole('button', { name: 'Annuler' }).click();
+    // La carte n'a pas bougé : lire une conversation n'est pas entrer dans un dossier.
+    expect(await ouvertDansLaBarre()).toMatch(/Menuiserie du Sahel/);
+    // Une pièce regardée : son client.
+    await aller('#/pieces');
+    await p.locator('#page-pieces .pc-r[data-piece]').first().waitFor({ timeout: 15_000 });
+    expect(await creer()).toBe('Créer · Boulangerie El Amal');
+    await p.keyboard.press('Escape');
+    // Une page du cabinet entier : le dossier ouvert.
+    await aller('#/production');
+    await p.locator('#page-bord').waitFor({ timeout: 15_000 });
+    expect(await creer()).toBe('Créer · Menuiserie du Sahel');
+    expect(erreurs).toEqual([]);
+  }, 60_000);
+
+  it('Ctrl + chiffre : chaque dossier porte son chiffre, l\'étoile suivante ne le lui prend pas, et un clavier français l\'ouvre', async () => {
+    const { associe, cab, boulangerie, cafe } = await unCabinet();
+    const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' })).newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    await ouvrir(p, cab.id, '#/production');
+    const choix = p.locator('.pop-dossier');
+    const chiffre = (nom: string) => choix.locator('.ligne-d').filter({ hasText: nom }).locator('.k-d').innerText();
+    const etoile = (nom: string) => choix.locator('.ligne-d').filter({ hasText: nom }).locator('[data-etoile]').click();
+    await p.locator('#b-dossier').click();
+    await etoile('Café Dar Zitouna');
+    expect(await chiffre('Café Dar Zitouna')).toBe('Ctrl 1');
+    // Une seconde étoile prend le chiffre suivant : le premier favori garde le sien.
+    await etoile('Boulangerie El Amal');
+    expect(await chiffre('Café Dar Zitouna')).toBe('Ctrl 1');
+    expect(await chiffre('Boulangerie El Amal')).toBe('Ctrl 2');
+    expect((await choix.locator('.k-d').allInnerTexts()).slice().sort()).toEqual(['Ctrl 1', 'Ctrl 2', 'Ctrl 3']);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-choix-dossier-chiffres.png') });
+    await p.keyboard.press('Escape');
+    // La touche 2 d'un clavier français donne « é » : le raccourci annoncé répond quand même.
+    const frappe = (key: string, code: string, alt = false) => p.evaluate(([k, c, a]) => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: String(k), code: String(c), ctrlKey: true, altKey: !!a, bubbles: true, cancelable: true }));
+    }, [key, code, alt] as const);
+    await frappe('~', 'Digit2', true);
+    await p.waitForTimeout(300);
+    expect(await p.evaluate(() => location.hash)).toBe('#/production');
+    await frappe('é', 'Digit2');
+    await expect.poll(() => p.evaluate(() => location.hash)).toBe(`#/dossier/${boulangerie.ent}`);
+    await frappe('&', 'Digit1');
+    await expect.poll(() => p.evaluate(() => location.hash)).toBe(`#/dossier/${cafe.ent}`);
+    expect(erreurs).toEqual([]);
+  }, 60_000);
 
   it('les pièces reçues : « Saisir l\'achat » ouvre la saisie préparée, et l\'achat enregistré prend la pièce, qui sort de la boîte', async () => {
     const { associe, cab, boulangerie } = await unCabinet();
@@ -550,6 +651,93 @@ describe('la barre du Cabinet, à la souris', () => {
     await expect.poll(() => lignes.count()).toBe(5);
     await p.locator('#toast').getByRole('button', { name: 'Voir dans le classeur' }).click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe(`#/dossier/${boulangerie.ent}/classeur`);
+    expect(erreurs).toEqual([]);
+  }, 60_000);
+
+  it('les pièces reçues : Entrée fait le geste du bouton vert, et l\'annonce ; un achat au même total se joint, il ne se saisit pas deux fois', async () => {
+    const { associe, cab, boulangerie } = await unCabinet();
+    const annee = new Date().getFullYear();
+    const sarra = boulangerie.j;
+    expect((await api('POST', `/entreprises/${boulangerie.ent}/dossier-v10`, sarra, { changements: [
+      { collection: 'suppliers', cle: 's-steg', rang: 0, revision: null, contenu: { id: 's-steg', name: 'STEG' } },
+      { collection: 'purchases', cle: 'p-steg', rang: 1, revision: null, contenu: { id: 'p-steg', kind: 'facture', number: 'FA-0919', date: `${annee}-01-10`, supplierId: 's-steg',
+        currency: 'DT', category: 'Fournitures', fees: 0, withholdingRate: 0, createdAt: 1, attachments: [],
+        lines: [{ id: 'p-steg-l', label: 'Fournitures', qty: 1, unitPrice: { '~n': '156.650' }, vatRate: 19, destination: 'charge' }] } }] })).statut).toBe(200);
+    const f = await api('POST', `/entreprises/${boulangerie.ent}/messages/fichiers`, sarra, { cote: 'entreprise', nom: 'facture-steg.png', contenu: PNG });
+    const m = await api('POST', `/entreprises/${boulangerie.ent}/messages`, sarra, { cote: 'entreprise', texte: '', fichier: f.corps.id });
+    // Ce que SkanFact a lu sur la photo : le même total que FA-0919 (l'essai ne paie pas l'appel au service de lecture).
+    const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+    await admin.connect();
+    try {
+      await admin.query(`insert into cabinet.lecture (cabinet, entreprise, message, fournisseur, numero, date_piece, total, devise, lu_par)
+        values ($1, $2, $3, 'STEG', null, $4, '186.414', 'TND', (select id from socle.utilisateur limit 1))`, [cab.id, boulangerie.ent, m.corps.id, `${annee}-01-10`]);
+    } finally { await admin.end(); }
+    const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' })).newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    await ouvrir(p, cab.id, '#/pieces');
+    const lignes = p.locator('#page-pieces .pc-r[data-piece]');
+    await expect.poll(() => lignes.count()).toBe(3);
+    // « Peut-être déjà saisie » : le bouton vert est « joindre », la phrase du clavier le dit, et Entrée le fait.
+    await lignes.filter({ hasText: 'facture-steg.png' }).click();
+    const voir = p.locator('#pc-voir');
+    await expect.poll(() => voir.locator('.pc-av-j').innerText().catch(() => '')).toMatch(/Peut-être déjà saisie\.[\s\S]*FA-0919/);
+    expect(await voir.locator('.btn-primary').allInnerTexts()).toEqual(['C\'est la même : joindre à FA-0919']);
+    expect(await voir.locator('.pc-clavier').innerText()).toMatch(/Entrée joindre à FA-0919$/);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-pieces-entree-joindre.png') });
+    await p.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); });
+    await p.keyboard.press('Enter');
+    await expect.poll(() => p.locator('#toast').innerText().catch(() => '')).toMatch(/« facture-steg\.png » est jointe à FA-0919 : rien n'est saisi deux fois/);
+    expect(await p.evaluate(() => location.hash)).toBe('#/pieces');
+    await expect.poll(() => lignes.count()).toBe(2);
+    // Une facture que rien ne relie : le bouton vert est « Saisir l'achat », Entrée aussi.
+    await lignes.filter({ hasText: 'facture-farine.png' }).click();
+    await expect.poll(() => voir.locator('.pc-clavier').innerText().catch(() => '')).toMatch(/Entrée saisir l'achat$/);
+    await p.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); });
+    await p.keyboard.press('Enter');
+    await expect.poll(() => p.evaluate(() => location.hash)).toMatch(/\/comptabilite\/saisie/);
+    expect(await p.locator('#sa-libelle').inputValue()).toBe('Facture farine');
+    expect(erreurs).toEqual([]);
+  }, 60_000);
+
+  it('(revue du 23/12) un relevé reçu en PDF : la Banque dit qu\'il est arrivé et demande au client le fichier qu\'elle sait lire', async () => {
+    const { associe, cab, boulangerie } = await unCabinet();
+    const annee = new Date().getFullYear();
+    expect((await api('PUT', `/cabinets/${cab.id}/fiches/${boulangerie.ent}`, associe, { contenu: { contact: 'Sarra Mansour', forme: 'SARL' }, revision: null })).statut).toBeLessThan(300);
+    expect((await api('POST', `/entreprises/${boulangerie.ent}/compta/ecritures`, associe, { date: `${annee}-01-15`, journal: 'OD', piece: 'OD-1', libelle: 'Ouverture',
+      lignes: [{ compte: '6226', debit: '100,000' }, { compte: '4286', credit: '100,000' }] })).statut).toBe(201);
+    const f = await api('POST', `/entreprises/${boulangerie.ent}/messages/fichiers`, boulangerie.j, { cote: 'entreprise', nom: 'releve-biat-novembre.pdf', contenu: PDF });
+    expect((await api('POST', `/entreprises/${boulangerie.ent}/messages`, boulangerie.j, { cote: 'entreprise', texte: '', fichier: f.corps.id })).statut).toBe(201);
+    const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' })).newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    const net = (t: string) => t.replace(/\s+/g, ' ').trim();
+    await ouvrir(p, cab.id, '#/pieces');
+    await p.locator('#page-pieces .pc-r[data-piece]').filter({ hasText: 'releve-biat-novembre.pdf' }).click({ timeout: 15_000 });
+    const voir = p.locator('#pc-voir');
+    // Pièces reçues garde son geste ; c'est la Banque, où il mène, qui ne dit plus « pas encore là ».
+    await expect.poll(() => voir.locator('#pc-geste').innerText().catch(() => '')).toBe('Rapprocher dans la Banque');
+    await voir.locator('#pc-geste').click();
+    await expect.poll(() => p.locator('#bq-vide-t').innerText().catch(() => ''), { timeout: 20_000 }).toBe('Le relevé de Sarra est arrivé en PDF');
+    expect(net(await p.locator('.apx-c p').innerText())).toMatch(/^La Banque lit l'Excel et le CSV, pas encore le PDF\. Importe le fichier/);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-releve-pdf-banque.png') });
+    await p.getByRole('button', { name: 'Demander l\'Excel ou le CSV à Sarra…' }).click();
+    const dm = p.locator('#modal-root .modal').last();
+    await expect.poll(() => dm.locator('#dm-texte').inputValue().then(net).catch(() => '')).toBe('Bonjour Sarra, j\'ai bien reçu votre relevé, merci. Pour rapprocher chaque ligne, il me faut aussi le fichier Excel ou CSV que votre banque propose sur son site. Pouvez-vous me l\'envoyer par e-mail ? Merci.');
+    // La conversation ne prend que les photos et les PDF : la fenêtre le dit, au lieu d'annoncer « sa photo arrive ».
+    expect(net(await dm.locator('#dm-aide').innerText())).toMatch(/On n'y joint que des photos et des PDF : Sarra t'envoie ce fichier par e-mail, et tu l'importes dans la Banque\./);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-releve-pdf-demande.png') });
+    await dm.getByRole('button', { name: 'Annuler' }).click();
+    // Classé, il ne se compte plus comme arrivé : la Banque redevient l'écran d'un relevé qui manque.
+    await p.getByRole('link', { name: /Voir « releve-biat-novembre\.pdf »/ }).click();
+    await p.locator('#page-pieces .pc-r[data-piece]').filter({ hasText: 'releve-biat-novembre.pdf' }).click({ timeout: 15_000 });
+    await p.locator('#pc-menu').click();
+    await p.locator('[data-pc-raison="rien"]').click();
+    await expect.poll(() => p.locator('#page-pieces .pc-r[data-piece]').filter({ hasText: 'releve-biat-novembre.pdf' }).count()).toBe(0);
+    await p.evaluate((h) => { location.hash = h; }, `#/dossier/${boulangerie.ent}/comptabilite/banque`);
+    await expect.poll(() => p.locator('#bq-vide-t').innerText().catch(() => ''), { timeout: 20_000 }).toBe('Le relevé n\'est pas encore là');
     expect(erreurs).toEqual([]);
   }, 60_000);
 
@@ -724,7 +912,7 @@ describe('la barre du Cabinet, à la souris', () => {
     await ctx.setOffline(false);
     expect(erreurs).toEqual([]);
     void boulangerie;
-  });
+  }, 60_000);
 
   it('(1.335.0) les pièces reçues, plus de quinze : « pièce suivante » parcourt tous les dossiers et ouvre ceux repliés d\'office, la pièce d\'après un classement aussi ; la pièce qui répond à une demande garde le mot du client ; « Tes demandes »', async () => {
     const { associe, cab, boulangerie, cafe } = await unCabinet();
@@ -859,14 +1047,16 @@ describe('la barre du Cabinet, à la souris', () => {
     expect(await volet.locator('.ligne').filter({ hasText: 'Relances' }).innerText()).toMatch(/^Relances\s*Les clients à qui des mois manquent/);
     await p.keyboard.press('Escape');
     expect(await routes()).toEqual(['dossiers', 'production', 'pieces', 'echeances', 'messages']);
-    // (1.390.131, CP-26) L'équipe s'épingle aussi : épinglée, elle rejoue son geste (le panneau Équipe des Réglages).
+    // (1.390.131, CP-26) L'équipe s'épingle aussi : épinglée, elle rejoue son geste.
     await p.locator('#nav .nav-volet[data-famille="Le cabinet"]').click();
     await volet.locator('[data-epingle="equipe"]').click();
     await p.keyboard.press('Escape');
     const equipe = p.locator('#nav .nav-quotidien > button.lien[data-cab-action="equipe"]');
     expect(await equipe.innerText()).toContain('Équipe');
     await equipe.click();
-    await expect.poll(() => p.url()).toMatch(/#\/reglages/);
+    // (23/12/2026) Elle mène à la page Équipe ; les personnes et leurs rôles, dans les Réglages, y sont à un clic.
+    await expect.poll(() => p.url()).toMatch(/#\/equipe$/);
+    await p.locator('#eq-personnes').click();
     await expect.poll(() => p.locator('#pan-equipe').isVisible()).toBe(true);
     expect(erreurs).toEqual([]);
   });

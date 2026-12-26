@@ -245,11 +245,11 @@ describe('le mois d\'un client vu des deux côtés, à la souris', () => {
     await carte.getByRole('button', { name: 'Demander le justificatif', exact: true }).click();
     const fen = h.p.locator('#modal-root .modal').last();
     await expect.poll(() => fen.locator('#dm-texte').inputValue().catch(() => ''), { timeout: 15_000 })
-      .toBe(`Bonjour, un de tes achats d${/^[aeiou]/i.test(nomDuMois) ? '\'' : 'e '}${nomDuMois} est enregistré sans pièce dans SkanFact. Peux-tu m'en envoyer une photo ici ? Merci.`);
+      .toBe(`Bonjour, un de vos achats d${/^[aeiou]/i.test(nomDuMois) ? '\'' : 'e '}${nomDuMois} est enregistré sans pièce dans SkanFact. Pouvez-vous m'en envoyer une photo ici ? Merci.`);
     await fen.getByRole('button', { name: 'Écrire plutôt dans la conversation' }).click();
     await expect.poll(() => h.p.url(), { timeout: 15_000 }).toContain(`#/messages/${ent}/demande`);
     await expect.poll(() => h.p.locator('#view textarea, #view input[type="text"]').evaluateAll((x) => x.map((e) => (e as HTMLInputElement).value).join(' | ')), { timeout: 15_000 })
-      .toContain(`Le justificatif de ton achat d${/^[aeiou]/i.test(nomDuMois) ? '\'' : 'e '}${nomDuMois} enregistré sans pièce dans SkanFact`);
+      .toContain(`Le justificatif de votre achat d${/^[aeiou]/i.test(nomDuMois) ? '\'' : 'e '}${nomDuMois} enregistré sans pièce dans SkanFact`);
     await h.p.keyboard.press('Escape');
     await h.p.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/dossier/${ent}/suivi`);
     await expect.poll(async () => net(await carte.innerText().catch(() => '')), { timeout: 20_000 }).toContain('rien n\'est encore validé');
@@ -288,7 +288,7 @@ describe('le mois d\'un client vu des deux côtés, à la souris', () => {
     await ligne('GMS-26-4502').getByRole('button', { name: /^Actions/ }).click();
     await h.p.getByText('Demander le justificatif à Boulangerie El Amal', { exact: true }).click();
     await expect.poll(() => fen.locator('#dm-texte').inputValue().catch(() => ''), { timeout: 15_000 })
-      .toBe(`Bonjour, l'achat GMS-26-4502 du ${fr(aujourdhui)} (Grands Moulins de Sfax) est enregistré sans sa facture. Peux-tu m'en envoyer une photo ici ? Merci.`);
+      .toBe(`Bonjour, l'achat GMS-26-4502 du ${fr(aujourdhui)} (Grands Moulins de Sfax) est enregistré sans sa facture. Pouvez-vous m'en envoyer une photo ici ? Merci.`);
     expect(await fen.locator('small').first().innerText()).toBe(`Le justificatif de l'achat GMS-26-4502 du ${fr(aujourdhui)} (Grands Moulins de Sfax)`);
     await h.p.screenshot({ path: path.join(PHOTOS, 'mois-client-demander-justificatif.png') });
     await fen.getByRole('button', { name: 'Envoyer la demande', exact: true }).click();

@@ -61,13 +61,14 @@
     if (!lu || !comptesBarre.piecesLues) return null; // sans ses demandes, on redemanderait
     const prets = lignesDemandeMois(mois, lu).lignes.filter(l => l.items.some(y => y.coche));
     if (!prets.length) return null;
+    const qui = quiSeul; // (1.390.438) chez une personne, la fenêtre montre les clients que la ligne a comptés
     const n = prets.reduce((s, l) => s + l.items.filter(y => y.coche).length, 0);
     return { cle: 'demande-mois', dossier: null, dossiers: prets.map(l => l.d), quoi: nomDemandeMois(mois), sous: `${pl(n, 'chose manque', 'choses manquent')} ; chaque client reçoit seulement les siennes`, ton: 'attire',
-      geste: 'Préparer…', faire: () => fenDemandeMois(mois) };
+      geste: 'Préparer…', faire: () => fenDemandeMois(mois, qui) };
   }
 
   // La fenêtre : les clients et ce qui leur manque d'un côté, le mot commun et ce que recevra le premier de l'autre.
-  function fenDemandeMois(depart) {
+  function fenDemandeMois(depart, qui) {
     const MOIS = Array.from({ length: 6 }, (_, i) => K.addMonth(dernierMoisFini(), -i));
     const dansJours = n => { const j = new Date(`${K.today()}T00:00:00Z`); j.setUTCDate(j.getUTCDate() + n); return j.toISOString().slice(0, 10); };
     let mois = MOIS.includes(depart) ? depart : MOIS[0], lignes = [], ajour = [], etat = 'lecture', refusLu = '', envoi = false, vu = '', touche = false;
@@ -128,7 +129,7 @@
           const lu = await api.manques(pourCe);
           if (!comptesBarre.piecesLues) await relirePieces();
           if (pourCe !== mois || !layer.isConnected) return;
-          ({ lignes, ajour } = lignesDemandeMois(mois, lu)); etat = 'lu';
+          ({ lignes, ajour } = chezQui(qui, () => lignesDemandeMois(mois, lu))); etat = 'lu';
         } catch (e) { if (pourCe !== mois) return; etat = 'refus'; refusLu = plainError(e); }
         dessinerListe();
       };

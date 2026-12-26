@@ -1569,7 +1569,7 @@
       // (1.344.0, 0208) Un numéro s'écrit : le message le dit, et le client répond par « Je l'écris » (une photo de la carte
       // d'assuré reste possible). « Une photo suffit » faisait photographier un numéro.
       const objet = `${xs.length > 1 ? 'les' : 'le'} n° CNSS ${et}`, prenom = prenomCl(dossier.contact) || '';
-      const texte = `Bonjour${prenom ? ` ${prenom}` : ''}, il me manque ${objet} pour la déclaration CNSS du trimestre. Tu peux ${xs.length > 1 ? 'me les écrire' : 'me l\'écrire'} ici (« Répondre… »), ou m'envoyer une photo de ${xs.length > 1 ? 'leur carte' : 'sa carte'} d'assuré.`;
+      const texte = `Bonjour${prenom ? ` ${prenom}` : ''}, il me manque ${objet} pour la déclaration CNSS du trimestre. Vous pouvez ${xs.length > 1 ? 'me les écrire' : 'me l\'écrire'} ici (« Répondre… »), ou m'envoyer une photo de ${xs.length > 1 ? 'leur carte' : 'sa carte'} d'assuré.`;
       if (xs.length) fenDemanderCl(dossier, { piece: objet, texte }, { hors: true, ecrit: true, apres: async () => { await relirePieces(); redraw(); } });
     }; });
     const spt0 = $('#pa-sans-pt', el);
@@ -1617,7 +1617,7 @@
     if (dpe) dpe.onclick = () => {
       const x = leDepart(); if (!x) return;
       const prenom = clientDePaie(dossier, s.livre), brut = ($('#pa-depart-brut', el) || {}).textContent || '';
-      fenDemanderCl(dossier, { titre: `Le départ ${deNom(x.nom)}, le ${fmtJour(x.sortie)}`, texte: `Bonjour${prenom && prenom !== 'ton client' ? ` ${prenom}` : ''}, le contrat ${deNom(x.nom)} finit le ${fmtJour(x.sortie)}. Le renouvelles-tu ? Sinon, voici le projet de son dernier bulletin : brut ${brut}, avec ses congés pas pris (l'indemnité de fin de contrat reste à vérifier avec son contrat). Je prépare son certificat de travail et son solde de tout compte.` }, { hors: true, apres: async () => redraw() });
+      fenDemanderCl(dossier, { titre: `Le départ ${deNom(x.nom)}, le ${fmtJour(x.sortie)}`, texte: `Bonjour${prenom && prenom !== 'ton client' ? ` ${prenom}` : ''}, le contrat ${deNom(x.nom)} finit le ${fmtJour(x.sortie)}. Le renouvelez-vous ? Sinon, voici le projet de son dernier bulletin : brut ${brut}, avec ses congés pas pris (l'indemnité de fin de contrat reste à vérifier avec son contrat). Je prépare son certificat de travail et son solde de tout compte.` }, { hors: true, apres: async () => redraw() });
     };
     // (1.243.0) L'accusé CNSS du trimestre : le ranger (la fenêtre du classeur), l'ouvrir (le classeur, sur lui).
     const tCnss = () => Number(($('#pa-trim', el) || {}).value) || 1;
@@ -1683,14 +1683,14 @@
     if (rap) rap.onclick = () => {
       const B = duMois(), payes = B.filter(b => b.payeLe).length, pour = rap.dataset.pour || '';
       const prenom = clientDePaie(dossier, livresState.livre);
-      fenDemanderCl(dossier, { titre: `Payer les salaires ${mo()}`, texte: `Bonjour${prenom && prenom !== 'ton client' ? ` ${prenom}` : ''}, les salaires ${mo()} ne sont pas tous marqués payés dans SkanFact (${payes} sur ${B.length}). Peux-tu les payer${pour ? ` d'ici le ${pour.slice(8, 10)}/${pour.slice(5, 7)}` : ''}, ou me dire s'ils le sont déjà ?` }, { hors: true, pour, apres: async () => redraw() });
+      fenDemanderCl(dossier, { titre: `Payer les salaires ${mo()}`, texte: `Bonjour${prenom && prenom !== 'ton client' ? ` ${prenom}` : ''}, les salaires ${mo()} ne sont pas tous marqués payés dans SkanFact (${payes} sur ${B.length}). Pouvez-vous les payer${pour ? ` d'ici le ${pour.slice(8, 10)}/${pour.slice(5, 7)}` : ''}, ou me dire s'ils le sont déjà ?` }, { hors: true, pour, apres: async () => redraw() });
     };
     $$('[data-pa-revenu-dire]', el).forEach(b => { b.onclick = () => {
       const x = KC.virementsRevenus(s.livre.releves || [], duMois(), id => ((s.livre.salaries || []).find(y => y.id === id) || {}).nom || '').find(y => y.bulletin === b.dataset.paRevenuDire);
       if (!x) return;
       const nom = ((s.livre.salaries || []).find(y => y.id === x.salarieId) || {}).nom || 'ce salarié';
       const prenom = clientDePaie(dossier, livresState.livre);
-      fenDemanderCl(dossier, { titre: `Le salaire ${deNom(nom)} est revenu`, texte: `Bonjour${prenom && prenom !== 'ton client' ? ` ${prenom}` : ''}, le virement du salaire ${deNom(nom)} (${money(x.net)}, payé le ${jourCourt(x.payeLe)}) est revenu sur le compte le ${jourCourt(x.date)} : le relevé dit « ${x.libelle} ». Peux-tu vérifier son RIB, le payer de nouveau et me dire quand c'est fait ?` }, { hors: true, apres: async () => redraw() });
+      fenDemanderCl(dossier, { titre: `Le salaire ${deNom(nom)} est revenu`, texte: `Bonjour${prenom && prenom !== 'ton client' ? ` ${prenom}` : ''}, le virement du salaire ${deNom(nom)} (${money(x.net)}, payé le ${jourCourt(x.payeLe)}) est revenu sur le compte le ${jourCourt(x.date)} : le relevé dit « ${x.libelle} ». Pouvez-vous vérifier son RIB, le payer de nouveau et me dire quand c'est fait ?` }, { hors: true, apres: async () => redraw() });
     }; });
     const dpt = $('#pa-demander-pt', el);
     if (dpt) dpt.onclick = () => fenDemanderCl(dossier, { piece: `Le pointage ${mo()}` }, { hors: true, apres: async () => redraw() });

@@ -23,7 +23,7 @@
   // Ce que le cabinet demande est-il un numéro à ÉCRIRE ? Une règle, pour le bouton du fil et la fenêtre. (1.390.389) Un ticket
   // « (sans numéro) », une « facture n° 12 » restent des pièces : c'est la photo qu'il attend.
   const demandeUnNumero = (/** @type {string} */ dit) => /\bn°|numéro|matricule/i.test(dit.replace(/sans num[ée]ro/gi, ''))
-    && !/^\s*(le |la |ton |ta |un |une )?(tickets?|reçus?|justificatifs?|factures?|photos?|quittances?|relevés?|bons?|contrats?|attestations?)(?![\p{L}])/iu.test(dit);
+    && !/^\s*(le |la |ton |ta |votre |un |une )?(tickets?|reçus?|justificatifs?|factures?|photos?|quittances?|relevés?|bons?|contrats?|attestations?)(?![\p{L}])/iu.test(dit);
   const RELIRE_MS = 30_000;
   // (1.179.0, maquette « Messages », lot 4) Les dernières lectures de la page (la boîte d'un cabinet, chaque conversation
   // ouverte) : hors ligne, elles se relisent telles qu'elles étaient, le temps de la page. En mémoire seulement : sur
@@ -197,8 +197,8 @@
   const remplir = (texte, client, mois) => { const m = mois || moisPasse(); return texte.replace(/\b([dD])e \{mois\}/g, (_x, d) => { const x = deMot(m); return d === 'D' ? x.charAt(0).toUpperCase() + x.slice(1) : x; })
     .replace(/\{mois\}/g, m).replace(/\{client\}/g, client || '{client}'); };
   const EXEMPLES = [
-    { titre: 'Pièces du mois', texte: 'Bonjour {client}, pour boucler {mois}, il me manque des pièces. Peux-tu me les envoyer ici, en photo ou en PDF ? Merci.' },
-    { titre: 'Déclaration déposée', texte: 'Bonjour {client}, ta déclaration de {mois} est déposée.' },
+    { titre: 'Pièces du mois', texte: 'Bonjour {client}, pour boucler {mois}, il me manque des pièces. Pouvez-vous me les envoyer ici, en photo ou en PDF ? Merci.' },
+    { titre: 'Déclaration déposée', texte: 'Bonjour {client}, votre déclaration de {mois} est déposée.' },
     { titre: 'Bien reçu', texte: 'Bien reçu, merci {client}. Je m\'en occupe.' },
   ];
 
@@ -2620,6 +2620,8 @@
       const zone = /** @type {HTMLElement | null} */ (el.querySelector('[data-conv]'));
       const cote = /** @type {HTMLElement | null} */ (el.querySelector('[data-cote]'));
       if (!zone || !o.conversation) return;
+      // Le client dont on lit la conversation : l'écran le lit ici (« Créer » le vise, revue du 23/12).
+      zone.dataset.client = choisi ? choisi.replace(/^tenu:/, '') : '';
       if (!choisi) {
         fermer();
         // (1.182.0) Rien de choisi : l'accueil de la boîte, avec la prochaine conversation à ouvrir et ce qu'elle contient.

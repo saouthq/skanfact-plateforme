@@ -8,8 +8,11 @@ const debut = cab.indexOf('const VUES = [[\'tous\', \'Tous\']');
 const page = cab.slice(debut, cab.indexOf('function ', debut + 100));
 
 describe('1.390.142 — Tous les dossiers', () => {
-  it('« Suivi par » propose « personne », qui garde les dossiers que personne ne suit', () => {
-    expect(page).toMatch(/<option value="-"\$\{st\.suivi === '-' \? ' selected' : ''\}>Suivi par personne<\/option>/);
+  // (revue du 23/12, UC23) « Suivi par personne » se lisait « confié à quelqu'un du nom de personne », et la liste vide ne disait rien.
+  it('« Pas encore confiés » garde les dossiers que personne ne suit ; vide, la liste dit qu\'ils sont tous confiés', () => {
+    expect(page).toMatch(/<option value="-"\$\{st\.suivi === '-' \? ' selected' : ''\}>Pas encore confiés<\/option>/);
+    expect(cab).not.toContain('Suivi par personne');
+    expect(cab).toContain('st.vue === \'tous\' && st.suivi === \'-\' ? \'Tous tes dossiers sont confiés\'');
     expect(page).toMatch(/\.filter\(x => !st\.suivi \|\| \(st\.suivi === '-' \? !\(x\.eq && x\.eq\.suit\) : !!\(x\.d\.droits && x\.d\.droits\[st\.suivi\]\)\)\)/);
   });
 

@@ -380,6 +380,10 @@ vaut pour tout le dépôt.*
     par le code du cabinet (Paramètres → Envois) ; `/moi` dit `parCabinet` : l'entrée n'ouvre jamais
     l'entreprise d'un client comme la sienne. Sans paquets (C4) : ce qui en parlait est caché ou
     retiré, par la liste du point de contact ou une adaptation.
+  - **La page Équipe et la revue du 23/12/2026** (`docs/cabinet.md`, « La revue du 23/12 ») : `#/equipe`
+    répartit les dossiers (`pageEquipe`, `effetEq`, `droitsConfies`) ; « à valider » se compte chez qui valide
+    (`quiValideDe`) ; le travail d'une personne se calcule sous `chezQui`, tout le cabinet sous
+    `TOUT_LE_CABINET` ; deux listes se trient par leurs titres (`titreTri`, `trierPar`, `brancherTri`).
   - **La saisie du cabinet** (brique 38, 0021) : saisir, modifier (révision, `SK409` → 409),
     supprimer un brouillard ; valider une écriture ou un lot ; contre-passer, extourner une écriture
     SAISIE (miroir validé, jamais dans la période close) ; lettrer des écritures validées. Qui peut :

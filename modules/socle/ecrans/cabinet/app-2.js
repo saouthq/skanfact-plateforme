@@ -326,8 +326,8 @@
     const prenom = prenomCl(dossier.contact);
     const fini = au < K.today();
     const apres = (() => { const x = new Date(`${au}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + 2); while ([0, 6].includes(x.getUTCDay())) x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); })();
-    fenDemanderCl(dossier, { titre: `Inventaire ${s.annee} · ton état du stock au ${fmtJour(au)}`, piece: `ton état du stock au ${fmtJour(au)}`,
-      texte: `Bonjour${prenom ? ` ${prenom}` : ''}, pour ton bilan ${s.annee}, peux-tu m'envoyer l'état de ton stock au ${fmtJour(au)}${fini ? '' : ', une fois l\'année finie'}\u00a0? Dans SkanFact : Stock, onglet Inventaire, «\u00a0L'état du stock pour ton comptable\u00a0», puis «\u00a0Envoyer\u00a0» : il m'arrive tout seul, je n'ai rien à recopier. Si tu ne suis pas ton stock dans SkanFact, envoie-moi ta liste comptée (une photo suffit). Merci.` },
+    fenDemanderCl(dossier, { titre: `Inventaire ${s.annee} · l'état du stock au ${fmtJour(au)}`, piece: `votre état du stock au ${fmtJour(au)}`,
+      texte: `Bonjour${prenom ? ` ${prenom}` : ''}, pour votre bilan ${s.annee}, pouvez-vous m'envoyer l'état de votre stock au ${fmtJour(au)}${fini ? '' : ', une fois l\'année finie'}\u00a0? Dans SkanFact : Stock, onglet Inventaire, «\u00a0L'état du stock pour ton comptable\u00a0», puis «\u00a0Envoyer\u00a0» : il m'arrive tout seul, je n'ai rien à recopier. Si vous ne suivez pas votre stock dans SkanFact, envoyez-moi votre liste comptée (une photo suffit). Merci.` },
     { hors: true, pour: fini ? undefined : apres, apres: async () => { await relirePieces(); await chargerInventaire(root, dossier); },
       aide: `La demande arrive dans votre conversation. Quand ${prenom || 'le client'} envoie son état depuis sa page Stock, il arrive ici, dans l'Inventaire de ${s.annee}, prêt à reprendre. Sans stock suivi dans SkanFact, sa liste ou sa photo arrive dans Pièces reçues.` });
   }
@@ -1224,13 +1224,17 @@
       const mA = moisLong(String(avant.au || avant.du).slice(0, 7));
       return `${mA} : ${reste ? `${pl(reste, 'ligne')} encore à rapprocher` : 'tout est rapproché'} · le relevé ${deMois(mois)} n'est pas encore là`;
     })();
+    // (revue du 23/12) Le client a envoyé son relevé, en PDF ou en photo : « pas encore là » le redemandait. On dit qu'il est arrivé,
+    // ce que la Banque sait lire, et on demande ce fichier-là.
+    const recu = releveRecuCl(dossier.id), qui = prenomCl(dossier.contact), enPdf = recu && /pdf/.test(recu.fichier.type);
+    const titre = recu ? `Le relevé ${qui && !recu.depot ? `${deQui(qui)} ` : ''}est arrivé ${enPdf ? 'en PDF' : 'en photo'}` : `Le relevé ${mois ? `${deMois(mois)} ` : ''}n'est pas encore là`;
     return `<div class="bq-ecran"><div class="bq-h"><div><b>Banque · ${esc(mois ? `${nomM} ${mois.slice(0, 4)}` : livresState.annee)}${mois ? ` <span class="bq-per">${esc(compte)}${nomBq ? ` ${esc(nomBq)}` : ''}</span>` : ''}</b><span class="mu">${mois ? esc(dit) : `compte ${esc(compte)}${nomBq ? ` · ${esc(nomBq)}` : ''} · ${esc(dit)}`}</span></div></div>
       <div class="apx"><div class="apx-f" aria-hidden="true"><div class="apx-pills">${'<span class="apx-b"></span>'.repeat(5)}</div>
         <div class="apx-2"><div class="apx-r">${lignesAp(6)}</div><div class="apx-r apx-cad"><span class="apx-b" style="width:40%"></span><span class="apx-b" style="height:30px"></span>${lignesAp(2)}<span class="apx-b apx-btn"></span></div></div></div>
-        <div class="apx-c"><span class="apx-ic">${svgBq(BQ_IC.banque, 22)}</span><b>Le relevé ${esc(mois ? deMois(mois) : '')}${mois ? ' ' : ''}n'est pas encore là</b>
-          <p>Importe le fichier ${esc(nomBq ? deBanqueBq(nomBq) : 'de la banque')} tel qu'elle le donne (Excel ou CSV). Chaque ligne arrive avec sa pièce en face, et pourquoi ; ce qui est sûr se confirme d'un coup.</p>
-          <div class="cp-gestes">${lectureSeuleLivre() ? '' : `<button type="button" class="btn btn-primary" id="bq-import">Importer le relevé…</button>`}${!dossier.manual ? '<button type="button" class="btn" id="bq-demander-releve">Le demander au client</button>' : ''}</div>
-          <span class="apx-mini">Le relevé en PDF : pas encore.</span></div></div></div>`;
+        <div class="apx-c"><span class="apx-ic">${svgBq(BQ_IC.banque, 22)}</span><b id="bq-vide-t">${esc(titre)}</b>
+          <p>${recu ? `La Banque lit l'Excel et le CSV, pas encore ${enPdf ? 'le PDF' : 'la photo'}. ` : ''}Importe le fichier ${esc(nomBq ? deBanqueBq(nomBq) : 'de la banque')} tel qu'elle le donne (Excel ou CSV). Chaque ligne arrive avec sa pièce en face, et pourquoi ; ce qui est sûr se confirme d'un coup.</p>
+          <div class="cp-gestes">${lectureSeuleLivre() ? '' : `<button type="button" class="btn btn-primary" id="bq-import">Importer le relevé…</button>`}${!dossier.manual ? `<button type="button" class="btn" id="bq-demander-releve">${recu ? `Demander l'Excel ou le CSV ${esc(aQui(qui || 'le client'))}…` : 'Le demander au client'}</button>` : ''}</div>
+          ${recu ? `<a class="apx-mini cp-plus" href="#/pieces/${encodeURIComponent(dossier.id)}">Voir « ${esc(recu.fichier.nom)} » dans Pièces reçues</a>` : '<span class="apx-mini">Le relevé en PDF : pas encore.</span>'}</div></div></div>`;
   }
 
   // Le geste d'une ligne, puis la ligne SUIVANTE (celle d'après dans l'ordre des groupes) : on ne revient jamais chercher
@@ -1386,7 +1390,7 @@
     if (banqueState.importer) { const pg = $('#bqi', el); if (pg) releveFormDans(pg, root, dossier); return; }
     $$('#bq-import', el).forEach(b => { b.onclick = () => releveForm(root, dossier); });
     const dem = $('#bq-demander-releve', el);
-    if (dem) dem.onclick = () => fenDemanderCl(dossier, { piece: 'Le relevé de banque du mois' }, { hors: true, apres: async () => drawLivres(root, dossier) });
+    if (dem) dem.onclick = () => fenFichierReleve(dossier, { mois: s.mode === 'mois' ? s.mois : '', apres: async () => drawLivres(root, dossier) });
     banqueState.gestesReleve = null;
     if (!R) return;
     if (banqueState.etat === R.id) { brancherEtatBq(el, root, dossier, R); return; }
@@ -1772,7 +1776,7 @@
       periode: String(l.date).slice(0, 7), montant: m, compte: /^[0-9]{1,12}$/.test(String(R.compte || '')) ? String(R.compte) : '', piece: l.reference || '',
       icone: 'banque', titre: `${l.libelle || 'Ligne du relevé'}`, sous: `relevé${R.banque ? ` ${R.banque}` : ''} · ${fmtJour(l.date)} · ${money(m)} ${sens}`,
       objet: `Relevé du ${fmtJour(l.date)} : ${l.libelle || ''}`.slice(0, 200),
-      quoi: `ce mouvement de ${money(m)} ${sens} le ${fmtJour(l.date)} sur ton relevé${l.libelle ? ` (« ${l.libelle} »)` : ''}`,
+      quoi: `ce mouvement de ${money(m)} ${sens} le ${fmtJour(l.date)} sur votre relevé${l.libelle ? ` (« ${l.libelle} »)` : ''}`,
       attendu: 'explication', ...(plus || {}),
       // (1.221.0, l'épreuve d'un mois) La question partie, la ligne attend le client : on passe à la suivante, comme après
       // tout geste (un Entrée de plus n'ouvre pas la conversation à la place du travail qui reste).
@@ -2645,7 +2649,7 @@
               <li class="mu"><span>À l'import, ce qui ne fait aucun doute se rapproche d'office ; le reste arrive « à traiter », avec ce que SkanFact propose.</span></li></ul></div>`;
           const sur2 = (q, fn) => { const b = $(q, rootModal); if (b) b.onclick = fn; };
           sur2('#rv-dabord', () => $('#rv-fichier', rootModal).click());
-          sur2('#rv-demander', () => fenDemanderCl(dossier, { piece: `Le relevé de banque ${deMois(trou[0])}` }, { hors: true, apres: async () => drawLivres(root, dossier) }));
+          sur2('#rv-demander', () => fenFichierReleve(dossier, { mois: trou[0], apres: async () => drawLivres(root, dossier) }));
           sur2('#rv-forcer', () => { forcer = true; montrer(); });
           return trou;
         };
@@ -2828,7 +2832,7 @@
   // on met à jour la donnée, puis le seul élément qui en dépend (`#sa-solde`). Redessiner la grille
   // à chaque caractère détruirait le champ sous le curseur — c'est le défaut de la 7.17.0, et il
   // rendait un champ littéralement impossible à remplir.
-  const saisieState = { dossierId: '', piece: null, focusApres: null, enAttente: {} };
+  const saisieState = { dossierId: '', piece: null, focusApres: null, versGrille: null, versBrouillard: null, enAttente: {} };
 
   // 10.12.0 (U-09) — une pièce COMMENCÉE et pas enregistrée. Elle vivait en mémoire, sans trace :
   // fermer la fenêtre l'effaçait sans une question, et ouvrir la saisie d'un AUTRE client la
@@ -3737,8 +3741,8 @@
     const e = x.sx.e, qui = prenomCl(dossier.contact);
     const L = controlesSx(dossier, x).filter(c => c[0] === 'ko' || c[0] === 'att');
     const quoi = L.length ? L.map(c => `${c[1].replace(/^./, m => m.toLowerCase())} (${c[2]})`).join(' ; ') : '';
-    fenDemanderCl(dossier, { titre: `Corriger ${e.piece || 'ton achat'} · ${nomTiersSx(e)}`, piece: `la correction de ${e.piece || 'ton achat'} (${nomTiersSx(e)})`, mois: x.mois,
-      texte: `Bonjour${qui ? ` ${qui}` : ''}, sur ton achat ${e.piece || ''} (${nomTiersSx(e)}, ${dtSx(ttcSx(e))} DT, du ${jjmm(e.date)}) : ${quoi ? `${quoi}. ` : ''}Peux-tu le corriger dans SkanFact ? L'écriture suivra.` }, { hors: true });
+    fenDemanderCl(dossier, { titre: `Corriger ${e.piece || 'son achat'} · ${nomTiersSx(e)}`, piece: `la correction de ${e.piece || 'votre achat'} (${nomTiersSx(e)})`, mois: x.mois,
+      texte: `Bonjour${qui ? ` ${qui}` : ''}, sur votre achat ${e.piece || ''} (${nomTiersSx(e)}, ${dtSx(ttcSx(e))} DT, du ${jjmm(e.date)}) : ${quoi ? `${quoi}. ` : ''}Pouvez-vous le corriger dans SkanFact ? L'écriture suivra.` }, { hors: true });
   }
 
   // (S2) La pièce au mauvais mois : la TVA d'une facture se déduit au mois de sa date (À VÉRIFIER). Ce que le geste change
@@ -3826,6 +3830,8 @@
     if (vj >= finDuMoisSx(m)) return { tout: false, clos: true, texte: `La période est validée jusqu'au ${fmtJour(vj)} : une écriture ${deMois(m)} ne s'y date plus. La grille s'ouvre au ${fmtJour(o)}, premier jour ouvert.` };
     return { tout: false, clos: false, texte: `La période est validée jusqu'au ${fmtJour(vj)} : une écriture ${deMois(m)} se date du ${fmtJour(o)} au plus tôt.` };
   };
+  // Les pièces à saisir arrivées ce mois-là ou après, dont le mois n'est que deviné : l'une d'elles est peut-être de ce mois.
+  const piecesDevineesSx = (P, m) => (P.items || []).filter(x => x.moisDevine && x.etat[1] === 'à saisir' && x.mois !== m && jourTunisCl(x.p.recueLe).slice(0, 7) >= m);
   function zoneSx(dossier, P) {
     if (!P.pret) return '<div class="sx-attente mu">Lecture des pièces du mois…</div>';
     const m = moisSx();
@@ -3846,6 +3852,10 @@
           <span>${esc(pl(traiteesM, 'pièce traitée', 'pièces traitées'))}${valideesM ? ` · ${esc(pl(valideesM, 'écriture validée', 'écritures validées'))}` : ''} · rien n'attend au brouillard.${avant ? ` ${esc(cap(moisLong(avant.m)))} n'est pas encore déposé : il se déclare d'abord.` : ''}</span></span>
           <span class="cp-gestes"><button type="button" class="btn btn-primary" id="sx-vers-declaration" data-mois="${esc(cible)}">Déclarer ${esc(moisLong(cible))}${avant ? ' d\'abord' : ''} <kbd>↵</kbd></button></span></div>`;
       }
+      // (revue du 23/12) Des pièces attendent, et personne n'a encore lu leur date : rangées au mois de leur arrivée, elles
+      // manquaient ici, et la page proposait de redemander à Sarra ce qu'elle venait d'envoyer.
+      const nD = m ? piecesDevineesSx(P, m).length : 0;
+      const titreVide = nD ? `${esc(pl(nD, 'pièce attend', 'pièces attendent'))}, ${nD > 1 ? 'leur' : 'son'} mois n'est pas encore connu` : 'aucune pièce à saisir pour l\'instant';
       // (1.217.0, maquette « savide ») Le mois vide : une carte au milieu de la page qu'il deviendra (grisée), le geste qui
       // la remplit (demander les pièces), et la grille derrière « Une écriture à la main ».
       if (videCacheSx(P)) {
@@ -3855,14 +3865,15 @@
         const b2 = n => `<span class="apx-b" style="width:${n}%"></span>`;
         return `<div class="bq-ecran sx-vide-p"><div class="apx"><div class="apx-f" aria-hidden="true"><div class="apx-pills">${'<span class="apx-b"></span>'.repeat(6)}</div>
           <div class="apx-2"><div class="apx-r apx-cad">${b2(30)}${[82, 64, 90, 58, 76, 70].map(b2).join('')}</div><div class="apx-r apx-cad">${[1, 2, 3, 4, 5].map(() => '<span class="apx-b" style="height:28px"></span>').join('')}</div></div></div>
-          <div class="apx-c" id="sx-vide"><span class="apx-ic">${CL_IC.ok}</span><b>${esc(cap(moisLong(m)))} : aucune pièce à saisir pour l'instant</b>
-            <p>${dossier.manual ? 'Ce dossier est tenu au cabinet : ses pièces se déposent dans son classeur, puis s\'ouvrent ici, en grand, face à leur fiche.' : `Quand ${esc(qui || 'le client')} photographie une facture ou un ticket dans SkanFact, la pièce arrive ici, en grand, face à sa fiche déjà remplie. Ses ventes et sa caisse arrivent seules au livre.`}${br ? ` ${esc(pl(br, 'écriture attend', 'écritures attendent'))} au brouillard.` : ''}</p>
-            ${dossier.manual ? '' : `<div class="cp-gestes"><button type="button" class="btn${fermeSx && fermeSx.clos ? '' : ' btn-primary'}" id="sx-demander-mois">Demander les pièces ${esc(deMois(m))}${qui ? ` ${esc(aQui(qui))}` : ''}</button></div>`}
+          <div class="apx-c" id="sx-vide"><span class="apx-ic${nD ? ' ambre' : ''}">${nD ? EC_IC.alerte : CL_IC.ok}</span><b>${esc(cap(moisLong(m)))} : ${titreVide}</b>
+            <p>${nD ? `${nD > 1 ? 'Elles sont rangées' : 'Elle est rangée'} au mois de ${nD > 1 ? 'leur' : 'son'} arrivée tant que personne n'a lu ${nD > 1 ? 'leur' : 'sa'} date. Regarde-${nD > 1 ? 'les' : 'la'} avant de redemander quoi que ce soit${qui ? ` ${esc(aQui(qui))}` : ' au client'}.` : dossier.manual ? 'Ce dossier est tenu au cabinet : ses pièces se déposent dans son classeur, puis s\'ouvrent ici, en grand, face à leur fiche.' : `Quand ${esc(qui || 'le client')} photographie une facture ou un ticket dans SkanFact, la pièce arrive ici, en grand, face à sa fiche déjà remplie. Ses ventes et sa caisse arrivent seules au livre.`}${br ? ` ${esc(pl(br, 'écriture attend', 'écritures attendent'))} au brouillard.` : ''}</p>
+            ${nD ? `<div class="cp-gestes"><button type="button" class="btn btn-primary" id="sx-voir-devinees">Voir ${nD > 1 ? `les ${nD} pièces` : 'la pièce'}</button></div>` : ''}
+            ${dossier.manual ? '' : `<div class="cp-gestes"><button type="button" class="btn${nD || (fermeSx && fermeSx.clos) ? '' : ' btn-primary'}" id="sx-demander-mois">Demander les pièces ${esc(deMois(m))}${qui ? ` ${esc(aQui(qui))}` : ''}</button></div>`}
             ${fermeSx ? `<p class="ambre" id="sx-vide-ferme">${esc(fermeSx.texte)}</p>` : ''}
             <div class="cp-gestes"><button type="button" class="btn${dossier.manual && !(fermeSx && fermeSx.clos) ? ' btn-primary' : ''}" id="sx-vide-main"${fermeSx && fermeSx.tout ? ` disabled title="${esc(fermeSx.texte)}"` : ''}>Une écriture à la main</button><button type="button" class="btn" id="sx-vide-km"${fermeSx && fermeSx.tout ? ` disabled title="${esc(fermeSx.texte)}"` : ''}>Au kilomètre</button></div>
             ${faites || brAv ? `<span class="apx-mini" id="sx-vide-av">${esc(cap(moisLong(av)))} : ${esc(pl(faites, 'pièce saisie', 'pièces saisies'))}${brAv ? ` · ${esc(pl(brAv, 'écriture attend', 'écritures attendent'))} au brouillard` : ''}</span>` : ''}</div></div></div>`;
       }
-      return `<div class="sx-vide" id="sx-vide"><span class="sx-vide-ic">${CL_IC.ok}</span><span class="txt"><b>${m ? `${esc(cap(moisLong(m)))} : aucune pièce à saisir pour l'instant` : `Aucune pièce à saisir en ${esc(livresState.annee)} pour l'instant`}</b>
+      return `<div class="sx-vide" id="sx-vide"><span class="sx-vide-ic">${CL_IC.ok}</span><span class="txt"><b>${m ? `${esc(cap(moisLong(m)))} : ${titreVide}` : `Aucune pièce à saisir en ${esc(livresState.annee)} pour l'instant`}</b>
         <span>${dossier.manual ? 'Ce dossier est tenu au cabinet : ses pièces se déposent dans son classeur, puis s\'ouvrent ici, face à leur fiche.' : `Quand ${esc(qui || 'le client')} envoie une facture ou un ticket, la pièce arrive ici, en grand, face à sa fiche déjà remplie.`}${br ? ` ${esc(pl(br, 'écriture attend', 'écritures attendent'))} au brouillard.` : ''}</span>
         ${m ? (() => { const av = moisAvantSx(m), faites = (P.items || []).filter(y => (y.p || y.doc) && y.mois === av && y.etat[2] === 'ordre' && y.etat[1] !== 'en double').length, brAv = auBrouillardSx(av);
           return `<small class="sx-vide-av" id="sx-vide-av">${faites || brAv ? `${esc(cap(moisLong(av)))} : ${esc(pl(faites, 'pièce traitée', 'pièces traitées'))}${brAv ? ` · ${esc(pl(brAv, 'écriture attend', 'écritures attendent'))} au brouillard` : ''}. ` : ''}${dossier.manual ? '' : 'Ses ventes et sa caisse, saisies dans SkanFact, arrivent seules au livre.'}</small>`; })() : ''}</span>
@@ -3886,9 +3897,19 @@
   // cours : le fournisseur et le TTC suffisent, la charge et la TVA se proposent d'après sa dernière pièce et la pièce se
   // solde seule. Un fournisseur sans pièce d'avant s'ouvre dans la grille (rien ne s'invente). La grille reste dessous.
   const jmSx = () => (sxState.jm = sxState.jm || { jour: '', four: '', ttc: '', piece: '' });
+  // (revue du 23/12) Le nom d'un fournisseur commencé : le SEUL que ce dossier connaisse et qui commence par ce qu'on a tapé, ou
+  // qui le contient. Deux qui répondent, aucun, ou moins de trois lettres : on garde ce qui est tapé, on ne devine pas.
+  // La fiche « Face à la pièce » (1.221.0) et la ligne « Au kilomètre » passent par ici.
+  const nomsFournisseursSx = () => [...new Set(ecrituresSx().filter(achatSx).map(nomTiersSx).filter(Boolean))];
+  function completerFournisseurSx(texte) {
+    const t = normSx(texte), connus = nomsFournisseursSx();
+    if (t.length < 3 || connus.some(n => normSx(n) === t)) return texte;
+    const deb = connus.filter(n => normSx(n).startsWith(t)), dans = connus.filter(n => normSx(n).includes(t));
+    return deb.length === 1 ? deb[0] : !deb.length && dans.length === 1 ? dans[0] : texte;
+  }
   function propositionJmSx(m) {
     const L = jmSx(), j = journalAchatsSx();
-    const four = String(L.four || '').trim(), h = habitudesSx(four);
+    const four = completerFournisseurSx(String(L.four || '').trim()), h = habitudesSx(four);
     const jour = /^\d{1,2}$/.test(String(L.jour).trim()) ? String(L.jour).trim().padStart(2, '0') : '';
     const date = jour ? `${m}-${jour}` : '';
     const f = { four, date, ttc: L.ttc, tva: h.n && h.taux !== 'mixte' ? h.taux : '', tvaAutre: '', compte: h.n ? h.compte : '', c40: (h.n && h.c40) || c401Sx(), journal: j, piece: L.piece || numeroSuivantSx(j), numero: '', devise: '' };
@@ -3932,10 +3953,12 @@
       return `<tr class="sx-jm-e"><td>${esc(String(e.date).slice(8, 10))}</td><td class="mono">${esc(e.piece || '—')}</td><td class="mono">${esc(l40.compte || '')}</td><td>${esc(nomTiersSx(e) || e.libelle || '')}${avoir ? ' <span class="mu">· avoir</span>' : ''}</td>${avoir ? colonnes(l40) : `<td></td><td class="r">${esc(dtSx(mtSx(l40.credit) || ttcSx(e)))}</td>`}<td>${just}</td></tr>${dessous}`;
     }).join('');
     const pr = propositionJmSx(m);
-    const fours = [...new Set(ecrituresSx().filter(achatSx).map(nomTiersSx).filter(Boolean))];
+    const fours = nomsFournisseursSx();
+    // Le nom que Tab va écrire se lit devant ce qui se propose, tant que la case n'en porte que le début.
+    const nomPr = pr.f.four && pr.f.four !== String(L.four || '').trim() ? `<b>${esc(pr.f.four)}</b> : ` : '';
     const prop = pr.h.n && pr.h.taux !== 'mixte' && pr.E.ttc > 0 ? `${esc(pr.f.compte)} ${esc(nomC(pr.f.compte))} ${esc(dtSx(pr.E.ht))}${pr.E.tva ? ` · TVA ${esc(String(pr.E.taux).replace('.', ','))} % ${esc(dtSx(pr.E.tva))}` : ' · sans TVA'} · ${esc(pr.f.c40)} ${esc(dtSx(pr.E.ttc))} <span class="sx-src hab">${SX_IC.rel} ${esc(commeSx(pr.h, pr.h.tousCompte && pr.h.tousTaux, 'pièce', 'pièces', true))}</span>`
-      : pr.h.taux === 'mixte' ? `<span class="mu">la charge ${esc(pr.h.compte)} ${esc(nomC(pr.h.compte))} se propose ; sa TVA s'écrit en lignes, un taux par ligne : sa dernière facture n'en a pas un seul</span>`
-      : pr.h.n ? `<span class="mu">la charge ${esc(pr.h.compte)} ${esc(nomC(pr.h.compte))} et ${pr.h.taux === 'sans' ? 'sans TVA' : `la TVA à ${esc(String(pr.h.taux).replace('.', ','))} %`} se proposent : le TTC suffit</span>` : '';
+      : pr.h.taux === 'mixte' ? `<span class="mu">${nomPr}la charge ${esc(pr.h.compte)} ${esc(nomC(pr.h.compte))} se propose ; sa TVA s'écrit en lignes, un taux par ligne : sa dernière facture n'en a pas un seul</span>`
+      : pr.h.n ? `<span class="mu">${nomPr}la charge ${esc(pr.h.compte)} ${esc(nomC(pr.h.compte))} et ${pr.h.taux === 'sans' ? 'sans TVA' : `la TVA à ${esc(String(pr.h.taux).replace('.', ','))} %`} se proposent : le TTC suffit</span>` : '';
     const equi = deb === cre;
     return `<section class="sx-jm" id="sx-jm" aria-label="Le journal du mois" data-arrondi-hote>
       <div class="sx-jm-t"><label class="sx-jm-sel">${svgBq(BQ_IC.chev, 12)}<select id="sx-jm-journal" aria-label="Le journal"><option value="${esc(j)}">${esc(j)} · Achats</option></select></label><label class="sx-jm-sel">${svgBq(BQ_IC.chev, 12)}<select id="sx-jm-mois" aria-label="Le mois">${MOIS_CD.map((n, i) => { const v = `${livresState.annee}-${String(i + 1).padStart(2, '0')}`; return `<option value="${v}"${v === m ? ' selected' : ''}>${esc(cap(moisLong(v)))} ${esc(String(livresState.annee))}</option>`; }).join('')}</select></label><span class="mu sx-jm-aide">Le compte du fournisseur et le TTC suffisent : la charge et la TVA se proposent d'après ses pièces d'avant, la pièce se solde seule.</span></div>
@@ -4295,6 +4318,8 @@
     for (const [id, km] of [['#sx-vide-main', false], ['#sx-vide-km', true]]) { const b = $(id, el); if (b) b.onclick = () => ouvrirVide(km); }
     const vd = $('#sx-vers-declaration', el);
     if (vd) { vd.onclick = () => { if (vd.dataset.mois) { declState.mois = vd.dataset.mois; if (vd.dataset.mois !== livresState.mois) { livresState.mois = vd.dataset.mois; livresState.mode = 'mois'; } } allerSousOnglet(root, dossier, 'declaration'); }; curseurAuBouton(vd); }
+    const vdv = $('#sx-voir-devinees', el);
+    if (vdv) vdv.onclick = () => { const y = piecesDevineesSx(P, moisSx())[0]; Object.assign(livresState, { mode: 'exercice', page: 1 }); Object.assign(sxState, { mode: 'face', sel: y ? y.k : '' }); drawLivres(root, dossier); };
     const dm = $('#sx-demander-mois', el);
     if (dm) dm.onclick = () => fenDemanderCl(dossier, { titre: `Les pièces ${deMois(moisSx())}`, piece: `les pièces ${deMois(moisSx())} (factures d'achat, tickets, relevé)`, mois: moisSx() }, { hors: true });
     $$('#sx-papier', el).forEach(z => { const y = P.liste.find(w => w.k === z.dataset.k); if (y) chargerPapierSx(dossier, y, z); });
@@ -4326,10 +4351,15 @@
       // et le total quitté à ce moment-là se met en forme (« 107 » → « 107,000 ») : il s'écrivait dans la ligne neuve, sous une
       // case vide à l'écran, et Entrée tapée avant le total enregistrait l'achat suivant au montant du précédent.
       const ligneJm = jmSx();
+      // (revue du 23/12) « lev » puis Tab (ou Entrée) écrit « Levures du Sahel » : Tab gardait « lev », la page n'y trouvait
+      // aucune pièce d'avant, et la facture suivante tombait dans la grille du dessous.
+      const cFour = $('#sx-jm-four', jm);
+      const poserFour = () => { const n = completerFournisseurSx(cFour.value.trim()); if (n !== cFour.value.trim()) { cFour.value = n; ligneJm.four = n; } };
+      if (cFour) cFour.addEventListener('change', () => { poserFour(); majJm(); });
       [['#sx-jm-jour', 'jour'], ['#sx-jm-piece', 'piece'], ['#sx-jm-four', 'four'], ['#sx-jm-ttc', 'ttc']].forEach(([id, k]) => {
         const c = $(id, jm); if (!c) return;
         c.addEventListener('input', () => { ligneJm[k] = c.value; if (!c.isConnected) return; c.removeAttribute('aria-invalid'); majJm(); signalerSaisies(); });
-        c.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); enregistrerJmSx(root, dossier); } });
+        c.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); poserFour(); enregistrerJmSx(root, dossier); } });
       });
       on('#sx-jm-lignes', () => jmEnLignesSx(root, dossier));
       on('#sx-jm-main', () => { sxState.grille = true; drawLivres(root, dossier); const c = $('#sa-date'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus(); } });
@@ -4359,12 +4389,8 @@
       // Minoterie du Cap Bon (la liste du navigateur ne se choisit qu'avec ↓) : le seul fournisseur connu qui commence par
       // ce qu'on a tapé, ou qui le contient, est celui qu'on voulait.
       if (four) four.addEventListener('change', () => {
-        const t = normSx(f.four), connus = [...new Set(ecrituresSx().filter(achatSx).map(nomTiersSx).filter(Boolean))];
-        if (t.length >= 3 && !connus.some(n => normSx(n) === t)) {
-          const deb = connus.filter(n => normSx(n).startsWith(t)), dans = connus.filter(n => normSx(n).includes(t));
-          const seul = deb.length === 1 ? deb[0] : !deb.length && dans.length === 1 ? dans[0] : '';
-          if (seul) { f.four = seul; four.value = seul; }
-        }
+        const n = completerFournisseurSx(f.four);
+        if (n !== f.four) { f.four = n; four.value = n; }
       });
       if (four) four.addEventListener('change', () => { const h = habitudesSx(f.four); if (h.n) { if (!f.compte) { f.compte = h.compte; f.compteSrc = 'hab'; } if (f.tva === '' && h.taux !== 'mixte') { f.tva = h.taux; f.tvaSrc = 'hab'; } } f.c40 = (h.n && h.c40) || '401';
         // (1.221.0) La date n'est que celle d'arrivée (« mets celle de la pièce ») : le curseur y va avant le total.
@@ -4446,10 +4472,10 @@
     on('#sx-lisible', async () => { try { await declasserSx(dossier, x); sxState.saisir.add(x.k); await apresSx(root, dossier, { k: '' }); sxState.sel = x.k; redessinerSx(dossier, true, '#sx-four'); } catch (err) { toast(plainError(err), 'error'); } });
     on('#sx-demander-date', () => {
       const e = x.sx.e, qui = prenomCl(dossier.contact);
-      fenDemanderCl(dossier, { titre: `La date de ${e.piece || 'ton achat'} · ${nomTiersSx(e)}`, piece: `la bonne date de ${e.piece || 'ton achat'} (${nomTiersSx(e)})`, mois: x.mois,
-        texte: `Bonjour${qui ? ` ${qui}` : ''}, ton achat ${e.piece || ''} (${nomTiersSx(e)}, ${dtSx(ttcSx(e))} DT) est daté du ${jjmm(e.date)}, mais la facture est du ${jjmm(x.lu.date)}. Peux-tu corriger sa date dans SkanFact ? Sa TVA compte au mois de la facture.` }, { hors: true, apres: async () => { await apresSx(root, dossier, x); } });
+      fenDemanderCl(dossier, { titre: `La date de ${e.piece || 'son achat'} · ${nomTiersSx(e)}`, piece: `la bonne date de ${e.piece || 'votre achat'} (${nomTiersSx(e)})`, mois: x.mois,
+        texte: `Bonjour${qui ? ` ${qui}` : ''}, votre achat ${e.piece || ''} (${nomTiersSx(e)}, ${dtSx(ttcSx(e))} DT) est daté du ${jjmm(e.date)}, mais la facture est du ${jjmm(x.lu.date)}. Pouvez-vous corriger sa date dans SkanFact ? Sa TVA compte au mois de la facture.` }, { hors: true, apres: async () => { await apresSx(root, dossier, x); } });
     });
-    on('#sx-demander', () => fenDemanderCl(dossier, { titre: `${courtSx(x)} · ${x.sx.e.piece || ''}`, texte: `Bonjour${prenomCl(dossier.contact) ? ` ${prenomCl(dossier.contact)}` : ''}, sur ton achat ${x.sx.e.piece || ''} (${nomTiersSx(x.sx.e)}, ${dtSx(ttcSx(x.sx.e))} DT), j'ai une question : `, mois: x.mois }, { hors: true }));
+    on('#sx-demander', () => fenDemanderCl(dossier, { titre: `${courtSx(x)} · ${x.sx.e.piece || ''}`, texte: `Bonjour${prenomCl(dossier.contact) ? ` ${prenomCl(dossier.contact)}` : ''}, sur votre achat ${x.sx.e.piece || ''} (${nomTiersSx(x.sx.e)}, ${dtSx(ttcSx(x.sx.e))} DT), j'ai une question : `, mois: x.mois }, { hors: true }));
     on('#sx-conf-oui', () => confianceSxPoser(root, dossier, nomTiersSx(x.sx.e), true));
     on('#sx-conf-non', () => confianceSxPoser(root, dossier, nomTiersSx(x.sx.e), false));
   }
@@ -4495,6 +4521,13 @@
     if (b) { e.preventDefault(); b.click(); }
   }
   document.addEventListener('keydown', clavierSx);
+  // Un geste qui mène au brouillard d'un mois attend-il encore d'y arriver ? Il a fini quand les pièces sont lues.
+  function versBrouillardSx(dossier) {
+    const v = saisieState.versBrouillard;
+    if (!v || v.id !== dossier.id) return false;
+    if (v.jusqua < Date.now() || piecesSx(dossier).pret) saisieState.versBrouillard = null;
+    return v.jusqua >= Date.now();
+  }
   // Redessiner la seule zone des pièces (la grille et ce qu'on y tape ne bougent pas) : à l'arrivée des pièces, ou d'un clic.
   function redessinerSx(dossier, force, focus) {
     const zone = $('#sx-zone');
@@ -4523,6 +4556,7 @@
     // (1.211.0) La grille suit le mode, même dessinée pendant que les pièces se relisaient (elle restait visible sous la fiche).
     const grille = $('.sx-km'); if (grille) grille.hidden = !!(P.pret && P.liste.length && sxState.mode === 'face') || grilleCacheeSx(P);
     const cote = $('#sx-km-d'); if (cote) cote.innerHTML = cotePieceSx(dossier, P);
+    if (versBrouillardSx(dossier)) { pageFocus = 'sa-brouillard'; focaliser(document); }
     brancherSx(document.getElementById('c-livres') || document, document, dossier);
     // (1.342.0) Le curseur amené sur un champ déjà rempli (la date d'arrivée « à remplacer par celle de la pièce ») le
     // SÉLECTIONNE : la frappe remplace (9.4.5). Il se posait au début, et « 24/09/2026 » donnait « 24/09/202631/10/2026 ».
@@ -4579,9 +4613,27 @@
     const mBl = livresState.mode === 'mois' && livresState.mois && !sxState.blTout ? livresState.mois : '';
     const brVus = mBl ? brouillards.filter(e => String(e.date || '').slice(0, 7) === mBl) : brouillards;
     const pagerBrouillard = pagerBar(brVus.length, s, 'pièce');
-    const brouillardsPage = paginate(brVus, s);
+    // (23/12/2026, CAB-24) Le tri d'un titre porte sur tout ce que la liste annonce, puis elle se coupe en pages. Un autre
+    // dossier repart de l'ordre des dates.
+    const triBl = (sxState.dossier === dossier.id && sxState.triBl) || TRI_BL, colsB = colsBl(dossier);
+    const brouillardsPage = paginate(trierPar(brVus, triBl, colsB), s);
     // (1.210.0) Les pièces du mois, face à leur fiche : la grille reste dessous, cachée, pour « Au kilomètre » et « En lignes ».
-    if (sxState.dossier !== dossier.id) { Object.assign(sxState, { ...ligneJmDe(dossier.id), dossier: dossier.id, sel: '', mode: '', zoom: 1, rot: 0, dessin: '' }); sxState.fiches.clear(); sxState.saisir.clear(); }
+    if (sxState.dossier !== dossier.id) { Object.assign(sxState, { ...ligneJmDe(dossier.id), dossier: dossier.id, sel: '', mode: '', zoom: 1, rot: 0, dessin: '', triBl: null }); sxState.fiches.clear(); sxState.saisir.clear(); }
+    // (revue du 23/12) « Créer, Écriture » : la grille, comme « Une écriture » de cette page, le curseur dans « Pièce ». Demandée
+    // d'une autre page, elle s'ouvre au premier dessin d'ici ; les pièces du client, lues après, ne prennent plus sa place.
+    const vg = saisieState.versGrille && saisieState.versGrille.id === dossier.id ? saisieState.versGrille : null;
+    if (vg) {
+      if (vg.jusqua > Date.now()) {
+        // « Saisir novembre » : ses pièces d'abord s'il y en a, face à leur fiche ; sinon la grille, datée de novembre, au
+        // lieu de la carte du mois vide.
+        if (vg.mois) { sxState.mainVide = vg.mois; if (!pieceEnCours(p) && !p.depuisClasseur) p.date = dateDuMoisSx(vg.mois); } else montrerLaGrille();
+        saisieState.focusApres = { champ: '#sa-piece', jusqua: Date.now() + 2000 };
+      }
+      saisieState.versGrille = null;
+    }
+    // « Voir les 10 au brouillard » : la page descend à ses écritures, encore une fois quand les pièces du client sont lues
+    // (elles prennent leur place au-dessus, et repoussaient le brouillard sous le bas de l'écran).
+    if (versBrouillardSx(dossier)) pageFocus = 'sa-brouillard';
     const P = piecesSx(dossier);
     sxState.dernier = P;
     const faceVoulue = !!(sxState.modeVoulu && sxState.modeVoulu.mode === 'face' && sxState.modeVoulu.piece === p);
@@ -4679,8 +4731,7 @@
         ${(a => a.length === 1 ? `<p class="muted small" id="sa-attend">L'écriture ${esc(a[0].piece || '')} du journal ${esc(a[0].journal)} est datée du ${esc(fmtJour(a[0].date))} : elle se valide à partir de ce jour-là.</p>`
     : a.length ? `<p class="muted small" id="sa-attend">${a.length} pièces sont datées après aujourd'hui : chacune se valide à partir de sa date.</p>` : '')(brouillards.filter(e => String(e.date || '') > K.today()))}
         <div class="scroll-x"><table class="list compact sx-bl"><thead><tr>
-          <th class="nw">Date</th><th>Journal</th><th class="nw">Pièce</th><th>Libellé</th><th class="nw c">Par</th>
-          <th class="r nw">Montant</th><th></th></tr></thead>
+          ${Object.keys(colsB).map(k => titreTri(k, triBl, colsB, { date: 'nw', piece: 'nw', par: 'nw c', montant: 'r nw' }[k])).join('')}<th></th></tr></thead>
         <tbody>${brouillardsPage.map(e => {
           const t = KC.soldeDeLignes(e.lignes);
           return `<tr data-br="${esc(e.id)}" class="br-ligne">
@@ -4689,7 +4740,7 @@
               /* (1.215.0, la maquette) Plus de colonne « État » qui dit « équilibrée » sur chaque ligne : seul ce qui ne va pas se dit, sous le libellé. */
               e.attente ? (e.refus ? `<small class="err-inline sa-refusee" title="${esc(e.refus)}">refusée : ${esc(e.refus)}</small>` : ' <span class="badge sa-attente">attend le réseau</span>')
               : t.equilibre ? '' : `<small class="err-inline sx-bl-ecart">écart ${esc(montant(t.ecart))}</small>`}</td>
-            <td class="c">${(q => `<span class="sx-par" title="${esc(q)}${ancienSx(e.auteur) ? ' (a quitté le cabinet)' : ''}">${esc(q === 'le cabinet' ? initialesDe((S.cabinet && S.cabinet.name) || 'Cabinet') : q === 'reprise' ? 'AN' : initialesDe(q))}<span class="sr">${esc(q)}</span></span>`)(e.source === 'skanfact' && !dossier.manual ? (prenomCl(dossier.contact) || 'le client') : e.source === 'an' ? 'reprise' : collabNomSx(e.auteur) || 'le cabinet')}</td>
+            <td class="c">${(q => `<span class="sx-par" title="${esc(q)}${ancienSx(e.auteur) ? ' (a quitté le cabinet)' : ''}">${esc(q === 'le cabinet' ? initialesDe((S.cabinet && S.cabinet.name) || 'Cabinet') : q === 'reprise' ? 'AN' : initialesDe(q))}<span class="sr">${esc(q)}</span></span>`)(colsB.par.val(e))}</td>
             <td class="r nw">${esc(montant(t.debit))}</td>
             <td class="actions row-actions">${RowMenu.bouton('B:' + e.id, '⋯', 'sx-bl-plus').replace('<button ', `<button aria-label="Plus de gestes pour ${esc(e.piece || 'cette écriture')}" `)}</td></tr>`;
         }).join('')}</tbody></table></div>${pagerBrouillard}</div>`
@@ -4705,6 +4756,17 @@
   // (1.221.0) L'imputation qui SOLDE le 471 d'après la réponse du client (« Imputation : … », 1.180.0) n'y attend rien :
   // elle ne se décrit pas comme une écriture qui reste au compte d'attente.
   const attenteBl = e => !/^Imputation\b/.test(String(e.libelle || '')) && (e.lignes || []).some(l => litRoleCl(livresState.livre, 'attente')(l.compte) && (Number(l.debit) || Number(l.credit)));
+  // Les colonnes du brouillard qui trient, et son ordre de départ : celui des dates. « Par » dit qui l'a saisie : le client, le
+  // cabinet, la reprise.
+  const TRI_BL = { cle: 'date', sens: 'asc' };
+  const colsBl = dossier => ({
+    date: { titre: 'Date', val: e => String(e.date || '') },
+    journal: { titre: 'Journal', asc: true, val: e => e.journal },
+    piece: { titre: 'Pièce', asc: true, val: e => e.piece },
+    libelle: { titre: 'Libellé', asc: true, val: e => e.libelle },
+    par: { titre: 'Par', par: 'personne qui l\'a saisie', asc: true, val: e => (e.source === 'skanfact' && !dossier.manual ? (prenomCl(dossier.contact) || 'le client') : e.source === 'an' ? 'reprise' : collabNomSx(e.auteur) || 'le cabinet') },
+    montant: { titre: 'Montant', val: e => KC.soldeDeLignes(e.lignes).debit }
+  });
   // Les périmètres qu'un lot peut valider, déduits du brouillard : par journal, puis par mois.
   function lotsDuBrouillard(brouillards) {
     const parJ = {}, parM = {};
@@ -4788,16 +4850,25 @@
       // (CABSAISIE-15) Un geste qui amène une ligne précise (« Dire ce que c'est… ») y pose le curseur, le temps d'arriver.
       const vise = saisieState.focusApres && saisieState.focusApres.jusqua > Date.now() ? saisieState.focusApres : null;
       if (!vise) saisieState.focusApres = null;
+      if (vise && vise.champ) { const c = $(vise.champ, el), a = document.activeElement; if (c && !(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) && !document.querySelector('#modal-root .modal')) c.focus({ preventScroll: true }); return; }
       if (vise) { const c = $(`#sa-lignes tr[data-i="${vise.i}"] input[data-k="${vise.k}"]`, el); if (c) { c.scrollIntoView({ block: 'center' }); c.focus(); if (c.select) c.select(); return; } }
       const libre = !document.activeElement || document.activeElement === document.body;
       if (libre && matchMedia('(hover: hover) and (pointer: fine)').matches && !document.querySelector('#modal-root .modal')) {
         // (plateforme) 1.100.0 — sans défiler : arrivée au brouillard (« Voir le brouillard »), la page remontait à la
         // grille sous l'effet de ce focus ; ouverte normalement, elle est déjà en haut, où est « Pièce ».
-        const pc = $('#sa-piece', el); if (pc) pc.focus({ preventScroll: true });
+        // (revue du 23/12) « Au kilomètre » cache la grille : le curseur visait sa case « Pièce », donc rien, et il fallait 25 Tab
+        // pour atteindre la première case. Il va au jour de la ligne en cours. La grille, elle, garde le sien : « Pièce ».
+        const grille = $('#sa-piece', el), jour = $('#sx-jm-jour', el);
+        const pc = grille && !grille.closest('[hidden]') ? grille : jour || grille;
+        if (pc) pc.focus({ preventScroll: true });
       }
     });
+    // (revue du 23/12) Un clic sur une ligne du brouillard montre l'écriture entière, comme au livre-journal : on la relit avant de
+    // la valider, sans quitter la liste. La ligne ne répondait pas, et le menu envoyait ailleurs les pièces du client.
+    $$('.sx-bl tr[data-br]', el).forEach(tr => { tr.onclick = ev => { if (!ev.target.closest('button, a, input, .row-actions') && !String(getSelection())) voirEcriture(ecritureDuLivre(s.livre, tr.dataset.br)); }; });
     // La pagination du brouillard : la pièce en cours vit dans `saisieState`, le redessin la garde.
     bindPager(el, () => drawLivres(root, dossier), s);
+    const zBl = $('.sx-bl', el); if (zBl) brancherTri(zBl, cle => { sxState.triBl = basculerTri(sxState.triBl || TRI_BL, cle, colsBl(dossier)); s.page = 1; drawLivres(root, dossier); });
     const p = saisieState.piece;
     const corps = $('#sa-lignes', el);
     const t = touchesSaisie();
@@ -5366,6 +5437,14 @@
   // leur fiche, un mois vide montre sa carte « Une écriture à la main » — la grille restait cachée dessous, et la pièce
   // reprise y tombait sans que rien ne s'affiche.
   const montrerLaGrille = () => { sxState.mode = 'km'; sxState.grille = true; sxState.mainVide = moisSx(); };
+  // « Une écriture », depuis n'importe quelle page. Dans la comptabilité de ce dossier, c'est le bouton de la page : il dit
+  // aussi pourquoi quand l'exercice est clos ou sans livre. Ailleurs, la saisie s'ouvre et la grille se montre en arrivant.
+  function uneEcriture(dossierId) {
+    const ici = /^#\/dossier\/([^/]+)\/comptabilite/.exec(location.hash), b = ici && decodeURIComponent(ici[1]) === dossierId ? $('#cp-ecrire') : null;
+    if (b) { b.click(); const c = $('#sa-piece'); if (c && (document.activeElement || {}).id === 'sa-date') c.focus({ preventScroll: true }); return; }
+    saisieState.versGrille = { id: dossierId, jusqua: Date.now() + 15_000 };
+    location.hash = `#/dossier/${encodeURIComponent(dossierId)}/comptabilite/saisie`;
+  }
   function direCeQueCest(root, dossier, e) {
     if (saisieState.dossierId && saisieState.dossierId !== dossier.id && pieceEnCours(saisieState.piece)) saisieState.enAttente[saisieState.dossierId] = saisieState.piece;
     const p = pieceDepuis(e);
@@ -5865,7 +5944,7 @@
        <tbody>${(e.lignes || []).map(l => `<tr><td class="nw">${esc(l.compte)}</td><td>${esc(nom(l.compte, l.tiers) || '')}</td><td>${esc(l.tiers || '')}</td><td>${esc(l.libelle || e.libelle || '')}</td>
          <td class="r nw">${l.debit ? esc(montant(l.debit)) : ''}</td><td class="r nw">${l.credit ? esc(montant(l.credit)) : ''}</td><td class="nw muted">${esc(l.lettre || '')}</td></tr>`).join('')}</tbody>
        <tfoot><tr><td colspan="4"><strong>${pl((e.lignes || []).length, 'ligne')}</strong></td><td class="r nw"><strong>${esc(montant(t.debit))}</strong></td><td class="r nw"><strong>${esc(montant(t.credit))}</strong></td><td></td></tr></tfoot></table></div>
-       <p class="small muted" id="ve-justif" data-ecr="${esc(e.id)}"><span>${justif} </span>Pour la valider, la contre-passer ou y joindre un fichier : le bouton « Actions » de sa ligne.</p>`);
+       <p class="small muted" id="ve-justif" data-ecr="${esc(e.id)}"><span>${justif} </span>Pour la valider, la contre-passer ou y joindre un fichier : le bouton ${livresState.onglet === 'saisie' ? '« ⋯ » au bout' : '« Actions »'} de sa ligne.</p>`);
   }
 
   function actionsEcriture(root, dossier, e) {
@@ -5873,19 +5952,13 @@
     // l'ouvrait déjà, sans que rien ne le dise. Une écriture du client validée n'avait que « Joindre un justificatif… »,
     // et le menu à une action devenait le bouton « Justificatif… » au milieu d'une colonne d'« Actions » (7.29.0) — et la
     // fenêtre de l'écriture renvoie au bouton « Actions » de sa ligne.
-    // Au brouillard de la saisie, une pièce venue de SkanFact a déjà son « Voir ses lignes » (au livre-journal) : pas deux fois.
-    const voirLignes = e.statut === 'brouillard' && e.source === 'skanfact' && livresState.onglet === 'saisie';
-    const a = voirLignes ? [] : [{ icon: 'loupe', label: 'Voir l\'écriture entière', hint: 'Toutes ses lignes, leurs comptes et le total', run: () => voirEcriture(e) }];
+    // (revue du 23/12) Au brouillard aussi, et pour une pièce du client : son geste à elle quittait la liste pour le livre-journal.
+    const a = [{ icon: 'loupe', label: 'Voir l\'écriture entière', hint: 'Toutes ses lignes, leurs comptes et le total', run: () => voirEcriture(e) }];
     // Le geste qui DÉTRUIT vit tout en bas, après un trait (7.29.0). Vu au test humain (10.12.0) :
     // posé au milieu, « Supprimer ce brouillard » était la ligne juste au-dessus de « Joindre un
     // justificatif… » — un clic qui glisse d'une ligne efface une pièce au lieu d'y joindre un scan.
     let detruire = null;
     if (e.statut === 'brouillard') {
-      // (plateforme) 1.100.0 — une pièce venue de SkanFact ne se reprend pas dans la grille : ses lignes se lisent au
-      // livre-journal, le brouillard compté et cherché sur sa pièce. Le geste vient avant « Valider » : on regarde, puis on
-      // valide. Depuis le brouillard de la saisie seulement : au livre-journal, ses lignes sont déjà sous les yeux.
-      if (voirLignes) a.push({ icon: 'loupe', label: 'Voir ses lignes', hint: 'Au livre-journal, avant de la valider',
-        run: () => { const s = livresState; s.brouillard = true; s.q = e.piece || ''; s.journal = ''; s.page = 1; allerSousOnglet(root, dossier, 'journal'); } });
       a.push({ icon: 'oui', label: 'Valider cette écriture', hint: 'Elle prend son numéro et ne se modifiera plus',
         run: () => validerEcriture(root, dossier, e) });
       // (1.388.82, CE-09) Un rôle qui ne valide pas ne se voit pas proposer de valider : la fenêtre « Valider cette écriture ? »
@@ -5914,7 +5987,7 @@
             ecritureId: e.id, periode: String(e.date).slice(0, 7), piece: e.piece || '', montant: total, attendu: 'confirmation',
             titre: `${e.journal || ''} ${e.piece || '(sans pièce)'}`.trim(), sous: `${fmtJour(e.date)} · ${e.libelle || ''}${total ? ` · ${money(total)}` : ''}`,
             objet: `Règlement en double ? ${e.piece || e.libelle || ''} du ${fmtJour(e.date)}`.slice(0, 200),
-            texte: `Le règlement ${e.piece ? `de ${e.piece} ` : ''}du ${fmtJour(e.date)}${total ? `, de ${money(total)},` : ''} est déjà à mon livre : je l'ai rapproché au relevé de banque. Si c'est bien le même argent, ouvre la facture, « Modifier ce paiement », et coche « C'est ce règlement-là, déjà au livre ». Il soldera toujours ta facture, et je ne le compterai plus deux fois.`,
+            texte: `Le règlement ${e.piece ? `de ${e.piece} ` : ''}du ${fmtJour(e.date)}${total ? `, de ${money(total)},` : ''} est déjà à mon livre : je l'ai rapproché au relevé de banque. Si c'est bien le même argent, ouvrez la facture, « Modifier ce paiement », et cochez « C'est ce règlement-là, déjà au livre ». Il soldera toujours votre facture, et je ne le compterai plus deux fois.`,
             apres: () => drawLivres(root, dossier)
           }) });
       }
@@ -5957,7 +6030,7 @@
           const prenom = prenomCl(dossier.contact);
           const piece = `Le justificatif de l'achat ${e.piece || e.libelle || ''} du ${fmtJour(e.date)}${tiers ? ` (${tiers})` : ''}`.replace(/\s+/g, ' ');
           fenDemanderCl(dossier, { piece, mois: String(e.date).slice(0, 7),
-            texte: `Bonjour${prenom ? ` ${prenom}` : ''}, l'achat ${e.piece || e.libelle || ''} du ${fmtJour(e.date)}${tiers ? ` (${tiers})` : ''} est enregistré sans sa facture. Peux-tu m'en envoyer une photo ici ? Merci.`.replace(/ {2,}/g, ' ') },
+            texte: `Bonjour${prenom ? ` ${prenom}` : ''}, l'achat ${e.piece || e.libelle || ''} du ${fmtJour(e.date)}${tiers ? ` (${tiers})` : ''} est enregistré sans sa facture. Pouvez-vous m'en envoyer une photo ici ? Merci.`.replace(/ {2,}/g, ' ') },
           { hors: true, apres: async () => {} });
         } });
     }
@@ -6892,7 +6965,8 @@
   }
 
   // ---------- relances ----------
-  function drawRelances(view) {
+  const drawRelances = view => chezQui(relState.qui, () => pageRelances(view));
+  function pageRelances(view) {
     const toutes = lignesRelances();
     // La sélection venue d'une échéance. On la compare sur le NOM, parce que c'est ce que
     // `ligneEcheance` retient — et on garde ce qui reste à relancer : un client qui a envoyé son
@@ -6903,7 +6977,7 @@
     // laisse tomber au lieu de relancer quelqu'un qui n'a plus rien à envoyer.
     relState.coches = new Set([...relState.coches].filter(id => rows.some(r => r.id === id)));
     const coches = rows.filter(r => relState.coches.has(r.id));
-    const rel = K.relanceDue(S);
+    const rel = K.relanceDue({ ...S, dossiers: mesDossiers() });
     // « Personne à relancer : tous tes dossiers sont à jour » félicitait un cabinet qui n'a AUCUN
     // dossier. C'est la règle de la 7.0.0 — avant d'écrire une phrase rassurante, vérifier que
     // l'univers concerné est non vide — et c'était la seule des trois pages qui ne l'appliquait pas :
@@ -6966,7 +7040,7 @@
       <div class="page-head"><div><h1>Relances ${info('r.page')}</h1>${phraseRel ? `<p class="muted" id="rl-phrase">${esc(phraseRel)}</p>` : ''}</div>
         ${groupeVisible || demandeMoisPossible() ? `<div class="actions">${demandeMoisPossible() ? `<button class="btn" id="rl-mois">${esc(nomDemandeMois(dernierMoisFini()))}…</button>` : ''}${groupeVisible ? `<button class="btn btn-primary" id="group">${
   coches.length ? `Relancer ${pl(coches.length, 'client')} coché${coches.length > 1 ? 's' : ''}`
-    : candidats.length === rows.length && !filtre ? 'Relancer tout le monde' : `Relancer ${pl(candidats.length, 'client')}`}</button>${info('r.group')}` : ''}</div>` : ''}</div>
+    : candidats.length === rows.length && !filtre && !relState.qui ? 'Relancer tout le monde' : `Relancer ${pl(candidats.length, 'client')}`}</button>${info('r.group')}` : ''}</div>` : ''}</div>
       ${filtre ? `<div class="banner"><span><strong>${pl(rows.length, 'client')}</strong> sur ${toutes.length}${
   relState.depuis ? ` — ceux qu'il te manque pour « ${esc(relState.depuis)} »` : ''}.</span>
         <button class="btn btn-sm" id="rl-tout">Voir tout le monde</button></div>` : ''}
@@ -7003,6 +7077,7 @@
     $$('[data-rel]', view).forEach(b => { b.onclick = e => { e.stopPropagation(); const r = findRow(b.dataset.rel); if (r) writeRelance(r); }; });
     $$('[data-rl-pieces]', view).forEach(b => { b.onclick = e => { e.stopPropagation(); location.hash = `#/pieces/${encodeURIComponent(b.dataset.rlPieces)}`; }; });
     $$('[data-portee-page]', view).forEach(b => { b.onclick = () => { prefs.set('portee', b.dataset.porteePage); relState.coches.clear(); render(); }; });
+    const qt = $('[data-qui-tous]', view); if (qt) qt.onclick = () => { relState.qui = ''; relState.coches.clear(); relState.pg.page = 1; render(); };
     const appeler = async (r) => {
       try { await api.tel({ number: r.phone }); await recordRelance(r, 'tel'); render(); }
       catch (e) { toast(plainError(e), 'error'); }
@@ -7053,16 +7128,18 @@
   function writeRelance(row, onDone) {
     const D = (S.dossiers || []).find(x => x.id === row.id);
     if (!D) { if (onDone) onDone(); return; }
-    fenEcrire(D, { mois: (row.missingMonths || []).slice(), ...(onDone ? { onDone } : {}) });
+    fenEcrire(D, { mois: (row.missingMonths || []).slice(), ...(onDone ? { onDone } : {}), rang: row.rang || '' });
   }
 
   // Douze retardataires ne doivent pas coûter douze allers-retours dans la liste.
   function groupRelance(rows) {
+    const total = rows.length;
     const next = () => {
       const r = rows.shift();
       if (!r) { render(); return toast('Tournée de relances terminée.'); }
       const fresh = K.dossierList(S).find(x => x.id === r.id) || r;
-      writeRelance(fresh, next);
+      // (revue du 23/12) Une fenêtre après l'autre, sans dire combien il en reste : « 2 sur 4 » en tête.
+      writeRelance({ ...fresh, rang: total > 1 ? `${total - rows.length} sur ${total}` : '' }, next);
     };
     next();
   }
@@ -7148,7 +7225,7 @@
   // déposées repliées), à droite celle qu'on ouvre, dossier par dossier : où il en est, son montant, SON geste. Les
   // états viennent de K.echeances (le même calcul que le chiffre de la barre) et de ce que le serveur sait de chaque
   // déclaration (préparée, déposée, payée, son montant).
-  const echState = { sel: '', filtre: 'tout', deposees: false, menu: '', ouverte: false, vue: 'liste', moisCal: '', q: '', replie: true };
+  const echState = { qui: '', sel: '', filtre: 'tout', deposees: false, menu: '', ouverte: false, vue: 'liste', moisCal: '', q: '', replie: true };
   const EC_IC = {
     coche: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
     chev: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
@@ -7289,7 +7366,8 @@
     if (x) Object.assign(echState, { sel: x.cle, filtre: 'tout', menu: '', ouverte: true, q: '', viseD: d.id, viseScroll: true });
     vers('#/echeances');
   }
-  function drawEcheances(view) {
+  const drawEcheances = view => chezQui(echState.qui, () => pageEcheances(view));
+  function pageEcheances(view) {
     const st = echState;
     const liste = echeancesConnues();
     // Chargement : rien n'est encore lu du serveur ; la page se dessine en squelette, sans rien affirmer.
@@ -7450,6 +7528,7 @@
     if (cq) cq.oninput = () => { st.q = cq.value; redessiner(); const c = $('#ec-q', view); c.focus(); c.setSelectionRange(c.value.length, c.value.length); };
     $$('[data-ec-menu]', view).forEach(b => { b.onclick = ev => { ev.stopPropagation(); st.menu = st.menu === b.dataset.ecMenu ? '' : b.dataset.ecMenu; redessiner(); }; });
     $$('[data-portee-page]', view).forEach(b => { b.onclick = () => { prefs.set('portee', b.dataset.porteePage); render(); }; });
+    const qt = $('[data-qui-tous]', view); if (qt) qt.onclick = () => { st.qui = ''; st.sel = ''; redessiner(); };
     const dossierDe = id => (S.dossiers || []).find(d => d.id === id);
     const annee = e.mois[e.mois.length - 1].slice(0, 4);
     const aller = (id, chemin) => { prefs.set('dossierOuvert', id); location.hash = `#/dossier/${encodeURIComponent(id)}/${chemin}`; };
@@ -7667,7 +7746,7 @@
     };
     const BOUTON = { fil: 'Envoyer dans sa conversation', whatsapp: 'Ouvrir WhatsApp', mail: 'Ouvrir ma messagerie e-mail', copier: 'Copier le texte' };
     let passer = false; // (X-1) « Passer » continue la tournée ; Échap ou un clic à côté l'arrêtent.
-    modal(`<h2>${esc(o.titre || (mois.length ? `Relancer ${D.name}` : `Écrire à ${D.name}`))}</h2><p class="muted pc-m-sous">Choisis par où il part, relis le message, change ce que tu veux.</p>
+    modal(`<h2>${esc(o.titre || (mois.length ? `Relancer ${D.name}` : `Écrire à ${D.name}`))}${o.rang ? ` <span class="ec-rang">${esc(o.rang)}</span>` : ''}</h2><p class="muted pc-m-sous">Choisis par où il part, relis le message, change ce que tu veux.</p>
       <div class="field"><span class="ec-lab">Par où</span><div class="pc-chips ec-par" role="group" aria-label="Par où">${CHEMINS.map(([k, t, s]) => `<button type="button" data-ec-par="${k}" aria-pressed="${k === par}"${k === 'fil' && !relie ? ' disabled' : ''}><b>${t}</b><small>${s}</small></button>`).join('')}</div></div>
       <label class="field" id="ec-mail-l"${par === 'mail' ? '' : ' hidden'}><span>Adresse e-mail</span><input type="email" id="ec-mail" value="${esc(D.email || '')}" placeholder="adresse@client.tn"></label>
       ${attendus.length ? `<div class="field" id="ec-att-l"${par === 'fil' ? '' : ' hidden'}><span>Ce qu'on attend</span><span class="ec-dems">${attendus.map((t, i) => `<label><input type="checkbox" data-ec-att="${i}"${i === 0 ? ' checked' : ''}> ${esc(t)}</label>`).join('')}</span></div>
@@ -8145,6 +8224,155 @@
     };
   }
 
+  // ---------------------------------------------------------------- la page Équipe (23/12/2026)
+  //
+  // Qui tient quel dossier : une colonne par personne, ses dossiers le plus pressé d'abord, et ce qui attend la validation de
+  // l'associé. Un dossier se confie par « Confier à… » (le menu de Tous les dossiers) ou en le glissant sur une personne ; les
+  // deux disent d'avance ce que cela change pour chacun. Les nombres sortent de la lecture du Tableau de bord (`lignesTb`).
+  // La page montre des dossiers : jamais une note, un temps ni un classement par personne (Skander, 23/12/2026).
+  const eqState = { confier: '', glisse: '', tout: new Set() };
+  const EQ_MONTRE = 8;
+  // Les écritures au brouillard de ses mois finis, et ces mois : ce qui attend une validation.
+  const brouillardEq = x => [...x.mois.values()].reduce((n, c) => n + (c.brouillards || 0), 0);
+  const moisBrouillardEq = x => [...x.mois.values()].filter(c => c.brouillards).map(c => c.mois).sort();
+  const piecesEq = x => comptesBarre.piecesParDossier.get(x.d.id) || 0;
+  const depuisEq = x => (x.retard.length ? x.retard.map(m => dueTb(x.d, m)).sort()[0] : '');
+  // Le plus pressé : la date passée depuis le plus longtemps, puis le plus de mois en retard, puis le plus d'attente.
+  const presseEq = (a, b) => (depuisEq(a) || '9999').localeCompare(depuisEq(b) || '9999') || b.retard.length - a.retard.length
+    || (brouillardEq(b) + piecesEq(b)) - (brouillardEq(a) + piecesEq(a)) || a.d.name.localeCompare(b.d.name, 'fr');
+  const suitEq = (L, id) => L.filter(x => (x.eq.suit || {}).id === id);
+  const retardEq = l => l.reduce((n, x) => n + x.retard.length, 0);
+  // Ce que confier `x` à `c` change : ce qu'elle suivra, ce que quitte la personne d'avant, et qui validera ses brouillards.
+  function effetEq(L, x, c) {
+    const anc = x.eq.suit, n = x.retard.length, br = brouillardEq(x);
+    const deC = suitEq(L, c.id), deA = anc ? suitEq(L, anc.id) : [];
+    const avant = quiValideDe(x.d), apres = quiValideDe({ ...x.d, droits: droitsConfies(x.d, c) });
+    const change = n ? [retardEq(deC), retardEq(deC) + n, retardEq(deA), retardEq(deA) - n] : [deC.length, deC.length + 1, deA.length, deA.length - 1];
+    const quoi = n ? ' mois en retard' : change[1] > 1 ? ' dossiers' : ' dossier';
+    return { change, quoi, valide: br && avant && apres && avant.id !== apres.id ? `${pl(br, 'écriture')} au brouillard ${br > 1 ? 'attendront' : 'attendra'} ${prenomDe(apres)}` : '',
+      phrase: `${prenomDe(c)} passe de ${change[0]} à ${change[1]}${quoi}${anc ? `, ${prenomDe(anc)} de ${change[2]} à ${change[3]}` : ''}` };
+  }
+  async function drawEquipe(view) {
+    if (!prodState.lignes && !prodState.erreur) {
+      pageEquipe(view, 'chargement');
+      await lireProduction();
+      if (!/^#\/equipe/.test(location.hash)) return;
+    }
+    pageEquipe(view, prodState.erreur ? 'refus' : '');
+    typographie(view);
+  }
+  function pageEquipe(view, etat) {
+    const L = etat ? [] : chezQui(TOUT_LE_CABINET, lignesTb), hors = navigator.onLine === false, auj = K.today();
+    const gens = equipeRangee().filter(c => c.actif !== false);
+    const parValideur = new Map();
+    for (const x of L) { const v = quiValideDe(x.d); if (v) parValideur.set(v.id, [...(parValideur.get(v.id) || []), x]); }
+    const mois = tousMoisTb(L).slice(-4), dernier = mois[mois.length - 1];
+    const quitte = x => {
+      const a = gens.find(c => c.id !== (x.eq.suit || {}).id), e = x.eq.suit && a && effetEq(L, x, a);
+      return e ? `${prenomDe(x.eq.suit)} passe de ${e.change[2]} à ${e.change[3]}${x.retard.length ? ' mois en retard' : e.change[3] > 1 ? ' dossiers' : ' dossier'}. ` : '';
+    };
+    const confier = (x, texte) => `<span class="cd-cf-w"><button type="button" class="btn ${texte ? 'btn-sm' : 'ico'}" data-eq-confier="${esc(x.d.id)}" title="Confier à…" aria-label="Confier ${esc(x.d.name)} à…" aria-haspopup="menu" aria-expanded="${eqState.confier === x.d.id}"${hors ? ' disabled' : ''}>${texte || CD_IC.confier}</button>${eqState.confier === x.d.id ? popConfier([x.d], { de: c => { const e = effetEq(L, x, c); return [x.retard.length ? `${e.change[0]}${e.quoi}, ${e.change[1]} avec celui-ci` : '', e.valide].filter(Boolean).join(' · '); }, note: quitte(x) }) : ''}</span>`;
+    const signe = (x, m) => {
+      const c = x.mois.get(m), av = avantTb(c), e = c ? c.etape : 'hors';
+      const mot = !c ? 'hors mission' : av ? DIT_AVANT : (SIGNE_TB[e] || [])[1] || '';
+      return `<span class="prod-p prod-${av ? 'avant' : e}${x.retard.includes(m) ? ' tb-tard' : ''}" title="${esc(cap(moisLong(m)))} : ${esc(mot)}${x.retard.includes(m) ? ', en retard' : ''}" aria-hidden="true">${av ? '◦' : (SIGNE_TB[e] || ['–'])[0]}</span>`;
+    };
+    // Ce qui presse, en mots ; sinon, où en est son dernier mois fini.
+    const sous = (x, court) => {
+      const n = x.retard.length, p = piecesEq(x), b = court ? 0 : brouillardEq(x), c = dernier && x.mois.get(dernier);
+      return [n ? `${pl(n, 'mois', 'mois')} en retard` : '', p ? `${pl(p, 'pièce')} à classer` : '', b ? `${pl(b, 'écriture')} au brouillard` : ''].filter(Boolean).join(' · ')
+        || (c && c.etape !== 'hors' ? `${moisLong(dernier)} : ${avantTb(c) ? DIT_AVANT : (SIGNE_TB[c.etape] || [])[1]}` : 'aucun mois fini à suivre');
+    };
+    const ligne = (x, texte) => {
+      const j = depuisEq(x) ? joursEntre(depuisEq(x), auj) : 0;
+      return `<li class="eq-d" data-eq-d="${esc(x.d.id)}"${hors ? '' : ' draggable="true"'}><a class="eq-l" href="#/dossier/${encodeURIComponent(x.d.id)}" draggable="false">${marqueD(x.d)}<span class="eq-t"><b title="${esc(x.d.name)}">${esc(x.d.name)}</b><small>${esc(sous(x, texte))}</small></span>${texte ? '' : `<span class="eq-m">${mois.map(m => signe(x, m)).join('')}</span><span class="eq-j"${j ? ` title="La plus ancienne date limite passée : le ${esc(jourMois(depuisEq(x)))} (À VÉRIFIER)">${j} j` : '>'}</span>`}</a>${confier(x, texte)}</li>`;
+    };
+    const liste = (cle, l, texte) => {
+      const tout = eqState.tout.has(cle), vus = tout ? l : l.slice(0, EQ_MONTRE);
+      return `<ul class="eq-ds">${vus.map(x => ligne(x, texte)).join('')}</ul>${l.length > EQ_MONTRE ? `<button type="button" class="btn-lien eq-plus" data-eq-tout="${esc(cle)}">${tout ? 'N\'en montrer que huit' : `Voir ${l.length - EQ_MONTRE > 1 ? `les ${l.length - EQ_MONTRE} autres` : 'l\'autre'}`}</button>` : ''}`;
+    };
+    const nb = (n, mot, ton) => `<span class="eq-n${n && ton ? ' ' + ton : ''}"><b>${n}</b><small>${mot}</small></span>`;
+    const colonne = c => {
+      const l = suitEq(L, c.id).sort(presseEq), val = (parValideur.get(c.id) || []).reduce((n, x) => n + brouillardEq(x), 0);
+      return `<section class="panel eq-col" data-eq-col="${esc(c.id)}" aria-label="${esc(c.nom)} : ${esc(pl(l.length, 'dossier'))}">
+        <header class="eq-h"><span class="eq-qui">${persCd(c, 34)}<span class="eq-t"><b>${esc(c.nom)}${c.id === S.moi ? ' <span class="badge">toi</span>' : ''}</b><small>${esc(nomRoleCd(c.role))} · ${l.length ? pl(l.length, 'dossier') : 'aucun dossier'}</small></span></span>
+          <span class="eq-ns">${nb(retardEq(l), 'mois en retard', 'alerte')}${nb(l.reduce((n, x) => n + piecesEq(x), 0), 'à classer')}${nb(val, 'à valider')}</span>
+          <span class="eq-effet" aria-hidden="true"></span></header>
+        ${l.length ? liste(c.id, l) : `<p class="eq-vide">${c.role === 'supervision' ? 'Voit tous les dossiers, n\'en suit aucun.' : 'Glisse un dossier ici, ou « Confier à… » sur sa ligne.'}</p>`}</section>`;
+    };
+    // Une personne partie du cabinet n'a plus de colonne : ses dossiers sont à confier.
+    const ids = new Set(gens.map(c => c.id)), sans = L.filter(x => !ids.has((x.eq.suit || {}).id)).sort(presseEq);
+    const attend = (parValideur.get(S.moi) || []).filter(brouillardEq).sort((a, b) => moisBrouillardEq(a)[0].localeCompare(moisBrouillardEq(b)[0]) || a.d.name.localeCompare(b.d.name, 'fr'));
+    const nAttend = attend.reduce((n, x) => n + brouillardEq(x), 0), toutA = eqState.tout.has('attend');
+    const aValider = x => {
+      const ms = moisBrouillardEq(x), noms = ms.map(moisLong);
+      return `<li class="eq-a"><span class="eq-t"><b title="${esc(x.d.name)}">${esc(x.d.name)}</b><small>${esc(noms.length > 2 ? `${noms.length} mois, depuis ${noms[0]}` : noms.join(' et '))} · ${esc(pl(brouillardEq(x), 'écriture'))}${x.eq.suit && x.eq.suit.id !== S.moi ? ` · suivi par ${esc(prenomDe(x.eq.suit))}` : ''}</small></span><a class="btn btn-sm" href="#/dossier/${encodeURIComponent(x.d.id)}/comptabilite/saisie/${ms[0]}/brouillard" aria-label="Réviser ${esc(x.d.name)}, ${esc(moisLong(ms[0]))}">Réviser</a></li>`;
+    };
+    const cote = `<div class="eq-cote">${sans.length ? `<section class="panel eq-bloc" id="eq-sans"><div class="a-bloc-t"><h2>À confier</h2><span class="small muted">${pl(sans.length, 'dossier')} que personne ne suit</span></div>${liste('sans', sans, 'Confier à…')}</section>` : ''}
+      <section class="panel eq-bloc" id="eq-attend"><div class="a-bloc-t"><h2>Attend ta validation ${info('eq.valider')}</h2>${nAttend ? `<span class="small muted">${pl(nAttend, 'écriture')} au brouillard</span>` : ''}</div>${attend.length
+        ? `<ul class="eq-ds">${(toutA ? attend : attend.slice(0, EQ_MONTRE)).map(aValider).join('')}</ul>${attend.length > EQ_MONTRE ? `<button type="button" class="btn-lien eq-plus" data-eq-tout="attend">${toutA ? 'N\'en montrer que huit' : `Voir ${attend.length - EQ_MONTRE > 1 ? `les ${attend.length - EQ_MONTRE} autres` : 'l\'autre'}`}</button>` : ''}`
+        : '<p class="eq-vide">Aucune écriture d\'un mois fini n\'attend que tu la valides.</p>'}</section></div>`;
+    const nR = retardEq(L);
+    const corps = etat === 'chargement' ? '<div class="panel tb-hero-sq"><div class="tb-sq"><i></i><i></i><i></i></div></div>'
+      : etat === 'refus' ? `<div class="panel"><div class="bandeau rouge" id="eq-refus">${icB('cadenas', 18, 2)}<span class="txt"><b>L'équipe ne s'est pas lue</b><span>${esc(prodState.erreur)}</span></span><button type="button" class="btn" id="eq-relire">Réessayer</button></div></div>`
+        : !L.length ? `<div class="panel"><div class="tb-vide" id="eq-rien"><b>Aucun dossier à répartir</b><span>Ajoute un client dans Tous les dossiers : il se confie ensuite d'ici.</span><a class="btn btn-sm" href="#/dossiers">Tous les dossiers</a></div></div>`
+          : `<div class="eq-g">${cote}<div class="eq-cols">${gens.map(colonne).join('')}</div></div>
+            <div class="lf eq-leg"><div class="leg tb-leg">${['recu', 'saisi', 'revise', 'declare', 'fini', 'hors'].map(e => `<span><span class="prod-p prod-${e}">${SIGNE_TB[e][0]}</span>${SIGNE_TB[e][1]}</span>`).join('')}</div></div>`;
+    view.innerHTML = `<div class="cab-page cd-page eq-page" id="page-eq">${ctxCabinet({ sansPortee: true, texte: L.length ? `${L.length > 1 ? 'les ' : ''}${pl(L.length, 'dossier')} du cabinet` : 'tout le cabinet' })}
+      <div class="page-head a-tete"><div><h1>Équipe ${info('eq.page')}</h1><p class="a-phrase muted">${etat ? 'Qui tient quel dossier.' : `${pl(L.length, 'dossier')}, ${pl(gens.length, 'personne')} · ${nR ? `${pl(nR, 'mois échu', 'mois échus')} pas encore déclaré${nR > 1 ? 's' : ''}` : 'aucun mois échu en retard'}.`}</p></div>
+        <div class="actions"><button type="button" class="btn btn-sm" id="eq-personnes">Les personnes et leurs rôles</button></div></div>
+      ${inboxBanner()}${corps}</div>`;
+    // ---------- les gestes ----------
+    const redessiner = () => pageEquipe(view, etat);
+    const versId = id => { const b = $(`[data-eq-confier="${CSS.escape(id)}"]`, $('#view')); if (b) b.focus({ preventScroll: true }); };
+    $('#eq-personnes', view).onclick = () => versReglages('pan-equipe');
+    const rl = $('#eq-relire', view); if (rl) rl.onclick = () => { prodState.lignes = null; prodState.erreur = ''; void drawEquipe(view); };
+    $$('[data-eq-tout]', view).forEach(b => { b.onclick = () => { const k = b.dataset.eqTout; if (eqState.tout.has(k)) eqState.tout.delete(k); else eqState.tout.add(k); redessiner(); const n = $(`[data-eq-tout="${CSS.escape(k)}"]`, view); if (n) n.focus({ preventScroll: true }); }; });
+    $$('[data-eq-confier]', view).forEach(b => { b.onclick = e => {
+      e.stopPropagation();
+      const id = b.dataset.eqConfier;
+      eqState.confier = eqState.confier === id ? '' : id;
+      redessiner();
+      const m = $('.cd-cf', view);
+      if (!m) { versId(id); return; }
+      const r = m.getBoundingClientRect();
+      if (r.bottom > innerHeight - 8) m.classList.add('haut');
+      // Dans la première colonne, le menu sortait à gauche, sous la barre.
+      const bord = $('#page-eq', view).getBoundingClientRect().left;
+      if (r.left < bord) m.style.right = `${Math.round(r.left - bord)}px`;
+      const p = $('.cd-cf-i:not([disabled])', m); if (p) p.focus({ preventScroll: true });
+    }; });
+    const donner = async (idC, id) => { const x = L.find(y => y.d.id === id); eqState.confier = ''; if (!x) return; await confierA(idC, [x.d]); versId(id); };
+    $$('[data-cd-a]', view).forEach(b => { b.onclick = () => { void donner(b.dataset.cdA, eqState.confier); }; });
+    // Glisser un dossier sur une personne : sa colonne dit ce que cela change, à la place de ses nombres, sans rien pousser.
+    const page = $('#page-eq', view), ici = col => $$('.eq-col', page).forEach(k => { if (k !== col) k.classList.remove('eq-ici'); });
+    const finir = () => { eqState.glisse = ''; page.classList.remove('eq-glisse'); ici(null); $$('.eq-parti', page).forEach(l => l.classList.remove('eq-parti')); };
+    $$('.eq-d[draggable]', page).forEach(li => {
+      li.ondragstart = e => { eqState.glisse = li.dataset.eqD; eqState.confier = ''; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', li.dataset.eqD); li.classList.add('eq-parti'); requestAnimationFrame(() => page.classList.add('eq-glisse')); };
+      li.ondragend = finir;
+    });
+    page.ondragover = e => {
+      const x = eqState.glisse && L.find(y => y.d.id === eqState.glisse), col = e.target.closest('.eq-col');
+      const c = x && col && col.dataset.eqCol !== (x.eq.suit || {}).id ? collabDe(col.dataset.eqCol) : null;
+      ici(c ? col : null);
+      if (!c) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      if (col.classList.contains('eq-ici')) return;
+      const f = effetEq(L, x, c);
+      $('.eq-effet', col).innerHTML = `<b>Confier à ${esc(prenomDe(c))}</b><small>${esc(f.phrase)}${f.valide ? ` · ${esc(f.valide)}` : ''}</small>`;
+      col.classList.add('eq-ici');
+    };
+    page.ondrop = e => { const col = e.target.closest('.eq-ici'), id = eqState.glisse; if (!col || !id) return; e.preventDefault(); finir(); void donner(col.dataset.eqCol, id); };
+  }
+  function fermerMenuEq() {
+    if (!eqState.confier || !$('#page-eq')) return false;
+    const id = eqState.confier;
+    eqState.confier = '';
+    pageEquipe($('#view'), '');
+    const b = $(`[data-eq-confier="${CSS.escape(id)}"]`); if (b) b.focus({ preventScroll: true });
+    return true;
+  }
+
   // ---------------------------------------------------------------- l'équipe (9.9.0)
   //
   // Trois questions, dans cet ordre, parce que c'est l'ordre où elles se posent : qui travaille sur
@@ -8152,6 +8380,8 @@
   // déclaré, le panneau ne montre qu'une phrase et un bouton — un cabinet d'une personne n'a rien
   // à régler, et lui poser une grille de droits vide serait lui vendre un problème qu'il n'a pas.
   let equipe = null;
+  // Les dossiers en cours confiés à une personne : ceux que garde « Suivi par » dans Tous les dossiers.
+  const dossiersConfiesA = id => dossiersActifs().filter(d => d.droits && d.droits[id]).length;
   async function dessinerEquipe(view, dejaLu) {
     if (!dejaLu) {
       try { equipe = await api.collaborateurs(); } catch { equipe = null; }
@@ -8174,10 +8404,12 @@
           Chacun entre avec son propre compte : chaque écriture validée porte le nom de qui l'a validée.</span></div>` : ''}
 
       ${liste.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
-          <th>Nom</th><th>Rôle</th><th>Adresse</th><th></th></tr></thead>
+          <th>Nom</th><th>Rôle</th>${estAssocie() ? '<th class="nw">Dossiers confiés</th>' : ''}<th>Adresse</th><th></th></tr></thead>
         <tbody>${liste.map(c => `<tr${c.id === equipe.moi ? ' class="eq-moi"' : ''}>
           <td>${esc(c.nom)}${c.id === equipe.moi ? ' <span class="badge">toi</span>' : ''}</td>
           <td>${esc(K.LIBELLE_ROLE[c.role])}${c.paie && c.role !== 'supervision' ? ' <span class="badge" data-eq-paie>+ la paie</span>' : ''} <span class="muted small">— ${esc(K.DETAIL_ROLE[c.role])}${c.role === 'supervision' || c.paie ? '' : ' Ne voit pas la paie.'}</span></td>
+          ${/* (revue du 23/12) « Qui tient quel dossier » ouvrait un tableau sans un dossier : le compte, et la liste d'un clic. */''}
+          ${estAssocie() ? (n => `<td class="nw">${n ? `<button type="button" class="btn-lien" data-eq-dossiers="${esc(c.id)}" title="Voir ses dossiers">${pl(n, 'dossier')}</button>` : '<span class="muted">aucun</span>'}</td>`)(dossiersConfiesA(c.id)) : ''}
           <td class="muted eq-adresse">${esc(c.poste || '—')}</td>
           ${g.ok && c.id !== equipe.moi ? RowMenu.cellule('EQ:' + c.id) : '<td class="row-actions"></td>'}</tr>`).join('')}</tbody></table></div>` : ''}
       ${(equipe.invitations || []).length ? `<p class="small mt"><b>Invitations qui attendent :</b></p><div class="scroll-x"><table class="list compact" id="eq-invitations"><tbody>${equipe.invitations.map(i => `<tr>
@@ -8203,6 +8435,7 @@
       <strong>qui</strong> a validé une écriture, et évitent qu'elle le soit par quelqu'un dont ce n'est pas le travail. La supervision
       voit tous les dossiers ; la saisie et la validation, ceux que la supervision leur confie, sur la fiche du dossier : <strong>Confier à…</strong>, dans « L'équipe ».</p>`;
 
+    $$('[data-eq-dossiers]', box).forEach(b => { b.onclick = () => { Object.assign(dosState, { vue: 'tous', suivi: b.dataset.eqDossiers, q: '', page: 1 }); vers('#/dossiers'); }; });
     const add = $('#eq-add', box);
     if (add) add.onclick = () => formCollaborateur(null);
     const caseCode = $('#eq-code', box);

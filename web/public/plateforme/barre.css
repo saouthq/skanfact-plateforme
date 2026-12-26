@@ -60,6 +60,13 @@ body.avec-barre #barre.sidebar { height: calc(100dvh - var(--poste-bandeau-h, 0p
 #barre button { font: inherit; color: inherit; }
 #barre svg { flex: none; }
 #barre :focus-visible { outline: 2px solid var(--sb-sarcelle); outline-offset: 2px; border-radius: 8px; }
+/* (revue du 23/12) « Aller au contenu » : caché tant que le clavier ne l'a pas atteint, au-dessus de la barre quand il l'est. */
+.sb-saut { position: fixed; top: 10px; left: 10px; z-index: 100; min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--sb-encre); color: var(--sb-papier); font: 600 14px/1.4 var(--sb-police); box-shadow: var(--sb-ombre-pop); cursor: pointer; }
+.sb-saut:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; pointer-events: none; }
+.sb-saut:focus { outline: 2px solid var(--sb-sarcelle); outline-offset: 2px; }
+#view:focus { outline: 0; }
+/* Au téléphone, pas de clavier : il n'y est pas. */
+@media (max-width: 760px), print { .sb-saut { display: none; } }
 #barre .ic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 1; }
 
 /* La tête : la marque (le changement d'entreprise), la cloche */

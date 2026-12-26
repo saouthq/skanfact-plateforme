@@ -3110,7 +3110,7 @@ prouver "l'année d'un dossier tenu qui ne commence pas en janvier" $PC \
   "if (!x.has(a)) x.set(a, { annee: a, du: \`\${a}-01-01\`," "if (!x.has(a)) x.set(a, { annee: a, du: \`\${a}-03-01\`," \
   "$WP1"
 prouver 'le tableau de production lu une fois pour toutes' modules/socle/ecrans/cabinet/app-1.js \
-  'if (route !== routeLue && route === '"'"'production'"'"') { prodState.lignes = null; prodState.erreur = '"'"''"'"';' 'if (route !== routeLue && route === '"'"'production'"'"') { prodState.erreur = '"'"''"'"';' \
+  '(route === '"'"'production'"'"' || route === '"'"'equipe'"'"')) { prodState.lignes = null; prodState.erreur = '"'"''"'"';' '(route === '"'"'production'"'"' || route === '"'"'equipe'"'"')) { prodState.erreur = '"'"''"'"';' \
   'les étapes de chaque mois, « à saisir » relu en revenant, la ligne qui ouvre le client, la visite'
 prouver "le dossier tenu absent des Échéances" $PC \
   "repondues: q.repondues, employeur, tenu: d.manual ? { exercices } : null, declares, mois: parMois };" "repondues: q.repondues, employeur, tenu: null, declares, mois: parMois };" \
@@ -18195,7 +18195,7 @@ prouver '« Rien n'\''a été enregistré » qui reste ouvert après l'\''enregi
   'plus de 72 heures : la page restée ouverte enregistre seule au retour du réseau, et le dit'
 
 prouver 'la saisie du Cabinet qui s'\''ouvre sans curseur' modules/socle/ecrans/cabinet/app-2.js \
-  "const pc = \$('#sa-piece', el); if (pc) pc.focus({ preventScroll: true });" "const pc = \$('#sa-piece', el); void pc;" \
+  "if (pc) pc.focus({ preventScroll: true });" "void pc;" \
   'le portefeuille compte les mois du serveur ; la grille saisit, valide ; le livre-journal contre-passe ; le lettrage automatique lettre ; la balance reste celle du serveur'
 
 prouver '« Plus tard » qui emporte le curseur de la saisie' modules/socle/ecrans/cabinet/app-2.js \
@@ -18534,7 +18534,7 @@ prouver 'la paie confiée qui se montre décochée après l'\''invitation' web/p
   $"      if (confie) for (const c of panneau.querySelectorAll('[data-perimetre]'))" $"      if (false) for (const c of panneau.querySelectorAll('[data-perimetre]'))" \
   'le client invite par e-mail'
 prouver 'le brouillard venu de SkanFact validé sans qu'\''on puisse lire ses comptes' modules/socle/ecrans/cabinet/app-2.js \
-  $"      if (voirLignes) a.push({ icon: 'loupe', label: 'Voir ses lignes'," $"      if (false) a.push({ icon: 'loupe', label: 'Voir ses lignes'," \
+  $"run: () => voirEcriture(e) }];" $"run: () => voirEcriture(e) }].filter(() => !(e.statut === 'brouillard' && e.source === 'skanfact'));" \
   'Consulter se relit en revenant sur la fenêtre'
 prouver '« Voir le brouillard » qui arrive en haut de la grille' modules/socle/ecrans/cabinet/app-1.js \
   $"if (vs) vs.onclick = () => { if (/brouillard/.test(vs.textContent || '')) pageFocus = 'sa-brouillard'; allerSousOnglet" $"if (vs) vs.onclick = () => { allerSousOnglet" \
@@ -20146,7 +20146,7 @@ prouver 'barre cabinet 5 : la recherche des dossiers ne filtre rien' modules/soc
   'const ok = !q || x.dataset.nomD.includes(q);' 'const ok = true;' \
   'au bureau : la tête et son menu'
 prouver 'barre cabinet 6 : l'"'"'étoile ne garde pas le favori' modules/socle/ecrans/cabinet/app-1.js \
-  'prefs.set('"'"'favorisDossiers'"'"', fav.includes(id) ? fav.filter(x => x !== id) : [id, ...fav].slice(0, 9));' '' \
+  'prefs.set('"'"'favorisDossiers'"'"', fav.includes(id) ? fav.filter(x => x !== id) : [...fav, id]);' '' \
   'au bureau : la tête et son menu'
 prouver 'barre cabinet 7 : Ctrl + chiffre n'"'"'ouvre aucun dossier' modules/socle/ecrans/cabinet/app-1.js \
   '    if (!d) return;
@@ -21512,7 +21512,7 @@ prouver 'tableau 27 : la revue accepte une année qui n'"'"'en est pas une' serv
   "return champInvalide('annee', t('cabinet.champ.annee'))" "void 0" \
   'Révision, Bilans et la fiche'
 prouver 'tableau 28 : « Ouvrir » de la fiche perd l'"'"'année' modules/socle/ecrans/cabinet/app-1.js \
-  '/comptabilite/${b.dataset.tbOuvrir}/${f.mois.slice(0, 4)}' '/comptabilite/${b.dataset.tbOuvrir}' \
+  '/comptabilite/${b.dataset.tbOuvrir}/${f.mois}${b.dataset' '/comptabilite/${b.dataset.tbOuvrir}${b.dataset' \
   'Révision, Bilans et la fiche'
 prouver 'tableau 29 : la ligne d'"'"'un exercice n'"'"'ouvre plus sa clôture' modules/socle/ecrans/cabinet/app-1.js \
   '`/comptabilite/exercice/${tr.dataset.tbAn}`' "'/comptabilite'" \
@@ -21962,7 +21962,7 @@ prouver 'saisie 33 : le journal du mois tait le justificatif' modules/socle/ecra
   "avecJ.has(e.id) || e.justifClient === true ?" "false ?" \
   "$WSX1"
 prouver 'saisie 34 : Entrée sur la ligne en cours n'\''enregistre rien' modules/socle/ecrans/cabinet/app-2.js \
-  "e.preventDefault(); e.stopPropagation(); enregistrerJmSx(root, dossier); }" "e.preventDefault(); e.stopPropagation(); }" \
+  "e.preventDefault(); e.stopPropagation(); poserFour(); enregistrerJmSx(root, dossier); }" "e.preventDefault(); e.stopPropagation(); }" \
   "$WSX1"
 
 # (1.214.0) Revue UI/UX de la Saisie, de la frise et de la Banque (tests/web/cabinet-saisie-piece.test.ts).
@@ -22034,7 +22034,7 @@ prouver 'saisie 54 : l'\''achat se compare à son règlement du même numéro' m
   "      if (!d || sienne(e) || !sienne(d)) parPiece.set(k, e);" "      parPiece.set(k, e);" \
   "$WSX6"
 prouver 'saisie 55 : « Minoterie » reste un fournisseur nouveau' modules/socle/ecrans/cabinet/app-2.js \
-  "          if (seul) { f.four = seul; four.value = seul; }" "" \
+  "        if (n !== f.four) { f.four = n; four.value = n; }" "" \
   "$WSX6"
 prouver 'saisie 56 : la date d'\''arrivée se saute, le curseur va au total' modules/socle/ecrans/cabinet/app-2.js \
   "redessinerSx(dossier, true, f.dateSrc === 'arrivee' ? '#sx-date' : '#sx-ttc')" "redessinerSx(dossier, true, '#sx-ttc')" \
@@ -27232,7 +27232,7 @@ prouver 'saisie 1.342.0 k : le pont jette l'\''auteur' web/public/plateforme/pon
   'auteur: e.saisiePar || '\'''\'', validePar:' 'auteur: '\'''\'', validePar:' \
   "$SA1342"
 prouver 'saisie 1.342.0 l : « Par » dit « le cabinet » pour tous' modules/socle/ecrans/cabinet/app-2.js \
-  'collabNomSx(e.auteur) || '\''le cabinet'\'')}</td>' ''\''le cabinet'\'')}</td>' \
+  'collabNomSx(e.auteur) || '\''le cabinet'\'') },' ''\''le cabinet'\'') },' \
   "$SA1342"
 prouver 'saisie 1.342.0 m : « 1 écriture · elles n'\''entrent »' modules/socle/ecrans/cabinet/app-2.js \
   ''\''elle n\'\''entre dans aucun chiffre tant qu\'\''elle n\'\''est pas validée'\''' ''\''elles n\'\''entrent dans aucun chiffre tant qu\'\''elles ne sont pas validées'\''' \
@@ -29677,7 +29677,7 @@ prouver $'jour1 1.371.0 g : le titre du livre ne s\'élide plus' modules/socle/e
   $'const deNomLv = /^[_]/i.test(' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 h : la prochaine déclaration est celle d\'avant la mission' modules/socle/ecrans/cabinet/app-1.js \
-  $'![\'fait\', \'hors\'].includes(etatMoisFd(d, m, L, tard, mc)[0])' \
+  $'![\'fait\', \'hors\', \'av\'].includes(etatMoisFd(d, m, L, tard, mc)[0])' \
   $'etatMoisFd(d, m, L, tard, mc)[0] !== \'fait\'' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 i : l\'écran Exercice n\'offre plus la reprise en tête' modules/socle/ecrans/cabinet/app-1.js \
@@ -30216,8 +30216,8 @@ prouver $'issue 9 1.378.8 a : l\'état d\'un mois reste « saisi » une fois la 
   $'' \
   $'préparer, écrire, recalculer après une vente oubliée'
 prouver $'issue 9 1.378.8 b : « déclaré » au lieu de « déposé »' modules/socle/ecrans/cabinet/app-1.js \
-  $'    if (etat.declare) return [\'déposé\', \'b-part\'];' \
-  $'    if (etat.declare) return [\'déclaré\', \'b-part\'];' \
+  $'    if (etat.declare) return [\'déposé\', \'b-paid\'];' \
+  $'    if (etat.declare) return [\'déclaré\', \'b-paid\'];' \
   $'préparer, écrire, recalculer après une vente oubliée'
 prouver $'issue 9 1.378.8 c : un règlement non lettré laisse sa facture « à plus de 90 jours »' modules/socle/moteur/compta-1.js \
   $'      if (!aImputer) { restes.push(...ls); return; }' \
@@ -32419,7 +32419,7 @@ prouver "un nom d'appareil photo devient le libellé de l'écriture" modules/soc
 
 # 1.388.83 — Le Cabinet relu, fin du lot (CE-15 à CE-36).
 prouver "une ligne urgente porte encore l'étiquette « urgent »" modules/socle/ecrans/cabinet/app-1.js \
-  "      + \`\${x.retard ? '<span class=\"etat alerte\">en retard</span>' : ''}<button" "      + \`<span class=\"etat \${x.ton}\">\${x.ton === 'alerte' ? 'urgent' : 'à voir'}</span><button" \
+  "      + \`\${quiSuitTb(x)}\${x.retard ? '<span class=\"etat alerte\">en retard</span>' : ''}<button" "      + \`<span class=\"etat \${x.ton}\">\${x.ton === 'alerte' ? 'urgent' : 'à voir'}</span><button" \
   "CE-32 : le groupe dit « Urgent » ; seule une déclaration en retard porte une étiquette"
 prouver "un rôle porte un autre nom au tableau de bord" modules/socle/ecrans/cabinet/app-1.js \
   "  const nomRoleCd = r => K.LIBELLE_ROLE[r] || r || '';" "  const nomRoleCd = r => ({ supervision: 'direction du cabinet', validation: 'tenue des dossiers' })[r] || r || '';" \
@@ -32881,7 +32881,7 @@ prouver "une période à l'envers qui ne se dit pas" modules/socle/ecrans/cabine
 
 # 1.390.17 — CABDECLARER-34 : une écriture qui n'a qu'un geste porte le bouton « Justificatif… » au milieu des « Actions ».
 prouver 'une écriture à un seul geste qui n'\''a pas « Actions »' modules/socle/ecrans/cabinet/app-2.js \
-  "    const a = voirLignes ? [] : [{ icon: 'loupe'" "    const a = true ? [] : [{ icon: 'loupe'" \
+  "    const a = [{ icon: 'loupe'" "    const a = true ? [] : [{ icon: 'loupe'" \
   '(1.390.17) chaque ligne du journal porte'
 
 # 1.390.18 — CABDECLARER-29 : Échap ne fermait pas la bulle « i » du Cabinet.
@@ -34344,7 +34344,7 @@ prouver 'v10 1.390.141 c : la pastille blanc sur clair' web/public/plateforme/ta
   $'background: var(--sb-encre); color: var(--sb-papier);' $'background: var(--sb-encre);' \
   "$V10BN3"
 # (1.390.142) CP-30 : Tous les dossiers
-V10BO1=$'« Suivi par » propose « personne »'
+V10BO1=$'« Pas encore confiés » garde'
 prouver 'v10 1.390.142 a : personne ne se filtre pas' modules/socle/ecrans/cabinet/app-1.js \
   $'(st.suivi === \'-\' ? !(x.eq && x.eq.suit) : !!(x.d.droits && x.d.droits[st.suivi]))' $'(x.d.droits && x.d.droits[st.suivi])' \
   "$V10BO1"
@@ -37888,7 +37888,7 @@ prouver $'V23Z3 — la recherche d\'un livre ne lit pas le tiers qu\'elle annonc
 prouver $'V23Z4 — « Confier à… » pose le rôle d\'avant un changement' modules/socle/ecrans/cabinet/app-1.js $'      await refresh();
       const c = collabDe(id);' $'      const c = collabDe(id);' $'« Confier à… » prend le rôle de la base'
 prouver $'V23Z5 — la Saisie exporte le FEC' modules/socle/ecrans/cabinet/app-2.js $': !peutValiderCl(dossier) && (x.cle === \'export-fec\'' $': false && (x.cle === \'export-fec\'' $'« Confier à… » prend le rôle de la base'
-prouver $'V23Z6 — Échap laisse « Confier à… » ouvert' modules/socle/ecrans/cabinet/app-1.js $'(fermerMenusCd() || fermerMenusFd())) e.preventDefault();' $'false) e.preventDefault();' $'« Confier à… » prend le rôle de la base'
+prouver $'V23Z6 — Échap laisse « Confier à… » ouvert' modules/socle/ecrans/cabinet/app-1.js $'(fermerMenusCd() || fermerMenusFd() || fermerMenuEq())) e.preventDefault();' $'false) e.preventDefault();' $'« Confier à… » prend le rôle de la base'
 prouver $'V23Z7 — « déjà déclaré jusqu\'à » est coché d\'office' modules/socle/ecrans/cabinet/app-2.js $'const garde = possibles.includes(avantSel.value) ? avantSel.value : \'\';' $'const garde = possibles[possibles.length - 1] || \'\';' $'demande jusqu\'où le comptable d\'avant a déclaré'
 prouver $'V23Za — « Attend le client » à côté du nom ne laisse que « M… »' web/public/plateforme/messagerie.js $'const puces = [x.nonLus || x.etat !== \'attend_client\'' $'const puces = [true || x.etat !== \'attend_client\'' $'la boîte à trois colonnes : la phrase, la portée, le mois de chaque client'
 prouver $'V23Z9 — « tout est saisi » étire sa coche et son bouton' web/public/plateforme/saisie.css $'.sx-fini > span:not(.sx-vide-ic, .cp-gestes) {' $'.sx-fini > span {' $'« Une écriture » ouvre la grille sur un mois fini'
@@ -38592,7 +38592,7 @@ prouver $'V30W — une avance reprise en une fois se refuse' modules/personnel/e
 prouver $'V30X — la photo prise sans réseau se perd' modules/socle/ecrans/entreprise/app-1.js $'if (!e.horsLigne || !e.aGarder) return toast(plainError(e), true);' $'return toast(plainError(e), true);' $'une photo prise sans réseau attend'
 prouver $'V30Y — le dossier confié, la page reste sur « Tu t\'es trompé de cabinet ? »' web/public/plateforme/pont.js $'fait.scrollIntoView({ block: \'center\' });' $'' $'le dossier confié : la bonne nouvelle est à l\'écran'
 prouver $'V30Z — le ticket demandé ouvre un second achat au lieu de rejoindre sa dépense' modules/socle/ecrans/entreprise/app-2.js $'return sans.length === 1 ? {' $'return sans.length === 99 ? {' $'le ticket demandé se range sur SA dépense'
-prouver $'V30Z1 — un ticket « (sans numéro) » s\'écrit au lieu de se photographier' web/public/plateforme/messagerie.js $'dit.replace(/sans num[ée]ro/gi, \'\'))\n    && !/^\\s*(le |la |ton |ta |un |une )?(tickets?' $'dit)\n    && !/^\\s*(le |la |ton |ta |un |une )?(rien?' $'le ticket demandé se range sur SA dépense'
+prouver $'V30Z1 — un ticket « (sans numéro) » s\'écrit au lieu de se photographier' web/public/plateforme/messagerie.js $'dit.replace(/sans num[ée]ro/gi, \'\'))\n    && !/^\\s*(le |la |ton |ta |votre |un |une )?(tickets?' $'dit)\n    && !/^\\s*(le |la |ton |ta |votre |un |une )?(rien?' $'le ticket demandé se range sur SA dépense'
 prouver $'V30Z2 — « Déjà saisie ? oui » ne compte pas parmi les cases à revoir' modules/socle/ecrans/entreprise/lecture.js $'if (String(p.number || \'\').trim() && C.achatDoublon(data, p)) reste.push({ type: \'deja\'' $'if (false) reste.push({ type: \'deja\'' $'« Déjà saisie ? oui » compte parmi les cases à revoir'
 prouver $'V30Z3 — un appareil neuf ouvre l\'exemple au lieu de la vraie entreprise' web/src/App.tsx $' ?? siennes.find((x) => !x.essai)' $'' $'au téléphone : le premier bouton sans défiler'
 prouver $'V30Z4 — une invitée vérifie son adresse devant les étapes de quelqu\'un d\'autre' web/src/ecrans/CodeCourriel.tsx $'<VitrinePremiereFois {...venue} code />' $'<VitrinePremiereFois {...venue} invitation={null} code />' $'au téléphone : le premier bouton sans défiler'
@@ -39281,7 +39281,7 @@ prouver $'N59A — la liasse en PDF et en CSV sans total' modules/socle/ecrans/c
 prouver $'N59B — le résultat fiscal annoncé dans les fichiers de la liasse n\'y est pas' modules/socle/ecrans/cabinet/app-1.js $'ligne(\'Résultat fiscal\', f.base, \'\', true), ' $'' $'le résultat des livres du serveur ; le taux et un retraitement'
 # 1.390.396 : le tableau de bord à l'ouverture (N54, N58, N60 ; docs/cabinet.md).
 prouver $'N54A — des déclarations en retard annoncées avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-2.js $'const echeancesConnues = () => (questionsAttenteLues ? ' $'const echeancesConnues = () => (questionsAttenteLues !== null ? ' $'rien n\'est en retard avant la lecture'
-prouver $'N54B — « Rien d\'urgent » avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-1.js $'if (!u.length && !v.length && !questionsAttenteLues) return' $'if (!u && !v.length) return' $'rien n\'est en retard avant la lecture'
+prouver $'N54B — « Rien d\'urgent » avant d\'avoir lu les livres' modules/socle/ecrans/cabinet/app-1.js $'if (!u.length && !v.length && !pas && !questionsAttenteLues) return' $'if (!u && !v.length) return' $'rien n\'est en retard avant la lecture'
 prouver $'N54C — « À faire » annonce une date avant la lecture' web/public/v10/cabinet/cabcore.js $'(opts && opts.sansEcheances ? [] : echeances(' $'(opts && opts.sansEcheances === 0 ? [] : echeances(' $'tant que les livres ne sont pas lus, « À faire »'
 prouver $'N54D — des livres lus sous une fenêtre laissent la page en attente' modules/socle/ecrans/cabinet/app-2.js $'if (dessinSousFenetre || !PAGE_QUI_LIT_LE_RESUME.test(location.hash)) return;' $'return;' $'rien n\'est en retard avant la lecture'
 prouver $'N58A — le tableau de bord attend la révision, les Échéances disent le mois prêt' web/public/v10/cabinet/cabcore.js $'Number(p.brouillards) > 0 ? \'revise\' : \'declare\'' $'p.revise ? \'declare\' : \'revise\'' $'le tableau de bord et les Échéances disent le même'
@@ -42280,7 +42280,7 @@ prouver $'V73ZH — au retour du réseau, le bon attend trente secondes et s\'im
 prouver $'V73ZI — en janvier, la fiche passe à l\'année neuve' modules/socle/ecrans/cabinet/app-1.js \
   $': mp).slice(0, 4);\n  }\n  function debutAPreciser' $': mc).slice(0, 4);\n  }\n  function debutAPreciser' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
 prouver $'V73ZJ — « Réviser décembre » s\'ouvre sans son année' modules/socle/ecrans/cabinet/app-1.js \
-  $'/comptabilite/${ecran}/${m.slice(0, 4)}`;' $'/comptabilite/${ecran}`;' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
+  $'/comptabilite/${ecran}/${leMois ? m : m.slice(0, 4)}`;' $'/comptabilite/${ecran}`;' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
 prouver $'V73ZK — un mois d\'une autre année se lit vide' modules/socle/ecrans/cabinet/app-1.js \
   $'return { ...vide, ecr: ecrituresConnues(d.id, m), br: brouillardsConnus(d.id, m) };' $'return vide;' $'décembre dit son vrai état, et ses boutons ouvrent la bonne année'
 prouver $'V73ZL — les livres des deux années ne se réunissent plus' modules/socle/ecrans/cabinet/app-1.js \
@@ -42839,6 +42839,141 @@ prouver $'V89W — les Réglages dans une autre police que le reste' modules/soc
   $'--texte: var(--sb-police);' $'--texte: \'Instrument Sans Variable\', \'Segoe UI\', system-ui, sans-serif;' $'les Réglages se lisent dans la police du reste de SkanFact ; leurs titres et leurs codes ne bougent pas'
 prouver $'V89Z — par client à la tablette debout : les gestes l\'un sous l\'autre, une ligne de trois étages' web/public/plateforme/liste.css $'  .lf.rl table.rl-t > :is(thead, tbody) > tr { display: grid; grid-template-columns: 17% minmax(0, 1fr) 13% 16% 16% 14%; align-items: center; }\n' $'' $'à la tablette, « Par client » garde ses trois gestes dans la carte, et la somme sur sa ligne'
 prouver $'V90A — par client à la tablette debout : le nom du client passe sous le retard' web/public/plateforme/liste.css $'  .lf.rl table.rl-clients :is(td.nw:nth-child(2), td:nth-child(1) > a, td:nth-child(1) > a > strong) { white-space: normal; }\n' $'' $'à la tablette, « Par client » garde ses trois gestes dans la carte, et la somme sur sa ligne'
+# Le message en haut (CABSAISIE-29), le tri par les titres (CAB-24) et la page Équipe (Skander, 23/12/2026).
+prouver $'V91Z6 — le message de réussite se pose en bas, sur le pied des listes' web/public/plateforme/cabinet.css \
+  $'top: calc(var(--poste-bandeau-h, 0px) + 8px);' $'top: auto;' \
+  $'le message de réussite se pose en haut (CABSAISIE-29)'
+prouver $'V91ZC — le message prend le clic de ce qu\'il recouvre' web/public/plateforme/cabinet.css \
+  $'  #toast.avec-bouton { pointer-events: none; }\n' $'' \
+  $'le message de réussite se pose en haut (CABSAISIE-29)'
+prouver $'V91Z7 — « Honoraires ↓ » ne range que les noms' modules/socle/ecrans/cabinet/app-1.js \
+  $'    l = trierPar(l, st.col, COLS_CD);\n' $'' \
+  $'le tri par les titres de colonnes (CAB-24)'
+prouver $'V91Z8 — le brouillard ne trie que la page qu\'on regarde' modules/socle/ecrans/cabinet/app-2.js \
+  $'paginate(trierPar(brVus, triBl, colsB), s)' $'trierPar(paginate(brVus, s), triBl, colsB)' \
+  $'le tri par les titres de colonnes (CAB-24)'
+prouver $'V91Z9 — « à valider » se compte chez Rim, qui ne valide pas' modules/socle/ecrans/cabinet/app-1.js \
+  $'(eq.suit && peut(eq.suit.id) ? eq.suit : null)' $'eq.suit' \
+  $'la page Équipe : une colonne par personne'
+prouver $'V91ZA — un dossier glissé sur une personne ne se confie pas' modules/socle/ecrans/cabinet/app-2.js \
+  $'finir(); void donner(col.dataset.eqCol, id); };' $'finir(); };' \
+  $'la page Équipe : une colonne par personne'
+prouver $'V91ZB — sur « Les miens », la page Équipe perd les dossiers des autres' modules/socle/ecrans/cabinet/app-1.js \
+  $'    if (quiSeul === TOUT_LE_CABINET) return tous;\n' $'' \
+  $'la page Équipe : une colonne par personne'
+
+# Les gains rapides de la revue du Cabinet (23/12/2026).
+prouver $'V91A — Pièces reçues : Entrée saisit l\'achat que la page dit « Peut-être déjà saisie »' modules/socle/ecrans/cabinet/app-1.js \
+  $'    if (bVert) st.geste = () => { if (bVert.isConnected && !bVert.disabled) bVert.click(); };' \
+  $'    if (bVert) st.geste = () => { if (!bGeste.disabled) faire(); };' \
+  $'les pièces reçues : Entrée fait le geste du bouton vert, et l\'annonce'
+prouver $'V91B — Pièces reçues : le clavier annonce « saisir » quand Entrée va joindre' modules/socle/ecrans/cabinet/app-1.js \
+  $'const motVert = !bVert ? \'\' : bVert === bGeste ? bGeste' $'const motVert = !bVert ? \'\' : bGeste ? bGeste' \
+  $'les pièces reçues : Entrée fait le geste du bouton vert, et l\'annonce'
+prouver $'V91C — Ctrl + chiffre ne répond pas sur un clavier français' modules/socle/ecrans/cabinet/app-1.js \
+  $'    const place = /^Digit([1-9])$/.exec(e.code || \'\');' $'    const place = null;' \
+  $'la rangée du haut se lit à sa place (clavier français)'
+prouver $'V91D — AltGr, qui tape « # », change de dossier' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (!(e.ctrlKey || e.altKey) || (e.ctrlKey && e.altKey) || e.metaKey' $'if (!(e.ctrlKey || e.altKey) || e.metaKey' \
+  $'la rangée du haut se lit à sa place (clavier français)'
+prouver $'V91E — le chiffre d\'un dossier suit l\'urgence du jour' modules/socle/ecrans/cabinet/app-1.js \
+  $'.sort((a, b) => a.name.localeCompare(b.name, \'fr\') || String(a.id).localeCompare(String(b.id)))];' $'];' \
+  $'un dossier garde son chiffre quand l\'urgence change'
+prouver $'V91F — une étoile de plus prend le chiffre du premier favori' modules/socle/ecrans/cabinet/app-1.js \
+  $'fav.filter(x => x !== id) : [...fav, id]);' $'fav.filter(x => x !== id) : [id, ...fav]);' \
+  $'Ctrl + chiffre : chaque dossier porte son chiffre, l\'étoile suivante ne le lui prend pas'
+prouver $'V91G — « lev » puis Tab reste « lev » : la facture suivante tombe dans l\'autre grille' modules/socle/ecrans/cabinet/app-2.js \
+  $'      if (cFour) cFour.addEventListener(\'change\', () => { poserFour(); majJm(); });' $'' \
+  $'(revue du 23/12) au kilomètre, sans souris : le curseur au jour'
+prouver $'V91H — de deux fournisseurs qui commencent pareil, le premier est pris' modules/socle/ecrans/cabinet/app-2.js \
+  $'    return deb.length === 1 ? deb[0] : !deb.length' $'    return deb.length ? deb[0] : !deb.length' \
+  $'(revue du 23/12) au kilomètre, sans souris : le curseur au jour'
+prouver $'V91I — « Au kilomètre » s\'ouvre sans curseur' modules/socle/ecrans/cabinet/app-2.js \
+  $'? grille : jour || grille;' $'? grille : grille;' \
+  $'(revue du 23/12) au kilomètre, sans souris : le curseur au jour'
+prouver $'V91J — « Créer, Écriture » : la grille se cache quand les pièces du client arrivent' modules/socle/ecrans/cabinet/app-2.js \
+  $'p.date = dateDuMoisSx(vg.mois); } else montrerLaGrille();' $'p.date = dateDuMoisSx(vg.mois); }' \
+  $'« Créer, Écriture » : la grille s\'ouvre, le curseur dans « Pièce »'
+prouver $'V91M — « Voir les 3 au brouillard » n\'emporte pas son mois' modules/socle/ecrans/cabinet/app-1.js \
+  $'    Object.assign(livresState, { annee, mode: \'mois\', mois: demande, page: 1 });' \
+  $'    Object.assign(livresState, { annee, page: 1 });' \
+  $'le mois demandé : « Voir les N au brouillard »'
+prouver $'V91N — un mois vide redemande au client une pièce déjà arrivée' modules/socle/ecrans/cabinet/app-2.js \
+  $'const nD = m ? piecesDevineesSx(P, m).length : 0;' \
+  $'const nD = 0;' \
+  $'le mois demandé : « Voir les N au brouillard »'
+prouver $'V91O — le travail de Rim garde les nombres du cabinet entier' modules/socle/ecrans/cabinet/app-1.js \
+  $'    const pri = chezQui(tbState.qui, prioritesDuJour);' \
+  $'    const pri = prioritesDuJour();' \
+  $'le travail de Rim, vu par Leïla'
+prouver $'V91P — « Voir l\'échéance » de Rim ouvre les dossiers de tout le cabinet' modules/socle/ecrans/cabinet/app-2.js \
+  $'const drawEcheances = view => chezQui(echState.qui, () => pageEcheances(view));' \
+  $'const drawEcheances = view => pageEcheances(view);' \
+  $'le travail de Rim, vu par Leïla'
+prouver $'V91Q — « Créer » vise le dernier dossier ouvert, pas la conversation qu\'on lit' modules/socle/ecrans/cabinet/app-1.js \
+  $'    const D = clientDeCreer();' \
+  $'    const D = dossierOuvert();' \
+  $'« Créer » vise le client affiché'
+prouver $'V91R — la demande du relevé promet une photo au lieu de l\'Excel ou du CSV' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (dem) dem.onclick = () => fenFichierReleve(dossier,' \
+  $'if (dem) dem.onclick = () => fenDemanderCl(dossier, { piece: \'Le relevé de banque du mois\' }) || void (dossier,' \
+  $'un relevé reçu en PDF'
+prouver $'V91S — la Banque dit « pas encore là » d\'un relevé arrivé en PDF' modules/socle/ecrans/cabinet/app-2.js \
+  $'const recu = releveRecuCl(dossier.id), qui = prenomCl(dossier.contact)' \
+  $'const recu = null, qui = prenomCl(dossier.contact)' \
+  $'un relevé reçu en PDF'
+prouver $'V91T — une question au client le tutoie' modules/socle/ecrans/cabinet/app-1.js \
+  $'piece: x => `Pouvez-vous m\'envoyer la pièce justificative de ${x} ?`,' \
+  $'piece: x => `Peux-tu m\'envoyer la pièce justificative de ${x} ?`,' \
+  $'aucun ne tutoie le client'
+prouver $'V91T2 — « les pièces… me l\'envoyer »' modules/socle/ecrans/cabinet/app-1.js \
+  $'plusieurs = /^(les|des|vos|\\d+) /i.test(x);' \
+  $'plusieurs = false;' \
+  $'« les pièces… me les envoyer »'
+prouver $'V91V — la déclaration d\'août se plaint d\'octobre' modules/socle/ecrans/cabinet/app-1.js \
+  $'s.onglet === \'declaration\' ? [debutEx, moisDeLaDeclaration()]' \
+  $'s.onglet === \'declaration\' ? [debutEx, `${s.annee}-12`]' \
+  $'« Il manque octobre » se dit à l\'écran qu\'il concerne'
+prouver $'V91W — les mois déclarés par le comptable d\'avant comptent dans « 0/6 »' modules/socle/ecrans/cabinet/app-1.js \
+  $'  const avantTb = c => !!(c && c.avant && !c.saisi);' \
+  $'  const avantTb = c => false;' \
+  $'« Depuis janvier » demande jusqu\'où le comptable d\'avant a déclaré'
+prouver $'V91X — les premiers pas d\'un cabinet qui démarre se cachent sous « À voir »' modules/socle/ecrans/cabinet/app-1.js \
+  $'const iPas = pri.avoir.findIndex(x => x.cle === \'premiers-pas\'),' \
+  $'const iPas = -1,' \
+  $'ses premiers pas se lisent sans rien déplier'
+prouver $'V91Y — « À faire maintenant » ne dit pas qui s\'en occupe' modules/socle/ecrans/cabinet/app-1.js \
+  $'      + `${quiSuitTb(x)}${x.retard ?' \
+  $'      + `${x.retard ?' \
+  $'qui s\'en occupe : les initiales'
+prouver $'V91Z — l\'équipe ne dit pas combien de dossiers chacun tient' modules/socle/ecrans/cabinet/app-2.js \
+  $'const dossiersConfiesA = id => dossiersActifs().filter(d => d.droits && d.droits[id]).length;' \
+  $'const dossiersConfiesA = id => 0;' \
+  $'qui s\'en occupe : les initiales'
+prouver $'V91Z1 — au clavier, tout le menu avant la page' web/public/plateforme/barre.js \
+  $'    document.body.prepend(saut);\n' \
+  $'' \
+  $'au clavier : le premier Tab mène à la page'
+prouver $'V91Z2 — une tournée de relances ne dit pas où elle en est' modules/socle/ecrans/cabinet/app-2.js \
+  $'rang: total > 1 ? `${total - rows.length} sur ${total}` : \'\'' \
+  $'rang: \'\'' \
+  $'au clavier : le premier Tab mène à la page'
+prouver $'V91Z3 — trois « Reprendre les soldes d\'ouverture… » sur l\'Exercice' modules/socle/ecrans/cabinet/app-1.js \
+  $'    if ($(\'#cl-reprise-haut\', el) && $(\'#lv-ouvrir\')) $(\'#lv-ouvrir\').remove();\n' \
+  $'' \
+  $'« Il manque octobre » se dit à l\'écran qu\'il concerne'
+prouver $'V91Z4 — « 0,000 » dans les cases vides de la balance' modules/socle/ecrans/cabinet/app-1.js \
+  $'    const mt = n => (n ? esc(dtCd(n)) : \'\');' \
+  $'    const mt = n => esc(dtCd(n));' \
+  $'une facture émise chez le client : le livre-journal et la balance auxiliaire'
+prouver $'V91Z5 — au téléphone, « Appeler » reste caché dans le « ⋯ »' modules/socle/ecrans/cabinet/app-1.js \
+  $'${tel ? (d.phone ? `<a class="btn" id="fd-appeler"' \
+  $'${tel ? (false ? `<a class="btn" id="fd-appeler"' \
+  $'les pages du Cabinet, sur un téléphone'
+prouver $'V91U — un clic sur une ligne du brouillard ne montre rien' modules/socle/ecrans/cabinet/app-2.js \
+  $'    $$(\'.sx-bl tr[data-br]\', el).forEach(tr => { tr.onclick' \
+  $'    [].forEach(tr => { tr.onclick' \
+  $'Consulter se relit en revenant sur la fenêtre'
 prouver $'V90B — une facture demande deux fois son état El Fatoora' web/public/plateforme/pont.js $'const manquent = [...new Set(ids)].filter(' $'const manquent = ids.filter(' $'chaque facture émise dit où en est son fichier El Fatoora, en un appel pour la page, sans rien pousser'
 prouver $'V90C — au téléphone, la liste de tri de la console sort de sa carte' web/console/src/console.css $'  .c-tri { max-width: 100%; }\n  .c-tri .c-select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }\n' $'  .c-tri .c-select { flex: none; min-width: 300px; }\n' $'en clair et en sombre, à l\'ordinateur et au téléphone : l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été

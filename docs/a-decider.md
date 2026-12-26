@@ -42,8 +42,6 @@ Quand un point est tranché, il sort de cette liste et la version qui le fait le
 | Point | Ce que l'écran fait aujourd'hui | Ce qu'il faut choisir |
 |---|---|---|
 | ENTREE-20 | L'entrée est en Bricolage Grotesque et Instrument Sans ; l'application, juste après, en Inter ; les bulles des visites sont bleues. | Une seule famille de polices de l'entrée à l'application, et la couleur des bulles. |
-| CAB-24 | Les deux applications rangent leurs listes de deux façons (fil, tri par en-têtes, filtres accolés contre pastilles). | La forme commune, puis l'appliquer partout. |
-| CABSAISIE-29 | Le message « 14 lignes rapprochées · Annuler » passe quelques secondes sur le pied du relevé. | Le laisser par-dessus (il disparaît seul) ou le poser ailleurs. |
 | ENTACHATS-24 | Rien ne dit qu'une fenêtre longue défile (« Suivi en stock » coupé au bas de « Nouvel article »). | Une ombre au bas de toute fenêtre qui défile : elle changerait toutes les fenêtres des deux applications. |
 | — | Le refus d'une fenêtre s'écrit sous sa case et pousse ce qui suit (« Nouveau mouvement », 17 px). | Le poser par-dessus couvrirait la case suivante : choisir entre les deux. |
 

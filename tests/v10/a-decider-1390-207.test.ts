@@ -9,7 +9,7 @@ const RACINE = path.join(import.meta.dirname, '../..');
 const doc = fs.readFileSync(path.join(RACINE, 'docs/a-decider.md'), 'utf8');
 
 const POINTS = ['ENTREE-14', 'ENTREE-16', 'ENTREE-25', 'DIR-8', 'CP-33', 'CABPAIE-10', 'CABPAIE-31', 'ENTACHATS-20', 'ENTACHATS-23',
-  'ENTREE-20', 'CAB-24', 'CABSAISIE-29', 'ENTACHATS-24', 'CABPAIE-3', 'CABPAIE-30', 'Y22', 'Y26', 'Y2', 'Y10', 'Y1'];
+  'ENTREE-20', 'ENTACHATS-24', 'CABPAIE-3', 'CABPAIE-30', 'Y22', 'Y26', 'Y2', 'Y10', 'Y1'];
 
 describe('(1.390.207) ce qui attend une décision', () => {
   it('chaque point à décider a sa ligne, une seule, avec le choix à faire', () => {
