@@ -234,6 +234,7 @@ describe('les clients 1.309.0 : leurs fiches et leurs comptes', () => {
     await p.locator('#list-wrap tbody tr').first().waitFor();
     expect(await noms()).not.toContain('Hôtel Marhaba');
     await aller('#/relances');
+    await p.locator('[data-rl-vue=facture]').click(); // la page s'ouvre par client
     expect(await vue()).toContain(`${N.f6} Serrures des chambres Hôtel Marhaba`);
 
     // H. Au Cabinet, Sonia ouvre la balance auxiliaire des clients : le compte de Bâtir Plus est celui que la fiche annonce ;

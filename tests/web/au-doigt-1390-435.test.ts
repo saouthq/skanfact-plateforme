@@ -223,6 +223,9 @@ describe('sous le doigt', () => {
         await barre.tap();
         await p.locator('#scanner-photo').waitFor({ timeout: 15_000 });
         expect(net(await p.locator('#scanner-photo').innerText()), ou).not.toMatch(/téléphone/);
+        // (1.390.437) « Retour » ferme le scanner une fois le cran posé dans l'historique (au dessin d'après) : avant lui, il quitte la page
+        // (GitHub, machine chargée : l'essai se retrouvait sur la page vide d'avant l'application).
+        await expect.poll(() => p.evaluate(() => !!(history.state as Record<string, unknown> | null)?.skCran), { timeout: 15_000 }).toBe(true);
         await p.goBack();
         await p.locator('#scanner-photo').waitFor({ state: 'detached', timeout: 10_000 });
       }

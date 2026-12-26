@@ -142,6 +142,8 @@ describe('« Retour » sur un téléphone ferme ce qui est ouvert', () => {
   it('une fenêtre où rien n\'est tapé se ferme sans question : « Noter une demande… » d\'un salarié', async () => {
     const { cx, p, erreurs } = await t.ouvrir(a, '#/factures', IPHONE);
     await p.evaluate(() => { location.hash = '#/paie'; });
+    // Une petite équipe que personne ne pointe s'ouvre sur « Le mois » (1.390.437) : la journée est à côté.
+    await p.locator('#p-tabs [data-tab="pointage"]').tap();
     await p.locator('#pj-demande').waitFor(); await t.plusTard(p);
     // La case est déjà cochée quand la fenêtre se dessine : cochée après coup, elle se prenait pour une saisie.
     expect(await essayer(p, '« Noter une demande… »', async () => {

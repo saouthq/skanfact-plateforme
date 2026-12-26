@@ -129,7 +129,8 @@ describe('la liste des clients, à la souris, au clavier et au téléphone', () 
     await expect.poll(() => p.locator('#list-wrap tbody tr').count()).toBe(4);
 
     // 3. La cloche relance la facture en retard la plus ancienne ; un client sans retard n'en a pas.
-    expect(await ligne('c-pins').locator('[data-rel]').getAttribute('title')).toBe(`Relancer ${numero('f2')} · Relance`);
+    // Jamais relancée : le premier message est un rappel, même à 45 jours de retard (1.390.437).
+    expect(await ligne('c-pins').locator('[data-rel]').getAttribute('title')).toBe(`Relancer ${numero('f2')} · Rappel`);
     expect(await ligne('c-lac').locator('[data-rel]').getAttribute('title')).toBe(`Relancer ${numero('f3')} · Rappel`);
     expect(await ligne('c-olivier').locator('[data-rel]').count()).toBe(0);
     expect(await ligne('c-mahdia').locator('[data-rel]').count()).toBe(0);
@@ -147,7 +148,7 @@ describe('la liste des clients, à la souris, au clavier et au téléphone', () 
     await ligne('c-pins').locator('[data-rowmenu]').click();
     const menu = p.locator('.row-menu');
     await menu.waitFor();
-    expect(net(await menu.innerText())).toBe(`École Les Pins Ouvrir la fiche Documents, paiements, relances, affaires, matériel LUI VENDRE Nouveau devis Pour École Les Pins Nouvelle facture Elle reprend sa fiche SON COMPTE Relancer ${numero('f2')} 45 jours de retard · Relance Relevé de compte… 674,770 DT encore dus SA FICHE Modifier le client Coordonnées, contact, matricule Archiver Il sort de la liste ; ses documents restent`);
+    expect(net(await menu.innerText())).toBe(`École Les Pins Ouvrir la fiche Documents, paiements, relances, affaires, matériel LUI VENDRE Nouveau devis Pour École Les Pins Nouvelle facture Elle reprend sa fiche SON COMPTE Relancer ${numero('f2')} 45 jours de retard · Rappel Relevé de compte… 674,770 DT encore dus SA FICHE Modifier le client Coordonnées, contact, matricule Archiver Il sort de la liste ; ses documents restent`);
     await p.keyboard.press('Escape');
 
     // 5. Au clavier : ↓ choisit le premier client, Entrée ouvre sa fiche.

@@ -198,7 +198,7 @@ describe('plusieurs contacts chez un client, à l\'écran', () => {
     const { cx, p, erreurs } = await t.ouvrir(a, '#/relances', ORDINATEUR);
     await guetter(p);
     await p.locator('[data-rl-vue=client]').click();
-    await p.locator('[data-rel-client=dar]').click();
+    await p.locator('[data-rel-client=dar][data-par=email]').click();
     expect(await cochees(p)).toEqual(['compta@exemple.tn']);
     expect(await fenetre(p).locator('[data-tel]').first().isVisible()).toBe(false);
     await photo(p, 'contacts-7-relance-client');
@@ -208,7 +208,8 @@ describe('plusieurs contacts chez un client, à l\'écran', () => {
     expect(await fenetre(p).locator('[name=tel]').inputValue()).toBe('98 111 222');
     await fenetre(p).locator('[data-close]').first().click();
     // Son relevé : la messagerie s'ouvre adressée à la comptable, pas au directeur.
-    await p.locator('[data-releve=dar]').click();
+    await p.locator('tr[data-groupe=dar] [data-rowmenu]').click();
+    await p.locator('.rm-l').getByText('Relevé de compte du client').click();
     await fenetre(p).locator('#rv-mail').click();
     await expect.poll(async () => (await ouverts(p)).at(-1), { timeout: 15_000 }).toMatch(/^mailto:compta%40exemple\.tn\?/);
     await fenetre(p).locator('[data-close]').first().click();
@@ -232,7 +233,7 @@ describe('plusieurs contacts chez un client, à l\'écran', () => {
     await facture(a, hotel, { id: 'f2', date: jour(-50), dueDate: jour(-20) });
     const { cx, p, erreurs } = await t.ouvrir(a, '#/relances', ORDINATEUR);
     await p.locator('[data-rl-vue=client]').click();
-    await p.locator('[data-rel-client=dar]').click();
+    await p.locator('[data-rel-client=dar][data-par=email]').click();
     expect(await cochees(p)).toEqual([]);
     expect(net(await fenetre(p).locator('.env-a').first().innerText())).toBe('Alia alia@exemple.tn');
     await fenetre(p).locator('#ok').click();

@@ -106,13 +106,15 @@ describe('1.390.422 : les constats 107 à 112', () => {
     await photo(p, 'constat-111-1-barre');
     await p.locator('#bc-relancer').click();
     await expect.poll(() => texte(p, '#rel-choix')).toContain('3 factures choisies : 2 à relancer, 595,000 DT à récupérer · 1 contestée par le client, à régler avec lui');
-    const lignes = async (sel: string) => (await p.locator(`${sel} tbody tr strong a`).allInnerTexts()).map(net);
+    // Rangées par client depuis la 1.390.437 : les numéros se lisent sous le nom du client, et un seul message part pour les deux.
+    const numeros = 'tbody a[href^="#/doc/"]';
+    const lignes = async (sel: string) => (await p.locator(`${sel} ${numeros}`).allInnerTexts()).map(net);
     expect((await lignes('#r-wrap > .rl-t')).sort()).toEqual([nos[0], nos[2]]);
     expect(await lignes('#litiges-t')).toEqual([nos[1]]);
     expect(await p.locator('#rel-resume').isVisible()).toBe(false);
     await photo(p, 'constat-111-2-relances');
     // Une facture ouverte, puis « Précédent » : le choix est toujours là. « Tout montrer » rend les trois à relancer.
-    await p.locator('#r-wrap > .rl-t tbody tr strong a').first().click();
+    await p.locator(`#r-wrap > .rl-t ${numeros}`).first().click();
     await p.locator('#view h1').filter({ hasText: nos[0] ?? '?' }).or(p.locator('#view h1').filter({ hasText: nos[2] ?? '?' })).first().waitFor();
     await p.goBack();
     await expect.poll(() => p.locator('#rel-choix').count()).toBe(1);
