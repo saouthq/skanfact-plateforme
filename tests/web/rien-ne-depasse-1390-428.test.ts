@@ -87,6 +87,13 @@ describe('aucune page n\'est plus large que l\'écran', () => {
       await aller(p, h, e, 350);
       if (await p.locator('#view h1').count()) vues++;
       await mesurer(p, h.slice(2), tailles, mal);
+      // (1.390.437) Une petite équipe jamais pointée ouvre la Paie sur « Le mois » : le pointage et ses sept jours, à un doigt.
+      if (h === '#/paie') {
+        await p.setViewportSize({ width: e.largeur, height: e.hauteur });
+        await p.locator('#p-tabs [data-tab="pointage"]').tap();
+        await p.locator(tailles === TELEPHONES ? '.pm .ptj-nav' : '#pt-grille, .pm .ptj-nav').first().waitFor({ timeout: 15_000 });
+        await mesurer(p, 'paie, le pointage', tailles, mal);
+      }
       // L'adresse où part la facture se lit en entier au téléphone : c'est elle qu'on vérifie avant d'envoyer.
       if (h === '#/doc/f-1' && tailles === TELEPHONES) {
         const x = await p.locator('.ed-fr-adr').first().evaluate((n) => ({ dit: n.textContent ?? '', coupe: n.scrollWidth > n.clientWidth + 1 }));
@@ -141,6 +148,12 @@ describe('aucune page n\'est plus large que l\'écran', () => {
       await aller(p, h, e, 600);
       if (await p.locator('#view h1').count()) vues++;
       await mesurer(p, `cabinet ${h.slice(2).replace(a.ent, 'client')}`, tailles, mal);
+      // Un geste de contrôle se lit sur deux lignes plutôt que d'élargir la page, même écrit plus long ou dans une police plus large.
+      if (h.includes('/comptabilite/paie/') && tailles === TELEPHONES) {
+        await p.setViewportSize({ width: e.largeur, height: e.hauteur });
+        expect(await p.locator('.ctrl-geste > .btn').filter({ visible: true }).evaluateAll((l) => l.map((b) => { b.textContent = 'Préparer les bulletins des salariés qui n\'en ont pas encore ce mois-ci'; return b.id; }).length)).toBeGreaterThan(0);
+        await mesurer(p, 'cabinet paie, un geste long', tailles, mal);
+      }
       // À la tablette, les missions d'un dossier passent sur deux rangées au lieu d'élargir le tableau.
       if (h === '#/dossiers' && tailles === TABLETTES) {
         const l = await p.locator('.cd-table td:has(.cd-mi)').first().evaluate((e) => e.getBoundingClientRect().width);

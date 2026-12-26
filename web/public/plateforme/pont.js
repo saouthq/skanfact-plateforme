@@ -2387,13 +2387,13 @@
       };
       const creer = async () => {
         try {
-          const r = await appel('POST', '/espace/liens', compte ? { client: doc.clientId } : { client: doc.clientId, piece: doc.id });
+          const r = await appel('POST', '/espace/liens', compte ? { client: doc.clientId } : { client: doc.clientId, piece: doc.id }), inst = /** @type {any} */ (window).SkanInstaller, envoi = !!inst?.peutEnvoyer();
           const adresse = `${location.origin}${r.adresse}`;
           $r('#lc-lien').innerHTML = `<div class="lc-pret"><label class="lc-l-titre" for="lc-adresse">${compte ? 'Le lien de son compte' : `Le lien de ${numero}`}</label>
-            <div class="lc-champ"><input type="text" readonly id="lc-adresse" value="${esc(adresse)}"><button type="button" class="btn btn-primary" id="lc-copier">Copier</button></div>
+            <div class="lc-champ"><input type="text" readonly id="lc-adresse" value="${esc(adresse)}"><button type="button" class="btn${envoi ? '' : ' btn-primary'}" id="lc-copier">Copier</button></div>${envoi ? '<button type="button" class="btn btn-primary lc-envoyer" id="lc-envoyer">Envoyer…</button>' : ''}
             <a class="lc-voir" id="lc-voir" href="${esc(adresse)}" target="_blank" rel="noopener noreferrer">Voir ce que voit le client ↗</a></div>`;
           const champ = /** @type {HTMLInputElement} */ ($r('#lc-adresse'));
-          champ.onfocus = () => champ.select();
+          champ.onfocus = () => champ.select(); $r('#lc-envoyer')?.addEventListener('click', () => { void inst.envoyerLien(compte ? 'Ton compte' : doc.number || 'Ta pièce', adresse); });
           $r('#lc-copier').onclick = async () => {
             const b = $r('#lc-copier');
             try { await navigator.clipboard.writeText(adresse); b.textContent = 'Copié ✓'; setTimeout(() => { b.textContent = 'Copier'; }, 2000); } catch { champ.select(); dire('Sélectionné : copie-le (Ctrl+C), puis colle-le dans ton message.', true); }

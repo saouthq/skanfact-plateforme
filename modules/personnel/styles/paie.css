@@ -599,7 +599,9 @@ tr.pa-pied td .mu { margin-left: 10px; font-weight: 400; font-size: 13px; color:
   .pa-bande .cp-ex { grid-column: 8; }
 }
 @media (max-width: 760px) {
-  .pa-bande { position: relative; }
+  /* (1.390.439) L'année épinglée couvre le bord gauche : un mois s'arrête à côté d'elle, jamais dessous. */
+  .pa-bande { position: relative; scroll-padding-inline-start: 102px; }
+  .pa-bande:has(.pt-nav-s:not(:disabled)) { scroll-padding-inline-start: 148px; }
   .pa-bande .pa-bande-an { position: sticky; left: 0; z-index: 1; background: var(--sb-fond, var(--sb-papier)); padding-right: 6px; }
   /* Au doigt, 44 points (l'instrument de rendu : les flèches de l'année faisaient 30×30). */
   .pa-bande .pa-bande-an .pt-nav-b { width: 44px; height: 44px; }

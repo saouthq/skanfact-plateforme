@@ -3523,7 +3523,7 @@ prouver "la session du navigateur ignorée par l'application" $PONT \
   "sessionStorage.getItem('skanfact.jeton') || localStorage.getItem('skanfact.jeton');" "sessionStorage.getItem('skanfact.jeton');" \
   "$HL1"
 prouver "l'entrée qui, sans réseau, n'ouvre pas la copie" web/src/App.tsx \
-  '        location.assign(copie.startsWith('\''c:'\'') ? `/v10/cabinet/?c=${encodeURIComponent(copie.slice(2))}` : `/v10/?e=${encodeURIComponent(copie)}`);
+  '        location.assign(copie.startsWith('\''c:'\'') ? `/v10/cabinet/?c=${encodeURIComponent(copie.slice(2))}` : `/v10/?e=${encodeURIComponent(copie)}${RACCOURCI}`);
 ' "" \
   "$HL1"
 prouver "la session jamais gardée sur mon ordinateur" web/src/api.ts \
@@ -18636,7 +18636,7 @@ prouver 'les dossiers confiés jamais emportés' 'web/public/plateforme/pont-cab
   '' \
   'le Cabinet emporte ses dossiers, chiffrés ; sans réseau, il se consulte et se rouvre ; le réseau revenu, on recharge ; déconnecté, le poste oublie'
 prouver 'l'\''entrée qui rouvre l'\''entreprise à la place du cabinet' 'web/src/App.tsx' \
-  'location.assign(copie.startsWith('\''c:'\'') ? `/v10/cabinet/?c=${encodeURIComponent(copie.slice(2))}` : `/v10/?e=${encodeURIComponent(copie)}`);' \
+  'location.assign(copie.startsWith('\''c:'\'') ? `/v10/cabinet/?c=${encodeURIComponent(copie.slice(2))}` : `/v10/?e=${encodeURIComponent(copie)}${RACCOURCI}`);' \
   'location.assign(`/v10/?e=${encodeURIComponent(copie)}`);' \
   'le Cabinet emporte ses dossiers, chiffrés ; sans réseau, il se consulte et se rouvre ; le réseau revenu, on recharge ; déconnecté, le poste oublie'
 prouver 'le bandeau du Cabinet qui promet de garder tout ce qu'\''on enregistre' 'web/public/plateforme/poste.js' \
@@ -33269,7 +33269,7 @@ prouver 'la visite de l achat saute le choix de la piece et parle du fournisseur
   'Nadia commande, reçoit en deux fois'
 prouver 'le titre d une carte laisse la place de deux boutons au telephone' web/public/plateforme/telephone.css \
   'padding-inline-end: max(118px, var(--tel-actions, 0px));' 'padding-inline-end: 118px;' \
-  'les quatre chiffres sur toutes les factures'
+  "$TL1"
 prouver 'la decouverte decrit l ecran du telephone' modules/socle/visites/visites.js \
   'const auDoigt = () => typeof matchMedia' 'const auDoigt = () => false && typeof matchMedia' \
   'au téléphone : le bouton'
@@ -42526,7 +42526,7 @@ prouver $'V81N — « Rattacher à un achat » élargit la dépense' web/public/
 prouver $'V81O — le nom du client d\'un devis sort de sa demi-carte' web/public/plateforme/telephone.css $'grid-template-areas: "num num" "cl cl" "st net" "date ech" "suite suite"; gap: 6px 12px;' $'grid-template-areas: "num num" "cl net" "st st" "date ech" "suite suite"; gap: 6px 12px;' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81P — le titre d\'un client élargit sa fiche' web/public/plateforme/liste.css $'.lf-tete .titre { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px;' $'.lf-tete .titre { display: grid; gap: 1px;' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81Q — les sept jours du pointage élargissent la Paie' modules/personnel/styles/paie-maquette.css $'  .pm .ptj-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));' $'  .pm .ptj-nav { display: grid; grid-template-columns: repeat(7, minmax(48px, 1fr));' $'les pages de l\'entreprise, au téléphone'
-prouver $'V81R — un geste long de la paie du Cabinet sort de l\'écran' web/public/plateforme/telephone.css $'  .ctrl-geste > .btn, .g-prochain > .btn { max-width: 100%; height: auto; white-space: normal; }' $'' $'les pages du Cabinet, au téléphone'
+prouver $'V81R — un geste long de la paie du Cabinet sort de l\'écran' web/public/plateforme/telephone.css $'  .ctrl-geste > .btn, .g-prochain > .btn, #ecr-od-demander { max-width: 100%; height: auto; white-space: normal; }' $'' $'les pages du Cabinet, au téléphone'
 prouver $'V81S — « 6 choix, par journal » élargit la Saisie' web/public/plateforme/saisie.css $'color: var(--sb-sarcelle-texte); width: max-content; max-width: 100%; }' $'color: var(--sb-sarcelle-texte); width: max-content; }' $'les pages du Cabinet, au téléphone'
 prouver $'V81T — « Tous les dossiers » plus large que la tablette' web/public/plateforme/dossiers.css $'  .cd-page .cd-table td.cl { min-width: 180px; }\n  .cd-page .cd-table .cd-mo-c { min-width: 124px; }\n  .cd-page .cd-table .cd-mi { flex-wrap: wrap; min-width: 98px; max-width: 104px; }\n' $'' $'les pages du Cabinet, à la tablette'
 prouver $'V81U — dans l\'espace client, un montant passe sous son bouton' web/public/espace/espace.css $'align-self: center; text-align: left; white-space: normal; overflow-wrap: normal; }' $'align-self: center; text-align: left; }' $'le lien d\'une facture'
@@ -42977,6 +42977,9 @@ prouver $'V91U — un clic sur une ligne du brouillard ne montre rien' modules/s
 prouver $'V90B — une facture demande deux fois son état El Fatoora' web/public/plateforme/pont.js $'const manquent = [...new Set(ids)].filter(' $'const manquent = ids.filter(' $'chaque facture émise dit où en est son fichier El Fatoora, en un appel pour la page, sans rien pousser'
 prouver $'V90C — au téléphone, la liste de tri de la console sort de sa carte' web/console/src/console.css $'  .c-tri { max-width: 100%; }\n  .c-tri .c-select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }\n' $'  .c-tri .c-select { flex: none; min-width: 300px; }\n' $'en clair et en sombre, à l\'ordinateur et au téléphone : l\'instrument ne trouve rien ; en langue factice, tout vient du catalogue'
 # (1.390.439) Les finitions du téléphone et de la tablette (constats 29 à 36).
+prouver $'V91ZD : au téléphone, les titres qui trient le brouillard dessinés autrement qu\'ailleurs' web/public/plateforme/saisie.css \
+  $'background: var(--panel); font-size: 12px; text-transform: none; letter-spacing: .4px; }' $'background: var(--panel); }' \
+  $'les pages de l\'entreprise et du Cabinet ne montrent que les formes de la maison, et leurs couleurs viennent de la charte'
 prouver $'V92A : le « ⋯ » de la Paie seul sur sa rangée, au téléphone' modules/personnel/styles/paie.css \
   $'  .page-head.pa-tete .actions > .pa-plus { position: absolute;' $'  .page-head.pa-tete .actions > .pa-plus { position: static;' \
   $'en tête de page, « ⋯ » ne prend jamais une rangée à lui seul'
@@ -43055,6 +43058,74 @@ prouver $'V92X : une adresse e-mail coupée au milieu d\'un mot' modules/socle/e
 prouver $'V92Y : la bulle d\'un réglage tombe seule à la ligne' modules/socle/styles/reglages.css \
   $'.rg .opt .ot { font-weight: 620; }' $'.rg .opt .ot { font-weight: 620; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }' \
   $'à la tablette, le nom d\'un membre et la fiche d\'un client ont la place qu\'il leur faut ; la caisse dit quoi faire en entier'
+
+# 1.390.440 : installer SkanFact comme une application (docs/telephone.md, « Installer SkanFact »).
+prouver $'V92ZA : sur la fiche d\'un dossier, un lien ouvre sa phrase en deux, au doigt' web/public/plateforme/dossiers.css \
+  $'padding-block: 14px; margin-block: -14px; }' $'padding-block: 14px; }' \
+  $'à la tablette, le nom d\'un membre et la fiche d\'un client ont la place qu\'il leur faut ; la caisse dit quoi faire en entier'
+prouver $'V92ZC : sur la fiche d\'un dossier, la zone d\'un lien passe sous la ligne d\'après' web/public/plateforme/dossiers.css \
+  $'{ position: relative; z-index: 1; min-height: 0;' $'{ min-height: 0;' \
+  $'chaque bouton répond sur la hauteur d\'un doigt, et la zone de l\'un ne couvre pas l\'autre'
+prouver $'V92ZB : au téléphone, un mois de la paie s\'arrête sous l\'année épinglée' modules/personnel/styles/paie.css \
+  $'.pa-bande { position: relative; scroll-padding-inline-start: 102px; }' $'.pa-bande { position: relative; }' \
+  $'chaque bouton répond sur la hauteur d\'un doigt, et la zone de l\'un ne couvre pas l\'autre'
+prouver $'V92ZD : la carte d\'un devis sans date de validité finit par un « — » seul' web/public/plateforme/telephone.css \
+  $'td.ech:has(> .ld-rien) { visibility: hidden; }' $'td.ech:has(> .ld-rien) { }' \
+  $'la carte d\'un devis : le client sur toute la largeur, le montant en face du statut, le total sur sa ligne'
+prouver $'V93A : l\'icône proposée sur le poste de quelqu\'un d\'autre' web/public/plateforme/installer.js \
+  $'if (installee() || !chezSoi()) return \'\';' $'if (installee()) return \'\';' \
+  $'Installée, ou sur le poste de quelqu\'un d\'autre : rien ne se propose'
+prouver $'V93B : « Installer SkanFact » dans une application déjà installée' web/public/plateforme/installer.js \
+  $'if (installee() || !chezSoi()) return \'\';' $'if (!chezSoi()) return \'\';' \
+  $'Installée, ou sur le poste de quelqu\'un d\'autre : rien ne se propose'
+prouver $'V93C : la fenêtre « Ton fichier est prêt » se referme aussitôt' web/public/plateforme/installer.js \
+  $'e.preventDefault(); e.stopImmediatePropagation();' $'e.preventDefault();' \
+  $'iPhone installé : rien ne se télécharge, le fichier se donne'
+prouver $'V93D : « PDF enregistré » quand rien n\'est enregistré' web/public/plateforme/installer.js \
+  $'t.textContent.includes(donne.nom)) { donne = null;' $'t.textContent === donne.nom) { donne = null;' \
+  $'iPhone installé : rien ne se télécharge, le fichier se donne'
+prouver $'V93E : « Envoyer… » s\'en va avec le message ordinaire' web/public/plateforme/installer.js \
+  $'t.textContent = \'\'; }, 10_000);' $'t.textContent = \'\'; }, 6_000);' \
+  $'Android : le PDF se télécharge, et le message porte « Envoyer… », qui donne le PDF au téléphone'
+prouver $'V93F : le téléphone ne sait pas que c\'est un PDF' web/public/plateforme/installer.js \
+  $'{ type: TYPES[suite] || blob.type || \'application/octet-stream\' }' $'{ type: \'application/octet-stream\' }' \
+  $'Android : le PDF se télécharge, et le message porte « Envoyer… », qui donne le PDF au téléphone'
+prouver $'V93G : deux boutons principaux sous le lien d\'un client' web/public/plateforme/pont.js \
+  $'<button type="button" class="btn${envoi ? \'\' : \' btn-primary\'}" id="lc-copier">' $'<button type="button" class="btn btn-primary" id="lc-copier">' \
+  $'Le lien d\'un client : « Envoyer… » au doigt, « Copier » d\'abord à la souris'
+prouver $'V93H : « Nouvelle facture » ouvre le cabinet' web/src/App.tsx \
+  $'if (cabinet && !(RACCOURCI && e))' $'if (cabinet)' \
+  $'« Nouvelle facture » et « Caisse » ouvrent leur page, même si le cabinet s\'est ouvert en dernier'
+prouver $'V93I : l\'adresse d\'un raccourci ouvre ce qu\'elle dit' web/src/App.tsx \
+  $'o === \'caisse\' ? \'#/caisse\' : \'\';' $'\'#/\' + o;' \
+  $'« Nouvelle facture » et « Caisse » ouvrent leur page, même si le cabinet s\'est ouvert en dernier'
+prouver $'V93J : le haut de l\'écran garde sa couleur' web/public/plateforme/installer.js \
+  $'new MutationObserver(() => requestAnimationFrame(couleur))' $'new MutationObserver(() => undefined)' \
+  $'Le haut de l\'écran suit la page, claire ou sombre'
+prouver $'V93K : « Ne plus le proposer » oublié à la page suivante' web/public/plateforme/barre.js \
+  $'ecrire(\'pas-installer\', true); ouvrirPlus(); return;' $'document.querySelector(\'.plus-installer\')?.remove(); return;' \
+  $'Android : une carte en haut de « Plus », le geste du navigateur, et « non » la range dans « Mon compte »'
+prouver $'V93L : « Installer SkanFact » du menu du nom ne fait rien' web/public/plateforme/barre.js \
+  $'else if (quoi === \'installer\') void w.SkanInstaller?.installer();' $'else if (quoi === \'installer\') fermer();' \
+  $'À l\'ordinateur : Réglages › L\'application, quand le navigateur sait le faire ; au Cabinet, le menu du nom'
+prouver $'V93M : l\'icône de l\'iPhone au Cabinet, transparente et trop grande' web/public/v10/cabinet/index.html \
+  $'href="/icones/skanfact-180.png"' $'href="/icones/skanfact-192.png"' \
+  $'Ses icônes existent, à leur taille, et les trois pages les nomment'
+prouver $'V93N : « Installer » montré là où il ne fait rien' modules/socle/ecrans/entreprise/reglages.js \
+  $'$(\'#set-installer\').closest(\'.lig\').dataset.installer = \'\';' $'' \
+  $'À l\'ordinateur : Réglages › L\'application, quand le navigateur sait le faire ; au Cabinet, le menu du nom'
+prouver $'V93O : la bannière du navigateur par-dessus la page' web/public/plateforme/installer.js \
+  $'e.preventDefault(); invite = e; poser();' $'invite = e; poser();' \
+  $'Android : une carte en haut de « Plus », le geste du navigateur, et « non » la range dans « Mon compte »'
+prouver $'V93P : la croix de la carte trop petite pour le doigt' web/public/plateforme/barre.css \
+  $'.pas { flex: none; width: 44px; height: 44px;' $'.pas { flex: none; width: 30px; height: 30px; min-height: 0;' \
+  $'Android : une carte en haut de « Plus », le geste du navigateur, et « non » la range dans « Mon compte »'
+prouver $'V93Q : l\'iPhone reçoit le mode d\'emploi d\'Android' web/public/plateforme/installer.js \
+  $'if (pomme) return \'pomme\';' $'if (pomme) return \'menu\';' \
+  $'iPhone : le mode d\'emploi dit Partager puis « Sur l\'écran d\'accueil »'
+prouver $'V93R : une image du magasin à une autre taille que dite' web/public/manifest.webmanifest \
+  $'"sizes": "585x1170", "type": "image/png", "form_factor": "narrow", "label": "Tes factures' $'"sizes": "390x844", "type": "image/png", "form_factor": "narrow", "label": "Tes factures' \
+  $'Ses icônes existent, à leur taille, et les trois pages les nomment'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

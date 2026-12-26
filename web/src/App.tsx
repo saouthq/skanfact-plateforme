@@ -88,6 +88,16 @@ const PERDU = (() => {
   history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
   return c ? { jeton: c, sorte: 'confirmer' as const } : { jeton: a as string, sorte: 'annuler' as const };
 })();
+// (1.390.440) Les raccourcis de l'application installée (manifest.webmanifest : un appui long sur l'icône) : la page à ouvrir
+// dans l'entreprise. Une liste fermée, retirée de l'adresse aussitôt.
+const RACCOURCI = (() => {
+  const q = new URLSearchParams(location.search);
+  const o = q.get('ouvrir');
+  if (!o) return '';
+  q.delete('ouvrir');
+  history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
+  return o === 'facture' ? '#/doc/new/facture' : o === 'caisse' ? '#/caisse' : '';
+})();
 // Le jeton d'une invitation arrivé dans l'adresse : gardé dans l'onglet, retiré de l'adresse.
 {
   const q = new URLSearchParams(location.search);
@@ -186,9 +196,9 @@ function retenir(id: string) {
   try { localStorage.setItem(RETENUE, id); } catch { /* sans stockage : la première entreprise la prochaine fois */ }
 }
 // Ouvrir l'application v10 d'une entreprise, et s'en souvenir.
-export function ouvrirEntreprise(id: string) {
+export function ouvrirEntreprise(id: string, page = '') {
   retenir(id);
-  location.assign(`/v10/?e=${encodeURIComponent(id)}`);
+  location.assign(`/v10/?e=${encodeURIComponent(id)}${page}`);
 }
 // Ouvrir le Cabinet v10, et s'en souvenir.
 export function ouvrirCabinet(id: string) {
@@ -325,7 +335,7 @@ export function App() {
       // (« c:<cabinet> », plateforme/poste.js).
       const copie = x instanceof ErreurReseau ? session.horsLigne() : null;
       if (copie) {
-        location.assign(copie.startsWith('c:') ? `/v10/cabinet/?c=${encodeURIComponent(copie.slice(2))}` : `/v10/?e=${encodeURIComponent(copie)}`);
+        location.assign(copie.startsWith('c:') ? `/v10/cabinet/?c=${encodeURIComponent(copie.slice(2))}` : `/v10/?e=${encodeURIComponent(copie)}${RACCOURCI}`);
         return;
       }
       toast(phrase(x instanceof ErreurReseau ? 'ecran.erreur_reseau' : 'ecran.erreur_serveur'), true);
@@ -419,8 +429,9 @@ export function App() {
     // (1.390.389) Sur un appareil neuf, rien n'est retenu : la VRAIE entreprise d'abord. L'exemple, créé avant elle, s'ouvrait.
     const e = siennes.find((x) => x.id === retenue) ?? siennes.find((x) => !x.essai) ?? siennes[0];
     const protege = moi.code_methode === 'sms' || moi.code_methode === 'application';
-    if (cabinet) { setOuvrir({ type: 'cabinet', nom: cabinet.nom, protege }); ouvrirCabinet(cabinet.id); }
-    else if (e) { setOuvrir({ type: 'entreprise', nom: e.raison_sociale, protege }); ouvrirEntreprise(e.id); }
+    // Un raccourci (« Nouvelle facture », « Caisse ») vise l'entreprise, même quand le cabinet s'est ouvert en dernier.
+    if (cabinet && !(RACCOURCI && e)) { setOuvrir({ type: 'cabinet', nom: cabinet.nom, protege }); ouvrirCabinet(cabinet.id); }
+    else if (e) { setOuvrir({ type: 'entreprise', nom: e.raison_sociale, protege }); ouvrirEntreprise(e.id, RACCOURCI); }
     else if (moi.cabinets[0]) { setOuvrir({ type: 'cabinet', nom: moi.cabinets[0].nom, protege }); ouvrirCabinet(moi.cabinets[0].id); }
   }, [moi, refusInvitation, demandeConnexion, demande]);
 

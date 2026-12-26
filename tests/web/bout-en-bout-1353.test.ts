@@ -242,12 +242,13 @@ describe('bout en bout 1.353.0 : la première facture d\'une épicerie neuve, so
     // La balance du cabinet : les 200 DT du virement à la banque (532), rien de lui à la caisse (54) ; le client doit encore 158.
     // (1.356.0) La caisse porte son fond de départ (50 DT, saisi par l'entreprise), contre le compte d'attente : ce qu'il
     // représente se décide au cabinet.
-    expect(bal).toContain('532 Banques 200,000 DT 0,000 DT 200,000 DT');
-    expect(bal.filter((x) => x.startsWith('54'))).toEqual(['54 Caisse 50,000 DT 0,000 DT 50,000 DT']);
-    expect(bal.filter((x) => x.startsWith('471'))).toEqual(['471 Compte d\'attente 0,000 DT 50,000 DT 50,000 DT']);
-    expect(bal).toContain('411 Clients 358,000 DT 200,000 DT 158,000 DT');
-    expect(bal).toContain('4366 TVA déductible 136,800 DT 0,000 DT 136,800 DT');
-    expect(bal).toContain('4367 TVA collectée 0,000 DT 57,000 DT 57,000 DT');
+    // (1.390.438) Un zéro ne s'écrit plus : la case est vide ; le « DT » se dit une fois, au titre du tableau.
+    expect(bal).toContain('532 Banques 200,000 200,000');
+    expect(bal.filter((x) => x.startsWith('54'))).toEqual(['54 Caisse 50,000 50,000']);
+    expect(bal.filter((x) => x.startsWith('471'))).toEqual(['471 Compte d\'attente 50,000 50,000']);
+    expect(bal).toContain('411 Clients 358,000 200,000 158,000');
+    expect(bal).toContain('4366 TVA déductible 136,800 136,800');
+    expect(bal).toContain('4367 TVA collectée 57,000 57,000');
     // (1.355.0) Le mandat ne comprend pas la paie : l'onglet Paie le dit, mène à Saisie, et ne propose pas de la refaire.
     await aller('paie');
     await p.locator('#pa-hors-mandat').waitFor({ timeout: 15_000 });

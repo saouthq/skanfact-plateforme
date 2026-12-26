@@ -127,8 +127,9 @@ body.dark .cd-page .ms-mo.tard { color: var(--sb-rouge-texte); } /* (#27, IFACE-
 .cd-page .cd-kv { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; font-size: 13px; }
 .cd-page .cd-kv span { color: var(--sb-gris); }
 .cd-page .cd-kv b { font-weight: 600; }
-/* (1.390.439) Au doigt, un lien garde ses 44 points sans écarter sa ligne : le nom du champ restait en haut, sa valeur au milieu. */
-@media (max-width: 760px), (pointer: coarse) { .cd-page .cd-kv .lien-manque { min-height: 0; padding-block: 13px; margin-block: -13px; } }
+/* (1.390.439) Au doigt, un lien garde ses 44 points sans écarter sa ligne : le nom du champ restait en haut, sa valeur au milieu, et une
+   phrase qui finit par un lien s'ouvrait en deux. Sa zone passe au-dessus du texte voisin, qui ne se touche pas. */
+@media (max-width: 760px), (pointer: coarse) { .cd-page .cd-kv .lien-manque { position: relative; z-index: 1; min-height: 0; padding-block: 14px; margin-block: -14px; } }
 .cd-page .cd-fs-n { font-size: 12px; color: var(--sb-gris-2); }
 .cd-page .cd-eq { display: grid; gap: 8px; }
 .cd-page .cd-eq > span { display: flex; gap: 10px; align-items: center; }

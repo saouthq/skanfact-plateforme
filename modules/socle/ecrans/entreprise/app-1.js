@@ -6531,8 +6531,8 @@
     // (1.387.79, issue 15 V-18) La colonne dit une DATE : celle de la réponse quand le client a répondu (le statut, à côté,
     // dit déjà « accepté » ou « refusé »), l'année quand elle n'est pas celle-ci (« 14/12 » à côté de « 14/11/2026 »), et le
     // temps qui reste ou qui a passé en une ligne (« expiré depuis 20 jours » tombait sur trois).
-    if (['refusé', 'à facturer', 'en facturation', 'facturé'].includes(st)) return `<span class="mu">${rep && rep.le ? `réponse le ${lfJmA(rep.le)}` : '—'}</span>`;
-    if (!d.dueDate) return '<span class="mu">—</span>';
+    if (['refusé', 'à facturer', 'en facturation', 'facturé'].includes(st)) return `<span class="mu${rep && rep.le ? '' : ' ld-rien'}">${rep && rep.le ? `réponse le ${lfJmA(rep.le)}` : '—'}</span>`;
+    if (!d.dueDate) return '<span class="mu ld-rien">—</span>';
     if (st === 'brouillon') return `<span class="mu">${lfJmA(d.dueDate)}</span><small class="ld-reste">pas encore envoyé</small>`;
     const j = C.daysBetween(C.today(), d.dueDate);
     if (st === 'expiré') return `${lfJmA(d.dueDate)}<small class="ambre ld-reste">expiré il y a ${pl(-j, 'jour')}</small>`;
@@ -8209,7 +8209,7 @@
         el.querySelector('dd').innerHTML = (x.statut === 'validee'
           ? `Validée${cab ? ' par ton cabinet' : ''} le ${C.fmtDate(x.valideeLe)}${x.numero ? `, écriture n° ${h(String(x.numero))}` : ''}.`
           // (1.390.104, UXE-4) Un commerçant ne lit pas « au brouillard : pas encore validée » : il croit qu'il manque un geste.
-          : enComptabiliteDit(cab)) + (charte && x.lignes && x.lignes.length ? ' · <a href="#" id="lp-ecriture">voir l\'écriture</a>' : '');
+          : enComptabiliteDit(cab).replace(' : ', '\u00a0: ')) + (charte && x.lignes && x.lignes.length ? ' · <a href="#" id="lp-ecriture">voir l\'écriture</a>' : '');
         el.hidden = false;
         // (maquette « l'écriture ») Les lignes que la vente a passées au journal, débit et crédit, telles que le comptable les lit.
         const lien = $('#lp-ecriture', el);
@@ -23594,7 +23594,7 @@
         const dd = el.querySelector('dd');
         dd.innerHTML = (x.statut === 'validee'
           ? `Validée${cab ? ' par ton cabinet' : ''}${x.valideeLe ? ` le ${C.fmtDate(x.valideeLe)}` : ''}${x.numero ? `, écriture n° ${h(String(x.numero))}` : ''}.`
-          : enComptabiliteDit(cab))
+          : enComptabiliteDit(cab).replace(' : ', '\u00a0: '))
           // (1.388.41, PONT-2) Modifiée après la validation : l'écriture validée a été contre-passée, la nouvelle attend.
           + (x.corrigee ? ` Modifiée après la validation${x.corrigee.numero ? ` de l'écriture n° ${h(String(x.corrigee.numero))}` : ''} : ${cab ? 'ton cabinet' : 'la comptabilité'} reçoit la correction.` : '')
           + (x.lignes && x.lignes.length ? ' · <a href="#" id="lp-ecriture">voir l\'écriture</a>' : '');

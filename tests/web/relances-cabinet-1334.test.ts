@@ -151,7 +151,7 @@ describe('(1.334.0) les Relances et les Échéances du Cabinet, à la souris', (
     // Le groupe commence par un des deux, jamais par le café ni l'atelier.
     await p.locator('#group').click();
     const fen = p.locator('#modal-root');
-    await expect.poll(() => fen.locator('h2').first().innerText()).toMatch(/^Relancer (Librairie Ennour|Boutique Salma)$/);
+    await expect.poll(() => fen.locator('h2').first().innerText()).toMatch(/^Relancer (Librairie Ennour|Boutique Salma)\s+1 sur 2$/);
     await p.goto('about:blank');
 
     // Relancer la librairie, dans sa conversation : une seule pièce demandée, ses relevés (ses ventes et ses achats, elle les

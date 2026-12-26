@@ -333,7 +333,7 @@ body.barre-repliee .sb-panneau { left: 90px; }
 .sb-notifs .rien { padding: 14px 10px; font-size: 13px; color: var(--sb-gris); }
 
 /* Les raccourcis : posés au milieu, sur un voile */
-.sb-voile { position: fixed; inset: 0; z-index: 95; background: var(--sb-voile); display: flex; justify-content: center; align-items: flex-start; padding-top: 90px; animation: sb-fondu .14s ease-out; }
+.sb-voile { position: fixed; inset: 0; z-index: 410; background: var(--sb-voile); display: flex; justify-content: center; align-items: flex-start; padding-top: 90px; animation: sb-fondu .14s ease-out; }
 .sb-raccourcis { width: 520px; max-width: calc(100% - 32px); background: var(--sb-papier); border-radius: 16px; box-shadow: var(--sb-ombre-pop); padding: 18px 20px; animation: sb-apparait .16s cubic-bezier(.2, .8, .2, 1); }
 .sb-raccourcis h3 { margin: 0 0 12px; font-size: 16px; }
 .sb-raccourcis dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; font-size: 13.5px; }
@@ -341,6 +341,10 @@ body.barre-repliee .sb-panneau { left: 90px; }
 .sb-raccourcis dd { margin: 0; color: var(--sb-gris); }
 .sb-raccourcis kbd { font-family: var(--sb-police); font-size: 12px; font-weight: 600; min-width: 24px; text-align: center; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--sb-trait); border-bottom-width: 2px; background: var(--sb-papier-2); color: var(--sb-encre); box-shadow: none; }
 .sb-raccourcis p { margin: 14px 0 0; font-size: 12.5px; color: var(--sb-gris-2); }
+.sb-raccourcis .sb-fen-nom { margin: 0; font-size: 14px; font-weight: 600; color: var(--sb-encre); overflow-wrap: anywhere; }
+.sb-etapes { margin: 0; padding-left: 22px; display: grid; gap: 12px; font-size: 14px; line-height: 1.5; color: var(--sb-encre); }
+.sb-etapes svg { width: 18px; height: 18px; vertical-align: -4px; color: var(--sb-sarcelle); }
+.sb-fen-pied { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
 /* La visite de la barre : les cartes de visite de la v10 (style.css, .visite-bulle), posées à côté de leur cible */
 .sb.sb-visite.visite-bulle { position: fixed; z-index: 96; }
@@ -451,6 +455,11 @@ body.mode-caisse .sb-rail, body.mode-caisse .sb-onglets { display: none !importa
   .sb-plus > * { flex-shrink: 0; }
   .sb-plus .champ-cherche { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 13px; border-radius: 12px; background: var(--sb-papier); border: 1px solid var(--sb-trait); color: var(--sb-gris-2); font-size: 14.5px; width: 100%; text-align: left; cursor: text; }
   .sb-plus .champ-cherche svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .sb-plus .plus-installer { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: 14px; background: var(--sb-doux); }
+  .sb-plus .plus-installer > .ic { flex: none; color: var(--sb-doux-texte); }
+  .sb-plus .plus-installer > div { flex: 1; min-width: 0; font-size: 14.5px; }
+  .sb-plus .plus-installer small { display: block; margin: 3px 0 10px; font-size: 13px; line-height: 1.4; color: var(--sb-gris); }
+  .sb-plus .plus-installer .pas { flex: none; width: 44px; height: 44px; margin: -10px -10px 0 0; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--sb-gris-2); cursor: pointer; }
   .sb-plus .plus-section { display: flex; flex-direction: column; gap: 8px; }
   .sb-plus .plus-titre { font-size: 12px; font-weight: 600; color: var(--sb-gris-2); padding-left: 2px; }
   .sb-plus .recents { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }

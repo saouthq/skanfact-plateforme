@@ -91,6 +91,8 @@ describe('la régularisation d\'une absence arrivée après la validation, au Ca
     await p.locator('#pa-valider-bul').click();
     await p.getByRole('button', { name: 'Valider', exact: true }).last().click();
     await expect.poll(async () => (await bulletins()).filter((b) => b.valideLe).length).toBe(1);
+    // Le serveur l'a noté AVANT que l'écran l'ait relu : on attend que l'écran le dise, sinon la suite s'ouvre sur l'ancien.
+    await expect.poll(toast).toContain('Bulletin validé');
     expect(await p.locator('#pa-depuis-val').count()).toBe(0);
     // ── Une absence sans solde le 15/10 : la fenêtre le dit AVANT, le toast le redit, la liste ne ment pas ────────
     await p.locator('.pa-so [data-pa-vue="conges"]').click();
@@ -193,6 +195,8 @@ describe('la régularisation d\'une absence arrivée après la validation, au Ca
     await p.locator('#pa-valider-bul').click();
     await p.getByRole('button', { name: 'Valider', exact: true }).last().click();
     await expect.poll(async () => (await bulletins()).filter((b) => b.valideLe).length).toBe(1);
+    // Le serveur l'a noté AVANT que l'écran l'ait relu : on attend que l'écran le dise, sinon la suite s'ouvre sur l'ancien.
+    await expect.poll(toast).toContain('Bulletin validé');
     expect(await p.locator('#pa-depuis-val').count()).toBe(0);
     // ── 1 jour sans solde le 15/10, posé après : il garde le bulletin et ses 2 jours d'alors ─────────────────────
     await p.locator('.pa-so [data-pa-vue="conges"]').click();

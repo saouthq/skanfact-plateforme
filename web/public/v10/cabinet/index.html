@@ -5,6 +5,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SkanFact Cabinet</title>
+  <!-- La même application s'installe : ouverte par son icône, elle rouvre ce qu'on a ouvert en dernier, entreprise ou cabinet. -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icones/skanfact-180.png">
+  <meta name="apple-mobile-web-app-title" content="SkanFact">
+  <meta name="theme-color" content="#eef1f5">
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="cabinet.css">
   <link rel="stylesheet" href="../../plateforme/cabinet.css">
@@ -25,6 +30,7 @@
   <link rel="stylesheet" href="../../plateforme/comptabilite.css">
   <link rel="stylesheet" href="../../plateforme/paie-cabinet.css">
   <link rel="stylesheet" href="../../plateforme/saisie.css">
+  <script src="../../plateforme/installer.js"></script>
   <script src="../../plateforme/barre.js"></script>
 </head>
 <body>

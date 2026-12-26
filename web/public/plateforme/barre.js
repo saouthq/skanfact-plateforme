@@ -75,6 +75,7 @@
     horloge: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     onglets: '<rect x="3" y="15" width="18" height="6" rx="2"/><path d="M7 18h.01M12 18h.01M17 18h.01M5 4h14M5 9h14"/>',
     dossier: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    installer: '<path d="M12 3.5v11M8 11l4 4 4-4"/><path d="M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16"/>',
   };
   /** @param {keyof typeof IC} n @param {number} [t] @param {number} [ep] */
   const ic = (n, t = 19, ep = 1.8) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${ep}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
@@ -353,7 +354,9 @@
       + `<button type="button" role="menuitem" data-moi="visite"><span class="ic">${ic('boussole', 18)}</span><span class="lib">Découvrir la barre<small>Trois étapes, une minute</small></span></button>`
       + `<button type="button" role="menuitemcheckbox" aria-checked="${document.documentElement.classList.contains('grand')}" data-moi="grand"><span class="ic">${ic('oeil', 18)}</span><span class="lib">Texte plus grand<small>Sur cet appareil</small></span></button>`
       + `<button type="button" role="menuitemcheckbox" aria-checked="${compact() ? 'true' : 'false'}" data-moi="compact"><span class="ic">${ic('onglets', 18)}</span><span class="lib">Affichage compact<small>${compact() ? 'Activé : plus de contenu à l\'écran' : 'Plus de contenu à l\'écran, rien ne change de place'}</small></span></button>`
-      + (typeof w.__theme === 'object' && w.__theme ? `<button type="button" role="menuitem" data-moi="theme"><span class="ic">${ic('oeil', 18)}</span><span class="lib">Apparence<small id="moi-theme">${esc(NOM_THEME[w.__theme.courant()] || NOM_THEME.auto)} · change à chaque clic</small></span></button>` : ''))
+      + (typeof w.__theme === 'object' && w.__theme ? `<button type="button" role="menuitem" data-moi="theme"><span class="ic">${ic('oeil', 18)}</span><span class="lib">Apparence<small id="moi-theme">${esc(NOM_THEME[w.__theme.courant()] || NOM_THEME.auto)} · change à chaque clic</small></span></button>` : '')
+        // (1.390.440) Le Cabinet n'a pas d'autre porte à l'ordinateur et à la tablette ; à l'entreprise, c'est dans Réglages › L'application.
+        + (w.SkanInstaller?.etat() ? `<button type="button" role="menuitem" data-moi="installer"><span class="ic">${ic('installer', 18)}</span><span class="lib">Installer SkanFact<small>Son icône, sa fenêtre, sans la barre du navigateur</small></span></button>` : ''))
       + `<div class="trait"></div><button type="button" role="menuitem" class="danger" data-moi="sortir"><span class="ic">${ic('sortir', 18)}</span><span class="lib">Se déconnecter</span></button>`
       + `<span class="menu-titre" style="font-weight:500">SkanFact ${esc(version() ? `v${version()}` : '')} · ${majPrete ? 'mise à jour prête' : 'à jour'}</span>`;
     const el = ouvrir('sb-pop sb-moi', html, bouton, 'Mon compte');
@@ -381,6 +384,7 @@
       else if (quoi === 'reglages') w.__allerParametres('entreprise');
       else if (quoi === 'abonnement') w.__allerAbonnement();
       else if (quoi === 'raccourcis') ouvrirRaccourcis();
+      else if (quoi === 'installer') void w.SkanInstaller?.installer();
       else if (quoi === 'visite') lancerVisite(1);
       else if (quoi === 'sortir') seDeconnecter();
       else if (quoi === 'compact') poserCompact(!compact());
@@ -570,13 +574,24 @@
     if (ici && !b.classList.contains('barre-repliee')) { b.classList.add('barre-repliee', 'repliee-reglages'); boutonReplier(true); }
     else if (!ici && b.classList.contains('repliee-reglages')) { b.classList.remove('barre-repliee', 'repliee-reglages'); boutonReplier(false); }
   }
-  function ouvrirRaccourcis() {
+  // Une fenêtre de la barre, par-dessus tout ce qui est ouvert : son titre, son corps (écrit par la maison, jamais une donnée).
+  // Échap, « Retour », un toucher à côté ou un bouton `data-fermer` la ferment.
+  /** @param {string} nom @param {string} corps */
+  function fenetre(nom, corps) {
     fermer();
     const voile = document.createElement('div');
     voile.className = 'sb sb-voile';
+    voile.innerHTML = `<div class="sb-raccourcis" role="dialog" aria-modal="true" aria-label="${esc(nom)}" tabindex="-1"><h3>${esc(nom)}</h3>${corps}</div>`;
+    voile.addEventListener('click', (e) => { if (e.target === voile || /** @type {Element} */ (e.target).closest('[data-fermer]')) fermer(true); });
+    document.body.appendChild(voile);
+    ouverte = voile;
+    /** @type {HTMLElement} */ (voile.querySelector('.sb-raccourcis')).focus();
+    return voile;
+  }
+  function ouvrirRaccourcis() {
     const mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
     const cab = auCabinet();
-    voile.innerHTML = `<div class="sb-raccourcis" role="dialog" aria-modal="true" aria-label="Raccourcis clavier" tabindex="-1"><h3>Raccourcis clavier</h3><dl>
+    fenetre('Raccourcis clavier', `<dl>
       <dt><kbd>N</kbd></dt><dd>${cab ? 'Créer (dans le dossier ouvert)' : 'Créer (la liste de ton métier)'}</dd>
       <dt><kbd>${mac ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd></dt><dd>${cab ? 'Rechercher un dossier, un écran, une pièce reçue' : 'Rechercher une page, un client, une pièce'}</dd>
       <dt><kbd>G</kbd><kbd>A</kbd></dt><dd>${cab ? 'Aller au tableau de bord' : 'Aller à l\'accueil'}</dd>
@@ -586,11 +601,7 @@
       <dt><kbd>Tab</kbd></dt><dd>Passer d'un élément au suivant, dans l'ordre de lecture</dd>
       <dt><kbd>Échap</kbd></dt><dd>Fermer ce qui est ouvert</dd>
       <dt><kbd>?</kbd></dt><dd>Afficher cette aide</dd></dl>
-      <p>Les raccourcis ne s'activent jamais pendant que tu tapes dans un champ.</p></div>`;
-    voile.addEventListener('click', (e) => { if (e.target === voile) fermer(true); });
-    document.body.appendChild(voile);
-    ouverte = voile;
-    /** @type {HTMLElement} */ (voile.querySelector('.sb-raccourcis')).focus();
+      <p>Les raccourcis ne s'activent jamais pendant que tu tapes dans un champ.</p>`);
   }
   // La visite de la barre : les cartes de visite de la v10 (style.css), en trois étapes. Elle part de « Découvrir la
   // barre » (le menu de la personne) : au premier lancement, l'assistant et les visites de la v10 ont déjà la parole.
@@ -842,7 +853,11 @@
     // téléphone, la même que celle de l'ordinateur.
     const reglagesTel = !auCabinet() && typeof w.__allerParametres === 'function'
       ? `<div class="plus-section"><div class="liste-tel"><a href="#/parametres">${ligne(`<span class="ic">${ic('reglages', 19)}</span><span class="lib">Réglages</span>`, null)}</a></div></div>` : '';
-    return `<h4>Plus</h4><button type="button" class="champ-cherche" data-plus="chercher">${ic('recherche', 18)}${auCabinet() ? 'Rechercher un dossier, un écran…' : 'Rechercher une page, un client…'}</button>`
+    // (1.390.440) L'installer sur l'écran d'accueil : proposé en haut tant qu'on n'a pas dit non, puis rangé dans « Mon compte ».
+    const inst = !!w.SkanInstaller?.etat(), instEnHaut = inst && !lire('pas-installer', false);
+    const carteInst = instEnHaut ? `<div class="plus-installer"><span class="ic">${ic('installer', 22)}</span><div><b>SkanFact sur ton écran d'accueil</b><small>Une icône, tout l'écran, et elle s'ouvre même sans réseau.</small>
+      <button type="button" class="btn btn-primary btn-sm" data-plus="installer">Installer</button></div><button type="button" class="pas" data-plus="pas-installer" aria-label="Ne plus le proposer ici">${ic('fermer', 18)}</button></div>` : '';
+    return `<h4>Plus</h4>${carteInst}<button type="button" class="champ-cherche" data-plus="chercher">${ic('recherche', 18)}${auCabinet() ? 'Rechercher un dossier, un écran…' : 'Rechercher une page, un client…'}</button>`
       + reglagesTel
       + (recents.length ? `<div class="plus-section"><span class="plus-titre">Récents</span><div class="recents">${recents.map((id) => { const d = dessinDe(id); return `<a href="#/${esc(id)}">${d.icone}${esc(d.titre)}</a>`; }).join('')}</div></div>` : '')
       + familles
@@ -852,6 +867,7 @@
       + (i.responsable ? `<button type="button" data-plus="abonnement">${ligne(`<span class="ic">${ic('carte', 19)}</span><span class="lib">${auCabinet() ? 'Abonnement du cabinet' : 'Ton abonnement'}</span><span class="d">${esc(abo && abo.show ? abo.texte : aboCalme())}</span>`, null)}</button>`
         + (equipeAuVolet ? '' : `<button type="button" data-plus="equipe">${ligne(`<span class="ic">${ic('equipe', 19)}</span><span class="lib">Mon équipe</span>`, null)}</button>`) : '')
       + (role() === 'caissier' && typeof w.__caissePoste === 'function' && w.__caissePoste() ? `<button type="button" data-plus="caissier">${ligne(`<span class="ic">${ic('changer', 19)}</span><span class="lib">Changer de caissier</span><span class="d">code à 4 chiffres</span>`, null)}</button>` : '')
+      + (inst && !instEnHaut ? `<button type="button" data-plus="installer">${ligne(`<span class="ic">${ic('installer', 19)}</span><span class="lib">Installer SkanFact</span>`, null)}</button>` : '')
       + `<button type="button" data-plus="onglets">${ligne(`<span class="ic">${ic('onglets', 19)}</span><span class="lib">Mes onglets</span>`, null)}</button>`
       + `<button type="button" data-plus="compte">${ligne(`<span class="ic">${ic('profil', 19)}</span><span class="lib">${auCabinet() ? 'Ton compte' : 'Compte'}</span><span class="d">${esc([p.nom, p.role].filter(Boolean).join(' · '))}</span>`, null)}</button>`
       + `<button type="button" class="danger" data-plus="sortir"><span class="ic">${ic('sortir', 19)}</span><span class="lib">Se déconnecter</span></button></div></div>`
@@ -876,9 +892,11 @@
     if (!x) { if (t.closest('a[href]')) fermerPlus(); return; }
     const quoi = x.dataset.plus;
     if (quoi === 'onglets') { ouvrirPlus('onglets'); return; }
+    if (quoi === 'pas-installer') { ecrire('pas-installer', true); ouvrirPlus(); return; }
     fermerPlus();
     if (quoi === 'relai') { const r = relais[Number(x.dataset.i)]; if (r) r.click(); return; }
     if (quoi === 'chercher') $('nav-search')?.click();
+    else if (quoi === 'installer') void w.SkanInstaller.installer();
     else if (quoi === 'inviter') w.__inviterComptable();
     else if (quoi === 'abonnement') w.__allerAbonnement();
     else if (quoi === 'equipe') w.__allerParametres('equipe');
@@ -949,7 +967,7 @@
     return el;
   }
   // `raccourcis` et `compact` : les Réglages de l'entreprise (Aide, Affichage) les posent d'ici, comme le menu du nom au Cabinet.
-  w.SkanBarre = { apresDessin, apresCompte, lancerVisite, ouvrirPop, fermer: () => fermer(true), telephone, tablette, raccourcis: () => ouvrirRaccourcis(), taille: (/** @type {string} */ t) => poserTaille(t) };
+  w.SkanBarre = { apresDessin, apresCompte, lancerVisite, ouvrirPop, fenetre, fermer: () => fermer(true), telephone, tablette, raccourcis: () => ouvrirRaccourcis(), taille: (/** @type {string} */ t) => poserTaille(t) };
 
   // ── Les gestes communs ──
   document.addEventListener('click', (e) => {

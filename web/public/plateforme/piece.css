@@ -1302,6 +1302,7 @@
 .lc .lc-pret { width: 100%; padding: 12px 14px; border-radius: 12px; background: var(--sb-papier-2); display: grid; gap: 8px; }
 .lc .lc-l-titre { font-size: 12.5px; font-weight: 600; color: var(--sb-gris); }
 .lc .lc-champ { display: flex; gap: 8px; }
+.lc .lc-envoyer { width: 100%; justify-content: center; }
 .lc .lc-champ input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: var(--sb-papier); }
 .lc .lc-voir { font-size: 13px; font-weight: 600; color: var(--sb-sarcelle-texte); text-decoration: none; justify-self: start; }
 .lc .lc-voir:hover { text-decoration: underline; }
@@ -1314,7 +1315,7 @@
 .lc .lc-l-t b { font-size: 13.5px; font-weight: 600; }
 .lc .lc-l-t small { font-size: 12px; color: var(--sb-gris-2); }
 .lc .lc-vide { margin: 0; font-size: 13px; color: var(--sb-gris-2); }
-@media (max-width: 560px) { .lc .lc-choix { grid-template-columns: 1fr; } .lc .lc-l { flex-wrap: wrap; } }
+@media (max-width: 560px) { .lc .lc-choix { grid-template-columns: 1fr; } .lc .lc-l { flex-wrap: wrap; } .lc .lc-l-t { flex-basis: 100%; } }
 .lc .lc-dire.conseil { color: var(--sb-gris); }
 
 /* (1.155.10, lot 6 : l'achat) Les options de l'achat dessinées comme les étiquettes de la maquette (`.etq`) : « Devise

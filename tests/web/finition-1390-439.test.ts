@@ -117,7 +117,7 @@ describe('les finitions du téléphone et de la tablette', () => {
       await aller(p, '#/achat/p-1', '#view .pay-grid .v');
       await lire(p, `Achat à ${l}`, '#view .editor .pay-grid .v', true);
       for (const h of ['#/stock', '#/tresorerie']) { await aller(p, h, '#view .mg-chiffre b'); await lire(p, `${h} à ${l}`, '#view .mg-chiffre b', true); }
-      if (l > 760) { await aller(p, '#/clients', '.lc-table'); await lire(p, `Clients à ${l}`, '.lc table.lc-table :is(tbody, tfoot) td:not(.cl, .ct, .actions)', false); const n = await p.locator('.lc-table td.cl').first().evaluate((e) => e.getBoundingClientRect().width / (e.closest('table') as HTMLElement).getBoundingClientRect().width); if (n < .2) vu.push(`le nom d'un client à ${l} : ${Math.round(n * 100)} % de la table`); if (process.env.PHO) await p.screenshot({ path: `${process.env.PHO}/cl-${l}.png` }); }
+      if (l > 760) { await aller(p, '#/clients', '.lc-table'); await lire(p, `Clients à ${l}`, '.lc table.lc-table :is(tbody, tfoot) td:not(.cl, .ct, .actions)', false); const n = await p.locator('.lc-table td.cl').first().evaluate((e) => e.getBoundingClientRect().width / (e.closest('table') as HTMLElement).getBoundingClientRect().width); if (await p.locator('.lc-table td.ct').first().isVisible() !== l > 1240) vu.push(`Clients à ${l} : le contact ${l > 1240 ? 'a disparu' : 'prend la place des montants'}`); if (n < .2) vu.push(`le nom d'un client à ${l} : ${Math.round(n * 100)} % de la table`); if (process.env.PHO) await p.screenshot({ path: `${process.env.PHO}/cl-${l}.png` }); }
       else {
         await aller(p, '#/compta', '#c-tabs');
         await p.locator('#c-tabs [data-tab="ecritures"]').filter({ visible: true }).first().tap();
@@ -139,9 +139,11 @@ describe('les finitions du téléphone et de la tablette', () => {
         const de = (e: Element | null) => { const r = (e as HTMLElement).getBoundingClientRect(); return { haut: r.top, bas: r.bottom, gauche: r.left, droite: r.right, large: r.width }; };
         const ligne = [...tb.querySelectorAll('tbody > tr:not(.mois)')].find((x) => (x.textContent ?? '').includes('Méditerranéenne')) as HTMLElement, pied = tb.querySelector('tfoot td.r.nw, tfoot td.r') as HTMLElement;
         const n = document.createRange(); n.selectNodeContents(pied); const morceaux = [...n.getClientRects()].filter((x) => x.width > 0);
-        return { carte: de(ligne), cl: de(ligne.querySelector('td.cl')), st: de(ligne.querySelector('td.st')), cm: de(ligne.querySelector('td.cm')), pied: de(pied), morceaux: morceaux.filter((x, i) => x.left !== morceaux[i - 1]?.left).map((x) => ({ gauche: x.left, droite: x.right, haut: x.top })) };
+        return { vides: [...tb.querySelectorAll('tbody td')].filter((x) => (x.textContent ?? '').trim() === '—' && x.checkVisibility({ visibilityProperty: true })).length, carte: de(ligne), cl: de(ligne.querySelector('td.cl')), st: de(ligne.querySelector('td.st')), cm: de(ligne.querySelector('td.cm')), pied: de(pied), morceaux: morceaux.filter((x, i) => x.left !== morceaux[i - 1]?.left).map((x) => ({ gauche: x.left, droite: x.right, haut: x.top })) };
       });
       expect(v.cl.large, `à ${l}`).toBeGreaterThan(v.carte.large * .8);
+      // Un devis sans date de validité : pas de « — » seul au bout de la ligne, que rien ne nomme.
+      expect(v.vides).toBe(0);
       expect([v.cl.bas <= v.cm.haut + 1, v.st.haut < v.cm.bas && v.cm.haut < v.st.bas, v.st.droite <= v.cm.gauche + 1]).toEqual([true, true, true]);
       // « DT » suit son montant, collé à droite.
       const [, ...suite] = v.morceaux, bouts = v.morceaux.slice(-2);
@@ -252,6 +254,14 @@ describe('les finitions du téléphone et de la tablette', () => {
     const f = await d.p.locator('.fd-g').evaluate((g) => { const c = g.querySelector('.fd-cote') as HTMLElement, m = [...g.querySelectorAll<HTMLElement>('.fd-m')].map((x) => x.clientWidth); return { dessous: c.getBoundingClientRect().top >= (g.firstElementChild as HTMLElement).getBoundingClientRect().bottom - 1, mois: Math.min(...m) }; });
     expect(f.dessous).toBe(true);
     expect(f.mois).toBeGreaterThan(80);
+    // Un lien à toucher (« à écrire sur la fiche », « préciser ») n'écarte ni sa ligne du nom du champ, ni la phrase qu'il termine.
+    const liens = await d.p.locator('.cd-kv:has(.lien-manque)').evaluateAll((l) => l.map((x) => {
+      const hauts = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return [...new Set([...r.getClientRects()].filter((c) => c.width > 1 && c.height < 30).map((c) => Math.round(c.top)))].sort((a, b) => a - b); };
+      const h = hauts(x.lastElementChild as Element), nom = hauts(x.firstElementChild as Element)[0] ?? 0;
+      return Math.max(Math.abs((h[0] ?? 0) - nom), ...h.slice(1).map((v, i) => v - (h[i] ?? 0)));
+    }));
+    expect(liens.length).toBeGreaterThan(0);
+    expect(Math.max(...liens)).toBeLessThan(24);
     await d.p.evaluate((x) => { location.hash = x; }, `#/dossier/${a.ent}/suivi`);
     await d.p.locator('.page-head.fiche-dossier h1').waitFor({ timeout: 20_000 });
     const titre = await d.p.locator('.page-head.fiche-dossier').evaluate((e) => { const h = (e.querySelector('.fiche-titre') as HTMLElement).getBoundingClientRect(), g = e.querySelector<HTMLElement>('.actions')?.getBoundingClientRect(); return !g || g.top >= h.bottom - 1; });

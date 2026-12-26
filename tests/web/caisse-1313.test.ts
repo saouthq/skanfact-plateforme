@@ -213,7 +213,7 @@ describe('la caisse 1.313.0 : la journée d\'une épicerie, vue de partout', () 
     await expect.poll(async () => (await cellules('#c-livres tbody tr')).some((r) => r[0] === '54'), { timeout: 15_000 }).toBe(true);
     const bal = await cellules('#c-livres tbody tr');
     noter('balance', bal);
-    expect(bal.find((r) => r[0] === '54')?.[4]).toBe('60,000 DT');
+    expect(bal.find((r) => r[0] === '54')?.[4]).toBe('60,000');
     await c.screenshot({ path: path.join(PHOTOS, 'caisse-1313-d-balance.png'), fullPage: true });
     expect(erreurs).toEqual([]);
   }, 300_000);

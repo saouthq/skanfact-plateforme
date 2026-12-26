@@ -158,7 +158,7 @@ describe('l\'inventaire de fin de mois d\'une boulangerie, et le pont (1.357.5)'
       await c.locator('#iv-demander-b').click();
       const dm = c.locator('#modal-root .modal').last();
       await dm.locator('#dm-texte').waitFor({ timeout: 10_000 });
-      expect(net(await dm.locator('#dm-texte').inputValue())).toContain(`peux-tu m'envoyer l'état de ton stock au 31/12/${annee}, une fois l'année finie`);
+      expect(net(await dm.locator('#dm-texte').inputValue())).toContain(`pouvez-vous m'envoyer l'état de votre stock au 31/12/${annee}, une fois l'année finie`);
       await dm.locator('#ok').click();
       await expect.poll(() => toast(c)).toContain('Demande envoyée');
       await expect.poll(async () => net(await c.locator('#iv-client-avant').innerText().catch(() => '')), { timeout: 15_000 })

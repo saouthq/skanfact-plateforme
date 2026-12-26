@@ -216,6 +216,30 @@ Le moyen : à l'ouverture, l'historique reçoit un **cran** de plus, à la même
 
 `retour-android-1390-431.test.ts` ouvre et ferme, au téléphone, à la tablette et au Cabinet.
 
+## Installer SkanFact (1.390.440)
+
+SkanFact s'ouvre dans un navigateur ou par son icône : c'est la même page, et `web/public/plateforme/installer.js` (les deux
+applications) porte ce qui change.
+
+- **La proposer.** Au téléphone, une carte en haut de « Plus », jusqu'à ce qu'on dise non (`skanfact.pas-installer`), puis une ligne
+  dans « Mon compte ». Ailleurs : Réglages › L'application à l'entreprise, le menu du nom au Cabinet. Quand le navigateur sait
+  installer (`beforeinstallprompt` : Chrome, Edge, Samsung), le bouton l'ouvre ; sur l'iPhone, qui n'a pas de geste pour ça, une
+  fenêtre dit où toucher. Rien ne se propose si SkanFact est déjà installée, ni sur le poste de quelqu'un d'autre (la session ne vit
+  que dans l'onglet, l'icône demanderait de se connecter à chaque fois).
+- **Une seule icône pour les deux applications** (`web/public/manifest.webmanifest`, `id: "/"`) : elle rouvre ce qu'on a ouvert en
+  dernier, l'entreprise ou le cabinet. Un appui long donne « Nouvelle facture » et « Caisse » (`/?ouvrir=…`, une liste fermée dans
+  `App.tsx`), toujours dans l'entreprise.
+- **Envoyer un fichier.** Au doigt, « … enregistré » porte « Envoyer… » pendant dix secondes : le partage du téléphone (WhatsApp,
+  e-mail, Fichiers). Un téléchargement tout seul laissait chercher le fichier. Le lien d'un client a le même bouton. Sur l'iPhone, une
+  application installée ne sait pas toujours télécharger : rien ne se télécharge, le fichier se donne par ce partage.
+- **La couleur du haut de l'écran** suit la page, claire ou sombre.
+
+Ce que les essais ne savent pas dire, et qu'il faut essayer sur de vrais téléphones : l'impression depuis l'application installée,
+l'iPhone (aucun Safari ici), et si l'icône demande de se reconnecter la première fois. `installer-1390-440.test.ts` joue le reste.
+
+Les magasins d'applications (vague 4, À VÉRIFIER) : Google Play accepte presque cette même page ; l'App Store demande une coque et
+des gestes en plus. Il faudra d'abord une vraie suppression de compte dans l'application et une page de confidentialité.
+
 ## Tous les écrans, du petit Android à la tablette (1.390.427 à 1.390.435)
 
 Skander, 25/12/2026 : l'affichage doit être bon « sur un navigateur comme en application, car un jour ça va être publié en

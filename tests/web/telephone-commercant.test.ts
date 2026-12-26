@@ -186,9 +186,13 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(await p.locator('[data-stat=encaisser]').isVisible()).toBe(true);
     expect(await p.locator('#view .a-der').isVisible()).toBe(false);
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    // (1.139.0, UX 3) Une carte qui n'a pas sa grille à elle (les devis ; celle des factures en a une depuis la 1.388.26) :
-    // les montants d'abord, juste sous ce qui nomme la ligne, puis le client, puis le reste.
-    await aller(p, '#/devis', /Devis/);
+    // (1.139.0, UX 3) Une carte qui n'a pas sa grille à elle (« Autres pièces » ; les factures ont la leur depuis la 1.388.26, les
+    // devis depuis la 1.390.439) : les montants d'abord, juste sous ce qui nomme la ligne, puis le client, puis le reste.
+    expect((await api('POST', `/entreprises/${c.ent}/dossier-v10`, c.jeton, { changements: [{ collection: 'documents', cle: 'pf1', rang: 0, revision: null, contenu: { id: 'pf1', type: 'proforma', number: 'PRO-2026-001', status: 'envoyé', date: aujourdhui, clientId: 'c-pins', createdAt: 2, lines: [{ label: 'Ciment gris 50 kg', qty: 12, unit: 'sac', unitPrice: 25, vatRate: 19 }], discountRate: 0, withholdingRate: 0, payments: [] } }] })).motif).toBeUndefined();
+    await p.reload();
+    await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    await aller(p, '#/autres', /Autres pièces/);
     await p.locator('table.list > tbody > tr:not(.mois)').first().waitFor();
     const etages = await p.locator('table.list > tbody > tr:not(.mois)').first().evaluate((tr) => {
       const haut = (sel: string) => [...tr.querySelectorAll<HTMLElement>(sel)].filter((x) => x.offsetParent !== null).map((x) => Math.round(x.getBoundingClientRect().top));
@@ -205,6 +209,11 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(await article.evaluate((tr) => [...tr.querySelectorAll('td[data-label]')].map((td) => getComputedStyle(td, '::before').content)))
       .toEqual(expect.arrayContaining(['"P.U. HT"', '"Coût"', '"Marge"', '"TVA"', '"Unité"', '"Stock"']));
     expect(await article.evaluate((tr) => { const r = tr.getBoundingClientRect(), a = tr.querySelector('td.row-actions')?.getBoundingClientRect(); return !!a && a.width >= 44 && a.left >= r.left && a.right <= r.right && a.top >= r.top; })).toBe(true);
+    // (1.390.67) La place des boutons se mesure : une ligne qui en porte deux garde son titre à côté d'eux, jamais dessous.
+    await article.evaluate((tr) => { const td = tr.querySelector('td.row-actions') as HTMLElement, b = document.createElement('button'); b.className = 'btn btn-sm'; b.textContent = 'Remettre en vente'; td.prepend(b);
+      const nom = [...(tr.querySelector('[data-tel="titre"]') as HTMLElement).querySelectorAll('*')].concat(tr.querySelector('[data-tel="titre"]') as HTMLElement).find((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.includes('Ciment'))) as HTMLElement; nom.textContent = 'Ciment gris 50 kg haute résistance pour ouvrages maritimes'; });
+    await expect.poll(() => article.evaluate((tr) => { const a = (tr.querySelector('td.row-actions') as HTMLElement).getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(tr.querySelector('[data-tel="titre"]') as HTMLElement);
+      return [a.width > 130, [...g.getClientRects()].filter((r) => r.width > 0 && r.right > a.left + 0.5 && r.top < a.bottom - 0.5 && r.bottom > a.top + 0.5).length]; }), { timeout: 5_000 }).toEqual([true, 0]);
     expect(erreurs).toEqual([]);
     await cx.close();
 

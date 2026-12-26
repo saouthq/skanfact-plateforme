@@ -277,11 +277,11 @@ describe('les immobilisations 1.314.0 : le matériel de l\'épicerie, vu de part
       return c.locator('#c-livres tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => (td.textContent || '').replace(/\s+/g, ' ').trim())));
     };
     const lignesAn = await balance(an);
-    expect(lignesAn.find((l) => l[0] === '775')).toEqual(['775', 'Produits des cessions d\'immobilisations', '0,000 DT', '120,000 DT', '', '120,000 DT']);
+    expect(lignesAn.find((l) => l[0] === '775')).toEqual(['775', 'Produits des cessions d\'immobilisations', '', '120,000', '', '120,000']);
     expect(lignesAn.some((l) => String(l[0]).startsWith('70'))).toBe(false);
     const lignesY = await balance(Y);
-    expect(lignesY.find((l) => l[0] === '681')?.[2]).toBe('13 008,214 DT');
-    expect(lignesY.find((l) => l[0] === '675')?.[2]).toBe('86,667 DT');
+    expect(lignesY.find((l) => l[0] === '681')?.[2]).toBe('13 008,214');
+    expect(lignesY.find((l) => l[0] === '675')?.[2]).toBe('86,667');
     // Et le journal de l'entreprise elle-même : la même facture, au même compte.
     await aller('#/compta');
     await p.locator('#view button, #view a').filter({ hasText: /^Écritures$/ }).first().click();

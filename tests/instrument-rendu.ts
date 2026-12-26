@@ -24,9 +24,14 @@ export async function problemes([cibles, W]: [boolean, number]): Promise<string[
     return false;
   };
   const visible = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  // Un texte caché aux yeux pour les lecteurs d'écran (un point de côté, découpé à rien : `clip-path: inset(50%)` ou
+  // `clip: rect(0 0 0 0)`) n'est pas un texte coupé : il n'est pas à l'écran du tout (la console, brique Console 1).
+  const cacheAuxYeux = (cs: CSSStyleDeclaration) => cs.clipPath === 'inset(50%)' || cs.clip === 'rect(0px, 0px, 0px, 0px)';
   if (cibles) {
     for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), select, [role=button]')) {
       if (!visible(el) || el.closest('[hidden], .combo-pop, #info-pop')) continue;
+      // « Aller au contenu » (1.390.438) ne se montre qu'au clavier : tant qu'il est découpé à rien, le doigt ne le vise pas.
+      if (cacheAuxYeux(getComputedStyle(el)) && getComputedStyle(el).pointerEvents === 'none') continue;
       // Un lien DANS une phrase (« … à faire dans les Réglages. ») suit la ligne de son texte : la règle des cibles
       // l'exempte (WCAG 2.5.8, « inline »). Seulement un lien en ligne, entouré de son texte (brique 110).
       if (el.matches('a') && getComputedStyle(el).display === 'inline'
@@ -45,9 +50,6 @@ export async function problemes([cibles, W]: [boolean, number]): Promise<string[
       if (texte.length > 60 && r.width < 140 && getComputedStyle(el).display !== 'inline') pb.push(`texte écrasé en ${Math.round(r.width)} points : « ${texte.slice(0, 50)}… »`);
     }
   }
-  // Un texte caché aux yeux pour les lecteurs d'écran (un point de côté, découpé à rien : `clip-path: inset(50%)` ou
-  // `clip: rect(0 0 0 0)`) n'est pas un texte coupé : il n'est pas à l'écran du tout (la console, brique Console 1).
-  const cacheAuxYeux = (cs: CSSStyleDeclaration) => cs.clipPath === 'inset(50%)' || cs.clip === 'rect(0px, 0px, 0px, 0px)';
   // Un texte coupé se dit avec ce qui dépasse, et de combien : la liste des demandes closes de la console (en langue
   // factice) n'était coupée que sous la charge de la vérification d'envoi, jamais seule (20/10/2026), et le seul nom de la
   // carte ne disait pas laquelle de ses lignes la débordait.

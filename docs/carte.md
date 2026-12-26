@@ -512,6 +512,7 @@ vaut pour tout le dépôt.*
     Skander ; migration 0152). Son histoire reste dans `docs/cabinet.md` ; la reprise d'un FEC (C61) reste.
   - **Le téléphone** : la même page, une mise en page de plus (`web/public/plateforme/telephone.css`
     et `telephone.js`, sous 760 points ; `retour.js` : le bouton « Retour » du téléphone ferme ce qui est ouvert, 1.390.431 ;
+    `installer.js` : « Installer SkanFact », et « Envoyer… » après un fichier fait au téléphone, 1.390.440 ;
     `tablette.css` : les tableaux d'argent tiennent à la tablette qu'on touche, 761 à 1 300 points, 1.390.432) ;
     sur un ordinateur, c'est la v10 au pixel près. Depuis la brique 105
     les deux pages de la v10 disent leur largeur (`<meta name="viewport">`, ancienne fiche telephone.txt) : sans elle,

@@ -16,7 +16,7 @@ describe('1.390.104 — les finitions de la revue (UXE)', () => {
   it('UXE-4 : la pièce rangée au journal se dit sans les mots du comptable, vente et achat', () => {
     const a = app();
     expect(a).toContain("const enComptabiliteDit = cab => (cab ? 'Ton comptable la retrouve dans ses livres et la validera.' : 'Rangée dans ta comptabilité : rien à faire de ton côté.');");
-    expect(a.match(/: enComptabiliteDit\(cab\)\)/g)?.length).toBe(2);
+    expect(a.match(/: enComptabiliteDit\(cab\)\.replace\(/g)?.length).toBe(2);
     expect(a).not.toMatch(/au brouillard : \$\{cab \? 'ton cabinet la validera' : 'pas encore validée'\}/);
   });
 

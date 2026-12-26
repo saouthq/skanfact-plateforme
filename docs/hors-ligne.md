@@ -12,7 +12,7 @@ ce qui en est fait, décision par décision.*
 passage, pour qu'un écran périmé ne s'ouvre jamais sans réseau) ; sans réseau, celle gardée. L'entrée (« / »), la
 page qui installe (l'entreprise ; jamais le Cabinet chez qui ne l'ouvre pas) et ce qu'elles chargent se gardent dès
 l'installation, sans rien retélécharger (brique 118, `docs/leger.md` : les fichiers portent leur empreinte et le
-navigateur les garde).
+navigateur les garde). La proposer, la rouvrir, ses raccourcis : `docs/telephone.md`, « Installer SkanFact » (1.390.440).
 
 **H2. Sur « mon ordinateur », la session se garde dans le navigateur ; sur l'ordinateur d'un autre,
 dans l'onglet seulement** (par délégation). Jusqu'ici la session vivait dans l'onglet : l'application

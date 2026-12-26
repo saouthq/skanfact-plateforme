@@ -150,7 +150,9 @@
         "12px gras 600 none rgb(100, 112, 126)",
         "11px gras 600 uppercase rgb(100, 112, 126)"
       ],
-      "toleres": {}
+      "toleres": {
+        "12px gras 600 none rgb(27, 36, 48)": "voulu — l'en-tête de la colonne triée prend l'encre, comme dans l'entreprise (1.390.438)"
+      }
     },
     "carte": {
       "regle": [

@@ -300,6 +300,8 @@ body.dark .sx-bl .sx-par { color: #c1baff; }
 table.list.compact.sx-bl { border: 0; border-radius: 0; box-shadow: none; background: transparent; border-collapse: collapse; font-size: 13px; }
 table.list.compact.sx-bl th { position: static; background: none; text-align: left; font-size: 11px; font-weight: 600; color: var(--sb-gris-2); text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; border-bottom: 1px solid var(--sb-trait); white-space: nowrap; }
 table.list.compact.sx-bl th.r { text-align: right; }
+/* (1.390.438) Au téléphone, un titre qui trie est une pastille, la même que dans les autres listes. */
+@media (max-width: 760px) { table.list.compact.sx-bl[data-cartes] > thead th.sortable-h { padding: 0 14px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; text-transform: none; letter-spacing: .4px; } }
 table.list.compact.sx-bl td, table.list.compact.sx-bl tr:last-child td { padding: 8px; font-size: 13px; border-bottom: 1px solid var(--sb-trait); vertical-align: top; color: var(--sb-encre); }
 table.list.compact.sx-bl td.mono, .sx-jm-l td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; letter-spacing: .5px; font-variant-ligatures: none; }
 .sx-bl small.err-inline { display: block; font-size: 12px; margin-top: 2px; }

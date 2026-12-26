@@ -140,6 +140,7 @@
     ['Télécharger toutes mes données', 'p-export', 'telecharger donnees export tout partir'],
     ['Signaler un problème', 'p-depannage', 'signaler probleme bug support aide'],
     ['Raccourcis clavier', 'p-depannage', 'raccourcis clavier touches'],
+    ['Installer SkanFact', 'p-depannage', 'installer application icone ecran accueil telephone tablette ordinateur raccourci'],
     ['Langue des documents', 'p-textes', 'langue anglais english francais etrangers'],
     ['Objectifs de chiffre d\'affaires', '#stats', 'objectif chiffre affaires client endormi statistiques']
   ];
@@ -466,6 +467,7 @@
         ${rgLig('Le journal de cet écran', 'Où l\'écran s\'est arrêté, à lire avant d\'envoyer.', '<button type="button" class="btn btn-sm btn-ghost" id="set-log">Voir</button>')}
         ${rgLig('Raccourcis clavier', `${MOD} K pour tout chercher, « ? » pour les voir tous.`, '<button type="button" class="btn btn-sm btn-ghost" id="set-raccourcis">Voir</button>')}
         ${rgLig('Découvrir la barre', 'Trois étapes, une minute.', '<button type="button" class="btn btn-sm btn-ghost" id="set-visite">Commencer</button>')}
+        ${rgLig('Installer SkanFact', 'Une icône sur l\'écran d\'accueil, tout l\'écran, et elle s\'ouvre même sans réseau.', '<button type="button" class="btn btn-sm btn-ghost" id="set-installer">Installer</button>')}
         ${rgLig('L\'aide', 'Chaque réglage y est expliqué.', '<button type="button" class="btn btn-sm btn-ghost" id="set-aide">Ouvrir l\'aide</button>')}</div>
       ${rgCarte('p-exemple', info('data.demo'))}
         <div class="vide" style="grid-template-columns:120px minmax(0,1fr)"><svg width="120" height="100" viewBox="0 0 120 100" aria-hidden="true"><rect x="14" y="18" width="92" height="64" rx="14" fill="var(--doux)"/><rect x="28" y="34" width="40" height="7" rx="3.5" fill="var(--sar)" opacity=".45"/><rect x="28" y="49" width="64" height="7" rx="3.5" fill="var(--sar)" opacity=".25"/><rect x="28" y="64" width="30" height="7" rx="3.5" fill="var(--sar)" opacity=".25"/></svg>
@@ -1097,6 +1099,10 @@
     $('#set-raccourcis').onclick = () => { if (window.SkanBarre && window.SkanBarre.raccourcis) window.SkanBarre.raccourcis(); };
     $('#set-visite').onclick = () => { if (window.SkanBarre && window.SkanBarre.lancerVisite) window.SkanBarre.lancerVisite(1); };
     $('#set-visite').closest('.lig').hidden = !(window.SkanBarre && window.SkanBarre.lancerVisite) || !!(window.SkanBarre.telephone && window.SkanBarre.telephone());
+    // (1.390.440) « Installer » ne se montre que là où il fait quelque chose (plateforme/installer.js, `poser`).
+    $('#set-installer').onclick = () => { void window.SkanInstaller.installer(); };
+    $('#set-installer').closest('.lig').dataset.installer = '';
+    window.SkanInstaller.poser();
     $('#load-demo').onclick = loadDemo;
 
     ouvrirPage(page, true);
