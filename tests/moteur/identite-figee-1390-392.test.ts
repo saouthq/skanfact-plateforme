@@ -100,7 +100,7 @@ describe('1.390.392 : l\'identité d\'une pièce émise', () => {
     const toutes = C.identiteALEmission(Object.fromEntries(CHAMPS_CLIENT.map((k) => [k, 'x'])), Object.fromEntries(CHAMPS_SOCIETE.map((k) => [k, 'x'])));
     // L'allure (logo, cachet, couleurs, modèle, écriture, colonne des remises) ; les conditions d'un devis, qui n'est pas figé ; le
     // timbre, que la pièce porte déjà.
-    const duJour = ['logo', 'stampImage', 'primaryColor', 'accentColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'logoPorteNom', 'masquerColonneRemise', 'quoteTerms', 'quoteTermsEn', 'stampFee'];
+    const duJour = ['logo', 'stampImage', 'signatureImage', 'poseCachet', 'primaryColor', 'accentColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'logoPorteNom', 'masquerColonneRemise', 'quoteTerms', 'quoteTermsEn', 'stampFee'];
     expect([...Object.keys(toutes.societe ?? {}), ...duJour].sort()).toEqual([...CHAMPS_SOCIETE].sort());
     // L'adresse, la ville et le pays se gardent comme ils se lisent (`adresseFigee`).
     expect(Object.keys(toutes.client ?? {}).sort()).toEqual([...CHAMPS_CLIENT.filter((k) => k !== 'address' && k !== 'city'), 'adresseFigee'].sort());

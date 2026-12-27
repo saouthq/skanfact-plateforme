@@ -854,6 +854,58 @@ describe('l\'entrée refaite, à la souris', () => {
     await q.context().close();
   }, 120_000);
 
+  // (1.390.455, Skander, 27/12/2026) « Quand on m'a invité et que j'ai appuyé sur le lien, il m'a redirigé vers créer un compte
+  // directement alors que j'en avais un » : le choix se lit au-dessus du formulaire, sur les deux écrans, et un navigateur où
+  // quelqu'un est déjà entré s'ouvre sur la connexion.
+  it('un lien d\'invitation demande d\'abord si on a un compte ; un navigateur déjà venu s\'ouvre sur la connexion', async () => {
+    const { jeton } = await personne(), lui = await personne();
+    const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Ines Couture' })).id);
+    await api('POST', `/entreprises/${ent}/invitations`, jeton, { email: lui.email, roles: ['administrateur'] });
+    const lien = /\?invitation=[A-Za-z0-9_-]+/.exec(partis.filter((m) => m.a === lui.email).at(-1)?.texte ?? '')?.[0] ?? '';
+    // Un navigateur neuf : la création, et le choix au-dessus des cases.
+    const p = await (await navigateur.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR' })).newPage();
+    await p.goto(`${serveur.adresse}/${lien}`);
+    await ecran(p, 'ecran.inscription.titre');
+    const choix = p.locator('.ent-choix-compte'), nouveau = bouton(p, 'ecran.invitation.nouveau'), deja = bouton(p, 'ecran.invitation.deja');
+    expect([await nouveau.getAttribute('aria-pressed'), await deja.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+    expect(await choix.evaluate((x) => !!(x.compareDocumentPosition(document.querySelector('form input') as Node) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    // Un seul chemin vers la connexion : le petit lien du haut ne le redit pas.
+    expect(await bouton(p, 'ecran.inscription.se_connecter').count()).toBe(0);
+    await p.screenshot({ path: path.join(PHOTOS, 'entree-invitation-1-nouveau.png') });
+    await deja.click();
+    await ecran(p, 'ecran.connexion.titre');
+    expect(await champ(p, 'ecran.connexion.email').inputValue()).toBe(lui.email);
+    await expect.poll(() => champ(p, 'ecran.connexion.mot_de_passe').evaluate((i) => i === document.activeElement)).toBe(true);
+    expect(await deja.getAttribute('aria-pressed')).toBe('true');
+    // Les deux portes du bas (« mon entreprise », « mon cabinet ») ne servent pas à qui est invité.
+    expect(await p.locator('.ent-deux-portes').count()).toBe(0);
+    await p.screenshot({ path: path.join(PHOTOS, 'entree-invitation-2-deja.png') });
+    await nouveau.click();
+    await ecran(p, 'ecran.inscription.titre');
+    await deja.click();
+    await champ(p, 'ecran.connexion.mot_de_passe').fill('Un-bon-mot-de-passe');
+    await bouton(p, 'ecran.connexion.bouton').click();
+    await p.waitForURL(/\/v10\//, { timeout: 20_000 });
+    expect(new URL(p.url()).searchParams.get('e')).toBe(ent);
+    await p.context().close();
+
+    // Un navigateur où quelqu'un est déjà entré : la connexion d'emblée, l'adresse invitée remplie, sans dire si elle a un compte.
+    const inconnue = `sana-${++n}-${Date.now()}@exemple.tn`;
+    await api('POST', `/entreprises/${ent}/invitations`, jeton, { email: inconnue, roles: ['commercial'] });
+    const autre = /\?invitation=[A-Za-z0-9_-]+/.exec(partis.filter((m) => m.a === inconnue).at(-1)?.texte ?? '')?.[0] ?? '';
+    const q = await (await navigateur.newContext({ viewport: { width: 390, height: 664 }, locale: 'fr-FR', isMobile: true, hasTouch: true })).newPage();
+    await q.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.appareils', JSON.stringify(['0b7f0c1e-0000-4000-8000-000000000001'])); });
+    await q.goto(`${serveur.adresse}/${autre}`);
+    await ecran(q, 'ecran.connexion.titre');
+    await expect.poll(() => champ(q, 'ecran.connexion.email').inputValue()).toBe(inconnue);
+    const c = await q.locator('.ent-choix-compte').boundingBox();
+    expect(c && c.x >= 0 && c.x + c.width <= 390).toBe(true);
+    await q.screenshot({ path: path.join(PHOTOS, 'entree-invitation-3-telephone.png') });
+    await bouton(q, 'ecran.invitation.nouveau').tap();
+    await ecran(q, 'ecran.inscription.titre');
+    await q.context().close();
+  }, 120_000);
+
   // (1.390.449) Sur un réseau lent, on tape avant que le lien soit lu : la page se refaisait à son arrivée, et le nom tapé disparaissait.
   it('une invitation lue après les premières frappes remplit l\'adresse, et ce qui est tapé reste', async () => {
     const { jeton } = await personne();
@@ -881,7 +933,7 @@ describe('l\'entrée refaite, à la souris', () => {
 
     // Elle a déjà un compte : même chose à la connexion.
     const b = await ouvrir();
-    await bouton(b.p, 'ecran.inscription.se_connecter').tap();
+    await bouton(b.p, 'ecran.invitation.deja').tap();
     await champ(b.p, 'ecran.connexion.mot_de_passe').fill('Un-bon-mot-de-passe');
     b.lire();
     await expect.poll(() => champ(b.p, 'ecran.connexion.email').inputValue(), { timeout: 10_000 }).toBe(rym);

@@ -206,6 +206,9 @@ export function ouvrirCabinet(id: string) {
   location.assign(`/v10/cabinet/?c=${encodeURIComponent(id)}`);
 }
 
+// Un lien d'invitation est tenu dans cet onglet : une équipe, un client qui invite son comptable, un dossier tenu.
+const lienTenu = () => !!(invitation.lire() || comptable.lire() || dossierTenu.lire());
+
 export function App() {
   const [accueil, setAccueilBrut] = useState<Accueil>(() => {
     if (REINITIALISER) return { ecran: 'nouveau', jeton: REINITIALISER };
@@ -214,7 +217,9 @@ export function App() {
     const defi = defiEnCours.lire();
     // Un lien d'invitation est le plus souvent ouvert par quelqu'un qui n'a pas encore de compte (un vendeur, une
     // caissière) : il arrive sur la création du compte, l'adresse invitée déjà remplie (lot équipe).
-    return defi ? { ecran: 'code', defi } : { ecran: invitation.lire() || comptable.lire() || dossierTenu.lire() || PROFIL_DEMANDE ? 'inscription' : 'connexion' };
+    // (1.390.455) Sauf dans un navigateur où quelqu'un est déjà entré dans SkanFact : il a un compte, il se connecte. Le
+    // choix entre les deux se lit au-dessus du formulaire, des deux côtés (`ChoixCompte`).
+    return defi ? { ecran: 'code', defi } : { ecran: PROFIL_DEMANDE || (lienTenu() && !session.dejaVenu()) ? 'inscription' : 'connexion' };
   });
   // L'écran du code se garde dans l'onglet ; tout autre écran l'oublie.
   // (ENTREE-12) « Précédent » revient à l'écran d'avant. Le code ne se rouvre jamais par l'historique (son défi a pu
@@ -441,7 +446,7 @@ export function App() {
   let ecran: ReactNode;
   switch (accueil.ecran) {
     case 'inscription': ecran = <Inscription connecte={vers({ ecran: 'dedans' })} code={(defi) => setAccueil({ ecran: 'code', defi })}
-      aConnecter={(email, note) => setAccueil({ ecran: 'connexion', email, ...(note ? { note } : {}) })} connexion={vers({ ecran: 'connexion' })} sous={attend ?? sousInvitation('inscription')}
+      aConnecter={(email, note) => setAccueil({ ecran: 'connexion', email, ...(note ? { note } : {}) })} connexion={vers({ ecran: 'connexion' })} sous={attend ?? sousInvitation('inscription')} parLien={lienTenu()}
       invitation={invite} comptable={duClient} dossier={duDossier} profil={profilChoisi} changerProfil={choisirProfil} />; break;
     case 'code': {
       const defi = accueil.defi;
@@ -451,6 +456,7 @@ export function App() {
     }
     case 'connexion': ecran = <Connexion connecte={vers({ ecran: 'dedans' })} code={(defi) => setAccueil({ ecran: 'code', defi })} oubli={(email) => setAccueil({ ecran: 'oubli', email })}
       inscription={(v) => { choisirProfil(v); setAccueil({ ecran: 'inscription' }); }} sous={attend ?? sousInvitation('connexion')} key={accueil.email ?? ''}
+      creer={lienTenu() ? vers({ ecran: 'inscription' }) : null}
       {...(accueil.email ? { email: accueil.email } : invite ? { email: invite.email } : emailDuClient ? { email: emailDuClient } : duDossier ? { email: duDossier.email } : {})} {...(accueil.note ? { note: accueil.note } : {})} />; break;
     case 'oubli': ecran = <Oubli email={accueil.email} retour={vers({ ecran: 'connexion', email: accueil.email })} />; break;
     case 'perdu': ecran = <TelephonePerdu jeton={accueil.jeton} sorte={accueil.sorte} retour={vers({ ecran: 'connexion' })} />; break;

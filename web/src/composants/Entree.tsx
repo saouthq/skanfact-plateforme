@@ -135,6 +135,20 @@ export function VitrineComptable({ ou, qui }: { ou: string; qui: string }) {
 // relisait « Ton entreprise, ses factures, ta TVA » juste après avoir demandé un cabinet. Une invitation dit déjà où l'on va.
 type Lieu = { ou: string; qui: string } | null | undefined;
 export type Venue = { invitation?: Lieu; comptable?: Lieu; dossier?: { ou: string; cabinet: string } | null | undefined; profil?: 'cabinet' | 'entreprise' | null | undefined };
+// (1.390.455, Skander : « j'ai appuyé sur le lien, il m'a redirigé vers créer un compte alors que j'en avais un ») Un lien
+// d'invitation mène à deux écrans : le choix se lit au-dessus du formulaire, sur les deux. « Se connecter », en petit en haut
+// à droite, ne se voyait pas.
+export function ChoixCompte({ deja, autre }: { deja: boolean; autre: () => void }) {
+  return (
+    <div className="ent-choix-compte" role="group" aria-label={titre('ecran.invitation.choix')}>
+      {[false, true].map((x) => (
+        <button key={String(x)} type="button" id={x ? 'inv-deja' : 'inv-nouveau'} aria-pressed={x === deja} onClick={() => { if (x !== deja) autre(); }}>
+          {titre(x ? 'ecran.invitation.deja' : 'ecran.invitation.nouveau')}
+        </button>
+      ))}
+    </div>
+  );
+}
 // (1.390.389) Invité par une entreprise, un client ou un cabinet : ni « étape 1 sur 3 » ni les étapes de quelqu'un d'autre.
 export const estInvite = (v: Venue) => !!(v.invitation || v.comptable || v.dossier);
 export function VitrinePremiereFois({ invitation, comptable, dossier, profil, code }: Venue & { code: boolean }) {

@@ -7,7 +7,7 @@ import { nomDeCetAppareil } from '../appareil.ts';
 import { appeler, ErreurReseau, session } from '../api.ts';
 import { Bouton } from '../composants/Bouton.tsx';
 import { Case, Champ } from '../composants/Champ.tsx';
-import { Dessin, LienAide, PageDouble, VitrineConnexion } from '../composants/Entree.tsx';
+import { ChoixCompte, Dessin, LienAide, PageDouble, VitrineConnexion } from '../composants/Entree.tsx';
 import { refusDe, useGeste } from '../geste.ts';
 import { phrase, titre } from '../langue.ts';
 
@@ -30,7 +30,9 @@ export function defiDe(r: ReponseConnexion, posteDUnAutre: boolean): Defi | null
 }
 // `sous` : la phrase sous le titre, quand un partenaire a envoyé la personne ici (brique 133).
 // `email` : l'adresse déjà connue (un compte qu'on vient de créer), pour ne pas la retaper.
-type Props = { connecte: () => void; code: (d: Defi) => void; inscription: (profil: 'cabinet' | 'entreprise') => void; oubli: (email: string) => void; sous?: string | null; email?: string; note?: string | null };
+type Props = { connecte: () => void; code: (d: Defi) => void; inscription: (profil: 'cabinet' | 'entreprise') => void; oubli: (email: string) => void; sous?: string | null; email?: string; note?: string | null;
+  // (1.390.455) Un lien d'invitation est tenu : « Je n'ai pas de compte » mène à la création, au lieu des deux portes du bas.
+  creer?: (() => void) | null };
 const rien = () => undefined;
 
 
@@ -50,7 +52,7 @@ export function useOptions() {
   return options;
 }
 
-export function Connexion({ connecte, code, inscription, oubli, sous, note, email: connu }: Props) {
+export function Connexion({ connecte, code, inscription, oubli, sous, note, email: connu, creer = null }: Props) {
   const g = useGeste(rien);
   const options = useOptions();
   const [email, setEmail] = useState(connu ?? '');
@@ -147,6 +149,7 @@ export function Connexion({ connecte, code, inscription, oubli, sous, note, emai
       bas={<span className="sur"><Dessin id="cadenas" />{phrase('ecran.connexion.chiffree')}</span>}>
       <form noValidate className="ent-formulaire" onSubmit={(e) => { e.preventDefault(); void envoyer(); }}>
         <div className="ent-entete"><h1>{titre('ecran.connexion.titre')}</h1><p>{sous ?? phrase('ecran.connexion.sous')}</p></div>
+        {creer ? <ChoixCompte deja autre={creer} /> : null}
         {note ? <p id="entree-note" className="ent-note" role="status">{note}</p> : null}
         {sortie ? <p id="session-finie" className="ent-note" role="status">{sortie === 'retire' ? (motifRetire || phrase('ecran.connexion.appareil_retire')) : phrase('ecran.connexion.session_finie')}{sortie === 'perdu' ? <> {phrase('ecran.connexion.session_perdu')}</> : null}</p> : null}
         <Champ libelle={titre('ecran.connexion.email')} aide={phrase('ecran.connexion.email_aide')} valeur={email} changer={setEmail} type="email" autoComplete="username" inputMode="email" premier={!adresseDonnee} {...g.sur('email')} />
@@ -156,12 +159,12 @@ export function Connexion({ connecte, code, inscription, oubli, sous, note, emai
         <Case libelle={titre('ecran.connexion.poste_autre')} aide={phrase('ecran.connexion.poste_autre_aide')} coche={posteDUnAutre} changer={setPosteDUnAutre} />
         <Bouton principal type="submit" occupe={g.occupe} eteint={reste > 0}>{reste > 0 ? titre('ecran.connexion.attendre', { temps }) : <>{titre('ecran.connexion.bouton')}<Dessin id="fleche" /></>}</Bouton>
         {options.cle ? <Bouton onClick={() => void entrerParCle()} occupe={g.occupe}><span id="connexion-cle">{titre('ecran.connexion.cle')}</span></Bouton> : null}
-        <div className="ent-separe">{titre('ecran.connexion.premiere_fois')}</div>
+        {creer ? null : <><div className="ent-separe">{titre('ecran.connexion.premiere_fois')}</div>
         {/* (1.379.3) Deux portes, dès ici : chacun tombe sur son écran (une seule porte menait à un choix, plus loin). */}
         <div className="ent-deux-portes">
           <Bouton onClick={() => inscription('entreprise')}><span id="creer-entreprise">{titre('ecran.connexion.creer_entreprise')}</span></Bouton>
           <Bouton onClick={() => inscription('cabinet')}><span id="creer-cabinet">{titre('ecran.connexion.creer_cabinet')}</span></Bouton>
-        </div>
+        </div></>}
       </form>
     </PageDouble>
   );

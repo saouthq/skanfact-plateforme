@@ -300,6 +300,15 @@ body.dark .rg .champ-c input:not([type=checkbox]):not([type=radio]):not([type=fi
 .rg .depot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; border: 1.5px dashed var(--trait-fort); border-radius: 14px; padding: 14px; position: relative; }
 .rg .depot .vign { width: 72px; height: 52px; border-radius: 10px; background: var(--surv); display: grid; place-items: center; color: var(--gris-2); overflow: hidden; }
 .rg .depot .vign img { max-width: 100%; max-height: 100%; object-fit: contain; }
+/* (1.390.455) L'encre d'un cachet se voit sur du papier, en clair comme en sombre. */
+.rg .depot .vign:has(img) { background: #fff; box-shadow: inset 0 0 0 1px var(--trait); padding: 4px; }
+.rg .depot + input + .depot { margin-top: 12px; }
+/* Le cachet et la signature : l'un sur l'autre, ou côte à côte, comme ils s'impriment. */
+.rg .tuile .ill.poses { display: flex; align-items: center; justify-content: center; gap: 6px; height: 72px; padding: 6px; background: #fff; }
+.rg .ill.poses img { display: block; max-height: 44px; max-width: calc(50% - 3px); mix-blend-mode: multiply; }
+.rg .ill.poses.dessus { display: grid; place-items: center; }
+.rg .ill.poses.dessus img { grid-area: 1 / 1; max-height: 58px; max-width: 84%; }
+.rg .ill.poses.dessus img + img { max-height: 42px; max-width: 72%; transform: translate(12%, 18%); }
 .rg .depot .rg-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .rg .mini-tpl { height: 100%; background: #fff; padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
 .rg .mini-tpl i { display: block; height: 4px; border-radius: 2px; background: #e4e9e8; }

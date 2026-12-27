@@ -9308,7 +9308,7 @@ prouver "les lignes de soi et du propriétaire avec un menu" web/public/platefor
   "    const modifiable = (m) => m.utilisateur !== eq.moi && !m.roles.includes('proprietaire');" "    const modifiable = (m) => true;" \
   "$EQW"
 prouver "le lien d'invitation qui arrive sur « Bon retour »" web/src/App.tsx \
-  "{ ecran: invitation.lire() || comptable.lire() || dossierTenu.lire() || PROFIL_DEMANDE ? 'inscription' : 'connexion' }" "{ ecran: comptable.lire() || dossierTenu.lire() || PROFIL_DEMANDE ? 'inscription' : 'connexion' }" \
+  "{ ecran: PROFIL_DEMANDE || (lienTenu() && !session.dejaVenu()) ? 'inscription' : 'connexion' }" "{ ecran: PROFIL_DEMANDE ? 'inscription' : 'connexion' }" \
   "$EQW"
 # ── Toutes les données de l'entreprise (12/10/2026 ; migration 0080, docs/export-complet.md) ──────────────────────────
 EX1="le fichier téléchargé est celui de l'exploitation, au caractère près (deux chemins, un fichier)"
@@ -37717,7 +37717,7 @@ prouver $'V20E la recherche des Réglages reprend l\'habit d\'avant' modules/soc
 prouver $'V20F l\'aperçu de la facture redevient blanc à chaque choix' modules/socle/ecrans/entreprise/reglages.js \
   $'if (!f.srcdoc) { f.onload' $'if (f) { f.onload' $'l\'aperçu de la facture ne clignote pas'
 prouver $'V20G le cachet couvre le nom de sa case' modules/socle/moteur/core-2.js \
-  $'company.stampImage ? \' a-cachet\' : \'\'' $'company.stampImage ? \'\' : \'\'' $'l\'aperçu de la facture ne clignote pas'
+  $'poses.includes(\'a-cote\') ? \' a-deux\' : \' a-cachet\'' $'\'\'' $'l\'aperçu de la facture ne clignote pas'
 prouver $'V20H la marge grise de l\'aperçu lui prend une barre' modules/socle/ecrans/entreprise/reglages.js \
   $'if (!zoom) d.body.style.padding = \'0\';' $'' $'l\'aperçu de la facture ne clignote pas'
 prouver $'V20I l\'aperçu ne suit pas la largeur de sa colonne' modules/socle/ecrans/entreprise/reglages.js \
@@ -43716,6 +43716,60 @@ prouver $'V81O — à la tablette, la dernière relance reste étroite' web/publ
   $'  .lf.rl table.rl-attend > :is(thead, tbody) > tr { grid-template-columns: 17% minmax(0, 1fr) 13% 9% 16% 27%; }\n' $'' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
 prouver $'V86B — le premier message perd son rang' modules/socle/ecrans/entreprise/reglages.js \
   $'\'Rappel (1er message)\'' $'\'Rappel (jusqu\\\'à 15 jours de retard)\'' $'les trois messages portent leur rang'
+
+# (1.390.455, docs/reglages.md, docs/entree.md) Les remarques de Skander du 27/12 : le modèle de facture, l'administrateur invité, le lien d'invitation.
+prouver $'V100A — la signature ne s\'imprime pas' modules/socle/moteur/core-2.js \
+  $'[\'stampImage\', \'signatureImage\'].map(k =>' $'[\'stampImage\'].map(k =>' $'une photo de téléphone se réduit, perd son papier, et se pose dans la case du bas'
+prouver $'V100B — « Côte à côte » se pose quand même l\'une sur l\'autre' modules/socle/moteur/core-2.js \
+  $'co.poseCachet === \'cote\' ? \' a-cote\' : \' dessus\'' $'co.poseCachet === \'rien\' ? \' a-cote\' : \' dessus\'' $'une photo de téléphone se réduit, perd son papier, et se pose dans la case du bas'
+prouver $'V100C — le papier de la photo reste autour de l\'encre' modules/socle/ecrans/entreprise/reglages.js \
+  $'bridge.pickLogo({ encre: k !== \'logo\' })' $'bridge.pickLogo({})' $'une photo de téléphone se réduit, perd son papier, et se pose dans la case du bas'
+prouver $'V100D — une photo de téléphone garde sa taille' web/public/plateforme/convertir.js \
+  $'const MARQUE_COTE = 900,' $'const MARQUE_COTE = 3000,' $'une photo de téléphone se réduit, perd son papier, et se pose dans la case du bas'
+prouver $'V100E — les bords vides de la signature restent' web/public/plateforme/convertir.js \
+  $'ctx.putImageData(d, 0, 0); cadre = vue; transparente = true;' $'ctx.putImageData(d, 0, 0); transparente = true;' $'une photo de téléphone se réduit, perd son papier, et se pose dans la case du bas'
+prouver $'V100F — le choix des deux reste quand il n\'y a qu\'une image' modules/socle/ecrans/entreprise/reglages.js \
+  $'$(\'#rg-poses\').hidden = ![\'stampImage\', \'signatureImage\'].every(n' $'$(\'#rg-poses\').hidden = ![\'stampImage\', \'signatureImage\'].some(n' $'une photo de téléphone se réduit, perd son papier, et se pose dans la case du bas'
+prouver $'V100G — un cachet lisible coûte une page de plus' modules/socle/moteur/core-2.js \
+  $'large && large.length <= meilleur.n ? large :' $'large ? large :' $'un cachet posé ne coûte jamais une page, et tient dans sa case à toutes les longueurs'
+prouver $'V100H — le cachet reste petit quand la page a la place' modules/socle/moteur/core-2.js \
+  $'d.querySelector(\'.sign .poses\') ? essai(' $'d.querySelector(\'.sign .rien\') ? essai(' $'un cachet posé ne coûte jamais une page, et tient dans sa case à toutes les longueurs'
+prouver $'V100I — l\'aperçu sans remise laisse l\'interrupteur muet' modules/socle/ecrans/entreprise/reglages.js \
+  $'    ex.doc.lines[0].discount = REMISE_APERCU;\n' $'' $'la colonne, ou la remise écrite sous la désignation'
+prouver $'V100J — un texte anglais s\'écrit devant une pièce en français' modules/socle/ecrans/entreprise/reglages.js \
+  $'langue = /En$/.test(n) ? \'en\' : \'fr\';' $'langue = \'fr\';' $'chaque choix de la page se voit sur'
+prouver $'V100K — les conditions d\'un devis s\'écrivent devant une facture' modules/socle/ecrans/entreprise/reglages.js \
+  $'/^quoteTerms/.test(n) ? \'devis\' :' $'/^rien/.test(n) ? \'devis\' :' $'chaque choix de la page se voit sur'
+prouver $'V100L — « J\'ai des clients étrangers » allumé chez tout le monde' modules/socle/ecrans/entreprise/reglages.js \
+  $'return !!t && t !== String(C.DEFAULT_COMPANY[k] || \'\').trim();' $'return !!t;' $'chaque choix de la page se voit sur'
+prouver $'V100M — la page du client ne reçoit pas la signature' serveur/ventes/espace.ts \
+  $'\'stampImage\', \'signatureImage\', \'poseCachet\',' $'\'stampImage\', \'poseCachet\',' $'imprime est figé à'
+prouver $'V100N — l\'administrateur invité lit la phrase d\'un vendeur' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (estResponsable()) {\n      if ((visitesEtat()' $'    if (false) {\n      if ((visitesEtat()' $'avec les pages pour le faire ; masqué, il'
+prouver $'V100O — « Ne plus afficher » ne retient pas l\'entreprise' modules/socle/ecrans/entreprise/app-1.js \
+  $'[...(e.accueilLu || []), cetteEntreprise()]' $'[...(e.accueilLu || []), \'toutes\']' $'avec les pages pour le faire ; masqué, il'
+prouver $'V100P — les boutons de l\'accueil se lisent soulignés' web/public/plateforme/ecrans.css \
+  $'#accueil-role a.btn { text-decoration: none; }' $'' $'avec les pages pour le faire ; masqué, il'
+prouver $'V100Q — « Au quotidien » pris dans l\'effacement du menu' web/public/plateforme/barre.css \
+  $'margin: -8px -10px 0; padding: 10px 10px 14px;' $'margin: 0 -10px; padding: 0 10px;' $'avec les pages pour le faire ; masqué, il'
+prouver $'V100R — replier « À faire » la replie dans toutes ses entreprises' modules/socle/ecrans/entreprise/app-1.js \
+  $'prefs.get(`todoOpen.${cetteEntreprise()}`, true)|||prefs.set(`todoOpen.${cetteEntreprise()}`, open)' $'prefs.get(\'todoOpen\', true)|||prefs.set(\'todoOpen\', open)' $'et « Afficher » les montre ; le repli vaut pour cette entreprise'
+prouver $'V100S — « Afficher » n\'ouvre pas la liste' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (montrer) montrer.onclick' $'if (!montrer) montrer.onclick' $'et « Afficher » les montre ; le repli vaut pour cette entreprise'
+prouver $'V100T — repliée, « À faire » tait ce qui peut attendre' modules/socle/ecrans/entreprise/app-1.js \
+  $'plusTard ? `${pl(plusTard, \'chose\')} quand tu peux` : \'\'' $'\'\'' $'et « Afficher » les montre ; le repli vaut pour cette entreprise'
+prouver $'V100U — dépliée, la liste perd « Voir les autres »' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (plus) plus.hidden = !open;\n' $'' $'une longue liste, repliée puis dépliée, offre encore « Voir les autres »'
+prouver $'V100V — au téléphone, « Voir les autres » ne montre rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'li.hidden = false; li.classList.remove(\'a-t-ordi\');' $'li.hidden = false;' $'une longue liste, repliée puis dépliée, offre encore « Voir les autres »'
+prouver $'V100W — un lien d\'invitation mène à la création sans rien demander' web/src/ecrans/Inscription.tsx \
+  $'{parLien ? <ChoixCompte deja={false} autre={connexion} /> : null}' $'{null}' $'demande d\'abord si on a un compte ; un navigateur déjà venu'
+prouver $'V100X — invité, la connexion garde les portes du bas' web/src/ecrans/Connexion.tsx \
+  $'{creer ? null : <><div' $'{creer && email === \'?\' ? null : <><div' $'demande d\'abord si on a un compte ; un navigateur déjà venu'
+prouver $'V100Y — un navigateur déjà venu s\'ouvre sur la création' web/src/App.tsx \
+  $'(lienTenu() && !session.dejaVenu())' $'lienTenu()' $'demande d\'abord si on a un compte ; un navigateur déjà venu'
+prouver $'V100Z — un ancien logo très lourd empêche d\'enregistrer le cachet' modules/socle/ecrans/entreprise/reglages.js \
+  $'if (v.length > 300000) poserImage(' $'if (v.length > 3e9) poserImage(' $'s\'allège quand on ajoute un cachet : la fiche part et s\'enregistre'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

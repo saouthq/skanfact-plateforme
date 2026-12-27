@@ -4533,6 +4533,15 @@
     if (roleBarre() === 'commercial') {
       return `<div class="bandeau gris a-band" id="accueil-role">${lfIc('personne', 18)}<span class="txt"><b>Ton accueil de commercial : les devis, les factures, les clients</b><span>Les chiffres de l'entreprise (ce qu'elle doit, son chiffre d'affaires) restent au propriétaire et aux administrateurs.</span></span></div>`;
     }
+    // (1.390.455, Skander : « même si je suis administrateur ») L'administrateur invité lisait la phrase d'un vendeur : « le
+    // propriétaire ou un administrateur met l'entreprise en place ». C'est lui. Il lit ce qu'il peut faire, avec les trois pages de
+    // la mise en place (les autres sont dans son menu), et masque l'accueil quand il l'a lu, pour cette entreprise.
+    if (estResponsable()) {
+      if ((visitesEtat().accueilLu || []).includes(cetteEntreprise())) return '';
+      return `<section class="panel" id="accueil-role"><div class="ar-tete"><h2>Bienvenue dans ${h(company().name || 'l\'entreprise')}</h2><button type="button" class="btn btn-sm" id="accueil-role-lu">Ne plus afficher</button></div>
+        <p class="small muted">Tu y es <b id="accueil-role-nom">${h(nomsDesRoles((bridge.droitsDossier().roles) || []) || 'Administrateur')}</b> : tu peux mettre l'entreprise en place comme son propriétaire (sa fiche, ses réglages, son équipe). Les pages de tous les jours sont dans le menu.</p>
+        <div class="inline mt">${[['entreprise', 'La fiche de l\'entreprise'], ['equipe', 'L\'équipe'], ['accueil', 'Tous les réglages']].map(([t, l]) => `<a class="btn" href="#/parametres/${t}">${l}</a>`).join('')}</div></section>`;
+    }
     // (1.156.0) L'accueil n'a plus « Nouvelle facture » dans son en-tête : le premier bouton est vert tant que « À faire »
     // ne porte pas le sien (un seul bouton principal).
     const vert = !chosesAFaire().length;
@@ -4632,6 +4641,7 @@
     $$('[data-pas-import]').forEach(b => b.onclick = () => importerTableau(b.dataset.pasImport, () => render(true)));
     // (plateforme) 1.75.0 — ce qui reste des premiers pas, masqué pour la personne.
     if ($('#pp-restes-masquer')) $('#pp-restes-masquer').onclick = () => { visitesPoser(e => { e.restesVus = true; }); render(true); };
+    if ($('#accueil-role-lu')) $('#accueil-role-lu').onclick = () => { visitesPoser(e => { e.accueilLu = [...(e.accueilLu || []), cetteEntreprise()]; }); render(true); };
     if ($('#pp-decouvrir')) $('#pp-decouvrir').onclick = () => lancerVisite('decouvrir');
     if ($('#pp-guider')) $('#pp-guider').onclick = () => { accueilRepondu(); lancerVisite('premiers-pas'); };
     if ($('#pp-plus-tard')) $('#pp-plus-tard').onclick = () => {
@@ -4998,6 +5008,8 @@
     get(key, dflt) { try { const v = localStorage.getItem('skanfact.' + key); return v == null ? dflt : JSON.parse(v); } catch (_) { return dflt; } },
     set(key, value) { try { localStorage.setItem('skanfact.' + key, JSON.stringify(value)); } catch (_) {} }
   };
+  // L'entreprise ouverte : ce qui se retient pour elle ne vaut pas pour une autre, dans le même navigateur.
+  const cetteEntreprise = () => new URLSearchParams(location.search).get('e') || '';
 
   const PAGE_SIZES = [[25, '25'], [50, '50'], [100, '100'], [0, 'Tout']];
   // (1.390.159, ROB-10) « Tout » ne se garde que le temps de la visite : gardé d'une fois à l'autre, il rouvrait cinq cents
@@ -6991,7 +7003,7 @@
   // Les brouillons de facture et d'avoir commencés sur cet appareil, avec l'heure : seuls eux se proposent à « Nouvelle
   // facture » (ceux des autres, ou de l'entreprise d'exemple, n'y ont rien à faire).
   const brouillonsCommences = {
-    cle: () => `skanfact.brouillons-commences.${new URLSearchParams(location.search).get('e') || ''}`,
+    cle: () => `skanfact.brouillons-commences.${cetteEntreprise()}`,
     lire() { try { return JSON.parse(localStorage.getItem(this.cle()) || '{}') || {}; } catch (_) { return {}; } },
     noter(id) {
       try {
@@ -17747,12 +17759,16 @@
       return `<li class="af-gt ${ton}" role="presentation"${debut >= TODO_VISIBLE && !todoTout ? ' hidden' : ''}>${titre} · ${l.length}</li>${lignes}`;
     }).join('');
     // Le titre replie la liste, et elle le reste d'une session à l'autre (comme avant) ; repliée, elle dit ce qui reste.
-    const open = prefs.get('todoOpen', true) !== false;
-    const urgent = items.filter(x => x.level === 'danger').length;
-    const summary = `${pl(items.length, 'chose')} à faire${urgent ? ` · ${urgent} ${urgent > 1 ? 'coûtent' : 'coûte'} maintenant` : ''}`;
+    // (1.390.455, Skander) Repliée, elle annonçait « 1 chose à faire » sans la montrer ni dire comment : « Afficher » est un
+    // bouton, le titre porte sa flèche, et le repli vaut pour cette entreprise (replié dans l'une, l'accueil d'une autre
+    // s'ouvrait replié dès le premier jour).
+    const open = todoOuvert();
+    // Avec les mots de la phrase du haut (« 1 geste t'attend. ») : « 2 choses à faire » juste dessous en disait un autre nombre.
+    const combien = n => items.filter(x => niveau(x) === n).length, [coutent, attendent, plusTard] = ['danger', 'warn', ''].map(combien);
+    const summary = [coutent ? `${pl(coutent, 'chose coûte', 'choses coûtent')} maintenant` : '', attendent ? pl(attendent, 'geste t\'attend', 'gestes t\'attendent') : '', plusTard ? `${pl(plusTard, 'chose')} quand tu peux` : ''].filter(Boolean).join(', ');
     return `<div class="panel todo a-faire${open ? '' : ' collapsed'}">
-      <div class="a-bloc-t"><h2><button type="button" class="collapse-h" id="todo-toggle" aria-expanded="${open}" aria-controls="todo-list" title="${open ? 'Replier' : 'Déplier'} la liste">À faire</button> ${info('todo')}</h2><span class="small muted">${pl(items.length, 'chose')}, la plus urgente d'abord</span></div>
-      <p class="todo-sum small muted" ${open ? 'hidden' : ''}>${h(summary)}</p>
+      <div class="a-bloc-t"><h2><button type="button" class="collapse-h" id="todo-toggle" aria-expanded="${open}" aria-controls="todo-list" title="${open ? 'Replier' : 'Déplier'} la liste">À faire<span class="chev" aria-hidden="true">${lfIc('bas', 14, 2.2)}</span></button> ${info('todo')}</h2><span class="small muted" id="todo-ordre" ${open ? '' : 'hidden'}>${pl(items.length, 'chose')}${items.length > 1 ? ', la plus urgente d\'abord' : ''}</span></div>
+      <div class="todo-sum" ${open ? 'hidden' : ''}><span class="small muted">${h(summary)}</span><button type="button" class="btn btn-sm" id="todo-montrer">Afficher</button></div>
       <ul id="todo-list" ${open ? '' : 'hidden'}>${groupes}</ul>
       ${items.length > TODO_TEL && !todoTout ? `<button class="btn btn-ghost todo-more${items.length > TODO_VISIBLE ? '' : ' tm-tel-seul'}" id="todo-more" ${open ? '' : 'hidden'}>${items.length > TODO_VISIBLE ? `<span class="tm-o">${voirAutres(items.length - TODO_VISIBLE)}</span>` : ''}<span class="tm-t">${voirAutres(items.length - TODO_TEL)}</span> ${lfIc('bas', 14, 2.2)}</button>` : ''}
       </div>`;
@@ -17760,6 +17776,7 @@
   // Déplié pour la session en cours seulement : demain, la liste repart courte. Ce n'est pas un
   // réglage, c'est un geste — le mémoriser ramènerait le mur de treize lignes tous les matins.
   let todoTout = false;
+  const todoOuvert = () => prefs.get(`todoOpen.${cetteEntreprise()}`, true) !== false;
   function bindTodo() {
     // `if (a) a.run()` avalait le clic en silence quand l'action manquait. Un bouton qui ne répond
     // pas est pire qu'un bouton absent : on croit avoir mal cliqué. Le test de couverture rend ce
@@ -17772,18 +17789,23 @@
     const plus = $('#todo-more');
     if (plus) plus.onclick = () => {
       todoTout = true;
-      $$('#todo-list li').forEach(li => { li.hidden = false; });
+      // (1.390.455) La classe aussi : au téléphone, c'est elle qui cache les suivantes, et « Voir l'autre » ne montrait rien.
+      $$('#todo-list li').forEach(li => { li.hidden = false; li.classList.remove('a-t-ordi'); });
       plus.remove();
     };
     const t = $('#todo-toggle');
+    const montrer = $('#todo-montrer');
+    if (montrer) montrer.onclick = () => { t.click(); t.focus({ preventScroll: true }); };
     if (t) t.onclick = () => {
-      const open = !(prefs.get('todoOpen', true) !== false);
-      prefs.set('todoOpen', open);
+      const open = !todoOuvert();
+      prefs.set(`todoOpen.${cetteEntreprise()}`, open);
       t.setAttribute('aria-expanded', String(open));
       t.title = (open ? 'Replier' : 'Déplier') + ' la liste';
       t.closest('.panel').classList.toggle('collapsed', !open);
       $('#todo-list').hidden = !open;
       $('.todo-sum').hidden = open;
+      $('#todo-ordre').hidden = !open;
+      if (plus) plus.hidden = !open;
     };
   }
   function updateNavCounts() {
@@ -17926,7 +17948,7 @@
     'p-couleur': { onglet: 'modele', titre: 'Couleur', mots: 'couleur accent marque teinte texte encre contraste lisible' },
     'p-police': { onglet: 'modele', titre: 'Police', mots: 'police caracteres ecriture nette elegante bureau typographie' },
     'p-colonnes': { onglet: 'modele', titre: 'Colonnes', mots: 'colonnes remise tva cacher masquer tableau lignes' },
-    'p-cachet': { onglet: 'modele', titre: 'Cachet ou signature', mots: 'cachet signature tampon image case bas' },
+    'p-cachet': { onglet: 'modele', titre: 'Cachet et signature', mots: 'cachet ou signature les deux tampon image photo encre case bas' },
     'p-textes': { onglet: 'modele', titre: 'Textes et langue', mots: 'slogan pied de page footer conditions paiement devis mentions anglais english langue etrangers' },
     'p-facturation': { onglet: 'regles', titre: 'Sur chaque facture', mots: 'timbre fiscal declaration autorisation validite devis delai paiement echeance retenue source' },
     'p-numerotation': { onglet: 'regles', titre: 'Numérotation', mots: 'numero numerotation suite continuer ancien logiciel carnet facture devis avoir compteur 001 derniere prochaine' },
@@ -21479,14 +21501,14 @@
           .p{display:flex;justify-content:space-between;gap:24px;margin-bottom:24px}.p div{flex:1;border:1px solid #d3d9e2;border-radius:8px;padding:12px}
           .p b{display:block;font-size:14px}table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:8px 0;border-bottom:1px solid #e6eaf0}td:last-child{text-align:right;font-weight:600}
           .n{margin-top:32px;font-size:11px;color:#5b6675}img.l{display:block;max-height:56px;max-width:220px;margin-bottom:20px}
-          .v{margin:36px 0 0 auto;width:260px;min-height:96px;border:1px dashed #b7c0cc;border-radius:8px;padding:12px}.v small{color:#5b6675}.v b{display:block}.v img{display:block;max-height:64px;max-width:180px;margin-top:8px}</style></head><body>
+          .v{margin:36px 0 0 auto;width:260px;min-height:96px;border:1px dashed #b7c0cc;border-radius:8px;padding:12px}.v small{color:#5b6675}.v b{display:block}.v img{max-height:64px;max-width:180px;mix-blend-mode:multiply}.poses{display:flex;gap:8px;margin-top:8px}.poses.a-cote img{max-width:112px}.poses.dessus{display:inline-grid;place-items:center}.poses.dessus img{grid-area:1/1}.poses.dessus img+img{max-height:50px;transform:translate(12%,18%)}</style></head><body>
           ${co.logo ? `<img class="l" src="${h(co.logo)}" alt="">` : ''}<h1>Détail de la retenue à la source</h1><p class="s">Établi le ${C.fmtDate(C.today())}</p>
           <div class="p"><div><small>Payeur</small><b>${h(co.name || '')}</b>${co.matricule ? `MF ${h(co.matricule)}` : ''}<br>${h(co.address || '').replace(/\n/g, '<br>')}</div>
           <div><small>Bénéficiaire</small><b>${h(sup.name || '')}</b>${sup.matricule ? `MF ${h(sup.matricule)}` : ''}<br>${h(C.adresseImprimee(sup)).replace(/\n/g, '<br>')}</div></div>
           <table><tr><td>Pièce</td><td>${h(nomAchat(pur))}${pur.number ? ` du ${C.fmtDate(pur.date)}` : ''}</td></tr>
           <tr><td>Montant brut (TTC hors timbre)${moinsLiees ? `<br><small>${h(moinsLiees.slice(2, -1))}</small>` : ''}</td><td>${C.money(brut, cur)}</td></tr>${partiel ? `<tr><td>Brut réglé (versé ${C.money(verse, cur)} + retenue)</td><td>${C.money(brutRegle, cur)}</td></tr>` : ''}<tr><td>Taux de la retenue</td><td>${pct(t.withholdingRate)} %</td></tr>
           <tr><td>Retenue opérée</td><td>${C.money(rs.operee, cur)}</td></tr><tr><td>Réglée le</td><td>${h(reglements || '—')}</td></tr></table>
-          <div class="v"><small>Cachet et signature</small><b>${h(co.name || '')}</b>${co.stampImage ? `<img src="${h(co.stampImage)}" alt="">` : ''}</div>
+          <div class="v"><small>Cachet et signature</small><b>${h(co.name || '')}</b>${C.htmlDesPoses(co)}</div>
           <p class="n">Ce détail explique la retenue opérée sur votre règlement. Il ne remplace pas l'attestation officielle de retenue à la source.</p></body></html>`;
         try {
           const f = await bridge.exportPdf(html, `Detail-retenue_${String(pur.number || 'achat').replace(/[^\w-]/g, '')}.pdf`);

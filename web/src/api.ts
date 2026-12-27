@@ -47,6 +47,8 @@ export const session = {
     ecrire('skanfact.appareil', id, localStorage);
     if (id) ecrire('skanfact.appareils', JSON.stringify([id, ...appareilsConnus().filter((x) => x !== id)].slice(0, 8)), localStorage);
   },
+  // (1.390.455) Quelqu'un est déjà entré dans SkanFact avec ce navigateur : il a donc un compte.
+  dejaVenu: () => !!lire('skanfact.appareil', localStorage) || appareilsConnus().length > 0,
   // Les appareils que ce navigateur a été, un par personne qui s'y connecte : sans eux, deux personnes à tour de rôle en
   // déclaraient un nouveau à chaque fois.
   autresAppareils: () => appareilsConnus().filter((x) => x !== lire('skanfact.appareil', localStorage)),

@@ -220,6 +220,14 @@ body.dark .ent-etapes .ent-logo { background: #0f9d8f; color: #fff; }
 .ent-separe { display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--e-gris); text-align: center; }
 .ent-separe::before, .ent-separe::after { content: ''; flex: 1; height: 1px; background: var(--e-trait); }
 .ent-sous-champ { display: flex; justify-content: flex-end; margin-top: -10px; }
+/* (1.390.455) Arrivé par un lien d'invitation : « Je n'ai pas de compte » ou « J'ai déjà un compte », au-dessus du formulaire. */
+.ent-choix-compte { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--e-trait); border-radius: 14px; background: var(--e-doux); }
+.ent .ent-choix-compte button {
+  min-height: 44px; min-width: 0; padding: 6px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--e-gris);
+  font-family: var(--e-texte); font-size: 15px; font-weight: 600; line-height: 1.25; text-align: center; cursor: pointer;
+}
+.ent .ent-choix-compte button:hover { color: var(--e-encre); }
+.ent .ent-choix-compte button[aria-pressed="true"] { border-color: var(--e-lien); background: var(--e-papier); color: var(--e-encre); cursor: default; }
 /* (1.379.3) Deux portes côte à côte sous « Première fois ? » : l'entreprise, le cabinet ; l'une sous l'autre au téléphone. */
 .ent-deux-portes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ent-deux-portes > * { min-width: 0; }

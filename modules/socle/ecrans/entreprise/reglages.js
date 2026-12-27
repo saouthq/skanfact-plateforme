@@ -94,7 +94,7 @@
       { fait: !vide(c.phone) || !vide(c.email), texte: 'Dis où ton client te joint : un téléphone ou un e-mail.', page: 'entreprise', vers: 'p-identite:phone', bouton: 'Ajouter' },
       ...(C.ribAttendu && C.ribAttendu(c) ? [{ fait: !vide(c.rib), texte: 'Ajoute ton RIB : ton client le copie pour te payer.', page: 'entreprise', vers: 'p-banque:rib', bouton: 'Ajouter' }] : []),
       { fait: !vide(c.logo), texte: 'Ajoute ton logo : il se pose sur chaque facture.', page: 'modele', vers: 'p-marque', bouton: 'Ajouter' },
-      { fait: !vide(c.stampImage), texte: 'Pose ton cachet ou ta signature dans la case du bas.', page: 'modele', vers: 'p-cachet', bouton: 'Poser' },
+      { fait: !vide(c.stampImage) || !vide(c.signatureImage), texte: 'Pose ton cachet, ta signature ou les deux dans la case du bas.', page: 'modele', vers: 'p-cachet', bouton: 'Poser' },
       { fait: peutEcrireAuCabinet() || !vide(c.accountantEmail), texte: 'Relie ton comptable, ou donne son e-mail.', page: 'comptable', vers: 'p-cabinet', bouton: 'Relier' }
     ];
   }
@@ -166,8 +166,12 @@
 
   // L'aperçu d'une pièce pour le modèle : la prochaine facture (ou le prochain devis), avec ses vrais numéros, tes
   // articles et ton premier client — comme la fenêtre « Ta facture à ton image » d'avant. Rien n'est enregistré.
+  // (1.390.455, remarque de Skander) Sa première ligne porte 10 % de remise : sans remise, ni la colonne ni la phrase qui la
+  // remplace ne s'impriment, et l'interrupteur « Remise » ne changeait rien à l'aperçu.
+  const REMISE_APERCU = 10;
   function regPieceApercu(co, type) {
     const ex = factureDApercu(co);
+    ex.doc.lines[0].discount = REMISE_APERCU;
     if (type === 'devis') {
       const d = newDocument('devis');
       d.lines = ex.doc.lines; d.clientId = ex.doc.clientId; d.status = 'envoyé'; d.lang = ex.doc.lang; d.currency = ex.doc.currency;
@@ -235,22 +239,41 @@
   const regBandeauManques = (m, frappe) => !m.length && frappe ? '<div class="set-manque plein mb"><b>Il ne manque plus rien.</b><div class="small mt">Enregistre pour que ces informations s\'impriment sur tes documents.</div></div>' : m.length ? `<div class="set-manque mb"><b>Il manque ${pl(m.length, 'information')} :</b> ${h(m.join(', '))}.
             <div class="small mt">Ces informations s'impriment sur chaque document. Tant qu'elles manquent, SkanFact prévient avant chaque émission.</div></div>` : '';
 
+  // Les images de la facture : une seule façon de les montrer, de les choisir et de les retirer.
+  const RG_IMAGES = {
+    logo: { id: 'rg-logo', alt: 'Ton logo', oui: 'Ton logo est posé', non: 'Pas encore de logo' },
+    stampImage: { id: 'rg-cachet', alt: 'Ton cachet', oui: 'Ton cachet est posé', non: 'Pas encore de cachet' },
+    signatureImage: { id: 'rg-signature', alt: 'Ta signature', oui: 'Ta signature est posée', non: 'Pas encore de signature' }
+  };
+  const rgDepot = (c, k, dit) => {
+    const o = RG_IMAGES[k], src = c[k];
+    return `<input type="hidden" name="${k}" value="${h(src || '')}">
+          <div class="depot"><div class="vign" id="${o.id}-vue">${src ? `<img src="${h(src)}" alt="${o.alt}">` : rgIc('depot', 24)}</div><div><b id="${o.id}-dit">${src ? o.oui : o.non}</b><div class="small muted">${dit}</div>
+            <div class="rg-act"><button type="button" class="btn btn-sm" id="${o.id}">${rgIc('depot', 16)}<span>${src ? 'Changer' : 'Choisir une image'}</span></button><button type="button" class="btn btn-sm btn-ghost" id="${o.id}-rm"${src ? '' : ' hidden'}>Retirer</button></div></div></div>`;
+  };
+
+  // (1.390.455, Skander) Les deux ensemble : comment ils se posent, dessiné avec ses propres images.
+  const rgPoses = c => {
+    const deux = ['stampImage', 'signatureImage'], img = deux.map(k => `<img data-rg-ill="${k}"${c[k] ? ` src="${h(c[k])}"` : ''} alt="">`).join('');
+    return `<div class="champ mt" id="rg-poses"${deux.every(k => c[k]) ? '' : ' hidden'}><div class="etiq">Les deux ensemble</div>
+          ${rgTuiles('poseCachet', [{ v: 'dessus', t: 'Signature sur le cachet', s: 'Comme à la main', ill: img, illc: 'poses dessus' }, { v: 'cote', t: 'Côte à côte', s: 'Le cachet, puis la signature', ill: img, illc: 'poses' }], c.poseCachet === 'cote' ? 'cote' : 'dessus', { min: 130 })}</div>`;
+  };
+
   function regPageModele(c) {
     const modele = c.modeleFacture || 'moderne', police = c.policeFacture || 'nette';
     const accent = (c.accentColor || C.DEFAULT_COMPANY.accentColor).toLowerCase();
     const encre = (c.primaryColor || C.DEFAULT_COMPANY.primaryColor).toLowerCase();
     const mini = m => `<div class="mini-tpl" style="${m === 'moderne' ? `background:linear-gradient(${accent}22 0 34%,#fff 0)` : ''}"><i style="width:${m === 'sobre' ? 60 : 40}%;height:${m === 'sobre' ? 9 : 6}px;background:${m === 'sobre' ? '#333' : accent};${m === 'classique' ? `outline:1.5px solid ${accent};background:none;` : ''}"></i><i style="width:70%"></i><i style="width:85%;${m === 'classique' ? 'outline:1px solid #ccd' : ''}"></i><i style="width:85%"></i></div>`;
     const tva = C.assujettiTVA(c);
-    const etrangers = !!(String(c.paymentTermsEn || '').trim() && String(c.paymentTermsEn).trim() !== C.DEFAULT_COMPANY.paymentTermsEn) || !!String(c.quoteTermsEn || c.taglineEn || c.footerEn || '').trim() || c.defaultLang === 'en';
+    // (1.390.455) Les phrases de départ ne comptent pas : l'interrupteur était allumé chez tout le monde.
+    const etrangers = c.defaultLang === 'en' || ['paymentTermsEn', 'quoteTermsEn', 'taglineEn', 'footerEn'].some(k => { const t = String(c[k] || '').trim(); return !!t && t !== String(C.DEFAULT_COMPANY[k] || '').trim(); });
     return `<div class="mod-grid"><div>
         <div id="rg-tete-modele"></div>
         ${rgCarte('p-modele', info('mq.modele'))}
           <input type="hidden" name="modeleFacture" value="${h(modele)}">
           <div class="tuiles" role="radiogroup" style="grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr))">${REG_MODELES.map(([v, t]) => `<button type="button" class="tuile" role="radio" aria-checked="${v === modele}" data-rg-champ="modeleFacture" data-v="${v}"><div class="ill">${mini(v)}</div><b>${t}</b></button>`).join('')}</div></div>
         ${rgCarte('p-marque', info('co.logo'))}
-          <input type="hidden" name="logo" value="${h(c.logo || '')}">
-          <div class="depot"><div class="vign" id="rg-logo-vue">${c.logo ? `<img src="${h(c.logo)}" alt="Ton logo">` : rgIc('depot', 24)}</div><div><b id="rg-logo-dit">${c.logo ? 'Ton logo est posé' : 'Pas encore de logo'}</b><div class="small muted">PNG, JPG ou SVG. Il se pose en haut de chaque pièce ; sans logo, ta raison sociale s'écrit à sa place.</div>
-            <div class="rg-act"><button type="button" class="btn btn-sm" id="rg-logo">${rgIc('depot', 16)}<span>${c.logo ? 'Changer' : 'Choisir une image'}</span></button><button type="button" class="btn btn-sm btn-ghost" id="rg-logo-rm"${c.logo ? '' : ' hidden'}>Retirer</button></div></div></div>
+          ${rgDepot(c, 'logo', 'PNG, JPG ou SVG. Il se pose en haut de chaque pièce ; sans logo, ta raison sociale s\'écrit à sa place.')}
           <div id="rg-logo-plus"${c.logo ? '' : ' hidden'}>
             <div class="champ mt"><div class="etiq">Position</div>${rgPuces('logoPosition', [['gauche', 'À gauche'], ['centre', 'Au centre'], ['droite', 'À droite']], c.logoPosition || 'gauche')}</div>
             <div class="mt">${rgOpt({ t: 'Mon logo porte déjà le nom', d: 'Le nom de l\'entreprise ne se répète pas sous le logo.', name: 'logoPorteNom', on: c.logoPorteNom === true })}</div></div></div>
@@ -265,14 +288,15 @@
           <input type="hidden" name="policeFacture" value="${h(police)}">
           <div class="tuiles" role="radiogroup" style="grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr))">${REG_POLICES.map(([v, t, s, f]) => `<button type="button" class="tuile" role="radio" aria-checked="${v === police}" data-rg-champ="policeFacture" data-v="${v}"><b><span style="font-family:${h(f)};font-size:20px;font-weight:600">Aa</span> ${t}</b><small>${s}</small></button>`).join('')}</div></div>
         ${rgCarte('p-colonnes', info('mq.colonnes'))}
-          ${rgOpt({ t: 'Remise', d: 'Si tu la caches, la remise d\'une ligne s\'écrit sous sa désignation.', data: ' data-rg-colonne="remise"', on: c.masquerColonneRemise !== true, aria: 'Colonne Remise' })}
+          ${rgOpt({ t: 'Remise', d: `Elle ne s'imprime que si une ligne a une remise (dans l'aperçu : ${REMISE_APERCU} % sur la première). Cachée, la remise s'écrit sous la désignation.`, data: ' data-rg-colonne="remise"', on: c.masquerColonneRemise !== true, aria: 'Colonne Remise' })}
           <input type="hidden" name="masquerColonneRemise" value="${c.masquerColonneRemise === true ? '1' : ''}">
           ${rgOpt({ id: 'rg-col-tva', t: 'TVA', d: tva ? 'Le taux de chaque ligne.' : 'Sans objet : ton entreprise ne facture pas de TVA, la mention s\'imprime à la place.', data: ' data-rg-colonne="tva"', on: tva, aria: 'Colonne TVA' })}
           <div id="rg-col-refus"></div></div>
         ${rgCarte('p-cachet', info('co.stampImage'))}
-          <input type="hidden" name="stampImage" value="${h(c.stampImage || '')}">
-          <div class="depot"><div class="vign" id="rg-cachet-vue">${c.stampImage ? `<img src="${h(c.stampImage)}" alt="Ton cachet">` : rgIc('depot', 24)}</div><div><b id="rg-cachet-dit">${c.stampImage ? 'Ton cachet est posé' : 'Pas encore de cachet'}</b><div class="small muted">Il se pose dans la case du bas. Une image sur fond transparent donne le meilleur rendu.</div>
-            <div class="rg-act"><button type="button" class="btn btn-sm" id="rg-cachet">${rgIc('depot', 16)}<span>${c.stampImage ? 'Changer' : 'Choisir une image'}</span></button><button type="button" class="btn btn-sm btn-ghost" id="rg-cachet-rm"${c.stampImage ? '' : ' hidden'}>Retirer</button></div></div></div></div>
+          <p class="cd mb">L'un, l'autre ou les deux, dans la case en bas de tes pièces. Avec les deux, tu choisis comment ils se posent.</p>
+          ${rgDepot(c, 'stampImage', 'Tamponne une feuille blanche et prends-la en photo : SkanFact garde l\'encre et enlève le papier.')}
+          ${rgDepot(c, 'signatureImage', 'Signe sur une feuille blanche et prends-la en photo : SkanFact garde l\'encre et enlève le papier.')}
+          ${rgPoses(c)}</div>
         ${rgCarte('p-textes', info('doc.footer'))}
           <div class="grid-2">
             <label class="field span-2">${lbl('Slogan, sous ton nom', 'co.tagline')}<input type="text" name="tagline" value="${h(c.tagline || '')}" placeholder="Ce que fait ton entreprise, en quelques mots"></label>
@@ -839,11 +863,12 @@
     dessinerAchatsHorsRegime();
 
     // --- le modèle de facture : chaque choix se voit tout de suite sur la prochaine facture
-    let typeApercu = 'facture', minuteur = null;
+    let typeApercu = 'facture', langueApercu = '', minuteur = null;
+    const montrerType = t => { typeApercu = t; $$('[data-rg-type]', rg).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.rgType === t))); };
     const coChoisie = () => {
       const v = formValues($('#pf'));
       const co = { ...company() };
-      ['name', 'address', 'phone', 'email', 'website', 'matricule', 'rc', 'capital', 'tagline', 'bank', 'rib', 'bic', 'paymentTerms', 'paymentTermsEn', 'quoteTerms', 'quoteTermsEn', 'footer', 'taglineEn', 'footerEn', 'defaultLang', 'logo', 'stampImage', 'accentColor', 'primaryColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'taxRegime', 'currency', 'formeJuridique', 'autorisationTimbre'].forEach(k => { if (v[k] !== undefined) co[k] = v[k]; });
+      ['name', 'address', 'phone', 'email', 'website', 'matricule', 'rc', 'capital', 'tagline', 'bank', 'rib', 'bic', 'paymentTerms', 'paymentTermsEn', 'quoteTerms', 'quoteTermsEn', 'footer', 'taglineEn', 'footerEn', 'defaultLang', 'logo', 'stampImage', 'signatureImage', 'poseCachet', 'accentColor', 'primaryColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'taxRegime', 'currency', 'formeJuridique', 'autorisationTimbre'].forEach(k => { if (v[k] !== undefined) co[k] = v[k]; });
       if (v.logoPorteNom !== undefined) co.logoPorteNom = v.logoPorteNom === true;
       if (v.masquerColonneRemise !== undefined) co.masquerColonneRemise = v.masquerColonneRemise === '1';
       if (v.defaultVatRate !== undefined) co.defaultVatRate = String(v.defaultVatRate);
@@ -881,11 +906,12 @@
       g.srcdoc = html;
       place.appendChild(g);
     };
+    const pieceApercu = co => regPieceApercu(langueApercu ? { ...co, defaultLang: langueApercu } : co, typeApercu);
     const apercu = () => {
       clearTimeout(minuteur);
       minuteur = setTimeout(() => {
         if (settingsTab !== 'modele') return;
-        const co = coChoisie(), ex = regPieceApercu(co, typeApercu);
+        const co = coChoisie(), ex = pieceApercu(co);
         const f = $('#rg-apercu');
         if (f && f.offsetParent) poserApercu(f, co, ex);
         const mini = $('#rg-apercu-mini');
@@ -893,9 +919,20 @@
         // Une couleur trop claire se DIT avant d'enregistrer, jamais après (9.4.2) — et ne s'interdit pas.
         const alertes = C.lisibiliteMarque(co), a = alertes.find(x => x.champ === 'accentColor') || alertes.find(x => x.champ === 'primaryColor');
         $('#rg-contraste').innerHTML = a ? `<div class="prev">${rgIc('alerte', 18)}<div><b>${h(a.court)}</b><br>${h(a.texte)}</div></div>` : '';
-        $('#rg-apercu-t').textContent = `Aperçu de ${typeApercu === 'devis' ? 'ton prochain devis' : 'ta prochaine facture'}`;
+        $('#rg-apercu-t').textContent = `Aperçu de ${typeApercu === 'devis' ? 'ton prochain devis' : 'ta prochaine facture'}${ex.doc.lang === 'en' ? ', en anglais' : ''}`;
       }, 120);
     };
+    // (1.390.455) L'aperçu montre la pièce qui porte le texte qu'on écrit : les conditions d'un devis sur le devis, un texte en
+    // anglais sur la pièce en anglais. Sans cela, on écrivait et rien ne bougeait à droite.
+    pf.addEventListener('focusin', e => {
+      const n = (e.target && e.target.name) || '';
+      if (settingsTab !== 'modele' || !/^(tagline|paymentTerms|quoteTerms|footer)(En)?$/.test(n)) return;
+      const type = /^quoteTerms/.test(n) ? 'devis' : /^paymentTerms/.test(n) ? 'facture' : typeApercu, langue = /En$/.test(n) ? 'en' : 'fr';
+      const avant = typeApercu + (langueApercu || (coChoisie().defaultLang === 'en' ? 'en' : 'fr'));
+      langueApercu = langue; montrerType(type);
+      if (type + langue !== avant) apercu();
+    });
+    $$('#rg input[name="defaultLang"]').forEach(x => x.addEventListener('change', () => { langueApercu = ''; }));
     pf.addEventListener('input', () => { if (settingsTab === 'modele') apercu(); });
     pf.addEventListener('change', () => { if (settingsTab === 'modele') apercu(); });
     window.addEventListener('resize', apercu);
@@ -919,23 +956,33 @@
     if ($('#rg-encre-libre')) $('#rg-encre-libre').oninput = e => { e.stopPropagation(); poserTeinte('primaryColor', e.target.value); };
     const poserImage = (k, src) => {
       poserCache(k, src || '');
-      const logo = k === 'logo', vue = $(logo ? '#rg-logo-vue' : '#rg-cachet-vue');
-      vue.innerHTML = src ? `<img src="${h(src)}" alt="">` : rgIc('depot', 24);
-      $(logo ? '#rg-logo-dit' : '#rg-cachet-dit').textContent = src ? (logo ? 'Ton logo est posé' : 'Ton cachet est posé') : (logo ? 'Pas encore de logo' : 'Pas encore de cachet');
-      $(logo ? '#rg-logo-rm' : '#rg-cachet-rm').hidden = !src;
-      $(`${logo ? '#rg-logo' : '#rg-cachet'} span`).textContent = src ? 'Changer' : 'Choisir une image';
-      if (logo) $('#rg-logo-plus').hidden = !src;
+      const o = RG_IMAGES[k];
+      $(`#${o.id}-vue`).innerHTML = src ? `<img src="${h(src)}" alt="${o.alt}">` : rgIc('depot', 24);
+      $(`#${o.id}-dit`).textContent = src ? o.oui : o.non;
+      $(`#${o.id}-rm`).hidden = !src;
+      $(`#${o.id} span`).textContent = src ? 'Changer' : 'Choisir une image';
+      if (k === 'logo') $('#rg-logo-plus').hidden = !src;
+      $$(`[data-rg-ill="${k}"]`, rg).forEach(x => { if (src) x.src = src; else x.removeAttribute('src'); });
+      $('#rg-poses').hidden = !['stampImage', 'signatureImage'].every(n => $(`#pf input[name="${n}"]`).value);
     };
-    const choisirImage = async (k, titre) => {
+    // Un cachet et une signature se prennent en photo sur du papier : le papier s'enlève, l'encre reste (plateforme/convertir.js).
+    const choisirImage = async k => {
       if (lecture) return;
-      try { const l = await bridge.pickLogo(titre); if (l) poserImage(k, l); } catch (e) { toast(plainError(e), true); }
+      try {
+        const l = await bridge.pickLogo({ encre: k !== 'logo' });
+        if (!l) return;
+        poserImage(k, l);
+        // Une image posée avant la 1.390.455 pesait jusqu'à 1 Mo : à côté d'une deuxième, la fiche ne partait plus. Elle s'allège.
+        for (const n of Object.keys(RG_IMAGES)) {
+          const v = $(`#pf input[name="${n}"]`).value;
+          if (v.length > 300000) poserImage(n, await bridge.pickLogo({ src: v }));
+        }
+      } catch (e) { toast(plainError(e), true); }
     };
-    if ($('#rg-logo')) {
-      $('#rg-logo').onclick = () => choisirImage('logo');
-      $('#rg-cachet').onclick = () => choisirImage('stampImage', 'Choisir l\'image du cachet / de la signature');
-      $('#rg-logo-rm').onclick = () => poserImage('logo', '');
-      $('#rg-cachet-rm').onclick = () => poserImage('stampImage', '');
-    }
+    if ($('#rg-logo')) Object.keys(RG_IMAGES).forEach(k => {
+      $(`#${RG_IMAGES[k].id}`).onclick = () => choisirImage(k);
+      $(`#${RG_IMAGES[k].id}-rm`).onclick = () => poserImage(k, '');
+    });
     // Les colonnes : la remise se cache (elle s'écrit alors sous la désignation) ; la TVA reste tant qu'on la facture.
     const majColonneTva = () => {
       const sw = $('#rg [data-rg-colonne="tva"]'); if (!sw) return;
@@ -956,9 +1003,9 @@
     };
     const etr = $('#rg [data-rg-etrangers]');
     if (etr) etr.onchange = e => { e.stopPropagation(); $('#rg-textes-en').hidden = !e.target.checked; };
-    $$('[data-rg-type]', rg).forEach(b => b.onclick = () => { typeApercu = b.dataset.rgType; $$('[data-rg-type]', rg).forEach(x => x.setAttribute('aria-pressed', String(x === b))); apercu(); });
+    $$('[data-rg-type]', rg).forEach(b => b.onclick = () => { montrerType(b.dataset.rgType); apercu(); });
     const enGrand = () => {
-      const co = coChoisie(), ex = regPieceApercu(co, typeApercu);
+      const co = coChoisie(), ex = pieceApercu(co);
       modal(`<h2>${typeApercu === 'devis' ? 'Ton prochain devis' : 'Ta prochaine facture'}</h2><p class="small muted">Sa mise en page, avec les choix pas encore enregistrés. Dans le PDF, le dessin des lettres peut changer un peu.</p><iframe id="rg-apercu-grand" title="Aperçu en grand" style="width:100%;height:70vh;border:0;border-radius:8px;background:#e9edf1"></iframe><div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`, layer => {
         const f = $('#rg-apercu-grand', layer);
         setTimeout(() => poserApercu(f, co, ex), 30);
@@ -1045,7 +1092,7 @@
     // refus se dit AVANT le geste (9.4.2). Son compte, lui, reste à lui. Le serveur refuse de toute façon.
     if (lecture) {
       $$('#pf input, #pf select, #pf textarea').forEach(el => { el.disabled = true; });
-      $$('#rg [data-rg-champ], #rg [data-rg-teinte], #rg-logo, #rg-cachet, #rg-logo-rm, #rg-cachet-rm, #rg [data-rg-colonne], #rg [data-mod], #rg [data-sousmod], #mod-all').forEach(el => { el.disabled = true; });
+      $$('#rg [data-rg-champ], #rg [data-rg-teinte], #rg-logo, #rg-cachet, #rg-signature, #rg-logo-rm, #rg-cachet-rm, #rg-signature-rm, #rg [data-rg-colonne], #rg [data-mod], #rg [data-sousmod], #mod-all').forEach(el => { el.disabled = true; });
     }
     setGuard({ dirty: () => setDirty, what: 'les réglages', save: applySettings, discard: applyTheme });
     $('#save').onclick = () => { if (applySettings() === true) toast('Réglages enregistrés'); };

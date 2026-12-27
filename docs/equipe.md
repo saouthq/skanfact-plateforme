@@ -55,7 +55,8 @@ et rien du tout pour un lien qui ne vaut plus (déjà servi, annulé, remplacé,
 est le secret ; qui le tient n'apprend que ce que le message qui le portait disait déjà.
 - L'écran d'arrivée est **« Créer un compte »**, l'adresse déjà remplie, avec la phrase « (qui) t'invite à rejoindre
   (l'entreprise) sur SkanFact. Crée ton compte avec l'adresse … : l'invitation lui est réservée » et, à côté, ce qui va
-  se passer en deux étapes. Qui a déjà un compte passe par « Se connecter », où la même phrase l'attend.
+  se passer en deux étapes. Qui a déjà un compte le dit au-dessus du formulaire (« J'ai
+  déjà un compte », 1.390.455, `docs/entree.md`) et se connecte, où la même phrase l'attend.
 - Un lien qui ne vaut plus mène à « Se connecter », avec la phrase qui dit pourquoi et à qui redemander.
 - Une fois connecté, l'invitation s'accepte toute seule et ouvre l'entreprise (le chemin de la brique 46).
 

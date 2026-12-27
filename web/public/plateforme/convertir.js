@@ -114,6 +114,100 @@
     return estHeic ? heic(f) : tiff(f);
   }
 
+  // ── Le logo, le cachet et la signature d'une facture (1.390.455) ───────────────────────────────
+  // La fiche de l'entreprise part au serveur d'un seul morceau (1 Mo) avec ses trois images : une photo de téléphone (3 à
+  // 12 Mo) y était refusée. Elle se réduit à ce qu'une facture imprime. Une image déjà légère part telle quelle.
+  const MARQUE_COTE = 900, MARQUE_POIDS = 200 * 1024;
+  /** @param {Blob} b @returns {Promise<string>} */
+  const enAdresse = (b) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ko(new Error('l\'image ne se lit pas')); r.readAsDataURL(b); });
+  /** @param {number} l @param {number} h @returns {{ toile: HTMLCanvasElement, ctx: CanvasRenderingContext2D }} */
+  function toileDe(l, h) {
+    const toile = document.createElement('canvas');
+    toile.width = Math.max(1, Math.round(l)); toile.height = Math.max(1, Math.round(h));
+    const ctx = toile.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('ce navigateur ne sait pas dessiner l\'image');
+    ctx.imageSmoothingQuality = 'high';
+    return { toile, ctx };
+  }
+  // L'encre d'un papier photographié : le papier (clair, sans couleur, presque partout) devient transparent, même dans l'ombre
+  // de la main : sa clarté se mesure par petits carrés. Le reste garde sa couleur, et les bords vides s'en vont. `null` : ce
+  // n'est pas une feuille de papier (un dessin plein, une image déjà détourée), on n'y touche pas.
+  /** @param {ImageData} d @returns {{ x: number, y: number, l: number, h: number } | null} */
+  function garderEncre(d) {
+    const { data: p, width: l, height: h } = d, C = Math.max(8, Math.round(Math.max(l, h) / 32));
+    const nx = Math.ceil(l / C), ny = Math.ceil(h / C), clair = (/** @type {number} */ i) => 0.3 * (p[i] ?? 0) + 0.59 * (p[i + 1] ?? 0) + 0.11 * (p[i + 2] ?? 0);
+    /** @type {number[][]} */ const papier = [];
+    for (let cy = 0; cy < ny; cy++) for (let cx = 0; cx < nx; cx++) {
+      /** @type {number[]} */ const points = [];
+      for (let y = cy * C; y < Math.min(h, (cy + 1) * C); y += 2) for (let x = cx * C; x < Math.min(l, (cx + 1) * C); x += 2) points.push((y * l + x) * 4);
+      points.sort((a, b) => clair(b) - clair(a));
+      const n = Math.max(1, Math.floor(points.length * 0.3)), m = [0, 0, 0];
+      for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) m[c] = (m[c] ?? 0) + (p[(points[k] ?? 0) + c] ?? 0) / n;
+      papier.push(m);
+    }
+    const clarte = (/** @type {number[]} */ m) => 0.3 * (m[0] ?? 0) + 0.59 * (m[1] ?? 0) + 0.11 * (m[2] ?? 0);
+    const milieu = [...papier].sort((a, b) => clarte(a) - clarte(b))[Math.floor(papier.length * 0.6)] ?? [0, 0, 0];
+    if (clarte(milieu) < 80 || Math.max(...milieu) - Math.min(...milieu) > 70) return null;
+    // Un carré tout plein d'encre ne sait rien de son papier : il prend celui du milieu de la feuille.
+    const fond = papier.map((m) => (clarte(m) < clarte(milieu) * 0.62 ? milieu : m));
+    const lire = (/** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ c) => fond[Math.min(ny - 1, Math.max(0, cy)) * nx + Math.min(nx - 1, Math.max(0, cx))]?.[c] ?? 255;
+    const lignes = new Uint32Array(h), colonnes = new Uint32Array(l);
+    let vides = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < l; x++) {
+      const i = (y * l + x) * 4, fx = x / C - 0.5, fy = y / C - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0;
+      /** @type {number[]} */ const r = [];
+      for (let c = 0; c < 3; c++) {
+        const f = (lire(x0, y0, c) * (1 - ax) + lire(x0 + 1, y0, c) * ax) * (1 - ay) + (lire(x0, y0 + 1, c) * (1 - ax) + lire(x0 + 1, y0 + 1, c) * ax) * ay;
+        r.push(Math.min(1, (p[i + c] ?? 0) / Math.max(1, f)));
+      }
+      const a = Math.min(1, Math.max(0, (0.88 - Math.min(...r)) / 0.34));
+      if (a === 0) vides++;
+      for (let c = 0; c < 3; c++) p[i + c] = a ? Math.max(0, 255 * ((r[c] ?? 1) - (1 - a)) / a) : 255;
+      p[i + 3] = 255 * a;
+      if (a > 0.4) { lignes[y] = (lignes[y] ?? 0) + 1; colonnes[x] = (colonnes[x] ?? 0) + 1; }
+    }
+    if (vides < l * h * 0.4) return null;
+    const bords = (/** @type {Uint32Array} */ t) => { let a = 0, b = t.length - 1; while (a < b && (t[a] ?? 0) < 2) a++; while (b > a && (t[b] ?? 0) < 2) b--; return [a, b]; };
+    const [x0 = 0, x1 = 0] = bords(colonnes), [y0 = 0, y1 = 0] = bords(lignes), m = Math.round(Math.max(l, h) / 100);
+    if (x1 - x0 < 8 || y1 - y0 < 8) return null;
+    const gx = Math.max(0, x0 - m), gy = Math.max(0, y0 - m);
+    return { x: gx, y: gy, l: Math.min(l, x1 + m) - gx, h: Math.min(h, y1 + m) - gy };
+  }
+  /** @param {File | string} choisie une image du poste, ou l'adresse de celle que la fiche porte déjà @param {boolean} [encre] @returns {Promise<string>} l'image, en adresse « data: » */
+  async function imageDeMarque(choisie, encre) {
+    const f = typeof choisie !== 'string' ? choisie : new File([Uint8Array.from(atob(choisie.split(',')[1] ?? ''), (x) => x.charCodeAt(0))], 'image', { type: /^data:([^;,]+)/.exec(choisie)?.[1] ?? '' });
+    const illisible = () => new Error(`« ${f.name} » ne se lit pas comme une image : choisis une photo, un PNG, un JPG ou un SVG.`);
+    const svg = /svg/.test(f.type) || extension(f.name) === 'svg';
+    /** @type {CanvasImageSource} */ let source; /** @type {number} */ let l; /** @type {number} */ let h;
+    if (svg) {
+      const adresse = (await enAdresse(new Blob([f], { type: 'image/svg+xml' }))), i = new Image();
+      i.src = adresse;
+      await i.decode().catch(() => { throw illisible(); });
+      if (f.size <= MARQUE_POIDS) return adresse;
+      l = (i.naturalWidth || 300) * 8; h = (i.naturalHeight || 150) * 8; source = i;
+    } else {
+      const lue = /** @type {ImageBitmap | null} */ (await createImageBitmap(f, { imageOrientation: 'from-image' }).catch(() => null)) || await image(f).then((j) => createImageBitmap(j)).catch(() => { throw illisible(); });
+      l = lue.width; h = lue.height; source = lue;
+    }
+    // Une photo se travaille à 1 600 points, puis l'encre, une fois ses bords vides enlevés, prend la taille imprimée.
+    const e = Math.min(1, 1600 / Math.max(l, h)), { toile, ctx } = toileDe(l * e, h * e);
+    ctx.drawImage(source, 0, 0, toile.width, toile.height);
+    const d = ctx.getImageData(0, 0, toile.width, toile.height);
+    let transparente = false;
+    for (let i = 3; i < d.data.length && !transparente; i += 4) transparente = (d.data[i] ?? 255) < 250;
+    let cadre = { x: 0, y: 0, l: toile.width, h: toile.height };
+    const vue = encre && !transparente ? garderEncre(d) : null;
+    if (vue) { ctx.putImageData(d, 0, 0); cadre = vue; transparente = true; }
+    else if (!svg && f.size <= MARQUE_POIDS && Math.max(l, h) <= MARQUE_COTE && /^image\/(png|jpeg|webp)$/.test(f.type)) return enAdresse(f);
+    for (let cote = MARQUE_COTE; ; cote *= 0.75) {
+      const k = Math.min(1, cote / Math.max(cadre.l, cadre.h)), t = toileDe(cadre.l * k, cadre.h * k);
+      t.ctx.drawImage(toile, cadre.x, cadre.y, cadre.l, cadre.h, 0, 0, t.toile.width, t.toile.height);
+      const b = /** @type {Blob | null} */ (await new Promise((ok) => t.toile.toBlob(ok, transparente ? 'image/png' : 'image/jpeg', 0.9)));
+      if (!b) throw illisible();
+      if (b.size <= MARQUE_POIDS || cote < 200) return enAdresse(b);
+    }
+  }
+
   // ── Le PDF trop lourd : refait page par page ──────────────────────────────────────────────────
   /** @type {Promise<any> | null} */ let pdfjs = null;
   // Un PDF minimal : chaque page porte son image JPEG (DCTDecode), à la taille de la page d'origine (il s'imprime pareil).
@@ -306,5 +400,5 @@
     return avecArchives(entrees ? await fichiersDuDepot(entrees, fichiers || []) : await choisirDossier());
   }
 
-  /** @type {any} */ (window).SkanConvertir = { convertir, alleger, ouvrirArchive, avecArchives, dossier };
+  /** @type {any} */ (window).SkanConvertir = { convertir, alleger, imageDeMarque, ouvrirArchive, avecArchives, dossier };
 })();

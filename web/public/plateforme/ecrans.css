@@ -24,6 +24,11 @@
    commercial (onze pages) faisait défiler tout l'accueil de côté — vu le 12/10/2026, à la première connexion d'un vendeur
    invité. Les pages vont à la ligne. */
 #accueil-role .inline { flex-wrap: wrap; }
+#accueil-role a.btn { text-decoration: none; }
+/* (1.390.455) L'accueil de l'administrateur invité : le titre, et « Ne plus afficher » en face. */
+#accueil-role .ar-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+#accueil-role .ar-tete h2 { min-width: 0; overflow-wrap: anywhere; }
+#accueil-role .ar-tete .btn { flex: none; }
 
 /* Ton cabinet comptable (1.77.0, pont.js `dessinerMandat`) : deux chemins côte à côte, de même poids — il a SkanFact
    Cabinet (son code), il ne l'a pas encore (son e-mail) ; l'un sous l'autre sur un écran étroit. */

@@ -617,6 +617,8 @@
   // Réglages › Modèle de facture (maquette du 14/12/2026) : chaque choix se voit sur la prochaine facture.
   b('#rg-grand', "Ouvre l'aperçu en grand : ta prochaine facture, avec chaque choix pas encore enregistré.");
   b('#rg-logo', "Choisis ton logo (PNG, JPG ou SVG) : il se pose tout de suite sur l'aperçu.");
+  b('#rg-cachet', "Choisis l'image de ton cachet, ou prends-le en photo sur une feuille blanche : le papier s'enlève, l'encre se pose dans la case du bas.");
+  b('#rg-signature', "Choisis l'image de ta signature, ou prends-la en photo sur une feuille blanche : elle se pose sur le cachet, à côté, ou seule.");
   b('[data-rg-teinte]', "La couleur du numéro, des petits titres et de « Net à payer » : l'aperçu change tout de suite.", { nom: 'Une couleur' });
   b('#mod-all', "Tous les modules d'un coup. Rien n'est supprimé : un module retiré du menu revient d'un clic.");
   b('#set-support', "Prépare un mail pour signaler un problème, avec le journal technique joint.");
@@ -857,7 +859,7 @@
     // Le BUT d'une visite se mesure sur les données (10.14.1) : « Annuler » ferme la fenêtre aussi,
     // et une fin qui félicite une fenêtre fermée sans rien enregistrer dit le contraire du vrai.
     const paiements = () => (data().documents || []).reduce((n, d) => n + ((d && d.payments) || []).length, 0);
-    const marque = () => ['logo', 'stampImage', 'accentColor', 'primaryColor'].map(k => String(((data().company || {})[k]) || ''));
+    const marque = () => ['logo', 'stampImage', 'signatureImage', 'accentColor', 'primaryColor'].map(k => String(((data().company || {})[k]) || ''));
     // Ce que chaque geste laisse dans les DONNÉES (10.14.1) : la fin d'une visite se juge là, jamais
     // sur une fenêtre fermée — « Annuler » la ferme aussi. Chaque visite dont la fin affirme un fait
     // (« Ta facture est émise ») le prouve par l'un d'eux ; un test le tient.

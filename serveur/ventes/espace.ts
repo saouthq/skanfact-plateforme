@@ -20,7 +20,7 @@ import { ETATS_MODULE, etatServeur, moduleUtilisable, type EtatModule } from '..
 
 export const CHAMPS_SOCIETE = [
   'name', 'matricule', 'rc', 'capital', 'address', 'phone', 'email', 'website', 'rib', 'bic', 'bank', 'logo', 'footer', 'tagline',
-  'stampImage', 'stampFee', 'primaryColor', 'accentColor', 'currency', 'defaultLang', 'paymentTerms', 'paymentTermsEn',
+  'stampImage', 'signatureImage', 'poseCachet', 'stampFee', 'primaryColor', 'accentColor', 'currency', 'defaultLang', 'paymentTerms', 'paymentTermsEn',
   'activity', 'taxRegime',
   // Les conditions d'un devis (« Pour accepter ce devis… ») : il les imprime (le devis par son lien, 06/10/2026).
   'quoteTerms', 'quoteTermsEn',

@@ -66,7 +66,9 @@
     quoteTermsEn: 'To accept this quote, please return it dated and signed with the mention "Approved".',
     currency: 'DT',
     defaultLang: 'fr',
-    stampImage: '',       // cachet / signature (data URL) sur les documents
+    stampImage: '',       // le cachet (data URL) sur les documents ; avant la 1.390.455, le cachet OU la signature
+    poseCachet: 'dessus', // les deux ensemble : la signature SUR le cachet, comme à la main ; 'cote' = côte à côte
+    signatureImage: '',   // (1.390.455) la signature (data URL), à côté du cachet : l'un, l'autre ou les deux
     theme: 'auto',        // light | dark | auto — comme le système tant qu'on n'a rien choisi (issue 4, ENTREE-17)
     tagline: '',
     accountantEmail: '',

@@ -9,7 +9,7 @@ import { LONGUEUR_MINIMALE, motDePasseEvident } from '../../../commun/compte.ts'
 import { appeler, ErreurReseau, session } from '../api.ts';
 import { Bouton } from '../composants/Bouton.tsx';
 import { Champ } from '../composants/Champ.tsx';
-import { Dessin, estInvite, LienAide, PageDouble, VitrinePremiereFois } from '../composants/Entree.tsx';
+import { ChoixCompte, Dessin, estInvite, LienAide, PageDouble, VitrinePremiereFois } from '../composants/Entree.tsx';
 import { toast } from '../composants/Toast.tsx';
 import { refusDe, useGeste } from '../geste.ts';
 import { phrase, titre } from '../langue.ts';
@@ -43,8 +43,10 @@ export function Jauge({ motDePasse }: { motDePasse: string }) {
 // la personne entre, et il n'y a pas d'entreprise à créer ensuite.
 // `comptable` : un client invite son comptable (1.77.0) : son adresse déjà remplie, et la vitrine du comptable.
 // `dossier` : un cabinet invite son client tenu à rejoindre son dossier (1.78.0) : son adresse remplie, sa vitrine.
-export function Inscription({ connecte, code, aConnecter, connexion, sous, invitation, comptable, dossier, profil, changerProfil }: {
+export function Inscription({ connecte, code, aConnecter, connexion, sous, parLien = false, invitation, comptable, dossier, profil, changerProfil }: {
   connecte: () => void; code: (d: Defi) => void; aConnecter: (email: string, note?: string) => void; connexion: () => void; sous?: string | null;
+  // (1.390.455) Un lien d'invitation est tenu, que sa réponse soit arrivée ou non : le choix ne pousse rien en arrivant.
+  parLien?: boolean;
   invitation?: { email: string; ou: string; qui: string } | null; comptable?: { email: string; ou: string; qui: string } | null;
   dossier?: { email: string; ou: string; cabinet: string } | null;
   // (1.379.3) Venu pour son cabinet ou pour son entreprise : le titre, la vitrine et la suite le suivent.
@@ -105,11 +107,12 @@ export function Inscription({ connecte, code, aConnecter, connexion, sous, invit
     <PageDouble vitrine={<VitrinePremiereFois invitation={invitation} comptable={comptable} dossier={dossier} profil={profil} code={options.courriel} />}
       haut={<>
         <span className="etape">{titre(estInvite({ invitation, comptable, dossier }) ? 'ecran.invitation.etape' : 'ecran.inscription.etape')}</span>
-        <span className="ent-droite"><span>{titre('ecran.inscription.deja')} <button type="button" className="ent-lien" onClick={connexion}>{titre('ecran.inscription.se_connecter')}</button></span><LienAide /></span>
+        <span className="ent-droite">{parLien ? null : <span>{titre('ecran.inscription.deja')} <button type="button" className="ent-lien" onClick={connexion}>{titre('ecran.inscription.se_connecter')}</button></span>}<LienAide /></span>
       </>}>
       <form noValidate className="ent-formulaire" onSubmit={(e) => { e.preventDefault(); void envoyer(); }}>
         <div className="ent-entete"><h1 id="ins-titre">{titre(seul && profil === 'cabinet' ? 'ecran.inscription.titre_cabinet' : seul && profil === 'entreprise' ? 'ecran.inscription.titre_entreprise' : 'ecran.inscription.titre')}</h1>
           <p>{sous ?? phrase(seul && profil === 'cabinet' ? 'ecran.inscription.sous_cabinet' : seul && profil === 'entreprise' ? 'ecran.inscription.sous_entreprise' : 'ecran.inscription.sous')}</p></div>
+        {parLien ? <ChoixCompte deja={false} autre={connexion} /> : null}
         <Champ obligatoire libelle={titre('ecran.inscription.nom')} aide={phrase('ecran.inscription.nom_aide')} valeur={nom} changer={setNom} autoComplete="name" premier {...g.sur('nom')} />
         {/* 1.77.0 — « username » : le navigateur retient l'adresse avec le mot de passe (recette du 20/10/2026 : il retenait
             le nom, qu'il remettait ensuite dans la case de l'e-mail à la connexion). */}

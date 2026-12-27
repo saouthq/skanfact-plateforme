@@ -18,6 +18,10 @@ declarerTextes({
   // Arriver par un lien d'invitation (lot équipe, 0079) : qui invite, où, et l'adresse avec laquelle entrer — l'invitation
   // lui est réservée.
   'ecran.invitation.etape': 'une invitation',
+  // (1.390.455) Les deux chemins d'un lien, écrits au-dessus du formulaire : rien ne dit d'avance si l'adresse a un compte.
+  'ecran.invitation.choix': 'as-tu déjà un compte SkanFact ?',
+  'ecran.invitation.nouveau': 'je n\'ai pas de compte',
+  'ecran.invitation.deja': 'j\'ai déjà un compte',
   'ecran.invitation.sous_inscription': '{qui} t\'invite à rejoindre {ou} sur SkanFact. Crée ton compte avec l\'adresse {email} : l\'invitation lui est réservée',
   'ecran.invitation.sous_connexion': '{qui} t\'invite à rejoindre {ou} sur SkanFact. Connecte-toi avec l\'adresse {email} : l\'invitation lui est réservée',
   // 1.77.0 — un client invite son comptable par e-mail.

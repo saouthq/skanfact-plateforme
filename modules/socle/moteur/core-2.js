@@ -6965,12 +6965,16 @@
     { nom: 'Vert', hex: '#15803d' }, { nom: 'Ambre', hex: '#b45309' }, { nom: 'Brique', hex: '#b91c1c' },
     { nom: 'Prune', hex: '#86198f' }, { nom: 'Ardoise', hex: '#334155' }
   ];
+  // (1.390.455) Ce qui se pose dans la case « Cachet et signature » : le cachet, puis la signature, l'un, l'autre ou les deux. Les
+  // deux ensemble se superposent (on tamponne, puis on signe dessus), sauf qui les a voulus côte à côte.
+  const imagesDeSignature = co => ['stampImage', 'signatureImage'].map(k => String((co && co[k]) || '').trim()).filter(Boolean);
+  const htmlDesPoses = co => { const l = imagesDeSignature(co); return l.length ? `<span class="poses${l.length === 1 ? '' : co.poseCachet === 'cote' ? ' a-cote' : ' dessus'}">${l.map(src => `<img src="${escapeHtml(src)}" alt="">`).join('')}</span>` : ''; };
   // Une image de marque POSÉE : un logo, un cachet, ou une couleur qui n'est plus celle d'origine.
   // Se lit dans la fiche — une étape qu'on cocherait soi-même mentirait (7.0.0).
   function marquePersonnalisee(co) {
     const c = co || {};
     const autre = (v, def) => !!String(v || '').trim() && String(v).trim().toLowerCase() !== def.toLowerCase();
-    return !!(String(c.logo || '').trim() || String(c.stampImage || '').trim()
+    return !!(String(c.logo || '').trim() || imagesDeSignature(c).length
       || autre(c.accentColor, DEFAULT_COMPANY.accentColor) || autre(c.primaryColor, DEFAULT_COMPANY.primaryColor));
   }
 
@@ -7488,6 +7492,7 @@
     const logoPos = company.logo && ['centre', 'droite'].includes(company.logoPosition) ? company.logoPosition : 'gauche';
     const nomSousLogo = !(company.logo && company.logoPorteNom === true);
     const remiseCachee = company.masquerColonneRemise === true;
+    const poses = htmlDesPoses(company);
     const habit = (modele !== 'moderne' ? ' m-' + modele : '') + (police !== 'nette' ? ' p-' + police : '') + (logoPos !== 'gauche' ? ' lg-' + logoPos : '');
     const remiseDesLignes = !noPrices && t.lines.some(l => !l.titre && Number(l.discount) > 0);
     const remiseLigne = remiseDesLignes && !remiseCachee;
@@ -7710,8 +7715,12 @@
   .clauses .cl-t { font-weight: 700; color: ${ink}; margin-bottom: .6mm; }
   .sign .s { width: 64mm; height: 15mm; border: .3mm dashed ${tint(.5)}; border-radius: 3.5mm; padding: 3mm 4mm; position: relative; }
   .sign .s small { display: block; color: #9aa3ae; font-size: 8pt; margin-top: .6mm; }
-  .sign .s img { position: absolute; right: 3mm; top: 1.5mm; max-height: 12mm; max-width: 34mm; }
-  .sign .s.a-cachet { width: 82mm; padding-right: 38mm; } .sign .s.a-cachet small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* (1.390.455) le cachet, la signature ou les deux, côte à côte ; l'encre se multiplie : le papier d'une photo ne fait pas de rectangle blanc */
+  .sign .s .poses { position: absolute; right: 3mm; top: 0; bottom: 0; display: flex; align-items: center; gap: 2mm; }
+  .sign .s .poses.dessus { display: grid; place-items: center; right: 5mm; } .sign .s .poses.dessus img { grid-area: 1 / 1; } .sign .s .poses.dessus img + img { max-width: 30mm; max-height: 9mm; transform: translate(12%, 18%); }
+  .sign .s img { display: block; max-height: 12mm; max-width: 34mm; mix-blend-mode: multiply; }
+  .sign .s.a-deux { width: 94mm; padding-right: 55mm; } .sign .s.a-deux img { max-width: 25mm; }
+  .sign .s.a-cachet { width: 82mm; padding-right: 38mm; } .sign .s.a-cachet small, .sign .s.a-deux small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* (plateforme) Le tampon comme une encre (lot facture, 05/10/2026) : pâle, en travers du milieu de la page, il se
      multiplie avec ce qu'il couvre — un texte noir reste noir, le blanc prend sa couleur. Rien ne passe dessous. */
@@ -7786,7 +7795,13 @@
   .page.dense .info + .info, .page.dense .notes { margin-top: 2.4mm; }
   .page.dense .sign { margin-top: 2.5mm; }
   .page.dense .sign .s { height: 11mm; }
-  .page.dense.t-contrat .sign .s { height: auto; min-height: 11mm; }${declare ? `
+  .page.dense .sign .s img { max-height: 9.5mm; } .page.dense .sign .s .poses.dessus img + img { max-height: 7.5mm; }
+  .page.dense.t-contrat .sign .s { height: auto; min-height: 11mm; }
+  /* (1.390.455) Quand la page a la place (« paginate » le mesure), le cachet s'imprime à une taille où il se lit. */
+  .page.pose-large .sign .s { height: 26mm; } .page.pose-large.t-contrat .sign .s { height: auto; min-height: 26mm; }
+  .page.pose-large .sign .s img { max-height: 21mm; max-width: 44mm; } .page.pose-large .sign .s .poses.dessus img + img { max-width: 38mm; max-height: 17mm; }
+  .page.pose-large .sign .s.a-cachet { width: 92mm; padding-right: 50mm; } .page.pose-large .sign .s.a-cachet small, .page.pose-large .sign .s.a-deux small { white-space: normal; }
+  .page.pose-large .sign .s.a-deux { width: 98mm; padding-right: 61mm; } .page.pose-large .sign .s.a-deux img { max-width: 27mm; }${declare ? `
   /* La mention du timbre (2,4 mm la ligne) prend sa hauteur sur les marges du total : la suite de la page ne descend pas. */
   table.totals tr.timbre td { vertical-align: top; }
   table.totals small { font-size: 8pt; color: #8b95a3; }
@@ -7935,7 +7950,7 @@
       ${isOrder ? `<div class="s"><span class="k">${L.orderApprove}</span><small>${L.approveSub}</small></div>` : ''}
       ${isDelivery ? `<div class="s"><span class="k">${L.received}</span><small>${L.receivedSub}</small></div>` : ''}
       ${isContract ? `<div class="s"><span class="k">${L.contractClient}</span><small>${escapeHtml(cl.name || '')} — ${L.contractSub}</small></div>` : ''}
-      <div class="s${company.stampImage ? ' a-cachet' : ''}"><span class="k">${isQuote && ['commerce', 'restauration', 'artisanat'].includes(company.activity) ? (lang === 'en' ? 'The seller' : 'Le vendeur') : isQuote || isContract ? L.provider : L.stampSign}</span><small>${escapeHtml(company.name)}</small>${company.stampImage ? `<img src="${company.stampImage}" alt="">` : ''}</div>
+      <div class="s${!poses ? '' : poses.includes('a-cote') ? ' a-deux' : ' a-cachet'}"><span class="k">${isQuote && ['commerce', 'restauration', 'artisanat'].includes(company.activity) ? (lang === 'en' ? 'The seller' : 'Le vendeur') : isQuote || isContract ? L.provider : L.stampSign}</span><small>${escapeHtml(company.name)}</small>${poses}</div>
     </div>
   </div>
 
@@ -8125,7 +8140,7 @@
     const essai = classes => {
       body.innerHTML = secours;
       const p = d.querySelector('.page');
-      p.classList.remove('compact', 'dense');
+      p.classList.remove('compact', 'dense', 'pose-large');
       for (let i = 0; i < classes.length; i++) p.classList.add(classes[i]);
       return repartir(p);
     };
@@ -8149,7 +8164,9 @@
         if (!meilleur || r.length < meilleur.n) meilleur = { classes: niveaux[i], n: r.length };
         if (meilleur.n === 1) break;
       }
-      const final = essai(meilleur.classes);
+      // (1.390.455) Un cachet et une signature prennent leur vraie taille, tant que cela ne coûte pas une page.
+      const large = d.querySelector('.sign .poses') ? essai(meilleur.classes.concat('pose-large')) : null;
+      const final = large && large.length <= meilleur.n ? large : essai(meilleur.classes);
       if (!final) return abandon();
       body.setAttribute('data-sf-pages', String(final.length));
       return final.length;
@@ -10020,7 +10037,7 @@
     MODULES, PAGES, moduleById, pageById, pageTitle, moduleCount, moduleCounts, modulesRevenus, moduleOn, moduleWhy, navPages, pageDuMetier, FAMILLES_DU_MENU, vuesDePage,
     sousModuleOn, sousModuleById, sousModules,
     MODULES_PAR_ACTIVITE, modulesSuggeres, wipeData, rendreLesEmprunts, estDemo, reussites, liste, defaultVat, seuilRetenue, sousSeuilRetenue, newLine, tauxPourRegime, tvaRecuperable, tvaNonDeductible, achatsHorsRegime, tauxAchatArticle, fournisseurEtranger, vendeurDUnePiece, tauxAchatPropose, articlesSansTva, sourcesSansTva, factureSansTvaSuspecte, ligneFactureeSansTva, regimePourPiece, modelesParDefaut, modeleMail,
-    contrasteSurBlanc, lisibiliteMarque, ACCENTS_PROPOSES, marquePersonnalisee,
+    contrasteSurBlanc, lisibiliteMarque, ACCENTS_PROPOSES, marquePersonnalisee, imagesDeSignature, htmlDesPoses,
     estBeta,
     // L'import depuis un tableur, et le modèle vierge d'une fiche (10.14.0)
     clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, prixDepuisTableau, uniteImport,

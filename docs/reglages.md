@@ -28,6 +28,22 @@ Douze remarques relevées en filmant le tutoriel des Réglages, à 1440 × 810.
 
 Tests : `tests/web/reglages-remarques-1390-379.test.ts` ; preuves V20D à V20P.
 
+## Le modèle de facture : chaque choix se voit (1.390.455, 27/12/2026)
+
+- **Le cachet, la signature, ou les deux** : deux images (`stampImage`, qui servait aux deux, et `signatureImage`). Posées ensemble,
+  la signature va **sur** le cachet, comme à la main ; « Côte à côte » se choisit juste dessous, dessiné avec les deux images
+  (`poseCachet`). Le choix ne paraît que s'il y a deux images.
+- **Une photo de téléphone suffit** : elle se réduit dans le navigateur (`imageDeMarque`, `web/public/plateforme/convertir.js`,
+  200 Ko au plus, elle dépassait la taille acceptée), le papier s'enlève même dans l'ombre de la main, l'encre garde sa couleur. Ce
+  qui n'est pas une feuille de papier (un dessin plein, une image déjà détourée) reste tel quel.
+- **Le cachet s'imprime assez grand pour se lire**, tant que cela ne coûte pas une page (`paginate`, classe `pose-large`).
+- **L'aperçu porte une remise de 10 %** sur sa première ligne : sans remise, l'interrupteur « Remise » ne changeait rien.
+- **L'aperçu montre la pièce qui porte le texte qu'on écrit** : les conditions d'un devis sur le devis, un texte en anglais sur la
+  pièce en anglais. La langue des nouvelles pièces n'en change pas.
+- « J'ai des clients étrangers » n'est allumé que chez qui a écrit un texte en anglais.
+
+Tests : `tests/web/modele-facture-1390-455.test.ts` ; preuves V100.
+
 ## L'IBAN et le SWIFT (1.390.380, 22/12/2026, demande de Skander)
 
 On vire de l'étranger sur un IBAN et le code SWIFT (BIC) de la banque, jamais sur un RIB.

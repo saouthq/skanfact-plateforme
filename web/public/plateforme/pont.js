@@ -1680,16 +1680,11 @@
       // à l'achat comme son justificatif (attachPath), telle quelle.
       return Object.assign({ nom: f.name, taille: f.size }, xml ? { chemin: garderALire(f) } : {}, lu);
     },
-    pickLogo: async () => {
-      const f = await choisirFichier('.png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml');
-      if (!f) return null;
-      if (f.size > 1024 * 1024) throw new Error('Image trop lourde (1 Mo maximum). Réduis-la avant de l\'utiliser.');
-      return await new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = () => reject(new Error(`« ${f.name} » ne se lit pas.`));
-        r.readAsDataURL(f);
-      });
+    // Le logo, le cachet, la signature (1.390.455) : l'image se réduit ici, et l'encre se sépare de son papier (plateforme/convertir.js).
+    // `src` : une image déjà dans la fiche, à alléger pareil.
+    pickLogo: async (/** @type {{ encre?: boolean, src?: string }} */ o) => {
+      const f = (o && o.src) || await choisirFichier('image/*,.svg,.heic,.heif');
+      return f ? (await outilsConvertir()).imageDeMarque(typeof f === 'string' ? f : tropGros(f), !!(o && o.encre)) : null;
     },
     // Le message s'ouvre dans la messagerie de l'appareil (« mailto »), sans fichier joint ; une virgule y sépare deux adresses (1.390.413).
     composeMail: async (/** @type {{ to?: string, cc?: string, subject?: string, body?: string }} */ o) => {

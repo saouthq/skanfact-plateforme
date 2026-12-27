@@ -111,7 +111,7 @@ describe('les remarques du tournage sur les Réglages (1.390.379)', () => {
     const img = d.querySelector('.sign img');
     const couvert: string[] = [];
     if (img) for (const s of ['.k', 'small']) {
-      const n = (img.parentElement as HTMLElement).querySelector(s) as HTMLElement, g = d.createRange(); g.selectNodeContents(n);
+      const n = (img.closest('.s') as HTMLElement).querySelector(s) as HTMLElement, g = d.createRange(); g.selectNodeContents(n);
       const a = g.getBoundingClientRect(), b = img.getBoundingClientRect();
       if (Math.min(a.right, n.getBoundingClientRect().right) > b.left + 0.5 && b.right > a.left + 0.5 && a.bottom > b.top + 0.5 && b.bottom > a.top + 0.5) couvert.push(s);
     }

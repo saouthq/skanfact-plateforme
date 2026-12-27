@@ -41,7 +41,7 @@ window.SkanFactureTicket = function (o) {
     const avoir = facture.type === 'avoir';
     modal(`<h2>${avoir ? 'Avoir' : 'Facture'} ${h(facture.number)}</h2>${suite ? `<p class="small" id="ft-suite">${h(suite)}</p>` : ''}
       <div id="ft-cadre"></div>
-      <p class="small muted">Signe-${avoir ? 'le' : 'la'} et mets ton cachet avant de ${avoir ? 'le' : 'la'} donner.</p>
+      ${C.imagesDeSignature(company()).length === 2 ? '' : `<p class="small muted">Signe-${avoir ? 'le' : 'la'} et mets ton cachet avant de ${avoir ? 'le' : 'la'} donner.</p>`}
       <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn" id="ft-pdf">Enregistrer en PDF</button><button class="btn btn-primary" id="ft-imprimer">Imprimer ${avoir ? 'l\'avoir' : 'la facture'}</button></div>`,
     (root, close) => {
       apercu(facture, $('#ft-cadre', root));
