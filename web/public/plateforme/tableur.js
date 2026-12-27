@@ -64,8 +64,8 @@
   // Ce que la v10 lit d'un fichier de tableur : { ok, texte } ou { ok: false, motif } (sa phrase, avec le
   // geste qui marche). Une archive abîmée se lit comme la v10 le dit (« enregistre-le de nouveau ») ; un
   // classeur trop gros se refuse avec sa raison.
-  /** @param {Uint8Array} octets @param {string} nom @returns {Promise<{ ok: boolean, texte?: string, motif?: string, classeur?: boolean }>} */
-  async function lire(octets, nom) {
+  /** @param {Uint8Array} octets @param {string} nom @param {number} [feuille] son rang, la première sans rien dire (1.390.442) @returns {Promise<{ ok: boolean, texte?: string, motif?: string, classeur?: boolean, feuilles?: string[] }>} */
+  async function lire(octets, nom, feuille) {
     /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
     let entrees = null;
     if (octets[0] === 0x50 && octets[1] === 0x4b) {
@@ -74,7 +74,7 @@
         entrees = null;
       }
     }
-    return KC.lireFichierTexte(octets, nom, entrees ? { dezipper: () => entrees } : {});
+    return KC.lireFichierTexte(octets, nom, entrees ? { dezipper: () => entrees, feuille: feuille || 0 } : {});
   }
 
   /** @type {any} */ (window).SkanTableur = { lire, TROP_GROS };

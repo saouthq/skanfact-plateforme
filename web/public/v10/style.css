@@ -1515,7 +1515,14 @@ table.list.pt-grille input.pt-hs { width: 64px; height: 30px; padding: 2px 8px; 
 .imp-bilan { margin-block: 16px 10px; line-height: 1.6; }
 .imp-cadre { margin-block: 8px 6px; max-height: 320px; overflow-y: auto; }
 /* (1.390.219, l'essai d'Amira) Le bouton « Importer 9 clients » se lisait sous le pli de la fenêtre : il reste en bas, visible. */
-.import-tableau .modal-actions { position: sticky; bottom: 0; padding-block: 12px 4px; background: var(--panel); border-top: 1px solid var(--border); z-index: 1; }
+.import-tableau .modal-actions { position: sticky; bottom: -26px; margin-bottom: -26px; padding-block: 12px 26px; background: var(--panel); border-top: 1px solid var(--border); z-index: 1; }
+/* (1.390.442) Les lignes d'une facture d'achat : une facture a six ou huit colonnes, toutes se voient, prix et montant compris. */
+.modal:where(:has(#la-import)) { width: 1160px; }
+#la-import .imp-source { flex-wrap: wrap; gap: 8px 12px; margin-block-end: 12px; }
+#la-import .imp-table th { min-width: 0; }
+.la-choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px 18px; align-items: end; margin-block: 12px 8px; }
+.la-choix:empty { display: none; }
+.la-choix > .field { margin: 0; }
 .imp-sautees { margin-block: 0 8px; }
 .imp-table th { vertical-align: bottom; min-width: 150px; }
 .imp-table th.imp-st-h { min-width: 0; }

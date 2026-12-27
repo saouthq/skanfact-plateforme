@@ -467,14 +467,16 @@
   }
   const celluleCsv = v => /[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 
-  // `lire(nom)` rend le texte d'un fichier du classeur, ou null. Pure : les tests lui donnent des XML.
-  function texteDeClasseur(lire) {
+  // `lire(nom)` rend le texte d'un fichier du classeur, ou null. Pure : les tests lui donnent des XML. (1.390.442) `rang` : la feuille
+  // voulue (la première sans rien dire) ; `feuilles` rend leurs noms : la facture d'un fournisseur est souvent derrière sa liste de colisage.
+  function texteDeClasseur(lire, rang) {
     const wb = lire('xl/workbook.xml');
     if (wb == null) return { ok: false, motif: '' };
     const date1904 = /<workbookPr\b[^>]*\bdate1904="(1|true)"/i.test(wb);
     // La PREMIÈRE feuille dans l'ordre du classeur, pas « sheet1.xml » : une feuille déplacée garde
     // son nom de fichier.
-    const premiere = /<sheet\b[^>]*\br:id="([^"]+)"/.exec(wb);
+    const listees = (wb.match(/<sheet\b[^>]*\br:id="[^"]+"[^>]*>/g) || []).map(x => [xmlTexte((/\bname="([^"]*)"/.exec(x) || [])[1] || ''), /\br:id="([^"]+)"/.exec(x)[1]]);
+    const premiere = listees[rang || 0];
     let chemin = 'xl/worksheets/sheet1.xml';
     const rels = lire('xl/_rels/workbook.xml.rels');
     if (premiere && rels) {
@@ -533,7 +535,7 @@
       }
       rangees.push(cells);
     }
-    return { ok: true, texte: rangees.map(c => c.map(x => celluleCsv(String(x))).join(';')).join('\n') };
+    return { ok: true, texte: rangees.map(c => c.map(x => celluleCsv(String(x))).join(';')).join('\n'), feuilles: listees.map(x => x[0]) };
   }
 
   function lireFichierTexte(octets, nom, opts) {
@@ -550,8 +552,8 @@
         entrees.forEach(e => { par[e.name] = e; });
         const lire = n => { const e = par[n]; if (!e) return null; try { return new TextDecoder('utf-8').decode(e.data()); } catch (_) { return null; } };
         if (par['xl/workbook.xml']) {
-          const r = texteDeClasseur(lire);
-          if (r.ok) return { ok: true, texte: r.texte, classeur: true };
+          const r = texteDeClasseur(lire, opts.feuille);
+          if (r.ok) return { ok: true, texte: r.texte, classeur: true, feuilles: r.feuilles };
           return { ok: false, motif: `« ${nom || 'Ce classeur'} » ne se lit pas : ${r.motif || 'sa première feuille est illisible.'} Ouvre-le dans ton tableur et enregistre-le de nouveau (Excel .xlsx ou CSV).` };
         }
         if (par['content.xml']) {

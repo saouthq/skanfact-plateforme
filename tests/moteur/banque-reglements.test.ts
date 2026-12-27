@@ -109,6 +109,7 @@ describe('ce qu\'une ligne du relevé paie', () => {
     const acompte: Ecriture = { id: 'b1', date: '2026-09-17', journal: 'BQ', piece: 'FV-0401', libelle: 'Acompte', statut: 'validee',
       lignes: [{ compte: '532', debit: 1901, credit: 0 }, { compte: '411', tiers: 'Sotuver', debit: 0, credit: 1901 }] };
     expect(lu('p', livre([avecTimbre, acompte], [{ id: 'p', date: '2026-09-20', libelle: 'VIR RECU SOTUVER', montant: 9900 }]))).toEqual({ taux: 1, montant: 100 });
+    expect(lu('q', livre([avecTimbre, acompte], [{ id: 'q', date: '2026-09-20', libelle: 'VIR RECU SOTUVER', montant: 9900.01 }]))).toBeNull();
     // Un achat venu de l'entreprise : ses frais (timbre, port) sont à part, au compte de DEFAULT_ACCOUNTS.
     expect(KC.COMPTE_FRAIS_ACHAT).toBe((ecranDeLaPlateforme('core.js') as { DEFAULT_ACCOUNTS: { fraisAccessoires: string } }).DEFAULT_ACCOUNTS.fraisAccessoires);
     const recu: Ecriture = { id: 'a1', date: '2026-09-03', journal: 'AC', piece: 'FA-77', libelle: 'Achat Sahel Verre', statut: 'validee',

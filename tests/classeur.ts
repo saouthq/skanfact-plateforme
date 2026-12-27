@@ -30,7 +30,9 @@ export function zip(fichiers: Record<string, string | Buffer>) {
   return Buffer.concat([...locaux, cd, fin]);
 }
 // Une feuille : les textes dans la table partagée (comme Excel), les nombres dans leurs cellules.
-export function classeur(rangees: (string | number | null)[][]) {
+export const classeur = (rangees: (string | number | null)[][]) => classeurDe([['Balance', rangees]]);
+// Un classeur à plusieurs feuilles, nommées (1.390.442) : la liste de colisage devant la facture.
+export function classeurDe(feuilles: [string, (string | number | null)[][]][]) {
   const partages: string[] = [];
   const cellule = (v: string | number | null, ref: string) => {
     if (v === null) return '';
@@ -38,14 +40,13 @@ export function classeur(rangees: (string | number | null)[][]) {
     partages.push(v);
     return `<c r="${ref}" t="s"><v>${partages.length - 1}</v></c>`;
   };
-  const lignes = rangees.map((r, i) => `<row r="${i + 1}">${r.map((v, j) => cellule(v, `${'ABCDEFGHIJ'[j]}${i + 1}`)).join('')}</row>`).join('');
-  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const pages = feuilles.map(([, rangees]) => `<?xml version="1.0"?><worksheet xmlns="${ns}"><sheetData>${rangees.map((r, i) => `<row r="${i + 1}">${r.map((v, j) => cellule(v, `${'ABCDEFGHIJ'[j]}${i + 1}`)).join('')}</row>`).join('')}</sheetData></worksheet>`);
   return zip({
     '[Content_Types].xml': '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
-    'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${ns}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Balance" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    'xl/_rels/workbook.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/workbook.xml': `<?xml version="1.0"?><workbook xmlns="${ns}" xmlns:r="${rel}"><sheets>${feuilles.map(([nom], i) => `<sheet name="${nom}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${feuilles.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`,
     'xl/sharedStrings.xml': `<?xml version="1.0"?><sst xmlns="${ns}">${partages.map((t) => `<si><t>${t}</t></si>`).join('')}</sst>`,
-    'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="${ns}"><sheetData>${lignes}</sheetData></worksheet>`,
+    ...Object.fromEntries(pages.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, x])),
   });
 }
-

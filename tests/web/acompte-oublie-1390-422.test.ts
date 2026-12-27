@@ -88,6 +88,10 @@ describe('1.390.422 : l\'acompte déjà versé ne se paie pas une seconde fois',
     const { p, cx } = await t.ouvrir(a, '#/achat/ff', ORDINATEUR);
     await expect.poll(() => encadre(p)).toEqual({ mot: 'Reste à payer au fournisseur', montant: '689,010', moins: ['Acompte AC-88 déduit − 319,515', 'Avoir AV-12 déduit − 56,525'] });
     expect(await texte(p, '#ac-phrase-regler')).toContain('Tu paies 689,010 DT');
+    // (1.390.441) La fenêtre du règlement le dit avec les mêmes mots que la page (elle disait « imputés »).
+    await p.locator('#pay').click();
+    await expect.poll(() => texte(p, '#modal-root .modal')).toContain('avoirs et acomptes déduits 376,040 DT · reste 689,010 DT');
+    await p.locator('#modal-root [data-close]').first().click();
     await photo(p, 'acompte-oublie-7-reste');
     await cx.close();
     const tel = await t.ouvrir(a, '#/achat/ff', IPHONE);

@@ -263,6 +263,7 @@
      qu'on la parcourt. « Enregistrer » était au bout de la fenêtre, à 1 161 points sur un écran de 844. */
   .modal > .modal-actions:last-child { position: sticky; bottom: -18px; z-index: 6; flex-wrap: wrap; margin: 16px -16px -18px; padding: 10px 16px 14px;
     background: var(--panel); border-top: 1px solid var(--border); }
+  .import-tableau .modal-actions { bottom: -18px; margin-block-end: -18px; padding-block: 10px 14px; }   /* l'import d'un tableau a son pied dans son cadre (style.css) */
   /* Les boutons se partagent la rangée ; la légende « * obligatoire » passe au-dessus, en petit. */
   .modal > .modal-actions:last-child > .btn { flex: 1 1 auto; justify-content: center; text-align: center; }
   .modal > .modal-actions:last-child > .oblig-note { flex: 1 1 100%; order: -1; margin: 0; font-size: 11.5px; }

@@ -84,8 +84,13 @@ describe('les gains rapides de la revue de l\'entreprise, à l\'écran', () => {
     const points = () => p.locator('#ac-avant li').evaluateAll((l) => l.map((x) => [x.className, (x as HTMLElement).innerText.replace(/\s+/g, ' ').trim()]));
     const bas = async () => Math.round((await p.locator('#save').boundingBox())?.y ?? -1), avant = await bas();
     await p.locator('#b-lines input[data-k=label]').first().fill('Loyer du local');
+    // (1.390.441) Une ligne nommée sans prix entrait à 0 sans un mot : elle se dit, et son bouton mène à la case.
+    await expect.poll(points).toEqual(expect.arrayContaining([['alerte', 'Prix à remplir : « Loyer du local » Remplir']]));
+    await p.locator('#ac-avant li').filter({ hasText: 'Prix à remplir' }).getByRole('button', { name: 'Remplir', exact: true }).click();
+    await expect.poll(() => p.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.k)).toBe('unitPrice');
     await p.locator('#b-lines input[data-k=unitPrice]').first().fill('120');
     await expect.poll(async () => net(await p.locator('#b-totals').innerText())).toContain('22,800');
+    expect((await points()).filter((x) => String(x[1]).startsWith('Prix'))).toEqual([]);
     expect(await bas()).toBe(avant);
     expect(await points()).toEqual(expect.arrayContaining([['alerte', 'Numéro à remplir Remplir'], ['alerte', 'Catégorie à choisir Choisir']]));
     await photo(p, 'gains-achat');

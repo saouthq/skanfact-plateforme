@@ -30311,12 +30311,12 @@ prouver $'issue 13 1.379.2 b : un remboursement reçu s\'ajoute au total « vers
   $'const verse = x => (x.p.kind === \'avoir\' ? 1 : 1) *' \
   $'le bouton calculé, les bandeaux, les onglets'
 prouver $'issue 13 1.379.2 c : la flèche de stock d\'un avoir monte' modules/socle/ecrans/entreprise/app-1.js \
-  $'const sens = p.kind === \'avoir\' ? -1 : 1;\n        const qteDe' \
-  $'const sens = p.kind === \'avoir\' ? 1 : 1;\n        const qteDe' \
+  $'const sens = p.kind === \'avoir\' ? -1 : 1;\n        const rangee' \
+  $'const sens = p.kind === \'avoir\' ? 1 : 1;\n        const rangee' \
   $'un article déjà commandé ne se recommande pas'
 prouver $'issue 13 1.379.2 d : une facture rangée montre une projection qui bouge' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (!isNew && rangee === qteDe(p.lines) * sens) {' \
-  $'if (false && !isNew && rangee === qteDe(p.lines) * sens) {' \
+  $'if (!isNew && rangee === (enPage.get(it) || 0) * sens) {' \
+  $'if (false && !isNew && rangee === (enPage.get(it) || 0) * sens) {' \
   $'un article déjà commandé ne se recommande pas'
 prouver $'issue 13 1.379.2 e : une casse plus grosse que le stock passe sans question' modules/socle/ecrans/entreprise/app-2.js \
   $'if (qte < 0 && avantMv.qty >= 0 && C.round3(avantMv.qty + qte) < 0' \
@@ -42491,7 +42491,7 @@ prouver $'V80U — passé du mois au jour, un rappel s\'invente' modules/personn
 prouver $'V80V — la pièce imprimée dit « Jours ouvrables »' modules/personnel/moteur/core-paie.js $'${slip.temps ? `<div class="kv"><span>${slip.temps.unite' $'${false ? `<div class="kv"><span>${slip.temps.unite' $'la pièce imprimée dit le nombre et le taux'
 prouver $'V80W — une augmentation refaite prend le salaire corrigé pour « avant »' modules/personnel/moteur/compta-paie.js $'const av = refait && !H.some(x => x.des < des) ?' $'const av = false ?' $'un changement daté garde ce qui valait avant'
 prouver $'V80X — un mois d\'avant prend la façon d\'être payé d\'aujourd\'hui' modules/personnel/moteur/compta-paie.js $'const { payeAu, taux, ...reste } = employee;\n    return { ...reste,' $'const { payeAu, taux, ...reste } = employee;\n    return { ...employee,' $'chaque mois garde la façon d\'être payé'
-prouver $'V80Y — après une augmentation, un vieux bulletin ne suit plus son pointage' modules/personnel/moteur/compta-paie.js $'const e = employeAuMois(fiche, slip.year, slip.month);' $'const e = fiche;' $'après une augmentation, le bulletin d\'un mois d\'avant'
+prouver $'V80Y — après une augmentation, un vieux bulletin ne suit plus son pointage' modules/personnel/moteur/compta-paie.js $'bulletinRelu(data, employeAuMois(fiche, slip.year, slip.month), slip);' $'bulletinRelu(data, fiche, slip);' $'après une augmentation, le bulletin d\'un mois d\'avant'
 prouver $'V80Z — le contrat dit un salaire de mois' modules/personnel/moteur/core-paie.js $'const unite = Compta.payeAuTemps(e) ? (e.payeAu === \'heure\' ? \'par heure travaillée\' : \'par journée travaillée\') : \'\',' $'const unite = \'\',' $'l\'attestation, le contrat et l\'avenant'
 prouver $'V82A — la maladie d\'un payé au jour s\'annonce payée' modules/personnel/moteur/compta-paie.js $'&& !baremesPaie(data.payrollSettings || {}).maladieAuTemps);' $'&& false);' $'un arrêt maladie se dit payé comme le bulletin le paie'
 prouver $'V82B — au Cabinet, le bulletin perd sa façon d\'être payé' web/public/plateforme/pont-cabinet.js $'prorata: b.prorata || null, temps: b.temps || null,' $'prorata: b.prorata || null,' $'un client sur SkanFact : la grille compte'
@@ -43126,6 +43126,151 @@ prouver $'V93Q : l\'iPhone reçoit le mode d\'emploi d\'Android' web/public/plat
 prouver $'V93R : une image du magasin à une autre taille que dite' web/public/manifest.webmanifest \
   $'"sizes": "585x1170", "type": "image/png", "form_factor": "narrow", "label": "Tes factures' $'"sizes": "390x844", "type": "image/png", "form_factor": "narrow", "label": "Tes factures' \
   $'Ses icônes existent, à leur taille, et les trois pages les nomment'
+
+# 1.390.441 : de petites fautes vraies, trouvées en relisant (docs/paie.md, docs/cabinet.md).
+prouver $'V94A : la retenue d\'une vente lue timbre compris, comme avant' modules/socle/moteur/compta-1.js \
+  $'(pieces.some(p => ote(p) > 0) ? [true, false] : [false])' $'[false]' \
+  $'(1.390.441) la retenue se lit sans le timbre d\'une vente ni les frais d\'un achat, comme chez l\'entreprise ; avec, si la banque le dit'
+prouver $'V94B : le timbre cherché à un compte fixe, pas à celui du dossier' modules/socle/moteur/compta-1.js \
+  $'comptesDeLaDeclaration(livre).lit(\'timbre\')' $'(c => c === \'4368\')' \
+  $'(1.390.441) la retenue se lit sans le timbre d\'une vente ni les frais d\'un achat, comme chez l\'entreprise ; avec, si la banque le dit'
+prouver $'V94C : le timbre ôté du reste d\'une facture déjà payée en partie' modules/socle/moteur/compta-1.js \
+  $'const ote = p => (p.entiere ? num(p.horsRetenue) : 0);' $'const ote = p => num(p.horsRetenue);' \
+  $'(1.390.441) la retenue se lit sans le timbre d\'une vente ni les frais d\'un achat, comme chez l\'entreprise ; avec, si la banque le dit'
+prouver $'V94D : les frais d\'un achat comptés dans la retenue' modules/socle/moteur/compta-1.js \
+  $': c => c.startsWith(COMPTE_FRAIS_ACHAT);' $': () => false;' \
+  $'(1.390.441) la retenue se lit sans le timbre d\'une vente ni les frais d\'un achat, comme chez l\'entreprise ; avec, si la banque le dit'
+prouver $'V94E : « 1200 » sans son espace sous une ligne d\'achat' modules/socle/ecrans/entreprise/app-1.js \
+  $'const pct = n => (Math.abs(Number(n)) >= 1000 ? frChiffre(n) : String(n).replace(\'.\', \',\'));' $'const pct = n => String(n).replace(\'.\', \',\');' \
+  $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
+prouver $'V94F : « avant de déposer » dans les Réglages, où rien ne se dépose' modules/socle/ecrans/entreprise/montrer-comptable.js \
+  $'const seDepose = () => /^(compta|paie)$/.test(routeOf(location.hash));' $'const seDepose = () => true;' \
+  $'dans les Réglages : seulement la page qui a quelque chose d\'incertain, dans sa colonne ; au petit téléphone, la phrase à côté de sa marque'
+prouver $'V94G : le règlement dit « imputés » là où la page dit « déduits »' modules/socle/ecrans/entreprise/app-1.js \
+  $'\'avoirs et acomptes déduits\'' $'\'avoirs et acomptes imputés\'' \
+  $'un acompte et un avoir déduits : l\'encadré, le bouton et le téléphone disent le même reste'
+prouver $'V94H : le rappel oublie les heures supplémentaires du mois payé' modules/personnel/moteur/compta-paie.js \
+  $'const bonuses = lignesAuSalaire(p.bonuses, salaireDuBulletin(e, p),' $'const bonuses = p.bonuses || [], _ = lignesAuSalaire(p.bonuses, salaireDuBulletin(e, p),' \
+  $'les heures supplémentaires, les retards et l\'ancienneté d\'un bulletin payé se rappellent au nouveau salaire'
+prouver $'V94I : un bulletin refait garde ses heures à l\'ancien prix' modules/personnel/ecrans/entreprise/paie.js \
+  $'p.bonuses = C.lignesAuSalaire(p.bonuses, avant, C.salaireDuBulletin(e, p), st);\n      recalculerBulletin(p, e);' $'recalculerBulletin(p, e);' \
+  $'(1.390.441) ses heures supplémentaires suivent l\'augmentation : refaites sur le bulletin pas encore payé, rappelées sur le mois payé'
+prouver $'V94J : un montant tapé à la main refait par l\'augmentation' modules/personnel/moteur/compta-paie.js \
+  $'|| prix(b, avant) !== round3(Number(b.amount) || 0) ||' $'||' \
+  $'un bulletin pas encore payé refait ces lignes ; un montant tapé à la main ne bouge pas'
+prouver $'V94K : un bulletin payé « ne suit plus le pointage » après une augmentation' modules/personnel/moteur/compta-paie.js \
+  $'return r.change && (slip.paidDate || slip.valideLe) ? bulletinRelu(data, salaireDuBulletin(fiche, slip), slip) : r;' $'return r;' \
+  $'un bulletin payé ne dit pas que ses heures ont changé quand seul le salaire a changé depuis ; une heure de plus, si'
+prouver $'V94L : payé à l\'heure, l\'ancien taux lu sur la fiche du jour' modules/personnel/moteur/compta-paie.js \
+  $'taux: Number(p.temps.taux) || 0,' $'taux: Number(employee.taux) || 0,' \
+  $'payé à l\'heure, ses heures supplémentaires suivent le nouveau taux aussi'
+prouver $'V94M : une ligne d\'achat sans prix entre à 0 sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'.filter(i => String(p.lines[i].label || \'\').trim() && !Number(p.lines[i].unitPrice));' $'.filter(() => false);' \
+  $'un achat ne coche pas ce qu\'il n\'a pas vérifié : un numéro vide, une catégorie oubliée'
+
+# 1.390.442 : les lignes d'une facture d'achat depuis le fichier Excel du fournisseur (docs/achats.md).
+prouver $'V94N : l\'en-tête du fournisseur pris pour la facture' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'rows.slice(0, 60).forEach' $'rows.slice(0, 1).forEach' \
+  $'une facture chinoise de 120 lignes : l\'en-tête passé, les colonnes reconnues, le total qui tombe juste'
+prouver $'V94O : « TOTAL » entre comme une ligne' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (motTotal && p.n == null) {' $'if (false) {' \
+  $'le total, les titres de section, les titres répétés, le fret et une remise : chacun à sa place, et tout se dit'
+prouver $'V94P : « Total Quartz 5W30 » pris pour un total' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (motTotal && p.n == null) {' $'if (motTotal) {' \
+  $'le total, les titres de section, les titres répétés, le fret et une remise : chacun à sa place, et tout se dit'
+prouver $'V94Q : le montant de la ligne ne tranche plus « 1,250 »' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'1000 * justes / vus : 0)' $'0 : 0)' \
+  $'les nombres à l\'américaine, à la française, collés à leur devise ou à leur unité'
+prouver $'V94R : « SR-12 » lu moins douze' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (!m || !DEVANT.test(m[1]))' $'if (!m)' \
+  $'les nombres à l\'américaine, à la française, collés à leur devise ou à leur unité'
+prouver $'V94S : un prix de 0,0125 arrondi au centime' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (rd(p * qty) === rd(total)) return p;' $'return p;' \
+  $'un prix à quatre décimales reste entier, et un prix affiché arrondi laisse la place au montant quand le total du fichier le dit'
+prouver $'V94T : le total du fichier ne départage plus prix et montants' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'? \'totaux\' : \'prix\');' $'? \'prix\' : \'prix\');' \
+  $'un prix à quatre décimales reste entier, et un prix affiché arrondi laisse la place au montant quand le total du fichier le dit'
+prouver $'V94U : le prix en euros pris pour une facture en dollars' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'(dv.includes(cur) ? 1 : -1)' $'0' \
+  $'deux colonnes de prix : celle de la devise de la pièce ; une autre devise se dit'
+prouver $'V94V : « 单价(USD) » reste de côté' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'lu.replace(/\\b(usd|eur|rmb|cny|dt|tnd|pcs|kgs?|cbm|m)\\b/g, \'\')' $'lu' \
+  $'une facture de Chine, titrée en chinois, seul ou devant l\'anglais'
+prouver $'V94W : le prix de vente pris pour le prix d\'achat' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'|ventes?|retail|' $'|retail|' \
+  $'un prix de vente, une remise, un poids ou une TTC ne passent jamais pour le prix d\'achat'
+prouver $'V94X : la colonne choisie à la main n\'est pas suivie' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (Array.isArray(o.champs)) {' $'if (false) {' \
+  $'les colonnes choisies à la main l\'emportent, et des lignes sans titres se lisent quand même'
+prouver $'V94Y : un nom porté par deux articles en désigne un au hasard' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'duNom.length === 1 ? duNom[0] : null' $'duNom[0] || null' \
+  $'reconnus par leur référence, sinon par leur nom ; un nom porté deux fois ne désigne personne ; un article neuf naît une fois'
+prouver $'V94Z : deux lignes du même article neuf se marchent dessus' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (!neufs.has(cle)) {' $'if (cle) {' \
+  $'reconnus par leur référence, sinon par leur nom ; un nom porté deux fois ne désigne personne ; un article neuf naît une fois'
+prouver $'V94ZA : trois couleurs d\'une même référence fondues en un article' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'partage = kc && nomsDuCode.get(kc).size > 1;' $'partage = false;' \
+  $'la même référence pour trois couleurs fait trois articles, et la première garde la référence'
+prouver $'V94ZB : une facture en dollars reçoit la TVA d\'ici' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'const dehors = C.fournisseurEtranger(piece, company) ? piece : supplier,' $'const dehors = supplier,' \
+  $'la TVA : celle du fichier chez un fournisseur d\'ici, jamais chez un fournisseur étranger ; sans colonne, celle qu\'on propose'
+prouver $'V94ZC : la TVA écrite dans le fichier est perdue' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'taux: C.VAT_RATES.includes(pc) ? pc : null,' $'taux: null,' \
+  $'la TVA : celle du fichier chez un fournisseur d\'ici, jamais chez un fournisseur étranger ; sans colonne, celle qu\'on propose'
+prouver $'V94ZD : la liste de colisage s\'ouvre à la place des prix' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'note = x.lignes.length - x.sansPrix;' $'note = x.lignes.length;' \
+  $'un classeur à plusieurs feuilles : celle qui porte les prix, jamais la liste de colisage'
+prouver $'V94ZE : « Joint » rattaché au hasard à l\'un des deux articles' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (connus.length > 1 || (connus[0] && !connus[0].tracked)) return;' $'' \
+  $'les lignes déjà dans la pièce (lues sur un PDF) : un article par nom, au coût en dinars, et ce qui prête à confusion attend la personne'
+prouver $'V94ZF : une remise entre comme une ligne positive ou négative' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'if (q.n < 0 || p.n < 0 || tn < 0) return dire(refus,' $'if (false) return dire(refus,' \
+  $'le total, les titres de section, les titres répétés, le fret et une remise : chacun à sa place, et tout se dit'
+prouver $'V94ZG : le fret devient un article du catalogue' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'&& EST_FRAIS.test(plat(label));' $'&& false;' \
+  $'le total, les titres de section, les titres répétés, le fret et une remise : chacun à sa place, et tout se dit'
+prouver $'V94ZH : toutes les feuilles du classeur lisent la première' modules/socle/moteur/compta-1.js \
+  $'texteDeClasseur(lire, opts.feuille)' $'texteDeClasseur(lire)' \
+  $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
+prouver $'V94ZI : les lignes en dollars entrent dans une facture en dinars' modules/socle/ecrans/entreprise/app-1.js \
+  $'poserLaMonnaie(devise, taux);\n          if (articles.length)' $'if (articles.length)' \
+  $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
+prouver $'V94ZJ : « Annuler » laisse les articles créés au catalogue' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (articles.length) { data.catalog = data.catalog.filter(c => !ids.has(c.id));' $'if (false) { data.catalog = data.catalog.filter(c => !ids.has(c.id));' \
+  $'un tableau collé : ce qui n\'entre pas dit pourquoi, les colonnes se corrigent, et « Annuler » reprend les lignes et les articles'
+prouver $'V94ZK : une frappe récrit toute la grille' modules/socle/ecrans/entreprise/app-1.js \
+  $'const ecrire = (el, texte) => { if (el.textContent !== texte) el.textContent = texte; };' $'const ecrire = (el, texte) => { el.textContent = texte; };' \
+  $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
+prouver $'V94ZL : une frappe relit l\'étiquette de chaque case' web/public/plateforme/telephone.js \
+  $'if (champ.closest(\'label\') || (champ.id && /** @type {HTMLInputElement} */ (champ).labels?.length)) continue;' $'if (/** @type {HTMLInputElement} */ (champ).labels?.length) continue;' \
+  $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
+prouver $'V94ZM : un classeur déposé sur « Comment arrive cette pièce ? » est refusé' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (/\\.(xls[xm]?|csv|tsv|txt)$/i.test(f.name)) return importerDesLignes(f);' $'' \
+  $'la facture entière déposée sur « Comment arrive cette pièce ? », et le fichier qui n\'est pas un tableau'
+prouver $'V94ZN : fermer un fichier à peine lu demande si on abandonne' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'!!vu && (!duFichier || !!choix.champs)' $'!!vu' \
+  $'la facture entière déposée sur « Comment arrive cette pièce ? », et le fichier qui n\'est pas un tableau'
+prouver $'V94ZO : un PDF choisi dans la fenêtre n\'est pas reconnu' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'(a === 0x25 && b === 0x50 && c === 0x44)' $'false' \
+  $'la facture entière déposée sur « Comment arrive cette pièce ? », et le fichier qui n\'est pas un tableau'
+prouver $'V94ZP : le geste reste sous la cent vingtième ligne' modules/socle/ecrans/entreprise/app-1.js \
+  $'...(horsCat.length > 3 && !enLecture(\'catalog\') ?' $'...(false ?' \
+  $'la facture entière déposée sur « Comment arrive cette pièce ? », et le fichier qui n\'est pas un tableau'
+prouver $'V94ZQ : cent lignes lues sur un PDF, et cent fiches à créer à la main' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (sansArticle.length > 2) morceaux.push(' $'if (false) morceaux.push(' \
+  $'des lignes sans article : leurs fiches se créent d\'un coup, et les frais se lisent en tableau'
+prouver $'V94ZR : le coût de cent vingt articles en trois écrans de texte' modules/socle/ecrans/entreprise/app-1.js \
+  $'${lignes.length > 6 ? tableau(lignes) :' $'${false ? tableau(lignes) :' \
+  $'des lignes sans article : leurs fiches se créent d\'un coup, et les frais se lisent en tableau'
+prouver $'V94ZS : les frais de toute la ligne dans une colonne « l\'unité »' modules/socle/ecrans/entreprise/app-1.js \
+  $'`+ ${C.money(C.round3(x.apres - x.avant), cur)}`' $'`+ ${C.money(x.part, cur)}`' \
+  $'des lignes sans article : leurs fiches se créent d\'un coup, et les frais se lisent en tableau'
+prouver $'V94ZT : une facture en dollars réclame un matricule tunisien' modules/socle/ecrans/entreprise/app-1.js \
+  $'C.fournisseurEtranger(supR, company()) || C.fournisseurEtranger(p, company());' $'C.fournisseurEtranger(supR, company());' \
+  $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
+prouver $'V94ZU : les articles se créent sur l\'écran d\'un rôle qui n\'en a pas le droit' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'creer = o.catalogueFerme ? \'non\' : suivi ? \'stock\' : \'sans\',' $'creer = suivi ? \'stock\' : \'sans\',' \
+  $'le comptable interne saisit les achats sans tenir le catalogue : ses lignes entrent, et la fenêtre dit qui y ajoutera les articles'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

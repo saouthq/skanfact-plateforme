@@ -841,10 +841,12 @@
   // ajouté au document : une liste redessinée à la frappe reçoit la même règle qu'une page. Le
   // corps est le MÊME dans les deux applications (un test le compare).
   function collerBulles(racine) {
-    const liste = racine.matches && racine.matches('button.i') ? [racine] : racine.querySelectorAll('button.i');
-    for (const b of liste) {
+    const liste = racine.matches && racine.matches('button.i') ? [racine] : [...racine.querySelectorAll('button.i')];
+    // (1.390.442) On lit tous les affichages, PUIS on écrit : lire après chaque écriture refaisait les styles de la page à chaque
+    // bulle (une seconde sur une facture de trois cents lignes, qui en portent une chacune).
+    const encadree = b => { const x = b.parentElement; return !!x && !x.classList.contains('colle-bulle') && !/flex|grid/.test(getComputedStyle(x).display); };
+    for (const b of liste.filter(encadree)) {
       const parent = b.parentElement;
-      if (!parent || parent.classList.contains('colle-bulle') || /flex|grid/.test(getComputedStyle(parent).display)) continue;
       const t = b.previousSibling;
       if (!t || t.nodeType !== 3) continue;
       const colle = document.createElement('span');
@@ -21998,6 +22000,13 @@
       .sort((a2, b2) => (b2.date || '').localeCompare(a2.date || ''))
       .map(x => ({ v: x.id, label: `${x.number || 'Sans numéro'} · ${supplierName(x.supplierId) || 'sans fournisseur'}`,
         sub: [C.fmtDate(x.date), x.subject || ''].filter(Boolean).join(' · '), text: `${x.number || ''} ${x.subject || ''} ${supplierName(x.supplierId)}` }));
+    // Les lignes « stock » qu'aucun article suivi ne reçoit (la règle de l'invite sous les lignes et de la liste « Avant d'enregistrer »).
+    const lignesOrphelines = lignes => lignes.map((l, i) => ({ l, i })).filter(({ l }) => l.destination === 'stock' && (Number(l.qty) || 0) > 0)
+      .filter(({ i }) => { const it = C.itemOfLine(p.lines[i] || {}, data); return !it || !it.tracked; });
+    // Une facture de marchandises lue par l'IA arrive en « charge », faute d'articles à reconnaître : le stock ne bougerait pas. Une facture
+    // de frais (sa catégorie est choisie) ou une société de services n'en entendent pas parler.
+    const lignesSansArticle = () => (p.kind === 'facture' && !p.category && !p.approchePour && !clos && !enLecture('catalog') && C.moduleOn(data, 'stock') && !pageCachee('stock') && C.natureProposee(company(), false) === 'marchandises'
+      ? p.lines.map((l, i) => ({ l, i })).filter(({ l }) => (l.destination || 'charge') === 'charge' && !l.itemId && String(l.label || '').trim() && Number(l.qty) > 0 && Number(l.unitPrice) > 0) : []);
     // Ce qu'un achat de marchandises a reçu en frais d'approche, et le coût de revient de chaque article qui en résulte.
     const approcheRecueHtml = () => {
       const fa = C.fraisDApproche(data, p.id);
@@ -22007,8 +22016,10 @@
       // article non suivi reste une charge, et sans aucun article suivi, les frais n'entrent nulle part.
       const dire = x => (!x.suivi ? ` : non suivi en stock, sa part (${C.money(x.part, cur)}) reste une charge` : x.apres == null ? ` : pas encore reçu, sa part (${C.money(x.part, cur)}) l'attend`
         : ` : ${C.money(x.avant, cur)} → <b>${C.money(x.apres, cur)}</b> l'unité`);
+      // (1.390.442) Au-delà de six articles, un tableau dans son cadre : cent vingt lignes de texte faisaient trois écrans.
+      const tableau = xs => `<div class="scroll-x imp-cadre"><table class="mini" id="ac-revient"><thead><tr><th>Article</th><th class="r">Payé, l'unité</th><th class="r">Frais, l'unité</th><th class="r">Revient à, l'unité</th></tr></thead><tbody>${xs.map(x => { const entre = x.suivi && x.apres != null; return `<tr><td>${h(x.label || 'Article')}</td><td class="r nw">${C.money(x.avant, cur)}</td><td class="r nw">${entre ? `+ ${C.money(C.round3(x.apres - x.avant), cur)}` : ''}</td><td class="r nw">${entre ? `<b>${C.money(x.apres, cur)}</b>` : `${x.suivi ? 'pas encore reçu : ' : 'non suivi en stock : '}${C.money(x.part, cur)} de frais ${x.suivi ? 'l\'attendent' : 'en charge'}`}</td></tr>`; }).join('')}</tbody></table></div>`;
       return `<div class="info-box ac-approche-recue" id="ac-approche-recue"><b>Frais d'approche : ${C.money(fa.total, cur)}</b>, ${fa.pieces.map(x => `<a href="#/achat/${h(x.id)}">${h(x.number || 'sans numéro')}</a> (${x.supplierId ? `${h(supplierName(x.supplierId))}, ` : ''}${C.money(x.montant, cur)}${x.depuis ? `, comptés au ${C.fmtDate(x.depuis)}` : ''})`).join(', ')}. ${lignes.some(x => x.suivi)
-        ? `Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur :<ul>${lignes.map(x => `<li>${h(x.label || 'Article')}${dire(x)}</li>`).join('')}</ul>`
+        ? `Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur :${lignes.length > 6 ? tableau(lignes) : `<ul>${lignes.map(x => `<li>${h(x.label || 'Article')}${dire(x)}</li>`).join('')}</ul>`}`
         : 'Aucun article de cet achat n\'est suivi en stock : ils restent une charge, sans entrer dans un coût de revient.'}</div>`;
     };
     const lieItems = supId => data.purchases
@@ -22123,7 +22134,7 @@
           <button type="button" class="btn ac-choix" id="ac-main"${dis}><span class="ac-ic">${lfIc('ecriture', 20)}</span><span class="ac-t"><b>Saisir à la main</b><span>Fournisseur, numéro, lignes : comme sur la facture</span></span></button>
           ${bridge.messagerie && bridge.messagerie.envoyerFichier && messagerieVue && messagerieVue.cabinet ? `<button type="button" class="btn ac-choix" id="ac-cabinet"${dis}><span class="ac-ic">${lfIc('comptable', 20)}</span><span class="ac-t"><b>Confier au cabinet</b><span>Tu envoies la photo à ton comptable, il la saisit</span></span></button><input type="file" id="ac-cabinet-f" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf">`
           : bridge.messagerie ? `<a class="btn ac-choix" href="#/comptable" id="ac-cabinet"><span class="ac-ic">${lfIc('comptable', 20)}</span><span class="ac-t"><b>Confier au cabinet</b><span id="ac-cabinet-dit">${h(ditCarteCabinet())}</span></span></a>` : ''}
-        </div>${bloqueChoix ? '' : `<button type="button" class="ac-zone" id="ac-zone">${lfIc('depot', 20)}<span><b>Tu as la photo ou le PDF de la facture ?</b> ${matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 'Touche ici pour le choisir' : 'Clique ici pour le choisir, ou glisse-le'} : il se joint à la pièce et tu saisis en le regardant. Un XML El Fatoora se lit tout seul.</span></button>`}</div>` : '';
+        </div>${bloqueChoix ? '' : `<button type="button" class="ac-zone" id="ac-zone">${lfIc('depot', 20)}<span><b>Tu as la photo ou le PDF de la facture ?</b> ${matchMedia('(max-width: 760px), (pointer: coarse)').matches ? 'Touche ici pour le choisir' : 'Clique ici pour le choisir, ou glisse-le'} : il se joint à la pièce et tu saisis en le regardant. Un XML El Fatoora se lit tout seul, et les lignes d'un fichier Excel entrent d'un coup.</span></button>`}</div>` : '';
     // (27/10/2026, maquette achat « Dépense ») Un ticket se paie sur le moment : une dépense NEUVE s'enregistre réglée, à la
     // caisse ou par carte, à sa date (« pas encore » la laisse à régler). Rangée, le champ lit son dernier règlement.
     let payeeDep = payeeInit;
@@ -22533,7 +22544,7 @@
             ${isDep && !clos && isNew ? `<div class="inline" id="b-ttc-zone"><label class="field" style="max-width:240px">Montant payé (TTC)<span class="ac-ttc-m"><input type="text" inputmode="decimal" data-montant id="b-ttc" class="num montant" placeholder="ce que dit le ticket" autocomplete="off"><span class="unite" id="b-ttc-dev">${h(cur)}</span></span></label>
               <span class="small muted" id="b-ttc-note">${h(noteTtcVide())}</span></div>` : ''}
             ${clos || !isNew ? '' : `<div class="catalog-pick"><div id="b-cat" class="ac-ajout">${lfIc('loupe', 16)}${combo({ items: [], placeholder: 'Ajouter un article du catalogue, au coût d\'achat', search: 'Rechercher dans le catalogue…', add: '+ Nouvel article' })}<kbd>Ctrl L</kbd></div>
-              <button class="btn btn-sm" id="add-line">+ Ligne libre</button>${boutonScanner('b-scanner-achat', 'doigt-seul')}
+              <button class="btn btn-sm" id="add-line">+ Ligne libre</button>${p.kind === 'acompte' ? '' : '<button type="button" class="btn btn-sm" id="b-importer-lignes">Importer des lignes…</button>'}${boutonScanner('b-scanner-achat', 'doigt-seul')}
               <span class="small muted" id="b-lignes-hint">${h(motsDePiece(p.kind).lignes)}</span></div>`}
             <div class="lignes-cadre"><table class="lines-edit buy-lines ac-grille"><thead><tr><th>Désignation</th><th class="r" style="width:62px">Qté</th><th class="r" style="width:92px">P.U. HT</th><th style="width:76px">TVA</th>
               <th style="width:150px">Destination ${info('buy.destination')}</th><th class="nw" style="width:96px">Déduct. ${info('buy.deductible')}</th><th class="r" style="width:118px">Total HT</th><th></th></tr></thead>
@@ -22787,7 +22798,8 @@
       const fige = clos || lecture, tt = C.purchaseTotals(p, company()), dec = C.decimalsFor(cur);
       const dest = Object.fromEntries(C.LINE_DESTINATIONS.map(([v, l]) => [v, l]));
       const vide = l => !String(l.label || '').trim() && !Number(l.unitPrice);
-      const suivi = i => ['stk', 'ttclu'].map(k => ($(`[data-${k}="${i}"]`, body) || {}).textContent || '').filter(Boolean).join(' · ');
+      const reperes = ['stk', 'ttclu'].map(k => new Map($$(`[data-${k}]`, body).map(x => [x.dataset[k], x.textContent])));
+      const suivi = i => reperes.map(m => m.get(String(i)) || '').filter(Boolean).join(' · ');
       const liste = p.lines.map((l, i) => {
         const dit = [`${frChiffre(l.qty)}${l.unit ? ' ' + h(C.uniteAccordee(Number(l.qty) || 0, l.unit)) : ''} × ${C.money(Number(l.unitPrice) || 0, null, dec)}`, `TVA ${pct(Number(l.vatRate) || 0)} %`,
           p.kind !== 'acompte' && l.destination && l.destination !== 'charge' ? h(dest[l.destination] || l.destination) : '',
@@ -22998,6 +23010,58 @@
     // (1.390.400 ; docs/scannette.md) Où que soit le curseur sur la pièce.
     const scanSurAchat = code => scanSurUnePiece(code, (it, combien) => { if (attendChoix) sortirDuChoix(); ajouterArticleAchat(it, true, combien); });
     if ($('#b-cat')) { ecouterLaDouchette($('#b-cat'), scanSurAchat, null, true); preparerLeScanner(); }
+    // (1.390.442, l'essai d'un importateur : cent vingt lignes à retaper) Les lignes de la facture depuis le fichier Excel du fournisseur
+    // (lignes-achat.js, chargé au premier import) : la fenêtre montre ce qui entre, puis la pièce reçoit les lignes, et le catalogue les
+    // articles qu'on ne connaissait pas. Un seul « Annuler » reprend les deux.
+    async function lignesAchat() {
+      if ((window.SkanLignesAchat || await chargerScript('lignes-achat.js')) && window.SkanLignesAchat) return window.SkanLignesAchat;
+      direPasCharge('Le réseau manque, et l\'import des lignes n\'est pas encore sur ce poste : réessaie dès qu\'il revient.');
+      return null;
+    }
+    // Des lignes sans article (tapées, ou lues par l'IA sur un PDF) : leurs articles d'un coup, suivis en stock, au lieu de cent fiches.
+    async function creerLesArticles(rangs) {
+      const L = await lignesAchat(); if (!L) return;
+      if (enLecture('catalog')) { toast(refusLecture('catalog', 'créé'), true); return; }
+      const avant = deepCopy(p.lines), r = L.articlesDesLignes(p.lines, rangs, p, data, company(), supplierById(p.supplierId)), ids = new Set(r.articles.map(a => a.id));
+      if (r.articles.length) { data.catalog.push(...r.articles); save(true); }
+      r.liens.forEach(({ rang, article }) => Object.assign(p.lines[rang], { itemId: article.id, label: article.label, unit: p.lines[rang].unit || article.unit || '', destination: 'stock' }));
+      touch(); drawLines();
+      toastUndo(`${r.articles.length ? pl(r.articles.length, 'article créé', 'articles créés') : pl(r.liens.length, 'ligne rattachée', 'lignes rattachées')}, ${r.liens.length > 1 ? 'suivis' : 'suivi'} en stock`, () => {
+        if (ids.size) { data.catalog = data.catalog.filter(c => !ids.has(c.id)); ids.forEach(id => forget('catalog', id, '')); save(true); }
+        p.lines = avant; touch(); drawLines();
+      });
+    }
+    async function importerDesLignes(fichier) {
+      if (closedBlock(p.date, 'Cet achat')) return;
+      const L = await lignesAchat(); if (!L) return;
+      const reelle = l => String(l.label || '').trim() || Number(l.unitPrice) || l.itemId;
+      L.fenetre({ h, $, $$, modal, lbl, info, pl, toast, plainError, clavierLocal, lireMontant, company, donnees: () => data, fichier: fichier || null,
+        piece: p, fournisseur: supplierById(p.supplierId), dejaLa: p.lines.filter(reelle).length, stock: C.moduleOn(data, 'stock') && !pageCachee('stock'),
+        catalogueFerme: enLecture('catalog') ? 'Ton rôle ne te laisse pas compléter le catalogue : ces lignes entrent sans article. Le propriétaire ou un administrateur peut les y ajouter.' : '',
+        poser: ({ articles, lignes, remplacer, devise, taux }) => {
+          if (attendChoix) sortirDuChoix();
+          const avant = deepCopy(p.lines), monnaie = { currency: p.currency, exchangeRate: p.exchangeRate }, ids = new Set(articles.map(a => a.id));
+          poserLaMonnaie(devise, taux);
+          if (articles.length) { data.catalog.push(...articles); save(true); }
+          p.lines = (remplacer ? [] : p.lines.filter(reelle)).concat(lignes);
+          touch(); drawLines();
+          toastUndo(`${pl(lignes.length, 'ligne ajoutée', 'lignes ajoutées')}${articles.length ? ` · ${pl(articles.length, 'article créé', 'articles créés')}` : ''}`, () => {
+            if (articles.length) { data.catalog = data.catalog.filter(c => !ids.has(c.id)); ids.forEach(id => forget('catalog', id, '')); save(true); }
+            poserLaMonnaie(monnaie.currency, monnaie.exchangeRate);
+            p.lines = avant; touch(); drawLines();
+            toast('Import annulé : la facture est revenue comme avant.');
+          });
+          return true;
+        } });
+    }
+    // La devise et le cours, posés comme si on les avait choisis dans leurs cases : l'écran suit (le champ du cours, le total, les invites).
+    function poserLaMonnaie(devise, taux) {
+      const d = $('[name=currency]', head), dire = x => ['input', 'change'].forEach(t => x.dispatchEvent(new Event(t, { bubbles: true })));
+      if (d && devise && d.value !== devise) { d.value = devise; dire(d); }
+      const t = $('[name=exchangeRate]', head);
+      if (t && Number(taux) > 0 && Number(taux) !== Number(p.exchangeRate)) { t.value = frChiffre(taux); dire(t); }
+    }
+    if ($('#b-importer-lignes')) $('#b-importer-lignes').onclick = () => importerDesLignes();
     if ($('#b-scanner-achat')) $('#b-scanner-achat').onclick = () => {
       if (closedBlock(p.date, 'Cet achat')) return;
       scannerUnePiece({ titre: motsDePiece(p.kind).titre, sous: (supplierById(p.supplierId) || {}).name || '', cur, lignes: () => p.lines, lire: scanSurAchat, prendre: it => { if (attendChoix) sortirDuChoix(); ajouterArticleAchat(it, true); },
@@ -23126,7 +23190,9 @@
       if (faites.length) save(true);
       return faites;
     }
-    function refresh() {
+    // (1.390.442) En lot : chaque ligne cherche son article, son stock et sa fiche ; les index du catalogue se font une fois.
+    function refresh() { C.enLot(recalculer); }
+    function recalculer() {
       const t = C.purchaseTotals(p, company());
       majBandeauLie();
       const phr = $('#ac-phrase'); if (phr) phr.textContent = phraseNeuve();
@@ -23135,7 +23201,9 @@
       const svR = $('#save'); if (svR && isNew && !clos) { const lib = libelleSauver(); if (svR.innerHTML !== lib) svR.innerHTML = lib; }
       // Sous les lignes : ce qui apparaît ne pousse pas la ligne qu'on est en train de taper.
       if ($('#b-ecarts')) $('#b-ecarts').innerHTML = ecartsReceptionsHtml(C.ecartsAchatReceptions(data, p), cur);
-      t.lines.forEach((l, i) => { const c = $(`[data-total="${i}"]`); if (c) c.textContent = C.money(l.ht, null, C.decimalsFor(cur)); });
+      // (1.390.442) Une case ne se récrit que si elle change : à chaque frappe, toute la grille se remettait en page.
+      const ecrire = (el, texte) => { if (el.textContent !== texte) el.textContent = texte; };
+      $$('[data-total]', body).forEach(c => { const l = t.lines[Number(c.dataset.total)]; if (l) ecrire(c, C.money(l.ht, null, C.decimalsFor(cur))); });
       // Ce que chaque destination COÛTE (10.14.0) : le HT et la TVA qu'on ne récupère pas, comme les
       // écritures et le résultat la comptent. « Charge 139,000 » sous un carburant à 165,410 disait
       // l'inverse du compte de résultat. Un acompte n'a pas de destination : c'est une avance.
@@ -23188,7 +23256,7 @@
       // le stock que chaque ligne fait bouger, et ce qui se vérifie avant d'enregistrer.
       poserNetTel(netDuPiedAchat(t), cur);
       majBandeauLu();
-      $$('[data-ttclu]', body).forEach(el => { const l = p.lines[Number(el.dataset.ttclu)]; el.textContent = l && l.ttcLu && l.ttcTicket != null ? `${C.money(l.ttcTicket, null, C.decimalsFor(cur))} TTC sur la pièce` : ''; });
+      $$('[data-ttclu]', body).forEach(el => { const l = p.lines[Number(el.dataset.ttclu)]; ecrire(el, l && l.ttcLu && l.ttcTicket != null ? `${C.money(l.ttcTicket, null, C.decimalsFor(cur))} TTC sur la pièce` : ''); });
       const supR = supplierById(p.supplierId);
       const rsFiche = $('#ac-rs-fiche');
       if (rsFiche) {
@@ -23200,17 +23268,19 @@
         rsFiche.closest('.puce-champ').classList.toggle('on', Number(p.withholdingRate) > 0);
       }
       const cpt = $('#ac-compte'); if (cpt) { const nl = p.lines.filter(l => String(l.label || '').trim()).length; cpt.textContent = nl ? pl(nl, 'ligne') : 'aucune ligne remplie'; }
+      // (1.390.442) Le total de chaque article se fait UNE fois : relire toutes les lignes pour chacune comptait 90 000 lignes sur 300.
+      const parArticle = lignes => { const m = new Map(); (lignes || []).forEach(x => { if (x.destination !== 'stock' || x.recue) return; const a = C.itemOfLine(x, data); if (a) m.set(a, (m.get(a) || 0) + (Number(x.qty) || 0)); }); return m; };
+      const enPage = parArticle(p.lines), enLivre = isNew ? new Map() : parArticle(stored.lines), aFicher = new Set(lignesAFicher().map(x => x.i));
       $$('[data-stk]', body).forEach(el => {
         const l = p.lines[Number(el.dataset.stk)]; const it = l && l.destination === 'stock' && !l.recue ? C.itemOfLine(l, data) : null;
-        if (!it || !it.tracked) { el.textContent = l && l.destination === 'immobilisation' && lignesAFicher().some(x => x.i === Number(el.dataset.stk)) ? 'fiche du bien proposée, ci-dessous' : ''; return; }
+        if (!it || !it.tracked) { ecrire(el, l && l.destination === 'immobilisation' && aFicher.has(Number(el.dataset.stk)) ? 'fiche du bien proposée, ci-dessous' : ''); return; }
         // (1.379.2, issue 13, ENTACHATS-3) Un avoir REPREND de la marchandise : sa flèche montait (« 25 → 29 ») au lieu de
         // descendre. Et une pièce déjà rangée, pas retouchée, dit ce qu'elle a FAIT : la projection bougeait avec le stock du jour.
         const sens = p.kind === 'avoir' ? -1 : 1;
-        const qteDe = lignes => (lignes || []).filter(x => C.itemOfLine(x, data) === it && x.destination === 'stock' && !x.recue).reduce((s2, x) => s2 + (Number(x.qty) || 0), 0);
-        const rangee = isNew ? 0 : qteDe(stored.lines) * (stored.kind === 'avoir' ? -1 : 1);
-        if (!isNew && rangee === qteDe(p.lines) * sens) { el.textContent = sens < 0 ? `ressorti du stock : − ${pct(Number(l.qty) || 0)}` : `entré en stock : + ${pct(Number(l.qty) || 0)}`; return; }
+        const rangee = isNew ? 0 : (enLivre.get(it) || 0) * (stored.kind === 'avoir' ? -1 : 1);
+        if (!isNew && rangee === (enPage.get(it) || 0) * sens) { ecrire(el, sens < 0 ? `ressorti du stock : − ${pct(Number(l.qty) || 0)}` : `entré en stock : + ${pct(Number(l.qty) || 0)}`); return; }
         const avant = C.stockOf(data, it.id).qty - rangee;
-        el.textContent = `en stock : ${pct(avant)} → ${pct(C.round3(avant + sens * (Number(l.qty) || 0)))}`;
+        ecrire(el, `en stock : ${pct(avant)} → ${pct(C.round3(avant + sens * (Number(l.qty) || 0)))}`);
       });
       dessinerLignesTel();
       const avant = $('#ac-avant');
@@ -23218,7 +23288,8 @@
         const pj = (p.attachments || []).length;
         // La même règle que la fenêtre d'enregistrement (`C.achatDoublon`) : la liste et la question disent la même chose.
         const dejaSaisi = C.achatDoublon(data, p);
-        const supEtranger = C.fournisseurEtranger(supR, company());
+        // (1.390.442) La devise est sur sa fiche, ou seulement sur la pièce : une facture en dollars n'a ni matricule tunisien ni TVA d'ici.
+        const supEtranger = C.fournisseurEtranger(supR, company()) || C.fournisseurEtranger(p, company());
         const sansTva = p.lines.filter(l => String(l.label || '').trim() && !l.destination).length;
         // (1.358.1) Une facture d'un fournisseur à l'étranger ne porte pas de TVA tunisienne : une ligne qui en porte la ferait
         // récupérer sur une pièce qui ne la montre pas. On le dit avant d'enregistrer, avec le geste ; on ne bloque pas.
@@ -23235,6 +23306,7 @@
         // (1.390.441) Une ligne nommée et sans prix (ou au prix effacé) entrait à 0 sans un mot : la charge, la TVA et le coût moyen
         // du stock la comptaient pour rien. Un article offert existe : on le dit, on ne bloque pas.
         const sansPrixAv = p.lines.map((l, i) => i).filter(i => String(p.lines[i].label || '').trim() && !Number(p.lines[i].unitPrice));
+        const horsCat = [...lignesOrphelines(t.lines), ...lignesSansArticle()].map(x => x.i);
         const pts = [
           // (1.311.0) Un fournisseur à l'étranger n'a pas de matricule tunisien : la liste ne le lui reproche plus (sa fiche, 1.310.0).
           [!!(supR && String(supR.matricule || '').trim()) || (!supR && p.kind === 'depense') || supEtranger, !supR ? (p.kind === 'depense' ? `Sans fournisseur : rangée sous « ${h(NOM_DIVERS)} »` : 'Le fournisseur est à choisir') : String(supR.matricule || '').trim() ? 'Le fournisseur a son matricule' : supEtranger ? 'Fournisseur à l\'étranger : pas de matricule tunisien' : 'Le fournisseur n\'a pas de matricule', supR && !String(supR.matricule || '').trim() && !supEtranger ? '<button type="button" class="lien" data-avant="fiche">Sa fiche</button>' : ''],
@@ -23247,6 +23319,8 @@
             : [false, `${h(phraseAcomptes(libresAv, cur).titre)} (${libresAv.map(a => `<span class="nw">${h(refAcompte(a))}</span>`).join(', ')}), pas encore déduit${libresAv.length > 1 ? 's' : ''}`, `<button type="button" class="lien" data-avant="acompte">${libresAv.length > 1 ? 'Les déduire…' : 'Le déduire'}</button>`]] : []),
           ...(p.lines.some(l => String(l.label || '').trim()) ? [[!sansTva, 'Chaque ligne a sa TVA et sa destination', '']] : []),
           ...(sansPrixAv.length ? [[false, sansPrixAv.length > 1 ? `Prix à remplir sur ${sansPrixAv.length} lignes` : `Prix à remplir : « ${h(p.lines[sansPrixAv[0]].label)} »`, '<button type="button" class="lien" data-avant="prix">Remplir</button>', 'aide']] : []),
+          // (1.390.442) Cent lignes lues sur un PDF : le geste était sous la dernière ligne, à sept écrans de là.
+          ...(horsCat.length > 3 && !enLecture('catalog') ? [[false, `${horsCat.length} lignes hors du catalogue : elles n'entrent pas en stock`, '<button type="button" class="lien" data-avant="articles">Créer les articles</button>', 'aide']] : []),
           // La catégorie range la charge dans les livres : oubliée, elle ne se signalait nulle part. Elle ne bloque rien.
           ...(['facture', 'depense'].includes(p.kind) && p.lines.some(l => (l.destination || 'charge') === 'charge') ? [[!!p.category, p.category ? 'La catégorie de charge est choisie' : 'Catégorie à choisir', p.category ? '' : '<button type="button" class="lien" data-avant="categorie">Choisir</button>', 'aide']] : []),
           ...(tvaEtrangere ? [[false, `TVA sur ${tvaEtrangere > 1 ? `${tvaEtrangere} lignes` : '1 ligne'} : un fournisseur à l'étranger n'en facture pas`, '<button type="button" class="lien" data-avant="tva0">Passer à 0 %</button>']] : []),
@@ -23275,6 +23349,7 @@
         const dt = $('[data-avant=date]', avant); if (dt) dt.onclick = () => { const x = $('#view [name=date]'); const v = x && x.closest('.datefield') ? x.closest('.datefield').querySelector('.d-txt') : null; if (v) { v.scrollIntoView({ block: 'center' }); v.focus(); v.select(); } };
         const num = $('[data-avant=numero]', avant); if (num) num.onclick = () => { const x = $('#view [name=number]'); if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
         const px = $('[data-avant=prix]', avant); if (px) px.onclick = () => { if (auTelephone()) { feuilleLigneAchat(sansPrixAv[0], '[data-tf="unitPrice"]'); return; } const x = $$('#b-lines input[data-k=unitPrice]')[sansPrixAv[0]]; if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
+        const ar = $('[data-avant=articles]', avant); if (ar) ar.onclick = () => creerLesArticles(horsCat);
         const cat = $('[data-avant=categorie]', avant); if (cat) cat.onclick = () => { const x = $('#view [data-combo=category] .combo-btn'); if (x) { x.scrollIntoView({ block: 'center' }); x.click(); } };
         $$('[data-avant=fiche-bien]', avant).forEach(b => { b.onclick = () => modifierFiche(Number(b.dataset.i)); });
       }
@@ -23282,8 +23357,7 @@
       // sans ce rappel, l'entrée disparaît en silence et le stock finit par passer en négatif.
       // On juge la ligne SAISIE (`p.lines[i]`), qui porte `itemId` : une ligne rattachée à l'article
       // puis retouchée dans son libellé reste rattachée, et ne doit pas être accusée.
-      const orphelines = t.lines.map((l, i) => ({ l, i })).filter(({ l }) => l.destination === 'stock' && (Number(l.qty) || 0) > 0)
-        .filter(({ i }) => { const it = C.itemOfLine(p.lines[i] || {}, data); return !it || !it.tracked; });
+      const orphelines = lignesOrphelines(t.lines);
       // Choisir « Immobilisation » ne disait rien — or la ligne n'est déduite NULLE PART tant que la
       // fiche du bien n'existe pas : ni en charge (ce n'en est pas une), ni en amortissement (il n'y
       // a pas encore de durée). Elle dormait dans un compteur de barre latérale que personne ne
@@ -23306,12 +23380,16 @@
         // « Créer l'article… » quand rien du catalogue ne lui ressemble : la liste n'offrira alors que la
         // création, et « Choisir » promettait un choix qui n'existe pas (10.12.0, une menuiserie).
         // La MÊME fonction décide du libellé et de ce que la liste montre.
-        if (orphelines.length) morceaux.push(`<span class="small warn-text">${pl(orphelines.length, 'ligne')} en destination « stock » ${orphelines.length > 1 ? 'ne correspondent' : 'ne correspond'} à aucun article suivi du catalogue : ${orphelines.map(({ l, i }) => `« ${h(l.label || 'sans désignation')} » <button type="button" class="btn btn-sm" data-orph="${i}"${propositionsCatalogue(data.catalog, l.label || '', true, true).shown.length ? '>Choisir l\'article…' : ' data-creer="1">Créer l\'article…'}</button>`).join(', ')}. ${orphelines.length > 1 ? 'Elles n\'entreront' : 'Elle n\'entrera'} dans aucun stock. ${info('stk.orphan')}</span>`);
+        // (1.390.442) Au-delà de trois, un bouton par ligne n'est plus un choix : les articles se créent d'un coup.
+        const beaucoup = orphelines.length > 3 && !enLecture('catalog');
+        if (beaucoup) morceaux.push(`<span class="small warn-text">${orphelines.length} lignes en destination « stock » ne correspondent à aucun article suivi du catalogue (${orphelines.slice(0, 3).map(({ l }) => `« ${h(l.label || 'sans désignation')} »`).join(', ')}…). Elles n'entreront dans aucun stock. <button type="button" class="btn btn-sm" data-creer-tout="${orphelines.map(x => x.i).join(',')}">Créer ces articles d'un coup</button> ${info('stk.orphan')}</span>`);
+        else if (orphelines.length) morceaux.push(`<span class="small warn-text">${pl(orphelines.length, 'ligne')} en destination « stock » ${orphelines.length > 1 ? 'ne correspondent' : 'ne correspond'} à aucun article suivi du catalogue : ${orphelines.map(({ l, i }) => `« ${h(l.label || 'sans désignation')} » <button type="button" class="btn btn-sm" data-orph="${i}"${propositionsCatalogue(data.catalog, l.label || '', true, true).shown.length ? '>Choisir l\'article…' : ' data-creer="1">Créer l\'article…'}</button>`).join(', ')}. ${orphelines.length > 1 ? 'Elles n\'entreront' : 'Elle n\'entrera'} dans aucun stock. ${info('stk.orphan')}</span>`);
+        const sansArticle = lignesSansArticle();
+        if (sansArticle.length > 2) morceaux.push(`<div class="small muted mt" id="b-sans-article">${sansArticle.length} lignes ne sont pas dans ton catalogue : elles entrent en charge, pas en stock. Si tu revends ces articles : <button type="button" class="btn btn-sm" data-creer-tout="${sansArticle.map(x => x.i).join(',')}">Les créer d'un coup, suivis en stock</button></div>`);
         // Quand l'offre ferme le module Immobilisations, l'avertissement change de sens : on ne
         // reproche pas ce qu'on n'a pas offert (7.20.0), et « ce montant n'est déduit nulle part »
         // serait faux — la ligne part au cabinet dans les écritures, au compte 22, et c'est lui qui
         // établit le plan depuis la 9.7.0. Le refus se dirait deux fois, dont une à tort.
-        const aFicher = new Set(lignesAFicher().map(x => x.i));
         immos.filter(({ i }) => aFicher.has(i)).forEach(({ i }) => morceaux.push(carteFiche(i, p.lines[i], immos.length > 1)));
         const immosSans = immos.filter(({ i }) => !aFicher.has(i));
         if (immosSans.length) morceaux.push(immoFerme
@@ -23323,6 +23401,7 @@
           : `« ${h(immosFaites[0].label)} » a sa fiche : il s'amortit sur ${pl(Number(immosFaites[0].years) || 0, 'an')} depuis le ${C.fmtDate(immosFaites[0].date)}. <a href="#/immo/${h(immosFaites[0].id)}">Ouvrir la fiche du bien</a>`}</div>`);
         box.hidden = !morceaux.length;
         box.innerHTML = morceaux.join('');
+        $$('[data-creer-tout]', box).forEach(b => { b.onclick = () => creerLesArticles(b.dataset.creerTout.split(',').map(Number)); });
         $$('[data-fiche-mod]', box).forEach(b => { b.onclick = () => modifierFiche(Number(b.dataset.ficheMod)); });
         $$('[data-fiche-charge]', box).forEach(b => { b.onclick = () => {
           const i = Number(b.dataset.ficheCharge), l = p.lines[i]; if (!l) return;
@@ -23999,8 +24078,9 @@
       const deposer = async f => {
         if (!f) return;
         try {
+          if (/\.(xls[xm]?|csv|tsv|txt)$/i.test(f.name)) return importerDesLignes(f);   // (1.390.442) avant le XML : le type d'un .xlsx porte « xml » dans son nom
           if (/\.xml$/i.test(f.name) || /xml/.test(f.type)) return lireTeifDe(await bridge.texteGlisse(f));
-          if (!/^(image\/|application\/pdf)/.test(f.type) && !/\.(hei[cf]|tiff?)$/i.test(f.name)) return toast(`« ${f.name} » n'est ni une facture électronique (XML), ni une photo, ni un PDF.`, true);
+          if (!/^(image\/|application\/pdf)/.test(f.type) && !/\.(hei[cf]|tiff?)$/i.test(f.name)) return toast(`« ${f.name} » n'est ni une facture électronique (XML), ni une photo, ni un PDF, ni un tableau (Excel, CSV).`, true);
           const fichier = bridge.ocrGlisse(f);
           // (27/10/2026) Seule l'IA lit : elle se demande (« Lire avec l'IA ? ») ; sans elle, la pièce se joint et se saisit à la main.
           if ($('#photo') && !$('#photo').hidden) return lirePhoto(fichier);
@@ -24013,7 +24093,7 @@
       zoneChoix.onclick = () => {
         const i = document.createElement('input');
         i.type = 'file'; i.id = 'ac-zone-fichier'; i.hidden = true;
-        i.accept = '.xml,text/xml,application/xml,image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf';
+        i.accept = '.xml,text/xml,application/xml,image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf,.xlsx,.xlsm,.csv,.tsv';
         i.addEventListener('change', () => { const f = i.files && i.files[0]; i.remove(); deposer(f); });
         i.addEventListener('cancel', () => i.remove());
         document.body.appendChild(i);

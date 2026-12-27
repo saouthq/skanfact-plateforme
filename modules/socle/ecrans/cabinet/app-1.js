@@ -395,10 +395,12 @@
   // ajouté au document : une liste redessinée à la frappe reçoit la même règle qu'une page. Le
   // corps est le MÊME dans les deux applications (un test le compare).
   function collerBulles(racine) {
-    const liste = racine.matches && racine.matches('button.i') ? [racine] : racine.querySelectorAll('button.i');
-    for (const b of liste) {
+    const liste = racine.matches && racine.matches('button.i') ? [racine] : [...racine.querySelectorAll('button.i')];
+    // (1.390.442) On lit tous les affichages, PUIS on écrit : lire après chaque écriture refaisait les styles de la page à chaque
+    // bulle (une seconde sur une facture de trois cents lignes, qui en portent une chacune).
+    const encadree = b => { const x = b.parentElement; return !!x && !x.classList.contains('colle-bulle') && !/flex|grid/.test(getComputedStyle(x).display); };
+    for (const b of liste.filter(encadree)) {
       const parent = b.parentElement;
-      if (!parent || parent.classList.contains('colle-bulle') || /flex|grid/.test(getComputedStyle(parent).display)) continue;
       const t = b.previousSibling;
       if (!t || t.nodeType !== 3) continue;
       const colle = document.createElement('span');

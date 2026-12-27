@@ -177,8 +177,11 @@
           for (const champ of td.querySelectorAll('input:not([type=hidden]), select, textarea')) {
             // Une case qui a déjà un nom (le sien, ou une étiquette) le garde ; seul ce que ce fichier a posé se refait.
             if (champ.hasAttribute('aria-label') && !champ.hasAttribute('data-nom-ligne')) continue;
-            if (/** @type {HTMLInputElement} */ (champ).labels?.length) continue;
             const nom = titre ? `${titre}, ligne ${n + 1}` : '';
+            // (1.390.442) Le nom déjà posé est le bon : rien à refaire. `labels` parcourt toute la page, pour chaque case : sur trois cents
+            // lignes, une seconde par frappe. L'étiquette d'une case de ligne l'entoure, ou la nomme par son `id`.
+            if (nom && champ.getAttribute('aria-label') === nom) continue;
+            if (champ.closest('label') || (champ.id && /** @type {HTMLInputElement} */ (champ).labels?.length)) continue;
             poser(champ, 'aria-label', nom);
             poser(champ, 'data-nom-ligne', nom ? 'oui' : '');
           }
