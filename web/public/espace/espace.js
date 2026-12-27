@@ -196,7 +196,8 @@
     const cadre = /** @type {HTMLIFrameElement | null} */ (racine.querySelector('iframe.piece'));
     if (cadre && ouvert) {
       const zoom = Math.max(0.3, Math.min(1, Math.floor((cadre.clientWidth - 2) / 794 * 100) / 100));
-      cadre.onload = () => { try { const h = cadre.contentDocument?.documentElement.scrollHeight; if (h) cadre.style.height = `${h + 4}px`; } catch { /* la hauteur par défaut reste */ } };
+      // Les mêmes pages que son PDF, puis la hauteur qu'elles font.
+      cadre.onload = () => { try { C.mettreEnPage(cadre.contentDocument); const h = cadre.contentDocument?.documentElement.scrollHeight; if (h) cadre.style.height = `${h + 4}px`; } catch { /* la hauteur par défaut reste */ } };
       cadre.srcdoc = C.documentHtml(ouvert.document, vue.client, vue.entreprise, { preview: true, stampText: tampon, zoom });
     }
   }

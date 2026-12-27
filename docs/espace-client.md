@@ -36,7 +36,9 @@ envoyé. »
 
 **E4. La pièce exactement comme l'entreprise l'imprime.** La page du client (`web/public/espace/`)
 dessine la pièce avec le gabarit d'impression de la v10 (`SkanCore.documentHtml`), le même que
-l'entreprise ; « Imprimer ou enregistrer en PDF » la met en page comme la v10 le fait pour son PDF. La
+l'entreprise ; « Imprimer ou enregistrer en PDF » la met en page comme la v10 le fait pour son PDF, et,
+depuis la 1.390.447, la pièce affichée a ces mêmes pages (`SkanCore.mettreEnPage`, celle des aperçus de
+l'entreprise) : sans elle, dès huit lignes, le pied couvrait « Cachet et signature ». La
 pièce s'affiche dans un cadre qui n'exécute rien (`sandbox`), sous une politique de sécurité qui
 n'admet que les fichiers de la plateforme.
 

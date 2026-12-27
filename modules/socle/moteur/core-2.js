@@ -8141,6 +8141,25 @@
     }
   }
 
+  // La mise en page d'un aperçu, dans le même ordre que la fenêtre PDF de main.js : on resserre s'il
+  // le faut, PUIS on découpe en vraies pages. Le resserrement final se lit sur le document une fois
+  // `paginate` passé — c'est lui qui tranche, il peut retirer un resserrement qui ne gagnait rien.
+  // (1.387.79) La mise en page se fait au zoom du PDF (1), jamais à celui de l'aperçu : à 50 % ou à 125 %, le texte ne
+  // se coupe pas aux mêmes endroits, et la même facture se disait « 2 pages » dans la vignette et « 1 page (resserrée) »
+  // dans le grand aperçu. Le zoom est remis tel qu'il était une fois les pages découpées.
+  // (1.390.447) La page que reçoit le client passe par elle aussi : sans elle, dès huit lignes, le pied couvrait « Cachet et signature ».
+  function mettreEnPage(docu) {
+    const racine = docu && docu.documentElement;
+    const zoomAvant = racine ? racine.style.zoom : '';
+    if (racine) racine.style.zoom = '1';
+    try {
+      fitToPage(docu);
+      const pages = paginate(docu);
+      const p1 = docu.querySelector('.page');
+      return { pages, compact: !!(p1 && p1.classList.contains('compact')) };
+    } finally { if (racine) racine.style.zoom = zoomAvant; }
+  }
+
   // ---------- unités de facturation ----------
   // Liste proposée dans les lignes de document et dans le catalogue. Elle couvre les métiers
   // courants ; une unité inhabituelle se saisit avec « Autre… » et rejoint ensuite la liste,
@@ -10012,7 +10031,7 @@
     purchaseTotals, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
     remiseEffective,
     periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, compteClients, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
-    amountToWords, intToWords, intToWordsEn, documentHtml, fitToPage, paginate,
+    amountToWords, intToWords, intToWordsEn, documentHtml, fitToPage, paginate, mettreEnPage,
     MODULES, PAGES, moduleById, pageById, pageTitle, moduleCount, moduleCounts, modulesRevenus, moduleOn, moduleWhy, navPages, pageDuMetier, FAMILLES_DU_MENU, vuesDePage,
     sousModuleOn, sousModuleById, sousModules,
     MODULES_PAR_ACTIVITE, modulesSuggeres, wipeData, rendreLesEmprunts, estDemo, reussites, liste, defaultVat, seuilRetenue, sousSeuilRetenue, newLine, tauxPourRegime, tvaRecuperable, tvaNonDeductible, achatsHorsRegime, tauxAchatArticle, fournisseurEtranger, tauxAchatPropose, articlesSansTva, sourcesSansTva, factureSansTvaSuspecte, ligneFactureeSansTva, regimePourPiece, modelesParDefaut, modeleMail,

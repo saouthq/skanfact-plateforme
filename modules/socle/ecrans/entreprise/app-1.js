@@ -15949,23 +15949,8 @@
     if (doc !== stored) { doc.status = statut; if (stored.clauses) doc.clauses = { ...stored.clauses }; }
   }
 
-  // La mise en page d'un aperçu, dans le même ordre que la fenêtre PDF de main.js : on resserre s'il
-  // le faut, PUIS on découpe en vraies pages. Le resserrement final se lit sur le document une fois
-  // `paginate` passé — c'est lui qui tranche, il peut retirer un resserrement qui ne gagnait rien.
-  // (1.387.79) La mise en page se fait au zoom du PDF (1), jamais à celui de l'aperçu : à 50 % ou à 125 %, le texte ne
-  // se coupe pas aux mêmes endroits, et la même facture se disait « 2 pages » dans la vignette et « 1 page (resserrée) »
-  // dans le grand aperçu. Le zoom est remis tel qu'il était une fois les pages découpées.
-  function mettreEnPage(docu) {
-    const racine = docu && docu.documentElement;
-    const zoomAvant = racine ? racine.style.zoom : '';
-    if (racine) racine.style.zoom = '1';
-    try {
-      C.fitToPage(docu);
-      const pages = C.paginate(docu);
-      const p1 = docu.querySelector('.page');
-      return { pages, compact: !!(p1 && p1.classList.contains('compact')) };
-    } finally { if (racine) racine.style.zoom = zoomAvant; }
-  }
+  // La mise en page d'un aperçu : celle du PDF, la même que chez le client (`C.mettreEnPage`).
+  function mettreEnPage(docu) { return C.mettreEnPage(docu); }
   // 10.12.0 — un document de plus d'une page fait naître la barre de défilement verticale de
   // l'aperçu. La page, calculée pour TOUTE la largeur du cadre, dépassait alors de la largeur de
   // cette barre : une seconde barre, horizontale, naissait sous la facture, et son bord droit était

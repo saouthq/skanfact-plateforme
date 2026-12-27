@@ -30908,7 +30908,7 @@ prouver $'entreprise-nom-au-survol' web/public/plateforme/barre.js \
   $'if (btn) { const t =' \
   $'if (false) { const t =' \
   $'l\'accueil d\'une entreprise neuve n\'a qu\'un vert, « Créer » garde quatre gestes, une pièce figée ne promet plus « Émettre » (ENTSOCLE-19, 20, 21)'
-prouver $'apercu-pages-au-zoom-du-pdf' modules/socle/ecrans/entreprise/app-1.js $'if (racine) racine.style.zoom = \'1\';' $'void 0;' $'la vignette et le grand aperçu disent le même nombre de pages, quel que soit le zoom (issue 15, V-16)'
+prouver $'apercu-pages-au-zoom-du-pdf' modules/socle/moteur/core-2.js $'if (racine) racine.style.zoom = \'1\';' $'void 0;' $'la vignette et le grand aperçu disent le même nombre de pages, quel que soit le zoom (issue 15, V-16)'
 prouver $'modele-sans-modele-sans-choix' modules/socle/ecrans/entreprise/app-1.js $'${n && tpls.length ? `' $'${n ? `' $'le devis sans modèle ni texte prêt propose le geste sur place, « sans coût » dit où le saisir, la vue Avoirs a ses statuts (issue 15, V-18)'
 prouver $'texte-pret-s-ecrit-sur-place' modules/socle/ecrans/entreprise/app-1.js $'if (neuf) neuf.onclick = () => {' $'if (false) neuf.onclick = () => {' $'le devis sans modèle ni texte prêt propose le geste sur place, « sans coût » dit où le saisir, la vue Avoirs a ses statuts (issue 15, V-18)'
 prouver $'sans-cout-dit-ou-le-saisir' modules/socle/ecrans/entreprise/app-1.js $'${!ttc && calc.length && calc.every(c => c.sans) ?' $'${false ?' $'le devis sans modèle ni texte prêt propose le geste sur place, « sans coût » dit où le saisir, la vue Avoirs a ses statuts (issue 15, V-18)'
@@ -42523,7 +42523,6 @@ prouver $'V81K — les comptes du guide sortent de leur carte' web/public/v10/st
 prouver $'V81L — l\'adresse où part la facture coupée au téléphone' web/public/plateforme/piece.css $'.ed-frise .ed-fr-txt .ed-fr-adr { overflow: visible; white-space: normal; overflow-wrap: break-word; }' $'' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81M — « Enregistrer un règlement » sort de la carte d\'un achat' web/public/plateforme/piece.css $'@media (max-width: 760px) { .buy-editor .ac-bloc-t { flex-wrap: wrap; } }' $'' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81N — « Rattacher à un achat » élargit la dépense' web/public/plateforme/telephone.css $'min-height: 44px; min-width: 44px; white-space: normal; text-align: start; }' $'min-height: 44px; min-width: 44px; }' $'les pages de l\'entreprise, au téléphone'
-prouver $'V81O — le nom du client d\'un devis sort de sa demi-carte' web/public/plateforme/telephone.css $'grid-template-areas: "num num" "cl cl" "st net" "date ech" "suite suite"; gap: 6px 12px;' $'grid-template-areas: "num num" "cl net" "st st" "date ech" "suite suite"; gap: 6px 12px;' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81P — le titre d\'un client élargit sa fiche' web/public/plateforme/liste.css $'.lf-tete .titre { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px;' $'.lf-tete .titre { display: grid; gap: 1px;' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81Q — les sept jours du pointage élargissent la Paie' modules/personnel/styles/paie-maquette.css $'  .pm .ptj-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));' $'  .pm .ptj-nav { display: grid; grid-template-columns: repeat(7, minmax(48px, 1fr));' $'les pages de l\'entreprise, au téléphone'
 prouver $'V81R — un geste long de la paie du Cabinet sort de l\'écran' web/public/plateforme/telephone.css $'  .ctrl-geste > .btn, .g-prochain > .btn, #ecr-od-demander { max-width: 100%; height: auto; white-space: normal; }' $'' $'les pages du Cabinet, au téléphone'
@@ -43016,6 +43015,7 @@ prouver $'V92J : « dont 690,000 en retard » coupé dans sa colonne' web/public
 prouver $'V92K : « DT » tombe sous son montant dans une petite case' web/public/plateforme/liste.css \
   $'font-size: clamp(14px, 11.2cqi, 20px);' $'font-size: 20px;' \
   $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
+# (1.390.447) Elle remplace V81O, qui disait la même règle : depuis cette carte, un nom trop long s'y replie et n'élargit plus la page.
 prouver $'V92L : le client d\'un devis dans une demi-carte' web/public/plateforme/telephone.css \
   $'  table.list.ld-table[data-cartes] > tbody > tr:not(.mois) > td.cl { grid-area: cl; }\n' $'  table.list.ld-table[data-cartes] > tbody > tr:not(.mois) > td.cl { grid-area: 2 / 1 / 3 / 2; }\n' \
   $'la carte d\'un devis : le client sur toute la largeur, le montant en face du statut, le total sur sa ligne'
@@ -43525,6 +43525,13 @@ prouver $'V97C : une facture d\'équipement propose d\'en faire des articles' mo
 prouver $'V97D : une catégorie écrite par la personne passe pour une charge' modules/socle/moteur/core-1.js \
   $'c => DEFAULT_EXPENSE_CATEGORIES.includes(c) && !CATEGORIES' $'c => !!c && !CATEGORIES' \
   $'« Achats de marchandises » ne dit pas une charge ; « Assurances », si ; une catégorie à soi ne dit rien'
+# 1.390.447 : la pièce que le client ouvre par son lien a les mêmes pages que son PDF.
+prouver $'V97E : la pièce du client s\'affiche sans mise en page' web/public/espace/espace.js \
+  $'C.mettreEnPage(cadre.contentDocument); const h' $'const h' \
+  $'douze lignes sur une feuille, quarante sur plusieurs : le pied ne couvre jamais la signature, et tout se voit'
+prouver $'V97F : le cadre du client prend sa hauteur avant la mise en page' web/public/espace/espace.js \
+  $'C.mettreEnPage(cadre.contentDocument); const h = cadre.contentDocument?.documentElement.scrollHeight;' $'const h = cadre.contentDocument?.documentElement.scrollHeight; C.mettreEnPage(cadre.contentDocument);' \
+  $'douze lignes sur une feuille, quarante sur plusieurs : le pied ne couvre jamais la signature, et tout se voit'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
