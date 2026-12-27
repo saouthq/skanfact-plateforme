@@ -96,7 +96,8 @@ describe('les finitions du téléphone et de la tablette', () => {
     }
     const d = `#/dossier/${a.ent}`, { cx, p, erreurs } = await cabinet(ecran(390), `${d}/comptabilite/journal/${jour().slice(0, 4)}`);
     await p.locator('.cp-tete .cp-menu').waitFor({ timeout: 20_000 });
-    expect((await p.locator('.cp-tete .cp-menu').boundingBox())?.width).toBeLessThan(60);
+    // La page se redessine quand le mois arrive : le bouton mesuré à cet instant n'a plus de boîte.
+    await expect.poll(async () => (await p.locator('.cp-tete .cp-menu').boundingBox())?.width ?? 999, { timeout: 10_000 }).toBeLessThan(60);
     expect(erreurs).toEqual([]);
     await cx.close();
     expect(vu).toEqual([]);
