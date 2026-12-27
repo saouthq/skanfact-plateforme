@@ -31,7 +31,7 @@ describe('1.390.443 : l\'ancien Excel, LibreOffice et la page web se lisent', ()
     expect(await texte(p, '#la-devise')).toContain('Ce fichier est en dollars américains (USD)');
     await photo('usine-xls');
     // La page web : son chinois dans l'encodage de là-bas, un titre sur deux rangées, un tableau de mise en page autour. Son script ne s'exécute pas.
-    const page = '<html><head><meta http-equiv="Content-Type" content="text/html; charset=gb2312"></head><body><script>window.piege = 1</script><table><tr><td><table border=1>'
+    const page = '<html><head><meta http-equiv="Content-Type" content="text/html; charset=gb2312"></head><body><script>window.piege = 1</script><table><tr><td>Invoice export</td></tr><tr><td><table border=1>'
       + '<tr><th rowspan=2>Item No.</th><th rowspan=2>Description</th><th rowspan=2>Q\'ty</th><th colspan=2>USD</th></tr><tr><th>Unit price</th><th>Amount</th></tr>'
       + '<tr><td>WP-1</td><td>@@ Water pump</td><td>1&nbsp;250</td><td>2.40</td><td>3,000.00</td></tr><tr><td>WP-2</td><td>Belt &amp; roller<img src="https://exemple.invalid/x.png"></td><td>40</td><td>5.25</td><td>210.00</td></tr></table></td></tr></table></body></html>';
     const [avant, apres] = page.split('@@');
@@ -42,6 +42,8 @@ describe('1.390.443 : l\'ancien Excel, LibreOffice et la page web se lisent', ()
     expect(await texte(p, '#la-bilan')).toMatch(/^2 lignes · 3 210,000 DT hors taxes$/);
     const cases = await p.locator('.imp-table tbody tr').evaluateAll((l) => l.map((r) => Array.from(r.querySelectorAll('td')).slice(1).map((c) => c.textContent)));
     expect(cases).toEqual([['WP-1', '水泵 Water pump', '1 250', '2.40', '3,000.00'], ['WP-2', 'Belt & roller', '40', '5.25', '210.00']]);
+    // Le tableau de mise en page n'est pas une feuille à choisir.
+    expect(await p.locator('#la-feuille-z').isVisible()).toBe(false);
     expect([appels, await p.evaluate(() => (window as unknown as { piege?: number }).piege)]).toEqual([[], undefined]);
     // Une page sans aucun tableau se refuse, avec le geste qui marche.
     await donner(p, '#la-fichier', 'connexion.xls', Buffer.from('<!DOCTYPE html><html><body><p>Session expirée</p></body></html>'));

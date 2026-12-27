@@ -43343,6 +43343,14 @@ prouver $'V95X : une facture LibreOffice déposée part à la lecture par photo'
   $'if (/\\.(xls[xm]?|ods|csv|tsv|txt)$/i.test(f.name))' $'if (/\\.(xls[xm]?|csv|tsv|txt)$/i.test(f.name))' \
   $'une liste de clients LibreOffice s\'importe, et la facture .ods se dépose sur « Comment arrive cette pièce ? »'
 
+# 1.390.444 : une facture d'achat enregistrée se complète.
+prouver $'V95Y : une facture d\'achat enregistrée ne reçoit plus ses lignes oubliées' modules/socle/ecrans/entreprise/app-1.js \
+  $'ses lignes oubliées. */ clos || lecture ? \'\'' $'ses lignes oubliées. */ clos || !isNew ? \'\'' \
+  $'à l\'ordinateur : le catalogue, une ligne libre et un tableau collé s\'ajoutent, et le stock suit à l\'enregistrement'
+prouver $'V95Z : la facture qu\'on lit montre la barre d\'ajout' modules/socle/ecrans/entreprise/app-1.js \
+  $'ses lignes oubliées. */ clos || lecture ? \'\'' $'ses lignes oubliées. */ clos ? \'\'' \
+  $'à l\'ordinateur : le catalogue, une ligne libre et un tableau collé s\'ajoutent, et le stock suit à l\'enregistrement'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

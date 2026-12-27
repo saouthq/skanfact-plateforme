@@ -663,7 +663,7 @@ seconde fois pour la part déjà versée.
 Tests : `tests/moteur/acompte-libre-1390-422.test.ts`, `tests/web/acompte-oublie-1390-422.test.ts`, `tests/web/reste-facture-1390-422.test.ts`,
 `tests/web/constats-103-112-1390-422.test.ts`.
 
-## Les lignes d'une facture depuis un tableur (1.390.442 et 1.390.443)
+## Les lignes d'une facture depuis un tableur (1.390.442 à 1.390.444)
 
 Premier vrai essai d'un importateur, le 26/12/2026 : la facture de son fournisseur chinois a plus de cent lignes, en dollars, et il les
 retapait une à une. « Importer des lignes… », sous les lignes d'un achat, ouvre son fichier Excel ou CSV, ou lit un tableau collé. Le même
@@ -690,11 +690,13 @@ fichier se dépose aussi sur « Comment arrive cette pièce ? ».
 - **Des lignes déjà là, sans article** (tapées, ou lues par l'IA sur un PDF) : « Créer les articles » les crée d'un coup (à partir de trois
   lignes sur une facture de marchandises, de quatre dans « Avant d'enregistrer »).
 - **Les frais d'approche** d'un achat de plus de six articles se lisent en tableau : payé, frais, revient à, par unité.
+- **Une facture déjà enregistrée se complète** (1.390.444) : « Modifier » donne la même barre que sur une facture neuve (le catalogue, « + Ligne
+  libre », l'import), à l'ordinateur comme au téléphone. Une facture qu'on lit, ou d'une période close, ne la montre pas.
 - **À mille lignes**, la facture se saisit encore : les calculs de l'écran se font une fois par frappe, pas une fois par ligne, et une case ne
   se récrit que si elle change.
 - **Reste ouvert** : un fret écrit sur la facture de marchandises entre en charge, il ne se répartit pas sur ses articles (la fenêtre le
-  dit) ; pas de réduction par ligne ; une facture déjà enregistrée se complète à la main. Ce que l'importateur répondra (frais sans facture,
+  dit) ; pas de réduction par ligne. Ce que l'importateur répondra (frais sans facture,
   clé de répartition, facture à deux devises) décidera de la suite.
 
 Tests : `tests/moteur/lignes-achat-1390-442.test.ts`, `tests/web/lignes-achat-1390-442.test.ts`, `tests/moteur/classeurs-anciens-1390-443.test.ts`,
-`tests/web/classeurs-anciens-1390-443.test.ts`.
+`tests/web/classeurs-anciens-1390-443.test.ts`, `tests/web/achat-lignes-oubliees-1390-444.test.ts`.

@@ -22543,7 +22543,7 @@
             ${/* (1.387.68, ENTACHATS-16) Le montant du ticket vient en premier : c'est la seule chose qu'on lit sur un ticket de comptoir. */''}
             ${isDep && !clos && isNew ? `<div class="inline" id="b-ttc-zone"><label class="field" style="max-width:240px">Montant payé (TTC)<span class="ac-ttc-m"><input type="text" inputmode="decimal" data-montant id="b-ttc" class="num montant" placeholder="ce que dit le ticket" autocomplete="off"><span class="unite" id="b-ttc-dev">${h(cur)}</span></span></label>
               <span class="small muted" id="b-ttc-note">${h(noteTtcVide())}</span></div>` : ''}
-            ${clos || !isNew ? '' : `<div class="catalog-pick"><div id="b-cat" class="ac-ajout">${lfIc('loupe', 16)}${combo({ items: [], placeholder: 'Ajouter un article du catalogue, au coût d\'achat', search: 'Rechercher dans le catalogue…', add: '+ Nouvel article' })}<kbd>Ctrl L</kbd></div>
+            ${/* (1.390.444) Un achat enregistré qu'on modifie reçoit aussi ses lignes oubliées. */ clos || lecture ? '' : `<div class="catalog-pick"><div id="b-cat" class="ac-ajout">${lfIc('loupe', 16)}${combo({ items: [], placeholder: 'Ajouter un article du catalogue, au coût d\'achat', search: 'Rechercher dans le catalogue…', add: '+ Nouvel article' })}<kbd>Ctrl L</kbd></div>
               <button class="btn btn-sm" id="add-line">+ Ligne libre</button>${p.kind === 'acompte' ? '' : '<button type="button" class="btn btn-sm" id="b-importer-lignes">Importer des lignes…</button>'}${boutonScanner('b-scanner-achat', 'doigt-seul')}
               <span class="small muted" id="b-lignes-hint">${h(motsDePiece(p.kind).lignes)}</span></div>`}
             <div class="lignes-cadre"><table class="lines-edit buy-lines ac-grille"><thead><tr><th>Désignation</th><th class="r" style="width:62px">Qté</th><th class="r" style="width:92px">P.U. HT</th><th style="width:76px">TVA</th>
@@ -22809,11 +22809,10 @@
         const doute = ['qty', 'unitPrice', 'vatRate'].some(k => estMarque(i, k)), sousLigne = suivi(i);
         return `<button type="button" class="t-l" data-ac-l="${i}">${vide(l) ? '<b>Ce que tu as acheté</b><span class="m">à remplir</span><small>Touche pour écrire la ligne : la désignation, la quantité, le prix.</small>'
           : `<b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${l.unitPrice === '' ? 'prix à saisir' : C.money((tt.lines[i] || {}).ht || 0, null, dec)}</span><small>${dit}</small>${sousLigne ? `<small class="ok">${h(sousLigne)}</small>` : ''}${doute ? '<small class="warn-text">lu sur la pièce, à vérifier</small>' : ''}`}</button>`;
-      }).join('') + (fige || $('#add-line') ? '' : `<div class="t-ajout"><button type="button" class="btn" id="ac-tel-ajout">${lfIc('ajout', 15)}Ajouter une ligne</button></div>`);
+      }).join('');
       if (liste === listeEcrite) return;
       tl.innerHTML = liste; listeEcrite = liste;
       $$('[data-ac-l]', tl).forEach(b => { b.onclick = () => feuilleLigneAchat(Number(b.dataset.acL)); });
-      const aj = $('#ac-tel-ajout', tl); if (aj) aj.onclick = () => { p.lines.push(ligneVide()); drawLines(); feuilleLigneAchat(p.lines.length - 1); };
     }
     // La feuille d'une ligne d'achat, comme celle d'une facture (`feuilleLigne`) : elle travaille sur une COPIE, dessinée une
     // fois ; ce qu'on tape met à jour le total en place, et « Valider » seul la pose. `montre` : la case qu'un refus désigne.
