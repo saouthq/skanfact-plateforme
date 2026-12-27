@@ -9341,42 +9341,9 @@
     return mot ? mot[0] : '';
   }
 
-  // Le découpage d'un texte collé. Un guillemet n'OUVRE un champ protégé qu'en tête de champ (c'est
-  // ce qu'écrivent Excel et les CSV) : « Écran 24" » au milieu d'une désignation est un caractère,
-  // pas le début d'un champ qui avalerait tout le reste du fichier. Dans un vrai champ protégé, un
-  // guillemet est DOUBLÉ ; un guillemet seul qui n'est suivi ni d'un séparateur ni d'une fin de
-  // ligne (« "Premium" pack ») dit que ce n'en était pas un : le champ redevient du texte ordinaire,
-  // tel quel, sans aller chercher sa fermeture trois lignes plus bas. Un champ qui ne se referme
-  // jamais, pareil.
-  function decouperTableau(texte, sep) {
-    const s = String(texte == null ? '' : texte).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
-    const n = s.length;
-    const rows = [];
-    let ligne = [], i = 0;
-    const brut = () => { let j = i; while (j < n && s[j] !== '\n' && s[j] !== sep) j++; const c = s.slice(i, j); i = j; return c; };
-    while (i <= n) {
-      let champ;
-      if (s[i] === '"') {
-        let j = i + 1, buf = '', ferme = -1;
-        while (j < n) {
-          if (s[j] === '"') {
-            if (s[j + 1] === '"') { buf += '"'; j += 2; continue; }
-            const apres = s[j + 1];
-            if (apres === undefined || apres === '\n' || apres === sep) ferme = j;
-            break;
-          }
-          buf += s[j]; j++;
-        }
-        if (ferme >= 0) { champ = buf; i = ferme + 1; } else champ = brut();
-      } else champ = brut();
-      ligne.push(champ);
-      if (i >= n) { rows.push(ligne); break; }
-      if (s[i] === sep) { i++; if (i === n) { ligne.push(''); rows.push(ligne); break; } continue; }
-      rows.push(ligne); ligne = []; i++;
-      if (i === n) break;
-    }
-    return rows.filter(r => r.some(c => String(c).trim() !== ''));
-  }
+  // Le découpage d'un texte collé : celui du moteur comptable (`rangeesBrutes`), sans les rangées vides. `toutes` : avec elles, pour dire
+  // à quelle ligne du fichier se trouve la suivante.
+  const decouperTableau = (texte, sep, toutes) => Compta.rangeesBrutes(texte, sep).filter(r => toutes || r.some(c => c.trim() !== ''));
   // Le séparateur se DÉDUIT : une tabulation vient d'un tableur, et elle gagne toujours. Sinon, le
   // point-virgule (un CSV à la française) puis la virgule — à condition que la moitié au moins des
   // lignes aient le même nombre de colonnes que la première : une liste de noms collée d'une seule
@@ -9424,9 +9391,7 @@
   function tableauDArticles(articles, texte, noter) {
     const plier = plierTitre;
     // Chaque rangée garde son numéro dans le FICHIER (les lignes vides comprises) : c'est là qu'on la cherchera.
-    // (decouperTableau retire les lignes vides : une marque les y garde, retirée ici.)
-    const marque = String(texte || '').replace(/\r\n?/g, '\n').replace(/^[ \t;,]*$/gm, '\u0000');
-    const rangs = decouperTableau(marque, separateurTableau(texte)).map((r, k) => Object.assign(r.map(c => (c === '\u0000' ? '' : String(c == null ? '' : c)).trim()), { k })).filter(r => r.some(Boolean));
+    const rangs = decouperTableau(texte, separateurTableau(texte), true).map((r, k) => Object.assign(r.map(c => String(c).trim()), { k })).filter(r => r.some(Boolean));
     const parCode = new Map(articles.filter(c => plier(c.code)).map(c => [plier(c.code), c]));
     // (1.390.386, S4) Trois robes du même nom comptées 3, 4 et 5 donnaient 12 sur une seule, et rien sur les autres : un nom que
     // plusieurs articles portent n'en désigne aucun, il faut sa référence.
@@ -9598,7 +9563,8 @@
     const d = data || {};
     const co = company || d.company || {};
     const sep = separateurTableau(texte);
-    let brutes = decouperTableau(texte, sep).map(r => r.map(c => String(c == null ? '' : c)));
+    // (1.390.450) Chaque rangée garde son numéro dans le fichier : une ligne vide au milieu décalait « Ligne 12 » d'autant.
+    let brutes = decouperTableau(texte, sep, true).map((r, k) => Object.assign(r.map(String), { n: k + 1 })).filter(r => r.some(c => c.trim()));
     // Une ligne de TITRES : plus de la moitié de ses cases désignent une colonne connue. Un seul mot
     // reconnu dans une ligne de données (« Client Dupont », « Contact Pro SARL ») ne suffit pas à
     // la faire disparaître dans l'en-tête ; la case à cocher de l'écran tranche sinon. (1.390.386, S4) Ou deux titres exacts et
@@ -9665,15 +9631,17 @@
 
     const lire = (r, k) => {
       const c = champs.find(x => x.k === k);
-      const vals = colonnes.map((kk, i) => kk === k ? String(r[i] == null ? '' : r[i]).trim() : '').filter(Boolean);
+      // (1.390.450) Une case écrite sur plusieurs lignes n'en garde que là où la fiche en a (une adresse, une description).
+      const propre = v => { const t = String(v == null ? '' : v).trim(); return c && c.joint === '\n' ? t : t.replace(/\s*\n\s*/g, ' '); };
+      const vals = colonnes.map((kk, i) => kk === k ? propre(r[i]) : '').filter(Boolean);
       return c && c.nombre ? (vals[0] || '') : vals.join(c ? c.joint : ' ');
     };
     const assujetti = assujettiTVA(co);
     const vatDefaut = defaultVat(co);
     const existants = type === 'clients' ? (d.clients || []) : type === 'fournisseurs' ? (d.suppliers || []) : type === 'salaries' ? (d.employees || []) : (d.catalog || []);
     const vus = [];
-    const lignes = donnees.map((r, idx) => {
-      const n = idx + (entete ? 2 : 1) + sautees.length;
+    const lignes = donnees.map(r => {
+      const n = r.n;
       const extrait = r.map(c => String(c || '').trim()).filter(Boolean).slice(0, 3).join(', ');
       const ligne = { n, cellules: r, statut: 'nouveau', motifs: [], avert: [], complete: [], existant: null };
       const refus = m => { ligne.statut = 'refus'; ligne.motifs.push(`Ligne ${n}${extrait ? ` (${extrait})` : ''} : ${m}`); };

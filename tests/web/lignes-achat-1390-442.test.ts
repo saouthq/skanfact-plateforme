@@ -149,9 +149,12 @@ describe('1.390.442 : les lignes d\'une facture d\'achat depuis un tableur', () 
     await expect.poll(() => p.locator('#b-lines tr[data-i]').count()).toBe(120);
     expect([await catalogue(p), (await lignes(p)).every((l) => l[4] === 'charge')]).toEqual([0, true]);
     expect(await texte(p, '#ac-avant')).toContain('120 lignes hors du catalogue : elles n\'entrent pas en stock');
+    // Chaque ligne garde sa référence, devant son nom : l'article créé d'un clic la prend pour code.
+    expect((await lignes(p))[0]?.[0]).toBe('SR-1001Brakepad1');
     await p.locator('#ac-avant [data-avant=articles]').click();
     await expect.poll(toast).toContain('120 articles créés, suivis en stock');
     expect([await catalogue(p), (await lignes(p)).every((l) => l[4] === 'stock')]).toEqual([120, true]);
+    expect(await p.evaluate(() => { const c = (window as unknown as { __data: { catalog: Obj[] } }).__data.catalog[1]; return [c?.code, c?.label]; })).toEqual(['SR-1002', 'Brake pad 2']);
     expect(await texte(p, '#ac-avant')).not.toContain('hors du catalogue');
     await p.locator('#toast-undo').click();
     await expect.poll(() => catalogue(p)).toBe(0);
@@ -171,7 +174,7 @@ describe('1.390.442 : les lignes d\'une facture d\'achat depuis un tableur', () 
     expect(await p.locator('#la-creer').count()).toBe(0);
     await photo('role-sans-catalogue');
     await p.locator('#la-ok').click();
-    await expect.poll(async () => (await lignes(p)).map((l) => [l[0], l[4]])).toEqual([['Plaquettedefreinavant', 'stock'], ['Disque', 'charge'], ['Étrier', 'charge']]);
+    await expect.poll(async () => (await lignes(p)).map((l) => [l[0], l[4]])).toEqual([['Plaquettedefreinavant', 'stock'], ['SR-7Disque', 'charge'], ['SR-8Étrier', 'charge']]);
     expect(await catalogue(p)).toBe(1);
     expect(await p.locator('[data-creer-tout], [data-avant=articles]').count()).toBe(0);
     expect(erreurs).toEqual([]);

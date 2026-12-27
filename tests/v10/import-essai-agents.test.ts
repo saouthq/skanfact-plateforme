@@ -23,6 +23,16 @@ const societe = { currency: 'DT', regimeTva: 'reel' };
 const vide = (): Donnees => ({ clients: [], suppliers: [], catalog: [], company: societe });
 
 describe('l\'import d\'un tableur, tel que les agents d\'essai l\'ont joué', () => {
+  // (1.390.450) « Brake pad », une ligne vide, « front » dans la même case : la désignation se collait dans sa case (« padfront »).
+  it('une case écrite sur plusieurs lignes tient en une désignation, l\'adresse garde les siennes, et « Ligne 5 » est la ligne 5 du fichier', () => {
+    const p = C.planImport('catalogue', 'Désignation;Prix HT;Description\n"Plaquette\n\navant";12,500;"Jeu de 4\nAcier"\n;;\n\n"Filtre";x;', vide(), societe);
+    expect(p.lignes.map((l) => l.n)).toEqual([2, 5]);
+    expect(p.lignes[0]?.objet).toMatchObject({ label: 'Plaquette avant', unitPrice: 12.5, description: 'Jeu de 4\nAcier' });
+    expect(p.lignes[1]?.motifs[0]).toMatch(/^Ligne 5 \(Filtre, x\) : /);
+    const c = C.planImport('clients', 'Nom;Adresse\n"Atelier\nHedi";"12 rue des Oliviers\n2080 Ariana"', vide(), societe);
+    expect(c.lignes[0]?.objet).toMatchObject({ name: 'Atelier Hedi', address: '12 rue des Oliviers\n2080 Ariana' });
+  });
+
   it('l\'export d\'un ancien logiciel : la ligne de titre est laissée de côté, les colonnes se lisent à leurs titres', () => {
     const texte = [
       'EXPORT GESTCOM 2019 - Quincaillerie - le 08/12/2026',

@@ -687,6 +687,8 @@ fichier se dépose aussi sur « Comment arrive cette pièce ? ».
 - **Les articles** : reconnus à la référence, sinon au nom (un nom que deux articles portent n'en désigne aucun). Les autres se créent d'un
   coup, suivis en stock ou non, avec leur coût en dinars ; leur prix de vente reste à donner. Un rôle qui ne tient pas le catalogue
   (le comptable interne) importe ses lignes sans créer d'article, et l'écran dit qui peut les ajouter.
+  (1.390.450) Une ligne entrée sans article garde sa référence, écrite devant son nom (« SR-7 Disque ») : l'article créé ensuite la prend pour
+  code. Des références qui se suivent (0012, 0013) restent des références ; 1, 2, 3 sont des numéros de ligne.
 - **Des lignes déjà là, sans article** (tapées, ou lues par l'IA sur un PDF) : « Créer les articles » les crée d'un coup (à partir de trois
   lignes sur une facture de marchandises, de quatre dans « Avant d'enregistrer »).
 - **Les frais d'approche** d'un achat de plus de six articles se lisent en tableau : payé, frais, revient à, par unité.

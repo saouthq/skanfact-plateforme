@@ -100,8 +100,7 @@
 
   // Le tableau, rangée par rangée, chacune avec son numéro dans le FICHIER : une ligne vide y reste, c'est là qu'on ira la relire.
   function rangees(texte) {
-    const marque = String(texte || '').replace(/\r\n?/g, '\n').replace(/^[ \t;,]*$/gm, '\u0000');
-    return C.decouperTableau(marque, C.separateurTableau(texte)).map((r, k) => ({ n: k + 1, c: r.map(x => (x === '\u0000' ? '' : texteDe(x))) })).filter(r => r.c.some(Boolean));
+    return C.decouperTableau(texte, C.separateurTableau(texte), true).map((r, k) => ({ n: k + 1, c: r.map(texteDe) })).filter(r => r.c.some(Boolean));
   }
 
   // La rangée des titres : celle, parmi les soixante premières (l'en-tête d'un fournisseur en prend quinze), qui nomme le plus de colonnes, dont ce qu'on
@@ -192,8 +191,9 @@
         cand.push({ k, i, rang: rang + (dv.length ? (dv.includes(cur) ? 1 : -1) : 0) });
       }));
       const chiffree = i => { const v = corps.map(r => r.c[i]).filter(Boolean); return v.length > 0 && v.filter(x => /^\d+([.,]\d+)?$/.test(x)).length / v.length > 0.8; };
-      // « Unit » qui porte « PCS » est une unité ; qui porte 12.50, un prix. « Item » qui porte 1, 2, 3 n'est ni un nom ni une référence.
-      const rangs = i => { const v = corps.map(r => r.c[i]).filter(x => /^\d{1,4}$/.test(x)).map(Number); return v.length > 1 && v.every((x, j) => !j || x === v[j - 1] + 1); };
+      // « Unit » qui porte « PCS » est une unité ; qui porte 12.50, un prix. « Item » qui porte 1, 2, 3 (ou 26, 27, 28 : la suite d'une page) n'est
+      // ni un nom ni une référence ; des références qui se suivent (0012, 0013 ; 1201, 1202) en restent (1.390.450).
+      const rangs = i => { const t = corps.map(r => r.c[i]).filter(x => /^\d{1,4}$/.test(x)), v = t.map(Number); return v.length > 1 && v.every((x, j) => !j || x === v[j - 1] + 1) && (v[0] <= 1 || (v[0] < 100 && t[0][0] !== '0' && !/\b(refs?|references?|codes?|sku)\b/.test(plat(titres[i])))); };
       cand = cand.filter(x => x.k === 'unit' ? !chiffree(x.i) : ['qty', 'prix'].includes(x.k) && x.rang <= 1 && lus[x.i].some(([k]) => k === 'unit') ? chiffree(x.i)
         : x.k === 'label' ? !chiffree(x.i) : x.k === 'code' ? !rangs(x.i) : true);
       const pris = new Set(), meilleur = k => { const l = cand.filter(x => x.k === k && !pris.has(x.i)).sort((a, b) => b.rang - a.rang || a.i - b.i)[0]; if (l) { champs[l.i] = k; pris.add(l.i); } };
@@ -315,7 +315,10 @@
     });
     const lignes = p.lignes.map(l => {
       const it = l.article || ids.get(l.neuf) || null;
-      return { label: it ? it.label : l.label, qty: l.qty, unit: l.unit || (it && it.unit) || '', unitPrice: l.prix, vatRate: taux(it, l), ...(it ? { itemId: it.id } : {}),
+      // (1.390.450) Une ligne sans article garde sa référence, écrite devant son nom comme sur une facture lue (`refDeLigne`) : elle se perdait, et
+      // les articles créés ensuite d'un clic n'avaient pas de code.
+      const seul = l.code && !C.plier(l.label).includes(C.plier(l.code)) ? `${l.code} ${l.label}` : l.label;
+      return { label: it ? it.label : seul, qty: l.qty, unit: l.unit || (it && it.unit) || '', unitPrice: l.prix, vatRate: taux(it, l), ...(it ? { itemId: it.id } : l.code ? { ref: l.code } : {}),
         destination: it && it.tracked ? 'stock' : 'charge', deductible: true };
     });
     return { articles, lignes };

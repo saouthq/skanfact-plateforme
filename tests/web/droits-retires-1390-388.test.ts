@@ -18,6 +18,13 @@ describe('1.390.388 : un rôle retiré pendant que la page est ouverte', () => {
     return { ...e, dorra, roles };
   };
   const toute = async (p: Page) => net(await p.locator('body').innerText());
+  const relireLaPage = (p: Page) => p.evaluate(() => (window as unknown as { __relireQuestions: () => Promise<void> }).__relireQuestions()).catch(() => undefined);
+  // Une page qui enregistre ou qui se relit déjà ne se double pas : on redemande jusqu'à ce qu'elle ait vraiment relu.
+  const relireVraiment = async (p: Page) => {
+    let relues = 0;
+    p.on('response', (r) => { if (r.url().includes('/dossier-v10?depuis=')) void r.finished().then(() => { relues++; }); });
+    await expect.poll(async () => { await relireLaPage(p); return relues; }, { timeout: 30_000 }).toBeGreaterThan(0);
+  };
   // Combien de fois la page s'est chargée : un rechargement se compte, il ne se devine pas.
   const compter = (p: Page) => { let n = 0; p.on('load', () => { n += 1; }); return () => n; };
 
@@ -53,17 +60,14 @@ describe('1.390.388 : un rôle retiré pendant que la page est ouverte', () => {
     const { p, vue } = await a.ouvrir(dorra.jeton, ent, '#/salarie/s1');
     await expect.poll(vue, { timeout: 15_000 }).toContain('Karim Zouari');
     const chargements = compter(p);
-    const relire = () => p.evaluate(() => (window as unknown as { __relireQuestions: () => Promise<void> }).__relireQuestions()).catch(() => undefined);
+    const relire = () => relireLaPage(p);
     await roles(['paie', 'commercial', 'magasinier']);
-    const relue = p.waitForResponse((r) => r.url().includes('/dossier-v10?depuis='));
-    await relire();
-    await (await relue).finished();
+    await relireVraiment(p);
     await p.waitForTimeout(300);
     expect(chargements()).toBe(0);
     expect(await vue()).toContain('Karim Zouari');
     await roles(['commercial']);
-    await relire();
-    await expect.poll(async () => net(await p.locator('#droits-changes').innerText().catch(() => '')), { timeout: 20_000 }).toContain('Tes droits dans cette entreprise ont changé.');
+    await expect.poll(async () => { await relire(); return net(await p.locator('#droits-changes').innerText().catch(() => '')); }, { timeout: 20_000, interval: 500 }).toContain('Tes droits dans cette entreprise ont changé.');
     expect(chargements()).toBe(1);
     expect(await toute(p)).not.toContain('Karim Zouari');
   }, 120_000);
@@ -78,14 +82,13 @@ describe('1.390.388 : un rôle retiré pendant que la page est ouverte', () => {
     const { p, photo, aller } = await a.ouvrir(dorra.jeton, ent, '#/doc/d1');
     await p.locator('[data-k=unitPrice]').first().waitFor({ timeout: 15_000 });
     const chargements = compter(p);
-    const relire = () => p.evaluate(() => (window as unknown as { __relireQuestions: () => Promise<void> }).__relireQuestions()).catch(() => undefined);
+    const relire = () => relireLaPage(p);
     await p.locator('[data-k=unitPrice]').first().fill('25');
     await p.locator('[data-k=unitPrice]').first().press('Tab');
     // Youssef lui retire le stock pendant qu'elle change le prix.
     await roles(['commercial']);
-    await relire();
     const bandeau = p.locator('#droits-a-jour');
-    await expect.poll(async () => net(await bandeau.innerText().catch(() => '')), { timeout: 20_000 })
+    await expect.poll(async () => { await relire(); return net(await bandeau.innerText().catch(() => '')); }, { timeout: 20_000, interval: 500 })
       .toBe('Tes droits dans cette entreprise ont changé. Enregistre ce que tu as commencé, puis mets la page à jour : elle montrera ce que ton rôle permet. Mettre à jour');
     await relire();
     await p.waitForTimeout(300);
@@ -110,13 +113,7 @@ describe('1.390.388 : un rôle retiré pendant que la page est ouverte', () => {
     await expect.poll(vue, { timeout: 15_000 }).toContain('Karim Zouari');
     const chargements = compter(p);
     await roles(['administrateur']);
-    // Une relecture déjà en route ne se double pas : on redemande jusqu'à ce que la page ait vraiment relu.
-    let relues = 0;
-    p.on('response', (r) => { if (r.url().includes('/dossier-v10?depuis=')) void r.finished().then(() => { relues++; }); });
-    await expect.poll(async () => {
-      await p.evaluate(() => (window as unknown as { __relireQuestions: () => Promise<void> }).__relireQuestions()).catch(() => undefined);
-      return relues;
-    }, { timeout: 30_000 }).toBeGreaterThan(0);
+    await relireVraiment(p);
     await p.waitForTimeout(500);
     expect(chargements()).toBe(0);
     expect(await p.locator('#droits-a-jour').count()).toBe(0);
@@ -127,7 +124,7 @@ describe('1.390.388 : un rôle retiré pendant que la page est ouverte', () => {
     const { ent, dorra } = await entree();
     const { p, vue } = await a.ouvrir(dorra.jeton, ent, '#/salarie/s1');
     await expect.poll(vue, { timeout: 15_000 }).toContain('Karim Zouari');
-    const relire = () => p.evaluate(() => (window as unknown as { __relireQuestions: () => Promise<void> }).__relireQuestions()).catch(() => undefined);
+    const relire = () => relireLaPage(p);
     await p.route('**/v1/entreprises/**', (r) => r.abort('internetdisconnected'));
     await relire();
     await p.waitForTimeout(500);

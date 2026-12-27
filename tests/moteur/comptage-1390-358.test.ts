@@ -13,6 +13,13 @@ const data = { catalog: [
 ], purchases: [], documents: [], stockAdjustments: [], receptions: [] };
 
 describe('(1.390.358) importer un comptage', () => {
+  // (1.390.450) Un nom écrit sur deux lignes dans sa case, une ligne vide entre les deux : c'est le même article.
+  it('une case sur plusieurs lignes se lit comme une seule ; les numéros restent ceux du fichier', () => {
+    const r = C.comptageDepuisTableau(data, 'Désignation;Compté\n"Disjoncteur\n\n16 A";88\n\n;;\n"Ampoule\n\nLED";4');
+    expect(r.comptes).toEqual({ dj16: 88 });
+    expect(r.nonReconnus.map(x => x.ligne)).toEqual([5]);
+  });
+
   it('par référence, puis par nom sans accents ; deux rayons s\'additionnent ; l\'inconnu et l\'illisible se disent', () => {
     const texte = [
       'Inventaire du 31/12 — Quincaillerie Mokhtar', '',

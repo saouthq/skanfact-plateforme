@@ -177,7 +177,7 @@
     balanceDepuisCsv, ouvertureDepuisBalance, repriseDepuisBalance, detailParTiers, planDepuisRangees, poserPlanCabinet, cumulAvantMission, rolesDepuisPlan, ROLES_DU_DOSSIER, compteDuDossier, lecteurDuRole, comptesFaceAFace, ecritureDeReclassement, estAuPlan, nommerSousCompte, comptesDeLEcriture,
     // La saisie (9.3.0)
     premierDuMoisSuivant, ajouterMoisIso, sansAccents, soldeDeLignes, comptesQuiCorrespondent, comptesProposables, MOTS_COURANTS, motsCourantsDe,
-    modifierEcriture, supprimerEcriture, analyserImportEcritures, lireFichierTexte, texteDeClasseur, rangeesDeTexte, separateurCsv, validerLot, extourner, chercherEcritures, ceQuePorte,
+    modifierEcriture, supprimerEcriture, analyserImportEcritures, lireFichierTexte, texteDeClasseur, rangeesDeTexte, rangeesBrutes, separateurCsv, validerLot, extourner, chercherEcritures, ceQuePorte,
     guideValide, ecritureDepuisGuide, occurrencesAGenerer,
     // La banque (9.5.0)
     RELEVE_JOURS, AGING_BUCKETS,

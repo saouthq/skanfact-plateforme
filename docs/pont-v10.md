@@ -208,6 +208,10 @@ se lit sur le poste, rien ne part au serveur, aucune bibliothèque.
 - **Comment** : chaque format se traduit en ce que contient un `.xlsx` (`enXlsx`), puis le lecteur de toujours (`lireFichierTexte`,
   `texteDeClasseur`) fait le reste. Une date, un pourcentage, une feuille cachée donnent donc la même chose d'un format à l'autre : le même
   classeur enregistré en trois formats rend le même texte, au caractère près.
+- **Les cases** (1.390.450, `rangeesBrutes`, le seul découpage) : un guillemet ne protège une case qu'en tête (« TUYAU 1/2" » est un
+  libellé) ; une case sur plusieurs lignes tient en une, sauf une adresse, une description ou des notes ; « Ligne 12 » est toujours la
+  ligne 12 du tableur, lignes vides comprises ; « _x000D_ » se lit comme le retour à la ligne qu'il code, et « ="00123" » comme 00123. Le serveur retire d'un texte
+  reçu le caractère nul, que la base refuse.
 - **Une page web ne s'exécute pas** : elle se lit sans être posée à l'écran, ses scripts ne tournent pas, ses images ne s'appellent pas.
 - **Bornes** : 20 Mo par entrée et 60 Mo par classeur une fois décompressé, un million de cellules ; une chaîne de secteurs qui boucle s'arrête.
 - **Refusés, avec le geste qui marche** : un classeur protégé par un mot de passe, un Excel d'avant 1997, un « Excel 2003 XML », une page web

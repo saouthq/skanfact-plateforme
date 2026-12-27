@@ -8,7 +8,7 @@ type Ligne = { n: number; code: string; label: string; qty: number; unit: string
 type Cote = { ligne: number; texte: string; motif: string };
 type Plan = { lignes: Ligne[]; cote: Cote[]; refus: Cote[]; totaux: { ligne: number; texte: string; montant: number | null }[]; champs: string[]; titres: string[]; ignorees: string[]; forme: string;
   devise: string; cur: string; deviseConnue: boolean; ecarts: Ligne[]; parPrix: number; parTotaux: number; selon: string; total: number; neufs: { label: string; code: string; codePris: string }[]; sansPrix: number; annonce: { montant: number } | null; ligneTitres: number };
-type LigneAchat = { label: string; qty: number; unit: string; unitPrice: number | ''; vatRate: number; itemId?: string; destination: string };
+type LigneAchat = { ref?: string; label: string; qty: number; unit: string; unitPrice: number | ''; vatRate: number; itemId?: string; destination: string };
 const L = ecranDeLaPlateforme('lignes-achat.js') as { plan: (t: string, d: Obj, p: Obj, c: Obj, o?: Obj) => Plan;
   construire: (p: Plan, piece: Obj, c: Obj, s: Obj | null, creer: string) => { articles: Obj[]; lignes: LigneAchat[] }; lireNombre: (v: unknown, f: string) => { n: number | null; reste: string };
   meilleureFeuille: (t: string[], d: Obj, p: Obj, c: Obj) => number;
@@ -43,6 +43,17 @@ describe('lire la facture d\'un fournisseur', () => {
     expect(w.articles[0]).toMatchObject({ label: 'Brake pad set type 1', code: 'SR-1001', tracked: true, unitCost: 3.72, vatRate: 19, unitPrice: 0, initialQty: 0 });
     expect(w.lignes[0]).toMatchObject({ label: 'Brake pad set type 1', qty: 48, unitPrice: 1.2, vatRate: 0, destination: 'stock', itemId: w.articles[0]?.id });
     expect(total(w.lignes, 'USD')).toBe(somme);
+  });
+
+  // (1.390.450) Une case de tableur sur plusieurs lignes (« Brake pad », une ligne vide, « front ») : une seule désignation, propre, et
+  // le numéro de ligne reste celui du tableur, lignes vides comprises.
+  it('une case sur plusieurs lignes, même avec une ligne vide, fait une désignation d\'une ligne ; les numéros restent ceux du tableur', () => {
+    const t = 'Item No.\t"Description\n(EN)"\tQTY\tU/Price\tAmount\nA1\t"Brake pad\n\nfront, 24"" set"\t10\t2\t20\n\n\t\t\t\t\nA2\t"Oil filter\n\t\nModel X"\t5\t4\t20\nTOTAL\t\t15\t\t40';
+    for (const texte of [t, t.replace(/\n/g, '\r\n')]) {
+      const p = L.plan(texte, vide, USD, CO);
+      expect(p.lignes.map(l => [l.n, l.code, l.label, l.qty, l.prix])).toEqual([[2, 'A1', 'Brake pad front, 24" set', 10, 2], [5, 'A2', 'Oil filter Model X', 5, 4]]);
+      expect([p.titres[1], p.totaux[0]?.ligne, p.refus, p.cote]).toEqual(['Description (EN)', 6, [], []]);
+    }
   });
 
   it('un prix à quatre décimales reste entier, et un prix affiché arrondi laisse la place au montant quand le total du fichier le dit', () => {
@@ -159,6 +170,16 @@ describe('les articles', () => {
     expect([non.articles, non.lignes[3]?.itemId, non.lignes[0]?.itemId]).toEqual([[], undefined, 'a']);
   });
 
+  it('une ligne sans article garde sa référence, et l\'article créé ensuite la prend', () => {
+    const p = L.plan(tsv([['Ref', 'Désignation', 'Qté', 'Prix'], ['SR-7', 'Pompe à eau', 2, 10], ['SR-8', 'SR-8 Vanne', 1, 8], ['SR-9', '', 1, 5], ['', 'Joint torique', 4, 1]]), vide, USD, CO);
+    const { lignes } = L.construire(p, USD, CO, CHINE, 'non');
+    expect(lignes.map((l) => [l.label, l.ref])).toEqual([['SR-7 Pompe à eau', 'SR-7'], ['SR-8 Vanne', 'SR-8'], ['SR-9', 'SR-9'], ['Joint torique', undefined]]);
+    const r = L.articlesDesLignes(lignes, [0, 1, 2, 3], USD, vide, CO, CHINE);
+    expect(r.articles.map((a) => [a.code, a.label])).toEqual([['SR-7', 'Pompe à eau'], ['SR-8', 'Vanne'], ['SR-9', 'SR-9'], ['', 'Joint torique']]);
+    // Avec l'article, c'est lui qui porte la référence : la ligne n'en répète rien.
+    expect(L.construire(p, USD, CO, CHINE, 'stock').lignes.map((l) => [l.label, l.ref])).toEqual([['Pompe à eau', undefined], ['SR-8 Vanne', undefined], ['SR-9', undefined], ['Joint torique', undefined]]);
+  });
+
   it('la même référence pour trois couleurs fait trois articles, et la première garde la référence', () => {
     const p = L.plan(tsv([['Model', 'Item', 'Color', 'Qty', 'Price'], ['X9', 'Chair', 'Black', 5, 10], ['X9', 'Chair', 'White', 5, 10], ['X9', 'Chair', 'Black', 2, 10]]), vide, USD, CO);
     expect(p.lignes.map(l => l.label)).toEqual(['Chair Black', 'Chair White', 'Chair Black']);
@@ -172,6 +193,15 @@ describe('les articles', () => {
     expect(L.construire(p, USD, CO, CHINE, 'sans').lignes.map(l => l.vatRate)).toEqual([0, 0, 0]);
     // Une fiche sans devise (la plupart, au premier achat) : c'est la pièce, en dollars, qui dit qu'il est à l'étranger.
     expect(L.construire(p, USD, CO, { id: 'y', name: 'Ningbo' }, 'sans').lignes.map(l => l.vatRate)).toEqual([0, 0, 0]);
+  });
+
+  it('des références qui se suivent restent des références ; un numéro de ligne n\'en est pas une', () => {
+    const lue = (titre: string, refs: string[]) => L.plan(tsv([[titre, 'Description', 'QTY', 'U/Price(USD)'], ...refs.map((r, i) => [r, `Pump ${'abc'[i]}`, 24 + 5 * i, 3])]), vide, USD, CO).lignes.map((l) => l.code);
+    expect(lue('Référence', ['0012', '0013', '0014'])).toEqual(['0012', '0013', '0014']);
+    expect(lue('Item No.', ['1201', '1202', '1203'])).toEqual(['1201', '1202', '1203']);
+    expect(lue('Code', ['41', '42', '43'])).toEqual(['41', '42', '43']);
+    // « 1, 2, 3 », même écrits « 001 », et la suite d'une page (« 26, 27 ») sous un titre qui ne dit pas « référence ».
+    for (const [titre, refs] of [['Item No.', ['1', '2', '3']], ['Référence', ['001', '002', '003']], ['Item No.', ['26', '27', '28']]] as [string, string[]][]) expect(lue(titre, refs)).toEqual(['', '', '']);
   });
 
   it('un classeur à plusieurs feuilles : celle qui porte les prix, jamais la liste de colisage', () => {

@@ -163,6 +163,13 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
   const app = Fastify(reglages);
   const limiteur = options.limiteur ?? new Limiteur();
   const limiteurPublic = options.limiteurPublic ?? new Limiteur(LIMITES_PAR_ADRESSE);
+  // (1.390.450) Le caractère nul n'a pas de sens dans un texte et la base le refuse : une désignation copiée d'un tableur qui
+  // en portait un faisait échouer tout l'enregistrement. Il se retire à l'entrée ; « \\u0000 » écrit en toutes lettres reste.
+  const lireJson = app.getDefaultJsonParser('error', 'error');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (requete, corps, fini) => {
+    const texte = String(corps);
+    lireJson(requete, texte.includes('\\u0000') ? texte.replace(/\\(?:u0000|[^])/g, (x) => (x === '\\u0000' ? '' : x)) : texte, fini);
+  });
   // Un entier de 64 bits (un rang, un compteur) sort en texte : un nombre JSON au-delà de 2^53
   // perdrait ses derniers chiffres chez celui qui le lit. L'argent, lui, sort toujours en texte
   // décimal (versTexte), jamais en unités brutes.

@@ -288,34 +288,50 @@
     return s;   // ce qu'on ne sait pas lire reste tel quel : l'écran le montrera, on ne l'invente pas
   }
 
-  // Le découpage, caractère par caractère : guillemets doublés, séparateur à l'intérieur d'un champ
-  // entre guillemets, fins de ligne Windows. Le BOM que les tableurs posent en tête est retiré —
-  // sans ça, la PREMIÈRE colonne ne s'associe jamais, et c'est justement « N° » ou « Date ».
-  function lignesCsv(texte, sep) {
-    const s = String(texte || '').replace(/^﻿/, '');
-    const rows = [];
-    // `ligne.no` : le numéro de la ligne PHYSIQUE où la rangée commence (1 = l'entête). Il survit au
-    // retrait des lignes vides et aux champs sur plusieurs lignes — c'est celui du tableur.
-    let ligne = [], champ = '', i = 0, guill = false, no = 1;
-    ligne.no = no;
-    while (i < s.length) {
-      const c = s[i];
-      if (guill) {
-        if (c === '"') {
-          if (s[i + 1] === '"') { champ += '"'; i += 2; continue; }
-          guill = false; i++; continue;
+  // Le découpage d'un texte de tableur, le seul pour les deux applications (1.390.450 : le Cabinet avait le sien, et « TUYAU 1/2" » dans
+  // un libellé y avalait les lignes suivantes jusqu'au guillemet d'après). Un guillemet n'OUVRE une case protégée qu'en tête de case (c'est
+  // ce qu'écrivent Excel et les CSV) : « Écran 24" » au milieu d'une désignation est un caractère. Dans une vraie case protégée, un
+  // guillemet est DOUBLÉ ; un guillemet seul que ne suit ni un séparateur ni une fin de ligne (« "Premium" pack ») dit que ce n'en était
+  // pas une : la case redevient du texte ordinaire, tel quel, sans aller chercher sa fermeture trois lignes plus bas. Une case qui ne se
+  // referme jamais, pareil. Chaque rangée porte son numéro dans le tableur (`no`, 1 = l'entête), les vides comprises : une case écrite sur
+  // plusieurs lignes n'en fait qu'une. Le BOM que les tableurs posent en tête est retiré : sans ça, la PREMIÈRE colonne ne s'associe
+  // jamais, et c'est justement « N° » ou « Date ». « ="00123" » est la façon qu'ont des banques et des catalogues d'empêcher Excel de
+  // manger les zéros d'un numéro : la case est ce que les guillemets entourent.
+  function rangeesBrutes(texte, sep) {
+    const s = String(texte == null ? '' : texte).replace(/^\ufeff/, '').replace(/\r\n?/g, '\n'), n = s.length, rows = [];
+    let ligne = [], i = 0;
+    const blancs = j => { while (j < n && s[j] !== sep && (s[j] === ' ' || s[j] === '\t')) j++; return j; };
+    const brut = () => { let j = i; while (j < n && s[j] !== '\n' && s[j] !== sep) j++; const c = s.slice(i, j); i = j; return c; };
+    const finir = () => { ligne.no = rows.length + 1; rows.push(ligne); ligne = []; };
+    while (i <= n) {
+      let champ;
+      const d = blancs(i);
+      if (s[d] === '"') {
+        let j = d + 1, buf = '', ferme = -1;
+        while (j < n) {
+          if (s[j] === '"') {
+            if (s[j + 1] === '"') { buf += '"'; j += 2; continue; }
+            const k = blancs(j + 1);
+            if (k >= n || s[k] === '\n' || s[k] === sep) ferme = k;
+            break;
+          }
+          buf += s[j]; j++;
         }
-        if (c === '\n') no++;
-        champ += c; i++; continue;
-      }
-      if (c === '"') { guill = true; i++; continue; }
-      if (c === sep) { ligne.push(champ); champ = ''; i++; continue; }
-      if (c === '\r') { i++; continue; }
-      if (c === '\n') { ligne.push(champ); rows.push(ligne); no++; ligne = []; ligne.no = no; champ = ''; i++; continue; }
-      champ += c; i++;
+        if (ferme >= 0) { champ = buf; i = ferme; } else champ = brut();
+      } else champ = brut();
+      ligne.push(champ.includes('="') ? champ.replace(/^\s*="([^"]*)"\s*$/, '$1') : champ);
+      if (i >= n) { finir(); break; }
+      if (s[i] === sep) { i++; if (i === n) { ligne.push(''); finir(); break; } continue; }
+      finir(); i++;
+      if (i === n) break;
     }
-    if (champ !== '' || ligne.length) { ligne.push(champ); rows.push(ligne); }
-    return rows.filter(r => r.length > 1 || txt(r[0]) !== '');
+    return rows;
+  }
+  // Les rangées écrites, chaque case d'un trait : un libellé tient sur une ligne (« VIREMENT », « SOTUVER » : « VIREMENT SOTUVER »).
+  function lignesCsv(texte, sep) {
+    const rows = rangeesBrutes(texte, sep).filter(r => r.length > 1 || txt(r[0]) !== '');
+    rows.forEach(r => r.forEach((c, i) => { if (c.includes('\n')) r[i] = c.replace(/\s*\n\s*/g, ' '); }));
+    return rows;
   }
 
   // 10.14.1 (IMP-01) — le séparateur se DÉDUIT des premières lignes, pas de la première seule. Un
@@ -440,11 +456,14 @@
     if (e[0] === '#') return String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)));
     return XML_ENTITES[e.toLowerCase()] || m;
   });
+  // (1.390.450) Un texte de cellule écrit ses caractères de contrôle « _x000D_ » (un retour à la ligne venu d'un autre logiciel), et le
+  // souligné qui les imiterait « _x005F_ » : la désignation « Brake pad_x000D_ » se lisait telle quelle.
+  const texteCellule = s => xmlTexte(s).replace(/_x00(0[0-9a-f]|1[0-9a-f]|5f)_/gi, (_, x) => (/^5f$/i.test(x) ? '_' : /^0[9ad]$/i.test(x) ? String.fromCharCode(parseInt(x, 16)) : ''));
   // Le texte d'un `<si>` ou d'un `<is>` : toutes ses `<t>`, sauf la phonétique (`<rPh>`).
   const texteXml = frag => {
     const sans = String(frag || '').replace(/<rPh\b[\s\S]*?<\/rPh>/g, '');
     let out = ''; const re = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g; let m;
-    while ((m = re.exec(sans))) out += xmlTexte(m[1]);
+    while ((m = re.exec(sans))) out += texteCellule(m[1]);
     return out;
   };
   const DATES_INTEGREES = new Set([14, 15, 16, 17, 22, 27, 28, 29, 30, 31, 34, 35, 36, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58]);
@@ -523,7 +542,7 @@
         let val = '';
         if (t === 's') val = partages[Number(v)] || '';
         else if (t === 'inlineStr') val = texteXml(corps);
-        else if (t === 'str' || t === 'e') val = xmlTexte(v || '');
+        else if (t === 'str' || t === 'e') val = texteCellule(v || '');
         else if (t === 'b') val = v === '1' ? 'VRAI' : v === '0' ? 'FAUX' : '';
         else if (v != null && v !== '') {
           const n = Number(v);

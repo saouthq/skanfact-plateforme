@@ -104,7 +104,9 @@ describe('un classeur d\'un autre format se lit comme un .xlsx', () => {
       + `<table:table-row table:number-rows-repeated="1048000"><table:table-cell table:number-columns-repeated="1024"/></table:table-row></table:table></office:document-content>`;
     const r = await lire(new Uint8Array(zip({ 'content.xml': page })), 'clients.ods');
     expect(r.feuilles).toEqual(['L\'été']);
-    expect(placees(r.texte)).toEqual([['Réf  & nom'], ['7.5', '7.5', '', '', '', '26/12/2026'], ['7.5', '7.5', '', '', '', '26/12/2026'], ['deux\nlignes']]);
+    expect(placees(r.texte)).toEqual([['Réf  & nom'], ['7.5', '7.5', '', '', '', '26/12/2026'], ['7.5', '7.5', '', '', '', '26/12/2026'], ['deux lignes']]);
+    // Les deux paragraphes tiennent sur une ligne dans un libellé ; une adresse, une description les garde.
+    expect(r.texte).toContain('"deux\nlignes"');
   });
 
   it('un mot de passe, un Excel d\'avant 1997, un fichier abîmé, un XML : chacun se refuse avec le geste qui marche', async () => {

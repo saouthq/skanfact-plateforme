@@ -92,6 +92,16 @@ describe('chaque route déclare son geste (03 D2)', () => {
     expect(r.corps.champ).toBe('email');
   });
 
+  // (1.390.450) La base refuse le caractère nul : une seule désignation copiée d'un tableur faisait échouer tout l'enregistrement.
+  it('un caractère nul dans un texte se retire à l\'entrée ; écrit en toutes lettres, il reste', async () => {
+    const { jeton } = await personne('nul');
+    await mettreLeCode(jeton);
+    const r = await appeler('POST', '/entreprises', jeton, { raisonSociale: 'Atelier\u0000 du \\u0000 port' });
+    expect(r.statut).toBe(201);
+    const { rows } = await admin.query<{ raison_sociale: string }>('select raison_sociale from socle.entreprise where id = $1', [r.corps.id]);
+    expect(rows[0]?.raison_sociale).toBe('Atelier du \\u0000 port');
+  });
+
   it('un JSON cassé, une adresse qui ne mène à rien, un corps trop gros : un refus en français, jamais la phrase de la bibliothèque (BACK-8)', async () => {
     const brut = async (method: 'POST' | 'PATCH', url: string, payload: string) => {
       const r = await app.inject({ method, url: VERSION + url, headers: { 'content-type': 'application/json' }, payload });
