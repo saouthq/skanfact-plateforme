@@ -23,7 +23,7 @@ describe('les relances qui attendent (1.390.454)', () => {
   it('une facture relancée ou reportée ne demande plus d\'envoyer sa relance, et ce qui a été dit se lit en quelques lignes', async () => {
     const e = await entree();
     const { p, erreurs, photo } = await a.ouvrir(e.moi.jeton, e.ent, '#/relances', { viewport: { width: 1440, height: 1100 } });
-    for (const [width, lignes] of [[1440, 4], [1280, 5], [1024, 5], [820, 5], [768, 5]] as const) {
+    for (const [width, lignes] of [[1440, 4], [1280, 5], [1024, 5], [960, 5], [820, 5], [768, 5]] as const) {
       await p.setViewportSize({ width, height: 1100 });
       await p.locator('#r-reportees tbody tr').waitFor();
       await p.waitForTimeout(250);
