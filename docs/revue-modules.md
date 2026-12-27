@@ -297,6 +297,14 @@ la Clinique Les Pins a une échéance dans 3 jours et un devis sans réponse.
 Suivant : la caisse.
 
 
+### Fait en 1.390.454 (27/12/2026) : ce qui attend ne demande plus rien (constats 153 à 155)
+
+Une facture relancée ou reportée portait encore la pastille « Relance à envoyer », alors que sa liste dit d'attendre : elle ne
+l'a plus. « Dernière relance » prend la place laissée par les gestes d'envoi (l'appel noté se lisait en six lignes), et une
+échéance ne se coupe plus en deux entre 1024 et 1439 points. Dans Réglages › E-mails, les trois messages portent leur rang,
+comme la règle qui les choisit (1.390.437 : un message à la fois, jamais en avance sur le retard).
+Test : `tests/web/relances-attente-1390-454.test.ts`.
+
 ## La caisse
 
 ### Fait en 1.294.0 (06/11/2026) : compter le tiroir sans perdre un chiffre, l'arrondi de la monnaie, les tickets du jour

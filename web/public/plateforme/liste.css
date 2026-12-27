@@ -1121,10 +1121,33 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .lf.rl table.rl-clients col.c-cl { width: 28%; }
   .lf.rl table.rl-clients col.c-ret { width: 17%; }
   .lf.rl table.rl-clients col.c-reste { width: 13%; }
+  /* (1.390.454) Une facture qui attend n'a pas de canal d'envoi : la place de ses gestes va à sa dernière relance, qui tenait en six lignes.
+     Les autres colonnes restent sous celles de la liste du dessus. */
+  .lf.rl table.rl-attend col.c-der { width: 28%; }
+  .lf.rl table.rl-attend col.c-act { width: 15%; }
+  .lf.rl table.rl-attend td.row-actions > .btn { white-space: normal; }
   .lf.rl table.rl-t td { overflow-wrap: anywhere; }
   /* Sur un écran plus étroit, « Actions » passe sous les deux canaux au lieu de sortir de la carte. */
   .lf.rl table.rl-t td.row-actions { white-space: normal; }
   .lf.rl table.rl-t td.row-actions > button { margin-block: 2px; vertical-align: middle; }
+}
+/* (1.390.454) De la tablette couchée à l'ordinateur portable, l'échéance se coupait en deux (« 07/12/20 » puis « 26 ») : sa colonne prend la
+   largeur d'une date, et celle du reste à payer la largeur d'un montant. */
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .lf.rl table.rl-t:not(.rl-clients) td:nth-child(3) { white-space: nowrap; }
+  .lf.rl table.rl-t:not(.rl-clients) col.c-ech { width: 10.5%; }
+  .lf.rl table.rl-t:not(.rl-clients) col.c-der { width: 11%; }
+  .lf.rl table.rl-t:not(.rl-clients) col.c-act { width: 30.5%; }
+  .lf.rl table.rl-attend:not(.rl-clients) col.c-der { width: 27.5%; }
+  .lf.rl table.rl-attend:not(.rl-clients) col.c-act { width: 14%; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .lf.rl table.rl-t:not(.rl-clients) col.c-ech { width: 11.5%; }
+  .lf.rl table.rl-t:not(.rl-clients) col.c-reste { width: 13.5%; }
+  .lf.rl table.rl-t:not(.rl-clients) col.c-der { width: 12%; }
+  .lf.rl table.rl-t:not(.rl-clients) col.c-act { width: 26%; }
+  .lf.rl table.rl-attend:not(.rl-clients) col.c-der { width: 25%; }
+  .lf.rl table.rl-attend:not(.rl-clients) col.c-act { width: 13%; }
 }
 /* (1.390.435, constat 18) À la tablette, sept colonnes à largeur fixe ne tiennent pas : le bouton sortait de la carte, le numéro passait
    sous le nom du client, la date et le montant se coupaient en deux. Chaque colonne prend ici la largeur de ce qu'elle porte, et c'est le
@@ -1142,6 +1165,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .lf.rl table.rl-t > colgroup, .lf.rl table.rl-t > thead > tr > th:last-child { display: none; }
   .lf.rl table.rl-t > :is(thead, tbody) > tr { display: grid; grid-template-columns: 17% minmax(0, 1fr) 13% 16% 16% 14%; align-items: center; }
   .lf.rl table.rl-clients > :is(thead, tbody) > tr { grid-template-columns: minmax(0, 1fr) 27% 21% 17%; }
+  .lf.rl table.rl-attend > :is(thead, tbody) > tr { grid-template-columns: 17% minmax(0, 1fr) 13% 9% 16% 27%; }
   .lf.rl table.rl-t > thead > tr > th { align-self: stretch; display: flex; align-items: center; }
   .lf.rl table.rl-t > thead > tr > th.r { justify-content: flex-end; }
   .lf.rl table.rl-t > tbody > tr > td { border-bottom: 0; }
@@ -1152,6 +1176,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 @media (min-width: 761px) and (max-width: 900px) {
   .lf.rl table.rl-t:not(.rl-clients) tr > :nth-child(3) { display: none; }
   .lf.rl table.rl-t:not(.rl-clients) > :is(thead, tbody) > tr { grid-template-columns: 18% minmax(0, 1fr) 21% 21% 16%; }
+  .lf.rl table.rl-attend:not(.rl-clients) > :is(thead, tbody) > tr { grid-template-columns: 18% minmax(0, 1fr) 10% 19% 30%; }
 }
 .lf.rl .rl-vue { margin: 4px 0 10px; }
 @media (max-width: 760px) {

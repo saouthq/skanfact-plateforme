@@ -67,7 +67,7 @@ describe('la pièce de la douane sur les écrans voisins (1.390.453)', () => {
       await expect.poll(async () => net(await feuille.locator('.tf-tot').innerText())).toBe('TVA de la ligne 10 500,000');
       await photo(`tel-modifier-${width}`);
       await feuille.locator('[data-tf-ok]').tap();
-      await expect.poll(async () => net(await lignes.nth(1).innerText()), `${width}, modification`).toContain('10 500,000');
+      await expect.poll(async () => net(await lignes.nth(1).innerText()), { message: `${width}, modification` }).toContain('10 500,000');
       expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
       expect(erreurs).toEqual([]);
       await cx.close();

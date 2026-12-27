@@ -886,7 +886,7 @@ prouver "l'avance d'un acompte sans ses frais" $MA \
   "      avance: avance ? conv(totalHT + frais) : 0n," "      avance: avance ? conv(totalHT) : 0n," \
   "un avoir retire et un acompte n'est pas une charge"
 prouver "la retenue d'un achat calculée sur les frais" $MA \
-  "const retenue = sousLeSeuil ? 0n : auTaux(totalHT + totalTVA, a.tauxRetenue ?? 0n);" "const retenue = sousLeSeuil ? 0n : auTaux(totalTTC, a.tauxRetenue ?? 0n);" \
+  "const retenue = sousLeSeuil ? 0n : auTaux(horsDouane, a.tauxRetenue ?? 0n);" "const retenue = sousLeSeuil ? 0n : auTaux(totalTTC, a.tauxRetenue ?? 0n);" \
   "la retenue porte sur le TTC hors frais"
 prouver "la TVA non déductible oubliée dans le coût" $MA \
   "    b.cout[k] = b.parDestination[k] + b.nonDeductibleParDestination[k];" "    b.cout[k] = b.parDestination[k];" \
@@ -37271,7 +37271,7 @@ prouver $'V13K les contrôles de paie disent « juste » un RIB à la clé fauss
 
 # (1.390.336, essai comptable T17 ; À VÉRIFIER) Le seuil de la retenue gardé sur un achat neuf, comme sur une vente.
 prouver $'V13L l écran retient sous le seuil d un achat neuf' modules/socle/moteur/core-1.js \
-  $'const withholding = sousLeSeuil ? 0 : rd((totalHT + totalVAT) * withholdingRate / 100);' $'const withholding = rd((totalHT + totalVAT) * withholdingRate / 100);' \
+  $'const withholding = sousLeSeuil ? 0 : rd(horsDouane * withholdingRate / 100);' $'const withholding = rd(horsDouane * withholdingRate / 100);' \
   $'795,088 TTC sous 1 000'
 prouver $'V13M le serveur retient sous le seuil d un achat neuf' moteur/achats.ts \
   $'const retenue = sousLeSeuil ? 0n : auTaux(' $'const retenue = auTaux(' \
@@ -43621,6 +43621,101 @@ prouver $'V90S — le code lu juste avant se colle au suivant' modules/socle/ecr
   $'rafaleLue = codeEntier = RIEN_LU;\n    for' $'rafaleLue = RIEN_LU;\n    for' $'un code coupé par un accroc se lit en entier, et le suivant ne se colle pas au bout'
 prouver $'V90T — le nombre tapé avant un clic se colle au code' modules/socle/ecrans/entreprise/app-1.js \
   $'window.addEventListener(\'pointerdown\', () => { codeEntier = RIEN_LU; }, true);' $'' $'ce qu\'une main tape juste avant n\'est pas du code, et sa frappe n\'en est jamais un'
+
+# (1.390.453, docs/achats.md) L'écran « Coût de revient de l'arrivage », et ce qui se paie à la douane dans les deux moteurs.
+prouver $'V90U — l\'avance d\'impôt entre toujours dans le coût' modules/achats/ecrans/entreprise/arrivage.js \
+  $'dansPrix = e.avanceDansPrix ? avance : 0' $'dansPrix = avance' $'les chiffres du dessin : 12 000 euros à 3,400'
+prouver $'V90V — l\'avance cochée gonfle aussi le coût des livres' modules/achats/ecrans/entreprise/arrivage.js \
+  $'(a.avant + a.part) / a.qty))' $'(a.avant + a.part + a.avance) / a.qty))' $'compter l\'avance d\'impôt dans le coût ne touche que les prix'
+prouver $'V90W — la TVA de la douane s\'écrit comme un frais' modules/achats/ecrans/entreprise/arrivage.js \
+  $'douane: \'tva\', tvaDouane: C.round3(tva)' $'tvaDouane: C.round3(tva)' $'une pièce par personne payée, chacune à sa place'
+prouver $'V90X — une case vidée laisse sa pièce d\'achat' modules/achats/ecrans/entreprise/arrivage.js \
+  $'retirer: [...libres.values()].filter(f => !pris.has(f.id))' $'retirer: []' $'un montant corrigé corrige sa pièce, une case remise à zéro l\'enlève'
+prouver $'V90Y — une personne changée perd sa pièce et son justificatif' modules/achats/ecrans/entreprise/arrivage.js \
+  $'if (l) { g.f = libres.get(l.piece); pris.add(l.piece); }' $'' $'un montant corrigé corrige sa pièce, une case remise à zéro l\'enlève'
+prouver $'V90Z — une pièce réglée se retouche depuis l\'arrivage' modules/achats/ecrans/entreprise/arrivage.js \
+  $'if ((f.payments || []).length) return \'réglée\';' $'' $'une pièce réglée, d\'un mois clôturé ou saisie sur sa page se lit sans se retoucher'
+prouver $'V93S — la date de la déclaration déplace une pièce redatée' modules/achats/ecrans/entreprise/arrivage.js \
+  $'if (f.date === e.dateAvant && decale)' $'if (decale)' $'changer la date de la déclaration déplace les pièces nées ce jour-là'
+prouver $'V93T — le prix de vente ne s\'arrondit plus au-dessus' modules/achats/ecrans/entreprise/arrivage.js \
+  $'arrondi: regle.mode === \'ttc\' ? 0 : e.arrondi' $'arrondi: 0' $'les prix : la marge demandée, le TTC arrondi au-dessus'
+prouver $'V93U — la marge commune écrase un prix d\'aujourd\'hui' modules/achats/ecrans/entreprise/arrivage.js \
+  $': actuel ? { mode: \'ttc\', valeur: actuel, tel: true } :' $':' $'les prix : la marge demandée, le TTC arrondi au-dessus'
+prouver $'V93V — le deuxième arrivage redemande tout le monde' modules/achats/ecrans/entreprise/arrivage.js \
+  $'const h = habitude.get(f.k), qui' $'const h = null, qui' $'le deuxième arrivage retrouve les personnes et les taux du premier'
+prouver $'V93W — un coût s\'annonce sans le cours' modules/achats/ecrans/entreprise/arrivage.js \
+  $'sansCours = enDevise(data, p) && !(nb(e.cours) > 0)' $'sansCours = false' $'une facture en dinars, un cours qui manque, un transport écrit'
+prouver $'V93X — la TVA de la douane se recalcule sur la ligne, à l\'écran' modules/socle/moteur/core-1.js \
+  $'if (l.douane === \'tva\') return rd(Math.max(0, Number(l.tvaDouane) || 0));' $'' $'la TVA est celle de la déclaration, l\'avance d\'impôt se paie sans rien coûter'
+prouver $'V93Y — l\'avance d\'impôt ne se paie pas, à l\'écran' modules/socle/moteur/core-1.js \
+  $'const totalTTC = rd(totalHT + totalVAT + fees + avanceImpot);' $'const totalTTC = rd(totalHT + totalVAT + fees);' $'la TVA est celle de la déclaration, l\'avance d\'impôt se paie sans rien coûter'
+prouver $'V93Z — la retenue porte sur la douane, à l\'écran' modules/socle/moteur/core-1.js \
+  $'(s, l) => s + (l.douane ? 0 : l.ht + l.vat), 0)' $'(s, l) => s + (l.ht + l.vat), 0)' $'la retenue à la source ne regarde que le travail du transitaire'
+prouver $'V99A — l\'état annuel compte la douane dans l\'assiette' modules/personnel/moteur/core-paie.js \
+  $'t.base.fees - t.base.aLaDouane) * part' $'t.base.fees) * part' $'l\'attestation et l\'état annuel donnent l\'assiette sans la douane'
+prouver $'V99B — la TVA de la douane se recalcule sur la ligne, au serveur' moteur/achats.ts \
+  $'if (l.douane === \'tva\') return l.tvaDouane && l.tvaDouane > 0n ? l.tvaDouane : 0n;' $'' $'la TVA est celle de la déclaration, l\'avance d\'impôt se paie sans rien coûter'
+prouver $'V99C — la retenue porte sur la douane, au serveur' moteur/achats.ts \
+  $'(l) => (l.douane ? 0n : l.ht + l.tva)' $'(l) => (l.ht + l.tva)' $'la retenue à la source ne regarde que le travail du transitaire'
+prouver $'V99D — l\'avance d\'impôt n\'a pas de compte' moteur/achats.ts \
+  $'poser(comptes.impots, \'avance_impot\', b.avanceImpot, \'debit\');' $'' $'l\'écriture : la charge, la TVA, l\'avance d\'impôt à son compte'
+prouver $'V99E — toute la TVA du mois se dit payée à la douane' modules/socle/moteur/core-1.js \
+  $'(l.douane === \'tva\' && l.deductible ? l.vat : 0)' $'(l.deductible ? l.vat : 0)' $'la TVA du mois la compte avec les autres et sait ce qui a été payé'
+prouver $'V99F — un montant négatif payé à la douane s\'enregistre' serveur/v10/achats.ts \
+  $'if (m === null || m < 0n || m > PLAFOND_UNITES * 10n ** BigInt(d.decimales)) throw new Refus(\'v10.achat_douane\'' $'if (m === null) throw new Refus(\'v10.achat_douane\'' $'un montant illisible ou négatif se refuse, une pièce de douane en euros aussi'
+prouver $'V99G — une pièce de douane en euros s\'enregistre' serveur/v10/achats.ts \
+  $'if (devise !== \'TND\' && (avanceImpot > 0n' $'if (devise === \'XXX\' && (avanceImpot > 0n' $'un montant illisible ou négatif se refuse, une pièce de douane en euros aussi'
+prouver $'V99H — les livres nomment la TVA de la douane même mêlée à une autre' serveur/compta/achats.ts \
+  $'libelle(l.tvaDouane ? \'compta.libelle.tva_douane\'' $'libelle(l.numero ? \'compta.libelle.tva_douane\'' $'la pièce garde la TVA de la déclaration et l\'avance d\'impôt ; son écriture'
+prouver $'V99I — le commercial perd la TVA de la douane dans son coût' serveur/v10/droits.ts \
+  $'\'deductible\', \'origine\', \'douane\', \'tvaDouane\']' $'\'deductible\', \'origine\']' $'le commercial calcule le même coût que la gérante, TVA non récupérée comprise'
+prouver $'V99J — l\'avance d\'impôt part chez le commercial' serveur/v10/droits.ts \
+  $'\'tvaRecuperable\', \'fees\', \'approchePour\', \'approcheDepuis\', \'receptions\']' $'\'tvaRecuperable\', \'fees\', \'avanceImpot\', \'approchePour\', \'approcheDepuis\', \'receptions\']' $'le commercial calcule le même coût que la gérante, TVA non récupérée comprise'
+prouver $'V99K — le Cabinet cherche un taux à la TVA de la douane' modules/socle/ecrans/cabinet/lecture.js \
+  $'if (L.length && L.every(l => /à la douane/i.test(l.libelle || \'\')))' $'if (false)' $'au Cabinet, la TVA payée à la douane ne cherche aucun taux'
+prouver $'V99L — un frais sans personne s\'enregistre' modules/achats/ecrans/entreprise/arrivage.js \
+  $'&& (!x.qui || (x.k === \'autre\' && !x.nom.trim())))' $'&& (x.k === \'autre\' && !x.nom.trim()))' $'ce qui manque se dit à côté de la case, et rien ne s\'écrit'
+prouver $'V99M — appliquer les prix oublie d\'enregistrer l\'arrivage' modules/achats/ecrans/entreprise/arrivage.js \
+  $'if (!choix.length || (sale() && !await enregistrer())) return;' $'if (!choix.length) return;' $'les prix de vente : Entrée descend dans la colonne'
+prouver $'V99N — « Annuler » laisse les pièces nées' modules/achats/ecrans/entreprise/arrivage.js \
+  $'dd.purchases.filter(f => !avant.nees.includes(f.id) && !rendues.has(f.id))' $'dd.purchases.filter(f => !rendues.has(f.id))' $'le dessin tapé à la main : 4,917 DT l\'euro'
+prouver $'V99O — le cours d\'une facture clôturée se retape' modules/achats/ecrans/entreprise/arrivage.js \
+  $'coursFige: C.isClosedDate(data, p.date) ? \'mois clôturé\' : \'\'' $'coursFige: \'\'' $'un mois clôturé refuse la date de la déclaration, et une facture clôturée'
+prouver $'V99P — les frais entrent dans un mois clôturé' modules/achats/ecrans/entreprise/arrivage.js \
+  $'if (o.closedBlock(ecrites.map(' $'if (false && o.closedBlock(ecrites.map(' $'un mois clôturé refuse la date de la déclaration, et une facture clôturée'
+prouver $'V99Q — le rôle « lecture » garde des cases ouvertes' modules/achats/ecrans/entreprise/arrivage.js \
+  $'ferme = o.enLecture(\'purchases\'), nom' $'ferme = false, nom' $'qui lit les achats sans pouvoir les écrire lit l\'écran'
+prouver $'V99R — cent vingt articles se dessinent d\'un coup' modules/achats/ecrans/entreprise/arrivage.js \
+  $'const PAR_PAGE = 60, ARRONDIS' $'const PAR_PAGE = 6000, ARRONDIS' $'cent vingt articles : soixante d\'abord'
+prouver $'V99S — en une colonne, le résultat passe avant ce qui se tape' web/public/plateforme/arrivage.css \
+  $'  .editor.charte.arr > .ed-droite > #arr-hors { order: 3; }\n' $'' $'au téléphone et à la tablette : rien ne déborde, et le coût d\'un euro'
+prouver $'V99T — l\'avance cochée ne dit plus le coût des livres' modules/achats/ecrans/entreprise/arrivage.js \
+  $'livres.hidden = !r.dansPrix || r.coefLivres == null;' $'livres.hidden = true;' $'l\'avance d\'impôt reste hors du coût ; cochée, elle entre dans les prix'
+prouver $'V99U — au téléphone, la TVA de la douane se lit à zéro' modules/socle/ecrans/entreprise/app-1.js \
+  $'montantL = C.money(dz ? Number(l.tvaDouane) || 0 : (tt.lines[i] || {}).ht || 0, null, dec)' $'montantL = C.money((tt.lines[i] || {}).ht || 0, null, dec)' $'au téléphone, le montant de la TVA de la douane se lit en entier'
+prouver $'V99V — au téléphone, la TVA de la douane se tape en quantité et prix' modules/socle/ecrans/entreprise/app-1.js \
+  $'dz = b.douane === \'tva\';' $'dz = false;' $'au téléphone, le montant de la TVA de la douane se lit en entier'
+prouver $'V99W — le journal des achats cache l\'avance d\'impôt' modules/socle/ecrans/entreprise/app-2.js \
+  $'avecAvance = rows.some(r => r.avanceImpot)' $'avecAvance = false' $'sa page la dit entière ; le journal des achats a sa colonne'
+prouver $'V99X — le journal montre une colonne d\'avance vide' modules/socle/ecrans/entreprise/app-2.js \
+  $'avecAvance = rows.some(r => r.avanceImpot)' $'avecAvance = true' $'sans douane, ni la colonne ni la phrase ne paraissent'
+prouver $'V99Y — la TVA de la douane se coupe dans sa case' web/public/plateforme/piece.css \
+  $'.ed-lignes table.buy-lines:has([data-k="tvaDouane"]) th:nth-child(4) { width: 104px !important; }' $'' $'sa page la dit entière ; le journal des achats a sa colonne'
+prouver $'V99Z — « TVA à payer » tait ce qui a été payé à la douane' modules/socle/ecrans/entreprise/app-2.js \
+  $'${cur1.payeeALaDouane ? ` <small' $'${cur1.rien ? ` <small' $'sa page la dit entière ; le journal des achats a sa colonne'
+# (1.390.454, constats 153 à 155) Les relances qui attendent, et le rang des trois messages.
+prouver $'V91K — une facture relancée demande encore sa relance' modules/socle/ecrans/entreprise/app-1.js \
+  $'${x.attente || x.snoozed ? \'\' : ` <span class="level' $'${x.snoozed ? \'\' : ` <span class="level' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
+prouver $'V91L — une facture reportée demande encore sa relance' modules/socle/ecrans/entreprise/app-1.js \
+  $'${x.attente || x.snoozed ? \'\' : ` <span class="level' $'${x.attente ? \'\' : ` <span class="level' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
+prouver $'V95P — la dernière relance tient dans une colonne étroite' web/public/plateforme/liste.css \
+  $'  .lf.rl table.rl-attend col.c-der { width: 28%; }\n  .lf.rl table.rl-attend col.c-act { width: 15%; }\n' $'' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
+prouver $'V82Q — sur un portable, l\'échéance se coupe en deux' web/public/plateforme/liste.css \
+  $'  .lf.rl table.rl-t:not(.rl-clients) td:nth-child(3) { white-space: nowrap; }\n  .lf.rl table.rl-t:not(.rl-clients) col.c-ech { width: 10.5%; }|||  .lf.rl table.rl-t:not(.rl-clients) col.c-ech { width: 11.5%; }\n' $'|||' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
+prouver $'V81O — à la tablette, la dernière relance reste étroite' web/public/plateforme/liste.css \
+  $'  .lf.rl table.rl-attend > :is(thead, tbody) > tr { grid-template-columns: 17% minmax(0, 1fr) 13% 9% 16% 27%; }\n' $'' $'une facture relancée ou reportée ne demande plus d\'envoyer sa relance'
+prouver $'V86B — le premier message perd son rang' modules/socle/ecrans/entreprise/reglages.js \
+  $'\'Rappel (1er message)\'' $'\'Rappel (jusqu\\\'à 15 jours de retard)\'' $'les trois messages portent leur rang'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
