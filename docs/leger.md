@@ -172,6 +172,8 @@ Mesuré fichier par fichier sur la connexion lente (`tests/lien-lent.ts` compte 
   comme pour les commentaires). Il part dans `guide-textes.js`. La page garde le titre de chaque bulle (la bulle se
   pose et se nomme) et le titre de chaque article. Le texte arrive à la première bulle ouverte, à l'Aide ou à la
   recherche. Le fichier du dépôt reste un seul fichier ; Node et le développement le lisent entier.
+- (1.390.455) **La recherche ouverte avant le dossier** (Ctrl K dès la page vue, une connexion lente) dit « Ton dossier arrive… »,
+  prend déjà ce qu'on tape, et se remplit toute seule une fois le dossier là (`relirePalette`). Elle restait vide, sans un mot.
 - Un fichier chargé ainsi est gardé par le service des écrans au passage, pour le hors-ligne. Sans réseau et jamais
   chargé, la page le dit (« … le réseau manque : elles se chargent dès qu'il revient ») et se redessine au retour du réseau.
 - **Mesuré** : S1 **1 243 Ko en 13,9 s** (1 243 Ko avec la copie gardée ; 1 397 Ko avant) ; S2 inchangé (6 Ko, 1,8 s).

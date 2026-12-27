@@ -8429,7 +8429,7 @@
     });
     $('#lic-banner').onclick = () => allerAbonnement();
     if (!location.hash) location.hash = '#/dashboard';
-    render(); direDroitsChanges();
+    render(); direDroitsChanges(); relirePalette();
     // (1.390.388) Le seuil de la retenue et le taux de la FODEC arrivent parfois après ce premier dessin, ou au retour du
     // réseau : les pages qui additionnent des brouillons et des contrats se redessinent alors, si l'une de ces pièces en dépend.
     let reglesDessinees = '';

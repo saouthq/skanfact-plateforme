@@ -18157,6 +18157,16 @@
   const PAGE_DU_MOT = { banque: 'Trésorerie', solde: 'Trésorerie', compte: 'Trésorerie', argent: 'Trésorerie', loyer: 'Achats et dépenses',
     impot: 'Comptabilité → Calendrier fiscal', impots: 'Comptabilité → Calendrier fiscal', impaye: 'Relances', impayes: 'Relances', impayees: 'Relances' };
   function closePalette() { const r = $('#palette-root'); if (r && !r.hidden) { r.hidden = true; r.innerHTML = ''; } }
+  // (1.390.455) Ouverte avant que le dossier soit arrivé (Ctrl K dès la page vue, une connexion lente), la recherche restait vide,
+  // sans un mot. Le dossier là, elle se relit ; ce qu'on tape reste.
+  function relirePalette() {
+    const q = $('#pal-q');
+    if (!q) return;
+    const dit = q.value;
+    closePalette(); openPalette();
+    const n = $('#pal-q');
+    if (n && dit) { n.value = dit; n.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
   function openPalette() {
     const root = $('#palette-root');
     if (!root.hidden) return closePalette();
@@ -18173,11 +18183,14 @@
     root.dataset.sur = location.hash;
     // (1.390.389) Au téléphone, pas de touche Échap : une croix ferme la recherche, et le pied ne parle pas de touches (le
     // Cabinet le disait déjà ainsi).
-    const palTel = matchMedia('(max-width: 760px)').matches, palScan = auDoigt() && scanneAuTelephone();
+    const palTel = matchMedia('(max-width: 760px)').matches, palScan = !!data && auDoigt() && scanneAuTelephone();
     // (maquette barre V3 « la recherche ») Le champ et sa loupe, les résultats rangés par groupe, l'aide du clavier au pied.
     root.innerHTML = `<div class="palette pal-v3" role="dialog" aria-label="Rechercher"><div class="pal-champ">${lfIc('recherche', 18)}<input type="text" id="pal-q" placeholder="${palScan ? 'Chercher, ou scanner…' : palTel ? 'Chercher…' : 'Une pièce, un client, un montant, un réglage…'}" autocomplete="off" spellcheck="false" aria-label="Rechercher">${palScan ? `<button type="button" class="pal-scan" aria-label="Scanner un code-barres">${lfIc('scanner', 21)}</button>` : ''}${auDoigt() ? `<button type="button" class="pal-fermer" aria-label="Fermer la recherche">${lfIc('fermer', 20, 2)}</button>` : '<kbd>Échap</kbd>'}</div><div class="results" id="pal-res"></div><div class="hint">${auDoigt() ? 'Touche un résultat pour l\'ouvrir' : '<kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ouvrir · <kbd>Échap</kbd> fermer'}</div></div>`;
     if (auDoigt()) $('.pal-fermer', root).onclick = closePalette;
     if (palScan) $('.pal-scan', root).onclick = () => { closePalette(); scannerPhoto(); };
+    root.onclick = e => { if (e.target === root) closePalette(); };
+    // (1.390.455) Le dossier n'est pas encore là : on peut déjà écrire, et `relirePalette` cherche dès qu'il arrive.
+    if (!data) { $('#pal-res').innerHTML = '<div class="pal-vide"><b>Ton dossier arrive…</b><span>Écris déjà ce que tu cherches.</span></div>'; $('#pal-q').focus(); return; }
     const cur = company().currency;
     const actions = aLeurRang([
       ['Nouveau devis', () => navigate('#/doc/new/devis')], ['Nouvelle facture', () => navigate('#/doc/new/facture')], ['Nouvel avoir', () => navigate('#/doc/new/avoir')],
@@ -18382,7 +18395,6 @@
       else if (e.key === 'Enter') { e.preventDefault(); const x = shown[sel]; if (x) { closePalette(); x.run(); } }
       else if (e.key === 'Escape') { e.preventDefault(); closePalette(); }
     };
-    root.onclick = e => { if (e.target === root) closePalette(); };
     draw(); input.focus();
     // (1.390.109, revue du 30/11, ENT2-1) Les autres entreprises de la personne et son cabinet, comme le menu du haut : « Ctrl K
     // cabinet » répondait « Rien ne correspond ». La liste arrive du serveur : elle s'ajoute dès qu'elle est là.

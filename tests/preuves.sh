@@ -43771,6 +43771,14 @@ prouver $'V100Y — un navigateur déjà venu s\'ouvre sur la création' web/src
 prouver $'V100Z — un ancien logo très lourd empêche d\'enregistrer le cachet' modules/socle/ecrans/entreprise/reglages.js \
   $'if (v.length > 300000) poserImage(' $'if (v.length > 3e9) poserImage(' $'s\'allège quand on ajoute un cachet : la fiche part et s\'enregistre'
 
+# La recherche ouverte avant que le dossier soit arrivé (vue par un essai rouge sur GitHub, vraie pour une connexion lente).
+prouver $'V101A — la recherche ouverte avant le dossier reste vide' modules/socle/ecrans/entreprise/app-2.js \
+  $'direDroitsChanges(); relirePalette();' $'direDroitsChanges();' $'la recherche ouverte pendant que le dossier arrive se remplit toute seule, et garde ce qu\'on tape'
+prouver $'V101B — la recherche relue oublie ce qu\'on a tapé' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (n && dit) { n.value = dit;' $'if (n && !dit) { n.value = dit;' $'la recherche ouverte pendant que le dossier arrive se remplit toute seule, et garde ce qu\'on tape'
+prouver $'V101C — sans le dossier, la recherche ne dit rien' modules/socle/ecrans/entreprise/app-1.js \
+  $'<b>Ton dossier arrive…</b>' $'<b></b>' $'la recherche ouverte pendant que le dossier arrive se remplit toute seule, et garde ce qu\'on tape'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -117,6 +117,8 @@ describe('une page d\'une version, un serveur de la suivante', () => {
     await expect.poll(() => message(p), { timeout: 20_000 }).toBe('SkanFact vient d\'être mis à jour. Refais ton geste pour ouvrir la paie.');
     expect(await p.evaluate(() => location.hash)).toBe('#/clients');
     await p.screenshot({ path: path.join(PHOTOS, 'version-ecrans-1-refais.png') });
+    // Le message vient avant le dossier : une personne refait son geste une fois sa page revenue.
+    await expect.poll(() => p.locator('#view').innerText(), { timeout: 20_000 }).toContain('Café El Walima');
     await palette(p, 'Nouveau salarié');
     await p.locator('#ef input[name=name]').waitFor({ timeout: 15_000 });
     expect(await dansLaPage(p)).toEqual({ version, croises: [] });
