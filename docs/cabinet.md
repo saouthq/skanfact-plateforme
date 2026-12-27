@@ -313,7 +313,7 @@ en `0022`, et l'alerte du livre les écartent tous deux). Et un mois au brouilla
 valider, jamais réclamé (C14) — l'alerte du livre le comptait encore comme manquant.
 
 **Ce qui part au serveur** (compté) : l'année, le premier jour, et les lignes de la balance (compte,
-libellé, débit, crédit). Un CSV ou un classeur Excel se lit **dans le navigateur**, par le lecteur de
+libellé, débit, crédit). Un CSV ou un classeur (.xlsx, .xls, .ods : 1.390.443) se lit **dans le navigateur**, par le lecteur de
 la v10 (`compta.js`) ; le ZIP d'un classeur s'ouvre par `DecompressionStream`, ses seuls fichiers XML,
 et plus de 20 Mo pour une entrée, ou de 60 Mo pour le classeur, se refuse avec sa raison. Depuis la
 brique 85, ce lecteur est un fichier à part, partagé avec l'entreprise (`plateforme/tableur.js`,
@@ -408,7 +408,7 @@ du fichier et l'**empreinte de ses octets** (le même fichier ne s'importe pas d
 qu'on le choisit, puis refusé par le serveur). Il se range dans le livre de l'année où on l'importe,
 comme la v10 le rangeait. Il doit **se boucler** (solde de début + mouvements = solde de fin, au
 millime), sinon il manque des lignes et il se refuse, avec l'écart. Le fichier se lit **dans le
-navigateur**, par le lecteur de la v10 (CSV ou Excel, les lignes au-dessus du tableau et les totaux
+navigateur**, par le lecteur de la v10 (CSV, Excel ancien ou récent, LibreOffice, les lignes au-dessus du tableau et les totaux
 reconnus) ; ce qui part au serveur (compté) : le compte, la banque, le nom du fichier, son empreinte,
 les deux soldes, et pour chaque ligne sa date, son libellé, sa référence et son montant.
 
@@ -2507,6 +2507,8 @@ Résultat de l'exercice), puis le résultat fiscal et l'impôt au taux saisi (1.
 - **Une facture se paie moins son avoir** : l'avoir est une pièce à part, qui se coche avec elle et se lettre avec elle. Il ne se
   retranche plus d'office de la facture la plus ancienne ; du même montant qu'elle, il l'annule.
   La retenue à la source se compte sur le net : 2 000 moins 500, moins 1,5 %, se reconnaît (1.390.397).
+  Elle se lit d'abord sans le timbre d'une vente ni les frais d'un achat, comme l'entreprise la calcule, puis avec : c'est la ligne de la
+  banque qui tranche (1.390.441). Une pièce déjà payée en partie se lit sur son reste.
 - **« Écrire l'écriture » au 401 ou au 411 demande lequel**, et propose le nom que la banque écrit. Un compte tenu pour un seul
   tiers porte déjà le sien. Une règle retenue vers un 401 ou un 411 passe par la même fenêtre (1.390.397).
 - **« Rien dans le livre en face » n'est dit que quand c'est vrai** : plusieurs factures qui font la ligne une fois leur retenue

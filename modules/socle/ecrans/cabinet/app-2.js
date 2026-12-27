@@ -2483,7 +2483,7 @@
       <div class="bqi-2">
         <div class="bqi-g">
           <div class="bqi-fic"><span class="bqi-fic-ic" aria-hidden="true">${svgBq(BQ_IC.importer || '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>', 20)}</span>
-            <div><b>Le fichier du relevé</b><span id="rv-etat" class="small muted">Excel (.xlsx) ou CSV, tel que la banque le donne : rien à retoucher.</span></div>
+            <div><b>Le fichier du relevé</b><span id="rv-etat" class="small muted">Excel ou CSV, tel que la banque le donne : rien à retoucher.</span></div>
             <button type="button" class="btn btn-sm btn-primary" id="rv-fichier">Choisir le fichier…</button></div>
           <form id="rv" class="grid-2 bqi-f">
             <label class="field obligatoire">${lbl('Compte bancaire', 'bq.rCompte')}

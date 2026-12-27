@@ -542,8 +542,8 @@
     const u8 = octets instanceof Uint8Array ? octets : new Uint8Array(octets || []);
     const debut = Array.from(u8.slice(0, 4));
     // Un .xlsx se lit quand l'appelant sait ouvrir un ZIP (le processus principal, qui a zlib). Un
-    // .ods (LibreOffice) et un .xls (l'ancien format binaire d'Excel) restent refusés, avec le
-    // geste qui marche : les enregistrer en .xlsx.
+    // .ods (LibreOffice) et un .xls (l'ancien format binaire d'Excel) se refusent ici, avec le
+    // geste qui marche. En ligne, `plateforme/tableur.js` les a déjà traduits en .xlsx (1.390.443).
     if (debut[0] === 0x50 && debut[1] === 0x4b && opts && typeof opts.dezipper === 'function') {
       let entrees = null;
       try { entrees = opts.dezipper(u8); } catch (_) { entrees = null; }

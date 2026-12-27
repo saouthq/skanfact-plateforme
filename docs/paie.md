@@ -2628,6 +2628,10 @@ Le suivi : `docs/audit-global-suivi.md`. Chaque règle a sa recette et ses preuv
 - **Le rappel d'une augmentation** (G08) se calcule au moteur (`ecartDeRappel`). Un mois au prorata refait son prorata au
   nouveau salaire. Ce qu'un rappel d'avant a déjà porté pour un mois (`rappelDe`, que le rappel garde) ne se rappelle pas
   deux fois. Un bulletin validé ne se refait pas : son écart part en rappel, comme celui d'un bulletin payé.
+  Les heures supplémentaires, les heures de nuit, la retenue des retards et la prime d'ancienneté suivent aussi le nouveau salaire
+  (1.390.441, `lignesAuSalaire`), rappelées sur un mois payé, refaites sur un bulletin qui ne l'est pas ; un montant tapé à la main ne
+  bouge pas. **À VÉRIFIER** avec un comptable : qu'une augmentation qui compte depuis un mois passé rappelle ces lignes-là.
+  Test : `tests/moteur/rappel-heures-1390-441.test.ts`.
 - **Le temps partiel** (G09) : l'heure sup, la retenue d'un retard, l'heure de nuit et le coût d'une heure se valorisent
   sur les heures du contrat (`heuresDuMoisDe` : heures par semaine × 52 / 12 ; 24 h par semaine font 104 h). Un temps plein
   garde les heures du réglage. **À VÉRIFIER** avec un comptable : les heures complémentaires d'un temps partiel et leur

@@ -43242,10 +43242,10 @@ prouver $'V94ZK : une frappe récrit toute la grille' modules/socle/ecrans/entre
   $'const ecrire = (el, texte) => { if (el.textContent !== texte) el.textContent = texte; };' $'const ecrire = (el, texte) => { el.textContent = texte; };' \
   $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
 prouver $'V94ZL : une frappe relit l\'étiquette de chaque case' web/public/plateforme/telephone.js \
-  $'if (champ.closest(\'label\') || (champ.id && /** @type {HTMLInputElement} */ (champ).labels?.length)) continue;' $'if (/** @type {HTMLInputElement} */ (champ).labels?.length) continue;' \
+  $'if (nom && champ.getAttribute(\'aria-label\') === nom) continue;|||if (champ.closest(\'label\') || (champ.id && /** @type {HTMLInputElement} */ (champ).labels?.length)) continue;' $'|||if (/** @type {HTMLInputElement} */ (champ).labels?.length) continue;' \
   $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
 prouver $'V94ZM : un classeur déposé sur « Comment arrive cette pièce ? » est refusé' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (/\\.(xls[xm]?|csv|tsv|txt)$/i.test(f.name)) return importerDesLignes(f);' $'' \
+  $'if (/\\.(xls[xm]?|ods|csv|tsv|txt)$/i.test(f.name)) return importerDesLignes(f);' $'' \
   $'la facture entière déposée sur « Comment arrive cette pièce ? », et le fichier qui n\'est pas un tableau'
 prouver $'V94ZN : fermer un fichier à peine lu demande si on abandonne' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'!!vu && (!duFichier || !!choix.champs)' $'!!vu' \
@@ -43271,6 +43271,77 @@ prouver $'V94ZT : une facture en dollars réclame un matricule tunisien' modules
 prouver $'V94ZU : les articles se créent sur l\'écran d\'un rôle qui n\'en a pas le droit' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'creer = o.catalogueFerme ? \'non\' : suivi ? \'stock\' : \'sans\',' $'creer = suivi ? \'stock\' : \'sans\',' \
   $'le comptable interne saisit les achats sans tenir le catalogue : ses lignes entrent, et la fenêtre dit qui y ajoutera les articles'
+
+# (1.390.443) L'ancien Excel, LibreOffice et la page web nommée « .xls » se lisent comme un .xlsx.
+prouver $'V95A : la suite d\'un texte coupé garde la taille des lettres d\'avant' web/public/plateforme/tableur.js \
+  $'if (p >= fin) { suivant(); large = o8(p) & 1; p++; }' $'if (p >= fin) { suivant(); p++; }' \
+  $'ce que le vieil Excel range autrement : un texte coupé en deux, des nombres courts, un texte calculé, un graphique, une date de Mac'
+prouver $'V95B : la mise en forme d\'un texte n\'est pas sautée' web/public/plateforme/tableur.js \
+  $'while (reste > 0) { if (p >= fin) suivant();' $'while (false) { if (p >= fin) suivant();' \
+  $'ce que le vieil Excel range autrement : un texte coupé en deux, des nombres courts, un texte calculé, un graphique, une date de Mac'
+prouver $'V95C : un nombre court divisé par cent se lit entier' web/public/plateforme/tableur.js \
+  $'return v & 1 ? n / 100 : n;' $'return n;' \
+  $'ce que le vieil Excel range autrement : un texte coupé en deux, des nombres courts, un texte calculé, un graphique, une date de Mac'
+prouver $'V95D : une suite de nombres courts se lit toute à sa première case' web/public/plateforme/tableur.js \
+  $'cellules.push({ r: u16(d), c: u16(d + 2) + i,' $'cellules.push({ r: u16(d), c: u16(d + 2),' \
+  $'ce que le vieil Excel range autrement : un texte coupé en deux, des nombres courts, un texte calculé, un graphique, une date de Mac'
+prouver $'V95E : les nombres d\'un graphique entrent dans la feuille' web/public/plateforme/tableur.js \
+  $'if (fond !== 1) continue;' $'' \
+  $'ce que le vieil Excel range autrement : un texte coupé en deux, des nombres courts, un texte calculé, un graphique, une date de Mac'
+prouver $'V95F : le texte d\'une formule se perd' web/public/plateforme/tableur.js \
+  $'else if (o8(d + 6) === 0) attend = d;' $'' \
+  $'ce que le vieil Excel range autrement : un texte coupé en deux, des nombres courts, un texte calculé, un graphique, une date de Mac'
+prouver $'V95G : un classeur de Mac se lit quatre ans trop tôt' web/public/plateforme/tableur.js \
+  $'if (t === 0x22) an1904 = u16(d) === 1;' $'if (t === 0x22) an1904 = false;' \
+  $'ce que le vieil Excel range autrement : un texte coupé en deux, des nombres courts, un texte calculé, un graphique, une date de Mac'
+prouver $'V95H : une feuille de graphique s\'ouvre comme une feuille' web/public/plateforme/tableur.js \
+  $'else if (t === 0x85 && o8(d + 5) === 0)' $'else if (t === 0x85)' \
+  $'ce que le vieil Excel range autrement : un texte coupé en deux, des nombres courts, un texte calculé, un graphique, une date de Mac'
+prouver $'V95I : la date d\'un .xls reste un nombre' web/public/plateforme/tableur.js \
+  $'` s="${x.x || 0}"><v>${x.v}</v>`' $'`><v>${x.v}</v>`' \
+  $'la même facture, en .xls, en .ods et en .xlsx, donne le même texte, feuille par feuille'
+prouver $'V95J : le nom d\'une feuille se coupe' web/public/plateforme/tableur.js \
+  $'<sheet name="${xml(f.nom)}"' $'<sheet name="${f.nom.slice(0, 7)}"' \
+  $'la même facture, en .xls, en .ods et en .xlsx, donne le même texte, feuille par feuille'
+prouver $'V95K : une rangée répétée n\'entre qu\'une fois' web/public/plateforme/tableur.js \
+  $'if (rangee.length) for (let i = 0; i < fois; i++)' $'if (rangee.length) for (let i = 0; i < 1; i++)' \
+  $'LibreOffice : une rangée répétée, des cases répétées, une note, un texte de deux paragraphes'
+prouver $'V95L : une case répétée n\'entre qu\'une fois' web/public/plateforme/tableur.js \
+  $'for (let i = 0; i < Math.min(n, 256); i++) rangee.push' $'for (let i = 0; i < 1; i++) rangee.push' \
+  $'LibreOffice : une rangée répétée, des cases répétées, une note, un texte de deux paragraphes'
+prouver $'V95M : une note se lit avec sa case' web/public/plateforme/tableur.js \
+  $'.replace(/<office:annotation\\b[\\s\\S]*?<\\/office:annotation>/g, \'\')' $'' \
+  $'LibreOffice : une rangée répétée, des cases répétées, une note, un texte de deux paragraphes'
+prouver $'V95N : une date de LibreOffice se lit comme elle s\'affiche' web/public/plateforme/tableur.js \
+  $'const v = jour ?' $'const v = false && jour ?' \
+  $'LibreOffice : une rangée répétée, des cases répétées, une note, un texte de deux paragraphes'
+prouver $'V95O : un classeur protégé se dit d\'un ancien format' web/public/plateforme/tableur.js \
+  $'return livre || d.has(\'EncryptedPackage\') ?' $'return false ?' \
+  $'un mot de passe, un Excel d\'avant 1997, un fichier abîmé, un XML : chacun se refuse avec le geste qui marche'
+prouver $'V95Q : un XML d\'Excel 2003 se montre comme des lignes' web/public/plateforme/tableur.js \
+  $'includes(\'urn:schemas-microsoft-com:office:spreadsheet\')' $'includes(\'jamais\')' \
+  $'un mot de passe, un Excel d\'avant 1997, un fichier abîmé, un XML : chacun se refuse avec le geste qui marche'
+prouver $'V95R : un Excel d\'avant 1997 se lit de travers' web/public/plateforme/tableur.js \
+  $'if (u16(0) !== 0x809 || u16(4) !== 0x600) throw new Error(\'un Excel d\\\'avant 1997\');' $'' \
+  $'un mot de passe, un Excel d\'avant 1997, un fichier abîmé, un XML : chacun se refuse avec le geste qui marche'
+prouver $'V95S : le relevé d\'une banque en .xls ne se choisit pas au Cabinet' web/public/plateforme/pont-cabinet.js \
+  $'if (!lu) {\n        const f = await choisirFichier(\'.xlsx,.xlsm,.xls,.ods,.csv,.txt\'' $'if (!lu) {\n        const f = await choisirFichier(\'.xlsx,.xlsm,.csv,.txt\'' \
+  $'partout où un tableur s\'ouvre, tous les formats lus se choisissent'
+prouver $'V95T : une page web se lit dans le mauvais encodage' web/public/plateforme/tableur.js \
+  $'/charset=["\']?([\\w-]+)/i.exec(debut)?.[1] || \'utf-8\'' $'\'utf-8\'' \
+  $'la facture d\'une usine en .xls entre d\'un clic, puis la page web qu\'un logiciel nomme « .xls »'
+prouver $'V95U : un titre sur deux rangées décale celle d\'en dessous' web/public/plateforme/tableur.js \
+  $'while (prises.has(`${r} ${c}`)) c++;' $'' \
+  $'la facture d\'une usine en .xls entre d\'un clic, puis la page web qu\'un logiciel nomme « .xls »'
+prouver $'V95V : un tableau de mise en page se prend pour celui des prix' web/public/plateforme/tableur.js \
+  $'filter((t) => !t.querySelector(\'table\') && t.rows.length > 1)' $'filter(() => true)' \
+  $'la facture d\'une usine en .xls entre d\'un clic, puis la page web qu\'un logiciel nomme « .xls »'
+prouver $'V95W : une page sans tableau se montre comme des lignes' web/public/plateforme/tableur.js \
+  $'return feuilles || new TextDecoder' $'return new TextDecoder' \
+  $'la facture d\'une usine en .xls entre d\'un clic, puis la page web qu\'un logiciel nomme « .xls »'
+prouver $'V95X : une facture LibreOffice déposée part à la lecture par photo' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (/\\.(xls[xm]?|ods|csv|tsv|txt)$/i.test(f.name))' $'if (/\\.(xls[xm]?|csv|tsv|txt)$/i.test(f.name))' \
+  $'une liste de clients LibreOffice s\'importe, et la facture .ods se dépose sur « Comment arrive cette pièce ? »'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

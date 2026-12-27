@@ -1145,7 +1145,7 @@
       conclusion: 'Chaque ligne cherche maintenant son écriture. « Rapprocher automatiquement » pose ce qui est certain ; une ligne « Sans réponse » s\'écrit depuis son menu.',
       etapes: [
         { page: dans('livre', 'comptabilite/banque'), cible: '#bq-import', cote: 'dessous', faire: 'clic', avant: () => { relevesAvant = relevesAffiches(); },
-          titre: 'Importer le relevé', texte: 'Le fichier tel que la banque te l\'a donné, Excel (.xlsx) ou CSV : les lignes d\'en-tête de la banque et les lignes de solde sont reconnues toutes seules.',
+          titre: 'Importer le relevé', texte: 'Le fichier tel que la banque te l\'a donné, Excel ou CSV : les lignes d\'en-tête de la banque et les lignes de solde sont reconnues toutes seules.',
           action: 'Clique sur <b>« Importer un relevé… »</b>.', essai: { clic: true } },
         { page: dans('livre', 'comptabilite/banque'), cible: '#rv [name="compte"]', cote: 'droite', titre: 'Le compte bancaire',
           texte: '532 pour une banque. Un client qui a deux banques a deux comptes (5321, 5322) : chaque relevé va dans le sien.' },

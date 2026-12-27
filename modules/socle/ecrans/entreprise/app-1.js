@@ -24078,7 +24078,7 @@
       const deposer = async f => {
         if (!f) return;
         try {
-          if (/\.(xls[xm]?|csv|tsv|txt)$/i.test(f.name)) return importerDesLignes(f);   // (1.390.442) avant le XML : le type d'un .xlsx porte « xml » dans son nom
+          if (/\.(xls[xm]?|ods|csv|tsv|txt)$/i.test(f.name)) return importerDesLignes(f);   // (1.390.442) avant le XML : le type d'un .xlsx porte « xml » dans son nom
           if (/\.xml$/i.test(f.name) || /xml/.test(f.type)) return lireTeifDe(await bridge.texteGlisse(f));
           if (!/^(image\/|application\/pdf)/.test(f.type) && !/\.(hei[cf]|tiff?)$/i.test(f.name)) return toast(`« ${f.name} » n'est ni une facture électronique (XML), ni une photo, ni un PDF, ni un tableau (Excel, CSV).`, true);
           const fichier = bridge.ocrGlisse(f);
@@ -24093,7 +24093,7 @@
       zoneChoix.onclick = () => {
         const i = document.createElement('input');
         i.type = 'file'; i.id = 'ac-zone-fichier'; i.hidden = true;
-        i.accept = '.xml,text/xml,application/xml,image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf,.xlsx,.xlsm,.csv,.tsv';
+        i.accept = '.xml,text/xml,application/xml,image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf,.xlsx,.xlsm,.xls,.ods,.csv,.tsv';
         i.addEventListener('change', () => { const f = i.files && i.files[0]; i.remove(); deposer(f); });
         i.addEventListener('cancel', () => i.remove());
         document.body.appendChild(i);

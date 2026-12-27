@@ -662,3 +662,39 @@ seconde fois pour la part déjà versée.
 
 Tests : `tests/moteur/acompte-libre-1390-422.test.ts`, `tests/web/acompte-oublie-1390-422.test.ts`, `tests/web/reste-facture-1390-422.test.ts`,
 `tests/web/constats-103-112-1390-422.test.ts`.
+
+## Les lignes d'une facture depuis un tableur (1.390.442 et 1.390.443)
+
+Premier vrai essai d'un importateur, le 26/12/2026 : la facture de son fournisseur chinois a plus de cent lignes, en dollars, et il les
+retapait une à une. « Importer des lignes… », sous les lignes d'un achat, ouvre son fichier Excel ou CSV, ou lit un tableau collé. Le même
+fichier se dépose aussi sur « Comment arrive cette pièce ? ».
+
+- **Tout se passe sur le poste** (`modules/achats/ecrans/entreprise/lignes-achat.js`, chargé au premier import) : pas d'IA, rien au serveur,
+  rien à accepter. L'import de plusieurs factures par l'IA (1.158.0) reste à part : une rangée y est une facture, ici une rangée est une ligne.
+- **La fenêtre montre avant d'écrire** : le nombre de lignes, leur total comparé à celui du tableau, ce que chaque colonne contient (à
+  corriger d'un choix), les lignes refusées avec leur raison, ce qui reste de côté. Rien n'entre avant « Ajouter N lignes », et un seul
+  « Annuler » reprend les lignes, la devise et les articles créés.
+- **Le fichier se lit tel que l'usine l'envoie** (1.390.443) : l'Excel d'aujourd'hui (.xlsx), l'ancien (.xls, le plus courant), LibreOffice
+  (.ods), un CSV, et la page web que beaucoup de logiciels nomment « .xls ». Voir « Les formats de tableur » dans `docs/pont-v10.md`.
+- **Les colonnes se reconnaissent à leur titre** (français, anglais, chinois) **puis à leurs chiffres** : la quantité, le prix et le montant
+  sont les colonnes où l'une fois l'autre fait la troisième. C'est ce calcul qui dit aussi si « 1,250 » vaut mille deux cent cinquante. Un prix de
+  vente, une remise, un poids, un TTC ne passent jamais pour un prix d'achat. Dans un classeur, la feuille qui porte des prix s'ouvre
+  (la liste de colisage est souvent devant).
+- **Prix affiché arrondi** : quand quantité × prix ne redonne pas le montant écrit, l'écran demande lequel garder ; il propose celui qui
+  retombe sur le total du fichier. Un prix garde ses décimales (0,0125 dollar la vis).
+- **La devise** : celle du fichier se dit, et « Passer la facture en dollars » la pose avec son cours. Une facture en devise étrangère n'a ni
+  TVA d'ici ni matricule tunisien, même si la fiche du fournisseur ne dit pas sa devise. Le yuan n'est pas tenu : l'écran le dit.
+- **Les articles** : reconnus à la référence, sinon au nom (un nom que deux articles portent n'en désigne aucun). Les autres se créent d'un
+  coup, suivis en stock ou non, avec leur coût en dinars ; leur prix de vente reste à donner. Un rôle qui ne tient pas le catalogue
+  (le comptable interne) importe ses lignes sans créer d'article, et l'écran dit qui peut les ajouter.
+- **Des lignes déjà là, sans article** (tapées, ou lues par l'IA sur un PDF) : « Créer les articles » les crée d'un coup (à partir de trois
+  lignes sur une facture de marchandises, de quatre dans « Avant d'enregistrer »).
+- **Les frais d'approche** d'un achat de plus de six articles se lisent en tableau : payé, frais, revient à, par unité.
+- **À mille lignes**, la facture se saisit encore : les calculs de l'écran se font une fois par frappe, pas une fois par ligne, et une case ne
+  se récrit que si elle change.
+- **Reste ouvert** : un fret écrit sur la facture de marchandises entre en charge, il ne se répartit pas sur ses articles (la fenêtre le
+  dit) ; pas de réduction par ligne ; une facture déjà enregistrée se complète à la main. Ce que l'importateur répondra (frais sans facture,
+  clé de répartition, facture à deux devises) décidera de la suite.
+
+Tests : `tests/moteur/lignes-achat-1390-442.test.ts`, `tests/web/lignes-achat-1390-442.test.ts`, `tests/moteur/classeurs-anciens-1390-443.test.ts`,
+`tests/web/classeurs-anciens-1390-443.test.ts`.

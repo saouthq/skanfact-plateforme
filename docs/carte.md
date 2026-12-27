@@ -241,6 +241,11 @@ vaut pour tout le dépôt.*
     la fenêtre et l'ordre dans `modules/tresorerie/ecrans/entreprise/virement.js` ; rien au serveur : l'ordre se range sur le règlement de l'achat (`ordre`).
   - **Du relevé de banque à la facture** (1.390.424, `docs/tresorerie.md`) : le moteur au même endroit (`facturesDuReleve`, `noterPaiementsDuReleve`), la section
     de la fenêtre du relevé dans `modules/tresorerie/ecrans/entreprise/releve.js` ; rien au serveur : un paiement noté est un règlement comme les autres.
+  - **Les lignes d'un achat depuis un tableur** (1.390.442, `docs/achats.md`) : le calcul (`plan`, `construire`, `articlesDesLignes`) et la fenêtre dans
+    `modules/achats/ecrans/entreprise/lignes-achat.js`, chargé à la demande ; `importerDesLignes` et `creerLesArticles` dans `app-1.js`. Le classeur se lit par
+    `tableur.js` (`lire(octets, nom, feuille)`). Rien au serveur : des lignes d'achat et des articles comme les autres.
+  - **Les formats de tableur** (1.390.443, `docs/pont-v10.md`) : `tableur.js` lit aussi l'ancien `.xls` (`disque`, `lireBiff`), LibreOffice (`lireOds`) et la
+    page web nommée « .xls » (`lirePageWeb`), chacun traduit en `.xlsx` (`enXlsx`), dans les deux applications.
   - **L'adresse de livraison** (1.390.412, `docs/livraisons.md`) : le moteur dans `modules/socle/moteur/core-2.js` (`adressesDuClient`, `copieDeLAdresse`,
     `livraisonLue`, `documentHtml`), la fiche et l'étiquette « Livrer à » dans `app-1.js` (`adresseForm`, `etq('livr')`) ; au serveur, `livraisonA` se scelle
     (`serveur/v10/dossier.ts`) et l'espace du client le reçoit (`serveur/ventes/espace.ts`).

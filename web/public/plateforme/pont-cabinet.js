@@ -1591,7 +1591,7 @@
     // Un FEC (C61) : ses soldes au premier jour du livre (`o.du`), par la règle de la clôture, recomptés sur
     // le fichier (plateforme/fec.js) ; et son rapport, que la fenêtre montre avant de changer la balance.
     importerBalance: async (/** @type {any} */ o = {}) => {
-      const f = await choisirFichier('.xlsx,.csv,.txt');
+      const f = await choisirFichier('.xlsx,.xlsm,.xls,.ods,.csv,.txt');
       if (!f) return { annule: true };
       /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
       /** @type {any} */ const FEC = /** @type {any} */ (window).SkanFec;
@@ -1646,7 +1646,7 @@
     // Un FEC (C62) : ses écritures de l'exercice, ses journaux devenus ceux de SkanFact (plateforme/fec.js), puis la même
     // analyse ; la fenêtre dit d'abord ce que le fichier devient.
     lireEcrituresTableur: async (/** @type {string} */ id, /** @type {string} */ annee) => {
-      const f = await choisirFichier('.xlsx,.csv,.txt');
+      const f = await choisirFichier('.xlsx,.xlsm,.xls,.ods,.csv,.txt');
       if (!f) return { annule: true };
       let texte = await lireTableur(f);
       const livre = await livreDe(id, annee);
@@ -1718,7 +1718,7 @@
       let cle = String((o && o.chemin) || '');
       let lu = lecturesReleve.get(cle);
       if (!lu) {
-        const f = await choisirFichier('.xlsx,.csv,.txt');
+        const f = await choisirFichier('.xlsx,.xlsm,.xls,.ods,.csv,.txt');
         if (!f) return { annule: true };
         const octets = new Uint8Array(await f.arrayBuffer());
         const empreinte = [...new Uint8Array(await crypto.subtle.digest('SHA-256', octets))].map((b) => b.toString(16).padStart(2, '0')).join('');

@@ -8,6 +8,10 @@
 // ne part sur le serveur pour être lu), puis la v10 lit sa première feuille (compta.js, `lireFichierTexte`
 // et `texteDeClasseur`, les mêmes que sur l'ordinateur). Plus de 20 Mo pour une entrée, ou de 60 Mo pour le
 // classeur, se refuse : un petit fichier peut annoncer des gigaoctets (une « bombe »).
+//
+// (1.390.443) L'ancien Excel (.xls), LibreOffice (.ods) et le tableau de page web que beaucoup de logiciels
+// nomment « .xls » se lisent aussi : chacun se traduit en ce que contient un .xlsx (`enXlsx`), et la suite est
+// la même. Une date, un pourcentage, une feuille cachée y donnent donc la même chose d'un format à l'autre.
 
 (function () {
   const MAX_ENTREE = 20 * 1024 * 1024;
@@ -61,6 +65,236 @@
     return entrees;
   }
 
+  // ---------- les autres formats, traduits en .xlsx ----------
+  /** @typedef {{ r: number, c: number, v: string | number, x?: number }} Cellule `x` : son format, pour une date */
+  /** @typedef {{ nom: string, cellules: Cellule[] }} Feuille */
+  const MAX_CELLULES = 1_000_000;
+  const xml = (/** @type {string} */ s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const lettres = (/** @type {number} */ c) => { let s = ''; for (let n = c + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+
+  /** @param {Feuille[]} feuilles @param {{ formats?: number[], codes?: Map<number, string>, an1904?: boolean }} [o] */
+  function enXlsx(feuilles, o) {
+    const { formats = [], codes = new Map(), an1904 = false } = o || {};
+    /** @type {[string, string][]} */ const textes = [
+      ['xl/workbook.xml', `<workbook><workbookPr date1904="${an1904 ? 1 : 0}"/><sheets>${feuilles.map((f, i) => `<sheet name="${xml(f.nom)}" sheetId="${i + 1}" r:id="f${i}"/>`).join('')}</sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', `<Relationships>${feuilles.map((_, i) => `<Relationship Id="f${i}" Target="worksheets/f${i}.xml"/>`).join('')}</Relationships>`],
+      ['xl/styles.xml', `<styleSheet><numFmts>${[...codes].map(([id, code]) => `<numFmt numFmtId="${id}" formatCode="${xml(code)}"/>`).join('')}</numFmts><cellXfs>${formats.map((id) => `<xf numFmtId="${id}"/>`).join('')}</cellXfs></styleSheet>`]];
+    feuilles.forEach((f, i) => {
+      /** @type {Map<number, Cellule[]>} */ const rangees = new Map();
+      for (const x of f.cellules) { const l = rangees.get(x.r); if (l) l.push(x); else rangees.set(x.r, [x]); }
+      textes.push([`xl/worksheets/f${i}.xml`, `<sheetData>${[...rangees].sort((a, b) => a[0] - b[0]).map(([r, l]) => `<row r="${r + 1}">${l.sort((a, b) => a.c - b.c)
+        .map((x) => `<c r="${lettres(x.c)}${r + 1}"${typeof x.v === 'number' ? ` s="${x.x || 0}"><v>${x.v}</v>` : ` t="str"><v>${xml(x.v)}</v>`}</c>`).join('')}</row>`).join('')}</sheetData>`]);
+    });
+    return textes.map(([name, t]) => ({ name, data: () => new TextEncoder().encode(t) }));
+  }
+
+  // Un .xls est un petit disque dans un fichier (« OLE2 ») : des secteurs chaînés, un répertoire, et le classeur dans l'entrée
+  // « Workbook ». Le même disque porte un .xlsx protégé par un mot de passe. Un fichier abîmé lève une erreur : l'appelant refuse.
+  /** @param {Uint8Array} u8 @returns {Map<string, () => Uint8Array>} */
+  function disque(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), taille = 1 << dv.getUint16(30, true), mini = 1 << dv.getUint16(32, true), parSecteur = taille / 4;
+    const debutDe = (/** @type {number} */ s) => (s + 1) * taille, secteurs = Math.ceil(u8.length / taille);
+    /** @type {number[]} */ const tables = [];
+    for (let i = 0; i < 109; i++) tables.push(dv.getUint32(76 + i * 4, true));
+    for (let s = dv.getUint32(68, true), n = dv.getUint32(72, true); n > 0 && s < 0xfffffffa && tables.length < secteurs + 109; n--) {
+      for (let i = 0; i < parSecteur - 1; i++) tables.push(dv.getUint32(debutDe(s) + i * 4, true));
+      s = dv.getUint32(debutDe(s) + taille - 4, true);
+    }
+    /** @type {number[]} */ const fat = [];
+    for (const s of tables) if (s < 0xfffffffa) for (let i = 0; i < parSecteur; i++) fat.push(dv.getUint32(debutDe(s) + i * 4, true));
+    // Une chaîne qui boucle s'arrête : jamais plus de maillons que le fichier n'a de secteurs.
+    const chaine = (/** @type {number} */ s, /** @type {number[]} */ suite) => { const l = []; while (s < 0xfffffffa && s < suite.length && l.length <= suite.length) { l.push(s); s = suite[s] ?? 0xffffffff; } return l; };
+    const assembler = (/** @type {Uint8Array} */ d, /** @type {number[]} */ l, /** @type {number} */ pas, /** @type {(s: number) => number} */ ou) => {
+      const tout = new Uint8Array(l.length * pas);
+      l.forEach((s, i) => tout.set(d.subarray(ou(s), ou(s) + pas), i * pas));
+      return tout;
+    };
+    const flux = (/** @type {number} */ s) => assembler(u8, chaine(s, fat), taille, debutDe);
+    const rep = flux(dv.getUint32(48, true)), dr = new DataView(rep.buffer), seuil = dv.getUint32(56, true);
+    const petiteFat = flux(dv.getUint32(60, true)), dp = new DataView(petiteFat.buffer);
+    const suiteMini = Array.from({ length: petiteFat.length >> 2 }, (_, i) => dp.getUint32(i * 4, true));
+    const racine = rep.length >= 128 ? flux(dr.getUint32(116, true)) : new Uint8Array(0);
+    /** @type {Map<string, () => Uint8Array>} */ const entrees = new Map();
+    for (let p = 0; p + 128 <= rep.length; p += 128) {
+      const n = dr.getUint16(p + 64, true), debut = dr.getUint32(p + 116, true), long = dr.getUint32(p + 120, true);
+      if (rep[p + 66] !== 2 || n < 2 || n > 64) continue;
+      entrees.set(new TextDecoder('utf-16le').decode(rep.subarray(p, p + n - 2)), () => (long < seuil ? assembler(racine, chaine(debut, suiteMini), mini, (s) => s * mini) : flux(debut)).subarray(0, long));
+    }
+    return entrees;
+  }
+
+  // Le classeur lui-même (« BIFF8 », d'Excel 97 à 2003) : une suite d'enregistrements, chacun son numéro, sa longueur, son contenu.
+  /** @param {Uint8Array} u8 @returns {{ feuilles: Feuille[], formats: number[], codes: Map<number, string>, an1904: boolean } | null} null : protégé */
+  function lireBiff(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const o8 = (/** @type {number} */ p) => dv.getUint8(p), u16 = (/** @type {number} */ p) => dv.getUint16(p, true), u32 = (/** @type {number} */ p) => dv.getUint32(p, true);
+    if (u16(0) !== 0x809 || u16(4) !== 0x600) throw new Error('un Excel d\'avant 1997');
+    /** @type {{ nom: string, ou: number }[]} */ const listees = [];
+    /** @type {string[]} */ const partages = [];
+    /** @type {number[]} */ const formats = [];
+    /** @type {Map<number, string>} */ const codes = new Map();
+    let an1904 = false;
+    // Un texte : sa longueur, puis un octet qui dit si chaque lettre en prend un ou deux. Long, il continue dans l'enregistrement suivant
+    // (`suites`), qui redit d'abord cet octet : une lettre chinoise y change la taille des autres.
+    const texte = (/** @type {number} */ p, /** @type {number} */ n, /** @type {{ p: number, fin: number }[]} */ suites) => {
+      let fin = suites[0]?.fin ?? u8.length, seg = 0, large = o8(p) & 1;
+      const riche = o8(p) & 8, etendu = o8(p) & 4;
+      p++;
+      let reste = 0;
+      if (riche) { reste += u16(p) * 4; p += 2; }
+      if (etendu) { reste += u32(p); p += 4; }
+      const suivant = () => { const x = suites[++seg]; if (!x) throw new Error('un texte coupé'); ({ p, fin } = x); };
+      let s = '';
+      while (n > 0) {
+        if (p >= fin) { suivant(); large = o8(p) & 1; p++; }
+        const k = Math.min(n, large ? (fin - p) >> 1 : fin - p);
+        if (k <= 0) throw new Error('un texte coupé');
+        for (let i = 0; i < k; i++) s += String.fromCharCode(large ? u16(p + i * 2) : o8(p + i));
+        p += large ? k * 2 : k; n -= k;
+      }
+      while (reste > 0) { if (p >= fin) suivant(); const k = Math.min(reste, fin - p); p += k; reste -= k; }
+      return { s, p, seg };
+    };
+    const simple = (/** @type {number} */ p, /** @type {number} */ n) => texte(p, n, []).s;
+
+    for (let p = 0; p + 4 <= u8.length;) {
+      const t = u16(p), l = u16(p + 2), d = p + 4;
+      p = d + l;
+      if (t === 0x0a) break;
+      if (t === 0x2f) return null;
+      if (t === 0x22) an1904 = u16(d) === 1;
+      else if (t === 0x85 && o8(d + 5) === 0) listees.push({ ou: u32(d), nom: simple(d + 7, o8(d + 6)) });
+      else if (t === 0x41e) codes.set(u16(d), simple(d + 4, u16(d + 2)));
+      else if (t === 0xe0) formats.push(u16(d + 2));
+      else if (t === 0xfc) {
+        const suites = [{ p: d, fin: p }];
+        while (u16(p) === 0x3c) { const f = p + 4 + u16(p + 2); suites.push({ p: p + 4, fin: f }); p = f; }
+        let q = d + 8, seg = 0;
+        for (let k = u32(d + 4); k > 0; k--) {
+          if (q >= (suites[seg]?.fin ?? 0)) { const x = suites[++seg]; if (!x) break; q = x.p; }
+          const r = texte(q + 2, u16(q), suites.slice(seg));
+          partages.push(r.s); q = r.p; seg += r.seg;
+        }
+      }
+    }
+
+    // Un nombre court : trente bits d'entier ou de virgule flottante, et peut-être divisé par cent.
+    const tampon = new DataView(new ArrayBuffer(8));
+    const court = (/** @type {number} */ p) => {
+      const v = dv.getInt32(p, true);
+      let n = v >> 2;
+      if (!(v & 2)) { tampon.setUint32(4, v & 0xfffffffc, true); n = tampon.getFloat64(0, true); }
+      return v & 1 ? n / 100 : n;
+    };
+    let total = 0;
+    const feuilles = listees.map(({ nom, ou }) => {
+      /** @type {Cellule[]} */ const cellules = [];
+      const poser = (/** @type {number} */ d, /** @type {string | number} */ v) => { if (++total > MAX_CELLULES) throw new Error(TROP_GROS); cellules.push({ r: u16(d), c: u16(d + 2), x: u16(d + 4), v }); };
+      let fond = 0, attend = -1;
+      for (let p = ou; p + 4 <= u8.length;) {
+        const t = u16(p), l = u16(p + 2), d = p + 4;
+        p = d + l;
+        // Un graphique posé sur la feuille ouvre et ferme sa propre suite : ses nombres ne sont pas des cellules.
+        if (t === 0x809) { fond++; continue; }
+        if (t === 0x0a) { if (--fond <= 0) break; continue; }
+        if (fond !== 1) continue;
+        if (t === 0xfd) poser(d, partages[u32(d + 6)] || '');
+        else if (t === 0x204 || t === 0xd6) poser(d, simple(d + 8, u16(d + 6)));
+        else if (t === 0x203) poser(d, dv.getFloat64(d + 6, true));
+        else if (t === 0x27e) poser(d, court(d + 6));
+        else if (t === 0xbd) for (let i = 0; i < (l - 6) / 6; i++) { if (++total > MAX_CELLULES) throw new Error(TROP_GROS); cellules.push({ r: u16(d), c: u16(d + 2) + i, x: u16(d + 4 + i * 6), v: court(d + 6 + i * 6) }); }
+        else if (t === 0x205 && !o8(d + 7)) poser(d, o8(d + 6) ? 'VRAI' : 'FAUX');
+        else if (t === 6) {
+          // Une formule garde son dernier résultat : un nombre ; ou un texte, écrit juste après ; ou vrai, faux, une erreur.
+          if (u16(d + 12) !== 0xffff) poser(d, dv.getFloat64(d + 6, true));
+          else if (o8(d + 6) === 0) attend = d;
+          else if (o8(d + 6) === 1) poser(d, o8(d + 8) ? 'VRAI' : 'FAUX');
+        } else if (t === 0x207 && attend >= 0) { poser(attend, simple(d + 2, u16(d))); attend = -1; }
+      }
+      return { nom, cellules };
+    });
+    return { feuilles, formats, codes, an1904 };
+  }
+
+  // Un classeur LibreOffice : une seule page XML, où une case ou une rangée répétée ne s'écrit qu'une fois.
+  /** @param {string} page @returns {Feuille[]} */
+  function lireOds(page) {
+    const lu = (/** @type {string} */ att, /** @type {string} */ nom) => { return new RegExp(`\\b${nom}="([^"]*)"`).exec(att)?.[1] ?? ''; };
+    const sans = (/** @type {string} */ s) => s.replace(/<text:s\b([^>]*)\/>/g, (_, a) => ' '.repeat(Math.min(Number(lu(a, 'text:c')) || 1, 100))).replace(/<text:(tab|line-break)\/>/g, ' ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, '\'').replace(/&#x([0-9a-f]+);/gi, (_, x) => String.fromCodePoint(parseInt(x, 16))).replace(/&#(\d+);/g, (_, x) => String.fromCodePoint(Number(x))).replace(/&amp;/g, '&');
+    let total = 0;
+    return [...page.matchAll(/<table:table\b([^>]*)>([\s\S]*?)<\/table:table>/g)].map((m) => {
+      /** @type {Cellule[]} */ const cellules = [];
+      let r = 0;
+      for (const l of (m[2] ?? '').matchAll(/<table:table-row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:table-row>)/g)) {
+        const fois = Number(lu(l[1] ?? '', 'table:number-rows-repeated')) || 1;
+        /** @type {Cellule[]} */ const rangee = [];
+        let c = 0;
+        for (const x of (l[2] ?? '').matchAll(/<table:(?:covered-)?table-cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:(?:covered-)?table-cell>)/g)) {
+          const att = x[1] ?? '', n = Number(lu(att, 'table:number-columns-repeated')) || 1, sorte = lu(att, 'office:value-type'), valeur = lu(att, 'office:value');
+          const jour = /^(\d{4})-(\d\d)-(\d\d)/.exec(lu(att, 'office:date-value'));
+          const corps = (x[2] || '').replace(/<office:annotation\b[\s\S]*?<\/office:annotation>/g, '');
+          const v = jour ? `${jour[3]}/${jour[2]}/${jour[1]}` : sorte === 'boolean' ? (lu(att, 'office:boolean-value') === 'true' ? 'VRAI' : 'FAUX') : valeur !== '' && sorte !== 'string' ? Number(valeur)
+            : [...corps.matchAll(/<text:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/text:p>)/g)].map((y) => sans(y[1] || '')).join('\n');
+          if (v !== '') for (let i = 0; i < Math.min(n, 256); i++) rangee.push({ r, c: c + i, v });
+          c += n;
+        }
+        // Les milliers de rangées vides de la fin ne se recopient pas ; une rangée pleine répétée, si.
+        if (rangee.length) for (let i = 0; i < fois; i++) { total += rangee.length; if (total > MAX_CELLULES) throw new Error(TROP_GROS); cellules.push(...rangee.map((x) => ({ ...x, r: r + i }))); }
+        r += fois;
+      }
+      return { nom: sans(lu(m[1] ?? '', 'table:name')), cellules };
+    });
+  }
+
+  // Une page web nommée « .xls » : ce qu'exportent beaucoup de logiciels. Un tableau, une feuille ; un tableau qui en contient d'autres
+  // n'est qu'une mise en page. La page ne s'exécute pas, et n'appelle aucune image : elle n'est jamais posée à l'écran.
+  /** @param {Uint8Array} octets @returns {Feuille[] | null} */
+  function lirePageWeb(octets) {
+    const debut = new TextDecoder('windows-1252').decode(octets.subarray(0, 2048));
+    if (!/^[^<]{0,40}(<\?xml[^>]*>\s*)?<(!doctype html|html|head|meta|table|style)\b/i.test(debut)) return null;
+    /** @type {string} */ let page;
+    try { page = new TextDecoder(/charset=["']?([\w-]+)/i.exec(debut)?.[1] || 'utf-8', { fatal: true }).decode(octets); } catch { page = new TextDecoder('windows-1252').decode(octets); }
+    const tables = [...new DOMParser().parseFromString(page, 'text/html').querySelectorAll('table')].filter((t) => !t.querySelector('table') && t.rows.length > 1);
+    return tables.map((t, i) => {
+      /** @type {Cellule[]} */ const cellules = [];
+      /** @type {Set<string>} */ const prises = new Set();
+      [...t.rows].forEach((l, r) => {
+        let c = 0;
+        for (const x of l.cells) {
+          while (prises.has(`${r} ${c}`)) c++;
+          const v = (x.textContent || '').replace(/\s+/g, ' ').trim();
+          if (v) cellules.push({ r, c, v });
+          // Un titre sur deux rangées garde sa colonne dans la rangée d'en dessous.
+          for (let i = 1; i < Math.min(x.rowSpan, 50); i++) for (let j = 0; j < x.colSpan; j++) prises.add(`${r + i} ${c + j}`);
+          c += x.colSpan;
+        }
+      });
+      return { nom: `Tableau ${i + 1}`, cellules };
+    });
+  }
+
+  // Ses entrées traduites, si le fichier n'est pas un .xlsx, ou la phrase qui le refuse ; null : il se lit comme avant.
+  /** @param {Uint8Array} octets @param {string} nom @param {{ name: string, data: () => Uint8Array }[] | null} entrees */
+  function traduire(octets, nom, entrees) {
+    if (entrees) {
+      const page = entrees.some((e) => e.name === 'xl/workbook.xml') ? null : entrees.find((e) => e.name === 'content.xml');
+      const feuilles = page ? lireOds(new TextDecoder().decode(page.data())) : [];
+      return feuilles.length ? { entrees: enXlsx(feuilles) } : null;
+    }
+    if (octets[0] === 0xd0 && octets[1] === 0xcf && octets[2] === 0x11 && octets[3] === 0xe0) {
+      const d = disque(octets), livre = d.get('Workbook');
+      const b = livre ? lireBiff(livre()) : null;
+      if (b) return { entrees: enXlsx(b.feuilles, b) };
+      return livre || d.has('EncryptedPackage') ? { motif: `« ${nom || 'Ce fichier'} » est protégé par un mot de passe : ouvre-le dans Excel, retire le mot de passe, enregistre-le et choisis-le de nouveau. Tu peux aussi copier ses lignes et les coller.` } : null;
+    }
+    const feuilles = lirePageWeb(octets);
+    if (feuilles && feuilles.length) return { entrees: enXlsx(feuilles) };
+    // Une page sans tableau, ou l'« Excel 2003 XML » : du code, qu'il ne faut pas montrer comme des lignes.
+    return feuilles || new TextDecoder('windows-1252').decode(octets.subarray(0, 2048)).includes('urn:schemas-microsoft-com:office:spreadsheet')
+      ? { motif: `« ${nom || 'Ce fichier'} » ne se lit pas tel quel. Ouvre-le dans Excel, puis Fichier → Enregistrer sous… → « Classeur Excel (.xlsx) », et choisis ce fichier-là.` } : null;
+  }
+
   // Ce que la v10 lit d'un fichier de tableur : { ok, texte } ou { ok: false, motif } (sa phrase, avec le
   // geste qui marche). Une archive abîmée se lit comme la v10 le dit (« enregistre-le de nouveau ») ; un
   // classeur trop gros se refuse avec sa raison.
@@ -74,6 +308,11 @@
         entrees = null;
       }
     }
+    // Un vieux classeur abîmé garde la phrase d'avant : « enregistre-le en .xlsx ».
+    let autre = null;
+    try { autre = traduire(octets, nom, entrees); } catch (e) { if (e instanceof Error && e.message === TROP_GROS) return { ok: false, motif: TROP_GROS }; }
+    if (autre && autre.motif) return { ok: false, motif: autre.motif };
+    if (autre && autre.entrees) { entrees = autre.entrees; octets = new Uint8Array([0x50, 0x4b]); }
     return KC.lireFichierTexte(octets, nom, entrees ? { dezipper: () => entrees, feuille: feuille || 0 } : {});
   }
 

@@ -44,7 +44,7 @@ Cabinet a son propre point de contact (`pont-cabinet.js`), décrit dans `docs/ca
 | Fonction | Sur la plateforme |
 |---|---|
 | `saveText`, `saveTextSilent`, `exportData` | Le fichier (CSV, XML El Fatoora, export complet) se **télécharge** sous son nom |
-| `openText`, `pickLogo` | Le sélecteur de fichier du navigateur ; un classeur Excel (.xlsx) se lit **dans le navigateur** (brique 85), par le lecteur que l'entreprise partage avec le Cabinet (`plateforme/tableur.js`, puis `lireFichierTexte` de la v10) : importer ses clients ou son catalogue (« Ouvrir un fichier Excel ou CSV… ») ; un classeur LibreOffice (.ods), un ancien .xls ou un classeur qui gonfle une fois ouvert se refusent avec la phrase de la v10 et le geste qui marche |
+| `openText`, `pickLogo` | Le sélecteur de fichier du navigateur ; un classeur (.xlsx, .xls, .ods) se lit **dans le navigateur** (brique 85, 1.390.443), par le lecteur que l'entreprise partage avec le Cabinet (`plateforme/tableur.js`, puis `lireFichierTexte` de la v10) : importer ses clients ou son catalogue (« Ouvrir un fichier Excel ou CSV… ») ; un classeur protégé par un mot de passe, abîmé, ou qui gonfle une fois ouvert se refuse avec le geste qui marche (« Les formats de tableur », plus bas) |
 | `composeMail` | Le message s'ouvre dans la messagerie de l'appareil (lien « mailto »), **sans pièce jointe** ; pour une facture ou un avoir émis, il porte le lien de la pièce (`ajouterLien`, brique 79) ; aucune question « Mail ou une autre messagerie » |
 | `ouvrirWhatsApp` | La conversation WhatsApp s'ouvre dans un nouvel onglet (ouvert pendant le geste quand le lien de la pièce se crée d'abord) ; défaut corrigé à la brique 79 : l'ouverture était toujours dite « bloquée » (`noopener` fait rendre null à `window.open`) |
 | `setDirty` | Fermer l'onglet en pleine saisie : le navigateur demande d'abord |
@@ -196,3 +196,21 @@ rôle au cabinet change.
   `supportErreur`) et l'historique des nouveautés de la plateforme (`changelog`).
 - **Le Cabinet** : repris à la brique 37 (`docs/cabinet.md`) ; ses gestes arrivent brique par
   brique (38 à 46).
+
+## Les formats de tableur (1.390.443)
+
+Un seul lecteur pour les deux applications, `web/public/plateforme/tableur.js`, partout où un tableur s'ouvre : les clients, le catalogue et
+les lignes d'un achat chez l'entreprise ; la balance, les écritures et le relevé de banque au Cabinet (et le relevé de l'entreprise). Le fichier
+se lit sur le poste, rien ne part au serveur, aucune bibliothèque.
+
+- **Lus** : `.xlsx` et `.xlsm` ; l'ancien Excel `.xls` (Excel 97 à 2003) ; LibreOffice `.ods` ; CSV, TSV, texte ; la page web qui contient un
+  tableau et que beaucoup de logiciels et de banques nomment « .xls ».
+- **Comment** : chaque format se traduit en ce que contient un `.xlsx` (`enXlsx`), puis le lecteur de toujours (`lireFichierTexte`,
+  `texteDeClasseur`) fait le reste. Une date, un pourcentage, une feuille cachée donnent donc la même chose d'un format à l'autre : le même
+  classeur enregistré en trois formats rend le même texte, au caractère près.
+- **Une page web ne s'exécute pas** : elle se lit sans être posée à l'écran, ses scripts ne tournent pas, ses images ne s'appellent pas.
+- **Bornes** : 20 Mo par entrée et 60 Mo par classeur une fois décompressé, un million de cellules ; une chaîne de secteurs qui boucle s'arrête.
+- **Refusés, avec le geste qui marche** : un classeur protégé par un mot de passe, un Excel d'avant 1997, un « Excel 2003 XML », une page web
+  sans tableau, un fichier abîmé.
+
+Les classeurs d'essai (`tests/donnees/classeurs/`) portent une facture inventée, enregistrée en trois formats par LibreOffice.

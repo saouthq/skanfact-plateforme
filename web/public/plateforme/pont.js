@@ -1668,7 +1668,7 @@
     saveTextSilent: async (/** @type {string} */ nom, /** @type {string} */ contenu) => telecharger(nom, contenu),
     openText: async (/** @type {{ filtre?: string }} */ o) => {
       const xml = !!(o && o.filtre === 'xml');
-      const f = await choisirFichier(xml ? '.xml,text/xml,application/xml' : '.csv,.tsv,.txt,.xlsx,text/csv,text/plain');
+      const f = await choisirFichier(xml ? '.xml,text/xml,application/xml' : '.csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods,text/csv,text/plain');
       if (!f) return { canceled: true };
       if (f.size > 5 * 1024 * 1024) {
         return { ok: false, nom: f.name, motif: `« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : ${xml ? 'une facture électronique' : 'une liste de clients ou de prix'} en fait quelques dizaines de Ko. Ce n'est probablement pas le bon fichier.` };

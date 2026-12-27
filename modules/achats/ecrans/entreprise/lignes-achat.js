@@ -463,7 +463,7 @@
       };
       $('#la-fichier', layer).onclick = () => {
         const i = document.createElement('input');
-        i.type = 'file'; i.id = 'la-choisi'; i.hidden = true; i.accept = '.xlsx,.xlsm,.csv,.tsv,.txt,text/csv,text/plain';
+        i.type = 'file'; i.id = 'la-choisi'; i.hidden = true; i.accept = '.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt,text/csv,text/plain';
         i.addEventListener('change', () => { const f = i.files && i.files[0]; i.remove(); if (f) ouvrir(f); });
         i.addEventListener('cancel', () => i.remove());
         document.body.appendChild(i); i.click();
