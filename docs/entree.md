@@ -312,6 +312,8 @@ Le fournisseur (WinSMS), son branchement et ce qui part chez lui : `docs/mise-en
 - Un matricule déjà pris : « Demander l'accès » vient à l'écran avec le refus, et dit l'autre chemin : commencer sans le
   matricule, que Réglages refusera tant que l'autre entreprise le porte (1.390.391), et nous écrire si c'est le sien. Qui tranche quand deux personnes se le disputent : `docs/a-decider.md`, M20.
 - Sur un appareil où rien n'est retenu, c'est la **vraie** entreprise qui s'ouvre, pas l'exemple créé avant elle.
+- **Le lien d'une invitation peut être lu après les premières frappes** (réseau lent, 1.390.449) : l'adresse remplit sa case et ne se
+  modifie plus ; le nom et le mot de passe déjà tapés restent. Les pages d'inscription et de connexion ne se refont donc pas quand il arrive.
 - Une personne invitée garde SA vitrine (`VitrineDe`) sur « Vérifie ton e-mail » : elle y lisait les trois étapes de quelqu'un
   qui crée son entreprise.
 

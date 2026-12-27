@@ -55,6 +55,9 @@ export function Connexion({ connecte, code, inscription, oubli, sous, note, emai
   const options = useOptions();
   const [email, setEmail] = useState(connu ?? '');
   const [motDePasse, setMotDePasse] = useState('');
+  // (1.390.449) L'adresse d'un lien, lue après les premières frappes, remplit sa case : le mot de passe déjà tapé reste.
+  const [venue, setVenue] = useState(connu);
+  if (connu !== venue) { setVenue(connu); if (connu) setEmail(connu); }
   // Le curseur se pose UNE fois, à l'ouverture, dans le premier champ qui reste à remplir : l'adresse, ou le mot de passe
   // quand l'adresse vient d'ailleurs (après « Créer mon compte », un lien). Vu le 19/10/2026 : il n'était nulle part, et
   // la première lettre tapée se perdait (la console avait la même règle depuis 1.58.0).

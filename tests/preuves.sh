@@ -9371,7 +9371,7 @@ prouver "la ligne d'état qui pousse le panneau du dessous" web/public/plateform
   ' id="export-etat" style="min-height: 1.5em"></p>' ' id="export-etat"></p>' \
   "$EXW"
 prouver "l'adresse invitée à retaper" web/src/ecrans/Inscription.tsx \
-  "useState(invitation?.email ?? comptable?.email ?? dossier?.email ?? '')" "useState(comptable?.email ?? dossier?.email ?? '')" \
+  "recue = invitation?.email ?? comptable?.email ?? dossier?.email ?? ''" "recue = comptable?.email ?? dossier?.email ?? ''" \
   "$EQW"
 prouver "l'arrivée par un lien qui ne dit pas qui invite" web/src/App.tsx \
   "sous={attend ?? sousInvitation('inscription')}" "sous={attend}" \
@@ -43557,6 +43557,16 @@ prouver $'V97M : « Avant d\'enregistrer » dit de trop la TVA d\'une société 
 prouver $'V97N : un article exonéré, acheté en euros à une société d\'ici, se revend à 19 %' modules/socle/moteur/core-1.js \
   $'dehors = fournisseurEtranger(vendeurDUnePiece(p, supplier, co), co);' $'dehors = fournisseurEtranger(supplier, co) || fournisseurEtranger(p, co);' \
   $'son coût est en dinars, et le 0 % d\'une importation n\'est pas sa TVA de vente'
+
+# 1.390.449 : « Retour » garde la ligne tapée, et « Le taux de change manque » porte son geste.
+prouver $'V97O — « Retour » sur la feuille d\'une ligne jette ce qui vient d\'être tapé' web/public/plateforme/retour.js $'{ sel: \'.t-voile\', geste: clic(\'.t-voile\') }' $'{ sel: \'.t-voile\', cote: true }' $'une facture : « Retour » ferme la feuille et garde le prix tapé ; un nom vidé se dit, et la feuille reste'
+prouver $'V97P — « Retour » sur une ligne d\'achat jette ce qui vient d\'être tapé' web/public/plateforme/retour.js $'{ sel: \'.t-voile\', geste: clic(\'.t-voile\') }' $'{ sel: \'.t-voile\', cote: true }' $'un achat : « Retour » garde la ligne ; rien de tapé, elle se ferme sans un mot'
+prouver $'V97Q — « Le saisir » du taux ne mène nulle part sur un achat' modules/socle/ecrans/entreprise/app-1.js $'if (tx) tx.onclick = () => allerAuTaux(head);' $'if (tx) tx.onclick = () => {};' $'« Le saisir » : la case du taux, curseur dedans, sur un achat, une commande et une facture'
+prouver $'V97R — « Le saisir » du taux ne mène nulle part sur une commande' modules/socle/ecrans/entreprise/app-1.js $'if (tx) tx.onclick = () => allerAuTaux($(\'#cf-head\'));' $'if (tx) tx.onclick = () => {};' $'« Le saisir » : la case du taux, curseur dedans, sur un achat, une commande et une facture'
+prouver $'V97S — une facture dit que le taux manque sans le geste qui y mène' modules/socle/ecrans/entreprise/app-1.js $'\'Le taux de change manque\', \'<button type="button" class="lien" data-avant="taux">Le saisir</button>\'' $'\'Le taux de change manque\', \'\'' $'« Le saisir » : la case du taux, curseur dedans, sur un achat, une commande et une facture'
+prouver $'V97T — le lien lu, la page d\'inscription se refait et le nom tapé disparaît' web/src/App.tsx $'profil={profilChoisi} changerProfil={choisirProfil} />; break;' $'profil={profilChoisi} changerProfil={choisirProfil} key={invite?.email ?? \'\'} />; break;' $'une invitation lue après les premières frappes remplit l\'adresse, et ce qui est tapé reste'
+prouver $'V97U — le lien lu, la connexion se refait et le mot de passe tapé disparaît' web/src/App.tsx $'key={accueil.email ?? \'\'}' $'key={accueil.email ?? invite?.email ?? \'\'}' $'une invitation lue après les premières frappes remplit l\'adresse, et ce qui est tapé reste'
+prouver $'V97V — l\'adresse du lien, lue après les premières frappes, ne remplit pas la connexion' web/src/ecrans/Connexion.tsx $'if (connu) setEmail(connu);' $'' $'une invitation lue après les premières frappes remplit l\'adresse, et ce qui est tapé reste'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

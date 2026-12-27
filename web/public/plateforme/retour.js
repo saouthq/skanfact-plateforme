@@ -6,7 +6,8 @@
 //
 // Le principe : dès qu'une fenêtre, une feuille ou un menu s'ouvre, l'historique du navigateur reçoit UN cran de plus, à
 // la même adresse. « Retour » descend de ce cran : la page ne bouge pas, et ce qui est au-dessus se ferme par le geste
-// que chaque fenêtre connaît déjà (Échap), avec ses questions (« Abandonner cette saisie ? »). S'il reste quelque chose
+// que chaque fenêtre connaît déjà (Échap), avec ses questions (« Abandonner cette saisie ? »). La feuille d'une ligne n'a pas
+// de question : « Retour » y fait comme un toucher à côté, ce qui a été tapé est gardé (1.390.449). S'il reste quelque chose
 // d'ouvert, le cran se repose. Fermée par son bouton, une fenêtre laisse son cran : la prochaine s'en sert, et un « Retour »
 // qui n'a plus rien à fermer le saute, jamais une pression pour rien.
 //
@@ -26,7 +27,7 @@
   /** @type {{ sel: string, geste?: () => void, cote?: boolean, champ?: boolean }[]} */
   const COUCHES = [
     // Les fenêtres, les feuilles et les aperçus en grand.
-    { sel: '#modal-root > *' }, { sel: '.scanner-photo' }, { sel: '.msg-fenetre-fond' }, { sel: '#palette-root', champ: true }, { sel: '.t-voile', cote: true },
+    { sel: '#modal-root > *' }, { sel: '.scanner-photo' }, { sel: '.msg-fenetre-fond' }, { sel: '#palette-root', champ: true }, { sel: '.t-voile', geste: clic('.t-voile') },
     { sel: '#pv-full' }, { sel: '.pc-grand' }, { sel: '.panneau-h' }, { sel: '#tb-fiche', cote: true }, { sel: '.fd-pop', cote: true }, { sel: '.visite-bulle' },
     // La barre : « Créer », « Plus », le tiroir de la tablette, ses menus.
     { sel: '.sb-voile' }, { sel: '.sb-feuille' }, { sel: '.sb-pop' }, { sel: '.sb-panneau' }, { sel: '.sb-plus' }, { sel: '.sb-tiroir-voile' }, { sel: '#dos-menu' },
@@ -94,7 +95,7 @@
     const de = c && c.champ ? (ici && ici !== document.body ? ici : el.querySelector('input') || (el.parentElement && el.parentElement.querySelector('input')) || el) : el;
     de.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
     if (!c || !c.cote || !visible(el)) return;
-    const cible = el.classList.contains('t-voile') ? el : un('#tb-fiche-voile') || document.body;
+    const cible = un('#tb-fiche-voile') || document.body;
     for (const t of ['mousedown', 'mouseup', 'click']) cible.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true }));
   }
 

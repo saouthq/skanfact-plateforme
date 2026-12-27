@@ -720,6 +720,8 @@ Tests : `tests/moteur/fournisseur-devises-1390-445.test.ts`, `tests/web/fourniss
 - **La devise de la pièce suffit** (1.390.448) : une facture ou une commande tapée en dollars propose 0 % de TVA, même quand la fiche du
   fournisseur ne dit rien (`vendeurDUnePiece`) ; une société d'ici, son matricule le dit, garde sa TVA en euros. Le taux proposé suit la
   devise et le fournisseur, dans les deux sens ; un taux tapé reste, et « Avant d'enregistrer » le signale.
+- **« Le taux de change manque » porte son geste** (1.390.449) : « Le saisir » mène à la case du taux, sur un achat, une commande et une
+  facture (là, dans la bulle « Devise »).
 
 ## Une facture de l'étranger lue par l'IA (1.390.446)
 

@@ -493,6 +493,11 @@
     return false;
   }
 
+  // (1.390.449) « Le taux de change manque » porte son geste : la case du taux, amenée à l'écran, curseur dedans.
+  function allerAuTaux(tete) {
+    const x = $('[name=exchangeRate]', tete || document);
+    if (x) { x.scrollIntoView({ block: 'center', inline: 'nearest' }); x.focus({ preventScroll: true }); }
+  }
 
   // Le nom du poste, tel que le stockage l'estampille à chaque écriture (3.2.0). Il sert à dire QUI
   // a clôturé ou rouvert une période : sur un dossier partagé, c'est la première question posée.
@@ -8936,7 +8941,7 @@
       ch('[data-tf-ok]').onclick = garder;
       ch('[data-tf-suppr]').onclick = () => { doc.lines.splice(i, 1); touch(); fermer(); drawLines(); toast(titre ? 'Titre retiré' : 'Ligne retirée'); };
       // Toucher à côté, au téléphone, c'est d'abord ranger le clavier : la feuille reste. Ensuite elle se ferme, et ce qui a
-      // été tapé est gardé (il était jeté sans un mot) ; Échap, au clavier, abandonne.
+      // été tapé est gardé (il était jeté sans un mot) ; « Retour » fait de même (retour.js) ; Échap, au clavier, abandonne.
       let clavier = false;
       voile.addEventListener('pointerdown', e => { clavier = e.target === voile && voile.contains(document.activeElement) && document.activeElement.matches('input, textarea'); });
       voile.addEventListener('click', e => {
@@ -9734,7 +9739,7 @@
           const cout = C.lineCost(l, data, doc, co);
           if (cout > tl.ht + 0.0005) points.push([false, `« ${l.label || 'Ligne ' + (i + 1)} » vendue à perte : marge ${pct(Math.round((tl.ht - cout) / tl.ht * 100))} %`, '']);
         });
-        if (cur !== co.currency && !(Number(doc.exchangeRate) > 0)) points.push([false, 'Le taux de change manque', '']);
+        if (cur !== co.currency && !(Number(doc.exchangeRate) > 0)) points.push([false, 'Le taux de change manque', '<button type="button" class="lien" data-avant="taux">Le saisir</button>']);
         // (1.315.0) Le brouillon d'un contrat en devise reprend le taux noté au contrat, parfois vieux de plusieurs mois.
         const rcT = doc.recurringId && cur !== co.currency && (data.recurring || []).find(x => x.id === doc.recurringId);
         if (rcT && Number(rcT.exchangeRate) > 0 && Number(rcT.exchangeRate) === Number(doc.exchangeRate)) points.push([false, `Le taux est celui du contrat (1 ${cur} = ${tauxLu(doc.exchangeRate)} ${co.currency}) : vérifie celui du jour`, '']);
@@ -9793,6 +9798,7 @@
       const cf = $('[data-avant=clauses]', el);
       if (cf) cf.onclick = () => { const ta = $(`#f-clauses textarea[name=${clausesFr[0][0]}]`); if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); } };
       const jm = $('[data-avant=jumelle]', el); if (jm) jm.onclick = () => navigate('#/doc/' + jm.dataset.id);
+      const tx = $('[data-avant=taux]', el); if (tx) tx.onclick = () => { const e = $('[data-etq=devise]'); if (e) { e.scrollIntoView({ block: 'center' }); e.click(); } else allerAuTaux($('#view')); };
       const ex = $('[data-avant=export]', el);
       if (ex) ex.onclick = () => { passerEnExport(doc); touch(); drawLines(); if (majEtiquettesApres) majEtiquettesApres(); toast(`Vente à l'exportation : sans TVA${isQ ? '' : ', sans droit de timbre'}. La mention s'imprime sur ${isQ ? 'le devis, et la facture la reprendra' : isInv ? 'la facture' : 'la proforma'}.`); };
       const px = $('[data-avant=prix]', el);
@@ -19618,9 +19624,10 @@
           : lignes.length ? [[!sansPrix, sansPrix ? `${pl(sansPrix, 'ligne')} sans prix` : 'Chaque ligne a son prix']] : []),
         ...(sansQte ? [[false, `${pl(sansQte, 'ligne')} sans quantité`]] : []),
         // (1.390.401) Une commande prend la devise du fournisseur : son taux reste à saisir, et se dit ici comme sur l'achat.
-        ...(cur !== company().currency ? [[!C.missingRate(o, company()), C.missingRate(o, company()) ? `Le taux de change manque : 1 ${h(cur)} = ? ${h(company().currency)}` : `Le taux de change est saisi : 1 ${h(cur)} = ${tauxLu(o.exchangeRate)} ${h(company().currency)}`]] : []),
+        ...(cur !== company().currency ? [[!C.missingRate(o, company()), C.missingRate(o, company()) ? `Le taux de change manque : 1 ${h(cur)} = ? ${h(company().currency)}` : `Le taux de change est saisi : 1 ${h(cur)} = ${tauxLu(o.exchangeRate)} ${h(company().currency)}`, C.missingRate(o, company()) ? '<button type="button" class="lien" data-avant="taux">Le saisir</button>' : '']] : []),
       ];
-      avant.innerHTML = `<h3>Avant d'enregistrer</h3><ul>${pts.map(([ok, txt]) => `<li class="${ok ? 'ok' : 'alerte'}">${lfIc(ok ? 'coche' : 'alerte', 15, 2.4)}<span>${txt}</span></li>`).join('')}</ul>`;
+      avant.innerHTML = `<h3>Avant d'enregistrer</h3><ul>${pts.map(([ok, txt, g]) => `<li class="${ok ? 'ok' : 'alerte'}">${lfIc(ok ? 'coche' : 'alerte', 15, 2.4)}<span>${txt}</span>${g || ''}</li>`).join('')}</ul>`;
+      const tx = $('[data-avant=taux]', avant); if (tx) tx.onclick = () => allerAuTaux($('#cf-head'));
     };
     const totaux = () => {
       // (plateforme, lot achats) Une demande de prix sans prix ne montre pas un « Total TTC 0,000 » : elle part sans prix, et
@@ -23346,7 +23353,7 @@
             : p.date && p.date > C.addDays(C.today(), 92) ? [[false, `Datée du ${C.fmtDate(p.date)}, dans plus de trois mois : est-ce bien l'année ?`, '<button type="button" class="lien" data-avant="date">Changer la date</button>', 'aide']]
             // (1.390.86, CALCA-3) Un mois dont la déclaration de TVA est échue : l'achat la change, et on le dit avant.
             : tvaEchueAchat ? [[false, `La TVA de ${h(tvaEchueAchat.moisLabel)}, à déclarer avant le ${C.fmtDate(tvaEchueAchat.echeance)}, ${tvaEchueAchat.deposee ? 'est marquée déposée' : 'est échue'} : cet achat la change. Si elle est déjà déclarée, date-le plutôt d'aujourd'hui`, '<button type="button" class="lien" data-avant="date">Changer la date</button>']] : []),
-          ...(cur !== company().currency ? [[!C.missingRate(p, company()), C.missingRate(p, company()) ? `Le taux de change manque : 1 ${h(cur)} = ? ${h(company().currency)}` : `Le taux de change est saisi : 1 ${h(cur)} = ${pct(t.rate)} ${h(company().currency)}`, '']] : []),
+          ...(cur !== company().currency ? [[!C.missingRate(p, company()), C.missingRate(p, company()) ? `Le taux de change manque : 1 ${h(cur)} = ? ${h(company().currency)}` : `Le taux de change est saisi : 1 ${h(cur)} = ${pct(t.rate)} ${h(company().currency)}`, C.missingRate(p, company()) ? '<button type="button" class="lien" data-avant="taux">Le saisir</button>' : '']] : []),
           ...lignesAFicher().map(({ l, i }) => { const fi = ficheDe(i, l); return [!!fi.category, fi.category ? `La fiche du bien est prête : ${pl(Number(fi.years) || 0, 'an')}, dès le ${lfJm(fi.date)}` : `La famille de « ${h(l.label)} » est à choisir`, fi.category ? '' : `<button type="button" class="lien" data-avant="fiche-bien" data-i="${i}">Choisir</button>`]; }),
         ];
         avant.innerHTML = `<h3>Avant d'enregistrer</h3><ul>${pts.map(([ok, txt, g, ic]) => `<li class="${ok ? 'ok' : 'alerte'}">${lfIc(ok ? 'coche' : ic || 'alerte', 15, 2.4)}<span>${txt}</span>${g}</li>`).join('')}</ul>`;
@@ -23359,6 +23366,7 @@
         const f = $('[data-avant=fiche]', avant); if (f) f.onclick = () => { const x = supplierById(p.supplierId); if (x) supplierForm(x, () => { supCombo.setItems(supplierItems()); majFournisseur(); refresh(); }); };
         const j = $('[data-avant=joindre]', avant); if (j) j.onclick = () => { const b = $('#attach-top'); if (b) b.click(); };
         const dt = $('[data-avant=date]', avant); if (dt) dt.onclick = () => { const x = $('#view [name=date]'); const v = x && x.closest('.datefield') ? x.closest('.datefield').querySelector('.d-txt') : null; if (v) { v.scrollIntoView({ block: 'center' }); v.focus(); v.select(); } };
+        const tx = $('[data-avant=taux]', avant); if (tx) tx.onclick = () => allerAuTaux(head);
         const num = $('[data-avant=numero]', avant); if (num) num.onclick = () => { const x = $('#view [name=number]'); if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
         const px = $('[data-avant=prix]', avant); if (px) px.onclick = () => { if (auTelephone()) { feuilleLigneAchat(sansPrixAv[0], '[data-tf="unitPrice"]'); return; } const x = $$('#b-lines input[data-k=unitPrice]')[sansPrixAv[0]]; if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
         const ar = $('[data-avant=articles]', avant); if (ar) ar.onclick = () => creerLesArticles(horsCat);

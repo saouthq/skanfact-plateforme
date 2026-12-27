@@ -52,7 +52,11 @@ export function Inscription({ connecte, code, aConnecter, connexion, sous, invit
 }) {
   const g = useGeste(rien);
   const options = useOptions();
-  const [email, setEmail] = useState(invitation?.email ?? comptable?.email ?? dossier?.email ?? '');
+  // (1.390.449) Ce que dit le lien arrive parfois après les premières frappes (un réseau lent) : l'adresse invitée remplit
+  // sa case, et le nom et le mot de passe déjà tapés restent.
+  const recue = invitation?.email ?? comptable?.email ?? dossier?.email ?? '';
+  const [tapee, setEmail] = useState('');
+  const email = recue || tapee;
   const [nom, setNom] = useState('');
   const [motDePasse, setMotDePasse] = useState('');
   // Une invitation dit déjà où l'on va : le profil ne s'y ajoute pas.

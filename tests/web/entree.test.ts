@@ -853,4 +853,39 @@ describe('l\'entrée refaite, à la souris', () => {
     await q.screenshot({ path: path.join(PHOTOS, 'essai4-invitee-code.png') });
     await q.context().close();
   }, 120_000);
+
+  // (1.390.449) Sur un réseau lent, on tape avant que le lien soit lu : la page se refaisait à son arrivée, et le nom tapé disparaissait.
+  it('une invitation lue après les premières frappes remplit l\'adresse, et ce qui est tapé reste', async () => {
+    const { jeton } = await personne();
+    const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Ines Couture' })).id);
+    const rym = `rym-${++n}-${Date.now()}@exemple.tn`;
+    await api('POST', `/entreprises/${ent}/invitations`, jeton, { email: rym, roles: ['commercial'] });
+    const lien = /\?invitation=[A-Za-z0-9_-]+/.exec(partis.filter((m) => m.a === rym).at(-1)?.texte ?? '')?.[0] ?? '';
+    const ouvrir = async () => {
+      const p = await (await navigateur.newContext({ viewport: { width: 390, height: 664 }, locale: 'fr-FR', isMobile: true, hasTouch: true })).newPage();
+      let lire: () => void = () => undefined;
+      const attente = new Promise<void>((r) => { lire = r; });
+      await p.route('**/invitations/apercu', async (r) => { await attente; await r.continue(); });
+      await p.goto(`${serveur.adresse}/${lien}`);
+      return { p, lire };
+    };
+    const a = await ouvrir();
+    await champ(a.p, 'ecran.inscription.nom').fill('Rym Sassi');
+    await champ(a.p, 'ecran.connexion.mot_de_passe').fill('Un-bon-mot-de-passe');
+    a.lire();
+    await expect.poll(() => champ(a.p, 'ecran.connexion.email').inputValue(), { timeout: 10_000 }).toBe(rym);
+    expect([await champ(a.p, 'ecran.inscription.nom').inputValue(), await champ(a.p, 'ecran.connexion.mot_de_passe').inputValue()]).toEqual(['Rym Sassi', 'Un-bon-mot-de-passe']);
+    await bouton(a.p, 'ecran.inscription.bouton').tap();
+    await ecran(a.p, 'ecran.courriel.titre_inscription');
+    await a.p.context().close();
+
+    // Elle a déjà un compte : même chose à la connexion.
+    const b = await ouvrir();
+    await bouton(b.p, 'ecran.inscription.se_connecter').tap();
+    await champ(b.p, 'ecran.connexion.mot_de_passe').fill('Un-bon-mot-de-passe');
+    b.lire();
+    await expect.poll(() => champ(b.p, 'ecran.connexion.email').inputValue(), { timeout: 10_000 }).toBe(rym);
+    expect(await champ(b.p, 'ecran.connexion.mot_de_passe').inputValue()).toBe('Un-bon-mot-de-passe');
+    await b.p.context().close();
+  }, 120_000);
 });

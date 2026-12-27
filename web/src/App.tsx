@@ -442,7 +442,7 @@ export function App() {
   switch (accueil.ecran) {
     case 'inscription': ecran = <Inscription connecte={vers({ ecran: 'dedans' })} code={(defi) => setAccueil({ ecran: 'code', defi })}
       aConnecter={(email, note) => setAccueil({ ecran: 'connexion', email, ...(note ? { note } : {}) })} connexion={vers({ ecran: 'connexion' })} sous={attend ?? sousInvitation('inscription')}
-      invitation={invite} comptable={duClient} dossier={duDossier} profil={profilChoisi} changerProfil={choisirProfil} key={invite?.email ?? emailDuClient ?? duDossier?.email ?? ''} />; break;
+      invitation={invite} comptable={duClient} dossier={duDossier} profil={profilChoisi} changerProfil={choisirProfil} />; break;
     case 'code': {
       const defi = accueil.defi;
       ecran = <Code defi={defi} connecte={vers({ ecran: 'dedans' })} retour={vers({ ecran: 'connexion' })} venue={{ invitation: invite, comptable: duClient, dossier: duDossier, profil: profilChoisi }}
@@ -450,7 +450,7 @@ export function App() {
       break;
     }
     case 'connexion': ecran = <Connexion connecte={vers({ ecran: 'dedans' })} code={(defi) => setAccueil({ ecran: 'code', defi })} oubli={(email) => setAccueil({ ecran: 'oubli', email })}
-      inscription={(v) => { choisirProfil(v); setAccueil({ ecran: 'inscription' }); }} sous={attend ?? sousInvitation('connexion')} key={accueil.email ?? invite?.email ?? ''}
+      inscription={(v) => { choisirProfil(v); setAccueil({ ecran: 'inscription' }); }} sous={attend ?? sousInvitation('connexion')} key={accueil.email ?? ''}
       {...(accueil.email ? { email: accueil.email } : invite ? { email: invite.email } : emailDuClient ? { email: emailDuClient } : duDossier ? { email: duDossier.email } : {})} {...(accueil.note ? { note: accueil.note } : {})} />; break;
     case 'oubli': ecran = <Oubli email={accueil.email} retour={vers({ ecran: 'connexion', email: accueil.email })} />; break;
     case 'perdu': ecran = <TelephonePerdu jeton={accueil.jeton} sorte={accueil.sorte} retour={vers({ ecran: 'connexion' })} />; break;
