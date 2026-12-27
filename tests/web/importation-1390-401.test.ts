@@ -130,7 +130,7 @@ describe('1.390.401 : une importation à l\'écran', () => {
     await aller('#/achat/p1');
     const recu = p.locator('#ac-approche-recue');
     await expect.poll(async () => net(await recu.innerText().catch(() => '')), { timeout: 15_000 })
-      .toBe(`Frais d'approche : 600,000 DT, TR-7 (Transit Radès, 600,000 DT, comptés au ${enClair(debut)}). Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur : Lampe de table : 32,760 DT → 38,760 DT l'unité`);
+      .toBe(`Frais d'approche : 600,000 DT, TR-7 (Transit Radès, 600,000 DT, comptés au ${enClair(debut)}). Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur : Lampe de table : 32,760 DT → 38,760 DT l'unité Ouvrir le coût de revient`); // (1.390.453) la porte de l'écran « Coût de revient de l'arrivage »
     await photo('achat-recu');
     await aller('#/article/lampe');
     await expect.poll(async () => net(await p.locator('#art-resume').innerText().catch(() => '')), { timeout: 15_000 }).toContain('38,760 DT');
@@ -141,7 +141,7 @@ describe('1.390.401 : une importation à l\'écran', () => {
     await expect.poll(toast, { timeout: 10_000 }).toBe('Rattachée à l\'achat SZ-102, mais aucun de ses articles n\'est suivi en stock : elle reste une charge, sans entrer dans un coût de revient.');
     await aller('#/achat/p2');
     await expect.poll(async () => net(await recu.innerText().catch(() => '')), { timeout: 15_000 })
-      .toBe('Frais d\'approche : 90,000 DT, TR-8 (Transit Radès, 90,000 DT). Aucun article de cet achat n\'est suivi en stock : ils restent une charge, sans entrer dans un coût de revient.');
+      .toBe('Frais d\'approche : 90,000 DT, TR-8 (Transit Radès, 90,000 DT). Aucun article de cet achat n\'est suivi en stock : ils restent une charge, sans entrer dans un coût de revient. Ouvrir le coût de revient');
     await photo('achat-non-suivi');
     expect(erreurs).toEqual([]);
   }, 180_000);
