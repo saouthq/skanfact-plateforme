@@ -215,7 +215,7 @@
       const p = achats.get(x.id), f = fiches.get(x.supplierId) || null;
       if (normCurrency(p.currency || base) !== base) { devises.push(x.id); return; }
       pieces.push({ id: p.id, supplierId: x.supplierId || '', nom: (f && f.name) || '', rib: f ? f.rib || '' : '', banque: f ? f.bank || '' : '', sansRib: ribPourVirement(f),
-        piece: referenceAchat(p, data), date: p.date || '', echeance: x.dueDate, retard: x.late, reste: x.remaining, presse: !!x.dueDate && x.dueDate <= bientot, taux: Number(p.withholdingRate) || 0 });
+        piece: nomAchat(p), date: p.date || '', echeance: x.dueDate, retard: x.late, reste: x.remaining, presse: !!x.dueDate && x.dueDate <= bientot, taux: Number(p.withholdingRate) || 0 });
     });
     const rang = x => x.echeance || '9999';
     pieces.sort((a, b) => (a.nom ? 0 : 1) - (b.nom ? 0 : 1) || a.nom.localeCompare(b.nom, 'fr') || a.supplierId.localeCompare(b.supplierId) || rang(a).localeCompare(rang(b)) || a.piece.localeCompare(b.piece));
@@ -240,8 +240,8 @@
       if (!o || !o.id) return;
       let r = par.get(o.id);
       if (!r) par.set(o.id, r = { id: o.id, le: o.le || p.date, reference: p.reference || '', compte: p.accountId || '', compteRib: o.compteRib || '', compteBanque: o.compteBanque || '', total: Number(o.total) || 0, choix: [], reglements: [] });
-      r.choix.push({ supplierId: pu.supplierId || '', nom: o.nom || '', rib: o.rib || '', banque: o.banque || '', piece: referenceAchat(pu, data), montant: Number(p.amount) || 0 });
-      r.reglements.push({ id: p.id, purchaseId: pu.id, date: p.date, montant: Number(p.amount) || 0, pointe: !!p.reconciled, piece: referenceAchat(pu, data) });
+      r.choix.push({ supplierId: pu.supplierId || '', nom: o.nom || '', rib: o.rib || '', banque: o.banque || '', piece: nomAchat(pu), montant: Number(p.amount) || 0 });
+      r.reglements.push({ id: p.id, purchaseId: pu.id, date: p.date, montant: Number(p.amount) || 0, pointe: !!p.reconciled, piece: nomAchat(pu) });
     }));
     return [...par.values()].map(({ choix, ...r }) => {
       const montant = round3(choix.reduce((s, x) => s + x.montant, 0));

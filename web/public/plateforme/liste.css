@@ -539,25 +539,30 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .la table.la-table td.cl b, .la table.la-table td.cl small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .la table.la-table td.cl { min-width: 0; }
 .la table.la-table td.num-c b { font-weight: 700; letter-spacing: -.01em; }
-.la table.la-table td.num-c small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (1.390.451) Ce qui manque à la pièce se lit en entier, sur deux lignes s'il le faut : coupé, c'était le mot qui compte. */
+.la table.la-table td.num-c .mu, .la table.la-table td.num-c small { white-space: normal; overflow-wrap: anywhere; }
 .la .manque { color: var(--sb-ambre-texte); font-weight: 600; }
 .la .pied-s { font-size: 12px; font-weight: 500; }
 .la tr.solde td:not(.lf-act) { color: var(--sb-gris); }
 .la td.lf-act { width: auto; }
 .la td.lf-act .btn-sm { margin-right: 4px; vertical-align: middle; }
 .la .la-cartes { display: none; }
-/* À la tablette (761 à 1100 px), l'échéance cède sa place : le fournisseur et ce qu'on lui doit se lisent
-   en entier ; l'échéance se lit dans « À payer » et sur la pièce. */
-@media (min-width: 761px) and (max-width: 1100px) {
+/* À la tablette et sur un petit portable (761 à 1340 px), l'échéance cède sa place : le fournisseur et ce qu'on lui doit se lisent
+   en entier ; l'échéance se lit dans « À payer » et sur la pièce. (1.390.451) Jusqu'à 1340 px : à neuf colonnes, la date perdait son
+   dernier chiffre et le bouton « ⋯ » de la ligne sortait du tableau. */
+@media (min-width: 761px) and (max-width: 1340px) {
   .la table.la-table thead th:nth-child(5), .la table.la-table tbody tr:not(.mois) td:nth-child(5) { display: none; }
+  .la table.la-table tr.mois td.ech { display: none; }
   .la table.la-table thead th:nth-child(2) { width: 11% !important; }
-  .la table.la-table thead th:nth-child(3) { width: 16% !important; }
-  .la table.la-table thead th:nth-child(4) { width: 27% !important; }
+  .la table.la-table thead th:nth-child(3) { width: 15% !important; }
+  .la table.la-table thead th:nth-child(4) { width: 22% !important; }
   .la table.la-table thead th:nth-child(6) { width: 11% !important; }
   .la table.la-table thead th:nth-child(7) { width: 12% !important; }
   .la table.la-table thead th:nth-child(8) { width: 11% !important; }
-  .la table.la-table thead th:nth-child(9) { width: 12% !important; }
+  .la table.la-table thead th:nth-child(9) { width: 118px !important; }
   .la table.la-table tfoot td:nth-child(2) { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
   .la .la-ap-l li { grid-template-columns: 30px minmax(0, 1fr) 130px 120px 76px; }
 }
 @media (max-width: 760px) {

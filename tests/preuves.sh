@@ -4728,7 +4728,7 @@ prouver "la commande qui ne nomme pas la facture de ses réceptions" modules/soc
   "\${factures.length ? \`<p class=\"small\" id=\"cf-factures\">" "\${false ? \`<p class=\"small\" id=\"cf-factures\">" \
   "$CFW"
 prouver "la commande qui tait l'écart de sa facture" modules/socle/ecrans/entreprise/app-1.js \
-  "return \`<a href=\"#/achat/\${h(f.id)}\">\${h(f.number || 'sans numéro')}</a>\${n ?" "return \`<a href=\"#/achat/\${h(f.id)}\">\${h(f.number || 'sans numéro')}</a>\${false ?" \
+  "return \`<a href=\"#/achat/\${h(f.id)}\">\${h(nomAchat(f))}</a>\${n ?" "return \`<a href=\"#/achat/\${h(f.id)}\">\${h(nomAchat(f))}</a>\${false ?" \
   "$CFW"
 
 # ── Brique 89 : la demande de prix, à un ou plusieurs fournisseurs (docs/commandes-fournisseurs.md) ──
@@ -21630,7 +21630,7 @@ prouver 'achats 7 : le menu ⋯ d'"'"'une pièce ne s'"'"'ouvre plus' modules/so
 prouver 'achats 8 : les puces du téléphone ne filtrent rien' modules/socle/ecrans/entreprise/app-1.js \
   "\$\$('#lf-puces [data-tst]').forEach(b => b.onclick" "[].forEach(b => b.onclick" "$LA1"
 prouver 'achats 9 : la référence répète le numéro' modules/socle/ecrans/entreprise/app-1.js \
-  "const sous = [ref !== p.number ? " "const sous = [true ? " "$LA1"
+  $'return ref !== p.number && String(q || \'\').trim()' $'return String(q || \'\').trim()' $'la liste dit ce qui manque avec des mots, « À payer » nomme l\'achat par son jour, et la recherche retrouve la référence des livres'
 prouver 'achats 10 : l'"'"'échéance tait les jours de retard' modules/socle/ecrans/entreprise/app-1.js \
   "<small class=\"rouge\">\${pl(C.daysBetween(p.dueDate, auj), 'jour')} de retard</small>" "" "$LA1"
 prouver 'achats 11 : au téléphone, pas de cartes' web/public/plateforme/liste.css \
@@ -43590,6 +43590,21 @@ prouver $'V98P — « 001, 002 » sous « Référence » devient une référence
 prouver $'V98Q — une ligne importée sans article perd sa référence' modules/achats/ecrans/entreprise/lignes-achat.js $': l.code ? { ref: l.code } : {}),' $': {}),' $'une ligne sans article garde sa référence, et l\'article créé ensuite la prend'
 prouver $'V98R — la référence ne se lit plus devant le nom de la ligne' modules/achats/ecrans/entreprise/lignes-achat.js $'`${l.code} ${l.label}` : l.label;' $'l.label : l.label;' $'une ligne sans article garde sa référence, et l\'article créé ensuite la prend'
 prouver $'V98S — une désignation qui dit déjà sa référence la répète' modules/achats/ecrans/entreprise/lignes-achat.js $'l.code && !C.plier(l.label).includes(C.plier(l.code)) ?' $'l.code ?' $'une ligne sans article garde sa référence, et l\'article créé ensuite la prend'
+# Lot 1.390.451 : le calendrier fiscal suit la forme juridique ; un achat sans numéro se nomme par son jour (docs/achats.md).
+prouver $'V98T — la déclaration annuelle d\'une société est annoncée en juin' modules/socle/moteur/core-2.js $'label: \'Déclaration annuelle de résultat\', every: \'year\', month: 3,' $'label: \'Déclaration annuelle de résultat\', every: \'year\', month: 6,' $'la déclaration annuelle d\'une société tombe le 25 mars, jamais en juin ; en nom propre, le 25 avril ; sans forme dite, mars'
+prouver $'V98U — en nom propre, la déclaration annuelle est annoncée au 25 mars' modules/socle/moteur/core-2.js $'if (forme === \'physique\') byId.bilan.month = 4;' $'if (forme === \'physique\') byId.bilan.month = 3;' $'la déclaration annuelle d\'une société tombe le 25 mars, jamais en juin ; en nom propre, le 25 avril ; sans forme dite, mars'
+prouver $'V98V — l\'acompte d\'une entreprise en nom propre est annoncé au 28' modules/socle/moteur/core-2.js $'if (forme === \'physique\') byId.acompte.day = 25;' $'if (forme === \'physique\') byId.acompte.day = 28;' $'les acomptes d\'une société sont au 28, ceux d\'une entreprise en nom propre au 25'
+prouver $'V98W — la TCL garde son jour quand celui de la TVA change' modules/socle/moteur/core-2.js $'byId.tcl.day = byId.tva.day;' $'byId.tcl.day = 28;' $'la TCL part avec la déclaration du mois : son jour suit celui de la TVA, sauf si on lui donne le sien'
+prouver $'V98X — le jour donné à la TCL est écrasé par celui de la TVA' modules/socle/moteur/core-2.js $'if (!custom.some(d => d && d.id === \'tcl\' && Number(d.day) > 0))' $'if (!custom.some(d => d && d.id === \'tcl\' && Number(d.day) > 31))' $'la TCL part avec la déclaration du mois : son jour suit celui de la TVA, sauf si on lui donne le sien'
+prouver $'V98Y — le mois choisi dans le réglage des échéances ne s\'enregistre pas' modules/socle/ecrans/entreprise/app-2.js $'setRule(s.dataset.mois, { month: Number(s.value) || 1 });' $'setRule(s.dataset.mois, {});' $'la déclaration annuelle d\'une société est en mars, et son mois se choisit dans le réglage des échéances'
+prouver $'V98Z — un achat sans numéro perd son nom d\'avoir ou de dépense' modules/socle/moteur/core-1.js $'{ avoir: \'Avoir\', depense: \'Dépense\', acompte: \'Acompte\' }[(p && p.kind) || \'\']' $'{ acompte: \'Acompte\' }[(p && p.kind) || \'\']' $'sans numéro tapé, un achat s\'appelle par ce qu\'il est et son jour ; son code des écritures reste à la comptabilité'
+prouver $'V90G — l\'ordre de virement porte un code que le fournisseur ne connaît pas' modules/socle/moteur/core-tresorerie.js $'piece: nomAchat(p), date: p.date || \'\'' $'piece: referenceAchat(p, data), date: p.date || \'\'' $'l\'ordre de virement remis à la banque nomme la pièce comme le fournisseur la connaît'
+prouver $'V90H — la liste des achats montre le code des écritures sans qu\'on l\'ait cherché' modules/socle/ecrans/entreprise/app-1.js $'const parRef = refCherchee(p, s.q),' $'const parRef = refCherchee(p, \'SN-\'),' $'la liste dit ce qui manque avec des mots, « À payer » nomme l\'achat par son jour, et la recherche retrouve la référence des livres'
+prouver $'V90I — l\'achat trouvé par le code du comptable ne dit pas pourquoi il est là' modules/socle/ecrans/entreprise/app-1.js $'const parRef = refCherchee(p, s.q),' $'const parRef = \'\',' $'la liste dit ce qui manque avec des mots, « À payer » nomme l\'achat par son jour, et la recherche retrouve la référence des livres'
+prouver $'V90J — la recherche générale nomme encore l\'achat « Sans numéro »' modules/socle/ecrans/entreprise/app-1.js $'main: nomAchat(p), sub:' $'main: p.number || \'Sans numéro\', sub:' $'la liste dit ce qui manque avec des mots, « À payer » nomme l\'achat par son jour, et la recherche retrouve la référence des livres'
+prouver $'V90K — au téléphone, la carte de l\'achat montre le code des écritures' modules/socle/ecrans/entreprise/app-1.js $'${h(p.number || \'numéro non saisi\')}' $'${h(p.number || C.referenceAchat(p, data))}' $'au téléphone, la carte de l\'achat dit que son numéro n\'est pas saisi'
+prouver $'V90L — sur un petit portable, le bouton « ⋯ » de la ligne sort du tableau' web/public/plateforme/liste.css $'@media (min-width: 761px) and (max-width: 1340px) {' $'@media (min-width: 761px) and (max-width: 1100px) {' $'la liste dit ce qui manque avec des mots, « À payer » nomme l\'achat par son jour, et la recherche retrouve la référence des livres'
+prouver $'V90M — ce qui manque à la pièce se coupe de nouveau dans la colonne' web/public/plateforme/liste.css $'.la table.la-table td.num-c .mu, .la table.la-table td.num-c small { white-space: normal; overflow-wrap: anywhere; }' $'.la table.la-table td.num-c .mu, .la table.la-table td.num-c small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' $'la liste dit ce qui manque avec des mots, « À payer » nomme l\'achat par son jour, et la recherche retrouve la référence des livres'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -123,7 +123,7 @@ describe('la liste des achats et dépenses, à la souris et au téléphone', () 
     expect((await cellules('p-avoir')).slice(2)).toEqual(['ES Emballages du Sahel Boîtes abîmées · avoir fournisseur · Emballages', '—', 'À imputer', '− 4,582', '4,582 pour toi']);
     expect((await cellules('p-steg')).slice(3)).toEqual(['payée le 05/10', 'Payée', '146,914', '—']);
     // Le transport n'a pas de justificatif : la ligne le dit (la référence interne, égale au numéro, ne se répète pas).
-    expect((await cellules('p-trans'))[1]).toBe('TBS-118 sans justificatif');
+    expect((await cellules('p-trans'))[1]).toBe('TBS-118 justificatif à joindre');
     // Le pied additionne toute la sélection, l'avoir en moins.
     expect(net(await p.locator('#list-wrap tfoot').innerText())).toBe('Total de la sélection 5 pièces · 834,107 DT HT · TVA 81,980 DT 916,087 DT 773,755 dont 414,625 en retard');
     await p.screenshot({ path: path.join(PHOTOS, 'liste-achats-1.png') });

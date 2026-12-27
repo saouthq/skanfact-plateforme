@@ -2440,10 +2440,10 @@
     { id: 'acompte', label: 'Acompte provisionnel', every: 'months', months: [6, 9, 12], day: 28,
       note: 'Trois acomptes sur l\'impôt de l\'année, calculés sur l\'impôt de l\'année précédente.', active: true },
     { id: 'tcl', label: 'Taxe sur les établissements (TCL)', every: 'month', day: 28,
-      note: 'Généralement déclarée en même temps que la TVA, sur le chiffre d\'affaires local.', active: false },
+      note: 'Déclarée avec la TVA du mois, au même jour limite, sur le chiffre d\'affaires local.', active: false },
     { id: 'employeur', label: 'Déclaration annuelle d\'employeur', every: 'year', month: 4, day: 30,
       note: 'Récapitulatif annuel des salaires versés et des retenues opérées.', active: true },
-    { id: 'bilan', label: 'Déclaration annuelle de résultat', every: 'year', month: 6, day: 25,
+    { id: 'bilan', label: 'Déclaration annuelle de résultat', every: 'year', month: 3, day: 25,
       note: 'Dépôt du bilan et de la déclaration d\'impôt sur les sociétés ou sur le revenu.', active: true },
     { id: 'cnss', label: 'Déclaration CNSS trimestrielle', every: 'months', months: [1, 4, 7, 10], day: 15,
       note: 'Cotisations sociales du trimestre écoulé. Ne concerne que les entreprises avec des salariés.', active: false }
@@ -2494,10 +2494,22 @@
     const forme = formeJuridique(data && data.company);
     byId.tva.day = forme === 'physique' ? 15 : 28;
     byId.tva.forme = forme;
-    byId.tva.note = forme === 'morale' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Pour une société : le 28 du mois suivant. À VÉRIFIER\u2060 avec ton comptable.'
+    byId.tva.note = forme === 'morale' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Pour une société : le 28 du mois suivant, ou le 20 si elle déclare et paie en ligne (le jour se change dans le réglage des échéances). À VÉRIFIER\u2060 avec ton comptable.'
       : forme === 'physique' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. En nom propre (personne physique) : le 15 du mois suivant. À VÉRIFIER\u2060 avec ton comptable.'
       : 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Attention : le 15 en nom propre (personne physique), le 28 pour une société. Dis ta forme juridique dans Réglages → Entreprise, le calendrier suivra. À VÉRIFIER\u2060 avec ton comptable.';
+    // (1.390.451, le premier importateur, 26/12/2026 : « Mars, c'est pas juin ») La déclaration annuelle, code de l'IRPP et de l'IS,
+    // art. 60 : une société, le 25 mars (exercice arrêté au 31 décembre) ; juin n'est que la correction d'une déclaration provisoire,
+    // quand un commissaire aux comptes certifie. En nom propre, le mois suit l'activité : SkanFact retient le premier (avril), dit
+    // les autres, et le réglage change le mois. Forme non dite : mars, la date la plus proche — en avance, jamais en retard.
+    if (forme === 'physique') byId.bilan.month = 4;
+    byId.bilan.note = forme === 'morale' ? 'Dépôt du bilan et de la déclaration d\'impôt sur les sociétés : le 25 mars au plus tard, pour un exercice arrêté au 31 décembre. Avec un commissaire aux comptes, la déclaration de mars est provisoire et se corrige jusqu\'au 25 juin. À VÉRIFIER\u2060 avec ton comptable.'
+      : forme === 'physique' ? 'Dépôt de la déclaration d\'impôt sur le revenu. En nom propre, le mois dépend de ton activité : le 25 avril pour un commerçant, le 25 mai pour des services, une industrie, une profession libérale ou plusieurs activités, le 25 juillet pour un artisan. Le mois se change dans le réglage des échéances. À VÉRIFIER\u2060 avec ton comptable.'
+      : 'Dépôt du bilan et de la déclaration d\'impôt. Attention : le 25 mars pour une société ; en nom propre (personne physique), entre avril et juillet selon l\'activité. Dis ta forme juridique dans Réglages → Entreprise, le calendrier suivra. À VÉRIFIER\u2060 avec ton comptable.';
+    // Les acomptes (art. 51, IV) : le 25 en nom propre, le 28 pour une société.
+    if (forme === 'physique') byId.acompte.day = 25;
     custom.forEach(d => { if (d && d.id) byId[d.id] = { ...(byId[d.id] || {}), ...d }; });
+    // La TCL part sur la même déclaration du mois : son jour est celui de la TVA, sauf si la personne lui a donné le sien.
+    if (!custom.some(d => d && d.id === 'tcl' && Number(d.day) > 0)) byId.tcl.day = byId.tva.day;
     return Object.values(byId);
   }
 
@@ -9945,7 +9957,7 @@
     CLOSURE_ACTIONS, closedUntil, isClosedDate, closedPeriodLabel, datesDesPieces, closableMonths, rienACloturer, closureChecks, closePeriod, reopenPeriod, closureLog,
     packPeriod, dossierDuPaquet, nomDansPaquet,
     // Les justificatifs (10.14.1, S-04)
-    nomsJustificatifs, justificatifsDe, sansJustificatif, tvaSansPiece, referenceAchat,
+    nomsJustificatifs, justificatifsDe, sansJustificatif, tvaSansPiece, referenceAchat, nomAchat,
     DEFAULT_ACCOUNTS, ACCOUNT_LABELS, ENTRY_JOURNALS, journalLabel, chartAccounts, DEFAULT_COMPTES_CHARGES, compteDeCharge, journalEntries,
     entriesBalance, entriesByAccount, entryCsvColumns, fecEntreprise, MOVE_ACCOUNTS, COMPTES_CONTREPARTIE, journalDeCompte, clotureValide,
     // Les questions du cabinet (9.10.0)

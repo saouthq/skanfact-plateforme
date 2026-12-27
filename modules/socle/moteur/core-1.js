@@ -3179,6 +3179,13 @@
     if (num) return num;
     return duLot(data, 'refsSansNumero', () => referencesSansNumeroCalcul(data))[p.id] || 'SN';
   }
+  // (1.390.451) Le nom d'un achat pour qui le LIT : le numéro du fournisseur, sinon ce qu'il est et son jour (« Facture du
+  // 23/12/2026 »). `referenceAchat` nomme la pièce dans les écritures, où deux pièces ne portent jamais le même nom : un code à nous,
+  // que le premier importateur a lu dans sa liste d'achats sans comprendre d'où il sortait.
+  function nomAchat(p) {
+    const num = String((p && p.number) || '').trim();
+    return num || `${{ avoir: 'Avoir', depense: 'Dépense', acompte: 'Acompte' }[(p && p.kind) || ''] || 'Facture'} du ${fmtDate((p && p.date) || '')}`;
+  }
 
   function achatDoublon(data, achat) {
     if (!achat || achat.kind === 'depense') return null;       // une dépense n'a pas de numéro qui fasse foi

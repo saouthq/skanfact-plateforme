@@ -752,3 +752,29 @@ minutes, 110 lignes scannées en 70 secondes ; toutes les lignes et tous les tot
 - **Reste ouvert** : convertir les prix d'une facture en yuans d'un taux tapé ; répartir le fret écrit sur la facture elle-même.
 
 Tests : `tests/achats/facture-etrangere-1390-446.test.ts`, `tests/moteur/article-lu-1390-446.test.ts`, `tests/web/facture-etrangere-1390-446.test.ts`.
+
+## Un achat sans numéro, et les dates du calendrier fiscal (1.390.451)
+
+Deux captures du premier importateur, le 27/12/2026 : « J'ai pas compris » devant « sans numéro · réf. SN-20261223 · sans justificatif », et
+« Mars, c'est pas juin » devant la déclaration annuelle de résultat.
+
+- **La ligne dit ce qui n'est pas fait** : « numéro non saisi », « justificatif à joindre » ; au survol, ce que c'est et où l'ajouter.
+- **Un achat sans numéro se nomme par ce qu'il est et son jour** (`nomAchat`) : « Facture du 23/12/2026 », sur la fiche du fournisseur, « À
+  payer », la recherche, un virement, l'ordre remis à la banque. `referenceAchat` (« SN-AAAAMMJJ ») reste le nom de la pièce dans les
+  écritures, où deux pièces ne portent jamais le même : elle se lit « en compta : SN-… » sur la pièce, dans les écrans de comptabilité, et dans
+  une liste quand c'est elle qu'on a cherchée.
+- **Le tableau des achats tient sur un petit portable** : entre 1101 et 1340 px environ, la date perdait son dernier chiffre et « ⋯ » sortait du
+  tableau. L'échéance cède sa place, comme à la tablette.
+- **Les échéances suivent la forme juridique** (`fiscalDeadlines`), telles que le code de l'IRPP et de l'IS les écrit (art. 60 et art. 51, IV) :
+
+| | Société | En nom propre |
+|---|---|---|
+| Déclaration du mois (TVA, retenues, TCL) | le 28 ; le 20 si elle déclare et paie en ligne | le 15 |
+| Acomptes provisionnels | 28 juin, septembre, décembre | 25 juin, septembre, décembre |
+| Déclaration annuelle de résultat | 25 mars (exercice arrêté au 31 décembre) | 25 avril (commerce), 25 mai (services, industrie, profession libérale, plusieurs activités), 25 juillet (artisan) |
+
+  Juin existe, mais pour la seule société qui a un commissaire aux comptes : sa déclaration de mars est provisoire et se corrige jusqu'au 25
+  juin. Forme non dite : mars, la date la plus proche. Le mois et le jour se changent dans le réglage des échéances.
+- **Un dernier jour férié ou un dimanche** : le lendemain est accepté (agenda de l'administration). Le calendrier garde la date de la loi et le dit.
+
+Tests : `tests/moteur/calendrier-annuel-1390-451.test.ts`, `tests/web/achat-sans-numero-1390-451.test.ts`.

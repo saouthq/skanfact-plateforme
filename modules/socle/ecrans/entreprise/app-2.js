@@ -1650,10 +1650,11 @@
         });
     }
     const first = itemId && items.some(c => c.id === itemId) ? itemId : items[0].id;
-    // La facture d'achat se choisit par sa référence (10.14.1, LET-01) : un ticket sans numéro porte
-    // « SN-AAAAMMJJ », pas « sans numéro » répété sur chaque ligne de la liste.
-    const achatsChoix = C.enLot(() => data.purchases.map(p => ({ v: p.id, date: p.date, label: C.referenceAchat(p, data),
-      sub: `${C.fmtDate(p.date)} · ${supplierName(p.supplierId)}${String(p.number || '').trim() ? '' : ' · sans numéro'}`,
+    // La facture d'achat se choisit par son nom (10.14.1, LET-01) : sans numéro du fournisseur, ce qu'elle est et son jour, puis
+    // ce qui a été acheté et son montant, qui départagent deux tickets du même jour (1.390.451 : « SN-AAAAMMJJ » n'est écrit nulle
+    // part chez la personne ; la recherche le trouve encore).
+    const achatsChoix = C.enLot(() => data.purchases.map(p => ({ v: p.id, date: p.date, label: nomAchat(p),
+      sub: [p.number ? C.fmtDate(p.date) : '', supplierName(p.supplierId), ...(p.number ? [] : [contenuAchat(p), C.money(C.purchaseTotals(p, company()).netToPay, p.currency || company().currency)])].filter(Boolean).join(' · '),
       text: `${C.referenceAchat(p, data)} ${supplierName(p.supplierId)}` })));
     modal(`<h2>Entrée de numéros de série</h2>
       <p class="small muted">Un numéro par ligne. Tu peux les coller depuis un bon de livraison fournisseur ou un fichier : SkanFact ignore les lignes vides et refuse les doublons.</p>
@@ -2629,7 +2630,7 @@
     const etatImmo = dis ? 'sorti' : fini ? 'amorti' : 'en service';
     const ligneAn = rows.find(r => r.year === thisYear);
     const friseImmo = `<div class="panel ed-frise trois" id="im-frise"><ol>
-        <li class="fait"><span class="rond" aria-hidden="true">${lfIc('coche', 13, 3)}</span><span class="ed-fr-txt"><b>Mis en service</b><span>${h(C.fmtDate(a.date))}${C.entreeDuBien(a) > a.date ? ` · entré dans tes livres le ${h(C.fmtDate(a.entreeLe))}` : ''}${buy ? ` · <a href="#/achat/${h(buy.id)}">${h(C.referenceAchat(buy, data))}</a>` : ''}</span></span><span class="vh"> : fait</span></li>
+        <li class="fait"><span class="rond" aria-hidden="true">${lfIc('coche', 13, 3)}</span><span class="ed-fr-txt"><b>Mis en service</b><span>${h(C.fmtDate(a.date))}${C.entreeDuBien(a) > a.date ? ` · entré dans tes livres le ${h(C.fmtDate(a.entreeLe))}` : ''}${buy ? ` · <a href="#/achat/${h(buy.id)}">${h(C.nomAchat(buy))}</a>` : ''}</span></span><span class="vh"> : fait</span></li>
         <li class="${dis || fini ? 'fait' : 'partiel'}"><span class="rond" aria-hidden="true">${dis || fini ? lfIc('coche', 13, 3) : 2}</span><span class="ed-fr-txt"><b>Amortissement</b><span>${pct(partAmortie)} % de sa valeur${dis ? ' à la sortie' : ''}</span></span><span class="vh">${dis || fini ? ' : fait' : ' : en cours'}</span></li>
         <li class="${dis || fini ? 'fait' : ''}"><span class="rond" aria-hidden="true">${dis || fini ? lfIc('coche', 13, 3) : 3}</span><span class="ed-fr-txt"><b>${dis ? 'Sorti' : 'Fin du plan'}</b><span>${dis ? h(C.fmtDate(dis.date)) + (dis.reason ? ' · ' + h(dis.reason) : '') : fin ? (fini ? 'amorti le ' : 'le ') + h(C.fmtDate(fin)) : '—'}</span></span><span class="vh">${dis || fini ? ' : fait' : ' : pas encore'}</span></li>
       </ol></div>`;
@@ -2682,7 +2683,7 @@
         ${dis ? `<p class="small muted mt">Ce tableau est le plan <b>d'origine</b>, celui qui aurait couru si le bien était resté. Il est sorti le ${C.fmtDate(dis.date)} : l'exercice ${dis.date.slice(0, 4)} n'a été amorti que jusqu'à ce jour-là (${C.money(C.round3(C.assetCumulated(a, dis.date) - C.assetCumulated(a, `${Number(dis.date.slice(0, 4)) - 1}-12-31`)), cur)}), et les suivants n'ont plus aucune dotation. C'est ce que montre le tableau des amortissements de l'exercice.</p>` : ''}
       </div>
       ${buy ? `<div class="panel"><h2>Achat d'origine</h2>
-        <p class="small">Ce bien vient de la pièce <a href="#/achat/${h(buy.id)}">${h(C.referenceAchat(buy, data))}</a> du ${C.fmtDate(buy.date)}${buy.supplierId ? ', ' + h(supplierName(buy.supplierId)) : ''}. Modifier l'achat ne change pas cette fiche : la valeur immobilisée est recopiée à la création.</p></div>` : ''}
+        <p class="small">Ce bien vient de cet achat : <a href="#/achat/${h(buy.id)}">${h(nomAchat(buy))}</a>${buy.number ? ` du ${C.fmtDate(buy.date)}` : ''}${buy.supplierId ? ', ' + h(supplierName(buy.supplierId)) : ''}. Modifier l'achat ne change pas cette fiche : la valeur immobilisée est recopiée à la création.</p></div>` : ''}
       ${a.notes ? `<div class="panel"><h2>Notes</h2><p class="small">${C.nl2br(a.notes)}</p></div>` : ''}
         </div>
         <aside class="ed-droite">
@@ -4343,7 +4344,7 @@
       const t = C.computeTotals(d, company());
       return `${d.number || 'Brouillon'} · ${nomClientPiece(d)} · ${C.money(d.type === 'devis' ? t.totalTTC : t.netToPay, docCur(d))}`;
     };
-    const achat = p => `${p.number || p.subject || 'Sans numéro'} · ${p.supplierId ? supplierName(p.supplierId) : 'Sans fournisseur'} · ${C.money(C.purchaseTotals(p, company()).netToPay, p.currency || company().currency)}`;
+    const achat = p => `${p.number || p.subject || nomAchat(p)} · ${p.supplierId ? supplierName(p.supplierId) : 'Sans fournisseur'} · ${C.money(C.purchaseTotals(p, company()).netToPay, p.currency || company().currency)}`;
     const ouvrirPiece = (genre, id) => {
       if (genre === 'achat') { if (!purchaseById(id)) return false; navigate('#/achat/' + id); return true; }
       if (!C.pieceParId(data, id)) return false;
@@ -6654,10 +6655,11 @@
         <div class="panel"><h2>Les échéances et leur réglage</h2>
           <table class="list compact"><thead><tr><th>Déclaration</th><th>Périodicité</th><th class="r" style="width:110px">Jour limite</th><th style="width:90px">Active</th></tr></thead><tbody>
             ${rules.map(r => `<tr><td><strong>${h(r.label)}</strong>${r.note ? `<div class="small muted">${h(r.note)}</div>` : ''}</td>
-              <td class="small">${r.every === 'month' ? 'chaque mois' : r.every === 'year' ? `une fois par an (${MONTHS[(Number(r.month) || 1) - 1]})` : `${(r.months || []).map(m => MONTHS[m - 1]).join(', ')}`}</td>
+              <td class="small">${r.every === 'month' ? 'chaque mois' : r.every === 'year' ? `une fois par an, en <select data-mois="${h(r.id)}" aria-label="Mois de l'échéance : ${h(r.label)}">${MONTHS.map((m, i) => `<option value="${i + 1}"${i + 1 === (Number(r.month) || 1) ? ' selected' : ''}>${h(m)}</option>`).join('')}</select>` : `${(r.months || []).map(m => MONTHS[m - 1]).join(', ')}`}</td>
               <td class="r"><input type="number" class="num" data-day="${h(r.id)}" value="${Number(r.day) || 28}" min="1" max="31"></td>
               <td><label class="check"><input type="checkbox" data-active="${h(r.id)}" ${r.active !== false ? 'checked' : ''}></label></td></tr>`).join('')}
           </tbody></table>
+          <p class="small muted mt">Un dernier jour qui tombe un dimanche ou un jour férié : l'administration accepte la déclaration le lendemain, sans pénalité.</p>
         </div>`;
       const setRule = (id, patch) => {
         const list = Array.isArray(data.fiscalDeadlines) ? data.fiscalDeadlines.slice() : [];
@@ -6706,6 +6708,7 @@
         if (x) ecrireAuComptable(`Bonjour, où en est ma déclaration de TVA ${deMois(x.label)} ? ${x.retard ? `La date limite était le ${C.fmtDate(x.limite)}.` : `Elle est à déposer d'ici le ${C.fmtDate(x.limite)}.`}`);
       });
       $$('[data-active]').forEach(c => c.onchange = () => { setRule(c.dataset.active, { active: c.checked }); draw(); });
+      $$('[data-mois]').forEach(s => s.onchange = () => { setRule(s.dataset.mois, { month: Number(s.value) || 1 }); draw(); });
       $$('[data-day]').forEach(i => i.onchange = () => { setRule(i.dataset.day, { day: Math.min(31, Math.max(1, Number(i.value) || 28)) }); draw(); });
     }
 
