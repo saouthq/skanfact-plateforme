@@ -112,10 +112,11 @@
    Sous le doigt, il n'y a ni touche « N », ni « Échap », ni flèches : les touches écrites sur un bouton ou dans une case, et les lignes
    qui ne parlent que d'elles, ne se montrent pas. L'aide et la fenêtre des raccourcis les gardent (une tablette peut avoir un clavier). */
 @media screen and (pointer: coarse) {
-  body :is(button, a.btn, a.lien, label, .champ-barre, .ed-ajout, .pal-champ, .res) kbd,
+  body :is(button, a.btn, a.lien, label, .champ-barre, .ed-ajout, .ac-ajout, .pal-champ, .res) kbd,
   body :is(.raccourcis, .ed-pied-lignes > p, .bq-aide, .aj-pied):has(kbd),
   body :is(.ptj-kbd, .msg-clavier, .msg-conv-accueil-astuce, .sx-touches, .pc-clavier, .visite-bulle .vb-astuce) { display: none !important; }
   body [data-moi="raccourcis"], .rg .lig:has(#set-raccourcis) { display: none !important; }
+  #b-cat.ac-ajout .combo-btn { padding-right: 12px; }
 }
 
 /* ── Le téléphone COUCHÉ (1.390.434, constat 10 de l'audit) ──

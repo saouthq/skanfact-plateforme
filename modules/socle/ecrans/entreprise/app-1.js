@@ -1644,7 +1644,7 @@
       if (!note || input.dataset.ribBound) return;
       input.dataset.ribBound = '1';
       const maj = () => {
-        const r = C.verifRib(input.value);
+        const r = C.verifRib(input.value, input.dataset.etranger === '1');
         note.textContent = r.ok ? '' : r.court;
         note.title = r.ok ? '' : r.raison;
         input.classList.toggle('champ-doute', !r.ok);
@@ -18629,7 +18629,7 @@
         ${/* (1.311.0) La devise de ses factures : un fournisseur à l'étranger se disait seulement par un import ; chaque achat
               chez lui la reprend, et sa fiche dit ce qu'on lui doit dans sa devise (1.310.0). */''}
         <label class="field">${lbl('Devise de ses factures', 'sup.currency')}<select name="currency"><option value="" ${!s.currency ? 'selected' : ''}>Par défaut (${h(company().currency)})</option>${C.CURRENCIES.map(x => `<option value="${x}" ${s.currency === x ? 'selected' : ''}>${h(C.libelleDevise(x))}</option>`).join('')}</select></label>
-        ${field(lbl('Banque', 'pay.bank'), 'bank', s.bank || '')}
+        ${field(lbl('Banque', 'sup.bank'), 'bank', s.bank || '')}
         ${ribField('RIB ou IBAN du fournisseur', s.rib)}
         <label class="field span-2">${lbl('Notes internes', 'sup.notes')}<textarea name="notes">${h(s.notes || '')}</textarea></label>
         ${supplier ? '' : '</div></details>'}
@@ -18658,6 +18658,10 @@
         };
         $('#sf input[name=matricule]', root).addEventListener('input', aideMf);
         aideMf();
+        // (1.390.445) La devise le dit à l'étranger : son compte ne se compare plus à un RIB d'ici.
+        const devise = $('#sf select[name=currency]', root), compte = $('#sf input[name=rib]', root);
+        devise.onchange = () => { compte.dataset.etranger = C.fournisseurEtranger({ currency: devise.value }, company()) ? '1' : ''; compte.dispatchEvent(new Event('input')); };
+        devise.onchange();
         if (opts && opts.focus) { const c = $(`[name=${opts.focus}]`, root); if (c) { c.focus(); c.select(); } }
         $('#ok', root).onclick = () => {
           if (enLecture('suppliers')) return refus('#sf input[name=name]', refusLecture('suppliers'));
@@ -18718,6 +18722,14 @@
   // Ce que la liste sait d'un fournisseur : son compte (`supplierSummary`, le net de son compte 401), ses pièces en retard
   // (la règle de la liste des achats), ce qui manque à sa fiche. UNE fonction : le tableau, son pied, les filtres et leurs
   // nombres, le téléphone la lisent tous.
+  // (1.390.445) Ce qu'on doit en devise, tel qu'il se dit : les montants, et si tout y est (sinon une part est dans notre monnaie).
+  // Rien à dire quand un avoir laisse une monnaie en notre faveur : seul le total en dinars dit vrai.
+  function enDevises(l) {
+    const notre = C.normCurrency(company().currency), autres = l.filter(x => x.devise !== notre);
+    if (!autres.length || l.some(x => x.reste < 0)) return null;
+    const lignes = autres.map(x => C.money(x.reste, x.devise));
+    return { lignes, dit: lignes.length > 1 ? `${lignes.slice(0, -1).join(', ')} et ${lignes[lignes.length - 1]}` : lignes[0], tout: autres.length === l.length };
+  }
   function lfoLignes() {
     const auj = C.today(), retards = new Map(), semaine = new Map();
     (data.purchases || []).forEach(p => {
@@ -18731,8 +18743,10 @@
       const sum = C.supplierSummary(data, company(), f.id, auj);
       const ret = (retards.get(f.id) || []).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
       const jours = ret.length ? C.daysBetween(ret[0].dueDate, auj) : 0;
-      const manqueMf = !f.matricule, manqueMail = !f.email, manqueRib = !f.rib && sum.remaining > 0.0005;
-      return { f, sum, ret, jours, semaine: semaine.get(f.id) || 0, manqueMf, manqueMail, manqueRib, aCompleter: manqueMf || manqueMail || manqueRib };
+      // (1.390.445) À l'étranger, ni matricule d'ici ni RIB : la liste les réclamait, sa fiche non. Et ce qu'on doit se dit dans sa monnaie.
+      const etranger = C.fournisseurEtranger(f, company());
+      const manqueMf = !f.matricule && !etranger, manqueMail = !f.email, manqueRib = !f.rib && !etranger && sum.remaining > 0.0005;
+      return { f, sum, etranger, devises: sum.remaining > 0.0005 ? enDevises(C.resteParDevise(data, company(), f.id)) : null, ret, jours, semaine: semaine.get(f.id) || 0, manqueMf, manqueMail, manqueRib, aCompleter: manqueMf || manqueMail || manqueRib };
     });
   }
   // (1.311.0) Un fournisseur archivé ne se voit que dans « Archivés » ; il ne compte nulle part ailleurs (la règle des clients).
@@ -18781,10 +18795,10 @@
       // dirait l'inverse de ce que l'achat proposera.
       const exo = C.exonerationRS(f, C.today());
       const rs = exo ? `<small class="ok-text">exonéré jusqu'au ${lfJm(exo.au)}</small>` : `<small>${Number(f.withholdingRate) ? `RS ${pct(f.withholdingRate)} %` : 'sans retenue'}</small>`;
-      const mf = f.matricule ? `${mfCoupable(f.matricule)}${rs}` : '<span class="manque">à renseigner</span><small>sa retenue s\'écrit avec lui</small>';
+      const mf = f.matricule ? `${mfCoupable(f.matricule)}${r.etranger ? '<small>à l\'étranger</small>' : rs}` : r.etranger ? '<span class="mu">à l\'étranger</span><small>sans matricule tunisien</small>' : '<span class="manque">à renseigner</span><small>sa retenue s\'écrit avec lui</small>';
       const ct = `${f.phone ? `<span>${telLisible(f.phone)}</span>` : '<span class="mu">—</span>'}${f.email ? `<span class="ellipse" title="${h(f.email)}">${h(f.email)}</span>` : '<span class="manque">pas d\'e-mail</span>'}`;
       const net = r.sum.remaining;
-      const doit = net > 0.0005 ? `${m(net)}<small${r.sum.late > 0.0005 ? ' class="rouge"' : r.semaine > 0.0005 ? ' class="ambre"' : ''}>${r.sum.late > 0.0005 ? `dont ${m(r.sum.late)} en retard` : r.semaine > 0.0005 ? `${m(r.semaine)} sous 7 jours` : 'rien en retard'}</small>`
+      const doit = net > 0.0005 ? `${m(net)}<small${r.sum.late > 0.0005 ? ' class="rouge"' : r.semaine > 0.0005 ? ' class="ambre"' : ''}>${r.sum.late > 0.0005 ? `dont ${m(r.sum.late)} en retard` : r.semaine > 0.0005 ? `${m(r.semaine)} sous 7 jours` : r.devises ? r.devises.lignes.join('<br>') : 'rien en retard'}</small>`
         : net < -0.0005 ? `<span class="trop" title="Un avoir pas encore déduit, ou un trop-payé : à imputer sur sa prochaine facture, ou à te faire rembourser">${m(-net)}</span><small class="ambre">en ta faveur</small>` : '<span class="mu">—</span>';
       const regler = r.ret.length && peutRegler
         ? `<button type="button" class="btn btn-sm" data-regler="${h(f.id)}" title="${h(r.ret.length > 1 ? `Régler ses ${r.ret.length} pièces en retard en un seul virement` : `Régler ${r.ret[0].number || 'sa pièce en retard'}`)}">Régler</button>` : '<span class="enc-v"></span>';
@@ -18813,7 +18827,7 @@
       const head = sortHead(cols, s.sort, '<th class="row-actions-h" style="width:9%"><span class="vh">Actions</span></th>');
       // Au téléphone, chaque fournisseur est une carte (la maquette) : son nom, ce qui presse, ce que tu lui dois.
       const cartes = `<div class="lc-cartes">${paged.rows.map(r => `<button type="button" class="lc-carte" data-sid="${h(r.f.id)}"><span class="lc-c-h">${pastilleClient(r.f.id, r.f.name)}<span class="lc-c-n"><b>${h(r.f.name)}</b><small>${[r.f.contact, r.f.city].filter(Boolean).map(h).join(' · ')}</small></span></span>
-        <span class="lc-c-b"><small>${r.sum.late > 0.0005 ? `<span class="rouge">${m(r.sum.late)} en retard · ${pl(r.jours, 'jour')}</span>` : r.sum.remaining > 0.0005 ? 'rien en retard' : r.sum.count ? 'à jour' : 'aucun achat'}${r.aCompleter ? ' · <span class="manque">à compléter</span>' : ''}</small><small>${r.sum.remaining > 0.0005 ? `tu lui dois <b>${m(r.sum.remaining)} ${h(symboleDevise(base))}</b>` : r.sum.remaining < -0.0005 ? `<span class="trop">${m(-r.sum.remaining)} en ta faveur</span>` : ''}</small></span></button>`).join('')}</div>`;
+        <span class="lc-c-b"><small>${r.sum.late > 0.0005 ? `<span class="rouge">${m(r.sum.late)} en retard · ${pl(r.jours, 'jour')}</span>` : r.sum.remaining > 0.0005 ? (r.devises ? r.devises.lignes.join('<br>') : 'rien en retard') : r.sum.count ? 'à jour' : 'aucun achat'}${r.aCompleter ? ' · <span class="manque">à compléter</span>' : ''}</small><small>${r.sum.remaining > 0.0005 ? `tu lui dois <b>${m(r.sum.remaining)} ${h(symboleDevise(base))}</b>` : r.sum.remaining < -0.0005 ? `<span class="trop">${m(-r.sum.remaining)} en ta faveur</span>` : ''}</small></span></button>`).join('')}</div>`;
       return `${cartes}<div class="panel lf-tab scroll-x"><table class="list sortable lf-table lc-table lfo-table"><thead>${head}</thead><tbody>${paged.rows.map(ligne).join('')}</tbody>
         <tfoot><tr><td colspan="2"><span class="pied-t"><b>Total de la sélection</b><span>${pl(sorted.length, 'fournisseur')}${rs > 0.0005 ? ` · tu garderas ${m(rs)} ${h(symboleDevise(base))} de retenue pour l'État en les payant` : ''}</span></span></td><td class="ct"></td><td class="r m nw">${m(somme(r => r.sum.ht))} <small class="dv">${h(symboleDevise(base))}</small></td><td class="r m nw"><div>${m(du)}</div>${ret > 0.0005 ? `<div class="rouge pied-s">dont ${m(ret)} en retard</div>` : ''}${faveur > 0.0005 ? `<div class="ambre pied-s">et ${m(faveur)} en ta faveur</div>` : ''}</td><td class="der"></td><td></td></tr></tfoot></table>
         ${archDu > 0.0005 ? `<p class="small muted lfo-arch" id="lfo-arch">Et ${m(archDu)} ${h(symboleDevise(base))} que tu dois encore à ${archDus.length > 1 ? `${archDus.length} fournisseurs archivés` : `« ${h(archDus[0].f.name)} », archivé`} : ${archDus.length > 1 ? 'leurs pièces restent' : 'ses pièces restent'} dans « À payer ».</p>` : ''}
@@ -18954,9 +18968,10 @@
     // (1.310.0) Un fournisseur à l'étranger facture dans sa devise : ce qu'on lui doit se dit d'abord en euros (la règle de la
     // fiche client, 1.309.0), puis converti au taux de chaque pièce.
     const etranger = !!(s.currency && C.normCurrency(s.currency) !== C.normCurrency(cur));
-    const resteNatif = etranger && mine.length && mine.every(p => C.normCurrency(p.currency || cur) === C.normCurrency(s.currency)) ? C.round3(mine.reduce((t, p) => t + reste(p), 0)) : 0;
-    const enSaDevise = resteNatif > 0.0005 ? `${C.money(resteNatif, s.currency)}, soit ` : '';
-    const doit = sum.remaining > 0.0005 ? ` · <b class="${sum.late > 0.0005 ? 'rouge' : ''}">tu lui dois ${enSaDevise}${mo(sum.remaining)}</b>${sum.late > 0.0005 ? `<span class="rouge">${sum.late > sum.remaining - 0.0005 ? ', tout en retard' : ` dont ${mo(sum.late)} en retard`}</span>` : ''}`
+    // (1.390.445) En dollars et en euros : une somme par monnaie. Une part en dinars : le total d'abord, puis ce qui est en devise.
+    const devises = sum.remaining > 0.0005 ? enDevises(C.resteParDevise(data, co, s.id)) : null;
+    const enSaDevise = devises ? (devises.tout ? `${devises.dit}, soit ${mo(sum.remaining)}` : `${mo(sum.remaining)}, dont ${devises.dit}`) : mo(sum.remaining);
+    const doit = sum.remaining > 0.0005 ? ` · <b class="${sum.late > 0.0005 ? 'rouge' : ''}">tu lui dois ${enSaDevise}</b>${sum.late > 0.0005 ? `<span class="rouge">${sum.late > sum.remaining - 0.0005 ? ', tout en retard' : ` dont ${mo(sum.late)} en retard`}</span>` : ''}`
       : sum.remaining < -0.0005 ? ` · <b class="trop">${mo(-sum.remaining)} en ta faveur</b>` : sum.count ? ' · tu ne lui dois rien' : '';
     // Le bouton principal, calculé : régler ce qui presse (une pièce, ou toutes d'un virement), sinon le prochain achat.
     const totalUrgent = C.round3(urgent.reduce((t, p) => t + C.toBase(p, reste(p), co), 0));
@@ -19047,10 +19062,11 @@
         <dt>Matricule</dt><dd>${s.matricule ? `${mfCoupable(s.matricule)}${efact ? `<small>${pl(efact, 'facture reçue', 'factures reçues')} par El Fatoora</small>` : ''}` : etranger ? '<span class="mu">—</span><small>à l\'étranger : pas de matricule fiscal tunisien</small>' : '<span class="manque">à renseigner</span><small>il s\'écrit sur l\'attestation de retenue</small>'}</dd></dl></div>
       <div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Ses conditions</b><span class="mu">reprises sur chaque achat</span></div>
         <dl class="cf-dl"><dt>Délai</dt><dd id="ff-delai">${delaiDit}</dd>
+        ${etranger ? `<dt>Devise</dt><dd id="ff-devise">${h(C.libelleDevise(s.currency))}<small>proposée sur chaque achat, qui peut en changer</small></dd>` : ''}
         <dt>Retenue ${info('sup.withholding')}</dt><dd id="ff-rs">${rsDit}</dd></dl></div>
-      <div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Pour le payer</b>${s.rib ? `<button type="button" class="btn btn-sm" id="ff-copier-rib">${lfIc('copier', 13)} Copier le RIB</button>` : ''}</div>
-        <dl class="cf-dl"><dt>Banque</dt><dd>${s.bank ? h(s.bank) : '<span class="mu">—</span>'}</dd>
-        <dt class="ff-rib-t">RIB</dt><dd class="ff-rib" id="ff-rib-v">${s.rib ? h(s.rib) : etranger ? '<span class="mu">—</span><small>à l\'étranger, il se paie sur son IBAN : note-le dans ses notes internes</small>' : '<span class="manque">à renseigner</span><small>20 chiffres, contrôlés à la saisie</small>'}</dd></dl></div>
+      <div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Pour le payer</b>${s.rib ? `<button type="button" class="btn btn-sm" id="ff-copier-rib">${lfIc('copier', 13)} Copier le ${etranger ? 'compte' : 'RIB'}</button>` : ''}</div>
+        <dl class="cf-dl"><dt>Banque</dt><dd>${s.bank ? h(s.bank) : `<span class="mu">—</span>${etranger ? '<small>avec son code SWIFT : ta banque le demandera</small>' : ''}`}</dd>
+        <dt class="ff-rib-t">${etranger ? 'IBAN ou compte' : 'RIB'}</dt><dd class="ff-rib" id="ff-rib-v">${s.rib ? h(s.rib) : etranger ? '<span class="mu">—</span><small>à l\'étranger, il se paie sur son IBAN ou son numéro de compte : ajoute-le à sa fiche</small>' : '<span class="manque">à renseigner</span><small>20 chiffres, contrôlés à la saisie</small>'}</dd></dl></div>
       <div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Notes internes</b><span class="mu">jamais sur un document</span></div>
         <textarea id="sup-notes" rows="4" placeholder="Ce qu'il faut savoir : délais réels, interlocuteur, conditions négociées…"${peutEcrire ? '' : ' readonly'}>${h(s.notes || '')}</textarea>
         <span class="cf-pied">S'enregistrent toutes seules, au fil de la frappe. <span class="ok-text" id="sup-notes-saved" hidden>✓ enregistré</span></span></div>`;
@@ -19102,7 +19118,7 @@
     if ($('#ff-regler')) $('#ff-regler').onclick = () => (urgent.length > 1 && memeDevise(urgent) ? reglerEnsemble(urgent, refaire) : supplierPaymentForm(urgent[0], refaire));
     if ($('#ff-prevenir')) $('#ff-prevenir').onclick = () => bridge.composeMail({ to: s.email, subject: `Règlement de ${ret.map(p => p.number).filter(Boolean).join(', ')}`, body: '', mode: 'mailto' });
     if ($('#ff-copier-rib')) $('#ff-copier-rib').onclick = async () => {
-      try { await navigator.clipboard.writeText(String(s.rib).replace(/\s/g, '')); toast('RIB copié'); } catch { toast('Copie impossible : sélectionne le RIB à la main.', true); }
+      try { await navigator.clipboard.writeText(String(s.rib).replace(/\s/g, '')); toast(etranger ? 'Compte copié' : 'RIB copié'); } catch { toast(`Copie impossible : sélectionne le ${etranger ? 'compte' : 'RIB'} à la main.`, true); }
     };
 
     // Le menu ⋯ de l'en-tête : ce qui ne mérite pas un bouton.
@@ -21773,7 +21789,7 @@
         <div class="choix-t pf-modes" role="group" aria-label="Mode de règlement">${C.PAYMENT_METHODS.map(([v, lb]) => `<button type="button" data-mode="${h(v)}" class="${v === modeur ? 'on' : ''}">${h(lb)}</button>`).join('')}</div>
         <input type="hidden" name="method" value="${h(modeur)}">
         <div class="pf-deux"><label class="field">${lbl('Référence', 'buy.payReference')}<input type="text" name="reference" placeholder="n° du virement, du chèque…"></label>
-        ${sup && sup.rib ? `<p class="small muted">Vers son RIB : <span class="mono">${h(sup.rib)}</span></p>` : ''}</div>
+        ${sup && sup.rib ? `<p class="small muted">Vers son ${C.fournisseurEtranger(sup, company()) ? 'compte' : 'RIB'} : <span class="mono">${h(sup.rib)}</span></p>` : ''}</div>
         <div class="pf-rs-boite annonce-stable" id="rge-rs" aria-live="polite"></div>
       </form>
       ${avertValideHtml('rge-valide')}
@@ -24546,6 +24562,7 @@
     // « Créer la fiche du bien ») : la facture déjà saisie, puis ce que la lecture laisse encore ouvert.
     const avantDEcrire = async () => await doublonOk() && (!luParIA || !!stored || luParIA.teif || lectureOk(resteDeLecture(luParIA, p).reste));
 
+    let deviseApprise = ''; // (1.390.445) celle que sa fiche vient de retenir : « Enregistrer » le dit
     function persist() {
       { const dIll = dateIllisibleDans($('#view')); if (dIll) { refus(dIll, DATE_ILLISIBLE); return false; } }
       if (!data.purchases.some(x => x.id === p.id) && licenceBlock('Enregistrer un nouvel achat', 'achats')) return false;
@@ -24578,6 +24595,7 @@
         clean.payments = (clean.payments || []).concat([r]);
       }
       if (idx >= 0) data.purchases[idx] = clean; else data.purchases.push(clean);
+      deviseApprise = C.apprendreDevise(data, company(), clean);
       deduits.forEach(id => { const a = purchaseById(id); if (a) a.achatLie = p.id; });
       // Un avoir ou un acompte rattaché suit la règle de TVA de sa pièce (10.14.0) — sauf dans un mois
       // clôturé, qui ne bouge plus.
@@ -24595,7 +24613,7 @@
       const dv = dateValidee();
       if (!persist()) return;
       const fiches = creerFichesProposees();
-      const dit = fiches.length ? `Enregistré, avec ${fiches.length > 1 ? `les fiches de ${fiches.length} biens` : 'la fiche du bien'} : ${fiches.length > 1 ? 'ils s\'amortissent' : `il s'amortit sur ${pl(fiches[0].years, 'an')}`} dès le ${lfJm(fiches[0].date)}` : 'Enregistré';
+      const dit = fiches.length ? `Enregistré, avec ${fiches.length > 1 ? `les fiches de ${fiches.length} biens` : 'la fiche du bien'} : ${fiches.length > 1 ? 'ils s\'amortissent' : `il s'amortit sur ${pl(fiches[0].years, 'an')}`} dès le ${lfJm(fiches[0].date)}` : deviseApprise ? `Enregistré. La fiche de ${supplierName(p.supplierId)} retient sa devise : ${C.libelleDevise(deviseApprise)}` : 'Enregistré';
       if (dv) {
         const t = C.purchaseTotals(p, company());
         // (1.303.0) « une dépense datée … : elle tombe » (1.302.0 écrivait « une dépense daté … : il tombe »).

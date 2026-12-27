@@ -207,7 +207,7 @@ describe('les achats 1.310.0 : ce qu\'on doit, ce qu\'on garde, ce que lit la co
     expect(await tete()).toContain('tu lui dois 1 250,00 EUR, soit 4 225,000 DT');
     expect(await p.locator('#ff-mf, #ff-rib').count()).toBe(0);
     expect(await p.locator('.cf-dl .manque').count()).toBe(0);
-    expect(await txt('#ff-rib-v')).toBe('— à l\'étranger, il se paie sur son IBAN : note-le dans ses notes internes');
+    expect(await txt('#ff-rib-v')).toBe('— à l\'étranger, il se paie sur son IBAN ou son numéro de compte : ajoute-le à sa fiche');
     await photo('e-milan');
     // La STEG, tunisienne, payée : son matricule reste demandé.
     await aller('#/fournisseur/s3');

@@ -21658,7 +21658,7 @@ LFO='les colonnes, les filtres et leurs nombres, la ville, le pied, « Régler �
 prouver 'fournisseurs 1 : « En retard » compte ceux qui doivent' modules/socle/ecrans/entreprise/app-1.js \
   "f === 'retard' ? r.sum.late > 0.0005 :" "f === 'retard' ? r.sum.remaining > 0.0005 :" "$LFO"
 prouver 'fournisseurs 2 : un fournisseur sans RIB qu'"'"'on doit payer n'"'"'est plus à compléter' modules/socle/ecrans/entreprise/app-1.js \
-  "manqueRib = !f.rib && sum.remaining > 0.0005;" "manqueRib = false;" "$LFO"
+  "manqueRib = !f.rib && !etranger && sum.remaining > 0.0005;" "manqueRib = false;" "$LFO"
 prouver 'fournisseurs 3 : la ville ne se cherche plus' modules/socle/ecrans/entreprise/app-1.js \
   "String(r.f.phone || '').replace(/\s/g, ''), r.f.city].join(' ')" "String(r.f.phone || '').replace(/\s/g, '')].join(' ')" "$LFO"
 prouver 'fournisseurs 4 : « Régler » règle une seule pièce sur deux en retard' modules/socle/ecrans/entreprise/app-1.js \
@@ -25476,7 +25476,7 @@ prouver 'la fiche du fournisseur tait la retenue qu'\''on gardera : son compte c
   'sum.rsAOperer > 0.0005 && sum.remaining > 0.0005 ? `<p class="sous" id="ff-rs-compte">' 'false ? `<p class="sous" id="ff-rs-compte">' \
   "$T310"
 prouver 'un fournisseur à l'\''étranger ne dit ce qu'\''on lui doit qu'\''en dinars' "$APP1" \
-  'const enSaDevise = resteNatif > 0.0005 ?' 'const enSaDevise = false ?' \
+  'const enSaDevise = devises ? (devises.tout' 'const enSaDevise = false ? (devises.tout' \
   "$T310"
 prouver 'un fournisseur à l'\''étranger se voit demander un matricule fiscal tunisien' "$APP1" \
   'if (!s.matricule && !etranger) bandeaux.push' 'if (!s.matricule) bandeaux.push' \
@@ -30303,7 +30303,7 @@ prouver $'issue 16 1.379.1 d : « Un bulletin » s\'ouvre pour un salarié pas e
   $'un salarié entré ce mois-ci reçoit le bulletin de ce mois'
 # 1.379.2 — issue 13 : la photo choisie au clic, le total « versés » net, la flèche d'un avoir, la casse trop grosse.
 prouver $'issue 13 1.379.2 a : le clic sur la zone n\'ouvre que le choix d\'un XML' modules/socle/ecrans/entreprise/app-1.js \
-  $'i.accept = \'.xml,text/xml,application/xml,image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf\';' \
+  $'i.accept = \'.xml,text/xml,application/xml,image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf,.xlsx,.xlsm,.xls,.ods,.csv,.tsv\';' \
   $'i.accept = \'.xml,text/xml,application/xml\';' \
   $'la photo choisie en cliquant la zone se joint'
 prouver $'issue 13 1.379.2 b : un remboursement reçu s\'ajoute au total « versés »' modules/socle/ecrans/entreprise/app-1.js \
@@ -42662,7 +42662,7 @@ prouver $'V86T — « Scanner » d\'une pièce ne se montre qu\'au téléphone' 
 prouver $'V86U — le scanner de la tablette parle d\'un téléphone' modules/socle/ecrans/entreprise/app-2.js $': auDoigt() ? \'cette tablette\' :' $': auDoigt() ? \'ce téléphone\' :' $'« Scanner » est aussi à la tablette, dans la barre et sur un devis ; à la souris, la douchette suffit'
 prouver $'V86V — un petit bouton ne répond que sur son dessin' web/public/plateforme/tablette.css $'  :where(.chemin a, .ed-retour)::after { content: \'\'; position: absolute; inset: -14px -4px; }\n' $'' $'chaque bouton répond sur la hauteur d\'un doigt, et la zone de l\'un ne couvre pas l\'autre'
 prouver $'V86W — la zone de « Toute l\'année » couvre les mois du Cabinet' web/public/plateforme/tablette.css $'  .cp-ex { min-height: 44px; padding-inline: 8px; }\n' $'  .cp-ex { position: relative; } .cp-ex::after { content: \'\'; position: absolute; inset: -14px -4px; }\n' $'chaque bouton répond sur la hauteur d\'un doigt, et la zone de l\'un ne couvre pas l\'autre'
-prouver $'V86X — les touches du clavier restent écrites sous le doigt' web/public/plateforme/tablette.css $'  body :is(button, a.btn, a.lien, label, .champ-barre, .ed-ajout, .pal-champ, .res) kbd,\n' $'' $'aucune touche du clavier ni « glisse ton fichier » sur un écran qu\'on touche ; à la souris, si'
+prouver $'V86X — les touches du clavier restent écrites sous le doigt' web/public/plateforme/tablette.css $'  body :is(button, a.btn, a.lien, label, .champ-barre, .ed-ajout, .ac-ajout, .pal-champ, .res) kbd,\n' $'' $'aucune touche du clavier ni « glisse ton fichier » sur un écran qu\'on touche ; à la souris, si'
 prouver $'V86Y — « glisse-la ici » sur un écran qu\'on touche' modules/socle/ecrans/entreprise/app-1.js $'Photographie la pièce${auDoigt() ? \'\' : \', ou glisse-la ici\'}' $'Photographie la pièce, ou glisse-la ici' $'aucune touche du clavier ni « glisse ton fichier » sur un écran qu\'on touche ; à la souris, si'
 prouver $'V86Z — la page ne s\'efface plus sous le grand bouton de la paie' modules/personnel/styles/paie.css $'height: calc(172px + env(safe-area-inset-bottom, 0px)); z-index: 69; pointer-events: none;' $'height: 0; z-index: 69; pointer-events: none;' $'au téléphone, la page s\'efface sous le grand bouton de la paie, et le guide met son bouton sous la phrase'
 prouver $'V87A — le guide serre sa phrase à côté de son bouton' web/public/plateforme/telephone.css $'  .g-ligne { flex-wrap: wrap; }\n' $'' $'au téléphone, la page s\'efface sous le grand bouton de la paie, et le guide met son bouton sous la phrase'
@@ -43350,6 +43350,53 @@ prouver $'V95Y : une facture d\'achat enregistrée ne reçoit plus ses lignes ou
 prouver $'V95Z : la facture qu\'on lit montre la barre d\'ajout' modules/socle/ecrans/entreprise/app-1.js \
   $'ses lignes oubliées. */ clos || lecture ? \'\'' $'ses lignes oubliées. */ clos ? \'\'' \
   $'à l\'ordinateur : le catalogue, une ligne libre et un tableau collé s\'ajoutent, et le stock suit à l\'enregistrement'
+
+# 1.390.445 : un fournisseur à l'étranger, une somme par monnaie.
+prouver $'V95ZA : le dinar écrit « DT » et « TND » fait deux monnaies' modules/socle/moteur/core-1.js \
+  $'const devise = normCurrency(p.currency || notre), reste' $'const devise = (p.currency || notre), reste' \
+  $'ce qu\'on lui doit se dit monnaie par monnaie, la plus lourde d\'abord, et retombe sur le total en dinars'
+prouver $'V95ZB : la monnaie la plus légère se dit d\'abord' modules/socle/moteur/core-1.js \
+  $'Math.abs(x.reste) > 0.0005).sort((a, b) => b.base - a.base)' $'Math.abs(x.reste) > 0.0005).sort((a, b) => a.base - b.base)' \
+  $'ce qu\'on lui doit se dit monnaie par monnaie, la plus lourde d\'abord, et retombe sur le total en dinars'
+prouver $'V95ZC : une société d\'ici qui facture en euros passe pour étrangère' modules/socle/moteur/core-1.js \
+  $'if (!f || f.currency || matriculeBienForme(f.matricule) ||' $'if (!f || f.currency ||' \
+  $'sa fiche apprend la devise de ses factures, jamais celle d\'une société d\'ici ni d\'une dépense isolée'
+prouver $'V95ZD : une facture en euros suffit, même chez qui facture en dinars' modules/socle/moteur/core-1.js \
+  $'|| achatsDuFournisseur(data, f.id).some(x => !fournisseurEtranger(x, company))) return \'\';' $') return \'\';' \
+  $'sa fiche apprend la devise de ses factures, jamais celle d\'une société d\'ici ni d\'une dépense isolée'
+prouver $'V95ZE : une dépense en dollars change la fiche du fournisseur' modules/socle/moteur/core-1.js \
+  $'p && [\'facture\', \'acompte\'].includes(p.kind) && fournisseurEtranger(p, company) ?' $'p && fournisseurEtranger(p, company) ?' \
+  $'sa fiche apprend la devise de ses factures, jamais celle d\'une société d\'ici ni d\'une dépense isolée'
+prouver $'V95ZF : le compte d\'un fournisseur de Chine est dit faux' modules/socle/moteur/core-2.js \
+  $'if (etranger && !/^[A-Z]{2}\\d{2}/.test(v)) return { ok: true, compte: true };' $'' \
+  $'un compte de là-bas s\'écrit tel quel ; un IBAN garde sa clé, et un RIB d\'ici ses vingt chiffres'
+prouver $'V95ZG : un IBAN faux passe pour un compte étranger' modules/socle/moteur/core-2.js \
+  $'if (etranger && !/^[A-Z]{2}\\d{2}/.test(v)) return' $'if (etranger) return' \
+  $'un compte de là-bas s\'écrit tel quel ; un IBAN garde sa clé, et un RIB d\'ici ses vingt chiffres'
+prouver $'V95ZH : l\'achat enregistré n\'apprend rien à la fiche' modules/socle/ecrans/entreprise/app-1.js \
+  $'deviseApprise = C.apprendreDevise(data, company(), clean);' $'' \
+  $'sa première facture en dollars l\'apprend à sa fiche ; la suivante, en euros, s\'ajoute à côté, et la liste ne lui demande plus un matricule d\'ici'
+prouver $'V95ZI : la fiche retient une devise sans le dire' modules/socle/ecrans/entreprise/app-1.js \
+  $': deviseApprise ? `Enregistré.' $': false ? `Enregistré.' \
+  $'sa première facture en dollars l\'apprend à sa fiche ; la suivante, en euros, s\'ajoute à côté, et la liste ne lui demande plus un matricule d\'ici'
+prouver $'V95ZJ : la liste réclame un matricule tunisien à un fournisseur de Chine' modules/socle/ecrans/entreprise/app-1.js \
+  $'const manqueMf = !f.matricule && !etranger, manqueMail' $'const manqueMf = !f.matricule, manqueMail' \
+  $'sa première facture en dollars l\'apprend à sa fiche ; la suivante, en euros, s\'ajoute à côté, et la liste ne lui demande plus un matricule d\'ici'
+prouver $'V95ZK : la liste ne dit pas ce qu\'on doit en dollars et en euros' modules/socle/ecrans/entreprise/app-1.js \
+  $': r.devises ? r.devises.lignes.join(\'<br>\') : \'rien en retard\'}</small>`' $': \'rien en retard\'}</small>`' \
+  $'sa première facture en dollars l\'apprend à sa fiche ; la suivante, en euros, s\'ajoute à côté, et la liste ne lui demande plus un matricule d\'ici'
+prouver $'V95ZL : au téléphone, la carte tait les monnaies' modules/socle/ecrans/entreprise/app-1.js \
+  $'? (r.devises ? r.devises.lignes.join(\'<br>\') : \'rien en retard\') :' $'? \'rien en retard\' :' \
+  $'sa première facture en dollars l\'apprend à sa fiche ; la suivante, en euros, s\'ajoute à côté, et la liste ne lui demande plus un matricule d\'ici'
+prouver $'V95ZM : une part en dinars se lit comme si tout était en euros' modules/socle/ecrans/entreprise/app-1.js \
+  $'tout: autres.length === l.length };' $'tout: true };' \
+  $'sa première facture en dollars l\'apprend à sa fiche ; la suivante, en euros, s\'ajoute à côté, et la liste ne lui demande plus un matricule d\'ici'
+prouver $'V95ZN : le formulaire compare le compte d\'un fournisseur de Chine à un RIB d\'ici' modules/socle/ecrans/entreprise/app-1.js \
+  $'const r = C.verifRib(input.value, input.dataset.etranger === \'1\');' $'const r = C.verifRib(input.value);' \
+  $'sa première facture en dollars l\'apprend à sa fiche ; la suivante, en euros, s\'ajoute à côté, et la liste ne lui demande plus un matricule d\'ici'
+prouver $'V95ZO : « Ctrl L » s\'écrit sur la barre d\'ajout d\'un achat, sous le doigt' web/public/plateforme/tablette.css \
+  $'.ed-ajout, .ac-ajout, .pal-champ, .res) kbd,' $'.ed-ajout, .pal-champ, .res) kbd,' \
+  $'aucune touche du clavier ni « glisse ton fichier » sur un écran qu\'on touche ; à la souris, si'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

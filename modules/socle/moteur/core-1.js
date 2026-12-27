@@ -3322,14 +3322,33 @@
   }
 
   // Chiffres d'un fournisseur, pour sa fiche.
+  const achatsDuFournisseur = (data, supplierId) => (lot
+    ? (duLot(data, 'achatsParFournisseur', () => {
+      const m = new Map();
+      (data.purchases || []).forEach(p => { if (!m.has(p.supplierId)) m.set(p.supplierId, []); m.get(p.supplierId).push(p); });
+      return m;
+    }).get(supplierId) || []).slice()
+    : (data.purchases || []).filter(p => p.supplierId === supplierId));
+  // (1.390.445) Ce qu'on doit à un fournisseur, monnaie par monnaie : celui de Ningbo facture en dollars, puis en euros, et sa fiche
+  // n'en disait que le total en dinars. La plus lourde d'abord ; `base` : ce qu'elle pèse dans notre monnaie, au taux de ses pièces.
+  function resteParDevise(data, company, supplierId) {
+    const notre = normCurrency((company || {}).currency || 'DT'), m = new Map();
+    achatsDuFournisseur(data, supplierId).forEach(p => {
+      const devise = normCurrency(p.currency || notre), reste = purchaseBalance(p, company, data).remaining, x = m.get(devise) || { devise, reste: 0, base: 0 };
+      x.reste = round3(x.reste + reste); x.base = round3(x.base + toBase(p, reste, company)); m.set(devise, x);
+    });
+    return [...m.values()].filter(x => Math.abs(x.reste) > 0.0005).sort((a, b) => b.base - a.base);
+  }
+  // (1.390.445) La fiche apprend la devise de ses factures : sans elle, le fournisseur chinois restait « tunisien », on lui demandait un
+  // matricule et un RIB, et chaque facture repartait en dinars à 19 %. Seulement si toutes ses factures sont en devise, et jamais chez une
+  // société d'ici (elle a un matricule, et peut facturer en euros). Rend la devise apprise, ou ''.
+  function apprendreDevise(data, company, p) {
+    const f = p && ['facture', 'acompte'].includes(p.kind) && fournisseurEtranger(p, company) ? (data.suppliers || []).find(x => x.id === p.supplierId) : null;
+    if (!f || f.currency || matriculeBienForme(f.matricule) || achatsDuFournisseur(data, f.id).some(x => !fournisseurEtranger(x, company))) return '';
+    return (f.currency = normCurrency(p.currency));
+  }
   function supplierSummary(data, company, supplierId, todayIso) {
-    const mine = lot
-      ? (duLot(data, 'achatsParFournisseur', () => {
-        const m = new Map();
-        (data.purchases || []).forEach(p => { if (!m.has(p.supplierId)) m.set(p.supplierId, []); m.get(p.supplierId).push(p); });
-        return m;
-      }).get(supplierId) || []).slice()
-      : (data.purchases || []).filter(p => p.supplierId === supplierId);
+    const mine = achatsDuFournisseur(data, supplierId);
     let ht = 0, due = 0, aRecuperer = 0, late = 0, rsAOperer = 0;
     mine.forEach(p => {
       const b = purchaseBalance(p, company, data);

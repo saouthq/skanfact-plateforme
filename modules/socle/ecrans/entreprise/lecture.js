@@ -209,6 +209,7 @@ window.SkanLecturePiece = function (o) {
     // (1.390.387) Ce que la lecture laisse ouvert se redemande ici aussi (le bouton comme la touche Entrée).
     if (!await lectureOk(e.reste)) return false;
     data.purchases.push(deepCopy(p));
+    C.apprendreDevise(data, company(), p);
     data.aVerifier = (data.aVerifier || []).filter(x => x.id !== it.id);
     delete serie.choix[it.id];
     serie.faites++;
@@ -451,7 +452,7 @@ window.SkanLecturePiece = function (o) {
     const oui = await confirmDialog(`Pour chacune, l'IA n'a aucun doute et SkanFact l'a vérifiée : le fournisseur est reconnu, elle est adressée à ton entreprise, le total recalculé tombe juste sur celui de la pièce, son taux de TVA y est écrit, elle n'est pas déjà saisie, et son mois n'est pas clôturé. ${pl(lot.length, 'facture')}, ${C.money(ttc, cur)} TTC, dont ${C.money(tva, cur)} de TVA. Chacune entre avec sa photo jointe ; « Annuler » juste après les retire toutes.`, `Enregistrer les ${lot.length}`, false, { titre: `Enregistrer les ${pl(lot.length, 'facture')} sans doute ?` });
     if (!oui) return;
     const crees = [], retires = [];
-    lot.forEach(({ it, e }) => { data.purchases.push(deepCopy(e.p)); crees.push(e.p.id); retires.push(it); delete serie.choix[it.id]; });
+    lot.forEach(({ it, e }) => { data.purchases.push(deepCopy(e.p)); C.apprendreDevise(data, company(), e.p); crees.push(e.p.id); retires.push(it); delete serie.choix[it.id]; });
     const ids = new Set(retires.map(x => x.id));
     data.aVerifier = (data.aVerifier || []).filter(x => !ids.has(x.id));
     serie.faites += crees.length;

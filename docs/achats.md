@@ -700,3 +700,20 @@ fichier se dépose aussi sur « Comment arrive cette pièce ? ».
 
 Tests : `tests/moteur/lignes-achat-1390-442.test.ts`, `tests/web/lignes-achat-1390-442.test.ts`, `tests/moteur/classeurs-anciens-1390-443.test.ts`,
 `tests/web/classeurs-anciens-1390-443.test.ts`, `tests/web/achat-lignes-oubliees-1390-444.test.ts`.
+
+## Un fournisseur à l'étranger, une somme par monnaie (1.390.445)
+
+Le même importateur a « un fournisseur qui fait dollar et euro ». Chaque facture portait déjà sa devise et son cours ; sa fiche, la liste et
+le formulaire, eux, le traitaient comme une société d'ici.
+
+- **Ce qu'on lui doit se dit monnaie par monnaie** (`resteParDevise`, le moteur) : « 52 734,50 USD et 15 000,00 EUR, soit 214 476,950 DT ». Une
+  part en dinars : le total d'abord, puis « dont 200,00 EUR ». Quand un avoir laisse une monnaie en notre faveur, seul le total se dit.
+- **Sa fiche apprend sa devise** (`apprendreDevise`) à sa première facture en devise, saisie, importée ou lue par l'IA, et « Enregistré » le
+  dit. Jamais chez une société qui a un matricule tunisien (elle peut facturer en euros), ni si une de ses pièces est en dinars, ni pour une
+  dépense isolée. L'achat suivant s'ouvre dans cette devise ; chacun peut en changer.
+- **À l'étranger, ni matricule d'ici ni RIB** : la liste ne les réclame plus et ne compte plus la fiche dans « À compléter ». Son compte
+  s'écrit tel quel (`verifRib(valeur, etranger)`), sauf un IBAN, dont la clé se vérifie toujours.
+- **Reste ouvert** : une seule facture à deux devises se saisit en deux pièces ; un règlement en euros d'une facture en dollars attend la
+  réponse de l'importateur. Un client à deux devises lit encore son solde en dinars seulement.
+
+Tests : `tests/moteur/fournisseur-devises-1390-445.test.ts`, `tests/web/fournisseur-devises-1390-445.test.ts`.
