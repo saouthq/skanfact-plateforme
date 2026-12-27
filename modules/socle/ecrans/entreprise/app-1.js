@@ -674,7 +674,8 @@
   const optionStatut = (st, type) => { const t = String(C.statusLabel(st, type) || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
   // (1.256.0) Rien se copie en rien : JSON.parse("undefined") cassait l'enregistrement de la grille du mois (aucune rubrique réglée).
   const deepCopy = o => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
-  const pct = n => String(n).replace('.', ',');
+  // (1.390.441) À partir de mille, l'espace des milliers, comme partout ailleurs (« 2 200 → 2 201 »).
+  const pct = n => (Math.abs(Number(n)) >= 1000 ? frChiffre(n) : String(n).replace('.', ','));
   // Une quantité SIGNÉE s'écrit avec le même signe moins que les montants (« − 38,500 DT ») : un « -1 »
   // en tiret à côté d'un « − 38,500 » se lit comme deux conventions, donc deux sortes de chiffres.
   const qteSignee = n => (n > 0 ? '+' : n < 0 ? '−' : '') + pct(Math.abs(n));
@@ -21626,7 +21627,7 @@
     modal(`<h2>${rend ? (r0 ? 'Modifier le remboursement' : `Remboursement de ${h(p.number || 'cet achat')}`) : r0 ? 'Modifier le règlement' : `Enregistrer un règlement · ${h(p.number || 'cet achat')}`}</h2>
       <p class="small muted">${h(supplierName(p.supplierId))} · ${rend
         ? `${p.kind === 'avoir' ? `avoir de ${C.money(b.totals.netToPay, cur)}` : `payé ${C.money(b.paid, cur)} pour ${C.money(b.totals.netToPay, cur)}`} · à récupérer ${C.money(aRecuperer, cur)}`
-        : `net à payer\u00a0${C.money(b.totals.netToPay, cur)} · déjà réglé\u00a0${C.money(dejaHors, cur)}${b.impute ? ` · ${b.liees.length > 1 ? 'avoirs et acomptes imputés' : (b.liees[0].kind === 'acompte' ? 'acompte imputé' : 'avoir imputé')}\u00a0${C.money(b.impute, cur)}` : ''} · reste\u00a0${C.money(reste, cur)}`}</p>
+        : `net à payer\u00a0${C.money(b.totals.netToPay, cur)} · déjà réglé\u00a0${C.money(dejaHors, cur)}${b.impute ? ` · ${b.liees.length > 1 ? 'avoirs et acomptes déduits' : (b.liees[0].kind === 'acompte' ? 'acompte déduit' : 'avoir déduit')}\u00a0${C.money(b.impute, cur)}` : ''} · reste\u00a0${C.money(reste, cur)}`}</p>
       <form id="spf" class="pf-charte" data-devise="${h(cur)}">
         ${libres.length ? `<div class="bandeau ambre" id="spf-acompte" role="status">${lfIc('alerte', 18)}<span class="txt"><b>${h(phraseAcomptes(libres, cur).titre)}</b><span>${h(phraseAcomptes(libres, cur).quoi)}. Déduis-${libres.length > 1 ? 'les' : 'le'} d'abord : sinon tu paies deux fois.</span></span><button type="button" class="btn btn-sm" id="spf-deduire">${libres.length > 1 ? 'Les déduire…' : 'Le déduire'}</button></div>` : ''}
         <div class="pf-montant"><label class="field obligatoire">${lbl(rend ? 'Montant reçu' : 'Montant payé', 'buy.payAmount')}<span class="pf-m"><input type="text" inputmode="decimal" data-montant name="amount" value="${h(C.money(r0 ? Math.abs(Number(r0.amount) || 0) : C.round3(rend ? aRecuperer : reste), null, C.decimalsFor(cur)))}" class="num" autocomplete="off"><span>${h(cur)}</span></span></label>
@@ -23231,6 +23232,9 @@
         ];
         const libresAv = isNew ? libresIci() : [], choisisAv = isNew ? choisisIci() : [];
         const tvaEtrangere = supEtranger && p.kind !== 'avoir' ? p.lines.filter(l => String(l.label || '').trim() && Number(l.vatRate) > 0).length : 0;
+        // (1.390.441) Une ligne nommée et sans prix (ou au prix effacé) entrait à 0 sans un mot : la charge, la TVA et le coût moyen
+        // du stock la comptaient pour rien. Un article offert existe : on le dit, on ne bloque pas.
+        const sansPrixAv = p.lines.map((l, i) => i).filter(i => String(p.lines[i].label || '').trim() && !Number(p.lines[i].unitPrice));
         const pts = [
           // (1.311.0) Un fournisseur à l'étranger n'a pas de matricule tunisien : la liste ne le lui reproche plus (sa fiche, 1.310.0).
           [!!(supR && String(supR.matricule || '').trim()) || (!supR && p.kind === 'depense') || supEtranger, !supR ? (p.kind === 'depense' ? `Sans fournisseur : rangée sous « ${h(NOM_DIVERS)} »` : 'Le fournisseur est à choisir') : String(supR.matricule || '').trim() ? 'Le fournisseur a son matricule' : supEtranger ? 'Fournisseur à l\'étranger : pas de matricule tunisien' : 'Le fournisseur n\'a pas de matricule', supR && !String(supR.matricule || '').trim() && !supEtranger ? '<button type="button" class="lien" data-avant="fiche">Sa fiche</button>' : ''],
@@ -23242,6 +23246,7 @@
           ...(libresAv.length ? [choisisAv.length ? [true, `${choisisAv.length > 1 ? `${choisisAv.length} acomptes déduits` : `Acompte ${h(refAcompte(choisisAv[0]))} déduit`} : ${C.money(C.round3(choisisAv.reduce((s, a) => s + a.montant, 0)), cur)} en moins`, '<button type="button" class="lien" data-avant="pas-acompte">Annuler</button>']
             : [false, `${h(phraseAcomptes(libresAv, cur).titre)} (${libresAv.map(a => `<span class="nw">${h(refAcompte(a))}</span>`).join(', ')}), pas encore déduit${libresAv.length > 1 ? 's' : ''}`, `<button type="button" class="lien" data-avant="acompte">${libresAv.length > 1 ? 'Les déduire…' : 'Le déduire'}</button>`]] : []),
           ...(p.lines.some(l => String(l.label || '').trim()) ? [[!sansTva, 'Chaque ligne a sa TVA et sa destination', '']] : []),
+          ...(sansPrixAv.length ? [[false, sansPrixAv.length > 1 ? `Prix à remplir sur ${sansPrixAv.length} lignes` : `Prix à remplir : « ${h(p.lines[sansPrixAv[0]].label)} »`, '<button type="button" class="lien" data-avant="prix">Remplir</button>', 'aide']] : []),
           // La catégorie range la charge dans les livres : oubliée, elle ne se signalait nulle part. Elle ne bloque rien.
           ...(['facture', 'depense'].includes(p.kind) && p.lines.some(l => (l.destination || 'charge') === 'charge') ? [[!!p.category, p.category ? 'La catégorie de charge est choisie' : 'Catégorie à choisir', p.category ? '' : '<button type="button" class="lien" data-avant="categorie">Choisir</button>', 'aide']] : []),
           ...(tvaEtrangere ? [[false, `TVA sur ${tvaEtrangere > 1 ? `${tvaEtrangere} lignes` : '1 ligne'} : un fournisseur à l'étranger n'en facture pas`, '<button type="button" class="lien" data-avant="tva0">Passer à 0 %</button>']] : []),
@@ -23269,6 +23274,7 @@
         const j = $('[data-avant=joindre]', avant); if (j) j.onclick = () => { const b = $('#attach-top'); if (b) b.click(); };
         const dt = $('[data-avant=date]', avant); if (dt) dt.onclick = () => { const x = $('#view [name=date]'); const v = x && x.closest('.datefield') ? x.closest('.datefield').querySelector('.d-txt') : null; if (v) { v.scrollIntoView({ block: 'center' }); v.focus(); v.select(); } };
         const num = $('[data-avant=numero]', avant); if (num) num.onclick = () => { const x = $('#view [name=number]'); if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
+        const px = $('[data-avant=prix]', avant); if (px) px.onclick = () => { if (auTelephone()) { feuilleLigneAchat(sansPrixAv[0], '[data-tf="unitPrice"]'); return; } const x = $$('#b-lines input[data-k=unitPrice]')[sansPrixAv[0]]; if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); } };
         const cat = $('[data-avant=categorie]', avant); if (cat) cat.onclick = () => { const x = $('#view [data-combo=category] .combo-btn'); if (x) { x.scrollIntoView({ block: 'center' }); x.click(); } };
         $$('[data-avant=fiche-bien]', avant).forEach(b => { b.onclick = () => modifierFiche(Number(b.dataset.i)); });
       }
@@ -24313,7 +24319,7 @@
       el.innerHTML = `<div class="ac-bloc-t"><h2>${av ? 'Remboursement' : 'Règlements'} ${info('buy.payments')}</h2>${geste}</div>
         <div class="pay-grid quatre">
           ${av ? tuile('Montant de l\'avoir', t.netToPay) + tuile('Déduit d\'une facture', deduit) + tuile('Remboursé', b.paid) + tuile('À récupérer', Math.max(0, -b.remaining), b.remaining < -0.0005 ? 'pg-attire' : '')
-            : tuile('Net à payer', t.netToPay) + tuileRetenue() + `<div><div class="k-label">Réglé</div><div class="v">${C.money(b.paid, null, C.decimalsFor(cur))}</div>${b.impute ? `<div class="small muted">+ ${C.money(b.impute, cur)} ${b.liees.length > 1 ? 'imputés' : 'imputé'} (${b.liees.map(x => h(x.number || (x.kind === 'acompte' ? 'acompte' : 'avoir'))).join(', ')})</div>` : ''}</div>`
+            : tuile('Net à payer', t.netToPay) + tuileRetenue() + `<div><div class="k-label">Réglé</div><div class="v">${C.money(b.paid, null, C.decimalsFor(cur))}</div>${b.impute ? `<div class="small muted">+ ${C.money(b.impute, cur)} ${b.liees.length > 1 ? 'déduits' : 'déduit'} (${b.liees.map(x => h(x.number || (x.kind === 'acompte' ? 'acompte' : 'avoir'))).join(', ')})</div>` : ''}</div>`
               + (b.remaining < -0.0005 ? tuile('À récupérer', -b.remaining, 'pg-attire') : tuile('Reste dû', Math.max(0, b.remaining), b.remaining > 0.0005 ? (s2.dueDate && s2.dueDate < C.today() ? 'pg-alerte' : 'pg-attire') : ''))}
         </div>
         ${rows.length ? `<table class="list compact ac-paie-t"><thead><tr><th>Date</th><th>Mode</th><th>Compte</th><th>Référence</th><th class="r">Montant</th><th></th></tr></thead><tbody>

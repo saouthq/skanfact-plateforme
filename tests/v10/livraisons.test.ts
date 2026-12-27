@@ -70,7 +70,7 @@ describe('les commandes livrées en plusieurs fois, dans la v10', () => {
     expect(s.lignes.map((x) => [x.livree, x.reste])).toEqual([[60, 40], [1.25, 1.25], [1, 0]]);
     expect(C.effectiveStatus(bc, data, company)).toBe('partielle');
     expect(C.statusLabel('partielle', 'commande')).toBe('livrée en partie');
-    expect(C.statusLabel('partielle', 'facture')).toBe('partiellement payée');
+    expect(C.statusLabel('partielle', 'facture')).toBe('payée en partie');
     expect(C.resteALivrerDit(s)).toBe('Reste à livrer sur 2 lignes : Ciment gris 50 kg (40 sac), …');
     const second = C.livraisonDeCommande(data, bc, company, '2026-10-06', client);
     expect(second?.lines.map((l) => [l.label, l.qty, l.ligneCommande])).toEqual([['Ciment gris 50 kg', 40, 0], ['Fer à béton 12 mm', 1.25, 1]]);

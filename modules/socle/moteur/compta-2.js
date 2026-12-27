@@ -165,7 +165,7 @@
     round3, fmtMontant, fmtJour, jourDeLInstant, nomDeFichier, fmtMois, deMois, phraseEntreSocietes, cleDePiece, csvDangereux, nombreDepuisCsv, nombreStrict, dateDepuisCsv,
     ecritureValide, entreesDepuisCsv,
     entriesBalance, entriesByAccount,
-    balanceDepuisLignes, grandLivreDepuisLignes, balanceAuxiliaireDepuisLignes, collectifsDeTiers, COMPTES_TIERS, tiersParNomUnique,
+    balanceDepuisLignes, grandLivreDepuisLignes, balanceAuxiliaireDepuisLignes, collectifsDeTiers, COMPTES_TIERS, COMPTE_FRAIS_ACHAT, tiersParNomUnique,
     journalDepuisLignes, centralisateurDepuisLignes,
     lettrageDepuisLignes,
     // Le livre (9.2.0)

@@ -4494,7 +4494,7 @@ prouver "un bon annulé compté parmi les bons de la commande" modules/socle/mot
 prouver "une commande livrée en partie dite reçue" modules/socle/moteur/core-1.js \
   "      return s.livree ? 'livrée' : s.partielle ? 'partielle' : 'reçue';" "      return s.livree ? 'livrée' : 'reçue';" \
   "$LC1"
-prouver "le statut « livrée en partie » dit « partiellement payée »" modules/socle/moteur/core-1.js \
+prouver "le statut « livrée en partie » dit « payée en partie »" modules/socle/moteur/core-1.js \
   "    if (s === 'partielle' && type === 'commande') return 'livrée en partie';
 " "" \
   "$LC1"

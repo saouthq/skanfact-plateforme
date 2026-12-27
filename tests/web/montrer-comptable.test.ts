@@ -1,12 +1,12 @@
 // « À VÉRIFIER » à l'écran de l'entreprise (Skander, 23/12/2026) : la mention reste dans nos textes, l'écran la retire et dit UNE
-// phrase au bas de la page, « Montre cette page à ton comptable avant de déposer », avec le bouton pour la lui envoyer quand il
+// phrase au bas de la page, « Montre cette page à ton comptable » (« avant de déposer » là où une déclaration se prépare), avec le bouton pour la lui envoyer quand il
 // est relié (modules/socle/ecrans/entreprise/montrer-comptable.js). Ce qu'une personne a écrit ne change pas.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { monterTelephone, net, ORDINATEUR, photo } from './outils-telephone.ts';
 
 type Outil = Awaited<ReturnType<typeof monterTelephone>>;
-const PHRASE = 'Montre cette page à ton comptable avant de déposer.';
+const PHRASE = 'Montre cette page à ton comptable avant de déposer.', PHRASE_SIMPLE = 'Montre cette page à ton comptable.';
 
 describe('« Montre cette page à ton comptable »', () => {
   let t: Outil;
@@ -39,7 +39,8 @@ describe('« Montre cette page à ton comptable »', () => {
     await p.locator('#pal-q').fill('bilan d\'ouverture');
     await p.locator('#pal-res .res').first().click();
     const fen = p.locator('#modal-root .modal').last();
-    await expect.poll(async () => (net(await fen.innerText().catch(() => ''))).split(PHRASE).length - 1).toBe(1);
+    await expect.poll(async () => (net(await fen.innerText().catch(() => ''))).split(PHRASE_SIMPLE).length - 1).toBe(1);
+    expect(net(await fen.innerText())).not.toContain('avant de déposer');
     expect(net(await fen.innerText())).not.toContain('VÉRIFIER');
     expect(await fen.locator('.verif-fenetre + .modal-actions').count()).toBe(1);
     await p.keyboard.press('Escape');
@@ -66,6 +67,8 @@ describe('« Montre cette page à ton comptable »', () => {
     // Dans la colonne de la page, jamais derrière le menu.
     const ou = await p.evaluate(() => { const b = (s: string) => document.querySelector(s)?.getBoundingClientRect(); const f = b('#montrer-comptable'), c = b('.rg-page .carte, .rg-page [data-pane]:not([hidden])'); return { f: f?.left ?? 0, c: c?.left ?? 9999 }; });
     expect(ou.f).toBeGreaterThanOrEqual(ou.c - 1);
+    // (1.390.441) Rien ne se dépose depuis les Réglages : la phrase s'arrête au comptable.
+    expect(net(await phrase.locator('span').innerText())).toBe(PHRASE_SIMPLE);
     // « Équipe » n'a rien d'incertain : les champs vérifiés à la saisie des autres pages (matricule, e-mail) n'en sont pas.
     await p.locator('#set-tabs [data-tab="equipe"]').tap();
     await expect.poll(() => p.locator('#rg-tete h1').innerText()).toBe('Équipe');

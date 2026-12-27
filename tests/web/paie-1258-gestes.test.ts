@@ -49,7 +49,7 @@ describe('la paie 1.258.0 : la journée validée, le rappel, les documents, la d
   const racine = async (x: { j: string; ent: string }, cle: string) => (await objets(x)).find((o) => o.collection === '_racine' && o.cle === cle)?.contenu as unknown;
 
   // Deux salariés, l'équipe pointée à la main ; les bulletins du mois dernier payés, ceux du mois établis (sauf `sansCeMois`).
-  const monter = async (o: { sansCeMois?: boolean } = {}) => {
+  const monter = async (o: { sansCeMois?: boolean; heures?: boolean } = {}) => {
     const j = await personne('g', 'Sarra');
     const ent = String((await api('POST', '/entreprises', j, { raisonSociale: 'Boulangerie El Amal' })).corps.id);
     const poser = async (collection: string, cle: string, contenu: unknown) => api('POST', `/entreprises/${ent}/dossier-v10`, j, { changements: [{ collection, cle, rang: null, revision: null, contenu: enc(contenu) }] });
@@ -58,10 +58,11 @@ describe('la paie 1.258.0 : la journée validée, le rappel, les documents, la d
     const sal = (id: string, name: string, grossSalary: number, x: Record<string, unknown> = {}) => ({ id, name, grossSalary, hireDate: '2023-03-10', contract: 'cdi', headOfFamily: false, children: 0, active: true, method: 'virement', iban: RIB, cnss: '12345678-12', position: 'Boulanger', cin: '05118204', gender: 'm', equipeId: 'q1', ...x });
     const S = [sal('mt', 'Mourad Trabelsi', 1450.375, { headOfFamily: true, children: 2 }), sal('nb', 'Nadia Ben Salah', 880.125, { position: 'Vendeuse', gender: 'f', iban: '08100987654321098714' })];
     const bul = (e: (typeof S)[number], y: number, m: number, x: Record<string, unknown> = {}) => {
-      const saisie = { gross: e.grossSalary, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
+      const hs = Math.round(e.grossSalary * 8 * 1.25 / 208 * 1000) / 1000;
+      const saisie = { gross: e.grossSalary, workedDays: 26, absentDays: 0, bonuses: o.heures ? [{ label: 'Heures supplémentaires : 8 h à +25 %', amount: hs, taxable: true, hs: 25, heures: 8 }] : [], deductions: [] };
       return { id: `p-${e.id}-${y}-${m}`, employeeId: e.id, year: y, month: m, ...saisie, computed: compta.computePayslip(e, saisie, compta.baremesPaie({})), paidDate: '', accountId: '', method: e.method, reference: '', issuedAt: `${y}-${mm(m)}-28`, ...x };
     };
-    await poser('_racine', 'payrollSettings', { equipes: [{ id: 'q1', nom: 'Le fournil, la nuit', debut: '03:00', fin: '11:00', jours: [1, 2, 3, 4, 5, 6], pointe: 'main' }] });
+    await poser('_racine', 'payrollSettings', { ...(o.heures ? { heuresMois: 208, hsMaj1: 25 } : {}), equipes: [{ id: 'q1', nom: 'Le fournil, la nuit', debut: '03:00', fin: '11:00', jours: [1, 2, 3, 4, 5, 6], pointe: 'main' }] });
     for (const e of S) await poser('employees', e.id, e);
     const B = [...S.map((e) => bul(e, anA, moA, { paidDate: `${anA}-${mm(moA)}-28`, remisLe: `${anA}-${mm(moA)}-28` })), ...(o.sansCeMois ? [] : S.map((e) => bul(e, an, mo)))];
     for (const b of B) await poser('payslips', b.id, b);
@@ -117,6 +118,27 @@ describe('la paie 1.258.0 : la journée validée, le rappel, les documents, la d
     const B = async () => (await objets(x)).filter((o) => o.collection === 'payslips').map((o) => o.contenu);
     await expect.poll(async () => JSON.stringify((await B()).find((b) => b.id === `p-mt-${x.an}-${x.mo}`))).toMatch(/Rappel de salaire/);
     expect(JSON.stringify((await B()).find((b) => b.id === `p-mt-${x.anA}-${x.moA}`))).not.toMatch(/Rappel de salaire/);
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+
+  it('(1.390.441) ses heures supplémentaires suivent l\'augmentation : refaites sur le bulletin pas encore payé, rappelées sur le mois payé', async () => {
+    const x = await monter({ heures: true });
+    const p = await ouvrir(x);
+    await p.locator('#p-plus').click();
+    await p.getByText('Augmenter les salaires…', { exact: true }).click();
+    await p.locator('#al').waitFor();
+    await p.locator('#modal-root [data-al-c="nb"]').uncheck();
+    await p.locator('#modal-root [name=sorte][value=dt]').check();
+    await p.locator('#modal-root [name=valeur]').fill('50');
+    await p.locator('#modal-root [name=des]').selectOption(`${x.anA}-${mm(x.moA)}`);
+    await p.locator('#al-ok').click();
+    await p.locator('#rp-t').waitFor();
+    // 8 h à 125 % : 69,730 à 1 450,375 DT, 72,133 à 1 500,375 : 2,403 de plus que le salaire.
+    expect(espace(await p.locator('#rp-t tr[data-rp="mt"]').innerText())).toBe('Mourad Trabelsi 50,000 DT 1 52,403 DT');
+    await p.locator('#rp-ok').click();
+    const lignes = async (cle: string) => ((await objets(x)).find((o) => o.collection === 'payslips' && o.cle === cle)?.contenu.bonuses as { amount: unknown }[]).map((l) => (typeof l.amount === 'object' ? Number((l.amount as Record<string, string>)['~n']) : l.amount));
+    await expect.poll(() => lignes(`p-mt-${x.an}-${x.mo}`), { timeout: 15_000 }).toEqual([72.133, 52.403]);
+    expect(await lignes(`p-mt-${x.anA}-${x.moA}`)).toEqual([69.73]);
     expect(erreurs).toEqual([]);
   }, 120_000);
 

@@ -1083,7 +1083,12 @@
     if (slip.temps) return tempsSurBulletin(data, fiche, slip);
     // Son salaire de CE mois-là : après une augmentation, les heures sup d'un mois d'avant se comparaient au nouveau prix, et le
     // bulletin « ne suivait plus le pointage » sans que rien n'ait bougé.
-    const e = employeAuMois(fiche, slip.year, slip.month);
+    const r = bulletinRelu(data, employeAuMois(fiche, slip.year, slip.month), slip);
+    // (1.390.441) Payé ou validé, il se relit au salaire qu'IL porte, comme au Cabinet : une augmentation d'après se rappelle, elle
+    // ne dit pas que les heures ont changé (et les reprendre ici la compterait deux fois).
+    return r.change && (slip.paidDate || slip.valideLe) ? bulletinRelu(data, salaireDuBulletin(fiche, slip), slip) : r;
+  }
+  function bulletinRelu(data, e, slip) {
     const pm = pointageDuMois(data, e, slip.year, slip.month);
     const r = reprisePointage(slip, pm, heuresSupDuMois(data, e, slip.year, slip.month), retardsDuMois(data, e, slip.year, slip.month, pm).concat(heuresDeNuitDuMois(data, e, slip.year, slip.month, pm).lignes));
     const empreinte = l => JSON.stringify((l || []).map(b => [b.label, round3(Number(b.amount) || 0)]));
@@ -1166,6 +1171,24 @@
   // prorata se refait au nouveau salaire (le salaire du contrat ET le brut proratisé) : avec l'ancien, le moteur ne le
   // reconnaît plus et retire l'absence du brut proratisé (1 300 → 1 400 DT, 14 jours sur 26, 2 jours d'absence : 95,858 DT
   // au lieu de 46,154). La façon d'imposer un rappel : À VÉRIFIER avec le comptable.
+  // (1.390.441) Les lignes d'un bulletin qui se comptent sur le salaire (heures supplémentaires, heures de nuit, retenue des
+  // retards, prime d'ancienneté) au salaire d'APRÈS l'augmentation : elles restaient au prix d'avant. `avant` : le salaire du
+  // bulletin. Une ligne qui ne valait pas son calcul (un montant tapé à la main) garde son montant.
+  function lignesAuSalaire(bonuses, avant, apres, settings) {
+    const s = baremesPaie(settings || {});
+    const mensuel = (b, e) => round3((Number(e.grossSalary) || 0) * Number(b.anciennete.taux) / 100);
+    const prix = (b, e) => b.hs && Number(b.heures) > 0 ? prixDesHeures(s, e, Number(b.heures), 100 + Number(b.hs))
+      : b.nuit && Number(b.heures) > 0 ? prixDesHeures(s, e, Number(b.heures), Number(s.nuitMajoration) || 0)
+        : b.retard && Number(b.minutes) > 0 ? -prixDesHeures(s, e, Number(b.minutes) / 60, 100)
+          : b.anciennete ? (Number(b.sur) > 0 ? round3(mensuel(b, e) * Number(b.jours) / Number(b.sur)) : mensuel(b, e)) : 0;
+    return (bonuses || []).map(b => {
+      if (!b || !prix(b, avant) || prix(b, avant) !== round3(Number(b.amount) || 0) || !prix(b, apres)) return b;
+      return { ...b, amount: prix(b, apres), ...(b.mensuel && b.anciennete ? { mensuel: mensuel(b, apres) } : {}) };
+    });
+  }
+  // Le salaire d'un bulletin, dans les termes d'une fiche : celui qui a servi à calculer ses lignes.
+  const salaireDuBulletin = (employee, p) => (p.temps ? { ...employee, payeAu: p.temps.unite, taux: Number(p.temps.taux) || 0, grossSalary: Number(p.gross) || 0 }
+    : { ...employee, payeAu: undefined, taux: undefined, grossSalary: (p.prorata && Number(p.prorata.brutFiche)) || Number(p.gross) || 0 });
   function ecartDeRappel(employee, slip, settings) {
     const e = employee || {}, p = slip || {}, y = Number(p.year), m = Number(p.month);
     // (1.390.426) Payé au temps : le nombre du bulletin au taux qu'a la fiche ce mois-là. Passé depuis d'une façon d'être payé à
@@ -1176,7 +1199,9 @@
     const g = p.prorata ? round3(fiche * Number(p.prorata.jours) / Number(p.prorata.sur)) : fiche;
     const prorata = p.prorata ? { ...p.prorata, brutFiche: fiche, brut: g } : null;
     const c0 = p.computed || computePayslip(e, p, settings);
-    const c1 = computePayslip(e, { year: p.year, month: p.month, gross: g, workedDays: p.workedDays, absentDays: p.absentDays, bonuses: p.bonuses || [], deductions: p.deductions || [], prorata }, settings);
+    // (1.390.441) Ses heures supplémentaires, sa nuit, ses retards et son ancienneté se rappellent aussi, au nouveau salaire.
+    const bonuses = lignesAuSalaire(p.bonuses, salaireDuBulletin(e, p), auTemps ? { ...em, grossSalary: g } : { ...em, grossSalary: fiche }, settings);
+    const c1 = computePayslip(e, { year: p.year, month: p.month, gross: g, workedDays: p.workedDays, absentDays: p.absentDays, bonuses, deductions: p.deductions || [], prorata }, settings);
     const ym = `${y}-${String(m).padStart(2, '0')}`;
     const deja = (Array.isArray(e.regularisations) ? e.regularisations : []).filter(r => r && r.rappel && Array.isArray(r.rappelDe))
       .reduce((a, r) => a + r.rappelDe.filter(x => x && x.mois === ym).reduce((t, x) => t + (Number(x.brut) || 0), 0), 0);
@@ -1193,7 +1218,7 @@
     return round3(de(reprise.absentDays, reprise.bonuses, reprise.temps ? reprise.gross : undefined) - de(p.absentDays, p.bonuses) - round3(deja));
   }
   // Rendues par le moteur (1.276.1) sans que le socle les nomme.
-  Object.assign(ajoutsDesModules, { heuresDuMoisDe, ecartDeRappel, ecartDePointage });
+  Object.assign(ajoutsDesModules, { heuresDuMoisDe, ecartDeRappel, ecartDePointage, lignesAuSalaire, salaireDuBulletin });
   function brutDuMois(employee, year, month) {
     const e = employee || {}, L = Array.isArray(e.salaires) ? e.salaires.filter(x => x && /^\d{4}-\d{2}$/.test(x.des)).slice().sort((a, b) => a.des.localeCompare(b.des)) : [];
     if (!L.length) return round3(Number(e.grossSalary) || 0);

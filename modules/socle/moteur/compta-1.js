@@ -674,6 +674,7 @@
   // sont que le repli d'un plan qui n'a pas nommé ses collectifs. Le contrôle qui prouve la
   // correction : le total de l'auxiliaire EST le solde du collectif dans la balance générale.
   const COMPTES_TIERS = { clients: '411', fournisseurs: '401' };
+  const COMPTE_FRAIS_ACHAT = '608'; // les frais accessoires d'un achat, comme dans DEFAULT_ACCOUNTS (core-2.js)
   function collectifsDeTiers(livre, role) {
     const p = ((livre && livre.plan) || []).filter(c => c && c.role === role).map(c => txt(c.compte)).filter(Boolean);
     if (p.length) return p;
@@ -3067,9 +3068,13 @@
     // Le miroir dont l'original n'est pas dans ce livre (l'exercice d'avant) compte toujours : il solde ce que l'à-nouveau rouvre.
     const annulees = new Set((livre.ecritures || []).filter(e => e.statut === 'contrepassee').map(e => e.id));
     const vivantes = (livre.ecritures || []).filter(e => !annulees.has(e.id) && !annulees.has(e.contrepasseDe));
+    // (1.390.441) `horsRetenue` : ce que la retenue à la source ne prend pas, comme chez l'entreprise : le timbre d'une vente (au
+    // compte que ce dossier lui donne), les frais d'un achat (timbre du fournisseur, port).
+    const horsAssiette = sens > 0 ? comptesDeLaDeclaration(livre).lit('timbre') : c => c.startsWith(COMPTE_FRAIS_ACHAT);
     vivantes.forEach(e => {
       const surCompte = {};
       (e.lignes || []).forEach(l => { const c = txt(l.compte); surCompte[c] = round3((surCompte[c] || 0) + num(l.debit) - num(l.credit)); });
+      const horsRetenue = round3(Math.abs(Object.keys(surCompte).filter(horsAssiette).reduce((s, c) => s + surCompte[c], 0)));
       (e.lignes || []).forEach((l, i) => {
         const compte = txt(l.compte);
         if (!compte.startsWith(prefixe) || txt(l.lettre)) return;
@@ -3088,8 +3093,9 @@
         // « déjà payée en partie », et la ligne qui payait une autre facture moins cet avoir ne trouvait rien.
         const comptesE = (e.lignes || []).map(x => txt(x.compte)), regle = comptesE.some(c => /^5/.test(c));
         const avoir = !regle && txt(e.journal) !== 'AN' && Math.sign(m) !== sens && comptesE.some(c => /^[2367]/.test(c));
+        const seule = round3(surCompte[compte] - m) === 0;
         groupes.get(k).push({ avoir, regle, ecritureId: e.id, ligne: i, date: txt(e.date), piece: rouverte ? rouverte[1] : txt(e.piece), libelle: txt(l.libelle) || txt(e.libelle), journal: txt(e.journal),
-          statut: e.statut, compte, tiers, montant: m, seule: round3(surCompte[compte] - m) === 0 });
+          statut: e.statut, compte, tiers, montant: m, seule, horsRetenue: seule ? horsRetenue : 0 });
       });
     });
     const out = [];
@@ -3311,17 +3317,22 @@
   }
 
   // La retenue à la source qui explique qu'une ligne paie MOINS que ses pièces : au millime, à l'un des taux du cabinet,
-  // calculée sur le reste de chaque pièce (assiette À VÉRIFIER : TTC, timbre compris ou non). Sans taux réglé, rien ne
-  // s'explique ainsi (la règle inconnue ne fait rien : 9.1.1) — une ligne qui paie moins reste « un écart ».
+  // calculée sur le reste de chaque pièce. (1.390.441) D'abord sans le timbre ni les frais, comme l'entreprise la compte (119,000 et
+  // non 119,010 sur 11 901,000 à 1 %), puis avec : tous les clients ne l'ôtent pas, et c'est la ligne de la banque qui tranche. Une
+  // pièce déjà payée en partie se lit sur son reste. Sans taux réglé, rien ne s'explique ainsi (la règle inconnue ne fait rien :
+  // 9.1.1) — une ligne qui paie moins reste « un écart ».
   function retenueDeReglement(pieces, montantLigne, taux) {
     const T = (Array.isArray(taux) ? taux : []).map(Number).filter(t => t > 0 && t < 100);
     const total = Math.round(Math.abs((pieces || []).reduce((s, p) => s + num(p.reste), 0)) * 1000);
     const ligne = Math.round(Math.abs(num(montantLigne)) * 1000);
     if (!(pieces || []).length || !(ligne < total)) return null;
-    for (const t of T) {
-      // Un avoir retire sa part de la retenue, comme il retire son montant.
-      const rs = Math.abs((pieces || []).reduce((s, p) => s + Math.sign(num(p.reste)) * Math.round(Math.abs(num(p.reste)) * 1000 * t / 100), 0));
-      if (rs && total - rs === ligne) return { taux: t, montant: rs / 1000 };
+    const ote = p => (p.entiere ? num(p.horsRetenue) : 0);
+    for (const sans of (pieces.some(p => ote(p) > 0) ? [true, false] : [false])) {
+      for (const t of T) {
+        // Un avoir retire sa part de la retenue, comme il retire son montant.
+        const rs = Math.abs(pieces.reduce((s, p) => s + Math.sign(num(p.reste)) * Math.round((Math.abs(num(p.reste)) - (sans ? ote(p) : 0)) * 1000 * t / 100), 0));
+        if (rs && total - rs === ligne) return { taux: t, montant: rs / 1000 };
+      }
     }
     return null;
   }

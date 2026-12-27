@@ -50,7 +50,9 @@
     }));
     return faite;
   }
-  const PHRASE_COMPTABLE = 'Montre cette page à ton comptable avant de déposer.';
+  // (1.390.441) « avant de déposer » ne se dit que là où une déclaration se prépare : au Stock ou dans les Réglages, rien ne se dépose.
+  const seDepose = () => /^(compta|paie)$/.test(routeOf(location.hash));
+  const phraseDuComptable = () => `Montre cette page à ton comptable${seDepose() ? ' avant de déposer' : ''}.`;
   function phraseComptable() {
     const v = $('#view'); if (!v) return;
     // Les Réglages gardent toutes leurs pages, une seule montrée : c'est elle qui compte, et la phrase se range dans sa colonne
@@ -58,15 +60,15 @@
     const bas = $('.rg-page', v) || v, veut = $$('[data-mention]', v).some(e => !e.closest('[hidden]:not([data-mention])')), bouton = peutEcrireAuCabinet() && !/^(aide|guide)$/.test(routeOf(location.hash));
     let p = $('#montrer-comptable');
     if (!veut) { if (p) p.remove(); return; }
-    if (p && p.dataset.bouton === String(bouton)) { if (p.parentElement !== bas || p.nextElementSibling) bas.appendChild(p); return; }
+    if (p && p.dataset.bouton === String(bouton) && $('span', p).textContent === phraseDuComptable()) { if (p.parentElement !== bas || p.nextElementSibling) bas.appendChild(p); return; }
     if (!p) { p = document.createElement('p'); p.id = 'montrer-comptable'; bas.appendChild(p); }
     p.dataset.bouton = String(bouton);
-    p.innerHTML = `${lfIc('aide', 15)}<span>${PHRASE_COMPTABLE}</span>${bouton ? '<button type="button" class="btn btn-sm">La lui envoyer</button>' : ''}`;
+    p.innerHTML = `${lfIc('aide', 15)}<span>${phraseDuComptable()}</span>${bouton ? '<button type="button" class="btn btn-sm">La lui envoyer</button>' : ''}`;
     const b = $('button', p);
     if (b) b.onclick = () => {
       const lire = s => { const e = $(s, v); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
       const titre = [lire('h1'), lire('.tabs .active, .choix-t .on, [role="tab"][aria-selected="true"]')].filter(Boolean).join(' › ');
-      ecrireAuComptable(`Bonjour, peux-tu regarder ma page « ${titre} » avant que je dépose ?`);
+      ecrireAuComptable(`Bonjour, peux-tu regarder ma page « ${titre} »${seDepose() ? ' avant que je dépose' : ''} ?`);
     };
   }
   if (window.MutationObserver) {
@@ -75,7 +77,7 @@
         if (!sansMentions(n) || n.nodeType !== 1) return;
         // Une fenêtre qui s'ouvre avec la mention dit la phrase au-dessus de ses boutons, dès l'ouverture (rien ne pousse ensuite).
         const m = n.matches('.modal-bg') ? $('.modal', n) : null, bas = m && $$('.modal-actions', m).pop();
-        if (m) { const p = document.createElement('p'); p.className = 'small muted verif-fenetre'; p.textContent = PHRASE_COMPTABLE; if (bas) bas.before(p); else m.appendChild(p); }
+        if (m) { const p = document.createElement('p'); p.className = 'small muted verif-fenetre'; p.textContent = phraseDuComptable(); if (bas) bas.before(p); else m.appendChild(p); }
       }));
       phraseComptable();
     }).observe(document.body, { childList: true, subtree: true });

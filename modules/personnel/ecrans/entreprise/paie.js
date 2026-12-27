@@ -198,7 +198,9 @@
       if (!em && !p.temps) return false;
       if (em && p.temps && p.temps.unite === em.payeAu) {
         if (C.round3(Number(p.temps.taux)) === C.round3(Number(em.taux))) return true;
+        const avant = C.salaireDuBulletin(e, p);
         p.temps = { ...p.temps, taux: C.round3(Number(em.taux)) }; p.gross = C.brutAuTemps(em.taux, p.temps.nombre);
+        p.bonuses = C.lignesAuSalaire(p.bonuses, avant, C.salaireDuBulletin(e, p), st);
       } else {
         const i = C.payslipInputFor(data, e, Number(p.year), Number(p.month));
         if (i.temps && i.temps.aConfirmer) { aDire.push(p); return true; }
@@ -212,7 +214,10 @@
     concernes.filter(p => !tenu(p)).forEach(p => {
       if (auTempsRefait(p)) return;
       const g = brutDe(p); if (C.round3(g - Number(p.gross)) === 0) return;
+      const avant = C.salaireDuBulletin(e, p);
       p.gross = g; if (p.prorata) p.prorata = { ...p.prorata, brutFiche: C.brutDuMois(e, Number(p.year), Number(p.month)), brut: g };
+      // (1.390.441) Ses heures sup, sa nuit, ses retards et son ancienneté suivent le salaire : ils restaient au prix d'avant.
+      p.bonuses = C.lignesAuSalaire(p.bonuses, avant, C.salaireDuBulletin(e, p), st);
       recalculerBulletin(p, e); refaits++;
     });
     // (1.274.0, audit du 04/11/2026, G08) L'écart d'un mois payé se calcule au moteur (`ecartDeRappel`) : prorata refait au

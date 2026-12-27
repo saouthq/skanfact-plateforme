@@ -15,6 +15,7 @@ type Reponses = { ouvertes: Piece[]; proposees: Piece[]; pourquoi: string; reten
 const KC = ecranDeLaPlateforme('compta.js') as {
   piecesOuvertes: (livre: Livre, sens: number, opts?: unknown) => Piece[];
   reponsesDeLigne: (livre: Livre, releve: string, ligne: string, opts?: unknown) => Reponses;
+  COMPTE_FRAIS_ACHAT: string;
   retenueDeReglement: (pieces: Piece[], montant: number, taux: number[]) => { taux: number; montant: number } | null;
   ecritureDeReglement: (ligne: LigneReleve, pieces: Piece[], opts: unknown) => { lignes: Ligne[]; piece: string };
 };
@@ -90,6 +91,29 @@ describe('ce qu\'une ligne du relevé paie', () => {
     expect(r.pourquoi).toBe('net de sa retenue 36,690 · certificat à demander');
     const ec = KC.ecritureDeReglement(ligne1(L), r.proposees, { compte: '532', retenue: r.retenue });
     expect(ec.lignes.map((l) => [l.compte, l.debit, l.credit])).toEqual([['532', 2409.31, 0], ['411', 0, 2446], ['4358', 36.69, 0]]);
+  });
+
+  it('(1.390.441) la retenue se lit sans le timbre d\'une vente ni les frais d\'un achat, comme chez l\'entreprise ; avec, si la banque le dit', () => {
+    const avecTimbre: Ecriture = { id: 'v1', date: '2026-09-15', journal: 'VT', piece: 'FV-0401', libelle: 'Facture Sotuver', statut: 'validee',
+      lignes: [{ compte: '411', tiers: 'Sotuver', debit: 11901, credit: 0 }, { compte: '7071', debit: 0, credit: 10000 }, { compte: '4367', debit: 0, credit: 1900 }, { compte: '4368', debit: 0, credit: 1 }] };
+    const lignes = [{ id: 'sans', date: '2026-09-20', libelle: 'VIR RECU SOTUVER', montant: 11782 }, { id: 'avec', date: '2026-09-20', libelle: 'VIR RECU SOTUVER', montant: 11781.99 },
+      { id: 'autre', date: '2026-09-20', libelle: 'VIR RECU SOTUVER', montant: 11781.995 }];
+    const L = livre([avecTimbre], lignes), lu = (id: string, M = L) => KC.reponsesDeLigne(M, 'r', id, { taux: [1.5, 1] }).retenue;
+    expect(lu('sans')).toEqual({ taux: 1, montant: 119 });
+    expect(lu('avec')).toEqual({ taux: 1, montant: 119.01 });
+    expect(lu('autre')).toBeNull();
+    // Le timbre au compte que ce dossier lui a donné (437500), et rien d'ôté quand la pièce est déjà payée en partie.
+    const ailleurs = { ...avecTimbre, lignes: avecTimbre.lignes.map((l) => (l.compte === '4368' ? { ...l, compte: '437500' } : l)) };
+    expect(lu('sans', livre([ailleurs], lignes))).toBeNull();
+    expect(lu('sans', { ...livre([ailleurs], lignes), plan: [{ compte: '437500', role: 'timbre' }] } as Livre)).toEqual({ taux: 1, montant: 119 });
+    const acompte: Ecriture = { id: 'b1', date: '2026-09-17', journal: 'BQ', piece: 'FV-0401', libelle: 'Acompte', statut: 'validee',
+      lignes: [{ compte: '532', debit: 1901, credit: 0 }, { compte: '411', tiers: 'Sotuver', debit: 0, credit: 1901 }] };
+    expect(lu('p', livre([avecTimbre, acompte], [{ id: 'p', date: '2026-09-20', libelle: 'VIR RECU SOTUVER', montant: 9900 }]))).toEqual({ taux: 1, montant: 100 });
+    // Un achat venu de l'entreprise : ses frais (timbre, port) sont à part, au compte de DEFAULT_ACCOUNTS.
+    expect(KC.COMPTE_FRAIS_ACHAT).toBe((ecranDeLaPlateforme('core.js') as { DEFAULT_ACCOUNTS: { fraisAccessoires: string } }).DEFAULT_ACCOUNTS.fraisAccessoires);
+    const recu: Ecriture = { id: 'a1', date: '2026-09-03', journal: 'AC', piece: 'FA-77', libelle: 'Achat Sahel Verre', statut: 'validee',
+      lignes: [{ compte: '607', debit: 2000, credit: 0 }, { compte: '4366', debit: 380, credit: 0 }, { compte: '608', debit: 21, credit: 0 }, { compte: '401', tiers: 'Sahel Verre', debit: 0, credit: 2401 }] };
+    expect(lu('l1', livre([recu], [{ id: 'l1', date: '2026-09-08', libelle: 'VIR SAHEL VERRE', montant: -2377.2 }]))).toEqual({ taux: 1, montant: 23.8 });
   });
 
   it('une remise de chèques : trois factures dont la somme fait la ligne, ventilées une par une', () => {

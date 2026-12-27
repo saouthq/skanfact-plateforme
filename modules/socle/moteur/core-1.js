@@ -940,7 +940,7 @@
     avoir: STATUSES.avoir,
     proforma: ['brouillon', 'envoyée', 'facturée', 'annulée'], commande: ['brouillon', 'reçue', 'partielle', 'livrée', 'annulée'], livraison: STATUSES.livraison, contrat: STATUSES.contrat
   };
-  const STATUS_LABELS = { partielle: 'partiellement payée', retard: 'en retard', expiré: 'expiré' };
+  const STATUS_LABELS = { partielle: 'payée en partie', retard: 'en retard', expiré: 'expiré' };
 
   // Les filtres de liste qui ne sont PAS un statut (7.15.0). La liste des factures proposait déjà
   // « Émis » dans son menu de statuts, et le filtrage comparait `effectiveStatus(d) === 'émis'` :
