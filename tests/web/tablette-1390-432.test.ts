@@ -87,6 +87,13 @@ describe('les tableaux à la tablette', () => {
     expect(await mesurer(p, [['#/factures', 'tr:has-text("FAC-")'], ['#/client/c-long', '.cf-fiche tr:has-text("FAC-")'], ['#/fournisseur/s-long', '.cf-fiche tr:has-text("CIM-004571")'],
       ['#/catalogue', 'td:has-text("Ciment gris 50 kg")'], ['#/compta', '[data-tab="tva"]'], ['#/salarie/e-1', '.pa-fiche table']])).toEqual([]);
 
+    // Au bout d'une rangée, « ⋯ » seul : la place du mot « Actions » est rendue aux montants. La règle se lit sur le bouton : le tableau peut
+    // tenir quand même, selon la police de la machine.
+    await p.evaluate(() => { location.hash = '#/client/c-long'; }); await p.setViewportSize({ width: 820, height: 1180 });
+    const gestes = p.locator('.cf-fiche tr:has-text("FAC-") .row-menu-btn');
+    await expect.poll(() => gestes.evaluateAll((l) => l.map((x) => `${Math.round(x.getBoundingClientRect().width)} ${getComputedStyle(x).fontSize} ${getComputedStyle(x, '::before').content}`)),
+      { timeout: 20_000 }).toEqual(['44 0px "⋯"', '44 0px "⋯"']);
+
     await t.aller(p, '#/catalogue', /Catalogue/); await p.setViewportSize({ width: 820, height: 1180 });
     const nom = p.locator('td:has-text("Ciment gris 50 kg")').first();
     await nom.waitFor();

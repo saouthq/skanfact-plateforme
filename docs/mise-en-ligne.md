@@ -299,7 +299,7 @@ Désormais :
   nouvelles ou changées, et celles dont le fichier visé a changé depuis la version d'avant), sur seize machines. Vert :
   le serveur d'essai l'installe.
 - **Chaque nuit à 1 h 30 de Tunis, et sur demande avant la production** (`preuves-completes.yml`) : **toutes** les
-  preuves, sur vingt machines (GitHub arrête une tâche à six heures). Une nuit rouge se répare d'abord, le matin.
+  preuves, sur vingt-huit machines (GitHub arrête une tâche à six heures). Une nuit rouge se répare d'abord, le matin.
 - Les serveurs des pilotes et de la production n'installeront qu'une version passée par toutes les preuves (à régler le
   jour où ils existent).
 
@@ -621,7 +621,7 @@ fois par jour, et pouvait casser entre deux envois.
 **L1. Le passage de `dev` à `main`** : `bash tests/promouvoir.sh` prend la plus récente version de `dev` passée par
 **toutes les preuves** et fait avancer `main` jusqu'à elle. Il refuse une version qui n'est pas sur `dev`, une `main`
 qu'il faudrait réécrire (elle ne se réécrit jamais), et une version dont une vérification de GitHub n'est pas verte :
-il exige les quatre moitiés des tests et les vingt groupes de toutes les preuves. `ESSAI=1` dit ce qui se ferait.
+il exige les quatre moitiés des tests et les vingt-huit groupes de toutes les preuves. `ESSAI=1` dit ce qui se ferait.
 Claude le fait, après avoir refait la version à l'écran ; Skander n'a rien à taper.
 
 **L1 bis. Le passage en un quart d'heure** (Skander, le 12/12/2026 : « tu te rends compte qu'à chaque mise en ligne on
