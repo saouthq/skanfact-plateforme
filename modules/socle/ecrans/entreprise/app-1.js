@@ -20051,9 +20051,23 @@
   //     ressemble à un code est prise : une désignation, un prix de huit chiffres se tapent.
   const quiAttend = [];
   function ecouterLaDouchette(repere, lire, actif, piece) { quiAttend.push({ repere, lire, actif, piece }); }
-  const RIEN_LU = { a: -1e9, code: '', champ: null, avant: '' };
-  let rafaleLue = RIEN_LU, caseTenue = null;
+  const RIEN_LU = { a: -1e9, code: '', champ: null, avant: '', vite: 0 };
+  let rafaleLue = RIEN_LU, codeEntier = RIEN_LU, caseTenue = null;
   const caseDuCurseur = () => { const c = document.activeElement; return c && c.matches('input, textarea, select') ? c : null; };
+  // (1.390.452) Un accroc : une scannette sans fil, un poste chargé, laissent parfois plus de 50 ms entre deux touches d'un même code. Coupé là, sa
+  // moitié restait dans la case, et le code d'après se collait au bout. Deux suites sont donc tenues : la rafale (50 ms), et le code entier (400 ms).
+  const suivreLaFrappe = (r, e, pause) => {
+    const d = e.timeStamp - r.a, c = d < pause ? null : caseDuCurseur();
+    return d < pause ? { ...r, code: r.code + e.key, a: e.timeStamp, vite: r.vite + (d < 50 ? 1 : 0) } : { code: e.key, champ: c, avant: c ? c.value : '', a: e.timeStamp, vite: 0 };
+  };
+  // Le code entier d'abord, s'il en est un ; la dernière rafale quand c'est elle qu'on connaît : un chiffre tapé à la main juste avant n'en est pas.
+  // Une main n'enchaîne pas la moitié de ses touches à moins de 50 ms : rien ne se cherche au catalogue à son Entrée.
+  const deScannette = (r, e) => e.timeStamp - r.a < 200 && r.code.trim().length >= 4 && r.vite * 2 >= r.code.length - 1;
+  const ceQuiEstLu = e => {
+    const connu = r => !!C.lireUnCode(data, C.normCode(r.code));
+    if (rafaleLue.code === codeEntier.code || !(deScannette(rafaleLue, e) || deScannette(codeEntier, e))) return rafaleLue;
+    return (connu(codeEntier) || (!connu(rafaleLue) && ressembleAUnCode(codeEntier.code))) ? codeEntier : rafaleLue;
+  };
   const tenirLaCase = () => { const c = caseDuCurseur(); caseTenue = c && { champ: c, valeur: c.value }; };
   // Ce qu'une main ne tape pas : ce qu'on connaît (un article, un numéro de série, un ticket), le code d'une étiquette (8 à 14 chiffres), une
   // référence en capitales et en chiffres.
@@ -20090,16 +20104,16 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k.length === 1) {
       // Une touche tenue se répète aussi vite qu'une scannette, et n'en est pas une.
-      if (e.repeat) { rafaleLue = RIEN_LU; return; }
-      const suite = e.timeStamp - rafaleLue.a < 50, c = suite ? null : caseDuCurseur();
-      rafaleLue = suite ? { ...rafaleLue, code: rafaleLue.code + k, a: e.timeStamp } : { code: k, champ: c, avant: c ? c.value : '', a: e.timeStamp };
+      if (e.repeat) { rafaleLue = codeEntier = RIEN_LU; return; }
+      rafaleLue = suivreLaFrappe(rafaleLue, e, 50); codeEntier = suivreLaFrappe(codeEntier, e, 400);
       // Une espace, au milieu d'un code, appuierait sur le bouton où est le curseur.
-      if (suite && k === ' ' && !caseDuCurseur()) e.preventDefault();
+      if (rafaleLue.vite && k === ' ' && !caseDuCurseur()) e.preventDefault();
       return;
     }
+    if (k === 'Tab') codeEntier = RIEN_LU; // une autre case
     if (k !== 'Enter') return;
-    const lu = rafaleLue, rapide = e.timeStamp - lu.a < 200 && lu.code.trim().length >= 4;
-    rafaleLue = RIEN_LU;
+    const lu = ceQuiEstLu(e), rapide = deScannette(lu, e);
+    rafaleLue = codeEntier = RIEN_LU;
     for (let i = quiAttend.length - 1; i >= 0; i--) if (!quiAttend[i].repere.isConnected) quiAttend.splice(i, 1);
     // La fenêtre du dessus attend une réponse ; deux attendent un article : un mouvement de stock, un transfert.
     const haut = $('#modal-root').lastElementChild, enFenetre = haut && quiAttend.filter(x => haut.contains(x.repere)).pop();
@@ -20119,6 +20133,7 @@
     page.lire(rapide ? lu.code.trim() : C.normCode(c.value)); tenirLaCase();
   }, true);
   document.addEventListener('focusin', tenirLaCase);
+  window.addEventListener('pointerdown', () => { codeEntier = RIEN_LU; }, true); // la main est ailleurs : ce qui suit est un autre code
   // L'article d'un code, et combien il en compte : un, ou le poids de l'étiquette d'une balance.
   const articleScanne = code => { const a = C.articleParCode(data, code); return a ? { article: a, qty: 1 } : C.etiquetteDeBalance(data, code); };
   // (1.390.400 ; docs/scannette.md) Un code scanné sur une pièce qu'on écrit, où que soit le curseur. `poser(article, combien)` : la pièce ajoute sa

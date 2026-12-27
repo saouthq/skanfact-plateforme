@@ -13,7 +13,10 @@ réception et à l'inventaire ; ailleurs, son code s'écrivait là où était le
 | La caisse | Il vend l'article : son écran a sa douchette |
 | **Partout ailleurs**, une pièce émise comprise | **La fiche compacte s'ouvre**, recherche de page comprise : la case reprend ce qu'elle disait |
 
-Une rafale se reconnaît à moins de 50 ms entre deux touches ; une touche tenue n'en est pas une. Hors d'une page qui compte, il faut en plus que
+Une rafale se reconnaît à moins de 50 ms entre deux touches ; une touche tenue n'en est pas une. **Un accroc n'y change rien** (1.390.452) : une
+scannette sans fil, un poste chargé, en laissent parfois passer davantage. Le code entier se suit donc aussi, à moins de 400 ms entre deux touches, la
+moitié au moins sous 50 ms : coupé, sa première moitié restait dans la case et le code suivant se collait au bout. Ce qu'une main tape juste avant n'en
+est pas : la dernière rafale est prise quand c'est elle qu'on connaît (`ceQuiEstLu`). Hors d'une page qui compte, il faut en plus que
 ce soit un code : connu, ou qui y ressemble (8 à 14 chiffres ; des capitales et des chiffres). Un mot tapé vite n'ouvre rien.
 
 ## Sur une pièce qu'on écrit

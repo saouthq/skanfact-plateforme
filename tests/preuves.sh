@@ -43606,6 +43606,22 @@ prouver $'V90K — au téléphone, la carte de l\'achat montre le code des écri
 prouver $'V90L — sur un petit portable, le bouton « ⋯ » de la ligne sort du tableau' web/public/plateforme/liste.css $'@media (min-width: 761px) and (max-width: 1340px) {' $'@media (min-width: 761px) and (max-width: 1100px) {' $'la liste dit ce qui manque avec des mots, « À payer » nomme l\'achat par son jour, et la recherche retrouve la référence des livres'
 prouver $'V90M — ce qui manque à la pièce se coupe de nouveau dans la colonne' web/public/plateforme/liste.css $'.la table.la-table td.num-c .mu, .la table.la-table td.num-c small { white-space: normal; overflow-wrap: anywhere; }' $'.la table.la-table td.num-c .mu, .la table.la-table td.num-c small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' $'la liste dit ce qui manque avec des mots, « À payer » nomme l\'achat par son jour, et la recherche retrouve la référence des livres'
 
+# ── 1.390.452 : la scannette qui marque un accroc ──
+prouver $'V90N — un accroc coupe le code en deux' modules/socle/ecrans/entreprise/app-1.js \
+  $'codeEntier = suivreLaFrappe(codeEntier, e, 400);' $'codeEntier = suivreLaFrappe(codeEntier, e, 50);' $'un code coupé par un accroc se lit en entier, et le suivant ne se colle pas au bout'
+prouver $'V90O — le chiffre tapé juste avant se colle au code' modules/socle/ecrans/entreprise/app-1.js \
+  $'(!connu(rafaleLue) && ressembleAUnCode(codeEntier.code))' $'ressembleAUnCode(codeEntier.code)' $'ce qu\'une main tape juste avant n\'est pas du code, et sa frappe n\'en est jamais un'
+prouver $'V90P — une référence tapée à la main passe pour une lecture' modules/socle/ecrans/entreprise/app-1.js \
+  $' && r.vite * 2 >= r.code.length - 1;' $';' $'ce qu\'une main tape juste avant n\'est pas du code, et sa frappe n\'en est jamais un'
+prouver $'V90Q — la case d\'avant reprend son ancienne valeur' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (k === \'Tab\') codeEntier = RIEN_LU;' $'' $'ce qu\'une main tape juste avant n\'est pas du code, et sa frappe n\'en est jamais un'
+prouver $'V90R — un code inconnu coupé se dit pour moitié' modules/socle/ecrans/entreprise/app-1.js \
+  $'(connu(codeEntier) || (!connu(rafaleLue) && ressembleAUnCode(codeEntier.code)))' $'connu(codeEntier)' $'un code coupé par un accroc se lit en entier, et le suivant ne se colle pas au bout'
+prouver $'V90S — le code lu juste avant se colle au suivant' modules/socle/ecrans/entreprise/app-1.js \
+  $'rafaleLue = codeEntier = RIEN_LU;\n    for' $'rafaleLue = RIEN_LU;\n    for' $'un code coupé par un accroc se lit en entier, et le suivant ne se colle pas au bout'
+prouver $'V90T — le nombre tapé avant un clic se colle au code' modules/socle/ecrans/entreprise/app-1.js \
+  $'window.addEventListener(\'pointerdown\', () => { codeEntier = RIEN_LU; }, true);' $'' $'ce qu\'une main tape juste avant n\'est pas du code, et sa frappe n\'en est jamais un'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

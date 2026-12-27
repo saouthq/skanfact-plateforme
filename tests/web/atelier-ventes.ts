@@ -20,13 +20,17 @@ export const enc = (v: unknown): unknown => (typeof v === 'number' && !Number.is
 export const jourDe = (decalage: number) => new Date(Date.now() + decalage * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
 
 // Une scannette : une touche toutes les quatre millisecondes, puis Entrée. L'heure est donnée au navigateur, une machine chargée ne la change pas.
+// `accrocs` (1.390.452) : ce que chaque touche attend en plus, par son rang. Une scannette sans fil en a ; une main, à toutes les touches
+// (« \t » : elle passe à la case suivante). `entree` : faux, la frappe s'arrête là.
 export async function scannette(cx: BrowserContext, p: Page) {
   const cdp = await cx.newCDPSession(p);
-  return async (code: string) => {
-    const debut = Date.now() / 1000;
-    for (const [i, c] of [...code, 'Enter'].entries()) {
-      const touche = { key: c, timestamp: debut + i * 0.004, ...(c === 'Enter' ? { code: 'Enter', windowsVirtualKeyCode: 13 } : {}) };
-      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...touche, text: c === 'Enter' ? '\r' : c });
+  return async (code: string, accrocs: Record<number, number> = {}, entree = true) => {
+    let heure = Date.now() / 1000;
+    for (const [i, c] of [...code, ...(entree ? ['Enter'] : [])].entries()) {
+      heure += (4 + (accrocs[i] ?? 0)) / 1000;
+      const speciale = c === 'Enter' ? { code: 'Enter', windowsVirtualKeyCode: 13 } : c === '\t' ? { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 } : {};
+      const touche = { key: c, timestamp: heure, ...speciale };
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...touche, ...(c === '\t' ? {} : { text: c === 'Enter' ? '\r' : c }) });
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...touche });
     }
   };
