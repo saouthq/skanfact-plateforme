@@ -132,7 +132,7 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
             destination: l.destination, nonDeductible: l.non_deductible, ht: m(l.ht), tva: m(l.tva), ttc: m(l.ttc),
           })),
           totaux: {
-            totalHT: m(p.total_ht), totalTVA: m(p.total_tva), tvaDeductible: m(p.tva_deductible), frais: m(p.frais),
+            totalHT: m(p.total_ht), totalTVA: m(p.total_tva), tvaDeductible: m(p.tva_deductible), frais: m(p.frais), avanceImpot: m(p.avance_impot),
             totalTTC: m(p.total_ttc), retenue: m(p.retenue), netAPayer: m(p.net_a_payer),
           },
           enDinars,

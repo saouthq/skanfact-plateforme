@@ -2426,6 +2426,8 @@
       p.achatLie = PURCHASE_LIES.includes(p.kind) ? String(p.achatLie || '') : '';
       p.withholdingRate = Number(p.withholdingRate) || 0;
       p.fees = Number(p.fees) || 0;
+      if (p.avanceImpot != null) p.avanceImpot = Math.max(0, Number(p.avanceImpot) || 0);
+      p.lines.forEach(l => { if (l && l.douane != null && !DOUANES.includes(l.douane)) { delete l.douane; delete l.tvaDouane; } });
       // La TVA récupérable se FIGE sur la pièce (10.14.0) : un achat d'avant la règle prend le régime
       // du jour une fois, puis ne bouge plus quand le régime change.
       if (typeof p.tvaRecuperable !== 'boolean') p.tvaRecuperable = assujettiTVA(data.company || {});
@@ -2702,7 +2704,7 @@
     'Loyer et charges locatives', 'Électricité, eau, gaz', 'Téléphone et internet',
     'Carburant et déplacements', 'Entretien et réparations', 'Assurances',
     'Honoraires (comptable, avocat)', 'Publicité et communication', 'Frais bancaires',
-    'Impôts et taxes', 'Formation', 'Divers'
+    'Impôts et taxes', 'Formation', 'Douane et transit', 'Divers'
   ];
   const PURCHASE_STATUSES = ['à payer', 'partiel', 'retard', 'payée', 'à imputer', 'imputé', 'remboursé'];
 
@@ -2722,7 +2724,11 @@
   // dépense saisie par ce qu'on a payé (« ttcTicket ») : le ticket fait foi, et la TVA est ce qui reste. 70,000 payés à
   // 19 % donnaient 58,824 + 11,177 = 70,001 sortis de la caisse (aucun hors taxes ne tombe juste) ; c'est 58,824 + 11,176.
   // Seulement pour l'écart d'un arrondi (deux millimes au plus) : une ligne changée depuis revient au calcul.
+  // (1.390.453) La TVA payée à la DOUANE se recopie de la déclaration : elle se compte sur la valeur en douane, que la facture ne dit
+  // pas. Sa ligne (`douane` : 'tva') ne coûte rien, et son montant (`tvaDouane`) fait foi, sans recalcul.
+  const DOUANES = ['droits', 'tva'];
   function tvaLigneAchat(l, ht, rate, rd) {
+    if (l.douane === 'tva') return rd(Math.max(0, Number(l.tvaDouane) || 0));
     const vat = rd(ht * rate / 100), ticket = l.ttcTicket == null || l.ttcTicket === '' ? NaN : Number(l.ttcTicket);
     if (!rate || !Number.isFinite(ticket)) return vat;
     const reste = rd(ticket - ht);
@@ -2759,7 +2765,13 @@
     const totalVAT = rd(lines.reduce((s, l) => s + l.vat, 0));
     const deductibleVAT = rd(lines.filter(l => l.deductible).reduce((s, l) => s + l.vat, 0));
     const fees = rd(Number(purchase.fees) || 0);          // timbre du fournisseur, frais de port…
-    const totalTTC = rd(totalHT + totalVAT + fees);
+    // (1.390.453 ; À VÉRIFIER) L'avance d'impôt payée à la douane : elle se paie avec le reste, mais elle n'est ni une charge, ni de la
+    // TVA, ni un coût. C'est un impôt sur les bénéfices versé d'avance : elle a son compte, et rien d'autre ne la lit.
+    const avanceImpot = purchase.kind === 'acompte' ? 0 : rd(Math.max(0, Number(purchase.avanceImpot) || 0));
+    const totalTTC = rd(totalHT + totalVAT + fees + avanceImpot);
+    // Ce que la retenue à la source regarde : tout, sauf ce qui est payé à la douane (des droits et une TVA, pas un service rendu).
+    const horsDouane = lines.some(l => l.douane) ? rd(lines.reduce((s, l) => s + (l.douane ? 0 : l.ht + l.vat), 0)) : totalHT + totalVAT;
+    const aLaDouane = avanceImpot || lines.some(l => l.douane) ? round3(totalTTC - fees - horsDouane) : 0;
     // Retenue à la source que TU opères en payant un prestataire : tu la retiens et tu la reverses.
     // Qui doit retenir et à quel taux : À VÉRIFIER avec le comptable.
     const withholdingRate = Number(purchase.withholdingRate) || 0;
@@ -2768,8 +2780,8 @@
     // converti en dinars. 795,087 TTC à 1 % retenaient 7,941 sous un seuil que les ventes respectaient. Une pièce d'avant
     // n'en porte pas : rien ne change pour elle (sa retenue est peut-être déjà déclarée).
     const seuilAchat = Number(purchase.seuilRetenue) || 0;
-    const sousLeSeuil = seuilAchat > 0 && withholdingRate > 0 && round3(toBase(purchase, totalHT + totalVAT, company || {})) < seuilAchat;
-    const withholding = sousLeSeuil ? 0 : rd((totalHT + totalVAT) * withholdingRate / 100);
+    const sousLeSeuil = seuilAchat > 0 && withholdingRate > 0 && round3(toBase(purchase, horsDouane, company || {})) < seuilAchat;
+    const withholding = sousLeSeuil ? 0 : rd(horsDouane * withholdingRate / 100);
     const netToPay = rd(totalTTC - withholding);
     const byDestination = {};
     LINE_DESTINATIONS.forEach(([k]) => { byDestination[k] = 0; });
@@ -2830,13 +2842,13 @@
     });
     const base = {
       totalHT: conv(totalHT), totalVAT: conv(totalVAT), deductibleVAT: conv(deductibleVAT),
-      fees: estAvance ? 0 : conv(fees), totalTTC: conv(totalTTC), withholding: conv(withholding),
+      fees: estAvance ? 0 : conv(fees), avanceImpot: conv(avanceImpot), aLaDouane: conv(aLaDouane), totalTTC: conv(totalTTC), withholding: conv(withholding),
       netToPay: conv(netToPay), vatByRate: baseVatByRate, byDestination: baseByDestination,
       nonDeductibleParDestination: baseNd, cout: baseCout,
       avance: estAvance ? conv(round3(totalHT + fees)) : 0
     };
     return {
-      lines, totalHT, vatByRate, totalVAT, deductibleVAT, fees, totalTTC, withholdingRate, withholding, sousLeSeuil, netToPay, byDestination,
+      lines, totalHT, vatByRate, totalVAT, deductibleVAT, fees, avanceImpot, aLaDouane, totalTTC, withholdingRate, withholding, sousLeSeuil, netToPay, byDestination,
       nonDeductibleParDestination: ndByDestination,
       currency: purchase.currency || (company || {}).currency || '', rate: rateOf(purchase, company || {}), sens, base
     };
@@ -3317,12 +3329,19 @@
           id: p.id, date: p.date, number: p.number || '', piece: referenceAchat(p, data), supplier: name(p.supplierId),
           kind: (PURCHASE_KINDS.find(k => k[0] === (p.kind || 'facture')) || PURCHASE_KINDS[0])[1], category: p.category || '',
           ht: t.base.totalHT, tva: t.base.totalVAT, deductible: round3(t.base.deductibleVAT - deductibleAcompte.total), deductibleAcompte: deductibleAcompte.total, fees: t.base.fees,
-          ttc: t.base.totalTTC, rs: t.base.withholding, net: t.base.netToPay,
+          avanceImpot: t.base.avanceImpot, tvaDouane: tvaPayeeALaDouane(t), ttc: t.base.totalTTC, rs: t.base.withholding, net: t.base.netToPay,
           currency: t.currency, rate: t.rate,
           // (1.390.392, essai de la boutique, S41) Le statut du jour : toute facture à payer s'y lisait « retard », échue ou non.
           status: purchaseStatus(p, company, today(), data), subject: p.subject || ''
         };
       });
+  }
+
+  // (1.390.453) La part de TVA d'une pièce qui a été payée à la douane, en dinars et signée : « TVA à payer » la dit à part.
+  const tvaPayeeALaDouane = t => round3(t.sens * t.rate * t.lines.reduce((s, l) => s + (l.douane === 'tva' && l.deductible ? l.vat : 0), 0));
+  // Les avances d'impôt payées à la douane dans une année : ce que le comptable retranche de l'impôt de l'année (À VÉRIFIER).
+  function avancesDImpot(data, annee) {
+    return round3((data.purchases || []).filter(p => String(p.date || '').startsWith(`${annee}-`) && Number(p.avanceImpot)).reduce((s, p) => s + purchaseTotals(p, data.company || {}).base.avanceImpot, 0));
   }
 
   // Récapitulatif d'achats : totaux, TVA déductible, ventilation par catégorie et par destination.
@@ -3332,7 +3351,7 @@
     rows.forEach(r => { const k = r.category || 'Sans catégorie'; byCategory[k] = round3((byCategory[k] || 0) + r.ht); });
     return {
       count: rows.length, ht: sum('ht'), tva: sum('tva'), deductible: sum('deductible'),
-      fees: sum('fees'), ttc: sum('ttc'), rs: sum('rs'), net: sum('net'),
+      fees: sum('fees'), avanceImpot: sum('avanceImpot'), ttc: sum('ttc'), rs: sum('rs'), net: sum('net'),
       byCategory: Object.keys(byCategory).sort((a, b) => byCategory[b] - byCategory[a]).map(k => ({ label: k, ht: byCategory[k] }))
     };
   }
@@ -3419,7 +3438,7 @@
   // 35,700 DT — calculée, elle, sur 2 380,000 : le fournisseur ne pouvait pas refaire le calcul.
   function assietteRetenueAchat(purchase, company, data) {
     const p = purchase || {};
-    return round3(retenueDesReglements(p, company, data).brutDu - (Number(p.fees) || 0));
+    return round3(retenueDesReglements(p, company, data).brutDu - (Number(p.fees) || 0) - purchaseTotals(p, company).aLaDouane);
   }
 
   // ---------- attestations d'exonération de retenue à la source (10.15.0, H7) ----------

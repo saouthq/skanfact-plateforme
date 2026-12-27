@@ -122,7 +122,7 @@ export const RACINE: Record<string, Regle> = {
 // de chaque objet (16 § 10.1, point 8 : la paie ne voyait toujours pas les mois validés avant).
 // (1.273.0, G02) Le numéro qui suit l'empreinte change quand une règle change hors de ces tables (les versions écartées lues
 // avec les droits de ce qu'elles copient) : une copie du poste lue avant repart en entier, sans ce qu'elle n'a plus à garder.
-export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1', 'stock-par-role-3', 'promotions-au-rayon-1'])).digest('hex').slice(0, 12);
+export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1', 'stock-par-role-4', 'promotions-au-rayon-1'])).digest('hex').slice(0, 12);
 // Une liste vide, l'écran l'écrit comme un champ de la racine (`_racine/recurring` = []) : c'est la même partie.
 export function regleDe(collection: string, cle: string): Regle {
   return (collection === '_racine' ? RACINE[cle] ?? LISTES[cle] : LISTES[collection]) ?? TOUT;
@@ -235,7 +235,7 @@ const SOURCES_DU_STOCK: Record<string, { piece: readonly string[]; ligne: readon
     ligne: ['itemId', 'label', 'qty', 'noDiscount', 'sansRetour', 'fromBon', 'lot', 'peremption', 'kind', 'ligneCommande'], pieceCout: [], ligneCout: [] },
   purchases: { piece: ['id', 'kind', 'date', 'createdAt', 'depotId'],
     ligne: ['itemId', 'label', 'qty', 'destination', 'recue', 'lot', 'peremption'],
-    pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable', 'fees', 'approchePour', 'approcheDepuis', 'receptions'], ligneCout: ['unitPrice', 'vatRate', 'deductible', 'origine'] },
+    pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable', 'fees', 'approchePour', 'approcheDepuis', 'receptions'], ligneCout: ['unitPrice', 'vatRate', 'deductible', 'origine', 'douane', 'tvaDouane'] },
   receptions: { piece: ['id', 'status', 'date', 'validatedTs', 'createdAt', 'depotId', 'orderId'],
     ligne: ['itemId', 'label', 'qty', 'lot', 'peremption', 'ligneCommande'], pieceCout: ['currency', 'exchangeRate'], ligneCout: ['unitPrice'] },
   supplierOrders: { piece: ['id', 'status', 'dueDate'], ligne: ['itemId', 'label', 'qty'], pieceCout: [], ligneCout: [] },

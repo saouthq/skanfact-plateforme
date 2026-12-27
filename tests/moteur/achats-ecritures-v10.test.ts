@@ -22,7 +22,7 @@ const P = core.DEFAULT_ACCOUNTS;
 const COMPTES: ComptesAchat = {
   fournisseurs: P.fournisseurs ?? '', charges: P.charges ?? '', achatsStock: P.achatsStock ?? '', immobilisations: P.immobilisations ?? '',
   fraisAccessoires: P.fraisAccessoires ?? '', tvaDeductible: P.tvaDeductible ?? '', avancesFournisseurs: P.avancesFournisseurs ?? '',
-  gainsChange: P.gainsChange ?? '', pertesChange: P.pertesChange ?? '', retenueOperee: P.rsOperee ?? '',
+  gainsChange: P.gainsChange ?? '', pertesChange: P.pertesChange ?? '', retenueOperee: P.rsOperee ?? '', impots: P.impots ?? '',
 };
 const texte = (l: { compte: string; debit: bigint; credit: bigint }) => `${l.compte} ${l.debit} ${l.credit}`;
 

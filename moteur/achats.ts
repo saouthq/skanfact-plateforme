@@ -29,7 +29,13 @@ export type LigneAchat = {
   // (1.390.334) Une dépense saisie par ce qu'on a payé : le TTC du ticket, dans les plus petites unités de la devise.
   // La TVA est ce qui en reste, tant que l'écart avec le calcul est celui d'un arrondi (`tvaDeLaLigne`).
   ttcTicket?: bigint | null;
+  // (1.390.453) Ce que la ligne paie à la DOUANE : ses droits et taxes (un coût), ou sa TVA, recopiée de la déclaration (elle se
+  // compte sur la valeur en douane, que la pièce ne dit pas). Jamais dans l'assiette de la retenue à la source.
+  douane?: NatureDouane | null;
+  tvaDouane?: bigint | null;   // dans les plus petites unités de la devise ; fait foi quand `douane` vaut « tva »
 };
+export type NatureDouane = 'droits' | 'tva';
+export const NATURES_DOUANE: NatureDouane[] = ['droits', 'tva'];
 
 export type Achat = {
   nature: NatureAchat;
@@ -37,6 +43,9 @@ export type Achat = {
   cours?: bigint | undefined;   // « 1 unité de la devise = x dinars », à six décimales
   lignes: LigneAchat[];
   frais?: bigint;               // dans la devise de la pièce
+  // (1.390.453, À VÉRIFIER) L'avance d'impôt payée à la douane, dans la devise de la pièce : payée avec le reste, elle n'est ni un
+  // coût, ni de la TVA ; c'est un impôt sur les bénéfices versé d'avance, à son compte.
+  avanceImpot?: bigint;
   tauxRetenue?: bigint;         // à six décimales : la retenue que l'entreprise opère en payant
   // (1.390.336, À VÉRIFIER) Le seuil de la retenue, en MILLIMES, gardé sur la pièce (règle `retenue.seuil` à sa création) :
   // sous lui (TTC hors frais, en dinars), pas de retenue. Une pièce d'avant n'en a pas.
@@ -53,13 +62,14 @@ export type TotauxAchat = {
   totalTVA: bigint;
   tvaDeductible: bigint;
   frais: bigint;
+  avanceImpot: bigint;
   totalTTC: bigint;
   retenue: bigint;
   netAPayer: bigint;
   parDestination: ParDestination;         // le HT
   nonDeductibleParDestination: ParDestination;
   base: {
-    totalHT: bigint; totalTVA: bigint; tvaDeductible: bigint; frais: bigint; totalTTC: bigint; retenue: bigint; netAPayer: bigint;
+    totalHT: bigint; totalTVA: bigint; tvaDeductible: bigint; frais: bigint; avanceImpot: bigint; totalTTC: bigint; retenue: bigint; netAPayer: bigint;
     tvaParTaux: Map<bigint, { base: bigint; tva: bigint; deductible: bigint }>;
     parDestination: ParDestination; nonDeductibleParDestination: ParDestination;
     cout: ParDestination;                 // ce que chaque destination COÛTE : HT + TVA non déductible
@@ -72,6 +82,7 @@ const auTaux = (montant: bigint, taux: bigint) => diviserArrondi(montant * taux,
 // payés à 19 % donnaient 58,824 + 11,177 = 70,001 sortis de la caisse ; c'est 58,824 + 11,176. Seulement pour l'écart
 // d'un arrondi (2 millimes ; rien en centimes), comme `tvaLigneAchat` de la v10 : une ligne changée revient au calcul.
 function tvaDeLaLigne(l: LigneAchat, ht: bigint, s: bigint): bigint {
+  if (l.douane === 'tva') return l.tvaDouane && l.tvaDouane > 0n ? l.tvaDouane : 0n;
   const tva = auTaux(ht, l.tauxTva);
   if (l.ttcTicket === undefined || l.ttcTicket === null || l.tauxTva === 0n) return tva;
   const reste = l.ttcTicket - ht, ecart = reste > tva ? reste - tva : tva - reste;
@@ -97,10 +108,13 @@ export function calculerAchat(a: Achat, base: Devise): TotauxAchat {
     tvaParTaux.set(l.tauxTva, t);
   }
   const frais = a.frais ?? 0n;
-  const totalTTC = totalHT + totalTVA + frais;
+  const avanceImpot = a.nature === 'acompte' || (a.avanceImpot ?? 0n) < 0n ? 0n : a.avanceImpot ?? 0n;
+  const totalTTC = totalHT + totalTVA + frais + avanceImpot;
+  // Ce que la retenue à la source regarde : tout, sauf ce qui est payé à la douane (des droits et une TVA, pas un service rendu).
+  const horsDouane = somme((l) => (l.douane ? 0n : l.ht + l.tva));
   const seuil = a.seuilRetenue ?? 0n;
-  const sousLeSeuil = seuil > 0n && (a.tauxRetenue ?? 0n) > 0n && versLaBase(totalHT + totalTVA, a.devise, a.cours, TND) < seuil;
-  const retenue = sousLeSeuil ? 0n : auTaux(totalHT + totalTVA, a.tauxRetenue ?? 0n);
+  const sousLeSeuil = seuil > 0n && (a.tauxRetenue ?? 0n) > 0n && versLaBase(horsDouane, a.devise, a.cours, TND) < seuil;
+  const retenue = sousLeSeuil ? 0n : auTaux(horsDouane, a.tauxRetenue ?? 0n);
   const netAPayer = totalTTC - retenue;
   const parDestination = vide(), nonDeductibleParDestination = vide();
   for (const l of lignes) {
@@ -121,9 +135,9 @@ export function calculerAchat(a: Achat, base: Devise): TotauxAchat {
     b.cout[k] = b.parDestination[k] + b.nonDeductibleParDestination[k];
   }
   return {
-    lignes, totalHT, tvaParTaux, totalTVA, tvaDeductible, frais, totalTTC, retenue, netAPayer, parDestination, nonDeductibleParDestination,
+    lignes, totalHT, tvaParTaux, totalTVA, tvaDeductible, frais, avanceImpot, totalTTC, retenue, netAPayer, parDestination, nonDeductibleParDestination,
     base: {
-      totalHT: conv(totalHT), totalTVA: conv(totalTVA), tvaDeductible: conv(tvaDeductible), frais: avance ? 0n : conv(frais),
+      totalHT: conv(totalHT), totalTVA: conv(totalTVA), tvaDeductible: conv(tvaDeductible), frais: avance ? 0n : conv(frais), avanceImpot: conv(avanceImpot),
       totalTTC: conv(totalTTC), retenue: conv(retenue), netAPayer: conv(netAPayer),
       tvaParTaux: new Map([...tvaParTaux].map(([k, v]) => [k, { base: conv(v.base), tva: conv(v.tva), deductible: conv(v.deductible) }])),
       ...b,
@@ -148,6 +162,7 @@ export function imputationAchat(t: Pick<TotauxAchat, 'netAPayer' | 'retenue'>, n
 export type ComptesAchat = {
   fournisseurs: string; charges: string; achatsStock: string; immobilisations: string; fraisAccessoires: string;
   tvaDeductible: string; avancesFournisseurs: string; gainsChange: string; pertesChange: string;
+  impots: string;           // l'avance d'impôt payée à la douane : une créance sur l'État
   retenueOperee?: string;   // pour la régularisation de retenue d'un avoir
 };
 // La facture qu'un avoir fournisseur diminue : ce qu'il en couvre (`imputationAchat`, dans la devise
@@ -176,6 +191,7 @@ function ecartDeCours(piece: EnDevise, cible: EnDevise, natif: bigint, base: Dev
 //   D charges, stock ou immobilisations   le HT de chaque destination
 //   D frais accessoires                     les frais
 //   D TVA déductible                        la TVA récupérable
+//   D État, acomptes d'impôt                l'avance d'impôt payée à la douane (1.390.453)
 //   D la destination                        la TVA NON déductible, qui grossit le coût (10.14.0)
 //   C fournisseur                           le brut : la retenue naît au règlement (10.14.0)
 // Un acompte n'est pas une charge : tout va aux avances (409). Un avoir s'écrit à l'envers ;
@@ -191,6 +207,7 @@ export function ecritureDAchat(t: TotauxAchat, achat: Achat, base: Devise, compt
   poser(comptes.avancesFournisseurs, 'avance', b.avance, 'debit');
   for (const k of DESTINATIONS) poser(compteDe[k], 'achat', b.parDestination[k], 'debit');
   poser(comptes.fraisAccessoires, 'frais', b.frais, 'debit');
+  poser(comptes.impots, 'avance_impot', b.avanceImpot, 'debit');
   poser(comptes.tvaDeductible, 'tva', b.tvaDeductible, 'debit');
   if (achat.nature === 'acompte') poser(comptes.avancesFournisseurs, 'avance', b.totalTVA - b.tvaDeductible, 'debit');
   else for (const k of DESTINATIONS) poser(compteDe[k], 'achat', b.nonDeductibleParDestination[k], 'debit');

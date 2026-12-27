@@ -1,0 +1,160 @@
+/* « Coût de revient de l'arrivage » (1.390.453 ; arrivage.js, dessin validé par Skander le 27/12/2026). La page prend la charte de la
+   pièce (piece.css) : même en-tête, mêmes deux colonnes. Ici, seulement ce qui lui est propre, rangé sous `.arr` (la page) et
+   `.arr-tete` (son en-tête). La feuille se charge avec l'écran, à sa première ouverture. */
+
+/* En dehors du téléphone, le coût d'un euro se lit à droite : la barre du bas n'existe pas. */
+.arr-tete .arr-tel { display: none; }
+#arr-vide { max-width: 640px; }
+#arr-vide .actions { margin-top: 14px; }
+
+.arr h2 { margin: 0; }
+.arr-h { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }
+
+/* 1. La marchandise */
+.arr-champs { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 12px; align-items: end; margin-top: 14px; }
+.arr-champs.cinq { grid-template-columns: 1.24fr 1.12fr .96fr 1.2fr 1fr; }
+.arr-champs > .field { min-width: 0; margin: 0; }
+.arr-champs .fl { display: flex; align-items: center; gap: 3px; min-height: 20px; white-space: nowrap; }
+.arr-lu { display: flex; align-items: center; justify-content: flex-end; height: 38px; padding: 0 12px; border: 1px solid var(--sb-trait); border-radius: 10px; background: var(--sb-papier-2); color: var(--sb-encre); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arr-note { margin: 12px 0 0; }
+#arr-jumelle { padding: 9px 12px; border-radius: 10px; background: var(--sb-ambre-doux); color: var(--sb-ambre-texte); }
+
+/* Les deux tableaux */
+.arr-panneau { padding-bottom: 8px; }
+.arr-t { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+.arr-t th, .arr-t td { padding: 7px 8px; border: 0; border-top: 1px solid var(--sb-trait); text-align: start; vertical-align: middle; background: none; }
+.arr-t :is(th, td):first-child { padding-inline-start: 0; }
+.arr-t :is(th, td):last-child { padding-inline-end: 0; }
+.arr-t .r { text-align: end; font-variant-numeric: tabular-nums; }
+.arr-t thead th { border-top: 0; padding-block: 6px; font-size: 12px; font-weight: 600; color: var(--sb-gris-2); text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.arr-t tbody th { font-size: 13.5px; font-weight: 700; color: var(--sb-encre); text-transform: none; letter-spacing: 0; }
+.arr-t th small, .arr-t td small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--sb-gris-2); }
+.arr-t input { height: 38px; text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; }
+.arr-t input::placeholder { color: var(--sb-gris-2); font-weight: 400; opacity: .75; }
+.arr-t input[data-nom] { text-align: start; font-weight: 600; min-width: 130px; }
+
+/* 2. Les frais : la personne se lit comme du texte, et s'ouvre comme une liste. */
+.arr-frais th:first-child { width: 26%; }
+.arr-frais thead th:nth-child(3), .arr-frais td:nth-child(3) { width: 134px; }
+.arr-frais thead th:nth-child(4), .arr-frais td:nth-child(4) { width: 158px; }
+.arr-qui .combo-btn { min-height: 36px; padding: 4px 8px; margin-inline-start: -8px; border-color: transparent; background: none; box-shadow: none; }
+.arr-qui .combo-btn:hover { background: var(--sb-survol); }
+.arr-qui .combo-btn[aria-expanded="true"], .arr-qui .combo-btn:focus-visible { border-color: var(--sb-sarcelle); background: var(--sb-papier); }
+.arr-qui .combo-val { flex: 0 1 auto; font-weight: 400; color: var(--sb-gris); }
+.arr-qui .combo-val.ph { color: var(--sb-sarcelle-texte); font-weight: 600; }
+.arr-qui .combo-caret { opacity: 0; }
+.arr-qui .combo-btn:is(:hover, :focus-visible, [aria-expanded="true"]) .combo-caret { opacity: 1; }
+.arr-manque .combo-btn { background: var(--sb-ambre-doux); }
+.arr-manque .combo-val.ph { color: var(--sb-ambre-texte); }
+.arr-tva { white-space: nowrap; }
+.arr-tva select { width: auto; height: 32px; min-height: 0; padding: 0 20px 0 6px; margin-inline-end: 6px; border-color: transparent; background-color: transparent; color: var(--sb-gris-2); font-size: 12.5px; }
+.arr-tva select:is(:hover, :focus) { border-color: var(--sb-trait); background-color: var(--sb-papier); }
+.arr-tva [data-tva] { display: inline-block; min-width: 62px; }
+.arr-rien { color: var(--sb-gris-2); }
+.arr-total :is(th, td) { background: var(--sb-papier-2); font-weight: 700; padding-block: 11px; }
+.arr-total th:first-child { padding-inline-start: 10px; border-radius: 10px 0 0 10px; }
+.arr-total td:last-child { padding-inline-end: 10px; border-radius: 0 10px 10px 0; }
+.arr-lien { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--sb-sarcelle-texte); cursor: pointer; }
+.arr-lien:hover { text-decoration: underline; }
+
+/* 3. Les prix de vente */
+.arr-regles, .arr-arrondi, .arr-tous { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.arr-tous { gap: 8px; flex-wrap: nowrap; }
+.arr-tous .fl { font-size: 13px; font-weight: 400; color: var(--sb-gris-2); }
+.arr-arrondi { gap: 8px; }
+.arr-pc { position: relative; display: inline-block; width: 84px; }
+.arr-pc input { width: 100%; padding-inline-end: 26px; text-align: end; }
+.arr-tous .arr-pc input { height: 34px; font-weight: 700; }
+.arr-pc i { position: absolute; inset-inline-end: 10px; top: 50%; transform: translateY(-50%); font-style: normal; font-weight: 600; color: var(--sb-gris-2); pointer-events: none; }
+.arr-pc.perte input { color: var(--sb-rouge-texte); }
+.arr-prix .arr-cout { font-weight: 700; color: var(--sb-sarcelle-texte); }
+.arr-prix .arr-ttc { width: 128px; }
+.arr-prix .arr-ttc small:empty { display: none; }
+.arr-pied { display: flex; align-items: center; justify-content: flex-end; gap: 8px 14px; flex-wrap: wrap; padding: 12px 0 8px; border-top: 1px solid var(--sb-trait); }
+.arr-pied > .small { flex: 1 1 240px; }
+
+/* À droite */
+.arr-tot { margin: 0; font-size: 13.5px; }
+.arr-tot > div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.arr-tot > div[hidden] { display: none; }
+.arr-tot dt { color: var(--sb-gris); }
+.arr-tot dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arr-tot .trait { margin-top: 5px; padding-top: 10px; border-top: 1px solid var(--sb-trait); }
+.arr-tot .trait :is(dt, dd) { font-weight: 700; color: var(--sb-encre); }
+.arr-coef { margin-top: 12px; padding: 13px 15px; border-radius: 12px; background: var(--sb-doux); color: var(--sb-doux-texte); }
+.arr-coef small, .arr-coef > span { display: block; font-size: 12.5px; }
+.arr-coef p { margin: 2px 0; }
+.arr-coef strong { font-size: 27px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.arr-coef em { font-style: normal; font-weight: 600; }
+.arr [data-livres] { margin: 10px 0 0; }
+.arr-hl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 13.5px; }
+.arr-hl .fl { font-size: 13.5px; font-weight: 400; color: var(--sb-gris); }
+.arr-hl input { flex: none; width: 122px; height: 36px; text-align: end; font-weight: 700; }
+#arr-hors p { margin: 4px 0 0; }
+.arr-cc { display: flex; align-items: center; gap: 9px; margin-top: 14px; font-size: 13.5px; cursor: pointer; }
+.arr-cc input { flex: none; width: 18px; height: 18px; margin: 0; }
+#arr-ecrit p { margin: 7px 0 0; line-height: 1.5; }
+.arr-pieces { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; }
+.arr-pieces:empty { display: none; }
+.arr-pieces li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--sb-trait); }
+.arr-pieces b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (max-width: 1120px) {
+  /* Une seule colonne : tout ce qui se tape (la facture, les frais, la TVA et l'avance de la quittance), le résultat, puis les prix. */
+  .editor.charte.arr > .ed-gauche > .banner { order: 0; }
+  .editor.charte.arr > .ed-gauche > #arr-1 { order: 1; }
+  .editor.charte.arr > .ed-gauche > #arr-2 { order: 2; }
+  .editor.charte.arr > .ed-droite > #arr-hors { order: 3; }
+  .editor.charte.arr > .ed-droite > #arr-tot { order: 4; }
+  .editor.charte.arr > .ed-gauche > #arr-3 { order: 5; }
+  .editor.charte.arr > .ed-droite > #arr-ecrit { order: 6; }
+  .editor.charte.arr > .ed-droite > .panel { padding-inline: 24px; }
+}
+@media (max-width: 900px) { .arr-champs, .arr-champs.cinq { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+@media (max-width: 760px) {
+  .arr-tete { position: relative; }
+  .arr-tete .ed-h1 .badge { margin-inline-start: 0; }
+  /* « Guide-moi » se range en face du retour : seul sous le titre, il prenait une ligne pour lui. */
+  #view .arr-tete .actions { position: absolute; top: 0; inset-inline-end: 0; margin: 0; }
+  /* Enregistrer et le coût d'un euro restent sous le pouce, au-dessus de la barre de l'application. */
+  #view .arr-tete .actions .btn-primary, .arr-tete .arr-tel { position: fixed; z-index: 30; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  #view .arr-tete .actions .btn-primary { inset-inline-end: 16px; height: 48px; padding-inline: 18px; }
+  .arr-tete .arr-tel { display: flex; flex-direction: column; justify-content: center; inset-inline: 10px; height: 60px; margin-bottom: -6px; padding: 0 16px; border: 1px solid var(--sb-trait); border-radius: 16px; background: var(--sb-papier); box-shadow: 0 8px 24px rgba(15, 23, 42, .14); font-variant-numeric: tabular-nums; }
+  .arr-tete .arr-tel small { font-size: 12px; color: var(--sb-gris-2); }
+  .arr-tete .arr-tel b { font-size: 18px; }
+  .editor.arr { padding-bottom: 76px; }
+  .arr-champs, .arr-champs.cinq { grid-template-columns: minmax(0, 1fr); }
+  /* Ce qui se lit tient sur une ligne : son nom à gauche, son montant à droite. */
+  .arr-champs > .field:has(> .arr-lu) { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+  .arr-champs .arr-lu { height: auto; padding: 0; border: 0; background: none; font-size: 15px; }
+
+  /* Un frais ou un article par bloc : son nom, puis ses cases, chacune avec son nom de colonne. */
+  .arr-t, .arr-t tbody, .arr-t tfoot { display: block; }
+  .arr-t thead { display: none; }
+  .arr-t tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; padding: 12px 0; border-top: 1px solid var(--sb-trait); }
+  .arr-t tbody tr:first-child { border-top: 0; }
+  .arr-t :is(th, td), .arr-t .r { display: block; width: auto !important; padding: 0; border: 0; text-align: start; }
+  .arr-t td[data-t]::before { content: attr(data-t); display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; color: var(--sb-gris-2); }
+  .arr-t input { width: 100%; height: 44px; }
+  .arr-frais tr { align-items: center; }
+  .arr-frais tr > td[data-t] { align-self: start; }
+  .arr-tva :is(.arr-rien, [data-tva]) { line-height: 44px; }
+  .arr-qui .combo-btn, .arr-tva select, .arr-lien { min-height: 44px; }
+  .arr-qui .combo-val { white-space: normal; line-height: 1.25; text-align: start; }
+  /* Un article : ce qui se lit sur une ligne, puis les deux cases qui se tapent. */
+  .arr-prix tr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .arr-prix tr > th { grid-column: 1 / -1; }
+  .arr-prix tr > td { grid-column: span 2; }
+  .arr-prix:not(:has([data-pht])) tr > td, .arr-prix tr > td:has(input) { grid-column: span 3; }
+  .arr-prix tr > td:has(input) { order: 1; }
+  .arr-prix .arr-pc { width: 100%; }
+  .arr-total { border-radius: 12px; background: var(--sb-papier-2); padding: 10px 12px !important; }
+  .arr-total :is(th, td) { background: none; padding: 0 !important; }
+  .arr-total td.r::before { content: 'Montant HT'; display: block; font-size: 12px; font-weight: 600; color: var(--sb-gris-2); }
+  .arr-total td.r:last-child::before { content: 'TVA'; }
+  .arr-regles { width: 100%; justify-content: space-between; }
+  .arr-tous .arr-pc input, .arr-hl input { height: 44px; }
+  .arr-pied .btn { width: 100%; min-height: 44px; justify-content: center; }
+  .arr-cc { min-height: 44px; }
+}

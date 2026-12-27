@@ -2917,7 +2917,7 @@
     contrat: 'le contrat', autres: 'Proforma, bons et contrats', clients: 'Clients', client: 'la fiche client', catalogue: 'Catalogue', listesprix: 'Listes de prix', listeprix: 'la liste de prix',
     tresorerie: 'Trésorerie', stats: 'Statistiques', compta: 'Comptabilité', parametres: 'Réglages', aide: 'Aide', doc: 'le document', comptable: 'Mon comptable', support: 'Tes demandes au support',
     achats: 'Achats et dépenses', achat: 'l\'achat', fournisseurs: 'Fournisseurs', fournisseur: 'la fiche fournisseur',
-    commandesf: 'Commandes fournisseurs', commandef: 'la commande fournisseur', reception: 'la réception',
+    commandesf: 'Commandes fournisseurs', commandef: 'la commande fournisseur', reception: 'la réception', arrivage: 'le coût de revient',
     marges: 'Marges', affaire: 'l\'affaire', immos: 'Immobilisations', immo: 'l\'immobilisation', groupe: 'Le groupe',
     accords: 'Demandes d\'accord',
     stock: 'Stock', caisse: 'la Caisse', article: 'l\'article', garanties: 'Garanties', paie: 'Paie', salarie: 'la fiche du salarié',
@@ -2961,6 +2961,7 @@
       if (fiche) { const o = (fiche[0] || []).find(x => x.id === id); if (o && o[fiche[1]]) return nom(o[fiche[1]]); }
       if (route === 'contrat') { const r = (data.recurring || []).find(x => x.id === id); const t = r && objetDeContrat(r); if (t) return nom(t); }
       if (route === 'achat') { const a = (data.purchases || []).find(x => x.id === id); if (a && a.number) return nom('Achat ' + a.number); }
+      if (route === 'arrivage') { const a = (data.purchases || []).find(x => x.id === id); if (a && a.number) return nom('Arrivage ' + a.number); }
     }
     return route === 'factures' && C.estLiberal(company()) ? 'Notes d\'honoraires' : PAGE_LABELS[route] || 'Accueil';
   };
@@ -3464,7 +3465,7 @@
     devis: ['documents'], factures: ['documents'], relances: ['documents'], autres: ['documents'], doc: ['documents'],
     caisse: ['documents'], stats: ['documents'], accords: ['documents'], contrats: ['recurring'], contrat: ['recurring'],
     clients: ['clients'], client: ['clients'], catalogue: ['catalog'], listesprix: ['priceLists', 'clients'], listeprix: ['priceLists', 'clients'],
-    achats: ['purchases'], achat: ['purchases'], commandesf: ['supplierOrders'], commandef: ['supplierOrders'], reception: ['receptions'],
+    achats: ['purchases'], achat: ['purchases'], arrivage: ['purchases'], commandesf: ['supplierOrders'], commandef: ['supplierOrders'], reception: ['receptions'],
     fournisseurs: ['suppliers'], fournisseur: ['suppliers'], stock: ['stockAdjustments'], article: ['stockAdjustments'], garanties: ['serials'],
     immos: ['assets'], immo: ['assets'], tresorerie: ['accounts', 'movements'], marges: ['documents', 'purchases'], affaire: ['projects', 'purchases'],
     paie: ['employees'], salarie: ['employees'], compta: ['ecrituresOD'],
@@ -4228,7 +4229,7 @@
       active = type === 'devis' ? 'devis' : C.EXTRA_TYPES.includes(type) ? 'autres' : 'factures';
     } else if (name === 'client') active = 'clients';
     else if (name === 'contrat') active = 'contrats';
-    else if (name === 'achat') active = 'achats';
+    else if (name === 'achat' || name === 'arrivage') active = 'achats';
     else if (name === 'fournisseur') active = 'fournisseurs';
     else if (name === 'commandef' || name === 'reception') active = 'commandesf';
     else if (name === 'affaire') active = 'marges';
@@ -18507,7 +18508,7 @@
   // Les colonnes des journaux vivent dans core.js depuis la 6.1.0 : l'export manuel et le paquet
   // envoyé au cabinet doivent dire exactement la même chose, sinon deux exports du même mois diffèrent.
   const journalColumns = () => C.salesCsvColumns();
-  const buyJournalColumns = () => C.buyCsvColumns();
+  const buyJournalColumns = rows => C.buyCsvColumns(rows);
   const payColumns = () => C.payCsvColumns();
   const decColumns = () => C.supplierPayCsvColumns();
 
@@ -19042,7 +19043,7 @@
       return `${exoDit}<div class="cf-o-t"><span class="mu">La retenue s'opère au règlement${Number(s.withholdingRate) ? `, au taux de sa fiche (${pct(s.withholdingRate)} %)` : ''} : tu la gardes, tu la verses à l'État avec ta déclaration du mois, et tu lui remets l'attestation qui la prouve.</span></div>
         <div class="scroll-x"><table class="cf-mini"><thead><tr><th>Pièce</th><th>Réglée le</th><th class="r">Base (TTC sans timbre)</th><th class="r">Retenue</th><th>Attestation</th></tr></thead><tbody>
         ${(fpRetenues = feuilletFiche(s.id, 'retenues', l)).rows.map(p => { const t = C.purchaseTotals(p, co), rs = C.retenueDesReglements(p, co, data), der = (p.payments || []).map(x => x.date).filter(Boolean).sort().pop(), dv = p.currency || cur;
-          return `<tr><td><b>${h(nomAchat(p))}</b>${contenuAchat(p) || p.subject ? `<small>${h(contenuAchat(p) || p.subject)}</small>` : ''}</td><td class="nw">${der ? C.fmtDate(der) : '<span class="mu">pas encore payée</span>'}</td><td class="r">${C.money(C.assietteRetenueAchat(p, co, data), dv)}${C.assietteRetenueAchat(p, co, data) < C.round3(t.totalTTC - (Number(p.fees) || 0)) - 0.0005 ? `<small>${h(deduitesDe(p))}</small>` : ''}</td>
+          return `<tr><td><b>${h(nomAchat(p))}</b>${contenuAchat(p) || p.subject ? `<small>${h(contenuAchat(p) || p.subject)}</small>` : ''}</td><td class="nw">${der ? C.fmtDate(der) : '<span class="mu">pas encore payée</span>'}</td><td class="r">${C.money(C.assietteRetenueAchat(p, co, data), dv)}${C.assietteRetenueAchat(p, co, data) < C.round3(t.totalTTC - (Number(p.fees) || 0) - t.aLaDouane) - 0.0005 ? `<small>${h(deduitesDe(p))}</small>` : ''}</td>
             <td class="r">${rs.operee > 0.0005 ? C.money(rs.operee, dv) : `<span class="mu">${C.money(rs.due, dv)} à venir</span>`}${rs.operee > 0.0005 && rs.operee < rs.due - 0.0005 ? `<small>sur ${C.money(rs.due, dv)}</small>` : ''}</td>
             <td>${!(rs.operee > 0.0005) ? '<span class="mu">au règlement</span>' : p.withholdingCertificate && C.attestationCorrigee(p, rs.operee) != null ? (peutAcheter ? `<button type="button" class="btn btn-sm" data-attestation="${h(p.id)}">Imprimer la corrigée</button>` : '<span class="ambre">corrigée à remettre</span>') : p.withholdingCertificate ? '<span class="ok-text">remise</span>' : peutAcheter ? `<button type="button" class="btn btn-sm" data-attestation="${h(p.id)}">Imprimer l'attestation</button>` : '<span class="ambre">à remettre</span>'}</td></tr>`; }).join('')}
         </tbody></table></div>${fpRetenues.pied('pièce')}
@@ -21429,6 +21430,7 @@
     delete copy.receptions;
     // (1.390.401) Ni ses frais d'approche : dupliquer le transit d'octobre chargeait une seconde fois le conteneur d'octobre.
     C.rattacherFrais(data, copy, '');
+    delete copy.arrivage;
     copy.lines = (copy.lines || []).map(C.copieLigneAchat);
     if (copy.dueDate) copy.dueDate = C.addDays(copy.date, delaiAchat(copy.supplierId));
     data.purchases.push(copy); save(true);
@@ -21453,7 +21455,7 @@
     const t = C.purchaseTotals(pur, co), rs = C.retenueDesReglements(pur, co, data);
     // (1.356.8) L'assiette est celle que la retenue a eue : TTC hors timbre, moins les avoirs et acomptes rattachés. L'attestation
     // disait 2 856,000 DT de brut à côté d'une retenue de 35,700 DT calculée sur 2 380,000 : le fournisseur ne refaisait pas le calcul.
-    const brut = C.assietteRetenueAchat(pur, co, data), brutPiece = C.round3(t.totalTTC - (Number(pur.fees) || 0));
+    const brut = C.assietteRetenueAchat(pur, co, data), brutPiece = C.round3(t.totalTTC - (Number(pur.fees) || 0) - t.aLaDouane);
     const lieesA = (data.purchases || []).filter(x => x.achatLie === pur.id);
     const moinsLiees = brut < brutPiece - 0.0005 && lieesA.length ? ` (${C.money(brutPiece, cur)} moins ${lieesA.map(x => `${x.kind === 'acompte' ? 'l\'acompte' : 'l\'avoir'} ${x.number || ''}`.trim()).join(' et ')})` : '';
     // À l'écran, un numéro de pièce ne se coupe pas à son tiret (« PK- » d'un côté, « AV-2611-02 » de l'autre).
@@ -21948,7 +21950,7 @@
   // montant. On retient la pièce telle qu'elle était au moment de « Modifier quand même » ; changée depuis, elle se dit
   // « corrigée depuis la validation, à revalider » jusqu'à ce que le serveur le dise lui-même.
   const signaturesValidees = new Map();
-  const signatureAchat = x => JSON.stringify([x.date, x.number, x.supplierId, x.lines, x.fees, x.currency, x.exchangeRate]);
+  const signatureAchat = x => JSON.stringify([x.date, x.number, x.supplierId, x.lines, x.fees, x.currency, x.exchangeRate, x.avanceImpot]);
   routes.achat = (parts) => {
     if (parts[0] === 'envoyee') { pageEnvoiCabinet(); return; }
     if (achatReprise && achatReprise.lecture && !ecranLecture) return pageAchatLu(parts);
@@ -21985,6 +21987,7 @@
           p.lines = (vise.lines || []).map(C.copieLigneAchat);
           if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(p)), destination: 'charge', deductible: true }];
           p.approchePour = vise.approchePour || '';
+          if (Number(vise.avanceImpot)) p.avanceImpot = vise.avanceImpot;
           p.projectId = vise.projectId || '';
           p.withholdingRate = vise.withholdingRate == null ? p.withholdingRate : vise.withholdingRate;
         }
@@ -22056,6 +22059,11 @@
     // Ce qu'un achat de marchandises a reçu en frais d'approche, et le coût de revient de chaque article qui en résulte.
     const approcheRecueHtml = () => {
       const fa = C.fraisDApproche(data, p.id);
+      // (1.390.453) La porte de « Coût de revient de l'arrivage » : sur une marchandise venue de l'étranger, dès qu'elle est enregistrée.
+      const porte = dit => `<a class="btn btn-sm" id="ac-arrivage" href="#/arrivage/${h(p.id)}">${dit}</a>`;
+      if (!fa.total && p.kind === 'facture' && !p.approchePour && !enLecture('purchases') && (p.lines || []).some(l => l.destination === 'stock') && ((p.currency || company().currency) !== company().currency || C.fournisseurEtranger(vendeurDe(p), company()))) {
+        return `<div class="info-box ac-approche-recue"><b>Ce que cette marchandise te revient</b><p class="small">Droits de douane, transport, transitaire : tape-les sur un seul écran, SkanFact les répartit sur chaque article et calcule tes prix de vente.</p>${porte('Calculer le coût de revient')}</div>`;
+      }
       if (!fa.total || p.kind === 'avoir') return '';
       const cur = company().currency, lignes = C.coutsDeRevient(data, p);
       // (1.390.401) Ce que l'encadré dit est ce que le stock compte : les articles reçus d'abord portent leur part aussi, celle d'un
@@ -22066,7 +22074,7 @@
       const tableau = xs => `<div class="scroll-x imp-cadre"><table class="mini" id="ac-revient"><thead><tr><th>Article</th><th class="r">Payé, l'unité</th><th class="r">Frais, l'unité</th><th class="r">Revient à, l'unité</th></tr></thead><tbody>${xs.map(x => { const entre = x.suivi && x.apres != null; return `<tr><td>${h(x.label || 'Article')}</td><td class="r nw">${C.money(x.avant, cur)}</td><td class="r nw">${entre ? `+ ${C.money(C.round3(x.apres - x.avant), cur)}` : ''}</td><td class="r nw">${entre ? `<b>${C.money(x.apres, cur)}</b>` : `${x.suivi ? 'pas encore reçu : ' : 'non suivi en stock : '}${C.money(x.part, cur)} de frais ${x.suivi ? 'l\'attendent' : 'en charge'}`}</td></tr>`; }).join('')}</tbody></table></div>`;
       return `<div class="info-box ac-approche-recue" id="ac-approche-recue"><b>Frais d'approche : ${C.money(fa.total, cur)}</b>, ${fa.pieces.map(x => `<a href="#/achat/${h(x.id)}">${h(nomAchat(purchaseById(x.id) || x))}</a> (${x.supplierId ? `${h(supplierName(x.supplierId))}, ` : ''}${C.money(x.montant, cur)}${x.depuis ? `, comptés au ${C.fmtDate(x.depuis)}` : ''})`).join(', ')}. ${lignes.some(x => x.suivi)
         ? `Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur :${lignes.length > 6 ? tableau(lignes) : `<ul>${lignes.map(x => `<li>${h(x.label || 'Article')}${dire(x)}</li>`).join('')}</ul>`}`
-        : 'Aucun article de cet achat n\'est suivi en stock : ils restent une charge, sans entrer dans un coût de revient.'}</div>`;
+        : 'Aucun article de cet achat n\'est suivi en stock : ils restent une charge, sans entrer dans un coût de revient.'}${p.kind === 'facture' && !p.approchePour ? `<p>${porte('Ouvrir le coût de revient')}</p>` : ''}</div>`;
     };
     const lieItems = supId => data.purchases
       .filter(x => x.id !== p.id && !C.PURCHASE_LIES.includes(x.kind) && (!supId || x.supplierId === supId))
@@ -22476,7 +22484,7 @@
         .map(x => receptionsF().find(r => r.id === x.id)).filter(r => r && r.orderId)
         .map(r => [r.orderId, (commandeFById(r.orderId) || {}).number || r.orderNumber || ''])).entries()];
       const details = [t.withholding || Number(t.fees) ? `TTC ${nu(t.totalTTC)}` : '', t.withholding ? `retenue ${nu(t.withholding)}` : '',
-        Number(t.fees) ? `timbre et frais ${nu(t.fees)}` : '',
+        Number(t.fees) ? `timbre et frais ${nu(t.fees)}` : '', t.avanceImpot ? `dont avance d'impôt ${nu(t.avanceImpot)}` : '',
         cur !== company().currency && Number(p.exchangeRate) ? `1 ${h(symb(cur))} = ${h(frChiffre(p.exchangeRate))} ${h(company().currency)}` : ''].filter(Boolean);
       return `<dl class="lecture-piece" id="lecture-piece">
         ${supplierById(p.supplierId) ? '' : ligne('Fournisseur', '<span class="muted">aucun</span>')}
@@ -22570,6 +22578,7 @@
                 <div class="puce-champ${cur === company().currency ? '' : ' on'}" id="ac-puce-dev" role="group" aria-label="Devise de la pièce"><label class="ac-dev-l"><span>Devise</span><select name="currency" title="La devise de la pièce, telle que le fournisseur l'a écrite">${C.CURRENCIES.map(c => `<option value="${c}" ${c === cur ? 'selected' : ''}>${h(C.nomDeDevise(c))}</option>`).join('')}</select></label><span class="ac-taux" id="b-rate-field" ${cur === company().currency ? 'hidden' : ''}><span class="b-rate-lbl">· 1 ${h(symb(cur))} =</span><input type="text" inputmode="decimal" data-montant autocomplete="off" name="exchangeRate" value="${h(frChiffre(p.exchangeRate || ''))}" class="num" placeholder="?" aria-label="Taux de change : combien de ${h(company().currency)} pour 1 ${h(cur)}"><span class="unite">${h(company().currency)}</span>${info('buy.rate')}</span></div>
                 <label class="puce-champ${Number(p.withholdingRate) ? ' on' : ''}" id="ac-puce-rs"><span>Retenue opérée</span>${withholdingSelect('withholdingRate', p.withholdingRate)}<span class="suffixe" id="ac-rs-fiche"></span></label>
                 <label class="puce-champ"><span>Timbre et frais</span><input type="text" inputmode="decimal" data-montant name="fees" value="${Number(p.fees) ? h(frMontant(p.fees, p.currency)) : ''}" placeholder="aucun" class="num montant" autocomplete="off" aria-label="Timbre et frais"><span class="unite" data-unite-devise>${h(cur)}</span></label>
+                ${Number(p.avanceImpot) || (p.lines || []).some(l => l.douane) ? `<label class="puce-champ on" id="ac-puce-avance"><span>Avance d'impôt</span><input type="text" inputmode="decimal" data-montant name="avanceImpot" value="${Number(p.avanceImpot) ? h(frMontant(p.avanceImpot, p.currency)) : ''}" placeholder="aucune" class="num montant" autocomplete="off" aria-label="Avance d'impôt payée à la douane"><span class="unite" data-unite-devise>${h(cur)}</span></label>` : ''}
                 ${C.depotsDe(data).length > 1 ? `<label class="puce-champ"><span>Dépôt</span><select name="depotId" ${clos ? 'disabled' : ''}>${C.depotsDe(data).map(d => `<option value="${h(d.id)}" ${d.id === (p.depotId || C.DEPOT_PRINCIPAL) ? 'selected' : ''}>${h(d.nom)}</option>`).join('')}</select></label>` : ''}
                 ${clos ? '' : `<button type="button" class="puce-plus" data-montrer="ac-affaire"${p.projectId ? ' hidden' : ''}>${lfIc('croix', 13, 2.4)}Affaire</button>`}
                 ${clos || p.kind === 'acompte' || !approcheItems().length ? '' : `<button type="button" class="puce-plus" data-montrer="ac-approche"${p.approchePour ? ' hidden' : ''}>${lfIc('croix', 13, 2.4)}Frais d'approche</button>`}
@@ -22777,7 +22786,7 @@
         <td><input type="text" data-k="label" value="${h(l.label || '')}" placeholder="Désignation">${lecture ? `<span class="ligne-lue">${h(l.label || '—')}</span>` : ''}${lotSaisie(l)}<div class="ligne-reperes"><span class="ok" data-stk="${i}"></span><span data-ttclu="${i}"></span></div></td>
         <td><input type="text" inputmode="decimal" data-montant class="num${estMarque(i, 'qty') ? ' lu-douteux' : ''}" data-k="qty" value="${h(frChiffre(l.qty))}" autocomplete="off"></td>
         <td><input type="text" inputmode="decimal" data-montant class="num montant${estMarque(i, 'unitPrice') ? ' lu-douteux' : ''}" data-k="unitPrice" value="${h(frMontant(l.unitPrice, p.currency))}" autocomplete="off" placeholder="prix d'achat"></td>
-        <td><select data-k="vatRate"${estMarque(i, 'vatRate') ? ' class="lu-douteux"' : ''}>${C.VAT_RATES.map(r => `<option value="${r}" ${Number(l.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select></td>
+        <td>${l.douane === 'tva' ? `<input type="text" inputmode="decimal" data-montant class="num montant" data-k="tvaDouane" value="${h(frMontant(l.tvaDouane || 0, p.currency))}" autocomplete="off" aria-label="TVA payée à la douane" title="Le montant de ta déclaration en douane, recopié tel quel">` : `<select data-k="vatRate"${estMarque(i, 'vatRate') ? ' class="lu-douteux"' : ''}>${C.VAT_RATES.map(r => `<option value="${r}" ${Number(l.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select>`}</td>
         <td>${p.kind === 'acompte' ? '<span class="ac-avance" title="Un acompte versé est une avance au fournisseur (compte 409, À VÉRIFIER\u2060) : ni une charge, ni du stock, ni un bien">Avance</span>' : ''}<select data-k="destination"${p.kind === 'acompte' ? ' hidden' : ''}>${C.LINE_DESTINATIONS.map(([v, lab, d]) => `<option value="${v}" ${(l.destination || 'charge') === v ? 'selected' : ''} title="${h(d)}">${lab}</option>`).join('')}</select>${l.recue ? `<div class="small muted nw" data-recue title="${h('Sa marchandise est entrée en stock par la réception : cette ligne ne l\'y fait pas entrer une seconde fois.')}">reçue par une réception</div>` : ''}</td>
         <td class="c">${C.tvaRecuperable(p, company())
           ? `<input type="checkbox" data-k="deductible" ${l.deductible !== false ? 'checked' : ''}>`
@@ -22786,6 +22795,8 @@
         <td class="line-tools">${clos || lecture ? '' : `<button type="button" class="row-menu-btn btn ico" data-rowmenu="${i}" aria-haspopup="menu" aria-expanded="false" aria-label="Gestes de la ligne ${i + 1}">${lfIc('plus', 16)}</button>`}</td></tr>`).join('');
       // Une pièce d'un mois clôturé se lit : chaque case de ses lignes est éteinte.
       if (clos || lecture) $$('input, select', body).forEach(el => { el.disabled = true; });
+      // (1.390.453) La TVA de la douane n'a ni quantité ni prix : son montant est celui de la déclaration.
+      p.lines.forEach((l, i) => { if (l.douane === 'tva') $$(`tr[data-i="${i}"] :is([data-k=qty], [data-k=unitPrice])`, body).forEach(el => { el.disabled = true; el.value = '—'; }); });
       $$('[data-k]', body).forEach(el => {
         const ev = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'onchange' : 'oninput';
         el[ev] = () => {
@@ -22847,14 +22858,16 @@
       const reperes = ['stk', 'ttclu'].map(k => new Map($$(`[data-${k}]`, body).map(x => [x.dataset[k], x.textContent])));
       const suivi = i => reperes.map(m => m.get(String(i)) || '').filter(Boolean).join(' · ');
       const liste = p.lines.map((l, i) => {
-        const dit = [`${frChiffre(l.qty)}${l.unit ? ' ' + h(C.uniteAccordee(Number(l.qty) || 0, l.unit)) : ''} × ${C.money(Number(l.unitPrice) || 0, null, dec)}`, `TVA ${pct(Number(l.vatRate) || 0)} %`,
+        // (1.390.453) La TVA de la douane : ni quantité, ni prix, ni taux. « 0,000 » et « 1 × 0,000 · TVA 19 % » cachaient le montant payé.
+        const dz = l.douane === 'tva', montantL = C.money(dz ? Number(l.tvaDouane) || 0 : (tt.lines[i] || {}).ht || 0, null, dec);
+        const dit = dz ? ['montant de la déclaration en douane', l.deductible === false ? 'TVA non déductible' : ''].filter(Boolean).join(' · ') : [`${frChiffre(l.qty)}${l.unit ? ' ' + h(C.uniteAccordee(Number(l.qty) || 0, l.unit)) : ''} × ${C.money(Number(l.unitPrice) || 0, null, dec)}`, `TVA ${pct(Number(l.vatRate) || 0)} %`,
           p.kind !== 'acompte' && l.destination && l.destination !== 'charge' ? h(dest[l.destination] || l.destination) : '',
           l.deductible === false ? 'TVA non déductible' : ''].filter(Boolean).join(' · ');
-        if (fige) return `<div class="t-l"><b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${C.money((tt.lines[i] || {}).ht || 0, null, dec)}</span>
+        if (fige) return `<div class="t-l"><b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${montantL}</span>
             <small>${dit}</small></div>`;
         const doute = ['qty', 'unitPrice', 'vatRate'].some(k => estMarque(i, k)), sousLigne = suivi(i);
         return `<button type="button" class="t-l" data-ac-l="${i}">${vide(l) ? '<b>Ce que tu as acheté</b><span class="m">à remplir</span><small>Touche pour écrire la ligne : la désignation, la quantité, le prix.</small>'
-          : `<b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${l.unitPrice === '' ? 'prix à saisir' : C.money((tt.lines[i] || {}).ht || 0, null, dec)}</span><small>${dit}</small>${sousLigne ? `<small class="ok">${h(sousLigne)}</small>` : ''}${doute ? '<small class="warn-text">lu sur la pièce, à vérifier</small>' : ''}`}</button>`;
+          : `<b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${l.unitPrice === '' ? 'prix à saisir' : montantL}</span><small>${dit}</small>${sousLigne ? `<small class="ok">${h(sousLigne)}</small>` : ''}${doute ? '<small class="warn-text">lu sur la pièce, à vérifier</small>' : ''}`}</button>`;
       }).join('');
       if (liste === listeEcrite) return;
       tl.innerHTML = liste; listeEcrite = liste;
@@ -22866,7 +22879,7 @@
       if (!p.lines[i] || clos || lecture) return;
       let b = { ...p.lines[i] };
       const depart = JSON.stringify(b), dec = C.decimalsFor(cur), touches = new Set();
-      const recup = C.tvaRecuperable(p, company());
+      const recup = C.tvaRecuperable(p, company()), dz = b.douane === 'tva';
       const voile = document.createElement('div');
       voile.className = 't-voile'; voile.dataset.devise = cur;
       const fermer = () => { voile.remove(); document.removeEventListener('keydown', echap); };
@@ -22874,10 +22887,11 @@
       const doute = k => (estMarque(i, k) ? ' lu-douteux' : '');
       voile.innerHTML = `<div class="t-feuille" role="dialog" aria-modal="true" aria-label="Modifier la ligne"><span class="poignee"></span>
           <label class="tf-ch col"><span>Désignation</span><input type="text" class="tf-nom" data-tf-nom value="${h(b.label || '')}" autocomplete="off" enterkeyhint="done" placeholder="Ce que tu as acheté"></label>
-          <div class="tf-ch"><span>Quantité<span data-tf-unite></span></span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button><input type="text" inputmode="decimal" data-montant autocomplete="off" class="${doute('qty').trim()}" data-tf="qty" aria-label="Quantité"><button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
+          ${dz ? `<div class="tf-ch"><span>TVA payée à la douane</span><input type="text" inputmode="decimal" data-montant autocomplete="off" class="montant" data-tf="tvaDouane" aria-label="TVA payée à la douane"></div>
+          <p class="tf-note">Le montant de ta déclaration en douane, recopié tel quel.</p>` : `<div class="tf-ch"><span>Quantité<span data-tf-unite></span></span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button><input type="text" inputmode="decimal" data-montant autocomplete="off" class="${doute('qty').trim()}" data-tf="qty" aria-label="Quantité"><button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
           <div class="tf-ch"><span>Prix d'achat HT</span><input type="text" inputmode="decimal" data-montant autocomplete="off" class="montant${doute('unitPrice')}" data-tf="unitPrice" placeholder="prix d'achat" aria-label="Prix d'achat hors taxes"></div>
-          <div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>
-          ${p.kind === 'acompte' ? '' : `<div class="tf-ch col"><span>Où ça va ${info('buy.destination')}</span><div class="choix-t">${C.LINE_DESTINATIONS.map(([v, lab]) => `<button type="button" data-tf-dest="${v}">${lab}</button>`).join('')}</div></div>
+          <div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>`}
+          ${p.kind === 'acompte' || dz ? '' : `<div class="tf-ch col"><span>Où ça va ${info('buy.destination')}</span><div class="choix-t">${C.LINE_DESTINATIONS.map(([v, lab]) => `<button type="button" data-tf-dest="${v}">${lab}</button>`).join('')}</div></div>
           <p class="tf-note" data-tf-dest-dit></p>`}
           <div class="tf-ch" data-tf-lots hidden><input type="text" class="tf-autre" data-tf-lot placeholder="N° de lot" aria-label="Numéro de lot"><input type="date" class="tf-autre" data-tf-per aria-label="Date de péremption" title="Date de péremption"></div>
           ${recup ? `<div class="tf-ch"><span>TVA à récupérer ${info('buy.deductible')}</span><div class="choix-t"><button type="button" data-tf-ded="1">Oui</button><button type="button" data-tf-ded="0">Non</button></div></div>`
@@ -22890,7 +22904,7 @@
         const ecrire = (sel, v) => { const x = ch(sel); if (x && x !== tapee) { x.value = v; x.classList.remove('champ-faute'); } };
         ecrire('[data-tf-nom]', b.label || ''); ecrire('[data-tf="qty"]', frChiffre(b.qty));
         ecrire('[data-tf="unitPrice"]', b.unitPrice === '' ? '' : frMontant(b.unitPrice, cur));
-        ch('[data-tf-unite]').textContent = b.unit ? ` · ${C.uniteDite(b.unit)}` : '';
+        if (dz) ecrire('[data-tf="tvaDouane"]', frMontant(b.tvaDouane || 0, cur)); else ch('[data-tf-unite]').textContent = b.unit ? ` · ${C.uniteDite(b.unit)}` : '';
         $$('[data-tva]', voile).forEach(x => x.classList.toggle('on', (Number(b.vatRate) || 0) === Number(x.dataset.tva)));
         const dest = b.destination || 'charge';
         $$('[data-tf-dest]', voile).forEach(x => x.classList.toggle('on', x.dataset.tfDest === dest));
@@ -22899,7 +22913,7 @@
         ch('[data-tf-lots]').hidden = !aLot(b);
         ecrire('[data-tf-lot]', b.lot || ''); ecrire('[data-tf-per]', b.peremption || '');
         const tt = C.purchaseTotals({ ...p, lines: [b] }, company()).lines[0];
-        const tot = `<span>Total de la ligne</span><b>${C.money(tt.ht, null, dec)} HT</b><small>soit ${C.money(tt.ttc, null, dec)} TTC</small>`;
+        const tot = dz ? `<span>TVA de la ligne</span><b>${C.money(tt.ttc, null, dec)}</b>` : `<span>Total de la ligne</span><b>${C.money(tt.ht, null, dec)} HT</b><small>soit ${C.money(tt.ttc, null, dec)} TTC</small>`;
         if (tot !== totEcrit) { ch('.tf-tot').innerHTML = tot; totEcrit = tot; }
       };
       // Une quantité, un prix ou un taux changé à la main : le montant du ticket ne dit plus vrai (la règle de la grille).
@@ -23286,6 +23300,7 @@
         ${!recup && t.totalVAT ? `<tr class="ac-sous"><td>dont déductible</td><td>${mt(0)}</td></tr>`
           : t.deductibleVAT !== t.totalVAT ? `<tr class="ac-sous"><td>dont déductible</td><td>${mt(t.deductibleVAT)}</td></tr>` : t.totalVAT > 0.0005 ? (sansPiece ? '<tr class="ac-sous"><td>toute déductible, à justifier</td><td></td></tr>' : `<tr class="ac-sous ok"><td>toute déductible</td><td>${lfIc('coche', 13, 2.6)}</td></tr>`) : '<tr class="ac-sous ac-reserve" aria-hidden="true"><td>\u00a0</td><td></td></tr>'}
         ${t.fees ? `<tr><td>Timbre et frais</td><td>${mt(t.fees)}</td></tr>` : ''}
+        ${t.avanceImpot ? `<tr id="b-avance"><td>Avance d'impôt</td><td>${mt(t.avanceImpot)}</td></tr>` : ''}
         <tr class="ac-sep"><td>Total TTC</td><td>${mt(t.totalTTC)}</td></tr>
         ${t.withholding ? `<tr class="ac-neg"><td>Retenue opérée ${pct(t.withholdingRate)} %</td><td>−\u00a0${mt(t.withholding)}</td></tr>` : noteRs && noteRs.ton === 'ok' ? `<tr class="ac-sous" id="b-exo" title="${h(noteRs.texte)}"><td>Retenue · fournisseur exonéré</td><td>aucune</td></tr>` : ''}
         ${noteRs && noteRs.ton !== 'ok' ? `<tr><td colspan="2" class="small ${noteRs.ton === 'warn' ? 'warn-text' : 'muted'}" id="b-exo"><div class="note-totaux">${h(noteRs.texte)}</div></td></tr>` : ''}
@@ -23518,6 +23533,7 @@
       const rsAvant = Number(p.withholdingRate) || 0;
       Object.assign(p, formValues(head));
       p.fees = Number(p.fees) || 0;
+      if (p.avanceImpot != null) p.avanceImpot = Number(p.avanceImpot) || 0;
       p.withholdingRate = Number(p.withholdingRate) || 0;
       if (p.withholdingRate !== rsAvant) rsChoisie = true;
       touch();
@@ -23599,7 +23615,7 @@
             tvaRecuperable: C.tvaRecuperable(vise, company()), projectId: p.projectId || vise.projectId || '',
             withholdingRate: vise.withholdingRate == null ? p.withholdingRate : vise.withholdingRate,
             subject: p.subject || 'Avoir sur ' + (vise.number || vise.subject || 'la facture'),
-            approchePour: p.approchePour || vise.approchePour || '', lines: (vise.lines || []).map(C.copieLigneAchat) });
+            approchePour: p.approchePour || vise.approchePour || '', lines: (vise.lines || []).map(C.copieLigneAchat), ...(Number(vise.avanceImpot) ? { avanceImpot: vise.avanceImpot } : {}) });
           if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(p)), destination: 'charge', deductible: true }];
           achatReprise = { hash: location.hash, p, isNew, rempli: etatRempli, ...(luParIA ? { lecture: luParIA } : {}) };
           render(true);
@@ -24730,6 +24746,7 @@
       } });
       if (!isNew && !lie) {
         a.push({ titre: 'Suite' });
+        if (p.kind === 'facture' && !p.approchePour && (p.lines || []).some(l => l.destination === 'stock')) a.push({ icon: 'article', label: 'Coût de revient de l\'arrivage', hint: 'douane, transport, transitaire, et tes prix de vente', run: () => navigate('#/arrivage/' + p.id) });
         a.push({ icon: 'annuler', label: 'Saisir un avoir', hint: 'retour, rabais, erreur du fournisseur', run: () => navigate(`#/achat/new/${p.supplierId || '-'}/avoir/${p.id}`) });
         a.push({ icon: 'argent', label: 'Saisir un acompte versé', hint: 'payé d\'avance, à déduire', run: () => navigate(`#/achat/new/${p.supplierId || '-'}/acompte/${p.id}`) });
       }

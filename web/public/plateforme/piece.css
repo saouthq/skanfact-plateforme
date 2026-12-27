@@ -219,6 +219,8 @@
 /* (1.390.360) Les frais d'approche reçus par un achat de marchandises, sous son résumé. */
 .buy-editor #b-head > .ac-approche-recue { margin-top: 12px; }
 .ac-approche-recue ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.ac-approche-recue p { margin: 4px 0 10px; }
+.ac-approche-recue a.btn { text-decoration: none; }
 .buy-editor.lecture #b-head > .lecture-piece { border-top: 1px dashed var(--sb-trait); margin-top: 12px; padding-top: 8px; }
 .buy-editor.lecture #b-head > #ac-sup[hidden] + .lecture-piece { border-top: 0; margin-top: 0; padding-top: 0; }
 /* « Montant payé (TTC) » d'une dépense : la devise à côté de la case, jamais dessous (vu en jouant la 1.357.0). */
@@ -464,9 +466,11 @@
   .ac-ligne4 { grid-template-columns: minmax(0, 1fr); }
 }
 #b-totals.totals-box table tr.ac-grand td { text-align: start; }
-.ed-lignes table.buy-lines th:nth-child(2) { width: 56px !important; }
+.ed-lignes table.buy-lines th:nth-child(2) { width: 68px !important; }
 .ed-lignes table.buy-lines th:nth-child(3) { width: 92px !important; }
 .ed-lignes table.buy-lines th:nth-child(4) { width: 70px !important; }
+/* (1.390.453) La TVA de la douane est un montant, pas un taux : « 10 465,200 » se coupait à « 10 465,2 ». */
+.ed-lignes table.buy-lines:has([data-k="tvaDouane"]) th:nth-child(4) { width: 104px !important; }
 .ed-lignes table.buy-lines th:nth-child(5) { width: 112px !important; }
 .ed-lignes table.buy-lines th:nth-child(6) { width: 56px !important; }
 .ed-lignes table.buy-lines th:nth-child(7) { width: 100px !important; }

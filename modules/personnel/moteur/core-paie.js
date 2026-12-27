@@ -1321,7 +1321,7 @@
         // soldée — celle d'une retenue à 1,5 % sur 1 000 DT réglés à moitié est 500.
         const part = t.base.withholding ? o.rs / t.base.withholding : 0;
         return { purchaseId: p.id, supplier: sup.name || '—', matricule: sup.matricule || '',
-          number: p.number || '', date: o.date, dateFacture: p.date, base: round3((t.base.totalTTC - t.base.fees) * part),
+          number: p.number || '', date: o.date, dateFacture: p.date, base: round3((t.base.totalTTC - t.base.fees - t.base.aLaDouane) * part),
           rate: Number(p.withholdingRate) || 0, amount: o.rs, certificate: !!p.withholdingCertificate };
       })
       .sort((a, b) => (a.date || '').localeCompare(b.date || ''));

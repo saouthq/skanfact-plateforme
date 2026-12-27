@@ -184,6 +184,8 @@
     if (!tva) return ['info', 'Sans TVA', lue ? `la pièce porte ${dtSx(lue)} de TVA, l'écriture n'en récupère pas` : 'aucune TVA récupérable n\'est écrite', ''];
     if (lue != null && lue !== tva) return ['att', 'La TVA lue n\'est pas la TVA écrite', `la pièce dit ${dtSx(lue)}, l'écriture ${dtSx(tva)}`, dtSx(tva)];
     const titre = lue != null ? 'La TVA lue = la TVA écrite' : 'La TVA écrite';
+    // (1.390.453) Payée à la douane, elle ne suit aucun taux de la pièce : elle se lit sur la déclaration.
+    if (L.length && L.every(l => /à la douane/i.test(l.libelle || ''))) return ['ok', titre, `payée à la douane : elle se lit sur la déclaration, pas sur un taux${aVoir}`, dtSx(tva)];
     if (L.length > 1) return ['ok', lue != null ? titre : 'La TVA écrite, à plusieurs taux', `${L.map(l => l.libelle || l.compte).join(' · ')}${aVoir}`, dtSx(tva)];
     // Une seule ligne de TVA qu'aucun taux connu n'explique : on le dit, sans lui inventer un taux.
     return t === 'mixte' ? [lue != null ? 'ok' : 'att', titre, `sur ${dtSx(htSx(e))} : aucun taux seul n'y retombe, la facture en a sans doute plusieurs${aVoir}`, dtSx(tva)]

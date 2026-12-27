@@ -2248,6 +2248,8 @@
     const deductible = round3(buys.reduce((s, r) => s + r.deductible, 0));
     const carry = round3(Math.max(0, Number(carryIn) || 0));
     const balance = round3(collected - deductible - carry);
+    // (1.390.453) Ce que la TVA déductible doit à la douane, et l'avance d'impôt payée au même guichet (qui n'est pas de la TVA).
+    const payeeALaDouane = round3(buys.reduce((s, r) => s + r.tvaDouane, 0)), avanceImpot = round3(buys.reduce((s, r) => s + r.avanceImpot, 0));
     // Timbres des factures de la période : ils ne sont pas de la TVA mais se déclarent aussi. À VÉRIFIER.
     const stamps = round3(sales.reduce((s, r) => s + r.timbre, 0));
     // (1.388.42, FISC-2) La FODEC facturée sur la période : collectée pour l'État, elle se déclare avec la TVA (À VÉRIFIER).
@@ -2258,7 +2260,7 @@
     const withheldBySale = retenuesDeLaPeriode(data, company, period, 'ventes').total;
     const withheldOnBuys = retenuesDeLaPeriode(data, company, period, 'achats').total;
     return {
-      period, byRate, collected, deductible, carryIn: carry,
+      period, byRate, collected, deductible, payeeALaDouane, avanceImpot, carryIn: carry,
       toPay: balance > 0 ? balance : 0,
       carryOut: balance < 0 ? round3(-balance) : 0,     // crédit de TVA reportable sur la période suivante
       stamps, fodec, withheldBySale, withheldOnBuys,
@@ -2989,14 +2991,15 @@
       { key: 'statusLabel', label: 'Statut' }, { key: 'paid', label: 'Payé', type: 'money' }, { key: 'remaining', label: 'Reste', type: 'money' }
     ];
   }
-  function buyCsvColumns() {
+  // `rows` : les pièces du journal. L'avance d'impôt payée à la douane n'a sa colonne que si l'une d'elles en porte une (1.390.453).
+  function buyCsvColumns(rows) {
     return [
       // « Pièce » est la référence des écritures (10.14.1, LET-01) : le numéro du fournisseur, ou
       // « SN-AAAAMMJJ » pour un ticket qui n'en a pas — le nom de son dossier dans le paquet.
       { key: 'date', label: 'Date', type: 'date' }, { key: 'number', label: 'N° fournisseur' }, { key: 'piece', label: 'Pièce' }, { key: 'supplier', label: 'Fournisseur' },
       { key: 'kind', label: 'Nature' }, { key: 'category', label: 'Catégorie' }, { key: 'subject', label: 'Objet' },
       { key: 'ht', label: 'HT', type: 'money' }, { key: 'tva', label: 'TVA', type: 'money' }, { key: 'deductible', label: 'TVA déductible', type: 'money' },
-      { key: 'fees', label: 'Timbre et frais', type: 'money' }, { key: 'ttc', label: 'TTC', type: 'money' },
+      { key: 'fees', label: 'Timbre et frais', type: 'money' }, ...((rows || []).some(r => r.avanceImpot) ? [{ key: 'avanceImpot', label: 'Avance d\'impôt', type: 'money' }] : []), { key: 'ttc', label: 'TTC', type: 'money' },
       // La retenue que la pièce PORTE : elle s'opère au règlement (10.14.0), et c'est le journal des
       // règlements qui dit quand.
       { key: 'rs', label: 'Retenue à la source', type: 'money' }, { key: 'net', label: 'Net à payer', type: 'money' }, { key: 'status', label: 'Statut' }
@@ -3458,7 +3461,9 @@
             if (t.base.byDestination[k]) e.debit(dest[k] || acc.charges, `${label} (${k})`, t.base.byDestination[k], { destination: k });
           });
           if (t.base.fees) e.debit(acc.fraisAccessoires, `Frais accessoires ${num}`, t.base.fees);
-          if (t.base.deductibleVAT) e.debit(acc.tvaDeductible, `TVA déductible ${num}`, t.base.deductibleVAT);
+          // (1.390.453) L'avance d'impôt payée à la douane : une créance sur l'État, au compte des acomptes d'impôt (À VÉRIFIER).
+          if (t.base.avanceImpot) e.debit(acc.impots, `Avance d'impôt à la douane ${num}`, t.base.avanceImpot);
+          if (t.base.deductibleVAT) e.debit(acc.tvaDeductible, `${tvaPayeeALaDouane(t) === t.base.deductibleVAT ? 'TVA payée à la douane' : 'TVA déductible'} ${num}`, t.base.deductibleVAT);
           // TVA non déductible : elle n'est pas récupérable, elle grossit le COÛT de ce qu'elle a
           // payé — la charge, le stock ou le bien immobilisé (10.14.0 ; avant, toujours la charge,
           // et une voiture de tourisme passait sa TVA en frais l'année de l'achat au lieu de
@@ -10008,7 +10013,7 @@
     serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps, phraseEcartSeries, numerosReserves, numeroDeLaVente, serieVendue,
     propositionsDeGarantie, garantiesAProposer, garantiesParClient, ligneDeMaintenance, etatDesGaranties,
     mergeData, phrasesDeFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
-    purchaseTotals, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
+    purchaseTotals, avancesDImpot, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
     remiseEffective,
     periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, compteClients, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
     amountToWords, intToWords, intToWordsEn, documentHtml, fitToPage, paginate, mettreEnPage,

@@ -61,7 +61,7 @@
     clients: 'vendre', catalogue: 'vendre', caisse: 'vendre', fournisseurs: 'acheter', achats: 'acheter', stock: 'acheter', garanties: 'acheter',
     immos: 'acheter', tresorerie: 'encaisser', marges: 'piloter', stats: 'piloter', paie: 'equipe', compta: 'declarer',
     modules: 'commencer', parametres: 'piloter', aide: 'commencer', guide: 'commencer',
-    doc: 'vendre', client: 'vendre', contrat: 'vendre', fournisseur: 'acheter', achat: 'acheter', affaire: 'piloter',
+    doc: 'vendre', client: 'vendre', contrat: 'vendre', fournisseur: 'acheter', achat: 'acheter', arrivage: 'acheter', affaire: 'piloter',
     salarie: 'equipe', article: 'acheter', immo: 'acheter'
   };
   // Le dessin d'une famille quand celui de son domaine ne la dit pas (Clients et catalogue n'est
@@ -135,6 +135,8 @@
       texte: "<p>La fiche d'un fournisseur : ses factures, ce que tu lui dois encore, et ses conditions.</p>" },
     achat: { titre: "Une facture d'achat", resume: "Le fournisseur, les lignes, la TVA récupérable.", fiche: 'achat',
       texte: "<p>Une facture d'achat ou une dépense : le fournisseur, ce que tu as acheté ligne par ligne (et où ça va : charge, stock ou immobilisation), et la TVA que tu récupères. « Lire avec l'IA » remplit la pièce depuis la photo de la facture du fournisseur, même écrite à la main.</p>" },
+    arrivage: { titre: "Coût de revient de l'arrivage", resume: "Ce que ta marchandise importée te coûte vraiment, et à combien la vendre.", fiche: 'arrivage',
+      texte: "<p>La marchandise, la douane, le transport, le transitaire : tape ce que tu as payé, SkanFact le répartit sur chaque article selon sa valeur. À droite, <b>ce que te revient un euro acheté</b> ; en bas, tes prix de vente, avec la marge que tu choisis.</p><p>En enregistrant, chaque personne payée a sa pièce dans tes achats : rien à ressaisir pour la TVA ni pour ton comptable.</p>" },
     affaire: { titre: "Une affaire", resume: "Un chantier ou un projet, et ce qu'il te rapporte vraiment.", fiche: 'affaire',
       texte: "<p>Une affaire rassemble les ventes et les achats d'un même chantier : c'est là que tu vois ce qu'il te rapporte <b>vraiment</b>.</p>" },
     salarie: { titre: "La fiche d'un salarié", resume: "Son contrat, ses bulletins, ses congés, ses avances.", fiche: 'salarie',
@@ -395,6 +397,14 @@
   b('#more-btn', "Les gestes plus rares : dupliquer, supprimer.", { route: 'achat' });
   b('#dup', "Crée une copie de cet achat.", { route: 'achat' });
   b('#del', "Supprime cet achat (après confirmation).", { route: 'achat' });
+  b('#ac-arrivage', "Ouvre l'écran où se tapent la douane, le transport et le transitaire : SkanFact en tire le coût de chaque article et tes prix de vente.", { route: 'achat', nom: 'Coût de revient de l\'arrivage' });
+  b('#save', "Écrit une facture d'achat par personne payée et la rattache à la marchandise. Rien ne change dans tes prix de vente.", { route: 'arrivage' });
+  b('#arr .arr-qui .combo-btn', "La personne ou l'entreprise que tu as payée pour ce frais. Elle a sa pièce dans tes achats ; deux frais à la même personne font une seule pièce.", { nom: 'À qui', cle: 'arr:qui' });
+  b('#arr [data-ht]', "Ce que tu as payé, hors taxe, en dinars. Une case vide ne compte pas.", { nom: 'Montant HT', cle: 'arr:ht' });
+  b('#arr-autre', "Ajoute un frais qui n'est pas dans la liste : tu lui donnes un nom, et la personne payée.");
+  b('#arr-tout', "Montre les articles suivants de la facture.");
+  b('#arr-appliquer', "Pose ces prix de vente dans ton catalogue, d'un seul coup. « Annuler » les remet comme avant.");
+  b('[data-arrondi]', "Le prix que voit ton client s'arrondit au chiffre choisi, toujours vers le haut.", { nom: 'Arrondir le prix', cle: 'arr-arrondi' });
   b('#b-notes', "Ce qu'il faut se rappeler sur cet achat. Jamais imprimé.", { nom: 'Notes' });
 
   // ---------- marges et affaires ----------
@@ -2553,6 +2563,7 @@
       contrat: { texte: 'Il te faut d\'abord un contrat récurrent (page « Facturation récurrente »).' },
       fournisseur: { texte: 'Il te faut d\'abord un fournisseur.', visite: 'fournisseur' },
       achat: { texte: 'Il te faut d\'abord une facture d\'achat.', visite: 'achat' },
+      arrivage: { texte: 'Il te faut d\'abord une facture d\'achat de marchandises, avec ses articles « en stock ».', visite: 'achat' },
       affaire: { texte: 'Il te faut d\'abord une affaire (page « Marges », onglet Affaires).' },
       salarie: { texte: 'Il te faut d\'abord un salarié.', visite: 'salarie' },
       article: { texte: 'Il te faut d\'abord un article suivi en stock (fiche d\'une prestation du catalogue, case « Suivi en stock »).' },

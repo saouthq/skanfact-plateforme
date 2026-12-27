@@ -778,3 +778,34 @@ Deux captures du premier importateur, le 27/12/2026 : « J'ai pas compris » dev
 - **Un dernier jour férié ou un dimanche** : le lendemain est accepté (agenda de l'administration). Le calendrier garde la date de la loi et le dit.
 
 Tests : `tests/moteur/calendrier-annuel-1390-451.test.ts`, `tests/web/achat-sans-numero-1390-451.test.ts`.
+
+## Le coût de revient d'un arrivage, sur un seul écran (1.390.453)
+
+L'importateur tient ce calcul sur un tableur : la facture en euros, le cours, chaque frais, et « combien me coûte un euro d'achat ».
+L'écran s'ouvre depuis l'achat (« Coût de revient », `#/arrivage/<achat>`, `arrivage.js`). Dessin validé par Skander le 27/12/2026.
+
+- **Une seule saisie, des vraies pièces.** L'écran écrit **une facture d'achat par personne payée** (la douane, le transporteur, le
+  transitaire…), rattachée à l'achat (`approchePour`). Deux frais à la même personne font une pièce à deux lignes. Retaper un montant corrige
+  la pièce ; vider sa case l'enlève ; une pièce réglée, d'un mois clôturé ou couverte par un avoir ne se touche plus d'ici, elle se lit avec son
+  lien. Un frais sans personne ne s'enregistre pas, et l'écran montre la case. « Annuler » rend tout, d'un geste.
+- **« 1 € te revient à 4,917 DT »** : le coût total divisé par le montant de la facture. En dinars, « 1 DT d'achat te revient à… ». Le mot
+  « coefficient » n'est écrit nulle part.
+- **Le cours est celui de la déclaration en douane** ; il devient le taux de change de l'achat (À VÉRIFIER : celui de la facture, pour les
+  livres ?). Un mois clôturé garde le sien.
+- **Tout est hors taxe.** La TVA de chaque frais se lit à côté et n'entre jamais dans le coût, sauf quand l'entreprise ne la récupère pas.
+- **Ce qui se paie à la douane sans être un coût** (migration 0310) :
+  - la **TVA** se recopie de la déclaration (`tvaDouane` sur sa ligne) : elle se compte sur la valeur en douane, que la pièce ne dit pas, donc
+    elle ne se recalcule jamais. « TVA à payer » dit la part payée à la douane, son écriture aussi (« TVA payée à la douane … ») ;
+  - l'**avance d'impôt** (`avanceImpot` sur la pièce) va au compte des acomptes d'impôt, 434 (À VÉRIFIER). Une case la compte dans le coût
+    **pour ses prix de vente seulement** : ni le stock, ni les livres ne la prennent, et l'écran le dit ;
+  - ni l'une ni l'autre, ni les droits, n'entrent dans l'assiette de la **retenue à la source**, même quand le transitaire les facture avec
+    son travail (À VÉRIFIER). La douane se paie en dinars : le serveur refuse une telle pièce en devise.
+- **Les prix de vente** : une marge en pour cent **du coût**, pour tous ou par article, ou un prix tapé ; le TTC s'arrondit vers le haut. Rien ne
+  change dans le catalogue avant « Appliquer ces prix ».
+- Exemple : 12 000 € à 3,400, 18 200 DT de frais : 59 000 DT, soit 4,917 DT l'euro.
+- **Reste ouvert** : un total sans prix par ligne, deux devises sur un même arrivage, un arrivage de plusieurs factures (chacune a son écran ;
+  le même numéro de déclaration se signale), la répartition au poids ou au volume.
+
+Tests : `tests/moteur/arrivage-1390-453.test.ts`, `tests/moteur/douane-1390-453.test.ts`, `tests/v10/douane-1390-453.test.ts`,
+`tests/web/arrivage-1390-453.test.ts`, `tests/web/arrivage-voisins-1390-453.test.ts` (la pièce de la douane sur sa page, au téléphone, au
+journal, sur « TVA à payer » et au Cabinet).

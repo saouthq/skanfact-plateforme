@@ -46,7 +46,7 @@ describe('le calcul d\'un achat', () => {
 
 const COMPTES: ComptesAchat = {
   fournisseurs: '401', charges: '606', achatsStock: '607', immobilisations: '22', fraisAccessoires: '608',
-  tvaDeductible: '4366', avancesFournisseurs: '409', gainsChange: '755', pertesChange: '655', retenueOperee: '4352',
+  tvaDeductible: '4366', avancesFournisseurs: '409', gainsChange: '755', pertesChange: '655', retenueOperee: '4352', impots: '434',
 };
 const ecrire = (a: Achat, r?: RattachementAchat) => ecritureDAchat(calculerAchat(a, TND), a, TND, COMPTES, r).lignes.map((l) => `${l.compte} ${l.debit} ${l.credit}`);
 

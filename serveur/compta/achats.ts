@@ -8,7 +8,7 @@
 import { TND, type Devise } from '../../moteur/argent.ts';
 import {
   calculerAchat, ecritureDAchat, ecritureDEffetRemis, ecritureDeReglementFournisseur, ecritureDImputationAcompte, imputationAchat,
-  type Achat, type ComptesAchat, type Destination, type NatureAchat, type TotauxAchat,
+  type Achat, type ComptesAchat, type Destination, type NatureAchat, type NatureDouane, type TotauxAchat,
 } from '../../moteur/achats.ts';
 import type { LigneEcriture } from '../../moteur/ecritures.ts';
 import { retenueAuFil, type PieceLiee, type Reglement, type RetenueAuFil } from '../../moteur/reglements.ts';
@@ -30,23 +30,24 @@ async function lireMembres(tx: Transaction, entreprise: string, racine: string):
   const pieces = await db.selectFrom('achats.piece as p').innerJoin('socle.devise as d', 'd.code', 'p.devise')
     .leftJoin('socle.tiers as t', 't.id', 'p.fournisseur')
     .select(['p.id', 'p.nature', 'p.lie', 'p.fournisseur', 'p.numero_fournisseur', 'p.date_piece', 'p.devise', 'd.decimales', 'p.cours',
-      'p.frais', 'p.taux_retenue', 'p.seuil_retenue', 'p.tva_recuperable', 'p.categorie', 't.raison_sociale'])
+      'p.frais', 'p.avance_impot', 'p.taux_retenue', 'p.seuil_retenue', 'p.tva_recuperable', 'p.categorie', 't.raison_sociale'])
     .where('p.entreprise', '=', entreprise).where((eb) => eb.or([eb('p.id', '=', racine), eb('p.lie', '=', racine)]))
     .orderBy('p.date_piece').orderBy('p.id').execute();
   const tete = pieces.find((p) => p.id === racine);
   if (!tete || tete.lie !== null) return [];
   const ids = pieces.map((p) => p.id);
-  const lignes = await db.selectFrom('achats.ligne').select(['piece', 'quantite', 'prix_unitaire', 'taux_tva', 'destination', 'non_deductible', 'ttc_ticket'])
+  const lignes = await db.selectFrom('achats.ligne').select(['piece', 'quantite', 'prix_unitaire', 'taux_tva', 'destination', 'non_deductible', 'ttc_ticket', 'nature_douane', 'tva_douane'])
     .where('piece', 'in', ids).orderBy('piece').orderBy('rang').execute();
   const reglements = await db.selectFrom('achats.reglement').select(['id', 'piece', 'date_reglement', 'montant', 'cours', 'mode', 'compte', 'rang', 'effet_recu_le', 'rejet_de'])
     .where('entreprise', '=', entreprise).where('piece', 'in', ids).orderBy('rang').execute();
   const membres = pieces.map((p): Membre => {
     const devise: Devise = { code: p.devise, decimales: p.decimales };
     const achat: Achat = {
-      nature: p.nature as NatureAchat, devise, cours: p.cours ?? undefined, frais: p.frais, tauxRetenue: p.taux_retenue, seuilRetenue: p.seuil_retenue, tvaRecuperable: p.tva_recuperable,
+      nature: p.nature as NatureAchat, devise, cours: p.cours ?? undefined, frais: p.frais, avanceImpot: p.avance_impot, tauxRetenue: p.taux_retenue, seuilRetenue: p.seuil_retenue, tvaRecuperable: p.tva_recuperable,
       lignes: lignes.filter((l) => l.piece === p.id).map((l) => ({
         quantite: l.quantite, prixUnitaire: l.prix_unitaire, tauxTva: l.taux_tva, destination: l.destination as Destination, nonDeductible: l.non_deductible,
         ttcTicket: l.ttc_ticket,
+        douane: l.nature_douane as NatureDouane | null, tvaDouane: l.tva_douane,
       })),
     };
     return {
@@ -64,13 +65,17 @@ const ENTREE: Record<NatureAchat, string> = {
   facture: 'compta.libelle.achat.facture', depense: 'compta.libelle.achat.depense', avoir: 'compta.libelle.achat.avoir', acompte: 'compta.libelle.achat.acompte',
 };
 
+// (1.390.453) La TVA de cette pièce a toute été payée à la douane : son libellé le dit au comptable, elle ne suit aucun taux de la pièce.
+const touteDeLaDouane = (t: TotauxAchat): boolean => t.tvaDeductible > 0n && t.lignes.every((l) => !l.deductible || l.tva === 0n || l.douane === 'tva');
+
 // Les lignes du moteur, avec leurs libellés.
-function lignesDAchat(lignes: LigneEcriture[], l: { entree: string; numero: string; regularisation: string }): LigneAEcrire[] {
+function lignesDAchat(lignes: LigneEcriture[], l: { entree: string; numero: string; regularisation: string; tvaDouane: boolean }): LigneAEcrire[] {
   let apresRetenue = false;
   return lignes.map((x) => {
     let texte = l.entree;
     if (x.nature === 'frais') texte = libelle('compta.libelle.frais', { numero: l.numero });
-    else if (x.nature === 'tva') texte = libelle('compta.libelle.tva_deductible', { numero: l.numero });
+    else if (x.nature === 'tva') texte = libelle(l.tvaDouane ? 'compta.libelle.tva_douane' : 'compta.libelle.tva_deductible', { numero: l.numero });
+    else if (x.nature === 'avance_impot') texte = libelle('compta.libelle.avance_impot', { numero: l.numero });
     else if (x.nature === 'change') texte = libelle('compta.libelle.change', { numero: l.numero });
     else if (x.nature === 'retenue' || (x.nature === 'fournisseur' && apresRetenue)) texte = l.regularisation;
     apresRetenue = x.nature === 'retenue';
@@ -98,7 +103,7 @@ export async function ecrituresDeLaFamilleDAchat(tx: Transaction, entreprise: st
     // (1.390.348) La charge va au compte de sa catégorie ; une pièce rattachée sans catégorie prend celle de sa facture.
     fournisseurs: compteFournisseur(plan, m.fournisseur), charges: compteDeCharge(plan, m.categorie || tete.categorie), achatsStock: P.achatsStock, immobilisations: P.immobilisations,
     fraisAccessoires: P.fraisAccessoires, tvaDeductible: P.tvaDeductible, avancesFournisseurs: P.avancesFournisseurs,
-    gainsChange: P.gainsChange, pertesChange: P.pertesChange, retenueOperee: P.rsOperee,
+    gainsChange: P.gainsChange, pertesChange: P.pertesChange, retenueOperee: P.rsOperee, impots: P.impots,
   });
   const numeroDe = (m: Membre) => m.numero ?? libelle('compta.libelle.sans_numero', {});
   const entreeDe = (m: Membre) => libelle(ENTREE[m.nature], { numero: numeroDe(m), fournisseur: m.nom });
@@ -128,7 +133,7 @@ export async function ecrituresDeLaFamilleDAchat(tx: Transaction, entreprise: st
     const regularisation = libelle('compta.libelle.regularisation', { facture: numeroDe(tete), numero });
     datees.push({ date: m.date, ordre: ordre++, e: {
       journal: 'AC', date: m.date, origineType: 'achat', origine: m.id, piece: m.numero, tiers: m.fournisseur, libelle: entree,
-      lignes: lignesDAchat(e.lignes, { entree, numero, regularisation }),
+      lignes: lignesDAchat(e.lignes, { entree, numero, regularisation, tvaDouane: touteDeLaDouane(m.totaux) }),
     } });
   }
   if (tete.nature === 'facture' || tete.nature === 'depense') {

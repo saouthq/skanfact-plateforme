@@ -57,6 +57,7 @@ export function pagesEntreprise(ids: Record<string, string>): string[] {
 // Les routes de l'entreprise que la comparaison n'ouvre pas, et pourquoi (une route neuve doit entrer dans la liste,
 // ou ici, avec sa raison : tests/commun/comparer.test.ts).
 export const ROUTES_NON_OUVERTES: Record<string, string> = {
+  arrivage: 'le coût de revient d\'un achat venu de l\'étranger : l\'exemple n\'en a pas ; tests/web/arrivage-1390-453 l\'ouvre',
   listeprix: 'la fiche d\'une liste de prix : l\'exemple n\'en a pas ; la liste des listes est comparée (#/listesprix)',
   reception: 'la fiche d\'une réception : la liste des réceptions est comparée (#/commandesf/receptions)',
   commandef: 'une commande neuve est comparée (#/commandef/new) ; l\'exemple n\'en garde pas',

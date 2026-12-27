@@ -97,6 +97,8 @@ declarerTextes({
   'compta.libelle.sans_numero': '(sans numéro)',
   'compta.libelle.frais': 'Frais accessoires {numero}',
   'compta.libelle.tva_deductible': 'TVA déductible {numero}',
+  'compta.libelle.tva_douane': 'TVA payée à la douane {numero}',
+  'compta.libelle.avance_impot': 'Avance d\'impôt à la douane {numero}',
   'compta.libelle.imputation': 'Imputation acompte {acompte} sur {numero}',
   'compta.libelle.reglement_fournisseur': 'Règlement fournisseur {numero} — {fournisseur}',
   'compta.libelle.reglement_fournisseur_poche': 'Règlement fournisseur {numero} — {fournisseur} (avancé par le gérant)',

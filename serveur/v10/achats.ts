@@ -9,7 +9,7 @@
 // Un seul refus, et rien de l'envoi n'est écrit (la transaction de l'enregistrement).
 
 import { sql } from 'kysely';
-import { calculerAchat, DESTINATIONS, type Achat, type Destination, type NatureAchat } from '../../moteur/achats.ts';
+import { calculerAchat, DESTINATIONS, NATURES_DOUANE, type Achat, type Destination, type NatureAchat, type NatureDouane } from '../../moteur/achats.ts';
 import { versTexte } from '../../moteur/argent.ts';
 import { famillesDesAchats, reecrireFamillesDAchat } from '../compta/achats.ts';
 import { requetes, type Transaction } from '../base.ts';
@@ -51,9 +51,9 @@ async function ficheFournisseur(tx: Transaction, entreprise: string, ref: string
 // ── Lire un achat de la v10 ──────────────────────────────────────────────────────────────────────
 type AchatLu = {
   nature: NatureAchat; fournisseur: string | null; numero: string | null; date: string; echeance: string | null;
-  devise: string; decimales: number; cours: bigint | null; tauxRetenue: bigint; seuilRetenue: bigint | null; frais: bigint; tvaRecuperable: boolean;
+  devise: string; decimales: number; cours: bigint | null; tauxRetenue: bigint; seuilRetenue: bigint | null; frais: bigint; avanceImpot: bigint; tvaRecuperable: boolean;
   objet: string | null; categorie: string | null; lie: string | null; natureRetenue: string | null;
-  lignes: { designation: string; quantite: bigint; prixUnitaire: bigint; tauxTva: bigint; destination: Destination; nonDeductible: boolean; ttcTicket: bigint | null }[];
+  lignes: { designation: string; quantite: bigint; prixUnitaire: bigint; tauxTva: bigint; destination: Destination; nonDeductible: boolean; ttcTicket: bigint | null; douane?: NatureDouane | null; tvaDouane?: bigint | null }[];
 };
 
 async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperableParDefaut: boolean): Promise<AchatLu> {
@@ -78,6 +78,17 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
   }
   const frais = exact(p.fees ?? 0, d.decimales);
   if (frais === null || (frais < 0n ? -frais : frais) > PLAFOND_UNITES * 10n ** BigInt(d.decimales)) throw new Refus('v10.achat_frais', { valeurs: { numero, devise, decimales: String(d.decimales) } });
+  // (1.390.453) Ce qui se paie à la douane se paie en dinars : l'avance d'impôt de la pièce, et la TVA recopiée de la déclaration
+  // sur sa ligne. Un montant illisible se refuse : il compterait dans la TVA récupérée ou dans l'impôt payé d'avance.
+  const payeALaDouane = (v: unknown): bigint => {
+    const m = typeof v === 'string' && v.trim() !== '' && !/^\d+(\.\d+)?$/.test(v.trim()) ? null : exact(v ?? 0, d.decimales);
+    if (m === null || m < 0n || m > PLAFOND_UNITES * 10n ** BigInt(d.decimales)) throw new Refus('v10.achat_douane', { valeurs: { numero } });
+    return m;
+  };
+  const avanceImpot = payeALaDouane(p.avanceImpot);
+  if (devise !== 'TND' && (avanceImpot > 0n || (Array.isArray(p.lines) ? p.lines : []).some((l) => estObjet(l) && (NATURES_DOUANE as unknown[]).includes(l.douane)))) {
+    throw new Refus('v10.achat_douane_devise', { valeurs: { numero, devise } });
+  }
   const tauxRetenue = exact(p.withholdingRate ?? 0, DEC.taux);
   if (tauxRetenue === null || tauxRetenue < 0n || tauxRetenue > CENT_POUR_CENT) throw new Refus('v10.achat_retenue', { valeurs: { numero } });
   // (1.390.336, essai comptable T17 ; À VÉRIFIER) Le seuil de la retenue : seulement sur une pièce où l'écran l'a posé à sa
@@ -100,6 +111,10 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
     const ticket = x.ttcTicket === undefined || x.ttcTicket === null || x.ttcTicket === '' ? null : exact(x.ttcTicket, d.decimales);
     const ttcTicket = ticket !== null && ticket >= 0n && ticket <= PLAFOND_UNITES * 10n ** BigInt(d.decimales) ? ticket : null;
     return { designation: String(x.label ?? '').trim().slice(0, 500) || '—', quantite, prixUnitaire, tauxTva, destination, nonDeductible: x.deductible === false, ttcTicket };
+  }).map((l, i) => {
+    const x: Json = Array.isArray(p.lines) && estObjet(p.lines[i]) ? p.lines[i] : {};
+    const douane = (NATURES_DOUANE as unknown[]).includes(x.douane) ? x.douane as NatureDouane : null;
+    return { ...l, douane, tvaDouane: douane === 'tva' ? payeALaDouane(x.tvaDouane) : null };
   });
 
   // Le fournisseur : sa fiche au serveur, créée depuis le dossier s'il n'en a pas encore.
@@ -115,7 +130,7 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
   }
   return {
     nature, fournisseur, numero: texteOuNul(p.number, 200), date: p.date as string, echeance,
-    devise, decimales: d.decimales, cours, tauxRetenue, seuilRetenue, frais,
+    devise, decimales: d.decimales, cours, tauxRetenue, seuilRetenue, frais, avanceImpot,
     // La valeur de la pièce, sinon le régime de l'entreprise ce jour-là, gardée sur la pièce (D6).
     tvaRecuperable: typeof p.tvaRecuperable === 'boolean' ? p.tvaRecuperable : recuperableParDefaut,
     objet: texteOuNul(p.subject, 500), categorie: texteOuNul(p.category, 200),
@@ -128,10 +143,10 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
 
 // Les montants d'un achat, dans SA devise : le moteur calcule sans cours quand on lui donne la
 // devise de la pièce comme devise de la comptabilité (ses montants en dinars viennent à la lecture).
-export function totauxDansSaDevise(a: Pick<AchatLu, 'nature' | 'devise' | 'decimales' | 'lignes' | 'frais' | 'tauxRetenue' | 'tvaRecuperable'> & Partial<Pick<AchatLu, 'seuilRetenue' | 'cours'>>) {
+export function totauxDansSaDevise(a: Pick<AchatLu, 'nature' | 'devise' | 'decimales' | 'lignes' | 'frais' | 'tauxRetenue' | 'tvaRecuperable'> & Partial<Pick<AchatLu, 'seuilRetenue' | 'cours' | 'avanceImpot'>>) {
   const devise = { code: a.devise, decimales: a.decimales };
   const achat: Achat = {
-    nature: a.nature, devise, lignes: a.lignes.map((l) => ({ ...l })), frais: a.frais, tauxRetenue: a.tauxRetenue, tvaRecuperable: a.tvaRecuperable,
+    nature: a.nature, devise, lignes: a.lignes.map((l) => ({ ...l })), frais: a.frais, avanceImpot: a.avanceImpot ?? 0n, tauxRetenue: a.tauxRetenue, tvaRecuperable: a.tvaRecuperable,
     // Le cours sert seulement à comparer le seuil en dinars : les montants restent dans la devise de la pièce.
     seuilRetenue: a.seuilRetenue ?? null, cours: a.cours ?? undefined,
   };
@@ -150,7 +165,7 @@ async function tenirAchat(tx: Transaction, entreprise: string, utilisateur: stri
   }
   const champs = {
     nature: a.nature, fournisseur: a.fournisseur, numero_fournisseur: a.numero, date_piece: a.date, echeance: a.echeance,
-    devise: a.devise, cours: a.cours, taux_retenue: a.tauxRetenue, seuil_retenue: a.seuilRetenue, frais: a.frais, tva_recuperable: a.tvaRecuperable,
+    devise: a.devise, cours: a.cours, taux_retenue: a.tauxRetenue, seuil_retenue: a.seuilRetenue, frais: a.frais, avance_impot: a.avanceImpot, tva_recuperable: a.tvaRecuperable,
     objet: a.objet, categorie: a.categorie, nature_rs: a.natureRetenue,
     // Le rattachement se pose ensuite, quand toutes les pièces de l'envoi existent.
     lie: null,
@@ -173,6 +188,7 @@ async function tenirAchat(tx: Transaction, entreprise: string, utilisateur: stri
     await db.insertInto('achats.ligne').values({
       piece: id, entreprise, rang: i + 1, designation: brut?.designation ?? '—', quantite: l.quantite, prix_unitaire: l.prixUnitaire, taux_tva: l.tauxTva,
       destination: l.destination, non_deductible: !!l.nonDeductible, ht: l.ht, tva: l.tva, ttc: l.ttc, ttc_ticket: brut?.ttcTicket ?? null,
+      nature_douane: brut?.douane ?? null, tva_douane: brut?.tvaDouane ?? null,
     }).execute();
   }
   await tenirReglements(tx, REGLEMENTS_ACHATS, entreprise, utilisateur, id, lirePaiements(p.payments, nomDe(p), a.decimales, a.devise, 'v10.achat_reglement'));

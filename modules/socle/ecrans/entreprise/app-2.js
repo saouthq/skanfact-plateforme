@@ -507,6 +507,23 @@
     });
   routes.caisse = attendreAvant(() => !!ecranCaisse && feuillePrete(FEUILLE_CAISSE), chargerCaisse, 'Caisse', SANS_RESEAU_CAISSE, () => ecranCaisse.dessiner());
 
+  // (1.390.453) « Coût de revient de l'arrivage » (arrivage.js et sa feuille) : un écran d'importateur, demandé à sa première ouverture.
+  const FEUILLE_ARRIVAGE = '../plateforme/arrivage.css';
+  let ecranArrivage = null;
+  const chargerArrivage = () => Promise.all([window.SkanArrivage ? true : chargerScript('arrivage.js'), chargerFeuille(FEUILLE_ARRIVAGE, '../plateforme/telephone.css')])
+    .then(([script, feuille]) => {
+      if (script && window.SkanArrivage && !ecranArrivage) ecranArrivage = window.SkanArrivage.ecran({
+        $, $$, h, lbl, info, pl, pct, toast, refus, company, render, save, forget, combo, bindCombo, supplierForm, supplierById, supplierName, fournisseursEnService,
+        newPurchase, delaiAchat, dateFieldHtml, bindDateFields, dateIllisibleDans, DATE_ILLISIBLE, frMontant, frChiffre, lireMontant, symboleDevise, argentLu, lfIc,
+        enLecture, refusLecture, setGuard, clearGuard, reportDirty, navigate, licenceBlock, closedBlock, confirmDialog, choiceDialog, toastUndo,
+        dateDansLaPeriodeValidee, direAuComptableApres, fodec: () => Number(bridge.tauxFodec()) || 0, donnees: () => data,
+        retenirValidee: p => signaturesValidees.set(p.id, signatureAchat(p)),
+        ecritureDe: async p => (bridge.messagerie && bridge.messagerie.ecritureAchat && String(p.number || '').trim() ? bridge.messagerie.ecritureAchat(p.id, String(p.number).trim()) : null) });
+      return !!(ecranArrivage && feuille);
+    });
+  routes.arrivage = attendreAvant(() => !!ecranArrivage && feuillePrete(FEUILLE_ARRIVAGE), chargerArrivage, 'Coût de revient de l\'arrivage',
+    'Le calcul de l\'arrivage n\'est pas encore sur ce poste, et le réseau manque : il s\'ouvre dès qu\'il revient.', parts => ecranArrivage.dessiner(parts));
+
   routes.stock = () => {
     const cur = company().currency;
     const s = stockState;
@@ -5386,7 +5403,7 @@
       const q = comptaState.q.trim().toLowerCase();
       const allRows = C.purchaseJournal(data, company(), p);
       const rows = allRows.filter(r => !q || C.correspondRecherche(`${r.piece || ''} ${r.supplier || ''} ${r.subject || ''} ${r.category || ''} ${C.nomsJustificatifs({ attachments: C.justificatifsDe(data, { purchaseId: r.id }) })}`, q));
-      const sum = C.purchaseSummary(rows);
+      const sum = C.purchaseSummary(rows), avecAvance = rows.some(r => r.avanceImpot);
       const cols = [
         { key: 'date', label: 'Date', asc: true, cls: 'nw', val: r => r.date || '', get: r => C.fmtDate(r.date) },
         { key: 'number', label: 'N° fournisseur', asc: true, cls: 'nw', val: r => (r.number || r.piece || '').toLowerCase(), get: r => celluleNumeroAchat(r.number, r.piece, marqueJustif(C.justificatifsDe(data, { purchaseId: r.id }))) },
@@ -5395,6 +5412,8 @@
         { key: 'ht', label: 'HT', r: true, val: r => r.ht, get: r => montantCompta(r.ht) },
         { key: 'tva', label: 'TVA', r: true, val: r => r.tva, get: r => montantCompta(r.tva) },
         { key: 'deductible', label: 'dont déductible', r: true, val: r => r.deductible, get: r => r.deductible === r.tva ? montantCompta(r.deductible) : r.deductibleAcompte ? `<strong title="${h(`Déjà déduite avec l'acompte : ${montantCompta(r.deductibleAcompte)}`)}">${montantCompta(r.deductible)}</strong><span class="muted small"> acompte déduit</span>` : `<strong>${montantCompta(r.deductible)}</strong>` },
+        // (1.390.453) Sans elle, le net d'une pièce de la douane ne se retrouvait pas : la colonne n'existe que si une pièce en porte une.
+        ...(avecAvance ? [{ key: 'avanceImpot', label: 'Avance d\'impôt', r: true, val: r => r.avanceImpot || 0, get: r => r.avanceImpot ? montantCompta(r.avanceImpot) : '<span class="muted">—</span>' }] : []),
         // « Net à payer » : une pièce pas encore réglée figure aussi dans ce journal — « payé » disait
         // le contraire de son statut, affiché une colonne plus loin (10.14.0).
         { key: 'net', label: 'Net à payer', r: true, val: r => r.net, get: r => montantCompta(r.net) },
@@ -5449,7 +5468,7 @@
           ${rows.length ? `<div class="scroll-x" id="b-wrap"><table class="list compact sortable"><thead>${sortHead(cols, comptaState.buys.sort)}</thead><tbody>
             ${pg.rows.map(r => `<tr class="clickable" data-bid="${r.id}">${cols.map(c => `<td class="${c.r ? 'r nw' : ''}${c.cls ? ' ' + c.cls : ''}">${c.get(r)}</td>`).join('')}</tr>`).join('')}
           </tbody><tfoot><tr><td colspan="4"><strong>Total</strong></td><td class="r"><strong>${montantCompta(sum.ht)}</strong></td><td class="r"><strong>${montantCompta(sum.tva)}</strong></td>
-            <td class="r"><strong>${montantCompta(sum.deductible)}</strong></td><td class="r"><strong>${montantCompta(sum.net)}</strong></td><td></td></tr></tfoot></table></div>${pagerBar(pg.pg, { noun: 'pièce' })}`
+            <td class="r"><strong>${montantCompta(sum.deductible)}</strong></td>${avecAvance ? `<td class="r"><strong>${montantCompta(sum.avanceImpot)}</strong></td>` : ''}<td class="r"><strong>${montantCompta(sum.net)}</strong></td><td></td></tr></tfoot></table></div>${pagerBar(pg.pg, { noun: 'pièce' })}`
             : '<div class="empty">Aucun achat sur cette période.</div>'}
         </div>
         <div class="panel"><h2>Règlements fournisseurs — ${h(label)} ${info('compta.decaissements')}</h2>
@@ -5469,7 +5488,7 @@
       }
       $('#exp-buys').onclick = async () => {
         if (!rows.length) return toast('Rien à exporter sur cette période.', true);
-        const f = await bridge.saveText(`journal-achats-${tagOf()}.csv`, C.toCsv(rows, buyJournalColumns()));
+        const f = await bridge.saveText(`journal-achats-${tagOf()}.csv`, C.toCsv(rows, buyJournalColumns(rows)));
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
       };
       // Le panneau des règlements a son tri, sa pagination et son export — comme les autres listes
@@ -5622,7 +5641,7 @@
               return `<p class="vat-tete" id="vat-a-verser">Pour ${h(MONTHS[upTo - 1])}, tu verses <b>${C.money(vv.total, cur)}</b>${parts.length > 1 && Math.abs(parts.reduce((t, [, x]) => t + x, 0) - vv.total) < 0.0005 ?` (${parts.map(([l, x]) => `${l} ${C.money(x, cur)}`).join(' + ')})` : ''}${vv.date ? `, avant le <b>${C.fmtDate(vv.date)}</b>` : ''}. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>`;
             })()}<div class="vat-box">
             <div class="vat-line"><span>TVA collectée sur tes ventes</span><span class="num">${C.money(cur1.collected, cur)}</span></div>
-            <div class="vat-line minus"><span>− TVA déductible sur tes achats</span><span class="num">${C.money(cur1.deductible, cur)}</span></div>
+            <div class="vat-line minus"><span>− TVA déductible sur tes achats${cur1.payeeALaDouane ? ` <small class="muted" id="vat-douane">dont ${h(C.money(cur1.payeeALaDouane, cur))} payés à la douane</small>` : ''}</span><span class="num">${C.money(cur1.deductible, cur)}</span></div>
             ${cur1.carryIn ? `<div class="vat-line minus"><span>− Crédit de TVA reporté ${info('compta.carry')}${cur1.creditDuDepot ? ' <small class="muted">celui de la déclaration déposée par ton cabinet</small>' : ''}</span><span class="num">${C.money(cur1.carryIn, cur)}</span></div>` : ''}
             <div class="vat-line total ${selon(cur1).tva ? 'due' : 'ok'}">
               <span>${selon(cur1).tva ? 'TVA à reverser' : 'Crédit de TVA reportable sur la période suivante'}${autrement ? ' <small class="muted">d\'après la déclaration déposée par ton cabinet</small>' : ''}</span>
@@ -5635,6 +5654,7 @@
             const sp = bridge.piecesJointes === false ? null : C.tvaSansPiece(data, company(), C.packPeriod(year, upTo));
             return sp && sp.nb ? `<p class="small mt" id="vat-sans-piece">Dans la TVA déductible, <b>${C.money(sp.tva, cur)}</b> viennent de ${pl(sp.nb, 'achat')} sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. <em>À VÉRIFIER\u2060 avec ton comptable.</em> <button type="button" class="btn btn-sm" id="vat-sans-piece-voir">${sp.nb > 1 ? 'Voir les achats sans justificatif' : 'Voir cet achat'}</button></p>` : '';
           })()}
+          ${cur1.avanceImpot ? `<p class="small muted mt" id="vat-avance">L'avance d'impôt payée à la douane ce mois-ci (${C.money(cur1.avanceImpot, cur)}) n'est pas de la TVA : elle vient en moins de l'impôt de l'année. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>` : ''}
           <p class="small muted mt" id="vat-autres">${/* (1.388.42, FISC-2 et FISC-10) La FODEC collectée se dit ; le timbre est celui des factures de la période ; la retenue subie n'est pas à verser. */''}Se déclarent aussi : timbres des factures de la période ${C.money(cur1.stamps, cur)}${cur1.fodec ? ` · <b>FODEC collectée ${C.money(cur1.fodec, cur)}</b>` : ''} · retenues que tu as opérées ${C.money(cur1.withheldOnBuys, cur)}, à reverser. Les retenues subies (${C.money(cur1.withheldBySale, cur)}) ne se versent pas : elles s'imputent sur ton impôt, avec leurs attestations. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>` : ''}
           ${blocCabinet}
           ${partPaie}
@@ -7093,6 +7113,11 @@
       case 'client': { const n = parCle(docs, 'clientId'); return lien('#/client/', plusRempli(data.clients || [], c => n.get(c.id) || 0)); }
       case 'contrat': return lien('#/contrat/', (data.recurring || []).find(r => r.active !== false) || (data.recurring || [])[0]);
       case 'fournisseur': { const n = parCle(data.purchases || [], 'supplierId'); return lien('#/fournisseur/', plusRempli(data.suppliers || [], s => n.get(s.id) || 0)); }
+      // (1.390.453) Une marchandise qui entre en stock : d'abord celle qui a déjà des frais ou vient de l'étranger, sinon la plus récente.
+      case 'arrivage': {
+        const de = (data.purchases || []).filter(p => (p.kind || 'facture') === 'facture' && !p.approchePour && (p.lines || []).some(l => l.destination === 'stock' && l.itemId));
+        return lien('#/arrivage/', recent(de.filter(p => p.arrivage || (p.currency && p.currency !== co.currency))) || recent(de));
+      }
       case 'achat': return lien('#/achat/', achatIci || recent((data.purchases || []).filter(p => (p.lines || []).length > 1)) || recent(data.purchases || []));
       case 'affaire': { const n = parCle(docs, 'projectId'); return lien('#/affaire/', plusRempli(data.projects || [], p => n.get(p.id) || 0)); }
       case 'salarie': return lien('#/salarie/', C.activeEmployees(data)[0] || (data.employees || [])[0]);

@@ -259,7 +259,7 @@ describe('les achats du dossier v10, tenus par le serveur', () => {
     await e.envoyer('suppliers', [['s1', fournisseur('s1')]]);
     // 40 × 12,345 = 493,800 ; TVA 19 % : 93,822 ; frais 1 : TTC 588,622 ; retenue 1,5 % de 587,622 : 8,814.
     expect((await e.envoyer('purchases', [['a1', facture('a1', 's1')]])).statut).toBe(200);
-    expect((await e.lire('a1')).totaux).toEqual({ totalHT: '493.800', totalTVA: '93.822', tvaDeductible: '93.822', frais: '1.000', totalTTC: '588.622', retenue: '8.814', netAPayer: '579.808' });
+    expect((await e.lire('a1')).totaux).toEqual({ totalHT: '493.800', totalTVA: '93.822', tvaDeductible: '93.822', frais: '1.000', avanceImpot: '0.000', totalTTC: '588.622', retenue: '8.814', netAPayer: '579.808' });
     expect((await e.lire('a1')).fournisseur).toMatchObject({ raisonSociale: 'Bureau Plus SARL' });
     // Une deuxième pièce ajoutée AVANT : la première revient dans l'envoi à une autre place, inchangée.
     expect((await e.envoyer('purchases', [['a2', facture('a2', 's1')], ['a1', facture('a1', 's1')]])).statut).toBe(200);

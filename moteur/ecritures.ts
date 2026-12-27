@@ -35,7 +35,7 @@ export type ComptesVente = {
   ventesMarchandises?: string;
   ventesProduits?: string;
 };
-export type NatureLigne = 'client' | 'ventes' | 'tva' | 'timbre' | 'fodec' | 'change' | 'tresorerie' | 'retenue' | 'fournisseur' | 'achat' | 'frais' | 'avance';
+export type NatureLigne = 'client' | 'ventes' | 'tva' | 'timbre' | 'fodec' | 'change' | 'tresorerie' | 'retenue' | 'fournisseur' | 'achat' | 'frais' | 'avance' | 'avance_impot';
 export type LigneEcriture = { compte: string; nature: NatureLigne; debit: bigint; credit: bigint; tauxTva?: bigint };
 export type Ecriture = { journal: 'VT'; lignes: LigneEcriture[] };
 

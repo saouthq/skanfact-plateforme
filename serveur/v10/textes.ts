@@ -83,6 +83,8 @@ declarerTextes({
   'v10.achat_devise': 'la devise {devise} de l\'achat {numero} n\'est pas encore connue du serveur : rien n\'a été enregistré',
   'v10.achat_cours': 'l\'achat {numero} est en {devise} : indique son taux de change (combien vaut 1 {devise} en dinars). Rien n\'a été enregistré',
   'v10.achat_frais': 'les frais de l\'achat {numero} en {devise} se comptent à {decimales} décimales au plus : rien n\'a été enregistré',
+  'v10.achat_douane': 'ce que l\'achat {numero} paie à la douane (la TVA, l\'avance d\'impôt) s\'écrit en dinars, au millime, sans signe moins : rien n\'a été enregistré',
+  'v10.achat_douane_devise': 'l\'achat {numero} est en {devise}, mais la douane se paie en dinars : passe la pièce en dinars. Rien n\'a été enregistré',
   'v10.achat_retenue': 'le taux de retenue de l\'achat {numero} doit être un pourcentage entre 0 et 100, à quatre décimales au plus : rien n\'a été enregistré',
   'v10.achat_negatif': 'l\'achat {numero} fait {montant} : une pièce d\'achat négative ne s\'enregistre pas ; ce que le fournisseur te rend se saisit en avoir fournisseur, en positif — rien n\'a été enregistré',
   'v10.achat_ligne': 'la ligne {rang} de l\'achat {numero} a une quantité (trois décimales au plus), un prix (six) ou un taux de TVA (entre 0 et 100) illisible : rien n\'a été enregistré',

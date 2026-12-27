@@ -36,6 +36,8 @@ export interface BaseDeDonnees {
     tva: bigint;
     ttc: bigint;
     ttc_ticket: bigint | null;
+    nature_douane: string | null;
+    tva_douane: bigint | null;
   };
   'achats.piece': {
     id: Generated<string>;
@@ -67,6 +69,7 @@ export interface BaseDeDonnees {
     revision: Generated<bigint>;
     seuil_retenue: bigint | null;
     nature_rs: string | null;
+    avance_impot: Generated<bigint>;
   };
   'achats.reglement': {
     id: Generated<string>;

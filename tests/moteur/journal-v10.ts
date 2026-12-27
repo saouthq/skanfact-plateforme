@@ -24,7 +24,7 @@ export const COMPTES = {
   encaissement: { clients: c('clients'), tresorerie: c('banque'), retenueSubie: c('rsSubie'), gainsChange: c('gainsChange'), pertesChange: c('pertesChange') } as ComptesEncaissement,
   achat: {
     fournisseurs: c('fournisseurs'), charges: c('charges'), achatsStock: c('achatsStock'), immobilisations: c('immobilisations'), fraisAccessoires: c('fraisAccessoires'),
-    tvaDeductible: c('tvaDeductible'), avancesFournisseurs: c('avancesFournisseurs'), gainsChange: c('gainsChange'), pertesChange: c('pertesChange'), retenueOperee: c('rsOperee'),
+    tvaDeductible: c('tvaDeductible'), avancesFournisseurs: c('avancesFournisseurs'), gainsChange: c('gainsChange'), pertesChange: c('pertesChange'), retenueOperee: c('rsOperee'), impots: c('impots'),
   } as ComptesAchat,
   reglement: { fournisseurs: c('fournisseurs'), tresorerie: c('banque'), retenueOperee: c('rsOperee'), gainsChange: c('gainsChange'), pertesChange: c('pertesChange') } as ComptesReglementFournisseur,
   declaration: { tvaCollectee: c('tvaCollectee'), tvaDeductible: c('tvaDeductible'), timbre: c('timbre'), retenueSubie: c('rsSubie'), retenueOperee: c('rsOperee') },
