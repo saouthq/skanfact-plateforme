@@ -717,6 +717,9 @@ le formulaire, eux, le traitaient comme une société d'ici.
   réponse de l'importateur. Un client à deux devises lit encore son solde en dinars seulement.
 
 Tests : `tests/moteur/fournisseur-devises-1390-445.test.ts`, `tests/web/fournisseur-devises-1390-445.test.ts`.
+- **La devise de la pièce suffit** (1.390.448) : une facture ou une commande tapée en dollars propose 0 % de TVA, même quand la fiche du
+  fournisseur ne dit rien (`vendeurDUnePiece`) ; une société d'ici, son matricule le dit, garde sa TVA en euros. Le taux proposé suit la
+  devise et le fournisseur, dans les deux sens ; un taux tapé reste, et « Avant d'enregistrer » le signale.
 
 ## Une facture de l'étranger lue par l'IA (1.390.446)
 

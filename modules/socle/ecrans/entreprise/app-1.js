@@ -2111,14 +2111,19 @@
   const phraseSansTaux = (it, ou) => `Saisis d'abord le taux de change ${ou} : le prix de « ${it.label} » (${prixConnu(it)}) se convertit avec lui.`;
   // La devise des factures d'un fournisseur (sa fiche la dit), sinon celle de l'entreprise.
   const deviseFournisseur = sup => (sup && sup.currency) || company().currency;
+  // Qui vend, pour la TVA d'un achat ou d'une commande (`C.vendeurDUnePiece`).
+  const vendeurDe = piece => C.vendeurDUnePiece(piece, supplierById(piece.supplierId), company());
   // Le taux de TVA d'une commande suit son fournisseur : 0 % à l'étranger. Une ligne du catalogue ou une ligne vide, tant qu'elle a le
   // taux proposé chez l'ancien ; un taux choisi à la main reste.
   function tauxSuiventFournisseur(lignes, avant, sup) {
+    let suivis = 0;
     (lignes || []).forEach(l => {
       const it = l.itemId ? data.catalog.find(c => c.id === l.itemId) || null : null;
       if (!it && (String(l.label || '').trim() || Number(l.unitPrice))) return;
-      if (Number(l.vatRate) === C.tauxAchatPropose(company(), it, avant)) l.vatRate = C.tauxAchatPropose(company(), it, sup);
+      const neuf = C.tauxAchatPropose(company(), it, sup);
+      if (Number(l.vatRate) === C.tauxAchatPropose(company(), it, avant) && neuf !== Number(l.vatRate)) { l.vatRate = neuf; suivis++; }
     });
+    return suivis;
   }
   // Le taux de la dernière pièce de vente dans cette devise : il se PROPOSE, avec sa pièce et son jour. Posé tout seul, un vieux
   // taux fausserait la comptabilité sans se voir.
@@ -19651,7 +19656,7 @@
     const prixPose = it => { const v = prixCommandeIci(it); if (v === null) toast(phraseSansTaux(it, 'de la commande'), true); return v === null ? '' : v; };
     // (1.390.422) Sur une demande, la colonne est « Prix répondu » : le prix du catalogue s'y posait, la comparaison le comptait
     // comme une réponse du fournisseur et la page proposait « Commander » avant d'avoir rien demandé.
-    const ligneArticle = (it, qty) => ({ label: it.label, description: '', qty: Number(qty) || 1, unit: it.unit || '', unitPrice: o.status === 'demande' ? 0 : prixPose(it), vatRate: C.tauxAchatPropose(company(), it, supplierById(o.supplierId)), itemId: it.id });
+    const ligneArticle = (it, qty) => ({ label: it.label, description: '', qty: Number(qty) || 1, unit: it.unit || '', unitPrice: o.status === 'demande' ? 0 : prixPose(it), vatRate: C.tauxAchatPropose(company(), it, vendeurDe(o)), itemId: it.id });
     const poserArticleCF = (i, it) => {
       if (!o.lines[i]) return;
       o.lines[i] = ligneArticle(it, o.lines[i].qty);
@@ -19726,15 +19731,16 @@
       $('#cf-rate').hidden = cur === company().currency; $('#cf-rate-dev').textContent = cur;
       poserDevise($('#cf-head'), cur);
       prixSuiventDevise(o.lines, avant, o);
+      tauxSuiventFournisseur(o.lines, vendeurDe({ ...o, ...avant }), vendeurDe(o));
       dessinerLignes();
     };
     // (1.390.401) Le fournisseur choisi, la commande prend la devise de sa fiche et 0 % de TVA s'il est à l'étranger, comme la facture
     // d'achat. Une devise choisie à la main reste : seule celle de l'ancien fournisseur (ou la nôtre) suit.
     const prendreFournisseur = v => {
-      const avant = supplierById(o.supplierId), sup = supplierById(v);
+      const avant = supplierById(o.supplierId), sup = supplierById(v), vendaitAvant = vendeurDe(o);
       o.supplierId = v; touch();
       if (figee || !sup) return avantCF();
-      tauxSuiventFournisseur(o.lines, avant, sup);
+      tauxSuiventFournisseur(o.lines, vendaitAvant, vendeurDe(o));
       const d = deviseFournisseur(sup), suivait = [deviseFournisseur(avant), company().currency].some(x => C.normCurrency(x) === C.normCurrency(cur));
       if (suivait && C.normCurrency(d) !== C.normCurrency(cur)) prendreDevise(d); else dessinerLignes();
     };
@@ -19753,7 +19759,7 @@
       remis: it => { cfCat.setItems(choixCF()); ajouterArticleCF(it, true); cfCat.rouvrir(); },
       onAdd: saisi => creerArticleCF(saisi, null),
     });
-    if ($('#cf-add')) $('#cf-add').onclick = () => { o.lines.push({ label: '', description: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(o.supplierId)) }); touch(); dessinerLignes(); };
+    if ($('#cf-add')) $('#cf-add').onclick = () => { o.lines.push({ label: '', description: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(o)) }); touch(); dessinerLignes(); };
     const tete = $('#cf-head');
     tete.addEventListener('input', touch);
     tete.addEventListener('change', e => {
@@ -19788,7 +19794,7 @@
       // (1.285.0, F1 du Stock joué à la souris) Le refus MONTRE le champ (`refus`) : le message seul laissait chercher où.
       if (!o.supplierId) return refus($('[data-combo=supplierId] .combo-btn'), 'Choisis le fournisseur de la commande : c\'est à lui qu\'elle part.');
       if (!figee) o.lines = o.lines.filter(l => String(l.label || '').trim() || Number(l.unitPrice));
-      if (!o.lines.some(l => Number(l.qty) > 0)) { if (!o.lines.length) o.lines.push({ label: '', description: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(o.supplierId)) }); dessinerLignes(); return refus(figee ? null : $('#cf-lines input[data-k=qty]'), 'Ajoute au moins une ligne à commander, avec sa quantité.'); }
+      if (!o.lines.some(l => Number(l.qty) > 0)) { if (!o.lines.length) o.lines.push({ label: '', description: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(o)) }); dessinerLignes(); return refus(figee ? null : $('#cf-lines input[data-k=qty]'), 'Ajoute au moins une ligne à commander, avec sa quantité.'); }
       if (o.currency !== company().currency && !(Number(o.exchangeRate) > 0)) return refus($('[name=exchangeRate]', tete), `Saisis le taux de change : 1 ${o.currency} = combien de ${company().currency} ?`);
       if (!/^annul/.test(o.status || '')) delete o.nonRetenue;
       numeroterCF(o);
@@ -21941,7 +21947,7 @@
           // (1.390.401) Ses lignes ne sont plus « reçues » : la marchandise rendue ressort du stock, même entrée par une réception. Et
           // l'avoir d'une facture de frais retire les siens du même achat.
           p.lines = (vise.lines || []).map(C.copieLigneAchat);
-          if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true }];
+          if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(p)), destination: 'charge', deductible: true }];
           p.approchePour = vise.approchePour || '';
           p.projectId = vise.projectId || '';
           p.withholdingRate = vise.withholdingRate == null ? p.withholdingRate : vise.withholdingRate;
@@ -21957,7 +21963,7 @@
       const iArt = parts.indexOf('article');
       const art = iArt > 0 ? data.catalog.find(c => c.id === parts[iArt + 1]) : null;
       if (art) p.lines = [{ label: art.label, itemId: art.id, qty: Number(parts[iArt + 2]) > 0 ? Number(parts[iArt + 2]) : 1, unit: art.unit || '',
-        unitPrice: C.prixAchatPropose(data, art, p, company()) || 0, vatRate: C.tauxAchatPropose(company(), art, supplierById(p.supplierId)), destination: 'stock', deductible: true }];
+        unitPrice: C.prixAchatPropose(data, art, p, company()) || 0, vatRate: C.tauxAchatPropose(company(), art, vendeurDe(p)), destination: 'stock', deductible: true }];
       isNew = true;
     } else {
       const stored = purchaseById(parts[0]);
@@ -21984,6 +21990,7 @@
     const motsDePiece = kind => {
       const m = motsDeNature(kind);
       if (!C.tvaRecuperable(p, company())) m.lignes = 'Saisis le total hors taxes et le taux de TVA écrits par le fournisseur : ton régime ne récupère pas cette TVA, elle entre dans le coût de l\'achat.';
+      if (kind !== 'depense' && C.fournisseurEtranger(vendeurDe(p), company())) m.lignes = 'Saisis au moins le total hors taxes. Une pièce de l\'étranger ne porte pas de TVA tunisienne : laisse 0 %.';
       return m;
     };
     // 10.2.0 : un avoir ou un acompte se RATTACHE à la facture qu'il diminue. Le rattachement est
@@ -22708,7 +22715,7 @@
     const coutAffiche = c => { const v = C.prixAchatPropose(data, c, p, company()); return v === '' ? 'prix à saisir' : `${v === null ? prixConnu(c) : C.money(v, cur)} HT`; };
     // `prix` : celui que la ligne porte déjà, quand on crée l'article depuis elle. C'est le prix de la facture, il ne se recalcule pas.
     const champsDeLArticle = (it, prix) => ({ label: it.label, itemId: it.id, unit: it.unit || '',
-      unitPrice: Number(prix) > 0 ? prix : coutCatalogue(it), vatRate: C.tauxAchatPropose(company(), it, supplierById(p.supplierId)), ...(it.tracked ? { destination: 'stock' } : {}) });
+      unitPrice: Number(prix) > 0 ? prix : coutCatalogue(it), vatRate: C.tauxAchatPropose(company(), it, vendeurDe(p)), ...(it.tracked ? { destination: 'stock' } : {}) });
     const poserArticle = (i, it, prix) => {
       const l = p.lines[i]; if (!l) return;
       Object.assign(l, champsDeLArticle(it, prix));
@@ -22718,7 +22725,7 @@
     // Le lot d'une ligne d'achat (plateforme, brique 97) : un article suivi par lot, qui entre en stock, dit son
     // numéro et sa péremption.
     const aLot = l => { const it = l.destination === 'stock' && !l.recue ? C.itemOfLine(l, data) : null; return !!it && !!it.parLot && !!it.tracked; };
-    const ligneVide = () => ({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true });
+    const ligneVide = () => ({ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(p)), destination: 'charge', deductible: true });
     const retirerLigne = i => {
       p.lines.splice(i, 1);
       if (casesLues.length) ligneRetiree(casesLues, i);
@@ -23077,7 +23084,7 @@
         // (plateforme) 1.80.0 — la ligne vide du départ cède sa place, comme dans la facture de vente.
         if (p.lines.length === 1 && !String(p.lines[0].label || '').trim() && !Number(p.lines[0].unitPrice) && !p.lines[0].itemId) p.lines = [];
         p.lines.push({ label: it.label, qty: combien, unit: it.unit || '',
-          unitPrice: coutCatalogue(it), vatRate: C.tauxAchatPropose(company(), it, supplierById(p.supplierId)),
+          unitPrice: coutCatalogue(it), vatRate: C.tauxAchatPropose(company(), it, vendeurDe(p)),
           itemId: it.id, destination: it.tracked ? 'stock' : 'charge', deductible: true });
         touch(); drawLines();
         if (!parCode && auTelephone()) feuilleLigneAchat(p.lines.length - 1);
@@ -23294,7 +23301,7 @@
         // La même règle que la fenêtre d'enregistrement (`C.achatDoublon`) : la liste et la question disent la même chose.
         const dejaSaisi = C.achatDoublon(data, p);
         // (1.390.442) La devise est sur sa fiche, ou seulement sur la pièce : une facture en dollars n'a ni matricule tunisien ni TVA d'ici.
-        const supEtranger = C.fournisseurEtranger(supR, company()) || C.fournisseurEtranger(p, company());
+        const supEtranger = C.fournisseurEtranger(vendeurDe(p), company());
         const sansTva = p.lines.filter(l => String(l.label || '').trim() && !l.destination).length;
         // (1.358.1) Une facture d'un fournisseur à l'étranger ne porte pas de TVA tunisienne : une ligne qui en porte la ferait
         // récupérer sur une pièce qui ne la montre pas. On le dit avant d'enregistrer, avec le geste ; on ne bloque pas.
@@ -23507,6 +23514,9 @@
         const pd = $('#ac-puce-dev', head); if (pd) pd.classList.toggle('on', cur !== company().currency);
         // (1.390.401) Un achat enregistré EST le dernier achat de ses articles : on y corrige la devise, ses prix sont ceux de la facture.
         if (isNew) prixSuiventDevise(p.lines, deviseAvant, p);
+        // (1.390.448) Le taux proposé suit la devise comme il suit le fournisseur : 0 % en dollars, le taux ordinaire en dinars.
+        if (isNew && !luParIA) tauxSuiventFournisseur(p.lines, vendeurDe({ ...p, ...deviseAvant }), vendeurDe(p));
+        if ($('#b-lignes-hint')) $('#b-lignes-hint').textContent = motsDePiece(p.kind).lignes;
         drawLines();
       }
       if (e && e.target && (e.target.name === 'currency' || e.target.name === 'exchangeRate')) majTtcDevise();
@@ -23553,7 +23563,7 @@
             withholdingRate: vise.withholdingRate == null ? p.withholdingRate : vise.withholdingRate,
             subject: p.subject || 'Avoir sur ' + (vise.number || vise.subject || 'la facture'),
             approchePour: p.approchePour || vise.approchePour || '', lines: (vise.lines || []).map(C.copieLigneAchat) });
-          if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)), destination: 'charge', deductible: true }];
+          if (!p.lines.length) p.lines = [{ label: '', qty: 1, unit: '', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(p)), destination: 'charge', deductible: true }];
           achatReprise = { hash: location.hash, p, isNew, rempli: etatRempli, ...(luParIA ? { lecture: luParIA } : {}) };
           render(true);
           return;
@@ -23565,8 +23575,12 @@
         }
       }
       if (e && e.target && e.target.name === 'supplierId' && p.supplierId !== appliedSupplier) {
+        const vendaitAvant = vendeurDe({ ...p, supplierId: appliedSupplier });
         appliedSupplier = p.supplierId;
         majFournisseur();
+        // (1.358.1, 1.390.448) Les lignes au taux proposé prennent celui de ce fournisseur : 0 % à l'étranger (aucune TVA tunisienne sur sa
+        // facture), le taux ordinaire sinon. Un taux tapé, ou lu sur la pièce, reste ; « Avant d'enregistrer » signale une TVA de trop.
+        if (isNew && !luParIA && tauxSuiventFournisseur(p.lines, vendaitAvant, vendeurDe(p))) drawLines();
         // La liste des factures à rattacher suit le fournisseur : proposer celles d'un autre serait
         // proposer une imputation impossible (même règle que l'affaire qui suit le client, 3.4.0).
         lieCombo.setItems(lieItems(p.supplierId));
@@ -23592,13 +23606,6 @@
             devSel.value = sup.currency; const tx = $('[name=exchangeRate]', head); if (tx) tx.value = '';
             head.onchange({ target: devSel });
           }
-          // (1.358.1) Les lignes encore vides prennent le taux PROPOSÉ chez ce fournisseur : 0 % à l'étranger (aucune TVA
-          // tunisienne sur sa facture), le taux ordinaire sinon. Une ligne déjà remplie garde le sien : on ne réécrit pas ce
-          // qu'on a tapé ; « Avant d'enregistrer » signale une TVA tunisienne sur la facture d'un fournisseur à l'étranger.
-          const tauxSup = C.tauxAchatPropose(company(), null, sup);
-          let vides = 0;
-          p.lines.forEach(l => { if (!String(l.label || '').trim() && !Number(l.unitPrice) && !l.itemId && Number(l.vatRate) !== tauxSup) { l.vatRate = tauxSup; vides++; } });
-          if (vides) drawLines();
         }
       }
       // (1.390.390) La nature ou la facture visée a changé : un avoir libre se rattache après coup, et suit alors sa facture. Une

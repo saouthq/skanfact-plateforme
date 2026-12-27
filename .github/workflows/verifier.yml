@@ -78,14 +78,15 @@ jobs:
   # Les preuves par réintroduction de CE changement (décidé par Skander le 05/10/2026 : en développement, une
   # modification arrive sur le serveur d'essai en une dizaine de minutes, pas en une heure) : les preuves nouvelles
   # ou changées, et celles dont le fichier visé a changé depuis la version d'avant (tests/preuves-du-changement.sh),
-  # sur six machines. TOUTES les preuves tournent chaque nuit et avant la production (preuves-completes.yml).
+  # sur seize machines (à six, trois se sont fait couper à la sixième heure le 27/12/2026 : plusieurs lots envoyés ensemble
+  # rejouent la moitié des preuves). TOUTES tournent chaque nuit et avant la production (preuves-completes.yml).
   preuves:
-    name: Preuves du changement (${{ matrix.groupe }}/6)
+    name: Preuves du changement (${{ matrix.groupe }}/16)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        groupe: [1, 2, 3, 4, 5, 6]
+        groupe: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     env:
       PG_ADMIN: postgres://postgres:postgres@localhost:5432/postgres
     steps:
@@ -124,7 +125,7 @@ jobs:
         run: npm run preuves
         env:
           NOMS: ${{ runner.temp }}/noms.txt
-          PARTIE: ${{ matrix.groupe }}/6
+          PARTIE: ${{ matrix.groupe }}/16
 
   # Le contrôle éclair (quelques secondes) : chaque preuve vise un endroit qui existe une fois, pas une
   # définition qu'une migration plus récente remplace ; le bilan reste à la fin de tests/preuves.sh ; un défaut

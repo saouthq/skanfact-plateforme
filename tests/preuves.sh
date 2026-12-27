@@ -28604,11 +28604,11 @@ prouver $'achat en euros 1.358.1 b : « TND » et « DT » pris pour deux devise
   $'    return !!c && c !== ((company || {}).currency || \'TND\');\n' \
   'le moteur : un fournisseur à l'"'"'étranger, et le taux proposé sur une ligne d'"'"'achat'
 prouver $'achat en euros 1.358.1 c : la ligne vide garde 19 % au choix du fournisseur à l\'étranger' modules/socle/ecrans/entreprise/app-1.js \
-  $'          p.lines.forEach(l => { if (!String(l.label || \'\').trim() && !Number(l.unitPrice) && !l.itemId && Number(l.vatRate) !== tauxSup) { l.vatRate = tauxSup; vides++; } });\n' \
+  $'        if (isNew && !luParIA && tauxSuiventFournisseur(p.lines, vendaitAvant, vendeurDe(p))) drawLines();\n' \
   $'' \
   'Sarra achète des moules en France : la ligne part à 0 %, l'"'"'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
 prouver $'achat en euros 1.358.1 d : « + Ligne libre » repart à 19 %' modules/socle/ecrans/entreprise/app-1.js \
-  $'const ligneVide = () => ({ label: \'\', qty: 1, unit: \'\', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, supplierById(p.supplierId)),' \
+  $'const ligneVide = () => ({ label: \'\', qty: 1, unit: \'\', unitPrice: 0, vatRate: C.tauxAchatPropose(company(), null, vendeurDe(p)),' \
   $'const ligneVide = () => ({ label: \'\', qty: 1, unit: \'\', unitPrice: 0, vatRate: 19,' \
   $'Sarra achète des moules en France : la ligne part à 0 %, l\'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
 prouver $'achat en euros 1.358.1 e : « Avant d\'enregistrer » tait la TVA d\'une facture étrangère' modules/socle/ecrans/entreprise/app-1.js \
@@ -43212,7 +43212,7 @@ prouver $'V94ZA : trois couleurs d\'une même référence fondues en un article'
   $'partage = kc && nomsDuCode.get(kc).size > 1;' $'partage = false;' \
   $'la même référence pour trois couleurs fait trois articles, et la première garde la référence'
 prouver $'V94ZB : une facture en dollars reçoit la TVA d\'ici' modules/achats/ecrans/entreprise/lignes-achat.js \
-  $'const dehors = C.fournisseurEtranger(piece, company) ? piece : supplier,' $'const dehors = supplier,' \
+  $'const dehors = C.vendeurDUnePiece(piece, supplier, company),' $'const dehors = supplier,' \
   $'la TVA : celle du fichier chez un fournisseur d\'ici, jamais chez un fournisseur étranger ; sans colonne, celle qu\'on propose'
 prouver $'V94ZC : la TVA écrite dans le fichier est perdue' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'taux: C.VAT_RATES.includes(pc) ? pc : null,' $'taux: null,' \
@@ -43266,7 +43266,7 @@ prouver $'V94ZS : les frais de toute la ligne dans une colonne « l\'unité »' 
   $'`+ ${C.money(C.round3(x.apres - x.avant), cur)}`' $'`+ ${C.money(x.part, cur)}`' \
   $'des lignes sans article : leurs fiches se créent d\'un coup, et les frais se lisent en tableau'
 prouver $'V94ZT : une facture en dollars réclame un matricule tunisien' modules/socle/ecrans/entreprise/app-1.js \
-  $'C.fournisseurEtranger(supR, company()) || C.fournisseurEtranger(p, company());' $'C.fournisseurEtranger(supR, company());' \
+  $'const supEtranger = C.fournisseurEtranger(vendeurDe(p), company());' $'const supEtranger = C.fournisseurEtranger(supR, company());' \
   $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
 prouver $'V94ZU : les articles se créent sur l\'écran d\'un rôle qui n\'en a pas le droit' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'creer = o.catalogueFerme ? \'non\' : suivi ? \'stock\' : \'sans\',' $'creer = suivi ? \'stock\' : \'sans\',' \
@@ -43532,6 +43532,31 @@ prouver $'V97E : la pièce du client s\'affiche sans mise en page' web/public/es
 prouver $'V97F : le cadre du client prend sa hauteur avant la mise en page' web/public/espace/espace.js \
   $'C.mettreEnPage(cadre.contentDocument); const h = cadre.contentDocument?.documentElement.scrollHeight;' $'const h = cadre.contentDocument?.documentElement.scrollHeight; C.mettreEnPage(cadre.contentDocument);' \
   $'douze lignes sur une feuille, quarante sur plusieurs : le pied ne couvre jamais la signature, et tout se voit'
+# 1.390.448 : un achat en dollars, tapé à la main, chez un fournisseur dont la fiche ne dit pas la devise.
+prouver $'V97G : une facture en dollars propose la TVA d\'ici sur ses lignes' modules/socle/moteur/core-1.js \
+  $'return fournisseurEtranger(piece, company) && !matriculeBienForme((supplier || {}).matricule) ? piece : supplier;' $'return supplier;' \
+  $'la facture : 0 % proposé en dollars, 19 % en dinars, et un taux tapé reste'
+prouver $'V97H : passée en dollars, la facture garde 19 % sur ses lignes vides' modules/socle/ecrans/entreprise/app-1.js \
+  $'        if (isNew && !luParIA) tauxSuiventFournisseur(p.lines, vendeurDe({ ...p, ...deviseAvant }), vendeurDe(p));\n' $'' \
+  $'la facture : 0 % proposé en dollars, 19 % en dinars, et un taux tapé reste'
+prouver $'V97I : la phrase demande la TVA d\'une facture de l\'étranger' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (kind !== \'depense\' && C.fournisseurEtranger(vendeurDe(p), company())) m.lignes' $'if (kind === \'depense\' && C.fournisseurEtranger(vendeurDe(p), company())) m.lignes' \
+  $'la facture : 0 % proposé en dollars, 19 % en dinars, et un taux tapé reste'
+prouver $'V97J : passée en dollars, la commande garde 19 %' modules/socle/ecrans/entreprise/app-1.js \
+  $'      tauxSuiventFournisseur(o.lines, vendeurDe({ ...o, ...avant }), vendeurDe(o));\n' $'' \
+  $'la commande : 0 % en dollars, avant et après le choix du fournisseur'
+prouver $'V97K : le fournisseur choisi remet 19 % sur une commande en dollars' modules/socle/ecrans/entreprise/app-1.js \
+  $'tauxSuiventFournisseur(o.lines, vendaitAvant, vendeurDe(o));' $'tauxSuiventFournisseur(o.lines, vendaitAvant, sup);' \
+  $'la commande : 0 % en dollars, avant et après le choix du fournisseur'
+prouver $'V97L : une société d\'ici qui facture en euros perd sa TVA' modules/socle/moteur/core-1.js \
+  $'fournisseurEtranger(piece, company) && !matriculeBienForme((supplier || {}).matricule) ? piece' $'fournisseurEtranger(piece, company) ? piece' \
+  $'une société d\'ici qui facture en euros garde sa TVA, et rien ne la dit de trop'
+prouver $'V97M : « Avant d\'enregistrer » dit de trop la TVA d\'une société d\'ici' modules/socle/ecrans/entreprise/app-1.js \
+  $'const supEtranger = C.fournisseurEtranger(vendeurDe(p), company());' $'const supEtranger = C.fournisseurEtranger(p, company());' \
+  $'une société d\'ici qui facture en euros garde sa TVA, et rien ne la dit de trop'
+prouver $'V97N : un article exonéré, acheté en euros à une société d\'ici, se revend à 19 %' modules/socle/moteur/core-1.js \
+  $'dehors = fournisseurEtranger(vendeurDUnePiece(p, supplier, co), co);' $'dehors = fournisseurEtranger(supplier, co) || fournisseurEtranger(p, co);' \
+  $'son coût est en dinars, et le 0 % d\'une importation n\'est pas sa TVA de vente'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

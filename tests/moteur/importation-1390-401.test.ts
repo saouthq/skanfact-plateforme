@@ -65,6 +65,8 @@ describe('1.390.401 : l\'article créé depuis une ligne d\'achat', () => {
     // En dinars, le taux de la facture est le bon : 7 % reste 7 %, et un article exonéré le reste.
     expect(cree(ligne(10, { vatRate: 7, destination: 'charge' }), { currency: 'DT' }, { currency: 'DT' })).toEqual({ tracked: false, unitCost: 10, vatRate: 7 });
     expect(cree(ligne(10), { currency: 'DT' }, null)).toMatchObject({ unitCost: 10, vatRate: 0 });
+    // (1.390.448) Une société d'ici qui facture en euros : son 0 % est un vrai 0 %, l'article le garde.
+    expect(cree(ligne(10), { currency: 'EUR', exchangeRate: 3.4 }, { currency: 'DT', matricule: '1234567L/A/M/000' })).toEqual({ tracked: true, unitCost: 34, vatRate: 0 });
     // Qui ne facture pas la TVA vend à 0 %.
     expect(cree(ligne(10), { currency: 'USD', exchangeRate: 3.1 }, null, { ...societe, taxRegime: 'forfait' })).toMatchObject({ vatRate: C.defaultVat?.({ ...societe, taxRegime: 'forfait' }) });
   });

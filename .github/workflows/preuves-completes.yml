@@ -31,15 +31,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # Quatorze groupes sur quatorze machines côte à côte (une preuve sur quatorze chacune).
+  # Vingt groupes sur vingt machines côte à côte (une preuve sur vingt chacune) : GitHub arrête une tâche à six heures, et
+  # à quatorze groupes la plus longue s'est fait couper à 851 preuves sur 883 (27/12/2026).
   preuves:
-    name: Toutes les preuves (groupe ${{ matrix.groupe }}/14)
+    name: Toutes les preuves (groupe ${{ matrix.groupe }}/20)
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        groupe: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        groupe: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     env:
       PG_ADMIN: postgres://postgres:postgres@localhost:5432/postgres
     steps:
@@ -66,7 +67,7 @@ jobs:
       - name: Preuves (chaque test tombe quand on remet son défaut)
         run: npm run preuves
         env:
-          PARTIE: ${{ matrix.groupe }}/14
+          PARTIE: ${{ matrix.groupe }}/20
 
   # Les tests sur Node 22 (12/12/2026) : la vérification de chaque envoi ne les fait plus que sur Node 24, celui des
   # serveurs ; Node 22 (« node >= 22.18 » dans package.json, celui des postes de travail) reste vérifié ici, chaque nuit.

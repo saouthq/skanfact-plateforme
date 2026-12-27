@@ -305,7 +305,7 @@
   // Ce que le plan écrit : les articles à ajouter au catalogue et les lignes de la pièce. `creer` : 'stock' (suivis en stock), 'sans' (sans suivi), 'non'.
   function construire(p, piece, company, supplier, creer) {
     // Une facture en devise étrangère n'a pas de TVA d'ici, que la devise soit sur la fiche du fournisseur ou seulement sur la pièce (la règle de `articleDUneLigneAchat`).
-    const dehors = C.fournisseurEtranger(piece, company) ? piece : supplier, articles = [], ids = new Map();
+    const dehors = C.vendeurDUnePiece(piece, supplier, company), articles = [], ids = new Map();
     const taux = (it, l) => (l.taux != null && !(l.taux > 0 && C.fournisseurEtranger(dehors, company)) ? l.taux : C.tauxAchatPropose(company, it, dehors));
     if (creer !== 'non') p.neufs.forEach(n => {
       const l = n.ligne, suivi = creer === 'stock';

@@ -89,7 +89,7 @@ describe('les étiquettes d\'un arrivage, à l\'écran', () => {
     await p.locator('#more-btn').click();
     await p.locator('#rec-etiquettes').click();
     await titre(p).toMatch(/^Étiquettes de BR-/);
-    for (const [ou, v, dit] of [['[data-et-n="0"]', '2,5', 'Le nombre d\'étiquettes est un nombre entier.'], ['[data-et-n="0"]', '2500', '2513 étiquettes d\'un coup, c\'est trop'], ['#et-debut', '25', 'Une feuille porte 24 étiquettes']] as const) {
+    for (const [ou, v, dit] of [['[data-et-n="0"]', '2,5', 'Le nombre d\'étiquettes est un nombre entier.'], ['[data-et-n="0"]', '2500', '2 513 étiquettes d\'un coup, c\'est trop'], ['#et-debut', '25', 'Une feuille porte 24 étiquettes']] as const) {
       await p.locator(ou).fill(v.replace(',', '.'));
       await p.locator('#et-imprimer').click();
       await expect.poll(async () => net(await p.locator(`${F}`).innerText()) + net(await p.locator('#toast, .toast').first().innerText().catch(() => '')), { timeout: 5_000 }).toContain(dit);

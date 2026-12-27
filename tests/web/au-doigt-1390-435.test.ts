@@ -299,7 +299,14 @@ describe('sous le doigt', () => {
     await p.locator('#p-tabs [data-tab="pointage"]').waitFor();
     await t.plusTard(p);
     await p.locator('#p-tabs [data-tab="pointage"]').tap();
-    await p.locator('.pm #ptj-valider.btn-primary').first().waitFor();
+    // (1.390.448) Un dimanche ou un jour férié, « Jour de repos : rien à valider » : le bouton est sur la dernière journée travaillée.
+    const valider = p.locator('.pm #ptj-valider.btn-primary').first();
+    for (let recul = 0; recul < 6; recul++) {
+      await p.locator('.pm #ptj-pied').waitFor();
+      if (await valider.count()) break;
+      await p.locator('#ptj-prec').tap();
+    }
+    await valider.waitFor();
     const fondu = await p.evaluate(() => { const s = getComputedStyle(document.querySelector('#view') as Element, '::after'), b = [...document.querySelectorAll<HTMLElement>('#p-head .actions .btn-primary, .pm #ptj-valider.btn-primary')].find((x) => getComputedStyle(x).position === 'fixed'); return { place: s.position, haut: Number(s.height.replace('px', '')), fond: s.backgroundImage, sous: Number(s.zIndex) < Number(b ? getComputedStyle(b).zIndex : 0), bouton: b ? innerHeight - b.getBoundingClientRect().top : 0 }; });
     expect(fondu.place).toBe('fixed');
     expect(fondu.fond).toContain('linear-gradient');

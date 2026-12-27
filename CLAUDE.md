@@ -190,7 +190,7 @@ dit avant le geste** (à l'ouverture d'un éditeur), jamais à « Enregistrer »
   pour ne plus attendre une heure : à chaque envoi, les tests en deux moitiés par Node et les **preuves du
   changement** — nouvelles, changées, ou dont le fichier visé a changé, `tests/preuves-du-changement.sh` — sur six
   machines, une dizaine de minutes ; **toutes** les preuves chaque nuit à 1 h 30 de Tunis et avant la production,
-  `preuves-completes.yml`, quatorze groupes, `PARTIE=k/14`. Une nuit rouge se répare d'abord, le matin). **Le serveur d'essai n'attend pas GitHub** (Skander, 05/10/2026) : il installe chaque
+  `preuves-completes.yml`, vingt groupes, `PARTIE=k/20`. Une nuit rouge se répare d'abord, le matin). **Le serveur d'essai n'attend pas GitHub** (Skander, 05/10/2026) : il installe chaque
   envoi dans les deux minutes ; c'est donc **avant** d'envoyer que tout se vérifie ici (`verifier:brique`, et le
   parcours à l'écran). GitHub vérifie en arrière-plan : **lire son verdict** (`npm run verdict`, qui nomme le test ou
   la preuve qui tombe) dès qu'il arrive, et un rouge se répare aussitôt, avant le travail suivant ; jamais on ne le

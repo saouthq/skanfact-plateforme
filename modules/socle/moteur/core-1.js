@@ -668,6 +668,11 @@
     const c = (supplier || {}).currency;
     return !!c && normCurrency(c) !== normCurrency((company || {}).currency || 'TND');
   }
+  // (1.390.448) Qui vend, pour la TVA d'une pièce : une facture en dollars vient de l'étranger même si la fiche du fournisseur ne dit pas
+  // sa devise ; une société d'ici, son matricule le dit, facture aussi en euros, avec sa TVA.
+  function vendeurDUnePiece(piece, supplier, company) {
+    return fournisseurEtranger(piece, company) && !matriculeBienForme((supplier || {}).matricule) ? piece : supplier;
+  }
   // Le taux PROPOSÉ sur une ligne d'achat neuve : 0 chez un fournisseur à l'étranger, celui de l'article tiré du
   // catalogue, sinon le taux ordinaire d'une ligne vide. Une proposition : la ligne reste modifiable.
   function tauxAchatPropose(company, item, supplier) {
@@ -5169,7 +5174,7 @@
   // (1.390.401) L'article qu'on crée depuis une ligne d'achat : son coût est en dinars (10 dollars s'écrivaient « 10 DT »), et le
   // 0 % d'une importation n'est pas sa TVA de vente (il se vendait ensuite sans TVA) — le taux ordinaire se propose.
   function articleDUneLigneAchat(l, p, company, supplier) {
-    const co = company || {}, dehors = fournisseurEtranger(supplier, co) || fournisseurEtranger(p, co);
+    const co = company || {}, dehors = fournisseurEtranger(vendeurDUnePiece(p, supplier, co), co);
     return { tracked: l.destination === 'stock', unitCost: missingRate(p, co) ? 0 : toBase(p, Number(l.unitPrice) || 0, co),
       vatRate: dehors && !(Number(l.vatRate) > 0) ? defaultVat(co) : Number(l.vatRate) || 0 };
   }

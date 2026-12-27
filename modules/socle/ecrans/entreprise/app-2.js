@@ -4,7 +4,7 @@
   const lignesDuBon = (rows, o) => rows.map(r => {
     const it = data.catalog.find(c => c.id === r.itemId) || {}, prix = C.prixAchatPropose(data, it, o, company());
     return { label: it.label || r.label, description: '', qty: r.aCommander, unit: it.unit || '',
-      unitPrice: prix === null ? '' : prix || 0, vatRate: C.tauxAchatPropose(company(), it, supplierById(o.supplierId)), itemId: r.itemId };
+      unitPrice: prix === null ? '' : prix || 0, vatRate: C.tauxAchatPropose(company(), it, vendeurDe(o)), itemId: r.itemId };
   });
   const bonDesArticles = (rows, supplierId) => {
     const o = { id: C.uid(), type: 'commandeFournisseur', number: '', status: 'brouillon', date: C.today(), dueDate: '',
