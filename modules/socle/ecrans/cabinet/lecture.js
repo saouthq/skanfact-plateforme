@@ -93,7 +93,8 @@
   // Le total (ou le net à payer) d'abord : le hors taxes et la TVA d'une pièce qui ne tombe pas n'en sont que la suite.
   function ecartsPiedSx(P) {
     const L = P.ecarts || [], T = L.filter(e => e.quoi === 'total' || e.quoi === 'net'), m = v => dtCd(Number(v));
-    return (T.length ? T : L).map(e => (e.quoi === 'net' ? `le net à payer écrit est ${m(e.lu)}, ses lignes font ${m(e.calcule)}`
+    return (T.length ? T : L).map(e => (e.acompte ? `elle demande ${m(e.lu)} sur un total de ${m(e.calcule)} : ${m(e.acompte)} déjà versés, sans doute un acompte ou une retenue ; l'écriture garde le total`
+      : e.quoi === 'net' ? `le net à payer écrit est ${m(e.lu)}, ses lignes font ${m(e.calcule)}`
       : `${e.quoi === 'total' ? 'le total' : e.quoi === 'ht' ? 'le hors taxes' : e.quoi === 'tva' ? 'la TVA' : `la TVA à ${pctSx(e.taux)}`} écrit${/^(tva|taux)$/.test(e.quoi) ? 'e' : ''} est ${m(e.lu)}, ses lignes font ${m(e.calcule)}`));
   }
   // « HT 8 745,600 + TVA 1 661,664 + timbre 1,000 = 10 408,264 » : ne s'écrit que si l'addition est vraie.
@@ -114,6 +115,7 @@
       L.push(['att', `Le total n'est plus celui lu sur la pièce (${dtSx(millimesSx(f.piedTotal))})`, f.tva !== 'piece' ? 'compare-le avec la pièce'
         : P.tva.length > 1 ? `la TVA reste celle de la pièce (${dtSx(millimesSx(P.totalTva))}) : « Plusieurs taux… » la corrige` : `sa TVA se recalcule à ${pctSx(P.tva[0].taux)}`]);
     } else if (P.juste === true) L.push(['ok', 'Les montants de la pièce se retrouvent, au millime', sommePiedSx(P, f.piedTotal)]);
+    else if (P.juste === false && (P.ecarts || []).some(e => e.acompte)) L.push(['att', 'La pièce demande moins que son total', ecartsPiedSx(P).join(' ; ')]);
     else if (P.juste === false) L.push(['att', 'Les montants lus ne se retrouvent pas', `${ecartsPiedSx(P).join(' ; ')} : compare avec la pièce`]);
     else if (!(millimesSx(f.ttc) > 0)) L.push(['att', 'Le total ne se lit pas sur la pièce', 'écris celui que tu y lis']);
     if (P.taux === 'absent' && f.tva !== 'sans') L.push(['att', 'La pièce n\'écrit pas sa TVA', f.tvaSrc === 'hab' && f.tva !== 'lignes' ? `${pctSx(f.tva)} vient de ses factures d'avant, pas de la pièce : à trancher` : 'son taux est à trancher']);

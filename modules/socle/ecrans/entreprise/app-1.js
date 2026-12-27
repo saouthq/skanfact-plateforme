@@ -22020,9 +22020,11 @@
     const lignesOrphelines = lignes => lignes.map((l, i) => ({ l, i })).filter(({ l }) => l.destination === 'stock' && (Number(l.qty) || 0) > 0)
       .filter(({ i }) => { const it = C.itemOfLine(p.lines[i] || {}, data); return !it || !it.tracked; });
     // Une facture de marchandises lue par l'IA arrive en « charge », faute d'articles à reconnaître : le stock ne bougerait pas. Une facture
-    // de frais (sa catégorie est choisie) ou une société de services n'en entendent pas parler.
-    const lignesSansArticle = () => (p.kind === 'facture' && !p.category && !p.approchePour && !clos && !enLecture('catalog') && C.moduleOn(data, 'stock') && !pageCachee('stock') && C.natureProposee(company(), false) === 'marchandises'
-      ? p.lines.map((l, i) => ({ l, i })).filter(({ l }) => (l.destination || 'charge') === 'charge' && !l.itemId && String(l.label || '').trim() && Number(l.qty) > 0 && Number(l.unitPrice) > 0) : []);
+    // de frais (sa catégorie le dit, `C.categorieDeCharge`) ou une société de services n'en entendent pas parler. (1.390.446) La page de la lecture les
+    // nomme par la même règle : cent marchandises y étaient dites « en charge ».
+    const lignesSansArticle = (x = p) => (x.kind === 'facture' && !C.categorieDeCharge(x.category) && !x.approchePour && !clos && !enLecture('catalog') && C.moduleOn(data, 'stock') && !pageCachee('stock') && C.natureProposee(company(), false) === 'marchandises'
+      ? x.lines.map((l, i) => ({ l, i })).filter(({ l }) => (l.destination || 'charge') === 'charge' && !l.itemId && String(l.label || '').trim() && Number(l.qty) > 0 && Number(l.unitPrice) > 0
+        && !C.ligneDeFrais(l.label, l.qty, C.refDeLigne(l))) : []);
     // Ce qu'un achat de marchandises a reçu en frais d'approche, et le coût de revient de chaque article qui en résulte.
     const approcheRecueHtml = () => {
       const fa = C.fraisDApproche(data, p.id);
@@ -23039,7 +23041,7 @@
       if (enLecture('catalog')) { toast(refusLecture('catalog', 'créé'), true); return; }
       const avant = deepCopy(p.lines), r = L.articlesDesLignes(p.lines, rangs, p, data, company(), supplierById(p.supplierId)), ids = new Set(r.articles.map(a => a.id));
       if (r.articles.length) { data.catalog.push(...r.articles); save(true); }
-      r.liens.forEach(({ rang, article }) => Object.assign(p.lines[rang], { itemId: article.id, label: article.label, unit: p.lines[rang].unit || article.unit || '', destination: 'stock' }));
+      r.liens.forEach(({ rang, article }) => { const l = C.poserArticleLu(p.lines[rang], article); l.unit = l.unit || article.unit || ''; });
       touch(); drawLines();
       toastUndo(`${r.articles.length ? pl(r.articles.length, 'article créé', 'articles créés') : pl(r.liens.length, 'ligne rattachée', 'lignes rattachées')}, ${r.liens.length > 1 ? 'suivis' : 'suivi'} en stock`, () => {
         if (ids.size) { data.catalog = data.catalog.filter(c => !ids.has(c.id)); ids.forEach(id => forget('catalog', id, '')); save(true); }
@@ -23286,6 +23288,9 @@
       // (1.390.442) Le total de chaque article se fait UNE fois : relire toutes les lignes pour chacune comptait 90 000 lignes sur 300.
       const parArticle = lignes => { const m = new Map(); (lignes || []).forEach(x => { if (x.destination !== 'stock' || x.recue) return; const a = C.itemOfLine(x, data); if (a) m.set(a, (m.get(a) || 0) + (Number(x.qty) || 0)); }); return m; };
       const enPage = parArticle(p.lines), enLivre = isNew ? new Map() : parArticle(stored.lines), aFicher = new Set(lignesAFicher().map(x => x.i));
+      // (1.390.446) Deux références qui portent le même nom : la leur les distingue.
+      const noms = new Map(); p.lines.forEach(l => { const a = l.destination === 'stock' && C.itemOfLine(l, data); if (a) noms.set(C.plier(l.label), (noms.get(C.plier(l.label)) || new Set()).add(a)); });
+      const sonCode = (l, it) => (it.code && noms.get(C.plier(l.label)).size > 1 ? `${it.code} · ` : '');
       $$('[data-stk]', body).forEach(el => {
         const l = p.lines[Number(el.dataset.stk)]; const it = l && l.destination === 'stock' && !l.recue ? C.itemOfLine(l, data) : null;
         if (!it || !it.tracked) { ecrire(el, l && l.destination === 'immobilisation' && aFicher.has(Number(el.dataset.stk)) ? 'fiche du bien proposée, ci-dessous' : ''); return; }
@@ -23293,9 +23298,9 @@
         // descendre. Et une pièce déjà rangée, pas retouchée, dit ce qu'elle a FAIT : la projection bougeait avec le stock du jour.
         const sens = p.kind === 'avoir' ? -1 : 1;
         const rangee = isNew ? 0 : (enLivre.get(it) || 0) * (stored.kind === 'avoir' ? -1 : 1);
-        if (!isNew && rangee === (enPage.get(it) || 0) * sens) { ecrire(el, sens < 0 ? `ressorti du stock : − ${pct(Number(l.qty) || 0)}` : `entré en stock : + ${pct(Number(l.qty) || 0)}`); return; }
+        if (!isNew && rangee === (enPage.get(it) || 0) * sens) { ecrire(el, sonCode(l, it) + (sens < 0 ? `ressorti du stock : − ${pct(Number(l.qty) || 0)}` : `entré en stock : + ${pct(Number(l.qty) || 0)}`)); return; }
         const avant = C.stockOf(data, it.id).qty - rangee;
-        ecrire(el, `en stock : ${pct(avant)} → ${pct(C.round3(avant + sens * (Number(l.qty) || 0)))}`);
+        ecrire(el, `${sonCode(l, it)}en stock : ${pct(avant)} → ${pct(C.round3(avant + sens * (Number(l.qty) || 0)))}`);
       });
       dessinerLignesTel();
       const avant = $('#ac-avant');
@@ -23314,7 +23319,7 @@
         const pointsLus = [
           ...(flous ? [[false, `${pl(flous, 'case')} lue${flous > 1 ? 's' : ''} ${luParIA.pdf ? 'sur le PDF' : 'sur la photo'} à vérifier`, '', 'aide']] : []),
           ...lus.filter(x => ['ecart', 'sanstotal'].includes(x.type)).map(x => [false, h(majLu(x.phrase)), '', 'aide']),
-          ...lus.filter(x => ['taux', 'nature', 'ligne', 'hors', 'autre'].includes(x.type)).map(x => [false, h(majLu(x.phrase)), juste(x.type, { nature: p.kind === 'avoir' ? 'C\'est un avoir' : 'C\'est bien une facture', autre: 'C\'est la mienne' }[x.type] || 'C\'est juste'), 'aide']),
+          ...lus.filter(x => ['taux', 'nature', 'ligne', 'hors', 'autre', 'acompte', 'monnaie'].includes(x.type)).map(x => [false, h(majLu(x.court || x.phrase)), juste(x.type, { nature: p.kind === 'avoir' ? 'C\'est un avoir' : 'C\'est bien une facture', autre: 'C\'est la mienne', acompte: 'C\'est bien un acompte', monnaie: 'Ses prix sont convertis' }[x.type] || 'C\'est juste'), 'aide']),
         ];
         const libresAv = isNew ? libresIci() : [], choisisAv = isNew ? choisisIci() : [];
         const tvaEtrangere = supEtranger && p.kind !== 'avoir' ? p.lines.filter(l => String(l.label || '').trim() && Number(l.vatRate) > 0).length : 0;
@@ -23324,7 +23329,7 @@
         const horsCat = [...lignesOrphelines(t.lines), ...lignesSansArticle()].map(x => x.i);
         const pts = [
           // (1.311.0) Un fournisseur à l'étranger n'a pas de matricule tunisien : la liste ne le lui reproche plus (sa fiche, 1.310.0).
-          [!!(supR && String(supR.matricule || '').trim()) || (!supR && p.kind === 'depense') || supEtranger, !supR ? (p.kind === 'depense' ? `Sans fournisseur : rangée sous « ${h(NOM_DIVERS)} »` : 'Le fournisseur est à choisir') : String(supR.matricule || '').trim() ? 'Le fournisseur a son matricule' : supEtranger ? 'Fournisseur à l\'étranger : pas de matricule tunisien' : 'Le fournisseur n\'a pas de matricule', supR && !String(supR.matricule || '').trim() && !supEtranger ? '<button type="button" class="lien" data-avant="fiche">Sa fiche</button>' : ''],
+          [!!(supR && String(supR.matricule || '').trim()) || (!supR && p.kind === 'depense') || (!!supR && supEtranger), !supR ? (p.kind === 'depense' ? `Sans fournisseur : rangée sous « ${h(NOM_DIVERS)} »` : 'Le fournisseur est à choisir') : String(supR.matricule || '').trim() ? 'Le fournisseur a son matricule' : supEtranger ? 'Fournisseur à l\'étranger : pas de matricule tunisien' : 'Le fournisseur n\'a pas de matricule', supR && !String(supR.matricule || '').trim() && !supEtranger ? '<button type="button" class="lien" data-avant="fiche">Sa fiche</button>' : ''],
           [pj > 0, pj ? `Justificatif joint : ${h((p.attachments[0] || {}).name || 'fichier')}${pj > 1 ? ` (+${pj - 1})` : ''}` : 'Aucun justificatif : joins la photo ou le PDF de la pièce', !pj && bridge.piecesJointes !== false ? '<button type="button" class="lien" data-avant="joindre">Joindre</button>' : ''],
           // (1.390.398, Skander) Rien d'écrit, rien de coché : un numéro vide et aucune ligne se lisaient déjà en vert. (Revue du 23/12/2026,
           // UE14) Le numéro qui manque à une facture se dit, avec son bouton ; un ticket n'en a pas toujours, on n'en parle pas.
@@ -23358,7 +23363,7 @@
         const pa = $('[data-avant=pas-acompte]', avant); if (pa) pa.onclick = () => { delete p.deduire; touch(); refresh(); };
         const t0 = $('[data-avant=tva0]', avant);
         if (t0) t0.onclick = () => { p.lines.forEach((l, i) => { if (String(l.label || '').trim() && Number(l.vatRate) > 0) { poserTaux(l, 0, cur); oterMarque(i, 'vatRate'); } }); touch(); drawLines(); refresh(); };
-        $$('[data-avant=lu]', avant).forEach(b => { b.onclick = () => { casesLues.forEach(c => { if (c.type === b.dataset.lu) c.vu = true; }); touch(); drawLines(); }; });
+        $$('[data-avant=lu]', avant).forEach(b => { b.onclick = () => { casesLues.forEach(c => { if (c.type === b.dataset.lu) c.vu = true; }); if (b.dataset.lu === 'acompte') luParIA.acompteVu = true; touch(); drawLines(); }; });
         const f = $('[data-avant=fiche]', avant); if (f) f.onclick = () => { const x = supplierById(p.supplierId); if (x) supplierForm(x, () => { supCombo.setItems(supplierItems()); majFournisseur(); refresh(); }); };
         const j = $('[data-avant=joindre]', avant); if (j) j.onclick = () => { const b = $('#attach-top'); if (b) b.click(); };
         const dt = $('[data-avant=date]', avant); if (dt) dt.onclick = () => { const x = $('#view [name=date]'); const v = x && x.closest('.datefield') ? x.closest('.datefield').querySelector('.d-txt') : null; if (v) { v.scrollIntoView({ block: 'center' }); v.focus(); v.select(); } };
@@ -24031,12 +24036,8 @@
       retenueLue(p);
       p.lines = values.lines;
       // (plateforme, lot débutant) « Clavier USB » lu sur la facture restait en « Charge » : le stock ne bougeait pas.
-      const nomArticle = x => String(x || '').trim().toLowerCase();
-      p.lines.forEach(l => {
-        if (l.itemId || l.destination === 'stock') return;
-        const it = (data.catalog || []).find(c => c.tracked && nomArticle(c.label) && nomArticle(c.label) === nomArticle(l.label));
-        if (it) Object.assign(l, { itemId: it.id, destination: 'stock' });
-      });
+      const articleDe = C.articlesLus(data, p.lines);
+      p.lines.forEach(l => { if (!l.itemId && l.destination !== 'stock') C.poserArticleLu(l, articleDe(l)); });
       // (plateforme, lot achats) L'échéance que la pièce ne dit pas se calcule comme pour un achat neuf : la date plus le délai
       // du fournisseur (souvent celui qu'on vient de créer depuis la lecture). Elle restait vide.
       if (!p.dueDate && p.date && p.kind !== 'depense' && p.kind !== 'avoir') p.dueDate = C.addDays(p.date, delaiAchat(p.supplierId));
@@ -24249,9 +24250,9 @@
       const etape = (i, etat, sous) => `<li class="${etat}" data-etape="${i}"><span class="pt">${etat === 'fait' ? lfIc('coche', 12, 3) : i + 1}</span><b>${i === 0 ? M.recu : ETAPES_LECTURE[i]}</b><small>${sous || ''}</small></li>`;
       const lu = ia ? 'par l\'IA de Claude (Anthropic), hors de Tunisie' : 'par le service de lecture';
       z.innerHTML = `<div class="ac-lec-cours"><div class="panel ac-lec-apercu ac-lec-scan">${apercuFichier(file)}<span class="ac-lec-raie" aria-hidden="true"></span></div>
-        <div class="panel ac-lec-etapes"><div class="ac-lec-t"><h2>${lfIc('eclat', 17)}SkanFact lit ta ${pdf ? 'pièce' : 'facture'}</h2><span class="small muted">quelques secondes</span></div>
+        <div class="panel ac-lec-etapes"><div class="ac-lec-t"><h2>${lfIc('eclat', 17)}SkanFact lit ta ${pdf ? 'pièce' : 'facture'}</h2><span class="small muted">${pdf ? 'jusqu\'à deux minutes pour cent lignes' : 'quelques secondes'}</span></div>
           <ol>${etape(0, 'fait', h(`${fileSize(file.size || 0)} · ${pdf ? 'PDF' : 'photo'}`))}${etape(1, 'cours', lu)}${etape(2, '')}${etape(3, '')}${etape(4, '')}</ol>
-          <p class="note-v">${lfIc('aide', 14, 2)}<span>La lecture prend quelques secondes ; rien n'entre dans tes données avant que tu le décides.</span></p>
+          <p class="note-v">${lfIc('aide', 14, 2)}<span>${pdf ? 'Une facture courte se lit en quelques secondes, cent lignes en une à deux minutes : laisse cette page ouverte. Rien' : 'La lecture prend quelques secondes ; rien'} n'entre dans tes données avant que tu le décides.</span></p>
           <div class="ac-lec-pied"><button type="button" class="btn" id="ac-lec-main">Saisir à la main à la place</button></div></div></div>`;
       peindrePdfs(z);
       // La taille de la photo en points, une fois l'image chargée : ce qui se lit sur une photo trop petite est flou.
@@ -24267,7 +24268,7 @@
         const mfx = x => String(x || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
         const parMF = sup && read.matricule && mfx(sup.matricule) === mfx(read.matricule);
         const n = (prep.lines || []).length;
-        const connus = (prep.lines || []).filter(l => (data.catalog || []).some(c => String(c.label || '').trim().toLowerCase() === String(l.label || '').trim().toLowerCase())).length;
+        const articleDe = C.articlesLus(data, prep.lines), connus = (prep.lines || []).filter(l => articleDe(l) || C.itemOfLine(l, data)).length;
         const sous = [lu,
           sup ? `${sup.name}, par son ${parMF ? 'matricule' : 'nom'}` : prep.head.supplierName ? `« ${prep.head.supplierName} » : pas encore dans tes fournisseurs` : 'aucun nom lu',
           n ? `${pl(n, 'ligne')}, comparée${n > 1 ? 's' : ''} à ton catalogue${connus ? ` : ${connus} ${connus > 1 ? 'reconnues' : 'reconnue'}` : ''}` : 'aucune ligne lue',
@@ -24355,7 +24356,7 @@
     // elles ; cette page leur prête ses gestes. (1.390.391) `pieceLue` : l'achat que la lecture donnera, retenue comprise ; ce
     // qu'elles annoncent de la retenue est ce que la pièce remplie portera.
     const pageLue = () => ecranLecture.pageLue({ apercuFichier, appliquerLecture, avecCabinet, brancherEnGrand, creerOuChoisir, fermerLecture, gesteEnGrand, lirePhoto,
-      motsLu, pageLecture, peindrePdfs, pieceLue: ({ head: tete, lines }) => retenueLue({ ...p, ...tete, lines }), retenueChoisie: () => rsChoisie, sortirDuChoix, supplierItems, tenirLecture, untouch });
+      lignesSansArticle, motsLu, pageLecture, peindrePdfs, pieceLue: ({ head: tete, lines }) => retenueLue({ ...p, ...tete, lines }), retenueChoisie: () => rsChoisie, sortirDuChoix, supplierItems, tenirLecture, untouch });
     // (plateforme, lot messagerie) Arrivé depuis « Ranger dans mes achats » : la photo du message se lit tout de suite ;
     // sans lecture sur ce serveur, l'achat se saisit à la main, et le message dira quand même où il est rangé.
     if (isNew && rangementDuMessage && !rangementDuMessage.lu) {

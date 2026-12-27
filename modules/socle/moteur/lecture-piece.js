@@ -36,8 +36,10 @@
 
   // Une lecture d'avant la 1.390.387 (déjà dans la pile « À vérifier ») n'a pas ses faits bruts : on les reprend de ce
   // qu'elle porte, pour qu'elle se recalcule comme une neuve.
+  // (1.390.446) `tunisien` : la pièce porte un matricule d'ici (sept chiffres et une lettre) ; celui que la personne a tranché compte.
+  const DICI = /^[0-9]{7}[A-Z]/;
   function brutEcrit(r) {
-    if (r && r.brut) return r.brut;
+    if (r && r.brut) return r.matricule === undefined ? r.brut : { ...r.brut, tunisien: DICI.test(String(r.matricule || '').toUpperCase().replace(/[^0-9A-Z]/g, '')) };
     const x = r || {};
     return { devise: x.currency || null, nature: x.kind === 'avoir' ? 'avoir' : '', prix: '', totalHT: x.totalHT, totalTVA: null, tvas: [], timbre: x.fees, fodec: null, remise: null, retenue: null, totalTTC: x.totalTTC, net: null,
       lignes: (Array.isArray(x.lines) ? x.lines : []).map(l => ({ label: l.label, qty: l.qty, prix: l.unitPrice, remise: null, taux: l.vatRate, total: null })) };
@@ -73,7 +75,7 @@
     // (1.390.390) Le signe se lit dans les totaux, sinon dans la TVA, sinon dans la somme des lignes ; une pièce négative est un
     // avoir à confirmer, quoi que l'IA en dise (`negatif` ; une régularisation dite « facture » entrait en dette positive). Les
     // lignes se retournent en bloc, leurs signes entre elles gardés, même quand l'avoir imprime ses totaux en positif.
-    const lignesLues = (Array.isArray(b.lignes) ? b.lignes : []).map(l => ({ label: l.label, q: lecEntier(l.qty, 3), qtxt: String(l.qty == null ? '' : l.qty).trim(), pu: lecEntier(l.prix, 6), remise: lecEntier(l.remise, 3) || 0n,
+    const lignesLues = (Array.isArray(b.lignes) ? b.lignes : []).map(l => ({ label: l.label, ref: l.ref, q: lecEntier(l.qty, 3), qtxt: String(l.qty == null ? '' : l.qty).trim(), pu: lecEntier(l.prix, 6), remise: lecEntier(l.remise, 3) || 0n,
       tot: lecEntier(l.total, 3), taux: lecEntier(l.taux, 3), choisi: !!l.tauxChoisi, src: 'ligne' }));
     const vautLu = l => { const x = l.q != null && l.pu != null ? lecDiv(l.q * l.pu, 1000000n) : 0n; return l.tot ? (x < 0n && l.tot > 0n ? -l.tot : l.tot) : x; };
     const somme = lecSomme(lignesLues.map(vautLu));
@@ -101,6 +103,10 @@
       if (bases) { lues = tvas.map(t => une(t.base, t.taux)); const reste = pied.ht == null ? 0n : pied.ht - lecSomme(tvas.map(t => t.base)); if (reste > 0n) lues.push(une(reste, 0n)); }
       else { const tot = pied.ht != null ? pied.ht : pied.ttc != null ? pied.ttc - timbre : pied.net != null ? pied.net - timbre : null; lues = tot == null ? [] : [une(tot, null)]; }
     }
+    // (1.390.446, l'essai d'un importateur : « TVA à trancher » sur cent vingt lignes, 0 % proposé) Une facture en devise, sans matricule
+    // d'ici et sans un mot de TVA, vient de l'étranger : elle n'en porte pas (celle des marchandises se paie à la douane). C'est 0 %, sans rien demander.
+    const etranger = (devise !== 'DT' || !!b.deviseInconnue) && !b.tunisien && !timbre && !fodec && !tauxDuPied.length && !pied.tva && !lues.some(l => l.taux > 0n) && lues.some(l => l.taux == null);
+    if (etranger) lues.forEach(l => { if (l.taux == null) Object.assign(l, { taux: 0n, etranger: true }); });
     const sansTaux = lues.map((l, i) => (l.taux == null ? i : -1)).filter(i => i >= 0);
     const unTaux = tauxDuPied.length === 1 ? tauxDuPied[0] : null;
     const candidats = tauxDuPied.length ? [...new Set([0n, ...tauxDuPied])] : VAT_RATES.map(t => BigInt(t) * 1000n);
@@ -298,12 +304,12 @@
       // Le TTC de la ligne fait foi (la pièce est en TTC, ou n'écrit aucune TVA) : changer le taux garde le total payé.
       const prixTtc = e.base === 'TTC' || (inconnu && nulle);
       const garde = prixTtc || (connue && ttc[i] !== reel + v && taux[i] > 0n && lecAbs(ttc[i] - reel - v) <= 2n);
-      return { label: l.label, qty: lecCourt(q, 3), unitPrice: lecCourt(u, 6), vatRate: inconnu && !connue ? null : lecCourt(taux[i], 3),
+      return { label: l.label, ...(l.ref ? { ref: l.ref } : {}), qty: lecCourt(q, 3), unitPrice: lecCourt(u, 6), vatRate: inconnu && !connue ? null : lecCourt(taux[i], 3),
         ...(garde ? { ttc: lecTexte(ttc[i], 3) } : {}), ...(prixTtc ? { ttcLu: true } : {}),
         // Ce que la pièce écrit pour cette ligne, quand ce n'est pas ce qui s'enregistre : l'écran l'explique.
         ...(e.base === 'TTC' && i < k ? { ecrit: { prix: l.net == null ? null : lecCourt(l.net, 6), total: lecTexte(ecrits[i], 3) } } : {}),
         ...(e.variante === 'total' && l.tot != null && l.calc != null && !l.proche ? { recalculee: { prix: lecCourt(l.net, 6), total: lecTexte(l.tot, 3) } } : {}),
-        tauxSrc: i >= k ? 'pied' : l.choisi ? 'choisi' : l.taux != null ? 'ligne' : nonEcrit ? 'absent' : 'pied' };
+        tauxSrc: i >= k ? 'pied' : l.choisi ? 'choisi' : l.etranger ? 'etranger' : l.taux != null ? 'ligne' : nonEcrit ? 'absent' : 'pied' };
     });
 
     const P = x => (x == null ? null : lecTexte(x, 3));
@@ -315,7 +321,7 @@
     // Le taux à trancher : la pièce ne l'écrit ni sur la ligne ni, seul, au pied (ou celui du pied ne retombe pas, ou il ne
     // couvre qu'une partie de la pièce : chaque ligne se tranche). `auPied` : ce que le pied, lui, écrit.
     const aTrancher = sansTaux.length && (nonEcrit || !tranche) ? { lignes: sansTaux, duPied: unTaux != null && !partiel, parLigne: tauxDuPied.length > 1 || partiel, auPied: tauxDuPied.filter(t => t > 0n).map(t => lecCourt(t, 3)), nulle: nulle && !tvas.some(t => t.taux != null), candidats: candidats.map(t => lecCourt(t, 3)) } : null;
-    return { base: connue ? (nulle ? 'HT' : e.base) : null, lignes, frais: P(frais), remise: !!(e.remise && pied.remise), fodec: e.fodec || (fodec > 0n ? 'compris' : ''), lu, taux: aTrancher, negatif: sens < 0n, juste: controle.juste, ecarts: controle.ecarts, arrondi: controle.arrondi };
+    return { base: connue ? (nulle ? 'HT' : e.base) : null, lignes, frais: P(frais), remise: !!(e.remise && pied.remise), fodec: e.fodec || (fodec > 0n ? 'compris' : ''), lu, taux: aTrancher, etranger, deviseInconnue: b.deviseInconnue || '', negatif: sens < 0n, juste: controle.juste, ecarts: controle.ecarts, arrondi: controle.arrondi };
   }
 
   // Ce que la pièce imprime, face à ce que l'achat ferait. Le total et le net à payer au millime ; le hors taxes et la TVA à
@@ -357,6 +363,9 @@
       const v = (t.vatByRate[Number(x.taux)] || { vat: 0 }).vat;
       if (!entre(nb(x.montant), v, G[Number(x.taux)] || 0, tolT)) ecarts.push({ quoi: 'taux', taux: x.taux, lu: nb(x.montant), calcule: v });
     });
+    // (1.390.446) Tout tombe, et la pièce demande moins que son total (« Balance due », un tiers payé d'avance) : ce n'est pas une erreur de
+    // lecture, c'est un acompte (`acompte` : ce qu'il manque). En dessous de cinq pour cent, l'écart reste un écart.
+    if (ecarts.length === 1 && ecarts[0].quoi === 'net' && net > 0 && ecarts[0].calcule - net >= ecarts[0].calcule * 0.05) ecarts[0].acompte = round3(ecarts[0].calcule - net);
     return { juste: ecarts.length ? false : total == null ? null : true, ecarts, totaux: t, arrondi: ecarts.length || total == null ? 0 : round3(t.totalTTC - total) };
   }
 

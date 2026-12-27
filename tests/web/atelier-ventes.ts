@@ -32,7 +32,8 @@ export async function scannette(cx: BrowserContext, p: Page) {
   };
 }
 
-export function atelier(nom: string, avant?: (admin: pg.Client) => Promise<unknown>) {
+// `dependances` : ce que le serveur appelle au-dehors, joué par l'essai (l'IA). Sans elles, rien ne part, et ses boutons sont cachés.
+export function atelier(nom: string, avant?: ((admin: pg.Client) => Promise<unknown>) | null, dependances: Parameters<typeof demarrer>[1] = {}) {
   let navigateur: Browser;
   let serveur: Awaited<ReturnType<typeof demarrer>>;
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), `web-${nom}-`));
@@ -43,7 +44,7 @@ export function atelier(nom: string, avant?: (admin: pg.Client) => Promise<unkno
       select 'timbre.facture', '1000', '2000-01-01', 'Règle d''essai des tests' where not exists (select 1 from socle.regle_fiscale where code = 'timbre.facture')`);
     if (avant) await avant(admin);
     await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
-    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
+    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 }, dependances);
     navigateur = await chromium.launch();
     fs.mkdirSync(PHOTOS, { recursive: true });
   }, 120_000);

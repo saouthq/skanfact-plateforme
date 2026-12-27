@@ -717,3 +717,31 @@ le formulaire, eux, le traitaient comme une société d'ici.
   réponse de l'importateur. Un client à deux devises lit encore son solde en dinars seulement.
 
 Tests : `tests/moteur/fournisseur-devises-1390-445.test.ts`, `tests/web/fournisseur-devises-1390-445.test.ts`.
+
+## Une facture de l'étranger lue par l'IA (1.390.446)
+
+Essayé avec la vraie IA, sur le serveur d'essai et des factures inventées (26/12/2026) : 120 lignes sur 4 pages en 73 secondes, 250 lignes sur 8 pages en deux
+minutes, 110 lignes scannées en 70 secondes ; toutes les lignes et tous les totaux exacts. La lecture tenait ; ce qu'elle demandait ensuite, non.
+
+- **Aucune TVA à trancher** (`calcul.etranger`, `lecture-piece.js`) : une pièce en devise, sans matricule tunisien, sans timbre, sans FODEC et
+  sans un mot de TVA est à 0 %, et l'écran dit pourquoi. Un seul de ces indices suffit à redemander le taux comme avant ; le matricule que la
+  personne corrige compte. Au Cabinet, la fiche ne le demande pas non plus.
+- **La référence se lit à part** (`reference` dans la réponse de l'IA, `ref` sur la ligne) ; la désignation la dit devant, une fois. « Créer les
+  articles » en fait le code, et le reste fait le nom.
+- **L'article d'une ligne** (`articlesLus(data, lignes)`, le moteur, une seule règle pour la lecture, l'écran et la création) : son code et son
+  nom ensemble, puis son nom, puis son code seul s'il est assez long pour ne pas tomber par hasard sur un code maison (« 12 »). **Deux
+  références font deux articles, même s'ils portent le même nom** (aussi dans un fichier Excel) ; une référence donnée à plusieurs couleurs ne
+  désigne personne toute seule. Deux articles du même nom disent leur référence sous la ligne.
+- **Le transport et l'assurance écrits en ligne** (`ligneDeFrais`) ne se proposent jamais comme articles.
+- **Une marchandise encore inconnue** se lit « pas encore dans tes articles » : dite « en charge », cent fois, elle faisait croire à une erreur.
+  La page et l'offre « Les créer d'un coup » lisent la même règle (`lignesSansArticle`). Seule une catégorie de charge l'éteint
+  (`C.categorieDeCharge` : loyer, assurances…) ; « Achats de marchandises » et une catégorie à soi, non.
+- **La pièce demande moins que son total** (« Balance due », un tiers payé d'avance) : c'est un acompte (`ecart.acompte`), pas une lecture
+  fausse. Il faut que tout le reste tombe juste, et que l'écart fasse au moins cinq pour cent. En dinars, la phrase dit aussi « ou une retenue à
+  la source ». L'achat s'enregistre en entier.
+- **Une monnaie que SkanFact ne tient pas** (yuan, livre turque, dirham des Émirats, dinar libyen, livre égyptienne, ou une autre) se dit, au lieu
+  d'entrer en dinars avec 19 %. Choisir une autre devise ne convertit rien : seule la personne dit « Ses prix sont convertis ». La livre sterling,
+  le franc suisse, le dirham marocain et le dinar algérien, eux, entrent dans leur monnaie.
+- **Reste ouvert** : convertir les prix d'une facture en yuans d'un taux tapé ; répartir le fret écrit sur la facture elle-même.
+
+Tests : `tests/achats/facture-etrangere-1390-446.test.ts`, `tests/moteur/article-lu-1390-446.test.ts`, `tests/web/facture-etrangere-1390-446.test.ts`.

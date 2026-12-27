@@ -2706,6 +2706,10 @@
       .map(x => String(x || '').trim()).filter(Boolean);
     return Array.from(new Set(DEFAULT_EXPENSE_CATEGORIES.concat(extra)));
   }
+  // (1.390.446) Une catégorie de la liste dit une charge (loyer, assurances…), sauf les deux premières : elles nomment ce qui entre en
+  // stock. Une catégorie écrite par la personne ne dit ni l'un ni l'autre.
+  const CATEGORIES_DE_STOCK = ['Achats de marchandises', 'Achats de matières premières'];
+  const categorieDeCharge = c => DEFAULT_EXPENSE_CATEGORIES.includes(c) && !CATEGORIES_DE_STOCK.includes(c);
 
   // Totaux d'un achat. Même moteur que les ventes, deux différences : pas de remise globale (elle est
   // déjà dans le prix du fournisseur) et la TVA peut être non déductible ligne par ligne.
@@ -4413,6 +4417,44 @@
     const label = (line.label || '').trim().toLowerCase();
     if (!label) return null;
     return (data.catalog || []).find(c => (c.label || '').trim().toLowerCase() === label) || null;
+  }
+
+  // (1.390.446, l'essai d'un importateur) Une ligne lue sur une facture porte sa RÉFÉRENCE à part (`ref`), et sa désignation la dit devant
+  // (« PL-1001 Poulie de 80 ») : l'article qu'on en crée prend l'une pour code et l'autre pour nom. Désignation retouchée, elle ne vaut plus.
+  function refDeLigne(l) {
+    const r = String((l && l.ref) || '').trim();
+    return r && plier(l.label).includes(plier(r)) ? r : '';
+  }
+  function nomDeLigne(l) {
+    const r = refDeLigne(l), dit = String((l && l.label) || '').trim();
+    return (r && dit.slice(0, r.length).toLowerCase() === r.toLowerCase() && dit.slice(r.length).replace(/^[\s\-\u2013\u2014:|/.,;\u00b7]+/, '').trim()) || dit;
+  }
+  // L'article suivi que chaque ligne lue désigne : `articlesLus(data, lignes)` rend la fonction qui le dit d'une ligne. Son code et son nom
+  // ensemble, puis son nom (avec ou sans la référence devant), puis son code seul, assez long pour ne pas tomber par hasard sur un code maison.
+  // Deux références font deux articles, même s'ils portent le même nom ; une référence que la pièce donne à plusieurs noms ne désigne
+  // personne toute seule ; un nom que plusieurs articles portent n'en désigne aucun.
+  function articlesLus(data, lignes) {
+    const nom = v => plier(v).replace(/\s+/g, ' ').trim(), code = v => plier(v).replace(/[^a-z0-9]/g, '');
+    const parCode = new Map(), parNom = new Map(), nomsDuCode = new Map(), range = (m, k, x) => { if (k) m.set(k, (m.get(k) || []).concat(x)); };
+    trackedItems(data).forEach(c => { range(parCode, code(c.code), c); range(parNom, nom(c.label), c); });
+    (lignes || []).forEach(l => { const r = code(refDeLigne(l)); if (r) nomsDuCode.set(r, (nomsDuCode.get(r) || new Set()).add(nom(nomDeLigne(l)))); });
+    const seul = l => { const v = (l || []).filter(c => !c.archived), x = v.length ? v : l || []; return x.length === 1 ? x[0] : null; };
+    return l => {
+      const r = code(refDeLigne(l)), n = nom(nomDeLigne(l)), sien = c => !r || !code(c.code) || code(c.code) === r;
+      const long = r.length >= 6 || (r.length >= 4 && /[a-z]/.test(r) && /[0-9]/.test(r)), sur = long && nomsDuCode.has(r) && nomsDuCode.get(r).size === 1;
+      return seul((parCode.get(r) || []).filter(c => nom(c.label) === n)) || seul((parNom.get(nom(l && l.label)) || []).filter(sien)) || seul((parNom.get(n) || []).filter(sien)) || (sur ? seul(parCode.get(r)) : null);
+    };
+  }
+  // La ligne prend le nom de l'article reconnu, et entre en stock.
+  function poserArticleLu(l, article) {
+    if (!article) return l;
+    delete l.ref;
+    return Object.assign(l, { itemId: article.id, label: article.label, destination: 'stock' });
+  }
+  // Le transport ou l'assurance écrits en ligne sur la facture (« OCEAN FREIGHT », une fois) : un frais, jamais un article qu'on met en stock.
+  const EST_FRAIS = /\b(freight|fret|shipping|transport|insurance|assurance|packing|emballages?|handling|manutention|bank charges?|commission|delivery|livraison|courier|documentation|certificate|certificat)\b|^frais\b|^port( (et|du)\b|$)/;
+  function ligneDeFrais(label, qty, code) {
+    return !code && (qty == null || Number(qty) === 1) && EST_FRAIS.test(plier(label).replace(/[^a-z0-9%]+/g, ' ').trim());
   }
 
   // (1.390.360, essai C : « le coût de revient d'un conteneur, douane, FODEC, transit ») Les FRAIS D'APPROCHE : une facture

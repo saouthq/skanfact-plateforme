@@ -146,6 +146,12 @@ describe('les articles', () => {
     expect(w.lignes[3]?.itemId).toBe(w.lignes[4]?.itemId);
   });
 
+  it('(1.390.446) deux références du même nom font deux articles, même quand le catalogue porte déjà ce nom', () => {
+    const p = L.plan(tsv([['Ref', 'Désignation', 'Qté', 'Prix'], ['SR-2', 'Pompe', 2, 10], ['SR-1', 'Pompe', 1, 8], ['N2', 'Vanne', 1, 5]]), cat, USD, CO);
+    // « Vanne » n'a pas de référence au catalogue : c'est elle.
+    expect(p.lignes.map(l => l.itemId || l.neuf)).toEqual(['c:sr-2', 'a', 'b']);
+  });
+
   it('sans suivi, ou pas du tout : c\'est la personne qui le dit', () => {
     const p = L.plan(t, cat, USD, CO);
     const sans = L.construire(p, USD, CO, CHINE, 'sans'), non = L.construire(p, USD, CO, CHINE, 'non');

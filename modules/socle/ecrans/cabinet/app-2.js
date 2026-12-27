@@ -4178,7 +4178,7 @@
     try {
       const res = await api.saisir(dossier.id, s.annee, { date: f.date, journal: f.journal, piece: String(f.piece || '').trim(), libelle: E.lib, source: 'saisie', pieceJointe: null, lignes: versLeLivreSx(E.lignes) });
       s.livre = res.livre;
-      if (f.devise && f.taux) prefs.set(`sxTaux:${f.devise}`, String(f.taux));
+      if (f.devise && f.devise !== 'devise' && f.taux) prefs.set(`sxTaux:${f.devise}`, String(f.taux));
       if (res.attente) { toast(`Gardée sur ce poste, au brouillard${valider ? ' (elle se validera au retour, d\'ici)' : ''} : elle partira au retour du réseau. La pièce s'y joindra alors, depuis le classeur.`); oublierPieceFaiteSx(dossier, { items: [{ ...x, etat: ['', '', 'ordre'] }] }); drawLivres(root, dossier); return; }
       let dit = `${f.four} · ${dtSx(E.ttc)} DT : au brouillard`;
       const aValider = [res.id];

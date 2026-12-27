@@ -202,11 +202,17 @@ describe('1.390.442 : les lignes d\'une facture d\'achat depuis un tableur', () 
     const l = (k: number): Obj => ({ label: `Lampe modèle ${k}`, qty: 10 * k, unit: 'pièce', unitPrice: 2 + k / 10, vatRate: 0, destination: 'charge', deductible: true });
     const achat = (id: string, number: string, supplierId: string, lines: Obj[], plus: Obj = {}): Obj => ({ id, kind: 'facture', number, date: jourDe(-3), dueDate: '', supplierId, currency: 'DT', exchangeRate: 1, category: '', fees: 0, withholdingRate: 0, tvaRecuperable: true,
       createdAt: Date.now(), payments: [], attachments: [], notes: '', lines, ...plus });
-    const { ent, lire } = await a.entreprise(jeton, { societe: COMMERCE, objets: [...fournisseurs, ['purchases', achat('p1', 'F-9', 'tn', Array.from({ length: 9 }, (_, k) => l(k + 1)))],
+    const { ent, lire } = await a.entreprise(jeton, { societe: COMMERCE, objets: [...fournisseurs, ['purchases', achat('p1', 'F-9', 'tn', Array.from({ length: 9 }, (_, k) => l(k + 1)), { category: 'Achats de marchandises' })],
+      ['purchases', achat('b1', 'B-1', 'tn', [1, 2, 3, 4].map(l), { category: 'Petit équipement' })],
       ['purchases', achat('t1', 'TR-1', 'cn', [{ label: 'Transit', qty: 1, unit: '', unitPrice: 90, vatRate: 19, destination: 'charge', deductible: true }], { approchePour: 'p1' })]] });
     const { p, erreurs, photo, toast, aller } = await a.ouvrir(jeton, ent, '#/achat/p1/modifier');
     await expect.poll(() => texte(p, '#b-sans-article'), { timeout: 20_000 }).toContain('9 lignes ne sont pas dans ton catalogue : elles entrent en charge, pas en stock.');
     await photo('sans-article');
+    // Les mêmes lignes rangées en petit équipement sont une charge : rien n'est proposé.
+    await aller('#/achat/b1/modifier');
+    await expect.poll(() => p.locator('#b-lines tr[data-i]').count(), { timeout: 20_000 }).toBe(4);
+    expect(await p.locator('#b-sans-article').count()).toBe(0);
+    await aller('#/achat/p1/modifier');
     await p.locator('#b-sans-article [data-creer-tout]').click();
     await expect.poll(toast).toContain('9 articles créés, suivis en stock');
     expect((await lignes(p)).every((x) => x[4] === 'stock')).toBe(true);

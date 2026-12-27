@@ -106,9 +106,11 @@ describe('le modèle lit, le code calcule', () => {
   });
 
   it('une pièce sans TVA ne reçoit pas 19 % : 0 % se propose, et le taux reste à trancher', () => {
-    const allemande = piece([['Licence', '1', '245.00', '245.00'], ['Icônes', '2', '39.50', '79.00']], { devise: 'EUR', totalHT: '324.00', totalTVA: '0.00', tvas: [{ taux: null, base: null, montant: '0.00' }], netAPayer: '324.00' });
+    // (1.390.446) Une facture en euros d'un fournisseur d'ici (son matricule le dit) se tranche ; celle d'un fournisseur étranger ne porte pas de
+    // TVA, et ne la demande plus (tests/achats/facture-etrangere-1390-446.test.ts).
+    const enEuros = piece([['Licence', '1', '245.00', '245.00'], ['Icônes', '2', '39.50', '79.00']], { devise: 'EUR', totalHT: '324.00', totalTVA: '0.00', tvas: [{ taux: null, base: null, montant: '0.00' }], netAPayer: '324.00', matricules: [{ valeur: '1390022T/A/M/000', de: 'emetteur' }] });
     const forfait = piece([['Portraits', '1', '350.000', '350.000'], ['Retouches', '10', '8.500', '85.000']], { totalHT: '435.000', timbre: '1.000', netAPayer: '436.000' });
-    for (const [r, net, devise] of [[allemande, 324, 'EUR'], [forfait, 436, 'DT']] as const) {
+    for (const [r, net, devise] of [[enEuros, 324, 'EUR'], [forfait, 436, 'DT']] as const) {
       const e = examen(r);
       expect(e.prep.lines.map((l) => l.vatRate)).toEqual([0, 0]);
       expect(totaux(e, devise)[2]).toBe(net);

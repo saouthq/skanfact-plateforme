@@ -78,6 +78,9 @@ describe('les Immobilisations dans la nouvelle DA', () => {
     expect(chiffres[0]).toBe(`Valeur d'acquisition i 16 097,750 DT 2 biens à l'actif au 31/12/${annee}`);
     expect(chiffres.slice(1).map((c) => c.replace(/[\d\s,]+DT/, ' … DT'))).toEqual([`Dotation ${annee} i … DT la charge de l'exercice`,
       `Amortissement cumulé … DT au 31/12/${annee}, depuis l'origine`, `Valeur nette comptable i … DT au 31/12/${annee} : ce qu'il reste à amortir`]);
+    // La monnaie s'écrit plus petite que le montant, sur les quatre : depuis que le montant suit la largeur de sa case (1.390.439), c'est
+    // ce qui le garde lisible sur un petit écran.
+    expect(await p.locator('#im-body .mg-chiffre b small.u').count()).toBe(4);
     // Les onglets : une barre segmentée, l'onglet ouvert le dit ; le contenu dans sa carte.
     expect(await p.locator('#im-tabs.pa-seg button[aria-selected=true]').innerText()).toBe('Tableau des amortissements');
     expect(await p.locator('.lf.mg .cf-carte #im-body tr[data-aid]').count()).toBe(2);

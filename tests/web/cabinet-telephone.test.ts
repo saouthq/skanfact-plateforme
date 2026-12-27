@@ -60,7 +60,8 @@ describe('le Cabinet au téléphone', () => {
     const cabinet = String(cab.corps.id);
     const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, client, { codeCabinet: String(cab.corps.code) })).corps.mandat);
     expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
-    expect((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Boulangerie Ennour' })).statut).toBe(201);
+    const tenu = await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Boulangerie Ennour' });
+    expect(tenu.statut).toBe(201);
     expect((await api('POST', `/entreprises/${ent}/compta/valider`, associe, { jusqua: '2026-08-31' })).corps.validees).toBe(1);
 
     expect((await api('PUT', `/cabinets/${cabinet}/fiches/${ent}`, associe, { contenu: { contact: 'Nour Hamdi', phone: '+216 22 333 444', email: 'nour@exemple.tn' }, revision: null })).statut).toBeLessThan(300);
@@ -74,6 +75,8 @@ describe('le Cabinet au téléphone', () => {
       { nom: 'ecritures', hash: '#/ecritures', ordinateur: true },
       { nom: 'production', hash: '#/production' },   // (1.194.0) le Tableau de bord est fait pour le téléphone
       { nom: 'dossier', hash: `#/dossier/${ent}/suivi`, ordinateur: true },
+      // Un dossier sans e-mail ni téléphone : « email à renseigner » s'y touche (le client du dessus a les siens depuis la revue du 23/12).
+      { nom: 'dossier-sans-coordonnees', hash: `#/dossier/${String(tenu.corps.entreprise)}/suivi`, ordinateur: true },
       // (1.170.0) La fiche du dossier est faite pour le téléphone (sa maquette) : elle ne se dit pas « pensée pour un ordinateur ».
       { nom: 'fiche', hash: `#/dossier/${ent}` },
       // (1.171.0) Le classeur du dossier : fait pour le téléphone aussi (ses puces des mois).
@@ -110,6 +113,7 @@ describe('le Cabinet au téléphone', () => {
         for (let i = 0; i < 3 && await page.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await page.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
         await page.waitForTimeout(300);
         faux.push(...(await page.evaluate(problemes, [doigt, largeur] as [boolean, number])).map((x) => `${nom} : ${x}`));
+        if (pg2.nom === 'dossier-sans-coordonnees') expect(await page.locator('.lien-manque[data-ident]').allInnerTexts()).toEqual(['email à renseigner', 'téléphone à renseigner']);
         // (revue du 23/12) Le numéro s'appelle d'un toucher : la carte « Le contact » partout ; au téléphone, un bouton en tête, sorti du « ⋯ ».
         if (pg2.nom === 'fiche') {
           expect(await page.locator('#page-fd .cd-kvs a').evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute('href')]))).toEqual([['+216 22 333 444', 'tel:+21622333444'], ['nour@exemple.tn', 'mailto:nour@exemple.tn']]);

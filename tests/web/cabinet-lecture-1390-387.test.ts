@@ -37,6 +37,10 @@ const EPICERIE = piece('Grossiste Central', '3391', '2026-09-14', [['Lait', '1',
 const PNEUS = piece('Pneus Rapides', 'PR-588', '2026-09-18', [['Pneus', '4', '210.000', '840.000', '19']],
   // Le total mal lu : 1 080,600 au lieu de 1 000,600.
   { totalHT: '840.000', totalTVA: '159.600', timbre: '1.000', totalTTC: '1080.600', netAPayer: '1080.600', doutes: [{ champ: 'numero', ligne: null, valeurs: ['PR-588', 'PR-568'], raison: 'pli' }] });
+// (1.390.446) 1 000,600 de total, 700,600 demandés : 300,000 déjà versés. Et une facture en yuans, une autre sans devise connue.
+const SOLDE = piece('Pneus Rapides', 'PR-601', '2026-09-19', [['Pneus', '4', '210.000', '840.000', '19']], { totalHT: '840.000', totalTVA: '159.600', timbre: '1.000', totalTTC: '1000.600', netAPayer: '700.600' });
+const YUANS = piece('Ningbo Sunrise', 'NB-77', '2026-09-20', [['Poulies', '100', '90.00', '9000.00']], { devise: 'CNY', totalHT: '9000.00', totalTTC: '9000.00', netAPayer: '9000.00' });
+const OSAKA: ReponseIA = { ...YUANS, fournisseur: 'Osaka Tools', numero: 'OT-5', devise: 'autre' };
 const AVOIR = piece('Pneus Rapides', 'AV-31', '2026-09-22', [['Pneu rendu', '1', '-210.000', '-210.000', '19']],
   { nature: 'avoir', refFacture: 'PR-588', totalHT: '-210.000', totalTVA: '-39.900', totalTTC: '-249.900', netAPayer: '-249.900' });
 const TICKET = piece('Quincaillerie du Port', 'C-12', '2026-09-24', [['Colliers', '3', '5.950', '17.850']],
@@ -196,7 +200,9 @@ describe('au Cabinet, la fiche part de ce que la pièce dit', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-lecture-2-epicerie.png') });
     await p.locator('#sx-ok').click();
     await expect.poll(async () => lignes((await achats(d)).find((e) => e.piece === '3391')), { timeout: 15_000 }).toEqual([['607', '1695.600', '0.000'], ['4366', '97.413', '0.000'], ['4366', '78.428', '0.000'], ['401', '0.000', '1871.441']]);
-    // La suivante, pas encore lue : le nom du fichier donne le fournisseur, sa dernière facture donne ses deux taux.
+    // La suivante, pas encore lue : le nom du fichier donne le fournisseur, sa dernière facture donne ses deux taux. Celle qu'on vient
+    // d'enregistrer quitte d'abord la barre (sur une machine chargée, les deux y restaient un instant).
+    await expect.poll(() => puce(p, 'Grossiste Central').count(), { timeout: 15_000 }).toBe(1);
     await puce(p, 'Grossiste Central').click();
     await expect.poll(() => p.locator('#sx-tva').inputValue()).toBe('lignes');
     expect(await p.locator('[data-sx-tt]').evaluateAll((l) => l.map((c) => (c as HTMLInputElement).value))).toEqual(['19', '7']);
@@ -257,6 +263,23 @@ describe('au Cabinet, la fiche part de ce que la pièce dit', () => {
     await expect.poll(() => fen(p).innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/^La pièce dit autre chose .* le total : la pièce dit 1 080,600 DT, l'écriture 1 000,600 DT/);
     await fen(p).getByRole('button', { name: 'L\'enregistrer quand même', exact: true }).click();
     await expect.poll(async () => lignes((await achats(d)).find((e) => e.piece === 'PR-588')), { timeout: 15_000 }).toEqual([['6155', '841.000', '0.000'], ['4366', '159.600', '0.000'], ['401', '0.000', '1000.600']]);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
+
+  it('(1.390.446) un acompte déjà versé ne se dit pas « mal lu » ; une facture en yuans, ou dans une devise inconnue, ne se propose jamais en dinars', async () => {
+    const d = await unDossier(LOYER, [{ nom: 'solde', lue: SOLDE }, { nom: 'ningbo', lue: YUANS }, { nom: 'osaka', lue: OSAKA }]);
+    const { p, erreurs } = await ouvrir(d);
+    await puce(p, 'Pneus Rapides').first().click();
+    await expect.poll(() => p.locator('#sx-pied-ck').innerText().then(net).catch(() => '')).toBe('! La pièce demande moins que son total elle demande 700,600 sur un total de 1 000,600 : 300,000 déjà versés, sans doute un acompte ou une retenue ; l\'écriture garde le total');
+    expect(net(await p.locator('#sx-ttc').inputValue())).toBe('1 000,600');
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-lecture-9-acompte.png') });
+    for (const [qui, titre, montant] of [['Ningbo Sunrise', 'Ningbo Sunrise · facture en CNY', '9 000,00 CNY'], ['Osaka Tools', 'Osaka Tools · facture en devise', '9 000,00 devise']] as const) {
+      await puce(p, qui).first().click();
+      await expect.poll(() => p.locator('#sx-fiche .sx-fi-t b').first().innerText().then(net).catch(() => '')).toBe(titre);
+      expect(net(await p.locator('#sx-mdev-v').innerText())).toBe(montant);
+      expect(await p.locator('#sx-ttc').count()).toBe(0);
+    }
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-lecture-10-devise.png') });
     expect(erreurs).toEqual([]);
   }, 180_000);
 

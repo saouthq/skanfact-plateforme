@@ -168,7 +168,6 @@
   }
 
   const EST_TOTAL = /^(total|totaux|sous total|soustotal|sub total|subtotal|grand total|montant total|total general|net a payer|net ht|amount due|balance|solde|a payer|total amount|timbre|tva|vat)\b/;
-  const EST_FRAIS = /\b(freight|fret|shipping|transport|insurance|assurance|packing|emballages?|handling|manutention|bank charges?|frais|commission|delivery|livraison|courier|port|documentation|certificate|certificat)\b/;
 
   // Le plan : ce que le tableau donne, ligne par ligne, et tout ce qui n'entre pas, avec sa raison. Il n'écrit rien.
   // `choix` : { champs: ['label', '', 'qty'…] (les colonnes choisies à la main), selon: 'prix' | 'totaux', creer: 'stock' | 'sans' | 'non' }.
@@ -261,7 +260,7 @@
       const seulLeMontant = prix == null && tn != null;
       if (seulLeMontant) prix = prixDuMontant(tn, qty, cur);
       const ecrit = val(r, 'taux'), lu = lireNombre(ecrit, 'auto').n, pc = Number.isFinite(lu) && lu != null ? C.round3(lu > 0 && lu < 1 ? lu * 100 : lu) : null;
-      const frais = !code && (q.n == null || q.n === 1) && EST_FRAIS.test(plat(label));
+      const frais = C.ligneDeFrais(label, q.n, code);
       lignes.push({ n: r.n, code, label, qty, unit: C.uniteImport(val(r, 'unit') || (/^[a-z²³. ]{1,12}$/i.test(q.reste) ? q.reste : '')), prix: prix == null ? '' : prix, total: tn, seulLeMontant, frais,
         taux: C.VAT_RATES.includes(pc) ? pc : null, tauxInconnu: pc != null && !C.VAT_RATES.includes(pc) ? ecrit : '' });
     });
@@ -282,7 +281,8 @@
     lignes.forEach(l => {
       const kc = cleCode(l.code), kn = cleNom(l.label), partage = kc && nomsDuCode.get(kc).size > 1;
       if (l.frais) return;
-      const duCode = kc ? parCode.get(kc) : null, duNom = parNom.get(kn) || [];
+      // (1.390.446) Deux références font deux articles, même s'ils portent le même nom.
+      const duCode = kc ? parCode.get(kc) : null, duNom = (parNom.get(kn) || []).filter(c => !kc || !cleCode(c.code) || cleCode(c.code) === kc);
       const connu = duCode && (!partage || cleNom(duCode.label) === kn) ? duCode : duNom.length === 1 ? duNom[0] : null;
       if (connu) { l.itemId = connu.id; l.article = connu; return; }
       if (duNom.length > 1) { l.homonymes = duNom.length; return; }
@@ -323,18 +323,24 @@
 
   // Des lignes déjà sur la pièce, sans article (tapées, lues par l'IA) : l'article suivi qui porte ce nom, sinon un neuf, un par nom. Un nom que
   // plusieurs articles portent, ou celui d'un article qu'on ne suit pas en stock, reste à la main de la personne.
+  // (1.390.446) La référence lue à part (`ref`) fait son code, et le reste de la désignation son nom : deux références, deux articles, le même nom ou pas.
   function articlesDesLignes(lignes, rangs, piece, data, company, supplier) {
     const parNom = new Map(), neufs = new Map(), articles = [], liens = [];
+    const codes = new Set((data.catalog || []).map(c => cleCode(c.code)).filter(Boolean)), articleDe = C.articlesLus(data, lignes);
     (data.catalog || []).filter(c => !c.archived).forEach(c => { const k = cleNom(c.label); parNom.set(k, (parNom.get(k) || []).concat(c)); });
     rangs.forEach(rang => {
-      const l = lignes[rang], k = cleNom(l && l.label);
+      const l = lignes[rang], ref = C.refDeLigne(l), nom = texteDe(C.nomDeLigne(l)), k = cleNom(nom);
       if (!k) return;
-      const connus = parNom.get(k) || [];
+      const lu = ref ? articleDe(l) : null, connus = lu ? [lu] : (parNom.get(k) || []).filter(c => !ref || !cleCode(c.code) || cleCode(c.code) === cleCode(ref));
       if (connus.length > 1 || (connus[0] && !connus[0].tracked)) return;
-      let article = connus[0] || neufs.get(k);
+      const cle = ref ? `c:${cleCode(ref)} ${k}` : k;
+      let article = connus[0] || neufs.get(cle);
       if (!article) {
-        article = C.articleVierge(company, { label: texteDe(l.label), unit: l.unit || '', ...C.articleDUneLigneAchat({ ...l, destination: 'stock' }, piece, company, supplier) });
-        neufs.set(k, article); articles.push(article);
+        // Une référence n'est qu'à un article : la même pour deux noms reste au premier.
+        const libre = ref && !codes.has(cleCode(ref));
+        if (libre) codes.add(cleCode(ref));
+        article = C.articleVierge(company, { label: nom, ...(libre ? { code: ref } : {}), unit: l.unit || '', ...C.articleDUneLigneAchat({ ...l, destination: 'stock' }, piece, company, supplier) });
+        neufs.set(cle, article); articles.push(article);
       }
       liens.push({ rang, article });
     });

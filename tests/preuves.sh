@@ -8418,7 +8418,7 @@ prouver "l'e-mail noté « envoyé » sans que personne ne le dise" 'modules/soc
   "          \$('#mf-envoye', root).onclick = () => {|||          \$('#mf-copier-adresse', root).onclick = " "          const envoye = () => {|||          setTimeout(() => envoye()); \$('#mf-copier-adresse', root).onclick = " \
   "$KDE"
 prouver "une ligne lue d'un article suivi qui part en charge, pas au stock" modules/socle/ecrans/entreprise/app-1.js \
-  "        if (it) Object.assign(l, { itemId: it.id, destination: 'stock' });" "        if (false) Object.assign(l, { itemId: it.id, destination: 'stock' });" \
+  "if (!l.itemId && l.destination !== 'stock') C.poserArticleLu(l, articleDe(l));" "if (false) C.poserArticleLu(l, articleDe(l));" \
   "Nadia dit oui à l'IA, tranche le numéro flou et la quantité tachée ; le recomptage refuse la mauvaise quantité, et la pièce se remplit au millime"
 prouver "le code du téléphone qu'il faut cliquer avant de taper" web/src/composants/Champ.tsx \
   "  useEffect(() => { if (premier) f.ref.current?.focus(); }, [premier, f.ref]);" "  useEffect(() => { if (premier && false) f.ref.current?.focus(); }, [premier, f.ref]);" \
@@ -24251,7 +24251,7 @@ prouver 'commandes 1.279 c : l'"'"'onglet des réceptions ne dit pas qu'"'"'il e
 prouver 'immos 1.279 a : l'"'"'onglet choisi ne le dit pas' modules/socle/ecrans/entreprise/app-2.js \
   '$$('"'"'#im-tabs button'"'"').forEach(x => { x.classList.toggle('"'"'active'"'"', x === b); x.setAttribute('"'"'aria-selected'"'"', String(x === b)); });' '$$('"'"'#im-tabs button'"'"').forEach(x => { x.classList.toggle('"'"'active'"'"', x === b); });' \
   'l'"'"'en-tête, les quatre chiffres du tableau, les onglets ; au téléphone rien ne déborde'
-prouver 'immos 1.279 b : les montants en grand débordent au téléphone' modules/socle/ecrans/entreprise/app-2.js \
+prouver 'immos 1.279 b : la monnaie s'"'"'écrit aussi grande que le montant' modules/socle/ecrans/entreprise/app-2.js \
   '<b>${montantU(t.grossActif, cur)}</b>|||<b>${montantU(t.nbv, cur)}</b>' '<b>${C.money(t.grossActif, cur)}</b>|||<b>${C.money(t.nbv, cur)}</b>' \
   'l'"'"'en-tête, les quatre chiffres du tableau, les onglets ; au téléphone rien ne déborde'
 prouver 'immos 1.279 c : l'"'"'en-tête ne dit pas à quoi sert la page' modules/socle/ecrans/entreprise/app-2.js \
@@ -38494,8 +38494,8 @@ prouver $'V28ZO — un avoir fournisseur prend le seuil du jour au lieu de suivr
   $'    if' \
   $'un avoir fournisseur suit la retenue de sa facture, créé depuis elle ou rattaché après coup'
 prouver $'V28ZP — un avoir rangé depuis la série perd la retenue de sa facture' modules/socle/ecrans/entreprise/lecture.js \
-  $'    poserRetenueLue(p);\n    p.lines.forEach' \
-  $'    p.lines.forEach' \
+  $'    poserRetenueLue(p);\n    const articleDe' \
+  $'    const articleDe' \
   $'un avoir rangé depuis la série suit la retenue de sa facture, même sous le seuil'
 prouver $'V28ZQ — un avoir rattaché après coup garde le seuil du jour' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (isNew || (Number(p.seuilRetenue) > 0 && e && e.target && e.target.name === \'achatLie\')) poserSeuilAchat(p);\n' \
@@ -43226,8 +43226,8 @@ prouver $'V94ZE : « Joint » rattaché au hasard à l\'un des deux articles' mo
 prouver $'V94ZF : une remise entre comme une ligne positive ou négative' modules/achats/ecrans/entreprise/lignes-achat.js \
   $'if (q.n < 0 || p.n < 0 || tn < 0) return dire(refus,' $'if (false) return dire(refus,' \
   $'le total, les titres de section, les titres répétés, le fret et une remise : chacun à sa place, et tout se dit'
-prouver $'V94ZG : le fret devient un article du catalogue' modules/achats/ecrans/entreprise/lignes-achat.js \
-  $'&& EST_FRAIS.test(plat(label));' $'&& false;' \
+prouver $'V94ZG : le fret devient un article du catalogue' modules/socle/moteur/core-1.js \
+  $'Number(qty) === 1) && EST_FRAIS.test(' $'Number(qty) === 1) && /^$/.test(' \
   $'le total, les titres de section, les titres répétés, le fret et une remise : chacun à sa place, et tout se dit'
 prouver $'V94ZH : toutes les feuilles du classeur lisent la première' modules/socle/moteur/compta-1.js \
   $'texteDeClasseur(lire, opts.feuille)' $'texteDeClasseur(lire)' \
@@ -43397,6 +43397,134 @@ prouver $'V95ZN : le formulaire compare le compte d\'un fournisseur de Chine à 
 prouver $'V95ZO : « Ctrl L » s\'écrit sur la barre d\'ajout d\'un achat, sous le doigt' web/public/plateforme/tablette.css \
   $'.ed-ajout, .ac-ajout, .pal-champ, .res) kbd,' $'.ed-ajout, .pal-champ, .res) kbd,' \
   $'aucune touche du clavier ni « glisse ton fichier » sur un écran qu\'on touche ; à la souris, si'
+
+# 1.390.446 : une facture de l'étranger lue par l'IA.
+prouver $'V95ZP : la facture en dollars demande la TVA de chaque ligne' modules/socle/moteur/lecture-piece.js \
+  $'if (etranger) lues.forEach(' $'if (false) lues.forEach(' \
+  $'en devise et sans un mot de TVA, ses lignes sont à 0 %, sans rien à trancher'
+prouver $'V95ZQ : au Cabinet, la fiche demande un taux que la pièce n\'a pas' serveur/cabinet/detail-lecture.ts \
+  $'calcul.etranger ? \'nulle\' : piedSeul' $'piedSeul' \
+  $'en devise et sans un mot de TVA, ses lignes sont à 0 %, sans rien à trancher'
+prouver $'V95ZR : une société d\'ici qui facture en euros se dit étrangère' modules/socle/moteur/lecture-piece.js \
+  $'&& !b.tunisien && !timbre' $'&& !timbre' \
+  $'un matricule d\'ici, un timbre, un taux ou une TVA écrits, des dinars : le taux se tranche ou se lit comme avant'
+prouver $'V95ZS : une pièce timbrée se dit étrangère' modules/socle/moteur/lecture-piece.js \
+  $'&& !b.tunisien && !timbre &&' $'&& !b.tunisien &&' \
+  $'un matricule d\'ici, un timbre, un taux ou une TVA écrits, des dinars : le taux se tranche ou se lit comme avant'
+prouver $'V95ZT : une ligne taxée à 20 % laisse l\'autre à 0 %' modules/socle/moteur/lecture-piece.js \
+  $' && !lues.some(l => l.taux > 0n) && lues.some(l => l.taux == null);' $' && lues.some(l => l.taux == null);' \
+  $'un matricule d\'ici, un timbre, un taux ou une TVA écrits, des dinars : le taux se tranche ou se lit comme avant'
+prouver $'V95ZU : le matricule corrigé par la personne ne compte pas' modules/socle/moteur/lecture-piece.js \
+  $'return r.matricule === undefined ? r.brut :' $'return true ? r.brut :' \
+  $'un matricule d\'ici, un timbre, un taux ou une TVA écrits, des dinars : le taux se tranche ou se lit comme avant'
+prouver $'V95ZV : le rang de la ligne devient sa référence' serveur/achats/lecture-ia.ts \
+  $'ref = lue === String(i + 1) ? \'\' : lue;' $'ref = lue;' \
+  $'la référence se lit à part, et la désignation la dit devant, une seule fois'
+prouver $'V95ZW : la référence se dit deux fois dans la désignation' serveur/achats/lecture-ia.ts \
+  $'M.plier(nom).includes(M.plier(ref)) ? nom : nom ?' $'nom ?' \
+  $'la référence se lit à part, et la désignation la dit devant, une seule fois'
+prouver $'V95ZX : l\'acompte versé passe pour une erreur de lecture' modules/socle/moteur/lecture-piece.js \
+  $'ecarts[0].acompte = round3(ecarts[0].calcule - net);' $'0;' \
+  $'moins que son total, quand tout tombe : un acompte déjà versé, avec son montant'
+prouver $'V95ZY : un écart de dix dollars passe pour un acompte' modules/socle/moteur/lecture-piece.js \
+  $'ecarts[0].calcule * 0.05)' $'0)' \
+  $'un petit écart, un total qui ne tombe pas ou un net plus grand restent des écarts'
+prouver $'V95ZZ : un total qui ne tombe pas passe pour un acompte' modules/socle/moteur/lecture-piece.js \
+  $'if (ecarts.length === 1 && ecarts[0].quoi === \'net\' &&' $'if (ecarts.length &&' \
+  $'un petit écart, un total qui ne tombe pas ou un net plus grand restent des écarts'
+prouver $'V96A : la facture en yuans entre en dinars sans un mot' serveur/achats/lecture-ia.ts \
+  $'inconnue = tenue ? null : r.devise,' $'inconnue = null,' \
+  $'le yuan se dit par son nom, jamais « DT » ; la livre et le franc entrent dans leur monnaie'
+prouver $'V96B : la livre sterling n\'est plus une monnaie connue' serveur/achats/lecture-ia.ts \
+  $'const DEVISES_TENUES = [\'TND\', \'EUR\', \'USD\', \'GBP\',' $'const DEVISES_TENUES = [\'TND\', \'EUR\', \'USD\',' \
+  $'le yuan se dit par son nom, jamais « DT » ; la livre et le franc entrent dans leur monnaie'
+prouver $'V96C : une monnaie sans nom s\'écrit « DT »' serveur/achats/lecture-ia.ts \
+  $'${devise === \'autre\' ? \'\' :' $'${false ? \'\' :' \
+  $'une monnaie que rien ne nomme (« autre ») ne reçoit pas de nom, ni celui du dinar'
+prouver $'V96D : « 12 » du fournisseur tombe sur le code 12 de la maison' modules/socle/moteur/core-1.js \
+  $'const long = r.length >= 6 ||' $'const long = true ||' \
+  $'un article se reconnaît à sa référence même sous un autre nom, ou à son nom ; en stock seulement'
+prouver $'V96Y : « Poisson frais » passe pour un frais de transport' modules/socle/moteur/core-1.js \
+  $'|^frais\\b|^port' $'|\\bfrais\\b|^port' \
+  $'le transport écrit en ligne est un frais ; avec une référence ou une quantité, c\'est un article'
+prouver $'V96E : un article qu\'on ne suit pas entre en stock' modules/socle/moteur/core-1.js \
+  $'    trackedItems(data).forEach(c => { range(parCode, code(c.code), c);' $'    (data.catalog || []).forEach(c => { range(parCode, code(c.code), c);' \
+  $'un article se reconnaît à sa référence même sous un autre nom, ou à son nom ; en stock seulement'
+prouver $'V96F : deux références du même nom se confondent' modules/socle/moteur/core-1.js \
+  $'sien = c => !r || !code(c.code) || code(c.code) === r;' $'sien = () => true;' \
+  $'deux références font deux articles, même s\'ils portent le même nom ; et un nom porté deux fois ne désigne personne'
+prouver $'V96G : un article archivé cache le vivant' modules/socle/moteur/core-1.js \
+  $'const v = (l || []).filter(c => !c.archived), x' $'const v = l || [], x' \
+  $'deux références font deux articles, même s\'ils portent le même nom ; et un nom porté deux fois ne désigne personne'
+prouver $'V96H : la chaise rouge entre dans la noire' modules/socle/moteur/core-1.js \
+  $'nomsDuCode.get(r).size === 1;' $'nomsDuCode.get(r).size >= 1;' \
+  $'une référence que la pièce donne à plusieurs couleurs ne désigne pas la première'
+prouver $'V96I : une désignation retouchée garde son ancienne référence' modules/socle/moteur/core-1.js \
+  $'return r && plier(l.label).includes(plier(r)) ? r : \'\';' $'return r;' \
+  $'la référence se retire de la désignation ; retouchée à la main, elle ne vaut plus'
+prouver $'V96J : l\'article créé perd la référence du fournisseur' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'...(libre ? { code: ref } : {}), ' $'' \
+  $'la référence fait le code, le reste fait le nom ; deux références de même nom, deux articles ; la même, un seul'
+prouver $'V96K : deux références lues du même nom font un seul article' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'const cle = ref ? `c:${cleCode(ref)} ${k}` : k;' $'const cle = k;' \
+  $'la référence fait le code, le reste fait le nom ; deux références de même nom, deux articles ; la même, un seul'
+prouver $'V96L : la même référence se donne à deux articles' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'const libre = ref && !codes.has(cleCode(ref));' $'const libre = ref;' \
+  $'une référence déjà prise ne se donne pas deux fois ; un article connu se rattache, un article qu\'on ne suit pas attend la personne'
+prouver $'V96M : dans un fichier Excel, la nouvelle référence prend l\'article du même nom' modules/achats/ecrans/entreprise/lignes-achat.js \
+  $'duNom = (parNom.get(kn) || []).filter(c => !kc || !cleCode(c.code) || cleCode(c.code) === kc);' $'duNom = parNom.get(kn) || [];' \
+  $'(1.390.446) deux références du même nom font deux articles, même quand le catalogue porte déjà ce nom'
+prouver $'V96N : le fret se propose comme article' modules/socle/ecrans/entreprise/app-1.js \
+  $'\n        && !C.ligneDeFrais(l.label, l.qty, C.refDeLigne(l))) : []);' $') : []);' \
+  $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
+prouver $'V96O : « C\'est bien un acompte » ne répond pas' modules/socle/ecrans/entreprise/app-1.js \
+  $' if (b.dataset.lu === \'acompte\') luParIA.acompteVu = true;' $'' \
+  $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
+prouver $'V96P : la phrase de l\'acompte s\'étire sur quinze lignes' modules/socle/ecrans/entreprise/app-1.js \
+  $'h(majLu(x.court || x.phrase))' $'h(majLu(x.phrase))' \
+  $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
+prouver $'V96Q : deux ampoules du même nom ne se distinguent plus' modules/socle/ecrans/entreprise/app-1.js \
+  $'const sonCode = (l, it) => (it.code &&' $'const sonCode = (l, it) => (false &&' \
+  $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
+prouver $'V96R : l\'écran dit « erreur de total » pour un acompte' modules/socle/ecrans/entreprise/lecture.js \
+  $'(e.acompte && p.kind !== \'avoir\' ?' $'(false ?' \
+  $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
+prouver $'V96S : l\'article reconnu sous un autre nom ne se dit pas' modules/socle/ecrans/entreprise/lecture.js \
+  $'${autrement ? `ton article' $'${false ? `ton article' \
+  $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
+prouver $'V96T : une fois l\'acompte confirmé, l\'écran dit « net à payer compris »' modules/socle/ecrans/entreprise/lecture.js \
+  $'${lu.acompteVu ? \' ; ce que' $'${false ? \' ; ce que' \
+  $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
+prouver $'V96U : les yuans entrent sans que l\'écran le dise' modules/socle/ecrans/entreprise/lecture.js \
+  $'if (X.calcul.deviseInconnue) out.push(' $'if (false) out.push(' \
+  $'en yuans, au téléphone : la monnaie se dit avant d\'entrer en dinars, et seule la personne dit que ses prix sont convertis'
+prouver $'V96V : au Cabinet, une facture en livres se garde sans devise' serveur/cabinet/classeur.ts \
+  $'devise = monnaie && !/^[A-Z]{3}$/.test(monnaie) ? \'XXX\' : monnaie;' $'devise = monnaie === \'EUR\' || monnaie === \'USD\' || monnaie === \'TND\' ? monnaie : null;' \
+  $'(1.390.446) la devise d\'une pièce lue se garde telle qu\'elle est : en livres, en yuans, ou sans nom ; jamais vide, donc jamais en dinars'
+prouver $'V96W : au Cabinet, l\'acompte se dit « mal lu »' modules/socle/ecrans/cabinet/lecture.js \
+  $'(e.acompte ? `elle demande' $'(false ? `elle demande' \
+  $'(1.390.446) un acompte déjà versé ne se dit pas « mal lu » ; une facture en yuans, ou dans une devise inconnue, ne se propose jamais en dinars'
+prouver $'V96X : au Cabinet, une devise sans nom s\'affiche « XXX »' modules/socle/ecrans/cabinet/app-1.js \
+  $'l.devise === \'XXX\' ? { ...l, devise: \'devise\' } : l]' $'l]' \
+  $'(1.390.446) un acompte déjà versé ne se dit pas « mal lu » ; une facture en yuans, ou dans une devise inconnue, ne se propose jamais en dinars'
+
+prouver $'V96Z : le fournisseur à choisir se coche en vert sur une pièce en dollars' modules/socle/ecrans/entreprise/app-1.js \
+  $'(!!supR && supEtranger), !supR ?' $'supEtranger, !supR ?' \
+  $'un fournisseur qu\'on ne connaît pas encore reste à choisir : la liste ne le coche pas parce que la pièce est en dollars'
+
+# (1.390.446) Une marchandise encore inconnue se dit telle, dès la lecture, même rangée en « Achats de marchandises ».
+prouver $'V97A : une marchandise à créer se lit « en charge »' modules/socle/ecrans/entreprise/lecture.js \
+  $'\'comme ton article\'}` : neuves.has(i) ?' $'\'comme ton article\'}` : false ?' \
+  $'en dollars : aucun taux à trancher, l\'acompte se confirme, l\'article connu se retrouve, les autres se créent avec leur référence'
+prouver $'V97B : la catégorie « Achats de marchandises » éteint l\'offre de créer les articles' modules/socle/moteur/core-1.js \
+  $'DEFAULT_EXPENSE_CATEGORIES.includes(c) && !CATEGORIES_DE_STOCK.includes(c);' $'DEFAULT_EXPENSE_CATEGORIES.includes(c);' \
+  $'des lignes sans article : leurs fiches se créent d\'un coup, et les frais se lisent en tableau'
+prouver $'V97C : une facture d\'équipement propose d\'en faire des articles' modules/socle/ecrans/entreprise/app-1.js \
+  $'!C.categorieDeCharge(x.category) && !x.approchePour' $'!x.approchePour' \
+  $'des lignes sans article : leurs fiches se créent d\'un coup, et les frais se lisent en tableau'
+prouver $'V97D : une catégorie écrite par la personne passe pour une charge' modules/socle/moteur/core-1.js \
+  $'c => DEFAULT_EXPENSE_CATEGORIES.includes(c) && !CATEGORIES' $'c => !!c && !CATEGORIES' \
+  $'« Achats de marchandises » ne dit pas une charge ; « Assurances », si ; une catégorie à soi ne dit rien'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

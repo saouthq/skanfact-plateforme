@@ -785,9 +785,11 @@
   // « 1190,500 DT ». Ce qui ne se lit pas comme un nombre reste tel quel.
   const totalLu = lu => {
     const brut = String((lu && lu.total) || '').trim(), n = Number(brut.replace(/\s/g, '').replace(',', '.'));
-    const dev = !lu || !lu.devise || lu.devise === 'TND' ? 'DT' : lu.devise;
+    const dev = !lu || !lu.devise || lu.devise === 'TND' ? 'DT' : lu.devise === 'XXX' ? 'devise' : lu.devise;
     return brut && isFinite(n) ? money(n, dev) : `${brut.replace('.', ',')} ${dev}`;
   };
+  // (1.390.446) Les pièces déjà lues d'un dossier, par pièce. « XXX » : la pièce est dans une devise qu'on ne sait pas nommer, pas en dinars.
+  const lecturesParPiece = r => new Map((r.lectures || []).map(l => [l.message ? `p:${l.message}` : `d:${l.document}`, l.devise === 'XXX' ? { ...l, devise: 'devise' } : l]));
   // Un montant AFFICHÉ, sans sa devise : la grille de saisie, le brouillard, les abonnements et
   // la recherche écrivaient « 4.500 » à côté d'un total à « 0,000 » (T-28). En français, le point
   // décimal fait lire quatre mille cinq cents — sur l'écran dont le métier est de contrôler des
@@ -3591,7 +3593,7 @@
     if (!L || (!L.lu && !L.lecture)) {
       const e = L || { lu: false, ia: false, coupee: false, par: new Map() };
       e.lecture = true; clState.lus.set(ent, e);
-      api.classeur.lectures(ent).then(r => { e.par = new Map((r.lectures || []).map(l => [l.message ? `p:${l.message}` : `d:${l.document}`, l])); }, () => {}).finally(() => { e.lu = true; e.lecture = false; fin(); });
+      api.classeur.lectures(ent).then(r => { e.par = lecturesParPiece(r); }, () => {}).finally(() => { e.lu = true; e.lecture = false; fin(); });
     }
   }
   // (1.174.5) Avant de saisir une facture ou un ticket (la maquette « Avant d'enregistrer ») : un achat que le client a déjà
@@ -5463,7 +5465,7 @@
     e.lecture = true; clState.lus.set(d.id, e);
     try {
       const r = await api.classeur.lectures(d.id);
-      Object.assign(e, { ia: !!r.ia, coupee: !!r.coupee, par: new Map((r.lectures || []).map(l => [l.message ? `p:${l.message}` : `d:${l.document}`, l])) });
+      Object.assign(e, { ia: !!r.ia, coupee: !!r.coupee, par: lecturesParPiece(r) });
     } catch { /* sans lecture, chaque ligne dit ce qu'on sait */ }
     e.lu = true; e.lecture = false;
     redessinerCl(d);

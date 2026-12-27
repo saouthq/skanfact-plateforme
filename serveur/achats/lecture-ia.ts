@@ -28,10 +28,12 @@ import './textes.ts';
 // lu (`ou`) ; les montants en texte, au millième de l'unité de la pièce.
 // (1.390.387) Les prix y sont hors taxes, quoi que la pièce écrive ; `ttc`, le montant TTC de la ligne quand il fait foi ;
 // `tauxLu: false`, un taux que la pièce n'écrit pas (proposé, à trancher). `brut` : les faits lus, d'où tout se recalcule.
-export type LigneLue = { label: string | Texte; qty: string; unitPrice: string; vatRate: string | null; ttc?: string; ttcLu?: true; tauxLu?: false };
-export type LigneBrute = { label: string | Texte; qty: string | null; prix: string | null; remise: string | null; taux: string | null; total: string | null };
+// (1.390.446) `ref` : la référence que la ligne porte à part (la désignation la dit devant), pour le code de l'article qu'on en crée.
+export type LigneLue = { label: string | Texte; ref?: string; qty: string; unitPrice: string; vatRate: string | null; ttc?: string; ttcLu?: true; tauxLu?: false };
+export type LigneBrute = { label: string | Texte; ref?: string; qty: string | null; prix: string | null; remise: string | null; taux: string | null; total: string | null };
+// `deviseInconnue` : la monnaie nommée par la pièce et que SkanFact ne tient pas (« CNY », « autre ») ; `tunisien` : l'émetteur a un matricule d'ici.
 export type Brut = {
-  devise: string | null; nature: string; prix: string; objet: string | null; lignes: LigneBrute[]; totalHT: string | null; totalTVA: string | null;
+  devise: string | null; deviseInconnue?: string; tunisien?: true; nature: string; prix: string; objet: string | null; lignes: LigneBrute[]; totalHT: string | null; totalTVA: string | null;
   tvas: { taux: string | null; base: string | null; montant: string | null }[];
   timbre: string | null; fodec: string | null; remise: string | null; retenue: string | null; totalTTC: string | null; net: string | null;
 };
@@ -41,12 +43,13 @@ export type Lecture = {
   kind: 'facture' | 'avoir'; nature: string; refFacture: string | null; lines: LigneLue[]; brut: Brut;
 };
 // Ce que le calcul rend (lecture-piece.js) : ce qui s'en sert ici et au Cabinet.
-export type EcartLu = { quoi: 'total' | 'net' | 'ht' | 'tva' | 'taux'; taux?: string; lu: number; calcule: number; timbre?: number };
+export type EcartLu = { quoi: 'total' | 'net' | 'ht' | 'tva' | 'taux'; taux?: string; lu: number; calcule: number; timbre?: number; acompte?: number };
 export type PiedLu = { devise: string; ht: string | null; tva: string | null; timbre: string | null; fodec: string | null; remise: string | null; retenue: string | null; ttc: string | null; net: string | null; total: string | null; tvas: { taux: string | null; base: string | null; montant: string | null }[] };
-type LigneCalculee = { label: string | Texte; qty: string; unitPrice: string; vatRate: string | null; ttc?: string; ttcLu?: true; tauxSrc: string };
-export type Calcul = { base: 'HT' | 'TTC' | null; lignes: LigneCalculee[]; frais: string; remise: boolean; fodec: string; lu: PiedLu; taux: { lignes: number[]; parLigne: boolean; auPied: string[]; nulle: boolean } | null; negatif: boolean; juste: boolean | null; ecarts: EcartLu[] };
+type LigneCalculee = { label: string | Texte; ref?: string; qty: string; unitPrice: string; vatRate: string | null; ttc?: string; ttcLu?: true; tauxSrc: string };
+export type Calcul = { base: 'HT' | 'TTC' | null; lignes: LigneCalculee[]; frais: string; remise: boolean; fodec: string; lu: PiedLu; taux: { lignes: number[]; parLigne: boolean; auPied: string[]; nulle: boolean } | null; etranger: boolean; negatif: boolean; juste: boolean | null; ecarts: EcartLu[] };
 type DoutePese = { cle: string; valeurs: { valeur: string; juste: boolean | null }[] };
 type Moteur = {
+  plier: (s: string) => string;
   calculLecture: (b: Brut) => Calcul;
   ligneDeTimbre: (l: LigneBrute, timbre: string | null) => boolean;
   examenLecture: (lue: { moteur: 'ia'; brut: Brut; doutes: { champ: string; ligne: number | null; valeurs: string[] }[] }, choix: Record<string, string>, data: { suppliers: never[] }) => { doutes: DoutePese[] };
@@ -94,6 +97,10 @@ const texte = z.union([z.string(), z.null()]).transform((t) => (t === null || t.
 const nombre = texte;
 const CHAMPS_DOUTE = ['fournisseur', 'matricule', 'numero', 'date', 'echeance', 'quantite', 'prixUnitaire', 'tauxTva', 'totalLigne', 'totalHT', 'totalTVA', 'totalTTC'] as const;
 const CHAMPS_OU = ['fournisseur', 'matricule', 'numero', 'date', 'echeance', 'objet', 'timbre', 'totalHT', 'totalTTC'] as const;
+// (1.390.446) Les monnaies que SkanFact tient (`CURRENCIES`, core.js), puis celles qu'il reconnaît pour le DIRE : une facture en yuans ou en
+// livres entrait en dinars, sans un mot, avec 19 % proposés.
+const DEVISES_TENUES = ['TND', 'EUR', 'USD', 'GBP', 'CHF', 'MAD', 'DZD'] as const;
+const DEVISES = [...DEVISES_TENUES, 'CNY', 'TRY', 'AED', 'LYD', 'EGP', 'autre', ''] as const;
 export const ReponseIA = z.object({
   estUneFacture: z.boolean(),
   // (1.390.292, Skander : une capture de son tableau d'achats refusée d'un « vérifie que c'est bien la pièce ») Ce que
@@ -102,7 +109,7 @@ export const ReponseIA = z.object({
   fournisseur: texte,
   matricules: z.array(z.object({ valeur: z.string(), de: z.enum(['emetteur', 'client', 'inconnu']) })),
   numero: texte, date: texte, echeance: texte, objet: texte,
-  devise: z.enum(['TND', 'EUR', 'USD', '']).nullable().transform((d) => d || null),
+  devise: z.enum(DEVISES).nullable().transform((d) => d || null),
   // (1.390.387) Facture, ticket ou avoir ; la facture qu'un avoir corrige ; les prix des lignes écrits hors taxes ou TTC (un
   // indice : c'est le calcul qui décide) ; la TVA de chaque taux, telle qu'écrite au pied ; la remise en pied.
   nature: z.enum(['facture', 'ticket', 'avoir', 'autre', '']).optional(),
@@ -112,7 +119,7 @@ export const ReponseIA = z.object({
   remiseTotale: nombre.optional(),
   // (1.390.308) `zone` : où se lit la ligne (ou la case, dans « ou »), comme celle d'un doute ; [] si l'IA ne sait pas.
   // `montant` : le total de la ligne tel qu'écrit, hors taxes ou TTC (`totalHT`, son nom d'avant la 1.390.387).
-  lignes: z.array(z.object({ designation: z.string(), quantite: nombre, prixUnitaire: nombre, remise: nombre, tauxTva: nombre, montant: nombre.optional(), totalHT: nombre.optional(), zone: z.array(z.number()).optional() })),
+  lignes: z.array(z.object({ reference: texte.optional(), designation: z.string(), quantite: nombre, prixUnitaire: nombre, remise: nombre, tauxTva: nombre, montant: nombre.optional(), totalHT: nombre.optional(), zone: z.array(z.number()).optional() })),
   totalHT: nombre, totalTVA: nombre, timbre: nombre, fodec: nombre, retenue: nombre, totalTTC: nombre, netAPayer: nombre,
   ou: z.array(z.object({ champ: z.enum(CHAMPS_OU), texte: z.string(), zone: z.array(z.number()).optional() })),
   // Le rang de la ligne d'un doute (1 pour la première) ; 0, un doute qui ne touche pas aux lignes.
@@ -132,8 +139,8 @@ export const SCHEMA = objet({
   fournisseur: caseLue,
   matricules: { type: 'array', items: objet({ valeur: { type: 'string' }, de: { type: 'string', enum: ['emetteur', 'client', 'inconnu'] } }) },
   numero: caseLue, date: caseLue, echeance: caseLue, objet: caseLue, refFacture: caseLue,
-  devise: { type: 'string', enum: ['TND', 'EUR', 'USD', ''] },
-  lignes: { type: 'array', items: objet({ designation: { type: 'string' }, quantite: caseLue, prixUnitaire: caseLue, remise: caseLue, tauxTva: caseLue, montant: caseLue, zone: { type: 'array', items: { type: 'integer' } } }) },
+  devise: { type: 'string', enum: [...DEVISES] },
+  lignes: { type: 'array', items: objet({ reference: caseLue, designation: { type: 'string' }, quantite: caseLue, prixUnitaire: caseLue, remise: caseLue, tauxTva: caseLue, montant: caseLue, zone: { type: 'array', items: { type: 'integer' } } }) },
   prixLignes: { type: 'string', enum: ['HT', 'TTC', ''] },
   tvas: { type: 'array', items: objet({ taux: caseLue, base: caseLue, montant: caseLue }) },
   remiseTotale: caseLue,
@@ -155,13 +162,14 @@ Règles :
 - "fournisseur" est le nom de l'entreprise qui émet la pièce, pas celui du client.
 - "nature" : "ticket" pour un ticket de caisse ou un reçu de station, "avoir" pour un avoir (facture d'avoir, note de crédit), "facture" pour une facture, sinon "autre". "refFacture" : pour un avoir, le numéro de la facture qu'il corrige s'il est écrit ; sinon vide.
 - Les lignes : la désignation, la quantité, le prix unitaire et le montant de la ligne TELS QU'ÉCRITS, même s'ils sont toutes taxes comprises : tu ne convertis rien, le logiciel calcule. Si la ligne porte un prix hors taxes ET un prix TTC, rends le hors taxes. La remise en pour-cent si la ligne en porte une.
+- "reference" : la référence ou le code de l'article tel qu'écrit sur la ligne (colonne Réf, Code, Item No., SKU, ou collé devant la désignation) ; sinon vide. Ne la répète pas dans la désignation. Un simple numéro de rang (1, 2, 3…) n'en est pas une.
 - "prixLignes" : "TTC" si la pièce dit que ses prix sont toutes taxes comprises (« TTC », « TVA incluse », « dont TVA »), "HT" si elle dit hors taxes, vide si rien ne le dit. Un prix TTC n'est pas un doute.
 - Le taux de TVA d'une ligne ("tauxTva") : seulement s'il est écrit sur la ligne, ou désigné par un code (A, B, *) que le pied de la pièce explique. Sinon vide : ne le déduis pas du pied, ni d'une habitude. « TVA non applicable », « exonéré », « reverse charge » ne sont pas un taux.
 - "tvas" : la TVA telle que le pied l'écrit, une entrée par taux (le taux, la base, le montant) ; un taux écrit sans montant compte (« TVA 19 % incluse » : le taux seul) ; un montant écrit sans taux aussi. [] si la pièce n'écrit aucune TVA.
 - "remiseTotale" : la remise accordée sur toute la pièce, en montant, si le pied en porte une (jamais celle des lignes).
 - Le timbre fiscal, la FODEC et la remise en pied ont leur case : ne les rends jamais aussi comme une ligne.
 - Les totaux tels qu'écrits : total hors taxes (après remise), total de la TVA, timbre fiscal, FODEC, retenue à la source, total TTC, net à payer. Le total d'un ticket (« TOTAL ») est son total TTC ; l'argent donné et la monnaie rendue ne sont pas des totaux.
-- "devise" : TND pour le dinar (DT, TND, dinars), EUR, USD ; vide ("") si la pièce n'en nomme aucune.
+- "devise" : TND pour le dinar tunisien (DT, TND, dinars), EUR, USD, GBP, CHF, MAD, DZD, CNY pour le yuan (RMB, ou ¥ sur une facture de Chine), TRY, AED, LYD, EGP ; "autre" si la pièce en nomme une autre ; vide ("") si elle n'en nomme aucune.
 - "ou" : pour chaque champ lu, les quelques mots exacts de la pièce où il se lit (au plus 60 caractères), et "zone" : où ces mots se trouvent sur l'image, [x, y, largeur, hauteur] en millièmes de sa largeur et de sa hauteur depuis le coin en haut à gauche ; [] si tu ne sais pas. Chaque ligne a aussi sa "zone", de la même façon.
 - "estUneFacture" vaut false si le document n'est pas UNE pièce d'achat (une photo d'autre chose, une page blanche, un tableau ou une liste de plusieurs achats, une capture d'écran d'un logiciel).
 - "vu" dit ce que montre le document, en quelques mots (au plus 80 caractères, en français, sans majuscule au début) : par exemple « une facture de quincaillerie », « un ticket de caisse », « un tableau de 4 achats, capture d'un tableur », « une photo de rue ».
@@ -290,10 +298,11 @@ const LONGUEUR_OU = 60;
 const court = (s: string) => (s.length > LONGUEUR_OU ? `${s.slice(0, LONGUEUR_OU - 1)}…` : s);
 const DATE = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 // Un montant écrit comme à l'écran : « 1 234,567 DT ».
+// (1.390.446) Une monnaie qu'on ne sait pas nommer (« autre ») ne s'écrit pas « DT ».
 function enClair(v: bigint, devise: string | null): string {
   const [e = '0', f = '000'] = versTexte(v < 0n ? -v : v, 3).split('.');
-  const decimales = devise && devise !== 'TND' && f.endsWith('0') ? f.slice(0, 2) : f;
-  return `${v < 0n ? '−\u00a0' : ''}${e.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')},${decimales}\u00a0${devise && devise !== 'TND' ? devise : 'DT'}`;
+  const decimales = devise !== null && devise !== 'TND' && f.endsWith('0') ? f.slice(0, 2) : f;
+  return `${v < 0n ? '−\u00a0' : ''}${e.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')},${decimales}${devise === 'autre' ? '' : `\u00a0${devise !== null && devise !== 'TND' ? devise : 'DT'}`}`;
 }
 
 // Un doute, tel que l'écran le tranche : ses valeurs possibles, et pour un doute qui touche aux lignes, ce que le
@@ -317,7 +326,7 @@ const CHAMP_OU: Record<(typeof CHAMPS_OU)[number], Champ> = { fournisseur: 'supp
 
 export function propositionDeLIA(r: ReponseIA, options: { notreMatricule?: string | null } = {}): PropositionIA {
   const remarques: Texte[] = [];
-  const devise = r.devise;
+  const tenue = (DEVISES_TENUES as readonly (string | null)[]).includes(r.devise), devise = tenue ? r.devise : null, inconnue = tenue ? null : r.devise, monnaie = devise ?? inconnue;
   const nous = options.notreMatricule ? compacterMatricule(options.notreMatricule) : '';
   const autres = r.matricules.filter((m) => compacterMatricule(m.valeur) !== nous);
   const duFournisseur = autres.find((m) => m.de === 'emetteur') ?? autres.find((m) => m.de === 'inconnu') ?? null;
@@ -327,10 +336,16 @@ export function propositionDeLIA(r: ReponseIA, options: { notreMatricule?: strin
   // Les lignes telles que lues. Une ligne sans quantité ni prix ni montant lisibles ne se propose pas ; `rang` suit chaque
   // ligne gardée jusqu'à son doute (0 pour la première). (1.390.390) Le timbre lu aussi comme une ligne n'y est compté qu'une fois.
   const M = moteur(), timbre = enTexte(millemes(r.timbre));
-  const toutes: (LigneBrute | null)[] = r.lignes.map((l) => {
+  // (1.390.446) La référence se lit à part ; la désignation la dit devant, une fois. Le rang de la ligne (« 3 ») n'en est pas une.
+  const nommee = (l: ReponseIA['lignes'][number], i: number) => {
+    const nom = l.designation.trim(), lue = (l.reference ?? '').trim(), ref = lue === String(i + 1) ? '' : lue;
+    if (!ref) return { label: nom || t('achats.lecture.ia_sans_designation') };
+    return { label: M.plier(nom).includes(M.plier(ref)) ? nom : nom ? `${ref} ${nom}` : ref, ref };
+  };
+  const toutes: (LigneBrute | null)[] = r.lignes.map((l, i) => {
     const total = millemes(l.montant ?? l.totalHT), q = millemes(l.quantite), pu = enEntier(l.prixUnitaire, 6);
     if (total === null && (q === null || pu === null)) return null;
-    const ligne: LigneBrute = { label: l.designation.trim() || t('achats.lecture.ia_sans_designation'), qty: q === null ? null : (l.quantite ?? '').trim(), prix: pu === null ? null : versTexte(pu, 6),
+    const ligne: LigneBrute = { ...nommee(l, i), qty: q === null ? null : (l.quantite ?? '').trim(), prix: pu === null ? null : versTexte(pu, 6),
       remise: enTexte(millemes(l.remise)), taux: enTexte(millemes(l.tauxTva)), total: enTexte(total) };
     return M.ligneDeTimbre(ligne, timbre) ? null : ligne;
   });
@@ -339,7 +354,8 @@ export function propositionDeLIA(r: ReponseIA, options: { notreMatricule?: strin
   const nature = r.nature ?? '';
   const objet = r.objet?.trim() ? r.objet.trim() : null;
   const brut: Brut = {
-    devise, nature, prix: r.prixLignes ?? '', objet, lignes, totalHT: enTexte(millemes(r.totalHT)), totalTVA: enTexte(millemes(r.totalTVA)),
+    devise, ...(inconnue ? { deviseInconnue: inconnue } : {}), ...(duFournisseur && /^\d{7}[A-Z]/.test(compacterMatricule(duFournisseur.valeur)) ? { tunisien: true as const } : {}),
+    nature, prix: r.prixLignes ?? '', objet, lignes, totalHT: enTexte(millemes(r.totalHT)), totalTVA: enTexte(millemes(r.totalTVA)),
     tvas: (r.tvas ?? []).map((x) => ({ taux: enTexte(millemes(x.taux)), base: enTexte(millemes(x.base)), montant: enTexte(millemes(x.montant)) })),
     timbre, fodec: enTexte(millemes(r.fodec)), remise: enTexte(millemes(r.remiseTotale)), retenue: enTexte(millemes(r.retenue)),
     totalTTC: enTexte(millemes(r.totalTTC)), net: enTexte(millemes(r.netAPayer)),
@@ -356,11 +372,12 @@ export function propositionDeLIA(r: ReponseIA, options: { notreMatricule?: strin
   const doutes: Doute[] = gardes.map((d, i) => ({ champ: d.champ, ligne: d.ligne, valeurs: peses.get(`d${i}`) ?? d.valeurs.map((valeur) => ({ valeur, juste: null })), raison: d.raison.trim(), zone: zoneDe(d.zone) }));
 
   // Ce que la relecture dit de la pièce (deux chemins, un chiffre) : les montants en clair, dans sa devise.
-  const clair = (x: string | number | null | undefined) => enClair(enEntier(typeof x === 'number' ? x.toFixed(3) : x, 3) ?? 0n, devise);
+  const clair = (x: string | number | null | undefined) => enClair(enEntier(typeof x === 'number' ? x.toFixed(3) : x, 3) ?? 0n, monnaie);
   const pied = calcul.lu;
   // Un « Total TTC » écrit avant le timbre : la phrase nomme les deux, la pièce n'écrit nulle part leur somme.
   const ecrit = pied.total === pied.ttc || pied.net !== null;
   if (calcul.juste === true) remarques.unshift(ecrit ? motif('achats.lecture.total_juste', { total: clair(pied.total) }) : motif('achats.lecture.total_juste_timbre', { total: clair(pied.total), ttc: clair(pied.ttc), timbre: clair(pied.timbre) }));
+  else if (calcul.ecarts[0]?.acompte) remarques.unshift(motif(monnaie && monnaie !== 'TND' ? 'achats.lecture.acompte' : 'achats.lecture.acompte_ici', { total: clair(pied.total), net: clair(pied.net), acompte: clair(calcul.ecarts[0].acompte) }));
   else if (calcul.juste === false) remarques.unshift(motif('achats.lecture.total_ecart', { detail: calcul.ecarts.map((x) => t(`achats.lecture.ecart_${x.quoi}${x.timbre ? '_timbre' : ''}`, { lu: clair(x.lu), calcule: clair(x.calcule), ...(x.taux ? { taux: x.taux.replace('.', ',') } : {}) })) }));
   else if (calcul.lignes.length) remarques.unshift(motif('achats.lecture.total_absent'));
   if (calcul.base === 'TTC') {
@@ -372,6 +389,8 @@ export function propositionDeLIA(r: ReponseIA, options: { notreMatricule?: strin
   if (calcul.fodec === 'frais' || calcul.fodec === 'ligne') remarques.push(motif(calcul.fodec === 'ligne' ? 'achats.lecture.fodec_ligne' : 'achats.lecture.fodec', { montant: clair(pied.fodec) }));
   if (pied.retenue && Number(pied.retenue)) remarques.push(motif('achats.lecture.retenue', { montant: clair(pied.retenue) }));
   if (avoir) remarques.push(motif(nature === 'avoir' ? 'achats.lecture.avoir' : 'achats.lecture.avoir_negatif'));
+  if (calcul.etranger) remarques.push(motif('achats.lecture.etranger'));
+  if (inconnue) remarques.push(inconnue === 'autre' ? motif('achats.lecture.devise_autre') : motif('achats.lecture.devise_inconnue', { devise: inconnue }));
   if (devise && devise !== 'TND') remarques.push(motif('achats.lecture.devise', { devise }));
 
   const ou: Partial<Record<Champ, string>> = {};
@@ -388,7 +407,7 @@ export function propositionDeLIA(r: ReponseIA, options: { notreMatricule?: strin
       fees: pied.timbre !== null || pied.fodec !== null ? calcul.frais : null,
       totalHT: pied.ht, totalTVA: pied.tva, totalTTC: pied.total,
       kind: avoir ? 'avoir' : 'facture', nature, refFacture: texte(r.refFacture ?? null),
-      lines: calcul.lignes.map(({ label, qty, unitPrice, vatRate, ttc, ttcLu, tauxSrc }) => ({ label, qty, unitPrice, vatRate, ...(ttc ? { ttc } : {}), ...(ttcLu ? { ttcLu } : {}), ...(tauxSrc === 'absent' ? { tauxLu: false as const } : {}) })),
+      lines: calcul.lignes.map(({ label, ref, qty, unitPrice, vatRate, ttc, ttcLu, tauxSrc }) => ({ label, ...(ref ? { ref } : {}), qty, unitPrice, vatRate, ...(ttc ? { ttc } : {}), ...(ttcLu ? { ttcLu } : {}), ...(tauxSrc === 'absent' ? { tauxLu: false as const } : {}) })),
       brut,
     },
     ou, zones, remarques, doutes, calcul,

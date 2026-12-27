@@ -1276,6 +1276,9 @@
 <p>Note quand même que la facture d'un fournisseur porte son nom, son matricule et des montants : si un achat est confidentiel, saisis-le à la main.</p>
 <h3>Tu vérifies avant que la pièce se remplisse</h3>
 <p>Ce que l'IA a compris s'affiche <b>case par case</b> : tu corriges ce qui est mal lu, tu valides, et l'écran d'achat se remplit. Tu peux encore tout changer avant d'enregistrer, et la photo reste jointe comme justificatif. L'application ne remplit jamais une pièce sans que tu l'aies relue.</p>
+<h3>Une facture de l'étranger, ou de cent lignes</h3>
+<p>Un PDF de cent lignes se lit en une à deux minutes : laisse la page ouverte. En dollars ou en euros, sans TVA écrite, ses lignes passent à <b>0 %</b> et rien ne te demande un taux ; il reste le taux de change à saisir. La référence de chaque ligne se lit à part : tes articles connus se retrouvent, et <b>Les créer d'un coup</b> fait les autres, avec leur référence pour code. Le transport ou l'assurance écrits en ligne ne deviennent jamais un article.</p>
+<p>La facture demande moins que son total, parce que tu as versé un acompte ? SkanFact te le dit : enregistre l'achat <b>en entier</b>, l'acompte se déduit dans ses règlements. Une facture en yuans ou en livres turques n'entre pas en dinars sans un mot : demande-la en dollars, ou convertis ses prix.</p>
 <h3>Couper la lecture par l'IA</h3>
 <p><b>Réglages → Confidentialité → Lecture des factures d'achat par l'IA</b> la coupe : elle ne se propose plus, et les pièces se joignent et se saisissent à la main.</p>
 <h3>Confier la saisie à ton comptable</h3>

@@ -38,7 +38,7 @@ describe('aucune page n\'est plus large que l\'écran', () => {
   let t: Awaited<ReturnType<typeof monterTelephone>>;
   let a: Artisan;
   let cab: { jeton: string; cabinet: string; code: string };
-  const CLIENT = { id: 'c-long', name: 'Société Méditerranéenne de Matériaux de Construction et de Travaux Publics', email: 'comptabilite.fournisseurs@societe-mediterraneenne-materiaux.com.tn', phone: '71 234 567', address: 'Zone industrielle de Thyna, route de Gabès, Sfax' };
+  const CLIENT = { id: 'c-long', name: 'Société Méditerranéenne de Matériaux de Construction et de Travaux Publics', email: 'comptabilitefournisseurs@societe-mediterraneenne-materiaux.com.tn', phone: '71 234 567', address: 'Zone industrielle de Thyna, route de Gabès, Sfax' };
   const LIGNE = { label: 'Ciment gris 50 kg, livraison sur chantier', qty: 10, unit: 'sac', unitPrice: 100, vatRate: 19 };
   beforeAll(async () => {
     t = await monterTelephone('depasse');
@@ -94,8 +94,9 @@ describe('aucune page n\'est plus large que l\'écran', () => {
         await p.locator(tailles === TELEPHONES ? '.pm .ptj-nav' : '#pt-grille, .pm .ptj-nav').first().waitFor({ timeout: 15_000 });
         await mesurer(p, 'paie, le pointage', tailles, mal);
       }
-      // L'adresse où part la facture se lit en entier au téléphone : c'est elle qu'on vérifie avant d'envoyer.
+      // L'adresse où part la facture se lit en entier au téléphone, même un nom sans point ni tiret : c'est elle qu'on vérifie avant d'envoyer.
       if (h === '#/doc/f-1' && tailles === TELEPHONES) {
+        await p.setViewportSize({ width: e.largeur, height: e.hauteur });
         const x = await p.locator('.ed-fr-adr').first().evaluate((n) => ({ dit: n.textContent ?? '', coupe: n.scrollWidth > n.clientWidth + 1 }));
         expect(x).toEqual({ dit: expect.stringContaining(CLIENT.email) as string, coupe: false });
       }

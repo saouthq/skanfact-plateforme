@@ -363,7 +363,9 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
       // les lisait, la fiche les redevinait. Rien de plus ne part.
       const detail = detailDeLecture(lue);
       const total = p.totalTTC && /^\d{1,12}(\.\d{1,3})?$/.test(p.totalTTC) ? p.totalTTC : null;
-      const devise = p.currency === 'EUR' || p.currency === 'USD' || p.currency === 'TND' ? p.currency : null;
+      // (1.390.446) Toute monnaie que la pièce nomme se garde (base 0309) : vide, elle se proposait en dinars. « XXX », le code de la
+      // norme (ISO 4217) pour « aucune de la liste » : une pièce en devise qu'on ne sait pas nommer.
+      const monnaie = p.currency ?? p.brut.deviseInconnue ?? null, devise = monnaie && !/^[A-Z]{3}$/.test(monnaie) ? 'XXX' : monnaie;
       const valeurs = [cabinet, entreprise, corps.message ?? null, corps.document ?? null, p.supplier ? p.supplier.slice(0, 200) : null, p.number ? p.number.slice(0, 100) : null, p.date, total, devise, qui.utilisateur, JSON.stringify(detail)];
       await tx.query(`insert into cabinet.lecture (cabinet, entreprise, message, document, fournisseur, numero, date_piece, total, devise, lu_par, detail)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)

@@ -37,10 +37,12 @@ const envoyes: Courriel[] = [];
 const LU: ReponseIA = { estUneFacture: true, fournisseur: 'STEG', matricules: [], numero: '0298 4471', date: '2026-09-30', echeance: null, objet: null, devise: 'TND',
   lignes: [], totalHT: '1000.000', totalTVA: '190.000', timbre: '1.000', fodec: null, retenue: null, totalTTC: '1191.000', netAPayer: '1191.000', ou: [], doutes: [{ champ: 'numero', ligne: null, valeurs: ['0298 4471', '0298 4477'], raison: 'pli' }] };
 const ctx: Contexte = { pool, listeVolee: listeDepuisFichier(path.join(import.meta.dirname, '../donnees/mots-de-passe-voles.txt')), sms: { envoyer: async () => {} } };
+// Ce que l'IA répond à la prochaine lecture.
+let reponse = LU;
 // Les routes du classeur ont l'IA et le relais d'e-mails ; l'application des tests n'a pas de relais (l'inscription
 // demanderait alors un code par e-mail), comme tests/messagerie.
 const ctxClasseur: Contexte = { ...ctx,
-  lecteurIA: { disponible: true, lire: async (f) => { versIA.push(f); return LU; } },
+  lecteurIA: { disponible: true, lire: async (f) => { versIA.push(f); return reponse; } },
   courriel: { envoi: { envoyer: async (c) => { envoyes.push(c); } }, adresse: () => 'https://app.exemple.tn' } };
 let app: FastifyInstance;
 
@@ -227,6 +229,23 @@ describe('le classeur d\'un dossier', () => {
     expect((await lectures()).corps).toEqual(expect.objectContaining({ ia: false, coupee: true }));
     expect((await appeler('POST', `/cabinets/${d.cab}/classeur/${d.ent}/lectures`, d.associe.jeton, { message: a, ia: true })).statut).toBe(409);
     expect(versIA.length).toBe(1);
+  });
+
+  it('(1.390.446) la devise d\'une pièce lue se garde telle qu\'elle est : en livres, en yuans, ou sans nom ; jamais vide, donc jamais en dinars', async () => {
+    const d = await unDossier();
+    const lire = async (nom: string, devise: ReponseIA['devise']) => {
+      reponse = { ...LU, fournisseur: 'Kaner', devise, totalTVA: null, timbre: null, totalHT: '9000.00', totalTTC: '9000.00', netAPayer: '9000.00' };
+      const r = await appeler('POST', `/cabinets/${d.cab}/classeur/${d.ent}/lectures`, d.associe.jeton, { message: await piece(d, nom), ia: true });
+      expect(r.statut, JSON.stringify(r.corps)).toBe(200);
+      return [Number(r.corps.total), r.corps.devise, (r.corps.detail as { taux: string }).taux];
+    };
+    try {
+      expect([await lire('londres.png', 'GBP'), await lire('ningbo.png', 'CNY'), await lire('osaka.png', 'autre')]).toEqual([[9000, 'GBP', 'nulle'], [9000, 'CNY', 'nulle'], [9000, 'XXX', 'nulle']]);
+      // Une pièce qui n'écrit pas sa monnaie n'en reçoit pas une : elle se lit comme avant.
+      expect((await lire('sans-monnaie.png', null))[1]).toBeNull();
+    } finally { reponse = LU; }
+    const gardees = (await appeler('GET', `/cabinets/${d.cab}/classeur/${d.ent}/lectures`, d.associe.jeton)).corps.lectures as { devise: string | null }[];
+    expect(gardees.map((x) => x.devise).sort()).toEqual(['CNY', 'GBP', 'XXX', null]);
   });
 
   it('l\'export gardé sept jours : un lien pour le cabinet ; passé sept jours, il ne s\'ouvre plus', async () => {

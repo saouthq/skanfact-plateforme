@@ -57,7 +57,7 @@ export function detailDeLecture(p: PropositionIA): DetailLu {
     if (gros && tvaLue !== null) gros.montant = texte((entier(gros.montant) ?? 0n) + tvaLue - somme(calculees.map((x) => entier(x.montant) ?? 0n)));
   }
   // Sans taux écrit, le montant de la TVA se lit quand même : imprimé, ou du hors taxes au total.
-  const taux: DetailLu['taux'] = piedSeul || !calcul.taux ? 'ecrit' : calcul.taux.nulle ? 'nulle' : L.tva !== null || (juste === true && ht !== null) ? 'deduit' : 'absent';
+  const taux: DetailLu['taux'] = calcul.etranger ? 'nulle' : piedSeul || !calcul.taux ? 'ecrit' : calcul.taux.nulle ? 'nulle' : L.tva !== null || (juste === true && ht !== null) ? 'deduit' : 'absent';
   // Rien ne retombe : ce que la pièce imprime se montre quand même, pour comparer.
   const seul = [...new Set(calcul.lignes.map((l) => Number(l.vatRate ?? 0)))];
   const lues = imprimees.length && (juste !== true || duPied === tvaLue) ? imprimees
