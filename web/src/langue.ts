@@ -3,7 +3,8 @@
 import { majuscule, motif, rendre, t, typoFr, type Langue, type Valeurs } from '../../textes/textes.ts';
 import './textes.ts';
 
-export const LANGUE: Langue = new URLSearchParams(location.search).get('langue') === 'factice' ? 'factice' : 'fr';
+// (Sans page autour, un essai qui lit une phrase seule : le français.)
+export const LANGUE: Langue = typeof location !== 'undefined' && new URLSearchParams(location.search).get('langue') === 'factice' ? 'factice' : 'fr';
 
 // Un morceau de texte (un libellé), tel quel.
 export const dire = (cle: string, valeurs: Valeurs = {}) => rendre(t(cle, valeurs), LANGUE);

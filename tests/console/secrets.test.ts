@@ -123,7 +123,7 @@ describe('le registre des secrets (0130)', () => {
     if (!c) throw new Error('un secret attendu');
     expect([c.etat, c.jours]).toEqual(['bientot', 15]);
     const decider = async (jeton: string) => ((await appeler('GET', '/console/accueil', jeton)).corps.decider as { sorte: string; nom?: string; jours?: number }[]).filter((x) => x.sorte === 'secret');
-    expect(await decider(technique.console)).toEqual([{ sorte: 'secret', ouvre: 'service', nom: 'Clé SMS', echeance: plusJours(jour, 15), jours: 15 }]);
+    expect(await decider(technique.console)).toEqual([expect.objectContaining({ sorte: 'secret', ouvre: 'service', nom: 'Clé SMS', echeance: plusJours(jour, 15), jours: 15 })]);
     expect(await decider(support.console)).toEqual([]);
     // Un renouvellement avant le précédent : refusé ; le jour même : l'échéance repart, « À décider » ne le dit plus.
     expect((await appeler('POST', `/console/service/secrets/${c.id}/renouvele`, technique.console, { le: plusJours(jour, -351), expireLe: null, motif: 'nouvelle clé' })).statut).toBe(403);

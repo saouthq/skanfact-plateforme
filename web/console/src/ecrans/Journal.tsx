@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { montant } from '../argent.ts';
 import { dire, phrase, selon, titre } from '../langue.ts';
+import { poserAdresse } from '../adresses.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, type Role } from '../contexte.ts';
 import { deMois, heureDe, jourCourt, jourDe, jourLong, jourMois, joursEntre, moisEnMots } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Dialogue, Icone, Lien, maj, Puce, toast, Vide, Zone } from '../ui.tsx';
@@ -225,7 +226,7 @@ function GesteDuSysteme({ l }: { l: Ligne }) {
   );
 }
 
-export function Journal({ entreprise, qui: quiDemande }: { entreprise: string | null; qui: string | null }) {
+export function Journal({ entreprise, qui: quiDemande, tour }: { entreprise: string | null; qui: string | null; tour: number }) {
   const api = useApi();
   const { moi } = useConsole();
   const direction = moi.role === 'direction';
@@ -234,7 +235,7 @@ export function Journal({ entreprise, qui: quiDemande }: { entreprise: string | 
   const [f, setF] = useState<Filtres>({ ...SANS_FILTRE, qui: quiDemande ?? '' });
   const [qTape, setQTape] = useState('');
   // Un membre demandé d'ailleurs (« ses gestes au journal », dans l'équipe) remplace celui-ci ; l'adresse suit le choix.
-  useEffect(() => { setF((x) => ({ ...x, qui: quiDemande ?? '' })); }, [quiDemande]);
+  useEffect(() => { setF((x) => ({ ...x, qui: quiDemande ?? '' })); }, [quiDemande, tour]);
   // La recherche part quand on s'arrête de taper.
   useEffect(() => { const t = setTimeout(() => setF((x) => (x.q === qTape.trim() ? x : { ...x, q: qTape.trim() })), 300); return () => clearTimeout(t); }, [qTape]);
   useEffect(() => {
@@ -242,7 +243,7 @@ export function Journal({ entreprise, qui: quiDemande }: { entreprise: string | 
     if (entreprise) p.set('entreprise', entreprise);
     if (f.qui) p.set('qui', f.qui);
     const s = p.toString();
-    history.replaceState(null, '', `#/journal${s ? `?${s}` : ''}`);
+    poserAdresse(`#/journal${s ? `?${s}` : ''}`);
   }, [entreprise, f.qui]);
   const [lu, setLu] = useState<PageLue | null>(null);
   const [lignes, setLignes] = useState<PageLue['lignes'] | null>(null);

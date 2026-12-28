@@ -162,7 +162,7 @@ describe('ton compte, à la souris', () => {
   it('la direction passe de l\'équipe à son compte, et revient', async () => {
     const p = await ouvrirAvec(direction.jeton);
     await p.locator('h1', { hasText: 'L\'équipe' }).waitFor({ timeout: 20_000 });
-    await cliquer(p.locator('a[href="#/equipe?vue=moi"]'));
+    await cliquer(p.locator('.c-principal a[href="#/equipe?vue=moi"]'));
     await p.locator('.c-cp-toi').waitFor({ timeout: 20_000 });
     expect(net(await p.locator('h1').innerText())).toBe('Ton compte');
     expect(net(await p.locator('.c-cp-role').innerText())).toMatch(/Voir la mesure/);

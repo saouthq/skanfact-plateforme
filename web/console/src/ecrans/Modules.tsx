@@ -113,7 +113,7 @@ function FenetreModule({ m, d, entreprise, fermer, fait }: { m: Module; d: Donne
             <input type="radio" name="etat-module" value={c.valeur} checked={etat === c.valeur} onChange={() => { setEtat(c.valeur); setRefus(null); }} />
             <span className="c-mod-carte-tete">
               {c.etat ? <Pastille etat={c.etat} /> : <b>{titre(ent ? `${K}.comme_tous` : `${K}.revenir_serveur`)}</b>}
-              {c.valeur === aujourdhui ? <span className="c-mod-actuel">{dire(`${K}.g.actuel`)}</span> : null}
+              {c.valeur === aujourdhui ? <span className="c-mod-actuel">{titre(`${K}.g.actuel`)}</span> : null}
             </span>
             <span className="c-sous">{c.etat ? dire(`${K}.etat_quoi.${c.etat}`, { n: d.volontaires?.n ?? 0 }) : dire(ent ? `${K}.g.comme_tous_quoi` : `${K}.g.serveur_quoi`, { etat: dire(`${K}.etat.${retour}`) })}</span>
           </label>

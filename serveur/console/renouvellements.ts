@@ -49,8 +49,15 @@ export function lireRenouvellements(demandes: readonly ARenouveler[], brut: unkn
 }
 
 // Toute la liste, en un passage.
-export async function renouvellementsDe(x: Transaction, liste: readonly Entreprise[], jour: string): Promise<Renouvellements> {
-  const demandes = liste.flatMap((e) => aRenouveler(e, jour) ?? []);
+export const renouvellementsDe = (x: Transaction, liste: readonly Entreprise[], jour: string): Promise<Renouvellements> =>
+  prixDe(x, liste.flatMap((e) => aRenouveler(e, jour) ?? []), jour);
+// Des offres choisies pendant un essai (l'accueil) : pas encore un renouvellement, mais leur première facture se compte pareil.
+export const prixDesChoisies = (x: Transaction, liste: ReadonlyMap<string, Entreprise>, choisies: readonly { entreprise: { id: string }; offre: Offre; periodicite: Periodicite }[], jour: string) =>
+  prixDe(x, choisies.flatMap((c) => {
+    const e = liste.get(c.entreprise.id);
+    return e ? [{ entreprise: e.id, offre: c.offre, periodicite: c.periodicite, debut: periodeDeLaFacture(e.faits, c.periodicite, jour).debut, attendu: true }] : [];
+  }), jour);
+async function prixDe(x: Transaction, demandes: readonly ARenouveler[], jour: string): Promise<Renouvellements> {
   if (!demandes.length) return new Map();
   const r = await x.query('select plateforme.console_renouvellements($1::jsonb, $2::date) v',
     [JSON.stringify(demandes.map(({ entreprise, offre, periodicite, debut }) => ({ entreprise, offre, periodicite, debut }))), jour]);

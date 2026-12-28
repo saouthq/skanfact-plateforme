@@ -1,11 +1,12 @@
-// La console de l'équipe SkanFact (docs/console.md ; skanfact docs/cadrage/10-console.md) : l'entrée, puis la coquille
-// (la barre de gauche, la recherche, la page). La barre ne montre que les écrans qui existent, et seulement ceux que le
-// rôle ouvre : jamais un lien qui mène à un refus. Les écrans vivent dans l'adresse (#/clients, #/clients/<id>…) :
-// « Précédent » revient en arrière, une adresse se recopie.
-import { Component, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+// La console de l'équipe SkanFact (docs/console.md ; skanfact docs/cadrage/10-console.md) : l'entrée, puis le cadre (le
+// menu, la recherche, le pouls du service : Cadre.tsx) autour de la page. Quelle adresse ouvre quoi, et à qui : adresses.ts.
+import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dire, phrase, titre, typo } from './langue.ts';
 import { appeler, session } from './api.ts';
-import { ContexteConsole, panneDe, useApi, type Ctx, type Moi, type Role } from './contexte.ts';
+import { lireRoute, OUVRE, UUID, type Route } from './adresses.ts';
+import { Haut, Menu, usePouls, useToucheRecherche } from './Cadre.tsx';
+import type { Signes } from './types.ts';
+import { ContexteConsole, panneDe, useConsole, type Ctx, type Moi, type Role } from './contexte.ts';
 import { Abonnements } from './ecrans/Abonnements.tsx';
 import { Accueil } from './ecrans/Accueil.tsx';
 import { Alertes } from './ecrans/Alertes.tsx';
@@ -17,7 +18,7 @@ import { Sauvegardes } from './ecrans/Sauvegardes.tsx';
 import { Performances } from './ecrans/Performances.tsx';
 import { Cabinet } from './ecrans/Cabinet.tsx';
 import { Donnees } from './ecrans/Donnees.tsx';
-import { Clients, laSeuleFiche } from './ecrans/Clients.tsx';
+import { Clients } from './ecrans/Clients.tsx';
 import { Entree } from './ecrans/Entree.tsx';
 import { Invitation } from './ecrans/Invitation.tsx';
 import { Equipe } from './ecrans/Equipe.tsx';
@@ -30,65 +31,21 @@ import { Mesure } from './ecrans/Mesure.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
 import { Service } from './ecrans/Service.tsx';
 import { Support } from './ecrans/Support.tsx';
-import { Alerte, Avatar, Bouton, Icone, Lien, Toast, retenuParUneFenetre, type NomIcone } from './ui.tsx';
+import { Alerte, Bouton, Icone, Lien, Toast, retenuParUneFenetre, type NomIcone } from './ui.tsx';
 
-// ── Les écrans et leur adresse ──────────────────────────────────────────────────────────────────────────────────────
-type Page = 'accueil' | 'clients' | 'fiche' | 'groupe' | 'cabinet' | 'abonnements' | 'paiements' | 'nosfactures' | 'donnees' | 'support' | 'journal' | 'equipe' | 'service' | 'mesure' | 'reglages';
-type Route = { page: Page | 'inconnue'; id?: string; params: URLSearchParams };
-const OUVRE: Record<Page, readonly Role[]> = {
-  accueil: ['direction', 'support', 'technique'],
-  clients: ['direction', 'support'], fiche: ['direction', 'support'], groupe: ['direction', 'support'], cabinet: ['direction', 'support'],
-  abonnements: ['direction', 'support'],
-  // Les paiements de nos factures et les coûts du mois : les comptes de SkanFact, la direction seule (docs/console.md C30).
-  paiements: ['direction'],
-  // Nos factures (docs/console.md C31) : celles de l'entreprise SkanFact, la direction seule.
-  nosfactures: ['direction'],
-  // Les données personnelles (docs/console.md C68) : la direction et le support notent une demande d'effacement ; la
-  // direction la décide et efface. La technique ne lit aucune donnée de personne (03 § 5).
-  donnees: ['direction', 'support'],
-  // Le support se lit et se répond à la direction et au support ; la technique ne lit aucune donnée de client (03 § 5).
-  support: ['direction', 'support'],
-  // Le journal : la direction lit tout ; le support, ses propres gestes et ses accès (docs/console.md C37).
-  journal: ['direction', 'support'],
-  // L'équipe : la direction la gère ; chacun y lit son propre compte (docs/console.md C40).
-  equipe: ['direction', 'support', 'technique'], service: ['direction', 'technique'],
-  // Les réglages se lisent au support (répondre à un client sur un prix) ; leurs gestes sont à la direction.
-  reglages: ['direction', 'support'],
-  // La mesure (docs/console.md C39) : les comptes de SkanFact (l'entonnoir, les départs), comme les paiements.
-  mesure: ['direction'],
-};
+// ── L'adresse ────────────────────────────────────────────────────────────────────────────────────────────────────────
 const INVITATION = /^#\/invitation\/([A-Za-z0-9_-]{10,100})$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function lireRoute(hash: string): Route {
-  const [chemin = '', requete = ''] = hash.replace(/^#/, '').split('?');
-  const params = new URLSearchParams(requete);
-  const m = chemin.split('/').filter(Boolean);
-  if (m.length === 0) return { page: 'accueil', params };
-  if (m[0] === 'clients' && m.length === 1) return { page: 'clients', params };
-  if (m[0] === 'clients' && m.length === 2 && UUID.test(m[1] ?? '')) return { page: 'fiche', id: m[1] ?? '', params };
-  // La fiche d'un groupe (« #/clients/groupe/<id> ») : ses sociétés ensemble.
-  if (m[0] === 'clients' && m.length === 3 && m[1] === 'groupe' && UUID.test(m[2] ?? '')) return { page: 'groupe', id: m[2] ?? '', params };
-  // Les cabinets sont des lignes de la liste des clients (la maquette Clients) : l'ancienne adresse de leur liste y mène,
-  // filtrée sur eux, la recherche gardée.
-  if (m[0] === 'cabinets' && m.length === 1) return { page: 'clients', params: new URLSearchParams([['type', 'cabinets'], ...(params.get('q') ? [['q', params.get('q') ?? '']] : [])]) };
-  if (m[0] === 'cabinets' && m.length === 2 && UUID.test(m[1] ?? '')) return { page: 'cabinet', id: m[1] ?? '', params };
-  if (m.length === 1 && m[0] === 'nos-factures') return { page: 'nosfactures', params };
-  if (m.length === 1 && m[0] === 'donnees') return { page: 'donnees', params };
-  if (m.length === 1 && (m[0] === 'abonnements' || m[0] === 'paiements' || m[0] === 'support' || m[0] === 'journal' || m[0] === 'equipe' || m[0] === 'service' || m[0] === 'mesure' || m[0] === 'reglages')) return { page: m[0], params };
-  // Les vues du service : « #/service » (la vue d'ensemble), « #/service/alertes », « #/service/incidents »,
-  // « #/service/sauvegardes », « #/service/travaux », « #/service/securite », « #/service/versions », « #/service/performances ».
-  if (m[0] === 'service' && m.length === 2 && (m[1] === 'alertes' || m[1] === 'incidents' || m[1] === 'sauvegardes' || m[1] === 'travaux' || m[1] === 'securite' || m[1] === 'versions' || m[1] === 'performances')) return { page: 'service', id: m[1], params };
-  return { page: 'inconnue', params };
-}
-function useRoute(): Route {
-  const [hash, setHash] = useState(location.hash);
+// `tour` : le compte des arrivées. Une page qui tient son adresse à jour elle-même (un filtre, une vue) ne change pas celle
+// que le routeur retient : sans lui, un clic du menu sur la page où l'on est ne changeait rien à ses yeux, et le filtre restait.
+type Arrivee = Route & { tour: number };
+function useRoute(): Arrivee {
+  const [ou, setOu] = useState({ hash: location.hash, tour: 0 });
   useEffect(() => {
-    const suivre = (e: HashChangeEvent) => { if (retenuParUneFenetre(e)) return; setHash(location.hash); window.scrollTo(0, 0); };
+    const suivre = (e: HashChangeEvent) => { if (retenuParUneFenetre(e)) return; setOu((x) => ({ hash: location.hash, tour: x.tour + 1 })); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', suivre);
     return () => window.removeEventListener('hashchange', suivre);
   }, []);
-  return useMemo(() => lireRoute(hash), [hash]);
+  return useMemo(() => ({ ...lireRoute(ou.hash), tour: ou.tour }), [ou]);
 }
 
 // ── Le thème : celui du système, sauf choix fait ici (gardé dans ce navigateur) ─────────────────────────────────────
@@ -113,113 +70,6 @@ function useTheme() {
     try { localStorage.setItem(CLE_THEME, v); } catch { /* le choix vaut pour cette visite */ }
   };
   return { sombre, basculer };
-}
-
-// ── La barre de gauche ──────────────────────────────────────────────────────────────────────────────────────────────
-type Entree = { page: Page; href: string; cle: string; icone: NomIcone };
-const GROUPES: { cle: string; entrees: Entree[] }[] = [
-  { cle: 'chaque_jour', entrees: [{ page: 'accueil', href: '#/', cle: 'decider', icone: 'decider' }, { page: 'clients', href: '#/clients', cle: 'clients', icone: 'clients' }, { page: 'abonnements', href: '#/abonnements', cle: 'abonnements', icone: 'calendrier' }, { page: 'paiements', href: '#/paiements', cle: 'paiements', icone: 'carte' }, { page: 'support', href: '#/support', cle: 'support', icone: 'courriel' }] },
-  { cle: 'notre_entreprise', entrees: [{ page: 'nosfactures', href: '#/nos-factures', cle: 'nos_factures', icone: 'facture' }, { page: 'donnees', href: '#/donnees', cle: 'donnees', icone: 'personne' }] },
-  { cle: 'la_plateforme', entrees: [{ page: 'service', href: '#/service', cle: 'service', icone: 'service' }, { page: 'mesure', href: '#/mesure', cle: 'mesure', icone: 'mesure' }, { page: 'reglages', href: '#/reglages', cle: 'reglages', icone: 'reglages' }] },
-  { cle: 'l_equipe', entrees: [{ page: 'equipe', href: '#/equipe', cle: 'equipe', icone: 'equipe' }, { page: 'journal', href: '#/journal', cle: 'journal', icone: 'journal' }] },
-];
-
-function Cote({ moi, page, decisions, support, sortir, theme }: { moi: Moi; page: Page | 'inconnue'; decisions: number | null; support: number | null; sortir: () => void; theme: ReturnType<typeof useTheme> }) {
-  const [ouvert, setOuvert] = useState(false);
-  useEffect(() => { setOuvert(false); }, [page]);
-  // Au téléphone, Échap referme le menu ouvert, comme une fenêtre (recette du 19/10/2026) ; le curseur revient au bouton.
-  useEffect(() => {
-    if (!ouvert) return undefined;
-    const echap = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      setOuvert(false);
-      document.querySelector<HTMLElement>('.c-menu-tel')?.focus();
-    };
-    document.addEventListener('keydown', echap);
-    return () => document.removeEventListener('keydown', echap);
-  }, [ouvert]);
-  const groupes = GROUPES.map((g) => ({ ...g, entrees: g.entrees.filter((e) => OUVRE[e.page].includes(moi.role)) })).filter((g) => g.entrees.length);
-  // Une fiche, celle d'un groupe et celle d'un cabinet vivent sous « Clients ».
-  const actif = page === 'fiche' || page === 'groupe' || page === 'cabinet' ? 'clients' : page;
-  return (
-    <aside className={`c-cote${ouvert ? ' c-ouvert' : ''}`}>
-      <div className="c-cote-haut">
-        <a className="c-marque" href="#/">
-          <span className="c-marque-s" aria-hidden="true">S</span>
-          <span className="c-marque-nom"><b data-donnee>SkanFact</b><span className="c-marque-pilule">{dire('console.ecran.marque')}</span></span>
-        </a>
-        <button type="button" className="c-menu-tel" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}><Icone nom={ouvert ? 'croix' : 'menu'} />{titre('console.ecran.menu')}</button>
-      </div>
-      <nav className="c-nav" aria-label={titre('console.ecran.nav.principal')}>
-        {groupes.map((g) => (
-          <div key={g.cle} className="c-nav" role="group" aria-labelledby={`nav-${g.cle}`}>
-            <span className="c-nav-groupe" id={`nav-${g.cle}`}>{dire(`console.ecran.nav.${g.cle}`)}</span>
-            {g.entrees.map((e) => (
-              <a key={e.page} href={e.href} aria-current={actif === e.page ? 'page' : undefined}>
-                {/* Hors de la direction, « Équipe » n'ouvre que son propre compte : l'entrée dit ce qu'on y trouve (issue 5, CONSOLE-20). */}
-                <Icone nom={e.icone} />{titre(e.page === 'equipe' && moi.role !== 'direction' ? 'console.ecran.equipe.ton_compte' : `console.ecran.nav.${e.cle}`)}
-                {e.page === 'accueil' && decisions ? <span className="c-nav-compte">{decisions}</span> : null}
-                {e.page === 'support' && support ? <span className="c-nav-compte" title={dire('console.ecran.nav.support_compte', { n: support })}>{support}</span> : null}
-              </a>
-            ))}
-          </div>
-        ))}
-      </nav>
-      <div className="c-moi">
-        <div className="c-moi-qui">
-          <Avatar nom={moi.nom} nuit />
-          <div><b data-donnee>{moi.nom}</b><span>{titre(`console.ecran.role.${moi.role}`)}</span></div>
-        </div>
-        <div className="c-moi-actions">
-          <button type="button" onClick={theme.basculer} aria-label={titre(theme.sombre ? 'console.ecran.theme_clair' : 'console.ecran.theme_sombre')}
-            title={titre(theme.sombre ? 'console.ecran.theme_clair' : 'console.ecran.theme_sombre')}><Icone nom={theme.sombre ? 'soleil' : 'lune'} /></button>
-          <button type="button" className="c-moi-sortir" onClick={sortir}><Icone nom="sortir" />{titre('console.ecran.deconnexion')}</button>
-        </div>
-      </div>
-    </aside>
-  );
-}
-
-// La recherche d'un client, en tête de l'accueil seulement (la maquette ne la pose nulle part ailleurs : chaque liste a
-// la sienne). Ctrl K (⌘ K sur un Mac) y mène de partout : sur l'accueil, dans ce champ ; ailleurs, dans celui de Clients.
-const SUR_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-function Recherche({ role }: { role: Role }) {
-  const [q, setQ] = useState('');
-  const api = useApi();
-  if (!OUVRE.clients.includes(role)) return <span />;
-  // Une seule organisation répond : sa fiche s'ouvre, comme dans la recherche de Clients (1.87.10) ; sinon la liste.
-  const chercher = async (e: FormEvent) => {
-    e.preventDefault();
-    const cherche = q.trim();
-    const lien = cherche ? await laSeuleFiche(api, { q: cherche }) : null;
-    location.hash = lien ?? `#/clients${cherche ? `?q=${encodeURIComponent(cherche)}` : ''}`;
-  };
-  return (
-    <form className="c-recherche" role="search" onSubmit={(e) => { void chercher(e); }}>
-      <label><span className="c-cache">{titre('console.ecran.chercher_label')}</span>
-        <Icone nom="chercher" />
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={titre('console.ecran.chercher')} />
-        <kbd className="c-touche" aria-hidden="true">{dire(SUR_MAC ? 'console.ecran.chercher_touche_mac' : 'console.ecran.chercher_touche')}</kbd>
-      </label>
-    </form>
-  );
-}
-function useToucheRecherche(role: Role | null, page: Route['page']) {
-  useEffect(() => {
-    if (!role || !OUVRE.clients.includes(role)) return undefined;
-    const viser = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'k') return;
-      e.preventDefault();
-      const champ = () => document.querySelector<HTMLInputElement>(page === 'accueil' ? '.c-recherche input' : '.c-page .c-liste-outils input[type="search"]');
-      if (page !== 'accueil' && page !== 'clients') location.hash = '#/clients';
-      // La page de Clients se dessine après le changement d'adresse : son champ se cherche quelques instants.
-      let essais = 0;
-      const poser = () => { const c = champ(); if (c) { c.focus(); c.select(); } else if (++essais < 40) requestAnimationFrame(poser); };
-      poser();
-    };
-    window.addEventListener('keydown', viser);
-    return () => window.removeEventListener('keydown', viser);
-  }, [role, page]);
 }
 
 // Un écran qui ne s'ouvre pas (hors du rôle, ou adresse inconnue) : une carte tenue comme les autres écrans — ce qui se
@@ -251,7 +101,7 @@ class Filet extends Component<{ cle: string; children: ReactNode }, { panne: boo
     );
   }
 }
-function Page({ route, role }: { route: Route; role: Role }) {
+function Page({ route, role }: { route: Arrivee; role: Role }) {
   // Au téléphone, une barre d'onglets tient sur UNE rangée qui défile : l'onglet ouvert s'y amène, sinon on arriverait
   // sur « Versions » sans voir qu'on y est (issue 5, CONSOLE-20).
   useEffect(() => {
@@ -271,18 +121,18 @@ function Page({ route, role }: { route: Route; role: Role }) {
   switch (route.page) {
     case 'accueil': return <Accueil />;
     case 'clients': return <Clients etat={route.params.get('etat')} q={route.params.get('q') ?? ''} nouvelles={route.params.get('nouvelles') === '1'} vue={route.params.get('vue')} tri={route.params.get('tri')}
-      type={route.params.get('type')} offre={route.params.get('offre')} cabinet={route.params.get('cabinet')} />;
+      type={route.params.get('type')} offre={route.params.get('offre')} cabinet={route.params.get('cabinet')} tour={route.tour} />;
     case 'fiche': return <Fiche key={route.id} id={route.id ?? ''} onglet={route.params.get('onglet')} />;
     case 'groupe': return <FicheGroupe key={route.id} id={route.id ?? ''} />;
     case 'cabinet': return <Cabinet key={route.id} id={route.id ?? ''} onglet={route.params.get('onglet')} place={route.params.get('place')} />;
-    case 'abonnements': return <Abonnements vue={route.params.get('vue')} />;
-    case 'paiements': return <Paiements mois={route.params.get('mois')} />;
-    case 'nosfactures': return <NosFactures mois={route.params.get('mois')} filtre={route.params.get('filtre')} />;
+    case 'abonnements': return <Abonnements vue={route.params.get('vue')} tour={route.tour} />;
+    case 'paiements': return <Paiements mois={route.params.get('mois')} tour={route.tour} />;
+    case 'nosfactures': return <NosFactures mois={route.params.get('mois')} filtre={route.params.get('filtre')} tour={route.tour} />;
     case 'donnees': return <Donnees demande={UUID.test(route.params.get('demande') ?? '') ? route.params.get('demande') : null} />;
-    case 'support': return <Support demande={UUID.test(route.params.get('demande') ?? '') ? route.params.get('demande') : null} vue={route.params.get('vue')} />;
+    case 'support': return <Support demande={UUID.test(route.params.get('demande') ?? '') ? route.params.get('demande') : null} vue={route.params.get('vue')} tour={route.tour} />;
     case 'mesure': return <Mesure />;
     case 'reglages': return <Reglages onglet={route.params.get('onglet')} entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} />;
-    case 'journal': return <Journal entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} qui={UUID.test(route.params.get('qui') ?? '') ? route.params.get('qui') : null} />;
+    case 'journal': return <Journal entreprise={UUID.test(route.params.get('entreprise') ?? '') ? route.params.get('entreprise') : null} qui={UUID.test(route.params.get('qui') ?? '') ? route.params.get('qui') : null} tour={route.tour} />;
     case 'equipe': return <Equipe vue={route.params.get('vue')} />;
     default: return route.id === 'alertes' ? <Alertes /> : route.id === 'incidents' ? <Incidents ouvrir={route.params.get('ouvrir')} /> : route.id === 'sauvegardes' ? <Sauvegardes /> : route.id === 'travaux' ? <Travaux /> : route.id === 'securite' ? <Securite /> : route.id === 'versions' ? <Versions /> : route.id === 'performances' ? <Performances periode={route.params.get('periode')} /> : <Service periode={route.params.get('periode')} />;
   }
@@ -291,10 +141,29 @@ function Page({ route, role }: { route: Route; role: Role }) {
 // ── La console ──────────────────────────────────────────────────────────────────────────────────────────────────────
 type Etat = { etat: 'lecture' } | { etat: 'entree'; message: string | null } | { etat: 'dedans'; moi: Moi } | { etat: 'panne'; texte: string };
 
+// Ce qui est dedans : le cadre et la page. Le pouls se lit ici, à l'abri du contexte : une session finie ramène à l'entrée.
+function Dedans({ route, comptes, sortir, theme, signes }: { route: Arrivee; comptes: { aujourdhui: number | null; support: number | null }; sortir: () => void; theme: ReturnType<typeof useTheme>; signes: Signes }) {
+  const { moi } = useConsole();
+  const pouls = usePouls();
+  useToucheRecherche(moi.role);
+  const s = pouls.lu?.service;
+  const service = OUVRE.service.includes(moi.role) && s?.etat === 'problemes' ? { n: s.n, graves: s.graves } : null;
+  return (
+    <div className="c-app">
+      <Menu moi={moi} comptes={{ ...comptes, service }} signes={signes} sortir={sortir} theme={theme} />
+      <div className="c-principal">
+        <Haut role={moi.role} accueil={route.page === 'accueil'} pouls={pouls} />
+        <main className="c-page"><Filet cle={location.hash}><Page route={route} role={moi.role} /></Filet></main>
+      </div>
+    </div>
+  );
+}
+
 export function Console() {
   const [etat, setEtat] = useState<Etat>(session.jeton() ? { etat: 'lecture' } : { etat: 'entree', message: null });
   const [decisions, setDecisions] = useState<number | null>(null);
   const [support, setSupport] = useState<number | null>(null);
+  const [signes, setSignes] = useState<Signes>({});
   const route = useRoute();
   const theme = useTheme();
   useEffect(() => { document.title = titre('console.ecran.onglet'); }, []);
@@ -332,8 +201,9 @@ export function Console() {
     })();
     return () => { vivant = false; };
   }, [dedans, route.page, tourDecisions]);
-  const ctx = useMemo<Ctx | null>(() => (etat.etat === 'dedans' ? { moi: etat.moi, sortir, compterDecisions: setDecisions, compterSupport: setSupport, relireDecisions } : null), [etat, sortir, relireDecisions]);
-  useToucheRecherche(etat.etat === 'dedans' ? etat.moi.role : null, route.page);
+  // Ce qu'une page compte pour le menu (ses alertes ouvertes, ses règles à relire) : elle le dit, le menu l'écrit.
+  const signaler = useCallback((s: Signes) => setSignes((x) => ({ ...x, ...s })), []);
+  const ctx = useMemo<Ctx | null>(() => (etat.etat === 'dedans' ? { moi: etat.moi, sortir, compterDecisions: setDecisions, compterSupport: setSupport, relireDecisions, signaler } : null), [etat, sortir, relireDecisions, signaler]);
 
   // Un lien d'invitation (C41) s'ouvre sans session : la page de l'invité, quoi qu'il y ait dans cet onglet.
   const lien = INVITATION.exec(location.hash)?.[1] ?? null;
@@ -351,18 +221,7 @@ export function Console() {
   }
   return (
     <ContexteConsole.Provider value={ctx}>
-      <div className="c-app">
-        <Cote moi={ctx.moi} page={route.page} decisions={decisions} support={support} sortir={deconnecter} theme={theme} />
-        <div className="c-principal">
-          {route.page === 'accueil' ? (
-            <div className="c-haut">
-              <Recherche role={ctx.moi.role} />
-              <span className="c-trace"><Icone nom="cadenas" taille={16} />{phrase('console.ecran.trace')}</span>
-            </div>
-          ) : null}
-          <main className="c-page"><Filet cle={location.hash}><Page route={route} role={ctx.moi.role} /></Filet></main>
-        </div>
-      </div>
+      <Dedans route={route} comptes={{ aujourdhui: decisions, support }} sortir={deconnecter} theme={theme} signes={signes} />
       <Toast />
     </ContexteConsole.Provider>
   );

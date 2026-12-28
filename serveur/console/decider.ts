@@ -134,6 +134,7 @@ export function lireVeille(contenu: string | null, modifieLe: Date | null, maint
 // désignée, rien ne s'encaisse par la plateforme. La direction seule le lit (la route le retire pour le support).
 export type Mesure = MesureEncaisse;
 export type Tableau = {
+  entreprises: number;
   entreprisesDeLaSemaine: number;
   essais: number;
   actifs: { total: number; essentiel: number; complet: number };
@@ -145,6 +146,11 @@ export type Tableau = {
   support: { ouvertes: number; aRepondre: number; sansReponse: number; attenteMax: number | null };
   service: { etat: 'ok' } | { etat: 'problemes'; n: number; graves: number } | { etat: 'non_mesure'; raison: 'pas_de_veille' | 'veille_silencieuse'; derniere?: string };
 };
+
+// Ce que la veille dit à l'instant : la tuile de l'accueil et le pouls en haut de chaque page lisent la même chose (C3).
+export const etatDuService = (veille: Veille): Tableau['service'] => (veille.etat === 'absente' ? { etat: 'non_mesure', raison: 'pas_de_veille' }
+  : veille.etat === 'silencieuse' ? { etat: 'non_mesure', raison: 'veille_silencieuse', derniere: veille.derniere }
+    : veille.problemes.length ? { etat: 'problemes', n: veille.problemes.length, graves: veille.problemes.filter((p) => p.grave).length } : { etat: 'ok' });
 
 // Une entreprise inscrite ces sept derniers jours, aujourd'hui compris : la liste des clients (« ?nouvelles=1 ») montre les
 // lignes qui en ont une, par cette seule règle (C3).
@@ -158,6 +164,7 @@ export function tableau(liste: Entreprise[], veille: Veille, jour: string, deman
   const de = (c: Categorie) => liste.filter((e) => categorie(e) === c);
   const actifs = de('actif');
   return {
+    entreprises: liste.length,
     entreprisesDeLaSemaine: inscriptions ?? liste.filter((e) => inscriteCetteSemaine(e, jour)).length,
     essais: de('essai').length,
     actifs: { total: actifs.length, essentiel: actifs.filter((e) => e.faits.offre === 'essentiel').length, complet: actifs.filter((e) => e.faits.offre === 'complet').length },
@@ -165,9 +172,7 @@ export function tableau(liste: Entreprise[], veille: Veille, jour: string, deman
     lectureSeule: de('lecture_seule').length,
     revenusDuMois: revenus,
     support: compter(demandes, maintenant),
-    service: veille.etat === 'absente' ? { etat: 'non_mesure', raison: 'pas_de_veille' }
-      : veille.etat === 'silencieuse' ? { etat: 'non_mesure', raison: 'veille_silencieuse', derniere: veille.derniere }
-        : veille.problemes.length ? { etat: 'problemes', n: veille.problemes.length, graves: veille.problemes.filter((p) => p.grave).length } : { etat: 'ok' },
+    service: etatDuService(veille),
   };
 }
 
@@ -285,7 +290,7 @@ export const LECTURE_SEULE_DE_LA_SEMAINE = 7;
 // L'argent (`argent`) : la direction seule, et pour les entreprises de la liste (la fiche passe la sienne).
 export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role: RoleConsole, demandes: LigneDemande[] = [], maintenant: Date = new Date(),
   argent: Argent | null = null, secrets: readonly SecretLu[] = [], urgences: readonly AccesUrgence[] = [], effacements: readonly Effacement[] = [],
-  travaux: TravauxADecider | null = null): Ligne[] {
+  travaux: TravauxADecider | null = null, partants: readonly string[] = []): Ligne[] {
   const lignes: [number, number, Ligne][] = [];
   // Les demandes d'effacement (0144) : la direction seule décide et efface. Sans réponse à son échéance, juste après un
   // service grave ; sinon, la plus proche de son échéance d'abord.
@@ -404,8 +409,9 @@ export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role
     }
   }
   // Un client dont la sortie est ouverte (0131) ne reçoit plus les lignes de son échéance (la facturer, le relancer) :
-  // la ligne de sa sortie dit ce qui reste, et sa fiche ne propose pas de le facturer au moment où il part.
-  const sortants = new Set(role === 'direction' ? (argent?.sorties ?? []).filter((x) => !x.close && x.entreprise).map((x) => x.entreprise?.id) : []);
+  // la ligne de sa sortie dit ce qui reste, et sa fiche ne propose pas de le facturer au moment où il part. Le support, qui ne
+  // lit pas la sortie, ne le relance pas non plus (`partants` : qui s'en va, rien d'autre ; 0320).
+  const sortants = new Set([...partants, ...(role === 'direction' ? (argent?.sorties ?? []).filter((x) => !x.close && x.entreprise).map((x) => x.entreprise?.id) : [])]);
   if (clients) {
     for (const e of liste) {
       if (sortants.has(e.id)) continue;

@@ -2044,3 +2044,45 @@ vraie : peu de clients, deux cabinets de test, rien de désigné. Ce que ça a m
 
 Tests : `tests/console/essais-sans-facture-1390-471.test.ts`, `tests/web/console-designer-1390-471.test.ts`, `decider.test.ts`, `console-mesure.test.ts` ;
 preuves V124D et suivantes. La refonte (sept entrées, l'accueil par le travail, la fiche en une page) suit, par lots.
+
+## 1.390.473 — la refonte : le cadre et l'accueil (demande de Skander du 25/12/2026)
+
+*« Refaire la console, aussi le style : ça ne fait pas trop gestion de plateforme, et il manque mille contrôles, fonctions, gestes et du support. »* Douze
+dessins sont partis le 25/12 ; la refonte se fait par lots, une chose à la fois. Celui-ci pose le cadre de toutes les pages et l'accueil.
+
+**Le cadre** (`web/console/src/Cadre.tsx`, `adresses.ts`).
+- **Sept rubriques, et deux en bas** (Aujourd'hui, Clients, Support, Argent, Service, Versions et modules, Croissance ; Équipe et journal, Réglages). Les pages
+  d'une rubrique se déplient sous elle quand on y est. Un rôle n'y lit que ce qu'il ouvre : jamais un lien qui mène à un refus. Qui n'ouvre qu'une page
+  d'une rubrique y lit le nom de cette page (« Abonnements » pour le support). **Les anciennes adresses mènent où elles menaient**
+  (`tests/console/adresses-des-ecrans.test.ts`), celle d'une invitation comprise.
+- **La recherche d'un client est en haut de chaque page** ; Ctrl K y pose le curseur d'où qu'on soit. Un seul client répond : sa fiche s'ouvre.
+- **Le pouls du service, en haut de chaque page** (base 0318, `GET /console/pouls`) : les vingt-quatre dernières heures par demi-heure, l'état de maintenant, la
+  version. Une demi-heure sans relevé est creuse, jamais verte (C2). Les trois rôles le lisent, sans nom de client ni détail technique : le support sait
+  s'il se passe quelque chose avant de répondre ; il n'a pas de lien vers le Service, qui se refermerait sur lui.
+- Au téléphone et sur une tablette, le menu est refermé : les pages d'une rubrique restent en onglets sur l'écran. Ceux du Service viennent juste sous le titre,
+  avant la période que toutes ses pages n'ont pas : ils ne bougent plus d'une page à l'autre, et tiennent sur une rangée.
+
+**L'accueil** (`serveur/console/accueil.ts` range, `web/console/src/accueil.ts` écrit chaque ligne, `ecrans/Accueil.tsx`, `ecrans/AccueilCote.tsx`). La liste
+reste celle de `decider.ts` ; elle s'appelle désormais « Aujourd'hui ».
+- **Trois groupes** : « Maintenant » (quelqu'un ne peut pas travailler, ou attend trop), « Aujourd'hui » (l'échéance tombe dans les jours qui viennent, ou un
+  geste nous revient), « Cette semaine » (rien ne presse). Une ligne dit de qui on parle, une phrase, où elle en est, et **un seul geste** ; le bouton principal est
+  celui de la ligne où l'on est. Écrire au client et préparer sa facture s'ouvrent sur l'accueil, sans changer de page.
+- **Reporter** : demain, dans trois jours, lundi, ou un autre jour (trente au plus). Ce qui attend maintenant se reporte à demain au plus ; ce qui empêche
+  quelqu'un de travailler ne se reporte pas. Une ligne reportée quitte la liste de toute l'équipe et son compte, attend dans « Reportées », et revient seule : à
+  son jour, ou avant si elle s'aggrave.
+- **Confier** : à qui lit cette ligne sur son accueil, jamais à un autre. Une demande de support se confie par son suivi, et garde toujours quelqu'un. « À moi »
+  montre ce qui revient à chacun ; la direction voit qui fait quoi. Seul dans l'équipe, rien de tout ça ne se montre.
+- **Une ligne ne se coche pas** : elle disparaît quand ce dont elle parle est réglé.
+- Ce que l'équipe a dit d'une ligne vit dans `plateforme.console_tache` (base 0319), sous un repère qui ne porte jamais un nom ; chaque geste est au journal, sur la
+  fiche du client quand il en nomme un.
+- **À côté** : le mois (encaissé et coûts, les chiffres de Paiements ; sans coût noté, ce qui reste ne se dit pas), les clients par état, les arrivées de la semaine,
+  l'équipe, et ce que le serveur a fait seul depuis hier.
+- **Au clavier** : les flèches passent d'une ligne à l'autre, Entrée fait le geste, R reporte, C confie ; jamais pendant une saisie.
+
+Les corrections trouvées en chemin : un essai déjà fini n'est plus relancé par « ton essai touche à sa fin » ; la colonne de droite de Paiements ne pousse plus la page ; au
+téléphone, les onglets et les recherches se touchent sur 44 points ; « Dr Ines Hamdi » se dit « Ines ». Et **un client qui part n'est plus relancé par le support** : sa sortie se lit à
+la direction seule, si bien que le support voyait encore « abonnement fini, écrire » ; il apprend maintenant qui s'en va, et rien d'autre (base 0320).
+
+Tests : `tests/console/accueil.test.ts`, `taches.test.ts`, `adresses-des-ecrans.test.ts`, `tests/web/console-accueil-1390-473.test.ts` ; preuves V126I à V127Y.
+*Restent, par lots : la recherche qui propose pendant la frappe, la fiche d'un client en une page, le support, l'argent (les cabinets dans Abonnements et les prévisions),
+la liste des clients et ses gestes en nombre, les pannes et les versions, le téléphone, la croissance.*

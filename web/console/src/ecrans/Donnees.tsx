@@ -8,6 +8,7 @@
 // Un seul bouton principal : la décision la plus pressée (la direction), sinon l'effacement à faire, sinon « Noter ».
 import { useEffect, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
+import { poserAdresse } from '../adresses.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Bouton, Champ, Choix, Dialogue, Icone, maj, Pilules, Puce, toast, Vide, Zone, type TonPuce } from '../ui.tsx';
@@ -75,7 +76,7 @@ export function Donnees({ demande: visee }: { demande: string | null }) {
   useEffect(() => {
     if (!visee || !d) return;
     document.getElementById(`ef-${visee}`)?.scrollIntoView({ block: 'center' });
-    history.replaceState(null, '', '#/donnees');
+    poserAdresse('#/donnees');
   }, [visee, d]);
   const fait = () => { setGeste(null); relire(); };
 

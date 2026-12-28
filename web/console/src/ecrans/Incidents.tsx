@@ -8,6 +8,7 @@
 //   - un incident n'est vraiment fini que quand ses suites le sont : elles restent sous les yeux jusqu'à faites.
 import { useEffect, useRef, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
+import { poserAdresse } from '../adresses.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { entier, minutes, pourCent } from '../nombres.ts';
 import { heureDe, jourDe, jourMois, quand } from '../temps.ts';
@@ -1181,7 +1182,7 @@ export function Incidents({ ouvrir = null }: { ouvrir?: string | null }) {
     const f = aOuvrir.current;
     if (!d || !f) return;
     aOuvrir.current = null;
-    history.replaceState(null, '', '#/service/incidents');
+    poserAdresse('#/service/incidents');
     if (d.fichesConnues.includes(f)) setGeste({ sorte: 'ouvrir', fiche: f });
   }, [d]);
   return (

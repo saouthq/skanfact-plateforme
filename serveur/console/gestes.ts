@@ -22,6 +22,8 @@ export const LISTE_GESTES_CONSOLE: GesteConsole[] = [
   { code: 'console.session', roles: [D, S, T], ecrit: false },
   // L'accueil : le tableau du matin et « À décider », chacun selon son rôle (la technique n'y lit que le service).
   { code: 'console.accueil.voir', roles: [D, S, T], ecrit: false },
+  // Reporter ou confier une ligne de SON accueil (0319) : chacun sur ce qu'il y lit, au journal.
+  { code: 'console.taches.gerer', roles: [D, S, T], ecrit: true },
   { code: 'console.clients.voir', roles: [D, S], ecrit: false },
   { code: 'console.abonnement.prolonger', roles: [D, S], ecrit: true },
   // Offrir un mois (0113) : le support aussi, un par entreprise sur douze mois ; il va sur la prochaine facture.

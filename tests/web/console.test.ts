@@ -2,13 +2,13 @@
 // parcours vérifie, écran ET serveur :
 //   - l'entrée en deux étapes, le mot de passe puis le code du téléphone ; un membre sans code en place est refusé avec
 //     la raison, sans qu'aucun champ ne soit montré faux (son mot de passe était bon) ;
-//   - l'accueil : « À décider » le plus urgent en haut (le problème grave du service), ses filtres ; chaque chiffre du
+//   - l'accueil : le plus urgent en haut (le problème grave du service), ses filtres ; chaque chiffre du
 //     tableau du matin ouvre la liste qu'il compte, du même nombre — les inscriptions de la semaine comprises, avec un
 //     filtre qui se voit et se retire ;
 //   - la fiche d'un client : « Prolonger l'essai », l'aperçu calculé au serveur, un motif exigé, puis l'essai prolongé
 //     dans la base, son histoire (le motif, l'auteur) et sa ligne au journal ;
 //   - le support : de 7 à 30 jours ; hors des bornes, l'aperçu le dit À SA PLACE (le motif ne bouge pas sous la souris),
-//     un clic à côté ne ferme pas la fenêtre ; après son geste, la pastille de « À décider » se recompte, et le menu des
+//     un clic à côté ne ferme pas la fenêtre ; après son geste, la pastille d'« Aujourd'hui » se recompte, et le menu des
 //     gestes, vide, n'est plus le bouton principal ;
 //   - la technique : l'accueil et le service seulement ; « Clients » lui dit que ce n'est pas son rôle ;
 //   - les abonnements : chaque carte ouvre la liste qu'elle compte, du même nombre (C3) ;
@@ -242,34 +242,36 @@ describe('la console de l\'équipe, à la souris', () => {
     await p.getByLabel('Le code', { exact: true }).fill(code(direction));
     await cliquer(p.getByRole('button', { name: 'Ouvrir la console', exact: true }));
     await expect.poll(() => p.locator('h1').first().innerText(), { timeout: 15_000 }).toBe(`Bonjour ${direction.prenom}`);
-    expect(net(await p.locator('.c-trace').innerText())).toBe('Chaque geste est tracé, à ton nom.');
+    await expect.poll(() => p.locator('.c-trace').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('Chaque geste est tracé, à ton nom.');
     await fermer(p);
   }, 60_000);
 
   it('l\'accueil : le plus urgent en haut, ses filtres, et chaque chiffre ouvre la liste qu\'il compte', async () => {
     // Les relances parties pour d'autres essais, à l'heure de maintenant (tests/abonnement/abonnement.test.ts), ne sont pas
-    // celles de cet accueil : la colonne doit pouvoir dire qu'aucune n'est partie (vu le 19/10/2026, selon l'ordre des essais).
+    // celles de cet accueil (vu le 19/10/2026, selon l'ordre des essais).
     await admin.query('delete from plateforme.relance_abonnement where partie_le >= now() - interval \'2 days\'');
     const p = await ouvrir(await jetonConsole(direction), '#/');
     const decider = p.locator('.c-decider .c-ligne-decision');
     await expect.poll(() => decider.count(), { timeout: 15_000 }).toBeGreaterThan(1);
-    // Le problème grave du service passe en tête, marqué urgent.
+    // Le problème grave du service passe en tête, dans « Maintenant », avec le seul bouton principal de la liste.
     expect(net(await decider.first().innerText())).toContain('La copie hors machine de cette nuit n\'est pas arrivée');
-    expect(net(await decider.first().locator('.c-puce').first().innerText())).toBe('Urgent');
-    // À côté, les relances que le serveur a envoyées seul depuis hier (ici aucune) : la colonne le dit.
-    await expect.poll(() => p.locator('.c-relances').innerText().then(net).catch(() => '')).toContain('Les relances parties depuis hier');
-    expect(net(await p.locator('.c-relances').innerText())).toContain('Aucune relance n\'est partie depuis hier');
+    expect(net(await p.locator('.c-au-groupe').first().locator('h2').innerText())).toMatch(/^Maintenant \d+$/);
+    expect(net(await decider.first().locator('.c-au-ou-mal').innerText())).toMatch(/^Depuis /);
+    expect(await p.locator('.c-au-fil .c-btn-principal').count()).toBe(1);
+    expect(await decider.first().locator('.c-btn-principal').count()).toBe(1);
+    // À côté, ce que le serveur a fait seul depuis hier : aucune relance ici.
+    expect(net(await p.locator('section[aria-labelledby="cote-seul"]').innerText())).not.toContain('Relance à');
     // Le filtre « Clients » ne garde que les clients.
     await cliquer(p.locator('.c-decider .c-pilule', { hasText: 'Clients' }));
-    await expect.poll(async () => (await decider.allInnerTexts()).some((t) => t.includes('La copie hors machine'))).toBe(false);
-    // Un chiffre du tableau, et la liste qu'il ouvre : le même nombre.
+    await expect.poll(async () => (await decider.allInnerTexts()).some((x) => x.includes('La copie hors machine'))).toBe(false);
+    // Un chiffre d'à côté, et la liste qu'il ouvre : le même nombre.
     const totalDe = totalClients;
-    for (const [tuile, adresse] of [['En lecture seule', 'etat=lecture_seule'], ['Inscriptions', 'nouvelles=1']] as const) {
+    for (const [mot, adresse] of [['Lecture seule', 'etat=lecture_seule'], ['cette semaine', 'nouvelles=1']] as const) {
       await p.goto(`${serveur.adresse}/console/#/`);
-      const t = p.locator('a.c-tuile', { hasText: tuile });
-      await expect.poll(() => t.count(), { timeout: 15_000 }).toBe(1);
-      const valeur = Number(await t.locator('.c-tuile-valeur').innerText());
-      await cliquer(t);
+      const lien = p.locator('section[aria-labelledby="cote-clients"] a', { hasText: mot });
+      await expect.poll(() => lien.count(), { timeout: 15_000 }).toBe(1);
+      const valeur = Number(/\d+/.exec(net(await lien.innerText()))?.[0]);
+      await cliquer(lien);
       await expect.poll(() => p.evaluate(() => location.hash)).toContain(adresse);
       await expect.poll(() => totalDe(p).catch(() => NaN), { timeout: 15_000 }).toBe(valeur);
     }
@@ -314,7 +316,7 @@ describe('la console de l\'équipe, à la souris', () => {
     // en lecture seule n'a plus d'échéance : la colonne État dit depuis quand, et la date n'est écrite qu'une fois.
     // (La base des tests est commune : chaque ligne se trouve par la recherche, jamais par son rang.)
     const ligne = async (nom: string) => {
-      await p.getByRole('searchbox').fill(nom);
+      await p.locator('.c-liste-outils').getByRole('searchbox').fill(nom);
       const l = p.locator('.c-table-clients tbody tr', { hasText: nom });
       await expect.poll(() => p.locator('.c-table-clients tbody tr').count().then(async (n) => n === 1 && await l.count() === 1), { timeout: 15_000 }).toBe(true);
       return l;
@@ -331,7 +333,7 @@ describe('la console de l\'équipe, à la souris', () => {
     expect(net(await pharmacie.innerText()).split(jourCourt(plusJours(aujourdhui, -1))).length).toBe(2);
     const quincaillerie = await ligne('Quincaillerie de la Console');
     expect(net(await quincaillerie.innerText()).split(jourCourt(plusJours(aujourdhui, 2))).length).toBe(2);
-    await p.getByRole('searchbox').fill('');
+    await p.locator('.c-liste-outils').getByRole('searchbox').fill('');
     // Le tri par échéance : la plus proche d'abord, et l'adresse le garde.
     await p.locator('.c-tri select').selectOption('echeance');
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/clients?tri=echeance');
@@ -348,7 +350,7 @@ describe('la console de l\'équipe, à la souris', () => {
       await expect.poll(() => carte.getAttribute('aria-pressed'), { timeout: 15_000 }).toBe('true');
       await expect.poll(() => carte.locator('.c-vue-n').innerText().then(Number), { timeout: 15_000 }).toBeGreaterThan(0);
       await expect.poll(() => totalClients(p).catch(() => Number.NaN), { timeout: 15_000 }).toBe(Number(await carte.locator('.c-vue-n').innerText()));
-      await p.getByRole('searchbox').fill('Clinique Abonnée');
+      await p.locator('.c-liste-outils').getByRole('searchbox').fill('Clinique Abonnée');
       const l = p.locator('.c-table-clients tbody tr', { hasText: 'Clinique Abonnée' });
       await expect.poll(() => p.locator('.c-table-clients tbody tr').count().then(async (n) => n === 1 && await l.count() === 1), { timeout: 15_000 }).toBe(true);
       expect((await p.locator('.c-table-clients thead').innerText()).toLocaleLowerCase('fr')).toContain('ses signes de départ');
@@ -503,15 +505,17 @@ describe('la console de l\'équipe, à la souris', () => {
 
   it('le support : de 7 à 30 jours, dit à sa place ; un clic à côté ne ferme pas la fenêtre ; la pastille se recompte', async () => {
     const p = await ouvrir(await jetonConsole(support), `#/clients/${essaiSupport}`);
-    // Le support ne voit que ses écrans : « À décider », « Clients », « Abonnements », et le journal de ses propres gestes
-    // (0114), et « Équipe », qui lui ouvre son propre compte (1.24.0, C40) ; pas le service.
-    expect((await p.locator('.c-nav a').allInnerTexts()).map(net)).toEqual(expect.arrayContaining(['Clients', 'Abonnements', 'Journal', 'Ton compte']));
+    // Le support ne voit que ses écrans : « Aujourd'hui », les clients (dépliés ici : on est chez l'un d'eux), le support, les
+    // abonnements, et « Équipe et journal », où il lit son compte (1.24.0, C40) et ses propres gestes (0114) ; pas le service.
+    expect((await p.locator('.c-nav a').allInnerTexts()).map(net)).toEqual(expect.arrayContaining(['Clients', 'Tous les clients', 'Cabinets', 'Abonnements', 'Équipe et journal']));
     expect((await p.locator('.c-nav a').allInnerTexts()).map(net).some((t) => /Service/.test(t))).toBe(false);
-    // La pastille d'« À décider » : la barre en porte une seconde (le Support) dès qu'une demande attend — les tests d'avant
+    // La pastille d'« Aujourd'hui » : le menu en porte une seconde (le Support) dès qu'une demande attend — les tests d'avant
     // en laissent dans la même base.
-    const pastille = p.locator('.c-nav a').filter({ hasText: 'À décider' }).locator('.c-nav-compte');
-    await expect.poll(() => pastille.innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/^\d+$/);
-    const avant = Number(await pastille.innerText());
+    const pastille = p.locator('.c-nav a').filter({ hasText: 'Aujourd\'hui' }).locator('.c-nav-compte');
+    // Son nombre, puis la phrase qui le dit aux lecteurs d'écran (1.390.473).
+    const comptees = () => pastille.innerText().then((t) => Number(/^\d+/.exec(t)?.[0] ?? 0)).catch(() => 0);
+    await expect.poll(comptees, { timeout: 15_000 }).toBeGreaterThan(0);
+    const avant = await comptees();
     // Ce qui attend pour ce client : la ligne d'« À décider » qui le nomme, sans son nom (c'est sa fiche), avec le geste
     // qui y répond en vert — le seul vert de la fiche ; le menu des gestes ne l'est jamais.
     const attend = p.locator('.c-fiche-attend li');
@@ -544,7 +548,7 @@ describe('la console de l\'équipe, à la souris', () => {
     await cliquer(fenetre.locator('.c-dialogue-pied .c-btn-principal'));
     await expect.poll(() => fenetre.count(), { timeout: 10_000 }).toBe(0);
     // L'essai sans usage de la semaine n'est plus à décider : la pastille se recompte, et la fiche ne le dit plus.
-    await expect.poll(() => pastille.innerText().then(Number).catch(() => 0), { timeout: 15_000 }).toBe(avant - 1);
+    await expect.poll(comptees, { timeout: 15_000 }).toBe(avant - 1);
     await expect.poll(() => p.locator('.c-fiche-attend').count(), { timeout: 10_000 }).toBe(0);
     // Un second « prolonger » n'est plus permis au support : le menu le dit, et n'est plus le bouton principal.
     await expect.poll(() => p.locator('.c-menu > button').getAttribute('class'), { timeout: 10_000 }).not.toContain('c-btn-principal');
@@ -673,35 +677,67 @@ describe('la console de l\'équipe, à la souris', () => {
     expect(net(await p.locator('.c-sv-direct-texte').innerText())).toMatch(/^En pause · relu à \d\d:\d\d$/);
     await cliquer(p.getByRole('button', { name: 'Reprendre', exact: true }));
     expect(net(await p.locator('.c-sv-direct-texte').innerText())).toMatch(/^En direct · /);
-    // La recherche des clients ne vit qu'en tête de l'accueil ; Ctrl K y mène de partout.
-    expect(await p.locator('.c-haut').count()).toBe(0);
+    // (1.390.473) La recherche des clients est en haut de chaque page ; Ctrl K y pose le curseur, d'où qu'on soit.
+    expect(await p.locator('.c-haut').count()).toBe(1);
     await p.keyboard.press('Control+k');
-    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/clients');
-    await expect.poll(() => p.evaluate(() => document.activeElement?.matches('.c-liste-outils input[type="search"]') ?? false)).toBe(true);
+    await expect.poll(() => p.evaluate(() => document.activeElement?.matches('.c-haut input[type="search"]') ?? false)).toBe(true);
     await fermer(p);
   }, 90_000);
 
-  it('les onglets du service ne bougent pas : ni d\'une vue à l\'autre, ni pendant qu\'une vue se lit', async () => {
+  // (1.390.473) Les vues du service sont dépliées dans le menu, sous leur rubrique : c'est lui qui ne doit pas bouger.
+  it('les vues du service ne bougent pas dans le menu : ni d\'une vue à l\'autre, ni pendant qu\'une vue se lit', async () => {
     const p = await ouvrir(await jetonConsole(direction), '#/service');
-    const onglets = p.locator('.c-sv-onglets a');
-    // L'onglet des alertes porte son compte (les deux alertes ouvertes de la veille) : c'est lui qui faisait glisser les
-    // suivants ; et la vue d'ensemble a sa période en face du titre, que les autres vues n'ont pas.
-    await expect.poll(() => p.locator('.c-sv-onglets .c-onglet-n').count(), { timeout: 15_000 }).toBe(1);
-    expect(await p.locator('.c-sv-periodes').count()).toBe(1);
-    const place = () => p.evaluate(() => [...document.querySelectorAll('.c-sv-onglets a')]
-      .map((a) => { const r = a.getBoundingClientRect(); return `${Math.round(r.left)}:${Math.round(r.top * 10) / 10}`; }).join(' '));
+    const vues = p.locator('.c-lieux a');
+    // Le compte des alertes ouvertes se lit sur sa rubrique ; la rangée d'onglets, elle, ne sert plus qu'au téléphone.
+    await expect.poll(() => p.locator('.c-nav-compte-grave').count(), { timeout: 15_000 }).toBe(1);
+    expect(await p.locator('.c-sv-onglets').isVisible()).toBe(false);
+    const place = () => p.evaluate(() => [...document.querySelectorAll('.c-lieux a')]
+      .map((x) => { const q = x.getBoundingClientRect(); return `${Math.round(q.left)}:${Math.round(q.top * 10) / 10}`; }).join(' '));
     const depart = await place();
-    expect(await onglets.count()).toBe(8);
-    // Chaque vue se lit lentement : la barre se mesure pendant la lecture, puis une fois la vue lue.
-    await p.route('**/v1/console/service**', async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
-    for (let i = 1; i < 8; i++) {
-      const lue = p.waitForResponse((r) => r.url().includes('/v1/console/service'));
+    expect(await vues.count()).toBe(7);
+    // Chaque vue se lit lentement : le menu se mesure pendant la lecture, puis une fois la vue lue.
+    await p.route('**/v1/console/service**', async (x) => { await new Promise((ok) => setTimeout(ok, 700)); await x.continue(); });
+    for (let i = 1; i < 7; i++) {
+      const lue = p.waitForResponse((x) => x.url().includes('/v1/console/service'));
+      await cliquer(vues.nth(i));
+      await expect.poll(() => vues.nth(i).getAttribute('aria-current')).toBe('page');
+      expect(await place(), `pendant la lecture de la vue ${i + 1}`).toBe(depart);
+      await lue;
+      await p.waitForTimeout(300);
+      expect(await place(), `la vue ${i + 1}, lue`).toBe(depart);
+    }
+    expect(erreurs).toEqual([]);
+    await fermer(p);
+  }, 90_000);
+
+  // (1.390.473) Sur une tablette et au téléphone, le menu est refermé : les vues restent en onglets, sous le titre, et ne
+  // bougent pas davantage. Seul leur défilement change : la vue ouverte s'y amène.
+  it.each([820, 390])('les vues du service en onglets, à %i points, ne bougent pas : ni d\'une vue à l\'autre, ni pendant qu\'une vue se lit', async (largeur) => {
+    const p = await ouvrir(await jetonConsole(direction), '#/service', { largeur });
+    const onglets = p.locator('.c-sv-onglets a');
+    // Le compte des alertes ouvertes est sur son onglet : c'est lui qui pousserait ses voisins s'il s'effaçait.
+    await expect.poll(() => p.locator('.c-sv-onglets .c-onglet-n').count(), { timeout: 15_000 }).toBe(1);
+    expect(await p.locator('.c-sv-onglets').isVisible()).toBe(true);
+    const place = () => p.evaluate(() => { const r = document.querySelector('.c-sv-onglets'); return [...document.querySelectorAll('.c-sv-onglets a')]
+      .map((x) => { const q = x.getBoundingClientRect(); return `${Math.round(q.left + (r?.scrollLeft ?? 0))}:${Math.round((q.top + scrollY) * 10) / 10}`; }).join(' '); });
+    const depart = await place(), combien = await onglets.count();
+    expect(combien).toBe(8);
+    // Une seule rangée ; sur la tablette, elle se lit en entier sans défiler.
+    expect(new Set(depart.split(' ').map((x) => x.split(':')[1])).size).toBe(1);
+    if (largeur === 820) expect(await p.locator('.c-sv-onglets').evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(0);
+    // C'est la rangée qui défile, jamais la page.
+    const deborde = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(await deborde()).toBeLessThanOrEqual(0);
+    await p.route('**/v1/console/service**', async (x) => { await new Promise((ok) => setTimeout(ok, 700)); await x.continue(); });
+    for (let i = 1; i < combien; i++) {
+      const lue = p.waitForResponse((x) => x.url().includes('/v1/console/service'));
       await cliquer(onglets.nth(i));
       await expect.poll(() => onglets.nth(i).getAttribute('aria-current')).toBe('page');
       expect(await place(), `pendant la lecture de l'onglet ${i + 1}`).toBe(depart);
       await lue;
       await p.waitForTimeout(300);
       expect(await place(), `l'onglet ${i + 1}, lu`).toBe(depart);
+      expect(await deborde(), `la page de l'onglet ${i + 1}`).toBeLessThanOrEqual(0);
     }
     expect(erreurs).toEqual([]);
     await fermer(p);
@@ -741,7 +777,7 @@ describe('la console de l\'équipe, à la souris', () => {
     const p = await ouvrir(await jetonConsole(support), '#/cabinets');
     await expect.poll(() => p.evaluate(() => location.hash), { timeout: 15_000 }).toBe('#/clients?type=cabinets');
     const lignes = p.locator('.c-table-clients tbody tr');
-    await p.getByRole('searchbox').fill(cabinet.nom);
+    await p.locator('.c-liste-outils').getByRole('searchbox').fill(cabinet.nom);
     await expect.poll(() => lignes.count().then(async (n) => n === 1 && net(await lignes.first().innerText()).includes(cabinet.nom)), { timeout: 15_000 }).toBe(true);
     // Ses dossiers comptés comme sa fiche les compte : un client abonné, un dossier qu'il tient ; deux personnes.
     expect(net(await lignes.first().locator('.c-cl-abo').innerText())).toBe('Cabinet, gratuit un client abonné · un dossier tenu');

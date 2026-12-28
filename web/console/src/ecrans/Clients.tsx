@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { CATEGORIES, puceDe, type Categorie, type Etat, type Faits, type Offre, type Periodicite } from '../abonnement.ts';
+import { poserAdresse } from '../adresses.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { montant } from '../argent.ts';
 import { deMois, heureDe, jourCourt, jourDe, jourMois, joursEntre } from '../temps.ts';
@@ -471,8 +472,8 @@ function LigneDeLaListe({ o, aujourdhui, role, reserve, arrivees, risques, faire
   );
 }
 
-export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDemande, vue: vueDemandee, tri: triDemande, type: typeDemande, offre: offreDemandee, cabinet: cabinetDemande }:
-  { etat: string | null; q: string; nouvelles: boolean; vue: string | null; tri: string | null; type: string | null; offre: string | null; cabinet: string | null }) {
+export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDemande, vue: vueDemandee, tri: triDemande, type: typeDemande, offre: offreDemandee, cabinet: cabinetDemande, tour }:
+  { etat: string | null; q: string; nouvelles: boolean; vue: string | null; tri: string | null; type: string | null; offre: string | null; cabinet: string | null; tour: number }) {
   const { moi } = useConsole();
   const [q, setQ] = useState(qDemande);
   const [qLue, setQLue] = useState(qDemande);
@@ -496,24 +497,14 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
   const [test, setTest] = useState<{ client: ARanger; remettre: boolean } | null>(null);
   const [voirTests, setVoirTests] = useState(false);
 
-  // Une recherche lancée d'ailleurs (la barre du haut, un chiffre du tableau du matin) remplace celle-ci.
+  // Une recherche lancée d'ailleurs (la barre du haut, un chiffre du tableau du matin) remplace celle-ci ; et l'entrée
+  // « Clients » du menu remet la liste entière, même quand on y est (1.383.3, CONSOLE-17) : chaque arrivée compte (`tour`).
   useEffect(() => {
     setQ(qDemande); setQLue(qDemande); setDebut(0); setNouvelles(nouvellesDemande);
     setEtat(CATEGORIES.includes(etatDemande as Categorie) ? etatDemande as Categorie : null);
     setVue(vueDe(vueDemandee)); setTri(triDe(triDemande));
     setType(typeDe(typeDemande)); setOffre(offreDe(offreDemandee)); setCabinet(cabinetDemande || null);
-  }, [qDemande, etatDemande, nouvellesDemande, vueDemandee, triDemande, typeDemande, offreDemandee, cabinetDemande]);
-  // (1.383.3, CONSOLE-17) l'entrée « Clients » du menu remet la liste entière : l'adresse suivait la frappe sans prévenir le
-  // routeur (replaceState), donc le clic sur le menu ne changeait rien à ses yeux et la recherche restait.
-  useEffect(() => {
-    const remettre = (e: HashChangeEvent) => {
-      // L'adresse d'ARRIVÉE, et encore là : une fenêtre qui retient la page a déjà remis l'ancienne.
-      if (!e.newURL.endsWith('#/clients') || location.hash !== '#/clients') return;
-      setQ(''); setQLue(''); setDebut(0); setNouvelles(false); setEtat(null); setVue('tout'); setTri('urgence'); setType(null); setOffre(null); setCabinet(null);
-    };
-    window.addEventListener('hashchange', remettre);
-    return () => window.removeEventListener('hashchange', remettre);
-  }, []);
+  }, [qDemande, etatDemande, nouvellesDemande, vueDemandee, triDemande, typeDemande, offreDemandee, cabinetDemande, tour]);
   // La frappe se lit après un temps de pause, et l'adresse suit (elle se recopie, elle se garde en favori).
   useEffect(() => {
     const t = setTimeout(() => { if (q.trim() !== qLue) { setQLue(q.trim()); setDebut(0); } }, 300);
@@ -523,7 +514,7 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
   const selection: Record<string, string> = Object.fromEntries(([['nouvelles', nouvelles ? '1' : ''], ['vue', vue !== 'tout' ? vue : ''], ['etat', etat ?? ''],
     ['q', qLue], ['type', type ?? ''], ['offre', offre ?? ''], ['cabinet', cabinet ?? ''], ['tri', tri !== 'urgence' ? tri : '']] as [string, string][]).filter(([, v]) => v !== ''));
   const cleSelection = new URLSearchParams(selection).toString();
-  useEffect(() => { history.replaceState(null, '', `#/clients${cleSelection ? `?${cleSelection}` : ''}`); }, [cleSelection]);
+  useEffect(() => { poserAdresse(`#/clients${cleSelection ? `?${cleSelection}` : ''}`); }, [cleSelection]);
 
   const p = new URLSearchParams({ limite: String(taille), debut: String(debut), ...selection });
   const [l, relire] = useLecture<Liste>(`/console/entreprises?${p.toString()}`, 'clients');
@@ -571,13 +562,14 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
       {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
       <div className="c-vues c-vues-8" role="group" aria-label={titre('console.ecran.clients.vues')}>
         {VUES.map((v) => (
-          <button key={v} type="button" className="c-vue" aria-pressed={vue === v} onClick={() => choisirVue(v)}>
+          <button key={v} type="button" className="c-vue" aria-pressed={vue === v} onClick={() => choisirVue(v)} title={maj(dire(`console.ecran.clients.vue.${nomDeVue(v)}_sous`))}>
             <span className="c-vue-titre"><span>{titre(`console.ecran.clients.vue.${nomDeVue(v)}`)}</span><span className={`c-pilule-point c-point-v-${v}`} aria-hidden="true" /></span>
             <span className="c-vue-n">{lu ? lu.vues[v] : '·'}</span>
             <span className="c-vue-sous">{maj(dire(`console.ecran.clients.vue.${nomDeVue(v)}_sous`))}</span>
           </button>
         ))}
       </div>
+      <p className="c-vues-dit">{maj(dire(`console.ecran.clients.vue.${nomDeVue(vue)}_sous`))}</p>
       <section className="c-carte c-liste-carte" aria-label={titre('console.ecran.clients.titre')}>
         <div className="c-liste-outils">
           {nouvelles ? (
@@ -684,7 +676,7 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
                   <tbody>
                     {lu.lignes.map((o) => <LigneDeLaListe key={o.id} o={o} aujourdhui={aujourdhui} role={moi.role} reserve={reserve} arrivees={vue === 'arrivees'} risques={vue === 'a_risque'}
                       faireDuMenu={(x) => ({ geste: (g) => setGeste({ id: x.id, geste: g }), acces: () => setAcces({ id: x.id, nom: x.raisonSociale }),
-                        appel: () => setAppel({ id: x.id, nom: x.raisonSociale }), test: () => setTest({ client: { id: x.id, nom: x.raisonSociale, sorte: 'entreprise', pieces: x.pieces }, remettre: false }), ecrire: () => setEcrire({ client: { id: x.id, nom: x.raisonSociale }, contexte: contexteDe(x.etat.etat, x.etat.etat === 'lecture_seule' ? x.etat.raison : undefined) }) })}
+                        appel: () => setAppel({ id: x.id, nom: x.raisonSociale }), test: () => setTest({ client: { id: x.id, nom: x.raisonSociale, sorte: 'entreprise', pieces: x.pieces }, remettre: false }), ecrire: () => setEcrire({ client: { id: x.id, nom: x.raisonSociale }, contexte: contexteDe(x.etat) }) })}
                       rangerCabinet={(c) => setTest({ client: c, remettre: false })} />)}
                   </tbody>
                 </table>

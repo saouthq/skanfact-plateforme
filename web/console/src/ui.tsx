@@ -2,7 +2,8 @@
 // passager. Dessinés pour la console seulement (console.css) : l'application garde les siens.
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ToucheReact, type MouseEvent as SourisReact, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { dire, phrase, titre } from './langue.ts';
+import { dire, maj, phrase, titre } from './langue.ts';
+import type { NomIcone } from './types.ts';
 
 // ── Les dessins (24 × 24, un trait) ─────────────────────────────────────────────────────────────────────────────────
 const DESSINS = {
@@ -32,6 +33,7 @@ const DESSINS = {
   croix: <path d="M6 6l12 12M18 6L6 18" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   courriel: <><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="M3.5 7l8.5 6 8.5-6" /></>,
+  horloge: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   sablier: <path d="M7 3h10M7 21h10M8 3c0 4 4 5.5 4 9s-4 5-4 9M16 3c0 4-4 5.5-4 9s4 5 4 9" />,
   serveur: <><rect x="3.5" y="4" width="17" height="7" rx="1.5" /><rect x="3.5" y="13" width="17" height="7" rx="1.5" /><path d="M7 7.5h.01M7 16.5h.01" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
@@ -50,8 +52,12 @@ const DESSINS = {
   points: <><circle cx="5.5" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="18.5" cy="12" r="1.4" fill="currentColor" /></>,
   reglages: <path d="M20 6h-7M9 6H4M20 12h-9M7 12H4M20 18h-5M11 18H4M13 4v4M7 10v4M15 16v4" />,
   mesure: <path d="M4 20h16M6 20v-6M11 20V6M16 20v-9" />,
-} as const;
-export type NomIcone = keyof typeof DESSINS;
+  bulle: <path d="M4.5 5h15a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H11l-4.5 4v-4h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />,
+  argent: <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6.5 9.5v.01M17.5 14.5v.01" /></>,
+  couches: <><path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8z" /><path d="M3.5 12l8.5 4.5 8.5-4.5" /><path d="M3.5 16l8.5 4.5 8.5-4.5" /></>,
+  croissance: <><path d="M4 16.5l5-5 3.5 3.5L20 7.5" /><path d="M15 7.5h5v5" /><path d="M4 20.5h16" /></>,
+} as const satisfies Record<NomIcone, ReactNode>;
+export type { NomIcone };
 
 export function Icone({ nom, taille = 18 }: { nom: NomIcone; taille?: number }) {
   return (
@@ -122,9 +128,11 @@ export const parcourirMenu = {
 // que ce rôle ne peut pas faire ici et qui le fait.
 // `donnee` : la phrase sous le nom est une donnée (un nom, une adresse), à masquer sur une capture comme les autres.
 // `section` : le nom d'une société, dit une fois en tête de ses gestes (le menu d'un groupe).
-export type ActionLigne = { icone?: NomIcone; titre: string; sous?: string; faire: () => void; danger?: boolean; trait?: boolean; donnee?: boolean; section?: string };
+// `donnee` : sa seconde ligne est une donnée ; `nomPropre` : son titre en est une (une personne à qui confier).
+export type ActionLigne = { icone?: NomIcone; titre: string; sous?: string; faire: () => void; danger?: boolean; trait?: boolean; donnee?: boolean; nomPropre?: boolean; section?: string };
 // `libelle` : un bouton nommé (« Gestes ▾ », en tête d'une fiche) au lieu des trois points d'une ligne.
-export function MenuLigne({ etiquette, actions, note, libelle }: { etiquette: string; actions: ActionLigne[]; note?: string | null; libelle?: string }) {
+// `bouton` : le menu s'ouvre derrière autre chose que « … » (l'horloge qui reporte, le visage à qui confier) ; `bulle` le nomme au survol.
+export function MenuLigne({ etiquette, actions, note, libelle, bouton, classe, bulle }: { etiquette: string; actions: ActionLigne[]; note?: string | null; libelle?: string; bouton?: ReactNode; classe?: string; bulle?: string }) {
   const [ouvert, setOuvert] = useState(false);
   // Le menu se pose sur la FENÊTRE (position fixe), jamais dans le tableau : la carte d'une liste coupe ce qui la dépasse,
   // et un menu ouvert vers le haut sur la deuxième ligne n'y montrait que sa moitié. Dessous s'il tient, sinon dessus,
@@ -182,8 +190,8 @@ export function MenuLigne({ etiquette, actions, note, libelle }: { etiquette: st
           {libelle}<Icone nom="bas" taille={17} />
         </button>
       ) : (
-        <button type="button" className="c-menu-btn" aria-expanded={ouvert} aria-label={etiquette} onClick={() => setOuvert(!ouvert)}>
-          <Icone nom="points" taille={20} />
+        <button type="button" className={classe ?? 'c-menu-btn'} aria-expanded={ouvert} aria-label={etiquette} onClick={() => setOuvert(!ouvert)} {...(bulle ? { title: bulle } : {})}>
+          {bouton ?? <Icone nom="points" taille={20} />}
         </button>
       )}
       {ouvert ? (
@@ -194,7 +202,7 @@ export function MenuLigne({ etiquette, actions, note, libelle }: { etiquette: st
               {a.section && a.section !== actions[i - 1]?.section ? <p className={`c-menu-section${i > 0 ? ' c-menu-trait' : ''}`} data-donnee>{a.section}</p> : null}
               <button type="button" className={[a.danger ? 'c-menu-danger' : '', a.trait ? 'c-menu-trait' : ''].filter(Boolean).join(' ') || undefined}
                 onClick={() => { setOuvert(false); a.faire(); }}>
-                {a.icone ? <Icone nom={a.icone} /> : null}<span className="c-menu-action"><b>{a.titre}</b>{a.sous ? <span {...(a.donnee ? { 'data-donnee': true } : {})}>{a.sous}</span> : null}</span>
+                {a.icone ? <Icone nom={a.icone} /> : null}<span className="c-menu-action"><b {...(a.nomPropre ? { 'data-donnee': true } : {})}>{a.titre}</b>{a.sous ? <span {...(a.donnee ? { 'data-donnee': true } : {})}>{a.sous}</span> : null}</span>
               </button>
             </Fragment>
           ))}
@@ -205,12 +213,7 @@ export function MenuLigne({ etiquette, actions, note, libelle }: { etiquette: st
   );
 }
 
-// Une majuscule en tête (un morceau de texte posé seul : une cellule, une puce). Un texte qui commence par un nombre la
-// garde en minuscule : « 6 pièces », jamais « 6 Pièces ».
-export const maj = (s: string) => {
-  const i = s.search(/[\p{L}\p{N}]/u);
-  return i < 0 || !/\p{L}/u.test(s.charAt(i)) ? s : s.slice(0, i) + s.charAt(i).toUpperCase() + s.slice(i + 1);
-};
+export { maj };
 
 // ── Une puce d'état (un point de couleur, un mot) ───────────────────────────────────────────────────────────────────
 export type TonPuce = 'essai' | 'actif' | 'en_retard' | 'lecture_seule' | 'hors' | 'urgent' | 'aujourdhui' | 'semaine' | 'a_regarder' | 'direction' | 'support' | 'technique';

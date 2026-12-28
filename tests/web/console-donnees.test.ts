@@ -93,7 +93,8 @@ describe('les données personnelles, à la souris', () => {
 
   it('la barre y mène ; vide, « Noter une demande… » est le seul bouton principal ; un motif court se refuse et montre son champ', async () => {
     const p = await ouvrir(jD, { hash: '#/' });
-    await cliquer(p.locator('.c-nav a[href="#/donnees"]'));
+    await cliquer(p.locator('.c-nav a[href="#/clients"]').first());
+    await cliquer(p.locator('.c-lieux a[href="#/donnees"]'));
     await p.locator('#ef-garde').waitFor({ timeout: 20_000 });
     expect(net(await p.locator('h1').innerText())).toBe('Données personnelles');
     expect(net(await p.locator('section[aria-labelledby="ef-ouvertes"]').innerText())).toMatch(/Aucune demande en cours/);

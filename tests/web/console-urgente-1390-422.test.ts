@@ -97,8 +97,8 @@ describe('une demande urgente se voit tout de suite, et la nuit montrée est la 
     await p.reload();
     await expect.poll(() => ligne.count(), { timeout: 20_000 }).toBe(1);
     const dit = net(await ligne.innerText());
-    expect(dit).toContain(`Superette Essai ${suffixe} a une demande urgente`);
-    expect(dit).toMatch(/Urgent/);
+    expect(dit).toContain(`Superette Essai ${suffixe}`);
+    expect(net(await ligne.locator('.c-au-ou-mal').innerText())).toBe('Urgente');
     expect(dit).toMatch(/La caisse ne démarre plus/);
     expect(dit).not.toMatch(/0 h/);
     await p.screenshot({ path: path.join(PHOTOS, 'console-urgente-1-accueil.png') });
@@ -120,9 +120,9 @@ describe('une demande urgente se voit tout de suite, et la nuit montrée est la 
     const echeance = String((await admin.query('select essai_jusqu_au::text j from plateforme.abonnement where entreprise = $1', [ent])).rows[0].j);
     await admin.query('insert into plateforme.relance_abonnement (entreprise, echeance, rang, partie_le) values ($1, $2::date, $3, now()), ($1, $2::date, $4, now()) on conflict do nothing', [ent, echeance, 'j3', 'j1']);
     const p = await ouvrir(jS);
-    const relances = p.locator('.c-relances-liste li').filter({ hasText: `Superette Essai ${suffixe}` });
+    const relances = p.locator('.c-au-seul li a').filter({ hasText: `Superette Essai ${suffixe}` });
     await expect.poll(() => relances.count(), { timeout: 20_000 }).toBe(2);
-    const dit = net((await relances.allInnerTexts()).join(' '));
+    const dit = net((await relances.evaluateAll((l) => l.map((x) => x.getAttribute('title')))).join(' '));
     expect(dit).toContain('La relance à 3 jours');
     expect(dit).toContain('La relance de la veille');
     expect(await p.locator('.c-decider').count()).toBe(1);

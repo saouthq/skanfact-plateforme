@@ -7,6 +7,7 @@
 //     SkanFact le note sur ses factures, 0138) ;
 //   - la conservation : jusqu'à quand ses données restent, en lecture seule, et que rien ne s'efface avant sans sa demande.
 // Elle se clôt « il est parti » (le contrat arrêté, le remboursement réglé) ou « il reste ».
+import type { Etape } from '../types.ts';
 import { useState } from 'react';
 import { dire, phrase, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi } from '../contexte.ts';
@@ -25,7 +26,7 @@ export type Sortie = {
   conserverJusquAu: string | null;
   close: { le: string; issue: 'partie' | 'reste'; motif: string; par: string | null; finContrat: string | null } | null;
 };
-export type Etape = 'contrat' | 'donnees' | 'remboursement';
+export type { Etape };
 const K = 'console.ecran.sortie';
 
 // La même règle que le serveur (serveur/console/sortie.ts) : un téléchargement d'avant l'ouverture ne compte pas.

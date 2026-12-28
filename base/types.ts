@@ -803,6 +803,16 @@ export interface BaseDeDonnees {
     le: Generated<Date>;
     motif: string;
   };
+  'plateforme.console_tache': {
+    repere: string;
+    reportee_au: string | null;
+    gravite: number | null;
+    reportee_par: string | null;
+    reportee_le: Date | null;
+    confiee_a: string | null;
+    confiee_par: string | null;
+    confiee_le: Date | null;
+  };
   'plateforme.contenu_offre': {
     id: Generated<string>;
     offre: string;

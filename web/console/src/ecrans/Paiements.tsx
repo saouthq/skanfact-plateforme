@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import type { Etat } from '../abonnement.ts';
 import { montant } from '../argent.ts';
+import { poserAdresse } from '../adresses.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { dans, deMois, jourCourt, jourDe, jourMois, moisEnMots, quand } from '../temps.ts';
 import { MoisNav, moisLu, moisVoisin } from '../mois.tsx';
@@ -124,7 +125,7 @@ function LigneDoit({ d, aujourdhui, principal }: { d: Doit; aujourdhui: string; 
     <li className={`c-pa-ligne${enRetard ? ' c-pa-ligne-retard' : ''}`}>
       <div className="c-pa-quoi">
         <a href={ficheDe(d.entreprise)}><b data-donnee>{d.entreprise.nom}</b></a>
-        <span className="c-sous">{[d.numero ?? '—', dire(`${K}.d.periode`, { du: jourCourt(d.debut), au: jourCourt(d.fin) })].join(' · ')}</span>
+        <span className="c-sous"><span data-donnee>{d.numero ?? '—'}</span> · {dire(`${K}.d.periode`, { du: jourCourt(d.debut), au: jourCourt(d.fin) })}</span>
         <span className={`c-pa-etat${enRetard ? ' c-pa-etat-retard' : ''}`}>
           {enRetard ? <Icone nom="alerte" taille={15} /> : <Icone nom="sablier" taille={15} />}{maj(etat)}
         </span>
@@ -154,7 +155,7 @@ function LigneRecu({ r, aujourdhui }: { r: Recu; aujourdhui: string }) {
       <time className="c-mono" dateTime={r.date} title={jourCourt(r.date)}>{jourMois(r.date)}</time>
       <div className="c-pa-quoi">
         <a href={ficheDe(r.entreprise)}><b data-donnee>{r.entreprise.nom}</b></a>
-        <span className="c-sous">{r.numero ?? '—'}{r.reference ? <> · <span data-donnee>{r.reference}</span></> : null}</span>
+        <span className="c-sous"><span data-donnee>{r.numero ?? '—'}</span>{r.reference ? <> · <span data-donnee>{r.reference}</span></> : null}</span>
       </div>
       <b className="c-mono c-pa-recu-montant" data-donnee>{enDevise(r.montant, r.devise)}</b>
       <span className={`c-pa-moyen${r.konnect ? ' c-pa-moyen-ok' : ''}`}>
@@ -308,15 +309,15 @@ function FenetreRetirer({ c, mois, fermer, fait }: { c: Cout; mois: string; ferm
 }
 
 // ── L'écran ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-export function Paiements({ mois: moisDemande }: { mois: string | null }) {
+export function Paiements({ mois: moisDemande, tour }: { mois: string | null; tour: number }) {
   const { moi } = useConsole();
   const courant = moi.aujourdhui.slice(0, 7);
   const [mois, setMois] = useState(moisLu(moisDemande, courant));
   const [debut, setDebut] = useState(0);
   const [debutHors, setDebutHors] = useState(0);
   const [fenetre, setFenetre] = useState<{ sorte: 'cout' } | { sorte: 'retirer'; c: Cout } | { sorte: 'regulariser'; c: Contestation } | null>(null);
-  useEffect(() => { setMois(moisLu(moisDemande, courant)); setDebut(0); setDebutHors(0); }, [moisDemande]);
-  useEffect(() => { history.replaceState(null, '', `#/paiements${mois === courant ? '' : `?mois=${mois}`}`); }, [mois]);
+  useEffect(() => { setMois(moisLu(moisDemande, courant)); setDebut(0); setDebutHors(0); }, [moisDemande, tour]);
+  useEffect(() => { poserAdresse(`#/paiements${mois === courant ? '' : `?mois=${mois}`}`); }, [mois]);
   const [l, relire] = useLecture<Donnees>(`/console/paiements?mois=${mois}&limite=${PAGE}&debut=${debut}&debutHors=${debutHors}`, 'paiements');
   const d = l.etat === 'lu' ? l.donnees : null;
   const aujourdhui = d?.aujourdhui ?? moi.aujourdhui;
@@ -408,7 +409,7 @@ export function Paiements({ mois: moisDemande }: { mois: string | null }) {
                     <li key={c.id} className="c-pa-ligne">
                       <div className="c-pa-quoi">
                         <a href={ficheDe(c.entreprise, 'factures')}><b data-donnee>{c.entreprise.nom}</b></a>
-                        <span className="c-sous">{c.numero ?? '—'} · <span className={c.close && !aNoter(c) ? undefined : 'c-ct-en-cours'}>{contestationEnMots(c)}</span></span>
+                        <span className="c-sous"><span data-donnee>{c.numero ?? '—'}</span> · <span className={c.close && !aNoter(c) ? undefined : 'c-ct-en-cours'}>{contestationEnMots(c)}</span></span>
                         <span className="c-sous c-ct-dit-ligne" data-donnee>« {c.dit} »</span>
                       </div>
                       <div className="c-pa-action">
@@ -425,7 +426,7 @@ export function Paiements({ mois: moisDemande }: { mois: string | null }) {
                     <li key={x.piece} className="c-pa-ligne">
                       <div className="c-pa-quoi">
                         <a href={ficheDe(x.entreprise)}><b data-donnee>{x.entreprise.nom}</b></a>
-                        <span className="c-sous">{x.numero ?? '—'} · {dire(x.annulee ? `${K}.t.annulee` : `${K}.t.trop`)}</span>
+                        <span className="c-sous"><span data-donnee>{x.numero ?? '—'}</span> · {dire(x.annulee ? `${K}.t.annulee` : `${K}.t.trop`)}</span>
                       </div>
                       <div className="c-pa-montant"><b className="c-mono" data-donnee>{enDevise(x.trop, x.devise)}</b><span>{dire(`${K}.t.en_trop`)}</span></div>
                       <div className="c-pa-action">
@@ -441,7 +442,7 @@ export function Paiements({ mois: moisDemande }: { mois: string | null }) {
                     <li key={x.piece} className="c-pa-ligne">
                       <div className="c-pa-quoi">
                         <a href={ficheDe(x.entreprise, 'factures')}><b data-donnee>{x.entreprise.nom}</b></a>
-                        <span className="c-sous">{x.numero ?? '—'} · {dire(`${K}.defaites.ligne_${x.cause}`, { le: jourCourt(jourDe(x.payeeLe)), fin: jourCourt(x.fin) })}</span>
+                        <span className="c-sous"><span data-donnee>{x.numero ?? '—'}</span> · {dire(`${K}.defaites.ligne_${x.cause}`, { le: jourCourt(jourDe(x.payeeLe)), fin: jourCourt(x.fin) })}</span>
                       </div>
                       <div className="c-pa-action">
                         <Lien href={x.ecran} ailleurs petit etiquette={titre(`${K}.t.ouvrir_de`, { numero: x.numero ?? '—', nom: x.entreprise.nom })}>{titre(`${K}.t.ouvrir`)}</Lien>

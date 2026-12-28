@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { abonnementEnMots, expliquer, offreEtPeriode, puceDe, type Etat, type Faits, type Offre, type Periodicite } from '../abonnement.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde, type Role } from '../contexte.ts';
+import { prenomDe } from '../noms.ts';
 import { dans, heureDe, jourCourt, jourDe, moisEnMots, quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuLigne, parcourirMenu, Puce, toast, Vide, Zone, type NomIcone, type TonPuce } from '../ui.tsx';
 import { arriveeEnMots, jourDeLArrivee, organisationEnMots, type Arrivee, type Risque } from './Clients.tsx';
@@ -26,7 +27,7 @@ import { CarteReprise, repriseEnCours, type Reprise } from './Reprise.tsx';
 import { NoteEssai, RangerTest, type Rangee } from './Essai.tsx';
 import { CarteSortie, sortieAttendEnMots, sortieEnCours, type Etape, type Sortie } from './Sortie.tsx';
 import { CarteArriveeClose, FenetreArrivee, type ArriveeClose } from './Arrivee.tsx';
-import { defaiteEnMots } from './Accueil.tsx';
+import { defaiteEnMots } from '../accueil.ts';
 import { aNoter, contestationEnMots, FenetreContester, FenetreRegulariser, type Contestation } from './Contestations.tsx';
 
 export type Geste = 'prolonger' | 'payer' | 'resilier' | 'annuler-resiliation' | 'suspendre' | 'reprendre' | 'offrir' | 'retirer-offert' | 'ouvrir-module' | 'fermer-module'
@@ -457,7 +458,7 @@ function FenetreFacture({ fiche, fermer, fait }: { fiche: Donnees; fermer: () =>
   };
   const c = apercu?.ceQueDira;
   return (
-    <Dialogue titre={titre('console.ecran.fiche.fa.titre')} sous={phrase('console.ecran.fiche.fa.sous', { editeur })} fermer={fermer} occupe={occupe}
+    <Dialogue titre={titre('console.ecran.fiche.fa.titre')} pour={fiche.raisonSociale} sous={phrase('console.ecran.fiche.fa.sous', { editeur })} fermer={fermer} occupe={occupe}
       pied={<><Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
         <Bouton ton="principal" occupe={occupe} desactive={!apercu} onClick={faire}>{titre('console.ecran.fiche.fa.bouton')}</Bouton></>}>
       <div className="c-champs-2">
@@ -929,6 +930,13 @@ export function GesteDuMenu({ id, geste, fermer, fait }: { id: string; geste: Ge
   return l.etat === 'lu' ? <FenetreGeste geste={geste} fiche={l.donnees} role={moi.role} fermer={fermer} fait={fait} /> : null;
 }
 
+// Préparer sa facture depuis l'accueil (1.390.473) : la même fenêtre, sur la fiche lue à cet instant.
+export function FactureDuMenu({ id, fermer, fait }: { id: string; fermer: () => void; fait: () => void }) {
+  const [l] = useLecture<Donnees>(`/console/entreprises/${encodeURIComponent(id)}`, `facture:${id}`);
+  useEffect(() => { if (l.etat === 'panne') { toast(l.texte, true); fermer(); } }, [l]);
+  return l.etat === 'lu' ? <FenetreFacture fiche={l.donnees} fermer={fermer} fait={fait} /> : null;
+}
+
 export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: string | null }) {
   const { moi, relireDecisions } = useConsole();
   const [l, relire] = useLecture<Donnees>(`/console/entreprises/${encodeURIComponent(id)}`, id);
@@ -963,7 +971,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   const proprietaires = f.membres.filter((m) => m.roles.includes('proprietaire'));
   const premier = proprietaires[0] ?? null;
   // À qui demander l'accès à son dossier : le prénom de sa propriétaire, le même dans l'aperçu et dans l'onglet.
-  const inviteAcces = premier ? phrase('console.ecran.fiche.acces_invite', { prenom: premier.nom.split(/\s+/)[0] ?? premier.nom }) : phrase('console.ecran.fiche.acces_invite_sans');
+  const inviteAcces = premier ? phrase('console.ecran.fiche.acces_invite', { prenom: prenomDe(premier.nom) }) : phrase('console.ecran.fiche.acces_invite_sans');
   // Son groupe (la remise de groupe, la ligne de la liste des clients) : l'en-tête le nomme et le fil y remonte.
   const sonGroupe = f.groupe.groupe;
   const tient = f.cabinets.find((c) => c.place === 'tenu');
@@ -988,7 +996,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   const enRetard = f.factures.lignes.filter((x) => x.etat === 'en_retard').length;
   const onglets: { o: OngletFiche; n?: number; alerte?: boolean }[] = [{ o: 'apercu' }, { o: 'abonnement' },
     { o: 'factures', n: f.factures.lignes.length, alerte: enRetard > 0 }, { o: 'support', n: f.support.comptes.ouvertes }, { o: 'membres', n: f.membres.length }, { o: 'journal' }];
-  const contexte = contexteDe(f.etat.etat, f.etat.etat === 'lecture_seule' ? f.etat.raison : undefined);
+  const contexte = contexteDe(f.etat);
   // Le mois en cours et celui d'avant, pour « Pièces émises » (la maquette : « 214 · 353 en septembre »).
   const moisAvant = derniersMois(f.aujourdhui)[10] ?? '';
   const emisesAvant = emises.find((x) => x.mois === moisAvant)?.n ?? 0;

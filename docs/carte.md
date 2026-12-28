@@ -721,7 +721,8 @@ vaut pour tout le dépôt.*
     est pas, la réponse d'un mot de passe faux. **La base garde chaque fonction de la console** (`exiger_role_console` :
     une session de la console ouverte, au membre actif, avec le rôle) **et le serveur aussi** (`GESTES_CONSOLE`, une
     troisième famille de gestes, sous `/console/` et nulle part ailleurs) : une preuve qui veut ouvrir retire les deux
-    étages. L'accueil est **pur** (`decider.ts`) : chaque chiffre du tableau du matin ouvre la liste qu'il compte, par la
+    étages. L'accueil est **pur** (`decider.ts` : ce qui attend ; `accueil.ts`, 1.390.473 :
+    dans quel groupe, reporté ou confié à qui, base 0319) : chaque chiffre ouvre la liste qu'il compte, par la
     même fonction ; rien n'est vert sans mesure (« non mesuré », avec sa raison) ; une console où rien ne se passe
     affiche une liste vide. La fiche d'un client dit la **liste fermée** (10 § 4 ; un test fixe ses clés), jamais le
     contenu d'un dossier. Chaque geste sur un abonnement montre l'état d'après, exige un motif, refuse un abonnement

@@ -691,7 +691,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     await expect.poll(() => f.count()).toBe(0);
     await expect.poll(async () => net(await bloc.innerText())).toContain('1 entreprise volontaire');
     expect(net(await bloc.locator('tbody tr').innerText())).toMatch(new RegExp(`Studio Lina Réglages ${numero}.*allumée par Amira Réglages.*« Volontaire pour essayer »`));
-    expect(net(await p.locator('.c-onglets [aria-current="page"]').innerText())).toMatch(/Nouveautés allumées 1/);
+    expect(net(await p.locator('.c-onglets [aria-current="page"]').textContent() ?? '')).toMatch(/Nouveautés allumées ?1/);
     expect((await api('GET', `/entreprises/${ent}/nouveautes`, jClient)).corps.nouveautes).toEqual([salle.code]);
     // L'éteindre : la ligne s'en va ; le client ne l'a plus.
     await cliquer(bloc.getByRole('button', { name: 'Éteindre pour Studio Lina Réglages' }));
@@ -739,7 +739,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     await expect.poll(async () => net(await p.locator('.c-page .c-ferme h1').innerText().catch(() => '')), { timeout: 20_000 }).toBe('Cet écran n\'a pas pu s\'afficher');
     expect(await p.locator('.c-cote').isVisible()).toBe(true);
     expect(await p.getByRole('button', { name: 'Recharger', exact: true }).count()).toBe(1);
-    await p.locator('.c-cote a[href="#/journal"]').click();
+    await p.locator('.c-cote a[href="#/paiements"]').click();
     await expect.poll(() => p.locator('.c-page .c-ferme').count()).toBe(0);
     await expect.poll(() => p.locator('.c-page h1').count()).toBeGreaterThan(0);
     expect(tombees).toEqual([]);
@@ -779,8 +779,8 @@ describe('les réglages de la plateforme, à la souris', () => {
       values ($1, $2, 'a_envoyer', now(), $3, now(), $4)`, [piece, ent, JSON.stringify({ cle: 'efacture.ttn_sans_compte', valeurs: {} }), uid]);
 
     const p = await console_(jD);
-    // L'onglet compte ce qui demande un geste chez un client (d'autres fichiers de tests en posent peut-être aussi).
-    const onglet = p.locator('.c-onglets a', { hasText: 'Formats officiels' });
+    // Le menu compte ce qui demande un geste chez un client (d'autres fichiers de tests en posent peut-être aussi).
+    const onglet = p.locator('.c-lieux a', { hasText: 'Formats officiels' });
     await expect.poll(async () => Number(/(\d+)/.exec(net(await onglet.innerText()))?.[1] ?? 0)).toBeGreaterThanOrEqual(1);
     await cliquer(onglet);
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/reglages?onglet=formats');

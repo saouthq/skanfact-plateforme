@@ -125,7 +125,8 @@ describe('nos factures, à la souris', () => {
 
   it('la refusée en tête, avec la réponse de la TTN et le seul bouton principal ; la pièce sans fichier dit pourquoi', async () => {
     const p = await ouvrir(jD, '#/');
-    await cliquer(p.locator('.c-nav a', { hasText: 'Nos factures' }));
+    await cliquer(p.locator('.c-nav a', { hasText: 'Argent' }));
+    await cliquer(p.locator('.c-lieux a', { hasText: 'Nos factures' }));
     await expect.poll(() => p.locator('.c-nf-resume').count(), { timeout: 15_000 }).toBe(1);
     expect(net(await p.locator('.c-nf-resume').innerText())).toMatch(/2 factures MONTANT ÉMIS 94,820 DT reste à encaisser : 94,820 DT LA TTN Une sans fichier de facture électronique · une refusée$/i);
     const refus = p.locator('.c-nf-refus');
@@ -142,7 +143,7 @@ describe('nos factures, à la souris', () => {
     expect(net(await sansFichier.innerText())).toMatch(/^Une pièce sans fichier de facture électronique : la TTN ne l'a pas reçue\. La fiche de l'entreprise SkanFact ne la dit pas soumise/);
     expect(await sansFichier.getByRole('link', { name: 'Ouvrir sa fiche dans SkanFact' }).getAttribute('href')).toBe(`/v10/?e=${editeur}#/parametres`);
     // Les noms des colonnes, au-dessus des lignes.
-    expect(net(await p.locator('.c-nf-entete').innerText())).toBe('PIÈCE CLIENT ET PÉRIODE MONTANT TTN PAIEMENT');
+    expect(net(await p.locator('.c-nf-entete').innerText())).toBe('Pièce Client et période Montant TTN Paiement');
     expect(erreurs).toEqual([]);
     await fermer(p);
   }, 60_000);
@@ -172,9 +173,9 @@ describe('nos factures, à la souris', () => {
     expect(sortir).not.toBeNull();
     expect((sortir?.y ?? 9999) + (sortir?.height ?? 0)).toBeLessThanOrEqual(600);
     // La liste défile, elle : son dernier écran s'atteint.
-    const journal = p.locator('.c-nav a', { hasText: 'Journal' });
-    await journal.scrollIntoViewIfNeeded();
-    const j = await journal.boundingBox();
+    const dernier = p.locator('.c-nav a').last();
+    await dernier.scrollIntoViewIfNeeded();
+    const j = await dernier.boundingBox();
     expect((j?.y ?? 9999) + (j?.height ?? 0)).toBeLessThanOrEqual((await p.locator('.c-moi').boundingBox())?.y ?? 0);
     await fermer(p);
   }, 60_000);

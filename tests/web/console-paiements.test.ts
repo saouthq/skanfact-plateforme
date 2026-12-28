@@ -100,23 +100,25 @@ describe('les paiements de nos factures, à la souris', () => {
     fs.rmSync(dossier, { recursive: true, force: true }); fs.rmSync(path.dirname(veille), { recursive: true, force: true });
   });
 
-  it('la direction seule : le support n\'a ni l\'entrée « Paiements » ni la tuile de l\'encaissé', async () => {
+  it('la direction seule : le support n\'a ni l\'entrée « Paiements » ni l\'encaissé du mois', async () => {
     const s = await ouvrir(jS, '#/');
-    await expect.poll(() => s.locator('.c-tuile').count(), { timeout: 15_000 }).toBeGreaterThan(0);
-    expect((await s.locator('.c-nav a').allInnerTexts()).map(net)).not.toContain('Paiements');
-    expect(await s.locator('.c-tuile-titre').evaluateAll((e) => e.map((x) => (x.textContent ?? '').trim().toLowerCase()))).not.toContain('encaissé ce mois');
+    await expect.poll(() => s.locator('.c-au-carte').count(), { timeout: 15_000 }).toBeGreaterThan(0);
+    // « Argent », pour lui, n'ouvre que les abonnements : son entrée dit ce qu'elle ouvre.
+    expect((await s.locator('.c-nav a').allInnerTexts()).map(net)).not.toContain('Argent');
+    expect(await s.locator('.c-nav a[href="#/paiements"]').count()).toBe(0);
+    expect(net(await s.locator('.c-au-cote').innerText())).not.toMatch(/encaissé/i);
     await fermer(s);
   }, 60_000);
 
-  it('la tuile de l\'accueil et le bandeau disent le même encaissé ; la facture qui doit encore mène à sa pièce', async () => {
+  it('l\'accueil et le bandeau disent le même encaissé ; la facture qui doit encore mène à sa pièce', async () => {
     const p = await ouvrir(jD, '#/');
-    const tuile = p.locator('a.c-tuile[href="#/paiements"]');
-    await expect.poll(() => tuile.count(), { timeout: 15_000 }).toBe(1);
-    const dansLaTuile = net(await tuile.locator('.c-tuile-valeur').innerText());
-    expect(dansLaTuile).toMatch(/^\d[\d ]*,\d{3} DT$/);
-    await cliquer(tuile);
+    const mois = p.locator('section[aria-labelledby="cote-mois"]');
+    await expect.poll(() => mois.count(), { timeout: 15_000 }).toBe(1);
+    const encaisse = net(await mois.locator('.c-au-barres b').first().innerText());
+    expect(encaisse).toMatch(/^\d[\d ]*,\d{3} DT$/);
+    await cliquer(mois.locator('.c-au-carte-tete a'));
     await expect.poll(() => p.locator('.c-pa-bande-total').count(), { timeout: 15_000 }).toBe(1);
-    expect(net(await p.locator('.c-pa-bande-total').innerText())).toBe(dansLaTuile);
+    expect(net(await p.locator('.c-pa-bande-total').innerText())).toBe(encaisse);
     // L'abonnée doit encore 27,410 : 20 déjà reçus sur 47,410 ; son bouton est l'étape suivante, et ouvre SA pièce à côté.
     const ligne = p.locator('.c-pa-ligne', { hasText: 'Atelier Lina Paiements' });
     expect(net(await ligne.locator('.c-pa-montant b').innerText())).toBe('27,410 DT');

@@ -67,7 +67,7 @@ describe('les gestes du journal de la console', () => {
   for (const g of ['gratuits', 'gratuits-retirer', 'offrir', 'retirer-offert', 'delai', 'reporter', 'reporter-retirer', 'suspendre', 'reprendre',
     'prix', 'prix-retirer', 'plafond', 'plafond-retirer']) gestes.add(`abonnement.cabinet-${g}`);
   // La lecture seule générale (0230) se lève ou s'annule, la version minimale (0231) s'impose ou se retire.
-  for (const g of ['service.lecture_seule_levee', 'service.lecture_seule_annulee', 'service.version_minimale', 'service.version_minimale_retiree']) gestes.add(g);
+  for (const g of ['tache.reprise', 'tache.reportee', 'service.lecture_seule_levee', 'service.lecture_seule_annulee', 'service.version_minimale', 'service.version_minimale_retiree']) gestes.add(g);
 
   it('la lecture des migrations trouve les gestes (un instrument qui ne lit rien ne prouve rien)', () => {
     expect(gestes.size).toBeGreaterThanOrEqual(20);
@@ -90,7 +90,9 @@ describe('les gestes du journal de la console', () => {
       // Et la lecture seule générale (0230), levée en cours ou annulée avant de commencer.
       expect.stringMatching(/^0230_lecture_seule\.sql : case when v\.debut > p_maintenant then 'service\.lecture_seule_annulee' else 'service\.lecture_seule_levee' end$/),
       // Et la version minimale (0231), imposée ou retirée.
-      expect.stringMatching(/^0231_version_minimale\.sql : case when p_version is null then 'service\.version_minimale_retiree' else 'service\.version_minimale' end$/)]);
+      expect.stringMatching(/^0231_version_minimale\.sql : case when p_version is null then 'service\.version_minimale_retiree' else 'service\.version_minimale' end$/),
+      // Et une ligne de l'accueil (0319), reportée ou remise dans la liste.
+      expect.stringMatching(/^0319_taches_de_l_accueil\.sql : case when p_au is null then 'tache\.reprise' else 'tache\.reportee' end$/)]);
   });
 
   it('chacun a la forme que la table exige (deux parties) : sinon le geste entier échoue', () => {

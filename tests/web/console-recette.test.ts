@@ -339,8 +339,8 @@ describe('la recette de la console, tenue par l\'écran', () => {
     expect((await api('GET', '/console/entreprises?frais=1', jD)).statut).toBe(200);
     await p.goto(`${serveur.adresse}/console/#/clients`);
     await p.locator('.c-table-clients tbody tr').first().waitFor({ timeout: 20_000 });
-    await p.locator('.c-recherche input').fill(nom);
-    await p.locator('.c-recherche input').press('Enter');
+    await p.locator('.c-liste-outils .c-recherche input').fill(nom);
+    await p.locator('.c-liste-outils .c-recherche input').press('Enter');
     await expect.poll(() => p.locator('.c-table-clients tbody tr').count(), { timeout: 20_000 }).toBe(2);
     expect(await p.evaluate(() => location.hash)).toMatch(/^#\/clients\?/);
     // Deux, depuis l'accueil : la liste.

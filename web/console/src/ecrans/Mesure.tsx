@@ -69,7 +69,7 @@ function Bandeau({ e, i, periode }: { e: Donnees['entonnoir']; i: Donnees['inscr
         <ol className="c-me-etapes">
           {etapes.map((x, n) => (
             <li key={x.cle} className="c-me-etape">
-              <span className="c-me-rang">{dire(`${K}.f.rang`, { i: n + 1, nom: dire(`${K}.f.${x.cle}`) })}</span>
+              <span className="c-me-rang">{dire(`${K}.f.rang`, { i: n + 1, nom: titre(`${K}.f.${x.cle}`) })}</span>
               <span className="c-me-n"><b className="c-mono">{entier(x.n)}</b> <span>{entier(pour(x.n, e.essais))}&nbsp;%</span></span>
               <span className="c-me-barre" aria-hidden="true"><span style={{ width: `${pour(x.n, e.essais)}%` }} /></span>
               <b className="c-me-etape-nom">{titre(`${K}.f.${x.cle}_nom`)}</b>

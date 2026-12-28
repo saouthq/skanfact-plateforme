@@ -19,3 +19,9 @@ export const titre = (cle: string, valeurs: Valeurs = {}) => typo(titreBrut(cle,
 // Un compte nul, au singulier ou au pluriel : les clés `<cle>_0`, `<cle>_1` et `<cle>_n` (« aucun dossier », « un
 // dossier », « 4 dossiers »), `{n}` posé dans les trois.
 export const selon = (n: number, cle: string, valeurs: Valeurs = {}) => dire(`${cle}_${n === 0 ? '0' : n === 1 ? '1' : 'n'}`, { n, ...valeurs });
+// Une majuscule en tête (un morceau de texte posé seul : une cellule, une puce). Un texte qui commence par un nombre la
+// garde en minuscule : « 6 pièces », jamais « 6 Pièces ».
+export const maj = (s: string) => {
+  const i = s.search(/[\p{L}\p{N}]/u);
+  return i < 0 || !/\p{L}/u.test(s.charAt(i)) ? s : s.slice(0, i) + s.charAt(i).toUpperCase() + s.slice(i + 1);
+};

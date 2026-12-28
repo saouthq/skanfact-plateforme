@@ -457,7 +457,7 @@ describe('le support, à la souris, des deux côtés', () => {
     // Pas encore de réponse validée : le champ n'en propose aucune.
     expect(await p.locator('.c-sp-inserer').count()).toBe(0);
     // Karim, du support, écrit une réponse : elle attend la validation, et son menu n'a pas « Valider ».
-    await cliquer(p.getByRole('button', { name: 'Notre documentation' }));
+    await cliquer(p.locator('.c-lieux a', { hasText: 'Notre documentation' }));
     await expect.poll(() => p.locator('.c-sd').count(), { timeout: 15_000 }).toBe(1);
     expect(await p.evaluate(() => location.hash)).toBe('#/support?vue=doc');
     const TITRE = `Le timbre absent ${Date.now()}`;
@@ -529,7 +529,7 @@ describe('le support, à la souris, des deux côtés', () => {
     // La demande dit l'évolution qu'elle réclame, et son état.
     await expect.poll(() => p.locator('.c-sp-attaches').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain(`Évolution demandée : ${TITRE} À étudier`);
     // La liste : un client, une demande ; le support ne décide pas (pas de menu) ; la demande s'ouvre d'un clic.
-    await cliquer(p.getByRole('button', { name: 'Les évolutions' }));
+    await cliquer(p.locator('.c-lieux a', { hasText: 'Évolutions demandées' }));
     const ev = p.locator('.c-ev-item', { hasText: TITRE });
     await expect.poll(() => ev.count(), { timeout: 15_000 }).toBe(1);
     expect(net(await ev.locator('.c-ev-clients').innerText())).toBe('1 client');

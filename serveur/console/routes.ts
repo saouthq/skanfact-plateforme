@@ -11,7 +11,7 @@ import { depuisTexte, versTexte } from '../../moteur/argent.ts';
 import type { Route } from '../app.ts';
 import { enTantQue, type Transaction } from '../base.ts';
 import type { Contexte, Qui } from '../connexion.ts';
-import { Introuvable, Perimee } from '../erreurs.ts';
+import { Introuvable, Perimee, Refus } from '../erreurs.ts';
 import { activerCode, activerSms, changerMotDePasse, envoyerPreuveSms, nouveauxCodesDeSecours, preparerCode, preparerSms, type Refuse } from '../compte.ts';
 import { numeroMasque } from '../sms.ts';
 import * as invitations from './invitations.ts';
@@ -29,9 +29,10 @@ import { EXERCICE_TROP_VIEUX_J, HORS_MACHINE_EN_RETARD_MIN, HORS_MACHINE_GRAVE_M
 import { connecterConsole, renvoyerCodeConsole, validerCodeConsole } from './connexion.ts';
 import { lireDiffusions, portee, PUBLICS } from './diffusion.ts';
 import { lireEffets, periodes } from './impact.ts';
-import { aDecider, CATEGORIES, inscriteCetteSemaine, lireCabinetsRefuses, lireChoisies, lireEntreprises, lireVeille, tableau, type Entreprise, type Veille } from './decider.ts';
+import { arriveesDeLaSemaine, enPlusDe, leMois, lireTaches, payesEnLigne, quiFaitQuoi, ranger as rangerAccueil, sauvegardeDeLaNuit } from './accueil.ts';
+import { aDecider, CATEGORIES, etatDuService, inscriteCetteSemaine, lireCabinetsRefuses, lireChoisies, lireEntreprises, lireVeille, tableau, type Entreprise, type Veille } from './decider.ts';
 import { cabinetsDe, cabinetsDesTenus, chercherCabinets, ficheCabinet, ligneCabinet, lireCabinets, lireEtatsCabinets, type Cabinet } from './cabinets.ts';
-import { renouvellementsDe } from './renouvellements.ts';
+import { prixDesChoisies, renouvellementsDe } from './renouvellements.ts';
 import { prevoir } from './previsions.ts';
 import { lireDocs, lireNotes, reponsesOffertes, SORTES_DOC } from './docsupport.ts';
 import { ETATS_EVOLUTION, lireEvolutionDe, lireEvolutions } from './evolutions.ts';
@@ -42,7 +43,7 @@ import { lireIdentites, lireNotesAppel } from './identites.ts';
 import { annuel, AVENIR_JOURS, cartes, lignesEcheances, lireExtras, lirePrix, lireRemisesEcheances, relancesRecentes, vue, VUES, type Vue } from './echeances.ts';
 import {
   alertesOuvertes, BUDGET_DU_GRAPHIQUE, bornes, briques, disponibilite, enLigne, ensemble, estPeriode, journal, joursDuService, lireVeilleDeLaBase,
-  misesEnLigne, PERIODES, resume, serie, SEUILS_DU_SERVICE, SORTE_DU_GRAPHIQUE, traficRecent, trenteJours, TUILES, type Periode,
+  misesEnLigne, PERIODES, pouls, POULS, resume, serie, SEUILS_DU_SERVICE, SORTE_DU_GRAPHIQUE, traficRecent, trenteJours, TUILES, type Periode,
 } from './service.ts';
 import { enCours, histoire, lireAlertes, MINUTES_JUGEES, prevenus, regles, RYTHME, sujetDuService } from './alertes.ts';
 import {
@@ -299,8 +300,9 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   const partage = instantane<BaseDesClients>({ fraisMs, perimeMs: fraisMs > 0 ? PERIME_MS : 0, maintenant: () => maintenant().getTime() });
   // Un geste de la console qui écrit efface ce calcul une fois sa transaction validée (`apres`) : qui vient d'agir voit
   // son geste dans la liste.
+  // Reporter ou confier une ligne de l'accueil ne change rien aux clients : ce calcul-là reste (trier dix lignes ne le refait pas dix fois).
   const ajouter = <C>(r: Route<C>) => {
-    const ecrit = GESTES_CONSOLE.get(r.geste)?.ecrit === true;
+    const ecrit = GESTES_CONSOLE.get(r.geste)?.ecrit === true && r.geste !== 'console.taches.gerer';
     const route: Route<C> = !ecrit ? r : { ...r, traiter: async (q, tx) => {
       const res = await r.traiter(q, tx);
       const suite = res.apres;
@@ -374,55 +376,124 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     traiter: async (_r, tx) => { await transaction(tx).query('select plateforme.fermer_ma_session_console($1)', [maintenant()]); return { corps: { ok: true } }; },
   });
 
-  // ── L'accueil : le tableau du matin et « À décider » ─────────────────────────────────────────────────────────────────
+  // ── Le pouls du service, en haut de chaque page (1.390.473) ──────────────────────────────────────────────────────────
+  // Les trois rôles : le support sait s'il se passe quelque chose avant de répondre. Le titre du problème le plus urgent,
+  // lui, ne va qu'à qui ouvre la page Service (la direction, la technique).
+  ajouter({
+    methode: 'GET', chemin: '/console/pouls', geste: 'console.accueil.voir',
+    traiter: async ({ qui }, tx) => {
+      const t = maintenant();
+      const veille = await lireLaVeille(fichierVeille, t);
+      const lu = pouls(await lireJson(transaction(tx), 'select plateforme.console_pouls($1) v', [new Date(t.getTime() - POULS.duree - POULS.pas).toISOString()]), t);
+      const p = roleDe(qui) !== 'support' && veille.etat === 'ok' ? veille.problemes[0] ?? null : null;
+      const numero = lu.version ? (await lireEtatDuSuiveur())?.numeros[lu.version] : undefined;
+      return { corps: { maintenant: t.toISOString(), demi: lu.demi, service: etatDuService(veille), premier: p ? { titre: p.titre, depuis: p.depuis, grave: p.grave } : null,
+        version: lu.version, numeros: lu.version && numero ? { [lu.version]: numero } : {} } };
+    },
+  });
+
+  // ── L'accueil du matin (serveur/console/accueil.ts) ───────────────────────────────────────────────────────────────────
+  // Ce qui attend, rangé, et ce que l'équipe en a dit : la page le montre, et les gestes d'une ligne n'agissent que sur elle.
+  const lireAccueil = async (qui: Parameters<Route<unknown>['traiter']>[0]['qui'], tx: Transaction | null) => {
+    const role = roleDe(qui), x = transaction(tx);
+    const instant = maintenant(), jour = aujourdhuiATunis(instant);
+    const veille = await lireLaVeille(fichierVeille, instant);
+    // La technique ne lit aucune donnée de client (03 § 5) : ni la liste, ni ses chiffres, ni les demandes au support.
+    // La liste : le calcul que l'écran Clients partage (C65), et l'instant où il a été fait.
+    const base = role === 'technique' ? null : await lesClients(tx, qui, jour);
+    const liste = base?.valeur.entreprises ?? [];
+    const demandes = role === 'technique' ? [] : lireSupport(await lireJson(x, 'select plateforme.console_support(null, null) v')).ouvertes;
+    // L'encaissé du mois : la direction seule le lit (les comptes de SkanFact), par la fonction de l'écran Paiements (C3) ;
+    // et l'argent qui attend une décision (0113), par ses fonctions aussi.
+    const paiements = role === 'direction' ? lirePaiements(await lireJson(x, 'select plateforme.console_paiements($1::date) v', [`${jour.slice(0, 7)}-01`])) : null;
+    // Les contestations (0129) et les sorties en cours (0131) entrent dans l'argent : la direction seule.
+    // (1.390.471) Un essai rangé avec les organisations de test ne se facture plus : son choix, sa facture refusée n'attendent personne.
+    const essais = paiements ? new Set((await lireJson(x, 'select plateforme.console_organisations_test() v') as { id: string }[]).map((o) => o.id)) : new Set<string>();
+    const nos = paiements ? await lireJson<{ editeur: { sansRib?: unknown; aMoi?: unknown } | null; enAttente?: { sorte?: unknown; id?: unknown }[] }>(x, 'select plateforme.console_editeur() v') : null;
+    const argent = paiements ? { ...argentADecider(paiements, liste, jour,
+      lireContestations(await lireJson(x, 'select plateforme.console_contestations($1) v', [instant]))),
+      sorties: lireSorties(await lireJson(x, 'select plateforme.console_sorties($1::date) v', [jour])),
+      choisies: lireChoisies(await lireJson(x, 'select plateforme.console_offres_choisies() v')).filter((c) => !essais.has(c.entreprise.id)),
+      cabinets: lireCabinetsRefuses(await lireJson(x, 'select plateforme.console_factures_cabinet_refusees() v')).filter((c) => !essais.has(c.cabinet.id)),
+      // À l'accueil seulement (la fiche le dit déjà dans son onglet Factures) : sans entreprise SkanFact désignée, les
+      // factures à préparer cèdent la place à une seule ligne (issue 5, CONSOLE-13).
+      sansEditeur: !paiements.editeur, cabinetsSansEditeur: (nos?.enAttente ?? []).filter((y) => y.sorte === 'cabinet').map((y) => String(y.id)),
+      ribPose: nos?.editeur?.sansRib === false } : null;
+    // Les secrets à renouveler (0130) : qui tient le service (la direction, la technique), jamais le support.
+    const secrets = role === 'support' ? [] : rangerSecrets(lireSecrets(await lireJson(x, 'select plateforme.console_secrets() v')), jour);
+    // Les accès d'urgence de l'équipe (0135) : la direction seule.
+    const urgences = role === 'direction' ? aLAccueil(lireUrgences(await lireJson(x, 'select plateforme.console_acces_urgence($1) v', [instant])), instant) : [];
+    // Les demandes d'effacement (0144) : la direction seule.
+    const effacements = role === 'direction' ? lireEffacements(await lireJson(x, 'select plateforme.console_effacements($1) v', [instant])) : [];
+    // Ce qui ne part pas (0145) : qui tient le service (la direction, la technique).
+    const suite = role === 'support' ? null : lireSuite(await lireJson(x, 'select plateforme.console_travaux_a_decider($1, $2) v', [instant, EN_PANNE_HEURES]));
+    // Qui s'en va (0320) : le support, qui ne lit pas les sorties, ne relance pas un client qui part.
+    const partants = role === 'support' ? await lireJson<string[]>(x, 'select plateforme.console_clients_qui_partent() v') : [];
+    const lignes = aDecider(liste, veille, jour, role, demandes, instant, argent, secrets, urgences, effacements,
+      suite ? { pauses: suite.pauses, enPanne: { ...suite.enPanne, heures: EN_PANNE_HEURES } } : null, partants);
+    // Ce que l'équipe en a dit (0319) : à quand c'est reporté, à qui c'est confié.
+    const { taches, equipe } = lireTaches(await lireJson(x, 'select plateforme.console_taches($1) v', [instant]));
+    const parId = new Map(liste.map((e) => [e.id, e]));
+    const renouvellements = new Map([...base?.valeur.renouvellements ?? [], ...await prixDesChoisies(x, parId, argent?.choisies ?? [], jour)]);
+    const rangees = rangerAccueil(lignes, taches, demandes, jour, (l) => enPlusDe(l, parId, renouvellements));
+    return { role, instant, jour, veille, base, liste, demandes, paiements, equipe, ...rangees, factureIci: nos?.editeur?.aMoi === true };
+  };
   ajouter({
     methode: 'GET', chemin: '/console/accueil', geste: 'console.accueil.voir',
     traiter: async ({ qui }, tx) => {
-      const role = roleDe(qui);
-      const instant = maintenant();
-      const jour = aujourdhuiATunis(maintenant());
-      const veille = await lireLaVeille(fichierVeille, instant);
-      // La technique ne lit aucune donnée de client (03 § 5) : ni la liste, ni ses chiffres, ni les demandes au support.
-      // La liste : le calcul que l'écran Clients partage (C65), et l'instant où il a été fait.
-      const base = role === 'technique' ? null : await lesClients(tx, qui, jour);
-      const liste = base?.valeur.entreprises ?? [];
-      const demandes = role === 'technique' ? [] : lireSupport(await lireJson(transaction(tx), 'select plateforme.console_support(null, null) v')).ouvertes;
-      // L'encaissé du mois : la direction seule le lit (les comptes de SkanFact), par la fonction de l'écran Paiements (C3) ;
-      // et l'argent qui attend une décision (0113), par ses fonctions aussi.
-      const paiements = role === 'direction' ? lirePaiements(await lireJson(transaction(tx), 'select plateforme.console_paiements($1::date) v', [`${jour.slice(0, 7)}-01`])) : null;
+      const x = transaction(tx);
+      const { role, instant, jour, veille, base, liste, demandes, paiements, equipe, lignes, reportees, factureIci } = await lireAccueil(qui, tx);
       const revenus = paiements ? encaisseDuMois(paiements) : undefined;
-      // Les contestations (0129) et les sorties en cours (0131) entrent dans l'argent : la direction seule.
-      // (1.390.471) Un essai rangé avec les organisations de test ne se facture plus : son choix, sa facture refusée n'attendent personne.
-      const essais = paiements ? new Set((await lireJson(transaction(tx), 'select plateforme.console_organisations_test() v') as { id: string }[]).map((o) => o.id)) : new Set<string>();
-      const nos = paiements ? await lireJson<{ editeur: { sansRib?: unknown } | null; enAttente?: { sorte?: unknown; id?: unknown }[] }>(transaction(tx), 'select plateforme.console_editeur() v') : null;
-      const argent = paiements ? { ...argentADecider(paiements, liste, jour,
-        lireContestations(await lireJson(transaction(tx), 'select plateforme.console_contestations($1) v', [instant]))),
-        sorties: lireSorties(await lireJson(transaction(tx), 'select plateforme.console_sorties($1::date) v', [jour])),
-        choisies: lireChoisies(await lireJson(transaction(tx), 'select plateforme.console_offres_choisies() v')).filter((c) => !essais.has(c.entreprise.id)),
-        cabinets: lireCabinetsRefuses(await lireJson(transaction(tx), 'select plateforme.console_factures_cabinet_refusees() v')).filter((c) => !essais.has(c.cabinet.id)),
-        // À l'accueil seulement (la fiche le dit déjà dans son onglet Factures) : sans entreprise SkanFact désignée, les
-        // factures à préparer cèdent la place à une seule ligne (issue 5, CONSOLE-13).
-        sansEditeur: !paiements.editeur, cabinetsSansEditeur: (nos?.enAttente ?? []).filter((x) => x.sorte === 'cabinet').map((x) => String(x.id)),
-        ribPose: nos?.editeur?.sansRib === false } : null;
-      // La tuile « Inscriptions » compte les lignes de la liste qu'elle ouvre, par la fonction de la liste (C3 ; 0114).
+      // « Inscriptions » compte les lignes de la liste qu'elle ouvre, par la fonction de la liste (C3 ; 0114).
       const inscriptions = base ? selectionClients(base.valeur, jour, { nouvelles: '1' }).dansVue.length : 0;
       const { revenusDuMois, ...pourLeSupport } = tableau(liste, veille, jour, demandes, instant, revenus, inscriptions);
       const t = role === 'direction' ? { ...pourLeSupport, revenusDuMois } : pourLeSupport;
-      // Les relances que le serveur a envoyées tout seul depuis hier (la même table que l'écran Abonnements).
+      // Ce qui s'est fait seul depuis hier : les relances (la même table que l'écran Abonnements), la sauvegarde de la nuit
+      // (qui tient le service), les abonnements payés en ligne (la direction).
       const relances = role === 'technique' ? []
-        : relancesRecentes(liste, lireExtras(await lireJson(transaction(tx), 'select plateforme.console_echeances() v')), instant);
-      // Les secrets à renouveler (0130) : qui tient le service (la direction, la technique), jamais le support.
-      const secrets = role === 'support' ? [] : rangerSecrets(lireSecrets(await lireJson(transaction(tx), 'select plateforme.console_secrets() v')), jour);
-      // Les accès d'urgence de l'équipe (0135) : la direction seule.
-      const urgences = role === 'direction' ? aLAccueil(lireUrgences(await lireJson(transaction(tx), 'select plateforme.console_acces_urgence($1) v', [instant])), instant) : [];
-      // Les demandes d'effacement (0144) : la direction seule.
-      const effacements = role === 'direction' ? lireEffacements(await lireJson(transaction(tx), 'select plateforme.console_effacements($1) v', [instant])) : [];
-      // Ce qui ne part pas (0145) : qui tient le service (la direction, la technique).
-      const suite = role === 'support' ? null : lireSuite(await lireJson(transaction(tx), 'select plateforme.console_travaux_a_decider($1, $2) v', [instant, EN_PANNE_HEURES]));
-      return { corps: { aujourdhui: jour, role, tableau: role === 'technique' ? { service: t.service } : t,
-        decider: aDecider(liste, veille, jour, role, demandes, instant, argent, secrets, urgences, effacements,
-          suite ? { pauses: suite.pauses, enPanne: { ...suite.enPanne, heures: EN_PANNE_HEURES } } : null), relances,
+        : relancesRecentes(liste, lireExtras(await lireJson(x, 'select plateforme.console_echeances() v')), instant);
+      const sauvegarde = role === 'support' ? null : sauvegardeDeLaNuit(await lireJson(x, 'select plateforme.console_derniere_nuit() v'), instant);
+      return { corps: { aujourdhui: jour, role, tableau: role === 'technique' ? { service: t.service } : t, decider: lignes, reportees, factureIci,
+        equipe: quiFaitQuoi(equipe, lignes, demandes), relances, sauvegarde, payes: paiements ? payesEnLigne(paiements, instant) : null,
+        mois: paiements ? leMois(paiements, liste, jour) : null, arrivees: base ? arriveesDeLaSemaine(liste, jour) : null,
         calculeLe: base ? new Date(base.calculeLe).toISOString() : null } };
+    },
+  });
+  // Une ligne de SA liste : reportée ou confiée par un autre écran entre-temps, réglée, ou jamais à lui, elle se refuse.
+  const laLigne = async (qui: Parameters<typeof lireAccueil>[0], tx: Transaction | null, repere: string) => {
+    const lu = await lireAccueil(qui, tx);
+    const ligne = [...lu.lignes, ...lu.reportees].find((l) => l.repere === repere);
+    if (!ligne) throw new Refus('console.taches.partie');
+    return { ...lu, ligne };
+  };
+  // Un geste de l'équipe sur sa propre liste : le journal garde ce qui a été fait, et le mot de qui veut en laisser un.
+  const motDeLaTache = z.string().trim().min(3, 'console.motif_requis').max(500).optional();
+  const repereDUneLigne = z.string().regex(/^[a-z_]{3,40}(:[A-Za-z0-9_.-]{1,80}){0,2}$/);
+  ajouter({
+    methode: 'POST', chemin: '/console/taches/reporter', geste: 'console.taches.gerer',
+    corps: z.object({ repere: repereDUneLigne, au: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), motif: motDeLaTache }),
+    traiter: async ({ qui, corps }, tx) => {
+      const { ligne, instant } = await laLigne(qui, tx, corps.repere);
+      if (corps.au !== null && ligne.reportMax !== null && corps.au > ligne.reportMax) throw new Refus('console.taches.trop_loin', { valeurs: { au: ligne.reportMax } });
+      await transaction(tx).query('select plateforme.console_reporter_tache($1, $2::date, $3, $4, $5)', [ligne.repere, corps.au, ligne.gravite,
+        corps.motif ?? rendre(t(corps.au ? 'console.taches.motif.reportee' : 'console.taches.motif.reprise'), 'fr'), instant]);
+      return { corps: { ok: true } };
+    },
+  });
+  // Confier une ligne : à qui la lit sur son accueil. Une demande de support se confie par son suivi (0115), comme sur sa page.
+  ajouter({
+    methode: 'POST', chemin: '/console/taches/confier', geste: 'console.taches.gerer',
+    corps: z.object({ repere: repereDUneLigne, membre: uuid.nullable(), motif: motDeLaTache }),
+    traiter: async ({ qui, corps }, tx) => {
+      const { ligne, equipe, instant } = await laLigne(qui, tx, corps.repere);
+      const membre = corps.membre === null ? null : equipe.find((m) => m.id === corps.membre) ?? null;
+      if (corps.membre !== null && !(membre && (ligne.roles as readonly string[]).includes(membre.role))) throw new Refus('console.taches.pas_pour_lui');
+      const mot = corps.motif ?? rendre(t(membre ? 'console.taches.motif.confiee' : 'console.taches.motif.rendue'), 'fr');
+      if (ligne.sorte === 'support') {
+        if (!membre) throw new Refus('console.taches.demande_suivie');
+        await transaction(tx).query('select plateforme.console_suivre_demande($1, $2, $3, $4)', [ligne.demande.id, membre.id, mot, instant]);
+      } else await transaction(tx).query('select plateforme.console_confier_tache($1, $2, $3, $4)', [ligne.repere, membre?.id ?? null, mot, instant]);
+      return { corps: { ok: true } };
     },
   });
 
@@ -579,7 +650,8 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         cabinets: lireCabinetsRefuses(await lireJson(transaction(tx), 'select plateforme.console_factures_cabinet_refusees() v')).filter((c) => c.cabinet.id === id) } : null;
       // Ses factures d'abonnement (docs/abonnement.md B2–B4), et l'entreprise SkanFact où elles naissent.
       const nos = await lireJson<{ editeur: Record<string, unknown> | null }>(transaction(tx), 'select plateforme.console_editeur() v');
-      const attend = aDecider(liste, { etat: 'absente' }, jour, role, support.ouvertes, maintenant(), argent ? { ...argent, ribPose: nos?.editeur?.sansRib === false } : null);
+      const attend = aDecider(liste, { etat: 'absente' }, jour, role, support.ouvertes, maintenant(), argent ? { ...argent, ribPose: nos?.editeur?.sansRib === false } : null,
+        [], [], [], null, role === 'support' ? await lireJson<string[]>(transaction(tx), 'select plateforme.console_clients_qui_partent() v') : []);
       const instant = maintenant();
       const factures = { lignes: lireFacturesAbonnement(await lireJson(transaction(tx), 'select plateforme.console_factures_abonnement($1) v', [id]), jour), editeur: nos?.editeur ?? null };
       // Son groupe, les sociétés de la même propriétaire, et la remise de sa prochaine période (0106) : la période que la

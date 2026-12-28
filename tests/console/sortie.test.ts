@@ -198,11 +198,15 @@ describe('la sortie d\'un client (0131)', () => {
       .filter((l) => l.entreprise?.id === c.id).map((l) => l.sorte);
     expect(await toutes()).toEqual(['sortie']);
     expect((await fiche(c.id)).attend.map((x) => x.sorte)).toContain('sortie');
+    // (1.390.473) Le support ne lit pas la sortie ; il ne relance pas pour autant un client qui part : ni à l'accueil, ni sur sa fiche.
+    const auSupport = async () => ((await appeler('GET', '/console/accueil', support)).corps.decider as { sorte: string; entreprise?: { id: string } }[])
+      .filter((l) => l.entreprise?.id === c.id).map((l) => l.sorte);
+    expect([await auSupport(), (await fiche(c.id, support)).attend, (await fiche(c.id, support)).sortie]).toEqual([[], [], null]);
     const s = await saSortie(c.id);
     expect((await rembourser(s.id, 'aucun', null)).statut).toBe(200);
     expect((await clore(s.id, 'partie', 'parti sans prendre ses données')).statut).toBe(200);
     expect(await decider(c.id)).toEqual([]);
-    expect(await toutes()).toEqual(['lecture_seule']);
+    expect([await toutes(), await auSupport()]).toEqual([['lecture_seule'], ['lecture_seule']]);
     expect((await saSortie(c.id)).close?.finContrat).toBe(plusJours(jour, -3));
   });
 

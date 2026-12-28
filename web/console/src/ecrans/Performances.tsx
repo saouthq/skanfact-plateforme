@@ -8,6 +8,7 @@
 //   - ce que la vue d'ensemble montre déjà (la disponibilité, les briques, les nuits, la machine) ne se répète pas ici.
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
+import { poserAdresse } from '../adresses.ts';
 import { useLecture } from '../contexte.ts';
 import { Courbe, echelle, Trait, type Contenu } from '../graphes.tsx';
 import { decimal, duree, entier, minutes, octets, pourCent } from '../nombres.ts';
@@ -566,7 +567,7 @@ function Exterieur() {
 // ── L'écran ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function Performances({ periode: demandee }: { periode: string | null }) {
   const [periode, setPeriode] = useState<Periode>(estPeriode(demandee) ? demandee : '24h');
-  useEffect(() => { history.replaceState(null, '', `#/service/performances${periode === '24h' ? '' : `?periode=${periode}`}`); }, [periode]);
+  useEffect(() => { poserAdresse(`#/service/performances${periode === '24h' ? '' : `?periode=${periode}`}`); }, [periode]);
   const [l, relire] = useLecture<Donnees>(`/console/service/performances?periode=${periode}`, 'service-performances');
   useRelireTantQueRegarde(relire);
   const d = l.etat === 'lu' ? l.donnees : null;

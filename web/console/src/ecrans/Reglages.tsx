@@ -1640,6 +1640,7 @@ function FenetreRemise({ d, fermer, fait }: { d: Donnees; fermer: () => void; fa
 
 // ── L'écran ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function Reglages({ onglet: demande, entreprise = null }: { onglet: string | null; entreprise?: string | null }) {
+  const { signaler } = useConsole();
   const [l, relire] = useLecture<Donnees>('/console/reglages', 'reglages');
   const [geste, setGeste] = useState<Geste | null>(null);
   const onglet: OngletReglages = ONGLETS_REGLAGES.includes(demande as OngletReglages) ? demande as OngletReglages : 'prix';
@@ -1654,16 +1655,24 @@ export function Reglages({ onglet: demande, entreprise = null }: { onglet: strin
   // Les pièces qui demandent un geste chez un client : retenues ou refusées par la TTN.
   const ttn = d?.formats.find((f) => f.code === 'ttn')?.chiffres;
   const aRegarder = ttn ? Number(ttn.retenues ?? 0) + Number(ttn.refusees ?? 0) : 0;
+  const nAllumees = d ? allumees(d) : 0;
+  // Ce que chaque page a à dire se lit aussi dans le menu, à côté de son nom.
+  useEffect(() => {
+    if (!d) return;
+    signaler({
+      regles: { n: aRelire, dit: selon(aRelire, `${K}.onglet.a_relire`) },
+      formats: { n: aRegarder, dit: selon(aRegarder, `${K}.onglet.a_regarder`, { n: entier(aRegarder) }) },
+      messages: { n: d.message ? 1 : 0, dit: dire(`${K}.onglet.affiche`) },
+      nouveautes: { n: nAllumees, dit: selon(nAllumees, `${K}.onglet.allumees`, { n: entier(nAllumees) }) },
+    });
+  }, [d, aRelire, aRegarder, nAllumees, signaler]);
   return (
     <>
       <header className="c-entete">
-        <div className="c-entete-texte">
-          <h1>{titre(`${K}.titre`)}</h1>
-          <p className="c-entete-sous">{phrase(`${K}.sous`)}</p>
-        </div>
+        <div className="c-entete-texte"><h1>{titre(`${K}.onglet.${onglet}`)}</h1></div>
       </header>
       {d && !peut ? <Alerte ton="info" icone="cadenas"><span><b>{titre(`${K}.reserve`)}</b> {phrase(`${K}.reserve_texte`)}</span></Alerte> : null}
-      <nav className="c-onglets" aria-label={titre(`${K}.onglets`)}>
+      <nav className="c-onglets c-onglets-du-menu" aria-label={titre(`${K}.onglets`)}>
         {ONGLETS_REGLAGES.map((o) => (
           <a key={o} href={o === 'prix' ? '#/reglages' : `#/reglages?onglet=${o}`} aria-current={onglet === o ? 'page' : undefined}>
             {titre(`${K}.onglet.${o}`)}
@@ -1674,7 +1683,7 @@ export function Reglages({ onglet: demande, entreprise = null }: { onglet: strin
               <><span className="c-onglet-n" aria-hidden="true">{entier(aRegarder)}</span><span className="c-cache">{selon(aRegarder, `${K}.onglet.a_regarder`, { n: entier(aRegarder) })}</span></>
             ) : null}
             {o === 'messages' && d?.message ? <><span className="c-onglet-n" aria-hidden="true">1</span><span className="c-cache">{dire(`${K}.onglet.affiche`)}</span></> : null}
-            {o === 'nouveautes' && d && allumees(d) ? <><span className="c-onglet-n" aria-hidden="true">{entier(allumees(d))}</span><span className="c-cache">{selon(allumees(d), `${K}.onglet.allumees`, { n: entier(allumees(d)) })}</span></> : null}
+            {o === 'nouveautes' && nAllumees ? <><span className="c-onglet-n" aria-hidden="true">{entier(nAllumees)}</span><span className="c-cache">{selon(nAllumees, `${K}.onglet.allumees`, { n: entier(nAllumees) })}</span></> : null}
           </a>
         ))}
       </nav>

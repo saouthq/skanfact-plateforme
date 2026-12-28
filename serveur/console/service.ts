@@ -178,6 +178,28 @@ export function lireVeilleDeLaBase(brut: unknown): VeilleLue {
   };
 }
 
+// ── Le pouls (1.390.473) ─────────────────────────────────────────────────────────────────────────────────────────────
+// Les vingt-quatre dernières heures, demi-heure par demi-heure, la dernière en cours : la même règle que les jours de la
+// page Service (une coupure, sinon une alerte grave, sinon un relevé ; sans relevé, « non mesuré », jamais « bon »).
+export const POULS = { duree: 86_400_000, pas: 1_800_000 } as const;
+export type DemiHeure = { debut: string; etat: EtatJour };
+export function pouls(brut: unknown, maintenant: Date): { demi: DemiHeure[]; version: string | null } {
+  const b = (brut ?? {}) as { demi?: unknown; graves?: unknown; version?: unknown };
+  const lus = new Map<number, { relevees: number; sansReponse: number }>();
+  for (const l of Array.isArray(b.demi) ? b.demi : []) {
+    if (Array.isArray(l) && Number.isFinite(Date.parse(String(l[0])))) lus.set(Date.parse(String(l[0])), { relevees: nombre(l[1]), sansReponse: nombre(l[2]) });
+  }
+  const graves = (Array.isArray(b.graves) ? b.graves : []).filter(Array.isArray)
+    .map((l) => ({ debut: Date.parse(String(l[0])), fin: l[1] === null ? maintenant.getTime() : Date.parse(String(l[1])) })).filter((a) => Number.isFinite(a.debut) && Number.isFinite(a.fin));
+  const fin = Math.floor(maintenant.getTime() / POULS.pas) * POULS.pas + POULS.pas;
+  const demi = Array.from({ length: POULS.duree / POULS.pas }, (_, i): DemiHeure => {
+    const debut = fin - POULS.duree + i * POULS.pas, r = lus.get(debut);
+    const grave = graves.some((a) => a.debut < debut + POULS.pas && a.fin >= debut);
+    return { debut: new Date(debut).toISOString(), etat: r?.sansReponse ? 'coupure' : grave ? 'perturbe' : r?.relevees ? 'bon' : 'nonmesure' };
+  });
+  return { demi, version: texte(b.version) };
+}
+
 // ── Les jours ────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Le jour de Tunis d'un instant, et les trente jours qui finissent aujourd'hui.
 const jourDeTunis = (t: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);

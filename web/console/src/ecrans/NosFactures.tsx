@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { montant } from '../argent.ts';
+import { poserAdresse } from '../adresses.ts';
 import { useConsole, useLecture } from '../contexte.ts';
 import { MoisNav, moisLu } from '../mois.tsx';
 import { jourCourt, jourDe, moisEnMots } from '../temps.ts';
@@ -98,17 +99,17 @@ function Refusee({ l, principal }: { l: Ligne; principal: boolean }) {
   );
 }
 
-export function NosFactures({ mois: moisDemande, filtre: filtreDemande }: { mois: string | null; filtre: string | null }) {
+export function NosFactures({ mois: moisDemande, filtre: filtreDemande, tour }: { mois: string | null; filtre: string | null; tour: number }) {
   const { moi } = useConsole();
   const courant = moi.aujourdhui.slice(0, 7);
   const lu = (f: string | null): Filtre => (FILTRES.includes(f as Filtre) ? f as Filtre : 'toutes');
   const [mois, setMois] = useState(moisLu(moisDemande, courant));
   const [filtre, setFiltre] = useState<Filtre>(lu(filtreDemande));
   const [debut, setDebut] = useState(0);
-  useEffect(() => { setMois(moisLu(moisDemande, courant)); setFiltre(lu(filtreDemande)); setDebut(0); }, [moisDemande, filtreDemande]);
+  useEffect(() => { setMois(moisLu(moisDemande, courant)); setFiltre(lu(filtreDemande)); setDebut(0); }, [moisDemande, filtreDemande, tour]);
   useEffect(() => {
     const q = [mois === courant ? '' : `mois=${mois}`, filtre === 'toutes' ? '' : `filtre=${filtre}`].filter(Boolean).join('&');
-    history.replaceState(null, '', `#/nos-factures${q ? `?${q}` : ''}`);
+    poserAdresse(`#/nos-factures${q ? `?${q}` : ''}`);
   }, [mois, filtre]);
   const [l, relire] = useLecture<Donnees>(`/console/nos-factures?mois=${mois}&filtre=${filtre}&limite=${PAGE}&debut=${debut}`, 'nos-factures');
   const d = l.etat === 'lu' ? l.donnees : null;
@@ -127,15 +128,16 @@ export function NosFactures({ mois: moisDemande, filtre: filtreDemande }: { mois
           <h1>{titre(`${K}.titre`)}</h1>
           <p className="c-entete-sous">{phrase(`${K}.sous`)}</p>
         </div>
-        <MoisNav mois={mois} courant={courant} aller={aller} />
+        <div className="c-entete-actions">
+          {d?.editeur ? <Lien href={`/v10/?e=${d.editeur.entreprise}#/dashboard`} ailleurs icone="facture">{titre(`${K}.ouvrir_editeur`)}</Lien> : null}
+          <MoisNav mois={mois} courant={courant} aller={aller} />
+        </div>
       </header>
       {l.etat === 'panne' ? <Alerte ton="danger"><span>{l.texte}</span><span><Bouton petit onClick={relire}>{titre('console.ecran.reessayer')}</Bouton></span></Alerte> : null}
       {l.etat === 'lecture' ? <p className="c-attente">{titre('console.ecran.lecture')}</p> : null}
       {d ? (
         <>
-          {d.editeur ? (
-            <p className="c-nf-ouvrir"><Lien href={`/v10/?e=${d.editeur.entreprise}#/dashboard`} ailleurs icone="facture">{titre(`${K}.ouvrir_editeur`)}</Lien></p>
-          ) : <Alerte ton="info"><span>{phrase(`${K}.sans_editeur`)}</span><span><Lien petit href="#/reglages?onglet=factures">{titre(`${K}.sans_editeur_lien`)}</Lien></span></Alerte>}
+          {d.editeur ? null : <Alerte ton="info"><span>{phrase(`${K}.sans_editeur`)}</span><span><Lien petit href="#/reglages?onglet=factures">{titre(`${K}.sans_editeur_lien`)}</Lien></span></Alerte>}
           {r && d.editeur && pieces ? (
             <section className="c-carte c-nf-resume" aria-label={titre(`${K}.s.titre`)}>
               <div>
@@ -194,8 +196,8 @@ export function NosFactures({ mois: moisDemande, filtre: filtreDemande }: { mois
             {d.total === 0 ? <Vide icone="facture">{phrase(d.comptes.toutes === 0 ? `${K}.vide_mois` : `${K}.vide_filtre`, { mois: moisEnMots(d.mois) })}</Vide> : (
               <>
               <div className="c-nf-ligne c-nf-entete" aria-hidden="true">
-                <span>{dire(`${K}.col.piece`)}</span><span>{dire(`${K}.col.client`)}</span><span className="c-nf-montant">{dire(`${K}.col.montant`)}</span>
-                <span>{dire(`${K}.col.ttn`)}</span><span>{dire(`${K}.col.paiement`)}</span>
+                <span>{titre(`${K}.col.piece`)}</span><span>{titre(`${K}.col.client`)}</span><span className="c-nf-montant">{titre(`${K}.col.montant`)}</span>
+                <span>{titre(`${K}.col.ttn`)}</span><span>{titre(`${K}.col.paiement`)}</span>
               </div>
               <ol className="c-nf-lignes">
                 {d.lignes.map((x) => (

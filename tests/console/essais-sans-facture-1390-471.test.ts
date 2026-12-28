@@ -97,6 +97,10 @@ describe('1.390.471 : l\'entreprise SkanFact, et les essais qui ne se facturent 
     const aFacturer = async () => ((await admin.query('select plateforme.choix_a_facturer(null) a')).rows[0].a as { entreprise: string }[]).some((x) => x.entreprise === ent);
     const relancee = async () => ((await admin.query(`select plateforme.relances_a_examiner(${JOUR}) a`)).rows[0].a as { entreprise: string }[]).some((x) => x.entreprise === ent);
     expect([await aFacturer(), await relancee(), (await attendus()).includes(ent)]).toEqual([true, true, true]);
+    // (1.390.473) Sur l'accueil, elle porte le prix de sa première facture : une offre choisie pendant l'essai se compte par la même règle.
+    const accueil = (await appeler('GET', '/console/accueil', fils.console)).corps as unknown as { decider: { sorte: string; entreprise?: { id: string }; enPlus?: { ht?: string } }[] };
+    const prix = String((await admin.query(`select to_char(plateforme.prix_de('essentiel', 'mensuel', ${JOUR}) / 1000.0, 'FM999990.000') p`)).rows[0].p);
+    expect(accueil.decider.find((x) => x.sorte === 'offre_choisie' && x.entreprise?.id === ent)?.enPlus).toEqual({ ht: prix });
     expect((await ranger(fils.console, 'entreprises', ent, { motif: 'compte créé pour essayer' })).statut).toBe(200);
     expect([await aFacturer(), await relancee(), (await attendus()).includes(ent)]).toEqual([false, false, false]);
     expect((await ranger(fils.console, 'entreprises', ent, { motif: 'finalement un vrai client', remettre: true })).statut).toBe(200);
@@ -146,7 +150,7 @@ describe('1.390.471 : l\'entreprise SkanFact, et les essais qui ne se facturent 
     expect(avant).toBeGreaterThanOrEqual(0);
     const a = await personne('Associe'), cab = String((await appeler('POST', '/cabinets', a.jeton, { nom: `Cabinet qui attend ${k}` })).corps.id);
     for (let i = 1; i <= 5; i++) expect((await appeler('POST', `/cabinets/${cab}/dossiers`, a.jeton, { raisonSociale: `Dossier ${i} qui attend ${k}` })).statut).toBeLessThan(300);
-    expect(await demande()).toEqual([{ sorte: 'designer_editeur', ouvre: 'reglages', bloquees: avant + 1 }]);
+    expect(await demande()).toEqual([expect.objectContaining({ sorte: 'designer_editeur', ouvre: 'reglages', bloquees: avant + 1 })]);
     const jour = String((await admin.query(`select ${JOUR}::text j`)).rows[0].j), fiche = async (id: string) => (await appeler('GET', `/console/cabinets/${id}`, fils.console)).corps as { sansEditeur: boolean; test: Obj | null; abonnement: { etat: Obj; prochaine: Obj | null } };
     // Trois dossiers gratuits, deux payants à 60 dinars : la période qui commence aujourd'hui, pas celle de l'an prochain.
     expect(await fiche(cab)).toMatchObject({ sansEditeur: true, test: null, abonnement: { etat: { etat: 'a_facturer' }, prochaine: { debut: jour, totalHt: '120000' } } });

@@ -105,8 +105,9 @@ describe('l\'accès d\'urgence, à la souris', () => {
     expect(net(await p.locator('tr', { hasText: m.nom }).innerText())).toContain('accès d\'urgence ouvert');
     // L'accueil de la direction le dit, et mène à l'équipe.
     await p.goto(`${serveur.adresse}/console/#/`);
-    const ligne = p.locator('.c-ligne-decision', { hasText: `Un accès d'urgence attend ${m.nom}` });
+    const ligne = p.locator('.c-ligne-decision', { hasText: m.nom });
     await ligne.waitFor({ timeout: 20_000 });
+    expect(net(await ligne.innerText())).toContain('Un accès d\'urgence l\'attend, ouvert par Hela Urgence. Si personne ne l\'a demandé, retire-le.');
     await cliquer(ligne.getByRole('link', { name: 'Ouvrir l\'équipe' }));
     await p.locator('h1', { hasText: 'L\'équipe' }).waitFor({ timeout: 20_000 });
     // Le retirer, depuis « À régler » : la fenêtre dit que rien ne change pour lui.

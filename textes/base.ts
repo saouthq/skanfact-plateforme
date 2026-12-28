@@ -721,6 +721,11 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   // Nos factures (0097, docs/abonnement.md B1–B4) : l'entreprise SkanFact, désignée une fois ; la facture d'une période.
   { base: 'l\'entreprise SkanFact n\'est pas désignée : la direction la désigne dans les Réglages, « Nos factures »', cle: 'base.factures.editeur_absent', fr: 'l\'entreprise SkanFact n\'est pas désignée : la direction la désigne dans les Réglages, « Nos factures »' },
   { base: 'nos factures s\'écrivent au nom du propriétaire de l\'entreprise SkanFact : tu ne l\'es pas', cle: 'base.factures.pas_proprietaire', fr: 'nos factures s\'écrivent au nom du propriétaire de l\'entreprise SkanFact : tu ne l\'es pas' },
+  // Reporter ou confier une ligne de l'accueil (0319).
+  { base: 'une ligne se reporte à demain au plus tôt, et dans trente jours au plus', cle: 'base.console.tache_jour', fr: 'une ligne se reporte à demain au plus tôt, et dans trente jours au plus' },
+  { base: 'ce qui empêche quelqu\'un de travailler ne se reporte pas', cle: 'base.console.tache_grave', fr: 'ce qui empêche quelqu\'un de travailler ne se reporte pas' },
+  { base: 'cette ligne n\'était pas reportée', cle: 'base.console.tache_pas_reportee', fr: 'cette ligne n\'était pas reportée' },
+  { base: 'une ligne se confie à un membre actif de l\'équipe', cle: 'base.console.tache_membre', fr: 'une ligne se confie à un membre actif de l\'équipe' },
   { base: 'un geste de la console demande son motif (trois caractères au moins) : il reste dans le journal', cle: 'base.console.motif_geste', fr: 'un geste de la console demande son motif (trois caractères au moins) : il reste dans le journal' },
   { base: 'nos factures naissent dans une entreprise dont tu es propriétaire : ce n\'est pas le cas de celle-ci', cle: 'base.factures.editeur_pas_a_toi', fr: 'nos factures naissent dans une entreprise dont tu es propriétaire : ce n\'est pas le cas de celle-ci' },
   // (0312) Un de ses administrateurs aussi : l'entreprise est souvent créée par quelqu'un d'autre.

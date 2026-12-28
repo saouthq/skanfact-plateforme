@@ -4,10 +4,13 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { phrase, typo } from './langue.ts';
 import { appeler, ErreurReseau, session, type Reponse } from './api.ts';
+import type { Role, Signes } from './types.ts';
 
-export type Role = 'direction' | 'support' | 'technique';
+export type { Role };
 export type Moi = { utilisateur: string; nom: string; email: string; role: Role; aujourdhui: string };
-export type Ctx = { moi: Moi; sortir: (message?: string) => void; compterDecisions: (n: number) => void; compterSupport: (n: number | null) => void; relireDecisions: () => void };
+export type Ctx = { moi: Moi; sortir: (message?: string) => void; compterDecisions: (n: number) => void; compterSupport: (n: number | null) => void; relireDecisions: () => void;
+  // Ce qu'un écran compte pour le menu, sous la clé de sa page (adresses.ts) : jamais un compte qu'il n'a pas lu.
+  signaler: (s: Signes) => void };
 
 export const ContexteConsole = createContext<Ctx | null>(null);
 export function useConsole(): Ctx {

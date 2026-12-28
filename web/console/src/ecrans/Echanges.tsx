@@ -3,9 +3,12 @@
 //     l'équipe la lit avant de rappeler, et elle ne part jamais chez le client ;
 //   - écrire au contact : le message s'ouvre dans l'application de la personne choisie, comme une demande au support que
 //     SkanFact commence ; une alerte par e-mail la prévient, sans le texte ; sa réponse revient dans le Support.
+import type { Contexte } from '../types.ts';
+import type { Etat } from '../abonnement.ts';
 import { useState } from 'react';
 import { dire, phrase, titre } from '../langue.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
+import { prenomDe } from '../noms.ts';
 import { Alerte, Bouton, Champ, Choix, Dialogue, Pilules, toast, Zone } from '../ui.tsx';
 
 export type ResultatAppel = 'parle' | 'sans_reponse' | 'message_laisse';
@@ -54,7 +57,7 @@ export function NoterAppel({ client, fermer, fait }: { client: { id: string; nom
 
 // L'objet et le début du message, selon où en est son abonnement (la maquette : « Ton essai se termine le … »). Un
 // brouillon : la personne de l'équipe le relit et l'écrit à sa façon.
-export type Contexte = 'essai' | 'en_retard' | 'lecture_seule' | 'envoi' | 'autre';
+export type { Contexte };
 type Personne = { id: string; nom: string; roles: string[] };
 export function EcrireAuContact({ client, contexte, valeurs = {}, fermer, fait }: { client: { id: string; nom: string }; contexte: Contexte; valeurs?: Record<string, string>; fermer: () => void; fait: () => void }) {
   const api = useApi();
@@ -65,7 +68,7 @@ export function EcrireAuContact({ client, contexte, valeurs = {}, fermer, fait }
   const tries = [...liste].sort((a, b) => Number(b.roles.includes('proprietaire')) - Number(a.roles.includes('proprietaire')));
   const [qui, setQui] = useState('');
   const choisi = qui || tries[0]?.id || '';
-  const prenom = (tries.find((p) => p.id === choisi)?.nom ?? '').split(/\s+/)[0] ?? '';
+  const prenom = prenomDe(tries.find((p) => p.id === choisi)?.nom ?? '');
   const [sujet, setSujet] = useState(() => titre(`${K}.ecrire.objet.${contexte}`, valeurs));
   const [texte, setTexte] = useState('');
   const [touche, setTouche] = useState(false);
@@ -118,5 +121,5 @@ export function EcrireAuContact({ client, contexte, valeurs = {}, fermer, fait }
 
 // Le dernier échange, en une ligne (« Dernier échange : mar. 06/10, Nadia · on s'est parlé »).
 export const resultatEnMots = (r: ResultatAppel) => dire(`${K}.resultat.${r}`);
-export const contexteDe = (etat: string, raison?: string): Contexte =>
-  etat === 'essai' ? 'essai' : etat === 'en_retard' ? 'en_retard' : etat === 'lecture_seule' && raison !== 'suspendu' ? 'lecture_seule' : 'autre';
+export const contexteDe = (e: Etat): Contexte =>
+  e.etat === 'essai' ? 'essai' : e.etat === 'en_retard' ? (e.apresEssai ? 'essai_fini' : 'en_retard') : e.etat === 'lecture_seule' && e.raison !== 'suspendu' ? 'lecture_seule' : 'autre';

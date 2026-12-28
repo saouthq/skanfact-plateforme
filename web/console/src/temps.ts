@@ -41,6 +41,19 @@ export function dans(jour: string, aujourdhui: string): string {
   return n > 0 ? dire('console.ecran.temps.dans', { n }) : dire('console.ecran.temps.il_y_a', { n: -n });
 }
 
+// Un jour proche, comme on le dit : « demain », « mardi », « le 4 janvier » ; passé, « hier », « le 22 décembre ». Au-delà de
+// six mois, l'année aussi.
+export function jourProche(jour: string, aujourdhui: string): string {
+  const n = joursEntre(aujourdhui, jour);
+  if (Number.isNaN(n)) return '—';
+  if (n >= -1 && n <= 1) return dans(jour, aujourdhui);
+  if (n > 1 && n < 7) return new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long' }).format(new Date(utc(jour)));
+  const mots = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long', ...(Math.abs(n) > 180 ? { year: 'numeric' as const } : {}) }).format(new Date(utc(jour)));
+  return dire('console.ecran.temps.le', { jour: mots.replace(/^1 /, '1er ') });
+}
+// « lundi 28 décembre », sans l'année : la date du jour, en tête d'une page.
+export const jourEtMois = (jour: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(utc(jour))).replace(/ 1 /, ' 1er ');
+
 // Un instant par rapport à aujourd'hui : « aujourd'hui, 08:12 », « hier, 19:40 », « le 03/10/2026, 14:02 ».
 export function quand(instant: string | null | undefined, aujourdhui: string): string {
   if (!instant) return dire('console.ecran.temps.jamais');

@@ -6,9 +6,12 @@
 // Chaque demande a quelqu'un qui la suit (on la prend, on la confie), une priorité (urgente : deux heures au lieu de
 // vingt-quatre) et peut attendre la technique (0115 ; l'audit F13) ; répondre à une demande qu'un autre suit se fait
 // en le sachant, l'avertissement au-dessus du champ.
+import type { Canal } from '../types.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { abonnementEnMots, expliquer, type Etat, type Faits } from '../abonnement.ts';
+import { poserAdresse } from '../adresses.ts';
+import { prenomDe } from '../noms.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde } from '../contexte.ts';
 import { quand } from '../temps.ts';
 import { AccesDossier } from './AccesDossier.tsx';
@@ -16,7 +19,7 @@ import { Documentation, NotesPrivees, poserReponse, type FicheDoc, type NotePriv
 import { Evolutions, FenetreRattacher, PuceEvolution, type EvolutionDe } from './Evolutions.tsx';
 import { Alerte, Avatar, Bouton, Champ, Choix, Dialogue, Icone, Lien, maj, MenuLigne, Puce, toast, Vide, Zone, type NomIcone, type TonPuce } from '../ui.tsx';
 
-export type Canal = 'application' | 'email' | 'whatsapp' | 'telephone' | 'skanfact';
+export type { Canal };
 export type EtatDemande =
   | { etat: 'nouvelle' | 'a_repondre'; attendDepuis: string; heures: number; sansReponse: boolean }
   | { etat: 'attend_client'; depuis: string }
@@ -94,7 +97,6 @@ const pageDite = (d: Demande) => {
   if (d.ligne.entreprise.cabinet) return PAGES_CABINET.has(d.page) ? dire(`console.ecran.support.page_cabinet.${d.page}`) : d.page;
   return PAGES.has(d.page) ? dire(`console.ecran.support.page.${d.page}`) : d.page;
 };
-const prenomDe = (nom: string) => nom.trim().split(/\s+/)[0] ?? nom;
 
 // ── Une ligne de la liste ───────────────────────────────────────────────────────────────────────────────────────────
 function Ticket({ l, choisie, choisir, aujourdhui }: { l: LigneDemande; choisie: boolean; choisir: () => void; aujourdhui: string }) {
@@ -672,7 +674,7 @@ function sousLesDoigts(): boolean {
   return !!zone && zone.value.trim() !== '';
 }
 
-export function Support({ demande: demandee, vue: vueDemandee }: { demande: string | null; vue: string | null }) {
+export function Support({ demande: demandee, vue: vueDemandee, tour }: { demande: string | null; vue: string | null; tour: number }) {
   const [choisie, setChoisie] = useState<string | null>(demandee);
   const vueDe = (v: string | null) => (v === 'closes' || v === 'doc' || v === 'evolutions' ? v : 'ouvertes');
   const [vue, setVue] = useState<'ouvertes' | 'closes' | 'doc' | 'evolutions'>(vueDe(vueDemandee));
@@ -681,14 +683,13 @@ export function Support({ demande: demandee, vue: vueDemandee }: { demande: stri
   const { moi } = useConsole();
   // Une demande nommée d'ailleurs (« Répondre », dans « À décider ») remplace celle-ci ; l'adresse suit le choix, sans
   // recharger la page ni la remonter en haut.
-  useEffect(() => { if (demandee) setChoisie(demandee); }, [demandee]);
-  useEffect(() => { if (vueDemandee) setVue(vueDe(vueDemandee)); }, [vueDemandee]);
+  useEffect(() => { if (demandee) setChoisie(demandee); setVue(vueDe(vueDemandee)); }, [demandee, vueDemandee, tour]);
   useEffect(() => {
     const p = new URLSearchParams();
     if (choisie && vue !== 'doc' && vue !== 'evolutions') p.set('demande', choisie);
     if (vue !== 'ouvertes') p.set('vue', vue);
     const s = p.toString();
-    history.replaceState(null, '', `#/support${s ? `?${s}` : ''}`);
+    poserAdresse(`#/support${s ? `?${s}` : ''}`);
   }, [choisie, vue]);
   // La page des closes (0114) : elle ne vit qu'ici, et revient à la première quand on revient aux ouvertes.
   const [debutCloses, setDebutCloses] = useState(0);
@@ -746,11 +747,12 @@ export function Support({ demande: demandee, vue: vueDemandee }: { demande: stri
     <>
       <header className="c-entete">
         <div className="c-entete-texte">
-          <h1>{titre('console.ecran.support.titre')}</h1>
-          <p className="c-entete-sous">{phrase('console.ecran.support.sous')}</p>
+          <h1>{titre(vue === 'doc' ? 'console.ecran.nav.documentation' : vue === 'evolutions' ? 'console.ecran.nav.evolutions' : 'console.ecran.support.titre')}</h1>
+          {vue === 'doc' || vue === 'evolutions' ? null : <p className="c-entete-sous">{phrase('console.ecran.support.sous')}</p>}
         </div>
-        {/* La documentation interne (0133) : une vue de l'écran, et le chemin du retour aux demandes. */}
-        <div className="c-entete-actions">
+        {/* La documentation interne (0133) et les évolutions : deux vues de l'écran, que le menu ouvre sur un ordinateur ; au
+            téléphone, où il est refermé, ces boutons y mènent et en reviennent. */}
+        <div className="c-entete-actions c-onglets-du-menu">
           {vue === 'doc' || vue === 'evolutions' ? <Bouton icone="retour" onClick={() => setVue('ouvertes')}>{titre('console.ecran.support.doc.retour')}</Bouton> : null}
           {vue !== 'evolutions' ? <Bouton icone="echange" onClick={() => setVue('evolutions')}>{titre('console.ecran.support.ev.ouvrir')}</Bouton> : null}
           {vue !== 'doc' ? <Bouton icone="copier" onClick={() => setVue('doc')}>{titre('console.ecran.support.doc.ouvrir')}</Bouton> : null}

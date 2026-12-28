@@ -54,7 +54,7 @@ export function FicheGroupe({ id }: { id: string }) {
   const dernier = g.societes.map((s) => s.dernierAppel).filter((x): x is NonNullable<Societe['dernierAppel']> => !!x).sort((a, b) => b.le.localeCompare(a.le))[0] ?? null;
   const faireDuMenu = (x: Societe) => ({
     geste: (ge: Geste) => setGeste({ id: x.id, geste: ge }), acces: () => setAcces({ id: x.id, nom: x.raisonSociale }),
-    appel: () => setAppel({ id: x.id, nom: x.raisonSociale }), ecrire: () => setEcrire({ client: { id: x.id, nom: x.raisonSociale }, contexte: contexteDe(x.etat.etat, x.etat.etat === 'lecture_seule' ? x.etat.raison : undefined) }),
+    appel: () => setAppel({ id: x.id, nom: x.raisonSociale }), ecrire: () => setEcrire({ client: { id: x.id, nom: x.raisonSociale }, contexte: contexteDe(x.etat) }),
   });
   // Le menu porte les gestes de chaque société, sous son nom (une section par société).
   const actions = g.societes.flatMap((x) => actionsDe(x, moi.role, faireDuMenu(x)).map((a) => ({ ...a, section: x.raisonSociale })));

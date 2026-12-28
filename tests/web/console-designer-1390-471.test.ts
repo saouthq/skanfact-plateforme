@@ -79,7 +79,7 @@ describe('désigner l\'entreprise SkanFact, et le menu d\'un dossier tenu', () =
   it('sans entreprise SkanFact, l\'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend', async () => {
     const p = await ouvrir('#/'), ligne = p.locator('.c-decider li', { hasText: 'Désigner l\'entreprise SkanFact, pour pouvoir facturer' });
     await ligne.waitFor({ timeout: 20_000 });
-    expect(net(await ligne.innerText())).toMatch(/(?:Une facture attend|\d+ factures attendent) d'être préparées?, et aucune ne peut l'être tant que l'entreprise qui les émet n'est pas désignée/);
+    expect(net(await ligne.innerText())).toMatch(/Tant que personne n'est désigné, aucune facture d'abonnement ne part\. Cela se fait une fois\. (?:Une facture attend|\d+ factures attendent)/);
     await ligne.getByRole('link', { name: /la désigner/i }).click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/reglages?onglet=factures');
     await expect.poll(() => p.locator('#rg-factures').evaluate((e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }).catch(() => false), { timeout: 15_000 }).toBe(true);

@@ -82,11 +82,11 @@ describe('la mesure, à la souris', () => {
     fs.rmSync(dossier, { recursive: true, force: true });
   });
 
-  it('la direction l\'ouvre depuis « La plateforme » ; le support ne la voit pas', async () => {
+  it('la direction l\'ouvre depuis le menu, « Croissance » ; le support ne la voit pas', async () => {
     const p = await ouvrirAvec(jD, { hash: '#/' });
     await cliquer(p.locator('nav a[href="#/mesure"]'));
     await p.locator('.c-me-bandeau').waitFor({ timeout: 20_000 });
-    expect(net(await p.locator('h1').innerText())).toBe('La mesure');
+    expect(net(await p.locator('h1').innerText())).toBe('Croissance');
     await fermer(p);
     const s = await ouvrirAvec(jS, { hash: '#/' });
     await s.locator('nav a[href="#/support"]').waitFor({ timeout: 20_000 });

@@ -7,6 +7,7 @@ declarerTextes({
   // Les gestes de la console (serveur/console/gestes.ts) : ce que le refus dira, « ton rôle ne permet pas de … ».
   'geste.console.session': 'ouvrir ta session de la console',
   'geste.console.accueil.voir': 'voir l\'accueil de la console',
+  'geste.console.taches.gerer': 'reporter ou confier une ligne de son accueil',
   'geste.console.clients.voir': 'voir les clients et leurs abonnements',
   'geste.console.abonnement.prolonger': 'prolonger un essai',
   'geste.console.abonnement.offrir_mois': 'offrir un mois sur la prochaine facture',
@@ -90,6 +91,14 @@ declarerTextes({
   'console.sans_balise': 'ce texte part sur la page d\'état publique : sans les signes < ni >',
   // (1.109.0) Un message prêt d'une fiche (ses passages entre crochets) envoyé sans être rempli.
   'console.a_remplir': 'un passage entre crochets reste à remplir : la page d\'état publique ne montre que des phrases finies',
+  'console.taches.partie': 'cette ligne n\'est plus dans ta liste : elle vient d\'être réglée. Relis l\'accueil',
+  'console.taches.trop_loin': 'cette ligne ne se reporte pas après le {au}',
+  'console.taches.pas_pour_lui': 'cette personne ne lit pas cette ligne sur son accueil : confie-la à quelqu\'un dont le rôle l\'ouvre',
+  'console.taches.demande_suivie': 'une demande de support garde toujours quelqu\'un : confie-la à un autre membre',
+  'console.taches.motif.reportee': 'reportée depuis l\'accueil',
+  'console.taches.motif.reprise': 'remise dans la liste depuis l\'accueil',
+  'console.taches.motif.confiee': 'confiée depuis l\'accueil',
+  'console.taches.motif.rendue': 'rendue à l\'équipe depuis l\'accueil',
   'console.motif_requis': 'un geste de la console demande son motif, trois caractères au moins : il reste dans son histoire',
   // Les versions du service (docs/console.md C27).
   'console.versions.hors_depot': 'le suiveur n\'installe qu\'une des trente dernières versions du dépôt : celle-ci n\'en est plus',

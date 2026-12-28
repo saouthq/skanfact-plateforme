@@ -13,6 +13,7 @@
 // laissé ouvert sans personne, il ne tient pas la session de la console éveillée.
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { dire, phrase, selon, titre, typo } from '../langue.ts';
+import { poserAdresse } from '../adresses.ts';
 import { useConsole, useLecture, useRelireQuandOnRegarde } from '../contexte.ts';
 import { Barres, Bande, Courbe, echelle, Trait, type Abscisse, type Case, type Contenu, type Ton } from '../graphes.tsx';
 import { decimal, duree, entier, minutes, pourCent } from '../nombres.ts';
@@ -823,52 +824,51 @@ function BandeauAlerte({ a, maintenant, grand }: { a: AlertesEnCours; maintenant
   );
 }
 
-// Le dernier compte d'alertes lu, d'une vue à l'autre : pendant qu'une vue se lit, son onglet « Alertes » garde le
-// compte qu'il montrait. Sans lui, le compte disparaît puis revient à chaque changement d'onglet, et les onglets qui le
-// suivent glissent de trente points sous le curseur, deux fois par clic.
-let alertesLues: AlertesEnCours | null = null;
+// Le dernier compte d'alertes et le dernier état lus, d'une vue à l'autre : pendant qu'une vue se lit, l'onglet « Alertes »
+// garde le compte qu'il montrait, et le titre son état. Sans eux, ils disparaissent puis reviennent à chaque changement de
+// vue, et les onglets glissent ou remontent sous le doigt, deux fois par geste.
+let alertesLues: AlertesEnCours | null = null, briquesLues: Brique[] | null = null;
 
 export function EnteteService({ vue, d, relire, occupe, periode }: {
   vue: VueDuService; d: PourEntete | null; relire: () => void; occupe: boolean;
   periode?: { valeur: Periode; choisir: (p: Periode) => void };
 }) {
-  useEffect(() => { if (d) alertesLues = d.alertesEnCours; }, [d]);
-  const a = d ? d.alertesEnCours : alertesLues;
+  const { signaler } = useConsole();
+  useEffect(() => { if (d) { alertesLues = d.alertesEnCours; briquesLues = d.briques; } }, [d]);
+  const a = d ? d.alertesEnCours : alertesLues, briques = d ? d.briques : briquesLues;
+  const n = a?.n ?? null, graves = a?.graves ?? 0;
+  useEffect(() => { if (n !== null) signaler({ alertes: { n, dit: selon(n, `${K}.onglet.alertes_n`), grave: graves > 0 } }); }, [n, graves, signaler]);
   return (
     <div className="c-sv-entete">
-      <div className="c-sv-entete-haut">
-        <nav className="c-fil" aria-label={titre(`${K}.fil`)}>
-          <a href="#/">{titre(`${K}.fil.console`)}</a><Icone nom="droite" taille={14} />
-          {/* (1.390.37, issue 5 CONSOLE-16) Une seule forme : « Console › Service » sur la vue d'ensemble, « Console › Service ›
-              Alertes » sur un onglet (la vue d'ensemble disait « Console › La plateforme › Service »). */}
-          {vue === 'vue' ? <span aria-current="page">{titre(`${K}.fil.service`)}</span>
-            : <><a href="#/service">{titre(`${K}.fil.service`)}</a><Icone nom="droite" taille={14} /><span aria-current="page">{titre(`${K}.onglet.${vue}`)}</span></>}
-        </nav>
-        <EnDirect maintenant={d?.maintenant ?? null} relire={relire} occupe={occupe} />
-      </div>
+      {/* (1.390.473) Le titre dit la page où l'on est, et le menu où elle se range : plus de fil au-dessus. */}
       <header className="c-entete c-sv-entete-titre">
-        <div className="c-titre-ligne"><h1>{titre(`${K}.titre`)}</h1>{d ? <EtatGeneral briques={d.briques} /> : null}</div>
-        {periode ? (
-          <div className="c-segments c-sv-periodes" role="group" aria-label={dire(`${K}.periode.groupe`)}>
-            {PERIODES.map((p) => (
-              <button key={p} type="button" className="c-pilule" aria-pressed={periode.valeur === p} onClick={() => periode.choisir(p)}>{dire(`${K}.periode.${p}`)}</button>
-            ))}
-          </div>
-        ) : null}
+        <div className="c-titre-ligne"><h1>{titre(vue === 'vue' ? `${K}.titre` : `${K}.onglet.${vue}`)}</h1>{briques ? <EtatGeneral briques={briques} /> : null}</div>
+        {/* Sur un ordinateur, ces pages sont dans le menu ; au téléphone et sur une tablette, où il est refermé, la rangée reste,
+            juste sous le titre : avant la période, que toutes les vues n'ont pas, et qui la descendait ou la remontait. */}
+        <nav className="c-onglets c-sv-onglets c-onglets-du-menu" aria-label={titre(`${K}.onglets`)}>
+          {ONGLETS.map((o) => (
+            <a key={o.vue} href={o.href} aria-current={vue === o.vue ? 'page' : undefined}>
+              {titre(`${K}.onglet.${o.vue}`)}
+              {o.vue === 'alertes' && a && a.n > 0 ? (
+                <>
+                  <span className={`c-onglet-n${a.graves ? ' c-onglet-n-grave' : ''}`} aria-hidden="true">{entier(a.n)}</span>
+                  <span className="c-cache">{selon(a.n, `${K}.onglet.alertes_n`)}</span>
+                </>
+              ) : null}
+            </a>
+          ))}
+        </nav>
+        <div className="c-sv-entete-droite">
+          <EnDirect maintenant={d?.maintenant ?? null} relire={relire} occupe={occupe} />
+          {periode ? (
+            <div className="c-segments c-sv-periodes" role="group" aria-label={dire(`${K}.periode.groupe`)}>
+              {PERIODES.map((p) => (
+                <button key={p} type="button" className="c-pilule" aria-pressed={periode.valeur === p} onClick={() => periode.choisir(p)}>{dire(`${K}.periode.${p}`)}</button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </header>
-      <nav className="c-onglets c-sv-onglets" aria-label={titre(`${K}.onglets`)}>
-        {ONGLETS.map((o) => (
-          <a key={o.vue} href={o.href} aria-current={vue === o.vue ? 'page' : undefined}>
-            {titre(`${K}.onglet.${o.vue}`)}
-            {o.vue === 'alertes' && a && a.n > 0 ? (
-              <>
-                <span className={`c-onglet-n${a.graves ? ' c-onglet-n-grave' : ''}`} aria-hidden="true">{entier(a.n)}</span>
-                <span className="c-cache">{selon(a.n, `${K}.onglet.alertes_n`)}</span>
-              </>
-            ) : null}
-          </a>
-        ))}
-      </nav>
       {d && vue !== 'alertes' ? <BandeauAlerte a={d.alertesEnCours} maintenant={d.maintenant} grand={vue === 'vue'} /> : null}
     </div>
   );
@@ -878,7 +878,7 @@ export function EnteteService({ vue, d, relire, occupe, periode }: {
 export function Service({ periode: demandee }: { periode: string | null }) {
   const { moi } = useConsole();
   const [periode, setPeriode] = useState<Periode>(estPeriode(demandee) ? demandee : '24h');
-  useEffect(() => { history.replaceState(null, '', `#/service${periode === '24h' ? '' : `?periode=${periode}`}`); }, [periode]);
+  useEffect(() => { poserAdresse(`#/service${periode === '24h' ? '' : `?periode=${periode}`}`); }, [periode]);
   const [l, relire] = useLecture<Donnees>(`/console/service?periode=${periode}`, 'service');
   useRelireTantQueRegarde(relire);
   const d = l.etat === 'lu' ? l.donnees : null;

@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { CATEGORIES, offreEtPeriode, type Categorie, type Etat, type Faits } from '../abonnement.ts';
 import { montant } from '../argent.ts';
+import { poserAdresse } from '../adresses.ts';
 import { useConsole, useLecture, type Role } from '../contexte.ts';
 import { dans, jourCourt, jourDe, jourMois, quand } from '../temps.ts';
 import { Alerte, Bouton, Icone, Lien, maj, Vide, type NomIcone } from '../ui.tsx';
@@ -173,14 +174,14 @@ function LigneEcheance({ l, aujourdhui }: { l: Ligne; aujourdhui: string }) {
 }
 
 // ── L'écran ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-export function Abonnements({ vue: vueDemandee }: { vue: string | null }) {
+export function Abonnements({ vue: vueDemandee, tour }: { vue: string | null; tour: number }) {
   const { moi } = useConsole();
   const lue = (v: string | null): Vue => (VUES.includes(v as Vue) ? v as Vue : 'avenir');
   const [vue, setVue] = useState<Vue>(lue(vueDemandee));
   const [debut, setDebut] = useState(0);
   // Une vue demandée d'ailleurs (une adresse recopiée, « Précédent ») remplace celle-ci ; l'adresse suit le choix.
-  useEffect(() => { setVue(lue(vueDemandee)); setDebut(0); }, [vueDemandee]);
-  useEffect(() => { history.replaceState(null, '', `#/abonnements${vue === 'avenir' ? '' : `?vue=${vue}`}`); }, [vue]);
+  useEffect(() => { setVue(lue(vueDemandee)); setDebut(0); }, [vueDemandee, tour]);
+  useEffect(() => { poserAdresse(`#/abonnements${vue === 'avenir' ? '' : `?vue=${vue}`}`); }, [vue]);
   const [l, relire] = useLecture<Donnees>(`/console/abonnements?vue=${vue}&limite=${PAGE}&debut=${debut}`, 'abonnements');
   const lu = l.etat === 'lu' ? l.donnees : null;
   const aujourdhui = lu?.aujourdhui ?? moi.aujourdhui;

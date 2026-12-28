@@ -259,7 +259,7 @@ it.each([390, 320])('au téléphone (%i de large), un mois par bloc, rien ne dé
 it('(1.390.472) un cabinet appris pendant qu\'une fenêtre est ouverte : l\'onglet le dit quand même', async () => {
   const e = await monterDossier(a, 'lente', TROIS);
   // La réponse qui dit qu'un cabinet tient le dossier est retenue : une connexion lente.
-  let lacher = () => undefined as void;
+  let lacher: () => void = () => undefined;
   const retenue = new Promise<void>((ok) => { lacher = ok; });
   const { p, erreurs, cx } = await e.ouvrir({ avant: (q) => q.route('**/messages/attente*', async (r) => { await retenue; await r.continue().catch(() => undefined); }) });
   await p.locator('#c-tabs').waitFor({ timeout: 20_000 });
