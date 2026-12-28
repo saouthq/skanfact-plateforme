@@ -18,6 +18,7 @@ import { routesSocle } from '../../serveur/routes/socle.ts';
 import { routesV10 } from '../../serveur/v10/routes.ts';
 import { declarerGestesVentes } from '../../serveur/ventes/gestes.ts';
 import { routesVentes } from '../../serveur/ventes/routes.ts';
+import { quandToutEstEcrit } from '../tout-est-ecrit.ts';
 
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
 const pool = creerPool(inject('pgApp'));
@@ -309,6 +310,7 @@ describe('les droits geste par geste dans le dossier v10', () => {
     const e = await entreprise();
     const traces = async () => Number((await admin.query(`select count(*) n from socle.audit where entreprise = $1 and lecture and geste = 'paie.dossier.voir'`, [e.ent])).rows[0].n);
     const depart = await traces();
+    await quandToutEstEcrit(admin);
     const l = await e.lire(e.proprio.jeton);
     expect(await traces()).toBe(depart + 1);
     await e.lire(e.membres.paie?.jeton ?? '');

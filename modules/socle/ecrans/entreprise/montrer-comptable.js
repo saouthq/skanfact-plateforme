@@ -67,7 +67,7 @@
     const b = $('button', p);
     if (b) b.onclick = () => {
       const lire = s => { const e = $(s, v); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
-      const titre = [lire('h1'), lire('.tabs .active, .choix-t .on, [role="tab"][aria-selected="true"]')].filter(Boolean).join(' › ');
+      const titre = [lire('h1'), lire('#c-livres:not([hidden]) .active') || lire('.tabs .active, .choix-t .on, [role="tab"][aria-selected="true"]').replace(/\s*\d+$/, '')].filter(Boolean).join(' › ');
       ecrireAuComptable(`Bonjour, peux-tu regarder ma page « ${titre} »${seDepose() ? ' avant que je dépose' : ''} ?`);
     };
   }

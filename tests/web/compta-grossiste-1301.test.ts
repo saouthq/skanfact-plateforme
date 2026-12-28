@@ -16,6 +16,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -149,14 +150,17 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     p.on('dialog', (d) => { erreurs.push(`fenêtre du navigateur : ${d.message()}`); void d.dismiss(); });
     const photo = (nom: string, plein = true) => p.screenshot({ path: path.join(PHOTOS, `compta-1301-${nom}.png`), fullPage: plein });
     const lire = async (sel: string) => net(await p.locator(sel).innerText());
-    const onglet = async (t: string) => { await p.locator(`#c-tabs [data-tab="${t}"]`).click(); await p.waitForTimeout(250); };
+    const onglet = async (t: string) => { await ouvrirOnglet(p, t); await p.waitForTimeout(250); };
     // Les pièces de ce grossiste sont de 2026 : l'année se choisit, la page s'ouvre sur celle d'aujourd'hui.
     const mois = async (m: string) => { await onglet('ventes'); await p.locator('#c-year').selectOption('2026'); await p.locator('#c-month').selectOption(m); await p.waitForTimeout(250); };
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
     await p.locator('#c-tabs').waitFor({ timeout: 20_000 });
     await plusTard(p);
-    // ── 1. La DA des listes : le chemin, la phrase qui dit le cabinet, les onglets et la période dans la barre.
-    await expect.poll(async () => lire('.page-head .sous'), { timeout: 15_000 }).toBe('Tes ventes, tes achats, ta TVA et tes livres, mois par mois — et ce que ton cabinet en a fait');
+    // ── 1. La DA des listes : le chemin, la phrase de chaque onglet (celle du Cabinet dit le sien), les onglets, et la période avec les livres.
+    await onglet('cabinet');
+    await expect.poll(async () => lire('.page-head .sous'), { timeout: 15_000 }).toBe('Ce que ton cabinet a fait, et ce qu\'il attend de toi');
+    await onglet('ventes');
+    expect(await lire('.page-head .sous')).toBe('Tes ventes, tes achats, ta TVA et tes écritures, pièce par pièce');
     expect(await lire('.page-head .chemin')).toBe('Accueil Comptabilité');
     expect(await p.locator('.lf.mg.cpt .mg-barre #c-tabs.pa-seg').count()).toBe(1);
     expect(await p.locator('.lf.mg.cpt .mg-barre #c-period select').count()).toBe(2);
@@ -255,14 +259,14 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await t.locator('#c-tabs').waitFor({ timeout: 20_000 });
     await plusTard(t);
     for (const o of ['ventes', 'tva', 'calendrier', 'clotures']) {
-      await t.locator(`#c-tabs [data-tab="${o}"]`).click();
+      await ouvrirOnglet(t, o);
       await t.waitForTimeout(400);
       expect(await t.evaluate(() => document.documentElement.scrollWidth - innerWidth), o).toBeLessThanOrEqual(0);
       // (1.388.91) La page qui ne défile pas ne suffit pas : un cadre qui rogne garderait la page à 390 px et couperait
       // les onglets. La barre elle-même tient dans l'écran (elle défile dans son cadre).
       expect(await t.evaluate(() => Math.round(document.querySelector('#c-tabs')?.getBoundingClientRect().right ?? Infinity) - innerWidth), `${o} : la barre dans l'écran`).toBeLessThanOrEqual(0);
     }
-    await t.locator('#c-tabs [data-tab="tva"]').click();
+    await ouvrirOnglet(t, 'tva');
     await t.waitForTimeout(600);
     await t.screenshot({ path: path.join(PHOTOS, 'compta-1301-telephone-tva.png'), fullPage: true });
 
@@ -286,12 +290,13 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await s2.goto(`${serveur.adresse}/v10/?e=${ent2}#/compta`);
     await s2.locator('#c-tabs').waitFor({ timeout: 20_000 });
     await plusTard(s2);
-    expect(net(await s2.locator('.page-head .sous').innerText())).toBe('Tes ventes, tes achats, ta TVA et tes livres, mois par mois');
+    await ouvrirOnglet(s2, 'cabinet');
+    expect(net(await s2.locator('.page-head .sous').innerText())).toBe('Ton comptable, dans les mêmes données que toi');
     await s2.locator('#c-tabs [data-tab="calendrier"]').click();
     await s2.waitForTimeout(500);
     expect(await s2.locator('#p-decl-cabinet').count()).toBe(0);
     expect(await s2.getByRole('button', { name: 'Marquer déposée' }).count()).toBeGreaterThan(0);
-    await s2.locator('#c-tabs [data-tab="clotures"]').click();
+    await ouvrirOnglet(s2, 'clotures');
     await s2.waitForTimeout(400);
     expect(await s2.locator('#clot-cabinet').count()).toBe(0);
     expect(erreurs).toEqual([]);

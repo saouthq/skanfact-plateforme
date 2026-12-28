@@ -26,6 +26,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -328,7 +329,7 @@ describe('le lot achats, à l\'écran', () => {
     // La clôture du mois réclame de nouveau les justificatifs, qu'on joint en ligne (FA-2026/118, en mars, n'en a pas).
     await aller(p, '#/compta');
     await plusTard(p);
-    await p.locator('#c-tabs [data-tab=clotures]').click();
+    await ouvrirOnglet(p, 'clotures');
     await expect.poll(async () => net(await p.locator('#c-body').innerText()), { timeout: 10_000 }).toMatch(/État/);
     expect(net(await p.locator('#c-body').innerText())).toContain('sans justificatif');
 

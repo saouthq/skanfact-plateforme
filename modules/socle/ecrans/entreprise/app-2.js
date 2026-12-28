@@ -2400,16 +2400,19 @@
     if (!years.includes(s.year)) s.year = years[0];
     const waiting = C.assetsToCreate(data);
 
+    // (1.390.460) Un onglet de la Comptabilité pour qui la lit : ses vues sont alors un segment, sous les onglets ; sa propre page sinon.
+    const parCompta = C.vuesDePage(data, 'immos').some(p => p.id === 'compta') && !pageCachee('compta'), nomPage = parCompta ? 'Comptabilité' : 'Immobilisations', ditActif = parCompta ? 'aria-pressed' : 'aria-selected';
     $('#view').innerHTML = `
-      <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Immobilisations</span></div><h1>Immobilisations</h1><p class="sous">Ce que tu gardes plusieurs années, ce qu'il coûte chaque année, ce qu'il vaut encore</p></div>
+      <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>${nomPage}</span></div><h1>${nomPage}</h1><p class="sous">Ce que tu gardes plusieurs années, ce qu'il coûte chaque année, ce qu'il vaut encore</p></div>
         <div class="actions">
           <select id="im-year" ${s.tab === 'attente' ? 'hidden' : ''}>${years.map(y => `<option ${y === s.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
           <button class="btn" id="im-csv">Exporter en CSV</button>
           <button class="btn btn-primary" id="new-imm">+ Nouveau bien</button>
         </div></div>
       <div class="lf mg ca im">
-        <div class="mg-barre"><div class="pa-seg" id="im-tabs" role="tablist" aria-label="Les immobilisations">${IMMO_TABS.map(([id, label]) =>
-          `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === s.tab}" class="${id === s.tab ? 'active' : ''}">${label}${id === 'attente' && waiting.length ? ` <span class="nav-count">${waiting.length}</span>` : ''}</button>`).join('')}</div></div>
+        ${parCompta ? `<div class="mg-barre" id="c-barre">${ongletsCompta('immos')}</div>` : ''}
+        <div class="mg-barre"><div class="pa-seg" id="im-tabs" role="${parCompta ? 'group' : 'tablist'}" aria-label="Les immobilisations">${IMMO_TABS.map(([id, label]) =>
+          `<button type="button"${parCompta ? '' : ' role="tab"'} data-tab="${id}" ${ditActif}="${id === s.tab}" class="${id === s.tab ? 'active' : ''}">${label}${id === 'attente' && waiting.length ? ` <span class="nav-count">${waiting.length}</span>` : ''}</button>`).join('')}</div></div>
         <div class="cf-carte"><div class="cf-onglet" id="im-body"></div></div>
       </div>`;
 
@@ -2600,9 +2603,10 @@
       if (s.tab === 'sorties') return drawDisposals();
       drawTable();
     });
+    if (parCompta) brancherOngletsCompta(() => navigate('#/compta'));
     $$('#im-tabs button').forEach(b => b.onclick = () => {
       s.tab = b.dataset.tab;
-      $$('#im-tabs button').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-selected', String(x === b)); });
+      $$('#im-tabs button').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute(ditActif, String(x === b)); });
       draw();
     });
     $('#im-year').onchange = e => { s.year = e.target.value; Object.values(pgI).forEach(x => { x.page = 1; }); draw(); };
@@ -3447,7 +3451,7 @@
       const nonPointe = C.round3(pos.accounts.filter(a => !C.seCompte(a)).reduce((x, a) => x + (a.pending || 0), 0));
       $('#t-body').innerHTML = `
         <div class="tr-cartes" id="tr-comptes">${pos.accounts.map(carte).join('')}</div>
-        ${/* (1.390.286, essai B n° 103) Le cabinet tient la comptabilité : dix-sept Z posés par lui, et la caisse disait 0,000 sans dire pourquoi. */''}${comptaTenueParCabinet() ? `<p class="small muted mb" id="tr-note-cabinet">Ces soldes comptent ce que tu fais dans SkanFact : tes encaissements, tes règlements, tes comptages du tiroir. Ce que ton cabinet saisit pour toi (tickets Z, relevés de banque) est dans sa comptabilité, que tu lis dans <button type="button" class="btn-lien" id="tr-vers-ecritures">Comptabilité › Écritures</button>.</p>` : ''}
+        ${/* (1.390.286, essai B n° 103) Le cabinet tient la comptabilité : dix-sept Z posés par lui, et la caisse disait 0,000 sans dire pourquoi. */''}${comptaTenueParCabinet() ? `<p class="small muted mb" id="tr-note-cabinet">Ces soldes comptent ce que tu fais dans SkanFact : tes encaissements, tes règlements, tes comptages du tiroir. Ce que ton cabinet saisit pour toi (tickets Z, relevés de banque) est dans sa comptabilité, que tu lis dans <button type="button" class="btn-lien" id="tr-vers-ecritures">Comptabilité › Livres › Écritures</button>.</p>` : ''}
         ${/* (1.353.0) L'argent reçu ou payé sans compte (un virement noté avant d'avoir un compte bancaire) : compté, nommé, avec le geste. */''}${pos.sansCompte && pos.sansCompte.nombre ? `<div class="bandeau info mb" id="tr-sans-compte"><div class="txt"><b>${C.money(pos.sansCompte.montant, cur)} sans compte</b>
           <span class="small">${pl(pos.sansCompte.nombre, 'règlement')} par virement, chèque ou carte ${pos.sansCompte.nombre > 1 ? 'n\'ont' : 'n\'a'} pas de compte bancaire où se ranger : ${pos.sansCompte.nombre > 1 ? 'ils sont comptés' : 'il est compté'} dans « Disponible », et ${pos.sansCompte.nombre > 1 ? 'iront' : 'ira'} dans ton compte dès qu'il existe.</span></div>
           <button type="button" class="btn btn-sm" id="tr-creer-banque">Créer le compte bancaire…</button></div>` : ''}
@@ -4883,7 +4887,7 @@
         + section('s-canaux', comptoir ? 'Factures et comptoir' : 'Les factures', 'stat.canaux', `<div class="lf-tab scroll-x"><table class="list lf-table" data-sans-cartes><thead><tr><th>Vendu par</th><th class="r">Pièces</th><th class="r">HT</th><th class="r">Panier moyen HT</th></tr></thead><tbody>
             ${ligneCanal('Factures', canaux.factures)}${comptoir ? ligneCanal('Tickets de caisse', canaux.comptoir) : ''}</tbody>
             <tfoot><tr><td><span class="pied-t"><b>${h(p.label.charAt(0).toUpperCase() + p.label.slice(1))}</b></span></td><td class="r m">${cur1.invoices}</td><td class="r m">${lfMontant(cur1.ht, cur)}</td><td></td></tr></tfoot></table></div>
-          <p class="small mu sx-note" id="s-tva">TVA collectée sur la période : <b>${h(C.money(cur1.tvaCollectee, cur))}</b>, avoirs déduits${Math.abs(cur1.cession.tva) > 0.0005 ? `, dont ${h(C.money(cur1.cession.tva, cur))} sur la revente d'un bien` : ''}. Ce que tu reverses vraiment (moins la TVA de tes achats et ton crédit) se lit dans Comptabilité › TVA à payer. ${info('stat.vat')}</p>
+          <p class="small mu sx-note" id="s-tva">TVA collectée sur la période : <b>${h(C.money(cur1.tvaCollectee, cur))}</b>, avoirs déduits${Math.abs(cur1.cession.tva) > 0.0005 ? `, dont ${h(C.money(cur1.cession.tva, cur))} sur la revente d'un bien` : ''}. Ce que tu reverses vraiment (moins la TVA de tes achats et ton crédit) se lit dans Comptabilité › Le mois. ${info('stat.vat')}</p>
           ${ligneCession(cur1.cession)}`)
         + `<div class="sx-deux">${section('s-items', 'Ce qui se vend le mieux', 'stat.items', items.length ? `<ul class="rank">${items.map(x => `<li><span class="name">${h(x.label)}</span><span class="bar"><i style="width:${largeurRang(x.ht, itemMax)}%"></i></span><span class="amt">${C.money(x.ht, cur)}</span></li>`).join('')}</ul>
             <p class="small mu sx-note">Regroupées par libellé, remises comprises.${items.some(x => x.acomptes) ? ' Un acompte facturé a sa ligne, le mois où il est facturé ; le mois du solde, sa déduction vient en moins de cette ligne.' : ''}</p>` : vide('Aucune vente sur cette période', 'Le classement se remplit dès la première facture émise.'))}
@@ -5135,12 +5139,32 @@
   const redessinerTreso = () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); };
   // « d'octobre », « d'août », « de septembre » : l'élision devant une voyelle.
   const deMois = m => (/^[aeiouyéèêâh]/i.test(String(m)) ? `d'${m}` : `de ${m}`);
+  // (1.390.460) Les onglets de la Comptabilité, la même rangée sur les Immobilisations (leur page garde son adresse) : on change d'onglet, pas
+  // d'endroit. Le nombre d'« Échéances » est celui des déclarations en retard, compté par la fonction qui les liste.
+  const ongletCompta = () => (COMPTA_LIVRES.includes(comptaState.tab) ? 'livres' : comptaState.tab);
+  const echeancesCompta = jours => C.calendrierFiscal(data, C.today(), jours, { company: company(), tvaEchue: !tvaChezCabinet() });
+  function ongletsCompta(actif) {
+    const immos = C.vuesDePage(data, 'compta').find(p => p.id === 'immos' && !pageCachee('immos')), tard = echeancesCompta(1).filter(x => x.retard).length;
+    return `<div class="pa-seg" id="c-tabs" role="tablist" aria-label="La comptabilité">${[['mois', 'Le mois'], ['calendrier', 'Échéances'], ['livres', 'Livres'], ...(immos ? [['immos', 'Immobilisations']] : []), ['cabinet', 'Cabinet']].map(([id, label]) =>
+      `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === actif}" class="${id === actif ? 'active' : ''}"${id === 'immos' && pageReservee(immos) ? ' title="Dans l\'offre Complet : ici, tu peux lire, pas créer."' : ''}>${label}${id === 'calendrier' && tard ? `<span class="tab-n" title="${pl(tard, 'déclaration')} en retard">${tard}</span>` : ''}${id === 'immos' && pageReservee(immos) ? CADENAS : ''}</button>`).join('')}</div>`;
+  }
+  function brancherOngletsCompta(aller) {
+    $$('#c-tabs [data-tab]').forEach(b => b.onclick = () => {
+      const id = b.dataset.tab;
+      if (id === 'immos') return void (routeOf(location.hash) === 'immos' || navigate('#/immos'));
+      comptaState.tab = id === 'livres' ? comptaState.livre : id;
+      aller();
+    });
+  }
+  const FEUILLE_MOIS = '../plateforme/compta-mois.css';
   routes.compta = () => {
     const cur = company().currency;
     // (1.390.335, essai comptable T14) Les années de TOUTES les pièces, pas des seules ventes : une entreprise reprise au
     // 31/12/2026 par une opération diverse (bilan d'ouverture, achats, banque) perdait 2026 dès janvier 2027.
     // (1.390.421) Les bulletins aussi : une entreprise qui n'a encore que ses salaires perdait de même l'année finie.
-    const years = Array.from(new Set(C.datesDesPieces(data).concat((data.payslips || []).map(b => String(b.year))).map(d => String(d).slice(0, 4)).filter(y => /^\d{4}$/.test(y)).concat([C.today().slice(0, 4)]))).sort().reverse();
+    const vues = C.datesDesPieces(data).concat((data.payslips || []).map(b => String(b.year))).map(d => Number(String(d).slice(0, 4))).filter(y => y > 1900 && y < 2200).concat([Number(C.today().slice(0, 4))]), derniere = Math.max(...vues);
+    // (1.390.460) Sans trou : une année sans pièce entre deux autres se regarde aussi.
+    const years = Array.from({ length: derniere - Math.min(...vues) + 1 }, (_, k) => String(derniere - k));
     if (!years.includes(comptaState.year)) comptaState.year = years[0];
     // Un mois finit à son VRAI dernier jour (10.14.0) : « -31 » pour tous faisait arrêter les états
     // « au 31/09/2025 », et février comptait deux jours d'amortissement de trop (le 31 février vaut
@@ -5156,13 +5180,13 @@
     const avecCabinet = !!(messagerieVue && messagerieVue.cabinet);
     $('#view').innerHTML = `
       <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Comptabilité</span></div><h1>Comptabilité</h1>
-        <p class="sous">${avecCabinet ? 'Tes ventes, tes achats, ta TVA et tes livres, mois par mois — et ce que ton cabinet en a fait' : 'Tes ventes, tes achats, ta TVA et tes livres, mois par mois'}</p></div>
-        ${!C.sousModuleOn(data, 'compta.livres') ? `<div class="actions mg-act"><button class="btn" id="c-plus" title="Grand livre, balance, états financiers">+ Comptabilité complète</button></div>` : ''}</div>
+        <p class="sous" id="c-phrase"></p></div><div class="actions mg-act" id="c-actions"></div></div>
       ${bandeauSansPaie('cette comptabilité')}
       <div class="lf mg cpt">
-        <div class="mg-barre"><div class="pa-seg" id="c-tabs" role="tablist" aria-label="La comptabilité">${COMPTA_TABS.filter(([id]) => !ONGLETS_OPTION.includes(id) || C.sousModuleOn(data, 'compta.livres')).map(([id, label]) =>
-          `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === comptaState.tab}" class="${id === comptaState.tab ? 'active' : ''}${ONGLETS_OPTION.includes(id) ? ' opt' : ''}">${label}${ONGLETS_OPTION.includes(id) && !(licence.options || []).includes('compta') ? ' 🔒' : ''}</button>`).join('')}</div>
-          <div class="sx-periode" id="c-period" ${['calendrier', 'clotures', 'cabinet'].includes(comptaState.tab) ? 'hidden' : ''}>
+        <div class="mg-barre" id="c-barre">${ongletsCompta(ongletCompta())}</div>
+        <div class="mg-barre" id="c-livres"><div class="pa-seg" id="c-sous" role="group" aria-label="Les livres">${COMPTA_TABS.filter(([id]) => COMPTA_LIVRES.includes(id) && (!ONGLETS_OPTION.includes(id) || C.sousModuleOn(data, 'compta.livres'))).map(([id, label]) =>
+          `<button type="button" data-tab="${id}" aria-pressed="${id === comptaState.tab}" class="${id === comptaState.tab ? 'active' : ''}${ONGLETS_OPTION.includes(id) ? ' opt' : ''}">${label}${ONGLETS_OPTION.includes(id) && !(licence.options || []).includes('compta') ? ' 🔒' : ''}</button>`).join('')}</div>
+          <div class="sx-periode" id="c-period" ${comptaState.tab === 'clotures' ? 'hidden' : ''}>
             ${choixPeriode('c-year', 'Année', years.map(y => `<option ${y === comptaState.year ? 'selected' : ''}>${y}</option>`).join(''))}
             ${choixPeriode('c-month', 'Mois', `<option value="">Toute l'année</option>${MONTHS.map((m, i) => { const v = String(i + 1).padStart(2, '0'); return `<option value="${v}" ${v === comptaState.month ? 'selected' : ''}>${m}</option>`; }).join('')}`)}</div></div>
         <div class="cf-carte"><div class="cf-onglet" id="c-body"></div></div>
@@ -5181,14 +5205,99 @@
           && !(document.activeElement && document.activeElement.matches('input, textarea, select'))) draw();
       });
     };
+      // (1.390.71) Le dossier du mois pour le comptable qui saisit TOUT lui-même (Skander, 30/11/2026 : « il faut bloquer
+      // personne ») : les pièces seules — factures et avoirs en PDF, justificatifs des achats, et la liste des pièces à
+      // cocher —, aucune écriture. Toute la période, quelle que soit la recherche : c'est le mois qu'on remet, pas un extrait.
+      const dossierPiecesSeules = async () => {
+        const p = period(), tag = tagOf();
+        if (!window.SkanDossierDuMois && !await chargerScript('../plateforme/dossier-du-mois.js')) return direPasCharge('Le dossier du mois ne s\'est pas chargé : vérifie la connexion et réessaie.');
+        const dm = window.SkanDossierDuMois(C, data, company(), p, { label: periodLabel() });
+        if (!dm.ventes.length && !dm.achats.length) return toast('Aucune facture ni aucun achat sur cette période : il n\'y a pas de pièce à remettre.', true);
+        const joints = dossier => dm.fichiers.filter(f => f.piece && f.name.startsWith(dossier + '/')).length;
+        const nbJoints = joints('achats'), nbJointsV = joints('ventes');
+        modal(`<h2>Le dossier du mois pour ton comptable</h2>
+          <p class="small muted">${h(periodLabel())} · pour un comptable qui saisit tout lui-même : les pièces seules, sans aucune écriture ni journal.</p>
+          <ul class="small">
+            <li>${pl(dm.ventes.length, 'pièce de vente', 'pièces de vente')} (factures et avoirs émis), en PDF${nbJointsV ? `, et ${pl(nbJointsV, 'fichier joint', 'fichiers joints')} à ces pièces` : ''}, dans le dossier « ventes »</li>
+            <li>${dm.achats.length ? `${nbJoints ? pl(nbJoints, 'justificatif') : 'aucun justificatif'} pour ${pl(dm.achats.length, 'achat')} de la période, dans le dossier « achats »` : 'aucun achat sur la période'}</li>
+            <li>la liste des pièces à imprimer et cocher (« liste-des-pieces.pdf »)</li>
+          </ul>
+          ${dm.sansJustif.length ? `<p class="warn-box small"><b>${pl(dm.sansJustif.length, 'achat')} sans justificatif</b> : ${h(dm.sansJustif.map(x => `${x.number} (${x.tiers})`).join(', '))}. La liste le dit ; joins la photo sur l'achat si tu l'as.</p>` : ''}
+          ${dm.resteSurOrdinateur.length ? `<p class="warn-box small">${pl(dm.resteSurOrdinateur.length, 'fichier')} joint dans l'application de bureau ne part pas : il est resté sur son ordinateur. La liste le nomme.</p>` : ''}
+          <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="dm-ok">Télécharger le dossier (.zip)</button></div>`,
+          (root, close) => { $('#dm-ok', root).onclick = async () => {
+            const b = $('#dm-ok', root); b.disabled = true; b.textContent = 'Préparation…';
+            const files = dm.fichiers.map(f => { if (!f.docId) return f; const d = C.pieceParId(data, f.docId); return { name: f.name, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
+            try { const dir = await bridge.exportPdfMany(files, `SkanFact-pieces-${tag}`); close(); if (dir) { toast(`Dossier du mois prêt : ${pl(files.length, 'fichier')} dans ${dir.split(/[\\/]/).pop()}`); } }
+            catch (e) { b.disabled = false; b.textContent = 'Télécharger le dossier (.zip)'; toast(plainError(e), true); }
+          }; });
+      };
+    // L'en-tête suit l'onglet : sa phrase, et ses gestes. « Guide-moi » y reste (poserGuideMoi l'y met).
+    const tete = (phrase, gestes) => {
+      const a = $('#c-actions');
+      $('#c-phrase').textContent = phrase;
+      $$(':scope > :not(.guide-moi)', a).forEach(e => e.remove());
+      a.insertAdjacentHTML('beforeend', gestes || '');
+      return a;
+    };
+    const PHRASES = { calendrier: 'Ce qui est à déposer, et ce qui l\'est déjà', livres: 'Tes ventes, tes achats, ta TVA et tes écritures, pièce par pièce',
+      cabinet: avecCabinet ? 'Ce que ton cabinet a fait, et ce qu\'il attend de toi' : 'Ton comptable, dans les mêmes données que toi' };
+    // (1.390.460) « Le mois » : son écran se charge à la première ouverture (compta-mois.js), avec les gestes d'ici.
+    const refaireMois = () => { if (routeOf(location.hash) !== 'compta' || comptaState.tab !== 'mois' || !$('#c-body')) return; if ($('#modal-root .modal')) setTimeout(refaireMois, 400); else draw(); };
+    const pointPaie = () => Socle.lire('declarations-sociales').find(d => d.partDuMois && d.ouvrirMois) || null;
+    const allerOnglet = (tab, panneau) => { comptaState.tab = tab; resetPages(); draw(); const e = panneau && document.getElementById(panneau); if (e) e.scrollIntoView({ block: 'start' }); else (($('#view') || {}).scrollTop = 0, window.scrollTo(0, 0)); };
+    function drawMois() {
+      const pret = window.SkanComptaMois && feuillePrete(FEUILLE_MOIS);
+      if (pret) return window.SkanComptaMois({ $, $$, C, h, pl, lbl, info, lfIc, toast, toastUndo, modal, refus, company, dateFieldHtml, formValues, montantCompta, MONTHS, deMois, RowMenu, navigate, etat: comptaState, CHEVRON: ICONE_CHEVRON,
+        donnees: () => data, save, redessiner: draw, tete, annees: () => years, enLecture, refusLecture, closedBlock, quiFait, avertValideHtml, majAvertValide, dateDansLaPeriodeValidee, ecrireAuComptable, actionDeControle, dossierPieces: dossierPiecesSeules, ajouterComptaComplete,
+        reserves: () => licence.reserves || [], sansPiecesJointes: bridge.piecesJointes === false, sansLivresComplets: () => !C.sousModuleOn(data, 'compta.livres'), peutEnvoyer: exportVisible(),
+        peutPayer: () => (data.accounts || []).some(a => !a.archived) && !enLecture('movements') && !licence.locked && !(licence.reserves || []).includes('pilotage'),
+        cabinet: () => !!(messagerieVue && messagerieVue.cabinet), cabinetTva: tvaChezCabinet, peutEcrireAuCabinet, creditDepose: () => creditsDuCabinet(refaireMois),
+        // Ses dépôts de l'année, lus dans ses livres ; et le jour où il a pris le dossier (tant qu'on ne le sait pas, aucun mois n'est dit en retard).
+        depots: annee => {
+          depotDuCabinet(`${annee}-12`, refaireMois);
+          const l = depotsParAnnee.get(annee) || null, lus = l && !l.illisible && !(l.enCours && !l.garde);
+          return new Map((lus ? C.declarationsDuCabinet(data, company(), String(annee), l.declarations, C.today()) : []).map(x => [x.periode, x]));
+        },
+        // Jusqu'où il a validé tes livres, quand c'est lui qui les tient ; '' sinon, et tant qu'on ne l'a pas lu.
+        valide: annee => {
+          const m = avecCabinet && bridge.mandat ? lireLeMandat(refaireMois).m : null, l = m && m.statut === 'actif' && (m.perimetre || []).includes('comptabilite') ? (depotDuCabinet(`${annee}-12`, refaireMois), depotsParAnnee.get(annee)) : null;
+          return (l && !l.illisible && l.valideJusqua) || '';
+        },
+        debutDuMandat: () => { const l = bridge.mandat ? lireLeMandat(refaireMois) : { m: null }; return l.m === undefined ? '9999-12-31' : l.m && l.m.statut === 'actif' ? String(l.m.debut || '').slice(0, 10) : ''; },
+        partPaie: ym => { const d = pointPaie(); return d ? d.partDuMois(ym) : null; }, payerPartPaie: (ym, v) => pointPaie().noterPaiement(ym, v), peutPayerLaPaie: () => !!pointPaie() && !enLecture('socialFilings'),
+        echeances: () => echeancesCompta(120), allerLivre: allerOnglet, allerEcheances: () => allerOnglet('calendrier'), allerFactures: vers('#/factures', filtre('facture', '')),
+        envoyerLeMois: (ym, nom) => modal(`<h2>Envoyer ${h(nom)} à ton comptable</h2><p class="small muted">Un lien qu'il ouvre sans compte : tes journaux, tes écritures et tes factures en PDF.</p><div id="cm-envoi" data-mois="${h(ym)}"><p class="muted" role="status">Un instant…</p></div><div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`,
+          root => { void dessinerLiensDuMois($('#cm-envoi', root)); }),
+        apresCloture: (dit, jusqua) => { updateNavCounts(); if (avecCabinet) toastUndo(dit, () => ecrireAuComptable(`Bonjour, j'ai clôturé jusqu'au ${C.fmtDate(jusqua)} : mes pièces jusqu'à cette date ne bougeront plus.`), 'Le dire à mon comptable'); else toast(dit); },
+      }).dessiner($('#c-body'));
+      tete('', '');
+      $('#c-body').innerHTML = '<p class="muted" role="status">Un instant…</p>';
+      Promise.all([window.SkanComptaMois ? true : chargerScript('compta-mois.js'), chargerFeuille(FEUILLE_MOIS, '../plateforme/liste.css')]).then(([script, feuille]) => {
+        if (comptaState.tab !== 'mois' || !$('#c-body')) return;
+        if (script && feuille && window.SkanComptaMois) return draw();
+        $('#c-body').innerHTML = `<div class="empty" id="cm-pas-la">${h(pasCharge('« Le mois » n\'est pas encore sur ce poste, et le réseau manque.'))}<br><button type="button" class="btn" id="cm-reessayer">Réessayer</button></div>`;
+        $('#cm-reessayer').onclick = drawMois;
+      });
+    }
     const draw = dansUnLot(() => {
       // Un onglet masqué ne peut pas rester l'onglet courant : la page s'ouvrirait sur du vide,
       // sans onglet allumé, et on croirait s'être trompé de page.
       if (ONGLETS_OPTION.includes(comptaState.tab) && !C.sousModuleOn(data, 'compta.livres')) comptaState.tab = 'ventes';
-      $('#c-period').hidden = ['calendrier', 'clotures', 'cabinet'].includes(comptaState.tab);
-      $('#view .cpt').classList.toggle('cpt-nu', comptaState.tab === 'cabinet');   // l'onglet du cabinet a ses cartes à lui
-      $$('#c-tabs [data-tab]').forEach(b => { const on = b.dataset.tab === comptaState.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+      const grand = ongletCompta();
+      if (grand === 'livres') comptaState.livre = comptaState.tab;
+      $('#c-livres').hidden = grand !== 'livres';
+      $('#c-period').hidden = comptaState.tab === 'clotures';
+      $('#view .cpt').classList.toggle('cpt-nu', ['mois', 'cabinet'].includes(comptaState.tab));   // ces deux onglets ont leurs cartes à eux
+      // Un retard marqué déposé quitte aussitôt le nombre d'« Échéances » : la rangée se redessine.
+      $('#c-barre').innerHTML = ongletsCompta(grand);
+      brancherOngletsCompta(() => { resetPages(); draw(); });
+      $$('#c-sous [data-tab]').forEach(b => { const on = b.dataset.tab === comptaState.tab; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+      if ($('#c-year')) { $('#c-year').value = comptaState.year; $('#c-month').value = comptaState.month; }
       lireLivresDuCabinet();
+      if (comptaState.tab === 'mois') return drawMois();
+      tete(PHRASES[grand], grand === 'livres' && !C.sousModuleOn(data, 'compta.livres') ? '<button class="btn" id="c-plus" title="Grand livre, balance, états financiers">+ Comptabilité complète</button>' : '');
+      if ($('#c-plus')) $('#c-plus').onclick = () => ajouterComptaComplete();
       if (comptaState.tab === 'achats') return drawBuyJournal(period(), periodLabel());
       if (comptaState.tab === 'tva') return drawVat();
       if (comptaState.tab === 'ecritures') return drawEntries();
@@ -5375,32 +5484,6 @@
         toast(`Génération de ${files.length} PDF…`);
         try { const dir = await bridge.exportPdfMany(files, `SkanFact-${tag}`); if (dir) { toast(`${files.length} PDF exportés dans ${dir.split(/[\\/]/).pop()}`); } }
         catch (e) { toast(plainError(e), true); }
-      };
-      // (1.390.71) Le dossier du mois pour le comptable qui saisit TOUT lui-même (Skander, 30/11/2026 : « il faut bloquer
-      // personne ») : les pièces seules — factures et avoirs en PDF, justificatifs des achats, et la liste des pièces à
-      // cocher —, aucune écriture. Toute la période, quelle que soit la recherche : c'est le mois qu'on remet, pas un extrait.
-      const dossierPiecesSeules = async () => {
-        if (!window.SkanDossierDuMois && !await chargerScript('../plateforme/dossier-du-mois.js')) return direPasCharge('Le dossier du mois ne s\'est pas chargé : vérifie la connexion et réessaie.');
-        const dm = window.SkanDossierDuMois(C, data, company(), p, { label: periodLabel() });
-        if (!dm.ventes.length && !dm.achats.length) return toast('Aucune facture ni aucun achat sur cette période : il n\'y a pas de pièce à remettre.', true);
-        const joints = dossier => dm.fichiers.filter(f => f.piece && f.name.startsWith(dossier + '/')).length;
-        const nbJoints = joints('achats'), nbJointsV = joints('ventes');
-        modal(`<h2>Le dossier du mois pour ton comptable</h2>
-          <p class="small muted">${h(periodLabel())} · pour un comptable qui saisit tout lui-même : les pièces seules, sans aucune écriture ni journal.</p>
-          <ul class="small">
-            <li>${pl(dm.ventes.length, 'pièce de vente', 'pièces de vente')} (factures et avoirs émis), en PDF${nbJointsV ? `, et ${pl(nbJointsV, 'fichier joint', 'fichiers joints')} à ces pièces` : ''}, dans le dossier « ventes »</li>
-            <li>${dm.achats.length ? `${nbJoints ? pl(nbJoints, 'justificatif') : 'aucun justificatif'} pour ${pl(dm.achats.length, 'achat')} de la période, dans le dossier « achats »` : 'aucun achat sur la période'}</li>
-            <li>la liste des pièces à imprimer et cocher (« liste-des-pieces.pdf »)</li>
-          </ul>
-          ${dm.sansJustif.length ? `<p class="warn-box small"><b>${pl(dm.sansJustif.length, 'achat')} sans justificatif</b> : ${h(dm.sansJustif.map(x => `${x.number} (${x.tiers})`).join(', '))}. La liste le dit ; joins la photo sur l'achat si tu l'as.</p>` : ''}
-          ${dm.resteSurOrdinateur.length ? `<p class="warn-box small">${pl(dm.resteSurOrdinateur.length, 'fichier')} joint dans l'application de bureau ne part pas : il est resté sur son ordinateur. La liste le nomme.</p>` : ''}
-          <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="dm-ok">Télécharger le dossier (.zip)</button></div>`,
-          (root, close) => { $('#dm-ok', root).onclick = async () => {
-            const b = $('#dm-ok', root); b.disabled = true; b.textContent = 'Préparation…';
-            const files = dm.fichiers.map(f => { if (!f.docId) return f; const d = C.pieceParId(data, f.docId); return { name: f.name, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
-            try { const dir = await bridge.exportPdfMany(files, `SkanFact-pieces-${tag}`); close(); if (dir) { toast(`Dossier du mois prêt : ${pl(files.length, 'fichier')} dans ${dir.split(/[\\/]/).pop()}`); } }
-            catch (e) { b.disabled = false; b.textContent = 'Télécharger le dossier (.zip)'; toast(plainError(e), true); }
-          }; });
       };
       $('#exp-dossier').onclick = dossierPiecesSeules;
     });
@@ -5686,7 +5769,7 @@
           <p class="small muted mt">Le crédit d'un mois vient en déduction du suivant : c'est pour ça que le total ne se lit pas ligne par ligne. <em>Ces chiffres sont l'arithmétique exacte de tes données, pas une déclaration officielle : à faire valider par ton comptable avant tout dépôt.</em></p>
         </div>
         ` : ''}
-        <div class="panel"><h2>Résultat simplifié — ${h(periodLabel())} ${info('compta.result')}</h2>
+        <div class="panel" id="p-resultat"><h2>Résultat simplifié — ${h(periodLabel())} ${info('compta.result')}</h2>
           <div class="stats compact-stats">
             <div class="stat"><div class="lbl">Produits (ventes HT)</div><div class="val">${C.money(res.produits, cur)}</div><div class="sub">${pl(res.salesCount, 'pièce')}</div></div>
             <div class="stat"><div class="lbl">Charges ${info('compta.charges')}</div><div class="val">${C.money(res.charges, cur)}</div><div class="sub">${pl(res.buysCount, 'pièce')} d'achat, TVA non récupérable comprise</div></div>
@@ -5705,7 +5788,7 @@
       // Cinq chiffres sur lesquels tout repose, et aucun ne menait à la pièce qui le fabrique : il
       // fallait retenir le mois, changer d'onglet, refaire le filtre. Les douze lignes du tableau
       // ouvrent maintenant leur propre mois, et deux boutons mènent au journal correspondant.
-      const versOnglet = (tab, mois) => { comptaState.month = mois; comptaState.tab = tab; draw(); $$('#c-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab)); };
+      const versOnglet = (tab, mois) => { comptaState.month = mois; comptaState.tab = tab; draw(); };
       $$('#c-body tr[data-vm]').forEach(tr => tr.onclick = () => { comptaState.month = tr.dataset.vm; comptaState.moisChoisi = true; if ($('#c-month')) $('#c-month').value = tr.dataset.vm; draw(); });
       if ($('#vat-ventes')) $('#vat-ventes').onclick = () => versOnglet('ventes', String(upTo).padStart(2, '0'));
       if ($('#vat-paie-voir')) $('#vat-paie-voir').onclick = () => pointMensuel.ouvrirMois(ymTva);
@@ -6539,7 +6622,7 @@
           if ($('#c-year')) $('#c-year').value = comptaState.year;
           if ($('#c-month')) $('#c-month').value = comptaState.month;
         }
-        comptaState.tab = 'tva'; draw(); $$('#c-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'tva'));
+        comptaState.tab = 'tva'; draw();
       },
       // (17 § 3.3, lot P1b) La CNSS et la déclaration d'employeur : le Personnel dit où elles se préparent.
       ...Object.fromEntries(Socle.lire('declarations-sociales').filter(d => d.preparer).map(d => [d.id, d.preparer]))
@@ -6701,21 +6784,21 @@
     // garde son mois.
     $('#c-year').onchange = e => {
       comptaState.year = e.target.value;
+      // (1.390.460) L'année choisie ici reste celle du « Mois ».
+      comptaState.periodeChoisie = true;
       if (comptaState.tab !== 'tva') { comptaState.month = ''; comptaState.moisChoisi = false; if ($('#c-month')) $('#c-month').value = ''; }
       resetPages(); draw();
     };
-    $('#c-month').onchange = e => { comptaState.month = e.target.value; comptaState.moisChoisi = true; comptaState.sautTva = ''; resetPages(); draw(); };
+    $('#c-month').onchange = e => { comptaState.month = e.target.value; comptaState.moisChoisi = comptaState.periodeChoisie = true; comptaState.sautTva = ''; resetPages(); draw(); };
     // La porte mène à LA CASE, pas à la page qui mène à la page qui la contient. Les Paramètres
     // n'en portent qu'un bouton (« Choisir les modules affichés… ») : y envoyer ferait deux clics
     // de plus pour trouver une ligne au milieu de dix-neuf. `pageFocus` amène la ligne à l'écran et
     // la marque une seconde et demie — c'est la règle « un raccourci vise un PANNEAU » (7.18.0).
-    if ($('#c-plus')) $('#c-plus').onclick = () => ajouterComptaComplete();
-    $$('#c-tabs button[data-tab]').forEach(b => b.onclick = () => {
+    $$('#c-sous button[data-tab]').forEach(b => b.onclick = () => {
       // LA porte de l'option, ici et nulle part ailleurs (SPEC-UI-ENT-002). Le cadenas se voit
       // AVANT le clic : un onglet qui refuse sans le dire d'abord, on croit s'être trompé.
       if (ONGLETS_OPTION.includes(b.dataset.tab) && optionBlock('compta', ONGLET_QUOI[b.dataset.tab] || 'Cet écran')) return;
       comptaState.tab = b.dataset.tab;
-      $$('#c-tabs button').forEach(x => x.classList.toggle('active', x === b));
       resetPages(); draw();
     });
     draw();
@@ -7072,6 +7155,8 @@
       case 'factureRetard': return lien('#/doc/', pref(docIci, d => d.type === 'facture' && st(d) === 'retard') || recent(factures.filter(d => st(d) === 'retard')));
       case 'achatDu': return lien('#/achat/', pref(achatIci, du) || recent((data.purchases || []).filter(du)));
       case 'moisACloturer': return C.closableMonths(data, C.today()).length ? '#/compta' : null;
+      // (1.390.460) Le mois que la page ouvre attend sa déclaration, et c'est toi qui la déposes.
+      case 'moisADeclarer': { const p = C.moisAOuvrir(data, C.today()), m = tvaChezCabinet() || enLecture('fiscalFilings') ? null : C.moisDeLAnnee(data, co, Number(p.slice(0, 4)), { today: C.today() })[Number(p.slice(5)) - 1]; return m && ['a-declarer', 'retard'].includes(m.etat) ? '#/compta' : null; }
       case 'client': { const n = parCle(docs, 'clientId'); return lien('#/client/', plusRempli(data.clients || [], c => n.get(c.id) || 0)); }
       case 'contrat': return lien('#/contrat/', (data.recurring || []).find(r => r.active !== false) || (data.recurring || [])[0]);
       case 'fournisseur': { const n = parCle(data.purchases || [], 'supplierId'); return lien('#/fournisseur/', plusRempli(data.suppliers || [], s => n.get(s.id) || 0)); }

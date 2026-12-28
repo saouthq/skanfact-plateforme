@@ -9,6 +9,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ouvrirLivre } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -193,6 +194,7 @@ describe('la caisse 1.313.0 : la journée d\'une épicerie, vue de partout', () 
     expect(net(await p.locator('[data-stat="ca-mois"] .sub').innerText())).toBe('DT HT · 54,300 TTC');
     expect(net(await p.locator('.a-der').innerText())).toContain(`AVO-${an}-001 Vente au comptoir ·`);
     await aller('#/compta');
+    await ouvrirLivre(p, 'ventes', jourDe(0));
     await expect.poll(vue).toContain(`Chiffre d'affaires HT — ${mois} ${an}`);
     expect(await vue()).toContain('45,751 DT 4 documents, avoirs déduits');
     expect(await vue()).toContain(`AVO-${an}-001 avoir · TIC-${an}-001 Vente au comptoir`);

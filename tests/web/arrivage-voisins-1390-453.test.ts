@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Page } from 'playwright-core';
 import { atelier, enc, jourDe, net, type Obj } from './atelier-ventes.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 const a = atelier('arrivage-voisins-1390-453');
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -16,7 +17,7 @@ const papier = (date: string): Obj => ({ id: 'pa', kind: 'facture', number: 'FA-
 const FICHES: [string, Obj][] = [['suppliers', { id: 'rd', name: 'Recette des douanes', douane: true }], ['suppliers', { id: 'pp', name: 'Papeterie du Lac' }]];
 // Le montant recopié se lit en entier : une case trop étroite le coupait sans le dire.
 const coupee = (p: Page) => p.locator('#b-lines [data-k="tvaDouane"]').evaluate((x) => x.scrollWidth > x.clientWidth || x.clientWidth < 40);
-const onglet = async (p: Page, id: string) => { await p.locator(`#c-tabs [data-tab="${id}"]`).click(); await p.locator('#c-body').waitFor(); return net(await p.locator('#c-body').innerText()); };
+const onglet = async (p: Page, id: string) => { await ouvrirOnglet(p, id); await p.locator('#c-body').waitFor(); return net(await p.locator('#c-body').innerText()); };
 
 describe('la pièce de la douane sur les écrans voisins (1.390.453)', () => {
   it('sa page la dit entière ; le journal des achats a sa colonne, et « TVA à payer » dit ce qui a été payé à la douane', async () => {

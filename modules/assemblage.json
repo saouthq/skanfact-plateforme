@@ -5,6 +5,7 @@
     "v10/lecture.js": ["modules/socle/ecrans/entreprise/lecture.js"],
     "v10/paie.js": ["modules/personnel/ecrans/entreprise/paie.js"],
     "v10/semaine.js": ["modules/personnel/ecrans/entreprise/semaine.js"],
+    "v10/compta-mois.js": ["modules/socle/ecrans/entreprise/compta-mois.js"],
     "v10/caisse.js": ["modules/caisse/ecrans/entreprise/caisse.js"],
     "v10/facture-ticket.js": ["modules/caisse/ecrans/entreprise/facture-ticket.js"],
     "v10/remise.js": ["modules/tresorerie/ecrans/entreprise/remise.js"],
@@ -31,6 +32,7 @@
     "plateforme/paie-maquette.css": ["modules/personnel/styles/paie-maquette.css"],
     "plateforme/semaine.css": ["modules/personnel/styles/semaine.css"],
     "plateforme/paie-cabinet.css": ["modules/personnel/styles/paie-cabinet.css"],
-    "plateforme/reglages.css": ["modules/socle/styles/reglages.css"]
+    "plateforme/reglages.css": ["modules/socle/styles/reglages.css"],
+    "plateforme/compta-mois.css": ["modules/socle/styles/compta-mois.css"]
   }
 }

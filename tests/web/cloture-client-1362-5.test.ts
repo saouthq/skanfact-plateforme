@@ -12,6 +12,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { jourVu } from './outils-annee.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -123,7 +124,7 @@ describe('la clôture du client, de la fenêtre au Cabinet (1.362.5)', () => {
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
     await p.locator('#c-tabs').waitFor({ timeout: 20_000 });
     await plusTard(p);
-    const clotures = async () => { await p.locator('#c-tabs [data-tab="clotures"]').click(); await p.locator('#close-to').waitFor({ timeout: 10_000 }); };
+    const clotures = async () => { await ouvrirOnglet(p, 'clotures'); await p.locator('#close-to').waitFor({ timeout: 10_000 }); };
     await clotures();
     await p.locator('#close-to').click();
     const fen = p.locator('#modal-root .modal', { hasText: 'Clôturer jusqu\'à' });

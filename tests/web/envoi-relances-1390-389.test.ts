@@ -5,6 +5,7 @@
 //   - le client de passage garde son nom dans la comptabilité, les statistiques et les relances (M27).
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ouvrirLivre } from './livres.ts';
 import { IPHONE, jour, monterTelephone, net, photo, taper } from './outils-telephone.ts';
 
 type Outil = Awaited<ReturnType<typeof monterTelephone>>;
@@ -101,7 +102,8 @@ describe('l\'envoi et les relances disent vrai', () => {
     const fac = await facture(a, 'f1', null, { date: jour(-10), dueDate: jour(-10), passage: { nom: 'M. Slim Gargouri', matricule: '' } });
     await t.regler(a, 'f1', 19);
     const { cx, p, erreurs } = await t.ouvrir(a, '#/compta', { ...IPHONE, largeur: 1440, hauteur: 900, doigt: false });
-    // Le mois de la facture, puis les ventes et les encaissements : le nom tapé sur la pièce, jamais une case vide.
+    // Le mois de la facture, dans le journal des ventes, puis les encaissements : le nom tapé sur la pièce, jamais une case vide.
+    await ouvrirLivre(p, 'ventes', jour(-10));
     await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 15_000 }).toContain(fac);
     const rangs = p.locator('#view tr').filter({ hasText: fac });
     expect(await rangs.count()).toBeGreaterThan(0);

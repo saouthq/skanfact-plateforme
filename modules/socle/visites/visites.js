@@ -115,8 +115,8 @@
       texte: "<p>Ton chiffre d'affaires sur une année, un trimestre ou un mois, comparé à la même période de l'an dernier ; tes meilleurs clients, tes prestations qui marchent, et ceux qui paient en retard.</p>" },
     paie: { titre: "La paie", resume: "Tes salariés, leurs bulletins, ce que tu verses et quand.",
       texte: "<p>Le mois : ce qui reste à traiter, les contrôles, puis un seul geste à la fois (établir, approuver, payer, remettre). Le pointage nourrit les bulletins ; les congés, les avances et les saisies sur salaire s'y retiennent seuls.</p><p>Un bulletin payé ne se réécrit pas : l'écart passe sur le mois suivant. La CNSS et la retenue payées sortent de ta trésorerie. Les taux sont des <b>barèmes réglables</b> : ton comptable les vérifie une fois (À VÉRIFIER\u2060).</p>" },
-    compta: { titre: "La comptabilité", resume: "Ce que tu déclares, et ce que tu envoies à ton comptable.",
-      texte: "<p>Tes journaux de ventes et d'achats, la <b>TVA du mois</b> à déclarer, le calendrier fiscal, les clôtures de mois, et ce que ton comptable voit de ta comptabilité.</p><p>Tout se <b>déduit</b> de tes pièces : il n'y a rien à ressaisir ici.</p>" },
+    compta: { titre: "La comptabilité", resume: "Ce que chaque mois te fait verser, et pour quand.",
+      texte: "<p><b>Le mois</b> d'abord : un seul montant à verser, sa date, ce qui manque, et le bouton vert qui mène à l'étape suivante. Puis tes échéances, tes livres pièce par pièce, tes biens, et ton cabinet.</p><p>Tout se <b>déduit</b> de tes pièces : il n'y a rien à ressaisir ici.</p>" },
     modules: { titre: "Les modules", resume: "Tout ce que SkanFact sait faire, même ce qui est masqué : Réglages › Modules.",
       texte: "<p>Tous les modules de SkanFact, y compris ceux que tu as retirés du menu. Rien n'est jamais supprimé : un module masqué garde ses données et revient d'un clic.</p>" },
     parametres: { titre: "Les réglages", resume: "Ton entreprise, ta facture, tes clients, ton équipe, tes données.",
@@ -178,6 +178,7 @@
 
   // ========================================================================== LES ONGLETS
   const ONGLETS = {
+    'compta:mois': "Le mois à traiter : ce qu'il te fait verser et d'où ça vient, ce qui manque, puis déclarer et clôturer. Le bouton vert est toujours l'étape qui suit.",
     'compta:ventes': "Le journal des ventes du mois : chaque facture et chaque avoir, leur TVA, leur timbre. C'est lui que ton comptable lit en premier.",
     'compta:achats': "Le journal des achats : chaque facture fournisseur, sa TVA récupérable, et les attestations de retenue à réclamer.",
     'compta:tva': "La TVA à payer du mois : la TVA collectée sur tes ventes, moins celle que tu récupères sur tes achats, moins le crédit reporté. Le chiffre que tu recopies sur ta déclaration.",
@@ -185,7 +186,7 @@
     'compta:grandlivre': "Le grand livre : chaque compte, ses mouvements un par un, et son solde qui avance.",
     'compta:balance': "La balance : un compte par ligne, avec son solde. Le premier contrôle d'un comptable : tout tombe juste.",
     'compta:etats': "Le bilan et le résultat, déduits de la balance.",
-    'compta:calendrier': "Les échéances fiscales (TVA, retenues, acomptes) : tu pointes chacune quand elle est déposée.",
+    'compta:calendrier': "Ce qui est à déposer, les retards d'abord : tu pointes chaque déclaration quand elle est déposée.",
     'compta:clotures': "Clôturer un mois le fige : plus aucune pièce datée de ce mois ne se modifie. C'est ce qui rend tes déclarations définitives.",
     'compta:cabinet': "Ton comptable sur SkanFact Cabinet : il lit tes livres au fil de tes pièces, sans rien à lui envoyer. Et les questions qu'il te pose.",
     'paie:bulletins': "Le mois : ce qui reste à traiter, les contrôles des bulletins, puis le geste suivant (établir, approuver, payer, remettre). Un bulletin payé ne se réécrit pas : il se régularise sur le mois suivant.",
@@ -577,6 +578,21 @@
   b('#s-relances', "Ouvre les relances.");
 
   // ---------- comptabilité ----------
+  b('#cm-geste', "L'étape qui suit pour ce mois : préparer la déclaration, puis clôturer.");
+  b('#cm-plus', "Les autres gestes du mois : ses pièces en un seul fichier, les dates limites, la comptabilité complète.", { nom: 'Autres gestes' });
+  b('[data-cm-mois]', "Ouvre ce mois, ou toute l'année mois par mois. Son état se lit dessous : en retard, à déclarer, déclaré, clos.", { nom: 'Un mois', cle: 'cm-mois' });
+  b('#cm-an-prec, #cm-an-suiv', "Passe à l'année d'avant ou d'après.", { nom: 'L\'année', cle: 'cm-an' });
+  b('[data-cm-etape]', "Une étape du mois : les ventes et les achats ouvrent leur journal, la déclaration et la clôture se font d'ici.", { nom: 'Une étape', cle: 'cm-etape' });
+  b('[data-cm-voir]', "Ouvre ce que cette ligne signale, là où ça se règle.", { nom: 'Voir', cle: 'cm-voir' });
+  b('[data-cm="deposer"]', "Note que ta déclaration est déposée (un pense-bête : SkanFact ne dépose rien). « Annuler » la retire.");
+  b('[data-cm="payer"]', "Note le paiement de la déclaration : il sort de ta Trésorerie, au jour et depuis le compte que tu dis.");
+  b('[data-cm="detail"]', "Le calcul du mois, ligne par ligne, dans TVA à payer.");
+  b('[data-cm="resultat"]', "Ce que tu as vendu et dépensé ce mois-ci, poste par poste.");
+  b('[data-cm="echeances"]', "Toutes tes échéances, les retards d'abord.");
+  b('[data-cm="envoyer"]', "Prépare un lien vers les pièces du mois, à envoyer à ton comptable : il l'ouvre sans compte.");
+  b('[data-cm="message"], [data-cm="ecrire"]', "Ouvre la conversation avec ton cabinet, le message déjà écrit quand il est en retard.", { nom: 'Lui écrire' });
+  b('[data-cm-copie]', "Copie ce chiffre comme le site des impôts le veut, puis colle-le dans sa case. La coche te dit où tu en es.", { nom: 'Copier un chiffre', cle: 'cm-copie' });
+  b('#cm-portail', "Ouvre le site des impôts dans un autre onglet. SkanFact n'y envoie rien.");
   b('#c-year', "L'année des journaux, de la TVA et des clôtures affichés.", { nom: 'Année' });
   b('#c-month', "Le mois, ou toute l'année.", { nom: 'Mois' });
   b('#cpt-q', "Cherche une pièce : numéro, client, objet, référence.", { nom: 'Recherche' });
@@ -902,6 +918,8 @@
     // l'onglet où l'application le range — la visite des régimes du Cabinet ouvrait « Comptabilité »
     // pour un panneau rangé dans « Mon cabinet », et se perdait (vu à la souris, 10.14.1).
     const onglet = (barre, cle) => Object.assign(() => ctx.Visite.ouvrirOnglet(barre, cle), { barre, cle });
+    // (1.390.460) Les livres de la Comptabilité sont un cran plus bas : l'onglet « Livres », puis le livre.
+    const livre = cle => Object.assign(async () => { await ctx.Visite.ouvrirOnglet('#c-tabs', 'livres'); return ctx.Visite.ouvrirOnglet('#c-sous', cle); }, { barre: '#c-sous', cle });
     // (essai sur la production du 14/12/2026, mission « Guides ») La paie range ses vues en deux étages : un onglet
     // (« Aujourd'hui », « Le mois », « L'équipe »), puis une sous-vue (« Congés et absences », « Avances et prêts », l'étape
     // « Pointer » du mois). Les guides du congé et de l'avance ouvraient un onglet qui n'existe plus (`conges`, `avances`) :
@@ -1092,9 +1110,9 @@
         { page: '#/marges', cible: '#view .panel, #view table.list', cote: 'dessus', titre: 'Les marges',
           texte: '<b>Gagnes-tu de l\'argent, et où ?</b> Par affaire, par client, par prestation — et le chiffre d\'affaires qu\'il te faut pour couvrir tes frais.' },
         // — Le comptable
-        { chapitre: 'Ton comptable', couleur: 'declarer', page: '#/compta', avant: onglet('#c-tabs', 'tva'), cible: '#view .panel', cote: 'dessus', titre: 'La TVA du mois',
-          texte: 'La TVA collectée sur tes ventes, moins celle que tu récupères : <b>le chiffre que tu recopies sur ta déclaration</b>. Tout se déduit de tes pièces.' },
-        { page: '#/compta', avant: onglet('#c-tabs', 'clotures'), cible: '#view .panel', cote: 'dessus', titre: 'Clôturer un mois',
+        { chapitre: 'Ton comptable', couleur: 'declarer', page: '#/compta', avant: onglet('#c-tabs', 'mois'), cible: ['#cm-verser', '#c-body .cm-c'], cote: 'dessus', titre: 'Ce que le mois te fait verser',
+          texte: 'La TVA, les timbres, les retenues et les impôts sur les salaires : <b>un seul montant, une seule date</b>, et d\'où vient chaque dinar. Tout se déduit de tes pièces.' },
+        { page: '#/compta', avant: onglet('#c-tabs', 'mois'), cible: ['[data-cm-etape="cloturer"]', '.cm-chemin', '#c-body .cm-c'], cote: 'dessous', titre: 'Clôturer un mois',
           texte: 'Une fois le mois déclaré, tu le <b>clôtures</b> : plus aucune pièce de ce mois ne peut changer. C\'est ce qui rend tes déclarations définitives.' },
         { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-cabinet-mandat', cote: 'dessus', titre: 'Ton cabinet comptable',
           texte: 'Ton comptable tient tes livres <b>ici même</b> : il lit tes écritures à jour, et valide tes mois. Rien à lui envoyer : tu lui confies ton entreprise une fois, avec le code de son cabinet, et c\'est tout.' },
@@ -1821,6 +1839,32 @@
     });
 
     visite({
+      id: 'declarer-mois', theme: 'compta', type: 'faire', duree: '3 min', page: '#/compta',
+      titre: 'Préparer ma déclaration du mois',
+      resume: 'Ce que tu verses, d\'où ça vient, et les cases à recopier sur le site des impôts.',
+      mots: ['declaration', 'declarer', 'deposer', 'mensuelle', 'tva', 'impots', 'verser', 'recopier'],
+      si: () => !!ctx.premier('moisADeclarer'),
+      manque: { texte: 'Aucune déclaration n\'attend : ton dernier mois est déjà noté déclaré, ou ton cabinet s\'en charge.' },
+      // Notée déposée pour de bon : une ligne de plus parmi les déclarations déposées.
+      mesure: () => (data().fiscalFilings || []).length, but: n0 => (data().fiscalFilings || []).length > Number(n0 || 0) && aucuneFenetre(),
+      echec: 'La déclaration n\'est pas notée — c\'est « Marquer déposée », une fois le dépôt fait, qui la note.',
+      bravo: 'Ta déclaration est notée',
+      conclusion: 'Quand tu l\'as payée, « Noter le paiement » range la somme dans ta Trésorerie. Puis le bouton vert devient « Clôturer ».',
+      etapes: [
+        { page: '#/compta', avant: onglet('#c-tabs', 'mois'), cible: '#cm-verser', cote: 'dessus', titre: 'Ce que tu verses',
+          texte: 'Un seul montant et sa date limite. Dessous, <b>chaque ligne dit d\'où elle vient</b> : ta TVA, tes timbres, ce que tu as retenu, les impôts sur les salaires.' },
+        { page: '#/compta', cible: '#cm-verifier', cote: 'dessus', facultatif: true, titre: 'Ce qui manque',
+          texte: 'Un brouillon oublié, un achat sans facture : ce qui change ta déclaration est ici, avec le bouton pour le régler. Rien ne te bloque.' },
+        { page: '#/compta', cible: '#cm-geste', cote: 'dessous', faire: 'clic', titre: 'Préparer la déclaration',
+          texte: 'Le bouton vert est toujours l\'étape qui suit.', action: 'Clique sur {bouton}.', fait: () => fenetre('Ta déclaration'), essai: { clic: true } },
+        { cible: '#modal-root .modal .cm-d section', cote: 'dessous', titre: 'Les cases, dans l\'ordre du formulaire',
+          texte: 'Touche un chiffre : il est copié, <b>colle-le dans sa case</b> sur le site des impôts. Une coche te dit où tu en es. SkanFact ne dépose rien à ta place.' },
+        { cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic', titre: 'Marquer déposée',
+          texte: 'Une fois ta déclaration déposée sur le site, note-le ici : elle ne comptera plus en retard. « Annuler » revient en arrière.', action: 'Clique sur <b>« Marquer déposée »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
+      ]
+    });
+
+    visite({
       id: 'cloturer', theme: 'compta', type: 'faire', duree: '1 min', page: '#/compta',
       titre: 'Clôturer un mois',
       resume: 'Une fois déclaré, le mois se fige : plus rien ne change en silence.',
@@ -1832,9 +1876,9 @@
       mesure: () => String(data().closedUntil || ''), but: m0 => String(data().closedUntil || '') > String(m0 || '') && aucuneFenetre(),
       echec: 'Aucun mois n\'est clôturé — c\'est « Clôturer », dans la question qui récapitule les dates, qui le fige.',
       bravo: 'Le mois est clôturé',
-      conclusion: 'Plus aucune pièce datée de ce mois ne peut être créée, modifiée ni supprimée : ce que tu as déclaré ne bougera plus. Il reste à envoyer son paquet à ton comptable.',
+      conclusion: 'Plus aucune pièce datée de ce mois ne peut être créée, modifiée ni supprimée : ce que tu as déclaré ne bougera plus.',
       etapes: [
-        { page: '#/compta', avant: onglet('#c-tabs', 'clotures'), cible: '#view .panel', cote: 'dessus', titre: 'Les contrôles',
+        { page: '#/compta', avant: livre('clotures'), cible: '#view .panel', cote: 'dessus', titre: 'Les contrôles',
           texte: 'Avant de clôturer, SkanFact vérifie le mois : un brouillon oublié, un achat sans justificatif, un relevé non pointé. Il <b>nomme sans bloquer</b> — chaque point a son bouton pour le régler, et c\'est toi qui décides.' },
         { page: '#/compta', cible: '#do-close', cote: 'dessous', faire: 'clic',
           titre: 'Clôturer', texte: 'Le bouton nomme le mois qu\'il clôturera : toujours le plus ancien qui ne l\'est pas encore — on clôture dans l\'ordre.',
@@ -2522,9 +2566,9 @@
       bravo: 'Tu sais lire ta TVA',
       conclusion: 'Recopie ces chiffres sur ta déclaration, ou laisse ton comptable les reprendre dans SkanFact Cabinet. Un crédit du mois se reporte tout seul sur le suivant.',
       etapes: [
-        { page: '#/compta', avant: onglet('#c-tabs', 'tva'), cible: '#view .panel', cote: 'dessous', titre: 'La déclaration du mois',
+        { page: '#/compta', avant: livre('tva'), cible: '#view .panel', cote: 'dessous', titre: 'La déclaration du mois',
           texte: 'La TVA de tes factures (collectée) moins celle de tes achats (déductible) et le crédit du mois d\'avant : ce qui reste, tu le paies. Si c\'est négatif, c\'est un <b>crédit</b> qui passe au mois suivant.' },
-        { page: '#/compta', cible: ['#view select', '#view .filters'], cote: 'dessous', facultatif: true, titre: 'Le mois',
+        { page: '#/compta', cible: ['#c-period', '#view select'], cote: 'dessous', facultatif: true, titre: 'Le mois',
           texte: 'Une déclaration porte sur UN mois : additionner les mois donnerait un chiffre faux à cause des reports.' }
       ]
     });

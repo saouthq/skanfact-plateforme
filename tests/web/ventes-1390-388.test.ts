@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { atelier, jourDe, net, type Obj } from './atelier-ventes.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 describe('1.390.388 : les mêmes chiffres partout', () => {
   const a = atelier('ventes-1390-388');
@@ -78,7 +79,7 @@ describe('1.390.388 : les mêmes chiffres partout', () => {
     expect(resultat.replace(' DT', '')).toBe(cumul);
     await photo('y20-seuil');
     await aller('#/compta');
-    await p.locator('#c-tabs [data-tab=ventes]').click();
+    await ouvrirOnglet(p, 'ventes');
     await expect.poll(vue).toContain('pour ces pièces, le compte 411 porte 68,406 DT de plus : 71,400 DT de retenue que tes clients garderont en payant, moins 2,994 DT en leur faveur (trop-perçus, avoirs)');
     await photo('y19-compta');
     expect(erreurs).toEqual([]);

@@ -5,6 +5,7 @@ import type { Page } from 'playwright-core';
 import { expect, it } from 'vitest';
 import { monterDossier } from './atelier-cabinet-client.ts';
 import { atelier, net, type Obj } from './atelier-ventes.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 const a = atelier('onglet-cabinet');
 const TROIS: { valides: [string, string][]; deposees: [string, string][]; preparees: string[] } = {
@@ -120,9 +121,9 @@ it('« Changer » : rien ne part avant « Enregistrer », on ne lui retire pas t
   await expect.poll(toast).toBe('C\'est changé : ton cabinet le lit dans votre conversation');
   await expect.poll(dit).toEqual(['J\'ai changé ce que je te confie. Désormais : la saisie des achats, la paie.']);
   // Ni la comptabilité ni les déclarations : plus de tableau, et chaque ligne dit ce que ça change pour lui.
-  await expect.poll(() => p.locator('#dc-mois').count()).toBe(0);
-  expect((await p.locator('#dc-confie li').allInnerTexts()).map(net)).toEqual(['– La comptabilité : pas confiée Il ne valide pas tes mois.', '– Les déclarations : pas confiées C\'est toi qui les déposes.',
+  await expect.poll(async () => (await p.locator('#dc-confie li').allInnerTexts()).map(net), { timeout: 15_000 }).toEqual(['– La comptabilité : pas confiée Il ne valide pas tes mois.', '– Les déclarations : pas confiées C\'est toi qui les déposes.',
     'La saisie des achats Il saisit les factures que tu lui envoies.', 'La paie Il prépare les bulletins, et voit le salaire de chacun.']);
+  expect(await p.locator('#dc-mois').count()).toBe(0);
   expect(erreurs).toEqual([]);
   await cx.close();
 }, 180_000);
@@ -191,7 +192,7 @@ it('un dossier qui n\'est confié à personne se lit une seule fois au serveur, 
   await p.waitForTimeout(900);
   expect(lectures).toBe(1);
   // Revenu ici plus tard, il se relit : le cabinet a pu répondre.
-  await p.locator('#c-tabs [data-tab="ventes"]').click();
+  await p.locator('#c-tabs [data-tab="livres"]').click();
   await p.locator('#c-tabs [data-tab="cabinet"]').click();
   await p.locator('#mandat-code').waitFor({ timeout: 15_000 });
   expect([lectures, erreurs]).toEqual([2, []]);
@@ -203,7 +204,7 @@ it('un dossier proposé se retire d\'un clic ; accepté pendant qu\'on regarde, 
   const { p, erreurs, cx } = await e.onglet();
   await expect.poll(() => texte(p, '#p-cabinet-mandat'), { timeout: 15_000 }).toBe('Ton cabinet comptable Tu as confié ton dossier à Cabinet Ennour : il ne le voit qu\'une fois qu\'il a accepté. Retirer ma proposition');
   await e.faire('POST', `/cabinets/${e.cabinet}/mandats/${e.mandat}/accepter`);
-  await p.locator('#c-tabs [data-tab="ventes"]').click();
+  await ouvrirOnglet(p, 'ventes');
   await p.locator('#c-tabs [data-tab="cabinet"]').click();
   await p.locator('#dc-confie').waitFor({ timeout: 15_000 });
   await cx.close();

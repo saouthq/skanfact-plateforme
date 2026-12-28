@@ -3,6 +3,7 @@
 // d'avant la mise en ligne, dont les boutons ne faisaient rien.
 import { describe, expect, it } from 'vitest';
 import { atelier, jourDe, net, type Obj } from './atelier-ventes.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 describe('1.390.396 : la relecture, à l\'écran', () => {
   const a = atelier('relecture-ecrans-1390-396');
@@ -33,7 +34,7 @@ describe('1.390.396 : la relecture, à l\'écran', () => {
     await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 15_000 }).toContain('TVA récupérable : 5,985 DT');
 
     await aller('#/compta');
-    await p.locator('#c-tabs [data-tab="tva"]').click();
+    await ouvrirOnglet(p, 'tva');
     const ligne = p.locator('#vat-sans-piece');
     await ligne.waitFor({ timeout: 15_000 });
     expect(net(await p.locator('.vat-box').innerText())).toContain('TVA déductible sur tes achats 9,785 DT');

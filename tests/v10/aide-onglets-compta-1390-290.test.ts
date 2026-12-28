@@ -15,9 +15,14 @@ describe('l\'aide et les onglets de la Comptabilité', () => {
     const noms = [...tabs.matchAll(/\['[a-z]+', '((?:[^'\\]|\\.)*)'\]/g)].map((m) => (m[1] ?? '').replace(/\\'/g, '\''));
     expect(noms).toContain('Ventes');
     const aide = lire('modules/socle/aide/guide.js');
+    // (1.390.460) Les journaux, la TVA, les écritures et les clôtures sont sous « Livres » : l'aide y passe, et nulle part ailleurs.
     const cites = [...aide.matchAll(/Comptabilité\s*(?:<\/b>)?\s*[→›]\s*(?:<b>)?\s*([^<,.;:]+)/g)].map((m) => (m[1] ?? '').trim());
+    const livres = (/const COMPTA_LIVRES = (\[.*?\]);/.exec(lire('modules/socle/ecrans/entreprise/app-1.js'))?.[1] ?? '').match(/[a-z]+/g) ?? [];
+    const nomDe = (id: string) => (new RegExp(`\\['${id}', '((?:[^'\\\\]|\\\\.)*)'\\]`).exec(tabs)?.[1] ?? '').replace(/\\'/g, '\'');
+    expect(livres.map(nomDe)).toContain('Clôtures');
+    expect(cites.filter((c) => livres.some((l) => c.startsWith(nomDe(l))))).toEqual([]);
     expect(cites.length).toBeGreaterThan(0);
-    const inconnus = cites.filter((c) => !noms.some((n) => c.startsWith(n)));
+    const inconnus = cites.map((c) => c.replace(/^Livres\s*→\s*/, '')).filter((c) => !noms.some((n) => c.startsWith(n)));
     expect(inconnus).toEqual([]);
   });
 });

@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 import { jour, monterTelephone, net, ORDINATEUR, photo } from './outils-telephone.ts';
 import { choisirLeMoisDePaie } from './outils-annee.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 type Banc = Awaited<ReturnType<typeof monterTelephone>>;
 type Compta = { computePayslip: (e: unknown, i: unknown, s: unknown) => { net: number }; baremesPaie: (x: unknown) => unknown };
@@ -51,7 +52,7 @@ describe('1.390.394 : ce que le cabinet reçoit suit son mandat', () => {
 
   const onglet = async (p: Page, hash: string, id: string, attend: string) => {
     await p.evaluate((h) => { location.hash = h; }, hash);
-    await p.locator(`[data-tab="${id}"]`).first().click({ timeout: 20_000 });
+    if (hash === '#/compta') await ouvrirOnglet(p, id); else await p.locator(`[data-tab="${id}"]`).first().click({ timeout: 20_000 });
     await p.locator(attend).waitFor({ timeout: 15_000 });
   };
   const fichier = async (p: Page, bouton: string) => {
@@ -115,7 +116,7 @@ describe('1.390.394 : ce que le cabinet reçoit suit son mandat', () => {
     expect(net(mail)).toContain('La paie y est en totaux, sans le détail par salarié.');
     await p.locator('#c-plus').click();
     await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Les ajouter', exact: true }).click();
-    await p.locator('#c-tabs [data-tab="grandlivre"]').click();
+    await ouvrirOnglet(p, 'grandlivre');
     await p.locator('#gl-csv').waitFor({ timeout: 15_000 });
     expect(net(await p.locator('#c-body').innerText())).toContain('Karim Ayadi');
     const gl = await fichier(p, '#gl-csv');

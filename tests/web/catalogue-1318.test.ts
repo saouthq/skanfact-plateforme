@@ -11,6 +11,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ouvrirLivre } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -166,7 +167,7 @@ describe('le catalogue 1.318.0 : la droguerie, ce qu\'elle revend, ce qu\'elle f
       .find((d) => d.id === 'f-hotel')?.lines ?? []).map((l) => l.nature ?? ''))).toEqual(['marchandises', '', 'produits', 'marchandises']);
     // Le journal de l'entreprise : chaque vente à son compte.
     await aller('#/compta');
-    await p.locator('#view button, #view a').filter({ hasText: /^Écritures$/ }).first().click();
+    await ouvrirLivre(p, 'ecritures', auj);
     await p.waitForTimeout(1200);
     const journal = net(await p.locator('#view').innerText());
     for (const attendu of ['Ventes de marchandises', 'Ventes de produits fabriqués', 'Ventes (prestations de services)']) expect(journal).toContain(attendu);

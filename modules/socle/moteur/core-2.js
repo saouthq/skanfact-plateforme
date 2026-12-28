@@ -2751,6 +2751,126 @@
     return { mois: `${y}-${pad2(m)}`, moisLabel: `${MONTHS_FR[m - 1]} ${y}`, echeance, deposee: fiscalDone(data).has(fiscalFilingId('tva', echeance)) };
   }
 
+  // ---------- « Le mois » de la Comptabilité (1.390.460 ; docs/comptabilite.md) ----------
+  // Où en est chaque mois d'une année, et ce qu'il fait verser : UNE lecture pour la bande des douze mois, les étapes et la phrase du haut.
+  // Le montant est celui de `versementDuMois`, les retards ceux de `tvaEchue` : « À faire », le calendrier et cette page disent la même chose.
+  // `opts` : { today, creditDepose (voir vatChain), cabinet : ses lignes par mois (`declarationsDuCabinet`, une Map) quand c'est lui qui dépose, debut : le
+  // jour de son mandat }. États : 'avenir', 'en-cours', 'rien' (avant la première pièce), 'clos', 'declare', 'retard', 'a-declarer', 'a-cloturer'
+  // (plus rien à dire de sa déclaration : passée depuis longtemps, ou sans montant ; il reste à clôturer). `verser` : ce que « À faire » en compte
+  // encore ; `total` : ce que la déclaration fait payer en tout, la part paie comprise même déposée ou payée depuis la Paie ; `paieDue` : ce que
+  // cette part demande encore de payer.
+  function premierMoisConnu(data) {
+    const l = [...datesDesPieces(data).map(d => String(d).slice(0, 7)), ...(data.payslips || []).map(b => `${b.year}-${pad2(Number(b.month))}`)].filter(p => /^\d{4}-\d{2}$/.test(p)).sort();
+    return l[0] || '';
+  }
+  function moisDeLAnnee(data, company, year, opts) {
+    const o = opts || {}, t = o.today || today(), y = Number(year), courant = t.slice(0, 7), ferme = closedUntil(data), premier = premierMoisConnu(data);
+    const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false), faites = fiscalDone(data), notes = new Map((data.socialFilings || []).map(f => [f.id, f]));
+    const enRetard = new Set(r && !o.cabinet ? tvaEchue(data, company, t, null, o.creditDepose).map(x => x.mois) : []);
+    return vatChain(data, company, String(y), 12, o.creditDepose).map((m, i) => {
+      const periode = `${y}-${pad2(i + 1)}`, fin = `${periode}-${pad2(daysInMonth(y, i + 1))}`, limite = r ? limiteDeLaDeclaration(data, periode) : '';
+      const cab = (o.cabinet && o.cabinet.get(periode)) || null, deposeeLe = cab && cab.deposee ? cab.deposee.le : '';
+      const deposee = !!deposeeLe || (!!limite && faites.has(fiscalFilingId('tva', limite)));
+      const note = notes.get(`dm-${periode}`), part = partPaieDuMois(data, y, i + 1), enPaie = note ? 0 : part, verser = round3(aDeclarerDuMois(m).total + enPaie), notee = !note ? 0 : note.paidDate ? round3(Number(note.amount) || 0) : part;
+      // Chez le cabinet : en retard s'il l'est, sauf d'un mois dont le jour limite tombait avant son mandat (la règle de `suiviDuCabinet`).
+      const tard = o.cabinet ? !!(cab && cab.retard && !(o.debut && limite < o.debut)) : enRetard.has(periode);
+      // Une déclaration due passe avant la clôture : clôturé sans être déclaré, un mois reste à déclarer, comme dans « À faire ». Au forfait
+      // sans rien à verser, il n'y en a pas.
+      const clos = !!ferme && fin <= ferme, rien = !premier || periode < premier, due = !!limite && (assujettiTVA(company) || verser > 0.0005);
+      const etat = periode > courant ? 'avenir' : periode === courant ? 'en-cours' : tard ? 'retard' : deposee ? (clos ? 'clos' : 'declare')
+        : !rien && due && limite >= t ? 'a-declarer' : clos ? 'clos' : rien ? 'rien' : 'a-cloturer';
+      return { periode, label: `${MONTHS_FR[i]} ${y}`, etat, clos, due, deposee, deposeeLe, parCabinet: !!o.cabinet, limite, verser, total: round3(verser + notee), paie: enPaie, paieDue: note && note.paidDate ? 0 : part, credit: m.toPay ? 0 : m.carryOut, du: `${periode}-01`, au: fin };
+    });
+  }
+  // Le mois qu'on ouvre d'abord : le dernier mois fini tant qu'il n'est pas clôturé ; clôturé, ou rien avant lui, le mois en cours.
+  function moisAOuvrir(data, todayIso) {
+    const t = todayIso || today(), courant = t.slice(0, 7), avant = addMonths(`${courant}-01`, -1, 1).slice(0, 7), premier = premierMoisConnu(data);
+    return premier && avant >= premier && !isClosedDate(data, `${avant}-01`) ? avant : courant;
+  }
+  // Les numéros de facture et d'avoir qui manquent entre le premier et le dernier d'un mois, série par série. Un numéro pris par une pièce
+  // d'un autre mois, ou par la facture d'un ticket, ne manque pas ; une série qui ne se suit pas (des numéros par date) n'est pas jugée.
+  function numerosManquants(data, from, to) {
+    const lire = d => { const m = /^(.*?)(\d+)$/.exec(String(d.number || '').trim()); return m ? { serie: m[1], n: Number(m[2]), large: m[2].length } : null; };
+    const pris = new Map(), mois = new Map(), out = [];
+    (data.documents || []).filter(d => d.status !== 'brouillon' && !estTicket(d)).concat(facturesDeTickets(data)).forEach(d => {
+      const x = lire(d);
+      if (!x) return;
+      if (!pris.has(x.serie)) pris.set(x.serie, new Set());
+      pris.get(x.serie).add(x.n);
+      if ((d.type === 'facture' || d.type === 'avoir') && inPeriod(d.date, from, to)) { const s = mois.get(x.serie) || { du: x.n, au: x.n, large: x.large }; mois.set(x.serie, { du: Math.min(s.du, x.n), au: Math.max(s.au, x.n), large: s.large }); }
+    });
+    mois.forEach((s, serie) => {
+      const la = [...pris.get(serie)].filter(n => n >= s.du && n <= s.au).length, total = s.au - s.du + 1;
+      if (total - la > la) return;
+      for (let n = s.du; n <= s.au; n++) if (!pris.get(serie).has(n)) out.push(`${serie}${String(n).padStart(s.large, '0')}`);
+    });
+    return out;
+  }
+  // La retenue opérée sur les fournisseurs, taux par taux, avec ce sur quoi elle porte (toutes taxes, hors timbre, au prorata de ce qui est
+  // réglé, comme sur l'attestation). Leur somme est celle de la chaîne de TVA.
+  function retenuesOpereesParTaux(data, company, period) {
+    const achats = new Map((data.purchases || []).map(p => [p.id, p])), out = new Map();
+    supplierPayments(data, company, period).concat(regularisationsRetenueAchats(data, company, period)).filter(r => Math.abs(r.rs || 0) > 0.0005).forEach(r => {
+      const p = achats.get(r.purchaseId) || {}, b = purchaseTotals(p, company).base, taux = Number(p.withholdingRate) || 0, l = out.get(taux) || { taux, base: 0, montant: 0 };
+      out.set(taux, { taux, base: round3(l.base + (b.withholding ? (b.totalTTC - b.fees - b.aLaDouane) * r.rs / b.withholding : 0)), montant: round3(l.montant + r.rs) });
+    });
+    return [...out.values()].sort((a, b) => a.taux - b.taux);
+  }
+  // La déclaration d'un mois, à recopier : les rubriques et leurs lignes dans l'ordre du formulaire officiel (celui que suit le Cabinet,
+  // `formulaireMensuel`), chacune avec sa base et son taux quand le formulaire les demande. `opts` : comme `leMois` ; `paie.lignes` : la
+  // part paie (irpp, css, tfp, foprolos), lue par le Personnel. `total` : la somme de ce que les rubriques font payer, au millime.
+  function declarationARecopier(data, company, periode, opts) {
+    const o = opts || {}, y = Number(periode.slice(0, 4)), m = Number(periode.slice(5, 7)), per = { from: `${periode}-01`, to: `${periode}-${pad2(daysInMonth(y, m))}` };
+    const V = salesJournal(data, company, per), S = vatSummary(V), A = purchaseJournal(data, company, per), chaine = vatChain(data, company, String(y), m, o.creditDepose)[m - 1], d = aDeclarerDuMois(chaine);
+    const paie = cle => ((o.paie || {}).lignes || []).filter(l => l.cle === cle && Math.abs(l.montant) > 0.0005), sal = (cle, ref, libelle) => paie(cle).map(l => ({ cle, ref, libelle, base: l.base, taux: l.bareme ? null : l.taux, montant: l.montant }));
+    const rubriques = [
+      { cle: 'rs', titre: 'Retenue à la source', lignes: [...sal('irpp', 'ligne 1', 'Salaires : l\'impôt retenu'), ...sal('css', 'ligne 3', 'Salaires : la contribution de solidarité'),
+        ...retenuesOpereesParTaux(data, company, per).map(r => ({ cle: `rs-${r.taux}`, ref: 'lignes 4 à 31', libelle: 'Retenu à tes fournisseurs', base: r.base, taux: r.taux, montant: r.montant }))] },
+      { cle: 'tfp', titre: 'Taxe de formation professionnelle (TFP)', lignes: sal('tfp', '', 'Sur les salaires du mois') },
+      { cle: 'foprolos', titre: 'FOPROLOS', lignes: sal('foprolos', '', 'Sur les salaires du mois') },
+      { cle: 'tva', titre: 'TVA', lignes: !assujettiTVA(company) && !chaine.collected && !chaine.deductible ? [] : [
+        ...VAT_RATES.filter(r => S.byRate[r].base || S.byRate[r].vat).map(r => ({ cle: `tva-${r}`, ref: 'I', libelle: r ? `Tes ventes à ${r} %` : 'Tes ventes sans TVA', base: round3(S.byRate[r].base + S.byRate[r].fodec), taux: r, montant: S.byRate[r].vat, detail: true })),
+        { cle: 'collectee', ref: 'I', libelle: 'TVA de tes ventes', montant: chaine.collected, detail: true },
+        { cle: 'deductible', ref: 'II', libelle: 'TVA à déduire sur tes achats', base: round3(A.filter(x => x.deductible).reduce((t, x) => t + x.ht, 0)), montant: chaine.deductible, moins: true, detail: true },
+        ...(chaine.carryIn ? [{ cle: 'repris', ref: '', libelle: 'Crédit du mois d\'avant', montant: chaine.carryIn, moins: true, detail: true }] : []),
+        d.credit && !d.tva ? { cle: 'credit', ref: '', libelle: 'Crédit à reporter sur le mois suivant', montant: d.credit, detail: true, solde: true } : { cle: 'tva', ref: '', libelle: 'TVA à payer', montant: d.tva, solde: true }] },
+      { cle: 'fodec', titre: 'FODEC', lignes: Math.abs(d.fodec) > 0.0005 ? [{ cle: 'fodec', ref: '', libelle: 'Sur ce que tu fabriques', montant: d.fodec }] : [] },
+      { cle: 'timbre', titre: 'Droit de timbre', lignes: Math.abs(d.timbres) > 0.0005 ? [{ cle: 'timbre', ref: '', libelle: 'Sur tes factures', n: V.filter(x => x.type !== 'avoir' && x.timbre > 0.0005).length, montant: d.timbres }] : [] },
+    ].filter(r => r.lignes.length).map(r => ({ ...r, lignes: r.lignes.map(l => ({ base: null, taux: null, ...l })) }));
+    return { periode, rubriques, total: round3(rubriques.reduce((t, r) => t + r.lignes.reduce((a, l) => a + (l.detail ? 0 : l.montant), 0), 0)) };
+  }
+  // Tout ce que la page dit d'un mois. `opts` : comme `moisDeLAnnee`, et { paie : { irpp, taxes, bulletins } (la part paie, lue par le Personnel),
+  // reserves, sansPiecesJointes }. Rien n'est arrondi deux fois : la somme des lignes « À verser » est le total, au millime.
+  function leMois(data, company, periode, opts) {
+    const o = opts || {}, y = Number(periode.slice(0, 4)), m = Number(periode.slice(5, 7)), mois = moisDeLAnnee(data, company, y, o)[m - 1], per = { from: mois.du, to: mois.au };
+    const V = salesJournal(data, company, per), A = purchaseJournal(data, company, per), chaine = vatChain(data, company, String(y), m, o.creditDepose)[m - 1], d = aDeclarerDuMois(chaine);
+    const brouillons = (data.documents || []).filter(x => x.type === 'facture' && x.status === 'brouillon' && inPeriod(x.date, per.from, per.to)).length;
+    const sansPiece = o.sansPiecesJointes ? 0 : (data.purchases || []).filter(p => inPeriod(p.date, per.from, per.to) && sansJustificatif(p)).length;
+    const soc = (data.socialFilings || []).find(f => f.id === `dm-${periode}` && f.paidDate), socPaye = soc ? round3(Number(soc.amount) || 0) : 0, total = mois.total, aPayer = round3(mois.verser - mois.paie + mois.paieDue);
+    const paie = o.paie || {}, irpp = round3(paie.irpp || 0), taxes = round3(paie.taxes || 0), detaillee = Math.abs(irpp + taxes - (soc ? socPaye : mois.paieDue)) <= 0.0005, factures = V.filter(x => x.type !== 'avoir');
+    // La part de la paie déjà payée reste dans la déclaration : ses deux lignes, ou une seule quand le montant noté n'est pas celui des bulletins.
+    const lignes = [
+      { cle: 'tva', montant: d.tva, collectee: chaine.collected, deductible: chaine.deductible, repris: chaine.carryIn, credit: d.credit },
+      { cle: 'timbres', montant: d.timbres, n: factures.filter(x => x.timbre > 0.0005).length }, { cle: 'fodec', montant: d.fodec },
+      { cle: 'retenues', montant: d.retenues }, ...(detaillee ? [{ cle: 'irpp', montant: irpp, n: paie.bulletins || 0 }, { cle: 'taxes', montant: taxes, n: paie.bulletins || 0 }] : [soc ? { cle: 'payee', montant: socPaye, le: soc.paidDate } : { cle: 'paie', montant: mois.paieDue }])]
+      .filter(x => Math.abs(x.montant) > 0.0005 || (x.cle === 'tva' && (x.collectee || x.deductible || x.repris)));
+    const res = simpleResult(data, company, per, o.today || today()), verse = paiementTvaDe(data, periode);
+    const cab = (o.cabinet && o.cabinet.get(periode)) || null, chezLui = (cab && cab.payeeCabinet) || '', tickets = V.filter(x => x.typeLabel === 'Ticket').length, annulees = V.filter(x => x.type !== 'avoir' && x.status === 'annulée').length;
+    const attest = attestationsARecevoir(data, company, per);
+    return {
+      // Ce que la déclaration fait payer en tout, ce qui l'est déjà (la TVA et ses voisines par un mouvement, la part paie par la Paie), et ce
+      // qu'il en reste. `aNoter` : payé d'après le cabinet, et pas encore dans la Trésorerie.
+      total, paye: round3(verse.montant + socPaye), aNoter: chezLui ? Math.max(0, round3(aPayer - verse.montant)) : 0, payeLe: [verse.date, soc ? soc.paidDate : '', chezLui].filter(Boolean).sort().pop() || '', reste: chezLui ? 0 : Math.max(0, round3(aPayer - verse.montant)),
+      // `juste` : les lignes font le total. Un dépôt du cabinet peut n'écrire que son total : l'écran ne montre alors que lui.
+      ...mois, lignes, juste: Math.abs(round3(lignes.reduce((s, x) => s + x.montant, 0)) - total) <= 0.0005,
+      ventes: { n: factures.length - tickets - annulees, tickets, avoirs: V.length - factures.length, ht: round3(V.reduce((s, x) => s + x.ht, 0)), brouillons, suivies: factures.length - tickets, manquants: numerosManquants(data, per.from, per.to) },
+      achats: { n: A.length, ht: round3(A.reduce((s, x) => s + x.ht, 0)), sansPiece },
+      // Ce qui est entré et sorti, hors taxes : vendu moins dépensé fait le résultat simple, celui des Marges, au millime.
+      vendu: res.produits, depense: round3(res.produits - res.resultat), dontPaie: res.payroll, resultat: res.resultat,
+      controles: closureChecks(data, company, per.from, per.to, o), attestations: { n: attest.length, montant: round3(attest.reduce((s, x) => s + x.amount, 0)) },
+    };
+  }
+
   // Résultat simple de la période : ce que tu as facturé moins ce que tu as dépensé, hors taxes.
   // Ce n'est PAS le résultat comptable : il manque les amortissements, les stocks, les salaires et
   // les provisions. À VÉRIFIER avec le comptable — c'est un ordre de grandeur, pas un bilan.
@@ -10026,7 +10146,7 @@
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, repartirStock, bonDeLaPart, SORTES_ENVOI, contactsDuClient, destinatairesPour, texteContacts, LIVRABLES, adressesDuClient, copieDeLAdresse, livraisonLue, livraisonCourte, promessesDuStock, disponibilite, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, estDemandePrix, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours, commandesOuvertes, commandesClientsEnRetard,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, partImputee, acomptesLibres, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories, categorieDeCharge,
-    vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, limiteDeLaDeclaration, suiviDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
+    vatReturn, vatChain, creditDuDepot, tvaDuDepot, aDeclarerDuMois, declarationsDuCabinet, limiteDeLaDeclaration, suiviDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, moisDeLAnnee, moisAOuvrir, leMois, declarationARecopier, numerosManquants, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, remiseEnBanqueDe, chequesARemettre, direLesCheques, remisesDeBanque, banqueDuDernierCheque, feuillesDeRemise, bordereauDeRemiseHtml, piecesAVirer, ribPourVirement, retenueDUnReglement, lignesDOrdre, ordresDeVirement, referenceDOrdre, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, facturesDuReleve, noterPaiementsDuReleve, moyenDuReleve, dejaAuLivreDe, reconciliation,
     lineCost, coutPourLigne, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
@@ -10078,7 +10198,8 @@
     'cashForecast', 'cashMovements', 'payablesList', 'detteFournisseurs', 'stockList', 'stockTotals', 'stockJournal', 'stockAlerts',
     'inventoryDiff', 'costOfGoodsSold', 'salesTotals', 'revenueByMonth', 'topItems', 'clientMovement', 'payerRanking',
     'quoteFunnel', 'releveClient', 'closureChecks', 'simpleResult', 'breakEven',
-    'marginBy', 'projectList', 'projectMargin', 'suiviAffaire', 'margeMoisParMois', 'affaireHtml', 'clientSummary', 'supplierSummary', 'balanceGenerale', 'grandLivre', 'etatsFinanciers', 'lettrage', 'reussites']
+    'marginBy', 'projectList', 'projectMargin', 'suiviAffaire', 'margeMoisParMois', 'affaireHtml', 'clientSummary', 'supplierSummary', 'balanceGenerale', 'grandLivre', 'etatsFinanciers', 'lettrage', 'reussites',
+    'moisDeLAnnee', 'leMois', 'declarationARecopier']
     .forEach(n => { const f = api[n]; if (typeof f === 'function') api[n] = function () { return enLot(() => f.apply(this, arguments)); }; });
   return api;
 });

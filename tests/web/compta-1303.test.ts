@@ -17,6 +17,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -244,7 +245,7 @@ describe('la Comptabilité 1.303.0 : la période validée par le cabinet dite pa
 
     // ── D. L'assurance du local avancée par le gérant, en opération diverse ──
     await p.evaluate(() => { location.hash = '#/compta'; });
-    await p.locator('#c-tabs [data-tab="ecritures"]').click({ timeout: 15_000 });
+    await ouvrirOnglet(p, 'ecritures');
     // (1.387.42, issue 16, constat 19) Le centralisateur (journaux × débit/crédit) est l'outil du comptable : replié pour le
     // gérant, l'export reste à la vue ; il se déplie d'un clic.
     await p.locator('#ecr-central-d').waitFor({ timeout: 15_000 });
@@ -266,7 +267,7 @@ describe('la Comptabilité 1.303.0 : la période validée par le cabinet dite pa
     expect((await api('PUT', `/entreprises/${ent}/mandat/perimetre`, mourad, { perimetre: ['paie'] })).statut).toBe(200);
     await p.reload();
     await p.evaluate(() => { location.hash = '#/compta'; });
-    await p.locator('#c-tabs [data-tab="ecritures"]').click({ timeout: 15_000 });
+    await ouvrirOnglet(p, 'ecritures');
     await p.locator('#ecr-od').click({ timeout: 15_000 });
     await p.locator(`${fenetre} #odf`).waitFor({ timeout: 10_000 });
     await p.waitForTimeout(600);
@@ -304,7 +305,7 @@ describe('la Comptabilité 1.303.0 : la période validée par le cabinet dite pa
     await s.goto(`${serveur.adresse}/v10/?e=${ent2}#/compta`);
     await s.locator('#c-tabs').waitFor({ timeout: 30_000 });
     await plusTard(s);
-    await s.locator('#c-tabs [data-tab="ecritures"]').click();
+    await ouvrirOnglet(s, 'ecritures');
     await s.locator('#ecr-od').click({ timeout: 15_000 });
     await dater(s, `${fenetre} #odf`, '15/09/2026');
     await s.waitForTimeout(800);

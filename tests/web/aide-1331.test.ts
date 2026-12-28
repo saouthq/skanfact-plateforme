@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 import { poserMouchard, retirerMouchard } from '../cliquer.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 
@@ -184,7 +185,7 @@ describe('l\'aide, le guide et le support, à la souris (1.331.0)', () => {
     const nom = String((await api('GET', '/moi', jeton)).corps.nom || '');
     expect(nom).not.toBe('');
     const { p, cx, erreurs } = await ouvrir(jeton, ent, '#/compta');
-    await p.locator('#c-tabs [data-tab="clotures"]').click();
+    await ouvrirOnglet(p, 'clotures');
     await p.locator('#do-close').click();
     await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Clôturer', exact: true }).click();
     const ligne = p.locator('table.list tbody tr').filter({ hasText: 'Clôture' }).first();

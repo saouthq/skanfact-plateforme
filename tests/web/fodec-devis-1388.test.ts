@@ -7,6 +7,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -115,14 +116,14 @@ describe('1.388.42 (FISC-1) : la FODEC d\'un produit fabriqué suit le devis jus
     await p.locator('#modal-root #ok').click();
     await expect.poll(async () => ((await objets()).find((o) => o.collection === 'documents' && o.contenu.type === 'facture')?.contenu.number) ?? '', { timeout: 20_000 }).toMatch(/^FAC-/);
     await aller('#/compta');
-    await p.locator('#c-tabs [data-tab="ventes"]').click();
+    await ouvrirOnglet(p, 'ventes');
     const corps = async () => net(await p.locator('#c-body').innerText().catch(() => ''));
     await expect.poll(corps, { timeout: 15_000 }).toContain('FODEC collectée : 25,000 DT (dans la base de la TVA)');
     const ligne19 = net(await p.locator('#c-body tr', { hasText: 'TVA 19 %' }).first().innerText());
     expect(ligne19).toBe('TVA 19 % 2 500,000 DT 25,000 DT 2 525,000 DT 479,750 DT');
     expect(await p.locator('#c-body th', { hasText: 'FODEC' }).count()).toBeGreaterThanOrEqual(2);
     await p.screenshot({ path: path.join(PHOTOS, 'fodec-devis-1388-ventes.png'), fullPage: true });
-    await p.locator('#c-tabs [data-tab="tva"]').click();
+    await ouvrirOnglet(p, 'tva');
     await expect.poll(async () => net(await p.locator('#vat-autres').innerText().catch(() => '')), { timeout: 15_000 })
       .toBe('Se déclarent aussi : timbres des factures de la période 1,000 DT · FODEC collectée 25,000 DT · retenues que tu as opérées 0,000 DT, à reverser. Les retenues subies (0,000 DT) ne se versent pas : elles s\'imputent sur ton impôt, avec leurs attestations.');
     await p.screenshot({ path: path.join(PHOTOS, 'fodec-devis-1388-tva.png'), fullPage: true });

@@ -26,6 +26,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { ouvrirOnglet } from './livres.ts';
 import { AN } from './outils-annee.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -422,8 +423,9 @@ describe('le lot facture, à l\'écran', () => {
     const p = await cx.newPage();
     const erreurs: string[] = [];
     p.on('pageerror', (e) => erreurs.push(e.message));
-    // (1.87.20) Les listes de filtre d'une page aussi : l'année et le mois de la Comptabilité.
+    // (1.87.20) Les listes de filtre d'une page aussi : l'année et le mois des livres de la Comptabilité.
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
+    await ouvrirOnglet(p, 'ventes');
     await expect.poll(() => p.getByRole('combobox', { name: 'Année', exact: true }).count(), { timeout: 20_000 }).toBe(1);
     expect(await p.getByRole('combobox', { name: 'Mois', exact: true }).count()).toBe(1);
     // (1.87.22) Un titre posé à côté de sa case la nomme : l'unité d'un nouvel article.

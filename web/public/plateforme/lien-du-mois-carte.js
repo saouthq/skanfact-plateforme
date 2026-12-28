@@ -110,7 +110,7 @@
       const email = String(company().accountantEmail || '').trim();
       void Promise.resolve(bridge.etatDuDemarrage()).then((/** @type {any} */ e) => !!(e && e.compte && e.compte.courriel), () => false).then((/** @type {boolean} */ relais) => {
         const zone = $('#lm-auto', el); if (!zone) return;
-        zone.innerHTML = !email ? '<p class="small muted" id="lm-auto-dit">Pour que le lien parte tout seul chaque mois, donne l\'e-mail de ton comptable plus haut.</p>'
+        zone.innerHTML = !email ? '<p class="small muted" id="lm-auto-dit">Pour que le lien parte tout seul chaque mois, donne l\'e-mail de ton comptable ' + (el.closest('.modal') ? 'dans Réglages › Comptable.' : 'plus haut.') + '</p>'
           : !relais ? '<p class="small muted" id="lm-auto-dit">L\'envoi automatique chaque mois viendra quand ce serveur enverra des e-mails : d\'ici là, crée le lien et envoie-le toi-même.</p>'
             : `<label class="check" id="lm-auto-l"><input type="checkbox" id="lm-auto-c"${company().lienMoisAuto ? ' checked' : ''}> Chaque mois, l'envoyer tout seul à <b>${h(email)}</b></label>
               <p class="small muted" id="lm-auto-dit">À ta première ouverture de SkanFact du mois, le lien du mois fini part par e-mail depuis SkanFact (le lien seul, sans le nom de ton entreprise), s'il n'est pas déjà parti.</p>`;

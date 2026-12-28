@@ -13,6 +13,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -146,7 +147,7 @@ describe('la Comptabilité 1.302.0 : la DA des onglets, la pièce dans une péri
     p.on('pageerror', (x) => erreurs.push(x.message));
     p.on('dialog', (d) => { erreurs.push(`fenêtre du navigateur : ${d.message()}`); void d.dismiss(); });
     const photo = (q: Page, nom: string) => q.screenshot({ path: path.join(PHOTOS, `compta-1302-${nom}.png`), fullPage: true });
-    const onglet = async (q: Page, t: string) => { await q.locator(`#c-tabs [data-tab="${t}"]`).click(); await q.waitForTimeout(300); };
+    const onglet = async (q: Page, t: string) => { await ouvrirOnglet(q, t); await q.waitForTimeout(300); };
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
     await p.locator('#c-tabs').waitFor({ timeout: 30_000 });
     await plusTard(p);

@@ -118,7 +118,7 @@ describe('ce qu\'un iPhone montre et laisse toucher', () => {
     await photo(p, 'accueil-commence');
     // L'essai qui commence n'est pas une chose à faire : sa pastille ne prend pas une rangée de chaque page.
     expect(await p.locator('#barre [data-puce="abo"]').count()).toBe(0);
-    await t.aller(p, '#/compta', /Comptabilité/);
+    await t.aller(p, '#/marges', /Marges/);
     await p.locator('#bandeau-ordinateur [data-avis-lu]').tap();
     expect(await p.locator('#bandeau-ordinateur').count()).toBe(0);
     await p.reload();

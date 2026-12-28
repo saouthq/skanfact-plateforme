@@ -110,7 +110,10 @@ describe('1.390.71 — le dossier du mois : les pièces seules, sans écriture',
     const app = fs.readFileSync('modules/socle/ecrans/entreprise/app-2.js', 'utf8');
     expect(app).toContain('id="exp-dossier">Le dossier du mois (pièces seules)…</button>');
     expect(app).toContain('id="cpf-dossier">Le dossier du mois (pièces seules)…</button>');
-    const f = app.slice(app.indexOf('const dossierPiecesSeules = async () => {'), app.indexOf("$('#exp-dossier').onclick = dossierPiecesSeules;"));
+    const f = app.slice(app.indexOf('const dossierPiecesSeules = async () => {'), app.indexOf('const tete = (phrase, gestes) => {'));
+    expect(app).toContain("$('#exp-dossier').onclick = dossierPiecesSeules;");
+    // (1.390.460) « Le mois » propose le même dossier, avec le même geste.
+    expect(app).toContain('dossierPieces: dossierPiecesSeules,');
     expect(f.length).toBeGreaterThan(500);
     expect(f.length).toBeLessThan(4000);
     // Toute la période (p), jamais les seules lignes de la recherche (rows).

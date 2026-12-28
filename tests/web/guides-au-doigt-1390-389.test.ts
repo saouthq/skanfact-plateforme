@@ -20,7 +20,7 @@ describe('les guides des ventes, des achats et du comptable, au doigt', () => {
     expect(await jouerLots(T, [
       ['premier-client', 'premier-devis', 'premiere-facture', 'envoyer', 'devis-facture', 'emettre'],
       ['encaisser', 'relancer', 'proforma', 'contrat-recurrent', 'texte-predefini', 'lire-tva', 'lire-stats'],
-      ['article', 'fournisseur', 'achat', 'envois', 'cloturer', 'numeros-serie'],
+      ['article', 'fournisseur', 'achat', 'envois', 'declarer-mois', 'cloturer', 'numeros-serie'],
     ], 'guides-2')).toEqual([]);
   }, 580_000);
 });

@@ -10,6 +10,7 @@ import type { Contexte } from '../../serveur/connexion.ts';
 import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
 import { routesSocle } from '../../serveur/routes/socle.ts';
 import { routesV10 } from '../../serveur/v10/routes.ts';
+import { quandToutEstEcrit } from '../tout-est-ecrit.ts';
 
 const pool = creerPool(inject('pgApp'));
 const ctx: Contexte = { pool, listeVolee: listeDepuisFichier(path.join(import.meta.dirname, '../donnees/mots-de-passe-voles.txt')), sms: { envoyer: async () => {} } };
@@ -49,6 +50,7 @@ describe('1.390.409 — les promotions, chez le magasinier', () => {
       { collection: 'priceLists', cle: 'hotels', rang: 2, revision: null, contenu: liste('hotels', { clientIds: ['c1'] }) },
     ])).statut).toBe(200);
 
+    await quandToutEstEcrit(pool);
     const lu = await lire(mag.jeton), lignes = [{ itemId: 'bis', prix: N('2.8') }];
     expect(listes(lu)).toEqual([{ id: 'noel', pourTous: true, depuis: '2026-01-01', jusquau: '', lignes }, { id: 'ete', pourTous: true, depuis: '2026-01-01', jusquau: '', lignes: [{ itemId: 'bis', prix: N('2.5'), prixEtiquette: 3 }] }]);
     expect(lu.droits.cachees).toContain('priceLists');

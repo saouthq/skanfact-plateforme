@@ -1,0 +1,200 @@
+/* « Le mois » de la Comptabilité (1.390.460 ; docs/comptabilite.md) : le dessin accepté par Skander le 27/12/2026. La bande des mois et les
+   étapes sont celles de la Paie (paie.css, paie-maquette.css, qui ne se chargent qu'avec elle), sous leurs noms à elles. Chargée avec l'écran. */
+
+/* ---------- ce qui est en retard ---------- */
+.cm-retard { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 13px 18px; border: 1px solid color-mix(in srgb, var(--sb-rouge) 28%, transparent); border-radius: 14px; background: var(--sb-rouge-doux); color: var(--sb-rouge-texte); }
+.cm-retard .ic { flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--sb-papier); color: var(--sb-rouge); display: grid; place-items: center; }
+.cm-retard .tx { flex: 1; min-width: 0; }
+.cm-retard b { display: block; font-size: 14.5px; line-height: 1.35; }
+.cm-retard .tx span { display: block; font-size: 13px; line-height: 1.45; text-wrap: pretty; }
+.cm-retard .btn { flex: none; }
+
+/* ---------- la bande des mois ---------- */
+.cm-bande { display: grid; grid-template-columns: auto repeat(12, minmax(0, 1fr)) auto; gap: 6px; align-items: stretch; margin: 0 0 16px; }
+.cm-an { display: flex; align-items: center; gap: 2px; padding-right: 4px; }
+.cm-an b { min-width: 40px; text-align: center; font-size: 14px; font-weight: 700; color: var(--sb-encre); }
+.cm-fl { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--sb-encre); cursor: pointer; }
+.cm-fl svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(180deg); }
+.cm-fl-s svg { transform: none; }
+.cm-fl:hover:not(:disabled) { background: var(--sb-survol); }
+.cm-fl:disabled { color: var(--sb-trait-fort); cursor: default; }
+.cm-mo { display: grid; gap: 1px; align-content: center; min-width: 0; padding: 7px 8px 6px; border: 1px solid var(--sb-trait); border-radius: 10px; background: var(--sb-papier); font: inherit; text-align: left; cursor: pointer; }
+.cm-mo b { font-size: 12.5px; font-weight: 650; color: var(--sb-encre); }
+.cm-mo small { font-size: 11px; line-height: 1.25; color: var(--sb-gris); white-space: nowrap; }
+.cm-mo:hover:not(:disabled) { border-color: var(--sb-trait-fort); }
+.cm-mo.ok { background: color-mix(in srgb, var(--sb-doux) 55%, var(--sb-papier)); border-color: transparent; }
+.cm-mo.ok small { color: var(--sb-doux-texte); }
+.cm-mo.rouge { background: var(--sb-rouge-doux); border-color: color-mix(in srgb, var(--sb-rouge) 22%, transparent); }
+.cm-mo.rouge small { color: var(--sb-rouge-texte); font-weight: 600; }
+.cm-mo.ambre { background: var(--sb-ambre-doux); border-color: transparent; }
+.cm-mo.ambre small { color: var(--sb-ambre-texte); font-weight: 600; }
+.cm-mo.vide { border-style: dashed; background: none; }
+.cm-mo:disabled { cursor: default; }
+.cm-mo:disabled b { color: var(--sb-gris); font-weight: 600; }
+.cm-mo.on { box-shadow: 0 0 0 2px var(--sb-sarcelle); }
+.cm-tout { padding: 6px 8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--sb-sarcelle-texte); white-space: nowrap; cursor: pointer; }
+.cm-tout.on { background: var(--sb-papier); box-shadow: inset 0 0 0 2px var(--sb-sarcelle); }
+.cm-bande button:focus-visible { outline: 2px solid var(--sb-sarcelle); outline-offset: 2px; }
+
+/* ---------- les quatre étapes ---------- */
+.cm-chemin { display: grid; grid-template-columns: repeat(var(--cm-n, 4), minmax(0, 1fr)); margin: 0 0 18px; padding: 0; border-bottom: 1px solid var(--sb-trait); list-style: none; }
+.cm-chemin li { display: grid; min-width: 0; }
+.cm-etape { position: relative; display: grid; gap: 3px; align-content: start; min-width: 0; padding: 2px 14px 12px 0; border: 0; border-radius: 0; background: none; box-shadow: inset 0 -3px 0 transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cm-etape::before { content: ''; position: absolute; left: 26px; right: 2px; top: 13px; height: 2px; border-radius: 2px; background: var(--sb-trait-fort); }
+.cm-chemin li:last-child .cm-etape::before { display: none; }
+.cm-etape.fait::before { background: var(--sb-sarcelle); }
+.cm-etape .n { position: relative; z-index: 1; display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 26px; margin-bottom: 3px; border: 2px solid var(--sb-trait-fort); border-radius: 99px; background: var(--sb-papier); font-size: 12px; font-weight: 700; color: var(--sb-gris); }
+.cm-etape b { font-size: 14px; }
+.cm-etape .d { font-size: 12.5px; line-height: 1.4; color: var(--sb-gris); text-wrap: pretty; }
+.cm-etape:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.cm-etape:focus-visible { outline: 2px solid var(--sb-sarcelle); outline-offset: 2px; border-radius: 6px; }
+.cm-etape.fait .n { background: var(--sb-sarcelle); border-color: var(--sb-sarcelle); color: #fff; }
+.cm-etape.cours .n { border-color: var(--sb-sarcelle); color: var(--sb-sarcelle-texte); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-sarcelle) 18%, transparent); }
+.cm-etape.cours .d { color: var(--sb-encre); }
+.cm-etape.ouverte { box-shadow: inset 0 -3px 0 var(--sb-sarcelle); }
+.cm-etape.ouverte b { color: var(--sb-sarcelle-texte); }
+.cm-nb { position: absolute; top: 4px; left: 31px; z-index: 2; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 99px; background: var(--sb-ambre-doux); font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; color: var(--sb-ambre-texte); box-shadow: 0 0 0 3px var(--sb-fond, var(--sb-papier)); }
+
+/* ---------- les cartes ---------- */
+.cm { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 16px; align-items: start; }
+.cm .col { display: grid; gap: 16px; min-width: 0; }
+.cm .col:empty { display: none; }
+.cm-c { margin: 0; padding: 20px 22px; border: 1px solid var(--sb-trait); border-radius: 14px; background: var(--sb-papier); box-shadow: var(--sb-ombre); }
+.cm-c h2 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.cm-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.cm-tete > span { font-size: 13px; color: var(--sb-gris); text-align: end; }
+.cm-tete > .tard { font-weight: 600; color: var(--sb-rouge-texte); }
+.cm-somme { margin: 8px 0 2px; font-size: 34px; font-weight: 750; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cm-somme small { font-size: 16px; font-weight: 600; letter-spacing: 0; color: var(--sb-gris); }
+.cm-sous { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; color: var(--sb-gris); text-wrap: pretty; }
+.cm-c > .cm-sous:last-child { margin-bottom: 0; }
+.cm-c > h2 + .cm-sous { margin-top: 6px; }
+.cm-l { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--sb-trait); font-size: 14px; }
+.cm-l .tx { flex: 1; min-width: 0; }
+.cm-l b { display: block; font-weight: 600; line-height: 1.35; }
+.cm-l .tx span { display: block; font-size: 13px; line-height: 1.4; color: var(--sb-gris); text-wrap: pretty; }
+.cm-l .m { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cm-l .btn { flex: none; }
+.cm-liste { margin-top: 12px; }
+.cm-liste .cm-l:last-child { padding-bottom: 0; }
+.cm-pied { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid var(--sb-trait); }
+.cm-pied.nu { padding-top: 6px; border: 0; }
+.cm-rd { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sb-vert-doux); color: var(--sb-vert); }
+.cm-rd.at { background: var(--sb-ambre-doux); font-size: 13px; font-weight: 750; color: var(--sb-ambre-texte); }
+.cm-lien { padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--sb-sarcelle-texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cm-br { margin-top: 14px; }
+.cm-br div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: 14px; }
+.cm-br b, .cm-res b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cm-br i { display: block; height: 8px; border-radius: 4px; background: var(--sb-creux); overflow: hidden; }
+.cm-br u { display: block; height: 100%; border-radius: 4px; background: var(--sb-sarcelle); }
+.cm-br.dep u { background: var(--sb-ambre); opacity: .62; }
+.cm-res { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--sb-trait); font-size: 14px; font-weight: 600; }
+.cm-res b { font-size: 18px; }
+.cm .mal { color: var(--sb-rouge); }
+.cm-ec { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-top: 1px solid var(--sb-trait); font-size: 14px; line-height: 1.4; }
+.cm-ec:last-child { padding-bottom: 0; }
+.cm-ec em { font-style: normal; font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--sb-gris); }
+.cm-ec em.v { color: var(--sb-ambre-texte); }
+.cm-ec small { display: block; font-size: 13px; color: var(--sb-gris); }
+
+/* ---------- toute l'année ---------- */
+.cm-t { width: 100%; margin-top: 12px; border-collapse: collapse; }
+.cm-t th { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--sb-trait); font-size: 12.5px; font-weight: 600; text-align: start; color: var(--sb-gris); }
+.cm-t td { padding: 11px 12px 11px 0; border-bottom: 1px solid var(--sb-trait); font-size: 14px; }
+.cm-t .r { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cm-t :is(th, td):last-child { padding-inline: 10px 0; }
+.cm-t tbody tr { cursor: pointer; }
+.cm-t tbody tr:hover { background: var(--sb-survol); }
+.cm-t tfoot td { border-bottom: 0; padding-bottom: 0; font-weight: 650; }
+.cm-t td u { display: none; text-decoration: none; }
+.cm-t td b { font-weight: 600; }
+.cm-et { font-size: 13px; color: var(--sb-gris); }
+.cm-et.ok { color: var(--sb-doux-texte); }
+.cm-et.ambre { font-weight: 600; color: var(--sb-ambre-texte); }
+.cm-et.rouge { font-weight: 600; color: var(--sb-rouge-texte); }
+
+/* ---------- la déclaration, à recopier ---------- */
+@media (min-width: 761px) { .modal.cm-fen { width: 720px; } }
+.cm-d { margin-top: 4px; }
+.cm-d h3 { margin: 18px 0 4px; font-size: 13px; font-weight: 700; color: var(--sb-gris); }
+.cm-dl { display: grid; grid-template-columns: minmax(0, 1fr) 176px 52px 142px; gap: 10px; align-items: center; min-height: 46px; padding: 5px 0; border-top: 1px solid var(--sb-trait); font-size: 14px; }
+.cm-dl .tx b { display: block; font-weight: 600; line-height: 1.35; }
+.cm-dl .tx span, .cm-dl u { font-size: 12.5px; color: var(--sb-gris); text-decoration: none; }
+.cm-dl .ba, .cm-dl .mnt { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.cm-dl .ta { text-align: end; font-size: 13px; color: var(--sb-gris); white-space: nowrap; }
+.cm-dl .mnt i { font-style: normal; color: var(--sb-gris); }
+.cm-cp { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 9px; border: 1px solid var(--sb-trait); border-radius: 9px; background: var(--sb-papier); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--sb-encre); white-space: nowrap; cursor: pointer; }
+.cm-cp.fort { font-weight: 650; }
+.cm-cp span { display: grid; color: var(--sb-gris-2); }
+.cm-cp:hover { border-color: var(--sb-sarcelle); }
+.cm-cp:focus-visible { outline: 2px solid var(--sb-sarcelle); outline-offset: 2px; }
+.cm-cp.fait { border-color: transparent; background: var(--sb-doux); color: var(--sb-doux-texte); }
+.cm-cp.fait span { color: inherit; }
+.cm-dl.solde .tx b { font-weight: 700; }
+.cm-dl.total { grid-template-columns: minmax(0, 1fr) auto; margin-top: 14px; padding: 10px 0 4px; border-top: 2px solid var(--sb-trait-fort); }
+.cm-dl.total .tx b { font-size: 15px; font-weight: 700; }
+.cm-dl.total .cm-cp { font-size: 16px; min-height: 40px; }
+.cm-pay { font-size: 17px; color: var(--sb-encre); }
+.cm-cl .cm-l { padding: 10px 0; }
+.cm-fen a.btn { text-decoration: none; }
+#cm-envoi .lm-cree { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+#cm-envoi .lm-cree .field { margin: 0; flex: 0 1 260px; }
+
+/* ---------- la tablette, puis le téléphone ---------- */
+@media (max-width: 1180px) {
+  .cm { grid-template-columns: minmax(0, 1fr); }
+}
+/* Sous 1 350 px, « en retard » ne tient plus dans un douzième de la page : deux rangées de six mois. */
+@media (min-width: 761px) and (max-width: 1350px) {
+  .cm-bande { grid-template-columns: auto repeat(6, minmax(0, 1fr)) auto; }
+  .cm-bande :is(.cm-an, .cm-tout) { grid-row: 1 / span 2; align-self: center; }
+  .cm-bande .cm-tout { grid-column: 8; }
+}
+@media (max-width: 760px) {
+  .cm-retard { flex-wrap: wrap; padding: 14px; }
+  .cm-retard .tx { flex: 1 1 200px; }
+  .cm-retard .btn { width: 100%; min-height: 44px; justify-content: center; }
+  /* L'année épinglée couvre le bord gauche : un mois s'arrête à côté d'elle, jamais dessous. */
+  .cm-bande { position: relative; display: flex; overflow-x: auto; margin-inline: -2px; padding: 3px 2px 4px; scroll-snap-type: x proximity; scroll-padding-inline-start: 102px; scrollbar-width: none; }
+  .cm-bande:has(.cm-fl-s:not(:disabled)) { scroll-padding-inline-start: 148px; }
+  .cm-an { position: sticky; left: -2px; z-index: 1; flex: 0 0 auto; padding-right: 6px; background: var(--sb-fond, var(--sb-papier)); }
+  .cm-fl { width: 44px; height: 44px; }
+  .cm-fl-s:disabled { display: none; }
+  .cm-mo { flex: 0 0 82px; min-height: 46px; scroll-snap-align: start; }
+  .cm-tout { flex: 0 0 auto; min-height: 46px; }
+  .cm-tout span { display: none; }
+  .cm-etape { padding-right: 6px; }
+  .cm-etape .d { display: none; }
+  .cm-etape:is(.ouverte, .cours) .d { display: block; }
+  .cm-c { padding: 16px; }
+  .cm-tete:has(+ .cm-somme) { display: block; }
+  .cm-tete:has(+ .cm-somme) > span { display: block; margin-top: 2px; text-align: start; }
+  .cm-somme { font-size: 30px; }
+  .cm-pied .btn { flex: 1 1 auto; min-height: 44px; justify-content: center; }
+  .cm-l .btn { min-height: 44px; }
+  .cm-tete .cm-lien { min-width: 44px; min-height: 44px; margin-block: -13px; text-align: end; }
+  /* L'année : un mois par bloc, chaque chiffre avec son nom. */
+  .cm-t thead { display: none; }
+  .cm-t tr { position: relative; display: grid; gap: 3px; padding: 12px 0; border-bottom: 1px solid var(--sb-trait); }
+  .cm-t tfoot tr { padding-bottom: 0; border-bottom: 0; }
+  .cm-t td, .cm-t tfoot td { display: flex; align-items: baseline; justify-content: space-between; padding: 0; border: 0; }
+  .cm-t td:empty { display: none; }
+  .cm-t td u { display: inline; font-size: 13.5px; font-weight: 400; color: var(--sb-gris); }
+  .cm-t td .cm-lien { min-height: 30px; font-size: 15px; }
+  .cm-t td.e { position: absolute; inset-inline-end: 0; top: 17px; }
+  /* La déclaration : le nom et son montant sur une ligne, la base et le taux dessous. */
+  .cm-dl { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px 0; }
+  .cm-dl .tx { grid-area: 1 / 1; }
+  .cm-dl .mnt { grid-area: 1 / 2; }
+  .cm-dl .ba { grid-area: 2 / 1; justify-content: flex-start; }
+  .cm-dl .ta { grid-area: 2 / 2; padding-inline-end: 4px; }
+  .cm-dl .ba:empty, .cm-dl .ta:empty { display: none; }
+  .cm-cp { min-height: 44px; padding-inline: 11px; }
+}
+/* Sous le doigt, tablette comprise : un lien et une flèche répondent sur la hauteur d'un doigt, sans rien pousser. */
+@media screen and (pointer: coarse) {
+  .cm-fl { width: 44px; height: 44px; }
+  .cm-tout { min-height: 44px; }
+  .cm-tete .cm-lien { min-width: 44px; min-height: 44px; margin-block: -13px; text-align: end; }
+  .cm-t td .cm-lien { min-height: 44px; margin-block: -7px; }
+}

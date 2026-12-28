@@ -12,6 +12,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -100,6 +101,7 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     const pose = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'ecrituresOD', cle: od.id, rang: 0, revision: null, contenu: od }] });
     expect(pose.statut, JSON.stringify(pose.corps)).toBe(200);
     const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/compta');
+    await ouvrirOnglet(p, 'ventes', 30_000);
     const annee = p.locator('#c-year');
     await annee.waitFor({ timeout: 30_000 });
     expect(await annee.locator('option').allInnerTexts()).toContain('2025');
@@ -159,6 +161,7 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
       { compte: '532', label: 'Banque', debit: { '~n': '1000.5' }, credit: 0 }, { compte: '101', label: 'Capital', debit: 0, credit: { '~n': '1000.5' } }] };
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'ecrituresOD', cle: od.id, rang: 0, revision: null, contenu: od }] })).statut).toBe(200);
     const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/compta');
+    await ouvrirOnglet(p, 'ventes', 30_000);
     const annee = p.locator('#c-year'), mois = p.locator('#c-month');
     await annee.waitFor({ timeout: 30_000 });
     await mois.selectOption('03');
@@ -175,7 +178,7 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     const oli = { id: 'c-oli', name: 'Clinique Les Oliviers' };
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'clients', cle: oli.id, rang: 0, revision: null, contenu: oli }] })).statut).toBe(200);
     const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/compta');
-    await p.locator('#c-tabs [data-tab="ecritures"]').click({ timeout: 15_000 });
+    await ouvrirOnglet(p, 'ecritures');
     await p.locator('#ecr-od').click({ timeout: 15_000 });
     await p.locator('#modal-root #odf').waitFor({ timeout: 10_000 });
     await p.locator('#modal-root #odf input[name=label]').fill('Reprise du bilan au 31/12');

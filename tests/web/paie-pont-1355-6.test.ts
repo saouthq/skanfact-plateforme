@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 import { choisirLeMoisDePaie } from './outils-annee.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -106,7 +107,7 @@ describe('la paie confiée au cabinet, et sa déclaration du mois, des deux côt
     const tvaDu = async (mois: number) => {
       await p.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
       await p.reload();
-      await p.locator('#c-tabs [data-tab="tva"]').click();
+      await ouvrirOnglet(p, 'tva');
       await p.evaluate(([an, mo]) => {
         for (const [sel, v] of [['#c-year', an], ['#c-month', mo]] as const) {
           const el = document.querySelector(sel) as HTMLSelectElement | null;

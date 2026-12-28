@@ -4,6 +4,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { monterTelephone, net, ORDINATEUR, photo } from './outils-telephone.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 type Outil = Awaited<ReturnType<typeof monterTelephone>>;
 const PHRASE = 'Montre cette page à ton comptable avant de déposer.', PHRASE_SIMPLE = 'Montre cette page à ton comptable.';
@@ -19,7 +20,7 @@ describe('« Montre cette page à ton comptable »', () => {
     const page = async () => net(await p.locator('#view').innerText());
     const phrase = p.locator('#montrer-comptable');
     for (const onglet of ['calendrier', 'tva', 'calendrier']) {
-      await p.locator(`#c-tabs [data-tab="${onglet}"]`).click();
+      await ouvrirOnglet(p, onglet);
       await expect.poll(async () => (await page()).split(PHRASE).length - 1, { timeout: 10_000 }).toBe(1);
       expect(await page()).not.toContain('VÉRIFIER');
     }
@@ -54,7 +55,7 @@ describe('« Montre cette page à ton comptable »', () => {
     await o.p.locator('#montrer-comptable button').click({ timeout: 15_000 });
     await expect.poll(() => o.p.evaluate(() => location.hash)).toBe('#/comptable');
     await expect.poll(() => o.p.locator('.msg-page textarea, .cpt-page textarea, textarea').first().inputValue().catch(() => ''), { timeout: 15_000 })
-      .toBe('Bonjour, peux-tu regarder ma page « Comptabilité › Calendrier fiscal » avant que je dépose ?');
+      .toBe('Bonjour, peux-tu regarder ma page « Comptabilité › Échéances » avant que je dépose ?');
     expect(o.erreurs).toEqual([]);
     await o.cx.close();
   }, 180_000);

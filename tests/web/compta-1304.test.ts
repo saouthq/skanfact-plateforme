@@ -16,6 +16,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -277,7 +278,7 @@ describe('la Comptabilité 1.304.0 : la période validée par le cabinet dite da
 
     // ── E. L'assurance passée deux fois en opération diverse le 12/09 ──
     await p.evaluate(() => { location.hash = '#/compta'; });
-    await p.locator('#c-tabs [data-tab="ecritures"]').click({ timeout: 15_000 });
+    await ouvrirOnglet(p, 'ecritures');
     // Les opérations de la période qu'on regarde : septembre.
     await p.locator('#c-year').selectOption('2026');
     await p.locator('#c-month').selectOption('09');
@@ -294,15 +295,15 @@ describe('la Comptabilité 1.304.0 : la période validée par le cabinet dite da
     await p.evaluate(() => { location.hash = '#/tresorerie'; });
     await p.locator('#view [data-tab="position"]').first().click({ timeout: 15_000 });
     await expect.poll(async () => net(await p.locator('#tr-note-cabinet').innerText().catch(() => '')), { timeout: 15_000 })
-      .toBe('Ces soldes comptent ce que tu fais dans SkanFact : tes encaissements, tes règlements, tes comptages du tiroir. Ce que ton cabinet saisit pour toi (tickets Z, relevés de banque) est dans sa comptabilité, que tu lis dans Comptabilité › Écritures.');
+      .toBe('Ces soldes comptent ce que tu fais dans SkanFact : tes encaissements, tes règlements, tes comptages du tiroir. Ce que ton cabinet saisit pour toi (tickets Z, relevés de banque) est dans sa comptabilité, que tu lis dans Comptabilité › Livres › Écritures.');
     await p.locator('#tr-vers-ecritures').click();
-    await expect.poll(() => p.locator('#c-tabs [data-tab="ecritures"].active').count(), { timeout: 15_000 }).toBe(1);
+    await expect.poll(() => p.locator('#c-sous [data-tab="ecritures"].active').count(), { timeout: 15_000 }).toBe(1);
     // Mourad reprend un temps sa comptabilité (le cabinet garde la paie) : il supprime l'opération en double, la question dit
     // l'annulation chez le cabinet, le message part. Puis il la lui confie de nouveau.
     expect((await api('PUT', `/entreprises/${ent}/mandat/perimetre`, mourad, { perimetre: ['paie'] })).statut).toBe(200);
     await p.reload();
     await p.evaluate(() => { location.hash = '#/compta'; });
-    await p.locator('#c-tabs [data-tab="ecritures"]').click({ timeout: 15_000 });
+    await ouvrirOnglet(p, 'ecritures');
     await p.locator('#c-year').selectOption('2026');
     await p.locator('#c-month').selectOption('09');
     await p.locator('#ecr-ods tr', { hasText: 'OD-2026-001' }).locator('.row-menu-btn').first().click({ timeout: 15_000 });

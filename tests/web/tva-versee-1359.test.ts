@@ -13,6 +13,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -107,12 +108,15 @@ describe('bout en bout 17 : la TVA déclarée par le cabinet, versée par l\'ent
     p.on('dialog', (d) => { erreurs.push(`fenêtre du navigateur : ${d.message()}`); void d.dismiss(); });
     const photo = (q: Page, nom: string) => q.screenshot({ path: path.join(PHOTOS, `tva-versee-1359-${nom}.png`), fullPage: true });
     const aujourdhui = '13/11/2026';
-    const onglet = async (q: Page, t: string) => { await q.locator(`#c-tabs [data-tab="${t}"]`).click(); await q.waitForTimeout(300); };
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
-    await p.locator('#c-tabs').waitFor({ timeout: 30_000 });
+    const onglet = async (q: Page, t: string) => { await ouvrirOnglet(q, t); await q.waitForTimeout(300); };
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/dashboard`);
+    await p.locator('#view h1').first().waitFor({ timeout: 30_000 });
     await plusTard(p);
-    // L'onglet s'ouvre de lui-même sur octobre (règle U-12) : novembre n'est pas terminé, octobre se déclare et se paie.
-    await onglet(p, 'tva');
+    // (1.390.460) Tout droit à la TVA, par la recherche : « Le mois », qui ouvre déjà octobre, n'est pas passé par là. Le livre s'ouvre de
+    // lui-même sur octobre (règle U-12) : novembre n'est pas terminé, octobre se déclare et se paie.
+    await p.keyboard.press('Control+k');
+    await p.locator('#pal-q').fill('tva à payer');
+    await p.locator('#pal-res .res', { hasText: 'Comptabilité → TVA à payer' }).first().click();
     await expect.poll(async () => p.locator('#c-month').inputValue(), { timeout: 10_000 }).toBe('10');
     expect(net(await p.locator('#c-body .panel h2').first().innerText())).toMatch(/^Déclaration de TVA — octobre 2026/);
     // (1.387.30, issue 16, constat 19) Le saut se dit, et la période tient d'un onglet à l'autre.

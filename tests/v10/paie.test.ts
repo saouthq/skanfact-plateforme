@@ -362,7 +362,7 @@ describe('la paie du dossier v10, tenue par le serveur', () => {
     const rev = async (c: string, cle: string) => Number((await admin.query('select revision from socle.dossier_v10 where entreprise = $1 and collection = $2 and cle = $3', [e.ent, c, cle])).rows[0].revision);
     const net = async () => (await admin.query('select net::text n, paye_le from paie.bulletin where entreprise = $1 and ref_v10 = $2', [e.ent, 'b09'])).rows[0];
     const avant = await net();
-    const refus = (partie: string, jour: string, jusqua = '30/09/2026') => `${partie} : ce que tu enregistres touche le ${jour}, dans la période close jusqu'au ${jusqua}. Rien n'a été enregistré. Rouvre la période (Comptabilité › Clôtures, avec un motif), ou recharge la page pour reprendre ce que le serveur a ; une avance versée ou un salaire payé depuis s'enregistrent toujours.`;
+    const refus = (partie: string, jour: string, jusqua = '30/09/2026') => `${partie} : ce que tu enregistres touche le ${jour}, dans la période close jusqu'au ${jusqua}. Rien n'a été enregistré. Rouvre la période (Comptabilité › Livres › Clôtures, avec un motif), ou recharge la page pour reprendre ce que le serveur a ; une avance versée ou un salaire payé depuis s'enregistrent toujours.`;
 
     // 1. Ce qui change un mois clos : refusé, avec la partie, le jour et la clôture ; rien de l'envoi n'est écrit (le
     //    pointage d'octobre, ouvert, envoyé avec le bulletin de septembre, ne change pas non plus).

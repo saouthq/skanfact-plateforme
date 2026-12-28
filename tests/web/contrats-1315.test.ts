@@ -9,6 +9,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ouvrirLivre } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -234,7 +235,7 @@ describe('la facturation récurrente 1.315.0 : les contrats de la société de m
     await cxC.close();
     // L. Le livre de l'entreprise elle-même.
     await aller('#/compta');
-    await p.locator('#view button, #view a').filter({ hasText: /^Écritures$/ }).first().click();
+    await ouvrirLivre(p, 'ecritures', auj);
     await p.waitForTimeout(1200);
     noter('==== L écritures de l\'entreprise', (await vue()).slice(0, 3000));
     expect(await vue()).toContain(`VT ${FAC} 411 Facture ${FAC} — Clinique Les Oliviers · période ${de(leMois(moisDecale(-3)))} 536,500`);

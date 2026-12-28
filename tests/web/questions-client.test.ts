@@ -13,6 +13,7 @@ import { chromium, type Browser } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -174,6 +175,10 @@ describe('les questions du cabinet chez le client, à la souris', () => {
     await p.locator(`#q-piece [data-qrep="${surPiece}"]`).click();
     await expect.poll(() => p.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.msgQTexte ?? ''), { timeout: 20_000 }).toBe(surPiece);
     expect(await p.locator(`[data-msg-q-joindre="${surPiece}"]`).innerText()).toBe('Joindre un fichier');
+    // Ni le fil ni la relecture des trente secondes ne répondent plus : si l'onglet « Cabinet » n'attend plus rien, c'est que le geste l'a dit.
+    // (Sur une machine lente, l'une ou l'autre passait avant qu'on change de page, et l'essai ne prouvait plus rien.)
+    const relectures = /\/messages(\/attente)?(\?|$)/;
+    await p.route(relectures, (r) => (r.request().method() === 'GET' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"motif":"essai"}' }) : r.fallback()));
     await reponse(surPiece).fill('Oui : 1 190,000 DT TTC.');
     await p.locator(`[data-msg-q-envoyer="${surPiece}"]`).click();
     await expect.poll(async () => (await lues()).find((q) => q.id === surPiece), { timeout: 15_000 }).toMatchObject({ statut: 'repondue', reponse: 'Oui : 1 190,000 DT TTC.' });
@@ -193,6 +198,7 @@ describe('les questions du cabinet chez le client, à la souris', () => {
     await surLOnglet();
     // Tout est répondu : il n'attend plus rien, et l'encadré n'est plus là.
     expect(await panneau.count()).toBe(0);
+    await p.unroute(relectures);
     await poserQuestion({ objet: 'Achat FF-30', texte: 'Qui est le fournisseur de l\'achat FF-30 ?' });
     // (1.388.86) Elle est partie en la posant ; l'envoi emporte la gardée d'avant.
     expect((await api('POST', `${url}/envoyer`, associe, { annee: 2026 })).corps.envoyees).toBe(1);
@@ -201,7 +207,7 @@ describe('les questions du cabinet chez le client, à la souris', () => {
     expect(await p.evaluate(() => (window as unknown as { pasRecharge?: boolean }).pasRecharge)).toBe(true);
     // Un champ de l'écran où la personne est en train de choisir ne se redessine pas sous elle : la question attend.
     type Fenetre = { champ?: Element | undefined };
-    await p.locator('#c-tabs [data-tab="ventes"]').click();
+    await ouvrirOnglet(p, 'ventes');
     await p.locator('#c-year').waitFor({ state: 'visible' });
     await p.locator('#c-year').focus();
     expect(await p.evaluate(() => { const c = document.activeElement; (window as unknown as Fenetre).champ = c ?? undefined; return c?.id; })).toBe('c-year');
@@ -212,8 +218,10 @@ describe('les questions du cabinet chez le client, à la souris', () => {
 
     // ── (1.94.0) « Envoyer au comptable… » : son cabinet lit déjà les ventes, le bouton n'est plus le geste principal ──
     // La page rechargée sur la Comptabilité, sans un geste : le cabinet s'apprend après le premier dessin, qui se refait.
-    await p.locator('#c-tabs [data-tab="ventes"]').click();
+    // (1.390.460) Elle s'ouvre sur « Le mois », qui dit la même chose de son cabinet.
     await p.reload();
+    await expect.poll(() => p.locator('#cm-comptable').innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/en direct\s: tu n'as rien à lui envoyer/);
+    await ouvrirOnglet(p, 'ventes');
     await p.locator('#exp-comptable').waitFor({ timeout: 20_000 });
     await expect.poll(() => p.locator('#exp-cabinet-lit').count(), { timeout: 20_000 }).toBe(1);
     expect(await p.locator('#exp-comptable').getAttribute('class')).not.toContain('btn-primary');

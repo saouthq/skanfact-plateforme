@@ -3,6 +3,7 @@
 // par tests/moteur/prevision-credit-1390-397.test.ts ; ici, ce que les deux écrans en disent, d'une année à l'autre.
 import { describe, expect, it } from 'vitest';
 import { atelier, net } from './atelier-ventes.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 describe('1.390.397 : le crédit de TVA déposé par le cabinet', () => {
   const a = atelier('prevision-credit-1390-397');
@@ -24,7 +25,7 @@ describe('1.390.397 : le crédit de TVA déposé par le cabinet', () => {
 
     const lesDeux = async () => {
       const { p, erreurs } = await a.ouvrir(amel.jeton, ent, '#/compta', { avant: (x) => x.clock.setFixedTime(new Date('2026-02-10T10:00:00+01:00')) });
-      await p.locator('#c-tabs [data-tab="tva"]').click();
+      await ouvrirOnglet(p, 'tva');
       await expect.poll(() => p.locator('#c-month').inputValue(), { timeout: 15_000 }).toBe('01');
       return { p, erreurs };
     };

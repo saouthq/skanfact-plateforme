@@ -15,6 +15,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { faire } from '../../base/abonnement.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 // La preuve d'un paiement reçu hors de la plateforme (0113) : sans elle, rien n'est payé.
 const RECU = { facture: 'F-2020-001', montant: 390000n, moyen: 'virement' as const, le: '2020-01-01' };
@@ -88,20 +89,21 @@ describe('ce que l\'offre ouvre, à la souris', () => {
 
     // ── La comptabilité complète : ses trois onglets, affichés, portent leur cadenas et disent ce qui reste ─────────────
     await p.evaluate(() => { location.hash = '#/compta'; });
-    // (1.388.26, DIR-13) La comptabilité complète s'ajoute sur place : la question dit que l'option manque, et on reste.
+    // (1.388.26, DIR-13) La comptabilité complète s'ajoute sur place, sous « Livres » : la question dit que l'option manque, et on reste.
+    await ouvrirOnglet(p, 'ventes');
     await p.locator('#c-plus').click();
     await expect.poll(() => fenetre(p).locator('h2').innerText().catch(() => '')).toBe('Comptabilité complète');
     expect(net(await fenetre(p).innerText())).toContain('Ils ne sont pas dans ton offre');
     await fenetre(p).getByRole('button', { name: 'Les ajouter', exact: true }).click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/compta');
-    const grandLivre = p.locator('#c-tabs button[data-tab="grandlivre"]');
+    const grandLivre = p.locator('#c-sous button[data-tab="grandlivre"]');
     await grandLivre.waitFor();
     await grandLivre.click();
     await expect.poll(() => fenetre(p).locator('h2').innerText().catch(() => '')).toBe('La comptabilité complète');
     expect(net(await fenetre(p).innerText())).toContain('Tes écritures, ta TVA, tes clôtures et ce que ton comptable lit restent disponibles.');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'offre-2-compta-essentiel.png') });
     await fenetre(p).getByRole('button', { name: 'Fermer' }).click();
-    expect(await p.locator('#c-tabs button.active').getAttribute('data-tab')).not.toBe('grandlivre');
+    expect(await p.locator('#c-sous button.active').getAttribute('data-tab')).not.toBe('grandlivre');
 
     // ── Passée à Complet : plus de cadenas, le formulaire s'ouvre ─────────────────────────────────────────────────────
     // L'année Complet payée d'avance commence à son jour (0121, l'audit C01) : on y va.

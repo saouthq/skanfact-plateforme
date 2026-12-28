@@ -182,7 +182,9 @@ describe('l\'instrument de rendu des écrans', () => {
     { nom: 'statistiques', hash: '#/stats', titre: /^Statistiques/ },
     { nom: 'tresorerie', hash: '#/tresorerie', titre: /^Trésorerie/ },
     { nom: 'paie', hash: '#/paie', titre: /^Paie/ }, // 1.227.0 : la paie a sa mise en page de téléphone (la maquette)
-    { nom: 'compta', hash: '#/compta', titre: /^Comptabilit/, ordinateur: true },
+    // (1.390.460) « Le mois » se dessine pour le téléphone : la Comptabilité ne se dit plus pensée pour un ordinateur ; les Marges, si.
+    { nom: 'compta', hash: '#/compta', titre: /^Comptabilit/ },
+    { nom: 'marges', hash: '#/marges', titre: /^Marges/, ordinateur: true },
     { nom: 'caisse', hash: '#/caisse', titre: /^Caisse/, tablette: true },
   ];
   const TABLETTE = 820;

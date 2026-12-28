@@ -24253,7 +24253,7 @@ prouver 'commandes 1.279 c : l'"'"'onglet des réceptions ne dit pas qu'"'"'il e
   'aria-selected="${onglet === '"'"'receptions'"'"'}"' '' \
   'l'"'"'en-tête, les quatre chiffres, les onglets ; « Reçu, à facturer » ouvre les réceptions ; au téléphone rien ne déborde'
 prouver 'immos 1.279 a : l'"'"'onglet choisi ne le dit pas' modules/socle/ecrans/entreprise/app-2.js \
-  '$$('"'"'#im-tabs button'"'"').forEach(x => { x.classList.toggle('"'"'active'"'"', x === b); x.setAttribute('"'"'aria-selected'"'"', String(x === b)); });' '$$('"'"'#im-tabs button'"'"').forEach(x => { x.classList.toggle('"'"'active'"'"', x === b); });' \
+  '$$('"'"'#im-tabs button'"'"').forEach(x => { x.classList.toggle('"'"'active'"'"', x === b); x.setAttribute(ditActif, String(x === b)); });' '$$('"'"'#im-tabs button'"'"').forEach(x => { x.classList.toggle('"'"'active'"'"', x === b); });' \
   'l'"'"'en-tête, les quatre chiffres du tableau, les onglets ; au téléphone rien ne déborde'
 prouver 'immos 1.279 b : la monnaie s'"'"'écrit aussi grande que le montant' modules/socle/ecrans/entreprise/app-2.js \
   '<b>${montantU(t.grossActif, cur)}</b>|||<b>${montantU(t.nbv, cur)}</b>' '<b>${C.money(t.grossActif, cur)}</b>|||<b>${C.money(t.nbv, cur)}</b>' \
@@ -36710,7 +36710,7 @@ prouver $'V10KA la facture rouverte se nomme AN-…' modules/socle/moteur/compta
   $'piece: txt(e.piece),' \
   $'le virement de janvier se lettre avec SA facture rouverte'
 prouver $'V10KB l\'aide cite un onglet « Retenues à la source » qui n\'existe pas' modules/socle/aide/guide.js \
-  $'<b>Comptabilité → Ventes</b>, au panneau « Retenues à la source — attestations à recevoir »' \
+  $'<b>Comptabilité → Livres → Ventes</b>, au panneau « Retenues à la source — attestations à recevoir »' \
   $'<b>Comptabilité → Retenues à la source</b>' \
   $'chaque « Comptabilité → … » de l\'aide nomme un onglet'
 # V10KC–V10KE (1.390.290, essai C) : l'administrateur invité et l'accueil du débutant ; le métier du grossiste.
@@ -37265,7 +37265,7 @@ prouver $'V13I la fin du mois ne compte pas : décembre jusqu au bout de janvier
   $'décembre payé ailleurs'
 
 prouver $'V13J les années de la Comptabilité lues dans les seules ventes (T14)' modules/socle/ecrans/entreprise/app-2.js \
-  $'const years = Array.from(new Set(C.datesDesPieces(data).concat(' $'const years = Array.from(new Set(data.documents.map(d => String(d.date || \'\')).concat(' \
+  $'const vues = C.datesDesPieces(data).concat(' $'const vues = data.documents.map(d => String(d.date || \'\')).concat(' \
   $'T14 (1.390.335)'
 
 prouver $'V13K les contrôles de paie disent « juste » un RIB à la clé fausse (T21)' modules/personnel/moteur/core-paie.js \
@@ -43989,6 +43989,141 @@ prouver $'V107G — une question arrivée attend trente secondes' modules/socle/
   $'questions = Math.max(ouvertes.length, mv.questions || 0),' $'questions = mv.questions || 0,' $'le client voit les questions envoyées, y répond depuis l\'onglet Cabinet et en face de la pièce ; la réponse est au serveur'
 prouver $'V107H — la question d\'un compte montre son numéro' modules/socle/ecrans/entreprise/compta-cabinet.js \
   $'const objet = q && !/^\\s*compte\\b/i.test(String(q.objet || \'\')) ? q.objet : \'\'' $'const objet = q ? q.objet : \'\'' $'chez le client, une question « Compte 411 » ne montre pas le compte'
+
+# (1.390.460) « Le mois », la première page de la Comptabilité (docs/comptabilite.md).
+prouver $'V108A — un mois clôturé sans être déclaré passe pour fini' modules/socle/moteur/core-2.js \
+  $'periode === courant ? \'en-cours\' : tard ? \'retard\' : deposee ?' $'periode === courant ? \'en-cours\' : clos ? \'clos\' : tard ? \'retard\' : deposee ?' $'clôturé sans être déclaré, un mois reste à déclarer, puis en retard ; déclaré et clôturé, il est clos ; au forfait, rien à déclarer'
+prouver $'V108B — un mois déclaré reste à déclarer' modules/socle/moteur/core-2.js \
+  $'const deposee = !!deposeeLe || (!!limite && faites.has(fiscalFilingId(\'tva\', limite)));' $'const deposee = !!deposeeLe;' $'clos, en retard, à déclarer, en cours, à venir ; déposé, il se dit déclaré ; avant la première pièce, rien'
+prouver $'V108C — le jour limite passé, un mois se dit encore à déclarer' modules/socle/moteur/core-2.js \
+  $'!rien && due && limite >= t ? \'a-declarer\'' $'!rien && due ? \'a-declarer\'' $'le jour limite n\'est pas un retard, le lendemain si ; un mois sans rien à verser n\'est jamais réclamé'
+prouver $'V108D — au forfait, un mois sans rien se dit à déclarer' modules/socle/moteur/core-2.js \
+  $'due = !!limite && (assujettiTVA(company) || verser > 0.0005);' $'due = !!limite;' $'clôturé sans être déclaré, un mois reste à déclarer, puis en retard ; déclaré et clôturé, il est clos ; au forfait, rien à déclarer'
+prouver $'V108E — les mois d\'avant la première pièce se disent à clôturer' modules/socle/moteur/core-2.js \
+  $'rien = !premier || periode < premier, due' $'rien = false, due' $'clos, en retard, à déclarer, en cours, à venir ; déposé, il se dit déclaré ; avant la première pièce, rien'
+prouver $'V108F — un mois d\'avant son mandat compte comme un retard du cabinet' modules/socle/moteur/core-2.js \
+  $'!!(cab && cab.retard && !(o.debut && limite < o.debut))' $'!!(cab && cab.retard)' $'chez le cabinet, ses dépôts et ses retards à lui ; un mois dont le jour limite tombait avant son mandat n\'en est pas un'
+prouver $'V108G — clôturé, le mois d\'avant s\'ouvre encore' modules/socle/moteur/core-2.js \
+  $'avant >= premier && !isClosedDate(data, `${avant}-01`) ? avant : courant;' $'avant >= premier ? avant : courant;' $'le mois qui s\'ouvre est le dernier fini tant qu\'il n\'est pas clôturé, puis celui en cours'
+prouver $'V108H — la ligne de TVA disparaît d\'un mois en crédit' modules/socle/moteur/core-2.js \
+  $' || (x.cle === \'tva\' && (x.collectee || x.deductible || x.repris))' $'' $'un crédit ne se verse pas : il passe au mois suivant, et la ligne de TVA reste, à zéro'
+prouver $'V108I — la part paie perd son détail' modules/socle/moteur/core-2.js \
+  $'detaillee = Math.abs(irpp + taxes - (soc ? socPaye : mois.paieDue)) <= 0.0005,' $'detaillee = false,' $'la part paie se détaille quand le Personnel la donne ; déposée depuis la Paie, elle reste à payer tant qu\'elle n\'est pas notée payée'
+prouver $'V108J — un total du cabinet passe pour la somme des lignes' modules/socle/moteur/core-2.js \
+  $'juste: Math.abs(round3(lignes.reduce((s, x) => s + x.montant, 0)) - total) <= 0.0005,' $'juste: true,' $'un dépôt du cabinet qui n\'écrit que son total : le total est le sien, et les lignes ne prétendent pas le faire'
+prouver $'V108K — la TVA payée par la banque reste à payer' modules/socle/moteur/core-2.js \
+  $'reste: chezLui ? 0 : Math.max(0, round3(aPayer - verse.montant)),' $'reste: chezLui ? 0 : aPayer,' $'ce qui est payé se retranche, la TVA par la banque et la part paie par la Paie'
+prouver $'V108L — la part paie payée sort de la déclaration' modules/socle/moteur/core-2.js \
+  $'total: round3(verser + notee), paie: enPaie,' $'total: verser, paie: enPaie,' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
+prouver $'V108M — déposée depuis la Paie, la part paie ne reste plus à payer' modules/socle/moteur/core-2.js \
+  $'paieDue: note && note.paidDate ? 0 : part,' $'paieDue: enPaie,' $'la part paie se détaille quand le Personnel la donne ; déposée depuis la Paie, elle reste à payer tant qu\'elle n\'est pas notée payée'
+prouver $'V108N — déposée depuis la Paie, la part paie sort du total' modules/socle/moteur/core-2.js \
+  $'notee = !note ? 0 : note.paidDate ? round3(Number(note.amount) || 0) : part;' $'notee = !note ? 0 : note.paidDate ? round3(Number(note.amount) || 0) : 0;' $'la part paie se détaille quand le Personnel la donne ; déposée depuis la Paie, elle reste à payer tant qu\'elle n\'est pas notée payée'
+prouver $'V108O — un montant payé qui n\'est pas celui des bulletins passe pour leur détail' modules/socle/moteur/core-2.js \
+  $'(soc ? socPaye : mois.paieDue)) <= 0.0005,' $'(soc ? socPaye : mois.paieDue)) <= 1e9,' $'la part paie se détaille quand le Personnel la donne ; déposée depuis la Paie, elle reste à payer tant qu\'elle n\'est pas notée payée'
+prouver $'V108P — un brouillon du mois n\'est pas compté' modules/socle/moteur/core-2.js \
+  $'x.type === \'facture\' && x.status === \'brouillon\' && inPeriod(x.date, per.from, per.to)).length;\n    const sansPiece' $'false).length;\n    const sansPiece' $'chaque ligne dit son montant, leur somme est le total de « À faire » au millime, et le mois dit ce qui manque'
+prouver $'V108Q — un avoir se compte parmi les factures' modules/socle/moteur/core-2.js \
+  $'factures = V.filter(x => x.type !== \'avoir\');\n    // La part de la paie déjà payée' $'factures = V;\n    // La part de la paie déjà payée' $'chaque ligne dit son montant, leur somme est le total de « À faire » au millime, et le mois dit ce qui manque'
+prouver $'V108R — dans la déclaration, la TVA déductible s\'ajoute au total' modules/socle/moteur/core-2.js \
+  $'montant: chaine.deductible, moins: true, detail: true },' $'montant: chaine.deductible, moins: true },' $'dans l\'ordre du formulaire, chaque chiffre avec sa base et son taux, et le total est celui du mois au millime'
+prouver $'V108S — la base des retenues oublie la TVA' modules/socle/moteur/core-2.js \
+  $'(b.totalTTC - b.fees - b.aLaDouane) * r.rs / b.withholding' $'(b.totalHT - b.fees - b.aLaDouane) * r.rs / b.withholding' $'dans l\'ordre du formulaire, chaque chiffre avec sa base et son taux, et le total est celui du mois au millime'
+prouver $'V108T — le crédit du mois d\'avant ne se dit pas' modules/socle/moteur/core-2.js \
+  $'...(chaine.carryIn ? [{ cle: \'repris\', ref: \'\', libelle: \'Crédit du mois d\\\'avant\', montant: chaine.carryIn, moins: true, detail: true }] : []),' $'' $'un crédit s\'écrit à part et ne se paie pas ; le crédit d\'octobre se déduit de novembre'
+prouver $'V108U — un numéro pris un autre mois se dit manquant' modules/socle/moteur/core-2.js \
+  $'      if (!pris.has(x.serie)) pris.set(x.serie, new Set());\n      pris.get(x.serie).add(x.n);\n' $'      if (!pris.has(x.serie)) pris.set(x.serie, new Set());\n      if (inPeriod(d.date, from, to)) pris.get(x.serie).add(x.n);\n' $'un numéro qui manque se nomme ; pris ailleurs, par la facture d\'un ticket, ou dans une série par date, il ne manque pas'
+prouver $'V108V — une série par date se dit pleine de trous' modules/socle/moteur/core-2.js \
+  $'      if (total - la > la) return;\n' $'' $'un numéro qui manque se nomme ; pris ailleurs, par la facture d\'un ticket, ou dans une série par date, il ne manque pas'
+prouver $'V108W — les timbres ne disent pas leur prix' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'sur chacune de tes ${l.n} factures` : \'sur tes factures, moins tes avoirs\'],' $'sur tes factures` : \'sur tes factures, moins tes avoirs\'],' $'le mois à déclarer s\'ouvre : un montant, une date, et chaque ligne dit d\'où elle vient'
+prouver $'V108X — un mois en cours offre de se déclarer' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'(x.etat === \'a-declarer\' || x.etat === \'retard\') && peutDeclarer()) return { cle: \'preparer\',' $'peutDeclarer()) return { cle: \'preparer\',' $'le mois à déclarer s\'ouvre : un montant, une date, et chaque ligne dit d\'où elle vient'
+prouver $'V108Y — un mois clos réclame encore sa déclaration' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'const ici = x.etat === \'clos\' ? -1 : E.findIndex(e => !e.fait);' $'const ici = E.findIndex(e => !e.fait);' $'le mois à déclarer s\'ouvre : un montant, une date, et chaque ligne dit d\'où elle vient'
+prouver $'V108Z — la déclaration d\'employeur en retard gonfle la somme' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'R.filter(e => e.id !== \'employeur\').reduce((t, e) => t + (e.amount || 0), 0)' $'R.reduce((t, e) => t + (e.amount || 0) + 1, 0)' $'le mois à déclarer s\'ouvre : un montant, une date, et chaque ligne dit d\'où elle vient'
+prouver $'V109A — un chiffre copié ne se colle pas dans sa case' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'return `${Math.floor(v / 1000)}.${String(v % 1000).padStart(3, \'0\')}`; };' $'return `${Math.floor(v / 1000)},${String(v % 1000).padStart(3, \'0\')}`; };' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
+prouver $'V109B — copié, un chiffre ne le dit plus' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'b.classList.add(\'fait\'); $(\'span\', b).innerHTML = lfIc(\'coche\', 13, 3);' $'$(\'span\', b).innerHTML = lfIc(\'coche\', 13, 3);' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
+prouver $'V109C — un paiement pas encore fait se note' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'if (v.date > auj()) return refus(' $'if (false) return refus(' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
+prouver $'V109D — la part de la paie n\'est pas payée avec la TVA' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'if (partPaie) defaire.push(o.payerPartPaie(' $'if (false) defaire.push(o.payerPartPaie(' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
+prouver $'V109E — « Annuler » laisse la part de la paie payée' modules/personnel/ecrans/entreprise/arrivee.js \
+  $'    return () => { data.socialFilings = (data.socialFilings || []).filter(x => x.id !== id).concat(avant); };' $'    return () => {};' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
+prouver $'V109F — « Annuler » un paiement efface aussi le dépôt d\'avant' modules/personnel/ecrans/entreprise/arrivee.js \
+  $'(data.socialFilings || []).filter(x => x.id !== id).concat(avant); };' $'(data.socialFilings || []).filter(x => x.id !== id); };' $'la part de la paie déjà déposée, ou déjà payée, depuis la Paie : la page le compte, et ne la fait pas payer deux fois'
+prouver $'V109G — la déclaration payée se rattache au mauvais mois' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'method: v.method, tvaPeriode: x.periode, createdAt: Date.now() }]);' $'method: v.method, tvaPeriode: v.date.slice(0, 7), createdAt: Date.now() }]);' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
+prouver $'V109H — les chiffres de la déclaration ne s\'alignent plus' modules/socle/styles/compta-mois.css \
+  $'gap: 10px; align-items: center; min-height: 46px;' $'gap: 10px; align-items: start; min-height: 46px;' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
+prouver $'V109I — payée depuis la Paie, la part paie se paie deux fois' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'const { x } = vu, mois = nomMois(x.periode), d = data(), reste = x.reste || x.aNoter,' $'const { x } = vu, mois = nomMois(x.periode), d = data(), reste = x.total,' $'la part de la paie déjà déposée, ou déjà payée, depuis la Paie : la page le compte, et ne la fait pas payer deux fois'
+prouver $'V109J — clôturer ne dit pas ce qui n\'est pas déclaré' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'.filter(m => m && (m.etat === \'retard\' || m.etat === \'a-declarer\')).map(m => nomMois(m.periode))' $'.filter(() => false).map(m => nomMois(m.periode))' $'clôturer dit d\'avance ce qui se ferme, ce qui n\'est pas déclaré et ce qui manque, puis fige le mois'
+prouver $'V109K — clôturer ne dit pas qu\'il ferme aussi les mois d\'avant' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'      ${avant.length ? `<p class="small muted" id="cm-cl-avant">' $'      ${false ? `<p class="small muted" id="cm-cl-avant">' $'clôturer dit d\'avance ce qui se ferme, ce qui n\'est pas déclaré et ce qui manque, puis fige le mois'
+prouver $'V109L — un mois clos garde sa liste à vérifier' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'if (x.etat === \'clos\' || (!v.L.length && !v.ok.length)) return \'\';' $'if (!v.L.length && !v.ok.length) return \'\';' $'clôturer dit d\'avance ce qui se ferme, ce qui n\'est pas déclaré et ce qui manque, puis fige le mois'
+prouver $'V109M — une année sans ce mois s\'ouvre sur du vide' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'if (L.length && !ouvrable(M[Number(S.month) - 1])) S.month = L[L.length - 1].periode.slice(5); }' $'if (!L.length) S.month = \'\'; }' $'toute l\'année, une autre année, et la même place gardée d\'un onglet à l\'autre'
+prouver $'V109N — le livre ouvert depuis le mois perd le mois' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'S.year = p.slice(0, 4); S.month = p.slice(5, 7); }\n' $'S.year = p.slice(0, 4); S.month = \'\'; }\n' $'le mois à déclarer s\'ouvre : un montant, une date, et chaque ligne dit d\'où elle vient'
+prouver $'V109O — dans le menu, un geste sans icône' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'icon: \'horloge\', label: \'Les dates limites et leur réglage\'' $'icon: \'calendrier\', label: \'Les dates limites et leur réglage\'' $'toute l\'année, une autre année, et la même place gardée d\'un onglet à l\'autre'
+prouver $'V109P — les Immobilisations gardent leur nom hors de la Comptabilité' modules/socle/ecrans/entreprise/app-2.js \
+  $'nomPage = parCompta ? \'Comptabilité\' : \'Immobilisations\',' $'nomPage = \'Immobilisations\',' $'toute l\'année, une autre année, et la même place gardée d\'un onglet à l\'autre'
+prouver $'V109Q — chez le cabinet, la page offre de préparer la déclaration' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'    if (!L.cab && !x.deposee && x.due &&' $'    if (!x.deposee && x.due &&' $'chez le cabinet, rien à préparer ici : la page dit où il en est, et offre de lui écrire'
+prouver $'V109R — validé par le cabinet, le mois ne le dit pas' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'L.valide && x.au <= L.valide ? \'ton cabinet l\\\'a validé : clôture-le aussi\'' $'false ? \'ton cabinet l\\\'a validé : clôture-le aussi\'' $'chez le cabinet, rien à préparer ici : la page dit où il en est, et offre de lui écrire'
+prouver $'V109S — le retard du cabinet rougit la carte de son client' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'tard = x.etat === \'retard\' && !L.cab;' $'tard = x.etat === \'retard\';' $'chez le cabinet, rien à préparer ici : la page dit où il en est, et offre de lui écrire'
+prouver $'V109T — le crédit de TVA ne se dit pas' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'${l.credit > 0.0005 ? ` : ${montantCompta(l.credit)} en ta faveur, à déduire ${deMois(nomMois(suivant(x.periode)))}` : \'\'}`],' $'`],' $'un crédit de TVA, un mois sans rien, le régime forfaitaire'
+prouver $'V109U — une entreprise neuve doit déclarer un mois d\'avant elle' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'etatDe(avantDe(e.date)) === \'rien\' ? {' $'false ? {' $'un crédit de TVA, un mois sans rien, le régime forfaitaire'
+prouver $'V109V — en lecture seule, le bouton vert reste' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'const peutDeclarer = () => !o.enLecture(\'fiscalFilings\'),' $'const peutDeclarer = () => true,' $'en lecture seule, tout se lit et aucun geste ne s\'offre'
+prouver $'V109W — en lecture seule, clôturer ouvre sa fenêtre' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'return x.clos || !estFini(x) || !peutCloturer() ? o.allerLivre(\'clotures\')' $'return x.clos || !estFini(x) ? o.allerLivre(\'clotures\')' $'en lecture seule, tout se lit et aucun geste ne s\'offre'
+prouver $'V109X — une déclaration faite se relit avec de quoi la marquer encore' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'${x.deposee ? \'\' : \'<button type="button" class="btn btn-primary" id="ok">Marquer déposée</button>\'}' $'<button type="button" class="btn btn-primary" id="ok">Marquer déposée</button>' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
+prouver $'V109Y — un mois d\'avant la première pièce ne le dit pas' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'    if (x.etat === \'rien\') return `Aucune pièce ${deMois(nomMois(x.periode))}`;\n' $'' $'toute l\'année, une autre année, et la même place gardée d\'un onglet à l\'autre'
+prouver $'V109Z — le mois choisi dans les livres se perd' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'if (!S.moisChoisi && !S.periodeChoisie) {' $'if (!S.moisChoisi) {' $'toute l\'année, une autre année, et la même place gardée d\'un onglet à l\'autre'
+prouver $'V110A — sur un ordinateur étroit, « en retard » se coupe' modules/socle/styles/compta-mois.css \
+  $'@media (min-width: 761px) and (max-width: 1350px) {' $'@media (min-width: 761px) and (max-width: 1000px) {' $'de large, rien ne dépasse, chaque mois se lit en entier'
+prouver $'V110B — au téléphone, l\'année épinglée couvre le mois ouvert' modules/socle/styles/compta-mois.css \
+  $'scroll-padding-inline-start: 102px; scrollbar-width: none; }' $'scroll-padding-inline-start: 0; scroll-snap-type: x mandatory; scrollbar-width: none; }' $'de large, rien ne dépasse, chaque mois se lit en entier'
+prouver $'V110C — au téléphone, la base couvre le montant' modules/socle/styles/compta-mois.css \
+  $'  .cm-dl .ba { grid-area: 2 / 1; justify-content: flex-start; }' $'  .cm-dl .ba { grid-area: 1 / 1; justify-content: flex-start; }' $'de large, rien ne dépasse, chaque mois se lit en entier'
+prouver $'V110D — au téléphone, le bouton vert passe sous les onglets du bas' web/public/plateforme/liste.css \
+  $'#view #cm-geste { position: fixed; left: 16px; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom, 0px));' $'#view #cm-geste { position: fixed; left: 16px; right: 16px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));' $'de large, rien ne dépasse, chaque mois se lit en entier'
+prouver $'V110E — la déclaration à recopier relit toutes les pièces pour chaque pièce' modules/socle/moteur/core-2.js \
+  $'\'leMois\', \'declarationARecopier\']' $'\'leMois\']' $'appelés d\'une fenêtre, hors du dessin de la page, ces calculs ne relisent pas toutes les pièces pour chaque pièce'
+prouver $'V110F — « Le mois » ne dit plus de se montrer au comptable' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'${L.cab ? \'\' : \' <em>À VÉRIFIER\\u2060 avec ton comptable.</em>\'}' $'' $'le mois à déclarer s\'ouvre : un montant, une date, et chaque ligne dit d\'où elle vient'
+prouver $'V110G — la phrase se dit aussi quand le cabinet dépose lui-même' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'${L.cab ? \'\' : \' <em>À VÉRIFIER' $'${false ? \'\' : \' <em>À VÉRIFIER' $'chez le cabinet, rien à préparer ici : la page dit où il en est, et offre de lui écrire'
+prouver $'V110H — la déclaration à recopier ne rappelle plus de la montrer au comptable' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'\' Montre-la à ton comptable avant de la déposer.\'' $'\'\'' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste'
+prouver $'V110I — au téléphone, « l\'année » se coupe au bord de l\'écran' modules/socle/styles/compta-mois.css \
+  $'  .cm-tout span { display: none; }\n' $'' $'de large, rien ne dépasse, chaque mois se lit en entier'
+prouver $'V110J — au téléphone, la page qui arrive emmène le bouton en haut de l\'écran' web/public/v10/style.css \
+  $'@media (max-width: 760px) { #view.entree > * { animation-name: page-parait; } }' $'' $'de large, rien ne dépasse, chaque mois se lit en entier'
+prouver $'V110K — à la tablette, « Toute l\'année » ne répond que sur 28 points' modules/socle/styles/compta-mois.css \
+  $'  .cm-tout { min-height: 44px; }\n' $'' $'de large, rien ne dépasse, chaque mois se lit en entier'
+prouver $'V110L — à la tablette, un lien de la page ne répond que sur sa ligne' modules/socle/styles/compta-mois.css \
+  $'  .cm-tete .cm-lien { min-width: 44px; min-height: 44px; margin-block: -13px; text-align: end; }\n  .cm-t td .cm-lien { min-height: 44px; margin-block: -7px; }\n' $'' $'de large, rien ne dépasse, chaque mois se lit en entier'
+prouver $'V110M — à la tablette, les flèches de l\'année restent petites' modules/socle/styles/compta-mois.css \
+  $'  .cm-fl { width: 44px; height: 44px; }\n  .cm-tout {' $'  .cm-tout {' $'de large, rien ne dépasse, chaque mois se lit en entier'
+
+prouver $'V110N — au téléphone, « Détail » fait moins de 44 points de large' modules/socle/styles/compta-mois.css \
+  $'  .cm-tete .cm-lien { min-width: 44px; min-height: 44px; margin-block: -13px; text-align: end; }\n  /* L\'année : un mois par bloc' $'  .cm-tete .cm-lien { min-height: 44px; margin-block: -13px; text-align: end; }\n  /* L\'année : un mois par bloc' $'les pages du quotidien de la v10, sur un téléphone et un ordinateur'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -12,6 +12,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -77,8 +78,12 @@ describe('la tablette debout', () => {
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tablette-1-clients.png') });
 
     await p.evaluate(() => { location.hash = '#/compta'; });
-    await p.locator('#exp-comptable').waitFor({ timeout: 20_000 });
+    await p.locator('.cm-bande').waitFor({ timeout: 20_000 });
     await plusTard(p);
+    expect(await deCote(p)).toBe(0);
+    // Le journal des ventes, dans les livres, et ses gestes.
+    await ouvrirOnglet(p, 'ventes');
+    await p.locator('#exp-comptable').waitFor({ timeout: 20_000 });
     expect(await deCote(p)).toBe(0);
     const bord = await p.evaluate(() => ({ bouton: (document.querySelector('#exp-comptable') as HTMLElement).getBoundingClientRect().right,
       vue: (document.querySelector('#view') as HTMLElement).getBoundingClientRect().right }));

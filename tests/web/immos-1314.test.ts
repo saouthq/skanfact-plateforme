@@ -9,6 +9,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -284,7 +285,9 @@ describe('les immobilisations 1.314.0 : le matériel de l\'épicerie, vu de part
     expect(lignesY.find((l) => l[0] === '675')?.[2]).toBe('86,667');
     // Et le journal de l'entreprise elle-même : la même facture, au même compte.
     await aller('#/compta');
-    await p.locator('#view button, #view a').filter({ hasText: /^Écritures$/ }).first().click();
+    await ouvrirOnglet(p, 'ecritures');
+    // (1.390.460) Les livres s'ouvrent sur le mois que la page montre : la revente peut être d'un autre.
+    await p.locator('#c-month').selectOption('');
     await p.waitForTimeout(1200);
     const journal = await vue();
     expect(journal).toContain('775 Produits des cessions d\'immobilisations 0,000 120,000 − 120,000');

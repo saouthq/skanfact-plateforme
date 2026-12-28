@@ -2665,6 +2665,10 @@ body.dark .g-ligne.faite .g-l-ico { color: #0d1418; }
    bloc de référence de tout ce qui y est posé en `position: fixed`. Seulement quand la PAGE change. */
 #view.entree > * { animation: page-entree .2s ease-out backwards; }
 @keyframes page-entree { from { opacity: 0; transform: translateY(8px); } }
+/* (1.390.460) Au téléphone, le bouton du geste est posé au bas de l'écran : pendant qu'un bloc glisse, il se posait au bas de ce BLOC, donc
+   en haut de la page, puis sautait à sa place. La page paraît, elle ne glisse pas. */
+@media (max-width: 760px) { #view.entree > * { animation-name: page-parait; } }
+@keyframes page-parait { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   #view.entree > * { animation: none; }
   #chargement-page { animation-delay: .25s; animation-duration: 0s; }

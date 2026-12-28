@@ -1420,6 +1420,21 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .al table.list th.row-actions-h { width: 116px; }
 }
 
+/* (1.390.460) Les onglets de la Comptabilité : ce qui est en retard, à côté d'« Échéances » ; sous « Livres », la rangée des livres et la période. */
+#view #c-tabs .tab-n { margin: 0; min-width: 18px; padding: 1px 5px; border-radius: 99px; background: var(--sb-ambre-doux); color: var(--sb-ambre-texte); font-size: 12px; font-weight: 700; line-height: 1.4; text-align: center; }
+#view #c-tabs .nav-lock { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; opacity: .55; flex: none; }
+.lf.mg.cpt #c-livres[hidden] { display: none; }
+@media (max-width: 760px) {
+  /* « Le mois » au téléphone : « ⋯ » à côté de « Guide-moi », et l'étape qui suit sous le pouce, au-dessus des onglets du bas. */
+  .page-head.lf-tete #cm-plus { position: absolute; top: 0; right: 52px; flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .page-head.lf-tete:has(#cm-plus) > .titre { padding-inline-end: 104px; }
+  .page-head.lf-tete:has(#cm-plus) .sous { margin-inline-end: -104px; }
+  #c-actions:not(:has(> .btn:not(.guide-moi, #cm-plus, #cm-geste))) { height: 0; margin: 0; }
+  #view #cm-geste { position: fixed; left: 16px; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 70; width: auto; height: 48px; justify-content: center; box-shadow: 0 8px 24px rgba(20, 40, 60, .22); }
+  body:not(.avec-barre) #view #cm-geste, body.sans-onglets #view #cm-geste { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  body:has(> .sb-plus) #view #cm-geste { display: none; }
+  #view:has(#cm-geste), body.avec-barre #view:has(#cm-geste) { padding-bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
+}
 /* (1.390.459) Comptabilité › Cabinet, le dessin accepté par Skander le 28/12/2026 : ce qu'il attend et où il en est mois par mois, puis qui il
    est et ce qu'on lui confie. L'onglet a ses propres cartes : celle de la page s'efface. Sur un écran étroit, une seule colonne, le cabinet
    d'abord ; au téléphone, chaque mois est une ligne de deux états. */
@@ -1430,7 +1445,7 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .dc:not(:has(.o2, .o3)) { grid-template-columns: minmax(0, 560px); }
 .dc:not(:has(.o2, .o3)) > .col:first-child { display: none; }
 .dc .col { display: grid; gap: 16px; min-width: 0; }
-.dc h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: 6px; }
+.dc h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em; display: flex; align-items: center; gap: 6px; }
 .dc-qui { display: flex; align-items: center; gap: 14px; }
 .dc-qui .av { flex: none; width: 46px; height: 46px; border-radius: 13px; background: var(--sb-doux); color: var(--sb-doux-texte); display: grid; place-items: center; font-weight: 700; font-size: 16px; }
 .dc-qui > div { min-width: 0; overflow-wrap: anywhere; }

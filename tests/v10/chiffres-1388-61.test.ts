@@ -22,7 +22,7 @@ describe('le rapport #23', () => {
   // CHIFFRE-2 : les Statistiques ne disent plus « à reverser » d'une TVA collectée brute.
   it('les Statistiques disent la TVA collectée sans « à reverser », et où lire ce qui se reverse', () => {
     expect(app2).not.toMatch(/, à reverser, avoirs déduits/);
-    expect(app2).toMatch(/Ce que tu reverses vraiment \(moins la TVA de tes achats et ton crédit\) se lit dans Comptabilité › TVA à payer\./);
+    expect(app2).toMatch(/Ce que tu reverses vraiment \(moins la TVA de tes achats et ton crédit\) se lit dans Comptabilité › Le mois\./);
   });
 
   // CHIFFRE-5 : la retenue que les clients garderont, et celle que tu garderas, se disent à côté des totaux.

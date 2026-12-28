@@ -27,6 +27,7 @@ import { digigoSimule } from '../digigo-simule.ts';
 import { konnectSimule } from '../konnect-simule.ts';
 import { libererMatricule } from '../matricule-libre.ts';
 import { ttnSimulee } from '../ttn-simule.ts';
+import { ouvrirLivre } from './livres.ts';
 
 const PHOTO = path.join(import.meta.dirname, '../donnees/lecture/quincaillerie-photo.jpg');
 
@@ -317,7 +318,7 @@ describe('le jalon J2, d\'un bout à l\'autre', () => {
     expect(collectee).toBe(171.19);
     expect(deductible).toBeGreaterThan(0);
     await aller('#/compta');
-    await nadia.locator('#view [data-tab=tva]').click();
+    await ouvrirLivre(nadia, 'tva', mois);
     const ecran = net(await nadia.locator('#view').innerText()).replace(/\u202f/g, ' ');
     expect(ecran).toContain(lisible(collectee));
     expect(ecran).toContain(lisible(deductible));

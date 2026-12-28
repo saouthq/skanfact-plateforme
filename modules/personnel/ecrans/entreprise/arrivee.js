@@ -120,7 +120,17 @@
     const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
     if (!C.payslipsOf(data, y, m).length) return null;
     const dE = C.declarationMensuelleSalaires(data, y, m), f = (data.socialFilings || []).find(x => x.id === `dm-${ym}`);
-    return { montant: f && f.paidDate ? Number(f.amount) || 0 : dE.total, payeeLe: f && f.paidDate ? f.paidDate : '', limite: dE.dueDate };
+    const { irpp, tfp } = C.montantSocial(data, `dm-${ym}`).parts;
+    return { montant: f && f.paidDate ? Number(f.amount) || 0 : dE.total, payeeLe: f && f.paidDate ? f.paidDate : '', limite: dE.dueDate, lignes: dE.lignes, bulletins: dE.salaries, irpp, taxes: tfp };
+  };
+  // (1.390.460) Payée avec la TVA du mois, d'un seul paiement : la même mention que « Déposée et payée » de la Paie. Rend le geste qui la retire.
+  const noterPaiement = (ym, v) => {
+    const id = `dm-${ym}`, m = C.montantSocial(data, id), mois = C.monthLabel(`${ym}-01`), avant = (data.socialFilings || []).filter(x => x.id === id);
+    if (!m || !(m.montant > 0)) return null;
+    data.socialFilings = (data.socialFilings || []).filter(x => x.id !== id).concat([{ id, filedAt: C.today(), label: `les retenues et taxes sur les salaires ${C.deLibelle(mois)}`,
+      amount: m.montant, parts: m.parts, paidDate: v.paidDate, accountId: v.accountId, method: v.method, reference: v.reference }]);
+    // Déposée d'abord, payée ensuite : la défaire rend la mention d'avant.
+    return () => { data.socialFilings = (data.socialFilings || []).filter(x => x.id !== id).concat(avant); };
   };
   const ouvrirMois = ym => vers('#/paie', () => {
     paieState.tab = 'declarations'; paieState.year = ym.slice(0, 4); paieState.month = String(Number(ym.slice(5, 7)));
@@ -129,6 +139,6 @@
   Socle.remplir('declarations-sociales', 'personnel', () => [
     { id: 'cnss', preparer: versDeclarations, retirer: retirerDeclaration },
     { id: 'employeur', preparer: versAnnuelle, retirer: retirerDeclaration },
-    { id: 'mensuelle', partDuMois, ouvrirMois }
+    { id: 'mensuelle', partDuMois, ouvrirMois, noterPaiement }
   ]);
   })(); // la boîte du Personnel se ferme ici

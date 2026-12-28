@@ -121,7 +121,8 @@ describe('les finitions du téléphone et de la tablette', () => {
       if (l > 760) { await aller(p, '#/clients', '.lc-table'); await lire(p, `Clients à ${l}`, '.lc table.lc-table :is(tbody, tfoot) td:not(.cl, .ct, .actions)', false); const n = await p.locator('.lc-table td.cl').first().evaluate((e) => e.getBoundingClientRect().width / (e.closest('table') as HTMLElement).getBoundingClientRect().width); if (await p.locator('.lc-table td.ct').first().isVisible() !== l > 1240) vu.push(`Clients à ${l} : le contact ${l > 1240 ? 'a disparu' : 'prend la place des montants'}`); if (n < .2) vu.push(`le nom d'un client à ${l} : ${Math.round(n * 100)} % de la table`); if (process.env.PHO) await p.screenshot({ path: `${process.env.PHO}/cl-${l}.png` }); }
       else {
         await aller(p, '#/compta', '#c-tabs');
-        await p.locator('#c-tabs [data-tab="ecritures"]').filter({ visible: true }).first().tap();
+        await p.locator('#c-tabs [data-tab="livres"]').tap();
+        await p.locator('#c-sous [data-tab="ecritures"]').tap();
         await p.locator('#c-body .pay-grid .v').first().waitFor({ timeout: 10_000 });
         await lire(p, `Livre-journal à ${l}`, '#c-body .pay-grid .v', true);
         expect(await p.locator('#ecr-od-demander').evaluate((e) => { const b = e.getBoundingClientRect(), c = (e.closest('.panel') as HTMLElement).getBoundingClientRect(); return b.left >= c.left && b.right <= c.right; })).toBe(true);

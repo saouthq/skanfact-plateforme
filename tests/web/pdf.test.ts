@@ -12,6 +12,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { ouvrirLivre } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 
@@ -140,6 +141,7 @@ describe('« PDF » d\'une pièce, à l\'écran', () => {
       }
     };
     const { cx, p, erreurs } = await devisOuvert(serveur.adresse, emettre, '#/compta');
+    await ouvrirLivre(p, 'ventes', new Date().toISOString());
     await p.locator('#exp-pdfs').waitFor({ timeout: 20_000 });
     const [telechargement] = await Promise.all([p.waitForEvent('download', { timeout: 60_000 }), p.locator('#exp-pdfs').click()]);
     const nom = telechargement.suggestedFilename();
@@ -183,6 +185,7 @@ describe('« PDF » d\'une pièce, à l\'écran', () => {
       expect(r.statut, JSON.stringify(r.corps)).toBe(200);
     };
     const { cx, p, erreurs } = await devisOuvert(serveur.adresse, emettre, '#/compta');
+    await ouvrirLivre(p, 'ventes', new Date().toISOString());
     await p.locator('#exp-comptable').waitFor({ timeout: 20_000 });
     expect(await p.locator('#exp-comptable').getAttribute('class')).toContain('btn-primary');
     expect(await p.locator('#exp-cabinet-lit').count()).toBe(0);

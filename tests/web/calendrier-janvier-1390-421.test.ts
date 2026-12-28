@@ -9,6 +9,7 @@ import { chromium, type Browser, type BrowserContext } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -103,6 +104,8 @@ describe('(1.390.421) le calendrier en janvier montre les déclarations du cabin
     await entrer(cx2, hatem);
     const q = await cx2.newPage();
     await q.goto(`${serveur.adresse}/v10/?e=${salaires}#/compta`);
+    await q.locator('#c-tabs').waitFor({ timeout: 30_000 });
+    await ouvrirOnglet(q, 'ventes');
     await q.locator('#c-year').waitFor({ timeout: 30_000 });
     await q.evaluate(() => {
       (window as unknown as { __data: { payslips: unknown[] } }).__data.payslips = [{ id: 'b1', employeeId: 'e1', year: 2026, month: 12 }];

@@ -181,4 +181,5 @@ describe('la facture d\'un ticket : deux dossiers jumeaux', () => {
   });
 });
 // `porteursDesMouvements` (1.390.396) : le pointage sur le relevé retrouve le règlement d'une telle facture (son timbre encaissé).
-const LECTEURS = ['cashMovements', 'etatNumerotation', 'factureDuTicket', 'facturesDeTickets', 'journalEntriesCalcul', 'nextNumber', 'numeroPourLeClient', 'paymentsJournal', 'pieceParId', 'porteursDesMouvements', 'premiereNumerotation', 'salesJournal'].sort();
+// `numerosManquants` (1.390.460) : le numéro pris par une telle facture n'est pas un trou dans la suite du mois.
+const LECTEURS = ['cashMovements', 'etatNumerotation', 'factureDuTicket', 'facturesDeTickets', 'journalEntriesCalcul', 'nextNumber', 'numerosManquants', 'numeroPourLeClient', 'paymentsJournal', 'pieceParId', 'porteursDesMouvements', 'premiereNumerotation', 'salesJournal'].sort();

@@ -70,7 +70,7 @@ describe('les Immobilisations dans la nouvelle DA', () => {
     await p.locator('#im-body .mg-chiffre').first().waitFor({ timeout: 20_000 });
     await plusTard(p);
 
-    expect(net(await p.locator('#view .lf-tete .chemin').innerText())).toBe('Accueil Immobilisations');
+    expect(net(await p.locator('#view .lf-tete .chemin').innerText())).toBe('Accueil Comptabilité');
     expect(net(await p.locator('#view .lf-tete .sous').innerText())).toBe('Ce que tu gardes plusieurs années, ce qu\'il coûte chaque année, ce qu\'il vaut encore');
     const annee = new Date().getFullYear();
     const chiffres = (await p.locator('#im-body .mg-chiffre').allInnerTexts()).map(net);
@@ -82,12 +82,12 @@ describe('les Immobilisations dans la nouvelle DA', () => {
     // ce qui le garde lisible sur un petit écran.
     expect(await p.locator('#im-body .mg-chiffre b small.u').count()).toBe(4);
     // Les onglets : une barre segmentée, l'onglet ouvert le dit ; le contenu dans sa carte.
-    expect(await p.locator('#im-tabs.pa-seg button[aria-selected=true]').innerText()).toBe('Tableau des amortissements');
+    expect(await p.locator('#im-tabs.pa-seg button[aria-pressed=true]').innerText()).toBe('Tableau des amortissements');
     expect(await p.locator('.lf.mg .cf-carte #im-body tr[data-aid]').count()).toBe(2);
     await p.screenshot({ path: path.join(PHOTOS, 'immos-da-1.png') });
     await p.locator('#im-tabs button[data-tab=sorties]').click();
-    expect(await p.locator('#im-tabs button[aria-selected=true]').innerText()).toBe('Sorties et cessions');
-    expect(await p.locator('#im-tabs button[aria-selected=true]').count()).toBe(1);
+    expect(await p.locator('#im-tabs button[aria-pressed=true]').innerText()).toBe('Sorties et cessions');
+    expect(await p.locator('#im-tabs button[aria-pressed=true]').count()).toBe(1);
 
     // Au téléphone : les onglets sur une ligne, rien ne sort de l'écran ni de sa carte.
     await p.setViewportSize({ width: 390, height: 844 });

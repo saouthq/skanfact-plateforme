@@ -11,6 +11,7 @@ import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 import { jour, monterTelephone, photo, type Artisan, type Ecran } from './outils-telephone.ts';
+import { ouvrirLivre } from './livres.ts';
 
 const DEBOUT: Ecran = { largeur: 820, hauteur: 1180, doigt: true };
 const TAILLES: Ecran[] = [{ largeur: 768, hauteur: 1024, doigt: true }, DEBOUT, { largeur: 1024, hauteur: 768, doigt: true }, { largeur: 1180, hauteur: 820, doigt: true }, { largeur: 1280, hauteur: 800, doigt: true }];
@@ -64,12 +65,12 @@ describe('les tableaux à la tablette', () => {
   afterAll(async () => { await t?.fermer(); });
 
   // Chaque page, à chaque taille : ce qui manque, avec la page et la largeur. La page se reconnaît à ce qu'elle seule contient.
-  const mesurer = async (p: Page, pages: [string, string][]) => {
+  const mesurer = async (p: Page, pages: [string, string, ((p: Page) => Promise<unknown>)?][]) => {
     const mal: string[] = [];
-    for (const [h, a_elle] of pages) {
+    for (const [h, a_elle, aller] of pages) {
       await p.setViewportSize({ width: DEBOUT.largeur, height: DEBOUT.hauteur });
       await p.evaluate((x) => { location.hash = x; }, h);
-      await p.locator(a_elle).first().waitFor({ timeout: 20_000 }); await t.plusTard(p);
+      await p.locator(a_elle).first().waitFor({ timeout: 20_000 }); await aller?.(p); await t.plusTard(p);
       // Un compte du grand livre, un tiers du lettrage : repliés, leurs tableaux ne se mesurent pas.
       await p.evaluate(() => { for (const d of document.querySelectorAll<HTMLDetailsElement>('#view details')) d.open = true; });
       for (const e of TAILLES) {
@@ -85,7 +86,7 @@ describe('les tableaux à la tablette', () => {
   it('l\'entreprise : aucun montant hors de l\'écran, et ce qui se replie est dit dans la rangée', async () => {
     const { cx, p, erreurs } = await t.ouvrir(a, '#/factures', DEBOUT);
     expect(await mesurer(p, [['#/factures', 'tr:has-text("FAC-")'], ['#/client/c-long', '.cf-fiche tr:has-text("FAC-")'], ['#/fournisseur/s-long', '.cf-fiche tr:has-text("CIM-004571")'],
-      ['#/catalogue', 'td:has-text("Ciment gris 50 kg")'], ['#/compta', '[data-tab="tva"]'], ['#/salarie/e-1', '.pa-fiche table']])).toEqual([]);
+      ['#/catalogue', 'td:has-text("Ciment gris 50 kg")'], ['#/compta', '.cm-bande', (q) => ouvrirLivre(q, 'ventes', jour())], ['#/salarie/e-1', '.pa-fiche table']])).toEqual([]);
 
     // Au bout d'une rangée, « ⋯ » seul : la place du mot « Actions » est rendue aux montants. La règle se lit sur le bouton : le tableau peut
     // tenir quand même, selon la police de la machine.

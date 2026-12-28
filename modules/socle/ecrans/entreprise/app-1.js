@@ -356,7 +356,7 @@
       <p class="small">Ce qui est clôturé a été transmis à ton comptable et ne doit plus bouger. Deux façons d'avancer :</p>
       <ul class="small">
         <li><strong>Sans toucher au passé</strong> — ${opts && opts.autrement ? h(opts.autrement) : /facture|document|pièce|achat|avoir/i.test(what) ? 'refais la pièce à la date d\'aujourd\'hui. Pour corriger une facture déjà émise, c\'est un avoir.' : 'date-le d\'un jour encore ouvert (aujourd\'hui, par exemple).'}</li>
-        <li><strong>En rouvrant la période</strong> — Comptabilité → Clôtures, avec un motif. Préviens ton comptable : les chiffres qu'il a reçus vont changer.</li>
+        <li><strong>En rouvrant la période</strong> — Comptabilité → Livres → Clôtures, avec un motif. Préviens ton comptable : les chiffres qu'il a reçus vont changer.</li>
       </ul>
       <div class="modal-actions">${changer ? '<button class="btn" id="go-clot">Voir les clôtures</button><button class="btn btn-primary" id="chg-date">Changer la date</button>' : '<button class="btn" data-close>Compris</button><button class="btn btn-primary" id="go-clot">Aller aux clôtures</button>'}</div>`,
       (root, close) => {
@@ -3097,7 +3097,7 @@
   const CADENAS = '<svg class="nav-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 
   // (1.269.0 ; Skander, 04/11/2026 : 17 § 1) La bande des vues d'une page, sous son titre : « Les factures · En retard »,
-  // « Proforma, bons et contrats · Facturation récurrente », « Livres et déclarations · Immobilisations ». Chaque vue
+  // « Proforma, bons et contrats · Facturation récurrente ». Chaque vue
   // garde son adresse (un lien, une palette, un favori y mènent) ; la bande dit seulement qu'elles vont ensemble, et le
   // nombre de ce qui attend dans l'autre. Posée une fois par page dessinée ; une page qui se redessine la repose.
   const COMPTE_DE_VUE = {
@@ -3107,7 +3107,8 @@
   function poserVues(id) {
     const view = $('#view');
     if (!view || !data) return;
-    const l = C.vuesDePage(data, id).filter(p => !pageCachee(p.id));
+    // (1.390.460) La Comptabilité et les Immobilisations partagent la même rangée d'onglets (`ongletsCompta`) : pas de bande en plus.
+    const l = ['compta', 'immos'].includes(id) ? [] : C.vuesDePage(data, id).filter(p => !pageCachee(p.id));
     const deja = $('.vues-page', view);
     if (l.length < 2 || !l.some(p => p.id === id)) { if (deja) deja.remove(); return; }
     if (deja && deja.dataset.page === id) return;
@@ -4171,7 +4172,8 @@
   // leur titre. La largeur est celle où la mise en page du téléphone prend la main (telephone.css).
   // (plateforme) 1.227.0 — la paie et la fiche d'un salarié ont leur mise en page de téléphone (la maquette) : plus de bandeau.
   // (1.289.0) Les statistiques tiennent au téléphone (l'instrument du rendu l'a mesuré) : le bandeau n'y disait pas vrai.
-  const PAGES_ORDINATEUR = ['compta', 'immos', 'immo', 'marges'];
+  // (1.390.460) La Comptabilité aussi : « Le mois » se dessine pour le téléphone, et les livres y tiennent en cartes.
+  const PAGES_ORDINATEUR = ['immo', 'marges'];
   function bandeauOrdinateur(name) {
     if (!PAGES_ORDINATEUR.includes(name) || !window.matchMedia('(max-width: 760px)').matches || $('#bandeau-ordinateur')) return;
     const tete = $('#view .page-head');
@@ -4713,7 +4715,7 @@
     if (location.hash !== hash || !bouton.isConnected) return;
     const route = cleDePage(location.hash);
     const et = visitesEtat();
-    const ongletActif = barre => { const t = $(barre + ' button[data-tab].active'); return t ? t.dataset.tab : null; };
+    const ongletActif = barre => { const t = $(barre + ' button[data-tab].active'); return !t ? null : t.dataset.tab === 'livres' ? comptaState.tab : t.dataset.tab; };
     const g = Visite.guideDeLaPage(visitesVisibles(), route, { cleDe: cleDePage, ongletActif });
     // L'article suit l'onglet ouvert quand la page en a plusieurs (`G.articleDeLaPage`).
     const artId = G.articleDeLaPage(route, ongletActif);
@@ -18126,7 +18128,8 @@
     'Factures payées': 'payé réglées encaissées soldées',
     'Nouvel avoir': 'annuler annulation annulée corriger facture erreur trompé rembourser remboursement',
     'Comptabilité → TVA à payer': 'tva déclaration collectée déductible crédit',
-    'Comptabilité → Calendrier fiscal': 'échéance acompte déclaration date limite impôt impôts fisc',
+    'Comptabilité → Le mois': 'déclarer déclaration du mois verser impôt clôturer résultat retard',
+    'Comptabilité → Échéances': 'calendrier fiscal échéance acompte déclaration date limite impôt impôts fisc',
     'Comptabilité → Cabinet': 'envoyer comptable mensuel',
     'Comptabilité → Écritures': 'journal comptable débit crédit compte plan',
     'Comptabilité → Clôtures': 'clôturer fermer mois verrouiller période',
@@ -18156,7 +18159,7 @@
   // (Revue du 23/12/2026, UE19) Un de ces mots tapé seul ouvre SA page en premier : le nom d'un résultat passant avant ses mots,
   // « banque » menait à un réglage, « solde » aux factures payées et « loyer » au plan de comptes.
   const PAGE_DU_MOT = { banque: 'Trésorerie', solde: 'Trésorerie', compte: 'Trésorerie', argent: 'Trésorerie', loyer: 'Achats et dépenses',
-    impot: 'Comptabilité → Calendrier fiscal', impots: 'Comptabilité → Calendrier fiscal', impaye: 'Relances', impayes: 'Relances', impayees: 'Relances' };
+    impot: 'Comptabilité → Échéances', impots: 'Comptabilité → Échéances', impaye: 'Relances', impayes: 'Relances', impayees: 'Relances' };
   function closePalette() { const r = $('#palette-root'); if (r && !r.hidden) { r.hidden = true; r.innerHTML = ''; } }
   // (1.390.455) Ouverte avant que le dossier soit arrivé (Ctrl K dès la page vue, une connexion lente), la recherche restait vide,
   // sans un mot. Le dossier là, elle se relit ; ce qu'on tape reste.
@@ -18551,7 +18554,7 @@
 
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const comptaState = {
-    tab: 'ventes',
+    tab: 'mois', livre: 'ventes',          // (1.390.460) l'onglet ouvert, et le dernier livre lu sous « Livres »
     year: C.today().slice(0, 4), month: C.today().slice(5, 7),
     moisChoisi: false,                     // (1.357.9) un mois choisi à la main : l'onglet TVA ne le déplace plus
     q: '',                                 // recherche, commune aux journaux de la page
@@ -18567,7 +18570,9 @@
   // sans rien payer de plus, et c'est ce qui rend l'option acceptable.
   const ONGLETS_OPTION = ['grandlivre', 'balance', 'etats'];
   const ONGLET_QUOI = { grandlivre: 'Le grand livre', balance: 'La balance', etats: 'Les états financiers' };
-  const COMPTA_TABS = [['ventes', 'Ventes'], ['achats', 'Achats'], ['tva', 'TVA à payer'], ['ecritures', 'Écritures'], ['grandlivre', 'Grand livre'], ['balance', 'Balance'], ['etats', 'États financiers'], ['calendrier', 'Calendrier fiscal'], ['clotures', 'Clôtures'], ['cabinet', 'Cabinet']];
+  // (1.390.460 ; le dessin accepté par Skander le 27/12/2026) « Le mois » d'abord ; les livres se rangent sous un seul onglet, « Livres ».
+  const COMPTA_LIVRES = ['ventes', 'achats', 'tva', 'ecritures', 'grandlivre', 'balance', 'etats', 'clotures'];
+  const COMPTA_TABS = [['mois', 'Le mois'], ['ventes', 'Ventes'], ['achats', 'Achats'], ['tva', 'TVA à payer'], ['ecritures', 'Écritures'], ['grandlivre', 'Grand livre'], ['balance', 'Balance'], ['etats', 'États financiers'], ['calendrier', 'Échéances'], ['clotures', 'Clôtures'], ['cabinet', 'Cabinet']];
   // État propre à l'onglet Écritures : sa pagination et son tri ne doivent pas se mélanger à ceux
   // des journaux de la même page.
   const ecrState = { page: 1, sort: null };

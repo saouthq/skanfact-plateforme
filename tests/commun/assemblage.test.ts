@@ -82,7 +82,7 @@ describe('l\'assemblage des écrans', () => {
       for (const m of (table[f] ?? []).slice(1)) expect(m, f).toMatch(/^modules\/[a-z0-9-]+\/pont\/[a-z0-9-]+\.js$/);
     }
     // Les autres : tous leurs morceaux sous modules/, plus rien à leur adresse sous web/public.
-    for (const f of [...GROS.filter((g) => !g.startsWith('plateforme/')), 'plateforme/paie.css', 'plateforme/paie-maquette.css', 'plateforme/semaine.css', 'plateforme/paie-cabinet.css']) {
+    for (const f of [...GROS.filter((g) => !g.startsWith('plateforme/')), 'plateforme/paie.css', 'plateforme/paie-maquette.css', 'plateforme/semaine.css', 'plateforme/paie-cabinet.css', 'plateforme/compta-mois.css']) {
       expect(table[f]?.length && table[f]?.every((m) => m.startsWith('modules/')), f).toBe(true);
       expect(fs.existsSync(path.join(RACINE_DU_DEPOT, 'web/public', f)), f).toBe(false);
     }

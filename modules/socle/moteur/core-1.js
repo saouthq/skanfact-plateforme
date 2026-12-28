@@ -495,7 +495,7 @@
     { id: 'stats', titre: 'Statistiques', module: 'pilotage', famille: 'Piloter',
       quoi: 'Ton chiffre d\'affaires dans le temps, comparé à l\'an dernier : ce qui monte, ce qui baisse.' },
     { id: 'paie', titre: 'Paie', module: 'paie', famille: 'Personnel' },
-    { id: 'compta', titre: 'Comptabilité', module: 'compta', famille: 'Argent', vueNom: 'Livres et déclarations' },
+    { id: 'compta', titre: 'Comptabilité', module: 'compta', famille: 'Argent', vueNom: 'Comptabilité' },
     { id: 'modules', titre: 'Tous les modules', module: null, horsMenu: true },
     // La page de l'ÉDITEUR de SkanFact (7.33.0) : les licences qu'il a émises. Hors menu ici parce
     // que sa présence dépend du POSTE (la clé privée existe-t-elle sur cet ordinateur ?), que la

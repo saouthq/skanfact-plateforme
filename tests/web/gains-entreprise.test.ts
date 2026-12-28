@@ -64,7 +64,7 @@ describe('les gains rapides de la revue de l\'entreprise, à l\'écran', () => {
   it('un mot de gérant tapé dans la recherche ouvre sa page en premier', async () => {
     const { cx, p, erreurs } = await t.ouvrir(a, '#/dashboard', ORDINATEUR);
     const vus: Record<string, string> = {}, attendus: Record<string, string> = {
-      'impôts': 'Comptabilité → Calendrier fiscal', 'impayés': 'Relances', banque: 'Trésorerie', solde: 'Trésorerie', compte: 'Trésorerie', argent: 'Trésorerie',
+      'impôts': 'Comptabilité → Échéances', 'impayés': 'Relances', banque: 'Trésorerie', solde: 'Trésorerie', compte: 'Trésorerie', argent: 'Trésorerie',
       loyer: 'Achats et dépenses', 'combien je dois': 'Achats et dépenses', 'ce que je dois': 'Achats et dépenses',
       // Ce qui tombait juste le reste.
       annuler: 'Nouvel avoir', 'on me doit': 'À encaisser : ce qu\'on te doit', retard: 'Factures en retard',

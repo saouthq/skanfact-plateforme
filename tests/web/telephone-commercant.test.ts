@@ -24,6 +24,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { iaQuincaillerie } from '../donnees/lecture/ia-quincaillerie.ts';
 import { AN } from './outils-annee.ts';
+import { ouvrirOnglet } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -510,7 +511,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     await api('POST', `/entreprises/${c.ent}/dossier-v10`, c.jeton, { changements: [
       { collection: 'purchases', cle: 'p2', rang: 1, revision: null, contenu: { id: 'p2', kind: 'facture', number: 'CB-2026-0458', supplierId: 's1', date: aujourdhui, createdAt: 2, lines: [{ label: 'Rond à béton 12 mm — chantier du port', description: '', qty: 1, unit: '', unitPrice: 1234567, vatRate: 19 }], payments: [] } }] });
     const { cx, p, erreurs } = await ouvrir(c, '#/compta', TELEPHONE);
-    await p.locator('#c-tabs [data-tab="achats"]').click();
+    await ouvrirOnglet(p, 'achats');
     const cartes = p.locator('#c-body .stats > .stat');
     await cartes.filter({ hasText: 'Total réglé ou dû' }).waitFor();
     await expect.poll(async () => net(await cartes.filter({ hasText: 'Total réglé ou dû' }).locator('.val').innerText())).toBe('1 469 391,770 DT');
