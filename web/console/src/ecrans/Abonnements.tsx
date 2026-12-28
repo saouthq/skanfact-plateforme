@@ -34,7 +34,7 @@ type Cartes = {
   en_retard: { n: number; du: string | null; au: string | null }; lecture_seule: { n: number; semaine: number };
   hors: { n: number; offert: number; tenu_par_cabinet: number; inconnu: number };
 };
-type Annuel = { montantHt: string; abonnements: number; mensuels: number; resilies: number; sansPrix: number };
+type Annuel = { montantHt: string; abonnements: number; mensuels: number; resilies: number; sansPrix: number; cabinets: number };
 type Donnees = {
   aujourdhui: string; vue: Vue; cartes: Cartes; annuel: Annuel; total: number; lignes: Ligne[]; suite: number | null;
   regles: { relances: number[]; grace: number | null; avenir: number };
@@ -191,7 +191,7 @@ export function Abonnements({ vue: vueDemandee }: { vue: string | null }) {
   const jours = lu?.regles.avenir ?? 30;
   const portefeuille = lu ? CATEGORIES.reduce((s, c) => s + lu.cartes[c].n, 0) : 0;
   const a = lu?.annuel;
-  const annuelSous = a ? [selon(a.abonnements, `${K}.annuel`), a.mensuels ? dire(`${K}.annuel_mensuels`) : '', a.sansPrix ? selon(a.sansPrix, `${K}.annuel_sans_prix`) : ''].filter(Boolean).join(' · ') : '';
+  const annuelSous = a ? [selon(a.abonnements, `${K}.annuel`), a.cabinets ? selon(a.cabinets, `${K}.annuel_cabinets`) : '', a.mensuels ? dire(`${K}.annuel_mensuels`) : '', a.sansPrix ? selon(a.sansPrix, `${K}.annuel_sans_prix`) : ''].filter(Boolean).join(' · ') : '';
   const liste = (r: number[]) => (r.length > 1 ? `${r.slice(0, -1).join(', ')} ${dire('console.ecran.et')} ${r.at(-1)}` : String(r[0] ?? ''));
 
   return (

@@ -10036,7 +10036,7 @@ const memoire = new Map<string, Etat>();|||    const e = memoire.get(entreprise)
     if (e) memoire.set(entreprise, e);
     return e ? refusDeLectureSeule(e) : null;' \
   "$AB8"
-prouver 'une relance envoyée à toute l'"'"'équipe' base/migrations/0278_choix_garde_ouvert.sql \
+prouver 'une relance envoyée à toute l'"'"'équipe' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   "where m.entreprise = a.entreprise and m.actif and m.roles && array['proprietaire', 'administrateur']))), '[]'::jsonb)" "where m.entreprise = a.entreprise and m.actif))), '[]'::jsonb)" \
   "$ABR1"
 prouver 'une relance partie et jamais notée' serveur/abonnement/relances.ts \
@@ -11216,7 +11216,7 @@ prouver 'une carte du métier qui n'"'"'ouvre pas sa vue' 'web/console/src/ecran
   '  const choisirVue = (v: VueClients) => { void v; setEtat(null); setDebut(0); };' \
   'les clients : chaque vue du métier ouvre la liste'
 prouver 'la date de la lecture seule redite dans la colonne Échéance' 'web/console/src/ecrans/Clients.tsx' \
-  "{dire(e?.etat.etat === 'lecture_seule' ? 'console.ecran.clients.ech.en_lecture' : 'console.ecran.clients.ech.sans')}" \
+  "{dire((e ? e.etat.etat : caisse) === 'lecture_seule' ? 'console.ecran.clients.ech.en_lecture' : 'console.ecran.clients.ech.sans')}" \
   "{e?.etat.etat === 'lecture_seule' ? \`depuis le \${jourCourt(e.etat.depuis)}\` : dire('console.ecran.clients.ech.sans')}" \
   'les clients : chaque vue du métier ouvre la liste'
 
@@ -12129,17 +12129,17 @@ NF1='l'"'"'entreprise SkanFact se désigne une fois, par sa propriétaire de la 
 NF2='préparer : l'"'"'aperçu dit ce que la facture dira ; le brouillon naît dans le dossier de SkanFact, une fois, au prix du jour'
 NF3='émise dans SkanFact puis réglée en entier, la facture paie l'"'"'abonnement jusqu'"'"'à la fin de sa période, une fois'
 NF4='une facture que son avoir annule ne paie pas l'"'"'abonnement, même réglée : la fiche la dit annulée'
-prouver 'une direction qui désigne une entreprise dont elle n'"'"'est pas propriétaire' 'base/migrations/0240_editeur_sans_rib.sql' \
-  '     and exists (select 1 from socle.membre m where m.entreprise = e.id and m.utilisateur = socle.moi() and m.actif and '"'"'proprietaire'"'"' = any(m.roles));' '     ;' \
+prouver 'une direction qui désigne une entreprise dont elle n'"'"'est pas propriétaire' 'base/migrations/0312_editeur_par_un_administrateur.sql' \
+  '     and plateforme.je_tiens(e.id);' '     ;' \
   "$NF1"
-prouver 'l'"'"'entreprise SkanFact qui se facture à elle-même' 'base/migrations/0240_editeur_sans_rib.sql' \
+prouver 'l'"'"'entreprise SkanFact qui se facture à elle-même' 'base/migrations/0312_editeur_par_un_administrateur.sql' \
   '  if found and not v_ligne.offert then' '  if false then' \
   "$NF1"
-prouver 'l'"'"'entreprise SkanFact qui change après une facture préparée' 'base/migrations/0240_editeur_sans_rib.sql' \
+prouver 'l'"'"'entreprise SkanFact qui change après une facture préparée' 'base/migrations/0312_editeur_par_un_administrateur.sql' \
   '  if v_avant is not null and exists (select 1 from plateforme.nos_factures_d_abonnement() f where f.editeur = v_avant) then' '  if false then' \
   "$NF2"
-prouver 'une facture préparée par qui n'"'"'est pas propriétaire de l'"'"'entreprise SkanFact' 'base/migrations/0097_nos_factures.sql' \
-  '  if not exists (select 1 from socle.membre m where m.entreprise = v and m.utilisateur = socle.moi() and m.actif and '"'"'proprietaire'"'"' = any(m.roles)) then' '  if false then' \
+prouver 'une facture préparée par qui n'"'"'est pas propriétaire de l'"'"'entreprise SkanFact' 'base/migrations/0312_editeur_par_un_administrateur.sql' \
+  '  if not plateforme.je_tiens(v) then' '  if false then' \
   "$NF2"
 prouver 'la préparation d'"'"'une facture au journal en « période payée »' 'base/migrations/0113_argent_juste.sql' \
   ''"'"'factureDu'"'"', p_debut, '"'"'factureAu'"'"', p_fin,' ''"'"'debut'"'"', p_debut, '"'"'fin'"'"', p_fin,' \
@@ -12514,7 +12514,7 @@ prouver "les relances rangées dans l'ordre tapé" $R104 \
 prouver "un essai de trente jours écrit en dur à la création de l'entreprise" base/migrations/0253_horloge_essai_ouverture.sql \
   "  v_jusqu_au date := v_jour + (plateforme.regle_du_jour('essai', v_jour))[1];" '  v_jusqu_au date := v_jour + 30;' \
   "$RG4"
-prouver 'les relances lointaines hors de ce que le serveur examine' base/migrations/0278_choix_garde_ouvert.sql \
+prouver 'les relances lointaines hors de ce que le serveur examine' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   '     and x.echeance <= p_jour + coalesce((select max(j) from unnest(plateforme.regle_du_jour('"'"'relances'"'"', p_jour)) j), 0)' '     and x.echeance <= p_jour + 7' \
   "$RG3"
 prouver "la grâce d'une échéance prise au jour de l'échéance, pas à son lendemain" serveur/abonnement/etat.ts \
@@ -13684,9 +13684,8 @@ prouver 'la mesure absente de la barre' 'web/console/src/Console.tsx' \
   '' \
   'la direction l'"'"'ouvre depuis « La plateforme » ; le support ne la voit pas'
 prouver 'la satisfaction dite à zéro au lieu de « pas encore mesuré »' 'web/console/src/ecrans/Mesure.tsx' \
-  '                <PasMesure>{phrase(`${K}.g.satisfaction_pas`)}</PasMesure>
-' \
-  '' \
+  $'<b>{titre(nom ?? \'\')}</b><PasMesure>{phrase(pas ?? \'\')}</PasMesure></li>' \
+  $'<b>{titre(nom ?? \'\')}</b>{id === \'me-satisfaction\' ? null : <PasMesure>{phrase(pas ?? \'\')}</PasMesure>}</li>' \
   'les chiffres que la base sait ; la période change les inscriptions ; ce qui ne se mesure pas encore le dit'
 prouver 'la période qui ne change rien' 'web/console/src/ecrans/Mesure.tsx' \
   'useLecture<Donnees>(`/console/mesure?periode=${periode}`, '"'"'/console/mesure'"'"')' \
@@ -19391,7 +19390,7 @@ prouver 'abo 119 : la facture au choix notée comme celle de la console' $AM119 
 prouver 'abo 119 : un refus qui ne se note pas' $AF119 \
   "      await enTantQue(ctx.pool, null, async (tx) => { await tx.query('select plateforme.choix_refus_noter(\$1, \$2)', [a.choix, motif]); });" "" \
   "$T119R"
-prouver 'abo 119 : un choix refusé retenté à chaque minute' base/migrations/0248_choix_paye_dans_la_console.sql \
+prouver 'abo 119 : un choix refusé retenté à chaque minute' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   "     and not exists (select 1 from plateforme.choix_refuse r where r.choix = c.id and r.le > now() - interval '1 day')" "" \
   "$T119R"
 prouver 'abo 119 : le refus que la console ne lit pas' base/migrations/0248_choix_paye_dans_la_console.sql \
@@ -19406,14 +19405,14 @@ prouver 'abo 119 : le refus perdu dans « À décider »' serveur/console/decide
 prouver 'abo 119 : l'\''abonnée qui ne sait pas que SkanFact prend la main' base/migrations/0248_choix_paye_dans_la_console.sql \
   "           'refuse', exists (select 1 from plateforme.choix_refuse r where r.choix = c.id))" "           'refuse', false)" \
   "$T119R"
-prouver 'abo 119 : un abonnement offert facturé seul' base/migrations/0248_choix_paye_dans_la_console.sql \
+prouver 'abo 119 : un abonnement offert facturé seul' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   "e.tenue_par is null
      and not a.offert and a.suspendu_le is null
 " "e.tenue_par is null
 " \
   "$T119C"
-prouver 'abo 119 : un dossier qui ne se renouvelle plus facturé seul' base/migrations/0248_choix_paye_dans_la_console.sql \
-  "     and not (a.resilie_le is not null and a.paye_jusqu_au is not null and a.paye_jusqu_au >= (now() at time zone 'Africa/Tunis')::date)
+prouver 'abo 119 : un dossier qui ne se renouvelle plus facturé seul' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+  "     and not (a.resilie_le is not null and a.paye_jusqu_au is not null and a.paye_jusqu_au >= socle.aujourdhui())
 " "" \
   "$T119C"
 prouver 'abo 119 : ne pas renouveler ce qui ne se renouvelle déjà plus' $AM119 \
@@ -19504,7 +19503,7 @@ prouver 'abo 120 : le troisième dossier déjà payant' base/migrations/0220_ges
   "$T120A"
 # (1.380.0) L'abonnement commence aussi au tour de facturation (0220, cabinets_a_facturer) : la ligne de
 # creer_dossier_tenu n'est plus seule à le poser, et la retirer ne fait plus tomber un test. La preuve vise le tour.
-prouver 'abo 120 : l'\''abonnement qui ne commence pas au premier dossier payant' base/migrations/0220_gestes_cabinet.sql \
+prouver 'abo 120 : l'\''abonnement qui ne commence pas au premier dossier payant' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   "       and exists (select 1 from plateforme.dossiers_du_cabinet(c.cabinet, p_jour) d where d.payant)" "       and false" \
   $'la console donne à UN cabinet ses dossiers gratuits, un délai, la suspension, l\'offert et son prix, sans toucher aux autres'
 prouver 'abo 120 : la facture du cabinet laissée en brouillon' $AC120 \
@@ -30303,7 +30302,7 @@ prouver $'gestes cabinet b : un cabinet suspendu écrit toujours' base/migration
   $'la console donne à UN cabinet ses dossiers gratuits, un délai, la suspension, l\'offert et son prix, sans toucher aux autres'
 # (retirée le 17/11/2026) « gestes cabinet c » : le motif est contrôlé deux fois (la route, puis la base) ; retirer
 # l'un laisse l'autre refuser, la preuve ne pouvait pas tomber.
-prouver $'gestes cabinet d : une facture reportée part quand même' base/migrations/0220_gestes_cabinet.sql \
+prouver $'gestes cabinet d : une facture reportée part quand même' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   $'     and not exists (select 1 from plateforme.faveur_cabinet f where f.cabinet = x.cabinet and f.sans_facture_avant > p_jour)\n' \
   $'' \
   $'la console donne à UN cabinet ses dossiers gratuits, un délai, la suspension, l\'offert et son prix, sans toucher aux autres'
@@ -31950,7 +31949,7 @@ prouver "la pastille suspendue renvoie à une facture" web/public/plateforme/abo
   $'texte: \'Lecture seule\', raison: e.raison };' $'texte: \'Lecture seule\' };' \
   $'la pastille d\'une lecture seule porte sa raison ; suspendue, la barre ne renvoie pas à une facture'
 prouver "la fiche d'un cabinet ignore l'entreprise SkanFact absente" serveur/console/routes.ts \
-  'abonnement, sansEditeur } };' 'abonnement } };' \
+  'abonnement, sansEditeur, test } };' 'abonnement, test } };' \
   $'la liste compte ce que la fiche montre ; un dossier s\'y dit comme dans la liste des clients ; la fiche du client nomme son cabinet'
 prouver "l'absence sur un mois payé se dit retirée" modules/personnel/ecrans/entreprise/paie.js \
   'const effetNonPayee = l => (bulletinTenuDe(l.employeeId, l.from) ?' 'const effetNonPayee = l => (false ?' \
@@ -32513,12 +32512,12 @@ prouver "la facture d'un cabinet qui part sans RIB" serveur/abonnement/cabinet.t
 prouver "« les coordonnées sont sur la facture » sans RIB sur la facture" web/public/plateforme/abonnement-page.js \
   "  const aideReglement = (societe) => (societe && typeof societe.rib === 'string' && societe.rib.trim()" "  const aideReglement = (societe) => (true" \
   "sans paiement en ligne, « Ton abonnement » ne dit « les coordonnées sont sur la facture » que si le RIB de SkanFact y est"
-prouver "la console qui ne dit pas que la fiche de SkanFact n'a pas de RIB" base/migrations/0241_editeur_en_attente.sql \
+prouver "la console qui ne dit pas que la fiche de SkanFact n'a pas de RIB" base/migrations/0312_editeur_par_un_administrateur.sql \
   "                  'sansRib', not plateforme.fiche_a_un_rib(e.id))
                   from plateforme.editeur d" "                  'sansRib', false)
                   from plateforme.editeur d" \
   "sans RIB à la fiche de l'entreprise SkanFact, la facture d'un cabinet ne part pas et sa raison se garde"
-prouver "l'entreprise SkanFact qui se remplace après la facture d'un cabinet" base/migrations/0240_editeur_sans_rib.sql \
+prouver "l'entreprise SkanFact qui se remplace après la facture d'un cabinet" base/migrations/0312_editeur_par_un_administrateur.sql \
   "exists (select 1 from plateforme.nos_factures_d_abonnement() f where f.editeur = v_avant)" "exists (select 1 from plateforme.facture_abonnement f where f.editeur = v_avant)" \
   "la facture d'un cabinet compte dans Nos factures, dans ce qui reste à encaisser puis dans l'encaissé de la console"
 prouver "valider un inventaire sans décision de lecture seule" serveur/abonnement/condition.ts \
@@ -32526,15 +32525,16 @@ prouver "valider un inventaire sans décision de lecture seule" serveur/abonneme
 " "" \
   "chaque geste qui écrit a sa décision"
 # 1.389.4 — La désignation de l'entreprise SkanFact dit ce qui partira dans la minute (CONS3-4).
-prouver "un choix d'offre qui attend l'entreprise SkanFact sans le dire" base/migrations/0248_choix_paye_dans_la_console.sql \
+prouver "un choix d'offre qui attend l'entreprise SkanFact sans le dire" base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   "jsonb_build_object('sorte', 'client', 'id', e.id," "jsonb_build_object('sorte', 'cabinet', 'id', e.id," \
   "sans RIB à la fiche de l'entreprise SkanFact, la facture au choix ne part pas : elle attend dans « À décider », et part une fois le RIB posé"
-prouver "un choix déjà facturé encore annoncé comme à partir" base/migrations/0248_choix_paye_dans_la_console.sql \
+prouver "un choix déjà facturé encore annoncé comme à partir" base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   "       and not exists (select 1 from plateforme.facture_abonnement f where f.entreprise = c.entreprise and f.prepare_le >= c.le)
 " "" \
   "sans RIB à la fiche de l'entreprise SkanFact, la facture au choix ne part pas : elle attend dans « À décider », et part une fois le RIB posé"
-prouver "un abonnement offert annoncé comme une facture qui partira" base/migrations/0248_choix_paye_dans_la_console.sql \
+prouver "un abonnement offert annoncé comme une facture qui partira" base/migrations/0313_un_essai_ne_se_facture_pas.sql \
   "       and not a.offert and a.suspendu_le is null
+       and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)
        and not (a.resilie_le is not null and a.paye_jusqu_au is not null and a.paye_jusqu_au >= p_jour)" "       and a.suspendu_le is null" \
   "ni pour un abonnement offert, ni pour un dossier qui ne se renouvelle plus : la console garde ces cas"
 prouver "l'entreprise SkanFact qui se facturerait à elle-même" web/console/src/ecrans/Reglages.tsx \
@@ -35773,8 +35773,8 @@ prouver $'V10FJ la confirmation ne part pas' serveur/console/routes.ts \
   $'maintenant(), false]' \
   $'un essai qui a émis'
 prouver $'V10FJ le cabinet rangé reste dans la liste des cabinets' serveur/console/routes.ts \
-  $'const tous = lireCabinets(await lireJson(t, \'select plateforme.console_cabinets() v\')).filter((c) => !deTest.has(c.id))' \
-  $'const tous = lireCabinets(await lireJson(t, \'select plateforme.console_cabinets() v\'))' \
+  $'const tous = await lignesDesCabinets(t, jour, lireCabinets(await lireJson(t, \'select plateforme.console_cabinets() v\')).filter((c) => !deTest.has(c.id)), connues);' \
+  $'const tous = await lignesDesCabinets(t, jour, lireCabinets(await lireJson(t, \'select plateforme.console_cabinets() v\')), connues);' \
   $'un cabinet de test'
 
 # 1.390.248 — la balance du Cabinet porte la reprise et les à-nouveaux dans ses colonnes d'ouverture (essai A).
@@ -44580,6 +44580,94 @@ prouver $'V124B — la prévision garde dans sa liste une déclaration que le ca
   $'(regle, date) => payeesAilleurs.has(fiscalFilingId(regle, date)), true)' $'null, true)' $'payée par le cabinet, une déclaration quitte la liste comme la courbe ; déposée et pas payée, elle y reste avec ce qu'
 prouver $'V124C — la Trésorerie annonce encore la déclaration payée par le cabinet' modules/socle/moteur/core-2.js \
   $'if (ailleurs === true) payeesAilleurs.add(fiscalFilingId(\'tva\', d));' $'' $'la prévision ne compte plus la déclaration que le cabinet a payée ; les espèces sans caisse se disent'
+prouver $'V124D — seul son propriétaire désigne l\'entreprise SkanFact' base/migrations/0312_editeur_par_un_administrateur.sql \
+  $'m.utilisateur = socle.moi() and m.actif and m.roles && array[\'proprietaire\', \'administrateur\'])' $'m.utilisateur = socle.moi() and m.actif and m.roles && array[\'proprietaire\'])' $'entreprise de son père ; un commercial, non ; la liste dit à qui elle est'
+prouver $'V124E — la liste tait l\'entreprise où je suis administrateur' base/migrations/0312_editeur_par_un_administrateur.sql \
+  $'m.actif and m.roles && array[\'proprietaire\', \'administrateur\'] and not e.essai and e.active)' $'m.actif and m.roles && array[\'proprietaire\'] and not e.essai and e.active)' $'entreprise de son père ; un commercial, non ; la liste dit à qui elle est'
+prouver $'V124F — l\'offre choisie par un essai se facture' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+  $'e.tenue_par is null\n     and not a.offert and a.suspendu_le is null\n     and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)' $'e.tenue_par is null\n     and not a.offert and a.suspendu_le is null' $'une entreprise rangée avec les tests ne se facture plus et ne reçoit plus de relance'
+prouver $'V124G — la période d\'un cabinet d\'essai se facture' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+  $'   where not plateforme.cabinet_offert(x.cabinet, p_jour)\n     and not exists (select 1 from plateforme.cabinet_test t where t.cabinet = x.cabinet)' $'   where not plateforme.cabinet_offert(x.cabinet, p_jour)' $'et ne se facture plus ; remis, ses dossiers reviennent avec lui'
+prouver $'V124H — la fenêtre annonce une facture à un cabinet d\'essai' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+  $'       and not exists (select 1 from plateforme.cabinet_test z where z.cabinet = t.cabinet)\n' $'' $'et ne se facture plus ; remis, ses dossiers reviennent avec lui'
+prouver $'V124I — un essai reçoit encore les relances' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+  $'   where e.active\n     and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)' $'   where e.active' $'une entreprise rangée avec les tests ne se facture plus et ne reçoit plus de relance'
+prouver $'V124J — un cabinet se range sans dire ce que deviennent ses dossiers' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+  $'if v_tenus > 0 and not coalesce(p_avec_dossiers, false) then' $'if false then' $'et ne se facture plus ; remis, ses dossiers reviennent avec lui'
+prouver $'V124K — un vrai client se cache avec le cabinet d\'essai' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+  $'  if v_reste is not null then' $'  if false then' $'un vrai client qui a confié son dossier au cabinet empêche de le ranger ; une facture déjà reçue aussi'
+prouver $'V124L — un cabinet déjà facturé se range avec les tests' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+  $'  if exists (select 1 from plateforme.facture_cabinet f where f.cabinet = p_cabinet) then' $'  if false then' $'un vrai client qui a confié son dossier au cabinet empêche de le ranger ; une facture déjà reçue aussi'
+prouver $'V124M — remis, le cabinet revient sans ses dossiers' base/migrations/0313_un_essai_ne_se_facture_pas.sql \
+  $'    delete from plateforme.organisation_test where entreprise = v_d.id;' $'    perform 1;' $'et ne se facture plus ; remis, ses dossiers reviennent avec lui'
+prouver $'V124N — sans entreprise SkanFact, l\'accueil se tait tant que rien n\'attend' serveur/console/decider.ts \
+  $'      lignes.push([2.4, 0, { sorte: \'designer_editeur\', ouvre: \'reglages\', bloquees }]);' $'      if (bloquees) lignes.push([2.4, 0, { sorte: \'designer_editeur\', ouvre: \'reglages\', bloquees }]);' $'un abonnement payé qui finit dans trente jours (dix pour un mois) sans facture pour la période suivante ; la direction seule'
+prouver $'V124O — le cabinet qui attend l\'entreprise SkanFact ne se compte pas' serveur/console/decider.ts \
+  $' + (argent.cabinetsSansEditeur ?? []).filter((c) => !dits.has(c)).length;' $';' $'un abonnement payé qui finit dans trente jours (dix pour un mois) sans facture pour la période suivante ; la direction seule'
+prouver $'V124P — un cabinet compté deux fois' serveur/console/decider.ts \
+  $'(argent.cabinetsSansEditeur ?? []).filter((c) => !dits.has(c)).length' $'(argent.cabinetsSansEditeur ?? []).length' $'un abonnement payé qui finit dans trente jours (dix pour un mois) sans facture pour la période suivante ; la direction seule'
+prouver $'V124Q — l\'accueil ne lit pas les cabinets qui attendent' serveur/console/routes.ts \
+  $'(nos?.enAttente ?? []).filter((x) => x.sorte === \'cabinet\')' $'(nos?.enAttente ?? []).filter((x) => x.sorte === \'aucun\')' $'accueil la demande et compte le cabinet qui attend ; sa fiche dit la facture de la période qui court, puis celle d'
+prouver $'V124R — la fiche du cabinet annonce la facture de l\'an prochain' base/migrations/0314_fiche_cabinet_facture_due.sql \
+  $'case when v_etat ->> \'etat\' = \'a_facturer\' then coalesce(v_periode, p_jour) else' $'case when false then coalesce(v_periode, p_jour) else' $'accueil la demande et compte le cabinet qui attend ; sa fiche dit la facture de la période qui court, puis celle d'
+prouver $'V124S — rangé avec les tests, un cabinet dit qu\'il ne tient aucun dossier' serveur/console/routes.ts \
+  $'await lesEntreprises(t, jour, null, !!test);' $'await lesEntreprises(t, jour);' $'une organisation rangée avec les tests le dit : depuis quand, par qui, pourquoi'
+prouver $'V124T — la fiche d\'un essai rangé ne le dit pas' serveur/console/routes.ts \
+  $'.find((o) => o.id === id);\n  return r ? { motif: r.motif' $'.find(() => false);\n  return r ? { motif: r.motif' $'une organisation rangée avec les tests le dit : depuis quand, par qui, pourquoi'
+prouver $'V124U — la place compte les fichiers des autres' base/migrations/0315_comptes_de_la_fiche.sql \
+  $'coalesce((select sum(x.taille::bigint) from socle.piece_jointe x where x.entreprise = p_entreprise), 0)' $'coalesce((select sum(x.taille::bigint) from socle.piece_jointe x), 0)' $'la fiche compte ses SMS, sa place, ses documents lus et ses clés de l'
+prouver $'V124V — les SMS du mois dernier dans ceux du mois' base/migrations/0315_comptes_de_la_fiche.sql \
+  $'where s.le >= v_du and s.utilisateur in' $'where s.utilisateur in' $'la fiche compte ses SMS, sa place, ses documents lus et ses clés de l'
+prouver $'V124W — un document que la lecture n\'a pas su lire compte' base/migrations/0315_comptes_de_la_fiche.sql \
+  $' and l.issue = \'lue\'),' $'),' $'la fiche compte ses SMS, sa place, ses documents lus et ses clés de l'
+prouver $'V124X — une clé retirée compte encore' base/migrations/0315_comptes_de_la_fiche.sql \
+  $' and c.revoquee_le is null and c.expire_le > now()),' $' and c.expire_le > now()),' $'la fiche compte ses SMS, sa place, ses documents lus et ses clés de l'
+prouver $'V124Y — une clé finie compte encore' base/migrations/0315_comptes_de_la_fiche.sql \
+  $' and c.revoquee_le is null and c.expire_le > now()),' $' and c.revoquee_le is null),' $'la fiche compte ses SMS, sa place, ses documents lus et ses clés de l'
+prouver $'V124Z — la liste ne nomme plus le cabinet qui tient un dossier' serveur/console/organisations.ts \
+  $'tenuPar: tenue(e) ? tenus.get(e.id) ?? null : null });' $'tenuPar: null });' $'la liste des clients nomme le cabinet qui tient un dossier, et qui y répond'
+prouver $'V125A — la fenêtre choisit une entreprise d\'avance' web/console/src/ecrans/Reglages.tsx \
+  $'  const [entreprise, setEntreprise] = useState(\'\');' $'  const [entreprise, setEntreprise] = useState(d.factures.possibles[0]?.entreprise ?? \'\');' $'entreprise de mon père, et le cabinet d'
+prouver $'V125B — cocher « essai » ne range rien' web/console/src/ecrans/Reglages.tsx \
+  $'enAttente.filter((y) => essais.has(y.id) && !ranges.has(y.id))' $'enAttente.filter(() => false)' $'entreprise de mon père, et le cabinet d'
+prouver $'V125C — sans choix, la fenêtre ne montre pas le champ' web/console/src/ecrans/Reglages.tsx \
+  $'    if (g.sorte === \'editeur\' && !entreprise) { refuser(\'entreprise\', `${K}.g.editeur.a_choisir`); return; }\n' $'' $'entreprise de mon père, et le cabinet d'
+prouver $'V125D — le menu d\'un dossier tenu s\'ouvre vide' web/console/src/ecrans/Clients.tsx \
+  $'  if (tenuPar) {\n    const a = tenuPar.associe;' $'  if (false && tenuPar) {\n    const a = tenuPar.associe;' $'un dossier tenu mène à son cabinet et lui écrit ; une ligne sans aucun geste n'
+prouver $'V125E — une ligne sans aucun geste montre un menu vide' web/console/src/ui.tsx \
+  $'  if (!actions.length) return libelle ? null : <span className="c-cl-sans-menu" aria-hidden="true" />;\n' $'' $'un dossier tenu mène à son cabinet et lui écrit ; une ligne sans aucun geste n'
+prouver $'V125F — « … » sort du cadre au portable' $'web/console/src/console.css|||web/console/src/console.css' \
+  $'  .c-table-clients th { white-space: normal; vertical-align: bottom; }\n|||position: sticky; inset-inline-end: 0; background: var(--c-papier); }' $'|||background: var(--c-papier); }' $'la liste des clients tient dans son cadre, « … » compris, de 1 280 à 1 500 points de large'
+prouver $'V125G — « Gestes » ne propose pas de ranger un essai' web/console/src/ecrans/Fiche.tsx \
+  $'          {essai ? <button type="button" className="c-menu-trait"' $'          {false ? <button type="button" className="c-menu-trait"' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
+prouver $'V125H — l\'entreprise SkanFact se range avec les tests' web/console/src/ecrans/Fiche.tsx \
+  $' && f.factures.editeur?.entreprise !== f.id ? () =>' $' ? () =>' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
+prouver $'V125I — la fiche d\'un cabinet ne propose pas de le ranger' web/console/src/ecrans/Cabinet.tsx \
+  $'          {moi.role === \'direction\' && !c.test && !a?.factures.length ? (' $'          {false ? (' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
+prouver $'V125J — la fiche d\'un cabinet rangé ne dit rien' web/console/src/ecrans/Cabinet.tsx \
+  $'      {c.test ? <NoteEssai cabinet' $'      {false ? <NoteEssai cabinet' $'un essai se range depuis sa fiche, et sa fiche le dit : le cabinet avec ses dossiers'
+prouver $'V125K — la fiche d\'un cabinet tait la facture qui attend' web/console/src/ecrans/Cabinet.tsx \
+  $'a.etat.etat === \'a_facturer\' ? (sansEditeur ?' $'false ? (sansEditeur ?' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
+prouver $'V125L — « Mesure » recommence par ce qu\'elle ne mesure pas' web/console/src/ecrans/Mesure.tsx \
+  $'<details className="c-carte c-me-plus-tard">' $'<details open className="c-carte c-me-plus-tard">' $'les chiffres que la base sait ; la période change les inscriptions ; ce qui ne se mesure pas encore le dit'
+prouver $'V125M — la liste redit « gratuit » d\'un cabinet qui paie ses dossiers' web/console/src/ecrans/Clients.tsx \
+  $'const offre = a && a.payants > 0 ? selon' $'const offre = a && a.payants < 0 ? selon' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
+prouver $'V125N — la liste tait la facture qui attend l\'entreprise SkanFact' web/console/src/ecrans/Clients.tsx \
+  $'dire(a.sansEditeur ? \'console.ecran.clients.cab.attend\' :' $'dire(false ? \'console.ecran.clients.cab.attend\' :' $'accueil commence par elle et y mène ; la fiche du cabinet dit la facture qui attend'
+prouver $'V125O — l\'argent d\'un cabinet d\'essai compte dans ce qui revient' base/migrations/0316_etat_des_cabinets_dans_la_liste.sql \
+  $'where o.type = \'cabinet\' and not exists (select 1 from plateforme.cabinet_test t where t.cabinet = o.id)' $'where o.type = \'cabinet\'' $'accueil la demande et compte le cabinet qui attend ; sa fiche dit la facture de la période qui court, puis celle d'
+prouver $'V125P — la liste oublie le prix des dossiers payants' base/migrations/0316_etat_des_cabinets_dans_la_liste.sql \
+  $'select least(n.payants * (c.v ->> \'prixHt\')::bigint, (c.v ->> \'plafondHt\')::bigint) par_an' $'select (c.v ->> \'plafondHt\')::bigint par_an' $'accueil la demande et compte le cabinet qui attend ; sa fiche dit la facture de la période qui court, puis celle d'
+prouver $'V125Q — une facture de cabinet en retard se range avec les abonnements en cours' serveur/console/cabinets.ts \
+  $'echeance !== null && echeance < jour ? \'en_retard\' : \'actif\'' $'echeance !== null && echeance < jour ? \'actif\' : \'actif\'' $'un cabinet qui paie ses dossiers : sa puce, son échéance et ce qu'
+prouver $'V125R — une facture de cabinet pas encore payée compte dans ce qui rapporte' serveur/console/organisations.ts \
+  $'    if (c.attendu) attendu += m; else { actif += m; abonnements++; }\n  }\n  return' $'    actif += m; abonnements++;\n  }\n  return' $'un cabinet qui paie ses dossiers : sa puce, son échéance et ce qu'
+prouver $'V125S — un cabinet qui paie ne compte pas dans « Ce qui revient chaque année »' serveur/console/echeances.ts \
+  $'  for (const c of desCabinets.values()) {\n    if (c.attendu || !c.parAnHt) continue;' $'  for (const c of desCabinets.values()) {\n    if (c.attendu || c.parAnHt) continue;' $'un cabinet qui paie ses dossiers : sa puce, son échéance et ce qu'
+prouver $'V125T — trier par échéance oublie celle des cabinets' serveur/console/organisations.ts \
+  $'  if (o.cabinet) return echeanceDuCabinet(o.cabinet.abonnement);\n' $'' $'un cabinet qui paie ses dossiers : sa puce, son échéance et ce qu'
+prouver $'V125U — le menu d\'une ligne passe sous la dernière colonne de la suivante' web/console/src/console.css \
+  $'  .c-table-clients .c-cl-ouvrir:has(.c-menu-liste) { z-index: 2; }\n' $'' $'la liste des clients tient dans son cadre, « … » compris, de 1 280 à 1 500 points de large'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

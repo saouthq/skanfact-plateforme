@@ -21,7 +21,9 @@ import { depuisEnMots, etatEnMots, NoterDemande, refDemande, type LigneDemande }
 import { AccesDossier } from './AccesDossier.tsx';
 import { contexteDe, EcrireAuContact, NoterAppel, resultatEnMots, type ResultatAppel } from './Echanges.tsx';
 import { montant } from '../argent.ts';
+import { entier, octets } from '../nombres.ts';
 import { CarteReprise, repriseEnCours, type Reprise } from './Reprise.tsx';
+import { NoteEssai, RangerTest, type Rangee } from './Essai.tsx';
 import { CarteSortie, sortieAttendEnMots, sortieEnCours, type Etape, type Sortie } from './Sortie.tsx';
 import { CarteArriveeClose, FenetreArrivee, type ArriveeClose } from './Arrivee.tsx';
 import { defaiteEnMots } from './Accueil.tsx';
@@ -51,8 +53,12 @@ type Donnees = {
   derniereActivite?: string | null;
   // Ses demandes au support (0095), rangées par la fonction de l'écran Support (C3).
   support: { comptes: { ouvertes: number; aRepondre: number }; ouvertes: LigneDemande[]; closes: LigneDemande[] };
+  // Ses SMS et ses documents lus ce mois-ci, la place de ses fichiers, ses clés de l'API (0315).
+  mesures?: { sms: number; fichiers: number; octets: number; lus: number; cles: number; cleServie: string | null };
+  // Rangée avec les organisations de test (0225) : depuis quand, par qui, pourquoi.
+  test?: Rangee | null;
   // Ses factures d'abonnement (docs/abonnement.md B2–B4), et l'entreprise SkanFact où elles naissent.
-  factures: { lignes: LigneFacture[]; editeur: { entreprise: string; raisonSociale: string; proprietaire: boolean } | null };
+  factures: { lignes: LigneFacture[]; editeur: { entreprise: string; raisonSociale: string; aMoi: boolean } | null };
   // Les contestations de ses factures (0129), toutes : la ligne de chaque facture dit la sienne.
   contestations: Contestation[];
   // Son groupe, les sociétés de la même propriétaire, et la remise de sa prochaine période (0106, docs/abonnement.md C17).
@@ -514,12 +520,12 @@ const factureOuverte = (lignes: Donnees['factures']['lignes']) =>
 type GesteContestation = { sorte: 'noter'; facture: { id: string; numero: string } } | { sorte: 'regulariser'; c: Contestation };
 function SesFactures({ f, role, preparer, contester }: { f: Donnees; role: Role; preparer: () => void; contester: (g: GesteContestation) => void }) {
   const ed = f.factures.editeur;
-  const peut = role === 'direction' && !!ed?.proprietaire && !f.faits.tenuParCabinet && !factureOuverte(f.factures.lignes);
+  const peut = role === 'direction' && !!ed?.aMoi && !f.faits.tenuParCabinet && !factureOuverte(f.factures.lignes);
   const recus = f.evenements.filter((e) => e.nature === 'paye' && e.par === 'exploitation' && typeof e.apres?.montant === 'string');
   const note = f.faits.tenuParCabinet ? phrase('console.ecran.fiche.fa.cabinet')
     : !ed ? phrase('console.ecran.fiche.fa.sans_editeur')
       : role !== 'direction' ? phrase('console.ecran.fiche.fa.direction')
-        : !ed.proprietaire ? phrase('console.ecran.fiche.fa.pas_proprietaire', { editeur: ed.raisonSociale }) : null;
+        : !ed.aMoi ? phrase('console.ecran.fiche.fa.pas_a_moi', { editeur: ed.raisonSociale }) : null;
   return (
     <section className="c-carte c-liste-carte c-fiche-factures" aria-labelledby="fiche-factures">
       <div className="c-carte-tete">
@@ -556,7 +562,7 @@ function SesFactures({ f, role, preparer, contester }: { f: Donnees; role: Role;
                     {x.payeeLe ? <span className="c-sous c-bloc">{dire('console.ecran.fiche.fa.payee_le', { quand: quand(x.payeeLe, f.aujourdhui) })}</span> : null}
                     {/* Sa contestation (0129) : en cours, en orange et en mots ; la dernière régularisée, en gris. */}
                     {(() => { const c = contestationDe(f.contestations, x.id); return c ? <span className={`c-sous c-bloc${c.close && !aNoter(c) ? '' : ' c-ct-en-cours'}`}>{maj(contestationEnMots(c))}</span> : null; })()}</td>
-                  <td className="c-droite"><span className="c-boutons-ligne">{x.etat !== 'supprimee' && ed?.proprietaire
+                  <td className="c-droite"><span className="c-boutons-ligne">{x.etat !== 'supprimee' && ed?.aMoi
                     ? <Lien petit ailleurs href={x.ecran}>{titre(x.etat === 'a_emettre' ? 'console.ecran.fiche.fa.emettre' : 'console.ecran.fiche.fa.ouvrir')}</Lien> : null}
                     {(() => {
                       // Une facture émise se conteste ; une contestation en cours se régularise (le support : la dire retirée).
@@ -863,7 +869,7 @@ export const nomDuGeste = (g: Geste, etat: Etat) => titre(`console.ecran.geste.$
 export const libelleDuGeste = (g: Geste, etat: Etat) => `${nomDuGeste(g, etat)}…`;
 // `reserve` : ce que ce rôle ne fait pas ici, sous le dernier choix (comme le menu d'une ligne de la liste).
 // `appel` : noter un appel, le même choix que dans le menu « … » de la liste (issue 5, CONSOLE-10), avant ce qui détruit.
-function MenuGestes({ gestes, etat, choisir, raison, reserve, appel, offert }: { gestes: Geste[]; etat: Etat; choisir: (g: Geste) => void; raison: string | null; reserve: string | null; appel?: (() => void) | undefined; offert: boolean }) {
+function MenuGestes({ gestes, etat, choisir, raison, reserve, appel, offert, essai }: { gestes: Geste[]; etat: Etat; choisir: (g: Geste) => void; raison: string | null; reserve: string | null; appel?: (() => void) | undefined; offert: boolean; essai?: (() => void) | undefined }) {
   const [ouvert, setOuvert] = useState(false);
   const zone = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -903,6 +909,8 @@ function MenuGestes({ gestes, etat, choisir, raison, reserve, appel, offert }: {
             <button key={g} type="button" className={['c-menu-danger', i === 0 && (appel || gestes.some((x) => !DETRUIT.has(x))) ? 'c-menu-trait' : ''].filter(Boolean).join(' ')}
               onClick={() => { setOuvert(false); zone.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }); choisir(g); }}>{libelleDuGeste(g, etat)}</button>
           ))}
+          {/* Le même choix que dans le menu d'une ligne de la liste : une entreprise créée pour essayer se range, d'ici aussi. */}
+          {essai ? <button type="button" className="c-menu-trait" onClick={() => { setOuvert(false); zone.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }); essai(); }}>{titre('console.ecran.clients.m.test')}</button> : null}
           {gestes.length && reserve ? <p className="c-menu-note">{reserve}</p> : null}
         </div>
       ) : null}
@@ -932,9 +940,10 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   const [appel, setAppel] = useState(false);
   const [ecrireA, setEcrireA] = useState(false);
   const [contestation, setContestation] = useState<GesteContestation | null>(null);
+  const [essai, setEssai] = useState<{ remettre: boolean } | null>(null);
   // La fiche envoie émettre sa facture dans l'application de SkanFact, dans un autre onglet : en revenant, elle dit ce
   // qui a bougé (émise, réglée, l'abonnement qui suit). Jamais sous une fenêtre ouverte : on ne relit pas sous les doigts.
-  useRelireQuandOnRegarde(relire, { attendre: () => geste !== null || noter || facture || gesteGroupe !== null || appel || ecrireA || contestation !== null });
+  useRelireQuandOnRegarde(relire, { attendre: () => geste !== null || noter || facture || gesteGroupe !== null || appel || ecrireA || contestation !== null || essai !== null });
   if (l.etat === 'lecture') return <p className="c-attente">{titre('console.ecran.lecture')}</p>;
   if (l.etat === 'panne') {
     return (
@@ -992,7 +1001,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
   // propriétaire d'un essai qui n'a pas servi. Le premier est vert : c'est l'étape suivante.
   // Quand nos factures naissent dans l'entreprise SkanFact (14b), l'étape suivante d'une échéance passée est SA facture :
   // l'émettre si elle attend, l'ouvrir si elle est due, la préparer sinon. Noter un paiement reste dans « Gestes ».
-  const facturer = moi.role === 'direction' && !!f.factures.editeur?.proprietaire && !f.faits.tenuParCabinet;
+  const facturer = moi.role === 'direction' && !!f.factures.editeur?.aMoi && !f.faits.tenuParCabinet;
   const ouverte = factureOuverte(f.factures.lignes);
   const reponse = (a: Attente): { texte: string; geste?: Geste; href?: string; ailleurs?: boolean; faire?: () => void } | null => {
     if (a.sorte === 'support') return { texte: titre('console.ecran.decider.repondre'), href: `#/support?demande=${a.demande.id}` };
@@ -1029,9 +1038,12 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
         </div>
         <div className="c-entete-actions">
           {f.membres.length ? <Bouton onClick={() => setEcrireA(true)}>{titre('console.ecran.fiche.ecrire_court')}</Bouton> : null}
-          <MenuGestes gestes={f.gestes} etat={f.etat} offert={f.faits.offert} choisir={setGeste} raison={raisonSansGeste} reserve={f.faits.tenuParCabinet ? null : reserve} appel={f.faits.tenuParCabinet ? undefined : () => setAppel(true)} />
+          <MenuGestes gestes={f.gestes} etat={f.etat} offert={f.faits.offert} choisir={setGeste} raison={raisonSansGeste} reserve={f.faits.tenuParCabinet ? null : reserve} appel={f.faits.tenuParCabinet ? undefined : () => setAppel(true)}
+            essai={moi.role === 'direction' && !f.test && !f.faits.tenuParCabinet && f.factures.editeur?.entreprise !== f.id ? () => setEssai({ remettre: false }) : undefined} />
         </div>
       </header>
+      {f.test ? <NoteEssai test={f.test} remettre={moi.role === 'direction' && !f.faits.tenuParCabinet ? () => setEssai({ remettre: true }) : null} /> : null}
+      {essai ? <RangerTest client={{ id: f.id, nom: f.raisonSociale, pieces: emises.reduce((s, x) => s + x.n, 0) }} remettre={essai.remettre} fermer={() => setEssai(null)} fait={() => { setEssai(null); relire(); }} /> : null}
 
       {f.attend.length ? (
         <section className="c-carte c-fiche-attend" aria-labelledby="fiche-attend">
@@ -1109,14 +1121,17 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
                 <h2 id="fiche-comptes">{titre('console.ecran.fiche.comptes')}</h2>
                 <span className="c-carte-coin">{dire('console.ecran.fiche.comptes_sous_jour', { mois: moisEnMots(f.aujourdhui.slice(0, 7), false), jour: Number(f.aujourdhui.slice(8, 10)) })}</span>
               </div>
-              {/* Huit comptes (la maquette) : ceux que la console mesure, et ceux qu'elle ne mesure pas encore, dits tels (C2). */}
+              {/* Huit comptes (la maquette), tous mesurés depuis la 1.390.471 (0315) ; un serveur d'avant ne les envoie pas : la case le dit (C2). */}
               <div className="c-chiffres c-fiche-chiffres c-fiche-chiffres-8">
                 {([
                   ['emises', String(f.enPlus?.piecesMois ?? 0), neeCeMois ? dire('console.ecran.fiche.c.emises_depuis', { le: jourCourt(f.creeLe) }) : emisesAvant ? dire('console.ecran.fiche.c.emises_avant', { n: emisesAvant, mois: moisEnMots(moisAvant, false) }) : dire('console.ecran.fiche.c.emises_rien_avant', { mois: moisEnMots(moisAvant, false) })],
                   ['membres', String(f.membres.length), dire('console.ecran.fiche.c.membres_sous')],
                   ['salaries', String(f.comptes.salaries), dire('console.ecran.fiche.c.salaries_sous')],
                   ['caisses_etab', `${f.comptes.caisses} · ${f.comptes.etablissements}`, dire('console.ecran.fiche.c.caisses_etab_sous')],
-                  ['sms', null, null], ['place', null, null], ['documents', null, null], ['api', null, null],
+                  ['sms', f.mesures ? entier(f.mesures.sms) : null, dire('console.ecran.fiche.c.sms_sous')],
+                  ['place', f.mesures ? (f.mesures.octets ? octets(f.mesures.octets) : '0') : null, f.mesures ? selon(f.mesures.fichiers, 'console.ecran.fiche.c.place_sous') : null],
+                  ['documents', f.mesures ? entier(f.mesures.lus) : null, dire('console.ecran.fiche.c.documents_sous')],
+                  ['api', f.mesures ? entier(f.mesures.cles) : null, !f.mesures?.cles ? dire('console.ecran.fiche.c.api_aucune') : f.mesures.cleServie ? dire('console.ecran.fiche.c.api_servie', { quand: quand(f.mesures.cleServie, f.aujourdhui) }) : dire('console.ecran.fiche.c.api_jamais')],
                 ] as const).map(([k, v, sous]) => (
                   <div key={k} className="c-chiffre"><span>{titre(`console.ecran.fiche.c.${k}`)}</span>
                     {v === null ? <><b className="c-cl-rien">—</b><small>{dire('console.ecran.fiche.c.non_mesure')}</small></> : <><b>{v}</b>{sous ? <small>{sous}</small> : null}</>}</div>

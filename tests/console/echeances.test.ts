@@ -118,9 +118,9 @@ describe('les échéances des abonnements', () => {
 
   it('ce qui revient chaque année : les actifs qui se renouvellent, le mensuel compté douze fois, sans les résiliés', () => {
     // D : 39,000 × 12 = 468,000 ; E : 690,000. F est résilié.
-    expect(annuel(lignes, R)).toEqual({ montantHt: '1158.000', abonnements: 2, mensuels: 1, resilies: 1, sansPrix: 0 });
+    expect(annuel(lignes, R)).toEqual({ montantHt: '1158.000', abonnements: 2, mensuels: 1, resilies: 1, sansPrix: 0, cabinets: 0 });
     // Sans le prix du Complet à l'année, E se compte à part, il ne vaut pas zéro en silence.
-    expect(annuel(lignes, auPrix(liste, JOUR, lirePrix(PRIX.filter((p) => !(p.offre === 'complet' && p.periodicite === 'annuel')))))).toEqual({ montantHt: '468.000', abonnements: 1, mensuels: 1, resilies: 1, sansPrix: 1 });
+    expect(annuel(lignes, auPrix(liste, JOUR, lirePrix(PRIX.filter((p) => !(p.offre === 'complet' && p.periodicite === 'annuel')))))).toEqual({ montantHt: '468.000', abonnements: 1, mensuels: 1, resilies: 1, sansPrix: 1, cabinets: 0 });
   });
 
   it('la remise de la prochaine période (0106) : déduite du montant et du revenu annuel, et dite ; jamais pour qui n\'a pas de montant', () => {
@@ -133,7 +133,7 @@ describe('les échéances des abonnements', () => {
     expect([ligne(D), ligne(E), ligne(H), ligne(A)].map((l) => [l?.montantHt, l?.remise])).toEqual([
       ['32.370', { nature: 'groupe', taux: 17 }], ['586.500', { nature: 'cabinet', taux: 15 }], ['390.000', null], [null, null]]);
     // Chaque année : 32,370 × 12 + 586,500 = 974,940.
-    expect(annuel(avec, RR)).toEqual({ montantHt: '974.940', abonnements: 2, mensuels: 1, resilies: 1, sansPrix: 0 });
+    expect(annuel(avec, RR)).toEqual({ montantHt: '974.940', abonnements: 2, mensuels: 1, resilies: 1, sansPrix: 0, cabinets: 0 });
   });
 
   it('une relance ne compte que pour l\'échéance d\'aujourd\'hui ; ni une résiliation, ni une suspension ne se relancent', () => {

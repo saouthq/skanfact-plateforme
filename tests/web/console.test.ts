@@ -473,7 +473,9 @@ describe('la console de l\'équipe, à la souris', () => {
     await cliquer(carte.getByRole('button', { name: /^Désigner l.entreprise SkanFact/ }));
     const fenetre = p.getByRole('dialog');
     await expect.poll(() => fenetre.count()).toBe(1);
-    expect(await fenetre.locator('select').first().inputValue()).toBe(editeur);
+    // (1.390.471) Rien n'est choisi d'avance : la présélection avait failli désigner une entreprise d'essai.
+    expect(await fenetre.locator('select').first().inputValue()).toBe('');
+    await fenetre.locator('select').first().selectOption(editeur);
     await fenetre.getByLabel('Motif', { exact: true }).fill('Nos factures naissent ici');
     await cliquer(fenetre.locator('.c-dialogue-pied .c-btn-principal'));
     await expect.poll(() => fenetre.count(), { timeout: 10_000 }).toBe(0);

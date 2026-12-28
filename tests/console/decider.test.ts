@@ -180,8 +180,14 @@ describe('« À décider » : le renouvellement à facturer (1.83.0)', () => {
     // (1.383.9, issue 5, CONSOLE-13) sans entreprise SkanFact désignée, aucune de ces factures ne peut se préparer : les
     // deux lignes cèdent la place à UNE, qui les compte et mène aux Réglages.
     expect(aDecider(liste, veilleOk, JOUR, 'direction', [], MAINTENANT, { ...argent, sansEditeur: true })).toEqual([{ sorte: 'designer_editeur', ouvre: 'reglages', bloquees: 2 }]);
-    // Désignée ou non, rien à facturer : aucune ligne ne se fabrique.
-    expect(aDecider([], veilleOk, JOUR, 'direction', [], MAINTENANT, { ...argent, sansEditeur: true })).toEqual([]);
+    // (1.390.471) Rien n'attend encore : la ligne se dit quand même, à zéro — c'est la première chose à faire, et l'accueil disait « Rien ne demande de
+    // décision ». Désignée, rien à facturer : aucune ligne ne se fabrique.
+    expect(aDecider([], veilleOk, JOUR, 'direction', [], MAINTENANT, { ...argent, sansEditeur: true })).toEqual([{ sorte: 'designer_editeur', ouvre: 'reglages', bloquees: 0 }]);
+    expect(aDecider([], veilleOk, JOUR, 'direction', [], MAINTENANT, argent)).toEqual([]);
+    expect(aDecider([], veilleOk, JOUR, 'support', [], MAINTENANT, { ...argent, sansEditeur: true })).toEqual([]);
+    // Un cabinet dont la facture attend l'entreprise SkanFact se compte, une seule fois quand sa ligne le dit déjà.
+    const cabinets = [{ cabinet: { id: 'c1', nom: 'Fiduciaire' }, debut: JOUR, le: '2026-10-13T07:00:00Z', motif: 'il manque quelque chose' }];
+    expect(aDecider(liste, veilleOk, JOUR, 'direction', [], MAINTENANT, { ...argent, sansEditeur: true, cabinets, cabinetsSansEditeur: ['c1', 'c2'] })).toEqual([{ sorte: 'designer_editeur', ouvre: 'reglages', bloquees: 4 }]);
     // Une offre choisie dans l'application (1.84.0) tient lieu de « à facturer » : une seule ligne, la sienne.
     const choisie = { ...argent, choisies: [{ entreprise: qui(annuel), offre: 'essentiel' as const, periodicite: 'mensuel' as const, le: '2026-10-13T07:00:00Z', par: 'Proprio' }] };
     expect(aDecider(liste, veilleOk, JOUR, 'direction', [], MAINTENANT, choisie).filter((l) => 'entreprise' in l && l.entreprise.id === annuel.id).map((l) => l.sorte)).toEqual(['offre_choisie']);

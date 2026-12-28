@@ -2018,3 +2018,29 @@ Corrigé dans la version :
 Expliqué, sans changement : l'accueil compte 13 inscriptions « ces 7 derniers jours » (une ligne par organisation), la
 Mesure 11 « cette semaine » (depuis lundi, les seules entreprises) : deux questions, chacune nommée. Laissé pour plus tard :
 des suggestions sous la recherche de l'accueil pendant la frappe (Entrée ouvre déjà les Clients filtrés).
+
+## 1.390.471 — la console au tout début (Skander, 28/12/2026)
+
+*« C'est mon père qui a créé l'entreprise, c'est lui le propriétaire, donc je ne peux pas l'associer à la console. Et en plus la console est pleine de
+bugs et de trucs qui manquent. »* La console se regardait jusqu'ici sur une base d'essai bien remplie ; elle a été relue sur une base qui ressemble à la
+vraie : peu de clients, deux cabinets de test, rien de désigné. Ce que ça a montré, et la règle qui reste :
+
+- **L'accueil dit d'abord ce qui manque pour marcher.** Sans entreprise SkanFact désignée, « À décider » porte toujours sa ligne (« Désigner l'entreprise
+  SkanFact, pour pouvoir facturer »), qu'une facture attende ou non ; elle compte aussi les cabinets que le facturier n'a jamais essayés
+  (`factures_en_attente_d_editeur`). Avant, l'accueil disait « Rien ne demande de décision ».
+- **La fiche d'un cabinet dit la facture qui attend**, pas celle de l'an prochain (base 0314, la règle de `mon_abonnement_cabinet`, 0246).
+- **La liste des clients dit ce que chaque cabinet paie** (base 0316, `console_etats_cabinets` : les fonctions de sa fiche) : ses dossiers payants, où en
+  est sa facture, son échéance, son montant par an. Elle disait « Cabinet, gratuit » de tous, pendant que « Nos factures » annonçait une facture à l'un
+  d'eux. Sa puce est celle du filtre (une facture à régler : en cours, puis en grâce une fois son échéance passée). Un cabinet qui a payé compte dans la
+  somme de la liste et dans « Ce qui revient chaque année », au même montant ; un cabinet d'essai, jamais. *Reste au lot « Argent » de la refonte : les
+  cabinets dans la page Abonnements elle-même et dans les prévisions.*
+- **Un essai se range de partout** : la liste, « Gestes » sur la fiche d'un client, une carte au bas de celle d'un cabinet (`ecrans/Essai.tsx`, une seule
+  fenêtre). Rangé, sa fiche le dit en tête et propose de le remettre ; celle d'un cabinet garde ses dossiers, rangés avec lui.
+- **Un dossier tenu n'a jamais un menu vide** : « Ouvrir le cabinet qui le tient », « Écrire à son cabinet… ». Une ligne sans aucun geste n'a pas de « … ».
+- **« Les comptes » d'un client sont tous mesurés** (base 0315) : SMS, place des fichiers, documents lus, clés de l'API ; des nombres, jamais ce qu'ils
+  comptent. « Mesure » ne met plus en haut ce qu'elle ne mesure pas : une carte repliée, en bas, avec la liste à décider.
+- **La liste des clients tient dans son cadre** de 1 280 à 1 500 points de large ; sa dernière colonne reste au bord.
+- Les panneaux sombres n'ont plus les lignes de registre qui barraient les mots, et aucune phrase ne renvoie à un fichier du dépôt.
+
+Tests : `tests/console/essais-sans-facture-1390-471.test.ts`, `tests/web/console-designer-1390-471.test.ts`, `decider.test.ts`, `console-mesure.test.ts` ;
+preuves V124D et suivantes. La refonte (sept entrées, l'accueil par le travail, la fiche en une page) suit, par lots.

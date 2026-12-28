@@ -255,8 +255,10 @@ export function lireChoisies(brut: unknown): NonNullable<Argent['choisies']>[num
 // et premier jour de leur période (une facture payée a déjà poussé la période payée).
 export type Argent = { defaites: readonly Defaite[]; aEmettre: readonly AEmettre[]; trop: readonly Trop[]; contestees?: readonly Contestation[]; sorties?: readonly Sortie[];
   facturees?: readonly { entreprise: string; debut: string }[];
-  // `sansEditeur` (1.383.9) : l'entreprise SkanFact n'est pas désignée — rien ne se facture tant qu'elle manque.
+  // `sansEditeur` (1.383.9) : l'entreprise SkanFact n'est pas désignée — rien ne se facture tant qu'elle manque. `cabinetsSansEditeur` (1.390.471) : les
+  // cabinets dont la facture l'attend (plateforme.factures_en_attente_d_editeur) ; le facturier ne les a jamais essayés, aucune ligne ne les disait.
   sansEditeur?: boolean;
+  cabinetsSansEditeur?: readonly string[];
   // `choisies` (1.84.0) : les offres choisies dans l'application qui attendent leur facture.
   choisies?: readonly { entreprise: { id: string; nom: string }; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel'; le: string; par: string | null; refus?: string | null }[];
   // `cabinets` (lot 3, 0172) : les périodes de cabinet qui ne se sont pas facturées seules, et pourquoi.
@@ -361,11 +363,11 @@ export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role
     // régler cèdent la place à UNE ligne qui dit quoi faire d'abord (issue 5, CONSOLE-13).
     if (argent.sansEditeur) {
       const BLOQUEES = new Set(['a_facturer', 'offre_choisie', 'facture_cabinet']);
-      const bloquees = lignes.filter(([, , l]) => BLOQUEES.has(l.sorte)).length;
-      if (bloquees) {
-        for (let i = lignes.length - 1; i >= 0; i--) if (BLOQUEES.has((lignes[i] as [number, number, Ligne])[2].sorte)) lignes.splice(i, 1);
-        lignes.push([2.4, 0, { sorte: 'designer_editeur', ouvre: 'reglages', bloquees }]);
-      }
+      const dits = new Set((argent.cabinets ?? []).map((c) => c.cabinet.id));
+      const bloquees = lignes.filter(([, , l]) => BLOQUEES.has(l.sorte)).length + (argent.cabinetsSansEditeur ?? []).filter((c) => !dits.has(c)).length;
+      for (let i = lignes.length - 1; i >= 0; i--) if (BLOQUEES.has((lignes[i] as [number, number, Ligne])[2].sorte)) lignes.splice(i, 1);
+      // (1.390.471) Même quand rien n'attend encore : c'est la première chose à faire, et l'accueil disait « Rien ne demande de décision ».
+      lignes.push([2.4, 0, { sorte: 'designer_editeur', ouvre: 'reglages', bloquees }]);
     }
   }
   if (service && veille.etat === 'silencieuse') lignes.push([0, 0, { sorte: 'veille_silencieuse', ouvre: 'service', derniere: veille.derniere }]);

@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { REGLES_DE_DEPART } from '../regles-de-depart.ts';
 import { avecEnPlus, avecVenues, cabinetDe, comptesDesVues, dansLaVue, dansLesFiltres, duType, echeanceDe, ligneClient, ligneExport, lireEnPlus, lireFiltres, optionsDesFiltres, parAn, parAnDeLaSelection, trier, VUES_CLIENTS } from '../../serveur/console/clients.ts';
 import { gestesDeLaListe } from '../../serveur/console/routes.ts';
-import { categorieOrg, chercherOrg, lireFiltresOrg, optionsDesFiltresOrg, orgDansLaVue, orgDansLesFiltres, organisations, parAnDeLaLigne, SANS_CABINET, trierOrg,
+import { lireEtatsCabinets } from '../../serveur/console/cabinets.ts';
+import { categorieOrg, chercherOrg, lireFiltresOrg, optionsDesFiltresOrg, orgDansLaVue, orgDansLesFiltres, organisations, parAnDeLaLigne, parAnDesLignes, SANS_CABINET, trierOrg,
   usageDeLaLigne, vuDeLaLigne, type Organisation } from '../../serveur/console/organisations.ts';
 import { lireEntreprises, rangerParUrgence } from '../../serveur/console/decider.ts';
 import { annuel, lignesEcheances, lireExtras, lirePrix, lireRemisesEcheances } from '../../serveur/console/echeances.ts';
@@ -304,7 +305,7 @@ describe('Clients : une ligne par organisation (0110)', () => {
     [nom('K').id, { numero: 'E-0011', ville: null }], [nom('A').id, { numero: 'E-0001', ville: 'Sousse' }]]);
   const groupes = new Map([['g1', { numero: 'G-0001', nom: 'Groupe Essai', membres: [nom('B').id, nom('G').id, nom('K').id] }]]);
   const cabinet = { id: 'c1', nom: 'Cabinet Ennour', creeLe: '2026-01-01', associes: [{ nom: 'Sonia Associée', email: 'sonia@cabinet.tn' }], collaborateurs: 3,
-    comptes: { client: 2, tenu: 1, en_attente: 0 }, derniereActivite: '2026-10-12T10:00:00Z' };
+    comptes: { client: 2, tenu: 1, en_attente: 0 }, derniereActivite: '2026-10-12T10:00:00Z', abonnement: null };
   const lignes = organisations(LISTE, JOUR, identites, groupes, [cabinet], new Map([['c1', 'C-0001']]));
   const ligne = (id: string) => lignes.find((o) => o.id === id);
 
@@ -324,6 +325,28 @@ describe('Clients : une ligne par organisation (0110)', () => {
     const ordre = trierOrg(lignes, 'urgence', R, JOUR);
     expect(ordre.findIndex((o) => o.id === 'g1')).toBeLessThan(ordre.findIndex((o) => o.id === nom('A').id));
     expect(ordre.at(-1)?.id).toBe('c1');
+  });
+
+  it('un cabinet qui paie ses dossiers : sa puce, son échéance et ce qu\'il rapporte, comme un client ; un essai, un gratuit ou une suspension ne rapportent rien', () => {
+    // 1.390.471 : ce que la base rend de chaque cabinet (0316) ; quatre dossiers payants à 60 dinars.
+    const etats = lireEtatsCabinets({
+      doit: { etat: 'a_payer', echeance: '2026-10-20', payants: 4, parAnHt: '240000' }, tarde: { etat: 'a_payer', echeance: '2026-10-01', payants: 1, parAnHt: '60000' },
+      paye: { etat: 'actif', jusquAu: '2027-02-28', payants: 4, parAnHt: '240000' }, attend: { etat: 'a_facturer', payants: 2, parAnHt: '120000', sansEditeur: true },
+      ferme: { etat: 'lecture_seule', depuis: '2026-09-01', raison: 'suspendu', payants: 1, parAnHt: '60000' }, rien: { etat: 'gratuit', offert: true, payants: 0, parAnHt: null },
+      inconnu: { etat: 'autre' } }, '2026-10-13');
+    expect([...etats].map(([id, a]) => [id, a.categorie, a.payants, a.parAnHt, a.attendu])).toEqual([['doit', 'actif', 4, '240.000', true], ['tarde', 'en_retard', 1, '60.000', true],
+      ['paye', 'actif', 4, '240.000', false], ['attend', 'hors', 2, '120.000', true], ['ferme', 'lecture_seule', 1, '60.000', true], ['rien', 'hors', 0, null, true]]);
+    expect([etats.get('attend')?.sansEditeur, etats.get('ferme')?.suspendu, etats.get('rien')?.offert]).toEqual([true, true, true]);
+    const cabinets = organisations([], JOUR, identites, new Map(), [...etats].map(([id, a]) => ({ ...cabinet, id, nom: id, abonnement: a })), new Map());
+    const de = (id: string) => cabinets.find((o) => o.id === id) as Organisation;
+    expect(cabinets.map((o) => [o.id, categorieOrg(o)])).toEqual([...etats].map(([id, a]) => [id, a.categorie]));
+    // Ce qui est payé fait la somme de la sélection ; ce qui est attendu se dit sur la ligne ; une suspension n'attend rien.
+    expect(['doit', 'paye', 'ferme', 'rien'].map((id) => parAnDeLaLigne(de(id), R))).toEqual([{ actif: 0n, attendu: 240_000n }, { actif: 240_000n, attendu: 0n }, { actif: 0n, attendu: 0n }, { actif: 0n, attendu: 0n }]);
+    expect(parAnDesLignes(cabinets, R)).toEqual({ montantHt: '240.000', abonnements: 1 });
+    // Rangés par échéance : celle de la facture à régler, celle de l'abonnement payé, puis ceux qui n'en ont pas.
+    expect(trierOrg(cabinets, 'echeance', R, JOUR).map((o) => o.id).slice(0, 3)).toEqual(['tarde', 'doit', 'paye']);
+    // « Ce qui revient chaque année » compte le même argent.
+    expect(annuel([], R, etats)).toEqual({ montantHt: '240.000', abonnements: 1, mensuels: 0, resilies: 0, sansPrix: 0, cabinets: 1 });
   });
 
   it('une vue garde une ligne quand une de ses sociétés y est ; les filtres et leurs comptes portent sur des lignes (C3)', () => {

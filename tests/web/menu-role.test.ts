@@ -167,7 +167,7 @@ describe('le menu selon le rôle, à la souris', () => {
     // son rôle ne lui montre pas (brique 111).
     const aFaire = net(await l.locator('#todo-list').innerText());
     expect(aFaire).toContain('1 échéance fiscale sous 15 jours');
-    expect(aFaire).toContain('Déclaration CNSS trimestrielle le 15/10/2026');
+    expect(aFaire).toContain('CNSS du 3e trimestre le 15/10/2026');
     expect(await l.getByRole('button', { name: 'Voir les déclarations', exact: true }).count()).toBe(0);
     expect(await l.getByRole('button', { name: 'Voir les bulletins', exact: true }).count()).toBe(1);
     await l.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'menu-role-3-accueil-paie.png') });
@@ -180,7 +180,7 @@ describe('le menu selon le rôle, à la souris', () => {
     const l2 = await ouvrir(leila.jeton, '#/dashboard', '2026-10-14T09:00:00');
     await expect.poll(() => l2.locator('#todo-list').count(), { timeout: 10_000 }).toBe(1);
     const aFaire2 = net(await l2.locator('#todo-list').innerText());
-    expect(aFaire2).toContain('Déclaration CNSS trimestrielle');
+    expect(aFaire2).toContain('CNSS du 3e trimestre');
     expect(aFaire2).toContain('1 échéance fiscale sous 15 jours');
     expect(aFaire2).not.toMatch(/TVA/);
     await l2.context().close();

@@ -150,12 +150,18 @@ de l'entreprise SkanFact, émises par le même moteur ; la console ne les refait
 au prestataire), `01` § 18.*
 
 **B1. L'entreprise SkanFact.** SkanFact est une entreprise de sa propre plateforme. La direction la désigne une fois,
-dans la console (Réglages › « Nos factures »), et seulement une entreprise dont elle est **propriétaire** (le compte de
-la console est celui de l'application) : nos factures naissent dans SON dossier, avec son moteur, sa numérotation, sa
+dans la console (Réglages › « Nos factures »), et seulement une entreprise dont elle est **propriétaire ou administrateur** (le compte de
+la console est celui de l'application ; depuis la 1.390.471, base 0312 : l'entreprise est souvent créée par quelqu'un d'autre, un associé, un parent) : nos factures naissent dans SON dossier, avec son moteur, sa numérotation, sa
 TVA (son régime et son taux, jamais un taux écrit dans le code), sa facture électronique et sa comptabilité. Tant
 qu'elle n'est pas désignée, rien ne se facture, et la console le dit au lieu d'un bouton qui ne mène nulle part.
 Désignée, son propre abonnement passe « offert » (elle ne se facture pas à elle-même ; l'événement le dit). Une fois une
 facture préparée, l'entreprise SkanFact ne se change plus (ses factures y vivent).
+
+*(1.390.471)* La fenêtre ne choisit rien d'avance (elle présélectionnait la seule entreprise du compte, une entreprise d'essai), dit à qui est
+l'entreprise et quel compte faire inviter si elle n'est pas dans la liste, et nomme **ceux qui recevront une facture tout de suite** : on coche ceux qui
+sont des essais, ils se rangent avec les organisations de test et ne reçoivent rien. **Un essai ne se facture jamais** (base 0313) : ni le choix d'offre
+d'une entreprise rangée, ni la période d'un cabinet rangé, ni une relance ; le rangement ne sortait un essai que des listes. Un cabinet se range avec les
+dossiers qu'il tient, sauf si un vrai client lui a confié le sien, ou s'il a déjà reçu une facture d'abonnement.
 
 **B2. La facture d'une période.** Depuis la fiche d'un client de la console, « Préparer la facture… » (la direction) :
 l'offre et la périodicité, la période (la même règle que « Noter un paiement » : la suite de l'échéance, ou aujourd'hui

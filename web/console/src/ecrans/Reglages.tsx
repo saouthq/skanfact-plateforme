@@ -70,18 +70,20 @@ type Allumee = { entreprise: string; numero: string | null; nom: string; le: str
 type EtatNouveaute = { code: string; nom: string; quoi: string; ouverte: { le: string; par: string; motif: string } | null; allumees: Allumee[] };
 // Nos factures (docs/abonnement.md B1) : l'entreprise de la plateforme où elles naissent, et celles que je pourrais désigner.
 // `sansRib` (0240, CONS3-1) : sa fiche n'a pas de RIB — une facture qui part seule ne part pas sans lui.
-type Possible = { entreprise: string; raisonSociale: string; matricule: string | null; sansRib?: boolean };
+// `role`, `proprietaire` (0312) : ce que j'y suis, et à qui elle est (un administrateur la désigne aussi).
+type Possible = { entreprise: string; raisonSociale: string; matricule: string | null; sansRib?: boolean; role?: 'proprietaire' | 'administrateur'; proprietaire?: string | null };
 // `enAttente` (0241, CONS3-4) : ce que le facturier ferait partir dans la minute si une entreprise SkanFact était désignée.
-type EnAttente = { sorte: 'client'; id: string; nom: string; offre: string; periodicite: string } | { sorte: 'cabinet'; id: string; nom: string };
+type EnAttente = { sorte: 'client'; id: string; nom: string; offre: string; periodicite: string } | { sorte: 'cabinet'; id: string; nom: string; tenus?: number };
 type NosFactures = {
-  editeur: (Possible & { poseLe: string; posePar: string | null; proprietaire: boolean; factures: number }) | null;
-  possibles: Possible[];
+  editeur: { entreprise: string; raisonSociale: string; matricule: string | null; sansRib?: boolean; poseLe: string; posePar: string | null; aMoi: boolean; factures: number } | null;
+  possibles: Possible[]; monAdresse?: string | null;
   enAttente?: EnAttente[];
 };
 // Ce qui partira dans la minute une fois `entreprise` désignée : elle ne se facture pas à elle-même (son abonnement
 // passe offert). Trois noms au plus, les autres se comptent ; sans RIB à sa fiche, elles attendront (CONS3-1).
+const quiPart = (liste: EnAttente[], entreprise: string | undefined) => liste.filter((x) => !(x.sorte === 'client' && x.id === entreprise));
 const partiront = (liste: EnAttente[], entreprise: string | undefined, sansRib: boolean) => {
-  const vont = liste.filter((x) => !(x.sorte === 'client' && x.id === entreprise));
+  const vont = quiPart(liste, entreprise);
   const nom = (x: EnAttente) => x.sorte === 'client'
     ? titre(`${K}.g.editeur.p4_client`, { nom: x.nom, offre: dire(`${K}.p.offre.${x.offre}`), periode: dire(`${K}.p.periode.${x.periodicite}`) })
     : titre(`${K}.g.editeur.p4_cabinet`, { nom: x.nom });
@@ -670,14 +672,14 @@ function NosFacturesCarte({ f, aujourdhui, geste, peut }: { f: NosFactures; aujo
             <Puce ton="actif">{selon(e.factures, `${K}.nf.preparees`)}</Puce>
           </div>
           <p className="c-sous">{phrase(`${K}.nf.offert`)}</p>
-          {e.proprietaire ? null : <Alerte ton="info" icone="cadenas"><span>{phrase(`${K}.nf.pas_proprietaire`)}</span></Alerte>}
+          {e.aMoi ? null : <Alerte ton="info" icone="cadenas"><span>{phrase(`${K}.nf.pas_a_moi`)}</span></Alerte>}
           {e.sansRib ? <Alerte ton="attention"><span>{phrase(`${K}.nf.sans_rib`)}</span></Alerte> : null}
           {e.factures ? <p className="c-sous">{phrase(`${K}.nf.fixe`)}</p> : null}
         </div>
       ) : autre ? <Vide icone="info">{phrase(`${K}.nf.aucune`)}</Vide> : (
         // (1.82.0) « Crée l'entreprise SkanFact dans l'application » mène à l'application : sans ce lien, il fallait
         // deviner son adresse depuis la console.
-        <Vide icone="info">{phrase(`${K}.nf.aucune_possible`)} <Lien href="/" petit fleche ailleurs>{titre(`${K}.nf.ouvrir_app`)}</Lien></Vide>
+        <Vide icone="info">{phrase(`${K}.nf.aucune_possible`)} {f.monAdresse ? <span data-donnee>{phrase(`${K}.g.editeur.pas_la`, { email: f.monAdresse })}</span> : null} <Lien href="/" petit fleche ailleurs>{titre(`${K}.nf.ouvrir_app`)}</Lien></Vide>
       )}
     </section>
   );
@@ -1007,7 +1009,11 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
   const [faute, setFaute] = useState<{ champ: string; n: number } | null>(null);
   const [occupe, setOccupe] = useState(false);
   const choisissables = d.factures.possibles.filter((p) => p.entreprise !== d.factures.editeur?.entreprise);
-  const [entreprise, setEntreprise] = useState(choisissables[0]?.entreprise ?? '');
+  // Rien de choisi d'avance : une seule entreprise possible (un essai) partait désignée d'un clic (Skander, 28/12/2026).
+  const [entreprise, setEntreprise] = useState('');
+  // Ceux que je dis être des essais : rangés avec les organisations de test avant de désigner, ils ne se facturent pas. `ranges` : déjà faits, si la suite est refusée.
+  const [essais, setEssais] = useState<ReadonlySet<string>>(new Set());
+  const [ranges, setRanges] = useState<ReadonlySet<string>>(new Set());
   const refuser = (champ: string, cle: string) => { setRefus(phrase(cle)); setFaute((f) => ({ champ, n: (f?.n ?? 0) + 1 })); };
   const envoyer = () => {
     if (g.sorte === 'relire' && reluePar.trim().length < 3) { refuser('qui', `${K}.g.relire.qui_court`); return; }
@@ -1022,10 +1028,17 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
     if (g.sorte === 'preavis' && (!/^\d{1,3}$/.test(jours.trim()) || Number(jours) > 365)) { refuser('jours', `${K}.g.preavis.jours_illisible`); return; }
     // Le numéro de client, tel qu'on se le dit (« E-0012 », « e12 ») ; la base retrouve l'entreprise.
     if (g.sorte === 'allumer' && !/^E-?\d{1,9}$/i.test(numero.trim())) { refuser('numero', `${K}.g.allumer.numero_illisible`); return; }
+    if (g.sorte === 'editeur' && !entreprise) { refuser('entreprise', `${K}.g.editeur.a_choisir`); return; }
     if (motif.trim().length < 3) { refuser('motif', 'console.ecran.geste.motif_court'); return; }
     void (async () => {
       setOccupe(true);
       try {
+        if (g.sorte === 'editeur') for (const x of enAttente.filter((y) => essais.has(y.id) && !ranges.has(y.id))) {
+          const r = await api('POST', `/console/${x.sorte === 'cabinet' ? 'cabinets' : 'entreprises'}/${x.id}/test`, { motif: motif.trim(), ...(x.sorte === 'cabinet' ? { avecDossiers: true } : { memeEmise: true }) });
+          if (!r) return;
+          if (r.statut !== 200) { setRefus(titre(`${K}.g.editeur.essai_refuse`, { nom: x.nom, motif: refusDe(r) })); return; }
+          setRanges((s) => new Set([...s, x.id]));
+        }
         const res = g.sorte === 'relire' ? await api('POST', `/console/reglages/regles/${g.regle.id}/relire`, { reluePar: reluePar.trim(), avis, dit: dit.trim() || null, motif: motif.trim() })
           : g.sorte === 'ecrire' ? await api('POST', '/console/reglages/messages', { sorte, texte: texte.trim(), du, au, motif: motif.trim(), cible })
             : g.sorte === 'editeur' ? await api('POST', '/console/reglages/factures/editeur', { entreprise, motif: motif.trim() })
@@ -1046,8 +1059,9 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
   };
   const fauteDe = (champ: string) => ({ faute: faute?.champ === champ, n: faute?.champ === champ ? faute.n : 0 });
   const choisie = choisissables.find((p) => p.entreprise === entreprise);
+  const enAttente = quiPart(d.factures.enAttente ?? [], choisie?.entreprise);
   const valeurs = g.sorte === 'relire' ? { regle: nomDeRegle(g.regle) } : g.sorte === 'retirer' ? { du: jour(g.message.du), au: jour(g.message.au) }
-    : g.sorte === 'editeur' ? { nom: choisie?.raisonSociale ?? '—' } : g.sorte === 'retirer_prix' || g.sorte === 'retirer_contenu' || g.sorte === 'retirer_remise' || g.sorte === 'retirer_cabinet' ? { jour: jour(g.v.aPartirDu) }
+    : g.sorte === 'editeur' ? { nom: choisie?.raisonSociale ?? dire(`${K}.g.editeur.celle_choisie`) } : g.sorte === 'retirer_prix' || g.sorte === 'retirer_contenu' || g.sorte === 'retirer_remise' || g.sorte === 'retirer_cabinet' ? { jour: jour(g.v.aPartirDu) }
       : g.sorte === 'preavis' ? { n: d.preavis?.jours ?? '—' }
         : g.sorte === 'eteindre' ? { nom: g.n.nom, entreprise: g.a.nom } : g.sorte === 'allumer' || g.sorte === 'ouvrir' || g.sorte === 'refermer' ? { nom: g.n.nom, n: entier(g.n.allumees.length) } : {};
   const sous = g.sorte === 'relire' ? nomEtCode(g.regle) : g.sorte === 'retirer' ? g.message.texte
@@ -1058,6 +1072,17 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
           : g.sorte === 'eteindre' ? `${g.n.nom} · ${g.a.nom}` : g.sorte === 'allumer' || g.sorte === 'ouvrir' || g.sorte === 'refermer' ? g.n.nom
             : undefined;
   const remplace = g.sorte === 'ecrire' && d.message;
+  const ceQuiVa = (
+    <div className="c-al-ce-qui-va">
+      <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
+      <ul>
+        {g.sorte === 'ecrire'
+          ? [remplace ? 'p1_remplace' : 'p1', 'p2', 'p3', 'p4'].map((p) => <li key={p}>{phrase(`${K}.g.ecrire.${p}`)}</li>)
+          : ['p1', 'p2', 'p3'].map((p) => <li key={p}>{phrase(`${K}.g.${g.sorte}.${p}${volontaires(g, p)}`, valeurs)}</li>)}
+        {g.sorte === 'editeur' ? <li>{maj(`${partiront(enAttente.filter((x) => !essais.has(x.id)), choisie?.entreprise, choisie?.sansRib === true)}.`)}</li> : null}
+      </ul>
+    </div>
+  );
   return (
     <Dialogue titre={titre(`${K}.g.${g.sorte}.titre`, valeurs)} sous={sous}
       sousDonnee={g.sorte === 'retirer' || (g.sorte === 'relire' && !g.regle.valeurLue.connue) || g.sorte === 'allumer' || g.sorte === 'eteindre' || g.sorte === 'ouvrir' || g.sorte === 'refermer'}
@@ -1066,15 +1091,7 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
         <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
         <Bouton ton={g.sorte === 'ouvrir' ? 'danger' : 'principal'} occupe={occupe} onClick={envoyer}>{titre(`${K}.g.${g.sorte}.bouton`)}</Bouton>
       </>}>
-      <div className="c-al-ce-qui-va">
-        <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
-        <ul>
-          {g.sorte === 'ecrire'
-            ? [remplace ? 'p1_remplace' : 'p1', 'p2', 'p3', 'p4'].map((p) => <li key={p}>{phrase(`${K}.g.ecrire.${p}`)}</li>)
-            : ['p1', 'p2', 'p3'].map((p) => <li key={p}>{phrase(`${K}.g.${g.sorte}.${p}${volontaires(g, p)}`, valeurs)}</li>)}
-          {g.sorte === 'editeur' ? <li>{maj(`${partiront(d.factures.enAttente ?? [], choisie?.entreprise, choisie?.sansRib === true)}.`)}</li> : null}
-        </ul>
-      </div>
+      {g.sorte === 'editeur' ? null : ceQuiVa}
       {g.sorte === 'relire' ? (
         <>
           <Champ libelle={titre(`${K}.g.relire.qui`)} aide={phrase(`${K}.g.relire.qui_aide`)} valeur={reluePar} changer={setReluePar} premier {...fauteDe('qui')} />
@@ -1091,8 +1108,28 @@ function FenetreGeste({ g, d, fermer, fait }: { g: Exclude<Geste, { sorte: 'prix
         <Champ libelle={titre(`${K}.g.allumer.numero`)} aide={phrase(`${K}.g.allumer.numero_aide`)} valeur={numero} changer={setNumero} premier {...fauteDe('numero')} />
       ) : null}
       {g.sorte === 'editeur' ? (
-        <Choix libelle={titre(`${K}.g.editeur.laquelle`)} aide={choisie?.sansRib ? phrase(`${K}.g.editeur.sans_rib`) : phrase(`${K}.g.editeur.laquelle_aide`)} valeur={entreprise} changer={setEntreprise}
-          options={choisissables.map((p) => ({ valeur: p.entreprise, texte: p.matricule ? `${p.raisonSociale} · ${p.matricule}` : p.raisonSociale, donnee: true }))} />
+        <>
+          <Choix libelle={titre(`${K}.g.editeur.laquelle`)} valeur={entreprise} changer={(v) => { setEntreprise(v); setRefus(null); }} {...fauteDe('entreprise')}
+            aide={[choisie?.role === 'administrateur' ? phrase(`${K}.g.editeur.administrateur`, { nom: choisie.proprietaire ?? '—' }) : choisie ? null : phrase(`${K}.g.editeur.laquelle_aide`),
+              choisie?.sansRib ? phrase(`${K}.g.editeur.sans_rib`) : null].filter(Boolean).join(' ') || undefined}
+            options={[{ valeur: '', texte: titre(`${K}.g.editeur.choisir`) }, ...choisissables.map((p) => ({ valeur: p.entreprise, texte: p.matricule ? `${p.raisonSociale} · ${p.matricule}` : p.raisonSociale, donnee: true }))]} />
+          {choisie || !d.factures.monAdresse ? null : <p className="c-sous c-ed-pas-la" data-donnee>{phrase(`${K}.g.editeur.pas_la`, { email: d.factures.monAdresse })}</p>}
+          {enAttente.length ? (
+            <fieldset className="c-ed-attente">
+              <legend className="c-champ-libelle">{titre(`${K}.g.editeur.attente`)}</legend>
+              <p className="c-champ-aide">{phrase(`${K}.g.editeur.attente_aide`)}</p>
+              <ul>{enAttente.map((x) => (
+                <li key={x.id}><label>
+                  <input type="checkbox" checked={essais.has(x.id)} disabled={occupe || ranges.has(x.id)} onChange={(e) => { const s = new Set(essais); if (e.target.checked) s.add(x.id); else s.delete(x.id); setEssais(s); }} />
+                  <span><b data-donnee>{x.nom}</b><span className="c-sous" data-donnee>{x.sorte === 'client' ? `${maj(dire(`${K}.p.offre.${x.offre}`))}, ${dire(`${K}.p.periode.${x.periodicite}`)}`
+                    : maj(x.tenus ? selon(x.tenus, `${K}.g.editeur.attente_cabinet`) : dire(`${K}.g.editeur.attente_cabinet_seul`))}</span></span>
+                  <Puce ton={essais.has(x.id) ? 'hors' : 'actif'}>{dire(`${K}.g.editeur.${essais.has(x.id) ? 'attente_essai' : 'attente_facture'}`)}</Puce>
+                </label></li>))}</ul>
+            </fieldset>
+          ) : null}
+          {/* Le choix d'abord : ce qui va se passer dépend de lui. */}
+          {ceQuiVa}
+        </>
       ) : null}
       {g.sorte === 'ecrire' ? (
         <>

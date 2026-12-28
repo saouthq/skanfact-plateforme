@@ -10,7 +10,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { useLecture } from '../contexte.ts';
 import { Courbe, echelle, Trait, type Contenu } from '../graphes.tsx';
-import { decimal, duree, entier, minutes, pourCent } from '../nombres.ts';
+import { decimal, duree, entier, minutes, octets, pourCent } from '../nombres.ts';
 import { jourCourt, quand } from '../temps.ts';
 import { Alerte, Bouton, Icone, maj, Puce, Vide, type TonPuce } from '../ui.tsx';
 import {
@@ -454,11 +454,6 @@ function Routes({ d }: { d: Donnees }) {
 
 
 // ── La base PostgreSQL ──────────────────────────────────────────────────────────────────────────────────────────────
-function octets(n: number): string {
-  if (n < 1024 * 1024) return dire(`${P}.bd.unite.ko`, { n: entier(Math.max(1, n / 1024)) });
-  if (n < 1024 ** 3) return dire(`${P}.bd.unite.mo`, { n: entier(n / 1024 ** 2) });
-  return dire(`${P}.bd.unite.go`, { n: decimal(n / 1024 ** 3, 1) });
-}
 function LaBase({ d }: { d: Donnees }) {
   const b = d.base;
   return (

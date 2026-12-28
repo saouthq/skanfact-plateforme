@@ -13,6 +13,14 @@ export function decimal(x: number, chiffres: number): string {
   return `${x < 0 ? '−' : ''}${milliers(e)}${d ? `,${d}` : ''}`;
 }
 
+// La place d'un fichier ou d'une base : « 340 Ko », « 12 Mo », « 1,4 Go ».
+export function octets(n: number): string {
+  const U = 'console.ecran.service.pf.bd.unite';
+  if (n < 1024 * 1024) return dire(`${U}.ko`, { n: entier(Math.max(1, n / 1024)) });
+  if (n < 1024 ** 3) return dire(`${U}.mo`, { n: entier(n / 1024 ** 2) });
+  return dire(`${U}.go`, { n: decimal(n / 1024 ** 3, 1) });
+}
+
 // Une part (0,0003) en pour cent, sans jamais l'arrondir vers ce qu'elle n'est pas : une part non nulle ne se dit pas
 // « 0 % », une part qui n'est pas entière ne se dit pas « 100 % » (une disponibilité de 99,996 % a connu une coupure).
 export function pourCent(part: number, chiffres = 2): string {

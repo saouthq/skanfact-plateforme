@@ -30,7 +30,7 @@ import { connecterConsole, renvoyerCodeConsole, validerCodeConsole } from './con
 import { lireDiffusions, portee, PUBLICS } from './diffusion.ts';
 import { lireEffets, periodes } from './impact.ts';
 import { aDecider, CATEGORIES, inscriteCetteSemaine, lireCabinetsRefuses, lireChoisies, lireEntreprises, lireVeille, tableau, type Entreprise, type Veille } from './decider.ts';
-import { cabinetsDe, chercherCabinets, ficheCabinet, ligneCabinet, lireCabinets } from './cabinets.ts';
+import { cabinetsDe, cabinetsDesTenus, chercherCabinets, ficheCabinet, ligneCabinet, lireCabinets, lireEtatsCabinets, type Cabinet } from './cabinets.ts';
 import { renouvellementsDe } from './renouvellements.ts';
 import { prevoir } from './previsions.ts';
 import { lireDocs, lireNotes, reponsesOffertes, SORTES_DOC } from './docsupport.ts';
@@ -182,6 +182,17 @@ const lesFaitsEnPlus = async (x: Transaction) => {
   const b = await lireJson<Record<string, Record<string, unknown>>>(x, 'select plateforme.console_faits_en_plus() v');
   return new Map(Object.entries(b ?? {}).map(([id, v]) => [id, { delai: lireDelai(v?.delai), offreSuivante: lireOffreSuivante(v?.offreSuivante),
     moisOffert: v?.moisOffert === true, modulesARetirer: lireModules(v?.modulesARetirer), aVenir: lireAVenir(v?.aVenir), attente: lireAttente(v?.attente) }]));
+};
+// Rangée avec les organisations de test (0225, 0256) ? Sa fiche, qui reste lisible, le dit : le motif, le jour et qui (1.390.471).
+const rangeeAvecLesTests = async (x: Transaction, id: string): Promise<{ motif: string; le: string; par: string | null } | null> => {
+  const r = (await lireJson(x, 'select plateforme.console_organisations_test() v') as { id: string; motif: string; le: string; par: string | null }[]).find((o) => o.id === id);
+  return r ? { motif: r.motif, le: r.le, par: r.par } : null;
+};
+// Ce que chaque cabinet paie (1.390.471, 0316) : la liste des clients et « Ce qui revient chaque année » disent le même chiffre que sa fiche.
+const etatsDesCabinets = async (x: Transaction, jour: string) => lireEtatsCabinets(await lireJson(x, 'select plateforme.console_etats_cabinets($1::date) v', [jour]), jour);
+const lignesDesCabinets = async (x: Transaction, jour: string, cabinets: readonly Cabinet[], connues: ReadonlySet<string>) => {
+  const etats = await etatsDesCabinets(x, jour);
+  return cabinets.map((c) => ligneCabinet(c, connues, etats));
 };
 // `seule` : la fiche d'un client lit sa ligne, par le même calcul que la liste (0141), sans lire celle de tous.
 // Les organisations de test (0225) ne sont dans AUCUNE liste (clients, abonnements, paiements, à décider, mesure) : une
@@ -381,15 +392,18 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const paiements = role === 'direction' ? lirePaiements(await lireJson(transaction(tx), 'select plateforme.console_paiements($1::date) v', [`${jour.slice(0, 7)}-01`])) : null;
       const revenus = paiements ? encaisseDuMois(paiements) : undefined;
       // Les contestations (0129) et les sorties en cours (0131) entrent dans l'argent : la direction seule.
+      // (1.390.471) Un essai rangé avec les organisations de test ne se facture plus : son choix, sa facture refusée n'attendent personne.
+      const essais = paiements ? new Set((await lireJson(transaction(tx), 'select plateforme.console_organisations_test() v') as { id: string }[]).map((o) => o.id)) : new Set<string>();
+      const nos = paiements ? await lireJson<{ editeur: { sansRib?: unknown } | null; enAttente?: { sorte?: unknown; id?: unknown }[] }>(transaction(tx), 'select plateforme.console_editeur() v') : null;
       const argent = paiements ? { ...argentADecider(paiements, liste, jour,
         lireContestations(await lireJson(transaction(tx), 'select plateforme.console_contestations($1) v', [instant]))),
         sorties: lireSorties(await lireJson(transaction(tx), 'select plateforme.console_sorties($1::date) v', [jour])),
-        choisies: lireChoisies(await lireJson(transaction(tx), 'select plateforme.console_offres_choisies() v')),
-        cabinets: lireCabinetsRefuses(await lireJson(transaction(tx), 'select plateforme.console_factures_cabinet_refusees() v')),
+        choisies: lireChoisies(await lireJson(transaction(tx), 'select plateforme.console_offres_choisies() v')).filter((c) => !essais.has(c.entreprise.id)),
+        cabinets: lireCabinetsRefuses(await lireJson(transaction(tx), 'select plateforme.console_factures_cabinet_refusees() v')).filter((c) => !essais.has(c.cabinet.id)),
         // À l'accueil seulement (la fiche le dit déjà dans son onglet Factures) : sans entreprise SkanFact désignée, les
         // factures à préparer cèdent la place à une seule ligne (issue 5, CONSOLE-13).
-        sansEditeur: !paiements.editeur,
-        ribPose: (await lireJson<{ editeur: { sansRib?: unknown } | null }>(transaction(tx), 'select plateforme.console_editeur() v'))?.editeur?.sansRib === false } : null;
+        sansEditeur: !paiements.editeur, cabinetsSansEditeur: (nos?.enAttente ?? []).filter((x) => x.sorte === 'cabinet').map((x) => String(x.id)),
+        ribPose: nos?.editeur?.sansRib === false } : null;
       // La tuile « Inscriptions » compte les lignes de la liste qu'elle ouvre, par la fonction de la liste (C3 ; 0114).
       const inscriptions = base ? selectionClients(base.valeur, jour, { nouvelles: '1' }).dansVue.length : 0;
       const { revenusDuMois, ...pourLeSupport } = tableau(liste, veille, jour, demandes, instant, revenus, inscriptions);
@@ -438,9 +452,9 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     // Le numéro, la ville, le téléphone de chaque entreprise ; les groupes de la console ce jour-là ; les cabinets (0110).
     const id = lireIdentites(await lireJson(t, 'select plateforme.console_identites($1::date) v', [jour]));
     const connues = new Set(entreprises.map((e) => e.id));
-    const cabinets = lireCabinets(await lireJson(t, 'select plateforme.console_cabinets() v')).filter((c) => !deTest.has(c.id)).map((c) => ligneCabinet(c, connues));
+    const lus = lireCabinets(await lireJson(t, 'select plateforme.console_cabinets() v')), cabinets = await lignesDesCabinets(t, jour, lus.filter((c) => !deTest.has(c.id)), connues);
     // Une ligne par organisation : un groupe, une entreprise seule, un dossier tenu, un cabinet.
-    return { entreprises, renouvellements, identites: id.entreprises, toutes: organisations(entreprises, jour, id.entreprises, id.groupes, cabinets, id.cabinets) };
+    return { entreprises, renouvellements, identites: id.entreprises, toutes: organisations(entreprises, jour, id.entreprises, id.groupes, cabinets, id.cabinets, cabinetsDesTenus(lus)) };
   }
   // Le calcul partagé, pour une demande : la base revérifie d'abord le rôle de CETTE session (la direction et le support
   // lisent la liste ; la technique, jamais), puis le calcul sert s'il est frais. Un calcul fait à côté (la demande n'attend
@@ -493,7 +507,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const page = s.gardees.slice(debut, debut + n).map((o) => {
         const p = parAnDeLaLigne(o, s.renouvellements);
         return {
-          id: o.id, sorte: o.sorte, numero: o.numero, nom: o.nom, ville: o.ville, cabinet: o.cabinet,
+          id: o.id, sorte: o.sorte, numero: o.numero, nom: o.nom, ville: o.ville, cabinet: o.cabinet, tenuPar: o.tenuPar,
           parAnHt: p.actif ? versTexte(p.actif, 3) : null, attenduHt: p.attendu ? versTexte(p.attendu, 3) : null,
           usage: usageDeLaLigne(o), vu: vuDeLaLigne(o),
           societes: o.societes.map((e) => ({ ...ligneClient(e, s.renouvellements), numero: s.identites.get(e.id)?.numero ?? null, ville: s.identites.get(e.id)?.ville ?? null,
@@ -585,7 +599,9 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const risque = liste[0] ? { ...risqueDe(liste[0], jour, usage, new Set(contestations.filter((c) => c.close === null).map((c) => c.entreprise.id)),
         new Map([[id, support.ouvertes.length]])), payant: payant(liste[0]) } : null;
       return { corps: { aujourdhui: jour, ...fiche, etat, cabinets, attend, factures, contestations, groupe: { ...groupe, prochaine }, gestes: gestesDisponibles(role, faits, ligne, etat, fiche.prolongeDejaUneFois === true, enPlus?.moisOffertRecent ?? false),
-        identite, notes, enPlus, offreSuivante: faits.offreSuivante ?? null, delai: faits.delai ?? null,
+        identite, notes, enPlus, offreSuivante: faits.offreSuivante ?? null, delai: faits.delai ?? null, test: await rangeeAvecLesTests(transaction(tx), id),
+        // Ses SMS, sa place, ses documents lus, ses clés de l'API (0315) : des nombres, jamais ce qu'ils comptent.
+        mesures: await lireJson(transaction(tx), 'select plateforme.console_comptes_mesures($1, $2::date) v', [id, jour]),
         // Son arrivée (0127) : de l'inscription à la première facture émise, par la même fonction que la liste.
         // Close (0137), elle ne s'affiche plus : la fiche dit qu'elle l'est (enPlus.arriveeClose) et la rouvre.
         arrivee: liste[0] && enArrivee({ ...liste[0], enPlus: enPlus ?? {} }, jour) ? arrivee({ ...liste[0], enPlus: enPlus ?? {} }, jour) : null,
@@ -704,11 +720,12 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   });
   ajouter({
     methode: 'POST', chemin: '/console/cabinets/:id/test', geste: 'console.clients.test',
-    corps: z.object({ remettre: z.boolean().optional(), motif: z.string().max(500) }),
+    corps: z.object({ remettre: z.boolean().optional(), avecDossiers: z.boolean().optional(), motif: z.string().max(500) }),
     traiter: async ({ params, corps }, tx) => {
       const id = params.id ?? '';
       if (!uuid.safeParse(id).success) throw new Introuvable();
-      await transaction(tx).query(corps.remettre ? 'select plateforme.console_declasser_cabinet_test($1, $2, $3)' : 'select plateforme.console_classer_cabinet_test($1, $2, $3)', [id, corps.motif, maintenant()]);
+      if (corps.remettre) await transaction(tx).query('select plateforme.console_declasser_cabinet_test($1, $2, $3)', [id, corps.motif, maintenant()]);
+      else await transaction(tx).query('select plateforme.console_classer_cabinet_test($1, $2, $3, $4)', [id, corps.motif, maintenant(), corps.avecDossiers === true]);
       return { corps: { ok: true } };
     },
   });
@@ -836,7 +853,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const n = limite(query);
       // Les règles que l'écran dit (les jours des relances, la grâce, l'horizon de « à venir ») viennent d'ici : écrites une
       // seconde fois dans les textes, elles divergeraient au premier réglage.
-      return { corps: { aujourdhui: jour, vue: v, cartes: cartes(lignes, jour), annuel: annuel(lignes, renouvellements), total: gardees.length,
+      return { corps: { aujourdhui: jour, vue: v, cartes: cartes(lignes, jour), annuel: annuel(lignes, renouvellements, await etatsDesCabinets(t, jour)), total: gardees.length,
         lignes: gardees.slice(debut, debut + n), suite: debut + n < gardees.length ? debut + n : null,
         regles: reglesDuJour(await lireLesRegles(t), jour) } };
     },
@@ -852,7 +869,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const connues = new Set((await lesEntreprises(t, jour)).map((e) => e.id));
       // Les cabinets de test (0256) sortent de cette liste aussi ; leur fiche reste lisible.
       const deTest = new Set((await lireJson(t, 'select plateforme.console_organisations_test() v') as { id: string }[]).map((x) => x.id));
-      const tous = lireCabinets(await lireJson(t, 'select plateforme.console_cabinets() v')).filter((c) => !deTest.has(c.id)).map((c) => ligneCabinet(c, connues));
+      const tous = await lignesDesCabinets(t, jour, lireCabinets(await lireJson(t, 'select plateforme.console_cabinets() v')).filter((c) => !deTest.has(c.id)), connues);
       const gardes = chercherCabinets(tous, String(query.q ?? ''));
       const debut = Math.max(Number(query.debut ?? 0) || 0, 0);
       const n = limite(query);
@@ -868,14 +885,16 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const cabinet = lireCabinets(await lireJson(t, 'select plateforme.console_cabinets() v')).find((c) => c.id === id);
       if (!cabinet) throw new Introuvable();
       const jour = aujourdhuiATunis(maintenant());
-      const entreprises = await lesEntreprises(t, jour);
+      // (1.390.471) Un cabinet rangé avec les tests l'est avec ses dossiers : sa fiche les montre encore, elle ne dit pas qu'il n'en tient aucun.
+      const test = await rangeeAvecLesTests(t, id);
+      const entreprises = await lesEntreprises(t, jour, null, !!test);
       // Son abonnement (0172) : la direction et le support le lisent ; la technique, non (aucune donnée de client).
       const role = roleDe(qui);
       const abonnement = role === 'direction' || role === 'support'
         ? await lireJson(t, 'select plateforme.console_abonnement_cabinet($1, $2::date) v', [id, jour]) : null;
       // (1.388.58) Sans entreprise SkanFact désignée, aucune facture de cabinet ne se prépare : l'écran le dit.
       const sansEditeur = abonnement ? !(await lireJson<{ editeur: unknown }>(t, 'select plateforme.console_editeur() v'))?.editeur : undefined;
-      return { corps: { aujourdhui: jour, ...ficheCabinet(cabinet, entreprises), abonnement, sansEditeur } };
+      return { corps: { aujourdhui: jour, ...ficheCabinet(cabinet, entreprises), abonnement, sansEditeur, test } };
     },
   });
 

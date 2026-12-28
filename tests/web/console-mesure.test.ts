@@ -107,9 +107,14 @@ describe('la mesure, à la souris', () => {
     await expect.poll(async () => net(await inscriptions.innerText())).toMatch(/\d+ ce mois-ci/);
     expect(net(await inscriptions.innerText())).toMatch(/\d+ le mois dernier/);
     expect(await p.getByRole('button', { name: 'Ce mois-ci' }).getAttribute('aria-pressed')).toBe('true');
-    // Ce qui ne se mesure pas encore : six fois « Pas encore mesuré » (les écrans, les parcours, les refus, le motif d'un
-    // départ, la satisfaction, l'accord), et la liste des événements « à décider ».
-    expect(await p.locator('.c-puce', { hasText: 'Pas encore mesuré' }).count()).toBe(6);
+    // (1.390.471) Ce qui ne se mesure pas encore ne tient plus le haut de la page : une carte, en bas, fermée. Ouverte : les écrans, les parcours, les
+    // refus, le motif d'un départ, la satisfaction, l'accord, et la liste des événements « à décider ».
+    const plusTard = p.locator('details.c-me-plus-tard');
+    expect(await plusTard.evaluate((e) => (e as HTMLDetailsElement).open)).toBe(false);
+    expect(await p.locator('.c-puce:visible', { hasText: 'Pas encore mesuré' }).count()).toBe(0);
+    expect(await p.locator('.c-me > *').last().evaluate((e) => e.tagName)).toBe('DETAILS');
+    await cliquer(plusTard.locator('summary'));
+    expect(await p.locator('.c-puce:visible', { hasText: 'Pas encore mesuré' }).count()).toBe(6);
     expect(net(await p.locator('.c-me-liste').innerText())).toMatch(/à décider avant la première mesure/i);
     expect(await p.locator('.c-me-evenements li').count()).toBe(14);
     // Par offre, trois cases ; ce qu'on promet, « Proposé » deux fois.

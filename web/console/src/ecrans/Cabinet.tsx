@@ -12,6 +12,7 @@ import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts
 import { jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Champ, Dialogue, feuilleter, Icone, Lien, maj, Puce, toast, useFeuillets, Vide, Zone } from '../ui.tsx';
 import { PLACES, type Place } from './Cabinets.tsx';
+import { NoteEssai, RangerTest, type Rangee } from './Essai.tsx';
 
 type Mandat = { statut: 'propose' | 'actif'; debut: string } | null;
 type Dossier = {
@@ -37,7 +38,7 @@ type AbonnementCabinet = { etat: EtatCabinet; depuis: string | null; payeJusquAu
   prochaine: { debut: string; totalHt: string; plafonne: boolean } | null; factures: FactureCabinet[]; refus: string | null;
   faveur?: Faveur; regles?: ReglesCab; gestes?: GesteCabinet[]; histoire?: GesteFait[] };
 type Donnees = { aujourdhui: string; id: string; nom: string; creeLe: string; collaborateurs: Collaborateur[]; dossiers: Dossier[]; comptes: Record<Place, number>;
-  abonnement?: AbonnementCabinet | null; sansEditeur?: boolean };
+  abonnement?: AbonnementCabinet | null; sansEditeur?: boolean; test?: Rangee | null };
 // Des millimes (« 60000 ») en dinars (« 60.000 ») pour `montant`, sans passer par un nombre à virgule.
 const enDinars = (m: string) => `${m.length > 3 ? m.slice(0, -3) : '0'}.${m.slice(-3).padStart(3, '0')}`;
 
@@ -60,6 +61,8 @@ function Fil({ nom }: { nom?: string }) {
 }
 
 export function Cabinet({ id, onglet: ongletDemande, place: placeDemandee }: { id: string; onglet: string | null; place: string | null }) {
+  const { moi } = useConsole();
+  const [essai, setEssai] = useState<{ remettre: boolean } | null>(null);
   const [l, relire] = useLecture<Donnees>(`/console/cabinets/${encodeURIComponent(id)}`, id);
   // Une carte allumée filtre la liste ; la rallumer, ou retirer le filtre, rend tous les dossiers. L'aperçu y mène
   // filtré (« ?place= »).
@@ -147,7 +150,7 @@ export function Cabinet({ id, onglet: ongletDemande, place: placeDemandee }: { i
         </div>
         <div className="c-bandeau-paie">
           {a ? <>
-            <b>{phrase(`${K}.ab.ligne.${a.etat.raison === 'suspendu' ? 'suspendu' : a.etat.offert ? 'offert' : a.etat.etat === 'a_facturer' && c.sansEditeur ? 'sans_editeur' : a.etat.etat}`, { echeance: jourCourt(a.etat.echeance ?? ''), depuis: jourCourt(a.etat.depuis ?? ''), jusquAu: jourCourt(a.etat.jusquAu ?? '') })}</b>
+            <b>{phrase(`${K}.ab.ligne.${c.test ? 'test' : a.etat.raison === 'suspendu' ? 'suspendu' : a.etat.offert ? 'offert' : a.etat.etat === 'a_facturer' && c.sansEditeur ? 'sans_editeur' : a.etat.etat}`, { echeance: jourCourt(a.etat.echeance ?? ''), depuis: jourCourt(a.etat.depuis ?? ''), jusquAu: jourCourt(a.etat.jusquAu ?? '') })}</b>
             <span>{phrase(`${K}.ab.sous`, { payants: selon(a.payants, `${K}.ab.payants`), tenus: selon(a.tenus, `${K}.ab.tenus`) })}</span>
           </> : <>
             <b>{phrase(`${K}.paie_ligne`)}</b>
@@ -155,6 +158,9 @@ export function Cabinet({ id, onglet: ongletDemande, place: placeDemandee }: { i
           </>}
         </div>
       </header>
+
+      {c.test ? <NoteEssai cabinet test={c.test} remettre={moi.role === 'direction' ? () => setEssai({ remettre: true }) : null} /> : null}
+      {essai ? <RangerTest client={{ id: c.id, nom: c.nom, sorte: 'cabinet', tenus: parPlace('tenu').length }} remettre={essai.remettre} fermer={() => setEssai(null)} fait={() => { setEssai(null); relire(); }} /> : null}
 
       <nav className="c-onglets" aria-label={titre(`${K}.onglets`)}>
         {onglets.map(({ o, n }) => (
@@ -171,7 +177,14 @@ export function Cabinet({ id, onglet: ongletDemande, place: placeDemandee }: { i
             {blocPlace('tenu')}
           </div>
           {parPlace('en_attente').length ? blocPlace('en_attente', true) : null}
-          {a ? <SonAbonnement a={a} aujourdhui={c.aujourdhui} cabinet={c.id} nom={c.nom} relire={relire} /> : null}
+          {a ? <SonAbonnement a={a} aujourdhui={c.aujourdhui} cabinet={c.id} nom={c.nom} relire={relire} sansEditeur={c.sansEditeur === true} essai={!!c.test} /> : null}
+          {moi.role === 'direction' && !c.test && !a?.factures.length ? (
+            <section className="c-carte c-reprise" aria-labelledby="cab-essai">
+              <b id="cab-essai" className="c-reprise-titre">{titre(`${K}.essai.rare`)}</b>
+              <span className="c-reprise-texte">{phrase(`${K}.essai.rare_texte`)}</span>
+              <span><Bouton petit onClick={() => setEssai({ remettre: false })}>{titre('console.ecran.clients.m.test')}</Bouton></span>
+            </section>
+          ) : null}
           <div className="c-note c-note-titree">
             <Icone nom="cache" />
             <div><b>{titre(`${K}.jamais_titre`)}</b><span>{phrase(`${K}.contenu`)}</span></div>
@@ -308,9 +321,9 @@ export function Cabinet({ id, onglet: ongletDemande, place: placeDemandee }: { i
   );
 }
 
-// Son abonnement, sur l'aperçu : la prochaine facture, ses factures (la plus récente d'abord) et le refus de la période
-// qui court. Les dossiers se comptent, ils ne se nomment pas (la facture non plus).
-function SonAbonnement({ a, aujourdhui, cabinet, nom, relire }: { a: AbonnementCabinet; aujourdhui: string; cabinet: string; nom: string; relire: () => void }) {
+// Son abonnement, sur l'aperçu : la prochaine facture (0314 : celle de la période qui court tant qu'elle n'est pas faite), ses factures (la plus récente
+// d'abord) et le refus de la période qui court. Un cabinet rangé avec les tests n'en attend aucune. Les dossiers se comptent, ils ne se nomment pas (la facture non plus).
+function SonAbonnement({ a, aujourdhui, cabinet, nom, relire, sansEditeur, essai }: { a: AbonnementCabinet; aujourdhui: string; cabinet: string; nom: string; relire: () => void; sansEditeur: boolean; essai: boolean }) {
   const [geste, setGeste] = useState<GesteCabinet | null>(null);
   const f = a.faveur ?? {}, r = a.regles ?? null, gestes = a.gestes ?? [];
   // Ce qu'il a reçu, une ligne par faveur qui court ; rien : il suit la règle de tout le monde.
@@ -356,11 +369,11 @@ function SonAbonnement({ a, aujourdhui, cabinet, nom, relire }: { a: AbonnementC
         <h2 id="cab-abonnement">{titre(`${K}.ab.titre`)}</h2>
         <p className="c-carte-sous">{a.depuis ? phrase(`${K}.ab.depuis`, { le: jourCourt(a.depuis) }) : phrase(`${K}.ab.pas_encore`)}</p>
       </div>
-      {a.refus || (a.prochaine && Number(a.prochaine.totalHt) > 0) ? (
+      {!essai && (a.refus || (a.prochaine && Number(a.prochaine.totalHt) > 0)) ? (
         <div className="c-cab-ab-corps">
           {a.refus ? <Alerte ton="danger">{phrase(`${K}.ab.refus`, { motif: dansLaPhrase(a.refus) })}</Alerte> : null}
           {a.prochaine && Number(a.prochaine.totalHt) > 0 ? (
-            <p>{phrase(a.prochaine.plafonne ? `${K}.ab.prochaine_plafond` : `${K}.ab.prochaine`, { le: jourCourt(a.prochaine.debut), montant: montant(enDinars(a.prochaine.totalHt)) })}</p>
+            <p>{phrase(a.etat.etat === 'a_facturer' ? (sansEditeur ? `${K}.ab.due_sans_editeur` : `${K}.ab.due`) : a.prochaine.plafonne ? `${K}.ab.prochaine_plafond` : `${K}.ab.prochaine`, { le: jourCourt(a.prochaine.debut), montant: montant(enDinars(a.prochaine.totalHt)) })}</p>
           ) : null}
         </div>
       ) : null}

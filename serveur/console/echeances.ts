@@ -13,6 +13,7 @@ import { echeanceDe, joursDuRang, joursEntre, plusJours, relancesDu, type Etat, 
 import { lireRemise, type NatureRemise, type Remise } from '../abonnement/remise.ts';
 import { categorie, CATEGORIES, LECTURE_SEULE_DE_LA_SEMAINE, type Categorie, type Entreprise } from './decider.ts';
 import type { Renouvellements } from './renouvellements.ts';
+import type { AbonnementDuCabinet } from './cabinets.ts';
 
 // « Les échéances des 30 prochains jours » ; une semaine, pour les sous-titres des cartes (la lecture seule « de la
 // semaine » est celle d'« À décider », par la même règle).
@@ -220,9 +221,10 @@ export function cartes(lignes: LigneEcheance[], jour: string): Cartes {
 // Les abonnements actifs qui se renouvellent (une résiliation n'y est pas), hors taxes, par leur renouvellement (la règle
 // de la facture, sans le rattrapage qui ne se paie qu'une fois) : un mensuel compte douze mois. Une offre sans prix ne
 // s'invente pas : elle se compte à part.
-export type Annuel = { montantHt: string; abonnements: number; mensuels: number; resilies: number; sansPrix: number };
-export function annuel(lignes: LigneEcheance[], renouvellements: Renouvellements): Annuel {
-  let total = 0n, abonnements = 0, mensuels = 0, resilies = 0, sansPrix = 0;
+// (1.390.471) Les cabinets qui paient leurs dossiers en sont aussi, par le même montant que leur ligne de la liste des clients.
+export type Annuel = { montantHt: string; abonnements: number; mensuels: number; resilies: number; sansPrix: number; cabinets: number };
+export function annuel(lignes: LigneEcheance[], renouvellements: Renouvellements, desCabinets: ReadonlyMap<string, AbonnementDuCabinet> = new Map()): Annuel {
+  let total = 0n, abonnements = 0, mensuels = 0, resilies = 0, sansPrix = 0, cabinets = 0;
   for (const l of lignes) {
     if (l.etat.etat !== 'actif') continue;
     if (l.etat.resilie) { resilies++; continue; }
@@ -232,7 +234,13 @@ export function annuel(lignes: LigneEcheance[], renouvellements: Renouvellements
     abonnements++;
     if (r.periodicite === 'mensuel') mensuels++;
   }
-  return { montantHt: versTexte(total, 3), abonnements, mensuels, resilies, sansPrix };
+  for (const c of desCabinets.values()) {
+    if (c.attendu || !c.parAnHt) continue;
+    total += BigInt(c.parAnHt.replace('.', ''));
+    abonnements++;
+    cabinets++;
+  }
+  return { montantHt: versTexte(total, 3), abonnements, mensuels, resilies, sansPrix, cabinets };
 }
 
 // ── Les relances parties ces dernières vingt-quatre heures (l'accueil) ─────────────────────────────────────────────────

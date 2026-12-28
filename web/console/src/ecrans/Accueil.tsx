@@ -188,8 +188,8 @@ function voir(l: Ligne, aujourdhui: string): Vue {
         meta: null, urgence: 'aujourdhui', href: `#/cabinets/${l.cabinet.id}`, bouton: titre('console.ecran.decider.ouvrir_cabinet') };
     case 'designer_editeur':
       return { icone: 'facture', titre: titre('console.ecran.decider.designer_titre'),
-        desc: phrase(l.bloquees > 1 ? 'console.ecran.decider.designer_n' : 'console.ecran.decider.designer_1', { n: String(l.bloquees) }),
-        meta: null, urgence: 'aujourdhui', href: '#/reglages?onglet=factures', bouton: titre('console.ecran.decider.designer_bouton') };
+        desc: phrase(l.bloquees > 1 ? 'console.ecran.decider.designer_n' : l.bloquees ? 'console.ecran.decider.designer_1' : 'console.ecran.decider.designer_0', { n: String(l.bloquees) }),
+        meta: null, urgence: l.bloquees ? 'aujourdhui' : 'semaine', href: '#/reglages?onglet=factures', bouton: titre('console.ecran.decider.designer_bouton') };
     case 'a_facturer':
       return { icone: 'calendrier', titre: titre('console.ecran.decider.a_facturer_titre', { nom: l.entreprise.nom }),
         desc: phrase('console.ecran.decider.a_facturer', { quoi: dire('console.ecran.abo.offre_periodicite', { offre: dire(`console.ecran.abo.offre.${l.offre}`), periodicite: dire(`console.ecran.abo.periodicite.${l.periodicite}`) }),

@@ -110,13 +110,13 @@ describe('nos factures', () => {
     expect((await appeler('POST', '/console/reglages/factures/editeur', support.console, { entreprise: editeur, motif: 'Nos factures naissent ici' })).statut).toBe(403);
     const pasProprio = await appeler('POST', '/console/reglages/factures/editeur', bilal.console, { entreprise: editeur, motif: 'Nos factures naissent ici' });
     expect(pasProprio.statut).toBe(403);
-    expect(String(pasProprio.corps.motif)).toMatch(/dont tu es propriétaire/);
+    expect(String(pasProprio.corps.motif)).toMatch(/dont tu es propriétaire ou administrateur/);
     // Sans motif : refusé avant d'aller à la base.
     expect((await appeler('POST', '/console/reglages/factures/editeur', direction.console, { entreprise: editeur, motif: '' })).statut).toBe(400);
     const r = await appeler('POST', '/console/reglages/factures/editeur', direction.console, { entreprise: editeur, motif: 'Nos factures naissent ici' });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
-    const apres = (await appeler('GET', '/console/reglages', direction.console)).corps.factures as { editeur: { entreprise: string; proprietaire: boolean; factures: number } };
-    expect(apres.editeur).toMatchObject({ entreprise: editeur, proprietaire: true, factures: 0 });
+    const apres = (await appeler('GET', '/console/reglages', direction.console)).corps.factures as { editeur: { entreprise: string; aMoi: boolean; factures: number } };
+    expect(apres.editeur).toMatchObject({ entreprise: editeur, aMoi: true, factures: 0 });
     // Elle ne se facture pas à elle-même : offerte, et l'événement le dit.
     expect((await ligneAbonnement(editeur)).offert).toBe(true);
     const ev = (await admin.query("select par, motif from plateforme.evenement_abonnement where entreprise = $1 and nature = 'offert'", [editeur])).rows;
@@ -130,10 +130,10 @@ describe('nos factures', () => {
     const chemin = `/console/entreprises/${b.id}/factures`;
     // Le support ne prépare pas de facture.
     expect((await appeler('POST', chemin, support.console, { offre: 'complet', periodicite: 'annuel', apercu: true, motif: '' })).statut).toBe(403);
-    // La direction qui n'est pas propriétaire de l'entreprise SkanFact non plus : la base le dit.
+    // La direction qui ne tient pas l'entreprise SkanFact non plus : la base le dit.
     const autre = await appeler('POST', chemin, bilal.console, { offre: 'complet', periodicite: 'annuel', apercu: true, motif: '' });
     expect(autre.statut).toBe(403);
-    expect(String(autre.corps.motif)).toMatch(/propriétaire de l'entreprise SkanFact/);
+    expect(String(autre.corps.motif)).toMatch(/il faut en être propriétaire ou administrateur/);
     // L'aperçu : la période suit l'essai (le lendemain de son dernier jour), elle se règle avant (la veille) ; 690 HT,
     // 19 % de TVA (la règle de l'entreprise SkanFact), le timbre d'un dinar : 822,100.
     const debut = plusJours(jour, 11);
@@ -168,7 +168,7 @@ describe('nos factures', () => {
     // jamais rien d'autre du dossier de SkanFact.
     expect(Object.keys(fiche.lignes[0] ?? {}).sort()).toEqual(['debut', 'decimales', 'devise', 'echeance', 'ecran', 'editeur', 'etat', 'fin', 'id',
       'montantHt', 'net', 'numero', 'offre', 'payeeLe', 'periodicite', 'piece', 'prepareLe', 'preparePar', 'reste']);
-    expect(Object.keys(fiche.editeur).sort()).toEqual(['entreprise', 'factures', 'matricule', 'poseLe', 'posePar', 'proprietaire', 'raisonSociale', 'sansRib']);
+    expect(Object.keys(fiche.editeur).sort()).toEqual(['aMoi', 'entreprise', 'factures', 'matricule', 'poseLe', 'posePar', 'raisonSociale', 'sansRib']);
     const autreEd = String((await appeler('POST', '/entreprises', direction.appli, { raisonSociale: 'Autre Société SARL' })).corps.id);
     const change = await appeler('POST', '/console/reglages/factures/editeur', direction.console, { entreprise: autreEd, motif: 'Changer d\'avis' });
     expect(change.statut).toBe(403);

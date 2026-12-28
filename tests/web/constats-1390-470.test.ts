@@ -52,6 +52,8 @@ it('une marchandise reçue sans sa facture : « États financiers », « Résult
   await expect.poll(() => v.p.locator('#c-sous [data-tab="resultat"]').getAttribute('class'), { timeout: 10_000 }).toContain('active');
   await expect.poll(() => texte(v.p, '#c-body')).toContain('2 531,671 DT');
   expect(v.erreurs).toEqual([]);
+  // Le réglage part au serveur un instant après le clic : le poste du 15 janvier est un autre navigateur, il ne le lit que là.
+  await expect.poll(async () => (await a.admin.query(`select contenu->'modules' ? 'compta.livres' ok from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'company'`, [e.ent])).rows[0]?.ok, { timeout: 20_000 }).toBe(true);
   await v.cx.close();
 
   // Le 15 janvier, l'exercice est fini et la facture n'est toujours pas là : les trois pages disent le même résultat.

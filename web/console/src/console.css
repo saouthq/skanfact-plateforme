@@ -202,9 +202,7 @@ button { font: inherit; color: inherit; }
 .c-cote {
   position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;
   display: flex; flex-direction: column; gap: 6px; padding: 18px 12px 12px;
-  background-color: var(--c-nuit);
-  background-image: linear-gradient(var(--c-nuit-trait) 1px, transparent 1px);
-  background-size: 100% 40px;
+  background-color: var(--c-nuit); /* sans les lignes de registre : elles barraient les mots du menu (1.390.471) */
   color: var(--c-nuit-texte);
 }
 .c-marque { display: flex; align-items: center; gap: 12px; padding: 0 8px 10px; text-decoration: none; color: inherit; }
@@ -304,8 +302,6 @@ button { font: inherit; color: inherit; }
 .c-matin {
   border-radius: 24px; padding: 24px 24px 24px; color: var(--c-nuit-texte);
   background-color: var(--c-nuit);
-  background-image: linear-gradient(var(--c-nuit-trait) 1px, transparent 1px);
-  background-size: 100% 40px;
 }
 .c-matin-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 18px; }
 .c-matin-tete h2 { font-size: 20px; color: #fff; }
@@ -563,8 +559,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-vitrine {
   display: flex; flex-direction: column; gap: 28px; padding: 48px 56px; color: var(--c-nuit-texte);
   background-color: var(--c-nuit);
-  background-image: linear-gradient(var(--c-nuit-trait) 1px, transparent 1px);
-  background-size: 100% 32px;
 }
 .c-vitrine h2 { font-size: clamp(34px, 3.4vw, 46px); line-height: 1.08; color: #fff; margin-top: 36px; max-width: 520px; }
 .c-vitrine-sous { color: var(--c-nuit-gris); font-size: 17px; max-width: 520px; }
@@ -983,7 +977,6 @@ body:has([role="dialog"]) #c-toast.c-montre { translate: 0 0; }
 .c-sv-hero {
   display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; padding: 24px 24px 24px; border-radius: 24px;
   color: var(--c-nuit-texte); background-color: var(--c-nuit);
-  background-image: linear-gradient(var(--c-nuit-trait) 1px, transparent 1px); background-size: 100% 40px;
   --c-etat-bon: #7fe0d3; --c-etat-attention: #f5c58a; --c-etat-grave: #ff8c80; --c-etat-non: rgba(255, 255, 255, .08); --c-hachure: rgba(255, 255, 255, .16);
 }
 .c-sv-hero .c-tuile-titre { margin: 0; font-family: var(--c-texte); }
@@ -1663,6 +1656,18 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-table-clients th, .c-table-clients td { padding-inline: 10px; }
 .c-table-clients th:first-child, .c-table-clients td:first-child { padding-inline-start: 16px; }
 .c-table-clients th:last-child, .c-table-clients td:last-child { padding-inline-end: 16px; }
+/* (1.390.471) De 1 280 à 1 500 points de large, le tableau dépassait son cadre et « … » n'était visible qu'en le poussant de côté : ses titres passent sur
+   deux lignes, et la dernière colonne reste au bord, quoi qu'il arrive aux autres. */
+@media (max-width: 1560px) {
+  .c-table-clients th { white-space: normal; vertical-align: bottom; }
+  .c-table-clients th.c-droite { white-space: nowrap; }
+}
+@media (min-width: 861px) {
+  .c-table-clients .c-cl-ouvrir, .c-table-clients th:last-child { position: sticky; inset-inline-end: 0; background: var(--c-papier); }
+  .c-table-clients tbody tr:hover .c-cl-ouvrir { background: var(--c-papier-2); }
+  /* Collée au bord, chaque case de cette colonne passait devant le menu ouvert de la ligne du dessus. */
+  .c-table-clients .c-cl-ouvrir:has(.c-menu-liste) { z-index: 2; }
+}
 .c-cl-ouvrir .c-btn { gap: 4px; }
 @media (min-width: 1361px) {
   .c-cl-ouvrir .c-btn svg { display: none; }
@@ -1684,9 +1689,12 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
    vue sous les filtres ; la remise de la prochaine période en étiquette sous l'abonnement ; « Ouvrir » et « … » sur une
    ligne ; le pied, la page et sa taille à gauche, les numéros à droite ; la note sous la carte. */
 .c-vue-titre { justify-content: space-between; }
+/* Sur un portable, « Tout le portefeuille » poussait son point sur le bord de la carte (1.390.471). */
+@media (min-width: 1181px) and (max-width: 1420px) { .c-vues-8 .c-vue-titre { gap: 4px; font-size: 11px; letter-spacing: 0; } }
 .c-cl-aide { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 100%; margin: 0; font-size: 13px; line-height: 1.5; color: var(--c-encre); }
 .c-cl-aide > .c-icone { flex: none; margin-top: 2px; color: var(--c-lien); }
 .c-cl-abo, .c-cl-etat { min-width: 124px; }
+@media (max-width: 1400px) { .c-cl-abo, .c-cl-etat { min-width: 112px; } }
 .c-table-clients .c-cellule-nom { min-width: 170px; max-width: 200px; }
 .c-cl-abo > b { display: block; font-weight: 600; }
 .c-cl-remise { display: inline-flex; align-items: center; min-height: 20px; margin-top: 4px; padding: 0 7px; border-radius: 6px; background: var(--c-doux); color: var(--c-doux-texte); font-size: 11.5px; font-weight: 700; line-height: 1.3; }
@@ -1709,6 +1717,16 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-cl-notes > span:first-child { flex: 1 1 360px; }
 .c-cl-notes > span:last-child { flex: 1 1 420px; }
 .c-cl-sans-menu { display: inline-block; width: 34px; }
+/* Désigner l'entreprise SkanFact : qui recevra une facture tout de suite, et ceux qu'on dit être des essais (1.390.471). */
+.c-ed-pas-la { margin: -6px 0 0; }
+.c-ed-attente { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 6px; }
+.c-ed-attente ul { list-style: none; margin: 2px 0 0; padding: 0; border: 1px solid var(--c-trait); border-radius: 12px; }
+.c-ed-attente li + li { border-top: 1px solid var(--c-trait); }
+.c-ed-attente label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 14px; cursor: pointer; }
+.c-ed-attente input { width: 18px; height: 18px; margin: 0; accent-color: var(--c-sarcelle); }
+.c-ed-attente b { overflow-wrap: anywhere; }
+.c-ed-attente .c-sous { display: block; }
+@media (max-width: 480px) { .c-ed-attente label { grid-template-columns: auto minmax(0, 1fr); } .c-ed-attente label > :last-child { grid-column: 2; justify-self: start; } }
 .c-cl-verifier { font-weight: 600; color: var(--c-orange-texte); }
 .c-menu-liste button.c-menu-trait { border-top: 1px solid var(--c-trait); border-radius: 0 0 10px 10px; margin-top: 2px; }
 .c-menu-liste .c-menu-note { border-top: 1px solid var(--c-trait); margin: 2px 0 0; font-size: 12px; line-height: 1.4; }
@@ -3078,6 +3096,18 @@ th[aria-sort] .c-pf-tri { color: var(--c-doux-texte); }
 .c-me-jamais span { font-size: 13.5px; line-height: 1.5; color: var(--c-nuit-texte); }
 .c-me-accord { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin: 0; font-size: 14px; color: var(--c-nuit-texte); }
 .c-me-liste-pied { padding-top: 10px; border-top: 1px solid var(--c-nuit-trait); }
+/* Ce qui ne se mesure pas encore (1.390.471) : une carte repliée, cinq lignes, puis la liste à décider. */
+.c-me-plus-tard { padding: 0; }
+.c-me-plus-tard > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 18px 24px; cursor: pointer; }
+.c-me-plus-tard > summary b { font-size: 16px; }
+.c-me-plus-tard > summary .c-sous { flex: 1 1 320px; }
+.c-me-plus-tard > summary .c-icone { flex: none; align-self: center; margin-inline-start: auto; color: var(--c-gris); }
+.c-me-plus-tard[open] > summary .c-icone { transform: rotate(180deg); }
+.c-me-plus-tard > .c-me-liste { margin: 0 24px 24px; }
+.c-me-attente { list-style: none; margin: 0 24px 18px; padding: 0; }
+.c-me-attente li { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); gap: 6px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--c-trait); }
+.c-me-une { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 860px) { .c-me-attente li { grid-template-columns: minmax(0, 1fr); } .c-me-plus-tard > summary { min-height: 44px; } }
 @media (max-width: 1008px) {
   .c-me-deux { grid-template-columns: minmax(0, 1fr); }
   .c-me-etapes { grid-template-columns: repeat(2, minmax(0, 1fr)); }

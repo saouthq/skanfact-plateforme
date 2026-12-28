@@ -362,7 +362,13 @@ describe('les clients', () => {
       // dernier instant où quelqu'un y a travaillé (10 § 4). 0127 : son arrivée — des marches et des jours, rien d'un dossier.
       // 0129 : les contestations de ses factures (ce qu'il dit, le canal, la régularisation). 0131 : sa sortie (la direction
       // seule ; au support : rien). 1.40.0 : son risque de départ — des signes et deux nombres de pièces, rien d'un dossier.
-      'identite', 'notes', 'enPlus', 'offreSuivante', 'delai', 'reprise', 'prochaineFacture', 'derniereActivite', 'arrivee', 'contestations', 'sortie', 'risque'].sort());
+      'identite', 'notes', 'enPlus', 'offreSuivante', 'delai', 'reprise', 'prochaineFacture', 'derniereActivite', 'arrivee', 'contestations', 'sortie', 'risque',
+      // 1.390.471 : rangée avec les organisations de test, depuis quand et par qui (ici, non).
+      'test',
+      // 0315 : ses SMS, la place de ses fichiers, ses documents lus, ses clés de l'API ; des nombres et un instant, jamais ce qu'ils comptent.
+      'mesures'].sort());
+    expect(f.mesures).toEqual({ sms: expect.any(Number), fichiers: 0, octets: 0, lus: 0, cles: 0, cleServie: null });
+    expect(f.test).toBeNull();
     expect(f.reprise).toBeNull();
     expect(f.sortie).toBeNull();
     // Son groupe et sa remise (0106) : aucun groupe, aucune société de la même propriétaire, aucune remise ; la règle du
@@ -571,7 +577,8 @@ describe('les cabinets', () => {
     // La liste fermée (10 § 4) : son nom, ses collaborateurs, ses dossiers et leurs comptes, son abonnement (0172 : ce
     // qu'il paie, compté, jamais le nom d'un dossier ; 0220 : ce que la console lui a posé, ses règles, les gestes
     // possibles et leur histoire) ; rien d'autre.
-    expect(Object.keys(f.corps).sort()).toEqual(['abonnement', 'aujourdhui', 'collaborateurs', 'comptes', 'creeLe', 'dossiers', 'id', 'nom', 'sansEditeur']);
+    expect(Object.keys(f.corps).sort()).toEqual(['abonnement', 'aujourdhui', 'collaborateurs', 'comptes', 'creeLe', 'dossiers', 'id', 'nom', 'sansEditeur', 'test']);
+    expect(f.corps.test).toBeNull();
     // (1.388.58 ; CONS2-5) Sans entreprise SkanFact désignée, la fiche le dit : aucune facture de cabinet ne se prépare.
     expect(f.corps.sansEditeur).toBe(!(await admin.query('select 1 from plateforme.editeur')).rowCount);
     expect(Object.keys(f.corps.abonnement as object).sort()).toEqual(['depuis', 'etat', 'factures', 'faveur', 'gestes', 'histoire', 'payants', 'payeJusquAu', 'prochaine', 'refus', 'regles', 'tenus']);

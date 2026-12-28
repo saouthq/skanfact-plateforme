@@ -124,7 +124,7 @@ describe('1.390.247 — les essais qui ont émis et les cabinets de test', () =>
     expect(await partout()).toContain(ent);
   });
 
-  it('un cabinet de test : refusé tant qu\'un dossier est dans la liste ; rangé, il sort des deux listes ; la liste à part le nomme et le remet', async () => {
+  it('un cabinet de test : refusé tant qu\'un dossier est dans la liste et que rien ne le confirme ; rangé, il sort des deux listes ; la liste à part le nomme et le remet', async () => {
     const jA = (await client('associe')).jeton;
     const cab = String((await appeler('POST', '/cabinets', jA, { nom: `Cabinet d'essai ${k}` })).corps.id);
     expect((await appeler('POST', `/cabinets/${cab}/dossiers`, jA, { raisonSociale: `Dossier d'essai ${k}` })).statut).toBeLessThan(300);
@@ -132,7 +132,7 @@ describe('1.390.247 — les essais qui ont émis et les cabinets de test', () =>
     expect(await ids(direction.console, '/console/cabinets?limite=500')).toContain(cab);
     const refus = await ranger(direction.console, 'cabinets', cab, { motif: 'cabinet créé pour essayer' });
     expect(refus.statut).toBe(403);
-    expect(String(refus.corps.motif)).toContain(`Dossier d'essai ${k}`);
+    expect(String(refus.corps.motif)).toMatch(/^ce cabinet tient un dossier encore dans la liste : confirme que ce sont aussi des essais/i);
     expect((await ranger(direction.console, 'entreprises', ent, { motif: 'dossier créé pour essayer' })).statut).toBe(200);
     expect((await ranger(support.console, 'cabinets', cab, { motif: 'cabinet créé pour essayer' })).statut).toBe(403);
     expect((await ranger(direction.console, 'cabinets', cab, { motif: 'cabinet créé pour essayer' })).statut).toBe(200);

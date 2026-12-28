@@ -173,6 +173,8 @@ export function MenuLigne({ etiquette, actions, note, libelle }: { etiquette: st
   useEffect(() => {
     if (pose) zone.current?.querySelector<HTMLElement>('.c-menu-liste button')?.focus({ preventScroll: true });
   }, [pose]);
+  // (1.390.471, Skander) Aucun geste possible : pas de bouton, plutôt qu'un menu qui s'ouvre vide ; sa place reste, pour que les lignes s'alignent.
+  if (!actions.length) return libelle ? null : <span className="c-cl-sans-menu" aria-hidden="true" />;
   return (
     <div className="c-menu" ref={zone}>
       {libelle ? (
@@ -324,12 +326,13 @@ export function Zone({ libelle, aide, faute = false, n, valeur, changer, premier
 }
 
 // `donnee` : une option qui est une donnée (le nom d'un membre) et non un texte du catalogue.
-export function Choix({ libelle, aide, valeur, changer, options }: Commun & { valeur: string; changer: (v: string) => void; options: { valeur: string; texte: string; donnee?: boolean }[] }) {
+export function Choix({ libelle, aide, faute = false, n, valeur, changer, options }: Commun & { valeur: string; changer: (v: string) => void; options: { valeur: string; texte: string; donnee?: boolean }[] }) {
   const id = useId();
+  const f = useFaute<HTMLSelectElement>(faute, n);
   return (
-    <div className="c-champ">
+    <div className={['c-champ', f.rouge ? 'c-champ-faute' : ''].filter(Boolean).join(' ')}>
       <label className="c-champ-libelle" htmlFor={id}>{libelle}</label>
-      <select id={id} value={valeur} onChange={(e) => changer(e.target.value)} aria-describedby={aide ? `${id}-aide` : undefined}>
+      <select id={id} ref={f.ref} value={valeur} onChange={(e) => { f.effacer(); changer(e.target.value); }} aria-invalid={f.rouge || undefined} aria-describedby={aide ? `${id}-aide` : undefined}>
         {options.map((o) => <option key={o.valeur} value={o.valeur} {...(o.donnee ? { 'data-donnee': true } : {})}>{o.texte}</option>)}
       </select>
       {aide ? <span className="c-champ-aide" id={`${id}-aide`}>{aide}</span> : null}

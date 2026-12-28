@@ -5,7 +5,7 @@
 //   - un groupe : un groupe que la console a déclaré (0106 : ses sociétés ce jour-là), ou une organisation « groupe » de
 //     plusieurs entreprises ; il prend l'état le plus urgent de ses sociétés ;
 //   - un dossier tenu : une entreprise qu'un cabinet tient, sans abonnement à elle ;
-//   - un cabinet : son nom, ses collaborateurs, ses dossiers ; pas d'échéance.
+//   - un cabinet : son nom, ses collaborateurs, ses dossiers ; ce qu'il paie pour ses dossiers payants (1.390.471).
 
 import { cabinetDe, dansLaVue, deLOffre, parAn, VUES_CLIENTS, type Filtres, type OffreClient, type VueClients } from './clients.ts';
 import { urgence, type Entreprise } from './decider.ts';
@@ -22,7 +22,10 @@ export type Organisation = {
   // Ses entreprises, la plus urgente d'abord (aucune pour un cabinet).
   societes: Entreprise[];
   cabinet: LigneCabinet | null;
+  // Un dossier tenu : le cabinet qui le tient, pour y aller et pour lui écrire (1.390.471).
+  tenuPar: TenuPar | null;
 };
+export type TenuPar = { id: string; nom: string; associe: { nom: string; email: string } | null };
 
 // Ce qu'une ligne dit d'elle-même, calculé une fois et gardé avec elle (l'audit 1.42.0 A09 ; C65) : une ligne naît du
 // calcul de la liste que l'équipe partage, et ne change plus jamais ; chaque page, chaque recherche, chaque carte relit ce
@@ -52,7 +55,7 @@ const tenue = (e: Entreprise) => e.etat.etat === 'hors' && e.etat.raison === 'te
 // Les lignes : les groupes de la console d'abord (une société n'est que dans un groupe à la fois), puis les
 // organisations « groupe » de plusieurs entreprises, puis chaque entreprise restante, puis les cabinets.
 export function organisations(entreprises: readonly Entreprise[], jour: string, identites: ReadonlyMap<string, Identite>,
-  groupes: ReadonlyMap<string, GroupeConsole>, cabinets: readonly LigneCabinet[], numerosCabinets: ReadonlyMap<string, string>): Organisation[] {
+  groupes: ReadonlyMap<string, GroupeConsole>, cabinets: readonly LigneCabinet[], numerosCabinets: ReadonlyMap<string, string>, tenus: ReadonlyMap<string, TenuPar> = new Map()): Organisation[] {
   const parId = new Map(entreprises.map((e) => [e.id, e]));
   const prises = new Set<string>();
   const out: Organisation[] = [];
@@ -61,7 +64,7 @@ export function organisations(entreprises: readonly Entreprise[], jour: string, 
     if (!societes.length) continue;
     societes.forEach((e) => prises.add(e.id));
     const villes = [...new Set(societes.map((e) => identites.get(e.id)?.ville).filter((v): v is string => !!v))];
-    out.push({ id, sorte: 'groupe', numero: g.numero, nom: g.nom, ville: villes.length === 1 ? villes[0] ?? null : null, societes: rangerSocietes(societes, jour), cabinet: null });
+    out.push({ id, sorte: 'groupe', numero: g.numero, nom: g.nom, ville: villes.length === 1 ? villes[0] ?? null : null, societes: rangerSocietes(societes, jour), cabinet: null, tenuPar: null });
   }
   const parOrganisation = new Map<string, Entreprise[]>();
   for (const e of entreprises) {
@@ -71,20 +74,20 @@ export function organisations(entreprises: readonly Entreprise[], jour: string, 
   for (const [id, societes] of parOrganisation) {
     if (societes.length < 2) continue;
     societes.forEach((e) => prises.add(e.id));
-    out.push({ id, sorte: 'groupe', numero: null, nom: societes[0]?.organisation.nom ?? '', ville: null, societes: rangerSocietes(societes, jour), cabinet: null });
+    out.push({ id, sorte: 'groupe', numero: null, nom: societes[0]?.organisation.nom ?? '', ville: null, societes: rangerSocietes(societes, jour), cabinet: null, tenuPar: null });
   }
   for (const e of entreprises) {
     if (prises.has(e.id)) continue;
     const i = identites.get(e.id);
-    out.push({ id: e.id, sorte: tenue(e) ? 'tenu' : 'entreprise', numero: i?.numero ?? null, nom: e.raisonSociale, ville: i?.ville ?? null, societes: [e], cabinet: null });
+    out.push({ id: e.id, sorte: tenue(e) ? 'tenu' : 'entreprise', numero: i?.numero ?? null, nom: e.raisonSociale, ville: i?.ville ?? null, societes: [e], cabinet: null, tenuPar: tenue(e) ? tenus.get(e.id) ?? null : null });
   }
-  for (const c of cabinets) out.push({ id: c.id, sorte: 'cabinet', numero: numerosCabinets.get(c.id) ?? null, nom: c.nom, ville: null, societes: [], cabinet: c });
+  for (const c of cabinets) out.push({ id: c.id, sorte: 'cabinet', numero: numerosCabinets.get(c.id) ?? null, nom: c.nom, ville: null, societes: [], cabinet: c, tenuPar: null });
   return out;
 }
 
-// L'état d'une ligne : celui de sa société la plus urgente ; un cabinet n'a pas d'échéance.
+// L'état d'une ligne : celui de sa société la plus urgente ; d'un cabinet, celui de ce qu'il paie à SkanFact.
 export const principale = (o: Organisation): Entreprise | null => o.societes[0] ?? null;
-export const categorieOrg = (o: Organisation) => principale(o)?.etat.etat ?? 'hors';
+export const categorieOrg = (o: Organisation) => principale(o)?.etat.etat ?? o.cabinet?.abonnement?.categorie ?? 'hors';
 
 // Une vue du métier garde une ligne quand UNE de ses sociétés y est (un groupe dont une société attend son paiement est
 // de « l'argent attendu ») ; les tenus à convertir sont les lignes de dossiers tenus ; un cabinet n'est que dans « tout ».
@@ -159,8 +162,10 @@ export function chercherOrg(liste: readonly Organisation[], texte: string, ident
 // L'ordre : le plus urgent d'abord (la société la plus urgente de chaque ligne ; les cabinets, sans échéance, en bas) ;
 // les autres ordres sur ce que la ligne dit, ce qui n'a pas de valeur toujours en bas, l'urgence pour départager.
 export type TriOrg = 'urgence' | 'echeance' | 'par_an' | 'usage' | 'nom' | 'vu';
+export const echeanceDuCabinet = (a: LigneCabinet['abonnement']): string | null => (a?.etat === 'a_payer' ? a.echeance : a?.etat === 'actif' ? a.jusquAu : null);
 const echeanceDeLigne = (o: Organisation): string | null => {
   const e = principale(o);
+  if (o.cabinet) return echeanceDuCabinet(o.cabinet.abonnement);
   if (!e || e.etat.etat === 'lecture_seule') return null;
   const s = e.etat;
   return s.etat === 'essai' || s.etat === 'actif' ? s.jusquAu : s.etat === 'en_retard' ? s.lectureSeuleLe : null;
@@ -173,6 +178,12 @@ const parAnGarde = garde((o: Organisation, r: Renouvellements) => {
     if (!p) continue;
     const m = BigInt(p.montantHt.replace('.', ''));
     if (p.attendu) attendu += m; else { actif += m; abonnements++; }
+  }
+  // Un cabinet qui paie ses dossiers rapporte aussi : son abonnement compte dans la somme, comme dans « Ce qui revient chaque année ».
+  const c = o.cabinet?.abonnement;
+  if (c?.parAnHt && !c.suspendu) {
+    const m = BigInt(c.parAnHt.replace('.', ''));
+    if (c.attendu) attendu += m; else { actif += m; abonnements++; }
   }
   return { actif, attendu, abonnements };
 });

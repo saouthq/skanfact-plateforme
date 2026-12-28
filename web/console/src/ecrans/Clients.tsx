@@ -12,6 +12,7 @@ import { montant } from '../argent.ts';
 import { deMois, heureDe, jourCourt, jourDe, jourMois, joursEntre } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Dialogue, Icone, Lien, maj, MenuLigne, Puce, toast, Vide, Zone, type ActionLigne } from '../ui.tsx';
 import { EnteteClients } from './Cabinets.tsx';
+import { RangerTest, type ARanger } from './Essai.tsx';
 import { DETRUIT, GesteDuMenu, libelleDuGeste, nomDuGeste, type Geste } from './Fiche.tsx';
 import { Demander } from './AccesDossier.tsx';
 import { contexteDe, EcrireAuContact, NoterAppel, type Contexte } from './Echanges.tsx';
@@ -55,9 +56,18 @@ export type Arrivee = {
 // Une ligne de la liste : une organisation (0110 ; serveur/console/organisations.ts) — une entreprise seule, un groupe et
 // ses sociétés (la plus urgente d'abord), un dossier qu'un cabinet tient, un cabinet.
 type Sorte = 'entreprise' | 'groupe' | 'tenu' | 'cabinet';
-type CabinetDeLigne = { id: string; nom: string; associes: { nom: string; email: string }[]; collaborateurs: number; comptes: { client: number; tenu: number; en_attente: number }; derniereActivite: string | null };
+type TenuPar = { id: string; nom: string; associe: { nom: string; email: string } | null };
+// Ce que le cabinet paie à SkanFact (1.390.471) : son état, ses dossiers payants ; `categorie`, la case de la puce et du filtre.
+type AbonnementDuCabinet = {
+  etat: 'gratuit' | 'a_facturer' | 'a_payer' | 'actif' | 'lecture_seule'; categorie: Categorie; payants: number; parAnHt: string | null; attendu: boolean;
+  echeance: string | null; jusquAu: string | null; depuis: string | null; reporteAu: string | null; suspendu: boolean; offert: boolean; sansEditeur: boolean;
+};
+type CabinetDeLigne = { id: string; nom: string; associes: { nom: string; email: string }[]; collaborateurs: number; comptes: { client: number; tenu: number; en_attente: number };
+  derniereActivite: string | null; abonnement: AbonnementDuCabinet | null };
 export type LigneOrg = {
   id: string; sorte: Sorte; numero: string | null; nom: string; ville: string | null; cabinet: CabinetDeLigne | null;
+  // Un dossier tenu : son cabinet, pour y aller et pour lui écrire (1.390.471).
+  tenuPar?: TenuPar | null;
   parAnHt: string | null; attenduHt: string | null; usage: number; vu: string | null; societes: Ligne[];
 };
 export const VUES = ['tout', 'arrivees', 'a_appeler', 'argent', 'silencieux', 'a_risque', 'tenus', 'cabinet'] as const;
@@ -246,59 +256,6 @@ function FenetreExport({ total, filtres, fermer }: { total: number; filtres: Rec
   );
 }
 
-// Ranger une organisation d'essai avec les organisations de test, ou l'en sortir (0225) : la direction seule, avec son
-// motif (le journal le garde). Rien ne s'écrit dans le dossier de l'entreprise ; elle sort des listes, et s'y remet.
-// (0256) Un cabinet d'essai se range de même ; une entreprise d'essai qui a émis, quand la direction coche que ses pièces
-// étaient des essais (l'avertissement se lit avant le geste).
-type ARanger = { id: string; nom: string; sorte?: 'entreprise' | 'cabinet'; pieces?: number };
-function RangerTest({ client, remettre, fermer, fait }: { client: ARanger; remettre: boolean; fermer: () => void; fait: () => void }) {
-  const api = useApi();
-  const { moi } = useConsole();
-  const cabinet = client.sorte === 'cabinet';
-  // La liste peut dater d'une minute : si le serveur répond qu'elle a émis, l'avertissement et sa case apparaissent alors.
-  const [emise, setEmise] = useState(!remettre && !cabinet && (client.pieces ?? 0) > 0);
-  const [confirme, setConfirme] = useState(false);
-  const [motif, setMotif] = useState('');
-  const [refus, setRefus] = useState<string | null>(null);
-  const [faute, setFaute] = useState(0);
-  const [occupe, setOccupe] = useState(false);
-  const envoyer = () => {
-    if (emise && !confirme) { setRefus(phrase('console.ecran.clients.te.emise_refus')); return; }
-    if (motif.trim().length < 3) { setRefus(phrase('console.ecran.geste.motif_court')); setFaute((n) => n + 1); return; }
-    void (async () => {
-      setOccupe(true);
-      try {
-        const r = await api('POST', `/console/${cabinet ? 'cabinets' : 'entreprises'}/${client.id}/test`,
-          { motif: motif.trim(), remettre, ...(emise ? { memeEmise: true } : {}) });
-        if (!r) return;
-        if (r.statut === 200) { toast(phrase(remettre ? 'console.ecran.clients.te.remise' : 'console.ecran.clients.te.rangee', { nom: client.nom })); fait(); return; }
-        const dit = refusDe(r);
-        if (!remettre && !cabinet && !emise && /confirme que c.étaient des essais/.test(dit)) { setEmise(true); setRefus(null); return; }
-        setRefus(dit);
-      } catch (x) { setRefus(panneDe(x)); } finally { setOccupe(false); }
-    })();
-  };
-  return (
-    <Dialogue titre={titre(remettre ? 'console.ecran.clients.te.titre_remettre' : 'console.ecran.clients.te.titre', { nom: client.nom })} fermer={fermer} occupe={occupe}
-      pied={<>
-        <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
-        <Bouton ton="principal" occupe={occupe} onClick={envoyer}>{titre(remettre ? 'console.ecran.clients.te.bouton_remettre' : 'console.ecran.clients.te.bouton')}</Bouton>
-      </>}>
-      <p>{phrase(remettre ? 'console.ecran.clients.te.explique_remettre' : cabinet ? 'console.ecran.clients.te.explique_cabinet' : 'console.ecran.clients.te.explique')}</p>
-      {emise ? <>
-        <Alerte ton="attention">{phrase('console.ecran.clients.te.emise')}</Alerte>
-        <label className="c-pose-garde">
-          <input type="checkbox" checked={confirme} onChange={(e) => { setConfirme(e.target.checked); if (e.target.checked) setRefus(null); }} />
-          <span>{phrase('console.ecran.clients.te.emise_case')}</span>
-        </label>
-      </> : null}
-      <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(remettre ? 'console.ecran.clients.te.motif_aide_remettre' : 'console.ecran.clients.te.motif_aide')} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
-      <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
-      {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
-    </Dialogue>
-  );
-}
-
 // La liste des organisations rangées avec les tests : qui, quand, pourquoi, et « Remettre dans la liste ».
 function OrganisationsTest({ fermer, remettre }: { fermer: () => void; remettre: (c: ARanger) => void }) {
   const [l] = useLecture<{ organisations: { id: string; sorte?: 'entreprise' | 'cabinet'; nom: string; motif: string; le: string; par: string | null }[] }>('/console/organisations-test');
@@ -322,7 +279,7 @@ function OrganisationsTest({ fermer, remettre }: { fermer: () => void; remettre:
 // fiche), nos échanges (noter un appel, écrire au contact), ce qui détruit, et demander l'accès à son dossier ; un trait
 // sépare chaque famille. Un geste ouvre sa fenêtre ici, sur la liste : rien ne fait perdre sa place.
 export type FaireDuMenu = { geste: (g: Geste) => void; acces: () => void; appel: () => void; ecrire: () => void; test?: () => void };
-export function actionsDe(e: Ligne, role: string, faire: FaireDuMenu): ActionLigne[] {
+export function actionsDe(e: Ligne, role: string, faire: FaireDuMenu, tenuPar: TenuPar | null = null): ActionLigne[] {
   const out: ActionLigne[] = [];
   const att = e.enPlus.attend;
   if (att && att.reste && (e.etat.etat === 'en_retard' || e.etat.etat === 'essai')) {
@@ -345,6 +302,11 @@ export function actionsDe(e: Ligne, role: string, faire: FaireDuMenu): ActionLig
   }
   // Un dossier qu'un cabinet tient : on parle au cabinet, depuis sa fiche à lui.
   const tenu = e.etat.etat === 'hors' && e.etat.raison === 'tenu_par_cabinet';
+  if (tenuPar) {
+    const a = tenuPar.associe;
+    out.push({ titre: titre('console.ecran.clients.m.son_cabinet'), sous: tenuPar.nom, donnee: true, faire: () => { location.hash = `#/cabinets/${tenuPar.id}`; }, trait: out.length > 0 });
+    if (a) out.push({ titre: titre('console.ecran.clients.m.ecrire_cabinet'), sous: `${a.nom} · ${a.email}`, donnee: true, faire: () => { location.href = `mailto:${a.email}`; } });
+  }
   if (!tenu) {
     out.push({ titre: titre('console.ecran.clients.m.appel'), sous: phrase('console.ecran.clients.m.appel_sous'), faire: faire.appel, trait: out.length > 0 });
     if (e.membres > 0) {
@@ -403,12 +365,29 @@ export function arriveeEnMots(a: Arrivee): { texte: string; alerte: boolean } {
   return { texte: dire('console.ecran.clients.ar.prochaine', { marche: dire(`console.ecran.clients.ar.m.${suivante.id}`), le: jourMois(suivante.avant) }), alerte: false };
 }
 const SousNom = ({ morceaux }: { morceaux: string[] }) => <>{morceaux.map((x, i) => <span key={i}>{i ? '\u00a0· ' : null}<span className="c-insecable">{x}</span></span>)}</>;
+// Ce que la ligne d'un cabinet dit de son abonnement : ce qu'il paie, où en est sa facture, et le jour qui compte. Les phrases sont celles de sa fiche.
+function cabinetEnMots(a: AbonnementDuCabinet | null): { offre: string; phrase: string; alerte: boolean; echeance: string | null } {
+  const dus = !!a && !a.suspendu && a.etat !== 'gratuit';
+  const offre = a && a.payants > 0 ? selon(a.payants, 'console.ecran.clients.cab.payants') : dire(dus ? 'console.ecran.clients.cab.seul' : 'console.ecran.clients.cab.offre');
+  const F = 'console.ecran.cabinet.ab.ligne';
+  const texte = !a ? dire('console.ecran.clients.cab.sans')
+    : a.suspendu ? dire(`${F}.suspendu`, { depuis: jourCourt(a.depuis ?? '') })
+      : a.offert ? dire(`${F}.offert`)
+        : a.reporteAu ? dire('console.ecran.clients.cab.reporte', { le: jourCourt(a.reporteAu) })
+          : a.etat === 'a_facturer' ? dire(a.sansEditeur ? 'console.ecran.clients.cab.attend' : `${F}.a_facturer`)
+            : a.etat === 'gratuit' ? dire('console.ecran.clients.cab.sans')
+              : dire(`${F}.${a.etat}`, { echeance: jourCourt(a.echeance ?? ''), jusquAu: jourCourt(a.jusquAu ?? ''), depuis: jourCourt(a.depuis ?? '') });
+  return { offre, phrase: texte, alerte: a?.categorie === 'en_retard' || (a?.etat === 'a_facturer' && a.sansEditeur), echeance: a?.etat === 'a_payer' ? a.echeance : a?.etat === 'actif' ? a.jusquAu : null };
+}
 function LigneDeLaListe({ o, aujourdhui, role, reserve, arrivees, risques, faireDuMenu, rangerCabinet }: { o: LigneOrg; aujourdhui: string; role: string; reserve: string | null; arrivees: boolean; risques: boolean; faireDuMenu: (e: Ligne) => FaireDuMenu; rangerCabinet?: (c: ARanger) => void }) {
   const e = o.societes[0] ?? null;
   const groupe = o.sorte === 'groupe', cabinet = o.sorte === 'cabinet', tenu = o.sorte === 'tenu';
   const m = e ? ligneEnMots(e, aujourdhui) : null;
-  const puce = e ? puceDe(e.etat) : { ton: 'hors' as const, texte: dire('console.ecran.etat.hors') };
-  const proche = e?.echeance ? joursEntre(aujourdhui, e.echeance) <= 3 : false;
+  const ca = cabinet ? cabinetEnMots(o.cabinet?.abonnement ?? null) : null;
+  const caisse: Categorie = o.cabinet?.abonnement?.categorie ?? 'hors';
+  const puce = e ? puceDe(e.etat) : { ton: caisse, texte: dire(`console.ecran.etat.${caisse}`) };
+  const echeance = e?.echeance ?? ca?.echeance ?? null;
+  const proche = echeance ? joursEntre(aujourdhui, echeance) <= 3 : false;
   // Un groupe : les offres de ses sociétés (« Essentiel + Complet »), leurs rythmes, et la remise de groupe.
   const offres = groupe ? [...new Set(o.societes.map((x) => x.faits.offre).filter((x): x is Offre => !!x))].map((x) => dire(`console.ecran.abo.offre.${x}`)) : [];
   const rythmes = groupe ? [...new Set(o.societes.map((x) => x.faits.periodicite).filter((x): x is Periodicite => !!x))].map((x) => dire(`console.ecran.abo.periodicite.${x}`)) : [];
@@ -433,7 +412,7 @@ function LigneDeLaListe({ o, aujourdhui, role, reserve, arrivees, risques, faire
         </div>
       </td>
       <td className="c-cl-abo" data-libelle={titre('console.ecran.clients.colonne.abonnement')}>
-        {cabinet ? <><b>{maj(dire('console.ecran.clients.cab.offre'))}</b>
+        {ca ? <><b>{maj(ca.offre)}</b>
           <span className="c-sous">{selon(o.cabinet?.comptes.client ?? 0, 'console.ecran.clients.cab.clients')} · {selon(o.cabinet?.comptes.tenu ?? 0, 'console.ecran.clients.cab.tenus')}</span></>
           : groupe ? <><b data-donnee>{offres.length ? offres.join(' + ') : maj(dire('console.ecran.clients.l.aucune_offre'))}</b>
             {rythmes.length ? <span className="c-sous">{rythmes.join(', ')}</span> : null}
@@ -444,12 +423,12 @@ function LigneDeLaListe({ o, aujourdhui, role, reserve, arrivees, risques, faire
       </td>
       <td className="c-cl-etat" data-libelle={titre('console.ecran.clients.colonne.etat')}>
         <Puce ton={puce.ton}>{puce.texte}</Puce>
-        {cabinet ? <span className="c-sous c-sous-espace">{dire('console.ecran.clients.cab.sans')}</span>
+        {ca ? <span className={`c-sous c-sous-espace${ca.alerte ? ' c-cl-proche' : ''}`}>{ca.phrase}</span>
           : m?.phrase ? <span className={`c-sous c-sous-espace${m.alerte ? ' c-cl-proche' : ''}`} data-donnee>{groupe && e ? `${e.raisonSociale} : ${m.phrase}` : m.phrase}</span> : null}
       </td>
       <td className="c-cl-echeance" data-libelle={titre('console.ecran.clients.colonne.echeance')}>
-        {e?.echeance ? <><b className="c-mono">{jourCourt(e.echeance)}</b><span className={`c-sous${proche ? ' c-cl-proche' : ''}`}>{dansCourt(e.echeance, aujourdhui)}</span></>
-          : <><span className="c-cl-rien">—</span><span className="c-sous">{dire(e?.etat.etat === 'lecture_seule' ? 'console.ecran.clients.ech.en_lecture' : 'console.ecran.clients.ech.sans')}</span></>}
+        {echeance ? <><b className="c-mono">{jourCourt(echeance)}</b><span className={`c-sous${proche ? ' c-cl-proche' : ''}`}>{dansCourt(echeance, aujourdhui)}</span></>
+          : <><span className="c-cl-rien">—</span><span className="c-sous">{dire((e ? e.etat.etat : caisse) === 'lecture_seule' ? 'console.ecran.clients.ech.en_lecture' : 'console.ecran.clients.ech.sans')}</span></>}
       </td>
       <td className="c-droite c-cl-par-an" data-libelle={titre('console.ecran.clients.colonne.par_an')}>
         {o.parAnHt ? <><b className="c-mono" data-donnee>{montant(o.parAnHt)}</b>
@@ -478,13 +457,13 @@ function LigneDeLaListe({ o, aujourdhui, role, reserve, arrivees, risques, faire
           <Lien href={lienDe(o)} petit fleche etiquette={titre('console.ecran.clients.ouvrir_fiche', { nom })}><span className="c-cl-ouvrir-mot">{titre('console.ecran.clients.ouvrir')}</span></Lien>
           {e && !cabinet ? (
             <MenuLigne etiquette={titre('console.ecran.clients.menu', { nom })} note={reserve}
-              actions={o.societes.flatMap((x) => actionsDe(x, role, faireDuMenu(x))
+              actions={o.societes.flatMap((x) => actionsDe(x, role, faireDuMenu(x), o.tenuPar ?? null)
                 .map((a) => (groupe ? { ...a, section: x.raisonSociale } : a)))} />
           ) : cabinet && role === 'direction' && rangerCabinet ? (
             // (0256) Un cabinet d'essai : la direction le range avec les organisations de test (le serveur revérifie
             // qu'aucun de ses dossiers n'est resté dans la liste).
             <MenuLigne etiquette={titre('console.ecran.clients.menu', { nom })} note={reserve}
-              actions={[{ titre: titre('console.ecran.clients.m.test'), sous: phrase('console.ecran.clients.m.test_cabinet_sous'), faire: () => rangerCabinet({ id: o.id, nom, sorte: 'cabinet' }) }]} />
+              actions={[{ titre: titre('console.ecran.clients.m.test'), sous: phrase('console.ecran.clients.m.test_cabinet_sous'), faire: () => rangerCabinet({ id: o.id, nom, sorte: 'cabinet', tenus: o.cabinet?.comptes.tenu ?? 0 }) }]} />
           ) : <span className="c-cl-sans-menu" aria-hidden="true" />}
         </span>
       </td>

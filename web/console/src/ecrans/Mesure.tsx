@@ -8,7 +8,7 @@ import { dire, phrase, selon, titre } from '../langue.ts';
 import { useLecture } from '../contexte.ts';
 import { entier } from '../nombres.ts';
 import { jourCourt, moisEnMots } from '../temps.ts';
-import { Alerte, Bouton, Puce } from '../ui.tsx';
+import { Alerte, Bouton, Icone, Puce } from '../ui.tsx';
 import { EtatPuce } from './Service.tsx';
 
 type Periode = 'semaine' | 'mois' | 'trente';
@@ -116,12 +116,6 @@ export function Mesure() {
           <Bandeau e={d.entonnoir} i={d.inscriptions} periode={periode} />
 
           <div className="c-me-deux">
-            <Section id="me-ecrans" titreCle={`${K}.e.titre`} sous={phrase(`${K}.e.sous`)}><PasMesure>{phrase(`${K}.e.pas`)}</PasMesure></Section>
-            <Section id="me-parcours" titreCle={`${K}.p.titre`} sous={phrase(`${K}.p.sous`)}><PasMesure>{phrase(`${K}.p.pas`)}</PasMesure></Section>
-          </div>
-          <Section id="me-refus" titreCle={`${K}.r.titre`} sous={phrase(`${K}.r.sous`)}><PasMesure>{phrase(`${K}.r.pas`)}</PasMesure></Section>
-
-          <div className="c-me-deux">
             <Section id="me-departs" titreCle={`${K}.d.titre`} sous={phrase(`${K}.d.sous`)}>
               <div className="c-me-tuiles">
                 <div className="c-me-tuile"><b className="c-mono">{entier(d.departs.resiliations)}</b>
@@ -129,7 +123,6 @@ export function Mesure() {
                 <div className="c-me-tuile"><b className="c-mono">{entier(d.departs.nonRenouveles)}</b>
                   <span>{selon(d.departs.nonRenouveles, `${K}.d.non_renouveles`)}</span></div>
               </div>
-              <PasMesure>{phrase(`${K}.d.motifs_pas`)}</PasMesure>
             </Section>
             <Section id="me-offres" titreCle={`${K}.o.titre`} sous={phrase(`${K}.o.sous`)}>
               <ul className="c-me-offres">
@@ -153,7 +146,7 @@ export function Mesure() {
             </Section>
           </div>
 
-          <div className="c-me-deux">
+          <div className="c-me-deux c-me-une">
             <Section id="me-promesses" titreCle={`${K}.g.titre`} sous={phrase(`${K}.g.sous`)}>
               <div className="c-me-promesse">
                 <p className="c-me-promesse-tete"><b>{titre(`${K}.g.support`, { h: d.promesses.heures })}</b> <Puce ton="hors">{dire(`${K}.g.propose`)}</Puce></p>
@@ -170,11 +163,19 @@ export function Mesure() {
                   : <p className="c-me-promesse-chiffre"><b>{dire(`${K}.g.sur`, { n: entier(d.promesses.urgentes.tenues), sur: entier(d.promesses.urgentes.dues) })}</b>
                     <span>{dire(`${K}.g.depuis_ouverture`)}</span></p>}
               </div>
-              <div className="c-me-promesse c-me-promesse-pas">
-                <p className="c-me-promesse-tete"><b>{titre(`${K}.g.satisfaction`)}</b></p>
-                <PasMesure>{phrase(`${K}.g.satisfaction_pas`)}</PasMesure>
-              </div>
             </Section>
+          </div>
+
+          {/* (1.390.471) Ce qui ne se mesure pas encore tenait la moitié de la page, en haut : six fois « Pas encore mesuré » avant le premier chiffre du
+              métier. Dit une fois, replié, en bas : cinq lignes, et la liste à décider. */}
+          <details className="c-carte c-me-plus-tard">
+            <summary><b>{titre(`${K}.pas.titre`)}</b><span className="c-sous">{phrase(`${K}.pas.sous`)}</span><Icone nom="bas" taille={18} /></summary>
+            <ul className="c-me-attente">
+              {[['me-ecrans', `${K}.e.titre`, `${K}.e.pas`], ['me-parcours', `${K}.p.titre`, `${K}.p.pas`], ['me-refus', `${K}.r.titre`, `${K}.r.pas`],
+                ['me-motifs', `${K}.pas.motif`, `${K}.d.motifs_pas`], ['me-satisfaction', `${K}.g.satisfaction`, `${K}.g.satisfaction_pas`]].map(([id, nom, pas]) => (
+                <li key={id} id={id}><b>{titre(nom ?? '')}</b><PasMesure>{phrase(pas ?? '')}</PasMesure></li>
+              ))}
+            </ul>
             <section className="c-me-liste" aria-labelledby="me-liste">
               <p className="c-me-surtitre">{titre(`${K}.l.surtitre`)}</p>
               <h2 id="me-liste">{titre(`${K}.l.titre`)}</h2>
@@ -185,7 +186,7 @@ export function Mesure() {
               <p className="c-me-bandeau-sous">{phrase(`${K}.l.accord_sous`)}</p>
               <p className="c-me-bandeau-sous c-me-liste-pied">{phrase(`${K}.l.pied`)}</p>
             </section>
-          </div>
+          </details>
         </div>
       ) : null}
     </>

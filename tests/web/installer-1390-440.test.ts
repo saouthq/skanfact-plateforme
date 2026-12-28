@@ -224,6 +224,7 @@ describe('Un fichier fait au téléphone', () => {
 });
 
 describe('Ouverte par son icône', () => {
+  const parLIcone = (p: Page, adresse: string) => p.evaluate((x) => { setTimeout(() => { location.href = x; }, 0); }, adresse);
   it('« Nouvelle facture » et « Caisse » ouvrent leur page, même si le cabinet s\'est ouvert en dernier', async () => {
     const manifeste = JSON.parse(fs.readFileSync(path.join(RACINE, 'web/public/manifest.webmanifest'), 'utf8')) as { id: string; start_url: string; shortcuts: Array<{ name: string; url: string }> };
     expect([manifeste.id, manifeste.start_url]).toEqual(['/', '/']);
@@ -236,15 +237,16 @@ describe('Ouverte par son icône', () => {
     for (const r of manifeste.shortcuts) {
       const { cx, p } = await appareil('/v10/vide.html', IPHONE, { agent: ANDROID });
       await p.evaluate((id) => { localStorage.setItem('skanfact.entreprise', id); }, String(cab?.id));
-      // L'entrée redirige aussitôt : attendre la fin de SON chargement échoue quand la redirection le devance (rouge chez GitHub le 28/12/2026).
-      await p.goto(`${t.serveur.adresse}${r.url}`, { waitUntil: 'commit' });
+      // L'entrée redirige aussitôt : `goto`, qui attend SA page (même au plus tôt), échoue quand la redirection le devance (deux fois rouge chez GitHub le
+      // 28/12/2026). L'icône, elle, n'attend rien : elle ouvre l'adresse, et c'est l'arrivée qui compte.
+      await parLIcone(p, r.url);
       await expect.poll(() => p.url(), { timeout: 30_000, message: r.name }).toContain(`/v10/?e=${a.ent}`);
       await expect.poll(() => p.evaluate(() => location.hash), { timeout: 30_000 }).toBe(ou[r.name]);
       await cx.close();
     }
     // Une adresse inconnue n'ouvre rien de particulier.
     const { cx, p } = await appareil('/v10/vide.html', IPHONE, { agent: ANDROID });
-    await p.goto(`${t.serveur.adresse}/?ouvrir=../../ailleurs`, { waitUntil: 'commit' });
+    await parLIcone(p, '/?ouvrir=../../ailleurs');
     await expect.poll(() => p.url(), { timeout: 30_000 }).toMatch(/\/v10\//);
     expect(p.url()).not.toContain('ailleurs');
     await cx.close();
