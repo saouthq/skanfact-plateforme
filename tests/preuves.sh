@@ -22609,7 +22609,7 @@ prouver "paie 1.257 f : les heures sup des badges ne s'arrondissent pas" modules
   "    const au_dela = apres > 0 && apres < 720 ? Math.floor(apres / pas) * pas : 0;" "    const au_dela = apres > 0 && apres < 720 ? apres : 0;" \
   'la journée lue sur les badges : le retard dès le seuil, la fin du planning dépassée, arrondie au pas réglé'
 prouver "paie 1.257 g : un jour badgé passe pour un jour sans badge" modules/personnel/moteur/compta-paie.js \
-  "&& !j.repos && j.code === 'P' && j.source === 'calendrier' && !B[String(j.jour)]).map(j => j.jour);" "&& !j.repos && j.code === 'P' && j.source === 'calendrier').map(j => j.jour);" \
+  "&& !j.repos && j.code === 'P' && j.source === 'calendrier' && !j.badge && !seules.has(j.jour)).map(j => j.jour);" "&& !j.repos && j.code === 'P' && j.source === 'calendrier' && !seules.has(j.jour)).map(j => j.jour);" \
   'les anomalies : l'\''entrée sans sortie (la fin du planning proposée), les jours sans badge ni justificatif'
 prouver "paie 1.257 h : la case ne note pas le retard du jour" modules/personnel/ecrans/entreprise/paie.js \
   "            if (d === iso) C.poserRetard(data, e, yy, mm, dd, o.code === 'P' && !o.au ? o.retard : 0);" "" \
@@ -43778,6 +43778,28 @@ prouver $'V101B — la recherche relue oublie ce qu\'on a tapé' modules/socle/e
   $'if (n && dit) { n.value = dit;' $'if (n && !dit) { n.value = dit;' $'la recherche ouverte pendant que le dossier arrive se remplit toute seule, et garde ce qu\'on tape'
 prouver $'V101C — sans le dossier, la recherche ne dit rien' modules/socle/ecrans/entreprise/app-1.js \
   $'<b>Ton dossier arrive…</b>' $'<b></b>' $'la recherche ouverte pendant que le dossier arrive se remplit toute seule, et garde ce qu\'on tape'
+
+# (1.390.456) La pointeuse lit la journée de travail ; les barèmes gardent ce qui se règle ailleurs.
+prouver $'V102A — la coupure badgée se compte comme du travail' modules/personnel/moteur/compta-paie.js \
+  $'if (n % 2 === 1 && !ouverte) plages.push([a, der]);' $'if (!ouverte) plages.push([a, der]);' $'la coupure badgée ne se compte pas : midi et soir au restaurant, le déjeuner du bureau'
+prouver $'V102B — une nuit se coupe à minuit' modules/personnel/moteur/compta-paie.js \
+  $'const coupe = fin == null ? 0 : Math.max(debut < 180 ? -120 : 0, Math.round((fin + debut - 1440) / 2));' $'const coupe = 0;' $'une nuit appartient au soir où l\'on prend son poste, jusque sur le mois d\'après'
+prouver $'V102C — arrivé après minuit, sa nuit n\'est pas à lui' modules/personnel/moteur/compta-paie.js \
+  $'return ici.length || veille.length || mn.length > 1 ? {' $'return ici.length || veille.length ? {' $'une nuit appartient au soir où l\'on prend son poste, jusque sur le mois d\'après'
+prouver $'V102D — le badge passé deux fois compte pour deux' modules/personnel/moteur/compta-paie.js \
+  $'if (!mn.length || x - mn[mn.length - 1] >= MEME_PASSAGE) mn.push(x);' $'mn.push(x);' $'la coupure badgée ne se compte pas : midi et soir au restaurant, le déjeuner du bureau'
+prouver $'V102E — l\'entrée oubliée d\'une nuit ne se dit pas' modules/personnel/moteur/compta-paie.js \
+  $'seules.add(j.jour); out.push({ sorte: \'entree\',' $'seules.add(j.jour); [].push({ sorte: \'entree\',' $'l\'entrée oubliée d\'une nuit se dit, se pose, et le fichier relu ne la perd pas'
+prouver $'V102F — le fichier relu perd l\'entrée posée à la main' modules/personnel/moteur/compta-paie.js \
+  $'...(avant && avant.entreeMain ? { entreeMain: avant.entreeMain } : {})' $'' $'l\'entrée oubliée d\'une nuit se dit, se pose, et le fichier relu ne la perd pas'
+prouver $'V102G — la pause d\'une nuit compte en heures de nuit' modules/personnel/moteur/compta-paie.js \
+  $'if (b.depart) b.plages.forEach(([x, f]) => { minutes += recouvre(x, f); });' $'if (b.depart) minutes += recouvre(b.plages[0][0], b.plages[b.plages.length - 1][1]);' $'la pause badgée au milieu d\'une nuit n\'est pas une heure de nuit'
+prouver $'V102H — la journée ne montre que l\'arrivée et le départ' modules/personnel/ecrans/entreprise/paie.js \
+  $'const badgesDits = (b, manque = \'?\') => [...b.plages.map(' $'const badgesDits = (b, manque = \'?\') => [...b.plages.slice(0, 1).map(' $'la journée se lit moment par moment, et l\'entrée oubliée d\'une nuit se met d\'un geste'
+prouver $'V102I — enregistrer les barèmes efface les équipes' modules/personnel/ecrans/entreprise/paie.js \
+  $'data.payrollSettings = { ...(data.payrollSettings || {}), ...readRates(), brackets: b, tfpTouche: true };' $'data.payrollSettings = { offDays: (data.payrollSettings || {}).offDays, ...readRates(), brackets: b, tfpTouche: true };' $'enregistrer les barèmes garde les équipes, les fériés, la nuit et les rubriques ; revenir aux valeurs livrées aussi'
+prouver $'V102J — revenir aux valeurs livrées efface les équipes' modules/personnel/ecrans/entreprise/paie.js \
+  $'data.payrollSettings = reste; save(true);' $'data.payrollSettings = {}; save(true);' $'enregistrer les barèmes garde les équipes, les fériés, la nuit et les rubriques ; revenir aux valeurs livrées aussi'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

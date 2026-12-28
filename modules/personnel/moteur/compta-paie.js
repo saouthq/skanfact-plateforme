@@ -651,9 +651,10 @@
       }
       const rm = t && t.retards ? Math.max(0, Math.round(Number(t.retards[String(d)]) || 0)) : 0;
       // Le retard noté à la main gagne ; sinon celui que lit la pointeuse (l'arrivée après le début du planning).
-      const rb = !rm && code === 'P' && t && t.badges && t.badges[String(d)] ? (journeeBadges(data, employee, iso) || {}).retard || 0 : 0;
+      const pb = passagesDuJour(data, employee, iso, s, t).mn.length > 0;
+      const rb = !rm && code === 'P' && pb ? (journeeBadges(data, employee, iso) || {}).retard || 0 : 0;
       const rt = rm || rb;
-      jours.push({ jour: d, iso, wd, code, source, repos: off.includes(wd), ...(rt ? { retard: rt } : {}), ...(rb ? { retardBadge: true } : {}), ...(t && t.badges && t.badges[String(d)] ? { badge: true } : {}), ...(code === 'F' && ferieDu(s, iso) ? { ferie: ferieDu(s, iso).nom || '' } : {}) });
+      jours.push({ jour: d, iso, wd, code, source, repos: off.includes(wd), ...(rt ? { retard: rt } : {}), ...(rb ? { retardBadge: true } : {}), ...(pb ? { badge: true } : {}), ...(code === 'F' && ferieDu(s, iso) ? { ferie: ferieDu(s, iso).nom || '' } : {}) });
     }
     const retards = jours.reduce((a, j) => a + (j.retard || 0), 0);
     // Une absence ne se compte que sur un jour ouvrable : le repos de la semaine n'est pas payé en plus, il ne se retire
@@ -713,30 +714,60 @@
       if (!t) { if (!Array.isArray(data.timesheets)) data.timesheets = []; t = { id: idPointage(e.id, y, m), employeeId: e.id, year: y, month: m, jours: {}, hs: {} }; data.timesheets.push(t); }
       t.badges = t.badges || {};
       const tout = [...vus, ...neufs].sort();
-      t.badges[d] = { h: tout, ...(avant && avant.sortieMain ? { sortieMain: avant.sortieMain } : {}) };
+      t.badges[d] = { h: tout, ...(avant && avant.sortieMain ? { sortieMain: avant.sortieMain } : {}), ...(avant && avant.entreeMain ? { entreeMain: avant.entreeMain } : {}) };
     });
     return r;
   }
+  // (1.390.456) LES PASSAGES D'UNE JOURNÉE DE TRAVAIL. Le fichier de la pointeuse se garde comme il arrive, au jour du calendrier ;
+  // la journée de travail, elle, peut finir le lendemain : l'équipe de nuit (22:00 – 6:00) badge sa sortie au matin d'après, un
+  // service du soir déborde à 1 h. Rangée au calendrier, une nuit se lisait « arrivé à 6:00, parti à 22:00 » : 16 heures au lieu
+  // de 8. La coupe tombe au milieu de ses heures de repos ; sans horaire connu, à minuit, comme avant. Les minutes comptent
+  // depuis minuit du jour où l'on prend son poste (1:00 le lendemain : 1500). Deux passages à moins de trois minutes n'en font
+  // qu'un : on badge parfois deux fois. Une sortie du matin sans l'entrée de la veille se dit à part (`seule`).
+  const MEME_PASSAGE = 3;
+  const heureDe = mn => `${String(Math.floor((mn % 1440) / 60)).padStart(2, '0')}:${String(mn % 60).padStart(2, '0')}`;
+  function passagesDuJour(data, employee, iso, s0, t0) {
+    const du = (jour, t) => { const x = t && t.badges ? t.badges[String(Number(jour.slice(8, 10)))] : null; return x || null; };
+    const mois = jour => pointageEnregistre(data, employee.id, Number(jour.slice(0, 4)), Number(jour.slice(5, 7)));
+    const q = equipeDe(s0 || baremesPaie((data && data.payrollSettings) || {}), employee), debut = q ? minutesDe(q.debut) : null, f0 = q ? minutesDe(q.fin) : null;
+    const fin = debut == null || f0 == null ? null : f0 > debut ? f0 : f0 + 1440;
+    const coupe = fin == null ? 0 : Math.max(debut < 180 ? -120 : 0, Math.round((fin + debut - 1440) / 2));
+    const t = t0 === undefined ? mois(iso) : t0, b = du(iso, t);
+    const lire = x => ((x && x.h) || []).map(minutesDe).filter(mn => mn != null);
+    const voisin = pas => { const j = ajouterJoursIso(iso, pas); return lire(du(j, j.slice(0, 7) === iso.slice(0, 7) ? t : mois(j))); };
+    const ici = lire(b).filter(mn => mn >= coupe && mn < coupe + 1440);
+    const veille = coupe < 0 ? voisin(-1).filter(mn => mn >= coupe + 1440).map(mn => mn - 1440) : [], demain = coupe > 0 ? voisin(1).filter(mn => mn < coupe).map(mn => mn + 1440) : [];
+    const tous = [...veille, ...ici, ...demain].sort((x, y) => x - y), mn = [];
+    tous.forEach(x => { if (!mn.length || x - mn[mn.length - 1] >= MEME_PASSAGE) mn.push(x); });
+    // Rien ce jour-là, qu'une sortie au matin du lendemain : l'entrée manque, et ce n'est pas une journée lue. Deux passages au
+    // matin du lendemain, si : il a pris sa nuit en retard, après minuit.
+    return ici.length || veille.length || mn.length > 1 ? { mn, seule: null, debut, fin, b } : { mn: [], seule: mn.length ? mn[mn.length - 1] : null, debut, fin, b };
+  }
   // La journée d'un salarié lue sur ses badges : l'arrivée, le départ (la sortie posée à la main, si le badge l'a oubliée),
   // le temps passé, le retard sur le planning de son équipe et ce qui dépasse le planning. `null` sans badge ce jour-là.
+  // (1.390.456) Une entrée, une sortie, une entrée, une sortie : la coupure ne se compte pas (midi et soir au restaurant se
+  // lisaient 11 h 30 au lieu de 8 h, le déjeuner badgé au bureau s'ajoutait). `plages` : chaque moment travaillé. Un nombre impair
+  // de passages : si le dernier est une sortie (il tombe à la fin de son horaire), c'est celui du milieu qui manque, et le temps va
+  // de la première à la dernière heure, comme avant ; sinon la dernière entrée attend sa sortie.
   function journeeBadges(data, employee, iso) {
-    const y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)), d = String(Number(iso.slice(8, 10)));
-    const t = pointageEnregistre(data, employee.id, y, m), b = t && t.badges ? t.badges[d] : null;
-    if (!b || !(b.h || []).length) return null;
-    const s = baremesPaie((data && data.payrollSettings) || {}), q = equipeDe(s, employee);
-    const arrivee = b.h[0], depart = b.h.length > 1 ? b.h[b.h.length - 1] : (b.sortieMain || '');
-    const a = minutesDe(arrivee), dp = minutesDe(depart);
-    const travaille = a != null && dp != null ? (dp >= a ? dp - a : dp + 1440 - a) : null;
-    const debut = q ? minutesDe(q.debut) : null, fin = q ? minutesDe(q.fin) : null;
-    const prevu = debut != null && fin != null ? (fin > debut ? fin - debut : fin + 1440 - debut) : null;
+    const s = baremesPaie((data && data.payrollSettings) || {}), P = passagesDuJour(data, employee, iso, s), n = P.mn.length;
+    if (!n) return null;
+    const { mn, debut, fin, b } = P, a = mn[0], der = mn[n - 1], main = b && b.sortieMain ? minutesDe(b.sortieMain) : null;
+    const ouverte = n % 2 === 1 && (n === 1 || (fin != null && der < fin - 120)), plages = [];
+    if (n % 2 === 1 && !ouverte) plages.push([a, der]); else for (let i = 0; i + 1 < n; i += 2) plages.push([mn[i], mn[i + 1]]);
+    const sortie = !ouverte ? der : main == null ? null : main >= der % 1440 ? main + Math.floor(der / 1440) * 1440 : main + (Math.floor(der / 1440) + 1) * 1440;
+    if (ouverte && sortie != null) plages.push([der, sortie]);
+    const arrivee = heureDe(a + 1440), depart = sortie == null ? '' : heureDe(sortie);
+    const travaille = sortie == null ? null : plages.reduce((x, [d1, f1]) => x + f1 - d1, 0);
+    const prevu = fin != null ? fin - debut : null;
     const seuil = Math.max(1, Math.round(Number(s.retardMinimum) || 0));
-    const retard = debut != null && a != null && a - debut >= seuil && a - debut < 240 ? a - debut : 0;
+    const retard = debut != null && a - debut >= seuil && a - debut < 240 ? a - debut : 0;
     // Au-delà du planning : ce qui passe la fin prévue (une arrivée en avance ne compte pas), arrondi à l'inférieur au pas
     // réglé (`hsArrondi`, en minutes ; 0 : à la minute).
-    const apres = fin != null && dp != null && depart ? (dp - fin + 1440) % 1440 : 0;
+    const apres = fin != null && sortie != null ? sortie - fin : 0;
     const pas = Math.max(1, Math.round(Number(s.hsArrondi) || 0));
     const au_dela = apres > 0 && apres < 720 ? Math.floor(apres / pas) * pas : 0;
-    return { arrivee, depart, sortieMain: !!(b.h.length < 2 && b.sortieMain), travaille, prevu, retard, auDela: au_dela, passages: b.h.length };
+    return { arrivee, depart, sortieMain: ouverte && main != null, travaille, prevu, retard, auDela: au_dela, passages: n, plages, ...(ouverte && sortie == null ? { attend: heureDe(der) } : {}) };
   }
   // À régler avant d'envoyer le pointage d'un mois : une entrée sans sortie (« Mettre la sortie à 11:00 »), et les jours de
   // travail passés sans badge ni rien pour les justifier (ni congé saisi, ni férié, ni case changée à la main) chez ceux qui
@@ -749,12 +780,18 @@
       const B = t && t.badges ? t.badges : null;
       const q = equipeDe(s, e);
       if (!B || !Object.keys(B).length) return;
-      const jours = Object.keys(B).map(Number).sort((a, b) => a - b);
-      const p = pointageDuMois(data, e, year, month);
-      jours.forEach(d => { const b = B[String(d)]; if ((b.h || []).length === 1 && !b.sortieMain) out.push({ sorte: 'sortie', employeeId: e.id, jour: d, entree: b.h[0], proposee: q && q.fin ? q.fin : '' }); });
+      const p = pointageDuMois(data, e, year, month), jours = p.jours.filter(j => j.badge).map(j => j.jour), seules = new Set();
+      // (1.390.456) La journée de travail, pas le jour du calendrier : la sortie d'une nuit est au matin du lendemain. Une sortie sans
+      // l'entrée de la veille se dit aussi.
+      p.jours.forEach(j => {
+        if (!j.badge) { const x = passagesDuJour(data, e, j.iso, s, t).seule; if (x != null) { seules.add(j.jour); out.push({ sorte: 'entree', employeeId: e.id, jour: j.jour, sortie: heureDe(x), proposee: q && q.debut ? q.debut : '' }); } return; }
+        const b = journeeBadges(data, e, j.iso);
+        if (b && b.attend) out.push({ sorte: 'sortie', employeeId: e.id, jour: j.jour, entree: b.attend, proposee: q && q.fin ? q.fin : '' });
+      });
+      if (!jours.length) return;
       if (!q || q.pointe !== 'pointeuse') return;
       const sans = p.jours.filter(j => j.jour >= jours[0] && j.jour <= jours[jours.length - 1] && (!jourIso || j.iso <= jourIso)
-        && !j.repos && j.code === 'P' && j.source === 'calendrier' && !B[String(j.jour)]).map(j => j.jour);
+        && !j.repos && j.code === 'P' && j.source === 'calendrier' && !j.badge && !seules.has(j.jour)).map(j => j.jour);
       if (sans.length) out.push({ sorte: 'sansBadge', employeeId: e.id, jours: sans });
     });
     return out;
@@ -763,6 +800,16 @@
     const t = pointageEnregistre(data, employee.id, year, month), b = t && t.badges ? t.badges[String(jour)] : null;
     if (!b || minutesDe(heure) == null) return false;
     b.sortieMain = heure;
+    return true;
+  }
+  // (1.390.456) L'entrée qu'il a oublié de badger : un passage de plus, posé par toi ce jour-là, que le fichier relu garde.
+  function poserEntree(data, employee, year, month, jour, heure) {
+    const mn = minutesDe(heure), t = pointageEnregistre(data, employee.id, year, month);
+    if (mn == null || !t) return false;
+    t.badges = t.badges || {};
+    const b = t.badges[String(jour)] || (t.badges[String(jour)] = { h: [] });
+    b.h = [...new Set([...(b.h || []), heureDe(mn)])].sort();
+    b.entreeMain = heureDe(mn);
     return true;
   }
   // (1.257.0) Un retard, en minutes, sur un jour du mois (0 l'efface). Il se note toujours ; il ne se retient que si le
@@ -1015,7 +1062,7 @@
       return { ...reste, brut: round3(Number(neuf.grossSalary) || 0), ...(payeAuTemps(neuf) ? { payeAu: neuf.payeAu, taux: round3(Number(neuf.taux)) } : {}) };
     });
   }
-  Object.assign(ajoutsDesModules, { direLeTemps, direLeDetail, salairesCorriges, PAYES_AU, payeAuTemps, heuresDUnJour, equivalentMensuel, tempsPaye, poserHeures, saisieAuTemps, prixDUneJournee, prixDesHeures, poserSalaire, brutAuTemps: fois3, congePaye });
+  Object.assign(ajoutsDesModules, { direLeTemps, direLeDetail, salairesCorriges, PAYES_AU, payeAuTemps, heuresDUnJour, equivalentMensuel, tempsPaye, poserHeures, saisieAuTemps, poserEntree, prixDUneJournee, prixDesHeures, poserSalaire, brutAuTemps: fois3, congePaye });
   // Une prime imposable par majoration : le brut de la fiche divisé par les heures d'un mois complet, majoré.
   function heuresSupDuMois(data, employee, year, month) {
     const s = baremesPaie((data && data.payrollSettings) || {});
@@ -1054,7 +1101,9 @@
     for (const j of (p || pointageDuMois(data, employee, year, month)).jours) {
       if (j.code !== 'P' || j.repos) continue;
       const b = j.badge ? journeeBadges(data, employee, j.iso) : null;
-      const a = minutesDe(b ? b.arrivee : q && q.debut), d0 = minutesDe(b ? b.depart : q && q.fin);
+      // (1.390.456) Sur ses badges, chaque moment travaillé : la coupure de l'après-midi, ou d'une nuit, n'est pas une heure de nuit.
+      if (b) { if (b.depart) b.plages.forEach(([x, f]) => { minutes += recouvre(x, f); }); continue; }
+      const a = minutesDe(q && q.debut), d0 = minutesDe(q && q.fin);
       if (a == null || d0 == null) continue;
       minutes += recouvre(a, d0 > a ? d0 : d0 + 1440);
     }

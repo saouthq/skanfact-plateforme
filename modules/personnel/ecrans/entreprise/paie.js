@@ -308,7 +308,7 @@
     const enCours = C.today() <= dernier;
     return `<section class="pa-carte" id="mp-pointage"><div class="pa-carte-t"><b>Le pointage ${/^[aeiouyéè]/i.test(mois) ? 'd\'' : 'de '}${h(mois)}</b><span class="mu">${enCours ? `en cours, jusqu'au ${h(C.fmtDate(dernier))} : ` : ''}ce que les bulletins reprendront</span>
       <button type="button" class="btn btn-sm" data-mp-pointage>${lfIc('equipe', 14)} Ouvrir le pointage</button></div>
-      ${an.length ? `<div class="bandeau ambre pa-bandeau pa-ambre mp-an" role="status">${lfIc('alerte', 18)}<span class="txt"><b>${an.length > 1 ? `${an.length} choses à régler` : 'Une chose à régler'} avant les bulletins</b><span>${h(an.slice(0, 2).map(a => { const e = emps.find(x => x.id === a.employeeId) || {}; return `${String(e.name || '').split(' ')[0]} : ${a.sorte === 'sortie' ? `une entrée sans sortie le ${a.jour}` : `${pl((a.jours || []).length, 'jour')} sans badge ni justificatif`}`; }).join(' ; '))}${an.length > 2 ? '…' : ''}</span></span><button type="button" class="btn btn-sm" data-mp-pointage>Les régler…</button></div>` : ''}
+      ${an.length ? `<div class="bandeau ambre pa-bandeau pa-ambre mp-an" role="status">${lfIc('alerte', 18)}<span class="txt"><b>${an.length > 1 ? `${an.length} choses à régler` : 'Une chose à régler'} avant les bulletins</b><span>${h(an.slice(0, 2).map(a => { const e = emps.find(x => x.id === a.employeeId) || {}; return `${String(e.name || '').split(' ')[0]} : ${a.sorte === 'sortie' ? `une entrée sans sortie le ${a.jour}` : a.sorte === 'entree' ? `une sortie sans entrée le ${a.jour}` : `${pl((a.jours || []).length, 'jour')} sans badge ni justificatif`}`; }).join(' ; '))}${an.length > 2 ? '…' : ''}</span></span><button type="button" class="btn btn-sm" data-mp-pointage>Les régler…</button></div>` : ''}
       <table class="mini lu mp-t" id="mp-t"><tbody>${emps.map(e => { const p = C.pointageDuMois(data, e, y, m); return `<tr><td><span class="cl-i">${pmAvDe(e.name)}<b>${h(e.name)}</b></span></td><td class="r">${h(resume(e, p))}</td></tr>`; }).join('')}</tbody></table></section>`;
   }
   // Le bulletin établi d'un mois reçoit les variables de ce mois (celles d'avant s'en vont) ; payé ou validé, il ne bouge pas.
@@ -3615,11 +3615,11 @@
       const venuRepos = !tj ? 'venu un jour de repos : ses heures se notent en heures sup'
         : `venu un jour de repos : ${tj.nombre > 0 ? `payé ${pct(tj.nombre)} ${uniteT(tj.unite, tj.nombre)}` : 'payé par ses heures sup'}`;
       const b = C.journeeBadges(data, e, iso), hsj = C.heuresSupDuJour(data, e, y, m, d);
-      const an = C.anomaliesPointage(data, y, m, null).find(a => a.employeeId === e.id && a.sorte === 'sortie' && a.jour === d) || null;
+      const an = C.anomaliesPointage(data, y, m, null).find(a => a.employeeId === e.id && a.sorte !== 'sansBadge' && a.jour === d) || null;
       const k = j.code === 'P' ? (hsj ? 'hs' : j.retard ? 'retard' : 'P') : j.code;
       const reste = () => { try { return Number(C.leaveBalance(data, e.id, y).remaining) || 0; } catch (_) { return null; } };
       let ton = '', dit = '';
-      if (an) { ton = 'alerte'; dit = 'pas de sortie : à régler'; }
+      if (an) { ton = 'alerte'; dit = an.sorte === 'entree' ? 'pas d\'entrée : à régler' : 'pas de sortie : à régler'; }
       else if (j.repos) dit = j.code === 'P' ? venuRepos : 'jour de repos';
       else if (k === 'A') { ton = 'alerte'; dit = absenceCoute(e, y, m, 1); }
       else if (k === 'D') { ton = 'alerte'; dit = `demi-journée : ${absenceCoute(e, y, m, 0.5)}`; }
@@ -3657,7 +3657,9 @@
       const st = C.payrollSettings(data), cur = company().currency, id = h(e.id), L = [], dis = fige ? ' disabled' : '';
       const { em, tj, heure } = x, c = x.j.code;
       const du = l => l.from === l.to ? `le ${jjmm(l.from)}` : `du ${jjmm(l.from)} au ${jjmm(l.to)}`;
-      if (x.an) L.push(`<span class="ptj-ef alerte">pas de sortie : à régler</span>${fige ? '' : x.an.proposee
+      if (x.an && x.an.sorte === 'entree') L.push(`<span class="ptj-ef alerte">sorti à ${h(x.an.sortie)} le lendemain, pas d'entrée : à régler</span>${fige || !x.an.proposee ? ''
+        : `<button type="button" class="btn btn-sm" data-an-entree="${id}" data-j="${x.d}" data-h="${h(x.an.proposee)}">${lfIc('coche', 13, 2.4)} Mettre l'entrée à ${h(x.an.proposee)}</button>`}`);
+      else if (x.an) L.push(`<span class="ptj-ef alerte">pas de sortie : à régler</span>${fige ? '' : x.an.proposee
         ? `<button type="button" class="btn btn-sm" data-an-sortie="${id}" data-j="${x.d}" data-h="${h(x.an.proposee)}">${lfIc('coche', 13, 2.4)} Mettre la sortie à ${h(x.an.proposee)}</button>`
         : `<button type="button" class="btn btn-sm" data-ptj-sortie="${id}">Mettre sa sortie…</button>`}`);
       if (x.j.repos) L.push(`<span class="mu">${c === 'P' ? h(x.venuRepos) : 'jour de repos'}</span>`);
@@ -3697,10 +3699,13 @@
       if (c === 'P' && !x.j.repos && x.b && x.b.auDela && !x.hsj) L.push(`<span class="mu">${h(hDit(x.b.auDela))} au-delà de son horaire, sur ses badges : pas compté</span>`);
       return L.join('');
     }
+    // (1.390.456) Les heures d'une journée badgée, moment par moment : « 11:00 → 15:00 · 18:30 → 22:30 ». `manque` : la sortie qu'on attend.
+    const badgesDits = (b, manque = '?') => [...b.plages.map(([x, f]) => `${hDe(x)} → ${hDe(f)}`), ...(b.attend ? [`${h(b.attend)} → ${manque}`] : [])].map(x => `<span class="ptj-mo">${x}</span>`).join(' ');
+    const hDe = mn => `${String(Math.floor(((mn + 1440) % 1440) / 60)).padStart(2, '0')}:${String((mn + 1440) % 60).padStart(2, '0')}`;
     function ligneJourHtml(e, iso, fige) {
       const x = etatJour(e, iso); if (!x) return '';
       const st = C.payrollSettings(data), q = C.equipeDe(st, e), id = h(e.id);
-      const src = x.b ? `<span class="ptj-badw"><span class="mono ptj-bad">${lfIc('importer', 12)} ${h(x.b.arrivee)} → ${x.b.depart ? h(x.b.depart) : '<b class="warn-text">?</b>'}</span>${x.b.sortieMain ? '<small class="mu">sortie mise par toi</small>' : ''}</span>`
+      const src = x.b ? `<span class="ptj-badw"><span class="mono ptj-bad">${lfIc('importer', 12)} ${badgesDits(x.b, '<b class="warn-text">?</b>')}</span>${x.b.sortieMain ? '<small class="mu">sortie mise par toi</small>' : ''}</span>`
         : `<span class="mu ptj-bad">${ptALaMain(e) ? `${lfIc('ecriture', 12)} à la main` : iso >= C.today() ? 'badges pas encore lus' : 'aucun badge ce jour'}</span>`;
       const fam = x.j.code === 'D' ? 'A' : x.j.code;
       const ouvre = s.ptjOuvre && s.ptjOuvre.id === e.id && s.ptjOuvre.iso === iso ? s.ptjOuvre.quoi : '';
@@ -3743,7 +3748,7 @@
       const etats = L.map(e => etatJour(e, iso)).filter(Boolean);
       const change = etats.filter(x => x.dit && !(x.j.repos && x.j.code === 'R')).length;
       const attendus = etats.filter(x => !x.j.repos).length;
-      const manque = L.filter(e => { const x = etatJour(e, iso); return x && x.an; });
+      const manque = L.filter(e => { const x = etatJour(e, iso); return x && x.an; }), queSortie = manque.every(e => etatJour(e, iso).an.sorte === 'sortie');
       const aValider = travailleLe(P, d);
       const vuQ = (() => { try { return localStorage.getItem('skanfact.pt-q-vu') === '1'; } catch { return false; } })();
       // (1.267.0, morceau B) Le pied résume la journée comme la maquette : « 4 là · Karim : absent · Nadia : retard 15 min ».
@@ -3756,7 +3761,7 @@
           : !attendus ? `<span class="mu">${lfIc('aide', 13)} Jour de repos pour toute l'équipe : rien à valider.</span>`
             : !aValider ? `<span class="mu">${lfIc('aide', 13)} Ceux qui pointent à la pointeuse n'ont pas de journée à valider : leurs anomalies se règlent dans « Le mois ».</span>`
               : `<span class="ptj-resume" title="Valider fige la journée : elle part telle quelle dans le mois.">${h(resume)}</span>
-                <button type="button" class="${vert}" id="ptj-valider"${manque.length ? ` aria-disabled="true" title="La sortie de ${h(manque.map(e => String(e.name || '').split(' ')[0]).join(', '))} manque : règle-la d'abord"` : ''}>${lfIc('coche', 15, 2.4)} ${manque.length ? `Régler la sortie de ${h(manque.map(e => String(e.name || '').split(' ')[0]).join(', '))}, puis valider` : `Valider la journée${iso === auj ? '' : ` du ${jjmm(iso)}`}`}</button>`;
+                <button type="button" class="${vert}" id="ptj-valider"${manque.length ? ` aria-disabled="true" title="${queSortie ? 'La sortie' : 'Un badge'} de ${h(manque.map(e => String(e.name || '').split(' ')[0]).join(', '))} manque : règle-la d'abord"` : ''}>${lfIc('coche', 15, 2.4)} ${manque.length ? `Régler ${queSortie ? 'la sortie' : 'le badge'} de ${h(manque.map(e => String(e.name || '').split(' ')[0]).join(', '))}, puis valider` : `Valider la journée${iso === auj ? '' : ` du ${jjmm(iso)}`}`}</button>`;
       cible.innerHTML = `${ptValideHtml(y, m)}
         ${st.pointageRegle || vuQ ? '' : `<div class="bandeau info pa-bandeau" id="ptj-q">${lfIc('reglages', 18)}<span class="txt"><b>Le pointage se règle en 4 questions</b><span>Comment ton équipe pointe, tes jours de travail, les retards, la nuit : une seule fois ; tout se change ensuite dans « Les horaires ».</span></span><span class="pa-bandeau-g"><button type="button" class="btn btn-sm" id="ptj-q-go">Répondre aux 4 questions</button><button type="button" class="btn btn-sm btn-ghost" id="ptj-q-non">Plus tard</button></span></div>`}
         ${jv && !verrou ? `<div class="bandeau info pa-bandeau" id="ptj-valide">${lfIc('cadenas', 18)}<span class="txt"><b>Journée ${iso === auj ? 'd\'aujourd\'hui' : `du ${h(jourDit(iso))}`} validée à ${h(heureDe(jv.le))}</b><span>Elle ne bouge plus : un choix de ce jour refuse et propose « Rouvrir la journée ». Elle part dans le mois telle quelle.</span></span><button type="button" class="btn btn-sm" id="ptj-rouvrir">${lfIc('cadenas', 14)} Rouvrir la journée</button></div>` : ''}
@@ -3885,7 +3890,7 @@
       $$('#ptj [data-ptj-sortie]').forEach(b => b.onclick = () => { const e = employeeById(b.dataset.ptjSortie); if (e) heureSortieFenetre(e, iso, redessin); });
       if ($('#ptj-valider')) $('#ptj-valider').onclick = () => {
         const b = $('#ptj-valider');
-        if (b.getAttribute('aria-disabled') === 'true') { toast(`${b.title}.`, true); const c = $('#ptj [data-an-sortie], #ptj [data-ptj-sortie]'); if (c) c.focus(); return; }
+        if (b.getAttribute('aria-disabled') === 'true') { toast(`${b.title}.`, true); const c = $('#ptj [data-an-sortie], #ptj [data-ptj-sortie], #ptj [data-an-entree]'); if (c) c.focus(); return; }
         if (enLecture('timesheets')) { toast(refusLecture('timesheets'), true); return; }
         validerJour(iso); save(true); redessin();
         toastUndo(`Journée ${iso === auj ? 'd\'aujourd\'hui' : `du ${jjmm(iso)}`} validée : elle part telle quelle dans le mois`, () => { data.joursValides = joursValides().filter(x => x.iso !== iso || x.rouvertLe); save(true); redessin(); });
@@ -4248,14 +4253,14 @@
           C.importerBadges(copie, lu.passages, true);
           const mois = new Set(lu.passages.map(p => p.iso.slice(0, 7)));
           const an = [...mois].flatMap(ym => C.anomaliesPointage(copie, Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), C.today()));
-          const sorties = an.filter(a => a.sorte === 'sortie').length, sans = an.filter(a => a.sorte === 'sansBadge').reduce((x, a) => x + a.jours.length, 0);
+          const sorties = an.filter(a => a.sorte === 'sortie').length, entrees = an.filter(a => a.sorte === 'entree').length, sans = an.filter(a => a.sorte === 'sansBadge').reduce((x, a) => x + a.jours.length, 0);
           $('#ib-per', root).value = r.du ? `du ${C.fmtDate(r.du).slice(0, 5)} au ${C.fmtDate(r.au).slice(0, 5)}` : '—';
           $('#ib-t', root).innerHTML = `<tbody>
             <tr><td>Badges lus</td><td class="num">${lu.passages.length}${lu.illisibles ? ` <small class="warn-text">${pl(lu.illisibles, 'ligne illisible', 'lignes illisibles')}</small>` : ''}</td></tr>
             <tr><td>Rattachés à un salarié<small>par le n° de badge de sa fiche</small></td><td class="num">${r.rattaches}</td></tr>
             <tr><td>Déjà importés${dernierImport() ? `<small>le ${h(C.fmtDate(C.jourDeLInstant(dernierImport().le)))}</small>` : ''}, ignorés</td><td class="num">${r.deja}</td></tr>
             ${r.inconnus.length ? `<tr><td>Badges qu'aucune fiche ne porte<small>pose leur n° sur la fiche du salarié, puis importe à nouveau</small></td><td class="num warn-text">${h(r.inconnus.join(', '))}</td></tr>` : ''}
-            <tr><td>Anomalies</td><td class="num"><b>${an.length}</b> <small>${[sorties ? pl(sorties, 'sortie manquante', 'sorties manquantes') : '', sans ? pl(sans, 'jour sans badge', 'jours sans badge') : ''].filter(Boolean).join(' · ') || 'aucune'}</small></td></tr></tbody>`;
+            <tr><td>Anomalies</td><td class="num"><b>${an.length}</b> <small>${[sorties ? pl(sorties, 'sortie manquante', 'sorties manquantes') : '', entrees ? pl(entrees, 'entrée manquante', 'entrées manquantes') : '', sans ? pl(sans, 'jour sans badge', 'jours sans badge') : ''].filter(Boolean).join(' · ') || 'aucune'}</small></td></tr></tbody>`;
           const neuf = r.rattaches - r.deja;
           $('#ib-ok', root).disabled = !(neuf > 0);
           $('#ib-ok span', root).textContent = neuf > 0 ? `Importer les ${neuf} badge${neuf > 1 ? 's' : ''}` : 'Rien de neuf à importer';
@@ -4287,6 +4292,7 @@
       const av = `<span class="pa-av" style="--c:${h(C.couleurDe(e.name || ''))}" aria-hidden="true">${h(C.initialesDe(e.name || ''))}</span>`;
       const prenom = h(String(e.name || '').split(' ')[0]);
       if (a.sorte === 'sortie') return `<li>${av}<span class="pt-an-n"><b>${prenom}, le ${String(a.jour).padStart(2, '0')}/${String(m).padStart(2, '0')} : une entrée à ${h(a.entree)}, pas de sortie</b><small>oubli de badge ?${a.proposee ? ` Sur le planning, il finit à ${h(a.proposee)}` : ''}</small></span>${a.proposee ? `<button type="button" class="btn btn-sm" data-an-sortie="${h(e.id)}" data-j="${a.jour}" data-h="${h(a.proposee)}">Mettre la sortie à ${h(a.proposee)}</button>` : `<button type="button" class="btn btn-sm" data-an-case="${h(e.id)}" data-j="${a.jour}">Voir la case…</button>`}</li>`;
+      if (a.sorte === 'entree') return `<li>${av}<span class="pt-an-n"><b>${prenom}, le ${String(a.jour).padStart(2, '0')}/${String(m).padStart(2, '0')} : une sortie à ${h(a.sortie)} le lendemain, pas d'entrée</b><small>oubli de badge ?${a.proposee ? ` Sur le planning, il commence à ${h(a.proposee)}` : ''}</small></span>${a.proposee ? `<button type="button" class="btn btn-sm" data-an-entree="${h(e.id)}" data-j="${a.jour}" data-h="${h(a.proposee)}">Mettre l'entrée à ${h(a.proposee)}</button>` : `<button type="button" class="btn btn-sm" data-an-case="${h(e.id)}" data-j="${a.jour}">Voir la case…</button>`}</li>`;
       const cout = C.round3(prixDuJour(e, y, m) * a.jours.length);
       const bal = (() => { try { return C.leaveBalance(data, e.id, y); } catch (_) { return null; } })();
       const dits = a.jours.length > 3 ? `${a.jours.length} jours` : `les ${a.jours.map(d => String(d).padStart(2, '0')).join(', ').replace(/, ([^,]*)$/, ' et $1')}/${String(m).padStart(2, '0')}`;
@@ -4307,6 +4313,13 @@
         if (!C.poserSortie(data, e, y, m, Number(b.dataset.j), b.dataset.h)) return;
         save(); apres();
         toastUndo(`${e.name} : sortie du ${String(b.dataset.j).padStart(2, '0')}/${String(m).padStart(2, '0')} mise à ${b.dataset.h}`, () => { data.timesheets = JSON.parse(avant); save(); apres(); });
+      });
+      $$('[data-an-entree]').forEach(b => b.onclick = () => {
+        const e = employeeById(b.dataset.anEntree); if (!e || !peutPointerLe(`${y}-${String(m).padStart(2, '0')}-01`)) return;
+        const avant = JSON.stringify(data.timesheets || []);
+        if (!C.poserEntree(data, e, y, m, Number(b.dataset.j), b.dataset.h)) return;
+        save(); apres();
+        toastUndo(`${e.name} : entrée du ${String(b.dataset.j).padStart(2, '0')}/${String(m).padStart(2, '0')} mise à ${b.dataset.h}`, () => { data.timesheets = JSON.parse(avant); save(); apres(); });
       });
       $$('[data-an-case]').forEach(b => b.onclick = () => { const e = employeeById(b.dataset.anCase); if (e) caseFenetre(e, y, m, Number(b.dataset.j), apres); });
       $$('[data-an-sans]').forEach(b => b.onclick = () => { const e = employeeById(b.dataset.anSans); if (e) sansBadgeFenetre(e, y, m, b.dataset.j.split(',').map(Number), apres); });
@@ -4524,7 +4537,7 @@
       return `<section class="pa-carte" id="pt-sem"><div class="pa-carte-t"><b>${h(e.name)} · semaine du ${J[0].jour} au ${J[J.length - 1].jour} ${h(MONTHS_LONG[m - 1])}</b><span class="mu">${q && q.debut ? `planning : ${h(q.debut)} – ${h(q.fin)}, ${h(joursDitCourt(q.jours))}` : 'lue sur ses badges'}</span>
           <span class="pt-sem-nav"><button type="button" class="pt-nav-b" data-sem="${Math.max(1, lundi - 7)}" ${lundi > 1 ? '' : 'disabled'} aria-label="La semaine d'avant">${ICONE_CHEVRON}</button><button type="button" class="pt-nav-b pt-nav-s" data-sem="${lundi + 7}" ${lundi + 7 <= p.jours.length ? '' : 'disabled'} aria-label="La semaine d'après">${ICONE_CHEVRON}</button></span></div>
         <div class="pt-sem-c"><table class="mini pt-sem-t"><thead><tr><th>Jour</th><th>Arrivée</th><th>Départ</th><th class="r">Travaillé</th><th>Au bulletin</th></tr></thead><tbody>
-          ${L.map(x => `<tr><td>${jj(x.j)}</td><td class="mono">${x.b ? h(x.b.arrivee) : '—'}</td><td class="mono">${x.b && x.b.depart ? h(x.b.depart) : '—'}</td><td class="r">${x.b ? hDit(x.b.travaille) : x.j.repos ? 'repos' : '—'}</td><td>${auBul(x)}</td></tr>`).join('')}
+          ${L.map(x => `<tr><td>${jj(x.j)}</td><td class="mono">${x.b ? h(x.b.arrivee) : '—'}</td><td class="mono">${x.b && x.b.depart ? h(x.b.depart) : '—'}</td><td class="r">${x.b ? hDit(x.b.travaille) : x.j.repos ? 'repos' : '—'}${x.b && x.b.plages.length > 1 ? `<small class="mu ptj-coupe">${badgesDits(x.b)}</small>` : ''}</td><td>${auBul(x)}</td></tr>`).join('')}
         </tbody><tfoot><tr><td colspan="3">La semaine</td><td class="r">${hDit(tot)}</td><td>${hs ? `${hDit(hs)} au-delà du planning` : 'rien au-delà du planning'}</td></tr></tfoot></table></div>
         <div class="pt-sem-pied"><span class="mu">Les heures sup se comptent après la fin du planning de son équipe, ${Number(st.hsArrondi) > 0 ? `arrondies à ${Number(st.hsArrondi)} min inférieures (ton réglage)` : 'à la minute (aucun arrondi n\'est réglé)'}  ; un retard se note${st.retenirRetards ? ' et se retient (ton réglage)' : ', il ne se retient pas'}. Ces règles : À VÉRIFIER\u2060 avec ton comptable.</span>
           ${mois ? (maj ? `<button type="button" class="btn btn-sm" id="pt-sem-hs" ${C.round3(dejaHs) === viseHs ? 'disabled' : ''}>${C.round3(dejaHs) === viseHs ? `${pct(viseHs)} h sup du mois déjà dans la grille` : `Mettre ses ${pct(viseHs)} h sup du mois dans la grille (+${pct(maj)} %)`}</button>` : '<span class="small warn-text">Ses badges donnent des heures sup : règle d\'abord leur majoration dans « Les horaires ».</span>') : ''}</div></section>`;
@@ -4774,7 +4787,7 @@
           if (cp.t) L.push(['', quand, 'seuls ses jours travaillés se paient', '']);
           else L.push(['', quand, entier ? `${pct(p.payes)} jours payés sur ${pct(p.total)}` : `${pct(p.payes)} jours payés : ${pct(p.total)} moins ${pct(hors)} hors de son contrat`, entier ? 'mois entier' : 'au prorata']);
         }
-        an.filter(a => a.employeeId === e.id).forEach(a => L.push(['alerte', a.sorte === 'sortie' ? 'sortie oubliée' : 'jours sans badge', a.sorte === 'sortie' ? `le ${String(a.jour).padStart(2, '0')}/${String(m).padStart(2, '0')}` : datesDites(a.jours, m), 'à régler']));
+        an.filter(a => a.employeeId === e.id).forEach(a => L.push(['alerte', a.sorte === 'sortie' ? 'sortie oubliée' : a.sorte === 'entree' ? 'entrée oubliée' : 'jours sans badge', a.sorte !== 'sansBadge' ? `le ${String(a.jour).padStart(2, '0')}/${String(m).padStart(2, '0')}` : datesDites(a.jours, m), 'à régler']));
         const A = de('A'), D = de('D'), Co = de('C'), Ma = de('M');
         if (A.length) L.push(['', `absent ${pl(A.length, 'jour')}`, datesDites(A, m), `− ${C.money(C.round3(un * A.length), cur)}`]);
         if (D.length) L.push(['', pl(D.length, 'demi-journée', 'demi-journées'), datesDites(D, m), `− ${C.money(C.round3(un * D.length / 2), cur)}`]);
@@ -5795,8 +5808,9 @@
         // proposition du métier reviendrait écraser le taux le jour où quelqu'un change d'activité
         // dans l'assistant — le défaut exact de `regimeTouche` en 7.30.0, qui n'était pas enregistré
         // et repartait à `undefined` au rejeu.
-        // (1.249.0) Les jours de repos se règlent dans « Les horaires » du pointage : enregistrer les barèmes ne les gardait pas.
-        data.payrollSettings = { ...(Array.isArray((data.payrollSettings || {}).offDays) ? { offDays: data.payrollSettings.offDays } : {}), ...readRates(), brackets: b, tfpTouche: true };
+        // (1.390.456) Ce qui se règle ailleurs reste : les équipes, les fériés, la nuit, les retards, les rubriques. Enregistrer les
+        // barèmes les effaçait tous, sauf les jours de repos (1.249.0) ; « Revenir aux valeurs livrées » aussi.
+        data.payrollSettings = { ...(data.payrollSettings || {}), ...readRates(), brackets: b, tfpTouche: true };
         save(true); modifie = false; clearGuard(garde);
         return true;
       };
@@ -5836,9 +5850,10 @@
       };
       $('#rf-reset').onclick = async () => {
         // Le bouton dit le geste, pas « Confirmer » : on REMPLACE des taux qu'on avait décidés.
-        if (!await confirmDialog('Revenir aux valeurs livrées avec SkanFact ?\n\nLes taux et le barème réglés ici seront remplacés. Les bulletins déjà établis gardent leur propre calcul et ne changeront pas.', 'Revenir aux valeurs livrées', true)) return;
+        if (!await confirmDialog('Revenir aux valeurs livrées avec SkanFact ?\n\nLes taux et le barème réglés ici seront remplacés. Tes équipes, tes horaires et tes jours fériés ne bougent pas. Les bulletins déjà établis gardent leur propre calcul et ne changeront pas.', 'Revenir aux valeurs livrées', true)) return;
         modifie = false; clearGuard(garde);
-        data.payrollSettings = {}; save(true); toast('Barèmes réinitialisés'); draw();
+        const reste = { ...(data.payrollSettings || {}) }; [...Object.keys(readRates()), 'brackets', 'tfpTouche'].forEach(k => delete reste[k]);
+        data.payrollSettings = reste; save(true); toast('Barèmes réinitialisés'); draw();
       };
     }
 

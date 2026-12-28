@@ -1398,6 +1398,10 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm .ptj-n small { font-size: 12px; color: var(--gris); }
 .pm .ptj-badw { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .pm .ptj-bad { white-space: nowrap; font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; }
+/* (1.390.456) Une journée badgée en plusieurs moments (midi, puis le soir) : un moment par ligne quand la place manque. */
+.pm .ptj-badw .ptj-bad { flex-wrap: wrap; gap: 0 9px; }
+.pm .ptj-mo { white-space: nowrap; }
+.pm .ptj-coupe { display: block; font-weight: 400; }
 .pm .ptj-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 11px; background: var(--papier-2); border: 1px solid var(--trait); }
 .pm .ptj-seg button { border: 0; background: none; padding: 6px 10px; border-radius: 8px; font: inherit; font-size: 12.5px; font-weight: 500; color: var(--gris); cursor: pointer; white-space: nowrap; }
 .pm .ptj-seg button:hover:not(:disabled) { color: var(--encre); }

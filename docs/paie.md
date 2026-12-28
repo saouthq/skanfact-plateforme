@@ -2163,7 +2163,7 @@ geste, la fenêtre dit ce que le fichier donnerait (lus, rattachés par le n° d
 inconnus, anomalies), calculé sur une copie : rien n'est écrit avant « Importer les N badges ». Un passage déjà importé
 s'ignore ; la main gagne toujours (un congé posé reste).
 
-**La journée lue sur les badges** (`journeeBadges`) : l'arrivée, le départ, le travaillé ; le **retard** dès le seuil réglé
+**La journée lue sur les badges** (`journeeBadges` ; depuis la 1.390.456, moment par moment, voir plus bas) : l'arrivée, le départ, le travaillé ; le **retard** dès le seuil réglé
 (« Un retard compte dès », 0 = à la minute) ; ce qui passe la fin du planning, arrondi au pas réglé (« Heures sup des badges,
 arrondies à »). « La semaine de X, heure par heure » (Par salarié) le montre jour par jour, et met d'un geste
 ses heures sup du mois dans la grille (+25 %).
@@ -2773,3 +2773,20 @@ loi de finances 2026, art. 87 ; loi de finances 2027 (loi n° 2026-22, JORT n° 
   (2,667 l'heure), 470,251 à 40 heures (2,713) ; en 2027, 582,400 et 493,304.
 - Tests : `tests/moteur/paie-au-temps-1390-426.test.ts`, `tests/v10/paie.test.ts`, `tests/web/paie-au-temps-1390-426.test.ts`,
   `tests/web/cabinet-paie-au-temps-1390-426.test.ts`, `tests/web/paie-bon-a-payer.test.ts` ; preuves V80B et suivantes.
+
+## La pointeuse lit la journée de travail (1.390.456)
+
+- **Le fichier se garde comme il arrive**, au jour du calendrier (`timesheets[].badges`) ; la journée de travail se lit à côté
+  (`passagesDuJour`, compta-paie.js). Un passage du matin appartient à la nuit d'avant quand il tombe avant le milieu de ses heures de
+  repos : l'équipe 22:00 – 6:00 se lisait « arrivé à 6:00, parti à 22:00 », 16 heures au lieu de 8. Sans horaire connu, la coupe reste à
+  minuit.
+- **Une entrée, une sortie, une entrée, une sortie** : la coupure badgée ne se compte pas (midi et soir au restaurant se lisaient 11 h 30 au
+  lieu de 8 h). `plages` porte chaque moment, et l'écran les montre : « 11:00 → 15:00 · 18:30 → 22:30 ». Un nombre impair de passages :
+  la dernière entrée attend sa sortie, sauf si le dernier passage tombe à la fin de l'horaire (c'est alors un passage du milieu qui
+  manque, et le temps va de la première à la dernière heure, comme avant). Deux passages à moins de trois minutes n'en font qu'un.
+- **Les heures de nuit** se comptent sur ces moments : une pause badgée au milieu de la nuit n'en est pas une.
+- **L'entrée oubliée d'une nuit** se dit dans « À régler » et sur la journée (« sorti à 06:03 le lendemain, pas d'entrée »), avec « Mettre
+  l'entrée à 22:00 » (`poserEntree`), que le fichier relu garde.
+- **Corrigé au passage** : enregistrer les barèmes de la paie, ou revenir aux valeurs livrées, effaçait les équipes, les jours fériés, la
+  plage de nuit, la retenue des retards et les rubriques. Cette page n'écrit plus que ce qu'elle montre.
+- Tests : `tests/moteur/pointeuse-coupure-nuit-1390-456.test.ts`, `tests/web/pointeuse-ecran-1390-456.test.ts` ; preuves V102A à V102J.
