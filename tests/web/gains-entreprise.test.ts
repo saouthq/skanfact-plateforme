@@ -31,26 +31,26 @@ describe('les gains rapides de la revue de l\'entreprise, à l\'écran', () => {
   it('le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois', async () => {
     const { cx, p, erreurs } = await t.ouvrir(a, '#/compta', ORDINATEUR);
     await p.locator('#c-tabs [data-tab="calendrier"]').click();
-    const lignes = p.locator('#c-body .panel').filter({ has: p.locator('h2', { hasText: 'Ce qui arrive' }) }).locator('tbody tr');
-    await lignes.first().waitFor({ timeout: 15_000 });
-    const tva = lignes.filter({ hasText: /Déclaration mensuelle/ });
-    const noms = (await tva.locator('strong').allInnerTexts()).map(net);
+    // (1.390.462) La page des échéances : l'année ne se dit que quand ce n'est pas celle en cours.
+    const tva = p.locator('#ec-page .ec-l[data-ec^="tva-"]');
+    await tva.first().waitFor({ timeout: 15_000 });
+    const noms = (await tva.locator('.tx b').allInnerTexts()).map(net);
     expect(noms.length).toBeGreaterThan(2);
-    for (const n of noms) expect(n).toMatch(/^Déclaration (de |d')[a-zûé]+ \d{4}$/);
+    for (const n of noms) expect(n).toMatch(/^Déclaration (de |d')[a-zûé]+( \d{4})?$/);
     expect(new Set(noms).size).toBe(noms.length);
     // Un mois en retard dit ce qu'il y a à payer, jamais « Retenues de l'année ».
-    const retards = (await tva.filter({ has: p.locator('.badge.retard') }).allInnerTexts()).map(net);
+    const retards = (await p.locator('#ec-retard .ec-l[data-ec^="tva-"]').allInnerTexts()).map(net);
     expect(retards.length).toBe(2);
-    for (const r of retards) { expect(r).toMatch(/À payer : [\d ]+,\d{3} DT\. Pas encore marquée déposée/); expect(r).not.toMatch(/retenues de l'année/i); }
-    // La note des déclarations du mois : une fois, sous le tableau, plus sur chaque ligne.
-    const page = net(await p.locator('#c-body').innerText());
-    const arrive = page.slice(page.indexOf('Ce qui arrive'), page.indexOf('Les échéances et leur réglage'));
-    expect(arrive.match(/Déclaration et paiement de la TVA du mois précédent/g)).toHaveLength(1);
+    for (const r of retards) { expect(r).toMatch(/en retard d.* [\d ]+,\d{3} Préparer$/); expect(r).not.toMatch(/retenues de l'année/i); }
+    // Ce que la page explique se lit une fois, dans le « i » ; plus une note sur chaque ligne.
+    expect(net(await p.locator('#c-body').innerText())).not.toMatch(/Déclaration et paiement de la TVA du mois précédent/);
     await photo(p, 'gains-calendrier');
-    // « Marquer déposée » dit de quel mois, et le panneau « Déjà déposées » le garde.
-    await tva.first().getByRole('button', { name: 'Marquer déposée' }).click();
-    await expect.poll(async () => net(await p.locator('#toast').innerText())).toContain(`${noms[0] ?? '?'} marquée déposée`);
-    await expect.poll(async () => net(await p.locator('#c-body').innerText())).toMatch(new RegExp(`Déjà déposées .*${noms[0] ?? '?'} `));
+    // Notée déposée, on lit de quel mois, et « Déjà fait » le garde.
+    await p.locator('#ec-deposees').click();
+    await p.locator('#modal-root [data-ec-coche="1"]').uncheck();
+    await p.locator('#modal-root #ok').click();
+    await expect.poll(async () => net(await p.locator('#toast').innerText())).toContain(`${noms[0] ?? '?'} : notée déposée`);
+    await expect.poll(async () => net(await p.locator('#ec-faites').innerText())).toMatch(new RegExp(`Déjà fait .*${noms[0] ?? '?'} notée déposée le `));
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);

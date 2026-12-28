@@ -140,6 +140,50 @@
 #cm-envoi .lm-cree { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
 #cm-envoi .lm-cree .field { margin: 0; flex: 0 1 260px; }
 
+/* ---------- les échéances (1.390.462) ---------- */
+.ec-l { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto 98px; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--sb-trait); font-size: 14px; }
+.ec-l:last-child { padding-bottom: 0; }
+.ec-j { padding: 5px 0 6px; border-radius: 10px; background: var(--sb-creux); line-height: 1.15; text-align: center; }
+.ec-j b { display: block; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ec-j small { font-size: 11.5px; font-weight: 600; color: var(--sb-gris); }
+.ec-l.ret .ec-j { background: var(--sb-rouge-doux); }
+.ec-l.ret :is(.ec-j, .ec-j small, .tx span) { color: var(--sb-rouge-texte); }
+.ec-l.tot .ec-j { background: var(--sb-ambre-doux); }
+.ec-l.tot :is(.ec-j, .ec-j small) { color: var(--sb-ambre-texte); }
+.ec-l .tx b { display: block; font-weight: 600; line-height: 1.35; }
+.ec-l .tx span { font-size: 13px; line-height: 1.4; color: var(--sb-gris); text-wrap: pretty; }
+.ec-l .m { font-weight: 650; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.ec-l .m small { display: block; font-size: 12px; font-weight: 400; color: var(--sb-gris); }
+.ec-l .btn:not(.ico) { justify-content: center; }
+.ec-l .btn.ico { justify-self: end; }
+.ec-mois { margin: 18px 0 8px; font-size: 13px; font-weight: 650; color: var(--sb-gris); }
+.cm-tete + .ec-mois { margin-top: 12px; }
+:is(#ec-retard, #ec-cabinet, #ec-avant) .cm-sous { margin: 2px 0 12px; }
+.ec-pied { display: flex; align-items: center; gap: 14px; padding-top: 14px; border-top: 1px solid var(--sb-trait); }
+.ec-pied span { font-size: 13px; line-height: 1.4; color: var(--sb-gris); }
+.ec-pied .btn { flex: none; }
+.ec-f { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--sb-trait); font-size: 14px; line-height: 1.4; }
+.cm-liste .ec-f:last-child { padding-bottom: 0; }
+.ec-f .tx { flex: 1; min-width: 0; }
+.ec-f b { display: block; font-weight: 600; }
+.ec-f .tx > span { font-size: 13px; color: var(--sb-gris); text-wrap: pretty; }
+.ec-f .btn { flex: none; align-self: center; }
+.cm-rd.non { background: var(--sb-creux); font-weight: 700; color: var(--sb-gris); }
+.ec-du { display: block; margin-top: 2px; font-size: 13px; color: var(--sb-ambre-texte); }
+.ec-note { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--sb-trait); font-size: 13px; line-height: 1.45; color: var(--sb-gris); text-wrap: pretty; }
+/* Ses trois fenêtres : ce qui est déposé, ce qui est fait, ce qui te concerne. */
+.ec-fen > :first-child { border-top: 0; }
+.ec-c { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 14px; margin: 0; padding: 12px 0; border-top: 1px solid var(--sb-trait); font-size: 14px; font-weight: 400; cursor: pointer; }
+.ec-c input { width: 18px; height: 18px; margin: 0; accent-color: var(--sb-sarcelle); }
+.ec-c .tx b { display: block; font-weight: 600; line-height: 1.35; }
+.ec-c .tx span { font-size: 13px; line-height: 1.4; color: var(--sb-gris); text-wrap: pretty; }
+.ec-c .m { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ec-r { display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--sb-trait); }
+.ec-r .ec-c { flex: 1; grid-template-columns: 22px minmax(0, 1fr); border-top: 0; }
+.ec-q { flex: none; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--sb-gris); }
+.ec-q input { width: 62px; }
+.ec-q select { width: auto; }
+
 /* ---------- la tablette, puis le téléphone ---------- */
 @media (max-width: 1180px) {
   .cm { grid-template-columns: minmax(0, 1fr); }
@@ -190,6 +234,21 @@
   .cm-dl .ta { grid-area: 2 / 2; padding-inline-end: 4px; }
   .cm-dl .ba:empty, .cm-dl .ta:empty { display: none; }
   .cm-cp { min-height: 44px; padding-inline: 11px; }
+  /* Une échéance : la ligne entière se touche, un chevron le dit ; son bouton couvre la ligne, sans se voir. */
+  .ec-l { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 12px; }
+  .ec-l > span:empty:not(.m) { display: none; }
+  .ec-l.ouvre { padding-inline-end: 22px; }
+  .ec-l.ouvre::after { content: ''; position: absolute; inset-inline-end: 4px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--sb-gris-2); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+  .ec-l :is(.btn, .btn.ico) { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; opacity: 0; }
+  .ec-l:has(.btn:focus-visible) { outline: 2px solid var(--sb-sarcelle); outline-offset: 2px; border-radius: 6px; }
+  .ec-pied { flex-direction: column; align-items: stretch; }
+  .ec-pied .btn { min-height: 44px; justify-content: center; }
+  .ec-f .btn, .ec-c { min-height: 44px; }
+  .ec-du { min-height: 44px; }
+  .ec-r { flex-wrap: wrap; gap: 0 14px; padding-bottom: 12px; }
+  .ec-r .ec-c { flex: 1 1 100%; padding-bottom: 6px; }
+  .ec-q { margin-inline-start: 36px; }
+  .ec-q :is(input, select) { min-height: 44px; }
 }
 /* Sous le doigt, tablette comprise : un lien et une flèche répondent sur la hauteur d'un doigt, sans rien pousser. */
 @media screen and (pointer: coarse) {
@@ -197,4 +256,6 @@
   .cm-tout { min-height: 44px; }
   .cm-tete .cm-lien { min-width: 44px; min-height: 44px; margin-block: -13px; text-align: end; }
   .cm-t td .cm-lien { min-height: 44px; margin-block: -7px; }
+  .ec-l .btn, .ec-f .btn, .ec-c, .ec-du, .ec-q :is(input, select) { min-height: 44px; }
+  .ec-l .btn.ico { min-width: 44px; }
 }

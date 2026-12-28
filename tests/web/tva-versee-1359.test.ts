@@ -168,10 +168,10 @@ describe('bout en bout 17 : la TVA déclarée par le cabinet, versée par l\'ent
     expect(lignes.find((l) => l[0] === '4365')).toEqual(['4365', 96, 0]);
     expect(lignes.find((l) => l[0] !== '4365')?.slice(1)).toEqual([0, 96]);
 
-    // 4. Les échéances : la ligne d'octobre dit le versement.
+    // 4. Les échéances : la ligne d'octobre, déposée par le cabinet, ne demande plus rien à verser.
     await onglet(p, 'calendrier');
-    await expect.poll(async () => net(await p.locator('#decl-cabinet tr[data-periode="2026-10"]').innerText().catch(() => '')), { timeout: 15_000 })
-      .toContain(`versée le ${aujourdhui}`);
+    await expect.poll(async () => net(await p.locator('[data-ec-faite="tva-2026-10"]').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Déclaration d'octobre déposée par ton cabinet le \d+ novembre/);
+    expect(await p.locator('[data-ec-faite="tva-2026-10"] [data-ec-mois]').count()).toBe(0);
 
     // 5. Le Cabinet : l'étape de la déclaration dit le versement de Sarra, et « Marquer payée » prend sa date.
     const kx = await contexte(leila);

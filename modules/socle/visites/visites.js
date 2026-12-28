@@ -186,7 +186,7 @@
     'compta:grandlivre': "Le grand livre : chaque compte, ses mouvements un par un, et son solde qui avance.",
     'compta:balance': "La balance : un compte par ligne, avec son solde. Le premier contrôle d'un comptable : tout tombe juste.",
     'compta:etats': "Le bilan et le résultat, déduits de la balance.",
-    'compta:calendrier': "Ce qui est à déposer, les retards d'abord : tu pointes chaque déclaration quand elle est déposée.",
+    'compta:calendrier': "Ce qui est en retard, ce qui arrive et ce qui est fait : une ligne par déclaration. Tu la prépares d'ici, et tu la notes déposée quand c'est fait.",
     'compta:clotures': "Clôturer un mois le fige : plus aucune pièce datée de ce mois ne se modifie. C'est ce qui rend tes déclarations définitives.",
     'compta:cabinet': "Ton comptable sur SkanFact Cabinet : il lit tes livres au fil de tes pièces, sans rien à lui envoyer. Et les questions qu'il te pose.",
     'paie:bulletins': "Le mois : ce qui reste à traiter, les contrôles des bulletins, puis le geste suivant (établir, approuver, payer, remettre). Un bulletin payé ne se réécrit pas : il se régularise sur le mois suivant.",
@@ -578,7 +578,7 @@
   b('#s-relances', "Ouvre les relances.");
 
   // ---------- comptabilité ----------
-  b('#cm-geste', "L'étape qui suit pour ce mois : préparer la déclaration, puis clôturer.");
+  b('#cm-geste', "L'étape qui suit : préparer la déclaration la plus pressée, puis clôturer le mois.");
   b('#cm-plus', "Les autres gestes du mois : ses pièces en un seul fichier, les dates limites, la comptabilité complète.", { nom: 'Autres gestes' });
   b('[data-cm-mois]', "Ouvre ce mois, ou toute l'année mois par mois. Son état se lit dessous : en retard, à déclarer, déclaré, clos.", { nom: 'Un mois', cle: 'cm-mois' });
   b('#cm-an-prec, #cm-an-suiv', "Passe à l'année d'avant ou d'après.", { nom: 'L\'année', cle: 'cm-an' });
@@ -609,11 +609,17 @@
   b('#carry-oublier', "Retire le crédit saisi à la main pour cette année : SkanFact calcule déjà le report.");
   b('[data-cert]', "Note que l'attestation de retenue à la source est reçue.", { nom: 'Marquer reçue', cle: 'cert' });
   b('[data-check]', "Ouvre ce que ce contrôle signale.", { nom: 'Voir', cle: 'check' });
-  b('[data-fdone]', "Note que cette échéance est déposée (un pense-bête : SkanFact ne dépose rien).", { nom: 'Marquer déposée', cle: 'fdone' });
-  b('[data-fundo]', "Retire la mention « déposée ».", { nom: 'Retirer « déposée »', cle: 'fundo' });
-  b('[data-fvers]', "Prépare ce qu'il faut pour cette échéance.", { nom: 'Préparer', cle: 'fvers' });
-  b('[data-active]', "Active ou désactive cette échéance dans ton calendrier.", { nom: 'Active', cle: 'active' });
-  b('[data-day]', "Le jour du mois de l'échéance.", { nom: 'Jour', cle: 'day' });
+  b('#ec-page [data-ec-geste="preparer"]', "Ouvre les cases de cette déclaration, dans l'ordre du formulaire du site des impôts.", { nom: 'Préparer', cle: 'ec-preparer' });
+  b('#ec-page [data-ec-geste="social"]', "Ouvre cette déclaration dans la Paie, là où elle se prépare.", { nom: 'Préparer', cle: 'ec-social' });
+  b('#ec-page [data-ec-geste="voir"]', "Ouvre le mois : ce qu'il te fera verser, pour l'instant.", { nom: 'Voir', cle: 'ec-voir' });
+  b('#ec-page [data-ec-geste="fait"]', "Note que c'est fait (un pense-bête : SkanFact ne dépose et ne paie rien). « Annuler » le retire.", { nom: 'C\'est fait', cle: 'ec-fait' });
+  b('#ec-page [data-ec-geste="cabinet"]', "Ce que tu peux faire d'une déclaration que ton cabinet dépose : lui écrire, voir le mois.", { nom: 'Autres gestes', cle: 'ec-cabinet' });
+  b('#ec-deposees, #ec-avant-deposees', "Note plusieurs déclarations déposées d'un coup : tu choisis lesquelles. « Annuler » les remet.");
+  b('#ec-ecrire', "Ouvre la conversation avec ton cabinet, le message déjà écrit.");
+  b('[data-ec-geste="faites"]', "Tout ce qui est déposé, et de quoi retirer une erreur.");
+  b('[data-ec-geste="regler"]', "Choisis les déclarations que SkanFact te rappelle, et leur jour limite.");
+  b('[data-ec-mois]', "Ouvre ce mois : ce qu'il reste à verser, et où le noter.", { nom: 'À verser', cle: 'ec-mois' });
+  b('[data-ec-tva]', "Ouvre la TVA de ce mois : ce que ton cabinet a déclaré, et ce que tes pièces disent aujourd'hui.", { nom: 'Ce qui a changé', cle: 'ec-tva' });
   b('[data-onglet]', "Ouvre l'onglet cité.", { nom: 'Lien' });
   b('#ecr-od', "Saisis une opération diverse (une écriture que tes pièces ne produisent pas).");
   b('#ecr-csv', "Exporte les écritures en CSV, pour le logiciel de ton comptable.");
@@ -849,6 +855,8 @@
     const surLaPiece = (page, sorte) => cle => cle !== page || ici(sorte);
     const fenetre = mot => [...document.querySelectorAll('#modal-root .modal')].some(m => { const t = m.querySelector('h2'); return !!(t && t.textContent.includes(mot)); });
     const aucuneFenetre = () => !document.querySelector('#modal-root .modal');
+    // Plus rien en retard sur la page « Échéances » : une seule déclaration se note d'un clic, sans fenêtre.
+    const aucunRetard = () => !!document.querySelector('#ec-page') && !document.querySelector('#ec-deposees');
     // Le menu des autres actions d'une pièce : son bouton n'a que trois points.
     const TROIS_POINTS = 'Clique sur les trois points <b>« ⋯ »</b>, en haut de la pièce.';
     const menuOuvert = () => { const l = document.querySelector('#more-list'); return !!document.querySelector('.row-menu') || !!(l && !l.hidden); };
@@ -1861,6 +1869,27 @@
           texte: 'Touche un chiffre : il est copié, <b>colle-le dans sa case</b> sur le site des impôts. Une coche te dit où tu en es. SkanFact ne dépose rien à ta place.' },
         { cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic', titre: 'Marquer déposée',
           texte: 'Une fois ta déclaration déposée sur le site, note-le ici : elle ne comptera plus en retard. « Annuler » revient en arrière.', action: 'Clique sur <b>« Marquer déposée »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
+      ]
+    });
+
+    visite({
+      id: 'noter-deposees', theme: 'compta', type: 'faire', duree: '1 min', page: '#/compta',
+      titre: 'Noter ce que j\'ai déjà déposé',
+      resume: 'Tes déclarations déjà faites quittent les retards, en une fois.',
+      mots: ['echeance', 'echeances', 'retard', 'deposee', 'deposer', 'declaration', 'cnss', 'impots', 'calendrier'],
+      si: () => !!ctx.premier('declarationsEnRetard'),
+      manque: { texte: 'Aucune déclaration n\'est en retard : il n\'y a rien à noter.' },
+      mesure: () => (data().fiscalFilings || []).length + (data().socialFilings || []).length, but: n0 => (data().fiscalFilings || []).length + (data().socialFilings || []).length > Number(n0 || 0) && aucuneFenetre(),
+      echec: 'Rien n\'est noté : c\'est « Marquer déposée », dans la fenêtre, qui le fait.',
+      bravo: 'C\'est noté',
+      conclusion: 'Ces déclarations ne comptent plus en retard. Une erreur se retire dans « Déjà fait », « Tout voir ».',
+      etapes: [
+        { page: '#/compta', avant: onglet('#c-tabs', 'calendrier'), cible: '#ec-retard', cote: 'dessus', titre: 'Ce qui est en retard',
+          texte: 'Une ligne par déclaration, <b>la plus ancienne d\'abord</b>, avec ce qu\'elle fait verser. « Préparer » l\'ouvre ; si elle est déjà faite, note-le.' },
+        { page: '#/compta', cible: '#ec-deposees', cote: 'dessus', faire: 'clic', titre: 'Déjà faites ?',
+          texte: 'Tu les as déposées avant SkanFact, ou sans le lui dire.', action: 'Clique sur {bouton}.', fait: () => fenetre('Ce que tu as déjà déposé') || aucunRetard(), essai: { clic: true } },
+        { cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic', facultatif: true, titre: 'Garde ce qui est fait',
+          texte: 'Retire la coche de ce qui reste à faire. <b>Rien ne part aux impôts</b> : c\'est ton pense-bête.', action: 'Clique sur {bouton}.', fait: () => aucuneFenetre(), essai: { clic: true } }
       ]
     });
 

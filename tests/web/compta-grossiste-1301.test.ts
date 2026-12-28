@@ -196,16 +196,14 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     expect(await lire('#vat-ventes')).toBe('Voir les ventes d\'octobre');
     expect(await p.locator('#vat-ecart').count()).toBe(0);
 
-    // ── 4. Le calendrier : les déclarations chez le cabinet, la plus récente d'abord ; « Ce qui arrive » sait qu'il dépose.
+    // ── 4. Les échéances (1.390.462) : ce que le cabinet a déposé, et ce qu'il doit encore déposer ; « Je l'ai déposée moi-même » reste offert.
     await onglet('calendrier');
-    await expect.poll(async () => p.locator('#decl-cabinet tbody tr').evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.periode)), { timeout: 15_000 }).toEqual(['2026-10', '2026-09']);
-    expect(net(await p.locator('#decl-cabinet tr[data-periode="2026-10"]').innerText())).toBe(`octobre 2026 28/11/2026 ${jourDeTunis() > '2026-11-28' ? 'en retard pas encore préparée' : 'à préparer'} Lui écrire`);
-    expect(net(await p.locator('#decl-cabinet tr[data-periode="2026-09"]').innerText())).toBe('septembre 2026 28/10/2026 Déposée le 27/10/2026 réf. TEJ-2026-0927 tes pièces du mois ont changé depuis Voir la TVA');
-    const tva = p.locator('#c-body tr', { hasText: 'Déclaration mensuelle de TVA' }).first();
-    expect(net(await tva.locator('td.actions').innerText())).toBe('Ton cabinet la dépose Je l\'ai déposée moi-même');
+    await expect.poll(async () => net(await p.locator('[data-ec-faite="tva-2026-09"]').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Déclaration de septembre( 2026)? déposée par ton cabinet le 27 octobre, réf\. TEJ-2026-0927 tes pièces ont changé depuis$/);
+    // Le mois en cours se remplit, et c'est lui qui la déposera. (Octobre dépend du jour où cet essai se joue : echeances-1390-462, à date fixe.)
+    expect(net(await p.locator('#ec-avenir [data-ec^="tva-"] .tx').last().innerText())).toMatch(/^Déclaration .* se remplit jusqu'au .* ; ton cabinet la déposera$/);
     await photo('calendrier');
-    // « Voir la TVA » mène à la TVA de septembre.
-    await p.locator('[data-decl-voir="2026-09"]').click();
+    // « Tes pièces ont changé depuis » mène à la TVA de septembre.
+    await p.locator('[data-ec-tva="2026-09"]').click();
     await expect.poll(async () => lire('#vat-cabinet'), { timeout: 10_000 }).toMatch(/^Déposée par ton cabinet le 27\/10\/2026/);
 
     // ── 5. Les clôtures : le cabinet a validé septembre ; on clôture pareil, on le lui dit ; on rouvre, on le lui dit.
@@ -294,8 +292,8 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     expect(net(await s2.locator('.page-head .sous').innerText())).toBe('Ton comptable, dans les mêmes données que toi');
     await s2.locator('#c-tabs [data-tab="calendrier"]').click();
     await s2.waitForTimeout(500);
-    expect(await s2.locator('#p-decl-cabinet').count()).toBe(0);
-    expect(await s2.getByRole('button', { name: 'Marquer déposée' }).count()).toBeGreaterThan(0);
+    expect(await s2.locator('#ec-cabinet, [data-ec-geste="cabinet"]').count()).toBe(0);
+    expect(await s2.locator('#ec-page [data-ec-geste="preparer"], #ec-page [data-ec-geste="voir"]').count()).toBeGreaterThan(0);
     await ouvrirOnglet(s2, 'clotures');
     await s2.waitForTimeout(400);
     expect(await s2.locator('#clot-cabinet').count()).toBe(0);

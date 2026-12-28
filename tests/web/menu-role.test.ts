@@ -163,12 +163,12 @@ describe('le menu selon le rôle, à la souris', () => {
     expect(await l.locator('#accueil-role a', { hasText: 'Mon comptable' }).count()).toBe(0);
     expect(await menu(l)).not.toContain('comptable');
     expect(net(await l.locator('#view').innerText())).not.toMatch(/Prends ta gestion en main|Tes premiers pas/);
-    // « À faire » lui dit l'échéance de la CNSS ; mais pas de bouton vers le calendrier de la Comptabilité, page que
+    // « À faire » lui dit l'échéance de la CNSS ; mais pas de bouton vers les Échéances de la Comptabilité, page que
     // son rôle ne lui montre pas (brique 111).
     const aFaire = net(await l.locator('#todo-list').innerText());
     expect(aFaire).toContain('1 échéance fiscale sous 15 jours');
     expect(aFaire).toContain('Déclaration CNSS trimestrielle le 15/10/2026');
-    expect(await l.getByRole('button', { name: 'Voir le calendrier', exact: true }).count()).toBe(0);
+    expect(await l.getByRole('button', { name: 'Voir les déclarations', exact: true }).count()).toBe(0);
     expect(await l.getByRole('button', { name: 'Voir les bulletins', exact: true }).count()).toBe(1);
     await l.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'menu-role-3-accueil-paie.png') });
     // (1.156.0, maquette « Accueil ») Le seul bouton principal est la première ligne d'« À faire » ; ses pages restent d'un clic.

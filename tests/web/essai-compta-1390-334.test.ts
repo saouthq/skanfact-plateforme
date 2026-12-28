@@ -416,7 +416,7 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     // Le calendrier : « Préparer » la déclaration annuelle ouvre l'état de l'année qu'elle déclare.
     await p.goto(`${p.url().split('#')[0]}#/compta`);
     await p.locator('#c-tabs button[data-tab="calendrier"]').click();
-    const prep = p.locator(`[data-fvers="employeur"][data-fdate^="${y0 + 1}-"]`).first();
+    const prep = p.locator(`[data-ec="employeur-${y0}"] .btn`).first();
     await prep.waitFor({ timeout: 15_000 });
     await prep.click();
     await expect.poll(async () => (await p.locator('#an-panneau h2').innerText().catch(() => '')).replace(/\s+/g, ' '), { timeout: 15_000 }).toContain(`Déclaration annuelle d'employeur — ${y0}`);

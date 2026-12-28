@@ -63,7 +63,7 @@
     const t = x.tva, e = (ton, dit, sous) => etatDuMois(ton, 'Ta TVA', dit, sous);
     if (!t) return e('gris', lus ? 'Ne se lit pas d\'ici' : '…');
     const avant = t.limite ? `avant le ${jourMois(t.limite)}` : '';
-    return { rien: () => e('gris', '—'), avant: () => e('gris', 'Avant ton cabinet'), 'a-venir': () => e('gris', `À déposer ${avant}`), 'a-preparer': () => e('cours', `À préparer, à déposer ${avant}`), prete: () => e('att', `Prête, à déposer ${avant}`),
+    return { rien: () => e('gris', '—'), avant: () => e('gris', 'Avant ton cabinet'), 'par-toi': () => e('ok', 'Déposée par toi'), 'a-venir': () => e('gris', `À déposer ${avant}`), 'a-preparer': () => e('cours', `À préparer, à déposer ${avant}`), prete: () => e('att', `Prête, à déposer ${avant}`),
       retard: () => e('mal', `En retard : à déposer ${avant}`), deposee: () => e('ok', `Déposée le ${jourMois(t.le)}`, `${t.resteAVerser > 0.0005 ? `<small class="${t.limite < C.today() ? 'warn-text' : ''}">${h(C.money(t.resteAVerser, company().currency))} à verser</small>` : ''}${t.change ? '<small class="warn-text">tes pièces du mois ont changé depuis</small>' : ''}`) }[t.etat]();
   }
   function tableauDuCabinet(m, L) {

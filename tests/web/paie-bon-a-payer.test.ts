@@ -387,9 +387,11 @@ describe('la paie : le bon à payer et la correction proposée', () => {
     await p.waitForTimeout(800);
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click({ timeout: 3000 }).catch(() => undefined);
     await p.locator('#c-tabs button[data-tab=calendrier]').click();
-    const retirer = p.locator(`[data-fundo="${P.id}"]`);
+    // (1.390.462) Dans « Déjà fait », « Tout voir » : la même question que la Paie.
+    const retirer = p.locator(`#ec-faites [data-ec-faite="${P.id}"]`);
     await retirer.waitFor({ timeout: 20_000 });
-    await retirer.click();
+    await p.locator('[data-ec-geste="faites"]').click();
+    await p.locator(`#modal-root [data-ec-retirer="${P.id}"]`).click();
     await expect.poll(() => p.locator('#modal-root .modal h2').last().innerText().then(espace).catch(() => '')).toBe('Retirer « déposée et payée » ?');
     expect(espace(await p.locator('#modal-root .modal').last().innerText())).toContain(`1 234,567 DT, payés le ${jj(P.paidDate)}`);
     await p.locator('#modal-root #ok').click();

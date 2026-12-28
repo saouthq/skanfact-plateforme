@@ -1,4 +1,4 @@
-// « Le mois » (1.390.460 ; docs/comptabilite.md) : la première page de la Comptabilité. Où en est chaque mois, ce qu'il fait verser et d'où
+// « Le mois » (1.390.460 ; docs/comptabilite.md) et, plus bas, « Échéances » (1.390.462) : les deux premières pages de la Comptabilité. Où en est chaque mois, ce qu'il fait verser et d'où
 // vient chaque dinar, ce qui manque avant de déclarer, puis les deux gestes du mois : déclarer, clôturer. Le calcul est dans core-2.js
 // (`moisDeLAnnee`, `leMois`, `declarationARecopier`) : ici, ce qui se voit et ce qui se touche. Chargé à la demande.
 //
@@ -27,9 +27,9 @@ window.SkanComptaMois = function (o) {
 
   // ---------- ce qu'on lit ----------
   // Un cabinet qui tient les déclarations : ses dépôts, lus dans ses livres (l'écran se redessine quand ils arrivent).
-  function lire() {
+  function lire(annee = Number(S.year)) {
     const cab = o.cabinetTva();
-    return { cab, valide: o.valide(Number(S.year)), opts: { today: auj(), creditDepose: cab ? o.creditDepose() : null, reserves: o.reserves(), sansPiecesJointes: o.sansPiecesJointes, ...(cab ? { cabinet: o.depots(Number(S.year)), debut: o.debutDuMandat() } : {}) } };
+    return { cab, valide: o.valide(annee), opts: { today: auj(), creditDepose: cab ? o.creditDepose() : null, reserves: o.reserves(), sansPiecesJointes: o.sansPiecesJointes, ...(cab ? { cabinet: o.depots(annee), debut: o.debutDuMandat() } : {}) } };
   }
   const peutDeclarer = () => !o.enLecture('fiscalFilings'), peutCloturer = () => !o.enLecture('closedUntil');
 
@@ -126,19 +126,12 @@ window.SkanComptaMois = function (o) {
       <div class="cm-br dep"><div><span>Dépensé${r.dontPaie > 0.0005 ? `, dont ${montantCompta(r.dontPaie)} de paie` : ''}</span><b>${montantCompta(r.depense)}</b></div>${barre(r.depense, max)}</div>
       <div class="cm-res"><span>Résultat</span><b class="${r.resultat < -0.0005 ? 'mal' : ''}">${h(signe(r.resultat))}</b></div></section>`;
   }
-  // Une échéance en peu de mots : elle dit ce qu'elle déclare, pas le nom de sa règle.
-  function nomEcheance(e) {
-    const y = Number(e.date.slice(0, 4)), m = Number(e.date.slice(5, 7)), avant = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`, q = Math.floor((m + 8) / 3) % 4 + 1;
-    return { tva: `Déclaration ${deMois(nomMois(e.mois || avant))}`, tcl: `Taxe sur les établissements ${deMois(nomMois(avant))}`, acompte: 'Acompte sur l\'impôt de l\'année', cnss: `CNSS du ${C.quarterLabel(q)}`, bilan: 'Déclaration annuelle', employeur: `Déclaration d'employeur ${y - 1}` }[e.id] || e.label;
-  }
-  function carteArrive(L) {
-    // Une entreprise qui commence n'a rien à déclarer d'un mois d'avant elle : c'est la déclaration du mois en cours qui vient.
-    const etatDe = p => ((p.slice(0, 4) === S.year ? vu.M : C.moisDeLAnnee(data(), company(), Number(p.slice(0, 4)), L.opts))[Number(p.slice(5)) - 1] || {}).etat, ici = auj().slice(0, 7), prochaine = C.limiteDeLaDeclaration(data(), ici);
-    const E = o.echeances().map(e => (e.id === 'tva' && !e.retard && avantDe(e.date) < ici && etatDe(avantDe(e.date)) === 'rien' ? { ...e, date: prochaine, days: dans(prochaine) } : e))
-      .filter(e => !e.retard && !(e.id === 'tva' && L.cab && (L.opts.cabinet.get(avantDe(e.date)) || {}).deposee)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+  // Ce qui arrive : les mêmes lignes que la page « Échéances » (`pageDesEcheances`), sous les mêmes noms.
+  function carteArrive() {
+    const E = lireEch().P.aVenir.slice(0, 4);
     if (!E.length) return '';
     return `<section class="cm-c" id="cm-arrive"><div class="cm-tete"><h2>Ce qui arrive ${info('compta.fiscal')}</h2><button type="button" class="cm-lien" data-cm="echeances">Tout voir</button></div>
-      <div class="cm-liste">${E.map(e => `<div class="cm-ec"><em${e.days <= 7 ? ' class="v"' : ''}>${h(e.days === 0 ? 'Aujourd\'hui' : e.days === 1 ? 'Demain' : e.days < 7 ? maj(jour(e.date)) : `${nJ(e.date)} ${MC[Number(e.date.slice(5, 7)) - 1]}`)}</em><span>${h(nomEcheance(e))}${e.id === 'tva' && L.cab ? '<small>ton cabinet la dépose</small>' : ''}</span></div>`).join('')}</div></section>`;
+      <div class="cm-liste">${E.map(x => `<div class="cm-ec"><em${x.jours <= 7 ? ' class="v"' : ''}>${h(x.jours === 0 ? 'Aujourd\'hui' : x.jours === 1 ? 'Demain' : x.jours < 7 ? maj(jour(x.limite)) : `${nJ(x.limite)} ${MC[Number(x.limite.slice(5, 7)) - 1]}`)}</em><span>${h(nomDecl(x))}${x.parCabinet ? '<small>ton cabinet la dépose</small>' : ''}</span></div>`).join('')}</div></section>`;
   }
   const avantDe = iso => C.addMonths(`${iso.slice(0, 7)}-01`, -1, 1).slice(0, 7);
   function carteComptable(x) {
@@ -201,7 +194,7 @@ window.SkanComptaMois = function (o) {
     const x = periode ? { ...C.leMois(d, company(), periode, { ...L.opts, paie: partPaie }), partPaie } : null, an = x ? null : annee(M);
     vu = { x, L, M };
     hote.innerHTML = `${bandeauRetard()}${bande(M)}${x ? etapes(x, L) : ''}<div class="cm"><div class="col">${x ? (vide(x) ? `<section class="cm-c" id="cm-vide"><h2>Rien ${estFini(x) ? '' : 'encore '}en ${h(nomMois(periode))}</h2><p class="cm-sous">${estFini(x) ? 'Aucune facture, aucun achat, aucun salaire ce mois-là.' : 'Tes factures, tes achats et tes salaires se rangent ici tout seuls : cette page dira ce que tu verses, et pour quand.'}</p></section>` : `${aVerser(x, L)}${carteVerifier(x)}`) : an.corps}</div>
-      <div class="col">${x ? (vide(x) ? '' : carteResultat(`Ton mois ${deMois(nomMois(periode))}`, x, true)) : an.cote}${carteArrive(L)}${x ? carteComptable(x) : ''}</div></div>`;
+      <div class="col">${x ? (vide(x) ? '' : carteResultat(`Ton mois ${deMois(nomMois(periode))}`, x, true)) : an.cote}${carteArrive()}${x ? carteComptable(x) : ''}</div></div>`;
     const g = geste(x, L);
     $$('[data-cm]', o.tete(x ? phrase(x, L) : `${S.year}, mois par mois`, `<button type="button" class="btn ico" data-cm="plus" id="cm-plus" aria-haspopup="menu" aria-label="Autres gestes" title="Autres gestes">${lfIc('plus', 16)}</button>${g ? `<button type="button" class="btn btn-primary" data-cm="${g.cle}" id="cm-geste">${h(g.dit)}</button>` : ''}`)).forEach(b => { b.onclick = () => faire(b.dataset.cm, b); });
     { const on = $('.cm-bande .on', hote), rang = on && on.parentElement; if (rang && rang.scrollWidth > rang.clientWidth) rang.scrollLeft = on.offsetLeft - (rang.clientWidth - on.offsetWidth) / 2; }
@@ -274,7 +267,7 @@ window.SkanComptaMois = function (o) {
   function deposer() {
     const { x } = vu, id = `tva@${x.limite}`, d = data(), M = maj(nomMois(x.periode)), poser = L => { d.fiscalFilings = L; o.save(true); o.redessiner(); };
     if (!peutDeclarer()) return toast(o.refusLecture('fiscalFilings'), true);
-    S.moisChoisi = true;
+    if (S.tab === 'mois') S.moisChoisi = true;
     const avant = d.fiscalFilings || [], la = avant.some(f => f.id === id);
     poser(la ? avant.filter(f => f.id !== id) : avant.concat([{ id, at: Date.now() }]));
     toastUndo(la ? `${M} n'est plus marqué déposé` : `${M} est noté déclaré`, () => poser((data().fiscalFilings || []).filter(f => f.id !== id).concat(la ? avant.filter(f => f.id === id) : [])));
@@ -294,7 +287,7 @@ window.SkanComptaMois = function (o) {
       <div class="cm-d">${D.rubriques.map((r, i) => `<section><h3>${i + 1}. ${h(r.titre)}</h3>${r.lignes.map(l => `<div class="cm-dl${l.solde ? ' solde' : ''}" data-cm-case="${l.cle}"><div class="tx"><b>${h(l.libelle)}</b>${l.ref ? `<span>${h(/^I+$/.test(l.ref) ? `rubrique ${l.ref}` : l.ref)}</span>` : ''}</div>
         <span class="ba">${l.base != null ? `<u>base</u>${copie(l.base, `base, ${l.libelle}`)}` : l.n ? `<u>${pl(l.n, 'facture')}</u>` : ''}</span><span class="ta">${l.taux != null && l.taux !== '' ? pct(l.taux) : ''}</span><span class="mnt">${l.moins ? '<i aria-hidden="true">−</i>' : ''}${copie(l.montant, l.libelle, true)}</span></div>`).join('')}</section>`).join('')}
         <div class="cm-dl total" data-cm-case="total"><div class="tx"><b>Total à verser</b><span>${h(x.deposee ? 'déposée' : limiteDite(x.limite))}</span></div><span class="mnt">${copie(D.total, 'total à verser', true)}</span></div></div>
-      <div class="modal-actions"><a class="btn btn-ghost" href="${PORTAIL}" target="_blank" rel="noopener" id="cm-portail">Ouvrir le site des impôts ↗</a><button type="button" class="btn" data-close>Fermer</button>${x.deposee ? '' : '<button type="button" class="btn btn-primary" id="ok">Marquer déposée</button>'}</div>`, (root, close) => {
+      <div class="modal-actions"><a class="btn btn-ghost" href="${PORTAIL}" target="_blank" rel="noopener" id="cm-portail">Ouvrir le site des impôts ↗</a><button type="button" class="btn" data-close>Fermer</button>${x.deposee || !peutDeclarer() ? '' : '<button type="button" class="btn btn-primary" id="ok">Marquer déposée</button>'}</div>`, (root, close) => {
       // Un chiffre copié garde sa coche : on sait où on en est de la recopie.
       $$('[data-cm-copie]', root).forEach(b => { b.onclick = async () => {
         try { await navigator.clipboard.writeText(b.dataset.cmCopie); } catch { return toast('La copie n\'a pas pu se faire : sélectionne le chiffre et copie-le à la main.', true); }
@@ -360,5 +353,233 @@ window.SkanComptaMois = function (o) {
     });
   }
 
-  return { dessiner };
+  // ==================== « Échéances » (1.390.462) ====================
+  // Ce qui est en retard, ce qui arrive, ce qui est déposé, ce qui te concerne : UNE ligne par déclaration (`pageDesEcheances`, core-paie.js).
+  //   1. le plus ancien retard d'abord, son montant, et le geste qui le règle sur la même ligne ;
+  //   2. « déposée » se note pour plusieurs à la fois, et « Annuler » les défait ensemble ;
+  //   3. un mois ou un trimestre pas fini ne se note pas déposé : il dit son montant du jour, et mène là où il se remplit ;
+  //   4. ce que le cabinet dépose se lit : ses retards à lui ont leur carte, le nombre de l'onglet ne compte que ce qui te revient ;
+  //   5. le réglage s'ouvre dans une fenêtre et n'écrit que ce qui a changé : un jour jamais touché suit toujours ta forme juridique.
+  const LETTRES = ['aucune', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'], enLettres = n => LETTRES[n] || String(n);
+  const moisDe = iso => MONTHS[Number(iso.slice(5, 7)) - 1];
+  // Le nom d'une déclaration dit ce qu'elle déclare : le mois, le trimestre, l'année. Ailleurs qu'en cette année, l'année aussi.
+  function nomDecl(x) {
+    const an = Number(x.limite.slice(0, 4)), t = /^(\d{4})-T([1-4])$/.exec(x.periode || '');
+    return { tva: () => `Déclaration ${deMois(nomMois(x.periode))}`, dm: () => `Impôt et taxes sur les salaires ${deMois(nomMois(x.periode))}`,
+      cnss: () => (t ? `CNSS du ${C.quarterLabel(t[2])}${t[1] === auj().slice(0, 4) ? '' : ` ${t[1]}`}` : 'CNSS du trimestre'), employeur: () => `Déclaration d'employeur ${x.periode || an - 1}`,
+      acompte: () => `Acompte sur l'impôt ${an}`, bilan: () => `Déclaration annuelle ${an - 1}`, tcl: () => `Taxe sur les établissements ${deMois(nomMois(avantDe(x.limite)))}` }[x.regle]?.() || x.label || 'Déclaration';
+  }
+  // « la déclaration de novembre », « la CNSS du 3e trimestre », « l'acompte… » : au milieu d'une phrase.
+  const avecArticle = x => { const n = nomDecl(x); return x.regle === 'cnss' ? `la ${n}` : /^[AI]/.test(n) ? `l'${n.charAt(0).toLowerCase()}${n.slice(1)}` : `la ${n.charAt(0).toLowerCase()}${n.slice(1)}`; };
+  const depuis = n => { const m = Math.round(n / 30.4); return n < 28 ? (n === 1 ? 'd\'un jour' : `de ${n} jours`) : m < 2 ? 'd\'un mois' : `de ${m} mois`; };
+  const PARTS = { tva: 'TVA', timbres: 'timbres', fodec: 'FODEC', retenues: 'retenues à tes fournisseurs', paie: 'impôt et taxes sur les salaires' };
+  // Ce que la ligne dit sous son nom.
+  function ditEch(x, P) {
+    if (x.avant) return `la date limite était le ${date(x.limite)}`;
+    if (x.jours < 0) return x.parCabinet ? (x.preparee ? 'préparée, pas encore déposée' : 'pas encore préparée') : `en retard ${depuis(-x.jours)}`;
+    if (x.enCours) return `se remplit jusqu'au ${date(x.fin)}${x.parCabinet ? ' ; ton cabinet la déposera' : ''}`;
+    if (x.parCabinet) return 'ton cabinet la dépose';
+    if (x.regle === 'tva') return x.parts.length ? x.parts.map(k => PARTS[k]).join(', ') : 'rien à verser';
+    if (x.regle === 'cnss') return 'ta part et celle de tes salariés';
+    if (x.regle === 'employeur') return 'ce que tu as versé et retenu dans l\'année ; rien à payer';
+    if (x.regle === 'tcl') return 'avec la déclaration du mois, au même jour';
+    if (x.regle === 'bilan') return { morale: 'ton bilan et l\'impôt sur les sociétés', physique: 'ton impôt sur le revenu' }[C.formeJuridique(company())] || 'ton bilan et ton impôt de l\'année';
+    if (x.regle !== 'acompte') return '';
+    const M = (P.regles.find(r => r.id === 'acompte') || {}).months || [], i = M.indexOf(Number(x.limite.slice(5, 7))), rang = ['le premier', 'le deuxième', 'le troisième'][i];
+    return `${rang ? `${rang}${i === M.length - 1 ? ' et dernier' : ''} ; ` : ''}${C.acompteReclame(data(), x.limite) ? 'son montant se voit avec ton comptable' : 'seulement si tu as payé de l\'impôt l\'an dernier'}`;
+  }
+  // Une déclaration se note déposée une fois sa période finie, par qui a le droit de l'écrire ; celle du cabinet, depuis son menu.
+  const peutNoter = x => !x.enCours && !o.enLecture(x.socialId ? 'socialFilings' : 'fiscalFilings') && (x.regle !== 'bilan' || auj() > `${Number(x.limite.slice(0, 4)) - 1}-12-31`);
+  // Le geste d'une ligne : la préparer là où elle se prépare ; sans écran à elle, dire qu'elle est faite.
+  function boutonEch(x) {
+    if (x.parCabinet) return { cle: 'cabinet', dit: '' };
+    if (x.regle === 'tva') return x.enCours || x.avant ? { cle: 'voir', dit: 'Voir' } : { cle: 'preparer', dit: 'Préparer' };
+    if (x.socialId) return o.peutPreparer(x.regle) ? { cle: 'social', dit: x.enCours ? 'Voir' : 'Préparer' } : null;
+    return peutNoter(x) ? { cle: 'fait', dit: x.regle === 'acompte' ? 'C\'est payé' : 'C\'est fait' } : null;
+  }
+  function ligneEch(x, P) {
+    const b = boutonEch(x), nom = nomDecl(x), ton = x.avant ? '' : x.jours < 0 ? ' ret' : x.jours <= 7 && !x.enCours ? ' tot' : '';
+    return `<div class="ec-l${ton}${b ? ' ouvre' : ''}" data-ec="${h(x.cle)}"><span class="ec-j"><b>${nJ(x.limite)}</b><small>${MC[Number(x.limite.slice(5, 7)) - 1]}</small></span><div class="tx"><b>${h(nom)}</b><span>${h(ditEch(x, P))}</span></div>
+      <span class="m">${x.montant > 0.0005 ? montantCompta(x.montant) : ''}${x.montant > 0.0005 && x.enCours ? '<small>pour l\'instant</small>' : ''}</span>${!b ? '<span></span>' : b.dit ? `<button type="button" class="btn btn-sm${b.dit === 'Voir' ? ' btn-ghost' : ''}" data-ec-geste="${b.cle}" aria-label="${h(`${b.dit} : ${nom}`)}">${b.dit}</button>`
+        : `<button type="button" class="btn btn-sm ico" data-ec-geste="${b.cle}" aria-haspopup="menu" aria-label="${h(`Autres gestes : ${nom}`)}">${lfIc('plus', 15)}</button>`}</div>`;
+  }
+  // Les siens et ceux du cabinet : le nombre de l'onglet et la somme ne comptent que les premiers.
+  const notables = P => P.retards.filter(x => !x.parCabinet && peutNoter(x));
+  function carteRetards(P) {
+    const L = P.retards.filter(x => !x.parCabinet), somme = C.round3(L.reduce((t, x) => t + (x.montant || 0), 0)), n = notables(P).length;
+    if (!L.length) return '';
+    return `<section class="cm-c" id="ec-retard"><div class="cm-tete"><h2>En retard ${info('compta.retard')}</h2>${somme > 0.0005 ? `<span class="tard">${h(dinars(somme))} à verser</span>` : ''}</div>
+      <p class="cm-sous">${L.length > 1 ? 'La plus ancienne d\'abord. Chaque mois de retard peut coûter une pénalité.' : 'Chaque mois de retard peut coûter une pénalité.'}</p>${L.map(x => ligneEch(x, P)).join('')}
+      ${n ? `<div class="ec-pied"><button type="button" class="btn" data-ec-geste="deposees" id="ec-deposees">${n > 1 ? 'Les marquer déposées…' : 'La marquer déposée'}</button><span>${n > 1 ? `Tu les as déjà faites\u00a0? Un seul geste suffit pour les ${enLettres(n)}.` : 'Tu l\'as déjà faite\u00a0? Note-le ici.'}</span></div>` : ''}</section>`;
+  }
+  function carteCabinet(P) {
+    const L = P.retards.filter(x => x.parCabinet);
+    if (!L.length) return '';
+    return `<section class="cm-c" id="ec-cabinet"><div class="cm-tete"><h2>En retard chez ton cabinet</h2></div><p class="cm-sous">C'est lui qui ${L.length > 1 ? 'les' : 'la'} dépose : demande-lui où il en est.</p>${L.map(x => ligneEch(x, P)).join('')}
+      ${o.peutEcrireAuCabinet() ? '<div class="ec-pied"><button type="button" class="btn" data-ec-geste="ecrire" id="ec-ecrire">Lui écrire</button></div>' : ''}</section>`;
+  }
+  // Leur date limite est passée avant que le cabinet prenne le dossier : ce n'est pas son retard, et personne n'a dit qu'elles sont faites.
+  function carteAvant(P) {
+    const n = P.avant.length, m = P.avant.filter(peutNoter).length;
+    if (!n) return '';
+    return `<section class="cm-c" id="ec-avant"><div class="cm-tete"><h2>D'avant ton cabinet</h2></div><p class="cm-sous">${n > 1 ? 'Leur date limite est passée avant qu\'il prenne ton dossier : vois avec lui qui les dépose.' : 'Sa date limite est passée avant qu\'il prenne ton dossier : vois avec lui qui la dépose.'}</p>${P.avant.map(x => ligneEch(x, P)).join('')}
+      ${m ? `<div class="ec-pied"><button type="button" class="btn" data-ec-geste="deposeesAvant" id="ec-avant-deposees">${m > 1 ? 'Les marquer déposées…' : 'La marquer déposée'}</button><span>${m > 1 ? 'Tu les avais déjà faites\u00a0? Note-le ici.' : 'Tu l\'avais déjà faite\u00a0? Note-le ici.'}</span></div>` : ''}</section>`;
+  }
+  // Ce qui arrive cette semaine se lit au jour près ; plus loin, par mois.
+  function carteAVenir(P) {
+    const G = [];
+    P.aVenir.forEach(x => { const t = x.jours < 7 ? `${x.jours === 0 ? 'Aujourd\'hui, ' : x.jours === 1 ? 'Demain, ' : ''}${jour(x.limite)} ${moisDe(x.limite)}` : moisDe(x.limite), g = G.find(y => y.t === t); if (g) g.L.push(x); else G.push({ t, L: [x] }); });
+    return `<section class="cm-c" id="ec-avenir"><div class="cm-tete"><h2>À venir ${info('compta.fiscal')}</h2><span>les quatre prochains mois</span></div>
+      ${G.length ? G.map(g => `<h3 class="ec-mois">${h(maj(g.t))}</h3>${g.L.map(x => ligneEch(x, P)).join('')}`).join('') : `<p class="cm-sous">${P.regles.some(r => r.active !== false) ? 'Rien à déposer d\'ici là.' : 'Aucune déclaration n\'est suivie : coche celles qui te concernent.'}</p>`}</section>`;
+  }
+  // Un dépôt noté après la date limite ne dit pas quel jour il a eu lieu : la page dit quel jour il a été noté.
+  function ditFaite(x) {
+    const le = x.deposeeLe, m = x.regle === 'acompte', e = m ? '' : 'e', quoi = m ? 'payé' : x.regle === 'bilan' || x.regle === 'tcl' ? 'faite' : 'déposée';
+    if (x.parCabinet) return `${quoi} par ton cabinet le ${date(le)}${x.reference ? `, réf. ${x.reference}` : ''}`;
+    const paye = !x.payeeLe ? '' : `, payée le ${x.payeeLe === le ? 'même jour' : le && x.payeeLe.slice(0, 7) === le.slice(0, 7) ? nJ(x.payeeLe) : date(x.payeeLe)}`;
+    return `${!le ? quoi : x.limite && le > x.limite ? `noté${e} ${quoi} le ${date(le)}` : `${quoi} le ${date(le)}`}${paye}`;
+  }
+  const faite = (x, retirer) => `<div class="ec-f" data-ec-faite="${h(x.cle)}"><span class="cm-rd" aria-hidden="true">${lfIc('coche', 13, 3)}</span><div class="tx"><b>${h(nomDecl(x))}</b><span>${h(ditFaite(x))}</span>${x.reste > 0.0005 ? `<button type="button" class="cm-lien ec-du" data-ec-mois="${x.periode}">${h(dinars(x.reste))} à verser</button>` : ''}${x.ecart ? `<button type="button" class="cm-lien ec-du" data-ec-tva="${x.periode}">tes pièces ont changé depuis</button>` : ''}</div>
+      ${retirer && x.ids.length && !o.enLecture(x.ids[0].sociale ? 'socialFilings' : 'fiscalFilings') ? `<button type="button" class="btn btn-sm" data-ec-retirer="${h(x.cle)}" aria-label="${h(`Retirer « déposée » : ${nomDecl(x)}`)}">Retirer</button>` : ''}</div>`;
+  function carteFaites(P) {
+    if (!P.faites.length) return '';
+    return `<section class="cm-c" id="ec-faites"><div class="cm-tete"><h2>Déjà fait</h2><button type="button" class="cm-lien" data-ec-geste="faites">Tout voir</button></div><div class="cm-liste">${P.faites.slice(0, 3).map(x => faite(x, false)).join('')}</div></section>`;
+  }
+  const REGLES = { tva: 'La déclaration du mois', cnss: 'La CNSS', acompte: 'L\'acompte sur l\'impôt', bilan: 'La déclaration annuelle', employeur: 'La déclaration d\'employeur', tcl: 'La taxe sur les établissements' };
+  const rythme = r => (r.id === 'cnss' ? `chaque trimestre, au plus tard le ${r.day}` : r.id === 'tcl' ? 'chaque mois, avec la déclaration' : r.every === 'month' ? `chaque mois, au plus tard le ${r.day}` : r.every === 'year' ? `une fois par an, le ${Number(r.day) === 1 ? '1er' : r.day} ${MONTHS[(Number(r.month) || 1) - 1]}` : `${liste((r.months || []).map(m => MONTHS[m - 1]))}, le ${r.day}`);
+  const rangees = P => Object.keys(REGLES).map(id => P.regles.find(r => r.id === id)).filter(Boolean).sort((a, b) => (a.active === false) - (b.active === false));
+  function carteRegles(P) {
+    return `<section class="cm-c" id="ec-regles"><div class="cm-tete"><h2>Ce qui te concerne</h2>${o.enLecture('fiscalDeadlines') ? '' : '<button type="button" class="cm-lien" data-ec-geste="regler">Changer</button>'}</div><div class="cm-liste">${rangees(P).map(r => { const on = r.active !== false; return `<div class="ec-f" data-ec-regle="${r.id}"><span class="cm-rd${on ? '' : ' non'}" aria-hidden="true">${on ? lfIc('coche', 13, 3) : '–'}</span><div class="tx"><b>${h(REGLES[r.id])}${on ? '' : ' : pas suivie'}</b><span>${h(rythme(r))}</span></div></div>`; }).join('')}</div>
+      <p class="ec-note">C'est ton pense-bête : tes dates dépendent de ta forme juridique et de tes salariés, ton comptable te les confirme.</p></section>`;
+  }
+
+  // La phrase du haut : ce qui est en retard, puis ce qui presse.
+  function phraseEch(P) {
+    const n = P.retards.filter(x => !x.parCabinet).length, siens = P.retards.length - n, L = P.aVenir.filter(x => x.jours <= 7 && !x.enCours && !x.parCabinet), seul = L.length === 1 ? L[0] : null, dernier = L[L.length - 1];
+    const pour = !L.length ? '' : L.every(x => x.limite === dernier.limite) ? `pour ${quand(dernier.limite)}` : `d'ici ${quand(dernier.limite)}`, presse = !L.length ? '' : `${seul && seul.regle === 'acompte' ? 'un acompte' : enLettres(L.length)} ${pour}`;
+    if (n) return `${maj(enLettres(n))} déclaration${n > 1 ? 's' : ''} en retard${presse ? `, ${presse}` : ''}`;
+    const debut = siens ? `Rien en retard de ton côté, ${enLettres(siens)} chez ton cabinet` : 'Rien en retard', x = P.aVenir.find(y => !y.parCabinet && !y.enCours) || P.aVenir[0];
+    if (seul) return `${debut}. ${nomDecl(seul)} : ${quand(seul.limite)}`;
+    if (presse) return `${debut}, ${presse}`;
+    return x ? `${debut}. La prochaine : ${avecArticle(x)}, ${quand(x.limite)}` : debut;
+  }
+  // Le bouton vert : la déclaration du mois qui tombe cette semaine ; sinon le plus ancien retard ; sinon le mois fini.
+  function gesteEch(P) {
+    const x0 = P.aVenir.find(x => x.regle === 'tva' && !x.parCabinet && !x.enCours) || null, peut = x => (x.regle === 'tva' ? peutDeclarer() : !!x.socialId && o.peutPreparer(x.regle));
+    const x = [x0 && x0.jours <= 7 ? x0 : null, ...P.retards.filter(y => !y.parCabinet), x0].find(y => y && peut(y));
+    return x ? { x, dit: `Préparer ${x.regle === 'tva' ? nomMois(x.periode) : x.regle === 'cnss' ? 'la CNSS' : 'la déclaration d\'employeur'}` } : null;
+  }
+
+  let vuEch = null;
+  function lireEch() {
+    const cab = o.cabinetTva(), an = Number(auj().slice(0, 4));
+    // Janvier déclare décembre : ses dépôts de l'an passé comptent aussi.
+    const cabinet = cab ? new Map([...o.depots(an - 1), ...o.depots(an)]) : null;
+    return { cab, P: C.pageDesEcheances(data(), { company: company(), today: auj(), cabinet, debut: cab ? o.debutDuMandat() : '', creditDepose: cab ? o.creditDepose() : null }) };
+  }
+  function dessinerEcheances(ou) {
+    hote = ou;
+    const { P } = (vuEch = lireEch()), foyer = document.activeElement && hote.contains(document.activeElement) ? document.activeElement : null;
+    const ligne = foyer && foyer.closest('[data-ec]'), retour = !foyer ? '' : foyer.id ? `#${foyer.id}` : ligne ? `[data-ec="${ligne.dataset.ec}"] button` : foyer.dataset.ecGeste ? `[data-ec-geste="${foyer.dataset.ecGeste}"]` : '';
+    hote.innerHTML = `<div class="cm" id="ec-page"><div class="col">${carteRetards(P)}${carteCabinet(P)}${carteAVenir(P)}${carteAvant(P)}</div><div class="col">${carteFaites(P)}${carteRegles(P)}</div></div>`;
+    const g = gesteEch(P), t = o.tete(phraseEch(P), g ? `<button type="button" class="btn btn-primary" id="cm-geste">${h(g.dit)}</button>` : '');
+    if (g) $('#cm-geste', t).onclick = () => preparerEch(g.x);
+    $$('[data-ec-geste]', hote).forEach(b => { const l = b.closest('[data-ec]'), x = l && [...P.retards, ...P.aVenir, ...P.avant].find(y => y.cle === l.dataset.ec); b.onclick = () => gestesEch[b.dataset.ecGeste](x, b); });
+    liens(hote);
+    const r = retour && $(retour, hote);
+    if (r) r.focus({ preventScroll: true });
+  }
+  // Ce qu'un dépôt du cabinet laisse à faire : le verser (« Le mois »), ou voir ce qui a changé (« TVA à payer »).
+  const liens = (ou, avant) => { $$('[data-ec-mois], [data-ec-tva]', ou).forEach(b => { b.onclick = () => { if (avant) avant(); if (b.dataset.ecMois) o.allerMois(b.dataset.ecMois); else o.allerTva(b.dataset.ecTva); }; }); };
+  // La fenêtre de recopie s'ouvre d'ici aussi, sur le mois de la ligne ; la CNSS et la déclaration d'employeur se préparent dans la Paie.
+  function preparerEch(x) {
+    if (x.socialId) return o.preparerSociale(x.regle, x.limite);
+    const L = lire(Number(x.periode.slice(0, 4))), partPaie = o.partPaie(x.periode);
+    vu = { x: { ...C.leMois(data(), company(), x.periode, { ...L.opts, paie: partPaie }), partPaie }, L, M: [] };
+    fenetreDeclaration();
+  }
+  const gestesEch = {
+    preparer: preparerEch, social: preparerEch, voir: x => o.allerMois(x.periode), faites: () => fenetreFaites(), regler: () => fenetreRegles(),
+    // Au téléphone la ligne entière répond : une fenêtre dit d'abord ce qui va se noter. Ailleurs le bouton le dit, et « Annuler » le défait.
+    fait: x => (window.matchMedia('(max-width: 760px)').matches ? fenetreFait(x) : noter([x])),
+    deposees: () => plusieurs(notables(vuEch.P)), deposeesAvant: () => plusieurs(vuEch.P.avant.filter(peutNoter)),
+    ecrire: () => { const L = vuEch.P.retards.filter(x => x.parCabinet); o.ecrireAuComptable(`Bonjour, où ${L.length > 1 ? 'en sont mes déclarations' : 'en est ma déclaration'} ${liste(L.map(x => deMois(nomMois(x.periode))))} ? ${L.length > 1 ? 'Les dates limites sont passées' : `La date limite était le ${C.fmtDate(L[0].limite)}`}.`); },
+    cabinet: (x, b) => RowMenu.ouvrir(b, [{ titre: nomDecl(x) },
+      ...(o.peutEcrireAuCabinet() ? [{ icon: 'message', label: 'Écrire à ton cabinet', hint: 'où en est cette déclaration', run: () => o.ecrireAuComptable(`Bonjour, où en est ma déclaration ${deMois(nomMois(x.periode))} ? ${x.jours < 0 ? 'La date limite était' : 'Elle est à déposer au plus tard'} le ${C.fmtDate(x.limite)}.`) }] : []),
+      { icon: 'ouvrir', label: 'Voir le mois', hint: 'ce qu\'il fait verser, et pourquoi', run: () => o.allerMois(x.periode) },
+      ...(peutNoter(x) ? [{ icon: 'oui', label: 'Je l\'ai déposée moi-même', hint: 'elle ne comptera plus en retard', run: () => noter([x]) }] : [])]),
+  };
+
+  // ---------- noter déposé, et revenir en arrière ----------
+  const plusieurs = L => (L.length > 1 ? fenetreDeposees(L) : noter(L));
+  function noter(L) {
+    const F = L.filter(x => !x.socialId).map(x => ({ id: x.filingId, at: Date.now() })), So = L.filter(x => x.socialId).map(x => ({ id: x.socialId, filedAt: auj(), label: x.label || nomDecl(x) })), ids = new Set([...F, ...So].map(x => x.id));
+    const poser = plus => { const d = data(); if (F.length) d.fiscalFilings = (d.fiscalFilings || []).filter(x => !ids.has(x.id)).concat(plus ? F : []); if (So.length) d.socialFilings = (d.socialFilings || []).filter(x => !ids.has(x.id)).concat(plus ? So : []); o.save(true); o.redessiner(); };
+    if (!L.length) return;
+    poser(true);
+    toastUndo(L.length > 1 ? `${maj(enLettres(L.length))} déclarations notées déposées` : L[0].regle === 'acompte' ? 'Acompte noté payé' : `${nomDecl(L[0])} : notée ${L[0].regle === 'bilan' || L[0].regle === 'tcl' ? 'faite' : 'déposée'}`, () => poser(false));
+  }
+  function fenetreDeposees(L) {
+    modal(`<h2>Ce que tu as déjà déposé</h2><p class="small muted">Garde la coche de ce qui est fait : ces déclarations quittent les retards, ici, dans « À faire » et sur l'accueil. Rien ne part aux impôts.</p>
+      <div class="ec-fen" id="ec-liste">${L.map((x, i) => `<label class="ec-c"><input type="checkbox" data-ec-coche="${i}" checked><span class="tx"><b>${h(nomDecl(x))}</b><span>à déposer avant le ${h(date(x.limite))}</span></span><span class="m">${x.montant > 0.0005 ? montantCompta(x.montant) : ''}</span></label>`).join('')}</div>
+      <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ok"></button></div>`, (root, close) => {
+      const choisies = () => $$('[data-ec-coche]', root).filter(c => c.checked).map(c => L[Number(c.dataset.ecCoche)]), ok = $('#ok', root);
+      const dire = () => { const n = choisies().length; ok.disabled = !n; ok.textContent = n > 1 ? `Marquer ces ${n} déposées` : n ? 'La marquer déposée' : 'Coche ce qui est fait'; };
+      $$('[data-ec-coche]', root).forEach(c => { c.onchange = dire; });
+      dire();
+      ok.onclick = () => { const x = choisies(); close(); noter(x); };
+    });
+  }
+  function fenetreFait(x) {
+    modal(`<h2>${h(nomDecl(x))}</h2><p>${x.regle === 'acompte' ? 'À payer' : 'À déposer'} ${h(limiteDite(x.limite))}. ${h(maj(ditEch(x, vuEch.P)))}.</p><p class="small muted">SkanFact ne ${x.regle === 'acompte' ? 'paie' : 'dépose'} rien : tu notes ici ce que tu as fait.</p>
+      <div class="modal-actions"><button type="button" class="btn" data-close>Fermer</button><button type="button" class="btn btn-primary" id="ok">${boutonEch(x).dit}</button></div>`, (root, close) => { $('#ok', root).onclick = () => { close(); noter([x]); }; });
+  }
+  function fenetreFaites() {
+    const { P } = vuEch;
+    modal(`<h2>Déjà fait</h2><p class="small muted">Une déclaration notée déposée par erreur se retire ici, même longtemps après.</p><div class="ec-fen">${P.faites.map(x => faite(x, true)).join('')}</div>
+      <div class="modal-actions"><button type="button" class="btn" data-close>Fermer</button></div>`, (root, close) => {
+      liens(root, close);
+      $$('[data-ec-retirer]', root).forEach(b => { b.onclick = () => { close(); retirerFaite(P.faites.find(x => x.cle === b.dataset.ecRetirer)); }; });
+    });
+  }
+  // Une note à la fois : la part de la paie, payée avec le mois, garde la sienne (et son paiement), que la Paie sait défaire.
+  function retirerFaite(x) {
+    const i = x.ids.find(k => !k.sociale), d = data();
+    if (!i) return o.retirerSociale(x.ids[0].id, avecArticle(x), o.redessiner);
+    const garde = (d.fiscalFilings || []).filter(f => f.id === i.id);
+    d.fiscalFilings = (d.fiscalFilings || []).filter(f => f.id !== i.id); o.save(true); o.redessiner();
+    toastUndo(`${nomDecl(x)} : ${x.regle === 'acompte' ? 'plus noté payé' : 'plus notée déposée'}`, () => { const e = data(); e.fiscalFilings = (e.fiscalFilings || []).filter(f => f.id !== i.id).concat(garde); o.save(true); o.redessiner(); });
+  }
+
+  // ---------- ce qui te concerne ----------
+  function fenetreRegles() {
+    const L = rangees(vuEch.P), forme = C.formeJuridique(company());
+    const AIDE = { tva: { morale: 'le 28 pour une société, le 20 si elle déclare et paie en ligne', physique: 'le 15 en nom propre' }[forme] || 'le 15 en nom propre, le 28 pour une société : dis ta forme juridique dans Réglages → Entreprise', cnss: 'les cotisations du trimestre, si tu as des salariés', acompte: 'trois fois par an, sur l\'impôt de l\'année d\'avant',
+      bilan: { morale: 'le 25 mars pour une société dont l\'année finit en décembre', physique: 'avril pour un commerçant, mai pour des services, juillet pour un artisan' }[forme] || 'le 25 mars pour une société, d\'avril à juillet en nom propre', employeur: 'les salaires et les retenues de l\'année', tcl: 'sur ton chiffre d\'affaires local, avec la déclaration du mois' };
+    modal(`<h2>Ce qui te concerne</h2><p class="small muted">Coche ce que tu déposes, et corrige le jour si ton comptable t'en donne un autre.</p>
+      <form id="ec-form" class="ec-fen">${L.map(r => `<div class="ec-r" data-ec-regle="${r.id}"><label class="ec-c"><input type="checkbox" name="${r.id}-active"${r.active !== false ? ' checked' : ''}><span class="tx"><b>${h(REGLES[r.id])}</b><span>${h(AIDE[r.id])}</span></span></label>
+        <span class="ec-q">le <input type="number" class="num" name="${r.id}-day" min="1" max="31" value="${Number(r.day) || 28}" aria-label="${h(`Jour limite : ${REGLES[r.id]}`)}">${r.every === 'year' ? `<select name="${r.id}-month" aria-label="${h(`Mois : ${REGLES[r.id]}`)}">${MONTHS.map((m, i) => `<option value="${i + 1}"${i + 1 === (Number(r.month) || 1) ? ' selected' : ''}>${h(m)}</option>`).join('')}</select>` : ''}</span></div>`).join('')}</form>
+      <p class="small muted">Un jour limite qui tombe un dimanche ou un jour férié passe au lendemain, sans pénalité.</p>
+      <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ok">Enregistrer</button></div>`, (root, close) => {
+      const f = $('#ec-form', root), champ = n => f.elements[n];
+      $('#ok', root).onclick = () => {
+        const change = [];
+        for (const r of L) {
+          const j = champ(`${r.id}-day`), n = Number(j.value), m = champ(`${r.id}-month`), plus = {};
+          if (!Number.isInteger(n) || n < 1 || n > 31) return refus(j, 'Un jour entre 1 et 31.');
+          if (champ(`${r.id}-active`).checked !== (r.active !== false)) plus.active = champ(`${r.id}-active`).checked;
+          if (n !== (Number(r.day) || 28)) plus.day = n;
+          if (m && Number(m.value) !== (Number(r.month) || 1)) plus.month = Number(m.value);
+          if (Object.keys(plus).length) change.push({ id: r.id, ...plus });
+        }
+        close();
+        if (!change.length) return;
+        const d = data(), avant = Array.isArray(d.fiscalDeadlines) ? d.fiscalDeadlines : [], poser = R => { data().fiscalDeadlines = R; o.save(true); o.redessiner(); };
+        poser(change.reduce((R, c) => (R.some(x => x && x.id === c.id) ? R.map(x => (x && x.id === c.id ? { ...x, ...c } : x)) : R.concat([c])), avant));
+        toastUndo('Tes échéances sont à jour', () => poser(avant));
+      };
+    });
+  }
+
+  return { dessiner, dessinerEcheances };
 };

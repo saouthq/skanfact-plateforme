@@ -38,7 +38,7 @@ it('le mois à déclarer s\'ouvre : un montant, une date, et chaque ligne dit d\
   // Ce que la page fait payer se montre au comptable : la phrase est en bas, et la mention ne se répète pas dans les cartes.
   expect([await texte(p, '#montrer-comptable'), await texte(p, '#cm-verser .cm-sous')]).toEqual(['Montre cette page à ton comptable avant de déposer.', 'Une seule déclaration, un seul paiement.']);
   expect(await textes(p.locator('#cm-verifier .tx'))).toEqual(['3 achats sans facture jointe 307,800 DT de TVA que le fisc peut te refuser', 'Tes 4 factures se suivent, sans numéro manquant', 'Les salaires de novembre sont établis']);
-  expect(await textes(p.locator('#cm-arrive .cm-ec'))).toEqual(['Demain Déclaration de novembre', 'Demain Acompte sur l\'impôt de l\'année', '15 janv. CNSS du 4e trimestre', '25 mars Déclaration annuelle']);
+  expect(await textes(p.locator('#cm-arrive .cm-ec'))).toEqual(['Demain Déclaration de novembre', 'Demain Acompte sur l\'impôt 2026', '15 janv. CNSS du 4e trimestre', '28 janv. Déclaration de décembre']);
   expect(await texte(p, '#cm-resultat')).toMatch(/Vendu 2 465,000 Dépensé, dont 3 142,061 de paie 5 472,285 Résultat − 3 007,285 DT$/);
 
   // La même somme que « TVA à payer », qui montre le détail du même mois.

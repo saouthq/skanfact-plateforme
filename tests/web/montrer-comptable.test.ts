@@ -19,13 +19,15 @@ describe('« Montre cette page à ton comptable »', () => {
     const { cx, p, erreurs } = await t.ouvrir(a, '#/compta', ORDINATEUR);
     const page = async () => net(await p.locator('#view').innerText());
     const phrase = p.locator('#montrer-comptable');
-    for (const onglet of ['calendrier', 'tva', 'calendrier']) {
+    // (1.390.462) Les échéances disent dans leur carte que le comptable confirme les dates : la phrase d'à côté s'en va, puis revient avec la TVA.
+    for (const [onglet, n] of [['tva', 1], ['calendrier', 0], ['tva', 1]] as const) {
       await ouvrirOnglet(p, onglet);
-      await expect.poll(async () => (await page()).split(PHRASE).length - 1, { timeout: 10_000 }).toBe(1);
+      if (onglet === 'calendrier') await p.locator('#ec-page').waitFor({ timeout: 15_000 });
+      await expect.poll(async () => (await page()).split(PHRASE).length - 1, { timeout: 10_000 }).toBe(n);
       expect(await page()).not.toContain('VÉRIFIER');
     }
     // Les phrases d'à côté sont entières : une majuscule, un point, pas de parenthèse vide.
-    expect(await page()).toContain('Les dates limites, la périodicité et les déclarations qui te concernent dépendent de ta forme juridique');
+    expect(await page()).toContain('le crédit se reporte sur le mois suivant tout seul.');
     expect(await page()).not.toMatch(/\(\s*\)|\.\s*\.|:\s*\.(\s|$)/);
     // Elle est la dernière chose de la page ; sans comptable relié, pas de bouton.
     expect(await phrase.evaluate((e) => e.parentElement?.id === 'view' && !e.nextElementSibling)).toBe(true);
@@ -51,11 +53,11 @@ describe('« Montre cette page à ton comptable »', () => {
     // Le comptable relié : le bouton lui écrit, en nommant la page.
     await t.comptable(a);
     const o = await t.ouvrir(a, '#/compta', ORDINATEUR);
-    await o.p.locator('#c-tabs [data-tab="calendrier"]').click();
+    await ouvrirOnglet(o.p, 'tva');
     await o.p.locator('#montrer-comptable button').click({ timeout: 15_000 });
     await expect.poll(() => o.p.evaluate(() => location.hash)).toBe('#/comptable');
     await expect.poll(() => o.p.locator('.msg-page textarea, .cpt-page textarea, textarea').first().inputValue().catch(() => ''), { timeout: 15_000 })
-      .toBe('Bonjour, peux-tu regarder ma page « Comptabilité › Échéances » avant que je dépose ?');
+      .toBe('Bonjour, peux-tu regarder ma page « Comptabilité › TVA à payer » avant que je dépose ?');
     expect(o.erreurs).toEqual([]);
     await o.cx.close();
   }, 180_000);
@@ -80,7 +82,7 @@ describe('« Montre cette page à ton comptable »', () => {
     await cx.close();
 
     const o = await t.ouvrir(a, '#/compta', { largeur: 320, hauteur: 568, doigt: true });
-    await o.p.locator('#c-tabs [data-tab="calendrier"]').tap();
+    await ouvrirOnglet(o.p, 'tva');
     await o.p.locator('#montrer-comptable').waitFor({ timeout: 15_000 });
     const l = await o.p.locator('#montrer-comptable').evaluate((e) => { const i = e.querySelector('svg')?.getBoundingClientRect(), m = e.querySelector('span')?.getBoundingClientRect(); return i && m ? { marque: i.top + i.height / 2, haut: m.top, bas: m.bottom, apres: m.left - i.right } : null; });
     expect(l && l.marque > l.haut && l.marque < l.bas && l.apres >= 0).toBe(true);

@@ -1389,6 +1389,52 @@
     return retards.concat(upcomingFiscal(data, t, withinDays).map(x => ({ ...x, retard: false })));
   }
 
+  // (1.390.462) La page « Échéances » : ce qui est en retard, ce qui arrive, ce qui est déposé — UNE ligne par déclaration. Les retards sont ceux
+  // de `calendrierFiscal`, donc d'« À faire » ; quand le cabinet dépose, ce sont les siens. `avant` : les mois dont la date limite est passée avant
+  // qu'il prenne le dossier, et que personne n'a notés déposés (son retard ne peut pas l'être, mais ils ne disparaissent pas). Un montant qui se
+  // remplit encore (`enCours`) est celui d'aujourd'hui ; inconnu, il vaut `null`. `opts` : { company, today, jours, cabinet (ses lignes par mois,
+  // `declarationsDuCabinet`, une Map), debut (le jour de son mandat), creditDepose }.
+  function pageDesEcheances(data, opts) {
+    const o = opts || {}, t = o.today || today(), co = o.company || data.company || {}, jours = o.jours || 120, courant = t.slice(0, 7), cab = o.cabinet || null;
+    const regles = fiscalDeadlines(data), tva = regles.find(r => r.id === 'tva' && r.active !== false), faitesLa = fiscalDone(data), premier = premierMoisConnu(data);
+    const duMois = (p, plus) => {
+      const limite = limiteDeLaDeclaration(data, p), y = Number(p.slice(0, 4)), m = Number(p.slice(5, 7)), v = versementDuMois(data, co, y, m, o.creditDepose);
+      return { cle: `tva-${p}`, regle: 'tva', periode: p, limite, jours: daysBetween(t, limite), montant: v.total, parts: ['tva', 'timbres', 'fodec', 'retenues', 'paie'].filter(k => v[k] > 0.0005), enCours: p >= courant, fin: addDays(`${p}-01`, daysInMonth(y, m) - 1), parCabinet: !!cab, filingId: fiscalFilingId('tva', limite), socialId: '', ...plus };
+    };
+    const deposee = p => faitesLa.has(fiscalFilingId('tva', limiteDeLaDeclaration(data, p))) || !!(cab && cab.get(p) && cab.get(p).deposee);
+    // Une déclaration sociale, par son identifiant (« cnss-2026-T4 ») : ce que ses bulletins font verser. Celle d'employeur récapitule, elle ne fait rien payer.
+    const social = id => { const m = /^cnss-(\d{4})-T([1-4])$/.exec(id || ''); return m ? cnssDeclaration(data, Number(m[1]), Number(m[2])).total : null; };
+
+    const retards = socialDue(data, t).filter(x => x.late).map(x => ({ cle: x.id, regle: x.kind, periode: x.id.replace(/^\w+-/, ''), limite: x.dueDate, jours: daysBetween(t, x.dueDate), montant: x.kind === 'employeur' ? null : x.amount, enCours: false, parCabinet: false, filingId: '', socialId: x.id, label: x.label }))
+      .concat(!tva ? [] : cab ? [...cab.values()].filter(x => x.retard && !deposee(x.periode) && !(o.debut && x.limite < o.debut)).map(x => duMois(x.periode, { preparee: x.preparee })) : tvaEchue(data, co, t, null, o.creditDepose).map(x => duMois(x.mois, { montant: x.amount })))
+      .sort((a, b) => a.limite.localeCompare(b.limite) || a.cle.localeCompare(b.cle));
+
+    const avant = !cab || !tva || !o.debut || o.debut > t ? [] : tvaEchue(data, co, t, null, o.creditDepose).filter(x => x.date < o.debut && !deposee(x.mois)).map(x => duMois(x.mois, { montant: x.amount, parCabinet: false, avant: true }));
+
+    // Ce qui arrive : le mois fini qui reste à déclarer et le mois en cours (il se remplit), puis les autres règles. Une entreprise qui commence
+    // n'a rien à déclarer d'un mois d'avant sa première pièce ; au forfait, un mois qui ne fait rien verser n'a pas de déclaration (`due`, moisDeLAnnee).
+    const fini = addDays(`${courant}-01`, -1).slice(0, 7), mois = !tva ? [] : [fini, courant].filter(p => (p === courant || (premier && p >= premier)) && limiteDeLaDeclaration(data, p) >= t && !deposee(p));
+    const aVenir = mois.map(p => duMois(p)).filter(x => assujettiTVA(co) || x.montant > 0.0005).concat(upcomingFiscal(data, t, jours).filter(x => x.id !== 'tva').map(x => ({ cle: x.socialId || x.filingId, regle: x.id, periode: x.socialId ? x.socialId.replace(/^\w+-/, '') : '', limite: x.date, jours: x.days, montant: social(x.socialId), enCours: x.enCours, fin: x.fin, parCabinet: false, filingId: x.filingId, socialId: x.socialId, label: x.label })))
+      .sort((a, b) => a.limite.localeCompare(b.limite) || (a.regle !== 'tva') - (b.regle !== 'tva') || a.cle.localeCompare(b.cle));
+
+    // Ce qui est déposé. La déclaration d'un mois et sa part de la paie, notées ensemble depuis « Le mois », font une ligne ; la part de la paie
+    // seule, notée depuis la Paie, garde la sienne : le reste du mois n'est pas déposé. `ids` : ce qu'il faut retirer pour revenir en arrière.
+    const faites = new Map(), jour = ms => (ms ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date(ms)) : '');
+    const poser = (cle, x, id) => { const la = faites.get(cle); if (la) { la.ids.push(id); la.payeeLe = [la.payeeLe, x.payeeLe || ''].sort().pop(); if (!la.deposeeLe) la.deposeeLe = x.deposeeLe || ''; } else faites.set(cle, { cle, payeeLe: '', deposeeLe: '', parCabinet: false, reference: '', ...x, ids: [id] }); };
+    (data.fiscalFilings || []).forEach(f => {
+      const [regle, date] = String(f.id).split('@'), soc = echeanceSociale(regle, date), id = { sociale: false, id: f.id }, le = jour(f.at);
+      if (regle === 'tva') { const p = addDays(`${String(date).slice(0, 7)}-01`, -1).slice(0, 7); return poser(`tva-${p}`, { regle, periode: p, limite: date, deposeeLe: le, payeeLe: paiementTvaDe(data, p).date }, id); }
+      return poser(soc ? soc.id : f.id, { regle, periode: soc ? soc.id.replace(/^\w+-/, '') : '', limite: date || '', deposeeLe: le, label: (regles.find(r => r.id === regle) || {}).label || regle }, id);
+    });
+    if (cab) [...cab.values()].filter(x => x.deposee && !faites.has(`tva-${x.periode}`)).forEach(x => faites.set(`tva-${x.periode}`, { cle: `tva-${x.periode}`, regle: 'tva', periode: x.periode, limite: x.limite, deposeeLe: x.deposee.le, payeeLe: (x.verse && x.verse.date) || x.payeeCabinet || '', reference: x.deposee.reference || '', parCabinet: true, reste: x.resteAVerser || 0, ecart: !!(x.ecarts && x.ecarts.length), ids: [] }));
+    (data.socialFilings || []).forEach(f => {
+      const dm = /^dm-(\d{4}-\d{2})$/.exec(f.id), ensemble = dm && faites.has(`tva-${dm[1]}`), id = { sociale: true, id: f.id };
+      poser(ensemble ? `tva-${dm[1]}` : f.id, { regle: dm ? 'dm' : String(f.id).split('-')[0], periode: dm ? dm[1] : String(f.id).replace(/^\w+-/, ''), limite: dm ? limiteDeLaDeclaration(data, dm[1]) : dateLimiteDeclarationSociale(data, f.id), deposeeLe: f.filedAt || '', payeeLe: f.paidDate || '', label: f.label || '' }, id);
+    });
+    return { retards, avant, aVenir, regles, faites: [...faites.values()].sort((a, b) => String(b.limite).localeCompare(String(a.limite)) || a.cle.localeCompare(b.cle)) };
+  }
+  offrirAuxEcrans({ pageDesEcheances });
+
   // Les déclarations sociales dues et pas encore marquées déposées.
   // Ce que la CNSS d'une année porte encore de NON déclaré (10.14.0) : la carte de la Paie disait
   // « CNSS à reverser » au-dessus du total de l'année, trimestres déjà déposés compris — un reste dû

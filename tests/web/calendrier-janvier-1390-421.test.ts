@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import pg from 'pg';
 import { chromium, type Browser, type BrowserContext } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -51,6 +52,11 @@ describe('(1.390.421) le calendrier en janvier montre les déclarations du cabin
     await api('GET', `/entreprises/${ent}/dossier-v10`, mourad);
     const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, mourad, { codeCabinet: cab.code, perimetre: ['comptabilite', 'declarations'] })).mandat);
     await api('POST', `/cabinets/${cab.id}/mandats/${mandat}/accepter`, leila);
+    // Il tient le dossier depuis septembre : le retard d'octobre est le sien, quel que soit le jour où cet essai se joue.
+    const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+    await admin.connect();
+    await admin.query('update socle.mandat set debut = $2 where id = $1', [mandat, '2026-09-01']);
+    await admin.end();
     // Un achat de 100 dinars à 19 % chaque mois, d'août à décembre : 19 dinars de TVA déductible.
     const mois = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
     await api('POST', `/entreprises/${ent}/dossier-v10`, mourad, { changements: [
@@ -82,16 +88,16 @@ describe('(1.390.421) le calendrier en janvier montre les déclarations du cabin
     await p.locator('#c-tabs').waitFor({ timeout: 30_000 });
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
     await p.locator('#c-tabs [data-tab="calendrier"]').click();
-    const lignes = p.locator('#decl-cabinet tbody tr');
-    await expect.poll(() => lignes.evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.periode)), { timeout: 20_000 }).toEqual(['2026-12', '2026-11', '2026-10', '2026-09']);
-    const dit = async (m: string) => net(await p.locator(`#decl-cabinet tr[data-periode="${m}"]`).innerText());
-    expect(await dit('2026-12')).toBe('décembre 2026 28/01/2027 à préparer Lui écrire');
-    expect(await dit('2026-11')).toMatch(/^novembre 2026 28\/12\/2026 Déposée le 20\/12\/2026 .*150,000 DT à verser.* Voir la TVA$/);
-    expect(await dit('2026-10')).toBe('octobre 2026 28/11/2026 en retard pas encore préparée Lui écrire');
-    expect(await dit('2026-09')).toMatch(/^septembre 2026 28\/10\/2026 Déposée le 27\/10\/2026 .*tes pièces du mois ont changé depuis Voir la TVA$/);
+    // (1.390.462) La page des échéances : ce qui est en retard chez lui, ce qui arrive (décembre, en janvier), ce qu'il a déposé l'an passé.
+    const dit = async (ou: string) => net(await p.locator(ou).innerText().catch(() => ''));
+    await expect.poll(() => dit('#ec-faites'), { timeout: 20_000 }).toMatch(/novembre 2026/);
+    expect(await dit('#ec-avenir [data-ec="tva-2026-12"]')).toMatch(/^28 janv\. Déclaration de décembre 2026 ton cabinet la dépose/);
+    expect(await dit('[data-ec-faite="tva-2026-11"]')).toBe('Déclaration de novembre 2026 déposée par ton cabinet le 20 décembre 150,000 DT à verser tes pièces ont changé depuis');
+    expect(await dit('#ec-cabinet [data-ec="tva-2026-10"]')).toMatch(/^28 nov\. Déclaration d'octobre 2026 pas encore préparée/);
+    expect(await dit('[data-ec-faite="tva-2026-09"]')).toBe('Déclaration de septembre 2026 déposée par ton cabinet le 27 octobre tes pièces ont changé depuis');
     await p.screenshot({ path: path.join(PHOTOS, 'calendrier-janvier-1.png'), fullPage: true });
-    // « Voir la TVA » mène au mois, dans SON année : 2026, pas celle qui commence.
-    await p.locator('#decl-cabinet tr[data-periode="2026-09"] [data-decl-voir]').click();
+    // « Tes pièces ont changé depuis » mène à la TVA du mois, dans SON année : 2026, pas celle qui commence.
+    await p.locator('[data-ec-tva="2026-09"]').click();
     await expect.poll(async () => net(await p.locator('#vat-ecart p').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Tes pièces de septembre 2026 disent/);
     expect(await p.locator('#c-year').inputValue()).toBe('2026');
     expect(await p.locator('#c-month').inputValue()).toBe('09');

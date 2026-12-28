@@ -167,13 +167,13 @@ describe('le lot débutant (1), à la souris', () => {
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
     await plusTard(p);
     await p.locator('#c-tabs button[data-tab=calendrier]').click();
-    const preparer = p.locator('[data-fvers=tva]').first();
-    const echeance = String(await preparer.getAttribute('data-fdate'));
-    const [y, m] = [Number(echeance.slice(0, 4)), Number(echeance.slice(5, 7))];
-    const mois = new Date(Date.UTC(y, m - 2, 1)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    await preparer.click();
-    await expect.poll(async () => net(await p.locator('#c-body h2').first().innerText())).toMatch(new RegExp(`^Déclaration de TVA — ${mois}( i)?$`));
-    expect(await p.locator('#c-month').inputValue()).toBe(String(m === 1 ? 12 : m - 1).padStart(2, '0'));
+    // (1.390.462) La ligne porte le mois qu'elle déclare, celui d'avant sa date limite : « Voir » (ou « Préparer ») ouvre CE mois.
+    const ligne = p.locator('#ec-page .ec-l[data-ec^="tva-"]').first();
+    const periode = String(await ligne.getAttribute('data-ec')).slice(4), mois = new Date(`${periode}-01T00:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
+    const limite = net(await ligne.locator('.ec-j').innerText()), suivant = new Date(Date.UTC(Number(periode.slice(0, 4)), Number(periode.slice(5)), 1)).toLocaleDateString('fr-FR', { month: 'short', timeZone: 'UTC' });
+    expect(limite.split(' ')[1]?.slice(0, 3)).toBe(suivant.slice(0, 3));
+    await ligne.locator('button').click();
+    await expect.poll(async () => net(await p.locator('#modal-root h2, #c-phrase').last().innerText())).toMatch(new RegExp(mois, 'i'));
     await p.screenshot({ path: path.join(PHOTOS, 'debutant-3-tva.png') });
     expect(erreurs).toEqual([]);
     await fermer();

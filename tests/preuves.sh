@@ -8398,9 +8398,8 @@ prouver "« Ta fiche est à jour » avec un matricule incomplet" modules/socle/v
 prouver "le stock de départ rangé au-dessus de la casse du même jour" modules/socle/moteur/core-1.js \
   "|| (rang.get(b) - rang.get(a)) || String(b.id)" "|| String(b.id)" \
   "$KD2"
-prouver "« Préparer » la TVA ouvre le mois de l'échéance" modules/socle/ecrans/entreprise/app-2.js \
-  "comptaState.year = String(m === 1 ? y - 1 : y); comptaState.month = String(m === 1 ? 12 : m - 1).padStart(2, '0');" "comptaState.year = String(y); comptaState.month = String(m).padStart(2, '0');" \
-  "$KD2"
+prouver "« Préparer » la TVA ouvre le mois de l'échéance" modules/socle/ecrans/entreprise/compta-mois.js \
+  $'voir: x => o.allerMois(x.periode),' $'voir: x => o.allerMois(x.limite.slice(0, 7)),' "$KD2"
 prouver "le montant payé d'une dépense sans effet" modules/socle/ecrans/entreprise/app-1.js \
   "    if (\$('#b-ttc')) \$('#b-ttc').addEventListener('input', appliquerTtc);" "    if (false) \$('#b-ttc').addEventListener('input', appliquerTtc);" \
   "$KD3"
@@ -22981,10 +22980,8 @@ prouver 'paie 10.1-6 e : un paiement daté d'"'"'un mois clos se retire quand m�
   '    if (paye && closedBlock(f.paidDate, '"'"'Ce paiement'"'"')) return;' \
   '' \
   'urgence 6 : « Retirer la mention » d'"'"'une déclaration payée dit que le paiement part, et « Annuler » la remet ; pointée sur un relevé ou datée d'"'"'un mois clos, elle reste'
-prouver 'paie 10.1-6 f : le calendrier fiscal retire encore la déclaration payée sans rien demander' modules/socle/ecrans/entreprise/app-2.js \
-  '        if (b.dataset.fsoc) return retirerSociale(id, b.dataset.flab, draw);' \
-  '        if (b.dataset.fsoc) data.socialFilings = (data.socialFilings || []).filter(f => f.id !== id);' \
-  'urgence 6 : le calendrier fiscal retire une déclaration payée par la même question, et « Annuler » la remet'
+prouver 'paie 10.1-6 f : le calendrier fiscal retire encore la déclaration payée sans rien demander' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'    if (!i) return o.retirerSociale(x.ids[0].id, avecArticle(x), o.redessiner);\n' $'    if (!i) { d.socialFilings = d.socialFilings.filter(f => f.id !== x.ids[0].id); o.save(true); return o.redessiner(); }\n' 'urgence 6 : le calendrier fiscal retire une déclaration payée par la même question, et « Annuler » la remet'
 
 # 16 § 10.1, point 9 : `validerJour` coupait les journées validées aux 400 dernières ; la plus ancienne redevenait
 # « pas encore validée » et se changeait sans être rouverte. Elles se gardent toutes (16 § 8, « sans limite »).
@@ -24982,12 +24979,10 @@ prouver 'un mois pas encore fini à déclarer chez le cabinet' "$CO2" \
 prouver 'décembre dû en décembre au lieu de janvier' "$CO2" \
   '[ly, lm] = m === 12 ? [y + 1, 1] : [y, m + 1];' '[ly, lm] = m === 12 ? [y, 12] : [y, m + 1];' \
   "$T301M2"
-prouver 'le calendrier qui ignore les déclarations du cabinet' "$A2E" \
-  "const panneauCabinet = !cabDecl ? '' :" "const panneauCabinet = true ? '' :" \
-  "$T301W"
-prouver '« Marquer déposée » une TVA que le cabinet dépose' "$A2E" \
-  "if (cabDecl && x.id === 'tva') return \`<span" "if (false) return \`<span" \
-  "$T301W"
+prouver 'le calendrier qui ignore les déclarations du cabinet' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'const cabinet = cab ? new Map(' $'const cabinet = false ? new Map(' "$T301W"
+prouver '« Marquer déposée » une TVA que le cabinet dépose' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'    if (x.parCabinet) return { cle: \'cabinet\', dit: \'\' };\n' $'' $'chez un cabinet : ses retards ont leur carte, l\'onglet ne compte que les tiens'
 prouver 'le serveur ne dit pas que les déclarations sont confiées' "$MSGR" \
   "const declarationsConfiees = !!m && (m.perimetre ?? []).includes('declarations');" 'const declarationsConfiees = false;' \
   "$T301MSG"
@@ -25023,9 +25018,8 @@ CHCSS=web/public/plateforme/charte.css
 prouver 'la barre des onglets de la Comptabilité qui élargit la page au téléphone' "$LCSS|||$LCSS|||$LCSS|||$CHCSS" \
   '.lf.mg.cpt .pa-seg { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }|||.lf.mg.cpt > *, .lf.mg.cpt .mg-barre, .lf.mg.cpt .mg-barre > .pa-seg { min-width: 0; max-width: 100%; }|||.lf.mg .mg-barre > .pa-seg { min-width: 0; max-width: 100%; }|||width: auto; max-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--sb-trait); overflow-x: auto;' '.lf.mg.cpt .pa-seg { flex-wrap: nowrap; }|||/* rien */|||/* rien */|||width: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--sb-trait);' \
   "$T301W"
-prouver '« Ton cabinet la dépose » collé à son bouton' "$A2E" \
-  'Ton cabinet la dépose</span> <button' 'Ton cabinet la dépose</span><button' \
-  "$T301W"
+prouver $'« Ton cabinet la dépose » ne se lit plus sur sa ligne' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'    if (x.parCabinet) return \'ton cabinet la dépose\';\n' $'' $'chez un cabinet : ses retards ont leur carte, l\'onglet ne compte que les tiens'
 # (1.302.0) L'intérieur des onglets de la Comptabilité dans la DA (les chiffres en rangée, les tableaux à pleine largeur de la
 # carte), la TVA de l'année au téléphone sans ses mois vides, et l'achat daté dans la période que le cabinet a validée.
 PCSS=web/public/plateforme/piece.css
@@ -42344,9 +42338,12 @@ prouver $'V74Y — décembre versé en janvier ne se voit pas' modules/socle/ecr
 prouver $'V74Z — le livre d\'après n\'est jamais lu' modules/socle/ecrans/cabinet/app-1.js $'&& String(s.annee) < K.today().slice(0, 4)) {\n      lue.suite' $'&& false) {\n      lue.suite' $'validé, au brouillard, ou rien reçu : décembre dit son vrai état, et ses boutons ouvrent la bonne année'
 prouver $'V75A — les immobilisations n\'offrent que les années d\'achat' modules/socle/ecrans/entreprise/app-2.js $'const years = Array.from({ length: derniere - Math.min(cetteAnnee, ...anneesBiens) + 1 }, (_, k) => String(derniere - k));' $'const years = [...new Set([...anneesBiens, cetteAnnee])].sort().reverse().map(String);' $'la fiche d\'un bien : en service, amorti, vendu puis facturé'
 prouver $'V75B — les années de salaires absentes de la Comptabilité' modules/socle/ecrans/entreprise/app-2.js $'.concat((data.payslips || []).map(b => String(b.year)))' $'' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
-prouver $'V75C — en janvier le calendrier oublie l\'an passé' modules/socle/ecrans/entreprise/app-2.js $'const lignesVues = [...lignesCab, ...lignesAvant.filter(' $'const lignesVues = [...lignesCab, ...[].filter(' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
-prouver $'V75D — un mois réglé de l\'an passé revient' modules/socle/ecrans/entreprise/app-2.js $'...lignesAvant.filter(x => x.limite >= `${anneeCab}-01-01` || !x.deposee || x.ecarts.length || x.resteAVerser > 0.0005)]' $'...lignesAvant]' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
-prouver $'V75E — décembre absent quand il est réglé ou à venir' modules/socle/ecrans/entreprise/app-2.js $'|| !x.deposee || x.ecarts.length || x.resteAVerser > 0.0005)];' $')];' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
+prouver $'V75C — en janvier le calendrier oublie l\'an passé' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'new Map([...o.depots(an - 1), ...o.depots(an)])' $'new Map([...o.depots(an)])' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
+prouver $'V75D — un mois déposé revient dans ce qui arrive' modules/personnel/moteur/core-paie.js \
+  $'limiteDeLaDeclaration(data, p) >= t && !deposee(p));' $'limiteDeLaDeclaration(data, p) >= t);' $'à venir : le mois fini et le mois en cours, chacun avec ce qu\'il fait verser, puis les autres'
+prouver $'V75E — en janvier, décembre n\'est pas dans ce qui arrive' modules/personnel/moteur/core-paie.js \
+  $'mois = !tva ? [] : [fini, courant]' $'mois = !tva ? [] : [courant]' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
 prouver $'V75F — un acompte d\'un autre fournisseur se propose à cette facture' modules/socle/moteur/core-1.js $'!x.achatLie && x.supplierId === purchase.supplierId &&' $'!x.achatLie &&' $'le même fournisseur, la même devise, pas encore rattaché : le plus ancien d\'abord, avec ce qui est déjà parti'
 prouver $'V75G — un acompte en euros se propose à une facture en dinars' modules/socle/moteur/core-1.js $'&& x.id !== purchase.id && devise(x) === devise(purchase))' $'&& x.id !== purchase.id)' $'le même fournisseur, la même devise, pas encore rattaché : le plus ancien d\'abord, avec ce qui est déjà parti'
 prouver $'V75H — un acompte déjà déduit se propose encore' modules/socle/moteur/core-1.js $'x.kind === \'acompte\' && !x.achatLie &&' $'x.kind === \'acompte\' &&' $'le même fournisseur, la même devise, pas encore rattaché : le plus ancien d\'abord, avec ce qui est déjà parti'
@@ -42741,12 +42738,12 @@ prouver $'V88F — au téléphone, la bienvenue passe avant ce que le cabinet at
 prouver $'V88G — la bienvenue touche la carte du dessus' web/public/plateforme/piece.css \
   $'@media (min-width: 701px) { #view .a-deux + :is(.pp-accueil, .premiers-pas) { margin-top: 16px; } }\n' $'' $'une boulangerie qui n\'a que des achats : la demande du cabinet, puis la bienvenue, puis les premiers pas'
 # Groupe 3 : le calendrier fiscal et la recherche (UE16, UE17, UE19).
-prouver $'V88H — quatre déclarations du même nom, sans leur mois' modules/socle/ecrans/entreprise/app-2.js \
-  $'const nomEcheance = x => (x.id !== \'tva\' ? x.label :' $'const nomEcheance = x => (true ? x.label :' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
-prouver $'V88I — la note des déclarations répétée à chaque ligne' modules/socle/ecrans/entreprise/app-2.js \
-  $'x.note && !communes.includes(x.note) ?' $'x.note ?' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
-prouver $'V88J — « retenues de l\'année » pour la déclaration d\'un mois' modules/socle/ecrans/entreprise/app-2.js \
-  $'x.id === \'tva\' ? \'À payer\' : \'Retenues de l\\\'année\'' $'\'Retenues de l\\\'année\'' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
+prouver $'V88H — quatre déclarations du même nom, sans leur mois' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'{ tva: () => `Déclaration ${deMois(nomMois(x.periode))}`,' $'{ tva: () => \'Déclaration du mois\',' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
+prouver $'V88I — la note des déclarations répétée à chaque ligne' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'return x.parts.length ? x.parts.map(k => PARTS[k]).join(\', \') : \'rien à verser\';' $'return (P.regles.find(r => r.id === \'tva\') || {}).note;' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
+prouver $'V88J — un mois en retard ne dit plus depuis quand' modules/socle/ecrans/entreprise/compta-mois.js \
+  $': `en retard ${depuis(-x.jours)}`;' $': \'retenues de l\\\'année\';' $'le calendrier fiscal nomme chaque déclaration par son mois, et sa note se lit une fois'
 prouver $'V88K — « banque » mène à un réglage avant la Trésorerie' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (page) trouves.unshift(' $'      if (false) trouves.unshift(' $'un mot de gérant tapé dans la recherche ouvre sa page en premier'
 prouver $'V88L — « combien je dois » ne trouve pas les achats' modules/socle/ecrans/entreprise/app-1.js \
@@ -43598,7 +43595,8 @@ prouver $'V98U — en nom propre, la déclaration annuelle est annoncée au 25 m
 prouver $'V98V — l\'acompte d\'une entreprise en nom propre est annoncé au 28' modules/socle/moteur/core-2.js $'if (forme === \'physique\') byId.acompte.day = 25;' $'if (forme === \'physique\') byId.acompte.day = 28;' $'les acomptes d\'une société sont au 28, ceux d\'une entreprise en nom propre au 25'
 prouver $'V98W — la TCL garde son jour quand celui de la TVA change' modules/socle/moteur/core-2.js $'byId.tcl.day = byId.tva.day;' $'byId.tcl.day = 28;' $'la TCL part avec la déclaration du mois : son jour suit celui de la TVA, sauf si on lui donne le sien'
 prouver $'V98X — le jour donné à la TCL est écrasé par celui de la TVA' modules/socle/moteur/core-2.js $'if (!custom.some(d => d && d.id === \'tcl\' && Number(d.day) > 0))' $'if (!custom.some(d => d && d.id === \'tcl\' && Number(d.day) > 31))' $'la TCL part avec la déclaration du mois : son jour suit celui de la TVA, sauf si on lui donne le sien'
-prouver $'V98Y — le mois choisi dans le réglage des échéances ne s\'enregistre pas' modules/socle/ecrans/entreprise/app-2.js $'setRule(s.dataset.mois, { month: Number(s.value) || 1 });' $'setRule(s.dataset.mois, {});' $'la déclaration annuelle d\'une société est en mars, et son mois se choisit dans le réglage des échéances'
+prouver $'V98Y — le mois choisi dans le réglage des échéances ne s\'enregistre pas' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'          if (m && Number(m.value) !== (Number(r.month) || 1)) plus.month = Number(m.value);\n' $'' $'la déclaration annuelle d\'une société est en mars, et son mois se choisit dans le réglage des échéances'
 prouver $'V98Z — un achat sans numéro perd son nom d\'avoir ou de dépense' modules/socle/moteur/core-1.js $'{ avoir: \'Avoir\', depense: \'Dépense\', acompte: \'Acompte\' }[(p && p.kind) || \'\']' $'{ acompte: \'Acompte\' }[(p && p.kind) || \'\']' $'sans numéro tapé, un achat s\'appelle par ce qu\'il est et son jour ; son code des écritures reste à la comptabilité'
 prouver $'V90G — l\'ordre de virement porte un code que le fournisseur ne connaît pas' modules/socle/moteur/core-tresorerie.js $'piece: nomAchat(p), date: p.date || \'\'' $'piece: referenceAchat(p, data), date: p.date || \'\'' $'l\'ordre de virement remis à la banque nomme la pièce comme le fournisseur la connaît'
 prouver $'V90H — la liste des achats montre le code des écritures sans qu\'on l\'ait cherché' modules/socle/ecrans/entreprise/app-1.js $'const parRef = refCherchee(p, s.q),' $'const parRef = refCherchee(p, \'SN-\'),' $'la liste dit ce qui manque avec des mots, « À payer » nomme l\'achat par son jour, et la recherche retrouve la référence des livres'
@@ -43937,7 +43935,7 @@ prouver $'V106H — le jour de la validation se lit à Greenwich' serveur/compta
 prouver $'V106I — la question qui presse ne passe pas la première' modules/socle/ecrans/entreprise/compta-cabinet.js \
   $'String(a.pourLe || \'9\').localeCompare(String(b.pourLe || \'9\')) || Number(' $'Number(' $'il dit qui tient le dossier, ce qu\'il attend, et où en est chaque mois ; un seul bouton vert'
 prouver $'V106J — « Voir la TVA » ouvre un autre mois' modules/socle/ecrans/entreprise/app-2.js \
-  $'FISCAL_VERS.tva(C.limiteDeLaDeclaration(data, periode))' $'FISCAL_VERS.tva(`${periode}-28`)' $'il dit qui tient le dossier, ce qu\'il attend, et où en est chaque mois ; un seul bouton vert'
+  $'voirTva: ym => allerPeriode(ym, \'tva\') });' $'voirTva: ym => allerPeriode(C.addMonths(`${ym}-01`, 1, 1).slice(0, 7), \'tva\') });' $'il dit qui tient le dossier, ce qu\'il attend, et où en est chaque mois ; un seul bouton vert'
 prouver $'V106K — « Répondre » ouvre la conversation sans la question' modules/socle/ecrans/entreprise/compta-cabinet.js \
   $'(att.q ? repondreA(att.q.id) : navigate(\'#/comptable\'))' $'navigate(\'#/comptable\')' $'il dit qui tient le dossier, ce qu\'il attend, et où en est chaque mois ; un seul bouton vert'
 prouver $'V106L — ce qu\'il reste à verser ne se dit pas' modules/socle/ecrans/entreprise/compta-cabinet.js \
@@ -44001,7 +43999,7 @@ prouver $'V108D — au forfait, un mois sans rien se dit à déclarer' modules/s
 prouver $'V108E — les mois d\'avant la première pièce se disent à clôturer' modules/socle/moteur/core-2.js \
   $'rien = !premier || periode < premier, due' $'rien = false, due' $'clos, en retard, à déclarer, en cours, à venir ; déposé, il se dit déclaré ; avant la première pièce, rien'
 prouver $'V108F — un mois d\'avant son mandat compte comme un retard du cabinet' modules/socle/moteur/core-2.js \
-  $'!!(cab && cab.retard && !(o.debut && limite < o.debut))' $'!!(cab && cab.retard)' $'chez le cabinet, ses dépôts et ses retards à lui ; un mois dont le jour limite tombait avant son mandat n\'en est pas un'
+  $'!!(cab && cab.retard && !deposee && !(o.debut && limite < o.debut))' $'!!(cab && cab.retard && !deposee)' $'chez le cabinet, ses dépôts et ses retards à lui ; un mois dont le jour limite tombait avant son mandat n\'en est pas un'
 prouver $'V108G — clôturé, le mois d\'avant s\'ouvre encore' modules/socle/moteur/core-2.js \
   $'avant >= premier && !isClosedDate(data, `${avant}-01`) ? avant : courant;' $'avant >= premier ? avant : courant;' $'le mois qui s\'ouvre est le dernier fini tant qu\'il n\'est pas clôturé, puis celui en cours'
 prouver $'V108H — la ligne de TVA disparaît d\'un mois en crédit' modules/socle/moteur/core-2.js \
@@ -44082,14 +44080,14 @@ prouver $'V109S — le retard du cabinet rougit la carte de son client' modules/
   $'tard = x.etat === \'retard\' && !L.cab;' $'tard = x.etat === \'retard\';' $'chez le cabinet, rien à préparer ici : la page dit où il en est, et offre de lui écrire'
 prouver $'V109T — le crédit de TVA ne se dit pas' modules/socle/ecrans/entreprise/compta-mois.js \
   $'${l.credit > 0.0005 ? ` : ${montantCompta(l.credit)} en ta faveur, à déduire ${deMois(nomMois(suivant(x.periode)))}` : \'\'}`],' $'`],' $'un crédit de TVA, un mois sans rien, le régime forfaitaire'
-prouver $'V109U — une entreprise neuve doit déclarer un mois d\'avant elle' modules/socle/ecrans/entreprise/compta-mois.js \
-  $'etatDe(avantDe(e.date)) === \'rien\' ? {' $'false ? {' $'un crédit de TVA, un mois sans rien, le régime forfaitaire'
+prouver $'V109U — une entreprise neuve doit déclarer un mois d\'avant elle' modules/personnel/moteur/core-paie.js \
+  $'(p === courant || (premier && p >= premier)) && limiteDeLaDeclaration' $'limiteDeLaDeclaration' $'un crédit de TVA, un mois sans rien, le régime forfaitaire'
 prouver $'V109V — en lecture seule, le bouton vert reste' modules/socle/ecrans/entreprise/compta-mois.js \
   $'const peutDeclarer = () => !o.enLecture(\'fiscalFilings\'),' $'const peutDeclarer = () => true,' $'en lecture seule, tout se lit et aucun geste ne s\'offre'
 prouver $'V109W — en lecture seule, clôturer ouvre sa fenêtre' modules/socle/ecrans/entreprise/compta-mois.js \
   $'return x.clos || !estFini(x) || !peutCloturer() ? o.allerLivre(\'clotures\')' $'return x.clos || !estFini(x) ? o.allerLivre(\'clotures\')' $'en lecture seule, tout se lit et aucun geste ne s\'offre'
 prouver $'V109X — une déclaration faite se relit avec de quoi la marquer encore' modules/socle/ecrans/entreprise/compta-mois.js \
-  $'${x.deposee ? \'\' : \'<button type="button" class="btn btn-primary" id="ok">Marquer déposée</button>\'}' $'<button type="button" class="btn btn-primary" id="ok">Marquer déposée</button>' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
+  $'${x.deposee || !peutDeclarer() ? \'\'' $'${!peutDeclarer() ? \'\'' $'la déclaration se recopie case par case, se note déposée, puis payée d\'un seul geste ; « Annuler » défait tout'
 prouver $'V109Y — un mois d\'avant la première pièce ne le dit pas' modules/socle/ecrans/entreprise/compta-mois.js \
   $'    if (x.etat === \'rien\') return `Aucune pièce ${deMois(nomMois(x.periode))}`;\n' $'' $'toute l\'année, une autre année, et la même place gardée d\'un onglet à l\'autre'
 prouver $'V109Z — le mois choisi dans les livres se perd' modules/socle/ecrans/entreprise/compta-mois.js \
@@ -44123,6 +44121,86 @@ prouver $'V110M — à la tablette, les flèches de l\'année restent petites' m
 
 prouver $'V110N — au téléphone, « Détail » fait moins de 44 points de large' modules/socle/styles/compta-mois.css \
   $'  .cm-tete .cm-lien { min-width: 44px; min-height: 44px; margin-block: -13px; text-align: end; }\n  /* L\'année : un mois par bloc' $'  .cm-tete .cm-lien { min-height: 44px; margin-block: -13px; text-align: end; }\n  /* L\'année : un mois par bloc' $'les pages du quotidien de la v10, sur un téléphone et un ordinateur'
+prouver $'V111A — la déclaration d\'employeur en retard réclame un montant' modules/personnel/moteur/core-paie.js \
+  $'montant: x.kind === \'employeur\' ? null : x.amount, enCours: false, parCabinet' $'montant: x.amount, enCours: false, parCabinet' $'en retard : les mêmes déclarations et les mêmes montants que « À faire », la plus ancienne d\'abord'
+prouver $'V111B — un mois qui se remplit passe pour fini' modules/personnel/moteur/core-paie.js \
+  $'enCours: p >= courant, fin:' $'enCours: false, fin:' $'à venir : le mois fini et le mois en cours, chacun avec ce qu\'il fait verser, puis les autres'
+prouver $'V111C — un trimestre en cours n\'a pas de montant' modules/personnel/moteur/core-paie.js \
+  $'montant: social(x.socialId), enCours: x.enCours' $'montant: null, enCours: x.enCours' $'à venir : le mois fini et le mois en cours, chacun avec ce qu\'il fait verser, puis les autres'
+prouver $'V111D — un mois et sa part de la paie, notés ensemble, font deux lignes' modules/personnel/moteur/core-paie.js \
+  $'ensemble = dm && faites.has(`tva-${dm[1]}`)' $'ensemble = false' $'déposé : un mois noté depuis « Le mois », avec sa part de la paie, fait une ligne'
+prouver $'V111E — le jour du paiement d\'un mois déposé se perd' modules/personnel/moteur/core-paie.js \
+  $'deposeeLe: le, payeeLe: paiementTvaDe(data, p).date }' $'deposeeLe: le, payeeLe: \'\' }' $'déposé : un mois noté depuis « Le mois », avec sa part de la paie, fait une ligne'
+prouver $'V111F — un retard d\'avant son mandat compte chez le cabinet' modules/personnel/moteur/core-paie.js \
+  $'&& !deposee(x.periode) && !(o.debut && x.limite < o.debut))' $'&& !deposee(x.periode))' $'chez le cabinet : ses retards à lui, jamais ceux d\'avant son mandat'
+prouver $'V111G — un mois d\'avant le cabinet, que personne n\'a noté, disparaît' modules/personnel/moteur/core-paie.js \
+  $'.filter(x => x.date < o.debut && !deposee(x.mois))' $'.filter(() => false)' $'chez le cabinet : ses retards à lui, jamais ceux d\'avant son mandat'
+prouver $'V111H — tant qu\'on ne sait pas depuis quand, tout est d\'avant le cabinet' modules/personnel/moteur/core-paie.js \
+  $'|| !o.debut || o.debut > t ? []' $'|| !o.debut ? []' $'chez le cabinet : ses retards à lui, jamais ceux d\'avant son mandat'
+prouver $'V111I — noté déposé par toi, un mois reste en retard chez le cabinet' modules/personnel/moteur/core-paie.js \
+  $'filter(x => x.retard && !deposee(x.periode) &&' $'filter(x => x.retard &&' $'chez le cabinet : ses retards à lui, jamais ceux d\'avant son mandat'
+prouver $'V111J — noté déposé par toi, « Le mois » le dit encore en retard chez lui' modules/socle/moteur/core-2.js \
+  $'!!(cab && cab.retard && !deposee && !(o.debut' $'!!(cab && cab.retard && !(o.debut' $'chez le cabinet : ses retards à lui, jamais ceux d\'avant son mandat'
+prouver $'V111K — noté déposé par toi, l\'onglet du cabinet ne le sait pas' modules/socle/moteur/core-2.js \
+  $'        : parToi.has(fiscalFilingId(\'tva\', limite)) ? { etat: \'par-toi\', limite }\n' $'' $'chez le cabinet : ses retards à lui, jamais ceux d\'avant son mandat'
+prouver $'V111L — au forfait, un mois sans rien à verser se réclame' modules/personnel/moteur/core-paie.js \
+  $'.filter(x => assujettiTVA(co) || x.montant > 0.0005).concat(' $'.concat(' $'au forfait, un mois qui ne fait rien verser n\'a pas de déclaration ; il en a une dès'
+prouver $'V111M — la référence du dépôt du cabinet se perd' modules/personnel/moteur/core-paie.js \
+  $'reference: x.deposee.reference || \'\', parCabinet: true, reste:' $'reference: \'\', parCabinet: true, reste:' $'chez le cabinet : ses retards à lui, jamais ceux d\'avant son mandat'
+prouver $'V111N — le bouton vert prépare un vieux retard quand un mois tombe demain' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'const x = [x0 && x0.jours <= 7 ? x0 : null, ...P.retards' $'const x = [null, ...P.retards' $'une ligne par déclaration : les retards d\'abord, leur somme, puis ce qui arrive'
+prouver $'V111O — l\'acompte se dit dû à qui n\'a jamais payé d\'impôt' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'${C.acompteReclame(data(), x.limite) ?' $'${true ?' $'une ligne par déclaration : les retards d\'abord, leur somme, puis ce qui arrive'
+prouver $'V111P — la déclaration annuelle se note avant la fin de l\'année' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'&& (x.regle !== \'bilan\' || auj() > `${Number(x.limite.slice(0, 4)) - 1}-12-31`)' $'' $'une ligne par déclaration : les retards d\'abord, leur somme, puis ce qui arrive'
+prouver $'V111Q — « Préparer » la CNSS ouvre le trimestre en cours' modules/personnel/ecrans/entreprise/arrivee.js \
+  $'    if (m) { paieState.year = m[1]; paieState.quarter = m[2]; }\n' $'' $'une ligne par déclaration : les retards d\'abord, leur somme, puis ce qui arrive'
+prouver $'V111R — noté après la date limite, le dépôt se date du jour où on l\'a noté' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'x.limite && le > x.limite ? `noté${e} ${quoi} le ${date(le)}` : ' $'' $'« Préparer » ouvre la déclaration de la ligne, et la note sans quitter la page'
+prouver $'V111S — une déclaration décochée se note quand même' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'$$(\'[data-ec-coche]\', root).filter(c => c.checked).map(' $'$$(\'[data-ec-coche]\', root).map(' $'plusieurs déclarations se notent déposées d\'un coup, et « Annuler » les remet toutes'
+prouver $'V111T — la CNSS cochée avec les autres ne se note pas' modules/socle/ecrans/entreprise/compta-mois.js \
+  $' if (So.length) d.socialFilings = (d.socialFilings || []).filter(x => !ids.has(x.id)).concat(plus ? So : []);' $'' $'plusieurs déclarations se notent déposées d\'un coup, et « Annuler » les remet toutes'
+prouver $'V111U — « Annuler » ne remet pas les déclarations notées' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'() => poser(false));' $'() => poser(true));' $'plusieurs déclarations se notent déposées d\'un coup, et « Annuler » les remet toutes'
+prouver $'V111V — une seule déclaration en retard ouvre une fenêtre à cocher' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'const plusieurs = L => (L.length > 1 ? fenetreDeposees(L) : noter(L));' $'const plusieurs = L => fenetreDeposees(L);' $'plusieurs déclarations se notent déposées d\'un coup, et « Annuler » les remet toutes'
+prouver $'V111W — remise, une note perd le jour où elle avait été posée' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'.filter(f => f.id !== i.id).concat(garde);' $'.filter(f => f.id !== i.id).concat([{ id: i.id, at: Date.now() }]);' $'« Déjà fait » garde tout, et une erreur se retire : elle redevient en retard'
+prouver $'V111X — « Changer » écrit toutes les règles, touchées ou non' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'if (Object.keys(plus).length) change.push(' $'change.push(' $'« Changer » : ce qui te concerne se coche, un jour se corrige'
+prouver $'V111Y — un jour limite au 40 se garde' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'          if (!Number.isInteger(n) || n < 1 || n > 31) return refus(j, \'Un jour entre 1 et 31.\');\n' $'' $'« Changer » : ce qui te concerne se coche, un jour se corrige'
+prouver $'V111Z — les retards du cabinet se mêlent aux tiens' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'const L = P.retards.filter(x => !x.parCabinet), somme =' $'const L = P.retards, somme =' $'chez un cabinet : ses retards ont leur carte, l\'onglet ne compte que les tiens'
+prouver $'V112A — un mois pas fini se note déposé par toi' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'const peutNoter = x => !x.enCours && ' $'const peutNoter = x => ' $'chez un cabinet : ses retards ont leur carte, l\'onglet ne compte que les tiens'
+prouver $'V112B — ce que le cabinet a déposé ne dit plus ce qu\'il reste à verser' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'${x.reste > 0.0005 ?' $'${false ?' $'chez un cabinet : ses retards ont leur carte, l\'onglet ne compte que les tiens'
+prouver $'V112C — l\'onglet du cabinet ne dit pas « Déposée par toi »' modules/socle/ecrans/entreprise/compta-cabinet.js \
+  $'\'par-toi\': () => e(\'ok\', \'Déposée par toi\'),' $'\'par-toi\': () => e(\'gris\', \'—\'),' $'chez un cabinet : ses retards ont leur carte, l\'onglet ne compte que les tiens'
+prouver $'V112D — d\'une ligne à l\'autre, les montants ne s\'alignent plus' modules/socle/styles/compta-mois.css \
+  $'grid-template-columns: 46px minmax(0, 1fr) auto 98px;' $'grid-template-columns: 46px minmax(0, 1fr) auto auto;' $'une ligne par déclaration : les retards d\'abord, leur somme, puis ce qui arrive'
+prouver $'V112E — un mois d\'avant le cabinet n\'a pas sa carte' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'${carteAVenir(P)}${carteAvant(P)}</div>' $'${carteAVenir(P)}</div>' $'un mois dû avant que le cabinet prenne le dossier n\'est pas son retard, et ne disparaît pas'
+prouver $'V112F — en lecture seule, on offre de noter' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'!x.enCours && !o.enLecture(x.socialId ? \'socialFilings\' : \'fiscalFilings\') &&' $'!x.enCours &&' $'en lecture seule, les échéances se lisent et rien ne s\'offre à écrire'
+prouver $'V112G — en lecture seule, la fenêtre offre « Marquer déposée »' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'${x.deposee || !peutDeclarer() ? \'\'' $'${x.deposee ? \'\'' $'en lecture seule, les échéances se lisent et rien ne s\'offre à écrire'
+prouver $'V112H — en lecture seule, le réglage reste offert' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'${o.enLecture(\'fiscalDeadlines\') ? \'\' :' $'${false ? \'\' :' $'en lecture seule, les échéances se lisent et rien ne s\'offre à écrire'
+prouver $'V112I — au téléphone, une échéance ne répond qu\'au bout de sa ligne' modules/socle/styles/compta-mois.css \
+  $'  .ec-l :is(.btn, .btn.ico) { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; opacity: 0; }\n' $'' $'au téléphone, la ligne entière se touche ; ce qui n\'a pas d\'écran à lui se dit avant de se noter'
+prouver $'V112J — au téléphone, chez un cabinet, seuls les trois points répondent' modules/socle/styles/compta-mois.css \
+  $'  .ec-l :is(.btn, .btn.ico) {' $'  .ec-l .btn {' $'au téléphone, la ligne entière se touche ; ce qui n\'a pas d\'écran à lui se dit avant de se noter'
+prouver $'V112K — au téléphone, toucher l\'acompte le note payé sans rien dire' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'(window.matchMedia(\'(max-width: 760px)\').matches ? fenetreFait(x) : noter([x]))' $'noter([x])' $'au téléphone, la ligne entière se touche ; ce qui n\'a pas d\'écran à lui se dit avant de se noter'
+prouver $'V112L — la visite se propose quand rien n\'est en retard' modules/socle/ecrans/entreprise/app-2.js \
+  $'return echeancesCompta(1).some(x => x.retard && !enLecture(x.socialId ? \'socialFilings\' : \'fiscalFilings\')) ? \'#/compta\' : null;' $'return \'#/compta\';' $'la visite « Noter ce que j\'ai déjà déposé » se joue au doigt jusqu\'au bout'
+prouver $'V112M — un dépôt que tes pièces ne disent plus ne se signale pas' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'${x.ecart ?' $'${false ?' $'décembre, un mois en retard, un mois qui a changé, un mois à verser'
+prouver $'V112N — « Ce qui arrive » du mois oublie la déclaration du mois en cours' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'const E = lireEch().P.aVenir.slice(0, 4);' $'const E = lireEch().P.aVenir.filter(x => x.regle !== \'tva\' || !x.enCours).slice(0, 4);' $'le mois à déclarer s\'ouvre : un montant, une date, et chaque ligne dit d\'où elle vient'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

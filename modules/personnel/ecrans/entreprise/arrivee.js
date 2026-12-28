@@ -107,6 +107,12 @@
   // Le point « déclarations sociales » du calendrier fiscal : la CNSS et la déclaration d'employeur se préparent sur
   // l'onglet Déclarations de la paie, et leur mention « déposée » se retire par la même question (16 § 10.1-6).
   const versDeclarations = () => { paieState.tab = 'declarations'; navigate('#/paie'); };
+  // (1.390.462) « Préparer » la CNSS due le 15/10 ouvre le 3e trimestre, pas celui en cours.
+  const versTrimestre = echeance => {
+    const s = echeance ? C.echeanceSociale('cnss', echeance) : null, m = s && /^cnss-(\d{4})-T([1-4])$/.exec(s.id);
+    if (m) { paieState.year = m[1]; paieState.quarter = m[2]; }
+    versDeclarations();
+  };
   const retirerDeclaration = (id, label, apres) => avecPaie(E => E.retirerDeclarationSociale(id, label, apres));
   // (1.390.349, essai comptable T42) « Préparer » la déclaration annuelle due le 30/04/2029 ouvre l'état de 2028, pas l'année en cours.
   const versAnnuelle = echeance => {
@@ -137,7 +143,7 @@
     paieState.moisTouche = true; paieState.quarter = '';
   })();
   Socle.remplir('declarations-sociales', 'personnel', () => [
-    { id: 'cnss', preparer: versDeclarations, retirer: retirerDeclaration },
+    { id: 'cnss', preparer: versTrimestre, retirer: retirerDeclaration },
     { id: 'employeur', preparer: versAnnuelle, retirer: retirerDeclaration },
     { id: 'mensuelle', partDuMois, ouvrirMois, noterPaiement }
   ]);

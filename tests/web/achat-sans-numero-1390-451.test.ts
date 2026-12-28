@@ -82,17 +82,19 @@ describe('1.390.451 : un achat sans numéro, et la déclaration annuelle', () =>
     const enregistre = async () => (await lire()).filter((x) => x.collection === 'fiscalDeadlines').map((x) => (x.contenu as Obj).id);
     const { p, erreurs, photo } = await a.ouvrir(jeton, ent, '#/compta');
     await p.locator('#c-tabs [data-tab="calendrier"]').click();
-    const mois = p.locator('[data-mois="bilan"]');
-    await mois.waitFor();
-    const rang = p.locator('tr', { has: mois });
-    expect([await mois.evaluate((e: HTMLSelectElement) => e.selectedOptions[0]?.text.toLowerCase()), await rang.locator('[data-day]').inputValue()]).toEqual(['mars', '25']);
-    expect(net(await rang.innerText())).toContain('le 25 mars au plus tard, pour un exercice arrêté au 31 décembre');
-    expect(net(await p.locator('#c-body').innerText())).toContain('Un dernier jour qui tombe un dimanche ou un jour férié : l\'administration accepte la déclaration le lendemain, sans pénalité.');
-    await rang.scrollIntoViewIfNeeded();
+    // (1.390.462) Le réglage s'ouvre dans une fenêtre, depuis « Ce qui te concerne ».
+    const regle = p.locator('#ec-regles [data-ec-regle="bilan"]');
+    await expect.poll(async () => net(await regle.innerText())).toBe('La déclaration annuelle une fois par an, le 25 mars');
+    await p.locator('[data-ec-geste="regler"]').click();
+    const f = p.locator('#modal-root .modal'), mois = f.locator('[name="bilan-month"]');
+    expect([await mois.evaluate((e: HTMLSelectElement) => e.selectedOptions[0]?.text.toLowerCase()), await f.locator('[name="bilan-day"]').inputValue()]).toEqual(['mars', '25']);
+    expect(net(await f.locator('[data-ec-regle="bilan"]').innerText())).toContain('le 25 mars pour une société dont l\'année finit en décembre');
+    expect(net(await f.innerText())).toContain('Un jour limite qui tombe un dimanche ou un jour férié passe au lendemain, sans pénalité.');
     await photo('calendrier');
     await mois.selectOption('6');
+    await f.locator('#ok').click();
     await expect.poll(enregistre, { timeout: 20_000 }).toEqual(['bilan']);
-    await expect.poll(() => mois.evaluate((e: HTMLSelectElement) => e.value)).toBe('6');
+    await expect.poll(async () => net(await regle.innerText())).toBe('La déclaration annuelle une fois par an, le 25 juin');
     expect(await p.evaluate(() => (window as unknown as { __data: { fiscalDeadlines: Obj[] } }).__data.fiscalDeadlines)).toEqual([{ id: 'bilan', month: 6 }]);
     expect(erreurs).toEqual([]);
   }, 120_000);

@@ -55,8 +55,30 @@ aucune connexion avec le site des impôts. *À VÉRIFIER avec un comptable : le 
 la part de la paie se note où la Paie la lit (`dm-AAAA-MM`, par le point d'extension `declarations-sociales`, `noterPaiement`). Même jour, même
 compte ; « Annuler » défait les deux. Une pénalité de retard se note à part.
 
-**Ce que la page ne fait pas encore** : marquer plusieurs retards d'un coup et dire d'un mois d'avant le mandat qu'il n'est pas en retard (lot
-« Échéances »), refaire les tableaux des livres (lot « Livres »).
+**Ce que la page ne fait pas encore** : refaire les tableaux des livres (lot « Livres »).
+
+## « Échéances » (1.390.462 ; `compta-mois.js`, avec « Le mois »)
+
+*Le dessin a été montré à Skander le 28/12/2026.* La page disait « Marquer déposée » à chaque ligne sans montant, le réglage était en bas, et quatre
+retards se notaient un par un.
+
+Le calcul est `pageDesEcheances(data, opts)` (`core-paie.js`) : `{ retards, avant, aVenir, faites, regles }`, **une ligne par déclaration**. `opts` :
+`{ company, today, jours, cabinet, debut, creditDepose }`, comme `leMois`. « Ce qui arrive » du mois lit les mêmes lignes.
+
+1. **La plus ancienne en retard d'abord**, avec son montant ; leur somme est celle du bandeau du « Mois ». Le nombre de l'onglet compte la même liste.
+2. **Le geste est sur la ligne** : « Préparer » ouvre la fenêtre de recopie sur CE mois ; la CNSS et la déclaration d'employeur s'ouvrent dans la Paie
+   (`declarations-sociales`, `preparer(limite)`), sur leur trimestre, leur année. Ce qui n'a pas d'écran à lui (l'acompte, la déclaration annuelle)
+   se note « C'est payé », « C'est fait ».
+3. **Noter plusieurs déclarations d'un coup** : « Les marquer déposées… », une coche par déclaration, et « Annuler » les remet toutes.
+4. **Un mois ou un trimestre pas fini ne se note pas déposé.** Il dit son montant du jour, « pour l'instant », et « Voir » mène là où il se remplit.
+5. **Un dépôt noté après la date limite se dit « notée déposée le … »** : la page ne sait pas quel jour il a eu lieu.
+6. **Chez un cabinet qui dépose** : ses retards à lui ont leur carte et ne comptent pas dans l'onglet ; un mois dû avant qu'il prenne le dossier
+   (`avant`) n'est pas son retard, et ne disparaît pas ; « Je l'ai déposée moi-même » vaut partout (« Le mois », l'onglet Cabinet).
+7. **Le réglage s'ouvre dans une fenêtre et n'écrit que ce qui a changé** : un jour jamais touché suit toujours la forme juridique.
+8. **Au téléphone, la ligne entière se touche** ; une fenêtre dit d'abord ce qui va se noter quand la ligne n'a pas d'écran à elle.
+
+*À VÉRIFIER avec un comptable* : l'acompte d'une entreprise dont l'impôt de l'an dernier est nul (la ligne dit « seulement si tu as payé de l'impôt
+l'an dernier »).
 
 ## Sur un écran étroit
 

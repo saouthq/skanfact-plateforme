@@ -3394,8 +3394,8 @@
         dusSalaires.length && !paieCachee() ? `<li class="tr-s"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totSalaires, cur))} de salaires pas encore payés</b><small>${pl(dusSalaires.length, 'bulletin')} du mois passé</small></span><button type="button" class="btn btn-sm" id="tr-s-paie">Voir la paie</button></li>` : '',
         // (1.390.392, Y27) Le mois fini sans ses bulletins, puis ce qui est dû à l'État et n'est pas marqué déposé : dans la prévision d'aujourd'hui.
         sansBul.length && !paieCachee() ? `<li class="tr-s" id="tr-s-bul-l"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDe(sansBul), cur))} de salaires du mois passé, sans bulletin</b><small>${pl(sansBul.length, 'salarié')}, estimés d'après ${sansBul.length > 1 ? 'leurs fiches' : 'sa fiche'} : la prévision les compte à payer aujourd'hui</small></span><button type="button" class="btn btn-sm" id="tr-s-bul">Préparer les bulletins</button></li>` : '',
-        dusFisc.length ? `<li class="tr-s" id="tr-s-fisc-l"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDe(dusFisc), cur))} de déclarations en retard</b><small>${h(dusFisc.slice(0, 3).map(e => e.label.replace(/ \(en retard\)$/, '')).join(' · '))}${dusFisc.length > 3 ? '…' : ''} : ${dusFisc.length > 1 ? 'comptées à payer aujourd\'hui, jusqu\'à ce qu\'elles soient marquées déposées' : 'comptée à payer aujourd\'hui, jusqu\'à ce qu\'elle soit marquée déposée'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc-du">Voir le calendrier</button></li>` : '',
-        fisc ? `<li class="tr-s"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(fisc.label)} le ${C.fmtDate(fisc.date)}</b><small>${fiscEst ? `estimée à ${h(C.money(-fiscEst.amount, cur))} sur ce qui est saisi à ce jour : elle est dans la prévision` : 'son montant n\'est pas dans la prévision : SkanFact connaît la date, pas la somme'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc">Voir le calendrier</button></li>` : ''].filter(Boolean);
+        dusFisc.length ? `<li class="tr-s" id="tr-s-fisc-l"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(C.money(totDe(dusFisc), cur))} de déclarations en retard</b><small>${h(dusFisc.slice(0, 3).map(e => e.label.replace(/ \(en retard\)$/, '')).join(' · '))}${dusFisc.length > 3 ? '…' : ''} : ${dusFisc.length > 1 ? 'comptées à payer aujourd\'hui, jusqu\'à ce qu\'elles soient marquées déposées' : 'comptée à payer aujourd\'hui, jusqu\'à ce qu\'elle soit marquée déposée'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc-du">Voir les déclarations</button></li>` : '',
+        fisc ? `<li class="tr-s"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${h(fisc.label)} le ${C.fmtDate(fisc.date)}</b><small>${fiscEst ? `estimée à ${h(C.money(-fiscEst.amount, cur))} sur ce qui est saisi à ce jour : elle est dans la prévision` : 'son montant n\'est pas dans la prévision : SkanFact connaît la date, pas la somme'}</small></span><button type="button" class="btn btn-sm" id="tr-s-fisc">Voir les déclarations</button></li>` : ''].filter(Boolean);
       const recoDe = id => (recos.find(x => x.a.id === id) || {}).r;
       // La courbe des trente derniers jours d'un compte : son solde au soir de chaque jour (depuis sa date d'ouverture
       // si elle est plus récente) ; lue sur les mêmes mouvements que son solde.
@@ -3727,7 +3727,7 @@
         if ($('#t-prev [data-decaler]')) $('#t-prev [data-decaler]').onclick = () => decalerEcheance(f.events[iTrou]);
         bindRowMenus($('#t-prev'), id => {
           const e = f.events[Number(id)]; if (!e) return [];
-          const ouvrir = e.kind === 'salaire-prevu' ? 'Voir la paie' : e.kind === 'fiscal' ? 'Voir le calendrier fiscal' : e.kind === 'repete' ? 'Ouvrir le mouvement d\'origine' : e.kind === 'salaire' || e.source === 'paie' ? 'Ouvrir le bulletin' : e.aEmettre ? 'Ouvrir le brouillon' : e.kind === 'contrat' ? 'Ouvrir le contrat' : 'Ouvrir la pièce';
+          const ouvrir = e.kind === 'salaire-prevu' ? 'Voir la paie' : e.kind === 'fiscal' ? 'Voir les déclarations' : e.kind === 'repete' ? 'Ouvrir le mouvement d\'origine' : e.kind === 'salaire' || e.source === 'paie' ? 'Ouvrir le bulletin' : e.aEmettre ? 'Ouvrir le brouillon' : e.kind === 'contrat' ? 'Ouvrir le contrat' : 'Ouvrir la pièce';
           const src = e.kind === 'repete' ? (data.movements || []).find(x => x.id === e.movementId) : null;
           return [
             { icon: 'loupe', label: ouvrir, run: () => ouvrirEcheance(e) },
@@ -5195,13 +5195,13 @@
     // disent ; relu au plus toutes les 30 secondes, et l'onglet se redessine quand la réponse arrive — jamais sous une fenêtre
     // ni pendant une saisie.
     const lireLivresDuCabinet = () => {
-      if (!(messagerieVue && messagerieVue.cabinet) || !bridge.livresDuCabinet || !['tva', 'calendrier', 'clotures'].includes(comptaState.tab)) return;
+      if (!(messagerieVue && messagerieVue.cabinet) || !bridge.livresDuCabinet || !['tva', 'clotures'].includes(comptaState.tab)) return;
       const annee = Number(comptaState.tab === 'tva' ? comptaState.year : C.today().slice(0, 4));
       if (livresCabinetLus && livresCabinetLus.annee === annee && Date.now() - livresCabinetLus.lu < 30000) return;
       livresCabinetLus = { annee, declarations: [], valideJusqua: '', lu: Date.now(), enCours: true };
       void bridge.livresDuCabinet(annee).then(l => {
         livresCabinetLus = l ? { ...l, lu: Date.now() } : { annee, declarations: [], valideJusqua: '', lu: Date.now(), illisible: true };
-        if (routeOf(location.hash) === 'compta' && ['tva', 'calendrier', 'clotures'].includes(comptaState.tab) && !$('#modal-root .modal')
+        if (routeOf(location.hash) === 'compta' && ['tva', 'clotures'].includes(comptaState.tab) && !$('#modal-root .modal')
           && !(document.activeElement && document.activeElement.matches('input, textarea, select'))) draw();
       });
     };
@@ -5240,14 +5240,16 @@
       a.insertAdjacentHTML('beforeend', gestes || '');
       return a;
     };
-    const PHRASES = { calendrier: 'Ce qui est à déposer, et ce qui l\'est déjà', livres: 'Tes ventes, tes achats, ta TVA et tes écritures, pièce par pièce',
+    const PHRASES = { livres: 'Tes ventes, tes achats, ta TVA et tes écritures, pièce par pièce',
       cabinet: avecCabinet ? 'Ce que ton cabinet a fait, et ce qu\'il attend de toi' : 'Ton comptable, dans les mêmes données que toi' };
-    // (1.390.460) « Le mois » : son écran se charge à la première ouverture (compta-mois.js), avec les gestes d'ici.
-    const refaireMois = () => { if (routeOf(location.hash) !== 'compta' || comptaState.tab !== 'mois' || !$('#c-body')) return; if ($('#modal-root .modal')) setTimeout(refaireMois, 400); else draw(); };
+    // (1.390.460) « Le mois », et « Échéances » (1.390.462) : leur écran se charge à la première ouverture (compta-mois.js), avec les gestes d'ici.
+    const DEDANS = { mois: 'dessiner', calendrier: 'dessinerEcheances' };
+    const refaireMois = () => { if (routeOf(location.hash) !== 'compta' || !DEDANS[comptaState.tab] || !$('#c-body')) return; if ($('#modal-root .modal')) setTimeout(refaireMois, 400); else draw(); };
     const pointPaie = () => Socle.lire('declarations-sociales').find(d => d.partDuMois && d.ouvrirMois) || null;
     const allerOnglet = (tab, panneau) => { comptaState.tab = tab; resetPages(); draw(); const e = panneau && document.getElementById(panneau); if (e) e.scrollIntoView({ block: 'start' }); else (($('#view') || {}).scrollTop = 0, window.scrollTo(0, 0)); };
+    const allerPeriode = (ym, tab) => { comptaState.year = ym.slice(0, 4); comptaState.month = ym.slice(5, 7); comptaState.moisChoisi = true; allerOnglet(tab); };
     function drawMois() {
-      const pret = window.SkanComptaMois && feuillePrete(FEUILLE_MOIS);
+      const quoi = comptaState.tab, pret = window.SkanComptaMois && feuillePrete(FEUILLE_MOIS);
       if (pret) return window.SkanComptaMois({ $, $$, C, h, pl, lbl, info, lfIc, toast, toastUndo, modal, refus, company, dateFieldHtml, formValues, montantCompta, MONTHS, deMois, RowMenu, navigate, etat: comptaState, CHEVRON: ICONE_CHEVRON,
         donnees: () => data, save, redessiner: draw, tete, annees: () => years, enLecture, refusLecture, closedBlock, quiFait, avertValideHtml, majAvertValide, dateDansLaPeriodeValidee, ecrireAuComptable, actionDeControle, dossierPieces: dossierPiecesSeules, ajouterComptaComplete,
         reserves: () => licence.reserves || [], sansPiecesJointes: bridge.piecesJointes === false, sansLivresComplets: () => !C.sousModuleOn(data, 'compta.livres'), peutEnvoyer: exportVisible(),
@@ -5266,17 +5268,22 @@
         },
         debutDuMandat: () => { const l = bridge.mandat ? lireLeMandat(refaireMois) : { m: null }; return l.m === undefined ? '9999-12-31' : l.m && l.m.statut === 'actif' ? String(l.m.debut || '').slice(0, 10) : ''; },
         partPaie: ym => { const d = pointPaie(); return d ? d.partDuMois(ym) : null; }, payerPartPaie: (ym, v) => pointPaie().noterPaiement(ym, v), peutPayerLaPaie: () => !!pointPaie() && !enLecture('socialFilings'),
-        echeances: () => echeancesCompta(120), allerLivre: allerOnglet, allerEcheances: () => allerOnglet('calendrier'), allerFactures: vers('#/factures', filtre('facture', '')),
+        echeances: () => echeancesCompta(120), allerLivre: allerOnglet, allerEcheances: () => allerOnglet('calendrier'),
+        allerMois: ym => allerPeriode(ym, 'mois'), allerTva: ym => allerPeriode(ym, 'tva'),
+        // La CNSS et la déclaration d'employeur : le Personnel dit où elles se préparent, et comment leur note se retire (sa question, son paiement).
+        peutPreparer: regle => Socle.lire('declarations-sociales').some(d => d.id === regle && d.preparer), preparerSociale: (regle, limite) => Socle.lire('declarations-sociales').find(d => d.id === regle).preparer(limite),
+        retirerSociale: (id, label, apres) => { const d = Socle.lire('declarations-sociales').find(x => x.retirer); if (d) d.retirer(id, label, apres); },
+        allerFactures: vers('#/factures', filtre('facture', '')),
         envoyerLeMois: (ym, nom) => modal(`<h2>Envoyer ${h(nom)} à ton comptable</h2><p class="small muted">Un lien qu'il ouvre sans compte : tes journaux, tes écritures et tes factures en PDF.</p><div id="cm-envoi" data-mois="${h(ym)}"><p class="muted" role="status">Un instant…</p></div><div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`,
           root => { void dessinerLiensDuMois($('#cm-envoi', root)); }),
         apresCloture: (dit, jusqua) => { updateNavCounts(); if (avecCabinet) toastUndo(dit, () => ecrireAuComptable(`Bonjour, j'ai clôturé jusqu'au ${C.fmtDate(jusqua)} : mes pièces jusqu'à cette date ne bougeront plus.`), 'Le dire à mon comptable'); else toast(dit); },
-      }).dessiner($('#c-body'));
+      })[DEDANS[quoi]]($('#c-body'));
       tete('', '');
       $('#c-body').innerHTML = '<p class="muted" role="status">Un instant…</p>';
       Promise.all([window.SkanComptaMois ? true : chargerScript('compta-mois.js'), chargerFeuille(FEUILLE_MOIS, '../plateforme/liste.css')]).then(([script, feuille]) => {
-        if (comptaState.tab !== 'mois' || !$('#c-body')) return;
+        if (comptaState.tab !== quoi || !$('#c-body')) return;
         if (script && feuille && window.SkanComptaMois) return draw();
-        $('#c-body').innerHTML = `<div class="empty" id="cm-pas-la">${h(pasCharge('« Le mois » n\'est pas encore sur ce poste, et le réseau manque.'))}<br><button type="button" class="btn" id="cm-reessayer">Réessayer</button></div>`;
+        $('#c-body').innerHTML = `<div class="empty" id="cm-pas-la">${h(pasCharge(`« ${quoi === 'mois' ? 'Le mois' : 'Échéances'} » n'est pas encore sur ce poste, et le réseau manque.`))}<br><button type="button" class="btn" id="cm-reessayer">Réessayer</button></div>`;
         $('#cm-reessayer').onclick = drawMois;
       });
     }
@@ -5288,14 +5295,14 @@
       if (grand === 'livres') comptaState.livre = comptaState.tab;
       $('#c-livres').hidden = grand !== 'livres';
       $('#c-period').hidden = comptaState.tab === 'clotures';
-      $('#view .cpt').classList.toggle('cpt-nu', ['mois', 'cabinet'].includes(comptaState.tab));   // ces deux onglets ont leurs cartes à eux
+      $('#view .cpt').classList.toggle('cpt-nu', ['mois', 'calendrier', 'cabinet'].includes(comptaState.tab));   // ces trois onglets ont leurs cartes à eux
       // Un retard marqué déposé quitte aussitôt le nombre d'« Échéances » : la rangée se redessine.
       $('#c-barre').innerHTML = ongletsCompta(grand);
       brancherOngletsCompta(() => { resetPages(); draw(); });
       $$('#c-sous [data-tab]').forEach(b => { const on = b.dataset.tab === comptaState.tab; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
       if ($('#c-year')) { $('#c-year').value = comptaState.year; $('#c-month').value = comptaState.month; }
       lireLivresDuCabinet();
-      if (comptaState.tab === 'mois') return drawMois();
+      if (DEDANS[comptaState.tab]) return drawMois();
       tete(PHRASES[grand], grand === 'livres' && !C.sousModuleOn(data, 'compta.livres') ? '<button class="btn" id="c-plus" title="Grand livre, balance, états financiers">+ Comptabilité complète</button>' : '');
       if ($('#c-plus')) $('#c-plus').onclick = () => ajouterComptaComplete();
       if (comptaState.tab === 'achats') return drawBuyJournal(period(), periodLabel());
@@ -5304,7 +5311,6 @@
       if (comptaState.tab === 'grandlivre') return drawGrandLivre();
       if (comptaState.tab === 'balance') return drawBalance();
       if (comptaState.tab === 'etats') return drawEtats();
-      if (comptaState.tab === 'calendrier') return drawFiscal();
       if (comptaState.tab === 'clotures') return drawClosures();
       if (comptaState.tab === 'cabinet') return drawCabinet();
       const p = period();
@@ -6598,7 +6604,7 @@
     // La plateforme (brique 44 bis, 1.388.86) : plus de paquet — les livres sont au serveur, le cabinet les lit en direct. L'onglet dit qui
     // tient le dossier et où il en est (1.390.459, compta-cabinet.js) ; ses questions se répondent dans la conversation.
     function drawCabinet() {
-      dessinerCabinet($('#c-body'), { redessiner: draw, voirTva: periode => FISCAL_VERS.tva(C.limiteDeLaDeclaration(data, periode)) });
+      dessinerCabinet($('#c-body'), { redessiner: draw, voirTva: ym => allerPeriode(ym, 'tva') });
       // (plateforme) 1.94.0 — venu du premier pas « Inviter mon comptable » : le curseur sur son adresse, et la page la montre.
       // L'adresse se dessine après la réponse du serveur (l'invitation en cours) : on l'attend trois secondes au plus.
       if (comptaState.versInvitation) {
@@ -6609,172 +6615,6 @@
         };
         poser(30);
       }
-    }
-
-    // Là où se PRÉPARE chaque échéance. Une règle sans écran ne porte pas de bouton : mieux vaut
-    // rien qu'un bouton qui mène au hasard.
-    const FISCAL_VERS = {
-      tva: echeance => {
-        // (plateforme, lot débutant) L'échéance du 28/10 déclare septembre ; « Préparer » ouvrait octobre.
-        if (echeance) {
-          const y = Number(echeance.slice(0, 4)), m = Number(echeance.slice(5, 7));
-          comptaState.year = String(m === 1 ? y - 1 : y); comptaState.month = String(m === 1 ? 12 : m - 1).padStart(2, '0');
-          if ($('#c-year')) $('#c-year').value = comptaState.year;
-          if ($('#c-month')) $('#c-month').value = comptaState.month;
-        }
-        comptaState.tab = 'tva'; draw();
-      },
-      // (17 § 3.3, lot P1b) La CNSS et la déclaration d'employeur : le Personnel dit où elles se préparent.
-      ...Object.fromEntries(Socle.lire('declarations-sociales').filter(d => d.preparer).map(d => [d.id, d.preparer]))
-    };
-    function drawFiscal() {
-      const rules = C.fiscalDeadlines(data);
-      // En retard d'abord, puis ce qui arrive : une déclaration sociale jamais déposée ne sortait plus
-      // du calendrier une fois sa date passée (10.14.0).
-      const up = C.calendrierFiscal(data, C.today(), 120, { company: company(), tvaEchue: !tvaChezCabinet() });
-      const periodeDeLEcheance = iso => { const [y, m] = String(iso).split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
-      // (Revue du 23/12/2026, UE16) Quatre lignes portaient le même nom et la même note, et rien ne disait de quel mois : la
-      // déclaration du mois se nomme par son mois. Son montant compte aussi le timbre, les retenues et les impôts sur salaires :
-      // « à payer », pas « TVA ».
-      const nomEcheance = x => (x.id !== 'tva' ? x.label : `Déclaration ${C.deLibelle(C.monthLabel(x.mois || periodeDeLEcheance(x.date)).toLowerCase())}`);
-      // Une échéance marquée déposée quitte « Ce qui arrive » sur-le-champ. Le « Annuler » du
-      // bandeau dure huit secondes ; passé ce délai, l'occurrence pointée par erreur n'était plus
-      // NULLE PART, et le seul recours restant était de désactiver la règle — donc de perdre aussi
-      // l'échéance suivante. C'est la règle de la 7.17.0 (« un verdict qui vit deux secondes n'est
-      // pas un verdict »), jamais portée ici : le panneau qui suit rend le geste relisible.
-      // L'identifiant est `règle@date` : on le redécoupe pour nommer la ligne.
-      const deposees = (data.fiscalFilings || []).slice().sort((a2, b2) => (b2.at || 0) - (a2.at || 0)).map(f => {
-        const [ruleId, date] = String(f.id).split('@');
-        const r = rules.find(x => x.id === ruleId);
-        return { id: f.id, at: f.at, date, label: r ? nomEcheance({ ...r, date }) : ruleId, sociale: false };
-      }).concat((data.socialFilings || []).slice().sort((a2, b2) => String(b2.filedAt || '').localeCompare(String(a2.filedAt || ''))).map(f => ({
-        // La CNSS et la déclaration d'employeur se pointent dans la Paie OU ici : c'est la même
-        // mention (10.12.0), donc elle se relit et se retire des deux endroits.
-        // Son échéance se connaît : elle suit la même règle que la Paie (10.14.0 — « — » avant).
-        id: f.id, at: f.filedAt ? Date.parse(f.filedAt + 'T12:00:00Z') : 0, date: C.dateLimiteDeclarationSociale(data, f.id), label: f.label || f.id, sociale: true
-      })));
-      const attente = x => `${x.label} porte sur une période qui se termine le ${C.fmtDate(x.fin)} : on la marque déposée une fois la période terminée, sinon il manquerait ses derniers bulletins.`;
-      // (1.301.0) Le cabinet tient les déclarations : ce qu'il a déposé (le, la référence), ce qui attend, ce qui est en retard,
-      // lu dans ses livres. Le calendrier ne savait rien de son dépôt : la TVA de septembre, déposée par le cabinet le 27/10,
-      // n'y était nulle part, et « Marquer déposée » attendait un geste que le client n'avait pas à faire.
-      const anneeCab = C.today().slice(0, 4);
-      const cabDecl = !!(messagerieVue && messagerieVue.cabinet && messagerieVue.declarationsConfiees);
-      const livresOk = cabDecl && livresCabinetLus && !livresCabinetLus.enCours && livresCabinetLus.annee === Number(anneeCab);
-      const lignesCab = livresOk && !livresCabinetLus.illisible ? C.declarationsDuCabinet(data, company(), anneeCab, livresCabinetLus.declarations, C.today()) : [];
-      // (1.390.253, essai A de janvier 2029) L'échéance de janvier est la déclaration de DÉCEMBRE, qui vit dans le livre de l'an
-      // passé : le calendrier ne lisait que l'année en cours, et annonçait « à déposer » une déclaration déposée et payée.
-      const anAvant = Number(anneeCab) - 1;
-      if (cabDecl) depotDuCabinet(`${anAvant}-12`, () => { if (routeOf(location.hash) === 'compta' && comptaState.tab === 'calendrier' && !$('#modal-root .modal')) draw(); });
-      const luAvant = cabDecl ? depotsParAnnee.get(anAvant) : null;
-      const lignesAvant = luAvant && !luAvant.illisible && !(luAvant.enCours && !luAvant.garde) ? C.declarationsDuCabinet(data, company(), String(anAvant), luAvant.declarations, C.today()) : [];
-      const parPeriodeCab = new Map([...lignesAvant, ...lignesCab].map(x => [x.periode, x]));
-      // (1.390.421) En janvier, le tableau du cabinet lisait « Aucun mois terminé à déclarer en 2027 » quand décembre était à déposer.
-      // De l'an passé restent les mois où il y a encore quelque chose à faire, et décembre, dont la date limite tombe cette année.
-      const lignesVues = [...lignesCab, ...lignesAvant.filter(x => x.limite >= `${anneeCab}-01-01` || !x.deposee || x.ecarts.length || x.resteAVerser > 0.0005)];
-      // (1.357.9, bout en bout 17) Ce que le dépôt fait verser, et s'il est versé : la ligne mène à la TVA du mois, où il se note.
-      const versementCab = x => (!x.deposee || !x.aDecaisser ? ''
-        : x.resteAVerser <= 0.0005 ? `<div class="small muted">${x.verse.montant ? `versée le ${h(C.fmtDate(x.verse.date))}` : `payée le ${h(C.fmtDate(x.payeeCabinet))}, d'après ton cabinet`}</div>`
-        : `<div class="small${x.limite < C.today() ? ' warn-text' : ''}">${h(C.money(x.resteAVerser, company().currency))} à verser${x.verse.montant ? ' (le reste)' : ''}</div>`);
-      const etatCab = x => (x.deposee ? `<span class="ok-text">Déposée le ${h(C.fmtDate(x.deposee.le))}</span>${x.deposee.reference ? ` <span class="small muted">réf. ${h(x.deposee.reference)}</span>` : ''}${x.ecarts.length ? '<div class="small warn-text">tes pièces du mois ont changé depuis</div>' : ''}${versementCab(x)}`
-        : x.retard ? `<span class="badge retard">en retard</span> <span class="small">${x.preparee ? 'préparée, pas encore déposée' : 'pas encore préparée'}</span>`
-        : `<span class="small">${x.preparee ? 'préparée, pas encore déposée' : 'à préparer'}</span>`);
-      const panneauCabinet = !cabDecl ? '' : `<div class="panel" id="p-decl-cabinet"><h2>Tes déclarations de TVA, chez ton cabinet ${info('compta.cabinetDecl')}</h2>
-          ${!livresOk ? '<p class="small muted">Lecture des livres de ton cabinet…</p>'
-            : livresCabinetLus.illisible ? '<p class="small muted">Les déclarations de ton cabinet ne se lisent pas d\'ici pour l\'instant (pas de réseau, ou pas le droit de lire les livres) : le calendrier ci-dessous reste le tien.</p>'
-            : !lignesVues.length ? `<p class="small muted">Aucun mois terminé à déclarer en ${h(anneeCab)} pour l'instant.</p>`
-            : `<div class="scroll-x"><table class="list compact" id="decl-cabinet"><thead><tr><th>Mois</th><th>Date limite</th><th>Chez ton cabinet</th><th></th></tr></thead><tbody>
-              ${lignesVues.map(x => `<tr data-periode="${h(x.periode)}" class="${x.retard ? 'row-warn' : ''}"><td><strong>${h(x.label)}</strong></td><td class="nw">${h(C.fmtDate(x.limite))}</td><td>${etatCab(x)}</td>
-                <td class="actions">${x.ecarts.length || x.resteAVerser > 0.0005 ? `<button class="btn btn-sm" data-decl-voir="${h(x.periode)}">Voir la TVA</button>` : !x.deposee ? `<button class="btn btn-sm" data-decl-ecrire="${h(x.periode)}">Lui écrire</button>` : ''}</td></tr>`).join('')}
-            </tbody></table></div><p class="small muted mt">Ton cabinet dépose ces déclarations : son dépôt s'affiche ici de lui-même, tu n'as rien à pointer. <em>À VÉRIFIER\u2060 avec ton comptable</em> pour les dates limites.</p>`}
-        </div>`;
-      // La ligne « tva » de « Ce qui arrive » quand le cabinet dépose : son dépôt s'il est fait, sinon « Ton cabinet la dépose » ;
-      // le client garde la main (« Je l'ai déposée moi-même »).
-      const actionEcheance = x => {
-        const cab = cabDecl && x.id === 'tva' ? parPeriodeCab.get(periodeDeLEcheance(x.date)) || null : null;
-        if (cab && cab.deposee) return `<span class="ok-text small">Déposée par ton cabinet le ${h(C.fmtDate(cab.deposee.le))}</span>`;
-        const prep = FISCAL_VERS[x.id] ? `<button class="btn btn-sm btn-ghost" data-fvers="${h(x.id)}" data-fdate="${h(x.date)}">Préparer</button>` : '';
-        if (cabDecl && x.id === 'tva') return `<span class="small muted">Ton cabinet la dépose</span> <button class="btn btn-sm btn-ghost" data-fdone="${h(x.filingId)}" data-fsoc="" data-flab="${h(nomEcheance(x))}"${x.enCours ? ` disabled title="${h(attente(x))}"` : ''}>Je l'ai déposée moi-même</button>`;
-        return `${prep}<button class="btn btn-sm" data-fdone="${h(x.filingId)}" data-fsoc="${h(x.socialId || '')}" data-flab="${h(nomEcheance(x))}"${x.enCours ? ` disabled title="${h(attente(x))}"` : ''}>Marquer déposée</button>`;
-      };
-      // Une note que plusieurs lignes partagent se lit une fois, sous le tableau (UE17) : « À VÉRIFIER » s'y répétait à chaque mois.
-      const communes = [...new Set(up.map(x => x.note).filter((n, i, l) => n && l.indexOf(n) !== i))];
-      const retardDit = x => (!x.retard ? '' : `<div class="small">${x.id === 'cnss' ? 'Cotisations du trimestre' : x.id === 'tva' ? 'À payer' : 'Retenues de l\'année'} : <b>${C.money(x.amount, company().currency)}</b>. Pas encore marquée déposée : si tu l'as déjà fait, marque-la ; sinon, dépose-la au plus vite.</div>`);
-      $('#c-body').innerHTML = `
-        ${panneauCabinet}
-        <div class="panel"><h2>Ce qui arrive ${info('compta.fiscal')}</h2>
-          ${up.length ? `<table class="list compact"><thead><tr><th>Échéance</th><th>Date</th><th class="r">Dans</th><th></th></tr></thead><tbody>
-            ${up.map(x => `<tr class="${x.retard || (x.days <= 7 && !x.enCours) ? 'row-warn' : ''}"><td><strong>${h(nomEcheance(x))}</strong>${x.id === 'tva' ? `<div class="small muted">${h(x.label)}</div>` : ''}${x.note && !communes.includes(x.note) ? `<div class="small muted">${h(x.note)}</div>` : ''}${x.enCours ? `<div class="small muted">Déposable après le ${C.fmtDate(x.fin)}, une fois la période terminée.</div>` : ''}${retardDit(x)}</td>
-              <td class="nw">${C.fmtDate(x.date)}</td><td class="r nw">${x.retard ? `<span class="badge retard">en retard de ${pl(-x.days, 'jour')}</span>` : x.days === 0 ? "aujourd'hui" : x.days + ' j'}</td>
-              <td class="actions">${actionEcheance(x)}</td></tr>`).join('')}
-          </tbody></table>${communes.map(n => `<p class="small muted mt" data-note-commune>${h(n)}</p>`).join('')}` : '<div class="empty">Aucune échéance activée. Active celles qui te concernent ci-dessous.</div>'}
-          <p class="small muted mt"><em>À VÉRIFIER\u2060 avec ton comptable :</em> les dates limites, la périodicité et les déclarations qui te concernent dépendent de ta forme juridique, de ton régime fiscal et de la présence de salariés. Ce calendrier est un pense-bête que tu règles toi-même, pas une source officielle.</p>
-        </div>
-        ${deposees.length ? `<div class="panel"><h2>Déjà déposées</h2>
-          <p class="small muted mb">Ce que tu as marqué comme déposé. Le « Annuler » du bandeau ne dure que quelques
-          secondes : c'est ici qu'on revient sur une échéance pointée par erreur, un mois plus tard.</p>
-          <table class="list compact"><thead><tr><th>Déclaration</th><th>Échéance</th><th>Marquée le</th><th></th></tr></thead><tbody>
-            ${deposees.map(f => `<tr><td><strong>${h(f.label)}</strong></td><td class="nw">${h(f.date ? C.fmtDate(f.date) : '—')}</td>
-              <td class="nw small muted">${f.at ? h(new Date(f.at).toLocaleDateString('fr-FR')) : '—'}</td>
-              <td class="r"><button class="btn btn-sm" data-fundo="${h(f.id)}" data-fsoc="${f.sociale ? '1' : ''}" data-flab="${h(f.label)}">Retirer « déposée »</button></td></tr>`).join('')}
-          </tbody></table></div>` : ''}
-        <div class="panel"><h2>Les échéances et leur réglage</h2>
-          <table class="list compact"><thead><tr><th>Déclaration</th><th>Périodicité</th><th class="r" style="width:110px">Jour limite</th><th style="width:90px">Active</th></tr></thead><tbody>
-            ${rules.map(r => `<tr><td><strong>${h(r.label)}</strong>${r.note ? `<div class="small muted">${h(r.note)}</div>` : ''}</td>
-              <td class="small">${r.every === 'month' ? 'chaque mois' : r.every === 'year' ? `une fois par an, en <select data-mois="${h(r.id)}" aria-label="Mois de l'échéance : ${h(r.label)}">${MONTHS.map((m, i) => `<option value="${i + 1}"${i + 1 === (Number(r.month) || 1) ? ' selected' : ''}>${h(m)}</option>`).join('')}</select>` : `${(r.months || []).map(m => MONTHS[m - 1]).join(', ')}`}</td>
-              <td class="r"><input type="number" class="num" data-day="${h(r.id)}" value="${Number(r.day) || 28}" min="1" max="31"></td>
-              <td><label class="check"><input type="checkbox" data-active="${h(r.id)}" ${r.active !== false ? 'checked' : ''}></label></td></tr>`).join('')}
-          </tbody></table>
-          <p class="small muted mt">Un dernier jour qui tombe un dimanche ou un jour férié : l'administration accepte la déclaration le lendemain, sans pénalité.</p>
-        </div>`;
-      const setRule = (id, patch) => {
-        const list = Array.isArray(data.fiscalDeadlines) ? data.fiscalDeadlines.slice() : [];
-        const i = list.findIndex(x => x.id === id);
-        if (i >= 0) list[i] = { ...list[i], ...patch }; else list.push({ id, ...patch });
-        data.fiscalDeadlines = list; save(true);
-      };
-      // Une échéance restait rouge après le dépôt : le calendrier ne savait pas ce qu'on avait fait,
-      // et le seul recours était de désactiver la règle — donc de perdre l'échéance suivante.
-      // « Marquer déposée » pointe une OCCURRENCE, et laisse un « Annuler » (règle de la 7.12.0).
-      // La CNSS et la déclaration d'employeur se pointent sur la déclaration de la Paie (une seule
-      // mention pour les deux écrans, 10.12.0) ; les autres échéances, sur leur occurrence.
-      $$('[data-fdone]').forEach(b => b.onclick = () => {
-        const id = b.dataset.fdone, soc = b.dataset.fsoc;
-        if (soc) data.socialFilings = (data.socialFilings || []).concat([{ id: soc, filedAt: C.today(), label: b.dataset.flab }]);
-        else data.fiscalFilings = (data.fiscalFilings || []).concat([{ id, at: Date.now() }]);
-        save(true); draw();
-        toastUndo(`${b.dataset.flab} marquée déposée`, () => {
-          if (soc) data.socialFilings = (data.socialFilings || []).filter(f => f.id !== soc);
-          else data.fiscalFilings = (data.fiscalFilings || []).filter(f => f.id !== id);
-          save(true); draw();
-        });
-      });
-      // (plateforme, 16 § 10.1-6 ; 17 lot P1b) Une déclaration sociale passe par le Personnel, qui remplit le point
-      // « declarations-sociales » : payée, la question dit que le paiement part.
-      const retirerSociale = (id, label, apres) => { const d = Socle.lire('declarations-sociales').find(x => x.retirer); return d && d.retirer(id, label, apres); };
-      $$('[data-fundo]').forEach(b => b.onclick = () => {
-        const id = b.dataset.fundo;
-        if (b.dataset.fsoc) return retirerSociale(id, b.dataset.flab, draw);
-        data.fiscalFilings = (data.fiscalFilings || []).filter(f => f.id !== id);
-        save(true); draw();
-        toast(`${b.dataset.flab} n'est plus marquée déposée`);
-      });
-      // Et chaque échéance mène à l'écran où on la prépare : la TVA du mois, les déclarations de paie.
-      $$('[data-fvers]').forEach(b => b.onclick = () => FISCAL_VERS[b.dataset.fvers](b.dataset.fdate));
-      // (1.301.0) Les déclarations du cabinet : la TVA d'un mois dont les pièces ont changé depuis le dépôt ; un mot au cabinet.
-      $$('[data-decl-voir]').forEach(b => b.onclick = () => {
-        const per = b.dataset.declVoir;
-        comptaState.tab = 'tva'; comptaState.year = per.slice(0, 4); comptaState.month = per.slice(5, 7);
-        if ($('#c-year')) $('#c-year').value = comptaState.year;
-        if ($('#c-month')) $('#c-month').value = comptaState.month;
-        draw();
-      });
-      $$('[data-decl-ecrire]').forEach(b => b.onclick = () => {
-        const x = parPeriodeCab.get(b.dataset.declEcrire);
-        if (x) ecrireAuComptable(`Bonjour, où en est ma déclaration de TVA ${deMois(x.label)} ? ${x.retard ? `La date limite était le ${C.fmtDate(x.limite)}.` : `Elle est à déposer d'ici le ${C.fmtDate(x.limite)}.`}`);
-      });
-      $$('[data-active]').forEach(c => c.onchange = () => { setRule(c.dataset.active, { active: c.checked }); draw(); });
-      $$('[data-mois]').forEach(s => s.onchange = () => { setRule(s.dataset.mois, { month: Number(s.value) || 1 }); draw(); });
-      $$('[data-day]').forEach(i => i.onchange = () => { setRule(i.dataset.day, { day: Math.min(31, Math.max(1, Number(i.value) || 28)) }); draw(); });
     }
 
     const tagOf = () => comptaState.month ? `${comptaState.year}-${comptaState.month}` : comptaState.year;
@@ -7155,6 +6995,8 @@
       case 'factureRetard': return lien('#/doc/', pref(docIci, d => d.type === 'facture' && st(d) === 'retard') || recent(factures.filter(d => st(d) === 'retard')));
       case 'achatDu': return lien('#/achat/', pref(achatIci, du) || recent((data.purchases || []).filter(du)));
       case 'moisACloturer': return C.closableMonths(data, C.today()).length ? '#/compta' : null;
+      // (1.390.462) Une déclaration en retard que tu peux noter déposée.
+      case 'declarationsEnRetard': return echeancesCompta(1).some(x => x.retard && !enLecture(x.socialId ? 'socialFilings' : 'fiscalFilings')) ? '#/compta' : null;
       // (1.390.460) Le mois que la page ouvre attend sa déclaration, et c'est toi qui la déposes.
       case 'moisADeclarer': { const p = C.moisAOuvrir(data, C.today()), m = tvaChezCabinet() || enLecture('fiscalFilings') ? null : C.moisDeLAnnee(data, co, Number(p.slice(0, 4)), { today: C.today() })[Number(p.slice(5)) - 1]; return m && ['a-declarer', 'retard'].includes(m.etat) ? '#/compta' : null; }
       case 'client': { const n = parCle(docs, 'clientId'); return lien('#/client/', plusRempli(data.clients || [], c => n.get(c.id) || 0)); }

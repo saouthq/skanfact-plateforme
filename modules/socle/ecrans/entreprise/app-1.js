@@ -17596,8 +17596,8 @@
     brouillons: { label: 'Voir les brouillons', run: vers('#/factures', filtre('facture', 'brouillon')) },
     // Les treize qui ne menaient nulle part.
     cloture: { label: 'Clôturer un mois', run: vers('#/compta', () => { comptaState.tab = 'clotures'; }) },
-    fiscal: { label: 'Voir le calendrier', run: vers('#/compta', () => { comptaState.tab = 'calendrier'; }) },
-    'tva-retard': { label: 'Voir le calendrier', run: vers('#/compta', () => { comptaState.tab = 'calendrier'; }) },
+    fiscal: { label: 'Voir les déclarations', run: vers('#/compta', () => { comptaState.tab = 'calendrier'; }) },
+    'tva-retard': { label: 'Voir les déclarations', run: vers('#/compta', () => { comptaState.tab = 'calendrier'; }) },
     'fournisseurs-retard': { label: 'Voir les achats', run: vers('#/achats', () => filtreAchats('retard')) },
     'fournisseurs-echeances': { label: 'Voir les achats', run: vers('#/achats', () => filtreAchats('à payer')) },
     // (1.356.8) La comptabilité des achats ne montre aucune attestation à remettre : un seul fournisseur concerné, et la ligne ouvre
