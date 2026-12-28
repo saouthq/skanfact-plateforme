@@ -44318,7 +44318,7 @@ prouver $'V116M — la fin de l\'année ouvre la déclaration du mois' modules/p
 prouver $'V116N — « Voir la part paie » laisse la CNSS ouverte' modules/personnel/ecrans/entreprise/arrivee.js \
   $'paieState.quarter = \'\'; paieState.decl = \'mois\';' $'paieState.quarter = \'\';' $'ouvrent chacun la bonne déclaration'
 prouver $'V116O — d\'une autre page, la déclaration reste sous l\'écran' modules/personnel/ecrans/entreprise/paie.js \
-  $'voir(); setTimeout(voir, 0);' $'voir();' $'ouvrent chacun la bonne déclaration'
+  $'delete s.voirDecl; voir(); setTimeout(voir, 0);' $'delete s.voirDecl; voir();' $'ouvrent chacun la bonne déclaration'
 prouver $'V116P — à la tablette, les deux gestes d\'une ligne se mettent l\'un sous l\'autre' modules/personnel/styles/paie.css \
   $'minmax(0, 1fr) 130px 120px 286px; }' $'minmax(0, 1fr) 130px 120px 210px; }' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
 prouver $'V116Q — au téléphone, la suite du titre prend trois lignes' modules/personnel/styles/paie-maquette.css \
@@ -44402,7 +44402,7 @@ prouver $'V118E — un bien sorti reste dans « Tes biens »' modules/socle/ecra
 prouver $'V118F — cliquer un titre de colonne ne trie rien' modules/socle/ecrans/entreprise/immos.js \
   $'tri = applySort(L, cols, P.biens.sort)' $'tri = L' $'puis un bien par ligne, ce qui est sorti, et des totaux qui sont la somme de ce qu'
 prouver $'V118G — la fiche ouverte depuis l\'achat n\'en reprend ni le nom ni le prix' modules/socle/ecrans/entreprise/immos.js \
-  $'{ label: w.label, amount: w.amount, date: w.date, supplierId' $'{ date: w.date, supplierId' $'puis un bien par ligne, ce qui est sorti, et des totaux qui sont la somme de ce qu'
+  $'assetForm(null, () => render(), { label: w.label, amount: w.amount, date: w.date, supplierId' $'assetForm(null, () => render(), { date: w.date, supplierId' $'puis un bien par ligne, ce qui est sorti, et des totaux qui sont la somme de ce qu'
 prouver $'V118H — un bien ne se trouve que par son nom' modules/socle/ecrans/entreprise/immos.js \
   $'sansAccents([x.a.label, C.assetClassLabel(x.a.category), x.a.supplierId ? supplierName(x.a.supplierId) : \'\'].join(\' \'))' $'sansAccents(x.a.label)' $'et un bien se cherche par son nom, sa famille ou son fournisseur'
 prouver $'V118I — la recherche perd le curseur à chaque lettre' modules/socle/ecrans/entreprise/immos.js \
