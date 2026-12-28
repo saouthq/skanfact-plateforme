@@ -391,6 +391,17 @@ la base et le socle du serveur disent (`textes/base.ts`, `textes/socle.ts`), qu'
 - `tests/web/leger.test.ts` lit le script que la page d'entrée demande et refuse d'y trouver une phrase de la base (preuve V86F).
 - En réserve : les Réglages de l'entreprise à la demande (113 Ko de source dans `app.js`), et la console, qui porte le même poids en trop.
 
+### La mesure pesait un React que personne ne reçoit (28/12/2026, 1.390.458)
+
+« La semaine » avait porté S1 à **1 304 Ko** pour un seuil de 1 300. Mesuré fichier par fichier, le script de l'entrée pesait
+149 Ko par le fil, quand la production en envoie **98** (vérifié ce jour sur app.skanfact.tn : 98 865 octets en brotli). vitest pose
+`NODE_ENV` à « test », et Vite y construisait la page avec le React de **développement** (ses messages pour le programmeur) ; la
+construction de la production ne le fait pas. Ni le seuil ni le plan ne changent : `tests/web/leger.test.ts` construit désormais
+comme la production, et refuse une page qui porterait la phrase du React de développement.
+
+- Mesuré : S1 **1 251 Ko en 13,0 s** (1 252 Ko avec la copie gardée) ; S2 8 Ko en 1,7 s. Les mesures d'avant ce jour comptent donc une cinquantaine de Ko de trop.
+- En réserve aussi : compresser d'avance `assets/` au plus fort, comme les autres dossiers (L7) : 7 Ko (98,9 → 91,8).
+
 ## Une page d'avant, un écran d'après (23/12/2026, 1.390.393)
 
 Une page ouverte avant une mise en ligne chargeait un écran à la demande d'après : le nouveau `caisse.js` appelait un outil que

@@ -190,6 +190,7 @@
     'compta:cabinet': "Ton comptable sur SkanFact Cabinet : il lit tes livres au fil de tes pièces, sans rien à lui envoyer. Et les questions qu'il te pose.",
     'paie:bulletins': "Le mois : ce qui reste à traiter, les contrôles des bulletins, puis le geste suivant (établir, approuver, payer, remettre). Un bulletin payé ne se réécrit pas : il se régularise sur le mois suivant.",
     'paie:pointage': "Le pointage du mois : la présence de chacun, jour par jour. Les absences et les heures supplémentaires passent toutes seules sur les bulletins.",
+    'paie:pt-semaine': "La semaine : qui travaille quand. Tu poses les horaires de chacun ; sans rien noter, ils comptent. Tu ne touches un jour que s'il s'est passé autrement.",
     'paie:pt-salarie': "Le pointage d'un salarié sur tout le mois, case par case.",
     'paie:pt-horaires': "Les horaires de l'entreprise : les jours travaillés et la durée d'une journée, qui servent au pointage et aux heures supplémentaires.",
     'paie:annee': "L'année : ce que la paie a coûté mois par mois, et où elle est allée (par poste).",
@@ -2119,7 +2120,7 @@
       titre: 'Pointer à la main',
       resume: 'Sans pointeuse : chacun est présent par défaut, tu notes seulement ce qui change.',
       mots: ['pointage', 'presence', 'absence', 'heures supplementaires', 'pointeuse', 'horaires'],
-      suite: ['bulletin', 'conge'],
+      suite: ['semaine', 'bulletin', 'conge'],
       si: () => nb('employees') > 0,
       manque: { texte: 'Il te faut d\'abord un salarié — on pointe quelqu\'un.', visite: 'salarie' },
       mesure: () => ptSig(), but: s0 => ptSig() !== s0,
@@ -2154,6 +2155,36 @@
         { si: () => !auDoigt(), avant: () => { ptAvant = ptSig(); }, cible: '#pt-grille .pt-c:not([disabled]):not([data-repos])', cote: 'dessous', faire: 'clic',
           titre: 'Une case, un jour', texte: 'Une case vide, c\'est un jour de présence. Un clic change le code ; au clavier, sa lettre le pose (A, C, M, D, F) et les flèches passent d\'une case à l\'autre.',
           action: 'Clique sur une case.', fait: () => ptSig() !== ptAvant, essai: { clic: true } }
+      ]
+    });
+
+    // (1.390.458) « La semaine » : poser ce que chacun doit faire. La première fois, l'écran demande un modèle ; ensuite, une case vide suffit.
+    visite({
+      id: 'semaine', theme: 'personnel', type: 'faire', duree: '2 min', page: '#/paie',
+      titre: 'Préparer la semaine',
+      resume: 'Qui travaille quand : midi, soir, nuit, un chantier. Tu poses les horaires, et le pointage en découle.',
+      mots: ['planning', 'semaine', 'horaire', 'horaires', 'equipe', 'service', 'garde', 'chantier', 'repos', 'roulement'],
+      suite: ['pointage', 'bulletin'],
+      si: () => nb('employees') > 0,
+      manque: { texte: 'Il te faut d\'abord un salarié — un horaire se pose à quelqu\'un.', visite: 'salarie' },
+      mesure: () => ptSig(), but: s0 => ptSig() !== s0 && aucuneFenetre(),
+      bravo: 'Tu sais préparer une semaine',
+      conclusion: 'Les heures prévues comptent toutes seules. Quelqu\'un n\'est pas venu, ou est resté plus tard ? Touche son horaire et dis-le : sa paie se lit avant d\'enregistrer. Pour les semaines d\'après, « Recopier… » évite de tout refaire, et fait tourner les équipes chaque lundi.',
+      etapes: [
+        { page: '#/paie', avant: sousVue('#p-tabs', 'pointage', 'pt-semaine'), cible: '#ls', cote: 'dessus', titre: 'La semaine',
+          texte: 'Une ligne par personne, une case par jour. Ce que tu y poses fait le pointage, les heures et la paie.' },
+        { si: () => !!$('#ls [data-modele]'), cible: '#ls [data-modele="resto"]', zone: '#ls .ls-mo-l', cote: 'dessous', faire: 'clic', titre: 'Ce qui te ressemble',
+          texte: 'Des horaires tout prêts : un restaurant, des équipes qui tournent, un bureau… Tu changes les heures et les noms ensuite, et « Annuler » revient en arrière.',
+          action: 'Choisis le plus proche.', fait: () => !$('#ls [data-modele]'), essai: { clic: true } },
+        { si: () => !!$('#ls [data-main]'), cible: '#ls [data-main]', cote: 'dessous', faire: 'clic', titre: 'Une semaine vide',
+          texte: 'La semaine d\'avant est remplie ? Recopie-la, tu ne changeras que ce qui bouge. Sinon, remplis celle-ci à la main.',
+          action: 'Clique sur {bouton}.', fait: () => !!$('#ls [data-c]'), essai: { clic: true } },
+        { si: () => !!$('#ls [data-r]'), avant: () => { ptAvant = ptSig(); }, cible: '#ls [data-r]', cote: 'dessous', faire: 'clic', titre: 'Une case',
+          texte: 'Un repos : touche-le pour y mettre un horaire. Un horaire déjà posé s\'ouvre quand on le touche, il ne s\'efface jamais tout seul.',
+          action: 'Clique sur un repos.', fait: () => !!$('.ls-fen [data-po]'), essai: { clic: true } },
+        { si: () => !!$('.ls-fen [data-po]'), cible: '.ls-fen [data-po]', zone: '.ls-fen .ls-ch', cote: 'droite', faire: 'clic', titre: 'Quel horaire ?',
+          texte: 'Coche d\'abord d\'autres jours s\'il fait pareil, puis choisis : l\'horaire se pose et la fenêtre se ferme.',
+          action: 'Choisis un horaire.', fait: () => ptSig() !== ptAvant && aucuneFenetre(), essai: { clic: true } }
       ]
     });
 

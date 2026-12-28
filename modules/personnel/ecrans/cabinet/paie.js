@@ -668,7 +668,7 @@
   function estPointe(L, donnees, ym, id) {
     const t = KC.pointageEnregistre(donnees, id, Number(ym.slice(0, 4)), Number(ym.slice(5, 7)));
     const dit = o => Object.values(o || {}).some(v => (typeof v === 'object' ? !!v : typeof v === 'string' ? !!v : Number(v) > 0));
-    return !!(t && (dit(t.jours) || dit(t.hs) || dit(t.retards) || dit(t.badges) || dit(t.hsJours) || Object.keys(t.heures || {}).length)) || pointeDansLaVersion(L, ym, id);
+    return !!(t && (dit(t.jours) || dit(t.hs) || dit(t.retards) || dit(t.badges) || dit(t.hsJours) || dit(t.faits) || Object.keys(t.heures || {}).length)) || pointeDansLaVersion(L, ym, id);
   }
   function paiePointageResume(dossier, L, annee, m, P) {
     const { data, lignes } = lignesDuPointage(dossier, L, annee, m);
@@ -759,7 +759,7 @@
     const donnees = donneesDuPointage(dossier, L), an = Number(b.annee), mo = Number(b.mois), ym = `${an}-${String(mo).padStart(2, '0')}`;
     const emp = donnees.employees.find(e => e.id === b.salarieId);
     const pt = emp ? KC.pointageDuMois(donnees, emp, an, mo) : null;
-    const pointe = !!(KC.pointageEnregistre(donnees, b.salarieId, an, mo) || pointeDansLaVersion(L, ym, b.salarieId));
+    const pointe = !!(KC.pointageFait(donnees, b.salarieId, an, mo) || pointeDansLaVersion(L, ym, b.salarieId));
     const conges = !!pt && (pt.jours || []).some(j => j.source === 'conge' && j.code === 'A');
     const absence = pointe ? 'pointage' : conges ? 'congés' : 'saisi sur le bulletin';
     const x = (L.salaries || []).find(y => y.id === b.salarieId) || {};
@@ -2071,24 +2071,8 @@
     </div>`;
   }
 
-  // (1.390.202, CABPAIE-8) Les jours pointés à la main sur la grille (C, M, A, D) qu'aucun congé saisi ne couvre : le
-  // bulletin les lit déjà (un « A » retire 750,000 du brut), le solde des congés les ignorait — « rien pris, ni maladie, ni
-  // sans solde » pour un salarié pointé en congé le 2, malade le 3, absent le 4. Un jour couvert par un congé retenu est
-  // déjà compté par ce congé : il ne l'est pas deux fois.
-  function pointesDeLAnnee(data, e, y) {
-    const conges = (data.leaves || []).filter(l => l.employeeId === e.id && KC.congeRetenu(l));
-    const r = { conges: 0, maladie: 0, sansSolde: 0 };
-    for (let m = 1; m <= 12; m++) {
-      KC.pointageDuMois(data, e, y, m).jours.forEach(j => {
-        if (j.source !== 'pointe' || j.repos || conges.some(l => l.from <= j.iso && j.iso <= l.to)) return;
-        if (j.code === 'C') r.conges += 1;
-        else if (j.code === 'M') r.maladie += 1;
-        else if (j.code === 'A') r.sansSolde += 1;
-        else if (j.code === 'D') r.sansSolde += 0.5;
-      });
-    }
-    return r;
-  }
+  // (1.390.202, CABPAIE-8) Les jours pointés à la main sur la grille comptent dans le solde : le moteur commun les y met (1.390.457), le
+  // cabinet et son client lisent le même chiffre.
   function vueConges(dossier, L, annee) {
     const data = donneesDuPointage(dossier, L);
     const y = Number(annee);
@@ -2097,10 +2081,8 @@
     const tous = KC.leavesOf(data, '', y);
     const soldes = data.employees.filter(e => ((L.salaries || []).find(x => x.id === e.id) || {}).actif)
       .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr')).map(e => {
-        const b0 = KC.leaveBalance(data, e.id, y), p = pointesDeLAnnee(data, e, y);
-        const b = { ...b0, taken: KC.round3(b0.taken + p.conges), remaining: KC.round3(b0.remaining - p.conges),
-          byKind: { ...b0.byKind, maladie: KC.round3((b0.byKind.maladie || 0) + p.maladie), 'sans-solde': KC.round3((b0.byKind['sans-solde'] || 0) + p.sansSolde) } };
-        return { e, b, p };
+        const b = KC.leaveBalance(data, e.id, y);
+        return { e, b, p: b.pointes };
       });
     const pointes = soldes.some(x => x.p.conges || x.p.maladie || x.p.sansSolde);
     const nomDe = id => ((L.salaries || []).find(x => x.id === id) || {}).nom || '—';
@@ -2614,7 +2596,8 @@
         // (1.390.426) Ce qui le paie à la journée ou à l'heure, et ce que l'entreprise lit de sa fiche pour le même mois : ses
         // salaires datés, ses heures par semaine (le prix d'une heure), son équipe (ses jours de repos). Sans eux, la grille
         // et les heures du Cabinet n'étaient pas celles de son client.
-        ...(KC.payeAuTemps(x) ? { payeAu: x.payeAu, taux: x.taux } : {}), salaires: autres(x.id).salaires, weeklyHours: autres(x.id).weeklyHours, equipeId: autres(x.id).equipeId })),
+        ...(KC.payeAuTemps(x) ? { payeAu: x.payeAu, taux: x.taux } : {}), salaires: autres(x.id).salaires, weeklyHours: autres(x.id).weeklyHours, equipeId: autres(x.id).equipeId,
+        equipesDatees: autres(x.id).equipesDatees, rythmes: autres(x.id).rythmes })),   // (1.390.457) l'équipe d'avant, et son rythme de travail
       leaves: L.conges || [], timesheets: L.pointages, payrollSettings: reglagesPaie(dossier, L),
       pointageVersions: (L.pointagesValides || {}).versions || [], pointageOuverts: (L.pointagesValides || {}).rouverts || [],
       // (plateforme) 1.71.0 — les avances, et les retenues de TOUS les bulletins du dossier qui les remboursent (une avance
@@ -3322,7 +3305,7 @@
         const note = $('#bf-mois-note', rootModal); note.classList.remove('cp-bf-temps'); delete note.dataset.dit;
         const lignes = [];
         if (v.prorata) lignes.push(`Brut proratisé : ${v.prorata.motif || 'une entrée ou une sortie dans le mois'}, ${joursFr(v.prorata.jours)} jours sur ${joursFr(v.prorata.sur)} (${money(v.prorata.brutFiche)} pour un mois plein). À VÉRIFIER avec le dossier : la méthode du prorata (jours ouvrables, calendaires ou trentièmes).`);
-        if (!b && KC.pointageEnregistre(donnees, v.salarieId, Number(s.annee), v.mois)) lignes.push(`Le mois est pointé : ${(v.primes || []).some(x => x.hs) ? 'l\'absence et les heures supplémentaires viennent' : 'l\'absence vient'} de sa grille.`);
+        if (!b && KC.pointageFait(donnees, v.salarieId, Number(s.annee), v.mois)) lignes.push(`Le mois est pointé : ${(v.primes || []).some(x => x.hs) ? 'l\'absence et les heures supplémentaires viennent' : 'l\'absence vient'} de sa grille.`);
         note.hidden = !lignes.length;
         note.textContent = lignes.join(' ');
       };

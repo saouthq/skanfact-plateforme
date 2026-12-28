@@ -51,7 +51,8 @@
   const prixDuJour = (e, y, m) => C.prixDUneJournee(C.payrollSettings(data), C.employeAuMois(e, Number(y), Number(m)));
   // Ce que `n` jours d'absence coûtent : au mois, ils se retirent du brut ; à la journée ou à l'heure, ils ne se paient pas.
   // `comptePaye` : ce qu'un mois fait payer, en jours ou en heures (`u`), et les jours qu'il ne paie pas (`non`).
-  const absenceCoute = (e, y, m, n) => { const mt = C.money(C.round3(prixDuJour(e, y, m) * n), company().currency); return auTempsLe(e, y, m) ? `pas payé${sPl(n)} : − ${mt}` : `− ${mt} sur son brut`; };
+  // (1.390.457) `heures` : celles qu'il devait faire ce jour-là (un samedi matin en vaut quatre).
+  const absenceCoute = (e, y, m, n, heures) => { const x = auTempsLe(e, y, m), mt = C.money(x && x.payeAu === 'heure' && heures != null ? C.brutAuTemps(x.taux, heures) : C.round3(prixDuJour(e, y, m) * n), company().currency); return x ? `pas payé${sPl(n)} : − ${mt}` : `− ${mt} sur son brut`; };
   const comptePaye = (e, y, m, p) => {
     const x = auTempsLe(e, y, m), t = x ? C.tempsPaye(data, x, y, m, p) : null, d = t && t.detail;
     return t ? { n: t.nombre, u: t.unite === 'heure' ? 'h' : 'j', non: C.round3(d.absences + d.maladieNonPayee + d.feriesNonPayes), t } : { n: p.payes, u: 'j', non: p.absences, t: null };
@@ -64,15 +65,23 @@
   // (1.257.0) Le minimum d'une équipe (« le fournil tient la nuit à deux ») : les jours d'un congé où, ce salarié parti,
   // il resterait moins de monde que le minimum réglé. Les autres absents se lisent sur leur pointage (congés saisis,
   // absences, maladies) ; une demande pas encore acceptée ne compte pas. Rien sans minimum réglé.
+  const jjmmP = iso => C.fmtDate(iso).slice(0, 5);
+  // (1.390.457) Ce qu'on change à partir d'un jour (une équipe, ses heures) ne se date pas dans un mois dont le pointage est validé : ce
+  // mois a servi à ses bulletins. Vide : rien à redire.
+  const moisFige = ym => (data.pointageVersions || []).some(v => v.ym === ym) && !(data.pointageOuverts || []).includes(ym);
+  const dateFigee = iso => { let ym = String(iso || '').slice(0, 7); if (!moisFige(ym)) return ''; const mm = MONTHS_LONG[Number(ym.slice(5, 7)) - 1], [a, m] = ym.split('-').map(Number); let k = a * 12 + m;
+    while (moisFige(ym = `${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}`)) k++;
+    return `Le pointage ${/^[aeiouyéè]/i.test(mm) ? "d'" : 'de '}${mm} est validé : au plus tôt, le ${C.fmtDate(`${ym}-01`)}.`; };
   function manqueEquipe(employeeId, du, au) {
-    const st = C.payrollSettings(data), e = employeeById(employeeId), q = e && C.equipeDe(st, e);
-    if (!q || !(Number(q.minimum) > 0) || !du || !au || au < du) return null;
-    const autres = data.employees.filter(x => x.id !== e.id && x.equipeId === q.id && x.active !== false);
-    const jours = [];
+    const st = C.payrollSettings(data), e = employeeById(employeeId);
+    if (!e || !du || !au || au < du) return null;
+    const jours = []; let q = null;
     for (let iso = du; iso <= au && jours.length < 62; iso = C.addDays(iso, 1)) {
       const y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)), d = Number(iso.slice(8, 10));
-      if (!(q.jours || []).includes(new Date(iso + 'T00:00:00Z').getUTCDay())) continue;
-      const la = autres.filter(x => { const j = C.pointageDuMois(data, x, y, m).jours.find(k => k.jour === d); return j && j.code === 'P'; });
+      // (1.390.457) Son équipe et ce qui est prévu CE jour-là : posés semaine par semaine, ses jours ne sont plus ceux de l'équipe.
+      const qJ = C.equipeDe(st, e, iso); if (!qJ || !(Number(qJ.minimum) > 0) || (q && q.id !== qJ.id) || !C.prevuDuJour(data, e, iso, st).blocs.length) continue;
+      q = qJ;
+      const autres = data.employees.filter(x => x.id !== e.id && x.active !== false && (C.equipeDe(st, x, iso) || {}).id === q.id), la = autres.filter(x => { const j = C.pointageDuMois(data, x, y, m).jours.find(k => k.jour === d); return j && j.code === 'P'; });
       if (la.length < Number(q.minimum)) jours.push({ iso, restent: la.map(x => String(x.name || '').split(' ')[0]) });
     }
     return jours.length ? { q, jours } : null;
@@ -792,8 +801,10 @@
         ${dateFieldHtml(lbl('Fin de la période d\'essai', 'pay.trialEnd'), 'trialEnd', e.trialEnd || '', { clearable: true })}
         ${field(lbl('Heures par semaine', 'pay.weeklyHours'), 'weeklyHours', e.weeklyHours || '', 'number', 'step="0.5" min="0" max="60" class="num" placeholder="temps plein"')}
         ${/* (1.257.0) Son équipe (ses horaires, ses jours de travail) et son n° de badge (la pointeuse le reconnaît par lui). */''}
-        ${(() => { const L = (C.payrollSettings(data).equipes || []); return L.length ? `<label class="field">${lbl('Son équipe', 'pay.equipe')}<select name="equipeId"><option value="">— les horaires de l'entreprise —</option>${L.map(q => `<option value="${h(q.id)}" ${e.equipeId === q.id ? 'selected' : ''}>${h(q.nom || 'Équipe')}</option>`).join('')}</select></label>` : ''; })()}
+        ${(() => { const L = C.equipesDe(C.payrollSettings(data)); return L.length ? `<label class="field">${lbl('Son équipe', 'pay.equipe')}<select name="equipeId"><option value="">— les horaires de l'entreprise —</option>${L.map(q => `<option value="${h(q.id)}" ${e.equipeId === q.id ? 'selected' : ''}>${h(q.nom || 'Équipe')}</option>`).join('')}</select></label>` : ''; })()}
         ${field(lbl('N° de badge', 'pay.badge'), 'badge', e.badge || '', 'text', 'placeholder="sur la pointeuse" autocomplete="off"')}
+        ${/* (1.390.457) Un changement d'équipe vaut à partir d'un jour : les nuits d'avant restent des nuits. */''}
+        <div id="ef-eq-l" hidden>${dateFieldHtml(lbl('Sa nouvelle équipe vaut à partir du', 'pay.equipeDes'), 'equipeDes', C.today(), {})}</div>
         <label class="field" id="ef-des-l" hidden>${lbl('Le nouveau salaire vaut à partir de', 'pay.salaireDes')}<input type="month" name="salaireDes" value="${h((() => { const mp = C.moisDePaie(data); return `${mp.year}-${String(mp.month).padStart(2, '0')}`; })())}"></label>
         <label class="field span-2">${lbl('Notes', 'pay.empNotes')}<input type="text" name="notes" value="${h(e.notes || '')}"></label>
       </form>
@@ -854,7 +865,9 @@
         // prenaient l'ancien. Et un taux inchangé n'est pas un changement (l'équivalent d'un mois, lui, suit les heures du contrat).
         const aDater = !!employee && (aDesBulletins || (Array.isArray(e.salaires) && e.salaires.length > 0));
         const salaireChange = v => signeSalaire(lireSalaire(v)) !== signeSalaire(e);
-        const suivreBrut = () => { const v = formValues($('#ef', root)); $('#ef-des-l', root).hidden = !(aDater && Number(v.grossSalary) > 0 && salaireChange(v)); };
+        const suivreBrut = () => { const v = formValues($('#ef', root)); $('#ef-des-l', root).hidden = !(aDater && Number(v.grossSalary) > 0 && salaireChange(v)); $('#ef-eq-l', root).hidden = !equipeADater(v); };
+        // Sa toute première équipe vaut depuis toujours : rien n'était dit avant elle. Tant que rien n'est validé ni payé, on règle encore.
+        const equipeADater = v => !!employee && v.equipeId !== undefined && (v.equipeId || '') !== (e.equipeId || '') && !!(e.equipeId || (e.equipesDatees || []).length) && C.pointageAServi(data);
         // Passer du mois au jour ou à l'heure convertit le salaire de la fiche ; un montant tapé ici, lui, reste ce qu'on a tapé.
         let salaireTape = false;
         $('[name=grossSalary]', root).addEventListener('input', () => { salaireTape = true; });
@@ -943,11 +956,15 @@
           const change = salaireChange(v), dater = aDater && change;
           const desM = String(v.salaireDes || '');
           if (dater && !/^\d{4}-\d{2}$/.test(desM)) return refus($('[name=salaireDes]', root), 'Dis à partir de quel mois vaut le nouveau salaire.');
-          delete v.salaireDes; delete v.payeAu;
+          const eqDes = equipeADater(v) ? String(v.equipeDes || '') : '', eqId = v.equipeId;
+          if (equipeADater(v) && !eqDes) return refus($('#ef-eq-l .d-txt', root), 'Dis à partir de quel jour vaut sa nouvelle équipe.');
+          if (dateFigee(eqDes)) return refus($('#ef-eq-l .d-txt', root), dateFigee(eqDes));
+          delete v.salaireDes; delete v.payeAu; delete v.equipeDes; delete v.equipeId;
           if (v.weeklyHours === '' || v.weeklyHours == null) delete v.weeklyHours; else v.weeklyHours = Number(v.weeklyHours);
           // (1.330.0) Le RIB s'enregistre sans ses espaces (« 08 123 … 52 ») : sa fin se lisait « ··· 0 52 » sur les bulletins.
           Object.assign(e, v, { iban: String(v.iban || '').replace(/\s+/g, ''), grossSalary: dater ? e.grossSalary : sal.grossSalary, children: Number(v.children) || 0, headOfFamily: !!v.headOfFamily, primes: gardees });
           if (!v.weeklyHours) delete e.weeklyHours;
+          if (eqId !== undefined) C.changerEquipe(e, eqId, eqDes);
           if (dater) C.poserSalaire(e, desM, sal, { le: C.today() });
           else {
             if (sal.payeAu) Object.assign(e, { payeAu: sal.payeAu, taux: sal.taux }); else { delete e.payeAu; delete e.taux; }
@@ -1017,7 +1034,7 @@
         ${field(lbl(`Salaire de base (${h(dv)})`, 'pay.gross'), 'gross', C.money(p.gross != null ? p.gross : emp.grossSalary, null, 3), 'text', 'inputmode="decimal" data-montant autocomplete="off" class="num"')}
         ${field(lbl('Jours ouvrables', 'pay.workedDays'), 'workedDays', p.workedDays || 26, 'number', 'step="0.5" min="1" max="31" class="num"')}
         ${field(lbl('Absences non payées', 'pay.absent'), 'absentDays', p.absentDays || 0, 'number', 'step="0.5" min="0" class="num"')}</div>
-        ${C.pointageEnregistre(data, emp.id, Number(p.year), Number(p.month)) ? `<p class="small muted" id="bf-pointe">Les absences et les heures sup viennent du pointage de ${h(MONTHS_LONG[Number(p.month) - 1])} : corrige-les plutôt dans le pointage, le bulletin suivra.</p>` : ''}
+        ${C.pointageFait(data, emp.id, Number(p.year), Number(p.month)) ? `<p class="small muted" id="bf-pointe">Les absences et les heures sup viennent du pointage de ${h(MONTHS_LONG[Number(p.month) - 1])} : corrige-les plutôt dans le pointage, le bulletin suivra.</p>` : ''}
         ${p.prorata ? `<p class="small muted" id="bf-prorata">Brut proratisé — ${h(p.prorata.motif)} : ${pl(p.prorata.jours, 'jour')} sur ${pct(p.prorata.sur)}, pour un brut de ${C.money(p.prorata.brutFiche, cur)} sur la fiche. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>` : ''}`}
         </fieldset>
       </form>
@@ -2412,15 +2429,19 @@
   // (1.249.0) Chaque sous-vue dit ce qu'elle montre (une icône, un mot) : trois mots gris soulignés « ne donnaient pas envie ».
   // « Le mois » n'a pas de sous-vues nommées : ses quatre étapes (`etapesDuMois`) en tiennent lieu.
   const PAIE_SOUS = {
-    pointage: [['pt-jour', 'La journée', 'coche', 'qui est là, ce qui change, puis valider'], ['conges', 'Congés et absences', 'echeance', 'calendrier, demandes, soldes']],
+    pointage: [['pt-jour', 'La journée', 'coche', 'qui est là, ce qui change, puis valider'], ['pt-semaine', 'La semaine', 'grille', 'qui travaille quand : les horaires de chacun, posés d\'avance'], ['conges', 'Congés et absences', 'echeance', 'calendrier, demandes, soldes']],
     salaries: [['salaries', 'L\'équipe', 'equipe', 'fiches, contrats, départs'], ['avances', 'Avances et prêts', 'carte', 'en cours, retenues']]
   };
-  const PAIE_VUE_DE = { 'pt-jour': 'pointage', conges: 'pointage', pointage: 'bulletins', 'pt-salarie': 'bulletins', 'pt-horaires': 'bulletins', payer: 'bulletins', declarations: 'bulletins', annee: 'bulletins', avances: 'salaries', registre: 'salaries' };
+  const PAIE_VUE_DE = { 'pt-jour': 'pointage', 'pt-semaine': 'pointage', conges: 'pointage', pointage: 'bulletins', 'pt-salarie': 'bulletins', 'pt-horaires': 'bulletins', payer: 'bulletins', declarations: 'bulletins', annee: 'bulletins', avances: 'salaries', registre: 'salaries' };
   // L'étape du mois que chaque vue ouvre (la grille, « Par salarié » et « Les horaires » sont sous « Pointer »).
   const ETAPE_DE = { pointage: 'pointage', 'pt-salarie': 'pointage', 'pt-horaires': 'pointage', bulletins: 'bulletins', payer: 'payer', declarations: 'declarations' };
   // Idem sur la Paie : la liste des salariés, les avances en cours et le registre du personnel sont
   // des états du jour, pas d'un exercice. Ils affichaient un sélecteur d'année qui ne faisait rien.
-  const P_SANS_ANNEE = ['salaries', 'avances', 'registre', 'baremes', 'pt-horaires', 'pt-jour'];
+  const P_SANS_ANNEE = ['salaries', 'avances', 'registre', 'baremes', 'pt-horaires', 'pt-jour', 'pt-semaine'];
+  // (1.390.458) « La semaine » (semaine.js et sa feuille), demandée à sa première ouverture. Ce qu'elle retient d'un dessin à l'autre : la
+  // semaine ouverte, et ce qui peut s'annuler.
+  const FEUILLE_SEMAINE = '../plateforme/semaine.css', semaineEtat = {}, semaineOutils = {};
+  let ecranSemaine = null;
 
   // (1.256.0) La page Paie reprend la maquette telle quelle (Skander, 02/11 : « reprends ses écrans, elle est soignée ») :
   // ses classes (`web/public/plateforme/paie-maquette.css`, sous `.pm`), branchées sur les vraies données. L'avatar d'un
@@ -3555,17 +3576,21 @@
     // (on relit ses écarts, on règle « À régler », on le valide). UNE règle de validation, qui remplace le réglage « le mois
     // se valide quand chaque journée l'est » : ceux qui pointent à la main valident chaque journée ; ceux de la pointeuse
     // arrivent par leurs badges ; le mois est prêt quand « À régler » est vide et que sa dernière journée est passée.
-    const ptALaMain = e => { const q = C.equipeDe(C.payrollSettings(data), e); return !q || q.pointe !== 'pointeuse'; };
+    const ptALaMain = (e, iso) => { const q = C.equipeDe(C.payrollSettings(data), e, iso || C.today()); return !q || q.pointe !== 'pointeuse'; };
     const isoDe = (y, m, d) => `${ymPt(y, m)}-${String(d).padStart(2, '0')}`;
     const jjmm = iso => `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}`;
     const jourDit = iso => `${JOURS_SEM[new Date(iso + 'T00:00:00Z').getUTCDay()]} ${jjmm(iso)}`;
     const capi = t => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1);
     const deMois = mm => (/^[aeiouyéè]/i.test(mm) ? `d'${mm}` : `de ${mm}`);
     const datesDites = (L, m) => L.length > 4 ? `du ${String(L[0]).padStart(2, '0')} au ${String(L[L.length - 1]).padStart(2, '0')}/${String(m).padStart(2, '0')}` : `le${L.length > 1 ? 's' : ''} ${L.map(d => String(d).padStart(2, '0')).join(', ').replace(/, ([^,]*)$/, ' et $1')}/${String(m).padStart(2, '0')}`;
-    // Le mois de chacun de ceux qui pointent à la main, calculé une fois (un calcul qui lit tout se fait en lot).
+    // Le mois de chacun de ceux qui pointent à la main, calculé une fois (un calcul qui lit tout se fait en lot). (1.390.457) Passé à la
+    // main le 20, ses jours d'avant sont ceux de la pointeuse : ils ne se valident pas.
     const moisALaMain = (y, m) => {
       const premier = `${ymPt(y, m)}-01`, dernier = C.addDays(premier, C.daysInMonth(y, m) - 1);
-      return data.employees.filter(e => e.active !== false && (!e.hireDate || e.hireDate <= dernier) && (!e.endDate || e.endDate >= premier) && ptALaMain(e)).map(e => C.pointageDuMois(data, e, y, m));
+      return data.employees.filter(e => e.active !== false && (!e.hireDate || e.hireDate <= dernier) && (!e.endDate || e.endDate >= premier) && ((e.equipesDatees || []).length > 0 || ptALaMain(e))).map(e => {
+        const p = C.pointageDuMois(data, e, y, m);
+        return (e.equipesDatees || []).length ? { ...p, jours: p.jours.map(j => (ptALaMain(e, j.iso) ? j : { ...j, code: '-' })) } : p;
+      }).filter(p => p.jours.some(j => j.code !== '-'));
     };
     const travailleLe = (P, d) => P.some(p => { const j = p.jours[d - 1]; return j && j.code !== '-' && !j.repos; });
     // Les journées passées du mois (jusqu'à aujourd'hui) où quelqu'un qui pointe à la main travaille, pas encore validées.
@@ -3618,11 +3643,12 @@
       const an = C.anomaliesPointage(data, y, m, null).find(a => a.employeeId === e.id && a.sorte !== 'sansBadge' && a.jour === d) || null;
       const k = j.code === 'P' ? (hsj ? 'hs' : j.retard ? 'retard' : 'P') : j.code;
       const reste = () => { try { return Number(C.leaveBalance(data, e.id, y).remaining) || 0; } catch (_) { return null; } };
+      const hJour = heure ? heuresPrevues(e, iso) : null, hPerdues = !heure ? null : j.code === 'A' ? hJour : j.code === 'D' ? (j.manque ? C.round3(hJour - (j.mn || 0) / 60) : hJour / 2) : 0;
       let ton = '', dit = '';
       if (an) { ton = 'alerte'; dit = an.sorte === 'entree' ? 'pas d\'entrée : à régler' : 'pas de sortie : à régler'; }
       else if (j.repos) dit = j.code === 'P' ? venuRepos : 'jour de repos';
-      else if (k === 'A') { ton = 'alerte'; dit = absenceCoute(e, y, m, 1); }
-      else if (k === 'D') { ton = 'alerte'; dit = `demi-journée : ${absenceCoute(e, y, m, 0.5)}`; }
+      else if (k === 'A') { ton = 'alerte'; dit = absenceCoute(e, y, m, 1, hPerdues); }
+      else if (k === 'D') { ton = 'alerte'; dit = `demi-journée : ${absenceCoute(e, y, m, 0.5, hPerdues)}`; }
       else if (k === 'C') { const r = reste(); dit = `congé payé : ${tj ? 'sa journée compte' : 'son salaire ne bouge pas'}${r != null ? ` · il lui reste ${pct(r)} j` : ''}`; }
       else if (k === 'M') dit = `malade${tj ? `, ${tj.detail.maladie ? 'payé' : 'pas payé'}` : ''} : certificat à joindre (À VÉRIFIER\u2060 : la CNAM)`;
       else if (k === 'F') dit = `férié : ${tj && !tj.detail.feries ? 'pas payé' : 'payé'}${j.ferie ? ` (${j.ferie})` : ''}`;
@@ -3630,7 +3656,7 @@
       else if (k === 'retard') { const mt = st.retenirRetards || heure ? C.prixDesHeures(st, em, j.retard / 60, 100) : 0; dit = `${j.retard} min · ${heure ? (tapees != null ? 'compris dans ses heures' : `pas payées : − ${C.money(mt, cur)}`) : st.retenirRetards ? (mt ? `retenu : − ${C.money(mt, cur)}` : 'retenu (ton réglage)') : 'noté, pas retenu (ton réglage)'}`; }
       else if (tapees != null) dit = `${pct(tapees)} ${uniteT('heure', tapees)}`;
       else if (b && b.auDela) dit = `${hDit(b.auDela)} au-delà de son horaire, sur ses badges : pas compté`;
-      return { j, p, b, hsj, an, k, ton, dit, y, m, d, em, tj, heure, tapees, venuRepos };
+      return { j, p, b, hsj, an, k, ton, dit, y, m, d, em, tj, heure, tapees, venuRepos, hPerdues };
     }
     // (1.267.0, morceau B) La journée de la maquette (16 § 2.2) : quatre choix qui se posent d'un clic, sans fenêtre (Là,
     // Absent, Congé, Malade) ; le retard et les heures sup s'AJOUTENT à « Là » (« + Retard », « + H. sup ») ; ce que le
@@ -3665,7 +3691,7 @@
       if (x.j.repos) L.push(`<span class="mu">${c === 'P' ? h(x.venuRepos) : 'jour de repos'}</span>`);
       else if (c === 'A' || c === 'D') {
         L.push(`<span class="ptj-mini" role="group" aria-label="${h(prenomDe(e))} : combien de temps">${[['A', 'Toute la journée'], ['D', 'Une demi-journée']].map(([k, t]) => `<button type="button" data-ptj-demi="${id}:${k}" aria-pressed="${c === k}"${dis}>${t}</button>`).join('')}</span>`);
-        L.push(`<span class="ptj-ef alerte">${absenceCoute(e, x.y, x.m, c === 'D' ? 0.5 : 1)}</span><span class="mu">(${tj ? (heure ? `${pct(C.round3(C.heuresDUnJour(st, em) * (c === 'D' ? 0.5 : 1)))} h à ${C.money(em.taux, cur)}` : `${c === 'D' ? 'la moitié d\'' : ''}une journée à ${C.money(em.taux, cur)}`)
+        L.push(`<span class="ptj-ef alerte">${absenceCoute(e, x.y, x.m, c === 'D' ? 0.5 : 1, x.hPerdues)}</span><span class="mu">(${tj ? (heure ? `${pct(C.round3(x.hPerdues))} h à ${C.money(em.taux, cur)}` : `${c === 'D' ? 'la moitié d\'' : ''}une journée à ${C.money(em.taux, cur)}`)
           : `${c === 'D' ? 'la moitié d\'un jour' : 'un jour'} : son brut ÷ ${pct(Number(x.p.total) || 26)}`}${x.j.source === 'conge' ? ' · une absence sans solde saisie d\'avance' : ''})</span>`);
         // (1.271.0 ; Skander, 04/11/2026 : « donne la liberté à l'utilisateur ») Pourquoi : une note facultative, jamais exigée.
         if (x.j.source !== 'conge') L.push(`<label class="ptj-in ptj-pourquoi">Pourquoi ? <input type="text" class="ptj-txt" data-ptj-motif="${id}" maxlength="120" value="${h(motifAbsence(e.id, x.y, x.m, x.d))}" placeholder="si tu veux le noter" aria-label="Pourquoi ${h(prenomDe(e))} est absent (facultatif)"${dis}></label>`);
@@ -3702,11 +3728,22 @@
     // (1.390.456) Les heures d'une journée badgée, moment par moment : « 11:00 → 15:00 · 18:30 → 22:30 ». `manque` : la sortie qu'on attend.
     const badgesDits = (b, manque = '?') => [...b.plages.map(([x, f]) => `${hDe(x)} → ${hDe(f)}`), ...(b.attend ? [`${h(b.attend)} → ${manque}`] : [])].map(x => `<span class="ptj-mo">${x}</span>`).join(' ');
     const hDe = mn => `${String(Math.floor(((mn + 1440) % 1440) / 60)).padStart(2, '0')}:${String((mn + 1440) % 60).padStart(2, '0')}`;
+    // (1.390.457) Ce qui est prévu pour lui CE jour-là : l'horaire de son équipe, ou ceux posés dans « La semaine » (« Midi · 11:00 – 15:00,
+    // Soir · 18:30 – 23:00 »). Un jour où rien n'est prévu dit son équipe et ses heures de d'habitude, comme avant.
+    const plagesDites = L => L.map(([a, b]) => `${hDe(a)} – ${hDe(b)}`).join(' et ');
+    function prevuDit(e, iso, sep = ' · ') {
+      const st = C.payrollSettings(data), q = C.equipeDe(st, e, iso), v = C.prevuDuJour(data, e, iso, st), B = v.blocs.filter(b => b.plages.length);
+      if (B.length) return B.map(b => `${b.nom}${sep}${plagesDites(b.plages)}`).join(', ');
+      if (!q) return v.source === 'entreprise' ? '' : 'rien de prévu ce jour';
+      return `${q.nom}${v.source === 'equipe' && q.debut && q.fin ? `${sep}${q.debut} – ${q.fin}` : v.source === 'equipe' ? '' : `${sep}rien de prévu ce jour`}`;
+    }
+    // Les heures d'une journée de ce salarié : celles de ses horaires de ce jour-là, sinon une journée moyenne.
+    const heuresPrevues = (e, iso) => C.heuresPrevuesLe(data, e, iso);
     function ligneJourHtml(e, iso, fige) {
       const x = etatJour(e, iso); if (!x) return '';
-      const st = C.payrollSettings(data), q = C.equipeDe(st, e), id = h(e.id);
+      const id = h(e.id);
       const src = x.b ? `<span class="ptj-badw"><span class="mono ptj-bad">${lfIc('importer', 12)} ${badgesDits(x.b, '<b class="warn-text">?</b>')}</span>${x.b.sortieMain ? '<small class="mu">sortie mise par toi</small>' : ''}</span>`
-        : `<span class="mu ptj-bad">${ptALaMain(e) ? `${lfIc('ecriture', 12)} à la main` : iso >= C.today() ? 'badges pas encore lus' : 'aucun badge ce jour'}</span>`;
+        : `<span class="mu ptj-bad">${ptALaMain(e, iso) ? `${lfIc('ecriture', 12)} à la main` : iso >= C.today() ? 'badges pas encore lus' : 'aucun badge ce jour'}</span>`;
       const fam = x.j.code === 'D' ? 'A' : x.j.code;
       const ouvre = s.ptjOuvre && s.ptjOuvre.id === e.id && s.ptjOuvre.iso === iso ? s.ptjOuvre.quoi : '';
       const fin = x.j.repos
@@ -3715,7 +3752,7 @@
           [['retard', x.j.retard ? `Retard ${x.j.retard} min` : '+ Retard', !!x.j.retard, 'Arrivé en retard : combien de minutes'], ['hs', x.hsj ? `${pct(x.hsj.heures)} h sup` : '+ H. sup', !!x.hsj, 'Resté plus tard : combien d\'heures en plus']]
             .map(([k, l, on, t]) => `<button type="button" class="ptj-aj${on || ouvre === k ? ' on' : ''}" data-ptj-plus="${id}:${k}" title="${h(t)}"${fige || x.j.code !== 'P' ? ' disabled' : ''}>${l}</button>`).join('')}</span>`;
       const pastille = { P: 'Là', A: 'Absent', C: 'Congé', M: 'Malade', D: '½ journée', F: 'Férié', R: 'Repos', retard: 'Retard', hs: '+ h sup' }[x.an ? '' : x.k] || (x.an ? 'À régler' : '');
-      return `<li class="ptj-l${x.an ? ' a-regler' : ''}" data-ptj-e="${id}"${fige ? '' : ' tabindex="0"'}>${avPaie(e)}<span class="ptj-n"><b>${h(e.name)}</b><small>${h(q ? `${q.nom}${q.debut && q.fin ? ` · ${q.debut} – ${q.fin}` : ''}` : (e.position || 'les horaires de l\'entreprise'))}</small></span>${src}${fin}
+      return `<li class="ptj-l${x.an ? ' a-regler' : ''}" data-ptj-e="${id}"${fige ? '' : ' tabindex="0"'}>${avPaie(e)}<span class="ptj-n"><b>${h(e.name)}</b><small>${h(prevuDit(e, iso) || e.position || 'les horaires de l\'entreprise')}</small></span>${src}${fin}
         <div class="ptj-e">${detailJourHtml(e, iso, x, fige, ouvre)}</div>
         <button type="button" class="ptj-tel" data-ptj-tel="${id}"${fige || x.j.repos ? ' hidden' : ''} aria-label="${h(e.name)} : changer ce jour">${pastille ? `<span class="ptj-pas ${x.ton}">${h(pastille)}</span>` : ''}<span class="ptj-fl" aria-hidden="true">›</span></button></li>`;
     }
@@ -3728,11 +3765,11 @@
       const cible = $('#pj-jour') || $('#p-body'), vert = principalDuJour() ? 'btn' : 'btn btn-primary';
       if (!enPosteLe(isoDe(y, m, n)).length && !L.length) { cible.innerHTML = `<div class="empty">Aucun salarié en poste le ${h(C.fmtDate(iso))}.</div>`; return; }
       const P = moisALaMain(y, m);
-      const Q = st.equipes || [];
-      const groupes = [...Q.map(q => ({ q, L: L.filter(e => e.equipeId === q.id) })), { q: null, L: L.filter(e => !Q.some(q => q.id === e.equipeId)) }].filter(g => g.L.length);
+      const Q = st.equipes || [], eqLe = new Map(L.map(e => [e.id, C.equipeDe(st, e, iso)]));
+      const groupes = [...Q.map(q => { const siens = L.filter(e => (eqLe.get(e.id) || {}).id === q.id); return { q: siens.length ? eqLe.get(siens[0].id) : q, L: siens }; }), { q: null, L: L.filter(e => !eqLe.get(e.id)) }].filter(g => g.L.length);
       const im = dernierImport();
-      const eqT = g => g.q ? `<b>${h(g.q.nom || 'Équipe')}</b><span class="mu">${g.q.debut && g.q.fin ? `${h(g.q.debut)} – ${h(g.q.fin)} · ` : ''}${g.q.pointe === 'pointeuse' ? `la pointeuse${im ? ` : badges lus le ${h(jjmm(C.jourDeLInstant(im.le)))} à ${h(heureDe(im.le))}` : ' : aucun badge importé'}` : 'à la main'}</span>`
-        : `<b>${Q.length ? 'Sans équipe' : 'Toute l\'entreprise'}</b><span class="mu">les horaires de l'entreprise · à la main</span>`;
+      const eqT = g => g.q ? `<b>${h(g.q.nom || 'Équipe')}</b><span class="mu">${g.q.auPlanning ? 'ses jours se posent dans « La semaine » · ' : g.q.debut && g.q.fin ? `${h(g.q.debut)} – ${h(g.q.fin)} · ` : ''}${g.q.pointe === 'pointeuse' ? `la pointeuse${im ? ` : badges lus le ${h(jjmm(C.jourDeLInstant(im.le)))} à ${h(heureDe(im.le))}` : ' : aucun badge importé'}` : 'à la main'}</span>`
+        : `<b>${Q.length ? 'Sans équipe' : 'Toute l\'entreprise'}</b><span class="mu">${C.prevuDuJour(data, g.L[0], iso, st).source === 'aPoser' ? 'leurs jours se posent dans « La semaine »' : 'les horaires de l\'entreprise'} · à la main</span>`;
       const deb = Math.max(1, Math.min(d - 5, n - 6));
       const nav = Array.from({ length: Math.min(7, n) }, (_, k) => deb + k).map(dd => {
         const i2 = isoDe(y, m, dd), wd = new Date(i2 + 'T00:00:00Z').getUTCDay(), v = jourValide(i2);
@@ -3943,9 +3980,8 @@
       const st = C.payrollSettings(data), fam = x.j.code === 'D' ? 'A' : x.j.code;
       const reste = (() => { try { return Number(C.leaveBalance(data, e.id, x.y).remaining) || 0; } catch (_) { return null; } })();
       const majs = C.majorationsHs(st);
-      const sous = { P: 'à ses horaires', A: absenceCoute(e, x.y, x.m, 1), C: reste != null ? `il lui reste ${pct(reste)} j` : x.tj ? 'sa journée compte' : 'son salaire ne bouge pas', M: `${x.tj && !st.maladieAuTemps ? 'pas payé, ' : ''}certificat plus tard` };
-      const q = C.equipeDe(st, e);
-      modal(`<div class="ptj-feuille" id="ptjc"><div class="ptj-fq">${avPaie(e)}<div><b>${h(e.name)}</b><small>${h(jourDit(iso))} · ${h(q ? q.nom : (e.position || 'les horaires de l\'entreprise'))}</small></div></div>
+      const sous = { P: 'à ses horaires', A: absenceCoute(e, x.y, x.m, 1, x.heure ? heuresPrevues(e, iso) : null), C: reste != null ? `il lui reste ${pct(reste)} j` : x.tj ? 'sa journée compte' : 'son salaire ne bouge pas', M: `${x.tj && !st.maladieAuTemps ? 'pas payé, ' : ''}certificat plus tard` };
+      modal(`<div class="ptj-feuille" id="ptjc"><div class="ptj-fq">${avPaie(e)}<div><b>${h(e.name)}</b><small>${h(jourDit(iso))} · ${h(prevuDit(e, iso) || e.position || 'les horaires de l\'entreprise')}</small></div></div>
         <div class="ptj-gros">${CHOIX_J.map(([c, l]) => `<button type="button" class="ptj-g${fam === c ? ' on' : ''}" data-ptjc="${c}"><b>${l}</b><small>${h(sous[c])}</small></button>`).join('')}</div>
         <div class="ptj-gros ptj-gros2"><button type="button" class="ptj-g${x.j.retard ? ' on' : ''}" data-ptjc="retard"${x.j.code !== 'P' ? ' disabled' : ''}><b>${x.j.retard ? `Retard ${x.j.retard} min` : '+ Retard'}</b><small>${x.heure ? 'pas payé' : st.retenirRetards ? 'retenu (ton réglage)' : 'noté, pas retenu'}</small></button><button type="button" class="ptj-g${x.hsj ? ' on' : ''}" data-ptjc="hs"${x.j.code !== 'P' ? ' disabled' : ''}><b>${x.hsj ? `${pct(x.hsj.heures)} h sup` : '+ Heures sup'}</b><small>${majs.length ? `à +${pct(x.hsj ? x.hsj.majoration : majs[0])} %` : 'leur majoration se règle d\'abord'}</small></button></div>
         ${fam === 'A' && x.j.source !== 'conge' ? `<label class="field ptj-pourquoi-f">${lbl('Pourquoi ? (facultatif)')}<input type="text" id="ptjc-motif" maxlength="120" value="${h(motifAbsence(e.id, x.y, x.m, x.d))}" placeholder="si tu veux le noter"></label>` : ''}
@@ -4004,12 +4040,16 @@
       if ($('#pt-jav')) $('#pt-jav').onclick = () => joursAValiderFenetre(y, m, apres);
       $$('#p-body [data-pt-conges]').forEach(b => b.onclick = () => allerVue('conges'));
     }
+    // (1.390.457) Les réglages du pointage et l'équipe de chacun, ses équipes d'avant comprises : ce qu'un « Annuler » remet.
+    const instantEquipes = () => ({ ps: deepCopy(data.payrollSettings || {}), eq: data.employees.map(e => [e.id, e.equipeId, e.equipesDatees && deepCopy(e.equipesDatees)]) });
+    const remettreEquipes = av => { data.payrollSettings = av.ps;
+      av.eq.forEach(([id, q, L]) => { const e = employeeById(id); if (!e) return; if (q) e.equipeId = q; else delete e.equipeId; if (L) e.equipesDatees = L; else delete e.equipesDatees; }); };
     // (1.259.0) LA PREMIÈRE FOIS : le pointage se règle en 4 questions (comment l'équipe pointe, les jours de travail, les
     // retards, la nuit), une seule fois ; tout se change ensuite dans « Les horaires ». Rien n'est écrit avant « C'est réglé »,
     // et tout se défait d'un geste. Les valeurs proposées sont celles qui ne font rien (aucune plage de nuit inventée).
     function premiereFenetre(apres) {
       if (enLecture('timesheets')) { toast(refusLecture('timesheets'), true); return; }
-      const st = C.payrollSettings(data), Q = st.equipes || [];
+      const st = C.payrollSettings(data), Q = C.equipesDe(st);
       const r = {
         pointe: !Q.length ? 'main' : Q.every(q => q.pointe === 'pointeuse') ? 'pointeuse' : Q.every(q => q.pointe !== 'pointeuse') ? 'main' : 'deux',
         jours: [1, 2, 3, 4, 5, 6, 0].filter(i => !(Array.isArray(st.offDays) ? st.offDays : [0]).includes(i)),
@@ -4047,18 +4087,18 @@
           if (q === 1 && !r.jours.length) { toast('Choisis au moins un jour de travail.', true); return; }
           if (q < 3) { q++; dessiner(); return; }
           if (r.nuit === 'oui' && !(r.nuitDebut && r.nuitFin)) { toast('La plage de nuit va par deux : son début et sa fin.', true); const c = $(`#pq-f [name=${r.nuitDebut ? 'nuitFin' : 'nuitDebut'}]`, root); if (c) c.focus(); return; }
-          const avant = { ps: deepCopy(data.payrollSettings || {}), eq: data.employees.map(e => [e.id, e.equipeId]) };
+          const avant = instantEquipes();
           const ps = data.payrollSettings = data.payrollSettings || {};
-          ps.offDays = [0, 1, 2, 3, 4, 5, 6].filter(i => !r.jours.includes(i));
+          C.poserJoursEntreprise(data, { offDays: [0, 1, 2, 3, 4, 5, 6].filter(i => !r.jours.includes(i)) }, C.pointageAServi(data) ? C.today() : '');
           ps.retenirRetards = r.retards === 'retenir';
           ps.nuitDebut = r.nuit === 'oui' ? r.nuitDebut : ''; ps.nuitFin = r.nuit === 'oui' ? r.nuitFin : '';
           if (r.pointe !== 'deux') {
             let L = Array.isArray(ps.equipes) ? ps.equipes : [];
-            if (!L.length && r.pointe === 'pointeuse') {
+            if (!C.equipesDe(ps).length && r.pointe === 'pointeuse') {
               const nq = { id: C.uid(), nom: 'Toute l\'entreprise', debut: '', fin: '', jours: r.jours.slice(), pointe: 'pointeuse', minimum: 0 };
-              L = [nq];
-              data.employees.filter(e => e.active !== false && !(e.endDate && e.endDate < C.today()) && !e.equipeId).forEach(e => { e.equipeId = nq.id; });
-            } else L = L.map(x => ({ ...x, pointe: r.pointe }));
+              L = [...L, nq];
+              data.employees.filter(e => e.active !== false && !(e.endDate && e.endDate < C.today()) && !e.equipeId).forEach(e => C.changerEquipe(e, nq.id, C.today()));
+            } else L = L.map(x => (x.retiree ? x : { ...x, pointe: r.pointe }));
             ps.equipes = L;
           }
           ps.pointageRegle = C.today();
@@ -4066,8 +4106,7 @@
           s.ptJourIso = '';
           if (s.tab === 'pt-jour') apres(); else allerVue('pt-jour');
           toastUndo('Le pointage est réglé : tout se change ensuite dans « Les horaires »', () => {
-            data.payrollSettings = avant.ps;
-            avant.eq.forEach(([id, x]) => { const e = employeeById(id); if (e) { if (x) e.equipeId = x; else delete e.equipeId; } });
+            remettreEquipes(avant);
             save(true); draw();
           });
         };
@@ -4232,7 +4271,24 @@
     // donnerait se dit avant d'importer : les badges lus, rattachés à une fiche par leur n°, déjà importés (ignorés), les
     // badges qu'aucune fiche ne porte, et les anomalies. Un import se défait d'un geste ; il ne touche jamais une case
     // pointée à la main.
-    const aLaPointeuse = () => (C.payrollSettings(data).equipes || []).filter(q => q.pointe === 'pointeuse');
+    // (1.390.458) « La semaine » : son écran s'ouvre avec les gestes d'ici (valider une journée, la rouvrir, une équipe, une case).
+    function drawSemaine() {
+      Object.assign(semaineOutils, { $$, C, h, pl, pct, lbl, lfIc, toast, toastUndo, modal, confirmDialog, refus, company, dateFieldHtml, formValues, MONTHS_LONG, avPaie, deNomP, enLecture, refusLecture, save, apercuDocument, hDit,
+        etat: semaineEtat, donnees: () => data, jourValide, ptVerrouille, joursNonValides, validerJour, rouvrirJour, peutPointerLe, congePrevu, caseFenetre, equipeFenetre, dateFigee, allerVue,
+        ouvrirJour: iso => { s.ptJourIso = iso; s.ptY = String(Number(iso.slice(0, 4))); s.ptM = String(Number(iso.slice(5, 7))); return allerVue('pt-jour'); },
+        allerAuMois: iso => { s.year = iso.slice(0, 4); s.month = String(Number(iso.slice(5, 7))); s.quarter = String(Math.ceil(Number(s.month) / 3)); s.moisTouche = true; return allerVue('pointage'); } });
+      ptRedessin = () => { if (s.tab === 'pt-semaine') drawSemaine(); };
+      if (ecranSemaine) return ecranSemaine.dessiner($('#p-body'));
+      $('#p-body').innerHTML = '<p class="muted" role="status">Un instant…</p>';
+      Promise.all([window.SkanSemaine ? true : o.chargerScript('semaine.js'), o.chargerFeuille(FEUILLE_SEMAINE, '../plateforme/paie-maquette.css')]).then(([script, feuille]) => {
+        if (script && feuille && window.SkanSemaine && !ecranSemaine) ecranSemaine = window.SkanSemaine(semaineOutils);
+        if (s.tab !== 'pt-semaine' || !$('#p-body')) return;
+        if (ecranSemaine) return ecranSemaine.dessiner($('#p-body'));
+        $('#p-body').innerHTML = `<div class="empty" id="ls-pas-la">${h(o.pasCharge('« La semaine » n\'est pas encore sur ce poste, et le réseau manque.'))}<br><button type="button" class="btn" id="ls-reessayer">Réessayer</button></div>`;
+        $('#ls-reessayer').onclick = drawSemaine;
+      });
+    }
+    const aLaPointeuse = () => C.equipesDe(C.payrollSettings(data)).filter(q => q.pointe === 'pointeuse');
     function dernierImport() { return (data.badgeImports || []).slice(-1)[0] || null; }
     function importBadgesFenetre(apres) {
       if (enLecture('timesheets')) { toast(refusLecture('timesheets'), true); return; }
@@ -4358,19 +4414,19 @@
       const st = C.payrollSettings(data), p = C.pointageDuMois(data, e, y, m), j = p.jours.find(x => x.jour === Number(jour));
       if (!j || j.code === '-') return;
       if (!peutPointerLe(j.iso)) return; // (1.258.0) une journée validée refuse avant d'ouvrir la fenêtre
-      const iso = j.iso, q = C.equipeDe(st, e), auT = auTempsLe(e, y, m), heure = !!auT && auT.payeAu === 'heure';
+      const iso = j.iso, auT = auTempsLe(e, y, m), heure = !!auT && auT.payeAu === 'heure', pv = C.prevuDuJour(data, e, iso, st), pose = pv.source === 'pose' || pv.source === 'rythme';
       // (1.390.426) À l'heure : les heures tapées sur ce jour, et celles qu'il compterait sans elles.
-      const tC = C.pointageEnregistre(data, e.id, y, m), hTapees = tC && tC.heures && tC.heures[String(jour)] !== undefined ? tC.heures[String(jour)] : '', hJour = C.heuresDUnJour(st, e);
+      const tC = C.pointageEnregistre(data, e.id, y, m), hTapees = tC && tC.heures && tC.heures[String(jour)] !== undefined ? tC.heures[String(jour)] : '', hJour = heuresPrevues(e, iso), hAbs = heure ? hJour : null;
       const ferieNon = !!auT && (st.feries || []).some(f => f && f.date === iso && f.paye === false);
       const bal = (() => { try { return C.leaveBalance(data, e.id, y); } catch (_) { return null; } })();
       const reste = bal ? Number(bal.remaining) || 0 : null;
       const jourDit = `${JOURS_SEM[j.wd]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-      const planning = q ? `${h(q.nom || 'son équipe')}${q.debut && q.fin ? ` : ${h(q.debut)} – ${h(q.fin)}` : ''}` : j.repos ? 'son jour de repos' : 'selon ses jours de travail';
+      const planning = h(prevuDit(e, iso, ' : ')) || (j.repos ? 'son jour de repos' : 'selon ses jours de travail');
       const choix = j.repos
         ? [['R', 'Repos', 'son jour de repos de la semaine'], ['P', 'Présent', auT ? 'travaillé : sa journée compte, sauf si ses heures sont notées en heures sup' : 'travaillé : ses heures se notent en heures sup, dans la colonne « HS » de la grille']]
-        : [['P', 'Présent', q && q.debut ? 'ses horaires d\'équipe' : 'payé normalement'],
-          ['A', 'Absent, sans solde', absenceCoute(e, y, m, 1)],
-          ['D', 'Demi-journée', absenceCoute(e, y, m, 0.5)],
+        : [['P', 'Présent', pose ? 'ses horaires de ce jour-là' : pv.blocs.some(b => b.plages.length) ? 'ses horaires d\'équipe' : 'payé normalement'],
+          ['A', 'Absent, sans solde', absenceCoute(e, y, m, 1, hAbs)],
+          ['D', 'Demi-journée', absenceCoute(e, y, m, 0.5, hAbs && hAbs / 2)],
           ['C', 'Congé payé', `${auT ? 'sa journée compte' : 'son salaire ne bouge pas'}${reste != null ? ` · il lui reste ${pct(reste)} jour${reste > 1 ? 's' : ''}` : ''}`],
           ['M', 'Malade', `${auT && !st.maladieAuTemps ? 'pas payé, ' : ''}certificat à joindre ; la CNAM indemnise (À VÉRIFIER\u2060)`],
           ['F', 'Jour férié', `${ferieNon ? 'pas payé' : 'payé'}${j.ferie ? ` · ${h(j.ferie)}` : ''} ; la liste des fériés : À VÉRIFIER\u2060`]];
@@ -4469,7 +4525,7 @@
             ${'<span class="pt-cal-v" aria-hidden="true"></span>'.repeat(decal)}
             ${p.jours.map(j => `<button type="button" role="gridcell" class="pt-jour pt-k-${j.code === '-' ? 'hors' : j.code}${j.repos ? ' pt-jour-repos' : ''}${`${premier.slice(0, 8)}${String(j.jour).padStart(2, '0')}` === auj ? ' pt-jour-auj' : ''}" data-ptj="${j.jour}" aria-selected="${j.jour === sel.jour}" tabindex="${j.jour === sel.jour ? 0 : -1}" aria-label="${h(nomJour(j))} : ${h(C.libellePointage(j.code))}${j.code !== '-' && SOURCE[j.source] ? `, ${h(SOURCE[j.source])}` : ''}"><span class="n">${j.jour}</span><span class="c">${heure && peutHeures(j) && hDe(j) != null ? `${h(pct(hDe(j)))} h` : j.code === 'P' || (j.code === 'R' && j.source !== 'pointe') ? '' : h(court(j.code))}</span>${SOURCE_C[j.source] && j.code !== '-' ? `<small>${SOURCE_C[j.source]}</small>` : ''}</button>`).join('')}
           </div>
-          <p class="small muted pa-note">Les flèches passent d'un jour à l'autre, une lettre pose son code (P, D, A, C, M, F). Ses jours de travail : ${h([1, 2, 3, 4, 5, 6, 0].filter(i => !C.joursReposDe(st, e).includes(i)).map(i => JOURS_SEM[i]).join(', '))}${C.equipeDe(st, e) ? ` (${h(C.equipeDe(st, e).nom)})` : ''} ; un mois complet compte ${pct(Number(st.workedDays) || 26)} jours payés.</p></section>
+          <p class="small muted pa-note">Les flèches passent d'un jour à l'autre, une lettre pose son code (P, D, A, C, M, F). ${p.jours.some(j => ['pose', 'rythme', 'aPoser'].includes(C.prevuDuJour(data, e, j.iso, st).source)) ? 'Ses jours de travail se posent dans « La semaine »' : `Ses jours de travail : ${h([1, 2, 3, 4, 5, 6, 0].filter(i => !C.joursReposDe(st, e, dernier).includes(i)).map(i => JOURS_SEM[i]).join(', '))}${C.equipeDe(st, e, dernier) ? ` (${h(C.equipeDe(st, e, dernier).nom)})` : ''}`} ; un mois complet compte ${pct(Number(st.workedDays) || 26)} jours payés.</p></section>
         ${ptSemaineHtml(e, y, m, sel.jour, p)}`;
       const aller = id => { s.ptSal = id; drawPtSalarie(); };
       $('#pt-sal-e').onchange = ev => aller(ev.target.value);
@@ -4524,8 +4580,8 @@
     const hDit = mn => mn == null ? '—' : mn < 60 ? `${mn} min` : `${Math.floor(mn / 60)} h${mn % 60 ? ` ${String(mn % 60).padStart(2, '0')}` : ''}`;
     function ptSemaineHtml(e, y, m, jour, p) {
       if (!p.jours.some(j => j.badge)) return '';
-      const st = C.payrollSettings(data), q = C.equipeDe(st, e), j0 = p.jours.find(j => j.jour === jour) || p.jours[0];
-      const lundi = j0.jour - ((j0.wd + 6) % 7), J = p.jours.filter(j => j.jour >= lundi && j.jour < lundi + 7);
+      const st = C.payrollSettings(data), j0 = p.jours.find(j => j.jour === jour) || p.jours[0];
+      const lundi = j0.jour - ((j0.wd + 6) % 7), J = p.jours.filter(j => j.jour >= lundi && j.jour < lundi + 7), q = C.equipeDe(st, e, J[0].iso), auPlanning = J.some(j => ['pose', 'rythme', 'aPoser'].includes(C.prevuDuJour(data, e, j.iso, st).source));
       const L = J.map(j => ({ j, b: C.journeeBadges(data, e, j.iso) }));
       const tot = L.reduce((a, x) => a + ((x.b && x.b.travaille) || 0), 0), hs = L.reduce((a, x) => a + ((x.b && x.b.auDela) || 0), 0);
       const mois = p.jours.map(j => C.journeeBadges(data, e, j.iso)).filter(Boolean).reduce((a, b) => a + (b.auDela || 0), 0);
@@ -4534,7 +4590,7 @@
       const jj = j => `${['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'][j.wd]} ${String(j.jour).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
       const auBul = ({ j, b }) => j.repos ? '<span class="mu">repos</span>' : j.code !== 'P' ? `<span class="statut">${h(C.libellePointage(j.code).toLowerCase())}</span>` : !b ? '<span class="statut alerte">aucun badge</span>'
         : [b.auDela ? `<span class="statut attire">+ ${hDit(b.auDela)}</span>` : '', b.retard ? `<span class="statut">retard ${b.retard} min, ${auTempsLe(e, y, m) && auTempsLe(e, y, m).payeAu === 'heure' ? 'pas payé' : st.retenirRetards ? 'retenu' : 'non retenu'}</span>` : '', b.sortieMain ? '<span class="mu">sortie posée à la main</span>' : ''].filter(Boolean).join(' ') || '<span class="mu">normal</span>';
-      return `<section class="pa-carte" id="pt-sem"><div class="pa-carte-t"><b>${h(e.name)} · semaine du ${J[0].jour} au ${J[J.length - 1].jour} ${h(MONTHS_LONG[m - 1])}</b><span class="mu">${q && q.debut ? `planning : ${h(q.debut)} – ${h(q.fin)}, ${h(joursDitCourt(q.jours))}` : 'lue sur ses badges'}</span>
+      return `<section class="pa-carte" id="pt-sem"><div class="pa-carte-t"><b>${h(e.name)} · semaine du ${J[0].jour} au ${J[J.length - 1].jour} ${h(MONTHS_LONG[m - 1])}</b><span class="mu">${auPlanning ? 'planning : ses horaires de « La semaine »' : q && q.debut ? `planning : ${h(q.debut)} – ${h(q.fin)}, ${h(joursDitCourt(q.jours))}` : 'lue sur ses badges'}</span>
           <span class="pt-sem-nav"><button type="button" class="pt-nav-b" data-sem="${Math.max(1, lundi - 7)}" ${lundi > 1 ? '' : 'disabled'} aria-label="La semaine d'avant">${ICONE_CHEVRON}</button><button type="button" class="pt-nav-b pt-nav-s" data-sem="${lundi + 7}" ${lundi + 7 <= p.jours.length ? '' : 'disabled'} aria-label="La semaine d'après">${ICONE_CHEVRON}</button></span></div>
         <div class="pt-sem-c"><table class="mini pt-sem-t"><thead><tr><th>Jour</th><th>Arrivée</th><th>Départ</th><th class="r">Travaillé</th><th>Au bulletin</th></tr></thead><tbody>
           ${L.map(x => `<tr><td>${jj(x.j)}</td><td class="mono">${x.b ? h(x.b.arrivee) : '—'}</td><td class="mono">${x.b && x.b.depart ? h(x.b.depart) : '—'}</td><td class="r">${x.b ? hDit(x.b.travaille) : x.j.repos ? 'repos' : '—'}${x.b && x.b.plages.length > 1 ? `<small class="mu ptj-coupe">${badgesDits(x.b)}</small>` : ''}</td><td>${auBul(x)}</td></tr>`).join('')}
@@ -4569,15 +4625,17 @@
     const FERIES_FIXES = [['01-01', 'Jour de l\'an'], ['03-20', 'Fête de l\'Indépendance'], ['04-09', 'Journée des Martyrs'], ['05-01', 'Fête du Travail'],
       ['07-25', 'Fête de la République'], ['08-13', 'Fête de la Femme'], ['10-15', 'Fête de l\'Évacuation'], ['12-17', 'Fête de la Révolution']];
     function ptEquipesHtml(st) {
-      const Q = st.equipes || [], an = Number(s.ptY) || Number(C.today().slice(0, 4));
-      const membres = q => data.employees.filter(e => e.active !== false && e.equipeId === q.id && !(e.endDate && e.endDate < C.today()));
+      const Q = C.equipesDe(st), an = Number(s.ptY) || Number(C.today().slice(0, 4)), eqAuj = e => (C.equipeDe(st, e, C.today()) || {}).id;
+      const membres = q => data.employees.filter(e => e.active !== false && eqAuj(e) === q.id && !(e.endDate && e.endDate < C.today()));
       const av = e => `<span class="pa-av" style="--c:${h(C.couleurDe(e.name || ''))}" title="${h(e.name)}" aria-label="${h(e.name)}">${h(C.initialesDe(e.name || ''))}</span>`;
-      const sansEq = data.employees.filter(e => e.active !== false && !(e.endDate && e.endDate < C.today()) && !Q.some(q => q.id === e.equipeId));
+      const sansEq = data.employees.filter(e => e.active !== false && !(e.endDate && e.endDate < C.today()) && !Q.some(q => q.id === eqAuj(e)));
+      // (1.390.457) Ses heures d'avant, quand elles ont changé : les jours d'avant les gardent.
+      const avantDit = q => { const v = (q.avant || []).slice(-1)[0]; return v ? `<small class="muted" style="display:block">jusqu'au ${jjmm(v.jusqua)} : ${v.debut && v.fin ? `${h(v.debut)} – ${h(v.fin)}` : h(joursDitCourt(v.jours))}</small>` : ''; };
       const F = (st.feries || []).filter(f => f && String(f.date).startsWith(String(an))).sort((x, y) => x.date.localeCompare(y.date));
       const manquent = FERIES_FIXES.filter(([md]) => !F.some(f => f.date === `${an}-${md}`)).length;
       return `<section class="pa-carte" id="pt-eq"><div class="pa-carte-t"><b>Les horaires d'équipe</b><span class="mu">ils servent à compter les jours de repos, les heures sup et les retards</span><button type="button" class="btn btn-sm" id="pt-eq-add">${lfIc('croix', 14, 2.4)} Une équipe…</button></div>
           ${Q.length ? `<table class="list compact pa-liste pt-eq-t"><thead><tr><th>Équipe</th><th>Horaires</th><th>Jours</th><th>Qui</th><th>Elle pointe</th><th></th></tr></thead><tbody>
-            ${Q.map(q => `<tr data-eq="${h(q.id)}"><td><b>${h(q.nom || 'Équipe')}</b>${Number(q.minimum) > 0 ? `<small class="muted" style="display:block">tient à ${Number(q.minimum)} au moins</small>` : ''}</td><td class="mono">${q.debut && q.fin ? `${h(q.debut)} – ${h(q.fin)}` : '<span class="muted">—</span>'}</td><td>${h(joursDit(q.jours))}</td><td><span class="pt-eq-qui">${membres(q).map(av).join('') || '<span class="muted">personne</span>'}</span></td><td>${q.pointe === 'pointeuse' ? 'la pointeuse' : 'à la main'}</td><td class="r"><button type="button" class="btn btn-sm" data-eq-mod="${h(q.id)}">Modifier</button></td></tr>`).join('')}
+            ${Q.map(q => `<tr data-eq="${h(q.id)}"><td><b>${h(q.nom || 'Équipe')}</b>${Number(q.minimum) > 0 ? `<small class="muted" style="display:block">tient à ${Number(q.minimum)} au moins</small>` : ''}</td><td class="mono">${q.debut && q.fin ? `${h(q.debut)} – ${h(q.fin)}` : '<span class="muted">—</span>'}${q.debut && q.fin && Number(q.pause) > 0 ? `<small class="muted" style="display:block">pause ${hDit(Number(q.pause))}</small>` : ''}${avantDit(q)}</td><td>${q.auPlanning ? 'posés chaque semaine' : h(joursDit(q.jours))}</td><td><span class="pt-eq-qui">${membres(q).map(av).join('') || '<span class="muted">personne</span>'}</span></td><td>${q.pointe === 'pointeuse' ? 'la pointeuse' : 'à la main'}</td><td class="r"><button type="button" class="btn btn-sm" data-eq-mod="${h(q.id)}">Modifier</button></td></tr>`).join('')}
           </tbody></table>${sansEq.length ? `<p class="small muted pa-note">Sans équipe, les horaires de l'entreprise : ${sansEq.map(e => h(e.name)).join(', ')}.</p>` : ''}`
           : `<div class="empty pt-eq-vide"><b>Une seule équipe pour l'instant</b><span>Tout le monde suit les horaires de l'entreprise, ci-dessus. Le fournil la nuit, la boutique le matin ? Crée une équipe par horaire : chacun y trouve ses jours de repos, et ses heures sup et ses retards se comptent sur son planning.</span></div>`}
         </section>
@@ -4591,10 +4649,9 @@
     }
     function lierEquipes(redessin) {
       const reglages = () => (data.payrollSettings = data.payrollSettings || {});
-      const instant = () => ({ ps: deepCopy(data.payrollSettings || {}), eq: data.employees.map(e => [e.id, e.equipeId]) });
-      const remettre = av => { data.payrollSettings = av.ps; av.eq.forEach(([id, q]) => { const e = employeeById(id); if (e) { if (q) e.equipeId = q; else delete e.equipeId; } }); save(true); redessin(); };
+      const instant = instantEquipes, remettre = av => { remettreEquipes(av); save(true); redessin(); };
       if ($('#pt-eq-add')) $('#pt-eq-add').onclick = () => equipeFenetre(null, redessin);
-      $$('[data-eq-mod]').forEach(b => b.onclick = () => equipeFenetre((C.payrollSettings(data).equipes || []).find(q => q.id === b.dataset.eqMod), redessin));
+      $$('[data-eq-mod]').forEach(b => b.onclick = () => equipeFenetre(C.equipesDe(C.payrollSettings(data)).find(q => q.id === b.dataset.eqMod), redessin));
       const an = Number(s.ptY) || Number(C.today().slice(0, 4));
       if ($('#pt-fer-fixes')) $('#pt-fer-fixes').onclick = () => {
         const av = instant(), L = (reglages().feries || []).slice();
@@ -4623,49 +4680,75 @@
     function equipeFenetre(q0, redessin) {
       const q = q0 || { id: C.uid(), nom: '', debut: '', fin: '', jours: [1, 2, 3, 4, 5, 6], pointe: 'main', minimum: 0 };
       const emps = data.employees.filter(e => e.active !== false && !(e.endDate && e.endDate < C.today())).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr'));
-      const Q = C.payrollSettings(data).equipes || [];
+      const Q = C.equipesDe(C.payrollSettings(data)), auj = C.today(), eqAuj = e => C.equipeDe(C.payrollSettings(data), e, auj);
+      // Qui en est, et depuis (ou jusqu'à) quand s'il en change.
+      const quandDit = e => { const la = eqAuj(e), L = (e.equipesDatees || []).slice(-1)[0], suite = L && L.des > auj ? L : null;
+        return e.equipeId === q.id ? (suite ? `à partir du ${jjmm(suite.des)}` : '') : la && la.id === q.id && suite ? `jusqu'au ${jjmm(C.addDays(suite.des, -1))}` : la && la.id !== q.id && !la.retiree ? `aujourd'hui : ${la.nom}` : ''; };
       modal(`<h2>${q0 ? `L'équipe ${h(q.nom)}` : 'Une équipe'}</h2>
         <p class="sous-f">ses horaires font le pointage par défaut de ceux qui en sont : leurs jours de repos, leurs heures sup, leurs retards</p>
         <form id="eq" class="grid-2">
           <label class="field span-2 obligatoire">${lbl('Son nom', 'pay.equipeNom')}<input type="text" name="nom" maxlength="60" value="${h(q.nom || '')}" placeholder="Le fournil, la nuit"></label>
-          <label class="field">${lbl('Elle commence à')}<input type="text" name="debut" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="03:00" value="${h(q.debut || '')}"></label>
+          <div class="span-2 eq-hr"><label class="field">${lbl('Elle commence à')}<input type="text" name="debut" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="03:00" value="${h(q.debut || '')}"></label>
           <label class="field">${lbl('Elle finit à')}<input type="text" name="fin" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="11:00" value="${h(q.fin || '')}"></label>
+          <label class="field">${lbl('Pause pas comptée', 'pay.pause')}<select name="pause">${q.pause == null ? '<option value="" selected>à dire</option>' : ''}${[...new Set([0, 15, 30, 45, 60, 90, 120, Number(q.pause) || 0])].sort((x, y) => x - y).map(n => `<option value="${n}"${q.pause != null && n === Number(q.pause) ? ' selected' : ''}>${n ? hDit(n) : 'aucune'}</option>`).join('')}</select></label></div>
           <fieldset class="span-2 pt-h-jours"><legend>Ses jours de travail <span class="muted small">(les autres sont ses jours de repos)</span></legend>
-            <div class="pt-h-js">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" class="pt-h-j" data-eqj="${i}" aria-pressed="${(q.jours || []).includes(i)}">${JOURS_SEM[i].charAt(0).toUpperCase() + JOURS_SEM[i].slice(1)}</button>`).join('')}</div></fieldset>
+            <div class="pt-h-js">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" class="pt-h-j" data-eqj="${i}" aria-pressed="${(q.jours || []).includes(i)}">${JOURS_SEM[i].charAt(0).toUpperCase() + JOURS_SEM[i].slice(1)}</button>`).join('')}</div>
+            <label class="pt-h-case eq-plan"><input type="checkbox" name="auPlanning" ${q.auPlanning ? 'checked' : ''}><span><b>Ses jours changent chaque semaine</b><small class="muted">on les pose dans « La semaine » : rien ne se compte d'avance, un jour où rien n'est posé est un repos</small></span></label></fieldset>
+          <p class="span-2 small muted eq-dit" id="eq-dit" role="status" aria-live="polite"></p>
+          ${/* (1.390.457) Un changement vaut à partir d'un jour : les jours d'avant gardent leurs heures, leurs retards et leurs nuits. */''}
+          <div class="span-2 eq-des" id="eq-des">${dateFieldHtml(lbl('Ce que tu changes vaut à partir du', 'pay.equipeDes'), 'des', auj, {})}<label class="check"><input type="checkbox" name="toujours" ${C.pointageAServi(data) ? '' : 'checked'}> depuis toujours : je règle encore, ou je corrige une erreur</label></div>
           <div class="span-2 pa-choix eq-pointe"><label class="pa-choix-l"><input type="radio" name="pointe" value="main" ${q.pointe !== 'pointeuse' ? 'checked' : ''}> <span><b>À la main</b><small>présent par défaut, tu notes ce qui change</small></span></label><label class="pa-choix-l"><input type="radio" name="pointe" value="pointeuse" ${q.pointe === 'pointeuse' ? 'checked' : ''}> <span><b>À la pointeuse</b><small>ses badges s'importent, par n° de badge</small></span></label></div>
           <label class="field">${lbl('Elle tient à', 'pay.equipeMin')}<input type="number" class="num" name="minimum" min="0" max="50" step="1" value="${Number(q.minimum) > 0 ? Number(q.minimum) : ''}" placeholder="—"></label><span></span>
-          <fieldset class="span-2 eq-qui"><legend>Qui en est</legend>${emps.map(e => { const autre = e.equipeId && e.equipeId !== q.id ? Q.find(x => x.id === e.equipeId) : null; return `<label class="check"><input type="checkbox" name="m_${h(e.id)}" ${e.equipeId === q.id ? 'checked' : ''}> ${h(e.name)}${autre ? ` <small class="muted">(aujourd'hui : ${h(autre.nom)})</small>` : ''}</label>`; }).join('') || '<span class="muted small">Aucun salarié en poste.</span>'}</fieldset>
+          <fieldset class="span-2 eq-qui"><legend>Qui en est</legend>${emps.map(e => { const note = quandDit(e); return `<label class="check"><input type="checkbox" name="m_${h(e.id)}" ${e.equipeId === q.id ? 'checked' : ''}> ${h(e.name)}${note ? ` <small class="muted">(${h(note)})</small>` : ''}</label>`; }).join('') || '<span class="muted small">Aucun salarié en poste.</span>'}</fieldset>
         </form>
-        <p class="small muted" id="eq-dit" role="status" aria-live="polite"></p>
         <div class="modal-actions">${q0 ? '<button type="button" class="btn btn-danger" id="eq-del" style="margin-inline-end:auto">Supprimer l\'équipe</button>' : ''}<button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="eq-ok">${lfIc('coche', 15, 2.4)} Enregistrer l'équipe</button></div>`, (root, fermer) => {
         const jours = () => $$('[data-eqj]', root).filter(b => b.getAttribute('aria-pressed') === 'true').map(b => Number(b.dataset.eqj));
+        const hh = x => { const m = /^(\d{1,2})[:h.]?(\d{2})$/.exec(String(x || '').trim()); return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; };
+        const memeListe = (A, B) => A.length === B.length && A.every(x => B.includes(x));
         const dire = () => {
           const v = formValues($('#eq', root)), J = jours();
-          const dur = /^\d{1,2}:\d{2}$/.test(v.debut || '') && /^\d{1,2}:\d{2}$/.test(v.fin || '') ? (() => { const [a1, a2] = v.debut.split(':').map(Number), [b1, b2] = v.fin.split(':').map(Number); let m = (b1 * 60 + b2) - (a1 * 60 + a2); if (m <= 0) m += 1440; return m; })() : 0;
-          $('#eq-dit', root).textContent = !J.length ? 'Choisis au moins un jour de travail.' : `${joursDit(J)}${dur ? ` · ${Math.floor(dur / 60)} h${dur % 60 ? ` ${String(dur % 60).padStart(2, '0')}` : ''} par jour, ${Math.round(dur * J.length / 6) / 10} h par semaine` : ''} ; repos : ${[0, 1, 2, 3, 4, 5, 6].filter(i => !J.includes(i)).map(i => JOURS_SEM[i]).join(', ') || 'aucun'}.`;
+          const dur = /^\d{1,2}:\d{2}$/.test(v.debut || '') && /^\d{1,2}:\d{2}$/.test(v.fin || '') ? (() => { const [a1, a2] = v.debut.split(':').map(Number), [b1, b2] = v.fin.split(':').map(Number); let m = (b1 * 60 + b2) - (a1 * 60 + a2); if (m <= 0) m += 1440; return Math.max(0, m - (Number(v.pause) || 0)); })() : 0;
+          // La pause pas encore dite : à l'heure, on ne paie pas un déjeuner sans le savoir.
+          const ph = v.pause === '' && dur ? emps.find(e => v[`m_${e.id}`] && e.payeAu === 'heure' && C.heuresDUnJour(C.payrollSettings(data), e) * 60 < dur) : null, sansPause = ph ? ` Dis sa pause : tant qu'elle manque, une journée payée à l'heure compte ${pct(C.heuresDUnJour(C.payrollSettings(data), ph))} h au plus.` : '';
+          // Ce que devient un jour passé se lit avant d'enregistrer ; « depuis toujours » n'a pas de premier jour.
+          const bouge = !memeListe(J, q.jours || []) || !!v.auPlanning !== !!q.auPlanning || hh(v.debut) !== (q.debut || '') || hh(v.fin) !== (q.fin || '') || v.pause !== (q.pause == null ? '' : String(q.pause));
+          $('#eq-des', root).classList.toggle('en-attente', !!q0 && !bouge && !emps.some(e => !!v[`m_${e.id}`] !== (e.equipeId === q.id)));
+          $('#eq-des .datefield', root).classList.toggle('en-attente', !!v.toujours);
+          $('#eq .pt-h-js', root).classList.toggle('en-attente', !!v.auPlanning);
+          const avantLe = q0 && !v.toujours && v.des && bouge ? ` Les jours d'avant le ${C.fmtDate(v.des)} gardent leurs horaires.` : '';
+          $('#eq-dit', root).textContent = !J.length ? 'Choisis au moins un jour de travail.' : v.auPlanning ? `Ses jours se posent dans « La semaine ». Ceux d'ici ne servent plus qu'à compter un congé pris sur une semaine pas encore remplie.${avantLe}` : `${joursDit(J)}${dur ? ` · ${Math.floor(dur / 60)} h${dur % 60 ? ` ${String(dur % 60).padStart(2, '0')}` : ''} par jour, ${Math.round(dur * J.length / 6) / 10} h par semaine` : ''} ; repos : ${[0, 1, 2, 3, 4, 5, 6].filter(i => !J.includes(i)).map(i => JOURS_SEM[i]).join(', ') || 'aucun'}.${sansPause}${avantLe}`;
         };
         $$('[data-eqj]', root).forEach(b => b.onclick = () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); dire(); });
         $('#eq', root).oninput = $('#eq', root).onchange = dire; dire();
-        const av = { ps: deepCopy(data.payrollSettings || {}), eq: data.employees.map(e => [e.id, e.equipeId]) };
-        const remettre = () => { data.payrollSettings = av.ps; av.eq.forEach(([id, x]) => { const e = employeeById(id); if (e) { if (x) e.equipeId = x; else delete e.equipeId; } }); save(true); redessin(); };
+        const av = instantEquipes(), remettre = () => { remettreEquipes(av); save(true); redessin(); };
+        // (1.390.457) Le jour à partir duquel vaut ce qu'on change ; vide, depuis toujours ; `null`, il manque ou son mois est déjà validé.
+        const desDit = () => {
+          const v = formValues($('#eq', root)); if (v.toujours) return '';
+          const pb = !v.des ? 'Dis à partir de quel jour ça vaut.' : dateFigee(v.des); if (!pb) return v.des;
+          toast(pb, true); const c = $('#eq-des .d-txt', root); if (c) { c.focus(); c.select(); }
+          return null;
+        };
         if ($('#eq-del', root)) $('#eq-del', root).onclick = () => {
-          data.payrollSettings = data.payrollSettings || {};
-          data.payrollSettings.equipes = (data.payrollSettings.equipes || []).filter(x => x.id !== q.id);
-          data.employees.forEach(e => { if (e.equipeId === q.id) delete e.equipeId; });
-          save(true); fermer(); redessin(); toastUndo(`L'équipe ${q.nom} est supprimée : les siens suivent les horaires de l'entreprise`, remettre);
+          const des = desDit(); if (des === null) return;
+          C.retirerEquipe(data, q.id, des);
+          save(true); fermer(); redessin(); toastUndo(`L'équipe ${q.nom} est supprimée : ${des ? `à partir du ${jjmm(des)}, ` : ''}les siens suivent les horaires de l'entreprise`, remettre);
         };
         $('#eq-ok', root).onclick = () => {
           const v = formValues($('#eq', root)), J = jours(), nom = String(v.nom || '').trim();
           if (!nom) { toast('Le nom de l\'équipe manque.', true); $('#eq [name=nom]', root).focus(); return; }
           if (!J.length) { toast('Choisis au moins un jour de travail.', true); return; }
-          const hh = x => { const m = /^(\d{1,2})[:h.]?(\d{2})$/.exec(String(x || '').trim()); return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : null; };
           for (const k of ['debut', 'fin']) { if (v[k] && !hh(v[k])) { toast('Une heure s\'écrit comme 03:00 ou 14:30.', true); $(`#eq [name=${k}]`, root).focus(); return; } v[k] = v[k] ? hh(v[k]) : ''; }
           if ((v.debut && !v.fin) || (!v.debut && v.fin)) { toast('Les horaires vont par deux : le début et la fin.', true); $(`#eq [name=${v.debut ? 'fin' : 'debut'}]`, root).focus(); return; }
-          const nv = { id: q.id, nom: nom.slice(0, 60), debut: v.debut || '', fin: v.fin || '', jours: J, pointe: v.pointe === 'pointeuse' ? 'pointeuse' : 'main', minimum: Math.max(0, Math.round(Number(v.minimum) || 0)) };
+          const des = desDit(); if (des === null) return;
+          const neuf = { ...(q0 || {}), id: q.id, nom: nom.slice(0, 60), debut: v.debut || '', fin: v.fin || '', jours: memeListe(J, q.jours || []) ? q.jours : J, auPlanning: !!v.auPlanning, pointe: v.pointe === 'pointeuse' ? 'pointeuse' : 'main', minimum: Math.max(0, Math.round(Number(v.minimum) || 0)) };
+          if (!neuf.auPlanning && !(q0 && q0.auPlanning !== undefined)) delete neuf.auPlanning;
+          if (v.pause !== '') neuf.pause = Number(v.pause);
+          const CHAMPS = ['debut', 'fin', 'pause', 'jours', 'auPlanning'], change = !q0 || CHAMPS.some(k => JSON.stringify(neuf[k] ?? '') !== JSON.stringify(q0[k] ?? '') && !(k === 'auPlanning' && !neuf[k] && !q0[k]));
+          const nv = !change ? neuf : C.dater(q0, neuf, des, CHAMPS);
           data.payrollSettings = data.payrollSettings || {};
           const L = (data.payrollSettings.equipes || []).filter(x => x.id !== q.id); L.push(nv);
           data.payrollSettings.equipes = q0 ? (data.payrollSettings.equipes || []).map(x => x.id === q.id ? nv : x) : L;
-          emps.forEach(e => { const x = employeeById(e.id); if (!x) return; if (v[`m_${e.id}`]) x.equipeId = q.id; else if (x.equipeId === q.id) delete x.equipeId; });
+          emps.forEach(e => { const x = employeeById(e.id), y = !!v[`m_${e.id}`]; if (x && y !== (x.equipeId === q.id)) C.changerEquipe(x, y ? q.id : '', des); });
           save(true); fermer(); redessin();
           const n = data.employees.filter(e => e.equipeId === q.id).length;
           toastUndo(`${nom} : ${n ? pl(n, 'salarié') : 'personne encore'}${nv.debut ? `, ${nv.debut} – ${nv.fin}` : ''}`, remettre);
@@ -4682,7 +4765,11 @@
           <form id="pt-h" class="pt-h">
             <fieldset class="pt-h-jours"><legend>Les jours de travail <span class="muted small">(les autres sont des jours de repos)</span></legend>
               <div class="pt-h-js">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" class="pt-h-j" data-jour="${i}" aria-pressed="${!off.includes(i)}">${JOURS_SEM[i].charAt(0).toUpperCase() + JOURS_SEM[i].slice(1)}</button>`).join('')}</div>
-              <p class="small muted" id="pt-h-dit"></p></fieldset>
+              <p class="small muted" id="pt-h-dit"></p>
+              ${/* (1.390.457) Ceux qui n'ont pas d'équipe : leurs jours se posent dans « La semaine », ou suivent ceux-ci. Changés après
+                   coup, ils valent à partir d'un jour ; une absence du 5 ne redevient pas un repos parce qu'on ferme le samedi en janvier. */''}
+              <label class="pt-h-case eq-plan"><input type="checkbox" name="auPlanning" ${st.auPlanning ? 'checked' : ''}><span><b>Les jours changent chaque semaine</b><small class="muted">pour ceux qui n'ont pas d'équipe : on pose leurs jours dans « La semaine », rien ne se compte d'avance</small></span></label>
+              <div class="eq-des" id="pt-h-des"${C.pointageAServi(data) ? '' : ' hidden'}>${dateFieldHtml(lbl('Si tu changes ces jours, à partir du', 'pay.equipeDes'), 'joursDes', C.today(), {})}<label class="check"><input type="checkbox" name="joursToujours" ${C.pointageAServi(data) ? '' : 'checked'}> depuis toujours : je corrige une erreur</label></div></fieldset>
             <div class="pt-h-g pt-h-g3">
               ${champ('workedDays', 'Un mois complet', 'le salaire d\'un mois entier, sans absence', 'jours payés', 'min="1" max="31" step="0.5"')}
               ${champ('heuresMois', 'Heures d\'un mois complet', 'le prix d\'une heure sup se calcule sur elles', 'h', 'min="1" max="400" step="0.01"')}
@@ -4705,32 +4792,36 @@
       const f = $('#pt-h');
       const lire = () => {
         const v = formValues(f), jours = $$('#pt-h [data-jour]').filter(b => b.getAttribute('aria-pressed') === 'true').map(b => Number(b.dataset.jour));
-        const out = { offDays: [0, 1, 2, 3, 4, 5, 6].filter(i => !jours.includes(i)) };
+        const out = { offDays: [0, 1, 2, 3, 4, 5, 6].filter(i => !jours.includes(i)), auPlanning: !!v.auPlanning };
         ['workedDays', 'heuresMois', 'retardMinimum', 'hsArrondi', 'hsMaj1', 'hsMaj2', 'hsMaj3', 'nuitMajoration'].forEach(k => { out[k] = String(v[k] || '').trim() === '' ? 0 : Number(v[k]); });
         out.retenirRetards = !!($('#pt-h [name=retenirRetards]') || {}).checked;
         if ($('#pt-h-mal')) out.maladieAuTemps = $('#pt-h [name=maladieAuTemps]').checked;
         ['nuitDebut', 'nuitFin'].forEach(k => { out[k] = String(v[k] || '').trim(); });
-        return { out, jours };
+        return { out, jours, des: v.joursToujours ? '' : String(v.joursDes || ''), toujours: !!v.joursToujours };
       };
+      const joursChanges = o => !egal([o.offDays, o.auPlanning], [initial.offDays, initial.auPlanning]);
       const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const initial = lire().out;
       const majDit = () => {
-        const { out, jours } = lire(), change = !egal(out, initial);
+        const { out, jours, des, toujours } = lire(), change = !egal(out, initial);
         const bad = $$('#pt-h input').find(x => !x.checkValidity()) || (!(out.workedDays > 0) && $('#pt-h [name=workedDays]'));
+        $('#pt-h-des').classList.toggle('en-attente', !joursChanges(out)); $('#pt-h-des .datefield').classList.toggle('en-attente', toujours);
+        const pbDes = !joursChanges(out) || toujours ? '' : !des ? 'Dis à partir de quel jour valent ces jours de travail.' : dateFigee(des);
         $('#pt-h-dit').textContent = !jours.length ? 'Choisis au moins un jour de travail.'
-          : `${pl(jours.length, 'jour')} de travail par semaine ; repos : ${out.offDays.map(i => JOURS_SEM[i]).join(', ') || 'aucun'}.`;
-        $('#pt-h-ok').disabled = !change || !jours.length || !!bad;
+          : `${pl(jours.length, 'jour')} de travail par semaine ; repos : ${out.offDays.map(i => JOURS_SEM[i]).join(', ') || 'aucun'}.${joursChanges(out) && des && !toujours && !pbDes ? ` Les jours d'avant le ${C.fmtDate(des)} ne changent pas.` : ''}`;
+        $('#pt-h-ok').disabled = !change || !jours.length || !!bad || !!pbDes;
         $('#pt-h-annuler').disabled = !change;
         $('#pt-h-etat').textContent = bad ? (bad.name === 'workedDays' && !(out.workedDays > 0) ? 'Un mois complet compte au moins un jour.' : `${bad.dataset.t} : ${bad.validationMessage}`)
-          : change ? 'Pas encore enregistré. Les bulletins déjà établis ne changeront pas.' : 'Les bulletins déjà établis ne changent pas ; ceux établis ensuite suivent ces horaires.';
-        $('#pt-h-etat').classList.toggle('pt-h-mal', !!bad);
+          : pbDes || (change ? 'Pas encore enregistré. Les bulletins déjà établis ne changeront pas.' : 'Les bulletins déjà établis ne changent pas ; ceux établis ensuite suivent ces horaires.');
+        $('#pt-h-etat').classList.toggle('pt-h-mal', !!bad || !!pbDes);
         if (change) reportDirty();
       };
-      const garde = { dirty: () => !egal(lire().out, initial), what: 'les horaires', save: () => { enregistrer(); return true; } };
+      const garde = { dirty: () => !egal(lire().out, initial), what: 'les horaires', save: () => { if ($('#pt-h-ok').disabled) { toast($('#pt-h-etat').textContent, true); return false; } enregistrer(); return true; } };
       setGuard(garde);
       const enregistrer = () => {
-        const { out } = lire(), avant = data.payrollSettings ? JSON.parse(JSON.stringify(data.payrollSettings)) : undefined;
-        data.payrollSettings = { ...(data.payrollSettings || {}), ...out };
+        const { out, des } = lire(), avant = data.payrollSettings ? JSON.parse(JSON.stringify(data.payrollSettings)) : undefined, { offDays, auPlanning, ...autres } = out;
+        data.payrollSettings = { ...(data.payrollSettings || {}), ...autres };
+        if (joursChanges(out) || !Array.isArray(data.payrollSettings.offDays)) C.poserJoursEntreprise(data, { offDays, auPlanning }, joursChanges(out) ? des : '');
         save(true); clearGuard(garde);
         return avant;
       };
@@ -5138,7 +5229,7 @@
       return `<section class="pa-carte" id="p-compteurs"><div class="pa-carte-t"><b>Les congés ${info('hr.balance')}</b><span class="mu">au ${C.fmtDate(auj)} · ${pct(dj)} ${dj > 1 ? 'jours ouvrables' : 'jour ouvrable'} par an, acquis chaque mois (À VÉRIFIER\u2060 : ta convention collective) · le droit se règle dans les Réglages</span></div>
         ${emps.length ? `<div class="scroll-x"><table class="list compact pa-liste"><thead><tr><th>Salarié</th><th class="r">Acquis en ${y}</th><th class="r">Pris</th><th class="r">Reste</th><th class="r">Sans solde</th></tr></thead>
           <tbody>${cptPage.rows.map(e => lig(B.find(x => x.e.id === e.id))).join('')}</tbody>
-          <tfoot><tr class="total-row"><td><b>${pct(tot('remaining'))} jour${sPl(tot('remaining'))} restant${sPl(tot('remaining'))}</b><small>à prendre, ou à payer au départ</small></td><td class="r nw"><b>${jj(tot('acquired'))}</b></td><td class="r nw"><b>${jj(tot('taken'))}</b></td><td class="r nw"><b>${jj(tot('remaining'))}</b></td><td></td></tr></tfoot></table></div>${pagerBar(cptPage.pg, { noun: 'salarié' })}`
+          <tfoot><tr class="total-row"><td><b>${pct(tot('remaining'))} jour${sPl(tot('remaining'))} restant${sPl(tot('remaining'))}</b><small>à prendre, ou à payer au départ</small></td><td class="r nw"><b>${jj(tot('acquired'))}</b></td><td class="r nw"><b>${jj(tot('taken'))}</b></td><td class="r nw"><b>${jj(tot('remaining'))}</b></td><td></td></tr></tfoot></table></div>${B.some(x => x.b.pointes.conges || x.b.pointes.maladie || x.b.pointes.sansSolde) ? '<p class="small muted pa-note" id="p-cpt-pointes">Les jours notés « Congé », « Malade » ou « Absent » dans « La journée » et « La semaine » comptent ici avec les absences saisies.</p>' : ''}${pagerBar(cptPage.pg, { noun: 'salarié' })}`
           : '<div class="empty">Aucun salarié en poste.</div>'}</section>`;
     }
     // (1.256.0) Ce que chaque sorte d'absence fait au bulletin (la maquette, « Un arrêt maladie ») : la règle de SkanFact, et ce
@@ -6002,6 +6093,7 @@
       if (s.tab === 'registre') return drawRegister();
       if (s.tab === 'baremes') return drawRates();
       if (s.tab === 'pt-jour') return drawAujourdhui();
+      if (s.tab === 'pt-semaine') return drawSemaine();
       if (s.tab === 'payer') return drawPayer();
       if (s.tab === 'pointage') return drawPointage();
       if (s.tab === 'pt-salarie') return drawPtSalarie();
@@ -6131,11 +6223,13 @@
     const docsFaits = (e.documentsFaits || []).slice().reverse();
     const pjArrets = (data.leaves || []).filter(l => l.employeeId === e.id).flatMap(l => (l.attachments || []).map(a => ({ a, l })));
     // (1.253.0) Les jours « absent » posés à la main au pointage de l'année (un congé saisi se lit déjà dans le tableau).
-    const pointesAn = og !== 'conges' ? [] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].flatMap(mm => C.pointageEnregistre(data, e.id, Number(year), mm)
-      ? C.pointageDuMois(data, e, Number(year), mm).jours.filter(j => j.code === 'A' && j.source === 'pointe').map(j => `${year}-${String(mm).padStart(2, '0')}-${String(j.jour).padStart(2, '0')}`) : []);
+    const pointesDe = c => (og !== 'conges' ? [] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].flatMap(mm => C.pointageEnregistre(data, e.id, Number(year), mm)
+      ? C.pointageDuMois(data, e, Number(year), mm).jours.filter(j => j.code === c && j.source === 'pointe' && !j.repos && !lvs.some(l => l.retenu && l.from <= j.iso && j.iso <= l.to)).map(j => `${year}-${String(mm).padStart(2, '0')}-${String(j.jour).padStart(2, '0')}`) : [])), pointesAn = pointesDe('A'), pointesC = pointesDe('C');
+    // (1.390.457) Un congé noté dans « La journée » se retire de son solde : la fiche dit lesquels, « Pris » les compte.
+    const datesP = L => `${h(L.slice(0, 6).map(d => C.fmtDate(d).slice(0, 5)).join(', '))}${L.length > 6 ? '…' : ''}`;
     const corps = og === 'conges' ? `<div class="pa-kv"><span>Acquis en ${h(year)}</span><b>${pct(b.acquired)} jour${sPl(b.acquired)}</b><span>Pris</span><b>${pct(b.taken)} jour${sPl(b.taken)}</b><span>Il lui reste</span><b class="${b.remaining < 0 ? 'warn-text' : ''}">${pct(b.remaining)} jour${sPl(b.remaining)}</b></div>
         ${lvs.length ? (P => `<table class="list compact pa-liste"><thead><tr><th>Nature</th><th>Du</th><th>Au</th><th class="r">Jours</th><th>Effet</th></tr></thead><tbody>${P.rows.map(l => `<tr class="clickable" data-lv="${h(l.id)}"><td>${h(l.kindLabel)}${(l.attachments || []).length ? ` <span class="small muted" title="${h(l.attachments.map(a => a.name).join(', '))}">· ${lfIc('piece', 12)} ${pl(l.attachments.length, 'fichier')}</span>` : l.kind === 'maladie' && !l.certificatLe ? ' <span class="statut attire">certificat ?</span>' : ''}</td><td class="nw">${C.fmtDate(l.from)}</td><td class="nw">${C.fmtDate(l.to)}</td><td class="r">${pct(l.days)}</td><td>${l.paid ? '<span class="ok-text">payée</span>' : effetNonPayee(l)}</td></tr>`).join('')}</tbody></table>${P.bar}`)(pag(lvs, 'absence'))
-          : `<div class="empty">Aucun congé ni absence ${pointesAn.length ? 'saisi' : ''} en ${h(year)}.</div>`}${pointesAn.length ? `<p class="small muted" id="fs-pointes">Au pointage de ${h(year)} : ${pl(pointesAn.length, 'jour')} d'absence non payée (${h(pointesAn.slice(0, 6).map(d => C.fmtDate(d).slice(0, 5)).join(', '))}${pointesAn.length > 6 ? '…' : ''}) ; ${pointesAn.length > 1 ? 'ils se retirent du bulletin de leur mois' : 'il se retire du bulletin de son mois'}.</p>` : ''}<div class="pa-pied-o"><button type="button" class="btn btn-sm" id="add-lv">${lfIc('croix', 14, 2.4)} Un congé ou une absence</button></div>`
+          : `<div class="empty">Aucun congé ni absence ${pointesAn.length ? 'saisi' : ''} en ${h(year)}.</div>`}${pointesC.length ? `<p class="small muted" id="fs-pointes-c">Notés au pointage de ${h(year)}, pris sur ses jours : ${pl(pointesC.length, 'jour')} de congé (${datesP(pointesC)}).</p>` : ''}${pointesAn.length ? `<p class="small muted" id="fs-pointes">Au pointage de ${h(year)} : ${pl(pointesAn.length, 'jour')} d'absence non payée (${h(pointesAn.slice(0, 6).map(d => C.fmtDate(d).slice(0, 5)).join(', '))}${pointesAn.length > 6 ? '…' : ''}) ; ${pointesAn.length > 1 ? 'ils se retirent du bulletin de leur mois' : 'il se retire du bulletin de son mois'}.</p>` : ''}<div class="pa-pied-o"><button type="button" class="btn btn-sm" id="add-lv">${lfIc('croix', 14, 2.4)} Un congé ou une absence</button></div>`
       : og === 'avances' ? (avs.length ? `${ouvertes.length ? `<ul class="pa-av-l" id="fs-av-cours">${ouvertes.map(x => avanceLigneHtml(x, cur)).join('')}</ul>` : ''}${avs.some(x => x.done) ? `<table class="list compact pa-liste"><thead><tr><th>Soldée${avs.filter(x => x.done).length > 1 ? 's' : ''} · versée le</th><th class="r">Avancé</th><th class="r">Il reste</th></tr></thead><tbody>${avs.filter(x => x.done).map(x => `<tr class="clickable" data-av="${h(x.id)}"><td class="nw">${C.fmtDate(x.date)}</td><td class="r nw">${C.money(x.amount, cur)}</td><td class="r nw">${x.done ? '<span class="ok-text">soldée</span>' : `<b>${C.money(x.remaining, cur)}</b>`}</td></tr>`).join('')}</tbody></table>` : ''}${ouvertes.length ? `<p class="small muted pa-note">${C.money(C.round3(ouvertes.reduce((a2, x) => a2 + x.remaining, 0)), cur)} se retiennent d'eux-mêmes sur les prochains bulletins.</p>` : ''}`
           : '<div class="empty">Aucune avance ni aucun prêt. Une avance se retient toute seule, mois après mois, sur ses bulletins.</div>')
           + (szs.length ? `<h3 class="pa-h3">Saisies sur salaire</h3><table class="list compact pa-liste" id="fs-saisies"><thead><tr><th>Créancier</th><th class="r">Retenu</th><th class="r">À lui verser</th><th class="r">Reste</th></tr></thead><tbody>${szs.map(x => `<tr class="clickable" data-sz="${h(x.id)}"><td><b>${h(x.creancier || '')}</b><small class="muted"> ${C.money(x.monthly, cur)} par mois</small></td><td class="r nw">${C.money(x.retenu, cur)}</td><td class="r nw">${x.aVerser ? `<b class="warn-text">${C.money(x.aVerser, cur)}</b>` : '—'}</td><td class="r nw">${x.done ? '<span class="ok-text">soldée</span>' : C.money(x.reste, cur)}</td></tr>`).join('')}</tbody></table>` : '')
@@ -6186,7 +6280,9 @@
             ${dl('Poste', e.position ? h(e.position) : manque('à préciser'), e.categorie ? h(e.categorie) : '')}
             ${dl('Salaire de base', C.payeAuTemps(e) ? tauxDit(e, cur) : `${C.money(e.grossSalary, cur)} par mois`, (() => { const L = (e.salaires || []).slice().sort((a, b) => b.des.localeCompare(a.des)); return L.length ? `depuis ${h(MONTHS_LONG[Number(L[0].des.slice(5, 7)) - 1])} ${h(L[0].des.slice(0, 4))} (avant : ${h(prixDit(L[0].payeAuAvant, L[0].tauxAvant, L[0].avant, cur))})` : C.payeAuTemps(e) ? `un mois complet : ${h(C.money(e.grossSalary, cur))}` : ''; })())}
             ${dl('Temps de travail', e.weeklyHours ? `${String(e.weeklyHours).replace('.', ',')} h par semaine` : 'temps plein', e.weeklyHours && !C.payeAuTemps(e) ? 'temps partiel : le brut de la fiche est déjà celui de ces heures' : '')}
-            ${(() => { const q = C.equipeDe(C.payrollSettings(data), e); return q ? dl('Son équipe', h(q.nom), `${q.debut && q.fin ? `${h(q.debut)} – ${h(q.fin)}, ` : ''}${h(joursDitCourt(q.jours))}${e.badge ? ` · badge ${h(e.badge)}` : ''}`) : e.badge ? dl('Badge', h(e.badge), 'la pointeuse le reconnaît par ce numéro') : ''; })()}
+            ${(() => { const st = C.payrollSettings(data), q = C.equipeDe(st, e, auj), L = (e.equipesDatees || []).slice().sort((a, b) => a.des.localeCompare(b.des)), nomE = id => ((st.equipes || []).find(x => x.id === id) || {}).nom || 'sans équipe';
+              const suite = L.find(x => x.des > auj), der = L.filter(x => x.des <= auj).pop(), quand = suite ? ` · à partir du ${jjmmP(suite.des)} : ${h(nomE(suite.equipe))}` : der ? ` · depuis le ${jjmmP(der.des)} (avant : ${h(nomE(der.avant))})` : '';
+              return q || quand ? dl('Son équipe', h(q ? q.nom : 'Sans équipe'), `${!q ? 'les horaires de l\'entreprise' : `${q.debut && q.fin ? `${h(q.debut)} – ${h(q.fin)}, ` : ''}${q.auPlanning ? 'ses jours se posent dans « La semaine »' : h(joursDitCourt(q.jours))}`}${quand}${e.badge ? ` · badge ${h(e.badge)}` : ''}`) : e.badge ? dl('Badge', h(e.badge), 'la pointeuse le reconnaît par ce numéro') : ''; })()}
             ${e.trialEnd ? dl('Période d\'essai', e.trialEnd >= auj ? `jusqu'au ${C.fmtDate(e.trialEnd)}` : `finie le ${C.fmtDate(e.trialEnd)}`) : ''}
             ${(e.primes || []).length ? dl('Primes de chaque mois', e.primes.map(x => `${h(x.label)} ${C.money(x.amount, cur)}${x.parJour ? ' au jour' : ''}`).join(' · ')) : ''}
             ${dl('Net estimé', C.money(c.net, cur), (e.primes || []).length ? 'primes de la fiche comprises, hors retenues du mois' : 'hors primes et retenues du mois')}

@@ -2790,3 +2790,59 @@ loi de finances 2026, art. 87 ; loi de finances 2027 (loi n° 2026-22, JORT n° 
 - **Corrigé au passage** : enregistrer les barèmes de la paie, ou revenir aux valeurs livrées, effaçait les équipes, les jours fériés, la
   plage de nuit, la retenue des retards et les rubriques. Cette page n'écrit plus que ce qu'elle montre.
 - Tests : `tests/moteur/pointeuse-coupure-nuit-1390-456.test.ts`, `tests/web/pointeuse-ecran-1390-456.test.ts` ; preuves V102A à V102J.
+
+## La semaine : qui travaille quand (1.390.457 et 1.390.458)
+
+Skander, le 27/12/2026 : le pointage ne collait ni au bâtiment (des jours différents chaque semaine), ni à la restauration (midi et soir), ni
+aux équipes qui tournent. La maquette a été validée le 28/12/2026 (« Oui go ») après un essai sur son téléphone. Un onglet de plus,
+« Aujourd'hui › La semaine » ; rien n'est retiré.
+
+### Le calcul (`modules/personnel/moteur/compta-semaine.js`)
+
+- **Un horaire a un nom et des heures** (`payrollSettings.horaires`) : « Midi 11:00 – 15:00 », « Garde 8:00 – 8:00 » (24 heures), une coupure
+  (deux plages), une pause pas comptée, un minimum de personnes, une couleur. Une équipe (`equipes`) en est un aussi (`eq:<id>`).
+- **Ce que chacun doit faire un jour** (`prevuDuJour`), du plus précis au plus général : ce qui est posé ce jour-là (`timesheets[].prevu`), son
+  rythme (`employees[].rythmes`, relu en boucle : une semaine, trois semaines qui tournent, un jour de garde sur trois), l'horaire de son
+  équipe, les jours de l'entreprise. Tout ce qui lit une journée passe par là : le pointage, la pointeuse, la nuit, les heures payées.
+- **« Ses jours changent chaque semaine »** (`auPlanning`, sur une équipe ou sur l'entreprise) : rien ne se compte d'avance, un jour où rien
+  n'est posé est un repos.
+- **Un changement vaut à partir d'un jour** (`dater`, `equipesDatees`, `joursAvant`) : passer quelqu'un d'équipe le 20, décaler une heure, fermer
+  le samedi ou supprimer une équipe garde les jours d'avant tels qu'ils étaient (avant, la majoration de nuit du 1er au 19 s'effaçait).
+  « Depuis toujours » corrige une erreur. Une période (Ramadan, la séance unique) prend toute seule la place d'un horaire.
+- **Ce qui s'est passé** (`timesheets[].faits`) se note horaire par horaire : pas venu, ou ses vraies heures. Absent à un seul de ses deux
+  services : une demi-journée. Resté plus tard : des heures majorées à la première majoration réglée ; à l'heure sans majoration, au prix
+  normal.
+- **Payé à l'heure**, un jour compte les heures de son horaire (un samedi matin, quatre heures ; une garde, vingt-quatre), moins la pause.
+  La pause d'une équipe se dit dans sa fenêtre ; tant qu'elle ne l'est pas, sa journée ne compte pas plus qu'une journée moyenne.
+- **Corrigé au passage** : un congé noté dans « La journée » ne baissait pas le solde de congés de l'entreprise (le Cabinet, lui, le
+  comptait dans son écran) ; `leaveBalance` compte maintenant les jours pointés C, M, A et D qu'aucun congé saisi ne couvre, des deux côtés.
+- Au Cabinet, un mois où l'on n'a fait que poser des horaires n'est pas un mois pointé (`planSeul`, `serveur/cabinet/routes.ts`).
+
+### L'écran (`modules/personnel/ecrans/entreprise/semaine.js`, `semaine.css`, chargés à la demande)
+
+1. Toucher un horaire posé l'**ouvre**, toujours ; il ne part que par « Retirer », et « Annuler » le remet. (Sur la maquette, un horaire
+   choisi restait armé, et toucher le même l'effaçait.)
+2. Au doigt, aucun mode : une case vide demande quels jours, puis quel horaire ; un horaire de la rangée demande « Qui vient ? » ; un nom
+   ouvre sa journée (« Lequel ? » s'il en a deux).
+3. À la souris, on glisse, ou on choisit un horaire et on peint : le trait ne remplit que les cases vides et dit combien étaient prises. Sur
+   une case prise : ajouter, échanger, remplacer, ou ne rien changer. Ouvrir une fenêtre repose l'horaire choisi.
+4. Toucher à côté d'une fenêtre changée, ou Échap, ne perd rien : elle le dit et montre « Enregistrer ». Ajouter un horaire ou partir
+   régler le prix des heures en plus garde ce qui vient d'être tapé.
+5. « Annuler » dit ce qu'il annule et offre « Refaire » ; il ne remet que ce que le geste a changé, jamais le travail d'un autre poste.
+6. « Recopier… » dit d'avance combien de cases déjà remplies il remplace : sur la suivante, sur toutes les suivantes, les équipes qui
+   tournent, une garde qui continue, arrêter la répétition. Un congé, un férié, une journée validée restent en place.
+7. « Sur sa paie » se lit avant d'enregistrer : le brut du mois avec, moins le brut du mois sans, par le calcul du bulletin.
+8. « Partager » : une image pour WhatsApp et une feuille à imprimer, sans salaire ni maladie (« Absent »).
+9. La première fois, six modèles (restaurant, équipes qui tournent, bureau, chantiers, boutique, gardiennage). Si le pointage a déjà
+   servi, ils valent à partir d'aujourd'hui.
+
+### Pas encore, et à vérifier
+
+- Le prix d'une garde de 24 heures manquée, au mois : une journée (brut ÷ 26), pas une garde. À VÉRIFIER.
+- Le délai pour prévenir d'un changement d'horaire, l'avis à l'inspection du travail (art. 85), les majorations de nuit, du dimanche et des
+  jours fériés selon la convention : À VÉRIFIER ; l'écran ne les affirme pas.
+- « Payé au service » (un extra payé par service), payé à la semaine ou à la tâche.
+- Les jours d'un congé se comptent encore sur les jours de repos de l'entreprise, pas sur ceux de la personne.
+
+Tests : `tests/moteur/semaine-1390-457.test.ts`, `tests/v10/conges-pointes-1390-202.test.ts`, `tests/web/equipes-datees-1390-457.test.ts`,
+`tests/web/semaine-{souris,doigt,horaires,equipes}-1390-458.test.ts` ; preuves V103A et suivantes.

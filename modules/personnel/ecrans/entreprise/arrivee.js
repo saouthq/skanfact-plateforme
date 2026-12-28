@@ -13,7 +13,7 @@
     // (1.249.0) Toute liste qu'on nomme se pagine (recette du 02/11) : les bulletins du mois, les avances, le registre.
     bul: { page: 1 }, av: { page: 1 }, reg: { page: 1 }, regDocs: { page: 1 } };
   // PAIE_TABS garde TOUS les onglets : la recherche (Ctrl K) les propose tous, sous-vues comprises (les vues : paie.js).
-  const PAIE_TABS = [['pt-jour', 'Aujourd\'hui'], ['bulletins', 'Le mois : les bulletins'], ['salaries', 'L\'équipe'], ['pointage', 'Le mois : le pointage'], ['payer', 'Le mois : payer les salaires'],
+  const PAIE_TABS = [['pt-jour', 'Aujourd\'hui'], ['pt-semaine', 'La semaine : les horaires de chacun'], ['bulletins', 'Le mois : les bulletins'], ['salaries', 'L\'équipe'], ['pointage', 'Le mois : le pointage'], ['payer', 'Le mois : payer les salaires'],
     ['declarations', 'Le mois : les déclarations'], ['conges', 'Congés et absences'], ['annee', 'L\'année'], ['avances', 'Avances et prêts'], ['registre', 'Registre du personnel'], ['baremes', 'Réglages de la paie'],
     ['pt-salarie', 'Pointage par salarié'], ['pt-horaires', 'Les horaires']];
   // Les icônes que la paie ajoute à celles du socle, et que d'autres pages montrent aussi.
@@ -42,7 +42,7 @@
       navigate, nombreFr, ouvrirJustificatif, pagerBar, paginate, paieConfieeAuCabinet, paieState, panneauJustificatifs, pct,
       periodeValideeLue, peutEcrireAuCabinet, phraseAnnulationValidee, phrasePeriodeValidee, pl, plainError, poserApercu, poserDateField, poserGuideMoi,
       premierJourOuvert, refus, refusLecture, render, reportDirty, retirerJustificatif, routeOf, rowMenuCell, sansCabinetRelie, save,
-      setGuard, sPl, toast, toastUndo, tvaChezCabinet,
+      setGuard, sPl, toast, toastUndo, tvaChezCabinet, chargerScript, chargerFeuille, pasCharge,
       donnees: () => data, valide: () => valideCabinet });
     return !!(ecranPaie && feuille);
   });

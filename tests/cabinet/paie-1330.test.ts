@@ -114,4 +114,21 @@ describe('(1.330.0) le pointage validé par le client, lu au Cabinet', () => {
     expect(vus).toEqual(expect.arrayContaining(['_racine/pointageOuverts', 'pointageVersions/v1']));
     expect(vus).not.toContain('_racine/counters');
   });
+
+  it('(1.390.457) des horaires posés d\'avance ne font pas un salarié pointé ; un jour noté, si', async () => {
+    const d = await dossier();
+    expect((await appeler('PUT', `/entreprises/${d.ent}/mandat/perimetre`, d.client.jeton, { perimetre: ['comptabilite', 'paie'] })).statut).toBe(200);
+    expect((await ecrire(d.ent, d.associe, [objet('employees', SALARIE), objet('employees', { ...SALARIE, id: 'sal-2', name: 'Hédi Ben Ali' })])).statut).toBe(200);
+    const mois = (id: string, x: Record<string, unknown>) => ({ id: `pt-${id}-2025-03`, employeeId: id, year: 2025, month: 3, jours: {}, hs: {}, ...x });
+    const pointes = async () => ((await appeler('GET', `/cabinets/${d.cabinet}/paie?mois=2025-03`, d.associe.jeton)).corps.dossiers as { pointes: number }[])[0]?.pointes;
+    const client = (changements: unknown[]) => appeler('POST', `/entreprises/${d.ent}/dossier-v10`, d.client.jeton, { changements });
+    // La semaine préparée pour les deux : rien n'y est encore arrivé. Une feuille vide d'avant compte, elle, comme avant.
+    expect((await client([objet('timesheets', mois('sal-1', { prevu: { 3: ['M'], 4: [] } })), objet('timesheets', mois('sal-2', { prevu: { 3: ['S'] }, faits: {} }))])).statut).toBe(200);
+    expect(await pointes()).toBe(0);
+    const revision = async (cle: string) => ((await appeler('GET', `/entreprises/${d.ent}/dossier-v10`, d.client.jeton)).corps.objets as { collection: string; cle: string; revision: number }[]).find((o) => o.collection === 'timesheets' && o.cle === cle)?.revision;
+    expect((await client([{ ...objet('timesheets', mois('sal-1', { prevu: { 3: ['M'] }, faits: { 3: { M: { absent: true } } }, jours: { 3: 'A' } })), revision: await revision('pt-sal-1-2025-03') }])).statut).toBe(200);
+    expect(await pointes()).toBe(1);
+    expect((await client([{ ...objet('timesheets', mois('sal-2', {})), revision: await revision('pt-sal-2-2025-03') }])).statut).toBe(200);
+    expect(await pointes()).toBe(2);
+  });
 });

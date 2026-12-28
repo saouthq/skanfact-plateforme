@@ -221,7 +221,7 @@
     // (1.355.0) Le pointage validé (une version du mois, non rouverte) est un mois pointé : l'étape disait « sauté : chacun
     // payé au mois complet » d'un mois qu'on venait de valider, dès que son bulletin existait.
     const ymP = `${y}-${String(m).padStart(2, '0')}`;
-    const pointe = (data.timesheets || []).some(t => Number(t.year) === y && Number(t.month) === m)
+    const pointe = (data.timesheets || []).some(t => Number(t.year) === y && Number(t.month) === m && !Compta.planSeul(t))
       || ((data.pointageVersions || []).some(v => v.ym === ymP) && !(data.pointageOuverts || []).includes(ymP));
     const finMois = addDays(`${y}-${String(m).padStart(2, '0')}-01`, daysInMonth(y, m) - 1), enCours = today() <= finMois;
     const q = Math.ceil(m / 3), cnssDeposee = (data.socialFilings || []).some(f => f.id === `cnss-${y}-T${q}`);
@@ -306,7 +306,7 @@
       if (r && (x.method || e.method) !== 'especes') (parRib[r] = parRib[r] || []).push(x.employeeName); });
     const doubles = Object.values(parRib).filter(l => l.length > 1);
     add('rib-double', !doubles.length, 'Pas deux salariés sur le même RIB', doubles.length ? doubles.map(l => `${noms(l)} : le même RIB`).join(' · ') + ' ; à vérifier avant de payer' : '');
-    if ((data.timesheets || []).some(ts => Number(ts.year) === y && Number(ts.month) === m)) {
+    if ((data.timesheets || []).some(ts => Number(ts.year) === y && Number(ts.month) === m && !Compta.planSeul(ts))) {
       const ecart = L.filter(x => { const r = pointageSurBulletin(data, x); return r && (r.compte || (Number(r.absentDays) || 0) !== (Number(x.absentDays) || 0)); });
       add('pointage', !ecart.length, 'Le pointage repris sur chaque bulletin', ecart.length ? `${noms(ecart.map(x => x.employeeName))} : le bulletin ne suit pas le pointage` : '');
     }
@@ -604,7 +604,11 @@
     // (1.390.426) Payé à la journée ou à l'heure : le brut vient du pointage, par le moteur commun.
     if (Compta.payeAuTemps(employee)) return Compta.saisieAuTemps(data, employee, year, month);
     const i = payslipInputForSansPointage(data, employee, year, month);
-    if (!pointageEnregistre(data, employee.id, year, month)) return i;
+    // (1.390.457) Des horaires posés d'avance ne font pas un mois pointé ; une journée ou un mois validés, si. Sans aucune grille (tout le
+    // monde était là), un mois validé garde le salaire plein, et ses heures de nuit : un gardien sans une absence n'avait pas sa majoration.
+    const valide = Compta.moisPointe(data, employee, year, month);
+    if (!valide) return i;
+    if (!pointageEnregistre(data, employee.id, year, month)) return { ...i, bonuses: [...(i.bonuses || []), ...heuresDeNuitDuMois(data, employee, year, month).lignes] };
     const pm = pointageDuMois(data, employee, year, month);
     return { ...i, ...reprisePointage(i, pm, heuresSupDuMois(data, employee, year, month), retardsDuMois(data, employee, year, month, pm).concat(heuresDeNuitDuMois(data, employee, year, month, pm).lignes)) };
   }
@@ -1042,6 +1046,8 @@
   // bulletin payé au temps (« 142,5 heures à 2,667 »), le même sur la pièce imprimée et à l'écran.
   offrirAuxEcrans(Object.fromEntries(['PAYES_AU', 'payeAuTemps', 'heuresDUnJour', 'equivalentMensuel', 'tempsPaye', 'poserHeures', 'saisieAuTemps', 'prixDUneJournee', 'prixDesHeures', 'poserSalaire', 'brutAuTemps', 'employeAuMois', 'congePaye'].map(k => [k, Compta[k]])));
   offrirAuxEcrans({ direLeTemps, direLeDetail });
+  // (1.390.457) La semaine : les horaires, ce que chacun doit faire et a fait, recopier, tourner (compta-semaine.js).
+  offrirAuxEcrans(Object.fromEntries(['plagesDe', 'horairesDe', 'horaireLe', 'dater', 'changerEquipe', 'equipesDe', 'retirerEquipe', 'poserJoursEntreprise', 'pointageAServi', 'prevuDuJour', 'heuresPrevuesLe', 'poserPrevu', 'poserFait', 'caseDuJour', 'recopierSemaine', 'poserRythme', 'cyclesDeLaSemaine', 'equipesQuiTournent', 'rythmeLu', 'planSeul', 'pointageFait', 'moisPointe', 'ecartDuBloc'].map(k => [k, Compta[k]])));
 
   // L'ordre de virement des salaires (`ordreDeVirementHtml`, 1.74.0) vit avec les autres papiers de la banque, dans core-tresorerie.js : celui des
   // fournisseurs en vient aussi (1.390.411).

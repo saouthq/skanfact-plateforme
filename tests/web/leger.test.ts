@@ -52,9 +52,13 @@ describe('léger sur une connexion lente', () => {
   let serveur: Awaited<ReturnType<typeof demarrer>>;
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-leger-'));
   beforeAll(async () => {
-    // Les écrans tels que la production les construit : compressés d'avance, au plus fort (docs/leger.md, L7).
+    // Les écrans tels que la production les construit : compressés d'avance, au plus fort (docs/leger.md, L7), et avec le React
+    // de production (1.390.458) : vitest pose NODE_ENV à « test », et la page d'entrée se construisait avec celui de
+    // développement, 51 Ko de plus par le fil, que personne ne reçoit.
+    const env = process.env.NODE_ENV;
     process.env[PRECOMPRESSER] = '1';
-    try { await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } }); } finally { Reflect.deleteProperty(process.env, PRECOMPRESSER); }
+    process.env.NODE_ENV = 'production';
+    try { await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } }); } finally { Reflect.deleteProperty(process.env, PRECOMPRESSER); process.env.NODE_ENV = env; }
     serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
     navigateur = await chromium.launch();
   }, 120_000);
@@ -331,6 +335,8 @@ describe('léger sur une connexion lente', () => {
       });
       expect(entree.length).toBeGreaterThan(50_000);
       expect(entree).not.toContain('base.entreprise.sans_personne');
+      // (1.390.458) La mesure pèse la page que la production envoie : celle de développement porte cette phrase.
+      expect(entree).not.toContain('Download the React DevTools');
       // (1.390.391, L22) Le lecteur des tableurs et l'état des sauvegardes non plus : l'un attend un import, l'autre son panneau.
       expect(avantDessin.filter((c) => /\/plateforme\/(tableur|sauvegardes)\.js$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);

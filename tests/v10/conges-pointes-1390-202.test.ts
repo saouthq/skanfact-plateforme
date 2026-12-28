@@ -15,9 +15,10 @@ const m = { exports: {} as unknown };
 vm.runInNewContext(lireEcran('v10/compta.js'), { module: m, exports: m.exports, require: () => { throw new Error('rien'); }, console });
 const KC = m.exports as Record<string, (...a: unknown[]) => unknown>;
 const ecran = lire('modules/personnel/ecrans/cabinet/paie.js');
-const source = ecran.slice(ecran.indexOf('  function pointesDeLAnnee('), ecran.indexOf('  function vueConges('));
-type Pointes = { conges: number; maladie: number; sansSolde: number };
-const pointesDeLAnnee = vm.runInNewContext(`${source}; pointesDeLAnnee`, { KC }) as (d: unknown, e: unknown, y: number) => Pointes;
+// (1.390.457) Le compte est passé dans le moteur commun : le solde de l'entreprise ignorait les congés notés dans « La journée », et le
+// cabinet disait un autre chiffre qu'elle. `leaveBalance` les compte des deux côtés.
+type Solde = { taken: number; remaining: number; byKind: Record<string, number>; pointes: { conges: number; maladie: number; sansSolde: number } };
+const solde = (d: unknown, y: number) => KC.leaveBalance?.(d, 'e1', y, '2026-12-31') as Solde;
 
 const youssef = { id: 'e1', name: 'Youssef Mejri', hireDate: '2026-01-01' };
 const donnees = (jours: Record<string, string>, leaves: unknown[] = []) => ({
@@ -27,24 +28,23 @@ const donnees = (jours: Record<string, string>, leaves: unknown[] = []) => ({
 
 describe('(1.390.202) les jours pointés comptent dans les congés et absences', () => {
   it('un congé, une maladie et une absence pointés à la main se comptent chacun à sa place', () => {
-    expect(source.length).toBeGreaterThan(300);
-    expect(source.length).toBeLessThan(2500);
-    expect(pointesDeLAnnee(donnees({ 2: 'C', 3: 'M', 4: 'A' }), youssef, 2026)).toEqual({ conges: 1, maladie: 1, sansSolde: 1 });
+    const s = solde(donnees({ 2: 'C', 3: 'M', 4: 'A' }), 2026), rien = solde(donnees({}), 2026);
+    expect(s.pointes).toEqual({ conges: 1, maladie: 1, sansSolde: 1 });
+    expect([s.taken, s.remaining, s.byKind.maladie, s.byKind['sans-solde']]).toEqual([1, rien.remaining - 1, 1, 1]);
     // Une demi-journée compte une moitié sans solde.
-    expect(pointesDeLAnnee(donnees({ 8: 'D' }), youssef, 2026).sansSolde).toBe(0.5);
+    expect(solde(donnees({ 8: 'D' }), 2026).pointes.sansSolde).toBe(0.5);
   });
   it('un jour qu\'un congé retenu couvre déjà n\'est pas compté deux fois', () => {
     const conge = { id: 'l1', employeeId: 'e1', kind: 'conges', paid: true, from: '2026-12-07', to: '2026-12-07' };
-    expect(pointesDeLAnnee(donnees({ 7: 'C', 9: 'C' }, [conge]), youssef, 2026).conges).toBe(1);
-    // Une autre année ne lit pas ce pointage.
-    expect(pointesDeLAnnee(donnees({ 2: 'C' }), youssef, 2025).conges).toBe(0);
+    const s = solde(donnees({ 7: 'C', 9: 'C' }, [conge]), 2026);
+    expect([s.pointes.conges, s.taken]).toEqual([1, 2]);
+    // Une autre année ne lit pas ce pointage, ni un jour de repos (le dimanche 6).
+    expect([solde(donnees({ 2: 'C' }), 2025).pointes.conges, solde(donnees({ 6: 'C' }), 2026).pointes.conges]).toEqual([0, 0]);
   });
-  it('le tableau des soldes ajoute les jours pointés et le dit', () => {
+  it('le tableau des soldes lit le solde du moteur, et dit que les jours pointés y sont', () => {
     const vue = ecran.slice(ecran.indexOf('  function vueConges('), ecran.indexOf('  function brancherConges('));
-    expect(vue).toContain('pointesDeLAnnee(data, e, y)');
-    expect(vue).toMatch(/taken: KC\.round3\(b0\.taken \+ p\.conges\), remaining: KC\.round3\(b0\.remaining - p\.conges\)/);
-    expect(vue).toMatch(/maladie: KC\.round3\(\(b0\.byKind\.maladie \|\| 0\) \+ p\.maladie\)/);
-    expect(vue).toMatch(/'sans-solde': KC\.round3\(\(b0\.byKind\['sans-solde'\] \|\| 0\) \+ p\.sansSolde\)/);
+    expect(vue).toContain('const b = KC.leaveBalance(data, e.id, y);');
+    expect(vue).toContain('return { e, b, p: b.pointes };');
     expect(vue).toContain('id="cg-pointes"');
   });
   it('une fiche de salarié vide marque ensemble toutes ses cases obligatoires', () => {

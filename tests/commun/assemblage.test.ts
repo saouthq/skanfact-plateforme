@@ -82,13 +82,13 @@ describe('l\'assemblage des écrans', () => {
       for (const m of (table[f] ?? []).slice(1)) expect(m, f).toMatch(/^modules\/[a-z0-9-]+\/pont\/[a-z0-9-]+\.js$/);
     }
     // Les autres : tous leurs morceaux sous modules/, plus rien à leur adresse sous web/public.
-    for (const f of [...GROS.filter((g) => !g.startsWith('plateforme/')), 'plateforme/paie.css', 'plateforme/paie-maquette.css', 'plateforme/paie-cabinet.css']) {
+    for (const f of [...GROS.filter((g) => !g.startsWith('plateforme/')), 'plateforme/paie.css', 'plateforme/paie-maquette.css', 'plateforme/semaine.css', 'plateforme/paie-cabinet.css']) {
       expect(table[f]?.length && table[f]?.every((m) => m.startsWith('modules/')), f).toBe(true);
       expect(fs.existsSync(path.join(RACINE_DU_DEPOT, 'web/public', f)), f).toBe(false);
     }
     // Le Personnel : un morceau dans les deux écrans et les deux moteurs, son écran à la demande (L23), et ses trois feuilles de style.
-    expect(morceauxDuModule('personnel').map((m) => m.servi).sort()).toEqual(['plateforme/paie-cabinet.css', 'plateforme/paie-maquette.css',
-      'plateforme/paie.css', 'v10/app.js', 'v10/cabinet/app.js', 'v10/compta.js', 'v10/core.js', 'v10/paie.js']);
+    expect([...new Set(morceauxDuModule('personnel').map((m) => m.servi))].sort()).toEqual(['plateforme/paie-cabinet.css', 'plateforme/paie-maquette.css',
+      'plateforme/paie.css', 'plateforme/semaine.css', 'v10/app.js', 'v10/cabinet/app.js', 'v10/compta.js', 'v10/core.js', 'v10/paie.js', 'v10/semaine.js']);
   });
 
   it('la construction écrit chaque fichier assemblé avant de l\'alléger, même absent de web/public ; le développement le sert assemblé', async () => {

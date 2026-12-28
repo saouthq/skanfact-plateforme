@@ -353,7 +353,10 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
         select p.entreprise, p.raison_sociale, p.tenu, socle.mode_de_paie(p.entreprise) mode,
           count(*) filter (where d.collection = 'employees' and coalesce(d.contenu->>'active', 'true') <> 'false'
             and coalesce(d.contenu->>'hireDate', '') <= $3 and coalesce(nullif(d.contenu->>'endDate', ''), $2) >= $2) salaries,
-          count(*) filter (where d.collection = 'timesheets' and d.contenu->>'year' = $4 and d.contenu->>'month' = $5) pointes,
+          -- (1.390.457) Des horaires posés d'avance (« La semaine ») ne font pas un mois pointé (planSeul, compta-semaine.js).
+          count(*) filter (where d.collection = 'timesheets' and d.contenu->>'year' = $4 and d.contenu->>'month' = $5
+            and not (d.contenu ? 'prevu' and not exists (select 1 from jsonb_each(d.contenu - array['id', 'employeeId', 'year', 'month', 'prevu']) k
+              where k.value not in ('{}'::jsonb, 'null'::jsonb, '""'::jsonb)))) pointes,
           -- (1.330.0) Le mois validé par le client (0205) : chacun y est pointé, même présent à ses horaires, sans grille.
           coalesce(bool_or(d.collection = 'pointageVersions' and d.contenu->>'ym' = $6), false)
             and not coalesce(bool_or(d.collection = '_racine' and d.contenu ? $6), false) valide,

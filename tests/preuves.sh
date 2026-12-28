@@ -16431,7 +16431,7 @@ prouver 'un refus qui efface le jour déjà pointé' modules/personnel/moteur/co
   '' \
   'un jour de repos ne prend que « Repos » ou « Présent », et ne retire jamais un jour payé ; un refus n'"'"'écrit rien'
 prouver 'les jours hors contrat payés' modules/personnel/moteur/compta-paie.js \
-  '    const hors = Math.min(total, jours.filter(j => j.code === '"'"'-'"'"' && !off.includes(j.wd)).length);' \
+  '    const hors = Math.min(total, jours.filter(j => j.code === '"'"'-'"'"' && !j.repos).length);' \
   '    const hors = 0;' \
   'hors contrat, un jour ne se pointe pas ; les jours payés du pointage sont ceux du bulletin proratisé'
 prouver 'des heures supplémentaires sans majoration' modules/personnel/moteur/compta-paie.js \
@@ -16443,8 +16443,8 @@ prouver 'une majoration non réglée payée' modules/personnel/moteur/compta-pai
   'return Object.keys(t.hs).map(Number).filter(x => Number(t.hs[String(x)]) > 0)' \
   'les heures supplémentaires : rien sans majoration réglée ; sinon le taux horaire de la fiche, majoré, au millime'
 prouver 'un mois pointé qui ne donne rien au bulletin' modules/personnel/moteur/core-paie.js \
-  '    if (!pointageEnregistre(data, employee.id, year, month)) return i;' \
-  '    return i;' \
+  '    if (!valide) return i;' \
+  '    if (valide || !valide) return i;' \
   'un mois pointé donne au bulletin ses absences, ses primes au jour et ses heures ; le bulletin calcule comme une saisie à la main'
 prouver 'des primes au jour qui ne suivent pas le pointage' modules/personnel/moteur/compta-paie.js \
   '.map(b => b.parJour ? { ...b, amount: round3(Number(b.mensuel) * j / total), jours: j, sur: total } : b)' \
@@ -17023,8 +17023,8 @@ prouver 'un congé supprimé qui reste dans le dossier' 'web/public/plateforme/p
   '' \
   'un dossier tenu : le solde de chacun, un congé saisi qui se pose sur le pointage, corrigé, supprimé ; le droit annuel'
 prouver 'le solde qui compte la maladie comme un congé pris' modules/personnel/moteur/compta-paie.js \
-  'const taken = round3(list.filter(l => l.kind === '"'"'conges'"'"').reduce((a, l) => a + l.joursAnnee, 0));' \
-  'const taken = round3(list.reduce((a, l) => a + l.joursAnnee, 0));' \
+  'const taken = byKind.conges || 0;' \
+  'const taken = round3((byKind.conges || 0) + (byKind.maladie || 0));' \
   'le solde : acquis au prorata des mois travaillés, moins les congés payés pris ; la maladie et le sans-solde à part'
 prouver 'un congé à cheval sur deux mois compté entier dans chacun' modules/personnel/moteur/compta-paie.js \
   'const from = leave.from > first ? leave.from : first;' \
@@ -22429,13 +22429,13 @@ prouver "paie 1.249 a : une lettre ne pose pas son code dans le calendrier d'un 
   "codesDe(sel).includes(c)) { ev.preventDefault(); poser(c); }" "codesDe(sel).includes(c)) { ev.preventDefault(); }" \
   "$WP249"
 prouver "paie 1.249 b : les horaires s'enregistrent sans aucun jour de travail" modules/personnel/ecrans/entreprise/paie.js \
-  "        \$('#pt-h-ok').disabled = !change || !jours.length || !!bad;" "        \$('#pt-h-ok').disabled = !change || !!bad;" \
+  "        \$('#pt-h-ok').disabled = !change || !jours.length || !!bad || !!pbDes;" "        \$('#pt-h-ok').disabled = !change || !!bad || !!pbDes;" \
   "$WP249"
 prouver "paie 1.249 c : enregistrer les Réglages efface les jours de repos" modules/personnel/ecrans/entreprise/paie.js \
   "        data.payrollSettings = { ...(data.payrollSettings || {}), ...readRates()," "        data.payrollSettings = { ...readRates()," \
   "$WP249"
 prouver "paie 1.249 d : les horaires ne s'enregistrent pas" modules/personnel/ecrans/entreprise/paie.js \
-  "        data.payrollSettings = { ...(data.payrollSettings || {}), ...out };" "        void out;" \
+  "        if (joursChanges(out) || !Array.isArray(data.payrollSettings.offDays)) C.poserJoursEntreprise(data, { offDays, auPlanning }, joursChanges(out) ? des : '');" "        void offDays; void auPlanning;" \
   "$WP249"
 prouver "paie 1.249 e : le salarié précédent n'est pas à côté de son nom" modules/personnel/ecrans/entreprise/paie.js \
   "\$('#pt-sal-prec').onclick = () => { if (k > 0) aller(emps[k - 1].id); };" "\$('#pt-sal-prec').onclick = () => {};" \
@@ -22514,7 +22514,7 @@ prouver "paie 1.254 a : l'historique compare le brut du mois, absences comprises
   'C.money(C.round3(Number(x.prorata ? x.prorata.brutFiche : x.gross) || 0), cur));' 'C.money(x.c.gross, cur));' \
   "$WP254F"
 prouver "paie 1.254 b : l'onglet Congés tait les absences du pointage" modules/personnel/ecrans/entreprise/paie.js \
-  "const pointesAn = og !== 'conges' ? [] :" "const pointesAn = true ? [] :" \
+  "pointesAn = pointesDe('A'), pointesC" "pointesAn = [], pointesC" \
   "$WP254F"
 prouver "paie 1.254 c : « Où va la paie » ne lit que le dernier mois" modules/personnel/ecrans/entreprise/paie.js \
   "const L = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].flatMap(mm => C.payslipsOf(data, y, mm))," "const L = C.payslipsOf(data, y, dernier)," \
@@ -22590,8 +22590,8 @@ prouver "paie 1.256 n : le bulletin à modifier dans une fenêtre de 720 px" mod
   ".pm .modal.fen.pa-bf, .pm .modal.fen.pv-large { width: min(1040px, 96vw); max-width: min(1040px, 96vw); }" "" \
   'les primes de chaque mois à la souris : posées sur la fiche, reprises au jour par le bulletin, et des barèmes d'\''avant 2026 se disent'
 
-prouver "paie 1.257 a : l'équipe ne fait plus les jours de repos" modules/personnel/moteur/compta-paie.js \
-  "    const off = joursReposDe(s, employee);" "    const off = Array.isArray(s.offDays) ? s.offDays : [0];" \
+prouver "paie 1.257 a : l'équipe ne fait plus les jours de repos" modules/personnel/moteur/compta-semaine.js \
+  "const travaille = !joursReposDe(s, employee, iso).includes(" "const travaille = !(Array.isArray(s.offDays) ? s.offDays : [0]).includes(" \
   'l'\''équipe fait les jours de repos : le lundi de la boutique, le dimanche du fournil, le dimanche sans équipe'
 prouver "paie 1.257 b : un férié de la liste ne se pose plus" modules/personnel/moteur/compta-paie.js \
   "        if (fe) { code = 'F'; source = 'ferie'; }" "" \
@@ -22642,7 +22642,7 @@ prouver 'paie 1.258 c : la nuit ne passe plus minuit' modules/personnel/moteur/c
   '    const fenetre = [ns, ne > ns ? ne : ne + 1440];' '    const fenetre = [ns, ne];' \
   'les heures de nuit : la plage qui passe minuit, les badges d'\''abord, l'\''horaire de l'\''équipe sinon, la majoration'
 prouver 'paie 1.258 d : la nuit ne lit plus les badges' modules/personnel/moteur/compta-paie.js \
-  '      const b = j.badge ? journeeBadges(data, employee, j.iso) : null;' '      const b = null;' \
+  '      const b = j.badge && !F ? journeeBadges(data, employee, j.iso) : null;' '      const b = null;' \
   'les heures de nuit : la plage qui passe minuit, les badges d'\''abord, l'\''horaire de l'\''équipe sinon, la majoration'
 prouver 'paie 1.258 e : une journée validée se change encore' modules/personnel/ecrans/entreprise/paie.js \
   '      const jv = iso && jourValide(iso);' '      const jv = null;' \
@@ -22701,7 +22701,7 @@ prouver 'paie 1.259 i : la plage de nuit s'\''écrit à moitié' modules/personn
   'if (r.nuit === '\''oui'\'' && !(r.nuitDebut && r.nuitFin)) {' 'if (false) {' \
   'les 4 questions : rien ne s'\''écrit avant « C'\''est réglé », et tout se défait d'\''un geste'
 prouver 'paie 1.259 j : « Annuler » ne défait pas les 4 questions' modules/personnel/ecrans/entreprise/paie.js \
-  '            data.payrollSettings = avant.ps;' '' \
+  '            remettreEquipes(avant);' '' \
   'les 4 questions : rien ne s'\''écrit avant « C'\''est réglé », et tout se défait d'\''un geste'
 prouver 'paie 1.259 k : le bandeau de l'\''offre ne vient pas sur la paie (son en-tête est dans .pm)' modules/socle/ecrans/entreprise/app-1.js \
   '    if (head && head.parentNode) head.parentNode.insertBefore(el, head.nextSibling); else view.appendChild(el);
@@ -23796,7 +23796,7 @@ prouver 'paie 1.267 e : un choix de la journée rouvre la fenêtre de la case' $
   '      if (!C.poserPointage(data, e, y, m, d, c)) return;' '      if (c !== '\''P'\'') return caseFenetre(e, y, m, d, apres, { code: c }); if (!C.poserPointage(data, e, y, m, d, c)) return;' \
   "$WB1"
 prouver 'paie 1.267 f : la demi-journée retient un jour entier sous la ligne' $F267 \
-  $'absenceCoute(e, x.y, x.m, c === \'D\' ? 0.5 : 1)}</span>' $'absenceCoute(e, x.y, x.m, 1)}</span>' \
+  $'absenceCoute(e, x.y, x.m, c === \'D\' ? 0.5 : 1, x.hPerdues)}</span>' $'absenceCoute(e, x.y, x.m, 1, x.hPerdues)}</span>' \
   "$WB1"
 prouver 'paie 1.267 g : « + Retard » écrit avant qu'\''un nombre soit tapé' $F267 \
   '      s.ptjOuvre = { id: e.id, iso, quoi }; apres();' '      if (quoi === '\''retard'\'') C.poserRetard(data, e, x.y, x.m, x.d, 15); s.ptjOuvre = { id: e.id, iso, quoi }; apres();' \
@@ -24096,7 +24096,7 @@ prouver 'audit G09 : le retard sur les heures de l entreprise' modules/personnel
   '    const heuresMois = heuresDuMoisDe(s, employee), mn = Math.round(' '    const heuresMois = Number(s.heuresMois) || 0, mn = Math.round(' \
   'G09 : l'
 prouver 'audit G10 : le congé compté entier dans chaque année' modules/personnel/moteur/compta-paie.js \
-  '    const taken = round3(list.filter(l => l.kind === '"'"'conges'"'"').reduce((a, l) => a + l.joursAnnee, 0));' '    const taken = round3(list.filter(l => l.kind === '"'"'conges'"'"').reduce((a, l) => a + l.days, 0));' \
+  'reduce((a, l) => a + l.joursAnnee, 0) + (plus[k] || 0)); });' 'reduce((a, l) => a + l.days, 0) + (plus[k] || 0)); });' \
   'G10 : un congé'
 prouver 'audit G10 : la part de l année vaut tout le congé' modules/personnel/moteur/compta-paie.js \
   '        joursAnnee: year ? workingDays(' '        joursAnnee: year ? workingDays(l.from, l.to, (data.payrollSettings || {}).offDays) + 0 * workingDays(' \
@@ -34876,19 +34876,19 @@ prouver "v10 1.390.201 : « Ce qu'il peut faire »" web/public/plateforme/equipe
 
 V10DT1=$'un congé, une maladie et une absence pointés à la main se comptent chacun à sa place'
 V10DT2=$'un jour qu\'un congé retenu couvre déjà n\'est pas compté deux fois'
-V10DT3=$'le tableau des soldes ajoute les jours pointés et le dit'
-prouver "v10 1.390.202 : la maladie pointée ne compte pas" modules/personnel/ecrans/cabinet/paie.js \
+V10DT3=$'un congé, une maladie et une absence pointés à la main se comptent chacun à sa place'
+prouver "v10 1.390.202 : la maladie pointée ne compte pas" modules/personnel/moteur/compta-paie.js \
   "else if (j.code === 'M') r.maladie += 1;" "else if (j.code === 'M') r.maladie += 0;" \
   "$V10DT1"
-prouver "v10 1.390.202 : un jour couvert par un congé compte deux fois" modules/personnel/ecrans/cabinet/paie.js \
+prouver "v10 1.390.202 : un jour couvert par un congé compte deux fois" modules/personnel/moteur/compta-paie.js \
   "if (j.source !== 'pointe' || j.repos || conges.some(l => l.from <= j.iso && j.iso <= l.to)) return;" "if (j.source !== 'pointe' || j.repos) return;" \
   "$V10DT2"
 V10DT4=$'une fiche de salarié vide marque ensemble toutes ses cases obligatoires'
 prouver "v10 1.390.202 : une fiche vide ne dit qu'un manque" modules/personnel/ecrans/cabinet/paie.js \
   "        if (vides.length > 1) {" "        if (vides.length > 9) {" \
   "$V10DT4"
-prouver "v10 1.390.202 : le solde ignore le pointage" modules/personnel/ecrans/cabinet/paie.js \
-  "taken: KC.round3(b0.taken + p.conges)," "taken: KC.round3(b0.taken)," \
+prouver "v10 1.390.202 : le solde ignore le pointage" modules/personnel/moteur/compta-paie.js \
+  "plus = { conges: pointes.conges," "plus = { conges: 0," \
   "$V10DT3"
 
 V10DU1=$'se confirme avant d\'être enregistré, après le contrôle des lignes'
@@ -42474,10 +42474,10 @@ prouver $'V80D — la maladie se paie sans qu\'on le règle' modules/personnel/m
 prouver $'V80E — un arrêt marqué payé ne se paie pas' modules/personnel/moteur/compta-paie.js $'&& l.kind === \'maladie\' && l.paid === true &&' $'&& l.kind === \'maladie\' && l.paid === \'non\' &&' $'un congé payé et un férié se paient'
 prouver $'V80F — un dimanche travaillé payé deux fois' modules/personnel/moteur/compta-paie.js $'if (j.repos && sup[k] && Number(sup[k].heures) > 0) return;' $'' $'un dimanche travaillé compte pour une journée'
 prouver $'V80G — les heures tapées sur un jour ignorées' modules/personnel/moteur/compta-paie.js $'if (tapees[k] !== undefined) h = Number(tapees[k]) || 0;' $'if (false) h = 0;' $'les heures de l\'horaire, celles tapées sur un jour'
-prouver $'V80H — un retard payé à l\'heure' modules/personnel/moteur/compta-paie.js $'h -= ((j.retard || 0) + (tot < 720 ? tot : 0)) / 60;' $'' $'un retard ne se paie pas'
+prouver $'V80H — un retard payé à l\'heure' modules/personnel/moteur/compta-paie.js $'h -= ((j.retard || 0) + (b ? b.tot : j.tot || 0)) / 60;' $'' $'un retard ne se paie pas'
 prouver $'V80I — absent, il garde ses heures tapées' modules/personnel/moteur/compta-paie.js $'if (code !== \'P\' && code !== \'D\' && t.heures) delete t.heures[String(jour)];' $'' $'les heures de l\'horaire, celles tapées sur un jour'
 prouver $'V80J — l\'heure sup d\'un payé à l\'heure au prix du mois' modules/personnel/moteur/compta-paie.js $'const base = employee.payeAu === \'heure\' ? 1 : heuresDUnJour(s, employee);' $'const base = heuresDUnJour(s, employee);' $'un retard ne se paie pas'
-prouver $'V80K — les heures tapées d\'un mois clos ne disent plus leur jour' serveur/v10/paie.ts $'const PAR_JOUR = [\'jours\', \'retards\', \'badges\', \'motifs\', \'heures\'];' $'const PAR_JOUR = [\'jours\', \'retards\', \'badges\', \'motifs\'];' $'la période close tient au serveur'
+prouver $'V80K — les heures tapées d\'un mois clos ne disent plus leur jour' serveur/v10/paie.ts $'const PAR_JOUR = [\'jours\', \'retards\', \'badges\', \'motifs\', \'heures\', ' $'const PAR_JOUR = [\'jours\', \'retards\', \'badges\', \'motifs\', ' $'la période close tient au serveur'
 prouver $'V80L — un mois pas pointé passe pour pointé' modules/personnel/moteur/compta-paie.js $'...(tp.pointe || main ? {} : { aConfirmer: true })' $'' $'un mois sans pointage le dit'
 prouver $'V80M — un mois validé sans rien poser reste à pointer' modules/personnel/moteur/compta-paie.js $'|| moisValide(d, ym)\n      ||' $'\n      ||' $'un mois où tout le monde était là est pointé'
 prouver $'V80N — une journée validée ne dit pas que le mois est pointé' modules/personnel/moteur/compta-paie.js $'(Array.isArray(d.joursValides) ? d.joursValides : []).some(x => x && !x.rouvertLe' $'[].some(x => x && !x.rouvertLe' $'un mois où tout le monde était là est pointé'
@@ -43782,8 +43782,8 @@ prouver $'V101C — sans le dossier, la recherche ne dit rien' modules/socle/ecr
 # (1.390.456) La pointeuse lit la journée de travail ; les barèmes gardent ce qui se règle ailleurs.
 prouver $'V102A — la coupure badgée se compte comme du travail' modules/personnel/moteur/compta-paie.js \
   $'if (n % 2 === 1 && !ouverte) plages.push([a, der]);' $'if (!ouverte) plages.push([a, der]);' $'la coupure badgée ne se compte pas : midi et soir au restaurant, le déjeuner du bureau'
-prouver $'V102B — une nuit se coupe à minuit' modules/personnel/moteur/compta-paie.js \
-  $'const coupe = fin == null ? 0 : Math.max(debut < 180 ? -120 : 0, Math.round((fin + debut - 1440) / 2));' $'const coupe = 0;' $'une nuit appartient au soir où l\'on prend son poste, jusque sur le mois d\'après'
+prouver $'V102B — une nuit se coupe à minuit' modules/personnel/moteur/compta-semaine.js \
+  $'    const tot = debut < 180 ? -120 : 0;' $'    if (debut != null) return 0;\n    const tot = debut < 180 ? -120 : 0;' $'une nuit appartient au soir où l\'on prend son poste, jusque sur le mois d\'après'
 prouver $'V102C — arrivé après minuit, sa nuit n\'est pas à lui' modules/personnel/moteur/compta-paie.js \
   $'return ici.length || veille.length || mn.length > 1 ? {' $'return ici.length || veille.length ? {' $'une nuit appartient au soir où l\'on prend son poste, jusque sur le mois d\'après'
 prouver $'V102D — le badge passé deux fois compte pour deux' modules/personnel/moteur/compta-paie.js \
@@ -43800,6 +43800,120 @@ prouver $'V102I — enregistrer les barèmes efface les équipes' modules/person
   $'data.payrollSettings = { ...(data.payrollSettings || {}), ...readRates(), brackets: b, tfpTouche: true };' $'data.payrollSettings = { offDays: (data.payrollSettings || {}).offDays, ...readRates(), brackets: b, tfpTouche: true };' $'enregistrer les barèmes garde les équipes, les fériés, la nuit et les rubriques ; revenir aux valeurs livrées aussi'
 prouver $'V102J — revenir aux valeurs livrées efface les équipes' modules/personnel/ecrans/entreprise/paie.js \
   $'data.payrollSettings = reste; save(true);' $'data.payrollSettings = {}; save(true);' $'enregistrer les barèmes garde les équipes, les fériés, la nuit et les rubriques ; revenir aux valeurs livrées aussi'
+
+# (1.390.457) « La semaine », le calcul : ce que chacun doit faire, et ce que la paie en lit.
+prouver $'V103A — ce qui est posé ne gagne plus sur le rythme' modules/personnel/moteur/compta-semaine.js \
+  $'if (Array.isArray(pose)) return' $'if (Array.isArray(pose) && !rythmeLe(employee, iso)) return' $'ce qui est posé gagne sur le rythme, le rythme sur l\'équipe, l\'équipe sur l\'entreprise ; un horaire a ses heures du jour'
+prouver $'V103B — un horaire changé oublie ses heures d\'avant' modules/personnel/moteur/compta-semaine.js \
+  $'if (signe(v) !== signe(neuf)) H.push(' $'if (signe(v) === signe(neuf)) H.push(' $'ce qui est posé gagne sur le rythme, le rythme sur l\'équipe, l\'équipe sur l\'entreprise ; un horaire a ses heures du jour'
+prouver $'V103C — Ramadan ne prend pas la place de l\'horaire' modules/personnel/moteur/compta-semaine.js \
+  $'soi = H.find(x => x.id === cle), x = per || soi,' $'soi = H.find(x => x.id === cle), x = soi,' $'une période prend d\'office la place d\'un horaire, le temps de Ramadan, puis s\'efface'
+prouver $'V103D — au planning, un jour vide compte comme travaillé' modules/personnel/moteur/compta-semaine.js \
+  $'    if ((q || entrepriseLe(s, iso)).auPlanning) return { source: \'aPoser\', blocs: [] };\n' $'' $'au planning, rien n\'est compté d\'avance : seuls les jours posés comptent, un congé et l\'arrivée en cours de mois restent justes'
+prouver $'V103E — absent à un service sur deux, toute la journée saute' modules/personnel/moteur/compta-semaine.js \
+  $'!e.absents ? \'P\' : e.absents >= blocs.length ? \'A\' : \'D\'' $'!e.absents ? \'P\' : \'A\'' $'absent à un de ses deux services, une demi-journée ; aux deux, une absence ; en retard, resté plus tard ; et tout se défait'
+prouver $'V103F — à l\'heure, les heures en plus se perdent' modules/personnel/moteur/compta-paie.js \
+  $'Number(sup[k].heures) > 0)) h += j.plus / 60;' $'Number(sup[k].heures) > 0)) h += 0;' $'sans majoration réglée, les heures en plus se notent ; à l\'heure, elles se paient au prix normal au lieu de se perdre'
+prouver $'V103G — changer d\'équipe efface la nuit d\'avant' modules/personnel/moteur/compta-paie.js \
+  $'id = vus.length ? vus[vus.length - 1].equipe : H.length ? H[0].avant : employee && employee.equipeId;' $'id = employee && employee.equipeId;' $'changer d\'équipe le 20 garde la majoration de nuit du 1er au 19 ; une équipe qui change d\'heures garde les anciennes'
+prouver $'V103H — une garde de 24 heures n\'en fait pas une' modules/personnel/moteur/compta-semaine.js \
+  $'      if (b <= a) b += 1440;\n' $'      if (b < a) b += 1440;\n' $'un gardien d\'un jour sur trois : onze gardes de 24 heures font 264 heures, et sa nuit se compte sans une seule absence notée'
+prouver $'V103I — le samedi matin vaut une journée moyenne' modules/personnel/moteur/compta-paie.js \
+  $'let h = j.mn != null ? j.mn / 60 * (j.code === \'D\' && !j.manque ? 0.5 : 1) : hj * part;' $'let h = hj * part;' $'un samedi matin vaut quatre heures, pas une journée moyenne'
+prouver $'V103J — une pause jamais dite se paie sans le savoir' modules/personnel/moteur/compta-semaine.js \
+  $'return b.pauseInconnue && moyenne > 0 ? Math.min(b.minutes, moyenne) : b.minutes;' $'return b.minutes;' $'payé à l\'heure dans une équipe, ses heures sont celles de l\'équipe, moins la pause ; une pause jamais dite ne se paie pas sans le savoir'
+prouver $'V103K — payé à l\'heure, la case montre un autre temps que la paie' modules/personnel/moteur/compta-semaine.js \
+  $'payeAuTemps(employee) ? minutesPayees(s, employee, iso, b) : b.minutes;' $'b.minutes;' $'payé à l\'heure dans une équipe, ses heures sont celles de l\'équipe, moins la pause ; une pause jamais dite ne se paie pas sans le savoir'
+prouver $'V103L — la pointeuse compare le soir au midi' modules/personnel/moteur/compta-paie.js \
+  $'const enFace = att.length > 1 && plages.length === att.length ?' $'const enFace = att.length > 9 && plages.length === att.length ?' $'la pointeuse compare chaque moment au sien : le retard du soir se voit, et la sortie proposée est celle du service commencé'
+prouver $'V103M — la pause badgée se retire une seconde fois' modules/personnel/moteur/compta-paie.js \
+  $'const pause = plages.length === 1 && att.length === 1 ?' $'const pause = att.length === 1 ?' $'la pause qui ne se compte pas se retire, sauf s\'il l\'a badgée'
+prouver $'V103N — recopier écrase un congé' modules/personnel/moteur/compta-semaine.js \
+  $'fige(iso) || occupeLe(data, e, iso) || (iso <= aujourdhui' $'fige(iso) || (iso <= aujourdhui' $'recopier une semaine laisse un congé, un férié, une journée validée et le passé déjà rempli, et dit d\'avance ce qu\'elle remplace'
+prouver $'V103O — recopier ne dit plus ce qu\'il remplace' modules/personnel/moteur/compta-semaine.js \
+  $'if ((av.source === \'pose\' || av.source === \'rythme\') && av.blocs.length) r.remplace++;' $'' $'recopier une semaine laisse un congé, un férié, une journée validée et le passé déjà rempli, et dit d\'avance ce qu\'elle remplace'
+prouver $'V103P — une semaine pareille à celle de l\'équipe la fige' modules/personnel/moteur/compta-semaine.js \
+  $'if (n && !pareil) avant.push({ des, jours });' $'if (n) avant.push({ des, jours });' $'répéter une semaine, puis l\'arrêter ; une semaine pareille à celle de l\'équipe ne fige rien'
+prouver $'V103Q — les équipes ne tournent plus' modules/personnel/moteur/compta-semaine.js \
+  $'ordre[(k + w + 1) % n]' $'ordre[k]' $'les trois équipes tournent chaque lundi, celle du jour ne bouge pas ; un restaurant ne tourne pas'
+prouver $'V103R — la garde recommence chaque lundi au lieu de continuer' modules/personnel/moteur/compta-semaine.js \
+  $'const x = L[L.length - n + z];' $'const x = L[z];' $'un jour de garde et deux de repos se continue d\'une semaine à l\'autre, sans sauter un jour ; quatre et deux demande deux semaines'
+prouver $'V103S — parti plus tôt ne se voit pas dans le temps montré' modules/personnel/moteur/compta-semaine.js \
+  $'- e.retard - e.tot + e.plus)) });' $'- e.retard + e.plus)) });' $'le temps montré case par case est celui que la paie compte, sur trois cents mois tirés au hasard'
+prouver $'V103T — une équipe supprimée emporte les jours d\'avant' modules/personnel/moteur/compta-semaine.js \
+  $'garde ? [{ ...q, retiree: true }] : []' $'[]' $'une équipe supprimée se lit encore dans les jours d\'avant ; les jours de l\'entreprise se datent aussi'
+prouver $'V103U — arrivé à la pointeuse, tous ses jours d\'avant manquent' modules/personnel/moteur/compta-paie.js \
+  $'(equipeDe(s, employee, iso) || {}).pointe === \'pointeuse\';' $'(equipeDe(s, employee) || {}).pointe === \'pointeuse\';' $'arrivé à la pointeuse le 21, il ne lui manque aucun badge avant ; passé à la main, ses jours validés comptent'
+prouver $'V103V — une semaine préparée passe pour un mois pointé, au Cabinet' serveur/cabinet/routes.ts \
+  $'and not (d.contenu ? \'prevu\' and not exists (' $'and not (false and not exists (' $'(1.390.457) des horaires posés d\'avance ne font pas un salarié pointé ; un jour noté, si'
+prouver $'V103W — sa fiche ne date pas le changement d\'équipe' modules/personnel/ecrans/entreprise/paie.js \
+  $'C.changerEquipe(e, eqId, eqDes);' $'C.changerEquipe(e, eqId, \'\');' $'changer quelqu\'un d\'équipe sur sa fiche garde ses jours d\'avant, et « La journée » dit l\'horaire de ce jour-là'
+prouver $'V103X — les heures d\'une équipe changent aussi hier' modules/personnel/ecrans/entreprise/paie.js \
+  $'C.dater(q0, neuf, des, CHAMPS)' $'C.dater(q0, neuf, \'\', CHAMPS)' $'les heures d\'une équipe, sa suppression et les jours de l\'entreprise se datent ; « depuis toujours » corrige une erreur'
+
+# (1.390.458) « La semaine », l'écran : rien ne s'efface tout seul, et ce qu'on change se lit avant.
+prouver $'V104A — un horaire choisi efface celui qu\'on touche' modules/personnel/ecrans/entreprise/semaine.js \
+  $'if (!dd.b) return; V.pinceau = \'\'; dessiner(); }' $'if (!dd.b) return; faire(\'Retiré.\', () => retirer(salarie(id), iso, hid)); return; }' $'glisser, peindre, et ce que demande une case déjà prise'
+prouver $'V104B — le trait écrase les cases déjà prises' modules/personnel/ecrans/entreprise/semaine.js \
+  $'if (!libre(id, iso) || fige(iso)) trait.pris++;' $'if (fige(iso)) trait.pris++;' $'glisser, peindre, et ce que demande une case déjà prise'
+prouver $'V104C — échanger n\'en déplace qu\'un' modules/personnel/ecrans/entreprise/semaine.js \
+  $'if (dd.pl === \'e\') B.forEach(b2 => ajouter(src, de[1], b2.h));' $'' $'glisser, peindre, et ce que demande une case déjà prise'
+prouver $'V104D — « Refaire » n\'est plus offert' modules/personnel/ecrans/entreprise/semaine.js \
+  $'revenir(V.pile, V.refait, \'avant\', \'Annulé :\', refaire, \'Refaire\')' $'revenir(V.pile, [], \'avant\', \'Annulé :\', refaire, \'Refaire\')' $'une case vide se remplit d\'un geste, un horaire posé s\'ouvre et ne part que par « Retirer » ; annuler, puis refaire'
+prouver $'V104E — un prénom perd sa majuscule dans « Annulé : »' modules/personnel/ecrans/entreprise/semaine.js \
+  $'toastUndo(`${mot} ${suite(x.texte)}`, apres, bouton);' $'toastUndo(`${mot} ${x.texte.charAt(0).toLowerCase()}${x.texte.slice(1)}`, apres, bouton);' $'une case vide se remplit d\'un geste, un horaire posé s\'ouvre et ne part que par « Retirer » ; annuler, puis refaire'
+prouver $'V104F — toucher à côté perd ce qu\'on a changé' modules/personnel/ecrans/entreprise/semaine.js \
+  $'if ((ev.target === root || ev.target.closest(\'[data-fen-x]\')) && x.sale && x.sale())' $'if (ev.target.closest(\'[data-fen-x]\') && x.sale && x.sale())' $'ce qui s\'est passé se note dans la case, sa paie se lit avant, et toucher à côté ne perd rien'
+prouver $'V104G — Échap perd ce qu\'on a changé, le curseur dehors' modules/personnel/ecrans/entreprise/semaine.js \
+  $'document.addEventListener(\'keydown\', garder, true);' $'root.addEventListener(\'keydown\', garder, true);' $'ce qui s\'est passé se note dans la case, sa paie se lit avant, et toucher à côté ne perd rien'
+prouver $'V104H — une heure impossible s\'enregistre' modules/personnel/ecrans/entreprise/semaine.js \
+  $'if (faux) refus(faux, \'Une heure s\\\'écrit comme 18:30.\'); return !faux; };' $'return true; };' $'ce qui s\'est passé se note dans la case, sa paie se lit avant, et toucher à côté ne perd rien'
+prouver $'V104I — « Annuler » efface ce qu\'un autre poste a posé' modules/personnel/ecrans/entreprise/semaine.js \
+  $'reste = rendre(T[k], v || { id: i, employeeId, year, month }, autre || {});' $'reste = v || { id: i, employeeId, year, month };' $'« Annuler » ne remet que ce geste : ce qu\'un autre poste a posé entre-temps dans le même mois reste'
+prouver $'V104J — valider la semaine ne valide pas ses journées' modules/personnel/ecrans/entreprise/semaine.js \
+  $'() => J.forEach(o.validerJour));' $'() => J.slice(0, 1).forEach(o.validerJour));' $'la semaine se valide d\'un geste, une journée se rouvre depuis sa case'
+prouver $'V104K — au doigt, un horaire touché reste armé' modules/personnel/ecrans/entreprise/semaine.js \
+  $'if (dd.q) { if (doigt()) return ouvrirQui(' $'if (dd.q) { if (!doigt()) return ouvrirQui(' $'au téléphone, un horaire posé s\'ouvre et ne s\'efface jamais ; « qui vient ? » se coche ; un nom ouvre la journée'
+prouver $'V104L — « Qui vient ? » n\'enregistre que le jour affiché' modules/personnel/ecrans/entreprise/semaine.js \
+  $'\'enlevées\') : \'\'].filter(Boolean).join(\', \')}.`, () => J.forEach(iso => {' $'\'enlevées\') : \'\'].filter(Boolean).join(\', \')}.`, () => [S.d].forEach(iso => {' $'au téléphone, un horaire posé s\'ouvre et ne s\'efface jamais ; « qui vient ? » se coche ; un nom ouvre la journée'
+prouver $'V104M — un jour déjà pris se coche encore' modules/personnel/ecrans/entreprise/semaine.js \
+  $'pris = z => z !== iso && (!libre(id, z) || fige(z)),' $'pris = () => false,' $'au téléphone, un horaire posé s\'ouvre et ne s\'efface jamais ; « qui vient ? » se coche ; un nom ouvre la journée'
+prouver $'V104N — les jours passent sous la barre du téléphone' modules/personnel/styles/semaine.css \
+  $'.pm .ls-colle { position: sticky; top: var(--ls-haut, 0px);' $'.pm .ls-colle { position: sticky; top: 0px;' $'une semaine de quinze personnes : les jours restent en haut, rien ne dépasse, au téléphone, à la tablette et en sombre'
+prouver $'V104O — « Recopier… » ne dit plus combien il remplace' modules/personnel/ecrans/entreprise/semaine.js \
+  $'`<span class="mq">Remplace ${pl(r.remplace, \'case déjà remplie\', \'cases déjà remplies\')}.</span>`' $'\'\'' $'« Recopier… » dit ce qu\'il remplace ; une semaine se répète, puis s\'arrête'
+prouver $'V104P — un horaire changé vaut aussi pour hier' modules/personnel/ecrans/entreprise/semaine.js \
+  $'C.dater(x0, neuf, v.toujours ? \'\' : v.des, [\'plages\', \'pause\'])' $'C.dater(x0, neuf, \'\', [\'plages\', \'pause\'])' $'un horaire change à partir d\'un jour, une période prend sa place, et retiré il reste où il est posé'
+prouver $'V104Q — un horaire retiré perd ses heures là où il est posé' modules/personnel/ecrans/entreprise/semaine.js \
+  $'ps.horaires = sert ? ps.horaires.map(y => (y.id === x.id ? { ...y, retire: true } : y)) : ps.horaires.filter(y => y.id !== x.id);' $'ps.horaires = ps.horaires.filter(y => y.id !== x.id);' $'un horaire change à partir d\'un jour, une période prend sa place, et retiré il reste où il est posé'
+prouver $'V104R — l\'horaire choisi reste armé derrière une fenêtre' modules/personnel/ecrans/entreprise/semaine.js \
+  $'reposer = () => { if (V.pinceau) { V.pinceau = \'\'; dessiner(); } };' $'reposer = () => {};' $'un horaire change à partir d\'un jour, une période prend sa place, et retiré il reste où il est posé'
+prouver $'V104S — la première fois, rien n\'est proposé' modules/personnel/ecrans/entreprise/semaine.js \
+  $'    if (jamaisRegle()) { racine.innerHTML = modeles(); return; }\n' $'' $'la première fois, un modèle met les horaires ; « Bureau » remplit les semaines tout seul'
+prouver $'V104T — « Bureau » ne remplit rien' modules/personnel/ecrans/entreprise/semaine.js \
+  $'      if (id === \'bureau\') {\n' $'      if (id === \'aucun\') {\n' $'la première fois, un modèle met les horaires ; « Bureau » remplit les semaines tout seul'
+prouver $'V104U — l\'équipe lit qui est malade' modules/personnel/ecrans/entreprise/semaine.js \
+  $'nom: b.etat === \'absent\' || b.etat === \'malade\' ? \'Absent\'' $'nom: b.etat === \'absent\' ? \'Absent\'' $'l\'équipe reçoit une image et une feuille, sans salaire ni maladie ; quarante personnes se rangent par équipe et se cherchent'
+prouver $'V104V — la sortie mise dans sa case ne répond pas à la pointeuse' modules/personnel/ecrans/entreprise/semaine.js \
+  $'    if (f.sortie && !f.etat && f.h === f.h0) { C.poserSortie(d, e, y, m, n, f.a || f.sortie); if (!f.de) return; }\n' $'' $'les badges se lisent dans la case, une sortie oubliée s\'y met, un congé et un férié tiennent'
+prouver $'V104W — la semaine se valide avec une sortie qui manque' modules/personnel/ecrans/entreprise/semaine.js \
+  $'    if (A) { const e = salarie(A.employeeId);' $'    if (A && A.jamais) { const e = salarie(A.employeeId);' $'les badges se lisent dans la case, une sortie oubliée s\'y met, un congé et un férié tiennent'
+prouver $'V104X — un congé saisi d\'avance s\'efface d\'un geste' modules/personnel/ecrans/entreprise/semaine.js \
+  $'    if (conge && k.code !== \'P\') return void fenetre(' $'    if (conge && k.jamais) return void fenetre(' $'les badges se lisent dans la case, une sortie oubliée s\'y met, un congé et un férié tiennent'
+prouver $'V104Y — le minimum sonne un jour où l\'équipe ne travaille pas' modules/personnel/ecrans/entreprise/semaine.js \
+  $'n < x.minimum && seTient(x.h, iso);' $'n < x.minimum;' $'les badges se lisent dans la case, une sortie oubliée s\'y met, un congé et un férié tiennent'
+prouver $'V104Z — la fenêtre s\'ouvre loin de sa case' modules/personnel/ecrans/entreprise/semaine.js \
+  $'fen.style.left = `${Math.round(g / m.k)}px`;' $'fen.style.left = `${Math.round(g)}px`;' $'la fenêtre s\'ouvre à côté de la case, entière, en compact, normal et grand'
+prouver $'V105A — une semaine toute validée propose encore de poser' modules/personnel/ecrans/entreprise/semaine.js \
+  $'return `${lecture() || J.every(fige) ? \'\' :' $'return `${lecture() ? \'\' :' $'la fenêtre s\'ouvre à côté de la case, entière, en compact, normal et grand'
+prouver $'V105B — « À régler » serre sa phrase au téléphone' modules/personnel/styles/paie-maquette.css \
+  $'@media (max-width: 760px) {\n  .pm .pt-an li {' $'@media (max-width: 1px) {\n  .pm .pt-an li {' $'au téléphone, « À régler » écrit sa phrase sur toute la ligne, son bouton dessous'
+prouver $'V105C — la pause choisie ne s\'enregistre pas' modules/personnel/ecrans/entreprise/paie.js \
+  $'if (v.pause !== \'\') neuf.pause = Number(v.pause);' $'' $'la pause d\'une équipe se dit, à partir d\'un jour ; les heures montrées et payées la suivent'
+prouver $'V105D — « + Midi » perd l\'heure qu\'on vient de taper' modules/personnel/ecrans/entreprise/semaine.js \
+  $'if (sale()) noterEt(`, et «' $'if (!sale()) noterEt(`, et «' $'des heures tapées se gardent quand on ajoute un horaire, ou qu\'on part régler leur prix'
+prouver $'V105E — partir régler le prix perd l\'heure qu\'on vient de taper' modules/personnel/ecrans/entreprise/semaine.js \
+  $'if (sale()) noterEt(); else ouverte.fermer(); o.allerVue(\'pt-horaires\');' $'ouverte.fermer(); o.allerVue(\'pt-horaires\');' $'des heures tapées se gardent quand on ajoute un horaire, ou qu\'on part régler leur prix'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

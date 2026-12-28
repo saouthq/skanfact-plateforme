@@ -389,6 +389,9 @@ describe('la paie du dossier v10, tenue par le serveur', () => {
     await tombe('timesheets', 't09', { ...t09, hs: { 25: 4.5 } }, 'Le pointage des salariés', '30/09/2026');
     // (1.390.426) Les heures tapées sur un jour (un salarié payé à l'heure) sont à leur jour.
     await tombe('timesheets', 't09', { ...t09, heures: { 12: 7.5 } }, 'Le pointage des salariés', '12/09/2026');
+    // (1.390.457) L'horaire posé dans « La semaine » et les heures faites aussi.
+    await tombe('timesheets', 't09', { ...t09, prevu: { 14: ['S'] } }, 'Le pointage des salariés', '14/09/2026');
+    await tombe('timesheets', 't09', { ...t09, faits: { 15: { S: { a: '1:00' } } } }, 'Le pointage des salariés', '15/09/2026');
     expect(await net()).toEqual(avant);
 
     // 2. Les faits d'argent (04 § 5.1) : le salaire de septembre payé après la fermeture, daté du 29 (un poste sans réseau),
