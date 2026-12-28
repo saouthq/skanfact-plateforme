@@ -210,7 +210,10 @@ describe('le parcours, à la souris', () => {
     await carte.getByRole('button', { name: 'Utiliser une application…', exact: true }).click();
     const fenetre = p.locator('#modal-root');
     // Le téléphone scanne le code QR (brique 145) : l'image dessinée, relue par un lecteur de QR.
-    const pixels = await fenetre.getByRole('img', { name: 'Le code QR à scanner avec ton application d\'authentification' }).evaluate(async (el) => {
+    const qr = fenetre.getByRole('img', { name: 'Le code QR à scanner avec ton application d\'authentification' });
+    // Le cadre vient avant son dessin : on ne lit que le code tracé.
+    await expect.poll(() => qr.locator('svg').count(), { timeout: 15_000 }).toBe(1);
+    const pixels = await qr.evaluate(async (el) => {
       const img = new Image();
       img.src = `data:image/svg+xml;base64,${btoa(new XMLSerializer().serializeToString(el.querySelector('svg') as SVGElement))}`;
       await img.decode();

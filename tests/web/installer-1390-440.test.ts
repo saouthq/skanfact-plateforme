@@ -235,7 +235,8 @@ describe('Ouverte par son icône', () => {
     const cab = ((await t.api('GET', '/moi', a.jeton)).cabinets as Array<{ id: string }>)[0];
     expect(cab?.id).toBeTruthy();
     for (const r of manifeste.shortcuts) {
-      const { cx, p } = await appareil('/v10/vide.html', IPHONE, { agent: ANDROID });
+      // Une page du site qui ne fait rien : une adresse inconnue rend l'entrée, qui part d'elle-même vers le cabinet avant l'icône (rouge chez GitHub le 28/12).
+      const { cx, p } = await appareil('/manifest.webmanifest', IPHONE, { agent: ANDROID });
       await p.evaluate((id) => { localStorage.setItem('skanfact.entreprise', id); }, String(cab?.id));
       // L'entrée redirige aussitôt : `goto`, qui attend SA page (même au plus tôt), échoue quand la redirection le devance (deux fois rouge chez GitHub le
       // 28/12/2026). L'icône, elle, n'attend rien : elle ouvre l'adresse, et c'est l'arrivée qui compte.
@@ -245,7 +246,7 @@ describe('Ouverte par son icône', () => {
       await cx.close();
     }
     // Une adresse inconnue n'ouvre rien de particulier.
-    const { cx, p } = await appareil('/v10/vide.html', IPHONE, { agent: ANDROID });
+    const { cx, p } = await appareil('/manifest.webmanifest', IPHONE, { agent: ANDROID });
     await parLIcone(p, '/?ouvrir=../../ailleurs');
     await expect.poll(() => p.url(), { timeout: 30_000 }).toMatch(/\/v10\//);
     expect(p.url()).not.toContain('ailleurs');

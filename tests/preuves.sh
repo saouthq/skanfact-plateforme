@@ -11040,7 +11040,7 @@ prouver 'une alerte ouverte redite dans « En ce moment »' 'web/console/src/ecr
   '  const restants = v.problemes;' \
   'l'"'"'en-tête du service : l'"'"'alerte la plus urgente une fois'
 prouver $'Ctrl K sans effet hors de l\'accueil' web/console/src/Cadre.tsx \
-  $'      e.preventDefault();\n      const champ = document.querySelector<HTMLInputElement>(\'.c-haut .c-recherche input\');' $'      if (location.hash !== \'#/\') return;\n      e.preventDefault();\n      const champ = document.querySelector<HTMLInputElement>(\'.c-haut .c-recherche input\');' 'l'"'"'en-tête du service : l'"'"'alerte la plus urgente une fois'
+  $'      e.preventDefault(); viser();' $'      if (location.hash !== \'#/\') return;\n      e.preventDefault(); viser();' 'l'"'"'en-tête du service : l'"'"'alerte la plus urgente une fois'
 
 prouver 'un essai qui a servi, à appeler quand même' 'serveur/console/clients.ts' \
   "(s.etat === 'essai' && s.jours <= ESSAI_QUI_FINIT_JOURS && !aServi(e) && !e.enPlus?.attend)" \
@@ -18163,8 +18163,8 @@ prouver 'la seule fiche trouvée à quinze tabulations de sa recherche' web/cons
   " onKeyDown={(e) => { if (e.key === 'Enter') void entree(); }}" '' \
   'Clients au clavier : Ctrl K, le nom, « Entrée » ouvre la seule fiche trouvée, depuis Clients comme depuis l'\''accueil'
 
-prouver $'la recherche de l\'accueil qui ouvre la liste pour un seul nom' web/console/src/Cadre.tsx \
-  $'    const lien = cherche ? await laSeuleFiche(api, { q: cherche }) : null;' $'    const lien = cherche ? null : null;' 'Clients au clavier : Ctrl K, le nom, « Entrée » ouvre la seule fiche trouvée, depuis Clients comme depuis l'\''accueil'
+prouver $'la recherche de l\'accueil qui ouvre la liste pour un seul nom' web/console/src/ecrans/Recherche.tsx \
+  $'const lien = cherche ? await laSeuleFiche(api, { q: cherche }) : null;' $'const lien = cherche ? null : null;' $'une réponse lente ne remplace pas celle de la frappe suivante'
 
 prouver '« Aperçu » qui masque l'"'"'aperçu du bas de page au téléphone' modules/socle/ecrans/entreprise/app-1.js \
   "      if (\$('#ed-grand')) \$('#ed-grand').onclick = () => apercuPleinEcran();
@@ -44735,6 +44735,56 @@ prouver $'V127X — la rangée des onglets élargit la page au téléphone' web/
   $'.c-sv-entete { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }' $'.c-sv-entete { display: grid; gap: 14px; }' $'les vues du service en onglets, à '
 prouver $'V127Y — sur une tablette, les huit vues ne tiennent plus sur leur rangée' web/console/src/console.css \
   $'position: relative; flex: none; min-height: 44px; padding: 0 8px; white-space: nowrap; }' $'position: relative; flex: none; min-height: 44px; padding: 0 14px; white-space: nowrap; }' $'les vues du service en onglets, à '
+prouver $'V127Z — le téléphone entier d\'un collègue sort de la recherche' base/migrations/0321_chercher_dans_la_console.sql \
+  $'\'telephone\', case when p.proprietaire then p.telephone end,' $'\'telephone\', p.telephone,' $'avec des espaces, avec ou sans indicatif ; et qui répond à ce numéro'
+prouver $'V128A — un téléphone que personne n\'a vérifié trouve quelqu\'un' base/migrations/0321_chercher_dans_la_console.sql \
+  $' and u.telephone_verifie_le is not null\n' $'\n' $'est pas vérifié, ou trop court, ne trouve personne'
+prouver $'V128B — trois chiffres suffisent à chercher un téléphone' base/migrations/0321_chercher_dans_la_console.sql \
+  $'length(v_chiffres) >= 4 and' $'length(v_chiffres) >= 3 and' $'est pas vérifié, ou trop court, ne trouve personne'
+prouver $'V128C — les gens d\'un client rangé avec les tests se trouvent encore' base/migrations/0321_chercher_dans_la_console.sql \
+  $'                   and not exists (select 1 from plateforme.organisation_test t where t.entreprise = e.id)\n' $'' $'un client rangé avec les tests ne se trouve plus, ni ses gens'
+prouver $'V128D — « S-0012 » ne trouve pas la demande' base/migrations/0321_chercher_dans_la_console.sql \
+  $'(d.numero = v_demande or (select bool_and(position(q in z.texte) > 0) from unnest(v_mots) q))' $'(select bool_and(position(q in z.texte) > 0) from unnest(v_mots) q)' $'une demande par son numéro, « S-0012 » ou « 12 », et par les mots de son objet'
+prouver $'V128E — le support trouve nos factures' base/migrations/0321_chercher_dans_la_console.sql \
+  $'\'pieces\', case when v_role = \'direction\' and length(v_brut) >= 3 then' $'\'pieces\', case when length(v_brut) >= 3 then' $'une facture ou un avoir dit ce que dit sa ligne ; à la direction seule'
+prouver $'V128F — une facture trouvée doit encore tout son montant' serveur/console/chercher.ts \
+  $'reste: versTexte(e.reste, p.decimales)' $'reste: versTexte(p.net, p.decimales)' $'une facture ou un avoir dit ce que dit sa ligne ; à la direction seule'
+prouver $'V128G — la propriétaire d\'un client trouvé y est une seconde fois' serveur/console/chercher.ts \
+  $'personnes.filter((p) => p.par === \'telephone\' || !(p.proprietaire && deja.has(p.entreprise.id)))' $'personnes.filter(() => deja.size >= 0)' $'un client par son nom, sans accents ni majuscules ; son résumé dit'
+prouver $'V128H — un nom qui commence par ce qu\'on tape ne passe plus devant' serveur/console/chercher.ts \
+  $'return n.startsWith(c) ? 0 : ' $'return ' $'puis un de leurs mots, puis au milieu'
+prouver $'V128I — une réponse lente remplace celle de la frappe suivante' web/console/src/ecrans/Recherche.tsx \
+  $'if (vif && r?.statut === 200)' $'if (r?.statut === 200)' $'une réponse lente ne remplace pas celle de la frappe suivante'
+prouver $'V128J — la technique demande des clients au serveur' web/console/src/ecrans/Recherche.tsx \
+  $'if (!clients || !assez) { setRendu(null); return undefined; }' $'if (!assez) { setRendu(null); return undefined; }' $'la technique ne cherche que ses écrans'
+prouver $'V128K — les clients vus récemment ne se relisent pas' web/console/src/ecrans/Recherche.tsx \
+  $': ouverte && clients && !cherche ? vusRecemment()|||nomDuLieu, clients, ouverte]);' $': clients && !cherche ? vusRecemment()|||nomDuLieu, clients]);' $'au clavier : les flèches changent de ligne, Échap vide puis referme'
+prouver $'V128L — la ligne dite à un lecteur d\'écran n\'est pas la ligne en cours' web/console/src/ecrans/Recherche.tsx \
+  $'{ \'aria-activedescendant\': `${id}-${Math.min(i, lignes.length - 1)}` }' $'{ \'aria-activedescendant\': `${id}-0` }' $'au clavier : les flèches changent de ligne, Échap vide puis referme'
+prouver $'V128M — Échap efface et referme d\'un coup' web/console/src/ecrans/Recherche.tsx \
+  $'if (q) setQ(\'\'); else { fermer(); quitter(); }' $'setQ(\'\'); fermer(); quitter();' $'au clavier : les flèches changent de ligne, Échap vide puis referme'
+prouver $'V128N — une fiche ouverte n\'est pas parmi les clients vus récemment' web/console/src/ecrans/Fiche.tsx \
+  $'  useEffect(() => { if (nomLu) noterVu({ id, nom: nomLu, cabinet: false }); }, [id, nomLu]);\n' $'' $'au clavier : les flèches changent de ligne, Échap vide puis referme'
+prouver $'V128O — la recherche reste posée sur la fiche qu\'elle ouvre' web/console/src/ecrans/Recherche.tsx \
+  $'const parti = () => { fermer(); setQ(\'\'); };' $'const parti = () => undefined;' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+prouver $'V128P — une fin d\'essai se dit sans son sujet' web/console/src/ecrans/Recherche.tsx \
+  $'r.etat.etat === \'essai\' || r.etat.etat === \'lecture_seule\' ?' $'r.etat.etat === \'lecture_seule\' ?' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+prouver $'V128Q — un téléphone se lit d\'un seul bloc' web/console/src/telephone.ts \
+  $'`${local[1]} ${local[2]} ${local[3]}`' $'`${local[1]}${local[2]}${local[3]}`' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+prouver $'V128R — ce qui répond n\'est marqué qu\'avec ses accents' web/console/src/chercher.ts \
+  $'plis = lettres.map(plier),' $'plis = lettres.map((l) => l.toLowerCase()),' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+prouver $'V128S — une demande trouvée met la fiche en avant' web/console/src/ecrans/Recherche.tsx \
+  $'{ demandes: `${J}.lire_demande`, factures: `${J}.voir_facture` }' $'{ factures: `${J}.voir_facture` }' $'on tape ce que la personne dit : son nom, son numéro, sa demande'
+prouver $'V128T — une facture trouvée met la fiche en avant' web/console/src/ecrans/Recherche.tsx \
+  $'{ demandes: `${J}.lire_demande`, factures: `${J}.voir_facture` }' $'{ demandes: `${J}.lire_demande` }' $'une facture à nous, pour la direction : son numéro, où elle en est'
+prouver $'V128U — un mot de ce qu\'un écran contient ne le trouve pas' web/console/src/chercher.ts \
+  $'${x.nom} ${x.rubrique} ${dire(`console.ecran.trouver.mots.${x.l.cle}`)}' $'${x.nom} ${x.rubrique}' $'la technique ne cherche que ses écrans'
+prouver $'V128V — au téléphone, la recherche pousse la page' web/console/src/console.css \
+  $'.c-haut-ouvert { display: grid; grid-template-columns: minmax(0, 1fr); position: fixed;' $'.c-haut-ouvert { display: grid; grid-template-columns: minmax(0, 1fr); position: sticky;' $'au téléphone : la loupe ouvre la recherche depuis chaque page'
+prouver $'V128W — au téléphone, la loupe ne pose pas le curseur' web/console/src/Cadre.tsx \
+  $'flushSync(() => setOuverte(true));' $'setOuverte(true);' $'au téléphone : la loupe ouvre la recherche depuis chaque page'
+prouver $'V128X — la loupe qui referme la recherche la rouvre' web/console/src/ecrans/Recherche.tsx \
+  $' && !t.closest(\'.c-chercher-tel\')' $'' $'au téléphone : la loupe ouvre la recherche depuis chaque page'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

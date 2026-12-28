@@ -8,6 +8,7 @@ import { dire, phrase, selon, titre } from '../langue.ts';
 import { dansLaPhrase } from '../motif.ts';
 import { abonnementEnMots, expliquer, puceDe, type Etat, type Faits } from '../abonnement.ts';
 import { montant } from '../argent.ts';
+import { noterVu } from '../chercher.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture } from '../contexte.ts';
 import { jourCourt, jourDe, quand } from '../temps.ts';
 import { Alerte, Avatar, Bouton, Champ, Dialogue, feuilleter, Icone, Lien, maj, Puce, toast, useFeuillets, Vide, Zone } from '../ui.tsx';
@@ -64,6 +65,8 @@ export function Cabinet({ id, onglet: ongletDemande, place: placeDemandee }: { i
   const { moi } = useConsole();
   const [essai, setEssai] = useState<{ remettre: boolean } | null>(null);
   const [l, relire] = useLecture<Donnees>(`/console/cabinets/${encodeURIComponent(id)}`, id);
+  const nomLu = l.etat === 'lu' ? l.donnees.nom : null;
+  useEffect(() => { if (nomLu) noterVu({ id, nom: nomLu, cabinet: true }); }, [id, nomLu]);
   // Une carte allumée filtre la liste ; la rallumer, ou retirer le filtre, rend tous les dossiers. L'aperçu y mène
   // filtré (« ?place= »).
   const placeAdresse = PLACES.includes(placeDemandee as Place) ? placeDemandee as Place : null;

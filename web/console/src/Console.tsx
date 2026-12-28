@@ -4,7 +4,7 @@ import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } 
 import { dire, phrase, titre, typo } from './langue.ts';
 import { appeler, session } from './api.ts';
 import { lireRoute, OUVRE, UUID, type Route } from './adresses.ts';
-import { Haut, Menu, usePouls, useToucheRecherche } from './Cadre.tsx';
+import { Haut, Menu, usePouls, useRecherche } from './Cadre.tsx';
 import type { Signes } from './types.ts';
 import { ContexteConsole, panneDe, useConsole, type Ctx, type Moi, type Role } from './contexte.ts';
 import { Abonnements } from './ecrans/Abonnements.tsx';
@@ -145,14 +145,14 @@ type Etat = { etat: 'lecture' } | { etat: 'entree'; message: string | null } | {
 function Dedans({ route, comptes, sortir, theme, signes }: { route: Arrivee; comptes: { aujourdhui: number | null; support: number | null }; sortir: () => void; theme: ReturnType<typeof useTheme>; signes: Signes }) {
   const { moi } = useConsole();
   const pouls = usePouls();
-  useToucheRecherche(moi.role);
+  const recherche = useRecherche(route);
   const s = pouls.lu?.service;
   const service = OUVRE.service.includes(moi.role) && s?.etat === 'problemes' ? { n: s.n, graves: s.graves } : null;
   return (
     <div className="c-app">
-      <Menu moi={moi} comptes={{ ...comptes, service }} signes={signes} sortir={sortir} theme={theme} />
+      <Menu moi={moi} comptes={{ ...comptes, service }} signes={signes} sortir={sortir} theme={theme} recherche={recherche} />
       <div className="c-principal">
-        <Haut role={moi.role} accueil={route.page === 'accueil'} pouls={pouls} />
+        <Haut role={moi.role} accueil={route.page === 'accueil'} pouls={pouls} recherche={recherche} />
         <main className="c-page"><Filet cle={location.hash}><Page route={route} role={moi.role} /></Filet></main>
       </div>
     </div>

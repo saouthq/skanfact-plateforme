@@ -39,6 +39,7 @@ import { ETATS_EVOLUTION, lireEvolutionDe, lireEvolutions } from './evolutions.t
 import { avecEnPlus, avecVenues, lireEnPlus, dansLaVue, ligneClient, ligneExport, TRIS_CLIENTS, VUES_CLIENTS, type VueClients } from './clients.ts';
 import { categorieOrg, chercherOrg, rangsDUrgence, lireFiltresOrg, optionsDesFiltresOrg, orgDansLaVue, orgDansLesFiltres, organisations, parAnDeLaLigne, parAnDesLignes, trierOrg,
   usageDeLaLigne, vuDeLaLigne, type TriOrg } from './organisations.ts';
+import { CHERCHER, trouver, type Ouvertes } from './chercher.ts';
 import { lireIdentites, lireNotesAppel } from './identites.ts';
 import { annuel, AVENIR_JOURS, cartes, lignesEcheances, lireExtras, lirePrix, lireRemisesEcheances, relancesRecentes, vue, VUES, type Vue } from './echeances.ts';
 import {
@@ -274,6 +275,8 @@ export function gestesSurLaFiche(role: RoleConsole, e: Entreprise): GesteAbonnem
 type BaseDesClients = {
   entreprises: Entreprise[]; renouvellements: Awaited<ReturnType<typeof renouvellementsDe>>;
   identites: ReturnType<typeof lireIdentites>['entreprises']; toutes: ReturnType<typeof organisations>;
+  // Les demandes ouvertes de chacun, comptées (0115) : la recherche le dit d'un client sans relire le support à chaque frappe.
+  ouvertes: Ouvertes;
 };
 
 // (1.390.100, revue du 30/11, NCONS-5) Un geste sur l'état d'un module (0227, 0229) : son NOM, l'état d'avant et le nouveau,
@@ -508,8 +511,12 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   // Et son risque de départ (1.40.0 ; 0132 ; serveur/console/risque.ts) : l'usage sur deux fois trente jours, les
   // contestations encore ouvertes (0129), les demandes ouvertes au support.
   async function baseDesClients(t: ReturnType<typeof transaction>, jour: string): Promise<BaseDesClients> {
-    const demandes = new Map<string, number>();
-    for (const d of lireSupport(await lireJson(t, 'select plateforme.console_support(null, null) v')).ouvertes) demandes.set(d.entreprise.id, (demandes.get(d.entreprise.id) ?? 0) + 1);
+    const demandes = new Map<string, number>(), ouvertes: Ouvertes = new Map();
+    for (const d of lireSupport(await lireJson(t, 'select plateforme.console_support(null, null) v')).ouvertes) {
+      const o = ouvertes.get(d.entreprise.id) ?? { demandes: 0, urgentes: 0 };
+      demandes.set(d.entreprise.id, o.demandes + 1);
+      ouvertes.set(d.entreprise.id, { demandes: o.demandes + 1, urgentes: o.urgentes + (d.priorite === 'urgente' ? 1 : 0) });
+    }
     const contestees = new Set(lireContestations(await lireJson(t, 'select plateforme.console_contestations($1) v', [maintenant()]))
       .filter((c) => c.close === null).map((c) => c.entreprise.id));
     // Les organisations de test (0225) sortent de la liste, de ses comptes et de « À décider » : elles se lisent à part.
@@ -525,7 +532,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     const connues = new Set(entreprises.map((e) => e.id));
     const lus = lireCabinets(await lireJson(t, 'select plateforme.console_cabinets() v')), cabinets = await lignesDesCabinets(t, jour, lus.filter((c) => !deTest.has(c.id)), connues);
     // Une ligne par organisation : un groupe, une entreprise seule, un dossier tenu, un cabinet.
-    return { entreprises, renouvellements, identites: id.entreprises, toutes: organisations(entreprises, jour, id.entreprises, id.groupes, cabinets, id.cabinets, cabinetsDesTenus(lus)) };
+    return { entreprises, renouvellements, ouvertes, identites: id.entreprises, toutes: organisations(entreprises, jour, id.entreprises, id.groupes, cabinets, id.cabinets, cabinetsDesTenus(lus)) };
   }
   // Le calcul partagé, pour une demande : la base revérifie d'abord le rôle de CETTE session (la direction et le support
   // lisent la liste ; la technique, jamais), puis le calcul sert s'il est frais. Un calcul fait à côté (la demande n'attend
@@ -562,6 +569,18 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     const gardees = trierOrg(etat ? dansVue.filter((o) => categorieOrg(o) === etat) : dansVue, tri, renouvellements, jour, rangsDUrgence(toutes, jour));
     return { renouvellements, filtres, options, vues, laVue, dansVue, comptes, tri, gardees, identites: id.entreprises };
   }
+  // Trouver n'importe quoi (1.390.474, 0321) : la recherche du haut de la console, à chaque frappe. Les clients viennent du calcul que la liste
+  // partage (C65) ; les personnes, les demandes et nos factures, de la base, qui ne rend à chacun que ce que son rôle lit.
+  ajouter({
+    methode: 'GET', chemin: '/console/chercher', geste: 'console.clients.voir',
+    traiter: async ({ query, qui }, tx) => {
+      const q = String(query.q ?? '').trim().slice(0, 80), jour = aujourdhuiATunis(maintenant());
+      const { toutes, identites, ouvertes } = (await lesClients(tx, qui, jour)).valeur;
+      const brut = q.length < CHERCHER.minimum ? null : await lireJson(transaction(tx), 'select plateforme.console_chercher($1, $2) v', [q, CHERCHER.parSorte]);
+      return { corps: { q, ...trouver(q, brut, { toutes, identites, ouvertes, jour }) } };
+    },
+  });
+
   ajouter({
     methode: 'GET', chemin: '/console/entreprises', geste: 'console.clients.voir',
     traiter: async ({ query, qui }, tx) => {

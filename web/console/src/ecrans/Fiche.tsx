@@ -12,6 +12,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dire, phrase, selon, titre } from '../langue.ts';
 import { abonnementEnMots, expliquer, offreEtPeriode, puceDe, type Etat, type Faits, type Offre, type Periodicite } from '../abonnement.ts';
+import { noterVu } from '../chercher.ts';
+import { lienDuTelephone, telephoneLisible } from '../telephone.ts';
 import { panneDe, refusDe, useApi, useConsole, useLecture, useRelireQuandOnRegarde, type Role } from '../contexte.ts';
 import { prenomDe } from '../noms.ts';
 import { dans, heureDe, jourCourt, jourDe, moisEnMots, quand } from '../temps.ts';
@@ -940,6 +942,9 @@ export function FactureDuMenu({ id, fermer, fait }: { id: string; fermer: () => 
 export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: string | null }) {
   const { moi, relireDecisions } = useConsole();
   const [l, relire] = useLecture<Donnees>(`/console/entreprises/${encodeURIComponent(id)}`, id);
+  // La recherche du haut la proposera parmi les « vus récemment » (1.390.474).
+  const nomLu = l.etat === 'lu' ? l.donnees.raisonSociale : null;
+  useEffect(() => { if (nomLu) noterVu({ id, nom: nomLu, cabinet: false }); }, [id, nomLu]);
   const [geste, setGeste] = useState<Geste | null>(null);
   const [noter, setNoter] = useState(false);
   const [facture, setFacture] = useState(false);
@@ -1169,7 +1174,7 @@ export function Fiche({ id, onglet: ongletDemande }: { id: string; onglet: strin
                       <div className="c-texte">
                         <b data-donnee>{m.nom}</b>
                         <span>{titre('console.ecran.fiche.proprietaire')}</span>
-                        {m === premier && f.identite?.telephone ? <span className="c-mono c-fiche-tel" data-donnee>{f.identite.telephone}</span> : null}
+                        {m === premier && f.identite?.telephone ? <a className="c-fiche-tel" href={lienDuTelephone(f.identite.telephone)} data-donnee>{telephoneLisible(f.identite.telephone)}</a> : null}
                         <a href={ecrire(m)} data-donnee>{m.email}</a>
                         <span>{titre(m.derniereConnexion ? 'console.ecran.fiche.connecte' : 'console.ecran.fiche.jamais_connecte', m.derniereConnexion ? { quand: quand(m.derniereConnexion, f.aujourdhui) } : {})}</span>
                       </div>

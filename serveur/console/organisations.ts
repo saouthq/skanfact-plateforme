@@ -145,7 +145,7 @@ export function optionsDesFiltresOrg(liste: readonly Organisation[], f: FiltresO
 
 // Chercher : le nom, le numéro et la ville de la ligne, et de chacune de ses sociétés le nom, le matricule, le numéro,
 // la propriétaire (nom, adresse), le cabinet ; d'un cabinet, ses associés. Sans accents ni casse.
-const plier = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const plier = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const champDeLaLigne = garde((o: Organisation, identites: ReadonlyMap<string, Identite>) => plier([o.nom, o.numero ?? '', o.ville ?? '',
   ...o.societes.flatMap((e) => [e.raisonSociale, e.matricule ?? '', identites.get(e.id)?.numero ?? '', identites.get(e.id)?.ville ?? '',
     e.organisation.nom, e.proprietaire?.nom ?? '', e.proprietaire?.email ?? '', e.tenuePar ?? '']),

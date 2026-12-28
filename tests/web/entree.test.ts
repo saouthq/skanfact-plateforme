@@ -411,7 +411,10 @@ describe('l\'entrée refaite, à la souris', () => {
     await ecran(p, 'ecran.code_pose.titre');
     // Le téléphone scanne le code QR : l'image dessinée, relue par un lecteur de QR, dit l'adresse du compte ; la clé
     // écrite en clair est la sienne, et le lien l'ouvre dans l'application.
-    const pixels = await p.getByRole('img', { name: phrase('ecran.code_pose.qr') }).evaluate(async (el) => {
+    const qr = p.getByRole('img', { name: phrase('ecran.code_pose.qr') });
+    // Le cadre vient avant son dessin : on ne lit que le code tracé.
+    await expect.poll(() => qr.locator('svg').count(), { timeout: 15_000 }).toBe(1);
+    const pixels = await qr.evaluate(async (el) => {
       const img = new Image();
       img.src = `data:image/svg+xml;base64,${btoa(new XMLSerializer().serializeToString(el.querySelector('svg') as SVGElement))}`;
       await img.decode();

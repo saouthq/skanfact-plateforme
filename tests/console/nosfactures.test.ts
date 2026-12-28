@@ -247,6 +247,24 @@ describe('nos factures', () => {
     expect((await lire('?filtre=n_importe')).filtre).toBe('toutes');
   });
 
+  // (1.390.474) La recherche du haut lit les mêmes pièces par un autre chemin (0321) : mêmes montants, même état, même client.
+  it('cherchée par son numéro depuis n\'importe quelle page, une facture ou un avoir dit ce que dit sa ligne ; à la direction seule', async () => {
+    type Trouvee = { numero: string; type: string; montant: string; reste: string; etat: string; entreprise: { id: string; nom: string } };
+    const chercher = async (q: string, jeton = direction.console) => ((await appeler('GET', `/console/chercher?q=${encodeURIComponent(q)}`, jeton)).corps as unknown as { factures: Trouvee[] }).factures;
+    const e = await lire('?limite=500');
+    expect(e.lignes.filter((l) => l.type === 'avoir').length).toBeGreaterThan(0);
+    for (const l of e.lignes) {
+      const f = (await chercher(l.numero.toLowerCase())).find((x) => x.numero === l.numero);
+      expect(f, l.numero).toMatchObject({ type: l.type, montant: l.net, entreprise: { id: l.entreprise.id, nom: l.entreprise.nom } });
+      if (l.type === 'facture') expect([f?.etat, f?.reste], l.numero).toEqual([l.paiement, l.reste]);
+    }
+    // Un morceau de numéro en trouve plusieurs, six au plus, les plus récentes d'abord ; deux signes ne suffisent pas.
+    const debut = (e.lignes[0]?.numero ?? '').slice(0, 8), plusieurs = await chercher(debut);
+    expect(plusieurs.length).toBe(Math.min(6, e.lignes.filter((l) => l.numero.startsWith(debut)).length));
+    expect(await chercher(debut.slice(0, 2))).toEqual([]);
+    expect(await chercher(e.lignes[0]?.numero ?? '', support.console)).toEqual([]);
+  });
+
   it('la fiche de l\'entreprise SkanFact soumise à la facture électronique : l\'écran le sait', async () => {
     const fiche = (await dossier()).find((o) => o.collection === '_racine' && o.cle === 'company');
     const r = await appeler('POST', `/entreprises/${editeur}/dossier-v10`, direction.appli,

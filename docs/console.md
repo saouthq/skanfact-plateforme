@@ -2084,5 +2084,28 @@ téléphone, les onglets et les recherches se touchent sur 44 points ; « Dr Ine
 la direction seule, si bien que le support voyait encore « abonnement fini, écrire » ; il apprend maintenant qui s'en va, et rien d'autre (base 0320).
 
 Tests : `tests/console/accueil.test.ts`, `taches.test.ts`, `adresses-des-ecrans.test.ts`, `tests/web/console-accueil-1390-473.test.ts` ; preuves V126I à V127Y.
-*Restent, par lots : la recherche qui propose pendant la frappe, la fiche d'un client en une page, le support, l'argent (les cabinets dans Abonnements et les prévisions),
+*Restent, par lots : la recherche (1.390.474, ci-dessous), la fiche d'un client en une page, le support, l'argent (les cabinets dans Abonnements et les prévisions),
 la liste des clients et ses gestes en nombre, les pannes et les versions, le téléphone, la croissance.*
+
+## 1.390.474 — la refonte : trouver n'importe quoi (lot 2)
+
+Quelqu'un appelle. Il dit son nom, son numéro, « ma facture FAC-2026-041 », « ma demande S-0012 » : la recherche ne connaissait que le nom d'un client. Elle
+répond maintenant à tout cela, pendant la frappe, depuis chaque page (`ecrans/Recherche.tsx` ; `GET /console/chercher`, `serveur/console/chercher.ts`, base 0321).
+
+- **Ce qu'on tape** : un client ou un cabinet (nom, matricule, numéro « E-0104 », ville, propriétaire), une personne (son nom, son adresse, son téléphone tapé
+  comme on l'entend, avec ou sans indicatif), une demande (son numéro, un mot de son objet, close comprise), une de nos factures ou un avoir, un écran de la
+  console (son nom, ou un mot de ce qu'il contient : « virement » mène aux Paiements). Ce qui répond est marqué dans la ligne.
+- **Ce que chacun trouve** est ce que son rôle lit déjà. Le support : clients, personnes et demandes ; la direction : nos factures en plus ; la technique : ses
+  écrans, et aucune question n'est posée au serveur. **Le téléphone entier ne revient que pour un propriétaire**, que la fiche montre déjà ; d'un autre membre, on
+  apprend qu'il répond au numéro tapé, pas son numéro. Une entreprise d'exemple ou rangée avec les tests n'y est jamais, ni une pièce du dossier d'un client.
+- **L'essentiel, à côté** : où en est son abonnement, son offre, ce qu'il doit, ses demandes ouvertes, sa dernière visite, le dernier appel noté, son numéro qui
+  s'appelle d'un clic. De là, on note un appel ou on écrit, sans quitter la page. Ces chiffres sont ceux de la liste et de la fiche, par les mêmes fonctions.
+- **Entrée ouvre la ligne en cours**, les flèches en changent, Échap vide puis referme. Tapée avant toute réponse, Entrée fait comme avant : la seule fiche
+  trouvée, sinon la liste. Une réponse lente ne remplace jamais celle de la frappe suivante.
+- **Vus récemment** : sans rien taper, les cinq derniers clients ouverts dans cet onglet. Ils s'effacent avec la session du navigateur.
+- **Au téléphone**, une loupe à côté de « Menu » ouvre la recherche sur chaque page, par-dessus elle, sans rien pousser.
+- Le téléphone d'un client se lit « 21 600 105 » partout dans la console, et s'appelle d'un doigt.
+
+Mesuré sur une base de dix mille clients et vingt mille personnes : environ un cinquième de seconde, quel que soit le nombre de mots.
+
+Tests : `tests/console/chercher.test.ts`, `nosfactures.test.ts`, `tests/web/console-chercher-1390-474.test.ts` ; preuves V127Z et suivantes.
