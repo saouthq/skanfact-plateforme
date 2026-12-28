@@ -173,6 +173,14 @@ describe('la Comptabilité 1.302.0 : la DA des onglets, la pièce dans une péri
     expect(ventes.rangees.length).toBeGreaterThanOrEqual(1);
     expect(ventes.tuiles.length).toBe(4);
     expect(ventes.tableaux.length).toBeGreaterThanOrEqual(3);
+    // Les livres complets, ajoutés d'un geste : leurs tableaux touchent aussi les bords de leur carte.
+    await p.locator('#c-plus').click();
+    await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Les ajouter', exact: true }).click();
+    for (const t of ['grandlivre', 'balance', 'etats']) {
+      await onglet(p, t);
+      await expect.poll(async () => (await laDA(p)).tableaux.length, { timeout: 10_000, message: t }).toBeGreaterThan(0);
+      for (const x of (await laDA(p)).tableaux) expect(x, t).toMatch(/^[01]\|[01]\|0px\|0px$/);
+    }
     // Au bureau, la TVA de l'année montre ses douze mois, et la phrase du téléphone ne se lit pas.
     await onglet(p, 'ventes');
     await p.locator('#c-month').selectOption('');

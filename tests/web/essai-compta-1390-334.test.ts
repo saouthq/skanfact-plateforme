@@ -409,17 +409,18 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     await expect.poll(() => ligne.count(), { timeout: 15_000 }).toBe(1);
     await ligne.getByRole('button', { name: 'Voir l\'état' }).click();
     const pan = p.locator('#an-panneau');
-    await expect.poll(async () => (await pan.locator('h2').innerText()).replace(/\s+/g, ' '), { timeout: 15_000 }).toContain(`Déclaration annuelle d'employeur — ${y0}`);
+    await expect.poll(async () => (await pan.locator('.pa-carte-t b').first().innerText()).replace(/\s+/g, ' '), { timeout: 15_000 }).toContain(`Déclaration annuelle d'employeur ${y0}`);
     expect(await pan.locator('tbody tr').filter({ hasText: 'Sami Gharbi' }).innerText()).toMatch(/08471265\s+2\s+2\s469,000/);
-    expect(await pan.locator('h2').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })).toBe(true);
+    expect(await pan.locator('.pa-carte-t b').first().evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'essai-t42-etat.png') });
-    // Le calendrier : « Préparer » la déclaration annuelle ouvre l'état de l'année qu'elle déclare.
+    // Le calendrier : « Préparer » la déclaration annuelle ouvre l'état de l'année qu'elle déclare, même si on regardait une autre déclaration.
+    await p.locator('#dc-vues [data-dc="mois"]').click();
     await p.goto(`${p.url().split('#')[0]}#/compta`);
     await p.locator('#c-tabs button[data-tab="calendrier"]').click();
     const prep = p.locator(`[data-ec="employeur-${y0}"] .btn`).first();
     await prep.waitFor({ timeout: 15_000 });
     await prep.click();
-    await expect.poll(async () => (await p.locator('#an-panneau h2').innerText().catch(() => '')).replace(/\s+/g, ' '), { timeout: 15_000 }).toContain(`Déclaration annuelle d'employeur — ${y0}`);
+    await expect.poll(async () => (await p.locator('#an-panneau:visible .pa-carte-t b').first().innerText().catch(() => '')).replace(/\s+/g, ' '), { timeout: 15_000 }).toContain(`Déclaration annuelle d'employeur ${y0}`);
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);

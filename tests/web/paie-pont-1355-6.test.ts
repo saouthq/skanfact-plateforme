@@ -139,7 +139,7 @@ describe('la paie confiée au cabinet, et sa déclaration du mois, des deux côt
     // 2. La déclaration que le cabinet a déposée : « il te reste à la verser », et le geste est « Marquer payée… ».
     const ligne = p.locator('#dc-verses li').filter({ hasText: 'retenues et taxes sur les salaires' }).first(); // en janvier, l'année et le trimestre finis passent devant
     await expect.poll(async () => espace(await ligne.innerText()), { timeout: 15_000 }).toContain(`déposée le ${fr(deposeLe)} par ton cabinet · il te reste à la verser`);
-    expect(espace(await ligne.locator('button').innerText())).toBe('Marquer payée…');
+    expect(espace(await ligne.locator('[data-file-v]').innerText())).toBe('Marquer payée…');
     // (1.355.7) La pastille du mois et l'étape « Déclarer » le disent aussi : « à verser » (« en retard » après le 28), jamais
     // « à déclarer » ; l'étape attend le paiement.
     const pastille = p.locator(`#p-mois [data-p-mois="${m}"] small`), etapeD = p.locator('#p-sous .pa-etape[data-sous="declarations"]');
@@ -149,7 +149,7 @@ describe('la paie confiée au cabinet, et sa déclaration du mois, des deux côt
     // (1.355.7) Sur un écran bas, la fenêtre déborde : elle s'ouvre quand même sur son haut (titre, croix, tableau), le curseur
     // dans « Payée le ». Elle s'ouvrait défilée jusqu'au champ, titre coupé.
     await p.setViewportSize({ width: 1280, height: 620 });
-    await ligne.locator('button').click();
+    await ligne.locator('[data-file-v]').click();
     await p.locator('#pd-ok').waitFor({ timeout: 10_000 });
     const fenetre = await p.evaluate(() => {
       const els = [...document.querySelectorAll('#modal-root *')] as HTMLElement[];
@@ -165,7 +165,7 @@ describe('la paie confiée au cabinet, et sa déclaration du mois, des deux côt
     await p.locator('#pd-ok').click();
     await expect.poll(async () => espace(await ligne.innerText()), { timeout: 15_000 }).toContain(`déposée le ${fr(deposeLe)} par ton cabinet`);
     expect(espace(await ligne.innerText())).toContain(`payée le ${fr(payeLe)}`);
-    expect(espace(await ligne.locator('button').innerText())).toBe('Retirer le paiement…');
+    expect(espace(await ligne.locator('[data-file-v]').innerText())).toBe('Retirer le paiement…');
     // La frise dit ce qui est fait ; la mention garde le dépôt du cabinet.
     expect(espace(await etapeD.innerText())).toContain(`la retenue payée le ${fr(payeLe)}`);
     // Payée, remise, déclarée : le mois est fait tant que son trimestre court ; fini, il attend la CNSS, avec sa date.

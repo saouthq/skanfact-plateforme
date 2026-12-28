@@ -101,7 +101,7 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     const ligne = p.locator('#dc-verses li').first();
     await expect.poll(async () => espace(await ligne.innerText()), { timeout: 15_000 }).toContain(`déposée le ${fr(deposeLe)} et payée par ton cabinet`);
     expect(espace(await ligne.innerText())).toContain(`payée le ${fr(payeLe)}`);
-    expect(await ligne.locator('button').count()).toBe(0);
+    expect(await ligne.getByRole('button', { name: /^Marquer/ }).count()).toBe(0); // (1.390.465) « Voir » ouvre la déclaration ; rien n'est à noter
     expect(espace(await p.locator('#dm-depot').innerText())).toBe(`déposée le ${fr(deposeLe)} et payée le ${fr(payeLe)} par ton cabinet`);
     expect(await p.locator('#dm-file').count()).toBe(0);
     expect(espace(await p.locator('#p-body').innerText())).not.toContain('Marquer déposée et payée');
@@ -178,7 +178,7 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     await p.locator('#dc-verses').waitFor({ timeout: 15_000 });
     const ligne = p.locator('#dc-verses li').filter({ hasText: 'Déclaration de décembre' }).first();
     await expect.poll(async () => espace(await ligne.innerText().catch(() => '')), { timeout: 20_000 }).toContain(`déposée le ${fr(deposeLe)} et payée par ton cabinet`);
-    expect(await ligne.locator('button').count()).toBe(0);
+    expect(await ligne.getByRole('button', { name: /^Marquer/ }).count()).toBe(0); // (1.390.465) « Voir » ouvre la déclaration ; rien n'est à noter
     // Et elle le reste : la lecture de l'année en cours (janvier), arrivée après, ne l'efface pas. L'écran redessiné tout de
     // suite (sans attendre de relecture) la dit encore déposée et payée.
     // Une relecture de l'an passé, s'il en fallait une, est retenue : l'écran ne dit que ce qu'il a GARDÉ.

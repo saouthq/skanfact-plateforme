@@ -25030,7 +25030,7 @@ prouver 'les tableaux de la Comptabilité gardent leur cadre dans la carte' "$LC
   '.lf.mg.cpt .cf-onglet .panel table.list { border: 0; border-top: 1px solid var(--sb-trait); border-radius: 0; box-shadow: none; background: none; }' '/* rien */' \
   "$T302W"
 prouver 'les tableaux de la Comptabilité en retrait des bords de la carte' "$LCSS" \
-  '.lf.mg.cpt .cf-onglet .panel > :is(table.list, .scroll-x, [id$="-wrap"]), .lf.mg.cpt .cf-onglet .panel > details > .scroll-x { margin-inline: -16px; }' '/* rien */' \
+  '.lf.mg.cpt .cf-onglet .panel > :is(table.list, .scroll-x, [id$="-wrap"]) { margin-inline: -16px; }' '/* rien */' \
   "$T302W"
 prouver 'au téléphone, les mois vides de la TVA font encore leur carte' "$LCSS" \
   '.lf.mg.cpt .cf-onglet tr.cpt-rien { display: none !important; }' '/* rien */' \
@@ -30687,7 +30687,7 @@ prouver $'modes-de-salaire' modules/personnel/ecrans/entreprise/paie.js $"['vire
 prouver $'dernier-bulletin-au-depart' modules/personnel/ecrans/entreprise/paie.js $'Son dernier bulletin, ${h(deDit(moisD))} : net ${C.money(der.c.net, cur)}|||Son dernier bulletin, ${h(deDit(moisD))}, n\'est pas encore fait' $'Son dernier bulletin, ${h(moisD)} : net ${C.money(der.c.net, cur)}|||Son dernier bulletin, ${h(moisD)}, n\'est pas encore fait' $'la sortie d\'un salarié, son motif et son ancienneté ; la saisie dès un mois ; au téléphone, le pointage en liste'
 prouver $'depart-dit-en-tete' modules/personnel/ecrans/entreprise/paie.js $'e.endDate ? (parti ? `parti le ${C.fmtDate(e.endDate)}` : `sortie prévue le ${C.fmtDate(e.endDate)}`) : \'\'' $'\'\'' $'la sortie d\'un salarié, son motif et son ancienneté ; la saisie dès un mois ; au téléphone, le pointage en liste'
 prouver $'graphique-lettres-droites' modules/socle/ecrans/entreprise/app-1.js $'t.style.transform = Math.abs(k - 1) < 0.01 ? \'\' : `scaleX(${k.toFixed(4)})`;' $'t.style.transform = \'\';' $'la boulangerie revend son vieux four : « Vendu HT » est le chiffre d\'affaires du comptable, la revente est dite à part'
-prouver $'montants-verses-en-colonne' modules/personnel/styles/paie.css $'#dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr) 130px 120px 210px; }' $'#dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr) minmax(110px, auto) minmax(120px, auto) minmax(190px, auto); }' $'la fiche d\'une arrivée, ce que tu verses et quand, l\'année par poste'
+prouver $'montants-verses-en-colonne' modules/personnel/styles/paie.css $'#dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr) 130px 120px 286px; }' $'#dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr) minmax(110px, auto) minmax(120px, auto) minmax(190px, auto); }' $'la fiche d\'une arrivée, ce que tu verses et quand, l\'année par poste'
 prouver $'conges-du-mois-du-bulletin' modules/personnel/ecrans/entreprise/paie.js $'C.leaveBalance(data, slip.employeeId, y, finM < C.today() ? finM : C.today())' $'C.leaveBalance(data, slip.employeeId, y)' $'le bulletin lit les congés acquis à la fin de SON mois, jamais au jour où on le relit'
 prouver $'cmp-apres-avoir' modules/socle/moteur/core-1.js $'else if (round3(unit) !== round3(cmp)) { value = Math.max(0, value); cmp = round3(value / qty); }' $'else if (false) cmp = round3(value / qty);' $'la sortie au prix de l\'avoir recalcule le coût moyen, et l\'entrée suivante tombe juste'
 prouver $'origine-avoir-fournisseur' modules/socle/moteur/core-1.js $'(mv && mv.avoirFournisseur ? \'Avoir fournisseur\' :' $'(mv && false ? \'Avoir fournisseur\' :' $'la ligne d\'un avoir fournisseur se nomme « Avoir fournisseur », un achat reste « Achat »'
@@ -30704,9 +30704,6 @@ prouver $'alertes-lots-perimes' modules/socle/ecrans/entreprise/app-2.js $'const
 prouver $'commande-sans-email-dite' modules/socle/ecrans/entreprise/app-1.js $'if (!String(supE.email || \'\').trim()) {' $'if (false) {' $'(1.387.59, ENTACHATS-10) envoyer une commande à un fournisseur sans e-mail le dit d\'abord : compléter sa fiche, ou noter qu\'elle est partie autrement'
 prouver $'mouvements-retirer-depuis-stock' modules/socle/ecrans/entreprise/app-2.js $'${m.manual ? `<button class="btn btn-sm" data-mv-rm=' $'${false ? `<button class="btn btn-sm" data-mv-rm=' $'(1.387.60, ENTACHATS-9) Stock › Mouvements cherche, filtre par nature, ouvre l\'article, et retire un mouvement saisi à la main'
 prouver $'mouvements-filtre-nature' modules/socle/ecrans/entreprise/app-2.js $'const all = dansLAnnee.filter(m => (!s.mvNature || m.source === s.mvNature)' $'const all = dansLAnnee.filter(m => (true)' $'(1.387.60, ENTACHATS-9) Stock › Mouvements cherche, filtre par nature, ouvre l\'article, et retire un mouvement saisi à la main'
-prouver $'compta : le journal centralisateur replié reste bord à bord' web/public/plateforme/liste.css \
-  $'.lf.mg.cpt .cf-onglet .panel > :is(table.list, .scroll-x, [id$="-wrap"]), .lf.mg.cpt .cf-onglet .panel > details > .scroll-x { margin-inline: -16px; }' $'.lf.mg.cpt .cf-onglet .panel > :is(table.list, .scroll-x, [id$="-wrap"]) { margin-inline: -16px; }' \
-  $'le grossiste lit chaque onglet dans la DA, au bureau et au téléphone, puis saisit l\'achat de septembre oublié'
 prouver $'accueil-dette-des-le-premier-achat' modules/socle/ecrans/entreprise/app-1.js \
   $' || (voitAchats && (data.purchases || []).length > 0);' $';' \
   $'(1.387.62, ENTACHATS-13) une entreprise qui commence par acheter lit ce qu\'elle doit sur l\'accueil, dès son premier achat'
@@ -37369,11 +37366,11 @@ prouver $'V14V l année finie attend soixante jours avant sa déclaration annuel
   $'(`${yy}-12-31` < t || a.dueDate <= addDays(t, 60))' $'(a.dueDate <= addDays(t, 60))' \
   $'dès le 1er janvier, l\'année finie est à déclarer'
 prouver $'V14W la déclaration annuelle sans Voir l état' modules/personnel/ecrans/entreprise/paie.js \
-  $"(x.kind === 'employeur' ? voirEtat(x.year) : '') + geste(x.id, x.label)" $'geste(x.id, x.label)' \
+  $"(x.kind === 'employeur' ? voirEtat(x.year) :" $'(false ? voirEtat(x.year) :' \
   $'T42/T50 (1.390.349)'
 prouver $'V14X Voir l état laisse le panneau hors de l écran' modules/personnel/ecrans/entreprise/paie.js \
-  $"if (pan) pan.scrollIntoView({ block: 'start' });" $'if (pan) void 0;' \
-  $'T42/T50 (1.390.349)'
+  $"if (v) v.scrollIntoView({ block: 'start' });" $'if (v) void 0;' \
+  $'« Préparer » ouvre la déclaration de sa ligne, au même montant ; ce qui court encore se regarde'
 prouver $'V14Y Préparer du calendrier ouvre l année en cours' modules/personnel/ecrans/entreprise/arrivee.js \
   $'paieState.year = String(Number(echeance.slice(0, 4)) - 1);' $'paieState.year = String(Number(echeance.slice(0, 4)));' \
   $'T42/T50 (1.390.349)'
@@ -42985,7 +42982,7 @@ prouver $'V92E : la courbe d\'un compte sort de sa carte au téléphone et à la
 prouver $'V92F : les montants d\'un achat à deux par rangée au petit téléphone' web/public/plateforme/piece.css \
   $'  #view .editor .pay-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }\n  #view .editor .pay-grid > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; padding: 9px 12px; }\n  #view .editor .pay-grid .v { margin: 0; font-size: 16px; }\n' $'' \
   $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
-prouver $'V92G : au livre-journal, un total passe sur son voisin' web/public/plateforme/liste.css \
+prouver $'V92G : à la balance, un total passe sur son voisin' web/public/plateforme/liste.css \
   $'  .lf.mg.cpt .cf-onglet .pay-grid { grid-template-columns: minmax(0, 1fr); }\n' $'' \
   $'un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté'
 prouver $'V92H : « Demander une opération diverse… » sort de sa carte' web/public/plateforme/telephone.css \
@@ -44143,7 +44140,7 @@ prouver $'V111O — l\'acompte se dit dû à qui n\'a jamais payé d\'impôt' mo
 prouver $'V111P — la déclaration annuelle se note avant la fin de l\'année' modules/socle/ecrans/entreprise/compta-mois.js \
   $'&& (x.regle !== \'bilan\' || auj() > `${Number(x.limite.slice(0, 4)) - 1}-12-31`)' $'' $'une ligne par déclaration : les retards d\'abord, leur somme, puis ce qui arrive'
 prouver $'V111Q — « Préparer » la CNSS ouvre le trimestre en cours' modules/personnel/ecrans/entreprise/arrivee.js \
-  $'    if (m) { paieState.year = m[1]; paieState.quarter = m[2]; }\n' $'' $'une ligne par déclaration : les retards d\'abord, leur somme, puis ce qui arrive'
+  $'    if (m) { paieState.year = m[1]; paieState.quarter = m[2]; paieState.moisTouche = true; }\n' $'' $'une ligne par déclaration : les retards d\'abord, leur somme, puis ce qui arrive'
 prouver $'V111R — noté après la date limite, le dépôt se date du jour où on l\'a noté' modules/socle/ecrans/entreprise/compta-mois.js \
   $'x.limite && le > x.limite ? `noté${e} ${quoi} le ${date(le)}` : ' $'' $'« Préparer » ouvre la déclaration de la ligne, et la note sans quitter la page'
 prouver $'V111S — une déclaration décochée se note quand même' modules/socle/ecrans/entreprise/compta-mois.js \
@@ -44308,6 +44305,58 @@ prouver $'V115S — au téléphone, une absence montre ses sept cases' modules/p
   $'> tbody > tr > td { display: none; grid-column: 1; padding: 0; font-size: 12.5px; }' $'> tbody > tr > td { grid-column: 1; padding: 0; font-size: 12.5px; }' $'au téléphone, un bulletin, un solde de congés et une absence tiennent sur une ligne'
 prouver $'V115T — à l\'ordinateur, le résumé du téléphone double les colonnes' modules/personnel/styles/paie-maquette.css \
   $'.pm :is(#p-compteurs, #cg-annee) td small.cg-tel { display: none; }' $'' $'au téléphone, un bulletin, un solde de congés et une absence tiennent sur une ligne'
+prouver $'V116A — les trois déclarations s\'empilent de nouveau' modules/personnel/ecrans/entreprise/paie.js \
+  $'cachee = v => (v === vueD ? \'\' : \' hidden\');' $'cachee = () => \'\';' $'un mois de la bande rouvre la sienne'
+prouver $'V116B — un autre trimestre ramène à la déclaration du mois' modules/personnel/ecrans/entreprise/paie.js \
+  $'s.quarter = e2.target.value; draw(); };' $'s.quarter = e2.target.value; s.decl = \'mois\'; draw(); };' $'un mois de la bande rouvre la sienne'
+prouver $'V116C — un mois de la bande laisse une autre déclaration ouverte' modules/personnel/ecrans/entreprise/paie.js \
+  $'s.moisTouche = true; s.decl = \'mois\';' $'s.moisTouche = true;' $'un mois de la bande rouvre la sienne'
+prouver $'V116D — à l\'ordinateur, le résumé du téléphone se répète sous le nom' modules/personnel/styles/paie-maquette.css \
+  $'.pm :is(#dm-table, #cn-table, #an-table) small.pa-tel { display: none; }' $'' $'un mois de la bande rouvre la sienne'
+prouver $'V116E — « Préparer » un mois ouvre celui qu\'on regardait' modules/personnel/ecrans/entreprise/paie.js \
+  $'if (v === \'mois\') { s.month = n2;' $'if (v === \'mois\') {' $'« Préparer » ouvre la déclaration de sa ligne, au même montant ; ce qui court encore se regarde'
+prouver $'V116F — « Préparer » un trimestre ouvre celui qu\'on regardait' modules/personnel/ecrans/entreprise/paie.js \
+  $'        if (v === \'cnss\') s.quarter = n2;\n' $'' $'« Préparer » ouvre la déclaration de sa ligne, au même montant ; ce qui court encore se regarde'
+prouver $'V116G — « Préparer » laisse la déclaration hors de l\'écran' modules/personnel/ecrans/entreprise/paie.js \
+  $'        s.voirDecl = true; draw();' $'        draw();' $'« Préparer » ouvre la déclaration de sa ligne, au même montant ; ce qui court encore se regarde'
+prouver $'V116H — ce qui court encore se prépare' modules/personnel/ecrans/entreprise/paie.js \
+  $'${enCours ? \'Voir\' : \'Préparer\'}' $'Préparer' $'« Préparer » ouvre la déclaration de sa ligne, au même montant ; ce qui court encore se regarde'
+prouver $'V116I — un mois sans bulletin s\'ouvre sur du vide' modules/personnel/ecrans/entreprise/paie.js \
+  $'dC.salaries ? preparer(`mois:${ty}:${tm}`, true) : \'\'' $'preparer(`mois:${ty}:${tm}`, true)' $'« Préparer » ouvre la déclaration de sa ligne, au même montant ; ce qui court encore se regarde'
+prouver $'V116J — l\'accueil laisse la déclaration qu\'on regardait' modules/personnel/ecrans/entreprise/arrivee.js \
+  $' paieState.decl = d.kind === \'cnss\' ? \'cnss\' : \'annee\';' $'' $'ouvrent chacun la bonne déclaration'
+prouver $'V116K — « Préparer » la CNSS, des Échéances, en ouvre une autre' modules/personnel/ecrans/entreprise/arrivee.js \
+  $'paieState.decl = \'cnss\'; paieState.voirDecl = true; versDeclarations();' $'paieState.voirDecl = true; versDeclarations();' $'ouvrent chacun la bonne déclaration'
+prouver $'V116L — « Préparer » l\'année, des Échéances, en ouvre une autre' modules/personnel/ecrans/entreprise/arrivee.js \
+  $'paieState.decl = \'annee\'; paieState.voirDecl = true; versDeclarations();' $'paieState.voirDecl = true; versDeclarations();' $'T42/T50 (1.390.349)'
+prouver $'V116M — la fin de l\'année ouvre la déclaration du mois' modules/personnel/ecrans/entreprise/paie.js \
+  $'s.tab = \'declarations\'; s.decl = \'annee\';' $'s.tab = \'declarations\';' $'ouvrent chacun la bonne déclaration'
+prouver $'V116N — « Voir la part paie » laisse la CNSS ouverte' modules/personnel/ecrans/entreprise/arrivee.js \
+  $'paieState.quarter = \'\'; paieState.decl = \'mois\';' $'paieState.quarter = \'\';' $'ouvrent chacun la bonne déclaration'
+prouver $'V116O — d\'une autre page, la déclaration reste sous l\'écran' modules/personnel/ecrans/entreprise/paie.js \
+  $'voir(); setTimeout(voir, 0);' $'voir();' $'ouvrent chacun la bonne déclaration'
+prouver $'V116P — à la tablette, les deux gestes d\'une ligne se mettent l\'un sous l\'autre' modules/personnel/styles/paie.css \
+  $'minmax(0, 1fr) 130px 120px 286px; }' $'minmax(0, 1fr) 130px 120px 210px; }' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
+prouver $'V116Q — au téléphone, la suite du titre prend trois lignes' modules/personnel/styles/paie-maquette.css \
+  $'@media (max-width: 1240px) { .pm .dc-suite { display: none; } }' $'' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
+prouver $'V116R — au téléphone, un impôt montre ses quatre cases' modules/personnel/styles/paie-maquette.css \
+  $'> * > tr > td { display: none; padding: 0; }' $'> * > tr > td { padding: 0; }' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
+prouver $'V116S — au téléphone, le poste s\'ajoute sous le nom' modules/personnel/styles/paie-maquette.css \
+  $'  .pm .pa-une td:first-child > div.muted { display: none; }\n' $'' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
+prouver $'V116T — au téléphone, le choix de la déclaration est trop bas pour le doigt' modules/personnel/styles/paie-maquette.css \
+  $'min-width: 0; height: 48px; display: grid;' $'min-width: 0; height: 32px; display: grid;' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
+prouver $'V116U — neuf boutons de fiches au-dessus du fichier' modules/personnel/ecrans/entreprise/paie.js \
+  $'(gs.length > 3' $'(gs.length > 300' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
+prouver $'V116V — la visite de la CNSS montre une déclaration cachée' modules/socle/visites/visites.js \
+  $'avant: () => { const b = $(\'#dc-vues [data-dc="cnss"]\'); if (b) b.click(); return !!b; },' $'avant: () => true,' $'pointer, ajouter un compte, déposer la CNSS : chacun vise ce que le téléphone montre'
+prouver $'V116W — au téléphone, ce que dit l\'étape ouverte ne se lit nulle part' modules/personnel/styles/paie-maquette.css \
+  $'  .pm .pa-vue-dit { display: block; }\n' $'' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
+prouver $'V116X — au téléphone, « Embaucher » reprend une ligne entière en haut de chaque vue' modules/personnel/styles/paie-maquette.css \
+  $'  .pm #p-embaucher { display: none; }\n' $'' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
+prouver $'V116Y — au téléphone, « Embaucher » a disparu sans rejoindre le menu' modules/personnel/ecrans/entreprise/paie.js \
+  $'!$(\'#p-embaucher\').getClientRects().length ?' $'false ?' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
+prouver $'V116Z — au téléphone, ce que dit chaque étape se replie en colonne sous son nom' modules/personnel/styles/paie-maquette.css \
+  $'  .pm .pa-etape .d { display: none; }\n' $'' $'au téléphone, une ligne par déclaration, par impôt et par salarié ; la page tient en cinq écrans'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -1103,8 +1103,8 @@
           texte: 'Chaque mois, les bulletins de tes salariés : SkanFact les calcule à partir de leur fiche, de leurs congés et de leurs avances. <b>Les taux sont réglables</b> (dans les Réglages de la paie) : ton comptable les vérifie une fois.' },
         // (1.390.389) Les déclarations sont une étape du mois (1.234.0) : l'onglet d'avant n'existe plus, et l'étape parlait de
         // la CNSS devant « Payer les salaires ».
-        { page: '#/paie', avant: sousVue('#p-tabs', 'bulletins', 'declarations'), cible: ['#view .panel', '#view .cf-carte', '#view .lf', '#p-body'], cote: 'dessus', titre: 'La CNSS',
-          texte: 'La déclaration du trimestre, prête à recopier ou à envoyer à ton comptable. « Marquer déposée » est un pense-bête : SkanFact ne dépose rien à ta place.' },
+        { page: '#/paie', avant: sousVue('#p-tabs', 'bulletins', 'declarations'), cible: ['#dc-verses', '#view .cf-carte', '#view .lf', '#p-body'], cote: 'dessous', titre: 'Les déclarations de la paie',
+          texte: 'Ce que tu verses, et quand : la déclaration du mois, la CNSS du trimestre, celle de l\'année. <b>« Préparer »</b> ouvre la bonne, juste dessous. « Marquer déposée » est un pense-bête : SkanFact ne dépose rien à ta place.' },
         // — Stock et biens
         { chapitre: 'Stock et biens', couleur: 'acheter', page: '#/stock', avant: onglet('#st-tabs', 'etat'), cible: '#view table.list, #view .panel', cote: 'dessus', titre: 'Le stock',
           texte: 'Ce qui est sur l\'étagère, sa valeur, et ce qu\'il faut recommander. Les achats le remplissent, les ventes le vident — <b>tout seuls</b>.' },
@@ -2541,12 +2541,13 @@
       manque: { texte: 'Il te faut d\'abord des bulletins — la déclaration les additionne.', visite: 'bulletin' },
       mesure: () => deposees(), but: n0 => deposees() > n0,
       bravo: 'La déclaration est notée déposée',
-      conclusion: 'SkanFact ne dépose rien et ne se connecte à aucune administration : « Marquer déposée » est ton pense-bête, pour que le rappel s\'arrête. Si tu t\'es trompé : « Annuler » dans le bandeau du bas, ou plus tard choisis ce trimestre dans la liste de « Déclaration CNSS » — son bouton devient « Retirer « déposée » ».',
+      conclusion: 'SkanFact ne dépose rien et ne se connecte à aucune administration : « Marquer déposée » est ton pense-bête, pour que le rappel s\'arrête. Si tu t\'es trompé : « Annuler » dans le bandeau du bas, ou plus tard choisis « La CNSS », puis ce trimestre : son bouton devient « Retirer « déposée » ».',
       etapes: [
-        { page: '#/paie', avant: sousVue('#p-tabs', 'bulletins', 'declarations'), cible: '#view .panel', cote: 'dessous', titre: 'Ce qui reste à déposer',
-          texte: 'En tête, chaque déclaration que les bulletins rendent due, avec son échéance et son montant. Une échéance <b>dépassée</b> est en orange : c\'est elle qu\'il faut déposer en premier.' },
-        { cible: ['#view .panel:has(#d-quarter)', '#d-quarter'], cote: 'dessus', titre: 'Le tableau à recopier',
-          texte: 'Choisis le trimestre dans la liste : un salarié par ligne, son salaire soumis (l\'assiette), sa part, la tienne et l\'accident du travail. Un matricule CNSS manquant est nommé sous le tableau.' },
+        { page: '#/paie', avant: sousVue('#p-tabs', 'bulletins', 'declarations'), cible: '#dc-verses', cote: 'dessous', titre: 'Ce qui reste à déposer',
+          texte: 'En tête, chaque déclaration que les bulletins rendent due, avec son échéance et son montant. Une échéance <b>dépassée</b> est en orange : c\'est elle qu\'il faut déposer en premier. « Préparer » ouvre la sienne.' },
+        // (1.390.465) Une déclaration à la fois sous la liste : la visite montre celle de la CNSS.
+        { avant: () => { const b = $('#dc-vues [data-dc="cnss"]'); if (b) b.click(); return !!b; }, cible: ['#cn-etat', '#d-quarter'], cote: 'dessus', titre: 'Ce que tu verses à la CNSS',
+          texte: 'Choisis le trimestre en haut à droite. D\'abord le total à verser ; plus bas, un salarié par ligne : son salaire soumis (l\'assiette), sa part, la tienne et l\'accident du travail. Un matricule CNSS qui manque est nommé entre les deux.' },
         { cible: ['#cn-fichier-bloc', '#cn-fichier'], cote: 'dessus', facultatif: true, titre: 'Le fichier à déposer',
           texte: '<b>« Fabriquer le fichier CNSS… »</b> écrit le fichier de télédéclaration des salaires : tu le déposes sur le portail de la CNSS au lieu d\'y taper chaque salarié. Il porte le nom que la CNSS exige — <b>ne le renomme pas</b>. S\'il manque une information (un numéro d\'assuré, ton matricule d\'employeur), la ligne le dit, avec le bouton qui ouvre la bonne fiche. Il se fabrique une fois le trimestre <b>terminé</b>. Sur le portail, vérifie que le nombre de salariés et le total sont ceux du tableau.' },
         { cible: '#cn-csv', cote: 'dessous', facultatif: true, titre: 'Pour recopier',

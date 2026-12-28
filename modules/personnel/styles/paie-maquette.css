@@ -1589,6 +1589,7 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm .pa-etape .n { position: relative; z-index: 1; width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--papier); color: var(--gris); border: 2px solid var(--trait-fort); box-sizing: border-box; margin-bottom: 3px; }
 .pm .pa-etape b { font-size: 14px; }
 .pm .pa-etape .d { font-size: 12.5px; color: var(--gris); }
+.pm .pa-vue-dit { display: none; margin: -4px 0 14px; font-size: 13.5px; line-height: 1.45; color: var(--gris); }
 .pm .pa-etape.fait .n { background: var(--sarcelle); color: #fff; border-color: var(--sarcelle); }
 .pm .pa-etape.cours .n { color: var(--sarcelle-texte); border-color: var(--sarcelle); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sarcelle) 18%, transparent); }
 .pm .pa-etape.cours .d { color: var(--encre); }
@@ -1616,7 +1617,8 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 @media (max-width: 760px) {
   .pm .pa-etape { padding-right: 6px; }
   .pm .pa-etape .d { display: none; }
-  .pm .pa-etape.ouverte .d, .pm .pa-etape.cours .d { display: block; }
+  .pm .pa-vue-dit { display: block; }
+  .pm #p-embaucher { display: none; }
   .pm .apy-l.pa-payer-l li { grid-template-columns: 30px minmax(0, 1fr); }
   .pm .apy-l.pa-payer-l .pa-payer-g { grid-column: 1 / -1; justify-content: flex-start; }
 }
@@ -1693,6 +1695,45 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
   .pm #cg-annee table.list.pa-liste[data-cartes] > tbody > tr > td:nth-child(5) { grid-column: 3; grid-row: 1; align-self: start; order: 0; font-size: 15px; }
   .pm #cg-annee table.list.pa-liste[data-cartes] > tbody > tr > td:nth-child(5)::after { content: ' j'; }
   .pm :is(#p-compteurs, #cg-annee) td small.cg-tel { display: block; }
+}
+
+/* (1.390.465) « Déclarer » : la liste de ce qu'on verse, puis UNE déclaration, choisie juste au-dessus d'elle. */
+#view #p-body #dc-vues { width: fit-content; max-width: 100%; margin: 16px 0 12px; scroll-margin-top: 16px; }
+.pm .dc-vues button small { font-size: 12px; font-weight: 500; opacity: .75; }
+.pm .dc-corps { padding: 4px 16px 14px; }
+.pm .dc-corps > .sub-h:last-child { margin-bottom: 0; }
+.pm .dc-corps > div:first-child > .sub-h:first-child { margin-top: 0; }
+.pm .cn-groupe > summary { cursor: pointer; }
+.pm .cn-groupe .cn-voir { margin-left: 6px; color: var(--sarcelle-texte); font-weight: 600; }
+.pm .cn-groupe[open] .cn-voir { display: none; }
+.pm .cn-groupe[open] > .ctrl-geste { margin-top: 6px; }
+.pm .dc-suite { font-style: normal; }
+.pm :is(#dm-table, #cn-table, #an-table) small.pa-tel { display: none; }
+@media (max-width: 1240px) { .pm .dc-suite { display: none; } }
+@media (min-width: 761px) and (max-width: 960px) {
+  .pm #dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr) 130px 120px; }
+  .pm #dc-verses .dc-gestes { grid-column: 2 / -1; }
+}
+@media (max-width: 760px) {
+  #view #p-body #dc-vues { display: flex; width: 100%; }
+  #view #p-body #dc-vues > button { flex: 1 1 0; min-width: 0; height: 48px; display: grid; justify-items: center; align-content: center; gap: 0; padding: 4px 6px; line-height: 1.25; }
+  /* Une ligne de ce qu'on verse : quoi à gauche, combien et avant quand à droite, ses deux gestes dessous. */
+  .pm #dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; }
+  .pm #dc-verses .pa-ctl li > svg { grid-column: 1; grid-row: 1; }
+  .pm #dc-verses .pa-ctl li > span:first-of-type { grid-column: 2; grid-row: 1 / 3; }
+  .pm #dc-verses .pa-mt { grid-column: 3; grid-row: 1; text-align: right; }
+  .pm #dc-verses .pa-q { grid-column: 3; grid-row: 2; text-align: right; font-size: 12px; }
+  .pm #dc-verses .dc-gestes { grid-column: 2 / -1; margin-top: 8px; }
+  /* Un salarié, un impôt : une ligne. Son nom, ce qui l'explique dessous, son montant à droite. */
+  .pm table.list.pa-une[data-cartes] > thead { display: none; }
+  .pm table.list.pa-une[data-cartes] > * > tr { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 10px 14px; }
+  .pm table.list.pa-une[data-cartes] > * > tr > td { display: none; padding: 0; }
+  .pm table.list.pa-une[data-cartes] > * > tr > td:is(:first-child, .pa-dit) { display: block; }
+  .pm table.list.pa-une[data-cartes] > * > tr > td::before { content: none; }
+  .pm table.list.pa-une[data-cartes] > * > tr > td:first-child { grid-column: 1; }
+  .pm table.list.pa-une[data-cartes] > * > tr > td.pa-dit { grid-column: 2; grid-row: 1; text-align: right; font-size: 15px; font-weight: 650; }
+  .pm :is(#dm-table, #cn-table, #an-table) small.pa-tel { display: block; font-size: 12px; font-weight: 400; color: var(--gris); }
+  .pm .pa-une td:first-child > div.muted { display: none; }
 }
 
 /* (1.390.458) « À régler » au téléphone : la phrase prend toute la ligne, son bouton passe dessous. À côté d'elle, deux boutons la

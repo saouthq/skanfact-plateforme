@@ -74,8 +74,8 @@
   // trimestre (10.14.1) — pas le trimestre en cours, éteint, qu'on trouvait à la place.
   Socle.poser('a-faire', 'personnel', { rang: 32, id: 'declarations-sociales', label: 'Voir les déclarations', run: vers('#/paie', () => {
     paieState.tab = 'declarations';
-    const d = C.socialDue(data).find(x => x.kind === 'cnss');
-    if (d) { paieState.year = String(d.year); paieState.quarter = String(d.quarter); }
+    const dues = C.socialDue(data), d = dues.find(x => x.kind === 'cnss') || dues[0];
+    if (d) { paieState.year = String(d.year); paieState.moisTouche = true; paieState.decl = d.kind === 'cnss' ? 'cnss' : 'annee'; if (d.quarter) paieState.quarter = String(d.quarter); }
   }) });
   // « Voir les bulletins », et le même bouton dans les contrôles avant clôture (`controle`, qui reçoit le contrôle) :
   // le PREMIER mois qui manque (10.14.1) ; « 44 bulletins de paie à établir » sur trois ans menait au
@@ -110,14 +110,14 @@
   // (1.390.462) « Préparer » la CNSS due le 15/10 ouvre le 3e trimestre, pas celui en cours.
   const versTrimestre = echeance => {
     const s = echeance ? C.echeanceSociale('cnss', echeance) : null, m = s && /^cnss-(\d{4})-T([1-4])$/.exec(s.id);
-    if (m) { paieState.year = m[1]; paieState.quarter = m[2]; }
-    versDeclarations();
+    if (m) { paieState.year = m[1]; paieState.quarter = m[2]; paieState.moisTouche = true; }
+    paieState.decl = 'cnss'; paieState.voirDecl = true; versDeclarations();
   };
   const retirerDeclaration = (id, label, apres) => avecPaie(E => E.retirerDeclarationSociale(id, label, apres));
   // (1.390.349, essai comptable T42) « Préparer » la déclaration annuelle due le 30/04/2029 ouvre l'état de 2028, pas l'année en cours.
   const versAnnuelle = echeance => {
     if (/^\d{4}/.test(echeance || '')) { paieState.year = String(Number(echeance.slice(0, 4)) - 1); paieState.moisTouche = true; }
-    paieState.voirAnnuelle = true; versDeclarations();
+    paieState.decl = 'annee'; paieState.voirDecl = true; versDeclarations();
   };
   // (1.355.9) La déclaration MENSUELLE porte la TVA et la part paie : l'onglet TVA de la Comptabilité dit ce que la paie y
   // ajoute (`partDuMois`, null sans bulletin ce mois-là) et ouvre CE mois dans les déclarations de la paie (`ouvrirMois`) —
@@ -140,7 +140,7 @@
   };
   const ouvrirMois = ym => vers('#/paie', () => {
     paieState.tab = 'declarations'; paieState.year = ym.slice(0, 4); paieState.month = String(Number(ym.slice(5, 7)));
-    paieState.moisTouche = true; paieState.quarter = '';
+    paieState.moisTouche = true; paieState.quarter = ''; paieState.decl = 'mois'; paieState.voirDecl = true;
   })();
   Socle.remplir('declarations-sociales', 'personnel', () => [
     { id: 'cnss', preparer: versTrimestre, retirer: retirerDeclaration },

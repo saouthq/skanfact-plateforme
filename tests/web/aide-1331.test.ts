@@ -163,7 +163,7 @@ describe('l\'aide, le guide et le support, à la souris (1.331.0)', () => {
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/aide/cloture`);
     await p.locator('.help-body').waitFor({ timeout: 20_000 });
     await p.locator('[data-geste]').click();
-    await p.getByRole('heading', { name: /^L'historique/ }).waitFor({ timeout: 10_000 });
+    await p.locator('#lv-clos-journal').waitFor({ timeout: 10_000 });
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/aide/cloture`);
     await p.locator('.help-body').waitFor({ timeout: 20_000 });
     await p.locator('.aide-tete .chemin [data-home]').click();

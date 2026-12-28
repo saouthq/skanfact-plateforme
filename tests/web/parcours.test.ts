@@ -1135,6 +1135,7 @@ describe('le parcours, à la souris', () => {
 
     // L'état récapitulatif CNSS du trimestre : les cotisations sur le total des salaires, au taux du régime, et le total
     // des salaires en lettres ; il s'imprime.
+    await p.locator('#dc-vues [data-dc="cnss"]').click(); // (1.390.465) une déclaration à la fois : le mois, la CNSS, l'année
     await p.locator('#d-quarter').selectOption(String(Math.ceil(mois / 3)));
     const etat = p.locator('#cn-etat');
     await etat.waitFor();
@@ -1151,7 +1152,8 @@ describe('le parcours, à la souris', () => {
     expect(etatImprime.texte).toContain(KC.amountToWords(salaires, 'DT').replace(/[\u00a0\u202f]/g, ' '));
     // (1.73.0) La déclaration annuelle d'employeur : « Net des bulletins » (la tuile « Net versé » ne compte que les bulletins
     // payés), et son état en CSV aux colonnes du moteur commun, que le Cabinet exporte aussi, avec son total.
-    expect(await p.locator('h2', { hasText: 'Déclaration annuelle d\'employeur' }).locator('xpath=..').locator('thead th').allTextContents()).toContain('Net des bulletins');
+    await p.locator('#dc-vues [data-dc="annee"]').click();
+    expect(await p.locator('#an-table thead th').allTextContents()).toContain('Net des bulletins');
     const [anCsv] = await Promise.all([p.waitForEvent('download'), p.locator('#an-csv').click()]);
     const lignesAn = fs.readFileSync(await anCsv.path(), 'utf8').replace(/^\ufeff/, '').split('\r\n').filter(Boolean);
     expect(lignesAn[0]).toBe('Salarié;CIN;N° CNSS;Mois payés;Brut annuel;CNSS retenue;IRPP retenu;Solidarité;Net des bulletins');

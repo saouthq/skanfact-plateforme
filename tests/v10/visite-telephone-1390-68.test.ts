@@ -56,7 +56,7 @@ describe('(1.390.68) au téléphone, chaque étape de la découverte éclaire qu
   it('les listes visent aussi leurs cartes du téléphone, après le tableau', () => {
     const attendus: Array<[string, string]> = [
       ['Les clients', '#list-wrap .lc-cartes'], ['Les fournisseurs', '#list-wrap .lc-cartes'], ['Achats et dépenses', '#list-wrap .la-cartes'],
-      ['Les bulletins', '#p-body'], ['La CNSS', '#p-body'], ['Les statistiques', '#view .lf.mg'],
+      ['Les bulletins', '#p-body'], ['Les déclarations de la paie', '#p-body'], ['Les statistiques', '#view .lf.mg'],
     ];
     for (const [titre, tel] of attendus) {
       const e = parTitre(titre);

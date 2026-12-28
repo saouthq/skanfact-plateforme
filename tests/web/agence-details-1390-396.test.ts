@@ -108,7 +108,8 @@ describe('les détails trouvés par l\'agence (1.390.396)', () => {
       expect(espace(await ligne.innerText()), qui).toContain('pas encore déposée par ton cabinet');
       expect(espace(await p.locator('#dc-qui').innerText()), qui).toContain('Ton cabinet dépose la déclaration du mois');
       if (y === Number(aujourdhui.slice(0, 4))) expect(espace(await p.locator(`#p-mois [data-p-mois="${m}"] small`).innerText()), qui).toBe('non déclarée');
-      await expect.poll(() => p.locator('#an-panneau').count(), { timeout: 10_000 }).toBe(1);
+      await p.locator('#dc-vues [data-dc="annee"]').click(); // (1.390.465) une déclaration à la fois
+      await expect.poll(() => p.locator('#an-panneau:visible').count(), { timeout: 10_000 }).toBe(1);
       const annuel = espace(await p.locator('#an-panneau').innerText());
       if (qui === 'paie') {
         expect(await p.locator('#an-achats-caches').count()).toBe(1);

@@ -1277,13 +1277,13 @@
 <p>Employer quelqu'un crée deux obligations qui reviennent : la <b>déclaration CNSS</b>, tous les trimestres, et la <b>déclaration annuelle d'employeur</b>, une fois par an. Aucune des deux ne se rappelle à toi : la CNSS ne relance pas, elle pénalise.</p>
 <p>SkanFact <b>ne dépose rien</b> et ne se connecte à aucune administration. Il prépare le tableau, te rappelle la date, et te laisse recopier ou envoyer. C'est volontaire : une application qui déposerait à ta place devrait être maintenue à chaque changement de formulaire, et se tromperait un jour sans que tu le saches.</p>
 <h3>La CNSS, tous les trimestres</h3>
-<p>Onglet <b>Paie → Déclarations</b>, choisis le trimestre. Un salarié par ligne, avec :</p>
+<p><b>Paie → Le mois → Déclarer</b> : en haut, ce que tu verses et quand ; dessous, une déclaration à la fois. Sur la ligne de la CNSS, <b>« Préparer »</b> ouvre la sienne : d'abord le total à verser, puis un salarié par ligne, avec :</p>
 <ul>
   <li>son <b>assiette</b> — le brut soumis à cotisation sur les trois mois ;</li>
   <li>la <b>part salarié</b>, déjà retenue sur ses bulletins ;</li>
   <li>la <b>part employeur</b> et l'<b>accident du travail</b>, à ta charge.</li>
 </ul>
-<p>Le <b>total est ce que tu verses à la CNSS</b>, les deux parts confondues. Un matricule CNSS manquant sur une fiche est signalé sous le tableau : la déclaration ne peut pas partir sans lui.</p>
+<p>Le <b>total est ce que tu verses à la CNSS</b>, les deux parts confondues. Un matricule CNSS manquant sur une fiche est signalé sous le total : la déclaration ne peut pas partir sans lui.</p>
 <p>Échéance usuelle : le 15 du mois suivant la fin du trimestre — le jour se règle dans la <a href="#/compta">Comptabilité</a>, onglet Échéances, et la Paie le lit au même endroit. <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>
 <h3>Le fichier à déposer</h3>
 <p>Un trimestre <b>terminé</b>, <b>« Fabriquer le fichier CNSS… »</b> écrit le fichier de télédéclaration des salaires : sur le portail de la CNSS, tu le déposes au lieu de taper chaque salarié. Il porte le nom que la CNSS exige — <b>ne le renomme pas</b>, le portail refuserait un autre nom.</p>

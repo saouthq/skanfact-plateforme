@@ -38,6 +38,19 @@ async function personne(prenom: string) {
   return { email, jeton };
 }
 
+// La marque d'une lecture est la plus petite transaction encore ouverte sur TOUT le serveur de bases, les essais voisins compris :
+// une écriture d'à côté la retient, et ce qu'on vient d'écrire ici repart une fois de trop (sans dommage : il n'est pas perdu). Ces
+// essais comptent à l'objet près : ils relisent jusqu'à une marque qui a passé la dernière écriture de leur entreprise.
+async function auCalme<T>(ent: string, lire: () => Promise<T>, marque: (x: T) => string): Promise<T> {
+  for (let i = 0; ; i++) {
+    const x = await lire();
+    const { rows } = await admin.query<{ x: string }>(`select xid::text x from (select xid from socle.dossier_v10 where entreprise = $1 union all select xid from socle.dossier_v10_retire where entreprise = $1) l
+      where xid < pg_snapshot_xmax(pg_current_snapshot()) order by xid desc limit 1`, [ent]);
+    if (BigInt(marque(x)) > BigInt(rows[0]?.x ?? '0') || i >= 400) return x;
+    await new Promise((r) => { setTimeout(r, 25); });
+  }
+}
+
 beforeAll(async () => {
   await admin.connect();
   declarerGestesVentes();
@@ -51,8 +64,9 @@ describe('relire le dossier par différence', () => {
     const nadia = await personne('Nadia');
     const ent = String((await appeler('POST', '/entreprises', nadia.jeton, { raisonSociale: 'Épicerie Ben Youssef' })).corps.id);
     await appeler('POST', '/moi/code', nadia.jeton, { methode: 'application' });
-    const lire = async (jeton: string, depuis?: Lecture) =>
+    const uneFois = async (jeton: string, depuis?: Lecture) =>
       (await appeler('GET', `/entreprises/${ent}/dossier-v10${depuis ? `?depuis=${depuis.marque}&profil=${encodeURIComponent(depuis.profil)}` : ''}`, jeton)).corps as unknown as Lecture;
+    const lire = (jeton: string, depuis?: Lecture) => auCalme(ent, () => uneFois(jeton, depuis), (l) => l.marque);
     const ecrire = (jeton: string, changements: unknown[]) => appeler('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements });
     const cles = (l: Lecture) => l.objets.map((o) => `${o.collection}/${o.cle}`).sort();
 
@@ -90,7 +104,7 @@ describe('relire le dossier par différence', () => {
     // Une écriture encore en cours pendant la lecture : la lecture ne la voit pas, la suivante la rend.
     await admin.query('begin');
     await admin.query(`update socle.dossier_v10 set contenu = jsonb_set(contenu, '{name}', '"Café El Walima, Sousse"') where entreprise = $1 and cle = 'c1'`, [ent]);
-    const l6 = await lire(nadia.jeton, l5);
+    const l6 = await uneFois(nadia.jeton, l5);
     expect(l6.objets.find((o) => o.cle === 'c1')?.contenu.name ?? 'pas relu').not.toBe('Café El Walima, Sousse');
     await admin.query('commit');
     const l7 = await lire(nadia.jeton, l6);
@@ -142,7 +156,7 @@ describe('relire le dossier par différence', () => {
       expect((await appeler('POST', `/entreprises/${ent}/dossier-v10`, nadia.jeton, { changements: Array.from({ length: 500 }, (_, j) => piece(i + j)) })).statut).toBe(200);
     }
     const lire = (q = '') => app.inject({ method: 'GET', url: `${VERSION}/entreprises/${ent}/dossier-v10${q}`, headers: { authorization: `Bearer ${nadia.jeton}` } });
-    const entiere = await lire();
+    const entiere = await auCalme(ent, () => lire(), (r) => (r.json() as Lecture).marque);
     const l = entiere.json() as Lecture;
     expect(l.objets.filter((o) => o.collection === 'documents')).toHaveLength(1_500);
     expect((await appeler('POST', `/entreprises/${ent}/dossier-v10`, nadia.jeton, { changements: [piece(1_500)] })).statut).toBe(200);

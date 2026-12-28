@@ -94,6 +94,13 @@ describe('les finitions du téléphone et de la tablette', () => {
       expect(erreurs).toEqual([]);
       await cx.close();
     }
+    // Sans cabinet relié, la Paie n'a que « ⋯ » et « Guide-moi » au téléphone : ils partagent une rangée, à côté du titre.
+    const seule = await t.artisan([['employees', { id: 'e-9', name: 'Sana Gharbi', firstName: 'Sana', lastName: 'Gharbi', grossSalary: 1200, hireDate: '2025-01-15' }]]);
+    const s = await t.ouvrir(seule, '#/paie', ecran(390));
+    await s.p.locator('#p-tabs').waitFor({ timeout: 20_000 });
+    const tete = await s.p.evaluate(rangees, '#p-head');
+    if (tete.boutons !== 2 || tete.seuls) vu.push(`#/paie sans cabinet : ${tete.boutons} boutons, ${tete.seuls} seul`);
+    await s.cx.close();
     const d = `#/dossier/${a.ent}`, { cx, p, erreurs } = await cabinet(ecran(390), `${d}/comptabilite/journal/${jour().slice(0, 4)}`);
     await p.locator('.cp-tete .cp-menu').waitFor({ timeout: 20_000 });
     // La page se redessine quand le mois arrive : le bouton mesuré à cet instant n'a plus de boîte.
@@ -106,6 +113,14 @@ describe('les finitions du téléphone et de la tablette', () => {
   it('un montant tient dans sa case avec son « DT », et rien ne passe sur la colonne d\'à côté', async () => {
     const vu: string[] = [];
     const lire = async (p: Page, ou: string, quoi: string, uneLigne: boolean) => { for (const x of await p.evaluate(deborde, [quoi, uneLigne] as [string, boolean])) vu.push(`${ou} : ${x}`); };
+    // Les livres complets (grand livre, balance, états financiers) s'ajoutent d'un geste, à l'ordinateur.
+    const bureau = await t.ouvrir(a, '#/compta', { largeur: 1280, hauteur: 800, doigt: false });
+    await bureau.p.locator('#c-tabs [data-tab="livres"]').click();
+    await bureau.p.locator('#c-plus').click();
+    await bureau.p.locator('#modal-root .modal').last().getByRole('button', { name: 'Les ajouter', exact: true }).click();
+    await bureau.p.locator('#c-sous [data-tab="balance"]').waitFor({ timeout: 10_000 });
+    await expect.poll(async () => JSON.stringify(await t.api('GET', `/entreprises/${a.ent}/dossier-v10`, a.jeton)), { timeout: 15_000 }).toContain('compta.livres');
+    await bureau.cx.close();
     for (const l of [320, 390, 768, 820, 1180, 1280, 1440]) {
       const { cx, p, erreurs } = await t.ouvrir(a, '#/tresorerie', l > 1200 ? { largeur: l, hauteur: 800, doigt: false } : ecran(l));
       await aller(p, '#/tresorerie', '.tr-c-solde');
@@ -126,6 +141,10 @@ describe('les finitions du téléphone et de la tablette', () => {
         await p.locator('#ecr-t tfoot td.nw').first().waitFor({ timeout: 10_000 });
         await lire(p, `Livre-journal à ${l}`, '#ecr-t :is(.ecr-l, tfoot) td.r', true);
         expect(await p.locator('#ecr-od-demander').evaluate((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= document.documentElement.clientWidth; })).toBe(true);
+        // Les livres complets gardent leurs chiffres en grille : un par ligne au téléphone.
+        await p.locator('#c-sous [data-tab="balance"]').tap();
+        await p.locator('#c-body .pay-grid .v').first().waitFor({ timeout: 10_000 });
+        await lire(p, `Balance à ${l}`, '#c-body .pay-grid .v', true);
       }
       expect(erreurs).toEqual([]);
       await cx.close();

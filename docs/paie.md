@@ -2846,3 +2846,43 @@ aux équipes qui tournent. La maquette a été validée le 28/12/2026 (« Oui go
 
 Tests : `tests/moteur/semaine-1390-457.test.ts`, `tests/v10/conges-pointes-1390-202.test.ts`, `tests/web/equipes-datees-1390-457.test.ts`,
 `tests/web/semaine-{souris,doigt,horaires,equipes}-1390-458.test.ts` ; preuves V103A et suivantes.
+
+## « Le mois » ne se contredit plus, et « Déclarer » une déclaration à la fois (1.390.464 et 1.390.465)
+
+Annoncé à Skander le 27/12/2026, quand il a demandé ce qui n'allait pas dans la paie : des écrans qui se contredisent, des lignes qui ne disent rien,
+et « Déclarer » sur une seule page interminable.
+
+### Ce qui se contredisait (1.390.464)
+
+1. **La pastille d'un onglet compte les lignes de sa liste.** « Aujourd'hui » annonçait 17, sa liste en montrait 3 : les fiches à compléter se
+   regroupent en une ligne, et la pastille compte désormais ces lignes (`lignesARappeler`).
+2. **Une absence notée au pointage est une absence.** « Aucune absence cette année » s'affichait à côté d'un solde qui en comptait. `absencesNotees(data,
+   année)` (compta-paie.js) les rend en périodes, à côté des congés saisis : un jour de repos ne coupe pas une période, un jour travaillé si, un mois
+   où rien n'est noté aussi. La ligne dit « notée au pointage » et ouvre le mois du salarié. Le solde se compte sur la même lecture des jours
+   (`joursNotes`), et le Cabinet montre la même liste.
+3. **« Ce qui change » ne montre que ce qui change.** Les autres tiennent sur une ligne, dépliée à la demande : « 7 salariés présents, à leurs
+   horaires : rien ne change · 26 j payés chacun ». Les heures de nuit n'ont de ligne que si leur plage est réglée.
+4. **« La journée » ne redit pas sous chaque nom ce que dit le titre de son équipe.**
+5. « Montre cette page à ton comptable avant de déposer » ne se dit que sur « Déclarer », et la fin de l'année se lit dans l'ordre des dates.
+6. **Au téléphone**, un bulletin, un solde de congés et une absence tiennent chacun sur une ligne : le nom, ce qui compte à droite, le reste à
+   l'ouverture. Ces lignes étaient des cartes de trois à sept étages.
+
+### « Déclarer » (1.390.465)
+
+- **La liste de ce qu'on verse, puis une seule déclaration** : `#dc-vues` choisit le mois, la CNSS du trimestre ou l'année (`s.decl`). Les trois
+  s'empilaient, salarié par salarié : 3 875 px à l'ordinateur et 11 935 au téléphone, il en reste 1 718 à 2 334 et 3 020 à 4 201.
+- **« Préparer », sur une ligne, ouvre la déclaration de cette ligne**, amenée à l'écran avec le choix au-dessus (`s.voirDecl`). Ce qui court encore
+  dit « Voir », la déclaration annuelle « Voir l'état », et un mois sans bulletin n'a pas de bouton. La ligne et sa déclaration disent le même montant.
+- **Chaque chemin ouvre la bonne** : « À faire » la plus ancienne CNSS due, les Échéances celle de l'échéance, « Voir la part paie » celle du mois de
+  la TVA, la fin de l'année l'annuelle. D'une autre page, le socle remonte la page neuve une fois dessinée : on redescend après lui (`setTimeout`).
+- **La CNSS** : le total à verser d'abord, ce qui manque, le fichier et les gestes, puis le détail salarié par salarié. Plus de trois fiches au même manque
+  font une phrase, et leurs noms s'ouvrent à la demande.
+- Au téléphone (`pa-une`), un impôt ou un salarié est une ligne : ce qui l'explique dessous (`small.pa-tel`), son montant à droite (`td.pa-dit`).
+
+Tests : `tests/moteur/absences-notees-1390-464.test.ts`, `tests/web/paie-1390-464.test.ts`, `tests/web/paie-declarer-1390-465.test.ts` (l'entreprise de neuf
+salariés : `tests/web/atelier-paie.ts`), `tests/web/cabinet-paie-conges.test.ts` ; preuves V115A à V115T et V116A à V116V.
+
+### Vu en passant, pas fait
+
+- « Réglages » de la paie est encore une longue page (dix cartes, 4 165 px à l'ordinateur) : une carte à la fois, comme ici.
+- Les jours d'un congé se comptent sur les jours de repos de l'entreprise, pas sur ceux de la personne. À VÉRIFIER (jours ouvrables).

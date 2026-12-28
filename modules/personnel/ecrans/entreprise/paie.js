@@ -3491,7 +3491,7 @@
       $$('#p-fa [data-fa]').forEach(b => b.onclick = () => {
         const k = b.dataset.fa;
         if (k === 'prime') variablesFenetre(y, 12, () => draw());
-        else if (k === 'decl') { s.tab = 'declarations'; marquerVue(); draw(); }
+        else if (k === 'decl') { s.tab = 'declarations'; s.decl = 'annee'; s.voirDecl = true; marquerVue(); draw(); }
         else if (k === 'conges') { s.tab = 'conges'; marquerVue(); draw(); }
         else if (k.startsWith('sal:')) location.hash = `#/salarie/${encodeURIComponent(k.slice(4))}`;
       });
@@ -5410,7 +5410,10 @@
         ${par.length ? `<div class="small mb" id="cn-avert">${[...new Set(par.map(g => g.champs.join('+')))].map(sig => {
           const gs = par.filter(g => g.champs.join('+') === sig), quoi = h(gs[0].champs.map(c => court[c] || c).join(' · '));
           return gs.length === 1 ? `<div class="ctrl-geste"><span><b>${h(gs[0].nom)}</b> — ${quoi}</span>${fiche(gs[0].id, gs[0].champs.includes('identite') ? 'cnssName' : 'cin', 'Compléter sa fiche…')}</div>`
-            : `<div class="ctrl-geste cn-groupe"><span><b>${gs.length} fiches</b> — ${quoi} :</span>${gs.map(g => fiche(g.id, g.champs.includes('identite') ? 'cnssName' : 'cin', `${g.nom}…`)).join('')}</div>`;
+            : (boutons => (gs.length > 3
+              // (1.390.465) Au-delà de trois, un bouton par salarié faisait une page de boutons au-dessus du fichier : ils s'ouvrent d'un clic.
+              ? `<details class="cn-groupe"><summary><b>${gs.length} fiches</b> — ${quoi} <span class="cn-voir">Voir lesquelles</span></summary><div class="ctrl-geste">${boutons}</div></details>`
+              : `<div class="ctrl-geste cn-groupe"><span><b>${gs.length} fiches</b> — ${quoi} :</span>${boutons}</div>`))(gs.map(g => fiche(g.id, g.champs.includes('identite') ? 'cnssName' : 'cin', `${g.nom}…`)).join(''));
         }).join('')}
           <div class="muted">Le fichier sort quand même. <b>À VÉRIFIER\u2060</b> : la CNSS demande l'identité « prénom, prénom du père, nom » comme sur la carte d'assuré (le nom de jeune fille pour une femme mariée), et le portail peut refuser un CIN vide.</div></div>` : ''}
         ${/* Un trimestre en cours n'a pas encore tous ses bulletins : le fichier se fabrique une fois le
@@ -5421,6 +5424,9 @@
       </div>`;
     }
 
+    // (1.390.465) La déclaration montrée sous la liste : celle du mois, la CNSS du trimestre, ou l'année. Une à la fois : les trois s'empilaient,
+    // salarié par salarié, quatre écrans à l'ordinateur et quatorze au téléphone pour en préparer une.
+    const vueDeclaration = () => (['mois', 'cnss', 'annee'].includes(s.decl) ? s.decl : 'mois');
     function drawDeclarations() {
       const y = Number(s.year);
       // 10.14.1 — sans trimestre choisi, la page s'ouvre sur celui qu'il FAUT déposer, pas sur le
@@ -5511,7 +5517,9 @@
         const geste = (id, lab, payer) => `<button type="button" class="btn btn-sm" data-file="${h(id)}" data-lab="${h(lab)}"${raisonDe(id) ? ` disabled title="${h(raisonDe(id))}"` : ''}>${/^employeur-/.test(id) ? 'Marquer déposée' : payer ? 'Marquer payée…' : 'Marquer déposée et payée…'}</button>`;
         // (1.390.349, essai comptable T42) La déclaration annuelle annonce « un salarié par ligne » : « Voir l'état » le montre,
         // l'année de la déclaration choisie et son panneau à l'écran. Seul « Marquer déposée » y menait.
-        const voirEtat = an2 => `<button type="button" class="btn btn-sm btn-ghost" data-an-voir="${h(an2)}">Voir l'état</button>`;
+        const voirEtat = an2 => `<button type="button" class="btn btn-sm btn-ghost" data-dc-voir="annee:${h(an2)}">Voir l'état</button>`;
+        // (1.390.465) Chaque ligne ouvre SA déclaration, dessous : son mois, son trimestre. Ce qui court encore se regarde, le reste se prépare.
+        const preparer = (cle, enCours) => `<button type="button" class="btn btn-sm${enCours ? ' btn-ghost' : ''}" data-dc-voir="${h(cle)}">${enCours ? 'Voir' : 'Préparer'}</button>`;
         const deMois = m => `${/^[aeiouyéè]/i.test(MONTHS_LONG[m - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[m - 1]}`;
         // (1.390.393, Y45) Les déclarations des mois d'avant, échues et pas faites, douze mois en arrière : la liste sautait mars, en
         // retard depuis le 28 avril. Qui la dépose se dit comme à la Comptabilité : le cabinet, quand les déclarations lui sont confiées.
@@ -5523,9 +5531,9 @@
           const d = declarationDuMois(yy, mm);
           if (d.etat !== 'a-faire' || !d.passee) continue;
           moisDus.push(['echeance', `Déclaration ${deMois(mm)}${yy === ty ? '' : ` ${yy}`} : retenues et taxes sur les salaires`, d.depot ? `déposée le ${C.fmtDate(d.depot.le)} par ton cabinet · il te reste à la verser` : auCabinet ? 'pas encore déposée par ton cabinet · tu verses le montant' : 'pas encore notée déposée',
-            `avant le ${C.fmtDate(d.dE.dueDate)}`, d.dE.total, true, geste(`dm-${ym}`, `les retenues et taxes sur les salaires ${deMois(mm)} ${yy}`, !!d.depot || auCabinet).replace(/ data-file=/, ' data-file-v=')]);
+            `avant le ${C.fmtDate(d.dE.dueDate)}`, d.dE.total, true, preparer(`mois:${yy}:${mm}`) + geste(`dm-${ym}`, `les retenues et taxes sur les salaires ${deMois(mm)} ${yy}`, !!d.depot || auCabinet).replace(/ data-file=/, ' data-file-v=')]);
         }
-        const avant = due.filter(x => x.id !== idP && x.id !== idE).map(x => ['echeance', x.label, x.kind === 'employeur' ? 'un salarié par ligne, ses salaires et ses retenues' : 'pas encore notée déposée', `avant le ${C.fmtDate(x.dueDate)}`, x.amount || null, !!x.late, (x.kind === 'employeur' ? voirEtat(x.year) : '') + geste(x.id, x.label)]);
+        const avant = due.filter(x => x.id !== idP && x.id !== idE).map(x => ['echeance', x.label, x.kind === 'employeur' ? 'un salarié par ligne, ses salaires et ses retenues' : 'pas encore notée déposée', `avant le ${C.fmtDate(x.dueDate)}`, x.amount || null, !!x.late, (x.kind === 'employeur' ? voirEtat(x.year) : preparer(`cnss:${x.year}:${x.quarter}`)) + geste(x.id, x.label)]);
         // (1.355.6) Personne n'était encore embauché (ou tous étaient partis) sur ce trimestre : il n'y a rien à verser, et
         // « la paie était tenue ailleurs ? » serait une fausse question — la boulangerie qui embauche Hédi le 1er octobre lisait
         // la CNSS du 3e trimestre sous ce doute. Le Cabinet dit déjà « il n'y a rien à déclarer » ; la ligne disparaît.
@@ -5533,28 +5541,30 @@
         const L = avant.concat(moisDus).concat([
           // (1.248.0) Un trimestre sans aucun bulletin dans SkanFact n'est pas « 0,000 DT en retard » : la paie était tenue
           // ailleurs (ou pas encore saisie) ; on le dit, sans montant ni retard (recette du 02/11).
-          ...(!fP && !cP.slips ? (!presentsDu(py, pq) ? [] : [['echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, 'aucun bulletin dans SkanFact pour ce trimestre : la paie était tenue ailleurs ?', `avant le ${C.fmtDate(cP.dueDate)}`, null, false, '']]) : [[fP ? 'coche' : 'echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, refDe(fP, `${pl(cP.employees, 'salarié')} · ${pl(cP.slips, 'bulletin')}`), fP ? dit(fP) : `avant le ${C.fmtDate(cP.dueDate)}`, cP.total, !fP && cP.dueDate < auj, fP ? retirer(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : due.some(x => x.id === idP) ? geste(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : '']]),
-          [fE || payeE ? 'coche' : 'echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} : retenues et taxes sur les salaires`, refDe(fE, fE && fE.parCabinet ? `déposée le ${C.fmtDate(fE.filedAt)} par ton cabinet` : payeE ? `déposée le ${C.fmtDate(depE.le)} et payée par ton cabinet` : depE ? `déposée le ${C.fmtDate(depE.le)} par ton cabinet · il te reste à la verser` : auCabinet && modeD === 'sans' ? 'ton cabinet la dépose avec la TVA du mois · tu verses le montant' : modeD === 'sans' ? 'tu la déposes avec la TVA du mois' : 'ton cabinet la prépare · tu verses le montant'), fE ? dit(fE) : payeE ? `payée le ${C.fmtDate(depE.payeeLe)}` : `avant le ${C.fmtDate(dE.dueDate)}`, dE.total, !fE && !payeE && dE.dueDate < auj, payeE && !fE ? '' : fE ? retirer(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`) : dE.salaries ? geste(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`, !!depE || auCabinet).replace(/ data-file=/, ' data-file-v=') : ''],
+          ...(!fP && !cP.slips ? (!presentsDu(py, pq) ? [] : [['echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, 'aucun bulletin dans SkanFact pour ce trimestre : la paie était tenue ailleurs ?', `avant le ${C.fmtDate(cP.dueDate)}`, null, false, '']]) : [[fP ? 'coche' : 'echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, refDe(fP, `${pl(cP.employees, 'salarié')} · ${pl(cP.slips, 'bulletin')}`), fP ? dit(fP) : `avant le ${C.fmtDate(cP.dueDate)}`, cP.total, !fP && cP.dueDate < auj, preparer(`cnss:${py}:${pq}`, !!fP) + (fP ? retirer(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : due.some(x => x.id === idP) ? geste(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : '')]]),
+          [fE || payeE ? 'coche' : 'echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} : retenues et taxes sur les salaires`, refDe(fE, fE && fE.parCabinet ? `déposée le ${C.fmtDate(fE.filedAt)} par ton cabinet` : payeE ? `déposée le ${C.fmtDate(depE.le)} et payée par ton cabinet` : depE ? `déposée le ${C.fmtDate(depE.le)} par ton cabinet · il te reste à la verser` : auCabinet && modeD === 'sans' ? 'ton cabinet la dépose avec la TVA du mois · tu verses le montant' : modeD === 'sans' ? 'tu la déposes avec la TVA du mois' : 'ton cabinet la prépare · tu verses le montant'), fE ? dit(fE) : payeE ? `payée le ${C.fmtDate(depE.payeeLe)}` : `avant le ${C.fmtDate(dE.dueDate)}`, dE.total, !fE && !payeE && dE.dueDate < auj, (dE.salaries ? preparer(`mois:${ye}:${me}`, !!fE || payeE) : '') + (payeE && !fE ? '' : fE ? retirer(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`) : dE.salaries ? geste(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`, !!depE || auCabinet).replace(/ data-file=/, ' data-file-v=') : '')],
           // (1.251.0) Le mois en cours, comme le trimestre en cours : ce que ses bulletins déjà établis ajouteront.
-          ['echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[tm - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[tm - 1]} : retenues et taxes sur les salaires`, `en cours : ${pl(dC.salaries, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(dC.dueDate)}`, dC.salaries ? dC.total : null, false, ''],
-          ['echeance', `CNSS du ${C.quarterLabel(cq)} ${ty}`, `en cours : ${pl(cC.slips, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(cC.dueDate)}`, cC.total, false, ''],
+          ['echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[tm - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[tm - 1]} : retenues et taxes sur les salaires`, `en cours : ${pl(dC.salaries, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(dC.dueDate)}`, dC.salaries ? dC.total : null, false, dC.salaries ? preparer(`mois:${ty}:${tm}`, true) : ''],
+          ['echeance', `CNSS du ${C.quarterLabel(cq)} ${ty}`, `en cours : ${pl(cC.slips, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(cC.dueDate)}`, cC.total, false, cC.slips ? preparer(`cnss:${ty}:${cq}`, true) : ''],
           ['echeance', `Déclaration annuelle d'employeur ${ty}`, 'un salarié par ligne, ses salaires et ses retenues', `avant le ${C.fmtDate(C.dateLimiteSociale(data, 'employeur', ty))}`, null, false, C.employerAnnual(data, ty, company()).rows.length ? voirEtat(ty) : '']]);
         return `<section class="pa-carte" id="dc-verses"><div class="pa-carte-t"><b>Ce que tu verses, et quand ${info('soc.due')}</b><span class="mu">les dates : celles de tes réglages</span></div>
-          <ul class="pa-ctl">${L.map(([ic, t2, d, q2, mt, tard, g]) => `<li class="${ic === 'coche' ? 'ok' : ''}${g ? ' pa-ctl-g' : ''}">${lfIc(ic, 16, 2)}<span><b>${h(t2)}</b><small>${h(d)}</small></span><span class="pa-q${tard ? ' ambre' : ''}">${h(q2)}</span><b class="pa-mt">${mt == null ? '—' : montantU(mt, cur)}</b>${/* (1.390.422, constat 112) Les gestes d'une ligne tiennent dans UNE case : la déclaration annuelle en porte deux, et le second, sixième enfant d'une grille à cinq colonnes, tombait à la ligne sous l'icône et sortait du cadre par la gauche. */''}${g ? `<div class="dc-gestes">${g}</div>` : ''}</li>`).join('')}</ul>
+          <ul class="pa-ctl">${L.map(([ic, t2, d, q2, mt, tard, g]) => `<li class="${ic === 'coche' ? 'ok' : ''}${g ? ' pa-ctl-g' : ''}">${lfIc(ic, 16, 2)}<span><b>${h(t2).replace(/ : retenues et taxes sur les salaires$/, '<i class="dc-suite"> : retenues et taxes sur les salaires</i>')}</b><small>${h(d)}</small></span><span class="pa-q${tard ? ' ambre' : ''}">${h(q2)}</span><b class="pa-mt">${mt == null ? '—' : montantU(mt, cur)}</b>${/* (1.390.422, constat 112) Les gestes d'une ligne tiennent dans UNE case : la déclaration annuelle en porte deux, et le second, sixième enfant d'une grille à cinq colonnes, tombait à la ligne sous l'icône et sortait du cadre par la gauche. */''}${g ? `<div class="dc-gestes">${g}</div>` : ''}</li>`).join('')}</ul>
           <p class="small muted pa-note-c">SkanFact ne dépose rien et ne se connecte à aucune administration : il prépare les chiffres et te rappelle la date. <em>À VÉRIFIER\u2060 avec ton comptable, pour tout cet écran : les dates, les taux et le barème des réglages, la base et le mois où se déclare une paie, la forme des formulaires et les modalités de dépôt.</em></p></section>`;
       })();
-      $('#p-body').innerHTML = `${modeD === 'sans' ? `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('pages', 18)}<span class="txt"><b>${tvaChezCabinet() ? 'Ton cabinet dépose la déclaration du mois ; la CNSS reste à toi' : 'Tu déclares toi-même : SkanFact prépare, tu déposes'}</b><span>${tvaChezCabinet() ? 'Tu fais la paie. Les retenues sur les salaires partent avec la TVA, dans la déclaration que ton cabinet dépose : tu verses le montant. L\'état CNSS du trimestre se prépare ici, et c\'est toi qui le déposes.' : 'Les montants, la déclaration du mois et l\'état CNSS du trimestre se préparent ici. Tu les déposes sur les sites officiels et tu marques chaque dépôt :'} SkanFact ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`
+      const vueD = vueDeclaration(), cachee = v => (v === vueD ? '' : ' hidden');
+      $('#p-body').innerHTML = `${modeD === 'sans' ? `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('pages', 18)}<span class="txt"><b>${tvaChezCabinet() ? 'Ton cabinet dépose la déclaration du mois ; la CNSS reste à toi' : 'Tu déclares toi-même : SkanFact prépare, tu déposes'}</b><span>${tvaChezCabinet() ? 'Tu fais la paie. Les retenues sur les salaires partent avec la TVA, dans la déclaration que ton cabinet dépose : tu verses le montant. L\'état CNSS du trimestre se prépare ici, et c\'est toi qui le déposes.' : 'Tu déposes chaque déclaration sur son site officiel, puis tu le notes ici :'} SkanFact ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`
         : `<div class="bandeau info pa-bandeau" id="dc-qui">${lfIc('comptable', 18)}<span class="txt"><b>Tes déclarations de paie sont faites par ton cabinet</b><span>Ici, tu vois ce que tu dois verser et quand ; le cabinet les dépose. SkanFact ne dépose rien et ne se connecte à aucune administration.</span></span><button type="button" class="btn btn-sm" id="dc-mode">Qui fait ma paie</button></div>`}
         ${verses}
-        <section class="pa-carte" id="dm-panneau"><div class="pa-carte-t"><b>La déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[dmMois - 1])}, sa part paie ${info('soc.mensuelle')}</b><span class="mu">${dmRepli ? `${h(MONTHS_LONG[dmChoisi - 1])} n'a pas encore de bulletin : voici celle à faire maintenant · ` : ''}${dm.salaries ? `ce que ${dm.salaries > 1 ? `les ${dm.salaries} bulletins y ajoutent` : 'le bulletin y ajoute'} · ` : ''}taux et barème des réglages de ta paie</span>
+        <div class="pa-seg dc-vues" id="dc-vues" role="group" aria-label="La déclaration à préparer">${[['mois', 'Le mois', MONTHS_LONG[dmMois - 1]], ['cnss', 'La CNSS', C.quarterLabel(q)], ['annee', 'L\'année', String(y)]].map(([k, t2, d]) => `<button type="button" data-dc="${k}" aria-pressed="${k === vueD}">${t2} <small>${h(d)}</small></button>`).join('')}</div>
+        <section class="pa-carte" id="dm-panneau"${cachee('mois')}><div class="pa-carte-t"><b>La déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[dmMois - 1])}, sa part paie ${info('soc.mensuelle')}</b><span class="mu">${dmRepli ? `${h(MONTHS_LONG[dmChoisi - 1])} n'a pas encore de bulletin : voici celle à faire maintenant · ` : ''}${dm.salaries ? `ce que ${dm.salaries > 1 ? `les ${dm.salaries} bulletins y ajoutent` : 'le bulletin y ajoute'} · ` : ''}taux et barème des réglages de ta paie</span>
             <div class="filters pa-dm-f">
             <span class="small muted">Échéance usuelle : ${C.fmtDate(dm.dueDate)}, avec la TVA du mois</span></div></div>
-          ${dm.salaries ? `<div class="scroll-x"><table class="list compact pa-liste" id="dm-table"><thead><tr>
+          ${dm.salaries ? `<div class="scroll-x"><table class="list compact pa-liste pa-une" id="dm-table"><thead><tr>
             <th>Impôt ou taxe</th><th class="r">Base</th><th class="r">Taux</th><th class="r">Montant</th></tr></thead><tbody>
-            ${dm.lignes.map(l => `<tr data-dm="${l.cle}"><td>${h(l.libelle)}${l.cle === 'tfp' ? '<small>son taux dépend de ton activité</small>' : ''}</td><td class="r nw">${C.money(l.base, '')}</td>
+            ${dm.lignes.map(l => `<tr data-dm="${l.cle}"><td>${h(l.libelle)}${l.cle === 'tfp' ? '<small>son taux dépend de ton activité</small>' : ''}<small class="pa-tel">${l.bareme ? 'barème' : l.taux === null ? 'plusieurs taux' : `${pct(l.taux)} %`} sur ${C.money(l.base, cur)}</small></td><td class="r nw">${C.money(l.base, '')}</td>
               <td class="r nw">${l.bareme ? '<span class="muted">barème</span>' : l.taux === null ? '<span class="muted" title="Le taux n\'est pas le même sur tous les bulletins du mois">—</span>' : pct(l.taux) + ' %'}</td>
-              <td class="r nw"><b>${C.money(l.montant, '')}</b></td></tr>`).join('')}</tbody>
-            <tfoot><tr class="total-row"><td colspan="3"><b>À verser au Trésor</b> <span class="small muted">&nbsp; avant le ${h(C.fmtDate(dm.dueDate).slice(0, 5))}</span></td><td class="r nw" id="dm-total"><b>${montantU(dm.total, cur)}</b></td></tr></tfoot></table></div>
+              <td class="r nw pa-dit"><b>${C.money(l.montant, '')}</b></td></tr>`).join('')}</tbody>
+            <tfoot><tr class="total-row"><td colspan="3"><b>À verser au Trésor</b> <span class="small muted">&nbsp; avant le ${h(C.fmtDate(dm.dueDate).slice(0, 5))}</span></td><td class="r nw pa-dit" id="dm-total"><b>${montantU(dm.total, cur)}</b></td></tr></tfoot></table></div>
           <p class="small muted pa-note-c">${/* (1.355.6) « Les 1 bulletin de octobre » : un seul bulletin parle au singulier, et octobre s'élide. */''}${dm.salaries > 1 ? `Les ${dm.salaries} bulletins` : 'Le bulletin'} ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${h(MONTHS_LONG[dmMois - 1])} ${y}, à reporter sur la déclaration mensuelle d'employeur et de TVA. SkanFact ne dépose rien.</p>
           <div class="inline pa-dm-g"><button type="button" class="btn btn-sm" id="dm-csv">Exporter en CSV</button>${(() => {
             const fm = filed(`dm-${y}-${String(dmMois).padStart(2, '0')}`), depM = !fm ? depotDeLaDeclaration(`dm-${y}-${String(dmMois).padStart(2, '0')}`, relireDepot) : null;
@@ -5565,35 +5575,11 @@
             : `<div class="empty" id="dm-vide">Aucun bulletin en ${h(MONTHS_LONG[dmMois - 1])} ${y} : la paie n'ajoute rien à la déclaration de ce mois-là.</div>`}
         </section>
 
-        <div class="panel"><h2>Déclaration CNSS ${info('soc.cnss')}</h2>
-          <div class="filters">
-            <select id="d-quarter">${C.QUARTERS.map(([n2, lab]) => `<option value="${n2}" ${q === n2 ? 'selected' : ''}>${lab}</option>`).join('')}</select>
-            <span class="small muted">Échéance usuelle : ${C.fmtDate(cn.dueDate)}${filed(`cnss-${y}-T${q}`) ? ` · <span class="ok-text">déposée le ${C.fmtDate(filed(`cnss-${y}-T${q}`).filedAt)}</span>` : ''}</span>
-          </div>
-          ${cn.rows.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
-            <th>Salarié</th><th>N° CNSS</th><th class="r">Mois</th><th class="r">Jours</th><th class="r">Assiette</th>
-            <th class="r">Part salarié</th><th class="r">Part employeur</th><th class="r">Accident</th><th class="r">Total</th></tr></thead><tbody>
-            ${cn.rows.map(r => `<tr><td><strong>${h(r.name)}</strong></td><td class="nw">${h(r.cnss) || '<span class="warn-text">manquant</span>'}</td>
-              <td class="r nw">${r.months}</td><td class="r nw">${pct(r.days)}</td>
-              <td class="r nw">${C.money(r.base, cur)}</td><td class="r nw">${C.money(r.employee, cur)}</td>
-              <td class="r nw">${C.money(r.employer, cur)}</td><td class="r nw">${C.money(r.accident, cur)}</td>
-              <td class="r nw"><strong>${C.money(r.total, cur)}</strong></td></tr>`).join('')}
-            <tr class="total-row"><td colspan="4"><strong>${pl(cn.employees, 'salarié')}</strong></td>
-              <td class="r"><strong>${C.money(cn.base, cur)}</strong></td>
-              <td class="r"><strong>${C.money(cn.employee, cur)}</strong></td>
-              <td class="r"><strong>${C.money(cn.employer, cur)}</strong></td>
-              <td class="r"><strong>${C.money(cn.accident, cur)}</strong></td>
-              <td class="r"><strong>${C.money(cn.total, cur)}</strong></td></tr>
-          </tbody></table></div>
-          ${raisonCnss(y, q) && !filed(`cnss-${y}-T${q}`) ? `<p class="small danger-text mt" id="cn-impossible">${h(raisonCnss(y, q))}</p>` : ''}
-          ${enCoursCnss && !raisonCnss(y, q) && !filed(`cnss-${y}-T${q}`) ? `<p class="small muted mt" id="cn-en-cours">${h(enCoursCnss)}</p>` : ''}
-          ${/* 10.12.0 — le matricule CNSS de l'ENTREPRISE manquait sans un mot : la déclaration le
-               demande autant que celui de chaque salarié, et le bulletin l'imprime. Les deux manques
-               se lisent AVANT les boutons (9.4.2), et nomment qui. */''}
-          ${cn.rows.some(r => !r.cnss) ? `<p class="small warn-text mt" id="cn-sans-numero">Le matricule CNSS manque sur ${cn.rows.filter(r => !r.cnss).length > 1 ? 'les fiches de' : 'la fiche de'} ${h(cn.rows.filter(r => !r.cnss).map(r => r.name).join(', '))} : la déclaration ne peut pas être déposée sans lui.</p>` : ''}
-          ${(company().cnss || '').trim() ? '' : `<p class="small warn-text mt" id="cn-employeur">Le matricule CNSS de l'entreprise n'est pas renseigné : la déclaration et les bulletins le portent. <a href="#" id="cn-mat" class="warn-link">Le renseigner</a></p>`}
-          ${blocFichierCnss(fichier, enCoursCnss)}
-          <div class="mt" id="cn-etat">
+        <section class="pa-carte" id="cn-panneau"${cachee('cnss')}><div class="pa-carte-t"><b>La CNSS du ${h(C.quarterLabel(q))} ${y} ${info('soc.cnss')}</b>
+            <span class="mu">Échéance usuelle : ${C.fmtDate(cn.dueDate)}${filed(`cnss-${y}-T${q}`) ? ` · <span class="ok-text">déposée le ${C.fmtDate(filed(`cnss-${y}-T${q}`).filedAt)}</span>` : ''}</span>
+            <div class="filters pa-dm-f"><select id="d-quarter" aria-label="Le trimestre">${C.QUARTERS.map(([n2, lab]) => `<option value="${n2}" ${q === n2 ? 'selected' : ''}>${lab}</option>`).join('')}</select></div></div>
+          ${cn.rows.length ? `<div class="dc-corps">
+          <div id="cn-etat">
             <h3 class="sub-h">État récapitulatif des salaires déclarés ${info('soc.etatCnss')}</h3>
             <div class="scroll-x"><table class="list compact" style="max-width:760px"><thead><tr><th>Régime</th><th class="r">Taux</th><th class="r">Montant</th></tr></thead><tbody>
               <tr><td>Salaires déclarés</td><td></td><td class="r nw" data-etat="salaires"><strong>${C.money(etat.salaires, cur)}</strong></td></tr>
@@ -5605,34 +5591,56 @@
             <p class="small mt" id="cn-arrete">Déclaration arrêtée au montant des salaires déclarés (${C.money(etat.salaires, cur)}) : <em data-etat="lettres">${h(etat.enLettres)}</em>. Les cotisations à payer sont le total ci-dessus.</p>
             ${Math.abs(etat.ecart) > 0.0005 ? `<p class="small muted" id="cn-ecart">Les bulletins du trimestre retiennent ${C.money(etat.bulletins, cur)} : l'état, calculé sur le total des salaires, dit ${C.money(etat.total, cur)}. L'écart (${C.money(Math.abs(etat.ecart), cur)}) vient des arrondis de chaque bulletin.</p>` : ''}
           </div>
+          ${raisonCnss(y, q) && !filed(`cnss-${y}-T${q}`) ? `<p class="small danger-text mt" id="cn-impossible">${h(raisonCnss(y, q))}</p>` : ''}
+          ${enCoursCnss && !raisonCnss(y, q) && !filed(`cnss-${y}-T${q}`) ? `<p class="small muted mt" id="cn-en-cours">${h(enCoursCnss)}</p>` : ''}
+          ${/* 10.12.0 — le matricule CNSS de l'ENTREPRISE manquait sans un mot : la déclaration le
+               demande autant que celui de chaque salarié, et le bulletin l'imprime. Les deux manques
+               se lisent AVANT les boutons (9.4.2), et nomment qui. */''}
+          ${cn.rows.some(r => !r.cnss) ? `<p class="small warn-text mt" id="cn-sans-numero">Le matricule CNSS manque sur ${cn.rows.filter(r => !r.cnss).length > 1 ? 'les fiches de' : 'la fiche de'} ${h(cn.rows.filter(r => !r.cnss).map(r => r.name).join(', '))} : la déclaration ne peut pas être déposée sans lui.</p>` : ''}
+          ${(company().cnss || '').trim() ? '' : `<p class="small warn-text mt" id="cn-employeur">Le matricule CNSS de l'entreprise n'est pas renseigné : la déclaration et les bulletins le portent. <a href="#" id="cn-mat" class="warn-link">Le renseigner</a></p>`}
+          ${blocFichierCnss(fichier, enCoursCnss)}
           <div class="inline mt">
             <button type="button" class="btn" id="cn-etat-pdf">Imprimer l'état récapitulatif</button>
             <button class="btn" id="cn-csv">Exporter en CSV</button>
             <button class="btn" id="cn-mail">Envoyer au comptable</button>
             <button class="btn ${filed(`cnss-${y}-T${q}`) || raisonCnss(y, q) || enCoursCnss ? '' : 'btn-primary'}" id="cn-file"${(raisonCnss(y, q) || enCoursCnss) && !filed(`cnss-${y}-T${q}`) ? ` disabled title="${h(raisonCnss(y, q) || enCoursCnss)}"` : ''}>${filed(`cnss-${y}-T${q}`) ? 'Retirer « déposée »' : 'Marquer déposée'}</button>
-          </div>`
+          </div>
+          <h3 class="sub-h mt">Salarié par salarié</h3></div>
+          <div class="scroll-x"><table class="list compact pa-liste pa-une" id="cn-table"><thead><tr>
+            <th>Salarié</th><th>N° CNSS</th><th class="r">Mois</th><th class="r">Jours</th><th class="r">Assiette</th>
+            <th class="r">Part salarié</th><th class="r">Part employeur</th><th class="r">Accident</th><th class="r">Total</th></tr></thead><tbody>
+            ${cn.rows.map(r => `<tr><td><strong>${h(r.name)}</strong><small class="pa-tel">${r.cnss ? '' : '<span class="warn-text">n° CNSS manquant</span> · '}${pl(Number(r.months), 'mois', 'mois')} · ${pl(Number(r.days), 'jour')} · assiette ${C.money(r.base, cur)}</small></td><td class="nw">${h(r.cnss) || '<span class="warn-text">manquant</span>'}</td>
+              <td class="r nw">${r.months}</td><td class="r nw">${pct(r.days)}</td>
+              <td class="r nw">${C.money(r.base, '')}</td><td class="r nw">${C.money(r.employee, '')}</td>
+              <td class="r nw">${C.money(r.employer, '')}</td><td class="r nw">${C.money(r.accident, '')}</td>
+              <td class="r nw pa-dit"><strong>${C.money(r.total, '')}</strong><small class="pa-tel">à verser</small></td></tr>`).join('')}</tbody>
+            <tfoot><tr class="total-row"><td colspan="4"><strong>${pl(cn.employees, 'salarié')}</strong></td>
+              <td class="r nw"><strong>${C.money(cn.base, '')}</strong></td>
+              <td class="r nw"><strong>${C.money(cn.employee, '')}</strong></td>
+              <td class="r nw"><strong>${C.money(cn.employer, '')}</strong></td>
+              <td class="r nw"><strong>${C.money(cn.accident, '')}</strong></td>
+              <td class="r nw pa-dit"><strong>${montantU(cn.total, cur)}</strong></td></tr></tfoot></table></div>`
             : `<div class="empty">Aucun bulletin sur ce trimestre.</div>`}
-        </div>
+        </section>
 
-        <div class="panel" id="an-panneau"><h2>Déclaration annuelle d'employeur — ${y} ${info('soc.annual')}</h2>
-          <p class="small muted mb">Le récapitulatif de ce que tu as versé et de ce que tu as retenu dans l'année. Il porte sur deux choses distinctes qu'on confond souvent : les <b>salaires</b>, et les <b>retenues à la source pratiquées sur des fournisseurs</b>. Échéance usuelle : ${C.fmtDate(an.dueDate)}${filed('employeur-' + y) ? ` · <span class="ok-text">déposée le ${C.fmtDate(filed('employeur-' + y).filedAt)}</span>` : ''}.</p>
-          <h3 class="sub-h">Salaires versés</h3>
-          ${an.rows.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
+        <section class="pa-carte" id="an-panneau"${cachee('annee')}><div class="pa-carte-t"><b>Déclaration annuelle d'employeur ${y} ${info('soc.annual')}</b><span class="mu">Échéance usuelle : ${C.fmtDate(an.dueDate)}${filed('employeur-' + y) ? ` · <span class="ok-text">déposée le ${C.fmtDate(filed('employeur-' + y).filedAt)}</span>` : ''}</span></div>
+          <div class="dc-corps"><p class="small muted">Elle porte sur deux choses distinctes : les <b>salaires</b> versés, et les <b>retenues à la source</b> faites à tes fournisseurs.</p>
+          <h3 class="sub-h mt">Salaires versés</h3></div>
+          ${an.rows.length ? `<div class="scroll-x"><table class="list compact pa-liste pa-une" id="an-table"><thead><tr>
             <th>Salarié</th><th>CIN</th><th class="r">Mois payés</th><th class="r">Brut annuel</th>
             <th class="r">CNSS retenue</th><th class="r">IRPP retenu</th><th class="r">Solidarité</th><th class="r">Net des bulletins</th></tr></thead><tbody>
-            ${an.rows.map(r => `<tr><td><strong>${h(r.name)}</strong>${r.position ? `<div class="small muted">${h(r.position)}</div>` : ''}</td>
+            ${an.rows.map(r => `<tr><td><strong>${h(r.name)}</strong>${r.position ? `<div class="small muted">${h(r.position)}</div>` : ''}<small class="pa-tel">${pl(Number(r.months), 'mois payé', 'mois payés')} · impôt ${C.money(r.irpp, '')} · net ${C.money(r.net, cur)}</small></td>
               <td class="nw">${h(r.cin) || '—'}</td><td class="r nw">${r.months}</td>
-              <td class="r nw">${C.money(r.gross, cur)}</td><td class="r nw">${C.money(r.cnss_, cur)}</td>
-              <td class="r nw">${C.money(r.irpp, cur)}</td><td class="r nw">${C.money(r.css, cur)}</td>
-              <td class="r nw"><strong>${C.money(r.net, cur)}</strong></td></tr>`).join('')}
-            <tr class="total-row"><td colspan="3"><strong>Total</strong></td>
-              <td class="r"><strong>${C.money(an.gross, cur)}</strong></td>
-              <td class="r"><strong>${C.money(an.cnss, cur)}</strong></td>
-              <td class="r"><strong>${C.money(an.irpp, cur)}</strong></td>
-              <td class="r"><strong>${C.money(an.css, cur)}</strong></td>
-              <td class="r"><strong>${C.money(an.net, cur)}</strong></td></tr>
-          </tbody></table></div>` : '<div class="empty">Aucun bulletin cette année.</div>'}
-
+              <td class="r nw pa-dit">${C.money(r.gross, '')}<small class="pa-tel">brut</small></td><td class="r nw">${C.money(r.cnss_, '')}</td>
+              <td class="r nw">${C.money(r.irpp, '')}</td><td class="r nw">${C.money(r.css, '')}</td>
+              <td class="r nw"><strong>${C.money(r.net, '')}</strong></td></tr>`).join('')}</tbody>
+            <tfoot><tr class="total-row"><td colspan="3"><strong>Total</strong></td>
+              <td class="r nw pa-dit"><strong>${C.money(an.gross, '')}</strong></td>
+              <td class="r nw"><strong>${C.money(an.cnss, '')}</strong></td>
+              <td class="r nw"><strong>${C.money(an.irpp, '')}</strong></td>
+              <td class="r nw"><strong>${C.money(an.css, '')}</strong></td>
+              <td class="r nw"><strong>${montantU(an.net, cur)}</strong></td></tr></tfoot></table></div>` : '<div class="empty">Aucun bulletin cette année.</div>'}
+          <div class="dc-corps">
           <h3 class="sub-h mt">Retenues à la source sur fournisseurs ${info('soc.held')}</h3>
           ${an.heldBySupplier.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
             <th>Fournisseur</th><th>Matricule</th><th class="r">Pièces</th><th class="r">Base</th><th class="r">Retenu</th><th>Attestations</th></tr></thead><tbody>
@@ -5651,11 +5659,23 @@
           <div class="inline mt">
             <button class="btn" id="an-csv">Exporter en CSV</button>
             <button class="btn ${filed('employeur-' + y) || enCoursAnnee ? '' : 'btn-primary'}" id="an-file"${enCoursAnnee && !filed('employeur-' + y) ? ` disabled title="${h(enCoursAnnee)}"` : ''}>${filed('employeur-' + y) ? 'Retirer « déposée »' : 'Marquer déposée'}</button>
-          </div>
-          <p class="small muted mt">SkanFact prépare les chiffres, il ne dépose rien.</p>
-        </div>`;
+          </div></div>
+        </section>`;
       if ($('#dc-mode')) $('#dc-mode').onclick = () => quiFaitLaPaie();
       $('#d-quarter').onchange = e2 => { s.quarter = e2.target.value; draw(); };
+      const PANNEAUX = { mois: '#dm-panneau', cnss: '#cn-panneau', annee: '#an-panneau' };
+      $$('#dc-vues [data-dc]').forEach(b => b.onclick = () => {
+        s.decl = b.dataset.dc;
+        $$('#dc-vues [data-dc]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        Object.entries(PANNEAUX).forEach(([k, sel]) => { $(sel).hidden = k !== s.decl; });
+      });
+      $$('#p-body [data-dc-voir]').forEach(b => b.onclick = () => {
+        const [v, an2, n2] = b.dataset.dcVoir.split(':');
+        s.decl = v; s.year = an2; s.moisTouche = true;
+        if (v === 'mois') { s.month = n2; s.quarter = String(Math.ceil(Number(n2) / 3)); }
+        if (v === 'cnss') s.quarter = n2;
+        s.voirDecl = true; draw();
+      });
       // (plateforme) 1.61.0 — la déclaration mensuelle garde son mois ; elle s'exporte ; l'état CNSS s'imprime.
 
       if ($('#dm-file')) $('#dm-file').onclick = () => mark(`dm-${y}-${String(dmMois).padStart(2, '0')}`, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[dmMois - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[dmMois - 1]} ${y}`);
@@ -5674,9 +5694,12 @@
         } catch (e) { toast(e.message || 'Export impossible', true); }
       };
       $$('#p-body [data-file]').forEach(b => b.onclick = () => mark(b.dataset.file, b.dataset.lab));
-      $$('#p-body [data-an-voir]').forEach(b => b.onclick = () => { s.year = b.dataset.anVoir; s.moisTouche = true; s.voirAnnuelle = true; draw(); });
-      // L'année choisie par « Voir l'état » (ou « Préparer » du calendrier) : son panneau à l'écran.
-      if (s.voirAnnuelle) { delete s.voirAnnuelle; const pan = $('#an-panneau'); if (pan) pan.scrollIntoView({ block: 'start' }); }
+      // Demandée par « Préparer » (d'ici, ou de la Comptabilité), la déclaration vient à l'écran avec son choix au-dessus. D'une autre page, le
+      // socle remet la page neuve en haut une fois dessinée : on redescend après lui.
+      if (s.voirDecl) {
+        const voir = () => { const v = $('#dc-vues'); if (v) v.scrollIntoView({ block: 'start' }); };
+        delete s.voirDecl; voir(); setTimeout(voir, 0);
+      }
       $$('#p-body [data-file-v]').forEach(b => b.onclick = () => mark(b.dataset.fileV, b.dataset.lab));
       if ($('#cn-file')) $('#cn-file').onclick = () => mark(`cnss-${y}-T${q}`, `la déclaration CNSS ${C.quarterLabel(q)} ${y}`);
       if ($('#an-file')) $('#an-file').onclick = () => mark('employeur-' + y, `la déclaration d'employeur ${y}`);
@@ -5992,7 +6015,9 @@
         ${(() => { const ici = ET.find(e => e.etat === 'ici'), vue = ET.find(e => e.id === ouverte);
           // (1.330.0) L'étape affichée n'est pas celle du moment (une étape faite qu'on relit, une à venir) : la ligne le dit et
           // y mène — un seul repère dans la frise, et plus de doute sur « où j'en suis ».
-          return ici && vue && ici.id !== vue.id ? `<p class="pa-ou" id="pa-ou">${lfIc(vue.etat === 'fait' ? 'coche' : 'aide', 14)}<span>Tu regardes <b>${h(vue.titre)}</b>${vue.etat === 'fait' ? ', fait' : ''}. L'étape du moment : <b>${h(ici.titre)}</b> — ${h(ici.dit)}.</span><button type="button" class="btn btn-sm" data-aller-sous="${h(ici.id)}">Aller à « ${h(ici.titre)} »</button></p>` : ''; })()}
+          return ici && vue && ici.id !== vue.id ? `<p class="pa-ou" id="pa-ou">${lfIc(vue.etat === 'fait' ? 'coche' : 'aide', 14)}<span>Tu regardes <b>${h(vue.titre)}</b>${vue.etat === 'fait' ? ', fait' : ''}. L'étape du moment : <b>${h(ici.titre)}</b> — ${h(ici.dit)}.</span><button type="button" class="btn btn-sm" data-aller-sous="${h(ici.id)}">Aller à « ${h(ici.titre)} »</button></p>`
+            // (1.390.465) Au téléphone, ce que dit l'étape ouverte se lit sous la frise : dans sa colonne, un mot par ligne en faisait six.
+            : vue ? `<p class="pa-vue-dit">${h(vue.dit)}</p>` : ''; })()}
         ${ouverte === 'pointage' ? `<div class="pa-sous-l" role="group" aria-label="Le pointage du mois"><button type="button" data-sous="pt-salarie" aria-pressed="${s.tab === 'pt-salarie'}">${lfIc('personne', 14)} Par salarié</button><button type="button" data-sous="pt-horaires" aria-pressed="${s.tab === 'pt-horaires'}">${lfIc('horloge', 14)} Les horaires</button></div>` : ''}`;
     };
     // (1.330.0) La frise du mois et l'en-tête suivent ce que le pointage vient de changer (mois validé, journées validées,
@@ -6010,7 +6035,7 @@
       $$('#p-mois [data-p-mois]').forEach(b2 => b2.onclick = () => {
         const m2 = b2.dataset.pMois;
         if (!m2) { s.tab = 'annee'; marquerVue(); draw(); return; }
-        s.month = m2; s.quarter = String(Math.ceil(Number(m2) / 3)); s.moisTouche = true;
+        s.month = m2; s.quarter = String(Math.ceil(Number(m2) / 3)); s.moisTouche = true; s.decl = 'mois';
         // (1.387.31, issue 16, constat 20) « Payer » ne suit pas dans un mois où il n'y a encore rien à payer : emmené d'octobre
         // en novembre, il ouvrait un écran vide (« Tu regardes Payer. L'étape du moment : Pointer »). Les autres étapes suivent :
         // à venir, elles disent ce qu'il reste à faire (« Établir », « la paie n'ajoute rien à la déclaration »).
@@ -6039,6 +6064,8 @@
           { icon: 'loupe', label: 'Ordre de virement', hint: `les salaires ${deNomP(mo0)} payés par virement · aperçu, PDF`, run: () => ordreVirementApercu(y0, m0) }] : []),
         { icon: 'ecriture', label: 'Les primes et retenues du mois…', hint: `${mo0} : prime exceptionnelle, panier, commission, retenue ; ou collées d'un tableur`, run: () => variablesFenetre(y0, m0, () => draw()) },
         { titre: 'Les salariés' },
+        // (1.390.465) Au téléphone, « Embaucher » vit ici (et en vert sur « L'équipe ») : il prenait une ligne entière en haut de chaque vue.
+        ...($('#p-embaucher') && !$('#p-embaucher').getClientRects().length ? [{ icon: 'nouveau', label: 'Embaucher', hint: 'la fiche d\'un nouveau salarié', run: () => $('#p-embaucher').click() }] : []),
         { icon: 'dossier', label: 'Registre du personnel', hint: 'la liste que l\'inspection du travail peut demander', run: () => allerVue('registre') },
         { icon: 'pdf', label: 'Un document pour un salarié', hint: 'bulletin, attestations, contrat, avenant, certificat, solde', run: () => choisirSalarie('Un document pour qui ?', e => hrDocForm(e, () => draw())) },
         { icon: 'extraire', label: 'Importer des salariés', hint: 'depuis un tableur ou ton ancien logiciel de paie', run: () => importerTableau('salaries', () => { paieState.tab = 'salaries'; render(); }) },
