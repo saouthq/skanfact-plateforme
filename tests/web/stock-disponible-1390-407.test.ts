@@ -86,7 +86,8 @@ describe('le stock vraiment disponible, à l\'écran', () => {
     await t.aller(p, '#/article/fer', /Fer/);
     expect(await p.locator('#art-dispo').count()).toBe(0);
     await t.aller(p, '#/catalogue', /Catalogue/);
-    expect((await p.locator('#list-wrap [data-dispo]').allInnerTexts()).map(net)).toEqual(['5 disponibles', '12 disponibles']);
+    // (1.390.468) L'écran du catalogue se charge à sa première ouverture : son titre est là avant ses lignes.
+    await expect.poll(async () => (await p.locator('#list-wrap [data-dispo]').allInnerTexts()).map(net), { timeout: 15_000 }).toEqual(['5 disponibles', '12 disponibles']);
     await photo(p, 'dispo-4-catalogue');
     expect(erreurs).toEqual([]);
     await cx.close();
