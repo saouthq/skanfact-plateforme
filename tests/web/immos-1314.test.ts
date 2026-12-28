@@ -1,5 +1,5 @@
 // Les Immobilisations, 1.314.0, jouées par l'épicerie de Sfax (« Épicerie El Wafa ») : la vitrine réfrigérée achetée en mars
-// (une ligne d'achat marquée « immobilisation »), la fiche créée depuis « À immobiliser », l'utilitaire acheté l'an passé,
+// (une ligne d'achat marquée « immobilisation »), la fiche créée depuis « À enregistrer », l'utilitaire acheté l'an passé,
 // la vieille balance revendue. Le tableau des amortissements, la comptabilité et le Cabinet doivent dire les mêmes chiffres.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -106,11 +106,10 @@ describe('les immobilisations 1.314.0 : le matériel de l\'épicerie, vu de part
     const vue = async () => net(await p.locator('#view').innerText());
     const modale = p.locator('.modal').last();
 
-    // A. La vitrine : sa fiche se crée depuis « À immobiliser », mise en service le 15/03 (posée cinq jours après la facture).
+    // A. La vitrine : sa fiche se crée depuis « À enregistrer », en haut de la page, mise en service le 15/03 (posée cinq jours après la facture).
     // L'aperçu du plan suit la date tapée (il gardait celui du 10/03 : 727,500 DT au lieu de 715,000).
     await aller('#/immos');
-    await p.locator('#im-tabs button[data-tab=attente]').click();
-    await p.locator('[data-mk="0"]').click();
+    await p.locator('#im-faire [data-mk="0"]').click();
     await modale.locator('select[name=category]').selectOption('outillage');
     expect(net(await modale.locator('#amort-hint').innerText())).toContain(`${Y} : 727,500 DT`);
     const dateDuBien = modale.locator('.datefield:has(input[name=date]) .d-txt');
@@ -152,13 +151,16 @@ describe('les immobilisations 1.314.0 : le matériel de l\'épicerie, vu de part
       return vue();
     };
     let t = await tableau();
-    expect(t).toContain(`Valeur d'acquisition i 66 500,000 DT 2 biens à l'actif au 31/12/${Y} · 1 sorti en ${Y}`);
-    expect(t).toContain(`Dotation ${Y} i 13 212,500 DT`);
-    expect(t).toContain(`Vitrine réfrigérée 2 m Outillage et matériel technique 15/03/${Y} 5 ans 4 500,000 DT 0,000 DT 715,000 DT 715,000 DT 3 785,000 DT`);
-    expect(t).toContain('Total 66 500,000 DT 12 383,611 DT 13 212,500 DT 25 032,778 DT 41 467,222 DT');
+    expect(t).toContain('Acheté i 66 500,000 DT valeur d\'acquisition de 2 biens');
+    expect(t).toContain(`Déduit en ${Y} i 13 212,500 DT dotation de l'année, biens sortis compris`);
+    expect(t).toContain(`Sortis en ${Y} 1 i`);
+    expect(net(await p.locator('#im-so tbody tr').innerText())).toBe(`Balance électronique Revendue à l'épicerie Ben Salah 30/09/${Y} 120,000 86,667 97,500 + 33,333 plus-value ${facture}`);
+    // Le tableau que le comptable demande, à un clic.
+    await p.locator('#im-vues [data-vue=tableau]').click();
+    t = await vue();
+    expect(t).toContain(`Vitrine réfrigérée 2 m Outillage et matériel technique 15/03/${Y} 5 ans 4 500,000 0,000 715,000 715,000 3 785,000`);
+    expect(t).toContain('Total 66 500,000 12 383,611 13 212,500 25 032,778 41 467,222');
     await photo('c-tableau');
-    await p.locator('#im-tabs button[data-tab=sorties]').click();
-    expect(net(await p.locator('#im-body').innerText())).toContain(`30/09/${Y} Balance électronique Revendue à l'épicerie Ben Salah 650,000 DT 86,667 DT 120,000 DT 33,333 DT ${facture}`);
     // L'accueil : la revente est facturée, et la carte dit qu'elle n'est pas une vente du métier.
     await aller('#/dashboard');
     expect(net(await p.locator('#view').innerText())).toContain('120,000 DT HT · 143,800 TTC · dont 120,000 de revente d\'un bien');
@@ -240,8 +242,11 @@ describe('les immobilisations 1.314.0 : le matériel de l\'épicerie, vu de part
     await ajouter();
     await expect.poll(registre('Vitrine réfrigérée 2 m')).toBe('même plan');
     await expect.poll(pied).toBe(`3 biens 67 150,000 DT 12 383,611 DT 13 008,214 DT 25 391,825 DT 41 758,175 DT dont 1 sorti en ${Y} −650,000 DT −563,333 DT −86,667 DT À l'actif au 31/12/${Y} 66 500,000 DT 24 828,492 DT 41 671,508 DT`);
-    t = await tableau();
-    expect(t).toContain('Total 66 500,000 DT 12 383,611 DT 13 008,214 DT 24 828,492 DT 41 671,508 DT');
+    await tableau();
+    // La liste ne compte que les biens gardés (12 910,714 + les 97,500 de la balance sortie = les 13 008,214 du tableau).
+    expect(net(await p.locator('#im-t tfoot').innerText())).toBe('2 biens 66 500,000 12 910,714 41 671,508');
+    await p.locator('#im-vues [data-vue=tableau]').click();
+    expect(net(await p.locator('#im-am tfoot').innerText())).toBe('Total 66 500,000 12 383,611 13 008,214 24 828,492 41 671,508');
     // (1.387.4, issue 10, CABPAIE-21) Au téléphone, la carte d'un bien garde son nom entier (il passait sous ses marques,
     // coupé à zéro), et le pied nomme chacun de ses chiffres.
     await c.setViewportSize({ width: 390, height: 844 });

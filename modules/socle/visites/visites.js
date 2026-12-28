@@ -209,9 +209,6 @@
     'stock:series': "Le matériel suivi numéro par numéro : en stock, chez quel client, sous garantie jusqu'à quand.",
     'stock:inventaire': "Tu comptes ce qu'il y a vraiment sur l'étagère ; SkanFact enregistre les écarts.",
     'stock:alertes': "Les articles à recommander, et les stocks négatifs (une pièce d'achat oubliée, presque toujours).",
-    'immos:tableau': "Le tableau des amortissements de l'année : ce que chaque bien perd, et ce qui reste à amortir.",
-    'immos:attente': "Les lignes d'achat marquées « immobilisation » qui n'ont pas encore leur fiche : tant qu'elles attendent, elles ne se déduisent nulle part.",
-    'immos:sorties': "Les biens vendus ou mis au rebut, et la plus ou moins-value de chacun.",
     'tresorerie:position': "Où tu en es : le solde de chaque compte aujourd'hui.",
     'tresorerie:prevision': "Ce qui arrive : les factures à encaisser et à payer, jour par jour, et le jour où ton solde pourrait passer sous zéro.",
     'tresorerie:mouvements': "Les mouvements qui ne viennent pas d'une facture : frais bancaires, apports, impôts, retraits.",
@@ -551,8 +548,12 @@
 
   // ---------- immobilisations ----------
   b('#new-imm', "Crée la fiche d'un bien (ordinateur, véhicule, mobilier) : son prix, sa date, sa durée.");
-  b('#im-csv', "Exporte le tableau des amortissements.");
-  b('#im-year', "L'exercice du tableau.", { nom: 'Année' });
+  b('#im-csv', "Exporte le tableau des amortissements de l'année, celui que ton comptable demande à la clôture.");
+  b('#im-year', "L'année regardée : ce que chaque bien valait à la fin de cette année-là, et ce qui en a été déduit.", { nom: 'Année' });
+  b('#im-vues [data-vue="liste"]', "Un bien par ligne : ce qui en est déjà déduit, et ce qu'il vaut encore.");
+  b('#im-vues [data-vue="tableau"]', "Le tableau des amortissements de l'année, avec toutes ses colonnes : celui que ton comptable demande à la clôture.");
+  b('#im-q', "Cherche un bien par son nom, sa famille ou son fournisseur.", { nom: 'Chercher un bien' });
+  b('[data-facturer]', "Prépare la facture de la vente de ce bien, avec son prix.", { nom: 'Facturer la vente du bien' });
   b('[data-mk]', "Crée la fiche du bien à partir de cette ligne d'achat : tant qu'elle attend, rien ne se déduit.", { nom: 'Créer la fiche du bien' });
   b('#edit-imm', "Modifie le bien.");
   b('#dispose', "Sors le bien du patrimoine (vendu, mis au rebut) : SkanFact calcule la plus ou moins-value.");
@@ -734,7 +735,6 @@
   b('#rel-vers-new', "Ouvre une facture vierge. Les relances ne concernent que des factures émises dont l'échéance est passée.");
   b('#proj-first', "Crée ta première affaire (un chantier, un projet) : ses ventes et ses achats s'y rattachent, et sa fiche dit ce qu'elle rapporte vraiment.");
   b('#immo-premier', "Crée la fiche de ton premier bien (ordinateur, véhicule, mobilier) : son prix, sa date, sa durée. Le plan d'amortissement s'affiche pendant que tu tapes.");
-  b('#immo-vers-achats', "Saisis la facture d'achat du bien : sa ligne en destination « immobilisation » viendra attendre ici que tu crées sa fiche.");
   b('#mg-vers-contrats', "Ouvre la facturation récurrente : c'est là que se créent les contrats dont cet onglet mesure ce qu'ils rapportent.");
   b('#g-choisir', "Choisis dans ton catalogue la prestation à suivre par numéro de série : sa fiche s'ouvre avec le suivi coché, et tu choisis la garantie.");
   b('#g-suivre', "Crée un article suivi par numéro de série : chaque unité vendue aura sa garantie, et cette page annoncera celles qui se terminent.");
@@ -1108,7 +1108,7 @@
         // — Stock et biens
         { chapitre: 'Stock et biens', couleur: 'acheter', page: '#/stock', avant: onglet('#st-tabs', 'etat'), cible: '#view table.list, #view .panel', cote: 'dessus', titre: 'Le stock',
           texte: 'Ce qui est sur l\'étagère, sa valeur, et ce qu\'il faut recommander. Les achats le remplissent, les ventes le vident — <b>tout seuls</b>.' },
-        { page: '#/immos', cible: '#view table.list, #view .panel', cote: 'dessus', titre: 'Les immobilisations',
+        { page: '#/immos', cible: ['#im-liste', '#im-faire', '#im-body'], cote: 'dessus', titre: 'Les immobilisations',
           texte: 'Ce que tu gardes plusieurs années ne se déduit pas d\'un coup : <b>il s\'amortit</b>. SkanFact tient le plan de chaque bien.' },
         // — Piloter
         { chapitre: 'Piloter', couleur: 'piloter', page: '#/stats', cible: ['#view .panel', '#view .lf.mg'], cote: 'dessus', titre: 'Les statistiques',

@@ -147,14 +147,14 @@ describe('la pagination dans toutes les listes de l\'app entreprise (1.352.0)', 
     await expect.poll(() => info('#lp-pg')).toBe('26–30 sur 30 articles');
     expect(await p.locator('#lp-lignes tr select').last().inputValue()).toBe('');
 
-    // ── Les biens : vingt-cinq lignes et celle des totaux, qui porte les trente ──────────────────────
-    await aller('immos', '#im-body tbody tr');
-    await expect.poll(() => p.locator('#im-body tbody tr').count()).toBe(26);
-    expect(await info('#im-body')).toBe('1–25 sur 30 biens');
-    expect(net(await p.locator('#im-body tbody tr').last().innerText())).toMatch(/^Total.*30\s000,000 DT/);
-    await suivant('#im-body');
-    await expect.poll(() => p.locator('#im-body tbody tr').count()).toBe(6);
-    expect(net(await p.locator('#im-body tbody tr').last().innerText())).toMatch(/^Total.*30\s000,000 DT/);
+    // ── Les biens : vingt-cinq lignes, et le pied qui porte les trente ──────────────────────
+    await aller('immos', '#im-t tbody tr');
+    await expect.poll(() => p.locator('#im-t tbody tr').count()).toBe(25);
+    expect(await info('#im-liste')).toBe('1–25 sur 30 biens');
+    expect(net(await p.locator('#im-t tfoot tr').innerText())).toMatch(/^30 biens 30\s000,000 /);
+    await suivant('#im-liste');
+    await expect.poll(() => p.locator('#im-t tbody tr').count()).toBe(5);
+    expect(net(await p.locator('#im-t tfoot tr').innerText())).toMatch(/^30 biens 30\s000,000 /);
     await p.screenshot({ path: path.join(PHOTOS, 'pagination-1352-ent-3-biens.png') });
     expect(erreurs).toEqual([]);
   }, 240_000);

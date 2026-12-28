@@ -98,8 +98,8 @@ describe('1.390.390 : la relecture', () => {
     // 4 200 sur trois ans : 1 400 par an, 3,889 par jour ; 1 046,111 pour l'année, 19,444 du 2 au 6 avril.
     await avr.aller('#/immos');
     await expect.poll(avr.vue, { timeout: 15_000 }).toContain('1 046,111');
-    expect(await avr.vue()).toContain('le résultat simplifié et le seuil de rentabilité en comptent la part courue jusqu\'à aujourd\'hui (19,444 DT), et l\'année entière une fois l\'exercice terminé');
-    expect(await avr.vue()).not.toContain('elle est déjà comptée');
+    expect(await avr.vue()).toContain('Ton résultat et ton seuil de rentabilité en comptent la part courue jusqu\'à aujourd\'hui, 19,444 DT, et l\'année entière une fois l\'exercice terminé');
+    expect(await avr.vue()).not.toContain('est déjà comptée');
     await avr.photo('immos');
     expect([...fev.erreurs, ...avr.erreurs, ...jan.erreurs]).toEqual([]);
   }, 180_000);

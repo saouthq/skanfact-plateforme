@@ -4173,7 +4173,8 @@
   // (plateforme) 1.227.0 — la paie et la fiche d'un salarié ont leur mise en page de téléphone (la maquette) : plus de bandeau.
   // (1.289.0) Les statistiques tiennent au téléphone (l'instrument du rendu l'a mesuré) : le bandeau n'y disait pas vrai.
   // (1.390.460) La Comptabilité aussi : « Le mois » se dessine pour le téléphone, et les livres y tiennent en cartes.
-  const PAGES_ORDINATEUR = ['immo', 'marges'];
+  // (1.390.467) La fiche d'un bien aussi : une année de son plan par ligne.
+  const PAGES_ORDINATEUR = ['marges'];
   function bandeauOrdinateur(name) {
     if (!PAGES_ORDINATEUR.includes(name) || !window.matchMedia('(max-width: 760px)').matches || $('#bandeau-ordinateur')) return;
     const tete = $('#view .page-head');
@@ -5147,7 +5148,7 @@
   // « + Saisir ma première… » en vert, qui menait au refus). Les boutons de création restent, en second : leur fenêtre
   // explique. Les identifiants sont ceux des états vides dont le geste passe par `licenceBlock`.
   const CREATION_RETENUE = new Set(['rec-first', 'rel-vers-new', 'vide-fournisseur', 'vide-import-f', 'cf-vide-new', 'vide-achat',
-    'vide-dep', 'vide-new', 'vide-depuis', 'proj-first', 'immo-premier', 'immo-vers-achats',
+    'vide-dep', 'vide-new', 'vide-depuis', 'proj-first', 'immo-premier',
     'emp-first', 'emp-imp', 'first-acc']);
   const phraseRetenue = () => `<b>${h(licence.label)}.</b> ${h(licence.detail || '')} La création reprend dès que l'abonnement est réglé.`;
   const boutonRetenue = () => `<button class="btn btn-primary" id="vide-voir-abo">${abonnementVisible() ? 'Voir l\'abonnement' : 'Qui le règle ?'}</button>`;
@@ -17623,7 +17624,7 @@
     stock: { label: 'Voir les alertes', run: vers('#/stock', () => { stockState.tab = 'alertes'; }) },
     series: { label: 'Voir les numéros', run: vers('#/stock', () => { stockState.tab = 'series'; }) },
     attestations: { label: 'Voir les factures', run: vers('#/compta', () => { comptaState.tab = 'ventes'; pageFocus = 'p-rs-clients'; }) },
-    // 10.14.1 — la ligne d'achat sans fiche : l'onglet où « Créer la fiche du bien… » l'attend.
+    // 10.14.1 — la ligne d'achat sans fiche : le haut de la page, où « Créer sa fiche… » l'attend.
     immobilisations: { label: 'Voir les achats à immobiliser', run: vers('#/immos', () => { immoState.tab = 'attente'; }) }
   };
   // (17 lot P1b) L'action d'un contrôle : celle du socle, sinon le `controle` qu'un module a joint à sa ligne de « À faire ».
@@ -18113,7 +18114,9 @@
     'Paie → Barèmes': 'barèmes de paie taux cnss irpp',
     'Stock → Numéros de série': 'série',
     'Stock → Inventaire': 'comptage',
-    'Immobilisations → À immobiliser': 'lignes à immobiliser',
+    'Immobilisations → Achats à enregistrer': 'lignes à immobiliser fiche du bien',
+    'Immobilisations → Tableau des amortissements': 'amortissement dotation valeur nette comptable vnc usure',
+    'Immobilisations → Sorties et cessions': 'vendre un bien véhicule vendu revendu cession mis au rebut volé',
     'Marges → Seuil de rentabilité': 'point mort',
     'Tous les modules': 'menu cacher afficher page manquante',
     'Nouvelle promotion': 'promo soldes remise réduction prix barré',
@@ -22287,7 +22290,7 @@
       if (!f.dateTouchee) f.date = p.date;
       return f;
     };
-    // La valeur d'une ligne telle que la fiche la portera : la même fonction que « À immobiliser » (HT, plus la TVA qu'on ne
+    // La valeur d'une ligne telle que la fiche la portera : la même fonction que « À enregistrer » (HT, plus la TVA qu'on ne
     // récupère pas, dans la devise de la société).
     const valeurAFicher = i => { const w = C.assetsToCreate(Object.assign({}, data, { purchases: [p], assets: [] })).find(x => x.lineIndex === i); return w ? w.amount : 0; };
     const fichesPretes = () => lignesAFicher().map(({ l, i }) => ({ l, i, f: ficheDe(i, l) })).filter(x => x.f.category);
@@ -23442,7 +23445,7 @@
       // bien qui s'amortissait déjà. Une ligne qui a sa fiche le dit et y mène ; seules les autres
       // attendent (la même règle que `assetsToCreate` : l'achat et le rang de la ligne).
       // La ligne d'une fiche se lit par `C.ligneDeFiche` (10.14.1) : une fiche sans rang de ligne se
-      // rattache à la seule ligne « immobilisation » de l'achat, comme dans « À immobiliser ».
+      // rattache à la seule ligne « immobilisation » de l'achat, comme dans « À enregistrer ».
       const fichesDeLAchat = new Map((data.assets || []).filter(a => a.purchaseId && a.purchaseId === p.id).map(a => [C.ligneDeFiche(a, p), a]));
       const lignesImmo = t.lines.map((l, i) => ({ l, i })).filter(({ l }) => l.destination === 'immobilisation' && C.round3((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 0);
       const immos = lignesImmo.filter(({ i }) => !fichesDeLAchat.has(i));

@@ -40,7 +40,7 @@ describe('les Immobilisations dans la nouvelle DA', () => {
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click().catch(() => undefined);
   };
 
-  it('l\'en-tête, les quatre chiffres du tableau, les onglets ; au téléphone rien ne déborde', async () => {
+  it('l\'en-tête, les quatre chiffres, la liste et le tableau complet ; au téléphone rien ne déborde', async () => {
     const email = `immos-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email, nom: 'Leïla Ben Ammar', motDePasse: 'Un-bon-mot-de-passe' });
     const premier = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Premier', type: 'navigateur' } })).jeton);
@@ -75,31 +75,32 @@ describe('les Immobilisations dans la nouvelle DA', () => {
     const annee = new Date().getFullYear();
     const chiffres = (await p.locator('#im-body .mg-chiffre').allInnerTexts()).map(net);
     expect(chiffres).toHaveLength(4);
-    expect(chiffres[0]).toBe(`Valeur d'acquisition i 16 097,750 DT 2 biens à l'actif au 31/12/${annee}`);
-    expect(chiffres.slice(1).map((c) => c.replace(/[\d\s,]+DT/, ' … DT'))).toEqual([`Dotation ${annee} i … DT la charge de l'exercice`,
-      `Amortissement cumulé … DT au 31/12/${annee}, depuis l'origine`, `Valeur nette comptable i … DT au 31/12/${annee} : ce qu'il reste à amortir`]);
+    // Chaque chiffre dans les mots de tous les jours, et celui du comptable en petit dessous.
+    expect(chiffres[0]).toBe('Acheté i 16 097,750 DT valeur d\'acquisition de 2 biens');
+    expect(chiffres.slice(1).map((c) => c.replace(/[\d\s,]+DT/, ' … DT'))).toEqual(['Déjà déduit … DT amortissements cumulés',
+      `Vaut encore i … DT valeur nette comptable au 31/12/${annee}`, `Déduit en ${annee} i … DT dotation de l'année`]);
     // La monnaie s'écrit plus petite que le montant, sur les quatre : depuis que le montant suit la largeur de sa case (1.390.439), c'est
     // ce qui le garde lisible sur un petit écran.
     expect(await p.locator('#im-body .mg-chiffre b small.u').count()).toBe(4);
-    // Les onglets : une barre segmentée, l'onglet ouvert le dit ; le contenu dans sa carte.
-    expect(await p.locator('#im-tabs.pa-seg button[aria-pressed=true]').innerText()).toBe('Tableau des amortissements');
-    expect(await p.locator('.lf.mg .cf-carte #im-body tr[data-aid]').count()).toBe(2);
+    // (1.390.467) Plus d'onglets : un bien par ligne, et le tableau du comptable à un clic, au même endroit.
+    expect(await p.locator('#im-t tbody tr[data-aid]').count()).toBe(2);
+    expect(await p.locator('#im-vues button').evaluateAll((bs) => bs.map((b) => `${b.textContent} ${b.getAttribute('aria-pressed')}`))).toEqual(['Liste true', 'Tableau complet false']);
     await p.screenshot({ path: path.join(PHOTOS, 'immos-da-1.png') });
-    await p.locator('#im-tabs button[data-tab=sorties]').click();
-    expect(await p.locator('#im-tabs button[aria-pressed=true]').innerText()).toBe('Sorties et cessions');
-    expect(await p.locator('#im-tabs button[aria-pressed=true]').count()).toBe(1);
+    await p.locator('#im-vues [data-vue=tableau]').click();
+    expect(net(await p.locator('#im-liste h2').innerText())).toBe(`Tableau des amortissements ${annee} i`);
+    expect(await p.locator('#im-am tbody tr[data-aid]').count()).toBe(2);
+    expect(await p.locator('#im-t').count()).toBe(0);
+    await p.locator('#im-vues [data-vue=liste]').click();
 
-    // Au téléphone : les onglets sur une ligne, rien ne sort de l'écran ni de sa carte.
+    // Au téléphone : le nom, ce qu'il vaut encore et où il en est ; le tableau à neuf colonnes ne s'y propose pas, et rien ne sort de l'écran.
     await p.setViewportSize({ width: 390, height: 844 });
-    await p.locator('#im-tabs button[data-tab=tableau]').click();
     await p.locator('#im-body .mg-chiffre').first().waitFor();
+    expect(await p.locator('#im-vues').isVisible()).toBe(false);
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.waitForTimeout(400);
-    const lignes = await p.locator('#im-tabs button').evaluateAll((bs) => new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size);
-    expect(lignes).toBe(1);
     const debord = await p.evaluate(() => {
       const largeur = document.documentElement.clientWidth;
-      const hors = [...document.querySelectorAll('#im-body .mg-chiffre, #im-body .mg-chiffre b')].filter((x) => x.getBoundingClientRect().right > largeur + 0.5 || x.scrollWidth > x.clientWidth + 1).length;
+      const hors = [...document.querySelectorAll('#im-body .mg-chiffre, #im-body .mg-chiffre b, #im-t td')].filter((x) => x.getBoundingClientRect().right > largeur + 0.5 || x.scrollWidth > x.clientWidth + 1).length;
       return { page: document.documentElement.scrollWidth - largeur, hors };
     });
     expect(debord).toEqual({ page: 0, hors: 0 });
@@ -151,8 +152,8 @@ describe('les Immobilisations dans la nouvelle DA', () => {
     expect(await p.locator('#im-frise li.partiel').count()).toBe(1);
     expect(await p.locator('#ed-geste.ed-geste-calme').count()).toBe(1);
     expect(await p.locator('#view .btn-primary').count()).toBe(0);
-    expect(net(await p.locator('#ed-geste .ed-phrase').innerText())).toMatch(/^En service : [\d\s,]+ DT de dotation en \d{4}, jusqu'au 14\/03\/2034\. Rien à faire : le plan court seul\.$/);
-    expect(net(await p.locator('#im-resume').innerText())).toContain('Valeur d\'acquisition 12 480,500 DT');
+    expect(net(await p.locator('#ed-geste .ed-phrase').innerText())).toMatch(/^En service : [\d\s,]+ DT déduits en \d{4}, et ainsi jusqu'au 14\/03\/2034\. Rien à faire : le plan court seul\.$/);
+    expect(net(await p.locator('#im-resume').innerText())).toContain('Acheté valeur d\'acquisition 12 480,500 DT');
     await p.locator('.ed-retour-btn').click();
     await p.waitForURL(/#\/immos$/);
 
@@ -161,14 +162,14 @@ describe('les Immobilisations dans la nouvelle DA', () => {
     expect(await p.locator('#im-etat').innerText()).toBe('amorti');
     expect(await p.locator('#im-frise li.fait').count()).toBe(3);
     expect(net(await p.locator('#ed-geste .ed-phrase').innerText())).toContain('Entièrement amorti');
-    expect(net(await p.locator('#im-resume tr.trait').innerText())).toBe('Valeur nette comptable i 0,000 DT');
+    expect(net(await p.locator('#im-resume tr.trait').innerText())).toBe('Vaut encore i valeur nette comptable 0,000 DT');
     expect(await p.locator('#view .btn-primary').count()).toBe(0);
 
     // Vendu : la moins-value juste, et l'étape suivante est de facturer l'acheteur.
     await ouvrir('cam');
     expect(await p.locator('#im-etat').innerText()).toBe('sorti');
     expect(net(await p.locator('#im-sortie').innerText())).toContain('Vendu 15 000,000 DT alors qu\'il valait encore 16 543,889 DT dans les comptes : moins-value de 1 543,889 DT.');
-    expect(net(await p.locator('#im-resume').innerText())).toContain('Amorti à la sortie 31 956,111 DT');
+    expect(net(await p.locator('#im-resume').innerText())).toContain('Déjà déduit amorti à la sortie 31 956,111 DT');
     expect(await p.locator('#view .btn-primary').count()).toBe(1);
     await p.locator('#ed-geste .btn-primary').click();
     await p.waitForURL(/#\/doc\/new\/facture\/cession\/cam$/);
@@ -186,13 +187,13 @@ describe('les Immobilisations dans la nouvelle DA', () => {
     expect(await p.locator('#im-facturer').count()).toBe(0);
     await p.screenshot({ path: path.join(PHOTOS, 'immos-da-3-fiche-vendue.png') });
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/immos`);
-    await p.locator('#im-tabs button[data-tab=sorties]').click();
+    await p.locator('#im-body #im-liste').waitFor({ timeout: 20_000 });
     // (1.390.421) Chaque année depuis le premier bien (2019), même sans achat : la camionnette est sortie en 2026, où rien n'a
     // été acheté. En janvier, c'est l'année à clôturer.
     const anneesDites = await p.locator('#im-year option').allInnerTexts();
     expect(anneesDites).toEqual(Array.from({ length: Number(AN) - 2019 + 1 }, (_, k) => String(Number(AN) - k)));
     await p.locator('#im-year').selectOption('2026');
-    expect(net(await p.locator('#im-body tr[data-aid=cam]').innerText())).toMatch(/Revendue à un artisan .* brouillon$/);
+    expect(net(await p.locator('#im-so tr[data-aid=cam]').innerText())).toBe('Camionnette Peugeot Partner Revendue à un artisan 30/06/2026 15 000,000 16 543,889 4 850,000 − 1 543,889 moins-value facture en brouillon');
 
     // Au téléphone : la fiche ne déborde pas.
     await p.setViewportSize({ width: 390, height: 844 });

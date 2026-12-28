@@ -235,6 +235,8 @@ vaut pour tout le dépôt.*
     ce qui se passera, `POST …/dossier-v10/facturer-ticket` la fait (geste `caisse.ticket.facturer`). Type à part au serveur
     (`facture_ticket`, `ventes.piece.reprend`), liste à part dans le dossier (`facturesDeTickets`) : la vente reste le ticket, seul le
     timbre s'écrit. Une pièce d'où qu'elle vienne : `C.pieceParId` ; la fenêtre : `modules/caisse/ecrans/entreprise/facture-ticket.js`.
+  - **Les immobilisations** (1.390.467, `docs/immobilisations.md`) : la page et la fiche d'un bien dans `modules/socle/ecrans/entreprise/immos.js`, chargé à la
+    demande ; la fenêtre d'un bien (`assetForm`) reste dans `app-2.js`, l'achat s'en sert ; le calcul dans le moteur (`C.assetTotals`). Rien au serveur.
   - **La remise à la banque** (1.390.410, `docs/tresorerie.md`) : le moteur dans `modules/socle/moteur/core-tresorerie.js` (assemblé dans `v10/core.js`),
     la fenêtre et le bordereau dans `modules/tresorerie/ecrans/entreprise/remise.js` ; rien au serveur : la remise se range sur le règlement (`remiseBanque`).
   - **Payer par virement** (1.390.411, `docs/tresorerie.md`) : le moteur au même endroit (`piecesAVirer`, `ordresDeVirement`, `ordreDeVirementHtml`),

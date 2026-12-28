@@ -2435,7 +2435,7 @@ quatre morceaux ; celui-ci est le premier (16 § 10.2, P2).
   vert est celui de l'étape ouverte (établir ou approuver sur « Bulletins », payer puis remettre sur « Payer » ; une fois
   les bulletins prêts, « Payer les salaires » reste aussi sur « Bulletins », qui vient de les faire) ;
   « Pointer » et « Déclarer » portent le leur dans leur carte.
-- « Embaucher » est sur chaque vue (sur « L'équipe », c'est le vert « Un salarié »). Les raccourcis suivent : « Répondre »
+- « Embaucher » est sur chaque vue (sur « L'équipe », c'est le vert « Un salarié ») ; au téléphone, il est dans « … » (1.390.465). Les raccourcis suivent : « Répondre »
   et « Créer › Pointage » ouvrent « Aujourd'hui » ; « Payer » et « Remettre » de la palette, l'étape « Payer ».
 - Une icône « argent » rejoint celles de la page : les boutons qui l'appelaient restaient sans dessin.
 - Au téléphone, les flèches du jour et chaque ligne de la journée font 44 points, comme toute cible du doigt.

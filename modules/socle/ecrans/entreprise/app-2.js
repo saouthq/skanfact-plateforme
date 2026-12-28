@@ -2145,9 +2145,6 @@
   };
 
   // ---------- Immobilisations et amortissements (3.5.0) ----------
-  const assetById = id => data.assets.find(a => a.id === id);
-  // (1.289.0) La facture de la cession d'un bien : la même recherche pour la fiche et le tableau des sorties (6.8.1).
-  const factureDeCession = a => data.documents.find(d => d.assetId === a.id && d.type === 'facture') || null;
   // `supplierItems` vit dans l'éditeur d'achat : ici on refait la liste, sans la sortir de son contexte.
   const supItems = garder => fournisseursEnService(garder)
     .map(x => ({ v: x.id, label: x.name, sub: x.contact || '', text: `${x.name} ${x.contact || ''}` }));
@@ -2260,7 +2257,7 @@
           save(true); close(); if (done) done(a);
         };
         if ($('#del-imm', root)) $('#del-imm', root).onclick = async () => {
-          if (!await confirmDialog(`Supprimer « ${a.label} » ?${a.purchaseId ? ' La ligne d\'achat correspondante repassera dans « À immobiliser ».' : ''} L\'achat lui-même n\'est pas touché.`)) return;
+          if (!await confirmDialog(`Supprimer « ${a.label} » ?${a.purchaseId ? ' Son achat repassera dans « À enregistrer ».' : ''} L\'achat lui-même n\'est pas touché.`)) return;
           if (closedBlock([C.entreeDuBien(a), a.disposal && a.disposal.date], 'Ce bien')) return;
           forget('assets', a.id, a.label);
           data.assets = data.assets.filter(x => x.id !== a.id);
@@ -2269,432 +2266,24 @@
       });
   }
 
-  // Céder un bien moins de cinq ans après son acquisition peut obliger à reverser une part de la TVA
-  // récupérée à l'achat. SkanFact ne calcule rien : il rappelle la question au bon moment.
-  // 10.12.0 — la phrase parlait toujours au futur d'une VENTE : « n'aura été détenu… avant de
-  // conclure la vente », y compris sur la fiche d'un bien déjà sorti, et d'un bien mis au rebut qui
-  // n'a été vendu à personne. Elle dit maintenant ce qui est : au passé une fois la sortie enregistrée,
-  // et « la vente » seulement quand un prix a été donné.
-  const vatWarning = (asset, dateIso, { vente = true, passe = false } = {}) => {
-    if (!asset.date || !dateIso || dateIso < asset.date) return '';
-    if (C.days360(asset.date, dateIso) >= 5 * 360) return '';
-    return `Ce bien ${passe ? 'n\'a été détenu' : 'n\'aura été détenu'} que ${dureeDetenue(C.days360(asset.date, dateIso))}. Une sortie avant cinq ans peut imposer de reverser une partie de la TVA récupérée à l'achat — <em>À VÉRIFIER\u2060 avec ton comptable${vente && !passe ? ' avant de conclure la vente' : ''}.</em>`;
-  };
-  // 10.12.0 — « détenu que 1 mois » pour une sortie le jour même de la mise en service : le
-  // `Math.max(1, …)` arrondissait le néant à un mois, et « 40 mois » se relit mal quand on pense en
-  // années. La durée se dit comme on la dit.
-  function dureeDetenue(jours) {
-    const mois = Math.floor(Math.max(0, jours) / 30);
-    if (mois < 1) return 'moins d\'un mois';
-    if (mois < 12) return `${mois} mois`;
-    const ans = Math.floor(mois / 12), reste = mois % 12;
-    return pl(ans, 'an') + (reste ? ` et ${reste} mois` : '');
-  }
-
-  // 10.12.0 — la fenêtre de sortie s'ouvrait sur « moins-value de 18 489,722 DT » en orange, avec le
-  // prix à son zéro par défaut : une alarme sur un chiffre que personne n'avait encore donné. Tant
-  // qu'aucun prix n'est donné (vide ou zéro), on dit la valeur nette et ce qu'elle deviendrait sans
-  // prix, en gris — la même phrase que la fiche d'un bien sorti sans prix ; la couleur n'arrive
-  // qu'avec un prix, c'est lui qui fait une plus- ou une moins-value.
-  function annonceSortie(r, avecPrix, cur) {
-    const vnc = `Valeur nette comptable au ${C.fmtDate(r.date)} : <b>${C.money(r.nbv, cur)}</b>`;
-    if (!avecPrix) return `<span class="small muted">${vnc}. Sans prix (mis au rebut, volé), la sortie est une moins-value de ce montant ; si tu le vends, indique le prix obtenu.</span>`;
-    return `<span class="small">${vnc} — `
-      + (r.result >= 0
-        ? `<span class="ok-text">plus-value de ${C.money(r.result, cur)}</span>`
-        : `<span class="warn-text">moins-value de ${C.money(-r.result, cur)}</span>`)
-      // E-11 : la seconde moitié de la phrase suit la première — « cette plus-value » écrit
-      // sous une moins-value se lisait comme une faute sur un chiffre qu'on vient d'annoncer.
-      + `. <em>À VÉRIFIER\u2060 avec ton comptable : le traitement fiscal de cette ${r.result >= 0 ? 'plus-value' : 'moins-value'}.</em></span>`;
-  }
-
-  function disposalForm(asset, done) {
-    const d = { ...(asset.disposal || { date: C.today(), amount: 0, reason: '' }) };
-    const cur = company().currency;
-    modal(`<h2>Sortie de « ${h(asset.label)} »</h2>
-      <p class="small muted">Vendu, mis au rebut ou volé : le bien quitte l'actif. On amortit jusqu'au jour de la sortie, puis on compare le prix obtenu à ce qu'il valait encore dans les comptes.</p>
-      <form id="dsf" class="grid-2">
-        ${dateFieldHtml(lbl('Date de sortie', 'immo.disposal'), 'date', d.date, { obligatoire: true })}
-        ${field(lbl(`Prix de cession HT (${h(C.normCurrency(company().currency))})`, 'immo.disposalPrice'), 'amount', asset.disposal ? (d.amount || 0) : '', 'number', 'step="0.001" min="0" class="num" placeholder="0 si mis au rebut ou volé"')}
-        <label class="field span-2">${lbl('Motif', 'immo.disposalReason')}<input type="text" name="reason" value="${h(d.reason || '')}" placeholder="Revendu, mis au rebut, volé…"></label>
-        <div class="span-2 annonce-stable" id="dsf-hint"></div>
-      </form>
-      <div class="modal-actions">
-        ${/* 10.12.0 — remettre un bien à l'actif se refait d'un clic (« Sortir du patrimoine ») : ce
-             n'est pas un geste destructeur, donc pas de rouge — ni ici, ni dans la question. */''}
-        ${asset.disposal ? '<button class="btn" id="undo-dis" style="margin-inline-end:auto">Annuler la sortie</button>' : ''}
-        <button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer la sortie</button></div>`,
-      (root, close) => {
-        const hint = () => {
-          const v = formValues($('#dsf', root));
-          const r = C.disposalResult({ ...asset, disposal: { date: v.date, amount: Number(v.amount) || 0 } });
-          const el = $('#dsf-hint', root);
-          if (!r) { el.innerHTML = ''; return; }
-          const tva = vatWarning(asset, v.date, { vente: Number(v.amount) > 0 });
-          el.innerHTML = annonceSortie(r, Number(v.amount) > 0, cur)
-            + (tva ? `<div class="small warn-text mt">${tva}</div>` : '');
-        };
-        $('#dsf', root).oninput = hint; $('#dsf', root).onchange = hint; hint();
-        $('#ok', root).onclick = async () => {
-          const v = formValues($('#dsf', root));
-          const champ = n => $(`#dsf [name=${n}]`, root);
-          if (!v.date) return refus(champ('date'), 'Indique la date de sortie.');
-          if (v.date < asset.date) return refus(champ('date'), `La sortie ne peut pas précéder la mise en service (${C.fmtDate(asset.date)}).`);
-          if (v.date > C.today() && !await confirmDialog(`La date (${C.fmtDate(v.date)}) est dans le futur. Enregistrer quand même ?`, 'Enregistrer', undefined, { titre: 'Une sortie datée dans le futur' })) return;
-          if (closedBlock([asset.disposal && asset.disposal.date, v.date], 'Cette sortie')) return;
-          // Un prix laissé VIDE n'est pas un prix décidé : on demande une fois si le bien sort vraiment
-          // sans être vendu. Un « 0 » tapé, lui, est une réponse.
-          if (String(v.amount).trim() === '') {
-            const r = C.disposalResult({ ...asset, disposal: { date: v.date, amount: 0 } });
-            if (!await confirmDialog(`Aucun prix de cession : « ${asset.label} » sort sans être vendu (mis au rebut, volé)${r && r.nbv > 0 ? `, avec une moins-value de ${C.money(r.nbv, cur)}` : ''}. C'est bien ça ?`, 'Oui, sans prix', false, { titre: 'Une sortie sans prix de vente' })) { champ('amount').focus(); return; }
-          }
-          asset.disposal = { date: v.date, amount: Number(v.amount) || 0, reason: v.reason || '' };
-          save(true); close(); if (done) done(asset);
-        };
-        if ($('#undo-dis', root)) $('#undo-dis', root).onclick = async () => {
-          if (!await confirmDialog('Remettre ce bien à l\'actif ? L\'amortissement reprendra comme s\'il n\'était jamais sorti.', 'Remettre à l\'actif', false)) return;
-          if (closedBlock(asset.disposal && asset.disposal.date, 'Cette sortie')) return;
-          delete asset.disposal; save(true); close(); if (done) done(asset);
-        };
-      });
-  }
-
-  const immoState = { tab: 'tableau', year: C.today().slice(0, 4) };
-  const IMMO_TABS = [['tableau', 'Tableau des amortissements'], ['attente', 'À immobiliser'], ['sorties', 'Sorties et cessions']];
-
-  routes.immos = () => {
-    const cur = company().currency;
-    const s = immoState;
-    // (1.390.421) Chaque année depuis le premier bien, pas les seules années d'achat : un bien s'amortit tous les ans. En janvier,
-    // l'année à clôturer n'avait plus ni son tableau d'amortissement ni ses sorties si rien n'y avait été acheté.
-    const cetteAnnee = Number(C.today().slice(0, 4));
-    const anneesBiens = data.assets.map(a => Number((/^(?:19|20)\d\d/.exec(a.date || '') || [])[0])).filter(Boolean);
-    const derniere = Math.max(cetteAnnee, ...anneesBiens);
-    const years = Array.from({ length: derniere - Math.min(cetteAnnee, ...anneesBiens) + 1 }, (_, k) => String(derniere - k));
-    if (!years.includes(s.year)) s.year = years[0];
-    const waiting = C.assetsToCreate(data);
-
-    // (1.390.460) Un onglet de la Comptabilité pour qui la lit : ses vues sont alors un segment, sous les onglets ; sa propre page sinon.
-    const parCompta = C.vuesDePage(data, 'immos').some(p => p.id === 'compta') && !pageCachee('compta'), nomPage = parCompta ? 'Comptabilité' : 'Immobilisations', ditActif = parCompta ? 'aria-pressed' : 'aria-selected';
-    $('#view').innerHTML = `
-      <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>${nomPage}</span></div><h1>${nomPage}</h1><p class="sous">Ce que tu gardes plusieurs années, ce qu'il coûte chaque année, ce qu'il vaut encore</p></div>
-        <div class="actions">
-          <select id="im-year" ${s.tab === 'attente' ? 'hidden' : ''}>${years.map(y => `<option ${y === s.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
-          <button class="btn" id="im-csv">Exporter en CSV</button>
-          <button class="btn btn-primary" id="new-imm">+ Nouveau bien</button>
-        </div></div>
-      <div class="lf mg ca im">
-        ${parCompta ? `<div class="mg-barre" id="c-barre">${ongletsCompta('immos')}</div>` : ''}
-        <div class="mg-barre"><div class="pa-seg" id="im-tabs" role="${parCompta ? 'group' : 'tablist'}" aria-label="Les immobilisations">${IMMO_TABS.map(([id, label]) =>
-          `<button type="button"${parCompta ? '' : ' role="tab"'} data-tab="${id}" ${ditActif}="${id === s.tab}" class="${id === s.tab ? 'active' : ''}">${label}${id === 'attente' && waiting.length ? ` <span class="nav-count">${waiting.length}</span>` : ''}</button>`).join('')}</div></div>
-        <div class="cf-carte"><div class="cf-onglet" id="im-body"></div></div>
-      </div>`;
-
-    // 10.12.0 — « 1 bien à l'actif » sous une carte dont le seul bien était sorti de l'actif : le
-    // compte portait sur les lignes du tableau de l'exercice, qui gardent un bien sorti en cours
-    // d'année (sa dotation court jusqu'au jour de la sortie). La phrase dit les deux.
-    function biensAuBilan(t, annee) {
-      const sortis = t.rows.filter(r => r.out).length, restent = t.rows.length - sortis;
-      return (restent ? `${pl(restent, 'bien')} à l'actif au 31/12/${annee}` : `aucun bien à l'actif au 31/12/${annee}`)
-        + (sortis ? ` · ${pl(sortis, 'sorti', 'sortis')} en ${annee}` : '');
-    }
-
-    // 10.14.1 — ce que le bilan du 31/12 porte au compte 22 sans que ce tableau le montre, et
-    // l'inverse (`C.immosHorsTableau`). Regardée un 1er janvier, la page disait 52 500 DT
-    // d'immobilisations et le bilan 53 950, sans un mot : l'imprimante de décembre n'avait pas de
-    // fiche. On le dit AU-DESSUS du tableau, avec le geste qui le règle.
-    function horsTableauHtml(hors, annee) {
-      const ferme = (licence.reserves || []).includes('immos');
-      const liste = rows => rows.map(r => `« ${h(r.label || 'sans désignation')} » (${C.money(r.amount, cur)})`).join(', ');
-      const out = [];
-      if (hors.sansFiche.length) {
-        const n = hors.sansFiche.length, un = n === 1;
-        out.push(`<div class="warn-box mb" id="im-sans-fiche"><b>${un ? `« ${h(hors.sansFiche[0].label || 'Une ligne d\'achat')} » n'a pas de fiche` : `${n} lignes d'achat marquées « immobilisation » n'ont pas de fiche`}</b> :
-          ${C.money(C.round3(hors.sansFiche.reduce((t, w) => t + w.amount, 0)), cur)} ${un ? 'est' : 'sont'} ${`${annee}-12-31` < C.today() ? `au bilan du 31/12/${h(annee)} (compte 22)` : `au bilan (compte 22) depuis ${un ? 'son' : 'leur'} achat`}, et ${un ? 'son' : 'leur'} amortissement n'est compté nulle part.
-          ${ferme ? `Ton comptable ${un ? 'la' : 'les'} voit dans tes écritures et établit le plan : tu n'as rien à faire.`
-            : `<div class="mt"><button class="btn btn-sm btn-primary" id="im-creer-fiche">${un ? 'Créer la fiche du bien…' : `Voir les ${n} lignes à immobiliser`}</button></div>`}</div>`);
-      }
-      if (hors.pasEnService.length) {
-        const un = hors.pasEnService.length === 1;
-        out.push(`<p class="small muted mb" id="im-pas-en-service">Au bilan du 31/12/${h(annee)} sans être dans ce tableau : ${liste(hors.pasEnService)}, acheté${un ? '' : 's'} en ${h(annee)} et mis en service plus tard. L'amortissement commence à la mise en service.</p>`);
-      }
-      if (hors.avantFacture.length) {
-        const un = hors.avantFacture.length === 1;
-        out.push(`<p class="small muted mb" id="im-avant-facture">Dans ce tableau sans être encore au bilan du 31/12/${h(annee)} : ${liste(hors.avantFacture)}, mis en service avant ${un ? 'sa facture' : 'leur facture'}. Le compte 22 ${un ? 'le' : 'les'} reçoit avec la facture d'achat.</p>`);
-      }
-      return out.join('');
-    }
-    function brancherHorsTableau(hors) {
-      const b = $('#im-creer-fiche');
-      if (!b) return;
-      b.onclick = () => {
-        if (hors.sansFiche.length > 1) return $('#im-tabs button[data-tab=attente]').click();
-        const cible = hors.sansFiche[0];
-        // La fiche se propose au montant d'AUJOURD'HUI (un avoir postérieur au 31/12 l'a peut-être
-        // diminué) : c'est celui de la liste « à immobiliser ».
-        const w = waiting.find(x => x.purchaseId === cible.purchaseId && x.lineIndex === cible.lineIndex) || cible;
-        assetForm(null, () => render(), { label: w.label, amount: w.amount, date: w.date, supplierId: w.supplierId, purchaseId: w.purchaseId, lineIndex: w.lineIndex });
-      };
-    }
-
-    // 1.352.0 — les trois tableaux se feuillettent (demande de Skander : « la pagination dans toutes les listes ») : cent
-    // cinquante biens faisaient six écrans. La ligne de totaux reste celle de TOUS les biens de l'exercice (2.2.0).
-    const pgI = s.pgI || (s.pgI = { t: { page: 1 }, w: { page: 1 }, d: { page: 1 } });
-    function drawTable() {
-      const y = Number(s.year);
-      const t = C.assetTotals(data, y);
-      const hors = C.immosHorsTableau(data, y);
-      // (1.390.390) L'année en cours, le résultat ne compte la dotation que jusqu'à aujourd'hui (1.390.388) : la phrase le dit, avec
-      // le montant. « Déjà comptée » sous 1 046,111 DT, quand le résultat n'en retirait que 19,444, était faux.
-      const jour = C.today(), compteeAuResultat = jour >= `${y}-12-31` ? 'elle est déjà comptée dans le résultat simplifié et dans le seuil de rentabilité'
-        : `le résultat simplifié et le seuil de rentabilité en comptent la part courue jusqu'à aujourd'hui (${C.money(jour < `${y}-01-01` ? 0 : C.depreciationFor(data, { from: `${y}-01-01`, to: jour }), cur)}), et l'année entière une fois l'exercice terminé`;
-      // 10.12.0 — une entreprise sans AUCUN bien voyait quatre cartes à « 0,000 DT », un export sur
-      // rien et une phrase sans bouton (7.0.0 : une liste vide dit à quoi elle sert et donne le geste
-      // qui la remplit — ni filtres ni chiffres au-dessus du vide). Si des lignes d'achat attendent
-      // leur fiche, c'est ce geste-là, l'étape suivante (U-11).
-      if (!data.assets.length) {
-        $('#im-body').innerHTML = etatVide('Ce que tu gardes plusieurs années',
-          ['Un ordinateur, un véhicule, une machine, du mobilier : un bien qui sert plus d\'un an ne se passe pas en charge d\'un coup, il s\'<b>amortit</b> — une part de sa valeur chaque année, sur sa durée d\'utilisation.',
-           waiting.length ? `${pl(waiting.length, 'ligne d\'achat attend', 'lignes d\'achat attendent')} ${waiting.length > 1 ? 'leur fiche : tant qu\'elles n\'existent pas, leur amortissement n\'est' : 'sa fiche : tant qu\'elle n\'existe pas, son amortissement n\'est'} déduit nulle part.`
-             : 'Enregistre-le ici avec sa valeur et sa date de mise en service, ou saisis sa facture d\'achat avec la destination «\u00a0immobilisation\u00a0»\u00a0: SkanFact te proposera d\'en créer la fiche.'],
-          waiting.length ? [['immo-vers-attente', `Voir ${pl(waiting.length, 'ligne')} à immobiliser`, true], ['immo-premier', '+ Enregistrer un autre bien']]
-            : [['immo-premier', '+ Enregistrer mon premier bien', true]]);
-        $('#immo-premier').onclick = () => assetForm(null, () => render());
-        if ($('#immo-vers-attente')) $('#immo-vers-attente').onclick = () => $('#im-tabs button[data-tab=attente]').click();
-        return;
-      }
-      $('#im-body').innerHTML = `${horsTableauHtml(hors, s.year)}
-        <div class="mg-resume im-chiffres">
-          <div class="mg-chiffre"><span class="mu">Valeur d'acquisition ${info('immo.gross')}</span><b>${montantU(t.grossActif, cur)}</b><small>${biensAuBilan(t, s.year)}</small></div>
-          <div class="mg-chiffre"><span class="mu">Dotation ${s.year} ${info('immo.annuity')}</span><b>${montantU(t.annuity, cur)}</b><small>la charge de l'exercice</small></div>
-          <div class="mg-chiffre"><span class="mu">Amortissement cumulé</span><b>${montantU(t.cumulActif, cur)}</b><small>au 31/12/${s.year}, depuis l'origine</small></div>
-          <div class="mg-chiffre"><span class="mu">Valeur nette comptable ${info('immo.nbv')}</span><b>${montantU(t.nbv, cur)}</b><small>au 31/12/${s.year} : ce qu'il reste à amortir</small></div>
-        </div>
-        <div class="panel"><h2>Tableau des amortissements — ${s.year} ${info('immo.table')}</h2>
-          ${t.rows.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
-            <th>Bien</th><th>Famille</th><th class="r">Mise en service</th><th class="r">Durée</th>
-            <th class="r">Valeur HT</th><th class="r">Cumul au 01/01</th><th class="r">Dotation ${s.year} ${info('immo.annuity')}</th><th class="r">Cumul au 31/12</th><th class="r">VNC ${info('immo.nbv')}</th></tr></thead><tbody>
-            ${paginate(t.rows, pgI.t).rows.map(a => `<tr class="clickable" data-aid="${h(a.id)}">
-              <td><strong>${h(a.label)}</strong>${a.out ? `<div class="small warn-text">sorti le ${C.fmtDate(a.disposalResult.date)}</div>` : ''}</td>
-              <td>${h(C.assetClassLabel(a.category))}</td>
-              <td class="r nw">${C.fmtDate(a.date)}</td>
-              <td class="r nw">${a.years} an${a.years > 1 ? 's' : ''}</td>
-              ${/* Un total sous une colonne est lu comme sa somme (9.8.8) : ce qui n'y entre pas le DIT. */''}
-              <td class="r nw">${a.out ? `<span class="muted">${C.money(a.amount, cur)}</span><div class="small muted">hors total</div>` : C.money(a.amount, cur)}</td>
-              <td class="r nw">${C.money(a.opening, cur)}</td>
-              <td class="r nw"><strong>${C.money(a.annuity, cur)}</strong></td>
-              <td class="r nw">${a.out ? `<span class="muted">${C.money(a.cumulated, cur)}</span><div class="small muted">hors total</div>` : C.money(a.cumulated, cur)}</td>
-              <td class="r nw">${a.out ? '<span class="muted">—</span>' : C.money(a.nbv, cur)}</td></tr>`).join('')}
-            <tr class="total-row"><td colspan="4"><strong>Total</strong></td>
-              <td class="r"><strong>${C.money(t.grossActif, cur)}</strong></td>
-              <td class="r"><strong>${C.money(t.opening, cur)}</strong></td>
-              <td class="r"><strong>${C.money(t.annuity, cur)}</strong></td>
-              <td class="r"><strong>${C.money(t.cumulActif, cur)}</strong></td>
-              <td class="r"><strong>${C.money(t.nbv, cur)}</strong></td></tr>
-          </tbody></table></div>${pagerBar(paginate(t.rows, pgI.t).pg, { noun: 'bien' })}
-          ${t.rows.some(r => r.out) ? `<p class="small muted mt">${t.rows.filter(r => r.out).length > 1 ? 'Les biens sortis' : 'Le bien sorti'} en ${s.year} ${t.rows.filter(r => r.out).length > 1 ? 'comptent' : 'compte'} dans la dotation de l'année, jusqu'au jour de la sortie ; au 31/12, ${t.rows.filter(r => r.out).length > 1 ? 'ils ne sont' : 'il n\'est'} plus à l'actif : ${t.rows.filter(r => r.out).length > 1 ? 'ni leur valeur ni leur cumul n\'entrent' : 'ni sa valeur ni son cumul n\'entrent'} dans le total.</p>` : ''}
-          <p class="small muted mt">Amortissement linéaire, au prorata du nombre de jours d'utilisation la première année (base 360). La dotation de l'exercice est une <b>charge</b> : ${compteeAuResultat}. <em>À VÉRIFIER\u2060 avec ton comptable : les durées retenues et la règle de prorata.</em></p>`
-            : '<div class="empty">Aucune immobilisation pour cet exercice. Un bien qui reste dans l\'entreprise — ordinateur, véhicule, mobilier — se saisit ici, ou se crée depuis l\'onglet « À immobiliser » à partir d\'une ligne d\'achat.</div>'}
-        </div>`;
-      $$('#im-body tr[data-aid]').forEach(tr => tr.onclick = () => navigate('#/immo/' + tr.dataset.aid));
-      brancherHorsTableau(hors);
-      bindPager($('#im-body'), pgI.t, () => drawTable(), '#im-body');
-    }
-
-    function drawWaiting() {
-      $('#im-body').innerHTML = `
-        <div class="panel"><h2>Lignes d'achat à immobiliser ${info('immo.waiting')}</h2>
-          <p class="small muted mb">Ces lignes ont été saisies avec la destination « immobilisation ». SkanFact ne crée pas leur fiche tout seul : la durée d'amortissement est une décision, pas une donnée.</p>
-          ${waiting.length ? `<div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th><th>Fournisseur</th><th>Désignation</th><th class="r">Valeur HT</th><th></th></tr></thead><tbody>
-            ${/* 10.12.0 — deux boutons par ligne, dont un VERT sur chaque ligne : autant de boutons
-                 principaux que de lignes (U-11), et une rangée de boutons que la 7.29.0 avait
-                 retirée partout ailleurs. La ligne garde UN bouton, celui pour lequel la page
-                 existe ; la pièce d'origine s'ouvre en cliquant la ligne, comme dans toute liste.
-                 Le vert est l'étape suivante : la ligne la plus récente, et elle seule. */''}
-            ${paginate(waiting, pgI.w).rows.map((w, i) => `<tr class="clickable" data-open="${h(w.purchaseId)}" title="Ouvrir la facture d'achat (elle s'ouvre en modification)"><td class="nw">${C.fmtDate(w.date)}</td>
-              <td>${h(supplierName(w.supplierId))}${w.number ? `<div class="small muted">${h(w.number)}</div>` : ''}</td>
-              <td>${h(w.label)}</td><td class="r nw">${C.money(w.amount, cur)}</td>
-              <td class="r"><button class="btn btn-sm${waiting.indexOf(w) === 0 ? ' btn-primary' : ''}" data-mk="${waiting.indexOf(w)}" title="Nom, famille, durée d'amortissement, date de mise en service">Créer la fiche du bien…</button></td></tr>`).join('')}
-          </tbody></table></div>${pagerBar(paginate(waiting, pgI.w).pg, { noun: 'ligne' })}`
-            : (data.purchases || []).length
-              ? '<div class="empty">Rien en attente. Toutes les lignes d\'achat marquées « immobilisation » ont leur fiche.</div>'
-              : etatVide('Rien à immobiliser pour l\'instant',
-                  ['Une ligne apparaît ici dès que tu saisis un achat dont la destination est <b>« immobilisation »</b> : un ordinateur, un véhicule, du mobilier — tout ce que tu gardes plus d\'un an.',
-                   'Tant qu\'une ligne reste en attente, son amortissement n\'est déduit nulle part.'],
-                  // Secondaire : le bouton principal de la page est « + Nouveau bien », dans l'en-tête —
-                  // deux verts pour deux gestes différents, c'est ne plus dire lequel vient (U-11).
-                  [['immo-vers-achats', '+ Saisir une facture d\'achat']])}
-        </div>`;
-      if ($('#immo-vers-achats')) $('#immo-vers-achats').onclick = () => navigate('#/achat/new');
-      $$('#im-body [data-mk]').forEach(b => b.onclick = e => {
-        e.stopPropagation();
-        const w = waiting[Number(b.dataset.mk)];
-        // La dernière fiche créée, l'onglet n'a plus rien à montrer : on arrive au tableau, là où le
-        // bien vient d'entrer — pas sur « Rien en attente » (chaque écran finit par le geste suivant).
-        assetForm(null, () => { if (!C.assetsToCreate(data).length) s.tab = 'tableau'; render(); }, { label: w.label, amount: w.amount, date: w.date, supplierId: w.supplierId, purchaseId: w.purchaseId, lineIndex: w.lineIndex });
-      });
-      $$('#im-body [data-open]').forEach(b => b.onclick = () => navigate('#/achat/' + b.dataset.open));
-      bindPager($('#im-body'), pgI.w, () => drawWaiting(), '#im-body');
-    }
-
-    function drawDisposals() {
-      const y = Number(s.year);
-      const rows = data.assets.map(a => ({ a, d: C.disposalResult(a) }))
-        .filter(x => x.d && Number(x.d.date.slice(0, 4)) === y)
-        .sort((x, z) => z.d.date.localeCompare(x.d.date));
-      const gain = C.round3(rows.reduce((t, x) => t + Math.max(0, x.d.result), 0));
-      const loss = C.round3(rows.reduce((t, x) => t + Math.min(0, x.d.result), 0));
-      $('#im-body').innerHTML = `
-        <div class="panel"><h2>Sorties de ${s.year} ${info('immo.disposal')}</h2>
-          ${rows.length ? `<div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th><th>Bien</th><th>Motif</th><th class="r">Valeur HT</th><th class="r">VNC à la sortie</th><th class="r">Prix obtenu</th><th class="r">Résultat</th><th>Facture</th></tr></thead><tbody>
-            ${paginate(rows, pgI.d).rows.map(({ a, d }) => `<tr class="clickable" data-aid="${h(a.id)}">
-              <td class="nw">${C.fmtDate(d.date)}</td><td><strong>${h(a.label)}</strong></td><td>${h(d.reason) || '<span class="muted">—</span>'}</td>
-              <td class="r nw">${C.money(a.amount, cur)}</td><td class="r nw">${C.money(d.nbv, cur)}</td><td class="r nw">${d.price > 0 ? C.money(d.price, cur) : '<span class="muted">sans prix</span>'}</td>
-              <td class="r nw ${d.result < 0 ? 'warn-text' : 'ok-text'}"><strong>${C.money(d.result, cur)}</strong></td>
-              <td class="nw">${(() => { if (!(d.price > 0)) return '<span class="muted">—</span>'; const f = factureDeCession(a); return f ? (f.status === 'brouillon' ? '<span class="muted">brouillon</span>' : `<a href="#/doc/${h(f.id)}">${h(f.number)}</a>`) : '<span class="warn-text">à facturer</span>'; })()}</td></tr>`).join('')}
-          </tbody></table></div>${pagerBar(paginate(rows, pgI.d).pg, { noun: 'sortie' })}
-          ${/* 10.12.0 — « Plus-values : 0,000 DT » en VERT quand il n'y en a aucune : un zéro dans la
-               couleur d'une bonne nouvelle. Un total nul se dit « aucune », en gris. */''}
-          <p class="small mt">Plus-values : ${gain ? `<b class="ok-text">${C.money(gain, cur)}</b>` : '<span class="muted">aucune</span>'} · Moins-values : ${loss ? `<b class="warn-text">${C.money(loss, cur)}</b>` : '<span class="muted">aucune</span>'}.
-          <em>À VÉRIFIER\u2060 avec ton comptable : une plus-value de cession est en principe imposable, une moins-value déductible.</em></p>`
-            : '<div class="empty">Aucune sortie sur cet exercice. Un bien vendu, mis au rebut ou volé se sort depuis sa fiche.</div>'}
-        </div>`;
-      $$('#im-body tr[data-aid]').forEach(tr => tr.onclick = e => { if (!e.target.closest('a')) navigate('#/immo/' + tr.dataset.aid); });
-      bindPager($('#im-body'), pgI.d, () => drawDisposals(), '#im-body');
-    }
-
-    const draw = dansUnLot(() => {
-      // Une liste d'une seule année ne choisit rien ; l'export est celui du TABLEAU (7.17.0 : un
-      // export suit ce qu'on regarde) ; et sans aucun bien, le vert est celui de l'état vide (U-11).
-      $('#im-year').hidden = s.tab === 'attente' || years.length < 2;
-      $('#im-csv').hidden = s.tab !== 'tableau' || !data.assets.length;
-      // Une ligne sans fiche dans l'exercice regardé : « Créer la fiche du bien… » est l'étape
-      // suivante, au-dessus du tableau — un seul vert (U-11).
-      const sansFicheAn = s.tab === 'tableau' && !(licence.reserves || []).includes('immos')
-        && C.immosEnAttente(data, `${s.year}-12-31`).length;
-      $('#new-imm').classList.toggle('btn-primary', !!data.assets.length && !(s.tab === 'attente' && waiting.length) && !sansFicheAn);
-      if (s.tab === 'attente') return drawWaiting();
-      if (s.tab === 'sorties') return drawDisposals();
-      drawTable();
-    });
-    if (parCompta) brancherOngletsCompta(() => navigate('#/compta'));
-    $$('#im-tabs button').forEach(b => b.onclick = () => {
-      s.tab = b.dataset.tab;
-      $$('#im-tabs button').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute(ditActif, String(x === b)); });
-      draw();
-    });
-    $('#im-year').onchange = e => { s.year = e.target.value; Object.values(pgI).forEach(x => { x.page = 1; }); draw(); };
-    $('#new-imm').onclick = () => assetForm(null, () => render());
-    $('#im-csv').onclick = async () => {
-      const t = C.assetTotals(data, Number(s.year));
-      if (!t.rows.length) return toast('Rien à exporter sur cet exercice.', true);
-      const cols = [
-        { key: 'label', label: 'Bien' },
-        { label: 'Famille', get: a => C.assetClassLabel(a.category) },
-        { key: 'date', label: 'Mise en service', type: 'date' },
-        { key: 'years', label: 'Durée (ans)' },
-        { key: 'amount', label: 'Valeur HT', type: 'money' },
-        { key: 'opening', label: 'Cumul au 01/01', type: 'money' },
-        { key: 'annuity', label: 'Dotation', type: 'money' },
-        { key: 'cumulated', label: 'Cumul au 31/12', type: 'money' },
-        { label: 'VNC', type: 'money', get: a => a.out ? 0 : a.nbv },
-        { label: 'Sortie', get: a => a.out ? C.fmtDate(a.disposalResult.date) : '' }
-      ];
-      const f = await bridge.saveText(`immobilisations-${s.year}.csv`, C.toCsv(t.rows, cols));
-      if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
-    };
-    draw();
-  };
-
-  routes.immo = (parts) => {
-    const a = assetById(parts[0]);
-    if (!a) return navigate('#/immos');
-    const cur = company().currency;
-    const rows = C.assetSchedule(a);
-    const dis = C.disposalResult(a);
-    const thisYear = Number(C.today().slice(0, 4));
-    const buy = a.purchaseId ? purchaseById(a.purchaseId) : null;
-    // (1.289.0, Skander : « respecter la DA de ce qu'on a déjà fait avec facture et devis ») La fiche d'un bien prend le
-    // squelette des pièces : ‹ vers la liste, chemin, titre et pastille ; frise mise en service → amortissement → fin ; à
-    // gauche le plan, l'achat d'origine et les notes ; à droite ce que le bien vaut et ses gestes. Un bien en service n'a
-    // pas d'étape suivante (son plan court seul) : la colonne le dit, sans bouton vert (10.12.0).
-    const amorti = C.assetCumulated(a, dis ? dis.date : C.today());
-    const partAmortie = a.amount ? Math.min(100, Math.round(amorti / a.amount * 1000) / 10) : 0;
-    const fin = rows.length ? rows[rows.length - 1].to : '';
-    const fini = !dis && !!fin && fin <= C.today();
-    const etatImmo = dis ? 'sorti' : fini ? 'amorti' : 'en service';
-    const ligneAn = rows.find(r => r.year === thisYear);
-    const friseImmo = `<div class="panel ed-frise trois" id="im-frise"><ol>
-        <li class="fait"><span class="rond" aria-hidden="true">${lfIc('coche', 13, 3)}</span><span class="ed-fr-txt"><b>Mis en service</b><span>${h(C.fmtDate(a.date))}${C.entreeDuBien(a) > a.date ? ` · entré dans tes livres le ${h(C.fmtDate(a.entreeLe))}` : ''}${buy ? ` · <a href="#/achat/${h(buy.id)}">${h(C.nomAchat(buy))}</a>` : ''}</span></span><span class="vh"> : fait</span></li>
-        <li class="${dis || fini ? 'fait' : 'partiel'}"><span class="rond" aria-hidden="true">${dis || fini ? lfIc('coche', 13, 3) : 2}</span><span class="ed-fr-txt"><b>Amortissement</b><span>${pct(partAmortie)} % de sa valeur${dis ? ' à la sortie' : ''}</span></span><span class="vh">${dis || fini ? ' : fait' : ' : en cours'}</span></li>
-        <li class="${dis || fini ? 'fait' : ''}"><span class="rond" aria-hidden="true">${dis || fini ? lfIc('coche', 13, 3) : 3}</span><span class="ed-fr-txt"><b>${dis ? 'Sorti' : 'Fin du plan'}</b><span>${dis ? h(C.fmtDate(dis.date)) + (dis.reason ? ' · ' + h(dis.reason) : '') : fin ? (fini ? 'amorti le ' : 'le ') + h(C.fmtDate(fin)) : '—'}</span></span><span class="vh">${dis || fini ? ' : fait' : ' : pas encore'}</span></li>
-      </ol></div>`;
-    const resumeImmo = `<div class="totals-box" id="im-resume"><table class="ed-tot">
-        <tr><td>Valeur d'acquisition</td><td>${h(C.money(a.amount, cur))}</td></tr>
-        ${Number(a.residual) ? `<tr class="sous"><td>Valeur résiduelle</td><td>${h(C.money(a.residual, cur))}</td></tr>` : ''}
-        <tr><td>Durée</td><td>${a.years} an${a.years > 1 ? 's' : ''}</td></tr>
-        <tr><td>Amorti ${dis ? 'à la sortie' : 'à ce jour'}</td><td>${h(C.money(amorti, cur))}</td></tr>
-        <tr class="trait"><td>Valeur nette comptable ${info('immo.nbv')}</td><td>${dis ? h(C.money(0, cur)) : h(C.money(C.assetNBV(a, C.today()), cur))}</td></tr>
-      </table></div>`;
-    const phraseImmo = dis ? (dis.price > 0 ? `Vendu ${h(C.money(dis.price, cur))} : ${dis.result >= 0 ? `plus-value de ${h(C.money(dis.result, cur))}` : `moins-value de ${h(C.money(-dis.result, cur))}`}.` : `Sorti sans prix : moins-value de ${h(C.money(dis.nbv, cur))}.`)
-      : fini ? 'Entièrement amorti : il ne coûte plus rien chaque année, et reste au bilan tant que tu le gardes.'
-      : `En service : ${ligneAn ? `${h(C.money(ligneAn.annuity, cur))} de dotation en ${thisYear}` : 'pas de dotation cette année'}, jusqu'au ${h(C.fmtDate(fin))}. Rien à faire : le plan court seul.`;
-    // (1.289.0) Un bien vendu se facture à l'acheteur : la fiche l'offre tant qu'aucune facture de la cession n'existe,
-    // puis montre celle qui existe. Le bouton reste secondaire : la vente a pu être facturée ailleurs.
-    const factCession = dis && dis.price > 0 ? factureDeCession(a) : null;
-    // Vendu et pas encore facturé : c'est l'étape suivante, le seul bouton vert de la page (rien ne l'impose : la vente a pu
-    // être facturée ailleurs, la fiche reste libre).
-    const aFacturer = !!(dis && dis.price > 0 && !factCession);
-    // Préparée mais pas émise : l'étape suivante est de l'émettre, le bouton vert y mène.
-    const brouillonCession = factCession && factCession.status === 'brouillon' ? factCession : null;
-    const gesteCession = factCession && !brouillonCession ? `<p class="small" id="im-cession">Facturée : <a href="#/doc/${h(factCession.id)}">${h(factCession.number || 'brouillon de facture')}</a>${factCession.clientId ? ' · ' + h(clientName(factCession.clientId)) : ''}</p>` : '';
-    $('#view').innerHTML = `
-      <div class="page-head ed-tete">
-        ${retourListe('#/immos', 'immobilisations')}<div class="ed-titre">
-          <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/immos" class="ed-retour">Immobilisations</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">${h(a.label)}</span></div>
-          <div class="ed-h1"><h1>${h(a.label)}</h1><span class="badge ${dis ? '' : fini ? 'facturé' : 'payée'}" id="im-etat">${etatImmo}</span></div>
-          <div class="small muted" id="im-sous">${[C.assetClassLabel(a.category), 'mis en service le ' + C.fmtDate(a.date), a.supplierId ? supplierName(a.supplierId) : ''].filter(Boolean).map(h).join(' · ')}</div>
-        </div>
-        <div class="actions"></div></div>
-      <div class="buy-editor editor charte">
-        <div class="ed-gauche">
-      ${friseImmo}
-      ${/* 10.12.0 — un bien sorti n'est pas une erreur : liseré neutre ; la phrase suit le prix. */''}
-      ${dis ? `<div class="panel" id="im-sortie">
-        <h2>Sorti le ${C.fmtDate(dis.date)}${dis.reason ? ' — ' + h(dis.reason) : ''}</h2>
-        <p class="small">${dis.price > 0
-          ? `Vendu ${C.money(dis.price, cur)} alors qu'il valait encore ${C.money(dis.nbv, cur)} dans les comptes : ${dis.result >= 0 ? `<b class="ok-text">plus-value de ${C.money(dis.result, cur)}</b>` : `<b class="warn-text">moins-value de ${C.money(-dis.result, cur)}</b>`}.`
-          : `Sorti sans prix (mis au rebut, volé) alors qu'il valait encore ${C.money(dis.nbv, cur)} dans les comptes : <b>moins-value de ${C.money(dis.nbv, cur)}</b>.`}
-        <em>À VÉRIFIER\u2060 avec ton comptable.</em></p>
-        ${vatWarning(a, dis.date, { passe: true }) ? `<p class="small warn-text">${vatWarning(a, dis.date, { passe: true })}</p>` : ''}</div>` : ''}
-      <div class="panel"><h2>Plan d'amortissement ${info('immo.plan')}</h2>
-        ${rows.length ? `<div class="scroll-x"><table class="list compact" id="im-plan"><thead><tr><th>Exercice</th><th>Période</th><th class="r">Jours</th><th class="r">Dotation</th><th class="r">Cumul</th><th class="r">VNC au 31/12</th></tr></thead><tbody>
-          ${rows.map(r => `<tr class="${r.year === thisYear ? 'row-now' : ''}">
-            <td><strong>${r.year}</strong>${r.year === thisYear ? ' <span class="small muted">(exercice en cours)</span>' : ''}</td>
-            <td class="nw">${C.fmtDate(r.from)} → ${C.fmtDate(r.to)}</td>
-            <td class="r nw">${r.days}</td><td class="r nw"><strong>${C.money(r.annuity, cur)}</strong></td>
-            <td class="r nw">${C.money(r.cumulated, cur)}</td><td class="r nw">${C.money(r.nbv, cur)}</td></tr>`).join('')}
-        </tbody></table></div>` : '<div class="empty">Plan indisponible : vérifie la valeur, la durée et la date de mise en service.</div>'}
-        ${dis ? `<p class="small muted mt">Ce tableau est le plan <b>d'origine</b>, celui qui aurait couru si le bien était resté. Il est sorti le ${C.fmtDate(dis.date)} : l'exercice ${dis.date.slice(0, 4)} n'a été amorti que jusqu'à ce jour-là (${C.money(C.round3(C.assetCumulated(a, dis.date) - C.assetCumulated(a, `${Number(dis.date.slice(0, 4)) - 1}-12-31`)), cur)}), et les suivants n'ont plus aucune dotation. C'est ce que montre le tableau des amortissements de l'exercice.</p>` : ''}
-      </div>
-      ${buy ? `<div class="panel"><h2>Achat d'origine</h2>
-        <p class="small">Ce bien vient de cet achat : <a href="#/achat/${h(buy.id)}">${h(nomAchat(buy))}</a>${buy.number ? ` du ${C.fmtDate(buy.date)}` : ''}${buy.supplierId ? ', ' + h(supplierName(buy.supplierId)) : ''}. Modifier l'achat ne change pas cette fiche : la valeur immobilisée est recopiée à la création.</p></div>` : ''}
-      ${a.notes ? `<div class="panel"><h2>Notes</h2><p class="small">${C.nl2br(a.notes)}</p></div>` : ''}
-        </div>
-        <aside class="ed-droite">
-          <div class="panel ed-totaux">${resumeImmo}</div>
-          ${aFacturer ? `<div class="panel ed-geste" id="ed-geste"><button class="btn btn-primary btn-grand" id="im-facturer">Facturer la cession</button>
-            <p class="ed-phrase">${phraseImmo} Il reste à facturer l'acheteur : la facture s'ouvre avec le bien et son prix.</p>`
-          : brouillonCession ? `<div class="panel ed-geste" id="ed-geste"><button class="btn btn-primary btn-grand" id="im-cession-ouvrir">Émettre la facture de la cession</button>
-            <p class="ed-phrase">${phraseImmo} Sa facture est préparée${brouillonCession.clientId ? ' pour ' + h(clientName(brouillonCession.clientId)) : ''}, pas encore émise.</p>` : `<div class="panel ed-geste ed-geste-calme" id="ed-geste"><p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${phraseImmo}</span></p>`}
-            <div class="ed-deux"><button class="btn" id="edit-imm">Modifier</button><button class="btn" id="dispose">${dis ? 'Modifier la sortie' : 'Sortir du patrimoine'}</button></div>${gesteCession}</div>
-        </aside>
-      </div>`;
-    $('#edit-imm').onclick = () => assetForm(a, () => render());
-    $('#dispose').onclick = () => disposalForm(a, () => render());
-    if ($('#im-facturer')) $('#im-facturer').onclick = () => navigate(`#/doc/new/facture/cession/${a.id}`);
-    if ($('#im-cession-ouvrir')) $('#im-cession-ouvrir').onclick = () => navigate(`#/doc/${brouillonCession.id}`);
-  };
+  // (1.390.467 ; docs/immobilisations.md) La page et la fiche d'un bien (immos.js, sa feuille), demandées à leur première ouverture. `tab` : ce qu'on
+  // vient y voir (ce qui attend une fiche, ce qui est sorti, le tableau du comptable), depuis l'accueil, un achat ou la recherche.
+  const immoState = { tab: '', vue: 'liste', year: C.today().slice(0, 4), q: '' };
+  const IMMO_TABS = [['tableau', 'Tableau des amortissements'], ['attente', 'Achats à enregistrer'], ['sorties', 'Sorties et cessions']];
+  const FEUILLE_IMMOS = '../plateforme/immos.css', SANS_RESEAU_IMMOS = 'Les immobilisations ne sont pas encore sur ce poste, et le réseau manque : elles s\'ouvrent dès qu\'il revient.';
+  // Un onglet de la Comptabilité pour qui la lit ; sa propre page sinon (1.390.460).
+  const immosDansLaCompta = () => C.vuesDePage(data, 'immos').some(p => p.id === 'compta') && !pageCachee('compta');
+  let ecranImmos = null;
+  const chargerImmos = () => Promise.all([window.SkanImmos ? true : chargerScript('immos.js'), chargerFeuille(FEUILLE_IMMOS, '../plateforme/liste.css')]).then(([script, feuille]) => {
+    if (script && window.SkanImmos && !ecranImmos) ecranImmos = window.SkanImmos({
+      $, $$, C, h, pl, pct, info, lbl, lfIc, field, company, modal, refus, toast, confirmDialog, formValues, dateFieldHtml, closedBlock, save, etatVide, paginate, pagerBar, bindPager,
+      sortHead, applySort, bindSort, toggleSort, sansPerdreLaFrappe, sansAccents, montantCompta, montantU, navigate, render, bridge, assetForm, supplierName, clientName, purchaseById,
+      nomAchat, retourListe, ongletsCompta, brancherOngletsCompta, dansLaCompta: immosDansLaCompta, chevron: ICONE_CHEVRON, enLecture, etat: immoState, donnees: () => data, licence: () => licence });
+    return !!(ecranImmos && feuille);
+  });
+  const immosPretes = () => !!ecranImmos && feuillePrete(FEUILLE_IMMOS);
+  routes.immos = attendreAvant(immosPretes, chargerImmos, () => (immosDansLaCompta() ? 'Comptabilité' : 'Immobilisations'), SANS_RESEAU_IMMOS, () => ecranImmos.dessiner());
+  routes.immo = attendreAvant(immosPretes, chargerImmos, 'Immobilisations', SANS_RESEAU_IMMOS, parts => ecranImmos.fiche(parts));
 
   // ---------- Trésorerie ----------
   const tresoState = { tab: 'position', account: '', days: 90, year: C.today().slice(0, 4), showPointed: false, mode: 'echeance', q: '', sens: '', decalages: {},
@@ -7291,7 +6880,7 @@
     return parts => {
       if (pret()) return dessiner(parts);
       const hash = location.hash;
-      $('#view').innerHTML = `<div class="page-head"><h1>${h(titre)}</h1></div><p class="muted" data-attente-page>Un instant…</p>`;
+      $('#view').innerHTML = `<div class="page-head"><h1>${h(typeof titre === 'function' ? titre() : titre)}</h1></div><p class="muted" data-attente-page>Un instant…</p>`;
       return charger('page').then(ok => {
         if (location.hash !== hash) return;
         if (ok) { render(true); return; }

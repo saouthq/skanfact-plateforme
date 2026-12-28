@@ -486,7 +486,7 @@
       buy({ kind: 'depense', supplierId: sp[0].id, number: '', date: daysAgo(4), category: 'Fournitures de bureau',
         subject: 'Papeterie et consommables', lines: [bline('Fournitures diverses', 1, 96, 19)],
         payments: [{ date: daysAgo(4), amount: 'all', method: 'carte' }] }),
-      // immobilisation SANS fiche : elle attend dans « À immobiliser » et remonte dans « À faire »
+      // immobilisation SANS fiche : elle attend dans « À enregistrer » et remonte dans « À faire »
       buy({ supplierId: sp[0].id, number: 'FA-2026-1402', date: daysAgo(18), dueDate: C.addDays(daysAgo(18), 30), category: 'Petit équipement',
         subject: 'Imprimante multifonction du bureau', fees: 1,
         lines: [bline('Imprimante multifonction couleur', 1, 1450, 19, 'immobilisation')],

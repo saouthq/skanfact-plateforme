@@ -1,0 +1,103 @@
+/* « Immobilisations » et la fiche d'un bien (1.390.467 ; docs/immobilisations.md), chargées avec leur écran (immos.js). */
+
+/* ---------- une carte de la page ---------- */
+.bi { display: grid; gap: 16px; }
+.bi-s { min-width: 0; border: 1px solid var(--sb-trait); border-radius: 14px; background: var(--sb-papier); box-shadow: var(--sb-ombre); overflow: hidden; }
+.bi-s > ul { margin: 0; padding: 0; list-style: none; }
+.bi-t { display: flex; align-items: center; gap: 10px 16px; min-height: 36px; padding: 12px 16px; }
+.bi-t h2 { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font-size: 15px; font-weight: 650; }
+.bi-nb { min-width: 20px; padding: 1px 6px; box-sizing: border-box; border-radius: 99px; background: var(--sb-survol); color: var(--sb-gris); font-size: 12.5px; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; }
+#im-faire .bi-nb { background: var(--sb-ambre-doux); color: var(--sb-ambre-texte); }
+.bi-d { font-size: 13px; line-height: 1.45; color: var(--sb-gris); text-wrap: pretty; }
+.bi-n { margin: 0; padding: 11px 16px 13px; border-top: 1px solid var(--sb-trait); font-size: 13px; line-height: 1.5; color: var(--sb-gris); text-wrap: pretty; }
+.bi-notes { padding: 0 4px; }
+.bi-notes p { margin: 0 0 8px; max-width: 920px; font-size: 13px; line-height: 1.5; color: var(--sb-gris); text-wrap: pretty; }
+.bi .pager { margin: 0; padding: 10px 16px; border-top: 1px solid var(--sb-trait); }
+.bi .bi-q { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 240px; height: 36px; padding: 0 12px; border: 1px solid var(--sb-trait); border-radius: 10px; color: var(--sb-gris); }
+.bi .bi-q:focus-within { border-color: var(--sb-sarcelle); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-sarcelle) 16%, transparent); }
+.bi .bi-q input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; font-size: 13.5px; }
+
+/* ---------- un achat sans fiche : quoi, d'où il vient, combien, et le geste ---------- */
+.bi-f { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 20px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--sb-trait); font-size: 14px; }
+.bi-f > div > b { display: block; font-weight: 600; line-height: 1.4; }
+.bi-f > div > span { font-size: 13px; line-height: 1.45; color: var(--sb-gris); }
+.bi-m { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- les quatre chiffres : une seule carte, un trait de l'un à l'autre ---------- */
+.lf.mg.ca.im .bi-k { margin: 0; padding: 0; }
+.lf.mg.ca.im .bi-k .mg-chiffre { padding: 14px 16px 15px; }
+
+/* ---------- les biens, un par ligne ---------- */
+.bi .bi-tab, .bi .bi-am { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--sb-trait); border-radius: 0; box-shadow: none; background: none; }
+.bi :is(.bi-tab, .bi-am) :is(th, td):first-child { padding-inline-start: 16px; }
+.bi :is(.bi-tab, .bi-am) :is(th, td):last-child { padding-inline-end: 16px; }
+#view .bi a.bi-nom { color: var(--sb-encre); font-weight: 600; text-decoration: none; }
+#view .bi a.bi-nom:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bi :is(.bi-tab, .bi-am) td small { display: block; margin-top: 1px; font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--sb-gris); }
+.bi .bi-am td small { font-size: 12.5px; }
+.bi :is(.bi-tab, .bi-am) td small.warn-text { color: var(--sb-ambre-texte); }
+.bi .bi-tab td b { font-weight: 650; }
+.bi .bi-tab .k-usure { width: 210px; }
+.bi-u { display: block; height: 6px; margin: 2px 0 5px; border-radius: 99px; background: var(--sb-survol); overflow: hidden; }
+.bi-u > i { display: block; height: 100%; border-radius: 99px; background: var(--sb-sarcelle); }
+.bi-u.fini > i { background: var(--sb-gris-2); opacity: .55; }
+.bi .bi-tab .k-usure small { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---------- la fiche : ce que le bien vaut, dans les deux langues ---------- */
+.bi-re td:first-child small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--sb-gris-2); }
+
+@media (max-width: 1100px) {
+  .bi .bi-tab .k-usure { width: 170px; }
+  .bi-t .bi-d { flex: 1 1 100%; order: 9; }
+  .bi-t:has(.bi-d) { flex-wrap: wrap; }
+}
+@media (min-width: 761px) and (max-width: 1023px) { .bi .bi-so .k-an { display: none; } .bi .bi-so th:nth-child(5) { display: none; } }
+@media (max-width: 760px) {
+  #im-csv { display: none; }
+  .bi { gap: 12px; }
+  .bi-t { flex-wrap: wrap; gap: 6px 8px; }
+  .bi .bi-q { width: 100%; height: 44px; }
+  #view .bi #im-vues { display: none; }
+  .bi-f { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 16px 14px; }
+  .bi-f > .btn { grid-column: 1 / -1; min-height: 44px; margin-top: 6px; justify-content: center; }
+  .bi-m { align-self: start; }
+  /* Quatre chiffres, un par ligne : ce que c'est à gauche, combien à droite. */
+  .lf.mg.ca.im .bi-k { display: block; }
+  .lf.mg.ca.im .bi-k .mg-chiffre { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 10px 16px; border: 0; }
+  .lf.mg.ca.im .bi-k .mg-chiffre + .mg-chiffre { border-top: 1px solid var(--sb-trait); }
+  .lf.mg.ca.im .bi-k .mg-chiffre b { font-size: 16px; }
+  .lf.mg.ca.im .bi-k .mg-chiffre small:not(.u) { grid-column: 1 / -1; }
+  /* Un bien : son nom, ce qu'il vaut encore, où il en est. Le reste se lit sur sa fiche. */
+  .bi .bi-tab, .bi .bi-tab > :is(tbody, tfoot) { display: block; }
+  .bi .bi-tab > thead { display: none; }
+  .bi .bi-tab > * > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 16px 13px; border-top: 1px solid var(--sb-trait); }
+  .bi .bi-tab > tbody > tr:first-child { border-top: 0; }
+  .bi .bi-tab > * > tr > td, .bi .bi-tab > * > tr > td:first-child, .bi .bi-tab > * > tr > td:last-child { display: block; width: auto; padding: 0; border: 0; background: none; }
+  .bi .bi-tab .k-bien { grid-area: 1 / 1; overflow-wrap: anywhere; }
+  .bi .bi-tab .k-vaut, .bi .bi-tab .k-res { grid-area: 1 / 2; text-align: right; }
+  .bi .bi-tab .k-vaut b { font-size: 15px; }
+  .bi .bi-tab .k-vaut::after { content: 'vaut encore'; display: block; margin-top: 1px; font-size: 12.5px; font-weight: 400; color: var(--sb-gris); }
+  .bi .bi-tab > * > tr > .k-usure { grid-area: 2 / 1 / auto / -1; width: auto; margin-top: 8px; }
+  .bi .bi-tab > * > tr > :is(.k-achete, .k-an), .bi .bi-tab > tfoot > tr > .k-usure, .bi-pc { display: none; }
+  .bi .bi-tab > tfoot > tr { background: var(--sb-papier-2); }
+  .bi .bi-so .k-le { grid-area: 2 / 1; font-size: 13px; color: var(--sb-gris); }
+  .bi .bi-so .k-le::before { content: 'le '; }
+  .bi .bi-so .k-prix { grid-area: 2 / 2; font-size: 13px; color: var(--sb-gris); }
+  .bi .bi-so .k-prix:not(:has(.muted))::before { content: 'vendu '; }
+  .bi .bi-so > * > tr > .k-valait { display: none; }
+  .bi .bi-so .k-fact:not(:empty) { grid-area: 3 / 1 / auto / -1; margin-top: 8px; text-align: start; }
+  .bi .bi-so .k-fact .btn { width: 100%; min-height: 44px; justify-content: center; }
+  /* Le plan d'un bien : une année par ligne, ce qui s'y déduit et ce qu'il en reste. */
+  .bi-plan.bi-plan, .bi-plan.bi-plan > tbody { display: block; width: 100%; border: 0; box-shadow: none; }
+  .bi-plan.bi-plan > thead { display: none; }
+  .bi-plan.bi-plan > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 10px 0; border-top: 1px solid var(--sb-trait); }
+  .bi-plan.bi-plan > tbody > tr:first-child { border-top: 0; }
+  .bi-plan.bi-plan > tbody > tr.row-now { margin-inline: -10px; padding-inline: 10px; border-radius: 10px; }
+  .bi-plan.bi-plan > tbody > tr > td { display: block; width: auto; padding: 0; border: 0; background: none; }
+  .bi-plan .k-an { grid-area: 1 / 1; }
+  .bi-plan .k-dot { grid-area: 1 / 2; }
+  .bi-plan .k-per { grid-area: 2 / 1; font-size: 12.5px; color: var(--sb-gris); }
+  .bi-plan .k-vnc { grid-area: 2 / 2; font-size: 12.5px; color: var(--sb-gris); }
+  .bi-plan .k-vnc::before { content: 'reste '; }
+  .bi-plan.bi-plan > tbody > tr > :is(.k-j, .k-cum) { display: none; }
+}

@@ -24245,15 +24245,12 @@ prouver 'commandes 1.279 b : les brouillons comptés dans l'"'"'engagé' modules
 prouver 'commandes 1.279 c : l'"'"'onglet des réceptions ne dit pas qu'"'"'il est ouvert' modules/socle/ecrans/entreprise/app-1.js \
   'aria-selected="${onglet === '"'"'receptions'"'"'}"' '' \
   'l'"'"'en-tête, les quatre chiffres, les onglets ; « Reçu, à facturer » ouvre les réceptions ; au téléphone rien ne déborde'
-prouver 'immos 1.279 a : l'"'"'onglet choisi ne le dit pas' modules/socle/ecrans/entreprise/app-2.js \
-  '$$('"'"'#im-tabs button'"'"').forEach(x => { x.classList.toggle('"'"'active'"'"', x === b); x.setAttribute(ditActif, String(x === b)); });' '$$('"'"'#im-tabs button'"'"').forEach(x => { x.classList.toggle('"'"'active'"'"', x === b); });' \
-  'l'"'"'en-tête, les quatre chiffres du tableau, les onglets ; au téléphone rien ne déborde'
-prouver 'immos 1.279 b : la monnaie s'"'"'écrit aussi grande que le montant' modules/socle/ecrans/entreprise/app-2.js \
-  '<b>${montantU(t.grossActif, cur)}</b>|||<b>${montantU(t.nbv, cur)}</b>' '<b>${C.money(t.grossActif, cur)}</b>|||<b>${C.money(t.nbv, cur)}</b>' \
-  'l'"'"'en-tête, les quatre chiffres du tableau, les onglets ; au téléphone rien ne déborde'
-prouver 'immos 1.279 c : l'"'"'en-tête ne dit pas à quoi sert la page' modules/socle/ecrans/entreprise/app-2.js \
-  '<p class="sous">Ce que tu gardes plusieurs années, ce qu'"'"'il coûte chaque année, ce qu'"'"'il vaut encore</p>' '' \
-  'l'"'"'en-tête, les quatre chiffres du tableau, les onglets ; au téléphone rien ne déborde'
+prouver $'immos 1.279 a : l\'onglet choisi ne le dit pas' modules/socle/ecrans/entreprise/immos.js \
+  $'aria-pressed="${S.vue === k}"' $'aria-pressed="false"' $'en-tête, les quatre chiffres, la liste et le tableau complet ; au téléphone rien ne déborde'
+prouver $'immos 1.279 b : la monnaie s\'écrit aussi grande que le montant' modules/socle/ecrans/entreprise/immos.js \
+  $'<b>${montantU(v, cur)}</b><small>${dit}</small>' $'<b>${C.money(v, cur)}</b><small>${dit}</small>' $'en-tête, les quatre chiffres, la liste et le tableau complet ; au téléphone rien ne déborde'
+prouver $'immos 1.279 c : l\'en-tête ne dit pas à quoi sert la page' modules/socle/ecrans/entreprise/immos.js \
+  $'<p class="sous">Ce que tu gardes plusieurs années, ce qu\'il coûte chaque année, ce qu\'il vaut encore</p>' $'' $'en-tête, les quatre chiffres, la liste et le tableau complet ; au téléphone rien ne déborde'
 prouver 'contrats 1.280 a : un contrat suspendu compte parmi ce qui rapporte' modules/socle/ecrans/entreprise/app-1.js \
   'const actifs = all.filter(r => etatContrat(r) === '"'"'actif'"'"'), suspendus = all.filter(r => etatContrat(r) === '"'"'suspendu'"'"').length;' 'const actifs = all, suspendus = 0;' \
   'l'"'"'en-tête, les quatre chiffres sur tous les contrats ; « À générer » filtre la liste ; au téléphone rien ne déborde'
@@ -24415,27 +24412,21 @@ prouver "les lignes d'une commande en tableau qui défile au téléphone (prix c
 
 # 1.289.0 : la fiche d'un bien au squelette des pièces, et la facture de sa cession.
 IMF="la fiche d'un bien : en service, amorti, vendu puis facturé"
-prouver "un bien vendu sans bouton pour facturer l'acheteur" modules/socle/ecrans/entreprise/app-2.js \
-  "    const aFacturer = !!(dis && dis.price > 0 && !factCession);" "    const aFacturer = false;" \
-  "$IMF"
-prouver "la fiche d'un bien vendu qui propose une seconde facture quand la première est préparée" modules/socle/ecrans/entreprise/app-2.js \
-  "    const brouillonCession = factCession && factCession.status === 'brouillon' ? factCession : null;" "    const brouillonCession = null;" \
-  "$IMF"
+prouver $'un bien vendu sans bouton pour facturer l\'acheteur' modules/socle/ecrans/entreprise/immos.js \
+  $'const aFacturer = !!(dis && dis.price > 0 && !factCession && vend);' $'const aFacturer = false;' $'la fiche d\'un bien : en service, amorti, vendu puis facturé'
+prouver $'la fiche d\'un bien vendu qui propose une seconde facture quand la première est préparée' modules/socle/ecrans/entreprise/immos.js \
+  $'const brouillonCession = factCession && factCession.status === \'brouillon\' && vend ? factCession : null;' $'const brouillonCession = null;' $'la fiche d\'un bien : en service, amorti, vendu puis facturé'
 prouver "la facture de la cession qui s'ouvre vide" modules/socle/ecrans/entreprise/app-1.js \
   "          Object.assign(doc.lines[0], { label: \`Cession : \${bien.label}\`, qty: 1, unitPrice: sortie.price });" "" \
   "$IMF"
-prouver "le tableau des sorties qui ne dit pas si la cession est facturée" modules/socle/ecrans/entreprise/app-2.js \
-  "(f.status === 'brouillon' ? '<span class=\"muted\">brouillon</span>'" "(f.status === 'brouillon' ? ''" \
-  "$IMF"
-prouver "un bien en service dont la frise ne dit pas que l'amortissement court" modules/socle/ecrans/entreprise/app-2.js \
-  "<li class=\"\${dis || fini ? 'fait' : 'partiel'}\">" "<li class=\"\${dis || fini ? 'fait' : ''}\">" \
-  "$IMF"
-prouver "le résumé d'un bien vendu qui compte l'amortissement jusqu'à aujourd'hui" modules/socle/ecrans/entreprise/app-2.js \
-  "    const amorti = C.assetCumulated(a, dis ? dis.date : C.today());" "    const amorti = C.assetCumulated(a, C.today());" \
-  "$IMF"
-prouver "un bien entièrement amorti qui se dit encore en service" modules/socle/ecrans/entreprise/app-2.js \
-  "    const fini = !dis && !!fin && fin <= C.today();" "    const fini = false;" \
-  "$IMF"
+prouver $'le tableau des sorties qui ne dit pas si la cession est facturée' modules/socle/ecrans/entreprise/immos.js \
+  $'${f.status === \'brouillon\' ? \'facture en brouillon\' : h(f.number)}' $'' $'la fiche d\'un bien : en service, amorti, vendu puis facturé'
+prouver $'un bien en service dont la frise ne dit pas que l\'amortissement court' modules/socle/ecrans/entreprise/immos.js \
+  $'<li class="${dis || fini ? \'fait\' : \'partiel\'}">' $'<li class="${dis || fini ? \'fait\' : \'\'}">' $'la fiche d\'un bien : en service, amorti, vendu puis facturé'
+prouver $'le résumé d\'un bien vendu qui compte l\'amortissement jusqu\'à aujourd\'hui' modules/socle/ecrans/entreprise/immos.js \
+  $'    const amorti = C.assetCumulated(a, dis ? dis.date : C.today());' $'    const amorti = C.assetCumulated(a, C.today());' $'la fiche d\'un bien : en service, amorti, vendu puis facturé'
+prouver $'un bien entièrement amorti qui se dit encore en service' modules/socle/ecrans/entreprise/immos.js \
+  $'    const fini = !dis && !!fin && fin <= C.today();' $'    const fini = false;' $'la fiche d\'un bien : en service, amorti, vendu puis facturé'
 
 # 1.290.0 : la fiche d'un contrat récurrent au squelette des pièces, et la fin d'un contrat.
 CFF="dû, généré puis à émettre ; suspendu puis repris ; terminé"
@@ -25680,9 +25671,8 @@ prouver 'l'\''accueil tait la revente d'\''un bien dans le facturé' "$APP1" \
 prouver 'le plan d'\''un bien garde l'\''ancienne date de mise en service' "$APP2" \
   "\$('#imf', root).oninput = hint; \$('#imf', root).onchange = hint; hint();" "\$('#imf', root).oninput = hint; hint();" \
   "$T314"
-prouver 'la sortie d'\''un bien garde l'\''ancienne date pour sa valeur nette' "$APP2" \
-  "\$('#dsf', root).oninput = hint; \$('#dsf', root).onchange = hint; hint();" "\$('#dsf', root).oninput = hint; hint();" \
-  "$T314"
+prouver $'la sortie d\'un bien garde l\'ancienne date pour sa valeur nette' modules/socle/ecrans/entreprise/immos.js \
+  $'$(\'#dsf\', root).oninput = hint; $(\'#dsf\', root).onchange = hint; hint();' $'$(\'#dsf\', root).oninput = hint; hint();' $'l\'épicerie de Sfax tient son matériel : la vitrine achetée en mars, l\'utilitaire, la balance revendue, et le comptable lit le même plan'
 
 # (1.315.0) La Facturation récurrente jouée (une société de maintenance de Tunis et sa comptable) : « À générer » compte les
 # brouillons que le bouton prépare ; une période rattrapée part datée du jour où elle part, son objet et le livre (au Cabinet
@@ -27545,9 +27535,8 @@ prouver 'pagination 1.352.0 n : le rang d'\''un prix devient celui de la page' m
 prouver 'pagination 1.352.0 o : « + Article » reste sur sa page' modules/socle/ecrans/entreprise/app-1.js \
   'l.lignes.push({ itemId: '\'''\'', prix: '\'''\'' }); pgL.page = 1e9; touch(); dessiner(); };' 'l.lignes.push({ itemId: '\'''\'', prix: '\'''\'' }); touch(); dessiner(); };' \
   "$PG1352E"
-prouver 'pagination 1.352.0 p : le tableau des amortissements d'\''un seul tenant' modules/socle/ecrans/entreprise/app-2.js \
-  '${paginate(t.rows, pgI.t).rows.map(a => `<tr class="clickable" data-aid=' '${t.rows.map(a => `<tr class="clickable" data-aid=' \
-  "$PG1352E"
+prouver $'pagination 1.352.0 p : le tableau des amortissements d\'un seul tenant' modules/socle/ecrans/entreprise/immos.js \
+  $'v = paginate(tri, P.biens), s =' $'v = { ...paginate(tri, P.biens), rows: tri }, s =' $'une menuiserie pleine : les affaires, la fiche d\'une affaire, les règlements d\'un fournisseur, les listes de prix et leurs prix, les biens se feuillettent'
 prouver 'pagination 1.352.0 q : chercher une affaire reste sur sa page' modules/socle/ecrans/entreprise/app-1.js \
   '$('\''#mg-q'\'').oninput = e => { s.pq = e.target.value; pa.page = 1;' '$('\''#mg-q'\'').oninput = e => { s.pq = e.target.value;' \
   "$PG1352E"
@@ -29396,10 +29385,8 @@ prouver $'cession 1.364.0 f : un bien d\'avant la clôture est refusé (« Péri
   $'          if (asset && closedBlock(C.entreeDuBien(a), \'Ce bien\')) return;' \
   $'          if (closedBlock([a.date, v.date], \'Ce bien\')) return;' \
   $'le bien d\'avant la clôture s\'enregistre chez le client, et son entrée se passe au Cabinet'
-prouver $'cession 1.364.0 g : la fiche du bien ne dit pas quand il est entré dans les livres' modules/socle/ecrans/entreprise/app-2.js \
-  $'${C.entreeDuBien(a) > a.date ? ` · entré dans tes livres le' \
-  $'${a.date > a.date ? ` · entré dans tes livres le' \
-  $'le bien d\'avant la clôture s\'enregistre chez le client, et son entrée se passe au Cabinet'
+prouver $'cession 1.364.0 g : la fiche du bien ne dit pas quand il est entré dans les livres' modules/socle/ecrans/entreprise/immos.js \
+  $'${C.entreeDuBien(a) > a.date ? ` · entré dans tes livres le' $'${a.date > a.date ? ` · entré dans tes livres le' $'le bien d\'avant la clôture s\'enregistre chez le client, et son entrée se passe au Cabinet'
 prouver $'cession 1.364.0 h : au Cabinet, un bien né d\'un achat du client se propose en entrée' modules/socle/moteur/compta-1.js \
   $'      if (b && txt(b.achat)) return;\n' \
   $'' \
@@ -38489,10 +38476,8 @@ prouver $'V28ZS — le seuil par mois compte le mois à peine commencé' modules
   $'moisFinis = enCours ? Number(C.today().slice(5, 7)) - 1 : 12;' \
   $'moisFinis = enCours ? Number(C.today().slice(5, 7)) : 12;' \
   $'le seuil par mois se compte sur les mois terminés, et la dotation dit sa part courue'
-prouver $'V28ZT — la dotation de l\'année entière se dit déjà comptée' modules/socle/ecrans/entreprise/app-2.js \
-  $'compteeAuResultat = jour >= `${y}-12-31` ?' \
-  $'compteeAuResultat = true ?' \
-  $'le seuil par mois se compte sur les mois terminés, et la dotation dit sa part courue'
+prouver $'V28ZT — la dotation de l\'année entière se dit déjà comptée' modules/socle/ecrans/entreprise/immos.js \
+  $'jour >= `${S.year}-12-31` ?' $'true ?' $'le seuil par mois se compte sur les mois terminés, et la dotation dit sa part courue'
 prouver $'V28ZU — le 411 d\'une facture en euros à un millime de la balance' modules/socle/moteur/core-2.js \
   $'      .filter(e => e.role === \'clients\').reduce((s, e) => s + e.debit - e.credit, 0));' \
   $'      .filter(e => e.role === \'rien\').reduce((s, e) => s + e.debit - e.credit, 0) + (data.documents || []).filter(d => d.number && d.type === \'facture\').reduce((s, d) => s + toBase(d, invoiceBalance(d, data, company).remaining, company) + retenueASubir(d, data, company), 0));' \
@@ -42320,7 +42305,8 @@ prouver $'V74W — les soldes de l\'an passé manquent sans un mot' modules/socl
 prouver $'V74X — le journal aussi dit que des soldes manquent' modules/socle/ecrans/cabinet/app-1.js $'if (![\'balance\', \'grand-livre\', \'lettrage\'].includes(s.onglet) || !s.livre' $'if (!s.livre' $'validé, au brouillard, ou rien reçu : décembre dit son vrai état, et ses boutons ouvrent la bonne année'
 prouver $'V74Y — décembre versé en janvier ne se voit pas' modules/socle/ecrans/cabinet/app-1.js $'...((livresState.decl || {}).suite || [])];' $'];' $'validé, au brouillard, ou rien reçu : décembre dit son vrai état, et ses boutons ouvrent la bonne année'
 prouver $'V74Z — le livre d\'après n\'est jamais lu' modules/socle/ecrans/cabinet/app-1.js $'&& String(s.annee) < K.today().slice(0, 4)) {\n      lue.suite' $'&& false) {\n      lue.suite' $'validé, au brouillard, ou rien reçu : décembre dit son vrai état, et ses boutons ouvrent la bonne année'
-prouver $'V75A — les immobilisations n\'offrent que les années d\'achat' modules/socle/ecrans/entreprise/app-2.js $'const years = Array.from({ length: derniere - Math.min(cetteAnnee, ...anneesBiens) + 1 }, (_, k) => String(derniere - k));' $'const years = [...new Set([...anneesBiens, cetteAnnee])].sort().reverse().map(String);' $'la fiche d\'un bien : en service, amorti, vendu puis facturé'
+prouver $'V75A — les immobilisations n\'offrent que les années d\'achat' modules/socle/ecrans/entreprise/immos.js \
+  $'return Array.from({ length: derniere - Math.min(cette, ...nees) + 1 }, (_, k) => String(derniere - k));' $'return Array.from(new Set([cette, ...nees])).sort((x, y) => y - x).map(String);' $'la fiche d\'un bien : en service, amorti, vendu puis facturé'
 prouver $'V75B — les années de salaires absentes de la Comptabilité' modules/socle/ecrans/entreprise/app-2.js $'.concat((data.payslips || []).map(b => String(b.year)))' $'' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
 prouver $'V75C — en janvier le calendrier oublie l\'an passé' modules/socle/ecrans/entreprise/compta-mois.js \
   $'new Map([...o.depots(an - 1), ...o.depots(an)])' $'new Map([...o.depots(an)])' $'décembre, un mois en retard, un mois qui a changé, un mois à verser ; un mois réglé ne revient pas'
@@ -44054,8 +44040,8 @@ prouver $'V109N — le livre ouvert depuis le mois perd le mois' modules/socle/e
   $'S.year = p.slice(0, 4); S.month = p.slice(5, 7); }\n' $'S.year = p.slice(0, 4); S.month = \'\'; }\n' $'le mois à déclarer s\'ouvre : un montant, une date, et chaque ligne dit d\'où elle vient'
 prouver $'V109O — dans le menu, un geste sans icône' modules/socle/ecrans/entreprise/compta-mois.js \
   $'icon: \'horloge\', label: \'Les dates limites et leur réglage\'' $'icon: \'calendrier\', label: \'Les dates limites et leur réglage\'' $'toute l\'année, une autre année, et la même place gardée d\'un onglet à l\'autre'
-prouver $'V109P — les Immobilisations gardent leur nom hors de la Comptabilité' modules/socle/ecrans/entreprise/app-2.js \
-  $'nomPage = parCompta ? \'Comptabilité\' : \'Immobilisations\',' $'nomPage = \'Immobilisations\',' $'toute l\'année, une autre année, et la même place gardée d\'un onglet à l\'autre'
+prouver $'V109P — les Immobilisations gardent leur nom hors de la Comptabilité' modules/socle/ecrans/entreprise/immos.js \
+  $'nom = dedans ? \'Comptabilité\' : \'Immobilisations\';' $'nom = \'Immobilisations\';' $'toute l\'année, une autre année, et la même place gardée d\'un onglet à l\'autre'
 prouver $'V109Q — chez le cabinet, la page offre de préparer la déclaration' modules/socle/ecrans/entreprise/compta-mois.js \
   $'    if (!L.cab && !x.deposee && x.due &&' $'    if (!x.deposee && x.due &&' $'chez le cabinet, rien à préparer ici : la page dit où il en est, et offre de lui écrire'
 prouver $'V109R — validé par le cabinet, le mois ne le dit pas' modules/socle/ecrans/entreprise/compta-mois.js \
@@ -44403,6 +44389,56 @@ prouver $'V117W — la facture d\'un autre poste s\'accorde sans qu\'on le sache
   $'if (v.absente) return `' $'if (false) return `' $'une facture faite sur un autre poste se relit avant de décider'
 prouver $'V117X — sans réseau, la page reste sur « Lecture des demandes… »' modules/socle/ecrans/entreprise/app-2.js \
   $'if (!pret) rate(' $'if (false) rate(' $'sans réseau, la page le dit et se réessaie, sans rester blanche'
+prouver $'V118A — tous les « Créer sa fiche… » sont verts' modules/socle/ecrans/entreprise/immos.js \
+  $'${i === 0 ? \' btn-primary\' : \'\'}' $' btn-primary' $'puis un bien par ligne, ce qui est sorti, et des totaux qui sont la somme de ce qu'
+prouver $'V118B — « + Nouveau bien » reste vert devant ce qui attend' modules/socle/ecrans/entreprise/immos.js \
+  $'!!D.assets.length && !attente.length && !ferme' $'!!D.assets.length' $'puis un bien par ligne, ce qui est sorti, et des totaux qui sont la somme de ce qu'
+prouver $'V118C — ce qui est au bilan sans amortissement ne se dit plus' modules/socle/ecrans/entreprise/immos.js \
+  $'${S0.length ? `<p class="bi-n" id="im-sans-fiche">' $'${false ? `<p class="bi-n" id="im-sans-fiche">' $'puis un bien par ligne, ce qui est sorti, et des totaux qui sont la somme de ce qu'
+prouver $'V118D — la part des biens sortis manque à ce qui se déduit dans l\'année' modules/socle/ecrans/entreprise/immos.js \
+  $'\'immo.annuity\', t.annuity,' $'\'immo.annuity\', C.round3(t.rows.reduce((n, r) => n + (r.out ? 0 : r.annuity), 0)),' $'puis un bien par ligne, ce qui est sorti, et des totaux qui sont la somme de ce qu'
+prouver $'V118E — un bien sorti reste dans « Tes biens »' modules/socle/ecrans/entreprise/immos.js \
+  $'const tous = t.rows.filter(r => !r.out).map(' $'const tous = t.rows.map(' $'puis un bien par ligne, ce qui est sorti, et des totaux qui sont la somme de ce qu'
+prouver $'V118F — cliquer un titre de colonne ne trie rien' modules/socle/ecrans/entreprise/immos.js \
+  $'tri = applySort(L, cols, P.biens.sort)' $'tri = L' $'puis un bien par ligne, ce qui est sorti, et des totaux qui sont la somme de ce qu'
+prouver $'V118G — la fiche ouverte depuis l\'achat n\'en reprend ni le nom ni le prix' modules/socle/ecrans/entreprise/immos.js \
+  $'{ label: w.label, amount: w.amount, date: w.date, supplierId' $'{ date: w.date, supplierId' $'puis un bien par ligne, ce qui est sorti, et des totaux qui sont la somme de ce qu'
+prouver $'V118H — un bien ne se trouve que par son nom' modules/socle/ecrans/entreprise/immos.js \
+  $'sansAccents([x.a.label, C.assetClassLabel(x.a.category), x.a.supplierId ? supplierName(x.a.supplierId) : \'\'].join(\' \'))' $'sansAccents(x.a.label)' $'et un bien se cherche par son nom, sa famille ou son fournisseur'
+prouver $'V118I — la recherche perd le curseur à chaque lettre' modules/socle/ecrans/entreprise/immos.js \
+  $'sansPerdreLaFrappe(e.target, corps);' $'corps();' $'et un bien se cherche par son nom, sa famille ou son fournisseur'
+prouver $'V118J — un achat de l\'année d\'après pèse sur le bilan d\'avant' modules/socle/ecrans/entreprise/immos.js \
+  $'S0 = hors.sansFiche,' $'S0 = attente,' $'et un bien se cherche par son nom, sa famille ou son fournisseur'
+prouver $'V118K — un bien sorti pèse encore dans le total du comptable' modules/socle/ecrans/entreprise/immos.js \
+  $'<td colspan="4">Total</td><td class="r nw">${montantCompta(t.grossActif)}</td>' $'<td colspan="4">Total</td><td class="r nw">${montantCompta(C.round3(t.rows.reduce((n, r) => n + r.amount, 0)))}</td>' $'le tableau que le comptable demande est à un clic : neuf colonnes, les biens sortis compris, et l'
+prouver $'V118L — ce qui n\'entre pas dans un total ne le dit plus' modules/socle/ecrans/entreprise/immos.js \
+  $'</span><small>hors total</small>`' $'</span>`' $'le tableau que le comptable demande est à un clic : neuf colonnes, les biens sortis compris, et l'
+prouver $'V118M — la vue du comptable se perd au retour d\'une fiche' modules/socle/ecrans/entreprise/immos.js \
+  $'vers || S.vue !== \'tableau\' ? \'liste\' : \'tableau\';' $'\'liste\';' $'le tableau que le comptable demande est à un clic : neuf colonnes, les biens sortis compris, et l'
+prouver $'V118N — la fiche d\'un bien ne parle que la langue du comptable' modules/socle/ecrans/entreprise/immos.js \
+  $'`${mot} <small>${compta}</small>`' $'compta' $'le tableau que le comptable demande est à un clic : neuf colonnes, les biens sortis compris, et l'
+prouver $'V118O — arrivé par la recherche, on reste en haut de la page' modules/socle/ecrans/entreprise/immos.js \
+  $'if (cible) { voir(); setTimeout(voir, 0); }' $'if (cible) voir();' $'on est venu voir : depuis l'
+prouver $'V118P — la recherche n\'ouvre plus le tableau du comptable' modules/socle/ecrans/entreprise/immos.js \
+  $'S.vue = vers === \'tableau\' ? \'tableau\' :' $'S.vue = vers === \'jamais\' ? \'tableau\' :' $'on est venu voir : depuis l'
+prouver $'V118Q — « vendre un véhicule » ne trouve pas les biens sortis' modules/socle/ecrans/entreprise/app-1.js \
+  $'\'Immobilisations → Sorties et cessions\': \'vendre un bien véhicule vendu revendu cession mis au rebut volé\',' $'' $'on est venu voir : depuis l'
+prouver $'V118R — l\'aide parle encore de trois onglets' modules/socle/aide/guide.js \
+  $'<p>La page se lit de haut en bas : <b>À enregistrer</b>' $'<p>Trois onglets : <b>À enregistrer</b>' $'on est venu voir : depuis l'
+prouver $'V118S — au téléphone, le tableau à neuf colonnes se propose' modules/socle/styles/immos.css \
+  $'  #view .bi #im-vues { display: none; }\n' $'' $'au téléphone : un bien par ligne, son nom et ce qu'
+prouver $'V118T — au téléphone, le prix d\'achat et la part de l\'année reviennent sur la ligne d\'un bien' modules/socle/styles/immos.css \
+  $'.bi .bi-tab > * > tr > :is(.k-achete, .k-an), .bi .bi-tab > tfoot > tr > .k-usure, .bi-pc { display: none; }' $'.bi .bi-tab > tfoot > tr > .k-usure, .bi-pc { display: none; }' $'au téléphone : un bien par ligne, son nom et ce qu'
+prouver $'V118U — au téléphone, le plan d\'un bien reprend ses six colonnes' modules/socle/styles/immos.css \
+  $'.bi-plan.bi-plan > tbody > tr > :is(.k-j, .k-cum) { display: none; }' $'' $'au téléphone : un bien par ligne, son nom et ce qu'
+prouver $'V118V — qui ne fait que lire voit « + Nouveau bien »' modules/socle/ecrans/entreprise/immos.js \
+  $'${enLecture(\'assets\') ? \'\' : \'<button type="button" class="btn" id="new-imm">+ Nouveau bien</button>\'}' $'<button type="button" class="btn" id="new-imm">+ Nouveau bien</button>' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
+prouver $'V118W — qui ne fait que lire voit « Créer sa fiche… »' modules/socle/ecrans/entreprise/immos.js \
+  $'${ferme || lit ? \'\' :' $'${ferme ? \'\' :' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
+prouver $'V118X — la fiche offre « Modifier » à qui ne fait que lire' modules/socle/ecrans/entreprise/immos.js \
+  $'${enLecture(\'assets\') ? \'\' : `<div class="ed-deux">' $'${false ? \'\' : `<div class="ed-deux">' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
+prouver $'V118Y — l\'offre sans le module réclame encore une fiche' modules/socle/ecrans/entreprise/immos.js \
+  $'ferme = (o.licence().reserves || []).includes(\'immos\')' $'ferme = false' $'on ne peut pas faire ne se propose pas : qui ne fait que lire, et l'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

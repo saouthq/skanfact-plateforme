@@ -185,8 +185,8 @@ it('toute l\'année, une autre année, et la même place gardée d\'un onglet à
   await p.locator('[data-cm-etape="ventes"]').click();
   expect([await p.locator('#c-year').inputValue(), await p.locator('#c-month').inputValue()]).toEqual(['2025', '12']);
   await p.locator('#c-tabs [data-tab="immos"]').click();
-  await p.locator('#im-tabs').waitFor();
-  expect([await texte(p, '#view h1'), await p.locator('#im-tabs [aria-pressed=true]').count()]).toEqual(['Comptabilité', 1]);
+  await p.locator('#im-body #immo-premier').waitFor();
+  expect([await texte(p, '#view h1'), await p.locator('#c-tabs [data-tab="immos"]').getAttribute('aria-selected')]).toEqual(['Comptabilité', 'true']);
   await p.locator('#c-tabs [data-tab="mois"]').click();
   await expect.poll(() => texte(p, '#cm-verser h2')).toContain('décembre 2025');
   // Un mois choisi dans les livres est celui du « Mois » : d'avant la première pièce, il le dit, et n'offre rien.
