@@ -87,7 +87,7 @@ describe('les relances par client et l\'attente d\'une réponse', () => {
     // Le Golfe, relancé il y a 3 jours, attend sa réponse : il n'est pas à relancer, et l'on dit quand il revient.
     const chiffre1 = async () => net(await p.locator('#rel-resume .mg-chiffre').first().innerText());
     await expect.poll(chiffre1).toBe('À relancer 3 6 486,095 DT à récupérer · 1 attend sa réponse');
-    expect(net(await p.locator('#r-attente').innerText())).toContain(`on te la remontre le ${fr(jour(4))}`);
+    expect(net(await p.locator('#r-attente').innerText())).toContain(`on te la remontre le ${fr(jour(4)).slice(0, 5)}`);
     expect(await p.locator('#r-attente [data-relancer]').count()).toBe(0);
     await expect.poll(async () => net(await p.locator('#nav-relances').innerText())).toBe('3');
     // (Skander, 23/12/2026) Par client d'office : une ligne pour Ezzahra, qui nomme ses trois factures. Jamais relancé : un rappel.

@@ -45,7 +45,8 @@ describe('les lots, à la souris', () => {
     }
   };
   const titre = (p: Page) => p.locator('#view h1').first().innerText().then(net);
-  const jourPlus = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  // Le jour de Tunis, comme l'écran : entre minuit et une heure, celui de Londres est encore la veille.
+  const jourPlus = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
   const fr = (iso: string) => iso.split('-').reverse().join('/');
   it('Samia saisit ses yaourts par lot, voit ceux qui périment, et vend le plus ancien', async () => {
     const email = `samia-lots-${Date.now()}@exemple.tn`;

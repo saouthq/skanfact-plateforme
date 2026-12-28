@@ -17216,7 +17216,7 @@
         <td class="r">${C.money(x.remaining, docCur(x.doc))}</td>
         <td>${derniereRelance(x)}
           ${x.snoozed ? `<div class="small warn-link">reporté au ${C.fmtDate(x.remindAfter)}</div>` : ''}
-          ${x.attente ? `<div class="small muted" data-remontre>on te la remontre le ${C.fmtDate(x.remontre)}</div>` : ''}</td>
+          ${x.attente ? `<div class="small muted" data-remontre>on te la remontre le ${C.fmtDate(x.remontre).slice(0, 5)}</div>` : ''}</td>
         ${rowMenuCell(x.doc.id, auLivreDe(x) ? `<button type="button" class="btn btn-sm" data-noter-payee="${x.doc.id}" title="Le virement est déjà au livre de ton cabinet : la noter payée n'écrit pas un second encaissement">La noter payée</button> `
           : x.attente || x.snoozed ? '' : parCanal('relancer', x.doc.id, x.level, 1))}</tr>`;
       // (1.293.0) La vue par client : une ligne par client, ses factures nommées, le reste dû, le plus grand retard et son

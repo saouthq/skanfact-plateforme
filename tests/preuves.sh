@@ -22432,7 +22432,7 @@ prouver "paie 1.249 b : les horaires s'enregistrent sans aucun jour de travail" 
   "        \$('#pt-h-ok').disabled = !change || !jours.length || !!bad;" "        \$('#pt-h-ok').disabled = !change || !!bad;" \
   "$WP249"
 prouver "paie 1.249 c : enregistrer les Réglages efface les jours de repos" modules/personnel/ecrans/entreprise/paie.js \
-  "        data.payrollSettings = { ...(Array.isArray((data.payrollSettings || {}).offDays) ? { offDays: data.payrollSettings.offDays } : {}), ...readRates()," "        data.payrollSettings = { ...readRates()," \
+  "        data.payrollSettings = { ...(data.payrollSettings || {}), ...readRates()," "        data.payrollSettings = { ...readRates()," \
   "$WP249"
 prouver "paie 1.249 d : les horaires ne s'enregistrent pas" modules/personnel/ecrans/entreprise/paie.js \
   "        data.payrollSettings = { ...(data.payrollSettings || {}), ...out };" "        void out;" \
