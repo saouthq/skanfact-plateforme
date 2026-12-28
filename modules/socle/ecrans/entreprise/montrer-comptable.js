@@ -51,8 +51,9 @@
     return faite;
   }
   // (1.390.441) « avant de déposer » ne se dit que là où une déclaration se prépare : au Stock ou dans les Réglages, rien ne se dépose. (1.390.463) Ni dans
-  // les livres de la Comptabilité : un résultat, un journal ou une clôture se montrent, ils ne se déposent pas.
-  const seDepose = () => { const page = routeOf(location.hash); return page === 'paie' || (page === 'compta' && ['mois', 'calendrier', 'tva'].includes(comptaState.tab)); };
+  // les livres de la Comptabilité : un résultat, un journal ou une clôture se montrent, ils ne se déposent pas. (1.390.464) À la Paie, seulement sur
+  // « Déclarer » : un pointage, un congé ou un taux ne se déposent pas non plus.
+  const seDepose = () => { const page = routeOf(location.hash); return page === 'paie' ? !!$('#dc-verses') : page === 'compta' && ['mois', 'calendrier', 'tva'].includes(comptaState.tab); };
   const phraseDuComptable = () => `Montre cette page à ton comptable${seDepose() ? ' avant de déposer' : ''}.`;
   function phraseComptable() {
     const v = $('#view'); if (!v) return;

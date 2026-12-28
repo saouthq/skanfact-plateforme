@@ -218,7 +218,8 @@ describe('les congés au Cabinet, à la souris et au clavier', () => {
     expect(erreurs).toEqual([]);
   }, 240_000);
 
-  it('un client sur SkanFact : ses congés et son droit se lisent, sans geste pour les changer', async () => {
+  // Un client sur SkanFact, son cabinet, un salarié et sa semaine de congés d'octobre.
+  const clientSurSkanFact = async () => {
     const associe = await personne('associe');
     const cab = (await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps;
     const cabinet = String(cab.id);
@@ -232,10 +233,14 @@ describe('les congés au Cabinet, à la souris et au clavier', () => {
     expect(await dossierV10('_racine', 'payrollSettings', { leaveDaysPerYear: 21.5 })).toBe(200);
     expect(await dossierV10('employees', 's1', salarie('s1', 'Salarié Numéro Un', 1234.567, '2024-01-01'))).toBe(200);
     expect(await dossierV10('leaves', 'l1', { id: 'l1', employeeId: 's1', kind: 'conges', from: '2025-10-13', to: '2025-10-17', paid: null, note: '' })).toBe(200);
+    return { associe, dossierV10, adresse: `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${boulangerie}/comptabilite/paie/2025` };
+  };
 
+  it('un client sur SkanFact : ses congés et son droit se lisent, sans geste pour les changer', async () => {
+    const { associe, adresse } = await clientSurSkanFact();
     const erreurs: string[] = [];
     const p = await page(associe, erreurs);
-    await ouvrirLaPaie(p, `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${boulangerie}/comptabilite/paie/2025`);
+    await ouvrirLaPaie(p, adresse);
     expect(net(await p.locator('#cg-droit').innerText())).toBe('Le droit annuel : 21,5 jours ouvrables, acquis au prorata des mois travaillés ; ce client le règle dans son SkanFact (Paie › Réglages).');
     expect(await solde(p, 'Numéro Un')).toEqual(['21,5', '5', '16,5']);
     expect(net(await p.locator('#cg-qui').innerText())).toBe('Ce client les saisit dans son SkanFact (Paie › Aujourd\'hui › Congés et absences) : le Cabinet les lit.');
@@ -251,6 +256,18 @@ describe('les congés au Cabinet, à la souris et au clavier', () => {
     await vue(p, 'salaries');
     await p.locator('#pa-regimes').click();
     expect(net(await p.locator('#rc-lu-conges').innerText())).toBe('Son droit annuel aux congés payés : 21,5 jours ouvrables (le sien).');
+    expect(erreurs).toEqual([]);
+  }, 180_000);
+
+  // (1.390.464) Le solde comptait ces jours, la liste non.
+  it('un client sur SkanFact : la liste des absences compte celles qu\'il note au pointage', async () => {
+    const { associe, dossierV10, adresse } = await clientSurSkanFact();
+    expect(await dossierV10('timesheets', 't1', { id: 't1', employeeId: 's1', year: 2025, month: 10, jours: { 21: 'A', 22: 'A', 24: 'M' } })).toBe(200);
+    const erreurs: string[] = [];
+    const p = await page(associe, erreurs);
+    await ouvrirLaPaie(p, adresse);
+    await expect.poll(async () => (await p.locator('#cg-liste tbody tr').allInnerTexts()).map(net), { timeout: 15_000 }).toEqual(['Salarié Numéro Un Arrêt maladie 24/10/2025 24/10/2025 1 payée notée au pointage',
+      'Salarié Numéro Un Absence sans solde 21/10/2025 22/10/2025 2 retirée du salaire notée au pointage', 'Salarié Numéro Un Congé payé 13/10/2025 17/10/2025 5 payée']);
     expect(erreurs).toEqual([]);
   }, 180_000);
 });

@@ -207,7 +207,9 @@ describe('payé à la journée ou à l\'heure', () => {
     expect(await ligne('ibrahim')).toMatch(/2 journées aux heures tapéesles 10 et 11\/11− 1,334 DT.*1 jour de repos travaillé.*08\/11\+ 21,336 DT.*207,5 h/);
     expect(await ligne('salma')).toMatch(/1 jour de repos travaillé.*15\/11\+ 38,250 DT.*26 j/);
     expect(await ligne('karim')).toMatch(/malade 1 jour.*09\/11− 45,123 DT.*24 j/);
-    expect(await ligne('nadia')).toContain('présent, à ses horaires');
+    // (1.390.464) Celle pour qui rien ne change n'est plus une ligne à lire : la phrase du bas la compte, et la nomme quand on l'ouvre.
+    expect(await lu(p, '#pt-memes summary')).toContain('1 salarié présent, à ses horaires : rien ne change');
+    expect(await lu(p, '#pt-memes [data-pt-son="nadia"]')).toContain('26 j');
     await photo(p, 'mois-ecarts');
     // Par salarié : Entrée passe au jour de travail suivant.
     await p.locator('#pt-exc [data-pt-son="ibrahim"]').click();

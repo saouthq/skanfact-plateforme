@@ -472,18 +472,41 @@
   // (1.390.202, CABPAIE-8 ; ici depuis la 1.390.457) Les jours notés sur le pointage (C, M, A, D : « La journée », « La semaine », la
   // grille) qu'aucun congé saisi ne couvre. Le bulletin les lisait, le solde des congés de l'entreprise non : « Congé payé, pris sur ses
   // jours » n'en retirait aucun. Un jour couvert par un congé retenu est déjà compté par lui.
-  function pointesDeLAnnee(data, employee, year) {
-    const conges = (data.leaves || []).filter(l => l.employeeId === employee.id && congeRetenu(l)), r = { conges: 0, maladie: 0, sansSolde: 0 };
-    (data.timesheets || []).filter(t => t.employeeId === employee.id && Number(t.year) === Number(year) && Object.values(t.jours || {}).some(c => c === 'C' || c === 'M' || c === 'A' || c === 'D')).forEach(t => {
-      pointageDuMois(data, employee, Number(year), Number(t.month)).jours.forEach(j => {
-        if (j.source !== 'pointe' || j.repos || conges.some(l => l.from <= j.iso && j.iso <= l.to)) return;
-        if (j.code === 'C') r.conges += 1;
-        else if (j.code === 'M') r.maladie += 1;
-        else if (j.code === 'A') r.sansSolde += 1;
-        else if (j.code === 'D') r.sansSolde += 0.5;
+  // (1.390.464) Jour par jour et dans l'ordre, les jours travaillés compris (`code` vide) : le solde des congés les additionne, la liste
+  // des absences de l'année les range en périodes. Elle disait « aucune absence » sous un solde qui en comptait trois.
+  const NOTE_AU_POINTAGE = { C: ['conges', 1], M: ['maladie', 1], A: ['sans-solde', 1], D: ['sans-solde', 0.5] };
+  function joursNotes(data, employee, year) {
+    const conges = (data.leaves || []).filter(l => l.employeeId === employee.id && congeRetenu(l)), out = [];
+    const mois = new Set((data.timesheets || []).filter(t => t.employeeId === employee.id && Number(t.year) === Number(year) && Object.values(t.jours || {}).some(c => NOTE_AU_POINTAGE[c])).map(t => Number(t.month)));
+    [...mois].sort((a, b) => a - b).forEach(m => {
+      if (!mois.has(m - 1)) out.push({ iso: '', code: '' }); // un mois sans rien de noté sépare deux périodes
+      pointageDuMois(data, employee, Number(year), m).jours.forEach(j => {
+        if (j.repos) return;
+        out.push({ iso: j.iso, code: j.source === 'pointe' && NOTE_AU_POINTAGE[j.code] && !conges.some(l => l.from <= j.iso && j.iso <= l.to) ? j.code : '' });
       });
     });
-    return r;
+    return out;
+  }
+  function pointesDeLAnnee(data, employee, year) {
+    const r = { conges: 0, maladie: 0, 'sans-solde': 0 };
+    joursNotes(data, employee, year).forEach(j => { if (j.code) r[NOTE_AU_POINTAGE[j.code][0]] += NOTE_AU_POINTAGE[j.code][1]; });
+    return { conges: r.conges, maladie: r.maladie, sansSolde: r['sans-solde'] };
+  }
+  // Les absences notées au pointage, en périodes : trois jours de suite font une ligne. Un jour de repos ne coupe pas une période, un
+  // jour travaillé si. Les mêmes champs qu'un congé saisi, pour se ranger dans la même liste.
+  function absencesNotees(data, year) {
+    const out = [];
+    (data.employees || []).forEach(e => {
+      let c = null;
+      joursNotes(data, e, year).forEach(j => {
+        if (!j.code) { c = null; return; }
+        const [kind, n] = NOTE_AU_POINTAGE[j.code];
+        if (!c || c.code !== j.code) { c = { employeeId: e.id, code: j.code, kind, from: j.iso, to: j.iso, days: 0 }; out.push(c); }
+        c.to = j.iso;
+        c.days = round3(c.days + n);
+      });
+    });
+    return out.map(x => ({ ...x, paid: congePaye(data, x), kindLabel: x.code === 'D' ? 'Demi-journée sans solde' : leaveKindLabel(x.kind) }));
   }
   // Le compteur de congés : acquis au prorata des mois travaillés, moins ce qui a été pris (saisi d'avance, ou noté au pointage).
   // Le droit annuel se règle dans les barèmes — il dépend de la convention collective.
@@ -1110,7 +1133,7 @@
       return { ...reste, brut: round3(Number(neuf.grossSalary) || 0), ...(payeAuTemps(neuf) ? { payeAu: neuf.payeAu, taux: round3(Number(neuf.taux)) } : {}) };
     });
   }
-  Object.assign(ajoutsDesModules, { direLeTemps, direLeDetail, salairesCorriges, PAYES_AU, payeAuTemps, heuresDUnJour, equivalentMensuel, tempsPaye, poserHeures, saisieAuTemps, poserEntree, prixDUneJournee, prixDesHeures, poserSalaire, brutAuTemps: fois3, congePaye });
+  Object.assign(ajoutsDesModules, { direLeTemps, direLeDetail, salairesCorriges, PAYES_AU, payeAuTemps, heuresDUnJour, equivalentMensuel, tempsPaye, poserHeures, saisieAuTemps, poserEntree, prixDUneJournee, prixDesHeures, poserSalaire, brutAuTemps: fois3, congePaye, absencesNotees });
   // Une prime imposable par majoration : le brut de la fiche divisé par les heures d'un mois complet, majoré.
   function heuresSupDuMois(data, employee, year, month) {
     const s = baremesPaie((data && data.payrollSettings) || {});

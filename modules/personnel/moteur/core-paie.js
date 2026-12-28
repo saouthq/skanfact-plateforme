@@ -1044,7 +1044,7 @@
   offrirAuxEcrans({ gagneAuJour, partDeLAvance });
   // (1.390.426) Payé à la journée ou à l'heure : le moteur commun, tel que les écrans l'appellent. `direLeTemps` : ce que dit un
   // bulletin payé au temps (« 142,5 heures à 2,667 »), le même sur la pièce imprimée et à l'écran.
-  offrirAuxEcrans(Object.fromEntries(['PAYES_AU', 'payeAuTemps', 'heuresDUnJour', 'equivalentMensuel', 'tempsPaye', 'poserHeures', 'saisieAuTemps', 'prixDUneJournee', 'prixDesHeures', 'poserSalaire', 'brutAuTemps', 'employeAuMois', 'congePaye'].map(k => [k, Compta[k]])));
+  offrirAuxEcrans(Object.fromEntries(['PAYES_AU', 'payeAuTemps', 'heuresDUnJour', 'equivalentMensuel', 'tempsPaye', 'poserHeures', 'saisieAuTemps', 'prixDUneJournee', 'prixDesHeures', 'poserSalaire', 'brutAuTemps', 'employeAuMois', 'congePaye', 'absencesNotees'].map(k => [k, Compta[k]])));
   offrirAuxEcrans({ direLeTemps, direLeDetail });
   // (1.390.457) La semaine : les horaires, ce que chacun doit faire et a fait, recopier, tourner (compta-semaine.js).
   offrirAuxEcrans(Object.fromEntries(['plagesDe', 'horairesDe', 'horaireLe', 'dater', 'changerEquipe', 'equipesDe', 'retirerEquipe', 'poserJoursEntreprise', 'pointageAServi', 'prevuDuJour', 'heuresPrevuesLe', 'poserPrevu', 'poserFait', 'caseDuJour', 'recopierSemaine', 'poserRythme', 'cyclesDeLaSemaine', 'equipesQuiTournent', 'rythmeLu', 'planSeul', 'pointageFait', 'moisPointe', 'ecartDuBloc'].map(k => [k, Compta[k]])));

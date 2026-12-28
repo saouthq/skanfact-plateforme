@@ -1353,7 +1353,7 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm #mp-pointage .mp-an { margin: 0 16px 10px; }
 /* (1.259.0) La refonte du pointage (docs/maquettes/pointage.html) : « La journée », « Le mois » en relecture, « À régler ». */
 .pm .pm-nb { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 4px; border-radius: 99px; background: var(--ambre-doux); color: var(--ambre-texte); font-size: 11px; font-weight: 600; }
-.pm .ptj-barre { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+.pm .ptj-barre { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 12px; }
 .pm .ptj-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pm .ptj-nav .pt-nav-b:first-child svg { transform: rotate(180deg); }
 .pm .ptj-d { display: grid; justify-items: center; gap: 1px; width: 70px; padding: 6px 4px; border-radius: 12px; border: 1px solid var(--trait); background: var(--papier); color: var(--encre); cursor: pointer; font: inherit; }
@@ -1464,6 +1464,12 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm .ptj-payes { display: grid; justify-items: end; }
 .pm .ptj-payes b { font-size: 15px; }
 .pm .ptj-payes small { color: var(--gris); font-size: 11.5px; }
+/* (1.390.464) Ceux pour qui rien ne change ce mois : une ligne, qui s'ouvre. */
+.pm .ptj-memes { border-top: 1px solid var(--trait); }
+.pm .ptj-memes > summary { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.pm .ptj-memes > summary:hover { background: var(--survol); }
+.pm .ptj-memes > summary:focus-visible { outline: 2px solid var(--sarcelle); outline-offset: -2px; border-radius: 10px; }
+.pm .pa-carte-t + .ptj-memes { border-top: 0; }
 /* Les fenêtres : les grands choix, « Qui », le résultat, les 4 questions. */
 .pm .ptj-grands { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .pm .ptj-grands.ptj-deux { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1516,6 +1522,7 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
   .pm .ptj-prog .ptj-gestes { justify-content: stretch; }
   .pm .ptj-ex li { grid-template-columns: 34px minmax(0, 1fr) auto; }
   .pm .ptj-ex li .ptj-chips { grid-column: 1 / -1; padding-left: 44px; }
+  .pm .ptj-ex li .ptj-chips:empty { display: none; }
   .pm .ptj-ex li .ptj-payes { grid-row: 1; grid-column: 3; }
   .pm .ptj-grands, .pm .ptj-grands.ptj-deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pm .ptj-et { grid-template-columns: repeat(4, auto); }
@@ -1554,7 +1561,7 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm .pa-auj-g, .pm .pa-auj-d { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; align-content: start; }
 .pm .pa-auj-d > *, .pm .pa-auj-g > * { margin: 0; }
 .pm .pa-gestes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.pm .pa-geste { border: 1px solid var(--trait); background: var(--papier); border-radius: 12px; padding: 12px; text-align: left; display: grid; gap: 4px; box-shadow: var(--ombre); cursor: pointer; font: inherit; color: inherit; }
+.pm .pa-geste { border: 1px solid var(--trait); background: var(--papier); border-radius: 12px; padding: 12px; text-align: left; display: grid; gap: 4px; align-content: start; box-shadow: var(--ombre); cursor: pointer; font: inherit; color: inherit; }
 .pm .pa-geste:hover { border-color: color-mix(in srgb, var(--sarcelle) 45%, var(--trait)); }
 .pm .pa-geste:focus-visible { outline: 2px solid var(--sarcelle); outline-offset: 2px; }
 .pm .pa-geste b { display: flex; gap: 8px; align-items: center; font-size: 14px; }
@@ -1589,7 +1596,8 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm .pa-etape.ouverte b { color: var(--sarcelle-texte); }
 .pm .pa-etape .pm-nb { position: absolute; top: 2px; left: 30px; margin: 0; z-index: 2; }
 /* (1.355.5) « à relire » (les bulletins du mois établis) : un compte, pas une alerte — l'orange est gardé pour ce qui attend un geste. */
-.pm .pm-nb.gris { background: var(--survol); color: var(--gris-2); }
+/* (1.390.464) Opaque : le trait de la frise passait au travers du chiffre. */
+.pm .pm-nb.gris { background: color-mix(in srgb, var(--gris-2) 18%, var(--papier)); color: var(--gris); }
 /* Quand l'étape affichée n'est pas celle du moment, une ligne le dit et y mène : plus de doute sur « où j'en suis ». */
 .pm .pa-ou { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: -6px 0 14px; font-size: 13px; color: var(--gris); }
 .pm .pa-ou b { color: var(--encre); }
@@ -1646,6 +1654,46 @@ body.dark .pm .btn.btn-primary:hover { background: var(--sarcelle-f); }
 .pm .pa-etape .pa-qui { font-size: 11.5px; font-weight: 600; color: var(--sarcelle-texte); letter-spacing: .01em; }
 /* 1.366.0 — un petit bouton fait 28 px de haut partout dans la maison : la hauteur des boutons de barre (36 px) gagnait ici. Au doigt, il garde ses 44 px. */
 @media (min-width: 761px) and (pointer: fine) { .pm .btn.mini { min-height: 28px; } }
+
+/* (1.390.464) Au téléphone, une ligne par salarié : qui, son net (ou ce qu'il lui reste de congés), ses gestes. Le nom, « Net à payer » et
+   deux boutons prenaient trois étages : neuf bulletins faisaient quatre écrans. Toucher la ligne ouvre le bulletin, « Bulletin » se tait. */
+.pm :is(#p-compteurs, #cg-annee) td small.cg-tel { display: none; }
+@media (max-width: 760px) {
+  .pm :is(#p-bulletins, #p-compteurs, #cg-annee) table.list.pa-liste[data-cartes] > thead { display: none; }
+  .pm #p-bulletins table.list.pa-liste[data-cartes] > tbody > tr[data-bul], .pm #p-compteurs table.list.pa-liste[data-cartes] > tbody > tr { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 10px 14px; }
+  .pm #p-bulletins table.list.pa-liste[data-cartes] > tbody > tr[data-bul] { grid-template-columns: minmax(0, 1fr) auto 40px; padding-right: 6px; }
+  .pm #p-bulletins table.list.pa-liste[data-cartes] > tbody > tr[data-bul] > td.cl { grid-column: 1; min-height: 0; padding: 0; display: block; }
+  .pm #p-bulletins table.list.pa-liste[data-cartes] > tbody > tr[data-bul] > td.r { grid-column: 2; grid-row: 1; text-align: right; font-size: 15px; }
+  .pm #p-bulletins table.list.pa-liste[data-cartes] > tbody > tr[data-bul] > td.r::before { content: none; }
+  .pm #p-bulletins table.list.pa-liste[data-cartes] > tbody > tr[data-bul] > td:not(.cl):not(.r):not(.row-actions) { grid-column: 1 / -1; padding-left: 40px; }
+  .pm #p-bulletins table.list.pa-liste[data-cartes] > tbody > tr[data-bul] > td:not(.cl):not(.r):not(.row-actions)::before { content: none; }
+  .pm #p-bulletins table.list.pa-liste[data-cartes] > tbody > tr[data-bul] > td.row-actions { position: static; grid-column: 3; grid-row: 1; }
+  .pm #p-bulletins table.list.pa-liste[data-cartes] > tbody > tr[data-bul] > td.row-actions [data-voir-b] { display: none; }
+  .pm #p-bulletins td.row-actions .row-menu-btn.rm-mot { justify-content: center; width: 40px; min-height: 44px; margin: 0; padding: 0; gap: 0; font-size: 0; background: none; }
+  .pm #p-bulletins td.row-actions .row-menu-btn.rm-mot::before { content: '⋯'; font-size: 20px; line-height: 1; }
+  .pm #p-bulletins td.row-actions .row-menu-btn.rm-mot .rm-chev { display: none; }
+  .pm #p-compteurs table.list.pa-liste[data-cartes] > * > tr > td.pa-cl { grid-column: 1; display: flex; }
+  .pm #p-compteurs table.list.pa-liste[data-cartes] > tbody > tr > td.r:not(:nth-child(4)) { display: none; }
+  .pm #p-compteurs table.list.pa-liste[data-cartes] > tbody > tr > td.r:nth-child(4) { text-align: right; font-size: 15px; }
+  .pm #p-compteurs table.list.pa-liste[data-cartes] > tbody > tr > td.r:nth-child(4)::before { margin: 0; font-size: 11.5px; font-weight: 500; }
+  /* Le total, sous les chiffres de sa colonne. */
+  .pm :is(#p-bulletins, #p-compteurs) table.list.pa-liste[data-cartes] > tfoot > tr { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 12px 14px; }
+  .pm :is(#p-bulletins, #p-compteurs) table.list.pa-liste[data-cartes] > tfoot > tr > td:first-child { grid-column: 1; padding: 0; }
+  .pm :is(#p-bulletins, #p-compteurs) table.list.pa-liste[data-cartes] > tfoot > tr > td:nth-child(4) { grid-column: 2; grid-row: 1; padding: 0; text-align: right; }
+  .pm :is(#p-bulletins, #p-compteurs) table.list.pa-liste[data-cartes] > tfoot > tr > td:nth-child(4)::before { content: none; }
+  .pm #p-compteurs table.list.pa-liste[data-cartes] > tfoot > tr > td:is(:nth-child(2), :nth-child(3)) { display: none; }
+  .pm #p-bulletins table.list.pa-liste[data-cartes] > tfoot .pied-t { display: grid; gap: 1px; justify-items: start; }
+  /* Une absence : qui et quand, le nombre de jours à droite ; dessous, son effet et d'où elle vient. */
+  .pm #cg-annee table.list.pa-liste[data-cartes] > tbody > tr { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 14px; }
+  .pm #cg-annee table.list.pa-liste[data-cartes] > tbody > tr > td { display: none; grid-column: 1; padding: 0; font-size: 12.5px; }
+  .pm #cg-annee table.list.pa-liste[data-cartes] > tbody > tr > td:is(:first-child, :nth-child(5), :nth-child(6), :nth-child(7):not([data-tel="vide"])) { display: block; }
+  .pm #cg-annee table.list.pa-liste[data-cartes] > tbody > tr > td::before { content: none; }
+  .pm #cg-annee table.list.pa-liste[data-cartes] > tbody > tr > td:first-child { grid-column: 1 / 3; font-size: 15px; }
+  .pm #cg-annee table.list.pa-liste[data-cartes] > tbody > tr > td:nth-child(7) { grid-column: 2 / -1; }
+  .pm #cg-annee table.list.pa-liste[data-cartes] > tbody > tr > td:nth-child(5) { grid-column: 3; grid-row: 1; align-self: start; order: 0; font-size: 15px; }
+  .pm #cg-annee table.list.pa-liste[data-cartes] > tbody > tr > td:nth-child(5)::after { content: ' j'; }
+  .pm :is(#p-compteurs, #cg-annee) td small.cg-tel { display: block; }
+}
 
 /* (1.390.458) « À régler » au téléphone : la phrase prend toute la ligne, son bouton passe dessous. À côté d'elle, deux boutons la
    serraient jusqu'à un mot par ligne. */

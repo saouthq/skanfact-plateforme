@@ -340,13 +340,14 @@ describe('la paie : les écrans de la revue', () => {
     await p.getByText('Régulariser sur un mois suivant…', { exact: true }).click();
     expect(espace(await p.locator('.modal h2').innerText())).toBe(`Régulariser le bulletin d'octobre ${an0}`);
     await p.keyboard.press('Escape');
-    // Au téléphone : les gestes d'un bulletin passent sous le nom, sans le recouvrir.
+    // Au téléphone : le geste d'un bulletin ne recouvre pas le nom. (1.390.464) Il est au bout de sa ligne, plus sur un étage à lui.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(400);
     const ligne = p.locator('#p-bulletins tr[data-bul]').first();
     const nom = await ligne.locator('td').first().boundingBox(), gestes = await ligne.locator('td.row-actions').boundingBox();
     if (!nom || !gestes) throw new Error('la carte du bulletin ne se mesure pas');
-    expect(gestes.y).toBeGreaterThanOrEqual(nom.y + nom.height - 1);
+    expect(gestes.x).toBeGreaterThanOrEqual(nom.x + nom.width - 1);
+    expect(Math.abs((gestes.y + gestes.height / 2) - (nom.y + nom.height / 2))).toBeLessThan(nom.height);
     // Le pointage : une ligne par salarié (ses jours payés), la grille cachée ; « Son mois » ouvre le pointage du salarié.
     // 1.259.0 : la grille du mois se demande dans « Le mois » ; (1.267.0) c'est son étape « Pointer ».
     await p.locator('#p-tabs button[data-tab="bulletins"]').click();

@@ -2078,7 +2078,8 @@
     const y = Number(annee);
     const tient = congesTenus(L);
     const effetNonPayee = l => effetAbsenceNonPayee(dossier, L, l);
-    const tous = KC.leavesOf(data, '', y);
+    // (1.390.464) Avec celles notées au pointage, comme chez le client : la liste disait « aucune absence » sous un solde qui en comptait.
+    const tous = KC.leavesOf(data, '', y).concat(KC.absencesNotees(data, y).map(l => ({ ...l, notee: true, retenu: true }))).sort((a, b) => (b.from || '').localeCompare(a.from || ''));
     const soldes = data.employees.filter(e => ((L.salaries || []).find(x => x.id === e.id) || {}).actif)
       .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr')).map(e => {
         const b = KC.leaveBalance(data, e.id, y);
@@ -2111,11 +2112,11 @@
       : 'Chacun se pose de lui-même sur la grille du pointage ; un bulletin établi ensuite retire du brut une absence non payée.'}</span></div>
       ${tous.length ? `<div class="scroll-x"><table class="list compact" id="cg-liste"><thead><tr><th>Salarié</th><th>Nature</th>
         <th class="nw">Du</th><th class="nw">Au</th><th class="r">Jours</th><th>Effet</th><th>Motif</th></tr></thead>
-        <tbody>${page.map(l => `<tr data-cg="${esc(l.id)}"${tient ? ' class="clickable" tabindex="0" title="Modifier cette absence"' : ''}>
+        <tbody>${page.map(l => `<tr${l.notee ? ' data-cg-note="1"' : ` data-cg="${esc(l.id)}"${tient ? ' class="clickable" tabindex="0" title="Modifier cette absence"' : ''}`}>
           <td class="tronq" title="${esc(nomDe(l.employeeId))}">${esc(nomDe(l.employeeId))}</td><td>${esc(l.kindLabel)}</td>
           <td class="nw">${esc(fmtJour(l.from))}</td><td class="nw">${esc(fmtJour(l.to))}</td><td class="r nw">${esc(joursFr(l.days))}</td>
           <td class="nw">${/* 1.235.0 (D1) — une demande que le client n'a pas acceptée ne compte nulle part (congeRetenu) : elle ne se dit pas « payée ». */''}${!l.retenu ? `<span class="muted">${l.statut === 'refuse' ? 'refusée' : 'demandée, pas encore acceptée'}</span>` : l.paid ? '<span class="ok-text">payée</span>' : effetNonPayee(l)}</td>
-          <td class="tronq" title="${esc(l.note || '')}">${esc(l.note || '')}</td></tr>`).join('')}</tbody></table></div>${pied}`
+          ${l.notee ? '<td class="muted nw">notée au pointage</td>' : `<td class="tronq" title="${esc(l.note || '')}">${esc(l.note || '')}</td>`}</tr>`).join('')}</tbody></table></div>${pied}`
     : `<div class="empty mini">Aucun congé ni absence en ${esc(annee)}.</div>`}
     </div>`;
   }

@@ -42,10 +42,11 @@ describe('les équipes datées (1.390.457)', () => {
     await expect.poll(async () => net(await p.locator('.pa-dl').first().innerText()), { timeout: 15_000 }).toContain(`depuis le ${jj(J(0))} (avant : La nuit)`);
     await p.evaluate(() => { location.hash = '#/paie'; });
     await p.locator('#p-tabs [data-tab="pointage"]').click();
-    const ligne = p.locator('#ptj [data-ptj-e="ka"] .ptj-n small');
-    await expect.poll(async () => net(await ligne.innerText()), { timeout: 15_000 }).toBe('La boutique · 08:00 – 16:00');
+    // (1.390.464) L'horaire de l'équipe se lit à son titre ; il ne se redit plus sous chaque nom.
+    const equipe = p.locator('#ptj .ptj-eq', { has: p.locator('[data-ptj-e="ka"]') }).locator('.ptj-eq-t');
+    await expect.poll(async () => net(await equipe.innerText()), { timeout: 15_000 }).toBe('La boutique 08:00 – 16:00 · à la main');
     await p.locator('#ptj-prec').click();
-    await expect.poll(async () => net(await ligne.innerText())).toBe('La nuit · 22:00 – 06:00');
+    await expect.poll(async () => net(await equipe.innerText())).toBe('La nuit 22:00 – 06:00 · à la main');
     expect(net(await p.locator('#ptj').innerText())).toContain('La nuit 22:00 – 06:00 · à la main');
     expect(erreurs).toEqual([]);
   }, 180_000);

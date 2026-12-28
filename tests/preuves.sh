@@ -23837,7 +23837,7 @@ prouver 'paie 1.267 s : « Plus tard » ne cache pas le rappel' $F267 \
   'return C.paieATraiter(data, auj).filter(x => !x.demande && !(T[cleRappel(x)] > auj));' 'return C.paieATraiter(data, auj).filter(x => !x.demande);' \
   "$WB3"
 prouver 'paie 1.267 t : la pastille d'\''« Aujourd'\''hui » ne compte pas les rappels' $F267 \
-  'const rap = rappelsDuJour().length, nAuj = dem + rap;' 'const rap = rappelsDuJour().length, nAuj = dem;' \
+  'const rap = lignesARappeler(rappelsDuJour()).length, nAuj = dem + rap;' 'const rap = lignesARappeler(rappelsDuJour()).length, nAuj = dem;' \
   "$WB3"
 prouver 'paie 1.267 u : au téléphone, une ligne qui ne change rien ne dit rien' $F267 \
   "const pastille = { P: 'Là', A:" "const pastille = { P: '', A:" \
@@ -34865,10 +34865,10 @@ V10DT1=$'un congé, une maladie et une absence pointés à la main se comptent c
 V10DT2=$'un jour qu\'un congé retenu couvre déjà n\'est pas compté deux fois'
 V10DT3=$'un congé, une maladie et une absence pointés à la main se comptent chacun à sa place'
 prouver "v10 1.390.202 : la maladie pointée ne compte pas" modules/personnel/moteur/compta-paie.js \
-  "else if (j.code === 'M') r.maladie += 1;" "else if (j.code === 'M') r.maladie += 0;" \
+  "M: ['maladie', 1]" "M: ['maladie', 0]" \
   "$V10DT1"
 prouver "v10 1.390.202 : un jour couvert par un congé compte deux fois" modules/personnel/moteur/compta-paie.js \
-  "if (j.source !== 'pointe' || j.repos || conges.some(l => l.from <= j.iso && j.iso <= l.to)) return;" "if (j.source !== 'pointe' || j.repos) return;" \
+  " && !conges.some(l => l.from <= j.iso && j.iso <= l.to) ? j.code : ''" " ? j.code : ''" \
   "$V10DT2"
 V10DT4=$'une fiche de salarié vide marque ensemble toutes ses cases obligatoires'
 prouver "v10 1.390.202 : une fiche vide ne dit qu'un manque" modules/personnel/ecrans/cabinet/paie.js \
@@ -43132,7 +43132,7 @@ prouver $'V94E : « 1200 » sans son espace sous une ligne d\'achat' modules/soc
   $'const pct = n => (Math.abs(Number(n)) >= 1000 ? frChiffre(n) : String(n).replace(\'.\', \',\'));' $'const pct = n => String(n).replace(\'.\', \',\');' \
   $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
 prouver $'V94F : « avant de déposer » dans les Réglages, où rien ne se dépose' modules/socle/ecrans/entreprise/montrer-comptable.js \
-  $'return page === \'paie\' || (page === \'compta\'' $'return true || (page === \'compta\'' \
+  $': page === \'compta\' && [' $': page !== \'compta\' || [' \
   $'dans les Réglages : seulement la page qui a quelque chose d\'incertain, dans sa colonne ; au petit téléphone, la phrase à côté de sa marque'
 prouver $'V94G : le règlement dit « imputés » là où la page dit « déduits »' modules/socle/ecrans/entreprise/app-1.js \
   $'\'avoirs et acomptes déduits\'' $'\'avoirs et acomptes imputés\'' \
@@ -44263,11 +44263,51 @@ prouver $'V114I — un mois où il ne s\'est rien passé se colore en vert' modu
 prouver $'V114J — sur « Clôtures », toute la page remonte' web/public/plateforme/liste.css \
   $'@media (min-width: 761px) { .lf.mg.cpt #c-livres { min-height: 40px; } }\n' $'' $'historique dit quand, par qui et pourquoi'
 prouver $'V114K — un résultat se montre « avant de déposer »' modules/socle/ecrans/entreprise/montrer-comptable.js \
-  $'(page === \'compta\' && [\'mois\', \'calendrier\', \'tva\'].includes(comptaState.tab))' $'page === \'compta\'' $'une phrase par page, plus aucune mention à l'
+  $'page === \'compta\' && [\'mois\', \'calendrier\', \'tva\'].includes(comptaState.tab)' $'page === \'compta\'' $'une phrase par page, plus aucune mention à l'
 prouver $'V114L — une écriture de plusieurs salariés ne nomme que le premier' modules/socle/ecrans/entreprise/app-2.js \
   $'commun = plusieurs(L) && COMMUN[src],' $'commun = false,' $'une écriture qui réunit plusieurs salariés dit ce qu'
 prouver $'V114M — dans une écriture de paie, une ligne ne dit plus à qui elle est' modules/socle/ecrans/entreprise/app-2.js \
   $'[\'bulletin\', \'salaire\', \'avance\', \'saisie\'].includes(x.source) ? x.tiers : COMMUN' $'false ? x.tiers : COMMUN' $'une écriture qui réunit plusieurs salariés dit ce qu'
+prouver $'V115A — la pastille d\'« Aujourd\'hui » compte les fiches, pas les lignes' modules/personnel/ecrans/entreprise/paie.js \
+  $'lignesARappeler(rappelsDuJour()).length' $'rappelsDuJour().length' $'un onglet compte les lignes de sa liste'
+prouver $'V115B — la liste des absences de l\'année oublie celles du pointage' modules/personnel/ecrans/entreprise/paie.js \
+  $'.concat(C.absencesNotees(data, y).map(l => ({ ...l, notee: true })))' $'' $'une absence notée au pointage est dans la liste de l'
+prouver $'V115C — une absence du pointage ne s\'ouvre pas au clavier' modules/personnel/ecrans/entreprise/paie.js \
+  $'b.onkeydown = ev => { if (ev.key === \'Enter\') ouvrir(b); };' $'' $'une absence notée au pointage est dans la liste de l'
+prouver $'V115D — au Cabinet, la liste des absences oublie celles du pointage' modules/personnel/ecrans/cabinet/paie.js \
+  $'.concat(KC.absencesNotees(data, y).map(l => ({ ...l, notee: true, retenu: true })))' $'' $'un client sur SkanFact : la liste des absences compte celles qu'
+prouver $'V115E — un jour de repos coupe une absence en deux' modules/personnel/moteur/compta-paie.js \
+  $'        if (j.repos) return;\n        out.push({ iso: j.iso, code: j.source' $'        if (j.repos) { out.push({ iso: \'\', code: \'\' }); return; }\n        out.push({ iso: j.iso, code: j.source' $'des jours qui se suivent font une période : un jour de repos ne la coupe pas, un jour travaillé si'
+prouver $'V115F — un jour travaillé ne coupe plus une absence' modules/personnel/moteur/compta-paie.js \
+  $'        if (!j.code) { c = null; return; }' $'        if (!j.code) return;' $'des jours qui se suivent font une période : un jour de repos ne la coupe pas, un jour travaillé si'
+prouver $'V115G — un mois travaillé en entier ne coupe plus une absence' modules/personnel/moteur/compta-paie.js \
+  $'      if (!mois.has(m - 1)) out.push({ iso: \'\', code: \'\' });' $'' $'est noté la coupe'
+prouver $'V115H — un malade payé à la journée se dit payé' modules/personnel/moteur/compta-paie.js \
+  $'paid: congePaye(data, x), kindLabel: x.code' $'paid: leaveIsPaid(x.kind), kindLabel: x.code' $'chaque ligne dit sa nature et si elle se paie ; un malade payé à la journée ne l'
+prouver $'V115I — « Ce qui change » liste ceux pour qui rien ne change' modules/personnel/ecrans/entreprise/paie.js \
+  $'${bougent.length ? liste(bougent) : \'\'}' $'${liste(T)}' $'« Ce qui change » ne montre que ce qui change ; les autres tiennent sur une ligne, qui s'
+prouver $'V115J — la ligne « rien ne change » se referme quand on revient' modules/personnel/ecrans/entreprise/paie.js \
+  $'$(\'#pt-memes\').ontoggle = ev => { s.ptMemes = ev.target.open; };' $'void 0;' $'« Ce qui change » ne montre que ce qui change ; les autres tiennent sur une ligne, qui s'
+prouver $'V115K — les heures de nuit sans plage réglée gardent leur tiret' modules/personnel/ecrans/entreprise/paie.js \
+  $'${nuit.reglee ? `<tr><td>Heures de nuit du mois' $'${true ? `<tr><td>Heures de nuit du mois' $'« Ce qui change » ne montre que ce qui change ; les autres tiennent sur une ligne, qui s'
+prouver $'V115L — « La journée » redit l\'équipe sous chaque nom' modules/personnel/ecrans/entreprise/paie.js \
+  $'if (q && dit === `${q.nom} · ${q.debut} – ${q.fin}`) return e.position || \'\';' $'' $'« La journée » ne redit pas sous chaque nom ce que dit le titre de son équipe'
+prouver $'V115M — « La journée » redit « à la main » sous chaque nom' modules/personnel/ecrans/entreprise/paie.js \
+  $': ptALaMain(e, iso) ? \'\' : `<span class="mu ptj-bad">' $': ptALaMain(e, iso) ? \'<span class="mu ptj-bad">à la main</span>\' : `<span class="mu ptj-bad">' $'« La journée » ne redit pas sous chaque nom ce que dit le titre de son équipe'
+prouver $'V115N — « et 1 autres » dans le résumé de la journée' modules/personnel/ecrans/entreprise/paie.js \
+  $'${pl(notes.length - 3, \'autre\')}' $'${notes.length - 3} autres' $'le résumé de la journée compte juste : un seul de plus est « 1 autre »'
+prouver $'V115O — « avant de déposer » sur un pointage' modules/socle/ecrans/entreprise/montrer-comptable.js \
+  $'return page === \'paie\' ? !!$(\'#dc-verses\') :' $'return page === \'paie\' ? true :' $'« avant de déposer » ne se lit que sur « Déclarer », et la fin de l'
+prouver $'V115P — au téléphone, un bulletin reprend trois étages' modules/personnel/styles/paie-maquette.css \
+  $'{ grid-template-columns: minmax(0, 1fr) auto 40px; padding-right: 6px; }' $'{ grid-template-columns: repeat(2, minmax(0, 1fr)); padding-right: 6px; }' $'au téléphone, un bulletin, un solde de congés et une absence tiennent sur une ligne'
+prouver $'V115Q — au téléphone, « Bulletin » reste à côté d\'une ligne qui l\'ouvre' modules/personnel/styles/paie-maquette.css \
+  $'> td.row-actions [data-voir-b] { display: none; }' $'> td.row-actions [data-voir-b] { color: inherit; }' $'au téléphone, un bulletin, un solde de congés et une absence tiennent sur une ligne'
+prouver $'V115R — au téléphone, un solde de congés montre ses quatre cases' modules/personnel/styles/paie-maquette.css \
+  $'> td.r:not(:nth-child(4)) { display: none; }' $'> td.r:not(:nth-child(4)) { color: inherit; }' $'au téléphone, un bulletin, un solde de congés et une absence tiennent sur une ligne'
+prouver $'V115S — au téléphone, une absence montre ses sept cases' modules/personnel/styles/paie-maquette.css \
+  $'> tbody > tr > td { display: none; grid-column: 1; padding: 0; font-size: 12.5px; }' $'> tbody > tr > td { grid-column: 1; padding: 0; font-size: 12.5px; }' $'au téléphone, un bulletin, un solde de congés et une absence tiennent sur une ligne'
+prouver $'V115T — à l\'ordinateur, le résumé du téléphone double les colonnes' modules/personnel/styles/paie-maquette.css \
+  $'.pm :is(#p-compteurs, #cg-annee) td small.cg-tel { display: none; }' $'' $'au téléphone, un bulletin, un solde de congés et une absence tiennent sur une ligne'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

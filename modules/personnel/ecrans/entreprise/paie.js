@@ -3170,7 +3170,9 @@
     // (1.267.0) « À ne pas oublier » (la maquette paie-v2, « carteRappels » ; c'était « À traiter » sur « Le mois ») : ce qui
     // attend un geste sur les fiches (un RIB, un n° CNSS, une fin d'essai, un CDD qui finit), chacun avec son bouton. Les
     // fiches qui partagent un n° CNSS ou un RIB tiennent sur une ligne (1.253.0) : « Corriger » ouvre la première à reprendre.
-    function aNePasOublierHtml(traiter) {
+    // (1.390.464) Ses lignes, telles qu'elles se montrent : la pastille d'« Aujourd'hui » les compte. Elle comptait les fiches (17) au-dessus
+    // de trois lignes.
+    function lignesARappeler(traiter) {
       const lignesT = [], doubles = {};
       traiter.forEach((x, i) => {
         if (!x.double) { lignesT.push({ x, i }); return; }
@@ -3178,6 +3180,10 @@
         if (doubles[k]) { doubles[k].noms.push(x.double.nom); return; }
         doubles[k] = { x, i, noms: [x.double.de, x.double.nom] }; lignesT.push(doubles[k]);
       });
+      return lignesT;
+    }
+    function aNePasOublierHtml(traiter) {
+      const lignesT = lignesARappeler(traiter);
       const nomsT = l => l.length > 4 ? `${l.slice(0, 3).join(', ')} et ${l.length - 3} autres` : `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}`;
       const ligneT = ({ x, i, noms }) => {
         if (!noms) return `<li>${pmAv(x.initiales, x.couleur)}<span class="apy-n"><b>${h(x.titre)}</b><small title="${h(x.dit)}">${h(x.dit)}</small></span><span class="pa-auj-g2"><button type="button" class="btn mini btn-ghost" data-tard="${i}" title="Le rappel revient lundi prochain" aria-label="Plus tard : ${h(x.titre)}, revient lundi">Plus tard</button><button type="button" class="btn mini" data-traiter="${i}">${h(x.geste)}</button></span></li>`;
@@ -3502,10 +3508,11 @@
       const L = [
         ['prime', 'Prime de fin d\'année', 'si ta convention en prévoit une : son montant et son mois (À VÉRIFIER\u2060) ; elle se pose dans les primes et retenues du mois', 'décembre', 'La poser…'],
         ...departs.map(e => [`sal:${e.id}`, `Le départ ${deNomP(e.name)}`, 'son dernier bulletin, son solde de tout compte et son certificat de travail', `le ${C.fmtDate(e.endDate)}`, 'Sa fiche']),
+        // (1.390.464) Décembre d'abord, puis janvier, puis avril : la régularisation de décembre se lisait après la déclaration d'avril.
+        ['', 'Régularisation de l\'impôt', 'si le salaire a changé dans l\'année, l\'impôt retenu chaque mois peut s\'écarter du barème annuel : à voir avec ton comptable (À VÉRIFIER\u2060)', 'décembre', ''],
         ['conges', 'Les congés qui restent', reste > 0 ? `${pct(reste)} jours à prendre avant la fin de l'année, ou à reporter (À VÉRIFIER\u2060 : ta convention)` : 'aucun jour ne reste à prendre', 'décembre', 'Les congés'],
         ['', `Attestations de salaires ${y}`, `une par salarié (${pl(emps.length, 'salarié')}) : ce qu'il a gagné et ce qui a été retenu, pour sa déclaration d'impôt ; elles se préparent sur chaque fiche`, 'janvier', ''],
-        ['decl', 'Déclaration annuelle d\'employeur', 'un salarié par ligne, ses salaires et ses retenues ; SkanFact la prépare depuis les bulletins', `avant le ${C.fmtDate(C.dateLimiteSociale(data, 'employeur', y))}`, 'Les déclarations'],
-        ['', 'Régularisation de l\'impôt', 'si le salaire a changé dans l\'année, l\'impôt retenu chaque mois peut s\'écarter du barème annuel : à voir avec ton comptable (À VÉRIFIER\u2060)', 'décembre', '']
+        ['decl', 'Déclaration annuelle d\'employeur', 'un salarié par ligne, ses salaires et ses retenues ; SkanFact la prépare depuis les bulletins', `avant le ${C.fmtDate(C.dateLimiteSociale(data, 'employeur', y))}`, 'Les déclarations']
       ];
       return `<section class="pa-carte" id="p-fa"><div class="pa-carte-t"><b>La fin de l'année</b><span class="mu">ce que décembre et janvier demandent</span></div>
         <ul class="pa-fa">${L.map(([k, t, d, q, g]) => `<li><span class="pa-fa-q">${h(q)}</span><span class="pa-n"><b>${h(t)}</b><small>${h(d)}</small></span>${g ? `<button type="button" class="btn btn-sm" data-fa="${h(k)}">${h(g)}</button>` : '<span></span>'}</li>`).join('')}</ul></section>`;
@@ -3739,11 +3746,18 @@
     }
     // Les heures d'une journée de ce salarié : celles de ses horaires de ce jour-là, sinon une journée moyenne.
     const heuresPrevues = (e, iso) => C.heuresPrevuesLe(data, e, iso);
+    // (1.390.464) Sous le nom, seulement ce qui diffère du titre de son équipe : « La boutique · 09:00 – 18:00 » et « à la main » se lisaient
+    // une fois au titre, puis une fois par salarié.
+    function sousLeNomDuJour(e, iso) {
+      const q = C.equipeDe(C.payrollSettings(data), e, iso), dit = prevuDit(e, iso);
+      if (q && dit === `${q.nom} · ${q.debut} – ${q.fin}`) return e.position || '';
+      return dit || e.position || (q ? '' : 'les horaires de l\'entreprise');
+    }
     function ligneJourHtml(e, iso, fige) {
       const x = etatJour(e, iso); if (!x) return '';
       const id = h(e.id);
       const src = x.b ? `<span class="ptj-badw"><span class="mono ptj-bad">${lfIc('importer', 12)} ${badgesDits(x.b, '<b class="warn-text">?</b>')}</span>${x.b.sortieMain ? '<small class="mu">sortie mise par toi</small>' : ''}</span>`
-        : `<span class="mu ptj-bad">${ptALaMain(e, iso) ? `${lfIc('ecriture', 12)} à la main` : iso >= C.today() ? 'badges pas encore lus' : 'aucun badge ce jour'}</span>`;
+        : ptALaMain(e, iso) ? '' : `<span class="mu ptj-bad">${iso >= C.today() ? 'badges pas encore lus' : 'aucun badge ce jour'}</span>`;
       const fam = x.j.code === 'D' ? 'A' : x.j.code;
       const ouvre = s.ptjOuvre && s.ptjOuvre.id === e.id && s.ptjOuvre.iso === iso ? s.ptjOuvre.quoi : '';
       const fin = x.j.repos
@@ -3752,7 +3766,7 @@
           [['retard', x.j.retard ? `Retard ${x.j.retard} min` : '+ Retard', !!x.j.retard, 'Arrivé en retard : combien de minutes'], ['hs', x.hsj ? `${pct(x.hsj.heures)} h sup` : '+ H. sup', !!x.hsj, 'Resté plus tard : combien d\'heures en plus']]
             .map(([k, l, on, t]) => `<button type="button" class="ptj-aj${on || ouvre === k ? ' on' : ''}" data-ptj-plus="${id}:${k}" title="${h(t)}"${fige || x.j.code !== 'P' ? ' disabled' : ''}>${l}</button>`).join('')}</span>`;
       const pastille = { P: 'Là', A: 'Absent', C: 'Congé', M: 'Malade', D: '½ journée', F: 'Férié', R: 'Repos', retard: 'Retard', hs: '+ h sup' }[x.an ? '' : x.k] || (x.an ? 'À régler' : '');
-      return `<li class="ptj-l${x.an ? ' a-regler' : ''}" data-ptj-e="${id}"${fige ? '' : ' tabindex="0"'}>${avPaie(e)}<span class="ptj-n"><b>${h(e.name)}</b><small>${h(prevuDit(e, iso) || e.position || 'les horaires de l\'entreprise')}</small></span>${src}${fin}
+      return `<li class="ptj-l${x.an ? ' a-regler' : ''}" data-ptj-e="${id}"${fige ? '' : ' tabindex="0"'}>${avPaie(e)}<span class="ptj-n"><b>${h(e.name)}</b>${(d => (d ? `<small>${h(d)}</small>` : ''))(sousLeNomDuJour(e, iso))}</span>${src}${fin}
         <div class="ptj-e">${detailJourHtml(e, iso, x, fige, ouvre)}</div>
         <button type="button" class="ptj-tel" data-ptj-tel="${id}"${fige || x.j.repos ? ' hidden' : ''} aria-label="${h(e.name)} : changer ce jour">${pastille ? `<span class="ptj-pas ${x.ton}">${h(pastille)}</span>` : ''}<span class="ptj-fl" aria-hidden="true">›</span></button></li>`;
     }
@@ -3792,7 +3806,7 @@
       const libJ = x => ({ A: 'absent', D: 'demi-journée', C: 'congé', M: 'malade', F: 'férié', retard: `retard ${x.j.retard} min`, hs: `${pct(x.hsj ? x.hsj.heures : 0)} h sup` })[x.k] || '';
       const notes = L.map(e => [e, etatJour(e, iso)]).filter(([, x]) => x && !x.j.repos && libJ(x));
       const nLa = attendus - notes.filter(([, x]) => ['A', 'C', 'M', 'F'].includes(x.k)).length;
-      const resume = `${nLa} là${notes.length ? ` · ${notes.slice(0, 3).map(([e, x]) => `${prenomDe(e)} : ${libJ(x)}`).join(' · ')}${notes.length > 3 ? ` · et ${notes.length - 3} autres` : ''}` : ' · rien de noté'}`;
+      const resume = `${nLa} là${notes.length ? ` · ${notes.slice(0, 3).map(([e, x]) => `${prenomDe(e)} : ${libJ(x)}`).join(' · ')}${notes.length > 3 ? ` · et ${pl(notes.length - 3, 'autre')}` : ''}` : ' · rien de noté'}`;
       const pied = verrou ? `<span class="mu">Le pointage ${h(deMois(mois))} est validé, donc verrouillé : il se corrige depuis « Le mois ».</span>`
         : jv ? '' : iso > auj ? `<span class="mu">${lfIc('aide', 13)} Ce jour est à venir : un congé ou une absence se notent d'avance ; la journée se valide le soir venu.</span>`
           : !attendus ? `<span class="mu">${lfIc('aide', 13)} Jour de repos pour toute l'équipe : rien à valider.</span>`
@@ -4264,7 +4278,7 @@
           <div class="pt-cpt-c"><table class="mini pt-cpt"><tbody>
             <tr><td>Heures sup de ${y}${topHs.length ? `, ${h(topHs[0][0])}` : ''}</td><td class="r">${topHs.length ? `${pct(topHs[0][1])} h` : '0'} <small>${plafond ? `plafond réglé : ${pct(plafond)} h par an${topHs.length && topHs[0][1] > plafond ? ' — dépassé' : ''}` : 'aucun plafond réglé (À VÉRIFIER\u2060 : le Code du travail)'}</small></td></tr>
             <tr><td>Retards du mois</td><td class="r">${nbRetards} <small>${st.retenirRetards ? 'retenus sur le salaire (ton réglage)' : 'aucun n\'est retenu sur le salaire (À VÉRIFIER\u2060 : ce qui peut l\'être)'}</small></td></tr>
-            <tr><td>Heures de nuit du mois</td><td class="r">${nuit.reglee ? `${pct(C.round3(nuit.minutes / 60))} h <small>de ${h(st.nuitDebut)} à ${h(st.nuitFin)}${Number(st.nuitMajoration) > 0 ? `, majorées de ${pct(st.nuitMajoration)} % sur le bulletin` : ', comptées, sans majoration réglée'}</small>` : `— <small>leur plage n'est pas réglée (Les horaires) ; elle et la majoration : À VÉRIFIER\u2060</small>`}</td></tr>
+            ${/* (1.390.464) Sans plage réglée, il n'y a rien à compter : la ligne ne portait qu'un tiret. */''}${nuit.reglee ? `<tr><td>Heures de nuit du mois</td><td class="r">${pct(C.round3(nuit.minutes / 60))} h <small>de ${h(st.nuitDebut)} à ${h(st.nuitFin)}${Number(st.nuitMajoration) > 0 ? `, majorées de ${pct(st.nuitMajoration)} % sur le bulletin` : ', comptées, sans majoration réglée'}</small></td></tr>` : ''}
           </tbody></table></div></section>`;
     }
     // (1.257.0) LA POINTEUSE (maquette O06 et E17). Le fichier de badges se lit chez toi (rien ne part ailleurs) ; ce qu'il
@@ -4903,10 +4917,17 @@
         if (sm) L.push(['', `${pl(sm, 'sortie posée', 'sorties posées')} à la main`, 'un oubli de badge', '']);
         return L;
       };
-      return `<section class="pa-carte" id="pt-exc"><div class="pa-carte-t"><b>Ce qui change en ${h(MONTHS_LONG[m - 1])}</b><span class="mu">seulement les écarts : le reste est présent, à ses horaires · ce que le bulletin en fera</span><button type="button" class="btn btn-sm" id="pt-vue-grille">${lfIc('grille', 14)} Vue grille</button></div>
-        <ul class="ptj-ex">${lignes.map(({ e, p }) => { const L = puces(e, p), q = C.equipeDe(st, e); return `<li class="clickable" data-pt-son="${h(e.id)}" tabindex="0" title="Son mois, jour par jour">${avPaie(e)}<span class="ptj-n"><b>${h(e.name)}</b><small>${h(q ? q.nom : (e.position || '—'))}</small></span>
-          <span class="ptj-chips">${L.length ? L.map(([tn, b, sm, i]) => `<span class="ptj-chip ${tn}"><b>${h(b)}</b><small>${h(sm)}</small>${i ? `<i>${h(i)}</i>` : ''}</span>`).join('') : '<span class="ptj-chip ghost"><b>présent, à ses horaires</b><small>rien ne change</small></span>'}</span>
-          <span class="ptj-payes">${(cp => `<b>${pct(cp.n)} ${cp.u}</b><small>${cp.u === 'h' ? 'payées' : 'payés'}</small>`)(comptePaye(e, y, m, p))}</span></li>`; }).join('')}</ul></section>`;
+      // (1.390.464) La carte promet « seulement les écarts » : ceux pour qui rien ne change tiennent sur une ligne, qui s'ouvre. Chacun
+      // avait la sienne, avec « rien ne change » : sept lignes pour en trouver deux.
+      const T = lignes.map(x => ({ ...x, L: puces(x.e, x.p), cp: comptePaye(x.e, y, m, x.p) })), bougent = T.filter(x => x.L.length), memes = T.filter(x => !x.L.length), n = memes.length;
+      const payes = cp => (cp.u === 'h' ? 'payées' : 'payés');
+      const liste = R => `<ul class="ptj-ex">${R.map(({ e, L, cp }) => { const q = C.equipeDe(st, e); return `<li class="clickable" data-pt-son="${h(e.id)}" tabindex="0" title="Son mois, jour par jour">${avPaie(e)}<span class="ptj-n"><b>${h(e.name)}</b><small>${h(q ? q.nom : (e.position || '—'))}</small></span>
+          <span class="ptj-chips">${L.map(([tn, b, sm, i]) => `<span class="ptj-chip ${tn}"><b>${h(b)}</b><small>${h(sm)}</small>${i ? `<i>${h(i)}</i>` : ''}</span>`).join('')}</span>
+          <span class="ptj-payes"><b>${pct(cp.n)} ${cp.u}</b><small>${payes(cp)}</small></span></li>`; }).join('')}</ul>`;
+      const noms = memes.map(x => x.e.name), pareils = n > 0 && memes.every(x => x.cp.n === memes[0].cp.n && x.cp.u === memes[0].cp.u);
+      const memesDit = `${n > 4 ? `${noms.slice(0, 3).join(', ')} et ${n - 3} autres` : noms.join(', ').replace(/, ([^,]*)$/, ' et $1')}${pareils ? ` · ${pct(memes[0].cp.n)} ${memes[0].cp.u} ${payes(memes[0].cp)}${n > 1 ? ' chacun' : ''}` : ''}`;
+      return `<section class="pa-carte" id="pt-exc"><div class="pa-carte-t"><b>Ce qui change en ${h(MONTHS_LONG[m - 1])}</b><span class="mu">${bougent.length ? 'seulement les écarts, et ce que le bulletin en fera' : 'rien pour l\'instant'}</span><button type="button" class="btn btn-sm" id="pt-vue-grille">${lfIc('grille', 14)} Vue grille</button></div>
+        ${bougent.length ? liste(bougent) : ''}${n ? `<details class="pa-replie ptj-memes" id="pt-memes"${s.ptMemes ? ' open' : ''}><summary><span class="ptj-n"><b>${pl(n, 'salarié')} présent${sPl(n)}, à ${n > 1 ? 'leurs' : 'ses'} horaires : rien ne change</b><small>${h(memesDit)}</small></span></summary>${liste(memes)}</details>` : ''}</section>`;
     }
     // (plateforme) 1.60.0 — le pointage du mois. Une case par salarié et par jour : un clic change le code (dans l'ordre
     // de la légende), une lettre le pose, les flèches passent d'une case à l'autre. Les jours payés et les absences se
@@ -4965,6 +4986,7 @@
       ptRedessin = () => drawPointage();
       if ($('#pt-vue-grille')) $('#pt-vue-grille').onclick = () => { s.ptGrille = true; drawPointage(); const c = $('#pt-grille .pt-c[data-pt]:not([disabled])'); if (c) c.focus(); };
       if ($('#pt-vue-ecarts')) $('#pt-vue-ecarts').onclick = () => { s.ptGrille = false; drawPointage(); };
+      if ($('#pt-memes')) $('#pt-memes').ontoggle = ev => { s.ptMemes = ev.target.open; };
       $$('#pt-exc [data-pt-son]').forEach(li => { const go = () => { s.ptSal = li.dataset.ptSon; allerVue('pt-salarie'); }; li.onclick = go; li.onkeydown = ev => { if (ev.key === 'Enter') go(); }; });
       $$('#pt-tel [data-pt-tel]').forEach(b2 => b2.onclick = () => { s.ptSal = b2.dataset.ptTel; allerVue('pt-salarie'); });
       if ($('#pv-carte-ouvrir')) $('#pv-carte-ouvrir').onclick = () => variablesFenetre(y, m, () => drawPointage());
@@ -5220,7 +5242,7 @@
       const vide = '<span class="muted">—</span>', jj = n => `${pct(n)} j`;
       const lig = ({ e, b }) => {
         const futur = e.hireDate && e.hireDate > auj, ss = b.byKind['sans-solde'] || 0;
-        return `<tr class="clickable ${b.remaining < 0 ? 'row-warn' : ''}" data-eid="${h(e.id)}" tabindex="0"><td class="pa-cl">${avPaie(e)}<span><b>${h(e.name)}</b></span></td>
+        return `<tr class="clickable ${b.remaining < 0 ? 'row-warn' : ''}" data-eid="${h(e.id)}" tabindex="0"><td class="pa-cl">${avPaie(e)}<span><b>${h(e.name)}</b>${/* (1.390.464) Au téléphone, le solde se lit à droite du nom ; ce qui l'explique, dessous. */''}<small class="cg-tel">${h([`acquis ${jj(b.acquired)}`, `pris ${jj(b.taken)}`, ss ? `${jj(ss)} sans solde` : '', b.byKind.maladie ? `${jj(b.byKind.maladie)} de maladie` : ''].filter(Boolean).join(' · '))}</small></span></td>
           <td class="r nw">${b.acquired ? `<b>${jj(b.acquired)}</b>` : vide}${b.carry ? `<small>dont ${jj(b.carry)} reporté${sPl(b.carry)}</small>` : ''}</td>
           <td class="r nw">${b.taken ? `<b>${jj(b.taken)}</b>` : vide}${b.byKind.maladie ? `<small>+ ${jj(b.byKind.maladie)} de maladie</small>` : ''}</td>
           <td class="r nw">${futur ? `<b>dès ${h(MONTHS_LONG[Number(e.hireDate.slice(5, 7)) - 1])}</b>` : `<b class="${b.remaining < 0 ? 'warn-text' : ''}">${jj(b.remaining)}</b>${b.remaining < 0 ? '<small>pris en avance</small>' : ''}`}</td>
@@ -5254,31 +5276,36 @@
     }
     function drawLeaves() {
       const y = Number(s.year);
-      const all = C.leavesOf(data, '', y);
+      // (1.390.464) Avec celles qu'on a notées au pointage : « Aucun congé ni absence enregistré cette année » se lisait sous un solde qui en
+      // comptait trois.
+      const all = C.leavesOf(data, '', y).concat(C.absencesNotees(data, y).map(l => ({ ...l, notee: true }))).sort((a, b) => (b.from || '').localeCompare(a.from || ''));
+      const absPage = paginate(all, s.absences);
       const emps = C.activeEmployees(data);
       const cptPage = paginate(emps.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr')), s.compteurs);
       const mc = Number(s.moisCal || (String(y) === C.today().slice(0, 4) ? Number(C.today().slice(5, 7)) : 1));
       $('#p-body').innerHTML = `${congesDemandes()}${congesCalendrier(y, mc)}
         ${congesCompteurs(y, emps, cptPage)}${absencesRegles()}
-        <div class="panel"><h2>Congés et absences de ${h(s.year)}</h2>
-          ${/* 10.12.0 — « 0 enregistrement » au-dessus d'un état vide qui dit déjà qu'il n'y a rien : un
-               compte n'a rien à faire au-dessus du vide (7.0.0). */''}
-          ${all.length ? `<div class="filters"><span class="small muted">${pl(all.length, 'enregistrement')}</span></div>` : ''}
-          ${all.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
+        ${/* 10.12.0 — « 0 enregistrement » au-dessus d'un état vide qui dit déjà qu'il n'y a rien : un
+             compte n'a rien à faire au-dessus du vide (7.0.0). */''}
+        <section class="pa-carte" id="cg-annee"><div class="pa-carte-t"><b>Congés et absences de ${h(s.year)}</b>${all.length ? `<span class="mu">${pl(all.length, 'ligne')}, les plus récentes d'abord</span>` : ''}</div>
+          ${all.length ? `<div class="scroll-x"><table class="list compact pa-liste"><thead><tr>
             <th>Salarié</th><th>Nature</th><th>Du</th><th>Au</th><th class="r">Jours</th><th>Effet</th><th>Motif</th></tr></thead><tbody>
             ${/* 10.12.0 — la seule liste de la Paie dont la ligne ne s'ouvrait pas au clic : il fallait
                  viser un « Modifier » au bout de la ligne. Une absence s'ouvre comme une facture. */''}
-            ${all.map(l => { const e = employeeById(l.employeeId) || {};
-              return `<tr class="clickable" data-lv="${h(l.id)}" title="Modifier cette absence"><td><strong>${h(e.name || '')}</strong></td><td>${h(l.kindLabel)}</td>
+            ${absPage.rows.map(l => { const e = employeeById(l.employeeId) || {};
+              return `<tr class="clickable" ${l.notee ? `data-note="${h(l.employeeId)}|${h(l.from)}" title="Notée au pointage : elle se change sur son mois, jour par jour"` : `data-lv="${h(l.id)}" title="Modifier cette absence"`} tabindex="0"><td><strong>${h(e.name || '')}</strong><small class="cg-tel">${h(`${l.kindLabel}, ${l.from === l.to ? `le ${C.fmtDate(l.from)}` : `du ${C.fmtDate(l.from)} au ${C.fmtDate(l.to)}`}`)}</small></td><td>${h(l.kindLabel)}</td>
                 <td class="nw">${C.fmtDate(l.from)}</td><td class="nw">${C.fmtDate(l.to)}</td>
                 <td class="r nw">${pct(l.days)}</td>
                 <td>${l.statut === 'demande' ? '<span class="statut attire">demandée</span>' : l.statut === 'refuse' ? `<span class="statut">refusée${l.reponduLe ? ` le ${C.fmtDate(l.reponduLe)}` : ''}</span>${l.raisonRefus ? `<small class="muted"> ${h(l.raisonRefus)}</small>` : ''}` : l.paid ? '<span class="ok-text">payée</span>' : effetNonPayee(l)}</td>
-                <td>${h(l.note || '')}</td></tr>`;
+                <td>${l.notee ? '<span class="muted">notée au pointage</span>' : h(l.note || '')}</td></tr>`;
             }).join('')}
-          </tbody></table></div>`
-            : '<div class="empty">Aucun congé ni absence enregistré cette année. Une absence non payée se retire toute seule du bulletin du mois concerné.</div>'}
-        </div>`;
-      $$('#p-body [data-lv]').forEach(b => b.onclick = () => leaveForm(data.leaves.find(x => x.id === b.dataset.lv), null, () => draw()));
+          </tbody></table></div>${pagerBar(absPage.pg, { noun: 'ligne' })}`
+            : '<div class="empty">Aucun congé ni absence cette année. Une absence non payée se retire toute seule du bulletin du mois concerné.</div>'}
+        </section>`;
+      const ouvrirLigne = (sel, ouvrir) => $$(`#cg-annee ${sel}`).forEach(b => { b.onclick = () => ouvrir(b); b.onkeydown = ev => { if (ev.key === 'Enter') ouvrir(b); }; });
+      ouvrirLigne('[data-lv]', b => leaveForm(data.leaves.find(x => x.id === b.dataset.lv), null, () => draw()));
+      ouvrirLigne('[data-note]', b => { const [id, iso] = b.dataset.note.split('|'); s.year = iso.slice(0, 4); s.month = String(Number(iso.slice(5, 7))); s.moisTouche = true; s.ptSal = id; allerVue('pt-salarie'); });
+      if (all.length) bindPager($('#cg-annee'), s.absences, () => drawLeaves(), '#cg-annee');
       $$('#p-body tr[data-eid]').forEach(tr => tr.onclick = e2 => { if (e2.target.closest('button')) return; navigate('#/salarie/' + tr.dataset.eid); });
       if ($('#p-compteurs')) bindPager($('#p-compteurs'), s.compteurs, () => drawLeaves(), '#p-compteurs');
       lierConges(() => draw());
@@ -6028,7 +6055,7 @@
       const dem = (data.leaves || []).filter(l => l.statut === 'demande').length, bp = $('#p-tabs [data-af="pointage"]');
       // (1.267.0, morceau C) « Aujourd'hui » compte les demandes et « À ne pas oublier » (la maquette) ; « Le mois », ce qui
       // retient les bulletins du mois choisi (la même liste que l'étape « Pointer »).
-      const rap = rappelsDuJour().length, nAuj = dem + rap;
+      const rap = lignesARappeler(rappelsDuJour()).length, nAuj = dem + rap;
       if (bp) { bp.hidden = !nAuj; bp.textContent = nAuj ? String(nAuj) : ''; bp.title = nAuj ? [dem ? `${pl(dem, 'demande')} de congé à répondre` : '', rap ? `${pl(rap, 'chose')} à ne pas oublier` : ''].filter(Boolean).join(' · ') : ''; }
       const nMo = C.missingPayslips(data, Number(s.year), Number(s.month)).length ? bloquantsDe(Number(s.year), Number(s.month)).length : 0, bmo = $('#p-tabs [data-af="bulletins"]');
       if (bmo) { bmo.hidden = !nMo; bmo.textContent = nMo ? String(nMo) : ''; bmo.title = nMo ? `${pl(nMo, 'chose')} à régler avant les bulletins` : ''; }
