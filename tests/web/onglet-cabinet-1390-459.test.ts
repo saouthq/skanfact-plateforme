@@ -255,3 +255,24 @@ it.each([390, 320])('au téléphone (%i de large), un mois par bloc, rien ne dé
   expect(erreurs).toEqual([]);
   await cx.close();
 }, 180_000);
+
+it('(1.390.472) un cabinet appris pendant qu\'une fenêtre est ouverte : l\'onglet le dit quand même', async () => {
+  const e = await monterDossier(a, 'lente', TROIS);
+  // La réponse qui dit qu'un cabinet tient le dossier est retenue : une connexion lente.
+  let lacher = () => undefined as void;
+  const retenue = new Promise<void>((ok) => { lacher = ok; });
+  const { p, erreurs, cx } = await e.ouvrir({ avant: (q) => q.route('**/messages/attente*', async (r) => { await retenue; await r.continue().catch(() => undefined); }) });
+  await p.locator('#c-tabs').waitFor({ timeout: 20_000 });
+  await ouvrirOnglet(p, 'ecritures');
+  await p.locator('#ecr-od').click();
+  await p.locator('#modal-root .modal').waitFor();
+  const lue = p.waitForResponse((r) => r.url().includes('/messages/attente'));
+  lacher(); await lue;
+  await p.waitForTimeout(300);
+  await p.keyboard.press('Escape');
+  await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
+  await p.locator('#c-tabs [data-tab="cabinet"]').click();
+  await expect.poll(() => texte(p, '#c-phrase'), { timeout: 15_000 }).toBe('Ce que ton cabinet a fait, et ce qu\'il attend de toi');
+  expect(erreurs).toEqual([]);
+  await cx.close();
+}, 120_000);

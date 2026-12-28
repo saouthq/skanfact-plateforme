@@ -1,0 +1,129 @@
+/* « Garanties » (1.390.472 ; docs/garanties.md), chargée avec son écran (garanties.js). La liste est celle des Clients (liste.css) : ici, ce qu'un
+   appareil garanti a en plus, sa fin, sa proposition, et la recherche qui répond quand un client appelle. */
+.lf.mg.gt { gap: 14px; }
+.gt-tout, .gt-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#gt-dit b { color: var(--sb-encre); font-weight: 600; }
+#gt .gt-dire { font-size: 13px; color: var(--sb-gris); }
+#gt .filtres .gt-cherche { flex: 1 1 340px; max-width: 440px; }
+#gt .gt-horizon { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sb-gris); white-space: nowrap; }
+#gt .gt-horizon select { width: auto; }
+
+/* ---------- une ligne par client ---------- */
+.lf table.gt-table > tbody > tr > td { padding-block: 10px; }
+/* Un corps de tableau par ligne (le client et ses appareils) : le trait passe entre deux lignes. */
+@media (min-width: 1100px) { .lf.mg.gt table.gt-table > tbody:has(+ tbody) > tr:last-child > td { border-bottom: 1px solid var(--sb-trait); } }
+.lf table.gt-table th.gt-quoi { width: 32%; }
+.lf table.gt-table th.gt-fin { width: 176px; }
+.lf table.gt-table th.gt-ou { width: 190px; }
+.lf table.gt-table th.gt-gestes { width: 226px; }
+.lf table.gt-table :is(td, .gt-f) small { display: block; }
+.lf table.gt-table :is(td.gt-fin, td.gt-ou) > b { font-weight: 600; }
+.lf table.gt-table td b.mu { font-weight: 500; color: var(--sb-gris); }
+.lf table.gt-table td b.ambre { color: var(--sb-ambre-texte); }
+.lf table.gt-table td b.vert { color: var(--sb-vert-texte, var(--success)); }
+.gt-inconnu { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; border: 1px dashed var(--sb-trait-fort); color: var(--sb-gris-2); }
+.lf table.gt-table .gt-plus { display: block; max-width: 100%; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.lf table.gt-table .gt-plus b { font-weight: 550; }
+.lf table.gt-table .gt-plus svg { vertical-align: -2px; margin-inline-start: 5px; color: var(--sb-gris-2); transition: transform .15s ease; }
+.lf table.gt-table tr.ouvert .gt-plus svg { transform: rotate(180deg); }
+.lf table.gt-table tr.ouvert > td { border-bottom-color: transparent; }
+.gt-g { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.lf table.gt-table .gt-g > .btn { margin: 0; }
+/* Le client qui manque à un appareil a la place du bouton qu'il donnerait : en pointillé, on voit que c'est à compléter. */
+#gt .gt-g .gt-manque { border: 1px dashed var(--sb-trait-fort); background: none; box-shadow: none; color: var(--sb-gris); font-weight: 500; }
+#gt .gt-g .gt-manque:hover { color: var(--sb-encre); border-color: var(--sb-gris-2); }
+
+/* ---------- ses appareils, sous sa ligne ---------- */
+.lf table.gt-table tr.gt-detail > td { padding: 0 14px 12px 54px; }
+.gt-d { border: 1px solid var(--sb-trait); border-radius: 12px; background: var(--sb-papier-2); overflow: hidden; }
+.gt-f { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 4px 14px; align-items: center; padding: 9px 8px 9px 14px; font-size: 13px; }
+.gt-f + .gt-f { border-top: 1px solid var(--sb-trait); }
+.gt-f b { font-weight: 600; }
+.gt-f .badge { white-space: normal; }
+.gt-fg { text-align: end; min-width: 34px; }
+.lf table.gt-table :is(.gt-fg, td.gt-point) > .btn { margin: 0; }
+
+/* ---------- ce que la recherche trouve ---------- */
+.lf table.gt-trouves th.gt-chez { width: 24%; }
+.lf table.gt-trouves th.gt-livre { width: 170px; }
+.lf table.gt-trouves th.gt-etat { width: 280px; }
+.lf table.gt-trouves th.gt-point { width: 104px; }
+.lf table.gt-trouves td.gt-qui b { font-weight: 600; }
+.lf table.gt-trouves td .badge { white-space: normal; }
+.lf table.gt-trouves td.gt-point { text-align: end; }
+
+/* ---------- l'état du parc, pour le comptable ---------- */
+#gt .gt-compta { display: flex; gap: 18px 24px; align-items: center; justify-content: space-between; padding: 14px 18px; }
+#gt .gt-compta h2 { margin: 0 0 4px; font-size: 14.5px; }
+#gt .gt-compta p { margin: 0; max-width: 84ch; }
+#gt .gt-compta p + p { margin-top: 4px; }
+#gt .gt-envoi { flex: none; display: grid; gap: 10px; justify-items: stretch; min-width: 210px; }
+#gt .gt-envoi label { display: grid; gap: 4px; }
+#gar-comptable:empty { display: none; }
+
+/* À la tablette (761 à 1 099 px), une ligne reste une ligne : la fin et les gestes prennent leur place, le client et ses appareils se partagent le reste.
+   Ce que la recherche trouve met la livraison sous le client. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .lf table.gt-table, .lf table.gt-table > :is(thead, tbody) { display: block; }
+  .lf table.gt-table > * > tr { border-bottom: 1px solid var(--sb-trait); }
+  .lf table.gt-table > tbody > tr.ouvert, .lf table.gt-table > :last-child > tr:last-child { border-bottom: 0; }
+  .lf table.gt-table > * > tr:not(.gt-detail) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 132px 206px; align-items: center; padding-inline: 8px; }
+  .lf table.gt-table.gt-sous > * > tr:not(.gt-detail) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 132px 124px; }
+  .lf table.gt-table.gt-proposees > * > tr:not(.gt-detail) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 132px 126px 134px; }
+  .lf table.gt-table.gt-trouves > * > tr { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr) 92px; }
+  .lf.mg.gt table.gt-table > * > tr > :is(th, td):nth-child(n) { width: auto !important; min-width: 0; border: 0; background: none; padding: 10px 6px; }
+  .lf table.gt-table > tbody > tr.gt-detail, .lf.mg.gt table.gt-table > tbody > tr.gt-detail > td:nth-child(n) { display: block; }
+  .lf.mg.gt table.gt-table > tbody > tr.gt-detail > td:nth-child(n) { padding: 0 14px 12px; }
+  .gt-f { grid-template-columns: minmax(0, 1.15fr) minmax(0, .8fr) minmax(0, 1.4fr) auto; }
+  .lf.mg.gt table.gt-trouves > * > tr > .gt-chez { grid-area: 1 / 2; }
+  .lf.mg.gt table.gt-trouves > thead > tr > .gt-livre { display: none; }
+  .lf.mg.gt table.gt-trouves > tbody > tr > :is(.gt-qui, .gt-etat, .gt-point) { grid-row: 1 / span 2; }
+  .lf.mg.gt table.gt-trouves > * > tr > .gt-etat { grid-column: 3; }
+  .lf.mg.gt table.gt-trouves > * > tr > .gt-point { grid-column: 4; }
+  .lf.mg.gt table.gt-trouves > tbody > tr > .gt-chez:nth-child(n) { padding-bottom: 0; align-self: end; }
+  .lf.mg.gt table.gt-trouves > tbody > tr > .gt-livre:nth-child(n) { grid-area: 2 / 2; padding-top: 0; align-self: start; font-size: 13px; }
+  .lf.mg.gt table.gt-trouves > tbody > tr > .gt-livre:has(> .mu:only-child) { display: none; }
+  .lf.mg.gt table.gt-trouves > tbody > tr:has(> .gt-livre > .mu:only-child) > .gt-chez:nth-child(n) { grid-row: 1 / span 2; align-self: center; padding-bottom: 10px; }
+  #gt .gt-compta { align-items: end; }
+}
+@media (max-width: 760px) {
+  .lf.mg.gt { gap: 12px; }
+  #gt .filtres { flex-wrap: wrap; }
+  #gt .filtres .gt-cherche { flex: 1 1 100%; max-width: none; }
+  #gt .gt-dire { order: 3; }
+  .lf .lf-tab:has(> table.gt-table) { overflow: hidden; }
+  .lf table.gt-table, .lf table.gt-table > tbody { display: block; width: 100%; }
+  .lf table.gt-table > thead { display: none; }
+  .lf table.gt-table > tbody > tr:not(.gt-detail) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 13px 12px; }
+  .lf table.gt-table > tbody + tbody { border-top: 1px solid var(--sb-trait); }
+  .lf.mg.gt table.gt-table > tbody > tr > td:nth-child(n) { display: block; position: static; width: auto; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; text-align: start; }
+  .lf.mg.gt table.gt-table > tbody > tr > td.gt-qui { grid-area: 1 / 1; }
+  .lf.mg.gt table.gt-table:not(.gt-trouves) > tbody > tr > td.gt-fin { grid-area: 1 / 2; text-align: end; }
+  .lf.mg.gt table.gt-table > tbody > tr > :is(td.gt-quoi, td.gt-ou, td.gt-gestes) { grid-column: 1 / -1; }
+  .lf.mg.gt table.gt-table > tbody > tr > :is(td.gt-quoi, td.gt-ou) { padding-inline-start: 42px; font-size: 13px; }
+  .lf table.gt-table td.gt-ou > small { display: inline; }
+  .lf table.gt-table td.gt-ou > small::before { content: " · "; }
+  /* Sous le doigt, le bouton qui déplie répond sur la hauteur de la ligne, sans rien pousser. */
+  .lf table.gt-table .gt-plus { position: relative; padding-block: 6px; margin-block: -6px; width: 100%; }
+  .lf.mg.gt table.gt-table > tbody > tr > td.gt-gestes { margin-top: 8px; }
+  .gt-g { justify-content: flex-start; }
+  .gt-g > .btn:not(.ico) { flex: 1 1 0; min-width: 0; min-height: 44px; justify-content: center; }
+  .gt-g > .btn.ico { flex: 0 0 44px; width: 44px; height: 44px; }
+  /* Un « ⋯ » seul n'a pas une ligne à lui : il se pose au bout des appareils. */
+  .lf.mg.gt table.gt-table > tbody > tr:has(> td.gt-gestes .ico:only-child) > td.gt-quoi { grid-area: 2 / 1; }
+  .lf.mg.gt table.gt-table > tbody > tr > td.gt-gestes:has(.ico:only-child) { grid-area: 2 / 2; margin: 0; justify-self: end; align-self: center; }
+  .lf.mg.gt table.gt-table > tbody > tr.gt-detail > td { padding: 0 12px 13px; }
+  .lf table.gt-table > tbody > tr.gt-detail, .lf.mg.gt table.gt-table > tbody > tr.gt-detail > td { display: block; }
+  .gt-f { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 6px 11px 12px; }
+  .gt-f > .gt-fg > .btn:not(.ico), .lf table.gt-trouves td.gt-point > .btn:not(.ico) { min-height: 40px; }
+  .gt-f > span:not(.gt-fg) { grid-column: 1; }
+  .gt-f > .gt-fg { grid-area: 1 / 2 / span 2 / auto; }
+  .gt-f > span:nth-child(2) small { display: inline; }
+  .lf.mg.gt table.gt-trouves > tbody > tr > td.gt-point { grid-area: 1 / 2; }
+  .lf.mg.gt table.gt-trouves > tbody > tr > :is(td.gt-chez, td.gt-livre, td.gt-etat) { grid-column: 1 / -1; font-size: 13px; }
+  .lf.mg.gt table.gt-trouves > tbody > tr > :is(td.gt-chez, td.gt-livre):has(> .mu:only-child) { display: none; }
+  .lf table.gt-trouves td.gt-livre small { display: inline; }
+  #gt .gt-compta { display: grid; }
+  #gt .gt-envoi { min-width: 0; }
+  #gt .gt-envoi .btn { min-height: 44px; }
+}

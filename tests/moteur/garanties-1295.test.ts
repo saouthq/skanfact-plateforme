@@ -59,5 +59,23 @@ describe('garanties 1.295.0', () => {
     const x = C.serialList(base(), {}, T).find((s: Obj) => s.id === 's4');
     expect(C.ligneDeMaintenance(x)).toEqual({ label: 'Maintenance : Climatiseur split 12000 BTU',
       description: 'N° de série CL-24-0144 · à partir du 15/12/2026, à la fin de la garantie du constructeur.' });
+    // (1.390.472) Déjà finie : la maintenance ne commence pas dans le passé, la ligne dit depuis quand l'appareil n'est plus garanti.
+    const fini = C.serialList(base(), {}, '2027-01-10').find((s: Obj) => s.id === 's4');
+    expect(C.ligneDeMaintenance(fini).description).toBe('N° de série CL-24-0144 · garantie du constructeur finie depuis le 14/12/2026.');
+  });
+
+  it('le parc livré, rangé en listes : chaque appareil dans la sienne, une proposition par pièce, celle qui attend un geste d\'abord', () => {
+    // Le 25/11 : les trois du 19/11 et l'onduleur sans client du 24/11 sont finis. Un appareil d'occasion est parti sans garantie ; un autre n'est que
+    // réservé, sur une facture encore en brouillon ; un dernier attend en stock.
+    const jour = '2026-11-25', d = base([
+      contrat('k1', ['s1', 's2'], { status: 'envoyé', number: 'CTR-1', date: '2026-11-10' }), contrat('k2', ['s7'], { status: 'signé', number: 'CTR-2', date: '2026-10-02', clientId: 'trab' }),
+      contrat('k3', ['s5'], { date: '2026-11-20', clientId: 'pins' }), { ...contrat('br', [], { clientId: 'pins', date: jour, lines: [{ label: 'Climatiseur split 12000 BTU', qty: 1, unitPrice: 1450.5, itemId: 'clim' }] }), type: 'facture' }]);
+    d.serials.push(ser('occ', 'ond', 'OCC-1', 'pins', '2026-09-01', 0), { ...ser('res', 'clim', 'CL-26-0640', 'pins', jour, 24), outDocId: 'br' }, ser('stock', 'clim', 'CL-26-0611', '', '', 24));
+    const p = C.parcDesGaranties(d, 60, jour), ids = (l: Obj[]) => l.map((x) => x.id);
+    expect(p.propositions.map((x: Obj) => [x.doc.id, ids(x.items)])).toEqual([['k3', ['s5']], ['k1', ['s1', 's2']], ['k2', ['s7']]]);
+    expect([ids(p.aProposer), ids(p.finies), ids(p.sans)]).toEqual([['s4'], ['s3', 's8'], ['occ']]);
+    // Sous garantie : proposés ou non, dans l'ordre où elles finissent. Ni le réservé ni le stock ne sont chez un client.
+    expect(ids(p.sous)).toEqual(['s5', 's4', 's7']);
+    expect(ids(p.livres).sort()).toEqual(['occ', 's1', 's2', 's3', 's4', 's5', 's7', 's8']);
   });
 });

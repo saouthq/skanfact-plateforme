@@ -1924,9 +1924,6 @@
       else if (!$('#modal-root .modal')) dessiner();
     });
   };
-  // (1.295.0) La fenêtre part sur 60 jours : celle de la ligne « garanties » de l'accueil, qui y mène ; les deux disent le
-  // même chiffre (6.8.1). Chaque liste nommée se pagine.
-  const garState = { days: 60, q: '', pages: { ap: { page: 1 }, pr: { page: 1 }, ex: { page: 1 }, q: { page: 1 } } };
   // Proposer un contrat de maintenance (ou un devis) pour un ou plusieurs appareils d'un client : la pièce naît avec une
   // ligne par appareil et garde leurs numéros (`garanties`), pour que la page et l'accueil ne la redemandent plus.
   function proposerMaintenance(clientId, serials, type) {
@@ -1939,7 +1936,7 @@
     if (g.items.length === 1) return proposerMaintenance(g.clientId, g.items, 'contrat');
     modal(`<h2>Proposer la maintenance à ${h(g.clientName)}</h2>
       <p class="small muted">Une seule pièce pour ses appareils : une ligne par appareil, avec son numéro et le jour où la maintenance prend le relais de la garantie. Les prix se donnent sur la pièce.</p>
-      <div class="gar-choix">${g.items.map(x => `<label class="check"><input type="checkbox" data-gar="${h(x.id)}" checked> <span><b>${h(x.itemLabel)}</b> n° ${h(x.serial)} <span class="muted">· garantie jusqu'au ${C.fmtDate(x.warrantyEndDate)}</span></span></label>`).join('')}</div>
+      <div class="gar-choix">${g.items.map(x => `<label class="check"><input type="checkbox" data-gar="${h(x.id)}" checked> <span><b>${h(x.itemLabel)}</b> n° ${h(x.serial)} <span class="muted">· ${x.expired ? 'garantie finie le' : 'garantie jusqu\'au'} ${C.fmtDate(x.warrantyEndDate)}</span></span></label>`).join('')}</div>
       <div class="choix-t" role="radiogroup" aria-label="La pièce"><button type="button" data-gar-type="contrat" class="on" aria-pressed="true">Contrat de maintenance</button><button type="button" data-gar-type="devis" aria-pressed="false">Devis</button></div>
       <p class="small muted" id="gar-type-aide">Un contrat se fait signer, puis se facture chaque mois depuis sa page.</p>
       <p class="small warn-text" id="gar-refus" role="alert"></p>
@@ -1963,191 +1960,21 @@
     : !x.warrantyEndDate ? '<span class="badge">Sans garantie</span>'
     : x.expired ? `<span class="badge">Hors garantie depuis le ${C.fmtDate(x.warrantyEndDate)}</span>`
     : `<span class="badge ${x.warrantyDays <= 30 ? 'b-due' : 'b-paid'}">Garantie jusqu'au ${C.fmtDate(x.warrantyEndDate)}</span>`;
-  const pieceDeProposition = d => d ? `<a href="#/doc/${h(d.id)}">${h(d.number || (d.type === 'devis' ? 'Devis en brouillon' : 'Contrat en brouillon'))}</a> <span class="badge ${['signé', 'accepté'].includes(d.status) ? 'b-paid' : ['refusé', 'terminé'].includes(d.status) ? '' : 'b-due'}">${h(d.status)}</span><small class="mu"> ${d.type === 'devis' ? 'devis' : 'contrat'} du ${C.fmtDate(d.date)}</small>` : '';
-  // (1.322.0) Le parc sous garantie pour le comptable : à la clôture, il juge s'il faut une provision pour les réparations que
-  // l'entreprise fera gratuitement sur ce qu'elle a déjà vendu. Elle lui envoie l'état à une date (le 31 décembre passé s'il
-  // y avait des appareils garantis, sinon aujourd'hui ; la date se change) ; renvoyé pour la même date, il remplace le premier.
-  const garComptable = { date: '' };
-  const signatureGaranties = e => JSON.stringify([Number(e.nombre) || 0, Number(e.ht) || 0,
-    (e.articles || []).map(a => [a.libelle, Number(a.nombre) || 0, Number(a.ht) || 0, a.fin]), Number((e.annee || {}).nombre) || 0, Number((e.annee || {}).ht) || 0]);
-  function dateGarantiesParDefaut() {
-    const finAn = `${Number(C.today().slice(0, 4)) - 1}-12-31`;
-    return C.etatDesGaranties(data, finAn, company()).nombre ? finAn : C.today();
-  }
-  function carteGarantiesPourLeComptable() {
-    if (!garComptable.date) garComptable.date = dateGarantiesParDefaut();
-    const e = C.etatDesGaranties(data, garComptable.date, company()), cur = company().currency;
-    const deja = (data.etatsGaranties || []).find(x => x.date === e.date) || null;
-    const pareil = !!deja && signatureGaranties(deja) === signatureGaranties(e);
-    const longue = e.articles.reduce((m, a) => (a.fin > m ? a.fin : m), '');
-    const resume = e.nombre ? `${pl(e.nombre, 'appareil')} sous garantie chez ${pl(e.clients, 'client')}, vendus <b class="nw">${C.money(e.ht, cur)}</b> HT ; la plus longue garantie court jusqu'au ${C.fmtDate(longue)}.`
-      : 'Aucun appareil livré n\'est sous garantie à cette date : il n\'y a rien à envoyer.';
-    const an = e.annee.nombre ? ` Vendus avec une garantie en ${e.date.slice(0, 4)} : ${pl(e.annee.nombre, 'appareil')}, ${C.money(e.annee.ht, cur)} HT.` : '';
-    const le = deja ? C.fmtDate(C.jourDeLInstant(deja.envoyeLe)) : '';
-    const envoi = !deja ? '' : pareil ? `<p class="small ligne-ok" id="gc-deja"><span aria-hidden="true">✓</span> Envoyé le ${le} : c'est l'état d'aujourd'hui.</p>`
-      : `<p class="small warn-text" id="gc-deja">Envoyé le ${le} : depuis, un appareil livré ou rendu, ou une garantie, l'a changé. Renvoie-le pour que ton comptable ait le bon.</p>`;
-    return `<div class="cf-carte" id="gc-carte"><h2>Le parc sous garantie pour ton comptable ${info('gar.etatComptable')}</h2>
-      <p class="small muted">À la clôture, ton comptable juge s'il faut une provision pour les réparations que tu feras gratuitement sous garantie. Envoie-lui ce qui est encore garanti à cette date : par article, combien d'appareils et ce qu'ils ont été vendus (ni tes clients ni les numéros).</p>
-      <div class="filters"><label class="small">${lbl('Au', 'gar.etatDate')} ${dateFieldHtml('', 'garDate', garComptable.date, {})}</label></div>
-      <p class="small" id="gc-resume">${resume}${an}</p>
-      ${envoi}
-      <div class="inline"><button class="btn btn-sm" id="gc-envoyer" ${e.nombre && !pareil ? '' : 'disabled'}
-        title="${!e.nombre ? 'Rien sous garantie à cette date.' : pareil ? 'Ton comptable a déjà cet état.' : ''}">${deja && !pareil ? 'Renvoyer' : 'Envoyer'} l'état du ${C.fmtDate(e.date)}</button></div></div>`;
-  }
-  function envoyerEtatDesGaranties() {
-    const e = C.etatDesGaranties(data, garComptable.date, company());
-    if (!e.nombre) return null;
-    data.etatsGaranties = (data.etatsGaranties || []).filter(x => x.date !== e.date)
-      .concat([{ id: 'eg-' + e.date, date: e.date, envoyeLe: new Date().toISOString(), nombre: e.nombre, clients: e.clients, ht: e.ht, articles: e.articles, annee: e.annee }]);
-    save(true);
-    return e;
-  }
-  function brancherGarantiesPourLeComptable(redessiner) {
-    const champ = $('#gar-comptable input[name=garDate]');
-    if (champ) champ.onchange = () => { garComptable.date = champ.value || C.today(); redessiner(); };
-    const b = $('#gc-envoyer');
-    if (b) b.onclick = () => {
-      if (licenceBlock('Envoyer l\'état du parc sous garantie', 'stock')) return;
-      const e = envoyerEtatDesGaranties();
-      if (!e) return;
-      redessiner();
-      const cur = company().currency;
-      toastUndo(`Le parc sous garantie au ${C.fmtDate(e.date)} est chez ton comptable : ${pl(e.nombre, 'appareil')}, vendus ${C.money(e.ht, cur)} HT. Il juge s'il faut une provision.`,
-        () => ecrireAuComptable(`Bonjour, l'état de mon parc sous garantie au ${C.fmtDate(e.date)} est envoyé : ${pl(e.nombre, 'appareil')}, vendus ${C.money(e.ht, cur)} HT. Peux-tu en tenir compte à la clôture ?`), 'Le dire à mon comptable');
-    };
-  }
-  routes.garanties = () => {
-    const tete = actions => `<div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<a href="#/stock">Stock</a>${ICONE_CHEVRON}<span>Garanties</span></div><h1>Garanties ${info('ser.ending')}</h1><p class="sous">Ce que tes clients ont chez eux, jusqu'à quand c'est garanti, et le bon moment pour leur proposer un contrat de maintenance</p></div><div class="actions">${actions || ''}</div></div>`;
-    // 10.12.0 — une entreprise qui ne suit AUCUN article par numéro de série lisait « aucune
-    // garantie ne se termine dans les 90 prochains jours », sous un sélecteur de durée : une
-    // phrase rassurante sur un univers vide (7.0.0). La page dit à quoi elle sert et donne le geste
-    // qui la remplit — la fiche d'un article, arrivée déjà suivie par numéro.
-    if (!C.serializedItems(data).length) {
-      $('#view').innerHTML = `${tete()}<div class="lf mg ca gar">
-        ${etatVide('Aucun article suivi par numéro de série', [
-          'Cette page annonce les garanties qui se terminent chez tes clients : c\'est le moment naturel de proposer un contrat de maintenance. Elle se remplit à partir des numéros de série enregistrés à la vente.',
-          'Un article se suit par numéro quand on veut savoir <b>quel appareil</b> est chez <b>quel client</b> : un ordinateur, une machine, un climatiseur. Les fournitures vendues au mètre ou au kilo ne se suivent pas ainsi.'
-        ], data.catalog.length
-          ? [['g-choisir', 'Choisir un article à suivre…', true], ['g-suivre', '+ Nouvel article suivi']]
-          : [['g-suivre', '+ Nouvel article suivi', true]])}</div>`;
-      // Les mêmes gestes que « Numéros de série » dans le Stock : une prestation du catalogue qu'on
-      // se met à suivre, ou une fiche neuve suivie en stock ET par numéro (un numéro de série suppose
-      // une quantité), avec le garde-fou de création du formulaire.
-      if ($('#g-choisir')) $('#g-choisir').onclick = () => choisirArticleASuivre(() => render());
-      $('#g-suivre').onclick = () => catalogForm(articleNeuf({ tracked: true, serialized: true }), it => { if (it) render(); }, { creation: true, titre: 'Nouvel article suivi par numéro' });
-      return;
-    }
-    const s = garState;
-    const peutProposer = !enLecture('documents');
-    const draw = () => {
-      const ix = C.propositionsDeGarantie(data);
-      const tous = C.serialList(data);
-      const vendus = tous.filter(x => x.status === 'vendu');
-      const aProposer = C.garantiesAProposer(data, s.days, undefined, ix);
-      const groupes = C.garantiesParClient(aProposer);
-      const proposees = vendus.filter(x => ix.has(x.id)).sort((a, b) => (a.warrantyEndDate || '9').localeCompare(b.warrantyEndDate || '9'));
-      const expirees = vendus.filter(x => x.expired && !ix.has(x.id)).sort((a, b) => b.warrantyEndDate.localeCompare(a.warrantyEndDate));
-      const sous = vendus.filter(x => x.underWarranty);
-      const nClients = new Set(sous.map(x => x.clientId).filter(Boolean)).size;
-      // Les pièces, pas les appareils : un contrat pour trois climatiseurs est UNE proposition qui attend sa réponse.
-      const pieces = [...new Set(proposees.map(x => ix.get(x.id)))];
-      const nSignees = pieces.filter(d => ['signé', 'accepté'].includes(d.status)).length;
-      const nRefusees = pieces.filter(d => d.status === 'refusé').length;
-      const nAttente = pieces.length - nSignees - nRefusees;
-      const prochaine = vendus.filter(x => x.underWarranty && !ix.has(x.id)).sort((a, b) => a.warrantyEndDate.localeCompare(b.warrantyEndDate))[0];
-      const chiffre = (l, v, sousT, ton, aller) => `<div class="mg-chiffre"${aller ? ` data-aller="${aller}" role="button" tabindex="0"` : ''}><span class="mu">${l}</span><b class="${ton || ''}">${v}</b><small>${sousT}</small></div>`;
-      $('#gar-resume').innerHTML = chiffre('À proposer', String(aProposer.length), aProposer.length ? `finissent d'ici ${s.days} jours, chez ${pl(groupes.length, 'client')}` : `rien d'ici ${s.days} jours`, aProposer.length ? 'ambre' : 'vert', aProposer.length ? 'g-aproposer' : '')
-        + chiffre('Déjà proposées', String(proposees.length), proposees.length ? `en ${pl(pieces.length, 'pièce')} : ${[nSignees ? `${nSignees} signée${nSignees > 1 ? 's' : ''}` : '', nAttente ? `${nAttente} en attente de réponse` : '', nRefusees ? `${nRefusees} refusée${nRefusees > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ')}` : 'aucune proposition faite', nSignees === pieces.length && pieces.length ? 'vert' : '', proposees.length ? 'g-proposees' : '')
-        + chiffre('Sous garantie', String(sous.length), sous.length ? `chez ${pl(nClients, 'client')}` : 'aucun appareil garanti chez un client', '')
-        + chiffre('Hors garantie', String(expirees.length), expirees.length ? 'sans contrat proposé — voir lesquels' : 'aucun', '', expirees.length ? 'g-expirees' : '');
-      $$('#gar-resume [data-aller]').forEach(x => {
-        const aller = () => { const c = $('#' + x.dataset.aller); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-        x.onclick = aller; x.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aller(); } };
-      });
-      const client = x => x.clientId ? `<a href="#/client/${h(x.clientId)}">${h(x.clientName || 'Client')}</a>` : '<span class="mu">sans client</span>';
-      const appareil = x => `<b>${h(x.itemLabel)}</b><div class="small muted">n° ${h(x.serial)}</div>`;
-      const q = s.q.trim().toLowerCase();
-      let corps;
-      if (q) {
-        const trouves = tous.filter(x => `${x.serial} ${x.itemLabel} ${x.clientName}`.toLowerCase().includes(q));
-        const pg = paginate(trouves, s.pages.q);
-        corps = trouves.length ? `<div class="section-head"><h2>Ce que la recherche trouve</h2></div>
-          <table class="list gar-t" id="g-trouves"><thead><tr><th>Appareil</th><th>Client</th><th>Livré le</th><th>Garantie</th><th>Proposition</th><th></th></tr></thead><tbody>
-          ${pg.rows.map(x => `<tr data-ser-id="${h(x.id)}"><td>${appareil(x)}</td><td>${x.status === 'vendu' ? client(x) : '<span class="mu">—</span>'}</td><td class="nw">${x.outDate ? C.fmtDate(x.outDate) : '<span class="mu">—</span>'}</td><td>${etatGarantie(x)}</td><td>${pieceDeProposition(ix.get(x.id)) || '<span class="mu">—</span>'}</td><td class="actions"><button type="button" class="btn btn-sm" data-ouvrir-ser="${h(x.id)}">Ouvrir le numéro…</button></td></tr>`).join('')}
-          </tbody></table>${pagerBar(pg.pg, { noun: 'numéro' })}`
-          : `<div class="mg-vide"><b>Aucun numéro ne correspond à « ${h(s.q.trim())} »</b><span>La recherche lit le numéro de série, l'article et le client, sur tous les numéros (en stock, chez un client, retournés).</span></div>`;
-      } else {
-        const pgA = paginate(groupes, s.pages.ap), pgP = paginate(proposees, s.pages.pr), pgE = paginate(expirees, s.pages.ex);
-        // Un seul bouton principal : celui du premier client à qui l'on peut proposer (un numéro sans client n'en a pas).
-        const principal = pgA.rows.find(g => g.clientId);
-        const ligneGroupe = g => {
-          const f = g.items[0];
-          return `<tr data-groupe="${h(g.clientId || f.id)}"><td>${g.clientId ? `<a href="#/client/${h(g.clientId)}"><b>${h(g.clientName)}</b></a>` : '<span class="mu">sans client</span>'}</td>
-            <td>${g.items.map(x => `<div>${h(x.itemLabel)} <span class="small muted">n° ${h(x.serial)}</span></div>`).join('')}</td>
-            <td class="nw"><b>${C.fmtDate(f.warrantyEndDate)}</b><div class="small ${f.warrantyDays <= 30 ? 'ambre' : 'muted'}">dans ${pl(f.warrantyDays, 'jour')}</div></td>
-            ${g.clientId ? rowMenuCell('g:' + g.clientId, peutProposer ? `<button type="button" class="btn btn-sm${principal === g ? ' btn-primary' : ''}" data-proposer="${h(g.clientId)}">${g.items.length > 1 ? `Proposer un contrat (${g.items.length})` : 'Proposer un contrat'}</button>` : '')
-              : `<td class="actions row-actions"><button type="button" class="btn btn-sm" data-rattacher="${h(f.id)}">Rattacher un client…</button></td>`}</tr>`;
-        };
-        corps = `<div id="g-aproposer"><div class="section-head"><h2>À proposer ${info('gar.aproposer')}</h2></div>
-          ${groupes.length ? `<table class="list gar-t gar-groupes"><thead><tr><th>Client</th><th>Appareils</th><th>Fin de garantie</th><th></th></tr></thead><tbody>${pgA.rows.map(ligneGroupe).join('')}</tbody></table>${pagerBar(pgA.pg, { noun: 'client' })}`
-            : `<div class="mg-vide"><b>Rien à proposer d'ici ${s.days} jours</b><span>${prochaine ? `La prochaine garantie qui finit sans proposition : ${h(prochaine.itemLabel)} n° ${h(prochaine.serial)} chez ${h(prochaine.clientName || 'un client')}, le <b>${C.fmtDate(prochaine.warrantyEndDate)}</b>. Elle viendra ici ${s.days} jours avant.` : 'Aucune garantie en cours sans proposition. Les appareils livrés avec une durée de garantie viendront ici avant qu\'elle finisse.'}</span></div>`}</div>
-          ${proposees.length ? `<div id="g-proposees"><div class="section-head"><h2>Déjà proposées ${info('gar.proposees')}</h2></div>
-            <table class="list gar-t"><thead><tr><th>Appareil</th><th>Client</th><th>Garantie</th><th>Proposition</th></tr></thead><tbody>
-            ${pgP.rows.map(x => `<tr><td>${appareil(x)}</td><td>${client(x)}</td><td>${etatGarantie(x)}</td><td>${pieceDeProposition(ix.get(x.id))}</td></tr>`).join('')}
-            </tbody></table>${pagerBar(pgP.pg, { noun: 'appareil' })}</div>` : ''}
-          ${expirees.length ? `<div id="g-expirees"><div class="section-head"><h2>Hors garantie, sans contrat</h2></div>
-            <table class="list gar-t"><thead><tr><th>Appareil</th><th>Client</th><th>Livré le</th><th>Garantie expirée le</th><th></th></tr></thead><tbody>
-            ${pgE.rows.map(x => `<tr><td>${appareil(x)}</td><td>${client(x)}</td><td class="nw">${C.fmtDate(x.outDate)}</td><td class="nw">${C.fmtDate(x.warrantyEndDate)}</td>${rowMenuCell('e:' + x.id)}</tr>`).join('')}
-            </tbody></table>${pagerBar(pgE.pg, { noun: 'appareil' })}</div>` : ''}`;
-      }
-      const garC = $('#gar-comptable');
-      if (garC) { garC.innerHTML = !q && peutEcrireAuCabinet() ? carteGarantiesPourLeComptable() : ''; bindDateFields(garC); brancherGarantiesPourLeComptable(draw); }
-      $('#gar-wrap').innerHTML = `<div class="mg-f"><input type="search" class="cherche" id="g-q" placeholder="Un numéro de série, un article, un client…" value="${h(s.q)}" aria-label="Chercher un appareil">
-          <label class="sel nw">Finit d'ici <select id="g-days">${[30, 60, 90, 180, 365].map(d => `<option value="${d}" ${s.days === d ? 'selected' : ''}>${d} jours</option>`).join('')}</select></label></div>${corps}`;
-      const qEl = $('#g-q');
-      qEl.oninput = e => { s.q = e.target.value; s.pages.q.page = 1; sansPerdreLaFrappe(e.target, draw); };
-      $('#g-days').onchange = e => { s.days = Number(e.target.value); s.pages.ap.page = 1; draw(); };
-      $$('[data-proposer]').forEach(b => b.onclick = () => { const g = groupes.find(x => x.clientId === b.dataset.proposer); if (g) proposerPourClient(g); });
-      $$('[data-rattacher]').forEach(b => b.onclick = () => { const x = serialById(b.dataset.rattacher); if (x) serialForm(x, () => draw()); });
-      // (1.322.0) Un client appelle : son appareil trouvé, sa fiche s'ouvre d'ici (rendu, client, livraison, garantie).
-      $$('[data-ouvrir-ser]').forEach(b => b.onclick = () => { const x = serialById(b.dataset.ouvrirSer); if (x) serialForm(x, () => draw()); });
-      bindRowMenus($('#gar-wrap'), cle => {
-        const [genre, id] = [cle.slice(0, 1), cle.slice(2)];
-        if (genre === 'g') {
-          const g = groupes.find(x => (x.clientId || x.items[0].id) === id); if (!g) return [];
-          return [
-            ...(g.clientId && peutProposer ? [
-              { icon: 'contrat', label: 'Proposer un contrat de maintenance', hint: g.items.length > 1 ? `Une pièce pour ses ${g.items.length} appareils, à faire signer` : 'À faire signer, puis à facturer chaque mois', run: () => proposerPourClient(g) },
-              { icon: 'nouveau', label: 'Faire un devis plutôt', hint: 'Une ligne par appareil, à faire accepter', run: () => proposerMaintenance(g.clientId, g.items, 'devis') }] : []),
-            ...(g.clientId ? [{ icon: 'client', label: 'Ouvrir la fiche du client', hint: 'Son matériel, ses pièces', run: () => navigate('#/client/' + g.clientId) }] : []),
-            ...g.items.map(x => ({ icon: 'modifier', label: `Modifier le numéro ${x.serial}…`, hint: 'Client, date de livraison, durée de garantie', run: () => { const sx = serialById(x.id); if (sx) serialForm(sx, () => draw()); } })),
-          ];
-        }
-        const x = expirees.find(y => y.id === id); if (!x) return [];
-        return [
-          ...(x.clientId && peutProposer ? [{ icon: 'contrat', label: 'Proposer un contrat de maintenance', hint: 'La garantie est finie : la maintenance la remplace', run: () => proposerMaintenance(x.clientId, [x], 'contrat') }] : []),
-          { icon: 'modifier', label: 'Modifier le numéro…', hint: 'Client, date de livraison, durée de garantie', run: () => { const sx = serialById(x.id); if (sx) serialForm(sx, () => draw()); } },
-        ];
-      });
-      $$('#gar-wrap .pager').forEach(el => {
-        const sec = el.closest('#g-aproposer') ? s.pages.ap : el.closest('#g-proposees') ? s.pages.pr : el.closest('#g-expirees') ? s.pages.ex : s.pages.q;
-        bindPager(el.parentElement, sec, draw);
-      });
-    };
-    const exporter = async () => {
-      const ix = C.propositionsDeGarantie(data);
-      const rows = C.serialList(data, { status: 'vendu' }).map(x => { const d = ix.get(x.id); return { article: x.itemLabel, numero: x.serial, client: x.clientName, livre: x.outDate || '', fin: x.warrantyEndDate || '',
-        etat: !x.warrantyEndDate ? 'sans garantie' : x.expired ? 'hors garantie' : 'sous garantie', proposition: d ? `${d.number || 'brouillon'} (${d.status})` : '' }; });
-      const cols = [{ key: 'article', label: 'Article' }, { key: 'numero', label: 'Numéro de série' }, { key: 'client', label: 'Client' }, { key: 'livre', label: 'Livré le', type: 'date' },
-        { key: 'fin', label: 'Fin de garantie', type: 'date' }, { key: 'etat', label: 'État' }, { key: 'proposition', label: 'Proposition' }];
-      const f = await bridge.saveText(`garanties-${C.today()}.csv`, C.toCsv(rows, cols));
-      if (f) toast('Exporté : ' + String(f).split(/[\\/]/).pop());
-    };
-    $('#view').innerHTML = `${tete('<button type="button" class="btn" id="g-export">Exporter</button>')}
-      <div class="lf mg ca gar"><div class="cf-carte mg-resume" id="gar-resume"></div><div id="gar-comptable"></div><div class="cf-carte"><div class="cf-onglet"><div id="gar-wrap"></div></div></div></div>`;
-    $('#g-export').onclick = () => exporter().catch(e => toast(plainError(e), true));
-    draw();
-  };
+  // (1.390.472 ; docs/garanties.md) La page (garanties.js, sa feuille), demandée à sa première ouverture. `dateComptable` : le jour de l'état pour le comptable.
+  const garState = { days: 60, q: '', onglet: 'proposer', cur: -1, ouverts: new Set(), dateComptable: '', pages: { proposer: { page: 1 }, proposees: { page: 1 }, sous: { page: 1 }, finies: { page: 1 }, sans: { page: 1 }, q: { page: 1 } } };
+  const FEUILLE_GARANTIES = '../plateforme/garanties.css', SANS_RESEAU_GARANTIES = 'Les garanties ne sont pas encore sur ce poste, et le réseau manque : elles s\'ouvrent dès qu\'il revient.';
+  let ecranGaranties = null;
+  const chargerGaranties = fond => Promise.all([window.SkanGaranties ? true : chargerScript('garanties.js', fond === true), chargerFeuille(FEUILLE_GARANTIES, '../plateforme/liste.css')]).then(([script, feuille]) => {
+    if (script && window.SkanGaranties && !ecranGaranties) ecranGaranties = window.SkanGaranties({
+      $, $$, C, h, pl, info, lbl, lfIc, company, toast, toastUndo, plainError, save, etatVide, paginate, pagerBar, bindPager, bindRowMenus, sansPerdreLaFrappe, apresFrappe, dateFieldHtml, bindDateFields, navigate, bridge,
+      poserGuideMoi, enLecture, licenceBlock, dansUnLot, poserAdresse: poserAdresseIci, dateCourte: lfJmA, clientById, clientName, pastilleClient, serialForm, serialById, etatGarantie, proposerMaintenance, proposerPourClient,
+      // Les mêmes gestes que « Numéros de série » dans le Stock : un article du catalogue qu'on se met à suivre, ou une fiche neuve, suivie en stock ET par
+      // numéro (un numéro de série suppose une quantité), avec le garde-fou de création du formulaire.
+      choisirArticleASuivre: () => choisirArticleASuivre(() => render()), nouvelArticleSuivi: () => catalogForm(articleNeuf({ tracked: true, serialized: true }), it => { if (it) render(); }, { creation: true, titre: 'Nouvel article suivi par numéro' }),
+      ecrireAuComptable, peutEcrireAuCabinet, effStatus, chevron: ICONE_CHEVRON, etat: garState, donnees: () => data });
+    return !!(ecranGaranties && feuille);
+  });
+  routes.garanties = attendreAvant(() => !!ecranGaranties && feuillePrete(FEUILLE_GARANTIES), chargerGaranties, 'Garanties', SANS_RESEAU_GARANTIES, parts => ecranGaranties.dessiner(parts));
 
   // ---------- Immobilisations et amortissements (3.5.0) ----------
   // `supplierItems` vit dans l'éditeur d'achat : ici on refait la liste, sans la sortir de son contexte.
@@ -4745,7 +4572,9 @@
     // (1.301.0) La DA des listes, comme les Statistiques et les Marges : le chemin, la phrase, les onglets dans leur barre et la
     // période à droite, chaque onglet dans sa carte. Les identifiants restent (`#c-tabs`, `#c-year`, `#c-month`, `#c-body`).
     const choixPeriode = (id, label, opts) => `<label class="sel"><select id="${id}" aria-label="${h(label)}">${opts}</select>${lfIc('bas', 14)}</label>`;
-    const avecCabinet = !!(messagerieVue && messagerieVue.cabinet);
+    // (1.390.472) Relu à chaque usage : appris sous une fenêtre ouverte, le cabinet ne redessine pas la page, et la phrase faisait
+    // comme si personne ne tenait le dossier jusqu'à la page suivante.
+    const avecCabinet = () => !!(messagerieVue && messagerieVue.cabinet);
     $('#view').innerHTML = `
       <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Comptabilité</span></div><h1>Comptabilité</h1>
         <p class="sous" id="c-phrase"></p></div><div class="actions mg-act" id="c-actions"></div></div>
@@ -4811,8 +4640,8 @@
     };
     // Chaque livre se nomme, avec son mois (1.390.463) ; les trois états de comptable gardent la phrase commune.
     const PHRASES_LIVRES = { ventes: m => `Tes ventes ${deMois(m)}`, achats: m => `Tes achats ${deMois(m)}`, tva: m => `Ta TVA ${deMois(m)}`, resultat: m => `Ce que tu as gagné en ${m}`, ecritures: m => `Les écritures ${deMois(m)}`, clotures: () => 'Un mois clos ne bouge plus' };
-    const PHRASES = { livres: 'Tes ventes, tes achats, ta TVA et tes écritures, pièce par pièce',
-      cabinet: avecCabinet ? 'Ce que ton cabinet a fait, et ce qu\'il attend de toi' : 'Ton comptable, dans les mêmes données que toi' };
+    const PHRASES = { livres: () => 'Tes ventes, tes achats, ta TVA et tes écritures, pièce par pièce',
+      cabinet: () => avecCabinet() ? 'Ce que ton cabinet a fait, et ce qu\'il attend de toi' : 'Ton comptable, dans les mêmes données que toi' };
     // (1.390.460) « Le mois », et « Échéances » (1.390.462) : leur écran se charge à la première ouverture (compta-mois.js), avec les gestes d'ici.
     const DEDANS = { mois: 'dessiner', calendrier: 'dessinerEcheances' };
     const refaireMois = () => { if (routeOf(location.hash) !== 'compta' || !DEDANS[comptaState.tab] || !$('#c-body')) return; if ($('#modal-root .modal')) setTimeout(refaireMois, 400); else draw(); };
@@ -4834,7 +4663,7 @@
         },
         // Jusqu'où il a validé tes livres, quand c'est lui qui les tient ; '' sinon, et tant qu'on ne l'a pas lu.
         valide: annee => {
-          const m = avecCabinet && bridge.mandat ? lireLeMandat(refaireMois).m : null, l = m && m.statut === 'actif' && (m.perimetre || []).includes('comptabilite') ? (depotDuCabinet(`${annee}-12`, refaireMois), depotsParAnnee.get(annee)) : null;
+          const m = avecCabinet() && bridge.mandat ? lireLeMandat(refaireMois).m : null, l = m && m.statut === 'actif' && (m.perimetre || []).includes('comptabilite') ? (depotDuCabinet(`${annee}-12`, refaireMois), depotsParAnnee.get(annee)) : null;
           return (l && !l.illisible && l.valideJusqua) || '';
         },
         debutDuMandat: () => { const l = bridge.mandat ? lireLeMandat(refaireMois) : { m: null }; return l.m === undefined ? '9999-12-31' : l.m && l.m.statut === 'actif' ? String(l.m.debut || '').slice(0, 10) : ''; },
@@ -4847,7 +4676,7 @@
         allerFactures: vers('#/factures', filtre('facture', '')),
         envoyerLeMois: (ym, nom) => modal(`<h2>Envoyer ${h(nom)} à ton comptable</h2><p class="small muted">Un lien qu'il ouvre sans compte : tes factures, les papiers de tes achats, tes journaux et tes écritures.</p><div id="cm-envoi" data-mois="${h(ym)}"><p class="muted" role="status">Un instant…</p></div><div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`,
           root => { void dessinerLiensDuMois($('#cm-envoi', root)); }),
-        apresCloture: (dit, jusqua) => { updateNavCounts(); if (avecCabinet) toastUndo(dit, () => ecrireAuComptable(`Bonjour, j'ai clôturé jusqu'au ${C.fmtDate(jusqua)} : mes pièces jusqu'à cette date ne bougeront plus.`), 'Le dire à mon comptable'); else toast(dit); },
+        apresCloture: (dit, jusqua) => { updateNavCounts(); if (avecCabinet()) toastUndo(dit, () => ecrireAuComptable(`Bonjour, j'ai clôturé jusqu'au ${C.fmtDate(jusqua)} : mes pièces jusqu'à cette date ne bougeront plus.`), 'Le dire à mon comptable'); else toast(dit); },
       })[DEDANS[quoi]]($('#c-body'));
       tete('', '');
       $('#c-body').innerHTML = '<p class="muted" role="status">Un instant…</p>';
@@ -4910,7 +4739,7 @@
       if ($('#c-year')) { $('#c-year').value = comptaState.year; $('#c-month').value = comptaState.month; }
       lireLivresDuCabinet();
       if (DEDANS[comptaState.tab]) return drawMois();
-      tete(PHRASES_LIVRES[comptaState.tab] ? PHRASES_LIVRES[comptaState.tab](nomPeriode()) : PHRASES[grand],
+      tete(PHRASES_LIVRES[comptaState.tab] ? PHRASES_LIVRES[comptaState.tab](nomPeriode()) : PHRASES[grand](),
         comptaState.tab !== 'ecritures' ? '' : comptaTenueParCabinet() ? '<button type="button" class="btn" id="ecr-od-demander">Demander une opération diverse…</button>' : '<button type="button" class="btn" id="ecr-od">+ Opération diverse</button>');
       if ($('#c-plus')) $('#c-plus').onclick = () => ajouterComptaComplete();
       if (comptaState.tab === 'achats') return drawBuyJournal(period());
@@ -7872,7 +7701,8 @@
     if (bridge.ouvertureDemandee() === 'abonnement') allerAbonnement();
     // (1.390.468 ; docs/hors-ligne.md, H17) L'aide promet le catalogue et les relances sans réseau, même jamais ouverts ici : leurs écrans,
     // demandés à leur page, viennent aussi d'eux-mêmes une fois la nôtre posée, dès que ce poste garde ses écrans. S'ils ne viennent pas, rien ne se dit.
-    const garderLesEcrans = () => { if (navigator.onLine === false) return; if (!pageCachee('catalogue')) void chargerCatalogue(true); if (!pageCachee('relances')) void chargerRelances(true); };
+    const garderLesEcrans = () => { if (navigator.onLine === false) return; if (!pageCachee('catalogue')) void chargerCatalogue(true); if (!pageCachee('relances')) void chargerRelances(true);
+      if (!pageCachee('garanties') && C.serializedItems(data).length) void chargerGaranties(true); };
     setTimeout(() => { const s = navigator.serviceWorker; if (!s || s.controller) garderLesEcrans(); else s.addEventListener('controllerchange', garderLesEcrans, { once: true }); }, 3000);
   })();
 })();

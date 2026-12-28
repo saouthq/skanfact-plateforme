@@ -73,15 +73,16 @@ describe('les garanties : proposer la maintenance une fois, et la retrouver', ()
     const plusTard = async () => { for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click().catch(() => undefined); };
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/garanties`);
     await plusTard();
-    const chiffres = async () => (await p.locator('#gar-resume .mg-chiffre').evaluateAll((els) => els.map((e) => `${e.querySelector('span')?.textContent?.trim()} ${e.querySelector('b')?.textContent}`)));
-    await expect.poll(chiffres, { timeout: 20_000 }).toEqual(['À proposer 6', 'Déjà proposées 0', 'Sous garantie 8', 'Hors garantie 1']);
+    // (1.390.472) Une seule liste à la fois : chaque chiffre est un onglet, et mène à la sienne. « Déjà proposées » vient quand il y en a.
+    const onglets = async () => (await p.locator('#gt-onglets [data-onglet]').allInnerTexts()).map(net);
+    await expect.poll(onglets, { timeout: 20_000 }).toEqual(['À proposer 6', 'Sous garantie 8', 'Finies 1']);
     // Un seul bouton principal : le premier client à qui l'on peut proposer (l'onduleur sans fiche n'en a pas).
-    expect(await p.locator('#g-aproposer .btn-primary').count()).toBe(1);
-    expect(await p.locator('#g-aproposer .btn-primary').getAttribute('data-proposer')).toBe('golfe');
-    expect(net(await p.locator('#g-aproposer tr[data-groupe]').nth(0).innerText())).toMatch(/^sans client Onduleur 1500 VA n° UPS-25-8890 .* Rattacher un client…$/);
+    expect(await p.locator('#g-proposer .btn-primary').count()).toBe(1);
+    expect(await p.locator('#g-proposer .btn-primary').getAttribute('data-proposer')).toBe('golfe');
+    expect(net(await p.locator('#g-proposer tr[data-groupe]').nth(0).innerText())).toMatch(/^Client non indiqué Onduleur 1500 VA n° UPS-25-8890 finit dans \d+ jours le \d{2}\/\d{2}\/\d{4} Son client$/);
 
     // UN contrat pour ses climatiseurs : le quatrième (38 jours) attendra.
-    await p.locator('#g-aproposer [data-proposer=golfe]').click();
+    await p.locator('#g-proposer [data-proposer=golfe]').click();
     await expect.poll(() => p.locator('#modal-root [data-gar]').count()).toBe(4);
     await p.locator('#modal-root [data-gar=s4]').uncheck();
     await p.locator('#modal-root #gar-ok').click();
@@ -100,9 +101,11 @@ describe('les garanties : proposer la maintenance une fois, et la retrouver', ()
     // Le lendemain : ce qui est proposé se voit et ne se redemande plus.
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/garanties`);
     await plusTard();
-    await expect.poll(chiffres, { timeout: 20_000 }).toEqual(['À proposer 3', 'Déjà proposées 3', 'Sous garantie 8', 'Hors garantie 1']);
-    expect(net(await p.locator('#gar-resume .mg-chiffre').nth(1).locator('small').innerText())).toBe('en 1 pièce : 1 en attente de réponse');
-    expect(await p.locator('#g-proposees tbody tr').evaluateAll((trs) => trs.map((tr) => (tr.textContent || '').includes('CTR-')))).toEqual([true, true, true]);
+    await expect.poll(onglets, { timeout: 20_000 }).toEqual(['À proposer 3', 'Déjà proposées 3', 'Sous garantie 8', 'Finies 1']);
+    // Un contrat pour trois climatiseurs est UNE proposition : ce qu'elle attend, et le bouton qui la finit.
+    await p.locator('#gt-onglets [data-onglet=proposees]').click();
+    await expect.poll(() => p.locator('#g-proposees tr[data-groupe]').count()).toBe(1);
+    expect(net(await p.locator('#g-proposees tr[data-groupe]').innerText())).toMatch(/^HG Hôtel Le Golfe 3 appareils Climatiseur split 12000 BTU Pas encore envoyé contrat commencé aujourd'hui finit dans \d+ jours le \d{2}\/\d{2}\/\d{4} Finir le contrat$/);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'garanties-1-page.png') });
 
     // Un client appelle avec une panne : la recherche dit si c'est encore garanti.

@@ -398,7 +398,8 @@ Tests : `tests/moteur/fusion-trois-1390-384.test.ts` ; à la souris, deux appare
 première ouverture : il se charge quand on l'ouvre. L'aide promet pourtant qu'il se lit sans réseau ; jamais ouvert sur ce poste, il
 aurait dit « n'est pas encore sur ce poste ». Il vient donc de lui-même, trois secondes après le premier dessin, dès que le service des écrans a la main
 (sinon il ne se garderait pas), et sans un mot s'il ne vient pas. La règle vaut pour tout écran à la demande que l'aide promet hors ligne : les
-Relances suivent le même chemin (1.390.469).
+Relances suivent le même chemin (1.390.469), et les Garanties quand l'entreprise suit un article par numéro (1.390.472) : un client appelle, la
+réponse ne dépend pas du réseau.
 
 ## 1.390.389 : une photo prise sans réseau attend
 

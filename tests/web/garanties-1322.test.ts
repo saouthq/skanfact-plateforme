@@ -128,7 +128,7 @@ describe('les garanties 1.322.0 : le parc sous garantie part chez le comptable, 
     const ouvrirGaranties = async () => {
       await p.goto('about:blank');
       await p.goto(`${serveur.adresse}/v10/?e=${ent}#/garanties`);
-      await p.locator('#gar-wrap').waitFor({ timeout: 20_000 });
+      await p.locator('#gt-corps .filtres').waitFor({ timeout: 20_000 });
       await plusTard(p);
       await p.locator('#gc-carte').waitFor({ timeout: 15_000 });
     };
@@ -153,7 +153,7 @@ describe('les garanties 1.322.0 : le parc sous garantie part chez le comptable, 
 
     // B. La Clinique appelle : elle rend son climatiseur. Walid le trouve par la recherche et ouvre sa fiche.
     await p.locator('#g-q').fill('CL-25-0412');
-    await p.locator('[data-ouvrir-ser="s2"]').click();
+    await p.locator('#g-trouves tr[data-ser-id="s2"]').click();
     const f = p.locator('#modal-root .modal').last();
     await f.locator('[name=status]').selectOption('retour');
     await f.locator('#ok').click();

@@ -2641,15 +2641,19 @@
     visite({
       id: 'lire-garanties', theme: 'stock', type: 'faire', duree: '1 min', page: '#/garanties',
       titre: 'Voir les garanties qui se terminent',
-      resume: 'Une fin de garantie est une occasion de proposer un contrat.',
-      mots: ['garantie', 'fin de garantie', 'contrat de maintenance', 'parc'],
+      resume: 'Un client appelle, ou sa garantie finit : la page répond.',
+      mots: ['garantie', 'fin de garantie', 'contrat de maintenance', 'parc', 'appareil en panne', 'numero de serie'],
       bravo: 'Tu sais suivre tes garanties',
-      conclusion: '« Proposer un contrat » ouvre un devis au nom du client : c\'est le moment de lui proposer la maintenance.',
+      conclusion: 'Une fois le contrat ou le devis fait, le client passe dans « Déjà proposées » : la page ne te le redemande plus, et te dit s\'il a répondu.',
       etapes: [
-        { page: '#/garanties', cible: '#g-days', cote: 'dessous', titre: 'L\'horizon',
+        { page: '#/garanties', cible: ['#g-q', '#view'], cote: 'dessous', titre: 'Un client appelle ?',
+          texte: 'Tape son numéro de série, l\'article ou son nom : tu vois tout de suite si l\'appareil est encore garanti, et jusqu\'à quand.' },
+        { page: '#/garanties', cible: '#gt-onglets', cote: 'dessous', facultatif: true, titre: 'Une liste à la fois',
+          texte: 'À proposer, déjà proposées, sous garantie, finies : chaque chiffre ouvre sa liste.' },
+        { page: '#/garanties', cible: '#g-days', cote: 'dessous', facultatif: true, titre: 'L\'horizon',
           texte: 'Les garanties qui se terminent dans les 30, 60, 90 jours… Choisis jusqu\'où tu regardes.' },
-        { page: '#/garanties', cible: '#view .panel', cote: 'dessous', facultatif: true, titre: 'Qui, quoi, quand',
-          texte: 'Le client, la machine et son numéro, et la date de fin. Chaque ligne porte <b>« Proposer un contrat »</b>.' }
+        { page: '#/garanties', cible: '#gt-corps .lf-tab', cote: 'dessous', facultatif: true, titre: 'Qui, quoi, quand',
+          texte: 'Une ligne par client ; touche-la pour voir ses appareils et leurs numéros. <b>« Proposer un contrat »</b> fait une seule pièce pour tous.' }
       ]
     });
 

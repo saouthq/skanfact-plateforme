@@ -442,10 +442,11 @@
     return addDays(addMonths(serial.outDate, months, Number(serial.outDate.slice(8, 10))), -1);
   }
 
-  function serialView(serial, data, todayIso) {
+  // `fiches` : les articles et les clients par id, pour qui lit tout le parc d'un coup.
+  function serialView(serial, data, todayIso, fiches) {
     const t = todayIso || today();
-    const item = (data.catalog || []).find(c => c.id === serial.itemId) || {};
-    const client = (data.clients || []).find(c => c.id === serial.clientId) || null;
+    const item = (fiches ? fiches.articles.get(serial.itemId) : (data.catalog || []).find(c => c.id === serial.itemId)) || {};
+    const client = (fiches ? fiches.clients.get(serial.clientId) : (data.clients || []).find(c => c.id === serial.clientId)) || null;
     const end = warrantyEnd(serial);
     const days = end ? daysBetween(t, end) : null;
     return {
@@ -459,8 +460,8 @@
   }
 
   function serialList(data, filter, todayIso) {
-    const f = filter || {};
-    return (data.serials || []).map(x => serialView(x, data, todayIso))
+    const f = filter || {}, parId = l => new Map((l || []).map(x => [x.id, x])), fiches = { articles: parId(data.catalog), clients: parId(data.clients) };
+    return (data.serials || []).map(x => serialView(x, data, todayIso, fiches))
       .filter(x => (!f.itemId || x.itemId === f.itemId)
         && (!f.clientId || x.clientId === f.clientId)
         && (!f.status || x.status === f.status))
@@ -513,6 +514,20 @@
     const ix = index || propositionsDeGarantie(data);
     return warrantiesEnding(data, days, todayIso).filter(x => !ix.has(x.id));
   }
+  // (1.390.472 ; docs/garanties.md) Le parc livré, rangé pour la page « Garanties » : ce qui est à proposer (la liste de l'accueil), les
+  // propositions (une par pièce, celle qui attend un geste d'abord), ce qui est garanti, ce qui ne l'est plus sans que rien n'ait été proposé, ce
+  // qui ne l'a jamais été. Un numéro seulement réservé, sur un brouillon, n'est pas encore chez le client : il n'y est pas.
+  function parcDesGaranties(data, days, todayIso) {
+    const t = todayIso || today(), ix = propositionsDeGarantie(data), pris = numerosReserves(data), pieces = new Map();
+    const livres = serialList(data, { status: 'vendu' }, t).filter(x => !pris.has(x.id)), parFin = (a, b) => a.warrantyEndDate.localeCompare(b.warrantyEndDate);
+    livres.forEach(x => { const d = ix.get(x.id); if (!d) return; if (!pieces.has(d.id)) pieces.set(d.id, { doc: d, items: [] }); pieces.get(d.id).items.push(x); });
+    // Un brouillon attend qu'on l'envoie ; une pièce envoyée, une réponse, la plus ancienne d'abord ; puis ce qui a répondu, le dernier d'abord.
+    const rang = d => (d.status === 'brouillon' ? 0 : ['signé', 'accepté'].includes(d.status) ? 2 : ['refusé', 'terminé'].includes(d.status) ? 3 : 1);
+    const propositions = [...pieces.values()].map(p => ({ ...p, items: p.items.sort(parFin) })).sort((a, b) => rang(a.doc) - rang(b.doc)
+      || (rang(a.doc) < 2 ? 1 : -1) * (a.doc.date || '').localeCompare(b.doc.date || ''));
+    return { livres, propositions, aProposer: garantiesAProposer(data, days, t, ix), sous: livres.filter(x => x.underWarranty).sort(parFin),
+      finies: livres.filter(x => x.expired && !ix.has(x.id)).sort(parFin), sans: livres.filter(x => !x.warrantyEndDate && !ix.has(x.id)) };
+  }
   // Un client qui a plusieurs appareils en fin de garantie reçoit UNE proposition qui les nomme tous : un groupe par
   // client, dans l'ordre de la fin la plus proche. Un numéro sans client (livré sans fiche) reste seul.
   function garantiesParClient(items) {
@@ -564,10 +579,11 @@
   // La ligne d'une proposition : l'appareil, son numéro, et le jour où la maintenance prend le relais de la garantie.
   // Le prix reste à zéro : SkanFact ne l'invente pas (la règle inconnue ne fait rien).
   function ligneDeMaintenance(x) {
-    const relais = x.warrantyEndDate ? addDays(x.warrantyEndDate, 1) : '';
+    // (1.390.472) Une garantie déjà finie : la maintenance ne commence pas dans le passé, la ligne dit depuis quand il n'est plus garanti.
+    const relais = x.warrantyEndDate && !x.expired ? addDays(x.warrantyEndDate, 1) : '';
     // Le numéro va dans la description : la désignation reste courte (elle se lit en entier sur la pièce et le PDF).
     return { label: `Maintenance : ${x.itemLabel || 'appareil'}`,
-      description: `N° de série ${x.serial || '—'}${relais ? ` · à partir du ${fmtDate(relais)}, à la fin de la garantie du constructeur` : ''}.` };
+      description: `N° de série ${x.serial || '—'}${relais ? ` · à partir du ${fmtDate(relais)}, à la fin de la garantie du constructeur` : x.expired ? ` · garantie du constructeur finie depuis le ${fmtDate(x.warrantyEndDate)}` : ''}.` };
   }
 
   // Le stock compté en quantité et le stock compté en numéros doivent dire la même chose. Quand ils
@@ -10244,7 +10260,7 @@
     CIVILITES, indemniteConges, lignesDuSolde,
     SERIAL_STATUSES, serialStatusLabel, WARRANTY_CHOICES, serializedItems, warrantyEnd, serialView,
     serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps, phraseEcartSeries, numerosReserves, numeroDeLaVente, serieVendue,
-    propositionsDeGarantie, garantiesAProposer, garantiesParClient, ligneDeMaintenance, etatDesGaranties,
+    propositionsDeGarantie, garantiesAProposer, parcDesGaranties, garantiesParClient, ligneDeMaintenance, etatDesGaranties,
     mergeData, phrasesDeFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
     purchaseTotals, avancesDImpot, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
     remiseEffective,

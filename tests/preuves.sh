@@ -24574,8 +24574,8 @@ prouver 'garanties 1.295 f : la page part sur 90 jours, l'"'"'accueil sur 60' mo
 prouver 'garanties 1.295 g : le contrat oublie les numéros qu'"'"'il propose' modules/socle/ecrans/entreprise/app-1.js \
   'doc.garanties = vus.map(x => x.id);' '' \
   'proposer un contrat pour trois climatiseurs ; la page, l'"'"'accueil et la fiche le savent ; la recherche répond'
-prouver 'garanties 1.295 h : pas de bouton principal quand la première ligne est sans client' modules/socle/ecrans/entreprise/app-2.js \
-  "principal === g ? ' btn-primary'" "pgA.rows[0] === g ? ' btn-primary'" \
+prouver 'garanties 1.295 h : pas de bouton principal quand la première ligne est sans client' modules/socle/ecrans/entreprise/garanties.js \
+  $'v.rows.find(g => g.clientId) : null;' $'v.rows[0] : null;' \
   'proposer un contrat pour trois climatiseurs ; la page, l'"'"'accueil et la fiche le savent ; la recherche répond'
 prouver 'garanties 1.295 i : l'"'"'appareil décoché part quand même sur le contrat' modules/socle/ecrans/entreprise/app-2.js \
   'close(); proposerMaintenance(g.clientId, g.items.filter(x => ids.includes(x.id)), type);' 'close(); proposerMaintenance(g.clientId, g.items, type);' \
@@ -26148,26 +26148,26 @@ prouver 'garanties 1.322 k : la provision ignore la date de l'\''état' modules/
 prouver 'garanties 1.322 l : une provision se passe sans appareil sous garantie' modules/socle/moteur/compta-1.js \
   '    if (!(Number(num(e.nombre)) > 0)) return' '    if (false) return' \
   "$GAR3"
-prouver 'garanties 1.322 m : la page Garanties ne montre pas le parc pour le comptable' modules/socle/ecrans/entreprise/app-2.js \
-  'garC.innerHTML = !q && peutEcrireAuCabinet() ? carteGarantiesPourLeComptable() : '\'''\'';' 'garC.innerHTML = '\'''\'';' \
+prouver 'garanties 1.322 m : la page Garanties ne montre pas le parc pour le comptable' modules/socle/ecrans/entreprise/garanties.js \
+  $'${!q && peutEcrireAuCabinet() ? carteDuComptable() : \'\'}' $'${\'\'}' \
   "$GARW"
-prouver 'garanties 1.322 n : la carte croit l'\''état d'\''aujourd'\''hui quand un appareil est rendu' modules/socle/ecrans/entreprise/app-2.js \
-  '    const pareil = !!deja && signatureGaranties(deja) === signatureGaranties(e);' '    const pareil = !!deja;' \
+prouver 'garanties 1.322 n : la carte croit l'\''état d'\''aujourd'\''hui quand un appareil est rendu' modules/socle/ecrans/entreprise/garanties.js \
+  $'pareil = !!deja && signature(deja) === signature(e);' $'pareil = !!deja;' \
   "$GARW"
-prouver 'garanties 1.322 o : l'\''état du parc part sans ses articles' modules/socle/ecrans/entreprise/app-2.js \
-  'ht: e.ht, articles: e.articles, annee: e.annee }]);' 'ht: e.ht, articles: [], annee: e.annee }]);' \
+prouver 'garanties 1.322 o : l'\''état du parc part sans ses articles' modules/socle/ecrans/entreprise/garanties.js \
+  $'ht: e.ht, articles: e.articles, annee: e.annee }]);' $'ht: e.ht, articles: [], annee: e.annee }]);' \
   "$GARW"
-prouver 'garanties 1.322 p : renvoyer l'\''état du parc le double au lieu de le remplacer' modules/socle/ecrans/entreprise/app-2.js \
-  '    data.etatsGaranties = (data.etatsGaranties || []).filter(x => x.date !== e.date)' '    data.etatsGaranties = (data.etatsGaranties || [])' \
+prouver 'garanties 1.322 p : renvoyer l'\''état du parc le double au lieu de le remplacer' modules/socle/ecrans/entreprise/garanties.js \
+  $'data().etatsGaranties = (data().etatsGaranties || []).filter(x => x.date !== e.date)' $'data().etatsGaranties = (data().etatsGaranties || [])' \
   "$GARW"
-prouver 'garanties 1.322 q : la date du parc ne se change pas' modules/socle/ecrans/entreprise/app-2.js \
-  'carteGarantiesPourLeComptable() : '\'''\''; bindDateFields(garC);' 'carteGarantiesPourLeComptable() : '\'''\'';' \
+prouver 'garanties 1.322 q : la date du parc ne se change pas' modules/socle/ecrans/entreprise/garanties.js \
+  $'if (c.firstElementChild) { bindDateFields(c); brancherLeComptable(); }' $'if (c.firstElementChild) { brancherLeComptable(); }' \
   "$GARW"
-prouver 'garanties 1.322 r : un appareil trouvé par la recherche ne s'\''ouvre pas' modules/socle/ecrans/entreprise/app-2.js \
-  '      $$('\''[data-ouvrir-ser]'\'').forEach(b => b.onclick =' '      $$('\''[data-ouvrir-ser-x]'\'').forEach(b => b.onclick =' \
+prouver 'garanties 1.322 r : un appareil trouvé par la recherche ne s'\''ouvre pas' modules/socle/ecrans/entreprise/garanties.js \
+  $'$$(\'tr.clickable[data-ser-id]\', w)' $'$$(\'tr.clickable[data-ser-id-x]\', w)' \
   "$GARW"
-prouver 'garanties 1.322 s : la date proposée n'\''est pas le 31 décembre passé' modules/socle/ecrans/entreprise/app-2.js \
-  '    return C.etatDesGaranties(data, finAn, company()).nombre ? finAn : C.today();' '    return C.today();' \
+prouver 'garanties 1.322 s : la date proposée n'\''est pas le 31 décembre passé' modules/socle/ecrans/entreprise/garanties.js \
+  $'return C.etatDesGaranties(data(), finAn, company()).nombre ? finAn : C.today();' $'return C.today();' \
   "$GARW"
 prouver 'garanties 1.322 t : la page Garanties attend un changement de page pour savoir qu'\''un cabinet est relié' modules/socle/ecrans/entreprise/app-1.js \
   '/^#\/(compta|paie|relances|garanties)/' '/^#\/(compta|paie|relances)/' \
@@ -44502,7 +44502,7 @@ prouver $'V121U — « Le lien seul » disparaît de la relance d\'une facture' 
 prouver $'V121V — sous le doigt, déplier un client se rate' modules/socle/styles/relances.css \
   $'{ position: relative; z-index: 1; padding-block: 14px; margin-block: -14px; }' $'{ position: relative; z-index: 1; }' $'chaque bouton répond sur la hauteur d'
 prouver $'V121W — jamais ouvertes sur ce poste, les relances ne se lisent pas sans réseau' modules/socle/ecrans/entreprise/app-2.js \
-  $'if (!pageCachee(\'relances\')) void chargerRelances(true); ' $'' $'sur mon ordinateur : la copie chiffrée ; sans réseau, l'
+  $'if (!pageCachee(\'relances\')) void chargerRelances(true);' $'' $'sur mon ordinateur : la copie chiffrée ; sans réseau, l'
 prouver $'V121X — un client à rappeler demain ne revient que dans une semaine' modules/socle/moteur/core-2.js \
   $'apres && apres > last.date ? apres : addDays(last.date, RELANCE_ATTENTE)' $'addDays(last.date, RELANCE_ATTENTE)' $'le jour donné avec l'
 prouver $'V121Y — la première promesse l\'emporte sur la dernière' modules/socle/moteur/core-2.js \
@@ -44668,6 +44668,32 @@ prouver $'V125T — trier par échéance oublie celle des cabinets' serveur/cons
   $'  if (o.cabinet) return echeanceDuCabinet(o.cabinet.abonnement);\n' $'' $'un cabinet qui paie ses dossiers : sa puce, son échéance et ce qu'
 prouver $'V125U — le menu d\'une ligne passe sous la dernière colonne de la suivante' web/console/src/console.css \
   $'  .c-table-clients .c-cl-ouvrir:has(.c-menu-liste) { z-index: 2; }\n' $'' $'la liste des clients tient dans son cadre, « … » compris, de 1 280 à 1 500 points de large'
+prouver $'V125V — l\'adresse d\'un onglet des garanties ne le rouvre pas' modules/socle/ecrans/entreprise/garanties.js \
+  $'function dessiner([voulu] = []) {' $'function dessiner([, voulu] = []) {' $'une ligne par client, une seule liste à la fois ; chaque chiffre ouvre la sienne, et son adresse la rouvre'
+prouver $'V125W — au magasin, la page propose ce qui a déjà été proposé' modules/socle/ecrans/entreprise/garanties.js \
+  $'const voitVentes = () => !((bridge.droitsDossier() || {}).cachees || []).includes(\'documents\'),' $'const voitVentes = () => true,' $'ce qui manque se complète de la ligne ; qui ne fait pas de devis ne voit pas « Proposer »'
+prouver $'V125X — un numéro seulement réservé compte chez le client' modules/socle/moteur/core-2.js \
+  $'serialList(data, { status: \'vendu\' }, t).filter(x => !pris.has(x.id)), parFin' $'serialList(data, { status: \'vendu\' }, t), parFin' $'le parc livré, rangé en listes : chaque appareil dans la sienne, une proposition par pièce'
+prouver $'V125Y — le brouillon qui attend passe après les contrats signés' modules/socle/moteur/core-2.js \
+  $'const rang = d => (d.status === \'brouillon\' ? 0 :' $'const rang = d => (d.status === \'brouillon\' ? 4 :' $'le parc livré, rangé en listes : chaque appareil dans la sienne, une proposition par pièce'
+prouver $'V125Z — la maintenance d\'une garantie finie commence dans le passé' modules/socle/moteur/core-2.js \
+  $'const relais = x.warrantyEndDate && !x.expired ? addDays(x.warrantyEndDate, 1) : \'\';' $'const relais = x.warrantyEndDate ? addDays(x.warrantyEndDate, 1) : \'\';' $'la ligne de maintenance : une désignation courte, le numéro et le jour où elle prend le relais'
+prouver $'V126A — un geste seul se cache dans un menu' modules/socle/ecrans/entreprise/garanties.js \
+  $'    if (l.length > 1) return boutonMenu(cle, nom);' $'    if (l.length) return boutonMenu(cle, nom);' $'ce qui manque se complète de la ligne ; qui ne fait pas de devis ne voit pas « Proposer »'
+prouver $'V126B — la recherche des garanties ne lit que les appareils livrés' modules/socle/ecrans/entreprise/garanties.js \
+  $'const tout = C.serialList(data()).filter(x => C.correspondRecherche(' $'const tout = l.p.livres.filter(x => C.correspondRecherche(' $'article ou le nom trouvent l'
+prouver $'V126C — les garanties finies commencent par la plus ancienne' modules/socle/ecrans/entreprise/garanties.js \
+  $'b.items[0].warrantyEndDate.localeCompare(a.items[0].warrantyEndDate)' $'a.items[0].warrantyEndDate.localeCompare(b.items[0].warrantyEndDate)' $'une ligne par client, une seule liste à la fois ; chaque chiffre ouvre la sienne, et son adresse la rouvre'
+prouver $'V126D — l\'horizon choisi ne change pas la liste' modules/socle/ecrans/entreprise/garanties.js \
+  $'S.days = Number(e.target.value); S.pages.proposer.page = 1;' $'S.pages.proposer.page = 1;' $'une ligne par client, une seule liste à la fois ; chaque chiffre ouvre la sienne, et son adresse la rouvre'
+prouver $'V126E — à la tablette, « Modifier » sort de la liste' modules/socle/styles/garanties.css \
+  $'minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr) 92px; }' $'minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr) 30px; }' $'rien ne déborde et aucun geste n'
+prouver $'V126F — les garanties jamais ouvertes ne répondent pas pendant une coupure' modules/socle/ecrans/entreprise/app-2.js \
+  $'C.serializedItems(data).length) void chargerGaranties(true);' $'C.serializedItems(data).length) void 0;' $'rien ne déborde et aucun geste n'
+prouver $'V126G — le bon de livraison s\'offre à qui ne lit pas les ventes' modules/socle/ecrans/entreprise/garanties.js \
+  $'${d && voitVentes() ? ` <small>' $'${d ? ` <small>' $'ce qui manque se complète de la ligne ; qui ne fait pas de devis ne voit pas « Proposer »'
+prouver $'V126H — un cabinet appris sous une fenêtre ouverte : la phrase reste celle d\'avant' modules/socle/ecrans/entreprise/app-2.js \
+  $'jusqu\'à la page suivante.\n    const avecCabinet = () => !!(messagerieVue && messagerieVue.cabinet);' $'jusqu\'à la page suivante.\n    const dejaLu = !!(messagerieVue && messagerieVue.cabinet), avecCabinet = () => dejaLu;' $'un cabinet appris pendant qu'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

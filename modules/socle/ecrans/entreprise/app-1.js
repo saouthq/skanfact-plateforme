@@ -16713,6 +16713,8 @@
   const relancesDe = ids => { relState.choix = ids; navigate('#/relances/choix'); };
   // Les relances d'un client, depuis sa fiche : la page s'ouvre sur son nom.
   const relancesDuClient = c => { relState.q = c.name || ''; navigate('#/relances'); };
+  // L'onglet d'une page se lit dans l'adresse (le retour d'une facture rouvre le même), sans redessiner la page.
+  const poserAdresseIci = voulu => { if (location.hash === voulu) return; try { history.replaceState(history.state, '', voulu); } catch (_) { return; } currentHash = voulu; };
   // (1.390.469 ; docs/relances.md) La page (relances.js, sa feuille), demandée à sa première ouverture.
   const FEUILLE_RELANCES = '../plateforme/relances.css', SANS_RESEAU_RELANCES = 'Les relances ne sont pas encore sur ce poste, et le réseau manque : elles s\'ouvrent dès qu\'il revient.';
   let ecranRelances = null;
@@ -16723,8 +16725,7 @@
       docCur, docById, effStatus, balance, licenceBlock, demoBlock, updateNavCounts, dansUnLot, dateCourte: lfJmA, relanceClientForm, bandeDeSuite, paymentForm, encaisserEnsemble, encaisserAvant, releveForm,
       sendByEmail, sendByWhatsApp, ecrireAuComptable, peutEcrireAuCabinet, auLivre: () => auLivreImpayes, poserAuLivre: m => { auLivreImpayes = m; }, chevron: ICONE_CHEVRON, etat: relState, donnees: () => data,
       auDoigt: () => matchMedia('(pointer: coarse)').matches,
-      // L'onglet se lit dans l'adresse (le retour d'une facture rouvre le même), sans redessiner la page.
-      poserAdresse: voulu => { if (location.hash === voulu) return; try { history.replaceState(history.state, '', voulu); } catch (_) { return; } currentHash = voulu; } });
+      poserAdresse: poserAdresseIci });
     return !!(ecranRelances && feuille);
   });
   routes.relances = attendreAvant(() => !!ecranRelances && feuillePrete(FEUILLE_RELANCES), chargerRelances, 'Relances', SANS_RESEAU_RELANCES, parts => ecranRelances.dessiner(parts));
