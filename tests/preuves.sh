@@ -23974,10 +23974,9 @@ prouver 'paie 1.271 g : le jour choisi du « payé le » ignoré' modules/person
   '(prete ? poser(le) : null)' '(prete ? poser(aujourdhui()) : null)' \
   'le mois d'\''un dossier tenu : établir, valider, remettre, sans accord ni envoi au client'
 # ── 1.272.0 : GitHub vert (le cadenas d'une vue, une accolade en trop) ──
-prouver 'GitHub 1.272 a : la vue fermée par l'"'"'offre sans son cadenas' modules/socle/ecrans/entreprise/app-1.js \
-  "      const ferme = pageReservee(p);
-      return \`<a href=\"#/\${p.id}\" class=\"vue\"" "      const ferme = false;
-      return \`<a href=\"#/\${p.id}\" class=\"vue\"" \
+# (1.390.460) Les Immobilisations sont un onglet de la Comptabilité : c'est lui qui porte le cadenas.
+prouver 'GitHub 1.272 a : la vue fermée par l'"'"'offre sans son cadenas' modules/socle/ecrans/entreprise/app-2.js \
+  $'${id === \'immos\' && pageReservee(immos) ? CADENAS : \'\'}' $'' \
   'la direction ouvre la paie seule, la facture compte ce qui dépasse'
 prouver 'GitHub 1.272 b : une accolade en trop dans la feuille de la paie' modules/personnel/styles/paie-maquette.css \
   "/* (1.267.0, morceau C) « Plus tard » à côté du geste d'un rappel. */" "}

@@ -217,10 +217,17 @@ describe('les questions du cabinet chez le client, à la souris', () => {
     expect(await p.evaluate(() => { const c = (window as unknown as Fenetre).champ; return !!c && c.isConnected && document.activeElement === c; })).toBe(true);
 
     // ── (1.94.0) « Envoyer au comptable… » : son cabinet lit déjà les ventes, le bouton n'est plus le geste principal ──
-    // La page rechargée sur la Comptabilité, sans un geste : le cabinet s'apprend après le premier dessin, qui se refait.
+    // La page rechargée sur la Comptabilité, sans un geste : le cabinet s'apprend APRÈS le premier dessin, qui se refait. L'ordre est tenu ici
+    // (sur une machine lente, la réponse arrivait avant le dessin : rien ne se redessinait, et l'essai ne prouvait plus rien).
     // (1.390.460) Elle s'ouvre sur « Le mois », qui dit la même chose de son cabinet.
+    let laisserPasser = () => {};
+    const dessinee = new Promise<void>((ok) => { laisserPasser = ok; });
+    await p.route(relectures, async (r) => { await dessinee; await r.fallback(); });
     await p.reload();
+    await expect.poll(() => p.locator('#cm-comptable').innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/dans un seul dossier/);
+    laisserPasser();
     await expect.poll(() => p.locator('#cm-comptable').innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/en direct\s: tu n'as rien à lui envoyer/);
+    await p.unroute(relectures);
     await ouvrirOnglet(p, 'ventes');
     await p.locator('#exp-comptable').waitFor({ timeout: 20_000 });
     await expect.poll(() => p.locator('#exp-cabinet-lit').count(), { timeout: 20_000 }).toBe(1);
