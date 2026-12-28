@@ -179,9 +179,10 @@
   // ========================================================================== LES ONGLETS
   const ONGLETS = {
     'compta:mois': "Le mois à traiter : ce qu'il te fait verser et d'où ça vient, ce qui manque, puis déclarer et clôturer. Le bouton vert est toujours l'étape qui suit.",
-    'compta:ventes': "Le journal des ventes du mois : chaque facture et chaque avoir, leur TVA, leur timbre. C'est lui que ton comptable lit en premier.",
-    'compta:achats': "Le journal des achats : chaque facture fournisseur, sa TVA récupérable, et les attestations de retenue à réclamer.",
+    'compta:ventes': "Ce que tu as facturé et ce que tu as encaissé : le journal, son total, la TVA taux par taux. C'est lui que ton comptable lit en premier.",
+    'compta:achats': "Ce que tu as acheté et ce que tu as réglé : chaque facture fournisseur, la TVA que tu récupères, et ce qu'il te reste à payer.",
     'compta:tva': "La TVA à payer du mois : la TVA collectée sur tes ventes, moins celle que tu récupères sur tes achats, moins le crédit reporté. Le chiffre que tu recopies sur ta déclaration.",
+    'compta:resultat': "Ce que tu as gagné sur la période : tes ventes, moins tout ce qu'elles t'ont coûté, une ligne par morceau.",
     'compta:ecritures': "Les écritures comptables tirées de tes pièces, prêtes pour le logiciel de ton comptable. Tu peux aussi y saisir une opération diverse.",
     'compta:grandlivre': "Le grand livre : chaque compte, ses mouvements un par un, et son solde qui avance.",
     'compta:balance': "La balance : un compte par ligne, avec son solde. Le premier contrôle d'un comptable : tout tombe juste.",
@@ -595,17 +596,15 @@
   b('#cm-portail', "Ouvre le site des impôts dans un autre onglet. SkanFact n'y envoie rien.");
   b('#c-year', "L'année des journaux, de la TVA et des clôtures affichés.", { nom: 'Année' });
   b('#c-month', "Le mois, ou toute l'année.", { nom: 'Mois' });
-  b('#cpt-q', "Cherche une pièce : numéro, client, objet, référence.", { nom: 'Recherche' });
-  b('#exp-journal', "Exporte le journal des ventes en CSV.");
-  b('#exp-buys', "Exporte le journal des achats en CSV.");
-  b('#exp-pays', "Exporte les encaissements en CSV.");
-  b('#exp-decs', "Exporte les déclarations en CSV.");
-  b('#exp-pdfs', "Enregistre d'un coup les PDF de toutes les pièces de la période.");
-  b('#exp-comptable', "Envoie les journaux de la période à ton comptable, en pièces jointes.");
+  b('#cpt-q', "Cherche dans ce livre : un numéro, un nom, un compte.", { nom: 'Recherche' });
+  b('#lv-exporter', "Toutes les sorties de ce livre : pour un tableur, en PDF, pour ton comptable.");
+  b('#c-body .stat[data-cstat="encaisser"]', "Ouvre les factures qui restent à encaisser.", { nom: 'Reste à encaisser', cle: 'lv-encaisser' });
+  b('#c-body .stat[data-cstat="regler"]', "Ouvre les achats qui restent à régler.", { nom: 'Reste à régler', cle: 'lv-regler' });
   b('#vat-ventes', "Ouvre les ventes du mois qui font la TVA collectée.");
   b('#vat-achats', "Ouvre les achats du mois qui font la TVA récupérable.");
   b('#set-carry', "Saisit le crédit de TVA de ta dernière déclaration d'avant SkanFact : il vient en déduction de janvier (la première année seulement — ensuite, il se calcule).");
   b('#carry-voir', "Ouvre la déclaration de décembre de l'année d'avant : c'est elle qui reporte le crédit dont janvier se sert.");
+  b('#vat-mois', "Ouvre « Le mois » : tout ce que cette déclaration te fait verser, et de quoi la préparer.");
   b('#carry-oublier', "Retire le crédit saisi à la main pour cette année : SkanFact calcule déjà le report.");
   b('[data-cert]', "Note que l'attestation de retenue à la source est reçue.", { nom: 'Marquer reçue', cle: 'cert' });
   b('[data-check]', "Ouvre ce que ce contrôle signale.", { nom: 'Voir', cle: 'check' });
@@ -622,9 +621,8 @@
   b('[data-ec-tva]', "Ouvre la TVA de ce mois : ce que ton cabinet a déclaré, et ce que tes pièces disent aujourd'hui.", { nom: 'Ce qui a changé', cle: 'ec-tva' });
   b('[data-onglet]', "Ouvre l'onglet cité.", { nom: 'Lien' });
   b('#ecr-od', "Saisis une opération diverse (une écriture que tes pièces ne produisent pas).");
-  b('#ecr-csv', "Exporte les écritures en CSV, pour le logiciel de ton comptable.");
-  b('#ecr-fec', "Écrit les écritures de la période au format FEC, que Sage, EBP ou Cegid importent tels quels.");
-  b('#ecr-mail', "Envoie les écritures à ton comptable.");
+  b('[data-ecr-vue]', "Lit les mêmes écritures autrement : pièce par pièce, compte par compte, ou le résumé de l'année par journal.", { nom: 'Lire les écritures', cle: 'ecr-vue' });
+  b('#ecr-od-demander', "Ton cabinet tient ta comptabilité : l'opération se lui demande, dans votre conversation.");
   b('#ecr-plan', "Les numéros de comptes que SkanFact emploie : ton comptable peut les changer.");
   b('#ecr-central-csv', "Exporte le journal centralisateur.");
   b('[data-vue]', null, { onglet: true });

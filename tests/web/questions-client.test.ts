@@ -13,7 +13,7 @@ import { chromium, type Browser } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
-import { ouvrirOnglet } from './livres.ts';
+import { ouvrirOnglet, sortieDuLivre } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -229,11 +229,9 @@ describe('les questions du cabinet chez le client, à la souris', () => {
     await expect.poll(() => p.locator('#cm-comptable').innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/en direct\s: tu n'as rien à lui envoyer/);
     await p.unroute(relectures);
     await ouvrirOnglet(p, 'ventes');
-    await p.locator('#exp-comptable').waitFor({ timeout: 20_000 });
-    await expect.poll(() => p.locator('#exp-cabinet-lit').count(), { timeout: 20_000 }).toBe(1);
-    expect(await p.locator('#exp-comptable').getAttribute('class')).not.toContain('btn-primary');
-    // (1.130.0) Point 17 de la revue du mois d'un client : il envoie par e-mail, à quelqu'un d'autre ; son nom le dit.
-    expect((await p.locator('#exp-comptable').innerText()).trim()).toBe('Envoyer par e-mail…');
+    // (1.130.0) Point 17 de la revue du mois d'un client : il envoie par e-mail, à quelqu'un d'autre ; la ligne du menu le dit.
+    expect(net(await (await sortieDuLivre(p, /Envoyer/)).innerText())).toBe('Envoyer par e-mail… à quelqu\'un d\'autre : ton cabinet lit déjà tout');
+    await p.keyboard.press('Escape');
 
     // ── (1.192.0) Écrire à son cabinet depuis une vente, comme depuis un achat : la conversation s'ouvre, la pièce nommée ──
     await poser('clients', 'c1', { id: 'c1', name: 'Quincaillerie Ben Salah', matricule: '', address: '', email: '', phone: '', currency: 'DT' });

@@ -123,9 +123,9 @@ describe('les finitions du téléphone et de la tablette', () => {
         await aller(p, '#/compta', '#c-tabs');
         await p.locator('#c-tabs [data-tab="livres"]').tap();
         await p.locator('#c-sous [data-tab="ecritures"]').tap();
-        await p.locator('#c-body .pay-grid .v').first().waitFor({ timeout: 10_000 });
-        await lire(p, `Livre-journal à ${l}`, '#c-body .pay-grid .v', true);
-        expect(await p.locator('#ecr-od-demander').evaluate((e) => { const b = e.getBoundingClientRect(), c = (e.closest('.panel') as HTMLElement).getBoundingClientRect(); return b.left >= c.left && b.right <= c.right; })).toBe(true);
+        await p.locator('#ecr-t tfoot td.nw').first().waitFor({ timeout: 10_000 });
+        await lire(p, `Livre-journal à ${l}`, '#ecr-t :is(.ecr-l, tfoot) td.r', true);
+        expect(await p.locator('#ecr-od-demander').evaluate((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= document.documentElement.clientWidth; })).toBe(true);
       }
       expect(erreurs).toEqual([]);
       await cx.close();

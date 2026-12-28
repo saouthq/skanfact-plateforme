@@ -16,7 +16,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
-import { ouvrirOnglet } from './livres.ts';
+import { ouvrirOnglet, sortieDuLivre } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -160,7 +160,7 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await onglet('cabinet');
     await expect.poll(async () => lire('.page-head .sous'), { timeout: 15_000 }).toBe('Ce que ton cabinet a fait, et ce qu\'il attend de toi');
     await onglet('ventes');
-    expect(await lire('.page-head .sous')).toBe('Tes ventes, tes achats, ta TVA et tes écritures, pièce par pièce');
+    expect(await lire('.page-head .sous')).toMatch(/^Tes ventes (de |d')[a-zéû]+( 2026)?$/);
     expect(await lire('.page-head .chemin')).toBe('Accueil Comptabilité');
     expect(await p.locator('.lf.mg.cpt .mg-barre #c-tabs.pa-seg').count()).toBe(1);
     expect(await p.locator('.lf.mg.cpt .mg-barre #c-period select').count()).toBe(2);
@@ -172,12 +172,15 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await onglet('tva');
     await expect.poll(async () => lire('#vat-cabinet'), { timeout: 15_000 }).toBe('Déposée par ton cabinet le 27/10/2026 (réf. TEJ-2026-0927). i');
     expect(await lire('#vat-ecart p')).toBe('Tes pièces de septembre 2026 disent aujourd\'hui une TVA déductible de 4 222,769 DT ; ton cabinet en a déclaré 4 126,439 DT (+ 96,330 DT). Une pièce arrivée après le dépôt se reprend sur une déclaration suivante : dis-le à ton cabinet.');
-    expect(await lire('#vat-achats')).toBe('Voir les achats de septembre');
-    // Le tableau de l'année le dit à son mois ; le résultat d'un mois à perte porte un vrai signe moins.
+    expect(net(await p.locator('.vat-line', { has: p.locator('#vat-achats') }).innerText())).toBe('− TVA déductible sur tes achats Voir 4 222,769 DT');
+    // Le tableau de l'année le dit à son mois.
     expect(net(await p.locator('tr[data-vm="09"] td').first().innerText())).toBe('septembre déposée');
     expect(net(await p.locator('tr[data-vm="10"] td').first().innerText())).toBe('octobre');
-    expect(await lire('#c-body')).toMatch(/−\d+ % du chiffre d'affaires/);
     await photo('tva-09');
+    // Le résultat d'un mois à perte porte un vrai signe moins (1.390.463 : il a son livre).
+    await onglet('resultat');
+    expect(await lire('#p-resultat')).toMatch(/−\d+ % du chiffre d'affaires/);
+    await onglet('tva');
     // « Le dire à mon comptable » : la conversation s'ouvre, le message écrit.
     await p.locator('#vat-ecart-dire').click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/comptable');
@@ -193,7 +196,8 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await mois('10');
     await onglet('tva');
     await expect.poll(async () => lire('#vat-cabinet'), { timeout: 15_000 }).toBe(`Ton cabinet ne l'a pas encore déposée : ${jourDeTunis() > '2026-11-28' ? 'la date limite était le' : 'il a jusqu\'au'} 28/11/2026. Lui écrire`);
-    expect(await lire('#vat-ventes')).toBe('Voir les ventes d\'octobre');
+    expect(await lire('#lv-tva h2')).toMatch(/^La TVA d'octobre 2026/);
+    expect(await p.locator('#vat-ventes').count()).toBe(1);
     expect(await p.locator('#vat-ecart').count()).toBe(0);
 
     // ── 4. Les échéances (1.390.462) : ce que le cabinet a déposé, et ce qu'il doit encore déposer ; « Je l'ai déposée moi-même » reste offert.
@@ -219,7 +223,7 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await expect.poll(async () => lire('#toast')).toMatch(/^septembre 2026 clôturé Le dire à mon comptable/);
     expect(await p.locator('#clot-cabinet').innerText()).not.toContain('Clôture-les aussi');
     // (1.390.285, essai B n° 112) Octobre, prochain mois à clôturer : ce qui attend au brouillard du cabinet se dit aussi.
-    await expect.poll(async () => net(await p.locator('#c-body').innerText()), { timeout: 15_000 }).toMatch(/\d+ écritures? attendent? la validation de ton cabinet Datées? de octobre 2026, (elles sont|elle est) encore au brouillard de ses livres : ta clôture ne (les|la) fige pas\. Demande-lui où il en est\./);
+    await expect.poll(async () => net(await p.locator('#c-body').innerText()), { timeout: 15_000 }).toMatch(/\d+ écritures? attendent? la validation de ton cabinet Datées? d'octobre 2026, (elles sont|elle est) encore au brouillard de ses livres : ta clôture ne (les|la) fige pas\. Demande-lui où il en est\./);
     await p.locator('#toast-undo').click();
     await expect.poll(async () => net(await p.locator('#msg-racine textarea').first().inputValue()), { timeout: 10_000 }).toBe('Bonjour, j\'ai clôturé jusqu\'au 30/09/2026 : mes pièces jusqu\'à cette date ne bougeront plus.');
     await p.getByRole('button', { name: 'Envoyer', exact: true }).click();
@@ -234,7 +238,7 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await rf.locator('input[name=all]').check();
     await rf.locator('#ok').click();
     await expect.poll(async () => lire('#toast')).toMatch(/^Période rouverte Le dire à mon comptable/);
-    // Le toast passé, le journal garde le geste : la dernière ligne se redit.
+    // Le toast passé, l'historique garde le geste : la dernière ligne se redit.
     await p.waitForTimeout(6500);
     await p.locator('#clot-dire').click();
     await expect.poll(async () => net(await p.locator('#msg-racine textarea').first().inputValue()), { timeout: 10_000 }).toBe('Bonjour, j\'ai rouvert toutes mes périodes clôturées, motif : Facture d\'emballages retrouvée. Des pièces de ces mois peuvent changer : je te dirai lesquelles.');
@@ -246,8 +250,11 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
     await p.locator('#c-tabs').waitFor({ timeout: 20_000 });
     await onglet('ecritures');
-    await expect.poll(async () => lire('#ecr-mail'), { timeout: 10_000 }).toBe('Envoyer par e-mail…');
-    expect(await lire('#ecr-cabinet-lit')).toBe('Ton cabinet lit tes pièces en direct : il n\'y a rien à lui envoyer. Ce bouton sert à les envoyer à quelqu\'un d\'autre, par e-mail. Sa balance peut différer de celle-ci sur trois points : la déclaration du mois n\'y est que lorsqu\'il l\'a passée ; ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'attente 471 ; et la dotation ou la cession d\'un bien (comptes 28, 681, 675) n\'y est qu\'une fois qu\'il a repris la fiche du bien.');
+    await expect.poll(async () => net(await (await sortieDuLivre(p, /à quelqu'un d'autre/)).innerText()), { timeout: 20_000 }).toBe('Envoyer par e-mail… à quelqu\'un d\'autre : ton cabinet lit déjà tout');
+    await p.keyboard.press('Escape');
+    // Par compte, là où une balance se compare : ce qui la sépare de celle du cabinet.
+    await p.locator('[data-ecr-vue="compte"]').click();
+    expect(await lire('#ecr-cabinet-lit')).toBe('Ton cabinet lit tes pièces en direct : il n\'y a rien à lui envoyer. Sa balance peut différer de celle-ci sur trois points : la déclaration du mois n\'y est que lorsqu\'il l\'a passée ; ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'attente 471 ; et la dotation ou la cession d\'un bien (comptes 28, 681, 675) n\'y est qu\'une fois qu\'il a repris la fiche du bien.');
 
     // ── 7. Au téléphone : la barre passe à la ligne, rien ne déborde.
     const tel = await contexte(mourad, 390, 844);

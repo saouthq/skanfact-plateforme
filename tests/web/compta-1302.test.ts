@@ -75,16 +75,15 @@ describe('la Comptabilité 1.302.0 : la DA des onglets, la pièce dans une péri
   };
   const n = (x: string) => ({ '~n': x });
   const co = { ...C.DEFAULT_COMPANY, currency: 'DT', stampFee: 1 };
-  // Ce que la DA demande à l'intérieur de la carte : les chiffres en rangée, sans tuile ni bande de couleur ; les tableaux à
-  // pleine largeur de la carte, sans cadre à eux.
+  // Ce que la DA demande : les chiffres en rangée, sans tuile ni bande de couleur ; chaque tableau à pleine largeur de SA carte
+  // (1.390.463 : chaque livre a ses cartes à lui), sans cadre à lui.
   const laDA = (p: Page) => p.evaluate(() => {
-    const carte = (document.querySelector('.lf.mg.cpt > .cf-carte') as HTMLElement).getBoundingClientRect();
     const vus = (x: Element) => (x as HTMLElement).getBoundingClientRect().width > 0;
     return {
       rangees: [...document.querySelectorAll('#c-body .stats:not(.rangee), #c-body .pay-grid')].filter(vus).map((s) => getComputedStyle(s).gridTemplateColumns.split(' ').length),
       tuiles: [...document.querySelectorAll('#c-body .stats > .stat, #c-body .pay-grid > div')].filter(vus).map((t) => `${getComputedStyle(t, '::before').content}|${getComputedStyle(t).borderTopLeftRadius}|${getComputedStyle(t).borderLeftWidth}`),
       tableaux: [...document.querySelectorAll('#c-body .panel table.list')].filter(vus).map((t) => {
-        const r = t.getBoundingClientRect(), cs = getComputedStyle(t);
+        const r = t.getBoundingClientRect(), cs = getComputedStyle(t), carte = (t.closest('.panel') as HTMLElement).getBoundingClientRect();
         return `${Math.round(r.left - carte.left)}|${Math.round(carte.right - r.right)}|${cs.borderTopLeftRadius}|${cs.borderLeftWidth}`;
       }),
     };

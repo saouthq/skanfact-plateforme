@@ -3,11 +3,15 @@
 // est relié (modules/socle/ecrans/entreprise/montrer-comptable.js). Ce qu'une personne a écrit ne change pas.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { monterTelephone, net, ORDINATEUR, photo } from './outils-telephone.ts';
+import { jour, monterTelephone, net, ORDINATEUR, photo } from './outils-telephone.ts';
 import { ouvrirOnglet } from './livres.ts';
 
 type Outil = Awaited<ReturnType<typeof monterTelephone>>;
 const PHRASE = 'Montre cette page à ton comptable avant de déposer.', PHRASE_SIMPLE = 'Montre cette page à ton comptable.';
+
+// Un achat sans pièce jointe : « TVA à payer » a quelque chose d'incertain à montrer. (1.390.463 : sans rien à déclarer, elle n'a plus de phrase à dire.)
+const ACHAT: [string, Record<string, unknown>][] = [['suppliers', { id: 's1', name: 'Bois du Sahel' }], ['purchases', { id: 'p1', kind: 'facture', number: 'BS-118', supplierId: 's1', date: jour(), dueDate: jour(), createdAt: 1, currency: 'DT', payments: [], attachments: [],
+  lines: [{ label: 'Panneaux de contreplaqué', description: '', qty: 6, unit: '', unitPrice: 41.35, vatRate: 19, destination: 'charge', deductible: true }] }]];
 
 describe('« Montre cette page à ton comptable »', () => {
   let t: Outil;
@@ -15,7 +19,7 @@ describe('« Montre cette page à ton comptable »', () => {
   afterAll(async () => { await t?.fermer(); });
 
   it('une phrase par page, plus aucune mention à l\'écran ; le bouton quand le comptable est relié ; ce qu\'on a écrit reste', async () => {
-    const a = await t.artisan([['clients', { id: 'c1', name: 'À VÉRIFIER avec Ahmed (dépôt)', city: 'Tunis' }]]);
+    const a = await t.artisan([['clients', { id: 'c1', name: 'À VÉRIFIER avec Ahmed (dépôt)', city: 'Tunis' }], ...ACHAT]);
     const { cx, p, erreurs } = await t.ouvrir(a, '#/compta', ORDINATEUR);
     const page = async () => net(await p.locator('#view').innerText());
     const phrase = p.locator('#montrer-comptable');
@@ -26,8 +30,12 @@ describe('« Montre cette page à ton comptable »', () => {
       await expect.poll(async () => (await page()).split(PHRASE).length - 1, { timeout: 10_000 }).toBe(n);
       expect(await page()).not.toContain('VÉRIFIER');
     }
+    // (1.390.463) Un résultat se montre au comptable, il ne se dépose pas : la phrase s'arrête là.
+    await ouvrirOnglet(p, 'resultat');
+    await expect.poll(() => phrase.locator('span').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe(PHRASE_SIMPLE);
+    await ouvrirOnglet(p, 'tva');
     // Les phrases d'à côté sont entières : une majuscule, un point, pas de parenthèse vide.
-    expect(await page()).toContain('le crédit se reporte sur le mois suivant tout seul.');
+    expect(await page()).toContain('un simple ticket ne suffit pas. Voir cet achat');
     expect(await page()).not.toMatch(/\(\s*\)|\.\s*\.|:\s*\.(\s|$)/);
     // Elle est la dernière chose de la page ; sans comptable relié, pas de bouton.
     expect(await phrase.evaluate((e) => e.parentElement?.id === 'view' && !e.nextElementSibling)).toBe(true);
@@ -63,7 +71,7 @@ describe('« Montre cette page à ton comptable »', () => {
   }, 180_000);
 
   it('dans les Réglages : seulement la page qui a quelque chose d\'incertain, dans sa colonne ; au petit téléphone, la phrase à côté de sa marque', async () => {
-    const a = await t.artisan([]);
+    const a = await t.artisan(ACHAT);
     const { cx, p, erreurs } = await t.ouvrir(a, '#/parametres/efacture', { largeur: 820, hauteur: 1180, doigt: true });
     const phrase = p.locator('#montrer-comptable');
     await expect.poll(() => phrase.count(), { timeout: 15_000 }).toBe(1);

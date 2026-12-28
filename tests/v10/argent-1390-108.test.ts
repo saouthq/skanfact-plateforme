@@ -69,7 +69,7 @@ describe('1.390.108 — trois chiffres d\'argent', () => {
     // (1.390.399) Une seule règle pour ce qu'un mois fait payer, dépôt du cabinet compris : `aDeclarerDuMois`.
     expect(C.aDeclarerDuMois(m).total).toBe(202.9);
     expect(app).toContain('const selon = m => C.aDeclarerDuMois(m), aDeclarer = m => selon(m).total;');
-    expect(app).toContain("['FODEC', vv.fodec]");
+    expect(app).toContain("['La FODEC', vv.fodec]");
     const core = lireEcran('v10/core.js');
     // La prévision : ce que la déclaration d'octobre fera sortir le 28 novembre, au millime du versement du mois.
     const f = C.cashForecast({ ...data, accounts: [], purchases: [], movements: [], recurring: [], payslips: [], employees: [], advances: [], fiscalFilings: [], socialFilings: [] }, societe, 60, '2026-11-05');

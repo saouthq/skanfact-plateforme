@@ -513,8 +513,9 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     const { cx, p, erreurs } = await ouvrir(c, '#/compta', TELEPHONE);
     await ouvrirOnglet(p, 'achats');
     const cartes = p.locator('#c-body .stats > .stat');
-    await cartes.filter({ hasText: 'Total réglé ou dû' }).waitFor();
-    await expect.poll(async () => net(await cartes.filter({ hasText: 'Total réglé ou dû' }).locator('.val').innerText())).toBe('1 469 391,770 DT');
+    await cartes.filter({ hasText: 'Reste à régler' }).waitFor();
+    await expect.poll(async () => net(await cartes.filter({ hasText: 'Reste à régler' }).locator('.val').innerText())).toBe('1 469 391,770 DT');
+    expect(net(await p.locator('#b-wrap tfoot').innerText())).toContain('1 469 391,770');
     await expect.poll(() => cartes.evaluateAll((x) => x.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => (s as HTMLElement).innerText))).toEqual([]);
     expect(erreurs).toEqual([]);
     await cx.close();

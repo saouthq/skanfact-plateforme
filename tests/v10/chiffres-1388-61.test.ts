@@ -15,7 +15,7 @@ describe('le rapport #23', () => {
   // CHIFFRE-1 : la TVA mois par mois montre le montant de la déclaration, timbres et retenues opérées compris.
   it('la TVA mois par mois dit « À déclarer » : TVA, timbres et retenues opérées, comme l\'écriture du mois', () => {
     expect(app2).toContain('const selon = m => C.aDeclarerDuMois(m), aDeclarer = m => selon(m).total;'); // (1.390.399) la même règle partout
-    expect(app2).toMatch(/<td class="r nw" data-vm-declarer>\$\{aDeclarer\(m\) \?/);
+    expect(app2).toMatch(/<td class="r nw k-net" data-vm-declarer>\$\{aDeclarer\(m\) \?/);
     expect(app2).toMatch(/<th class="r">TVA à payer<\/th><th class="r" title="[^"]+">À déclarer<\/th>/);
   });
 
@@ -30,14 +30,15 @@ describe('le rapport #23', () => {
     // (1.390.388) Le chiffre lui-même (retenue à venir, moins ce qu'on doit aux clients) se recompte avec la balance :
     // tests/moteur/compte-clients-1390-388.test.ts ; la phrase se lit à l'écran, tests/web/ventes-1390-388.test.ts.
     expect(app2).toMatch(/const c411 = C\.compteClients\(data, company\(\)\);/);
-    expect(app2).toMatch(/'facture ouverte', 'factures ouvertes'\)\}\$\{dit411\}<\/div>/);
+    // (1.390.463) Sous les quatre chiffres des Ventes, sur toute la largeur : la phrase ne tenait pas dans une case.
+    expect(app2).toMatch(/\$\{dit411 \? `<p class="lv-note" id="lv-411">Reste à encaisser\$\{dit411\}\.<\/p>` : ''\}/);
     // (1.390.390) Le montant de « Tu dois » se compte à l'écran : tests/web/relecture-1390-390.test.ts.
     expect(app1).toMatch(/Tu garderas \$\{nb\(rsAGarderTout\)\} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus/);
   });
 
   // CHIFFRE-6 : le gain de change d'un règlement se dit d'un règlement.
   it('le gain de change nomme aussi le règlement', () => {
-    expect(app2).toMatch(/<div class="sub">règlement, avoir ou acompte à un autre taux que sa pièce<\/div>/);
+    expect(app2).toMatch(/\$\{nonNul\(res\.change\) \? l\(`\$\{res\.change < 0 \? 'Perte de change' : 'Gain de change'\}[^\n]*, 'règlement, avoir ou acompte à un autre taux que sa pièce', res\.change\) : ''\}/);
   });
 
   // CHIFFRE-7 : « Relancer N factures » compte ce que la page Relances propose (sans les reportées).

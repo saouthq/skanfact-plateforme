@@ -18451,9 +18451,8 @@ prouver '« Ranger dans mes achats » proposé sous un fichier envoyé avec un d
   'Amine et son comptable s'\''écrivent : la pastille'
 # (1.191.0) Le fichier d'une réponse se joint dans la conversation, plus dans la fenêtre « Répondre à ton comptable » (qui
 # ne sert plus qu'à corriger une réponse donnée) : ces deux preuves sont reprises par « repondre 3 » et « repondre 4 ».
-prouver '« Envoyer au comptable » en geste principal quand le cabinet lit déjà les ventes' modules/socle/ecrans/entreprise/app-2.js \
-  $'<button class="btn${messagerieVue && messagerieVue.cabinet ? \'\' : \' btn-primary\'}" id="exp-comptable">' $'<button class="btn btn-primary" id="exp-comptable">' \
-  'le client voit les questions envoyées, y répond depuis l'\''onglet Cabinet'
+prouver $'« Envoyer » ne dit plus que le cabinet lit déjà les ventes' modules/socle/ecrans/entreprise/app-2.js \
+  $'hint: lu ? \'à quelqu\\\'un d\\\'autre : ton cabinet lit déjà tout\' : \'le journal, et un message déjà écrit\'' $'hint: \'le journal, et un message déjà écrit\'' 'le client voit les questions envoyées, y répond depuis l'\''onglet Cabinet'
 prouver 'la Comptabilité qui ne se redessine pas quand elle apprend le cabinet' modules/socle/ecrans/entreprise/app-1.js \
   $'if (/^#\\/(compta|paie|relances|garanties)/.test(location.hash) && !$(\'#modal-root .modal\')' $'if (false && !$(\'#modal-root .modal\')' \
   'le client voit les questions envoyées, y répond depuis l'\''onglet Cabinet'
@@ -19879,8 +19878,7 @@ prouver 'mois 129 : « Ne plus me proposer » qui n'\''éteint rien' modules/soc
   "visitesPoser(e => { e.proposer = false; });" "visitesPoser(e => { e.proposer = true; });" \
   'la première page neuve propose sa visite, la suivante se tait ; rouverte, elle propose ; « Ne plus me proposer » les éteint'
 prouver 'mois 130 : « Envoyer au comptable… » sous « ton cabinet lit tout en direct »' modules/socle/ecrans/entreprise/app-2.js \
-  "\${messagerieVue && messagerieVue.cabinet ? 'Envoyer par e-mail…' : 'Envoyer au comptable…'}</button>" "Envoyer au comptable…</button>" \
-  'le client voit les questions envoyées, y répond depuis l'\''onglet Cabinet et en face de la pièce ; la réponse est au serveur'
+  $'label: lu ? \'Envoyer par e-mail…\' : \'Envoyer au comptable…\'' $'label: \'Envoyer au comptable…\'' 'le client voit les questions envoyées, y répond depuis l'\''onglet Cabinet et en face de la pièce ; la réponse est au serveur'
 prouver 'mois 131 : la validation qui finit encore sur une fenêtre à fermer' modules/socle/ecrans/cabinet/app-2.js \
   "if (r.refusees.length) await infoDialog('Validation', lignes.join('\\n'));" "await infoDialog('Validation', lignes.join('\\n')); if (r.refusees.length) void 0;" \
   'Hatem et les justificatifs : le 📎 du client, « sans justificatif », la demande écrite d'\''avance, la validation qui prévient'
@@ -24995,12 +24993,10 @@ prouver 'deux boutons pour clôturer le même septembre' "$A2E" \
 prouver 'clôturer sans pouvoir le dire au comptable' "$A2E" \
   'const direAuCabinet = (msg, e) => { if (avecCab) toastUndo(' 'const direAuCabinet = (msg, e) => { if (false) toastUndo(' \
   "$T301W"
-prouver 'la dernière clôture ou réouverture qui ne se redit plus, le bandeau passé' "$A2E" \
-  "\${i === 0 ? '<button class=\"btn btn-sm\" id=\"clot-dire\">" "\${false ? '<button class=\"btn btn-sm\" id=\"clot-dire\">" \
-  "$T301W"
-prouver '« Envoyer au comptable » les écritures que le cabinet lit en direct' "$A2E" \
-  "? 'Envoyer par e-mail…' : 'Envoyer au comptable'}" "? 'Envoyer au comptable' : 'Envoyer au comptable'}" \
-  "$T301W"
+prouver 'la dernière clôture ou réouverture qui ne se redit plus, le bandeau passé' modules/socle/ecrans/entreprise/app-2.js \
+  $'${avecCab && i === 0 ? \'<button type="button" class="btn btn-sm" id="clot-dire">' $'${false ? \'<button type="button" class="btn btn-sm" id="clot-dire">' "$T301W"
+prouver '« Envoyer au comptable » les écritures que le cabinet lit en direct' modules/socle/ecrans/entreprise/app-2.js \
+  $'label: lu ? \'Envoyer par e-mail…\' : \'Envoyer au comptable\', hint' $'label: \'Envoyer au comptable\', hint' "$T301W"
 prouver '« Voir les ventes de octobre »' "$A2E" \
   'const deMois = m => (/^[aeiouyéèêâh]/i.test(String(m))' 'const deMois = m => (/^[]/i.test(String(m))' \
   "$T301W"
@@ -25043,7 +25039,7 @@ prouver 'au téléphone, la phrase des mois cachés ne se lit pas' "$LCSS" \
   '.lf.mg.cpt .cf-onglet .cpt-tel-seul { display: block; }' '/* rien */' \
   "$T302W"
 prouver 'les mois vides de la TVA jamais marqués' "$A2E" \
-  "\${moisRien.includes(i) ? ' cpt-rien' : ''}" "\${false ? ' cpt-rien' : ''}" \
+  "\${moisRien.includes(i) ? ' cpt-rien' : selon(m).tva" "\${false ? ' cpt-rien' : selon(m).tva" \
   "$T302W"
 prouver 'les mois cachés nommés un par un au lieu de « janvier à août »' "$A2E" \
   ': `${MONTHS[moisRien[k]]} à ${MONTHS[moisRien[f]]}`);' ': MONTHS[moisRien[k]]);' \
@@ -26766,9 +26762,8 @@ prouver 'aide 1.331.0 j : le paie ne parle plus du pointage, et la question ne l
 prouver 'aide 1.331.0 k : la clôture dit « cet ordinateur » au lieu de la personne' modules/socle/ecrans/entreprise/app-1.js \
   'const quiFait = () => nomDuCompte || deviceLabel();' 'const quiFait = () => deviceLabel();' \
   "$AIDE1331J"
-prouver 'aide 1.331.0 l : le journal des clôtures ne dit plus qui' modules/socle/ecrans/entreprise/app-2.js \
-  '<th>Le</th><th>Par</th>|||<td>${e.by ? h(e.by) : '\''<span class="muted">—</span>'\''}</td>' '<th>Le</th>|||' \
-  "$AIDE1331J"
+prouver $'aide 1.331.0 l : l\'historique des clôtures ne dit plus qui' modules/socle/ecrans/entreprise/app-2.js \
+  $'e.by && `par ${h(e.by)}`, ' $'' "$AIDE1331J"
 prouver $'aide 1.331.0 m : l\'article de l\'abonnement renvoie à la licence de l\'application de bureau' modules/socle/aide/guide.js \
   $'Réglages → Abonnement' \
   $'Paramètres → L\'application → Licence' \
@@ -30681,7 +30676,8 @@ prouver $'solde-dit-dernier-bulletin' modules/personnel/ecrans/entreprise/paie.j
 prouver $'une-ligne-entree-depart' modules/personnel/ecrans/entreprise/paie.js $'part ? `départ le ${jjmm(e.endDate)}` : \'\'].filter(Boolean).join(\', \');' $'part ? `départ le ${jjmm(e.endDate)}` : \'\'].filter(Boolean).join(\' ; \');' $'entré et parti dans le même mois : une seule ligne, et le compte des jours payés se lit'
 prouver $'jours-hors-contrat' modules/personnel/ecrans/entreprise/paie.js $'jours payés : ${pct(p.total)} moins ${pct(hors)} hors de son contrat' $'jours payés sur ${pct(p.total)}' $'entré et parti dans le même mois : une seule ligne, et le compte des jours payés se lit'
 prouver $'net-des-bulletins' modules/personnel/ecrans/entreprise/paie.js $"l('Net des bulletins', f(ytd.net))" $"l('Net versé', f(ytd.net))" $'le cumul de l\'année compte TOUS les bulletins, payés ou non : il s\'appelle « Net des bulletins », jamais « Net versé »'
-prouver $'centralisateur-replie' modules/socle/ecrans/entreprise/app-2.js $'`<details id="ecr-central-d"><summary' $'`<details open id="ecr-central-d"><summary' $'fin octobre, le grossiste rattrape septembre : chaque saisie le dit, et la comptable lit tout au 1er octobre'
+prouver $'les écritures s\'ouvrent sur le tableau du comptable' modules/socle/ecrans/entreprise/app-2.js \
+  $'const vue = [\'compte\', \'journal\'].includes(ecrState.vue) ? ecrState.vue : \'piece\'' $'const vue = [\'compte\', \'piece\'].includes(ecrState.vue) ? ecrState.vue : \'journal\'' $'fin octobre, le grossiste rattrape septembre : chaque saisie le dit, et la comptable lit tout au 1er octobre'
 prouver $'regul-refus-s-efface' modules/personnel/ecrans/entreprise/paie.js $"if (lireMontant(\$('#rg [name=amount]', root).value) > 0) \$('#rg-refus', root).hidden = true;" $"if (false) \$('#rg-refus', root).hidden = true;" $'un bulletin payé se régularise sur le mois suivant, sans changer'
 prouver $'regul-etoile-montant' modules/personnel/ecrans/entreprise/paie.js $'<label class="field">${lbl(\'Sens\', \'pay.regulSens\')}' $'<label class="field obligatoire">${lbl(\'Sens\', \'pay.regulSens\')}' $'un bulletin payé se régularise sur le mois suivant, sans changer'
 prouver $'virements-leur-filtre' modules/socle/ecrans/entreprise/app-2.js $"...(nbV ? [['virements', 'Entre mes comptes', nbV]] : [])]" $"]" $'Sarra paie une dépense puis une facture de sa poche : rien ne sort de la BIAT, l\'entreprise lui doit, elle se rembourse ; au Cabinet, D 401 / C 4421 puis D 4421 / C banque'
@@ -31778,9 +31774,7 @@ prouver $'l7-g16-le-compte-replie' modules/socle/ecrans/entreprise/app-2.js \
   $'<details class="span-2 plus-details" id="mf-cp" ${m.kind === \'virement\' ? \'hidden\' : \'\'} open>' \
   $'Sarra paie une dépense puis une facture de sa poche : rien ne sort de la BIAT, l\'entreprise lui doit, elle se rembourse ; au Cabinet, D 401 / C 4421 puis D 4421 / C banque'
 prouver $'l7-g19-chiffre-d-affaires-en-entier' modules/socle/ecrans/entreprise/app-2.js \
-  $'<div class="lbl">Chiffre d\'affaires HT — ${h(periodLabel())}' \
-  $'<div class="lbl">CA HT — ${h(periodLabel())}' \
-  $'la quincaillerie de Sousse ouvre son accueil un lundi matin : chaque carte dit le chiffre de sa page, et le Cabinet le même chiffre d\'affaires'
+  $'<div class="lbl">Vendu, hors taxes ${info(\'dash.caMonth\')}' $'<div class="lbl">CA HT ${info(\'dash.caMonth\')}' $'la quincaillerie de Sousse ouvre son accueil un lundi matin : chaque carte dit le chiffre de sa page, et le Cabinet le même chiffre d\'affaires'
 
 # 1.388.31 — le thème de chacun, sur son appareil (COLLAB-21, décidé).
 prouver $'l8-c21-le-theme-par-appareil' modules/socle/ecrans/entreprise/app-1.js \
@@ -31840,8 +31834,7 @@ prouver "le journal des ventes sans colonne FODEC" modules/socle/ecrans/entrepri
   "...(allRows.some(r => r.fodec) ?" "...(false ?" \
   "Hédi chiffre dix poutrelles : le devis porte la FODEC, la facture tirée du devis la garde, comme une facture directe"
 prouver "la TVA a payer qui tait la FODEC" modules/socle/ecrans/entreprise/app-2.js \
-  '${cur1.fodec ?' '${false ?' \
-  "Hédi chiffre dix poutrelles : le devis porte la FODEC, la facture tirée du devis la garde, comme une facture directe"
+  $', [\'La FODEC\', vv.fodec]' $'' "Hédi chiffre dix poutrelles : le devis porte la FODEC, la facture tirée du devis la garde, comme une facture directe"
 
 # 1.388.43 — SOCIAL-1 : l'indemnité de congés non pris sur un mois complet, et sur le dernier bulletin.
 prouver $'l\'indemnite de conges sur le bulletin rabote' modules/personnel/moteur/compta-paie.js \
@@ -32055,14 +32048,12 @@ prouver 'les Statistiques qui disent « à reverser » de la TVA collectée (1.3
   '</b>, avoirs déduits${Math.abs(cur1.cession.tva)' '</b>, à reverser, avoirs déduits${Math.abs(cur1.cession.tva)' \
   'les Statistiques disent la TVA collectée sans « à reverser »'
 prouver 'Reste à encaisser sans la retenue du 411 (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
-  "'facture ouverte', 'factures ouvertes')}\${dit411}" "'facture ouverte', 'factures ouvertes')}" \
-  '« Reste à encaisser » et « Tu dois » disent l'\''écart avec les comptes 411 et 401'
+  $'${dit411 ? `<p class="lv-note" id="lv-411">Reste à encaisser${dit411}.</p>` : \'\'}' $'' '« Reste à encaisser » et « Tu dois » disent l'\''écart avec les comptes 411 et 401'
 prouver 'Tu dois sans la retenue gardée (1.388.61)' modules/socle/ecrans/entreprise/app-1.js \
   '${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : '\'''\''}' '' \
   'la quincaillerie de Sousse ouvre son accueil un lundi matin'
 prouver 'le gain de change qui oublie le règlement (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
-  '<div class="sub">règlement, avoir ou acompte à un autre taux que sa pièce</div>' '<div class="sub">avoir ou acompte à un autre taux que sa pièce</div>' \
-  'le gain de change nomme aussi le règlement'
+  $'\'règlement, avoir ou acompte à un autre taux que sa pièce\'' $'\'avoir ou acompte à un autre taux que sa pièce\'' 'le gain de change nomme aussi le règlement'
 prouver 'Relancer N factures qui compte les reportées (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
   'const nbRetards30 = C.overdueInvoices(data, company()).filter(C.aRelancer).length;' 'const nbRetards30 = f30.late.clients.length;' \
   'le bouton de relance de la Trésorerie compte comme le menu et la page Relances'
@@ -33343,13 +33334,13 @@ prouver 'dossier du mois echappe la societe' web/public/plateforme/dossier-du-mo
   'le dernier fichier : montants faits'
 prouver 'dossier du mois toute la periode' modules/socle/ecrans/entreprise/app-2.js \
   'const dm = window.SkanDossierDuMois(C, data, company(), p, { label: periodLabel() });' 'const dm = window.SkanDossierDuMois(C, data, company(), { from: rows.length ? rows[0].date : p.from, to: p.to }, { label: periodLabel() });' \
-  'sur toute la période, depuis la barre'
+  'sur toute la période, depuis « Exporter »'
 prouver 'dossier du mois charge a la demande' modules/socle/ecrans/entreprise/app-2.js \
   "if (!window.SkanDossierDuMois && !await chargerScript('../plateforme/dossier-du-mois.js')) return" 'if (false) return' \
-  'sur toute la période, depuis la barre'
+  'sur toute la période, depuis « Exporter »'
 prouver 'dossier du mois depuis envoyer au comptable' modules/socle/ecrans/entreprise/app-2.js \
   '$('"'"'#cpf-dossier'"'"', root).onclick = () => { close(); dossierPiecesSeules(); }; ' '' \
-  'sur toute la période, depuis la barre'
+  'sur toute la période, depuis « Exporter »'
 # ── 1.390.71, L16 : la facture électronique à la demande (docs/leger.md) ──
 prouver 'L16 teif se charge a la demande' web/public/v10/index.html \
   $'  <script src="onboarding.js"></script>' $'  <script src="onboarding.js"></script>\n  <script src="teif.js"></script>' \
@@ -35811,9 +35802,7 @@ prouver $'V10FG la même opération renvoyée passe' serveur/compta/operations.t
   $'(c.apres === null || c.avant === null || canonique(c.avant) !== canonique(c.apres))' \
   $'la comptabilité confiée à un cabinet'
 prouver $'V10FG le bouton Demander' modules/socle/ecrans/entreprise/app-2.js \
-  $'${comptaTenueParCabinet() ? \'<button class="btn btn-primary" id="ecr-od-demander">' \
-  $'${false ? \'<button class="btn btn-primary" id="ecr-od-demander">' \
-  $'le grossiste fait le ménage'
+  $'comptaTenueParCabinet() ? \'<button type="button" class="btn" id="ecr-od-demander">' $'false ? \'<button type="button" class="btn" id="ecr-od-demander">' $'le grossiste fait le ménage'
 
 # 1.390.245 : l'état des impayés n'envoie pas au cabinet ce que son livre dit réglé (essai A)
 prouver $'V10FH la facture lettrée par le cabinet remonte dans l\'état' modules/socle/moteur/core-2.js \
@@ -39766,7 +39755,7 @@ prouver $'V42P — la relance d\'un ticket facturé tait sa facture' modules/soc
 prouver $'V42Q — un achat sans TVA déductible compte parmi ceux à prouver' modules/socle/moteur/core-2.js \
   $'sansJustificatif(p) && r.deductible > 0.0005) reste.set||| v > 0.0005).map(' $'sansJustificatif(p)) reste.set||| v > -1).map(' $'ceux de la période, sans pièce ni justificatif du cabinet'
 prouver $'V42R — « TVA à payer » compte la TVA sans pièce sans un mot' modules/socle/ecrans/entreprise/app-2.js \
-  $'return sp && sp.nb ?' $'return sp && sp.nb < 0 ?' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
+  $'${sp && sp.nb ? `<p class="lv-note" id="vat-sans-piece">' $'${false ? `<p class="lv-note" id="vat-sans-piece">' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
 prouver $'V42S — le brouillon d\'un contrat ouvre un contrat qui n\'existe pas' modules/socle/ecrans/entreprise/app-2.js \
   $'src === \'vente\' || e.aEmettre ?' $'src === \'vente\' ?' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
 prouver $'V42T — la fiche d\'une dépense promet la TVA une fois le ticket joint' modules/socle/ecrans/entreprise/app-1.js \
@@ -43143,7 +43132,7 @@ prouver $'V94E : « 1200 » sans son espace sous une ligne d\'achat' modules/soc
   $'const pct = n => (Math.abs(Number(n)) >= 1000 ? frChiffre(n) : String(n).replace(\'.\', \',\'));' $'const pct = n => String(n).replace(\'.\', \',\');' \
   $'le classeur du fournisseur : la feuille des prix s\'ouvre, la facture passe en dollars, 120 lignes et 119 articles entrent d\'un clic'
 prouver $'V94F : « avant de déposer » dans les Réglages, où rien ne se dépose' modules/socle/ecrans/entreprise/montrer-comptable.js \
-  $'const seDepose = () => /^(compta|paie)$/.test(routeOf(location.hash));' $'const seDepose = () => true;' \
+  $'return page === \'paie\' || (page === \'compta\'' $'return true || (page === \'compta\'' \
   $'dans les Réglages : seulement la page qui a quelque chose d\'incertain, dans sa colonne ; au petit téléphone, la phrase à côté de sa marque'
 prouver $'V94G : le règlement dit « imputés » là où la page dit « déduits »' modules/socle/ecrans/entreprise/app-1.js \
   $'\'avoirs et acomptes déduits\'' $'\'avoirs et acomptes imputés\'' \
@@ -44201,6 +44190,84 @@ prouver $'V112M — un dépôt que tes pièces ne disent plus ne se signale pas'
   $'${x.ecart ?' $'${false ?' $'décembre, un mois en retard, un mois qui a changé, un mois à verser'
 prouver $'V112N — « Ce qui arrive » du mois oublie la déclaration du mois en cours' modules/socle/ecrans/entreprise/compta-mois.js \
   $'const E = lireEch().P.aVenir.slice(0, 4);' $'const E = lireEch().P.aVenir.filter(x => x.regle !== \'tva\' || !x.enCours).slice(0, 4);' $'le mois à déclarer s\'ouvre : un montant, une date, et chaque ligne dit d\'où elle vient'
+prouver $'V113A — chercher change les chiffres du mois' modules/socle/ecrans/entreprise/app-2.js \
+  $'const sum = C.vatSummary(allRows), choisi = q ? C.vatSummary(rows) : sum;' $'const sum = C.vatSummary(rows), choisi = sum;' $'chercher garde les chiffres du mois : seules les listes et leur total changent'
+prouver $'V113B — en cherchant, le total du journal reste celui du mois' modules/socle/ecrans/entreprise/app-2.js \
+  $'choisi = q ? C.vatSummary(rows) : sum;' $'choisi = sum;' $'chercher garde les chiffres du mois : seules les listes et leur total changent'
+prouver $'V113C — un taux de TVA qui ne sert pas s\'affiche à zéro' modules/socle/ecrans/entreprise/app-2.js \
+  $'const taux = C.VAT_RATES.filter(r => nonNul(sum.byRate[r].base) || nonNul(sum.byRate[r].vat)), quand' $'const taux = C.VAT_RATES, quand' $'Ventes : quatre chiffres, le journal et son total, la TVA taux par taux, puis ce qui a été encaissé'
+prouver $'V113D — « Total » et « Retenue » s\'affichent quand personne ne retient' modules/socle/ecrans/entreprise/app-2.js \
+  $'avecRetenue = allRows.some(r => nonNul(r.rs));' $'avecRetenue = true;' $'chercher garde les chiffres du mois : seules les listes et leur total changent'
+prouver $'V113E — chercher un client garde les paiements des autres' modules/socle/ecrans/entreprise/app-2.js \
+  $'const pays = allPays.filter(r => hit(r.number, r.client, r.reference, r.method));' $'const pays = allPays;' $'chercher garde les chiffres du mois : seules les listes et leur total changent'
+prouver $'V113F — un livre ne dit plus son mois' modules/socle/ecrans/entreprise/app-2.js \
+  $'ventes: m => `Tes ventes ${deMois(m)}`' $'ventes: () => \'Tes ventes\'' $'Ventes : quatre chiffres, le journal et son total, la TVA taux par taux, puis ce qui a été encaissé'
+prouver $'V113G — « Exporter » oublie les encaissements' modules/socle/ecrans/entreprise/app-2.js \
+  $'        { icon: \'argent\', label: \'Tes encaissements, pour un tableur\', hint: pays.length ? pl(pays.length, \'paiement\') : \'aucun paiement\', run: () => versTableur(`encaissements-${tag}.csv`, pays, payColumns()) },\n' $'' $'Ventes : quatre chiffres, le journal et son total, la TVA taux par taux, puis ce qui a été encaissé'
+prouver $'V113H — un ticket de caisse se compte comme une facture' modules/socle/ecrans/entreprise/app-2.js \
+  $'r.typeLabel === \'Ticket\' ? \'ticket\' : \'facture\'' $'\'facture\'' $'trois tickets, un pain rendu, le tiroir compté, et la journée se retrouve partout'
+prouver $'V113I — « Reste à régler » ne compte que les achats du mois' modules/socle/ecrans/entreprise/app-2.js \
+  $'<div class="val">${C.money(dette.total, cur)}</div><div class="sub">${dette.pieces.length ? `${pl(dette.pieces.length, \'pièce\')}, tous mois confondus`' $'<div class="val">${C.money(sum.net, cur)}</div><div class="sub">${dette.pieces.length ? `${pl(dette.pieces.length, \'pièce\')}, tous mois confondus`' $'Achats : ce qui a été acheté, réglé, et ce qui reste ; chaque colonne refait le montant à payer'
+prouver $'V113J — le timbre d\'un achat manque au montant à payer' modules/socle/ecrans/entreprise/app-2.js \
+  $'...(allRows.some(r => nonNul(r.fees)) ? [{ key: \'fees\'' $'...(false ? [{ key: \'fees\'' $'Achats : ce qui a été acheté, réglé, et ce qui reste ; chaque colonne refait le montant à payer'
+prouver $'V113K — la TVA qui ne se récupère pas ne se voit plus' modules/socle/ecrans/entreprise/app-2.js \
+  $'avecDeductible = allRows.some(r => nonNul(r.tva - r.deductible));' $'avecDeductible = false;' $'Achats : ce qui a été acheté, réglé, et ce qui reste ; chaque colonne refait le montant à payer'
+prouver $'V113L — « Reste à régler » ne mène nulle part' modules/socle/ecrans/entreprise/app-2.js \
+  $'      brancherChiffre(\'regler\', () => { filtreAchats(A_REGLER); navigate(\'#/achats\'); });\n' $'' $'Achats : ce qui a été acheté, réglé, et ce qui reste ; chaque colonne refait le montant à payer'
+prouver $'V113M — les timbres manquent à ce que la déclaration fait verser' modules/socle/ecrans/entreprise/app-2.js \
+  $'[\'Les timbres de tes factures\', vv.timbres], ' $'' $'« Voir le mois » ouvre ce mois'
+prouver $'V113N — l\'année montre deux colonnes de crédit vides' modules/socle/ecrans/entreprise/app-2.js \
+  $'credits = chain.some(m => nonNul(m.carryIn) || nonNul(selon(m).credit));' $'credits = true;' $'« Voir le mois » ouvre ce mois'
+prouver $'V113O — un crédit se dit déduit du mois qui le fait naître' modules/socle/ecrans/entreprise/app-2.js \
+  $'h(deMois(MONTHS[upTo % 12]))' $'h(deMois(MONTHS[upTo - 1]))' $'« Voir le mois » ouvre ce mois'
+prouver $'V113P — le mois ouvert ne se voit plus dans l\'année' modules/socle/ecrans/entreprise/app-2.js \
+  $'${i + 1 === upTo ? \' aria-current="true"\' : \'\'}' $'' $'« Voir le mois » ouvre ce mois'
+prouver $'V113Q — les salaires manquent au résultat' modules/socle/ecrans/entreprise/app-2.js \
+  $'${nonNul(res.payroll) ? l(`Les salaires' $'${false ? l(`Les salaires' $'Résultat : une ligne par morceau, leur somme est le résultat, et le même que « Le mois »'
+prouver $'V113R — « Le mois » mène à la TVA pour son résultat' modules/socle/ecrans/entreprise/compta-mois.js \
+  $'if (cle === \'resultat\') return o.allerLivre(\'resultat\');' $'if (cle === \'resultat\') return o.allerLivre(\'tva\');' $'Résultat : une ligne par morceau, leur somme est le résultat, et le même que « Le mois »'
+prouver $'V113S — chercher un compte coupe les écritures en deux' modules/socle/ecrans/entreprise/app-2.js \
+  $'toutes.filter(L => L.some(e => C.correspondRecherche([e.piece, e.tiers, e.label, e.account, intitule(e)].filter(Boolean).join(\' \'), q)));' $'toutes.map(L => L.filter(e => C.correspondRecherche([e.piece, e.tiers, e.label, e.account, intitule(e)].filter(Boolean).join(\' \'), q))).filter(L => L.length);' $'chercher garde des pièces entières ; par compte et par journal, les mêmes totaux'
+prouver $'V113T — un règlement passe pour la facture qu\'il paie' modules/socle/ecrans/entreprise/app-2.js \
+  $'geste = i > 0 && src !== \'vente\' ?' $'geste = false ?' $'chercher garde des pièces entières ; par compte et par journal, les mêmes totaux'
+prouver $'V113U — « Par journal » garde une recherche qui n\'y sert à rien' modules/socle/ecrans/entreprise/app-2.js \
+  $'${vue === \'journal\' ? \'\' : `<label class="cherche lv-q">' $'${false ? \'\' : `<label class="cherche lv-q">' $'chercher garde des pièces entières ; par compte et par journal, les mêmes totaux'
+prouver $'V113V — un achat ne s\'ouvre plus depuis son écriture' modules/socle/ecrans/entreprise/app-2.js \
+  $'[\'achat\', \'règlement\'].includes(e.source) ? `#/achat/${e.docId}` : \'\'' $'\'\'' $'chercher garde des pièces entières ; par compte et par journal, les mêmes totaux'
+prouver $'V113W — l\'historique des clôtures ne dit plus le motif' modules/socle/ecrans/entreprise/app-2.js \
+  $'e.reason && `« ${h(e.reason)} »`, ' $'' $'historique dit quand, par qui et pourquoi'
+prouver $'V113X — « Rouvrir » s\'offre quand rien n\'est clos' modules/socle/ecrans/entreprise/app-2.js \
+  $'${closed ? `<button type="button" class="btn btn-sm" id="do-reopen">' $'${true ? `<button type="button" class="btn btn-sm" id="do-reopen">' $'historique dit quand, par qui et pourquoi'
+prouver $'V113Y — une écriture qui attend chez le cabinet se dit « de octobre »' modules/socle/ecrans/entreprise/app-2.js \
+  $'${deMois(next.label)}, ${nBrl > 1' $'de ${next.label}, ${nBrl > 1' $'un grossiste, deux mois, sa comptable'
+prouver $'V113Z — un achat en retard se lit « en retard », sans majuscule' modules/socle/ecrans/entreprise/app-1.js \
+  $'${h(optionStatut(status))}</span>`; }' $'${h(status)}</span>`; }' $'Achats : ce qui a été acheté, réglé, et ce qui reste ; chaque colonne refait le montant à payer'
+prouver $'V114A — un mois sans vente montre un tableau vide' modules/socle/ecrans/entreprise/app-2.js \
+  $'${rows.length ? `<div class="scroll-x" id="j-wrap">' $'${true ? `<div class="scroll-x" id="j-wrap">' $'chercher garde les chiffres du mois : seules les listes et leur total changent'
+prouver $'V114B — au téléphone, « HT » ne se lit plus devant son montant' web/public/plateforme/liste.css \
+  $'  .lf.mg.cpt .lv-t .k-ht::before { content: \'HT \'; }\n' $'' $'au téléphone, une pièce tient en trois lignes, rien ne dépasse'
+prouver $'V114C — au téléphone, une ligne ne dit plus si elle est au crédit' web/public/plateforme/liste.css \
+  $'  .lf.mg.cpt .ecr-t .ecr-l > td:nth-child(5)::after, .lf.mg.cpt .ecr-t tfoot td:nth-child(3)::after { content: \' crédit\'; font-size: 12px; font-weight: 400; color: var(--sb-gris); }\n' $'' $'au téléphone, une pièce tient en trois lignes, rien ne dépasse'
+prouver $'V114D — au téléphone, « Exporter » est trop petit pour un doigt' web/public/plateforme/liste.css \
+  $'  .lf.mg.cpt .lv-tete .btn { grid-area: 1 / 2 / span 2; min-height: 44px; }' $'  .lf.mg.cpt .lv-tete .btn { grid-area: 1 / 2 / span 2; min-height: 36px; }' $'au téléphone, une pièce tient en trois lignes, rien ne dépasse'
+prouver $'V114E — un mois sans écriture n\'a plus le centralisateur de l\'année' modules/socle/ecrans/entreprise/app-2.js \
+  $'${bal.lines || central.pieces ? `<button' $'${bal.lines ? `<button' $'chercher garde des pièces entières ; par compte et par journal, les mêmes totaux'
+prouver $'V114F — un virement reçu perd sa référence dans le livre-journal' modules/socle/ecrans/entreprise/app-2.js \
+  $'${suite ? ` <small class="muted">${h(suite)}</small>` : \'\'}' $'' $'chercher garde des pièces entières ; par compte et par journal, les mêmes totaux'
+prouver $'V114G — la lettre d\'une pièce se répète sur chacune de ses lignes' modules/socle/ecrans/entreprise/app-2.js \
+  $'x.lettre && /^4[012]/.test(x.account)' $'x.lettre' $'chercher garde des pièces entières ; par compte et par journal, les mêmes totaux'
+prouver $'V114H — un mois où il ne s\'est rien passé se remplit de zéros' modules/socle/ecrans/entreprise/app-2.js \
+  $'${moisRien.includes(i) ? RIEN : montantCompta(m.collected)}' $'${montantCompta(m.collected)}' $'chercher garde les chiffres du mois : seules les listes et leur total changent'
+prouver $'V114I — un mois où il ne s\'est rien passé se colore en vert' modules/socle/ecrans/entreprise/app-2.js \
+  $'${moisRien.includes(i) ? \' cpt-rien\' : selon(m).tva ? \'\' : \' row-ok\'}' $'${moisRien.includes(i) ? \' cpt-rien\' : \'\'}${selon(m).tva ? \'\' : \' row-ok\'}' $'chercher garde les chiffres du mois : seules les listes et leur total changent'
+prouver $'V114J — sur « Clôtures », toute la page remonte' web/public/plateforme/liste.css \
+  $'@media (min-width: 761px) { .lf.mg.cpt #c-livres { min-height: 40px; } }\n' $'' $'historique dit quand, par qui et pourquoi'
+prouver $'V114K — un résultat se montre « avant de déposer »' modules/socle/ecrans/entreprise/montrer-comptable.js \
+  $'(page === \'compta\' && [\'mois\', \'calendrier\', \'tva\'].includes(comptaState.tab))' $'page === \'compta\'' $'une phrase par page, plus aucune mention à l'
+prouver $'V114L — une écriture de plusieurs salariés ne nomme que le premier' modules/socle/ecrans/entreprise/app-2.js \
+  $'commun = plusieurs(L) && COMMUN[src],' $'commun = false,' $'une écriture qui réunit plusieurs salariés dit ce qu'
+prouver $'V114M — dans une écriture de paie, une ligne ne dit plus à qui elle est' modules/socle/ecrans/entreprise/app-2.js \
+  $'[\'bulletin\', \'salaire\', \'avance\', \'saisie\'].includes(x.source) ? x.tiers : COMMUN' $'false ? x.tiers : COMMUN' $'une écriture qui réunit plusieurs salariés dit ce qu'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

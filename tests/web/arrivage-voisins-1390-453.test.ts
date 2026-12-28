@@ -43,7 +43,7 @@ describe('la pièce de la douane sur les écrans voisins (1.390.453)', () => {
     await photo('journal');
     await onglet(p, 'tva');
     await p.locator('#vat-douane').waitFor();
-    expect(net(await p.locator('.vat-line', { has: p.locator('#vat-douane') }).innerText())).toMatch(/TVA déductible sur tes achats dont 10 465,200 DT payés à la douane 10 484,200/);
+    expect(net(await p.locator('.vat-line', { has: p.locator('#vat-douane') }).innerText())).toMatch(/TVA déductible sur tes achats dont 10 465,200 DT payés à la douane Voir 10 484,200/);
     expect(net(await p.locator('#vat-avance').innerText())).toMatch(/^L'avance d'impôt payée à la douane ce mois-ci \(5 508,000 DT\) n'est pas de la TVA : elle vient en moins de l'impôt de l'année\./);
     await p.locator('#vat-avance').scrollIntoViewIfNeeded();
     await photo('tva');

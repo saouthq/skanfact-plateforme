@@ -118,14 +118,15 @@ describe('1.388.42 (FISC-1) : la FODEC d\'un produit fabriqué suit le devis jus
     await aller('#/compta');
     await ouvrirOnglet(p, 'ventes');
     const corps = async () => net(await p.locator('#c-body').innerText().catch(() => ''));
-    await expect.poll(corps, { timeout: 15_000 }).toContain('FODEC collectée : 25,000 DT (dans la base de la TVA)');
-    const ligne19 = net(await p.locator('#c-body tr', { hasText: 'TVA 19 %' }).first().innerText());
-    expect(ligne19).toBe('TVA 19 % 2 500,000 DT 25,000 DT 2 525,000 DT 479,750 DT');
+    await expect.poll(corps, { timeout: 15_000 }).toMatch(/TVA collectée i? ?479,750 DT et 1,000 de timbres · FODEC 25,000/);
+    expect((await p.locator('#lv-taux tr').allInnerTexts()).map(net)).toEqual([expect.stringMatching(/^TAUX HORS TAXES FODEC BASE IMPOSABLE TVA$/i), '19 % 2 500,000 25,000 2 525,000 479,750']);
     expect(await p.locator('#c-body th', { hasText: 'FODEC' }).count()).toBeGreaterThanOrEqual(2);
     await p.screenshot({ path: path.join(PHOTOS, 'fodec-devis-1388-ventes.png'), fullPage: true });
     await ouvrirOnglet(p, 'tva');
-    await expect.poll(async () => net(await p.locator('#vat-autres').innerText().catch(() => '')), { timeout: 15_000 })
-      .toBe('Se déclarent aussi : timbres des factures de la période 1,000 DT · FODEC collectée 25,000 DT · retenues que tu as opérées 0,000 DT, à reverser. Les retenues subies (0,000 DT) ne se versent pas : elles s\'imputent sur ton impôt, avec leurs attestations.');
+    // Ce que la déclaration porte, ligne par ligne : la FODEC s'y verse avec la TVA ; sans retenue subie, rien n'en parle.
+    await expect.poll(async () => (await p.locator('#vat-portes .vat-line').allInnerTexts()).map(net), { timeout: 15_000 }).toEqual(['La TVA 479,750', 'Les timbres de tes factures 1,000', 'La FODEC 25,000']);
+    expect(net(await p.locator('#vat-a-verser').innerText())).toContain('tu verses 505,750 DT');
+    expect(await p.locator('#vat-autres').count()).toBe(0);
     await p.screenshot({ path: path.join(PHOTOS, 'fodec-devis-1388-tva.png'), fullPage: true });
 
     // (FISC-8) Émise, la facture dit « FODEC » sur la ligne qui la porte ; (1.390.210) la mention remplace la case cochée

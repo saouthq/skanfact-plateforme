@@ -13,7 +13,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
-import { ouvrirOnglet } from './livres.ts';
+import { ouvrirOnglet, sortieDuLivre } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -240,7 +240,7 @@ describe('les pages en lecture seule, à la souris', () => {
     await p.evaluate(() => { location.hash = '#/compta'; });
     await expect.poll(() => p.locator('#sans-paie').innerText().then(net).catch(() => '')).toContain('cette comptabilité ne compte ni les salaires');
     await ouvrirOnglet(p, 'ecritures');
-    await p.locator('#ecr-fec').click();
+    await (await sortieDuLivre(p, /Le fichier FEC/)).click();
     await expect.poll(() => p.locator('#modal-root .modal h2').last().innerText().then(net).catch(() => '')).toBe('Le fichier FEC ne s\'écrit pas sans la paie');
     await p.keyboard.press('Escape');
     // Les marges, puis l'affaire.

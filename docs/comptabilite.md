@@ -55,8 +55,6 @@ aucune connexion avec le site des impôts. *À VÉRIFIER avec un comptable : le 
 la part de la paie se note où la Paie la lit (`dm-AAAA-MM`, par le point d'extension `declarations-sociales`, `noterPaiement`). Même jour, même
 compte ; « Annuler » défait les deux. Une pénalité de retard se note à part.
 
-**Ce que la page ne fait pas encore** : refaire les tableaux des livres (lot « Livres »).
-
 ## « Échéances » (1.390.462 ; `compta-mois.js`, avec « Le mois »)
 
 *Le dessin a été montré à Skander le 28/12/2026.* La page disait « Marquer déposée » à chaque ligne sans montant, le réglage était en bas, et quatre
@@ -80,6 +78,33 @@ Le calcul est `pageDesEcheances(data, opts)` (`core-paie.js`) : `{ retards, avan
 *À VÉRIFIER avec un comptable* : l'acompte d'une entreprise dont l'impôt de l'an dernier est nul (la ligne dit « seulement si tu as payé de l'impôt
 l'an dernier »).
 
+## « Livres » (1.390.463 ; `app-2.js`)
+
+Six livres, un par question : **Ventes | Achats | TVA à payer | Résultat | Écritures | Clôtures** ; avec la Comptabilité complète, Grand livre,
+Balance et États financiers. Avant, le journal des ventes venait après quatre taux de TVA à zéro et quatre boutons d'export, le résultat se cachait
+au bas de « TVA à payer », et une pièce s'écrivait en lignes détachées dans un tableau de neuf colonnes.
+
+1. **Un livre est SA liste.** Son nom, combien de lignes, la recherche et « Exporter » sur une seule ligne (`teteLivre`) ; les chiffres de la période
+   au-dessus, le total en bas du tableau (`totaux`), le reste après.
+2. **Les chiffres du haut sont ceux de la période, toujours.** Une recherche ne change que les listes et leur total, et la page le dit.
+3. **Rien que des zéros ne s'affiche pas** : un taux de TVA qui ne sert pas, une colonne (FODEC, retenue, timbre, catégorie, crédit) que rien ne
+   remplit, le classement d'une seule catégorie, les attestations quand il n'en manque aucune. Dans l'année de la TVA, un mois où il ne s'est rien
+   passé a des tirets, et rien ne le colore.
+4. **Les colonnes refont le montant** : hors taxes, plus la TVA, plus le timbre et les frais, moins la retenue, font « À payer », ligne par ligne et
+   en bas (l'essai les additionne).
+5. **Une seule sortie : « Exporter »**, un menu qui dit ce que chaque fichier contient. Le geste qui saisit (« + Opération diverse ») reste en haut.
+6. **« TVA à payer » a deux cartes** : le calcul, et ce que la déclaration fait verser en tout (`versementDuMois`, comme « Le mois », où « Voir le
+   mois » mène). Le crédit de l'an passé se reporte sous l'année.
+7. **« Résultat » se lit de haut en bas**, une ligne par morceau ; leur somme est le résultat, et c'est celui du « Mois ».
+8. **Une écriture ne se coupe pas** : une pièce et ses comptes dessous, dans l'ordre des numéros ; la recherche garde des pièces entières, une page
+   aussi. Son titre est ce que l'écriture dit : le geste (« Règlement »), la pièce, le tiers, et en petit ce qui suit (la période d'un contrat, la
+   référence d'un virement). Une lettre ne se lit que sur la ligne du client ou du fournisseur. « Par compte » et « Par journal » lisent les mêmes lignes ;
+   le centralisateur porte sur l'année, et s'exporte même un mois sans écriture.
+9. **Au téléphone, une pièce tient en trois lignes** (`data-sans-cartes`, classes `k-*` : le numéro et le montant, le nom et l'état, la date et ses
+   montants) ; à la tablette debout, ce qui se replie se dit sous son voisin (`docs/telephone.md`).
+10. **« avant de déposer » ne se dit que là où une déclaration se prépare** : « Le mois », « Échéances », « TVA à payer » (`seDepose`,
+    `montrer-comptable.js`). Un résultat, un journal ou une clôture se montrent au comptable, ils ne se déposent pas.
+
 ## Sur un écran étroit
 
 Sous 1 350 px, les mois font deux rangées de six (« en retard » ne tient plus dans un douzième de la page). Au téléphone, la bande défile, l'année
@@ -91,4 +116,5 @@ une ligne, la base et le taux dessous.
 ## Les essais
 
 `tests/moteur/le-mois-1390-460.test.ts` (le calcul, au millime), `tests/web/compta-mois-1390-460.test.ts` (l'écran), `tests/web/atelier-mois.ts` (le
-studio et ses douze mois), `tests/web/livres.ts` (`ouvrirOnglet` et `ouvrirLivre`, pour tout essai qui va dans un livre).
+studio et ses douze mois), `tests/web/livres.ts` (`ouvrirOnglet` et `ouvrirLivre`, pour tout essai qui va dans un livre),
+`tests/web/livres-1390-463.test.ts` et son atelier `atelier-livres.ts` (une quincaillerie : deux taux, une retenue, des frais, une TVA perdue).

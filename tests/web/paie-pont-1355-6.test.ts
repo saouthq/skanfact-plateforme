@@ -118,7 +118,7 @@ describe('la paie confiée au cabinet, et sa déclaration du mois, des deux côt
     };
     await tvaDu(m);
     await expect.poll(async () => espace(await p.locator('#vat-paie').innerText()), { timeout: 15_000 })
-      .toMatch(new RegExp(`^La même déclaration porte la part paie (d'|de )${MOIS[m - 1]} ${y} \\(retenues et taxes sur les salaires\\) : [\\d ,]+ DT, à verser (avant le|— la date limite était le) \\d{2}/\\d{2}/\\d{4}\\. Voir la part paie$`));
+      .toMatch(new RegExp(`^La part paie \\(retenues et taxes sur les salaires\\) : [\\d ,]+ DT, à verser (avant le|— la date limite était le) \\d{2}/\\d{2}/\\d{4}\\. Voir la part paie$`));
     if (m > 1) { await tvaDu(m - 1); expect(await p.locator('#vat-paie').count()).toBe(0); }
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/paie`);
     await p.locator('#p-tabs').waitFor({ timeout: 20_000 });

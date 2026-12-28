@@ -330,7 +330,7 @@ describe('le lot achats, à l\'écran', () => {
     await aller(p, '#/compta');
     await plusTard(p);
     await ouvrirOnglet(p, 'clotures');
-    await expect.poll(async () => net(await p.locator('#c-body').innerText()), { timeout: 10_000 }).toMatch(/État/);
+    await expect.poll(async () => net(await p.locator('#c-body').innerText()), { timeout: 10_000 }).toMatch(/^Clôturer mars 2026/);
     expect(net(await p.locator('#c-body').innerText())).toContain('sans justificatif');
 
     // 9. La fiche du fournisseur, à 1366 px : rien ne défile de côté, et le reste à payer se lit.

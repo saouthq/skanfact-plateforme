@@ -288,6 +288,8 @@ describe('les immobilisations 1.314.0 : le matériel de l\'épicerie, vu de part
     await ouvrirOnglet(p, 'ecritures');
     // (1.390.460) Les livres s'ouvrent sur le mois que la page montre : la revente peut être d'un autre.
     await p.locator('#c-month').selectOption('');
+    // (1.390.463) Ce qu'un compte totalise se lit « Par compte ».
+    await p.locator('[data-ecr-vue="compte"]').click();
     await p.waitForTimeout(1200);
     const journal = await vue();
     expect(journal).toContain('775 Produits des cessions d\'immobilisations 0,000 120,000 − 120,000');

@@ -195,8 +195,8 @@ describe('la caisse 1.313.0 : la journée d\'une épicerie, vue de partout', () 
     expect(net(await p.locator('.a-der').innerText())).toContain(`AVO-${an}-001 Vente au comptoir ·`);
     await aller('#/compta');
     await ouvrirLivre(p, 'ventes', jourDe(0));
-    await expect.poll(vue).toContain(`Chiffre d'affaires HT — ${mois} ${an}`);
-    expect(await vue()).toContain('45,751 DT 4 documents, avoirs déduits');
+    await expect.poll(vue).toContain(`Tes ventes ${/^[ao]/.test(mois) ? 'd\'' : 'de '}${mois}`);
+    expect(await vue()).toMatch(/Vendu, hors taxes i? ?45,751 DT 3 tickets, 1 avoir/);
     expect(await vue()).toContain(`AVO-${an}-001 avoir · TIC-${an}-001 Vente au comptoir`);
     await aller('#/factures');
     expect(net(await p.locator('#list-wrap tbody tr.clickable').first().innerText())).toContain('Vente au comptoir');

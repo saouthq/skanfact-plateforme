@@ -17,7 +17,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
-import { ouvrirOnglet } from './livres.ts';
+import { ouvrirOnglet, sortieDuLivre } from './livres.ts';
 
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -246,13 +246,13 @@ describe('la Comptabilité 1.303.0 : la période validée par le cabinet dite pa
     // ── D. L'assurance du local avancée par le gérant, en opération diverse ──
     await p.evaluate(() => { location.hash = '#/compta'; });
     await ouvrirOnglet(p, 'ecritures');
-    // (1.387.42, issue 16, constat 19) Le centralisateur (journaux × débit/crédit) est l'outil du comptable : replié pour le
-    // gérant, l'export reste à la vue ; il se déplie d'un clic.
-    await p.locator('#ecr-central-d').waitFor({ timeout: 15_000 });
-    expect(await p.locator('#ecr-central-d').evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
-    expect(await p.locator('#ecr-central').isVisible()).toBe(false);
-    expect(await p.locator('#ecr-central-csv').isVisible()).toBe(true);
-    await p.locator('#ecr-central-d > summary').click();
+    // (1.387.42, issue 16, constat 19 ; 1.390.463) Le centralisateur (journaux × débit/crédit) est l'outil du comptable : le gérant
+    // tombe sur ses pièces ; « Par journal » l'ouvre d'un clic, et son fichier est dans « Exporter ».
+    await p.locator('#ecr-vue [aria-pressed="true"]', { hasText: 'Pièce par pièce' }).waitFor({ timeout: 15_000 });
+    expect(await p.locator('#ecr-central').count()).toBe(0);
+    await sortieDuLivre(p, /Le journal centralisateur, pour un tableur/);
+    await p.keyboard.press('Escape');
+    await p.locator('[data-ecr-vue="journal"]').click();
     await expect.poll(() => p.locator('#ecr-central').isVisible()).toBe(true);
     // (1.390.244, Skander le 13/12/2026) Le cabinet tient sa comptabilité : l'opération diverse ne se saisit plus chez elle,
     // elle se demande au cabinet, qui la passe dans ses livres. La page le dit avant tout geste.

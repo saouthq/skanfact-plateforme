@@ -37,7 +37,7 @@ describe('1.390.396 : la relecture, à l\'écran', () => {
     await ouvrirOnglet(p, 'tva');
     const ligne = p.locator('#vat-sans-piece');
     await ligne.waitFor({ timeout: 15_000 });
-    expect(net(await p.locator('.vat-box').innerText())).toContain('TVA déductible sur tes achats 9,785 DT');
+    expect(net(await p.locator('#lv-tva .vat-box').innerText())).toContain('TVA déductible sur tes achats Voir 9,785 DT');
     expect(net(await ligne.innerText())).toBe('Dans la TVA déductible, 3,800 DT viennent de 1 achat sans pièce jointe : il te faut une facture à ton nom, un simple ticket ne suffit pas. Voir cet achat');
     await ligne.scrollIntoViewIfNeeded();
     await photo('2-tva');

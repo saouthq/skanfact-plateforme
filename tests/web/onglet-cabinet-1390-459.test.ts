@@ -42,7 +42,7 @@ it('il dit qui tient le dossier, ce qu\'il attend, et où en est chaque mois ; u
 
   // « Voir la TVA » ouvre le calcul du mois de la ligne.
   await p.locator('[data-dc-tva="2026-09"]').click();
-  await expect.poll(() => texte(p, '#c-body')).toContain('Déclaration de TVA — septembre 2026');
+  await expect.poll(() => texte(p, '#c-body')).toMatch(/^La TVA de septembre 2026/);
   // « Répondre » ouvre la conversation, le curseur dans la question qu'on vient de lire.
   await p.locator('#c-tabs [data-tab="cabinet"]').click();
   await p.locator('#dc-repondre').click();

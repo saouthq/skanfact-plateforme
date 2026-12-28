@@ -163,7 +163,7 @@ describe('l\'aide, le guide et le support, à la souris (1.331.0)', () => {
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/aide/cloture`);
     await p.locator('.help-body').waitFor({ timeout: 20_000 });
     await p.locator('[data-geste]').click();
-    await p.getByRole('heading', { name: /Journal des clôtures/ }).waitFor({ timeout: 10_000 });
+    await p.getByRole('heading', { name: /^L'historique/ }).waitFor({ timeout: 10_000 });
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/aide/cloture`);
     await p.locator('.help-body').waitFor({ timeout: 20_000 });
     await p.locator('.aide-tete .chemin [data-home]').click();
@@ -188,15 +188,12 @@ describe('l\'aide, le guide et le support, à la souris (1.331.0)', () => {
     await ouvrirOnglet(p, 'clotures');
     await p.locator('#do-close').click();
     await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Clôturer', exact: true }).click();
-    const ligne = p.locator('table.list tbody tr').filter({ hasText: 'Clôture' }).first();
+    const ligne = p.locator('#lv-clos-journal [data-clot]').first();
     await ligne.waitFor({ timeout: 10_000 });
-    const entetes = await p.locator('table.list thead th').allInnerTexts();
-    expect(entetes.map((x) => x.trim())).toEqual(expect.arrayContaining(['Le', 'Par']));
-    const cellules = (await ligne.locator('td').allInnerTexts()).map(net);
     const [jj, mmm, aaaa] = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }).split('-').reverse();
-    expect(cellules).toContain(`${jj}/${mmm}/${aaaa}`);
-    expect(cellules).toContain(net(nom));
-    expect(cellules.join(' ')).not.toContain('cet ordinateur');
+    expect(net(await ligne.innerText())).toMatch(/^Clos jusqu'au /);
+    expect(net(await ligne.innerText())).toContain(` le ${jj}/${mmm}/${aaaa} · par ${net(nom)}`);
+    expect(net(await ligne.innerText())).not.toContain('cet ordinateur');
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);

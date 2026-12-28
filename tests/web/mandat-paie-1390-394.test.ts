@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 import { jour, monterTelephone, net, ORDINATEUR, photo } from './outils-telephone.ts';
 import { choisirLeMoisDePaie } from './outils-annee.ts';
-import { ouvrirOnglet } from './livres.ts';
+import { ouvrirOnglet, sortieDuLivre } from './livres.ts';
 
 type Banc = Awaited<ReturnType<typeof monterTelephone>>;
 type Compta = { computePayslip: (e: unknown, i: unknown, s: unknown) => { net: number }; baremesPaie: (x: unknown) => unknown };
@@ -55,8 +55,10 @@ describe('1.390.394 : ce que le cabinet reçoit suit son mandat', () => {
     if (hash === '#/compta') await ouvrirOnglet(p, id); else await p.locator(`[data-tab="${id}"]`).first().click({ timeout: 20_000 });
     await p.locator(attend).waitFor({ timeout: 15_000 });
   };
-  const fichier = async (p: Page, bouton: string) => {
-    const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15_000 }), p.locator(bouton).click()]);
+  // Un bouton de la page, ou une ligne de « Exporter » (1.390.463).
+  const fichier = async (p: Page, sortie: string | RegExp) => {
+    const bouton = typeof sortie === 'string' ? p.locator(sortie) : await sortieDuLivre(p, sortie);
+    const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15_000 }), bouton.click()]);
     return { nom: d.suggestedFilename(), texte: fs.readFileSync(String(await d.path()), 'utf8') };
   };
   const annuler = async (p: Page) => {
@@ -96,19 +98,19 @@ describe('1.390.394 : ce que le cabinet reçoit suit son mandat', () => {
     await zone.fill('');
 
     // La Comptabilité : la page montre les noms, les fichiers non, et elle le dit.
-    await onglet(p, '#/compta', 'ecritures', '#ecr-csv');
+    await onglet(p, '#/compta', 'ecritures', '#lv-exporter');
     await p.evaluate(() => { const w = window as unknown as { mails: string[] }; w.mails = []; const clic = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.href.startsWith('mailto:')) w.mails.push(decodeURIComponent(this.href)); else clic.call(this); }; });
     if (await p.locator('#c-year').inputValue() !== String(annee)) await p.locator('#c-year').selectOption(String(annee));
     await p.locator('#c-month').selectOption(mm);
-    await p.locator('#ecr-csv').waitFor();
+    await p.locator('#ecr-t').waitFor();
     expect(net(await p.locator('#ecr-t').innerText())).toContain('Karim Ayadi');
     expect(net(await p.locator('#paie-en-totaux').innerText())).toBe('Dans les fichiers exportés d\'ici, la paie est en totaux, sans le nom ni le net d\'un salarié : ton cabinet n\'a pas la paie dans son mandat. Salarié par salarié, c\'est le journal de paie, dans ta Paie.');
     await p.locator('#paie-en-totaux').scrollIntoViewIfNeeded();
     await photo(p, 'mandat-paie-ecritures');
-    const ecritures = await fichier(p, '#ecr-csv'), fec = await fichier(p, '#ecr-fec');
+    const ecritures = await fichier(p, /Les écritures, pour un tableur/), fec = await fichier(p, /Le fichier FEC/);
     expect(ecritures.nom).toBe(`ecritures-${annee}-${mm}.csv`);
     for (const f of [ecritures, fec]) { expect(f.texte).toContain(`Paiement salaire ${enClair}`); aucunSalarie(f.texte, f.nom); }
-    const jointe = await fichier(p, '#ecr-mail');
+    const jointe = await fichier(p, /Envoyer/);
     aucunSalarie(jointe.texte, 'le fichier de l\'e-mail');
     const mail = (await p.evaluate(() => (window as unknown as { mails: string[] }).mails)).join('\n');
     // L'e-mail annonce les lignes du fichier qu'il accompagne, pas celles de l'écran.
@@ -165,11 +167,11 @@ describe('1.390.394 : ce que le cabinet reçoit suit son mandat', () => {
     bulletins.forEach((x, i) => expect(message).toContain(`- ${dernierFr} · Salaire ${enClair} · ${NOMS[i]} : − ${argent(x.computed.net)} DT`));
     expect(message).not.toContain('5 salaires');
     await zone.fill('');
-    await onglet(p, '#/compta', 'ecritures', '#ecr-csv');
+    await onglet(p, '#/compta', 'ecritures', '#lv-exporter');
     if (await p.locator('#c-year').inputValue() !== String(annee)) await p.locator('#c-year').selectOption(String(annee));
     await p.locator('#c-month').selectOption(mm);
     expect(await p.locator('#paie-en-totaux').count()).toBe(0);
-    expect((await fichier(p, '#ecr-csv')).texte).toContain('Karim Ayadi');
+    expect((await fichier(p, /Les écritures, pour un tableur/)).texte).toContain('Karim Ayadi');
     expect((await b.api('POST', `/entreprises/${a.ent}/compta/valider`, cab.jeton, { jusqua: dernier })).jusqua).toBe(dernier);
     await p.reload();
     await p.locator('#view h1').first().waitFor({ timeout: 30_000 });

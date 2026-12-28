@@ -2469,7 +2469,7 @@
   function badge(status, type) { return `<span class="badge ${h(/ en partie$/.test(status || '') ? 'partielle' : status)}">${h(statutEnTete(C.statusLabel(status, type)))}</span>`; }
   // Statut d'un achat : « à payer » contient une espace, qui ferait deux classes CSS au lieu d'une.
   const BUY_BADGE = { 'à payer': 'b-due', partiel: 'b-part', retard: 'b-late', 'payée': 'b-paid', 'remboursé': 'b-paid' };
-  function buyBadge(status) { return `<span class="badge ${BUY_BADGE[status] || ''}">${h(status)}</span>`; }
+  function buyBadge(status) { return `<span class="badge ${BUY_BADGE[status] || ''}">${h(optionStatut(status))}</span>`; }
   // (1.357.3, bout en bout joué à la souris) Un bon de livraison dont la facture est ÉMISE se dit « facturé » : la
   // bannière de la facture le promettait (« Chaque bon sera marqué « facturé » »), et la liste des bons disait encore
   // « signé ». Le statut du moteur ne change pas (le filtre « Signé » et `bonsAFacturer` le lisent) : c'est le MOT
@@ -18571,8 +18571,8 @@
   const ONGLETS_OPTION = ['grandlivre', 'balance', 'etats'];
   const ONGLET_QUOI = { grandlivre: 'Le grand livre', balance: 'La balance', etats: 'Les états financiers' };
   // (1.390.460 ; le dessin accepté par Skander le 27/12/2026) « Le mois » d'abord ; les livres se rangent sous un seul onglet, « Livres ».
-  const COMPTA_LIVRES = ['ventes', 'achats', 'tva', 'ecritures', 'grandlivre', 'balance', 'etats', 'clotures'];
-  const COMPTA_TABS = [['mois', 'Le mois'], ['ventes', 'Ventes'], ['achats', 'Achats'], ['tva', 'TVA à payer'], ['ecritures', 'Écritures'], ['grandlivre', 'Grand livre'], ['balance', 'Balance'], ['etats', 'États financiers'], ['calendrier', 'Échéances'], ['clotures', 'Clôtures'], ['cabinet', 'Cabinet']];
+  const COMPTA_LIVRES = ['ventes', 'achats', 'tva', 'resultat', 'ecritures', 'grandlivre', 'balance', 'etats', 'clotures'];
+  const COMPTA_TABS = [['mois', 'Le mois'], ['ventes', 'Ventes'], ['achats', 'Achats'], ['tva', 'TVA à payer'], ['resultat', 'Résultat'], ['ecritures', 'Écritures'], ['grandlivre', 'Grand livre'], ['balance', 'Balance'], ['etats', 'États financiers'], ['calendrier', 'Échéances'], ['clotures', 'Clôtures'], ['cabinet', 'Cabinet']];
   // État propre à l'onglet Écritures : sa pagination et son tri ne doivent pas se mélanger à ceux
   // des journaux de la même page.
   const ecrState = { page: 1, sort: null };

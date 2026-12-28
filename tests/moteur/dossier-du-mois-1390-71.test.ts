@@ -106,12 +106,12 @@ describe('1.390.71 — le dossier du mois : les pièces seules, sans écriture',
     expect(corps).toMatch(/f\.piece \? lu\.contenu : lu\.pdf/);
   });
 
-  it('la Comptabilité propose le dossier, sur toute la période, depuis la barre et depuis « Envoyer au comptable »', () => {
+  it('la Comptabilité propose le dossier, sur toute la période, depuis « Exporter » et depuis « Envoyer au comptable »', () => {
     const app = fs.readFileSync('modules/socle/ecrans/entreprise/app-2.js', 'utf8');
-    expect(app).toContain('id="exp-dossier">Le dossier du mois (pièces seules)…</button>');
+    // (1.390.463) Une ligne de « Exporter », dans le livre des ventes comme dans celui des achats.
+    expect(app.match(/label: 'Le dossier du mois \(pièces seules\)…', hint: '[^'\n]+', run: dossierPiecesSeules \}/g)).toHaveLength(2);
     expect(app).toContain('id="cpf-dossier">Le dossier du mois (pièces seules)…</button>');
     const f = app.slice(app.indexOf('const dossierPiecesSeules = async () => {'), app.indexOf('const tete = (phrase, gestes) => {'));
-    expect(app).toContain("$('#exp-dossier').onclick = dossierPiecesSeules;");
     // (1.390.460) « Le mois » propose le même dossier, avec le même geste.
     expect(app).toContain('dossierPieces: dossierPiecesSeules,');
     expect(f.length).toBeGreaterThan(500);

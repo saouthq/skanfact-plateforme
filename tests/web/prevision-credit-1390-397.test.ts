@@ -43,10 +43,10 @@ describe('1.390.397 : le crédit de TVA déposé par le cabinet', () => {
     // Déposée : ses cases partent de ses livres.
     expect((await a.api('PUT', `/entreprises/${ent}/compta/declarations/2025-12`, leila.jeton, { cases: { tvaCollectee: '0,000', tvaDeductible: '0,000', creditReporte: '481,250', netAPayer: '0,000', creditAReporter: '481,250', aDecaisser: '0,000' } })).statut).toBeLessThan(300);
     expect((await a.api('POST', `/entreprises/${ent}/compta/declarations/2025-12/pointer`, leila.jeton, { quoi: 'deposee', le: '2026-01-20' })).statut).toBeLessThan(300);
-    const apres = await lesDeux(), page = () => apres.p.locator('#c-body .panel').first().innerText().then(net);
-    await expect.poll(page, { timeout: 20_000 }).toMatch(/Crédit de TVA reporté .*celui de la déclaration déposée par ton cabinet 481,250 DT/);
+    const apres = await lesDeux(), page = () => apres.p.locator('#c-body').innerText().then(net);
+    await expect.poll(page, { timeout: 20_000 }).toMatch(/− Crédit de TVA reporté i? ?celui de la déclaration déposée par ton cabinet 481,250 DT/);
     // 481,250 − 234,555 = 246,695 restent en crédit : rien à verser.
-    expect(await page()).toMatch(/Crédit de TVA reportable sur la période suivante 246,695 DT/);
+    expect(await page()).toMatch(/En ta faveur, à déduire de février 246,695 DT/);
     expect(await page()).toMatch(/Crédit de TVA venu de décembre 2025 : 481,250 DT — celui de la déclaration déposée par ton cabinet, il vient en déduction de janvier\./);
     expect(await apres.p.locator('#vat-a-verser').count()).toBe(0);
     // Ce que ce crédit ne porte pas encore se dit, ici et à la Trésorerie ; sans dépôt, la phrase n'a rien à dire.

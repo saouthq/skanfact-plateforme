@@ -1520,3 +1520,127 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .dc-tete .dc-lien { margin-block: -13px; }
   .dc-plus { margin-top: 4px; }
 }
+/* (1.390.463) Les livres de la Comptabilité : une carte par liste — son nom, combien, la recherche et « Exporter » sur une ligne —, les chiffres
+   de la période au-dessus, le total en bas du tableau. */
+.lf.mg.cpt .lv, .lf.mg.cpt .lv-deux { display: grid; gap: 16px; }
+.lf.mg.cpt .lv-deux { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.lf.mg.cpt .lv > *, .lf.mg.cpt .lv-deux > * { min-width: 0; }
+.lf.mg.cpt .lv-deux > :only-child { grid-column: 1 / -1; }
+.lf.mg.cpt .cf-onglet .lv .panel { margin: 0; padding: 0; overflow: hidden; }
+.lf.mg.cpt .lv-tete { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 12px 16px; }
+.lf.mg.cpt .lv-deux .lv-tete { box-sizing: border-box; min-height: 52px; padding-block: 8px; }
+.lf.mg.cpt .lv-tete h2 { flex: none; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; font-weight: 650; }
+.lf.mg.cpt .lv-nb { flex: 1; min-width: 0; font-size: 13px; color: var(--sb-gris); }
+.lf.mg.cpt .lv-tete .lv-q { flex: 0 1 280px; min-width: 180px; height: 36px; }
+.lf.mg.cpt .lv-tete .btn { flex: none; min-height: 36px; }
+.lf.mg.cpt .lv-note { grid-column: 1 / -1; margin: 0; padding: 11px 16px 13px; border-top: 1px solid var(--sb-trait); font-size: 13px; line-height: 1.45; color: var(--sb-gris); text-wrap: pretty; }
+.lf.mg.cpt .lv-note.haut, .lf.mg.cpt #lv-cherche { padding-top: 0; border-top: 0; }
+.lf.mg.cpt .lv-note b { color: var(--sb-encre); }
+.lf.mg.cpt .lv-vide { padding: 20px 16px 22px; border-top: 1px solid var(--sb-trait); font-size: 13.5px; color: var(--sb-gris); }
+.lf.mg.cpt .cf-onglet .lv .panel > :is(table.list, .scroll-x, [id$="-wrap"]) { margin-inline: 0; }
+.lf.mg.cpt .cf-onglet .lv .panel > table.list { width: 100%; }
+.lf.mg.cpt .lv .pager { margin: 0; padding: 10px 16px; border-top: 1px solid var(--sb-trait); }
+.lf.mg.cpt .lv ul.rank { margin: 0; padding: 2px 16px 14px; }
+/* Un calcul : une ligne par morceau, sa somme dessous. */
+.lf.mg.cpt .lv-dit { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--sb-gris); text-wrap: pretty; }
+.lf.mg.cpt .cf-onglet .lv .vat-box { max-width: none; }
+.lf.mg.cpt .lv .vat-line, .lf.mg.cpt .lv-l { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0; padding: 10px 16px; border: 0; border-top: 1px solid var(--sb-trait); font-size: 14px; color: var(--sb-encre); }
+.lf.mg.cpt :is(.lv .vat-line, .lv-l) .num { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lf.mg.cpt .lv-l .tx small { display: block; margin-top: 1px; font-size: 13px; line-height: 1.4; color: var(--sb-gris); }
+.lf.mg.cpt .lv .vat-line .btn-lien { margin-inline-start: 6px; }
+.lf.mg.cpt .lv .vat-line.total, .lf.mg.cpt .lv-l.total { border-top: 2px solid var(--sb-trait-fort); font-size: 15px; font-weight: 650; }
+.lf.mg.cpt :is(.lv .vat-line.total, .lv-l.total) .num { font-size: 18px; font-weight: 700; color: var(--sb-encre); }
+.lf.mg.cpt .lv-l.total small { font-weight: 400; }
+.lf.mg.cpt .lv-l > .btn { flex: none; align-self: center; }
+.lf.mg.cpt .lv-l.alerte .tx { color: var(--sb-rouge-texte); }
+.lf.mg.cpt .lv-gestes { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--sb-trait); }
+.lf.mg.cpt .lv .cpt-cab-clot { margin: 0 16px 14px; }
+.lf.mg.cpt .lv-l.total.due .num { color: var(--sb-rouge-texte); }
+.lf.mg.cpt .lv .vat-tete { max-width: none; margin: 0; padding: 12px 16px; border-top: 1px solid var(--sb-trait); font-size: 14.5px; }
+.lf.mg.cpt .lv .cpt-cab { margin: 0; padding: 11px 16px 13px; border-top: 1px solid var(--sb-trait); }
+.lf.mg.cpt .lv .cpt-cab + .inline { margin: 0; padding: 0 16px 14px; }
+.lf.mg.cpt .lv .cpt-ecart { margin: 0 16px 14px; }
+.lf.mg.cpt .lv-t tr[aria-current="true"] > td { background: var(--sb-survol); }
+/* Le livre-journal : une pièce et ses comptes, un trait d'une pièce à l'autre et aucun entre ses lignes. */
+.lf.mg.cpt .lv-outils { padding-top: 0; }
+.lf.mg.cpt .lv-juste { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--sb-doux-texte); }
+.lf.mg.cpt .lv-juste.faux { color: var(--sb-rouge-texte); }
+.lf.mg.cpt .lv-juste svg { box-sizing: border-box; width: 20px; height: 20px; padding: 4px; border-radius: 50%; background: var(--sb-vert-doux); color: var(--sb-vert); }
+.lf.mg.cpt .cf-onglet .lv .ecr-t :is(th, td) { padding-block: 9px; }
+.lf.mg.cpt .cf-onglet .lv .ecr-t tbody td { border-bottom: 0; }
+.lf.mg.cpt .cf-onglet .lv .ecr-t .ecr-p td { padding-block: 11px 3px; border-top: 1px solid var(--sb-trait); }
+.lf.mg.cpt .cf-onglet .lv .ecr-t tbody:first-of-type .ecr-p td { border-top: 0; }
+.lf.mg.cpt .cf-onglet .lv .ecr-t .ecr-l td { padding-block: 3px; color: var(--sb-gris); }
+.lf.mg.cpt .cf-onglet .lv .ecr-t .ecr-l td:nth-child(3) { color: var(--sb-encre); }
+.lf.mg.cpt .cf-onglet .lv .ecr-t .ecr-l:last-child td { padding-bottom: 12px; }
+.lf.mg.cpt .cf-onglet .lv .ecr-t tbody tr:hover > td { background: none; }
+.lf.mg.cpt .ecr-t :is(th, td):first-child { width: 132px; }
+.lf.mg.cpt .ecr-t td:nth-child(2) { width: 74px; }
+.lf.mg.cpt .ecr-a { color: inherit; text-decoration: none; }
+.lf.mg.cpt .ecr-a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.lf.mg.cpt .cf-onglet .lv #ecr-central :is(th, td) { padding-inline: 7px; }
+.lf.mg.cpt .cf-onglet .lv #ecr-central :is(th, td):first-child { padding-inline-start: 16px; }
+.lf.mg.cpt .cf-onglet .lv #ecr-central :is(th, td):last-child { padding-inline-end: 16px; }
+.lf.mg.cpt .lv-plus { margin-inline: 4px auto; }
+@media (min-width: 761px) { .lf.mg.cpt #c-livres { min-height: 40px; } }
+/* À la tablette debout, la date se replie : c'est le numéro qui commence la rangée. */
+@media screen and (min-width: 761px) and (max-width: 1023px) and (pointer: coarse) { .lf.mg.cpt .cf-onglet .lv .lv-t :is(th, td).deb-non:first-child + :is(th, td) { padding-inline-start: 16px; } }
+@media (max-width: 1180px) { .lf.mg.cpt .lv-deux { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .lf.mg.cpt .cf-onglet .lv .lv-k { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 761px) and (max-width: 900px) {
+  .lf.mg.cpt .lv-tete { flex-wrap: wrap; }
+  .lf.mg.cpt .lv-tete .lv-q { order: 9; flex: 1 1 100%; }
+}
+@media (max-width: 760px) {
+  .lf.mg.cpt .lv-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .lf.mg.cpt .lv-tete > :is(h2, .lv-nb) { grid-column: 1; }
+  .lf.mg.cpt .lv-tete .btn { grid-area: 1 / 2 / span 2; min-height: 44px; }
+  .lf.mg.cpt .lv-tete .lv-q { grid-column: 1 / -1; grid-row: 3; height: 44px; margin-top: 8px; }
+  /* Une pièce, trois lignes au plus : son numéro et ce qui reste à payer, à qui et où elle en est, puis la date et ses montants. Le reste se lit sur elle. */
+  .lf.mg.cpt .cf-onglet .lv .lv-t, .lf.mg.cpt .lv-t > :is(tbody, tfoot) { display: block; width: 100%; }
+  .lf.mg.cpt .lv-t > thead, .lf.mg.cpt .lv-t > * > tr > td { display: none; }
+  .lf.mg.cpt .lv-t > * > tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 1px 10px; padding: 11px 16px 12px; border-top: 1px solid var(--sb-trait); }
+  .lf.mg.cpt .cf-onglet .lv .panel .lv-t.lv-t > * > tr > :is(td[colspan], .k-num, .k-nom, .k-net, .k-st, .k-date, .k-ht, .k-tva, .k-geste, .k-rs) { display: block; width: auto; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  .lf.mg.cpt .lv-t :is(td[colspan], .k-num) { grid-area: 1 / 1 / auto / span 3; overflow-wrap: anywhere; }
+  .lf.mg.cpt .lv-t .k-net { grid-area: 1 / 4; font-size: 15px; }
+  .lf.mg.cpt .lv-t .k-nom { grid-area: 2 / 1 / auto / span 3; }
+  .lf.mg.cpt .lv-t .k-st { grid-area: 2 / 4; justify-self: end; }
+  .lf.mg.cpt .lv-t :is(.k-date, .k-ht, .k-tva, .k-rs) { grid-row: 3; font-size: 12.5px; font-weight: 400; color: var(--sb-gris); text-align: start; }
+  .lf.mg.cpt .lv-t .k-ht::before { content: 'HT '; }
+  .lf.mg.cpt .lv-t .k-tva::before { content: 'TVA '; }
+  .lf.mg.cpt .lv-t .k-tva { grid-column: 3 / -1; }
+  .lf.mg.cpt :is(.lv-m, .lv-c) .k-tva, .lf.mg.cpt .lv-t > tfoot .k-tva { grid-column: 2 / -1; }
+  .lf.mg.cpt .lv-m .k-ht::before { content: 'collectée '; }
+  .lf.mg.cpt .lv-c .k-ht::before { content: 'débit '; }
+  .lf.mg.cpt .lv-c .k-tva::before { content: 'crédit '; }
+  .lf.mg.cpt .lv-m .k-tva::before { content: 'déductible '; }
+  .lf.mg.cpt .lv-plus { display: none; }
+  .lf.mg.cpt .lv :is(.vat-line, .lv-note) .btn-lien { margin-inline-start: 0; }
+  .lf.mg.cpt .lv-l > .btn { min-height: 44px; }
+  .lf.mg.cpt .lv-gestes .btn { flex: 1 1 100%; min-height: 44px; justify-content: center; }
+  /* Une écriture au téléphone : la pièce et sa date, puis un compte par ligne avec son montant, débit ou crédit dit en toutes lettres. */
+  .lf.mg.cpt .lv-outils { padding-top: 0; }
+  .lf.mg.cpt .lv-outils > .pa-seg { grid-column: 1 / -1; }
+  .lf.mg.cpt .lv-outils > .lv-q { grid-area: 2 / 1; min-width: 0; }
+  .lf.mg.cpt .lv-outils > .btn { grid-area: 2 / 2; margin-top: 8px; }
+  .lf.mg.cpt .cf-onglet .lv .ecr-t, .lf.mg.cpt .ecr-t > :is(tbody, tfoot) { display: block; width: 100%; }
+  .lf.mg.cpt .ecr-t > thead, .lf.mg.cpt .cf-onglet .lv .panel .ecr-t.ecr-t > * > tr > td:empty { display: none; }
+  .lf.mg.cpt .ecr-t > tbody, .lf.mg.cpt .ecr-t > tfoot { padding: 11px 16px 12px; border-top: 1px solid var(--sb-trait); }
+  .lf.mg.cpt .ecr-t > * > tr { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 0 10px; }
+  .lf.mg.cpt .cf-onglet .lv .panel .ecr-t.ecr-t > * > tr > td { display: block; width: auto; min-width: 0; padding: 2px 0; border: 0; background: none; }
+  .lf.mg.cpt .ecr-t .ecr-p > td:nth-child(1) { grid-area: 1 / 3; color: var(--sb-gris); }
+  .lf.mg.cpt .ecr-t .ecr-p > td:nth-child(2) { grid-area: 1 / 1 / auto / span 2; overflow-wrap: anywhere; }
+  .lf.mg.cpt .ecr-t .ecr-p > td:nth-child(3) { grid-area: 2 / 1 / auto / -1; text-align: start; }
+  .lf.mg.cpt .ecr-t .ecr-l > td:nth-child(4)::after, .lf.mg.cpt .ecr-t tfoot td:nth-child(2)::after { content: ' débit'; font-size: 12px; font-weight: 400; color: var(--sb-gris); }
+  .lf.mg.cpt .ecr-t .ecr-l > td:nth-child(5)::after, .lf.mg.cpt .ecr-t tfoot td:nth-child(3)::after { content: ' crédit'; font-size: 12px; font-weight: 400; color: var(--sb-gris); }
+  .lf.mg.cpt .ecr-t tfoot td:first-child { grid-area: 1 / 1 / span 2 / span 2; }
+  .lf.mg.cpt .ecr-t tfoot td:nth-child(3) { grid-area: 2 / 3; }
+  .lf.mg.cpt .lv-outils .lv-nb { display: none; }
+  .lf.mg.cpt .lv-juste { grid-column: 1 / -1; margin-top: 4px; }
+  .lf.mg.cpt .lv-t .k-rs:not(:has(.muted))::before { content: 'retenu '; }
+  .lf.mg.cpt .cf-onglet .lv .panel .lv-t.lv-t > * > tr > .k-rs:has(.muted) { display: none; }
+  .lf.mg.cpt .cf-onglet .lv #lv-taux table.list { display: table; }
+  .lf.mg.cpt .lv-p .k-date { grid-area: 2 / 4; justify-self: end; }
+  .lf.mg.cpt .lv-p .k-geste { grid-area: 3 / 1 / auto / -1; padding-top: 6px; }
+  .lf.mg.cpt .lv-p .k-geste .btn { width: 100%; min-height: 44px; justify-content: center; }
+}

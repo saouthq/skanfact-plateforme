@@ -242,7 +242,7 @@ window.SkanComptaMois = function (o) {
     if (cle === 'deposer') return deposer();
     if (cle === 'payer') return fenetrePaiement();
     if (cle === 'detail') return o.allerLivre('tva');
-    if (cle === 'resultat') return o.allerLivre('tva', 'p-resultat');
+    if (cle === 'resultat') return o.allerLivre('resultat');
     if (cle === 'echeances') return o.allerEcheances();
     if (cle === 'message') return o.ecrireAuComptable('');
     if (cle === 'ecrire') return o.ecrireAuComptable(`Bonjour, où en est ma déclaration ${deMois(nomMois(x.periode))} ? La date limite était le ${C.fmtDate(x.limite)}.`);
@@ -256,7 +256,7 @@ window.SkanComptaMois = function (o) {
         ...(x.deposee && !L.cab && !vide(x) ? [{ icon: 'texte', label: 'Revoir la déclaration', hint: 'les chiffres recopiés, dans l\'ordre du formulaire', run: () => fenetreDeclaration() }] : []),
         ...(x.deposee && !L.cab && peutDeclarer() ? [{ icon: 'annuler', label: 'Retirer « déposée »', hint: 'si tu l\'as marquée par erreur', run: () => deposer() }] : []),
         ...(x.ventes.n || x.achats.n ? [{ icon: 'dossier', label: 'Les pièces du mois, sans écriture (.zip)', hint: 'pour un comptable qui saisit tout lui-même', run: () => o.dossierPieces() }] : []),
-        ...(x.clos && peutCloturer() ? [{ icon: 'restaurer', label: 'Rouvrir le mois…', hint: 'avec un motif, inscrit au journal des clôtures', run: () => o.allerLivre('clotures') }] : [])] : []),
+        ...(x.clos && peutCloturer() ? [{ icon: 'restaurer', label: 'Rouvrir le mois…', hint: 'avec un motif, inscrit dans l\'historique des clôtures', run: () => o.allerLivre('clotures') }] : [])] : []),
       { titre: 'La Comptabilité' },
       { icon: 'horloge', label: 'Les dates limites et leur réglage', hint: 'ce qui te concerne, et le jour de chacune', run: () => o.allerEcheances() },
       ...(o.sansLivresComplets() ? [{ icon: 'nouveau', label: 'Comptabilité complète…', hint: 'grand livre, balance, états financiers', run: () => o.ajouterComptaComplete() }] : []),

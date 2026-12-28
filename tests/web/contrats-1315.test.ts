@@ -238,7 +238,7 @@ describe('la facturation récurrente 1.315.0 : les contrats de la société de m
     await ouvrirLivre(p, 'ecritures', auj);
     await p.waitForTimeout(1200);
     noter('==== L écritures de l\'entreprise', (await vue()).slice(0, 3000));
-    expect(await vue()).toContain(`VT ${FAC} 411 Facture ${FAC} — Clinique Les Oliviers · période ${de(leMois(moisDecale(-3)))} 536,500`);
+    expect(await vue()).toMatch(new RegExp(`${FAC} · Clinique Les Oliviers · période ${de(leMois(moisDecale(-3)))} VT · n° \\d+ 411 Clients (lettre ${FAC} )?536,500`));
     noter('erreurs', erreurs);
   }, 300_000);
 });

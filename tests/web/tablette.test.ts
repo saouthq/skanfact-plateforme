@@ -83,9 +83,9 @@ describe('la tablette debout', () => {
     expect(await deCote(p)).toBe(0);
     // Le journal des ventes, dans les livres, et ses gestes.
     await ouvrirOnglet(p, 'ventes');
-    await p.locator('#exp-comptable').waitFor({ timeout: 20_000 });
+    await p.locator('#lv-exporter').waitFor({ timeout: 20_000 });
     expect(await deCote(p)).toBe(0);
-    const bord = await p.evaluate(() => ({ bouton: (document.querySelector('#exp-comptable') as HTMLElement).getBoundingClientRect().right,
+    const bord = await p.evaluate(() => ({ bouton: (document.querySelector('#lv-exporter') as HTMLElement).getBoundingClientRect().right,
       vue: (document.querySelector('#view') as HTMLElement).getBoundingClientRect().right }));
     expect(bord.bouton).toBeLessThanOrEqual(bord.vue);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tablette-2-compta.png') });

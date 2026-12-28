@@ -12,7 +12,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
-import { ouvrirLivre } from './livres.ts';
+import { ouvrirLivre, sortieDuLivre } from './livres.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 
@@ -142,8 +142,8 @@ describe('« PDF » d\'une pièce, à l\'écran', () => {
     };
     const { cx, p, erreurs } = await devisOuvert(serveur.adresse, emettre, '#/compta');
     await ouvrirLivre(p, 'ventes', new Date().toISOString());
-    await p.locator('#exp-pdfs').waitFor({ timeout: 20_000 });
-    const [telechargement] = await Promise.all([p.waitForEvent('download', { timeout: 60_000 }), p.locator('#exp-pdfs').click()]);
+    const tous = await sortieDuLivre(p, /Toutes les factures en PDF/);
+    const [telechargement] = await Promise.all([p.waitForEvent('download', { timeout: 60_000 }), tous.click()]);
     const nom = telechargement.suggestedFilename();
     expect(nom).toMatch(/^SkanFact-.+\.zip$/);
     const fichier = path.join(dossier, 'lot.zip');
@@ -175,8 +175,7 @@ describe('« PDF » d\'une pièce, à l\'écran', () => {
     expect(erreurs).toEqual([]);
   }, 180_000);
 
-  // (1.94.0) « Envoyer au comptable… » sans cabinet : le geste principal ; la fenêtre dit que le CSV se télécharge, au
-  // singulier pour une facture.
+  // (1.94.0) « Envoyer au comptable… » sans cabinet : la fenêtre dit que le CSV se télécharge, au singulier pour une facture.
   it('« Envoyer au comptable… » : le journal se télécharge, à joindre soi-même ; « 1 document »', async () => {
     const emettre = async (api: Api, jeton: string, ent: string) => {
       const brouillon = { id: 'f1', type: 'facture', status: 'brouillon', date: new Date().toISOString().slice(0, 10), clientId: 'c1',
@@ -186,10 +185,7 @@ describe('« PDF » d\'une pièce, à l\'écran', () => {
     };
     const { cx, p, erreurs } = await devisOuvert(serveur.adresse, emettre, '#/compta');
     await ouvrirLivre(p, 'ventes', new Date().toISOString());
-    await p.locator('#exp-comptable').waitFor({ timeout: 20_000 });
-    expect(await p.locator('#exp-comptable').getAttribute('class')).toContain('btn-primary');
-    expect(await p.locator('#exp-cabinet-lit').count()).toBe(0);
-    await p.locator('#exp-comptable').click();
+    await (await sortieDuLivre(p, /Envoyer au comptable… ?le journal, et un message déjà écrit/)).click();
     const fenetre = p.locator('#modal-root .modal').last();
     await expect.poll(() => fenetre.locator('textarea[name=body]').inputValue()).toMatch(/: 1 document, /);
     expect(await fenetre.innerText()).toMatch(/se télécharge en CSV\s:\sjoins-le au message/);

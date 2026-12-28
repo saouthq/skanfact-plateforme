@@ -260,10 +260,11 @@ describe('l\'accueil 1.312.0 : les chiffres du jour, ceux de chaque page', () =>
     expect(await carte('dois')).toBe('Tu dois 6 832,138 DT · 3 achats, avoir déduit, retenue de 33,272 déduite dont 422,250 en retard');
 
     // E. « Facturé en … » ouvre le journal des ventes du mois : le même chiffre, avoir déduit.
+    const deMois = (m: string) => (/^[aeiouéèêh]/.test(m) ? 'd\'' : 'de ') + m;
     await p.locator('[data-stat="ca-mois"]').click();
-    await expect.poll(vue).toContain(`Chiffre d'affaires HT — ${mois} ${an}`);
+    await expect.poll(vue).toContain(`Tes ventes ${deMois(mois)}`);
     const entetes = await p.locator('#j-wrap thead').innerText(); expect(entetes).toContain('Retenue'); expect(entetes).not.toMatch(/\bRS\b/);
-    expect(await vue()).toContain('2 107,400 DT 3 documents, avoirs déduits');
+    expect(await vue()).toMatch(/Vendu, hors taxes i? ?2 107,400 DT 2 factures, 1 avoir/);
 
     // F. « Devis en attente » : le devis du café ; l'expiré, à côté.
     await aller('#/dashboard', '[data-stat]');
@@ -294,7 +295,6 @@ describe('l\'accueil 1.312.0 : les chiffres du jour, ceux de chaque page', () =>
     c.on('pageerror', (x) => erreurs.push(`cabinet : ${x.message}`));
     await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}`);
     await c.locator('.fd-ch[role="group"]').waitFor({ timeout: 30_000 });
-    const deMois = (m: string) => (/^[aeiouéèêh]/.test(m) ? 'd\'' : 'de ') + m;
     const caCab = /CHIFFRE D'AFFAIRES (\d{4}) ([\d ]+,\d{3}) DT/.exec(net(await c.locator('.fd-ch').innerText()));
     expect([an, ...(auj.slice(5, 7) === '01' ? [String(Number(an) - 1)] : [])]).toContain(caCab?.[1]);
     expect(millimes(caCab?.[2] ?? '')).toBe(factureEn(caCab?.[1] ?? ''));
